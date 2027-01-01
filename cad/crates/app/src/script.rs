@@ -141,7 +141,7 @@ impl Work {
 
 impl App {
     /// The list of steps shows as a script, or on the page for pictures what is chosen there.
-    pub fn as_script(&self) -> bool { self.page().map_or(self.script && self.paper().is_none(), |p| p.script) && self.work().is_some_and(|w| w.sketch.is_none()) }
+    pub fn as_script(&self) -> bool { self.page().map_or(self.script && self.paper().is_none(), |p| p.script) && self.work().is_some_and(|w| !w.drawing()) }
     /// How wide the panel on the left is.
     pub fn left_wide(&self) -> f32 { if !self.as_script() { crate::app::LEFT } else if self.size.x < 1290.0 { 372.0 } else { 452.0 } }
     pub fn show_script(&mut self, on: bool) {
@@ -149,7 +149,7 @@ impl App {
         (self.script, self.left) = (on, true);
         if self.here.is_none() { self.script = false; self.tell("Open a part first", None); return; }
         if self.asm().is_some() { self.script = false; self.tell("An assembly has no script of its own. Double-click a part to see its script, or write the whole as a PartScript with join(...)", None); return; }
-        if on && self.session().is_some() { self.leave_sketch(true); }
+        if on { self.leave_open(); }
         if let Some(w) = self.work_mut() { w.code.seen = None; }
         self.sized();
     }

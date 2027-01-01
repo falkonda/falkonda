@@ -82,7 +82,7 @@ fn a_ring_around_a_point_that_is_clicked() {
     assert!(d.now().tool.is_some() && d.now().repeats.is_empty());
     d.go("key Enter");
     assert_eq!(d.told(), "Pick what should be repeated first");
-    d.click(23.0, 0.0).go("click Repeat it; click In a ring; wait 50");
+    d.click(23.0, 0.0).go("click Repeat it; click In a circle; wait 50");
     assert!(d.row1().ring && d.says("How far round") && d.says("Around"), "{}", d.told());
     d.with("many", "6");
     assert_eq!(d.holes().len(), 6);

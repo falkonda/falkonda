@@ -220,7 +220,7 @@ impl<'a> Writer<'a> {
             On::Plane(id) => {
                 let s = self.part.step(*id)?;
                 let Does::Plane(p) = &s.does else { return None };
-                if !self.n(s, "angle").none() { return None; }
+                if p.how != Lies::Off || !self.n(s, "angle").none() { return None; }
                 Some(self.level(&p.from, n)?.plus(&self.n(s, "d")))
             }
             On::Face(f) if f.copy == 0 => {
@@ -435,6 +435,9 @@ impl<'a> Writer<'a> {
         let by = match &s.does {
             Does::Sketch(k) => return self.sketch(s, k),
             Does::Image(q) => { self.note(s, &format!(" lies on {} to draw over", self.called_place(&q.on))); return Ok(()); }
+            Does::Plane(p) if p.how != Lies::Off => { self.note(s, &format!(" is a flat place {}", match p.how { Lies::Three => "through three points", Lies::Touch => "that touches a round face", Lies::Midway => "halfway between two others", _ => "square to a line" })); return Ok(()); }
+            Does::Axle(_) => { let (o, d) = *did.axes.first().ok_or("its place is gone")?; self.note(s, &format!(" is an axis through {} along {}", point(foot(o, d)), dir(d))); return Ok(()); }
+            Does::Point(_) => { let p = *self.built.dots.get(&s.id).ok_or("its place is gone")?; self.note(s, &format!(" is a point at {}", point(p))); return Ok(()); }
             Does::Plane(p) => {
                 let mut t = Text::default();
                 t.say(format!("# {}: ", s.name)).val(&self.n(s, "d"), 0).say(format!(" mm from {}", self.called_place(&p.from)));
@@ -461,6 +464,19 @@ impl<'a> Writer<'a> {
                 self.out.lines.push(Line { of: Of::Step(s.id), bits: t.0.into_iter().map(|b| if let Bit::Code(c) = b { Bit::Say(c) } else { b }).collect() });
                 return Ok(());
             }
+            // edges of what is there already are its first or its last line
+            Does::Loft(e) if !e.a.is_empty() || !e.b.is_empty() => {
+                let mid: Vec<Rail> = e.through.iter().map(|k| Rail { of: *k, ..Default::default() }).collect();
+                let all: Vec<(&Rail, Key)> = [(&e.a, Key("pull", 0))].into_iter().chain(mid.iter().map(|r| (r, Key("", 0)))).chain([(&e.b, Key("pull2", 0))]).filter(|r| !r.0.is_empty()).collect();
+                let t = self.netted(now, &all, &[])?;
+                if s.skin() { self.blended(now, t, false, &Blend::Skin, &mut notes)? } else {
+                    let word = self.words[&s.id].clone();
+                    let mut line = Text::of(format!("{word}="));
+                    line.add(t);
+                    self.put(s, line, &["its walls".into()]);
+                    self.blended(now, Text::of(format!("sew({word},patch({word}))")), false, &e.result, &mut notes)?
+                }
+            }
             _ if s.skin() => { let t = self.skin(s, did)?; self.blended(now, t, did.shapes.len() > 1, &Blend::Skin, &mut notes)? }
             Does::Sheet(q) => return self.sheet(now, q),
             Does::Thicken(q) => self.thickened(now, q)?,
@@ -468,6 +484,17 @@ impl<'a> Writer<'a> {
             Does::Extend(_) => self.extended(now)?,
             Does::Patch(q) => self.patched(now, q)?,
             Does::Ruled(q) => self.stripped(now, q)?,
+            Does::Span(q) => { let t = self.netted(now, &[(&q.a, Key("pull", 0)), (&q.b, Key("pull2", 0))], &q.along.iter().map(|r| (r, Key("", 0))).collect::<Vec<_>>())?; self.attached(now, t, q.sew)? }
+            Does::Net(q) => {
+                // as the engine takes them: two lines at least go the first way
+                fn row<'a>(l: &'a [Rail], o: &[usize], k: &'static str) -> Vec<(&'a Rail, Key)> { o.iter().filter_map(|i| Some((l.get(*i)?, Key(k, *i as u32)))).collect() }
+                let (mut a, mut b) = (row(&q.a, &did.order[0], "pull"), row(&q.b, &did.order[1], "pull2"));
+                if a.len() < 2 { std::mem::swap(&mut a, &mut b); }
+                let t = self.netted(now, &a, &b)?;
+                self.attached(now, t, q.sew)?
+            }
+            Does::Match(q) => self.matched(now, q)?,
+            Does::Untrim(_) => self.untrimmed(now)?,
             Does::Extrude(e) => {
                 let frame = did.frame.ok_or("its sketch is gone")?;
 
@@ -513,6 +540,18 @@ impl<'a> Writer<'a> {
                 t.code(")");
                 self.lay(&mut t, &p, &self.n(s, "x"), &self.n(s, "y"), &self.n(s, "z"));
                 self.blended(now, t, false, &e.result, &mut notes)?
+            }
+            Does::Clay(e) => {
+                let c = did.forms.as_ref().ok_or("its cage is gone")?;
+                let n = |v: f64| { let r = (v * 1e7).round() / 1e7 + 0.0; format!("{r}") };
+                let list = |l: Vec<String>| format!("[{}]", l.join(","));
+                let mut say = format!("form({},{}", list(c.points.iter().map(|p| list([p.x, p.y, p.z].map(n).to_vec())).collect()), list(c.faces.iter().map(|f| list(f.iter().map(u32::to_string).collect())).collect()));
+                if !c.sharp.is_empty() { say += &format!(",sharp={}", list(c.sharp.iter().map(|((a, b), k)| if *k >= 0.999 { format!("[{a},{b}]") } else { format!("[{a},{b},{}]", n(*k)) }).collect())); }
+                say.push(')');
+                if let Some(m) = c.mirror { say += &format!(".symmetric({},at={})", list([m.normal.x, m.normal.y, m.normal.z].map(n).to_vec()), list([m.at.x, m.at.y, m.at.z].map(n).to_vec())); }
+                let open = did.met.first().is_some_and(|m| m.0 == Blend::Skin);
+                say += if open { ".surface()" } else { ".solid()" };
+                self.blended(now, Text::of(say), false, if open { &Blend::Skin } else { &e.result }, &mut notes)?
             }
             Does::Letters(e) => {
                 let t = self.written(s, e, did, &mut notes)?;
@@ -616,7 +655,29 @@ impl<'a> Writer<'a> {
             Does::Shell(_) | Does::Draft(_) | Does::Erase(_) | Does::Swap(_) | Does::Push(_) | Does::Score(_) => self.faced(now)?,
             Does::Thread(q) => { if !q.real { self.note(s, " is only drawn, so nothing is cut"); return Ok(()); } self.wound(now)? }
             Does::Pattern(p) => {
+                if p.other.iter().any(|o| !o.own.is_empty() && !p.skip.contains(&o.at)) { return Err("one of its copies has sizes of its own".into()); }
+                // copies that are left out or lie elsewhere are said one by one
+                let single = !p.skip.is_empty() || !p.other.is_empty();
+                let there: Vec<(u32, u32)> = did.places.iter().skip(1).filter(|q| q.2).map(|q| q.0).collect();
                 let many = |w: &Self, t: &mut Text| match &p.how {
+                    how if single => {
+                        let one = std::mem::take(t);
+                        t.code("[");
+                        for (k, (i, j)) in there.iter().enumerate() {
+                            if k > 0 { t.code(","); }
+                            t.add(one.clone());
+                            let mut v = match how {
+                                Array::Ring(_) => {
+                                    if let Some((o, d)) = did.axes.first() { t.code(format!(".rotate({},{}", dir(*d), num(did.gap * *i as f64))); let p = foot(*o, *d); if p.norm() > 1e-9 { t.code(format!(",at={}", point(p))); } t.code(")"); }
+                                    Vec3::ZERO
+                                }
+                                Array::Grid(_) => did.axes.first().map_or(Vec3::ZERO, |a| a.1 * (w.n(s, "gap").v * *i as f64)) + did.axes.get(1).map_or(Vec3::ZERO, |a| a.1 * (w.n(s, "gap2").v * *j as f64)),
+                            };
+                            if let Some(n) = p.other.iter().position(|o| o.at == (*i, *j)) { v = v + Vec3::new(w.nth(s, "x", n).v, w.nth(s, "y", n).v, w.nth(s, "z", n).v); }
+                            if v.norm() > 0.0 { t.code(format!(".at({},{},{})", num(v.x), num(v.y), num(v.z))); }
+                        }
+                        t.code("]");
+                    }
                     Array::Ring(r) => {
                         t.code(".around(").val(&w.n(s, "n"), 0);
                         if let Some((o, d)) = did.axes.first() { w.about(t, *o, *d); }
@@ -869,27 +930,32 @@ impl<'a> Writer<'a> {
     fn hole(&mut self, now: Now<'_>, h: &Hole) -> Say<Vec<String>> {
         let s = now.s;
         let frame = now.did.frame.ok_or("its place is gone")?;
-        let p = self.place(&h.on, frame);
+        let p = self.place(if h.of == 0 { &h.on } else { self.sketch_on(h.of)? }, frame);
         let q = screw(&h.screw);
         let missing = || "its screw is not in the table".to_string();
         let mut notes: Vec<String> = vec![];
-        let d = match h.fit { Fit::Plain => self.n(s, "d"), Fit::Clear => plain(q.ok_or_else(missing)?.clear), Fit::Thread => plain(q.ok_or_else(missing)?.tap), Fit::Insert => plain(q.and_then(|q| q.insert).ok_or_else(missing)?.0) };
-        if let (Some(q), true) = (q, h.fit != Fit::Plain) { notes.push(match h.fit { Fit::Thread => format!("{} thread", q.name), Fit::Insert => format!("insert for {}", q.name), _ => q.name.into() }); }
+        let d = match h.fit { Fit::Plain => self.n(s, "d"), Fit::Clear => plain(q.ok_or_else(missing)?.clear), Fit::Thread => plain(q.ok_or_else(missing)?.tap), Fit::Pipe => plain(now.did.drill.ok_or("it was not drilled")?.0), Fit::Insert => plain(q.and_then(|q| q.insert).ok_or_else(missing)?.0) };
+        // it runs together: how wide it is where that ends, and how far down
+        let runs = now.did.drill.filter(|(a, b, _)| (a - b).abs() > 1e-9);
+        let d = match runs { Some((a, ..)) if h.small || h.fit == Fit::Pipe => plain(a), _ => d };
+        if h.fit == Fit::Pipe { notes.push(format!("{} pipe thread", h.screw)); }
+        if let (Some(q), true) = (q, !matches!(h.fit, Fit::Plain | Fit::Pipe)) { notes.push(match h.fit { Fit::Thread => format!("{} thread", q.name), Fit::Insert => format!("insert for {}", q.name), _ => q.name.into() }); }
         // how wide the seat is, and how deep: a pocket for the head or a cone
         let seat = match (&h.head, &h.fit) {
-            (Head::None, _) | (_, Fit::Thread | Fit::Insert) => None,
+            (Head::None, _) | (_, Fit::Thread | Fit::Insert | Fit::Pipe) => None,
             (Head::Sunk, Fit::Plain) => Some((self.n(s, "seat"), self.n(s, "deep"))),
             (Head::Cone, Fit::Plain) => { let w = self.n(s, "seat"); let t = w.clone().minus(&d).half(); Some((w, t)) }
             (Head::Sunk, _) => q.map(|q| (plain(q.sunk.0), plain(q.sunk.1))),
-            (Head::Cone, _) => q.map(|q| (plain(q.cone), plain((q.cone - d.v) / 2.0))),
+            (Head::Cone, _) => q.map(|q| (plain(q.cone), plain(q.cone_deep(q.cone, d.v)))),
         };
+        let lean = if h.fit == Fit::Plain { 90.0 } else { q.map_or(90.0, |q| q.lean()) };
         let deep = h.h.as_ref().map(|_| self.n(s, "h"));
         let met = now.did.met.first().map(|m| m.1.clone()).unwrap_or_default();
         let vars = self.met(now, &met)?;
-        let spots: Vec<(Val, Val)> = (0..h.spots.len()).map(|i| (self.nth(s, "x", i), self.nth(s, "y", i))).collect();
+        let spots: Vec<(Val, Val)> = if h.of == 0 { (0..h.spots.len()).map(|i| (self.nth(s, "x", i), self.nth(s, "y", i))).collect() } else { now.did.spots.iter().map(|p| (plain(p.x), plain(p.y))).collect() };
         let ring = h.circle.as_ref().map(|_| (self.n(s, "n"), self.n(s, "circle").half(), self.n(s, "turn")));
         let n = frame.z();
-        if let ([one], false) = (&vars[..], self.again.contains(&s.id)) && let Some(var) = self.vars.iter().find(|v| v.name == *one).cloned() && let Some(side) = self.side(now, &var, &p, h, &spots, ring.as_ref())? {
+        if let ([one], false) = (&vars[..], self.again.contains(&s.id) || h.flip || runs.is_some()) && let Some(var) = self.vars.iter().find(|v| v.name == *one).cloned() && let Some(side) = self.side(now, &var, &p, h, &spots, ring.as_ref())? {
             let mut t = Text::of(format!("{one}.hole("));
             t.val(&d, 0).code(",at=");
             // which way the two numbers of a point go in the drawing
@@ -922,7 +988,7 @@ impl<'a> Writer<'a> {
                 }
             }
             if let Some(h) = &deep { t.code(",depth=").val(h, 0); }
-            match (&seat, &h.head) { (Some((w, _)), Head::Cone) => { t.code(",csink=[").val(w, 0).code(",90]"); } (Some((w, x)), _) => { t.code(",cbore=[").val(w, 0).code(",").val(x, 0).code("]"); } _ => {} }
+            match (&seat, &h.head) { (Some((w, _)), Head::Cone) => { t.code(",csink=[").val(w, 0).code(format!(",{}]", num(lean))); } (Some((w, x)), _) => { t.code(",cbore=[").val(w, 0).code(",").val(x, 0).code("]"); } _ => {} }
             match side { Drill::Side(w) => if w != "top" { t.code(format!(",on={w}")); }, Drill::Face(w) => { t.code(format!(",on={}", w.expr)); } }
             self.called(&mut t, s);
             t.code(")");
@@ -934,18 +1000,30 @@ impl<'a> Writer<'a> {
             return Ok(vec![one.clone()]);
         }
         // as a body of its own, which others can repeat
-        let mut t = Text::of("cylinder(d=");
-        let far = match &deep { Some(h) => h.clone(), None => plain(self.far(now, &p)?) };
-        t.val(&d, 0).code(",h=").val(&far, 0).code(")");
-        flat::at(&mut t, &Val::zero(), &Val::zero(), &far.clone().neg());
-        let mut parts = 1;
+        let (mut t, mut parts) = (Text::default(), 1);
+        let far = match &deep { Some(h) => h.clone(), None => plain(self.far(now, &p, h.flip)?) };
+        let mut last = d.clone();
+        match runs {
+            None => { t.code("cylinder(d=").val(&d, 0).code(",h=").val(&far, 0).code(")"); flat::at(&mut t, &Val::zero(), &Val::zero(), &far.clone().neg()); }
+            Some((a, b, down)) => {
+                // `a` is how wide it is behind the seat
+                let from = seat.as_ref().map_or(0.0, |s| s.1.v);
+                t.code(format!("cone({},{},{})", num(b / 2.0), num(a / 2.0), num(down - from)));
+                flat::at(&mut t, &Val::zero(), &Val::zero(), &plain(-down));
+                last = plain(b);
+                if from > 0.0 { t.code(format!("+cylinder(d={},h={})", num(a), num(from))); flat::at(&mut t, &Val::zero(), &Val::zero(), &plain(-from)); parts += 1; }
+                // the drill goes on behind a pipe thread
+                if h.fit == Fit::Pipe && far.v > down + 1e-6 { t.code(format!("+cylinder(d={},h={})", num(b), num(far.v - down))); flat::at(&mut t, &Val::zero(), &Val::zero(), &far.clone().neg()); parts += 1; }
+            }
+        }
         match (&seat, &h.head) {
             (Some((w, x)), Head::Cone) => { t.code("+cone(").val(&d.clone().half(), 0).code(",").val(&w.clone().half(), 0).code(",").val(x, 0).code(")"); flat::at(&mut t, &Val::zero(), &Val::zero(), &x.clone().neg()); parts += 1; }
             (Some((w, x)), _) => { t.code("+cylinder(d=").val(w, 0).code(",h=").val(x, 0).code(")"); flat::at(&mut t, &Val::zero(), &Val::zero(), &x.clone().neg()); parts += 1; }
             _ => {}
         }
-        if deep.is_some() { t.code("+").add(self.tip(&d)); flat::at(&mut t, &Val::zero(), &Val::zero(), &far.clone().plus(&self.high(&d)).neg()); parts += 1; }
+        if deep.is_some() { t.code("+").add(self.tip(&last)); flat::at(&mut t, &Val::zero(), &Val::zero(), &far.clone().plus(&self.high(&last)).neg()); parts += 1; }
         let mut t = if parts > 1 { t.in_brackets() } else { t };
+        if h.flip { t.code(".rotate(X,180)"); }
         self.spread(&mut t, &p, &spots, ring.as_ref(), &Val::zero());
         let many = spots.len() > 1 || ring.is_some();
         self.blend(now, t, many, &Blend::Cut, &met, &mut notes)
@@ -974,9 +1052,9 @@ impl<'a> Writer<'a> {
         self.lay(t, p, &zero, &zero, w);
     }
     /// How far it is through everything, in round numbers.
-    fn far(&self, now: Now<'_>, p: &Place) -> Say<f64> {
+    fn far(&self, now: Now<'_>, p: &Place, up: bool) -> Say<f64> {
         let mut far = 0.0f64;
-        for b in now.before { let q = Occt.bounds(&b.body).map_err(odd)?; far = far.max(corners(&q).map(|c| (p.f.origin() - c).dot(p.f.z())).fold(0.0, f64::max)); }
+        for b in now.before { let q = Occt.bounds(&b.body).map_err(odd)?; far = far.max(corners(&q).map(|c| (p.f.origin() - c).dot(p.f.z()) * if up { -1.0 } else { 1.0 }).fold(0.0, f64::max)); }
         Ok(((far + 1.0) / 10.0).ceil() * 10.0)
     }
     /// From where the language can drill it: from a side of the part, or from a face that has words.
@@ -1126,11 +1204,11 @@ impl<'a> Writer<'a> {
         for (n, w) in of.iter().zip(&now.did.threads) {
             let name = self.holder(n).ok_or("its body is gone")?.name.clone();
             // the language winds only to the right, so a left one is the other half of it
-            let helix = |w: &crate::thread::Winding| w.groove().and_then(|(p, path)| if let [Seg3::Helix { frame, r, pitch, turns, .. }] = path.segs[..] { Some((p, frame, r, pitch, turns)) } else { None }).ok_or("it is too short");
-            let (frame, (p, _, r, pitch, turns)) = (helix(w)?.1, helix(&crate::thread::Winding { left: false, ..*w })?);
+            let helix = |w: &crate::thread::Winding| w.groove().and_then(|(p, path)| if let [Seg3::Helix { frame, r, pitch, turns, grow }] = path.segs[..] { Some((p, frame, r, pitch, turns, grow)) } else { None }).ok_or("it is too short");
+            let (frame, (p, _, r, pitch, turns, grow)) = (helix(w)?.1, helix(&crate::thread::Winding { left: false, ..*w })?);
             // the language draws with x leading to the axis
             let l: Vec<String> = p.outer.iter().filter_map(|g| if let kern_script::kernel::Seg2::Line { a, .. } = g { Some(format!("[{},{}]", num(-a.x), num(-a.y))) } else { None }).collect();
-            let mut t = Text::of(format!("{name}-=poly({}).sweep(helix({},{},{}))", l.join(","), num(r), num(pitch), num(turns)));
+            let mut t = Text::of(format!("{name}-=poly({}).sweep(helix({},{},{}{}))", l.join(","), num(r), num(pitch), num(turns), if grow == 0.0 { String::new() } else { format!(",grow={}", num(grow)) }));
             if w.left { t.code(".mirror(Y)"); }
             let f = crate::flat(frame.origin(), w.d);
             let o = f.to_local(frame.origin());
@@ -1330,30 +1408,157 @@ impl<'a> Writer<'a> {
     fn patched(&mut self, now: Now<'_>, q: &app_doc::steps::Patch) -> Say<Vec<String>> {
         let s = now.s;
         let of = self.vars_of(&now.did.on);
-        let mut rims = vec![];
+        let (mut rims, mut joins): (Vec<String>, Vec<Joint>) = (vec![], vec![]);
         for var in &of {
             let on: Vec<_> = now.did.on.iter().filter(|o| var.holds.contains(&o.0)).collect();
             let all = on.iter().all(|o| o.1.is_empty());
             if q.sew && on.len() < var.holds.len() || if all { on.len() < var.holds.len() } else { on.iter().any(|o| o.1.is_empty()) } { return Err("it takes only some of the surfaces that are together here".into()); }
-            if all { rims.push(var.name.clone()); continue; }
-            let want = self.counted(var, now.before, What::Edges, &now.did.on)?;
-            let w = self.words(now, var, 0, What::Edges, |look| look.exactly(want))?;
-            rims.push(format!("{}.edges({})", var.name, if w.text == "all" { "" } else { &w.text }));
+            let mine: Vec<_> = now.did.joins.iter().filter(|o| var.holds.contains(&o.0)).collect();
+            let kinds: Vec<Joint> = [Joint::Touch, Joint::Flow, Joint::Bend].into_iter().filter(|j| mine.iter().any(|o| o.2 == *j)).collect();
+            if all && kinds.len() < 2 { rims.push(var.name.clone()); joins.push(kinds.into_iter().next().unwrap_or(Joint::Touch)); continue; }
+            for j in kinds {
+                let own: Vec<(Name, Vec<usize>)> = mine.iter().filter(|o| o.2 == j).map(|o| (o.0, o.1.clone())).collect();
+                let want = self.counted(var, now.before, What::Edges, &own)?;
+                let w = self.words(now, var, joins.len() as u8, What::Edges, |look| look.exactly(want))?;
+                rims.push(format!("{}.edges({})", var.name, if w.text == "all" { "" } else { &w.text }));
+                joins.push(j);
+            }
         }
         let first = of.first().ok_or("its surfaces are gone")?.name.clone();
         let sewn = q.sew && of.iter().any(|v| self.solids(v, now.before).iter().any(|b| b.body.sheet));
         let mut t = Text::default();
         if sewn { t.code(format!("{first}=")).code(format!("sew({},", of.iter().map(|v| v.name.as_str()).collect::<Vec<_>>().join(","))); }
         t.code(format!("patch({}", rims.join(",")));
-        if q.smooth {
-            t.code(",smooth=True");
-            if q.bulge.0 != "100" { t.code(",bulge=").val(&self.n(s, "bulge"), 2).code("/100"); }
+        let one = joins.windows(2).all(|w| w[0] == w[1]);
+        match joins.first() {
+            Some(Joint::Touch) | None if one => {}
+            Some(Joint::Flow) if one => { t.code(",smooth=True"); }
+            Some(j) if one => { t.code(format!(",join=\"{}\"", joint(j))); }
+            _ => { t.code(format!(",join=[{}]", joins.iter().map(|j| format!("\"{}\"", joint(j))).collect::<Vec<_>>().join(","))); }
         }
+        if !now.did.leads.is_empty() {
+            let many = now.did.leads.len() > 1;
+            t.code(if many { ",through=[" } else { ",through=" });
+            for (i, p) in now.did.leads.iter().enumerate() {
+                if i > 0 { t.code(","); }
+                let w = format!("path({})", way(p)?);
+                if w.len() > 60 { t.0.push(Bit::Long(w)); } else { t.code(w); }
+            }
+            if many { t.code("]"); }
+        }
+        if q.follows() && q.bulge.0 != "100" { t.code(",bulge=").val(&self.n(s, "bulge"), 2).code("/100"); }
         t.code(if sewn { "))" } else { ")" });
         if !sewn { return self.blended(now, t, false, &Blend::Skin, &mut vec![]); }
         self.put(s, t, &[self.title(s, "")]);
         self.vars.retain(|v| v.name == first || !of.iter().any(|o| o.name == v.name));
         Ok(vec![first])
+    }
+    /// The lines of a surface, in the order in which the step took them: edges of bodies, or paths. `on` and `leads` say how many of each
+    /// kind were there before.
+    fn rails(&mut self, now: Now<'_>, l: &[(&Rail, Key)], (on, leads): (&mut usize, &mut usize)) -> Say<Vec<Text>> {
+        let mut out = vec![];
+        for (r, _) in l {
+            if r.edges.is_empty() {
+                let p = now.did.leads.get(*leads).ok_or("its line is gone")?;
+                *leads += 1;
+                let w = format!("path({})", way(p)?);
+                let mut t = Text::default();
+                if w.len() > 60 { t.0.push(Bit::Long(w)); } else { t.code(w); }
+                out.push(t);
+                continue;
+            }
+            let one = now.did.on.get(*on..=*on).ok_or("its edges are gone")?;
+            *on += 1;
+            let var = self.vars_of(one).into_iter().next().ok_or("its body is gone")?;
+            let want = self.counted(&var, now.before, What::Edges, one)?;
+            let w = self.words(now, &var, *on as u8, What::Edges, |look| look.exactly(want))?;
+            out.push(Text::of(format!("{}.edges({})", var.name, if w.text == "all" { "" } else { &w.text })));
+        }
+        Ok(out)
+    }
+    /// `blend(a.edges(top),b.edges(bottom),along=…)`. Each line comes with the place of its pull.
+    fn netted(&mut self, now: Now<'_>, a: &[(&Rail, Key)], b: &[(&Rail, Key)]) -> Say<Text> {
+        let (mut on, mut leads) = (0, 0);
+        let (across, along) = (self.rails(now, a, (&mut on, &mut leads))?, self.rails(now, b, (&mut on, &mut leads))?);
+        let mut t = Text::of("blend(");
+        for (i, l) in across.into_iter().enumerate() { if i > 0 { t.code(","); } t.add(l); }
+        if !along.is_empty() {
+            let many = along.len() > 1;
+            t.code(if many { ",along=[" } else { ",along=" });
+            for (i, l) in along.into_iter().enumerate() { if i > 0 { t.code(","); } t.add(l); }
+            if many { t.code("]"); }
+        }
+        // the first and the last of each family say how they go over
+        let s = now.s;
+        let ends: Vec<(&Rail, Key, bool)> = [(a, true), (b, false)].into_iter().flat_map(|(l, across)| l.first().into_iter().chain(l.last()).map(move |r| (r.0, r.1, across))).collect();
+        let how = |r: &Rail| if r.edges.is_empty() { Joint::Touch } else { r.how.clone() };
+        let usual = |r: &Rail, across: bool| if across && !r.edges.is_empty() { Joint::Bend } else { Joint::Touch };
+        let count = |odd: &dyn Fn(&(&Rail, Key, bool)) -> bool| if !ends.iter().any(odd) { 0 } else if ends.iter().any(|e| !e.2 && odd(e)) { 4 } else { 2 };
+        let n = count(&|e| how(e.0) != usual(e.0, e.2));
+        if n > 0 { t.code(format!(",join=[{}]", ends[..n].iter().map(|e| format!("\"{}\"", joint(&how(e.0)))).collect::<Vec<_>>().join(","))); }
+        let n = count(&|e| how(e.0) != Joint::Touch && e.0.pull.0 != "100");
+        if n > 0 {
+            t.code(",strength=[");
+            for (i, e) in ends[..n].iter().enumerate() { if i > 0 { t.code(","); } if how(e.0) == Joint::Touch { t.code("1"); } else { t.val(&self.nth(s, e.1.0, e.1.1 as usize), 2).code("/100"); } }
+            t.code("]");
+        }
+        t.code(")");
+        Ok(t)
+    }
+    /// A new surface alone, or sewn to those whose open edges it stands on.
+    fn attached(&mut self, now: Now<'_>, what: Text, sew: bool) -> Say<Vec<String>> {
+        let s = now.s;
+        let open: Vec<(Name, Vec<usize>)> = now.did.on.iter().filter(|(n, e)| now.before.iter().any(|b| b.id == *n && b.body.sheet && b.body.edges().is_ok_and(|l| e.iter().all(|i| l.get(*i).is_some_and(|e| e.faces[0] == e.faces[1]))))).cloned().collect();
+        let of = self.vars_of(&open);
+        if !sew || of.is_empty() { return self.blended(now, what, false, &Blend::Skin, &mut vec![]); }
+        if of.iter().any(|v| v.holds.iter().any(|h| !open.iter().any(|o| o.0 == *h))) { return Err("it takes only some of the surfaces that are together here".into()); }
+        let first = of[0].name.clone();
+        let mut t = Text::of(format!("{first}=sew({},", of.iter().map(|v| v.name.as_str()).collect::<Vec<_>>().join(",")));
+        t.add(what).code(")");
+        self.put(s, t, &[self.title(s, "")]);
+        self.vars.retain(|v| v.name == first || !of.iter().any(|o| o.name == v.name));
+        Ok(vec![first])
+    }
+    /// `a=a.match(b.edges(top),bottom)`
+    fn matched(&mut self, now: Now<'_>, q: &app_doc::steps::Match) -> Say<Vec<String>> {
+        let s = now.s;
+        let own = now.did.on.get(..1).ok_or("its edge is gone")?;
+        let var = self.vars_of(own).into_iter().next().ok_or("its surface is gone")?;
+        if var.holds.len() > 1 { return Err("it takes only some of the surfaces that are together here".into()); }
+        let (mut on, mut leads) = (1, 0);
+        let to = self.rails(now, &[(&q.to, Key("pull", 0))], (&mut on, &mut leads))?.remove(0);
+        let mut t = Text::of(format!("{0}={0}.match(", var.name));
+        t.add(to);
+        let want = self.counted(&var, now.before, What::Edges, own)?;
+        let w = self.words(now, &var, 0, What::Edges, |look| look.exactly(want))?;
+        chosen(&mut t, &w, true);
+        if !q.to.edges.is_empty() && q.to.how != Joint::Bend { t.code(format!(",join=\"{}\"", joint(&q.to.how))); }
+        if q.reach.0 != "100" { t.code(",reach=").val(&self.n(s, "reach"), 2).code("/100"); }
+        if !q.to.edges.is_empty() && q.to.how != Joint::Touch && q.to.pull.0 != "100" { t.code(",strength=").val(&self.n(s, "pull"), 2).code("/100"); }
+        t.code(")");
+        self.put(s, t, &[self.title(s, "")]);
+        // sewn to the surface it was moved to
+        let other = now.did.on.get(1..2).filter(|_| q.sew).and_then(|o| self.vars_of(o).into_iter().next()).filter(|o| o.name != var.name && self.solids(o, now.before).iter().all(|b| b.body.sheet));
+        if let Some(o) = other { self.put(s, Text::of(format!("{0}=sew({0},{1})", var.name, o.name)), &[]); self.vars.retain(|v| v.name != o.name); }
+        Ok(vec![var.name])
+    }
+    fn untrimmed(&mut self, now: Now<'_>) -> Say<Vec<String>> {
+        let (s, mut by) = (now.s, vec![]);
+        for var in self.vars_of(&now.did.on) {
+            let on: Vec<_> = now.did.on.iter().filter(|o| var.holds.contains(&o.0)).collect();
+            let all = on.iter().all(|o| o.1.is_empty());
+            if if all { on.len() < var.holds.len() } else { on.iter().any(|o| o.1.is_empty()) } { return Err("it takes only some of the surfaces that are together here".into()); }
+            let mut t = Text::of(format!("{0}={0}.untrim(", var.name));
+            if !all {
+                let want = self.counted(&var, now.before, What::Edges, &now.did.on)?;
+                let w = self.words(now, &var, 0, What::Edges, |look| look.exactly(want))?;
+                t.code(if w.text.contains("r=") { &w.expr } else { &w.text });
+            }
+            t.code(")");
+            self.put(s, t, &[self.title(s, "")]);
+            by.push(var.name);
+        }
+        Ok(by)
     }
     fn sewn(&mut self, now: Now<'_>, q: &app_doc::steps::Sew) -> Say<Vec<String>> {
         let s = now.s;
@@ -1388,11 +1593,14 @@ impl<'a> Writer<'a> {
 
     /// A body cut with a surface: the part behind it comes first.
     fn cleft(&mut self, now: Now<'_>, q: &Split, which: &[Name]) -> Say<()> {
-        let s = now.s;
         let tool = self.vars_of(&now.did.sides).into_iter().next().ok_or("the surface that splits it is gone")?;
         let at = self.counted(&tool, now.before, What::Faces, &now.did.sides)?;
         let w = self.words(now, &tool, 1, What::Faces, |look| look.exactly(at))?;
         let by = if q.with.is_some() && w.text == "all" { tool.name.clone() } else { format!("{}.faces({})", tool.name, w.text) };
+        self.cleft_by(now, q, which, &by)
+    }
+    fn cleft_by(&mut self, now: Now<'_>, q: &Split, which: &[Name], by: &str) -> Say<()> {
+        let s = now.s;
         let on: Vec<(Name, Vec<usize>)> = which.iter().map(|b| (*b, vec![])).collect();
         let was = self.vars.clone();
         let all = self.vars_of(&on);
@@ -1425,6 +1633,16 @@ impl<'a> Writer<'a> {
     fn split(&mut self, now: Now<'_>, q: &Split) -> Say<()> {
         let s = now.s;
         let which: Vec<Name> = if q.bodies.is_empty() { now.before.iter().map(|b| b.id).collect() } else { q.bodies.clone() };
+        if let ([way], Some((lo, hi)), Some(f)) = (&now.did.shapes[..], now.did.span, now.did.frame) {
+            // a wall that stands on the lines
+            let word = self.words[&s.id].clone();
+            let mut t = Text::of(format!("{word}="));
+            for l in self.lines(&f.with_origin(f.origin() + f.z() * lo), std::slice::from_ref(way))? { t.add(l); }
+            t.code(format!(".extrude({})", point(f.z() * (hi - lo))));
+            self.put(s, t, &["what cuts".into()]);
+            self.call.insert(s.id, word.clone());
+            return self.cleft_by(now, q, &which, &word);
+        }
         if !now.did.sides.is_empty() { let not = &now.did.sides[0].0; let which: Vec<Name> = which.into_iter().filter(|b| b != not).collect(); return self.cleft(now, q, &which); }
         let p = self.place(&q.by, now.did.frame.ok_or("its plane is gone")?);
         let n = p.f.z();
@@ -1534,6 +1752,8 @@ fn used_names(part: &Part) -> BTreeSet<String> {
     v.retain(|n| matches!(part.named(n), Some(At::Step(..))));
     v
 }
+/// The word for how a surface goes over into the one beside it.
+fn joint(j: &Joint) -> &'static str { match j { Joint::Touch => "touch", Joint::Flow => "tangent", Joint::Bend => "curvature" } }
 /// What is chosen, after the first number of a call. A round has a radius of its own, so another one has to stand in an expression.
 fn chosen(t: &mut Text, w: &Words, round: bool) { if w.text == "all" { return; } t.code(","); if round && w.text.contains("r=") { t.code(&w.expr); } else { t.code(&w.text); } }
 fn corners(b: &Aabb3) -> impl Iterator<Item = Vec3> + use<> { let b = *b; (0..8).map(move |i| Vec3::new(if i & 1 == 0 { b.min.x } else { b.max.x }, if i & 2 == 0 { b.min.y } else { b.max.y }, if i & 4 == 0 { b.min.z } else { b.max.z })) }

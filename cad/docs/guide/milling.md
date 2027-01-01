@@ -25,9 +25,9 @@ better [printed](printing.md): a tool only gets in from outside.
 
 - Drag the scale below the part to any moment. Each colour is one tool.
 - `Up` and `Down` go from step to step, `Left` and `Right` move by move, with `Shift` 25 moves.
-- **Ways** (`W`) shows where the tool goes: blue through the material, orange through the air.
+- **Toolpaths** (`W`) shows where the tool goes: blue through the material, orange through the air.
 - **G-code** (`G`) shows the text for the machine. Click a line to see what it does.
-- Point at a step at the right to light up its ways. Click it for its numbers. Its box leaves it out.
+- Point at a step at the right to light up its toolpaths. Click it for its numbers. Its box leaves it out.
 
 What you see is what the G-code does, not what was planned: Falkonda reads its own file again, as a machine would.
 
@@ -36,7 +36,7 @@ What you see is what the G-code does, not what was planned: Falkonda reads its o
 | | When |
 | --- | --- |
 | **Vise** | for blocks. The jaws hold the lowest part, the rest is milled |
-| **Plate** | for flat parts. They are cut out of a plate that lies on a board. **Bridges** keep the part in place until the end |
+| **Plate** | for flat parts. They are cut out of a plate that lies on a board. **Tabs** keep the part in place until the end |
 | **One side** | everything is reached from above |
 | **Both sides** | the block is turned over, front to back, and milled from below as well |
 
@@ -62,8 +62,8 @@ more quietly too.
 | | What to choose |
 | --- | --- |
 | **Feeds** | 50 % for the first part on a machine, more once it sounds good |
-| **Left for the last pass** | as proposed. More if walls look rough |
-| **Ridges on curves** | smaller is smoother and takes longer |
+| **Stock to leave** | as proposed. More if walls look rough |
+| **Scallop height** | smaller is smoother and takes longer |
 | **Fastest spindle** | what your spindle really reaches |
 
 Pale numbers are proposed. They are saved with the part, and `Ctrl Z` takes a change back.

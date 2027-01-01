@@ -222,7 +222,7 @@ impl Work {
         true
     }
     /// Whether there is anything to watch: a part that is built and stands still.
-    pub fn can_play(&self) -> bool { self.have == self.no && !self.quick && !self.shown.is_empty() && !self.pale && self.tool.is_none() && self.sketch.is_none() }
+    pub fn can_play(&self) -> bool { self.have == self.no && !self.quick && !self.shown.is_empty() && !self.pale && self.tool.is_none() && !self.drawing() }
 }
 
 impl App {

@@ -27,7 +27,7 @@ pub enum On { View(ViewId), Size(SizeId), Cell(u8), Table(TableId), /** The chan
 
 /// What a solid of the drawing was made of. The same again gives the same drawing.
 #[derive(Clone, PartialEq)]
-struct Of { /** What holds for it as sheet metal. */ metal: Option<app_engine::metal::Metal>, mesh: u64, id: u64, /** Copies of a part have the same. */ part: u64, /** Bodies that are one piece have the same. */ piece: Option<u64>, name: String, material: String, /** What it was given on top of its material. */ wear: Option<app_doc::Wear>, threads: Vec<Winding>, /** Where an assembly has it. */ place: Option<Transform>, /** Never cut, whatever its shape is. */ whole: Option<bool>, /** How far it moves when everything is pulled apart. */ apart: Option<Vec3> }
+struct Of { /** What holds for it as sheet metal. */ metal: Option<app_engine::metal::Metal>, mesh: u64, id: u64, /** Copies of a part have the same. */ part: u64, /** Bodies that are one piece have the same. */ piece: Option<u64>, name: String, material: String, /** What it was given on top of its material. */ wear: Option<app_doc::Wear>, threads: Vec<Winding>, /** Where an assembly has it. */ place: Option<Transform>, /** Never cut, whatever its shape is. */ whole: Option<bool>, /** How far it moves when everything is pulled apart. */ apart: Option<Vec3>, /** A cable: what it is made from, and its grams if they are known. */ cable: Option<(String, Option<f64>)> }
 /// All of them, and what they are called together.
 #[derive(Clone, Default, PartialEq)]
 struct Made { name: String, list: Vec<Of> }
@@ -112,11 +112,11 @@ fn body(s: &app_engine::Solid, of: &Of, many: bool) -> Result<Body, String> {
         let id = match l.faces.map(|f| s.faces.get(f)) { [Some(a), Some(b)] => Edge::new(*a, *b, [0.0; 3]).number(), _ => 0 };
         app_paper::Edge { id, pts: l.pts.clone(), curve, faces: l.faces, bend: if l.sharp { Bend::Sharp } else { Bend::Smooth } }
     }).collect();
-    let mass = b.mass().ok().filter(|_| material(&of.material).known()).map(|m| material(&of.material).grams(m.volume));
+    let mass = if let Some(c) = &of.cable { c.1 } else { b.mass().ok().filter(|_| material(&of.material).known()).map(|m| material(&of.material).grams(m.volume)) };
     Ok(Body { id: of.id, part: of.part, name: of.name.clone(), material: stuff_of(of), mass, at: m.at, out: m.out, face: m.face, tri: m.tri, faces, edges, place: of.place, whole: of.whole, piece: of.piece, apart: of.apart })
 }
 /// What the drawing says it is made of. Nothing if nobody has chosen that yet.
-fn stuff_of(of: &Of) -> String { let m = material(&of.material); if m.known() { m.finished(of.wear) } else { String::new() } }
+fn stuff_of(of: &Of) -> String { if let Some(c) = &of.cable { return c.0.clone(); } let m = material(&of.material); if m.known() { m.finished(of.wear) } else { String::new() } }
 /// The same for all of them. Copies of a part are worked out once, several parts at the same time.
 fn all_bodies(list: &[app_engine::Solid], of: &[Of], why: &mut Option<String>) -> Vec<Body> {
     let mut first: Vec<usize> = vec![];
@@ -131,7 +131,7 @@ fn all_bodies(list: &[app_engine::Solid], of: &[Of], why: &mut Option<String>) -
     of.iter().zip(which).filter_map(|(o, i)| Some(Body { id: o.id, part: o.part, piece: o.piece, name: o.name.clone(), material: stuff_of(o), place: o.place, whole: o.whole, apart: o.apart, ..done[i].clone()? })).collect()
 }
 /// Screws, pins and the like are never cut along, whatever their heads look like. A pin holder is none.
-fn never_cut(name: &str) -> bool {
+pub(crate) fn never_cut(name: &str) -> bool {
     let first = name.split([',', '(']).next().unwrap_or("").to_lowercase();
     let words: Vec<&str> = first.split(|c: char| !c.is_alphabetic()).filter(|w| w.len() > 2 && !matches!(*w, "iso" | "din" | "ansi")).collect();
     first.starts_with("ring for a ") || words.last().is_some_and(|w| ["screw", "bolt", "pin", "nut", "washer", "rivet", "stud", "shaft", "axle", "dowel", "key", "rod", "insert"].iter().any(|k| w.strip_suffix('s').unwrap_or(w) == *k))
@@ -177,7 +177,7 @@ fn cut(edge: &[Pt]) -> Vec<[Pt; 3]> {
     if let Some(z) = rows.last() { for (l, r, y) in open { put(l, r, y, *z); } }
     out
 }
-fn inks(d: &Drawing) -> Vec<Ink> {
+pub fn inks(d: &Drawing) -> Vec<Ink> {
     d.items.iter().map(|i| {
         let b = i.bounds();
         let (pen, color) = match &i.draw { Draw::Line { pen, .. } => (*pen, [0; 3]), Draw::Text(t) => (t.pen, [0; 3]), Draw::Fill { color, .. } => (0.0, *color) };
@@ -188,7 +188,7 @@ fn inks(d: &Drawing) -> Vec<Ink> {
 }
 
 /// Today, for the title block.
-fn today() -> String { crate::fault::stamp(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs())).chars().take(10).collect() }
+pub fn today() -> String { crate::fault::stamp(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs())).chars().take(10).collect() }
 /// A parts list on sheets of its own has as many of them as it needs, all of one paper. `at` is the sheet that shows.
 fn keep_lists(l: &mut Sheets, at: &mut usize, all: &Solids) {
     let Some(first) = l.get(*at).filter(|s| s.list > 0).or_else(|| l.iter().find(|s| s.list > 0)).cloned() else { return };
@@ -224,14 +224,17 @@ impl App {
     pub fn sheet_now(&self) -> Option<&Arc<Sheet>> { self.work()?.sheets().get(self.paper()?.at) }
 
     pub fn open_paper(&mut self) {
+        self.close_howto();
         if self.paper().is_some() { return; }
-        if self.work().is_some_and(|w| w.sketch.is_some()) { self.leave_sketch(true); }
+        self.leave_open();
         if self.tool().is_some() { self.leave_tool(true); }
         self.close_picture();
         self.close_trial();
+        self.close_make();
         self.close_flat();
         self.close_print();
         self.close_mill();
+        self.close_nest();
         (self.menu, self.ring, self.find, self.sheet, self.export) = (None, None, None, None, None);
         self.dirty = true;
         if self.work().is_none() { self.tell("Open a part first", None); return; }
@@ -268,7 +271,7 @@ impl App {
         if w.quick || w.pale || w.have != w.no || w.asked != w.no { return None; }
         let threads = w.drawn_threads();
         let shown = || w.shown.iter().filter(|s| !w.part.look(s.solid.id).hide);
-        let list = shown().map(|s| { let id = s.solid.id; Of { metal: w.metal_of(id), mesh: s.seen.mesh.id, id: id.number(), part: id.number(), piece: None, name: if w.shown.len() == 1 { w.part.name.clone() } else { w.body_name(id) }, material: w.part.material_of(id).to_string(), wear: w.part.look(id).wear(), threads: threads.iter().filter(|t| t.body == id).copied().collect(), place: None, whole: None, apart: None } }).collect();
+        let list = shown().map(|s| { let id = s.solid.id; Of { metal: w.metal_of(id), mesh: s.seen.mesh.id, id: id.number(), part: id.number(), piece: None, name: if w.shown.len() == 1 { w.part.name.clone() } else { w.body_name(id) }, material: w.part.material_of(id).to_string(), wear: w.part.look(id).wear(), threads: threads.iter().filter(|t| t.body == id).copied().collect(), place: None, whole: None, apart: None, cable: None } }).collect();
         Some((Made { name: w.part.name.clone(), list }, shown().map(|s| s.solid.clone()).collect()))
     }
     /// The same of an assembly: every body where the joints hold it. The numbers are those of the parts list in the window.
@@ -286,8 +289,19 @@ impl App {
             let name = told.get(no).map_or_else(|| a.name(p.comp), |t| t.name.clone());
             let whole = never_cut(&name).then_some(true);
             let place = p.local.then(&a.doc.mech.world(p.comp).transform());
-            (Of { metal: None, mesh: f.shown.seen.mesh.id, id: stable(&[one[0], one[1], one[2], one[3], body]), part: no as u64 + 1, piece: Some(stable(&[one[0], one[1], one[2], one[3], p.only.map_or(0, |b| b.number())])), name, material: f.material.clone(), wear: f.wear, threads: f.threads.clone(), place: Some(place), whole, apart: a.ways.get(i).map(|w| *w * crate::asm::apart::FREE) }, f.shown.solid.clone())
+            (Of { metal: None, mesh: f.shown.seen.mesh.id, id: stable(&[one[0], one[1], one[2], one[3], body]), part: no as u64 + 1, piece: Some(stable(&[one[0], one[1], one[2], one[3], p.only.map_or(0, |b| b.number())])), name, material: f.material.clone(), wear: f.wear, threads: f.threads.clone(), place: Some(place), whole, apart: a.ways.get(i).map(|w| *w * crate::asm::apart::FREE), cable: None }, f.shown.solid.clone())
         }).collect();
+        // cables come after the parts, each one with a number of its own
+        let (made, no) = a.cable_bodies();
+        let mut had: Vec<u32> = vec![];
+        for (i, c) in made.iter().enumerate() {
+            if !had.contains(&c.cable) { had.push(c.cable); }
+            let one = [u64::from(c.cable), u64::MAX, i as u64];
+            let faces = (0..64).map(|i| Face { step: c.cable, side: app_doc::Side::Wall(i), copy: i, near: [0.0; 3] }).collect();
+            let solid = app_engine::Solid { id: app_doc::Body { step: c.cable, piece: i as u32 }, body: c.body.clone(), key: Default::default(), faces: Arc::new(faces) };
+            // numbers of shapes go up from one, so these come from the other end
+            l.push((Of { metal: None, mesh: u64::MAX - (no << 16) - i as u64, id: stable(&one), part: (told.len() + 1 + had.len()) as u64, piece: Some(stable(&one[..2])), name: a.doc.cables.get(&c.cable).map_or_else(String::new, |c| c.name.clone()), material: String::new(), wear: None, threads: vec![], place: None, whole: Some(true), apart: None, cable: a.doc.cables.get(&c.cable).zip(a.cables.runs.get(&c.cable)).map(|(c, r)| (crate::asm::flat::made(c, r), crate::asm::flat::grams(c, r))) }, solid));
+        }
         l.sort_by_key(|x| x.0.part);
         let (list, solids) = l.into_iter().unzip();
         (Made { name: self.work().map_or(String::new(), |w| w.part.name.clone()), list }, solids)
@@ -391,7 +405,7 @@ impl App {
         if let Some(s) = say { self.tell(&s, None); }
     }
     /// The drawing on the screen is not the last one yet.
-    pub fn paper_busy(&self) -> bool { self.paper().is_some_and(|p| p.busy || !p.todo.is_empty() || p.solids.is_none() || self.work().is_some_and(|w| p.told.as_ref().is_none_or(|t| !same(&t.1, w.sheets())))) }
+    pub fn paper_busy(&self) -> bool { !self.stuck() && self.paper().is_some_and(|p| p.busy || !p.todo.is_empty() || p.solids.is_none() || self.work().is_some_and(|w| p.told.as_ref().is_none_or(|t| !same(&t.1, w.sheets())))) }
 
     // ---- changing ----
     /// A change that needs the solids.

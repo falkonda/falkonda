@@ -318,8 +318,8 @@ impl Maker<'_> {
         // Leaning ones are turned out of the ground plane, and then moved out.
         let n = if n.z < 0.0 { -n } else { n };
         let (tilt, turn) = (n.z.clamp(-1.0, 1.0).acos().to_degrees(), n.x.atan2(-n.y).to_degrees());
-        let mut s = self.helper("", Does::Plane(st::Plane { from: On::Top, d: Num::from(0.0), about: Axis::X, angle: Said::plain(tilt).num() }))?;
-        if turn.abs() > 1e-9 { s = self.helper("", Does::Plane(st::Plane { from: On::Plane(s), d: Num::from(0.0), about: Axis::Z, angle: Said::plain(turn).num() }))?; }
+        let mut s = self.helper("", Does::Plane(st::Plane { from: On::Top, d: Num::from(0.0), about: Axis::X, angle: Said::plain(tilt).num(), ..Default::default() }))?;
+        if turn.abs() > 1e-9 { s = self.helper("", Does::Plane(st::Plane { from: On::Plane(s), d: Num::from(0.0), about: Axis::Z, angle: Said::plain(turn).num(), ..Default::default() }))?; }
         let f = *self.built.planes.get(&s)?;
         let d = (o - f.origin()).dot(f.z());
         if d.abs() > 1e-9 { s = self.helper("", Does::Plane(st::Plane { from: On::Plane(s), d: Said::plain(d).num(), ..Default::default() }))?; }
@@ -1272,8 +1272,8 @@ impl Maker<'_> {
         };
         let Some((on, _)) = by.and_then(|(o, n)| self.on(o, n)) else { return vec![] };
         let bodies = targets.as_ref().map(|t| self.named(target(t))).unwrap_or_default();
-        let mut ways = vec![vec![Does::Split(st::Split { bodies, by: on.clone(), one: false, flip: false, with: None })]];
-        for b in self.bodies().iter().map(|b| b.id) { ways.push(vec![Does::Split(st::Split { bodies: vec![b], by: on.clone(), one: false, flip: false, with: None })]); }
+        let mut ways = vec![vec![Does::Split(st::Split { bodies, by: on.clone(), one: false, flip: false, with: None, ..Default::default() })]];
+        for b in self.bodies().iter().map(|b| b.id) { ways.push(vec![Does::Split(st::Split { bodies: vec![b], by: on.clone(), one: false, flip: false, with: None, ..Default::default() })]); }
         ways
     }
 
@@ -1334,7 +1334,7 @@ impl Maker<'_> {
         let mut through = vec![];
         for s in &l.sections { let Some((sit, _)) = self.profile(target(match &s.form { SectionForm::Profile(p) | SectionForm::Placed { profile: p, .. } => p })).into_iter().next() else { return vec![] }; through.push(sit.step); }
         if through.len() < 2 { return vec![]; }
-        [false, true].into_iter().map(|ruled| vec![Does::Loft(st::Loft { through: through.clone(), ruled, result: result.clone() })]).collect()
+        [false, true].into_iter().map(|ruled| vec![Does::Loft(st::Loft { through: through.clone(), ruled, result: result.clone(), ..Default::default() })]).collect()
     }
 
     fn shift<O: MemberOrder>(&mut self, bodies: &Selection<O>, t: Option<&cadmpeg_ir::transform::Transform>, copy: bool, want: Option<&[Solid]>) -> Vec<Way> {

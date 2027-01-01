@@ -141,7 +141,7 @@ fn a_tilted_rim_is_an_ellipse() {
     let e = Engine::default();
     let mut p = Part::new("t");
     let a = p.add(Does::Simple(Simple { shape: Outline::Circle, d: 40.0.into(), h: 10.0.into(), ..Default::default() }));
-    let plane = p.add(Does::Plane(Plane { from: On::Top, d: 30.0.into(), about: Axis::X, angle: 60.0.into() }));
+    let plane = p.add(Does::Plane(Plane { from: On::Top, d: 30.0.into(), about: Axis::X, angle: 60.0.into(), ..Default::default() }));
     let b = build(&e, &p);
     let (top, _) = side(&b, a, |s| matches!(s, Side::End(_)));
     let i = b.bodies[0].body.edges().unwrap().iter().position(|q| q.faces.contains(&top)).unwrap();
@@ -188,7 +188,7 @@ fn a_trimmed_ellipse_follows() {
     let e = Engine::default();
     let mut p = Part::new("t");
     let a = p.add(Does::Simple(Simple { shape: Outline::Circle, d: 40.0.into(), h: 10.0.into(), ..Default::default() }));
-    let plane = p.add(Does::Plane(Plane { from: On::Top, d: 30.0.into(), about: Axis::X, angle: 60.0.into() }));
+    let plane = p.add(Does::Plane(Plane { from: On::Top, d: 30.0.into(), about: Axis::X, angle: 60.0.into(), ..Default::default() }));
     let b = build(&e, &p);
     let (top, _) = side(&b, a, |s| matches!(s, Side::End(_)));
     let i = b.bodies[0].body.edges().unwrap().iter().position(|q| q.faces.contains(&top)).unwrap();
@@ -228,7 +228,7 @@ fn free_edges_are_projected_as_they_are() {
     k.spline(&[at(0.0, 0.0).into(), at(30.0, -6.0).into(), at(34.0, 14.0).into(), at(10.0, 22.0).into()], true).unwrap();
     let from = p.add(Does::Sketch(Sketch { draw: Drawing(k), ..Default::default() }));
     let up = p.add(Does::Extrude(Extrude { of: from, h: 12.0.into(), result: Blend::New, ..Default::default() }));
-    let plane = p.add(Does::Plane(Plane { from: On::Top, d: 30.0.into(), about: Axis::Y, angle: 40.0.into() }));
+    let plane = p.add(Does::Plane(Plane { from: On::Top, d: 30.0.into(), about: Axis::Y, angle: 40.0.into(), ..Default::default() }));
     let b = build(&e, &p);
     let f = b.planes[&plane];
     let (top, _) = side(&b, up, |s| matches!(s, Side::End(_)));
@@ -266,7 +266,7 @@ fn crossing_walls_from_all_sides() {
     let mut seen = 0;
     for (about, angle) in [(Axis::X, 0.0), (Axis::X, 25.0), (Axis::X, 90.0), (Axis::Y, 50.0), (Axis::Y, 90.0), (Axis::Y, -70.0)] {
         let mut p = p.clone();
-        let plane = p.add(Does::Plane(Plane { from: On::Top, d: 70.0.into(), about, angle: angle.into() }));
+        let plane = p.add(Does::Plane(Plane { from: On::Top, d: 70.0.into(), about, angle: angle.into(), ..Default::default() }));
         let b = build(&e, &p);
         let s = &b.bodies[0];
         for i in 0..s.body.edges().unwrap().len() {
@@ -318,7 +318,7 @@ fn a_sketch_goes_into_another() {
     let dia = k.tie(ConKind::Dia(c).value(20.0)).unwrap();
     let from = p.add(Does::Sketch(Sketch { draw: Drawing(k), ..Default::default() }));
     let level = p.add(Does::Plane(Plane { from: On::Top, d: 30.0.into(), ..Default::default() }));
-    let tilted = p.add(Does::Plane(Plane { from: On::Top, d: 30.0.into(), about: Axis::X, angle: 45.0.into() }));
+    let tilted = p.add(Does::Plane(Plane { from: On::Top, d: 30.0.into(), about: Axis::X, angle: 45.0.into(), ..Default::default() }));
     let b = build(&e, &p);
     let flat = b.flats[&from].clone();
     let (n, g) = flat.plan.lines[0].clone();
@@ -425,7 +425,7 @@ mod ways {
         for (i, c) in all.into_iter().enumerate() {
             let mut p = Part::new("t");
             let id = p.add(Does::Curve(c));
-            let tilted = p.add(Does::Plane(Plane { from: On::Top, d: 30.0.into(), about: Axis::X, angle: 35.0.into() }));
+            let tilted = p.add(Does::Plane(Plane { from: On::Top, d: 30.0.into(), about: Axis::X, angle: 35.0.into(), ..Default::default() }));
             for on in [On::Top, On::Front, On::Right, On::Plane(tilted)] {
                 let b = build(&e, &p);
                 let (s, _) = brought(&e, &mut p, &b, id, on.clone()).unwrap_or_else(|| panic!("curve {i} on {on:?}"));

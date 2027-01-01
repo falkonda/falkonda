@@ -31,9 +31,12 @@ impl Work {
         }).collect()
     }
     /// The boards that are parts, as they really look.
-    pub(crate) fn boards_of(&self) -> Vec<(Arc<app_stage::Mesh>, Transform, Surface, Option<Name>)> {
+    /// `film`: joints move in it.
+    pub(crate) fn boards_of(&self, film: bool) -> Vec<(Arc<app_stage::Mesh>, Transform, Surface, Option<Name>)> {
         let Some(a) = &self.asm else { return vec![] };
-        self.drawn.iter().filter_map(|(i, r)| Some((a.pieces.get(*i)?.comp, self.scene.items.get(r.clone())?))).flat_map(|(c, l)| l.iter().map(move |q| (q.mesh.clone(), q.place, q.surface, Some(Name { step: c.number(), piece: BOARD })))).collect()
+        self.drawn.iter().filter_map(|(i, r)| Some((a.pieces.get(*i)?.comp, self.scene.items.get(r.clone())?))).flat_map(|(c, l)| l.iter().map(move |q| (q.mesh.clone(), q.place, q.surface, Some(Name { step: c.number(), piece: BOARD }))))
+            // a cable whose ends move against each other goes with none of them, and is made of pieces while they do
+            .chain(a.cables.shown().filter(|(k, _)| !film || a.cables.runs.get(k).is_none_or(|r| !r.moves())).flat_map(|(k, r)| { let on = a.cables.runs.get(&k).filter(|r| !r.moves()).and_then(|_| a.doc.cables.get(&k)?.stops.first()).map(|s| Name { step: s.on, piece: BOARD }); self.scene.items.get(r).into_iter().flatten().map(move |q| (q.mesh.clone(), q.place, q.surface, on)) })).chain(if film { a.links() } else { vec![] }).collect()
     }
 }
 
@@ -88,7 +91,7 @@ impl App {
         let all = scenes(pic, facts);
         if all.iter().all(|s| s.drives.is_empty()) { return Some(Plan::new(&p.things, pic, facts, size)); }
         let who: Vec<(Name, CompId)> = a.pieces.iter().map(|p| (name(p.comp, p.body), p.comp)).chain(w.drawn.iter().filter_map(|(i, _)| a.pieces.get(*i)).map(|p| (Name { step: p.comp.number(), piece: BOARD }, p.comp))).collect();
-        Some(Plan::moving(&p.things, pic, facts, size, Arc::new(Motion::new(&a.doc.mech, &who, &all))))
+        Some(Plan::moving(&p.things, pic, facts, size, Arc::new(Motion::with(&a.doc.mech, &who, &all, &|stands| a.links_at(stands)))))
     }
     /// A click on the picture picks a body, the same one once more lets go of it.
     pub fn pic_pick_comp(&mut self, at: app_ui::geom::Pt) {

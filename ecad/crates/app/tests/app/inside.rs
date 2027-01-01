@@ -53,6 +53,22 @@ fn a_new_board_goes_into_a_tab_of_its_own() {
 }
 
 #[test]
+fn problems_are_told_to_the_program_around_it() {
+    let (mut p, _) = inside("inside-tell");
+    p.app.run(ecad_app::app::Command::Problem);
+    assert_eq!(p.app.requests, [Request::Problem]);
+    p.app.requests.clear();
+    p.app.compute.pool.spawn(|| panic!("on purpose, for this test"));
+    while p.app.faults == 0 {
+        std::thread::sleep(std::time::Duration::from_millis(1));
+        p.now += 0.01;
+        p.app.update([], p.now);
+    }
+    assert!(p.app.requests.contains(&Request::Fault) && p.app.notice.is_none());
+    p.app.faults = 0;
+}
+
+#[test]
 fn the_start_is_that_of_the_program_around_it() {
     let (mut p, _) = inside("inside-start");
     p.app.run(ecad_app::app::Command::Start);

@@ -28,15 +28,19 @@ pub fn panel(v: &mut V<'_>) -> El {
     let (a, t) = (v.a, v.t);
     let Some(w) = a.work() else { return row() };
     if let Some(s) = &w.sketch { return crate::sketch::panel::right(v, w, s); }
+    if let Some(s) = &w.form { return crate::form::view::right(v, w, s); }
     if let Some(e) = crate::norms::sheet(v).or_else(|| crate::fasten::sheet(v)) { return e; }
     if w.tool.is_some() { return super::tool::card(v, w); }
+    if w.stuck() && (a.page().is_some() || a.paper().is_some() || a.test().is_some() || a.makes().is_some() || a.laid().is_some() || a.prints().is_some() || a.mills().is_some() || a.nests().is_some()) { return broken(v, w); }
     if a.page().is_some() { return super::picture::right(v, w); }
     if a.paper().is_some() { return super::paper::right(v); }
     if let Some(e) = crate::stock::sheet(v) { return e; }
     if a.test().is_some() { return super::trial::right(v); }
+    if a.makes().is_some() { return super::make::right(v); }
     if a.laid().is_some() { return super::metal::right(v); }
     if a.prints().is_some() { return super::print::right(v); }
     if a.mills().is_some() { return super::mill::right(v); }
+    if a.nests().is_some() { return super::nest::right(v); }
     if let Some(e) = crate::wear::sheet(v) { return e; }
     if let Some(q) = &w.asm { return crate::asm::right::panel(v, w, q); }
     let (list, foot): (Vec<El>, Option<El>) = match &w.sel[..] {
@@ -48,6 +52,7 @@ pub fn panel(v: &mut V<'_>) -> El {
             Sel::Step(id) => step(v, w, *id),
             Sel::Body(b) => (body_panel(v, w, *b), None),
             Sel::Plane(o) => (plane(t, w, o), None),
+            Sel::Spot(_) => (part(v, w), None),
             Sel::Shape(id, _) | Sel::Line(id, _) => (shape(t, w, *id, matches!(p.what, Sel::Shape(..))), None),
         },
         _ => (several(v, w), None),
@@ -55,6 +60,16 @@ pub fn panel(v: &mut V<'_>) -> El {
     // another thing in hand begins at its top
     let one = match &w.sel[..] { [p] => if let Sel::Step(id) = p.what { Some(id) } else { None }, _ => None };
     frame(t, ("right", one), list, foot)
+}
+/// Instead of a page that needs the shape of now, while a step does not fit.
+fn broken(v: &V<'_>, w: &Work) -> El {
+    let t = v.t;
+    let bad = w.built.as_ref().and_then(|b| b.steps.iter().find_map(|s| if let Is::Fails(f) = &s.is { Some((s.id, f)) } else { None }));
+    let name = bad.and_then(|(id, _)| w.part.step(id)).map_or("A step", |s| &s.name);
+    let mut e = section(t, true);
+    if let Some((_, f)) = bad { e = e.kid(note(t, Mood::Bad, &f.why, vec![])); }
+    let back = act(|a| { a.close_picture(); a.close_paper(); a.close_trial(); a.close_make(); a.close_flat(); a.close_print(); a.close_mill(); a.close_nest(); a.show_trouble(); });
+    frame(t, "broken", vec![title(t, Some("warn"), &format!("{name} does not fit"), Some(para("The part has no finished shape until this step is repaired.", body(), t.ink2))), e.kid(btn(t, None, "Show the step", Look::Main, back).margin(10.0, 0.0, 0.0, 0.0))], None)
 }
 /// What scrolls, and the foot that stays.
 pub fn frame(t: T, key: impl std::hash::Hash, list: Vec<El>, foot: Option<El>) -> El {
@@ -78,7 +93,7 @@ pub fn go(t: T, ic: &'static str, name: &str, say: &str, key: &str, does: Act) -
 fn empty(t: T, w: &Work) -> Vec<El> {
     let start = |id: &'static str| act(move |a: &mut App| a.start(id));
     vec![title(t, None, &w.part.name, says(t, "An empty part")),
-        section(t, true).kid(head(t, "Begin with")).kid(go(t, "sketch", "A sketch", "Draw on one of the three planes", "Shift S", start("sketch"))).kid(go(t, "block", "A box", "60 × 40 × 20, then pull it", "", start("block"))).kid(go(t, "cylinder", "A cylinder", "⌀40, 30 high, then pull it", "", start("cylinder"))),
+        section(t, true).kid(head(t, "Begin with")).kid(go(t, "sketch", "A sketch", "Draw on one of the three planes", "Shift S", start("sketch"))).kid(go(t, "block", "A box", "60 × 40 × 20, then pull it", "", start("block"))).kid(go(t, "cylinder", "A cylinder", "⌀40, 30 high, then pull it", "", start("cylinder"))).kid(go(t, "form", "A soft form", "Shaped like clay: a mouse, a handle, a helmet", "", start("form"))),
         section(t, false).kid(head(t, "Or bring something")).kid(go(t, "import", "Open a file", "Fusion 360, SolidWorks, STEP, or a mesh such as STL", "Ctrl O", act(|a| a.open_dialog()))).kid(go(t, "case", "A circuit board", "Gets a case with openings for its plugs. KiCad files.", "", start("case")))]
 }
 
@@ -104,9 +119,11 @@ fn body_facts(t: T, w: &Work, b: Option<names::Body>) -> Vec<El> {
     let open = match s { Some(s) => crate::work::open_of(&w.part, std::slice::from_ref(s)), None => crate::work::open_of(&w.part, &w.shown) };
     // half of a weight is not to be taken for all of it
     let mass = if g <= 0.0 && open > 0 { value(t, "needs a material") } else { value(t, grams(g)) };
+    let mass = if b.is_none() && w.asm.is_none() && (open == 0 || g <= 0.0) && !w.turning.open { row().gap(12.0).kid(crate::inertia::switch(t, w, "Inertia")).kid(mass) } else { mass };
     let mut l = vec![kv(t, if open > 0 && g > 0.0 { "Mass so far" } else { "Mass" }, mass), size(size3), kv(t, "Volume", value(t, if vol < 1000.0 { format!("{} mm³", wide(vol)) } else { format!("{} cm³", wide(vol / 1000.0)) }))];
     if b.is_none() && (open == 0 || g <= 0.0) {
         l.push(kv(t, "Centre of mass", row().gap(2.0).margin(0.0, -5.0, 0.0, 0.0).kid(value(t, format!("{}, {}, {}", fmt(c.x, 1), fmt(c.y, 1), fmt(c.z, 1)))).kid(ib_small(t, if w.heart { "eye" } else { "eyeoff" }, false, act(|a| if let Some(w) = a.work_mut() { w.heart = !w.heart; w.moved = true; })).tip(if w.heart { "Hide it" } else { "Show it on the part" }, "", ""))));
+        if w.asm.is_none() { l.extend(crate::inertia::lines(t, w)); }
     }
     l
 }
@@ -149,13 +166,14 @@ fn part(v: &mut V<'_>, w: &Work) -> Vec<El> {
         let id = w.id;
         let many = w.shown.len();
         let whole = (many > 1 && w.cases().next().is_none()).then(|| go(t, "asm", "Make an assembly of it", &format!("Each of the {many} bodies becomes a part that can move"), "", act(|a| a.assembly_of_bodies())).id("go-bodies"));
-        l.push(section(t, false).kid(head(t, "Go on with")).maybe(whole).maybe(w.metal().then(|| go(t, "flat", "Flat pattern", "The flat sheet for the laser, with bend lines and a bend table", "", act(|a| a.start("flat"))).id("go-flat"))).maybe((w.asm.is_none() && w.massive()).then(|| go(t, "printer", "Print it", "Best side, support and layers", "", act(|a| a.open_print())).id("go-print"))).maybe((w.asm.is_none() && w.massive()).then(|| go(t, "mill", "Mill it", "Block, tools and G-code", "", act(|a| a.open_mill())).id("go-mill"))).kid(go(t, "export", "Export it", "STEP, STL, 3MF and more", "Ctrl E", act(|a| a.open_export()))).kid(go(t, "drawing", "Drawing", "Sizes and tolerances on paper", "", act(|a| a.open_paper())).id("go-drawing")).kid(go(t, "load", "Strength and heat", "Does it hold? How hot does it get?", "", act(|a| a.open_trial(None))).id("go-trial")).kid(go(t, "asm", "Put it together with others", "Joints, movement, a parts list", "", act(move |a| a.new_assembly(Some(id)))).id("go-assembly")).kid(go(t, "image", "Picture", "A real picture or a turning video", "", act(|a| a.open_picture())).id("go-picture")).kid(go(t, "section", "Look inside", "Cut open, the part stays whole", "X", act(|a| a.start("section")))).kid(go(t, "measure", "Measure", "Point at one thing, then another", "I", act(|a| a.start("measure")))));
+        l.push(section(t, false).kid(head(t, "Go on with")).maybe(whole).maybe(w.metal().then(|| go(t, "flat", "Flat pattern", "The flat sheet for the laser, with bend lines and a bend table", "", act(|a| a.start("flat"))).id("go-flat"))).maybe((w.asm.is_none() && w.massive()).then(|| go(t, "printer", "Print it", "Best side, support and layers", "", act(|a| a.open_print())).id("go-print"))).maybe((w.asm.is_none() && w.massive()).then(|| go(t, "mill", "Mill it", "Stock, tools and G-code", "", act(|a| a.open_mill())).id("go-mill"))).kid(go(t, "export", "Export it", "STEP, STL, 3MF and more", "Ctrl E", act(|a| a.open_export()))).kid(go(t, "drawing", "Drawing", "Sizes and tolerances on paper", "", act(|a| a.open_paper())).id("go-drawing")).kid(go(t, "load", "Strength and heat", "Does it hold? How hot does it get?", "", act(|a| a.open_trial(None))).id("go-trial")).kid(go(t, "asm", "Put it together with others", "Joints, movement, a parts list", "", act(move |a| a.new_assembly(Some(id)))).id("go-assembly")).kid(go(t, "image", "Picture", "A real picture or a turning video", "", act(|a| a.open_picture())).id("go-picture")).maybe(w.has.flat.then(|| go(t, "nest", "Cut from sheets", "Laid onto a sheet, for laser, plasma or water", "", act(|a| a.open_nest())).id("go-nest"))).kid(go(t, "section", "Look inside", "Cut open, the part stays whole", "X", act(|a| a.start("section")))).kid(go(t, "measure", "Measure", "Point at one thing, then another", "I", act(|a| a.start("measure")))));
     }
     l
 }
 
 fn checks(t: T, w: &Work, passed: bool) -> El {
-    let mut e = section(t, false).kid(head(t, "Checks"));
+    let make = (w.asm.is_none() && !w.shown.is_empty()).then(|| link(t, "Can it be made?", act(|a| a.open_make())).id("go-make").tip("Can it be made?", "", "Printed, milled, bent from a sheet or moulded: what stands in the way, and what mends it"));
+    let mut e = section(t, false).kid(row().justify(Put::Between).align(Put::Center).kid(head(t, "Checks")).maybe(make));
     let Some(b) = &w.built else { return e.kid(check(t, Mood::Plain, "Being built", None)) };
     let bad: Vec<&app_engine::Done> = b.steps.iter().filter(|s| matches!(s.is, Is::Fails(_))).collect();
     let waits = b.steps.iter().filter(|s| matches!(s.is, Is::Waits(_))).count();
@@ -205,7 +223,8 @@ fn face(v: &mut V<'_>, w: &Work, f: &Face) -> Vec<El> {
     l.push(e);
     let mut e = list(t);
     if flat { e = e.kid(does(t, "sketch", "Sketch on it")).kid(does(t, "extrude", "Extrude")).kid(does(t, "hole", "Hole")); }
-    if w.round_of(f).is_some() { e = e.kid(does(t, "thread", "Thread")); }
+    if w.thread_of(f).is_some() { e = e.kid(does(t, "thread", "Thread")); }
+    if w.is_bent(f) { e = e.kid(does(t, "axis", "Axis through its middle")).kid(does(t, "plane", "Plane that touches it")); }
     if w.sheet_of(&app_doc::steps::On::Face(*f)).is_some() { e = e.kid(does(t, "text3d", "Write on it")); }
     if flat && w.metal() { e = e.kid(does(t, "flange", "Fold sides up from it")).kid(does(t, "hem", "Hem its edges")); }
     e = e.kid(does(t, "round", "Fillet its edges")).kid(does(t, "chamfer", "Chamfer its edges")).kid(does(t, "measure", "Measure from it"));
@@ -220,7 +239,7 @@ fn edge(v: &mut V<'_>, w: &Work, e: &Edge) -> Vec<El> {
     let mut q = section(t, true);
     for (k, s) in crate::measure::alone(w, &Sel::Edge(*e)) { q = q.kid(kv(t, k, value(t, s))); }
     vec![title(t, None, &up(&about::edge_name(w, e)), made(t, w.made_by(&Sel::Edge(*e)).and_then(|id| w.part.step(id)).map(|s| &**s))), q,
-        if w.find_edge(e).is_some_and(|(b, i)| w.shown[b].is_rim(i)) { list(t).kid(does(t, "patch", "Close this opening")).kid(does(t, "extend", "Let the surface go on")).kid(does(t, "ruled", "Put a strip on it")) } else { list(t).kid(does(t, "round", "Fillet it")).kid(does(t, "chamfer", "Chamfer it")) }.kid(does(t, "measure", "Measure from it"))]
+        if w.find_edge(e).is_some_and(|(b, i)| w.shown[b].is_rim(i)) { list(t).kid(does(t, "patch", "Close this opening")).kid(does(t, "extend", "Let the surface go on")).kid(does(t, "ruled", "Put a strip on it")) } else { list(t).kid(does(t, "round", "Fillet it")).kid(does(t, "chamfer", "Chamfer it")) }.kid(does(t, "plane", "Plane across it")).kid(does(t, "point", if w.is_ring(e) { "Point in its middle" } else { "Point on it" })).kid(does(t, "measure", "Measure from it"))]
 }
 
 /// All numbers of a step: its sizes first, then where it stands.
@@ -237,13 +256,14 @@ fn numbers(v: &V<'_>, s: &Step) -> El {
     }
     if let (Some(l), Some(w)) = (s.words(), a.work()) { e = e.kid(kv(t, if l.contains('\n') { "Lines" } else { "Words" }, value(t, w.part.say(&w.vals, l).unwrap_or_else(|_| l.into())).shrink(1.0))); }
     let main = s.main();
-    let many = matches!(&s.does, Does::Hole(h) if h.spots.len() > 1);
+    let many = matches!(&s.does, Does::Hole(h) if h.of == 0 && h.spots.len() > 1);
     let place = |k: &Key| matches!(k.0, "x" | "y" | "z") && !matches!(s.does, Does::Move(_));
-    let all: Vec<Key> = s.numbers().iter().map(|n| n.0).filter(|k| k.1 == 0 && !(many && place(k))).collect();
+    let all: Vec<Key> = s.numbers().iter().map(|n| n.0).filter(|k| k.1 == 0 && !(many && place(k)) && !(matches!(s.does, Does::Pattern(_)) && (place(k) || k.0 == "own"))).collect();
     for k in main.iter().copied().chain(all.iter().copied().filter(|k| Some(*k) != main && !place(k))).chain(all.iter().copied().filter(|k| Some(*k) != main && place(k))) {
         let big = Some(k) == main;
         e = e.kid(row().min_h(if big { 38.0 } else { 31.0 }).gap(10.0).justify(Put::Between).kid(line(s.about(k).0, if big { mid() } else { body() }, if big { t.ink } else { t.ink2 })).kid(a.num(doc(s.id, k), if big { "big" } else { "panel" }, if big { How::Big } else { How::Plain })));
     }
+    if let Does::Hole(h) = &s.does && h.of != 0 && let Some(w) = a.work() { let n = w.taken(h).iter().filter(|d| d.2).count(); e = e.kid(kv(t, "Places", value(t, format!("{}, {}", count(n, "point", "points"), w.part.step(h.of).map_or("a sketch that is gone".into(), |s| s.name.clone()))).shrink(1.0))); }
     if many && let Does::Hole(h) = &s.does { e = e.kid(kv(t, "Places", value(t, h.spots.len().to_string()))); }
     e
 }
@@ -281,6 +301,7 @@ fn step(v: &mut V<'_>, w: &Work, id: u32) -> (Vec<El>, Option<El>) {
             e = e.kid(action(t, "sketch", "Open the sketch", "Enter", act(move |a| a.edit_step(id)))).kid(does(t, "extrude", "Pull it up or cut with it"));
             // what takes a drawing and does not stand in the bar
             if w.free_sketches(true).contains(&id) { e = e.kid(does(t, "revolve", "Turn it around a line")); }
+            if !w.shown.is_empty() && w.dotted().contains(&id) { e = e.kid(does(t, "hole", "Holes at its points")); }
             if !w.shown.is_empty() { e = e.kid(does(t, "project", "Put it onto a face")).kid(does(t, "rib", "Make ribs from its lines")); }
         }
         Does::Curve(_) | Does::Meet(_) | Does::Bridge(_) => { e = e.kid(action(t, "settings", "Edit", "Enter", act(move |a| a.edit_step(id)))).kid(does(t, "sweep", "Lead a wire or a shape along it")).kid(does(t, "bridge", "Go on to another curve")); }

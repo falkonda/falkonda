@@ -63,12 +63,17 @@ impl Assembly {
             break;
         }
         if open.is_empty() {
-            open = (0..m.loops.len()).filter(|&l| m.loops[l].group == NONE && { let l = &m.loops[l]; let (mm, a) = m.gap_plain(l, &m.round(&s.look, l)); mm > fine(l.arm) || a * l.arm > fine(l.arm) }).take(1).collect();
+            open = (0..m.loops.len()).filter(|&l| m.loops[l].group == NONE && { let l = &m.loops[l]; let (mm, a) = m.opens(&s.look, l); mm > fine(l.arm) || a * l.arm > fine(l.arm) }).take(1).collect();
         }
         if open.is_empty() { return None; }
         let mut out = vec![];
         let (mut vars, mut bodies) = (vec![], vec![]);
         for l in open {
+            if m.loops[l].row != NONE {
+                let r = &m.rows[m.loops[l].row as usize];
+                out.push(r.link as usize);
+                for d in r.dofs() { let d = &m.dofs[d as usize]; out.push(m.edges[d.edge as usize].joint as usize); if d.var != NONE { vars.push(d.var); } }
+            }
             for &(e, _) in &m.loops[l].steps {
                 let e = &m.edges[e as usize];
                 out.push(e.joint as usize);
@@ -142,7 +147,7 @@ impl Assembly {
         let held = joints.iter().flat_map(|&i| { let j = &self.joints[i]; j.values().iter().enumerate().filter_map(|(k, v)| v.drive.map(|d| (j.id.val(k as u8), d))) }).next();
         let links: Vec<&Link> = links.iter().filter_map(|l| self.link_of(*l)).collect();
         let Some((v, d)) = held else {
-            let mut ends: Vec<Val> = links.iter().flat_map(|l| [l.from, l.to]).collect();
+            let mut ends: Vec<Val> = links.iter().flat_map(|l| l.vals()).collect();
             ends.sort_unstable_by_key(|v| (v.joint, v.k));
             ends.dedup();
             if links.len() >= ends.len() { return format!("These links lead back to where they began and ask for different numbers: {}.", some(&links.iter().map(|l| self.link_name(l.id)).collect::<Vec<_>>())); }
@@ -154,7 +159,7 @@ impl Assembly {
         let (mut known, mut i) = (vec![(v, d)], 0);
         while let Some(&(v, n)) = known.get(i) {
             i += 1;
-            for l in &links {
+            for l in links.iter().filter(|l| l.is_plain()) {
                 let (to, n) = if l.from == v { (l.to, l.ratio * n + l.offset) } else if l.to == v { (l.from, (n - l.offset) / l.ratio) } else { continue };
                 if known.iter().any(|k| k.0 == to) { continue; }
                 known.push((to, n));
