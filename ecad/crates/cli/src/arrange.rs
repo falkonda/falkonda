@@ -66,9 +66,9 @@ pub fn run(path: &str, options: &[&str]) -> crate::Outcome {
         let free = (1..).map(|i| format!("{}-arranged{}.kicad_pcb", own.display(), if i > 1 { format!("-{i}") } else { String::new() }));
         let mut free = free.filter(|name| !Path::new(name).exists());
         let out = out.map(str::to_owned).or_else(|| free.next()).ok_or(NOTHING)?;
-        return routed(&board, &all?, is_stopped, &out, tells, gets_ground, &compute);
+        return routed((&board, &roles), &all?, is_stopped, &out, tells, gets_ground, &compute);
     }
-    let found = arrange(&board, roles, &wanted, &|_| true);
+    let found = arrange(&board, roles.clone(), &wanted, &|_| true);
     if found.is_empty() {
         println!("{NOTHING}");
         return Ok(ExitCode::SUCCESS);
@@ -104,7 +104,7 @@ pub fn run(path: &str, options: &[&str]) -> crate::Outcome {
         with_ground(&mut placed)?;
         crate::files::save(&placed, &name)?;
         ecad_finish::keep(&mut placed, &name)?;
-        tell_misplaced(&placed, f);
+        tell_places(&placed, &roles, f);
         println!("wrote {}{without}", name.display());
         board.undo();
     }
@@ -120,14 +120,16 @@ fn without(board: &Board, old: &[NodeId]) -> String {
     }
 }
 
-/// Says so if a part did not come to the place that a person wants. Its reason stands in `--why` only.
-fn tell_misplaced(placed: &Board, f: &Proposal) {
+/// Says so if a part did not come to the place that a person wants, and what is lost where parts stand too near to
+/// each other. The reason of a place stands in `--why` only.
+fn tell_places(placed: &Board, roles: &Roles, f: &Proposal) {
     let moved = |b: &ecad_arrange::wish::Broken| f.moves.iter().any(|m| m.node == b.node);
     let all: Vec<_> = ecad_arrange::wish::misplaced(placed).into_iter().filter(moved).collect();
     all.iter().for_each(|b| println!("  {}", b.text));
     if !all.is_empty() {
         println!("  If there was no room: make the board larger, name another place or take a smaller part. Then place again.");
     }
+    ecad_finish::told_of_distances(placed, roles).iter().for_each(|t| println!("  {t}"));
 }
 
 /// Says so if copper goes that a person locked.
@@ -173,7 +175,7 @@ fn tell(f: &Proposal, why: bool) {
 }
 
 /// Says what became of layouts that were routed, and writes the best one with its tracks.
-fn routed(board: &Board, all: &[Trial], is_stopped: bool, out: &str, tells: bool, gets_ground: bool, compute: &Compute) -> crate::Outcome {
+fn routed((board, roles): (&Board, &Roles), all: &[Trial], is_stopped: bool, out: &str, tells: bool, gets_ground: bool, compute: &Compute) -> crate::Outcome {
     let Some(best) = all.first() else {
         println!("{}", if is_stopped { "stopped before there was a layout" } else { NOTHING });
         return Ok(ExitCode::from(u8::from(is_stopped)));
@@ -195,7 +197,7 @@ fn routed(board: &Board, all: &[Trial], is_stopped: bool, out: &str, tells: bool
     doubts.extend(ecad_finish::doubts(&finished, false));
     crate::files::save(&finished, out)?;
     ecad_finish::keep(&mut finished, Path::new(out))?;
-    tell_misplaced(&finished, &best.proposal);
+    tell_places(&finished, roles, &best.proposal);
     println!("wrote layout 1 with its tracks to {out}");
     crate::fab::tell(&doubts);
     Ok(if best.routed.open.is_empty() { ExitCode::SUCCESS } else { ExitCode::FAILURE })
