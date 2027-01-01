@@ -74,7 +74,7 @@ impl Bits {
                 for &b in ring.iter() {
                     let (ay, by) = (f64::from(a.y), f64::from(b.y));
                     if (ay <= y) != (by <= y) {
-                        at.push(f64::from(a.x) + (y - ay) / (by - ay) * f64::from(b.x - a.x));
+                        at.push(f64::from(a.x) + (y - ay) / (by - ay) * (f64::from(b.x) - f64::from(a.x)));
                     }
                     a = b;
                 }

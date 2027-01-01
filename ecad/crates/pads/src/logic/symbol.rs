@@ -86,7 +86,7 @@ pub fn figures(p: &Piece, to: &dyn Fn(Pt) -> Pt, body: bool) -> Vec<Figure> {
     if matches!(p.kind, PieceKind::Circle | PieceKind::FilledCircle) {
         let [a, .., b] = p.corners[..] else { return Vec::new() };
         let (a, b) = (to(a.at), to(b.at));
-        let center = pt((a.x + b.x) / 2, (a.y + b.y) / 2);
+        let center = pt(a.x.midpoint(b.x), a.y.midpoint(b.y));
         let radius = (a.distance(b) / 2.0).round() as Nm;
         return vec![of(Shape::Circle { center, radius }, paint)];
     }
@@ -290,7 +290,7 @@ fn inward(d: &Drawing, at: Pt) -> Way {
     if space.is_empty() {
         return Way::Right;
     }
-    let middle = pt((space.min.x + space.max.x) / 2, (space.min.y + space.max.y) / 2);
+    let middle = pt(space.min.x.midpoint(space.max.x), space.min.y.midpoint(space.max.y));
     Way::of(place(middle - at))
 }
 
@@ -413,7 +413,7 @@ fn signals(kind: &Type, m: &mut Maker) {
     });
     let taken: Vec<Pt> = of_pins.collect();
     let space = Rect::of(taken.iter().copied());
-    let middle = if space.is_empty() { Pt::default() } else { pt((space.min.x + space.max.x) / 2, (space.min.y + space.max.y) / 2) };
+    let middle = if space.is_empty() { Pt::default() } else { pt(space.min.x.midpoint(space.max.x), space.min.y.midpoint(space.max.y)) };
     let step = |v: Nm| v / (50 * MIL) * 50 * MIL;
     let mut at = pt(step(middle.x), step(middle.y));
     while taken.contains(&at) {

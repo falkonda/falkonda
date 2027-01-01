@@ -144,7 +144,7 @@ As commands: `ecad ipc2581 board.kicad_pcb board.xml` and `ecad odb board.kicad_
 
 ## Solder it by hand
 
-This comes with the version after 0.7.0.
+This comes with the version after 0.8.0.
 
 **Interactive BOM** makes one page for the browser that lies open beside the soldering iron. It shows where each part goes,
 which way round, and what is done already.

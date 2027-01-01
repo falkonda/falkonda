@@ -51,7 +51,7 @@ ecad quality board.kicad_pcb                   # any board, also one that somebo
 ecad quality mine.kicad_pcb theirs.kicad_pcb   # numbers of both side by side
 ```
 
-This comes with the next version. Behind each line stands where its limit comes from: a rule of your board, a calculation, or our opinion.
+Behind each line stands where its limit comes from: a rule of your board, a calculation, or our opinion.
 
 ## Does it fit its case, and how warm does it get inside?
 
@@ -158,7 +158,7 @@ ecad ibis board.kicad_pcb --chips slow             # then `ecad eye` and `ecad e
 
 Falkonda never runs programs that come with such files (AMI). It reads the rest and says so.
 
-This comes with the version after 0.7.0.
+This comes with the version after 0.8.0.
 
 ## Remarks
 

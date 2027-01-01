@@ -77,6 +77,9 @@ pub fn build_drill_map(
     if area == Rect::EMPTY {
         area = Rect::of([Pt::default()]);
     }
+    // On a board metres away the table still needs its place.
+    let most = Nm::MAX / 2;
+    area = Rect::of([area.min, area.max].map(|p| Pt { x: p.x.clamp(-most, most), y: p.y.clamp(-most, most) }));
 
     sink.begin(Source::Frame(rows.len() as u32), NetId(0));
     let size = Pt { x: mm(LETTER), y: mm(LETTER) };

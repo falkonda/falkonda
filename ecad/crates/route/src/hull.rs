@@ -158,7 +158,7 @@ fn against(diagonal: Segment, corners: &[Pt], clearance: Nm) -> Segment {
 /// An outline around a polygon without dents.
 fn polygon_hull(corners: &[Pt], clearance: Nm) -> Option<Chain> {
     let r = Rect::of(corners.iter().copied()).grown(clearance);
-    let (min, max, h) = (r.min, r.max, r.max.y - r.min.y);
+    let (min, max, h) = (r.min, r.max, r.max.y.saturating_sub(r.min.y));
     let top = seg(pt(min.x, max.y), max);
     let right = seg(max, pt(max.x, min.y));
     let bottom = seg(pt(max.x, min.y), min);
