@@ -131,6 +131,8 @@ anything.
 
 *Comes after 0.8.0.*
 
+![Two clicks make a slot, and a number makes it wider](../pictures/slot.webp)
+
 A slot is a long hole. You need one for the flat pins of a power plug, for a strap, or between two pads with high voltage: along the surface, the way from
 one to the other gets longer.
 
@@ -186,6 +188,8 @@ In a schematic the same buttons line up symbols, with their wires.
 ## Push parts aside
 
 *Comes after 0.8.0.*
+
+![A capacitor goes where a resistor is, and the resistor makes room](../pictures/push-aside.webp)
 
 There is no room where a part has to go? Put it there anyway.
 
