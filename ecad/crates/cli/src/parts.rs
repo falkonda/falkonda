@@ -28,6 +28,8 @@ pub fn run(what: &str, words: &[&str]) -> Outcome {
         "packages" => packages(),
         "packs" => packs(words),
         "share" => share(words),
+        "pack" => pack(words),
+        "unpack" => unpack(words),
         "edit" => crate::draw_part::edit(words),
         "pads" => crate::draw_pads::pads(words),
         "give" => give(words),
@@ -41,7 +43,7 @@ pub fn run(what: &str, words: &[&str]) -> Outcome {
         "shops" => crate::buy::shops(words),
         "team" => crate::team::team(words),
         _ => {
-            let all = "find, add, make, edit, pads, read, get, packages, packs, share, give, follow, check, collect, keep, instead, buy, have, shops and team";
+            let all = "find, add, make, edit, pads, read, get, packages, packs, share, pack, unpack, give, follow, check, collect, keep, instead, buy, have, shops and team";
             Err(format!("ecad parts can {all}, not {what}").into())
         }
     }
@@ -168,6 +170,60 @@ fn packs(words: &[&str]) -> Outcome {
         }
         _ => return Err("say: ecad parts packs add ADDRESS, load NAME or remove NAME".into()),
     }
+    Ok(ExitCode::SUCCESS)
+}
+
+/// Libraries as they are, as one file.
+fn pack(words: &[&str]) -> Outcome {
+    let (mut paths, mut about) = (Vec::new(), About::default());
+    let mut words = words.iter();
+    while let Some(&word) = words.next() {
+        let mut next = || words.next().copied().ok_or(format!("{word} needs a value"));
+        match word {
+            "--name" => about.name = next()?.to_owned(),
+            "--licence" | "--license" => about.licence = next()?.to_owned(),
+            "--credits" => about.credits = next()?.to_owned(),
+            w if w.starts_with("--") => return Err(format!("unknown option {w}").into()),
+            w => paths.push(std::path::PathBuf::from(w)),
+        }
+    }
+    let file = paths.pop().filter(|f| f.extension().is_some_and(|e| e == "pack") && !paths.is_empty());
+    let file = file.ok_or("say: ecad parts pack LIBRARY.pretty... FILE.pack")?;
+    if about.name.is_empty() {
+        about.name = file.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+    }
+    if about.licence.is_empty() {
+        about.licence = "not told".to_owned();
+        eprintln!("note: if others get it, say what they may do with it: --licence CC0-1.0");
+    }
+    let made = ecad_parts::pack_files(&paths, about)?;
+    made.notes.iter().for_each(|n| eprintln!("note: {n}"));
+    if made.symbols + made.footprints == 0 {
+        return Err("there are no parts in it".into());
+    }
+    ecad_save::write(&file, &made.bytes)?;
+    let (s, f, m, mb) = (made.symbols, made.footprints, made.models, made.bytes.len() as f64 / 1e6);
+    println!("{}: {s} symbols, {f} footprints, {m} 3D files, {mb:.2} MB", file.display());
+    Ok(ExitCode::SUCCESS)
+}
+
+/// A pack as libraries of KiCad, to work on.
+fn unpack(words: &[&str]) -> Outcome {
+    let (name, to) = match words {
+        [name, "--to", to] => (*name, Path::new(*to)),
+        [name] => (*name, Path::new(".")),
+        _ => return Err("say: ecad parts unpack FILE.pack --to FOLDER".into()),
+    };
+    let done = if Path::new(name).is_file() {
+        let bytes: &'static [u8] = std::fs::read(name)?.leak();
+        ecad_parts::unpack(&ecad_library::pack::Pack::open(bytes)?, to)?
+    } else {
+        let (all, _) = Outside::of_user().ok_or("no folder for own parts is known")?.all();
+        let found = all.iter().find(|a| a.pack.about.name == name || a.address == name);
+        ecad_parts::unpack(&found.ok_or(format!("there is no file and no pack {name}"))?.pack, to)?
+    };
+    done.libraries.iter().for_each(|l| println!("{}", l.display()));
+    println!("{} symbols, {} footprints", done.symbols, done.footprints);
     Ok(ExitCode::SUCCESS)
 }
 

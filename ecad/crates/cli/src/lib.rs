@@ -432,6 +432,12 @@ ecad: tools for KiCad boards and schematics
   ecad parts share FILE.pack --licence CC0-1.0
                                 make a pack of your own parts for others, 3D files included
       --name TEXT  --credits TEXT  --library NAME ...  --from FOLDER
+  ecad parts pack LIBRARY.pretty... FILE.pack
+                                libraries of KiCad as one file that loads fast: folders of footprints,
+                                .kicad_sym, or a folder with many of them
+      --name TEXT  --licence CC0-1.0  --credits TEXT
+  ecad parts unpack FILE.pack --to FOLDER
+                                a pack as libraries of KiCad again, a file for each footprint
   ecad parts edit NAME          shows the pins of a symbol, and changes it. One of another library is
                             copied into your own parts first
       --pin 3 [--name EN] [--number 4] [--kind input] [--look inverted] [--side left]

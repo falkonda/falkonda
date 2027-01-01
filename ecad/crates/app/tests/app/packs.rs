@@ -82,6 +82,24 @@ fn a_pack_goes_only_when_the_window_closes() {
 }
 
 #[test]
+fn a_pack_becomes_files_to_work_on() {
+    let (mut p, dir) = with_own("packs-files");
+    p.app.downloads = Some(dir.join("downloads"));
+    let packed = dir.join("gauges.pack");
+    std::fs::write(&packed, pack()).unwrap();
+    drops(&mut p, &[packed]);
+    p.opens_packs();
+    p.app.requests.clear();
+    p.clicks_button("unpack 0");
+    p.waits_for_packs();
+    let folder = dir.join("downloads").join("Gauges");
+    assert!(p.app.requests.iter().any(|r| matches!(r, Request::Show(f) if *f == folder)));
+    let ends = |e: &str| std::fs::read_dir(&folder).unwrap().any(|f| f.unwrap().path().extension().unwrap() == e);
+    assert!(ends("pretty") && ends("kicad_sym"));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn own_parts_become_a_pack_for_others() {
     let (mut p, dir) = with_own("packs-share");
     // A field with a file of this computer must not go out.

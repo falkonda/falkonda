@@ -12,6 +12,7 @@
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 
+mod files;
 mod found;
 mod keep;
 mod old;
@@ -19,6 +20,7 @@ mod share;
 pub mod sheet;
 mod store;
 
+pub use files::{Unpacked, pack_files, unpack};
 pub use found::{Found, LeftOut, Part};
 pub use keep::{Kept, keep};
 pub use share::{FOLDER_VARIABLE, Shared, for_others, is_local};

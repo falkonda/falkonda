@@ -37,6 +37,8 @@ enum News {
     /// All of the pack at this address is here, or why not.
     Loaded(String, Result<(), String>),
     Shared(Result<Shared, String>),
+    /// A pack as libraries in this folder.
+    Files(String, std::io::Result<PathBuf>),
     /// Some work ended without an answer. It could have been any.
     Lost,
     Given(Given),
@@ -111,6 +113,7 @@ enum Pressed {
     Add,
     Fetch,
     Load(usize),
+    Files(usize),
     Out(usize, bool),
     Share,
     Give,
@@ -327,7 +330,11 @@ impl Packs {
                 *pressed = Some(Pressed::Out(i, true));
             }
             line.cut_right(GAP);
-            let side = line.cut_right(150.0);
+            if !r.is_loading && ui.side_button(&format!("unpack {i}"), line.cut_right(84.0).inset(0.0, 5.0), say!("As files")) {
+                *pressed = Some(Pressed::Files(i));
+            }
+            line.cut_right(GAP);
+            let side = line.cut_right(130.0);
             if r.is_loading {
                 let words = say!("{} of {}", megabytes(here), megabytes(all));
                 ui.text(side, Side::Right, &words, small);
@@ -640,6 +647,17 @@ impl App {
                         (s.is_busy, s.why) = (false, Some(fault()));
                     }
                 }
+                News::Files(address, result) => {
+                    let Some(row) = packs.rows.iter_mut().find(|r| r.added.address == address) else { continue };
+                    row.is_loading = false;
+                    match result {
+                        Ok(folder) => {
+                            said = Some(say!("{} lies there as libraries of KiCad, a file for each footprint", folder.display()));
+                            self.requests.push(Request::Show(folder));
+                        }
+                        Err(e) => row.why = Some(unwritten(&e)),
+                    }
+                }
                 News::Shared(result) => {
                     let Some(s) = &mut packs.sharing else { continue };
                     s.is_busy = false;
@@ -803,6 +821,20 @@ impl App {
                 self.in_background(move || {
                     let result = added.load_all().map_err(|e| e.to_string());
                     News::Loaded(added.address, result)
+                });
+            }
+            Pressed::Files(i) => {
+                let Some(downloads) = self.downloads.clone().or_else(ecad_parts::sheet::downloads) else { return };
+                let row = &mut packs.rows[i];
+                (row.is_loading, row.why) = (true, None);
+                let added = row.added.clone();
+                self.in_background(move || {
+                    let name = ecad_parts::file_name(&added.pack.about.name);
+                    let mut names = std::iter::once(name.clone()).chain((2..).map(|i| format!("{name} {i}")));
+                    let free = names.find_map(|n| Some(downloads.join(n)).filter(|p| !p.exists()));
+                    let folder = free.expect("one of them is free");
+                    let result = ecad_parts::unpack(&added.pack, &folder).map(|_| folder);
+                    News::Files(added.address, result)
                 });
             }
             Pressed::Out(i, is_out) => packs.rows[i].is_out = is_out,

@@ -170,7 +170,7 @@ fn field_text(doc: &Doc, symbol: NodeId, name: &str) -> Option<String> {
 }
 
 /// The files of a library in order. There are none if it has no such folder.
-fn read_all(folder: &Path, ending: &str) -> Result<Vec<(PathBuf, Doc)>, LibraryError> {
+pub(crate) fn read_all(folder: &Path, ending: &str) -> Result<Vec<(PathBuf, Doc)>, LibraryError> {
     if !folder.is_dir() {
         return Ok(Vec::new());
     }
@@ -186,7 +186,7 @@ fn read_all(folder: &Path, ending: &str) -> Result<Vec<(PathBuf, Doc)>, LibraryE
     ecad_library::pack::files(folder, ending).map_err(failed)?.into_iter().map(read).collect()
 }
 
-fn file_name(path: &Path) -> String {
+pub(crate) fn file_name(path: &Path) -> String {
     path.file_stem().unwrap_or_default().to_string_lossy().into_owned()
 }
 
@@ -267,10 +267,11 @@ fn find_models(doc: &mut Doc, folder: &Path) {
 }
 
 /// Makes a symbol or footprint complete for other people: its 3D files go into it, and no path of this computer stays.
-/// `notes` gets what is lost by that.
-pub fn for_others(doc: &mut Doc, own: &str, notes: &mut Vec<String>) {
-    take_models_in(doc, own, true, notes);
+/// `notes` gets what is lost by that. Gives the number of 3D files.
+pub fn for_others(doc: &mut Doc, own: &str, notes: &mut Vec<String>) -> usize {
+    let models = take_models_in(doc, own, true, notes);
     without_paths(doc, own, notes);
+    models
 }
 
 /// Gives footprints of the own library the name that it has in the pack.
