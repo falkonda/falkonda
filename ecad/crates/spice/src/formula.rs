@@ -106,6 +106,10 @@ pub(crate) enum One {
     Step,
     /// The value kept between 0 and 1.
     Ramp,
+    /// Another number between 0 and 1 for each whole number.
+    Random,
+    /// The same, with a smooth way from one to the next.
+    RandomSmooth,
 }
 
 /// Functions of two values.
@@ -200,6 +204,11 @@ impl One {
             One::Truncate => x.trunc(),
             One::Step => 0.5 * (1.0 + truth(x > 0.0) - truth(x < 0.0)),
             One::Ramp => x.clamp(0.0, 1.0),
+            One::Random => random(x.floor()),
+            One::RandomSmooth => {
+                let (part, from) = (x - x.floor(), random(x.floor()));
+                from + (random(x.floor() + 1.0) - from) * part * part * (3.0 - 2.0 * part)
+            }
         }
     }
 
@@ -228,6 +237,10 @@ impl One {
             One::Acosh => divide(1.0, (x * x - 1.0).sqrt()),
             One::Atanh => divide(1.0, 1.0 - x * x),
             One::Ramp if x > 0.0 && x <= 1.0 => 1.0,
+            One::RandomSmooth => {
+                let part = x - x.floor();
+                (random(x.floor() + 1.0) - random(x.floor())) * 6.0 * part * (1.0 - part)
+            }
             One::Not
             | One::Sign
             | One::Ceil
@@ -235,6 +248,7 @@ impl One {
             | One::Round
             | One::Truncate
             | One::Step
+            | One::Random
             | One::Ramp => 0.0,
         }
     }
@@ -242,6 +256,14 @@ impl One {
 
 /// The slope at which `exp` goes on above 14.
 const EXP_14: f64 = 1202604.284;
+
+/// A number between 0 and 1 that looks like chance but is always the same for the same `x`.
+fn random(x: f64) -> f64 {
+    let mut bits = (x as i64 as u64).wrapping_add(0x9e3779b97f4a7c15);
+    bits = (bits ^ (bits >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);
+    bits = (bits ^ (bits >> 27)).wrapping_mul(0x94d049bb133111eb);
+    ((bits ^ (bits >> 31)) >> 11) as f64 / (1u64 << 53) as f64
+}
 
 fn divide(a: f64, b: f64) -> f64 {
     a / if b >= 0.0 { b + TINY } else { b - TINY }
@@ -489,7 +511,7 @@ impl Formula {
 }
 
 /// Puts a formula together. Parts that do not depend on the circuit are calculated at once.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(crate) struct Builder {
     formula: Formula,
     known: HashMap<Op, u32>,

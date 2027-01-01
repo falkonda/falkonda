@@ -107,7 +107,7 @@ fn colors(name: &str) -> Result<Look, Box<dyn std::error::Error>> {
 }
 
 fn save_png(path: &str, pixels: &[u8], w: u32, h: u32) -> Result<(), Box<dyn std::error::Error>> {
-    Ok(std::fs::write(path, png(pixels, w, h)?)?)
+    Ok(ecad_save::write(path, png(pixels, w, h)?)?)
 }
 
 pub fn png(pixels: &[u8], w: u32, h: u32) -> Result<Vec<u8>, png::EncodingError> {

@@ -8,6 +8,9 @@ use ecad_simulate::{
 use std::fmt::Write;
 use std::path::{Path, PathBuf};
 
+#[path = "../../ibis/tests/made/mod.rs"]
+mod made;
+
 /// A folder that is gone after the test.
 struct Folder(PathBuf);
 
@@ -446,4 +449,65 @@ fn common_parts_need_no_model() {
     about("five", 5.0, 0.01);
     // 2 V is less than the 5.1 V of the diode, so the comparator pulls down.
     about("q", 0.0, 0.05);
+}
+
+/// A pin of a chip by the file of its maker sends 3.3 V behind 25 ohms, or listens, or lets go.
+#[test]
+fn pins_of_makers_files_drive_a_line() {
+    let folder = Folder::new("ibis");
+    std::fs::write(folder.0.join("made_up.ibs"), made::text()).unwrap();
+    let chip = |kind, params| {
+        [
+            ("Value", "IBIS_DRIVER"),
+            ("Sim.Device", "IBIS"),
+            ("Sim.Type", kind),
+            ("Sim.Library", "made_up.ibs"),
+            ("Sim.Name", "MADE1"),
+            ("Sim.Ibis.Pin", "3"),
+            ("Sim.Ibis.Model", "clk"),
+            ("Sim.Pins", "1=GND 2=IN/OUT"),
+            ("Sim.Params", params),
+        ]
+    };
+    let wave = chip("RECTDRIVER", "ton=20n toff=20n td=5n n=2");
+    let (high, low, open) = (chip("DCDRIVER", "dc=high"), chip("DCDRIVER", "dc=low"), chip("DCDRIVER", ""));
+    let (bits, hears) = (chip("PRBSDRIVER", "f0=100M n=8"), chip("DEVICE", "wrong=1"));
+    let ohms: &[(&str, &str)] = &[("Value", "50")];
+    let parts: [Part; 11] = [
+        ("U1", &wave, &["GND", "wave"]),
+        ("U2", &high, &["GND", "high"]),
+        ("U3", &low, &["GND", "low"]),
+        ("U4", &open, &["GND", "open"]),
+        ("U5", &bits, &["GND", "bits"]),
+        ("U6", &hears, &["GND", "wave"]),
+        ("R1", ohms, &["wave", "GND"]),
+        ("R2", ohms, &["high", "GND"]),
+        ("R3", ohms, &["low", "GND"]),
+        ("R4", ohms, &["open", "GND"]),
+        ("R5", ohms, &["bits", "GND"]),
+    ];
+    let circuit = circuit(&folder.0, &page(&parts, "(text \".tran 0.1n 90n\" (at 0 0 0))"));
+    let said: Vec<&str> = circuit.problems.iter().map(|p| &*p.text).collect();
+    assert_eq!(said, ["U6: `wrong` is not used for a pin of an IBIS file"]);
+    let design = Design::load(&folder.0.join("t.kicad_sch")).unwrap();
+    let study = Study::new(&circuit, &Sources::of(&design), None).unwrap();
+    let nets = ["wave", "high", "low", "open", "bits"];
+    let record = study.run(&study.commands[0], &nets.map(|n| format!("V({n})")), &mut |_| true).unwrap();
+    assert_eq!(record.problems, Vec::<String>::new());
+    let times = &record.axis;
+    let at = |net: &str, seconds: f64| {
+        let i = times.partition_point(|t| *t < seconds).min(times.len() - 1);
+        let curve = &record.curves[nets.iter().position(|n| *n == net).unwrap()];
+        let Samples::Real(values) = &curve.samples else { panic!("no volts") };
+        values[i]
+    };
+    // 3.3 V behind 25 ohms, and 80 milliohms of the case, into 50 ohms.
+    let full = 3.3 * 50.0 / 75.08;
+    for (net, seconds, wanted) in [("wave", 4e-9, 0.0), ("wave", 20e-9, full), ("wave", 40e-9, 0.0), ("wave", 60e-9, full), ("wave", 80e-9, 0.0), ("high", 0.0, full), ("high", 80e-9, full), ("low", 50e-9, 0.0), ("open", 50e-9, 0.0)] {
+        let v = at(net, seconds);
+        assert!((v - wanted).abs() < 0.02, "{net} after {seconds}: {v} V and not {wanted}");
+    }
+    // Seven ones and what follows: x⁷ + x⁶ + 1 begins with zeros.
+    let bits: Vec<bool> = (0..8).map(|i| at("bits", (i as f64 + 0.8) * 10e-9) > full / 2.0).collect();
+    assert_eq!(bits, [false, false, false, false, false, false, true, false]);
 }
