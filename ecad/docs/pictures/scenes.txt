@@ -316,3 +316,33 @@ wait 0.4 glide 905 474 0.8 click sleep 2 wait 1.5 glide 819 556 0.6 click sleep 
 
 [start-screen] - 960x600 0,0,960,600
 wait 0.5
+
+[ring-of-leds] ring/ring.kicad_pcb 960x600 0,0
+at 560 500
+film
+wait 0.5 ctrl key a up wait 0.4 ctrl key k up wait 0.3 type circ wait 0.1 type ular wait 0.6 key enter wait 1 glide-to "array Radius" 0.7 click wait 0.1 ctrl key a up type 1 wait 0.15 type 8 wait 0.3 key tab wait 0.8 glide-to "Place them" 0.7 click wait 2.2
+
+[keyboard-layout] pad/pad.kicad_pcb 960x600 0,0
+at 660 200
+film
+wait 0.5 ctrl key k up wait 0.3 type key wait 0.1 type "board l" wait 0.6 key enter wait 0.2 drop pad/layout.json wait 1.6 glide-to "Place them" 0.9 click wait 2.5
+
+[coil-of-tracks] tag/tag.kicad_pcb 960x600 0,0
+at 500 460
+film
+wait 0.4 glide 370 335 0.6 click wait 0.5 ctrl key k up wait 0.3 type coil wait 0.6 key enter wait 1 glide-to "coil both" 0.8 click sleep 2 wait 1.5 glide-to "Make L1 of it" 0.8 click sleep 1 wait 2.4
+
+[logo-and-code] clock/clock.kicad_pcb 960x600 0,0
+at 560 540
+film
+wait 0.4 ctrl key k up wait 0.3 type logo wait 0.6 key enter wait 0.2 drop clock/logo.svg wait 1 glide-to "motif size" 0.7 click ctrl key a up type 1 wait 0.15 type 2 wait 0.3 key tab wait 0.6 glide-to "Put it on the board" 0.7 click wait 1 glide 480 300 0.5 wait 2
+
+[mill-at-home] blink/blink.kicad_pcb 960x600 0,0
+at 560 500
+film
+wait 0.5 do Make wait 0.2 key escape do Mill sleep 2 wait 2 glide-to "Write the files" 0.9 click sleep 1 wait 2
+
+[plugin-names] station/weather-station.kicad_pcb 960x600 0,0
+at 560 500
+film
+wait 0.4 ctrl key k up wait 0.3 type Ki wait 0.1 type Kit wait 1.2 key enter sleep 1 wait 2

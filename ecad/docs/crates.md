@@ -53,6 +53,12 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `step` | Writes the board with its parts as a STEP file |
 | `u3d` | The board with its parts as a 3D PDF that can be turned in Adobe Acrobat Reader |
 | `hand` | A page for the browser for whoever solders the board by hand: where each part goes, which way round, and what is done |
+| `art` | Pictures, drawings, labels and codes on a board: as print, as copper, as bare copper, or in the colours that the board itself has |
+| `winding` | Coils of tracks as footprints, with their inductance and resistance, and the coil for a wanted inductance |
+| `switches` | Puts the switches of a keyboard, each with its diode, where its layout says |
+| `mill` | A board from a small milling machine: gaps around the copper, holes, and the board cut out, as G-code |
+| `show` | A design as one page for any browser, to look at, search and follow |
+| `paper` | Writes scenes as PDF and SVG, with lines that stay lines |
 | `drawing` | Drawings of a board for the board house and for assembly, as a PDF, with what a person changes on them |
 | `exchange` | The whole board in one file for a factory: IPC-2581 and ODB++ |
 | `even` | Lines parts up and spreads them evenly. The router takes their tracks along |
