@@ -106,7 +106,7 @@ fn tool_card(v: &mut V<'_>, s: &Session) -> Vec<El> {
         _ => {}
     }
     let draws = matches!(tool, Tool::Draw(_)) || tool.id() == "edges";
-    if draws { let e2 = kv(t, "Helper lines", knob(t, s.help)).id("sk help").tip("Helper lines", "X", "").cursor(Cursor::Hand).click(act(|a| a.flip_helper())); e.push(if e.is_empty() { e2 } else { e2.margin(8.0, 0.0, 0.0, 0.0) }); }
+    if draws { let e2 = kv(t, "Construction lines", knob(t, s.help)).id("sk help").tip("Construction lines", "X", "").cursor(Cursor::Hand).click(act(|a| a.flip_helper())); e.push(if e.is_empty() { e2 } else { e2.margin(8.0, 0.0, 0.0, 0.0) }); }
     let first = e.is_empty();
     if !first { out.push(section(t, true).kids(e)); }
     if !hints.is_empty() {
@@ -128,7 +128,7 @@ fn whole(v: &mut V<'_>, w: &Work, s: &Session) -> Vec<El> {
     let big = |s: &str, c| para(s, size(21.0).weight(600), c);
     let head2 = |a: El, b: &str| col().pads(10.0, 16.0, 8.0, 16.0).gap(1.0).kid(a).kid(para(b, body(), t.ink2));
     if let Some(r) = &st.clash {
-        out.push(head2(big("Some rules fight", t.red), "They cannot all be true at once."));
+        out.push(head2(big("Some constraints conflict", t.red), "They cannot all be true at once."));
         out.push(section(t, true).kids(r.clash.iter().filter_map(|id| s.con(*id)).map(|c| rule_row(v, s, c, None)).collect::<Vec<_>>()));
     } else if st.free == 0 {
         out.push(row().align(Put::Start).pads(10.0, 16.0, 16.0, 16.0).gap(12.0).kid(row().size(30.0, 30.0).justify(Put::Center).round(15.0).fill(t.green.fade(0.16)).kid(icon("check", 20.0).thick(2.2).inks(Tint::one(t.green))))
@@ -260,19 +260,19 @@ fn picked(v: &mut V<'_>, w: &Work, s: &Session) -> Vec<El> {
         let l: Vec<El> = all.iter().filter(|c| is_size(c) && !c.quiet && Some(c.id) != not).map(|c| size_row(v, s, c, long_name(&s.sk, n, c), "right", false)).collect();
         if !l.is_empty() { out.push(section(t, false).kid(head(t, name)).kids(l)); }
         let l: Vec<El> = all.iter().filter(|c| rules::is_rule(&s.sk, c)).map(|c| rule_row(v, s, c, Some(q))).collect();
-        if !l.is_empty() { out.push(section(t, false).kid(head(t, "Rules")).kids(l)); }
+        if !l.is_empty() { out.push(section(t, false).kid(head(t, "Constraints")).kids(l)); }
         out
     };
     match &s.sel[..] {
         [q @ Thing::Ent(e)] => {
             if let Some(x) = e.axis() {
                 out.push(title(t, Some("line"), if x == Axis::X { "The X axis" } else { "The Y axis" }, says(t, "It is always there and never moves.")));
-                out.extend(parts(v, q, None, "Sizes"));
+                out.extend(parts(v, q, None, "Dimensions"));
             } else if let Some(d) = s.sk.drawn(*e) {
                 let round = d.what.is_round();
                 let ic = if d.help { "helper" } else { match d.what { Entity::Dot { .. } => "fix", Entity::Circle { .. } => "circle", Entity::Arc { .. } => "arc", Entity::Ellipse { .. } => "ellipse", Entity::Beside(_) => "offset", Entity::Spline(_) => if s.sk.rho(*e).is_some() { "conic" } else { "spline" }, _ => "line" } };
                 let tied = s.is_tied(*e);
-                out.push(title(t, Some(ic), &thing(n, *e), says(t, format!("{}{}{}", if d.help { "Helper line. " } else { "" }, curves::sort(&s.sk, *e), if tied { "Projected. It goes where the original goes." } else { state(st.loose.contains(e)) }))));
+                out.push(title(t, Some(ic), &thing(n, *e), says(t, format!("{}{}{}", if d.help { "Construction line. " } else { "" }, curves::sort(&s.sk, *e), if tied { "Projected. It goes where the original goes." } else { state(st.loose.contains(e)) }))));
                 let mut l: Vec<El> = vec![];
                 let own = rules::size_of(&s.sk, *e).map(|c| c.id);
                 if let Some(k) = rules::as_size(&s.sk, *e) { l.push(kv(t, kind_name(&k), sized(k, "sk loose"))); }
@@ -287,7 +287,7 @@ fn picked(v: &mut V<'_>, w: &Work, s: &Session) -> Vec<El> {
                 if let Entity::Dot { p } = d.what { l.extend(from_zero(p, ["From zero, sideways", "From zero, up"])); }
                 if !l.is_empty() { out.push(section(t, true).kids(l)); }
                 out.extend(parts(v, q, own, "Other sizes"));
-                acts = vec![action(t, "helper", if d.help { "Make it a real line" } else { "Make it a helper line" }, "X", act(|a| a.flip_helper())), tool("Copy at a distance", "offset"), tool("Move or copy", "move"), tool("Repeat it", "repeat"), tool("Mirror", "mirror"), bin("Delete")];
+                acts = vec![action(t, "helper", if d.help { "Make it a real line" } else { "Make it a construction line" }, "X", act(|a| a.flip_helper())), tool("Copy at a distance", "offset"), tool("Move or copy", "move"), tool("Repeat it", "repeat"), tool("Mirror", "mirror"), bin("Delete")];
                 if d.what.is_curve() { acts.insert(0, action(t, "curvature", if s.comb { "Hide the curvature comb" } else { "Show the curvature comb" }, "", act(|a| { if let Some(s) = a.session_mut() { s.comb = !s.comb; } }))); }
                 if free.is_some_and(|q| q.is_through()) && !tied { acts.insert(0, action(t, "plus", "Add a point here", "", act(|a| a.add_curve_point()))); }
                 if matches!(d.what, Entity::Dot { .. }) { acts.drain(0..2); }
@@ -298,7 +298,7 @@ fn picked(v: &mut V<'_>, w: &Work, s: &Session) -> Vec<El> {
             let zero = *p == PointId::ORIGIN;
             out.push(title(t, Some("fix"), &spot(n, *p), says(t, if zero { "Zero in both directions. It never moves." } else { state(st.loose_points.contains(p)) })));
             if !zero { let l = from_zero(*p, ["From zero, sideways", "From zero, up"]); if !l.is_empty() { out.push(section(t, true).kids(l)); } }
-            out.extend(parts(v, q, None, "Sizes"));
+            out.extend(parts(v, q, None, "Dimensions"));
             if let Some((c, through)) = curves::curve_of(&s.sk, *p) {
                 let has = curves::spline(&s.sk, c).is_some_and(|q| q.handle(*p).is_some());
                 if through { acts.push(action(t, "tangent", if has { "Let the direction go" } else { "Set the direction here" }, "", act(|a| a.flip_direction()))); }
@@ -308,7 +308,7 @@ fn picked(v: &mut V<'_>, w: &Work, s: &Session) -> Vec<El> {
                 if s.sk.rho(c).is_none() { acts.push(bin("Take it off the curve")); }
             } else if curves::handle_of(&s.sk, *p).is_some() { acts.push(bin(if curves::bend_of(&s.sk, *p).is_some() { "Let the bend go" } else { "Let the direction go" })); }
             let at = s.sk.point(*p);
-            if corners(&s.sk).iter().any(|c| c.p == *p || s.sk.point(c.p).zip(at).is_some_and(|(a, b)| a.dist(b) < 1e-4)) { acts.push(tool("Round this corner", "round")); acts.push(tool("Chamfer this corner", "chamfer")); }
+            if corners(&s.sk).iter().any(|c| c.p == *p || s.sk.point(c.p).zip(at).is_some_and(|(a, b)| a.dist(b) < 1e-4)) { acts.push(tool("Fillet this corner", "round")); acts.push(tool("Chamfer this corner", "chamfer")); }
         }
         [Thing::Con(id)] => if let Some(c) = s.con(*id) {
             let id = *id;
@@ -344,14 +344,14 @@ fn picked(v: &mut V<'_>, w: &Work, s: &Session) -> Vec<El> {
             out.push(title(t, None, &format!("{} {}", l.len(), if l.iter().all(|q| kind(q) == first) { first } else { "things" }), says(t, "What should be true for them?")));
             let mut e = section(t, true);
             let q = rule_buttons(v, s, true);
-            if q.is_empty() { e = e.kid(small_para(t, "No rule fits all of these at once.")); } else {
+            if q.is_empty() { e = e.kid(small_para(t, "No constraint fits all of these at once.")); } else {
                 let mut g = col().gap(4.0).margin(0.0, -6.0, 0.0, -6.0);
                 let mut q = q.into_iter().peekable();
                 while q.peek().is_some() { let l: Vec<El> = q.by_ref().take(3).collect(); let miss = 3 - l.len(); g = g.kid(row().align(Put::Fill).gap(4.0).kids(l.into_iter().map(|e| e.even().min_w(0.0))).kids((0..miss).map(|_| space().even()))); }
                 e = e.kid(g);
             }
             out.push(e);
-            if l.iter().any(|q| q.ent().is_some_and(|e| s.sk.drawn(e).is_some())) { acts = vec![action(t, "helper", "Helper lines", "X", act(|a| a.flip_helper())), tool("Move or copy", "move"), tool("Repeat it", "repeat"), tool("Mirror", "mirror"), bin("Delete")]; }
+            if l.iter().any(|q| q.ent().is_some_and(|e| s.sk.drawn(e).is_some())) { acts = vec![action(t, "helper", "Construction lines", "X", act(|a| a.flip_helper())), tool("Move or copy", "move"), tool("Repeat it", "repeat"), tool("Mirror", "mirror"), bin("Delete")]; }
             else if l.iter().all(|q| q.con().is_some()) { acts = vec![bin("Delete")]; }
         }
     }
@@ -373,14 +373,14 @@ pub fn left(v: &mut V<'_>, w: &Work, s: &Session) -> El {
     // a size that is a parameter goes by the name of it
     let tied = |c: &Constraint| c.text.as_deref().map(str::trim).filter(|q| c.name.is_none() && w.part.params.iter().any(|p| p.id == *q)).map(String::from);
     let rows: Vec<El> = sizes(&s.sk).map(|c| { let name = once(tied(c).unwrap_or_else(|| long_name(&s.sk, &s.know.names, c))); size_row(v, s, c, name, "sizes", true) }).collect();
-    let mut l = section(t, true).kid(head(t, "Sizes").kid(ib_small(t, "plus", false, act(|a| a.pencil(Some("size")))).id("add size").tip("Add a size", "D", "")));
+    let mut l = section(t, true).kid(head(t, "Dimensions").kid(ib_small(t, "plus", false, act(|a| a.pencil(Some("size")))).id("add size").tip("Add a dimension", "D", "")));
     l = if rows.is_empty() { l.kid(small_para(t, "None yet. Type while you draw, or press D and click a line.")) } else { l.kids(rows) };
 
     let mut g: BTreeMap<Rule, Vec<&Constraint>> = BTreeMap::new();
     for c in rules::rules(&s.sk) { if let Some(r) = Rule::of(&c.kind) { g.entry(r).or_default().push(c); } }
     let eye = (!g.is_empty()).then(|| ib_small(t, if s.marks { "eye" } else { "eyeoff" }, s.marks, act(|a| { if let Some(s) = a.session_mut() { s.marks = !s.marks; } a.dirty = true; })).id("sk marks").tip(if s.marks { "Show only what I point at" } else { "Show all on the drawing" }, "V", ""));
-    let mut r = section(t, false).kid(head(t, "Rules").maybe(eye).kid(ib_small(t, "plus", false, act(|a| a.rule_menu())).id("add rule").tip("Add a rule", "", "")));
-    if g.is_empty() { r = r.kid(small_para(t, "Rules come by themselves while you draw. Or pick two things.")); }
+    let mut r = section(t, false).kid(head(t, "Constraints").maybe(eye).kid(ib_small(t, "plus", false, act(|a| a.rule_menu())).id("add rule").tip("Add a constraint", "", "")));
+    if g.is_empty() { r = r.kid(small_para(t, "Constraints come by themselves while you draw. Or pick two things.")); }
     let meant: Vec<&Thing> = s.hot.iter().chain(&s.sel).collect();
     let touched = |c: &Constraint| meant.iter().any(|q| match q { Thing::Con(id) => *id == c.id, Thing::Cons(_) | Thing::Shape(_) => false, q => touches(&s.sk, c, q) });
     for (rule, list) in g {

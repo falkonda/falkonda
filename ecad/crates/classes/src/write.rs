@@ -208,7 +208,7 @@ impl Ours {
         };
         let new = self.change_rules(old.as_deref()).filter(|new| Some(new) != old.as_ref());
         ecad_project::change_file(board, |json| self.change_settings(json))?;
-        new.map_or(Ok(()), |new| std::fs::write(file, new))
+        new.map_or(Ok(()), |new| ecad_save::write(file, new))
     }
 }
 

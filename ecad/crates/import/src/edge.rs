@@ -8,6 +8,7 @@ use crate::outline::stroke;
 use crate::{Level, Report};
 use ecad_geom::{Arc, Chain, Geometry, Nm, Pt, Rect, Vec2, pt};
 use ecad_poly::PolySet;
+use rayon::prelude::*;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::f64::consts::TAU;
 
@@ -223,6 +224,36 @@ impl Piece {
     }
 }
 
+/// What there is around the end of a piece.
+#[derive(Clone, Copy, Default)]
+struct Beside {
+    /// The first one that it touches.
+    touches: Option<usize>,
+    /// How far away the nearest one is, which that is, and where on it.
+    nearest: Option<(f64, usize, Pt)>,
+}
+
+impl Beside {
+    /// With another piece, of this number.
+    fn and(mut self, o: &Piece, j: usize, p: Pt) -> Beside {
+        let on = o.nearest(p);
+        if on.distance(p) <= TOUCH {
+            self.touches = Some(self.touches.map_or(j, |t| t.min(j)));
+        }
+        let ends = [o.from, o.to].into_iter().map(|e| (e.distance(p), e));
+        // An end is better than a place on the way, if it is near too.
+        let near = Some((on.distance(p), on)).filter(|n| n.0 <= MOVED);
+        let end = ends.min_by(|a, b| a.0.total_cmp(&b.0));
+        let one = end.filter(|e| near.is_none_or(|n| e.0 <= 2.0 * n.0)).or(near);
+        if let Some((gap, to)) = one
+            && self.nearest.is_none_or(|n| (gap, j) < (n.0, n.1))
+        {
+            self.nearest = Some((gap, j, to));
+        }
+        self
+    }
+}
+
 /// Moves ends that nearly meet to the same place.
 fn snap(pieces: &mut Vec<Piece>) {
     let mut cells: HashMap<(i32, i32), Vec<Pt>> = HashMap::new();
@@ -262,6 +293,8 @@ fn crossing(a: (Pt, Pt), b: (Pt, Pt)) -> Option<Pt> {
     inside.then(|| (a.0.vec() + r.scaled(t)).round())
 }
 
+const MOST_STEPS: usize = 200_000_000;
+
 /// Cuts all pieces where others touch or cross them.
 fn split(pieces: &[Piece]) -> Vec<Piece> {
     let points: Vec<Vec<Pt>> = pieces.iter().map(Piece::points).collect();
@@ -270,7 +303,8 @@ fn split(pieces: &[Piece]) -> Vec<Piece> {
     order.sort_by_key(|i| boxes[*i].min.x);
     let mut cuts: Vec<Vec<Pt>> = vec![Vec::new(); pieces.len()];
     let near = SNAP as Nm;
-    for (at, &i) in order.iter().enumerate() {
+    let mut left = MOST_STEPS;
+    'all: for (at, &i) in order.iter().enumerate() {
         for &j in &order[at + 1..] {
             let (a, b) = (&boxes[i], &boxes[j]);
             if b.min.x > a.max.x + near {
@@ -279,6 +313,10 @@ fn split(pieces: &[Piece]) -> Vec<Piece> {
             if b.min.y > a.max.y + near || a.min.y > b.max.y + near {
                 continue;
             }
+            // Thousands of lines on each other are no edge of a board, and would take hours.
+            let steps = points[i].len() * points[j].len() * (1 + cuts[i].len() + cuts[j].len());
+            let Some(rest) = left.checked_sub(steps) else { break 'all };
+            left = rest;
             let (p, q) = (&pieces[i], &pieces[j]);
             cuts[i].extend([q.from, q.to].into_iter().filter(|e| p.along(*e).is_some()));
             cuts[j].extend([p.from, p.to].into_iter().filter(|e| q.along(*e).is_some()));
@@ -554,30 +592,27 @@ impl Board {
                 all.extend(Piece::of(&g, None));
             }
         }
-        let touching = |all: &[Piece], i: usize, p: Pt| {
-            let mut others = all.iter().enumerate().filter(|(j, _)| *j != i);
-            others.any(|(_, o)| o.nearest(p).distance(p) <= TOUCH)
+        // What is nearest to each end. After a piece has changed only it is looked at again.
+        let end_of = |p: &Piece, at_end: bool| if at_end { p.to } else { p.from };
+        let look = |all: &[Piece], i: usize, at_end: bool| {
+            let others = (0..all.len()).filter(|j| *j != i);
+            others.fold(Beside::default(), |b, j| b.and(&all[j], j, end_of(&all[i], at_end)))
         };
+        let mut beside: Vec<Option<[Beside; 2]>> = (0..all.len())
+            .into_par_iter()
+            .map(|i| all[i].drawing.map(|_| [false, true].map(|e| look(&all, i, e))))
+            .collect();
         let mut count = 0;
         // The narrowest gap comes first, as it can end others.
         while count < 1_000 {
             let mut best: Option<(f64, usize, bool, Pt)> = None;
-            for (i, piece) in all.iter().enumerate().filter(|(_, p)| p.drawing.is_some()) {
-                for (at_end, p) in [(false, piece.from), (true, piece.to)] {
-                    if touching(&all, i, p) {
-                        continue;
-                    }
-                    for o in all.iter().enumerate().filter(|(j, _)| *j != i).map(|(_, o)| o) {
-                        let on = o.nearest(p);
-                        let ends = [o.from, o.to].into_iter().map(|e| (e.distance(p), e));
-                        // An end is better than a place on the way, if it is near too.
-                        let near = Some((on.distance(p), on)).filter(|n| n.0 <= MOVED);
-                        let end = ends.min_by(|a, b| a.0.total_cmp(&b.0));
-                        let one = end.filter(|e| near.is_none_or(|n| e.0 <= 2.0 * n.0)).or(near);
-                        let Some((gap, to)) = one else { continue };
-                        if gap <= GAP && best.is_none_or(|b| gap < b.0) {
-                            best = Some((gap, i, at_end, to));
-                        }
+            for (i, own) in beside.iter().enumerate() {
+                for (b, at_end) in own.iter().flatten().zip([false, true]) {
+                    if let (None, Some((gap, _, to))) = (b.touches, b.nearest)
+                        && gap <= GAP
+                        && best.is_none_or(|b| gap < b.0)
+                    {
+                        best = Some((gap, i, at_end, to));
                     }
                 }
             }
@@ -585,6 +620,7 @@ impl Board {
             count += 1;
             let from = if at_end { all[i].to } else { all[i].from };
             let line = all[i].drawing.unwrap_or(0);
+            let changed = if gap <= MOVED { i } else { all.len() };
             if gap <= MOVED {
                 *(if at_end { &mut all[i].to } else { &mut all[i].from }) = to;
                 self.drawings[line].geometry = all[i].geometry();
@@ -593,6 +629,18 @@ impl Board {
                 all.extend(Piece::of(&geometry, Some(self.drawings.len())));
                 self.drawings.push(Drawing { geometry, ..self.drawings[line].clone() });
             }
+            let Some(new) = all.get(changed) else { continue };
+            beside.resize(all.len(), None);
+            beside.par_iter_mut().enumerate().for_each(|(i, own)| {
+                if i == changed {
+                    *own = new.drawing.map(|_| [false, true].map(|e| look(&all, i, e)));
+                    return;
+                }
+                for (b, at_end) in own.iter_mut().flatten().zip([false, true]) {
+                    let was = b.touches == Some(changed) || b.nearest.is_some_and(|n| n.1 == changed);
+                    *b = if was { look(&all, i, at_end) } else { b.and(new, changed, end_of(&all[i], at_end)) };
+                }
+            });
         }
         count
     }

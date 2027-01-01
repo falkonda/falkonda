@@ -9,7 +9,7 @@ use app_doc::steps::Kind;
 use app_doc::tables::material;
 use app_doc::{At, Edge, Face, Key};
 use app_engine::thread::Winding;
-use app_paper::{Arrange, Bend, Body, Cell, Curve, Draw, Drawing, Form, Lack, Layer, Look, Machined, Measure, Paper, Ref, Sheet, Sits, Size, SizeId, Solids, Tag, Thread, Tolerance, ViewId, What, Wish};
+use app_paper::{Arrange, Bend, Body, Curve, Draw, Drawing, Form, Lack, Layer, Look, Machined, Measure, Paper, Ref, Sheet, Sits, Size, SizeId, Solids, Tag, Thread, Tolerance, ViewId, What, Wish, Change, Lists, TableId, Unit};
 use app_ui::el::Raw;
 use app_ui::geom::{Pt, Rect, pt, rect};
 use kern_math::{Transform, Vec2, Vec3};
@@ -20,14 +20,14 @@ use std::sync::Arc;
 
 /// What the next click on the paper does.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Hand { Size, Section, Detail, Finish, Note, Datum, Form(Form) }
+pub enum Hand { Size, Section, Detail, Finish, Note, Datum, Form(Form), /** From where a hole table counts. */ Zero(TableId) }
 /// What is picked on the paper.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum On { View(ViewId), Size(SizeId), Cell(u8) }
+pub enum On { View(ViewId), Size(SizeId), Cell(u8), Table(TableId), /** The change that is about to be written down. */ Change, /** What the company has on all of its drawings. */ Template }
 
 /// What a solid of the drawing was made of. The same again gives the same drawing.
 #[derive(Clone, PartialEq)]
-struct Of { mesh: u64, id: u64, /** Copies of a part have the same. */ part: u64, /** Bodies that are one piece have the same. */ piece: Option<u64>, name: String, material: String, /** What it was given on top of its material. */ wear: Option<app_doc::Wear>, threads: Vec<Winding>, /** Where an assembly has it. */ place: Option<Transform>, /** Never cut, whatever its shape is. */ whole: Option<bool>, /** How far it moves when everything is pulled apart. */ apart: Option<Vec3> }
+struct Of { /** What holds for it as sheet metal. */ metal: Option<app_engine::metal::Metal>, mesh: u64, id: u64, /** Copies of a part have the same. */ part: u64, /** Bodies that are one piece have the same. */ piece: Option<u64>, name: String, material: String, /** What it was given on top of its material. */ wear: Option<app_doc::Wear>, threads: Vec<Winding>, /** Where an assembly has it. */ place: Option<Transform>, /** Never cut, whatever its shape is. */ whole: Option<bool>, /** How far it moves when everything is pulled apart. */ apart: Option<Vec3> }
 /// All of them, and what they are called together.
 #[derive(Clone, Default, PartialEq)]
 struct Made { name: String, list: Vec<Of> }
@@ -48,7 +48,7 @@ pub struct Ink { pub of: Tag, pub layer: Layer, pub on: Rect, pub pen: f32, pub 
 pub struct Eye { pub k: f32, pub c: Pt }
 
 #[derive(Clone, Copy)]
-enum Pull { Paper(Pt), View(ViewId, Vec2, Vec2), Size(SizeId, Vec2, Vec2) }
+enum Pull { Paper(Pt), View(ViewId, Vec2, Vec2), Size(SizeId, Vec2, Vec2), Table(TableId, Vec2, Vec2) }
 
 pub struct Page {
     pub work: u32,
@@ -59,6 +59,8 @@ pub struct Page {
     /// What the drawing on the screen was made of.
     told: Option<(u64, Sheets, usize)>, full: bool,
     pub drawn: Option<Arc<Drawn>>, pub lacks: Option<Arc<Vec<Lack>>>,
+    /// What is different on all sheets since the last change was written down, and the words somebody has written about it.
+    pub changed: Arc<Vec<String>>, pub words: String,
     /// None: the whole sheet.
     pub eye: Option<Eye>,
     pub sel: Option<On>, pub hot: Option<Tag>, pub at_mm: Option<Vec2>,
@@ -135,7 +137,7 @@ fn never_cut(name: &str) -> bool {
     first.starts_with("ring for a ") || words.last().is_some_and(|w| ["screw", "bolt", "pin", "nut", "washer", "rivet", "stud", "shaft", "axle", "dowel", "key", "rod", "insert"].iter().any(|k| w.strip_suffix('s').unwrap_or(w) == *k))
 }
 /// A number that stays the same as long as these do.
-fn stable(l: &[u64]) -> u64 { l.iter().flat_map(|x| x.to_le_bytes()).fold(0xcbf2_9ce4_8422_2325, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)) }
+pub(crate) fn stable(l: &[u64]) -> u64 { l.iter().flat_map(|x| x.to_le_bytes()).fold(0xcbf2_9ce4_8422_2325, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)) }
 
 impl Work {
     /// Its workshop drawing, that of the assembly if it is one.
@@ -208,7 +210,13 @@ fn count(l: &mut Sheets) { let n = l.len() as u32; for (i, s) in l.iter_mut().en
 
 fn others(l: &Sheets, at: usize) -> Vec<&Sheet> { l.iter().enumerate().filter(|s| s.0 != at).map(|s| &**s.1).collect() }
 
-struct Came { of: Option<(Made, Arc<Solids>)>, was: Sheets, now: Sheets, at: usize, op: Option<(Op, Result<(Sheets, usize, Done), String>)>, drawn: Arc<Drawn>, lacks: Option<Arc<Vec<Lack>>>, why: Option<String> }
+/// What is different since the last change was written down.
+fn differences(l: &[Arc<Sheet>], all: &Solids) -> Vec<String> {
+    let many = l.iter().filter(|s| s.list == 0).count() > 1;
+    l.iter().enumerate().filter(|s| s.1.list == 0).flat_map(|(i, s)| s.changed(all).into_iter().map(move |t| if many { format!("Sheet {}: {t}", i + 1) } else { t })).collect()
+}
+
+struct Came { of: Option<(Made, Arc<Solids>)>, was: Sheets, now: Sheets, at: usize, op: Option<(Op, Result<(Sheets, usize, Done), String>)>, drawn: Arc<Drawn>, lacks: Option<Arc<Vec<Lack>>>, changed: Vec<String>, why: Option<String> }
 
 impl App {
     pub fn paper(&self) -> Option<&Page> { self.paper.as_ref().filter(|p| self.here == Some(p.work)) }
@@ -223,6 +231,7 @@ impl App {
         self.close_trial();
         self.close_flat();
         self.close_print();
+        self.close_mill();
         (self.menu, self.ring, self.find, self.sheet, self.export) = (None, None, None, None, None);
         self.dirty = true;
         if self.work().is_none() { self.tell("Open a part first", None); return; }
@@ -241,7 +250,7 @@ impl App {
         w.show_cut();
         w.paint(t, true);
         let work = w.id;
-        self.paper = Some(Page { work, at: 0, of: Made::default(), solids: None, no: 0, busy: false, told: None, full: false, drawn: None, lacks: None, eye: None, sel: None, hot: None, at_mm: None, hand: None, first: None, pull: None, todo: VecDeque::new() });
+        self.paper = Some(Page { work, at: 0, of: Made::default(), solids: None, no: 0, busy: false, told: None, full: false, drawn: None, lacks: None, changed: Arc::default(), words: String::new(), eye: None, sel: None, hot: None, at_mm: None, hand: None, first: None, pull: None, todo: VecDeque::new() });
         self.sized();
         self.paper_tick();
     }
@@ -259,7 +268,7 @@ impl App {
         if w.quick || w.pale || w.have != w.no || w.asked != w.no { return None; }
         let threads = w.drawn_threads();
         let shown = || w.shown.iter().filter(|s| !w.part.look(s.solid.id).hide);
-        let list = shown().map(|s| { let id = s.solid.id; Of { mesh: s.seen.mesh.id, id: id.number(), part: id.number(), piece: None, name: if w.shown.len() == 1 { w.part.name.clone() } else { w.body_name(id) }, material: w.part.material_of(id).to_string(), wear: w.part.look(id).wear(), threads: threads.iter().filter(|t| t.body == id).copied().collect(), place: None, whole: None, apart: None } }).collect();
+        let list = shown().map(|s| { let id = s.solid.id; Of { metal: w.metal_of(id), mesh: s.seen.mesh.id, id: id.number(), part: id.number(), piece: None, name: if w.shown.len() == 1 { w.part.name.clone() } else { w.body_name(id) }, material: w.part.material_of(id).to_string(), wear: w.part.look(id).wear(), threads: threads.iter().filter(|t| t.body == id).copied().collect(), place: None, whole: None, apart: None } }).collect();
         Some((Made { name: w.part.name.clone(), list }, shown().map(|s| s.solid.clone()).collect()))
     }
     /// The same of an assembly: every body where the joints hold it. The numbers are those of the parts list in the window.
@@ -277,7 +286,7 @@ impl App {
             let name = told.get(no).map_or_else(|| a.name(p.comp), |t| t.name.clone());
             let whole = never_cut(&name).then_some(true);
             let place = p.local.then(&a.doc.mech.world(p.comp).transform());
-            (Of { mesh: f.shown.seen.mesh.id, id: stable(&[one[0], one[1], one[2], one[3], body]), part: no as u64 + 1, piece: Some(stable(&[one[0], one[1], one[2], one[3], p.only.map_or(0, |b| b.number())])), name, material: f.material.clone(), wear: f.wear, threads: f.threads.clone(), place: Some(place), whole, apart: a.ways.get(i).map(|w| *w * crate::asm::apart::FREE) }, f.shown.solid.clone())
+            (Of { metal: None, mesh: f.shown.seen.mesh.id, id: stable(&[one[0], one[1], one[2], one[3], body]), part: no as u64 + 1, piece: Some(stable(&[one[0], one[1], one[2], one[3], p.only.map_or(0, |b| b.number())])), name, material: f.material.clone(), wear: f.wear, threads: f.threads.clone(), place: Some(place), whole, apart: a.ways.get(i).map(|w| *w * crate::asm::apart::FREE) }, f.shown.solid.clone())
         }).collect();
         l.sort_by_key(|x| x.0.part);
         let (list, solids) = l.into_iter().unzip();
@@ -306,7 +315,7 @@ impl App {
         // what is missing is only looked for while the hand rests
         let full = p.pull.is_none();
         if new.is_none() && p.todo.is_empty() && p.told.as_ref().is_some_and(|t| t.0 == p.no && t.2 == at && same(&t.1, &was)) && (p.full || !full) { return; }
-        let (old, wish) = (p.solids.clone(), Wish { third: self.set.third, ..Wish::default() });
+        let (old, wish, both) = (p.solids.clone(), Wish { third: self.set.third, unit: unit(self.set.inches), template: if was.is_empty() { self.template_new() } else { None }, ..Wish::default() }, self.set.both);
         let (by, id) = (self.set.drawn_by.clone(), p.work);
         let Some(p) = &mut self.paper else { return };
         let op = p.todo.pop_front();
@@ -315,7 +324,10 @@ impl App {
             let (mut of, mut why) = (None, None);
             let all = match (new, old) {
                 (Some((o, bodies)), _) => {
-                    let all = Arc::new(Solids::new(&all_bodies(&bodies, &o.list, &mut why)).called(&o.name));
+                    let mut all = Solids::new(&all_bodies(&bodies, &o.list, &mut why)).called(&o.name);
+                    // a part from one sheet has a flat pattern too
+                    if let ([one], [of]) = (&bodies[..], &o.list[..]) && of.place.is_none() && let Some(b) = crate::blank::blank(one, of.id, of.metal.as_ref()) { all = all.with_blank(b); }
+                    let all = Arc::new(all);
                     of = Some((o, all.clone()));
                     all
                 }
@@ -324,7 +336,7 @@ impl App {
             };
             let (mut now, mut at) = (was.clone(), at);
             if now.is_empty() {
-                for mut s in Sheet::propose_all(&all, &wish) { (s.title.date, s.title.by) = (today(), by.clone()); now.push(Arc::new(s)); }
+                for mut s in Sheet::propose_all(&all, &wish) { if both { s.set_unit(&all, wish.unit, true); } (s.title.date, s.title.by) = (today(), by.clone()); now.push(Arc::new(s)); }
             } else if of.is_some() {
                 for s in &mut now { let mut t = (**s).clone(); t.follow(&all); if t != **s { *s = Arc::new(t); } }
                 keep_lists(&mut now, &mut at, &all);
@@ -336,9 +348,10 @@ impl App {
             at = at.min(show.len().saturating_sub(1));
             let page = show[at].draw(&all);
             let lacks = full.then(|| Arc::new(show[at].missing_beside(&all, &others(show, at))));
+            let changed = if full { differences(show, &all) } else { vec![] };
             let cuts = if all.len() > 1 { show[at].views.iter().filter(|v| matches!(v.what, What::Section { .. })).map(|v| (v.id, show[at].cut_parts(&all, v.id))).collect() } else { vec![] };
             let drawn = Arc::new(Drawn { inks: inks(&page), page, cuts });
-            let came = Came { of, was, now, at, op, drawn, lacks, why };
+            let came = Came { of, was, now, at, op, drawn, lacks, changed, why };
             move |a: &mut App| a.paper_came(id, came)
         });
     }
@@ -373,7 +386,7 @@ impl App {
         p.at = c.at;
         (p.told, p.full) = (Some((p.no, told, c.at)), c.lacks.is_some());
         p.drawn = Some(c.drawn);
-        if c.lacks.is_some() { p.lacks = c.lacks; }
+        if c.lacks.is_some() { (p.lacks, p.changed) = (c.lacks, Arc::new(c.changed)); }
         if p.pull.is_none() && self.typing.is_none() && self.live.is_none() { self.settle(); }
         if let Some(s) = say { self.tell(&s, None); }
     }
@@ -409,14 +422,22 @@ impl App {
             Ok(Done::default())
         });
     }
+    /// Millimetres or inches, on every sheet of the drawing. The part stays as it is.
+    pub fn paper_unit(&mut self, inches: bool, both: bool) {
+        (self.set.inches, self.set.both) = (inches, both);
+        self.keep_settings();
+        self.paper_all(move |l, _, all| { for s in l.iter_mut() { Arc::make_mut(s).set_unit(all, unit(inches), both); } Ok(Done::default()) });
+    }
+    /// How many decimals sizes have, on every sheet.
+    pub fn paper_places(&mut self, n: Option<u8>) { self.paper_all(move |l, _, all| { for s in l.iter_mut() { let s = Arc::make_mut(s); s.places = n; s.arrange(all, Arrange::New); } Ok(Done::default()) }); }
     /// Lays the sheet out anew. What stands in the title block stays.
     pub fn paper_again(&mut self) {
         if let Some(p) = &mut self.paper { (p.eye, p.sel) = (None, None); }
-        self.paper_do(|s, all| { let mut n = s.again(all, &Wish { third: s.third, ..Wish::default() }); (n.title, n.general) = (s.title.clone(), s.general); *s = n; Ok(Done { pick: None, say: Some("The sheet is laid out anew. Ctrl Z brings the old one back.".into()) }) });
+        self.paper_do(|s, all| { *s = s.anew(all, &Wish { third: s.third, ..Wish::default() }); Ok(Done { pick: None, say: Some("The sheet is laid out anew. Ctrl Z brings the old one back.".into()) }) });
     }
     pub fn paper_new(&mut self) {
         if let Some(p) = &mut self.paper { (p.eye, p.sel) = (None, None); }
-        self.paper_all(|l, i, _| { let o = &l[*i]; let mut s = Sheet::new(o.paper, o.upright); (s.third, s.scale, s.title, s.general) = (o.third, if o.list > 0 { 1.0 } else { o.scale }, o.title.clone(), o.general); l.push(Arc::new(s)); *i = l.len() - 1; Ok(Done { pick: None, say: Some("A new empty sheet. Add views to it.".into()) }) });
+        self.paper_all(|l, i, _| { let o = &l[*i]; let mut s = Sheet::new(o.paper, o.upright); s.like(o); s.scale = if o.list > 0 { 1.0 } else { o.scale }; l.push(Arc::new(s)); *i = l.len() - 1; Ok(Done { pick: None, say: Some("A new empty sheet. Add views to it.".into()) }) });
     }
     pub fn paper_go(&mut self, i: usize) { if let Some(p) = &mut self.paper { (p.at, p.sel, p.hot, p.first, p.eye) = (i, None, None, None, None); } self.dirty = true; self.paper_tick(); }
     pub fn paper_drop(&mut self, i: usize) {
@@ -441,13 +462,44 @@ impl App {
         if let Some(p) = &mut self.paper { (p.eye, p.sel) = (None, None); }
         self.paper_all(|l, at, all| {
             let o = &l[*at];
-            let Some(mut s) = Sheet::propose_apart(all, &Wish { third: o.third, ..Wish::default() }) else { return Err("There is only one part, so nothing can be pulled apart".into()) };
-            (s.title, s.general) = (o.title.clone(), o.general);
+            let Some(mut s) = Sheet::propose_apart(all, &Wish { third: o.third, unit: o.unit, template: o.template.clone(), ..Wish::default() }) else { return Err("There is only one part, so nothing can be pulled apart".into()) };
+            s.like(o);
             // the list stays the last
             let i = l.iter().position(|s| s.list > 0).unwrap_or(l.len());
             l.insert(i, Arc::new(s));
             *at = i;
             Ok(Done { pick: None, say: Some("Pulled apart, on a sheet of its own".into()) })
+        });
+    }
+    /// The sheet that a bent part is cut from, with a table of its bends: here if there is room for it, else on a sheet of its own.
+    pub fn paper_flat(&mut self) {
+        if let Some(p) = &mut self.paper { (p.eye, p.sel) = (None, None); }
+        self.paper_all(|l, at, all| {
+            if !all.unfolds() { return Err("This part is not bent from one sheet, so there is nothing to lay flat".into()); }
+            let shows = |s: &Sheet| s.views.iter().find(|v| v.flat).map(|v| v.id);
+            if let Some((i, v)) = l.iter().enumerate().find_map(|(i, s)| Some((i, shows(s)?))) { *at = i; return Ok(Done { pick: Some(On::View(v)), say: Some("The flat pattern is here already".into()) }); }
+            let tight = |s: &Sheet| s.draw(all).sizes.iter().filter(|q| q.tight).count();
+            let mut s = (*l[*at]).clone();
+            if s.list == 0 && let Ok((id, true)) = s.put_flat(all) && tight(&s) <= tight(&l[*at]) {
+                l[*at] = Arc::new(s);
+                return Ok(Done { pick: Some(On::View(id)), say: None });
+            }
+            let o = &l[*at];
+            let Some(mut s) = Sheet::propose_flat(all, &Wish { third: o.third, unit: o.unit, template: o.template.clone(), ..Wish::default() }) else { return Err("This part can not be laid flat".into()) };
+            s.like(o);
+            let i = l.iter().position(|s| s.list > 0).unwrap_or(l.len());
+            l.insert(i, Arc::new(s));
+            *at = i;
+            Ok(Done { pick: None, say: Some("The flat pattern, on a sheet of its own".into()) })
+        });
+    }
+    /// The table with the bends of the flat pattern, together with that if it is not there yet.
+    pub fn paper_bends(&mut self) {
+        if self.paper().is_some_and(|p| self.work().and_then(|w| w.sheets().get(p.at)).is_none_or(|s| s.bend_view().is_none())) { return self.paper_flat(); }
+        self.paper_do(|s, all| {
+            let v = s.bend_view().ok_or("The bend table is there already. Click it to change it.")?;
+            let (id, paper, room) = s.roomy(all, |s| s.bend_table(all, v))?;
+            Ok(Done { pick: Some(On::Table(id)), say: grown(paper, room) })
         });
     }
     /// The table with all parts: on this sheet if it is short, else on sheets of its own.
@@ -465,18 +517,79 @@ impl App {
             s.parts = on && short;
             if !on || !numbers { if let Some(v) = s.views.first_mut() { v.numbers = on; } s.arrange(all, Arrange::New); }
             if !on || short { return Ok(Done::default()); }
-            let mut page = Sheet::new(Paper::A4, true);
-            (page.title, page.general, page.third, page.list) = (s.title.clone(), s.general, s.third, 1);
+            let mut page = Sheet::new(s.paper.kind()[0], true);
+            page.like(s);
+            page.list = 1;
             l.push(Arc::new(page));
             Ok(Done { pick: None, say: Some("The parts list is long, so it has sheets of its own".into()) })
         });
     }
+    /// A table with all holes of the view that is picked, or of the one that looks into most of them.
+    pub fn paper_holes(&mut self) {
+        let picked = match self.paper().and_then(|p| p.sel) { Some(On::View(v)) => Some(v), _ => None };
+        self.paper_do(move |s, all| {
+            if s.list > 0 { return Err("This sheet holds the parts list. Take one with views.".into()); }
+            let Some(v) = picked.or_else(|| s.hole_view(all)) else {
+                return Err(if s.tables.iter().any(|t| matches!(t.what, Lists::Holes { .. })) { "The views that look into holes have their table already. Click it to change it." } else { "No view on this sheet looks into a hole. Add the view from that side first." }.into());
+            };
+            let (id, paper, room) = s.roomy(all, |s| s.hole_table(all, v))?;
+            Ok(Done { pick: Some(On::Table(id)), say: grown(paper, room) })
+        });
+    }
+    /// A list that came with the part, on the sheet or off it.
+    pub fn paper_list(&mut self, name: String) {
+        self.paper_do(move |s, all| {
+            if let Some(id) = s.tables.iter().find(|t| t.what == Lists::Own(name.clone())).map(|t| t.id) { s.remove_table(id); return Ok(Done::default()); }
+            let (id, paper, room) = s.roomy(all, |s| s.own_table(all, &name))?;
+            Ok(Done { pick: Some(On::Table(id)), say: grown(paper, room) })
+        });
+    }
+    /// The list of the changes, on this sheet or off it.
+    pub fn paper_changes(&mut self) {
+        self.paper_do(|s, all| {
+            if let Some(id) = s.tables.iter().find(|t| t.what == Lists::Changes).map(|t| t.id) { s.remove_table(id); return Ok(Done::default()); }
+            let (id, paper, room) = s.roomy(all, |s| Ok(s.list_changes(all)))?;
+            Ok(Done { pick: Some(On::Table(id)), say: grown(paper, room) })
+        });
+    }
+    /// Writes a change down on all sheets: with the words somebody wrote, else with what is different.
+    pub fn paper_revise(&mut self) {
+        let (words, by) = (self.paper().map_or(String::new(), |p| p.words.trim().to_string()), self.set.drawn_by.clone());
+        self.paper_all(move |l, at, all| {
+            let first = l.iter().all(|s| s.changes.is_empty());
+            let what = if !words.is_empty() { words.clone() } else if first { "First issue".into() } else { differences(l, all).join(", ") };
+            if what.is_empty() { return Err("Write what has changed.".into()); }
+            let Some(now) = l.get(*at) else { return Err("This sheet is gone".into()) };
+            let by = if now.title.by.trim().is_empty() { by.clone() } else { now.title.by.clone() };
+            let c = Change { letter: now.next_change(), what, date: today(), by };
+            for s in l.iter_mut() { Arc::make_mut(s).note_change(all, &c); }
+            // one list is enough for a drawing: it grows where it is
+            let on = l.iter().position(|s| s.tables.iter().any(|t| t.what == Lists::Changes)).or_else(|| if first { l.iter().position(|s| s.list == 0) } else { None });
+            let mut say = format!("Written down as {}", c.letter);
+            if let Some(i) = on {
+                let (_, paper, room) = Arc::make_mut(&mut l[i]).roomy(all, |s| Ok(s.list_changes(all)))?;
+                if let Some(t) = grown(paper, room) { say = format!("{say}. {t}"); }
+            }
+            Ok(Done { pick: None, say: Some(say) })
+        });
+        if let Some(p) = &mut self.paper { p.words.clear(); }
+    }
+    /// Other words for a change that is written down already, on all sheets.
+    pub fn change_words(&mut self, i: usize, f: impl Fn(&mut Change) + Send + Sync + 'static) {
+        self.paper_all(move |l, _, all| {
+            for s in l.iter_mut() { let s = Arc::make_mut(s); if let Some(c) = s.changes.get_mut(i) { f(c); } s.arrange(all, Arrange::New); }
+            Ok(Done::default())
+        });
+    }
+    pub fn table_set(&mut self, id: TableId, f: impl Fn(&mut app_paper::Table) + Send + Sync + 'static) { self.paper_tidy(move |s| if let Some(t) = s.table_mut(id) { f(t); }); }
+
     pub fn paper_delete(&mut self) {
         let Some(o) = self.paper().and_then(|p| p.sel) else { return };
         match o {
             On::Size(id) => { self.paper_set(|s| s.remove(id)); self.tell_undo("The size is gone"); }
             On::View(id) => { let n = self.sheet_now().map_or(0, |s| s.kids(id).len()); self.paper_set(|s| s.remove_view(id)); self.tell_undo(if n > 0 { "The view is gone, with those made from it" } else { "The view is gone" }); }
-            On::Cell(_) => return,
+            On::Table(id) => { self.paper_set(|s| s.remove_table(id)); self.tell_undo("The table is gone"); }
+            On::Cell(_) | On::Change | On::Template => return,
         }
         if let Some(p) = &mut self.paper { (p.sel, p.hot) = (None, None); }
     }
@@ -510,14 +623,15 @@ impl App {
     fn paper_under(&self, at: Vec2) -> Option<Tag> {
         let d = self.paper()?.drawn.as_ref()?;
         let reach = f64::from(6.0 / self.paper_eye().k);
-        let line = matches!(self.paper()?.hand, Some(Hand::Size | Hand::Finish | Hand::Datum | Hand::Form(_)));
+        let line = matches!(self.paper()?.hand, Some(Hand::Size | Hand::Finish | Hand::Datum | Hand::Form(_) | Hand::Zero(_)));
         if let Some(i) = d.page.pick(at, reach) && (!line || matches!(i.of, Tag::Line { .. })) && !matches!(i.of, Tag::Frame) { return Some(i.of); }
         if line { return None; }
-        if let Some(s) = self.sheet_now() && let Some(i) = Cell::ALL.iter().position(|c| s.cell_box(*c).has(at)) { return Some(Tag::Title(i as u8)); }
+        if let Some(t) = d.page.tables.iter().find(|t| t.on.has(at)) { return Some(Tag::Table(t.table)); }
+        if let Some(s) = self.sheet_now() && let Some(i) = s.cell_at(at) { return Some(Tag::Title(i)); }
         d.page.views.iter().filter(|v| v.on.has(at)).min_by(|a, b| (a.on.w() * a.on.h()).total_cmp(&(b.on.w() * b.on.h()))).map(|v| Tag::View(v.view))
     }
     /// What is taken when this is clicked.
-    pub fn paper_pick(tag: Tag) -> Option<On> { match tag { Tag::Size(s) => Some(On::Size(s)), Tag::Line { view, .. } | Tag::View(view) | Tag::From(view) => Some(On::View(view)), Tag::Title(i) => Some(On::Cell(i)), Tag::Frame | Tag::Part(_) => None } }
+    pub fn paper_pick(tag: Tag) -> Option<On> { match tag { Tag::Size(s) => Some(On::Size(s)), Tag::Table(t) => Some(On::Table(t)), Tag::Line { view, .. } | Tag::View(view) | Tag::From(view) => Some(On::View(view)), Tag::Title(i) => Some(On::Cell(i)), Tag::Frame | Tag::Part(_) => None } }
 
     /// The pointer over the page. True if nothing else may happen with it.
     pub fn paper_on_stage(&mut self, r: &Raw) -> bool {
@@ -549,6 +663,7 @@ impl App {
                 let pull = match on {
                     Some(On::View(v)) if d.button == 0 && !hand && self.paper().is_some_and(|p| !p.busy || p.told.is_some()) => self.sheet_now().and_then(|s| s.view(v)).map(|q| Pull::View(v, at, q.at)),
                     Some(On::Size(s)) if d.button == 0 && !hand => self.paper().and_then(|p| p.drawn.as_ref()?.page.sizes.iter().find(|m| m.size == s).map(|m| Pull::Size(s, at, m.on))),
+                    Some(On::Table(s)) if d.button == 0 && !hand => self.paper().and_then(|p| p.drawn.as_ref()?.page.tables.iter().find(|m| m.table == s).map(|m| Pull::Table(s, at, m.on.min))),
                     _ => None,
                 };
                 if let Some(p) = &mut self.paper { p.pull = Some(pull.unwrap_or(Pull::Paper(eye.c))); }
@@ -561,6 +676,7 @@ impl App {
                     Some(Pull::Paper(c)) => if let Some(p) = &mut self.paper { p.eye = Some(Eye { k: e.k, c: c - (d.at - d.from) * (1.0 / e.k) }); },
                     Some(Pull::View(v, from, was)) => { if let Some(p) = &mut self.paper { p.sel = Some(On::View(v)); } self.paper_change(|s| s.move_view(v, was + (at - from))); }
                     Some(Pull::Size(id, from, was)) => { let all = self.paper().and_then(|p| p.solids.clone()); if let Some(p) = &mut self.paper { p.sel = Some(On::Size(id)); } if let Some(all) = all { self.paper_change(|s| { let _ = s.move_size(&all, id, was + (at - from)); }); } }
+                    Some(Pull::Table(id, from, was)) => { let all = self.paper().and_then(|p| p.solids.clone()); if let Some(p) = &mut self.paper { p.sel = Some(On::Table(id)); } if let Some(all) = all { self.paper_change(|s| s.move_table(&all, id, was + (at - from))); } }
                     None => {}
                 }
                 self.paper_tick();
@@ -584,7 +700,7 @@ impl App {
         self.stop_typing();
         if let Some(p) = &mut self.paper { p.sel = on; }
         if on.is_some() { self.right = true; self.sized(); }
-        if let Some(On::Cell(i)) = on && Cell::ALL.get(i as usize).is_some_and(|c| crate::view::paper::writes(*c)) { self.focus = Some(app_ui::el::key(("cell", i))); }
+        if let Some(On::Cell(i)) = on && self.sheet_now().is_some_and(|s| crate::view::paper::writes(s, i)) { self.focus = Some(app_ui::el::key(("cell", i))); }
         self.dirty = true;
     }
 
@@ -631,6 +747,11 @@ impl App {
                     self.paper_view(What::Detail { of: v, at: c, r: neat(12.0 / look.1) });
                 }
             },
+            Hand::Zero(id) => {
+                let Some(on) = hit.map(|h| h.1).or_else(|| over.and_then(|(v, q)| sheet.hole_at(&all, v, q))) else { self.tell("Click a hole or a straight edge of the part", None); return };
+                self.paper_put_down();
+                self.paper_do(move |s, all| { s.zero_at(all, id, on)?; s.arrange(all, Arrange::New); Ok(Done { pick: Some(On::Table(id)), say: None }) });
+            }
             Hand::Finish | Hand::Datum | Hand::Form(_) => {
                 let Some((v, of, _)) = hit else { self.tell("Click a line of the face", None); return };
                 let letter = ('A'..='Z').filter(|c| !"IOQ".contains(*c)).find(|c| !sheet.sizes.iter().any(|q| matches!(q.what, Measure::Datum { letter, .. } if letter == *c))).unwrap_or('A');
@@ -715,7 +836,8 @@ impl App {
     // ---- numbers of the sheet ----
     pub fn paper_info(&self, k: &str) -> Option<Info> {
         let s = self.sheet_now()?;
-        let i = |value: f64, kind, min, max, name: &str| Some(Info { value, sign: "", kind, min, max, sum: None, drives: None, name: name.into() });
+        let u = s.unit.mm();
+        let i = |value: f64, kind, min: f64, max: f64, name: &str| { let u = if kind == Kind::Length { u } else { 1.0 }; Some(Info { value: value / u, sign: "", kind, min: min / u, max: max / u, sum: None, drives: None, name: name.into() }) };
         match self.paper()?.sel? {
             On::Size(id) => { let q = s.get(id)?; match (k, &q.tolerance, &q.what) {
                 ("paper up", Tolerance::Both(t), _) => i(*t, Kind::Length, 0.0, 1000.0, "Plus and minus"),
@@ -726,11 +848,15 @@ impl App {
                 _ => None,
             } }
             On::View(id) => match (k, &s.view(id)?.what) { ("paper r", What::Detail { r, .. }) => i(*r, Kind::Length, 0.1, 10000.0, "Radius of the circle"), _ => None },
-            On::Cell(_) => None,
+            On::Cell(_) | On::Table(_) | On::Change | On::Template => None,
         }
     }
+    /// One division of the scale of a number: a tolerance in inches is counted in thousandths.
+    pub fn paper_step(&self, k: &str) -> Option<f64> { (matches!(k, "paper up" | "paper lo" | "paper form") && self.sheet_now()?.unit == Unit::Inch).then_some(0.001) }
     pub fn paper_number(&mut self, k: &str, v: f64) {
         let Some(on) = self.paper().and_then(|p| p.sel) else { return };
+        // a sheet in inches is told inches
+        let v = if k == "paper ra" { v } else { v * self.sheet_now().map_or(1.0, |s| s.unit.mm()) };
         self.paper_change(|s| match on {
             On::Size(id) => if let Some(q) = s.get_mut(id) { match (k, &mut q.tolerance, &mut q.what) {
                 ("paper up", Tolerance::Both(t), _) => *t = v,
@@ -741,30 +867,41 @@ impl App {
                 _ => {}
             } },
             On::View(id) => if let Some(What::Detail { r, .. }) = s.view_mut(id).map(|v| &mut v.what) && k == "paper r" { *r = v; },
-            On::Cell(_) => {}
+            On::Cell(_) | On::Table(_) | On::Change | On::Template => {}
         });
     }
 
     // ---- files ----
     pub fn paper_save(&mut self, end: &'static str) {
         let Some(w) = self.work() else { return };
-        let name = format!("{}.{end}", crate::files::safe(self.sheet_now().map(|s| s.title.number.trim()).filter(|n| !n.is_empty()).unwrap_or(&w.part.name)));
-        crate::dialog::save(self, if end == "pdf" { "Save the drawing" } else { "Save this sheet" }, &name, (if end == "pdf" { "PDF" } else { "DXF drawing" }, end), move |a, p| a.paper_write(p));
+        let of = self.sheet_now().map(|s| s.title.number.trim()).filter(|n| !n.is_empty()).unwrap_or(&w.part.name);
+        let table = self.paper_table().filter(|_| end == "csv").zip(self.sheet_now()).map_or(String::new(), |(t, s)| format!(" {}", s.table_name(t).to_lowercase()));
+        let name = format!("{}.{end}", crate::files::safe(&format!("{of}{table}")));
+        let (say, kind) = match end { "pdf" => ("Save the drawing", "PDF"), "csv" => ("Save the table", "Table"), _ => ("Save this sheet", "DXF drawing") };
+        crate::dialog::save(self, say, &name, (kind, end), move |a, p| a.paper_write(p));
     }
-    /// All sheets as a PDF, or this one as a DXF or SVG.
+    /// The table that is picked, or the first one on the sheet.
+    fn paper_table(&self) -> Option<TableId> { match self.paper()?.sel { Some(On::Table(t)) => Some(t), _ => self.sheet_now()?.tables.first().map(|t| t.id) } }
+    /// All sheets as a PDF, this one as a DXF or SVG, or a table of it as a CSV.
     pub fn paper_write(&mut self, to: PathBuf) {
         let (Some(p), Some(w)) = (self.paper(), self.work()) else { return };
         let (Some(all), sheets, at) = (p.solids.clone(), w.sheets().clone(), p.at) else { return };
+        let table = self.paper_table();
         self.worker.later(move |_| {
             let end = to.extension().map_or(String::new(), |e| e.to_string_lossy().to_lowercase());
             let one = |i: usize| sheets.get(i).map(|s| s.draw(&all)).unwrap_or_default();
-            let bytes = match &end[..] { "dxf" => one(at).dxf().into_bytes(), "svg" => one(at).svg().into_bytes(), _ => { let l: Vec<Drawing> = (0..sheets.len()).map(one).collect(); app_paper::pdf(&l.iter().collect::<Vec<_>>()) } };
+            let bytes = match &end[..] { "dxf" => one(at).dxf().into_bytes(), "svg" => one(at).svg().into_bytes(), "csv" => sheets.get(at).zip(table).map_or(vec![], |(s, t)| table_csv(&s.table_rows(&all, t))), _ => { let l: Vec<Drawing> = (0..sheets.len()).map(one).collect(); app_paper::pdf(&l.iter().collect::<Vec<_>>()) } };
             let r = app_doc::file::replace(&to, &bytes);
             move |a: &mut App| a.exported(&to, r)
         });
     }
 }
 
+/// A table for a spreadsheet: with the mark by which Excel knows its signs, and a minus it can count with.
+fn table_csv(rows: &[Vec<String>]) -> Vec<u8> {
+    let q = |s: &String| { let s = s.replace('−', "-"); if s.contains([',', '"', '\n']) { format!("\"{}\"", s.replace('"', "\"\"")) } else { s } };
+    format!("\u{feff}{}", rows.iter().map(|r| r.iter().map(q).collect::<Vec<_>>().join(",") + "\r\n").collect::<String>()).into_bytes()
+}
 /// What is said when a new view did not fit on the sheet.
 fn grown(paper: Option<Paper>, room: bool) -> Option<String> { match paper { Some(p) => Some(format!("It did not fit, so the paper is {} now. You can change it back under Sheet.", p.name())), None => (!room).then(|| NARROW.into()) } }
 const NARROW: &str = "There is little room for it. Drag it, or choose larger paper.";
@@ -772,17 +909,19 @@ const NARROW: &str = "There is little room for it. Drag it, or choose larger pap
 fn neat(v: f64) -> f64 { if v < 2.0 { (v * 10.0).round().max(1.0) / 10.0 } else { v.round() } }
 
 /// How a size reads in a list: `⌀35 H7`.
-pub fn reads(q: &Size, value: f64) -> String {
-    let n = |v: f64| fmt(v, 3);
-    let tol = match &q.tolerance { Tolerance::Fit { code, .. } => format!(" {code}"), Tolerance::Both(t) => format!(" ±{}", n(*t)), Tolerance::Limits { up, lo } => format!(" {}{} {}{}", if *up > 0.0 { "+" } else { "" }, n(*up), if *lo > 0.0 { "+" } else { "" }, n(*lo)), _ => String::new() };
+pub fn reads(s: &Sheet, q: &Size, value: f64) -> String {
+    let n = |v: f64| s.length(Some(q), v);
+    let zone = |v: f64| s.zone(v).split(' ').next().unwrap_or("").to_string();
+    let tol = match &q.tolerance { Tolerance::Fit { code, .. } => format!(" {code}"), Tolerance::Both(t) => format!(" ±{}", zone(*t)), Tolerance::Limits { up, lo } => { let f = |v: f64| format!("{}{}", if v > 0.0 { "+" } else if v < 0.0 { "−" } else { "" }, zone(v.abs())); format!(" {} {}", f(*up), f(*lo)) } _ => String::new() };
     let main = match &q.what {
         Measure::Diameter { .. } | Measure::Hole { .. } | Measure::Circle { .. } => format!("⌀{}", n(value)),
         Measure::Radius { .. } => format!("R{}", n(value)), Measure::Angle { .. } | Measure::Turn { .. } => format!("{}°", fmt(value, 2)),
-        Measure::Frame { form, value, to, .. } => format!("{} {}{}", form.sign(), n(*value), to.iter().map(|c| format!(" {c}")).collect::<String>()),
-        Measure::Datum { letter, .. } => letter.to_string(), Measure::Finish { ra, .. } => format!("Ra {}", n(*ra)), Measure::Note { .. } => String::new(), _ => n(value),
+        Measure::Frame { form, value, to, .. } => format!("{} {}{}", form.sign(), zone(*value), to.iter().map(|c| format!(" {c}")).collect::<String>()),
+        Measure::Datum { letter, .. } => letter.to_string(), Measure::Finish { ra, .. } => format!("Ra {}", fmt(*ra, 3)), Measure::Note { .. } => String::new(), _ => n(value),
     };
     match q.tolerance { Tolerance::Range { up, lo } => format!("{} to {}", n(value + lo), n(value + up)), Tolerance::Info => format!("({main})"), _ => main + &tol }
 }
+fn unit(inches: bool) -> Unit { if inches { Unit::Inch } else { Unit::Mm } }
 /// From where a view looks at the part.
 fn look_of(s: &Sheet, v: &app_paper::View) -> Option<Look> {
     let (mut v, mut way) = (v, vec![]);

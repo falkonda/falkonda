@@ -46,7 +46,7 @@ pub fn all(b: &Board, c: &Set, m: &Fit) -> Vec<Check> {
     if left < 0.3f64.min(c.gap - 1e-6) {
         let works = |ro: f64| { let ri = (ro - c.wall).max(0.5); let (x, y) = (hx - b.r - m.xi + ri, hy - b.r - m.yi + ri); !(x > 0.0 && y > 0.0) || ri - x.hypot(y) - b.r >= 0.4f64.min(c.gap - 1e-6) };
         let r = (5..=(c.corner * 10.0) as u32).rev().map(|i| f64::from(i) / 10.0).find(|r| works(*r)).unwrap_or(0.5);
-        add(Bad, "The corners of the board hit the rounding".into(), if left < 0.0 { format!("{} mm are missing in every corner.", say(-left)) } else { format!("Only {} mm are left in every corner.", say(left)) }, Some([hx.copysign(m.off[0]), hy.copysign(m.off[1]), m.top]), fix(format!("Corners R{}", say(r)), "corner", r));
+        add(Bad, "The corners of the board hit the fillet".into(), if left < 0.0 { format!("{} mm are missing in every corner.", say(-left)) } else { format!("Only {} mm are left in every corner.", say(left)) }, Some([hx.copysign(m.off[0]), hy.copysign(m.off[1]), m.top]), fix(format!("Corners R{}", say(r)), "corner", r));
     }
     // pins and parts below
     let deep = b.things.iter().filter_map(|t| t.below.map(|q| (t, q[4]))).max_by(|a, b| a.1.total_cmp(&b.1));
@@ -78,7 +78,7 @@ pub fn all(b: &Board, c: &Set, m: &Fit) -> Vec<Check> {
         let left = m.flat(w.look) - s.abs() - w.big.w() / 2.0;
         if left < 0.5 - 1e-6 {
             let r = down(c.corner - (0.6 - left));
-            add(if left < 0.0 { Bad } else { Warn }, format!("{} is close to a corner", who(t)), if left < 0.0 { format!("Its opening runs {} mm into the rounding.", say(-left)) } else { format!("Only {} mm of flat wall are left beside its opening.", say(left)) }, Some(on_wall(m, w.look, s, w.big.mid()[1])), if r >= 0.5 { fix(format!("Corners R{}", say(r)), "corner", r) } else { let g = up(c.gap + 0.6 - left); fix(format!("Gap {} mm", say(g)), "gap", g) });
+            add(if left < 0.0 { Bad } else { Warn }, format!("{} is close to a corner", who(t)), if left < 0.0 { format!("Its opening runs {} mm into the fillet.", say(-left)) } else { format!("Only {} mm of flat wall are left beside its opening.", say(left)) }, Some(on_wall(m, w.look, s, w.big.mid()[1])), if r >= 0.5 { fix(format!("Corners R{}", say(r)), "corner", r) } else { let g = up(c.gap + 0.6 - left); fix(format!("Gap {} mm", say(g)), "gap", g) });
         }
         let (low, high) = limits(w);
         if w.big.y1 > high + 1e-6 { let a = up(c.above + (m.rim - m.top).max(4.0) - (m.rim - m.top) + w.big.y1 - high); add(Bad, format!("The opening of {} reaches the lid", who(t)), format!("It needs {} mm more wall above it.", say(w.big.y1 - high)), Some(on_wall(m, w.look, s, m.rim)), fix(format!("Air {} mm", say(a)), "above", a)); }

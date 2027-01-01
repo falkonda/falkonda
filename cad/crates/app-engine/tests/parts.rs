@@ -264,7 +264,7 @@ fn smooth_rounds() {
     let up = edges(&fine(&p).bodies[0], |m| (m.z - 5.0).abs() < 1e-9);
     p.add(Does::Round(Round { at: up, r: 5.0.into(), ..Default::default() }));
     let top = face(&fine(&p), a, Side::End(1));
-    let r = p.add(Does::Round(Round { at: vec![Pick::Face(top)], r: 2.0.into(), smooth: true, vary: None }));
+    let r = p.add(Does::Round(Round { at: vec![Pick::Face(top)], r: 2.0.into(), smooth: true, vary: None, ends: false }));
     let plain = 12000.0 - 25.0 * (4.0 - PI) * 10.0;
     near(volume(&fine(&p)), plain - 0.4 * (100.0 + 2.0 * PI * (5.0 - 20.0 / 63.0)));
     // The same size as a round takes more away, and nothing of the other is remembered.
@@ -272,7 +272,7 @@ fn smooth_rounds() {
     near(volume(&fine(&p)), plain - 4.0 * ((1.0 - PI / 4.0) * 100.0 + 2.0 * PI * ((1.0 - PI / 4.0) * 5.0 - 2.0 * (5.0 / 6.0 - PI / 4.0))));
     if let Some(Does::Round(q)) = p.step_mut(r).map(|s| &mut s.does) { q.smooth = true; }
     p.set_value(&At::Step(r, Key::new("r")), 45.0).unwrap();
-    assert_eq!(why(&build(&Engine::default(), &p), r), "A smooth round of 45 mm does not fit here");
+    assert_eq!(why(&build(&Engine::default(), &p), r), "A smooth fillet of 45 mm does not fit here");
 }
 
 #[test]
@@ -366,7 +366,7 @@ fn patterns_and_mirrors() {
     let e = edges(&b.bodies[0], |m| m.x > 50.0 && m.z > 9.0);
     let q = p.add(Does::Round(Round { at: e, r: 1.0.into(), ..Default::default() }));
     let bad = p.add(Does::Pattern(Pattern { what: vec![q], ..Default::default() }));
-    assert_eq!(why(&build(&Engine::default(), &p), bad), "Round cannot be repeated on its own, only shapes and holes can");
+    assert_eq!(why(&build(&Engine::default(), &p), bad), "Fillet cannot be repeated on its own, only shapes and holes can");
 }
 
 #[test]

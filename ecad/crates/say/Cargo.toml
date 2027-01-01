@@ -1,0 +1,22 @@
+[package]
+name = "ecad-say"
+description = "The words of the window in every language: what is said, how many, and with which numbers"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "words"
+required-features = ["tool"]
+
+[features]
+# Finds the words in the source and keeps the files of the languages. Not part of any program.
+tool = ["dep:proc-macro2"]
+
+[dependencies]
+ecad-say-macro.workspace = true
+proc-macro2 = { version = "1", features = ["span-locations"], optional = true }
+
+[lints]
+workspace = true

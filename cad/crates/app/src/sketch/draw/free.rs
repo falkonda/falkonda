@@ -258,9 +258,9 @@ impl Drawer {
     }
     pub(super) fn hints_free(&self) -> &'static [(&'static str, &'static str)] {
         match self.what {
-            What::Spline => &[("Enter", "Ends the curve"), ("Del", "Takes the last point back"), ("X", "Helper lines"), ("Alt", "Place it freely")],
-            What::Ellipse => &[("0–9", "Type any number you see"), ("Tab", "To the next number"), ("X", "Helper lines"), ("Alt", "Place it freely")],
-            _ => &[("0–9", "Type the distance or the fullness"), ("X", "Helper lines"), ("Alt", "Place it freely")],
+            What::Spline => &[("Enter", "Ends the curve"), ("Del", "Takes the last point back"), ("X", "Construction lines"), ("Alt", "Place it freely")],
+            What::Ellipse => &[("0–9", "Type any number you see"), ("Tab", "To the next number"), ("X", "Construction lines"), ("Alt", "Place it freely")],
+            _ => &[("0–9", "Type the distance or the fullness"), ("X", "Construction lines"), ("Alt", "Place it freely")],
         }
     }
 }

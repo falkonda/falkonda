@@ -83,7 +83,9 @@ fn joints(v: &mut V<'_>, a: &Asm) -> El {
         let mut r = row().min_h(ROW).gap(7.0).kid(row().size(22.0, 22.0).justify(Put::Center).kid(icon(joint_icon(&j.kind), 18.0).ink(if j.on { t.ink2 } else { t.ink3 }))).kid(name);
         if bad { r = r.kid(icon("warn", 16.0).ink(t.amber).tip("Its face is not there any more", "", "The joint stays where it was. Make it again to put it on another face.")); }
         if j.values().iter().any(|v| v.drive.is_some()) { r = r.kid(icon("lock", 15.0).ink(t.ink3).tip("Held where it is", "", "")); }
-        if free { r = r.kid(v.a.num(n(ANum::Now(id.number(), 0)), "joint", How::Plain)); }
+        // while the board moves them they are only looked at
+        if free && a.runs() { r = r.kid(super::running::stands(t, &j.kind, j.values()[0].now)); }
+        else if free { r = r.kid(v.a.num(n(ANum::Now(id.number(), 0)), "joint", How::Plain)); }
         let mut c = col().id(("joint", id.number())).pads(0.0, 5.0, 0.0, 8.0).round(R2).cursor(Cursor::Hand).kid(r)
             .click(act(move |a| a.asm_pick(Some(On::Joint(id)), false))).double(act(move |a| a.show_joint(id))).menu(act(move |a| a.joint_menu(id)))
             .enter(act(move |a| a.asm_point(Some(On::Joint(id))))).leave(act(|a| a.asm_point(None)));

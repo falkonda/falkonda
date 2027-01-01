@@ -11,12 +11,14 @@ name = "ecad-app"
 path = "src/main.rs"
 
 [dependencies]
+ecad-save.workspace = true
 dunce.workspace = true
 ecad-arrange.workspace = true
 ecad-autoroute.workspace = true
 ecad-advice.workspace = true
 ecad-antenna.workspace = true
 ecad-channel.workspace = true
+ecad-ibis.workspace = true
 ecad-behaviour.workspace = true
 ecad-cli.workspace = true
 ecad-vna.workspace = true
@@ -45,6 +47,7 @@ ecad-fill.workspace = true
 ecad-finish.workspace = true
 ecad-flex.workspace = true
 ecad-formats.workspace = true
+ecad-gerber.workspace = true
 ecad-migrate.workspace = true
 ecad-geom.workspace = true
 ecad-guide.workspace = true
@@ -53,6 +56,7 @@ ecad-link.workspace = true
 ecad-merge.workspace = true
 ecad-mend.workspace = true
 ecad-solder.workspace = true
+ecad-hand.workspace = true
 ecad-heat.workspace = true
 ecad-helper.workspace = true
 ecad-intent.workspace = true
@@ -96,6 +100,7 @@ ecad-rules.workspace = true
 ecad-scene.workspace = true
 ecad-schematic.workspace = true
 ecad-script.workspace = true
+ecad-say.workspace = true
 ecad-sexpr.workspace = true
 ecad-shape.workspace = true
 ecad-signal.workspace = true
@@ -126,6 +131,7 @@ windows-sys = { version = "0.61", features = ["Win32_UI_WindowsAndMessaging"] }
 winresource = "0.1"
 
 [dev-dependencies]
+ecad-save = { workspace = true, features = ["cut"] }
 earcut = "0.4"
 ecad-altium.workspace = true
 png = "0.18"

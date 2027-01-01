@@ -13,6 +13,7 @@ pub mod left;
 pub mod list;
 pub mod nums;
 pub mod right;
+pub mod running;
 pub mod stage;
 
 use crate::theme::T;
@@ -79,12 +80,14 @@ pub struct Asm {
     pub lost: BTreeSet<u32>,
     /// Components that were just put in and wait for their shape, to stand beside the others.
     pub fresh: Vec<CompId>,
+    /// The page on which it runs together with its circuit board.
+    pub run: Option<running::Running>,
     /// The body that is picked on the page for pictures.
     pub shot: Option<usize>,
 }
 
 impl Asm {
-    pub fn new(doc: Assembly) -> Self { Self { doc, pieces: vec![], sel: vec![], hot: None, folded: BTreeSet::new(), joining: None, pull: None, glide: None, apart: 0.0, explode: false, apart_to: 0.0, ways: vec![], check: Default::default(), fast: Default::default(), stop: false, list: false, play: None, missing: 0, seen: HashMap::new(), lost: BTreeSet::new(), fresh: vec![], shot: None } }
+    pub fn new(doc: Assembly) -> Self { Self { doc, pieces: vec![], sel: vec![], hot: None, folded: BTreeSet::new(), joining: None, pull: None, glide: None, apart: 0.0, explode: false, apart_to: 0.0, ways: vec![], check: Default::default(), fast: Default::default(), stop: false, list: false, play: None, missing: 0, seen: HashMap::new(), lost: BTreeSet::new(), fresh: vec![], run: None, shot: None } }
     /// The same out of a file. In a long list the groups are folded, so that it begins with an overview.
     pub fn opened(doc: Assembly) -> Self {
         let many = doc.mech.components().len() > 20;
@@ -125,7 +128,7 @@ impl Asm {
     /// How many bodies of it nobody has chosen a material for.
     pub fn open(&self, of: Option<CompId>) -> usize { self.pieces.iter().filter(|p| of.is_none_or(|o| self.doc.mech.is_in(p.comp, o)) && p.is().open()).count() }
     /// As it is saved: without a movement that only shows something.
-    pub fn kept(&self) -> Assembly { let mut d = self.doc.clone(); if let Some(p) = &self.play { d.mech = p.before().clone(); } d }
+    pub fn kept(&self) -> Assembly { let mut d = self.doc.clone(); if let Some(p) = &self.play { d.mech = p.before().clone(); } if let Some(m) = self.before_run() { d.mech = m.clone(); } d }
     /// The box around a component as it stands, or around all of them.
     pub fn bounds(&self, of: Option<CompId>) -> Aabb3 {
         self.pieces.iter().filter(|p| !p.is().hide && !self.doc.hidden(p.comp) && of.is_none_or(|o| self.doc.mech.is_in(p.comp, o))).fold(Aabb3::EMPTY, |b, p| b.union(boxed(p.is().shown.seen.mesh.bounds, &p.local.then(&self.doc.mech.world(p.comp).transform()))))
@@ -133,7 +136,7 @@ impl Asm {
 }
 fn boxed(b: Aabb3, t: &Transform) -> Aabb3 { if b.is_empty() { b } else { Aabb3::from_points(app_stage::corners(b).map(|p| t.point(p))) } }
 
-pub fn kind_name(k: &app_doc::app_joint::Kind) -> &'static str { use app_doc::app_joint::Kind::*; match k { Rigid => "Fixed", Turning => "Turns", Sliding => "Slides", Cylinder => "Turns and slides", Flat => "Lies flat", Ball => "Ball", Screw { .. } => "Screw", Slot => "Pin in a slot" } }
+pub fn kind_name(k: &app_doc::app_joint::Kind) -> &'static str { use app_doc::app_joint::Kind::*; match k { Rigid => "Rigid", Turning => "Revolute", Sliding => "Slider", Cylinder => "Cylindrical", Flat => "Planar", Ball => "Ball", Screw { .. } => "Screw", Slot => "Pin slot" } }
 
 /// The true surfaces of a body, for the check whether things run into each other.
 pub fn skin(s: &Shown) -> Skin {
