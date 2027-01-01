@@ -40,6 +40,8 @@ pub struct Turns {
     pub sheet: Option<Ferrite>,
     /// Against that of copper at 20 °C, for each turn. Empty for copper.
     pub resistance: Vec<f64>,
+    /// A few percent off in the losses at high frequencies, but many times faster.
+    pub quick: bool,
 }
 
 /// More threads than this take too long.
@@ -255,9 +257,10 @@ impl Turns {
             let each = |(t, turn): (usize, &Turn)| [wanted(t, turn.width, fine), wanted(t, turn.thickness, 0.7 * fine)];
             self.turns.iter().enumerate().map(each).collect()
         };
-        let mut fine = 1.6;
+        let most = if self.quick { MOST / 4 } else { MOST };
+        let mut fine = if self.quick { 1.0 } else { 1.6 };
         let mut counts = count(fine);
-        while counts.iter().map(|c| c[0] * c[1]).sum::<usize>() > MOST && fine > 0.1 {
+        while counts.iter().map(|c| c[0] * c[1]).sum::<usize>() > most && fine > 0.1 {
             fine *= 0.85;
             counts = count(fine);
         }

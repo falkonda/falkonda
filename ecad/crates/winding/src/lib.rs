@@ -3,15 +3,20 @@
 //!
 //! Lengths are millimetres, everything else is in plain units: henries, ohms, amperes, degrees.
 
+pub mod ask;
 mod draw;
 mod guess;
 mod measure;
+mod offers;
+mod pair;
 #[cfg(test)]
 mod tests;
 
 pub use draw::{Drawing, Hole, Piece, draw};
 pub use guess::guess;
 pub use measure::{Values, Work};
+pub use offers::{Offer, Place, offers};
+pub use pair::{Link, METALS, Metal, link, over_metal};
 
 use draw::Sides;
 use ecad_fields::{Ferrite, Outline, Turn, Turns};
@@ -151,7 +156,7 @@ impl Coil {
             let on = |o: &Outline| Turn { outline: o.clone(), height, width: self.width, thickness, part: 1.0 };
             if self.goes_out(i) { turns.extend(outline.iter().rev().map(on)) } else { turns.extend(outline.iter().map(on)) }
         }
-        Some(Turns { turns, sheet: self.sheet, resistance: Vec::new() })
+        Some(Turns { turns, sheet: self.sheet, ..Turns::default() })
     }
 
     /// The open middle, width and height. Zero if there is none.

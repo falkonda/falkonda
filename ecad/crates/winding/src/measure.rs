@@ -41,8 +41,6 @@ pub struct Values {
 
 const COPPER: f64 = 1.724e-5;
 const EMPTY: f64 = 8.854e-15;
-/// Watts from each square millimetre and degree, by air that moves by itself and by what it radiates.
-const COOLING: f64 = 11e-6;
 /// What a bare board of 1.6 mm carries sideways, in watts for each degree: 0.4 W/mK in the glass.
 const SPREAD: f64 = 0.4e-3 * 1.6;
 /// Copper inside the hole, in millimetres.
@@ -55,12 +53,21 @@ impl Values {
 impl Coil {
     /// `None` if there is no room for so many turns.
     pub fn values(&self, work: Work) -> Option<Values> {
+        self.worked_out(work, false)
+    }
+
+    /// The same within a few percent, for comparing many and for a coil that is being dragged.
+    pub fn quick_values(&self, work: Work) -> Option<Values> {
+        self.worked_out(work, true)
+    }
+
+    fn worked_out(&self, work: Work, quick: bool) -> Option<Values> {
         let drawing = draw(self)?;
-        let turns = self.windings()?;
+        let turns = Turns { quick, ..self.windings()? };
         let ohms = turns.impedance(work.hertz);
         let sum = ohms.iter().flatten().fold(Complex::from(0.0), |s, &v| s + v);
         let whirl = 2.0 * PI * work.hertz;
-        let steady: f64 = turns.turns.iter().map(|t| COPPER * t.outline.copper(t.width) / (t.width * t.thickness)).sum();
+        let steady = steady(&turns);
         let thinnest = self.layers.iter().chain(&self.bridge).map(|&l| self.stack.thickness[l]).fold(f64::MAX, f64::min);
         let leads = COPPER * drawing.extra / (self.width * thinnest);
         let between = drawing.holes.iter().filter(|h| h.pad.is_none()).count() as f64;
@@ -75,11 +82,7 @@ impl Coil {
             // Where the current crowds together warm copper lets it spread, so that part grows with the root only.
             work.amps.powi(2) * ohms_dc * more + work.alternating.powi(2) * (ohms_dc * more + (ohms_there - ohms_dc).max(0.0) * more.sqrt())
         };
-        let cool = self.cooling();
-        let mut warmer = 0.0;
-        for _ in 0..60 {
-            warmer = (lost(warmer) / cool).min(Values::HOTTEST);
-        }
+        let warmer = self.warmth(lost);
         Some(Values {
             henries,
             ohms: ohms_dc,
@@ -92,12 +95,30 @@ impl Coil {
         })
     }
 
-    /// Watts for each degree, from both faces of the coil and a rim of bare board around it.
-    fn cooling(&self) -> f64 {
-        let reach = (SPREAD / (2.0 * COOLING)).sqrt();
-        let [a, b] = self.form.size();
-        2.0 * COOLING * (self.form.area() + 2.0 * (a + b) * reach)
+    /// Ohms of the turns alone for a steady current, at 20 °C. Takes next to no time.
+    pub fn ohms(&self) -> f64 {
+        self.windings().map_or(f64::MAX, |t| steady(&t))
     }
+
+    /// Degrees above the air, if so many watts are lost when it is that much warmer.
+    pub(crate) fn warmth(&self, lost: impl Fn(f64) -> f64) -> f64 {
+        // Half of each step, as air takes more the warmer it gets.
+        (0..80).fold(10.0, |warm, _| 0.5 * (warm + (lost(warm) / self.cooling(warm)).min(Values::HOTTEST)))
+    }
+
+    /// Watts for each degree, from both faces of the coil and a rim of bare board around it.
+    fn cooling(&self, warm: f64) -> f64 {
+        let [a, b] = self.form.size();
+        // Air that rises by itself along something this large, and what a dull face radiates at room temperature.
+        let air = 1.42 * (warm.max(1.0) / (1e-3 * a.min(b))).powf(0.25) + 5.1 * (1.0 + warm / 196.0);
+        let each = 1e-6 * air;
+        let reach = (SPREAD / (2.0 * each)).sqrt();
+        2.0 * each * (self.form.area() + 2.0 * (a + b) * reach)
+    }
+}
+
+fn steady(turns: &Turns) -> f64 {
+    turns.turns.iter().map(|t| COPPER * t.outline.copper(t.width) / (t.width * t.thickness)).sum()
 }
 
 /// Farads between each two turns that face each other, in one layer or in the next.

@@ -77,3 +77,20 @@ fn values_of_a_usual_coil() {
         }
     }
 }
+
+#[test]
+fn quick_values_are_close() {
+    for hertz in [1e5, 2e6, 13.56e6] {
+        for (turns, layers, width) in [(6, 1, 0.8), (10, 2, 0.3), (20, 2, 0.15)] {
+            let c = Coil { width, ..coil(Form::Round(30.0), turns, layers, false) };
+            let work = Work { hertz, ..Work::default() };
+            let now = std::time::Instant::now();
+            let quick = c.quick_values(work).unwrap();
+            let (first, now) = (now.elapsed(), std::time::Instant::now());
+            let fine = c.values(work).unwrap();
+            let off = [quick.henries / fine.henries - 1.0, quick.ohms_there / fine.ohms_there - 1.0];
+            println!("{hertz:e} {turns} x {layers}: {:+.2} % {:+.1} %, {first:?} {:?}", off[0] * 100.0, off[1] * 100.0, now.elapsed());
+            assert!(off[0].abs() < 0.01 && off[1].abs() < 0.08);
+        }
+    }
+}
