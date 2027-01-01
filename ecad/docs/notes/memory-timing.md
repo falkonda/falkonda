@@ -58,13 +58,14 @@ Public boards as their engineers drew them, and the same with one line made wron
 | BeagleBone Black, DDR3L-800 | green, +20 ps at least (DDR_D8) | DDR_D1 15 mm longer: red at this line only, −31 ps | 6.1 mm shorter, +14 ps, 10 s |
 | BeagleBone AI, two DDR3L-1066 | green, +9 and +7 ps | DDR1_D16 15 mm longer: this line only, −21 ps | 4.7 mm shorter, 20 s |
 | vme-wren (KiCad's demo), two DDR4-2400 | green, +6 and +0 ps (ODT at IC5) | DQ14 12 mm longer: this line only, −42 ps | 7.8 mm shorter, 45 s |
-| OpenRex (i.MX 6, four DDR3-1066) | **data green (+18 ps), commands red: 19 to 23 ways for each chip, −285 ps at worst** | | 1 line better, 23 stay red, with the reason |
+| OpenRex (i.MX 6, four DDR3-1066) | **data green (+12 ps), commands red: 19 to 23 ways for each chip, −251 ps at worst** | | 1 line better, 23 stay red, with the reason |
 
-- **OpenRex works in reality, so this red is too strict.** Its command lines have no resistors at their ends and go to four chips. Echoes take up to 251 ps and neighbours up to 295 ps. Its real stack is unknown, so KiCad's usual one was taken. Neighbours are added up as if all switched at the worst moment, which seldom happens.
+- **OpenRex works in reality, so this red is too strict.** Its command lines have no resistors at their ends and go to four chips. Echoes take up to 315 ps and neighbours up to 302 ps. Its real stack is unknown, so KiCad's usual one was taken. Neighbours are added up as if all switched at the worst moment, which seldom happens.
 - BeagleBone AI with D5 10 mm longer stays green: it had the time. A strobe alone 12 mm longer on the BeagleBone Black too.
 - On vme-wren parity at IC13 is −60 ps (echoes). It does not count.
 - Both BeagleBones routed anew by our autorouter, by the old table, are red. The Black: 8 of 55 ways (DDR_D1 −315 ps, a long way round); repair leaves 2 in 11 s, and says of DDR_D1 that it has to be routed again. The AI: 15 and 8 of 52 ways (−33 ps) with three lines still open; repair leaves one line at each chip red, in 64 s, as there is no room to make it longer.
-- The AI showed a fault of all signal checks: a hole in the ball of a chip with no track on that layer, and a hole on a hole, counted as not connected. Its clock seemed to come 4.7 ns late. Mended in `wiring.rs` of `ecad-advice`; the boards of engineers above have the same numbers as before.
+- The AI showed a fault of all signal checks: a hole in the ball of a chip with no track on that layer, and a hole on a hole, counted as not connected. Its clock seemed to come 4.7 ns late. OpenRex, which comes from another program, showed a second one: tracks that overlap by 15 µm without meeting at their ends counted as cut, and three strobes were half open. Both are mended in `wiring.rs` of `ecad-advice`; both BeagleBones and vme-wren as drawn have the same numbers as before.
+- If a strobe or clock does not arrive, or only one of its two lines, it is named, and nothing is told of the lines read with it (`Bus::blind`).
 - Boards: BeagleBone Black and AI (beagleboard.org), OpenRex from gitlab.com/jasuramme/imx6-openrex-kicad-port at cf7d5f9a, vme-wren from KiCad's demos. None of them lies in this repository.
 - To repeat it: `cargo run --release -p ecad-memory --example spoil -- BOARD NET MM OUT` makes a line longer, `--example arrive` prints when each line arrives.
 

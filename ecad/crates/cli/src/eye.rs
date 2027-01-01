@@ -88,6 +88,9 @@ pub fn run(path: &str, options: &[&str]) -> crate::Outcome {
                     reference(s.to), zero * 1e3, one * 1e3
                 );
             }
+            if let Some(n) = s.missing {
+                println!("    {} is not connected all the way to {}", name(n), reference(s.to));
+            }
             if s.unknown > 0.0 {
                 println!("    {:.1} mm of it have no plane and are only about right", s.unknown);
             }

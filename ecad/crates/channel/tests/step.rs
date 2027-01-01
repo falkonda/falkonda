@@ -102,3 +102,16 @@ fn holes_in_pads_and_on_each_other_need_no_track() {
     let apart = way.replace("10.2 20", "10.4 20");
     assert!(step(&with(&apart), QUICK).end().abs() < 0.1, "an open way stays open");
 }
+
+#[test]
+fn tracks_that_only_overlap_are_one() {
+    // Both ends 0.1 mm beside each other, as boards from other programs have them, and one that ends on the side of another.
+    let way = r#"(segment (start 10 20) (end 40 20) (width 0.36) (layer "F.Cu") (net "/LINE"))
+        (segment (start 40.07 20.07) (end 60 20.07) (width 0.36) (layer "F.Cu") (net "/LINE"))
+        (segment (start 55 20) (end 70 20) (width 0.36) (layer "F.Cu") (net "/LINE"))"#;
+    let whole = step(&with(way), QUICK);
+    assert!((whole.end() - 1.0).abs() < 0.01, "{}", whole.end());
+    assert!((0.38e-9..0.46e-9).contains(&whole.shape().late), "{:?}", whole.shape());
+    let apart = way.replace("40.07 20.07", "40.3 20.3");
+    assert!(step(&with(&apart), QUICK).end().abs() < 0.1, "an open way stays open");
+}

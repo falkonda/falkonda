@@ -4,6 +4,7 @@ mod board;
 
 use ecad_advice::Advisor;
 use ecad_board::{Board, NetId};
+use ecad_intent::Duty;
 use ecad_memory::{Because, Bus, Options, Share, check, give, repair};
 use ecad_rules::Rules;
 use ecad_shape::Places;
@@ -92,4 +93,19 @@ fn what_is_green_is_left_alone() {
     let mut board = made(&[("DQ5", 2)]);
     let done = repair(&mut board, &Options::default(), &[], None, false, |_| {}).unwrap();
     assert!(!done.has_changed() && done.left.is_empty() && board.undo().is_none());
+}
+
+#[test]
+fn half_a_clock_is_no_clock() {
+    // The track of one line of the pair ends halfway.
+    let text = board::board(&[]);
+    let (before, after) = text.split_once(r#"(layer "F.Cu") (net "/CK#"))"#).unwrap();
+    let (rest, track) = before.rsplit_once("(segment").unwrap();
+    let cut = Board::parse(format!(r#"{rest}(segment{}(layer "F.Cu") (net "/CK#")){after}"#, track.replace("(end 40.0000", "(end 25.0000"))).unwrap();
+    assert!(track.contains("(end 40.0000"), "{track}");
+    let bus = found(&cut, &Options::default());
+    let [(net, count)] = bus.blind[..] else { panic!("{:?}", bus.blind) };
+    assert_eq!(&*cut.nets[net.0 as usize], "/CK#");
+    assert!(count > 15 && !bus.is_good());
+    assert!(bus.lines.iter().all(|l| l.duty != Duty::Command) && !bus.lines.is_empty());
 }

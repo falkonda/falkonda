@@ -120,11 +120,13 @@ pub struct Bus {
     pub strobes: Vec<(Lane, f64)>,
     /// Lines without copper all the way.
     pub open: Vec<NetId>,
+    /// The same for a strobe or a clock, with how many lines are read with it. Nothing can be told of those.
+    pub blind: Vec<(NetId, usize)>,
 }
 
 impl Bus {
     pub fn is_good(&self) -> bool {
-        self.numbers.is_some() && self.bad().next().is_none() && self.open.is_empty()
+        self.numbers.is_some() && self.bad().next().is_none() && self.open.is_empty() && self.blind.is_empty()
     }
 
     /// Lines without enough time, without those that the memory does not look at by itself.
@@ -366,6 +368,7 @@ impl Plan<'_> {
             lines: Vec::new(),
             strobes: Vec::new(),
             open: Vec::new(),
+            blind: Vec::new(),
         };
         let (Some(controller), Some(n)) = (self.controller, numbers) else { return bus };
         let is_trained = n.is_trained || self.known.is_some_and(|k| k.is_trained);
@@ -377,7 +380,7 @@ impl Plan<'_> {
                     Duty::Clock => Box::new(memory.commands(lane.channel)),
                     _ => Box::new(memory.of_lane(lane)),
                 };
-                find(pins.find(|p| p.duty == duty && p.is_positive != Some(false))?.net, controller, memory.part)
+                find(pins.find(|p| p.duty == duty && p.is_positive != Some(false))?.net, controller, memory.part).filter(|s| s.missing.is_none())
             };
             if let (Some(s), Some(c)) = (way(Duty::Strobe), way(Duty::Clock)) {
                 bus.strobes.push((lane, (s.eye.edge - c.eye.edge) / PICO));
@@ -385,12 +388,18 @@ impl Plan<'_> {
             let strobe = memory.of_lane(lane).find(|p| p.duty == Duty::Strobe && p.is_positive != Some(false));
             for is_read in [false, true] {
                 let (from, to, both) = if is_read { (memory.part, controller, &chips.reads) } else { (controller, memory.part, &chips.writes) };
-                let Some((net, strobe)) = strobe.and_then(|s| Some((s.net, find(s.net, from, to)?))) else { continue };
-                if !is_asked(net) {
-                    continue;
-                }
+                let Some(net) = strobe.map(|s| s.net).filter(|&n| is_asked(n)) else { continue };
+                let data = || memory.of_lane(lane).filter(|p| p.duty == Duty::Data && !(is_read && pin(p).is_mask));
+                let strobe = match whole(find(net, from, to), net) {
+                    Ok(s) => s,
+                    Err(open) => {
+                        bus.blind.push((open, data().count()));
+                        bus.open.extend(data().map(|p| p.net).filter(|&n| find(n, from, to).is_none()));
+                        continue;
+                    }
+                };
                 let mut all = Vec::new();
-                for p in memory.of_lane(lane).filter(|p| p.duty == Duty::Data && !(is_read && pin(p).is_mask)) {
+                for p in data() {
                     match find(p.net, from, to) {
                         Some(s) => all.push((s, both.line(s, strobe, true))),
                         None => bus.open.push(p.net),
@@ -404,8 +413,19 @@ impl Plan<'_> {
             let mut pins = memory.commands(channel);
             let Some(c) = pins.find(|p| p.duty == Duty::Clock && p.is_positive != Some(false)) else { continue };
             let net = c.net;
-            let Some(c) = find(net, controller, memory.part).filter(|_| is_asked(net)) else { continue };
-            for p in memory.commands(channel).filter(|p| p.duty == Duty::Command) {
+            if !is_asked(net) {
+                continue;
+            }
+            let commands = || memory.commands(channel).filter(|p| p.duty == Duty::Command);
+            let c = match whole(find(net, controller, memory.part), net) {
+                Ok(c) => c,
+                Err(open) => {
+                    bus.blind.push((open, commands().count()));
+                    bus.open.extend(commands().map(|p| p.net).filter(|&n| find(n, controller, memory.part).is_none()));
+                    continue;
+                }
+            };
+            for p in commands() {
                 match find(p.net, controller, memory.part) {
                     Some(s) => {
                         let found = chips.takes.line(s, c, false);
@@ -418,10 +438,19 @@ impl Plan<'_> {
         }
         bus.open.sort_unstable();
         bus.open.dedup();
+        // Once for both ways, with the more of the two.
+        bus.blind.sort_unstable_by(|a, b| (a.0, b.1).cmp(&(b.0, a.1)));
+        bus.blind.dedup_by_key(|b| b.0);
         bus.lines.sort_by(|a, b| a.spare().total_cmp(&b.spare()));
         bus.numbers = Some(n);
         bus
     }
+}
+
+/// A strobe or clock if both of its lines arrive, else the one that does not.
+fn whole(sight: Option<&Sight>, net: NetId) -> Result<&Sight, NetId> {
+    let sight = sight.ok_or(net)?;
+    sight.missing.map_or(Ok(sight), Err)
 }
 
 /// What a controller needs to see, as levels around the moment that it reads at.

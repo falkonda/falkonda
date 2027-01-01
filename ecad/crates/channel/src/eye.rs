@@ -65,6 +65,8 @@ pub struct Sight {
     pub noises: Vec<(NetId, f64)>,
     /// How much of the way could not be worked out, in millimetres.
     pub unknown: f64,
+    /// The line of a pair that does not go all the way to the receiver, while the other one does.
+    pub missing: Option<NetId>,
     /// The models of the chip that sends and of the one that receives. `None` for usual values.
     pub models: [Option<Named>; 2],
     /// Where the volts at the receiver are known: the most of a zero and the least of a one, for the places in the bit
@@ -338,12 +340,12 @@ impl<'a> Eyes<'a> {
         }
         noises.sort_by(|a, b| b.1.total_cmp(&a.1));
         let (eye, levels) = s.eye(w, &clocking, &through, &together, more);
-        let (nets, unknown) = (w.nets.clone(), s.channel.unknown);
+        let (nets, unknown, missing) = (w.nets.clone(), s.channel.unknown, s.missing(w, &clocking));
         // Memories and pairs go by their standards.
         let is_logic = !s.is_memory && w.nets.len() == 1;
         let wants = w.ends.wants().filter(|_| is_logic && levels.is_some());
         let traffic = Traffic { limit: s.traffic.limit, ..w.traffic };
-        Some(Sight { nets, from: w.from, to: w.to, traffic, eye, loss, noises, unknown, models: w.ends.named(), levels, wants, signal })
+        Some(Sight { nets, from: w.from, to: w.to, traffic, eye, loss, noises, unknown, missing, models: w.ends.named(), levels, wants, signal })
     }
 
     /// What comes out at the receiver from another signal with such bits.
@@ -611,6 +613,24 @@ impl Signal {
             ear.iter().map(|&(at, sign)| volts[at] * Complex::from(sign)).fold(Complex::from(0.0), |a, b| a + b)
         };
         loaded.each(hertz, one).ok()
+    }
+
+    /// The line of a pair that brings next to nothing of slow changes to the receiver, while the other one does.
+    fn missing(&self, way: &Way, clocking: &Clocking) -> Option<NetId> {
+        let [p, n] = way.nets[..] else { return None };
+        let feed = self.feed(way);
+        let own = |s: &mut ecad_wave::Solved| {
+            let volts = s.fed(&feed);
+            [volts[way.ports[2].at].re, -volts[way.ports[3].at].re]
+        };
+        // Not direct current, which capacitors keep back.
+        let [a, b] = *self.channel.network.with(&way.ports).each(&clocking.hertz()[1..2], own).ok()?.first()?;
+        // A resistor between both inputs pulls an open one to the other, so that it has the wrong sign.
+        if a < 0.25 * b {
+            Some(p)
+        } else {
+            (b < 0.25 * a).then_some(n)
+        }
     }
 
     /// The same as if capacitors on the way did not keep direct current back, as codes see to it that there is none.

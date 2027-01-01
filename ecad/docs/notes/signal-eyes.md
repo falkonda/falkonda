@@ -5,7 +5,7 @@
 ## How it goes together
 - `ecad-signal`: cuts through tracks (`field.rs`), what they lose (`loss.rs`), plated holes (`hole.rs`). `Lines` keeps all answers.
 - `ecad-wave`: `Line` (a cut at each frequency), `Network` (lines, parts, ports; scattering, voltages and waves along the lines), `Eye`, `Beside` (what a neighbour does), `Touchstone`. Knows nothing of boards.
-- `Advisor::wiring` in `ecad-advice`: tracks of a signal cut into stretches with the same things around them, holes with their pads and openings, pads.
+- `Advisor::wiring` in `ecad-advice`: tracks of a signal cut into stretches with the same things around them, holes with their pads and openings, pads. A hole joins the pads and holes it stands on, and a track those whose copper its end lies on, as in KiCad. `cargo run --release -p ecad-channel --example joined -- BOARD NET` shows which pads hang together.
 - `ecad-channel`: `Channel` makes the circuit of a signal with its partner and all small parts in its way. `Traffic` says how fast each kind of signal is, what sends it and what a receiver needs. `Eyes::sights` gives the eyes, `Eyes::changes` what would help.
 
 ## Choices

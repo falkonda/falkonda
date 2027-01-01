@@ -114,6 +114,9 @@ fn tell(board: &Board, bus: &Bus, nets: &[&str], all: bool) {
     if shown < lines.len() {
         println!("  and {} more with more time to spare. --all shows them, or the name of a net", lines.len() - shown);
     }
+    for &(n, count) in &bus.blind {
+        println!("  {} is not connected all the way yet, so nothing can be told of the {count} lines read with it", name(board, n));
+    }
     for &n in bus.open.iter().filter(|_| nets.is_empty()) {
         println!("  {} is not connected all the way yet", name(board, n));
     }

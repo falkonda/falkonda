@@ -132,6 +132,12 @@ impl Segment {
     fn at(&self, along: f64) -> Pt {
         between(self.a, self.b, along / self.length().max(1.0))
     }
+
+    /// Whether a point can be on its copper, told quickly.
+    fn is_around(&self, p: Pt) -> bool {
+        let is_in = |p: Nm, a: Nm, b: Nm| p > a.min(b) - self.width && p < a.max(b) + self.width;
+        is_in(p.x, self.a.x, self.b.x) && is_in(p.y, self.a.y, self.b.y)
+    }
 }
 
 /// Points that belong together, by the first of them.
@@ -253,6 +259,7 @@ impl Advisor {
         let mut joined = Joined((0..spots.all.len()).collect());
         self.add_barrels(board, barrels, &mut spots, &mut joined, &mut wiring);
         self.add_joints(board, nets, &mut spots, &mut joined, &mut wiring);
+        join_overlapping(&segments, &wiring, &mut spots, &mut joined);
         // What is joined becomes one.
         joined.0.extend(joined.0.len()..spots.all.len());
         let firsts: Vec<usize> = (0..spots.all.len()).map(|i| joined.first(i)).collect();
@@ -628,6 +635,31 @@ impl Advisor {
     }
 }
 
+/// Joins tracks that end on the copper of others but not at their ends, as boards from other programs have them. Only
+/// where there is no other way between them, so that the small pieces of a curve stay one after the other.
+fn join_overlapping(segments: &[Segment], wiring: &Wiring, spots: &mut Spots, joined: &mut Joined) {
+    joined.0.extend(joined.0.len()..spots.all.len());
+    let mut whole = Joined(joined.0.clone());
+    wiring.stretches.iter().flat_map(|s| &s.ends).for_each(|e| whole.join(e[0], e[1]));
+    wiring.barrels.iter().flat_map(|b| b.taps.windows(2)).for_each(|t| whole.join(t[0].1, t[1].1));
+    for s in segments {
+        for end in [s.a, s.b] {
+            for o in segments.iter().filter(|o| o.net == s.net && o.layer == s.layer && o.is_around(end)) {
+                let on = o.at(o.place(end).0.clamp(0.0, o.length()));
+                if on.distance(end) >= f64::from(o.width) / 2.0 {
+                    continue;
+                }
+                let (a, b) = (spots.at(s.net, s.layer, end), spots.at(s.net, s.layer, on));
+                [&mut *joined, &mut whole].into_iter().for_each(|j| j.0.extend(j.0.len()..spots.all.len()));
+                if whole.first(a) != whole.first(b) {
+                    joined.join(a, b);
+                    whole.join(a, b);
+                }
+            }
+        }
+    }
+}
+
 /// Whether a point is on a pad, as if it were a rectangle.
 fn covers(p: &ecad_board::Pad, at: Pt) -> bool {
     away(p, at) <= 0.0
@@ -695,6 +727,17 @@ fn put_together(segments: &mut [Segment], p: NetId, n: NetId) {
             segments[j].coupled.push((there[0].min(there[1]), there[0].max(there[1]), i, a, b));
         }
     }
+    // The same for cuts where others join one of the two.
+    let on_other = |s: &Segment| {
+        let cuts = s.cuts.clone();
+        let on = |&(from, to, other, a, b): &(f64, f64, usize, f64, f64)| {
+            let here: Vec<f64> = cuts.iter().filter(|c| (from..=to).contains(c)).map(|c| a + (c - from) / (to - from) * (b - a)).collect();
+            (other, here)
+        };
+        s.coupled.iter().map(on).collect::<Vec<_>>()
+    };
+    let more: Vec<(usize, Vec<f64>)> = segments.iter().filter(|s| s.net == p || s.net == n).flat_map(on_other).collect();
+    more.into_iter().for_each(|(other, cuts)| segments[other].cuts.extend(cuts));
     // A cut that one of the two needs is one for the other as well.
     let own: Vec<usize> = (0..segments.len()).filter(|&i| [p, n].contains(&segments[i].net)).collect();
     for i in own {

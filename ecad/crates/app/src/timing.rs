@@ -110,7 +110,7 @@ impl Found {
     fn of(board: &Board, buses: Vec<Bus>) -> Found {
         let lines = || buses.iter().flat_map(|b| &b.lines);
         let loudest = lines().filter_map(|l| l.loudest).map(|l| l.0);
-        let nets = lines().flat_map(|l| l.nets.iter().copied()).chain(loudest).chain(buses.iter().flat_map(|b| b.open.iter().copied()));
+        let nets = lines().flat_map(|l| l.nets.iter().copied()).chain(loudest).chain(buses.iter().flat_map(|b| b.open.iter().copied().chain(b.blind.iter().map(|b| b.0))));
         let nets = nets.map(|n| (n, board.nets[n.0 as usize].to_string())).collect();
         let parts = buses.iter().flat_map(|b| [Some(b.memory), b.controller]).flatten();
         let name = |p: u32| {
@@ -462,6 +462,10 @@ impl Timing {
         };
         let wide = Area::new(at.x + 14.0, *y, at.w - 28.0, 1e4);
         *y += ui.paragraph(wide, words, 20.0, text(theme::BODY, color).semibold()) + 6.0;
+        for (n, count) in &bus.blind {
+            let line = found.nets.get(n).map_or("", |n| short(n));
+            says(ui, at, y, say!("{line} is not connected all the way yet, so nothing can be told of the {count} lines read with it."), theme::WARNING);
+        }
         if !bus.open.is_empty() {
             let first = bus.open.first().and_then(|n| found.nets.get(n)).map_or("", |n| short(n));
             says(ui, at, y, say!("{} lines are not connected all the way yet, such as {first}.", bus.open.len()), theme::WARNING);
