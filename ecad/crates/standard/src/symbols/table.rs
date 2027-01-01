@@ -243,8 +243,7 @@ pub(crate) fn sign(
     let every = || legs.iter().chain(others.iter().flat_map(|o| &o.1)).filter(|l| !l.is_hidden);
     let right = || every().filter(|l| l.turn == 180);
     // Beside the drawing, unless a pin with its number is in the way there.
-    let is_free =
-        |l: &Leg| l.turn != 180 || l.at.1.abs() < 1.27 || l.at.1.abs() > 3.81;
+    let is_free = |l: &Leg| l.turn != 180 || l.at.1.abs() < 1.27 || l.at.1.abs() > 3.81;
     // Between wires a text would be in the way of what they lead to.
     let is_middle = |l: &Leg| l.at.1.abs() < 1.27;
     let is_between =

@@ -10,7 +10,7 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 /// Of these, what only KiCad has is still KiCad's.
-const PARTLY: [&str; 2] = ["Transistor_BJT", "Transistor_FET"];
+const PARTLY: [&str; 3] = ["Transistor_BJT", "Transistor_FET", "74xx_IEEE"];
 
 /// KiCad's have anode and cathode the wrong way round in the names of their pins, or none for the common one:
 /// their own names, and those of the same symbol for usual diodes, say otherwise. Ours are right.
@@ -60,6 +60,67 @@ const OTHER_FOOTPRINT: [(&str, &str); 19] = [
     ("IRL6297SD", ""),
     // Nothing but a name for a case that has no third pin.
     ("STTH2002D", "Package_TO_SOT_THT:TO-220-2_Vertical"),
+];
+
+/// Pins of logic drawn by IEC 60617 that KiCad has otherwise than its own usual symbol of the same chip, or than
+/// what the chip does: numbers, names, or outputs that are not open collectors. Ours are right.
+const RIGHT_PINS: [(&str, &str); 56] = [
+    ("7401", "2 3 1 5 6 4 10 8 9 13 11 12"),
+    ("7404", "2 4 6 8 10 12"),
+    ("7408", "6 8 11"),
+    ("74165", "9"),
+    ("74166", "9 13"),
+    ("74173", "3 4 5 6"),
+    ("74246", "4"),
+    ("74247", "4"),
+    ("74248", "4"),
+    ("74249", "4"),
+    ("7446", "4"),
+    ("7447", "4"),
+    ("7448", "4"),
+    ("7451", "1"),
+    ("74LS15", "12 6 8"),
+    ("74LS194", "7 9"),
+    ("74LS195", "4 5 6 7 11"),
+    ("74LS245", "1"),
+    ("74LS266", "3 4 10 11"),
+    ("74LS290", "7 14"),
+    ("74LS298", "12 13 14 15"),
+    ("74LS347", "4"),
+    ("74LS348", "6 7 9"),
+    ("74LS395", "11 12 13 14 15"),
+    ("74LS398", "2 9 12 19"),
+    ("74LS399", "2 7 10 15"),
+    ("74LS447", "4"),
+    ("74LS49", "3"),
+    ("74LS590", "1 2 3 4 5 6 7 15"),
+    ("74LS591", "1 2 3 4 5 6 7 15"),
+    ("74LS594", "1 2 3 4 5 6 7 15"),
+    ("74LS596", "1 2 3 4 5 6 7 15"),
+    ("74LS599", "1 2 3 4 5 6 7 15"),
+    ("74LS621", "2 3 4 5 6 7 8 9 11 12 13 14 15 16 17 18"),
+    ("74LS622", "2 3 4 5 6 7 8 9 11 12 13 14 15 16 17 18"),
+    ("74LS638", "1 2 3 4 5 6 7 8 9"),
+    ("74LS639", "1 2 3 4 5 6 7 8 9 11 12 13 14 15 16 17 18"),
+    ("74LS640", "1 19"),
+    ("74LS641", "1 2 3 4 5 6 7 8 9 11 12 13 14 15 16 17 18 19"),
+    ("74LS642", "1 2 3 4 5 6 7 8 9 11 12 13 14 15 16 17 18 19"),
+    ("74LS645", "1 19"),
+    ("74LS683", "1 19"),
+    ("74LS685", "1 19"),
+    ("74LS686", "1"),
+    ("74LS687", "1 22"),
+    ("74LS688", "1"),
+    ("74LS689", "1 19"),
+    ("4002", "5"),
+    ("4006", "11"),
+    ("4012", "5"),
+    ("4013", "12 13"),
+    ("4021", "9 10 11"),
+    ("4022", "14"),
+    ("4041", "3 6 10 13"),
+    ("4053", "3"),
+    ("4072", "5"),
 ];
 
 /// What a pin has for a number that KiCad gave one of another case, with 48, 16 or 20 pins, or of none.
@@ -239,6 +300,16 @@ fn pins_are_where_kicad_has_them() {
             // Names over the drawing help nobody.
             if ["LED_Dual_KAK", "LED_Dual_KKA"].contains(&name.as_str()) {
                 kicads.silent = [true, false];
+            }
+            if library.name.ends_with("_IEEE") {
+                let wrong = RIGHT_PINS.iter().find(|(n, _)| n == name).map_or("", |(_, pins)| pins);
+                for our in ours.pins.iter().filter(|p| wrong.split(' ').any(|w| w == p.number)) {
+                    let place = |p: &&mut Pin| p.unit == our.unit && p.at == our.at;
+                    if let Some(theirs) = kicads.pins.iter_mut().find(place) {
+                        *theirs = our.clone();
+                    }
+                }
+                kicads.pins.sort_by(|a, b| a.order().partial_cmp(&b.order()).unwrap());
             }
             // Nobody sees whether something is shown that isn't there.
             if kicads.pins.iter().all(|p| ["", "~"].contains(&&*p.name)) {

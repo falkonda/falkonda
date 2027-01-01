@@ -1005,6 +1005,16 @@ pub fn symbols() -> Vec<Symbols> {
             symbols: table::read(include_str!("connector_audio.txt")),
         },
         Symbols {
+            name: "74xx_IEEE",
+            description: "Logic of the 74 series, drawn by IEC 60617",
+            symbols: table::read(include_str!("74xx_ieee.txt")),
+        },
+        Symbols {
+            name: "4xxx_IEEE",
+            description: "Logic of the 4000 series, drawn by IEC 60617",
+            symbols: table::read(include_str!("4xxx_ieee.txt")),
+        },
+        Symbols {
             name: "Regulator_Linear",
             description: "Linear voltage regulators by their order numbers",
             symbols: table::read(include_str!("regulator_linear.txt")),
