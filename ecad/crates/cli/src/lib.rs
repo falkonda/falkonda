@@ -39,6 +39,7 @@ mod factory;
 mod files;
 mod fill;
 mod first;
+mod flash;
 mod flex;
 mod fix;
 mod ibis;
@@ -312,6 +313,20 @@ ecad: tools for KiCad boards and schematics
       --gdb [PORT]              let debuggers of this computer join the program: gdb, VS Code. Port 3333
       --watch A,B               only these nets; --table FILE.csv: save what they do
       --netlist                 write the netlist for SPICE
+  ecad flash BOARD              what is plugged in that leads to its processor, and where the wires go. Writes nothing.
+                                CHIP will do for BOARD, such as STM32F103C8
+  ecad flash BOARD STEP...      put its program onto the real board, and see what it does there
+      write FILE.elf            what is on the chip is kept in a file first, then it is written, checked and started
+      back [FILE.hex]           put back what was on it before
+      keep FILE.hex             only read what is on it
+      listen 10                 show what it says at its serial port for so many seconds
+      say \"text\\n\"           type something to it, and show the answer
+      look [NAME...]            its pins and the variables of the program, while it runs
+      unlock-and-erase          open a chip that was locked; everything on it is gone then
+      --part U1  --by WAY       which processor; swd, jtag, serial, isp (an Arduino as programmer) or usb
+      --port PATH  --baud 9600  the serial port, such as /dev/ttyUSB0 or COM3, and its speed; else 115200
+      --keep-nothing            write without reading what was on it
+      --stand-in                a simulated chip instead of a real one, to try all of this
   ecad erc SCHEMATIC            find electrical mistakes
       --errors                  leave out warnings
       --all  --json             add what the project excluded; print for programs
@@ -976,6 +991,7 @@ pub fn run() -> ExitCode {
         }
         ["simulate", schematic, options @ ..] => simulate::run(schematic, options),
         ["live", board, words @ ..] => live::run(board, words),
+        ["flash", board, words @ ..] => flash::run(board, words),
         ["erc", schematic, options @ ..] => erc::run(schematic, options),
         ["number", schematic, options @ ..] => number::run(schematic, options),
         ["place", schematic, id, place @ ..] => place::run(schematic, id, place),

@@ -20,7 +20,7 @@ mod ways;
 pub use inside::{State, Use, pins, shows_pins};
 pub use link::{Found, Link, Look, Piece, Step, Tell};
 pub use load::{Load, kept, save};
-pub use monitor::{Heard, Monitor, Seen, Wake, Watch};
+pub use monitor::{Heard, Monitor, Scan, Seen, Wake, Watch};
 pub use probe::Arm;
 pub use serial::{Esp, Line, Port, Real, Stk, Stm, ports};
 pub use usb::{Dfu, Drive, Pico, Plug, Risc};

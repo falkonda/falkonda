@@ -52,6 +52,7 @@ mod web;
 mod note;
 mod pins;
 mod ready;
+mod real;
 mod relay;
 mod shock;
 mod sounder;
@@ -84,7 +85,7 @@ pub use live::{
     Heard, RATE, together,
     Doing, Drive, Edge, Feel, Hand, Light, Likeness, Live, Loose, Mark, Processor, Screen, Sort, Told, Touch, Trace, Turning, Worn,
     work_of, Burden, Shaft, Joins, Own, Ran, Stopped, When, Address, Adjust, Beside, BlueKind, Nearby, Phone, Service, Stage, Tap, Value, typed, Visit, Wifi, Wireless,
-    is_program, programs_near, Lack, Program, Python, Script, is_python, program_changed,
+    is_program, programs_near, Lack, Program, Python, Script, Teacher, is_python, program_changed,
 };
 pub use cure::{Change, Cure};
 pub use noise::{ABOVE, Held, Hum, Noise, Quiet, Ripple};
@@ -93,6 +94,7 @@ pub use web::Cause;
 pub use note::{During, HOT, HOT_BOARD, Note, degrees, watts};
 pub use pins::{drawn_beside, pins};
 pub use ready::Made;
+pub use real::{Cable, Lead, Mounted, mounted};
 pub use report::{Fed, Hot, Rail, Report, Runs, all_pins, filled};
 pub use made::By;
 pub use state::{State, Supply};

@@ -371,7 +371,7 @@ fn act(live: &mut Live, names: &Names, stops: &mut Stops, steps: &[&str]) -> Res
 }
 
 /// Opens a program. One in Python gets MicroPython from its site, once.
-fn opened(path: &Path, chip: &str) -> Result<Program, String> {
+pub fn opened(path: &Path, chip: &str) -> Result<Program, String> {
     let lack = match Program::open(path, chip) {
         Err(Lack::Python(python)) => {
             println!("Loading MicroPython {} from {}", python.version, python.address);

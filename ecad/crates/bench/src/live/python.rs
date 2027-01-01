@@ -208,9 +208,9 @@ const RAW: &[u8] = b"\x01";
 const FRIENDLY: &[u8] = b"\x02";
 const DO: u8 = 4;
 
-/// Puts files onto a processor that runs MicroPython.
+/// Puts files onto a processor that runs MicroPython, a simulated one or a real one at a serial port.
 #[derive(Clone, Debug)]
-pub(super) struct Teacher {
+pub struct Teacher {
     pub part: u32,
     scripts: Vec<Script>,
     /// What is said next, and the end of the answer to it.
@@ -278,7 +278,7 @@ impl Teacher {
 
     /// Hears what the processor said and goes on. Gives what to say, and at the end what is left over
     /// for others to read.
-    fn go_on(&mut self, now: f64, said: &[u8], is_held: bool) -> (Vec<u8>, Option<Vec<u8>>) {
+    pub fn go_on(&mut self, now: f64, said: &[u8], is_held: bool) -> (Vec<u8>, Option<Vec<u8>>) {
         self.heard.extend(said);
         if is_held {
             self.since = now;

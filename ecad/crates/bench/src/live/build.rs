@@ -1465,13 +1465,7 @@ impl<'a> Plan<'a> {
         };
         let clocks = |r: &PadRef| leg(*r).is_some_and(|l| chip.is_for_quartz(l)) && quartz(r).is_some();
         let hz = pads.iter().filter(|r| clocks(r)).find_map(quartz).map(|p| {
-            let rate = ecad_roles::value::number(v.footprint(p).value());
-            // Written as 16 it means MHz, and so does 16mhz.
-            let rate = rate.map(|r| match r {
-                ..1.0 => r * 1e9,
-                1.0..100.0 => r * 1e6,
-                _ => r,
-            });
+            let rate = crate::real::rate_of(v.footprint(p).value());
             let (least, most) = facts.quartz;
             rate.filter(|r| (least..=most).contains(r)).unwrap_or(facts.usual)
         });

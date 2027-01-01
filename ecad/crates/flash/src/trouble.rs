@@ -36,6 +36,8 @@ pub enum Trouble {
     Slow(&'static str),
     /// It begins anew as another device, which has to be found first.
     Again,
+    /// MicroPython didn't take the files.
+    Files(String),
     /// Anything else, as the library says it.
     Said(String),
 }
@@ -108,6 +110,7 @@ impl fmt::Display for Trouble {
             }
             Slow(what) => write!(f, "{what} takes too long. Take the power off the board, connect it again and try once more."),
             Again => f.write_str("The chip is open and empty now. It comes back in a moment: then click once more."),
+            Files(why) => write!(f, "MicroPython is on the chip, but it didn't take the files: {}. Choose its serial port and try again.", why.trim_end_matches('.')),
             Said(what) => write!(f, "It didn't work: {}.", what.trim_end_matches('.')),
         }
     }

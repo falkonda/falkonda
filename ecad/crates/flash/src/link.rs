@@ -27,6 +27,24 @@ pub enum Step {
     Write,
     Check,
     Start,
+    /// Its files in Python go over the serial port.
+    Files,
+}
+
+impl Step {
+    /// For somebody who waits.
+    pub fn says(self) -> &'static str {
+        match self {
+            Step::Connect => "Connecting",
+            Step::Unlock => "Unlocking",
+            Step::Read => "Reading what is on it",
+            Step::Erase => "Erasing",
+            Step::Write => "Writing",
+            Step::Check => "Checking",
+            Step::Start => "Starting",
+            Step::Files => "Putting the Python files on it",
+        }
+    }
 }
 
 /// Tells how far it is, as a part of the step. Gives false if somebody wants it to stop.

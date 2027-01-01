@@ -7,6 +7,7 @@ license.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+ecad-bench.workspace = true
 ecad-mcu.workspace = true
 ecad-save.workspace = true
 # Probes. Without its list of chips: what it writes to them comes from the packs of their makers, whose terms don't

@@ -39,7 +39,7 @@ pub use ecad_chips::{Edge, Feel, Screen};
 pub use ports::Drive;
 pub use shaft::{Burden, Shaft};
 pub use stand::{Ran, Stopped, When};
-pub use python::{Lack, Program, Python, Script, changed as program_changed, is_python};
+pub use python::{Lack, Program, Python, Script, Teacher, changed as program_changed, is_python};
 
 pub use sound::{Heard, RATE, together};
 
@@ -290,7 +290,7 @@ pub struct Live {
     air: air::Air,
     phones: near::Phones,
     /// Those that put files onto processors now, and what processors said that nobody has read yet.
-    teachers: Vec<python::Teacher>,
+    teachers: Vec<Teacher>,
     left: Vec<(u32, Vec<u8>)>,
     /// To where it was on its way when it came to stand still: the end, and the next moment to look around.
     on_its_way: Option<(f64, f64)>,

@@ -1588,6 +1588,7 @@ dependencies = [
  "ecad-fab",
  "ecad-fill",
  "ecad-finish",
+ "ecad-flash",
  "ecad-flex",
  "ecad-formats",
  "ecad-geom",
@@ -1604,6 +1605,7 @@ dependencies = [
  "ecad-library",
  "ecad-link",
  "ecad-mate",
+ "ecad-mcu",
  "ecad-mend",
  "ecad-merge",
  "ecad-metal",
@@ -2085,6 +2087,7 @@ name = "ecad-flash"
 version = "0.2.0"
 dependencies = [
  "bitvec",
+ "ecad-bench",
  "ecad-mcu",
  "ecad-save",
  "espflash",

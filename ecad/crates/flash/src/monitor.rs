@@ -3,7 +3,8 @@
 use crate::inside::{State, pins, shows_pins};
 use crate::link::Look;
 use crate::trouble::{Done, Trouble};
-use crate::ways::{Talk, Way};
+use crate::stand::Shared;
+use crate::ways::{Talk, Way, ways};
 use ecad_mcu::Chip;
 use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -165,6 +166,49 @@ impl Plain {
                 _ => {}
             }
         }
+    }
+}
+
+/// Looks again and again what is plugged in, until this ends.
+pub struct Scan {
+    found: Arc<Mutex<Option<Vec<Way>>>>,
+    talks: Arc<Mutex<Vec<Talk>>>,
+    _to: Sender<()>,
+}
+
+impl Scan {
+    pub fn open(chip: &Chip, stand_in: Option<Shared>, wake: Wake) -> Scan {
+        let found = <Arc<Mutex<Option<Vec<Way>>>>>::default();
+        let (to, asked) = channel::<()>();
+        let talks = <Arc<Mutex<Vec<Talk>>>>::default();
+        let (chip, shared, heard) = (*chip, found.clone(), talks.clone());
+        std::thread::spawn(move || {
+            loop {
+                let all = ways(&chip, stand_in.as_ref());
+                let ports = crate::ways::talks(stand_in.as_ref());
+                let names = |t: &[Talk]| t.iter().map(|t| t.name.clone()).collect::<Vec<_>>();
+                let is_other = names(&std::mem::replace(&mut *lock(&heard), ports.clone())) != names(&ports);
+                let keys = |w: &[Way]| w.iter().map(|w| w.key.clone()).collect::<Vec<_>>();
+                let old = lock(&shared).replace(all.clone());
+                if is_other || old.is_none_or(|o| keys(&o) != keys(&all)) {
+                    wake();
+                }
+                if is_over(&asked, if stand_in.is_some() { Duration::from_secs(3600) } else { Duration::from_millis(1500) }) {
+                    return;
+                }
+            }
+        });
+        Scan { found, talks, _to: to }
+    }
+
+    /// The serial ports that were there then.
+    pub fn talks(&self) -> Vec<Talk> {
+        lock(&self.talks).clone()
+    }
+
+    /// None until it has looked once.
+    pub fn found(&self) -> Option<Vec<Way>> {
+        lock(&self.found).clone()
     }
 }
 

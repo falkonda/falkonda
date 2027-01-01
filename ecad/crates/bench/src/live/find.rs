@@ -76,7 +76,8 @@ pub fn programs_near(folder: &Path) -> Vec<PathBuf> {
             if about.is_dir() {
                 // Of hidden folders, only that of PlatformIO has programs.
                 let is_hidden = name.starts_with('.') && name != ".pio";
-                if deep < DEEP && !is_hidden && name != "node_modules" {
+                // `kept-programs` has what was on real chips before, `ecad_flash::job::FOLDER`.
+                if deep < DEEP && !is_hidden && !matches!(&*name, "node_modules" | "kept-programs") {
                     folders.push((path, deep + 1));
                 }
             } else if is_bare(&path) || is_program(&path) && !is_beside(&name) && is_good(&path) {
@@ -111,6 +112,7 @@ mod tests {
         put("firmware/micropython/main.py", b"import pins");
         put("firmware/micropython/pins.py", b"from machine import Pin");
         put("tools/main.py", b"print('no pins')");
+        put("kept-programs/U1-STM32F103C8.hex", b":00000001FF");
         let mut found: Vec<PathBuf> = programs_near(&folder).iter().map(|p| p.strip_prefix(&folder).unwrap().to_owned()).collect();
         found.sort();
         std::fs::remove_dir_all(&folder).unwrap();
