@@ -1353,7 +1353,7 @@ pub(crate) fn sentences(all: &[String]) -> String {
     for text in all {
         let mut letters = text.chars();
         // Names of nets and parts begin as they are written.
-        let first = letters.next().map(|c| if text.starts_with("a contact") { c.to_ascii_uppercase() } else { c });
+        let first = letters.next().map(|c| if text.starts_with("a contact") || text.starts_with("pin ") { c.to_ascii_uppercase() } else { c });
         let whole: String = first.into_iter().chain(letters).collect();
         if !out.contains(&whole) {
             out.push(whole);

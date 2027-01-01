@@ -3,7 +3,7 @@
 
 use crate::input::{NOBODY, looks};
 use crate::view::{View, is_called};
-use crate::{Bench, Does};
+use crate::{Bench, Does, End};
 use ecad_board::NetId;
 use ecad_roles::{Kind, NetKind, PadRef};
 
@@ -269,6 +269,23 @@ impl Bench<'_> {
             Contact { pad, role: role(pad, &number), net: view.net(pad), number }
         }).collect();
         contacts.sort_by_key(|c| (c.number.trim_start_matches(|c: char| !c.is_ascii_digit()).parse::<u32>().unwrap_or(u32::MAX), c.number.clone()));
+        // The way back may go through a transistor, a fuse or a coil first.
+        if !fed.is_empty() && !contacts.iter().any(|c| c.role == Role::Ground) {
+            let is_ground = |end: End| end == End::Ground || end.net(view).is_some_and(|n| view.roles.kind(n) == NetKind::Ground);
+            let leads_back = |net: NetId| self.elements.iter().any(|e| {
+                let (a, b) = match e.does {
+                    Does::Field { .. } | Does::Bipolar { .. } => (0, 2),
+                    Does::Resistor { ohms } if ohms > 1.0 => return false,
+                    Does::Resistor { .. } | Does::Coil { .. } | Does::Switch { .. } | Does::Diode(_) => (0, 1),
+                    _ => return false,
+                };
+                let ends = [e.ends[a], e.ends[b]];
+                ends.iter().any(|end| end.net(view) == Some(net)) && ends.into_iter().any(is_ground)
+            });
+            if let Some(c) = contacts.iter_mut().find(|c| c.role == Role::Signal && leads_back(c.net)) {
+                c.role = Role::Ground;
+            }
+        }
         let is_used = |c: &Contact| !matches!(c.role, Role::Shell | Role::Free);
         if !contacts.iter().any(is_used) {
             return None;

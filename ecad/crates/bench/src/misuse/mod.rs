@@ -246,7 +246,7 @@ impl Bench<'_> {
             // Chips in the way that cut off.
             let cuts = |(i, e): &(usize, &Element)| {
                 let is_one = matches!(e.does, Does::Switch { .. } | Does::Linear { .. } | Does::Switching { .. } | Does::Charger { .. });
-                if !is_one || off.contains(i) || warm.now.gone.contains(i) {
+                if !is_one || e.part == NOBODY || off.contains(i) || warm.now.gone.contains(i) {
                     return false;
                 }
                 let volts = self.volts_of(&warm.now.state, e.ends[0]);
@@ -308,6 +308,20 @@ impl Bench<'_> {
             }
         }
         let mut told: Vec<(bool, bool, u32, String)> = harms.into_iter().map(|h| (!h.is_fire, h.is_doubt, h.part, h.text)).collect();
+        // What a chip turns into heat with far too many volts is a guess. The volts aren't.
+        for (is_cold, is_doubt, part, text) in told.iter_mut().filter(|t| t.3.contains(" hot, from ")) {
+            let across = |s: &State| self.elements.iter().filter(|e| e.part == *part && matches!(e.does, Does::Load { .. })).map(|e| self.volts_of(s, e.ends[0]) - self.volts_of(s, e.ends[1])).fold(0.0, |m: f64, v| if v.abs() > m.abs() { v } else { m });
+            let (volts, was) = (across(&now.state), across(&g.most));
+            let limit = view.supply_volts(*part);
+            let gets = match limit {
+                Some(limit) if volts > 1.02 * limit => format!("{} V, and is made for {} V", three(volts), three(limit)),
+                _ if volts < -0.5 && was > 0.3 => format!("{} V the wrong way round", three(-volts)),
+                None if volts > 1.15 * was + 0.2 => format!("{} V instead of {} V, and nobody told what it bears", three(volts), three(was)),
+                _ => continue,
+            };
+            (*is_cold, *is_doubt) = (true, limit.is_none() && volts > 0.0);
+            *text = format!("{} gets {gets}", view.name(*part));
+        }
         // Below 12 V many a chip for 5 V still lives. None for 3 to 5 V does above.
         for (is_cold, is_doubt, part, _) in &mut told {
             let high = self.elements.iter().filter(|e| e.part == *part && matches!(e.does, Does::Load { .. })).map(|e| self.volts_of(&now.state, e.ends[0])).fold(0.0, f64::max);
@@ -319,12 +333,25 @@ impl Bench<'_> {
             if let Some((text, is_sure)) = pin.harm(self, &states, flows) {
                 match told.iter_mut().find(|t| t.2 == pin.pad.part) {
                     Some(t) => {
-                        if is_sure && t.1 {
+                        if is_sure && (t.1 || t.3.contains(" hot, from ")) {
                             *t = (true, false, pin.pad.part, text);
                         }
                     }
                     None => told.push((true, !is_sure, pin.pad.part, text)),
                 }
+            }
+        }
+        let fed = self.fed_by(plug, case);
+        if let Some((pin, volts)) = case.drives {
+            let gives = (volts - self.volts_of(&now.state, End::Pad(pin.pad)) + self.volts_of(&now.state, pin.ground)) / pins::HELD;
+            let most = pins::gives(&view, pin.pad.part);
+            if gives > 1.02 * most {
+                told.push((true, true, pin.pad.part, format!("Pin {} of {} gives {}, and is made for {} at most", view.roles.pad(pin.pad).number, view.name(pin.pad.part), amps(gives), amps(most))));
+            }
+        }
+        for (part, text, is_sure) in self.strangers(plug, &fed, &states, g) {
+            if !told.iter().any(|t| t.2 == part) {
+                told.push((true, !is_sure, part, text));
             }
         }
         told.sort_by_key(|t| (t.0, t.1));
@@ -342,17 +369,18 @@ impl Bench<'_> {
             let is_fed = matches!(case.wrong, Wrong::High(_) | Wrong::Turned) && case.touched.is_empty();
             match is_fed && says.is_empty() && !self.is_felt(&now.state, g) {
                 true => {
-                    worse(Ending::Unsure);
-                    says.push("Nothing that is known takes its power from here, so what it bears isn't known either".to_owned());
+                    let others = self.others_at(plug, &fed, &now.state, g);
+                    if !others.is_empty() {
+                        worse(Ending::Unsure);
+                        says.push(format!("What is plugged in at {} gets it too, and nobody told what that bears", others.join(" and ")));
+                    } else {
+                        says.push(self.goes_on(plug, &now.state, g));
+                    }
                 }
                 false => says.push(self.goes_on(plug, &now.state, g)),
             }
         }
-        let mut happens = sentences(&says);
-        if let Some(first) = happens.get(..1).filter(|c| c.as_bytes()[0].is_ascii_lowercase() && happens.starts_with("pin ")) {
-            happens = first.to_uppercase() + &happens[1..];
-        }
-        Judged { fate, happens, harmed }
+        Judged { fate, happens: sentences(&says), harmed }
     }
 
     /// Whether anything that takes power gets another voltage than on a good day.
@@ -364,6 +392,96 @@ impl Bench<'_> {
                 (now - was).abs() > 0.05 * was.abs() + 0.05
             })
         })
+    }
+
+    /// The nets that the power of a plug gets to by itself, without a regulator in between.
+    fn fed_by(&self, plug: &Plug, case: &Case) -> BTreeSet<NetId> {
+        let view = self.view();
+        let is_one = |n: &NetId| !matches!(view.roles.kind(*n), NetKind::Ground | NetKind::None);
+        let outside = case.outer.iter().filter(|o| matches!(o.does, Does::Source { .. })).flat_map(|o| o.ends).filter_map(|e| e.net(&view));
+        let mut out: BTreeSet<NetId> = plug.feeds().map(|f| f.0.net).chain(outside).filter(is_one).collect();
+        loop {
+            let before = out.len();
+            for e in &self.elements {
+                let (a, b) = match e.does {
+                    Does::Resistor { ohms } if ohms <= 10.0 => (0, 1),
+                    Does::Coil { .. } | Does::Switch { .. } | Does::Diode(_) => (0, 1),
+                    Does::Field { .. } => (0, 2),
+                    _ => continue,
+                };
+                let (Some(a), Some(b)) = (e.ends[a].net(&view), e.ends[b].net(&view)) else { continue };
+                if out.contains(&a) != out.contains(&b) {
+                    out.extend([a, b].into_iter().filter(|n| is_one(n)));
+                }
+            }
+            if out.len() == before {
+                return out;
+            }
+        }
+    }
+
+    /// Chips at the nets of a plug that get too much or the wrong way round, and of which the simulation knows nothing
+    /// there. Nobody may think that they bear it.
+    fn strangers(&self, plug: &Plug, fed: &BTreeSet<NetId>, states: &[&State], g: &Ground) -> Vec<(u32, String, bool)> {
+        let view = self.view();
+        let mut out: Vec<(u32, String, bool)> = Vec::new();
+        for &net in fed {
+            let was = g.most.volts[net.0 as usize];
+            let all = states.iter().map(|s| s.volts[net.0 as usize]);
+            let (least, most) = (all.clone().fold(f64::MAX, f64::min), all.fold(f64::MIN, f64::max));
+            let (is_more, is_back) = (most > 1.15 * was.max(0.0) + 0.3, least < -0.5 && was > -0.3);
+            if was < 0.3 && most < 6.0 && !is_back || !is_more && !is_back {
+                continue;
+            }
+            for &r in view.on(net) {
+                let is_one = matches!(view.part_kind(r.part), Kind::Chip | Kind::Regulator) && !view.is_absent(r.part) && !view.is_plug(r.part) && r.part != plug.part;
+                let is_known = self.elements.iter().any(|e| e.part == r.part && e.ends.iter().any(|end| end.net(&view) == Some(net)));
+                if !is_one || is_known || out.iter().any(|o| o.0 == r.part) {
+                    continue;
+                }
+                let held = holds(&view, r.part).map(|k| (k.low, k.high));
+                let pin = match pins::bears(&view, r) {
+                    pins::Bears::Volts(low, high) => Some((low, high)),
+                    _ => None,
+                };
+                let limits = held.or(pin).or(view.supply_volts(r.part).map(|v| (-0.3, v)));
+                if limits.is_some_and(|(low, high)| least >= low - 0.05 && most <= 1.02 * high) {
+                    continue;
+                }
+                let name = match self.elements.iter().any(|e| e.part == r.part) {
+                    true => format!("pin {} of {}", view.roles.pad(r).number, view.name(r.part)),
+                    false => view.name(r.part),
+                };
+                let gets = if is_back { format!("{} V the wrong way round", three(-least)) } else { format!("{} V instead of {} V", three(most), three(was)) };
+                out.push(match limits {
+                    Some((low, high)) => (r.part, format!("{name} gets {gets}, and bears {} V", three(if is_back { low } else { high })), true),
+                    None => (r.part, format!("{name} gets {gets}, and nobody told what it bears"), false),
+                });
+            }
+        }
+        /// The least that transistors in common use bear between their ends, in volts.
+        const LEAST: f64 = 20.0;
+        for e in self.elements.iter().filter(|e| e.part != NOBODY && matches!(e.does, Does::Field { .. } | Does::Bipolar { .. })) {
+            let across = |s: &State| (self.volts_of(s, e.ends[0]) - self.volts_of(s, e.ends[2])).abs();
+            let most = states.iter().map(|s| across(s)).fold(0.0, f64::max);
+            let is_known = view.made(e.part).is_some_and(|m| m.0.volts.is_some());
+            if most > LEAST + 0.5 && most > 1.15 * across(&g.most) && !is_known && !out.iter().any(|o| o.0 == e.part) {
+                out.push((e.part, format!("{} has {} V across it, and nobody told what it bears", view.name(e.part), three(most)), false));
+            }
+        }
+        out
+    }
+
+    /// Other plugs on the nets that get another voltage than usual.
+    fn others_at(&self, plug: &Plug, fed: &BTreeSet<NetId>, state: &State, g: &Ground) -> Vec<String> {
+        let view = self.view();
+        let is_changed = |n: &&NetId| (state.volts[n.0 as usize] - g.most.volts[n.0 as usize]).abs() > 0.15 * g.most.volts[n.0 as usize].abs() + 0.3;
+        let mut out: Vec<u32> = fed.iter().filter(is_changed).flat_map(|n| view.on(*n)).map(|r| r.part).filter(|p| *p != plug.part && view.is_plug(*p)).collect();
+        out.sort();
+        out.dedup();
+        /// More than these say nothing.
+        const FEW: usize = 3;
+        out.into_iter().take(FEW).map(|p| view.part(p).reference.to_string()).collect()
     }
 
     /// What the board does meanwhile, if nothing takes harm.
@@ -411,14 +529,16 @@ impl Bench<'_> {
             let all = Fix::all(&feeds, Needs { volts: right, most, amps: taken });
             out.extend(all.into_iter().filter(|f| self.works_with(plug, f, g)));
         }
-        for &(_, case) in cases.iter().filter(|(_, c)| c.wrong == Wrong::Shorted) {
+        for &(_, case) in cases.iter().filter(|(_, c)| c.wrong == Wrong::Shorted && c.drives.is_none()) {
             let Some(net) = case.outer.iter().find_map(|o| o.ends[0].net(&view)) else { continue };
             // What goes out at this plug on a good day isn't known. Half an ampere is a lot for a sensor.
             let volts = g.most.volts[net.0 as usize].abs();
             out.extend(Fix::limit(net, volts, 0.38));
         }
         let hit = |c: &&crate::plug::Contact| c.role == Role::Signal && cases.iter().any(|(_, case)| case.touched.contains(&c.net));
-        let lines: BTreeSet<NetId> = plug.contacts.iter().filter(hit).map(|c| c.net).filter(|n| self.bears_resistor(*n, g)).collect();
+        /// More lines than these are more than one circuit can be tried with.
+        const MOST: usize = 60;
+        let lines: BTreeSet<NetId> = plug.contacts.iter().filter(hit).map(|c| c.net).filter(|n| self.bears_resistor(*n, g)).take(MOST).collect();
         if !lines.is_empty() {
             let lines: Vec<NetId> = lines.into_iter().collect();
             out.extend(LINES.iter().map(|ohms| Fix::line(&lines, *ohms)));

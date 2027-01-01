@@ -1,5 +1,6 @@
 //! The mistakes that people make at a plug, as circuits.
 
+use super::pins::{Bears, HELD, Pin};
 use super::{Tries, Wrong};
 use crate::cell::{FULL, USUAL};
 use crate::element::{Does, Element, End};
@@ -31,6 +32,8 @@ pub(super) struct Case {
     pub is_back: bool,
     /// The highest voltage from outside.
     pub most: f64,
+    /// A pin of a chip that its program holds at so many volts meanwhile.
+    pub drives: Option<(Pin, f64)>,
 }
 
 /// What a cable brings: supplies by the contacts that carry them, and the contacts with its ground.
@@ -126,7 +129,7 @@ impl Bench<'_> {
         });
         Case {
             wrong: Wrong::High(self.right_volts(plug)), what: String::new(), outer: own.collect(), touched: BTreeSet::new(), hit: BTreeSet::new(), is_back: false,
-            most: self.right_volts(plug),
+            most: self.right_volts(plug), drives: None,
         }
     }
 
@@ -205,6 +208,31 @@ impl Bench<'_> {
         plug.contacts.iter().filter(|c| c.role == Role::Signal).filter(is_at).map(|c| c.net).collect()
     }
 
+    /// The contacts that a program can hold high, each with the pin of its chip and the ohms in between, those with the
+    /// least first.
+    fn held_high<'a>(&self, plug: &'a Plug, g: &Ground) -> Vec<(&'a Contact, Pin, f64)> {
+        use ecad_schematic::PinKind::{Bidirectional, Output, TriState};
+        if !matches!(plug.sort, Sort::Pins | Sort::Terminal | Sort::Keyed | Sort::Pads | Sort::Other | Sort::Machine) {
+            return Vec::new();
+        }
+        let view = self.view();
+        let volts = |end: End| self.volts_of(&g.most, end);
+        let pin_on = |net: NetId| self.pins_on(&BTreeSet::from([net])).into_iter().find(|p| {
+            matches!(view.roles.pad(p.pad).pin, Some(Bidirectional | Output | TriState)) && !matches!(p.bears, Bears::Volts(low, _) if low < -1.0) && volts(p.supply) - volts(p.ground) > 1.5
+        });
+        let mut out: Vec<(&Contact, Pin, f64)> = plug.contacts.iter().filter(|c| c.role == Role::Signal && !view.is_bus(c.net)).filter_map(|c| {
+            let through = self.elements.iter().filter_map(|e| {
+                let Does::Resistor { ohms } = e.does else { return None };
+                let (a, b) = (e.ends[0].net(&view)?, e.ends[1].net(&view)?);
+                let other = if a == c.net { b } else if b == c.net { a } else { return None };
+                Some((c, pin_on(other)?, ohms))
+            });
+            pin_on(c.net).map(|p| (c, p, 0.0)).or_else(|| through.min_by(|a, b| a.2.total_cmp(&b.2)))
+        }).filter(|h| h.2 < 1e4).collect();
+        out.sort_by(|a, b| a.2.total_cmp(&b.2));
+        out
+    }
+
     /// All mistakes that are usual at a plug.
     pub(super) fn cases_of(&self, plug: &Plug, all: &[Plug], ask: &Tries, g: &Ground) -> Vec<Case> {
         let view = self.view();
@@ -213,7 +241,7 @@ impl Bench<'_> {
         let mut add = |wrong: Wrong, what: String, outer: Vec<Outer>, is_back: bool, most: f64| {
             let touched = self.touched(plug, &outer);
             let hit = self.nets_behind(&touched.iter().copied().collect::<Vec<_>>());
-            out.push(Case { wrong, what, outer, touched, hit, is_back, most });
+            out.push(Case { wrong, what, outer, touched, hit, is_back, most, drives: None });
         };
         let is_fed = plug.feeds().next().is_some();
         let cable = self.plug_cable(plug);
@@ -321,6 +349,24 @@ impl Bench<'_> {
             let bridges = near.iter().filter(|(a, b)| used(a) && used(b)).map(|(a, b)| Outer { element: None, does: Does::Resistor { ohms: FINGER }, ends: [End::Pad(a.pad), End::Pad(b.pad)] });
             let outer = self.as_usual(plug).outer.into_iter().chain(bridges).collect();
             add(Wrong::Finger, "a wet finger over all contacts".to_owned(), outer, false, right);
+        }
+        // A pin of a processor on ground, while the program holds it high.
+        let held = self.held_high(plug, g);
+        if let Some((c, pin)) = held.first().map(|(c, pin, _)| (*c, *pin)) {
+            let at = |end: End| self.volts_of(&g.most, end);
+            let volts = at(pin.supply) - at(pin.ground);
+            let short = Outer { element: None, does: Does::Resistor { ohms: SHORT }, ends: [End::Pad(c.pad), low] };
+            let source = Outer { element: None, does: Does::Source { volts, ohms: HELD }, ends: [End::Pad(pin.pad), pin.ground] };
+            out.push(Case {
+                wrong: Wrong::Shorted,
+                what: format!("{} on ground, while the program holds it high", named(self, c)),
+                outer: self.as_usual(plug).outer.into_iter().chain([short, source]).collect(),
+                touched: held.iter().filter(|h| h.2 < 1.0).map(|h| h.0.net).collect(),
+                hit: BTreeSet::new(),
+                is_back: false,
+                most: right,
+                drives: Some((pin, volts)),
+            });
         }
         out
     }

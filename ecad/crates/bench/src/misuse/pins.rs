@@ -10,6 +10,8 @@ use std::sync::LazyLock;
 
 /// What the diodes inside of a usual chip bear, in amperes.
 const USUAL: f64 = 0.02;
+/// What a pin of a processor resists that is held high, in ohms. Those for 5 V have about this, those for 3.3 V a bit more.
+pub(crate) const HELD: f64 = 25.0;
 /// Signals go on through up to so many ohms.
 const PASSES: f64 = 1e5;
 /// And through so many parts.
@@ -57,8 +59,15 @@ static KNOWN: LazyLock<Vec<Known>> = LazyLock::new(|| {
     lines.filter_map(read).collect()
 });
 
+/// The most that one pin of a chip may give, in amperes: the highest ratings, from memory of the data sheets.
+pub(crate) fn gives(view: &View, part: u32) -> f64 {
+    let names = view.names(part);
+    let is = |all: &[&str]| all.iter().any(|n| names.contains(n));
+    if is(&["ATMEGA", "ATTINY", "ESP32", "ESP-WROOM", "ARDUINO"]) { 0.04 } else { 0.025 }
+}
+
 /// What a pin bears, as far as its chip is known.
-fn bears(view: &View, r: PadRef) -> Bears {
+pub(crate) fn bears(view: &View, r: PadRef) -> Bears {
     let names = view.names(r.part);
     let pin = view.pin(r);
     let of = |k: &&Known| names.contains(k.name) && (k.pins[0] == "*" || is_called(&pin, &k.pins) || k.pins.contains(&&*pin));
