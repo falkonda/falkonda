@@ -478,6 +478,7 @@ pub struct App {
     pub(crate) chooser: Option<Chooser>,
     pub(crate) blocks: Option<Blocks>,
     pub(crate) supplies: Option<crate::supplies::Supplies>,
+    pub(crate) coils: Option<crate::coils::Coils>,
     pub(crate) variants: Option<Variants>,
     pub(crate) followed: Option<Box<Followed>>,
     pub(crate) shelves: Shelves,
@@ -677,6 +678,7 @@ impl App {
             chooser: None,
             blocks: None,
             supplies: None,
+            coils: None,
             variants: None,
             followed: None,
             shelves: Shelves::default(),
@@ -1292,6 +1294,7 @@ impl App {
             Command::Feed => self.draw_feed(),
             Command::Blocks => self.open_blocks(),
             Command::Supplies => self.open_supplies("", None),
+            Command::Coils => self.open_coils(),
             Command::Variants => self.open_variants(),
             Command::Usual => self.usual_footprints(),
             Command::Check => {
@@ -1797,6 +1800,7 @@ impl App {
             || self.followed.is_some()
             || self.blocks.is_some()
             || self.supplies.is_some()
+            || self.coils.is_some()
             || self.variants.is_some()
             || self.chooser.is_some()
     }
@@ -1807,6 +1811,7 @@ impl App {
             || self.chooser.is_some()
             || self.blocks.is_some()
             || self.supplies.is_some()
+            || self.coils.is_some()
             || self.variants.is_some()
             || self.typing.is_some()
             || self.menu.as_ref().is_some_and(|m| m.is_long())
@@ -1849,6 +1854,7 @@ impl App {
         let query = query.or(self.chooser.as_mut().map(|c| c.query_mut()));
         let query = query.or(self.blocks.as_mut().map(|b| b.query_mut()));
         let query = query.or(self.supplies.as_mut().map(|s| s.line()));
+        let query = query.or(self.coils.as_mut().map(|c| c.line()));
         let query = query.or(self.variants.as_mut().map(|v| v.query_mut()));
         let query = query.or(self.new_part.line());
         let query = query.or(self.naming.as_mut().map(|n| n.line()));
@@ -1995,6 +2001,7 @@ impl App {
         if self.chooser.is_some()
             || self.blocks.is_some()
             || self.supplies.is_some()
+            || self.coils.is_some()
             || self.variants.is_some()
             || self.new_part.open
             || self.naming.is_some()

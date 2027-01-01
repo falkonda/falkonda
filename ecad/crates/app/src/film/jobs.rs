@@ -90,6 +90,7 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::Blocks => {
             (4.4, "Select a circuit, keep it as a block, and place it again.", blocks)
         }
+        Command::Coils => (4.4, "Say what it must do, or pull a side. The values follow at once.", coils),
         Command::Supplies => (4.2, "Say what goes in and out, choose one, and it is on the page.", supplies),
         Command::Number => (2.8, "Every part gets a number of its own.", number),
         Command::Tidy => (3.0, "The same circuit, easier to read.", tidy),
@@ -1331,6 +1332,24 @@ fn circuit(s: &mut Stage, [x, y]: At) {
     s.part([x + 20.0, y + 10.0], 0.0, true);
     s.line(&[[x + 38.0, y + 10.0], [x + 46.0, y + 10.0], [x + 46.0, y + 16.0]], WIRE + 0.4, good());
     s.ground([x + 46.0, y + 16.0]);
+}
+
+fn coils(s: &mut Stage) {
+    // The right side is pulled, and the value follows.
+    let wide = 56.0 + 26.0 * s.since(1.6, 1.4);
+    let (left, top, low) = (8.0, 18.0, 78.0);
+    let front = theme::surface(ecad_scene::Surface::Layer(ecad_board::Layer::F_CU));
+    for i in 0..5 {
+        let near = s.since(0.15 * i as f32, 0.3);
+        if near > 0.0 {
+            let by = 5.0 * i as f32;
+            let (x, y) = ([left + by, left + wide - by], [top + by, low - by]);
+            s.line(&[[x[0], y[0] + 5.0], [x[0], y[1]], [x[1], y[1]], [x[1], y[0]], [x[0] + 5.0, y[0]]], 2.2, front.fade(near));
+        }
+    }
+    let henries = 4.7 + 5.3 * s.since(1.6, 1.4);
+    s.words([left, 6.0], &format!("{henries:.1} \u{b5}H"), 9.0, theme::TEXT);
+    s.hand(&[(0.9, [112.0, 84.0]), (1.5, [left + 56.0, 48.0]), (1.6, [left + 56.0, 48.0]), (3.0, [left + 82.0, 48.0])], &[1.6]);
 }
 
 fn supplies(s: &mut Stage) {

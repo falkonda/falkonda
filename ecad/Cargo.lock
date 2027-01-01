@@ -1067,6 +1067,7 @@ dependencies = [
  "ecad-update",
  "ecad-vna",
  "ecad-wave",
+ "ecad-winding",
  "png",
  "pollster 0.4.0",
  "rayon",

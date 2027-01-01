@@ -145,6 +145,7 @@ commands! {
     Update "Update board from schematic" "F8" Draw Update Any Pages "Brings over what changed. New parts wait beside the board",
     Outline "Board outline" "O" Draw Outline Board Board "Its shape and size, typed, drawn or taken from a drawing of the case",
     Compare "Compare layouts" "Alt F8" Draw Compare Any SomeParts "Makes smaller, cheaper and cooler boards and shows them side by side",
+    Coils "Coil designer" "" Draw Coil Board Board "Coils, NFC antennas, charging pads and flat transformers made of tracks",
     Flex "Rigid-flex" "" Draw Flex Board Board "Rigid boards joined by film that bends, or a board that is film all over",
     Line "Line" "D" Draw Line Board Board "On any layer: print, edge or copper",
     Arc "Arc" "Shift D" Draw Arc Board Board "Through three points",
@@ -375,7 +376,7 @@ pub(crate) mod on {
     use super::Command::{self, *};
 
     pub const PART: &[Command] = &[
-        Move, Turn, Swap, Delete, Edit, Value, Footprint, Lock, Keep, Alike, Duplicate, Repeat, Track, What, ZoomToSelection,
+        Move, Turn, Swap, Delete, Edit, Value, Footprint, Coils, Lock, Keep, Alike, Duplicate, Repeat, Track, What, ZoomToSelection,
     ];
     pub const SYMBOL: &[Command] = &[
         Around, Move, Turn, Swap, MirrorDown, Delete, Edit, Value, Footprint, Fields, Alike, Duplicate, Blocks, DrawSymbol, What, Model, ZoomToSelection, OpenSheet,

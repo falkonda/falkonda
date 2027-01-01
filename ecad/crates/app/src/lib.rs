@@ -87,6 +87,7 @@ pub mod facts;
 mod fanout;
 mod rows;
 mod stroke;
+mod coils;
 mod supplies;
 mod filling;
 pub mod film;
