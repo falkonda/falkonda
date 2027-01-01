@@ -152,7 +152,7 @@ impl Open {
                 Wish::Title(name) => self.window.set_title(&format!("{name} - {}", crate::NAME)),
                 Wish::Close => self.closing = true,
                 // Only an app inside another program asks for these.
-                Wish::Home | Wish::Newer | Wish::Beside(_) | Wish::Shade(_) => {}
+                Wish::Home | Wish::Problem | Wish::Fault | Wish::Newer | Wish::Beside(_) | Wish::Shade(_) => {}
             }
         }
         let texture = match self.surface.get_current_texture() {
