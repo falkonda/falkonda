@@ -121,7 +121,7 @@ impl Dice {
     }
 
     fn words(&mut self) -> String {
-        if often().contains(&Command::Coils) && self.below(2) == 0 {
+        if often().iter().any(|w| matches!(w, What::Run(Command::Coils))) && self.below(2) == 0 {
             return COILS[self.below(COILS.len())].to_owned();
         }
         match self.below(30) {
