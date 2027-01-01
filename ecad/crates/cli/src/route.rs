@@ -128,7 +128,7 @@ pub fn run(words: &[&str]) -> crate::Outcome {
                     texts[i - 3] = text;
                     let (new, wrong) = Wishes::read(&texts);
                     if let Some(wrong) = wrong.first() {
-                        return Err(wrong.replace(VARIABLES[i - 3], o).into());
+                        return Err(wrong.english().replace(VARIABLES[i - 3], o).into());
                     }
                     match i {
                         3 => put(&mut wishes.first, new.first, is_more),
@@ -193,7 +193,7 @@ pub fn run(words: &[&str]) -> crate::Outcome {
     }
     crate::files::save(&board, out)?;
 
-    notes.iter().chain(&found.notes).for_each(|n| println!("note: {n}"));
+    notes.iter().chain(&found.notes).for_each(|n| println!("note: {}", n.english()));
     if !strong.is_empty() {
         println!("joined well to their areas of copper, for much current or heat: {}", strong.join(", "));
     }
@@ -219,7 +219,7 @@ pub fn run(words: &[&str]) -> crate::Outcome {
     let at = |p: Pt| format!("{:.2}, {:.2}", p.x as f64 / 1e6, p.y as f64 / 1e6);
     let reasons = ecad_autoroute::reasons::of(&board, &rules, &found.open, is_stopped);
     for (&Open { net, from, to, .. }, why) in found.open.iter().zip(reasons) {
-        println!("  open: {} from {} to {}. {why}.", board.nets[net.0 as usize], at(from), at(to));
+        println!("  open: {} from {} to {}. {}.", board.nets[net.0 as usize], at(from), at(to), why.english());
     }
     let pads = board.footprints.iter().flat_map(|f| f.pads.iter().map(move |p| (p.node, format!("{}.{}", f.reference(), p.number))));
     let pads: Vec<String> = pads.filter(|p| found.copper.vias.iter().any(|v| v.in_pad == Some(p.0))).map(|p| p.1).collect();
@@ -243,7 +243,7 @@ pub fn run(words: &[&str]) -> crate::Outcome {
         }
         let (plain, is_stopped) = follow(seconds, |watch| route_as_wished(&before, &rules, &wishes.without_shapes(), &compute, watch));
         if !is_stopped {
-            println!("{}", Sum::of(&found).costs(&Sum::of(&plain)));
+            println!("{}", Sum::of(&found).costs(&Sum::of(&plain)).english());
         }
     }
     Ok(if open == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE })

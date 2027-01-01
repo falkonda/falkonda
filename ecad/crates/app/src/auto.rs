@@ -49,9 +49,9 @@ struct Found {
     sum: Sum,
     open: Vec<Open>,
     /// Why each of them is open, in words.
-    reasons: Vec<String>,
+    reasons: Vec<Said>,
     wanted: usize,
-    notes: Vec<String>,
+    notes: Vec<Said>,
     /// Which pads areas join well, if any.
     strong: Option<Said>,
     /// Why vias end inside the board, if any do.
@@ -88,7 +88,7 @@ enum Cost {
     /// Nothing was wished that changes the tracks.
     None,
     Asked(Comparing),
-    Known(String),
+    Known(Said),
 }
 
 /// What came out of it.
@@ -97,7 +97,7 @@ pub struct Outcome {
     version: usize,
     pub open: Vec<Open>,
     /// Why each of them is open, in words.
-    pub reasons: Vec<String>,
+    pub reasons: Vec<Said>,
     pub wanted: usize,
     sum: Sum,
     took: Duration,
@@ -109,7 +109,7 @@ pub struct Outcome {
     /// What is not good for its currents and signals although all is joined.
     pub faults: Vec<Said>,
     /// What is wrong with a wish.
-    pub notes: Vec<String>,
+    pub notes: Vec<Said>,
     /// Which pads areas join well, if any.
     pub strong: Option<Said>,
     /// Why vias end inside the board, if any do.
@@ -136,7 +136,7 @@ impl Outcome {
     }
 
     /// What the wishes cost, once that is known.
-    pub fn cost(&self) -> Option<&str> {
+    pub fn cost(&self) -> Option<&Said> {
         match &self.cost {
             Cost::Known(words) => Some(words),
             _ => None,

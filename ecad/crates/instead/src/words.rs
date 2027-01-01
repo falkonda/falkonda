@@ -1,5 +1,7 @@
 //! What a description of a part says: its function, and its figures.
 
+use ecad_say::Said;
+
 /// What a part does, by the words for it. Two parts must agree on all of them. A word stands alone:
 /// a space on each side.
 const JOBS: &[(&str, &[&str])] = &[
@@ -237,7 +239,7 @@ pub fn figures(text: &str) -> Vec<Figure> {
 }
 
 /// A number as people write it: `115 mA`.
-pub fn written(value: f64, unit: Unit) -> String {
+pub fn written(value: f64, unit: Unit) -> Said {
     let steps: &[(f64, &str)] = match unit {
         Unit::Bits => &[(1_073_741_824.0, "G"), (1_048_576.0, "M"), (1024.0, "K"), (1.0, "")],
         _ => &[(1e9, "G"), (1e6, "M"), (1e3, "k"), (1.0, ""), (1e-3, "m"), (1e-6, "µ"), (1e-9, "n"), (1e-12, "p")],
@@ -247,7 +249,7 @@ pub fn written(value: f64, unit: Unit) -> String {
     let digits = (2 - n.abs().max(1e-9).log10().floor() as i32).clamp(0, 3) as usize;
     let text = format!("{n:.digits$}");
     let text = if text.contains('.') { text.trim_end_matches('0').trim_end_matches('.') } else { &text };
-    format!("{text} {}{}", step.1, unit.sign())
+    Said::measure(format!("{text} {}{}", step.1, unit.sign()))
 }
 
 #[cfg(test)]
@@ -258,8 +260,8 @@ mod tests {
     fn figures_are_read() {
         let of = |text: &str| -> Vec<String> {
             let one = |f: &Figure| {
-                let least = f.least.map_or(String::new(), |l| format!("{} to ", written(l, f.unit)));
-                format!("{least}{}", written(f.most, f.unit))
+                let least = f.least.map_or(String::new(), |l| format!("{} to ", written(l, f.unit).english()));
+                format!("{least}{}", written(f.most, f.unit).english())
             };
             figures(text).iter().map(one).collect()
         };

@@ -255,7 +255,7 @@ pub fn pads(words: &[&str]) -> Outcome {
     }
     let mistakes = draft.mistakes();
     for m in &mistakes {
-        println!("{}: {}", if m.is_bad { "wrong" } else { "look at" }, m.text);
+        println!("{}: {}", if m.is_bad { "wrong" } else { "look at" }, m.text.english());
     }
     if (!todo.is_empty() || is_new) && !tries {
         let mut found = Found::default();

@@ -1,6 +1,7 @@
 //! Draws a supply: what is at the input on the left, the chip in the middle, what is at the output on the right. Names of
 //! nets join them, so that each chip can stay as its symbol is.
 
+use ecad_say::Said;
 use super::chips::{Chip, Net, Pin};
 use super::draw::{At, Drawing};
 use ecad_schematic::Shape;
@@ -13,7 +14,7 @@ pub struct Bit {
     pub value: String,
     pub footprint: String,
     pub role: &'static str,
-    pub why: String,
+    pub why: Said,
 }
 
 const GAP: i32 = 14;
@@ -61,7 +62,7 @@ impl Bit {
 }
 
 /// The drawing, and where words can begin below it.
-pub fn sketch(chip: &Chip, why: String, bits: &[Bit]) -> (Drawing, At) {
+pub fn sketch(chip: &Chip, why: Said, bits: &[Bit]) -> (Drawing, At) {
     let mut d = Drawing::default();
     let on = |a: Net, b: Net| bits.iter().filter(move |p| p.between == (a, b));
     let is_fixed = chip.fixed.is_some();

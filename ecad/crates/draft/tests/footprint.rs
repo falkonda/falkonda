@@ -25,7 +25,7 @@ fn numbers(f: &FootprintDraft) -> Vec<(String, Pt)> {
 }
 
 fn bad(f: &FootprintDraft) -> Vec<String> {
-    f.mistakes().into_iter().filter(|m| m.is_bad).map(|m| m.text).collect()
+    f.mistakes().into_iter().filter(|m| m.is_bad).map(|m| m.text.into()).collect()
 }
 
 /// A chip with four legs, from nothing.
@@ -218,7 +218,7 @@ fn all_of_kicad() {
         if f.draft.write() != first {
             out.push(format!("moved {id}"));
         }
-        out.extend(f.mistakes().into_iter().map(|m| format!("{} {id}: {}", if m.is_bad { "bad" } else { "look" }, m.text)));
+        out.extend(f.mistakes().into_iter().map(|m| format!("{} {id}: {}", if m.is_bad { "bad" } else { "look" }, m.text.english())));
         out
     };
     let mut out: Vec<String> = names.par_iter().flat_map_iter(look).collect();

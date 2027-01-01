@@ -1,5 +1,6 @@
 //! Draws a ready block on a page of its own.
 
+use ecad_say::{Said, word};
 use crate::Refusal;
 use crate::draw::label;
 use ecad_edit::values::quoted;
@@ -29,7 +30,7 @@ pub struct Item {
     pub footprint: String,
     /// What it is for. Empty for signs of the supply.
     pub role: &'static str,
-    pub why: String,
+    pub why: Said,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -54,14 +55,14 @@ impl Drawing {
         value: String,
         footprint: &str,
         role: &'static str,
-        why: String,
+        why: Said,
     ) -> &mut Item {
         self.items.push(Item { symbol, at, turns: 0, value, footprint: footprint.to_owned(), role, why });
         self.items.last_mut().expect("one was just added")
     }
 
     fn sign(&mut self, symbol: &'static str, at: At) {
-        self.part(symbol, at, String::new(), "", "", String::new());
+        self.part(symbol, at, String::new(), "", "", Said::default());
     }
 
     pub fn ground(&mut self, at: At) {
@@ -89,7 +90,7 @@ impl Drawing {
         value: String,
         footprint: &str,
         role: &'static str,
-        why: String,
+        why: Said,
     ) {
         self.part(symbol, (x, y + 3), value, footprint, role, why);
         self.wire(&[(x, y + 6), (x, y + 8)]);
@@ -134,7 +135,7 @@ impl Drawing {
         }
         // Not next to the design: nothing there has a say in it.
         let mut design = Design::new(&PathBuf::from("ready.kicad_sch"), page);
-        let nodes = design.edit_all("Draw", |all| self.draw(all, &items, &wires, &symbols))?;
+        let nodes = design.edit_all(word!("Draw"), |all| self.draw(all, &items, &wires, &symbols))?;
         let real = (0..design.parts.len()).filter(|i| !design.is_virtual(*i));
         let parts = real.filter_map(|i| {
             let node = design.symbol(&design.parts[i]).node;

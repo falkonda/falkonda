@@ -81,7 +81,7 @@ pub fn run(board: &str, options: &[&str]) -> crate::Outcome {
             "left_out": checked.left_out,
             "accepted": accepted,
             "printed": printed.iter().map(|t| json!({ "kind": t.key, "message": t.title.english(), "details": t.says.english() })).collect::<Vec<_>>(),
-            "misplaced": unwanted.iter().map(|b| json!({ "message": b.text })).collect::<Vec<_>>(),
+            "misplaced": unwanted.iter().map(|b| json!({ "message": b.text.english() })).collect::<Vec<_>>(),
             "bends": bends.iter().map(crate::flex::fault_json).chain(touching.iter().map(crate::flex::touch_json)).collect::<Vec<_>>(),
             "hidden": checked.hidden.iter().map(|k| k.key()).collect::<Vec<_>>(),
             "rule_error": checked.rule_error.as_ref().map(ToString::to_string),
@@ -93,7 +93,7 @@ pub fn run(board: &str, options: &[&str]) -> crate::Outcome {
         found.iter().for_each(print);
         let is_wanted = |t: &&ecad_guide::Tip| !errors_only || t.level == ecad_guide::Level::Problem;
         crate::names::tell(&printed.iter().filter(is_wanted).cloned().collect::<Vec<_>>());
-        unwanted.iter().for_each(|b| println!("error: {}", b.text));
+        unwanted.iter().for_each(|b| println!("error: {}", b.text.english()));
         bends.iter().for_each(|f| println!("{}: {} [{}]", f.severity.name(), f.text.english(), f.kind.key()));
         touching.iter().for_each(|t| println!("{}: {}", t.0.name(), t.1));
     }

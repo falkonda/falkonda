@@ -26,28 +26,29 @@ pub use history::Draft;
 pub use picture::Picture;
 pub use symbol::{Mark, NewShape, PinChange, SymbolDraft, SymbolPin, Text, Words};
 
+use ecad_say::Said;
 use std::fmt;
 
 /// Why something can't be done, in words for the person who tried.
 #[derive(Clone, PartialEq, Eq, Debug)]
-pub struct Wrong(pub String);
+pub struct Wrong(pub Said);
 
 impl fmt::Display for Wrong {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        f.write_str(&self.0)
+        f.write_str(self.0.english())
     }
 }
 
 impl std::error::Error for Wrong {}
 
-pub(crate) fn wrong<T>(why: impl Into<String>) -> Result<T, Wrong> {
-    Err(Wrong(why.into()))
+pub(crate) fn wrong<T>(why: Said) -> Result<T, Wrong> {
+    Err(Wrong(why))
 }
 
 /// Something about a part that is wrong, or worth a look.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Mistake {
-    pub text: String,
+    pub text: Said,
     /// What it is about, to show it.
     pub at: Vec<ecad_sexpr::NodeId>,
     /// The part can't work like this. Others are only to look at.

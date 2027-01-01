@@ -3,6 +3,7 @@
 //! For a side, a text variable of the project says it in millimetres. For an area it is the name of a rule
 //! area on that side, such as "max 5 mm".
 
+use ecad_say::say;
 use crate::problem::{BACK, FRONT, keep_out_ring};
 use crate::wish::Broken;
 use ecad_board::{Board, Footprint, Layer, Pad, PadKind, Zone};
@@ -117,13 +118,19 @@ pub fn too_tall(board: &Board) -> Vec<Broken> {
             let lowest = limits.iter().filter(|l| l.side == side && l.mm + EXACT < mm).filter(is_under);
             let Some(l) = lowest.min_by(|a, b| a.mm.total_cmp(&b.mm)) else { continue };
             let name = f.reference();
-            let place = format!("{}{}", ["on the front", "on the back"][side], if l.area.is_some() { " in that area" } else { "" });
+            let place = match (side, l.area.is_some()) {
+                (0, false) => say!("on the front"),
+                (0, true) => say!("on the front in that area"),
+                (_, false) => say!("on the back"),
+                (_, true) => say!("on the back in that area"),
+            };
             let text = if side == own {
-                let about = if height.is_guess { "about " } else { "" };
-                let guess = if height.is_guess { ". Nothing says its height, so this is a guess; a field Height settles it" } else { "" };
-                format!("{name} is {about}{mm:.1} mm tall, but only {} mm are free {place}{guess}", l.mm)
+                match height.is_guess {
+                    false => say!("{name} is {mm:.1} mm tall, but only {} mm are free {place}", l.mm),
+                    true => say!("{name} is about {mm:.1} mm tall, but only {} mm are free {place}. Nothing says its height, so this is a guess; a field Height settles it", l.mm),
+                }
             } else {
-                format!("The pins of {name} stick out about {mm:.1} mm, but only {} mm are free {place}", l.mm)
+                say!("The pins of {name} stick out about {mm:.1} mm, but only {} mm are free {place}", l.mm)
             };
             out.push(Broken { node: f.node, text });
         }

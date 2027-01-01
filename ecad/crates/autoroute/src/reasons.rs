@@ -1,5 +1,6 @@
 //! Says in plain words what keeps a connection open, and which parts break the rules by themselves, whatever the tracks do.
 
+use ecad_say::{Said, say};
 use crate::{Open, Why};
 use ecad_board::{Board, Footprint, Layer, NetId, Pad, Zone};
 use ecad_geom::{Nm, Pt, format_mm};
@@ -17,38 +18,45 @@ struct TooClose<'a> {
 }
 
 /// For each open connection, why it is open and what would help. `is_stopped` says that there was no time for more.
-pub fn of(board: &Board, rules: &Rules, open: &[Open], is_stopped: bool) -> Vec<String> {
+pub fn of(board: &Board, rules: &Rules, open: &[Open], is_stopped: bool) -> Vec<Said> {
     let places = Places::new(board);
     let checker = rules.on(board, &places);
     let outlines = Outlines::new(board, rules);
-    let mm = |v: Nm| format!("{} mm", format_mm(v));
+    let mm = |v: Nm| Said::measure(format!("{} mm", format_mm(v)));
     let words = |o: &Open| match o.why {
         Why::Apart(gap) => match too_close(board, rules, &checker, &outlines, o) {
-            Some(TooClose { pads: [a, b], is, limit }) => format!(
+            Some(TooClose { pads: [a, b], is, limit }) => say!(
                 "{} and {} are {} apart, but the {} asks for {} between them. No track can change that: move the parts apart, or change the rule",
                 name(a.0, Some(a.1)), name(b.0, Some(b.1)), mm(is / 10_000 * 10_000), limit.title(), mm(limit.min()),
             ),
-            None => format!("The rules ask for {} to other nets, and there is no way that keeps so far away from all of them", mm(gap)),
+            None => say!("The rules ask for {} to other nets, and there is no way that keeps so far away from all of them", mm(gap)),
         },
-        Why::NoRoom => "What is on the board already leaves no way through: parts, holes, edges or old tracks".to_string(),
+        Why::NoRoom => say!("What is on the board already leaves no way through: parts, holes, edges or old tracks"),
         Why::Forbidden => match forbidding(board, &copper(board), &outlines, o) {
-            Some(((f, p), z)) => format!(
-                "{} lies in {}, which forbids {}. Allow them there, or make the area smaller",
-                name(f, Some(p)),
-                if z.name.is_empty() { "a rule area".to_string() } else { format!("the rule area {}", z.name) },
-                if z.keepout.as_ref().is_some_and(|k| k.vias) { "tracks and vias" } else { "tracks" },
-            ),
-            None => "A rule or a wish allows no tracks or vias where it would need them".to_string(),
+            Some(((f, p), z)) => {
+                let what = name(f, Some(p));
+                let area = if z.name.is_empty() { say!("a rule area") } else { say!("the rule area {}", z.name) };
+                match z.keepout.as_ref().is_some_and(|k| k.vias) {
+                    true => say!("{what} lies in {area}, which forbids tracks and vias. Allow them there, or make the area smaller"),
+                    false => say!("{what} lies in {area}, which forbids tracks. Allow them there, or make the area smaller"),
+                }
+            }
+            None => say!("A rule or a wish allows no tracks or vias where it would need them"),
         },
-        Why::Crowded if is_stopped => "Not found in the time".to_string(),
-        Why::Crowded => "No way was found past the other tracks".to_string(),
+        Why::Crowded if is_stopped => say!("Not found in the time"),
+        Why::Crowded => say!("No way was found past the other tracks"),
     };
     open.iter().map(words).collect()
 }
 
-fn name(f: &Footprint, p: Option<&Pad>) -> String {
-    let part = if f.reference().is_empty() { "a part without a name" } else { f.reference() };
-    p.filter(|p| !p.number.is_empty()).map_or(part.to_string(), |p| format!("{part}.{}", p.number))
+fn name(f: &Footprint, p: Option<&Pad>) -> Said {
+    let pad = p.map(|p| &p.number).filter(|n| !n.is_empty());
+    match (f.reference(), pad) {
+        ("", None) => say!("a part without a name"),
+        ("", Some(pad)) => say!("a part without a name.{}", Said::name(pad.clone())),
+        (part, None) => Said::name(part.to_owned()),
+        (part, Some(pad)) => Said::name(format!("{part}.{pad}")),
+    }
 }
 
 fn pads(board: &Board) -> impl Iterator<Item = (&Footprint, &Pad)> {
@@ -107,15 +115,15 @@ fn too_close<'a>(board: &'a Board, rules: &Rules, checker: &Checker<'a>, outline
 /// checks take that for a short circuit, and also the tracks to these pads.
 pub struct Joined {
     pub footprint: ecad_sexpr::NodeId,
-    pub name: String,
+    pub name: Said,
     pub pads: BTreeSet<String>,
 }
 
 impl Joined {
-    pub fn words(&self) -> String {
+    pub fn words(&self) -> Said {
         let mut pads: Vec<&str> = self.pads.iter().map(String::as_str).collect();
         let last = pads.pop().unwrap_or_default();
-        format!("{} joins its pads {} and {last} with copper of its own, but isn't marked as a net tie. So every check calls it a short circuit, and the tracks to it as well. If that is meant, mark it as a net tie", self.name, pads.join(", "))
+        say!("{} joins its pads {} and {last} with copper of its own, but isn't marked as a net tie. So every check calls it a short circuit, and the tracks to it as well. If that is meant, mark it as a net tie", self.name, pads.join(", "))
     }
 }
 

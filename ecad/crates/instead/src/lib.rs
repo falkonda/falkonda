@@ -9,6 +9,7 @@ mod words;
 
 pub use package::is_same as is_same_package;
 
+use ecad_say::{Said, say, word};
 use ecad_library::{Facts, Libraries, Library, LibraryError, Symbol, SymbolInfo, facts};
 use ecad_schematic::{Design, Edit, EditError, LibSymbol, PinKind, read_lib_symbol, stacked_numbers};
 use ecad_sexpr::{Doc, NodeId};
@@ -41,13 +42,13 @@ pub struct Original {
 #[derive(Clone, PartialEq, Debug)]
 pub enum Note {
     /// It can take or do less, or loses more.
-    Less(String),
+    Less(Said),
     /// It is not the same, and may matter or not.
-    Other(String),
+    Other(Said),
 }
 
 impl Note {
-    pub fn text(&self) -> &str {
+    pub fn text(&self) -> &Said {
         match self {
             Note::Less(t) | Note::Other(t) => t,
         }
@@ -302,11 +303,11 @@ const NAMED: &[(&str, &[&str])] = &[
     ("Vds", &[" vds "]),
     ("Ic", &[" ic "]),
     ("Vce", &[" vce ", " vceo "]),
-    ("resistance when on", &[" rds ", " ron ", " rdson "]),
+    (word!("resistance when on"), &[" rds ", " ron ", " rdson "]),
     ("If", &[" if "]),
     ("Vrrm", &[" vrrm ", " vr "]),
-    ("input", &[" input "]),
-    ("supply", &[" supply ", " vdd ", " vcc "]),
+    (word!("input"), &[" input "]),
+    (word!("supply"), &[" supply ", " vdd ", " vcc "]),
 ];
 
 fn name_of(f: &Figure) -> Option<&'static str> {
@@ -317,13 +318,13 @@ fn name_of(f: &Figure) -> Option<&'static str> {
 fn compare(ours: &Nature, theirs: &Nature) -> Option<(Vec<Note>, f64)> {
     let (mut notes, mut share) = (Vec::new(), 1.0f64);
     if theirs.is_low_voltage && !ours.is_low_voltage {
-        notes.push(Note::Less("made for low voltages".to_owned()));
+        notes.push(Note::Less(say!("made for low voltages")));
     }
     if let (Some((_, a)), Some((_, b))) = (&ours.logic, &theirs.logic)
         && a != b
     {
-        let own = |f: &str| if f.is_empty() { "the first family".to_owned() } else { format!("family {f}") };
-        notes.push(Note::Other(format!("{} instead of {}: supply, levels and speed differ", own(b), own(a))));
+        let own = |f: &str| if f.is_empty() { say!("the first family") } else { say!("family {f}") };
+        notes.push(Note::Other(say!("{} instead of {}: supply, levels and speed differ", own(b), own(a))));
     }
     if let Some(a) = ours.gives {
         // Another voltage would break what hangs on it.
@@ -336,7 +337,7 @@ fn compare(ours: &Nature, theirs: &Nature) -> Option<(Vec<Note>, f64)> {
             return None;
         }
         if b.most > a.most * 1.001 {
-            notes.push(Note::Other(format!("Holds {} instead of {}", written(b.most, b.unit), written(a.most, a.unit))));
+            notes.push(Note::Other(say!("Holds {} instead of {}", written(b.most, b.unit), written(a.most, a.unit))));
         }
     }
     if is_exact(ours) {
@@ -361,16 +362,18 @@ fn compare(ours: &Nature, theirs: &Nature) -> Option<(Vec<Note>, f64)> {
         let Some(b) = theirs.figures.iter().find(same).or_else(any).or_else(supply) else {
             // The voltage that it bears must be known.
             if ours.is_single() && matches!(a.unit, Unit::Volt | Unit::Amp) {
-                notes.push(Note::Less(format!("nobody says if it bears {}", written(a.most, a.unit))));
+                notes.push(Note::Less(say!("nobody says if it bears {}", written(a.most, a.unit))));
             }
             continue;
         };
-        let of = name.map_or(String::new(), |n| format!("{n} "));
         let range = |f: &Figure| match f.least {
-            Some(l) => format!("{} to {}", written(l, f.unit), written(f.most, f.unit)),
+            Some(l) => say!("{} to {}", written(l, f.unit), written(f.most, f.unit)),
             None => written(f.most, f.unit),
         };
-        let words = format!("{of}{} instead of {}", range(b), range(a));
+        let words = match name {
+            None => say!("{} instead of {}", range(b), range(a)),
+            Some(n) => say!("{} {} instead of {}", Said::known(n), range(b), range(a)),
+        };
         let is_less = b.most < a.most * 0.99;
         let is_more = b.most > a.most * 1.01;
         let note = match a.unit {
@@ -404,17 +407,17 @@ fn compare_facts(ours: &Facts, theirs: &Facts) -> Option<Vec<Note>> {
     let mut notes = Vec::new();
     // Whether more is better, how much may be lost before it is told, and what it is called.
     let all: [(&str, bool, f64, &str, Unit); 11] = [
-        ("iout", true, 1.05, "gives", Unit::Amp),
-        ("drop", false, 1.1, "loses", Unit::Volt),
-        ("vos", false, 1.5, "offset", Unit::Volt),
-        ("gbw", true, 1.2, "bandwidth", Unit::Hertz),
-        ("ron", false, 1.2, "resistance when on", Unit::Ohm),
-        ("ron_high", false, 1.2, "resistance of the upper switch", Unit::Ohm),
-        ("ron_low", false, 1.2, "resistance of the lower switch", Unit::Ohm),
-        ("iq", false, 1.5, "needs", Unit::Amp),
-        ("iq_each", false, 1.5, "needs for each", Unit::Amp),
-        ("ioff", false, 3.0, "needs when off", Unit::Amp),
-        ("ilim", true, 1.1, "stops at", Unit::Amp),
+        ("iout", true, 1.05, word!("gives"), Unit::Amp),
+        ("drop", false, 1.1, word!("loses"), Unit::Volt),
+        ("vos", false, 1.5, word!("offset"), Unit::Volt),
+        ("gbw", true, 1.2, word!("bandwidth"), Unit::Hertz),
+        ("ron", false, 1.2, word!("resistance when on"), Unit::Ohm),
+        ("ron_high", false, 1.2, word!("resistance of the upper switch"), Unit::Ohm),
+        ("ron_low", false, 1.2, word!("resistance of the lower switch"), Unit::Ohm),
+        ("iq", false, 1.5, word!("needs"), Unit::Amp),
+        ("iq_each", false, 1.5, word!("needs for each"), Unit::Amp),
+        ("ioff", false, 3.0, word!("needs when off"), Unit::Amp),
+        ("ilim", true, 1.1, word!("stops at"), Unit::Amp),
     ];
     for (key, is_more_better, slack, name, unit) in all {
         let value = |f: &Facts| {
@@ -424,7 +427,7 @@ fn compare_facts(ours: &Facts, theirs: &Facts) -> Option<Vec<Note>> {
         let (Some(a), Some(b)) = (value(ours), value(theirs)) else { continue };
         let is_worse = if is_more_better { b * slack < a } else { b > a * slack };
         if is_worse {
-            notes.push(Note::Less(format!("{name} {} instead of {}", written(b, unit), written(a, unit))));
+            notes.push(Note::Less(say!("{} {} instead of {}", Said::known(name), written(b, unit), written(a, unit))));
         }
     }
     let supply = |f: &Facts| (f.least("vin"), f.most("vin"));
@@ -432,17 +435,17 @@ fn compare_facts(ours: &Facts, theirs: &Facts) -> Option<Vec<Note>> {
     if let (Some(z), Some(y)) = (z, y)
         && y < z * 0.99
     {
-        notes.push(Note::Less(format!("input up to {} instead of {}", written(y, Unit::Volt), written(z, Unit::Volt))));
+        notes.push(Note::Less(say!("input up to {} instead of {}", written(y, Unit::Volt), written(z, Unit::Volt))));
     }
     if let (Some(a), Some(b)) = (a, b)
         && b > a * 1.01
     {
-        notes.push(Note::Less(format!("input from {} instead of {}", written(b, Unit::Volt), written(a, Unit::Volt))));
+        notes.push(Note::Less(say!("input from {} instead of {}", written(b, Unit::Volt), written(a, Unit::Volt))));
     }
     if let (Some(a), Some(b)) = (ours.usual("vfb"), theirs.usual("vfb"))
         && (a / b - 1.0).abs() > 0.02
     {
-        let words = format!("compares with {} instead of {}: its resistors change", written(b, Unit::Volt), written(a, Unit::Volt));
+        let words = say!("compares with {} instead of {}: its resistors change", written(b, Unit::Volt), written(a, Unit::Volt));
         notes.push(Note::Less(words));
     }
     Some(notes)
@@ -641,7 +644,7 @@ impl Shelf {
                 notes.extend(compare_facts(a, b)?);
             }
             if !is_named {
-                notes.push(Note::Other("look whether it comes in this package".to_owned()));
+                notes.push(Note::Other(say!("look whether it comes in this package")));
             }
             let symbol = l.symbol(name).ok()?;
             let (symbol, _) = read_lib_symbol(&symbol.doc)?;
@@ -681,27 +684,27 @@ impl Original {
     pub fn to_compare(&self) -> &'static str {
         let nature = Nature::of(&self.id, &self.info);
         let all = [
-            ("MOSFET", "the gate voltage it needs, and its resistance when on"),
-            ("NPN", "its gain, and how it bears heat"),
-            ("PNP", "its gain, and how it bears heat"),
-            ("Zener", "its tolerance and power"),
-            ("Schottky", "the voltage it loses, its leakage and how fast it is"),
-            ("rectifier", "the voltage it loses, its leakage and how fast it is"),
-            ("switching diode", "the voltage it loses, its leakage and how fast it is"),
-            ("protection", "its clamping voltage and capacitance"),
-            ("reference", "its tolerance"),
-            ("linear regulator", "the voltage it loses, and the capacitors it needs"),
-            ("step down", "its coil, capacitors and compensation"),
-            ("step up", "its coil, capacitors and compensation"),
-            ("operational amplifier", "its supply, and how near its inputs and outputs come to it"),
-            ("comparator", "its supply and kind of output"),
-            ("CAN", "its supply and the voltage of its logic pins"),
-            ("RS-485", "its supply and speed"),
-            ("flash", "its commands and speed"),
-            ("processor", "its memory, and whether your program must be built again"),
+            ("MOSFET", word!("the gate voltage it needs, and its resistance when on")),
+            ("NPN", word!("its gain, and how it bears heat")),
+            ("PNP", word!("its gain, and how it bears heat")),
+            ("Zener", word!("its tolerance and power")),
+            ("Schottky", word!("the voltage it loses, its leakage and how fast it is")),
+            ("rectifier", word!("the voltage it loses, its leakage and how fast it is")),
+            ("switching diode", word!("the voltage it loses, its leakage and how fast it is")),
+            ("protection", word!("its clamping voltage and capacitance")),
+            ("reference", word!("its tolerance")),
+            ("linear regulator", word!("the voltage it loses, and the capacitors it needs")),
+            ("step down", word!("its coil, capacitors and compensation")),
+            ("step up", word!("its coil, capacitors and compensation")),
+            ("operational amplifier", word!("its supply, and how near its inputs and outputs come to it")),
+            ("comparator", word!("its supply and kind of output")),
+            ("CAN", word!("its supply and the voltage of its logic pins")),
+            ("RS-485", word!("its supply and speed")),
+            ("flash", word!("its commands and speed")),
+            ("processor", word!("its memory, and whether your program must be built again")),
         ];
         let known = all.iter().find(|(job, _)| nature.does(job)).map(|a| a.1);
-        known.unwrap_or("its supply, limits and timing")
+        known.unwrap_or(word!("its supply, limits and timing"))
     }
 
     /// Looks for another package than the usual one of the library.

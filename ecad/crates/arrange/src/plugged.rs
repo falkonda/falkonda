@@ -7,6 +7,7 @@
 //! taken from the field, from what is known of the module, or from the board as it is. If nothing says it,
 //! a usual distance is taken, and the board says that it is a guess until somebody settles it.
 
+use ecad_say::{Said, say};
 use crate::problem::pad_box;
 use ecad_board::{Board, Footprint, Layer, NetId, PadKind};
 use ecad_geom::{Angle, MM, Nm, Pt, Rect, pt};
@@ -32,12 +33,12 @@ pub struct Apart {
 }
 
 impl FromStr for Apart {
-    type Err = String;
+    type Err = Said;
 
-    fn from_str(text: &str) -> Result<Apart, String> {
+    fn from_str(text: &str) -> Result<Apart, Said> {
         let lower = text.to_uppercase().replace([',', ';', '(', ')'], " ");
         let mut words = lower.split_whitespace();
-        let bad = || format!("\"{text}\" says no distance; write it as 25.4 from U1A");
+        let bad = || say!("\"{text}\" says no distance; write it as 25.4 from U1A");
         let first = words.next().ok_or_else(bad)?;
         let mm = first.trim_end_matches("MM").parse::<f64>().ok().filter(|n| (2.0..=300.0).contains(n)).ok_or_else(bad)?;
         let (mut from, mut is_guess) = (None, false);
@@ -67,7 +68,7 @@ impl fmt::Display for Apart {
 pub const ALONE: &str = "alone";
 
 /// What the field of a footprint says, if it has one.
-pub fn apart(f: &Footprint) -> Option<Result<Apart, String>> {
+pub fn apart(f: &Footprint) -> Option<Result<Apart, Said>> {
     f.field(FIELD).filter(|t| !t.trim().is_empty() && !is_alone(f)).map(str::parse)
 }
 
@@ -705,10 +706,10 @@ pub(crate) fn guesses(board: &Board, found: &[Plugged]) -> Vec<(NodeId, String)>
 }
 
 /// Names one after the other: "U1A and U1B".
-fn list(names: &[&str]) -> String {
+fn list(names: &[&str]) -> Said {
     match names {
-        [all @ .., last] if !all.is_empty() => format!("{} and {last}", all.join(", ")),
-        _ => names.concat(),
+        [all @ .., last] if !all.is_empty() => say!("{} and {last}", Said::join(all.iter().map(|n| Said::from(n.to_string())), ", ")),
+        _ => names.concat().into(),
     }
 }
 
@@ -729,7 +730,7 @@ pub struct Fault {
     pub why: Misfit,
     /// The part that it is said of, and in words.
     pub node: NodeId,
-    pub text: String,
+    pub text: Said,
     /// What was measured or is to be measured: from the middle of one row of pins to that of the other.
     pub line: Option<[Pt; 2]>,
 }
@@ -740,7 +741,7 @@ pub fn misfits(board: &Board) -> Vec<Fault> {
     let mut out = Vec::new();
     for f in &board.footprints {
         if let Some(Err(e)) = apart(f) {
-            out.push(Fault { why: Misfit::Rows, node: f.node, text: format!("The field {FIELD} of {} cannot be read: {e}", f.reference()), line: None });
+            out.push(Fault { why: Misfit::Rows, node: f.node, text: say!("The field {FIELD} of {} cannot be read: {e}", f.reference()), line: None });
         }
     }
     let roles = Roles::of(board);
@@ -756,34 +757,39 @@ pub fn misfits(board: &Board) -> Vec<Fault> {
         let said = group.rows.iter().find_map(|&i| apart(&board.footprints[i]).and_then(Result::ok));
         let seen: Vec<Option<Seen>> = group.rows[1..].iter().map(|&j| finder.seen(group.rows[0], j)).collect();
         let line = finder.line(&group.rows);
-        let mut tell = |why: Misfit, text: String| out.push(Fault { why, node, text, line });
+        let mut tell = |why: Misfit, text: Said| out.push(Fault { why, node, text, line });
         let is_guess = said.as_ref().is_some_and(|s| s.is_guess);
         let wants = finder.wants(&group.rows, said.as_ref());
-        let needs = wants.map_or(String::new(), |mm| format!(", with {}{mm} mm between its rows", if is_guess { "about " } else { "" }));
+        // How far apart its rows are.
+        let holds = match wants {
+            None => say!("{rows} hold one module"),
+            Some(mm) if is_guess => say!("{rows} hold one module, with about {mm} mm between its rows"),
+            Some(mm) => say!("{rows} hold one module, with {mm} mm between its rows"),
+        };
         let says_sides = seen.iter().any(Option::is_none);
         let fault = seen.iter().flatten().find_map(|s| {
             let is_far = wants.filter(|_| group.rows.len() == 2).is_some_and(|mm| (mm - s.apart).abs() >= GOES_IN);
             if !s.is_parallel {
-                Some("they do not lie the same way".to_owned())
+                Some(say!("they do not lie the same way"))
             } else if s.fits() && !is_far {
-                let words = "one of them stands the wrong way round or on the wrong side of the other";
-                finder.is_mirrored(&group.rows, &[*s]).then(|| words.to_owned())
+                let is_wrong = finder.is_mirrored(&group.rows, &[*s]);
+                is_wrong.then(|| say!("one of them stands the wrong way round or on the wrong side of the other"))
             } else if s.beside < 0.5 || s.off >= 0.16 {
-                Some(format!("they are {:.1} mm apart and not level with each other", s.apart))
+                Some(say!("they are {:.1} mm apart and not level with each other", s.apart))
             } else {
-                Some(format!("they are {:.1} mm apart", s.apart))
+                Some(say!("they are {:.1} mm apart", s.apart))
             }
         });
         if says_sides {
-            tell(Misfit::Rows, format!("{rows} hold one module{needs}, but they are on different sides of the board"));
+            tell(Misfit::Rows, say!("{holds}, but they are on different sides of the board"));
             continue;
         }
         if let Some(fault) = fault {
-            tell(Misfit::Rows, format!("{rows} hold one module{needs}, which does not fit there: {fault}"));
+            tell(Misfit::Rows, say!("{holds}, which does not fit there: {fault}"));
             continue;
         }
         if let Some(s) = said.filter(|s| s.is_guess && wants == Some(s.mm)) {
-            tell(Misfit::Guess, format!(
+            tell(Misfit::Guess, say!(
                 "{} mm between {rows} is a guess. Measure it on the module, from the middle of one row of pins to that of the other",
                 s.mm
             ));
@@ -799,10 +805,14 @@ pub fn misfits(board: &Board) -> Vec<Fault> {
             let name = f.reference();
             let kind = roles.parts[i].kind;
             if matches!(kind, Kind::Connector | Kind::Switch | Kind::Battery) {
-                out.push(Fault { why: Misfit::Under, node: f.node, text: format!("{name} is under the module on {rows}, where nobody can reach it"), line: None });
+                out.push(Fault { why: Misfit::Under, node: f.node, text: say!("{name} is under the module on {rows}, where nobody can reach it"), line: None });
             } else if heights[i].mm > UNDER {
-                let about = if heights[i].is_guess { "about " } else { "" };
-                out.push(Fault { why: Misfit::Under, node: f.node, text: format!("{name} is under the module on {rows} and {about}{:.1} mm tall, but usual sockets leave only {UNDER} mm there", heights[i].mm), line: None });
+                let mm = heights[i].mm;
+                let text = match heights[i].is_guess {
+                    false => say!("{name} is under the module on {rows} and {mm:.1} mm tall, but usual sockets leave only {UNDER} mm there"),
+                    true => say!("{name} is under the module on {rows} and about {mm:.1} mm tall, but usual sockets leave only {UNDER} mm there"),
+                };
+                out.push(Fault { why: Misfit::Under, node: f.node, text, line: None });
             }
         }
     }

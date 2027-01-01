@@ -1,5 +1,6 @@
 //! A finished layout, as others need it: where each part goes and why, and how good it is.
 
+use ecad_say::{Said, say};
 use crate::frame::Outline;
 use crate::labels;
 use crate::loose::Loose;
@@ -27,7 +28,7 @@ pub struct PartMove {
     pub flips: bool,
     /// Why it is there, as the rest of a sentence, such as "next to pin 8 of U1, because it steadies
     /// its supply".
-    pub reason: String,
+    pub reason: Said,
 }
 
 #[derive(Clone, Debug)]
@@ -199,59 +200,62 @@ impl Proposal {
 }
 
 /// Why a part is at its place, in words.
-fn reason(problem: &Problem, state: &State, i: usize) -> String {
+fn reason(problem: &Problem, state: &State, i: usize) -> Said {
     let own = &problem.parts[i];
-    let sides = ["front", "back"];
     let side = own.side ^ usize::from(state.places[i].pose >> 2);
     if let Some(wish) = own.wish {
         let far = |e: &crate::edge::EdgeWish| e.away(&problem.region, state.places[i]);
         let edge = own.edge.as_ref().filter(|_| matches!(wish.spot, Some(crate::wish::Spot::Edge(..))));
         if edge.is_some_and(|e| far(e) > crate::wish::AT_EDGE) {
-            return format!("no room where it is wanted: {wish}");
+            return say!("no room where it is wanted: {}", wish.told());
         }
         match wish.spot {
-            Some(_) => return format!("where it is wanted: {wish}"),
-            None => return format!("on the {} as it is wanted, {}", sides[side], usual_reason(problem, state, i)),
+            Some(_) => return say!("where it is wanted: {}", wish.told()),
+            None if side == 0 => return say!("on the front as it is wanted, {}", usual_reason(problem, state, i)),
+            None => return say!("on the back as it is wanted, {}", usual_reason(problem, state, i)),
         }
     }
     if let Some(mm) = own.too_tall {
         let usual = usual_reason(problem, state, i);
-        return format!("on the {} as the {} has room for only {mm} mm, {usual}", sides[side], sides[1 - side]);
+        return match side {
+            0 => say!("on the front as the back has room for only {mm} mm, {usual}"),
+            _ => say!("on the back as the front has room for only {mm} mm, {usual}"),
+        };
     }
     usual_reason(problem, state, i)
 }
 
 /// The strongest bond that brought a part to its place, in words.
-fn usual_reason(problem: &Problem, state: &State, i: usize) -> String {
+fn usual_reason(problem: &Problem, state: &State, i: usize) -> Said {
     let own = &problem.parts[i];
     if let Some(whole) = own.whole.filter(|_| own.ride.is_some()) {
-        return format!("with the rest of {}, which is finished and moves as one piece", problem.wholes[whole as usize].name);
+        return say!("with the rest of {}, which is finished and moves as one piece", problem.wholes[whole as usize].name);
     }
     if let Some(ride) = own.ride {
         let lead = &problem.parts[ride.on as usize];
         if ride.by == pt(0, 0) {
-            return format!("together with {}, as both hold the same thing", lead.reference);
+            return say!("together with {}, as both hold the same thing", lead.reference);
         }
-        return format!("where the pins of the module are that it holds together with {}", lead.reference);
+        return say!("where the pins of the module are that it holds together with {}", lead.reference);
     }
     if own.is_held {
-        return "where it was, as locked tracks lead from it to other parts".into();
+        return say!("where it was, as locked tracks lead from it to other parts");
     }
     if own.is_fixed {
         return match own.kind {
-            Kind::MountingHole => "where it holds the board",
-            _ => "where the part is that it belongs to",
-        }.into();
+            Kind::MountingHole => say!("where it holds the board"),
+            _ => say!("where the part is that it belongs to"),
+        };
     }
     if let Some(edge) = own.edge.as_ref().filter(|e| e.away(&problem.region, state.places[i]) < 2.0) {
         return match (edge.is_facing, own.kind) {
-            (true, Kind::Connector) => "to the edge, with its opening outwards",
-            (true, Kind::Chip | Kind::Regulator) => "to the edge, with its antenna away from the copper",
-            _ => "to the edge, where it can be reached",
-        }.into();
+            (true, Kind::Connector) => say!("to the edge, with its opening outwards"),
+            (true, Kind::Chip | Kind::Regulator) => say!("to the edge, with its antenna away from the copper"),
+            _ => say!("to the edge, where it can be reached"),
+        };
     }
     if own.kind == Kind::Shield {
-        return "over the parts that it shields from noise".into();
+        return say!("over the parts that it shields from noise");
     }
     // Bonds lead from the part that belongs to another one.
     let pulls = problem.pulls_of[i].iter().map(|&k| &problem.pulls[k as usize]);
@@ -262,22 +266,22 @@ fn usual_reason(problem: &Problem, state: &State, i: usize) -> String {
         let (part, pin) = (&problem.parts[p.parts[1] as usize], p.pins[1] as usize);
         let name = &part.reference;
         let number = &part.numbers[pin];
-        let at = if number.is_empty() { name.clone() } else { format!("pin {number} of {name}") };
+        let at = if number.is_empty() { Said::name(name.clone()) } else { say!("pin {} of {name}", Said::name(number.clone())) };
         let is_under = (state.places[i].pose ^ state.places[p.parts[1] as usize].pose) & 4 != 0;
         return match p.kind {
-            BondKind::Decoupling | BondKind::Bulk if is_under => format!("under {at} on the other side, because it steadies its supply"),
-            BondKind::Decoupling => format!("next to {at}, because it steadies its supply"),
-            BondKind::Bulk => format!("near {at}, because it stores energy for its supply"),
-            BondKind::HotLoop => format!("right at {at}, because a small loop of switched current radiates less"),
-            BondKind::Switching => format!("close to {at}, because fast switching tracks must be short"),
-            BondKind::Bridge => format!("at {at}, because it belongs between two of its pins"),
-            BondKind::Clock => format!("close to {at}, because clock tracks must be short"),
-            BondKind::ClockLoad => format!("next to {at}, because it is part of the clock circuit"),
-            BondKind::Sensitive => format!("close to {at}, because this signal picks up noise easily"),
-            BondKind::Filter => format!("next to {at}, because it filters the signal there"),
-            BondKind::Protection => format!("close to {at}, because it must catch surges right where they come in"),
-            BondKind::Series => format!("right at {at}, because it stops echoes only where the signal starts"),
-            BondKind::Entry => format!("near {at}, because the power of that plug passes through it"),
+            BondKind::Decoupling | BondKind::Bulk if is_under => say!("under {at} on the other side, because it steadies its supply"),
+            BondKind::Decoupling => say!("next to {at}, because it steadies its supply"),
+            BondKind::Bulk => say!("near {at}, because it stores energy for its supply"),
+            BondKind::HotLoop => say!("right at {at}, because a small loop of switched current radiates less"),
+            BondKind::Switching => say!("close to {at}, because fast switching tracks must be short"),
+            BondKind::Bridge => say!("at {at}, because it belongs between two of its pins"),
+            BondKind::Clock => say!("close to {at}, because clock tracks must be short"),
+            BondKind::ClockLoad => say!("next to {at}, because it is part of the clock circuit"),
+            BondKind::Sensitive => say!("close to {at}, because this signal picks up noise easily"),
+            BondKind::Filter => say!("next to {at}, because it filters the signal there"),
+            BondKind::Protection => say!("close to {at}, because it must catch surges right where they come in"),
+            BondKind::Series => say!("right at {at}, because it stops echoes only where the signal starts"),
+            BondKind::Entry => say!("near {at}, because the power of that plug passes through it"),
         };
     }
     // Only if it matters more than a short track.
@@ -285,7 +289,7 @@ fn usual_reason(problem: &Problem, state: &State, i: usize) -> String {
     let warm = problem.warmings_of[i].iter().map(|&k| &problem.warmings[k as usize]);
     let warm = warm.filter(|w| w.is_minded && w.parts[1] as usize == i && w.cost(0.0) > MUCH);
     if let Some(w) = warm.max_by(|a, b| a.cost(0.0).total_cmp(&b.cost(0.0))) {
-        return format!("away from {}, because that gets hot and this part minds warmth", problem.parts[w.parts[0] as usize].reference);
+        return say!("away from {}, because that gets hot and this part minds warmth", problem.parts[w.parts[0] as usize].reference);
     }
     // The parts it is connected to, by how many nets, and the fastest of those.
     let mut shared: Vec<(usize, usize, Bus)> = Vec::new();
@@ -312,11 +316,11 @@ fn usual_reason(problem: &Problem, state: &State, i: usize) -> String {
     match best {
         Some((other, _, bus)) if bus.is_fast() => {
             let what = bus.needs().name;
-            let what = if what.ends_with("line") || what.ends_with("node") { what.into() } else { format!("{what} signals") };
-            format!("near {}, to keep the {what} between them short", problem.parts[other].reference)
+            let what = if what.ends_with("line") || what.ends_with("node") { Said::known(what) } else { say!("{} signals", Said::known(what)) };
+            say!("near {}, to keep the {what} between them short", problem.parts[other].reference)
         }
-        Some((other, 1, _)) => format!("near {}, to keep their connection short", problem.parts[other].reference),
-        Some((other, count, _)) => format!("near {}, to keep their {count} connections short", problem.parts[other].reference),
-        None => "where there is room, because it has no signals".into(),
+        Some((other, 1, _)) => say!("near {}, to keep their connection short", problem.parts[other].reference),
+        Some((other, count, _)) => say!("near {}, to keep their {count} connections short", problem.parts[other].reference),
+        None => say!("where there is room, because it has no signals"),
     }
 }

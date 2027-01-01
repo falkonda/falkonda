@@ -25,7 +25,7 @@ pub fn run(path: &str, options: &[&str]) -> crate::Outcome {
         ALONE => (plugged::FIELD, ALONE.to_owned()),
         text => match as_row {
             Some(row) => (plugged::FIELD, row.to_string()),
-            None => (FIELD, text.parse::<Wish>()?.to_string()),
+            None => (FIELD, text.parse::<Wish>().map_err(String::from)?.to_string()),
         },
     };
     // Only a row of pins has the second one.
@@ -104,7 +104,7 @@ fn of_schematic(path: &Path) -> crate::Outcome {
             _ => text.parse::<Apart>().map(|a| a.to_string()),
         };
         is_good &= read.is_ok();
-        println!("{part}: {}", read.unwrap_or_else(|e| format!("\"{text}\" cannot be read: {e}")));
+        println!("{part}: {}", read.unwrap_or_else(|e| format!("\"{text}\" cannot be read: {}", e.english())));
     }
     Ok(if is_good { ExitCode::SUCCESS } else { ExitCode::FAILURE })
 }
@@ -121,7 +121,7 @@ fn of_board(path: &Path) -> crate::Outcome {
 
 fn tell(board: &Board) -> crate::Outcome {
     let broken = broken(board);
-    broken.iter().for_each(|b| println!("error: {}", b.text));
+    broken.iter().for_each(|b| println!("error: {}", b.text.english()));
     Ok(if broken.is_empty() { ExitCode::SUCCESS } else { ExitCode::FAILURE })
 }
 

@@ -22,6 +22,7 @@ pub use make::{Made, make};
 pub use put::{Put, put};
 pub use shelf::{Kept, Shelf};
 
+use ecad_say::{Said, say};
 use ecad_edit::EditError;
 use std::fmt;
 use std::path::PathBuf;
@@ -48,6 +49,17 @@ impl fmt::Display for Refusal {
 }
 
 impl std::error::Error for Refusal {}
+
+impl Refusal {
+    /// The same for people who read another language.
+    pub fn said(&self) -> Said {
+        match self {
+            Refusal::No(why) => Said::known(*why),
+            Refusal::Exists(path) => say!("there already is a file {}", path.display().to_string()),
+            _ => Said::known(self.to_string()),
+        }
+    }
+}
 
 impl From<EditError> for Refusal {
     fn from(e: EditError) -> Refusal {

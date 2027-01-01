@@ -1,5 +1,6 @@
 //! The footprint of a part: its pads, its lines and texts, and what it says about the part.
 
+use ecad_say::{Said, say, word};
 use crate::history::{length, number, point, set_number, set_point, set_text, text_of};
 use crate::picture::Picture;
 use crate::{Draft, Mistake, Wrong, wrong};
@@ -219,7 +220,7 @@ fn set_angle(doc: &mut Doc, node: NodeId, angle: f64) {
 }
 
 fn read_text(doc: &mut Doc, text: &str) -> Result<NodeId, Wrong> {
-    doc.new_from_text(text).map_err(|e| Wrong(e.to_string()))
+    doc.new_from_text(text).map_err(|e| Wrong(e.to_string().into()))
 }
 
 fn quoted(text: &str) -> String {
@@ -358,9 +359,9 @@ pub fn later(number: &str, by: i64) -> String {
 impl FootprintDraft {
     /// Takes the footprint of a library file.
     pub fn read(text: &str) -> Result<FootprintDraft, Wrong> {
-        let doc = Doc::parse(text).map_err(|e| Wrong(e.to_string()))?;
+        let doc = Doc::parse(text).map_err(|e| Wrong(e.to_string().into()))?;
         if !matches!(doc.head(doc.root()), Some("footprint" | "module")) {
-            return wrong("There is no footprint in this file");
+            return wrong(say!("There is no footprint in this file"));
         }
         let version = doc.find(doc.root(), "version").and_then(|v| doc.text(doc.arg(v, 0)?).parse::<u32>().ok());
         let doc = if version.unwrap_or(0) < PLAIN { newer(&doc)? } else { doc };
@@ -413,12 +414,12 @@ impl FootprintDraft {
     pub fn rename(&mut self, name: &str) -> Result<(), Wrong> {
         let (name, old) = (name.trim(), self.name());
         if name.is_empty() {
-            return wrong("The footprint needs a name");
+            return wrong(say!("The footprint needs a name"));
         }
         let value = self.drawn().into_iter().find(|d| d.field.as_deref() == Some("Value"));
         let value = value.filter(|v| v.text.as_deref() == Some(&*old));
         let root = self.root();
-        self.draft.step("Rename", |doc| {
+        self.draft.step(word!("Rename"), |doc| {
             if let Some(a) = doc.arg(root, 0) {
                 doc.set_str(a, name);
             }
@@ -436,7 +437,7 @@ impl FootprintDraft {
 
     pub fn set_about(&mut self, head: &str, text: &str) -> Result<(), Wrong> {
         let root = self.root();
-        self.draft.step("Change a text", |doc| {
+        self.draft.step(word!("Change a text"), |doc| {
             if doc.find(root, head).is_some() {
                 set_text(doc, root, head, text);
                 return Ok(());
@@ -458,7 +459,7 @@ impl FootprintDraft {
     /// Gives it another 3D model, in the place of the first. Without a path there is none.
     pub fn set_model(&mut self, path: &str) -> Result<(), Wrong> {
         let (root, path) = (self.root(), path.trim());
-        self.draft.step("Change the 3D model", |doc| {
+        self.draft.step(word!("Change the 3D model"), |doc| {
             match doc.find(root, "model") {
                 Some(old) if path.is_empty() => drop(doc.remove(root, old)),
                 Some(old) => {
@@ -492,7 +493,7 @@ impl FootprintDraft {
     }
 
     pub fn set_mounting(&mut self, to: Mounting) -> Result<(), Wrong> {
-        self.draft.step("Change how it is put on", |doc| {
+        self.draft.step(word!("Change how it is put on"), |doc| {
             write_mounting(doc, to);
             Ok(())
         })
@@ -532,7 +533,7 @@ impl FootprintDraft {
         for p in &all {
             check(p, change)?;
         }
-        self.draft.step("Change a pad", |doc| {
+        self.draft.step(word!("Change a pad"), |doc| {
             for p in &all {
                 write_pad(doc, p, change)?;
             }
@@ -550,8 +551,8 @@ impl FootprintDraft {
         };
         let is_first = self.pads().is_empty();
         let root = self.root();
-        self.together("Add a pad", |s| {
-            let node = s.draft.step("Add a pad", |doc| {
+        self.together(word!("Add a pad"), |s| {
+            let node = s.draft.step(word!("Add a pad"), |doc| {
                 let node = match &like {
                     Some(like) => {
                         let copy = doc.copy(like.node);
@@ -587,15 +588,15 @@ impl FootprintDraft {
         let line = format!("(stroke (width {}) (type solid))", format_mm(pen));
         let end = format!("{line} (fill no) (layer {}))", quoted(layer));
         let text = match new {
-            NewDrawing::Line(a, b) if a == b => return wrong("A line needs two places"),
+            NewDrawing::Line(a, b) if a == b => return wrong(say!("A line needs two places")),
             NewDrawing::Line(a, b) => {
                 format!("(fp_line (start {}) (end {}) {line} (layer {}))", xy(*a), xy(*b), quoted(layer))
             }
-            NewDrawing::Rect(a, b) if a.x == b.x || a.y == b.y => return wrong("A box needs width and height"),
+            NewDrawing::Rect(a, b) if a.x == b.x || a.y == b.y => return wrong(say!("A box needs width and height")),
             NewDrawing::Rect(a, b) => format!("(fp_rect (start {}) (end {}) {end}", xy(*a), xy(*b)),
-            NewDrawing::Circle(m, on) if m == on => return wrong("A circle needs a size"),
+            NewDrawing::Circle(m, on) if m == on => return wrong(say!("A circle needs a size")),
             NewDrawing::Circle(m, on) => format!("(fp_circle (center {}) (end {}) {end}", xy(*m), xy(*on)),
-            NewDrawing::Arc(a, m, b) if a == m || m == b || a == b => return wrong("An arc needs three places"),
+            NewDrawing::Arc(a, m, b) if a == m || m == b || a == b => return wrong(say!("An arc needs three places")),
             NewDrawing::Arc(a, m, b) => format!(
                 "(fp_arc (start {}) (mid {}) (end {}) {line} (layer {}))",
                 xy(*a),
@@ -603,7 +604,7 @@ impl FootprintDraft {
                 xy(*b),
                 quoted(layer)
             ),
-            NewDrawing::Poly(all) if all.len() < 3 => return wrong("An area needs three corners"),
+            NewDrawing::Poly(all) if all.len() < 3 => return wrong(say!("An area needs three corners")),
             NewDrawing::Poly(all) => {
                 let points: String = all.iter().map(|p| format!("(xy {})", xy(*p))).collect();
                 format!("(fp_poly (pts {points}) {line} (fill yes) (layer {}))", quoted(layer))
@@ -616,7 +617,7 @@ impl FootprintDraft {
                 if layer.starts_with("B.") { " (justify mirror)" } else { "" },
             ),
         };
-        self.draft.step("Draw", |doc| {
+        self.draft.step(word!("Draw"), |doc| {
             let node = read_text(doc, &text)?;
             let before = last_of(doc, root, &["pad"]).is_none();
             match last_drawing(doc, root) {
@@ -637,10 +638,10 @@ impl FootprintDraft {
         fill: Option<bool>,
     ) -> Result<(), Wrong> {
         if pen.is_some_and(|p| p < 0) {
-            return wrong("A line can't be thinner than nothing");
+            return wrong(say!("A line can't be thinner than nothing"));
         }
         let all: Vec<Drawn> = self.drawn().into_iter().filter(|d| nodes.contains(&d.node)).collect();
-        self.draft.step("Change a drawing", |doc| {
+        self.draft.step(word!("Change a drawing"), |doc| {
             for d in &all {
                 if let Some(layer) = layer.filter(|_| doc.find(d.node, "layer").is_some()) {
                     set_text(doc, d.node, "layer", layer);
@@ -668,12 +669,12 @@ impl FootprintDraft {
     /// Other words, or another size of the letters.
     pub fn set_words(&mut self, node: NodeId, words: Option<&str>, height: Option<Nm>) -> Result<(), Wrong> {
         let Some(old) = self.drawn().into_iter().find(|d| d.node == node && d.text.is_some()) else {
-            return wrong("This is no text");
+            return wrong(say!("This is no text"));
         };
         if height.is_some_and(|h| h <= 0) {
-            return wrong("Letters need a height");
+            return wrong(say!("Letters need a height"));
         }
-        self.draft.step("Change a text", |doc| {
+        self.draft.step(word!("Change a text"), |doc| {
             if let Some(words) = words {
                 let last = doc.args(node).filter(|a| doc.head(*a).is_none()).last();
                 if let Some(a) = last {
@@ -698,7 +699,7 @@ impl FootprintDraft {
     pub fn hide(&mut self, nodes: &[NodeId], hide: bool) -> Result<(), Wrong> {
         let all: Vec<Drawn> =
             self.drawn().into_iter().filter(|d| nodes.contains(&d.node) && d.text.is_some()).collect();
-        self.draft.step("Show or hide words", |doc| {
+        self.draft.step(word!("Show or hide words"), |doc| {
             for d in all {
                 let effects = doc.find(d.node, "effects");
                 if let Some(e) = effects.filter(|e| crate::history::is_on(doc, *e, "hide")) {
@@ -713,12 +714,12 @@ impl FootprintDraft {
     /// Moves one point of a drawing.
     pub fn move_point(&mut self, node: NodeId, index: usize, to: Pt) -> Result<(), Wrong> {
         let Some(d) = self.drawn().into_iter().find(|d| d.node == node) else {
-            return wrong("This drawing is gone");
+            return wrong(say!("This drawing is gone"));
         };
         if d.points.get(index).is_none() {
-            return wrong("This drawing has no such point");
+            return wrong(say!("This drawing has no such point"));
         }
-        self.draft.step("Change a drawing", |doc| {
+        self.draft.step(word!("Change a drawing"), |doc| {
             let heads: &[&str] = match &*d.what {
                 "line" | "rect" | "text_box" => &["start", "end"],
                 "circle" => &["center", "end"],
@@ -742,7 +743,7 @@ impl FootprintDraft {
     }
 
     pub fn shift(&mut self, nodes: &[NodeId], by: Pt) -> Result<(), Wrong> {
-        self.draft.step("Move", |doc| {
+        self.draft.step(word!("Move"), |doc| {
             nodes.iter().for_each(|n| each_place(doc, *n, &|p| p + by));
             Ok(())
         })
@@ -759,7 +760,7 @@ impl FootprintDraft {
     /// Turns things to the left by a quarter, around their middle.
     pub fn turn(&mut self, nodes: &[NodeId]) -> Result<(), Wrong> {
         let Some(m) = self.middle(nodes) else { return Ok(()) };
-        self.draft.step("Turn", |doc| {
+        self.draft.step(word!("Turn"), |doc| {
             for &n in nodes {
                 each_place(doc, n, &|p| m + pt(p.y - m.y, m.x - p.x));
                 if let Some(at) = doc.find(n, "at") {
@@ -774,7 +775,7 @@ impl FootprintDraft {
     /// Mirrors things from left to right, around `x` or around their middle.
     pub fn mirror(&mut self, nodes: &[NodeId], x: Option<Nm>) -> Result<(), Wrong> {
         let Some(m) = x.or_else(|| self.middle(nodes).map(|m| m.x)) else { return Ok(()) };
-        self.draft.step("Mirror", |doc| {
+        self.draft.step(word!("Mirror"), |doc| {
             for &n in nodes {
                 each_place(doc, n, &|p| pt(2 * m - p.x, p.y));
                 if doc.head(n) == Some("pad") {
@@ -791,10 +792,10 @@ impl FootprintDraft {
     pub fn remove(&mut self, nodes: &[NodeId]) -> Result<(), Wrong> {
         let fixed = |d: &Drawn| d.field.is_some() && nodes.contains(&d.node);
         if self.drawn().iter().any(fixed) {
-            return wrong("Every footprint has a name and a value on it. Hide the text instead");
+            return wrong(say!("Every footprint has a name and a value on it. Hide the text instead"));
         }
         let root = self.root();
-        self.draft.step("Delete", |doc| {
+        self.draft.step(word!("Delete"), |doc| {
             doc.remove_where(root, |_, c| nodes.contains(&c));
             Ok(())
         })
@@ -804,18 +805,18 @@ impl FootprintDraft {
     /// copies.
     pub fn repeat(&mut self, nodes: &[NodeId], count: u32, by: Pt, step: i64) -> Result<Vec<NodeId>, Wrong> {
         if count == 0 || count > 2000 {
-            return wrong("It can be copied up to 2000 times");
+            return wrong(say!("It can be copied up to 2000 times"));
         }
         let far = |v: Nm| i64::from(v).abs() * i64::from(count) > i64::from(Nm::MAX / 4);
         if far(by.x) || far(by.y) {
-            return wrong("The copies would lie too far away");
+            return wrong(say!("The copies would lie too far away"));
         }
         let fields: Vec<NodeId> =
             self.drawn().iter().filter(|d| d.field.is_some()).map(|d| d.node).collect();
-        self.draft.step("Copy", |doc| {
+        self.draft.step(word!("Copy"), |doc| {
             let mut new = Vec::new();
             let mut last: Vec<NodeId> = nodes.iter().copied().filter(|n| !fields.contains(n)).collect();
-            let Some(mut end) = last.last().copied() else { return wrong("Choose what to copy") };
+            let Some(mut end) = last.last().copied() else { return wrong(say!("Choose what to copy")) };
             for i in 1..=count {
                 last = last.clone();
                 for &n in nodes.iter().filter(|n| !fields.contains(n)) {
@@ -839,12 +840,12 @@ impl FootprintDraft {
     pub fn count(&mut self, nodes: &[NodeId], first: &str, order: Order) -> Result<(), Wrong> {
         let first = first.trim();
         if split_number(first).is_none() {
-            return wrong("The first number has to end with a digit, such as 1 or A1");
+            return wrong(say!("The first number has to end with a digit, such as 1 or A1"));
         }
         let mut pads: Vec<DrawnPad> = nodes.iter().filter_map(|n| self.pad(*n)).collect();
         pads.retain(|p| p.kind != PadKind::Mechanical);
         in_order(&mut pads, order);
-        self.draft.step("Count the pads", |doc| {
+        self.draft.step(word!("Count the pads"), |doc| {
             for (p, i) in pads.iter().zip(0..) {
                 if let Some(a) = doc.arg(p.node, 0) {
                     doc.set_str(a, &later(first, i));
@@ -856,8 +857,8 @@ impl FootprintDraft {
 
     /// Exchanges the numbers of two pads.
     pub fn swap(&mut self, a: NodeId, b: NodeId) -> Result<(), Wrong> {
-        let (Some(one), Some(other)) = (self.pad(a), self.pad(b)) else { return wrong("Choose two pads") };
-        self.draft.step("Swap two pads", |doc| {
+        let (Some(one), Some(other)) = (self.pad(a), self.pad(b)) else { return wrong(say!("Choose two pads")) };
+        self.draft.step(word!("Swap two pads"), |doc| {
             for (node, number) in [(a, &other.number), (b, &one.number)] {
                 if let Some(old) = doc.arg(node, 0) {
                     doc.set_str(old, number);
@@ -876,7 +877,7 @@ impl FootprintDraft {
     /// value below, as in KiCad's library.
     pub fn draw_room(&mut self, by: Nm) -> Result<(), Wrong> {
         if by < 0 {
-            return wrong("The room can't be smaller than the part");
+            return wrong(say!("The room can't be smaller than the part"));
         }
         let picture = self.picture()?;
         let (pads, drawn) = (self.pads(), self.drawn());
@@ -907,9 +908,9 @@ impl FootprintDraft {
             done = true;
         }
         if !done {
-            return wrong("Draw pads or the body first");
+            return wrong(say!("Draw pads or the body first"));
         }
-        self.together("Draw the free room", |s| {
+        self.together(word!("Draw the free room"), |s| {
             for (room, a, b, old) in plan {
                 s.remove(&old)?;
                 s.add(&NewDrawing::Rect(a, b), room, usual_pen(room))?;
@@ -945,7 +946,7 @@ impl FootprintDraft {
         }
         let area = Rect::of(pads.iter().map(|p| p.at));
         if area.is_empty() {
-            return wrong("There are no pads yet");
+            return wrong(say!("There are no pads yet"));
         }
         self.set_origin(pt(area.min.x / 2 + area.max.x / 2, area.min.y / 2 + area.max.y / 2))
     }
@@ -953,7 +954,7 @@ impl FootprintDraft {
     /// Makes this place the one that the footprint is held by.
     pub fn set_origin(&mut self, at: Pt) -> Result<(), Wrong> {
         let root = self.root();
-        self.draft.step("Move the origin", |doc| {
+        self.draft.step(word!("Move the origin"), |doc| {
             let all: Vec<NodeId> = doc.args(root).filter(|n| is_thing(doc, *n)).collect();
             all.into_iter().for_each(|n| each_place(doc, n, &|p| p - at));
             let models: Vec<NodeId> = doc.find_all(root, "model").collect();
@@ -971,17 +972,17 @@ impl FootprintDraft {
     /// Joins drawings on copper with a pad, for a pad of any form.
     pub fn join(&mut self, nodes: &[NodeId]) -> Result<NodeId, Wrong> {
         let pads: Vec<DrawnPad> = nodes.iter().filter_map(|n| self.pad(*n)).collect();
-        let [pad] = &pads[..] else { return wrong("Choose one pad and the drawings to join with it") };
+        let [pad] = &pads[..] else { return wrong(say!("Choose one pad and the drawings to join with it")) };
         let drawn: Vec<Drawn> = self.drawn().into_iter().filter(|d| nodes.contains(&d.node)).collect();
         if drawn.is_empty() {
-            return wrong("Choose a drawing too, to join with the pad");
+            return wrong(say!("Choose a drawing too, to join with the pad"));
         }
         let known = ["line", "rect", "circle", "arc", "poly", "curve"];
         if drawn.iter().any(|d| !known.contains(&&*d.what)) {
-            return wrong("Texts and areas can't be a part of a pad");
+            return wrong(say!("Texts and areas can't be a part of a pad"));
         }
         let (root, node) = (self.root(), pad.node);
-        self.draft.step("Join with the pad", |doc| {
+        self.draft.step(word!("Join with the pad"), |doc| {
             let inside = |p: Pt| (p - pad.at).rotated(Angle(-pad.angle));
             let is_level = pad.angle.rem_euclid(90.0) == 0.0;
             let list = match doc.find(node, "primitives") {
@@ -998,7 +999,7 @@ impl FootprintDraft {
                     doc.remove_where(node, |d, n| {
                         matches!(d.head(n), Some("roundrect_rratio" | "chamfer_ratio" | "chamfer" | "rect_delta"))
                     });
-                    doc.find(node, "primitives").ok_or(Wrong("The pad can't be changed".into()))?
+                    doc.find(node, "primitives").ok_or(Wrong(say!("The pad can't be changed")))?
                 }
             };
             for d in &drawn {
@@ -1046,9 +1047,9 @@ impl FootprintDraft {
     pub fn mistakes_in(&self, picture: &Picture) -> Vec<Mistake> {
         let mut out = Vec::new();
         let (pads, drawn) = (self.pads(), self.drawn());
-        let mut add = |text: String, at: Vec<NodeId>, is_bad| out.push(Mistake { text, at, is_bad });
+        let mut add = |text: Said, at: Vec<NodeId>, is_bad| out.push(Mistake { text, at, is_bad });
         if pads.is_empty() {
-            add("There are no pads yet".to_owned(), Vec::new(), false);
+            add(say!("There are no pads yet"), Vec::new(), false);
         }
         for p in &pads {
             let name = pad_name(p);
@@ -1056,29 +1057,32 @@ impl FootprintDraft {
                 && let Some(hole) = p.hole
                 && !picture.covers_hole(p.node)
             {
-                let more = if hole.x >= p.size.x && hole.y >= p.size.y { "is as large as the pad" } else { "breaks out of the pad" };
-                add(format!("The hole of {name} {more}, so no copper is left around it"), vec![p.node], true);
+                let text = match hole.x >= p.size.x && hole.y >= p.size.y {
+                    true => say!("The hole of {name} is as large as the pad, so no copper is left around it"),
+                    false => say!("The hole of {name} breaks out of the pad, so no copper is left around it"),
+                };
+                add(text, vec![p.node], true);
             }
             if matches!(p.kind, PadKind::ThroughHole | PadKind::Mechanical) && p.hole.is_none() {
-                add(format!("{} has no hole", capital(&name)), vec![p.node], true);
+                add(say!("{name} has no hole").large(), vec![p.node], true);
             }
             if p.layers.is_empty() {
-                add(format!("{} is on no layer", capital(&name)), vec![p.node], true);
+                add(say!("{name} is on no layer").large(), vec![p.node], true);
             }
             let is_soldered = p.kind == PadKind::Smd && p.has_copper() && !p.number.is_empty();
             // Copper on the other side of a pad that is open is meant to be covered.
             let is_one = |o: &DrawnPad| o.number == p.number && (o.is_open() || picture.has_opening(o.node));
             if is_soldered && !pads.iter().any(is_one) {
-                add(format!("The mask covers {name}, so it can't be soldered"), vec![p.node], false);
+                add(say!("The mask covers {name}, so it can't be soldered"), vec![p.node], false);
             }
         }
         // Some are drawn so on purpose, as the supply of a USB-C socket, where both have the same net.
-        let mut shorts: Vec<(String, Vec<NodeId>)> = Vec::new();
+        let mut shorts: Vec<(Said, Vec<NodeId>)> = Vec::new();
         for (a, b) in picture.shorts() {
             let find = |n| pads.iter().find(|p| p.node == n);
             if let (Some(a), Some(b)) = (find(a), find(b)) {
                 let (one, other) = if a.number <= b.number { (a, b) } else { (b, a) };
-                let text = format!("The pads {} and {} touch", one.number, other.number);
+                let text = say!("The pads {} and {} touch", one.number, other.number);
                 match shorts.iter_mut().find(|s| s.0 == text) {
                     Some(s) => s.1.extend([a.node, b.node]),
                     None => shorts.push((text, vec![a.node, b.node])),
@@ -1087,18 +1091,18 @@ impl FootprintDraft {
         }
         shorts.into_iter().for_each(|(text, at)| add(text, at, false));
         if !pads.is_empty() && !drawn.iter().any(|d| d.layer.ends_with(".CrtYd")) {
-            add("Nothing says how much room the part needs".to_owned(), Vec::new(), false);
+            add(say!("Nothing says how much room the part needs"), Vec::new(), false);
         } else if let Some(open) = picture.open_room() {
-            add("The line around the free room has a gap".to_owned(), open, false);
+            add(say!("The line around the free room has a gap"), open, false);
         }
         let plated = pads.iter().filter(|p| p.kind == PadKind::ThroughHole && !p.number.is_empty()).count();
         let flat = pads.iter().filter(|p| p.kind == PadKind::Smd && p.has_paste()).count();
         match self.mounting() {
             Mounting::Surface if plated > 0 && flat == 0 => {
-                add("It says that the part is soldered on the surface, but its pads go through".to_owned(), Vec::new(), false);
+                add(say!("It says that the part is soldered on the surface, but its pads go through"), Vec::new(), false);
             }
             Mounting::Through if plated == 0 && flat > 0 => {
-                add("It says that the part goes through the board, but no pad does".to_owned(), Vec::new(), false);
+                add(say!("It says that the part goes through the board, but no pad does"), Vec::new(), false);
             }
             _ => {}
         }
@@ -1144,16 +1148,11 @@ impl FootprintDraft {
     }
 }
 
-fn capital(name: &str) -> String {
-    let mut all = name.chars();
-    all.next().map_or_else(String::new, |c| c.to_uppercase().chain(all).collect())
-}
-
-fn pad_name(p: &DrawnPad) -> String {
+fn pad_name(p: &DrawnPad) -> Said {
     match (&*p.number, p.kind) {
-        ("", PadKind::Mechanical) => "a hole".to_owned(),
-        ("", _) => "a pad without a number".to_owned(),
-        (n, _) => format!("pad {n}"),
+        ("", PadKind::Mechanical) => say!("a hole"),
+        ("", _) => say!("a pad without a number"),
+        (n, _) => say!("pad {}", Said::name(n.to_owned())),
     }
 }
 
@@ -1309,24 +1308,24 @@ fn mirror_inside(doc: &mut Doc, pad: NodeId) {
 
 fn check(p: &DrawnPad, change: &PadChange) -> Result<(), Wrong> {
     if change.size.is_some_and(|s| s.x <= 0 || s.y <= 0) {
-        return wrong("A pad needs a width and a height");
+        return wrong(say!("A pad needs a width and a height"));
     }
     if change.hole.is_some_and(|h| h.x <= 0 || h.y <= 0) {
-        return wrong("A hole needs a size");
+        return wrong(say!("A hole needs a size"));
     }
     let kind = change.kind.unwrap_or(p.kind);
     if change.hole.is_some() && !matches!(kind, PadKind::ThroughHole | PadKind::Mechanical) {
-        return wrong("Only pads that go through the board have a hole");
+        return wrong(say!("Only pads that go through the board have a hole"));
     }
     if change.round.is_some_and(|r| !(0.0..=0.5).contains(&r)) {
-        return wrong("Corners take from 0 to 50 % of the shorter side");
+        return wrong(say!("Corners take from 0 to 50 % of the shorter side"));
     }
     if let Some(shape) = &change.shape {
         if !SHAPES.contains(&&**shape) {
-            return wrong(format!("{shape} is no form of a pad. There are {}", SHAPES.join(", ")));
+            return wrong(say!("{shape} is no form of a pad. There are {}", SHAPES.join(", ")));
         }
         if shape == "custom" && p.shape != "custom" {
-            return wrong("For a pad of its own form, draw it on copper and join it with the pad");
+            return wrong(say!("For a pad of its own form, draw it on copper and join it with the pad"));
         }
     }
     Ok(())
@@ -1509,6 +1508,6 @@ fn write_hole(doc: &mut Doc, pad: NodeId, hole: Option<Pt>) -> Result<(), Wrong>
 fn newer(old: &Doc) -> Result<Doc, Wrong> {
     let mut board = Board::blank();
     let name = old.arg(old.root(), 0).map(|a| old.text(a).into_owned()).unwrap_or_default();
-    let node = board.edit("", |e| e.add_footprint(old, &format!("x:{name}"))).map_err(|e| Wrong(e.to_string()))?;
-    board.as_library(node).map_err(|e| Wrong(e.to_string()))
+    let node = board.edit("", |e| e.add_footprint(old, &format!("x:{name}"))).map_err(|e| Wrong(e.to_string().into()))?;
+    board.as_library(node).map_err(|e| Wrong(e.to_string().into()))
 }

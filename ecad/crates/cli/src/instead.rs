@@ -81,8 +81,8 @@ fn show(s: &StandIn) {
     println!("{}\t{}", s.name, s.description);
     for note in &s.notes {
         match note {
-            Note::Less(t) => println!("    worse: {t}"),
-            Note::Other(t) => println!("    other: {t}"),
+            Note::Less(t) => println!("    worse: {}", t.english()),
+            Note::Other(t) => println!("    other: {}", t.english()),
         }
     }
 }

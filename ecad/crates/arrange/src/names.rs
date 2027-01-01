@@ -5,6 +5,7 @@
 //! A few names among many that are missing would only look like a mistake. The drawing for assembly has all names
 //! in any case.
 
+use ecad_say::word;
 use crate::labels::{self, Label, body, how_bad, letters};
 use ecad_board::{Board, Edit, EditError, Footprint, Layer, Text};
 use ecad_geom::MM;
@@ -229,7 +230,7 @@ pub fn print_names(e: &mut Edit, of: &HashSet<NodeId>, which: Which, new: Option
                 plan.show.extend(own.map(|t| (t.node, [Layer::F_SILK, Layer::B_SILK][side(f)])));
             }
         }
-        after.edit("Names", |e| plan.apply(e))?;
+        after.edit(word!("Names"), |e| plan.apply(e))?;
         let shown: HashSet<NodeId> = after.footprints.iter().filter(|f| of.contains(&f.node) && !f.locked && is_named(f)).map(|f| f.node).collect();
         let mut homeless = labels::homeless(&after, &shown);
         if new.is_none() {
@@ -244,7 +245,7 @@ pub fn print_names(e: &mut Edit, of: &HashSet<NodeId>, which: Which, new: Option
             l.hide = false;
             plan.squeezed.push(l.text);
         }
-        after.edit("Names", |e| labels::apply(&plan.labels, e))?;
+        after.edit(word!("Names"), |e| labels::apply(&plan.labels, e))?;
         // Under a chip or beside others of its kind it helps nobody. What a person printed there stays.
         let may_go = |f: &Footprint| match new {
             Some(new) => new.contains(&f.node),
@@ -257,7 +258,7 @@ pub fn print_names(e: &mut Edit, of: &HashSet<NodeId>, which: Which, new: Option
             plan.labels.retain(|l| !lost.contains(&l.text));
             plan.hide.extend(lost);
             after = board.clone();
-            after.edit("Names", |e| plan.apply(e))?;
+            after.edit(word!("Names"), |e| plan.apply(e))?;
         }
         Ok((plan, after, shown))
     };

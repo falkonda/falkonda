@@ -42,7 +42,7 @@ fn tell(path: &str, found: &Review, all: bool) {
     for c in &found.checks {
         println!("  {:<22} {:>4.1}  {}", c.habit.name(), 10.0 * c.good, c.habit.why());
         let most = if all { usize::MAX } else { FEW };
-        c.remarks.iter().take(most).for_each(|r| println!("      {}", r.says));
+        c.remarks.iter().take(most).for_each(|r| println!("      {}", r.says.english()));
         if c.remarks.len() > most {
             println!("      and {} more, see --all", c.remarks.len() - most);
         }
@@ -54,7 +54,7 @@ fn as_json(path: &str, board: &Board, found: &Review) -> serde_json::Value {
     let checks: Vec<_> = found.checks.iter().map(|c| {
         let remarks: Vec<_> = c.remarks.iter().map(|r| {
             let parts: Vec<&str> = r.parts.iter().map(|&p| name(p)).collect();
-            serde_json::json!({ "parts": parts, "points": 10.0 * r.good, "says": r.says })
+            serde_json::json!({ "parts": parts, "points": 10.0 * r.good, "says": r.says.english() })
         }).collect();
         serde_json::json!({ "name": c.habit.name(), "why": c.habit.why(), "looked_at": c.cases, "points": 10.0 * c.good, "remarks": remarks })
     }).collect();

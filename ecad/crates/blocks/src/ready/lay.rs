@@ -5,6 +5,7 @@
 //! is laid first and as small as it can be, then the coil, then the rest around them. Copper areas join what carries
 //! much current, and the router does the rest.
 
+use ecad_say::word;
 use super::chips::{CHIPS, Net, Way};
 use ecad_autoroute::wishes::Wishes;
 use ecad_autoroute::{Copper, NewVia, route_as_wished};
@@ -421,7 +422,7 @@ fn open(board: &Board) -> usize {
 fn filled(board: &Board) -> Result<Board, EditError> {
     let mut out = board.clone();
     let poured = ecad_fill::refill(board.clone());
-    out.edit("Fill zones", |e| poured.store(e))?;
+    out.edit(word!("Fill zones"), |e| poured.store(e))?;
     Ok(out)
 }
 
@@ -454,7 +455,7 @@ fn draw(board: &Board, circuit: &Circuit, places: &[Spot], compute: &Compute) ->
     let middle = pt(100 * MM, 100 * MM);
     let others: Vec<NodeId> = board.footprints.iter().map(|f| f.node).filter(|n| circuit.parts.iter().all(|p| p.node != *n)).collect();
     let from: HashMap<NodeId, Pt> = board.footprints.iter().map(|f| (f.node, f.transform.translate)).collect();
-    board.edit("Lay out", |e| {
+    board.edit(word!("Lay out"), |e| {
         e.delete(&others)?;
         for (part, ((x, y), turn)) in circuit.parts.iter().zip(places) {
             let to = |v: f64| (v * MM as f64).round() as Nm;
@@ -467,7 +468,7 @@ fn draw(board: &Board, circuit: &Circuit, places: &[Spot], compute: &Compute) ->
     let areas = circuit.areas(&board);
     let around = areas.iter().fold(Rect::EMPTY, |r, a| r.union(a.1.bounds()));
     let names = board.nets.clone();
-    let edge = board.edit("Lay areas", |e| {
+    let edge = board.edit(word!("Lay areas"), |e| {
         for (rank, (net, area)) in areas.iter().enumerate() {
             for p in &area.polygons {
                 let points: String = p.outline.iter().map(|p| format!("(xy {} {})", format_mm(p.x), format_mm(p.y))).collect();
@@ -496,12 +497,12 @@ fn draw(board: &Board, circuit: &Circuit, places: &[Spot], compute: &Compute) ->
     let mut board = filled(&board)?;
     let vias = ground_vias(&board, circuit);
     vias.add_to(&mut board)?;
-    board.edit("Take the edge away", |e| e.delete(&[edge]))?;
+    board.edit(word!("Take the edge away"), |e| e.delete(&[edge]))?;
     // Some tracks end in an area now.
     let tracks = board.tracks.iter().map(|t| t.node).collect();
     let mut board = filled(&board)?;
     let ends = ecad_repeat::loose_ends(&board, &tracks);
-    board.edit("Leave out loose ends", |e| e.delete(&ends))?;
+    board.edit(word!("Leave out loose ends"), |e| e.delete(&ends))?;
     filled(&board)
 }
 

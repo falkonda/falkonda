@@ -1,6 +1,7 @@
 //! Finished layouts that belong to a page of the schematic: the board of the same name beside it, or the one that was
 //! kept with the block that the page came from. A page that is taken into another project finds its layout by that.
 
+use ecad_say::word;
 use crate::shelf::Shelf;
 use ecad_board::{Board, EditError, Layer};
 use ecad_library::Libraries;
@@ -93,6 +94,6 @@ impl Layouts {
                 kept.push(Kept { name: name.clone(), board: done, sheets: vec![(way.clone(), name.clone())], is_worked_out: true });
             }
         }
-        lay_new(board, new, &kept, wish, "Update from schematic")
+        lay_new(board, new, &kept, wish, word!("Update from schematic"))
     }
 }

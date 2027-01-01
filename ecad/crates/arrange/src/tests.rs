@@ -75,7 +75,7 @@ fn places_all_parts_and_says_why() {
     assert!(best.no_room.is_empty());
     assert_eq!((best.report.overlaps, best.report.outside), (0, 0), "{:?}", best.report);
     assert_eq!(best.moves.len(), 8);
-    let why = |name: &str| best.moves.iter().find(|m| m.reference == name).unwrap().reason.as_str();
+    let why = |name: &str| best.moves.iter().find(|m| m.reference == name).unwrap().reason.english();
     assert!(why("C1").contains("of U1, because it steadies its supply"), "{}", why("C1"));
     assert!(why("Y1").contains("of U1, because clock tracks must be short"), "{}", why("Y1"));
 
@@ -577,7 +577,7 @@ fn a_sensor_keeps_away_from_what_gets_hot() {
         )).unwrap();
         let found = arrange(&board, Roles::of(&board), &Options { count: 1, seed, ..Options::default() }, &|_| true);
         let why = &found[0].moves.iter().find(|m| m.reference == "U1").unwrap().reason;
-        assert_eq!(why.contains("away from R1"), value == "22", "{why}");
+        assert_eq!(why.contains("away from R1"), value == "22", "{why:?}");
         board.edit("Place", |e| found[0].apply(e)).unwrap();
         place(&board, "R1").0.distance(place(&board, "U1").0) / f64::from(MM)
     };
@@ -754,7 +754,7 @@ fn says_how_much_larger_a_board_has_to_be() {
     // 108 mm² on both sides of 48.
     assert!(!small.is_good() && !small.both_sides);
     assert!(small.larger.is_some_and(|l| (1.05..1.8).contains(&l)), "{small:?}");
-    assert!(small.text().contains("longer and wider"), "{}", small.text());
+    assert!(small.text().contains("longer and wider"), "{}", small.text().english());
 }
 
 #[test]
@@ -881,8 +881,8 @@ fn says_what_is_not_as_wanted() {
     board.edit("Place", |e| found[0].apply(e)).unwrap();
     let after = texts(&board);
     let [a, b] = &after[..] else { panic!("{after:?}") };
-    assert!(after.iter().any(|t| t.starts_with("The field Placement of U1 says \"somewhere\"")), "{a}");
-    assert!(after.iter().any(|t| t.starts_with("C2 is off the board")), "{b}");
+    assert!(after.iter().any(|t| t.starts_with("The field Placement of U1 says \"somewhere\"")), "{a:?}");
+    assert!(after.iter().any(|t| t.starts_with("C2 is off the board")), "{b:?}");
 }
 
 #[test]
@@ -939,7 +939,7 @@ fn what_is_too_tall_for_a_side_goes_to_the_other() {
     assert_eq!(on_back.map(|f| f.reference()).collect::<Vec<_>>(), ["R3"]);
     assert_eq!(broken(&board), []);
     let why = &found.moves.iter().find(|m| m.reference == "R3").unwrap().reason;
-    assert!(why.starts_with("on the back as the front has room for only 2 mm, near R"), "{why}");
+    assert!(why.starts_with("on the back as the front has room for only 2 mm, near R"), "{why:?}");
     std::fs::remove_dir_all(&folder).unwrap();
 }
 

@@ -24,7 +24,7 @@ const EXAMPLE: &str = word!("12 V battery, 5 V at 3 A, quiet");
 pub(crate) struct Supplies {
     asked: Line,
     near: Option<Pt>,
-    found: Result<Vec<Offer>, String>,
+    found: Result<Vec<Offer>, Said>,
     chosen: usize,
 }
 
@@ -42,7 +42,7 @@ impl Supplies {
     }
 
     fn look(&mut self) {
-        let hint = || Err(HINT.to_owned());
+        let hint = || Err(Said::known(HINT));
         self.found = ready::read(self.asked.text()).unwrap_or_else(hint).and_then(|(ask, wish)| ready::offers(ask, wish));
         self.chosen = 0;
     }
@@ -77,7 +77,7 @@ impl App {
 
     /// Why there is none.
     pub fn no_supply(&self) -> Option<&str> {
-        self.supplies.as_ref()?.found.as_ref().err().map(String::as_str)
+        self.supplies.as_ref()?.found.as_ref().err().map(Said::english)
     }
 
     pub(crate) fn show_supplies(&mut self, window: Area) {
@@ -128,7 +128,7 @@ impl App {
             Err(why) => {
                 let is_empty = s.asked.text().trim().is_empty();
                 let style = text(theme::BODY, if is_empty { theme::QUIET } else { theme::WARNING });
-                for line in self.ui.wrapped(Word(why), rest.w, 3, style) {
+                for line in self.ui.wrapped(why, rest.w, 3, style) {
                     self.ui.text(rest.cut_top(20.0), Side::Left, &line, style);
                 }
             }
@@ -162,7 +162,7 @@ impl App {
                     self.ui.text(head, Side::Left, offer.chip, text(theme::SMALL, theme::QUIET));
                     for (_, cells) in &table {
                         let style = text(theme::BODY, theme::TEXT);
-                        self.ui.text(inner.cut_top(ROW), Side::Left, Word(&cells[k]), if k == s.chosen { style.medium() } else { style });
+                        self.ui.text(inner.cut_top(ROW), Side::Left, &cells[k], if k == s.chosen { style.medium() } else { style });
                     }
                 }
                 rest.cut_top(10.0);

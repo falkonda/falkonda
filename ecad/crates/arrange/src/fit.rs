@@ -1,5 +1,6 @@
 //! Whether all parts fit on a board that somebody drew, and if not, what would help.
 
+use ecad_say::{Said, say};
 use crate::problem::Problem;
 use crate::{Options, arrange};
 use ecad_board::Board;
@@ -60,20 +61,20 @@ impl Fit {
     }
 
     /// What to tell a person if it does not fit, in one or two sentences.
-    pub fn text(&self) -> String {
-        let cm = |mm: f64| format!("{:.1} cm²", mm / 100.0);
+    pub fn text(&self) -> Said {
+        let cm = |mm: f64| Said::measure(format!("{:.1} cm²", mm / 100.0));
         let what = if self.needed > self.there {
-            format!("The parts take {} and the board has {}, so they cannot all fit", cm(self.needed), cm(self.there))
+            say!("The parts take {} and the board has {}, so they cannot all fit", cm(self.needed), cm(self.there))
         } else {
             let share = 100.0 * self.needed / self.there.max(1.0);
-            format!("The parts take {share:.0} % of the board, but not all find a place with their shapes")
+            say!("The parts take {share:.0} % of the board, but not all find a place with their shapes")
         };
-        let larger = self.larger.map(|l| format!("a board {:.0} % longer and wider", 100.0 * (l - 1.0)));
-        let both = self.both_sides.then(|| "parts on both sides".to_owned());
-        let help: Vec<String> = larger.into_iter().chain(both).collect();
-        match help.is_empty() {
-            true => format!("{what}. Larger boards of the same shape do not help either"),
-            false => format!("{what}. What helps: {}", help.join(", or ")),
+        let larger = self.larger.map(|l| say!("a board {:.0} % longer and wider", 100.0 * (l - 1.0)));
+        match (larger, self.both_sides) {
+            (None, false) => say!("{what}. Larger boards of the same shape do not help either"),
+            (None, true) => say!("{what}. What helps: parts on both sides"),
+            (Some(larger), false) => say!("{what}. What helps: {larger}"),
+            (Some(larger), true) => say!("{what}. What helps: {larger}, or parts on both sides"),
         }
     }
 }

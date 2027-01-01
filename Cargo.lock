@@ -1490,6 +1490,7 @@ dependencies = [
  "ecad-repeat",
  "ecad-roles",
  "ecad-rules",
+ "ecad-say",
  "ecad-sexpr",
  "ecad-shape",
  "ecad-space",
@@ -1626,6 +1627,7 @@ dependencies = [
  "ecad-repeat",
  "ecad-rules",
  "ecad-save",
+ "ecad-say",
  "ecad-scene",
  "ecad-schematic",
  "ecad-sexpr",
@@ -1934,6 +1936,7 @@ dependencies = [
  "ecad-package",
  "ecad-poly",
  "ecad-rules",
+ "ecad-say",
  "ecad-scene",
  "ecad-sexpr",
  "ecad-shape",
@@ -2349,6 +2352,7 @@ name = "ecad-instead"
 version = "0.2.0"
 dependencies = [
  "ecad-library",
+ "ecad-say",
  "ecad-schematic",
  "ecad-sexpr",
  "rayon",

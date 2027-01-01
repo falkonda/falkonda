@@ -13,8 +13,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let folder = Path::new(&words[0]);
     std::fs::create_dir_all(folder)?;
     for (i, words) in words[1..].iter().enumerate() {
-        let (ask, wish) = read(words).unwrap_or(Err("not about a supply".into()))?;
-        for o in offers(ask, wish)? {
+        let (ask, wish) = read(words).unwrap_or(Err("not about a supply".to_owned().into())).map_err(String::from)?;
+        for o in offers(ask, wish).map_err(String::from)? {
             let begin = std::time::Instant::now();
             let mut design = Design::new(&folder.join("a.kicad_sch"), Page::parse(ecad_schematic::BLANK)?);
             add(&mut design, 0, &o.ready, None)?;

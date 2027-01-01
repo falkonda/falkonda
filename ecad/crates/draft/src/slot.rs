@@ -1,6 +1,7 @@
 //! Slots: long holes through the board, milled by the factory. They are holes of a small part of their own, as only
 //! those reach the drill files, the drill map and the drawing.
 
+use ecad_say::word;
 use ecad_board::{Board, Edit, EditError, Footprint, Layer, PadKind};
 use ecad_edit::values::quoted;
 use ecad_geom::{Nm, Pt, Vec2, format_mm};
@@ -62,12 +63,12 @@ impl Slot {
         let (about, pad) = match &self.plated {
             None => {
                 let size = format!("(size {long} {wide})");
-                ("Slot", format!("(pad \"\" np_thru_hole oval (at 0 0 {angle:.4}) {size} (drill oval {long} {wide}) (layers \"*.Cu\" \"*.Mask\"))"))
+                (word!("Slot"), format!("(pad \"\" np_thru_hole oval (at 0 0 {angle:.4}) {size} (drill oval {long} {wide}) (layers \"*.Cu\" \"*.Mask\"))"))
             }
             Some(_) => {
                 let more = |v: f64| format_mm(((v + 2.0 * f64::from(COLLAR)) / 1e3).round() as Nm * 1_000);
                 let size = format!("(size {} {})", more(way.length() + f64::from(self.width)), more(f64::from(self.width)));
-                ("Plated slot", format!(
+                (word!("Plated slot"), format!(
                     "(pad \"1\" thru_hole oval (at 0 0 {angle:.4}) {size} (drill oval {long} {wide}) (layers \"*.Cu\" \"*.Mask\") \
                      (remove_unused_layers no))"
                 ))

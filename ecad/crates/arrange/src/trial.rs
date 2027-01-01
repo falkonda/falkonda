@@ -1,6 +1,7 @@
 //! Routes finished layouts, as only that shows which one is really the best. The estimate that the
 //! search goes by cannot tell layouts apart that are a few vias from each other.
 
+use ecad_say::word;
 use crate::{Form, Options, Proposal, arrange};
 use crate::held::before_new_tracks;
 use ecad_autoroute::wishes::Wishes;
@@ -209,7 +210,7 @@ fn search_on(
         watch.begin_try(tried, most_tries);
         let count = if count > MANY { 1 } else { options.count };
         let options = Options { seed: options.seed.wrapping_add(round), count, room, area: less.or(options.area), spills, aspect: aspects[shape % aspects.len()], ..options.clone() };
-        watch.begin(if less.is_some() { "trying a smaller board" } else { "placing the parts" });
+        watch.begin(if less.is_some() { word!("trying a smaller board") } else { word!("placing the parts") });
         let search = || arrange(board, roles.clone(), &options, &|_| !watch.is_stopped());
         let mut layouts = if first.is_empty() { compute.pool.install(search) } else { std::mem::take(&mut first) };
         if layouts.is_empty() {
@@ -326,7 +327,7 @@ pub fn smallest(
     const ROUNDS: u64 = 12;
     for round in 0..ROUNDS {
         watch.begin_try(round as u32 + 1, ROUNDS as u32);
-        watch.begin("looking for the smallest board");
+        watch.begin(word!("looking for the smallest board"));
         let aspects: &[f64] = if options.form == Form::Round { &ASPECTS[..1] } else { &ASPECTS };
         let one = |(i, &aspect): (usize, &f64)| {
             let seed = options.seed.wrapping_add(round * 16 + i as u64);
@@ -391,11 +392,11 @@ pub fn try_out_with(
 fn try_soon(
     board: &Board, roles: Option<&Roles>, layouts: Vec<Proposal>, race: Option<Race>, compute: &Compute, watch: &Watch, prepare: Prepare,
 ) -> Result<Vec<Trial>, EditError> {
-    watch.begin("laying tracks");
+    watch.begin(word!("laying tracks"));
     let one = |proposal: Proposal| {
         let mut placed = board.clone();
         let old = before_new_tracks(&placed, &proposal);
-        placed.edit("Place parts", |e| {
+        placed.edit(word!("Place parts"), |e| {
             e.delete(&old)?;
             proposal.apply(e)
         })?;
@@ -431,7 +432,7 @@ fn printed(before: &Board, placed: &Board, roles: &Roles) -> Result<f64, EditErr
     let mut board = placed.clone();
     let words = crate::signs::signs(&board, roles);
     let mut lost = 0;
-    board.edit("Print words", |e| {
+    board.edit(word!("Print words"), |e| {
         lost = crate::signs::print(e, roles, &words)?.lost;
         Ok(())
     })?;

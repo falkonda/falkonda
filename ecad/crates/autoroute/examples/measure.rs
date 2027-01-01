@@ -103,7 +103,7 @@ fn main() {
             wishes.before = tracks;
         }
         let (mut plans, notes) = wishes.plans(&board, &rules);
-        wrong.iter().chain(&notes).for_each(|n| eprintln!("{n}"));
+        wrong.iter().chain(&notes).for_each(|n| eprintln!("{}", n.english()));
         let plan = Arc::new(plans.pop().unwrap());
         let mut task = Task::planned(&board, &rules, &places, plan.clone());
         if std::env::var("PAIRS").is_ok_and(|p| p == "0") {

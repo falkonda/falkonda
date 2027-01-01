@@ -1,6 +1,7 @@
 //! Circuits that are finished in themselves, such as one that was laid out like another or came with its layout from
 //! another project. All of its parts and tracks go to their place as one piece.
 
+use ecad_say::word;
 use crate::Options;
 use crate::cover::cover;
 use crate::edge::{EdgeWish, far_side};
@@ -73,7 +74,7 @@ pub(crate) fn pieces(board: &Board, roles: &Roles, options: &Options, gap: Nm) -
     }
     let gone: Vec<NodeId> = out.iter().flat_map(|p| p.copper.iter().copied()).collect();
     let mut bare = board.clone();
-    bare.edit("Take up", |e| e.delete(&gone)).ok()?;
+    bare.edit(word!("Take up"), |e| e.delete(&gone)).ok()?;
     Some((out, bare))
 }
 

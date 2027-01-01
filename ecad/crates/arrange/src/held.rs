@@ -4,6 +4,7 @@
 //! as the short way from a pad to a via, is of no use without it: it goes if the part moves, and the
 //! router lays another. The rest stays, and parts keep off it.
 
+use ecad_say::word;
 use crate::Proposal;
 use ecad_board::{Board, Layer, NetId, Via, Zone};
 use ecad_geom::{Nm, Pt, Rect};
@@ -217,7 +218,7 @@ fn under_pads(
         return None;
     }
     let mut placed = board.clone();
-    placed.edit("Place parts", |e| proposal.apply(e)).ok()?;
+    placed.edit(word!("Place parts"), |e| proposal.apply(e)).ok()?;
     let rules = ecad_rules::Rules::load(&placed, &ecad_shape::Places::new(&placed));
     let gap = |net: NetId| rules.net_class(net).get(ecad_rules::Size::Clearance).unwrap_or(200_000).max(rules.settings.setup.clearance);
     let outlines = Outlines::without_rules(&placed, MAX_ERROR);

@@ -126,7 +126,7 @@ fn without(board: &Board, old: &[NodeId]) -> String {
 fn tell_misplaced(placed: &Board, f: &Proposal) {
     let moved = |b: &ecad_arrange::wish::Broken| f.moves.iter().any(|m| m.node == b.node);
     let all: Vec<_> = ecad_arrange::wish::misplaced(placed).into_iter().filter(moved).collect();
-    all.iter().for_each(|b| println!("  {}", b.text));
+    all.iter().for_each(|b| println!("  {}", b.text.english()));
     if !all.is_empty() {
         println!("  If there was no room: make the board larger, name another place or take a smaller part. Then place again.");
     }
@@ -165,10 +165,10 @@ fn tell(f: &Proposal, why: bool) {
         for m in &moves {
             let alike: Vec<String> = moves.iter().filter(|o| o.reason == m.reason).map(|o| o.reference.clone()).collect();
             if alike.len() < 4 {
-                println!("  {} goes {}", m.reference, m.reason);
-            } else if !said.contains(&m.reason.as_str()) {
-                println!("  {} go {}", ecad_repeat::listed(&alike).english(), m.reason);
-                said.push(&m.reason);
+                println!("  {} goes {}", m.reference, m.reason.english());
+            } else if !said.contains(&m.reason.english()) {
+                println!("  {} go {}", ecad_repeat::listed(&alike).english(), m.reason.english());
+                said.push(m.reason.english());
             }
         }
     }

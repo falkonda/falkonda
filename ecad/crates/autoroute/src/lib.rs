@@ -62,6 +62,7 @@ pub mod widen;
 pub mod wishes;
 pub mod world;
 
+use ecad_say::{Said, word};
 use ecad_board::{Board, Edit, EditError, Layer, NetId, ViaKind};
 use ecad_compute::{Compute, Watch};
 use ecad_geom::{Nm, Pt, Vec2, format_mm};
@@ -87,7 +88,7 @@ pub struct Outcome {
     /// How many connections there were to make.
     pub wanted: u32,
     /// What a person should know about the wishes, such as names that do not exist.
-    pub notes: Vec<String>,
+    pub notes: Vec<Said>,
     /// Whether [`route_soon`] stopped looking for ways that may be there.
     pub is_cut_short: bool,
     /// How many of the vias join the ground areas of several layers. They are the last ones.
@@ -608,7 +609,7 @@ pub struct NewVia {
 pub fn strip(board: &mut Board) -> Result<Before, EditError> {
     let nodes = loose_copper(board);
     let before = Before::of(board, &nodes.iter().copied().collect());
-    board.edit("Remove tracks", |e| e.delete(&nodes))?;
+    board.edit(word!("Remove tracks"), |e| e.delete(&nodes))?;
     Ok(before)
 }
 
@@ -629,7 +630,7 @@ pub(crate) const KNOWS_FILLED: u32 = 20250228;
 impl Copper {
     pub fn add_to(&self, board: &mut Board) -> Result<(), EditError> {
         let names = board.nets.clone();
-        board.edit("Route", |e| self.store(e, &names))
+        board.edit(word!("Route"), |e| self.store(e, &names))
     }
 
     /// Adds the copper as a part of a larger change. `names` are the nets of the board that was

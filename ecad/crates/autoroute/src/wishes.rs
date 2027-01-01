@@ -24,6 +24,7 @@
 //! `ROUTE_OLD_SIZES` is no wish: there `ecad_finish` writes the widths and vias that the rules had before
 //! somebody changed them.
 
+use ecad_say::{Said, say};
 use crate::short::Allowed;
 use crate::task::{MOST_WISHED, Task, ViaSize, Wide};
 use ecad_board::{Board, Layer, NetId};
@@ -144,7 +145,7 @@ impl ShortVias {
 
     /// Where they may be. `None` means everywhere, and an empty list nowhere. Also says which parts there
     /// are none of.
-    pub fn places(&self, board: &Board) -> (Option<Vec<Rect>>, Vec<String>) {
+    pub fn places(&self, board: &Board) -> (Option<Vec<Rect>>, Vec<Said>) {
         if self.never || self.most == Some(0) {
             return (Some(Vec::new()), Vec::new());
         }
@@ -164,7 +165,7 @@ impl ShortVias {
                 Rect::of(f.pads.iter().flat_map(around)).grown(NEAR_PART)
             }));
             if out.len() == before {
-                missing.push(format!("No part is called {name}"));
+                missing.push(say!("No part is called {name}"));
             }
         }
         (Some(out), missing)
@@ -270,21 +271,21 @@ fn settings_of(board: &Board) -> Option<serde_json::Value> {
 
 impl Wishes {
     /// Those that a board's project holds, and what is wrong with them.
-    pub fn of(board: &Board) -> (Wishes, Vec<String>) {
+    pub fn of(board: &Board) -> (Wishes, Vec<Said>) {
         let settings = settings_of(board);
         let texts = VARIABLES.map(|v| settings.as_ref().and_then(|s| Some(s["text_variables"][v].as_str()?.to_owned())));
         Wishes::read(&texts.each_ref().map(|t| t.as_deref().unwrap_or("")))
     }
 
     /// Reads the texts of [`VARIABLES`], where an empty one is no wish. Also says what is wrong.
-    pub fn read(texts: &[&str; 14]) -> (Wishes, Vec<String>) {
+    pub fn read(texts: &[&str; 14]) -> (Wishes, Vec<Said>) {
         let mut wrong = Vec::new();
         let [first, skip, layers, no_vias, ways, via_price, in_pads, through, widths, ground_vias, apart, lengths, short_vias, supply_areas] = *texts;
         let mut out = Wishes { first: list(first), skip: list(skip), no_vias: list(no_vias), apart: list(apart), ..Wishes::default() };
         for part in layers.split(';').map(str::trim).filter(|p| !p.is_empty()) {
             // Names of nets may have colons in them, those of layers do not.
             let Some((name, on)) = part.rsplit_once(':').filter(|p| !p.0.trim().is_empty() && !p.1.trim().is_empty()) else {
-                wrong.push(format!("{}: {part} should be like NET: In1.Cu In2.Cu", VARIABLES[2]));
+                wrong.push(say!("{}: {part} should be like NET: In1.Cu In2.Cu", VARIABLES[2]));
                 continue;
             };
             let on = on.split([',', ' ']).filter(|l| !l.is_empty()).map(str::to_owned).collect();
@@ -298,20 +299,20 @@ impl Wishes {
             };
             match part.rsplit_once(' ').and_then(|(l, w)| Some((l.trim().to_owned(), way(w)?))) {
                 Some(found) => out.ways.push(found),
-                None => wrong.push(format!("{}: {part} should be like F.Cu across", VARIABLES[4])),
+                None => wrong.push(say!("{}: {part} should be like F.Cu across", VARIABLES[4])),
             }
         }
         for part in widths.split(';').map(str::trim).filter(|p| !p.is_empty()) {
             let width = |w: &str| w.trim().trim_end_matches("mm").trim().parse::<f64>().ok().filter(|w| *w > 0.0 && *w <= 1000.0);
             match part.rsplit_once(':').and_then(|(name, w)| Some((name.trim().to_owned(), width(w)?))).filter(|p| !p.0.is_empty()) {
                 Some(found) => out.widths.push(found),
-                None => wrong.push(format!("{}: {part} should be like NET: 1.5 mm", VARIABLES[8])),
+                None => wrong.push(say!("{}: {part} should be like NET: 1.5 mm", VARIABLES[8])),
             }
         }
         let mut length = |text: &str, variable: usize| {
             let number = text.trim().trim_end_matches("mm").trim().parse::<f64>().ok().filter(|n| (0.0..=1000.0).contains(n));
             if number.is_none() && !text.trim().is_empty() {
-                wrong.push(format!("{}: {text} should be a length in millimetres", VARIABLES[variable]));
+                wrong.push(say!("{}: {text} should be a length in millimetres", VARIABLES[variable]));
             }
             number
         };
@@ -322,7 +323,7 @@ impl Wishes {
             "no" | "0" | "false" | "off" => Some(false),
             "" => None,
             _ => {
-                wrong.push(format!("{}: {text} should be yes or no", VARIABLES[variable]));
+                wrong.push(say!("{}: {text} should be yes or no", VARIABLES[variable]));
                 None
             }
         };
@@ -332,7 +333,7 @@ impl Wishes {
         out.no_supply_areas = is_yes(supply_areas, 13) == Some(false);
         let (short, bad) = ShortVias::read(short_vias);
         out.short_vias = short;
-        wrong.extend(bad.into_iter().map(|b| format!("{}: {b} should be like no, most 2, at U1 U3 or in 10 20 40 50", VARIABLES[12])));
+        wrong.extend(bad.into_iter().map(|b| say!("{}: {b} should be like no, most 2, at U1 U3 or in 10 20 40 50", VARIABLES[12])));
         (out, wrong)
     }
 
@@ -371,7 +372,7 @@ impl Wishes {
 
     /// Looks all names up. Gives a plan for each stage, the last one with all that is to be routed, and
     /// says what does not exist.
-    pub fn plans(&self, board: &Board, rules: &Rules) -> (Vec<Plan>, Vec<String>) {
+    pub fn plans(&self, board: &Board, rules: &Rules) -> (Vec<Plan>, Vec<Said>) {
         let mut notes = Vec::new();
         let mut find = |name: &str| -> HashSet<u32> {
             let fits = |net: u32| means(name, board, rules, NetId(net));
@@ -379,7 +380,7 @@ impl Wishes {
             let others: Vec<u32> = found.iter().filter_map(|&n| Some(rules.coupled_net(NetId(n))?.0)).collect();
             found.extend(others);
             if found.is_empty() {
-                notes.push(format!("No net and no net class is called {name}"));
+                notes.push(say!("No net and no net class is called {name}"));
             }
             found
         };
@@ -427,7 +428,7 @@ impl Wishes {
             };
             let found = copper.iter().position(is_it);
             if found.is_none() {
-                notes.push(format!("No copper layer is called {name}"));
+                notes.push(say!("No copper layer is called {name}"));
             }
             found
         };
@@ -448,7 +449,7 @@ impl Wishes {
             for name in &self.parts {
                 let parts: Vec<_> = board.footprints.iter().filter(|f| matches_ignoring_case(name, f.reference())).collect();
                 if parts.is_empty() {
-                    notes.push(format!("No part is called {name}"));
+                    notes.push(say!("No part is called {name}"));
                 }
                 found.extend(parts.iter().flat_map(|f| f.pads.iter().map(|p| p.node)));
             }
@@ -621,23 +622,17 @@ impl Sum {
     }
 
     /// Says what is worse here than in another one.
-    pub fn costs(&self, without: &Sum) -> String {
+    pub fn costs(&self, without: &Sum) -> Said {
         let mut out = Vec::new();
         if self.open > without.open {
-            out.push(match self.open - without.open {
-                1 => "one more connection stays open".to_owned(),
-                n => format!("{n} more connections stay open"),
-            });
+            out.push(say!("one more connection stays open|{n} more connections stay open", n = self.open - without.open));
         }
         if self.length > 1.01 * without.length {
-            out.push(format!("tracks are {:.0} mm longer in all", self.length - without.length));
+            out.push(say!("tracks are {:.0} mm longer in all", self.length - without.length));
         }
         if self.vias > without.vias {
-            out.push(match self.vias - without.vias {
-                1 => "there is one more via".to_owned(),
-                n => format!("there are {n} more vias"),
-            });
+            out.push(say!("there is one more via|there are {n} more vias", n = self.vias - without.vias));
         }
-        if out.is_empty() { "The wishes cost nothing".to_owned() } else { format!("The wishes cost something: {}", out.join(", ")) }
+        if out.is_empty() { say!("The wishes cost nothing") } else { say!("The wishes cost something: {}", Said::join(out, ", ")) }
     }
 }

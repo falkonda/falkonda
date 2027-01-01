@@ -89,17 +89,17 @@ pub fn run(words: &[&str]) -> Outcome {
                 }
                 _ => ready_block(ask)?,
             };
-            println!("{}", block.summary);
+            println!("{}", block.summary.english());
             let notes = match tries {
                 true => block.notes.clone(),
                 false => ready::add(&mut design, 0, &block, None)?.1,
             };
             for n in &notes {
                 let part = format!("{} {}", n.reference, n.value);
-                println!("  {:<22} {}: {}", part.trim(), n.role, n.why);
+                println!("  {:<22} {}: {}", part.trim(), n.role, n.why.english());
             }
             println!("to check:");
-            block.check.iter().for_each(|c| println!("  {c}"));
+            block.check.iter().for_each(|c| println!("  {}", c.english()));
         }
         _ => return Err("make NAME PART..., again NAME, keep NAME or put NAME or ready usb-c|supply?".into()),
     }
@@ -168,8 +168,8 @@ fn supplies(options: &[&str]) -> Result<Vec<Offer>, String> {
         ask.ambient = air.0;
     }
     match chip {
-        Some(chip) => ready::offer_with(ask, chip).map(|o| vec![o]),
-        None => ready::offers(ask, wish.unwrap_or(said_wish)),
+        Some(chip) => ready::offer_with(ask, chip).map(|o| vec![o]).map_err(String::from),
+        None => ready::offers(ask, wish.unwrap_or(said_wish)).map_err(String::from),
     }
 }
 
@@ -181,7 +181,7 @@ fn side_by_side(all: &[Offer]) {
     line("", &all.iter().map(|o| o.chip.to_owned()).collect::<Vec<_>>());
     line("The one that is", &all.iter().map(|o| o.best.join(", ")).collect::<Vec<_>>());
     for (name, cells) in ready::table(all) {
-        line(name, &cells);
+        line(name, &cells.into_iter().map(String::from).collect::<Vec<_>>());
     }
     println!();
 }

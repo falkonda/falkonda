@@ -1,5 +1,6 @@
 //! Turns chosen parts into a block.
 
+use ecad_say::word;
 use crate::cut::{Cutter, End, Plan, STEP, Sign, Tip};
 use crate::draw::{Layout, Port, label, label_box};
 use crate::{Refusal, file_name};
@@ -81,7 +82,7 @@ pub fn make(
 ) -> Result<Made, Refusal> {
     let title = title.trim();
     if title.is_empty() {
-        return Err(Refusal::No("the block needs a name"));
+        return Err(Refusal::No(word!("the block needs a name")));
     }
     let parent = design.sheets[sheet].page;
     let page = design.page(sheet);
@@ -91,10 +92,10 @@ pub fn make(
         .clone()
         .any(|p| !design.is_virtual(p) && chosen.contains(&design.symbol(&design.parts[p]).node));
     if !has_part && !page.sheets.iter().any(|s| chosen.contains(&s.node)) {
-        return Err(Refusal::No("no part is chosen"));
+        return Err(Refusal::No(word!("no part is chosen")));
     }
     if page.sheets.iter().any(|s| s.name.eq_ignore_ascii_case(title)) {
-        return Err(Refusal::No("this page already has a block with that name"));
+        return Err(Refusal::No(word!("this page already has a block with that name")));
     }
     let file = file_name(title);
     let path = design.pages[parent].0.parent().unwrap_or(Path::new("")).join(&file);
@@ -121,7 +122,7 @@ pub fn make(
         uuid: &uuid,
     };
     let mut why = None;
-    let made = design.edit_all("Make a block", |all| work.carry_out(all, new, &mut why));
+    let made = design.edit_all(word!("Make a block"), |all| work.carry_out(all, new, &mut why));
     made.map_err(|e| why.unwrap_or(Refusal::Edit(e)))
 }
 
@@ -262,7 +263,7 @@ impl Work<'_> {
         }
 
         let Some(child) = all.add_page(self.path, new) else {
-            return Err(stop("there already is a file with this name"));
+            return Err(stop(word!("there already is a file with this name")));
         };
         let mut e = all.page(parent);
         let gone: Vec<NodeId> = plan.moved.iter().chain(&plan.gone).copied().collect();
@@ -292,7 +293,7 @@ impl Work<'_> {
         let sheet = find(design, &sheet_path).ok_or(EditError::Stopped)?;
         let names = (self.title, self.file);
         let layout = Layout::find(design, sheet, plan.area, names, &ports).ok_or_else(|| {
-            stop("there is no room for the block on this page; a larger paper would help")
+            stop(word!("there is no room for the block on this page; a larger paper would help"))
         })?;
         let uuid = self.uuid;
         let mut numbers: HashSet<String> = design.sheets.iter().map(|s| s.number.clone()).collect();
@@ -335,13 +336,13 @@ impl Work<'_> {
         let design = all.refresh();
         let nets = Nets::new(design);
         if joined(design, &nets, uuid) != self.old.joined {
-            return Err(stop("this would change what is connected"));
+            return Err(stop(word!("this would change what is connected")));
         }
         let same = design.parts.iter().enumerate().filter(|(i, _)| !design.is_virtual(*i)).all(
             |(_, p)| self.old.names.get(&key(design, p, uuid)).is_some_and(|n| n.0 == p.reference),
         );
         if !same {
-            return Err(stop("this would change the numbers of parts"));
+            return Err(stop(word!("this would change the numbers of parts")));
         }
         let inside: Vec<usize> = (0..design.sheets.len())
             .filter(|s| design.sheets[*s].path.contains(&format!("/{uuid}")))

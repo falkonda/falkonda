@@ -93,7 +93,7 @@ pub fn edit(words: &[&str]) -> Outcome {
         libraries.symbol(name)?.doc.write(Style::Normal)
     };
     let mut draft = SymbolDraft::read(&text, None)?;
-    let node = |s: &SymbolDraft, n: &str| s.numbered(n).map(|p| p.node).ok_or(Wrong(format!("there is no pin {n}")));
+    let node = |s: &SymbolDraft, n: &str| s.numbered(n).map(|p| p.node).ok_or(Wrong(format!("there is no pin {n}").into()));
     let is_new = todo.iter().any(|t| matches!(t, Todo::Rename(_)));
     for one in &todo {
         match one {
@@ -114,7 +114,7 @@ pub fn edit(words: &[&str]) -> Outcome {
     }
     let mistakes = draft.mistakes();
     for m in &mistakes {
-        println!("{}: {}", if m.is_bad { "wrong" } else { "look at" }, m.text);
+        println!("{}: {}", if m.is_bad { "wrong" } else { "look at" }, m.text.english());
     }
     if !todo.is_empty() && !tries {
         let mut found = Found::default();

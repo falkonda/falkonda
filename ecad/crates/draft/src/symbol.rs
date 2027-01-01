@@ -2,6 +2,7 @@
 //!
 //! Places are as on a page: down is positive. Files of symbols have it the other way round.
 
+use ecad_say::{Said, say, word};
 use crate::history::{is_on, length, number, point, set_number, set_point, set_text, switch, text_of};
 use crate::{Draft, Mistake, Wrong, wrong};
 use ecad_geom::{Pt, format_mm, parse_mm, pt};
@@ -177,7 +178,7 @@ pub(crate) fn kind_in_file(kind: &str) -> Result<String, Wrong> {
         Some(kind) => Ok(kind.in_file().to_owned()),
         None => {
             let all: Vec<&str> = Kind::ALL.iter().map(|k| k.in_file()).chain(OTHERS).collect();
-            wrong(format!("{kind} is no kind of pin. There are {}", all.join(", ")))
+            wrong(say!("{kind} is no kind of pin. There are {}", all.join(", ")))
         }
     }
 }
@@ -271,15 +272,15 @@ fn write_points(doc: &mut Doc, mark: &Mark, to: &[Pt]) {
 impl SymbolDraft {
     /// Takes the only symbol of a library file, or the one with this name.
     pub fn read(text: &str, name: Option<&str>) -> Result<SymbolDraft, Wrong> {
-        let doc = Doc::parse(text).map_err(|e| Wrong(e.to_string()))?;
+        let doc = Doc::parse(text).map_err(|e| Wrong(e.to_string().into()))?;
         let all: Vec<NodeId> = doc.find_all(doc.root(), "symbol").collect();
         let is_it = |s: &&NodeId| {
             let own = doc.arg(**s, 0).map(|a| doc.text(a));
             name.is_none_or(|n| own.is_some_and(|o| o == n))
         };
-        let Some(&symbol) = all.iter().find(is_it) else { return wrong("There is no symbol in this file") };
+        let Some(&symbol) = all.iter().find(is_it) else { return wrong(say!("There is no symbol in this file")) };
         if doc.find(symbol, "extends").is_some() {
-            return wrong("This symbol only refers to another one. Copy it into your parts first");
+            return wrong(say!("This symbol only refers to another one. Copy it into your parts first"));
         }
         Ok(SymbolDraft { draft: Draft::new(doc), symbol })
     }
@@ -319,12 +320,12 @@ impl SymbolDraft {
 
     pub fn show(&mut self, what: Words, on: bool) -> Result<(), Wrong> {
         let symbol = self.symbol;
-        self.draft.step("Show or hide words", |doc| {
+        self.draft.step(word!("Show or hide words"), |doc| {
             let node = match doc.find(symbol, what.in_file()) {
                 Some(node) => node,
                 None => {
                     let text = format!("({})", what.in_file());
-                    let new = doc.new_from_text(&text).map_err(|e| Wrong(e.to_string()))?;
+                    let new = doc.new_from_text(&text).map_err(|e| Wrong(e.to_string().into()))?;
                     match doc.arg(symbol, 0) {
                         Some(name) => doc.insert_after(name, new),
                         None => doc.append(symbol, new),
@@ -384,7 +385,7 @@ impl SymbolDraft {
 
     pub fn set_text(&mut self, name: &str, value: &str) -> Result<(), Wrong> {
         let symbol = self.symbol;
-        self.draft.step("Change a text", |doc| {
+        self.draft.step(word!("Change a text"), |doc| {
             let all: Vec<NodeId> = doc.find_all(symbol, "property").collect();
             let is_it = |p: &&NodeId| doc.arg(**p, 0).is_some_and(|a| doc.text(a) == name);
             if let Some(old) = all.iter().find(is_it).and_then(|p| doc.arg(*p, 1)) {
@@ -392,7 +393,7 @@ impl SymbolDraft {
                 return Ok(());
             }
             let text = "(property \"\" \"\" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))";
-            let new = doc.new_from_text(text).map_err(|e| Wrong(e.to_string()))?;
+            let new = doc.new_from_text(text).map_err(|e| Wrong(e.to_string().into()))?;
             for (i, word) in [name, value].into_iter().enumerate() {
                 if let Some(a) = doc.arg(new, i) {
                     doc.set_str(a, word);
@@ -410,12 +411,12 @@ impl SymbolDraft {
     pub fn rename(&mut self, name: &str) -> Result<(), Wrong> {
         let (name, old) = (name.trim(), self.title());
         if name.is_empty() {
-            return wrong("The part needs a name");
+            return wrong(say!("The part needs a name"));
         }
         let (symbol, pieces) = (self.symbol, self.pieces());
         // As files write it, where the same signs separate libraries.
         let own = name.replace('/', "{slash}").replace(':', "{colon}");
-        self.together("Rename", |s| s.rename_all(name, &old, symbol, &pieces, &own))
+        self.together(word!("Rename"), |s| s.rename_all(name, &old, symbol, &pieces, &own))
     }
 
     fn rename_all(
@@ -426,7 +427,7 @@ impl SymbolDraft {
         pieces: &[(NodeId, (u32, u32))],
         own: &str,
     ) -> Result<(), Wrong> {
-        self.draft.step("Rename", |doc| {
+        self.draft.step(word!("Rename"), |doc| {
             let mut set = |node: NodeId, text: &str| {
                 if let Some(a) = doc.arg(node, 0) {
                     doc.set_str(a, text);
@@ -444,16 +445,16 @@ impl SymbolDraft {
 
     /// Changes several pins in the same way.
     pub fn change(&mut self, pins: &[NodeId], change: &PinChange) -> Result<(), Wrong> {
-        self.together("Change a pin", |s| s.change_all(pins, change))
+        self.together(word!("Change a pin"), |s| s.change_all(pins, change))
     }
 
     fn change_all(&mut self, pins: &[NodeId], change: &PinChange) -> Result<(), Wrong> {
         if pins.len() > 1 && change.number.is_some() {
-            return wrong("Each pin has its own number");
+            return wrong(say!("Each pin has its own number"));
         }
         if let Some(number) = &change.number {
             if number.trim().is_empty() {
-                return wrong("A pin needs a number");
+                return wrong(say!("A pin needs a number"));
             }
             let own = self.pins();
             let me = own.iter().find(|p| pins.contains(&p.node));
@@ -461,17 +462,17 @@ impl SymbolDraft {
             // In the other way to draw it, the same pin is there again.
             let is_twin = |p: &SymbolPin| me.is_some_and(|m| m.body != p.body && m.body * p.body != 0);
             if let Some(other) = own.iter().find(same).filter(|p| !is_twin(p)) {
-                return wrong(format!("Pin {number} is there already, as {}", shown(&other.name)));
+                return wrong(say!("Pin {number} is there already, as {}", shown(&other.name)));
             }
         }
         let kind = change.kind.as_deref().map(kind_in_file).transpose()?;
         if let Some(look) = change.look.as_ref().filter(|l| !LOOKS.contains(&&***l)) {
-            return wrong(format!("{look} is no form of a pin. There are {}", LOOKS.join(", ")));
+            return wrong(say!("{look} is no form of a pin. There are {}", LOOKS.join(", ")));
         }
         if change.length.is_some_and(|l| l < 0) {
-            return wrong("A pin can't be shorter than nothing");
+            return wrong(say!("A pin can't be shorter than nothing"));
         }
-        self.draft.step("Change a pin", |doc| {
+        self.draft.step(word!("Change a pin"), |doc| {
             for &pin in pins {
                 for (i, word) in [&kind, &change.look].into_iter().enumerate() {
                     if let (Some(word), Some(old)) = (word, doc.arg(pin, i)) {
@@ -571,7 +572,7 @@ impl SymbolDraft {
             let i = usize::from(points[1].y >= points[0].y);
             points[i].y += by.y;
         }
-        self.draft.step("Grow", |doc| {
+        self.draft.step(word!("Grow"), |doc| {
             write_points(doc, body, &points);
             for p in &pins {
                 if let Some(at) = doc.find(p.node, "at") {
@@ -584,8 +585,8 @@ impl SymbolDraft {
 
     fn to_side(&mut self, pin: &SymbolPin, side: Side) -> Result<(), Wrong> {
         let (at, grown) = self.free(pin.unit.max(1), side, pin.length, Some(pin.node));
-        self.draft.step("Move a pin", |doc| {
-            let Some(list) = doc.find(pin.node, "at") else { return wrong("This pin has no place") };
+        self.draft.step(word!("Move a pin"), |doc| {
+            let Some(list) = doc.find(pin.node, "at") else { return wrong(say!("This pin has no place")) };
             set_point(doc, list, flip(at));
             set_number(doc, pin.node, "at", 2, angle_of(side));
             Ok(())
@@ -613,7 +614,7 @@ impl SymbolDraft {
         let body = bodies.iter().filter(|(_, u)| u.0 == unit).map(|(_, u)| u.1).min().unwrap_or(1);
         let (piece, own, symbol) = (self.piece(unit, body), self.name(), self.symbol);
         self.draft.step(name, |doc| {
-            let failed = |e: ecad_sexpr::Error| Wrong(e.to_string());
+            let failed = |e: ecad_sexpr::Error| Wrong(e.to_string().into());
             let new = doc.new_from_text(text).map_err(failed)?;
             let piece = match piece {
                 Some(p) => p,
@@ -634,14 +635,14 @@ impl SymbolDraft {
     /// Adds a pin at the next free place of a side, or where it is said. Kind and side follow from the
     /// name unless they are given.
     pub fn add_pin(&mut self, unit: u32, change: &PinChange) -> Result<NodeId, Wrong> {
-        self.together("Add a pin", |s| s.new_pin(unit, change))
+        self.together(word!("Add a pin"), |s| s.new_pin(unit, change))
     }
 
     fn new_pin(&mut self, unit: u32, change: &PinChange) -> Result<NodeId, Wrong> {
         let number = change.number.clone().unwrap_or_else(|| self.next_number());
         let usual = Pin::new(&number, change.name.as_deref().unwrap_or_default());
         if self.numbered(&number).is_some() {
-            return wrong(format!("Pin {number} is there already"));
+            return wrong(say!("Pin {number} is there already"));
         }
         let kind = match &change.kind {
             Some(kind) => kind_in_file(kind)?,
@@ -664,7 +665,7 @@ impl SymbolDraft {
             angle_of(side),
             format_mm(long)
         );
-        let node = self.put("Add a pin", unit, &text)?;
+        let node = self.put(word!("Add a pin"), unit, &text)?;
         let own = PinChange {
             number: Some(number),
             name: Some(usual.name),
@@ -679,14 +680,14 @@ impl SymbolDraft {
     }
 
     pub fn add_shape(&mut self, unit: u32, shape: &NewShape) -> Result<NodeId, Wrong> {
-        self.together("Draw", |s| s.new_shape(unit, shape))
+        self.together(word!("Draw"), |s| s.new_shape(unit, shape))
     }
 
     fn new_shape(&mut self, unit: u32, shape: &NewShape) -> Result<NodeId, Wrong> {
         let xy = |p: Pt| format!("{} {}", format_mm(p.x), format_mm(p.y.saturating_neg()));
         let line = "(stroke (width 0.254) (type default)) (fill (type none))";
         let text = match shape {
-            NewShape::Rectangle(a, b) if a.x == b.x || a.y == b.y => return wrong("This box has no size"),
+            NewShape::Rectangle(a, b) if a.x == b.x || a.y == b.y => return wrong(say!("This box has no size")),
             NewShape::Rectangle(a, b) => {
                 let is_first = self.body(unit).is_none();
                 // The first one is the body, which is filled like all others.
@@ -697,20 +698,20 @@ impl SymbolDraft {
             NewShape::Circle(m, on) => {
                 let radius = f64::from(on.x - m.x).hypot(f64::from(on.y - m.y)).round() as i32;
                 if radius == 0 {
-                    return wrong("This circle has no size");
+                    return wrong(say!("This circle has no size"));
                 }
                 format!("(circle (center {}) (radius {}) {line})", xy(*m), format_mm(radius))
             }
             NewShape::Arc(a, m, b) => format!("(arc (start {}) (mid {}) (end {}) {line})", xy(*a), xy(*m), xy(*b)),
-            NewShape::Line(all) if all.len() < 2 => return wrong("A line has two ends"),
+            NewShape::Line(all) if all.len() < 2 => return wrong(say!("A line has two ends")),
             NewShape::Line(all) => {
                 let points: String = all.iter().map(|p| format!("(xy {})", xy(*p))).collect();
                 format!("(polyline (pts {points}) {line})")
             }
-            NewShape::Text(_, text) if text.trim().is_empty() => return wrong("There is no text"),
+            NewShape::Text(_, text) if text.trim().is_empty() => return wrong(say!("There is no text")),
             NewShape::Text(at, _) => format!("(text \"\" (at {} 0) (effects (font (size 1.27 1.27))))", xy(*at)),
         };
-        let node = self.put("Draw", unit, &text)?;
+        let node = self.put(word!("Draw"), unit, &text)?;
         if let NewShape::Text(_, text) = shape {
             self.set_words(node, text)?;
         }
@@ -719,8 +720,8 @@ impl SymbolDraft {
 
     /// Other words for a text.
     pub fn set_words(&mut self, node: NodeId, text: &str) -> Result<(), Wrong> {
-        self.draft.step("Change a text", |doc| {
-            let Some(a) = doc.arg(node, 0) else { return wrong("This is no text") };
+        self.draft.step(word!("Change a text"), |doc| {
+            let Some(a) = doc.arg(node, 0) else { return wrong(say!("This is no text")) };
             doc.set_str(a, text);
             Ok(())
         })
@@ -729,12 +730,12 @@ impl SymbolDraft {
     /// Moves one point of a shape.
     pub fn move_point(&mut self, node: NodeId, index: usize, to: Pt) -> Result<(), Wrong> {
         let Some(mark) = self.marks().into_iter().find(|m| m.node == node) else {
-            return wrong("This shape is gone");
+            return wrong(say!("This shape is gone"));
         };
         let mut points = mark.points.clone();
-        let Some(point) = points.get_mut(index) else { return wrong("This shape has no such point") };
+        let Some(point) = points.get_mut(index) else { return wrong(say!("This shape has no such point")) };
         *point = to;
-        self.draft.step("Change a shape", |doc| {
+        self.draft.step(word!("Change a shape"), |doc| {
             write_points(doc, &mark, &points);
             Ok(())
         })
@@ -742,7 +743,7 @@ impl SymbolDraft {
 
     pub fn shift(&mut self, nodes: &[NodeId], by: Pt) -> Result<(), Wrong> {
         let (pins, marks) = (self.pins(), self.marks());
-        self.draft.step("Move", |doc| {
+        self.draft.step(word!("Move"), |doc| {
             for p in pins.iter().filter(|p| nodes.contains(&p.node)) {
                 if let Some(at) = doc.find(p.node, "at") {
                     set_point(doc, at, flip(p.at + by));
@@ -773,7 +774,7 @@ impl SymbolDraft {
             let d = p - middle;
             middle + pt(d.y, d.x.saturating_neg())
         };
-        self.draft.step("Turn", |doc| {
+        self.draft.step(word!("Turn"), |doc| {
             for p in &pins {
                 if let Some(at) = doc.find(p.node, "at") {
                     set_point(doc, at, flip(turn(p.at)));
@@ -793,7 +794,7 @@ impl SymbolDraft {
 
     pub fn remove(&mut self, nodes: &[NodeId]) -> Result<(), Wrong> {
         let pieces = self.pieces();
-        self.draft.step("Delete", |doc| {
+        self.draft.step(word!("Delete"), |doc| {
             for (piece, _) in &pieces {
                 doc.remove_where(*piece, |_, c| nodes.contains(&c));
             }
@@ -803,8 +804,8 @@ impl SymbolDraft {
 
     /// Exchanges the numbers of two pins, as when names were read in the wrong order.
     pub fn swap(&mut self, a: NodeId, b: NodeId) -> Result<(), Wrong> {
-        let (Some(one), Some(other)) = (self.pin(a), self.pin(b)) else { return wrong("Choose two pins") };
-        self.draft.step("Swap two pins", |doc| {
+        let (Some(one), Some(other)) = (self.pin(a), self.pin(b)) else { return wrong(say!("Choose two pins")) };
+        self.draft.step(word!("Swap two pins"), |doc| {
             set_text(doc, a, "number", &other.number);
             set_text(doc, b, "number", &one.number);
             Ok(())
@@ -813,13 +814,13 @@ impl SymbolDraft {
 
     /// Draws box and pins anew, each pin where one expects it. Shapes that were drawn by hand go.
     pub fn arrange(&mut self) -> Result<(), Wrong> {
-        self.together("Arrange", Self::arrange_all)
+        self.together(word!("Arrange"), Self::arrange_all)
     }
 
     fn arrange_all(&mut self) -> Result<(), Wrong> {
         let old = self.pins();
         if old.iter().any(|p| p.body > 1) {
-            return wrong("This symbol can be drawn in two ways. Arrange it by hand");
+            return wrong(say!("This symbol can be drawn in two ways. Arrange it by hand"));
         }
         let doc = self.doc();
         let pin = |p: &SymbolPin| {
@@ -830,11 +831,11 @@ impl SymbolDraft {
             new
         };
         let made = Symbol { name: self.name(), pins: old.iter().map(pin).collect(), ..Symbol::default() };
-        let made = made.make().map_err(|e| Wrong(e.0))?;
-        let new = Doc::parse(made.text).map_err(|e| Wrong(e.to_string()))?;
+        let made = made.make().map_err(|e| Wrong(e.0.into()))?;
+        let new = Doc::parse(made.text).map_err(|e| Wrong(e.to_string().into()))?;
         let (symbol, pieces) = (self.symbol, self.pieces());
-        let from = new.find(new.root(), "symbol").ok_or(Wrong("There is no symbol".to_owned()))?;
-        self.draft.step("Arrange", |doc| {
+        let from = new.find(new.root(), "symbol").ok_or(Wrong(say!("There is no symbol")))?;
+        self.draft.step(word!("Arrange"), |doc| {
             doc.remove_where(symbol, |_, c| pieces.iter().any(|(s, _)| *s == c));
             for piece in new.find_all(from, "symbol") {
                 let piece = doc.import(&new, piece);
@@ -863,21 +864,21 @@ impl SymbolDraft {
         let mut out = Vec::new();
         let pins = self.pins();
         if pins.is_empty() {
-            out.push(Mistake { text: "There are no pins yet".to_owned(), at: Vec::new(), is_bad: true });
+            out.push(Mistake { text: say!("There are no pins yet"), at: Vec::new(), is_bad: true });
         }
-        let mut add = |text: String, at: Vec<NodeId>, is_bad| out.push(Mistake { text, at, is_bad });
+        let mut add = |text: Said, at: Vec<NodeId>, is_bad| out.push(Mistake { text, at, is_bad });
         let is_same_drawing = |a: &SymbolPin, b: &SymbolPin| a.body == b.body || a.body * b.body == 0;
         for (i, a) in pins.iter().enumerate() {
             // A pin that several units share is drawn in each of them.
             let is_shared = |b: &SymbolPin| a.unit != b.unit && a.name == b.name;
             let is_twice = |b: &&SymbolPin| b.number == a.number && is_same_drawing(a, b) && !is_shared(b);
             if a.number.trim().is_empty() {
-                add(format!("The pin {} has no number", shown(&a.name)), vec![a.node], true);
+                add(say!("The pin {} has no number", shown(&a.name)), vec![a.node], true);
             } else if let Some(b) = pins[..i].iter().find(is_twice) {
-                add(format!("Two pins have the number {}", a.number), vec![b.node, a.node], true);
+                add(say!("Two pins have the number {}", a.number), vec![b.node, a.node], true);
             }
             if a.at.x % GRID != 0 || a.at.y % GRID != 0 {
-                add(format!("Wires can't meet pin {}: it is off the grid", a.number), vec![a.node], true);
+                add(say!("Wires can't meet pin {}: it is off the grid", a.number), vec![a.node], true);
             }
             let is_joined = |b: &&SymbolPin| {
                 let is_together = b.unit == a.unit || b.unit * a.unit == 0;
@@ -886,11 +887,11 @@ impl SymbolDraft {
             if a.kind != "no_connect"
                 && let Some(b) = pins[..i].iter().find(is_joined).filter(|b| b.kind != "no_connect")
             {
-                let text = format!("The pins {} and {} lie on each other, so a wire joins them", b.number, a.number);
+                let text = say!("The pins {} and {} lie on each other, so a wire joins them", b.number, a.number);
                 add(text, vec![b.node, a.node], true);
             }
             if a.kind == "unspecified" {
-                add(format!("Nobody said what kind of pin {} is", a.number), vec![a.node], false);
+                add(say!("Nobody said what kind of pin {} is", a.number), vec![a.node], false);
             }
         }
         out.sort_by_key(|m| !m.is_bad);
@@ -899,6 +900,6 @@ impl SymbolDraft {
 }
 
 /// A name for people. Some pins have none.
-pub(crate) fn shown(name: &str) -> &str {
-    if name.is_empty() { "without a name" } else { name }
+pub(crate) fn shown(name: &str) -> Said {
+    if name.is_empty() { say!("without a name") } else { Said::name(name.to_owned()) }
 }
