@@ -775,6 +775,9 @@ pub fn make(board: &Board, rules: &Rules, plan: &Arc<Plan>, watch: &Watch, steps
     const NEAR: [f64; 4] = [0.5e6, 1.5e6, 5e6, f64::INFINITY];
     /// So many times it looks for what makes the board dearer.
     const CHEAPER: usize = 2;
+    /// With more nets than this, no more than this part of them is routed anew: that would take many minutes, and seldom comes out as good.
+    const MANY: usize = 1_000;
+    const ANEW: f64 = 0.2;
     /// So many times copies make room for nets that have no way at all.
     const LOOKS: usize = 8;
     let roles = Roles::of(board);
@@ -814,6 +817,15 @@ pub fn make(board: &Board, rules: &Rules, plan: &Arc<Plan>, watch: &Watch, steps
         say(format!("{} groups are alike, {gone} pieces are in the way", kept.len()));
         let own = Race::new((steps / PART).max(LEAST).min(most - used)).part(&watch.quiet_part());
         let rest = rest(board, rules, &task, plan, &state, out);
+        // So that nobody waits for minutes for what comes to nothing.
+        let (anew, of_all) = (lost(&out.copper, &state.copper().0), nets_of(&out.copper).len());
+        say(format!("{anew} of {of_all} nets lost tracks"));
+        if of_all > MANY && anew as f64 > ANEW * of_all as f64 {
+            say("it stays as it was".into());
+            told.iter_mut().flat_map(|t| &mut t.1.copies).for_each(|c| c.why = vec![format!("{anew} of the {of_all} nets on this board would have to be routed anew")]);
+            compare(board, &out.copper, &kept, &mut told);
+            return told.into_iter().map(|t| t.1).collect();
+        }
         // What was open before is not their fault.
         let is_new = |o: &&Open| !out.open.iter().any(|b| b.net == o.net);
         // Who has no way at all between the copies is known at once. To route the others for that would be in vain.
@@ -829,6 +841,7 @@ pub fn make(board: &Board, rules: &Rules, plan: &Arc<Plan>, watch: &Watch, steps
             compare(board, &out.copper, &kept, &mut told);
             return told.into_iter().map(|t| t.1).collect();
         }
+        say(format!("the rest is routed, after {} steps", used + own.steps()));
         let new = rest.map(|rest| finished(board, rules, &task, plan, &own, rest, &state, out));
         used += own.steps();
         if let Some(new) = &new {
@@ -871,6 +884,17 @@ pub fn make(board: &Board, rules: &Rules, plan: &Arc<Plan>, watch: &Watch, steps
         compare(board, &out.copper, &kept, &mut told);
         return told.into_iter().map(|t| t.1).collect();
     }
+}
+
+fn nets_of(c: &Copper) -> BTreeSet<NetId> {
+    c.tracks.iter().map(|t| t.net).chain(c.vias.iter().map(|v| v.net)).collect()
+}
+
+/// How many nets have less tracks now.
+fn lost(old: &Copper, new: &Copper) -> usize {
+    let key = |t: &NewTrack| (t.net, t.layer, t.a.x, t.a.y, t.b.x, t.b.y);
+    let there: HashSet<_> = new.tracks.iter().map(key).collect();
+    old.tracks.iter().filter(|t| !there.contains(&key(t))).map(|t| t.net).collect::<BTreeSet<NetId>>().len()
 }
 
 /// Where `old` copper was and the `new` has none of the same net close by.
