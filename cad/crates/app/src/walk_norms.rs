@@ -155,7 +155,8 @@ fn all_kinds_are_found() {
     let mut seen = std::collections::BTreeSet::new();
     for f in &FAMILIES {
         assert_eq!(crate::norms::best(f.name).map(|q| q.id), Some(f.id), "{}", f.name);
-        if !f.norm.is_empty() { assert_eq!(crate::norms::best(f.norm).map(|q| q.id), Some(f.id), "{}", f.norm); }
+        // cap screws and flat heads in inches are in the same norm
+        if !f.norm.is_empty() { assert_eq!(crate::norms::best(f.norm).map(|q| q.norm), Some(f.norm), "{}", f.norm); }
         let s = crate::norms::sign(f);
         assert!(include_str!("../assets/icons.txt").lines().any(|l| l.split(' ').next() == Some(s)), "{s}");
         assert!(seen.insert(s), "{s} twice");

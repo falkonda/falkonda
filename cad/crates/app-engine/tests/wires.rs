@@ -66,7 +66,8 @@ fn lofts_are_closed() {
     };
     let round = |x: f64, r: f64| move |s: &mut Paper| { s.circle(Point2::new(x, 0.0), r).unwrap(); };
     let square = |w: f64, l: f64| move |s: &mut Paper| { s.rect(Point2::new(-w, -l), Point2::new(w, l)).unwrap(); };
-    let all: [(&str, Vec<Box<dyn Fn(&mut Paper)>>); 4] = [
+    let all: [(&str, Vec<Box<dyn Fn(&mut Paper)>>); 5] = [
+        ("square to round", vec![Box::new(square(10.0, 10.0)), Box::new(round(0.0, 7.0))]),
         ("bottle", vec![Box::new(round(0.0, 20.0)), Box::new(round(0.0, 24.0)), Box::new(round(0.0, 8.0))]),
         ("bent", vec![Box::new(round(0.0, 10.0)), Box::new(round(15.0, 6.0)), Box::new(round(-5.0, 9.0)), Box::new(round(9.0, 2.0))]),
         ("squares", vec![Box::new(square(10.0, 20.0)), Box::new(square(25.0, 6.0)), Box::new(square(5.0, 5.0))]),
@@ -77,7 +78,33 @@ fn lofts_are_closed() {
             let mut p = Part::new("t");
             let through = l.iter().enumerate().map(|(i, f)| sheet(&mut p, On::Top, 20.0 * i as f64, f)).collect();
             p.add(Does::Loft(Loft { through, ..Default::default() }));
-            drawn(&format!("{name}, {size}"), &p, fine_for(size));
+            let (n, t) = drawn(&format!("{name}, {size}"), &p, fine_for(size));
+            assert!(n < 150_000 && t < 5.0, "{name}: {n} triangles in {t} s");
         }
     }
+}
+
+/// Nothing but one round face, which had 34,000 triangles.
+#[test]
+fn a_ring_has_few_triangles() {
+    let mut p = Part::new("t");
+    p.add(Does::Solid(Solid { shape: Round3::Ring, d: 30.0.into(), d2: 6.0.into(), ..Default::default() }));
+    let (n, _) = drawn("ring", &p, fine_for(50.0));
+    assert!(n < 16_000, "{n}");
+}
+
+/// A real thread on a rod: a groove that winds round, cut off at both ends.
+fn screw(d: f64, h: f64, size: &str) -> Part {
+    let mut p = Part::new("t");
+    let a = p.add(Does::Simple(Simple { shape: Outline::Circle, d: d.into(), h: h.into(), ..Default::default() }));
+    let b = Engine::default().build(&p, &Order::default()).unwrap();
+    let on = *b.bodies[0].faces.iter().find(|f| f.step == a && matches!(f.side, app_doc::Side::Wall(_))).unwrap();
+    p.add(Does::Thread(Thread { on: vec![on], size: size.into(), real: true, ..Default::default() }));
+    p
+}
+#[test]
+fn a_thread_is_drawn_at_once() {
+    let f = fine_for(30.0);
+    let (n, t) = drawn("M10", &screw(10.0, 30.0, "M10"), f);
+    assert!(n < 60_000 && t < 5.0, "{n} triangles in {t} s");
 }

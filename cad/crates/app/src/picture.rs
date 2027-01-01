@@ -90,7 +90,7 @@ pub struct Page {
     view: Option<View>,
     /// What the renderer was told last.
     told: Option<(Pic, Stand, (u32, u32))>, no: u64,
-    seen: Option<(u64, u32, bool, (bool, bool), u64)>,
+    pub seen: Option<(u64, u32, bool, (bool, bool), u64)>,
     pub photo: Option<Photo>, pub fresh: bool,
     pub progress: Option<Progress>, pub speed: Speed,
     pub paused: bool, pub hand: Option<Hand>, /** The lamp put by hand that the panel is about. */ pub lamp: usize, /** The logo that the panel is about. */ pub label: Option<usize>, /** The surface goes on the whole body, not on the face. */ pub whole: bool,
@@ -220,8 +220,9 @@ impl App {
     pub fn pic(&self) -> Option<&Pic> { self.page()?; Some(&self.work()?.part.pic) }
 
     pub fn open_picture(&mut self) {
+        self.close_howto();
         if self.page().is_some() { return; }
-        if self.work().is_some_and(|w| w.sketch.is_some()) { self.leave_sketch(true); }
+        self.leave_open();
         if self.tool().is_some() { self.leave_tool(true); }
         (self.menu, self.ring, self.find, self.sheet, self.export) = (None, None, None, None, None);
         self.dirty = true;
@@ -230,9 +231,11 @@ impl App {
         self.show_table(false);
         self.close_picture();
         self.close_trial();
+        self.close_make();
         self.close_flat();
         self.close_print();
         self.close_mill();
+        self.close_nest();
         let t = self.t;
         let Some(w) = self.work_mut() else { return };
         if w.models().iter().all(|m| m.hide) { self.tell("There is nothing solid to take a picture of yet", None); return; }
@@ -587,6 +590,10 @@ impl App {
             "pic scene long" => i(self.reel_now()?.long(), Kind::Length, 0.5, 120.0, "Length of the scene"),
             "pic scene turn" => i(self.reel_now()?.turn, Kind::Angle, -3600.0, 3600.0, "Turns by"),
             "pic part x" | "pic part y" | "pic part z" => { let q = self.reel_now()?.moves.get(self.reel_part()?)?; let k = usize::from(k.as_bytes()[9] - b'x'); i(q.by[k], Kind::Length, -10000.0, 10000.0, ["Along X", "Along Y", "Along Z"][k]) }
+            "pic clip from" => i(self.reel_now()?.show.as_ref()?.from, Kind::Length, 0.0, 600.0, "Begins at"),
+            "pic clip loud" => i(self.reel_now()?.show.as_ref()?.loud, Kind::Count, 0.0, 200.0, "Its sound"),
+            "pic voice at" => i(self.reel_now()?.voice.as_ref()?.at, Kind::Length, 0.0, 120.0, "Begins after"),
+            "pic voice loud" => i(self.reel_now()?.voice.as_ref()?.loud, Kind::Count, 0.0, 200.0, "Loudness"),
             "pic part turn" => i(self.reel_now()?.moves.get(self.reel_part()?)?.turn, Kind::Angle, -36000.0, 36000.0, "Turns by"),
             "pic part from" => i(self.reel_now()?.moves.get(self.reel_part()?)?.from, Kind::Length, 0.0, 120.0, "Begins after"),
             "pic part to" => { let s = self.reel_now()?; let m = s.moves.get(self.reel_part()?)?; i(if m.to > m.from { m.to } else { s.long() }, Kind::Length, 0.1, 120.0, "Is there after") }
@@ -607,6 +614,8 @@ impl App {
             });
             return;
         }
+        if let Some(k) = k.strip_prefix("pic clip ") { let long = self.clip_long().unwrap_or(0.0); self.reel_say(|s| if let Some(q) = &mut s.show { if k == "from" { q.from = v.min((long - 0.25).max(0.0)) } else { q.loud = v } }); return; }
+        if let Some(k) = k.strip_prefix("pic voice ") { self.reel_say(|s| if let Some(q) = &mut s.voice { if k == "at" { q.at = v } else { q.loud = v } }); return; }
         if let Some(k) = k.strip_prefix("pic scene ") { self.reel_say(|s| if k == "long" { s.long = v } else { s.turn = v }); return; }
         let (i, label) = (self.pic_lamp(), self.pic_label());
         self.pic_change(|p| match k {
@@ -620,7 +629,7 @@ impl App {
     fn pic_things(&mut self) {
         let Some(w) = self.work() else { return };
         let Some(p) = self.page() else { return };
-        let boards = if w.asm.is_some() { w.boards_of() } else { w.stands().into_iter().map(|(m, at, q)| (m, at, q, None)).collect() };
+        let boards = if w.asm.is_some() { w.boards_of(self.reel_drives()) } else { w.stands().into_iter().map(|(m, at, q)| (m, at, q, None)).collect() };
         let models = w.models();
         let of: Vec<(u64, Transform, bool)> = models.iter().map(|m| (m.shown.seen.mesh.id, m.place, m.hide)).chain(boards.iter().map(|b| (b.0.id, b.1, false))).collect();
         let same = p.of == of;
@@ -680,6 +689,7 @@ impl App {
         self.pic_things();
         self.pic_shape();
         let plays = self.reel_tick();
+        self.film_sounds();
         self.pic_show();
         plays
     }
@@ -695,6 +705,7 @@ impl App {
         if (w.scene.cam.fov - fov).abs() > 1e-12 { w.scene.cam.fov = fov; w.moved = true; }
         let st = stand(&w.scene.cam);
         let size = ((f64::from(f.w) * dots).round().max(16.0) as u32, (f64::from(f.h) * dots).round().max(16.0) as u32);
+        if self.clip_show(size) { if let Some(v) = self.page.as_ref().and_then(|p| p.view.as_ref()) { v.set_paused(true); } self.pic_small(); return; }
         let Some(p) = &mut self.page else { return };
         let film = p.reel.frame.clone().filter(|_| pic.film > 0);
         // the light goes round and it is sharp where the film says, unless somebody looks around
@@ -726,7 +737,7 @@ impl App {
             let Some(shown) = p.told.as_ref().map(|t| &t.0) else { return };
             let kind = (shown.see_through(), shown.paper());
             // the words come and go over a picture that stands still
-            let said = film.as_ref().filter(|_| p.reel.on).map_or(0, |f| ((f.said.clear * 200.0) as u64) << 32 | ((f.said.rise * 200.0) as u64) << 16 | (f.there * 200.0) as u64 | (f.scene as u64) << 48);
+            let said = film.as_ref().filter(|_| p.reel.on).map_or(0, crate::reel::said_key);
             let key = (q.scene(), q.samples(), q.cleaned() > 0.0, kind, q.srgb().as_ptr() as u64 ^ said.rotate_left(7));
             if p.seen != Some(key) {
                 let over = shown.clone();
@@ -741,7 +752,7 @@ impl App {
     }
     /// The picture has not come as far as it goes.
     pub fn pic_busy(&self) -> bool {
-        self.saving.is_some() || self.page().is_some_and(|p| p.at_work.is_some() || !p.paused && p.why.is_none() && p.progress.as_ref().is_none_or(|g| g.scene != p.no || !matches!(g.activity, Activity::Finished | Activity::Failed | Activity::Empty)) || self.pic_next().is_some())
+        self.saving.is_some() || !self.stuck() && self.page().is_some_and(|p| p.reel.stage.busy() || p.at_work.is_some() || !(p.reel.on && p.reel.frame.as_ref().is_some_and(|f| f.show.is_some())) && !p.paused && p.why.is_none() && p.progress.as_ref().is_none_or(|g| g.scene != p.no || !matches!(g.activity, Activity::Finished | Activity::Failed | Activity::Empty)) || self.pic_next().is_some())
     }
 
     // ---- small pictures ----
@@ -856,7 +867,7 @@ impl App {
     pub fn pic_takes(&self) -> Option<f64> {
         let (p, f, pic) = (self.page()?, self.pic_frame()?, self.pic()?);
         let pass = p.speed.pass()?;
-        let ((w, h), pictures) = if pic.film > 0 { let (s, _) = film::size(pic); (s, p.reel.plan.as_ref().map_or(1, |p| p.pictures()) as u32) } else { (pic.points(), 1) };
+        let ((w, h), pictures) = if pic.film > 0 { let (s, _) = film::size(pic); (s, p.reel.plan.as_ref().map_or(1, |p| p.rendered()) as u32) } else { (pic.points(), 1) };
         let samples = if pic.film > 0 { film::size(pic).1 } else { pic.samples };
         let here = f64::from(f.w * self.dots) * f64::from(f.h * self.dots);
         let light = pass / here * f64::from(w) * f64::from(h) * f64::from(samples);

@@ -115,10 +115,10 @@ mod words;
 
 pub use draw::{Arrange, Measured, Shown};
 pub use drawing::{Dash, Draw, Drawing, Item, Layer, Tag, Text};
-pub use dxf::{Outline, view_dxf};
+pub use dxf::{Bent, arcs, Outline, lines_dxf, view_dxf};
 pub use fits::{General, Limits, coarse_pitch, fit};
 pub use frame::Cell;
-pub use letters::{has_letter, text_width};
+pub use letters::{has_letter, strokes, text_width};
 pub use needs::Lack;
 pub use once::{Ink, Kind, Of};
 pub use pdf::pdf;

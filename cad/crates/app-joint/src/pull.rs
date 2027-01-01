@@ -306,6 +306,23 @@ impl Pull {
             out.pulls.push(its.into_iter().map(|(c, v, _)| (c.0, flat(v))).collect());
         }
         for (i, ch) in self.net.chains.iter().enumerate() {
+            let l = &m.loops[self.net.loops[i] as usize];
+            if l.row != NONE {
+                // a row pulls in one direction only, and it only bends with the number of its law, which comes last
+                let (at, w, u, set) = (&look.rows[l.row as usize], m.weight(l), self.force[i][0], self.ways.len() + i);
+                let all: Vec<Six> = ch.items.iter().zip(&at.per).map(|(i, per)| [if i.col == NONE { 0.0 } else { per * i.f * w * self.per[ch.cols[i.col as usize] as usize] }, 0.0, 0.0, 0.0, 0.0, 0.0]).collect();
+                let has = m.rows[l.row as usize].law.is_some();
+                for (j, (a, ia)) in all.iter().zip(&ch.items).enumerate().filter(|(_, (_, i))| i.col != NONE) {
+                    let cj = (ch.cols[ia.col as usize] as usize, ia.col as usize);
+                    for (l, (o, io)) in all[..=j].iter().zip(&ch.items).enumerate().filter(|(_, (_, i))| i.col != NONE) {
+                        let (cl, f) = ((ch.cols[io.col as usize] as usize, io.col as usize), twice(l == j, io.col == ia.col));
+                        let bend = if has && l == j && j + 1 == all.len() { u * w * at.bend * (ia.f * self.per[cj.0]).powi(2) } else { 0.0 };
+                        self.table.add(set, cl, cj, bend, f * o[0] * a[0]);
+                    }
+                }
+                out.loops.push(all);
+                continue;
+            }
             let (l, end) = (&m.loops[self.net.loops[i] as usize], &self.net.ends[i]);
             let (at, u) = (end.point(l.at), self.force[i]);
             let (ur, ug) = (Vec3::new(u[0], u[1], u[2]) * 0.5, Vec3::new(u[3], u[4], u[5]));
