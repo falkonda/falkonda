@@ -149,7 +149,7 @@ mod tests {
                 o.form.fields().iter().map(|f| (f.key, o.answer(f.key))).collect();
             let get = |k: &str| answers.iter().find(|a| a.0 == k).map_or("", |a| a.1.as_str());
             let made = o.form.footprint(&o.family, Density::default(), get);
-            let made = made.unwrap_or_else(|e| panic!("{code}: {}", e.why));
+            let made = made.unwrap_or_else(|e| panic!("{code}: {}", e.why.english()));
             let is_split = l.family == "SOT-223" || o.form == Form::Joined;
             let count = l.pins + u32::from(is_split);
             assert_eq!(made.pads.len() as u32, count, "{code}");

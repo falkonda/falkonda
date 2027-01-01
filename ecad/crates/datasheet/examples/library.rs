@@ -282,7 +282,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             inside: p.inside,
         }
         .make()
-        .map_err(|e| format!("{name}: {}", e.0))?;
+        .map_err(|e| format!("{name}: {}", e.0.english()))?;
         let to = root.join(format!("symbols/{library}.kicad_symdir"));
         std::fs::create_dir_all(&to)?;
         std::fs::write(to.join(format!("{name}.kicad_sym")), &made.text)?;

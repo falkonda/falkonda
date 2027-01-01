@@ -43,6 +43,7 @@ pub use size::{NotASize, Size};
 pub use solder::Density;
 pub use symbol::{MadeSymbol, Symbol};
 
+use ecad_say::{Said, say, word};
 use draw::{Drawing, Pad, Shape};
 use ecad_sexpr::{Doc, Style};
 use solder::{Lead, Rows, Solder, ball_pad};
@@ -213,7 +214,7 @@ impl Made {
     /// is no model.
     pub fn with_height(self, height: f64) -> Result<Made, Wrong> {
         if !(0.05..200.0).contains(&height) {
-            return wrong("The height must be between 0.05 and 200 mm.");
+            return wrong(say!("The height must be between 0.05 and 200 mm."));
         }
         Ok(self.with_field("Height", &format!("{}mm", short(height))))
     }
@@ -238,11 +239,11 @@ impl Made {
 
 /// What is wrong with the dimensions, in words for the person who typed them.
 #[derive(Clone, PartialEq, Eq, Debug)]
-pub struct Wrong(pub String);
+pub struct Wrong(pub Said);
 
 impl fmt::Display for Wrong {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.0)
+        f.write_str(self.0.english())
     }
 }
 
@@ -253,17 +254,17 @@ fn check_gaps(pins: &Pins) -> Result<u64, Wrong> {
     let places = pins.places();
     for (i, gap) in pins.gaps.iter().enumerate() {
         if !(1..=places).contains(&(*gap as u64)) {
-            return wrong(format!("Place {gap} cannot be empty: there are only {places} places."));
+            return wrong(say!("Place {gap} cannot be empty: there are only {places} places."));
         }
         if pins.gaps[..i].contains(gap) {
-            return wrong(format!("Place {gap} is named twice."));
+            return wrong(say!("Place {gap} is named twice."));
         }
     }
     Ok(places - pins.gaps.len() as u64)
 }
 
-fn wrong<T>(why: impl Into<String>) -> Result<T, Wrong> {
-    Err(Wrong(why.into()))
+fn wrong<T>(why: Said) -> Result<T, Wrong> {
+    Err(Wrong(why))
 }
 
 /// Between metal that is turned and the contacts around it.
@@ -379,25 +380,25 @@ impl Package {
                 first,
                 ..
             } => {
-                sizes.extend(first.map(|f| ("width of the first lead", f.0)));
+                sizes.extend(first.map(|f| (word!("width of the first lead"), f.0)));
                 if first.is_some_and(|f| !(0.0..*pitch).contains(&f.1)) {
-                    return wrong("The first lead can only stand nearer to the middle.");
+                    return wrong(say!("The first lead can only stand nearer to the middle."));
                 }
-                sizes.extend([("body width", body[0]), ("body height", body[1])]);
-                sizes.extend([("lead length", *lead_length), ("lead width", *lead_width)]);
+                sizes.extend([(word!("body width"), body[0]), (word!("body height"), body[1])]);
+                sizes.extend([(word!("lead length"), *lead_length), (word!("lead width"), *lead_width)]);
                 if pins.rows > 0 {
-                    sizes.push(("width over the leads", span[0]));
+                    sizes.push((word!("width over the leads"), span[0]));
                     if span[0].max < body[0].min {
-                        return wrong("The width over the leads is smaller than the body.");
+                        return wrong(say!("The width over the leads is smaller than the body."));
                     }
                 }
                 if pins.columns > 0 {
-                    sizes.push(("height over the leads", span[1]));
+                    sizes.push((word!("height over the leads"), span[1]));
                     if span[1].max < body[1].min {
-                        return wrong("The height over the leads is smaller than the body.");
+                        return wrong(say!("The height over the leads is smaller than the body."));
                     }
                 }
-                let middle = middle.iter().flatten().map(|m| ("pad in the middle", *m));
+                let middle = middle.iter().flatten().map(|m| (word!("pad in the middle"), *m));
                 sizes.extend(middle);
                 (check_gaps(pins)?, [*pitch; 2])
             }
@@ -412,63 +413,63 @@ impl Package {
                 ..
             } => {
                 if *is_turned && (pins.rows != 2 || pins.columns != 0 || middle.is_none()) {
-                    return wrong("Metal that is turned needs 4 contacts, one at each corner.");
+                    return wrong(say!("Metal that is turned needs 4 contacts, one at each corner."));
                 }
-                sizes.extend([("body width", body[0]), ("body height", body[1])]);
-                sizes.extend([("contact width", *lead_width), ("contact length", lead_length[0])]);
-                sizes.push(("contact length", lead_length[1]));
-                let middle = middle.iter().flatten().map(|m| ("pad in the middle", *m));
+                sizes.extend([(word!("body width"), body[0]), (word!("body height"), body[1])]);
+                sizes.extend([(word!("contact width"), *lead_width), (word!("contact length"), lead_length[0])]);
+                sizes.push((word!("contact length"), lead_length[1]));
+                let middle = middle.iter().flatten().map(|m| (word!("pad in the middle"), *m));
                 sizes.extend(middle);
                 (check_gaps(pins)?, [*pitch; 2])
             }
             Package::Joined { body, lead_length, lead_width, pitch, rows, metal, .. } => {
-                sizes.extend([("body width", body[0]), ("body height", body[1])]);
-                sizes.extend([("contact width", *lead_width), ("contact length", *lead_length)]);
-                sizes.extend(metal.iter().map(|m| ("metal area", *m)));
+                sizes.extend([(word!("body width"), body[0]), (word!("body height"), body[1])]);
+                sizes.extend([(word!("contact width"), *lead_width), (word!("contact length"), *lead_length)]);
+                sizes.extend(metal.iter().map(|m| (word!("metal area"), *m)));
                 if metal[0].nominal + 2.0 * lead_length.nominal >= body[0].nominal {
-                    return wrong("The metal area reaches the contacts of the first row.");
+                    return wrong(say!("The metal area reaches the contacts of the first row."));
                 }
                 (*rows as u64 * 2, [*pitch; 2])
             }
             Package::Balls { body, ball, pitch, columns, rows, .. } => {
-                sizes.extend([("body width", body[0]), ("body height", body[1]), ("ball", *ball)]);
+                sizes.extend([(word!("body width"), body[0]), (word!("body height"), body[1]), (word!("ball"), *ball)]);
                 (*columns as u64 * *rows as u64, *pitch)
             }
             Package::Chip { length, width, contact, .. } => {
-                sizes.extend([("length", *length), ("width", *width), ("contact", *contact)]);
+                sizes.extend([(word!("length"), *length), (word!("width"), *width), (word!("contact"), *contact)]);
                 if contact.nominal * 2.0 >= length.nominal {
-                    return wrong("The two contacts together are longer than the part.");
+                    return wrong(say!("The two contacts together are longer than the part."));
                 }
                 (2, [1.0; 2])
             }
             Package::Through { body, lead, pitch, rows, between, .. } => {
-                sizes.extend([("body width", body[0]), ("body height", body[1])]);
-                sizes.push(("lead", Size::exact(*lead)));
-                sizes.extend(between.map(|b| ("distance of the rows", Size::exact(b))));
+                sizes.extend([(word!("body width"), body[0]), (word!("body height"), body[1])]);
+                sizes.push((word!("lead"), Size::exact(*lead)));
+                sizes.extend(between.map(|b| (word!("distance of the rows"), Size::exact(b))));
                 (*rows as u64 * if between.is_some() { 2 } else { 1 }, [*pitch; 2])
             }
             Package::Tab { body, span, out, lead_length, lead_width, pitch, pins, tab, .. } => {
-                sizes.extend([("body width", body[0]), ("body height", body[1])]);
-                sizes.extend([("lead length", *lead_length), ("lead width", *lead_width)]);
-                sizes.extend([("length with the leads", *span)]);
-                sizes.extend([("tab length", tab[0]), ("tab width", tab[1])]);
+                sizes.extend([(word!("body width"), body[0]), (word!("body height"), body[1])]);
+                sizes.extend([(word!("lead length"), *lead_length), (word!("lead width"), *lead_width)]);
+                sizes.extend([(word!("length with the leads"), *span)]);
+                sizes.extend([(word!("tab length"), tab[0]), (word!("tab width"), tab[1])]);
                 if span.nominal <= body[0].nominal + out.nominal {
                     return wrong(
-                        "The length with leads and tab is smaller than the body and the tab.",
+                        say!("The length with leads and tab is smaller than the body and the tab."),
                     );
                 }
                 if pins.gaps.iter().any(|g| *g == 0 || *g > pins.rows) {
-                    return wrong(format!("There are only {} places for leads.", pins.rows));
+                    return wrong(say!("There are only {} places for leads.", pins.rows));
                 }
                 let left = pins.rows as u64 - (pins.gaps.len() as u64).min(pins.rows as u64);
                 (left, [*pitch; 2])
             }
             Package::Upright { body, lead, pitch, rows, behind, .. } => {
-                sizes.extend([("body width", body[0]), ("body thickness", body[1])]);
-                sizes.push(("lead", Size::exact(*lead)));
+                sizes.extend([(word!("body width"), body[0]), (word!("body thickness"), body[1])]);
+                sizes.push((word!("lead"), Size::exact(*lead)));
                 if !(0.0..body[1].max).contains(behind) {
                     return wrong(
-                        "The leads have to be between the front and the back of the body.",
+                        say!("The leads have to be between the front and the back of the body."),
                     );
                 }
                 (*rows as u64, [*pitch; 2])
@@ -476,14 +477,15 @@ impl Package {
         };
         for (what, size) in sizes {
             if !size.is_real() || size.nominal <= 0.0 {
-                return wrong(format!("The {what} has to be more than 0 and at most 500 mm."));
+                let what = Said::known(what);
+                return wrong(say!("The {what} has to be more than 0 and at most 500 mm."));
             }
         }
         if !pitch.iter().all(|p| p.is_finite() && (0.05..=100.0).contains(p)) {
-            return wrong("The pitch has to be between 0.05 and 100 mm.");
+            return wrong(say!("The pitch has to be between 0.05 and 100 mm."));
         }
         if count == 0 || count > MOST as u64 {
-            return wrong(format!("There have to be 1 to {MOST} pins."));
+            return wrong(say!("There have to be 1 to {MOST} pins."));
         }
         Ok(())
     }
@@ -539,7 +541,7 @@ impl Package {
         for (count, side) in [(pins.rows, body[1]), (pins.columns, body[0])] {
             let long = (count.max(1) - 1) as f64 * pitch;
             if long > side.max {
-                return wrong(format!(
+                return wrong(say!(
                     "{count} pins with a pitch of {} mm are {} mm long, but the body has only {} mm.",
                     short(pitch),
                     short(long),
@@ -586,7 +588,7 @@ impl Package {
                 let corner = x.abs() - w / 2.0 + y.abs() - h / 2.0;
                 let cut = (reach - corner).max(0.0);
                 if cut > (0.8 * w.min(h)).min(0.45 * w.max(h)) {
-                    return wrong("The metal in the middle leaves no room for the contacts.");
+                    return wrong(say!("The metal in the middle leaves no room for the contacts."));
                 }
                 p.shape = Shape::Cut(cut);
             }
@@ -599,7 +601,7 @@ impl Package {
             let is_close = apart[0].max(0.0).hypot(apart[1].max(0.0)) < CORNER - 1e-6;
             let cut = (CORNER * 2f64.sqrt() - apart[0] - apart[1]) / 2.0;
             if is_close && cut > 0.8 * across.width.min(down.width) {
-                return wrong("The contacts at the corners touch those of the next side.");
+                return wrong(say!("The contacts at the corners touch those of the next side."));
             }
             let is_end = |p: &&mut Pad| {
                 let (at, size) = (p.area.at, p.area.size);
@@ -662,7 +664,7 @@ impl Package {
         let start = right - 0.1;
         let second = Area { at: ((outer + start) / 2.0, 0.0), size: (outer - start, across.width) };
         if first.size.0 < 0.2 || (*rows - 1) as f64 * pitch > body[1].max {
-            return wrong("The contacts do not fit under the body.");
+            return wrong(say!("The contacts do not fit under the body."));
         }
         let mut pads = Vec::new();
         for i in 0..rows * 2 {
@@ -851,7 +853,7 @@ impl Package {
         let wide = if is_wide { drill + 1.0 } else { wide };
         if wide < drill + 0.25 {
             return wrong(
-                "The leads are too thick for this pitch: no copper is left around the holes.",
+                say!("The leads are too thick for this pitch: no copper is left around the holes."),
             );
         }
         let pad = |i: u32| Pad {
@@ -884,7 +886,7 @@ impl Package {
         let size = (drill + 0.8).min(nearest - 0.25);
         if size < drill + 0.3 {
             return wrong(
-                "The leads are too thick for this pitch: no copper is left around the holes.",
+                say!("The leads are too thick for this pitch: no copper is left around the holes."),
             );
         }
         let count = rows * if between.is_some() { 2 } else { 1 };
@@ -922,7 +924,7 @@ impl Plan {
         for p in &self.pads {
             if p.area.size.0 <= 0.0 || p.area.size.1 <= 0.0 {
                 return wrong(
-                    "The leads leave no room for a pad. Please check their length and width.",
+                    say!("The leads leave no room for a pad. Please check their length and width."),
                 );
             }
         }
@@ -941,7 +943,7 @@ impl Plan {
                 let apart =
                     (a.area.at.1 - b.area.at.1).abs() - (a.area.size.1 + b.area.size.1) / 2.0;
                 if apart < -1e-6 {
-                    return wrong(format!(
+                    return wrong(say!(
                         "Pads {} and {} would touch. Please check the pitch, the lead width and the number of pins.",
                         a.number, b.number
                     ));

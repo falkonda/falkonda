@@ -405,7 +405,7 @@ fn ready(
                 }
                 footprint = Some(made);
             }
-            Err(e) => open.push(format!("{package}: {}", e.why)),
+            Err(e) => open.push(format!("{package}: {}", e.why.english())),
         }
     } else {
         open.push("the sizes of its package were not found".to_owned());

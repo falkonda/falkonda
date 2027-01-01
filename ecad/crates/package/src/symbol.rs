@@ -1,6 +1,7 @@
 //! Makes the symbol of a part from its pins: a box with supplies at the top, grounds at the bottom,
 //! inputs at the left and outputs at the right, and what belongs together side by side.
 
+use ecad_say::{Said, say};
 use crate::drawn::Inside;
 use crate::pins::{Kind, Pin, Side};
 use crate::{Wrong, wrong};
@@ -49,19 +50,19 @@ impl Symbol {
     pub fn make(&self) -> Result<MadeSymbol, Wrong> {
         let name = self.name.trim();
         if name.is_empty() {
-            return wrong("The part needs a name");
+            return wrong(say!("The part needs a name"));
         }
         if self.pins.is_empty() {
-            return wrong("There are no pins yet");
+            return wrong(say!("There are no pins yet"));
         }
         let mut seen: HashMap<&str, &str> = HashMap::new();
         for pin in &self.pins {
             if pin.number.trim().is_empty() {
-                return wrong(format!("The pin '{}' has no number", pin.name));
+                return wrong(say!("The pin '{}' has no number", pin.name));
             }
             if let Some(other) = seen.insert(&pin.number, &pin.name) {
                 let (n, name) = (&pin.number, &pin.name);
-                return wrong(format!("Pin {n} is there twice, as '{other}' and as '{name}'"));
+                return wrong(say!("Pin {n} is there twice, as '{other}' and as '{name}'"));
             }
         }
         if let Some(made) = self.inside.and_then(|s| self.drawn(name, s)) {
@@ -105,7 +106,7 @@ impl Symbol {
             out.push(')');
         }
         out.push_str("))");
-        let doc = Doc::parse(out).map_err(|e| Wrong(e.to_string()))?;
+        let doc = Doc::parse(out).map_err(|e| Wrong(Said::known(e.to_string())))?;
         let text = doc.write(Style::Normal);
         Ok(MadeSymbol { name: name.to_owned(), text, units: units.len() })
     }
@@ -151,7 +152,7 @@ impl Symbol {
         out.push_str("))");
         let doc = match Doc::parse(out) {
             Ok(d) => d,
-            Err(e) => return Some(Err(Wrong(e.to_string()))),
+            Err(e) => return Some(Err(Wrong(Said::known(e.to_string())))),
         };
         let text = doc.write(Style::Normal);
         Some(Ok(MadeSymbol { name: name.to_owned(), text, units: count }))

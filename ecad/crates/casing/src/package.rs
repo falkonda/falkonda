@@ -25,7 +25,7 @@ pub fn footprint<'a>(
         if text.is_empty() || !form.fields().iter().any(|f| f.key == key) {
             return Ok(None);
         }
-        let wrong = |e: ecad_package::NotASize| Mistake { field: Some(key), why: e.to_string() };
+        let wrong = |e: ecad_package::NotASize| Mistake { field: Some(key), why: e.said() };
         text.parse::<Size>().map(|s| Some(s.nominal as f32)).map_err(wrong)
     };
     let (gap, thick) = (size("gap")?, size("thick")?);

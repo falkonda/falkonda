@@ -1,3 +1,4 @@
+use ecad_say::{Said, say};
 use std::fmt;
 use std::ops::{Mul, Sub};
 use std::str::FromStr;
@@ -69,9 +70,15 @@ impl Mul<f64> for Size {
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct NotASize(pub String);
 
+impl NotASize {
+    pub fn said(&self) -> Said {
+        say!("'{}' is not a size. Write it like 3.9, 3.8..4.0 or 3.9±0.1", self.0)
+    }
+}
+
 impl fmt::Display for NotASize {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "'{}' is not a size. Write it like 3.9, 3.8..4.0 or 3.9±0.1", self.0)
+        f.write_str(self.said().english())
     }
 }
 

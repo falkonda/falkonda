@@ -1,7 +1,7 @@
 //! Makes a part from what its datasheet says: the table of pins becomes a symbol, the dimensions
 //! of the package become a footprint. Both are shown while one types.
 
-use ecad_say::{Said, Say, say};
+use ecad_say::{Said, Say, Word, say};
 use crate::app::{App, Request};
 use crate::input::{Key, Mods};
 use crate::line::Line;
@@ -76,9 +76,9 @@ struct Outcome {
     footprint: Option<Made>,
     unmatched: Unmatched,
     /// Why there is no footprint yet, and the field that is to blame.
-    wrong: Option<(Option<&'static str>, String)>,
+    wrong: Option<(Option<&'static str>, Said)>,
     /// Why there is no symbol, though there are pins.
-    symbol_wrong: Option<String>,
+    symbol_wrong: Option<Said>,
 }
 
 impl NewPart {
@@ -192,7 +192,7 @@ impl NewPart {
         let mut new = Outcome::default();
         if let Some(form) = self.form {
             let empty = |f: &&Field| f.is_needed && self.text(Spot::Size(f.key)).trim().is_empty();
-            let missing: Vec<&str> = form.fields().iter().filter(empty).map(|f| f.label).collect();
+            let missing: Vec<Said> = form.fields().iter().filter(empty).map(|f| Said::known(f.label)).collect();
             let asked = self.fields();
             let answer = |key: &str| {
                 let field = asked.iter().find(|f| f.key == key);
@@ -217,7 +217,7 @@ impl NewPart {
                             (own, _) => own,
                         }
                     };
-                    let needed = || (None, String::from(say!("Still needed: {}", missing.join("; "))));
+                    let needed = || (None, say!("Still needed: {}", Said::join(missing.iter().cloned(), "; ")));
                     let wrong = form.package("", get).err().map(|m| (m.field, m.why));
                     new.wrong = Some(wrong.unwrap_or_else(needed));
                 }
@@ -545,7 +545,7 @@ impl App {
             rest.cut_top(2.0);
             let place = row.cut_right(150.0);
             let name = text(theme::BODY, if f.is_needed { theme::TEXT } else { theme::QUIET });
-            self.ui.text(row, Side::Left, f.label, name);
+            self.ui.text(row, Side::Left, Word(f.label), name);
             let is_wrong = new.result.wrong.as_ref().is_some_and(|w| w.0 == Some(f.key));
             let example = match (f.is_needed, f.example) {
                 _ if matches!(f.key, "skip" | "polar" | "turned" | "flat") => say!("No"),
