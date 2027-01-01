@@ -341,7 +341,7 @@ impl Picture<'_> {
             let count = (apart(a, b) / mesh.step() * 2.0).ceil().max(1.0);
             for i in 0..=count as u32 {
                 let part = f64::from(i) / count;
-                let at = |a: Nm, b: Nm| (f64::from(a) + f64::from(b - a) * part) as Nm;
+                let at = |a: Nm, b: Nm| (f64::from(a) + (f64::from(b) - f64::from(a)) * part) as Nm;
                 let square = mesh.at(pt(at(a.x, b.x), at(a.y, b.y)));
                 if let Some(own) = square.map(|n| &mut widths[n as usize])
                     && (width..2.0 * width + mesh.step() as f32).contains(own)

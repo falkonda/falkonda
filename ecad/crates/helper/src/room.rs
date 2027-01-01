@@ -149,7 +149,7 @@ impl Room {
     /// The free place for a box of this size that is closest to a point: its upper left corner.
     pub fn place(&self, size: Pt, near: Pt, grid: Pt) -> Option<Pt> {
         let snap =
-            |v: Nm, g: Nm| g + (f64::from(v - g) / f64::from(2 * STEP)).round() as Nm * 2 * STEP;
+            |v: Nm, g: Nm| g + ((f64::from(v) - f64::from(g)) / f64::from(2 * STEP)).round() as Nm * 2 * STEP;
         let start = pt(snap(near.x - size.x / 2, grid.x), snap(near.y - size.y / 2, grid.y));
         let mut best: Option<(i64, Pt)> = None;
         let reach = 60;

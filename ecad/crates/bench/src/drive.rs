@@ -289,6 +289,32 @@ impl Builder<'_> {
         }
     }
 
+    /// Drivers that let a current flow which a resistor sets.
+    pub fn sinks(&mut self) {
+        let v = self.view;
+        for part in 0..self.parts.len() as u32 {
+            let Some(own) = known::sink(&v.names(part)).filter(|_| !v.is_absent(part)) else { continue };
+            let one = |names: &[&str]| v.pads(part).find(|&r| is_called(&v.pin(r), names));
+            let (Some(out), Some(set)) = (one(&["OUT", "OUTPUT"]), one(&["REXT", "RS", "RSET"])) else { continue };
+            let net = v.net(set);
+            let through = |e: &Element| {
+                let Does::Resistor { ohms } = e.does else { return None };
+                let ends = [e.ends[0].net(&v)?, e.ends[1].net(&v)?];
+                let is_low = |n: NetId| v.roles.kind(n) == NetKind::Ground;
+                (ends[0] == net && is_low(ends[1]) || ends[1] == net && is_low(ends[0])).then_some(1.0 / ohms.max(1.0))
+            };
+            let sum: f64 = self.elements.iter().filter_map(through).sum();
+            let amps = (own.times * known::SINK_VOLTS * sum).min(own.most);
+            if net == NetId::NONE || amps <= 0.0 {
+                self.say(part, Grade::Out, "nothing at its pin for the resistor tells the current of its lights");
+                continue;
+            }
+            self.add(part, Does::Load { normal: amps, most: amps, volts: amps * own.ohms }, [End::Pad(out), v.ground(part)]);
+            let says = format!("lets {} flow through its lights, set by its resistor, as usual for its kind", crate::amps(amps));
+            self.say(part, Grade::Known, says);
+        }
+    }
+
     /// Chips that lead a transistor so that it carries current one way only, as a diode that loses
     /// nearly nothing. They hold its gate some volts above its source, which they make themselves.
     pub fn lead_as_diodes(&mut self) {

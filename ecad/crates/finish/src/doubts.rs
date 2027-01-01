@@ -46,6 +46,8 @@ pub enum About {
     Holes,
     /// It breaks where it is bent, or can't be bent like that.
     Bends,
+    /// It would short to the sheet of aluminium that the board is on.
+    Metal,
     /// Something that a person put on the drawings is about what is gone.
     Drawings,
 }
@@ -199,6 +201,9 @@ pub fn doubts(board: &Board, old: bool) -> Vec<Doubt> {
     }
     for (text, nodes) in Pressing::of(board).faults() {
         add(About::Holes, text, nodes);
+    }
+    for f in ecad_metal::check(board) {
+        add(About::Metal, f.text, f.nodes);
     }
     // What the rules forbid is counted with those already.
     for f in ecad_flex::check(board) {

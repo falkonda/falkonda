@@ -57,8 +57,8 @@ fn nearest(path: &[Pt], p: Pt) -> (f64, f64) {
     for w in path.windows(2) {
         let (a, b) = (w[0], w[1]);
         let length = mm(a, b);
-        let (dx, dy) = (f64::from(b.x - a.x), f64::from(b.y - a.y));
-        let along = f64::from(p.x - a.x) * dx + f64::from(p.y - a.y) * dy;
+        let (dx, dy) = ((f64::from(b.x) - f64::from(a.x)), (f64::from(b.y) - f64::from(a.y)));
+        let along = (f64::from(p.x) - f64::from(a.x)) * dx + (f64::from(p.y) - f64::from(a.y)) * dy;
         let t = (along / (dx * dx + dy * dy).max(1.0)).clamp(0.0, 1.0);
         let d = mm(p, between(a, b, t));
         if d < best.0 {

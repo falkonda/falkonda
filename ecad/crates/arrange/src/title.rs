@@ -8,12 +8,14 @@ use crate::loose::is_title;
 use ecad_board::{Board, EditError, HAlign, Layer, Text, VAlign};
 use ecad_edit::values::quoted;
 use ecad_geom::{Angle, Nm, Pt, format_mm, pt};
-use ecad_shape::item;
+use ecad_shape::Shape;
+use ecad_shape::item::{self, drawing, pad_copper};
 use std::collections::HashSet;
 
 /// How high the letters are, the best first.
 const SIZES: [Nm; 3] = [1_500_000, 1_000_000, SMALL];
 const SILK: [Layer; 2] = [Layer::F_SILK, Layer::B_SILK];
+const COPPER: [Layer; 2] = [Layer::F_CU, Layer::B_CU];
 /// A longer name takes more room than it is worth.
 const LONGEST: usize = 40;
 
@@ -36,9 +38,28 @@ fn words(board: &Board) -> Option<(String, String)> {
     (read.chars().count() <= LONGEST).then_some((text, read))
 }
 
+/// Whether a part stands on printed words.
+fn is_covered(board: &Board, t: &Text, read: &str) -> bool {
+    let room = Shape::Rect(item::text(t, read, 5_000).bounds());
+    let side = usize::from(t.layer == SILK[BACK]);
+    board.footprints.iter().any(|f| {
+        let mut pads = f.pads.iter().filter(|p| p.layers.contains(COPPER[side]) || p.drill.is_some());
+        let mut lines = f.shapes.iter().filter(|s| s.layers.contains(SILK[side]));
+        pads.any(|p| pad_copper(p, p.stack.on(COPPER[side]), 5_000).iter().any(|s| s.touches(&room, 0)))
+            || lines.any(|s| drawing(&s.geometry, s.width, false, 5_000).iter().any(|s| s.touches(&room, 0)))
+    })
+}
+
 /// Prints the name of the board and its revision where nothing else is, unless something like that is printed
-/// already. Says whether there is one now.
+/// already. Says whether there is one now. Where parts came to stand on ours, it gets another place.
 pub fn print_title(board: &mut Board) -> Result<bool, EditError> {
+    if let Some((text, read)) = words(board) {
+        let is_lost = |t: &&Text| t.visible && SILK.contains(&t.layer) && t.text == text && is_covered(board, t, &read);
+        let lost: Vec<_> = board.texts.iter().filter(is_lost).map(|t| t.node).collect();
+        if !lost.is_empty() {
+            board.edit("Print the name of the board", |e| e.delete(&lost).map(|_| ()))?;
+        }
+    }
     let is_there = |t: &Text| t.visible && SILK.contains(&t.layer) && is_title(board, &t.text);
     if board.texts.iter().any(is_there) {
         return Ok(true);

@@ -490,7 +490,7 @@ impl Mesh {
 /// The length of all outlines in millimetres.
 pub fn outline(copper: &PolySet) -> f64 {
     let sides = copper.rings().flat_map(|r| edges(r));
-    sides.map(|e| f64::from(e.b.x - e.a.x).hypot(f64::from(e.b.y - e.a.y))).sum::<f64>()
+    sides.map(|e| (f64::from(e.b.x) - f64::from(e.a.x)).hypot(f64::from(e.b.y) - f64::from(e.a.y))).sum::<f64>()
         / f64::from(MM)
 }
 

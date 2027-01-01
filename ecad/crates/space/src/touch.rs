@@ -28,7 +28,7 @@ enum Own<'a> {
 
 /// The bodies of a footprint: each with where it stands, and its box if there is no more to know.
 fn bodies<'a>(parts: &'a [Part], footprint: usize) -> impl Iterator<Item = &'a Part> {
-    parts.iter().filter(move |p| p.footprint as usize == footprint)
+    parts.iter().filter(move |p| p.footprint as usize == footprint && !matches!(p.source, Some(crate::Source::Dress(..))))
 }
 
 impl<'a> Thing<'a> {

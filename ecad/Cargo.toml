@@ -25,6 +25,7 @@ ecad-schematic = { path = "crates/schematic" }
 ecad-route = { path = "crates/route" }
 ecad-rules = { path = "crates/rules" }
 ecad-text = { path = "crates/text" }
+ecad-tell = { path = "crates/tell" }
 ecad-teardrop = { path = "crates/teardrop" }
 ecad-scene = { path = "crates/scene" }
 ecad-replace = { path = "crates/replace" }
@@ -104,6 +105,7 @@ ecad-library = { path = "crates/library" }
 ecad-merge = { path = "crates/merge" }
 ecad-mate = { path = "crates/mate" }
 ecad-mend = { path = "crates/mend" }
+ecad-metal = { path = "crates/metal" }
 ecad-package = { path = "crates/package" }
 ecad-pads = { path = "crates/pads" }
 ecad-parts = { path = "crates/parts" }
@@ -112,6 +114,8 @@ ecad-keys = { path = "crates/keys" }
 ecad-say = { path = "crates/say" }
 ecad-say-macro = { path = "crates/say-macro" }
 ecad-arrange = { path = "crates/arrange" }
+ecad-pattern = { path = "crates/pattern" }
+ecad-lamp = { path = "crates/lamp" }
 ecad-update = { path = "crates/update" }
 ecad-signal = { path = "crates/signal" }
 ecad-ibis = { path = "crates/ibis" }

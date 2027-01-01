@@ -130,6 +130,7 @@ impl Document {
     fn fill(&mut self, new: &Refill, along: bool) -> bool {
         let kept = self.kept();
         let board = Arc::make_mut(&mut self.board);
+        let before = board.steps_back();
         let done = match along {
             true => board.edit_along(LABEL, |e| new.store(e)),
             false => board.edit(LABEL, |e| new.store(e)),
@@ -137,9 +138,10 @@ impl Document {
         if done.is_err() {
             return false;
         }
+        let count = board.steps_back() - before;
         match along {
             true => self.versions.became_another(),
-            false => self.versions.went_on(),
+            false => self.versions.went_on_by(count),
         }
         self.redraw();
         self.selection = self.found(&kept);

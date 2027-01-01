@@ -69,7 +69,7 @@ impl Curves {
                 let turn = |p: Pt| rotated(p - *a, angle.0) + *a;
                 if filled {
                     let r = Rect::of([*a, *b]);
-                    let center = pt((r.min.x + r.max.x) / 2, (r.min.y + r.max.y) / 2);
+                    let center = pt(r.min.x.midpoint(r.max.x), r.min.y.midpoint(r.max.y));
                     let look = CornerSet { radius: *radius, ..CornerSet::default() };
                     let size = r.max - r.min;
                     out = ecad_poly::rect(
