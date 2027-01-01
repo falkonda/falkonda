@@ -28,7 +28,7 @@ fn a_regulator_keeps_its_voltage() {
     assert!(all[0].is_good());
     assert_eq!(less(&all, "NCP1117-3.3_SOT223").unwrap(), [""; 0]);
     assert_eq!(less(&all, "TLV1117-33").unwrap(), ["800 mA instead of 1 A"]);
-    assert!(all.iter().all(|s| !s.description.contains("5V fixed") && !s.name.contains("ADJ")));
+    assert!(all.iter().all(|s| !s.description.starts_with("5V ") && !s.name.contains("ADJ")));
     // 5 V is written without a word beside it.
     let all = find("LM2596S-5");
     assert!(all.iter().all(|s| s.name.contains('5') && !s.name.contains("12")) && !all.is_empty());
@@ -41,7 +41,7 @@ fn what_is_worse_is_said() {
     let all = find("2N7002");
     assert_eq!(less(&all, "2N7002K").unwrap(), [""; 0]);
     // Another kind of transistor is never one.
-    assert!(all.iter().all(|s| s.description.contains("N-Channel")));
+    assert!(all.iter().all(|s| s.description.to_lowercase().contains("n-channel")));
 }
 
 #[test]

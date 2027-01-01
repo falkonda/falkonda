@@ -393,8 +393,8 @@ Symbols and footprints of the KiCad libraries, and names of pins counted in them
 
 # The libraries that are part of the program
 
-`parts.pack` has the symbols and footprints of the KiCad libraries, by the KiCad library team and its
-contributors, but for those that `standard.pack` replaces:
+`parts.pack` has the footprints of the KiCad libraries that `standard.pack` doesn't replace, by the KiCad library team
+and its contributors. Until January 2027 it had their symbols too; the names of pins counted from them are still used:
 
 | | Source | Commit |
 | --- | --- | --- |

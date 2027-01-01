@@ -260,14 +260,26 @@ fn pins_are_where_kicad_has_them() {
             let mut theirs = Doc::parse(file).unwrap();
             // Some are another one with another name.
             let own = ["Reference", "Footprint"].map(|n| property(&theirs, n));
+            let mut said = property(&theirs, "Description");
             while let Some(parent) = theirs
                 .find(theirs.root(), "symbol")
                 .and_then(|s| theirs.arg(theirs.find(s, "extends")?, 0))
             {
+                // The name of the other one says what is drawn: `Q_NPN_ECB`.
+                said = format!("{said} {}", theirs.text(parent));
                 let parent = kicads.join(format!("{}.kicad_sym", theirs.text(parent)));
                 theirs = Doc::parse(std::fs::read_to_string(parent).unwrap()).unwrap();
             }
-            let (ours, mut kicads) = (read(&Doc::parse(text.clone()).unwrap()), read(&theirs));
+            let our = Doc::parse(text.clone()).unwrap();
+            if library.name.starts_with("Transistor_") {
+                let ways = |text: &str| ["NPN", "PNP"].map(|way| text.contains(way));
+                let (ours, kicads) = (ways(&property(&our, "Description")), ways(&said));
+                if kicads[0] != kicads[1] && ours != kicads {
+                    wrong
+                        .push(format!("{}:{name} is NPN, PNP: {ours:?}, {kicads:?}", library.name));
+                }
+            }
+            let (ours, mut kicads) = (read(&our), read(&theirs));
             [kicads.reference, kicads.footprint] = own;
             // Some kept the number they had on a sheet.
             let bare = kicads.reference.trim_end_matches(|c: char| c.is_ascii_digit()).len();
@@ -278,6 +290,11 @@ fn pins_are_where_kicad_has_them() {
             if let Some((_, footprint)) = other {
                 moved += usize::from(kicads.footprint != *footprint);
                 kicads.footprint = (*footprint).to_owned();
+            }
+            // The one with a voltage that is set has no ground: its first pin is the one that sets it.
+            if name == "LD1117V" {
+                kicads.pins[0].name = "ADJ".to_owned();
+                kicads.pins[0].kind = "input line".to_owned();
             }
             if name == "STTH2002D" {
                 kicads.pins.retain(|p| p.number != "3");

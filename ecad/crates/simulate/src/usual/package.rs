@@ -368,7 +368,12 @@ fn base_resistors(text: &str) -> Option<(f64, f64)> {
         format!("{whole}.{part}").parse::<f64>().or_else(|_| whole.parse()).ok().map(|v| v * 1e3)
     };
     if let (Some(a), Some(b)) = (text.split("R1").nth(1), text.split("R2").nth(1)) {
-        let value = |t: &str| number(&format!("{} ", t.trim_start_matches([' ', '=', ':'])));
+        let value = |t: &str| {
+            let text = t.trim_start_matches([' ', '=', ':']);
+            // `220` has no unit.
+            let plain = || text.split([' ', ',']).next()?.parse::<f64>().ok();
+            number(&format!("{text} ")).or_else(plain)
+        };
         return Some((value(a)?, value(b)?));
     }
     text.split([',', ' ']).filter_map(|word| word.split_once('/')).find_map(|(a, b)| {
@@ -421,7 +426,8 @@ fn bipolars(about: &About, pins: &[&LibPin]) -> Option<StandIn> {
     let mut tail = String::new();
     if is_digital {
         let known = base_resistors(&about.all);
-        let (series, across) = known.unwrap_or((1e4, 1e4));
+        let has_one = has(&about.all, &["RESISTOR AT THE BASE"]);
+        let (series, across) = known.unwrap_or((1e4, if has_one { 0.0 } else { 1e4 }));
         let _ = write!(more, ",{series},{across}");
         let side = if across > 0.0 { format!(" and {} kΩ to its emitter", across / 1e3) } else { String::new() };
         let guess = if known.is_none() { ", which is a guess" } else { "" };
@@ -508,7 +514,7 @@ fn told_ohms(ohms: f64) -> String {
 /// Seven or eight Darlington transistors that pull down, with diodes to a common pin, as the ULN2003 has them,
 /// or that pull up.
 pub(super) fn drivers(about: &About, lib: &LibSymbol) -> Option<StandIn> {
-    if !has(&about.all, &["DARLINGTON", "TRANSISTOR ARRAY", "SOURCE DRIVER"]) {
+    if !has(&about.all, &["DARLINGTON", "TRANSISTOR ARRAY", "SOURCE DRIVER", "DRIVERS THAT PULL"]) {
         return None;
     }
     let of = |names: &[&str]| lib.pins.iter().find(|p| names.contains(&&*p.name.to_uppercase())).map(|p| p.number.as_str());
@@ -533,7 +539,8 @@ pub(super) fn drivers(about: &About, lib: &LibSymbol) -> Option<StandIn> {
         (None, None) => return None,
     };
     let way = if clamp.is_some() { "down, with their diodes" } else { "up" };
-    let says = format!("{} Darlington transistors that pull {way}, with {} kΩ at each input", pairs.len(), ohms / 1e3);
+    let what = if about.all.contains("DARLINGTON") { "Darlington transistors" } else { "drivers" };
+    let says = format!("{} {what} that pull {way}, with {} kΩ at each input", pairs.len(), ohms / 1e3);
     Some(package(&words, &[], says))
 }
 

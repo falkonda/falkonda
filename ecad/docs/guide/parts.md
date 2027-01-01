@@ -1,12 +1,12 @@
 # Parts
 
-KiCad's whole library is built in: 22,946 symbols, 15,476 footprints and 7,255 3D models, and 2,986 parts of our
-own. Press `A` and search for a name, a value or what it does. A plain word is
+The whole library is built in: 22,994 symbols, 16,049 footprints and the 3D models to them, and 2,986 parts made from
+data sheets. They have the names of KiCad's, so its projects open as before. Press `A` and search for a name, a value or what it does. A plain word is
 enough: "button", "usb c" or "terminal block" shows the part that most people take first. The same as a command:
 
 ```text
 $ ecad parts find BME280
-Sensor:BME280	3-in-1 sensor, humidity, pressure, temperature, I2C and SPI interface, 1.71-3.6V, LGA-8
+Sensor:BME280	Temperature, humidity and air pressure, I²C or SPI, 1.71V to 3.6V
 ```
 
 ## A part that is missing

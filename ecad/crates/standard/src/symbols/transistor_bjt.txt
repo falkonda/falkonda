@@ -248,15 +248,17 @@ BD234
 BD236
 BD238
 
-@ pnp ECB | PNP transistor | TO-126-3 | Package_TO_SOT_THT:TO-126-3_Vertical | TO?126* | http://www.st.com/internet/com/TECHNICAL_RESOURCES/TECHNICAL_LITERATURE/DATASHEET/CD00001225.pdf | 
+@ npn ECB | NPN transistor | TO-126-3 | Package_TO_SOT_THT:TO-126-3_Vertical | TO?126* | http://www.st.com/internet/com/TECHNICAL_RESOURCES/TECHNICAL_LITERATURE/DATASHEET/CD00001225.pdf | 
 BD135
-BD136
 BD137
-BD138
 BD139
+
+@ pnp ECB | PNP transistor | TO-126-3 | Package_TO_SOT_THT:TO-126-3_Vertical | TO?126* | http://www.st.com/internet/com/TECHNICAL_RESOURCES/TECHNICAL_LITERATURE/DATASHEET/CD00001225.pdf | 
+BD136
+BD138
 BD140
 
-@ pnp ECB | PNP transistor | TO-126-3 | Package_TO_SOT_THT:TO-126-3_Vertical | TO?126* | https://media.digikey.com/pdf/Data%20Sheets/Micro%20Commercial%20PDFs/BD233,235,237.pdf | 
+@ npn ECB | NPN transistor | TO-126-3 | Package_TO_SOT_THT:TO-126-3_Vertical | TO?126* | https://media.digikey.com/pdf/Data%20Sheets/Micro%20Commercial%20PDFs/BD233,235,237.pdf | 
 BD233
 BD235
 BD237

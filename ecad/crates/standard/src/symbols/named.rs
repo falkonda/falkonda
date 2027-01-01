@@ -128,9 +128,13 @@ fn about(kind: &str, what: &str, case: &str, figures: &str, rated: Option<&str>)
         _ => String::new(),
     };
     let (main, watts) = rated.map_or((main, watts), |r| (format!("{r} "), String::new()));
+    // Both are named, also the one that is not there: the simulator reads them from here.
     let what = match ["r1", "r2"].map(|r| figure(figures, r).map(ohms)) {
-        [Some(one), Some(two)] => format!("{what} of {one} and {two}"),
-        [one, two] => one.or(two).map_or(what.to_owned(), |r| format!("{what} of {r}")),
+        [None, None] => what.to_owned(),
+        both => {
+            let [one, two] = both.map(|r| r.unwrap_or("none".to_owned()));
+            format!("{what}, R1 {one}, R2 {two}")
+        }
     };
     let text = format!("{main}{watts}{what}, {case}");
     let mut letters = text.chars();

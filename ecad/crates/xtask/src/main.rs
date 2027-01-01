@@ -335,14 +335,11 @@ fn pack(symbols: &Path, footprints: &Path, name: &str) -> Result<(), Box<dyn Err
     let ours = ecad_standard::symbols();
     for library in tables(symbols).symbols {
         let folder = library.path.as_ref().ok_or("a library without a folder")?;
-        let mut files = files(folder, "kicad_sym")?;
-        if let Some(ours) = ours.iter().find(|l| l.name == library.name) {
-            let is_ours = |p: &Path| ours.symbols.iter().any(|(n, _)| p.file_stem().is_some_and(|s| s == &**n));
-            files.retain(|p| !is_ours(p));
-            if files.is_empty() {
-                continue;
-            }
+        // Ours take the place of a whole library. Three of KiCad's have none of ours: see `part-symbols.md`.
+        if ours.iter().any(|l| l.name == library.name) {
+            continue;
         }
+        let files = files(folder, "kicad_sym")?;
         packer.add_symbols(&library.name, &library.description, &files)?;
         sources.push(library);
     }
