@@ -3,7 +3,7 @@
 - State 2026-12-28: `ecad-renew` does the work, for the window (`newer.rs` in `ecad-app`), for `ecad upgrade`, and for any
   other program that brings its own `Source` and `Place`. The first version with it can only be installed by hand.
 - **What happens:** 8 seconds after the start, and then every 4 hours (`PAUSE`, remembered across starts), it asks GitHub for the newest release, which is never a
-  draft. A newer one is fetched, compared with GitHub's size and SHA-256, and unpacked into `next/` beside the program. The bar shows *New version 0.4.0*, and nothing else changes until a person clicks *Restart and update*. `versions by hand` in the preferences switches all of it off.
+  draft. A newer one is fetched, compared with GitHub's size and SHA-256, and unpacked into `next/` beside the program. If the line breaks off it goes on where it was, up to five times without getting further. The bar shows *New version 0.4.0*, and nothing else changes until a person clicks *Restart and update*. `versions by hand` in the preferences switches all of it off.
 - **How far it is:** `Step::Coming` with a share of 1 means that all of it is here and is being checked and unpacked. That has words
   of its own and a line that moves, as a full line means finished.
 - **The sign in the bar** (`ready.rs`): stands beside the tools, takes its room from the search, and comes only while nobody points at the bar, types or has a
@@ -19,7 +19,7 @@
 - **Linux:** the new program puts itself in place (`--install`), so each version decides itself how it is installed. If it does
   not even run here, it says so, and the old one stays.
 - **Windows:** a program that runs can't be replaced there. The setup is started silently, waits up to 30 seconds for the end of the
-  window (`/RENEW=`), and opens it again (`/REOPEN=1 /OPEN=<design>`). If it fails it opens the old one. Its log is `next\setup.log`.
+  window (`/RENEW=`), and opens it again (`/REOPEN=1 /OPEN=<design>`). If it fails it opens the old one, which then says so once. Its log is `next\setup.log`.
 - **Going back by itself:** a new version is "proving" until its window has been open for a minute or was closed properly. If it
   never shows a window, `newer::settle` in the watching process puts `before/` in place and opens that. A version that failed is not
   offered again by itself: the page says so, and *Look now* gets it.

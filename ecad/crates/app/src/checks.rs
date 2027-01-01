@@ -1,6 +1,7 @@
 //! What is most likely wrong in a schematic, or on a board. It is looked for in the background
 //! after each change, and a click on it goes to the place.
 
+use ecad_say::{Said, say};
 use crate::app::{App, Command};
 use crate::decided::{Decided, Verdicts};
 use crate::document::{Document, Goal, Target};
@@ -63,18 +64,18 @@ pub enum Unmet {
 }
 
 impl Kind {
-    pub fn title(self) -> &'static str {
+    pub fn title(self) -> Said {
         match self {
-            Kind::Page(k) => plain::on_page(k),
-            Kind::Join(k) => k.title(),
-            Kind::Board(k) => plain::on_board(k),
-            Kind::Wish(Unmet::Place) => "Part is not where it is wanted",
-            Kind::Wish(Unmet::Height) => "Part is too tall",
-            Kind::Wish(Unmet::Rows) => "Module does not fit into its pin rows",
-            Kind::Wish(Unmet::Guess) => "Size of a module is a guess",
-            Kind::Wish(Unmet::Under) => "Part is hidden under a module",
-            Kind::Bend(k) => k.title(),
-            Kind::Solder(k) => k.title(),
+            Kind::Page(k) => Said::from(plain::on_page(k)),
+            Kind::Join(k) => k.title().to_owned().into(),
+            Kind::Board(k) => plain::on_board(k).to_owned().into(),
+            Kind::Wish(Unmet::Place) => say!("Part is not where it is wanted"),
+            Kind::Wish(Unmet::Height) => say!("Part is too tall"),
+            Kind::Wish(Unmet::Rows) => say!("Module does not fit into its pin rows"),
+            Kind::Wish(Unmet::Guess) => say!("Size of a module is a guess"),
+            Kind::Wish(Unmet::Under) => say!("Part is hidden under a module"),
+            Kind::Bend(k) => k.title().to_owned().into(),
+            Kind::Solder(k) => k.title().to_owned().into(),
         }
     }
 
@@ -85,7 +86,7 @@ impl Kind {
             Kind::Board(k) => k.title(),
             _ => return None,
         };
-        (own != self.title()).then_some(own)
+        (self.title() != own).then_some(own)
     }
 
     fn place(self) -> (u8, Option<usize>) {
@@ -175,7 +176,7 @@ struct List {
     /// Those of which all are listed, although they are many.
     whole: Vec<Kind>,
     /// Something is wrong with the rules themselves.
-    trouble: Option<String>,
+    trouble: Option<Said>,
     /// How the small parts do in the oven, and what to tell the factory for them.
     oven: Vec<String>,
     /// The state that was looked at last.
@@ -236,7 +237,7 @@ struct Looked {
     found: Vec<Finding>,
     fine: Vec<Finding>,
     hidden: Vec<Kind>,
-    trouble: Option<String>,
+    trouble: Option<Said>,
     oven: Vec<String>,
     wanted: Option<Wanted>,
 }
@@ -261,19 +262,19 @@ pub(crate) fn renamed<A, B>(f: ecad_finding::Finding<A>, kind: B) -> ecad_findin
 }
 
 /// Such as "CLK, 1.5 mm too short". All the pieces of the track would say nothing about it.
-fn off_words(f: &Finding) -> Option<String> {
+fn off_words(f: &Finding) -> Option<Said> {
     let Kind::Board(kind) = f.kind else { return None };
     let net = plain::net_in(&f.items.first()?.name)?;
     let mm = |v: i64| crate::facts::Unit::Millimetre.length((v as f64 / 1e3).round() * 1e3);
     let off = f.actual.zip(f.wanted).map(|(a, w)| i64::from(a) - i64::from(w));
     Some(match (kind, off) {
-        (OnBoard::LengthOutOfRange, Some(off)) if off < 0 => format!("{net}, {} too short", mm(-off)),
-        (OnBoard::LengthOutOfRange, Some(off)) => format!("{net}, {} too long", mm(off)),
+        (OnBoard::LengthOutOfRange, Some(off)) if off < 0 => say!("{net}, {} too short", mm(-off)),
+        (OnBoard::LengthOutOfRange, Some(off)) => say!("{net}, {} too long", mm(off)),
         (OnBoard::SkewOutOfRange, Some(_)) if f.actual < Some(0) => {
-            format!("{net}, {} shorter than the longest", mm(-i64::from(f.actual?)))
+            say!("{net}, {} shorter than the longest", mm(-i64::from(f.actual?)))
         }
         // Times have no sizes with them.
-        (OnBoard::LengthOutOfRange | OnBoard::SkewOutOfRange | OnBoard::TooManyVias, _) => net,
+        (OnBoard::LengthOutOfRange | OnBoard::SkewOutOfRange | OnBoard::TooManyVias, _) => net.into(),
         _ => return None,
     })
 }
@@ -293,54 +294,54 @@ fn with_supply(design: &Design, name: &str) -> String {
 }
 
 /// The line that a finding has in the list: what it is about.
-fn name_of(f: &Finding) -> String {
-    let names: Vec<String> = f.items.iter().map(|n| plain::item(&n.name)).collect();
+fn name_of(f: &Finding) -> Said {
+    let names: Vec<Said> = f.items.iter().map(|n| plain::item(&n.name)).collect();
     // Its item is the part alone, which may lack many pads.
     let pin = f.message.strip_prefix("No pad found for pin ").and_then(|m| m.strip_suffix(" in schematic"));
     if has_no_edge(f) {
-        return "No edge is drawn yet".to_owned();
+        return say!("No edge is drawn yet");
     }
     if let Kind::Bend(_) = f.kind {
-        return f.message.clone();
+        return f.message.clone().into();
     }
     if let Some(words) = off_words(f) {
-        return words;
+        return words.into();
     }
     match (pin, &names[..]) {
-        (Some(pin), [part]) => format!("{part}, no pad {}", pin.split(" (").next().unwrap_or(pin)),
-        (_, []) => f.message.clone(),
+        (Some(pin), [part]) => say!("{part}, no pad {}", pin.split(" (").next().unwrap_or(pin)),
+        (_, []) => f.message.clone().into(),
         // Names have commas of their own.
         (_, [one]) => one.clone(),
         // Of two things that meet, those that have no net would only make the line long.
-        _ => names.iter().map(|n| n.trim_end_matches(", not connected")).collect::<Vec<_>>().join("  ·  "),
+        _ => Said::join(names, "  ·  "),
     }
 }
 
 /// By how much a rule is broken, and which one, such as "It is 0.2 mm here. Net class usb wants at least 0.25 mm".
-fn size_words(f: &Finding) -> Option<String> {
+fn size_words(f: &Finding) -> Option<Said> {
     let (is, wants) = f.actual.zip(f.wanted)?;
     let mm = |v: i32| crate::facts::Unit::Millimetre.length((f64::from(v) / 1e2).round() * 1e2);
     let after = |key: &str| f.message.split(key).nth(1)?.split('\'').next().filter(|n| !n.is_empty());
     let who = match (after("netclass '"), after("rule '")) {
-        (_, Some(rule)) => format!("Rule {rule} wants"),
-        (Some(class), _) if class != "Default" => format!("Net class {class} wants"),
-        _ => "The rules of the board want".to_owned(),
+        (_, Some(rule)) => say!("Rule {rule} wants"),
+        (Some(class), _) if class != "Default" => say!("Net class {class} wants"),
+        _ => say!("The rules of the board want"),
     };
-    let limit = if is < wants { "at least" } else { "at most" };
+    let limit = if is < wants { say!("at least") } else { say!("at most") };
     let (is, wants) = (mm(is), mm(wants));
     // Parts that meet have 0 mm between them and need no more. That says nothing.
-    (is != wants).then(|| format!("It is {is} here. {who} {limit} {wants}"))
+    (is != wants).then(|| say!("It is {is} here. {who} {limit} {wants}"))
 }
 
 /// What the guide says about a mistake: where it is, by how much, and what helps.
-fn says_of(f: &Finding) -> String {
-    let name = name_of(f).replace("  ·  ", " and ");
-    let off = off_words(f).is_none().then(|| size_words(f)).flatten().map_or(String::new(), |w| format!("{w}. "));
+fn says_of(f: &Finding) -> Said {
+    let name = name_of(f);
+    let off = off_words(f).is_none().then(|| size_words(f)).flatten().map_or(Said::default(), |w| say!("{w}. "));
     let help = match f.kind {
-        Kind::Solder(_) => &f.message,
+        Kind::Solder(_) => f.message.clone().into(),
         _ => remedy_of(f).unwrap_or_default(),
     };
-    format!("{name}. {off}{help}").trim_end().to_owned()
+    say!("{name}. {off}{help}")
 }
 
 impl Looked {
@@ -348,7 +349,7 @@ impl Looked {
         // Those of a kind go by name, so that a part is found in a long list.
         let mut named: Vec<_> = self.found.into_iter().map(|f| (name_of(&f), f)).collect();
         let place = |f: &Finding| (Reverse(f.severity), f.kind.place(), f.sheet);
-        named.sort_by(|(a, f), (b, g)| place(f).cmp(&place(g)).then_with(|| natural_order(a, b)));
+        named.sort_by(|(a, f), (b, g)| place(f).cmp(&place(g)).then_with(|| natural_order(a.english(), b.english())));
         self.found = named.into_iter().map(|(_, f)| f).collect();
         self
     }
@@ -401,9 +402,9 @@ impl Looked {
         let decided = Decided::at(board);
         warm.into_iter().for_each(|f| decided.sort(f, &mut found, &mut fine));
         let trouble =
-            checked.rule_error.map(|e| format!("The file with the rules is not used: {e}"));
+            checked.rule_error.map(|e| say!("The file with the rules is not used: {e}"));
         let more = checked.left_out;
-        let too_many = format!("{more} more things are too close to each other than listed here");
+        let too_many = say!("{more} more things are too close to each other than listed here");
         let trouble = trouble.or((more > 0).then_some(too_many));
         let hidden = checked.hidden.into_iter().map(Kind::Board);
         let hidden = hidden.chain(decided.hidden(InOven::ALL.map(Kind::Solder))).collect();
@@ -477,15 +478,15 @@ fn on_bends(board: &Board) -> impl Iterator<Item = Finding> {
 }
 
 /// What to do about a finding, for kinds that come up often.
-fn remedy_of(f: &Finding) -> Option<&'static str> {
+fn remedy_of(f: &Finding) -> Option<Said> {
     if f.kind == Kind::Board(OnBoard::Clearance) && is_within_part(f) {
         return Some(
-            "Both pads belong to one part, whose footprint is made like that. Say that this is fine, or \
-             choose another footprint.",
+            say!("Both pads belong to one part, whose footprint is made like that. Say that this is fine, or \
+             choose another footprint."),
         );
     }
     if has_no_edge(f) {
-        return Some("Press O and draw where the board ends. The factory cuts it there.");
+        return Some(say!("Press O and draw where the board ends. The factory cuts it there."));
     }
     remedy(f.kind)
 }
@@ -503,162 +504,162 @@ fn is_within_part(f: &Finding) -> bool {
 }
 
 /// What to do about a kind of finding.
-fn remedy(kind: Kind) -> Option<&'static str> {
+fn remedy(kind: Kind) -> Option<Said> {
     let kind = match kind {
         Kind::Page(k) => k,
-        Kind::Join(k) => return Some(k.remedy()),
+        Kind::Join(k) => return Some(k.remedy().to_owned().into()),
         Kind::Board(k) => return remedy_on_board(k),
         // These say themselves what helps.
         Kind::Bend(_) | Kind::Solder(_) | Kind::Wish(Unmet::Place | Unmet::Rows | Unmet::Guess | Unmet::Under) => return None,
         Kind::Wish(Unmet::Height) => {
             return Some(
-                "Take a lower part, put it on the other side, or allow more height at the board's edge (O).",
+                say!("Take a lower part, put it on the other side, or allow more height at the board's edge (O)."),
             );
         }
     };
     Some(match kind {
         OnPage::PinNotConnected => {
-            "Draw a wire to it. If it stays open on purpose, put a “Not used” mark on it."
+            say!("Draw a wire to it. If it stays open on purpose, put a “Not used” mark on it.")
         }
         OnPage::PinNotDriven => {
-            "This input gets no signal. Join it to an output, or to a supply through a resistor."
+            say!("This input gets no signal. Join it to an output, or to a supply through a resistor.")
         }
         OnPage::PowerPinNotDriven => {
-            "No connector, battery or regulator is on this supply. Join it to one, or place the power symbol \
-             PWR_FLAG where its power comes in."
+            say!("No connector, battery or regulator is on this supply. Join it to one, or place the power symbol \
+             PWR_FLAG where its power comes in.")
         }
-        OnPage::PinToPin => "Two pins of these types work against each other on one net.",
+        OnPage::PinToPin => say!("Two pins of these types work against each other on one net."),
         OnPage::HierLabelMismatch => {
-            "The label on the page and the pin of the sheet symbol above need the same name."
+            say!("The label on the page and the pin of the sheet symbol above need the same name.")
         }
-        OnPage::LabelDangling => "Move the label onto a wire or a pin.",
+        OnPage::LabelDangling => say!("Move the label onto a wire or a pin."),
         OnPage::IsolatedPinLabel => {
-            "Nothing else has this name. Check the spelling, or label the other end, too."
+            say!("Nothing else has this name. Check the spelling, or label the other end, too.")
         }
-        OnPage::NoConnectConnected => "Take away the mark, or the wire at this pin.",
-        OnPage::NoConnectDangling => "This mark belongs on the end of a pin. Move or delete it.",
+        OnPage::NoConnectConnected => say!("Take away the mark, or the wire at this pin."),
+        OnPage::NoConnectDangling => say!("This mark belongs on the end of a pin. Move or delete it."),
         OnPage::WireDangling => {
-            "This wire leads nowhere. Join its ends to something, or delete it."
+            say!("This wire leads nowhere. Join its ends to something, or delete it.")
         }
         OnPage::UnconnectedWireEndpoint => {
-            "One end hangs free. Join it to something, or shorten it."
+            say!("One end hangs free. Join it to something, or shorten it.")
         }
         OnPage::EndpointOffGrid => {
-            "It may look joined and not be. Move it onto the grid, where all pins meet."
+            say!("It may look joined and not be. Move it onto the grid, where all pins meet.")
         }
-        OnPage::Unannotated => "Number the parts to give each one a name of its own.",
-        OnPage::DuplicateReference => "Two parts have one name. Rename one, or number the parts.",
-        OnPage::MultipleNetNames => "Only one of these names is used for the net. Keep that one.",
+        OnPage::Unannotated => say!("Number the parts to give each one a name of its own."),
+        OnPage::DuplicateReference => say!("Two parts have one name. Rename one, or number the parts."),
+        OnPage::MultipleNetNames => say!("Only one of these names is used for the net. Keep that one."),
         OnPage::SimilarLabels | OnPage::SimilarPower | OnPage::SimilarLabelAndPower => {
-            "These names differ only in capital letters, so they are two nets. Is one meant?"
+            say!("These names differ only in capital letters, so they are two nets. Is one meant?")
         }
         OnPage::WiredImplicitPower => {
-            "The name of this pin joins it to all others with the same name, and the wire to what is \
-             at its end. Fine if both are one supply."
+            say!("The name of this pin joins it to all others with the same name, and the wire to what is \
+             at its end. Fine if both are one supply.")
         }
-        OnPage::DuplicateSheetNames => "Give one of them another name.",
+        OnPage::DuplicateSheetNames => say!("Give one of them another name."),
         OnPage::LabelMultipleWires => {
-            "It joins all wires below it. Move it onto one of them if that is not meant."
+            say!("It joins all wires below it. Move it onto one of them if that is not meant.")
         }
         OnPage::SameLocalGlobalLabel | OnPage::SameLocalGlobalPower => {
-            "These are two nets with one name. Make both the same kind, or rename one."
+            say!("These are two nets with one name. Make both the same kind, or rename one.")
         }
         OnPage::DifferentUnitFootprint | OnPage::UnitValueMismatch => {
-            "It is one part in reality. Give all its halves the same."
+            say!("It is one part in reality. Give all its halves the same.")
         }
         OnPage::GroundPinNotGround => {
-            "The name of this pin says ground, and it leads elsewhere. Look it up in the datasheet."
+            say!("The name of this pin says ground, and it leads elsewhere. Look it up in the datasheet.")
         }
         OnPage::NetNotBusMember | OnPage::BusToBusConflict | OnPage::BusToNetConflict => {
-            "A bus joins only the lines it is made of. Change its name or that of the wire."
+            say!("A bus joins only the lines it is made of. Change its name or that of the wire.")
         }
-        OnPage::BusEntryNeeded => "Draw the wire to the bus again, so that it gets its entry.",
-        OnPage::EmptyLabelName | OnPage::EmptyPowerValue => "Type a name, or delete it.",
+        OnPage::BusEntryNeeded => say!("Draw the wire to the bus again, so that it gets its entry."),
+        OnPage::EmptyLabelName | OnPage::EmptyPowerValue => say!("Type a name, or delete it."),
         OnPage::LibSymbolIssues | OnPage::FootprintLinkIssues => {
-            "So nobody can tell whether it is up to date. The design works without it."
+            say!("So nobody can tell whether it is up to date. The design works without it.")
         }
         OnPage::LibSymbolMismatch => {
-            "Fine if you changed it on purpose. Otherwise the library may have a newer one."
+            say!("Fine if you changed it on purpose. Otherwise the library may have a newer one.")
         }
         OnPage::FootprintFilter => {
-            "The symbol lists which footprints fit, and this is none of them. Compare the pins \
-             before you keep it."
+            say!("The symbol lists which footprints fit, and this is none of them. Compare the pins \
+             before you keep it.")
         }
-        OnPage::UndefinedNetclass => "Choose one that exists, or make it in the rules.",
+        OnPage::UndefinedNetclass => say!("Choose one that exists, or make it in the rules."),
         OnPage::MissingUnit | OnPage::MissingBidiPin | OnPage::MissingPowerPin | OnPage::MissingInputPin => {
-            "A part of this chip is not on any page. Place it, so that its pins are connected."
+            say!("A part of this chip is not on any page. Place it, so that its pins are connected.")
         }
         _ => return None,
     })
 }
 
-fn remedy_on_board(kind: OnBoard) -> Option<&'static str> {
+fn remedy_on_board(kind: OnBoard) -> Option<Said> {
     Some(match kind {
-        OnBoard::Clearance => "These are too close, and could touch once made. Move one away.",
+        OnBoard::Clearance => say!("These are too close, and could touch once made. Move one away."),
         OnBoard::Creepage => {
-            "Dirt and damp can let current creep along the surface here. Move them apart, or put a \
-             slot between them."
+            say!("Dirt and damp can let current creep along the surface here. Move them apart, or put a \
+             slot between them.")
         }
         OnBoard::ShortingItems | OnBoard::TracksCrossing => {
-            "Copper of two nets touches here. Move one away, or change to another layer with a via."
+            say!("Copper of two nets touches here. Move one away, or change to another layer with a via.")
         }
         OnBoard::CopperEdgeClearance => {
-            "Copper this near to the edge can be cut when boards are separated. Move it inwards."
+            say!("Copper this near to the edge can be cut when boards are separated. Move it inwards.")
         }
         OnBoard::HoleClearance | OnBoard::HoleToHole => {
-            "Drills wander a little. Leave more room around this hole."
+            say!("Drills wander a little. Leave more room around this hole.")
         }
-        OnBoard::HolesCoLocated => "One hole lies in another. Delete one of them.",
-        OnBoard::TrackDangling => "This track ends nowhere. Go on with it, or delete the rest.",
-        OnBoard::ViaDangling => "This via joins nothing on one side. Use it, or delete it.",
-        OnBoard::TrackWidth => "This width is outside of the rules for its net. Set another one.",
+        OnBoard::HolesCoLocated => say!("One hole lies in another. Delete one of them."),
+        OnBoard::TrackDangling => say!("This track ends nowhere. Go on with it, or delete the rest."),
+        OnBoard::ViaDangling => say!("This via joins nothing on one side. Use it, or delete it."),
+        OnBoard::TrackWidth => say!("This width is outside of the rules for its net. Set another one."),
         OnBoard::AnnularWidth => {
-            "Too little copper is left around the hole. Make the pad or via larger, or the hole \
-             smaller."
+            say!("Too little copper is left around the hole. Make the pad or via larger, or the hole \
+             smaller.")
         }
-        OnBoard::DrillOutOfRange => "The board house may not have this drill. Set another size.",
+        OnBoard::DrillOutOfRange => say!("The board house may not have this drill. Set another size."),
         OnBoard::CourtyardsOverlap => {
-            "These parts need the same room, and may not fit both. Move them apart."
+            say!("These parts need the same room, and may not fit both. Move them apart.")
         }
         OnBoard::StarvedThermal => {
-            "Few bridges join this pad to the area around it. Give them room to reach it."
+            say!("Few bridges join this pad to the area around it. Give them room to reach it.")
         }
-        OnBoard::IsolatedCopper => "This piece of an area is joined to nothing.",
+        OnBoard::IsolatedCopper => say!("This piece of an area is joined to nothing."),
         OnBoard::SolderMaskBridge => {
-            "No mask is left between these pads, so solder can flow from one to the other."
+            say!("No mask is left between these pads, so solder can flow from one to the other.")
         }
         OnBoard::SilkOverCopper | OnBoard::SilkEdgeClearance => {
-            "The print is cut off here. Move the text if one should be able to read it."
+            say!("The print is cut off here. Move the text if one should be able to read it.")
         }
-        OnBoard::SilkOverlap => "Two prints lie on each other. Move one to keep both readable.",
-        OnBoard::InvalidOutline => "The outline has to be one closed line. Join its open ends.",
+        OnBoard::SilkOverlap => say!("Two prints lie on each other. Move one to keep both readable."),
+        OnBoard::InvalidOutline => say!("The outline has to be one closed line. Join its open ends."),
         OnBoard::MissingFootprint => {
-            "The schematic has this part and the board does not. Update the board to bring it over."
+            say!("The schematic has this part and the board does not. Update the board to bring it over.")
         }
         OnBoard::ExtraFootprint => {
-            "The schematic does not have this part. Add it there, or delete it here."
+            say!("The schematic does not have this part. Add it there, or delete it here.")
         }
         OnBoard::DuplicateFootprints => {
-            "Two parts have one name. Delete the copy, or give it a name of its own."
+            say!("Two parts have one name. Delete the copy, or give it a name of its own.")
         }
         OnBoard::NetConflict => {
-            "This pad is connected in another way than in the schematic. Update the board to bring \
-             it over."
+            say!("This pad is connected in another way than in the schematic. Update the board to bring \
+             it over.")
         }
         OnBoard::FootprintSymbolMismatch | OnBoard::FootprintSymbolFieldMismatch => {
-            "Board and schematic say different things about this part. Update the board to take \
-             over what the schematic says."
+            say!("Board and schematic say different things about this part. Update the board to take \
+             over what the schematic says.")
         }
         OnBoard::FootprintFiltersMismatch => {
-            "The symbol lists which footprints fit, and this is none of them. Compare the pins \
-             before you keep it."
+            say!("The symbol lists which footprints fit, and this is none of them. Compare the pins \
+             before you keep it.")
         }
         OnBoard::LibFootprintIssues => {
-            "So nobody can tell whether this footprint is up to date. The board can be made \
-             without it."
+            say!("So nobody can tell whether this footprint is up to date. The board can be made \
+             without it.")
         }
         OnBoard::LibFootprintMismatch => {
-            "Fine if you changed it on purpose. Otherwise the library may have a newer one."
+            say!("Fine if you changed it on purpose. Otherwise the library may have a newer one.")
         }
         _ => return None,
     })
@@ -810,7 +811,7 @@ impl App {
                 _ => "join",
             };
             let mut tip = Tip::new(key, Level::Problem, f.kind.title()).lesson("checks");
-            tip.says = says_of(f);
+            tip.says = String::from(says_of(f));
             tip.nodes = f.items.iter().map(|i| i.node).collect();
             (tip.sheet, tip.at) = (f.sheet, Some(f.at));
             tip
@@ -837,11 +838,11 @@ impl App {
             let is_error = first.severity == Severity::Error;
             let level = if is_error { Level::Problem } else { Level::Advice };
             let title = match group.len() {
-                1 => first.kind.title().to_owned(),
-                n => format!("{}, {n} times", first.kind.title()),
+                1 => Said::from(first.kind.title().to_owned()),
+                n => say!("{}, {n} times", first.kind.title()),
             };
             let mut tip = Tip::new(key, level, title).lesson("checks");
-            tip.says = says_of(first);
+            tip.says = String::from(says_of(first));
             tip.nodes = first.items.iter().map(|i| i.node).collect();
             tip.at = Some(first.at);
             Some(tip)
@@ -965,22 +966,22 @@ impl App {
         let words = match what {
             Decision::Leave(i) if i < found.len() => {
                 verdicts.set_fine(found.remove(i), true);
-                "Left out. It stays at the end of the list".to_owned()
+                say!("Left out. It stays at the end of the list")
             }
             Decision::Hide(i) if i < found.len() => {
                 let kind = found[i].kind;
                 verdicts.set_hidden(kind, true);
                 found.retain(|f| f.kind != kind);
-                format!("Hidden in this project: {}", kind.title())
+                say!("Hidden in this project: {}", kind.title())
             }
             Decision::Mind(i) if i < list.fine.len() => {
                 verdicts.set_fine(list.fine.remove(i), false);
-                "Back in the list".to_owned()
+                say!("Back in the list")
             }
             Decision::Unhide(i) if i < list.hidden.len() => {
                 let kind = list.hidden.remove(i);
                 verdicts.set_hidden(kind, false);
-                format!("Back in the list: {}", kind.title())
+                say!("Back in the list: {}", kind.title())
             }
             _ => return,
         };
@@ -988,7 +989,7 @@ impl App {
         (list.seen, list.shown) = (Seen::Nothing, None);
         match saved {
             Ok(()) => self.tell(words, false),
-            Err(e) => self.tell(format!("The project file could not be written: {}", unwritten(&e)), true),
+            Err(e) => self.tell(say!("The project file could not be written: {}", unwritten(&e)), true),
         }
     }
 
@@ -1022,15 +1023,15 @@ impl App {
         let open_errors = found.iter().filter(is_open);
         let open_errors = open_errors.filter(|f| f.severity == Severity::Error).count();
         let (words, color) = match (errors - open_errors, found.len() - open) {
-            (_, 0) if self.is_behind() => ("Looking again…".to_owned(), theme::QUIET),
-            (_, 0) if self.on_schematic() && open > 0 => ("No other mistakes".to_owned(), theme::QUIET),
-            (_, 0) => ("No mistakes".to_owned(), theme::QUIET),
+            (_, 0) if self.is_behind() => (say!("Looking again…"), theme::QUIET),
+            (_, 0) if self.on_schematic() && open > 0 => (say!("No other mistakes"), theme::QUIET),
+            (_, 0) => (say!("No mistakes"), theme::QUIET),
             (0, _) => {
                 let n = to_look_at(found.iter().filter(|f| !is_open(f)));
-                (format!("{n} to look at"), theme::WARNING)
+                (say!("{n} to look at"), theme::WARNING)
             }
-            (1, _) => ("1 mistake".to_owned(), theme::ERROR),
-            (n, _) => (format!("{n} mistakes"), theme::ERROR),
+            (1, _) => (say!("1 mistake"), theme::ERROR),
+            (n, _) => (say!("{n} mistakes"), theme::ERROR),
         };
         let is_good = found.len() == open && !self.is_behind();
         let style = text(theme::SMALL, theme::TEXT);
@@ -1056,7 +1057,7 @@ impl App {
         self.dock(area);
         let mut rest = area;
         let head = rest.cut_top(theme::HEAD_ROW);
-        let close = self.ui.closable(head, "Mistakes", "", "close checks");
+        let close = self.ui.closable(head, say!("Mistakes"), "", "close checks");
         rest.cut_top(8.0);
         let (body, small) = (text(theme::BODY, theme::TEXT), text(theme::SMALL, theme::QUIET));
         let light = text(theme::SMALL, theme::TEXT);
@@ -1079,41 +1080,41 @@ impl App {
         let mut shows_missing = self.checks.shows_missing;
         self.ui.scrolled("checks", rest, |ui, at| {
             let mut y = at.y;
-            let says = |ui: &mut Ui, y: &mut f32, words: &str, color| {
+            let says = |ui: &mut Ui, y: &mut f32, words: &Said, color| {
                 let place = Area::new(at.x + 14.0, *y, at.w - 28.0, 1e4);
                 *y += ui.paragraph(place, words, STEP, text(theme::SMALL, color)) + GAP;
             };
             if let Some(trouble) = &list.trouble {
-                says(ui, &mut y, trouble, theme::WARNING);
+                says(ui, &mut y, &Said::from(trouble.to_owned()), theme::WARNING);
             }
             match (&list.found, pages) {
-                (None, Some(_)) => says(ui, &mut y, "Looking at the schematic…", theme::QUIET),
-                (None, None) => says(ui, &mut y, "Looking at the board…", theme::QUIET),
+                (None, Some(_)) => says(ui, &mut y, &say!("Looking at the schematic…"), theme::QUIET),
+                (None, None) => says(ui, &mut y, &say!("Looking at the board…"), theme::QUIET),
                 (Some(f), _) if f.is_empty() && is_behind => {
-                    says(ui, &mut y, "Looking again after your change…", theme::QUIET);
+                    says(ui, &mut y, &say!("Looking again after your change…"), theme::QUIET);
                 }
                 (Some(f), _) if f.is_empty() => {
                     let words = match is_blank {
-                        true => "There is nothing to check yet. This list follows each change you make.",
-                        false => "None found. This list follows each change you make.",
+                        true => say!("There is nothing to check yet. This list follows each change you make."),
+                        false => say!("None found. This list follows each change you make."),
                     };
-                    says(ui, &mut y, words, theme::QUIET);
+                    says(ui, &mut y, &words, theme::QUIET);
                 }
                 _ => {}
             }
             // What the program can do by itself comes first.
             if let Some((done, total)) = progress {
-                let words = format!("Repairing, {done} of {total} looked at");
+                let words = say!("Repairing, {done} of {total} looked at");
                 says(ui, &mut y, &words, theme::QUIET);
                 let row = Area::new(at.x, y, at.w, theme::BUTTON).inset(14.0, 0.0);
                 y += theme::BUTTON + GAP;
-                if ui.side_button("stop repairs", row, "Stop and keep these") {
+                if ui.side_button("stop repairs", row, say!("Stop and keep these")) {
                     decision = Some(Decision::Run(Command::Repair));
                 }
             } else if may_help > 1 {
                 let row = Area::new(at.x, y, at.w, theme::BUTTON).inset(14.0, 0.0);
                 y += theme::BUTTON + GAP;
-                if ui.side_button("repair all", row, "Repair all that can be") {
+                if ui.side_button("repair all", row, say!("Repair all that can be")) {
                     decision = Some(Decision::Run(Command::Repair));
                 }
             }
@@ -1141,11 +1142,11 @@ impl App {
                 }
                 if let Some((label, way)) = settles(kind).filter(|_| is_quiet) {
                     let words =
-                        "The board differs from the schematic. The update shows each change first.";
+                        say!("The board differs from the schematic. The update shows each change first.");
                     let row = Area::new(at.x + 30.0, y, at.w - 44.0, 1e4);
                     y += ui.paragraph(row, words, STEP, small) + GAP;
                     let place =
-                        Area { h: theme::BUTTON, w: ui.width(label, body) + 20.0, y, ..row };
+                        Area { h: theme::BUTTON, w: ui.width(&label, body) + 20.0, y, ..row };
                     y += theme::BUTTON + GAP;
                     if ui.side_button(&format!("settle {from}"), place, label) {
                         decision = Some(way);
@@ -1164,37 +1165,37 @@ impl App {
                     let (i, f) = (from + one, &group[one]);
                     let names = name_of(f);
                     let wide = at.w - 44.0;
-                    let (mut lines, mut help) = (vec![names], Vec::new());
+                    let (mut lines, mut help) = (vec![Said::from(names)], Vec::new());
                     if is_shown {
                         lines = ui.wrapped(&lines[0], wide, 6, body);
                         // On a board the message has the sizes.
                         let words = match (remedy_of(f), kind) {
                             (Some(r), Kind::Board(_) | Kind::Join(_) | Kind::Wish(_)) => {
-                                let size = size_words(f).unwrap_or_else(|| f.message.clone());
-                                format!("{size}. {r}")
+                                let size = size_words(f).unwrap_or_else(|| f.message.clone().into());
+                                Said::from(say!("{size}. {r}"))
                             }
-                            (Some(r), _) => r.to_owned(),
-                            (None, _) => size_words(f).unwrap_or_else(|| f.message.clone()),
+                            (Some(r), _) => r.to_owned().into(),
+                            (None, _) => size_words(f).unwrap_or_else(|| f.message.clone().into()),
                         };
                         if these.len() > 1 {
                             let which = one - these.start + 1;
-                            help.push(format!("{which} of {}. Click again for the next.", these.len()));
+                            help.push(say!("{which} of {n}. Click again for the next.", n = these.len()));
                         }
                         help.extend(ui.wrapped(&words, wide, 8, small));
                         for detail in f.details.iter().take(MOST_DETAILS) {
                             help.extend(ui.wrapped(detail, wide, 3, small));
                         }
                         if f.details.len() > MOST_DETAILS {
-                            help.push(format!("And {} more.", f.details.len() - MOST_DETAILS));
+                            help.push(say!("And {n} more.", n = f.details.len() - MOST_DETAILS));
                         }
-                        if let Some(theirs) = kind.in_kicad().filter(|t| !words.contains(t)) {
-                            help.extend(ui.wrapped(&format!("KiCad: “{theirs}”"), wide, 3, small));
+                        if let Some(theirs) = kind.in_kicad().filter(|t| !words.english().contains(t)) {
+                            help.extend(ui.wrapped(&say!("KiCad: “{theirs}”"), wide, 3, small));
                         }
                     }
                     let own = state.as_ref().filter(|_| is_shown);
                     let repair = match own {
                         Some(State::Ready(words)) => ui.wrapped(words, wide, 8, light),
-                        Some(State::Working) => vec!["Looking for a repair…".to_owned()],
+                        Some(State::Working) => vec![say!("Looking for a repair…")],
                         Some(State::No(why)) => ui.wrapped(why, wide, 4, small),
                         None => Vec::new(),
                     };
@@ -1251,47 +1252,47 @@ impl App {
                     }
                     if is_ready {
                         inner.cut_top(GAP);
-                        if ui.main_button("Repair", inner.cut_top(theme::BUTTON)) {
+                        if ui.main_button(say!("Repair"), inner.cut_top(theme::BUTTON)) {
                             decision = Some(Decision::Repair);
                         }
                         inner.cut_top(GAP);
                     }
                     inner.cut_top(if repair.is_empty() { 0.0 } else { GAP });
-                    let choices: &[(&str, Decision)] = match kind {
-                        Kind::Wish(Unmet::Place) => &[
-                            ("Put it there", Decision::Put(i)),
-                            ("Keep it here", Decision::Keep(i)),
+                    let choices: Vec<(Said, Decision)> = match kind {
+                        Kind::Wish(Unmet::Place) => vec![
+                            (say!("Put it there"), Decision::Put(i)),
+                            (say!("Keep it here"), Decision::Keep(i)),
                         ],
-                        Kind::Wish(Unmet::Height) => &[("Free height", Decision::Heights)],
-                        Kind::Wish(Unmet::Guess) => &[
-                            ("It is right", Decision::Right(i)),
-                            ("Other size", Decision::Apart(i)),
-                            ("No module", Decision::Alone(i)),
+                        Kind::Wish(Unmet::Height) => vec![(say!("Free height"), Decision::Heights)],
+                        Kind::Wish(Unmet::Guess) => vec![
+                            (say!("It is right"), Decision::Right(i)),
+                            (say!("Other size"), Decision::Apart(i)),
+                            (say!("No module"), Decision::Alone(i)),
                         ],
-                        Kind::Wish(Unmet::Rows) => &[
-                            ("New layout", Decision::Anew),
-                            ("Other size", Decision::Apart(i)),
-                            ("No module", Decision::Alone(i)),
+                        Kind::Wish(Unmet::Rows) => vec![
+                            (say!("New layout"), Decision::Anew),
+                            (say!("Other size"), Decision::Apart(i)),
+                            (say!("No module"), Decision::Alone(i)),
                         ],
-                        Kind::Wish(Unmet::Under) => &[
-                            ("New layout", Decision::Anew),
-                            ("Keep it here", Decision::Keep(i)),
+                        Kind::Wish(Unmet::Under) => vec![
+                            (say!("New layout"), Decision::Anew),
+                            (say!("Keep it here"), Decision::Keep(i)),
                         ],
                         Kind::Bend(_) => match f.rule.as_deref().and_then(ecad_flex::Repair::named) {
-                            Some(title) => &[(title, Decision::Unbend(i)), ("Bends", Decision::Run(Command::Flex))],
-                            None => &[("Bends", Decision::Run(Command::Flex))],
+                            Some(title) => vec![(Said::known(title), Decision::Unbend(i)), (say!("Bends"), Decision::Run(Command::Flex))],
+                            None => vec![(say!("Bends"), Decision::Run(Command::Flex))],
                         },
                         _ => match settles(kind) {
-                            Some(way) => &[way, ("This is fine", Decision::Leave(i))],
-                            None => &[
-                                ("This is fine", Decision::Leave(i)),
-                                ("Hide this kind", Decision::Hide(i)),
+                            Some(way) => vec![way, (say!("This is fine"), Decision::Leave(i))],
+                            None => vec![
+                                (say!("This is fine"), Decision::Leave(i)),
+                                (say!("Hide this kind"), Decision::Hide(i)),
                             ],
                         },
                     };
-                    for &(label, choice) in choices {
-                        let w = ui.width(label, body) + 20.0;
-                        if ui.side_button(label, inner.cut_left(w), label) {
+                    for (label, choice) in choices {
+                        let w = ui.width(&label, body) + 20.0;
+                        if ui.side_button(&label, inner.cut_left(w), &label) {
                             decision = Some(choice);
                         }
                         inner.cut_left(8.0);
@@ -1310,9 +1311,9 @@ impl App {
                     let mut inner = row.inset(14.0, 0.0);
                     inner.cut_left(16.0);
                     let words = match (is_quiet, group.len() - alike[..most].iter().map(Range::len).sum::<usize>()) {
-                        (true, 1) => "Show it".to_owned(),
-                        (true, n) => format!("Show all {n}"),
-                        (false, n) => format!("{n} more"),
+                        (true, 1) => say!("Show it"),
+                        (true, n) => say!("Show all {n}"),
+                        (false, n) => say!("{n} more"),
                     };
                     ui.text(inner, Side::Left, &words, small);
                 }
@@ -1320,17 +1321,17 @@ impl App {
 
             y += GAP;
             for words in &list.oven {
-                says(ui, &mut y, words, theme::QUIET);
+                says(ui, &mut y, &Said::from(words.to_owned()), theme::QUIET);
             }
             let left_out = list.fine.len() + list.hidden.len();
             if left_out > 0
-                && fold(ui, at, &mut y, &format!("{left_out} left out"), &mut shows_fine)
+                && fold(ui, at, &mut y, &say!("{left_out} left out"), &mut shows_fine)
             {
                 let kinds = list.hidden.iter().enumerate();
                 let kinds =
-                    kinds.map(|(i, k)| (Decision::Unhide(i), format!("All: {}", k.title())));
+                    kinds.map(|(i, k)| (Decision::Unhide(i), say!("All: {}", k.title())));
                 let single = list.fine.iter().enumerate();
-                let single = single.map(|(i, f)| (Decision::Mind(i), f.message.clone()));
+                let single = single.map(|(i, f)| (Decision::Mind(i), Said::from(f.message.clone())));
                 for (n, (choice, words)) in kinds.chain(single).enumerate() {
                     let lines = ui.wrapped(&words, at.w - 44.0, 3, small);
                     let h = lines.len() as f32 * STEP + theme::BUTTON + 3.0 * GAP;
@@ -1345,8 +1346,8 @@ impl App {
                         ui.text(inner.cut_top(STEP), Side::Left, line, small);
                     }
                     inner.cut_top(GAP);
-                    let label = "Show again";
-                    let place = inner.cut_top(theme::BUTTON).cut_left(ui.width(label, body) + 20.0);
+                    let label = say!("Show again");
+                    let place = inner.cut_top(theme::BUTTON).cut_left(ui.width(&label, body) + 20.0);
                     if ui.side_button(&format!("show again {n}"), place, label) {
                         decision = Some(choice);
                     }
@@ -1354,16 +1355,16 @@ impl App {
             }
             // A short list must not look like a promise.
             if !has_schematic {
-                let words = "There is no schematic next to this board, so nobody compared the two.";
-                says(ui, &mut y, words, theme::QUIET);
+                let words = say!("There is no schematic next to this board, so nobody compared the two.");
+                says(ui, &mut y, &words, theme::QUIET);
             }
             let missing: Vec<&str> = match pages {
                 None => ecad_drc::unchecked().map(OnBoard::title).collect(),
                 Some(_) => Vec::new(),
             };
             let words = match missing.len() {
-                1 => "1 kind is not checked yet".to_owned(),
-                n => format!("{n} kinds are not checked yet"),
+                1 => say!("1 kind is not checked yet"),
+                n => say!("{n} kinds are not checked yet"),
             };
             if !missing.is_empty() && fold(ui, at, &mut y, &words, &mut shows_missing) {
                 for title in missing {
@@ -1399,26 +1400,26 @@ impl App {
 }
 
 /// The command that settles all findings of a kind.
-fn settles(kind: Kind) -> Option<(&'static str, Decision)> {
+fn settles(kind: Kind) -> Option<(Said, Decision)> {
     use OnBoard::*;
     let behind =
         [MissingFootprint, NetConflict, FootprintSymbolMismatch, FootprintSymbolFieldMismatch];
     match kind {
         Kind::Board(k) if behind.contains(&k) => {
-            Some(("Update the board", Decision::Run(Command::Update)))
+            Some((say!("Update the board"), Decision::Run(Command::Update)))
         }
         Kind::Page(OnPage::Unannotated | OnPage::DuplicateReference) => {
-            Some(("Number the parts", Decision::Run(Command::Number)))
+            Some((say!("Number the parts"), Decision::Run(Command::Number)))
         }
         _ => None,
     }
 }
 
 /// A row that opens and closes what follows. Gives whether that is open.
-fn fold(ui: &mut Ui, at: Area, y: &mut f32, words: &str, open: &mut bool) -> bool {
+fn fold(ui: &mut Ui, at: Area, y: &mut f32, words: &Said, open: &mut bool) -> bool {
     let row = Area::new(at.x, *y, at.w, theme::ROW);
     *y += theme::ROW;
-    let r = ui.sense(id(("fold", words)), row);
+    let r = ui.sense(id(("fold", words.english())), row);
     if r.hovered {
         ui.fill(row, 0.0, theme::HOVER);
     }
@@ -1481,6 +1482,6 @@ mod tests {
         };
         assert!(said("").is_empty(), "{:?}", said(""));
         let track = r#"(segment (start 0 0) (end 9 0) (width 0.2) (layer "F.Cu") (net 0) (uuid "t"))"#;
-        assert!(said(track).contains(&"No edge is drawn yet".to_owned()), "{:?}", said(track));
+        assert!(said(track).contains(&Said::name("No edge is drawn yet")), "{:?}", said(track));
     }
 }

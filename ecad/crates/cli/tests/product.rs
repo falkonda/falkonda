@@ -64,6 +64,9 @@ fn from_two_boards_to_a_cable() {
     let (_, says) = ecad(&[&file, "accept", "1"]);
     assert!(says.contains("eye is not connected"), "{says}");
     assert!(ecad(&[&file]).1.contains("1 said to be fine"));
+    // With more boards than cores too: once they waited for each other for ever.
+    let _ = Command::new(env!("CARGO_BIN_EXE_ecad")).args(["product", &file, "make", &at("few")]).env("RAYON_NUM_THREADS", "1").output().unwrap();
+    assert!(folder.join("few/Fan").exists());
     let (_, says) = ecad(&[&file, "make", &at("out")]);
     assert!(says.contains("wrote"), "{says}");
     for made in ["out/parts.csv", "out/cables.csv", "out/cable-parts.csv", "out/cables.pdf", "out/main", "out/Fan"] {

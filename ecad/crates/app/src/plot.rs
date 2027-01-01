@@ -1,6 +1,7 @@
 //! A plot as on the screen of an instrument: one trace, the values that count beside it, and what is
 //! under the pointer read out above.
 
+use ecad_say::Said;
 use crate::theme::{self, Color};
 use crate::ui::{Area, Side, Ui, text};
 use ecad_bench::{amps, three};
@@ -15,9 +16,9 @@ const APART: f32 = 14.0;
 pub const GAP: f32 = 7.0;
 
 /// What is drawn, in whatever measure the two axes have: a scale may count in powers of ten.
-pub struct Plot<'a> {
+pub struct Plot {
     /// What is seen, in a few words.
-    pub words: &'a str,
+    pub words: Said,
     /// The trace, from left to right.
     pub trace: Vec<[f64; 2]>,
     /// The same in other cases, each in its own colour.
@@ -31,12 +32,12 @@ pub struct Plot<'a> {
     pub ticks: Vec<(f64, String)>,
     pub levels: Vec<(f64, String, Color)>,
     /// A value that something is made for.
-    pub limit: Option<(String, f64, Color)>,
+    pub limit: Option<(Said, f64, Color)>,
     /// A place on the trace that is marked, and named if it has words.
-    pub dot: Option<([f64; 2], Option<String>)>,
+    pub dot: Option<([f64; 2], Option<Said>)>,
 }
 
-impl Plot<'_> {
+impl Plot {
     /// Draws it from `y` on, and moves that below it. `reads` tells about a place on the trace. Gives
     /// what is under the pointer.
     pub fn show(
@@ -44,7 +45,7 @@ impl Plot<'_> {
         ui: &mut Ui,
         area: Area,
         y: &mut f32,
-        reads: impl Fn(f64, f64) -> String,
+        reads: impl Fn(f64, f64) -> Said,
     ) -> Option<f64> {
         let mut rest = Area { y: *y, h: SCREEN + 2.0 * LINE, ..area };
         *y += rest.h + GAP;
@@ -120,7 +121,7 @@ impl Plot<'_> {
                 ui.text(area, Side::Left, words, text(theme::SMALL, theme::TEXT));
             }
         }
-        ui.text(top, Side::Left, self.words, small);
+        ui.text(top, Side::Left, &self.words, small);
         read
     }
 }

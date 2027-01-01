@@ -1,6 +1,6 @@
 //! Works out flat shapes from the words of the language, exactly and without a kernel.
 use kern_math::{Aabb3, Frame, Point3, Transform, Vec3};
-use kern_script::kernel::{BoolOp, By, Chamfer, Ctx, EdgeInfo, FaceInfo, Format, KResult, Kernel, Law, Mass, Part, Path, Profile, Strip};
+use kern_script::kernel::{BoolOp, By, Chamfer, Ctx, EdgeInfo, FaceInfo, Format, Join, KResult, Kernel, Law, Mass, Part, Path, Profile, Rail, Seam, Strip};
 use kern_script::{Options, Recorder, Runner, Solid};
 use std::sync::Mutex;
 
@@ -30,7 +30,12 @@ impl Kernel for Pencil {
     fn offset(&self, cx: &Ctx, b: &Solid, d: f64) -> KResult<Solid> { self.hand.offset(cx, b, d) }
     fn split(&self, cx: &Ctx, b: &Solid, by: &By<'_, Solid>) -> KResult<[Vec<Solid>; 2]> { self.hand.split(cx, b, by) }
     fn extend(&self, cx: &Ctx, b: &Solid, e: &[usize], d: f64) -> KResult<Solid> { self.hand.extend(cx, b, e, d) }
-    fn patch(&self, cx: &Ctx, e: &[(&Solid, &[usize])], l: &[Path], smooth: bool, full: f64) -> KResult<Vec<Solid>> { self.hand.patch(cx, e, l, smooth, full) }
+    fn patch(&self, cx: &Ctx, e: &[(&Solid, &[usize], Join)], l: &[Path], inner: &[Path], full: f64) -> KResult<Vec<Solid>> { self.hand.patch(cx, e, l, inner, full) }
+    fn net(&self, cx: &Ctx, across: &[Rail<'_, Solid>], along: &[Rail<'_, Solid>]) -> KResult<Solid> { self.hand.net(cx, across, along) }
+    fn fit(&self, cx: &Ctx, b: &Solid, e: &[usize], to: &Rail<'_, Solid>, reach: f64) -> KResult<Solid> { self.hand.fit(cx, b, e, to, reach) }
+    fn untrim(&self, cx: &Ctx, b: &Solid, e: Option<&[usize]>) -> KResult<Solid> { self.hand.untrim(cx, b, e) }
+    fn seam(&self, b: &Solid, e: usize) -> KResult<Seam> { self.hand.seam(b, e) }
+    fn between(&self, a: &Solid, e: usize, b: &Solid, l: &[usize]) -> KResult<Seam> { self.hand.between(a, e, b, l) }
     fn ruled(&self, cx: &Ctx, b: &Solid, e: &[usize], along: Option<Vec3>, d: f64, angle: f64, other: bool) -> KResult<Vec<Solid>> { self.hand.ruled(cx, b, e, along, d, angle, other) }
     fn remove(&self, cx: &Ctx, b: &Solid, f: &[usize]) -> KResult<Vec<Solid>> { self.hand.remove(cx, b, f) }
     fn replace(&self, cx: &Ctx, b: &Solid, f: &[usize], by: &By<'_, Solid>) -> KResult<Vec<Solid>> { self.hand.replace(cx, b, f, by) }

@@ -15,6 +15,10 @@ use crate::price::{Group, Prices};
 #[derive(Clone, Debug)]
 pub struct Costs {
     pub via: f32,
+    /// Where it has pads, counted in points of the grid, if a via costs more elsewhere.
+    pub near: Vec<[f32; 2]>,
+    /// How far from them that starts, and how much more.
+    pub far: (f32, f32),
     /// For each layer, a step across, down, and diagonally.
     pub layers: Vec<[f32; 3]>,
     /// How much worse each net in the way makes a point. Infinite if nets must not be crossed.
@@ -28,6 +32,14 @@ pub struct Costs {
 }
 
 impl Costs {
+    /// What a via costs at a place.
+    #[inline]
+    pub fn via_at(&self, x: usize, y: usize) -> f32 {
+        let (reach, more) = self.far;
+        let is_near = |p: &[f32; 2]| (p[0] - x as f32).powi(2) + (p[1] - y as f32).powi(2) <= reach * reach;
+        if self.near.is_empty() || self.near.iter().any(is_near) { self.via } else { self.via + more }
+    }
+
     /// How much worse a kind of via is: the usual one, the small one, and those that do not go through the board.
     #[inline]
     pub fn of_kind(&self, kind: usize) -> f32 {
@@ -831,6 +843,7 @@ impl Query<'_> {
         }
         let history = maps.history[maps.history_at(grid.layers, x, y)];
         let is_in_pad = maps.is_in_pad(at);
+        let here = self.costs.via_at(x, y);
         // Those that go on from this layer, the best first: how good they are, what is spent with them, and what they join.
         let mut kinds = [(f32::INFINITY, f32::INFINITY, 0, 0); MAX_KINDS];
         let mut count = 0;
@@ -843,7 +856,7 @@ impl Query<'_> {
             if f < f32::INFINITY {
                 // A short one is filled anyway.
                 let in_pad = if is_in_pad && k < 2 { VIA_IN_PAD } else { 1.0 };
-                let cost = node.cost + (self.costs.via + (f - 1.0) * self.costs.via.max(4.0)) * (1.0 + history) * in_pad;
+                let cost = node.cost + (here + (f - 1.0) * here.max(4.0)) * (1.0 + history) * in_pad;
                 let place = kinds[..count].iter().position(|o| f < o.0).unwrap_or(count);
                 kinds[place..=count].rotate_right(1);
                 kinds[place] = (f, cost, *joins, k);
@@ -935,7 +948,8 @@ impl Query<'_> {
                     if f == f32::INFINITY {
                         continue;
                     }
-                    let via = (self.costs.via + (f - 1.0) * self.costs.via.max(4.0)) * (1.0 + maps.history[maps.history_at(grid.layers, x + x0, y + y0)]);
+                    let here = self.costs.via_at(x + x0, y + y0);
+                    let via = (here + (f - 1.0) * here.max(4.0)) * (1.0 + maps.history[maps.history_at(grid.layers, x + x0, y + y0)]);
                     let is_better = |s: &Scratch, l: usize, cost: f32| {
                         let old = s.nodes.get((l * h + y) * w + x);
                         old.mark >> ROUND != round || old.mark & DONE == 0 && old.cost > cost
@@ -1046,5 +1060,17 @@ impl Query<'_> {
             let (d, need) = (self.maps.via_place(of[other] as usize, v.at as usize) - p, (self.drill(kind) + self.drill(other)) / 2.0 + self.hole_gap);
             d.x * d.x + d.y * d.y >= need * need
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn vias_far_from_the_pads_cost_more() {
+        let costs = Costs { via: 4.0, near: vec![[10.0, 10.0], [90.0, 10.0]], far: (15.0, 30.0), layers: vec![[1.0; 3]], conflict: 1.0, short: f32::INFINITY, least: 1.0, stacks: 0 };
+        assert_eq!([(10, 25), (90, 0), (50, 10), (10, 26)].map(|(x, y)| costs.via_at(x, y)), [4.0, 4.0, 34.0, 34.0]);
+        assert_eq!(Costs { near: Vec::new(), ..costs }.via_at(50, 10), 4.0);
     }
 }
