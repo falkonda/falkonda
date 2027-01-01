@@ -53,6 +53,8 @@ pub mod shot;
 mod sight;
 mod sleeper;
 mod letter;
+#[cfg(target_os = "macos")]
+mod mac;
 mod sketch;
 mod table;
 pub mod theme;

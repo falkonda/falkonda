@@ -30,7 +30,9 @@ pub fn bar(v: &mut V<'_>) -> El {
         let e = if small { e.w(32.0).tip(format!("{} {n} is ready", crate::who().name), "", "") } else { e.pads(0.0, 13.0, 0.0, 10.0).kid(text(words(&n), mid())) };
         if on { e.fill(t.hover) } else { e }
     });
-    let mut left = row().even().min_w(need.min(a.size.x - 344.0 - if part || a.guests.here.is_some() { 274.0 } else { 174.0 } - sign).max(0.0)).gap(4.0).kid(mark);
+    // a Mac has its own buttons there
+    let lights = if a.lights { LIGHTS / a.set.scale as f32 } else { 0.0 };
+    let mut left = row().even().min_w(need.min(a.size.x - lights - 344.0 - if part || a.guests.here.is_some() { 274.0 } else { 174.0 } - sign).max(0.0)).gap(4.0).kid(mark);
     let mut tabs = row().gap(4.0).shrink(1.0).clip().pads(2.0, 1.0, 2.0, 1.0);
     for id in &a.tabs { if let Some(w) = a.works.iter().find(|w| w.id == *id) { tabs = tabs.kid(tab(v, w)); } }
     for s in &a.guests.seats { tabs = tabs.kid(guest_tab(v, s)); }
@@ -46,11 +48,14 @@ pub fn bar(v: &mut V<'_>) -> El {
     right = right.kid(ib(t, "book", matches!(a.sheet, Some(Sheet::Guide)), act(|a| a.open_manual())).tip("Guides", "F1", "Every function, step by step"));
     right = right.kid(ib(t, "settings", matches!(a.sheet, Some(Sheet::Settings(_))), act(|a| a.sheet = Some(Sheet::Settings("look")))).tip("Settings", "Ctrl ,", ""));
     right = right.kid(window_buttons(v));
-    carried(row().pad(8.0, 0.0).gap(14.0).kid(left).kid(find).kid(right))
+    carried(row().pads(0.0, 8.0, 0.0, 8.0 + lights).gap(14.0).kid(left).kid(find).kid(right))
 }
-/// The window has no other frame, so its buttons are here.
+/// How wide the buttons of a Mac's window are, with the room around them.
+const LIGHTS: f32 = 72.0;
+/// The window has no other frame, so its buttons are here. Only a Mac draws its own, and hides them in full screen.
 pub fn window_buttons(v: &V<'_>) -> El {
     let (a, t) = (v.a, v.t);
+    if a.lights || cfg!(target_os = "macos") && a.full { return row(); }
     let b = |ic: &'static str, name: &'static str, w: Want| ib_of(t, ic, 30.0, 17.0, false, act(move |a| a.wants.push(w.clone()))).tip(name, "", "");
     row().gap(1.0).shrink(0.0).margin(0.0, 0.0, 0.0, 4.0).kid(b("low", "Minimise", Want::Small)).kid(b(if a.full { "unfull" } else { "full" }, if a.full { "Restore" } else { "Maximise" }, Want::Large)).kid(ib_of(t, "close", 30.0, 18.0, false, act(|a| a.close())).tip("Close", "Ctrl Q", ""))
 }
