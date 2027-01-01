@@ -835,12 +835,30 @@ impl App {
     fn finish_wire(&mut self) {
         let Some(d) = &mut self.drawing else { return };
         let wire = d.wire().filter(|w| w.points.len() > 1);
-        let label = if d.is_bus() { "Draw a bus" } else { "Draw a wire" };
+        let is_bus = d.is_bus();
+        let label = if is_bus { "Draw a bus" } else { "Draw a wire" };
         self.drop_begun();
         if let Some(wire) = wire {
             self.commit(label, &wire, |_| Some(Vec::new()));
-            self.has_wired(&[wire.points[0], wire.points[wire.points.len() - 1]]);
+            let ends = [wire.points[0], wire.points[wire.points.len() - 1]];
+            self.has_wired(&ends);
+            if is_bus {
+                self.offer_branch(&ends);
+            }
         }
+    }
+
+    /// A new bus that begins on another one is chosen, so that one can say which lines go along it.
+    fn offer_branch(&mut self, ends: &[Pt]) {
+        let Some(doc) = &mut self.doc else { return };
+        let Some(pages) = &doc.pages else { return };
+        let page = pages.page();
+        let begins = |l: &&ecad_schematic::Line| l.is_bus && page.branch_of(l.node).is_some_and(|b| ends.contains(&b.at));
+        let Some(line) = page.lines.iter().find(begins).map(|l| l.node) else { return };
+        let item = doc.scene.items.iter().position(|i| i.source == ecad_scene::Source::Node(line));
+        doc.selection = item.map(|i| crate::document::Target::Item(i as u32)).into_iter().collect();
+        self.drop_tool();
+        self.tell("All lines of the bus go along here. For only some of them, change “Lines in it” at the right, to 3..0 for example".to_owned(), false);
     }
 
     fn mark_unused(&mut self, at: Spot) {

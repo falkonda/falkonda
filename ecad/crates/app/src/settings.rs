@@ -30,6 +30,8 @@ pub enum Setting {
     SheetName,
     /// The number of a sheet. Others make room.
     Page,
+    /// Which lines of a bus go along this branch of it.
+    Lines,
     X,
     Y,
     Angle,
@@ -129,6 +131,7 @@ impl Setting {
             Setting::Words => "text",
             Setting::SheetName => "name of the sheet",
             Setting::Page => "page number",
+            Setting::Lines => "lines of a branch",
             Setting::X | Setting::Y => "position",
             Setting::Angle | Setting::TurnX | Setting::TurnY => "rotation",
             Setting::Rise => "height",
@@ -321,8 +324,29 @@ impl Document {
             },
             Meant::SheetPin(..) => rows([(TITLE, Words), ("Shape", Shape)]),
             Meant::Note(_) => rows([(TITLE, Words), ("Size", Size)]),
+            Meant::Other if self.branch(pages, t).is_some() => rows([("Lines in it", Lines)]),
             Meant::Other => Vec::new(),
         }
+    }
+
+    /// The line of a bus that begins on another one.
+    fn branch(&self, pages: &Pages, t: Target) -> Option<ecad_schematic::Branch> {
+        let Target::Item(i) = t else { return None };
+        let Source::Node(n) = self.item(i).source else { return None };
+        pages.page().branch_of(n)
+    }
+
+    /// Only these lines of the bus go along its branch.
+    fn set_lines(&mut self, t: Target, text: &str) -> Result<(), String> {
+        let Some(pages) = &self.pages else { return Ok(()) };
+        let Some(branch) = self.branch(pages, t) else { return Ok(()) };
+        if escape_net_name(text) == branch.bus {
+            return Ok(());
+        }
+        let page = pages.design.sheets[pages.sheet].page;
+        let name = pages.design.name_of_branch(page, &branch, &escape_net_name(text))?;
+        let done = self.change_page("Branch off a bus", |e| Ok(Some(vec![e.branch_off(&branch, &name)?])));
+        done.map_err(|e| e.to_string())
     }
 
     /// The nets of a board, those with the most pads first.
@@ -537,7 +561,7 @@ impl Document {
                     _ => Some(unescape(words)),
                 }
             }
-            Meant::Other => None,
+            Meant::Other => self.branch(pages, t).map(|b| unescape(&b.bus)),
         }
     }
 
@@ -698,6 +722,9 @@ impl Document {
         }
         if s.shifts() && targets.iter().any(|t| self.is_locked(*t)) {
             return Err("This is locked. Press L to unlock it".to_owned());
+        }
+        if *s == Setting::Lines {
+            return targets.first().map_or(Ok(()), |t| self.set_lines(*t, &new.text));
         }
         let label = format!("Change the {}", s.name());
         if let Some(done) = self.set_in_variant(targets, s, &new, &label) {
@@ -1100,7 +1127,7 @@ impl New {
                 let number: Option<u32> = text.trim().parse().ok().filter(|n| *n < 6);
                 new.text = number.ok_or("This is a number from 0 to 5")?.to_string();
             }
-            Setting::Value | Setting::Field(_) | Setting::Place | Setting::Printed | Setting::AreaName => {
+            Setting::Value | Setting::Field(_) | Setting::Place | Setting::Printed | Setting::AreaName | Setting::Lines => {
                 new.text = text.trim().to_owned()
             }
             Setting::Words => {

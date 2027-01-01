@@ -4,6 +4,8 @@ use crate::person::Person;
 use ecad_app::app::Command;
 use ecad_app::document::Document;
 use ecad_app::input::{Button, Event, Key};
+use ecad_app::settings::Setting;
+use ecad_geom::{Pt, format_mm, pt};
 use ecad_scene::{Ink, Surface};
 
 const G: f64 = 1.27;
@@ -253,4 +255,41 @@ fn the_first_wire_of_a_page_is_seen_while_it_is_drawn() {
     p.points(160.0, 110.0);
     p.wait(0.2);
     assert!(shows_wires(&p));
+}
+
+#[test]
+fn a_branch_of_a_bus_takes_some_lines() {
+    let (mut p, dir) = Person::with_schematic("bus-branch");
+    let doc = p.app.doc.as_mut().unwrap();
+    doc.change_page("Bus", |e| {
+        e.add_wire(&[pt(150_000_000, 150_000_000), pt(200_000_000, 150_000_000)].map(on_grid), true)?;
+        let at = on_grid(pt(150_000_000, 150_000_000));
+        e.add(&format!("(label \"D[7..0]\" (at {} {} 0))", format_mm(at.x), format_mm(at.y)))?;
+        Ok(None)
+    })
+    .unwrap();
+    p.wait(0.1);
+    p.app.run(Command::Fit);
+    p.wait(0.5);
+    let at = |x: i32, y: i32| on_grid(pt(x * 1_000_000, y * 1_000_000));
+    let (from, to) = (at(175, 150), at(175, 175));
+    p.app.run(Command::Bus);
+    p.clicks(f64::from(from.x) * 1e-6, f64::from(from.y) * 1e-6);
+    p.clicks(f64::from(to.x) * 1e-6, f64::from(to.y) * 1e-6);
+    p.clicks(f64::from(to.x) * 1e-6, f64::from(to.y) * 1e-6);
+    p.wait(0.2);
+    let chosen = p.doc().selection.clone();
+    assert_eq!(p.doc().settings(chosen[0]).len(), 1, "{:?}", p.has());
+    let set = |p: &mut Person, text: &str| p.app.doc.as_mut().unwrap().set(&chosen, &Setting::Lines, text, Default::default());
+    assert!(set(&mut p, "9..8").unwrap_err().contains("D7"));
+    set(&mut p, "3..0").unwrap();
+    let pages = p.doc().pages.as_ref().unwrap();
+    let names: Vec<&str> = pages.page().labels.iter().map(|l| &*l.text).filter(|t| t.starts_with('D')).collect();
+    assert_eq!(names, ["D[7..0]", "D[3..0]"]);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+fn on_grid(p: Pt) -> Pt {
+    let snap = |v: i32| (f64::from(v) / 1_270_000.0).round() as i32 * 1_270_000;
+    pt(snap(p.x), snap(p.y))
 }

@@ -6,6 +6,7 @@
 
 mod area;
 mod blank;
+mod branch;
 mod bends;
 mod classes;
 mod clear;
@@ -36,6 +37,7 @@ mod variants;
 mod wiring;
 
 pub use blank::BLANK;
+pub use branch::Branch;
 pub use classes::Classes;
 pub use clear::{Others, kept_free};
 pub use components::{Audience, Component, ComponentVariant, Simulated, Terminal};

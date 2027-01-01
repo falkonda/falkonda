@@ -4,6 +4,7 @@ mod advice;
 mod along;
 mod around;
 mod block;
+mod branch;
 mod supply;
 mod buy;
 mod case;
@@ -1054,6 +1055,7 @@ pub fn run() -> ExitCode {
         ["panel", file, folder, options @ ..] => panel::run(file, folder, options),
         ["product", file, words @ ..] => product::run(file, words),
         ["line-up", file, options @ ..] => line_up::run(file, options),
+        ["branch", file, words @ ..] => branch::run(file, words),
         ["replace", file, options @ ..] => replace::run(file, options),
         ["table", file, options @ ..] => table::run(file, options),
         ["pins", file, options @ ..] => pins::run(file, options),
