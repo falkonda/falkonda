@@ -1,6 +1,7 @@
 //! Opens designs of other programs. What a file is shows in its content, not in its name.
 
-use ecad_board::Board;
+use ecad_board::{Board, Layer};
+use ecad_geom::Rect;
 use ecad_import::Compound;
 pub use ecad_import::{Import, Level, Note, Report};
 use ecad_schematic::Design;
@@ -31,7 +32,7 @@ pub struct Imported {
 pub const ENDINGS: &[&str] = &[
     "PrjPcb", "PcbDoc", "CMPcbDoc", "CSPcbDoc", "SWPcbDoc", "SchDoc", "brd", "sch", "json", "zip",
     "epro", "epro2", "epcb", "esch", "dsn", "opj", "asc", "pcb", "txt", "dip",
-    "dch", "cpa", "csa",
+    "dch", "cpa", "csa", "lay6", "lay",
     "gbr", "gtl", "gbl", "drl", "xln", "gbrjob", "tgz", "gz", "tar",
 ];
 
@@ -59,7 +60,8 @@ pub fn read(path: &Path) -> io::Result<Option<Import>> {
             .or_else(|| ecad_pads::import_pair(&name, &data, &other))
             .or_else(|| ecad_diptrace::import_pair(&name, &data, &other))
             .or_else(|| ecad_cadstar::import_pair(&name, &data, &other))
-            .or_else(|| ecad_pcad::import_pair(&name, &data, &other));
+            .or_else(|| ecad_pcad::import_pair(&name, &data, &other))
+            .or_else(|| ecad_geda::import_pair(&name, (&data, path), (&other, &partner)));
         if let Some(mut design) = pair {
             let file = partner.file_name().unwrap_or_default().to_string_lossy();
             let text = format!("{file} was brought along, because it has the same parts and nets");
@@ -82,10 +84,24 @@ pub fn read(path: &Path) -> io::Result<Option<Import>> {
     if let Some(design) = ecad_pcad::import(&name, &data) {
         return Ok(Some(design));
     }
+    if let Some(design) = ecad_ltspice::import(&name, &data, &files) {
+        return Ok(Some(design));
+    }
+    let file = path.file_name().unwrap_or_default().to_string_lossy();
+    if !ecad_sprint::is_part(&file)
+        && let Some(design) = ecad_sprint::import(&name, &data)
+    {
+        return Ok(Some(design));
+    }
+    if let Some(design) = ecad_geda::import(&name, &data, Some(path)) {
+        return Ok(Some(design));
+    }
     let trouble = ecad_pads::trouble(&data)
         .or_else(|| ecad_diptrace::trouble(&data))
         .or_else(|| ecad_cadstar::trouble(&data))
-        .or_else(|| ecad_pcad::trouble(&data));
+        .or_else(|| ecad_pcad::trouble(&data))
+        .or_else(|| ecad_sprint::trouble(&file, &data))
+        .or_else(|| ecad_geda::trouble(&data));
     if let Some(why) = trouble {
         return Err(io::Error::other(why));
     }
@@ -282,7 +298,11 @@ fn finish(design: Import, folder: &Path, name: &str) -> io::Result<Imported> {
     let mut report = design.report;
     let board = folder.join(format!("{name}.kicad_pcb"));
     if design.board.as_ref().is_some_and(has_unpoured) {
-        pour(&board)?;
+        let filled = pour(&board)?;
+        if !filled {
+            let text = "Thousands of copper areas lie on top of each other, or the board's edge has tens of thousands of lines, so the areas have no copper yet. Filling them can take hours. Fill zones in the window does it";
+            report.add(ecad_import::Level::Lost, text);
+        }
     }
     if design.schematic.is_some() {
         accept_designators(&folder.join(format!("{name}.kicad_sch")), &mut report)?;
@@ -298,10 +318,14 @@ fn finish(design: Import, folder: &Path, name: &str) -> io::Result<Imported> {
 /// stay, because they are on the board and in parts lists.
 fn accept_designators(path: &Path, report: &mut Report) -> io::Result<()> {
     let design = Design::load(path).map_err(io::Error::other)?;
+    // One that is only letters is a name if no other part has it.
+    let is_name = |r: &str| {
+        r.len() > 1 && design.parts.iter().filter(|p| p.reference.eq_ignore_ascii_case(r)).count() == 1
+    };
     let odd = |r: &str| {
         !r.starts_with('#')
-            && r.contains(|c: char| c.is_ascii_digit())
             && r.ends_with(char::is_alphabetic)
+            && (r.contains(|c: char| c.is_ascii_digit()) || is_name(r))
     };
     let names: Vec<&str> =
         design.parts.iter().map(|p| p.reference.as_str()).filter(|r| odd(r)).collect();
@@ -328,14 +352,31 @@ fn has_unpoured(board: &ecad_import::Board) -> bool {
 }
 
 /// Fills the zones that have no copper, such as planes, which other programs store without their
-/// holes. Those that came with copper keep it as it is.
-fn pour(path: &Path) -> io::Result<()> {
+/// holes. Those that came with copper keep it as it is. Gives whether it was done.
+fn pour(path: &Path) -> io::Result<bool> {
     let mut board = Board::open(path).map_err(io::Error::other)?;
+    if is_heaped(&board) {
+        return Ok(false);
+    }
     let mut new = ecad_fill::refill(board.clone());
     let empty = |node| board.zones.iter().any(|z| z.node == node && z.fills.is_empty());
     new.zones.retain(|(node, _)| empty(*node));
     board.edit("Fill zones", |e| new.store(e)).map_err(io::Error::other)?;
-    ecad_save::write(path, board.doc.write(Default::default()))
+    ecad_save::write(path, board.doc.write(Default::default()))?;
+    Ok(true)
+}
+
+/// Whether so many zones lie on each other that filling them would not end soon. Teardrops are thousands too, but each touches few.
+fn is_heaped(board: &Board) -> bool {
+    const MOST_PAIRS: usize = 300_000;
+    // No board has an edge of so many lines, and the copper leaves room around each.
+    const MOST_EDGES: usize = 20_000;
+    if board.shapes.iter().filter(|s| s.layers.contains(Layer::EDGE)).count() > MOST_EDGES {
+        return true;
+    }
+    let zones: Vec<_> = board.zones.iter().map(|z| (z.layers, Rect::of(z.outline.iter().flat_map(|c| c.points().iter().copied())))).collect();
+    let pairs = zones.iter().enumerate().flat_map(|(i, a)| zones[i + 1..].iter().map(move |b| (a, b)));
+    pairs.filter(|(a, b)| !(a.0 & b.0).is_empty() && a.1.touches(&b.1)).nth(MOST_PAIRS).is_some()
 }
 
 /// A folder that is not there yet.

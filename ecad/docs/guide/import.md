@@ -9,7 +9,7 @@ You have boards already, made in another program. Bring them over: parts, tracks
 Falkonda works on KiCad's own files. Open a `.kicad_pro`, `.kicad_sch` or `.kicad_pcb`, and go on in either program.
 What Falkonda does not understand, it keeps and writes back. For files of KiCad 5 and older: `ecad convert FILE`.
 
-## Altium, Eagle, EasyEDA, Allegro, OrCAD, PADS, DipTrace, CADSTAR, P-CAD
+## Altium, Eagle, EasyEDA, Allegro, OrCAD, PADS, DipTrace, CADSTAR, P-CAD, LTspice, Sprint-Layout, gEDA
 
 1. Drop a file or a whole folder on the start screen, or press **Bring over a folder**.
 2. Every design in it becomes a project, and its libraries become your own.
@@ -64,6 +64,54 @@ Keep the board and the schematic in one folder: open one of them, and Falkonda f
 `ecad parts add parts.lia`.
 
 Supply pins that a schematic of P-CAD does not show stand below the drawing, each with the name of its net.
+
+### LTspice
+
+*Comes after 0.8.0.*
+
+Open a schematic (`.asc`), and press **Simulate**: sources, commands and models come along. With a command:
+
+```sh
+ecad import filter.asc my-folder
+ecad simulate my-folder/filter.kicad_sch
+```
+
+- Leave files with models (`.lib`, `.sub`) and your own symbols (`.asy`) beside the schematic. They come along, and so do pages below it.
+- With LTspice on the same computer, its own symbols and models are found by themselves. If it lies in another place, name its folder
+  `lib` in `LTSPICE_LIB`.
+- Without it, its usual symbols are drawn as they are there, and chips and transistors get usual models. `import-notes.txt` says which.
+- Add a symbol to your library by dropping its `.asy` on the window, or with `ecad parts add chip.asy`.
+
+LTspice knows no footprints. Choose one for each part before you make a board of it.
+
+Not taken over: `.step` (the first value counts, others are set with `--step`), formulas with `Laplace`, and sound files.
+
+### Sprint-Layout
+
+*Comes after 0.8.0.*
+
+Open a board of version 6 (`.lay6`). A file with several boards gives a project each. Older boards (`.lay`) open in Sprint-Layout 6, which saves them anew.
+
+- Sprint-Layout has no schematic and numbers no pads. Pads get the numbers of their order, and nets are what copper and the wires in the air join.
+- Planes are cut out as they were.
+- Add a part of its library by dropping its `.lmk` on the window, or with `ecad parts add part.lmk`.
+
+### gEDA and Lepton EDA
+
+*Comes after 0.8.0.*
+
+| | File |
+| --- | --- |
+| Board | `.pcb` |
+| Schematic | `.sch`, with the pages below it |
+| Symbol, footprint | `.sym`, `.fp` |
+
+Open the board or the schematic. If both lie in one folder, both come along.
+
+- Leave your own symbols (`.sym`) and the settings (`gafrc`, `lepton.conf`) beside the schematic.
+- With gEDA or Lepton EDA on the same computer, its symbols are found by themselves. Without it, the usual ones are drawn as they are there.
+- A symbol that nobody has becomes a box with pins where wires end. `import-notes.txt` says which: check their pin numbers.
+- Files of pcb-rnd in its own form: save them there in the form of gEDA PCB first.
 
 ## Only the factory files are left: Gerber and ODB++
 

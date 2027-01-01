@@ -18,7 +18,7 @@ pub fn command(words: Vec<String>) -> std::process::ExitCode {
     let done = match words.first().map(String::as_str) {
         Some("upgrade") => renew::command(&words[1..].iter().map(String::as_str).collect::<Vec<_>>()),
         Some("film") => app_film::command::command(words.into_iter().skip(1)).and_then(|made| if made { Ok(()) } else { Err("Nothing was made".into()) }),
-        _ => return ecad_cli::run(),
+        _ => return ecad_app::speed::or_command(),
     };
     match done { Ok(()) => ExitCode::SUCCESS, Err(e) => { eprintln!("error: {e}"); ExitCode::FAILURE } }
 }

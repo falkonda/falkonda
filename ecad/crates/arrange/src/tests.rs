@@ -163,7 +163,8 @@ fn finds_a_free_place_near_a_point() {
 
 #[test]
 fn undo_goes_back_exactly() {
-    for board in [board(), channels()] {
+    let rule = r#"(version 1) (rule "x" (constraint length (max 30mm)) (condition "A.fromTo('U1-*','U2-*')"))"#;
+    for board in [board(), channels(), ball_grid(""), far_apart(rule)] {
         undo_goes_back_on(&board);
     }
 }
@@ -1301,7 +1302,7 @@ fn a_review_tells_good_places_from_bad_ones() {
     board.edit("Place", |e| best.apply(e)).unwrap();
     let good = review(&board, Roles::of(&board));
     // Ten parts on 40 x 30 mm: how empty the board is does not count here.
-    let placed = review::Review { checks: good.checks.iter().filter(|c| c.habit != Habit::Size).cloned().collect() };
+    let placed = review::Review { checks: good.checks.iter().filter(|c| c.habit != Habit::Size).cloned().collect(), ..Default::default() };
     assert!(placed.points() > 9.0, "{good:#?}");
     // A capacitor far away from its pin, at the edge.
     let c1 = node(&board, "C1");
@@ -1708,11 +1709,10 @@ fn a_crystal_keeps_away_from_the_coil_of_a_converter() {
     let names = |t: &through::Through| t.parts.map(|p| problem.parts[p as usize].reference.clone());
     let pair = problem.throughs.iter().find(|t| matches!(t.kind, through::Way::Quiet) && names(t) == ["Y1", "L1"]).unwrap();
     let at = |x: i32| Place { at: pt(x * MM, 0), pose: 0 };
-    let cost = |x: i32| pair.cost(&problem, [at(0), at(x)]);
+    let cost = |x: i32| pair.cost(&problem, |p| at(if p == pair.parts[0] { 0 } else { x }));
     assert!(cost(3) > 5.0 && cost(5) < cost(3) && cost(9) == 0.0, "{} {} {}", cost(3), cost(5), cost(9));
     // And in the places that were found.
-    let now = pair.parts.map(|p| problem.parts[p as usize].start);
-    assert!(pair.cost(&problem, now) < 2.0);
+    assert!(pair.cost(&problem, |p| problem.parts[p as usize].start) < 2.0);
 }
 
 #[test]
@@ -1880,4 +1880,130 @@ fn a_board_much_larger_than_its_parts_loses_points() {
     let (small, large) = (size(16, 18).unwrap(), size(16, 60).unwrap());
     assert!(small.0 > 0.4 && large == (0.0, 1), "{small:?} {large:?}");
     assert!(size(4, 60).is_none());
+}
+
+/// A converter with its coil beside a compass, and a part with a field.
+fn beside_a_coil(field: &str) -> Board {
+    let part = |lib: &str, name: &str, value: &str, half: f64, more: &str, pads: &[(&str, f64, f64, &str, &str)]| {
+        let pads: String = pads.iter().map(|(n, x, y, net, pin)| format!(r#"(pad "{n}" smd rect (at {x} {y}) (size 0.8 0.6) (layers "F.Cu") (net "{net}") (pinfunction "{pin}"))"#)).collect();
+        format!(r#"(footprint "{lib}" (layer "F.Cu") (at -20 5) (property "Reference" "{name}" (at 0 0) (layer "F.Fab")) (property "Value" "{value}" (at 0 0) (layer "F.Fab")) {more}
+            (fp_rect (start -{half} -{half}) (end {half} {half}) (stroke (width 0.05) (type solid)) (fill no) (layer "F.CrtYd")) {pads})"#)
+    };
+    let all = part("Package_TO_SOT_SMD:SOT-23-6", "U2", "TPS54331", 1.8, "", &[
+        ("1", -1.1, -1.0, "GND", "GND"), ("2", -1.1, 0.0, "SW", "SW"), ("3", -1.1, 1.0, "+5V", "VIN"), ("4", 1.1, 1.0, "+3V3", "FB"),
+    ]) + &part("Inductor_SMD:L_4x4", "L1", "4.7uH", 2.2, "", &[("1", -1.6, 0.0, "SW", "1"), ("2", 1.6, 0.0, "+3V3", "2")])
+        + &part("Package_LGA:LGA-16", "U3", "QMC5883L", 1.6, "", &[("1", -1.1, 0.0, "+3V3", "VDD"), ("2", 1.1, 0.0, "GND", "GND")])
+        + &part("Resistor_SMD:R_0603", "R9", "10k", 0.8, field, &[("1", -0.8, 0.0, "+3V3", "1"), ("2", 0.8, 0.0, "GND", "2")]);
+    let text = board().doc.write(Default::default());
+    let end = text.rfind(')').unwrap();
+    Board::parse(format!("{}{all})", &text[..end])).unwrap()
+}
+
+#[test]
+fn parts_stay_far_from_what_disturbs_them() {
+    let field = r#"(property "Far from" "L1 14 mm, U3" (at 0 0) (layer "F.Fab"))"#;
+    let (board, _) = placed(beside_a_coil(field));
+    let all = distances(&board, Roles::of(&board));
+    let of = |a: &str, b: &str| all.iter().find(|k| k.names == [a, b]).unwrap_or_else(|| panic!("{a} and {b}: {all:?}"));
+    let compass = of("U3", "L1");
+    assert!(matches!(compass.why, Why::Magnet { .. }) && compass.needs == 10.0 && compass.is_kept(), "{compass:?}");
+    assert!(of("R9", "L1").is >= 14.0 && of("R9", "U3").is >= distance::USUAL, "{all:?}");
+    assert!(tall::broken(&board).is_empty(), "{:?}", tall::broken(&board));
+    // Nobody thinks that a coil disturbs its own converter.
+    assert!(all.iter().all(|k| k.names != ["U2", "L1"]));
+}
+
+#[test]
+fn says_what_a_part_loses_that_is_too_near() {
+    let field = r#"(property "Far from" "L1, U77" (at 0 0) (layer "F.Fab"))"#;
+    // All of them lie on one heap.
+    let board = beside_a_coil(field);
+    let told: Vec<String> = tall::broken(&board).into_iter().map(|b| b.text).filter(|t| t.contains("R9")).collect();
+    assert_eq!(told, [
+        "R9 is only 0.0 mm from L1, and its field Far from wants 10",
+        "R9 is to stay far from U77, but there is no such part",
+    ]);
+    let all = distances(&board, Roles::of(&board));
+    let compass = all.iter().find(|k| k.names == ["U3", "L1"]).unwrap();
+    assert!(!compass.is_kept() && compass.says().contains("compass"), "{}", compass.says());
+}
+
+/// Three chips on a long board, each connected to a socket at one of its ends, and all to the same two nets.
+fn far_apart(rules: &str) -> Board {
+    let chip = |name: &str, own: usize, up: &str| {
+        let row = |y: f64, first: usize, net: &str, pins: usize| -> String {
+            (0..pins).map(|i| format!(r#"(pad "{}" smd rect (at {} {y}) (size 0.6 1) (layers "F.Cu") (net "{net}{i}"))"#, first + i, i as f64 - 3.5)).collect()
+        };
+        format!(
+            r#"(footprint "Package_SO:SOIC-16" (layer "F.Cu") (at {} 20) (property "Reference" "{name}" (at 0 0) (layer "F.Fab")) (property "Value" "x" (at 0 0) (layer "F.Fab"))
+            (fp_rect (start -4.5 -3.5) (end 4.5 3.5) (stroke (width 0.05) (type solid)) (fill no) (layer "F.CrtYd")) {}{})"#,
+            20 + 30 * own, row(-2.5, 1, up, 8), row(2.5, 9, "A", 2),
+        )
+    };
+    let end = |name: &str, x: f64, net: &str| {
+        let pads: String = (0..8).map(|i| format!(r#"(pad "{}" thru_hole circle (at 0 {}) (size 1.4 1.4) (drill 0.8) (layers "*.Cu") (net "{net}{i}"))"#, i + 1, i * 2)).collect();
+        format!(r#"(footprint "Connector:Header" (locked yes) (layer "F.Cu") (at {x} 8) (property "Reference" "{name}" (at 0 0) (layer "F.Fab")) (property "Value" "x" (at 0 0) (layer "F.Fab")) {pads})"#)
+    };
+    // The one in the middle of the line is drawn to an end.
+    let parts = [chip("U1", 0, "L"), chip("U2", 1, "R"), chip("U3", 2, "R"), end("J1", 4.0, "L"), end("J2", 116.0, "R")].concat();
+    let mut board = Board::parse(format!(
+        r#"(kicad_pcb (version 20260206) (generator "x") (layers (0 "F.Cu" signal) (2 "B.Cu" signal) (25 "Edge.Cuts" user))
+        (gr_rect (start 0 0) (end 120 40) (stroke (width 0.1) (type solid)) (fill no) (layer "Edge.Cuts")) {parts})"#
+    )).unwrap();
+    board.beside.rules = Some(rules.into());
+    board
+}
+
+#[test]
+fn rules_about_lengths_pull_parts_together() {
+    let far = |b: &Board, names: [&str; 2]| {
+        let at = |n: &str| b.footprints.iter().find(|f| f.reference() == n).unwrap().pads.iter().filter(|p| b.nets[p.net.0 as usize].starts_with('A')).map(|p| p.position);
+        at(names[0]).zip(at(names[1])).map(|(a, b)| spans::way(a, b)).fold(0.0, f64::max)
+    };
+    let (free, _) = placed(far_apart("(version 1)"));
+    assert!(spans::ruled(&free).is_empty());
+    assert!(far(&free, ["U1", "U2"]) > 40.0, "{}", far(&free, ["U1", "U2"]));
+
+    let rule = |a: &str, b: &str| format!(r#"(rule "{a}{b}" (constraint length (max 30mm)) (condition "A.fromTo('{a}-*','{b}-*')"))"#);
+    let (ruled, _) = placed(far_apart(&format!("(version 1)\n{}\n{}", rule("U1", "U2"), rule("U2", "U3"))));
+    let all = spans::ruled(&ruled);
+    // Two nets with both rules, and eight that only the last two chips have.
+    assert_eq!(all.len(), 12);
+    assert!(all.iter().all(|t| t.most == 30.0 && t.least < 30.0), "{all:?}");
+    // In the order of the rules.
+    let [a, b, c] = [["U1", "U2"], ["U2", "U3"], ["U1", "U3"]].map(|n| far(&ruled, n));
+    assert!(c > a.max(b) - 5.0, "{a} {b} {c}");
+}
+
+#[test]
+fn room_for_a_track_costs_only_where_there_is_too_little_or_too_much() {
+    let span = spans::Span { pins: [0, 0], least: 20.0, most: 40.0 };
+    let cost = |mm: i32| span.cost(pt(0, 0), pt(mm * MM, 0), 1);
+    assert_eq!(cost(25), 0.0);
+    assert!(cost(50) > cost(40) && cost(40) > 0.0 && cost(5) > cost(10) && cost(10) > 0.0);
+    let line = |x: [i32; 3]| spans::out_of_line(x.map(|x| pt(x * MM, 0)));
+    assert_eq!(line([0, 10, 20]), 0.0);
+    assert!(line([0, 20, 10]) > 0.0 && line([10, 0, 20]) > 0.0);
+}
+
+#[test]
+fn room_around_a_chip_with_many_signals_stays_free() {
+    let board = ball_grid("");
+    let problem = Problem::new(&board, Roles::of(&board), &Options { both_sides: true, ..Options::default() });
+    let part = |name: &str| problem.parts.iter().position(|p| p.node == node(&board, name)).unwrap() as u32;
+    let (chip, small) = (part("U1"), part("C1"));
+    let around = problem.throughs.iter().find(|t| t.parts == [chip, small] && matches!(t.kind, through::Way::Around(_))).expect("84 signals on 31 mm");
+    let places = state(&problem).places.clone();
+    let cost = |x: i32| {
+        around.cost(&problem, |i| {
+            let mut at = places[i as usize];
+            at.at = if i == chip { pt(20 * MM, 15 * MM) } else { pt((20 + x) * MM, 15 * MM) };
+            at
+        })
+    };
+    // Right beside it, further away, and out of its way. Below it there is another rule.
+    assert!(cost(5) > cost(7) && cost(7) > 0.0, "{} {}", cost(5), cost(7));
+    assert_eq!([cost(0), cost(12)], [0.0; 2]);
+    // The capacitors don't do it among themselves.
+    assert!(problem.throughs.iter().all(|t| t.parts[0] == chip || !matches!(t.kind, through::Way::Around(_))));
 }

@@ -1,3 +1,4 @@
+use ecad_arrange::distance::{self, Far};
 use ecad_arrange::plugged::{self, ALONE, Apart};
 use ecad_arrange::tall::{limit, limits};
 use ecad_arrange::{FIELD, Wish, broken};
@@ -9,8 +10,8 @@ use std::process::ExitCode;
 /// What takes a wish back.
 const FREE: &str = "free";
 
-/// `ecad fix FILE [PART WHERE...]`: where a person wants a part, on a schematic or a board. Or how far a row of
-/// pins is from the other one that holds the same module.
+/// `ecad fix FILE [PART WHERE...]`: where a person wants a part, on a schematic or a board. How far it has to be from others, or a row
+/// of pins from the other one that holds the same module.
 pub fn run(path: &str, options: &[&str]) -> crate::Outcome {
     let path = Path::new(path);
     let is_board = path.extension().is_some_and(|e| e == "kicad_pcb");
@@ -20,23 +21,31 @@ pub fn run(path: &str, options: &[&str]) -> crate::Outcome {
     let place = place.join(" ");
     let as_row = place.parse::<Apart>().ok().filter(|a| a.from.is_some());
     let (name, text) = match place.as_str() {
-        "" => return Err(format!("say where {part} has to be, or `{FREE}`: left, right, top, bottom, middle, at X Y, front, back, turned ANGLE. Or for a row of pins that holds a module: 25.4 from U1A, or `{ALONE}` if it holds none").into()),
+        "" => return Err(format!("say where {part} has to be, or `{FREE}`: left, right, top, bottom, middle, at X Y, front, back, turned ANGLE; or far from U1 20, in millimetres. Or for a row of pins that holds a module: 25.4 from U1A, or `{ALONE}` if it holds none").into()),
         FREE => (FIELD, String::new()),
         ALONE => (plugged::FIELD, ALONE.to_owned()),
+        text if text.to_lowercase().starts_with("far") => (distance::FIELD, text.parse::<Far>()?.to_string()),
         text => match as_row {
             Some(row) => (plugged::FIELD, row.to_string()),
             None => (FIELD, text.parse::<Wish>()?.to_string()),
         },
     };
-    // Only a row of pins has the second one.
+    let others = if name == distance::FIELD { text.parse::<Far>()?.0 } else { Vec::new() };
+    if name == distance::FIELD && others.is_empty() {
+        return Err(format!("say what {part} has to be far from, such as: far from U1 20").into());
+    }
+    // Only a row of pins has the second one, and few parts have the third.
     let mut all = vec![(name, text.as_str())];
-    all.extend((place == FREE).then_some((plugged::FIELD, "")));
+    all.extend([plugged::FIELD, distance::FIELD].into_iter().filter(|_| place == FREE).map(|n| (n, "")));
     let label = "Say where a part has to be";
     if is_board {
         let mut board = Board::open(path)?;
         let f = board.footprint(part).ok_or(format!("there is no {part} on this board"))?;
         if let Some(from) = place.parse::<Apart>().ok().and_then(|a| a.from).filter(|_| name == plugged::FIELD) {
             board.footprint(&from).filter(|o| o.node != f.node).ok_or(format!("there is no other part {from} on this board"))?;
+        }
+        for (other, _) in &others {
+            board.footprint(other).filter(|o| o.node != f.node).ok_or(format!("there is no other part {other} on this board"))?;
         }
         let is_locked = f.locked;
         say_on_board(&mut board, part, label, &all)?;
@@ -45,9 +54,14 @@ pub fn run(path: &str, options: &[&str]) -> crate::Outcome {
             eprintln!("{part} is locked on this board, so it stays where it is until it is unlocked");
         }
     } else {
+        let design = Design::load(path)?;
+        for (other, _) in &others {
+            design.parts.iter().find(|p| p.reference == *other && other != part).ok_or(format!("there is no other part {other} in this schematic"))?;
+        }
         say_in_schematic(path, part, label, &all)?;
     }
-    println!("{part}: {}", if text.is_empty() { "wherever it fits best" } else { &text });
+    let far = if name == distance::FIELD { "far from " } else { "" };
+    println!("{part}: {far}{}", if text.is_empty() { "wherever it fits best" } else { &text });
     Ok(ExitCode::SUCCESS)
 }
 
@@ -89,7 +103,7 @@ fn of_schematic(path: &Path) -> crate::Outcome {
     let mut all: Vec<(&str, String, String)> = Vec::new();
     for p in &design.parts {
         let symbol = &design.page(p.sheet).symbols[p.symbol];
-        let texts = [FIELD, plugged::FIELD].into_iter().filter_map(|n| Some((n, symbol.field(n).filter(|t| !t.is_empty())?)));
+        let texts = [FIELD, plugged::FIELD, distance::FIELD].into_iter().filter_map(|n| Some((n, symbol.field(n).filter(|t| !t.is_empty())?)));
         all.extend(texts.map(|(n, t)| (n, p.reference.clone(), t.to_owned())));
     }
     all.dedup();
@@ -100,6 +114,7 @@ fn of_schematic(path: &Path) -> crate::Outcome {
     for (name, part, text) in all {
         let read = match name {
             FIELD => text.parse::<Wish>().map(|w| w.to_string()),
+            distance::FIELD => text.parse::<Far>().map(|f| format!("far from {f}")),
             _ if text == ALONE => Ok(text.clone()),
             _ => text.parse::<Apart>().map(|a| a.to_string()),
         };
@@ -112,8 +127,8 @@ fn of_schematic(path: &Path) -> crate::Outcome {
 fn of_board(path: &Path) -> crate::Outcome {
     let board = Board::open(path)?;
     for f in &board.footprints {
-        for text in [FIELD, plugged::FIELD].into_iter().filter_map(|n| f.field(n)).filter(|t| !t.is_empty()) {
-            println!("{}: {text}", f.reference());
+        for (name, text) in [FIELD, plugged::FIELD, distance::FIELD].into_iter().filter_map(|n| Some((n, f.field(n)?))).filter(|t| !t.1.is_empty()) {
+            println!("{}: {}{text}", f.reference(), if name == distance::FIELD { "far from " } else { "" });
         }
     }
     tell(&board)

@@ -12,6 +12,7 @@ mod compound;
 mod copper;
 mod edge;
 mod finish;
+mod fitted;
 mod found;
 mod frame;
 mod grid;
@@ -76,6 +77,8 @@ pub struct Import {
     pub rules: Rules,
     /// 3D models: file name and content.
     pub models: Vec<(String, Vec<u8>)>,
+    /// Other files for the folder of the project, such as models for simulation: name and content.
+    pub files: Vec<(String, Vec<u8>)>,
     /// Texts can say `${NAME}` for these.
     pub variables: Vec<(String, String)>,
     /// Checks of boards, by KiCad's names, that are to be more or less strict than usual.

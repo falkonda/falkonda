@@ -6,14 +6,14 @@ use crate::layers::{told, with_planes};
 use ecad_board::{Board, EditError, Footprint, Layer};
 use ecad_classes::{Plan, Scope, plan};
 use ecad_geom::{MM, Pt, Rect};
-use ecad_repeat::wholes;
+use ecad_repeat::{Whole, are_waiting, wholes};
 use ecad_roles::{Drawn, Roles};
 use ecad_rules::Rules;
 use ecad_schematic::Design;
 use ecad_sexpr::NodeId;
 use ecad_shape::Places;
 use ecad_shape::closed::board_area;
-use ecad_stackup::{offer, with_layers};
+use ecad_stackup::{for_lasers, offer, with_layers};
 use std::collections::HashSet;
 
 /// A board that is ready for placing: with all its layers, and with ground if it has an outline.
@@ -30,16 +30,31 @@ pub struct Ready {
     is_bare: bool,
     /// Whether that and nobody drew any areas of copper, so all of them are ours.
     pub gets_ground: bool,
+    /// Areas that it got before its parts have places. The supplies of a chip have to lie below it, so they are laid
+    /// anew then.
+    laid: Vec<NodeId>,
 }
 
 /// Prepares a board. If `is_new`, all parts get a new place, so that the layers are open too unless
 /// somebody drew an outline and said how the board is made. `wish` is the number of copper layers that a person wants, whatever we
 /// think of it.
 pub fn ready(
+    board: Board,
+    drawn: &Drawn,
+    is_new: bool,
+    wish: Option<usize>,
+) -> Result<Ready, EditError> {
+    ready_with(board, drawn, is_new, wish, false)
+}
+
+/// The same. With `lasers`, a new board of four layers or more gets thin sheets outside, if there are such, so that vias
+/// may end inside of it.
+pub fn ready_with(
     mut board: Board,
     drawn: &Drawn,
     is_new: bool,
     wish: Option<usize>,
+    lasers: bool,
 ) -> Result<Ready, EditError> {
     let mut roles = Roles::with_hints(&board, drawn);
     let mut layers = None;
@@ -55,6 +70,10 @@ pub fn ready(
         }
     }
     let is_bare = is_bare(&board);
+    if let Some(thin) = Some(&board).filter(|_| lasers && is_new && is_bare).and_then(for_lasers) {
+        board = with_layers(&board, &thin);
+        roles = Roles::with_hints(&board, drawn);
+    }
     let signals = if is_bare { plan(&board, Scope::Open) } else { Plan::default() };
     if !signals.is_empty() {
         signals.try_on(&mut board);
@@ -71,10 +90,12 @@ pub fn ready(
         gaps.try_on(&mut board);
     }
     let gets_ground = is_bare && board.zones.iter().all(|z| z.keepout.is_some());
-    let mut ready = Ready { board, roles, layers, signals, rooms, is_bare, gets_ground };
+    let mut ready = Ready { board, roles, layers, signals, rooms, is_bare, gets_ground, laid: Vec::new() };
     // If there is an outline already, the parts are placed for the planes that there will be.
     let mut board = ready.board.clone();
     ready.add_ground(&mut board)?;
+    let there: HashSet<NodeId> = ready.board.zones.iter().map(|z| z.node).collect();
+    ready.laid = board.zones.iter().map(|z| z.node).filter(|n| !there.contains(n)).collect();
     ready.board = board;
     Ok(ready)
 }
@@ -83,6 +104,10 @@ impl Ready {
     /// Adds the ground to this board once its parts have their places, and with them its outline.
     pub fn add_ground(&self, board: &mut Board) -> Result<(), EditError> {
         if self.is_bare {
+            let old: Vec<NodeId> = board.zones.iter().map(|z| z.node).filter(|n| self.laid.contains(n)).collect();
+            if !old.is_empty() {
+                board.edit("Take the areas off", |e| e.delete(&old))?;
+            }
             add_ground(board, &self.roles)?;
             let rules = Rules::load(board, &Places::new(board));
             ecad_intent::join_strong_pads(board, &rules)?;
@@ -121,11 +146,16 @@ pub fn is_open(board: &Board) -> bool {
     is_bare(board) && (!has_outline(board) || placed(board).is_empty())
 }
 
+/// Finished circuits that wait for a place. On most boards none does, which is found out at once.
+fn waiting(board: &Board) -> Vec<Whole> {
+    if are_waiting(board) { wholes(board, &Roles::of(board)) } else { Vec::new() }
+}
+
 /// Whether there are no tracks, but for those of finished circuits that wait for a place.
 fn is_bare(board: &Board) -> bool {
     let copper = || board.tracks.iter().map(|t| t.node).chain(board.vias.iter().map(|v| v.node));
     copper().next().is_none() || {
-        let waiting: HashSet<NodeId> = wholes(board, &Roles::of(board)).into_iter().flat_map(|w| w.others).collect();
+        let waiting: HashSet<NodeId> = waiting(board).into_iter().flat_map(|w| w.others).collect();
         copper().all(|n| waiting.contains(&n))
     }
 }
@@ -164,7 +194,7 @@ pub(crate) fn placed(board: &Board) -> HashSet<NodeId> {
         return all.filter(|f| f.locked).map(|f| f.node).collect();
     }
     // Finished circuits beside the board have tracks, but no place.
-    let waiting = if is_bare { Vec::new() } else { wholes(board, &Roles::of(board)) };
+    let waiting = if is_bare { Vec::new() } else { waiting(board) };
     let waiting: HashSet<NodeId> = waiting.iter().flat_map(|w| &w.parts).map(|&p| board.footprints[p].node).collect();
     let ends = board.tracks.iter().flat_map(|t| [t.start, t.end]).chain(board.vias.iter().map(|v| v.position));
     let ends: Vec<Pt> = ends.collect();
@@ -181,4 +211,30 @@ fn has_outline(board: &Board) -> bool {
 
 fn has_stack(board: &Board) -> bool {
     ecad_board::has_chosen_stack(&board.doc)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ecad_geom::{MM, pt};
+
+    #[test]
+    fn supplies_lie_below_a_chip_that_got_its_place_later() {
+        let ready = ready(crate::share::tests::board(), &Drawn::default(), true, Some(6)).unwrap();
+        let mut board = ready.board.clone();
+        let chip = board.footprints.iter().find(|f| f.reference() == "U1").unwrap().node;
+        board.edit("Place", |e| e.translate(&[chip], pt(7 * MM, 7 * MM))).unwrap();
+        ready.add_ground(&mut board).unwrap();
+        for name in ["+1V0", "+1V8", "+2V5", "+3V3"] {
+            let own: Vec<_> = board.zones.iter().filter(|z| board.nets[z.net.0 as usize] == name).collect();
+            assert!(!own.is_empty(), "{name} has no area");
+            let pads = board.footprints.iter().filter(|f| f.node == chip).flat_map(|f| &f.pads).filter(|p| board.nets[p.net.0 as usize] == name);
+            for pad in pads {
+                assert!(own.iter().any(|z| ecad_poly::ring_contains(z.outline[0].points(), pad.position)), "{name} doesn't reach pin {}", pad.number);
+            }
+        }
+        // The ones from before are gone.
+        let was: Vec<NodeId> = ready.laid.clone();
+        assert!(!was.is_empty() && board.zones.iter().all(|z| !was.contains(&z.node)));
+    }
 }

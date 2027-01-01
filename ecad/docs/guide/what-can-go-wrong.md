@@ -63,6 +63,22 @@ What happens if this resistor breaks? Does only a lamp stay dark, or does the ba
 **This list doesn't make a board safe.** It is a start for somebody who knows the rules for the product. It breaks one part at a time and looks at the board at
 rest: what a program does, tracks that burn, and what a dying part does to others is not in it. What hangs on the mains is not tried at all.
 
+## How long the battery lasts
+
+*Comes after 0.8.0.*
+
+![Battery life: days, what would help and what empties the battery](../pictures/battery-life.webp)
+
+1. Press `Alt B`. **Battery life** runs your real program from the battery until it has slept and woken a few times, and says how many days that gives.
+2. Type under **Battery** what is printed on it, such as `LiPo 1200 mAh`, `CR2032` or `3xAA`. It is kept in the part, on the board and in the schematic.
+3. Choose the **Program**, if the newest one near the board is not the right one.
+4. Look at **What would help most**: it gives the days for each step alone.
+5. **What empties the battery** lists all that takes a current, the greatest first. A click shows it awake and asleep, and on the board.
+6. **Not known** names the parts whose current no data sheet told. Type it there, such as `5 uA`.
+
+On boards that others measured, this was off by about a quarter at most, to both sides. A real battery also loses with age and in the cold, and Wi-Fi takes more where
+the router is far.
+
 ## What ages, and when
 
 ![A motor, a fan, a plug and a button of a board, and how long each lasts](../pictures/what-wears-out.webp)
@@ -96,6 +112,9 @@ ecad broken board.kicad_pcb --test +3V3,+5V --table faults.csv
 
 # what wears out first
 ecad ages board.kicad_pcb --often K1=20/day --on 8
+
+# how many days the battery gives
+ecad battery board.kicad_pcb --battery "LiPo 1200 mAh" --program sleeper.bin
 ```
 
 `ecad shocks`: `--kv 8` takes stronger sparks, `--at J1.2` looks at one pin, `--table spark.csv` saves its curves, `--netlist` prints its circuit for SPICE. `ecad broken`

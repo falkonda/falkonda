@@ -1,11 +1,11 @@
 //! The panel with the plots of a circuit: what is asked at the left, the plots at the right.
 
 use crate::app::App;
-use crate::chart::{self, Trace};
+use crate::chart::{self, Scale, Trace, Up};
 use crate::input::Key;
 use crate::line::Line;
 use crate::maker::Wants;
-use crate::plots::{Beside, Plots, Spot, rounded};
+use crate::plots::{Beside, Plots, Spot, Which, rounded};
 use crate::power::row;
 use crate::theme::{self, Color};
 use crate::ui::{Area, Side, Ui, id, text};
@@ -24,6 +24,8 @@ const EDGE: f32 = 7.0;
 const PAIR: f32 = 560.0;
 /// Cases that have their words at the end of their line.
 const NAMED: usize = 8;
+/// From this width on, all about a scale stands in one row.
+const SCALE: f32 = 540.0;
 
 const VIEWS: [(&str, View); 4] =
     [("At rest", View::Rest), ("Over time", View::Time), ("Frequencies", View::Frequencies), ("Sweep", View::Sweep)];
@@ -32,6 +34,7 @@ const VIEWS: [(&str, View); 4] =
 enum Goal {
     Select(String),
     Drive(String),
+    Measured,
     Model(Wants),
 }
 
@@ -109,6 +112,7 @@ impl App {
         match goal {
             Some(Goal::Select(signal)) => self.select_signal(&signal),
             Some(Goal::Drive(net)) => self.drive_net(&net),
+            Some(Goal::Measured) => return self.run(crate::app::Command::Measured),
             Some(Goal::Model(wants)) => self.want_model(wants),
             None => {}
         }
@@ -253,6 +257,13 @@ impl Plots {
                 self.field(ui, at, y, "To", Spot::To);
             }
         }
+        if let Some(along) = self.along.filter(|_| view != View::Rest) {
+            let row = Area::new(at.x, *y, at.w, theme::ROW).inset(14.0, 0.0);
+            *y += theme::ROW + 4.0;
+            if ui.check("axis by tens", row, "Powers of ten along the axis", along.is_tens) {
+                self.go_by_tens(!along.is_tens);
+            }
+        }
         if let Some(drive) = self.ask.drive.clone().filter(|_| matches!(view, View::Time | View::Frequencies)) {
             let mut row = Area::new(at.x, *y, at.w, theme::ROW).inset(14.0, 0.0);
             let button = row.cut_right(22.0);
@@ -282,6 +293,11 @@ impl Plots {
             *goal = Some(Goal::Model(wants));
         }
         self.signals(ui, at, y, goal);
+        let button = Area::new(at.x, *y + 4.0, at.w, theme::BUTTON).inset(14.0, 0.0);
+        *y += theme::BUTTON + 2.0 * GAP;
+        if ui.side_button("compare with a measurement", button, "Compare with a measurement") {
+            *goal = Some(Goal::Measured);
+        }
         let Some(f) = &self.found else { return };
         let odd = on_board(f).map(|b| b.problems.iter().chain(&b.record.problems).cloned().collect::<Vec<_>>()).unwrap_or_default();
         if !odd.is_empty() && self.sees_board() {
@@ -582,7 +598,7 @@ impl Plots {
             self.here = None;
             return;
         }
-        let Some(mut along) = self.along.filter(|a| (a.unit, a.is_tens) == (found.runs.base.unit, found.view == View::Frequencies)) else { return };
+        let Some(mut along) = self.along.filter(|a| a.unit == found.runs.base.unit) else { return };
         // The unit, whether it is the phase, and what is drawn.
         let mut plots: Vec<(Unit, bool, Vec<&Curve>)> = Vec::new();
         for curve in all {
@@ -610,7 +626,13 @@ impl Plots {
         // More of them than there is room for can be scrolled to, by the wheel beside the plots.
         ui.scrolled("plots", view, |ui, at| {
             for (i, (unit, is_phase, curves)) in plots.iter().enumerate() {
-                let place = Area::new(at.x, at.y + i as f32 * (h + GAP), at.w - if count > fits { 12.0 } else { 0.0 }, h);
+                let mut place = Area::new(at.x, at.y + i as f32 * (h + GAP), at.w - if count > fits { 12.0 } else { 0.0 }, h);
+                let which = (*unit, *is_phase);
+                if self.scaling.is_some_and(|s| s.0 == which) {
+                    let rows = if place.w < SCALE { 2.0 } else { 1.0 };
+                    self.scale_row(ui, place.cut_top(rows * (theme::BUTTON + 6.0)), which);
+                }
+                let scale = self.scales.get(&which).copied().unwrap_or_default();
                 let mut all = traces(found, &shown, curves, *is_phase);
                 let laid = board.and_then(|b| b.as_ref().ok()).map(|b| on_board_too(found, b, &shown, curves, *is_phase));
                 let words = match (*unit, is_phase) {
@@ -625,14 +647,15 @@ impl Plots {
                     // The board is what counts in the end, so it is what one sees best.
                     let words = if laid.is_some() { format!("{words}, on the board. Faint: without its copper") } else { words.to_owned() };
                     let all = laid.unwrap_or(all);
-                    here = here.or(chart::chart(ui, place, &words, *unit, &mut along, &all, before, None));
+                    let up = chart::heights(*unit, &along, &all, scale);
+                    self.keep_heights(which, up);
+                    here = here.or(chart::chart(ui, place, &words, *unit, &mut along, &all, before, up));
                 } else {
                     let w = (place.w - GAP) / 2.0;
                     let [left, mut right] = [place.x, place.x + w + GAP].map(|x| Area { x, w, ..place });
-                    let heights = laid.as_ref().map(|l| {
-                        let [a, b] = [&all, l].map(|t| chart::heights(*unit, &along, t));
-                        [a[0].min(b[0]), a[1].max(b[1])]
-                    });
+                    let of = |t: &Vec<Trace>| chart::heights(*unit, &along, t, scale);
+                    let heights = laid.as_ref().map_or(of(&all), |l| of(&all).with(of(l)));
+                    self.keep_heights(which, heights);
                     let read = chart::chart(ui, left, &format!("{words}, in the circuit"), *unit, &mut along, &all, before, heights);
                     here = here.or(read);
                     all.clear();
@@ -649,8 +672,14 @@ impl Plots {
                         None => {}
                     }
                 }
+                let mut top = Area { h: 18.0, ..place };
+                if ui.button(&format!("scale {}", if *is_phase { "Phase" } else { words }), top.cut_right(46.0), "Scale", scale != Scale::default()) {
+                    self.settle();
+                    let is_open = self.scaling.is_some_and(|s| s.0 == which);
+                    self.scaling = (!is_open).then_some((which, Up { is_tens: false, places: [0.0, 1.0] }));
+                }
+                top.cut_right(6.0);
                 if i == 0 {
-                    let mut top = Area { h: 18.0, ..place };
                     if is_closer && ui.button("plots whole", top.cut_right(74.0), "Show all", false) {
                         along.seen = along.whole;
                     }
@@ -671,6 +700,37 @@ impl Plots {
         }
         self.here = here;
         self.along = Some(along);
+    }
+
+    fn keep_heights(&mut self, which: Which, up: Up) {
+        if let Some(s) = self.scaling.as_mut().filter(|s| s.0 == which) {
+            s.1 = up;
+        }
+    }
+
+    /// Above a plot: from where to where it goes, and by what steps.
+    fn scale_row(&mut self, ui: &mut Ui, row: Area, which: Which) {
+        let is_low = row.w < SCALE;
+        let whole = Area { h: theme::BUTTON, ..row };
+        let mut row = whole;
+        for (words, spot, w) in [("From", Spot::Lowest, 158.0), ("To", Spot::Highest, 140.0)] {
+            let field = row.cut_left(w);
+            self.field(ui, Area { x: field.x - 14.0, w: w + 14.0, ..field }, &mut { row.y }, words, spot);
+        }
+        if is_low {
+            row = Area { y: whole.y + theme::BUTTON + 6.0, ..whole };
+        } else {
+            row.cut_left(10.0);
+        }
+        let scale = self.scales.entry(which).or_default();
+        // Gains in dB are powers of ten already.
+        if !matches!(which.0, Unit::Decibel | Unit::Degree) && ui.check("scale by tens", row.cut_left(120.0), "Powers of ten", scale.is_tens) {
+            scale.is_tens ^= true;
+        }
+        if *scale != Scale::default() && ui.side_button("scale fits", row.cut_left(90.0), "As it fits") {
+            *scale = Scale::default();
+            self.typing = None;
+        }
     }
 
     /// The voltages of all nets, and the currents and powers of all parts.

@@ -91,10 +91,10 @@ mod lists {
         Run(Space),
     ];
     pub const SIMULATE: &[Does] = &[
-        Run(Live), Run(Plots), Run(Simulate), Run(Shocks), Run(Conducted), Run(Broken), Run(Ages), Run(Analyzer), Run(Differs),
+        Run(Live), Run(Plots), Run(Measured), Run(Loops), Run(Simulate), Run(Shocks), Run(Conducted), Run(Broken), Run(Battery), Run(Ages), Run(Analyzer), Run(Differs),
     ];
     pub const MAKE: &[Does] = &[
-        Run(Make), Run(Buy), Run(Soldering), Run(Drawings), Run(Print), Run(Many), Run(Balance), Run(Backdrill), Run(Probes), Run(ForCase), Run(Turning), Run(Gltf), Run(Photo), Run(Pinout), Run(Stencil), Run(Share), Run(BoardView), Run(Mill), Run(FirstOn),
+        Run(Make), Run(Cost), Run(Buy), Run(Soldering), Run(Drawings), Run(Print), Run(Many), Run(Balance), Run(Backdrill), Run(Probes), Run(ForCase), Run(Turning), Run(Gltf), Run(Photo), Run(Pinout), Run(Stencil), Run(Share), Run(BoardView), Run(Mill), Run(FirstOn),
         Run(Measure), Run(Note), Run(Names), Run(Variants), Run(Space),
     ];
 }
@@ -307,7 +307,7 @@ impl App {
         let mut there = own.filter(|s| s.state != State::Missing).peekable();
         if job.stages().is_empty() {
             let is_on = job == Job::Simulate
-                && (self.shows_live() || self.shows_power() || self.shows_analyzer() || self.shows_plots());
+                && (self.shows_live() || self.shows_power() || self.shows_analyzer() || self.shows_plots() || self.shows_measured());
             return shown(None, State::Ahead, if is_on { say!("on") } else { Said::default() });
         }
         // A project without a file for it has nothing to do there.

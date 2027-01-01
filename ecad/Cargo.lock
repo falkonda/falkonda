@@ -25,6 +25,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 
 [[package]]
+name = "adler32furious"
+version = "0.1.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "50728490b66730cd4c31f60e94bcc7e28cbbecd088a0896fa4356eae549dbcaf"
+
+[[package]]
 name = "aes"
 version = "0.8.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1014,6 +1020,7 @@ dependencies = [
  "ecad-library",
  "ecad-link",
  "ecad-mate",
+ "ecad-measured",
  "ecad-mend",
  "ecad-merge",
  "ecad-migrate",
@@ -1066,6 +1073,8 @@ dependencies = [
  "ecad-table",
  "ecad-team",
  "ecad-teardrop",
+ "ecad-tell",
+ "ecad-thrift",
  "ecad-together",
  "ecad-trace",
  "ecad-tune",
@@ -1235,6 +1244,7 @@ dependencies = [
  "ecad-intent",
  "ecad-library",
  "ecad-mcu",
+ "ecad-measured",
  "ecad-roles",
  "ecad-rules",
  "ecad-schematic",
@@ -1272,6 +1282,7 @@ dependencies = [
  "ecad-schematic",
  "ecad-sexpr",
  "ecad-shape",
+ "ecad-sim",
  "ecad-update",
  "rayon",
 ]
@@ -1416,6 +1427,7 @@ dependencies = [
  "ecad-library",
  "ecad-link",
  "ecad-mate",
+ "ecad-measured",
  "ecad-mend",
  "ecad-merge",
  "ecad-migrate",
@@ -1466,6 +1478,7 @@ dependencies = [
  "ecad-table",
  "ecad-team",
  "ecad-teardrop",
+ "ecad-thrift",
  "ecad-together",
  "ecad-trace",
  "ecad-tune",
@@ -1521,6 +1534,7 @@ name = "ecad-compute"
 version = "0.2.0"
 dependencies = [
  "rayon",
+ "rustix 1.1.7",
 ]
 
 [[package]]
@@ -1902,13 +1916,27 @@ dependencies = [
  "ecad-easyeda",
  "ecad-erc",
  "ecad-fill",
+ "ecad-geda",
+ "ecad-geom",
  "ecad-gerber",
  "ecad-import",
+ "ecad-ltspice",
  "ecad-pads",
  "ecad-pcad",
  "ecad-save",
  "ecad-schematic",
  "ecad-sexpr",
+ "ecad-sprint",
+]
+
+[[package]]
+name = "ecad-geda"
+version = "0.2.0"
+dependencies = [
+ "dunce",
+ "ecad-geom",
+ "ecad-import",
+ "ecad-poly",
 ]
 
 [[package]]
@@ -1979,11 +2007,13 @@ dependencies = [
  "ecad-enclosure",
  "ecad-erc",
  "ecad-formats",
+ "ecad-ibis",
  "ecad-library",
  "ecad-mcu",
  "ecad-migrate",
  "ecad-outline",
  "ecad-parts",
+ "ecad-pcad",
  "ecad-product",
  "ecad-project",
  "ecad-remarks",
@@ -2147,6 +2177,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-ltspice"
+version = "0.2.0"
+dependencies = [
+ "ecad-geom",
+ "ecad-import",
+]
+
+[[package]]
 name = "ecad-mate"
 version = "0.2.0"
 dependencies = [
@@ -2180,6 +2218,15 @@ dependencies = [
  "num-bigint",
  "sha1",
  "sha2 0.10.9",
+]
+
+[[package]]
+name = "ecad-measured"
+version = "0.2.0"
+dependencies = [
+ "flate2",
+ "rayon",
+ "zip",
 ]
 
 [[package]]
@@ -2801,6 +2848,7 @@ dependencies = [
  "ecad-ibis",
  "ecad-intent",
  "ecad-library",
+ "ecad-measured",
  "ecad-project",
  "ecad-roles",
  "ecad-rules",
@@ -2869,6 +2917,15 @@ dependencies = [
 [[package]]
 name = "ecad-spice"
 version = "0.2.0"
+
+[[package]]
+name = "ecad-sprint"
+version = "0.2.0"
+dependencies = [
+ "ecad-geom",
+ "ecad-import",
+ "ecad-poly",
+]
 
 [[package]]
 name = "ecad-stackup"
@@ -2998,11 +3055,38 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-tell"
+version = "0.2.0"
+
+[[package]]
 name = "ecad-text"
 version = "0.2.0"
 dependencies = [
  "ecad-geom",
  "memchr",
+]
+
+[[package]]
+name = "ecad-thrift"
+version = "0.2.0"
+dependencies = [
+ "ecad-bench",
+ "ecad-board",
+ "ecad-drc",
+ "ecad-edit",
+ "ecad-fab",
+ "ecad-finish",
+ "ecad-geom",
+ "ecad-mend",
+ "ecad-outline",
+ "ecad-panel",
+ "ecad-roles",
+ "ecad-save",
+ "ecad-schematic",
+ "ecad-sexpr",
+ "ecad-shape",
+ "ecad-stackup",
+ "ecad-table",
 ]
 
 [[package]]
@@ -3301,12 +3385,13 @@ checksum = "b7ac824320a75a52197e8f2d787f6a38b6718bb6897a35142d749af3c0e8f4fe"
 
 [[package]]
 name = "flate2"
-version = "1.1.11"
+version = "1.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "626d4928326b646e70f65ed36fc7cf9f206bdb68a0019ee7c6b4709da4e084c4"
+checksum = "975a0ab832310b6b56696e262b2e54af2f39ef6bdf51a5b82a2f559d5e3986c7"
 dependencies = [
  "crc32fast",
  "miniz_oxide 0.9.1",
+ "sirocco",
  "zlib-rs",
 ]
 
@@ -5445,9 +5530,9 @@ dependencies = [
 
 [[package]]
 name = "proc-macro2"
-version = "1.0.107"
+version = "1.0.113"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "985e7ec9bb745e6ce6535b544d84d6cd6f7ad8bd711c398938ae983b91a766d9"
+checksum = "00f528c9ee4b908f08eb962dc889d0131b4f10de6eecd9e83c18fbaee1bef229"
 dependencies = [
  "unicode-ident",
 ]
@@ -6091,6 +6176,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cec46f711611ccc34f2e73b2c8a1ae785dc993c84467a374c7f9f70cc30acfb5"
 
 [[package]]
+name = "sirocco"
+version = "0.4.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fe0bb60b4d32f2b470fe03345e9595395ea33f6ae1e41d2b2d83a8d7efe03fab"
+dependencies = [
+ "adler32furious",
+ "crc32fast",
+]
+
+[[package]]
 name = "skrifa"
 version = "0.40.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6574,9 +6669,9 @@ checksum = "8ecb6da28b8a351d773b68d5825ac39017e680750f980f3a1a85cd8dd28a47c1"
 
 [[package]]
 name = "ureq"
-version = "3.6.0"
+version = "3.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d14ef2a0a9a4a8ae4425f87bf7e33a29dcbb7ccfa382d5becaae62dca7e588a4"
+checksum = "b019e091c7f0b7d69ff216293c10bfaffc2073516b55ee4bb38e897fbed17559"
 dependencies = [
  "base64",
  "log",
@@ -6591,9 +6686,9 @@ dependencies = [
 
 [[package]]
 name = "ureq-proto"
-version = "0.7.2"
+version = "0.7.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cab9375d563e483ef4fa1268fbd7c0fefc0e39598920872e1e7eff4f05210b57"
+checksum = "c52bf72dd94070b2931265ffa590a5a6db92a6878e1795ce0c5591196edb0704"
 dependencies = [
  "base64",
  "http",

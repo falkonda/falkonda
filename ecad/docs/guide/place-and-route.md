@@ -50,6 +50,30 @@ from it, such as layers or an order, stands in [Autorouter settings](routing-rul
 connections that have no room for one through the whole board, or for all if a dense board is too full without them. It then says how many there are,
 for which connections, and roughly what that costs. **The same with normal vias** lays them all once more without.
 
+## What disturbs what
+
+*Comes after 0.8.0.*
+
+Some parts don't like each other. The placement keeps them apart by itself:
+
+| This | stays away from | because |
+| --- | --- | --- |
+| the filter of a supply cable | its converter | the field goes past the filter |
+| an antenna, a compass, a crystal, a weak signal | the coils of converters | they pick up the noise |
+| a temperature sensor, a wet capacitor | what gets hot | it measures the warmth, or dries out |
+| mains | everything you can touch | your life; somebody trained still has to check it |
+
+There isn't always room for all of it. Then Falkonda says what you lose: decibels, degrees, or years of a capacitor. Point at a part and press `?`, or list them all:
+
+```text
+$ ecad distances board.kicad_pcb
+Too near
+  L2 is 4.7 mm from U1 instead of 9.2: the field of U1 goes past the filter, and the noise on the supply cable is about 12 dB over the limit for homes
+```
+
+Each distance names its source, or says that it is our own opinion. If you know better, select the part, click **Place** at the right, choose *far from another
+part…* and type `far from U1 20`. That counts more. As a command: `ecad fix my-board.kicad_sch L2 far from U1 20`.
+
 ## Choose from several boards
 
 ![Finished boards at the same scale, from the coolest to the smallest, and what the smallest one costs more](../pictures/pick-a-board.webp)
@@ -61,6 +85,10 @@ for which connections, and roughly what that costs. **The same with normal vias*
 
 Your board stays until you pick another. When the search is *Finished*, one line says what the best new one has over yours, such as *8 % smaller, but 3
 more vias*, or that yours is still the best.
+
+**For very small boards:** some have vias in the pads of parts, which the factory fills, and vias made by laser that end inside the board. Both cost more.
+Falkonda only shows such a board if it is clearly smaller, says what to order, and puts the *smallest with usual vias* beside it. *No vias in pads* and
+*All vias right through* leave them out. *After 0.8.0*
 
 **When it is worth it:** when you order more than ten, or when it has to fit into something. For a single board, the first one is fine.
 

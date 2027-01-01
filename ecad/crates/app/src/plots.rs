@@ -3,7 +3,7 @@
 //! `ecad_simulate::Found`, the panel in `plots_view.rs`.
 
 use crate::app::{App, Command};
-use crate::chart::Along;
+use crate::chart::{Along, Scale, Up};
 use crate::document::{Document, Target};
 use crate::line::Line;
 use crate::maker::Maker;
@@ -45,7 +45,13 @@ pub(crate) enum Spot {
     DriveHertz,
     /// One of the nets that get a voltage from outside.
     Supply(usize),
+    /// The lowest and the highest value of the plot whose scale is open.
+    Lowest,
+    Highest,
 }
+
+/// A plot by its unit, and whether it shows the phase.
+pub(crate) type Which = (Unit, bool);
 
 struct Running {
     stop: Arc<AtomicBool>,
@@ -97,6 +103,12 @@ pub struct Plots {
     running: Option<Running>,
     pub(crate) typing: Option<(Spot, Line)>,
     pub(crate) along: Option<Along>,
+    /// Whether the axis goes by powers of ten, if somebody said so. Frequencies do else.
+    pub(crate) tens: Option<bool>,
+    /// The heights that somebody asked for.
+    pub(crate) scales: HashMap<Which, Scale>,
+    /// The plot whose scale is being chosen, with the heights it has now.
+    pub(crate) scaling: Option<(Which, Up)>,
     /// Where on the axis the pointer is.
     pub(crate) here: Option<f64>,
     /// Signals of what is selected on the page.
@@ -132,6 +144,11 @@ impl Plots {
     /// Whether only the copper of the board is still to come.
     pub(crate) fn waits_for_board(&self) -> bool {
         self.running.as_ref().is_some_and(|r| r.is_half)
+    }
+
+    /// From where to where the plot goes whose scale is open, and whether by powers of ten.
+    pub fn scale(&self) -> Option<([f64; 2], bool)> {
+        self.scaling.map(|(_, up)| (up.ends(), up.is_tens))
     }
 
     pub fn found(&self) -> Option<&Found> {
@@ -204,6 +221,12 @@ impl Plots {
 
     /// What a field says, as one would type it.
     pub(crate) fn written(&self, spot: Spot) -> String {
+        if let Spot::Lowest | Spot::Highest = spot {
+            let end = (spot == Spot::Highest) as usize;
+            let Some((which, up)) = self.scaling else { return String::new() };
+            let asked = self.scales.get(&which).and_then(|s| s.ends[end]);
+            return which.0.write(asked.unwrap_or(up.ends()[end])).replace(" u", " µ");
+        }
         let Some(f) = &self.found else { return String::new() };
         let unit = |name: &Option<String>| match name.as_deref() {
             Some("temp") => Unit::Celsius,
@@ -224,6 +247,7 @@ impl Plots {
             Spot::DriveVolts => drive.map(|d| Unit::VOLT.write(d.volts)).unwrap_or_default(),
             Spot::Supply(i) => self.ask.supplies.get(i).map(|s| Unit::VOLT.write(s.1)).unwrap_or_default(),
             Spot::DriveHertz => drive.map(|d| Unit::HERTZ.write(d.hertz)).unwrap_or_default(),
+            Spot::Lowest | Spot::Highest => unreachable!("they are above"),
         }
         .replace(" u", " µ")
     }
@@ -243,6 +267,11 @@ impl Plots {
         let both = |a: f64, b: f64| if a < b { [a, b] } else { [b, a] };
         // An empty field goes back to what fits by itself.
         match spot {
+            Spot::Lowest | Spot::Highest => {
+                if let Some((which, _)) = self.scaling {
+                    self.scales.entry(which).or_default().ends[(spot == Spot::Highest) as usize] = number;
+                }
+            }
             Spot::Long => self.ask.long = above,
             Spot::LowHertz => self.ask.hertz = above.map(|v| both(v, hertz[1])),
             Spot::HighHertz => self.ask.hertz = above.map(|v| both(hertz[0], v)),
@@ -292,13 +321,22 @@ impl Plots {
         }
     }
 
+    /// Whether the axis goes by powers of ten.
+    pub(crate) fn go_by_tens(&mut self, is_tens: bool) {
+        self.tens = Some(is_tens);
+        if let Some(f) = &self.found {
+            let run = f.runs.base.axis.len() / f.runs.base.outer.len().max(1);
+            self.along = Some(Along::of(&f.runs.base.axis[..run], f.runs.base.unit, is_tens));
+        }
+    }
+
     fn take(&mut self, answer: Result<Found, String>) {
         match answer {
             Ok(found) => {
                 let axis = &found.runs.base.axis;
                 // Two sweeps in one go through the axis many times.
                 let run = axis.len() / found.runs.base.outer.len().max(1);
-                let new = Along::of(&axis[..run], found.runs.base.unit, found.view == View::Frequencies);
+                let new = Along::of(&axis[..run], found.runs.base.unit, self.tens.unwrap_or(found.view == View::Frequencies));
                 let is_other = |a: &Along| (a.whole, a.unit, a.is_tens) != (new.whole, new.unit, new.is_tens);
                 // Where one looks stays while values change.
                 if self.along.as_ref().is_none_or(is_other) {
@@ -314,7 +352,7 @@ impl Plots {
 /// Reads `10 kHz`, `4µ7`, `1 MHz`.
 fn read(words: &str) -> Option<f64> {
     let bare: String = words.replace(',', ".").chars().filter(|c| !c.is_whitespace()).collect();
-    let ends = ["Hz", "hz", "Ohm", "ohm", "°C", "V", "A", "s", "Ω", "F", "H"];
+    let ends = ["Hz", "hz", "Ohm", "ohm", "°C", "dB", "°", "V", "A", "W", "s", "Ω", "F", "H"];
     let bare = ends.iter().find_map(|e| bare.strip_suffix(e)).unwrap_or(&bare);
     value(bare).filter(|v| v.is_finite())
 }
@@ -370,7 +408,8 @@ impl App {
     }
 
     pub(crate) fn shows_plots(&self) -> bool {
-        self.plots.open && !self.is_at_start() && self.on_schematic()
+        // A measurement has the same room.
+        self.plots.open && !self.shows_measured() && !self.is_at_start() && self.on_schematic()
     }
 
     /// Lets go of another schematic.

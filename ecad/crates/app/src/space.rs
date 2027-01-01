@@ -20,6 +20,8 @@ use ecad_space::{Finder, Folded, Look, Place, Shelf, Space, usual_masks};
 use std::collections::HashMap;
 use std::f32::consts::{FRAC_PI_2, PI};
 use std::path::PathBuf;
+use std::sync::mpsc::{Receiver, TryRecvError, channel};
+use std::sync::{Arc, Weak};
 use wgpu::ErrorFilter;
 
 /// How far the view is turned and tilted when it opens.
@@ -75,6 +77,10 @@ pub struct InSpace {
     shelf: Option<Shelf>,
     /// The board has changed since `space` was made.
     stale: bool,
+    /// That of a large board is on its way from the background.
+    building: Option<Building>,
+    /// Somebody wants to see the board in 3D once it is there.
+    enters: bool,
     /// The camera has not seen this board yet.
     is_new: bool,
     board_is_new: bool,
@@ -93,6 +99,27 @@ pub struct InSpace {
     tops: HashMap<u32, Option<[Face; 2]>>,
     /// What the pointer met, and from where it was asked.
     met: Option<(Point, Camera, Option<Hit>)>,
+}
+
+/// What the picture is made of.
+struct Built {
+    space: Space,
+    finder: Finder,
+    folded: Option<Folded>,
+}
+
+impl Built {
+    fn new(board: &Board, mut finder: Finder) -> Built {
+        let space = Space::new(board, &mut finder);
+        let folded = Folded::new(board, &space);
+        Built { space, finder, folded }
+    }
+}
+
+struct Building {
+    /// It counts only for this state of the board.
+    from: Weak<Board>,
+    result: Receiver<Built>,
 }
 
 impl Default for InSpace {
@@ -114,6 +141,8 @@ impl Default for InSpace {
             finder: None,
             shelf: None,
             stale: true,
+            building: None,
+            enters: false,
             is_new: true,
             board_is_new: false,
             parts_are_new: false,
@@ -132,7 +161,7 @@ impl Default for InSpace {
 impl InSpace {
     /// Another board was opened, or files may have changed.
     pub(crate) fn forget(&mut self, is_other: bool) {
-        self.finder = None;
+        (self.finder, self.building) = (None, None);
         self.stale = true;
         self.is_new |= is_other;
     }
@@ -223,6 +252,11 @@ impl InSpace {
 
     pub(crate) fn is_moving(&self) -> bool {
         self.motion != Motion::Still || (self.folding.is_some() && self.fold.is_moving())
+    }
+
+    /// Whether the board is there, and not a state before the last change.
+    pub(crate) fn has_board(&self) -> bool {
+        self.space.is_some() && !self.stale
     }
 
     /// Models that are still being read.
@@ -357,9 +391,27 @@ impl App {
             // Only turned back halfway, or shown again after the schematic.
             return;
         }
+        // The flat board stays until there is something to see.
+        self.depth.enters = !std::mem::take(&mut self.depth.enters);
+        self.enter_when_there();
+    }
+
+    /// Goes to the board in 3D if that is wanted, once it is there.
+    fn enter_when_there(&mut self) {
+        if !self.depth.enters {
+            return;
+        }
+        if self.doc.is_none() || self.on_schematic() {
+            self.depth.enters = false;
+            return;
+        }
+        self.refresh_space();
+        if !self.depth.has_board() {
+            return;
+        }
+        self.depth.enters = false;
         self.depth.is_on = true;
         self.hover(None);
-        self.refresh_space();
         let is_behind = self.camera.flipped();
         let start = self.like_flat();
         self.depth.camera = start;
@@ -565,7 +617,7 @@ impl App {
             self.depth.change();
         }
         if !self.in_space() {
-            return;
+            return self.enter_when_there();
         }
         self.refresh_space();
         let size = self.window_size();
@@ -613,12 +665,36 @@ impl App {
         }
         let Some(shelf) = &mut s.shelf else { return };
         shelf.compute = self.compute.clone();
-        if std::mem::take(&mut s.stale) || s.space.is_none() {
-            let finder = s.finder.get_or_insert_with(|| {
-                let folder = doc.path.parent().map(PathBuf::from).unwrap_or_default();
-                Finder::new(Places::of_user(&folder))
-            });
-            let new = Space::new(&doc.board, finder);
+        let is_same = |b: &Building| std::ptr::eq(b.from.as_ptr(), Arc::as_ptr(&doc.board));
+        let mut built = None;
+        if s.stale || s.space.is_none() {
+            // It reads the lists of libraries, which takes long the first time.
+            let folder = doc.path.parent().map(PathBuf::from).unwrap_or_default();
+            let finder = move |known: Option<Finder>| known.unwrap_or_else(|| Finder::new(Places::of_user(&folder)));
+            match s.building.as_ref().filter(|b| is_same(b)).map(|b| b.result.try_recv()) {
+                Some(Ok(there)) => built = Some(there),
+                Some(Err(TryRecvError::Empty)) => {}
+                None if doc.is_large() => {
+                    let (board, wake, known) = (doc.board.clone(), self.wake.clone(), s.finder.take());
+                    let from = Arc::downgrade(&board);
+                    let (send, result) = channel();
+                    std::thread::spawn(move || {
+                        let there = Built::new(&board, finder(known));
+                        // Whoever changes the board next need not copy it.
+                        drop(board);
+                        if send.send(there).is_ok() {
+                            wake();
+                        }
+                    });
+                    s.building = Some(Building { from, result });
+                }
+                None | Some(Err(TryRecvError::Disconnected)) => {
+                    built = Some(Built::new(&doc.board, finder(s.finder.take())));
+                }
+            }
+        }
+        if let Some(Built { space: new, finder, folded }) = built {
+            (s.finder, s.building, s.stale) = (Some(finder), None, false);
             shelf.fetch(&doc.board, &new);
             if let Some(old) = &s.space {
                 // The middle of the board may be somewhere else now.
@@ -626,9 +702,13 @@ impl App {
                 s.camera.target += vec3(x, y, 0.0);
             }
             s.in_the_way = None;
-            s.folding = Folded::new(&doc.board, &new).map(|f| Folding::new(f, &new, s.fold.now()));
-            s.space = Some(new);
+            s.folding = folded.map(|f| Folding::new(f, &new, s.fold.now()));
+            crate::coming::let_go(s.space.replace(new));
             (s.board_is_new, s.parts_are_new, s.met) = (true, true, None);
+        }
+        // The first one is not there yet.
+        if s.space.is_none() {
+            return;
         }
         let has_come = shelf.update();
         if has_come {
@@ -876,7 +956,7 @@ impl App {
         let [w, h] = self.camera.size().map(|v| v as u32);
         let mut encoder = stage.device().create_command_encoder(&Default::default());
         let more = renderer.draw(&mut encoder, &s.camera, (w, h), &show);
-        stage.queue().submit([encoder.finish()]);
+        stage.give(encoder);
         s.waits = !rests;
         Some((renderer.picture()?.clone(), more || s.is_moving()))
     }

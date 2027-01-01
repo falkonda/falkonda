@@ -75,6 +75,7 @@ ecad-remarks.workspace = true
 ecad-roles.workspace = true
 ecad-replace.workspace = true
 ecad-table.workspace = true
+ecad-thrift.workspace = true
 ecad-team.workspace = true
 ecad-teardrop.workspace = true
 ecad-route.workspace = true
@@ -108,6 +109,7 @@ ecad-pinout.workspace = true
 ecad-stencil.workspace = true
 ecad-u3d.workspace = true
 ecad-library = { workspace = true, features = ["net"] }
+ecad-measured.workspace = true
 ecad-merge.workspace = true
 ecad-mend.workspace = true
 ecad-migrate.workspace = true

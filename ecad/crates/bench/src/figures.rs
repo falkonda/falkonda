@@ -203,12 +203,14 @@ fn loss(facts: &Facts, takes: f64, makes: f64) -> Loss {
     let idle = facts.usual("iq").unwrap_or(0.0);
     let most = facts.usual("duty_max").filter(|d| (0.1..=1.0).contains(d)).unwrap_or(USUAL.most);
     let [high, low, any] = ["ron_high", "ron_low", "ron"].map(|key| facts.usual(key));
+    // What a sheet calls just so can be the small switch of another pin, such as that which says that all is well.
+    let any = any.filter(|r| low.or(high).is_none_or(|own| *r < 20.0 * own));
     // The part of the time in which its main switch is on, which takes from the input or fills the
     // coil.
     let is_up = makes > takes;
     let (main, other) = match is_up {
         true => (low.or(any).or(high), high.filter(|_| low.is_some())),
-        false => (high.or(any).or(low), low.filter(|_| high.is_some())),
+        false => (high.or(any).or(low), low),
     };
     let Some(main) = main.filter(|_| takes > 0.1 && makes > 0.1) else {
         return Loss { idle, most, ..USUAL };
@@ -254,6 +256,9 @@ mod tests {
         assert!((lost - (9.0 * (0.095 * 5.0 + 0.065 * 7.0) / 12.0 + 0.36)).abs() < 1e-3, "{lost}");
         assert_eq!(own.idle, 1e-4);
         assert_eq!(loss(&of("way=buck"), 12.0, 5.0), USUAL);
+        // 77 ohms are those of another pin.
+        let own = loss(&of("way=buck ron=77 ron_low=0.011"), 5.0, 1.2);
+        assert!((own.ohms - 0.011).abs() < 1e-9 && own.efficiency > 0.95);
         // With a diode, 0.45 V for 7 of 12 parts of the time.
         let own = loss(&of("way=buck ron_high=0.1"), 12.0, 5.0);
         assert!((1.0 / own.efficiency - 1.0 - 0.024 - 0.45 * 7.0 / 12.0 / 5.0).abs() < 1e-9);

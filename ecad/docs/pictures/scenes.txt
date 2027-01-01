@@ -346,3 +346,24 @@ wait 0.5 ctrl key k up wait 0.3 type mill wait 0.7 key enter sleep 2 wait 1.8 gl
 at 560 500
 film
 wait 0.4 ctrl key k up wait 0.3 type Ki wait 0.1 type Kit wait 1.2 key enter sleep 1 wait 2
+
+[slot] unrouted/weather-station.kicad_pcb 960x600 0,0
+at 300 420
+film
+wait 0.4 glide 21 470 0.7 click wait 0.3 glide 560 190 0.8 click wait 0.3 glide 560 330 0.8 click sleep 1 wait 0.7 glide 857 467 0.7 click wait 0.2 type 3 wait 0.2 key enter sleep 1 wait 1.8
+
+[push-aside] station/weather-station.kicad_pcb 960x600 0,0
+at 330 370 wheel 5 wait 0.5 at 330 480
+film
+wait 0.4 glide 192 203 0.7 click wait 0.3 key m wait 0.2 glide 400 300 0.8 wait 0.2 click sleep 2 wait 0.8 ctrl key k up wait 0.3 type "push" wait 0.6 key enter sleep 2 wait 2.2
+
+[own-keys] station/weather-station.kicad_pcb 960x600 0,0
+at 500 420
+still 5.6
+film
+wait 0.4 ctrl key k up wait 0.3 type "keyb" wait 0.5 key enter sleep 1 wait 0.6 type "slot" wait 0.6 glide 648 199 0.7 click wait 0.5 key y wait 0.5 key s wait 0.8 key enter sleep 1 wait 0.8 glide 720 565 0.7 click wait 0.6 key y wait 0.4 key s wait 0.4 glide 560 190 0.7 click wait 0.2 glide 560 330 0.7 click sleep 1 wait 1.5
+
+[net-tie] coldfire/kit-dev-coldfire-xilinx_5213.kicad_sch 960x600 0,0
+at 400 440
+film
+wait 0.4 ctrl key k up wait 0.3 type "net tie" wait 0.6 key enter sleep 1 wait 1.4 glide 661 523 0.8 click sleep 1 wait 0.8 glide 328 396 0.8 wait 0.3 wheel 2 wait 0.15 wheel 2 wait 0.15 wheel 2 wait 0.15 wheel 2 wait 0.15 wheel 2 wait 0.15 wheel 2 wait 2.2

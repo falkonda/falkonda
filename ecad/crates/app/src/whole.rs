@@ -19,6 +19,7 @@ use ecad_outline::Kind;
 use ecad_schematic::{Audience, Component};
 use ecad_shape::closed::board_area;
 use ecad_update::Options;
+use std::cell::Cell;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::sync::{Arc, Weak};
 use std::time::Instant;
@@ -98,12 +99,24 @@ pub(crate) struct Whole {
     pub outcome: Option<Outcome>,
     /// The versions of the board that we made, up to the present one, and what each was made of.
     made: Vec<(usize, Again)>,
+    /// Whether nobody began with a board: it is asked for each picture, and only a change can change it.
+    open: Cell<Option<(*const Board, usize, bool)>>,
 }
 
 impl Whole {
     /// What the board of this version was made of, if we made it.
     pub(crate) fn again(&self, version: usize) -> Option<&Again> {
         self.made.last().filter(|m| m.0 == version).map(|m| &m.1)
+    }
+
+    fn is_open(&self, doc: &Document) -> bool {
+        let (board, version) = (Arc::as_ptr(&doc.board), doc.versions.now());
+        if let Some((_, _, open)) = self.open.get().filter(|o| (o.0, o.1) == (board, version)) {
+            return open;
+        }
+        let open = is_open(&doc.board);
+        self.open.set(Some((board, version, open)));
+        open
     }
 }
 
@@ -489,6 +502,9 @@ impl App {
             "laying what is still open" => {
                 (say!("Laying the tracks"), say!("Joining what is still open."))
             }
+            "matching the lengths" => {
+                (say!("Matching the lengths"), say!("Fast signals that belong together arrive together."))
+            }
             "filling the copper areas" => {
                 (say!("Filling the copper areas"), say!("Copper flows around tracks and pads."))
             }
@@ -555,7 +571,7 @@ impl App {
         };
         let is_done = path.step(Stage::Schematic).state == State::Done;
         let board = self.halves().find(|d| !d.is_schematic());
-        let is_new = board.is_none_or(|d: &Document| is_open(&d.board));
+        let is_new = board.is_none_or(|d: &Document| self.whole.is_open(d));
         is_done && is_new && !self.is_making_whole() && !self.looks_only()
     }
 

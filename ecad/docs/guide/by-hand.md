@@ -131,6 +131,8 @@ anything.
 
 *Comes after 0.8.0.*
 
+![Two clicks make a slot, and a number makes it wider](../pictures/slot.webp)
+
 A slot is a long hole. You need one for the flat pins of a power plug, for a strap, or between two pads with high voltage: along the surface, the way from
 one to the other gets longer.
 
@@ -197,6 +199,8 @@ In a schematic the same buttons line up symbols, with their wires.
 
 *Comes after 0.8.0.*
 
+![A capacitor goes where a resistor is, and the resistor makes room](../pictures/push-aside.webp)
+
 There is no room where a part has to go? Put it there anyway.
 
 1. Select it and choose **Push aside**.
@@ -212,7 +216,8 @@ takes both back.
 *Comes after 0.8.0.*
 
 - **Snap and grid:** click **Grid** at the foot of the window. Choose how wide the grid is, and whether the pointer goes to its points, and to pads, ends and
-  middles of lines. Hold `Alt` to leave both off for a moment.
+  middles of lines. Hold `Alt` to leave both off for a moment. In the schematic it also has **Moving never joins two nets**: a part that would touch a
+  foreign wire goes back to where it was. *After 0.8.0*
 - **Rotate view** (`Alt R`) shows the board a quarter further round, as if you turned your head. Nothing on the board changes. Arrow keys go by what you see.
   Four times brings it back.
 

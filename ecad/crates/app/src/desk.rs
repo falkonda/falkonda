@@ -31,6 +31,7 @@ pub enum Call {
     SaveTable(PathBuf),
     SaveFaults(PathBuf),
     SaveAges(PathBuf),
+    SaveBattery(PathBuf),
     Cards(Vec<Card>),
 }
 
@@ -117,15 +118,23 @@ fn open_another() -> std::io::Result<()> {
     Ok(())
 }
 
-fn show_folder(folder: &Path) -> std::io::Result<()> {
-    let program = if cfg!(windows) {
+pub(crate) fn show(what: &Path) -> std::io::Result<()> {
+    let is_page = what.to_str().is_some_and(|w| w.starts_with("https://"));
+    let program = if cfg!(windows) && is_page {
+        // The file manager opens a folder instead of a page whose address has a "?" in it.
+        "rundll32"
+    } else if cfg!(windows) {
         "explorer"
     } else if cfg!(target_os = "macos") {
         "open"
     } else {
         "xdg-open"
     };
-    let mut child = std::process::Command::new(program).arg(folder).spawn()?;
+    let mut call = std::process::Command::new(program);
+    if program == "rundll32" {
+        call.arg("url.dll,FileProtocolHandler");
+    }
+    let mut child = call.arg(what).spawn()?;
     // Nobody else waits for it to end.
     std::thread::spawn(move || child.wait());
     Ok(())
@@ -246,6 +255,10 @@ impl Desk {
                 self.choosing = false;
                 self.events.push(Event::SaveAges(path));
             }
+            Call::SaveBattery(path) => {
+                self.choosing = false;
+                self.events.push(Event::SaveBattery(path));
+            }
             Call::Cards(cards) => self.events.push(Event::Cards(cards)),
         }
     }
@@ -275,7 +288,7 @@ impl Desk {
                 Request::Prefs => prefs::save(&self.app.prefs),
                 Request::FindCards => self.find_cards(),
                 Request::Show(folder) => {
-                    if let Err(e) = show_folder(&folder) {
+                    if let Err(e) = show(&folder) {
                         self.app.tell(format!("This cannot be shown: {e}"), true);
                     }
                 }
@@ -298,6 +311,17 @@ impl Desk {
                             "Programs",
                             &["hex", "elf", "bin", "uf2", "ihex", "py", "HEX", "ELF", "BIN", "UF2"],
                         );
+                    let dialog = match folder {
+                        Some(folder) => dialog.set_directory(folder),
+                        None => dialog,
+                    };
+                    self.ask(dialog, None);
+                }
+                Request::ChooseCurves(folder) => {
+                    let all: Vec<String> = ecad_measured::ENDINGS.iter().flat_map(|e| [(*e).to_owned(), e.to_uppercase()]).collect();
+                    let dialog = rfd::AsyncFileDialog::new()
+                        .set_title("What was measured")
+                        .add_filter("Files of oscilloscopes and logic analysers", &all);
                     let dialog = match folder {
                         Some(folder) => dialog.set_directory(folder),
                         None => dialog,
@@ -441,6 +465,11 @@ impl Desk {
                     let dialog = rfd::AsyncFileDialog::new().set_title("Save what ages, and when");
                     let dialog = dialog.set_file_name(format!("{name}-ageing.csv"));
                     self.ask(dialog.add_filter("Tables", &["csv"]), Some(Call::SaveAges));
+                }
+                Request::NameBattery(name) => {
+                    let dialog = rfd::AsyncFileDialog::new().set_title("Save what empties the battery");
+                    let dialog = dialog.set_file_name(format!("{name}-battery.csv"));
+                    self.ask(dialog.add_filter("Tables", &["csv"]), Some(Call::SaveBattery));
                 }
                 Request::KeepScripts => self.app.scripts.keep(),
                 Request::NameProject => self.name_project(),

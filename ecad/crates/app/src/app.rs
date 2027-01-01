@@ -15,6 +15,7 @@ use crate::camera::{Camera, Insets, Point, Pose};
 use crate::carry::Carry;
 use crate::checks::{Checks, is_blank};
 use crate::colors::Colors;
+use crate::coming::Coming;
 use crate::compare::{Along, Compared};
 use crate::corners::Turning;
 use crate::desk::Beside;
@@ -145,6 +146,8 @@ pub enum Request {
     ChooseBody(Option<PathBuf>),
     /// Wants the program of a processor, as `Event::File`. Starts in this folder.
     ChooseProgram(Option<PathBuf>),
+    /// Wants what an instrument measured, as `Event::File`. Starts in this folder.
+    ChooseCurves(Option<PathBuf>),
     /// Wants a file with a model for SPICE, as `Event::File`. Starts in this folder.
     ChooseModel(Option<PathBuf>),
     /// A picture or a drawing for the board.
@@ -179,6 +182,8 @@ pub enum Request {
     NameFaults(String),
     /// Wants a file for the list of what ages, as `Event::SaveAges`. With a name to start with.
     NameAges(String),
+    /// The same for what empties the battery, as `Event::SaveBattery`.
+    NameBattery(String),
     /// `App::scripts` is to be written down.
     KeepScripts,
     /// `App::kept` is another now.
@@ -207,11 +212,11 @@ impl Command {
             matches!(
                 self,
                 New | Open | Window | Copy | Search | Fit | Flip | TurnView | Catch | Front | Back | Copper | Default
-            ) || matches!(self, Units | Colors | Preferences | Keys | About | Newer | Earlier | Differs | Panels | Loose | Follow | Start)
+            ) || matches!(self, Units | Colors | Preferences | Keys | About | Problem | Newer | Earlier | Differs | Panels | Loose | Follow | Start)
                 || matches!(self, ZoomToSelection | Closer | Further | OnFront | OnBack | Returns | Pairs)
                 || matches!(self, What | AddParts | Bring | MakePart | Guide | Script | Aide | Check)
                 || matches!(self, Route | Compare | Arrange | Look | Signal | Print | ForCase | Turning | Gltf | BoardView | Photo | Pinout | Stencil | Share | Soldering | Many | Drawings | Product | Pins | SwapGates | Probes | Simulate)
-                || matches!(self, Balance | Backdrill | Live | FirstOn | Broken | Encase | Ages | Shocks | Conducted | Remarks | Review | Analyzer | Signals | Plots);
+                || matches!(self, Balance | Backdrill | Cost | Live | FirstOn | Broken | Encase | Ages | Battery | Shocks | Conducted | Remarks | Review | Analyzer | Signals | Plots | Measured);
         !looks
     }
 
@@ -220,7 +225,7 @@ impl Command {
         use Command::*;
         matches!(
             self,
-            Compare | Undo | Redo | Units | Search | Save | Colors | Preferences | About | Newer | Window | What
+            Compare | Undo | Redo | Units | Search | Save | Colors | Preferences | About | Problem | Newer | Window | What
         ) || matches!(self, New | Open | Start | Look | Guide)
     }
 
@@ -231,7 +236,7 @@ impl Command {
             || matches!(self, ZoomToSelection | Closer | Further | OnFront | OnBack | Returns | Pairs | Panels)
             || matches!(self, OpenSheet | SheetAbove | NextSheet | PreviousSheet | SelectNet | SelectAll)
             || matches!(self, Loose | NextLoose | Check | Guide | Units | Pointer | Simulate)
-            || matches!(self, Live | FirstOn | Broken | Encase | Ages | Shocks | Conducted | Remarks | Review | Analyzer | Signals | Plots);
+            || matches!(self, Live | FirstOn | Broken | Encase | Ages | Battery | Shocks | Conducted | Remarks | Review | Analyzer | Signals | Plots | Measured);
         views
             || matches!(self, New | Open | Window | Start | Search | Save | Copy | Reload | Aide)
             || matches!(
@@ -241,6 +246,7 @@ impl Command {
                     | Preferences
                     | Keys
                     | About
+                    | Problem
                     | Newer
                     | AddParts
                     | Bring
@@ -422,6 +428,7 @@ pub struct App {
     pub(crate) probes: Option<crate::probes::Probes>,
     pub(crate) balance: Option<crate::balance::Balance>,
     pub(crate) backdrill: Option<crate::backdrill::Backdrill>,
+    pub(crate) cost: Option<crate::cost::Cost>,
     pub(crate) printing: Option<Printing>,
     /// The board as a STEP file or a PDF, while it is written.
     pub(crate) case_file: Option<crate::case_file::Saving>,
@@ -463,17 +470,20 @@ pub struct App {
     pub(crate) repairs: Repairs,
     pub power: Power,
     pub plots: Plots,
+    pub measured: crate::measured::Beside,
     pub switch_on: SwitchOn,
     pub remarks: crate::remarks::Panel,
     pub broken: Broken,
     pub(crate) encased: Encased,
     pub ages: crate::ages::Page,
+    pub battery: crate::battery::Page,
     pub(crate) analyzer: Analyzer,
     pub(crate) signals: Signals,
     pub(crate) returns: Returns,
     pub(crate) pairs: Pairs,
     pub shocks: crate::shocks::Shocks,
     pub conducted: crate::conducted::Conducted,
+    pub loops: crate::steady::Loops,
     pub(crate) wanted: Wanted,
     pub(crate) ruled: Ruled,
     pub(crate) bends: Bends,
@@ -509,6 +519,8 @@ pub struct App {
     /// The whole board is being made in one go.
     pub(crate) whole: Whole,
     pub(crate) moving: Option<Moving>,
+    /// A change of a large board, worked out in the background.
+    pub(crate) coming: Option<Coming>,
     /// About the tracks that are laid.
     pub(crate) advice: Advice,
     /// The tool in use, if things are drawn and not selected.
@@ -569,6 +581,10 @@ pub struct App {
     pub(crate) dressed: Option<theme::Shade>,
     /// The page with what the pointer catches is open.
     pub(crate) catching: bool,
+    /// What is joined by name alone on the page that is shown.
+    pub(crate) page_links: crate::links::Links,
+    /// Those of nets whose class has one, for this board.
+    pub(crate) net_colors: (std::sync::Weak<ecad_board::Board>, HashMap<NetId, theme::Color>),
     pub(crate) asked: Option<Asked>,
     /// What the reasons of the last answer were worked out from.
     pub(crate) explained: crate::why::Before,
@@ -653,6 +669,7 @@ impl App {
             probes: None,
             balance: None,
             backdrill: None,
+            cost: None,
             printing: None,
             case_file: None,
             lining: None,
@@ -684,17 +701,20 @@ impl App {
             repairs: Repairs::default(),
             power: Power::default(),
             plots: Plots::default(),
+            measured: Default::default(),
             switch_on: SwitchOn::default(),
             remarks: Default::default(),
             broken: Broken::default(),
             encased: Encased::default(),
             ages: Default::default(),
+            battery: Default::default(),
             analyzer: Analyzer::default(),
             signals: Signals::default(),
             returns: Returns::default(),
             pairs: Pairs::default(),
             shocks: Default::default(),
             conducted: Default::default(),
+            loops: Default::default(),
             wanted: Wanted::default(),
             ruled: Ruled::default(),
             bends: Bends::default(),
@@ -725,6 +745,7 @@ impl App {
             behind: false,
             whole: Whole::default(),
             moving: None,
+            coming: None,
             advice: Advice::default(),
             drawing: None,
             habits: Habits::default(),
@@ -762,6 +783,8 @@ impl App {
             asked_system: f64::MIN,
             dressed: None,
             catching: false,
+            net_colors: Default::default(),
+            page_links: Default::default(),
             asked: None,
             explained: Default::default(),
             space: false,
@@ -936,17 +959,20 @@ impl App {
         self.forget_checks();
         self.forget_power();
         self.forget_plots();
+        self.forget_measured();
         self.forget_switch_on();
         self.forget_remarks();
         self.forget_broken();
         self.forget_encased();
         self.forget_ages();
+        self.forget_battery();
         self.forget_analyzer();
         self.forget_signals();
         self.forget_returns();
         self.forget_pairs();
         self.forget_shocks();
         self.forget_conducted();
+        self.forget_loops();
         self.forget_wanted();
         self.forget_ruled();
         self.forget_differs();
@@ -1154,6 +1180,7 @@ impl App {
     }
 
     pub fn run(&mut self, command: Command) {
+        self.settle_change();
         // Its key does the like on a page.
         let is_mirrored = command == Command::Flip && self.on_schematic();
         let command = if is_mirrored { Command::MirrorDown } else { command };
@@ -1218,8 +1245,8 @@ impl App {
             }
             Command::Search => self.palette = Some(Palette::new(self.doc.as_ref(), self.names())),
             Command::Save => self.save(None),
-            Command::Undo => self.undo_or_redo(true),
-            Command::Redo => self.undo_or_redo(false),
+            Command::Undo => self.undo_or_redo_soon(true),
+            Command::Redo => self.undo_or_redo_soon(false),
             Command::Move => self.pick_up(false, None),
             Command::Follow => self.follow_or_not(),
             Command::Duplicate => {
@@ -1313,6 +1340,10 @@ impl App {
             Command::Preferences => self.open_prefs(),
             Command::Keys => self.open_keys(),
             Command::About => self.open_about(),
+            Command::Problem => {
+                let link = crate::start::blank_letter().link();
+                self.requests.push(Request::Show(link.into()));
+            }
             Command::Newer if self.inside => self.requests.push(Request::Newer),
             Command::Newer => self.open_newer(),
             Command::Earlier => self.open_earlier(),
@@ -1334,6 +1365,7 @@ impl App {
             Command::Probes => self.open_probes(),
             Command::Balance => self.open_balance(),
             Command::Backdrill => self.open_backdrill(),
+            Command::Cost => self.open_cost(),
             Command::Print => self.print(),
             Command::ForCase => self.save_whole(crate::case_file::As::Step),
             Command::Soldering => self.save_whole(crate::case_file::As::Page),
@@ -1382,8 +1414,10 @@ impl App {
             Command::Broken => self.broken_or_not(),
             Command::Encase => self.encase_or_not(),
             Command::Ages => self.ages_or_not(),
+            Command::Battery => self.battery_or_not(),
             Command::Live => self.plug_in_or_not(),
             Command::Plots => self.plots_or_not(),
+            Command::Measured => self.measured_or_not(),
             Command::Model => self.choose_model(),
             Command::Analyzer => self.analyzer_or_not(),
             Command::Signals => self.signals_or_not(),
@@ -1391,6 +1425,7 @@ impl App {
             Command::Pairs => self.pairs_or_not(),
             Command::Shocks => self.shocks_or_not(),
             Command::Conducted => self.conducted_or_not(),
+            Command::Loops => self.loops_or_not(),
             Command::Wanted => self.wanted_or_not(),
             Command::Rules => self.ruled_or_not(),
             Command::Flex => self.bends_or_not(),
@@ -1401,6 +1436,7 @@ impl App {
             Command::Arrange => self.place_from_anywhere(),
             Command::Panels => self.panels = !self.panels,
             Command::NextLoose => self.next_loose(),
+            Command::Loose if self.on_schematic() => self.links_or_not(),
             Command::Loose => self.loose_or_not(),
             Command::What => self.ask_what(),
             Command::Guide => self.guide_or_not(),
@@ -1418,6 +1454,9 @@ impl App {
                 if self.shows_plots() {
                     // There is room for one of them below the pages.
                     self.plots_or_not();
+                }
+                if self.shows_measured() {
+                    self.measured_or_not();
                 }
                 self.script_or_not();
             }
@@ -1469,7 +1508,7 @@ impl App {
     /// Jobs that belong to the board can be asked for in the schematic, too.
     fn run_on_board(&mut self, command: Command) {
         use Command::*;
-        let is_job = matches!(command, Make | Route | Fill | Simulate | Live | FirstOn | Broken | Encase | Ages | Shocks | Conducted | Analyzer | Signals)
+        let is_job = matches!(command, Make | Route | Fill | Simulate | Live | FirstOn | Broken | Encase | Ages | Battery | Shocks | Conducted | Analyzer | Signals)
             || matches!(command, Repair | Many | Drawings | Names | ForCase | Turning | Gltf | BoardView | Photo | Pinout | Stencil | Soldering);
         if !is_job {
             return self.tell_where_it_works(command);
@@ -1515,7 +1554,7 @@ impl App {
             self.tell(say!("There are no parts yet. {} places one", self.keys_for(Part)), false);
             return true;
         }
-        if !matches!(command, Route | Arrange | Fill | Make | Space | Simulate | Live | FirstOn | Broken | Encase | Ages | Shocks | Conducted | Analyzer | Signals) || self.in_space() {
+        if !matches!(command, Route | Arrange | Fill | Make | Space | Simulate | Live | FirstOn | Broken | Encase | Ages | Battery | Shocks | Conducted | Analyzer | Signals) || self.in_space() {
             return false;
         }
         let Some(board) = self.halves().find(|d| !d.is_schematic()) else { return false };
@@ -1590,6 +1629,7 @@ impl App {
         self.finish_case_file();
         self.finish_line();
         self.finish_repeat();
+        self.look_at_coming();
         self.camera.advance(dt);
         self.keep_hand();
         let pose = self.camera.pose();
@@ -1661,16 +1701,19 @@ impl App {
         self.look_at_case();
         self.look_at_power();
         self.look_at_plots();
+        self.look_at_measured();
         self.look_at_switch_on();
         self.look_at_remarks();
         self.look_at_broken();
         self.look_at_ages();
+        self.look_at_battery();
         self.look_at_analyzer();
         self.look_at_signals();
         self.look_at_returns();
         self.look_at_pairs();
         self.look_at_shocks();
         self.look_at_conducted();
+        self.look_at_loops();
         self.look_at_live();
         self.look_at_new_parts();
         self.look_at_team();
@@ -1681,6 +1724,11 @@ impl App {
     }
 
     fn take(&mut self, e: Event) {
+        // Looking around goes on while a change is on its way.
+        let looks = matches!(e, Event::Pointer(_) | Event::PointerLeft | Event::Wheel(_) | Event::Scroll(_) | Event::Pinch(_));
+        if !looks && !matches!(e, Event::Release(_) | Event::KeyUp(_) | Event::Mods(_) | Event::Resize(_) | Event::Scale(_) | Event::LostFocus) {
+            self.settle_change();
+        }
         let k = self.ui.scale;
         match e {
             Event::Pointer(p) => {
@@ -1783,6 +1831,7 @@ impl App {
             Event::SaveTable(file) => self.save_table(file),
             Event::SaveFaults(file) => self.save_faults(file),
             Event::SaveAges(file) => self.save_ages(file),
+            Event::SaveBattery(file) => self.save_battery(file),
             Event::Cards(cards) => self.cards = Some(cards),
             Event::FileOver(over) => self.file_over = over,
             Event::File(path) => {
@@ -1799,6 +1848,9 @@ impl App {
                 }
                 if ecad_bench::is_program(&path) {
                     return self.take_program(path);
+                }
+                if crate::measured::is_measured(&path) {
+                    return self.take_measured(path);
                 }
                 if crate::chip_models::is_model(&path) {
                     return self.take_signal_model(&path);
@@ -1879,6 +1931,7 @@ impl App {
             || self.probes.is_some()
             || self.balance.is_some()
             || self.backdrill.is_some()
+            || self.cost.is_some()
             || self.printing.is_some()
             || self.arrival.is_some()
             || self.bringing.is_some()
@@ -1929,7 +1982,10 @@ impl App {
             || self.scripts.has_focus()
             || self.power.is_typing()
             || self.ages.is_typing()
+            || self.battery.is_typing()
+            || self.cost.as_ref().is_some_and(|c| c.is_typing())
             || self.plots.is_typing()
+            || self.loops.is_typing()
             || self.switch_on.is_typing()
             || self.remarks.is_typing()
             || self.analyzer.is_typing()
@@ -2013,6 +2069,7 @@ impl App {
             || self.probes.is_some()
             || self.balance.is_some()
             || self.backdrill.is_some()
+            || self.cost.is_some()
             || self.printing.is_some();
         let is_window = self.prefs_open
             || self.about_open
@@ -2077,6 +2134,7 @@ impl App {
             || self.probes.is_some()
             || self.balance.is_some()
             || self.backdrill.is_some()
+            || self.cost.is_some()
             || self.printing.is_some();
         let clipboard = matches!(key, Key::Letter('c' | 'v' | 'x'));
         if (self.packs.is_some() || self.has_team_window() || self.buying.is_some() || self.desk.is_some() || self.pad_desk.is_some() || self.sheets.is_some()) && self.takes_text() && mods.command && clipboard {
@@ -2114,11 +2172,12 @@ impl App {
             self.ui.input.keys.push(key);
             return;
         }
-        let types = self.power.is_typing() || self.ages.is_typing() || self.switch_on.is_typing() || self.live.is_typing() || self.remarks.is_typing();
+        let types = self.power.is_typing() || self.ages.is_typing() || self.battery.is_typing() || self.switch_on.is_typing() || self.live.is_typing() || self.remarks.is_typing();
         let types = types
             || self.types_length()
             || self.types_size()
             || self.plots.is_typing()
+            || self.loops.is_typing()
             || self.analyzer.is_typing()
             || self.wanted.is_typing()
             || self.ruled.is_typing()
@@ -2275,6 +2334,7 @@ impl App {
             (_, Key::Letter('w')) if mods.shift => Command::Route,
             (_, Key::Letter('w')) if mods.alt => Command::Pair,
             (_, Key::Letter('w')) => Command::Track,
+            (_, Key::Letter('b')) if mods.alt => Command::Battery,
             (_, Key::Letter('b')) if !self.on_schematic() => Command::Fill,
             (_, Key::Letter('b')) if mods.shift => Command::Blocks,
             (_, Key::Letter('b')) => Command::Bus,
@@ -2351,8 +2411,8 @@ impl App {
             _ => return,
         };
         // What a finished board does is asked for from its pages, too.
-        use Command::{Ages, Analyzer, Broken, Conducted, Encase, FirstOn, Live, Pairs, Returns, Shocks, Signals, Simulate};
-        if self.on_schematic() && matches!(command, Simulate | Live | FirstOn | Broken | Encase | Ages | Shocks | Conducted | Analyzer | Signals | Returns | Pairs) {
+        use Command::{Ages, Analyzer, Battery, Broken, Conducted, Encase, FirstOn, Live, Pairs, Returns, Shocks, Signals, Simulate};
+        if self.on_schematic() && matches!(command, Simulate | Live | FirstOn | Broken | Encase | Ages | Battery | Shocks | Conducted | Analyzer | Signals | Returns | Pairs) {
             if self.lacks_something(command) {
                 return;
             }
@@ -2407,6 +2467,7 @@ impl App {
         theme::over(Some(self.over()));
         self.labels();
         self.loose_lines();
+        self.draw_links();
         self.measured_way();
         self.old_ways();
         self.bend_marks();
@@ -2918,7 +2979,7 @@ impl App {
         let own = own.chain(self.time_to_keep_scripts()).chain(self.time_to_count());
         let own = own.chain(self.time_to_keep_work()).chain(self.time_to_lay());
         let own = own.chain(self.time_to_make()).chain(self.time_to_compare());
-        let own = own.chain(self.time_to_film()).chain(self.time_to_analyze()).chain(self.time_to_plot());
+        let own = own.chain(self.time_to_film()).chain(self.time_to_analyze()).chain(self.time_to_plot()).chain(self.time_to_measure());
         let own = own.chain(self.time_to_read_packs()).chain(self.time_to_aide()).chain(self.time_to_team());
         let own = own.chain(self.joined.as_ref().and_then(|p| p.case.time_to_refine(self.now)));
         notice.into_iter().chain(own).chain(self.time_to_follow()).reduce(f64::min)

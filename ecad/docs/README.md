@@ -30,6 +30,7 @@ experience.
 | Try it before I order it | [Run your board](guide/run.md) |
 | Know how hot it gets | [Power and heat](guide/power-and-heat.md) |
 | Protect it, and find what is broken | [What can go wrong](guide/what-can-go-wrong.md) |
+| See why the real board does something else than the simulation | [Compare with a measurement](guide/run.md#compare-with-a-measurement) |
 | See what has changed, or join the work of two people | [Compare two versions](guide/compare.md) |
 | Order it | [Files for the factory](guide/make.md) |
 | Put the parts on myself | [Solder it by hand](guide/solder-by-hand.md) |

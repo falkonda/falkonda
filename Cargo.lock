@@ -1413,6 +1413,7 @@ dependencies = [
  "ecad-library",
  "ecad-link",
  "ecad-mate",
+ "ecad-measured",
  "ecad-mend",
  "ecad-merge",
  "ecad-migrate",
@@ -1465,6 +1466,8 @@ dependencies = [
  "ecad-table",
  "ecad-team",
  "ecad-teardrop",
+ "ecad-tell",
+ "ecad-thrift",
  "ecad-together",
  "ecad-trace",
  "ecad-tune",
@@ -1623,6 +1626,7 @@ dependencies = [
  "ecad-intent",
  "ecad-library",
  "ecad-mcu",
+ "ecad-measured",
  "ecad-roles",
  "ecad-rules",
  "ecad-schematic",
@@ -1650,12 +1654,14 @@ dependencies = [
  "ecad-poly",
  "ecad-project",
  "ecad-repeat",
+ "ecad-roles",
  "ecad-rules",
  "ecad-save",
  "ecad-scene",
  "ecad-schematic",
  "ecad-sexpr",
  "ecad-shape",
+ "ecad-sim",
  "ecad-update",
  "rayon",
 ]
@@ -1797,6 +1803,7 @@ dependencies = [
  "ecad-library",
  "ecad-link",
  "ecad-mate",
+ "ecad-measured",
  "ecad-mend",
  "ecad-merge",
  "ecad-migrate",
@@ -1846,6 +1853,7 @@ dependencies = [
  "ecad-table",
  "ecad-team",
  "ecad-teardrop",
+ "ecad-thrift",
  "ecad-together",
  "ecad-trace",
  "ecad-tune",
@@ -1876,6 +1884,7 @@ name = "ecad-compute"
 version = "0.2.0"
 dependencies = [
  "rayon",
+ "rustix 1.1.7",
 ]
 
 [[package]]
@@ -2245,13 +2254,27 @@ dependencies = [
  "ecad-easyeda",
  "ecad-erc",
  "ecad-fill",
+ "ecad-geda",
+ "ecad-geom",
  "ecad-gerber",
  "ecad-import",
+ "ecad-ltspice",
  "ecad-pads",
  "ecad-pcad",
  "ecad-save",
  "ecad-schematic",
  "ecad-sexpr",
+ "ecad-sprint",
+]
+
+[[package]]
+name = "ecad-geda"
+version = "0.2.0"
+dependencies = [
+ "dunce",
+ "ecad-geom",
+ "ecad-import",
+ "ecad-poly",
 ]
 
 [[package]]
@@ -2448,6 +2471,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-ltspice"
+version = "0.2.0"
+dependencies = [
+ "ecad-geom",
+ "ecad-import",
+]
+
+[[package]]
 name = "ecad-mate"
 version = "0.2.0"
 dependencies = [
@@ -2481,6 +2512,15 @@ dependencies = [
  "num-bigint",
  "sha1",
  "sha2 0.10.9",
+]
+
+[[package]]
+name = "ecad-measured"
+version = "0.2.0"
+dependencies = [
+ "flate2",
+ "rayon",
+ "zip",
 ]
 
 [[package]]
@@ -3078,6 +3118,7 @@ dependencies = [
  "ecad-geom",
  "ecad-ibis",
  "ecad-library",
+ "ecad-measured",
  "ecad-project",
  "ecad-roles",
  "ecad-schematic",
@@ -3142,6 +3183,15 @@ dependencies = [
 [[package]]
 name = "ecad-spice"
 version = "0.2.0"
+
+[[package]]
+name = "ecad-sprint"
+version = "0.2.0"
+dependencies = [
+ "ecad-geom",
+ "ecad-import",
+ "ecad-poly",
+]
 
 [[package]]
 name = "ecad-stackup"
@@ -3257,11 +3307,38 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-tell"
+version = "0.2.0"
+
+[[package]]
 name = "ecad-text"
 version = "0.2.0"
 dependencies = [
  "ecad-geom",
  "memchr",
+]
+
+[[package]]
+name = "ecad-thrift"
+version = "0.2.0"
+dependencies = [
+ "ecad-bench",
+ "ecad-board",
+ "ecad-drc",
+ "ecad-edit",
+ "ecad-fab",
+ "ecad-finish",
+ "ecad-geom",
+ "ecad-mend",
+ "ecad-outline",
+ "ecad-panel",
+ "ecad-roles",
+ "ecad-save",
+ "ecad-schematic",
+ "ecad-sexpr",
+ "ecad-shape",
+ "ecad-stackup",
+ "ecad-table",
 ]
 
 [[package]]

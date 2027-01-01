@@ -168,16 +168,16 @@ impl App {
         // Only once both have looked at the same place.
         let Some((stand, found)) = &c.found else { return false };
         let answer = aside.and_then(|a| a.at(stand));
-        let is_final = match (aside, answer) {
+        let is_last = match (aside, answer) {
             (None, _) => true,
             (Some(_), None) => return false,
-            (Some(_), Some(answer)) => answer.is_final,
+            (Some(_), Some(answer)) => answer.is_last,
         };
-        if c.told == Some(is_final) {
+        if c.told == Some(is_last) {
             return false;
         }
-        c.told = Some(is_final);
-        c.is_open = *stand != c.asked || !is_final;
+        c.told = Some(is_last);
+        c.is_open = *stand != c.asked || answer.is_some_and(|a| !a.is_last);
         match found {
             Ok(found) => {
                 let mut found: Vec<&Finding<Kind>> = found.iter().collect();

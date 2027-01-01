@@ -32,7 +32,8 @@ use crate::ui::{Area, Side, Ui, id, text};
 use ecad_bench::{Hand, Loose, Told, Touch, Wifi, Worn};
 use ecad_board::{Board, Layer, NetId};
 use ecad_geom::{Pt, Rect, pt};
-use run::{Kept, Order, Start, Table};
+pub(crate) use run::{Start, beside};
+use run::{Kept, Order, Table};
 use std::path::PathBuf;
 use std::sync::{Arc, Weak};
 
@@ -114,6 +115,8 @@ pub struct Live {
     /// The processor for which a file is being chosen.
     asks: Option<String>,
     wants_file: bool,
+    /// What was really measured is to be laid over it.
+    wants_measured: bool,
     typing: Option<(Typed, Line)>,
     /// What the router around the board is told.
     wifi: Wifi,
@@ -164,6 +167,7 @@ impl Default for Live {
             programs: Vec::new(),
             asks: None,
             wants_file: false,
+            wants_measured: false,
             typing: None,
             wifi: Wifi::default(),
             volume: LOUD,
@@ -533,20 +537,7 @@ impl App {
             p.net = net.unwrap_or(NetId::NONE);
             net.is_some()
         });
-        let start = Start {
-            board: doc.board.clone(),
-            design,
-            settings: self.power.settings(doc),
-            pace: live.pace,
-            probes: live.probes.iter().map(|p| p.net).collect(),
-            hands: live.hands.clone(),
-            pins: live.pins.clone(),
-            felt: live.felt.clone(),
-            folder: doc.path.parent().map(|p| p.to_owned()),
-            programs: live.programs.clone(),
-            wifi: live.wifi.clone(),
-            volume: live.volume,
-        };
+        let start = live.start(doc, design, self.power.settings(doc));
         live.table = Some(Table::new(start, &self.compute, self.wake.clone()));
     }
 
@@ -704,6 +695,24 @@ impl App {
 }
 
 impl Live {
+    /// How the board begins, with all that was set by hand.
+    pub(crate) fn start(&self, doc: &Document, design: Option<ecad_schematic::Design>, settings: ecad_bench::Settings) -> Start {
+        Start {
+            board: doc.board.clone(),
+            design,
+            settings,
+            pace: self.pace,
+            probes: self.probes.iter().map(|p| p.net).collect(),
+            hands: self.hands.clone(),
+            pins: self.pins.clone(),
+            felt: self.felt.clone(),
+            folder: doc.path.parent().map(|p| p.to_owned()),
+            programs: self.programs.clone(),
+            wifi: self.wifi.clone(),
+            volume: self.volume,
+        }
+    }
+
     /// A button on the board or in the list, while the pointer or the keyboard is at it.
     fn hold(&mut self, doc: &Document, hand: usize, is_held: bool, was_clicked: bool) {
         if is_held {
