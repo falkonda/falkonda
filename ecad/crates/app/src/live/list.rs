@@ -149,12 +149,22 @@ impl Live {
         self.hear(ui);
         let mut rest = area;
         let is_on = !self.shown.volts.is_empty();
-        let clock = format!("{:.*} s", if self.pace < 0.05 { 5 } else { 1 }, self.shown.time);
+        let digits = match self.pace {
+            _ if !self.shown.halted.reasons.is_empty() => 6,
+            pace => if pace < 0.05 { 5 } else { 1 },
+        };
+        let clock = format!("{:.*} s", digits, self.shown.time);
         let clock = if is_on { clock.as_str() } else { "" };
         if ui.closable(rest.cut_top(theme::HEAD_ROW), say!("Running board"), clock, "close live") {
             self.open = false;
         }
         rest.cut_top(8.0);
+        // Seen wherever the list is scrolled to.
+        if is_on {
+            let mut y = rest.y;
+            self.halted(ui, doc, rest, &mut y);
+            rest.cut_top(y - rest.y);
+        }
         ui.scrolled("live", rest, |ui, at| {
             let mut y = at.y;
             if let Some(trouble) = &self.shown.trouble {
@@ -178,6 +188,7 @@ impl Live {
             self.feels(ui, doc, at, &mut y);
             self.workers(ui, doc, at, &mut y);
             self.scopes(ui, doc, at, &mut y);
+            self.stops(ui, at, &mut y);
             self.pins(ui, doc, at, &mut y);
             self.lights(ui, doc, at, &mut y);
             self.chips(ui, doc, at, &mut y);
@@ -199,7 +210,7 @@ impl Live {
             let is_stop = PACES[i].0 == 0.0 && self.pace == 0.0;
             self.go(if is_stop { self.before } else { PACES[i].0 });
         }
-        if self.pace > 0.0 && self.shown.speed < SLOW {
+        if self.pace > 0.0 && self.shown.speed < SLOW && self.shown.halted.reasons.is_empty() {
             *y += GAP;
             let words = say!(
                 "So much happens here that it only gets to {} of this speed.",
@@ -291,6 +302,7 @@ impl Live {
             if let Some((_, seen)) = seen.filter(|s| s.1.trace.len() > 1) {
                 scope(ui, place, y, seen);
             }
+            self.jumps(ui, place, y, &probe.name);
             self.pins_of(ui, doc, place, y, probe.net);
         }
     }

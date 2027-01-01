@@ -278,8 +278,11 @@ impl Lines {
         if !files.contains(&true) {
             return Err(format!("The program has no file {name}, or was made without debug information (-g)."));
         }
-        let own = |r: &&Row| !r.is_end && r.is_start && files[r.file as usize] && r.line >= line;
-        let Some(first) = self.rows.iter().filter(own).map(|r| r.line).min() else {
+        let is_own = |file: u32, own: u32| files.get(file as usize) == Some(&true) && own >= line;
+        let own = |r: &&Row| !r.is_end && r.is_start && is_own(r.file, r.line);
+        // A line that only calls something that the compiler put there has no instructions of its own.
+        let calls = || self.calls.lines().filter(|c| is_own(c.1, c.2));
+        let Some(first) = self.rows.iter().filter(own).map(|r| r.line).chain(calls().map(|c| c.2)).min() else {
             return Err(format!("There is no code at line {line} of {name} or behind it."));
         };
         // Of pieces in a row that belong to the same line only the first counts.
@@ -291,6 +294,17 @@ impl Lines {
                 out.push(r.at);
             }
             before = (!r.is_end).then_some((r.file, r.line));
+        }
+        if out.is_empty() {
+            // Only the first of several calls in one function.
+            let mut seen = Vec::new();
+            for (at, ..) in calls().filter(|c| c.2 == first) {
+                let function = self.functions.partition_point(|s| s.at <= at);
+                if !seen.contains(&function) {
+                    seen.push(function);
+                    out.push(at);
+                }
+            }
         }
         Ok(out)
     }
@@ -632,6 +646,8 @@ mod tests {
             assert_eq!((place.name(), place.function.as_deref()), ("main.rs", Some("add")));
             let text = include_str!("../../mcu/tests/programs/debug/src/main.rs");
             let line = 1 + text.lines().position(|l| l.contains("seen.sum = ")).unwrap() as u32;
+            let own = lines.find(&format!("main.rs:{line}")).unwrap();
+            assert!(own.iter().all(|at| lines.next(*at).is_some_and(|p| p.line == line)), "{own:x?}");
             let at = lines.find(&format!("main.rs:{line}")).unwrap();
             // The compiler may take a line apart.
             assert!((1..=2).contains(&at.len()), "{at:x?}");

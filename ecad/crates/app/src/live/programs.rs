@@ -198,6 +198,7 @@ impl Live {
         if ui.side_button(&format!("restart {name}"), row, say!("Start again")) {
             self.send(Order::Restart(w.is.part));
         }
+        self.debugger(ui, at, y, w, &name);
         self.talk(ui, at, y, w, &name);
     }
 

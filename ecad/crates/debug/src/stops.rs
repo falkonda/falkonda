@@ -46,6 +46,8 @@ pub struct Was {
     pub part: u32,
     /// Which processor of it, if there are several.
     pub core: Option<usize>,
+    /// It stands before it. Else it has just done it.
+    pub is_next: bool,
     /// `main.c:42 in loop`, or the address if nobody knows more.
     pub place: String,
     /// The same as a file and a line, and then the lines that called that function, as far as that is known.
@@ -113,6 +115,11 @@ impl Stops {
         }
         self.spots = spots;
         self.arm(live, part);
+    }
+
+    /// The file that the program of a processor is from.
+    pub fn path(&self, part: u32) -> Option<&Path> {
+        self.programs.iter().find(|p| p.part == part).map(|p| p.path.as_path())
     }
 
     /// The lines of the program of a processor.
@@ -353,6 +360,6 @@ impl Stops {
             Some(place) => place.to_string(),
             None => self.lines(part).map_or(format!("{at:#010x}"), |l| l.says(at)),
         };
-        Was { part, core: several.then_some(core), place, places }
+        Was { part, core: several.then_some(core), is_next, place, places }
     }
 }

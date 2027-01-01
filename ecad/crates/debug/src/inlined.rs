@@ -41,6 +41,11 @@ impl Calls {
         out
     }
 
+    /// Where each call begins, and the line that makes it.
+    pub fn lines(&self) -> impl Iterator<Item = (u32, u32, u32)> {
+        self.all.iter().map(|c| (c.from, c.file, c.line))
+    }
+
     /// Whether one of them begins there.
     pub fn is_start(&self, at: u32) -> bool {
         self.all.binary_search_by_key(&at, |c| c.from).is_ok()

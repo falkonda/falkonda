@@ -76,9 +76,10 @@ impl Stops {
                 None => continue,
             };
             println!("The board stood still after {}: {why}", seconds(live.time()));
-            for Was { part, core, place, places } in was {
+            for Was { part, core, is_next, place, places } in was {
                 let which = core.map_or(String::new(), |c| format!(", processor {c}"));
-                println!("  {}{which} was at {place}", names.part(part));
+                let when = if is_next { "is" } else { "was" };
+                println!("  {}{which} {when} at {place}", names.part(part));
                 places.iter().skip(1).for_each(|p| println!("    called from {p}"));
             }
         }

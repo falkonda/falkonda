@@ -7,7 +7,7 @@ use ecad_bench::{Doing, Likeness};
 use ecad_board::Board;
 
 /// A part on the front whose two or three pads are 5 mm apart on these nets, from left to right.
-fn part(lib: &str, name: &str, value: &str, x: f64, y: f64, nets: &[&str]) -> String {
+pub fn part(lib: &str, name: &str, value: &str, x: f64, y: f64, nets: &[&str]) -> String {
     let pads: String = nets
         .iter()
         .enumerate()
@@ -41,7 +41,7 @@ fn board() -> Board {
     of(&parts, 55.0)
 }
 
-fn of(parts: &[String], width: f64) -> Board {
+pub fn of(parts: &[String], width: f64) -> Board {
     let text = format!(
         r#"(kicad_pcb (version 20260206) (generator "test") (general (thickness 1.6))
         (layers (0 "F.Cu" signal) (2 "B.Cu" signal) (5 "F.SilkS" user) (25 "Edge.Cuts" user))
@@ -54,7 +54,7 @@ fn of(parts: &[String], width: f64) -> Board {
 
 impl Person {
     /// Until something is seen on the running board.
-    fn sees(&mut self, what: &str, is_there: impl Fn(&Person) -> bool) {
+    pub fn sees(&mut self, what: &str, is_there: impl Fn(&Person) -> bool) {
         for _ in 0..5_000 {
             self.wait(0.01);
             if is_there(self) {
@@ -76,7 +76,7 @@ impl Person {
         self.app.live.shown().volts(ecad_board::NetId(i as u32)).unwrap()
     }
 
-    fn uses(&mut self, name: &str) {
+    pub fn uses(&mut self, name: &str) {
         self.wait(0.5);
         let at = self.app.live.place_of(name).unwrap_or_else(|| panic!("no {name} in the list"));
         self.does(Event::Pointer(at));
@@ -238,7 +238,7 @@ impl Person {
         &self.app.live.shown().workers[0]
     }
 
-    fn has_begun(&self) -> bool {
+    pub fn has_begun(&self) -> bool {
         self.app.live.is_on() && self.worker().is.does == Doing::Runs
     }
 }

@@ -44,6 +44,7 @@ mod keep;
 mod lay;
 mod lengths;
 mod live;
+mod stands;
 mod looking;
 mod loose;
 mod make;

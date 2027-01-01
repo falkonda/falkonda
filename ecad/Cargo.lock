@@ -983,6 +983,7 @@ dependencies = [
  "ecad-compute",
  "ecad-connect",
  "ecad-datasheet",
+ "ecad-debug",
  "ecad-diff",
  "ecad-draft",
  "ecad-drawing",
