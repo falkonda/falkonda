@@ -8,9 +8,11 @@ use crate::text::{Put, place_texts};
 use crate::touch::{Touching, touching};
 use ecad_edit::EditError;
 use ecad_geom::{Color, LineStyle, Pt, format_mm, pt};
-use ecad_schematic::{Classes, Design, Edit, Item, Nets, Pen};
+use ecad_schematic::{Classes, Design, Edit, Item, Nets, Page, Pen};
 use ecad_sexpr::NodeId;
+use rayon::prelude::*;
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 /// How often it starts again, without the things that went wrong.
 const TRIES: usize = 5;
@@ -39,15 +41,24 @@ type Joined = Vec<(String, Vec<(usize, Item)>)>;
 
 /// Everything about the connections that has to stay as it is.
 struct Wiring {
+    whole: Arc<Whole>,
+    touching: Touching,
+}
+
+/// That part of it that is the same for all pages.
+struct Whole {
     nets: Joined,
     classes: Classes,
-    touching: Touching,
 }
 
 fn wiring(design: &Design, sheet: usize) -> Wiring {
     let nets = Nets::new(design);
-    let classes = Classes::new(design, &nets);
     let touching = touching(design, sheet, &nets);
+    Wiring { whole: Arc::new(whole(design, nets)), touching }
+}
+
+fn whole(design: &Design, nets: Nets) -> Whole {
+    let classes = Classes::new(design, &nets);
     let key = |i: &(usize, Item)| match i.1 {
         Item::Pin { part, pin } => (i.0, 0, part, pin),
         Item::SheetPin { sheet, pin } => (i.0, 1, sheet, pin),
@@ -69,7 +80,11 @@ fn wiring(design: &Design, sheet: usize) -> Wiring {
         .filter(|(_, items)| !items.is_empty())
         .collect();
     all.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.iter().map(key).cmp(b.1.iter().map(key))));
-    Wiring { nets: all, classes, touching }
+    Whole { nets: all, classes }
+}
+
+fn by_net(classes: &Classes) -> HashMap<String, String> {
+    classes.nets.iter().map(|(n, c)| (n.clone(), format!("{c:?}"))).collect()
 }
 
 /// The items on `sheet` whose nets are not as they were.
@@ -89,21 +104,18 @@ fn differing(design: &Design, sheet: usize, old: &Wiring, new: &Wiring) -> HashS
             Item::Line(_) | Item::Junction(_) => return None,
         })
     };
-    let classes = |c: &Classes| -> HashMap<String, String> {
-        c.nets.iter().map(|(n, c)| (n.clone(), format!("{c:?}"))).collect()
-    };
-    let (a, b) = (classes(&old.classes), classes(&new.classes));
+    let (a, b) = (by_net(&old.whole.classes), by_net(&new.whole.classes));
     let of = |all: &Joined| -> HashMap<(usize, Item), usize> {
         all.iter()
             .enumerate()
             .flat_map(|(k, (_, items))| items.iter().map(move |i| (*i, k)))
             .collect()
     };
-    let (x, y) = (of(&old.nets), of(&new.nets));
+    let (x, y) = (of(&old.whole.nets), of(&new.whole.nets));
     let mut out = HashSet::new();
     for (item, k) in &x {
-        let before = &old.nets[*k];
-        let same = y.get(item).is_some_and(|l| new.nets[*l] == *before)
+        let before = &old.whole.nets[*k];
+        let same = y.get(item).is_some_and(|l| new.whole.nets[*l] == *before)
             && a.get(&before.0) == b.get(&before.0);
         if !same {
             out.extend(node(item));
@@ -111,7 +123,7 @@ fn differing(design: &Design, sheet: usize, old: &Wiring, new: &Wiring) -> HashS
     }
     out.extend(y.keys().filter(|i| !x.contains_key(i)).filter_map(node));
     for (a, b) in new.touching.difference(&old.touching) {
-        let nets = new.nets.iter().filter(|(name, _)| name == a || name == b);
+        let nets = new.whole.nets.iter().filter(|(name, _)| name == a || name == b);
         out.extend(nets.flat_map(|(_, items)| items).filter_map(node));
     }
     out
@@ -121,9 +133,46 @@ fn differing(design: &Design, sheet: usize, old: &Wiring, new: &Wiring) -> HashS
 /// wires get new ways and texts new places. The connections, the net names and the net classes
 /// stay the same, or nothing is changed.
 pub fn tidy(design: &mut Design, sheet: usize) -> Result<Tidied, EditError> {
+    let old = wiring(design, sheet);
+    let (done, new) = tidied(design, sheet, &old)?;
+    if let Some(new) = new {
+        *design = new;
+    }
+    Ok(done)
+}
+
+/// What became of a page, by its place in [`Design::pages`]. Without a new page nothing was done to it.
+pub type Neat = (usize, Result<(Tidied, Option<Page>), EditError>);
+
+/// Tidies all pages as [`tidy`] does, each by itself and many at once, as they do nothing to each other. `None` if they did
+/// after all: then one after the other is the way.
+pub fn tidy_all(design: &Design) -> Option<Vec<Neat>> {
+    // Several sheets can show the same page.
+    let mut seen = HashSet::new();
+    let sheets: Vec<usize> = (0..design.sheets.len()).filter(|&s| seen.insert(design.sheets[s].page)).collect();
+    let nets = Nets::new(design);
+    let touch: Vec<Touching> = sheets.par_iter().map(|&s| touching(design, s, &nets)).collect();
+    let old = Arc::new(whole(design, nets));
+    let one = |(&sheet, touching): (&usize, Touching)| {
+        let page = design.sheets[sheet].page;
+        let done = tidied(design, sheet, &Wiring { whole: old.clone(), touching });
+        (page, done.map(|(done, new)| (done, new.map(|mut d| d.pages.swap_remove(page).1))))
+    };
+    let all: Vec<Neat> = sheets.par_iter().zip(touch.clone()).map(one).collect();
+
+    let new = all.iter().filter_map(|(page, done)| Some((*page, done.as_ref().ok()?.1.clone()?)));
+    let new = design.with_pages(new);
+    let nets = Nets::new(&new);
+    let same = |(&s, old): (&usize, &Touching)| touching(&new, s, &nets).is_subset(old);
+    let is_same = sheets.par_iter().zip(&touch).all(same);
+    let new = whole(&new, nets);
+    (is_same && new.nets == old.nets && by_net(&new.classes) == by_net(&old.classes)).then_some(all)
+}
+
+/// The design with the page of this sheet tidied, if there was something to do.
+fn tidied(design: &Design, sheet: usize, old: &Wiring) -> Result<(Tidied, Option<Design>), EditError> {
     let before = faults(design, sheet);
     let nothing = |before: Faults| Tidied { after: before.clone(), before, ..Tidied::default() };
-    let old = wiring(design, sheet);
     let mut kept: HashSet<NodeId> = HashSet::new();
     for _ in 0..TRIES {
         let mut state = State::new(Model::new(design, sheet, &kept));
@@ -147,9 +196,9 @@ pub fn tidy(design: &mut Design, sheet: usize) -> Result<Tidied, EditError> {
         let mut done = nothing(before.clone());
         trial.edit(page, "Tidy up", |e| write(e, &state, &puts, &mut done))?;
         if done.is_nothing() {
-            return Ok(done);
+            return Ok((done, None));
         }
-        let wrong = differing(&trial, sheet, &old, &wiring(&trial, sheet));
+        let wrong = differing(&trial, sheet, old, &wiring(&trial, sheet));
         if !wrong.is_empty() {
             let known = kept.len();
             kept.extend(wrong);
@@ -162,10 +211,9 @@ pub fn tidy(design: &mut Design, sheet: usize) -> Result<Tidied, EditError> {
         if done.after.score() > done.before.score() {
             break;
         }
-        *design = trial;
-        return Ok(done);
+        return Ok((done, Some(trial)));
     }
-    Ok(nothing(before))
+    Ok((nothing(before), None))
 }
 
 fn write(

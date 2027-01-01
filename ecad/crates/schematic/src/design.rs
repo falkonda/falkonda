@@ -249,6 +249,17 @@ impl Design {
         self.place_parts();
     }
 
+    /// The same with other pages in the places of some. Nothing of that can be undone.
+    pub fn with_pages(&self, pages: impl IntoIterator<Item = (usize, Page)>) -> Design {
+        let mut out = self.clone();
+        for (at, page) in pages {
+            out.pages[at].1 = page;
+        }
+        (out.undo, out.redo, out.made) = Default::default();
+        out.arrange();
+        out
+    }
+
     pub fn page(&self, sheet: usize) -> &Page {
         &self.pages[self.sheets[sheet].page].1
     }

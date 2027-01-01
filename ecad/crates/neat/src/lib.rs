@@ -15,4 +15,4 @@ mod tidy;
 mod touch;
 
 pub use faults::{Fault, FaultKind, Faults, faults};
-pub use tidy::{Tidied, tidy};
+pub use tidy::{Neat, Tidied, tidy, tidy_all};

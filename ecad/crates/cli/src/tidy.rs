@@ -1,5 +1,6 @@
 use crate::Outcome;
 use ecad_neat::FaultKind;
+use ecad_schematic::Design;
 use std::collections::BTreeSet;
 use std::path::Path;
 use std::process::ExitCode;
@@ -15,15 +16,13 @@ pub fn run(top: &str, options: &[&str]) -> Outcome {
     if !only_try {
         crate::files::keep_pages(&design);
     }
-    let mut seen = BTreeSet::new();
-    for sheet in 0..design.sheets.len() {
-        let page = design.sheets[sheet].page;
-        // Several sheets can show the same page.
-        if !seen.insert(page) {
-            continue;
-        }
-        let done = ecad_neat::tidy(&mut design, sheet)?;
-        let path = design.pages[page].0.clone();
+    let all = match ecad_neat::tidy_all(&design) {
+        Some(all) => all,
+        None => one_by_one(&mut design),
+    };
+    for (page, done) in all {
+        let (done, new) = done?;
+        let path = &design.pages[page].0;
         if done.is_nothing() {
             println!("{}: nothing to tidy", path.display());
             continue;
@@ -41,10 +40,24 @@ pub fn run(top: &str, options: &[&str]) -> Outcome {
                 println!("  {}: {old}, now {new}", kind.words());
             }
         }
-        if !only_try {
-            ecad_save::write(&path, design.pages[page].1.doc.write(Default::default()))?;
+        if let Some(new) = new.filter(|_| !only_try) {
+            ecad_save::write(path, new.doc.write(Default::default()))?;
             eprintln!("saved {}", path.display());
         }
     }
     Ok(ExitCode::SUCCESS)
+}
+
+fn one_by_one(design: &mut Design) -> Vec<ecad_neat::Neat> {
+    let (mut seen, mut out) = (BTreeSet::new(), Vec::new());
+    for sheet in 0..design.sheets.len() {
+        let page = design.sheets[sheet].page;
+        // Several sheets can show the same page.
+        if seen.insert(page) {
+            let done = ecad_neat::tidy(design, sheet);
+            let new = |done: ecad_neat::Tidied| (!done.is_nothing()).then(|| design.pages[page].1.clone());
+            out.push((page, done.map(|done| (done.clone(), new(done)))));
+        }
+    }
+    out
 }
