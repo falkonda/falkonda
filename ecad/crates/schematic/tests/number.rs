@@ -159,6 +159,24 @@ fn all_parts_by_rows_and_sheets() {
 }
 
 #[test]
+fn numbers_with_zeros_or_the_sheet_before_them_stay_like_that() {
+    let all = [("R", "R9", 1, 0, 20), ("R", "R8", 1, 50, 10), ("U", "U5", 1, 10, 0), ("U", "U5", 2, 20, 0), ("P", "#PWR3", 1, 0, 0)];
+    let mut rules = NumberRules { digits: 3, ..NumberRules::default() };
+    let mut d = page(&all);
+    assert_eq!(number(&mut d, Renumber::All, &rules), "R001 R002 U001 U001 #PWR01");
+    assert_eq!(d.number_rules(), rules);
+    (rules.digits, rules.range) = (0, NumberRange::Dotted);
+    assert_eq!(number(&mut d, Renumber::All, &rules), "R1.1 R1.2 U1.1 U1.1 #PWR01");
+    assert_eq!(d.number_rules(), rules);
+    // Again changes nothing, and new parts and copies go on in the same way.
+    assert_eq!(number(&mut d, Renumber::All, &rules), "R1.1 R1.2 U1.1 U1.1 #PWR01");
+    let mut some = page(&[("R", "R1.1", 1, 0, 0), ("R", "R?", 1, 9, 0), ("R", "R1.2", 1, 0, 9)]);
+    let rules = some.number_rules();
+    assert_eq!(number(&mut some, Renumber::New, &rules), "R1.1 R1.3 R1.2");
+    assert_eq!(number(&mut some, Renumber::All, &NumberRules::default()), "R1 R3 R2");
+}
+
+#[test]
 fn a_sheet_without_a_name_of_its_own_keeps_what_it_showed() {
     let folder = std::env::temp_dir().join(format!("ecad-number-{}", std::process::id()));
     std::fs::create_dir_all(&folder).unwrap();

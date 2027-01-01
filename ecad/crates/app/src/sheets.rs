@@ -249,7 +249,7 @@ impl Sheets {
             (m[0] * 1e6 + off(corner[0], a.x, a.w, width)).round() as i32,
             (m[1] * 1e6 + off(corner[1], a.y, a.h, height)).round() as i32,
         );
-        let view = ecad_render::View { center, scale: k, flipped: false, width, height, thinnest: 1.0 };
+        let view = ecad_render::View { center, scale: k, flipped: false, turns: 0, width, height, thinnest: 1.0 };
         let paints = INKS.map(|(surface, color)| Paint { surface, color, only: Only::All }).to_vec();
         Some(gpu::Sample { view, corner, paints })
     }

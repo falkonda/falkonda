@@ -141,6 +141,8 @@ pub enum Request {
     ChooseDrawing(Option<PathBuf>),
     /// Wants the STEP file of a case, as `Event::File`. Starts in this folder.
     ChooseCase(Option<PathBuf>),
+    /// Wants a 3D model that belongs to no part, as `Event::File`. Starts in this folder.
+    ChooseBody(Option<PathBuf>),
     /// Wants the program of a processor, as `Event::File`. Starts in this folder.
     ChooseProgram(Option<PathBuf>),
     /// Wants a file with a model for SPICE, as `Event::File`. Starts in this folder.
@@ -200,8 +202,8 @@ impl Command {
         let looks =
             matches!(
                 self,
-                New | Open | Window | Copy | Search | Fit | Flip | Front | Back | Copper | Default
-            ) || matches!(self, Units | Colors | Preferences | About | Newer | Earlier | Differs | Panels | Loose | Follow | Start)
+                New | Open | Window | Copy | Search | Fit | Flip | TurnView | Catch | Front | Back | Copper | Default
+            ) || matches!(self, Units | Colors | Preferences | Keys | About | Newer | Earlier | Differs | Panels | Loose | Follow | Start)
                 || matches!(self, ZoomToSelection | Closer | Further | OnFront | OnBack | Returns | Pairs)
                 || matches!(self, What | AddParts | Bring | MakePart | Guide | Script | Aide | Check)
                 || matches!(self, Route | Compare | Arrange | Look | Signal | Print | ForCase | Turning | Soldering | Many | Drawings | Product | Pins | SwapGates | Probes | Simulate)
@@ -221,7 +223,7 @@ impl Command {
     /// Whether it leaves the design as it is, so that it can be used where one only looks.
     pub(crate) fn only_looks(self) -> bool {
         use Command::*;
-        let views = matches!(self, Fit | Flip | Front | Back | Copper | Default | Space | Switch)
+        let views = matches!(self, Fit | Flip | TurnView | Catch | Front | Back | Copper | Default | Space | Switch)
             || matches!(self, ZoomToSelection | Closer | Further | OnFront | OnBack | Returns | Pairs | Panels)
             || matches!(self, OpenSheet | SheetAbove | NextSheet | PreviousSheet | SelectNet | SelectAll)
             || matches!(self, Loose | NextLoose | Check | Guide | Units | Pointer | Simulate)
@@ -233,6 +235,7 @@ impl Command {
                 Look | What
                     | Colors
                     | Preferences
+                    | Keys
                     | About
                     | Newer
                     | AddParts
@@ -282,6 +285,7 @@ impl Command {
             Command::Measure => Tool::Measure,
             Command::Note => Tool::Note,
             Command::KeepOut => Tool::KeepOut,
+            Command::Slot => Tool::Slot,
             _ => return None,
         })
     }
@@ -364,6 +368,7 @@ pub struct App {
     /// The page to change them is open.
     pub(crate) prefs_open: bool,
     pub(crate) about_open: bool,
+    pub(crate) tongues: crate::tongue::Tongues,
     /// The page about new versions, and what looks for them. There is nothing to look for in a copy
     /// that was not installed, or inside another program.
     pub(crate) newer: Option<crate::newer::Newer>,
@@ -469,6 +474,10 @@ pub struct App {
     pub(crate) numbering: Option<Numbering>,
     pub(crate) printed: Option<crate::printed::Printing>,
     pub(crate) dropping: Option<crate::drops::Dropping>,
+    pub(crate) tying: Option<crate::tie::Tying>,
+    /// The page with all keys is open.
+    pub(crate) keying: Option<crate::own_keys::Keying>,
+    pub(crate) loosely: crate::model3d::Loosely,
     pub(crate) naming: Option<crate::naming::Naming>,
     pub(crate) replace: Option<crate::replace::Replace>,
     pub(crate) table: Option<crate::table::Parts>,
@@ -517,6 +526,8 @@ pub struct App {
     loading: Option<Loading>,
     /// The sheet that the list of sheets was last scrolled to.
     pub(crate) listed_sheet: Option<usize>,
+    /// The sheet that is held in the list, and where in the window it was taken.
+    pub(crate) held_sheet: Option<(usize, f32)>,
     pub other: Option<Half>,
     pub(crate) loading_other: Option<LoadingHalf>,
     /// In pixels.
@@ -534,6 +545,15 @@ pub struct App {
     pub(crate) watched: Watched,
     /// The system was told that things should not move.
     pub wants_calm: Arc<AtomicBool>,
+    /// Whether the system shows its windows dark or light.
+    pub system_shade: crate::dark::Said,
+    /// It is asked again now and then. Not in tests, where each says it itself.
+    pub(crate) asks_system: bool,
+    pub(crate) asked_system: f64,
+    /// The colours that were put on last.
+    pub(crate) dressed: Option<theme::Shade>,
+    /// The page with what the pointer catches is open.
+    pub(crate) catching: bool,
     pub(crate) asked: Option<Asked>,
     /// What the reasons of the last answer were worked out from.
     pub(crate) explained: crate::why::Before,
@@ -587,6 +607,7 @@ impl App {
             prefs: Prefs::default(),
             prefs_open: false,
             about_open: false,
+            tongues: Default::default(),
             newer: None,
             renewal: None,
             ready: Default::default(),
@@ -669,6 +690,9 @@ impl App {
             numbering: None,
             printed: None,
             dropping: None,
+            tying: None,
+            keying: None,
+            loosely: Default::default(),
             naming: None,
             replace: None,
             table: None,
@@ -702,6 +726,7 @@ impl App {
             requests: Vec::new(),
             loading: None,
             listed_sheet: None,
+            held_sheet: None,
             other: None,
             loading_other: None,
             pointer: None,
@@ -713,6 +738,11 @@ impl App {
             tipped: None,
             watched: Watched::default(),
             wants_calm: Arc::default(),
+            system_shade: Default::default(),
+            asks_system: false,
+            asked_system: f64::MIN,
+            dressed: None,
+            catching: false,
             asked: None,
             explained: Default::default(),
             space: false,
@@ -753,6 +783,7 @@ impl App {
         // Whoever wants the collection again has it at once.
         self.has_followed &= self.prefs.new_parts;
         self.prefs = prefs;
+        self.take_language();
         self.dress();
     }
 
@@ -864,6 +895,7 @@ impl App {
             if doc.is_schematic() && self.camera.flipped() {
                 self.camera.flip();
             }
+            self.camera.turn_to(0);
         }
         self.depth.forget(!again);
         self.at_start = false;
@@ -1197,6 +1229,11 @@ impl App {
             Command::LineBottom => self.line_up(Way::Bottom),
             Command::SpreadAcross => self.line_up(Way::Across),
             Command::SpreadDown => self.line_up(Way::Down),
+            Command::ToGrid => self.line_up(Way::Grid),
+            Command::PushAside => self.push_selected(),
+            Command::Catch => self.choose_catch(),
+            Command::TurnView if self.in_space() => self.tell(say!("In 3D you turn the board with the mouse"), false),
+            Command::TurnView => self.turn_view(),
             Command::Keep => self.keep_or_free(),
             Command::Repair => self.repair_all(),
             Command::Edit => self.begin_with(&[]),
@@ -1215,7 +1252,9 @@ impl App {
             Command::SquareOff => self.turn_corners(false),
             Command::Stroke => {}
             Command::Rectangle | Command::Circle | Command::Polygon | Command::BoardText => {}
-            Command::Measure | Command::Note | Command::KeepOut => {}
+            Command::Measure | Command::Note | Command::KeepOut | Command::Slot => {}
+            Command::KeepDrawings => self.keep_drawings_free(),
+            Command::SquareEnds => self.square_track_ends(),
             Command::Fit if self.in_space() => self.fit_space(),
             Command::Fit => {
                 let area = self.doc.as_ref().map_or(Rect::EMPTY, Document::to_see);
@@ -1253,6 +1292,7 @@ impl App {
             }
             Command::Colors => self.open_colors(),
             Command::Preferences => self.open_prefs(),
+            Command::Keys => self.open_keys(),
             Command::About => self.open_about(),
             Command::Newer if self.inside => self.requests.push(Request::Newer),
             Command::Newer => self.open_newer(),
@@ -1284,6 +1324,10 @@ impl App {
             Command::Tidy => self.tidy_page(),
             Command::Around => self.draw_around(),
             Command::Feed => self.draw_feed(),
+            Command::NetTie => self.choose_tie(),
+            Command::DefinePair => self.define_pair(),
+            Command::NumberPages => self.number_pages(),
+            Command::Model3d => self.ask_for_model(),
             Command::Blocks => self.open_blocks(),
             Command::Supplies => self.open_supplies("", None),
             Command::Variants => self.open_variants(),
@@ -1376,6 +1420,19 @@ impl App {
         self.camera.pan([middle[0] - now[0], middle[1] - now[1]]);
     }
 
+    /// Turns the view by a quarter, around the middle of what is seen. The board stays as it is.
+    fn turn_view(&mut self) {
+        let [left, top, right, bottom] = self.insets();
+        let [w, h] = self.camera.size();
+        let middle = [(left + w - right) / 2.0, (top + h - bottom) / 2.0];
+        let under = self.camera.to_board(middle);
+        self.camera.turn(1);
+        let now = self.camera.to_screen(under);
+        self.camera.pan([middle[0] - now[0], middle[1] - now[1]]);
+        self.keep_hand();
+        self.changed.all();
+    }
+
     /// Jobs that belong to the board can be asked for in the schematic, too.
     fn run_on_board(&mut self, command: Command) {
         use Command::*;
@@ -1433,6 +1490,10 @@ impl App {
             return false;
         }
         let has_parts = self.halves().filter_map(|d| d.pages.as_ref()).any(|p| !p.design.parts.is_empty());
+        // Placing takes the parts from the schematic by itself.
+        if has_parts && command == Arrange {
+            return false;
+        }
         let words = match has_parts {
             true => say!("The board is still empty. {} makes it from the schematic", self.keys_for(Whole)),
             false => say!("The board is still empty. Begin with a part in the schematic"),
@@ -1480,6 +1541,7 @@ impl App {
 
     /// Takes events and moves on to the time `now`, in seconds. Draws nothing yet.
     pub fn update(&mut self, events: impl IntoIterator<Item = Event>, now: f64) {
+        self.go_with_system(now);
         self.wear();
         let dt = (now - self.now).clamp(0.0, 0.05);
         self.now = now;
@@ -1597,6 +1659,14 @@ impl App {
                 self.pointer = None;
                 self.ui.input.pointer = None;
             }
+            Event::Press(b) if self.picks_word(b) => {}
+            Event::Press(Button::Middle) if self.chooses_key() => self.choose_key(Key::Mouse(3)),
+            Event::Press(b @ (Button::Back | Button::Forward)) => {
+                self.asks_no_more();
+                self.follow_mouse();
+                self.key(Key::Mouse(if b == Button::Back { 4 } else { 5 }));
+            }
+            Event::Release(Button::Back | Button::Forward) => {}
             Event::Press(b) => {
                 self.asks_no_more();
                 self.follow_mouse();
@@ -1704,6 +1774,12 @@ impl App {
                 if crate::analyzer::is_measured(&path) {
                     return self.open_measured(&path);
                 }
+                if self.takes_script_for_key(&path) {
+                    return;
+                }
+                if self.takes_model(&path) {
+                    return self.bring_model(path);
+                }
                 if crate::encased::is_case(&path) && self.take_case_of_product(&path) {
                     return;
                 }
@@ -1773,6 +1849,7 @@ impl App {
             || self.numbering.is_some()
             || self.printed.is_some()
             || self.dropping.is_some()
+            || self.tying.is_some()
             || self.naming.is_some()
             || self.replace.is_some()
             || self.table.is_some()
@@ -1782,6 +1859,7 @@ impl App {
             || self.ready.is_open
             || self.earlier.is_some()
             || self.colors.is_some()
+            || self.keying.is_some()
             || self.packs.is_some()
             || self.has_team_window()
             || self.buying.is_some()
@@ -1817,6 +1895,7 @@ impl App {
             || self.bends.is_typing()
             || self.signals.is_typing()
             || self.packs.as_ref().is_some_and(|p| p.is_typing())
+            || self.keying.is_some() && !self.chooses_key()
             || self.crew.page.as_ref().is_some_and(|p| p.is_typing())
             || self.buying.as_ref().is_some_and(|b| b.is_typing())
             || self.desk.as_ref().is_some_and(|d| d.is_typing())
@@ -1849,6 +1928,7 @@ impl App {
         let query = query.or(self.replace.as_mut().map(|r| r.line()));
         let query = query.or(self.table.as_mut().and_then(|t| t.line()));
         let query = query.or(self.packs.as_mut().and_then(|p| p.line()));
+        let query = query.or(self.keying.as_mut().and_then(|k| k.line()));
         let query = query.or(self.crew.page.as_mut().and_then(|p| p.line()));
         let query = query.or(self.buying.as_mut().and_then(|b| b.line()));
         let query = query.or(self.desk.as_mut().and_then(|d| d.line()));
@@ -1891,12 +1971,14 @@ impl App {
             || self.numbering.is_some()
             || self.printed.is_some()
             || self.dropping.is_some()
+            || self.tying.is_some()
             || self.arrival.is_some()
             || self.followed.is_some()
             || self.newer.is_some()
             || self.ready.is_open
             || self.earlier.is_some()
             || self.colors.is_some()
+            || self.keying.is_some()
             || self.packs.is_some()
             || self.has_team_window()
             || self.buying.is_some()
@@ -1925,6 +2007,9 @@ impl App {
     }
 
     fn key(&mut self, key: Key) {
+        if self.chooses_key() {
+            return self.choose_key(key);
+        }
         let mods = self.ui.input.mods;
         if self.steps(key) {
             return;
@@ -1952,12 +2037,15 @@ impl App {
             || self.numbering.is_some()
             || self.printed.is_some()
             || self.dropping.is_some()
+            || self.tying.is_some()
+            || self.catching
             || self.prefs_open
             || self.about_open
             || self.newer.is_some()
             || self.ready.is_open
             || self.earlier.is_some()
             || self.colors.is_some()
+            || self.keying.is_some()
             || self.packs.is_some()
             || self.has_team_window()
             || self.buying.is_some()
@@ -2062,6 +2150,7 @@ impl App {
         match self.hear(key) {
             Heard::Run(command) if self.turn_drawn(command) => return,
             Heard::Run(command) => return self.run(command),
+            Heard::Script(file) => return self.press_script(&file),
             Heard::Taken => return,
             Heard::Nothing => {}
         }
@@ -2091,8 +2180,11 @@ impl App {
             (true, Key::Letter('p')) => Command::Print,
             (true, Key::Letter('l')) => Command::Look,
             (true, _) => return,
+            (_, Key::Mouse(4)) if Command::SheetAbove.fits(self.doc.as_ref()) => Command::SheetAbove,
+            (_, Key::Mouse(5)) if Command::OpenSheet.fits(self.doc.as_ref()) => Command::OpenSheet,
             (_, Key::Letter('m')) if mods.shift => Command::Arrange,
             (_, Key::Letter('m')) => Command::Move,
+            (_, Key::Letter('r')) if mods.alt => Command::TurnView,
             (_, Key::Letter('r')) if mods.shift => Command::TurnBack,
             (_, Key::Letter('r')) => Command::Turn,
             (_, Key::Letter('l')) if self.on_schematic() => Command::Label,
@@ -2240,11 +2332,13 @@ impl App {
 
     /// Lays out one frame and reacts to what happened.
     pub(crate) fn pass(&mut self, dt: f32) {
+        self.follow_language();
         let k = self.ui.scale;
         let [w, h] = self.camera.size().map(|v| v as f32 / k);
         let window = Area::new(0.0, 0.0, w, h);
         self.ui.letters.begin();
         self.ui.begin(window, dt);
+        self.begin_reporting();
         if self.in_space() {
             self.draw_case_marks(window);
             self.interface(window);
@@ -2316,6 +2410,9 @@ impl App {
         if pressed == Some(Button::Right) && free && is_quiet {
             self.asks_at = Some(p);
         }
+        if pressed == Some(Button::Middle) && free && is_quiet && self.has_key(Key::Mouse(3)) {
+            self.asks_at = Some(p);
+        }
         self.asks_at = self.asks_at.filter(|s| (p[0] - s[0]).hypot(p[1] - s[1]) <= steady);
         match pressed {
             Some(Button::Middle | Button::Right) if free => self.drag = Some(Drag::Pan { last: p }),
@@ -2368,8 +2465,12 @@ impl App {
                 Some(Drag::Box { start }) => self.take_box(start, p),
                 _ => {}
             }
-            if self.asks_at.take().is_some() && released == Some(Button::Right) {
-                self.offer_at(p);
+            if self.asks_at.take().is_some() {
+                match released {
+                    Some(Button::Right) => self.offer_at(p),
+                    Some(Button::Middle) => self.key(Key::Mouse(3)),
+                    _ => {}
+                }
             }
         }
         self.ui.cursor = match self.drag {
@@ -2516,6 +2617,9 @@ impl App {
         let k = self.ui.scale as f64;
         if self.on_schematic() {
             return page_grid_step(self.camera.scale(), k);
+        }
+        if let Some(step) = self.prefs.catch.step {
+            return crate::catch::drawn(step, 16.0 * k / self.camera.scale());
         }
         grid_step(self.unit, self.camera.scale(), k)
     }

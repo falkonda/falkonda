@@ -1,5 +1,6 @@
 //! New projects: an empty page and an empty board in a folder of their own.
 
+use ecad_say::say;
 use crate::app::{App, Request};
 use crate::desk::Beside;
 use crate::looking::Looking;
@@ -22,7 +23,7 @@ impl App {
                 Some(schematic)
             }
             Err(e) => {
-                self.tell(format!("Could not make the project: {e}"), true);
+                self.tell(say!("Could not make the project: {e}"), true);
                 None
             }
         }

@@ -506,15 +506,24 @@ impl Document {
         boxes.fold(all, |r, (_, b)| r.union(*b))
     }
 
-    /// What one sees first. On an empty page that is its middle, close enough to work on.
+    /// What one sees first. On an empty page that is its middle, close enough to work on. Where little is on a page it
+    /// is that, as on the whole page nobody could read it.
     pub fn first_view(&self) -> Rect {
         let all = self.to_see();
-        if !self.is_schematic() || !self.parts.is_empty() {
+        if !self.is_schematic() {
             return all;
         }
-        let middle = crate::change::middle(all);
+        let drawn = self.scene.items.iter().zip(&self.index.boxes).filter(|(i, _)| !matches!(i.source, Source::Frame(_)));
+        let drawn = drawn.fold(Rect::EMPTY, |r, (_, b)| r.union(*b));
+        let middle = crate::change::middle(if drawn.is_empty() { all } else { drawn });
         let half = ecad_geom::pt(42_000_000, 29_000_000);
-        Rect::of([middle - half, middle + half])
+        let near = Rect::of([middle - half, middle + half]);
+        if drawn.is_empty() {
+            return near;
+        }
+        let near = near.union(drawn.grown(5_000_000));
+        let is_little = near.size().0 * 10 < all.size().0 * 6 && near.size().1 * 10 < all.size().1 * 6;
+        if is_little { near } else { all }
     }
 
     /// What a new wire on this page could run into.

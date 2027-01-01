@@ -243,7 +243,7 @@ fn work(
     }
     let mut faults = Vec::new();
     if is_whole && found.wanted > 0 && found.open.is_empty() && !watch.is_stopped() {
-        watch.begin("looking at currents and signals");
+        watch.begin(word!("looking at currents and signals"));
         faults = ecad_quality::Quality::when_filled(board.clone()).faults.into_iter().map(|f| f.1).collect();
     }
     let short_vias = ecad_autoroute::short::told(&board, &found.short_vias);
@@ -615,7 +615,7 @@ impl App {
 
         let mut go = None;
         if o.open.is_empty() && !o.faults.is_empty() {
-            self.ui.text(rest.cut_top(22.0), Side::Left, "Not good for currents and signals yet:", quiet);
+            self.ui.text(rest.cut_top(22.0), Side::Left, say!("Not good for currents and signals yet:"), quiet);
             let list = Area { x: area.x, w: area.w, ..rest };
             self.ui.scrolled("faults of the tracks", list, |ui, at| {
                 let mut row = Area { h: 200.0, ..at }.inset(theme::PADDING, 0.0);

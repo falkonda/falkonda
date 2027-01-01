@@ -2,7 +2,7 @@
 
 use crate::person::Person;
 use ecad_app::document::{Document, Goal, Target};
-use ecad_app::input::{Event, Key, Mods};
+use ecad_app::input::{Button, Event, Key, Mods};
 use ecad_schematic::Page;
 use std::path::PathBuf;
 
@@ -373,6 +373,24 @@ fn the_list_of_sheets_shows_where_one_is() {
     p.app.go_to(Goal::Sheet(0));
     p.wait(0.5);
     assert!(row(&p, 0).is_some_and(|a| a.h > 20.0));
+
+    // One is dragged to another place, and all others make room.
+    let names = |p: &Person| -> Vec<String> {
+        let design = &p.doc().pages.as_ref().unwrap().design;
+        design.sheets.iter().take(5).map(|s| format!("{} {}", s.number, s.own_name)).collect()
+    };
+    assert_eq!(names(&p), ["1 Root", "2 Power", "3 Power 2", "4 Power 3", "5 Power 4"]);
+    let middle = |p: &Person, sheet: usize| {
+        let a = row(p, sheet).unwrap();
+        [a.x + 30.0, a.y + a.h / 2.0].map(|v| f64::from(v * p.app.ui.scale))
+    };
+    let (from, to) = (middle(&p, 4), middle(&p, 2));
+    p.does(Event::Pointer(from));
+    p.does(Event::Press(Button::Left));
+    p.does(Event::Pointer(to));
+    p.wait(0.1);
+    p.does(Event::Release(Button::Left));
+    assert_eq!(names(&p), ["1 Root", "2 Power", "3 Power 4", "4 Power 2", "5 Power 3"]);
 }
 
 #[test]

@@ -222,6 +222,13 @@ impl App {
         }
     }
 
+    /// Fills in what is likely, all of it picked, so that typing replaces it. Enter takes it.
+    pub(crate) fn offer_value(&mut self, value: String) {
+        if let Some(t) = self.typing.as_mut().filter(|t| t.what == Some(Setting::Value)) {
+            t.line = Line::new(value);
+        }
+    }
+
     /// Changes a setting of the selection. Gives `false` if that cannot be done.
     pub(crate) fn set(&mut self, what: &Setting, new: &str) -> bool {
         match what {
@@ -240,7 +247,7 @@ impl App {
         self.typing = Some(Typing { what: Some(what), line, before, area: under });
     }
 
-    pub(crate) fn set_directly(&mut self, what: &Setting, new: &str) -> bool {
+    pub fn set_directly(&mut self, what: &Setting, new: &str) -> bool {
         if self.refuses() {
             return false;
         }
@@ -254,11 +261,15 @@ impl App {
             self.tell(why, true);
             return false;
         }
+        if *what == Setting::Width {
+            self.remember_slot();
+        }
+        let Some(doc) = &self.doc else { return false };
         let taken = *what == Setting::Reference
             && matches!(doc.selection.as_slice(), [t] if doc.is_taken(*t, new.trim()));
         let rewired = doc.pages.as_ref().zip(before);
         let rewired = rewired.and_then(|(p, b)| b.compare(&p.design, &p.nets).words(true));
-        let label = say!("Change the {}", Word(what.name()));
+        let label = what.says();
         // A variant is kept with the schematic in its own way.
         let is_plain = self.doc.as_ref().is_some_and(|d| !d.is_schematic() && d.variant().is_empty());
         let said = Told::of(what).filter(|_| is_plain);

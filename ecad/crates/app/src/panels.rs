@@ -83,6 +83,7 @@ impl App {
             || self.ready.is_open
             || self.earlier.is_some()
             || self.colors.is_some()
+            || self.keying.is_some()
             || self.packs.is_some()
             || self.has_team_window()
             || self.buying.is_some()
@@ -101,6 +102,7 @@ impl App {
             || self.numbering.is_some()
             || self.printed.is_some()
             || self.dropping.is_some()
+            || self.tying.is_some()
             || self.naming.is_some()
             || self.replace.is_some()
             || self.table.is_some()
@@ -183,6 +185,7 @@ impl App {
         self.show_review(window);
         self.show_chooser(window);
         self.show_prefs(window);
+        self.show_keys(window);
         self.show_about(window);
         self.show_ready(window);
         self.show_newer(window);
@@ -212,6 +215,8 @@ impl App {
         self.show_numbering(window);
         self.show_printed(window);
         self.show_drops(window);
+        self.show_tie(window);
+        self.show_catch(window);
         self.show_naming(window);
         self.show_replace(window);
         self.show_table(window);
@@ -228,6 +233,7 @@ impl App {
             let label = say!("Drop a design to open it, parts to add them, a drawing for the board's edge, or a whole folder");
             self.ui.text(area, Side::Center, label, style);
         }
+        self.show_reporting(window);
     }
 
     /// The logo leads back to all designs.
@@ -759,6 +765,8 @@ impl App {
         let rest = area.inset(0.0, 4.0);
         let Some(pages) = self.doc.as_ref().and_then(|d| d.pages.as_ref()) else { return };
         let mut go = None;
+        let (mut held, mut dropped) = (self.held_sheet.take(), None);
+        let count = pages.design.sheets.len();
         // Wherever one comes from, the sheet that is shown can be seen in the list.
         if self.listed_sheet.replace(pages.sheet) != Some(pages.sheet) {
             let top = pages.sheet as f32 * theme::ROW;
@@ -791,12 +799,30 @@ impl App {
                 let style = text(theme::BODY, ink);
                 let style = if shown { style.semibold() } else { style };
                 ui.text(inner, Side::Left, pages.sheet_name(i), style);
-                if r.clicked {
+                let pointer = ui.input.pointer.map(|p| p[1]);
+                if r.held && ui.input.pressed.is_some() {
+                    held = pointer.map(|y| (i, y));
+                }
+                // Moved by more than a trembling hand, it is a drag and no click.
+                let moved = held.filter(|h| h.0 == i && s.parent.is_some()).zip(pointer);
+                let moved = moved.filter(|((_, from), now)| (now - from).abs() > theme::ROW * 0.6);
+                if let Some((_, now)) = moved {
+                    let to = (((now - at.y) / theme::ROW).floor().max(1.0) as usize).min(count - 1);
+                    let edge = at.y + (to + usize::from(to > i)) as f32 * theme::ROW;
+                    ui.fill(Area::new(at.x, edge - 1.0, at.w, 2.0), 0.0, theme::TEXT);
+                    if ui.input.released.is_some() {
+                        dropped = Some((i, to));
+                    }
+                } else if r.clicked {
                     go = Some(i);
                 }
             }
-            pages.design.sheets.len() as f32 * theme::ROW
+            count as f32 * theme::ROW
         });
+        self.held_sheet = held.filter(|_| self.ui.input.released.is_none());
+        if let Some((sheet, to)) = dropped {
+            return self.move_sheet(sheet, to);
+        }
         if let Some(sheet) = go {
             self.go_to(Goal::Sheet(sheet));
         }
@@ -824,11 +850,15 @@ impl App {
             let value = at.map_or("–".to_owned(), |p| unit.place(p[i]));
             self.ui.text(place, Side::Left, &value, number);
         }
-        let grid = match self.in_space() {
-            true => Said::default(),
-            false => say!("Grid {}", Measure(unit.length(self.grid_step()).replace(unit.name(), "").trim())),
-        };
-        self.ui.text(row, Side::Left, grid, text(theme::SMALL, theme::QUIET));
+        if !self.in_space() {
+            let is_free = !self.on_schematic() && !self.prefs.catch.to_grid;
+            let step = unit.length(self.grid_step()).replace(unit.name(), "");
+            let grid = if is_free { say!("Free") } else { say!("Grid {}", Measure(step.trim())) };
+            let button = Area { x: row.x - 4.0, w: row.w + 4.0, ..row }.inset(0.0, 3.0);
+            if self.ui.button("grid", button, &grid, self.catching) {
+                self.run(Command::Catch);
+            }
+        }
 
         rest.cut_left(6.0);
         // The row of the jobs says it already.
@@ -1041,7 +1071,7 @@ impl App {
                         }
                     }
                     _ => {
-                        let used = ui.text(inner, Side::Right, e.kind, faint);
+                        let used = ui.text(inner, Side::Right, &e.kind, faint);
                         inner.cut_right(used + 12.0);
                         ui.text(inner, Side::Left, &e.note, text(theme::BODY, theme::QUIET));
                     }

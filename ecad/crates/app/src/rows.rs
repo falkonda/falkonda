@@ -233,7 +233,7 @@ impl App {
 
     pub(crate) fn row_point(&self, p: Point) -> Pt {
         let at = self.board_point(p);
-        if self.ui.input.mods.alt {
+        if !self.catches_grid() {
             return at;
         }
         let step = self.snap_step();

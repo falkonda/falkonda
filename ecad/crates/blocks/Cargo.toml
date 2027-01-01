@@ -32,6 +32,7 @@ rayon.workspace = true
 
 [dev-dependencies]
 ecad-bench.workspace = true
+ecad-guide.workspace = true
 ecad-intent.workspace = true
 ecad-roles.workspace = true
 

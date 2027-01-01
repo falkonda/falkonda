@@ -200,6 +200,8 @@ pub struct Written {
     pub is_plain: bool,
     /// So much wider than its place, in points.
     pub over: f32,
+    /// Where it is. None for a text of several lines, which follow as texts of their own.
+    pub area: Option<Area>,
 }
 
 /// Something that can be pressed, for the keyboard.
@@ -577,10 +579,10 @@ impl Ui {
         self.layout(&names::read(&ecad_keys::here(&text.shown(&language))).text, style).width / self.scale
     }
 
-    fn note(&mut self, text: &impl Say, shown: &str, over: f32) {
+    fn note(&mut self, text: &impl Say, shown: &str, over: f32, area: Option<Area>) {
         if let Some(written) = &mut self.written {
             let (english, shown) = (text.english().to_owned(), shown.to_owned());
-            written.push(Written { english, shown, is_plain: text.is_plain(), over });
+            written.push(Written { english, shown, is_plain: text.is_plain(), over, area });
         }
     }
 
@@ -597,7 +599,7 @@ impl Ui {
         let name = names::read(&ecad_keys::here(&shown));
         let mut run = self.layout(&name.text, style);
         let room = area.w * self.scale;
-        self.note(&text, &shown, (run.width - room - 0.5) / self.scale);
+        let over = (run.width - room - 0.5) / self.scale;
         if run.width > room + 0.5 {
             run = self.shorten(&name.text, style, room);
         }
@@ -607,6 +609,7 @@ impl Ui {
             Side::Center => area.x * k + (room - run.width) / 2.0,
             Side::Right => area.right() * k - run.width,
         };
+        self.note(&text, &shown, over, Some(Area { x: x / k, w: run.width / k, ..area }));
         // Capitals look right when centred.
         let baseline = (area.y + area.h / 2.0) * k + style.size * k * CAPITALS / 2.0;
         self.glyphs(&run, x, baseline, style.color);
@@ -623,7 +626,7 @@ impl Ui {
     pub fn plain(&mut self, x: f32, y: f32, text: impl Say, style: TextStyle) {
         let language = self.language.clone();
         let shown = text.shown(&language);
-        self.note(&text, &shown, 0.0);
+        self.note(&text, &shown, 0.0, None);
         let run = self.layout(&shown, style);
         let k = self.scale;
         self.glyphs(&run, x * k, y * k + style.size * k * CAPITALS / 2.0, style.color);
@@ -645,7 +648,7 @@ impl Ui {
     pub fn wrapped(&mut self, text: impl Say, w: f32, most: usize, style: TextStyle) -> Vec<Said> {
         let language = self.language.clone();
         let shown = text.shown(&language);
-        self.note(&text, &shown, 0.0);
+        self.note(&text, &shown, 0.0, None);
         let mut lines: Vec<String> = Vec::new();
         for (word, has_space) in words(&shown) {
             let n = lines.len();

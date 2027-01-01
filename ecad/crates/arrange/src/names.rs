@@ -24,6 +24,9 @@ pub const FIELD: &str = "Print name";
 const SMALL: f64 = 8.0;
 /// If a larger share of the names of small parts has no good place on a side, all of them are left out there.
 const CROWDED: f64 = 0.25;
+/// Up to so many small parts on a side, each name that finds a good place is printed, however crowded it is. Such a board
+/// is often the first one of somebody, and soldered by hand: 4 names of 8 help, none leaves one with the drawing alone.
+const FEW: usize = 12;
 /// Fewer small parts than this say nothing about what a person wants for the others.
 pub const HABIT: usize = 5;
 
@@ -264,7 +267,9 @@ pub fn print_names(e: &mut Edit, of: &HashSet<NodeId>, which: Which, new: Option
         told.crowded = [0, 1].map(|on| if small[on] { crowd(&after, &tried, on) } else { 0.0 });
         // Both sides alike, unless one of them has clearly more room.
         let most = if told.crowded.iter().any(|c| *c > CROWDED) { CROWDED / 2.0 } else { CROWDED };
-        let fits = [0, 1].map(|on| small[on] && told.crowded[on] <= most);
+        let few = |on: usize| after.footprints.iter().filter(|f| side(f) == on && Need::of(f) == Need::Small).count() <= FEW;
+        let is_few = [few(0), few(1)];
+        let fits = [0, 1].map(|on| small[on] && (told.crowded[on] <= most || is_few[on]));
         if fits != small {
             (best, after, tried) = plan(fits)?;
         }

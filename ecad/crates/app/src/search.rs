@@ -1,5 +1,6 @@
 //! One search for everything: parts, nets, layers and commands.
 
+use ecad_say::{Language, Said, say};
 use crate::app::{App, Command};
 use crate::document::{Document, Goal, Target};
 use crate::origin::{Origin, Word};
@@ -8,6 +9,7 @@ use ecad_board::NetId;
 use ecad_guide::lessons;
 use ecad_scene::Surface;
 use ecad_schematic::{Item, unescape};
+use std::sync::Arc;
 
 const MOST: usize = 60;
 /// What is offered first while nothing is typed: the way from the first part to the files.
@@ -40,11 +42,11 @@ pub enum Action {
 
 #[derive(Clone, PartialEq, Debug)]
 pub struct Entry {
-    pub kind: &'static str,
-    pub title: String,
-    /// What another tool calls it, if that was searched for.
-    pub also: String,
-    pub note: String,
+    pub kind: Said,
+    pub title: Said,
+    /// What another tool calls it, or its English name, if that was searched for.
+    pub also: Said,
+    pub note: Said,
     pub action: Action,
 }
 
@@ -52,6 +54,8 @@ pub struct Entry {
 pub struct Names {
     pub origin: Origin,
     pub keys: Vec<(Command, &'static str)>,
+    /// Tools are found by their name in it, and by the English one too, as guides and forums use that.
+    pub language: Arc<Language>,
 }
 
 impl Names {
@@ -77,7 +81,7 @@ impl Names {
 impl App {
     pub fn names(&self) -> Names {
         let keys = Command::ALL.iter().map(|&c| (c, self.keys_for(c))).collect();
-        Names { origin: self.origin(), keys }
+        Names { origin: self.origin(), keys, language: self.ui.language.clone() }
     }
 }
 
@@ -96,22 +100,25 @@ pub fn find(
     for &(c, keys) in &names.keys {
         let is_here = c.fits(doc);
         let place = match doc.map(Document::is_schematic) {
-            _ if is_here => "",
-            Some(true) if c.is_for_board() => "On the board",
-            Some(false) if c.is_for_schematic() => "In the schematic",
+            _ if is_here => Said::default(),
+            Some(true) if c.is_for_board() => say!("On the board"),
+            Some(false) if c.is_for_schematic() => say!("In the schematic"),
             _ => continue,
         };
         if query.is_empty() && (!is_here || c == Command::Search) {
             continue;
         }
-        let title = c.title(doc).to_owned();
-        let own = if query.is_empty() { Some(0) } else { score(&query, &title) };
-        let word = other_word(&query, c, names.origin).filter(|(s, _)| own.is_none_or(|o| o < *s));
+        let title = Said::known(c.title(doc));
+        let own = if query.is_empty() { Some(0) } else { score(&query, title.english()).max(score(&query, &title.shown(&names.language))) };
+        let usual = names.language.usual(c.name()).iter().filter(|_| !query.is_empty());
+        let usual = usual.filter_map(|w| Some((score(&query, w)? - 60, w.clone()))).max_by_key(|w| w.0);
+        let word = other_word(&query, c, names.origin).into_iter().chain(usual).max_by_key(|w| w.0);
+        let word = word.filter(|(s, _)| own.is_none_or(|o| o < *s));
         let score = word.as_ref().map(|w| w.0).or(own);
-        let word = word.map_or(String::new(), |w| w.1);
-        let also = [word.as_str(), place].join("  ").trim().to_owned();
+        let word = word.map_or(Said::default(), |w| Said::name(w.1));
+        let also = Said::join([word, place], "  ");
         let action = if is_here { Action::Run(c) } else { Action::There(c) };
-        let entry = Entry { kind: "Command", title, also, note: keys.to_owned(), action };
+        let entry = Entry { kind: say!("Command"), title, also, note: Said::name(keys), action };
         match score {
             // Its whole name was typed, so it is meant, wherever it works.
             Some(score) if !is_here && own == Some(1000) => found.push((score - 30, entry)),
@@ -119,8 +126,9 @@ pub fn find(
             None => by_words.push((c, is_here, entry)),
         }
     }
-    if !query.is_empty() && !found.iter().any(|f| is_command(&f.1)) {
-        let fits = sentence(&query, &by_words.iter().map(|w| w.0).collect::<Vec<_>>());
+    // Several words can mean another tool too, not only the one that has them in this order. It comes after.
+    if query.contains(char::is_whitespace) || !query.is_empty() && !found.iter().any(|f| is_command(&f.1)) {
+        let fits = sentence(&query, &by_words.iter().map(|w| w.0).collect::<Vec<_>>(), &names.language);
         for ((_, is_here, entry), fit) in by_words.into_iter().zip(fits) {
             if fit > 0 {
                 found.push((fit - if is_here { 1000 } else { 1010 }, entry));
@@ -133,10 +141,10 @@ pub fn find(
                 // Whoever types what they want to do gets that first, and then what there is to read.
                 score - 450,
                 Entry {
-                    kind: "Learn",
-                    title: lesson.title.clone(),
-                    also: String::new(),
-                    note: String::new(),
+                    kind: say!("Learn"),
+                    title: Said::known(lesson.title.clone()),
+                    also: Said::default(),
+                    note: Said::default(),
                     action: Action::Read(lesson.id),
                 },
             ));
@@ -156,10 +164,10 @@ pub fn find(
             let name = score(&query, &f.lib_id).map(|s| s - 600);
             if let Some(score) = own.max(value).max(name).filter(|_| !f.reference().is_empty()) {
                 let entry = Entry {
-                    kind: "Part",
-                    title: f.reference().to_owned(),
-                    also: String::new(),
-                    note: f.value().to_owned(),
+                    kind: say!("Part"),
+                    title: Said::name(f.reference().to_owned()),
+                    also: Said::default(),
+                    note: Said::name(f.value().to_owned()),
                     action: Action::Select(Goal::Here(Target::Part(i as u32))),
                 };
                 found.push((score, entry));
@@ -179,12 +187,12 @@ pub fn find(
                     .iter()
                     .filter(|&&i| matches!(doc.item(i).source, ecad_scene::Source::Pad { .. }));
                 let entry = Entry {
-                    kind: "Net",
-                    title: doc.net_shown(net),
-                    also: String::new(),
+                    kind: say!("Net"),
+                    title: Said::name(doc.net_shown(net)),
+                    also: Said::default(),
                     note: match pads.count() {
-                        1 => "1 pad".to_owned(),
-                        n => format!("{n} pads"),
+                        1 => say!("1 pad"),
+                        n => say!("{n} pads"),
                     },
                     action: Action::Select(Goal::Here(Target::Net(net))),
                 };
@@ -195,16 +203,16 @@ pub fn find(
             // Under both names, as in the list of layers.
             let title = r.title();
             if let Some(score) = score(&query, &title).max(score(&query, &r.name)) {
-                let also = if title == r.name { String::new() } else { r.name.clone() };
-                let (note, action) = (String::new(), Action::Layer(r.surface));
-                found.push((score, Entry { kind: "Layer", title, also, note, action }));
+                let also = if title == r.name { Said::default() } else { Said::name(r.name.clone()) };
+                let (note, action) = (Said::default(), Action::Layer(r.surface));
+                found.push((score, Entry { kind: say!("Layer"), title: Said::name(title), also, note, action }));
             }
         }
     }
     if !query.is_empty() {
         found.sort_by(|(a, x), (b, y)| {
             b.cmp(a)
-                .then_with(|| x.title.len().cmp(&y.title.len()))
+                .then_with(|| x.title.english().len().cmp(&y.title.english().len()))
                 .then_with(|| x.title.cmp(&y.title))
         });
     }
@@ -234,7 +242,7 @@ fn stem(word: &str) -> &str {
 
 /// How well each command fits the words of a sentence, when it fits none as a whole. A word that few commands
 /// have says more, and so does one in a name than one in its line of help.
-fn sentence(query: &str, commands: &[Command]) -> Vec<i32> {
+fn sentence(query: &str, commands: &[Command], language: &Language) -> Vec<i32> {
     let split = |t: &str| -> Vec<String> {
         let words = t.split(|c: char| !c.is_alphanumeric() && c != '+' && c != '-').filter(|w| !w.is_empty());
         words.map(|w| stem(&w.to_lowercase()).to_owned()).collect()
@@ -245,7 +253,12 @@ fn sentence(query: &str, commands: &[Command]) -> Vec<i32> {
         .iter()
         .map(|c| {
             let words = Word::all().filter(|w| w.command == *c && w.is_common());
-            [split(c.name()), words.flat_map(|w| split(w.word)).collect(), split(c.says())]
+            let usual = language.usual(c.name()).iter().flat_map(|w| split(w));
+            let both = |t: &'static str| {
+                let own = if language.is_english() { Vec::new() } else { split(&Said::known(t).shown(language)) };
+                [split(t), own].concat()
+            };
+            [both(c.name()), words.flat_map(|w| split(w.word)).chain(usual).collect(), both(c.says())]
         })
         .collect();
     let mut fits = vec![0; commands.len()];
@@ -302,8 +315,8 @@ fn on_pages(doc: &Document, pages: &Pages, query: &str, found: &mut Vec<(i32, En
         if let Some(score) = score(query, &title).max(other).max(name) {
             let note = format!("{value}  {}", sheet(p.sheet)).trim().to_owned();
             let action = Action::Select(pages.part_goal(p));
-            let also = String::new();
-            found.push((score, Entry { kind: "Part", title, also, note, action }));
+            let also = Said::default();
+            found.push((score, Entry { kind: say!("Part"), title: Said::name(title), also, note: Said::name(note), action }));
         }
     }
     for (i, net) in (1..).zip(&pages.nets.all) {
@@ -317,13 +330,13 @@ fn on_pages(doc: &Document, pages: &Pages, query: &str, found: &mut Vec<(i32, En
                     if !design.parts[part as usize].reference.starts_with('#'))
             });
             let entry = Entry {
-                kind: if net.members.is_empty() { "Net" } else { "Bus" },
-                title: doc.net_shown(NetId(i)),
-                also: String::new(),
+                kind: if net.members.is_empty() { say!("Net") } else { say!("Bus") },
+                title: Said::name(doc.net_shown(NetId(i))),
+                also: Said::default(),
                 note: match (pins.count(), net.members.len()) {
-                    (_, n) if n > 0 => format!("{n} nets"),
-                    (1, _) => "1 pin".to_owned(),
-                    (n, _) => format!("{n} pins"),
+                    (_, n) if n > 0 => say!("{n} nets"),
+                    (1, _) => say!("1 pin"),
+                    (n, _) => say!("{n} pins"),
                 },
                 action: Action::Select(Goal::Here(Target::Net(NetId(i)))),
             };
@@ -340,10 +353,10 @@ fn sheets(pages: &Pages, query: &str, found: &mut Vec<(i32, Entry)>) {
         // KiCad calls the first one "Root".
         if let Some(score) = score(query, name).max(score(query, &s.own_name)) {
             let entry = Entry {
-                kind: "Sheet",
-                title: name.to_owned(),
-                also: String::new(),
-                note: format!("page {}", s.number),
+                kind: say!("Sheet"),
+                title: Said::name(name.to_owned()),
+                also: Said::default(),
+                note: say!("page {}", s.number),
                 action: Action::Sheet(i),
             };
             found.push((score, entry));

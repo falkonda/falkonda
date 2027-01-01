@@ -283,7 +283,7 @@ impl Document {
         }
         let mut all = self.board.variants();
         all.push(Variant { name: name.to_owned(), ..Variant::default() });
-        self.change(&format!("Make variant {name}"), |e| e.list_variants(&all).map(|()| None))
+        self.change(word!("Make a variant"), |e| e.list_variants(&all).map(|()| None))
     }
 
     fn delete_variant(&mut self, name: &str) -> Result<(), EditError> {
@@ -294,7 +294,7 @@ impl Document {
         all.retain(|v| v.name != name);
         let differ = self.board.footprints.iter().filter(|f| f.difference(name).is_some());
         let differ: Vec<_> = differ.map(|f| f.node).collect();
-        self.change(&format!("Delete variant {name}"), |e| {
+        self.change(word!("Delete a variant"), |e| {
             for f in differ {
                 e.vary(f, name, ecad_schematic::Vary::Same)?;
             }

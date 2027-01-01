@@ -436,12 +436,11 @@ impl App {
                 shown.insert(l);
             }
         }
-        let free = self.ui.input.mods.alt;
         Some(Pointer {
             at: self.board_point(p),
             reach: (PULL * self.ui.scale as f64 / self.camera.scale()) as Nm,
-            grid: (!free).then(|| Grid { origin: pt(0, 0), step: self.snap_step() }),
-            snaps: !free,
+            grid: self.catches_grid().then(|| Grid { origin: pt(0, 0), step: self.snap_step() }),
+            snaps: self.catches_things(),
             layer,
             shown,
         })

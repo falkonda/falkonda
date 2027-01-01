@@ -27,6 +27,7 @@ mod motion;
 mod netlist;
 mod nets;
 mod number;
+mod order;
 mod place;
 mod read;
 mod tidy;

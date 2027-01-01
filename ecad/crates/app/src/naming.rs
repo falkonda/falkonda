@@ -43,7 +43,7 @@ impl Naming {
 
 /// `Board 1`, or the next number that is free.
 fn free_name(folder: &Path) -> String {
-    let names = (1..).map(|n| format!("Board {n}"));
+    let names = (1..).map(|n| ecad_say::plain!("Board {n}"));
     names.into_iter().find(|n| !folder.join(n).exists()).unwrap_or_default()
 }
 

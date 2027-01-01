@@ -68,6 +68,7 @@ pub fn run(board: &str, picture: &str, options: &[&str]) -> Outcome {
             center: ecad_geom::pt(ecad_geom::round(x * 1e6), ecad_geom::round(y * 1e6)),
             scale: width as f64 / (mm * 1e6),
             flipped: false,
+            turns: 0,
             width,
             height: (width as f64 * 0.625) as u32,
             thinnest: 0.0,

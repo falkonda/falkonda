@@ -97,3 +97,72 @@ pub fn renewed(texts: &[(String, Told)], file: &str) -> String {
     }
     out
 }
+
+/// Letters without their marks and without capitals, so that "Blätter" has "Blatt" in it.
+fn folded(text: &str) -> String {
+    let bare = |c: char| match c {
+        'ä' | 'á' | 'à' | 'â' | 'ã' => 'a',
+        'ö' | 'ó' | 'ô' | 'õ' => 'o',
+        'ü' | 'ú' | 'ù' | 'û' => 'u',
+        'é' | 'è' | 'ê' | 'ë' => 'e',
+        'í' | 'î' | 'ï' => 'i',
+        c => c,
+    };
+    text.to_lowercase().chars().map(bare).collect()
+}
+
+/// Whether a translation uses a word of the list, with whatever ending.
+fn uses(text: &str, term: &str) -> bool {
+    let text = folded(text);
+    folded(term).split_whitespace().all(|word| {
+        let bare = ["es", "er", "en", "em", "e", "s"].iter().find_map(|e| word.strip_suffix(e).filter(|w| w.chars().count() >= 4 && w.is_ascii()));
+        text.contains(bare.unwrap_or(word))
+    })
+}
+
+/// The headings of the lists whose words count anywhere in a text about boards.
+pub const OF_BOARDS: [&str; 2] = ["A board and its parts", "Tools for boards"];
+
+/// Where translations say something else than the checked list of words, as "text: word". `terms` has the form of a language. Its
+/// words under the headings of `anywhere` count wherever they stand in a text; the others, such as "Move", mean many things and count
+/// only where they are the whole text. A line `Word: text` in `except` allows one.
+pub fn off_the_list(terms: &str, anywhere: &[&str], except: &str, file: &str) -> Vec<String> {
+    let mut known: Vec<(String, String, bool)> = Vec::new();
+    let mut counts = false;
+    let heads: Vec<(usize, &str)> = terms.lines().enumerate().filter_map(|(i, l)| Some((i + 1, l.strip_prefix("# ")?))).collect();
+    for line in lines(terms) {
+        if let Some((_, head)) = heads.iter().rfind(|h| h.0 < line.at) {
+            counts = anywhere.contains(head);
+        }
+        if let What::Text((key, sense), _, text) = line.what
+            && sense.is_empty()
+        {
+            known.push((key.to_lowercase(), text.to_owned(), counts));
+        }
+    }
+    // "Copper zone" before "Copper".
+    known.sort_by_key(|k| std::cmp::Reverse(k.0.len()));
+    let except: HashSet<&str> = except.lines().map(str::trim).collect();
+    let mut off = Vec::new();
+    for line in lines(file) {
+        let What::Text((key, sense), _, text) = line.what else { continue };
+        if !sense.is_empty() {
+            continue;
+        }
+        let whole = key.to_lowercase();
+        let mut left = format!(" {} ", whole.chars().map(|c| if c.is_alphanumeric() { c } else { ' ' }).collect::<String>());
+        for (english, ours, counts) in &known {
+            let mut is_there = whole == *english;
+            if *counts {
+                for form in [format!(" {english} "), format!(" {english}s ")] {
+                    is_there |= left.contains(&form);
+                    left = left.replace(&form, " | ");
+                }
+            }
+            if is_there && !uses(text, ours) && !except.contains(format!("{english}: {key}").as_str()) {
+                off.push(format!("{english}: {key}\n    {text}   (the list says {ours})"));
+            }
+        }
+    }
+    off
+}

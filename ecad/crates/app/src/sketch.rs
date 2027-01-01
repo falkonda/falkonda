@@ -10,9 +10,9 @@ use crate::input::Key;
 use crate::shapes::Shaping;
 use crate::ui::Area;
 use ecad_board::{Board, EditError, Layer, NetId, Shape, Units, Zone};
-use ecad_draft::{KeepOut, Look, Measure, board_edge, board_sizes, circle_near, likely_net};
+use ecad_draft::{KeepOut, Look, Measure, Slot as CutSlot, board_edge, board_sizes, circle_near, likely_net};
 use ecad_edit::values::{quoted, set_value};
-use ecad_geom::{Angle, Geometry, Pt, Rect, format_mm, pt};
+use ecad_geom::{Angle, Geometry, Nm, Pt, Rect, format_mm, pt};
 use ecad_scene::{Scene, Surface};
 use ecad_sexpr::NodeId;
 
@@ -24,7 +24,7 @@ pub(crate) struct Sketch {
     pub layer: Layer,
     /// What an area of copper is joined to.
     net: String,
-    corners: Vec<Pt>,
+    pub(crate) corners: Vec<Pt>,
     at: Option<Pt>,
     /// The pointer has jumped to something.
     caught: bool,
@@ -40,6 +40,8 @@ pub(crate) struct Sketch {
     look: Look,
     /// The shape that the board gets, for its edge.
     pub shape: Option<Shaping>,
+    /// The width of a slot.
+    mill: Nm,
 }
 
 impl Tool {
@@ -64,6 +66,7 @@ impl Tool {
                 | Measure
                 | Note
                 | KeepOut
+                | Slot
         )
     }
 
@@ -76,7 +79,7 @@ impl Tool {
         }
     }
 
-    fn label(self) -> &'static str {
+    pub(crate) fn label(self) -> &'static str {
         match self {
             Tool::Arc => word!("Draw an arc"),
             Tool::Rectangle => word!("Draw a rectangle"),
@@ -89,6 +92,7 @@ impl Tool {
             Tool::Measure => word!("Write a size"),
             Tool::Note => word!("Write a note"),
             Tool::KeepOut => word!("Keep an area free"),
+            Tool::Slot => word!("Cut a slot"),
             _ => word!("Draw a line"),
         }
     }
@@ -266,6 +270,10 @@ impl Sketch {
                 };
                 vec![area.text(|l| l.name())]
             }
+            (Tool::Slot, _) => match *corners {
+                [a, b] if a != b => vec![CutSlot { ends: [a, b], width: self.mill, plated: None }.text(|l| l.name())],
+                _ => Vec::new(),
+            },
             _ => items(tool, corners, self.layer, priority),
         }
     }
@@ -287,6 +295,10 @@ impl Sketch {
                 measure(&self.all(), self.is_round).map(|m| m.says(look)).filter(|s| !s.is_empty()).map(Said::name)?
             }
             Tool::Note => return None,
+            Tool::Slot => {
+                let long = far(first, at) + f64::from(self.mill);
+                Said::measure(format!("{} × {}", unit.length(long.round()), unit.length(self.mill.into())))
+            }
             Tool::Arc if self.corners.len() > 1 => return None,
             _ => Said::measure(unit.length(far(last, at).round())),
         })
@@ -294,7 +306,7 @@ impl Sketch {
 }
 
 impl App {
-    fn sketch(&self) -> Option<&Sketch> {
+    pub(crate) fn sketch(&self) -> Option<&Sketch> {
         self.drawing.as_ref()?.sketch.as_ref()
     }
 
@@ -316,7 +328,7 @@ impl App {
             _ => None,
         };
         let layer = match tool {
-            Tool::Outline => Layer::EDGE,
+            Tool::Outline | Tool::Slot => Layer::EDGE,
             Tool::Zone if flipped => active.filter(|l| l.is_copper()).unwrap_or(Layer::B_CU),
             Tool::Zone | Tool::KeepOut => active.filter(|l| l.is_copper()).unwrap_or(Layer::F_CU),
             Tool::Measure | Tool::Note => {
@@ -344,6 +356,7 @@ impl App {
             is_round: false,
             look,
             shape,
+            mill: self.habits.slot,
         };
         self.drawing = Some(Drawing::sketching(tool, sketch));
         if let Some(doc) = &mut self.doc {
@@ -352,7 +365,8 @@ impl App {
             let edge = Surface::Layer(Layer::EDGE);
             let has_edge = doc.layers.iter().any(|r| r.surface == edge);
             // An area is of copper, and those layers are always listed.
-            doc.list_all_layers(!matches!(tool, Tool::Zone | Tool::KeepOut) && (tool != Tool::Outline || !has_edge));
+            let is_edge = matches!(tool, Tool::Outline | Tool::Slot);
+            doc.list_all_layers(!matches!(tool, Tool::Zone | Tool::KeepOut) && (!is_edge || !has_edge));
         }
         self.keep_sketch_layer(false);
         if let Some(p) = self.pointer.filter(|_| !self.over_ui()) {
@@ -381,7 +395,7 @@ impl App {
         let Some(d) = &mut self.drawing else { return };
         let (Some(s), Some(doc)) = (&mut d.sketch, &mut self.doc) else { return };
         let fits = |l: Layer| match d.tool {
-            Tool::Outline => l == Layer::EDGE,
+            Tool::Outline | Tool::Slot => l == Layer::EDGE,
             Tool::Zone | Tool::KeepOut => l.is_copper(),
             Tool::Measure | Tool::Note => is_for_sizes(l),
             _ => true,
@@ -412,6 +426,7 @@ impl App {
         }
         let reach = PULL * self.ui.scale as f64 / self.camera.scale();
         let step = self.snap_step();
+        let (to_grid, to_things) = (self.catches_grid(), self.catches_things());
         let (Some(d), Some(doc)) = (&mut self.drawing, &self.doc) else { return (at, false) };
         let tool = d.tool;
         let Some(s) = &mut d.sketch else { return (at, false) };
@@ -429,18 +444,20 @@ impl App {
         });
         let far = |q: &Pt| (q.x as f64 - at.x as f64).hypot(q.y as f64 - at.y as f64);
         let first = s.corners.first().filter(|_| s.corners.len() > 2 && tool.clicks().is_none());
+        let ends = if to_things { &ends[..] } else { &[] };
         let near = ends.iter().chain(first).copied().min_by(|a, b| far(a).total_cmp(&far(b)));
         if let Some(q) = near.filter(|q| far(q) <= reach) {
             return (q, true);
         }
         if tool == Tool::Measure
+            && to_things
             && s.corners.is_empty()
             && let Some((_, on)) = circle_near(&doc.board, at, reach)
         {
             return (on, true);
         }
         let round = |v: i32| crate::change::nearest(v as f64, step);
-        let grid = pt(round(at.x), round(at.y));
+        let grid = if to_grid { pt(round(at.x), round(at.y)) } else { at };
         let from = s.corners.last().filter(|_| mods.shift && tool != Tool::Circle);
         (from.map_or(grid, |from| straight(*from, grid, tool)), false)
     }
@@ -576,6 +593,9 @@ impl App {
         }
         if tool == Tool::KeepOut {
             return self.put_keep_out();
+        }
+        if tool == Tool::Slot {
+            return self.put_slot();
         }
         let few = matches!(tool, Tool::Polygon | Tool::Zone) && s.corners.len() < 3;
         let (priority, raised) = match tool {
@@ -779,6 +799,8 @@ impl App {
             (Tool::Note, true) if d.words.is_none() => say!("Click where the words go"),
             (Tool::Note, true) => say!("Enter puts the note down"),
             (Tool::KeepOut, false) => say!("Keep free   Pull the area open or click its corners"),
+            (Tool::Slot, false) => say!("Slot   Click where the mill goes in"),
+            (Tool::Slot, true) => say!("Click where it comes out, Shift keeps it straight. Its width is at the right after that"),
             (Tool::Zone, false) => {
                 say!("Copper area   Pull it open or click its corners, Enter covers the whole board")
             }
@@ -786,7 +808,7 @@ impl App {
         };
         let layer = Said::known(doc.layer_in_words(s.layer));
         let on = match d.tool {
-            Tool::ViaArea | Tool::KeepOut => Said::default(),
+            Tool::ViaArea | Tool::KeepOut | Tool::Slot => Said::default(),
             Tool::Zone if s.net.is_empty() => say!("On {layer} for no net"),
             Tool::Zone => say!("On {layer} for {}", crate::facts::net_words(&ecad_schematic::unescape(&s.net))),
             _ => say!("On {layer}"),

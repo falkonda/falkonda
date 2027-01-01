@@ -70,6 +70,43 @@ shows the same table, and without `--try` it puts the first one on the page (`--
 - **Open the file of any sheet** and the whole design opens, at that sheet.
 - **Variants** (`Shift V`) are the same board with other parts on it.
 
+## Numbers of parts and order of pages
+
+*Comes with the version after 0.7.0.*
+
+**Annotate** (`Shift N`) also writes the numbers your way: `R001` with leading zeros, `R201` or `R2.1` for the first
+one on sheet 2. New parts go on in the style that a design has. As a command: `ecad number FILE --digits 3`, `--dotted`.
+
+Drag a sheet up or down in the list on the left to change the order of pages. Click a sheet and type under **Page** to
+give one page any name. **Renumber sheets** makes them 1, 2, 3 again. As a
+command: `ecad sheets FILE`, `ecad sheets FILE in-order`, `ecad sheets FILE Power 2`.
+
+## Two nets as a pair
+
+*Comes with the version after 0.7.0.*
+
+USB, CAN, Ethernet and other fast signals run over two lines that belong together. Click a wire of the first net, click
+one of the second while you hold Shift, then choose **Define differential pair** in the list of **Schematic** or with
+a right click. Falkonda names them alike, such as `USB_P` and `USB_N`, and changes every label that has the old name. By these names the
+autorouter lays them side by side, and KiCad knows the pair too. As a command, the positive one first:
+`ecad pair my-board.kicad_sch CANH CANL CAN`.
+
+## Grounds that meet at one place
+
+*Comes with the version after 0.7.0.*
+
+Choose **Net tie** in the list of **Schematic**. Tick the nets, such as `GND`, `AGND` and the shield, and press **Draw it**.
+Falkonda draws a small part made of copper. The nets touch in it and nowhere else, and the check of the board
+finds every other place where they would. For currents of several amperes choose **For amperes**. As a command:
+`ecad tie my-board.kicad_sch GND AGND PGND`.
+
+## Names of buses
+
+*Comes with the version after 0.7.0.*
+
+`D[0..7]` stands for eight nets. Falkonda knows shorter names than KiCad: `D[0..3]_P`, `L[0..3]{+ -}` for four pairs, or
+`M[0..1]_[0..3]`. While you type you see which nets they are, and in the file they are written out, so KiCad reads them.
+
 ## Find and replace
 
 `Ctrl H` finds words on all sheets and on the board: names of nets, values, names of parts, footprints, and texts.

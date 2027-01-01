@@ -61,7 +61,7 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
     let kicks = bench.kicks(&rest);
     if let Some(wanted) = at {
         // `J1`, or one of its pins as `J1.2`.
-        let (part, pin) = wanted.split_once('.').map_or((wanted, None), |(a, b)| (a, Some(b)));
+        let (part, pin) = wanted.rsplit_once('.').map_or((wanted, None), |(a, b)| (a, Some(b)));
         let is_it = |s: &&ecad_bench::Spark| name(s.pad.part) == part && pin.is_none_or(|p| roles.pad(s.pad).number == p);
         if let Some(spark) = sparks.all.iter().find(is_it) {
             let flash = bench.flash(&rest, spark, kilovolts).map_err(String::from)?;

@@ -1366,7 +1366,12 @@ impl App {
         let (mut switch, mut route) = (false, false);
         if !is_own && !choice.with_tracks {
             rest.cut_top(8.0);
-            route = self.ui.main_button(say!("Route: lay the tracks"), rest.cut_top(theme::BUTTON));
+            // The step card has the main button for it, if it is open.
+            let place = rest.cut_top(theme::BUTTON);
+            route = match self.guide.is_open() {
+                true => self.ui.button("lay the tracks", place, say!("Route: lay the tracks"), false),
+                false => self.ui.main_button(say!("Route: lay the tracks"), place),
+            };
             rest.cut_top(6.0);
         }
         wrong_with_it(&mut self.ui, choice, &said, is_wrong(known) && !is_own, &mut rest);
@@ -1447,6 +1452,11 @@ impl App {
             };
             two_lines(&mut self.ui, &mut rest, &words, quiet);
             rest.cut_top(8.0);
+            let has_vias = |l: &Layout| l.routed.as_ref().is_some_and(|r| r.vias > 0);
+            if choice.all.iter().any(has_vias) {
+                two_lines(&mut self.ui, &mut rest, say!("Vias are the small holes that lead a track to the other side."), quiet);
+                rest.cut_top(8.0);
+            }
         }
         if choice.trial.is_none() && !is_own && l.routed.is_some() && choice.with_tracks {
             let row = rest.cut_top(24.0);
@@ -1554,7 +1564,10 @@ impl App {
             for (i, r) in remarks.enumerate() {
                 if i == 0 {
                     let points = review.map_or(10.0, |r| r.points());
-                    let head_words = say!("Why {points:.1} and not 10");
+                    let head_words = match points {
+                        p if p < 9.95 => say!("Why {points:.1} and not 10"),
+                        _ => say!("What could still be better"),
+                    };
                     let head = Area::new(at.x, y + 8.0, at.w, 24.0).inset(theme::PADDING, 0.0);
                     ui.text(head, Side::Left, &head_words, quiet);
                     y += 34.0;

@@ -95,3 +95,28 @@ fn the_window_can_be_used_with_the_keyboard_alone() {
     p.presses(Key::Tab);
     assert!(p.app.ui.focus().is_none(), "the window is closed");
 }
+
+#[test]
+fn numbers_can_start_with_zeros_or_the_sheet() {
+    let (mut p, dir) = Person::with_schematic("number-styles");
+    p.asks_for_numbers();
+    p.wait(0.1);
+    p.clicks_button("digits R001");
+    p.wait(0.1);
+    p.presses(Key::Enter);
+    assert_eq!(p.references(), ["R001", "R002", "R003"]);
+    // A copy goes on in the same way, and so does the page itself.
+    p.clicks(76.2, 50.8);
+    p.command('d');
+    p.clicks(76.2, 81.28);
+    assert_eq!(p.references(), ["R001", "R002", "R003", "R004"]);
+    p.command('z');
+    p.asks_for_numbers();
+    p.wait(0.1);
+    p.clicks_button("digits R1");
+    p.clicks_button("range 2.1");
+    p.wait(0.1);
+    p.presses(Key::Enter);
+    assert_eq!(p.references(), ["R1.1", "R1.2", "R2.1"]);
+    std::fs::remove_dir_all(dir).unwrap();
+}

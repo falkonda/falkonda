@@ -2,6 +2,7 @@
 //! window goes along with it at once: each time is one step that can be taken back, and stands in the
 //! same list as what an AI does here by itself (`aide.rs`).
 
+use ecad_say::{say, word};
 use crate::aide::Outside;
 use crate::app::{App, Wake};
 use crate::change::Stamp;
@@ -228,11 +229,11 @@ impl App {
                 // Half written, or no longer a design: what is shown stays, until it is written again.
                 Ok(Err(why)) => {
                     self.elsewhere.left[i] = Some(reading.stamps);
-                    return self.tell(format!("Another program wrote a file that cannot be read, so yours stays: {why}"), true);
+                    return self.tell(say!("Another program wrote a file that cannot be read, so yours stays: {why}"), true);
                 }
                 Err(TryRecvError::Disconnected) => {
                     self.elsewhere.left[i] = Some(reading.stamps);
-                    let words = format!("Another program wrote a file that could not be read, so yours stays: {}", crate::parts::FAULT);
+                    let words = say!("Another program wrote a file that could not be read, so yours stays: {}", crate::parts::FAULT);
                     return self.tell(words, true);
                 }
             }
@@ -271,7 +272,7 @@ impl App {
         let Some(doc) = self.half_mut(on_page) else { return };
         let words = ecad_link::said::about(&doc.own_files());
         let is_ours = words.is_some();
-        let says = words.unwrap_or_else(|| "Changed by another program".to_owned());
+        let says = words.unwrap_or_else(|| word!("Changed by another program").to_owned());
         doc.take_files(read.new, &says);
         if on_page {
             self.behind = true;

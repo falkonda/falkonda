@@ -28,7 +28,7 @@ impl Person {
         self.app.notice.as_ref().map_or("", |n| &n.text)
     }
 
-    fn set(&mut self, s: Setting, text: &str) -> Result<(), String> {
+    fn set(&mut self, s: Setting, text: &str) -> Result<(), ecad_say::Said> {
         let doc = self.app.doc.as_mut().unwrap();
         let all = doc.selection.clone();
         doc.set(&all, &s, text, Unit::default())

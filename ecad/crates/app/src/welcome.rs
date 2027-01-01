@@ -167,8 +167,13 @@ impl App {
         let newer = low.cut_bottom(theme::HEAD_ROW);
         let colors = low.cut_bottom(theme::HEAD_ROW);
         let keys = low.cut_bottom(theme::HEAD_ROW);
+        let language = low.cut_bottom(theme::HEAD_ROW);
         if keys.y < rest.y {
             return click;
+        }
+        let (label, note) = self.language_line();
+        if language.y >= rest.y && self.line(language, label, note) {
+            self.click_language_line();
         }
         let origin = self.prefs.origin.unwrap_or(Origin::Here);
         if self.line(keys, say!("Keys and names as in"), origin.name()) {
@@ -177,7 +182,7 @@ impl App {
         if self.line(colors, say!("Colours"), self.shade().name()) {
             click = Some(Click::Run(Command::Colors));
         }
-        if self.line(newer, say!("New versions"), self.newer_note().english()) {
+        if self.line(newer, say!("New versions"), self.newer_note()) {
             click = Some(Click::Run(Command::Newer));
         }
         if self.line(prefs, say!("Preferences"), say!("Ctrl ,")) {

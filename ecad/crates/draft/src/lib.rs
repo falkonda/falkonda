@@ -5,16 +5,20 @@
 mod follow;
 mod footprint;
 mod area;
+mod ends;
 mod ground;
 mod measure;
 mod history;
 mod picture;
+mod slot;
 mod symbol;
 
 pub use footprint::{
     Drawn, DrawnPad, FootprintDraft, Join, Mounting, NewDrawing, Order, PadChange, ROOM, SHAPES, later, usual_pen,
 };
-pub use area::KeepOut;
+pub use area::{KeepOut, areas_of};
+pub use ends::{EndChange, around, make_round, make_square, square_ends};
+pub use slot::{NARROW, Slot};
 pub use follow::{Dragged, Follow};
 pub use ground::{is_ground, likely_net};
 pub use measure::{Look, Measure, board_edge, board_sizes, circle_near};

@@ -2,6 +2,7 @@
 
 use ecad_say::{Said, say};
 use crate::document::{Document, Goal, Target, layer_in_words, layer_title, track_length};
+use crate::cuts;
 use crate::keep;
 use crate::printed;
 use crate::settings::Setting;
@@ -176,6 +177,38 @@ impl Document {
         let fp = &self.board.footprints[f as usize];
         let kind = if fp.side == Layer::B_CU { say!("Part on the back") } else { say!("Part on the front") };
         let at = fp.transform.translate;
+        if let Some(slot) = self.slot(f) {
+            let long = (slot.ends[1].vec() - slot.ends[0].vec()).length() + f64::from(slot.width);
+            return Facts {
+                kind: say!("Slot"),
+                title: Said::measure(format!("{} × {}", unit.length((long / 1e3).round() * 1e3), unit.length(slot.width.into()))),
+                rows: vec![
+                    (say!("Width"), Said::measure(unit.length(slot.width.into()))),
+                    (Said::known(cuts::PLATED), Said::known(self.plated(&slot))),
+                    (Said::same("X"), Said::measure(unit.length(at.x as f64))),
+                    (Said::same("Y"), Said::measure(unit.length(at.y as f64))),
+                    (say!("Rotation"), Said::measure(degrees(fp.transform.rotate.0))),
+                ],
+                ..Facts::default()
+            };
+        }
+        if let Some(l) = self.model3d(f) {
+            let [x, y, z] = l.size().map(|v| unit.length((v * 1e2).round() * 1e4));
+            return Facts {
+                kind: say!("3D model"),
+                title: Said::name(fp.value().to_owned()),
+                rows: vec![
+                    (say!("Size"), Said::measure(format!("{x} × {y} × {z}"))),
+                    (say!("Over the board"), Said::measure(unit.length(l.rise * 1e6))),
+                    (say!("Rotation X"), Said::measure(degrees(l.turn[0]))),
+                    (say!("Rotation Y"), Said::measure(degrees(l.turn[1]))),
+                    (Said::same("X"), Said::measure(unit.length(at.x as f64))),
+                    (Said::same("Y"), Said::measure(unit.length(at.y as f64))),
+                    (say!("Rotation"), Said::measure(degrees(fp.transform.rotate.0))),
+                ],
+                ..Facts::default()
+            };
+        }
         let mut rows = vec![
             (say!("Value"), Said::name(fp.value().to_owned())),
             (say!("Footprint"), Said::name(fp.lib_id.clone())),
@@ -294,6 +327,7 @@ impl Document {
                         (say!("Width"), Said::measure(unit.length(t.width as f64))),
                         (say!("Length"), Said::measure(unit.length(track_length(t).round()))),
                     ],
+                    fields: self.ticks_of(Target::Item(item), unit),
                     ..Facts::default()
                 }
             }
