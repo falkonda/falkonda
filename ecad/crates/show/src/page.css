@@ -38,6 +38,7 @@ canvas:focus-visible { outline-offset: -2px; }
 #card p { margin: 3px 0; overflow-wrap: anywhere; }
 #card table { border-collapse: collapse; width: 100%; font-size: 14px; }
 #card td { padding: 2px 8px 2px 0; vertical-align: top; overflow-wrap: anywhere; }
+#card td:first-child { white-space: nowrap; overflow-wrap: normal; }
 #card td button { min-height: 0; padding: 1px 7px; text-align: left; color: var(--net); }
 .act { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
 .quiet { color: var(--quiet); }

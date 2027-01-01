@@ -72,6 +72,7 @@ mod number;
 mod parts;
 mod keyboard;
 mod line_up;
+mod mill;
 mod phone;
 mod pins;
 mod place;
@@ -118,6 +119,7 @@ mod update;
 pub mod upgrade;
 mod variants;
 mod view;
+mod winding;
 mod vias;
 mod shape;
 mod why;
@@ -192,6 +194,13 @@ ecad: tools for KiCad boards and schematics
       --width 2000  --on white  how many points across; a ground behind it, also as #RRGGBB
   ecad glb BOARD OUT.glb        the board with its parts for Blender and web pages (glTF 2.0), each part by its name
                                 Both take --no-parts, --all-parts, --flat, --fold, --variant NAME
+  ecad coil BOARD [PART]       a coil of tracks on the board, or in the place of a part: --value 4.7uH finds the turns,
+                                or say --turns N. Also --size MM  --width MM  --gap MM  --square  --both (sides)
+                                --at-frequency 13.56M  --at X Y  --try. With OUT.kicad_mod instead it is a footprint
+  ecad mill BOARD [FOLDER]     G-code to mill the board at home: gaps around the copper, holes and outline, one file a tool.
+                                Says which tracks are too close for the bit. --cut MM or --bit DEGREES TIP, --depth MM,
+                                --clear MM (copper taken away around tracks), --edge MM (cutter of the outline), --step MM,
+                                --tabs N, --widest-drill MM, --feeds COPPER BOARD DOWN, --spindle N, --anyway
   ecad board-view BOARD OUT.brd  parts, pins and nets for OpenBoardView, which shows a repairer what a probe touches
   ecad art BOARD PICTURE        puts a logo or a picture on the board: SVG, PNG, JPEG, GIF, BMP or WebP
       --as print                as print, or bare (copper that shines), copper, open (without solder mask), or colors:
@@ -1034,6 +1043,8 @@ pub fn run() -> ExitCode {
         ["photo", file, out, options @ ..] => pdf3d::run(pdf3d::To::Photo, file, out, options),
         ["glb", file, out, options @ ..] => pdf3d::run(pdf3d::To::Gltf, file, out, options),
         ["board-view", file, out] => view::run(file, out),
+        ["mill", file, options @ ..] => mill::run(file, options),
+        ["coil", file, options @ ..] => winding::run(file, options),
         ["make", schematic, options @ ..] => make::run(schematic, options),
         ["fix", file, options @ ..] => fix::run(file, options),
         ["heights", file, options @ ..] => fix::heights(file, options),

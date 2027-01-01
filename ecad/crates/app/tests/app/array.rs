@@ -116,3 +116,57 @@ fn the_file_for_repairs_is_beside_the_board() {
     let text = std::fs::read_to_string(p.doc().path.with_extension("brd")).unwrap();
     assert!(text.contains("PARTS: 2\nD1 ") && text.contains("PINS: 4\n"), "{text}");
 }
+
+#[test]
+fn a_coil_is_found_for_an_inductance_and_takes_the_place_of_a_part() {
+    let part = "(footprint \"x:l\" (layer \"F.Cu\") (at 50 40) (property \"Reference\" \"L1\" (at 0 0) (layer \"F.SilkS\"))
+        (pad \"1\" smd rect (at -1 0) (size 1 1) (layers \"F.Cu\") (net \"A\")) (pad \"2\" smd rect (at 1 0) (size 1 1) (layers \"F.Cu\") (net \"B\")))";
+    let mut p = on_board("coil", part);
+    p.app.run(Command::Winding);
+    p.wait(0.1);
+    p.clicks_button("coil Henries");
+    p.types("2.2");
+    p.waits_until("the coil", |p| p.app.coil_is_ready());
+    p.clicks_button("Put it on the board");
+    p.wait(0.1);
+    let value = |p: &Person, i: usize| {
+        let texts = &p.doc().board.footprints[i].texts;
+        texts.iter().find(|t| t.text.ends_with('H')).map(|t| t.text.clone())
+    };
+    assert_eq!((p.doc().board.footprints.len(), value(&p, 1).as_deref()), (2, Some("2.20uH")));
+    // With a coil selected the window makes that one.
+    p.command('z');
+    p.presses(Key::Escape);
+    p.app.run(Command::SelectAll);
+    p.app.run(Command::Winding);
+    p.wait(0.1);
+    p.clicks_button("coil by The turns");
+    p.clicks_button("coil Turns");
+    p.types("4");
+    p.clicks_button("coil both");
+    p.waits_until("the coil", |p| p.app.coil_is_ready());
+    p.clicks_button("Make L1 of it");
+    p.wait(0.1);
+    let f = &p.doc().board.footprints[0];
+    assert_eq!((p.doc().board.footprints.len(), f.reference(), f.pads.len()), (1, "L1", 3));
+    assert!(f.lib_id.contains("N4x2"), "{}", f.lib_id);
+}
+
+#[test]
+fn files_for_milling_are_written_beside_the_board() {
+    let mut p = on_board("mill", &leds(3));
+    p.app.run(Command::Mill);
+    p.waits_until("the cuts", |p| p.app.mill_is_ready());
+    p.clicks_button("mill Cut");
+    p.types("0.3");
+    p.presses(Key::Tab);
+    p.waits_until("the new cuts", |p| p.app.mill_is_ready());
+    p.clicks_button("Write the files");
+    p.wait(0.1);
+    let folder = p.doc().path.with_file_name("a milling");
+    let mut names: Vec<String> = std::fs::read_dir(&folder).unwrap().map(|f| f.unwrap().file_name().to_string_lossy().into_owned()).collect();
+    names.sort();
+    assert_eq!(names, ["a-front.nc", "a-outline.nc"]);
+    let text = std::fs::read_to_string(folder.join("a-front.nc")).unwrap();
+    assert!(text.contains("cuts 0.3 mm wide") && text.contains("G21") && text.ends_with("M30\n"), "{text}");
+}

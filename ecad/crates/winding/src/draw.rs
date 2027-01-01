@@ -110,3 +110,22 @@ impl Winding {
         Coil { bars, thickness: f64::from(self.thickness) * 1e-6, near: Vec::new() }
     }
 }
+
+impl Winding {
+    /// The middle of its track on the front and on the back, in millimetres, to show it.
+    pub fn lines(&self) -> [Vec<[[f64; 2]; 2]>; 2] {
+        let coil = self.as_field();
+        let of = |is_front: bool| coil.bars.iter().filter(|b| (b.height == 0.0) == is_front).map(|b| [b.from, b.to]).collect();
+        [of(true), of(false)]
+    }
+
+    /// The ends and the pad in the middle, in millimetres, with the width of each.
+    pub fn pads(&self) -> Vec<([f64; 2], f64)> {
+        let way = self.way();
+        let mm = |p: Pt, width: Nm| ([f64::from(p.x) * 1e-6, f64::from(p.y) * 1e-6], f64::from(width) * 1e-6);
+        let second = if self.both { self.pad() } else { self.via() };
+        let mut all = vec![mm(way.pads[0], self.pad()), mm(way.pads[1], second)];
+        all.extend(way.middle.map(|m| mm(m, self.via())));
+        all
+    }
+}

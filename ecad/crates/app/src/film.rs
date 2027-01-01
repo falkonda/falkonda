@@ -265,7 +265,7 @@ fn bend([x, y]: At, b: At) -> [At; 3] {
     [[x, y], [x + long[0], y + long[1]], b]
 }
 
-fn layer(l: Layer) -> Color {
+pub(crate) fn layer(l: Layer) -> Color {
     theme::surface(Surface::Layer(l)).on(theme::GROUND)
 }
 

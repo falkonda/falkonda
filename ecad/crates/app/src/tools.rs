@@ -164,6 +164,7 @@ commands! {
     BoxedLabel "Label in a box" "" Draw BoxedLabel Board Board "Words in a filled box, as beside plugs and buttons",
     Barcode "QR code or barcode" "" Draw Barcode Board Board "A link or a serial number that a phone reads from the board",
     KeyLayout "Keyboard layout" "" Draw KeyLayout Board Parts "Switches and their diodes go where a file of keyboard-layout-editor, VIA or QMK says",
+    Winding "Coil of tracks" "" Draw Winding Board Board "For NFC, charging, sensors: say the inductance, and it finds the turns. Or makes the selected coil",
     Model3d "Insert 3D model" "" Draw Model3d Board Board "A screw, a heat sink or a display that belongs to no part",
 
     // Change
@@ -312,6 +313,7 @@ commands! {
     Turning "Export 3D PDF" "" Make Turning Board Parts "For somebody without a program for boards: they turn it in Acrobat",
     Gltf "Export 3D for Blender" "" Make Gltf Board Parts "A glTF file, also for web pages: the board with all parts, each with its name",
     BoardView "Export board view" "" Make BoardView Board Parts "For OpenBoardView: whoever repairs the board sees each pin and its net, without the design",
+    Mill "Mill at home" "" Make Mill Board Board "G-code for a small milling machine: gaps around the copper, holes and the outline",
     Photo "Render picture" "" Make Photo Board Parts "The finished board from the front, the back and at an angle, for a shop or a guide",
     Share "Share as web page" "" Make Share Any Design "For somebody without a program for boards: all sheets and the board in any browser",
     FirstOn "Board bring-up" "Shift F10" Make Meter Board Parts "Your real board is here: where to measure, and what is broken",

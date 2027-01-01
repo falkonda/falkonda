@@ -1017,6 +1017,7 @@ dependencies = [
  "ecad-mend",
  "ecad-merge",
  "ecad-migrate",
+ "ecad-mill",
  "ecad-neat",
  "ecad-noise",
  "ecad-outline",
@@ -1070,6 +1071,7 @@ dependencies = [
  "ecad-update",
  "ecad-vna",
  "ecad-wave",
+ "ecad-winding",
  "png",
  "pollster 0.4.0",
  "rayon",
@@ -1415,6 +1417,7 @@ dependencies = [
  "ecad-mend",
  "ecad-merge",
  "ecad-migrate",
+ "ecad-mill",
  "ecad-neat",
  "ecad-noise",
  "ecad-outline",
@@ -1466,6 +1469,7 @@ dependencies = [
  "ecad-update",
  "ecad-vna",
  "ecad-wave",
+ "ecad-winding",
  "png",
  "rayon",
  "serde_json",
@@ -2216,6 +2220,18 @@ dependencies = [
  "ecad-sexpr",
  "rayon",
  "zip",
+]
+
+[[package]]
+name = "ecad-mill"
+version = "0.2.0"
+dependencies = [
+ "ecad-board",
+ "ecad-fab",
+ "ecad-geom",
+ "ecad-poly",
+ "ecad-rules",
+ "ecad-shape",
 ]
 
 [[package]]
@@ -3085,6 +3101,7 @@ dependencies = [
  "ecad-fields",
  "ecad-geom",
  "ecad-sexpr",
+ "ecad-shape",
 ]
 
 [[package]]

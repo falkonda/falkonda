@@ -53,6 +53,7 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::PushAside => (3.2, "What lies on the selected part goes to the nearest free place.", push_aside),
         Command::Array => (3.6, "Say how wide, and all of them stand on one circle.", array),
         Command::KeyLayout => (3.6, "Drop the file of the layout, and each switch finds its key.", key_layout),
+        Command::Winding => (3.8, "Say what it should have, and it finds how many turns that takes.", winding),
         Command::ToGrid => (3.2, "Parts a little beside the grid go to its next point.", to_grid),
         Command::TurnView => (3.4, "By a quarter, for your eyes only. The board stays as it is.", turn_view),
         Command::Catch => (3.8, "How wide the grid is, and whether the pointer goes to it and to pads.", catch),
@@ -98,6 +99,7 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::Turning => (4.0, "They click the picture and turn the board, with nothing to install but a PDF reader.", space),
         Command::Gltf => (4.0, "Blender opens it, and each part can be moved.", space),
         Command::BoardView => (4.0, "Hold a probe to a pin, and the file says its net and where else it is.", first_on),
+        Command::Mill => (4.0, "The bit goes around each track, and what is left are the tracks.", mill),
         Command::Photo => (4.0, "Three pictures, with nothing behind the board.", space),
         Command::Share => (4.4, "Send the file, or put it on a website. A click finds a net on the sheets and on the board.", signal),
         Command::Print => (3.4, "On paper, or as a PDF.", print),
@@ -1502,6 +1504,36 @@ fn array(s: &mut Stage) {
         let [x, y] = mix([20.0 + 13.7 * i as f32, 76.0], to, near);
         s.field([x - 4.5, y - 4.5], [x + 4.5, y + 4.5], 1.5, front());
     }
+}
+
+fn mill(s: &mut Stage) {
+    board(s, BOARD);
+    s.field([14.0, 14.0], [122.0, 82.0], 1.0, front().fade(0.45));
+    let way = [[30.0, 30.0], [106.0, 30.0], [106.0, 44.0], [66.0, 44.0], [66.0, 66.0], [30.0, 66.0], [30.0, 30.0]];
+    s.line(&[[38.0, 37.0], [98.0, 37.0]], 6.0, front());
+    s.line(&[[48.0, 37.0], [48.0, 58.0]], 10.0, front());
+    let timed: Vec<(f32, At)> = way.iter().enumerate().map(|(i, p)| (0.4 + 0.45 * i as f32, *p)).collect();
+    let at = on_way(&timed, s.t);
+    let mut done: Vec<At> = timed.iter().filter(|w| w.0 <= s.t).map(|w| w.1).collect();
+    done.push(at);
+    s.line(&done, 3.0, laminate());
+    s.field([at[0] - 3.0, at[1] - 3.0], [at[0] + 3.0, at[1] + 3.0], 3.0, theme::TEXT);
+}
+
+fn winding(s: &mut Stage) {
+    board(s, BOARD);
+    // Halves of circles, each a little smaller than the one before.
+    let mut way = Vec::new();
+    for i in 0..9 {
+        let (r, up) = (32.0 - 2.5 * i as f32, if i % 2 == 0 { -1.0 } else { 1.0 });
+        let x = 68.0 + up * 1.25;
+        for k in 0..=12 {
+            let turn = PI * k as f32 / 12.0;
+            way.push([x + up * r * turn.cos(), 48.0 + up * r * turn.sin()]);
+        }
+    }
+    let there = ((way.len() as f32 * s.since(0.4, 2.2)) as usize).max(2);
+    s.line(&way[..there], 2.4, front());
 }
 
 fn key_layout(s: &mut Stage) {

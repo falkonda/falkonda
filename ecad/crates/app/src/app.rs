@@ -486,6 +486,8 @@ pub struct App {
     pub(crate) motifs: crate::motif::Motifs,
     pub(crate) arrays: crate::array::Arrays,
     pub(crate) keyboards: crate::keyboard::Keyboards,
+    pub(crate) coils: crate::coil::Coils,
+    pub(crate) mills: crate::mill::Mills,
     /// The page with all keys is open.
     pub(crate) keying: Option<crate::own_keys::Keying>,
     pub(crate) loosely: crate::model3d::Loosely,
@@ -704,6 +706,8 @@ impl App {
             motifs: Default::default(),
             arrays: Default::default(),
             keyboards: Default::default(),
+            coils: Default::default(),
+            mills: Default::default(),
             keying: None,
             loosely: Default::default(),
             naming: None,
@@ -1349,6 +1353,8 @@ impl App {
             Command::Barcode => self.design_motif(crate::motif::Of::Code),
             Command::Array => self.design_array(),
             Command::KeyLayout => self.choose_keyboard(),
+            Command::Winding => self.design_coil(),
+            Command::Mill => self.mill_at_home(),
             Command::Blocks => self.open_blocks(),
             Command::Supplies => self.open_supplies("", None),
             Command::Variants => self.open_variants(),
@@ -1879,6 +1885,8 @@ impl App {
             || self.motifs.is_open()
             || self.arrays.is_open()
             || self.keyboards.is_open()
+            || self.coils.is_open()
+            || self.mills.is_open()
             || self.naming.is_some()
             || self.replace.is_some()
             || self.table.is_some()
@@ -1926,6 +1934,8 @@ impl App {
             || self.packs.as_ref().is_some_and(|p| p.is_typing())
             || self.motifs.is_typing()
             || self.arrays.is_typing()
+            || self.coils.is_typing()
+            || self.mills.is_typing()
             || self.keying.is_some() && !self.chooses_key()
             || self.crew.page.as_ref().is_some_and(|p| p.is_typing())
             || self.buying.as_ref().is_some_and(|b| b.is_typing())
@@ -1959,7 +1969,7 @@ impl App {
         let query = query.or(self.replace.as_mut().map(|r| r.line()));
         let query = query.or(self.table.as_mut().and_then(|t| t.line()));
         let query = query.or(self.packs.as_mut().and_then(|p| p.line()));
-        let query = query.or(self.motifs.line()).or(self.arrays.line());
+        let query = query.or(self.motifs.line()).or(self.arrays.line()).or(self.coils.line()).or(self.mills.line());
         let query = query.or(self.keying.as_mut().and_then(|k| k.line()));
         let query = query.or(self.crew.page.as_mut().and_then(|p| p.line()));
         let query = query.or(self.buying.as_mut().and_then(|b| b.line()));
@@ -2007,6 +2017,8 @@ impl App {
             || self.motifs.is_open()
             || self.arrays.is_open()
             || self.keyboards.is_open()
+            || self.coils.is_open()
+            || self.mills.is_open()
             || self.arrival.is_some()
             || self.followed.is_some()
             || self.newer.is_some()
@@ -2076,6 +2088,8 @@ impl App {
             || self.motifs.is_open()
             || self.arrays.is_open()
             || self.keyboards.is_open()
+            || self.coils.is_open()
+            || self.mills.is_open()
             || self.catching
             || self.prefs_open
             || self.about_open

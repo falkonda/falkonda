@@ -2,10 +2,10 @@
 //! to its place. All the work is that of `ecad-art`.
 
 use crate::app::{App, Command, Request};
-use crate::input::Key;
 use crate::line::Line;
 use crate::theme::{self, Color};
-use crate::ui::{Area, Side, id, text};
+use crate::typed::{Typing, field};
+use crate::ui::{Area, Side, text};
 use ecad_art::{Art, As, Code, End, How, Label, Needs, Palette, Row, Shapes};
 use ecad_barcode::{Correction, Kind};
 use ecad_geom::{Nm, pt};
@@ -66,6 +66,28 @@ struct Page {
     made: Option<Made>,
     coming: Option<Receiver<Made>>,
     typing: Option<(Field, Line)>,
+}
+
+impl Typing for Page {
+    type Field = Field;
+
+    fn typing(&mut self) -> &mut Option<(Field, Line)> {
+        &mut self.typing
+    }
+
+    fn hear(&mut self) {
+        let at = self.wish.at();
+        match &self.typing {
+            Some((Field::Words, line)) => self.wish.label.text = line.text().trim().to_owned(),
+            Some((Field::Size, line)) => {
+                let said = line.text().trim().trim_end_matches("mm").trim().replace(',', ".").parse::<f64>();
+                if let Ok(v) = said.map(|v| v.clamp(SIZES[0], SIZES[1])) {
+                    self.wish.size[at] = (v * 1e6) as Nm;
+                }
+            }
+            None => {}
+        }
+    }
 }
 
 #[derive(Default)]
@@ -174,25 +196,6 @@ impl Page {
         self.typing = Some((field, Line::new(now)));
     }
 
-    /// Takes over what is typed so far.
-    fn hear(&mut self) {
-        let at = self.wish.at();
-        match &self.typing {
-            Some((Field::Words, line)) => self.wish.label.text = line.text().trim().to_owned(),
-            Some((Field::Size, line)) => {
-                let said = line.text().trim().trim_end_matches("mm").trim().replace(',', ".").parse::<f64>();
-                if let Ok(v) = said.map(|v| v.clamp(SIZES[0], SIZES[1])) {
-                    self.wish.size[at] = (v * 1e6) as Nm;
-                }
-            }
-            None => {}
-        }
-    }
-
-    fn settle(&mut self) {
-        self.hear();
-        self.typing = None;
-    }
 }
 
 impl App {
@@ -272,35 +275,8 @@ impl App {
             return;
         }
         self.keep_motif_up(&mut page);
-        self.ui.covered = true;
-        self.ui.fill(window, 0.0, Color::hex(0).fade(0.45));
-        let typed = std::mem::take(&mut self.ui.input.text);
-        if let Some((_, line)) = page.typing.as_mut().filter(|_| !typed.is_empty()) {
-            line.insert(&typed);
-            page.hear();
-        }
-        let (mut place, mut close, mut choose) = (false, false, false);
-        let mods = self.ui.input.mods;
-        for key in std::mem::take(&mut self.ui.input.keys) {
-            match (key, page.typing.is_some()) {
-                (Key::Escape, true) => page.settle(),
-                (Key::Escape, false) => close = true,
-                (Key::Enter, false) if self.ui.focus().is_some() => self.ui.press_focus(),
-                (Key::Enter, _) => {
-                    page.settle();
-                    place = true;
-                }
-                (Key::Tab, true) => page.settle(),
-                (Key::Tab, false) => self.ui.focus_next(mods.shift),
-                (key, true) => {
-                    if let Some((_, line)) = &mut page.typing {
-                        line.key(key, mods);
-                    }
-                    page.hear();
-                }
-                _ => {}
-            }
-        }
+        let [mut place, mut close] = self.hears_keys(window, &mut page);
+        let mut choose = false;
         let of = page.wish.of;
         let rows = if of == Of::File { 5.0 } else { 4.0 };
         let h = 20.0 + 22.0 + 12.0 + PICTURE[1] as f32 + 6.0 + 20.0 + 12.0 + rows * (theme::BUTTON + GAP) + 8.0 + 34.0 + 20.0;
@@ -345,7 +321,7 @@ impl App {
             Of::Words | Of::Code => {
                 let line = row(say!("It says"), &mut self.ui);
                 let hint = if of == Of::Words { say!("Such as 5 V, or RESET") } else { say!("A link, a serial number, a name") };
-                if motif_field(&mut self.ui, line, "motif words", &mut page.typing, Field::Words, &wish.label.text, hint) {
+                if field(&mut self.ui, line, "motif words", &mut page.typing, Field::Words, &wish.label.text, hint) {
                     begin = Some(Field::Words);
                 }
             }
@@ -390,7 +366,7 @@ impl App {
         let at = wish.at();
         let typed = line.cut_right(70.0);
         let now = format!("{:.1} mm", mm(wish.size[at]));
-        if motif_field(&mut self.ui, typed, "motif size", &mut page.typing, Field::Size, &now, Said::known("")) {
+        if field(&mut self.ui, typed, "motif size", &mut page.typing, Field::Size, &now, Said::known("")) {
             begin = Some(Field::Size);
         }
         line.cut_right(GAP);
@@ -556,23 +532,3 @@ impl App {
     }
 }
 
-/// A field to type in. Says whether somebody wants to type there.
-fn motif_field(ui: &mut crate::ui::Ui, area: Area, name: &str, typing: &mut Option<(Field, Line)>, field: Field, now: &str, hint: Said) -> bool {
-    let r = ui.sense(id(name), area);
-    let is_now = typing.as_ref().is_some_and(|t| t.0 == field);
-    let edge = if is_now { ui.light } else { theme::CONTROL };
-    ui.frame(area, theme::SMALL_RADIUS, theme::FIELD, edge);
-    let (inner, style) = (area.inset(10.0, 0.0), text(theme::BODY, theme::TEXT));
-    if let Some((_, line)) = typing.as_mut().filter(|_| is_now) {
-        ui.typed(id(("motif typed", field)), inner, line, 20.0, style);
-        if ui.input.pressed.is_some() && !r.hovered {
-            *typing = None;
-        }
-        return false;
-    }
-    match now {
-        "" => ui.text(inner, Side::Left, hint, text(theme::BODY, theme::QUIET)),
-        words => ui.text(inner, Side::Left, words, style),
-    };
-    r.clicked
-}

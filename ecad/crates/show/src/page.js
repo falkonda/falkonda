@@ -297,6 +297,13 @@
     }
     pick(null, net);
   };
+  const link = (to) => {
+    const a = make('a', '', to);
+    a.href = to;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    return a;
+  };
   const word = (n, one, many) => `${n} ${n === 1 ? one : many}`;
   const card = () => {
     const out = [];
@@ -307,7 +314,7 @@
       if (part.is_out) out.push(make('p', 'warn', 'Not fitted: its place stays empty'));
       const others = new Set(places[now.part].map(([v]) => v).filter((v) => v !== now.view));
       if (others.size) out.push(make('div', 'act', null, ...[...others].map((v) => button(`Show it on ${plan.views[v].is_board ? 'the board' : plan.views[v].name}`, () => goTo(now.part, v)))));
-      const rows = part.fields.map(([n, v]) => make('tr', '', null, make('td', 'quiet', n), make('td', '', v)));
+      const rows = part.fields.map(([n, v]) => make('tr', '', null, make('td', 'quiet', n), /^https?:\/\/\S+$/.test(v) ? make('td', '', null, link(v)) : make('td', '', v)));
       if (rows.length) out.push(make('table', '', null, ...rows));
       const pins = part.pins.slice(0, 400).map(([pin, name, net]) => {
         const to = net ? button(plan.nets[net], () => goToNet(net)) : make('span', 'quiet', 'open');

@@ -55,6 +55,14 @@ const VIA: Nm = 600_000;
 const DRILL: Nm = 300_000;
 
 impl Winding {
+    /// With the copper of this board, and the distance between its sides.
+    pub fn on(self, board: &ecad_board::Board) -> Winding {
+        let stack = ecad_shape::Stack::new(board);
+        let copper = stack.levels.iter().find(|l| l.layer == Some(ecad_board::Layer::F_CU)).map_or(self.thickness, |l| l.thickness);
+        let all: Nm = stack.levels.iter().map(|l| l.thickness).sum();
+        Winding { thickness: copper.clamp(5_000, 1_000_000), height: (all - copper).clamp(50_000, 10_000_000), ..self }
+    }
+
     /// How many halves of a turn there are on one side.
     fn halves(&self) -> usize {
         (self.turns * 2.0).round().clamp(0.0, 2000.0) as usize

@@ -2,10 +2,10 @@
 
 use crate::app::App;
 use crate::document::{Document, Target};
-use crate::input::Key;
 use crate::line::Line;
-use crate::theme::{self, Color};
-use crate::ui::{Area, Side, Ui, id, text};
+use crate::theme;
+use crate::typed::{self, Typing};
+use crate::ui::{Area, Side, text};
 use ecad_board::Footprint;
 use ecad_even::array::{Pattern, moves, usual_circle, usual_grid};
 use ecad_even::{Move, place_of};
@@ -53,6 +53,20 @@ struct Page {
     circle: Pattern,
     grid: Pattern,
     typing: Option<(Field, Line)>,
+}
+
+impl Typing for Page {
+    type Field = Field;
+
+    fn typing(&mut self) -> &mut Option<(Field, Line)> {
+        &mut self.typing
+    }
+
+    fn hear(&mut self) {
+        if let Some((field, v)) = self.typing.as_ref().and_then(|(f, line)| Some((*f, typed::number(line)?))) {
+            self.set(field, v);
+        }
+    }
 }
 
 /// The window, if it is open.
@@ -108,21 +122,6 @@ impl Page {
         }
     }
 
-    /// Takes over what is typed so far.
-    fn hear(&mut self) {
-        let said = |line: &Line| {
-            let words = line.text().trim().replace(',', ".");
-            words.trim_end_matches(|c: char| !c.is_ascii_digit() && c != '.').parse::<f64>().ok()
-        };
-        if let Some((field, v)) = self.typing.as_ref().and_then(|(f, line)| Some((*f, said(line)?))) {
-            self.set(field, v);
-        }
-    }
-
-    fn settle(&mut self) {
-        self.hear();
-        self.typing = None;
-    }
 
     /// The corners of each part as it will stand, in mm.
     fn boxes(&self, parts: &[&Footprint], moves: &[Move]) -> Vec<[[f64; 2]; 4]> {
@@ -183,34 +182,7 @@ impl App {
         if parts.len() != page.nodes.len() {
             return;
         }
-        self.ui.covered = true;
-        self.ui.fill(window, 0.0, Color::hex(0).fade(0.45));
-        let typed = std::mem::take(&mut self.ui.input.text);
-        if let Some((_, line)) = page.typing.as_mut().filter(|_| !typed.is_empty()) {
-            line.insert(&typed);
-            page.hear();
-        }
-        let (mut place, mut close) = (false, false);
-        let mods = self.ui.input.mods;
-        for key in std::mem::take(&mut self.ui.input.keys) {
-            match (key, page.typing.is_some()) {
-                (Key::Escape | Key::Tab, true) => page.settle(),
-                (Key::Escape, false) => close = true,
-                (Key::Enter, false) if self.ui.focus().is_some() => self.ui.press_focus(),
-                (Key::Enter, _) => {
-                    page.settle();
-                    place = true;
-                }
-                (Key::Tab, false) => self.ui.focus_next(mods.shift),
-                (key, true) => {
-                    if let Some((_, line)) = &mut page.typing {
-                        line.key(key, mods);
-                    }
-                    page.hear();
-                }
-                _ => {}
-            }
-        }
+        let [mut place, mut close] = self.hears_keys(window, &mut page);
         let h = 20.0 + 22.0 + 12.0 + PICTURE + 6.0 + 20.0 + 12.0 + 5.0 * (theme::BUTTON + GAP) + 8.0 + 34.0 + 20.0;
         let w = WIDE.min(window.w - 16.0);
         let area = Area::new((window.w - w) / 2.0, ((window.h - h) * 0.4).max(8.0), w, h);
@@ -293,22 +265,17 @@ impl App {
             Field::First | Field::Whole => format!("{}°", (now * 10.0).round() / 10.0),
             _ => format!("{} mm", (now * 1000.0).round() / 1000.0),
         };
-        let typed = line.cut_right(80.0);
+        let room = line.cut_right(80.0);
         line.cut_right(GAP);
-        if number_field(&mut self.ui, typed, &mut page.typing, field, &shown) {
+        if typed::field(&mut self.ui, room, &format!("array {field:?}"), &mut page.typing, field, &shown, Said::known("")) {
             page.settle();
             let digits = shown.trim_end_matches(|c: char| !c.is_ascii_digit()).to_owned();
             page.typing = Some((field, Line::new(digits)));
         }
         let [least, most] = field.reach(page.nodes.len());
-        let (part, to_value): (f64, Box<dyn Fn(f64) -> f64>) = if field.is_by_parts() {
-            let reach = (most / least).ln();
-            ((now / least).ln() / reach, Box::new(move |v| least * (v * reach).exp()))
-        } else {
-            ((now - least) / (most - least), Box::new(move |v| least + v * (most - least)))
-        };
-        if let Some(to) = self.ui.slider(&format!("array {field:?}"), line, part as f32) {
-            let to = to_value(f64::from(to));
+        let part = if field.is_by_parts() { typed::by_parts(now, [least, most]) } else { ((now - least) / (most - least)) as f32 };
+        if let Some(to) = self.ui.slider(&format!("array {field:?}"), line, part) {
+            let to = if field.is_by_parts() { typed::from_parts(to, [least, most]) } else { least + f64::from(to) * (most - least) };
             let step = match field {
                 Field::Columns => 1.0,
                 Field::First | Field::Whole => 5.0,
@@ -352,20 +319,3 @@ impl App {
     }
 }
 
-/// A field for a number. Says whether somebody wants to type there.
-fn number_field(ui: &mut Ui, area: Area, typing: &mut Option<(Field, Line)>, field: Field, now: &str) -> bool {
-    let r = ui.sense(id(format!("array {field:?}").as_str()), area);
-    let is_now = typing.as_ref().is_some_and(|t| t.0 == field);
-    let edge = if is_now { ui.light } else { theme::CONTROL };
-    ui.frame(area, theme::SMALL_RADIUS, theme::FIELD, edge);
-    let (inner, style) = (area.inset(10.0, 0.0), text(theme::BODY, theme::TEXT));
-    if let Some((_, line)) = typing.as_mut().filter(|_| is_now) {
-        ui.typed(id(("array typed", field)), inner, line, 20.0, style);
-        if ui.input.pressed.is_some() && !r.hovered {
-            *typing = None;
-        }
-        return false;
-    }
-    ui.text(inner, Side::Left, now.to_owned(), style);
-    r.clicked
-}

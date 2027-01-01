@@ -26,6 +26,11 @@ impl Winding {
 
     /// A footprint file. `value` is printed nowhere and only kept, such as `1.5uH`.
     pub fn footprint(&self, value: &str) -> String {
+        self.file(value, false)
+    }
+
+    /// `is_extra` if no schematic knows of it.
+    fn file(&self, value: &str, is_extra: bool) -> String {
         let way = self.way();
         let point = |p: [f64; 2]| format!("{} {}", format_mm(round(p[0])), format_mm(round(p[1])));
         let [l, t, r, b] = self.room();
@@ -35,7 +40,7 @@ impl Winding {
         let value: String = value.chars().filter(|c| !matches!(c, '"' | '\\') && !c.is_control()).collect();
         _ = writeln!(out, "\t(property \"Reference\" \"L**\" (at 0 {} 0) (layer \"F.SilkS\") {font})", format_mm(t - 1_200_000));
         _ = writeln!(out, "\t(property \"Value\" \"{value}\" (at 0 {} 0) (layer \"F.Fab\") {font})", format_mm(b + 1_500_000));
-        out += "\t(attr exclude_from_pos_files exclude_from_bom)\n";
+        out += if is_extra { "\t(attr board_only exclude_from_pos_files exclude_from_bom)\n" } else { "\t(attr exclude_from_pos_files exclude_from_bom)\n" };
         // Its copper joins the pads, which are different nets.
         out += if self.both { "\t(net_tie_pad_groups \"1, 2, 3\")\n" } else { "\t(net_tie_pad_groups \"1, 2\")\n" };
         for (pieces, layer) in [(&way.front, "F.Cu"), (&way.back, "B.Cu")] {
@@ -82,7 +87,7 @@ impl Winding {
 /// Puts the coil on the board, with its middle at `at`. In the place of `old`, if there is one, it takes over its name and
 /// its nets.
 pub fn add(e: &mut Edit, coil: &Winding, value: &str, at: Pt, old: Option<NodeId>) -> Result<NodeId, EditError> {
-    let doc = Doc::parse(coil.footprint(value)).map_err(EditError::Syntax)?;
+    let doc = Doc::parse(coil.file(value, old.is_none())).map_err(EditError::Syntax)?;
     if let Some(old) = old {
         return e.replace_footprint(old, &doc, &coil.name());
     }
