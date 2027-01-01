@@ -152,6 +152,7 @@ impl App {
             self.show_signals(rooms.checks);
             self.show_returns(rooms.checks);
             self.show_pairs(rooms.checks);
+            self.show_timing(rooms.checks);
             self.show_shocks(rooms.checks);
             self.show_conducted(rooms.checks);
             self.show_wanted(rooms.checks);

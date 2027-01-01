@@ -57,9 +57,14 @@ impl Room {
         self.least <= 0.0 && self.most >= 0.0
     }
 
+    /// How much is left at each side once it is repaired.
+    fn spare(self) -> f64 {
+        SPARE.min((self.most - self.least) / 2.0)
+    }
+
     /// The least change that leaves something to spare, once its strobe comes later by `shift`.
     fn nearest(self, shift: f64) -> f64 {
-        let spare = SPARE.min((self.most - self.least) / 2.0);
+        let spare = self.spare();
         if self.least > self.most {
             return shift + f64::midpoint(self.least, self.most);
         }
@@ -137,45 +142,11 @@ pub fn repair(board: &mut Board, options: &Options, only: &[NetId], models: Opti
         let all = groups(&buses);
         let nets: Vec<NetId> = all.iter().flat_map(|g| g.lines.keys().flatten().copied().chain([Some(g.with), partner(g.with)].into_iter().flatten())).collect();
         let long = lengths(&tried, &nets);
-        // Of a line with a resistor in the way, the longer end takes it.
-        let main = |nets: &[NetId]| nets.iter().copied().filter_map(|n| Some((*long.get(&n)?, n))).max().map(|m| m.1);
-        let mut goals: BTreeMap<NetId, [i64; 3]> = BTreeMap::new();
-        let mut shorter: Vec<NetId> = Vec::new();
-        for g in &all {
-            let is_fixed = |nets: &[NetId]| main(nets).is_none_or(|n| stuck.contains(&n));
-            let late = g.lines.iter().filter(|(nets, room)| is_fixed(nets) && !room.is_good() && room.most >= room.least && is_asked_line(nets, only));
-            let shift = late.map(|(_, room)| -room.most + SPARE.min((room.most - room.least) / 2.0)).fold(0.0, f64::max);
-            for (nets, room) in &g.lines {
-                let Some(net) = main(nets) else { continue };
-                if shift == 0.0 && (room.is_good() || !is_asked_line(nets, only)) {
-                    continue;
-                }
-                let by = room.nearest(shift);
-                if by == 0.0 || by < 0.0 && stuck.contains(&net) {
-                    continue;
-                }
-                let now = long[&net];
-                let at = |ps: f64| now + (ps / DELAY * MM) as i64;
-                // Half of what is to spare at each side is for what the next round finds.
-                let near = ((room.most - room.least) / 4.0).clamp(1.0, SPARE / 2.0);
-                goals.insert(net, [at(by - near), at(by), at(by + near)]);
-                if by < 0.0 {
-                    shorter.push(net);
-                }
-            }
-            if shift > 0.0 {
-                for net in [Some(g.with), partner(g.with)].into_iter().flatten() {
-                    let Some(&now) = long.get(&net) else { continue };
-                    let to = now + (shift / DELAY * MM) as i64;
-                    goals.insert(net, [to - 100_000, to, to + 100_000]);
-                }
-            }
-        }
+        let (goals, shorter) = goals(&all, &long, &stuck, only, partner);
         if goals.is_empty() {
             break;
         }
-        let goals: Vec<(NetId, [i64; 3])> = goals.into_iter().collect();
-        let done = tune(&mut tried, &Ask::Each(goals), &ecad_tune::Options { along: has_changed, ..Default::default() })?;
+        let done = tune(&mut tried, &Ask::Each(goals.into_iter().collect()), &ecad_tune::Options { along: has_changed, ..Default::default() })?;
         has_changed |= done.has_changed();
         let too_long = done.all.iter().filter(|t| t.length > t.want.most).map(|t| t.want.nets[0]);
         let new: Vec<NetId> = too_long.filter(|n| shorter.contains(n)).filter(|n| !stuck.contains(n)).collect();
@@ -210,6 +181,49 @@ pub fn repair(board: &mut Board, options: &Options, only: &[NetId], models: Opti
         }
     }
     Ok(Repaired { before, after, changed, left })
+}
+
+/// Lengths between which each net is good, with the best one in the middle. Also those that have to get shorter.
+fn goals(
+    all: &[Group],
+    long: &HashMap<NetId, i64>,
+    stuck: &HashSet<NetId>,
+    only: &[NetId],
+    partner: impl Fn(NetId) -> Option<NetId>,
+) -> (BTreeMap<NetId, [i64; 3]>, Vec<NetId>) {
+    // Of a line with a resistor in the way, the longer end takes it.
+    let main = |nets: &[NetId]| nets.iter().copied().filter_map(|n| Some((*long.get(&n)?, n))).max().map(|m| m.1);
+    let (mut goals, mut shorter) = (BTreeMap::new(), Vec::new());
+    for g in all {
+        let is_fixed = |nets: &[NetId]| main(nets).is_none_or(|n| stuck.contains(&n));
+        let late = g.lines.iter().filter(|(nets, room)| is_fixed(nets) && room.most < 0.0 && room.most >= room.least && is_asked_line(nets, only));
+        let shift = late.map(|(_, room)| -room.most + room.spare()).fold(0.0, f64::max);
+        for (nets, room) in &g.lines {
+            let Some(net) = main(nets) else { continue };
+            if shift == 0.0 && (room.is_good() || !is_asked_line(nets, only)) {
+                continue;
+            }
+            let by = room.nearest(shift);
+            if by == 0.0 || by < 0.0 && stuck.contains(&net) {
+                continue;
+            }
+            let at = |ps: f64| long[&net] + (ps / DELAY * MM) as i64;
+            // Half of what is to spare at each side is for what the next round finds.
+            let near = ((room.most - room.least) / 4.0).clamp(1.0, SPARE / 2.0);
+            goals.insert(net, [at(by - near), at(by), at(by + near)]);
+            if by < 0.0 {
+                shorter.push(net);
+            }
+        }
+        if shift > 0.0 {
+            for net in [Some(g.with), partner(g.with)].into_iter().flatten() {
+                let Some(&now) = long.get(&net) else { continue };
+                let to = now + (shift / DELAY * MM) as i64;
+                goals.insert(net, [to - 100_000, to, to + 100_000]);
+            }
+        }
+    }
+    (goals, shorter)
 }
 
 fn is_asked_line(nets: &[NetId], only: &[NetId]) -> bool {
@@ -250,5 +264,30 @@ mod tests {
         let early = Room { least: 30.0, most: 32.0 };
         assert_eq!(early.nearest(0.0), 31.0);
         assert_eq!(Room { least: 10.0, most: -10.0 }.nearest(0.0), 0.0);
+    }
+
+    #[test]
+    fn what_cant_get_shorter_waits_for_its_strobe() {
+        let [strobe, other, late, good, tight] = [1, 2, 3, 4, 5].map(NetId);
+        let room = |least, most| Room { least, most };
+        let lines = [(late, room(-200.0, -67.0)), (good, room(-90.0, 90.0)), (tight, room(-10.0, 20.0))];
+        let all = [Group { with: strobe, lines: lines.into_iter().map(|(n, r)| (vec![n], r)).collect() }];
+        let long: HashMap<NetId, i64> = [strobe, other, late, good, tight].map(|n| (n, 30_000_000)).into();
+        let partner = |n: NetId| (n == strobe).then_some(other);
+        let best = |stuck: &[NetId]| {
+            let (goals, shorter) = goals(&all, &long, &stuck.iter().copied().collect(), &[], partner);
+            (goals.into_iter().map(|(n, g)| (n, (g[1] as f64 / MM - 30.0) * DELAY)).collect::<Vec<_>>(), shorter)
+        };
+        let is = |found: &[(NetId, f64)], wanted: &[(NetId, f64)]| {
+            assert_eq!(found.len(), wanted.len(), "{found:?}");
+            assert!(found.iter().zip(wanted).all(|(a, b)| a.0 == b.0 && (a.1 - b.1).abs() < 0.01), "{found:?}");
+        };
+        let (found, shorter) = best(&[]);
+        is(&found, &[(late, -77.0)]);
+        assert_eq!(shorter, [late]);
+        // Both lines of the strobe get longer, and only what would now be too early goes with them.
+        let (found, shorter) = best(&[late]);
+        is(&found, &[(strobe, 77.0), (other, 77.0), (tight, 77.0)]);
+        assert!(shorter.is_empty());
     }
 }

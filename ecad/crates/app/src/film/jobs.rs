@@ -56,6 +56,7 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
             (4.8, "It comes back below the track, or goes around a gap there.", returns)
         }
         Command::Pairs => (5.2, "In a bend the outer line falls behind. Teeth right there put them side by side again.", pairs),
+        Command::MemoryTiming => (5.2, "Every line has to be there before the strobe. What comes too late is red, and gets shorter.", memory),
         Command::What => (3.4, "Point at something and ask why it is like that.", what),
         Command::Space => (4.0, "Turn it with the mouse.", space),
         Command::Live => (4.6, "Press its buttons and see what happens.", live),
@@ -750,6 +751,34 @@ fn pairs(s: &mut Stage) {
             // The outer one is behind from the bend on.
             let is_late = is_outer && !is_even && far > 92.0;
             s.dot(along(way, far / long(way)), 3.0, if is_late { theme::WARNING } else { theme::TEXT });
+        }
+    }
+}
+
+/// Bits that run to a memory: one comes after the strobe, until its line loses its teeth.
+fn memory(s: &mut Stage) {
+    let is_short = s.t > 2.8;
+    s.field([112.0, 10.0], [132.0, 92.0], 2.0, theme::PANEL);
+    s.field([8.0, 10.0], [22.0, 92.0], 2.0, theme::PANEL);
+    let teeth: &[At] = &[
+        [22.0, 52.0], [40.0, 52.0], [40.0, 42.0], [50.0, 42.0], [50.0, 52.0], [60.0, 52.0], [60.0, 42.0], [70.0, 42.0], [70.0, 52.0],
+        [80.0, 52.0], [80.0, 42.0], [90.0, 42.0], [90.0, 52.0], [112.0, 52.0],
+    ];
+    let long = |w: &[At]| w.windows(2).map(|w| (w[1][0] - w[0][0]).hypot(w[1][1] - w[0][1])).sum::<f32>();
+    let far = (s.t % 1.4) / 1.4 * 190.0;
+    for (i, y) in [20.0, 34.0, 52.0, 68.0, 82.0].into_iter().enumerate() {
+        let straight = [[22.0, y], [112.0, y]];
+        let way: &[At] = if i == 2 && !is_short { teeth } else { &straight };
+        s.line(way, 3.0, front().fade(0.75));
+        let (all, is_strobe) = (long(way), i == 4);
+        // The strobe starts a little later than what it reads.
+        let run = if is_strobe { far - 18.0 } else { far };
+        let is_late = i == 2 && !is_short;
+        if (0.0..all).contains(&run) {
+            s.dot(along(way, run / all), 3.0, if is_late { theme::ERROR } else { theme::TEXT });
+        }
+        if far - 18.0 > 90.0 {
+            s.dot([122.0, y], 3.0, if is_late { theme::ERROR } else { theme::TEXT });
         }
     }
 }

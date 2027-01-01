@@ -42,6 +42,7 @@ use crate::moving::{Moving, Step};
 use crate::neat::Tidying;
 use crate::noise::Signals;
 use crate::pairs::Pairs;
+use crate::timing::Timing;
 use crate::returns::Returns;
 use crate::number::Numbering;
 use crate::origin::{Heard, Stroke};
@@ -202,7 +203,7 @@ impl Command {
                 self,
                 New | Open | Window | Copy | Search | Fit | Flip | Front | Back | Copper | Default
             ) || matches!(self, Units | Colors | Preferences | About | Newer | Earlier | Differs | Panels | Loose | Follow | Start)
-                || matches!(self, ZoomToSelection | Closer | Further | OnFront | OnBack | Returns | Pairs)
+                || matches!(self, ZoomToSelection | Closer | Further | OnFront | OnBack | Returns | Pairs | MemoryTiming)
                 || matches!(self, What | AddParts | Bring | MakePart | Guide | Script | Aide | Check)
                 || matches!(self, Route | Compare | Arrange | Look | Signal | Print | ForCase | Turning | Soldering | Many | Drawings | Product | Pins | SwapGates | Probes | Simulate)
                 || matches!(self, Balance | Backdrill | Live | FirstOn | Broken | Encase | Ages | Shocks | Conducted | Remarks | Review | Analyzer | Signals | Plots);
@@ -222,7 +223,7 @@ impl Command {
     pub(crate) fn only_looks(self) -> bool {
         use Command::*;
         let views = matches!(self, Fit | Flip | Front | Back | Copper | Default | Space | Switch)
-            || matches!(self, ZoomToSelection | Closer | Further | OnFront | OnBack | Returns | Pairs | Panels)
+            || matches!(self, ZoomToSelection | Closer | Further | OnFront | OnBack | Returns | Pairs | MemoryTiming | Panels)
             || matches!(self, OpenSheet | SheetAbove | NextSheet | PreviousSheet | SelectNet | SelectAll)
             || matches!(self, Loose | NextLoose | Check | Guide | Units | Pointer | Simulate)
             || matches!(self, Live | FirstOn | Broken | Encase | Ages | Shocks | Conducted | Remarks | Review | Analyzer | Signals | Plots);
@@ -458,6 +459,7 @@ pub struct App {
     pub(crate) signals: Signals,
     pub(crate) returns: Returns,
     pub(crate) pairs: Pairs,
+    pub(crate) timing: Timing,
     pub shocks: crate::shocks::Shocks,
     pub conducted: crate::conducted::Conducted,
     pub(crate) wanted: Wanted,
@@ -658,6 +660,7 @@ impl App {
             signals: Signals::default(),
             returns: Returns::default(),
             pairs: Pairs::default(),
+            timing: Timing::default(),
             shocks: Default::default(),
             conducted: Default::default(),
             wanted: Wanted::default(),
@@ -896,6 +899,7 @@ impl App {
         self.forget_signals();
         self.forget_returns();
         self.forget_pairs();
+        self.forget_timing();
         self.forget_shocks();
         self.forget_conducted();
         self.forget_wanted();
@@ -1313,6 +1317,7 @@ impl App {
             Command::Signals => self.signals_or_not(),
             Command::Returns => self.returns_or_not(),
             Command::Pairs => self.pairs_or_not(),
+            Command::MemoryTiming => self.timing_or_not(),
             Command::Shocks => self.shocks_or_not(),
             Command::Conducted => self.conducted_or_not(),
             Command::Wanted => self.wanted_or_not(),
@@ -1575,6 +1580,7 @@ impl App {
         self.look_at_signals();
         self.look_at_returns();
         self.look_at_pairs();
+        self.look_at_timing();
         self.look_at_shocks();
         self.look_at_conducted();
         self.look_at_live();
@@ -2156,6 +2162,7 @@ impl App {
             (_, Key::F8) if mods.alt => Command::Compare,
             (_, Key::F8) => Command::Update,
             (_, Key::F9) if mods.shift => Command::Remarks,
+            (_, Key::F9) if mods.alt => Command::MemoryTiming,
             (_, Key::F9) => Command::Script,
             (_, Key::F(10)) if mods.shift => Command::FirstOn,
             (_, Key::F(10)) if mods.alt => Command::Conducted,
@@ -2202,8 +2209,8 @@ impl App {
             _ => return,
         };
         // What a finished board does is asked for from its pages, too.
-        use Command::{Ages, Analyzer, Broken, Conducted, Encase, FirstOn, Live, Pairs, Returns, Shocks, Signals, Simulate};
-        if self.on_schematic() && matches!(command, Simulate | Live | FirstOn | Broken | Encase | Ages | Shocks | Conducted | Analyzer | Signals | Returns | Pairs) {
+        use Command::{Ages, Analyzer, Broken, Conducted, Encase, FirstOn, Live, MemoryTiming, Pairs, Returns, Shocks, Signals, Simulate};
+        if self.on_schematic() && matches!(command, Simulate | Live | FirstOn | Broken | Encase | Ages | Shocks | Conducted | Analyzer | Signals | Returns | Pairs | MemoryTiming) {
             if self.lacks_something(command) {
                 return;
             }

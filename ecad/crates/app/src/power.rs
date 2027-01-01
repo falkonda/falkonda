@@ -411,6 +411,7 @@ impl App {
             (self.aide.open, Command::Aide),
             (self.returns.open, Command::Returns),
             (self.pairs.open, Command::Pairs),
+            (self.timing.open, Command::MemoryTiming),
         ];
         all.into_iter().filter(|a| a.0).map(|a| a.1).collect()
     }
@@ -458,6 +459,9 @@ impl App {
         }
         if self.pairs.open && keep != Command::Pairs {
             self.pairs_or_not();
+        }
+        if self.timing.open && keep != Command::MemoryTiming {
+            self.timing_or_not();
         }
     }
 

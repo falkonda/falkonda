@@ -1012,6 +1012,7 @@ dependencies = [
  "ecad-library",
  "ecad-link",
  "ecad-mate",
+ "ecad-memory",
  "ecad-mend",
  "ecad-merge",
  "ecad-migrate",

@@ -76,9 +76,12 @@ mod tests {
 
     #[test]
     fn more_capacitors_hold_it_better() {
-        // At 20 MHz 1 nH has 0.126 ohms and 1 uF takes 0.008 of it back.
+        // At 1 MHz 1 uF has 0.159 ohms, and 1 nH takes 0.006 of it back.
         let one = worst(&[(0.008, 1e-9, 1e-6)]).unwrap();
-        assert!((one - 0.158).abs() < 0.002, "{one}");
+        assert!((one - 0.153).abs() < 0.001, "{one}");
+        // Of 10 uF the inductance counts: 0.126 ohms at 20 MHz, less 0.001.
+        let large = worst(&[(0.003, 1e-9, 1e-5)]).unwrap();
+        assert!((large - 0.125).abs() < 0.001, "{large}");
         let ten = worst(&[(0.008, 1e-9, 1e-6); 10]).unwrap();
         assert!((ten * 10.0 - one).abs() < 1e-9);
         assert_eq!(worst(&[]), None);

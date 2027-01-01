@@ -86,7 +86,7 @@ mod lists {
         Run(FillSome), Run(Teardrops), Run(RoundOff), Run(KeepOut), Run(NextLoose), Run(Loose),
     ];
     pub const CHECK: &[Does] = &[
-        Run(Check), Run(Repair), Run(What), Run(Returns), Run(Pairs), Run(Signals), Run(Encase), Run(Product), Run(Remarks), Run(Review), Run(Differs),
+        Run(Check), Run(Repair), Run(What), Run(Returns), Run(Pairs), Run(MemoryTiming), Run(Signals), Run(Encase), Run(Product), Run(Remarks), Run(Review), Run(Differs),
         Run(Space),
     ];
     pub const SIMULATE: &[Does] = &[

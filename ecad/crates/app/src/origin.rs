@@ -387,6 +387,11 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
         &["Skew", "Intra-pair skew", "Phase tuning", "Phase match", "Differential pair", "Fiber weave", "Glass weave", "Laminate", "Material"],
     ),
     (
+        Command::MemoryTiming,
+        &[],
+        &["DDR", "DDR3", "DDR4", "LPDDR4", "RAM", "DRAM", "Timing budget", "Setup and hold", "Margin", "Length matching", "Byte lane", "Strobe"],
+    ),
+    (
         Command::Analyzer,
         &[],
         &[
@@ -657,6 +662,7 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
     (Command::What, &[], &["Explain", "Why", "Information", "Properties", "What is this, and why?", "What is this?"]),
     (Command::Returns, &[], &["Where the current flows", "Show where the current of a signal flows"]),
     (Command::Pairs, &[], &["Pairs, side by side", "Show where one line of a pair falls behind, and mend it there"]),
+    (Command::MemoryTiming, &[], &["Time left over", "Is the memory fast enough", "Do the lines of the memory arrive in time"]),
     (Command::Signals, &[], &["Signals and radio noise", "Check fast signals and radio noise", "IBIS models of chips", "Eye diagram"]),
     (Command::Encase, &[], &["Check it in its case"]),
     (Command::Product, &[], &["Cables", "Stack of boards", "Several boards in one product"]),

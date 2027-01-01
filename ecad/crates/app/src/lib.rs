@@ -207,6 +207,7 @@ pub mod start;
 pub mod text;
 pub mod theme;
 mod trial;
+mod timing;
 pub mod tools;
 pub mod ui;
 mod unread;
