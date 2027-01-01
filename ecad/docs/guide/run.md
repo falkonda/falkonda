@@ -105,6 +105,20 @@ it is lost, so that you know which track to widen. On a ground it is the other w
 
 As a command: `ecad simulate board.kicad_pcb --lost +5V`, with `--picture loss.png` for the colours.
 
+### What it takes asleep
+
+**Asleep** in the same list adds up what the board takes while its programs sleep: chips at rest, regulators without a load, lamps and resistors
+that nobody can turn off. You need no program for it, so you see early that a power lamp takes more than all chips together. *A guess* stands
+where nobody wrote the current of a chip down. Give the part a field `Sleep` with `5uA` from its data sheet, and it counts. With your program
+in it, [Battery life](#how-long-the-battery-lasts) is more exact. This comes with the version after 0.8.0.
+
+### How far off is this?
+
+Below the numbers stands how far off they usually are, for instance "usually 30 % off, at worst 5.5 times". It comes from 45 boards that others built, measured and
+published, each compared with what Falkonda says of the same board. All of them, with their sources and what is weak, are
+in [one table](https://github.com/falkonda/falkonda/blob/main/ecad/docs/notes/measured-boards.md). Where nobody published a measurement, it says that
+it was never compared. This comes with the version after 0.8.0.
+
 ### How long capacitors last
 
 Electrolytic capacitors dry out, twice as fast for every 10 °C more. **How long capacitors last** tells the years for each
@@ -229,7 +243,7 @@ As a command: `ecad broken board.kicad_pcb --test +3V3,+5V --table faults.csv`. 
 ## How long the battery lasts
 
 **Battery life** (`Alt B`, or in the list of *Simulate*) runs your real program from the battery until it has slept and woken a few
-times, and says how many days that gives. This comes with the version after 0.7.0.
+times, and says how many days that gives. This comes with the version after 0.8.0.
 
 ![Battery life: days, what would help and what empties the battery](../pictures/battery-life.webp)
 
@@ -240,7 +254,7 @@ times, and says how many days that gives. This comes with the version after 0.7.
 - **What empties the battery** lists all that takes a current, the greatest first. A click shows it awake and asleep, and on the board.
 - **Not known** names the parts whose current no data sheet told. Type it there, such as `5 uA`.
 
-On boards that others measured, this was off by about a quarter at most, to both sides. A real battery also loses with age and in the cold, and
+On four boards that others measured, each with its real program in it, this was off by about a quarter at most, to both sides. Without the program it is less sure, and the page says how much. A real battery also loses with age and in the cold, and
 Wi-Fi takes more where the router is far.
 
 As a command: `ecad battery board.kicad_pcb --battery "LiPo 1200 mAh" --program sleeper.bin`.

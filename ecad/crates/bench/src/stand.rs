@@ -800,7 +800,10 @@ fn rough(pins: usize) -> (f64, f64) {
 /// Whether a net is one that parts take power from.
 pub(crate) fn is_supply(view: &View, net: NetId) -> bool {
     // The resistor that sets a regulator is often called like what it makes.
-    let sets = |r: &PadRef| crate::feed::set_net(view, r.part) == Some(net);
+    let sets = |r: &PadRef| {
+        let is_adjust = || is_called(&view.pin(*r), &["ADJ", "ADJUST", "VADJ"]) && view.regulator(r.part).is_some();
+        crate::feed::set_net(view, r.part) == Some(net) || is_adjust()
+    };
     let is_small = view.on(net).len() <= 12;
     view.roles.kind(net) == NetKind::Supply && !(is_small && view.on(net).iter().any(sets))
 }

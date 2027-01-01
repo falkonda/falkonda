@@ -117,6 +117,9 @@ pub(crate) fn outputs(v: &View, rails: &Rails, part: u32) -> Vec<Output> {
     let bonds = v.roles.bonds.iter();
     // A small coil that keeps noise from a supply pin, or fits an antenna, isn't one that a regulator switches.
     let is_radio = matches!(v.processor(part), Some(ecad_mcu::Chip::Esp(_)));
+    // Amplifiers for radio waves get their power through coils at their outputs.
+    let has_waves = || v.pads(part).any(|r| ["RF", "OPHI", "OPLO", "INHI"].iter().any(|w| v.pin(r).starts_with(w)));
+    let is_radio = is_radio || v.regulator(part).is_none() && has_waves();
     let takes_power = |r: PadRef| ["VDD", "VCC", "AVDD", "AVCC"].iter().any(|w| v.pin(r).starts_with(w));
     let is_coil = |b: &&ecad_roles::Bond| b.kind == BondKind::Switching && b.to.part == part && !is_radio && !takes_power(b.to);
     let coils = bonds.filter(is_coil);
@@ -458,7 +461,12 @@ impl Builder<'_> {
             // The cores of chips that make their own supply.
             (None, None) if is_chip && guess => (1.2, Grade::Guess, ""),
             (None, None) if guess && is_supply(&v, o.sense) && !o.is_up => {
-                (3.3, Grade::Guess, "which is a guess")
+                // What is behind its diode is called what it makes.
+                let behind = |e: &crate::Element| {
+                    let is_diode = matches!(e.does, Does::Diode(_)) && e.ends[0].net(&v).map(|n| rails.of(n)) == Some(rails.of(o.sense));
+                    e.ends[1].net(&v).filter(|_| is_diode).and_then(|n| rails.volts(n)).filter(|w| *w > 1.0)
+                };
+                (self.elements.iter().find_map(behind).unwrap_or(3.3), Grade::Guess, "which is a guess")
             }
             (None, None) if guess => {
                 if !is_chip {

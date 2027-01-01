@@ -475,6 +475,17 @@ mod tests {
     }
 
     #[test]
+    fn a_bead_on_the_pads_of_something_else_is_one() {
+        let board = parse(&[
+            two("Capacitor_SMD:C_0603", "FB2", "BLM18PG181SN1D", "+5V", "/A"),
+            two("Resistor_SMD:R_0603", "FB3", "600R", "+5V", "/B"),
+            two("Capacitor_SMD:C_0603", "C2", "1u", "+5V", "GND"),
+        ]);
+        let roles = Roles::of(&board);
+        assert_eq!(roles.parts.iter().map(|p| p.kind).collect::<Vec<_>>(), [Kind::Ferrite, Kind::Ferrite, Kind::Capacitor]);
+    }
+
+    #[test]
     fn the_output_capacitor_of_a_boost_converter_is_in_the_loop() {
         let input = [
             two("Inductor_SMD:L_1210", "L1", "10u", "+3V3", "/SW"), c("C1", "10u", "+3V3"),

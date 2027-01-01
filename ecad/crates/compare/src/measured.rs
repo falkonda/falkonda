@@ -301,3 +301,25 @@ fn tables() -> String {
     }
     out
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_note_has_the_table_of_today() {
+        let note = include_str!("../../../docs/notes/measured-boards.md");
+        assert!(note.contains(&tables()), "run `ecad-compare --measured FOLDER --note docs/notes/measured-boards.md`");
+    }
+
+    #[test]
+    fn every_line_is_understood() {
+        for v in TABLE.values.iter().filter(|v| !v.how.starts_with("by ")) {
+            assert!(how(v.how).is_ok(), "{}", v.how);
+        }
+        let own = how("net VBAT volts 3.8 without R1,R2 most").unwrap();
+        assert!(own.is_most && own.net == Some("VBAT") && own.volts == Some(3.8) && own.without == ["R1", "R2"]);
+        assert_eq!(how("in VIN=5 out +3.3V=0.5").unwrap().gives, Some(("+3.3V", 0.5)));
+        assert!(how("volts").is_err() && how("loud").is_err());
+    }
+}

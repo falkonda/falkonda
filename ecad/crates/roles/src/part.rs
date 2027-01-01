@@ -192,6 +192,8 @@ pub(crate) fn kind_of(f: &Footprint, has_names: bool) -> Kind {
         return Kind::Protection;
     }
     let from_group = match group {
+        // Drawn on the pads of a resistor or a capacitor, as beads are as large.
+        _ if letters == "FB" && pins == 2 => Some(Kind::Ferrite),
         _ if group.starts_with("RESISTOR") => Some(Kind::Resistor),
         _ if group.starts_with("CAPACITOR") => Some(Kind::Capacitor),
         _ if group.starts_with("INDUCTOR") => Some(if letters == "FB" { Kind::Ferrite } else { Kind::Inductor }),

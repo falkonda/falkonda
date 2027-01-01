@@ -25,7 +25,7 @@ Everything the window does is also a command. `ecad help` lists all of them. The
 | `ecad block SCHEMATIC ready supply "12V to 5V 3A" --try` | power supplies worked out, side by side; without `--try` the best one is added |
 | `ecad earlier FILE` | what a board or schematic was before each save; `--back 1` goes back to the newest of them |
 | `ecad why BOARD [PLACE]` | why things are as they are |
-| `ecad simulate BOARD` | volts, amps and heat, how long capacitors last; `--lost NET` tells where a supply loses voltage |
+| `ecad simulate BOARD` | volts, amps and heat, what it takes asleep, how long capacitors last, and how far off such numbers usually are; `--lost NET` tells where a supply loses voltage |
 | `ecad simulate SCHEMATIC` | what a circuit does: at rest, over time, at each frequency, with other values or tolerances; `--board` the same once more with the copper of its board (with the version after 0.7.0) |
 | `ecad model SCHEMATIC U1 FILE` | gives a part the SPICE model of its maker; `--try` only shows which pins belong together (with the version after 0.7.0) |
 | `ecad impedance BOARD` | how quiet the supply of each chip is at each frequency, and which capacitor is missing |
@@ -36,7 +36,7 @@ Everything the window does is also a command. `ecad help` lists all of them. The
 | `ecad case BOARD CASE.step` | whether plugs, buttons and lamps meet their openings, what is in the way, and how warm it gets in the case |
 | `ecad case PRODUCT CASE.step` | all boards of a product in one case: what is in the way, which cable is too short, and how they warm each other |
 | `ecad ages BOARD` | what wears out first and when: relays, fans, batteries, lamps, memories, plugs; `--often K1=20/day`, `--on 8` hours a day |
-| `ecad battery BOARD` | how many days a battery lasts with the real program, what empties it and what would help; `--battery "LiPo 1200 mAh"`, `--program FILE`. Comes with the version after 0.7.0 |
+| `ecad battery BOARD` | how many days a battery lasts with the real program, what empties it and what would help; `--battery "LiPo 1200 mAh"`, `--program FILE`. Comes with the version after 0.8.0 |
 | `ecad conducted BOARD` | noise that switching supplies send back into the cable, and the smallest filter against it; `--draw` puts it into the schematic. Comes with the version after 0.7.0 |
 | `ecad shocks BOARD` | what sparks from hands and coils that are switched off break, and what protects it |
 | `ecad broken BOARD` | what happens when each part breaks, and whether your test finds it; `--table` for a spreadsheet |

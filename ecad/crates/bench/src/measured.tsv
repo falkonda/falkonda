@@ -75,8 +75,8 @@ asleep	feather2	by battery-life.md	70	75.5	uA	good	https://learn.adafruit.com/ad
 asleep	qtpyc3	by battery-life.md	500	485	uA	good	https://learn.adafruit.com/adafruit-qt-py-esp32-c3-wifi-dev-board/low-power-usage	light sleep, its program runs, `ecad battery`
 asleep	qtpyc3	by battery-life.md	290	360	uA	good	https://learn.adafruit.com/adafruit-qt-py-esp32-c3-wifi-dev-board/low-power-usage	deep sleep, its program runs, `ecad battery`
 asleep	mega328	by battery-life.md	6.54	6.1	uA	good	https://www.gammon.com.au/power	deep sleep with watchdog
-awake	c3	net VBAT volts 3.8	75	68.2	mA	good	https://wiki.seeedstudio.com/XIAO_ESP32C3_Getting_Started/	Wi-Fi in use
-awake	s3	net VBAT volts 3.8	100	76	mA	good	https://wiki.seeedstudio.com/xiao_esp32s3_getting_started/	Wi-Fi in use
+awake	c3	net VBAT volts 3.8	75	79.6	mA	good	https://wiki.seeedstudio.com/XIAO_ESP32C3_Getting_Started/	Wi-Fi in use
+awake	s3	net VBAT volts 3.8	100	93.6	mA	good	https://wiki.seeedstudio.com/xiao_esp32s3_getting_started/	Wi-Fi in use
 awake	wroomc	net V_BATT volts 3.7	140	111	mA	good	https://docs.sparkfun.com/SparkFun_Thing_Plus_ESP32_WROOM_C/hardware_overview/	Wi-Fi in use, average
 awake	wroomc	net V_BATT volts 3.7 most	300	564	mA	good	https://docs.sparkfun.com/SparkFun_Thing_Plus_ESP32_WROOM_C/hardware_overview/	Wi-Fi in use, the highest
 awake	thing32	volts 5	150	114	mA	rough	https://learn.sparkfun.com/tutorials/esp32-thing-hookup-guide	Wi-Fi in use

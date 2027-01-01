@@ -219,3 +219,16 @@ impl Bench<'_> {
         Ok(Some(Asleep { net, volts, is_battery, amps, takers }))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Nobody would notice a line here that the other table hides.
+    #[test]
+    fn no_chip_stands_in_both_tables() {
+        let names = include_str!("asleep.txt").lines().filter(|l| !l.starts_with('#')).filter_map(|l| l.split_whitespace().next());
+        let twice: Vec<&str> = names.filter(|n| row(n).is_some()).collect();
+        assert!(twice.is_empty(), "{twice:?}");
+    }
+}
