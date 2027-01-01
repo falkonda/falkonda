@@ -6,6 +6,7 @@ pub mod fit;
 pub mod flat;
 pub mod holes;
 pub mod nets;
+pub mod parts;
 pub mod pic;
 pub mod pieces;
 pub mod plane;

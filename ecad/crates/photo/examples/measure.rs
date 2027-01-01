@@ -242,6 +242,56 @@ fn score(w: &Whole, t: &Truth, pads: &[Pad], place: &dyn Fn((f64, f64)) -> (f64,
     out
 }
 
+/// How many of the real parts were found with all their pads, and how many of their pins have the right number.
+fn parts(board: &Board, edge: Rect, w: &Whole, shapes: &[ecad_photo::parts::Shape], scale: (f64, f64), tell: bool) {
+    let time = std::time::Instant::now();
+    let pieces = ecad_photo::pieces::find(w);
+    let first = time.elapsed();
+    let found = ecad_photo::parts::find(&pieces, shapes);
+    println!("  {} pads, {} vias, {} holes, {} tracks, {} areas ({first:.1?}); {} parts ({:.1?})", pieces.pads.len(), pieces.vias.len(), pieces.holes.len(), pieces.tracks.len(), pieces.areas.len(), found.len(), time.elapsed() - first);
+    let mut of: BTreeMap<usize, (usize, &str)> = BTreeMap::new();
+    for (n, p) in found.iter().enumerate() {
+        p.pads.iter().for_each(|(i, name)| _ = of.insert(*i, (n, name)));
+    }
+    let (mut all, mut whole, mut pins, mut right, mut same) = (0, 0, 0, 0, 0);
+    for f in &board.footprints {
+        let Some(shape) = ecad_photo::parts::Shape::of(&f.lib_id, f) else { continue };
+        let mut hits: BTreeMap<Option<usize>, Vec<(&str, &str)>> = BTreeMap::new();
+        for p in &shape.pads {
+            let at = ((p.at.0 - f64::from(edge.min.x) / 1e6) * scale.0, (p.at.1 - f64::from(edge.min.y) / 1e6) * scale.1);
+            if std::env::var("PADS").is_ok_and(|v| v == f.reference()) {
+                for q in pieces.pads.iter().filter(|q| (q.at.0 - at.0).hypot(q.at.1 - at.1) < 0.5) {
+                    println!("      {} real ({:.2}, {:.2}) {:.2} x {:.2} at {:.0}° hole {:.2?}: seen ({:.2}, {:.2}) {:.2} x {:.2} at {:.0}° {:?} hole {:.2?} {:?}", p.number, at.0, at.1, p.size.0, p.size.1, p.angle, p.hole, q.at.0, q.at.1, q.size.0, q.size.1, q.angle, q.form, q.hole, q.sides);
+                }
+            }
+            let near = (0..pieces.pads.len()).map(|n| (n, (pieces.pads[n].at.0 - at.0).hypot(pieces.pads[n].at.1 - at.1))).min_by(|a, b| a.1.total_cmp(&b.1));
+            let hit = near.filter(|n| n.1 < 0.4).and_then(|n| of.get(&n.0));
+            hits.entry(hit.map(|h| h.0)).or_default().push((&p.number, hit.map_or("", |h| h.1)));
+        }
+        all += 1;
+        pins += shape.pads.len();
+        let best = hits.iter().filter(|(k, _)| k.is_some()).max_by_key(|(_, v)| v.len());
+        let Some((Some(n), v)) = best else {
+            if tell { println!("    {} {} ({} pads): nothing", f.reference(), f.lib_id, shape.pads.len()) }
+            continue;
+        };
+        let is_whole = v.len() == shape.pads.len() && found[*n].pads.len() == v.len();
+        // Parts with two equal pads and numbers either way.
+        let good = v.iter().filter(|(a, b)| a == b).count();
+        let name = f.lib_id.rsplit(':').next().unwrap_or_default();
+        let named = std::iter::once(&found[*n].id).chain(&found[*n].alike).any(|i| i.rsplit(':').next() == Some(name));
+        whole += usize::from(is_whole);
+        right += if v.len() == 2 && found[*n].turns { 2 } else { good };
+        same += usize::from(named);
+        let even = v.len() == 2 && shape.pads[0].size == shape.pads[1].size;
+        if tell && (!is_whole || good < v.len() && !even) {
+            let p = &found[*n];
+            println!("    {} {} ({} pads): {} of {} in {} ({} pads, {:.0}°, gain {:.2}, print {:.2?}, turns {}), {good} numbers right", f.reference(), f.lib_id, shape.pads.len(), v.len(), shape.pads.len(), p.id, p.pads.len(), p.angle, p.gain, p.print, p.turns);
+        }
+    }
+    println!("  parts: {whole} of {all} with just their pads, {same} by name, {right} of {pins} pins numbered right");
+}
+
 fn main() {
     let all: Vec<String> = std::env::args().skip(1).collect();
     let has = |w: &str| all.iter().any(|a| a == w);
@@ -279,6 +329,7 @@ fn main() {
     if has("gold") {
         shot.metal = Metal::Gold;
     }
+    let shapes = if has("parts") { ecad_photo::parts::shapes() } else { Vec::new() };
     let turns: u64 = value("turns=").and_then(|v| v.parse().ok()).unwrap_or(1);
     let mut sum = Score::default();
     let shots = std::path::PathBuf::from(value("shots=").unwrap_or_else(|| "/tmp/shots".into()));
@@ -321,6 +372,9 @@ fn main() {
             }).collect();
             println!("  corners off by {} | {} mm", off[0], off[1]);
             let (sx, sy) = (w.w as f64 / wide, w.h as f64 / high);
+            if has("parts") {
+                parts(&board, edge, &w, &shapes, (sx / w.per_mm, sy / w.per_mm), has("tellparts"));
+            }
             let s = score(&w, &real, &pads, &|p| (p.0 * sx, p.1 * sy), tell);
             println!("  {wide:.1} x {high:.1} mm, {} ({:.1} s)", line(&s), time.elapsed().as_secs_f64());
             for (a, b) in [(&mut sum.links, s.links), (&mut sum.right, s.right), (&mut sum.wrong, s.wrong), (&mut sum.doubts, s.doubts), (&mut sum.pads, s.pads), (&mut sum.lost, s.lost)] {

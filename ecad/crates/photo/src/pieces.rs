@@ -336,7 +336,9 @@ pub fn find(w: &Whole) -> Pieces {
                 let (sin, cos) = (-p.angle.to_radians()).sin_cos();
                 let (u, v) = ((dx * cos + dy * sin).abs(), (-dx * sin + dy * cos).abs());
                 let small = p.size.0.min(p.size.1);
-                !is_gone[side][*n] && u < p.size.0 / 2.0 && v < p.size.1 / 2.0 && j.r * 2.0 > small * 0.28
+                let long = p.size.0.max(p.size.1) / small;
+                // A small hole in a long pad is a via in it.
+                !is_gone[side][*n] && (long < 2.3 || j.r * 2.0 > small * 0.5) && u < p.size.0 / 2.0 && v < p.size.1 / 2.0 && j.r * 2.0 > small * 0.28
                     && u.min(v) < small * 0.15 && (j.r * 2.0 > small * 0.45 || u.max(v) < small * 0.15)
             }).map(|(n, _)| n).next()
         }).collect();
