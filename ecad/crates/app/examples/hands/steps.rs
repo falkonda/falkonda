@@ -144,7 +144,6 @@ impl Dice {
     }
 }
 
-
 /// Commands that only leave the design, open another or need the net.
 fn leaves_out(c: Command) -> bool {
     use Command::*;
