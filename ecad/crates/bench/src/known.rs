@@ -9,6 +9,8 @@ pub struct Chip {
     pub kind: ChipKind,
     /// What it takes from its supply, in amperes: normally, and at most.
     pub amps: (f64, f64),
+    /// Which part of the power it sends on at most and does not turn into heat itself, such as into a loudspeaker.
+    pub leaves: f64,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -66,7 +68,8 @@ fn entries(text: &'static str) -> impl Iterator<Item = Vec<&'static str>> {
 
 static CHIPS: Table<Chip> = LazyLock::new(|| {
     let read = |words: Vec<&'static str>| {
-        let [name, kind, normal, most] = words[..] else { return None };
+        let (&[name, kind, normal, most], rest) = words.split_first_chunk::<4>()?;
+        let leaves = rest.first().map_or(Some(0.0), |w| w.parse().ok())?;
         let count = |rest: &str| rest.parse().ok();
         let kind = match kind {
             "program" => ChipKind::Program,
@@ -79,7 +82,7 @@ static CHIPS: Table<Chip> = LazyLock::new(|| {
             },
         };
         let milli = |text: &str| text.parse::<f64>().ok().map(|v| v / 1000.0);
-        Some((name, Chip { kind, amps: (milli(normal)?, milli(most)?) }))
+        Some((name, Chip { kind, amps: (milli(normal)?, milli(most)?), leaves }))
     };
     entries(include_str!("chips.txt")).filter_map(read).collect()
 });

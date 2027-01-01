@@ -118,7 +118,7 @@ impl<'a> View<'a> {
             };
             // About what one of them takes.
             let amps = f64::from(count) * 1e-3;
-            Some(known::Chip { kind, amps: (amps, 3.0 * amps) })
+            Some(known::Chip { kind, amps: (amps, 3.0 * amps), leaves: 0.0 })
         })
     }
 

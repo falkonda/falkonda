@@ -1,7 +1,7 @@
 //! Small boards with and without the mains.
 
 use ecad_board::{Board, Layer, NetId, PadKind};
-use ecad_geom::pt;
+use ecad_geom::{MM, format_mm, pt};
 use ecad_isolation::{Carries, Kind, Reasons, circuits, free_areas, gaps, keep, lacks, make_room};
 use ecad_roles::Roles;
 use std::fmt::Write;
@@ -189,6 +189,14 @@ fn pins_too_close_for_the_mains_get_room() {
     assert_eq!(texts(&b), [""; 0]);
     // Nothing is left to do.
     assert_eq!(make_room(&mut b, &known).unwrap(), []);
+    // The contact in the middle of the coil has a way out, as wide as its current asks for.
+    let f = &b.footprints[0];
+    let [from, to] = [pt(0, 0), pt(14 * MM, 0)].map(|p| f.transform.apply(p));
+    let track = format!("(segment (start {} {}) (end {} {}) (width 1.5) (layer \"F.Cu\") (net \"/LIVE\"))", format_mm(from.x), format_mm(from.y), format_mm(to.x), format_mm(to.y));
+    let text = b.doc.write(ecad_sexpr::Style::default());
+    let mut with = Board::parse(text.trim_end().strip_suffix(')').unwrap().to_owned() + &track + ")").unwrap();
+    with.beside = b.beside.clone();
+    assert_eq!(texts(&with), [""; 0]);
 }
 
 /// Less than the 3 mm that it takes through the air: no slot helps.

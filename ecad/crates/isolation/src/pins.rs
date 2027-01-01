@@ -10,6 +10,7 @@ use ecad_geom::{Angle, MM, Nm, Pt, Rect, Vec2, format_mm};
 use ecad_poly::Segment;
 use ecad_sexpr::{Doc, NodeId, Style};
 use ecad_shape::Shape;
+use std::collections::BTreeSet;
 
 /// Pads lose at most this much of their width.
 const TRIM: Nm = MM * 3 / 10;
@@ -161,8 +162,57 @@ impl Slot {
     }
 }
 
-/// The slots that a part needs, `None` if they do not fit or do not help.
+/// A track that leads from a pin that is shut in between two others to those of its own side, such as from the middle contact of a relay,
+/// which lies between the ends of its coil, to the other contacts.
+#[derive(Clone, Copy, Debug)]
+struct Lead {
+    pad: u32,
+    line: Segment,
+    width: Nm,
+}
+
+/// Tracks of contacts carry a lot, so the widest one that works is taken.
+const LEADS: [Nm; 4] = [MM * 5 / 2, MM * 3 / 2, MM, MM / 2];
+
+/// Where tracks have to get out of a part, as lines from pins. Without room for them, a board of any size has no way to these pins.
+fn leads(f: &Footprint, tight: &[([u32; 2], Nm, crate::Need)]) -> Vec<(u32, Segment)> {
+    let at = |i: u32| f.pads[i as usize].position.vec();
+    let others = |i: u32| tight.iter().filter(move |t| t.0.contains(&i)).map(move |t| if t.0[0] == i { t.0[1] } else { t.0[0] });
+    let all: BTreeSet<u32> = tight.iter().flat_map(|t| t.0).collect();
+    let mut out = Vec::new();
+    for &i in &all {
+        let across: BTreeSet<u32> = others(i).collect();
+        // Those that have to keep away from the same pins, or from none of this part.
+        let net = |k: u32| f.pads[k as usize].net;
+        let is_own = |k: &u32| *k != i && !across.contains(k) && net(*k) != NetId::NONE && net(*k) != net(i) && across.iter().all(|&a| net(a) != net(*k));
+        let own: Vec<Vec2> = (0..f.pads.len() as u32).filter(is_own).map(at).collect();
+        if across.len() < 2 || own.is_empty() {
+            continue;
+        }
+        let middle = own.iter().fold(Vec2 { x: 0.0, y: 0.0 }, |s, &p| s + p).scaled(1.0 / own.len() as f64);
+        // Straight out between the two that are the farthest from each other.
+        let pairs = across.iter().flat_map(|&a| across.iter().map(move |&b| [at(a), at(b)]));
+        let Some([a, b]) = pairs.max_by(|p, q| (p[1] - p[0]).length().total_cmp(&(q[1] - q[0]).length())) else { continue };
+        let way = Vec2 { x: a.y - b.y, y: b.x - a.x }.scaled(1.0 / (b - a).length().max(1.0));
+        let far = (middle - at(i)).dot(way);
+        let end = at(i) + way.scaled(far);
+        if (end - at(i)).cross(a - at(i)) * (end - at(i)).cross(b - at(i)) < 0.0 {
+            out.push((i, Segment { a: at(i).round(), b: end.round() }));
+        }
+    }
+    out
+}
+
+/// The slots that a part needs, `None` if they do not fit or do not help. They also leave a way for the tracks of pins that are shut in,
+/// if that can be.
 fn slots(board: &Board, f: &Footprint, circuits: &Circuits, gaps: &Gaps) -> Option<Vec<Slot>> {
+    let lines = leads(f, &tight(f, circuits));
+    let of = |width: Nm| lines.iter().map(|&(pad, line)| Lead { pad, line, width }).collect::<Vec<_>>();
+    let wide = LEADS.iter().filter(|_| !lines.is_empty()).find_map(|&w| slots_for(board, f, circuits, gaps, &of(w)));
+    wide.or_else(|| slots_for(board, f, circuits, gaps, &[]))
+}
+
+fn slots_for(board: &Board, f: &Footprint, circuits: &Circuits, gaps: &Gaps, leads: &[Lead]) -> Option<Vec<Slot>> {
     let mut tight = tight(f, circuits);
     tight.retain(|t| t.2.kind != Kind::Lines && t.1 < t.2.creepage);
     let has_room = |t: &([u32; 2], Nm, crate::Need)| t.1 >= t.2.clearance.max(SLOT + 2 * EDGE);
@@ -173,7 +223,7 @@ fn slots(board: &Board, f: &Footprint, circuits: &Circuits, gaps: &Gaps) -> Opti
     let node = |i: u32| f.pads[i as usize].number.clone();
     let mut slots: Vec<Slot> = Vec::new();
     for _ in 0..200 {
-        let left = short_ways(board, f, gaps, &slots)?;
+        let left = short_ways(board, f, gaps, &slots, leads)?;
         let Some((ends, path)) = left.first() else { return Some(slots) };
         let find = |n: &NodeId| tight.iter().find(|t| t.0.iter().all(|&i| ends.contains(&node(i))) && *n == f.node);
         let &([i, j], ..) = find(&f.node)?;
@@ -254,14 +304,16 @@ fn crosses([a, b]: [Vec2; 2], [c, d]: [Vec2; 2]) -> bool {
 
 /// The ways along the surface that are too short between pins of a part, the shortest first: the numbers of
 /// the pads and the points of the way. `None` if it cannot be told.
-fn short_ways(board: &Board, f: &Footprint, gaps: &Gaps, slots: &[Slot]) -> Option<Vec<([String; 2], Vec<Pt>)>> {
-    let tried = on_its_own(board, f, slots)?;
+fn short_ways(board: &Board, f: &Footprint, gaps: &Gaps, slots: &[Slot], leads: &[Lead]) -> Option<Vec<([String; 2], Vec<Pt>)>> {
+    let tried = on_its_own(board, f, slots, leads)?;
     let checked = ecad_drc::check(gaps.alone(board, tried.clone()), true);
     if checked.rule_error.is_some() {
         return None;
     }
     let of = tried.footprints.first()?;
-    let number = |n: NodeId| of.pads.iter().find(|p| p.node == n).map(|p| p.number.clone());
+    // A track counts as the pin that it comes from.
+    let lead = |n: NodeId| tried.tracks.iter().position(|t| t.node == n).map(|i| f.pads[leads[i].pad as usize].number.clone());
+    let number = |n: NodeId| of.pads.iter().find(|p| p.node == n).map(|p| p.number.clone()).or_else(|| lead(n));
     let mut found: Vec<(Nm, [String; 2], Vec<Pt>)> = Vec::new();
     for f in checked.findings.into_iter().filter(|f| f.kind == ecad_drc::Kind::Creepage) {
         let [a, b, ..] = &f.items[..] else { continue };
@@ -281,11 +333,11 @@ pub(crate) fn has_slot(f: &Footprint) -> bool {
 
 /// Whether the ways along the surface between the pins of a part are long enough.
 pub(crate) fn is_far_around(board: &Board, f: &Footprint, gaps: &Gaps) -> bool {
-    has_slot(f) && short_ways(board, f, gaps, &[]).is_some_and(|w| w.is_empty())
+    has_slot(f) && short_ways(board, f, gaps, &[], &[]).is_some_and(|w| w.is_empty())
 }
 
 /// A board with only this part on it, far from the edge.
-fn on_its_own(board: &Board, f: &Footprint, slots: &[Slot]) -> Option<Board> {
+fn on_its_own(board: &Board, f: &Footprint, slots: &[Slot], leads: &[Lead]) -> Option<Board> {
     let old = &board.doc;
     let mut doc = Doc::parse("(kicad_pcb)").ok()?;
     let root = doc.root();
@@ -301,6 +353,13 @@ fn on_its_own(board: &Board, f: &Footprint, slots: &[Slot]) -> Option<Board> {
         doc.append(part, pad);
     }
     doc.append(root, part);
+    for l in leads {
+        let net = board.nets[f.pads[l.pad as usize].net.0 as usize].replace('\\', "\\\\").replace('"', "\\\"");
+        let at = |p: Pt| format!("{} {}", format_mm(p.x), format_mm(p.y));
+        let text = format!("(segment (start {}) (end {}) (width {}) (layer \"F.Cu\") (net \"{net}\"))", at(l.line.a), at(l.line.b), format_mm(l.width));
+        let track = doc.new_from_text(&text).ok()?;
+        doc.append(root, track);
+    }
     let room = Rect::of(f.pads.iter().map(|p| p.position)).grown(40 * MM);
     let edge = format!(
         "(gr_rect (start {} {}) (end {} {}) (stroke (width 0.1) (type solid)) (fill no) (layer \"Edge.Cuts\"))",

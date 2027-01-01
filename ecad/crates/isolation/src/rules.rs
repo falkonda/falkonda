@@ -193,9 +193,15 @@ impl Gaps {
         }
         for c in self.closer.iter().filter(|_| !is_check) {
             let (g, r) = (&self.gaps[c.gap], &c.reference);
+            // Where slots make the way along the surface long enough, tracks to its pins may pass the others as near as the pins themselves
+            // are. Else the middle pin of a relay is shut in between those of its coil.
+            // Areas of copper keep to the longer way, as filling them looks at the straight one only.
+            let (a, b) = (format!("A.memberOfFootprint('{r}')"), format!("B.memberOfFootprint('{r}')"));
+            let is_open = c.around >= g.need.creepage && c.own >= g.need.clearance;
+            let which = if is_open { format!("({a} || {b}) && A.Type != 'Zone' && B.Type != 'Zone'") } else { format!("{a} && {b}") };
             let _ = write!(
                 out,
-                "# The pads of {r} itself are no further apart\n(rule \"{} at {r}\"\n  (condition \"({}) && A.memberOfFootprint('{r}') && B.memberOfFootprint('{r}')\")\n  (constraint clearance (min {own}mm))\n  (constraint creepage (min {around}mm)))\n",
+                "# The pads of {r} itself are no further apart\n(rule \"{} at {r}\"\n  (condition \"({}) && {which}\")\n  (constraint clearance (min {own}mm))\n  (constraint creepage (min {around}mm)))\n",
                 g.name,
                 g.condition,
                 own = mm(c.own),

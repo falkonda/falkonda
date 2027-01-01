@@ -217,6 +217,8 @@ pub struct Bench<'a> {
     pub joined: Vec<u32>,
     /// Parts whose heat is told, with their watts normally and at most.
     pub heat: Vec<(u32, f64, f64)>,
+    /// Chips that send power on, and which part of it, see [`known::Chip::leaves`].
+    leaves: Vec<(u32, f64)>,
     sets: Vec<spread::Set>,
     gated: Vec<drive::Gated>,
     rails: Rails,
@@ -334,6 +336,7 @@ impl<'a> Bench<'a> {
         }
         // Last, as what hangs on them is no supply that somebody has to bring.
         b.sinks();
+        let leaves = (0..b.parts.len() as u32).filter_map(|p| Some((p, b.view.known(p)?.leaves))).filter(|l| l.1 > 0.0).collect();
         let Builder { elements, parts, off, heat, sets, gated, .. } = b;
         Bench {
             board,
@@ -352,6 +355,7 @@ impl<'a> Bench<'a> {
             switched,
             joined: Vec::new(),
             heat,
+            leaves,
             sets,
             gated,
             kinds,

@@ -41,6 +41,8 @@ pub struct Apart {
     side_of: Vec<Option<usize>>,
     /// Which sides have to be far from each other.
     pairs: Vec<[usize; 2]>,
+    /// For each net how far it has to be from most others, and 0 for those who are the most.
+    alone: Vec<Nm>,
 }
 
 impl Apart {
@@ -97,8 +99,19 @@ impl Apart {
         };
         let pins: Vec<Vec<Vec<Pins>>> = board.footprints.iter().zip(parts).map(of_part).collect();
         let all = (0..).zip(&pins).filter(|(_, p)| p.iter().any(|p| !p.is_empty())).map(|p| p.0).collect();
+        let of_net: Vec<Option<usize>> = (0..board.nets.len()).map(|n| number.get(&classes(rules, NetId(n as u32))).copied()).collect();
         let (side_of, pairs) = sides(&needs);
-        Some(Apart { needs, pins, all, side_of, pairs })
+        let alone = alone(&of_net, &needs);
+        Some(Apart { needs, pins, all, side_of, pairs, alone })
+    }
+
+    /// How much more a millimetre of a net counts because nothing else may be beside it, in percent. Without it, a relay lay at
+    /// one end of the board and the terminal of its contact at the other, and everything between them had no way across.
+    pub fn extra(&self, net: u32) -> u32 {
+        /// For a gap of a millimetre.
+        const PRICE: f64 = 80.0;
+        let gap = self.alone.get(net as usize).map_or(0.0, |&g| f64::from(g) / f64::from(MM));
+        (PRICE * gap).min(400.0) as u32
     }
 
     /// What it costs that the sides are mixed, in millimetres of track. A track keeps its gap on all of its
@@ -185,6 +198,21 @@ fn sides(needs: &[Vec<Nm>]) -> (Vec<Option<usize>>, Vec<[usize; 2]>) {
     pairs.dedup();
     pairs.retain(|p| p[0] != p[1]);
     (side_of, pairs)
+}
+
+/// For each net how far it has to be from more than half of all nets.
+fn alone(of_net: &[Option<usize>], needs: &[Vec<Nm>]) -> Vec<Nm> {
+    let mut count = vec![0; needs.len()];
+    of_net.iter().flatten().for_each(|&g| count[g] += 1);
+    let all: usize = count.iter().sum();
+    let gap = |own: &Vec<Nm>| {
+        let mut gaps: Vec<(Nm, usize)> = own.iter().copied().zip(count.iter().copied()).collect();
+        gaps.sort_unstable();
+        let mut left = all / 2;
+        gaps.into_iter().find(|g| { let is_it = g.1 > left; left = left.saturating_sub(g.1); is_it }).map_or(0, |g| g.0)
+    };
+    let gaps: Vec<Nm> = needs.iter().map(gap).collect();
+    of_net.iter().map(|g| g.map_or(0, |g| gaps[g])).collect()
 }
 
 fn classes<'a>(rules: &'a Rules, net: NetId) -> Vec<&'a str> {

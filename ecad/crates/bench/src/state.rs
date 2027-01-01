@@ -254,6 +254,9 @@ impl Bench<'_> {
             }
             state.amps.push(amps);
         }
+        if work == Work::Most {
+            self.leaves.iter().for_each(|&(part, share)| state.watts[part as usize] *= 1.0 - share);
+        }
         for &(part, normal, most) in &self.heat {
             state.watts[part as usize] = if work == Work::Most { most } else { normal };
         }

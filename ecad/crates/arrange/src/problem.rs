@@ -866,7 +866,7 @@ impl Problem {
             pitch: class(n).get(Size::TrackWidth).unwrap_or(200_000).max(setup.track_width)
                 + class(n).get(Size::Clearance).unwrap_or(200_000).max(setup.clearance),
             plane: is_plane[n],
-            extra: extra(buses[n]),
+            extra: extra(buses[n]) + apart.as_ref().map_or(0, |a| a.extra(n as u32)),
         });
         let layout = Layout {
             outline: area.rings().cloned().collect(),

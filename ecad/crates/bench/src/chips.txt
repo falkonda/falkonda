@@ -1,5 +1,6 @@
 # What chips take from their supply, in milliamperes: normally, and at most. Typical figures of data
 # sheets for the whole family, rounded. The start of the name decides, the longest one wins.
+# Sound amplifiers have a fifth word: which part of the most leaves for the loudspeaker and is no heat in the chip.
 # program: does what its firmware says. chip: anything else. ampN: N operational amplifiers.
 # protector: watches a battery and drives its transistors. compN: N comparators with open collectors.
 ESP32 program 80 500
@@ -210,11 +211,11 @@ SGTL5000 chip 12 30
 CS42 chip 20 60
 CS43 chip 15 40
 AK4 chip 20 60
-MAX983 chip 4 600
-PAM8 chip 5 1500
-TPA chip 8 800
-LM386 chip 5 200
-LM4871 chip 7 700
+MAX983 chip 4 600 0.85
+PAM8 chip 5 1500 0.85
+TPA chip 8 800 0.6
+LM386 chip 5 200 0.5
+LM4871 chip 7 700 0.5
 HX711 chip 1.5 2
 MCP2515 chip 5 10
 MCP2551 chip 10 75
