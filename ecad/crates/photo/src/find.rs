@@ -111,6 +111,18 @@ pub fn hull(mut p: Vec<Spot>) -> Vec<Spot> {
     out
 }
 
+/// The area of the smallest box around a hull.
+pub fn box_area(hull: &[Spot]) -> f64 {
+    let (sin, cos) = lean(hull).sin_cos();
+    let (mut a, mut b) = ((f64::INFINITY, f64::NEG_INFINITY), (f64::INFINITY, f64::NEG_INFINITY));
+    for p in hull {
+        let (x, y) = (p.0 * cos + p.1 * sin, p.1 * cos - p.0 * sin);
+        a = (a.0.min(x), a.1.max(x));
+        b = (b.0.min(y), b.1.max(y));
+    }
+    (a.1 - a.0).max(0.0) * (b.1 - b.0).max(0.0)
+}
+
 /// The way of the box with the least area around a hull, in radians.
 fn lean(hull: &[Spot]) -> f64 {
     let mut best = (f64::INFINITY, 0.0);

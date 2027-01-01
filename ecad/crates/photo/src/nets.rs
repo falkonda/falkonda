@@ -154,8 +154,40 @@ pub fn join(layers: &[&Gray], joints: &[Joint], ends: &[(usize, f64, f64)]) -> N
         let r = find(&mut root, i as u32);
         root[i] = r;
     });
+    lonely(&mut root, &doubts, layers, ends);
     doubts.sort_by(|a, b| (a.level - 0.5).abs().total_cmp(&(b.level - 0.5).abs()));
     Nets { w, h, root, doubts }
+}
+
+/// A pad with a track that leads nowhere goes on somewhere: it gets the likeliest of its questions.
+fn lonely(root: &mut [u32], doubts: &[Doubt], layers: &[&Gray], ends: &[(usize, f64, f64)]) {
+    let (w, h) = (layers[0].w, layers[0].h);
+    let mut pads: std::collections::HashMap<u32, usize> = std::collections::HashMap::new();
+    for (l, x, y) in ends.iter().filter(|(_, x, y)| *x >= 0.0 && *y >= 0.0 && (*x as usize) < w && (*y as usize) < h) {
+        *pads.entry(root[l * w * h + *y as usize * w + *x as usize]).or_default() += 1;
+    }
+    // Which net each one has become a part of.
+    let mut up: std::collections::HashMap<u32, u32> = std::collections::HashMap::new();
+    fn top(up: &std::collections::HashMap<u32, u32>, mut i: u32) -> u32 {
+        while let Some(n) = up.get(&i) {
+            i = *n;
+        }
+        i
+    }
+    let mut below: Vec<&Doubt> = doubts.iter().filter(|d| d.level <= f64::from(LINE)).collect();
+    below.sort_by(|a, b| b.level.total_cmp(&a.level));
+    for d in below {
+        let [a, b] = d.between.map(|p| top(&up, root[p as usize]));
+        let count = |n: u32| pads.get(&n).copied().unwrap_or(0);
+        if a != b && (count(a) == 1 || count(b) == 1) {
+            let (from, to) = if count(a) < count(b) { (a, b) } else { (b, a) };
+            up.insert(from, to);
+            *pads.entry(to).or_default() += count(from);
+        }
+    }
+    if !up.is_empty() {
+        root.par_iter_mut().for_each(|r| *r = top(&up, *r));
+    }
 }
 
 impl Nets {

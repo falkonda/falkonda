@@ -166,7 +166,16 @@ pub fn see(pic: &Pic, board: &Mask, per_mm: f64) -> Seen {
         v: (0..w * h).into_par_iter().map(|i| board.v[i] && !lacquer.v[i] && f(soft.v[i] - level.v[i], tint.v[i])).collect(),
     };
     let pale = other(&|over, tint| if is_colored { over > 0.1 || tint < 0.3 && over > -0.35 } else { over > 0.3 });
-    let dark = other(&|over, _| over < -0.35);
+    let mut dark = other(&|over, _| over < -0.35);
+    // Without colour and not bright either: dull metal if it is large, a hole if it is small.
+    let pale = {
+        let dim = other(&|over, tint| is_colored && tint < 0.3 && over < 0.02);
+        let spots = dim.spots(true);
+        let is_hole: Vec<bool> = spots.all.iter().map(|s| (s.wide().max(s.high()) as f64) < per_mm * 0.75 && s.size as f64 > (per_mm * 0.08).powi(2)).collect();
+        let hole = |i: usize| spots.of[i] != 0 && is_hole[spots.of[i] as usize - 1];
+        dark.v.par_iter_mut().enumerate().for_each(|(i, d)| *d |= hole(i));
+        Mask { w, h, v: (0..w * h).into_par_iter().map(|i| pale.v[i] && !hole(i)).collect() }
+    };
     let over = Gray { w, h, v: soft.v.par_iter().zip(&level.v).map(|(a, b)| a - b).collect() };
     let metal = metal(&pale, &over, &red, &blue, per_mm);
 
@@ -235,7 +244,7 @@ pub fn see(pic: &Pic, board: &Mask, per_mm: f64) -> Seen {
     let print = pale.with(&metal, |a, b| a && !b);
     // What can't be seen is as the nearest thing that can.
     let near = nearest(&own);
-    let copper = Gray {
+    let mut copper = Gray {
         w,
         h,
         v: (0..w * h)
@@ -247,8 +256,153 @@ pub fn see(pic: &Pic, board: &Mask, per_mm: f64) -> Seen {
             })
             .collect(),
     };
+    guess(&mut copper, &own, &metal, board, per_mm);
+    let pieces = Mask { w, h, v: (0..w * h).into_par_iter().map(|i| copper.v[i] > 0.5).collect() }.spots(false).of;
+    bridge(&mut copper, &pieces, &own, &metal, &print, &dark, per_mm);
     Seen { per_mm, metal, print, dark, copper, contrast: 1.0 / noise, is_dark, level }
 }
+
+/// Below print, edges go on the shortest way: each hidden point again and again becomes what most points around it
+/// are. Done with more and with less liking for copper, it also says how sure that is.
+fn guess(copper: &mut Gray, own: &Mask, metal: &Mask, board: &Mask, per_mm: f64) {
+    let (w, h) = (copper.w, copper.h);
+    let r = (per_mm * 0.1).max(2.0);
+    let edge = r.ceil() as isize;
+    let around: Vec<(isize, isize)> = (-edge..=edge).flat_map(|y| (-edge..=edge).map(move |x| (x, y))).filter(|(x, y)| ((x * x + y * y) as f64) <= r * r).collect();
+    let hidden: Vec<usize> = (0..w * h)
+        .into_par_iter()
+        .filter(|i| {
+            let (x, y) = ((i % w) as isize, (i / w) as isize);
+            board.v[*i] && !own.v[*i] && !metal.v[*i] && x >= edge && y >= edge && x + edge < w as isize && y + edge < h as isize
+        })
+        .collect();
+    let first: Vec<u8> = copper.v.par_iter().map(|v| u8::from(*v > 0.5)).collect();
+    let steps: Vec<isize> = around.iter().map(|(x, y)| y * w as isize + x).collect();
+    const LIKING: [f32; 5] = [0.38, 0.44, 0.5, 0.56, 0.62];
+    let all: Vec<Vec<u8>> = LIKING
+        .par_iter()
+        .map(|like| {
+            let mut now = first.clone();
+            let least = (around.len() as f32 * like).ceil() as u32;
+            for _ in 0..30 {
+                let next: Vec<u8> = hidden.par_iter().map(|i| u8::from(steps.iter().map(|s| u32::from(now[(*i as isize + s) as usize])).sum::<u32>() >= least)).collect();
+                let moved = hidden.iter().zip(&next).filter(|(i, n)| std::mem::replace(&mut now[**i], **n) != **n).count();
+                if moved < 20 {
+                    break;
+                }
+            }
+            hidden.iter().map(|i| now[*i]).collect()
+        })
+        .collect();
+    for (n, i) in hidden.iter().enumerate() {
+        let yes: u8 = all.iter().map(|a| a[n]).sum();
+        copper.v[*i] = [0.1, 0.38, 0.46, 0.56, 0.66, 0.9][usize::from(yes)];
+    }
+}
+
+/// Copper that goes below a stroke of print comes out on its other side.
+fn bridge(copper: &mut Gray, pieces: &[u32], own: &Mask, metal: &Mask, print: &Mask, dark: &Mask, per_mm: f64) {
+    let (w, h) = (copper.w, copper.h);
+    let far = (per_mm * 0.45) as i32;
+    let found: Vec<(usize, f32)> = (0..w * h)
+        .into_par_iter()
+        .filter(|i| !own.v[*i] && !metal.v[*i] && copper.v[*i] < 0.7 && (print.v[*i] || copper.v[*i] > 0.0))
+        .filter_map(|i| {
+            let (x, y) = ((i % w) as f64 + 0.5, (i / w) as f64 + 0.5);
+            // How far the first visible point is that way, and whether it is copper.
+            let look = |a: f64| {
+                let (sin, cos) = a.sin_cos();
+                let mut was_print = false;
+                for k in 1..=far {
+                    let (px, py) = ((x + cos * f64::from(k)).floor() as isize, (y + sin * f64::from(k)).floor() as isize);
+                    if px < 0 || py < 0 || px as usize >= w || py as usize >= h {
+                        return None;
+                    }
+                    let j = py as usize * w + px as usize;
+                    was_print |= print.v[j];
+                    if own.v[j] || metal.v[j] {
+                        return Some((k, copper.v[j] > 0.6, was_print));
+                    }
+                }
+                None
+            };
+            // The same strip comes out again: it goes on, and is as wide to the left and the right as before.
+            let value = |x: f64, y: f64| copper.at(x.floor() as isize, y.floor() as isize);
+            let goes_on = |k: i32, a: f64| {
+                let (sin, cos) = a.sin_cos();
+                (1..=3).all(|n| {
+                    let k = f64::from(k) + per_mm * 0.07 * f64::from(n);
+                    value(x + cos * k, y + sin * k) > 0.55
+                })
+            };
+            let wide = |k: i32, a: f64| {
+                let (sin, cos) = a.sin_cos();
+                let k = f64::from(k) + per_mm * 0.12;
+                let (px, py) = (x + cos * k, y + sin * k);
+                let is_pad = metal.is(px.floor() as isize, py.floor() as isize);
+                let most = per_mm * 4.0;
+                (is_pad, [-1.0, 1.0].map(|side| (1..most as i32).map(f64::from).find(|n| value(px - sin * side * n, py + cos * side * n) < 0.4).unwrap_or(most)))
+            };
+            // From 0 to 1, a half at the limit.
+            let same = |one: (bool, [f64; 2]), two: (bool, [f64; 2])| {
+                if one.1.iter().chain(&two.1).any(|v| *v > per_mm * 0.6) {
+                    return 0.0;
+                }
+                let off = |a: f64, b: f64| (a - b).abs() / (per_mm * 0.07 + a.min(b) * 0.2);
+                let narrow = |w: [f64; 2]| w[0] + w[1] < per_mm * 0.6;
+                // What is left of the one is right of the other, as they look in opposite ways.
+                let off = if one.0 && narrow(two.1) || two.0 && narrow(one.1) { 0.3 } else { off(one.1[0], two.1[1]).max(off(one.1[1], two.1[0])) };
+                1.0 / (1.0 + off * off)
+            };
+            // A narrow strip that comes straight here and that nothing else leaves must go on below the print.
+            let ends_here = |k: i32, a: f64| {
+                let (sin, cos) = a.sin_cos();
+                let (cx, cy) = (x + cos * f64::from(k), y + sin * f64::from(k));
+                const N: usize = 48;
+                let r = per_mm * 0.33;
+                let piece = |x: f64, y: f64| if x < 0.0 || y < 0.0 || x as usize >= w || y as usize >= h { 0 } else { pieces[y as usize * w + x as usize] };
+                let this = piece(cx, cy);
+                let on: Vec<bool> = (0..N).map(|n| {
+                    let (sin, cos) = (a + n as f64 * std::f64::consts::TAU / N as f64).sin_cos();
+                    let (px, py) = (cx + r * cos, cy + r * sin);
+                    this != 0 && piece(px, py) == this
+                }).collect();
+                let starts = (0..N).filter(|n| on[*n] && !on[(n + N - 1) % N]).count();
+                // The rim of a hole is no strip.
+                if (1..(per_mm * 0.45) as i32).any(|n| dark.is((cx + cos * f64::from(n)).floor() as isize, (cy + sin * f64::from(n)).floor() as isize)) {
+                    return false;
+                }
+                // The one strip is where the line points to.
+                starts == 1 && on.iter().filter(|v| **v).count() < N / 3 && (0..N / 9).any(|n| on[n] || on[(N - n) % N])
+            };
+            (0..12).filter_map(|n| {
+                let a = f64::from(n) * std::f64::consts::PI / 12.0;
+                let b = a + std::f64::consts::PI;
+                let (one, two) = (look(a)?, look(b)?);
+                let is_way = one.1 && two.1 && (one.2 || two.2) && one.0 + two.0 <= far;
+                let piece = |k: i32, a: f64| {
+                    let (px, py) = (x + a.cos() * f64::from(k), y + a.sin() * f64::from(k));
+                    pieces[(py.floor() as usize).min(h - 1) * w + (px.floor() as usize).min(w - 1)]
+                };
+                (is_way && piece(one.0, a) != piece(two.0, b)).then(|| {
+                    let same = same(wide(one.0, a), wide(two.0, b));
+                    let same = match (goes_on(one.0, a) && goes_on(two.0, b), ends_here(one.0, a), ends_here(two.0, b)) {
+                        (true, true, true) => 0.7 + 0.3 * same,
+                        (true, false, false) | (false, ..) => same * 0.4,
+                        _ => 0.6 + 0.3 * same,
+                    };
+                    MAYBE_BELOW + (BELOW_PRINT - MAYBE_BELOW) * same as f32
+                })
+            }).max_by(f32::total_cmp).map(|v| (i, v))
+        })
+        .collect();
+    found.into_iter().for_each(|(i, v)| copper.v[i] = copper.v[i].max(v));
+}
+
+/// How sure copper is that is only thought to go on below print.
+const BELOW_PRINT: f32 = 0.64;
+/// And where it may just as well be two pieces.
+const MAYBE_BELOW: f32 = 0.36;
 
 /// The nearest point of a mask for each point.
 fn nearest(m: &Mask) -> Vec<Option<u32>> {
@@ -342,6 +496,28 @@ fn metal(pale: &Mask, over: &Gray, red: &Gray, blue: &Gray, per_mm: f64) -> Mask
             o.blue += f64::from(blue.v[i]);
         }
     }
+    // How much of the shape without dents around it each spot fills, and how much that fills of its box. Letters fill
+    // little, and no pad is a triangle.
+    let full: Vec<(f64, f64)> = {
+        let mut edge: Vec<Vec<(f64, f64)>> = vec![Vec::new(); parts.all.len() + 1];
+        for y in 0..h {
+            let row = &parts.of[y * w..(y + 1) * w];
+            for x in 0..w {
+                let n = row[x];
+                if n != 0 && (x == 0 || row[x - 1] != n) {
+                    edge[n as usize].extend([(x as f64, y as f64), (x as f64, y as f64 + 1.0)]);
+                }
+                if n != 0 && (x + 1 == w || row[x + 1] != n) {
+                    edge[n as usize].extend([(x as f64 + 1.0, y as f64), (x as f64 + 1.0, y as f64 + 1.0)]);
+                }
+            }
+        }
+        edge.into_par_iter().enumerate().map(|(n, e)| if n == 0 { (1.0, 1.0) } else {
+            let hull = crate::find::hull(e);
+            let area = (0..hull.len()).map(|i| (hull[i], hull[(i + 1) % hull.len()])).map(|(a, b)| a.0 * b.1 - b.0 * a.1).sum::<f64>().abs() / 2.0;
+            (parts.all[n - 1].size as f64 / area.max(1.0), area / crate::find::box_area(&hull).max(1.0))
+        }).collect()
+    };
     let sizes: Vec<(f64, f64)> = parts.all.iter().map(|s| (s.wide() as f64, s.high() as f64)).collect();
     // Pads this thin stand in rows, letters don't.
     let in_row = |n: usize| {
@@ -349,7 +525,7 @@ fn metal(pale: &Mask, over: &Gray, red: &Gray, blue: &Gray, per_mm: f64) -> Mask
         let like = |k: &usize| *k != n && (parts.all[*k].middle.0 - s.middle.0).hypot(parts.all[*k].middle.1 - s.middle.1) < per_mm * 1.1 && (sizes[*k].0 / a.0 - 1.0).abs() < 0.15 && (sizes[*k].1 / a.1 - 1.0).abs() < 0.15;
         (0..sizes.len()).filter(like).count() > 1
     };
-    let is_metal: Vec<bool> = of
+    let mut is_metal: Vec<bool> = of
         .iter()
         .enumerate()
         .map(|(n, o)| {
@@ -358,10 +534,14 @@ fn metal(pale: &Mask, over: &Gray, red: &Gray, blue: &Gray, per_mm: f64) -> Mask
             }
             let s = &parts.all[n - 1];
             let deep = f64::from(o.deep) / per_mm;
-            if deep < 0.07 || deep < 0.125 && !in_row(n - 1) {
+            if deep < 0.07 || deep < 0.125 && !in_row(n - 1) || deep < 0.2 && full[n].0 < 0.62 || deep < 0.6 && full[n].1 < 0.68 {
                 return false;
             }
             let mean = o.over / o.count;
+            // Small and no brighter than the lacquer: a hole.
+            if deep < 0.3 && mean < 0.02 {
+                return false;
+            }
             let wavy = (o.over2 / o.count - mean * mean).max(0.0).sqrt();
             // How many squares as wide as the stroke would cover it.
             let long = s.size as f64 / per_mm / per_mm / (4.0 * deep * deep);
@@ -377,6 +557,20 @@ fn metal(pale: &Mask, over: &Gray, red: &Gray, blue: &Gray, per_mm: f64) -> Mask
             print < 0.5
         })
         .collect();
+    // Beside letters stands another letter.
+    for _ in 0..3 {
+        let deep = |n: usize| f64::from(of[n + 1].deep) / per_mm;
+        let is_letter: Vec<bool> = (0..sizes.len()).map(|n| is_metal[n + 1] && (0.05..0.17).contains(&deep(n)) && !in_row(n) && {
+            let (s, high) = (&parts.all[n], sizes[n].0.max(sizes[n].1));
+            (0..sizes.len()).any(|k| {
+                let t = &parts.all[k];
+                let gap = |a: (usize, usize), b: (usize, usize)| (a.0.max(b.0) as f64 - a.1.min(b.1) as f64).max(0.0);
+                k != n && !is_metal[k + 1] && of[k + 1].count > 20.0 && gap(s.x, t.x).hypot(gap(s.y, t.y)) < high * 0.6
+                    && (0.6..1.6).contains(&(sizes[k].0.max(sizes[k].1) / high)) && (deep(k) / deep(n) - 1.0).abs() < 0.3
+            })
+        }).collect();
+        is_letter.iter().enumerate().filter(|(_, l)| **l).for_each(|(n, _)| is_metal[n + 1] = false);
+    }
     let out = Mask { w, h, v: (0..w * h).into_par_iter().map(|i| is_metal[parts.of[i] as usize] && (pale.v[i])).collect() };
     out.cleaned(((per_mm * 0.15).powi(2) as usize).max(4))
 }

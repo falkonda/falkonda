@@ -49,6 +49,53 @@ fn truth(board: &Board) -> (Vec<Pad>, Rect) {
     (all.into_values().collect(), edge)
 }
 
+/// The shortest way through copper between two pads, told by the holes it takes and its narrowest places.
+fn way(w: &Whole, a: (f64, f64), b: (f64, f64), pa: &Pad, pb: &Pad) -> String {
+    let layers = w.copper();
+    let (wide, size) = (w.w, w.w * w.h);
+    let side = |p: &Pad| usize::from(!p.sides[0]);
+    let start = side(pa) * size + a.1 as usize * wide + a.0 as usize;
+    let end = side(pb) * size + b.1 as usize * wide + b.0 as usize;
+    let mut hop: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+    for j in &w.joints {
+        let around: Vec<usize> = (0..2).flat_map(|l| (0..24).map(move |k| {
+            let (sin, cos) = (f64::from(k) * 0.2618).sin_cos();
+            l * size + (j.y + (j.r + 1.5) * sin) as usize * wide + (j.x + (j.r + 1.5) * cos) as usize
+        })).filter(|i| *i < layers.len() * size).collect();
+        around.iter().for_each(|i| hop.entry(*i).or_default().extend(&around));
+    }
+    let depth: Vec<_> = layers.iter().map(|g| ecad_photo::pic::Mask { w: g.w, h: g.h, v: g.v.iter().map(|v| *v > 0.5).collect() }.depth()).collect();
+    let mut from = vec![u32::MAX; size * layers.len()];
+    let mut next = std::collections::VecDeque::from([start]);
+    from[start] = start as u32;
+    while let Some(i) = next.pop_front() {
+        if i == end { break; }
+        let p = i % size;
+        let near = [(p % wide > 0).then(|| i - 1), (p % wide + 1 < wide).then(|| i + 1), (p >= wide).then(|| i - wide), (p + wide < size).then(|| i + wide)];
+        for n in near.into_iter().flatten().chain(hop.get(&i).into_iter().flatten().copied()) {
+            if from[n] == u32::MAX && layers[n / size].v[n % size] > 0.5 {
+                from[n] = i as u32;
+                next.push_back(n);
+            }
+        }
+    }
+    if from[end] == u32::MAX { return "no way".into(); }
+    let mut path = vec![end];
+    while let Some(l) = path.last().copied().filter(|l| *l != start) { path.push(from[l] as usize); }
+    let mm = |i: usize| format!("{}({:.1}, {:.1})", ["front ", "back "][i / size], (i % size % wide) as f64 / w.per_mm, (i % size / wide) as f64 / w.per_mm);
+    let vias: Vec<String> = path.windows(2).filter(|p| p[0] / size != p[1] / size).map(|p| mm(p[0])).collect();
+    let mut thin: Vec<(f32, usize)> = path.iter().map(|i| (depth[i / size].v[i % size], *i)).filter(|d| d.0 < 3.5).collect();
+    thin.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut told: Vec<usize> = Vec::new();
+    for (_, i) in thin {
+        let far = |j: &usize| ((i % size % wide) as f64 - (*j % size % wide) as f64).hypot((i % size / wide) as f64 - (*j % size / wide) as f64) > w.per_mm;
+        if told.iter().all(far) { told.push(i); }
+    }
+    let weak: Vec<String> = { let mut p = path.clone(); p.retain(|i| layers[i / size].v[i % size] < 0.68 && w.sides[i / size].seen.print.v[i % size]); p.sort_by(|a, b| layers[a / size].v[a % size].total_cmp(&layers[b / size].v[b % size])); p }.iter().step_by(2).map(|i| mm(*i)).collect();
+    let all: Vec<String> = path.iter().step_by((w.per_mm * 1.2) as usize).map(|i| format!("{} {:.2}", mm(*i), layers[*i / size].v[*i % size])).collect();
+    format!("all {} weak {} holes {} thin {}", all.join(" "), weak.iter().take(5).cloned().collect::<Vec<_>>().join(" "), vias.join(" "), told.iter().take(4).map(|i| mm(*i)).collect::<Vec<_>>().join(" "))
+}
+
 #[derive(Default, Clone, Copy, Debug)]
 struct Score {
     links: usize,
@@ -95,6 +142,10 @@ fn score(w: &Whole, pads: &[Pad], place: &dyn Fn((f64, f64)) -> (f64, f64), tell
         out.wrong += nets.len() - 1;
         if tell && nets.len() > 1 {
             println!("    one piece: {}", nets.iter().take(8).map(|(n, p)| format!("{n} {} ({:.1}, {:.1})", p[0].name, p[0].at.0, p[0].at.1)).collect::<Vec<_>>().join(" | "));
+            let all: Vec<&Pad> = nets.values().map(|p| p[0]).collect();
+            for other in all[1..].iter().take(6) {
+                println!("      {} to {}: {}", all[0].name, other.name, way(w, place(all[0].at), place(other.at), all[0], other));
+            }
         }
     }
     out

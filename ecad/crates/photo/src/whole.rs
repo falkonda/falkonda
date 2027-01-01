@@ -147,22 +147,37 @@ fn joints(sides: &[Side], per_mm: f64) -> Vec<Joint> {
     for a in &sides[0].dots {
         let near = back.dots.iter().enumerate().filter(|(i, _)| !used[*i]).map(|(i, b)| (i, b, (a.x - b.x).hypot(a.y - b.y)));
         let best = near.filter(|n| n.2 < per_mm * 0.25 + a.r.min(n.1.r) * 0.3).min_by(|x, y| x.2.total_cmp(&y.2));
-        let has_metal = |s: &Side| a.in_pad && ring(s, a) > 0.6;
         match best {
             Some((i, b, _)) => {
                 used[i] = true;
                 out.push(Joint { x: (a.x + b.x) / 2.0, y: (a.y + b.y) / 2.0, r: (a.r + b.r) / 2.0, sure: 1.0 - (1.0 - a.sure) * (1.0 - b.sure) * 0.5 });
             }
-            None if has_metal(back) => out.push(Joint { x: a.x, y: a.y, r: a.r, sure: 0.7 }),
-            None => {}
+            None => out.extend(alone(back, a)),
         }
     }
-    for b in back.dots.iter().zip(&used).filter(|(b, u)| !**u && b.in_pad).map(|(b, _)| b) {
-        if ring(&sides[0], b) > 0.6 {
-            out.push(Joint { x: b.x, y: b.y, r: b.r, sure: 0.7 });
-        }
-    }
+    out.extend(back.dots.iter().zip(&used).filter(|(_, u)| !**u).filter_map(|(b, _)| alone(&sides[0], b)));
     out
+}
+
+/// A hole seen on one side only: it is one if the other side can't show it.
+fn alone(other: &Side, d: &Dot) -> Option<Joint> {
+    let joint = |sure| Some(Joint { x: d.x, y: d.y, r: d.r, sure });
+    if ring(other, d) > 0.6 && (d.in_pad || d.sure > 0.6) {
+        return joint(0.7);
+    }
+    let s = &other.seen;
+    let mut all = 0.0;
+    let mut hidden = 0.0;
+    let r = d.r + s.per_mm * 0.05;
+    for y in (d.y - r) as isize..=(d.y + r) as isize {
+        for x in (d.x - r) as isize..=(d.x + r) as isize {
+            if (x as f64 + 0.5 - d.x).hypot(y as f64 + 0.5 - d.y) <= r {
+                all += 1.0;
+                hidden += f64::from(u8::from(s.print.is(x, y) || s.dark.is(x, y)));
+            }
+        }
+    }
+    if d.sure > 0.5 && hidden / all > 0.3 { joint(0.62) } else { None }
 }
 
 /// How much bare metal is on a ring around a hole.
