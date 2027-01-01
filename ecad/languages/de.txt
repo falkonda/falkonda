@@ -14718,1536 +14718,1536 @@ right at the limit
 ~ genau am Grenzwert
 
 {1} dB under the limit
-?
+~ {1} dB unter dem Grenzwert
 
 No tone of its converters falls where this standard has a limit, or their noise isn't known.
-?
+~ Kein Ton ihrer Wandler liegt dort, wo diese Norm einen Grenzwert hat, oder ihre Störungen sind nicht bekannt.
 
 {head}: nothing to compare
-?
+~ {head}: nichts zu vergleichen
 
 {name} switches at {own}, which is a guess as its data sheet isn't known here.
-?
+~ {name} schaltet mit {own}. Das ist geschätzt, denn sein Datenblatt ist hier nicht bekannt.
 
 {name} switches at {own}.
-?
+~ {name} schaltet mit {own}.
 
 This is {wave} times the {own} at which {name} switches, which is a guess as its data sheet isn't known here.
-?
+~ Das ist das {wave}-Fache der {own}, mit denen {name} schaltet. Das ist geschätzt, denn sein Datenblatt ist hier nicht bekannt.
 
 This is {wave} times the {own} at which {name} switches.
-?
+~ Das ist das {wave}-Fache der {own}, mit denen {name} schaltet.
 
 Most of it goes out in one wire and back in the other: current that the capacitors at the converter don't deliver, so the cable has to.
-?
+~ Das meiste geht in einer Leitung hinaus und in der anderen zurück: Strom, den die Kondensatoren am Wandler nicht liefern, also muss es das Kabel.
 
 Most of it goes the same way in both wires: what jumps at its coil pushes a current through the air into the table, and that comes back through the cable. A smaller area of copper there or a shielded coil helps.
-?
+~ Das meiste geht in beiden Leitungen in dieselbe Richtung: Was an seiner Spule springt, drückt einen Strom durch die Luft in den Tisch, und der kommt durch das Kabel zurück. Eine kleinere Kupferfläche dort oder eine geschirmte Spule hilft.
 
 Most of it goes past the filter on the board, through the field of {1}.
-?
+~ Das meiste geht am Filter auf der Leiterplatte vorbei, durch das Feld von {1}.
 
 more space between the two
-?
+~ mehr Platz zwischen den beiden
 
 a filter at the plug
-?
+~ ein Filter am Stecker
 
 little room for what this doesn't know: a small filter gives more
-?
+~ wenig Reserve für das, was hier nicht bekannt ist: Ein kleiner Filter gibt mehr
 
 {head}: {1} at {2}
-?
+~ {head}: {1} bei {2}
 
 {1}: the supply may swing by itself with some cables
-?
+~ {1}: Die Versorgung kann mit manchen Kabeln von selbst schwingen
 
 With the least favourable cable it has {1} Ω at {2}. The converters take {3} at {4} V, which stands for {5} Ω, and the supply should have half of that at most.
-?
+~ Mit dem ungünstigsten Kabel hat sie {1} Ω bei {2}. Die Wandler nehmen {3} bei {4} V auf, das entspricht {5} Ω, und die Versorgung sollte höchstens die Hälfte davon haben.
 
 a can of 47 µF or more behind the coil of the filter, at the converter: its resistance calms the two
-?
+~ ein Elektrolytkondensator von 47 µF oder mehr hinter der Spule des Filters, am Wandler: Sein Widerstand beruhigt die beiden
 
 a can of 47 µF or more at the plug, whose resistance calms it
-?
+~ ein Elektrolytkondensator von 47 µF oder mehr am Stecker, dessen Widerstand sie beruhigt
 
 {parts}, about {1} mm² of board.
-?
+~ {parts}, etwa {1} mm² Leiterplatte.
 
 The coil loses {1} V at {2}.
-?
+~ Die Spule verliert {1} V bei {2}.
 
 The supply keeps still, with short and long cables and with capacitors new, old and cold: its ohms are {1} times below what the converters stand for, and {2} times are needed.
-?
+~ Die Versorgung bleibt ruhig, mit kurzen und langen Kabeln und mit neuen, alten und kalten Kondensatoren: Ihr Widerstand liegt um den Faktor {1} unter dem der Wandler, nötig ist der Faktor {2}.
 
 more than 50
-?
+~ mehr als 50
 
 Keep its parts and {1} at least {away} mm away from {2}, or the field there goes past the filter.
-?
+~ Halten Sie seine Bauteile und {1} mindestens {away} mm von {2} entfernt, sonst geht das Feld dort am Filter vorbei.
 
 Not enough by itself, but the most that a filter of common parts does here. Look for the reason at the converter: more ceramic right at its input, a shorter loop, a slower edge.
-?
+~ Allein nicht genug, aber das Beste, was ein Filter aus üblichen Bauteilen hier erreicht. Suchen Sie die Ursache am Wandler: mehr Keramik direkt an seinem Eingang, eine kürzere Schleife, eine langsamere Flanke.
 
 Less room than there should be, but the most that a filter of common parts does here.
-?
+~ Weniger Reserve, als da sein sollte, aber das Beste, was ein Filter aus üblichen Bauteilen hier erreicht.
 
 Choose the footprint of the choke by its data sheet: makers number its pins in different ways.
-?
+~ Wählen Sie den Footprint der Drossel nach ihrem Datenblatt: Hersteller nummerieren ihre Pins verschieden.
 
 {a} and {b}
-?
+~ {a} und {b}
 
 The filter that is on the board already would do, but the field of {name} goes past it: the copper between {plug} and the filter begins only {mm} mm away. With {needs} mm in between, or a lid of metal over {name}, too little of it gets there. This distance is a rule of thumb.
-?
+~ Der Filter, der schon auf der Leiterplatte ist, würde genügen, aber das Feld von {name} geht daran vorbei: Das Kupfer zwischen {plug} und dem Filter beginnt nur {mm} mm entfernt. Mit {needs} mm dazwischen oder einem Deckel aus Metall über {name} kommt zu wenig davon dorthin. Dieser Abstand ist eine Faustregel.
 
 No filter of common parts helps here without making the supply swing. Look at the converter itself: more ceramic right at its input, a shorter loop, a slower edge.
-?
+~ Kein Filter aus üblichen Bauteilen hilft hier, ohne die Versorgung zum Schwingen zu bringen. Sehen Sie sich den Wandler selbst an: mehr Keramik direkt an seinem Eingang, eine kürzere Schleife, eine langsamere Flanke.
 
 No filter in the supply helps here. Other wires go through the same plug, so that a choke in the supply alone would be passed by. Look at the converter: a smaller area of copper at its coil, a shielded coil, a slower edge.
-?
+~ Kein Filter in der Versorgung hilft hier. Andere Leitungen gehen durch denselben Stecker, deshalb würde eine Drossel nur in der Versorgung umgangen. Sehen Sie sich den Wandler an: eine kleinere Kupferfläche an seiner Spule, eine geschirmte Spule, eine langsamere Flanke.
 
 {1} {why}
-?
+~ {1} {why}
 
 The board has no plane of ground, so what goes the same way in both wires is less sure
-?
+~ Die Leiterplatte hat keine Massefläche, deshalb ist das, was in beiden Leitungen in dieselbe Richtung geht, weniger sicher
 
 # ---- cure
 
 make {1} {2}
-?
+~ {1} auf {2} ändern
 
 put {1} ({size}) right beside {2}
-?
+~ {1} ({size}) direkt neben {2} setzen
 
 put {n} × {1} ({size}) right beside {2}
-?
+~ {n} × {1} ({size}) direkt neben {2} setzen
 
 # ---- drive
 
 off, as its pin {1} is at ground
-?
+~ aus, denn sein Pin {1} liegt an Masse
 
 held on by {1}
-?
+~ eingeschaltet gehalten von {1}
 
 holds {names} on, and lets about {1} through, by its shunt
-?
+~ hält {names} eingeschaltet und lässt etwa {1} durch, nach seinem Shunt
 
 holds {names} on
-?
+~ hält {names} eingeschaltet
 
 held on by {1}, one way only
-?
+~ eingeschaltet gehalten von {1}, nur in einer Richtung
 
 leads its transistor as a diode
-?
+~ steuert seinen Transistor wie eine Diode
 
 # ---- fault
 
 {1} has blown, or isn't soldered
-?
+~ {1} ist durchgebrannt oder nicht gelötet
 
 {1} is open
-?
+~ {1} ist unterbrochen
 
 {1} doesn't turn on, or isn't soldered
-?
+~ {1} schaltet nicht ein oder ist nicht gelötet
 
 {1} is missing, broken or not soldered at one end
-?
+~ {1} fehlt, ist defekt oder an einem Ende nicht gelötet
 
 the ends of {1} are joined, maybe by solder
-?
+~ die Enden von {1} sind verbunden, vielleicht durch Lot
 
 {1} times what is drawn
-?
+~ {1}-mal so viel wie gezeichnet
 
 a {1}th of what is drawn
-?
+~ ein {1}-tel von dem, was gezeichnet ist
 
 {1} has the wrong value, about {than}
-?
+~ {1} hat den falschen Wert, etwa {than}
 
 {1} and {2} are swapped
-?
+~ {1} und {2} sind vertauscht
 
 {1} is the wrong way round
-?
+~ {1} ist verpolt eingebaut
 
 {name} makes nothing: a bad joint, turned round or broken, or its pin {pad} ({pin}) keeps it off
-?
+~ {name} liefert nichts: eine schlechte Lötstelle, verdreht oder defekt, oder sein Pin {pad} ({pin}) hält es ausgeschaltet
 
 {name} makes nothing: a bad joint, turned round or broken
-?
+~ {name} liefert nichts: eine schlechte Lötstelle, verdreht oder defekt
 
 {1} is joined to ground: solder between two pins, a broken capacitor or a part turned round
-?
+~ {1} ist mit Masse verbunden: Lot zwischen zwei Pins, ein defekter Kondensator oder ein verdrehtes Bauteil
 
 # ---- feed
 
 a charger, taken as at rest, so that the battery feeds the board
-?
+~ ein Laderegler, als ruhend angenommen, sodass der Akku die Leiterplatte speist
 
 which pin its power comes in at isn't known
-?
+~ an welchem Pin seine Versorgung hereinkommt, ist nicht bekannt
 
 makes {1} V from its input
-?
+~ macht {1} V aus seinem Eingang
 
 as its net is called
-?
+~ wie sein Netz heißt
 
 set by its resistors
-?
+~ eingestellt durch seine Widerstände
 
 as its name says
-?
+~ wie sein Name sagt
 
 half of what the memory gets
-?
+~ die Hälfte dessen, was der Speicher bekommt
 
 which is a guess
-?
+~ das ist geschätzt
 
 the voltage it makes isn't known
-?
+~ die Spannung, die es erzeugt, ist nicht bekannt
 
 off, as its enable pin is at ground
-?
+~ aus, denn sein Freigabe-Pin liegt an Masse
 
 linear, makes {volts} V, {why}
-?
+~ linear, erzeugt {volts} V, {why}
 
 switching, on average, makes {volts} V, {why}
-?
+~ getaktet, im Mittel, erzeugt {volts} V, {why}
 
 switching, on average, makes {1} V, with usual losses
-?
+~ getaktet, im Mittel, erzeugt {1} V, mit üblichen Verlusten
 
 charges with {amps}, set by its resistor
-?
+~ lädt mit {amps}, eingestellt durch seinen Widerstand
 
 a switch for a supply, taken as on, with {ohms} Ω
-?
+~ ein Schalter für eine Versorgung, als eingeschaltet angenommen, mit {ohms} Ω
 
 # ---- figures
 
 the most it gives
-?
+~ das Höchste, was es abgibt
 
 what it takes for itself
-?
+~ was es selbst aufnimmt
 
 how fast it starts
-?
+~ wie schnell es anläuft
 
 when its enable pin turns it on
-?
+~ wann sein Freigabe-Pin es einschaltet
 
 what it loses
-?
+~ was es verliert
 
 what its switches resist
-?
+~ welchen Widerstand seine Schalter haben
 
 how often it switches
-?
+~ wie oft es schaltet
 
 from what input on it works
-?
+~ ab welcher Eingangsspannung es arbeitet
 
 # ---- first
 
 This board is made for the mains, which can kill. Don't plug it in yourself unless you are trained for it. This help ends before that: have an electrician do the rest, with an isolating transformer.
-?
+~ Diese Leiterplatte ist für Netzspannung gebaut, und die kann töten. Stecken Sie sie nicht selbst ein, wenn Sie dafür nicht ausgebildet sind. Diese Hilfe endet davor: Lassen Sie den Rest von einer Elektrofachkraft mit einem Trenntransformator machen.
 
 There are up to {1} V on it. More than {TOUCH} V can hurt or kill: touch nothing while it has power, and keep one hand away. Its capacitors stay full after it is switched off.
-?
+~ Es liegen bis zu {1} V darauf. Mehr als {TOUCH} V können verletzen oder töten: Berühren Sie nichts, solange sie unter Spannung steht, und halten Sie eine Hand fern. Ihre Kondensatoren bleiben nach dem Ausschalten geladen.
 
 A lithium battery gives as much current as a short takes, and can burn. Leave it off ({1}) until all steps are done, and feed the board from a supply that limits the current in its place. Check which way round the plug of your battery is: makers differ.
-?
+~ Ein Lithium-Akku liefert so viel Strom, wie ein Kurzschluss aufnimmt, und kann brennen. Lassen Sie ihn ab ({1}), bis alle Schritte erledigt sind, und speisen Sie die Leiterplatte stattdessen aus einem Netzteil mit Strombegrenzung. Prüfen Sie, wie herum der Stecker Ihres Akkus gepolt ist: Das ist je nach Hersteller verschieden.
 
 No list finds every mistake. Switch off at once if something smells, smokes, or gets too hot to touch.
-?
+~ Keine Liste findet jeden Fehler. Schalten Sie sofort aus, wenn etwas riecht, raucht oder zu heiß zum Anfassen wird.
 
 {1} and {n} more
-?
+~ {1} und {n} weitere
 
 Leave the power off. Look at the board under good light, best with a magnifier or the camera of a phone.
-?
+~ Lassen Sie die Versorgung aus. Sehen Sie sich die Leiterplatte bei gutem Licht an, am besten mit einer Lupe oder der Kamera eines Telefons.
 
 These must be the right way round, compare pin 1 and the marks with the drawing: {1}.
-?
+~ Diese müssen richtig herum sitzen, vergleichen Sie Pin 1 und die Markierungen mit der Zeichnung: {1}.
 
 Look for solder between the pins of {1}, where a supply lies beside ground.
-?
+~ Suchen Sie Lot zwischen den Pins von {1}, wo eine Versorgung neben Masse liegt.
 
 Look at every part
-?
+~ Jedes Bauteil ansehen
 
 Repair it now, while nothing is broken.
-?
+~ Reparieren Sie es jetzt, solange nichts kaputt ist.
 
 Look for solder between the pins {1} and {2} of {3}
-?
+~ Suchen Sie Lot zwischen den Pins {1} und {2} von {3}
 
 These capacitors may be the wrong way round: {1}
-?
+~ Diese Kondensatoren sind vielleicht verpolt: {1}
 
 A capacitor may be cracked: {1}
-?
+~ Ein Kondensator ist vielleicht gerissen: {1}
 
 Set the meter to ohms, with no power on the board. Measure between {1} and ground, and wait: the value climbs while capacitors fill.
-?
+~ Stellen Sie das Messgerät auf Ohm, ohne Spannung an der Leiterplatte. Messen Sie zwischen {1} und Masse und warten Sie: Der Wert steigt, während sich Kondensatoren füllen.
 
 This supply feeds so much that a good board shows only a few ohms too. Hold the tips together first and take that value off, and compare with a second board if you have one.
-?
+~ Diese Versorgung speist so viel, dass auch eine gute Leiterplatte nur wenige Ohm zeigt. Halten Sie zuerst die Spitzen zusammen und ziehen Sie diesen Wert ab, und vergleichen Sie mit einer zweiten Leiterplatte, wenn Sie eine haben.
 
 No short on {1}
-?
+~ Kein Kurzschluss an {1}
 
 Watch the plus and the minus.
-?
+~ Achten Sie auf Plus und Minus.
 
 Plus goes to {1}, minus to {2}.
-?
+~ Plus kommt an {1}, Minus an {2}.
 
 That voltage is a guess: check it against the drawing first.
-?
+~ Diese Spannung ist geschätzt: Vergleichen Sie sie zuerst mit der Zeichnung.
 
 Plug in the USB cable at {at}
-?
+~ USB-Kabel an {at} einstecken
 
 Plug in the USB cable
-?
+~ USB-Kabel einstecken
 
 Use a cheap hub with its own power supply, or a charger, never the only port of your computer. Falkonda expects about {1} at rest.
-?
+~ Nehmen Sie einen billigen Hub mit eigenem Netzteil oder ein Ladegerät, nie den einzigen Anschluss Ihres Computers. Falkonda erwartet im Ruhezustand etwa {1}.
 
 The lamp on the ready board stays dark, or the hub switches off: pull the cable out. Something is shorted or turned round, so go back to the ohms
-?
+~ Die Lampe auf dem fertigen Modul bleibt dunkel, oder der Hub schaltet ab: Ziehen Sie das Kabel heraus. Etwas ist kurzgeschlossen oder verdreht, gehen Sie also zurück zur Ohmmessung
 
 Set a supply that limits its current to {volts} V and {limit_is}, and join it to {net} at {at}.
-?
+~ Stellen Sie ein Netzteil mit Strombegrenzung auf {volts} V und {limit_is}, und verbinden Sie es mit {net} an {at}.
 
 Set a supply that limits its current to {volts} V and {limit_is}, and join it to {net}.
-?
+~ Stellen Sie ein Netzteil mit Strombegrenzung auf {volts} V und {limit_is}, und verbinden Sie es mit {net}.
 
 Switch off, and set a second supply to {volts} V and {limit_is}, and join it to {net} at {at}.
-?
+~ Schalten Sie aus, stellen Sie ein zweites Netzteil auf {volts} V und {limit_is}, und verbinden Sie es mit {net} an {at}.
 
 Switch off, and set a second supply to {volts} V and {limit_is}, and join it to {net}.
-?
+~ Schalten Sie aus, stellen Sie ein zweites Netzteil auf {volts} V und {limit_is}, und verbinden Sie es mit {net}.
 
 Falkonda expects about {1} at rest, less as long as chips have no program.
-?
+~ Falkonda erwartet im Ruhezustand etwa {1}, weniger, solange Chips kein Programm haben.
 
 Without such a supply, use a cheap hub with its own power supply, never the only port of your computer.
-?
+~ Ohne ein solches Netzteil nehmen Sie einen billigen Hub mit eigenem Netzteil, nie den einzigen Anschluss Ihres Computers.
 
 Give {1} power, with little current
-?
+~ {1} mit wenig Strom versorgen
 
 It goes to its limit of {1} at once: switch off. Something is shorted or turned round, so go back to the ohms
-?
+~ Es geht sofort an seine Grenze von {1}: Schalten Sie aus. Etwas ist kurzgeschlossen oder verdreht, gehen Sie also zurück zur Ohmmessung
 
 It takes nothing at all: the plug, a fuse or a switch in the way is open
-?
+~ Sie nimmt gar nichts auf: Der Stecker, eine Sicherung oder ein Schalter dazwischen ist unterbrochen
 
 It comes from {1}.
-?
+~ Sie kommt von {1}.
 
 Set the meter to volts, direct (V with a straight line).
-?
+~ Stellen Sie das Messgerät auf Volt, Gleichspannung (V mit geradem Strich).
 
 Turn {1} until it shows what you need, about {2} V in the middle.
-?
+~ Drehen Sie {1}, bis es zeigt, was Sie brauchen, in der Mitte etwa {2} V.
 
 Far less than your supply shows: something takes all it gives, so switch off and go back to the ohms
-?
+~ Weit weniger, als Ihr Netzteil zeigt: Etwas nimmt alles auf, was es liefert. Schalten Sie also aus und gehen Sie zurück zur Ohmmessung
 
 Nothing, though your supply gives volts: the cable or the plug doesn't make contact
-?
+~ Nichts, obwohl Ihr Netzteil Spannung liefert: Das Kabel oder der Stecker hat keinen Kontakt
 
 Below zero: plus and minus are swapped. Switch off at once
-?
+~ Unter null: Plus und Minus sind vertauscht. Schalten Sie sofort aus
 
 Near 0 V
-?
+~ Nahe 0 V
 
 Too low
-?
+~ Zu niedrig
 
 Too high
-?
+~ Zu hoch
 
 {a}; or {b}
-?
+~ {a}; oder {b}
 
 Measure {1}, a signal
-?
+~ {1} messen, ein Signal
 
 Let it run for five minutes. No part should get more than warm: you can keep a finger on 50 °C for some seconds.
-?
+~ Lassen Sie sie fünf Minuten laufen. Kein Bauteil sollte mehr als warm werden: Bei 50 °C können Sie einen Finger einige Sekunden darauf halten.
 
 Let it run for five minutes. With all at their most, these may get warm inside: {1}. Hold your hand a bit above first, or use a thermal camera.
-?
+~ Lassen Sie sie fünf Minuten laufen. Wenn alle ihr Höchstes aufnehmen, können diese innen warm werden: {1}. Halten Sie Ihre Hand zuerst etwas darüber, oder nehmen Sie eine Wärmebildkamera.
 
 See what gets warm
-?
+~ Sehen, was warm wird
 
 Another part gets hot: switch off. It is broken, turned round, or something behind it is shorted
-?
+~ Ein anderes Bauteil wird heiß: Schalten Sie aus. Es ist defekt oder verdreht, oder etwas dahinter ist kurzgeschlossen
 
 {left} supplies with less power are not in this list.
-?
+~ {left} Versorgungen mit weniger Leistung stehen nicht in dieser Liste.
 
 Leave everything unplugged that hangs on this board. What it would bring comes later: {1}.
-?
+~ Lassen Sie alles abgesteckt, was an dieser Leiterplatte hängt. Was es bringen würde, kommt später: {1}.
 
 No single broken part explains this. Measure once more, with the meter on direct volts and the black tip on ground.
-?
+~ Kein einzelnes defektes Bauteil erklärt das. Messen Sie noch einmal, mit dem Messgerät auf Gleichspannung und der schwarzen Spitze an Masse.
 
 Below zero means that the two tips or the supply are swapped.
-?
+~ Unter null bedeutet, dass die beiden Spitzen oder die Versorgung vertauscht sind.
 
 Too much: a resistor of another value sits where the voltage is set, or two supplies are joined by solder. Switch off, as chips may not stand it.
-?
+~ Zu viel: Ein Widerstand mit anderem Wert sitzt dort, wo die Spannung eingestellt wird, oder zwei Versorgungen sind durch Lot verbunden. Schalten Sie aus, denn Chips halten das vielleicht nicht aus.
 
 Too little, but not nothing: something takes more than this supply can give. Switch off, look for solder between pins and for chips that are turned round, and feel what got hot.
-?
+~ Zu wenig, aber nicht nichts: Etwas nimmt mehr auf, als diese Versorgung liefern kann. Schalten Sie aus, suchen Sie Lot zwischen Pins und verdrehte Chips, und fühlen Sie, was heiß geworden ist.
 
 Then look for two mistakes at once, or for a pin that a program drives.
-?
+~ Suchen Sie dann zwei Fehler auf einmal, oder einen Pin, den ein Programm steuert.
 
 # ---- lib
 
 sends a set current through lights
-?
+~ schickt einen festen Strom durch Lampen
 
 what it makes from what isn't known
-?
+~ was es woraus erzeugt, ist nicht bekannt
 
 makes {1} of heat, as told
-?
+~ erzeugt {1} Wärme, wie angegeben
 
 takes nothing from a supply by itself, so only heat can be told for it
-?
+~ nimmt selbst nichts aus einer Versorgung auf, deshalb lässt sich nur Wärme dafür angeben
 
 a load of {1}, as told
-?
+~ eine Last von {1}, wie angegeben
 
 # ---- life
 
 15 years
-?
+~ 15 Jahre
 
 {y} years
-?
+~ {y} Jahre
 
 {1} months
-?
+~ {1} Monate
 
 {1} days
-?
+~ {1} Tage
 
 {name} gets {1} warm in normal use, and is made for {made_for}. It dries out soon.
-?
+~ {name} wird bei üblichem Gebrauch {1} warm und ist für {made_for} gebaut. Er trocknet bald aus.
 
 {name} gets {1} warm when all chips take their most, and is made for {made_for}. It dries out soon if that goes on.
-?
+~ {name} wird {1} warm, wenn alle Chips ihr Höchstes aufnehmen, und ist für {made_for} gebaut. Er trocknet bald aus, wenn das so weitergeht.
 
 {name} is worn out after about {1} without pause: it gets {2} warm, and is made for {3} hours at {made_for}. A cooler place or one made for more hours helps.
-?
+~ {name} ist nach etwa {1} ohne Pause verschlissen: Er wird {2} warm und ist für {3} Stunden bei {made_for} gebaut. Ein kühlerer Platz oder einer, der für mehr Stunden gebaut ist, hilft.
 
 # ---- build
 
 the ripple of its current is missing, and so is what can be set over its bus
-?
+~ die Welligkeit seines Stroms fehlt, und ebenso, was sich über seinen Bus einstellen lässt
 
 as quick as usual small ones, 0.1 s for 60°, from 0.544 ms for 0° to 2.4 ms for 180°
-?
+~ so schnell wie übliche kleine, 0,1 s für 60°, von 0,544 ms für 0° bis 2,4 ms für 180°
 
 # ---- mark
 
 the figures in its own field
-?
+~ die Zahlen in seinem eigenen Feld
 
 with resistors of 10 kΩ at its bus, as such small boards have
-?
+~ mit Widerständen von 10 kΩ an seinem Bus, wie sie solche kleinen Module haben
 
 with a usual sound
-?
+~ mit einem üblichen Ton
 
 switches at a usual share of its voltage, after 5 ms, its name doesn't tell its coil, one for {1} V is a guess
-?
+~ schaltet bei einem üblichen Anteil seiner Spannung, nach 5 ms. Sein Name nennt seine Spule nicht, eine für {1} V ist geschätzt
 
 switches at a usual share of its voltage, after 5 ms
-?
+~ schaltet bei einem üblichen Anteil seiner Spannung, nach 5 ms
 
 its own current is guessed
-?
+~ sein eigener Strom ist geschätzt
 
 evenly and not in pulses
-?
+~ gleichmäßig und nicht in Pulsen
 
 {1}, evenly and not in pulses
-?
+~ {1}, gleichmäßig und nicht in Pulsen
 
 which of its pins are the coil isn't known
-?
+~ welche seiner Pins die Spule sind, ist nicht bekannt
 
 speed and limits as usual for its type
-?
+~ Geschwindigkeit und Grenzen wie üblich für seinen Typ
 
 speed and limits are guessed
-?
+~ Geschwindigkeit und Grenzen sind geschätzt
 
 with a usual delay
-?
+~ mit einer üblichen Verzögerung
 
 its kind of processor can't be run yet
-?
+~ seine Art Prozessor läuft hier noch nicht
 
 only takes its current
-?
+~ nimmt nur seinen Strom auf
 
 nothing is known of it
-?
+~ darüber ist nichts bekannt
 
 its sheet doesn't say {all}, so usual values stand in
-?
+~ sein Datenblatt nennt {all} nicht, deshalb stehen dort übliche Werte
 
 {says}; its sheet doesn't say {all}, so usual values stand in
-?
+~ {says}; sein Datenblatt nennt {all} nicht, deshalb stehen dort übliche Werte
 
 waits for its program
-?
+~ wartet auf sein Programm
 
 what its maker put in, as BOOT0 is high, isn't known
-?
+~ was sein Hersteller hineingeschrieben hat, weil BOOT0 auf high liegt, ist nicht bekannt
 
 waits for a new program, as {pin} was low
-?
+~ wartet auf ein neues Programm, weil {pin} auf low lag
 
 its program uses what is missing: {1}
-?
+~ sein Programm benutzt, was fehlt: {1}
 
 # ---- mod
 
 {n} got lost
-?
+~ {n} gingen verloren
 
 a motor got lost
-?
+~ ein Motor ging verloren
 
 the program uses what is missing: {misses}
-?
+~ das Programm benutzt, was fehlt: {misses}
 
 has no diodes in it against the kick of a motor, and there are none at its outputs. Without two at each it breaks sooner or later
-?
+~ hat keine Dioden gegen die Spannungsspitze eines Motors, und an seinen Ausgängen sind auch keine. Ohne zwei an jedem geht es früher oder später kaputt
 
 The program of this part can't be run here.
-?
+~ Das Programm dieses Bauteils läuft hier nicht.
 
 # ---- motor
 
 as usual a motor for {volts} V with {amps} A when it stands and {speed} turns a minute, all of which can be changed
-?
+~ als üblich ein Motor für {volts} V mit {amps} A im Stillstand und {speed} Umdrehungen pro Minute, alles lässt sich ändern
 
 as usual a fan for {volts} V with {running} A and {speed} turns a minute, all of which can be changed
-?
+~ als üblich ein Lüfter für {volts} V mit {running} A und {speed} Umdrehungen pro Minute, alles lässt sich ändern
 
 as usual a stepper for {volts} V with {amps} A in each coil and {speed} steps for a turn, all of which can be changed
-?
+~ als üblich ein Schrittmotor für {volts} V mit {amps} A in jeder Spule und {speed} Schritten pro Umdrehung, alles lässt sich ändern
 
 as usual a motor with three phases for {volts} V with {amps} A when it stands and {speed} turns a minute, all of which can be changed
-?
+~ als üblich ein Drehstrommotor für {volts} V mit {amps} A im Stillstand und {speed} Umdrehungen pro Minute, alles lässt sich ändern
 
 nothing tells what is plugged in here, so a motor for {volts} V with {amps} A when it stands and {speed} turns a minute, all of which can be changed
-?
+~ nirgends steht, was hier eingesteckt ist, deshalb ein Motor für {volts} V mit {amps} A im Stillstand und {speed} Umdrehungen pro Minute, alles lässt sich ändern
 
 nothing tells what is plugged in here, so a fan for {volts} V with {running} A and {speed} turns a minute, all of which can be changed
-?
+~ nirgends steht, was hier eingesteckt ist, deshalb ein Lüfter für {volts} V mit {running} A und {speed} Umdrehungen pro Minute, alles lässt sich ändern
 
 nothing tells what is plugged in here, so a stepper for {volts} V with {amps} A in each coil and {speed} steps for a turn, all of which can be changed
-?
+~ nirgends steht, was hier eingesteckt ist, deshalb ein Schrittmotor für {volts} V mit {amps} A in jeder Spule und {speed} Schritten pro Umdrehung, alles lässt sich ändern
 
 nothing tells what is plugged in here, so a motor with three phases for {volts} V with {amps} A when it stands and {speed} turns a minute, all of which can be changed
-?
+~ nirgends steht, was hier eingesteckt ist, deshalb ein Drehstrommotor für {volts} V mit {amps} A im Stillstand und {speed} Umdrehungen pro Minute, alles lässt sich ändern
 
 load
-?
+~ Last
 
 made for
-?
+~ gebaut für
 
 coil current
-?
+~ Spulenstrom
 
 stall current
-?
+~ Blockierstrom
 
 steps a turn
-?
+~ Schritte pro Umdrehung
 
 top speed
-?
+~ Höchstdrehzahl
 
 # ---- python
 
 This file can't be read.
-?
+~ Diese Datei ist nicht lesbar.
 
 This program needs MicroPython for {chip}. Put its file beside it.
-?
+~ Dieses Programm braucht MicroPython für {chip}. Legen Sie dessen Datei daneben.
 
 # ---- sound
 
 Line out
-?
+~ Line-Ausgang
 
 Loudspeaker
-?
+~ Lautsprecher
 
 Buzzer
-?
+~ Summer
 
 # ---- wired
 
 its name doesn't tell at how much it switches, {usual} V is a guess
-?
+~ sein Name sagt nicht, bei wie viel es schaltet, {usual} V ist geschätzt
 
 its name doesn't tell which kind it is, {usual} is a guess
-?
+~ sein Name sagt nicht, welche Art es ist, {usual} ist geschätzt
 
 # ---- module
 
 a module that makes {volts} V from the mains, up to {amps}
-?
+~ ein Modul, das {volts} V aus der Netzspannung erzeugt, bis {amps}
 
 a module that makes {volts} V, which follows its input and its load, up to {amps}
-?
+~ ein Modul, das {volts} V erzeugt, abhängig von Eingang und Last, bis {amps}
 
 a module that makes {volts} V, which follow its input and its load, up to {amps}
-?
+~ ein Modul, das {volts} V erzeugt, abhängig von Eingang und Last, bis {amps}
 
 a module that makes {volts} V, up to {amps}
-?
+~ ein Modul, das {volts} V erzeugt, bis {amps}
 
 {says}, by its name
-?
+~ {says}, nach seinem Namen
 
 {says}, by its description
-?
+~ {says}, nach seiner Beschreibung
 
 # ---- note
 
 Danger: other copper is only {1} mm away from the mains, at {2}, {3} on {4}. For mains of 230 V, {FROM_MAINS} mm or more is usual to what people can touch. Don't plug this board in.
-?
+~ Gefahr: Anderes Kupfer ist nur {1} mm von der Netzspannung entfernt, bei {2}, {3} auf {4}. Bei 230 V Netzspannung sind {FROM_MAINS} mm oder mehr zu allem üblich, was Menschen berühren können. Stecken Sie diese Leiterplatte nicht ein.
 
 To do: {1}.
-?
+~ Zu tun: {1}.
 
 The supply of {1} on {2} isn't quiet enough: {3} at {4}, and {5} is the most. Steps of {6}{7} may shake it by about {8}.
-?
+~ Die Versorgung von {1} an {2} ist nicht ruhig genug: {3} bei {4}, höchstens {5} sind erlaubt. Sprünge von {6}{7} können sie um etwa {8} schwanken lassen.
 
  (a guess)
-?
+~  (geschätzt)
 
 {1} goes up and down by about {2} as {3} switches. More ceramic capacitors close to it make that smaller.
-?
+~ {1} schwankt um etwa {2}, während {3} schaltet. Mehr Keramikkondensatoren dicht daran verringern das.
 
 {name} jumps to {peak} V for a moment when a live cable is plugged in at {plug}
-?
+~ {name} springt für einen Moment auf {peak} V, wenn ein Kabel unter Spannung an {plug} eingesteckt wird
 
 {name} jumps to {peak} V for a moment when a live cable is plugged in
-?
+~ {name} springt für einen Moment auf {peak} V, wenn ein Kabel unter Spannung eingesteckt wird
 
 0.47 Ω in series right after the connector and 4.7 µF behind it take the jump away. USB allows 10 µF in all.
-?
+~ 0,47 Ω in Reihe direkt nach dem Stecker und 4,7 µF dahinter beseitigen den Sprung. USB erlaubt insgesamt 10 µF.
 
 A capacitor of some 47 µF or more at the connector takes the jump away, if it is no ceramic one.
-?
+~ Ein Kondensator von etwa 47 µF oder mehr am Stecker beseitigt den Sprung, wenn es kein Keramikkondensator ist.
 
 {jumps}, and {who} is made for {1} V. {helps}
-?
+~ {jumps}, und {who} ist für {1} V gebaut. {helps}
 
 Not every part can take that
-?
+~ Nicht jedes Bauteil hält das aus
 
 Look in the data sheet of {1} whether it bears that
-?
+~ Sehen Sie im Datenblatt von {1} nach, ob es das aushält
 
 {jumps}. {who}. {helps}
-?
+~ {jumps}. {who}. {helps}
 
 {name} doesn't come up after the board is plugged in.
-?
+~ {name} läuft nicht an, nachdem die Leiterplatte eingesteckt wurde.
 
 {name} falls to {1} V when all chips start to take their most at once
-?
+~ {name} fällt auf {1} V, wenn alle Chips gleichzeitig beginnen, ihr Höchstes aufzunehmen
 
 {falls}. Its cable loses the rest, so use a short and thick one.
-?
+~ {falls}. Den Rest verliert das Kabel, nehmen Sie also ein kurzes und dickes.
 
 {falls}, and then recovers. More capacitors at it help.
-?
+~ {falls}, und erholt sich dann. Mehr Kondensatoren daran helfen.
 
 {open} supplies have no copper yet to some of their parts, so what is lost there is missing.
-?
+~ {open} Versorgungen haben zu einigen ihrer Bauteile noch kein Kupfer, deshalb fehlt, was dort verloren geht.
 
 No copper joins {from} to {to} and others on {net}, so what is lost there is missing.
-?
+~ Kein Kupfer verbindet {from} mit {to} und anderen an {net}, deshalb fehlt, was dort verloren geht.
 
 No copper joins {from} to {to} on {net}, so what is lost there is missing.
-?
+~ Kein Kupfer verbindet {from} mit {to} an {net}, deshalb fehlt, was dort verloren geht.
 
 areas
-?
+~ Flächen
 
 Only {1} V of the {2} V of {3} arrive at {4}. The rest is lost in the copper, mostly in {place}.
-?
+~ Von den {2} V von {3} kommen nur {1} V bei {4} an. Der Rest geht im Kupfer verloren, das meiste in {place}.
 
 The board itself gets {warm} warm when all chips take their most without pause. {name} is the warmest, from {takes}.
-?
+~ Die Leiterplatte selbst wird {warm} warm, wenn alle Chips ohne Pause ihr Höchstes aufnehmen. {name} ist am wärmsten, durch {takes}.
 
 The board itself gets {warm} warm when all chips take their most without pause, without moving air or a heat sink. {name} is the warmest, from {takes}.
-?
+~ Die Leiterplatte selbst wird {warm} warm, wenn alle Chips ohne Pause ihr Höchstes aufnehmen, ohne bewegte Luft oder Kühlkörper. {name} ist am wärmsten, durch {takes}.
 
 {part} feeds {net}, but its resistors set {made} V. Taken as {named} V here.
-?
+~ {part} speist {net}, aber seine Widerstände stellen {made} V ein. Hier mit {named} V angenommen.
 
 {part} feeds {net}, but its name says {made} V. Taken as {named} V here.
-?
+~ {part} speist {net}, aber sein Name sagt {made} V. Hier mit {named} V angenommen.
 
 {name} is off, as its enable pin is at ground. {made} has no power from it.
-?
+~ {name} ist aus, denn sein Freigabe-Pin liegt an Masse. {made} bekommt davon keine Spannung.
 
 {text}.
-?
+~ {text}.
 
 {text} when all chips take their most.
-?
+~ {text}, wenn alle Chips ihr Höchstes aufnehmen.
 
 {name} has only {1} V instead of {2} V
-?
+~ {name} hat nur {1} V statt {2} V
 
 {name} turns {1} into heat, and its size can take {2}
-?
+~ {name} setzt {1} in Wärme um, und seine Größe verträgt {2}
 
 {name} gets {1} warm, from {2}
-?
+~ {name} wird {1} warm, durch {2}
 
 {1} gets {2} V, and is made for {3} V at most
-?
+~ {1} bekommt {2} V und ist für höchstens {3} V gebaut
 
 {1} gets {2} V, and only starts from {3} V on
-?
+~ {1} bekommt {2} V und läuft erst ab {3} V an
 
 {1} stays off, as its enable pin gets {2} V and needs {3} V
-?
+~ {1} bleibt aus, denn sein Freigabe-Pin bekommt {2} V und braucht {3} V
 
 {1} has to give {2}, and it can give {3}
-?
+~ {1} muss {2} liefern und kann {3} liefern
 
 {1} gets {2}, which is a lot for a light
-?
+~ {1} bekommt {2}, das ist viel für eine LED
 
 {1} carries {2}, and is made for {3}
-?
+~ {1} trägt {2} und ist für {3} gebaut
 
 {1} would get {2} warm while it charges, from {3}. Most chargers then charge slower instead.
-?
+~ {1} würde beim Laden {2} warm, durch {3}. Die meisten Laderegler laden dann stattdessen langsamer.
 
 over {REAL} °C
-?
+~ über {REAL} °C
 
 about {celsius} °C
-?
+~ etwa {celsius} °C
 
 Nothing gets that hot: either it burns, or it is taken for something that it isn't.
-?
+~ So heiß wird nichts: Entweder brennt es, oder es wird für etwas gehalten, was es nicht ist.
 
 Nothing gets that hot: either it burns, or it is taken for something that it isn't ({says}).
-?
+~ So heiß wird nichts: Entweder brennt es, oder es wird für etwas gehalten, was es nicht ist ({says}).
 
 # ---- ready
 
 its Bluetooth isn't simulated
-?
+~ sein Bluetooth wird nicht simuliert
 
 its Bluetooth isn't simulated. Its colour lamp is at GPIO48, as on version 1.0; version 1.1 has it at GPIO38
-?
+~ sein Bluetooth wird nicht simuliert. Seine Farb-LED liegt an GPIO48, wie bei Version 1.0; bei Version 1.1 liegt sie an GPIO38
 
 its Zigbee and Thread aren't simulated
-?
+~ sein Zigbee und Thread werden nicht simuliert
 
 its Wi-Fi and the lamp behind that aren't simulated
-?
+~ sein WLAN und die LED dahinter werden nicht simuliert
 
 its Bluetooth and the sensors on it aren't simulated
-?
+~ sein Bluetooth und seine Sensoren werden nicht simuliert
 
 its Bluetooth, sensors, microphone and second flash aren't simulated
-?
+~ sein Bluetooth, seine Sensoren, sein Mikrofon und sein zweiter Flash-Speicher werden nicht simuliert
 
 its Bluetooth, colour lamp and second flash aren't simulated
-?
+~ sein Bluetooth, seine Farb-LED und sein zweiter Flash-Speicher werden nicht simuliert
 
 its Bluetooth and the switch of its VCC at P0.13 aren't simulated
-?
+~ sein Bluetooth und der Schalter seines VCC an P0.13 werden nicht simuliert
 
 its Bluetooth isn't simulated, and D0, D3, D4 and D10 lead nowhere, as its maker tells them only in a picture
-?
+~ sein Bluetooth wird nicht simuliert, und D0, D3, D4 und D10 führen nirgendwohin, denn sein Hersteller zeigt sie nur in einem Bild
 
 its Zigbee and Thread and its own lamp at GPIO0 aren't simulated
-?
+~ sein Zigbee und Thread und seine eigene LED an GPIO0 werden nicht simuliert
 
 its Bluetooth, its camera and its microphone aren't simulated
-?
+~ sein Bluetooth, seine Kamera und sein Mikrofon werden nicht simuliert
 
 its Bluetooth, its gauge for the battery and the switch of its colour lamp at GPIO21 aren't simulated
-?
+~ sein Bluetooth, seine Akkuanzeige und der Schalter seiner Farb-LED an GPIO21 werden nicht simuliert
 
 its Bluetooth and the switch of its colour lamp at GPIO38 aren't simulated
-?
+~ sein Bluetooth und der Schalter seiner Farb-LED an GPIO38 werden nicht simuliert
 
 its gauge for the battery and the switch of its colour lamp at GPIO21 aren't simulated
-?
+~ seine Akkuanzeige und der Schalter seiner Farb-LED an GPIO21 werden nicht simuliert
 
 the switch of its colour lamp at GPIO38 isn't simulated
-?
+~ der Schalter seiner Farb-LED an GPIO38 wird nicht simuliert
 
 its Bluetooth, its camera, its card and its bright lamp at GPIO4 aren't simulated
-?
+~ sein Bluetooth, seine Kamera, seine Karte und seine helle LED an GPIO4 werden nicht simuliert
 
 its Bluetooth and the switch of its colour lamp at GPIO2 aren't simulated
-?
+~ sein Bluetooth und der Schalter seiner Farb-LED an GPIO2 werden nicht simuliert
 
 its Bluetooth and the switch of its colour lamp at GPIO8 aren't simulated
-?
+~ sein Bluetooth und der Schalter seiner Farb-LED an GPIO8 werden nicht simuliert
 
 a ready board that makes {1} V for up to {2} by itself, and takes {normal_ma} for its processor
-?
+~ ein fertiges Modul, das selbst {1} V für bis zu {2} erzeugt und {normal_ma} für seinen Prozessor aufnimmt
 
 a ready board that takes {normal_ma} for its processor
-?
+~ ein fertiges Modul, das {normal_ma} für seinen Prozessor aufnimmt
 
 # ---- report
 
 no supply was found on this board, so there is nothing to power up
-?
+~ auf dieser Leiterplatte wurde keine Versorgung gefunden, es gibt also nichts einzuschalten
 
 Fill zones
-?
+~ Kupferflächen füllen
 
 # ---- kick
 
 diode for {1} and more than {2} V
-?
+~ Diode für {1} und mehr als {2} V
 
 what switches it isn't known, so look at its data sheet for the diode that it wants
-?
+~ was es schaltet, ist nicht bekannt. Sehen Sie also in seinem Datenblatt nach, welche Diode es braucht
 
 the voltage of its supply isn't known
-?
+~ die Spannung seiner Versorgung ist nicht bekannt
 
 # ---- spark
 
 has a high voltage, for which other tests hold
-?
+~ hat eine hohe Spannung, für die andere Prüfungen gelten
 
 only the first {most} pins of a plug inside of a device are looked at
-?
+~ nur die ersten {most} Pins eines Steckers im Inneren eines Geräts werden geprüft
 
 couldn't be worked out: {why}
-?
+~ ließ sich nicht berechnen: {why}
 
 # ---- words
 
 This is a simulation and doesn't replace a test in a laboratory. It looks at what breaks, not at chips that only stumble and start again. Sparks through the air are different each time and aren't simulated, and the case of the device isn't seen.
-?
+~ Das ist eine Simulation und ersetzt keine Prüfung im Labor. Sie prüft, was kaputtgeht, nicht Chips, die nur stolpern und neu starten. Funken durch die Luft sind jedes Mal anders und werden nicht simuliert, und das Gehäuse des Geräts wird nicht berücksichtigt.
 
 more than {1} kV
-?
+~ mehr als {1} kV
 
 {part} pin {1}
-?
+~ {part} Pin {1}
 
 {part} pin {1} ({name})
-?
+~ {part} Pin {1} ({name})
 
 at the edge, for hands and cables
-?
+~ am Rand, für Hände und Kabel
 
 under a finger
-?
+~ unter einem Finger
 
 inside, only if a hand gets there
-?
+~ innen, nur wenn eine Hand dorthin kommt
 
 {own}, other pins
-?
+~ {own}, andere Pins
 
 its pin {1} ({2})
-?
+~ sein Pin {1} ({2})
 
 pin {1} ({2}), the weakest of these {count}
-?
+~ Pin {1} ({2}), der schwächste dieser {count}
 
 {called}: a spark reaches no chip
-?
+~ {called}: Ein Funke erreicht keinen Chip
 
 Behind {of} is nothing that a spark breaks, as far as is known.
-?
+~ Hinter {of} ist nichts, was ein Funke zerstört, soweit bekannt.
 
 {1} % of
-?
+~ {1} % von
 
 puts up to {1} V on the gate at {to}. That is {sum} what it bears for so short a time, about {2} V
-?
+~ legt bis zu {1} V an das Gate an {to}. Das ist {sum} dem, was es so kurz aushält, etwa {2} V
 
 sends up to {sends} into {to}. That is {sum} what it bears (about {bears} for 100 ns)
-?
+~ schickt bis zu {sends} in {to}. Das ist {sum} dem, was es aushält (etwa {bears} für 100 ns)
 
 sends up to {sends} into {to}. That is {sum} what it bears (about {bears} for 100 ns, as usual for chips)
-?
+~ schickt bis zu {sends} in {to}. Das ist {sum} dem, was es aushält (etwa {bears} für 100 ns, wie bei Chips üblich)
 
 A spark of {1} kV into {of} {gets}.
-?
+~ Ein Funke von {1} kV in {of} {gets}.
 
 It breaks from about {1} on.
-?
+~ Es geht ab etwa {1} kaputt.
 
 It bears about {1}.
-?
+~ Es hält etwa {1} aus.
 
 Some of the copper isn't laid yet, so its length is only guessed.
-?
+~ Ein Teil des Kupfers ist noch nicht verlegt, seine Länge ist deshalb nur geschätzt.
 
 {called}: {guard} leads sparks away
-?
+~ {called}: {guard} leitet Funken ab
 
 {called}: bears it
-?
+~ {called}: hält es aus
 
 If its data sheet says more, write that into the field ESD of {1}, such as 8kV or 2kV HBM.
-?
+~ Nennt sein Datenblatt mehr, schreiben Sie das in das Feld ESD von {1}, zum Beispiel 8kV oder 2kV HBM.
 
 {own}: nothing leads sparks away
-?
+~ {own}: Nichts leitet Funken ab
 
 {own}: {guard} is too far away
-?
+~ {own}: {guard} ist zu weit weg
 
 {own}: {guard} lets too much through
-?
+~ {own}: {guard} lässt zu viel durch
 
 {guard} is {1} mm away, over {2} nH of copper.
-?
+~ {guard} ist {1} mm entfernt, über {2} nH Kupfer.
 
 Nothing simple that was tried is enough. Lead the line of {own} through a stronger protection first, then through a resistor.
-?
+~ Nichts Einfaches, das probiert wurde, genügt. Führen Sie die Leitung von {own} zuerst durch einen stärkeren Schutz, dann durch einen Widerstand.
 
 move {1} right beside {own}, so that the line passes it first
-?
+~ {1} direkt neben {own} setzen, sodass die Leitung zuerst daran vorbeigeht
 
 put a protection diode for {made} V right beside {own}, with a via to ground at its pad, such as USBLC6-2SC6 for two lines
-?
+~ eine Schutzdiode für {made} V direkt neben {own} setzen, mit einem Via zur Masse an ihrem Pad, zum Beispiel USBLC6-2SC6 für zwei Leitungen
 
 put a protection diode for {made} V right beside {own}, with a via to ground at its pad
-?
+~ eine Schutzdiode für {made} V direkt neben {own} setzen, mit einem Via zur Masse an ihrem Pad
 
 put {1} Ω into the line, between the protection and {2}
-?
+~ {1} Ω in die Leitung setzen, zwischen den Schutz und {2}
 
 {does}. It then bears about {1}.
-?
+~ {does}. Es hält dann etwa {1} aus.
 
 That is better, but not enough.
-?
+~ Das ist besser, aber nicht genug.
 
 Fast lines want one with less than 1 pF.
-?
+~ Schnelle Leitungen brauchen eine mit weniger als 1 pF.
 
 Not needed if plastic covers it.
-?
+~ Nicht nötig, wenn Kunststoff es abdeckt.
 
 When {switch} lets go of {own}, its {1}, as usual for its kind, go on.
-?
+~ Wenn {switch} {own} abschaltet, fließen die {1}, wie üblich für diese Art, weiter.
 
 When {switch} lets go of {own}, its {1} go on.
-?
+~ Wenn {switch} {own} abschaltet, fließen die {1} weiter.
 
 made for {1} V
-?
+~ für {1} V gebaut
 
 taken as made for {1} V, as its name tells nothing
-?
+~ als für {1} V gebaut angenommen, denn der Name sagt nichts
 
 With nothing there it would go to about {1} V.
-?
+~ Ohne etwas dort ginge es auf etwa {1} V.
 
 {own}: {switch} catches its kick
-?
+~ {own}: {switch} fängt die Spannungsspitze ab
 
 {goes} The diodes inside of {switch} lead them in a circle. {alone}
-?
+~ {goes} Die Dioden in {switch} führen sie im Kreis. {alone}
 
 {own}: {by} catches its kick
-?
+~ {own}: {by} fängt die Spannungsspitze ab
 
 {goes} {by} leads them in a circle. {alone}
-?
+~ {goes} {by} führt sie im Kreis. {alone}
 
 {own}: {switch} bears its kick
-?
+~ {own}: {switch} hält die Spannungsspitze aus
 
 {goes} {switch} gets {1} V and is {made}. {alone}
-?
+~ {goes} {switch} bekommt {1} V und ist {made}. {alone}
 
 {goes} {by} leads them on, so {switch} gets {1} V and is {made}. {alone}
-?
+~ {goes} {by} leitet sie weiter, sodass {switch} {1} V bekommt und {made} ist. {alone}
 
 It lets go after about {1} ms.
-?
+~ Es lässt nach etwa {1} ms los.
 
 {own}: {by} is the wrong way round
-?
+~ {own}: {by} ist verpolt eingebaut
 
 It conducts as soon as {switch} switches {own} on, and shorts the supply. Something will burn.
-?
+~ Es leitet, sobald {switch} {own} einschaltet, und schließt die Versorgung kurz. Etwas wird brennen.
 
 {own}: {by} holds its kick too high
-?
+~ {own}: {by} hält die Spannungsspitze zu hoch
 
 {own}: nothing catches its kick
-?
+~ {own}: Nichts fängt die Spannungsspitze ab
 
 They push {switch} to {1} V, and it is {made}. It breaks through and turns {2} mJ into heat each time.
-?
+~ Sie treiben {switch} auf {1} V, und es ist {made}. Es bricht durch und setzt jedes Mal {2} mJ in Wärme um.
 
 {switch} has no diode for that which is connected.
-?
+~ {switch} hat keine Diode, die angeschlossen ist.
 
 {goes} {breaks} {alone}
-?
+~ {goes} {breaks} {alone}
 
 Turn it round: its line, the cathode, belongs to the side of the supply.
-?
+~ Drehen Sie sie um: Ihr Strich, die Kathode, gehört zur Seite der Versorgung.
 
 Put a {1} right beside {own}: its line, the cathode, at {2}, the other end at {3}. {switch} then gets {4} V.
-?
+~ Setzen Sie eine {1} direkt neben {own}: ihren Strich, die Kathode, an {2}, das andere Ende an {3}. {switch} bekommt dann {4} V.
 
 The relay lets go some milliseconds later.
-?
+~ Das Relais lässt einige Millisekunden später los.
 
 A diode across {own} isn't enough. Take a switch that is made for more, or see what else holds {1} up.
-?
+~ Eine Diode über {own} genügt nicht. Nehmen Sie einen Schalter, der für mehr gebaut ist, oder sehen Sie nach, was {1} sonst noch oben hält.
 
 {own}: nothing for a coil there
-?
+~ {own}: Nichts für eine Spule dort
 
 {switch} switches this pin. If a relay, a valve or a motor is plugged in, its kick goes into {switch}.
-?
+~ {switch} schaltet diesen Pin. Wird ein Relais, ein Ventil oder ein Motor eingesteckt, geht dessen Spannungsspitze in {switch}.
 
 Put a diode from this pin to its supply, with its line at the supply. For lights and heaters nothing is needed.
-?
+~ Setzen Sie eine Diode von diesem Pin zu seiner Versorgung, mit dem Strich an der Versorgung. Für Lampen und Heizungen ist nichts nötig.
 
 # ---- sounder
 
 taken as one of {ohms} Ω, its value can say another, such as 4 Ω
-?
+~ als einer mit {ohms} Ω angenommen. Sein Wert kann etwas anderes angeben, zum Beispiel 4 Ω
 
 taken as one for {own} V
-?
+~ als einer für {own} V angenommen
 
 loudest at a usual frequency
-?
+~ am lautesten bei einer üblichen Frequenz
 
 whether it has a tone of its own isn't known, so it takes both, a tone or only its voltage. Its value can say it: Active buzzer 5V or Passive buzzer
-?
+~ ob er einen eigenen Ton hat, ist nicht bekannt, deshalb nimmt er beides an, einen Ton oder nur seine Spannung. Sein Wert kann es angeben: Active buzzer 5V oder Passive buzzer
 
 # ---- spread
 
 That is mostly because of {1}.
-?
+~ Das liegt vor allem an {1}.
 
 {name} can be up to {1} V on some boards, as parts differ, and {2} is made for {3} V.
-?
+~ {name} kann auf manchen Leiterplatten bis {1} V haben, weil Bauteile verschieden sind, und {2} ist für {3} V gebaut.
 
 {name} can be anywhere from {1} to {2} V, as parts differ.
-?
+~ {name} kann zwischen {1} und {2} V liegen, weil Bauteile verschieden sind.
 
 # ---- stand
 
 a capacitor with other than two pins
-?
+~ ein Kondensator mit anderen als zwei Pins
 
 its value can't be read
-?
+~ sein Wert ist nicht lesbar
 
 its wire taken as {ohms} Ω
-?
+~ sein Draht mit {ohms} Ω angenommen
 
 taken as {ohms} Ω
-?
+~ mit {ohms} Ω angenommen
 
 does nothing while the voltage is normal
-?
+~ tut nichts, solange die Spannung normal ist
 
 a transformer only passes on what changes
-?
+~ ein Transformator überträgt nur, was sich ändert
 
 taken as turned to the middle
-?
+~ als in der Mitte stehend angenommen
 
 a shunt whose pins 2 and 3 only feel the voltage
-?
+~ ein Shunt, dessen Pins 2 und 3 nur die Spannung messen
 
 which pins belong together isn't known
-?
+~ welche Pins zusammengehören, ist nicht bekannt
 
 closed between 1 and 2
-?
+~ zwischen 1 und 2 geschlossen
 
 closed between 2 and 3
-?
+~ zwischen 2 und 3 geschlossen
 
 taken as open
-?
+~ als offen angenommen
 
 taken as not pressed
-?
+~ als nicht gedrückt angenommen
 
 taken as switched on
-?
+~ als eingeschaltet angenommen
 
 which of its pins are K and A isn't known
-?
+~ welche seiner Pins K und A sind, ist nicht bekannt
 
 which of its pins is REF isn't known
-?
+~ welcher seiner Pins REF ist, ist nicht bekannt
 
 holds {1} V
-?
+~ hält {1} V
 
 the voltage it holds isn't known
-?
+~ die Spannung, die es hält, ist nicht bekannt
 
 which way its diodes point isn't known
-?
+~ in welche Richtung seine Dioden zeigen, ist nicht bekannt
 
 a common diode that holds {volts} V
-?
+~ eine übliche Diode, die {volts} V hält
 
 a common Schottky diode
-?
+~ eine übliche Schottky-Diode
 
 a common silicon diode
-?
+~ eine übliche Siliziumdiode
 
 which way it points isn't known
-?
+~ in welche Richtung es zeigt, ist nicht bekannt
 
 a light with {volts} V
-?
+~ eine LED mit {volts} V
 
 taken as red, with 1.9 V
-?
+~ als rot angenommen, mit 1,9 V
 
 lights with 1.9 to 3 V
-?
+~ LEDs mit 1,9 bis 3 V
 
 a common P-channel transistor
-?
+~ ein üblicher P-Kanal-Transistor
 
 a common N-channel transistor
-?
+~ ein üblicher N-Kanal-Transistor
 
 a common NPN transistor
-?
+~ ein üblicher NPN-Transistor
 
 a common PNP transistor
-?
+~ ein üblicher PNP-Transistor
 
 which pin is which isn't known
-?
+~ welcher Pin welcher ist, ist nicht bekannt
 
 which pins are its coil isn't known
-?
+~ welche Pins seine Spule sind, ist nicht bekannt
 
 as usual for its kind
-?
+~ wie üblich für seine Art
 
 as usual for small ones
-?
+~ wie üblich für kleine
 
 its coil of {volts} V taken as {ohms} Ω, {usual}, its contacts as open
-?
+~ seine Spule für {volts} V mit {ohms} Ω angenommen, {usual}, seine Kontakte als offen
 
 its coil taken as {ohms} Ω, made for {volts} V, which is a guess, its contacts as open
-?
+~ seine Spule mit {ohms} Ω angenommen, für {volts} V gebaut, das ist geschätzt, seine Kontakte als offen
 
 which pins bring its power isn't known
-?
+~ welche Pins seine Versorgung bringen, ist nicht bekannt
 
 {1} normally, {2} at most
-?
+~ {1} normal, {2} höchstens
 
 only as a load: {amps}. What it does is up to its program
-?
+~ nur als Last: {amps}. Was es tut, bestimmt sein Programm
 
 lets the battery through, and takes {amps}
-?
+~ lässt die Batterie durch und nimmt {amps} auf
 
 only as a load: {amps}
-?
+~ nur als Last: {amps}
 
 its field Load can tell it, such as 2A or 5W
-?
+~ sein Feld Load kann es angeben, zum Beispiel 2A oder 5W
 
 only as a load, guessed by its size: {amps}; {told}
-?
+~ nur als Last, nach seiner Größe geschätzt: {amps}; {told}
 
 ideal {what} that take {1}
-?
+~ ideale {what}, die {1} aufnehmen
 
 # ---- strain
 
 {1} V the wrong way round
-?
+~ {1} V verpolt
 
 across it
-?
+~ darüber
 
 at its gate
-?
+~ an seinem Gate
 
 as its supply
-?
+~ als Versorgung
 
 at a pin
-?
+~ an einem Pin
 
 through it
-?
+~ hindurch
 
 through a contact
-?
+~ durch einen Kontakt
 
 of heat
-?
+~ Wärme
 
 {name} is the wrong way round: its minus has {is} more than its plus. It can burst.
-?
+~ {name} ist verpolt: Sein Minus hat {is} mehr als sein Plus. Es kann platzen.
 
 {name} has {is} across it, and the drawing says {limit}. It can burst or burn.
-?
+~ An {name} liegen {is}, und die Zeichnung sagt {limit}. Es kann platzen oder brennen.
 
 {name} has {is} across it, and it is made for {limit}. It can burst or burn.
-?
+~ An {name} liegen {is}, und es ist für {limit} gebaut. Es kann platzen oder brennen.
 
 {name} has {is} across it, and ones like it are made for {limit}. It can burst or burn.
-?
+~ An {name} liegen {is}, und solche Bauteile sind für {limit} gebaut. Es kann platzen oder brennen.
 
 {name} has to hold {is} back, and the drawing says {limit}.
-?
+~ {name} muss {is} sperren, und die Zeichnung sagt {limit}.
 
 {name} has to hold {is} back, and it is made for {limit}.
-?
+~ {name} muss {is} sperren und ist für {limit} gebaut.
 
 {name} has to hold {is} back, and ones like it are made for {limit}.
-?
+~ {name} muss {is} sperren, und solche Bauteile sind für {limit} gebaut.
 
 Two resistors that divide the voltage, or a zener diode from gate to source, help.
-?
+~ Zwei Widerstände, die die Spannung teilen, oder eine Zenerdiode von Gate zu Source helfen.
 
 {name} gets {is} between its gate and its source, and the drawing says {limit} at most.
-?
+~ {name} bekommt {is} zwischen Gate und Source, und die Zeichnung sagt höchstens {limit}.
 
 {name} gets {is} between its gate and its source, and it is made for {limit} at most.
-?
+~ {name} bekommt {is} zwischen Gate und Source und ist für höchstens {limit} gebaut.
 
 {name} gets {is} between its gate and its source, and ones like it are made for {limit} at most.
-?
+~ {name} bekommt {is} zwischen Gate und Source, und solche Bauteile sind für höchstens {limit} gebaut.
 
 {name} gets {is}, and is made for {limit} at most.
-?
+~ {name} bekommt {is} und ist für höchstens {limit} gebaut.
 
 Pin {1} of {name} gets {is}, and bears about {limit}, a little above its supply. Two resistors or a level shifter help.
-?
+~ Pin {1} von {name} bekommt {is} und hält etwa {limit} aus, etwas über seiner Versorgung. Zwei Widerstände oder ein Pegelwandler helfen.
 
 A contact of {name} carries {is}, and the drawing says {limit}.
-?
+~ Ein Kontakt von {name} trägt {is}, und die Zeichnung sagt {limit}.
 
 A contact of {name} carries {is}, and it is made for {limit}.
-?
+~ Ein Kontakt von {name} trägt {is} und ist für {limit} gebaut.
 
 A contact of {name} carries {is}, and ones like it are made for {limit}.
-?
+~ Ein Kontakt von {name} trägt {is}, und solche Bauteile sind für {limit} gebaut.
 
 {name} carries {is}, and the drawing says {limit}.
-?
+~ {name} trägt {is}, und die Zeichnung sagt {limit}.
 
 {name} carries {is}, and it is made for {limit}.
-?
+~ {name} trägt {is} und ist für {limit} gebaut.
 
 {name} carries {is}, and ones like it are made for {limit}.
-?
+~ {name} trägt {is}, und solche Bauteile sind für {limit} gebaut.
 
 {name} turns {is} into heat, and the drawing says {limit}.
-?
+~ {name} setzt {is} in Wärme um, und die Zeichnung sagt {limit}.
 
 {name} turns {is} into heat, and it is made for {limit}.
-?
+~ {name} setzt {is} in Wärme um und ist für {limit} gebaut.
 
 {name} turns {is} into heat, and ones like it are made for {limit}.
-?
+~ {name} setzt {is} in Wärme um, und solche Bauteile sind für {limit} gebaut.
 
 {name} has {is} across it, and the drawing says {limit}.
-?
+~ An {name} liegen {is}, und die Zeichnung sagt {limit}.
 
 {name} has {is} across it, and it is made for {limit}.
-?
+~ An {name} liegen {is}, und es ist für {limit} gebaut.
 
 {name} has {is} across it, and ones like it are made for {limit}.
-?
+~ An {name} liegen {is}, und solche Bauteile sind für {limit} gebaut.
 
 {1} ({2} {3})
-?
+~ {1} ({2} {3})
 
 Close to what they are made for, so better take some that bear more: {names}.
-?
+~ Nah an dem, wofür sie gebaut sind, nehmen Sie also besser welche, die mehr aushalten: {names}.
 
 Close to what they are made for, so better take some that bear more: {names} and {n} more.
-?
+~ Nah an dem, wofür sie gebaut sind, nehmen Sie also besser welche, die mehr aushalten: {names} und {n} weitere.
 
 # ---- told
 
 {before}; {says}
-?
+~ {before}; {says}
 
 its field Load says "{text}", which can't be read as 2A or 5W
-?
+~ in seinem Feld Load steht „{text}“, das ist nicht lesbar als 2A oder 5W
 
 its field Load says {text}, but not from which supply, as in +5V=2A
-?
+~ in seinem Feld Load steht {text}, aber nicht, aus welcher Versorgung, wie in +5V=2A
 
 nothing of {1} is at it
-?
+~ nichts von {1} liegt daran
 
 what hangs on it takes {text}, as its field Load says
-?
+~ was daran hängt, nimmt {text} auf, wie in seinem Feld Load steht
 
 makes {text} of heat, as its field Load says
-?
+~ erzeugt {text} Wärme, wie in seinem Feld Load steht
 
 its field Load says {text}, but only heat can be told for it, as in 2.6W
-?
+~ in seinem Feld Load steht {text}, aber dafür lässt sich nur Wärme angeben, wie in 2.6W
 
 a load of {text}, as its field Load says
-?
+~ eine Last von {text}, wie in seinem Feld Load steht
 
 , but it takes nothing from {1}
-?
+~ , aber es nimmt nichts aus {1} auf
 
 # ---- trial
 
 can burn or burst
-?
+~ kann brennen oder platzen
 
 can kill other parts
-?
+~ kann andere Bauteile zerstören
 
 stops the board or a part of it
-?
+~ legt die Leiterplatte oder einen Teil davon still
 
 goes on, but wrong
-?
+~ läuft weiter, aber falsch
 
 nothing to see
-?
+~ nichts zu sehen
 
 not worked out
-?
+~ nicht berechnet
 
 ground
-?
+~ Masse
 
 hangs on the mains
-?
+~ hängt an der Netzspannung
 
 a ready module, which its maker answers for
-?
+~ ein fertiges Modul, für das sein Hersteller einsteht
 
 brings no power, and what is plugged in isn't known
-?
+~ bringt keine Versorgung, und was eingesteckt ist, ist nicht bekannt
 
 has no model
-?
+~ hat kein Modell
 
 takes no part in what is simulated
-?
+~ nimmt nicht an dem teil, was simuliert wird
 
 put in the wrong way round
-?
+~ falsch herum eingebaut
 
 fed with plus and minus swapped
-?
+~ mit vertauschtem Plus und Minus gespeist
 
 Nothing: something holds it back
-?
+~ Nichts: Etwas hält es zurück
 
 The clock runs a little too fast, or doesn't start, and no voltage at rest tells it
-?
+~ Der Takt läuft etwas zu schnell oder startet nicht, und keine Spannung im Ruhezustand verrät es
 
 open
-?
+~ unterbrochen
 
 The clock stops, and no voltage at rest tells it
-?
+~ Der Takt bleibt stehen, und keine Spannung im Ruhezustand verrät es
 
 shorted
-?
+~ kurzgeschlossen
 
 The supply of {1} gets less quiet than it should be: {2} times what is allowed
-?
+~ Die Versorgung von {1} wird weniger ruhig, als sie sein sollte: das {2}-Fache des Erlaubten
 
 Nothing: the other capacitors on this supply are enough
-?
+~ Nichts: Die anderen Kondensatoren an dieser Versorgung genügen
 
 Nothing at rest. What it does for signals isn't simulated
-?
+~ Nichts im Ruhezustand. Was es für Signale tut, wird nicht simuliert
 
 Nothing at rest: both sides have the same voltage
-?
+~ Nichts im Ruhezustand: Beide Seiten haben dieselbe Spannung
 
 turned round
-?
+~ umgedreht
 
 Nothing: it has no voltage
-?
+~ Nichts: Es hat keine Spannung
 
 Nothing, until the next surge or spark: then nothing holds it back
-?
+~ Nichts, bis zur nächsten Überspannung oder zum nächsten Funken: Dann hält ihn nichts zurück
 
 shorted from {1} to ground
-?
+~ kurzgeschlossen von {1} nach Masse
 
 Nothing at rest
-?
+~ Nichts im Ruhezustand
 
 The clock of {1} stops, and no voltage at rest tells it
-?
+~ Der Takt von {1} bleibt stehen, und keine Spannung im Ruhezustand verrät es
 
 Nothing, until the next short: then this fuse doesn't stop it
-?
+~ Nichts, bis zum nächsten Kurzschluss: Dann unterbricht ihn diese Sicherung nicht
 
 Nothing at rest. If it catches the kick of a coil or a motor, what switches that dies soon
-?
+~ Nichts im Ruhezustand. Wenn sie die Spannungsspitze einer Spule oder eines Motors abfängt, geht bald kaputt, was diese schaltet
 
 Nothing at rest, but it no longer holds back what comes the other way
-?
+~ Nichts im Ruhezustand, aber es hält nicht mehr zurück, was aus der anderen Richtung kommt
 
 Nothing at rest. What it switches stays off
-?
+~ Nichts im Ruhezustand. Was es schaltet, bleibt aus
 
 Nothing at rest. What it switches stays on for good
-?
+~ Nichts im Ruhezustand. Was es schaltet, bleibt für immer an
 
 Nothing at rest, but it does nothing any more
-?
+~ Nichts im Ruhezustand, aber es tut nichts mehr
 
 Nothing at rest. It stays as if it were pressed
-?
+~ Nichts im Ruhezustand. Es bleibt, als wäre es gedrückt
 
 It stays dark
-?
+~ Es bleibt dunkel
 
 Nothing at rest, but it never switches
-?
+~ Nichts im Ruhezustand, aber es schaltet nie
 
 Nothing at rest. It stays switched
-?
+~ Nichts im Ruhezustand. Es bleibt geschaltet
 
 never closes
-?
+~ schließt nie
 
 Nothing pulls {1} up any more, so nobody can talk on this bus
-?
+~ Nichts zieht {1} mehr hoch, deshalb kann auf diesem Bus niemand senden
 
 shorted from drain to source
-?
+~ kurzgeschlossen von Drain nach Source
 
 shorted from gate to source
-?
+~ kurzgeschlossen von Gate nach Source
 
 shorted from collector to emitter
-?
+~ kurzgeschlossen von Kollektor nach Emitter
 
 shorted from base to emitter
-?
+~ kurzgeschlossen von Basis nach Emitter
 
 {what}, {1}
-?
+~ {what}, {1}
 
 stuck closed
-?
+~ bleibt geschlossen hängen
 
 contacts stuck together
-?
+~ Kontakte verschweißt
 
 Nothing else at rest: only what it does itself is gone
-?
+~ Sonst nichts im Ruhezustand: Nur was es selbst tut, fällt aus
 
 dead: makes nothing
-?
+~ defekt: liefert nichts
 
 dead or not soldered
-?
+~ defekt oder nicht gelötet
 
 shorted from its supply of {1} to ground
-?
+~ kurzgeschlossen von seiner Versorgung {1} nach Masse
 
 shorted from its supply to ground
-?
+~ kurzgeschlossen von seiner Versorgung nach Masse
 
 its switch shorted to ground
-?
+~ sein Schalter nach Masse kurzgeschlossen
 
 its switch shorted
-?
+~ sein Schalter kurzgeschlossen
 
 shorted from input to output
-?
+~ kurzgeschlossen von Eingang nach Ausgang
 
 shorted from input to battery
-?
+~ kurzgeschlossen von Eingang nach Batterie
 
 it doesn't come to rest
-?
+~ es kommt nicht zur Ruhe
 
 The broken part itself
-?
+~ Das defekte Bauteil selbst
 
 {name} gets {1} hot, from {2}
-?
+~ {name} wird {1} heiß, durch {2}
 
 {name} has {is} the wrong way round and can burst
-?
+~ {name} liegt mit {is} verpolt an und kann platzen
 
 {name} has {is} across it, and is made for {limit}
-?
+~ An {name} liegen {is}, und es ist für {limit} gebaut
 
 {name} gets {is} at its gate, and bears {limit}
-?
+~ {name} bekommt {is} an seinem Gate und hält {limit} aus
 
 {name} gets {is} at pin {1}, and bears about {limit}
-?
+~ {name} bekommt {is} an Pin {1} und hält etwa {limit} aus
 
 a contact of {name} carries {is}, and is made for {limit}
 ?
