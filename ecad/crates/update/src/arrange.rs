@@ -94,12 +94,18 @@ pub fn wait(board: &Board) -> bool {
     }
     let is_near = |a: i64, b: i64| (a - b).abs() <= 2 * i64::from(GRID);
     let left = parts.iter().map(|r| r.min.x).min().unwrap_or(0);
+    let top = parts.iter().map(|r| r.min.y).min().unwrap_or(0);
+    // Parts of a finished board stand under each other too, but seldom as close as rows do.
+    let begins_row = |r: &Rect| {
+        let is_under = |o: &Rect| [GAP, BETWEEN_SHEETS].iter().any(|&gap| is_near(i64::from(o.max.y) + i64::from(gap), i64::from(r.min.y)));
+        is_near(i64::from(r.min.x), i64::from(left)) && (is_near(i64::from(r.min.y), i64::from(top)) || parts.iter().any(is_under))
+    };
     let is_in_row = |r: &&Rect| {
         let is_before = |o: &Rect| {
             is_near(i64::from(o.min.y), i64::from(r.min.y))
                 && is_near(i64::from(o.max.x) + i64::from(GAP), i64::from(r.min.x))
         };
-        is_near(i64::from(r.min.x), i64::from(left)) || parts.iter().any(is_before)
+        begins_row(r) || parts.iter().any(is_before)
     };
     // A few may have been moved or turned meanwhile.
     parts.iter().filter(is_in_row).count() * 10 >= parts.len() * 9

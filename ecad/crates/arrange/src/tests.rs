@@ -1102,7 +1102,7 @@ fn loose_tracks_under_a_part_that_moved_are_laid_again() {
     let mut plan = arrange(&board, Roles::of(&board), &options, &|_| true).remove(0);
     let to = pt(20 * MM, 25 * MM);
     with_copper(&mut board, &[("15 24.4", "25 24.4", "TX", false), ("15 28", "25 28", "TX", false)], &[]);
-    plan.moves[0].to = to;
+    (plan.moves[0].to, plan.moves[0].angle) = (to, ecad_geom::Angle(90.0));
     let old = old_tracks(&board, &plan);
     assert_eq!(old, [board.tracks[0].node]);
 }
