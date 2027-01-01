@@ -38,6 +38,8 @@ fn power(
         texts: [None, Some(((0.0, value), ""))],
         is_locked: false,
         is_drawn: false,
+        is_apart: false,
+        is_dead: false,
         footprint: String::new(),
         sheet: "",
         figures: String::new(),

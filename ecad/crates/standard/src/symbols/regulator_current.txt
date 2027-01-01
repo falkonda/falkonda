@@ -1,0 +1,5 @@
+# Limits of currents. How this is written stands in device.txt.
+$box1 = P -5.08,7.62 5.08,-7.62
+$pHV100K5_G = 1=VPP@0,10.16d2.54power_in 2=VNN@0,-10.16u2.54power_in 3=GATE@7.62,0l2.54output
+HV100K5-G | U all | $pHV100K5_G | $box1 | Limits the current when a board is plugged in under power, SOT-223-3 | hot swap controller inrush | SOT?223*TabPin2* | Package_TO_SOT_SMD:SOT-223-3_TabPin2
+HV101K5-G | U all | $pHV100K5_G | $box1 | Limits the current when a board is plugged in under power, SOT-223-3 | hot swap controller inrush | SOT?223*TabPin2* | Package_TO_SOT_SMD:SOT-223-3_TabPin2

@@ -46,6 +46,8 @@ pub(crate) struct Kind {
     /// What the sheet says in numbers, as in `facts.txt` of `ecad-library`.
     pub figures: String,
     pub is_drawn: bool,
+    pub is_apart: bool,
+    pub is_dead: bool,
     pub is_locked: bool,
 }
 
@@ -66,6 +68,8 @@ impl Kind {
             sheet: "",
             figures: String::new(),
             is_drawn: false,
+            is_apart: false,
+            is_dead: false,
             is_locked: false,
         }
     }
@@ -226,22 +230,35 @@ pub(crate) fn sign(
         let pins = legs.len() + others.iter().map(|o| o.1.len()).sum::<usize>();
         kind.footprint = format!("Resistor_THT:R_Array_SIP{pins}");
     }
-    let (low, high) = shape.bounds();
+    let (mut low, mut high) = shape.bounds();
+    // All parts of a case share the places of the texts. One that is a lot taller would have them inside.
+    for (other, _) in &others {
+        let (under, over) = other.bounds();
+        if over.1 > high.1 + 2.54 || under.1 < low.1 - 2.54 {
+            (low.1, high.1) = (low.1.min(under.1), high.1.max(over.1));
+        }
+    }
     let from = |turn: u32| legs.iter().filter(move |l| l.turn == turn && !l.is_hidden);
+    // The parts of a case share the places of the texts, so wires of all of them count.
+    let every = || legs.iter().chain(others.iter().flat_map(|o| &o.1)).filter(|l| !l.is_hidden);
+    let right = || every().filter(|l| l.turn == 180);
     // Beside the drawing, unless a pin with its number is in the way there.
     let is_free =
-        |l: &Leg| l.is_hidden || l.turn != 180 || l.at.1.abs() < 1.27 || l.at.1.abs() > 3.81;
+        |l: &Leg| l.turn != 180 || l.at.1.abs() < 1.27 || l.at.1.abs() > 3.81;
     // Between wires a text would be in the way of what they lead to.
     let is_middle = |l: &Leg| l.at.1.abs() < 1.27;
     let is_between =
-        from(180).any(is_middle) && from(180).any(|l| !is_middle(l) && l.at.1.abs() < 7.62);
+        right().any(is_middle) && right().any(|l| !is_middle(l) && l.at.1.abs() < 7.62);
     let is_tall = from(270).next().is_some()
         && !is_between
-        && legs.iter().all(|l| l.at.0 <= high.0 + 2.54 && is_free(l));
-    let texts = if is_tall {
+        && every().all(|l| l.at.0 <= high.0 + 2.54 && is_free(l));
+    let texts = if kind.reference.starts_with('#') {
+        // Only a picture: at most its value, in the middle.
+        [None, (kind.tell == Tell::Names).then_some(((0.0, 0.0), ""))]
+    } else if is_tall {
         let x = high.0 + 1.27;
         // Over and under a wire that comes from the right.
-        let y = if from(180).any(is_middle) { 2.54 } else { 1.27 };
+        let y = if right().any(is_middle) { 2.54 } else { 1.27 };
         [Some(((x, y), "left")), Some(((x, -y), "left"))]
     } else {
         // Beside the wires.
@@ -262,6 +279,8 @@ pub(crate) fn sign(
         is_power: false,
         texts,
         is_drawn: kind.is_drawn,
+        is_apart: kind.is_apart,
+        is_dead: kind.is_dead,
         is_locked: kind.is_locked,
         footprint: kind.footprint,
         sheet: kind.sheet,
@@ -306,7 +325,8 @@ pub(crate) fn read(table: &'static str) -> Vec<File> {
             _ => panic!("{line:?} says not what its pins say"),
         };
         let rest_of_kind: Vec<&str> = kind.collect();
-        let [is_drawn, is_locked] = ["!", "lock"].map(|w| rest_of_kind.contains(&w));
+        let [is_drawn, is_locked, is_apart, is_dead] =
+            ["!", "lock", "apart", "dead"].map(|w| rest_of_kind.contains(&w));
         let stem = name.trim_end_matches('~');
         for is_full in [false, true] {
             if is_full && stem == name {
@@ -317,6 +337,8 @@ pub(crate) fn read(table: &'static str) -> Vec<File> {
                 footprint: rest.first().copied().unwrap_or_default().to_owned(),
                 sheet: rest.get(1).copied().unwrap_or_default(),
                 is_drawn,
+                is_apart,
+                is_dead,
                 is_locked,
                 ..Kind::new(
                     reference,

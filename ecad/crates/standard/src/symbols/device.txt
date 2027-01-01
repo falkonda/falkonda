@@ -1,4 +1,4 @@
-# Symbols of Device that no rule counts. NAME | REFERENCE and what pins say, ! if nobody buys it, lock if its parts are not alike | PINS | DRAWING | WHAT IT IS | WORDS TO FIND IT | FOOTPRINTS
+# Symbols of Device that no rule counts. NAME | REFERENCE and what pins say, ! if nobody buys it, lock if its parts are not alike, apart if it isn't on the board, dead if it isn't simulated | PINS | DRAWING | WHAT IT IS | WORDS TO FIND IT | FOOTPRINTS
 # A pin: number=name@x,y, the way to the part (r l u d) with the length, then the kind if it is not passive,
 # then how it is drawn if it is no plain line (`input:clock`, `output:inverted`).
 # A pin that can be something else too: `name::key@…`, and before it a line `$key = NAME,NAME:kind:look`.

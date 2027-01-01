@@ -198,6 +198,9 @@ pub(crate) struct Sign {
     pub is_locked: bool,
     /// Only copper: nobody buys it.
     pub is_drawn: bool,
+    /// Nothing for the board, and nothing for the simulation.
+    pub is_apart: bool,
+    pub is_dead: bool,
     pub shape: Shape,
     pub legs: Vec<Leg>,
     /// The second part of several in one case and those after it, each with a place of its own on the schematic.
@@ -219,7 +222,8 @@ impl Sign {
             Tell::Nothing => "(pin_numbers (hide yes)) (pin_names (offset 0) (hide yes))",
         });
         let bought = if self.is_drawn { "no" } else { "yes" };
-        let _ = write!(out, "(exclude_from_sim no) (in_bom {bought}) (on_board yes)");
+        let [placed, dead] = [!self.is_apart, self.is_dead].map(|is| if is { "yes" } else { "no" });
+        let _ = write!(out, "(exclude_from_sim {dead}) (in_bom {bought}) (on_board {placed})");
         let [reference, value] = self.texts;
         let fields = [
             ("Reference", self.reference, reference),

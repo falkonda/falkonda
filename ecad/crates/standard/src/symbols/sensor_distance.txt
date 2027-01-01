@@ -1,0 +1,9 @@
+# Sensors for distance. How this is written stands in device.txt.
+$box1 = P -7.62,12.7 7.62,-12.7
+$pTMF8820 = 1=VDD@0,15.24d2.54power_in 2=GND@0,-15.24u2.54power_in 3=GPIO0@-10.16,7.62r2.54tri_state 4=INT@-10.16,-5.08r2.54open_collector 5=SCL@-10.16,-2.54r2.54input 6=SDA@-10.16,0r2.54bidirectional 7=VDD@0,15.24d2.54hidden 8=GND@0,-15.24u2.54hidden 9=EN@-10.16,-7.62r2.54input 10=GPIO1@-10.16,5.08r2.54tri_state 11=GND@0,-15.24u2.54hidden 12=VDD@0,15.24d2.54hidden
+TMF8820 | U all | $pTMF8820 | $box1 | Distance up to 5m by light, 3x3 zones, I²C | time of flight ToF laser lidar | AMS*OLGA12* | Sensor_Distance:AMS_OLGA12
+TMF8821 | U all | $pTMF8820 | $box1 | Distance up to 5m by light, 3x3, 4x4, 3x6 zones, I²C | time of flight ToF laser lidar | AMS*OLGA12* | Sensor_Distance:AMS_OLGA12
+TMF8828 | U all | $pTMF8820 | $box1 | Distance up to 5m by light, 3x3, 4x4, 3x6, 8x8 zones, I²C | time of flight ToF laser lidar | AMS*OLGA12* | Sensor_Distance:AMS_OLGA12
+$pVL53L0CXV0DH1 = 1=AVDDVCSEL@2.54,15.24d2.54power_in 2=AVSSVCSEL@2.54,-15.24u2.54power_in 3=GND@0,-15.24u2.54power_in 4=GND@0,-15.24u2.54hidden 5=XSHUT@-10.16,-7.62r2.54input 6=GND@0,-15.24u2.54hidden 7=GPIO1@-10.16,5.08r2.54open_collector 8=DNC@-7.62,7.62r2.54no_connecthidden 9=SDA@-10.16,0r2.54bidirectional 10=SCL@-10.16,-2.54r2.54input 11=AVDD@0,15.24d2.54power_in 12=GND@0,-15.24u2.54hidden
+VL53L0CXV0DH1 | U all | $pVL53L0CXV0DH1 | $box1 | Distance up to 2m by light, I²C | time of flight ToF laser lidar | ST*VL53L1x* | Sensor_Distance:ST_VL53L1x
+VL53L1CXV0FY1 | U all | $pVL53L0CXV0DH1 | $box1 | Distance up to 4m by light, I²C | time of flight ToF laser lidar | ST*VL53L1x* | Sensor_Distance:ST_VL53L1x

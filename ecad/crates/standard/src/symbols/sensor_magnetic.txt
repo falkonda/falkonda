@@ -1,0 +1,140 @@
+# Sensors for magnets, angles and the compass. How this is written stands in device.txt.
+$box1 = P -5.08,7.62 5.08,-7.62
+$box2 = P -10.16,10.16 10.16,-10.16
+$box3 = P -7.62,7.62 7.62,-7.62
+$box4 = P -10.16,7.62 10.16,-7.62
+$box5 = P -7.62,10.16 7.62,-10.16
+$box6 = P -7.62,5.08 7.62,-5.08
+$box7 = P -10.16,15.24 10.16,-15.24
+$a1 = INT:output,SDO:output
+$a2 = MS:input
+$a3 = SCL:input
+$a4 = SDA
+$a5 = INT:output,TRG:input
+$a6 = DO:output,SDA
+$a7 = CLK:input,SCL:input
+$a8 = ~{CS}:input
+$a9 = -Z:output
+$a10 = -A:output
+$a11 = -B:output
+$a12 = SPI_ENA:input
+$a13 = MOSI:input,SDAT
+$a14 = MISO:input
+$a15 = CLK:input
+$a16 = CLK:input,HS3:output,IIF_IDX:output
+$a17 = HS1:output,IIF_A:output,PWM:output,SPC:open_collector
+$a18 = HS2:output,IIF_B:output
+$pA1101xLH = 1=V_{CC}@-2.54,10.16d2.54power_in 2=V_{OUT}@7.62,0l2.54open_collector 3=GND@-2.54,-10.16u2.54power_in
+A1101xLH | U all | $pA1101xLH | $box1 | Notices a magnet, switches on at its south pole, 3.8V to 24V, SOT-23W | Hall switch unipolar | SOT?23* | Package_TO_SOT_SMD:SOT-23W
+$pA1101xUA = 1=V_{CC}@-2.54,10.16d2.54power_in 2=GND@-2.54,-10.16u2.54power_in 3=V_{OUT}@7.62,0l2.54open_collector
+A1101xUA | U all | $pA1101xUA | $box1 | Notices a magnet, switches on at its south pole, 3.8V to 24V, TO-92S | Hall switch unipolar | *TO?92S* | Package_TO_SOT_THT:TO-92S
+A1102xLH | U all | $pA1101xLH | $box1 | Notices a magnet, switches on at its south pole, 3.8V to 24V, SOT-23W | Hall switch unipolar | SOT?23* | Package_TO_SOT_SMD:SOT-23W
+A1103xLH | U all | $pA1101xLH | $box1 | Notices a magnet, switches on at its south pole, 3.8V to 24V, SOT-23W | Hall switch unipolar | SOT?23* | Package_TO_SOT_SMD:SOT-23W
+A1104xLH | U all | $pA1101xLH | $box1 | Notices a magnet, switches on at its south pole, 3.8V to 24V, SOT-23W | Hall switch unipolar | SOT?23* | Package_TO_SOT_SMD:SOT-23W
+A1106xLH | U all | $pA1101xLH | $box1 | Notices a magnet, switches on at its south pole, 3.8V to 24V, SOT-23W | Hall switch unipolar | SOT?23* | Package_TO_SOT_SMD:SOT-23W
+$pA1301xLH = 1=V_{CC}@-2.54,10.16d2.54power_in 2=V_{OUT}@7.62,0l2.54output 3=GND@-2.54,-10.16u2.54power_in
+A1301xLH | U all | $pA1301xLH | $box1 | Notices a magnet, output follows the field, 4.5V to 6V, SOT-23W | Hall linear | SOT?23W* | Package_TO_SOT_SMD:SOT-23W
+$pA1301xUA = 1=V_{CC}@-2.54,10.16d2.54power_in 2=GND@-2.54,-10.16u2.54power_in 3=V_{OUT}@7.62,0l2.54output
+A1301xUA | U all | $pA1301xUA | $box1 | Notices a magnet, output follows the field, 4.5V to 6V, TO-92S | Hall linear | *TO?92S* | Package_TO_SOT_THT:TO-92S
+A1302xLH | U all | $pA1301xLH | $box1 | Notices a magnet, output follows the field, 4.5V to 6V, SOT-23W | Hall linear | SOT?23W* | Package_TO_SOT_SMD:SOT-23W
+A1302xUA | U all | $pA1301xUA | $box1 | Notices a magnet, output follows the field, 4.5V to 6V, TO-92S | Hall linear | *TO?92S* | Package_TO_SOT_THT:TO-92S
+A1308xLHxx-1 | U all | $pA1301xLH | $box1 | Notices a magnet, output follows the field, 4.5V to 5.5V, SOT-23W | Hall linear | SOT?23W* | Package_TO_SOT_SMD:SOT-23W
+A1308xLHxx-2 | U all | $pA1301xLH | $box1 | Notices a magnet, output follows the field, 4.5V to 5.5V, SOT-23W | Hall linear | SOT?23W* | Package_TO_SOT_SMD:SOT-23W
+A1309xLHxx-9 | U all | $pA1301xLH | $box1 | Notices a magnet, output follows the field, 4.5V to 5.5V, SOT-23W | Hall linear | SOT?23W* | Package_TO_SOT_SMD:SOT-23W
+$pA1369xUA_10 = 1=V_{CC}@-2.54,10.16d2.54power_in 2=GND@-2.54,-10.16u2.54power_in 3=V_{OUT}@7.62,0l2.54bidirectional
+A1369xUA-10 | U all | $pA1369xUA_10 | $box1 | Notices a magnet, output follows the field, strength can be programmed, TO-92S | Hall linear | *TO?92S* | Package_TO_SOT_THT:TO-92S
+A1369xUA-24 | U all | $pA1369xUA_10 | $box1 | Notices a magnet, output follows the field, strength can be programmed, TO-92S | Hall linear | *TO?92S* | Package_TO_SOT_THT:TO-92S
+A3214xLH | U all | $pA1101xLH | $box1 | Notices a magnet, either pole, needs little current, 2.4V to 5.5V, SOT-23W | Hall switch omnipolar micropower | SOT?23W* | Package_TO_SOT_SMD:SOT-23W
+ACS73369xUAA-010B5 | U all | $pA1369xUA_10 | $box1 | Notices a magnet, output follows the field, strength can be programmed, TO-92S | Hall linear | *TO?92S* | Package_TO_SOT_THT:TO-92S
+$pAH1806_P = 1=VDD@0,10.16d2.54power_in 2=GND@0,-10.16u2.54power_in 3=OUTPUT@7.62,0l2.54open_collector
+AH1806-P | U all | $pAH1806_P | $box1 | Notices a magnet, either pole | Hall switch omnipolar | Diodes*SIP*4.1x1.5mm*P1.27mm* Diodes*SIP*4.1x1.5mm*P2.65mm*
+$pAH1806_W = 1=VDD@0,10.16d2.54power_in 2=OUTPUT@7.62,0l2.54open_collector 3=GND@0,-10.16u2.54power_in
+AH1806-W | U all | $pAH1806_W | $box1 | Notices a magnet, either pole, SC-59 | Hall switch omnipolar | SC?59* | Package_TO_SOT_SMD:SC-59
+$pAH1806_Z = 1=NC@5.08,2.54l2.54no_connecthidden 2=GND@0,-10.16u2.54power_in 3=NC@5.08,-2.54l2.54no_connecthidden 4=VDD@0,10.16d2.54power_in 5=OUTPUT@7.62,0l2.54open_collector
+AH1806-Z | U all | $pAH1806_Z | $box1 | Notices a magnet, either pole, SOT-553 | Hall switch omnipolar | SOT*553* | Package_TO_SOT_SMD:SOT-553
+AH452UA | U all | $pA1101xUA | $box1 | Notices a magnet, either pole, TO-92S | Hall switch omnipolar | *TO?92S* | Package_TO_SOT_THT:TO-92S
+$pAK7452 = 1=U@12.7,7.62l2.54output 2=V@12.7,5.08l2.54output 3=W@12.7,2.54l2.54output 4=NC@5.08,-10.16u2.54no_connecthidden 5=MISO@-12.7,5.08r2.54output 6=MOSI@-12.7,7.62r2.54input 7=SCLK@-12.7,2.54r2.54input 8=~{CSN}@-12.7,0r2.54input 9=VDD@0,12.7d2.54power_in 10=NC@7.62,-10.16u2.54no_connecthidden 11=TESTE@2.54,-12.7u2.54 12=VSS@0,-12.7u2.54power_in 13=ERROR@-12.7,-5.08r2.54output 14=Z@12.7,-7.62l2.54output 15=B@12.7,-5.08l2.54output 16=A@12.7,-2.54l2.54output
+AK7452 | U all | $pAK7452 | $box2 | Angle of a magnet, 14 bit, SPI, TSSOP-16 | encoder rotary Hall ABZ UVW | TSSOP*4.4x5mm*P0.65mm* | Package_SO:TSSOP-16_4.4x5mm_P0.65mm
+$pAS5045B = 1=~{MagINC}@-12.7,-5.08r2.54open_collector 2=~{MagDEC}@-12.7,-7.62r2.54open_collector 3=A@-12.7,7.62r2.54output 4=B@-12.7,5.08r2.54output 5=NC@10.16,-2.54l2.54no_connecthidden 6=I@-12.7,2.54r2.54output 7=VSS@0,-12.7u2.54power_in 8=PDIO@12.7,7.62l2.54input 9=DO@12.7,5.08l2.54output 10=CLK@12.7,2.54l2.54input 11=~{CS}@12.7,0l2.54input 12=PWM@12.7,-7.62l2.54output 13=NC@10.16,-5.08l2.54no_connecthidden 14=NC@2.54,-10.16u2.54no_connecthidden 15=VDD3V3@-2.54,12.7d2.54power_in 16=VDD5V@0,12.7d2.54power_in
+AS5045B | U all | $pAS5045B | $box2 | Angle of a magnet, 12 bit, SPI, SSOP-16 | encoder rotary Hall PWM ABI | SSOP*5.3x6.2mm*P0.65mm* | Package_SO:SSOP-16_5.3x6.2mm_P0.65mm
+$pAS5047D = 1=~{CS}@-12.7,0r2.54input 2=CLK@-12.7,2.54r2.54input 3=MISO@-12.7,5.08r2.54output 4=MOSI@-12.7,7.62r2.54input 5=TST@-12.7,-7.62r2.54input 6=B@12.7,5.08l2.54output 7=A@12.7,7.62l2.54output 8=W/PWM@12.7,-7.62l2.54output 9=V@12.7,-5.08l2.54output 10=U@12.7,-2.54l2.54output 11=VDD@0,12.7d2.54power_in 12=VDD3V3@-12.7,-5.08r2.54power_out 13=GND@0,-12.7u2.54power_in 14=I/PWM@12.7,2.54l2.54output
+AS5047D | U all | $pAS5047D | $box2 | Angle of a magnet, 14 bit, SPI, for motors that turn fast, TSSOP-14 | encoder rotary Hall PWM ABI UVW | TSSOP*4.4x5mm*P0.65mm* | Package_SO:TSSOP-14_4.4x5mm_P0.65mm
+$pAS5048A = 1=~{CSn}@-12.7,0r2.54input 2=CLK@-12.7,2.54r2.54input 3=MISO@-12.7,5.08r2.54output 4=MOSI@-12.7,7.62r2.54input 5=TEST@-7.62,-12.7u2.54 6=TEST@-5.08,-12.7u2.54 7=TEST@-2.54,-12.7u2.54 8=TEST@0,-12.7u2.54 9=TEST@2.54,-12.7u2.54 10=TEST@5.08,-12.7u2.54 11=VDD5V@0,12.7d2.54power_in 12=VDD3V@-2.54,12.7d2.54power_in 13=GND@7.62,-12.7u2.54power_in 14=PWM@12.7,0l2.54output
+AS5048A | U all | $pAS5048A | $box2 | Angle of a magnet, 14 bit, SPI, TSSOP-14 | encoder rotary Hall PWM | TSSOP*4.4x5mm*P0.65mm* | Package_SO:TSSOP-14_4.4x5mm_P0.65mm
+$pAS5048B = 1=SDA@-12.7,0r2.54bidirectional 2=SCL@-12.7,2.54r2.54input 3=A2@-12.7,5.08r2.54input 4=A1@-12.7,7.62r2.54input 5=TEST@-7.62,-12.7u2.54 6=TEST@-5.08,-12.7u2.54 7=TEST@-2.54,-12.7u2.54 8=TEST@0,-12.7u2.54 9=TEST@2.54,-12.7u2.54 10=TEST@5.08,-12.7u2.54 11=VDD5V@0,12.7d2.54power_in 12=VDD3V@-2.54,12.7d2.54power_in 13=GND@7.62,-12.7u2.54power_in 14=PWM@12.7,0l2.54output
+AS5048B | U all | $pAS5048B | $box2 | Angle of a magnet, 14 bit, I²C, TSSOP-14 | encoder rotary Hall PWM | TSSOP*4.4x5mm*P0.65mm* | Package_SO:TSSOP-14_4.4x5mm_P0.65mm
+$pAS5050A = 1=MOSI@-12.7,7.62r2.54input 2=MISO@-12.7,5.08r2.54output 3=SCK@-12.7,2.54r2.54input 4=~{SS}@-12.7,0r2.54input 5=NC@10.16,7.62l2.54no_connecthidden 6=NC@10.16,5.08l2.54no_connecthidden 7=NC@10.16,2.54l2.54no_connecthidden 8=NC@10.16,0l2.54no_connecthidden 9=TEST@0,-12.7u2.54 10=~{EN_INT}@-12.7,-7.62r2.54input 11=VDDp@0,12.7d2.54power_in 12=VDD@-2.54,12.7d2.54power_in 13=VSS@2.54,-12.7u2.54power_in 14=WM@-12.7,-2.54r2.54input 15=~{INT}@-12.7,-5.08r2.54output 16=NC@5.08,-10.16u2.54no_connecthidden 17=NC@7.62,-10.16u2.54no_connecthidden
+AS5050A | U all | $pAS5050A | $box2 | Angle of a magnet, 10 bit, SPI, QFN-16 | encoder rotary Hall | QFN*1EP*4x4mm*P0.65mm*PullBack* | Package_DFN_QFN:QFN-16-1EP_4x4mm_P0.65mm_EP2.7x2.7mm_PullBack
+AS5055A | U all | $pAS5050A | $box2 | Angle of a magnet, 12 bit, SPI, QFN-16 | encoder rotary Hall | QFN*1EP*4x4mm*P0.65mm*PullBack* | Package_DFN_QFN:QFN-16-1EP_4x4mm_P0.65mm_EP2.7x2.7mm_PullBack
+$pAS5510_DSO = 1=NC@7.62,2.54l2.54no_connecthidden 2=VSS@0,-10.16u2.54power_in 3=ADR@-10.16,-2.54r2.54 4=VDD@0,10.16d2.54power_in 5=Test@10.16,-2.54l2.54input 6=SDA@-10.16,2.54r2.54bidirectional 7=SCL@-10.16,5.08r2.54input 8=NC@7.62,5.08l2.54no_connecthidden
+AS5510-DSO | U all | $pAS5510_DSO | $box3 | Position of a magnet along a line, 10 bit, I²C, SOIC-8 | Hall linear | *SOIC*3.9x4.9mm?P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+$pAS5510_DWL = A1=VSS@0,-10.16u2.54power_in A2=ADR@-10.16,-2.54r2.54 A3=VDD@0,10.16d2.54power_in B1=SDA@-10.16,2.54r2.54bidirectional B2=SCL@-10.16,5.08r2.54input B3=Test@10.16,-2.54l2.54input
+AS5510-DWL | U all | $pAS5510_DWL | $box3 | Position of a magnet along a line, 10 bit, I²C, WLCSP-6 | Hall linear | WLCSP*1.46x1.1mm*P0.4mm* | Package_CSP:WLCSP-6_1.46x1.1mm_Layout3x2_P0.4mm
+$pBM1422AGMV = 1=AVDD@-2.54,10.16d2.54power_in 2=GND@0,-10.16u2.54power_in 3=VREG@12.7,-2.54l2.54 4=TEST1@10.16,2.54l2.54no_connecthidden 5=SDA@-12.7,2.54r2.54bidirectional 6=TEST2@10.16,0l2.54no_connecthidden 7=SCL@-12.7,5.08r2.54input 8=DRDY@12.7,5.08l2.54output 9=ADDR@-12.7,-5.08r2.54input 10=DVDD@2.54,10.16d2.54power_in
+BM1422AGMV | U all | $pBM1422AGMV | $box4 | Compass, 3 axes, I²C | magnetometer | *MLGA010V020A* | Package_LGA:Rohm_MLGA010V020A_LGA-10_2x2mm_P0.45mm_LayoutBorder2x3y
+$pBMM150 = A1=PS@10.16,-5.08l2.54input A3=SCK@-12.7,-2.54r2.54bidirectional A5=CSB@-12.7,-5.08r2.54input B2=VDDIO@-2.54,7.62d2.54power_in B4=SDI@-12.7,2.54r2.54bidirectional C1=SDO@-12.7,0r2.54bidirectional C5=GND@0,-10.16u2.54power_in D2=INT@10.16,0l2.54output D4=DRDY@10.16,2.54l2.54output E1=GND@0,-10.16u2.54hidden E3=GND@0,-10.16u2.54hidden E5=VDD@0,7.62d2.54power_in
+BMM150 | U all | $pBMM150 | P -10.16,5.08 7.62,-7.62 | Compass, 3 axes, I²C or SPI, WLCSP-12 | magnetometer | WLCSP*1.56x1.56mm*P0.4mm* | Package_CSP:WLCSP-12_1.56x1.56mm_P0.4mm
+$pDRV5033AJxDBZ = 1=VCC@-2.54,10.16d2.54power_in 2=OUT@7.62,0l2.54output 3=GND@-2.54,-10.16u2.54power_in
+DRV5033AJxDBZ | U all | $pDRV5033AJxDBZ | $box1 | Notices a magnet, either pole, 2.5V to 38V, SOT-23 | Hall switch omnipolar | SOT?23* | Package_TO_SOT_SMD:SOT-23
+$pDRV5033AJxLPG = 1=VCC@-2.54,10.16d2.54power_in 2=GND@-2.54,-10.16u2.54power_in 3=OUT@7.62,0l2.54output
+DRV5033AJxLPG | U all | $pDRV5033AJxLPG | $box1 | Notices a magnet, either pole, 2.5V to 38V, TO-92 | Hall switch omnipolar | TO?92* | Package_TO_SOT_THT:TO-92_Inline
+DRV5033FAxDBZ | U all | $pDRV5033AJxDBZ | $box1 | Notices a magnet, either pole, 2.5V to 38V, SOT-23 | Hall switch omnipolar | SOT?23* | Package_TO_SOT_SMD:SOT-23
+DRV5033FAxLPG | U all | $pDRV5033AJxLPG | $box1 | Notices a magnet, either pole, 2.5V to 38V, TO-92 | Hall switch omnipolar | TO?92* | Package_TO_SOT_THT:TO-92_Inline
+DRV5055A1xDBZxQ1 | U all | $pDRV5033AJxDBZ | $box1 | Notices a magnet, output follows the field, 3.3V or 5V, for cars, SOT-23 | Hall linear automotive | SOT?23* | Package_TO_SOT_SMD:SOT-23
+DRV5055A1xLPGxQ1 | U all | $pDRV5033AJxLPG | $box1 | Notices a magnet, output follows the field, 3.3V or 5V, for cars, TO-92 | Hall linear automotive | TO?92* | Package_TO_SOT_THT:TO-92_Inline
+DRV5055A2xDBZxQ1 | U all | $pDRV5033AJxDBZ | $box1 | Notices a magnet, output follows the field, 3.3V or 5V, for cars, SOT-23 | Hall linear automotive | SOT?23* | Package_TO_SOT_SMD:SOT-23
+DRV5055A2xLPGxQ1 | U all | $pDRV5033AJxLPG | $box1 | Notices a magnet, output follows the field, 3.3V or 5V, for cars, TO-92 | Hall linear automotive | TO?92* | Package_TO_SOT_THT:TO-92_Inline
+DRV5055A3xDBZxQ1 | U all | $pDRV5033AJxDBZ | $box1 | Notices a magnet, output follows the field, 3.3V or 5V, for cars, SOT-23 | Hall linear automotive | SOT?23* | Package_TO_SOT_SMD:SOT-23
+DRV5055A3xLPGxQ1 | U all | $pDRV5033AJxLPG | $box1 | Notices a magnet, output follows the field, 3.3V or 5V, for cars, TO-92 | Hall linear automotive | TO?92* | Package_TO_SOT_THT:TO-92_Inline
+DRV5055A4xDBZxQ1 | U all | $pDRV5033AJxDBZ | $box1 | Notices a magnet, output follows the field, 3.3V or 5V, for cars, SOT-23 | Hall linear automotive | SOT?23* | Package_TO_SOT_SMD:SOT-23
+DRV5055A4xLPGxQ1 | U all | $pDRV5033AJxLPG | $box1 | Notices a magnet, output follows the field, 3.3V or 5V, for cars, TO-92 | Hall linear automotive | TO?92* | Package_TO_SOT_THT:TO-92_Inline
+$pIST8308 = 1=SCL@-10.16,0r2.54input 2=AVDD@-2.54,12.7d2.54power_in 3=NC@-7.62,7.62r2.54no_connecthidden 4=NC@-7.62,5.08r2.54no_connecthidden 5=CAD0@10.16,-5.08l2.54input 6=CAD1@10.16,-7.62l2.54input 7=VPP@2.54,12.7d2.54 8=NC@7.62,5.08l2.54no_connecthidden 9=VSS@0,-12.7u2.54power_in 10=C1@10.16,2.54l2.54 11=VSS@0,-12.7u2.54hidden 12=NC@7.62,7.62l2.54no_connecthidden 13=DVDD@0,12.7d2.54power_in 14=~{RST}@-10.16,-7.62r2.54input 15=DRDY@-10.16,-2.54r2.54output 16=SDA@-10.16,2.54r2.54bidirectional
+IST8308 | U all | $pIST8308 | $box5 | Compass, 3 axes, I²C, LGA-16 | magnetometer | LGA*3x3mm*P0.5mm* | Package_LGA:LGA-16_3x3mm_P0.5mm
+IST8310 | U all | $pIST8308 | $box5 | Compass, 3 axes, I²C, LGA-16 | magnetometer | LGA*3x3mm*P0.5mm* | Package_LGA:LGA-16_3x3mm_P0.5mm
+$pLIS2MDL = 1=SCL/SPC@-12.7,2.54r2.54input 2=NC@-10.16,-5.08r2.54no_connecthidden 3=~{CS}@-12.7,5.08r2.54input 4=SDA/SDI/SDO@-12.7,0r2.54bidirectional 5=C1@12.7,-2.54l2.54power_out 6=GND@0,-12.7u2.54power_in 7=DRDY::a1@12.7,5.08l2.54output 8=GND@0,-12.7u2.54hidden 9=Vdd@0,12.7d2.54power_in 10=Vdd_IO@2.54,12.7d2.54power_in 11=NC@-10.16,-7.62r2.54no_connecthidden 12=NC@10.16,-7.62l2.54no_connecthidden
+LIS2MDL | U all | $pLIS2MDL | $box2 | Compass, 3 axes, I²C, LGA-12 | magnetometer | LGA*2x2mm*P0.5mm* | Package_LGA:LGA-12_2x2mm_P0.5mm
+$pLIS3MDL = 1=SCL/SPC@-12.7,2.54r2.54input 2=GND@0,-12.7u2.54hidden 3=GND@0,-12.7u2.54power_in 4=C1@12.7,-2.54l2.54power_out 5=Vdd@0,12.7d2.54power_in 6=Vdd_IO@2.54,12.7d2.54power_in 7=INT@12.7,2.54l2.54output 8=DRDY@12.7,5.08l2.54output 9=SDO/SA1@-12.7,-2.54r2.54bidirectional 10=~{CS}@-12.7,5.08r2.54input 11=SDA/SDI/SDO@-12.7,0r2.54bidirectional 12=GND@0,-12.7u2.54hidden
+LIS3MDL | U all | $pLIS3MDL | $box2 | Compass, 3 axes, I²C, LGA-12 | magnetometer | LGA*2x2mm*P0.5mm* | Package_LGA:LGA-12_2x2mm_P0.5mm
+$pMA730 = 1=SSD@-12.7,-5.08r2.54output 2=A@12.7,-2.54l2.54output 3=Z@12.7,-7.62l2.54output 4=MOSI@-12.7,7.62r2.54input 5=~{CS}@-12.7,0r2.54input 6=B@12.7,-5.08l2.54output 7=MISO@-12.7,5.08r2.54output 8=GND@0,-12.7u2.54power_in 9=PWM@12.7,7.62l2.54output 10=TEST@2.54,-12.7u2.54 11=MGL@12.7,2.54l2.54output 12=SCLK@-12.7,2.54r2.54input 13=VDD@0,12.7d2.54power_in 14=NC@5.08,-10.16u2.54no_connecthidden 15=SSCK@-12.7,-7.62r2.54input 16=MGH@12.7,5.08l2.54output 17=PAD@-2.54,-12.7u2.54input
+MA730 | U all | $pMA730 | $box2 | Angle of a magnet, 14 bit, SPI, QFN-16 | encoder rotary Hall PWM ABZ | QFN*1EP*3x3mm*P0.5mm* | Package_DFN_QFN:QFN-16-1EP_3x3mm_P0.5mm_EP1.75x1.75mm
+$pMLX90395xLW = 1=INT@-12.7,-7.62r2.54output 2=~{CS}::a2@-12.7,7.62r2.54input 3=SCLK::a3@-12.7,5.08r2.54input 4=V_{SS}@0,-12.7u2.54hidden 5=MOSI::a4@-12.7,2.54r2.54input 6=MISO@-12.7,0r2.54output 7=INT/TRG::a5@-12.7,-5.08r2.54bidirectional 8=V_{SS}@0,-12.7u2.54hidden 9=V_{SS}@0,-12.7u2.54hidden 10=V_{SS}@0,-12.7u2.54hidden 11=A1@12.7,7.62l2.54input 12=A0@12.7,5.08l2.54input 13=V_{SS}@0,-12.7u2.54power_in 14=V_{SS}@0,-12.7u2.54hidden 15=V_{DD}@0,12.7d2.54power_in 16=V_{SS}@0,-12.7u2.54hidden 17=V_{SS}@0,-12.7u2.54hidden
+MLX90395xLW | U all | $pMLX90395xLW | $box2 | Compass, 3 axes, I²C or SPI, QFN-16 | magnetometer | *QFN*3x3mm*P0.5mm*EP1.675x1.675mm* | Package_DFN_QFN:QFN-16-1EP_3x3mm_P0.5mm_EP1.675x1.675mm
+$pMMC5633NJL = A1=VSA@0,-7.62u2.54power_in A2=SCL@-10.16,2.54r2.54input B1=VDD@0,7.62d2.54power_in B2=SDA@-10.16,0r2.54bidirectional
+MMC5633NJL | U all | $pMMC5633NJL | $box6 | Compass, 3 axes, I²C or I3C, WLP-4 | magnetometer AMR | WLP*0.86x0.86mm?P0.4mm* | Package_BGA:WLP-4_0.86x0.86mm_P0.4mm
+$pMMC5883MA = 1=SCL@-10.16,2.54r2.54input 2=VDD@0,7.62d2.54power_in 3=NC@7.62,-5.08l2.54no_connecthidden 4=NC@7.62,2.54l2.54no_connecthidden 5=NC@7.62,5.08l2.54no_connecthidden 6=NC@7.62,-2.54l2.54no_connecthidden 7=NC@-5.08,-5.08u2.54no_connecthidden 8=NC@2.54,-5.08u2.54no_connecthidden 9=GND@0,-7.62u2.54power_in 10=CAP@10.16,0l2.54 11=GND@0,-7.62u2.54hidden 12=NC@5.08,-5.08u2.54no_connecthidden 13=VDDIO@2.54,7.62d2.54power_in 14=NC@-2.54,-5.08u2.54no_connecthidden 15=INT@-10.16,-2.54r2.54output 16=SDA@-10.16,0r2.54bidirectional
+MMC5883MA | U all | $pMMC5883MA | $box6 | Compass, 3 axes, I²C, LGA-16 | magnetometer | *LGA*3x3mm*P0.5mm* | Package_LGA:LGA-16_3x3mm_P0.5mm
+$pMT6701CT = 1=VDD@0,17.78d2.54power_in 2=MODE@-12.7,0r2.54input 3=OUT@12.7,-7.62l2.54output 4=GND@0,-17.78u2.54power_in 5=PUSH@12.7,-12.7l2.54output 6=A::a6@12.7,12.7l2.54output 7=B::a7@12.7,10.16l2.54output 8=Z::a8@12.7,7.62l2.54output
+MT6701CT | U all | $pMT6701CT | $box7 | Angle of a magnet, 14 bit, I²C or SPI, 3.3V to 5V, SO-8 | encoder rotary Hall ABZ UVW SSI | SO*3.9x4.9mm*P1.27mm* | Package_SO:SO-8_3.9x4.9mm_P1.27mm
+$pMT6701QT = 1=NC@-10.16,12.7r2.54no_connecthidden 2=NC@-10.16,10.16r2.54no_connecthidden 3=NC@-10.16,7.62r2.54no_connecthidden 4=NC@-10.16,5.08r2.54no_connecthidden 5=PUSH@12.7,-12.7l2.54output 6=A::a6@12.7,12.7l2.54output 7=B::a7@12.7,10.16l2.54output 8=Z::a8@12.7,7.62l2.54output 9=W::a9@12.7,-2.54l2.54output 10=NC@-10.16,2.54r2.54no_connecthidden 11=U::a10@12.7,2.54l2.54output 12=V::a11@12.7,0l2.54output 13=VDD@0,17.78d2.54power_in 14=MODE@-12.7,0r2.54input 15=OUT@12.7,-7.62l2.54output 16=GND@0,-17.78u2.54power_in 17=GND@0,-17.78u2.54hidden
+MT6701QT | U all | $pMT6701QT | $box7 | Angle of a magnet, 14 bit, I²C or SPI, 3.3V to 5V, QFN-16 | encoder rotary Hall ABZ UVW SSI | QFN*1EP*3x3mm*P0.5mm* | Package_DFN_QFN:QFN-16-1EP_3x3mm_P0.5mm_EP1.7x1.7mm
+$pMT6816CT = 1=~{CS}@12.7,-2.54l2.54input 2=HVPP::a12@-12.7,0r2.54input 3=OUT@12.7,-5.08l2.54output 4=VDD@0,10.16d2.54power_in 5=A/U::a13@12.7,5.08l2.54output 6=B/V::a14@12.7,2.54l2.54output 7=Z/W::a15@12.7,0l2.54output 8=GND@0,-10.16u2.54power_in
+MT6816CT | U all | $pMT6816CT | $box4 | Angle of a magnet, 14 bit, SPI, SO-8 | encoder rotary Hall ABZ UVW PWM | SO*3.9x4.9mm*P1.27mm* | Package_SO:SO-8_3.9x4.9mm_P1.27mm
+$pSM351LT = 1=VCC@-5.08,7.62d2.54power_in 2=OUTPUT@10.16,0l2.54output 3=GND@-5.08,-7.62u2.54power_in
+SM351LT | U all | $pSM351LT | $box6 | Notices a magnet, either pole, SOT-23 | Hall switch magnetoresistive | SOT?23* | Package_TO_SOT_SMD:SOT-23
+SM353LT | U all | $pSM351LT | $box6 | Notices a magnet, either pole, SOT-23 | Hall switch magnetoresistive | SOT?23* | Package_TO_SOT_SMD:SOT-23
+$pSi7210_B_xx_IM2 = 1=GND@0,-7.62u2.54power_in 2=SCL@-10.16,2.54r2.54input 4=SDA@-10.16,0r2.54bidirectional 5=GND@2.54,-7.62u2.54power_in 6=Out@10.16,0l2.54bidirectional 8=V_{DD}@0,7.62d2.54power_in
+Si7210-B-xx-IM2 | U all | $pSi7210_B_xx_IM2 | $box6 | Notices a magnet and measures it, and the temperature, I²C, TDFN-8 | Hall switch linear thermometer | TDFN-8*1.4x1.6mm*P0.4mm* | Package_DFN_QFN:TDFN-8_1.4x1.6mm_P0.4mm
+$pSi7210_B_xx_IV = 1=SDA@-10.16,0r2.54bidirectional 2=GND@0,-7.62u2.54power_in 3=SCL@-10.16,2.54r2.54input 4=V_{DD}@0,7.62d2.54power_in 5=ALERT@10.16,0l2.54output
+Si7210-B-xx-IV | U all | $pSi7210_B_xx_IV | $box6 | Notices a magnet and measures it, and the temperature, I²C, SOT-23-5 | Hall switch linear thermometer | SOT-23-5* | Package_TO_SOT_SMD:SOT-23-5
+$pTLE5012B = 1=IFC::a16@10.16,-2.54l2.54bidirectional 2=SCK@-10.16,-2.54r2.54input 3=CSQ@-10.16,2.54r2.54input 4=DATA@-10.16,0r2.54bidirectional 5=IFA::a17@10.16,2.54l2.54bidirectional 6=VDD@0,10.16d2.54power_in 7=GND@0,-10.16u2.54power_in 8=IFB::a18@10.16,0l2.54output
+TLE5012B | U all | $pTLE5012B | $box3 | Angle of a magnet, 15 bit, SPI, SOIC-8 | encoder rotary GMR | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+$pTLV493D = 1=SCL/INT@-10.16,2.54r2.54bidirectional 2=GND@2.54,-10.16u2.54power_in 3=GND@0,-10.16u2.54power_in 4=VDD@0,12.7d2.54power_in 5=GND@-2.54,-10.16u2.54power_in 6=SDA/ADDR@-10.16,0r2.54bidirectional
+TLV493D | U all | $pTLV493D | P -7.62,10.16 7.62,-7.62 | Where a magnet is in space, 3 axes, I²C, SOT-23-6 | Hall linear joystick | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+$pTMAG5110A2xxDBV = 1=VCC@-2.54,10.16d2.54power_in 2=GND@-2.54,-10.16u2.54power_in 3=NC@0,-10.16u2.54 4=OUT1@7.62,2.54l2.54open_collector 5=OUT2@7.62,-2.54l2.54open_collector
+TMAG5110A2xxDBV | U all | $pTMAG5110A2xxDBV | $box1 | Notices how a magnet turns, two Hall sensors at right angles, SOT-23-5 | Hall latch encoder | SOT?23* | Package_TO_SOT_SMD:SOT-23-5
+TMAG5110A4xxDBV | U all | $pTMAG5110A2xxDBV | $box1 | Notices how a magnet turns, two Hall sensors at right angles, SOT-23-5 | Hall latch encoder | SOT?23* | Package_TO_SOT_SMD:SOT-23-5
+TMAG5110B2xxDBV | U all | $pTMAG5110A2xxDBV | $box1 | Notices how a magnet turns, two Hall sensors at right angles, SOT-23-5 | Hall latch encoder | SOT?23* | Package_TO_SOT_SMD:SOT-23-5
+TMAG5110B4xxDBV | U all | $pTMAG5110A2xxDBV | $box1 | Notices how a magnet turns, two Hall sensors at right angles, SOT-23-5 | Hall latch encoder | SOT?23* | Package_TO_SOT_SMD:SOT-23-5
+TMAG5110C2xxDBV | U all | $pTMAG5110A2xxDBV | $box1 | Notices how a magnet turns, two Hall sensors at right angles, SOT-23-5 | Hall latch encoder | SOT?23* | Package_TO_SOT_SMD:SOT-23-5
+TMAG5110C4xxDBV | U all | $pTMAG5110A2xxDBV | $box1 | Notices how a magnet turns, two Hall sensors at right angles, SOT-23-5 | Hall latch encoder | SOT?23* | Package_TO_SOT_SMD:SOT-23-5
+TMAG5111A2xxDBV | U all | $pTMAG5110A2xxDBV | $box1 | Speed and direction of a turning magnet, two Hall sensors at right angles, SOT-23-5 | Hall latch encoder | SOT?23* | Package_TO_SOT_SMD:SOT-23-5
+TMAG5111A4xxDBV | U all | $pTMAG5110A2xxDBV | $box1 | Speed and direction of a turning magnet, two Hall sensors at right angles, SOT-23-5 | Hall latch encoder | SOT?23* | Package_TO_SOT_SMD:SOT-23-5
+TMAG5111B2xxDBV | U all | $pTMAG5110A2xxDBV | $box1 | Speed and direction of a turning magnet, two Hall sensors at right angles, SOT-23-5 | Hall latch encoder | SOT?23* | Package_TO_SOT_SMD:SOT-23-5
+TMAG5111B4xxDBV | U all | $pTMAG5110A2xxDBV | $box1 | Speed and direction of a turning magnet, two Hall sensors at right angles, SOT-23-5 | Hall latch encoder | SOT?23* | Package_TO_SOT_SMD:SOT-23-5
+TMAG5111C2xxDBV | U all | $pTMAG5110A2xxDBV | $box1 | Speed and direction of a turning magnet, two Hall sensors at right angles, SOT-23-5 | Hall latch encoder | SOT?23* | Package_TO_SOT_SMD:SOT-23-5
+TMAG5111C4xxDBV | U all | $pTMAG5110A2xxDBV | $box1 | Speed and direction of a turning magnet, two Hall sensors at right angles, SOT-23-5 | Hall latch encoder | SOT?23* | Package_TO_SOT_SMD:SOT-23-5
+$pTMAG5170_Q1 = 1=SCLK@-12.7,7.62r2.54input 2=MOSI@-12.7,5.08r2.54input 3=MISO@-12.7,2.54r2.54output 4=~{CS}@-12.7,0r2.54input 5=VCC@0,12.7d2.54power_in 6=GND@0,-12.7u2.54power_in 7=TEST@5.08,-12.7u2.54 8=~{ALERT}@12.7,7.62l2.54bidirectional
+TMAG5170-Q1 | U all | $pTMAG5170_Q1 | $box2 | Where a magnet is in space, 3 axes, 12 bit, SPI, for cars, VSSOP-8 | Hall linear automotive | VSSOP*3x3mm*P0.65mm* | Package_SO:VSSOP-8_3x3mm_P0.65mm
+$pTMAG5273x1QDBV = 1=SCL@-10.16,2.54r2.54input 2=GND@0,-7.62u2.54power_in 3=TEST@2.54,-7.62u2.54 4=VCC@0,7.62d2.54power_in 5=~{INT}@10.16,2.54l2.54bidirectional 6=SDA@-10.16,0r2.54bidirectional
+TMAG5273x1QDBV | U all | $pTMAG5273x1QDBV | $box6 | Where a magnet is in space, 3 axes, I²C, SOT-23-6 | Hall linear | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+TMAG5273x2QDBV | U all | $pTMAG5273x1QDBV | $box6 | Where a magnet is in space, 3 axes, I²C, SOT-23-6 | Hall linear | SOT?23* | Package_TO_SOT_SMD:SOT-23-6

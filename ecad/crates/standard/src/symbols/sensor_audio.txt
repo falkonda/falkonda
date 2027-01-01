@@ -1,0 +1,17 @@
+# Microphones on a chip. How this is written stands in device.txt.
+$box1 = P -7.62,5.08 7.62,-5.08
+$pICS_43434 = 1=WS@10.16,2.54l2.54input 2=LR@-10.16,2.54r2.54input 3=GND@0,-7.62u2.54power_in 4=SCK@10.16,0l2.54input 5=VDD@0,7.62d2.54power_in 6=SD@10.16,-2.54l2.54output
+ICS-43434 | MK all | $pICS_43434 | $box1 | Microphone with digital output, I2S, 24 bit | MEMS sound | InvenSense*ICS*43434* | Sensor_Audio:InvenSense_ICS-43434-6_3.5x2.65mm
+$pIM69D120 = 1=DATA@10.16,-2.54l2.54output 2=VDD@0,7.62d2.54power_in 3=CLOCK@10.16,0l2.54input 4=SELECT@10.16,2.54l2.54input 5=GND@0,-7.62u2.54power_in
+IM69D120 | MK all | $pIM69D120 | $box1 | Microphone with digital output, PDM | MEMS sound | Infineon*PG*LLGA* | Sensor_Audio:Infineon_PG-LLGA-5-1
+IM69D130 | MK all | $pIM69D120 | $box1 | Microphone with digital output, PDM | MEMS sound | Infineon*PG*LLGA* | Sensor_Audio:Infineon_PG-LLGA-5-1
+$pIM73A135V01 = 1=OUT+@10.16,2.54l2.54output 2=V_{DD}@0,7.62d2.54power_in 3=OUT-@10.16,0l2.54output 4=GND@0,-7.62u2.54power_in 5=GND@0,-7.62u2.54hidden
+IM73A135V01 | MK all | $pIM73A135V01 | $box1 | Microphone with two analog outputs, withstands water and dust | MEMS sound differential IP57 | Infineon*PG*LLGA* | Sensor_Audio:Infineon_PG-LLGA-5-2
+$pMP45DT02 = 1=GND@0,-7.62u2.54power_in 2=LR@10.16,2.54l2.54input 3=GND@0,-7.62u2.54hidden 4=CLK@10.16,0l2.54input 5=DOUT@10.16,-2.54l2.54output 6=VDD@0,7.62d2.54power_in
+MP45DT02 | MK all | $pMP45DT02 | $box1 | Microphone with digital output, PDM | MEMS sound | ST*HLGA*3.76x4.72mm*P1.65mm* | Sensor_Audio:ST_HLGA-6_3.76x4.72mm_P1.65mm
+$pSPH0641LU4H_1 = 1=DATA@10.16,-2.54l2.54output 2=SEL@10.16,2.54l2.54input 3=GND@0,-7.62u2.54power_in 4=CLOCK@10.16,0l2.54input 5=VDD@0,7.62d2.54power_in
+SPH0641LU4H-1 | MK all | $pSPH0641LU4H_1 | $box1 | Microphone with digital output, PDM | MEMS sound | Knowles*LGA*3.5x2.65mm* | Sensor_Audio:Knowles_LGA-5_3.5x2.65mm
+$pSPH0645LM4H = 1=WS@10.16,2.54l2.54input 2=SEL@-10.16,2.54r2.54input 3=GND@0,-7.62u2.54power_in 4=BCLK@10.16,0l2.54input 5=VDD@0,7.62d2.54power_in 6=DATA@10.16,-2.54l2.54output
+SPH0645LM4H | MK all | $pSPH0645LM4H | $box1 | Microphone with digital output, I2S, 24 bit | MEMS sound | Knowles*SPH0645LM4H* | Sensor_Audio:Knowles_SPH0645LM4H-6_3.5x2.65mm
+$pSPM0687LR5H_1 = 1=OUT+@10.16,2.54l2.54output 2=GND@0,-7.62u2.54power_in 3=GND@0,-7.62u2.54hidden 4=GND@0,-7.62u2.54hidden 5=Vdd@0,7.62d2.54power_in 6=OUT-@10.16,-2.54l2.54output
+SPM0687LR5H-1 | MK all | $pSPM0687LR5H_1 | $box1 | Microphone with analog output, one or two wires | MEMS sound differential | Knowles*LGA*4.72x3.76mm* | Sensor_Audio:Knowles_LGA-6_4.72x3.76mm

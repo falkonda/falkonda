@@ -1,0 +1,7 @@
+# Signals as a current. How this is written stands in device.txt.
+$box1 = P -7.62,12.7 7.62,-7.62
+$pXTR111AxDGQ = 1=VSP@0,12.7d2.54power_in 2=IS@10.16,-2.54l2.54output 3=VG@10.16,-7.62l2.54output 4=REGS@-10.16,5.08r2.54input 5=REGF@-10.16,7.62r2.54output 6=VIN@-10.16,0r2.54input 7=SET@-10.16,-5.08r2.54 8=~{EF}@10.16,2.54l2.54open_collector 9=OD@10.16,7.62l2.54input 10=GND@0,-12.7u2.54power_in 11=GND@0,-12.7u2.54hidden
+XTR111AxDGQ | U all | $pXTR111AxDGQ | P -7.62,10.16 7.62,-10.16 | Makes a current of 0mA to 20mA or 4mA to 20mA from a voltage, MSOP-10 | current loop transmitter | MSOP*1EP*3x3mm*P0.5mm* | Package_SO:MSOP-10-1EP_3x3mm_P0.5mm_EP2.2x3.1mm_Mask1.83x1.89mm_ThermalVias
+$pXTR115U = 1=VREF@-10.16,5.08r2.54output 2=IIN@-10.16,0r2.54input 3=IRET@-10.16,-5.08r2.54input 4=IO@10.16,-5.08l2.54 5=E@10.16,0l2.54 6=B@10.16,5.08l2.54output 7=V+@10.16,10.16l2.54output 8=VREG@-10.16,10.16r2.54output
+XTR115U | U all | $pXTR115U | $box1 | Makes a current of 4mA to 20mA, fed by the loop, gives 2.5V, SOIC-8 | current loop transmitter reference | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+XTR116U | U all | $pXTR115U | $box1 | Makes a current of 4mA to 20mA, fed by the loop, gives 4.096V, SOIC-8 | current loop transmitter reference | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm

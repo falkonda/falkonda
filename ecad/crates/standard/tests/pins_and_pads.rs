@@ -68,7 +68,9 @@ fn every_pin_has_a_pad() {
                     let at = doc.find(p, "at").unwrap();
                     let at = [0, 1].map(|i| word(at, i)).join(" ");
                     let numbers = several(&word(doc.find(p, "number").unwrap(), 0));
-                    numbers.into_iter().map(move |n| (n, at.clone())).collect::<Vec<_>>()
+                    // KiCad's ECH81 has a pin without a number, for what is joined inside.
+                    let numbers = numbers.into_iter().filter(|n| !n.is_empty());
+                    numbers.map(move |n| (n, at.clone())).collect::<Vec<_>>()
                 })
                 .collect();
             count += 1;

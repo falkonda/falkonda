@@ -1,0 +1,10 @@
+# Lasers. How this is written stands in device.txt.
+$box1 = P -5.08,2.54 2.54,-2.54
+$pPL520 = 1=A@5.08,0l2.54 2=NC@-1.27,0r2.54no_connecthidden 3=C@-7.62,0r2.54
+PL520 | LD all | $pPL520 | $box1 | Laser diode, green, 520nm, TO-38 | LD | LaserDiode*TO38ICut* | OptoDevice:LaserDiode_TO38ICut-3
+PLT5_450B | LD all | $pPL520 | $box1 | Laser diode, blue, 450nm, 100mW, TO-56 | LD | LaserDiode*TO56* | OptoDevice:LaserDiode_TO56-3
+$pPLT5_488 = 1=@7.62,2.54l2.54 2=@-5.08,0r2.54 3=@7.62,-2.54l2.54
+PLT5_488 | LD all | $pPLT5_488 | P -2.54,5.08 5.08,-5.08 | Laser diode, cyan, 488nm, 60mW, TO-56 | LD | LaserDiode*TO56* | OptoDevice:LaserDiode_TO56-3
+PLT5_510 | LD all | $pPL520 | $box1 | Laser diode, green, 515nm, 10mW, TO-56 | LD | LaserDiode*TO56* | OptoDevice:LaserDiode_TO56-3
+$pSPL_PL90 = 1=C@-7.62,0r2.54 2=A@5.08,0l2.54
+SPL_PL90 | LD all | $pSPL_PL90 | $box1 | Laser diode for short pulses of 25W | LD lidar infrared 905nm | LED*5.0mm* | LED_THT:LED_D5.0mm

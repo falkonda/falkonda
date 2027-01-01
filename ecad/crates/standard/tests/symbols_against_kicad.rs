@@ -27,7 +27,11 @@ const MISNAMED: [&str; 7] = [
 ];
 
 /// The start of names, and what ours have instead of KiCad's footprint, which lacks pads for their pins.
-const OTHER_FOOTPRINT: [(&str, &str); 17] = [
+const OTHER_FOOTPRINT: [(&str, &str); 19] = [
+    // Sixteen pins on fourteen.
+    ("MC3486N", "Package_DIP:DIP-16_W7.62mm"),
+    // The seventh pin is called 8.
+    ("BC2213A", "Package_SO:SSO-7-8_6.4x9.78mm_P2.54mm"),
     // 28 pins.
     ("PIC18F2450-ISO", "Package_SO:SOIC-28W_7.5x17.9mm_P1.27mm"),
     ("PIC18LF2450-ISO", "Package_SO:SOIC-28W_7.5x17.9mm_P1.27mm"),
@@ -75,6 +79,14 @@ fn renumbered(name: &str, number: &str) -> Option<String> {
     } else if ["CH236D", "CH246D"].contains(&name) {
         // The pad under the chip.
         (number == "0").then(|| "21".to_owned())
+    } else if ["P0544NL", "PA0297NL", "PA0510NL", "PA2002NL", "PA2008NL", "PA2009NL"]
+        .contains(&name)
+    {
+        // KiCad's footprint numbers its pads through.
+        let place = [1, 3, 4, 5, 6, 8].iter().position(|p| Some(*p) == n)?;
+        Some((place + 1).to_string())
+    } else if name == "STABI" {
+        Some(if number == "3" { "1" } else { "2" }.to_owned())
     } else {
         let is_one = ["17", "19", "27", "29"].iter().any(|n| name == format!("MSP430F52{n}IYFF"));
         (is_one && number == "J7").then(|| "E6".to_owned())
@@ -228,6 +240,13 @@ fn pins_are_where_kicad_has_them() {
             if ["LED_Dual_KAK", "LED_Dual_KKA"].contains(&name.as_str()) {
                 kicads.silent = [true, false];
             }
+            // Nobody sees whether something is shown that isn't there.
+            if kicads.pins.iter().all(|p| ["", "~"].contains(&&*p.name)) {
+                kicads.silent[0] = ours.silent[0];
+            }
+            if kicads.pins.is_empty() {
+                kicads.silent[1] = ours.silent[1];
+            }
             // Names that KiCad has, but shows nobody.
             if kicads.silent[0] && !ours.silent[0] {
                 kicads.silent[0] = false;
@@ -241,7 +260,22 @@ fn pins_are_where_kicad_has_them() {
                 }
             }
             let is_named = library.name.starts_with("Transistor_")
-                || ["Diode", "Diode_Bridge", "LED", "Isolator", "Relay"].contains(&library.name);
+                || [
+                    "Diode",
+                    "Diode_Bridge",
+                    "LED",
+                    "Isolator",
+                    "Relay",
+                    "Relay_SolidState",
+                    "Triac_Thyristor",
+                    "Transformer",
+                    "Filter",
+                    "RF_Filter",
+                    "Valve",
+                    "Motor",
+                    "Connector_Audio",
+                ]
+                .contains(&library.name);
             let is_misnamed = MISNAMED.iter().any(|m| name.starts_with(m));
             if ours != kicads && (is_named || is_misnamed) {
                 // All but the names has to be the same.

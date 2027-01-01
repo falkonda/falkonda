@@ -1,0 +1,64 @@
+# Thyristors and triacs. How this is written stands in device.txt.
+$box1 = @diac 0,0 90; l -1.27,-2.54 -0.508,-1.27
+$pBT136_500 = 1=A1@0,-3.81u2.54 2=A2@0,3.81d2.54 3=G@-3.81,-2.54r2.54input
+BT136-500 | Q numbers | $pBT136_500 | $box1 | Triac, 500V, 4A, TO-220-3 | AC switch mains TRIAC | TO?220* | Package_TO_SOT_THT:TO-220-3_Vertical
+BT136-600 | Q numbers | $pBT136_500 | $box1 | Triac, 500V, 4A, TO-220-3 | AC switch mains TRIAC | TO?220* | Package_TO_SOT_THT:TO-220-3_Vertical
+BT136-800 | Q numbers | $pBT136_500 | $box1 | Triac, 800V, 4A, TO-220-3 | AC switch mains TRIAC | TO?220* | Package_TO_SOT_THT:TO-220-3_Vertical
+BT138-600 | Q numbers | $pBT136_500 | $box1 | Triac, 600V, 12A, TO-220-3 | AC switch mains TRIAC | TO?220* | Package_TO_SOT_THT:TO-220-3_Vertical
+BT138-800 | Q numbers | $pBT136_500 | $box1 | Triac, 800V, 12A, TO-220-3 | AC switch mains TRIAC | TO?220* | Package_TO_SOT_THT:TO-220-3_Vertical
+BT139-600 | Q numbers | $pBT136_500 | $box1 | Triac, 600V, 16A, fires in all four quadrants, TO-220-3 | AC switch mains TRIAC | TO?220* | Package_TO_SOT_THT:TO-220-3_Vertical
+$pBT169B = 1=A@0,3.81d2.54 2=G@-3.81,-2.54r2.54input 3=K@0,-3.81u2.54
+BT169B | Q numbers | $pBT169B | @scr 0,0 | Thyristor, 200V, 500mA, fired by logic, TO-92 | SCR silicon controlled rectifier | TO?92*Inline*Narrow* | Package_TO_SOT_THT:TO-92_Inline
+BT169D | Q numbers | $pBT169B | @scr 0,0 | Thyristor, 400V, 500mA, fired by logic, TO-92 | SCR silicon controlled rectifier | TO?92*Inline*Narrow* | Package_TO_SOT_THT:TO-92_Inline
+BT169G | Q numbers | $pBT169B | @scr 0,0 | Thyristor, 600V, 500mA, fired by logic, TO-92 | SCR silicon controlled rectifier | TO?92*Inline*Narrow* | Package_TO_SOT_THT:TO-92_Inline
+BTA16-600B | Q numbers | $pBT136_500 | $box1 | Triac, 600V, 16A, fires at 50mA, insulated tab, TO-220-3 | AC switch mains TRIAC | TO?220* | Package_TO_SOT_THT:TO-220-3_Vertical
+BTA16-600BW | Q numbers | $pBT136_500 | $box1 | Triac, 600V, 16A, fires at 50mA, needs no snubber, insulated tab, TO-220-3 | AC switch mains TRIAC | TO?220* | Package_TO_SOT_THT:TO-220-3_Vertical
+BTA16-600C | Q numbers | $pBT136_500 | $box1 | Triac, 600V, 16A, fires at 35mA, insulated tab, TO-220-3 | AC switch mains TRIAC | TO?220* | Package_TO_SOT_THT:TO-220-3_Vertical
+BTA16-600CW | Q numbers | $pBT136_500 | $box1 | Triac, 600V, 16A, fires at 35mA, needs no snubber, insulated tab, TO-220-3 | AC switch mains TRIAC | TO?220* | Package_TO_SOT_THT:TO-220-3_Vertical
+BTA16-600SW | Q numbers | $pBT136_500 | $box1 | Triac, 600V, 16A, fires at 10mA, needs no snubber, insulated tab, TO-220-3 | AC switch mains TRIAC | TO?220* | Package_TO_SOT_THT:TO-220-3_Vertical
+BTA16-800B | Q numbers | $pBT136_500 | $box1 | Triac, 800V, 16A, fires at 50mA, insulated tab, TO-220-3 | AC switch mains TRIAC | TO?220* | Package_TO_SOT_THT:TO-220-3_Vertical
+BTA16-800BW | Q numbers | $pBT136_500 | $box1 | Triac, 800V, 16A, fires at 50mA, needs no snubber, insulated tab, TO-220-3 | AC switch mains TRIAC | TO?220* | Package_TO_SOT_THT:TO-220-3_Vertical
+BTA16-800C | Q numbers | $pBT136_500 | $box1 | Triac, 800V, 16A, fires at 35mA, insulated tab, TO-220-3 | AC switch mains TRIAC | TO?220* | Package_TO_SOT_THT:TO-220-3_Vertical
+BTA16-800CW | Q numbers | $pBT136_500 | $box1 | Triac, 800V, 16A, fires at 35mA, needs no snubber, insulated tab, TO-220-3 | AC switch mains TRIAC | TO?220* | Package_TO_SOT_THT:TO-220-3_Vertical
+BTA16-800SW | Q numbers | $pBT136_500 | $box1 | Triac, 800V, 16A, fires at 10mA, needs no snubber, insulated tab, TO-220-3 | AC switch mains TRIAC | TO?220* | Package_TO_SOT_THT:TO-220-3_Vertical
+BTB16-600B | Q numbers | $pBT136_500 | $box1 | Triac, 600V, 16A, fires at 50mA, tab joined with A2, TO-220-3 | AC switch mains TRIAC | TO?220* | Package_TO_SOT_THT:TO-220-3_Vertical
+BTB16-600BW | Q numbers | $pBT136_500 | $box1 | Triac, 600V, 16A, fires at 50mA, needs no snubber, tab joined with A2, TO-220-3 | AC switch mains TRIAC | TO?220* | Package_TO_SOT_THT:TO-220-3_Vertical
+BTB16-600C | Q numbers | $pBT136_500 | $box1 | Triac, 600V, 16A, fires at 35mA, tab joined with A2, TO-220-3 | AC switch mains TRIAC | TO?220* | Package_TO_SOT_THT:TO-220-3_Vertical
+BTB16-600CW | Q numbers | $pBT136_500 | $box1 | Triac, 600V, 16A, fires at 35mA, needs no snubber, tab joined with A2, TO-220-3 | AC switch mains TRIAC | TO?220* | Package_TO_SOT_THT:TO-220-3_Vertical
+BTB16-600SW | Q numbers | $pBT136_500 | $box1 | Triac, 600V, 16A, fires at 10mA, needs no snubber, tab joined with A2, TO-220-3 | AC switch mains TRIAC | TO?220* | Package_TO_SOT_THT:TO-220-3_Vertical
+BTB16-800B | Q numbers | $pBT136_500 | $box1 | Triac, 800V, 16A, fires at 50mA, tab joined with A2, TO-220-3 | AC switch mains TRIAC | TO?220* | Package_TO_SOT_THT:TO-220-3_Vertical
+BTB16-800BW | Q numbers | $pBT136_500 | $box1 | Triac, 800V, 16A, fires at 50mA, needs no snubber, tab joined with A2, TO-220-3 | AC switch mains TRIAC | TO?220* | Package_TO_SOT_THT:TO-220-3_Vertical
+BTB16-800C | Q numbers | $pBT136_500 | $box1 | Triac, 800V, 16A, fires at 35mA, tab joined with A2, TO-220-3 | AC switch mains TRIAC | TO?220* | Package_TO_SOT_THT:TO-220-3_Vertical
+BTB16-800CW | Q numbers | $pBT136_500 | $box1 | Triac, 800V, 16A, fires at 35mA, needs no snubber, tab joined with A2, TO-220-3 | AC switch mains TRIAC | TO?220* | Package_TO_SOT_THT:TO-220-3_Vertical
+BTB16-800SW | Q numbers | $pBT136_500 | $box1 | Triac, 800V, 16A, fires at 10mA, needs no snubber, tab joined with A2, TO-220-3 | AC switch mains TRIAC | TO?220* | Package_TO_SOT_THT:TO-220-3_Vertical
+CT401T | Q numbers | $pBT136_500 | $box1 | Triac, 600V to 800V, 1A, SOT-223 | AC switch mains TRIAC | SOT?223* | Package_TO_SOT_SMD:SOT-223
+Generic_Triac_A1A2G | D numbers | $pBT136_500 | $box1 | Triac, pins A1, A2, G | thyristor AC switch TRIAC | 
+$pGeneric_Triac_A1GA2 = 1=A1@0,-3.81u2.54 2=G@-3.81,-2.54r2.54input 3=A2@0,3.81d2.54
+Generic_Triac_A1GA2 | D numbers | $pGeneric_Triac_A1GA2 | $box1 | Triac, pins A1, G, A2 | thyristor AC switch TRIAC | 
+$pGeneric_Triac_A2A1G = 1=A2@0,3.81d2.54 2=A1@0,-3.81u2.54 3=G@-3.81,-2.54r2.54input
+Generic_Triac_A2A1G | D numbers | $pGeneric_Triac_A2A1G | $box1 | Triac, pins A2, A1, G | thyristor AC switch TRIAC | 
+$pGeneric_Triac_A2GA1 = 1=A2@0,3.81d2.54 2=G@-3.81,-2.54r2.54input 3=A1@0,-3.81u2.54
+Generic_Triac_A2GA1 | D numbers | $pGeneric_Triac_A2GA1 | $box1 | Triac, pins A2, G, A1 | thyristor AC switch TRIAC | 
+$pGeneric_Triac_GA1A2 = 1=G@-3.81,-2.54r2.54input 2=A1@0,-3.81u2.54 3=A2@0,3.81d2.54
+Generic_Triac_GA1A2 | D numbers | $pGeneric_Triac_GA1A2 | $box1 | Triac, pins G, A1, A2 | thyristor AC switch TRIAC | 
+$pGeneric_Triac_GA2A1 = 1=G@-3.81,-2.54r2.54input 2=A2@0,3.81d2.54 3=A1@0,-3.81u2.54
+Generic_Triac_GA2A1 | D numbers | $pGeneric_Triac_GA2A1 | $box1 | Triac, pins G, A2, A1 | thyristor AC switch TRIAC | 
+$pTIC106 = 1=K@0,-3.81u2.54 2=A@0,3.81d2.54 3=G@-3.81,-2.54r2.54input
+TIC106 | Q numbers | $pTIC106 | @scr 0,0 | Thyristor, 400V to 800V, 5A, TO-220-3 | SCR silicon controlled rectifier | TO?220* | Package_TO_SOT_THT:TO-220-3_Vertical
+TIC116 | Q numbers | $pTIC106 | @scr 0,0 | Thyristor, 400V to 800V, 8A, TO-220-3 | SCR silicon controlled rectifier | TO?220* | Package_TO_SOT_THT:TO-220-3_Vertical
+TIC126 | Q numbers | $pTIC106 | @scr 0,0 | Thyristor, 400V to 800V, 12A, TO-220-3 | SCR silicon controlled rectifier | TO?220* | Package_TO_SOT_THT:TO-220-3_Vertical
+TIC206 | Q numbers | $pBT136_500 | $box1 | Triac, 400V to 700V, 4A, sensitive gate, TO-220-3 | AC switch mains TRIAC | TO?220* | Package_TO_SOT_THT:TO-220-3_Vertical
+TIC216 | Q numbers | $pBT136_500 | $box1 | Triac, 400V to 800V, 6A, TO-220-3 | AC switch mains TRIAC | TO?220* | Package_TO_SOT_THT:TO-220-3_Vertical
+TIC226 | Q numbers | $pBT136_500 | $box1 | Triac, 400V to 800V, 8A, TO-220-3 | AC switch mains TRIAC | TO?220* | Package_TO_SOT_THT:TO-220-3_Vertical
+$pX0202MN = 1=K@0,-3.81u2.54 2=A@0,3.81d2.54 3=G@-3.81,-2.54r2.54input 4=A@0,3.81d2.54hidden
+X0202MN | Q numbers | $pX0202MN | @scr 0,0 | Thyristor, 600V, 1.25A, SOT-223 | SCR silicon controlled rectifier | SOT?223* | Package_TO_SOT_SMD:SOT-223
+X0202NN | Q numbers | $pX0202MN | @scr 0,0 | Thyristor, 800V, 1.25A, SOT-223 | SCR silicon controlled rectifier | SOT?223* | Package_TO_SOT_SMD:SOT-223
+$pZ0103MN = 1=A1@0,-3.81u2.54 2=A2@0,3.81d2.54 3=G@-3.81,-2.54r2.54input 4=A4@0,3.81d2.54hidden
+Z0103MN | D numbers | $pZ0103MN | $box1 | Triac, 600V, 1A, fires at 3mA, SOT-223 | AC switch mains TRIAC | SOT*223* | Package_TO_SOT_SMD:SOT-223
+Z0103NN | D numbers | $pZ0103MN | $box1 | Triac, 800V, 1A, fires at 3mA, SOT-223 | AC switch mains TRIAC | SOT*223* | Package_TO_SOT_SMD:SOT-223
+Z0107MN | D numbers | $pZ0103MN | $box1 | Triac, 600V, 1A, fires at 5mA, SOT-223 | AC switch mains TRIAC | SOT*223* | Package_TO_SOT_SMD:SOT-223
+Z0107NN | D numbers | $pZ0103MN | $box1 | Triac, 800V, 1A, fires at 5mA, SOT-223 | AC switch mains TRIAC | SOT*223* | Package_TO_SOT_SMD:SOT-223
+Z0109MN | D numbers | $pZ0103MN | $box1 | Triac, 600V, 1A, fires at 10mA, SOT-223 | AC switch mains TRIAC | SOT*223* | Package_TO_SOT_SMD:SOT-223
+Z0109NN | D numbers | $pZ0103MN | $box1 | Triac, 800V, 1A, fires at 10mA, SOT-223 | AC switch mains TRIAC | SOT*223* | Package_TO_SOT_SMD:SOT-223
+Z0110MN | D numbers | $pZ0103MN | $box1 | Triac, 600V, 1A, fires at 25mA, SOT-223 | AC switch mains TRIAC | SOT*223* | Package_TO_SOT_SMD:SOT-223
+Z0110NN | D numbers | $pZ0103MN | $box1 | Triac, 800V, 1A, fires at 25mA, SOT-223 | AC switch mains TRIAC | SOT*223* | Package_TO_SOT_SMD:SOT-223

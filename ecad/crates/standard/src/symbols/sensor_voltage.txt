@@ -1,0 +1,3 @@
+# Sensors for voltage. How this is written stands in device.txt.
+$pLV25_P = 1=HV+@-10.16,2.54r2.54input 3=HV-@-10.16,-2.54r2.54input 4=M@10.16,0l2.54output 5=V+@0,7.62d2.54power_in 6=V-@0,-7.62u2.54power_in
+LV25-P | U all | $pLV25_P | P -7.62,5.08 7.62,-5.08 | Measures a high voltage without touching it, by a resistor that sets a current, 10V to 500V | LEM Hall transducer isolated | LEM?LV25?P* | Sensor_Voltage:LEM_LV25-P

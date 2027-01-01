@@ -1,0 +1,71 @@
+# Supplies that work with capacitors instead of a coil. How this is written stands in device.txt.
+$box1 = P -7.62,10.16 7.62,-10.16
+$box2 = P -7.62,7.62 7.62,-7.62
+$box3 = P -7.62,5.08 7.62,-7.62
+$box4 = P -10.16,10.16 10.16,-10.16
+$box5 = P -5.08,7.62 5.08,-7.62
+$box6 = P -7.62,25.4 7.62,-25.4
+$box7 = P -7.62,15.24 7.62,-15.24
+$pCAT3200 = 1=CPOS@-10.16,0r2.54 2=VIN@-10.16,7.62r2.54power_in 3=CNEG@-10.16,-7.62r2.54 4=PGND@0,-12.7u2.54power_in 5=SGND@2.54,-12.7u2.54power_in 6=~{SHDN}@-10.16,5.08r2.54input 7=FB@10.16,-7.62l2.54input 8=VOUT@10.16,7.62l2.54power_out
+CAT3200 | U all | $pCAT3200 | $box1 | Charge pump, output adjustable, 100mA, MSOP-8 | DC-DC converter boost step-up | MSOP* | Package_SO:MSOP-8_3x3mm_P0.65mm
+$pCAT3200_5 = 1=VOUT@10.16,7.62l2.54power_out 2=GND@0,-12.7u2.54power_in 3=~{SHDN}@-10.16,5.08r2.54input 4=CNEG@-10.16,-7.62r2.54 5=VIN@-10.16,7.62r2.54power_in 6=CPOS@-10.16,0r2.54
+CAT3200-5 | U all | $pCAT3200_5 | $box1 | Charge pump, makes 5V, 100mA, SOT-23-6 | DC-DC converter boost step-up | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+$pICL7660 = 1=NC@-7.62,5.08r2.54no_connecthidden 2=CAP+@10.16,2.54l2.54input 3=GND@0,-12.7u2.54power_in 4=CAP-@10.16,-7.62l2.54input 5=VOUT@10.16,7.62l2.54power_out 6=LV@-10.16,-5.08r2.54input 7=OSC@-10.16,0r2.54input 8=V+@-10.16,7.62r2.54power_in
+ICL7660 | U all | $pICL7660 | $box1 | Charge pump, turns a voltage round or doubles it, 1.5V to 10V, 10mA | inverter negative doubler DC-DC 7660 | DIP*W7.62mm* SOIC*3.9x4.9mm* MSOP*3x3mm*P0.65mm* TO?99*
+$pLM2665M6 = 1=V+@-10.16,2.54r2.54 2=GND@0,-7.62u2.54power_in 3=CAP-@10.16,-2.54l2.54 4=SD@-10.16,-2.54r2.54input 5=OUT@10.16,2.54l2.54 6=CAP+@10.16,0l2.54
+LM2665M6 | U all | $pLM2665M6 | P -7.62,5.08 7.62,-5.08 | Charge pump, doubles a voltage of 2.5V to 5.5V or halves one of 1.8V to 11V, 40mA, SOT-23-6 | DC-DC converter | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+$pLM2775DSG = 1=PFM@-10.16,2.54r2.54input 2=C1-@10.16,-5.08l2.54 3=C1+@10.16,0l2.54 4=OUTDIS@-10.16,0r2.54input 5=EN@-10.16,-2.54r2.54input 6=VOUT@10.16,5.08l2.54power_out 7=VIN@0,10.16d2.54power_in 8=GND@0,-10.16u2.54power_in 9=GND@0,-10.16u2.54hidden
+LM2775DSG | U all | $pLM2775DSG | $box2 | Charge pump, makes 5V, 200mA, WSON-8 | DC-DC converter boost step-up | *WSON*1EP*2x2mm*P0.5mm* | Package_SON:Texas_DSG0008A_WSON-8-1EP_2x2mm_P0.5mm_EP0.9x1.6mm_ThermalVias
+$pLM2776 = 1=VOUT@10.16,2.54l2.54power_out 2=GND@0,-10.16u2.54power_in 3=VIN@0,7.62d2.54power_in 4=EN@-10.16,2.54r2.54input 5=C1+@-10.16,0r2.54 6=C1-@-10.16,-5.08r2.54
+LM2776 | U all | $pLM2776 | $box3 | Charge pump, turns 2.7V to 5.5V round, 200mA, SOT-23-6 | inverter negative DC-DC | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+$pLM27761 = 1=VIN@-10.16,7.62r2.54power_in 2=GND@0,-12.7u2.54power_in 3=CPOUT@10.16,-2.54l2.54power_out 4=VOUT@10.16,7.62l2.54power_out 5=VFB@10.16,2.54l2.54input 6=EN@-10.16,5.08r2.54input 7=C-@-10.16,-7.62r2.54 8=C+@-10.16,0r2.54 9=PAD@2.54,-12.7u2.54power_in
+LM27761 | U all | $pLM27761 | $box1 | Charge pump, makes -1.5V to -5V from 2.7V to 5.5V, quiet, WSON-8 | inverter negative DC-DC low noise LDO | *WSON*1EP?2x2mm*P0.5mm* | Package_SON:Texas_DSG0008A_WSON-8-1EP_2x2mm_P0.5mm_EP0.9x1.6mm
+$pLM27762 = 1=PGOOD@-10.16,0r2.54open_collector 2=FB+@12.7,0l2.54input 3=VIN@-10.16,5.08r2.54power_in 4=GND@0,-20.32u2.54power_in 5=CP@12.7,-15.24l2.54 6=OUT-@12.7,-10.16l2.54power_out 7=FB-@12.7,-5.08l2.54input 8=EN-@-10.16,-2.54r2.54input 9=C-@-10.16,-15.24r2.54 10=C+@-10.16,-10.16r2.54 11=OUT+@12.7,5.08l2.54power_out 12=EN+@-10.16,-5.08r2.54input 13=PAD@2.54,-20.32u2.54power_in
+LM27762 | U all | $pLM27762 | P -7.62,7.62 10.16,-17.78 | Charge pump, makes 1.5V to 5V and -1.5V to -5V from 2.7V to 5.5V, quiet, WSON-12 | inverter negative dual DC-DC low noise LDO | WSON*1EP?3x2mm*P0.5mm*ThermalVias* | Package_SON:WSON-12-1EP_3x2mm_P0.5mm_EP1x2.65_ThermalVias
+$pLM7705 = 1=CF+@-10.16,0r2.54 2=GND@0,-10.16u2.54power_in 3=SD@-10.16,5.08r2.54input 4=VDD@0,10.16d2.54power_in 5=GND@0,-10.16u2.54hidden 6=VOUT@10.16,5.08l2.54power_out 7=CRES@10.16,0l2.54 8=CF-@-10.16,-2.54r2.54
+LM7705 | U all | $pLM7705 | $box2 | Charge pump, makes -0.232V for amplifiers that should reach 0V, from 3V to 5.25V, VSSOP-8 | inverter negative bias low noise | VSSOP*3x3mm*P0.65mm* | Package_SO:VSSOP-8_3x3mm_P0.65mm
+LMC7660 | U all | $pICL7660 | $box1 | Charge pump, turns a voltage round or doubles it, 1.5V to 10V | inverter negative doubler DC-DC 7660 | SOIC*3.9x4.9mm*P1.27mm* DIP*W7.62mm*
+$pLT1054 = 1=FB/SHDN@-10.16,5.08r2.54input 2=CAP+@10.16,2.54l2.54input 3=GND@0,-12.7u2.54power_in 4=CAP-@10.16,-7.62l2.54input 5=-VOUT@10.16,7.62l2.54power_out 6=VREF@-10.16,-5.08r2.54output 7=OSC@-10.16,0r2.54input 8=V+@-10.16,7.62r2.54power_in
+LT1054 | U all | $pLT1054 | $box1 | Charge pump, turns a voltage round or doubles it, 3.5V to 15V, 100mA | inverter negative doubler regulated DC-DC | DIP*W7.62mm* SOIC*3.9x4.9mm*
+LT1054L | U all | $pLT1054 | $box1 | Charge pump, turns a voltage round or doubles it, 3.5V to 15V, 125mA | inverter negative doubler regulated DC-DC | DIP*W7.62mm* SOIC*3.9x4.9mm*
+LT1054xSW | U all | $pLT1054 | $box1 | Charge pump, turns a voltage round or doubles it, 3.5V to 15V, 100mA, SOIC-16W | inverter negative doubler regulated DC-DC | SOIC?16W*7.5x10.3mm*P1.27mm* | Package_SO:SOIC-16W_7.5x10.3mm_P1.27mm
+$pLTC1044 = 1=BOOST@-10.16,5.08r2.54input 2=CAP+@10.16,2.54l2.54input 3=GND@0,-12.7u2.54power_in 4=CAP-@10.16,-7.62l2.54input 5=VOUT@10.16,7.62l2.54power_out 6=LV@-10.16,-5.08r2.54input 7=OSC@-10.16,0r2.54input 8=V+@-10.16,7.62r2.54power_in
+LTC1044 | U all | $pLTC1044 | $box1 | Charge pump, turns a voltage round or doubles it, 1.5V to 9V | inverter negative doubler DC-DC 7660 | DIP*W7.62mm* TO?99*
+$pLTC1502xMS8_3_3 = 1=C2@12.7,-7.62l2.54 2=C1^{+}@-12.7,2.54r2.54 3=C1^{-}/~{SHDN}@-12.7,-2.54r2.54output 4=GND@0,-12.7u2.54power_in 5=V_{IN}@-12.7,7.62r2.54power_in 6=C3^{-}@12.7,-2.54l2.54 7=C3^{+}@12.7,2.54l2.54 8=V_{OUT}@12.7,7.62l2.54power_out
+LTC1502xMS8-3.3 | U all | $pLTC1502xMS8_3_3 | $box4 | Charge pump, makes 3.3V from one battery of 0.9V to 1.8V, 10mA, MSOP-8 | DC-DC converter boost step-up | *MSOP*3*3*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+LTC1502xS8-3.3 | U all | $pLTC1502xMS8_3_3 | $box4 | Charge pump, makes 3.3V from one battery of 0.9V to 1.8V, 10mA, SOIC-8 | DC-DC converter boost step-up | *SOIC*3.*4.*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+$pLTC1503CMS8_1_8 = 1=VOUT@10.16,7.62l2.54power_out 2=C1-@-10.16,-7.62r2.54input 3=C1+@-10.16,0r2.54input 4=VIN@-10.16,7.62r2.54power_in 5=~{SHDN}/SS@-10.16,5.08r2.54input 6=C2+@10.16,0l2.54input 7=GND@0,-12.7u2.54power_in 8=C2-@10.16,-7.62l2.54input
+LTC1503CMS8-1.8 | U all | $pLTC1503CMS8_1_8 | $box1 | Charge pump, makes 1.8V from 2.4V to 6V, 100mA, MSOP-8 | DC-DC converter buck step-down | MSOP*3x3mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+LTC1503CMS8-2 | U all | $pLTC1503CMS8_1_8 | $box1 | Charge pump, makes 2V from 2.4V to 6V, 100mA, MSOP-8 | DC-DC converter buck step-down | MSOP*3x3mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+LTC1503xS8-1.8 | U all | $pLTC1503CMS8_1_8 | $box1 | Charge pump, makes 1.8V from 2.4V to 6V, 100mA, SOIC-8 | DC-DC converter buck step-down | SOIC*3.9x4.9mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+LTC1503xS8-2 | U all | $pLTC1503CMS8_1_8 | $box1 | Charge pump, makes 2V from 2.4V to 6V, 100mA, SOIC-8 | DC-DC converter buck step-down | SOIC*3.9x4.9mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+$pLTC1751 = 1=PGOOD/FB@10.16,5.08l2.54output 2=VOUT@10.16,7.62l2.54power_out 3=VIN@-10.16,7.62r2.54power_in 4=GND@0,-12.7u2.54power_in 5=C-@10.16,-7.62l2.54input 6=C+@10.16,0l2.54input 7=~{SHDN}@-10.16,0r2.54input 8=SS@-10.16,-5.08r2.54input
+LTC1751 | U all | $pLTC1751 | $box1 | Charge pump, 100mA, MSOP-8 | DC-DC converter boost step-up | MSOP*3x3mm*P0.65* | Package_SO:MSOP-8_3x3mm_P0.65mm
+$pLTC1754 = 1=VOUT@10.16,5.08l2.54power_out 2=GND@0,-10.16u2.54power_in 3=~{SHDN}@-10.16,0r2.54input 4=CP-@10.16,-5.08l2.54 5=VIN@-10.16,5.08r2.54power_in 6=CP+@10.16,0l2.54
+LTC1754 | U all | $pLTC1754 | $box2 | Charge pump, 40mA, SOT-23-6 | DC-DC converter boost step-up | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+$pLTC3221EDC = 1=C^{+}@-7.62,0r2.54 2=C^{-}@-7.62,-5.08r2.54 3=FB@7.62,-2.54l2.54input 4=GND@0,-10.16u2.54power_in 5=V_{IN}@-7.62,5.08r2.54power_in 6=V_{OUT}@7.62,5.08l2.54power_out 7=GND@0,-10.16u2.54hidden
+LTC3221EDC | U all | $pLTC3221EDC | $box5 | Charge pump, output adjustable, from 1.8V to 5.5V, 60mA, DFN-6 | DC-DC converter boost step-up micropower | *DFN*2x2mm*P0.5mm*EP0.61x1.42mm* | Package_DFN_QFN:DFN-6-1EP_2x2mm_P0.5mm_EP0.61x1.42mm
+$pLTC3221EDC_3_3 = 1=C^{+}@-7.62,0r2.54 2=C^{-}@-7.62,-5.08r2.54 3=~{SHDN}@7.62,-2.54l2.54input 4=GND@0,-10.16u2.54power_in 5=V_{IN}@-7.62,5.08r2.54power_in 6=V_{OUT}@7.62,5.08l2.54power_out 7=GND@0,-10.16u2.54hidden
+LTC3221EDC-3.3 | U all | $pLTC3221EDC_3_3 | $box5 | Charge pump, makes 3.3V from 1.8V to 4.4V, 60mA, DFN-6 | DC-DC converter boost step-up micropower | *DFN*2x2mm*P0.5mm*EP0.61x1.42mm* | Package_DFN_QFN:DFN-6-1EP_2x2mm_P0.5mm_EP0.61x1.42mm
+LTC3221EDC-5 | U all | $pLTC3221EDC_3_3 | $box5 | Charge pump, makes 5V from 2.7V to 5.5V, 60mA, DFN-6 | DC-DC converter boost step-up micropower | *DFN*2x2mm*P0.5mm*EP0.61x1.42mm* | Package_DFN_QFN:DFN-6-1EP_2x2mm_P0.5mm_EP0.61x1.42mm
+$pLTC3260xDE = 1=EN^{+}@-10.16,15.24r2.54input 2=RT@-10.16,-2.54r2.54input 3=BYP^{-}@10.16,-10.16l2.54 4=ADJ^{-}@10.16,-12.7l2.54input 5=LDO^{-}@10.16,-22.86l2.54power_out 6=V_{OUT}@-10.16,-7.62r2.54 7=C^{-}@-10.16,-22.86r2.54 8=C^{+}@-10.16,-12.7r2.54 9=V_{IN}@-10.16,22.86r2.54power_in 10=LDO^{+}@10.16,22.86l2.54power_out 11=EN^{-}@-10.16,12.7r2.54input 12=MODE@-10.16,0r2.54input 13=ADJ^{+}@10.16,12.7l2.54input 14=BYP^{+}@10.16,10.16l2.54 15=GND@10.16,0l2.54power_in
+LTC3260xDE | U all | $pLTC3260xDE | $box6 | Charge pump, makes a positive and a negative voltage from 4.5V to 32V, 50mA each, DFN-14 | inverter negative dual DC-DC low noise LDO | DFN*1EP*3x4mm*P0.5mm*EP1.7x3.3mm* | Package_DFN_QFN:DFN-14-1EP_3x4mm_P0.5mm_EP1.7x3.3mm
+$pLTC3260xMSE = 1=EN^{+}@-10.16,15.24r2.54input 2=RT@-10.16,-2.54r2.54input 3=BYP^{-}@10.16,-10.16l2.54 4=ADJ^{-}@10.16,-12.7l2.54input 5=LDO^{-}@10.16,-22.86l2.54power_out 6=V_{OUT}@-10.16,-7.62r2.54 7=C^{-}@-10.16,-22.86r2.54 8=NC@-2.54,-25.4u2.54no_connecthidden 9=NC@0,-25.4u2.54no_connecthidden 10=C^{+}@-10.16,-12.7r2.54 11=V_{IN}@-10.16,22.86r2.54power_in 12=LDO^{+}@10.16,22.86l2.54power_out 13=EN^{-}@-10.16,12.7r2.54input 14=MODE@-10.16,0r2.54input 15=ADJ^{+}@10.16,12.7l2.54input 16=BYP^{+}@10.16,10.16l2.54 17=GND@10.16,0l2.54power_in
+LTC3260xMSE | U all | $pLTC3260xMSE | $box6 | Charge pump, makes a positive and a negative voltage from 4.5V to 32V, 50mA each, MSOP-16 | inverter negative dual DC-DC low noise LDO | MSOP*1EP*3x4.039mm*P0.5mm*EP1.651x2.845mm* | Package_SO:MSOP-16-1EP_3x4.039mm_P0.5mm_EP1.651x2.845mm
+LTC660 | U all | $pLTC1044 | $box1 | Charge pump, turns a voltage round or doubles it, 1.5V to 5.5V, 100mA | inverter negative doubler DC-DC | DIP*W7.62mm* SOIC*3.9x4.9mm*
+MAX1044 | U all | $pICL7660 | $box1 | Charge pump, turns a voltage round or doubles it, 1.5V to 10V, 10mA | inverter negative doubler DC-DC 7660 | DIP*W7.62mm* SOIC*3.9x4.9mm* MSOP*3x3mm*P0.65mm* TO?99*
+$pRT9361AxE = 1=VOUT@10.16,2.54l2.54power_out 2=GND@0,-10.16u2.54power_in 3=EN@-10.16,2.54r2.54input 4=CN@-10.16,0r2.54 5=VIN@0,7.62d2.54power_in 6=CP@-10.16,-5.08r2.54
+RT9361AxE | U all | $pRT9361AxE | $box3 | Charge pump, makes 5V, 110mA, SOT-23-6 | DC-DC converter boost step-up | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+RT9361BxE | U all | $pRT9361AxE | $box3 | Charge pump, makes 4.5V, 150mA, SOT-23-6 | DC-DC converter boost step-up | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+$pTPS60151DRV = 1=GND@0,-10.16u2.54power_in 2=VIN@-10.16,5.08r2.54power_in 3=VOUT@10.16,5.08l2.54power_out 4=CP+@10.16,0l2.54 5=CP-@10.16,-5.08l2.54 6=ENA@-10.16,0r2.54input 7=EP@-2.54,-10.16u2.54
+TPS60151DRV | U all | $pTPS60151DRV | $box2 | Charge pump, makes 5V, 140mA, WSON-6 | DC-DC converter boost step-up | WSON*1EP*2x2mm*P0.65mm* | Package_SON:WSON-6-1EP_2x2mm_P0.65mm_EP1x1.6mm_ThermalVias
+$pTPS60400DBV = 1=OUT@10.16,5.08l2.54power_out 2=IN@-10.16,5.08r2.54power_in 3=C_{FLY-}@10.16,-5.08l2.54 4=GND@0,-10.16u2.54power_in 5=C_{FLY+}@10.16,0l2.54
+TPS60400DBV | U all | $pTPS60400DBV | $box2 | Charge pump, turns a voltage round, 60mA, 50kHz to 250kHz, SOT-23-5 | inverter negative DC-DC | SOT?23* | Package_TO_SOT_SMD:SOT-23-5
+TPS60401DBV | U all | $pTPS60400DBV | $box2 | Charge pump, turns a voltage round, 60mA, 20kHz, SOT-23-5 | inverter negative DC-DC | SOT?23* | Package_TO_SOT_SMD:SOT-23-5
+TPS60402DBV | U all | $pTPS60400DBV | $box2 | Charge pump, turns a voltage round, 60mA, 50kHz, SOT-23-5 | inverter negative DC-DC | SOT?23* | Package_TO_SOT_SMD:SOT-23-5
+TPS60403DBV | U all | $pTPS60400DBV | $box2 | Charge pump, turns a voltage round, 60mA, 250kHz, SOT-23-5 | inverter negative DC-DC | SOT?23* | Package_TO_SOT_SMD:SOT-23-5
+$pTPS60500DGS = 1=~{EN}@-10.16,10.16r2.54input 2=PG@10.16,-7.62l2.54open_collector 3=C2-@-10.16,-12.7r2.54 4=C2+@-10.16,-5.08r2.54 5=VIN@-10.16,12.7r2.54power_in 6=C1+@-10.16,7.62r2.54 7=VOUT@10.16,12.7l2.54power_out 8=C1-@-10.16,0r2.54 9=GND@0,-17.78u2.54power_in 10=FB@10.16,2.54l2.54input
+TPS60500DGS | U all | $pTPS60500DGS | $box7 | Charge pump, makes a lower voltage, adjustable, 250mA, MSOP-10 | DC-DC converter buck step-down | MSOP*3x3mm*P0.5mm* | Package_SO:MSOP-10_3x3mm_P0.5mm
+TPS60501DGS | U all | $pTPS60500DGS | $box7 | Charge pump, makes 3.3V from a higher voltage, 250mA, MSOP-10 | DC-DC converter buck step-down | MSOP*3x3mm*P0.5mm* | Package_SO:MSOP-10_3x3mm_P0.5mm
+TPS60502DGS | U all | $pTPS60500DGS | $box7 | Charge pump, makes 1.8V from a higher voltage, 250mA, MSOP-10 | DC-DC converter buck step-down | MSOP*3x3mm*P0.5mm* | Package_SO:MSOP-10_3x3mm_P0.5mm
+TPS60503DGS | U all | $pTPS60500DGS | $box7 | Charge pump, makes 1.5V from a higher voltage, 250mA, MSOP-10 | DC-DC converter buck step-down | MSOP*3x3mm*P0.5mm* | Package_SO:MSOP-10_3x3mm_P0.5mm

@@ -1,0 +1,28 @@
+# Sensors for gases. How this is written stands in device.txt.
+$box1 = P -12.7,7.62 12.7,-7.62
+$box2 = P -7.62,5.08 7.62,-5.08
+$box3 = P -5.08,5.08 5.08,-5.08
+$p004_0_0010 = 1=G+@0,10.16d2.54power_in 2=G0@0,-10.16u2.54power_in 3=ALARM_OC@15.24,5.08l2.54open_collector 4=PWM_1KHZ@15.24,0l2.54output 5=BCAL_IN@-15.24,-5.08r2.54input 6=UART_R/T@-15.24,5.08r2.54output 7=UART_TXD@-15.24,2.54r2.54output 8=UART_RXD@-15.24,0r2.54input 9=DVCC_OUT@15.24,-5.08l2.54power_out
+004-0-0010 | U all | $p004_0_0010 | $box1 | Carbon dioxide in the air, 400ppm to 2000ppm, by infrared light, UART | CO2 NDIR Senseair S8 Modbus | Senseair*S8*
+004-0-0013 | U all | $p004_0_0010 | $box1 | Carbon dioxide in the air, 400ppm to 2000ppm, by infrared light, UART | CO2 NDIR Senseair S8 Modbus | Senseair*S8*
+004-0-0050 | U all | $p004_0_0010 | $box1 | Carbon dioxide in the air up to 2%, by infrared light, UART | CO2 NDIR Senseair S8 Modbus | Senseair*S8*
+004-0-0053 | U all | $p004_0_0010 | $box1 | Carbon dioxide in the air, 400ppm to 2000ppm, by infrared light, UART | CO2 NDIR Senseair S8 Modbus | Senseair*S8*
+004-0-0071 | U all | $p004_0_0010 | $box1 | Carbon dioxide in the air up to 5%, by infrared light, UART | CO2 NDIR Senseair S8 Modbus | Senseair*S8*
+004-0-0075 | U all | $p004_0_0010 | $box1 | Carbon dioxide in the air, 400ppm to 2000ppm, by infrared light, UART | CO2 NDIR Senseair S8 Modbus | Senseair*S8*
+$p3SP_H2S_50_110_304 = 1=Working@10.16,0l2.54output 5=Reference@-10.16,-2.54r2.54 6=Counter@-10.16,2.54r2.54input 10=Working@10.16,0l2.54outputhidden
+3SP-H2S-50_110-304 | U all | $p3SP_H2S_50_110_304 | $box2 | Hydrogen sulfide in the air | H2S electrochemical SPEC | SPEC*110*10Pin* | Sensor:SPEC_110-xxx_SMD-10Pin_20x20mm_P4.0mm
+$pCCS811 = 1=ADDR@-10.16,7.62r2.54input 2=~{RESET}@-10.16,-5.08r2.54input 3=~{INT}@-10.16,5.08r2.54output 4=PWM@10.16,5.08l2.54output 5=Sense@10.16,2.54l2.54bidirectional 6=VDD@0,12.7d2.54power_in 7=~{WAKE}@-10.16,-7.62r2.54input 8=AUX@10.16,-2.54l2.54input 9=SDA@-10.16,2.54r2.54bidirectional 10=SCL@-10.16,0r2.54input 11=GND@0,-12.7u2.54power_in
+CCS811 | U all | $pCCS811 | P -7.62,10.16 7.62,-10.16 | Quality of the air in a room, I²C | VOC eCO2 | AMS?LGA*EP*2.7x4mm*P0.6mm* | Package_LGA:AMS_LGA-10-1EP_2.7x4mm_P0.6mm
+$pGM_402B = 1=Rh1@7.62,-2.54l2.54 2=NC@-5.08,0r2.54no_connecthidden 3=Rh2@-7.62,-2.54r2.54 4=NC@0,-5.08u2.54no_connecthidden 5=Rs1@7.62,2.54l2.54 6=NC@5.08,0l2.54no_connecthidden 7=Rs2@-7.62,2.54r2.54 8=NC@0,5.08d2.54no_connecthidden
+GM-402B | U all | $pGM_402B | $box3 | Gas that burns, needs a heater | methane propane MEMS Winsen | Winson?GM?402B* | Sensor:Winson_GM-402B_5x5mm_P1.27mm
+$pLuminOX_LOX_O2 = 1=Vs@0,7.62d2.54power_in 2=GND@0,-7.62u2.54power_in 3=TXD@-7.62,2.54r2.54output 4=RXD@-7.62,0r2.54input
+LuminOX_LOX-O2 | U all | $pLuminOX_LOX_O2 | $box3 | Oxygen in the air, UART | O2 | LuminOX?LOX?O2* | Sensor:LuminOX_LOX-O2
+$pMQ_6 = 1=B1@10.16,2.54l2.54 2=VH+@0,10.16d2.54power_in 3=B2@10.16,-2.54l2.54 4=A2@-10.16,-2.54r2.54 5=VH-@0,-10.16u2.54power_in 6=A1@-10.16,2.54r2.54
+MQ-6 | U all | $pMQ_6 | P -7.62,7.62 7.62,-7.62 | Gas that burns, such as propane and butane, needs a heater | LPG | *MQ*6* | Sensor:MQ-6
+$pMiCS_5524 = A=NC@0,5.08d2.54no_connecthidden B=NC@0,-5.08u2.54no_connecthidden C=Rh1@7.62,-2.54l2.54output D=Rs1@7.62,2.54l2.54output E=NC@-2.54,-5.08u2.54no_connecthidden F=Rh2@-7.62,-2.54r2.54input G=Rs2@-7.62,2.54r2.54input H=NC@2.54,-5.08u2.54no_connecthidden J=NC@-2.54,5.08d2.54no_connecthidden K=NC@2.54,5.08d2.54no_connecthidden
+MiCS-5524 | U all | $pMiCS_5524 | $box3 | Carbon monoxide and gases that burn, needs a heater | CO alcohol hydrogen | Sensortech?MiCS?5x7mm*P1.25mm* | Sensor:Sensortech_MiCS_5x7mm_P1.25mm
+$pSCD40_D_R2 = 6=GND@0,-7.62u2.54power_in 7=VDD@0,7.62d2.54power_in 9=SCL@10.16,0l2.54input 10=SDA@10.16,2.54l2.54bidirectional 19=VDD@0,7.62d2.54hidden 20=GND@0,-7.62u2.54hidden 21=GND@0,-7.62u2.54hidden
+SCD40-D-R2 | U all | $pSCD40_D_R2 | $box2 | Carbon dioxide, temperature and humidity of the air, I²C, 400ppm to 2000ppm, 2.4V to 5.5V | CO2 photoacoustic Sensirion | Sensirion*SCD4?* | Sensor:Sensirion_SCD4x-1EP_10.1x10.1mm_P1.25mm_EP4.8x4.8mm
+SCD41-D-R2 | U all | $pSCD40_D_R2 | $box2 | Carbon dioxide, temperature and humidity of the air, I²C, 400ppm to 5000ppm, 2.4V to 5.5V | CO2 photoacoustic Sensirion | Sensirion*SCD4?* | Sensor:Sensirion_SCD4x-1EP_10.1x10.1mm_P1.25mm_EP4.8x4.8mm
+$pTGS_5141 = 1=Working@-7.62,2.54r2.54 2=Counter@-7.62,-2.54r2.54
+TGS-5141 | U all | $pTGS_5141 | $box3 | Carbon monoxide in the air | CO electrochemical Figaro | TGS?5141* | Sensor:TGS-5141

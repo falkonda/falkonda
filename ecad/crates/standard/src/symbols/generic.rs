@@ -128,6 +128,8 @@ fn draw(
         texts: [Some(((middle, top + EDGE + 1.27), "")), Some(value)],
         is_locked: false,
         is_drawn: false,
+        is_apart: false,
+        is_dead: false,
         footprint: String::new(),
         sheet: "",
         figures: String::new(),

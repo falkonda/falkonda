@@ -655,6 +655,356 @@ pub fn symbols() -> Vec<Symbols> {
             symbols: table::read(include_str!("potentiometer_digital.txt")),
         },
         Symbols {
+            name: "Memory_RAM",
+            description: "Memories that forget when the power goes: SRAM, SDRAM, DDR, queues",
+            symbols: table::read(include_str!("memory_ram.txt")),
+        },
+        Symbols {
+            name: "Memory_EEPROM",
+            description: "Small memories that keep what is written",
+            symbols: table::read(include_str!("memory_eeprom.txt")),
+        },
+        Symbols {
+            name: "Memory_Flash",
+            description: "Large memories that keep what is written",
+            symbols: table::read(include_str!("memory_flash.txt")),
+        },
+        Symbols {
+            name: "Memory_NVRAM",
+            description: "Memories as fast as RAM that keep what is written",
+            symbols: table::read(include_str!("memory_nvram.txt")),
+        },
+        Symbols {
+            name: "Memory_EPROM",
+            description: "Memories written once or erased by light",
+            symbols: table::read(include_str!("memory_eprom.txt")),
+        },
+        Symbols {
+            name: "Memory_ROM",
+            description: "Memories an FPGA starts from",
+            symbols: table::read(include_str!("memory_rom.txt")),
+        },
+        Symbols {
+            name: "Memory_UniqueID",
+            description: "Chips that hold nothing but a number",
+            symbols: table::read(include_str!("memory_uniqueid.txt")),
+        },
+        Symbols {
+            name: "RF_Module",
+            description: "Radios on a small board of their own",
+            symbols: table::read(include_str!("rf_module.txt")),
+        },
+        Symbols {
+            name: "RF_Amplifier",
+            description: "Amplifiers for radio",
+            symbols: table::read(include_str!("rf_amplifier.txt")),
+        },
+        Symbols {
+            name: "RF",
+            description: "Radio chips and small parts for radio",
+            symbols: table::read(include_str!("rf.txt")),
+        },
+        Symbols {
+            name: "RF_Switch",
+            description: "Switches for radio signals",
+            symbols: table::read(include_str!("rf_switch.txt")),
+        },
+        Symbols {
+            name: "RF_GPS",
+            description: "Modules that know where they are",
+            symbols: table::read(include_str!("rf_gps.txt")),
+        },
+        Symbols {
+            name: "RF_GSM",
+            description: "Modules for mobile networks",
+            symbols: table::read(include_str!("rf_gsm.txt")),
+        },
+        Symbols {
+            name: "RF_Bluetooth",
+            description: "Bluetooth modules and chips",
+            symbols: table::read(include_str!("rf_bluetooth.txt")),
+        },
+        Symbols {
+            name: "RF_AM_FM",
+            description: "Radio for listening and for remote controls",
+            symbols: table::read(include_str!("rf_am_fm.txt")),
+        },
+        Symbols {
+            name: "RF_NFC",
+            description: "Reading and being a tag by touch",
+            symbols: table::read(include_str!("rf_nfc.txt")),
+        },
+        Symbols {
+            name: "RF_ZigBee",
+            description: "Zigbee modules and chips",
+            symbols: table::read(include_str!("rf_zigbee.txt")),
+        },
+        Symbols {
+            name: "RF_Mixer",
+            description: "Mixers for radio",
+            symbols: table::read(include_str!("rf_mixer.txt")),
+        },
+        Symbols {
+            name: "RF_WiFi",
+            description: "Wi-Fi modules",
+            symbols: table::read(include_str!("rf_wifi.txt")),
+        },
+        Symbols {
+            name: "RF_RFID",
+            description: "Reading tags by radio",
+            symbols: table::read(include_str!("rf_rfid.txt")),
+        },
+        Symbols {
+            name: "Sensor",
+            description: "Sensors that measure more than one thing, or something rare",
+            symbols: table::read(include_str!("sensor.txt")),
+        },
+        Symbols {
+            name: "Sensor_Magnetic",
+            description: "Sensors for magnets, angles and the compass",
+            symbols: table::read(include_str!("sensor_magnetic.txt")),
+        },
+        Symbols {
+            name: "Sensor_Optical",
+            description: "Sensors for light",
+            symbols: table::read(include_str!("sensor_optical.txt")),
+        },
+        Symbols {
+            name: "Sensor_Energy",
+            description: "Sensors for current, voltage and power",
+            symbols: table::read(include_str!("sensor_energy.txt")),
+        },
+        Symbols {
+            name: "Sensor_Proximity",
+            description: "Sensors that notice what is near",
+            symbols: table::read(include_str!("sensor_proximity.txt")),
+        },
+        Symbols {
+            name: "Sensor_Motion",
+            description: "Sensors for motion and position",
+            symbols: table::read(include_str!("sensor_motion.txt")),
+        },
+        Symbols {
+            name: "Sensor_Pressure",
+            description: "Sensors for pressure",
+            symbols: table::read(include_str!("sensor_pressure.txt")),
+        },
+        Symbols {
+            name: "Sensor_Touch",
+            description: "Buttons without moving parts",
+            symbols: table::read(include_str!("sensor_touch.txt")),
+        },
+        Symbols {
+            name: "Sensor_Humidity",
+            description: "Sensors for humidity",
+            symbols: table::read(include_str!("sensor_humidity.txt")),
+        },
+        Symbols {
+            name: "Sensor_Gas",
+            description: "Sensors for gases",
+            symbols: table::read(include_str!("sensor_gas.txt")),
+        },
+        Symbols {
+            name: "Sensor_Audio",
+            description: "Microphones on a chip",
+            symbols: table::read(include_str!("sensor_audio.txt")),
+        },
+        Symbols {
+            name: "Sensor_Distance",
+            description: "Sensors for distance",
+            symbols: table::read(include_str!("sensor_distance.txt")),
+        },
+        Symbols {
+            name: "Sensor_Voltage",
+            description: "Sensors for voltage",
+            symbols: table::read(include_str!("sensor_voltage.txt")),
+        },
+        Symbols {
+            name: "Logic_LevelTranslator",
+            description: "Signals from one voltage to another",
+            symbols: table::read(include_str!("logic_leveltranslator.txt")),
+        },
+        Symbols {
+            name: "Logic_Programmable",
+            description: "Logic that is programmed",
+            symbols: table::read(include_str!("logic_programmable.txt")),
+        },
+        Symbols {
+            name: "Timer_RTC",
+            description: "Clocks with time and date",
+            symbols: table::read(include_str!("timer_rtc.txt")),
+        },
+        Symbols {
+            name: "Timer_PLL",
+            description: "Clocks made from other clocks",
+            symbols: table::read(include_str!("timer_pll.txt")),
+        },
+        Symbols {
+            name: "Interface_Optical",
+            description: "Infrared receivers and sockets for optical modules",
+            symbols: table::read(include_str!("interface_optical.txt")),
+        },
+        Symbols {
+            name: "Interface_Ethernet",
+            description: "Ethernet",
+            symbols: table::read(include_str!("interface_ethernet.txt")),
+        },
+        Symbols {
+            name: "Interface_LineDriver",
+            description: "Drivers and receivers for long lines",
+            symbols: table::read(include_str!("interface_linedriver.txt")),
+        },
+        Symbols {
+            name: "Interface_HID",
+            description: "Joysticks and wheels on USB",
+            symbols: table::read(include_str!("interface_hid.txt")),
+        },
+        Symbols {
+            name: "Interface_Telecom",
+            description: "Telephone",
+            symbols: table::read(include_str!("interface_telecom.txt")),
+        },
+        Symbols {
+            name: "Interface_CurrentLoop",
+            description: "Current loops",
+            symbols: table::read(include_str!("interface_currentloop.txt")),
+        },
+        Symbols {
+            name: "Interface_HDMI",
+            description: "HDMI",
+            symbols: table::read(include_str!("interface_hdmi.txt")),
+        },
+        Symbols {
+            name: "Amplifier_Instrumentation",
+            description: "Instrumentation amplifiers",
+            symbols: table::read(include_str!("amplifier_instrumentation.txt")),
+        },
+        Symbols {
+            name: "Amplifier_Difference",
+            description: "Difference amplifiers",
+            symbols: table::read(include_str!("amplifier_difference.txt")),
+        },
+        Symbols {
+            name: "Amplifier_Buffer",
+            description: "Buffers",
+            symbols: table::read(include_str!("amplifier_buffer.txt")),
+        },
+        Symbols {
+            name: "Amplifier_Video",
+            description: "Video amplifiers",
+            symbols: table::read(include_str!("amplifier_video.txt")),
+        },
+        Symbols {
+            name: "Regulator_SwitchedCapacitor",
+            description: "Charge pumps",
+            symbols: table::read(include_str!("regulator_switchedcapacitor.txt")),
+        },
+        Symbols {
+            name: "Regulator_Current",
+            description: "Current limiters",
+            symbols: table::read(include_str!("regulator_current.txt")),
+        },
+        Symbols {
+            name: "Reference_Current",
+            description: "Constant currents",
+            symbols: table::read(include_str!("reference_current.txt")),
+        },
+        Symbols {
+            name: "Isolator_Analog",
+            description: "Amplifiers across an isolation",
+            symbols: table::read(include_str!("isolator_analog.txt")),
+        },
+        Symbols {
+            name: "Security",
+            description: "Chips that keep keys",
+            symbols: table::read(include_str!("security.txt")),
+        },
+        Symbols {
+            name: "GPU",
+            description: "Screen controllers",
+            symbols: table::read(include_str!("gpu.txt")),
+        },
+        Symbols {
+            name: "Buffer",
+            description: "Clock buffers",
+            symbols: table::read(include_str!("buffer.txt")),
+        },
+        Symbols {
+            name: "Diode_Laser",
+            description: "Laser diodes",
+            symbols: table::read(include_str!("diode_laser.txt")),
+        },
+        Symbols {
+            name: "Fiber_Optic",
+            description: "Plastic fibers",
+            symbols: table::read(include_str!("fiber_optic.txt")),
+        },
+        Symbols {
+            name: "Video",
+            description: "Pictures and cameras",
+            symbols: table::read(include_str!("video.txt")),
+        },
+        Symbols {
+            name: "Relay_SolidState",
+            description: "Relays without moving parts",
+            symbols: table::read(include_str!("relay_solidstate.txt")),
+        },
+        Symbols {
+            name: "Filter",
+            description: "Filters for mains, signals and sound",
+            symbols: table::read(include_str!("filter.txt")),
+        },
+        Symbols {
+            name: "RF_Filter",
+            description: "Filters for radio",
+            symbols: table::read(include_str!("rf_filter.txt")),
+        },
+        Symbols {
+            name: "Transformer",
+            description: "Transformers for mains, signals, gates, Ethernet and radio",
+            symbols: table::read(include_str!("transformer.txt")),
+        },
+        Symbols {
+            name: "Valve",
+            description: "Valves: triodes, pentodes and the like",
+            symbols: table::read(include_str!("valve.txt")),
+        },
+        Symbols {
+            name: "Triac_Thyristor",
+            description: "Thyristors and triacs",
+            symbols: table::read(include_str!("triac_thyristor.txt")),
+        },
+        Symbols {
+            name: "Motor",
+            description: "Motors and fans",
+            symbols: table::read(include_str!("motor.txt")),
+        },
+        Symbols {
+            name: "Transistor_FET_Other",
+            description: "Field effect transistors that protect themselves or conduct without a voltage",
+            symbols: table::read(include_str!("transistor_fet_other.txt")),
+        },
+        Symbols {
+            name: "Mechanical",
+            description: "Mounting holes, heat sinks, marks and housings",
+            symbols: table::read(include_str!("mechanical.txt")),
+        },
+        Symbols {
+            name: "Auxiliary_Items",
+            description: "What belongs to a board and is not soldered",
+            symbols: table::read(include_str!("auxiliary_items.txt")),
+        },
+        Symbols {
+            name: "Graphic",
+            description: "Marks and pictures for schematics",
+            symbols: table::read(include_str!("graphic.txt")),
+        },
+        Symbols {
+            name: "Connector_Audio",
+            description: "Jacks, plugs, XLR and speakON",
+            symbols: table::read(include_str!("connector_audio.txt")),
+        },
+        Symbols {
             name: "Regulator_Linear",
             description: "Linear voltage regulators by their order numbers",
             symbols: table::read(include_str!("regulator_linear.txt")),

@@ -1,0 +1,53 @@
+# Sensors for pressure. How this is written stands in device.txt.
+$box1 = P -7.62,5.08 7.62,-5.08
+$box2 = P -10.16,10.16 10.16,-7.62
+$box3 = P -7.62,10.16 7.62,-10.16
+$box4 = P -7.62,7.62 7.62,-7.62
+$box5 = P -5.08,7.62 5.08,-7.62
+$a1 = SPC:input:clock
+$a2 = SDI:input,SDI/SDO
+$a3 = SDO:output
+$p40PC015G = 1=Vcc@0,7.62d2.54power_in 2=GND@0,-7.62u2.54power_in 3=Vout@10.16,0l2.54output 4=NC@-7.62,-5.08u2.54no_connecthidden 5=NC@-5.08,-5.08u2.54no_connecthidden 6=NC@-2.54,-5.08u2.54no_connecthidden
+40PC015G | U all | $p40PC015G | $box1 | Pressure against the air outside, up to 15psi, analog output, 5V | gauge Honeywell | 
+40PC100G | U all | $p40PC015G | $box1 | Pressure against the air outside, up to 100psi, analog output, 5V | gauge Honeywell | 
+40PC150G | U all | $p40PC015G | $box1 | Pressure against the air outside, up to 150psi, analog output, 5V | gauge Honeywell | 
+40PC250G | U all | $p40PC015G | $box1 | Pressure against the air outside, up to 250psi, analog output, 5V | gauge Honeywell | 
+$pABPxxxxxxxxx0 = 1=GND@0,-7.62u2.54power_in 2=VCC@0,7.62d2.54power_in 3=INT@10.16,2.54l2.54output 4=NC@-12.7,-2.54r2.54no_connecthidden 5=SDA@10.16,0l2.54bidirectional 6=SCL@10.16,-2.54l2.54bidirectional
+ABPxxxxxxxxx0 | U all | $pABPxxxxxxxxx0 | $box1 | Pressure against vacuum, I²C | absolute Honeywell | Honeywell?ABP*
+$pABPxxxxxxxxxA = 1=GND@0,-7.62u2.54power_in 2=NC@-12.7,2.54r2.54no_connecthidden 3=V_{out}@10.16,0l2.54output 4=NC@-12.7,0r2.54no_connecthidden 5=NC@-12.7,-2.54r2.54no_connecthidden 6=VCC@0,7.62d2.54power_in
+ABPxxxxxxxxxA | U all | $pABPxxxxxxxxxA | $box1 | Pressure against vacuum, analog output | absolute Honeywell | Honeywell?ABP*
+$pABPxxxxxxxxxS = 1=GND@0,-7.62u2.54power_in 2=VCC@0,7.62d2.54power_in 3=~{CS}@10.16,-2.54l2.54input 4=NC@-12.7,-2.54r2.54no_connecthidden 5=MISO@10.16,0l2.54bidirectional 6=SCLK@10.16,2.54l2.54input
+ABPxxxxxxxxxS | U all | $pABPxxxxxxxxxS | $box1 | Pressure against vacuum, SPI | absolute Honeywell | Honeywell?ABP*
+$pBMP280 = 1=GND@0,-7.62u2.54power_in 2=CSB@-10.16,-2.54r2.54input 3=SDI@-10.16,2.54r2.54bidirectional 4=SCK@-10.16,5.08r2.54input 5=SDO@-10.16,0r2.54bidirectional 6=VDDIO@0,10.16d2.54power_in 7=GND@2.54,-7.62u2.54power_in 8=VDD@2.54,10.16d2.54power_in
+BMP280 | U all | $pBMP280 | P -7.62,7.62 7.62,-5.08 | Air pressure and temperature, I²C or SPI | barometer altimeter weather Bosch | Bosch*LGA*2x2.5mm*P0.65mm* | Package_LGA:Bosch_LGA-8_2x2.5mm_P0.65mm_ClockwisePinNumbering
+$pILPS28QSW = 1=SDA@-12.7,2.54r2.54bidirectional 2=AH1/QVAR1@12.7,2.54l2.54input 3=SCL@-12.7,0r2.54input 4=AH2/QVAR2@12.7,-2.54l2.54input 5=GND@0,-12.7u2.54power_in 6=VDD@0,12.7d2.54power_in 7=PAD2LID@-5.08,-12.7u2.54
+ILPS28QSW | U all | $pILPS28QSW | P -10.16,10.16 10.16,-10.16 | Air or water pressure, withstands water, I²C or I3C, 1.7V to 3.6V | barometer absolute | *LGA*2.8x2.8mm*P1.15mm* | Package_LGA:ST_CCLGA-7L_2.8x2.8mm_P1.15mm_H1.95mm
+$pLPS22DF = 1=Vdd_IO@-2.54,12.7d2.54power_in 2=SCL::a1@12.7,2.54l2.54input:clock 3=GND@-5.08,-10.16u2.54hidden 4=SDA::a2@12.7,7.62l2.54bidirectional 5=SA0::a3@12.7,5.08l2.54input 6=~{CS}@12.7,0l2.54input 7=INT_DRDY@12.7,-5.08l2.54output 8=GND_IO@-2.54,-10.16u2.54power_in 9=GND@-5.08,-10.16u2.54power_in 10=VDD@-5.08,12.7d2.54power_in
+LPS22DF | U all | $pLPS22DF | $box2 | Air pressure and temperature, 260hPa to 1260hPa, I²C, I3C or SPI | barometer altimeter weather | ST?HLGA*2x2mm*P0.5mm*LayoutBorder3x2y* | Package_LGA:ST_HLGA-10_2x2mm_P0.5mm_LayoutBorder3x2y
+$pLPS22HB = 1=Vdd_IO@-2.54,12.7d2.54power_in 2=SCL::a1@12.7,2.54l2.54input:clock 3=GND@-2.54,-10.16u2.54hidden 4=SDA::a2@12.7,7.62l2.54bidirectional 5=SA0::a3@12.7,5.08l2.54input 6=~{CS}@12.7,0l2.54input 7=INT_DRDY@12.7,-5.08l2.54output 8=GND@-2.54,-10.16u2.54power_in 9=GND@-2.54,-10.16u2.54hidden 10=VDD@-5.08,12.7d2.54power_in
+LPS22HB | U all | $pLPS22HB | $box2 | Air pressure and temperature, 260hPa to 1260hPa, I²C or SPI | barometer altimeter weather | ST?HLGA*2x2mm*P0.5mm*LayoutBorder3x2y* | Package_LGA:ST_HLGA-10_2x2mm_P0.5mm_LayoutBorder3x2y
+LPS22HH | U all | $pLPS22HB | $box2 | Air pressure and temperature, 260hPa to 1260hPa, I²C, I3C or SPI | barometer altimeter weather | ST?HLGA*2x2mm*P0.5mm*LayoutBorder3x2y* | Package_LGA:ST_HLGA-10_2x2mm_P0.5mm_LayoutBorder3x2y
+LPS25HB | U all | $pLPS22HB | $box2 | Air pressure and temperature, 260hPa to 1260hPa, I²C or SPI | barometer altimeter weather | ST?HLGA*2.5x2.5mm*P0.6mm*LayoutBorder3x2y* | Package_LGA:ST_HLGA-10_2.5x2.5mm_P0.6mm_LayoutBorder3x2y
+$pMPL115A1 = 1=VDD@0,15.24d5.08power_in 2=CAP@12.7,0l5.08 3=GND@0,-15.24u5.08power_in 4=~{SHDN}@-12.7,-5.08r5.08input 5=~{CS}@-12.7,-2.54r5.08input 6=DOUT@-12.7,0r5.08output 7=DIN@-12.7,2.54r5.08input 8=SCLK@-12.7,5.08r5.08input
+MPL115A1 | U all | $pMPL115A1 | $box3 | Air pressure, SPI | barometer weather | NXP*LGA*3x5mm*P1.25mm*H1.2mm* | Package_LGA:NXP_LGA-8_3x5mm_P1.25mm_H1.2mm
+$pMPL3115A2 = 1=VDD@-2.54,12.7d2.54power_in 2=CAP@10.16,-5.08l2.54 3=GND@0,-12.7u2.54power_in 4=VDDIO@0,12.7d2.54power_in 5=INT2@10.16,0l2.54open_collector 6=INT1@10.16,2.54l2.54open_collector 7=SDL@-10.16,2.54r2.54bidirectional 8=SCL@-10.16,0r2.54input
+MPL3115A2 | U all | $pMPL3115A2 | $box3 | Air pressure and height, I²C | barometer altimeter weather | NXP*LGA*3x5mm*P1.25mm*H1.1mm* | Package_LGA:NXP_LGA-8_3x5mm_P1.25mm_H1.1mm
+$pMPXA6115A = 1=NC@5.08,-5.08u2.54no_connecthidden 2=Vcc@0,7.62d2.54power_in 3=GND@0,-7.62u2.54power_in 4=Vout@10.16,0l2.54output 5=NC@-7.62,-5.08u2.54no_connecthidden 6=NC@-5.08,-5.08u2.54no_connecthidden 7=NC@-2.54,-5.08u2.54no_connecthidden 8=NC@2.54,-5.08u2.54no_connecthidden
+MPXA6115A | U all | $pMPXA6115A | $box1 | Air pressure, 15kPa to 115kPa, analog output | absolute barometer | 
+MPXAZ6115A | U all | $pMPXA6115A | $box1 | Air pressure, 15kPa to 115kPa, analog output, withstands harsh gases | absolute barometer | 
+MPXH6115A | U all | $pMPXA6115A | $box1 | Air pressure, 15kPa to 115kPa, analog output | absolute barometer | 
+MPXHZ6115A | U all | $pMPXA6115A | $box1 | Air pressure, 15kPa to 115kPa, analog output, withstands harsh gases | absolute barometer | 
+$pMS5525DSO = 1=SIN-@15.24,-5.08l2.54hidden 2=SOUT-@15.24,0l2.54hidden 3=SIN-@15.24,-5.08l2.54 4=SOUT-@15.24,0l2.54 5=SDO@-15.24,2.54r2.54output 6=SDI/SDA@-15.24,0r2.54input 7=SCLK/SCL@-15.24,-2.54r2.54input 8=CSB@-15.24,-5.08r2.54input 9=SUPPLY-@0,-12.7u2.54power_in 10=PS@-15.24,5.08r2.54input 11=SUPPLY+@0,12.7d2.54hidden 12=SOUT+@15.24,5.08l2.54hidden 13=SUPPLY+@0,12.7d2.54power_in 14=SOUT+@15.24,5.08l2.54
+MS5525DSO | U all | $pMS5525DSO | P -12.7,10.16 12.7,-10.16 | Pressure, I²C or SPI | TE | TE?MS5525DSO*DB* TE?MS5525DSO*SB* TE?MS5525DSO*ST* TE?MS5525DSO*DH* TE?MS5525DSO*FT* TE?MS5525DSO*FB*
+$pMS5607_02BA = 1=VDD@0,10.16d2.54power_in 2=PS@-10.16,5.08r2.54input 3=GND@0,-10.16u2.54power_in 4=CSB@-10.16,-5.08r2.54input 5=CSB@-10.16,-5.08r2.54inputhidden 6=SDO@-10.16,2.54r2.54output 7=SDI/SDA@-10.16,0r2.54bidirectional 8=SCLK@-10.16,-2.54r2.54input
+MS5607-02BA | U all | $pMS5607_02BA | $box4 | Air pressure and height to 20cm, I²C or SPI, LGA-8 | barometer altimeter drone TE | LGA*3x5mm*P1.25mm* | Package_LGA:LGA-8_3x5mm_P1.25mm
+MS5611-01BA | U all | $pMS5607_02BA | $box4 | Air pressure and height to 10cm, I²C or SPI, LGA-8 | barometer altimeter drone TE | LGA*3x5mm*P1.25mm* | Package_LGA:LGA-8_3x5mm_P1.25mm
+$pMS5837_xxBA = 1=GND@0,-10.16u2.54power_in 2=VDD@0,10.16d2.54power_in 3=SCL@7.62,2.54l2.54 4=SDA@7.62,0l2.54bidirectional
+MS5837-xxBA | U all | $pMS5837_xxBA | $box5 | Pressure of water or air, withstands water, I²C | depth barometer TE | TE_MS5837*BA* | Sensor_Pressure:TE_MS5837-xxBA
+WSEN-PADS_2511020213301 | U all | $pLPS22HB | $box2 | Air pressure and temperature, 260hPa to 1260hPa, I²C or SPI | barometer altimeter weather | ST?HLGA*2x2mm*P0.5mm*LayoutBorder3x2y* | Package_LGA:ST_HLGA-10_2x2mm_P0.5mm_LayoutBorder3x2y
+$pXGZP6859D = 1=NC@-5.08,2.54r2.54no_connecthidden 2=VDD@0,10.16d2.54power_in 3=NC@-5.08,0r2.54no_connecthidden 4=SDA@7.62,0l2.54bidirectional 5=SCL@7.62,2.54l2.54input 6=GND@0,-10.16u2.54power_in
+XGZP6859D | U all | $pXGZP6859D | $box5 | Pressure against the air outside, 24 bit, I²C, 2.5V to 5.5V | gauge CFSensor | *CFSensor?XGZP6859* | Sensor_Pressure:CFSensor_XGZP6859D_7x7mm
+$pXGZP6897D = 1=NC@-5.08,2.54r2.54no_connecthidden 2=VDD@0,10.16d2.54power_in 3=NC@-5.08,0r2.54no_connecthidden 4=NC@-5.08,-2.54r2.54no_connecthidden 5=NC@-5.08,-5.08r2.54no_connecthidden 6=SDA@7.62,0l2.54bidirectional 7=SCL@7.62,2.54l2.54 8=GND@0,-10.16u2.54power_in
+XGZP6897D | U all | $pXGZP6897D | $box5 | Difference between two pressures, I²C | differential flow CFSensor | *CFSensor?XGZP6897* | Sensor_Pressure:CFSensor_XGZP6897x
+$pXGZP6899D = 1=NC@-5.08,2.54r2.54no_connecthidden 2=GND@0,-10.16u2.54power_in 3=SCL@7.62,2.54l2.54 4=SDA@7.62,0l2.54bidirectional 5=NC@-5.08,-5.08r2.54no_connecthidden 6=VDD@0,10.16d2.54power_in 7=NC@-5.08,0r2.54no_connecthidden 8=NC@-5.08,-2.54r2.54no_connecthidden
+XGZP6899D | U all | $pXGZP6899D | $box5 | Difference between two pressures, I²C | differential flow CFSensor | *CFSensor?XGZP6899* | Sensor_Pressure:CFSensor_XGZP6899x
