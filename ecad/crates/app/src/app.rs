@@ -208,7 +208,7 @@ impl Command {
             matches!(
                 self,
                 New | Open | Window | Copy | Search | Fit | Flip | TurnView | Catch | Front | Back | Copper | Default
-            ) || matches!(self, Units | Colors | Preferences | Keys | About | Newer | Earlier | Differs | Panels | Loose | Follow | Start)
+            ) || matches!(self, Units | Colors | Preferences | Keys | About | Problem | Newer | Earlier | Differs | Panels | Loose | Follow | Start)
                 || matches!(self, ZoomToSelection | Closer | Further | OnFront | OnBack | Returns | Pairs)
                 || matches!(self, What | AddParts | Bring | MakePart | Guide | Script | Aide | Check)
                 || matches!(self, Route | Compare | Arrange | Look | Signal | Print | ForCase | Turning | Soldering | Many | Drawings | Product | Pins | SwapGates | Probes | Simulate)
@@ -221,7 +221,7 @@ impl Command {
         use Command::*;
         matches!(
             self,
-            Compare | Undo | Redo | Units | Search | Save | Colors | Preferences | About | Newer | Window | What
+            Compare | Undo | Redo | Units | Search | Save | Colors | Preferences | About | Problem | Newer | Window | What
         ) || matches!(self, New | Open | Start | Look | Guide)
     }
 
@@ -242,6 +242,7 @@ impl Command {
                     | Preferences
                     | Keys
                     | About
+                    | Problem
                     | Newer
                     | AddParts
                     | Bring
@@ -563,6 +564,10 @@ pub struct App {
     pub(crate) dressed: Option<theme::Shade>,
     /// The page with what the pointer catches is open.
     pub(crate) catching: bool,
+    /// What is joined by name alone on the page that is shown.
+    pub(crate) page_links: crate::links::Links,
+    /// Those of nets whose class has one, for this board.
+    pub(crate) net_colors: (std::sync::Weak<ecad_board::Board>, HashMap<NetId, theme::Color>),
     pub(crate) asked: Option<Asked>,
     /// What the reasons of the last answer were worked out from.
     pub(crate) explained: crate::why::Before,
@@ -755,6 +760,8 @@ impl App {
             asked_system: f64::MIN,
             dressed: None,
             catching: false,
+            net_colors: Default::default(),
+            page_links: Default::default(),
             asked: None,
             explained: Default::default(),
             space: false,
@@ -1309,6 +1316,10 @@ impl App {
             Command::Preferences => self.open_prefs(),
             Command::Keys => self.open_keys(),
             Command::About => self.open_about(),
+            Command::Problem => {
+                let link = crate::start::blank_letter().link();
+                self.requests.push(Request::Show(link.into()));
+            }
             Command::Newer if self.inside => self.requests.push(Request::Newer),
             Command::Newer => self.open_newer(),
             Command::Earlier => self.open_earlier(),
@@ -1386,6 +1397,7 @@ impl App {
             Command::Arrange => self.place_from_anywhere(),
             Command::Panels => self.panels = !self.panels,
             Command::NextLoose => self.next_loose(),
+            Command::Loose if self.on_schematic() => self.links_or_not(),
             Command::Loose => self.loose_or_not(),
             Command::What => self.ask_what(),
             Command::Guide => self.guide_or_not(),
@@ -2386,6 +2398,7 @@ impl App {
         theme::over(Some(self.over()));
         self.labels();
         self.loose_lines();
+        self.draw_links();
         self.measured_way();
         self.old_ways();
         self.bend_marks();

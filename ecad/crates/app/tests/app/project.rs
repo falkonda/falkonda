@@ -347,3 +347,18 @@ fn a_command_of_the_other_side_says_where_it_works() {
     let told = p.app.notice.as_ref().map(|n| n.text.as_str());
     assert_eq!(told, Some("Nothing to paste. Copy parts, wires or tracks first"));
 }
+
+#[test]
+fn a_colour_from_the_rules_of_the_board_shows_in_the_schematic() {
+    let (mut p, _) = Person::with_project("net-colour");
+    let color = |p: &Person| p.doc().pages.as_ref().unwrap().color_of_net("/IN");
+    assert_eq!(color(&p), None);
+    p.presses(Key::Tab);
+    let mut sizes = ecad_finish::Sizes::of(&p.doc().board);
+    sizes.add_class("Inputs").unwrap();
+    sizes.add_nets("Inputs", &["/IN".to_owned()]).unwrap();
+    sizes.set_color("Inputs", Some([240, 140, 40])).unwrap();
+    p.app.doc.as_mut().unwrap().set_sizes(&sizes, "Change the rules");
+    p.presses(Key::Tab);
+    assert_eq!(color(&p), Some([240, 140, 40, 255]));
+}

@@ -845,7 +845,7 @@ ecad: tools for KiCad boards and schematics
   ecad rules BOARD              track widths, gaps, vias, net classes and limits, and which board
                                 houses can make them; the router and the check go by them
       NAME=VALUE...             change some, in millimetres, as in track=0.15 gap=0.15 edge=0.3;
-                                for a net class Motor.track=1.5 Motor.nets=\"OUT*,+24V\"
+                                for a net class Motor.track=1.5 Motor.nets=\"OUT*,+24V\" Motor.color=#ff8800
       factory=NAME              take the limits of JLCPCB, PCBWay, \"OSH Park\" or AISLER
       --remove CLASS            its nets are as all others then
   ecad track BOARD FROM TO...   lay a track between pads and points such as U1.3 and 120.5,80, and

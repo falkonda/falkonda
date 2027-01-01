@@ -190,7 +190,7 @@ These change only what you see, never the design.
 | **Switch to schematic** | `Tab` | The other half of the project |
 | **Trace signal** | `S` | Follow it through all sheets, from its source to its end |
 | **Next unrouted connection** | `J` | What is not joined yet |
-| **Ratsnest** | `K` | Hides or shows the thin lines from pad to pad that are not joined yet |
+| **Ratsnest** | `K` | Hides or shows the thin lines from pad to pad that are not joined yet; in the schematic the lines between equal names (*after 0.8.0*) |
 | **Show front layers** | `1` | Without the back |
 | **Show back layers** | `2` | Without the front |
 | **Show all copper layers** | `3` | Every copper layer and nothing else |
@@ -253,4 +253,5 @@ For the program itself, for scripts and for an AI: [Commands and scripts](comman
 | **Preferences** | `Ctrl ,` | Keys of the program you know, size, processor cores |
 | **Keyboard shortcuts** |  | Your own keys and mouse buttons for any tool, and for your scripts. *After 0.8.0* |
 | **Check for updates** |  | And what is new in it |
+| **Report a problem** |  | For a mistake, an idea or a question: a form opens in the browser, and you press send. *After 0.8.0* |
 | **About Falkonda** |  | Its version, and whose work is in it |

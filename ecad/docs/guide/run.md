@@ -88,6 +88,9 @@ You want to know if a filter filters, long before you place a single part.
 | **Frequencies** | What does the filter let through? |
 | **Sweep** | From which input voltage on does it work? |
 
+**Want to look closer?** The wheel zooms along the axis. **Scale** above a plot sets from where to where it goes, and whether by powers of ten.
+**Powers of ten along the axis** does the same for time and frequencies. *After 0.8.0*
+
 **Which value is best?** **Values** tries several values of a part at once and draws all curves. **Tolerances** shows how far real parts move the result, and
 which one matters. So you pay for one good resistor, and not for ten.
 

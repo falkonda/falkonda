@@ -692,7 +692,8 @@ impl Beside {
                     let read = |t: &Trace, p| chart::at(t.x, &t.y, p, false).map_or(String::new(), |v| unit.write(v));
                     words = say!("{words}, measured {}, simulated {}", read(&traces[1], t), read(&traces[0], t));
                 }
-                here = here.or(chart::chart(ui, place, words.english(), unit, &mut along, &traces, before, None));
+                let up = chart::heights(unit, &along, &traces, chart::Scale::default());
+                here = here.or(chart::chart(ui, place, words.english(), unit, &mut along, &traces, before, up));
             }
             rows.len() as f32 * (h + GAP) - GAP
         });

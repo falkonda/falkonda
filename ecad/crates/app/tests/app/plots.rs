@@ -138,6 +138,40 @@ fn a_signal_is_put_in_at_the_selected_wire() {
 }
 
 #[test]
+fn heights_and_powers_of_ten_are_chosen_beside_a_plot() {
+    let (mut p, dir) = open("scales", &DIVIDER);
+    p.opens_plots();
+    p.clicks_button("plots view Over time");
+    p.waits_for_plots();
+    p.clicks(67.0, 45.0);
+    p.wait(0.1);
+    p.clicks_button("drive picked");
+    p.waits_for_plots();
+    p.clicks_button("scale Voltage");
+    p.wait(0.1);
+    let (fits, is_tens) = p.app.plots.scale().unwrap();
+    assert!(!is_tens && fits[0] < fits[1]);
+    p.fills_plot("Lowest", "-20 mV");
+    p.fills_plot("Highest", "4 V");
+    p.wait(0.1);
+    assert_eq!(p.app.plots.scale().unwrap(), ([-0.02, 4.0], false));
+    // Below zero there are no powers of ten, so that end goes by what fits.
+    p.clicks_button("scale by tens");
+    p.wait(0.1);
+    let (ends, is_tens) = p.app.plots.scale().unwrap();
+    assert!(is_tens && ends[0] > 0.0 && (ends[1] - 4.0).abs() < 1e-9, "{ends:?}");
+    p.clicks_button("axis by tens");
+    p.wait(0.1);
+    p.clicks_button("scale fits");
+    p.wait(0.1);
+    assert!(!p.app.plots.scale().unwrap().1);
+    p.clicks_button("scale Voltage");
+    p.wait(0.1);
+    assert_eq!(p.app.plots.scale(), None);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn a_circuit_that_nothing_feeds_gets_a_voltage() {
     let parts = [("R1", "10k", ["IN", "MID"]), DIVIDER[1], DIVIDER[2]];
     let (mut p, dir) = open("feed", &parts);

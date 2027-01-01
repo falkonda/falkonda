@@ -22,11 +22,13 @@ pub struct Catch {
     pub to_things: bool,
     /// Parts make way for one that is put down.
     pub pushes: bool,
+    /// Nothing is put down on a sheet where it would join two nets.
+    pub apart: bool,
 }
 
 impl Default for Catch {
     fn default() -> Catch {
-        Catch { step: None, to_grid: true, to_things: true, pushes: false }
+        Catch { step: None, to_grid: true, to_things: true, pushes: false, apart: false }
     }
 }
 
@@ -39,7 +41,8 @@ impl Catch {
         let step = self.step.map_or("automatic".to_owned(), format_mm);
         let word = |on: bool| if on { "on" } else { "off" };
         let pushes = if self.pushes { " push" } else { "" };
-        format!("catch {step} {} {}{pushes}\n", word(self.to_grid), word(self.to_things))
+        let apart = if self.apart { " apart" } else { "" };
+        format!("catch {step} {} {}{pushes}{apart}\n", word(self.to_grid), word(self.to_things))
     }
 
     pub(crate) fn read(line: &str) -> Catch {
@@ -47,7 +50,8 @@ impl Catch {
         let step = words.next().and_then(parse_mm).filter(|s| *s >= 1_000);
         let mut on = || words.next() != Some("off");
         let (to_grid, to_things) = (on(), on());
-        Catch { step, to_grid, to_things, pushes: words.next() == Some("push") }
+        let more: Vec<&str> = words.collect();
+        Catch { step, to_grid, to_things, pushes: more.contains(&"push"), apart: more.contains(&"apart") }
     }
 }
 
@@ -91,7 +95,7 @@ impl App {
             return;
         }
         let is_page = self.on_schematic();
-        let (w, h) = (336.0f32.min(window.w - 16.0), if is_page { 150.0 } else { 240.0 });
+        let (w, h) = (336.0f32.min(window.w - 16.0), if is_page { 186.0 } else { 240.0 });
         let area = Area::new((window.w - w - 8.0).max(8.0), (window.h - 34.0 - h).max(8.0), w, h);
         let around = self.ui.sense(crate::ui::id("around the grid"), window);
         let mut close = around.clicked && !self.ui.hovers(area);
@@ -134,8 +138,12 @@ impl App {
         rest.cut_top(6.0);
         let words = "Hold Alt to leave both off for a moment.";
         self.ui.text(rest.cut_top(20.0), Side::Left, words, text(theme::SMALL, Color::from(theme::QUIET)));
-        if !is_page {
-            rest.cut_top(10.0);
+        rest.cut_top(10.0);
+        if is_page {
+            if self.ui.check("keep nets apart", rest.cut_top(26.0), "Moving never joins two nets", new.apart) {
+                new.apart = !new.apart;
+            }
+        } else {
             if self.ui.check("push parts", rest.cut_top(26.0), "Parts make way for one that is put down", new.pushes) {
                 new.pushes = !new.pushes;
             }
@@ -163,6 +171,8 @@ mod tests {
             Catch { step: Some(250_000), ..Catch::default() },
             Catch { to_grid: false, ..Catch::default() },
             Catch { pushes: true, ..Catch::default() },
+            Catch { apart: true, ..Catch::default() },
+            Catch { pushes: true, apart: true, ..Catch::default() },
             Catch { step: Some(1_270_000), to_things: false, ..Catch::default() },
         ] {
             let line = catch.write();

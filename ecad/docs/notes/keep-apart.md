@@ -40,8 +40,10 @@ compass are those of a straight wire, 0.2 µT·m/A ([NXP AN4247](https://communi
   drew them keep nearly all of them; one antenna has 9.2 mm to a coil instead of 15.
 - **These 6 placed before and after**, connections by the example `score --drawn` (4 to 12 tries): 4024 to 3970, 9848 to 9493, 3163 to 3207,
   7579 to 7579, 34758 to 34901 mm, and ssl-main-pcb 1118 to 1119 (24 tries). With 4 tries only one of them looked 9 % longer: chance, use 12.
-- **Routed too**, no errors and nothing open before or after: Charge_Amplifier_Unit 3317 to 3350 mm; ssl-main-pcb 3242 to 3386 mm in the sum
-  of 4 tries (+4 %, and 3 % less area), of which the single ones differ by 14 % among themselves. The other four were not routed.
+- **Routed too**, no errors and nothing open before or after: Charge_Amplifier_Unit 3317 to 3350 mm; ssl-main-pcb 6728 to 6505 mm
+  and 250 to 220 vias in the sum of 8 tries (the first 4 alone said +4 %: single tries differ by a quarter). The other four were not routed.
+- **Not always kept, even with room**: in one of the 4 later tries the antenna of ssl-main-pcb stood 14 mm from the coil instead of 15 (about
+  1 dB), before in 3 of 4, down to 9.6 mm. `ecad arrange` says so now as well.
 - **What a missed distance costs** in the search (`LOUD` 0, 24 or 48) changed nothing that could be measured on ssl-main-pcb.
 
 ## Good to know

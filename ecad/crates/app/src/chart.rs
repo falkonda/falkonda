@@ -28,6 +28,37 @@ pub(crate) struct Trace<'a> {
     pub end: Option<String>,
 }
 
+/// The heights of a plot, as one asks for them. What is not asked for goes by what is seen.
+#[derive(Clone, Copy, PartialEq, Default, Debug)]
+pub(crate) struct Scale {
+    pub is_tens: bool,
+    pub ends: [Option<f64>; 2],
+}
+
+/// The heights that a plot has now, from the lowest place to the highest. Places are powers of ten if `is_tens`.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(crate) struct Up {
+    pub is_tens: bool,
+    pub places: [f64; 2],
+}
+
+impl Up {
+    pub fn place(&self, v: f64) -> f64 {
+        // What is not above zero has no place among powers of ten.
+        if self.is_tens { if v > 0.0 { v.log10() } else { f64::NAN } } else { v }
+    }
+
+    pub fn ends(&self) -> [f64; 2] {
+        self.places.map(|p| if self.is_tens { 10f64.powf(p) } else { p })
+    }
+
+    /// Both of them, for plots beside each other.
+    pub fn with(self, other: Up) -> Up {
+        let ([a, b], [c, d]) = (self.places, other.places);
+        Up { places: [a.min(c), b.max(d)], ..self }
+    }
+}
+
 /// Where along the axis one looks. Times are as they are, frequencies as powers of ten.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(crate) struct Along {
@@ -39,9 +70,12 @@ pub(crate) struct Along {
 
 impl Along {
     pub fn of(x: &[f64], unit: Unit, is_tens: bool) -> Along {
-        let place = |v: f64| if is_tens { v.max(1e-30).log10() } else { v };
         let (a, b) = (x.first().copied().unwrap_or(0.0), x.last().copied().unwrap_or(1.0));
-        let (a, b) = (place(a.min(b)), place(a.max(b)));
+        let (a, b) = (a.min(b), a.max(b));
+        // Powers of ten begin at the first place above zero.
+        let above = x.iter().copied().filter(|v| *v > 0.0).fold(f64::INFINITY, f64::min);
+        let is_tens = is_tens && above < b;
+        let (a, b) = if is_tens { (above.log10(), b.log10()) } else { (a, b) };
         let whole = [a, if b > a { b } else { a + 1.0 }];
         Along { is_tens, unit, whole, seen: whole }
     }
@@ -74,14 +108,22 @@ impl Along {
     fn ticks(&self, w: f32) -> Vec<(f64, String)> {
         let [a, b] = self.seen;
         let most = f64::from((w / APART).max(2.0));
-        if self.is_tens && b - a > 0.8 {
-            let each = ((b - a) / most).ceil().max(1.0) as i32;
-            let all = (a.ceil() as i32..=b.floor() as i32).filter(|p| p.rem_euclid(each) == 0);
-            return all.map(|p| (f64::from(p), self.unit.write(10f64.powi(p)))).collect();
-        }
-        let (from, to) = (self.value(a), self.value(b));
-        numbers(from, to, most, self.unit).into_iter().map(|(v, words)| (self.place(v), words)).collect()
+        if self.is_tens { tens([a, b], most, self.unit) } else { numbers(a, b, most, self.unit) }
     }
+}
+
+/// Names for places that are powers of ten, `most` of them at most.
+fn tens([a, b]: [f64; 2], most: f64, unit: Unit) -> Vec<(f64, String)> {
+    if b - a <= 0.8 {
+        let all = numbers(10f64.powf(a), 10f64.powf(b), most, unit);
+        return all.into_iter().filter(|n| n.0 > 0.0).map(|(v, words)| (v.log10(), words)).collect();
+    }
+    let each = ((b - a) / most).ceil().max(1.0) as i32;
+    // Where there is room, 2 and 5 are named too.
+    let between: &[f64] = if most >= 3.0 * (b - a) { &[1.0, 2.0, 5.0] } else { &[1.0] };
+    let all = (a.floor() as i32..=b.floor() as i32).filter(|p| p.rem_euclid(each) == 0);
+    let all = all.flat_map(|p| between.iter().map(move |k| (f64::from(p) + k.log10(), k * 10f64.powi(p))));
+    all.filter(|(p, _)| (a - 1e-9..=b + 1e-9).contains(p)).map(|(p, v)| (p, unit.write(v))).collect()
 }
 
 /// Easy numbers between two values, with their unit.
@@ -118,14 +160,28 @@ fn seen(x: &[f64], [from, to]: [f64; 2]) -> std::ops::Range<usize> {
     a..(x.partition_point(|v| *v <= to) + 1).min(x.len())
 }
 
-/// How high all of these go in what is seen, with a little room above and below.
-pub(crate) fn heights(unit: Unit, along: &Along, traces: &[Trace]) -> [f64; 2] {
+/// How high all of these go in what is seen, with a little room above and below, if nobody asked for something else.
+pub(crate) fn heights(unit: Unit, along: &Along, traces: &[Trace], scale: Scale) -> Up {
+    let up = Up { is_tens: scale.is_tens, places: [0.0, 1.0] };
+    let fits = fitting(unit, along, traces, up);
+    // What can't be, such as zero among powers of ten, counts as not asked for.
+    let asked = scale.ends.map(|e| e.map(|v| up.place(v)).filter(|p| p.is_finite()));
+    let places = match asked {
+        [Some(a), Some(b)] if a != b => [a.min(b), a.max(b)],
+        [Some(a), None] => [a, if fits[1] > a { fits[1] } else { a + 1.0 }],
+        [None, Some(b)] => [if fits[0] < b { fits[0] } else { b - 1.0 }, b],
+        _ => fits,
+    };
+    Up { places, ..up }
+}
+
+fn fitting(unit: Unit, along: &Along, traces: &[Trace], up: Up) -> [f64; 2] {
     let ends = along.seen.map(|p| along.value(p));
     let (mut low, mut high) = (f64::INFINITY, f64::NEG_INFINITY);
     for t in traces {
         let part = seen(t.x, ends);
         let bands = t.band.get(part.clone()).unwrap_or_default().iter().flat_map(|b| [b.0, b.1]);
-        for v in t.y[part].iter().copied().chain(bands).filter(|v| v.is_finite()) {
+        for v in t.y[part].iter().copied().chain(bands).map(|v| up.place(v)).filter(|v| v.is_finite()) {
             (low, high) = (low.min(v), high.max(v));
         }
     }
@@ -135,6 +191,11 @@ pub(crate) fn heights(unit: Unit, along: &Along, traces: &[Trace]) -> [f64; 2] {
     if unit == Unit::Decibel {
         // Far below everything is only noise of the numbers.
         low = low.max(high - 160.0);
+    }
+    if up.is_tens {
+        low = low.max(high - 12.0);
+        let spare = (0.06 * (high - low)).max(0.1);
+        return [low - spare, high + spare];
     }
     let least = if unit == Unit::Decibel { 1.0 } else { (1e-6 * high.abs().max(low.abs())).max(1e-12) };
     if high - low < least {
@@ -157,7 +218,7 @@ pub(crate) fn chart(
     along: &mut Along,
     traces: &[Trace],
     here: Option<f64>,
-    heights: Option<[f64; 2]>,
+    up: Up,
 ) -> Option<f64> {
     let mut rest = area;
     let (small, faint) = (text(theme::SMALL, theme::QUIET), text(theme::SMALL, theme::FAINT));
@@ -185,8 +246,10 @@ pub(crate) fn chart(
     let across = |p: f64| screen.x + screen.w * ((p - from) / (to - from)) as f32;
     let ends = [along.value(from), along.value(to)];
 
-    let [low, high] = heights.unwrap_or_else(|| self::heights(unit, along, traces));
-    let down = |v: f64| screen.bottom() - screen.h * ((v - low) / (high - low)) as f32;
+    let [low, high] = up.places;
+    let at_place = |p: f64| screen.bottom() - screen.h * ((p - low) / (high - low)) as f32;
+    // What has no place is far below.
+    let down = |v: f64| at_place(Some(up.place(v)).filter(|p| p.is_finite()).unwrap_or(low - 10.0 * (high - low)));
 
     for (p, words) in along.ticks(screen.w) {
         let x = across(p);
@@ -195,9 +258,10 @@ pub(crate) fn chart(
         let x = (x - w / 2.0).clamp(screen.x, (screen.right() - w).max(screen.x));
         ui.text(Area::new(x, screen.bottom() + 2.0, w, BELOW - 2.0), Side::Center, &words, faint);
     }
-    for (v, words) in numbers(low, high, f64::from((screen.h / ROWS).max(1.5)), unit) {
-        let y = down(v);
-        let is_zero = v == 0.0;
+    let most = f64::from((screen.h / ROWS).max(1.5));
+    for (p, words) in if up.is_tens { tens([low, high], most, unit) } else { numbers(low, high, most, unit) } {
+        let y = at_place(p);
+        let is_zero = p == 0.0 && !up.is_tens;
         ui.fill(Area::new(screen.x, y - 0.5, screen.w, 1.0), 0.0, theme::PANEL_EDGE.fade(if is_zero { 1.0 } else { 0.6 }));
         ui.text(Area::new(beside.x, y - 8.0, BESIDE - 6.0, 16.0), Side::Right, &words, faint);
     }
@@ -267,6 +331,9 @@ pub(crate) fn chart(
         for t in traces.iter().filter(|t| t.end.is_none()) {
             let Some(v) = at(t.x, &t.y, along.value(p), along.is_tens) else { continue };
             let y = down(v);
+            if !(screen.y..=screen.bottom()).contains(&y) {
+                continue;
+            }
             for (r, color) in [(5.0, theme::GROUND), (3.25, t.color)] {
                 ui.fill(Area::new(x - r, y - r, 2.0 * r, 2.0 * r), r, color);
             }
@@ -315,6 +382,26 @@ mod tests {
         assert_eq!(along.seen, [3.0, 6.0]);
         along.zoom(3.0, 100.0);
         assert_eq!(along.seen, along.whole);
+    }
+
+    #[test]
+    fn heights_are_powers_of_ten_or_as_asked() {
+        let along = Along::of(&[0.0, 1.0, 2.0], Unit::SECOND, false);
+        let trace = |y: &[f64]| Trace { color: theme::TEXT, width: 1.0, x: &[0.0, 1.0, 2.0], y: y.to_vec(), band: &[], end: None };
+        let all = [trace(&[0.0, 1e-3, 10.0])];
+        let up = |is_tens, ends| heights(Unit::AMPERE, &along, &all, Scale { is_tens, ends });
+        let fits = up(true, [None; 2]);
+        assert!(fits.places[0] < -3.0 && fits.places[0] > -3.5 && fits.places[1] > 1.0, "{fits:?}");
+        assert!(fits.place(0.0).is_nan());
+        assert_eq!(up(false, [Some(2.0), Some(-1.0)]).places, [-1.0, 2.0]);
+        assert_eq!(up(true, [Some(0.0), Some(100.0)]).places, [fits.places[0], 2.0]);
+        assert_eq!(up(false, [Some(20.0), None]).places, [20.0, 21.0]);
+        let named = |a, b, most| tens([a, b], most, Unit::AMPERE).into_iter().map(|t| t.1).collect::<Vec<_>>();
+        assert_eq!(named(-3.1, 1.1, 6.0), ["1 mA", "10 mA", "100 mA", "1 A", "10 A"]);
+        assert_eq!(named(-3.0, -2.0, 6.0), ["1 mA", "2 mA", "5 mA", "10 mA"]);
+        // Time begins at zero, powers of ten at the first moment after it.
+        assert_eq!(Along::of(&[0.0, 1e-3, 1.0], Unit::SECOND, true).whole, [-3.0, 0.0]);
+        assert!(!Along::of(&[-1.0, 0.0], Unit::VOLT, true).is_tens);
     }
 
     #[test]

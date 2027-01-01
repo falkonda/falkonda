@@ -279,11 +279,11 @@ commands! {
     Further "Zoom out" "-" Look Further Any Design "Also with the wheel of the mouse",
     Flip "Flip board view" "Shift F" Look Flip Board Board "Look at its back as if you held it",
     TurnView "Rotate view" "Alt R" Look TurnView Board Board "You see it a quarter further round. The board itself stays as it is",
-    Catch "Snap and grid" "" Look Magnet Board Board "How wide the grid is, and what the pointer goes to by itself",
+    Catch "Snap and grid" "" Look Magnet Any Design "How wide the grid is, and what the pointer goes to by itself",
     Switch "Switch to schematic" "Tab" Look Switch Any Design "The other half of the project",
     Signal "Trace signal" "S" Look Signal Page Symbols "Follow it through all sheets, from its source to its end",
     NextLoose "Next unrouted connection" "J" Look NextLoose Board Parts "What is not joined yet",
-    Loose "Ratsnest" "K" Look Loose Board Parts "Hides or shows the thin lines from pad to pad that are not joined yet",
+    Loose "Ratsnest" "K" Look Loose Any SomeParts "Thin lines between pads without a track, and between equal names on a sheet",
     Front "Show front layers" "1" Look Front Board Board "Without the back",
     Back "Show back layers" "2" Look Back Board Board "Without the front",
     Copper "Show all copper layers" "3" Look AllCopper Board Board "Every copper layer and nothing else",
@@ -331,6 +331,7 @@ commands! {
     Preferences "Preferences" "Ctrl ," Help Sliders Any Nothing "Keys of the program you know, size, processor cores",
     Keys "Keyboard shortcuts" "" Help Keyboard Any Nothing "Your own keys and mouse buttons for any tool, and for your scripts",
     Newer "Check for updates" "" Help Newer Any Nothing "And what is new in it",
+    Problem "Report a problem" "" Help Letter Any Nothing "For a mistake, an idea or a question: a form opens, and you press send",
     About "About Falkonda" "" Help Info Any Nothing "Its version, and whose work is in it",
 }
 
