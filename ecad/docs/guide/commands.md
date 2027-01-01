@@ -40,7 +40,7 @@ Everything the window does is also a command. `ecad help` lists all of them. The
 | `ecad conducted BOARD` | noise that switching supplies send back into the cable, and the smallest filter against it; `--draw` puts it into the schematic. Comes with the version after 0.7.0 |
 | `ecad shocks BOARD` | what sparks from hands and coils that are switched off break, and what protects it |
 | `ecad broken BOARD` | what happens when each part breaks, and whether your test finds it; `--table` for a spreadsheet |
-| `ecad live BOARD STEP...` | run the board |
+| `ecad live BOARD STEP...` | run the board. With the version after 0.8.0 also `stop "LED falls"`, `stop main.c:42`, and `--gdb` for debuggers |
 | `ecad draw FILE PICTURE.png` | a picture of a board or a page |
 | `ecad factory BOARD` | who can make the board, where it is too fine, and what makes it dearer |
 | `ecad product FILE` | several boards that are one product: how they are joined, and what is wrong between them; cables that branch, and their drawings |

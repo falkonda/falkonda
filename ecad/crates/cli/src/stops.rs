@@ -1,7 +1,6 @@
 //! Lets a running board stand still: at a voltage, at a line of a program, or because a debugger wants it.
 //! `ecad live BOARD stop "LED falls" wait 1`, `ecad live BOARD --gdb`.
 
-use crate::bench::seconds;
 use crate::live::Names;
 use ecad_bench::Live;
 use ecad_debug::{Debugger, FIRST, Port, Was, Why};
@@ -75,7 +74,7 @@ impl Stops {
                 None if is_own => "the program asks for a debugger".to_owned(),
                 None => continue,
             };
-            println!("The board stood still after {}: {why}", seconds(live.time()));
+            println!("The board stood still after {:.6} s: {why}", live.time());
             for Was { part, core, is_next, place, places } in was {
                 let which = core.map_or(String::new(), |c| format!(", processor {c}"));
                 let when = if is_next { "is" } else { "was" };

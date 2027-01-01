@@ -29,6 +29,8 @@ const QUICK: f64 = 0.4;
 const ANSWERS: f64 = 1e-8;
 /// Moments that are this near are the same, in seconds.
 const NEAR: f64 = 1e-15;
+/// So far a voltage has to go back before somebody who waits for it sees it again: volts, or parts of the supply.
+const BACK: f64 = 0.01;
 
 /// Who looks at a net between digital pins.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -890,7 +892,10 @@ impl World {
                 Against::Volts(volts) => (Scale::Volts, volts),
                 Against::Half(supply) => (Scale::Of(supply), 0.5),
             };
-            let sense = Sense { node: eye.node, ground: 0, scale, up: level, down: level, is_high: is_over == eye.rises };
+            // It has to go back a little before it counts again. Else a voltage that lies on the level to the last bit
+            // would be over and below it forever at one moment.
+            let (up, down) = if eye.rises { (level, level - BACK) } else { (level + BACK, level) };
+            let sense = Sense { node: eye.node, ground: 0, scale, up, down, is_high: is_over == eye.rises };
             let who = Who::Eye(eye.id);
             self.watchers.push(Watcher { web, spot, sense, who, at: f64::INFINITY, late: [f64::INFINITY; 2] });
             Arc::make_mut(&mut self.seen_by)[web].push(self.watchers.len() - 1);

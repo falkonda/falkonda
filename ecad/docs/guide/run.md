@@ -27,6 +27,68 @@ If nothing else brings power, their own USB cable does. Pull it out and plug it 
 
 Programs of other processors do not run yet. Those chips only draw their current.
 
+## Look into your program while it runs
+
+![The board stands still at a line of the program. The lamps show how it is at this moment](../pictures/stands-still.webp)
+
+Let the board stand still when something happens. Everything stands then: the program, the voltages and the time. Nothing is lost, and
+the board goes on as if it had never stood.
+
+Type what you wait for under *Stand still when*:
+
+| You type | The board stands still |
+| --- | --- |
+| `LED falls`, `LED rises` | when the net `LED` goes from high to low, or from low to high |
+| `+3V3 < 3 V`, `VBAT > 4.2 V` | when a voltage gets too low or too high |
+| `main.c:42` | before this line runs |
+| `loop` | when this function begins |
+
+A probe on a track has the buttons **Stop when it falls** and **Stop when it rises**, too. The panel tells which line ran at that
+moment, and shows it if the source lies near the board. **Next line** goes one line on, **Go on** lets the board run.
+
+Lines need an `.elf` with its debug information (`-g`); a `.hex` has none. The first ESP32, the ESP32-S2 and the S3 can't stand still at
+a line yet, only at a voltage.
+
+### With VS Code
+
+![VS Code stands at a line of a program on the simulated board, with its variables and who called it](../pictures/join-with-vs-code.webp)
+
+A debugger joins the board like a real one with a probe: break points, steps, variables, registers and memory.
+
+1. Press **Let a debugger join** below the program. It then says at which number it waits, usually `localhost:3333`. Only programs on
+   this computer can join, and only until you press **Close it to debuggers** or close the board.
+2. In VS Code, install the extension *C/C++* by Microsoft. It works for Rust, too.
+3. Put this into the file `.vscode/launch.json` of your program, and change the last line to your `.elf`:
+
+```json
+{
+    "version": "0.2.0",
+    "configurations": [{
+        "name": "Falkonda",
+        "type": "cppdbg",
+        "request": "launch",
+        "MIMode": "gdb",
+        "miDebuggerPath": "gdb-multiarch",
+        "miDebuggerServerAddress": "localhost:3333",
+        "targetArchitecture": "arm",
+        "stopAtConnect": true,
+        "cwd": "${workspaceFolder}",
+        "program": "${workspaceFolder}/build/program.elf"
+    }]
+}
+```
+
+4. Press `F5`.
+
+`miDebuggerPath` is the gdb for your chip. On Linux `gdb-multiarch` knows them all. Otherwise it is the one that came with your compiler:
+`arm-none-eabi-gdb`, `riscv32-esp-elf-gdb` or `avr-gdb`. Leave out the line `targetArchitecture` if the chip is no ARM. The extension
+*Cortex-Debug* works as well, with `"servertype": "external"` and `"gdbTarget": "localhost:3333"`.
+
+Without VS Code it is one line: `gdb-multiarch program.elf -ex "target remote localhost:3333"`. There `monitor help` lists what the board itself
+can do, such as `monitor stop +3V3 < 3`.
+
+While a debugger holds the board, only the debugger lets it go on. All of this comes with the version after 0.8.0.
+
 ## Without a window
 
 Steps run one after the other:
@@ -44,6 +106,16 @@ Lights
 ```
 
 It also lists all that you can press, plug in or set, such as `set U3.Temperature=30`.
+
+With the version after 0.8.0 the board stands still when something happens, and tells the line that ran then. `--gdb` lets a debugger join:
+
+```text
+$ ecad live climate.kicad_pcb stop "/SDA falls" wait 0.3
+U1 (ESP32-C6-MINI-1-N4) runs ./climate.elf
+The board stood still after 0.314718 s: /SDA falls
+  U1 (ESP32-C6-MINI-1-N4) was at i2c_hal.c:97 in i2c_hal_master_trans_start
+...
+```
 
 ## A circuit, before there is a board
 

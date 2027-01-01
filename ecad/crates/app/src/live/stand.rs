@@ -211,7 +211,7 @@ impl Live {
             return note(ui, at, y, say!("It goes on when you say so in the debugger."));
         }
         let mut row = Area::new(at.x, *y, at.w, theme::BUTTON).inset(14.0, 0.0);
-        *y += theme::BUTTON + GAP;
+        *y += theme::BUTTON + 2.0 * GAP;
         let can_step = self.shown.workers.iter().any(|w| w.can_stop && w.file.is_some());
         let on = if can_step { row.cut_left(row.w / 2.0 - 3.0) } else { row };
         self.mark(ui, "go on", on);
