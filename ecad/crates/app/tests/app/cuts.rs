@@ -73,6 +73,24 @@ fn a_track_gets_square_ends_by_a_tick_or_the_command() {
 }
 
 #[test]
+fn the_solder_mask_over_a_track_opens_and_closes() {
+    let mut p = person();
+    p.app.run(Command::BareTracks);
+    assert!(p.app.notice.as_ref().unwrap().text.contains("Select tracks"));
+    let track = item(&p, |s| s == Source::Track(0));
+    p.app.select(vec![track]);
+    assert_eq!(p.doc().setting(track, &Setting::Bare, Unit::default()), "no");
+    p.app.run(Command::BareTracks);
+    assert!(p.app.notice.as_ref().unwrap().text.contains("1 track is bare"));
+    assert!(p.doc().board.tracks[0].mask_opening && !p.doc().board.tracks[1].mask_opening);
+    assert_eq!(p.doc().setting(p.doc().selection[0], &Setting::Bare, Unit::default()), "yes");
+    assert!(p.app.set_directly(&Setting::Bare, "no"));
+    assert!(!p.doc().board.tracks[0].mask_opening);
+    p.command('z');
+    assert!(p.doc().board.tracks[0].mask_opening);
+}
+
+#[test]
 fn a_drawing_becomes_an_area_to_keep_free() {
     let mut p = person();
     let edge = item(&p, |s| s == Source::Shape(0));

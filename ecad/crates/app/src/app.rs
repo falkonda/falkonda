@@ -1271,6 +1271,7 @@ impl App {
             Command::Measure | Command::Note | Command::KeepOut | Command::Slot => {}
             Command::KeepDrawings => self.keep_drawings_free(),
             Command::SquareEnds => self.square_track_ends(),
+            Command::BareTracks => self.open_track_mask(),
             Command::Fit if self.in_space() => self.fit_space(),
             Command::Fit => {
                 let area = self.doc.as_ref().map_or(Rect::EMPTY, Document::to_see);

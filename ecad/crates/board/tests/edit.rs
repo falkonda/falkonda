@@ -156,6 +156,21 @@ fn sets_values() {
 }
 
 #[test]
+fn a_track_is_bare_and_stays_so_on_the_other_side() {
+    let mut b = board(NAMED);
+    let track = b.tracks[0].node;
+    b.edit("Bare", |e| e.set_track_layer(track, Layer::F_CU, true)).unwrap();
+    let text_of = |b: &Board| text(b);
+    assert!(text_of(&b).contains(r#"(layers "F.Cu" "F.Mask")"#));
+    assert!(b.tracks[0].mask_opening && b.tracks[0].layer == Layer::F_CU);
+    b.edit("Other side", |e| e.set_layer(track, Layer::B_CU)).unwrap();
+    assert!(text_of(&b).contains(r#"(layers "B.Cu" "B.Mask")"#));
+    assert!(b.tracks[0].mask_opening && b.tracks[0].layer == Layer::B_CU);
+    b.edit("Covered", |e| e.set_track_layer(track, Layer::B_CU, false)).unwrap();
+    assert!(!b.tracks[0].mask_opening && text_of(&b).contains(r#"(layer "B.Cu")"#));
+}
+
+#[test]
 fn older_files_number_their_nets_and_name_their_layers() {
     let mut b = board(NUMBERED);
     let before = text(&b);

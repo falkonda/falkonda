@@ -115,6 +115,7 @@ mod tie;
 mod trace;
 mod track;
 mod track_ends;
+mod track_mask;
 mod tune;
 mod update;
 pub mod upgrade;
@@ -884,6 +885,7 @@ ecad: tools for KiCad boards and schematics
       --name NAME  -o FILE  --try
       --from User.1 --room MM   makes such areas out of all that is drawn on a layer, with room around the lines
   ecad track-ends BOARD square|round NET|X,Y|all...   tracks that end square instead of round, where nothing goes on
+  ecad track-mask BOARD open|closed NET|X,Y|all...   bare copper over tracks: it takes solder, and carries more
   ecad slot BOARD X,Y X,Y       a long hole through the board, 1 mm wide or --width MM; --plated NET puts metal inside.
                                 Without places it lists those there are
   ecad push-aside BOARD PART... parts that lie on these go to the nearest free place, with their tracks, and push others
@@ -1090,6 +1092,7 @@ pub fn run() -> ExitCode {
         ["measure", board, words @ ..] => measure::run(board, words),
         ["keep-out", board, words @ ..] => keep_out::run(board, words),
         ["track-ends", board, words @ ..] => track_ends::run(board, words),
+        ["track-mask", board, words @ ..] => track_mask::run(board, words),
         ["slot", board, words @ ..] => slot::run(board, words),
         ["flex", board, words @ ..] => flex::run(board, words),
         ["along", board, words @ ..] => along::run(board, words),

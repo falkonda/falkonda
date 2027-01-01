@@ -13,6 +13,8 @@ use std::collections::HashSet;
 
 /// The row at a track.
 pub(crate) const ENDS: &str = "Square ends";
+/// The row that opens the solder mask over a track.
+pub(crate) const BARE: &str = "Bare copper";
 /// The row at a slot that says to which net the metal inside belongs.
 pub(crate) const PLATED: &str = "Metal inside";
 /// Every selected track is asked by itself, and looks at all others.
@@ -43,6 +45,13 @@ impl Document {
         let tracks = self.tracks_here(targets);
         let change = if is_square { make_square(&self.board, &tracks) } else { make_round(&self.board, &tracks) };
         self.change(label, |e| change.apply(e).map(|()| None))
+    }
+
+    /// Opens the solder mask over tracks, or closes it. Inside the board there is none.
+    pub(crate) fn set_bare(&mut self, targets: &[Target], is_bare: bool, label: &str) -> Result<(), EditError> {
+        let tracks = self.tracks_here(targets);
+        let all: Vec<_> = self.board.tracks.iter().filter(|t| tracks.contains(&t.node) && t.layer.is_outer_copper()).map(|t| (t.node, t.layer)).collect();
+        self.change(label, |e| all.iter().try_for_each(|(n, l)| e.set_track_layer(*n, *l, is_bare)).map(|()| None))
     }
 
     /// Another width, or another net for the metal inside. The slot stays selected.
@@ -87,6 +96,24 @@ impl App {
         self.drop_begun();
         self.drop_tool();
         self.change(Tool::Slot.label(), |e| Ok(Some(vec![slot.add(e)?])));
+    }
+
+    /// Opens the solder mask over the selected tracks, or closes it if it is open over all of them.
+    pub(crate) fn open_track_mask(&mut self) {
+        let Some(doc) = self.doc.as_mut().filter(|d| !d.is_schematic()) else { return };
+        let tracks = doc.tracks_here(&doc.selection);
+        let outside: Vec<_> = doc.board.tracks.iter().filter(|t| tracks.contains(&t.node) && t.layer.is_outer_copper()).collect();
+        if outside.is_empty() {
+            let why = if tracks.is_empty() { "Select tracks first. The solder mask over them goes away" } else { "These tracks lie inside the board, where there is no solder mask" };
+            return self.tell(why.to_owned(), false);
+        }
+        let (count, is_bare) = (outside.len(), !outside.iter().all(|t| t.mask_opening));
+        let (targets, label) = (doc.selection.clone(), if is_bare { "Open solder mask over tracks" } else { "Close solder mask over tracks" });
+        if let Err(e) = doc.set_bare(&targets, is_bare, label) {
+            return self.tell(e.to_string(), true);
+        }
+        let tracks = if count == 1 { "1 track is".to_owned() } else { format!("{count} tracks are") };
+        self.tell(format!("{tracks} {}", if is_bare { "bare copper now. Solder sticks to it, and makes it carry more" } else { "covered again" }), false);
     }
 
     /// Makes the ends of the selected tracks square, or round if they are square already.
