@@ -269,7 +269,7 @@ fn unseen(board: &Board, p: &Picture) -> Option<Tip> {
     // Only offered if it helps. On a full board there may be no better place.
     let moved = labels::labels(board, &of);
     let mut after = board.clone();
-    let is_done = !moved.is_empty() && after.edit(say!("Move names"), |e| labels::apply(&moved, e)).is_ok();
+    let is_done = !moved.is_empty() && after.edit("Move names", |e| labels::apply(&moved, e)).is_ok();
     let is_better = is_done && {
         let kinds: Vec<Kind> = p.parts.iter().map(|p| p.kind).collect();
         let still = astray(&Picture::with(&after, &kinds)).len();
@@ -306,7 +306,7 @@ fn missing(board: &Board, p: &Picture) -> Option<Tip> {
     let of: HashSet<NodeId> = without.iter().map(|&i| p.parts[i].f.node).collect();
     let tip = Tip::new("no-name", Level::Advice, title).says(says).about(without.iter().map(|&i| p.parts[i].f.node));
     let mut after = board.clone();
-    let told = after.edit(say!("Print names"), |e| print_names(e, &of, Which::All, None));
+    let told = after.edit("Print names", |e| print_names(e, &of, Which::All, None));
     match told.is_ok_and(|t| t.printed > 0) {
         false => Some(tip),
         true => Some(tip.fix(Fix::board(say!("Print them where there is room"), move |e| print_names(e, &of, Which::All, None).map(|_| ())))),

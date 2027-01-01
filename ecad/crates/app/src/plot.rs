@@ -65,10 +65,10 @@ impl Plot {
         for (t, words) in &self.ticks {
             let x = across(*t);
             ui.fill(Area::new(x - 0.5, screen.y, 1.0, screen.h), 0.0, theme::PANEL_EDGE.fade(0.6));
-            let w = ui.width(words, faint) + 1.0;
+            let w = ui.width(Said::measure(words.clone()), faint) + 1.0;
             let x = (x - w / 2.0).min(area.right() - w);
             let place = Area::new(x, screen.bottom() + 2.0, w, LINE - 2.0);
-            ui.text(place, Side::Center, words, faint);
+            ui.text(place, Side::Center, Said::measure(words.clone()), faint);
         }
         let mut taken: Vec<f32> = Vec::new();
         for (v, words, color) in &self.levels {
@@ -76,7 +76,7 @@ impl Plot {
             ui.fill(Area::new(screen.x, y - 0.5, screen.w, 1.0), 0.0, *color);
             if taken.iter().all(|t| (t - y).abs() >= APART) {
                 let place = Area::new(beside.x, y - APART / 2.0, BESIDE - 6.0, APART);
-                ui.text(place, Side::Right, words, small);
+                ui.text(place, Side::Right, Said::measure(words.clone()), small);
                 taken.push(y);
             }
         }

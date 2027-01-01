@@ -31,7 +31,7 @@ pub(crate) struct Followed {
     doc: Document,
     /// For each symbol on it, the part in the real design.
     parts: Vec<usize>,
-    title: String,
+    title: Said,
     words: Said,
     camera: Camera,
     /// Where it was drawn last.
@@ -86,8 +86,7 @@ impl Followed {
         for s in &trace.signals {
             names.extend(s.nets.first().map(|n| &*pages.nets.all[n.net].name));
         }
-        let names: Vec<_> = names.into_iter().map(crate::facts::connected).collect();
-        let title = names.join(" and ");
+        let title = names.into_iter().map(crate::facts::connected).reduce(|a, b| say!("{a} and {b}")).unwrap_or_default();
         let words = words(&pages.design, &trace);
         Followed {
             doc: Document::schematic("signal.kicad_sch".into(), trace.design),

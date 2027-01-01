@@ -325,7 +325,7 @@ fn fault(why: &str) -> Vec<u8> {
 
 impl Live {
     /// Gives a processor its program with all that belongs to it, and starts it.
-    pub fn begin(&mut self, part: u32, program: &Program) -> Result<(), String> {
+    pub fn begin(&mut self, part: u32, program: &Program) -> Result<(), Said> {
         self.load(part, &program.firmware)?;
         self.teachers.retain(|t| t.part != part);
         if !program.scripts.is_empty() {

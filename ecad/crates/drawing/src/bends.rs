@@ -125,7 +125,7 @@ fn layers(board: &Board, flex: &Flex, areas: &[&Area]) -> Option<Table> {
     }
     rows.push(film("back", layup.covers[1]));
     rows.push(vec![String::new(), "All of it".to_owned(), String::new(), mm(of(layup.thickness))]);
-    let names: Vec<String> = areas.iter().map(|a| a.name().into()).collect();
+    let names: Vec<String> = areas.iter().map(|a| a.name().english().to_owned()).collect();
     Some(Table { title: format!("{}, from the front", names.join(", ")), head: words(&["", "Layer", "Made of", "Thick"]), rows })
 }
 

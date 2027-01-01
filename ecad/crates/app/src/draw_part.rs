@@ -1212,7 +1212,7 @@ impl App {
         let desk = self.desk.as_ref()?;
         let open = desk.open.as_ref()?;
         let all = open.mistakes.iter().filter(|m| m.is_bad).map(|m| m.text.english().to_owned());
-        Some(desk.why.iter().cloned().map(String::from).chain(all).collect())
+        Some(desk.why.iter().map(|w| w.english().to_owned()).chain(all).collect())
     }
 
     /// Where a pin of the open symbol meets its wire, in pixels.

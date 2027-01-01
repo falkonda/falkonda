@@ -876,7 +876,7 @@ impl App {
         // Whoever points with the arrow keys has no button to click.
         let by_key = self.hand.is_some();
         let under = under.map(|n| if by_key { Said::from(n.english().replace("Click", "Enter")) } else { n });
-        let under = under.or_else(|| self.work_note().map(Said::from)).or_else(|| hovered().map(Said::from));
+        let under = under.or_else(|| self.work_note().map(Said::from)).or_else(|| hovered());
         let lines = [(self.move_warning().map(Said::from), theme::WARNING), (under, theme::TEXT)];
         let mut room = rest.inset(14.0, 0.0);
         let fits = room.w > 260.0;

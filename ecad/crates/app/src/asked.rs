@@ -285,8 +285,8 @@ impl App {
             let mut row = row.inset(PAD - 4.0, 0.0);
             let sign = Area { w: SIGN - 6.0, ..row.cut_left(SIGN) };
             crate::why::sign(&mut self.ui, sign, because.verdict);
-            let net = self.doc.as_ref().map_or(String::new(), |d| match part {
-                Some(i) => d.board.footprints[*i as usize].reference().to_owned(),
+            let net = self.doc.as_ref().map_or(Said::default(), |d| match part {
+                Some(i) => Said::name(d.board.footprints[*i as usize].reference().to_owned()),
                 None => d.net_shown(*net),
             });
             let wide = self.ui.width(&net, quiet).min(row.w * 0.4);

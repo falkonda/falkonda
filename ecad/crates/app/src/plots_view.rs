@@ -306,9 +306,9 @@ impl Plots {
         }
         if !f.fed.is_empty() {
             head(ui, at, y, say!("Supplies, by their names"));
-            let one = |(net, v): &(String, f64)| format!("{} {}", crate::facts::connected(net), Unit::VOLT.write(*v));
-            let all: Vec<String> = f.fed.iter().map(one).collect();
-            says(ui, at, y, &all.join(", "), theme::QUIET);
+            let one = |(net, v): &(String, f64)| crate::facts::connected(net).then(Said::measure(Unit::VOLT.write(*v)), " ");
+            let all = Said::join(f.fed.iter().map(one), ", ");
+            says(ui, at, y, &all, theme::QUIET);
         }
         if f.is_loose {
             says(ui, at, y, say!("Some nets have no path to ground, so each gets one of 1 TΩ."), theme::QUIET);

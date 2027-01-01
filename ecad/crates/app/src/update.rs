@@ -220,7 +220,7 @@ fn is_loose(net: &str) -> bool {
 }
 
 fn rewired(from: &str, to: &str) -> impl Fn(Said) -> (Said, Said) + 'static {
-    let shown = |net| Said::name(ecad_sexpr::markup::unescape(&crate::facts::connected(net)));
+    let shown = |net| Said::name(ecad_sexpr::markup::unescape(crate::facts::connected(net).english()));
     let text = match (is_loose(from), is_loose(to)) {
         (true, _) => say!("Connect to {}", shown(to)),
         (_, true) => say!("Disconnect from {}", shown(from)),

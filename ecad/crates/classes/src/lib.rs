@@ -82,7 +82,7 @@ impl Plan {
     /// Each class and group in one line, with the reason.
     pub fn told(&self) -> Vec<String> {
         let sizes = |c: &Class| {
-            let mut sizes: Vec<String> = c.lines.iter().filter_map(|l| Some(l.fit.as_ref()?.size().into())).collect();
+            let mut sizes: Vec<String> = c.lines.iter().filter_map(|l| Some(l.fit.as_ref()?.size().english().to_owned())).collect();
             sizes.dedup();
             sizes.sort_unstable();
             sizes.dedup();

@@ -189,7 +189,7 @@ impl App {
                 } else {
                     [x + SHAFT + 5.0, y - 10.0]
                 };
-                super::tag(ui, place, "", &does(m));
+                super::tag(ui, place, &Said::default(), &does(m));
             });
         }
     }

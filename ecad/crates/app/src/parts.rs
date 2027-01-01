@@ -788,7 +788,7 @@ impl App {
             let id = &shelf.known(&c.used, h.at).id;
             h.value.as_ref().map_or(id.clone(), |v| format!("{id} {v}"))
         };
-        let blocks = c.blocks.iter().map(|b| b.words().0.into());
+        let blocks = c.blocks.iter().map(|b| b.words().0.english().to_owned());
         blocks.chain(c.found.iter().map(name)).collect()
     }
 
@@ -1284,7 +1284,7 @@ impl App {
         rest.cut_top(12.0);
         let title = text(theme::TITLE, theme::TEXT).semibold();
         let plain = (self.origin() != Origin::KiCad).then(|| crate::usual::plain_name(&known.id));
-        let name = plain.flatten().map_or(known.info.name.clone(), String::from);
+        let name = plain.flatten().unwrap_or_else(|| Said::name(known.info.name.clone()));
         self.ui.text(rest.cut_top(22.0), Side::Left, &name, title);
         let quiet = text(theme::BODY, theme::QUIET);
         let mut words = rest;

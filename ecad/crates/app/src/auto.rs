@@ -651,7 +651,7 @@ impl App {
                         go = Some(i);
                     }
                     let mut inner = area.inset(theme::PADDING, 5.0);
-                    let name = doc.map_or(String::new(), |d| d.net_shown(open.net));
+                    let name = doc.map_or(Said::default(), |d| d.net_shown(open.net));
                     ui.text(inner.cut_top(STEP), Side::Left, &name, body);
                     for line in &why {
                         ui.text(inner.cut_top(STEP), Side::Left, line, quiet);

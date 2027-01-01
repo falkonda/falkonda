@@ -362,7 +362,7 @@ impl Document {
                 let copper = self.selection.iter().any(on_copper);
                 let all = self.layers.iter().filter(|r| r.layer().is_some());
                 let all = all.filter(|r| !copper || r.is_copper());
-                Control::Choose(all.map(|r| r.title().into()).collect())
+                Control::Choose(all.map(|r| r.title().english().to_owned()).collect())
             }
             Setting::Net => Control::Choose(self.nets_by_size()),
             Setting::Units => Control::Choose(UNITS.map(|u| u.1.to_owned()).to_vec()),
@@ -435,12 +435,12 @@ impl Document {
         let words = |t: &Text| match s {
             Setting::Words => Some(t.text.clone()),
             Setting::Size => Some(unit.size_of(t.size.x, t.size.y)),
-            _ => Some(self.layer_name(t.layer).into()),
+            _ => Some(self.layer_name(t.layer).english().to_owned()),
         };
         match source {
             Source::Track(i) => {
                 let t = &b.tracks[i as usize];
-                if *s == Setting::Width { length(t.width) } else { Some(self.layer_name(t.layer).into()) }
+                if *s == Setting::Width { length(t.width) } else { Some(self.layer_name(t.layer).english().to_owned()) }
             }
             Source::Via(i) => {
                 let v = &b.vias[i as usize];
@@ -454,7 +454,7 @@ impl Document {
                 let shape = &b.shapes[i as usize];
                 match s {
                     Setting::Width => length(shape.width),
-                    _ => shape.layers.iter().next().map(|l| self.layer_name(l).into()),
+                    _ => shape.layers.iter().next().map(|l| self.layer_name(l).english().to_owned()),
                 }
             }
             Source::Text(i) => words(&b.texts[i as usize]),
@@ -463,7 +463,7 @@ impl Document {
                 let c = &b.barcodes[i as usize];
                 match s {
                     Setting::Words => Some(c.text.text.clone()),
-                    _ => Some(self.layer_name(c.layer).into()),
+                    _ => Some(self.layer_name(c.layer).english().to_owned()),
                 }
             }
             Source::Dimension(i) => {

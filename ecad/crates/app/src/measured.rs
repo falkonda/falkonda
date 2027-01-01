@@ -384,9 +384,9 @@ impl Beside {
     }
 
     /// A net as people read it.
-    fn plainly(&self, signal: &str) -> String {
+    fn plainly(&self, signal: &str) -> Said {
         let bare = signal.strip_prefix("V(").and_then(|s| s.strip_suffix(')')).unwrap_or(signal);
-        connected(self.names.get(bare).map_or(bare, |n| n)).into_owned()
+        connected(self.names.get(bare).map_or(bare, |n| n))
     }
 
     /// The name by which a net is told.

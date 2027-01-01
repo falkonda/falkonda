@@ -523,7 +523,7 @@ impl View<'_> {
             for net in nets {
                 let row = self.rest.cut_top(theme::ROW).inset(theme::PADDING, 0.0);
                 let name = self.doc.net_shown(net);
-                if self.ui.check(&format!("vias on {name}"), row, &name, wish.net == net) {
+                if self.ui.check(&format!("vias on {}", name.english()), row, &name, wish.net == net) {
                     new.net = net;
                 }
             }

@@ -9,7 +9,6 @@ use crate::settings::Setting;
 use ecad_board::{BarcodeKind, DimensionKind, Layer, LayerSet, NetId, PadKind, PadShape, Text, ViaKind};
 use ecad_geom::Nm;
 use ecad_scene::{DimensionDrawing, Source};
-use std::borrow::Cow;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum Unit {
@@ -125,20 +124,15 @@ impl Document {
         Said::join(set.iter().map(|l| self.layer_said(l)), ", ")
     }
 
-    /// A net as people read it.
-    pub(crate) fn net_said(&self, n: NetId) -> Said {
-        net_words(self.net_name(n))
-    }
-
     /// A few words for the status bar.
-    pub fn brief(&self, t: Target) -> String {
-        self.in_short(t).into()
+    pub fn brief(&self, t: Target) -> Said {
+        self.in_short(t)
     }
 
     /// The same, for the window.
     pub(crate) fn in_short(&self, t: Target) -> Said {
         let f = self.facts(t, Unit::Millimetre);
-        let net = self.net_said(self.net_of(t));
+        let net = self.net_shown(self.net_of(t));
         let has_net = matches!(t, Target::Item(_)) && net != f.title;
         Said::join([f.kind, f.title].into_iter().chain(has_net.then_some(net)), "  ")
     }
@@ -170,7 +164,7 @@ impl Document {
 
     pub(crate) fn net_link(&self, n: NetId) -> Link {
         let target = Goal::Here(Target::Net(n));
-        Link { label: self.net_said(n), note: say!("Show all of it"), target }
+        Link { label: self.net_shown(n), note: say!("Show all of it"), target }
     }
 
     fn part_facts(&self, f: u32, unit: Unit) -> Facts {
@@ -296,7 +290,7 @@ impl Document {
         rows.extend((zones > 0).then(|| (say!("Copper areas"), Said::measure(zones.to_string()))));
         Facts {
             kind: say!("Net"),
-            title: self.net_said(n),
+            title: self.net_shown(n),
             rows,
             links_title: say!("Pads"),
             links,
@@ -412,7 +406,7 @@ impl Document {
                 let layers = (say!("Layers"), self.layer_names(z.layers));
                 let net = match z.net {
                     NetId::NONE => Said::known(crate::settings::NO_NET),
-                    net => self.net_said(net),
+                    net => self.net_shown(net),
                 };
                 Facts {
                     kind: say!("Copper area"),
@@ -550,11 +544,8 @@ impl Document {
 /// A net as people read it. Files give nets that nobody named a name made of one of their pins, such
 /// as `Net-(D1-A)`, which reads as "D1 pin A" here, and pins without a wire a long one of their own. The
 /// "/" that stands before a name of the first sheet is on no label, so it is left out.
-pub(crate) fn connected(net: &str) -> Cow<'_, str> {
-    match net_words(net) {
-        said if said == net => net.into(),
-        said => String::from(said).into(),
-    }
+pub(crate) fn connected(net: &str) -> Said {
+    net_words(net)
 }
 
 /// The same, for the window.

@@ -159,10 +159,10 @@ fn size(f: &Facts, unit: crate::facts::Unit) -> String {
 }
 
 /// How much smaller or larger a board is than another one.
-fn share(f: &Facts, than: &Facts) -> Option<String> {
+fn share(f: &Facts, than: &Facts) -> Option<Said> {
     let part = f.area / than.area.max(1e-9) - 1.0;
-    let what = if part < 0.0 { "smaller" } else { "larger" };
-    (part.abs() >= 0.01).then(|| format!("{:.0} % {what}", 100.0 * part.abs()))
+    let share = 100.0 * part.abs();
+    (share >= 1.0).then(|| if part < 0.0 { say!("{share:.0} % smaller") } else { say!("{share:.0} % larger") })
 }
 
 fn title(is_first: bool, aims: &[Aim]) -> Said {
@@ -388,7 +388,7 @@ impl App {
     /// What those are called, for tests.
     pub fn boards_called(&self) -> Vec<String> {
         let Some(c) = &self.compared else { return Vec::new() };
-        c.seen().iter().map(|s| title(s.0 == 0, &s.1).into()).collect()
+        c.seen().iter().map(|s| title(s.0 == 0, &s.1).english().to_owned()).collect()
     }
 
     pub(crate) fn time_to_compare(&self) -> Option<f64> {
@@ -629,8 +629,8 @@ impl App {
             let head = title(*i == 0, aims);
             let than = share(&one.facts, &first.facts).filter(|_| *i > 0);
             let lines = match (head.is_empty(), than) {
-                (true, than) => [than.unwrap_or_default().into(), Said::default()],
-                (false, than) => [head, than.unwrap_or_default().into()],
+                (true, than) => [than.unwrap_or_default(), Said::default()],
+                (false, than) => [head, than.unwrap_or_default()],
             };
             let bold = if is_picked { BODY.semibold() } else { BODY.medium() };
             ui.text(words.cut_top(STEP), Side::Center, &lines[0], bold);
@@ -663,7 +663,7 @@ impl App {
         let best_at = title(false, aims);
         let head = if is_own { title(true, &[]) } else { best_at.clone() };
         let than = share(&one.facts, &own.facts).filter(|_| !is_own);
-        let head = if head.is_empty() { Said::from(than.clone().unwrap_or_default()) } else { head };
+        let head = if head.is_empty() { than.clone().unwrap_or_default() } else { head };
         ui.text(row, Side::Left, &head, text(theme::TITLE, theme::TEXT).semibold());
         if is_own && !best_at.is_empty() {
             ui.text(rest.cut_top(STEP), Side::Left, &best_at, QUIET);

@@ -102,9 +102,9 @@ impl Bench<'_> {
         let (at_most, (others, (charging, normal))) = rayon::join(at_most, || {
             rayon::join(others, || rayon::join(charging, || warmed(normal.clone())))
         });
-        let (most, losses, warmth, lost, story, noise) = at_most.map_err(|e: String| e)?;
-        let (spreads, extremes) = others.map_err(|e: String| e)?;
-        let charging = charging.map_err(|e: String| e)?;
+        let (most, losses, warmth, lost, story, noise) = at_most.map_err(|e: Said| e)?;
+        let (spreads, extremes) = others.map_err(|e: Said| e)?;
+        let charging = charging.map_err(|e: Said| e)?;
         Ok(Runs { normal, most, charging, extremes, spreads, losses, lost, warmth, story, noise })
     }
 

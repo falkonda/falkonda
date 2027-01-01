@@ -226,7 +226,7 @@ impl Document {
         );
         Facts {
             kind: if net.members.is_empty() { say!("Net") } else { say!("Bus") },
-            title: self.net_said(n),
+            title: self.net_shown(n),
             rows,
             links_title: say!("Pins"),
             links,
@@ -322,7 +322,7 @@ impl Document {
 
     fn net_title(&self, source: Source) -> Said {
         let item = self.scene.items.iter().find(|i| i.source == source);
-        item.map_or(Said::default(), |i| self.net_said(i.net))
+        item.map_or(Said::default(), |i| self.net_shown(i.net))
     }
 
     fn part_link(&self, pages: &Pages, part: &Part) -> Link {

@@ -81,11 +81,11 @@ impl Advisor {
         }
         let mut shifts = vec![first];
         let mut trial = board.clone();
-        trial.edit(label.clone(), |e| first.apply(e)).ok()?;
+        trial.edit(label.english(), |e| first.apply(e)).ok()?;
         for (load, pad) in loads {
             let target = first.moved(own(pad));
             let shift = self.bring(&trial, load, target)?;
-            trial.edit(label.clone(), |e| shift.apply(e)).ok()?;
+            trial.edit(label.english(), |e| shift.apply(e)).ok()?;
             shifts.push(shift);
         }
         let change = move |e: &mut ecad_board::Edit| shifts.iter().try_for_each(|s| s.apply(e));

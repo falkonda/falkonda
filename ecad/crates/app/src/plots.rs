@@ -362,7 +362,7 @@ fn read(words: &str) -> Option<f64> {
 fn plainly(signal: &str, names: &HashMap<String, String>) -> Said {
     let inside = |head: &str| signal.strip_prefix(head).and_then(|s| s.strip_suffix(')'));
     if let Some(net) = inside("V(") {
-        return crate::facts::connected(names.get(net).map_or(net, |n| n)).into_owned().into();
+        return crate::facts::connected(names.get(net).map_or(net, |n| n));
     }
     if let Some(part) = inside("I(") {
         return match part.split_once(':') {

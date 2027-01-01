@@ -523,7 +523,7 @@ impl Page {
             if r.clicked {
                 *pressed = self.settle(false).or(pressed.take());
                 let shown = if spot == Spot::Hours { Said::from(format!("{}", self.habits.hours)) } else { shown };
-                self.typing = Some((spot, Line::new(shown.into())));
+                self.typing = Some((spot, Line::new(shown.english().to_owned())));
             }
         }
         if wrong.is_some() {

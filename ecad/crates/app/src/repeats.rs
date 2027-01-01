@@ -101,7 +101,7 @@ fn offer(board: &Board, parts: &[usize]) -> Option<Said> {
     let is_finished = is_begun(board, &source.all().collect::<Vec<_>>());
     let others: Vec<&Circuit> = all[g].iter().enumerate().filter(|(k, _)| *k != c).map(|o| o.1).collect();
     let n = others.len();
-    (is_finished && !are_done(&wiring, source, &others)).then(|| say!("Lay out {n} {} like {}", if n == 1 { "other" } else { "others" }, called(source)))
+    (is_finished && !are_done(&wiring, source, &others)).then(|| say!("Lay out {n} other like {}|Lay out {n} others like {}", called(source)))
 }
 
 impl App {

@@ -94,7 +94,7 @@ pub(crate) struct Packs {
     rows: Vec<Row>,
     wrong: Vec<Said>,
     /// The libraries that are shared with others, in words.
-    team: String,
+    team: Said,
     has_team: bool,
     own: Option<Result<(usize, usize), Said>>,
     address: String,
@@ -518,7 +518,7 @@ impl App {
         self.packs = Some(Packs {
             rows: Vec::new(),
             wrong: Vec::new(),
-            team: App::shared_in_words(&self.crew.teams).into(),
+            team: App::shared_in_words(&self.crew.teams),
             has_team: !self.crew.teams.is_empty(),
             own: None,
             address: String::new(),

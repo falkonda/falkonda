@@ -699,7 +699,7 @@ impl Pairs {
             up: [low, high],
             ticks,
             levels: vec![
-                (allowed, ps(allowed).into(), limit),
+                (allowed, ps(allowed).english().to_owned(), limit),
                 (-allowed, format!("−{}", ps(allowed).english()), limit),
                 (0.0, "0".to_owned(), theme::PANEL_EDGE),
             ],

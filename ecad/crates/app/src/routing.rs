@@ -871,7 +871,7 @@ impl App {
 
     /// What the foot says about the track.
     pub fn track_note(&self) -> Option<String> {
-        self.track_words().map(String::from)
+        self.track_words().map(|w| w.english().to_owned())
     }
 
     pub(crate) fn track_words(&self) -> Option<Said> {
@@ -1166,16 +1166,16 @@ impl App {
 impl Document {
     /// `USB_D+` for one net, `USB_D+ / -` for a pair, and `USB_D+ and 2 more` for others.
     pub(crate) fn name_of_nets(&self, nets: &[NetId]) -> Option<Said> {
-        let name = |n: &NetId| ecad_schematic::unescape(&self.net_shown(*n));
+        let name = |n: &NetId| self.net_shown(*n);
         let mut names = nets.iter().filter(|&&n| n != NetId::NONE).map(name);
         let (first, second, more) = (names.next()?, names.next(), names.count());
         Some(match second {
             Some(second) if more == 0 => {
-                let same = first.chars().zip(second.chars()).take_while(|(a, b)| a == b).count();
-                Said::from(format!("{first} / {}", second.chars().skip(same).collect::<String>()))
+                let same = first.english().chars().zip(second.english().chars()).take_while(|(a, b)| a == b).count();
+                Said::name(format!("{} / {}", first.english(), second.english().chars().skip(same).collect::<String>()))
             }
             Some(_) => say!("{first} and {} more", more + 1),
-            None => first.into(),
+            None => first,
         })
     }
 

@@ -1085,11 +1085,11 @@ impl Power {
         place.cut_right(8.0);
         let from = f.part.filter(|&p| (p as usize) < doc.board.footprints.len());
         let from = from.map(|p| doc.board.footprints[p as usize].reference().to_owned());
-        let shown = if is_usb { "USB".to_owned() } else { doc.net_shown(f.net) };
+        let shown = if is_usb { Said::same("USB") } else { doc.net_shown(f.net) };
         let name = match &from {
-            Some(part) if shown.starts_with(&format!("{part} pin ")) => Said::from(shown),
+            Some(part) if shown.starts_with(&format!("{part} pin ")) => shown,
             Some(part) => say!("{shown} at {part}"),
-            None => shown.into(),
+            None => shown,
         };
         ui.text(
             place.cut_top(theme::BUTTON - 4.0),
