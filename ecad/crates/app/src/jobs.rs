@@ -753,7 +753,7 @@ impl App {
         let most = ((wide - 10.0) / COLUMN).floor().clamp(1.0, 6.0) as usize;
         let columns = in_columns(&groups, most.min(job.groups().len()));
         let rows = columns.iter().map(Vec::len).max().unwrap_or(1) as f32;
-        let each = ((room - FOOT - 14.0) / rows).clamp(20.0, theme::ROW);
+        let each = ((room - FOOT - 14.0) / rows).clamp(18.0, theme::ROW);
         let tall = rows * each + 4.0;
         let column = ((wide - 10.0) / columns.len() as f32).min(WIDEST_COLUMN);
         let w = column * columns.len() as f32 + 10.0;

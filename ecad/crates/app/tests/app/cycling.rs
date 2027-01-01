@@ -54,10 +54,16 @@ impl Person {
 
     fn clicks_in_cycling(&mut self, name: impl std::hash::Hash) {
         let name = id(name);
-        self.wait(0.05);
-        let at = self.app.ui.place(name).expect("its place");
-        self.app.ui.scroll_by("power cycling", at.y - 300.0);
+        // From the top down, until it is there.
+        self.app.ui.scroll_by("power cycling", -1e4);
         self.wait(1.0);
+        for _ in 0..20 {
+            if self.app.ui.place(name).is_some_and(|at| at.y < 600.0) {
+                break;
+            }
+            self.app.ui.scroll_by("power cycling", 150.0);
+            self.wait(1.0);
+        }
         let at = self.app.ui.place(name).expect("its place");
         self.clicks_at(f64::from(at.x) + 30.0, f64::from(at.y + at.h / 2.0));
         self.wait(0.1);
@@ -84,8 +90,7 @@ fn what_fails_is_open_and_every_supply_can_be_seen() {
 
     let (scene, net) = p.app.cycling.shown().unwrap();
     assert_eq!(scene, Scene::Quick);
-    p.clicks_button("scene 4");
-    p.wait(0.1);
+    p.clicks_in_cycling("scene 4");
     assert_eq!(p.app.cycling.shown(), Some((Scene::Off, net)));
     let other = p.app.cycling.cycles().unwrap().supplies.iter().map(|s| s.net).find(|n| *n != net).unwrap();
     p.clicks_in_cycling(("supply that comes", other.0));

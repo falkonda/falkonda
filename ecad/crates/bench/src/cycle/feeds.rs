@@ -261,10 +261,12 @@ impl Bench<'_> {
                     let is_named = |n: NetId| is_called(&view.net_name(n).to_uppercase(), &["RX", "RXD", "RXI"]);
                     // Chips between a bus and a processor call the pin by what the processor does with it.
                     let is_sent = |r: PadRef| view.pads(r.part).any(|q| is_called(&view.pin(q), &["CANH", "CANL", "LIN"]));
+                    // PA2 and PA9 of an STM32 send. What is called RX there is that of the adapter.
+                    let sends = |r: PadRef| view.names(r.part).contains("STM32") && is_called(&view.pin(r), &["PA2", "PA9"]);
                     let found = if case.is_unplugged {
                         // Something with a supply of its own at a connector, such as an adapter for a serial port.
                         let to = reached.iter().find(|(q, _)| view.part(q.part).kind == Kind::Connector && !self.inputs.iter().any(|i| i.part == Some(q.part)));
-                        to.filter(|(q, _)| !is_sent(r) && (is_receiver(&view.pin(r)) || is_named(net) || is_named(view.net(*q))) && !self.joins_boards(q.part))
+                        to.filter(|(q, _)| !is_sent(r) && !sends(r) && (is_receiver(&view.pin(r)) || is_named(net) || is_named(view.net(*q))) && !self.joins_boards(q.part))
                             .map(|(q, _)| (By::Outside(q.part), *q, *supply.get(&part).expect("it is a key"), rest.volts[supply[&part].0 as usize]))
                     } else {
                         let on = reached.iter().find(|(q, _)| q.part != part && is_on(q.part) && drives(q) && !is_sender(*q));

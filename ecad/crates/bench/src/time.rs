@@ -544,6 +544,9 @@ impl Bench<'_> {
                 Does::Linear { .. } | Does::Switching { .. } => {
                     self.regulator_over_time(i, e, &n, (rest, most), waits, moved, &mut out);
                     if cycle.is_some() {
+                        if n.len() == 4 && self.volts_of(rest, e.ends[0]) > 0.0 {
+                            never_below(400_000 + i, &n[2], &n[0], &mut out);
+                        }
                         self.goes_back(i, e, &n, &mut out);
                     }
                 }
@@ -686,6 +689,11 @@ impl Bench<'_> {
             (false, true) => writeln!(out, "B{i} z{i} y{i} I=v(z{i},y{i})*max(1e-9,v(plug))/{ohms:e}"),
             (false, false) => writeln!(out, "R{i} z{i} y{i} {ohms:e}"),
         };
+        match volts {
+            v if v > 0.0 => never_below(300_000 + i, b, a, out),
+            v if v < 0.0 => never_below(300_000 + i, a, b, out),
+            _ => {}
+        }
     }
 
     /// The diode in the transistor of a regulator that steps down, and its divider: what it has made flows back once its
@@ -843,6 +851,13 @@ impl Bench<'_> {
             "Bg{i} {pin} 0 I=v({pin})/100*(0.5-0.5*tanh(50*({made}/{set:e}-{GOOD})))"
         );
     }
+}
+
+/// The diode in each chip from its ground to its supply. Without it, a coil in a cable that is cut off pulls a supply without a capacitor
+/// to thousands of volts below zero.
+fn never_below(i: usize, ground: &str, supply: &str, out: &mut String) {
+    let diode = Element { part: NOBODY, does: Does::Diode(Curve::Silicon), ends: vec![] };
+    diode.write(i, false, false, &[ground.to_owned(), supply.to_owned()], out);
 }
 
 /// Solves a circuit over time: when, and then the voltages of nodes and the currents into elements. Gives up after
