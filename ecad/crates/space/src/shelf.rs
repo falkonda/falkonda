@@ -1,7 +1,7 @@
 //! Reads models in the background and keeps them, also on the disk for the next time.
 
 use crate::made::Plan;
-use crate::{Source, Space};
+use crate::{Source, Space, fit};
 use ecad_board::Board;
 use ecad_compute::Compute;
 use ecad_solid::{Error, Fineness, Material, Piece, Solid};
@@ -216,6 +216,7 @@ pub(crate) fn read(source: &Source, bytes: Option<Vec<u8>>, folder: Option<&Path
         // Quickly read, so there is nothing to keep.
         Source::Made(..) | Source::Dress(..) => return Err(Error::Empty),
         Source::Own(model) => return ecad_models::own().read(*model).map_err(damaged),
+        Source::Fits(model, turns, shift) => return ecad_models::own().read(*model).map(|s| fit::place(s, *turns, *shift)).map_err(damaged),
         Source::BuiltIn(model) => return ecad_models::built_in().read(*model).map_err(damaged),
     };
     // Without a check sum nothing tells whether the content is the same.

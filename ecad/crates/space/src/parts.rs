@@ -1,7 +1,7 @@
 //! Where the models of parts stand.
 
 use crate::made::Plan;
-use crate::{Finder, Place, flat};
+use crate::{Finder, Place, fit, flat};
 use ecad_board::{Board, Footprint, Geometry, Layer, Shape};
 use ecad_geom::{Pt, Rect, Vec2};
 use ecad_sexpr::{Doc, NodeId};
@@ -19,6 +19,9 @@ pub enum Source {
     BuiltIn(usize),
     /// Drawn by our own scripts, by its number in [`ecad_models::own`].
     Own(usize),
+    /// The same for a footprint with another name, found by its pads. Turned to the left by so many quarters, then shifted by
+    /// thousandths of a millimetre.
+    Fits(usize, u8, [i32; 2]),
     /// There is no model, so a body is made from this footprint. The text changes with it.
     Made(u32, String),
     /// What the board adds to this model of a footprint: solder, and what is printed on the part. The text changes with it.
@@ -61,6 +64,7 @@ pub fn parts(
     let mut missing = Vec::new();
     let mut known: HashMap<String, Option<Source>> = HashMap::new();
     let mut made: HashMap<String, u32> = HashMap::new();
+    let mut fitting: HashMap<String, Option<Source>> = HashMap::new();
     for (i, f) in board.footprints.iter().enumerate() {
         let place = footprint(f, origin, thickness);
         let models: Vec<Model> = f
@@ -73,8 +77,11 @@ pub fn parts(
         let room = room(f, place);
         let plan = LazyCell::new(|| Plan::new(f, thickness));
         let part = |source: Option<Source>, place, opacity| Part {
-            is_guess: matches!(source, Some(Source::Made(..)))
-                && plan.as_ref().is_some_and(|p| p.is_guess()),
+            is_guess: match source {
+                Some(Source::Made(..)) => plan.as_ref().is_some_and(|p| p.is_guess()),
+                Some(Source::Fits(..)) => true,
+                _ => false,
+            },
             footprint: i as u32,
             source,
             place,
@@ -111,9 +118,17 @@ pub fn parts(
                 out.push(part(Some(source.clone()), place.after(&m.place), m.opacity));
             }
         }
+        if out.len() == before
+            && let Some(plan) = plan.as_ref().filter(|p| !p.is_told())
+        {
+            let key = format!("{} {} {}", plan.key(), f.reference().trim_end_matches(|c: char| c.is_ascii_digit()), f.field("Value").unwrap_or(""));
+            if let Some(source) = fitting.entry(key).or_insert_with(|| fit::find(f, plan)) {
+                out.push(part(Some(source.clone()), place, 1.0));
+            }
+        }
         // Only one that stands as its library made it lies on the board in a known way.
         if out.len() == before + 1
-            && let Some(source @ (Source::File(_) | Source::BuiltIn(_) | Source::Own(_))) = &out[before].source
+            && let Some(source @ (Source::File(_) | Source::BuiltIn(_) | Source::Own(_) | Source::Fits(..))) = &out[before].source
             && out[before].place == place
             && out[before].opacity == 1.0
             && let Some(key) = plan.as_ref().and_then(|p| p.dress_key())

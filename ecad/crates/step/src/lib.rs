@@ -343,8 +343,8 @@ fn title(source: &Source, board: &Board) -> String {
     match source {
         Source::File(p) => plain(&p.to_string_lossy()),
         Source::Embedded(name, _) => plain(name),
-        Source::BuiltIn(i) | Source::Own(i) => {
-            let all = if matches!(source, Source::Own(_)) { ecad_models::own() } else { ecad_models::built_in() };
+        Source::BuiltIn(i) | Source::Own(i) | Source::Fits(i, ..) => {
+            let all = if matches!(source, Source::Own(_) | Source::Fits(..)) { ecad_models::own() } else { ecad_models::built_in() };
             let name = all.names().nth(*i).unwrap_or("part");
             name.rsplit('/').next().unwrap_or(name).to_owned()
         }

@@ -67,7 +67,8 @@ fn broken() -> Error {
     Error::new(ErrorKind::InvalidData, "the file of models is damaged")
 }
 
-fn unpack(bytes: &[u8]) -> Result<Vec<u8>> {
+/// Takes apart what `xtask` compressed.
+pub fn unpack(bytes: &[u8]) -> Result<Vec<u8>> {
     let reader = ruzstd::decoding::StreamingDecoder::new(bytes).map_err(|_| broken())?;
     let mut out = Vec::new();
     reader.take(LONGEST).read_to_end(&mut out)?;

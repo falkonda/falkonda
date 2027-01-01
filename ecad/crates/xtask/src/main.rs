@@ -67,6 +67,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         ["standard", to @ ..] => standard(to.first().map(Path::new)),
         ["models", folder] => models(Path::new(folder), false),
         ["own-models", folder] => models(Path::new(folder), true),
+        ["own-pads"] => own_pads(),
         ["linux-download"] => linux_download(true),
         ["linux-headless"] => linux_download(false),
         ["windows-download"] => windows_download(true),
@@ -79,7 +80,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             site::build(&dunce::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))?, rest)
         }
         _ => Err("usage: xtask stroke-font KICAD_SOURCE | pack SYMBOLS FOOTPRINTS | sheets FOLDER | standard [FOLDER] | \
-            models MODELS | own-models MODELS | linux-download | linux-headless | windows-download | windows-headless | icon | notices [--check] | sign TAG KEY... | site"
+            models MODELS | own-models MODELS | own-pads | linux-download | linux-headless | windows-download | windows-headless | icon | notices [--check] | sign TAG KEY... | site"
             .into()),
     }
 }
@@ -468,6 +469,37 @@ fn models(folder: &Path, own: bool) -> Result<(), Box<dyn Error>> {
     let to = Path::new(env!("CARGO_MANIFEST_DIR")).join(if own { "../models/data/own.pack" } else { "../models/data/models.pack" });
     std::fs::write(&to, &bytes)?;
     println!("{} models, {triangles} triangles, {} bytes", names.len(), bytes.len());
+    Ok(())
+}
+
+#[cfg(not(feature = "pack"))]
+fn own_pads() -> Result<(), Box<dyn Error>> {
+    Err("this needs `--features pack`".into())
+}
+
+/// Packs the pads that our 3D models stand on, so that a model is also found for a footprint with another name.
+#[cfg(feature = "pack")]
+fn own_pads() -> Result<(), Box<dyn Error>> {
+    let mut all = std::collections::BTreeMap::new();
+    for library in ecad_standard::libraries() {
+        for (name, text) in library.footprints {
+            all.insert(format!("{}.3dshapes/{name}", library.name), text);
+        }
+    }
+    let mut bytes = Vec::new();
+    for name in ecad_models::own().names() {
+        // Some are only there with larger pads, such as `NAME_HandSoldering`.
+        let Some((_, text)) = all.range(name.to_owned()..).next().filter(|(n, _)| n.starts_with(name)) else {
+            println!("no footprint: {name}");
+            bytes.extend(ecad_space::written(None));
+            continue;
+        };
+        let board = ecad_board::Board::parse(format!("(kicad_pcb (version 20260101) (layers (0 \"F.Cu\" signal) (2 \"B.Cu\" signal)) {text})"))?;
+        bytes.extend(ecad_space::written(board.footprints.first()));
+    }
+    let packed = compress(&bytes);
+    std::fs::write(Path::new(env!("CARGO_MANIFEST_DIR")).join("../space/data/pads.pack"), &packed)?;
+    println!("{} models, {} bytes", ecad_models::own().names().len(), packed.len());
     Ok(())
 }
 

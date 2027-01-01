@@ -10,6 +10,11 @@ On falkonda main since 2026-12-25: `ecad-solid` (PR 19), `ecad-space` (PR 22), `
   says whether it is metal and how rough (`solid/src/step/style.rs`). `casing/src/dress.rs` adds solder and the printed marking to any model.
   The pack keeps equal bodies once, and what repeats inside a body (openings of a socket), which took it from 30.7 to 14 MB. Large parts are cut
   into coarser triangles (`read_models` in `xtask`). Compare with KiCad's sizes: ignored test `sizes_against_kicad`.
+  **For footprints with names of their own** (`space/src/fit.rs`) the letters before the part's number, the pads and what the names hint at tell which of
+  ours it is: `space/data/pads.pack` (72 KB) has the pads that each model stands on. Write it again with `xtask own-pads` after every `own-models`.
+  Which parts of a board get what: example `fits` of `ecad-space`. On five boards of strangers it was 386 of 413 parts (BeagleBone Black), 240 of 300,
+  547 of 696, 230 of 302 and 726 of 860; most of the others are test pads, connectors and large BGAs that we have no model of. Plugs need the same body
+  too, as many have the same pads. Such a part counts as an estimate, as its height is that of the usual one.
   Exports (STEP, 3D PDF) and the case use ours as well; `step/src/shell.rs` makes flat faces of their triangles and takes out those without an area.
   Heights of most connectors (JST, Molex, Samtec) are not read from data sheets yet; those of Phoenix Contact MKDS and SPT are.
 - Parts without a model and without a `Body` (from 2026-12-26): `ecad_casing::recognize` (`known.rs`) finds the body by the names and by the places of the pads. It knows radio modules, pin headers and sockets, and moulded packages with a usual name (SOIC, TSSOP, QFN, LQFP and others) in sizes for which KiCad has no model. A footprint of an own library works too: a module is also found by its size alone, and if its drawing is wrong, the pads tell where it stands. A field `Height` or `Body` always counts more.
