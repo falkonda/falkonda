@@ -97,13 +97,18 @@ impl Misuse {
         let plugs = self.found.as_ref().map_or(&[][..], |f| &f.plugs);
         let worst = || (0..plugs.len()).filter(|i| self.found.as_ref().and_then(|f| f.worst(*i)).is_some_and(|w| !w.is_well()));
         self.picked = was.and_then(|w| plugs.iter().position(|p| p.part == w)).or_else(|| worst().min_by_key(|i| self.found.as_ref().and_then(|f| f.worst(*i))));
-        self.line = None;
-        self.shown = self.picked.map(|p| (p, None));
+        self.line = self.picked.zip(self.found.as_ref()).and_then(|(p, f)| first_bad(f, p));
+        self.shown = self.picked.map(|p| (p, self.line));
     }
 
     fn name(&self, part: u32) -> &str {
         self.parts.get(part as usize).map_or("", String::as_str)
     }
+}
+
+/// The worst mistake at a plug: it opens with the plug, so that one reads at once what dies.
+fn first_bad(found: &Misuses, plug: usize) -> Option<usize> {
+    found.at(plug).find(|(_, m)| !m.fate.is_well()).map(|(k, _)| k)
 }
 
 impl App {
@@ -375,7 +380,7 @@ impl Misuse {
         let worst = found.worst(i);
         let (inner, clicked) = row(ui, at, y, HIGH, ("misused plug", i));
         if clicked {
-            (self.picked, self.line) = (if is_open { None } else { Some(i) }, None);
+            (self.picked, self.line) = if is_open { (None, None) } else { (Some(i), first_bad(found, i)) };
         }
         let mut lines = inner.inset(0.0, 3.0);
         let mut top = lines.cut_top(STEP);

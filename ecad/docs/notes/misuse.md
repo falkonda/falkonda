@@ -36,7 +36,15 @@
 
 - `tests/misuse.rs`, `what_others_published_does_what_they_say`: 24 circuits that others published, each with its link. All 24 end as
   their source says. About 15 s in release. The sources tell what survives and what doesn't, not volts, so that is what is compared.
-@@BOARDS@@
+- `a_good_protection_gets_no_false_alarm`: a fuse that comes back, a transistor, a surge diode, a regulator for 35 V and resistors at the
+  pins: everything survives, and nothing is offered.
+- 100 public boards of strangers (1 January 2027): 89 have something at their plugs, 11 have no supply that can be found. 985 plugs,
+  1,190 mistakes: 45 can burn or burst, 106 kill parts, 215 may kill parts, 1 blows a fuse, 820 survive, 3 were not worked out. For 130
+  of the 151 that surely do harm there is a circuit that worked in the simulation. Half of the boards take less than 3.1 s, the slowest 59 s.
+  The results were read by eye, and what was wrong was mended (a fuse "MF-MSMF050" taken for an "SMF" surge diode, switches in chips
+  without their guard against heat, heat that is there on a good day too). Nobody knows the truth for these boards, so there is no
+  number of false alarms.
+- More than half (215 of 366) of what isn't well is "may": nobody told what the chip bears. More limits in `bears.txt` make that less.
 - **Nothing was ever tried on a real board.**
 
 ## Not in it
