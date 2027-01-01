@@ -309,6 +309,10 @@ struct Net<'a> {
     pieces: &'a [Piece],
     /// The pieces that go away from each place, and whether from their end.
     at: BTreeMap<(Nm, Nm), Vec<(usize, bool)>>,
+    /// Of each piece, forwards and backwards. Thousands of them can meet in one place.
+    headings: Vec<[f64; 2]>,
+    /// The same as `at` where many meet, by their headings, so that not each way looks at all others.
+    busy: HashMap<(Nm, Nm), Vec<(usize, bool)>>,
 }
 
 impl<'a> Net<'a> {
@@ -318,25 +322,48 @@ impl<'a> Net<'a> {
             at.entry((p.from.x, p.from.y)).or_default().push((i, false));
             at.entry((p.to.x, p.to.y)).or_default().push((i, true));
         }
-        Net { pieces, at }
+        let heading = |p: Piece| {
+            // Arcs go off along their start.
+            let ahead = p.arc().map_or(p.to, |a| a.points(100.0)[1]);
+            let d = (ahead - p.from).vec();
+            d.y.atan2(d.x)
+        };
+        let headings = pieces.iter().map(|p| [heading(*p), heading(p.turned())]).collect();
+        let mut net = Net { pieces, at, headings, busy: HashMap::new() };
+        let mut busy = HashMap::new();
+        for (place, all) in net.at.iter().filter(|(_, all)| all.len() > 30) {
+            let mut sorted = all.clone();
+            sorted.sort_by(|a, b| net.heading(*a).total_cmp(&net.heading(*b)));
+            busy.insert(*place, sorted);
+        }
+        net.busy = busy;
+        net
     }
 
     fn directed(&self, (i, back): (usize, bool)) -> Piece {
         if back { self.pieces[i].turned() } else { self.pieces[i] }
     }
 
+    /// In which direction a way goes off.
+    fn heading(&self, (i, back): (usize, bool)) -> f64 {
+        self.headings[i][usize::from(back)]
+    }
+
     /// The first way that one meets when one turns at a place, starting in a direction.
     fn next(&self, place: Pt, from: f64, came: Option<(usize, bool)>) -> (usize, bool) {
         let turn = |w: &(usize, bool)| {
-            let p = self.directed(*w);
-            // Arcs go off along their start.
-            let ahead = p.arc().map_or(p.to, |a| a.points(100.0)[1]);
-            let d = (ahead - p.from).vec();
-            let turn = (d.y.atan2(d.x) - from).rem_euclid(TAU);
+            let turn = (self.heading(*w) - from).rem_euclid(TAU);
             // The way back is the last one.
             if came == Some(*w) || turn < 1e-9 { TAU } else { turn }
         };
         let all = &self.at[&(place.x, place.y)];
+        if let Some(sorted) = self.busy.get(&(place.x, place.y)) {
+            let first = sorted.partition_point(|w| self.heading(*w) <= from);
+            let (before, after) = sorted.split_at(first);
+            if let Some(w) = after.iter().chain(before).find(|w| turn(w) < TAU) {
+                return *w;
+            }
+        }
         *all.iter().min_by(|a, b| turn(a).total_cmp(&turn(b))).expect("a way leads here")
     }
 
@@ -346,10 +373,8 @@ impl<'a> Net<'a> {
         loop {
             all.push(way);
             let p = self.directed(way);
-            let back = p.turned();
-            let behind = back.arc().map_or(back.to, |a| a.points(100.0)[1]);
-            let d = (behind - back.from).vec();
-            way = self.next(p.to, d.y.atan2(d.x), Some((way.0, !way.1)));
+            let back = (way.0, !way.1);
+            way = self.next(p.to, self.heading(back), Some(back));
             if way == start || all.len() > 2 * self.pieces.len() {
                 return all;
             }
