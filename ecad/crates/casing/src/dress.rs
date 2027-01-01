@@ -165,3 +165,48 @@ fn top(model: &Solid) -> Option<(P2, P2, f32, bool)> {
     // Not on something with holes or with many small tops, such as a connector.
     (area > 0.8 * (high[0] - low[0]) * (high[1] - low[1])).then_some((low, high, highest, is_glossy))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ecad_solid::Material;
+
+    /// A box of one material, each side with corners of its own.
+    fn block(low: P3, high: P3, metal: bool) -> Piece {
+        let mut material = Material::of(if metal { [0.8; 3] } else { [0.03; 3] }, 1.0);
+        material.metal = metal;
+        let mut out = Piece { material, ..Piece::default() };
+        for axis in 0..3 {
+            for (side, far) in [(-1.0, low[axis]), (1.0, high[axis])] {
+                let (u, v) = ((axis + 1) % 3, (axis + 2) % 3);
+                let first = out.points.len() as u32;
+                for (a, b) in [(low[u], low[v]), (high[u], low[v]), (high[u], high[v]), (low[u], high[v])] {
+                    let (mut p, mut n) = ([0.0; 3], [0.0; 3]);
+                    (p[axis], p[u], p[v], n[axis]) = (far, a, b, side);
+                    out.points.push(p);
+                    out.normals.push(n);
+                }
+                let order = if side > 0.0 { [[0, 1, 2], [0, 2, 3]] } else { [[0, 2, 1], [0, 3, 2]] };
+                out.triangles.extend(order.map(|t| t.map(|i| i + first)));
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn solder_and_print_are_added() {
+        let contact = block([-2.0, -0.3, 0.0], [-1.2, 0.3, 0.5], true);
+        let body = block([-1.5, -1.5, 0.1], [1.5, 1.5, 1.0], false);
+        let model = Solid { pieces: vec![contact, body], ..Solid::default() };
+        let pad = [[-1.8, 0.0], [0.6, 0.5]];
+        let added = dress(&model, &[pad], &[], 1.6, &[]);
+        let [low, high] = added.bounds().unwrap();
+        // On its pad, and it climbs, but not over the contact.
+        assert!(low[0] > -2.45 && high[0] < -1.1 && low[2] > -0.01 && high[2] > 0.1 && high[2] <= 0.51, "{low:?} {high:?}");
+        // A pad without a contact gets none.
+        assert_eq!(dress(&model, &[[[5.0, 0.0], [0.5, 0.5]]], &[], 1.6, &[]).triangle_count(), 0);
+        let print = dress(&model, &[], &[], 1.6, &["ABC"]);
+        let [low, high] = print.bounds().unwrap();
+        assert!(low[2] >= 1.0 && high[2] < 1.1 && low[0] > -1.5 && high[0] < 1.5, "{low:?} {high:?}");
+    }
+}

@@ -215,6 +215,7 @@ pub(crate) fn read(source: &Source, bytes: Option<Vec<u8>>, folder: Option<&Path
         Source::Embedded(name, sum) => (name.clone(), sum.clone()),
         // Quickly read, so there is nothing to keep.
         Source::Made(..) | Source::Dress(..) => return Err(Error::Empty),
+        Source::Own(model) => return ecad_models::own().read(*model).map_err(damaged),
         Source::BuiltIn(model) => return ecad_models::built_in().read(*model).map_err(damaged),
     };
     // Without a check sum nothing tells whether the content is the same.

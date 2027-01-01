@@ -96,3 +96,16 @@ fn walk(file: &File, id: u64, look: &mut Look, depth: u32) {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::finish;
+
+    #[test]
+    fn names_of_colours_can_say_what_it_is() {
+        assert_eq!(finish("tin, metal, roughness 0.42"), Some((true, 0.42)));
+        assert_eq!(finish("epoxy, plain, roughness 0.55"), Some((false, 0.55)));
+        assert_eq!(finish("tin, metal, roughness 7"), None);
+        assert_eq!(finish("light grey"), None);
+    }
+}

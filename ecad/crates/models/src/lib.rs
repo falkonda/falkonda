@@ -3,10 +3,11 @@
 //!
 //! The originals are exact surfaces in 3 GB of STEP files. Here they are triangles, as
 //! [`ecad_solid`] makes them, and each different body is there only once: all pins of a part are
-//! the same one, and so are those of its larger brothers.
+//! the same one, and so are those of its larger brothers. What repeats within a body, such as the openings of a socket, is
+//! there once too.
 //!
 //! ```text
-//! "ECADMODELS1\n"  length of the index (u32)  number of blocks (u32)  their lengths (u32 each)
+//! "ECADMODELS2\n"  length of the index (u32)  number of blocks (u32)  their lengths (u32 each)
 //! index  block  block ...
 //! ```
 //!
@@ -21,7 +22,9 @@ use shape::{Cut, Placed, STEPS, Shape, Shapes, cut, turned, unfold};
 use std::io::{Error, ErrorKind, Read, Result};
 use std::sync::OnceLock;
 
-const MAGIC: &[u8] = b"ECADMODELS1\n";
+const MAGIC: &[u8] = b"ECADMODELS2\n";
+/// Files from before have only the colours of materials.
+const OLD: &[u8] = b"ECADMODELS1\n";
 /// A block ends with the body that makes it at least this long.
 const BLOCK: usize = 1 << 20;
 /// A damaged file must not fill the memory.
@@ -29,6 +32,7 @@ const LONGEST: u64 = 1 << 28;
 
 /// The models that are part of the program.
 static BUILT_IN: &[u8] = include_bytes!("../data/models.pack");
+static OWN: &[u8] = include_bytes!("../data/own.pack");
 
 /// A file of models.
 pub struct Models {
@@ -53,6 +57,12 @@ pub fn built_in() -> &'static Models {
     MODELS.get_or_init(|| Models::open(BUILT_IN).expect("the program's own models are whole"))
 }
 
+/// Models that Falkonda's own scripts drew, with every detail. Each fits exactly the footprint that it is named after.
+pub fn own() -> &'static Models {
+    static MODELS: OnceLock<Models> = OnceLock::new();
+    MODELS.get_or_init(|| Models::open(OWN).expect("the program's own models are whole"))
+}
+
 fn broken() -> Error {
     Error::new(ErrorKind::InvalidData, "the file of models is damaged")
 }
@@ -71,7 +81,8 @@ impl Models {
             let four = bytes.get(at..at + 4).ok_or_else(broken)?;
             Ok(u32::from_le_bytes([four[0], four[1], four[2], four[3]]) as usize)
         };
-        if !bytes.starts_with(MAGIC) {
+        let is_old = bytes.starts_with(OLD);
+        if !is_old && !bytes.starts_with(MAGIC) {
             return Err(broken());
         }
         let count = number(1)?;
@@ -98,7 +109,11 @@ impl Models {
                 Ok(f32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]))
             };
             let (color, opacity) = ([part()?, part()?, part()?], part()?);
-            materials.push(Material::of(color, opacity));
+            let mut material = Material::of(color, opacity);
+            if !is_old {
+                (material.metal, material.roughness) = (part()? > 0.5, part()?);
+            }
+            materials.push(material);
         }
         let mut models = Vec::new();
         for _ in 0..index.number()? {
@@ -123,6 +138,26 @@ impl Models {
     /// The names of all models, such as `Package_SO.3dshapes/SOIC-8_3.9x4.9mm_P1.27mm`.
     pub fn names(&self) -> impl ExactSizeIterator<Item = &str> {
         self.models.iter().map(|m| m.name.as_str())
+    }
+
+    /// For each model: how many bytes its bodies take that no model before it has, before they are compressed, and its triangles.
+    pub fn weights(&self) -> Result<Vec<(&str, usize, usize)>> {
+        let mut shapes = Vec::with_capacity(self.count);
+        for (i, &(from, to, first)) in self.blocks.iter().enumerate() {
+            let end = self.blocks.get(i + 1).map_or(self.count, |b| b.2);
+            let all: Vec<usize> = (0..end - first).collect();
+            for shape in read_block(&unpack(&self.bytes[from..to])?, &all)? {
+                let mut block = Block::default();
+                block.add(&shape);
+                shapes.push((block.length(), shape.triangles.len()));
+            }
+        }
+        let mut weigh = |m: &Model| {
+            let triangles = m.parts.iter().map(|(_, p)| shapes[p.shape].1).sum();
+            let bytes = m.parts.iter().map(|(_, p)| std::mem::take(&mut shapes[p.shape].0)).sum();
+            (bytes, triangles)
+        };
+        Ok(self.models.iter().map(|m| (m.name.as_str(), weigh(m))).map(|(n, (b, t))| (n, b, t)).collect())
     }
 
     /// The model of this number, in the order of the names.
@@ -341,7 +376,7 @@ impl Packer {
                 self.materials.push(material);
                 self.materials.len() - 1
             });
-            parts.extend(cuts.into_iter().map(|c| (number, self.shapes.add(c))));
+            parts.extend(cuts.into_iter().flat_map(|c| self.shapes.add(c)).map(|p| (number, p)));
         }
         self.models.push(Model { name: model.name, parts });
     }
@@ -362,7 +397,8 @@ impl Packer {
         write(&mut index, self.materials.len() as u32);
         for m in &self.materials {
             let [r, g, b] = m.color;
-            [r, g, b, m.opacity].iter().for_each(|c| index.extend(c.to_le_bytes()));
+            let metal = if m.metal { 1.0 } else { 0.0 };
+            [r, g, b, m.opacity, metal, m.roughness].iter().for_each(|c| index.extend(c.to_le_bytes()));
         }
         write(&mut index, self.models.len() as u32);
         for model in &self.models {

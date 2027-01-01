@@ -17,6 +17,8 @@ pub enum Source {
     Embedded(String, String),
     /// The program's own, by its number in [`ecad_models::built_in`].
     BuiltIn(usize),
+    /// Drawn by our own scripts, by its number in [`ecad_models::own`].
+    Own(usize),
     /// There is no model, so a body is made from this footprint. The text changes with it.
     Made(u32, String),
     /// What the board adds to this model of a footprint: solder, and what is printed on the part. The text changes with it.
@@ -111,7 +113,7 @@ pub fn parts(
         }
         // Only one that stands as its library made it lies on the board in a known way.
         if out.len() == before + 1
-            && let Some(source @ (Source::File(_) | Source::BuiltIn(_))) = &out[before].source
+            && let Some(source @ (Source::File(_) | Source::BuiltIn(_) | Source::Own(_))) = &out[before].source
             && out[before].place == place
             && out[before].opacity == 1.0
             && let Some(key) = plan.as_ref().and_then(|p| p.dress_key())

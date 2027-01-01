@@ -55,8 +55,8 @@ pub(crate) fn unfold(folded: [u8; 2]) -> [f32; 3] {
     [a / length, b / length, z / length]
 }
 
-/// The bodies of a piece: triangles that touch each other belong together.
-fn bodies(piece: &Piece) -> Vec<Piece> {
+/// The bodies of a piece: triangles that touch each other belong together. Or its faces: those that share corners with the same normal.
+fn bodies(piece: &Piece, faces: bool) -> Vec<Piece> {
     let mut group: Vec<usize> = (0..piece.points.len()).collect();
     fn first(group: &mut [usize], mut i: usize) -> usize {
         while group[i] != i {
@@ -71,7 +71,7 @@ fn bodies(piece: &Piece) -> Vec<Piece> {
         group[high] = low;
     };
     let mut at: HashMap<[i64; 3], usize> = HashMap::new();
-    for (i, p) in piece.points.iter().enumerate() {
+    for (i, p) in piece.points.iter().enumerate().filter(|_| !faces) {
         join(*at.entry(p.map(|c| (c as f64 * 1000.0).round() as i64)).or_insert(i), i);
     }
     for t in &piece.triangles {
@@ -159,31 +159,108 @@ pub(crate) struct Shapes {
 
 /// A piece cut into bodies, before they are compared with others.
 pub(crate) struct Cut {
+    /// What repeats in the body, such as the openings of a socket, and the rest of it. Empty if that takes no less room.
+    split: Vec<Cut>,
     key: Vec<[([u32; 3], [u8; 2]); 3]>,
     shape: Shape,
     turn: u8,
     at: [i32; 3],
 }
 
+fn one(body: &Piece) -> Option<Cut> {
+    let turns = (0..4).map(|q| {
+        let (shape, low) = shape(body, q);
+        (sorted(&shape), shape, q, low)
+    });
+    // Whichever way round a pin stands, the same one is taken.
+    let (key, shape, q, low) = turns.min_by(|a, b| a.0.cmp(&b.0))?;
+    if key.is_empty() {
+        return None;
+    }
+    let at = low.map(|c| (c * STEPS).round() as i32);
+    Some(Cut { key, shape, turn: (4 - q) % 4, at, split: Vec::new() })
+}
+
 pub(crate) fn cut(piece: &Piece) -> Vec<Cut> {
-    let one = |body: &Piece| {
-        let turns = (0..4).map(|q| {
-            let (shape, low) = shape(body, q);
-            (sorted(&shape), shape, q, low)
-        });
-        // Whichever way round a pin stands, the same one is taken.
-        let (key, shape, q, low) = turns.min_by(|a, b| a.0.cmp(&b.0))?;
-        if key.is_empty() {
-            return None;
+    let bodies = bodies(piece, false);
+    let mut cuts: Vec<Option<Cut>> = bodies.iter().map(one).collect();
+    let once: Vec<bool> = once(&cuts);
+    for ((cut, body), once) in cuts.iter_mut().zip(&bodies).zip(once) {
+        // What is there several times as a whole stays whole.
+        if let Some(cut) = cut
+            && once
+            && cut.key.len() >= 100
+        {
+            cut.split = split(body, cut.key.len());
         }
-        let at = low.map(|c| (c * STEPS).round() as i32);
-        Some(Cut { key, shape, turn: (4 - q) % 4, at })
-    };
-    bodies(piece).iter().filter_map(one).collect()
+    }
+    cuts.into_iter().flatten().collect()
+}
+
+/// Which of them have no equal here.
+fn once(cuts: &[Option<Cut>]) -> Vec<bool> {
+    let mut count: HashMap<&[_], usize> = HashMap::new();
+    for cut in cuts.iter().flatten() {
+        *count.entry(&cut.key[..]).or_default() += 1;
+    }
+    cuts.iter().map(|c| c.as_ref().is_none_or(|c| count[&c.key[..]] == 1)).collect()
+}
+
+fn add(to: &mut Piece, from: &Piece) {
+    let first = to.points.len() as u32;
+    to.points.extend(&from.points);
+    to.normals.extend(&from.normals);
+    to.triangles.extend(from.triangles.iter().map(|t| t.map(|i| i + first)));
+}
+
+/// Takes out of a body what repeats in it, where that makes it a lot smaller.
+fn split(body: &Piece, whole: usize) -> Vec<Cut> {
+    let faces = bodies(body, true);
+    let cuts: Vec<Option<Cut>> = faces.iter().map(one).collect();
+    let (mut rest, mut again) = (Piece { material: body.material, ..Piece::default() }, Piece { material: body.material, ..Piece::default() });
+    for (face, once) in faces.iter().zip(once(&cuts)) {
+        add(if once { &mut rest } else { &mut again }, face);
+    }
+    // Faces that repeat and touch each other are one thing, such as an opening.
+    let groups = bodies(&again, false);
+    let cuts: Vec<Option<Cut>> = groups.iter().map(one).collect();
+    let alone = once(&cuts);
+    let mut out = Vec::new();
+    for ((group, cut), once) in groups.iter().zip(cuts).zip(alone) {
+        if !once && group.triangles.len() >= 4 {
+            out.extend(cut);
+            continue;
+        }
+        let faces = bodies(group, true);
+        let cuts: Vec<Option<Cut>> = faces.iter().map(one).collect();
+        let alone = self::once(&cuts);
+        for ((face, cut), once) in faces.iter().zip(cuts).zip(alone) {
+            if !once && face.triangles.len() >= 8 {
+                out.extend(cut);
+            } else {
+                add(&mut rest, face);
+            }
+        }
+    }
+    out.extend(one(&rest));
+    // A triangle takes about as much room as the place of a part.
+    let mut different: Vec<_> = out.iter().map(|c| &c.key).collect();
+    different.sort_unstable();
+    different.dedup();
+    let now = out.len() + different.iter().map(|k| k.len()).sum::<usize>();
+    if now * 10 < whole * 7 { out } else { Vec::new() }
 }
 
 impl Shapes {
-    pub fn add(&mut self, cut: Cut) -> Placed {
+    /// The body as a whole if it is known, else what it was split into.
+    pub fn add(&mut self, cut: Cut) -> Vec<Placed> {
+        if !cut.split.is_empty() && !self.known.contains_key(&cut.key) {
+            return cut.split.into_iter().map(|c| self.add_whole(c)).collect();
+        }
+        vec![self.add_whole(cut)]
+    }
+
+    fn add_whole(&mut self, cut: Cut) -> Placed {
         let shape = *self.known.entry(cut.key).or_insert_with(|| {
             self.all.push(cut.shape);
             self.all.len() - 1
