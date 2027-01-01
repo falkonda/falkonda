@@ -83,6 +83,8 @@ pub enum Event {
     SaveScript(PathBuf),
     /// Where the pack of parts goes.
     SavePack(PathBuf),
+    /// Where a copy of the project goes.
+    SaveAs(PathBuf),
     /// Where the list to order by goes.
     SaveOrder(PathBuf),
     /// Where the table of parts goes.

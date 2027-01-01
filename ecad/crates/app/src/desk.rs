@@ -27,6 +27,7 @@ pub enum Call {
     Create(PathBuf),
     SaveScript(PathBuf),
     SavePack(PathBuf),
+    SaveAs(PathBuf),
     SaveOrder(PathBuf),
     SaveTable(PathBuf),
     SaveFaults(PathBuf),
@@ -235,6 +236,10 @@ impl Desk {
                 self.choosing = false;
                 self.events.push(Event::SaveScript(path));
             }
+            Call::SaveAs(path) => {
+                self.choosing = false;
+                self.events.push(Event::SaveAs(path));
+            }
             Call::SavePack(path) => {
                 self.choosing = false;
                 self.events.push(Event::SavePack(path));
@@ -408,6 +413,10 @@ impl Desk {
                     let dialog = rfd::AsyncFileDialog::new().set_title("Save the script");
                     let dialog = dialog.set_file_name(format!("{name}.kern"));
                     self.ask(script_dialog(dialog, folder), Some(Call::SaveScript));
+                }
+                Request::NameCopy(name) => {
+                    let dialog = rfd::AsyncFileDialog::new().set_title("Save as another project").set_file_name(name);
+                    self.ask(dialog, Some(Call::SaveAs));
                 }
                 Request::NamePack(name) => {
                     let dialog = rfd::AsyncFileDialog::new().set_title("Save the pack of parts");

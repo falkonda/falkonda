@@ -122,6 +122,8 @@ pub enum Request {
     ChooseBoard(Option<PathBuf>),
     /// Wants a name and a place for a new project, as `Event::Create`.
     NameProject,
+    /// Wants a place for a copy of this project, as `Event::SaveAs`. With a name to start with.
+    NameCopy(String),
     Title(String),
     /// A board was opened, so the list of recent ones is new.
     Recent,
@@ -221,7 +223,7 @@ impl Command {
         use Command::*;
         matches!(
             self,
-            Compare | Undo | Redo | Units | Search | Save | Colors | Preferences | About | Problem | Newer | Window | What
+            Compare | Undo | Redo | Units | Search | Save | SaveAs | Colors | Preferences | About | Problem | Newer | Window | What
         ) || matches!(self, New | Open | Start | Look | Guide)
     }
 
@@ -234,7 +236,7 @@ impl Command {
             || matches!(self, Loose | NextLoose | Check | Guide | Units | Pointer | Simulate)
             || matches!(self, Live | FirstOn | Broken | Encase | Ages | Battery | Shocks | Conducted | Remarks | Review | Analyzer | Signals | Plots | Measured);
         views
-            || matches!(self, New | Open | Window | Start | Search | Save | Copy | Reload | Aide)
+            || matches!(self, New | Open | Window | Start | Search | Save | SaveAs | Copy | Reload | Aide)
             || matches!(
                 self,
                 Look | What
@@ -1224,6 +1226,7 @@ impl App {
             }
             Command::Search => self.palette = Some(Palette::new(self.doc.as_ref(), self.names())),
             Command::Save => self.save(None),
+            Command::SaveAs => self.name_copy(),
             Command::Undo => self.undo_or_redo_soon(true),
             Command::Redo => self.undo_or_redo_soon(false),
             Command::Move => self.pick_up(false, None),
@@ -1685,6 +1688,7 @@ impl App {
         self.look_at_bringing();
         self.look_at_aide();
         self.look_elsewhere();
+        self.look_at_copying();
     }
 
     fn take(&mut self, e: Event) {
@@ -1791,6 +1795,7 @@ impl App {
             }
             Event::SaveScript(file) => self.save_script(file, true),
             Event::SavePack(file) => self.save_pack(file),
+            Event::SaveAs(file) => self.save_as(&file),
             Event::SaveOrder(file) => self.save_order(file),
             Event::SaveTable(file) => self.save_table(file),
             Event::SaveFaults(file) => self.save_faults(file),
@@ -2230,6 +2235,7 @@ impl App {
             (true, Key::Letter('k' | 'f')) => Command::Search,
             (false, Key::F5) if mods.shift => Command::Encase,
             (true, Key::Letter('r')) | (false, Key::F5) => Command::Reload,
+            (true, Key::Letter('s')) if mods.shift => Command::SaveAs,
             (true, Key::Letter('s')) => Command::Save,
             (true, Key::Letter('z')) if mods.shift => Command::Redo,
             (true, Key::Letter('z')) => Command::Undo,

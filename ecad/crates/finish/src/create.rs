@@ -5,9 +5,8 @@ use ecad_edit::new_id;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-/// Writes the files of a new project and gives the path of its schematic. `path` is where it was
-/// asked for, as `folder/name`. Files that exist are left alone.
-pub fn create(path: &Path) -> Result<PathBuf, String> {
+/// The folder and the name of a project that is asked for as `folder/name`. It gets a folder of its own.
+pub(crate) fn place(path: &Path) -> Result<(PathBuf, String), String> {
     let name = path.file_name().unwrap_or_default().to_string_lossy();
     let name = ["kicad_pro", "kicad_sch", "kicad_pcb"]
         .iter()
@@ -21,6 +20,13 @@ pub fn create(path: &Path) -> Result<PathBuf, String> {
     if folder.file_name().is_none_or(|f| f.to_string_lossy() != name) {
         folder.push(name);
     }
+    Ok((folder, name.to_owned()))
+}
+
+/// Writes the files of a new project and gives the path of its schematic. `path` is where it was
+/// asked for, as `folder/name`. Files that exist are left alone.
+pub fn create(path: &Path) -> Result<PathBuf, String> {
+    let (folder, name) = place(path)?;
     let file = |ending: &str| folder.join(format!("{name}.{ending}"));
     let project = format!(
         "{{\n  \"meta\": {{\n    \"filename\": {},\n    \"version\": 1\n  }}\n}}\n",

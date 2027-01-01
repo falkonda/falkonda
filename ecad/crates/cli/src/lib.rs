@@ -130,6 +130,7 @@ const HELP: &str = "\
 ecad: tools for KiCad boards and schematics
 
   ecad roundtrip [-v] PATH...   read and write files, and check that nothing changes
+  ecad copy PROJECT FOLDER/NAME  the whole project under another name: sheets, board, rules, and its own libraries and models
   ecad new FOLDER/NAME          a new project: an empty schematic, and an empty board beside it
   ecad new FOLDER/NAME --with 'ESP32, battery with charger, temperature, small display, two buttons'
                                 a new project with a schematic of finished blocks that is right and joined, and a first
@@ -1016,6 +1017,7 @@ pub fn run() -> ExitCode {
         ["import", words @ ..] if !words.is_empty() => import::run(words),
         ["convert", files @ ..] if !files.is_empty() => convert::run(files),
         ["new", path, options @ ..] => new::run(path, options),
+        ["copy", from, to] => new::copy(from, to),
         ["netlist", schematic] => netlist::run(schematic),
         ["first", board, options @ ..] => first::run(board, options),
         ["ages", board, options @ ..] => ages::run(board, options),

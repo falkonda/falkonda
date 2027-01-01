@@ -30,7 +30,7 @@ fn resistor(reference: &str, uuid: &str, path: &str, x: f64, y: f64) -> String {
 }
 
 /// Two parts and a wire on the top sheet, which leads to a third part on the sheet below.
-fn files() -> [(&'static str, String); 2] {
+pub(crate) fn files() -> [(&'static str, String); 2] {
     let head = r#"(kicad_sch (version 20231120) (generator "test")"#;
     let size = "(effects (font (size 1.27 1.27))";
     let top = format!(

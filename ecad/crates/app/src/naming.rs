@@ -3,6 +3,7 @@
 use ecad_say::{Said, say};
 use crate::app::{App, Request};
 use crate::input::Key;
+use crate::copying::Copying;
 use crate::line::Line;
 use crate::theme::{self, Color};
 use crate::ui::{Area, Side, id, text};
@@ -14,9 +15,19 @@ pub(crate) struct Naming {
     name: Line,
     /// Where the folder of the new project goes.
     folder: PathBuf,
+    /// It becomes a copy of the project that is open.
+    is_copy: bool,
+    /// The copy is being written, or waits for copper that belongs to the last change.
+    pub(crate) copying: Option<Copying>,
+    /// Why that went wrong, until another name is typed.
+    pub(crate) stuck: Option<Said>,
 }
 
 impl Naming {
+    pub(crate) fn of_copy(name: String, folder: PathBuf) -> Naming {
+        Naming { name: Line::new(name), folder, is_copy: true, copying: None, stuck: None }
+    }
+
     pub fn line(&mut self) -> &mut Line {
         &mut self.name
     }
@@ -41,14 +52,14 @@ impl Naming {
     }
 }
 
-/// `Board 1`, or the next number that is free.
-fn free_name(folder: &Path) -> String {
-    let names = (1..).map(|n| format!("Board {n}"));
+/// Such as `Board 1`, or the next number that is free.
+pub(crate) fn free_name(folder: &Path, stem: &str, from: usize) -> String {
+    let names = (from..).map(|n| format!("{stem} {n}"));
     names.into_iter().find(|n| !folder.join(n).exists()).unwrap_or_default()
 }
 
 /// As one reads it: from the home folder on.
-fn shown(folder: &Path) -> Said {
+pub(crate) fn shown(folder: &Path) -> Said {
     let home = std::env::home_dir().filter(|h| !h.as_os_str().is_empty());
     match home.and_then(|h| folder.strip_prefix(h).ok().map(Path::to_owned)) {
         Some(rest) if rest.as_os_str().is_empty() => say!("your home folder"),
@@ -66,7 +77,7 @@ impl App {
         let Some(folder) = beside.or_else(|| self.home.clone()) else {
             return self.requests.push(Request::NameProject);
         };
-        self.naming = Some(Naming { name: Line::new(free_name(&folder)), folder });
+        self.naming = Some(Naming { name: Line::new(free_name(&folder, "Board", 1)), folder, is_copy: false, copying: None, stuck: None });
     }
 
     pub(crate) fn show_naming(&mut self, window: Area) {
@@ -75,18 +86,22 @@ impl App {
         self.ui.fill(window, 0.0, Color::hex(0).fade(0.45));
         let (mut go, mut close, mut elsewhere) = (false, false, false);
         let typed = std::mem::take(&mut self.ui.input.text);
-        if !typed.is_empty() {
+        if !typed.is_empty() && naming.copying.is_none() {
             naming.name.insert(&typed);
+            naming.stuck = None;
         }
         let mods = self.ui.input.mods;
+        let is_busy = naming.copying.is_some();
         for key in std::mem::take(&mut self.ui.input.keys) {
             match key {
                 Key::Enter if self.ui.focus().is_some() => self.ui.press_focus(),
                 Key::Enter => go = true,
-                Key::Escape => close = true,
+                Key::Escape => close = !is_busy,
                 Key::Tab => self.ui.focus_next(mods.shift),
+                _ if is_busy => {}
                 key => {
                     naming.name.key(key, mods);
+                    naming.stuck = None;
                 }
             }
         }
@@ -96,7 +111,7 @@ impl App {
         self.ui.panel(area);
         let mut rest = area.inset(24.0, 20.0);
         let title = text(theme::TITLE, theme::TEXT).semibold();
-        self.ui.text(rest.cut_top(22.0), Side::Left, say!("Name your new board"), title);
+        self.ui.text(rest.cut_top(22.0), Side::Left, if naming.is_copy { say!("Save as another project") } else { say!("Name your new board") }, title);
         rest.cut_top(14.0);
         let field = rest.cut_top(FIELD);
         self.ui.frame(field, theme::SMALL_RADIUS, theme::FIELD, theme::CONTROL);
@@ -105,20 +120,31 @@ impl App {
         rest.cut_top(8.0);
         let trouble = naming.trouble();
         let (words, color) = match &trouble {
+            _ if is_busy => (say!("Saving the whole project…"), theme::QUIET),
+            None if naming.stuck.is_some() => (naming.stuck.clone().unwrap_or_else(|| say!("")), theme::WARNING),
             Some(why) => (why.clone(), theme::WARNING),
             None => (say!("It gets a folder in {}", shown(&naming.folder)), theme::QUIET),
         };
         self.ui.text(rest.cut_top(20.0), Side::Left, &words, text(theme::SMALL, color));
         rest.cut_top(22.0);
         let mut row = rest.cut_top(34.0);
-        if trouble.is_none() {
-            go |= self.ui.main_button(say!("Begin"), row.cut_right(90.0));
+        if trouble.is_none() && !is_busy {
+            let word = if naming.is_copy { say!("Save") } else { say!("Begin") };
+            go |= self.ui.main_button(word, row.cut_right(90.0));
             row.cut_right(8.0);
         }
-        close |= self.ui.side_button("Cancel new board", row.cut_right(90.0), say!("Cancel"));
-        elsewhere |= self.ui.side_button("elsewhere", row.cut_left(130.0), say!("Another folder"));
-        if go && trouble.is_none() {
-            self.create(&naming.path());
+        close |= !is_busy && self.ui.side_button("Cancel new board", row.cut_right(90.0), say!("Cancel"));
+        elsewhere |= !is_busy && self.ui.side_button("elsewhere", row.cut_left(130.0), say!("Another folder"));
+        if go && trouble.is_none() && !is_busy {
+            let path = naming.path();
+            if naming.is_copy {
+                self.naming = Some(naming);
+                self.save_as(&path);
+            } else {
+                self.create(&path);
+            }
+        } else if elsewhere && naming.is_copy {
+            self.requests.push(Request::NameCopy(naming.name.text().trim().to_owned()));
         } else if elsewhere {
             self.requests.push(Request::NameProject);
         } else if !close {

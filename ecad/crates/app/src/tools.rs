@@ -315,6 +315,7 @@ commands! {
     New "New project…" "Ctrl N" File NewFile Any Nothing "An empty schematic and its board",
     Open "Open…" "Ctrl O" File Folder Any Nothing "A design of this app, KiCad, Altium, Eagle and others",
     Save "Save" "Ctrl S" File Save Any Design "What was there before is kept as an earlier version",
+    SaveAs "Save as…" "Ctrl Shift S" File SaveAs Any Design "The whole project under another name, and you go on in that one",
     Start "Start screen" "" File Home Any Nothing "All designs you worked on, and the courses",
     Window "New window" "Ctrl Shift N" File Windows Any Nothing "Two designs side by side",
     Earlier "Version history" "" File History Any Design "Go back to an earlier one. Each save keeps the one before",

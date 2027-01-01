@@ -748,6 +748,7 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
     (Command::New, &[], &["Create", "Empty design", "Begin", "New project"]),
     (Command::Open, &[], &["Load", "File", "Open", "Gerber viewer", "View Gerbers", "Open Gerber files", "ODB++"]),
     (Command::Save, &[], &["Store", "Keep my work"]),
+    (Command::SaveAs, &[], &["Save a copy", "Duplicate the project", "Another name", "Rename the project", "Save somewhere else"]),
     (Command::Start, &[], &["Home", "Recent files", "Courses", "Examples", "Go to the start screen"]),
     (Command::Window, &[], &["Second window", "Open another window"]),
     (Command::Earlier, &[], &["Go back to an earlier version", "Yesterday", "Older version", "Lost my work", "Recover"]),

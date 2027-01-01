@@ -119,7 +119,8 @@ impl App {
             }
             Err(e) => {
                 let why = crate::unread::unwritten(&e);
-                let next = say!("Your changes are still here, so save again once that is solved");
+                let is_changed = self.halves().any(Document::is_unsaved);
+                let next = if is_changed { say!("Your changes are still here. Save as puts them in another folder") } else { say!("Save as puts it in another folder") };
                 self.tell(say!("Could not save: {why}. {next}"), true);
             }
         }

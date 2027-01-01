@@ -232,6 +232,7 @@ Everything about files. Each save keeps what was there before.
 | **New project** | `Ctrl N` | An empty schematic and its board |
 | **Open** | `Ctrl O` | A design of this app, KiCad, Altium, Eagle and others |
 | **Save** | `Ctrl S` | What was there before is kept as an earlier version |
+| **Save as…** | `Ctrl Shift S` | The whole project under another name, and you go on in that one. *After 0.8.1* |
 | **Start screen** |  | All designs you worked on, and the courses |
 | **New window** | `Ctrl Shift N` | Two designs side by side |
 | **Version history** |  | Go back to an earlier one. Each save keeps the one before |

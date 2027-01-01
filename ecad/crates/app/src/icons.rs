@@ -74,6 +74,7 @@ pub enum Icon {
     Power,
     Redo,
     Save,
+    SaveAs,
     Search,
     Turn,
     LineLeft,
@@ -441,6 +442,7 @@ impl Icon {
             Icon::Save => {
                 "M4 4 L16 4 L20 8 L20 20 L4 20 Z M8 4 L8 9 L15 9 L15 4 M7.5 20 L7.5 14 L16.5 14 L16.5 20"
             }
+            Icon::SaveAs => "M3 3 L12 3 L15 6 L15 9 M3 3 L3 15 L8 15 M6 3 L6 7 L11 7 L11 3 M10 10.5 L17.5 10.5 L21 14 L21 21 L10 21 Z M15.5 13 L15.5 18.5 M12.8 15.8 L18.2 15.8",
             Icon::Turn => {
                 "M4.5 4.5 L4.5 9.5 L9.5 9.5 M4.8 9.3 C6 6.4 8.8 4.5 12 4.5 C16.1 4.5 19.5 7.9 19.5 12 \
                  C19.5 16.1 16.1 19.5 12 19.5 C8.8 19.5 6.1 17.6 5 14.8"
@@ -531,7 +533,7 @@ mod tests {
         use Icon::*;
         for icon in [
             After, Before, Close, Copy, Delete, Eye, EyeOff, Fit, Flip, Folder, Lock, Move, Panels,
-            Part, Power, Redo, Save, Search, Turn, LineLeft, LineMiddle, LineRight, LineTop, LineCentre, LineBottom, SpreadAcross, SpreadDown, ToGrid, Undo, Check, Update, Bus, Label, Lengths,
+            Part, Power, Redo, Save, SaveAs, Search, Turn, LineLeft, LineMiddle, LineRight, LineTop, LineCentre, LineBottom, SpreadAcross, SpreadDown, ToGrid, Undo, Check, Update, Bus, Label, Lengths,
             Sound, Silent, Pointer, Text, Track, Unused, Wire, Pin, Fanout, Stroke,
             NewFile, Windows, Home, History, Reload, FolderIn, Flag, Script, Sliders, Palette,
             Ruler, Info, Pencil, Ohm, Width, Pads, TurnBack, OtherSide, Cut, Paste,

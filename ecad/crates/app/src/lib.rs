@@ -148,6 +148,7 @@ mod mini;
 mod mini_file;
 mod moving;
 pub mod names;
+mod copying;
 mod naming;
 mod neat;
 pub mod newer;

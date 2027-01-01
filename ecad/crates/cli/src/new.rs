@@ -85,3 +85,23 @@ fn blocks() {
         }
     }
 }
+
+/// `ecad copy PROJECT FOLDER/NAME`, as "Save as" in the window.
+pub fn copy(from: &str, to: &str) -> crate::Outcome {
+    let mut from = Path::new(from).to_owned();
+    if from.is_dir() {
+        let all = std::fs::read_dir(&from).map_err(|e| format!("{}: {e}", from.display()))?;
+        let mut all: Vec<_> = all.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "kicad_pro")).collect();
+        from = match (all.pop(), all.len()) {
+            (Some(one), 0) => one,
+            (None, _) => return Err(format!("{}: there is no project in it", from.display()).into()),
+            _ => return Err(format!("{}: there are several projects in it, so name one", from.display()).into()),
+        };
+    }
+    let new = ecad_finish::copy(&from, Path::new(to), &[])?;
+    println!("made {}, with {} files", new.file.display(), new.files);
+    for path in &new.outside {
+        println!("  {} is outside of the project, and the copy uses it there", path.display());
+    }
+    Ok(ExitCode::SUCCESS)
+}

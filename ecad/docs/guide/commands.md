@@ -88,6 +88,7 @@ Words in capitals are yours to fill in. What says *After 0.8.0* comes with the v
 
 | Command | What it does |
 | --- | --- |
+| `ecad copy PROJECT FOLDER/NAME` | the whole project under another name: sheets, board, rules, and its own libraries and models. *After 0.8.1* |
 | `ecad new FOLDER/NAME` | a new project: an empty schematic, and an empty board beside it |
 | `ecad new FOLDER/NAME --with "ESP32, temperature"` | a new project with a schematic of finished blocks that are joined; `--make` also makes the board. *After 0.8.0* |
 | `ecad info PATH` | what is on a board |
