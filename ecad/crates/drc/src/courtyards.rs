@@ -1,6 +1,7 @@
 // Made from KiCad's source and changed, 2026. Copyright The KiCad Developers, GPL-3.0-or-later; see NOTICES.txt.
 //! The room that footprints need, and what else is in it.
 
+use ecad_say::{Said, say};
 use crate::Kind;
 use crate::numbers::pair;
 use crate::report::Report;
@@ -82,11 +83,11 @@ fn drawn<'a>(report: &mut Report<'_, 'a>, part: &Part<'a>) {
 }
 
 /// What is wrong with an outline, for messages.
-pub(crate) fn words(kind: FaultKind) -> &'static str {
+pub(crate) fn words(kind: FaultKind) -> Said {
     match kind {
-        FaultKind::Open => "(not a closed shape)",
-        FaultKind::Crossing => "(self-intersecting)",
-        FaultKind::Several => "(multiple board outlines not supported)",
+        FaultKind::Open => say!("(not a closed shape)"),
+        FaultKind::Crossing => say!("(self-intersecting)"),
+        FaultKind::Several => say!("(multiple board outlines not supported)"),
     }
 }
 
@@ -107,7 +108,7 @@ fn overlap<'a>(report: &mut Report<'_, 'a>, side: usize, a: &Part<'a>, b: &Part<
         _ => format!("({} clearance {wanted}; actual {actual})", limit.title()),
     };
     let (at, layer) = (at.unwrap_or(hit.at), Some(SIDES[side].0));
-    if let Some(f) = report.add(Kind::CourtyardsOverlap, Some(&limit), &detail, at, layer, &[a.item(), b.item()]) {
+    if let Some(f) = report.add(Kind::CourtyardsOverlap, Some(&limit), detail, at, layer, &[a.item(), b.item()]) {
         (f.wanted, f.actual) = (Some(limit.min()), Some(hit.distance));
     }
 }

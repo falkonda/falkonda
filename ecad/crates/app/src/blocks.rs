@@ -2,7 +2,7 @@
 //! list makes them out of what is selected, uses them once more, and keeps them for other
 //! projects.
 
-use ecad_say::Said;
+use ecad_say::{Said, code, say, word};
 use crate::app::App;
 use crate::around::first_large;
 use crate::document::Target;
@@ -60,7 +60,7 @@ pub(crate) struct Blocks {
     found: Vec<Deed>,
     chosen: usize,
     /// Why the last try did not work.
-    trouble: Option<String>,
+    trouble: Option<Said>,
     /// A block that is kept already is written over next time.
     replace: bool,
 }
@@ -131,11 +131,7 @@ pub(crate) fn to_use(pages: &Pages, mine: &[Kept], typed: &str) -> Vec<Deed> {
 }
 
 /// What a search for a supply can say.
-const SUPPLY: &str = "supply power supply regulator ldo buck converter";
-
-fn count(n: usize, one: &str) -> String {
-    if n == 1 { format!("1 {one}") } else { format!("{n} {one}s") }
-}
+const SUPPLY: &str = code("supply power supply regulator ldo buck converter");
 
 impl App {
     /// Puts a block on the page that was found among the parts. If that does not work, the list of
@@ -200,7 +196,7 @@ impl App {
     /// What the list of blocks offers.
     pub fn offered_blocks(&self) -> Vec<String> {
         let Some(b) = &self.blocks else { return Vec::new() };
-        b.found.iter().map(|d| b.words(d).0).collect()
+        b.found.iter().map(|d| b.words(d).0.into()).collect()
     }
 
     /// Draws a supply that makes one voltage out of another, for a usual current.
@@ -219,25 +215,25 @@ impl App {
     fn do_with_block(&mut self, mut b: Blocks, deed: &Deed) {
         let Some(pages) = self.doc.as_ref().and_then(|d| d.pages.as_ref()) else { return };
         let (mut design, sheet) = (pages.design.clone(), pages.sheet);
-        let shelf = || Shelf::usual().ok_or(Refusal::No("there is no folder for your blocks"));
+        let shelf = || Shelf::usual().ok_or(Refusal::No(word!("there is no folder for your blocks")));
         let name = b.query.text().trim().to_owned();
-        let done: Result<(Vec<usize>, Option<NodeId>, String), Refusal> = match deed {
-            Deed::Make if name.is_empty() => Err(Refusal::No("Type a name for the block first")),
+        let done: Result<(Vec<usize>, Option<NodeId>, Said), Refusal> = match deed {
+            Deed::Make if name.is_empty() => Err(Refusal::No(word!("Type a name for the block first"))),
             Deed::Make => {
                 let made = ecad_blocks::make(&mut design, sheet, &b.nodes, &name);
                 made.map(|m| {
                     let mut pages = m.changed;
                     pages.push(m.page);
-                    let mut words = format!("{name} is a block now. Ctrl Z takes it back");
+                    let mut words = say!("{name} is a block now. Ctrl Z takes it back");
                     if !m.shared.is_empty() {
                         let nets = m.shared.join(", ");
-                        words = format!("{name} is a block now. All uses of it share {nets}");
+                        words = say!("{name} is a block now. All uses of it share {nets}");
                     }
                     (pages, Some(m.symbol), words)
                 })
             }
             // Its layout is on the board, which may still be on its way.
-            Deed::Keep(_) if self.is_loading_other() => Err(Refusal::No("The board is still opening. Press Enter again in a moment")),
+            Deed::Keep(_) if self.is_loading_other() => Err(Refusal::No(word!("The board is still opening. Press Enter again in a moment"))),
             Deed::Keep(from) => {
                 let title = b.boxed.as_ref().map_or("", |x| &x.1);
                 let board = self.halves().find(|d| !d.is_schematic()).map(|d| &*d.board);
@@ -245,14 +241,14 @@ impl App {
                 match kept {
                     Ok(k) => {
                         let text = match k.layout {
-                            Some(_) => format!("{} is kept for all your projects, with its finished layout", k.name),
-                            None => format!("{} is kept for all your projects. Keep it again once it has tracks, and they go along", k.name),
+                            Some(_) => say!("{} is kept for all your projects, with its finished layout", k.name),
+                            None => say!("{} is kept for all your projects. Keep it again once it has tracks, and they go along", k.name),
                         };
                         return self.tell(text, false);
                     }
                     Err(Refusal::Exists(_)) => {
                         b.replace = true;
-                        let text = format!("You have a {title} already. Again to replace it");
+                        let text = say!("You have a {title} already. Again to replace it");
                         b.trouble = Some(text);
                         self.blocks = Some(b);
                         return;
@@ -279,7 +275,7 @@ impl App {
         };
         match done {
             Err(e) => {
-                b.trouble = Some(e.to_string());
+                b.trouble = Some(Said::known(e.to_string()));
                 self.blocks = Some(b);
             }
             Ok((pages, symbol, words)) => {
@@ -318,7 +314,7 @@ impl App {
                     last = Some(p.symbol);
                 }
                 Err(e) => {
-                    self.tell(e.to_string(), true);
+                    self.tell(Said::known(e.to_string()), true);
                     return true;
                 }
             }
@@ -327,8 +323,8 @@ impl App {
             changed.sort();
             changed.dedup();
             self.take_blocks(design, &changed, last);
-            let text = "The same page once more. Its parts have numbers of their own";
-            self.tell(if parts > 0 { text } else { "The same page once more" }.to_owned(), false);
+            let text = say!("The same page once more. Its parts have numbers of their own");
+            self.tell(if parts > 0 { text } else { say!("The same page once more") }, false);
         }
         true
     }
@@ -357,13 +353,17 @@ impl App {
         // Several of one kind are one line.
         let same = ready.notes.chunk_by(|a, b| (a.role, &a.value) == (b.role, &b.value));
         let parts = same.map(|n| {
-            let times = if n.len() > 1 { format!("{} × ", n.len()) } else { String::new() };
-            (n[0].role, format!("{times}{}. {}", n[0].value, first_large(&n[0].why)))
+            let why = Said::known(first_large(&n[0].why));
+            let words = match n.len() {
+                1 => say!("{}. {why}", n[0].value),
+                many => say!("{many} × {}. {why}", n[0].value),
+            };
+            (Said::known(n[0].role), words)
         });
-        let checks = ready.check.iter().enumerate().map(|(i, c)| (if i == 0 { "Check" } else { "" }, c.clone()));
+        let checks = ready.check.iter().enumerate().map(|(i, c)| (if i == 0 { say!("Check") } else { Said::default() }, Said::known(c.clone())));
         for (name, words) in parts.chain(checks) {
             for (i, line) in self.ui.wrapped(&words, w - NAMES, 3, style).into_iter().enumerate() {
-                out.push((if i == 0 { name.into() } else { Said::default() }, line));
+                out.push((if i == 0 { name.clone() } else { Said::default() }, line));
             }
         }
         out
@@ -408,8 +408,8 @@ impl App {
         field.cut_right(16.0);
         if b.query.text().is_empty() {
             let hint = match b.parts {
-                0 => "Find a block, or type a supply such as 12V battery, 5V at 3A, quiet",
-                _ => "Name of the block, such as Power supply",
+                0 => say!("Find a block, or type a supply such as 12V battery, 5V at 3A, quiet"),
+                _ => say!("Name of the block, such as Power supply"),
             };
             self.ui.text(field, Side::Left, hint, text(16.0, theme::FAINT));
         }
@@ -434,8 +434,8 @@ impl App {
         let list = rest.inset(0.0, 6.0);
         if deeds.is_empty() {
             let what = match b.query.text().is_empty() {
-                true => "No blocks yet. Select parts first to make one",
-                false => "Nothing found",
+                true => say!("No blocks yet. Select parts first to make one"),
+                false => say!("Nothing found"),
             };
             self.ui.text(list, Side::Center, what, text(theme::BODY, theme::QUIET));
         }
@@ -476,11 +476,12 @@ impl App {
     }
 }
 
-fn placed(name: &str, put: Put) -> (Vec<usize>, Option<NodeId>, String) {
-    let parts = count(put.parts.len(), "part");
-    let runs = ecad_helper::rail::words(&put.runs);
-    let runs = if runs.is_empty() { runs } else { format!("{runs}. ") };
-    (put.changed, Some(put.symbol), format!("Placed {name} with {parts}. {runs}Ctrl Z takes it back"))
+fn placed(name: &str, put: Put) -> (Vec<usize>, Option<NodeId>, Said) {
+    let count = put.parts.len();
+    let placed = say!("Placed {name} with {count} part|Placed {name} with {count} parts");
+    let runs = Said::known(ecad_helper::rail::words(&put.runs));
+    let back = say!("Ctrl Z takes it back");
+    (put.changed, Some(put.symbol), Said::join([placed, runs, back], ". "))
 }
 
 impl Deed {
@@ -498,29 +499,31 @@ impl Deed {
     }
 
     /// What a row says about a block that can be used, and more about it below.
-    pub fn words(&self) -> (String, String) {
+    pub fn words(&self) -> (Said, Said) {
         match self {
             Deed::Make | Deed::Keep(_) => Default::default(),
             Deed::Again { name, uses, .. } => {
                 let note = match uses {
-                    1 => "In this design. A change to one changes all".to_owned(),
-                    n => format!("{n} times in this design. A change to one changes all"),
+                    1 => say!("In this design. A change to one changes all"),
+                    n => say!("{n} times in this design. A change to one changes all"),
                 };
-                (name.clone(), note)
+                (Said::name(name.clone()), note)
             }
             Deed::Mine(k) => {
-                let more = if k.description.is_empty() { "" } else { ". " };
-                let layout = if k.layout.is_some() { ", with its finished layout" } else { "" };
-                (k.name.clone(), format!("Yours{layout}{more}{}", k.description))
+                let own = match k.layout.is_some() {
+                    true => say!("Yours, with its finished layout"),
+                    false => say!("Yours"),
+                };
+                (Said::name(k.name.clone()), own.then(Said::name(k.description.clone()), ". "))
             }
             Deed::Ready(r) => {
                 let own = r.summary.strip_prefix(&format!("{}: ", r.title));
-                (r.title.clone(), own.unwrap_or(&r.summary).to_owned())
+                (Said::known(r.title.clone()), Said::known(own.unwrap_or(&r.summary).to_owned()))
             }
-            Deed::Unready(why) => ("Supply".to_owned(), why.clone()),
+            Deed::Unready(why) => (say!("Supply"), Said::known(why.clone())),
             Deed::Compare(_, count) => (
-                format!("Compare {count} supplies for this"),
-                "Side by side: heat, ripple, size and price".to_owned(),
+                say!("Compare {count} supplies for this"),
+                say!("Side by side: heat, ripple, size and price"),
             ),
         }
     }
@@ -528,24 +531,24 @@ impl Deed {
 
 impl Blocks {
     /// What a row says, and more about it below.
-    fn words(&self, deed: &Deed) -> (String, String) {
+    fn words(&self, deed: &Deed) -> (Said, Said) {
         match deed {
             Deed::Make => {
-                let name = match self.query.text().trim() {
-                    "" => "a block".to_owned(),
-                    name => format!("“{name}”"),
+                let count = self.parts;
+                let title = match self.query.text().trim() {
+                    "" => say!("Turn {count} selected part into a block|Turn {count} selected parts into a block"),
+                    name => say!("Turn {count} selected part into “{name}”|Turn {count} selected parts into “{name}”"),
                 };
-                let from = count(self.parts, "selected part");
                 (
-                    format!("Turn {from} into {name}"),
-                    "They get a page of their own. Here stays a box with their pins".to_owned(),
+                    title,
+                    say!("They get a page of their own. Here stays a box with their pins"),
                 )
             }
             Deed::Keep(_) => {
                 let name = self.boxed.as_ref().map_or("", |b| &b.1);
                 (
-                    format!("Keep “{name}” for other projects"),
-                    "Then it is in this list in all your projects, with its tracks if it has some".to_owned(),
+                    say!("Keep “{name}” for other projects"),
+                    say!("Then it is in this list in all your projects, with its tracks if it has some"),
                 )
             }
             _ => deed.words(),

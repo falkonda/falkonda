@@ -32,7 +32,7 @@ fn drawings_keep_their_distance() {
     let two = |layer: &str, y: f64| findings("lines", ROOM, &(line("F.SilkS", 0.0) + &line(layer, y)));
     let found = two("F.SilkS", 0.3);
     let message = "Clearance violation (rule 'room' clearance 0.3000 mm; actual 0.2000 mm)";
-    assert_eq!(found.iter().map(|f| &f.message[..]).collect::<Vec<_>>(), [message]);
+    assert_eq!(found.iter().map(|f| f.message.english()).collect::<Vec<_>>(), [message]);
     assert_eq!(found[0].layer.as_deref(), Some("F.SilkS"));
     assert!(two("F.SilkS", 0.4).is_empty());
     assert!(two("F.Mask", 0.3).is_empty());
@@ -60,7 +60,7 @@ fn holes_go_through_all_layers() {
     let via = r#"(via (at 2 0) (size 0.8) (drill 0.4) (layers "F.Cu" "B.Cu") (uuid "via"))"#;
     let found = |y: f64| {
         let found = findings("holes", rule, &(via.to_owned() + &line("F.SilkS", y)));
-        found.into_iter().map(|f| (f.kind, f.message)).collect::<Vec<_>>()
+        found.into_iter().map(|f| (f.kind, f.message.english().to_owned())).collect::<Vec<_>>()
     };
     let message = "Hole clearance violation (rule 'drill' clearance 0.3000 mm; actual 0.1500 mm)";
     assert_eq!(found(0.4), [(Kind::HoleClearance, message.to_owned())]);
@@ -77,7 +77,7 @@ fn copper_keeps_its_distance_from_itself() {
     };
     let found = |width: f64| {
         let found = findings("folds", ROOM, &shape(width));
-        found.into_iter().map(|f| f.message).collect::<Vec<_>>()
+        found.into_iter().map(|f| f.message.english().to_owned()).collect::<Vec<_>>()
     };
     let message = "Internal clearance violation (rule 'room' clearance 0.3000 mm; actual 0.2000 mm)";
     assert!(found(0.05).is_empty());
@@ -94,6 +94,6 @@ fn islands_of_a_zone_keep_their_distance() {
     };
     let found = findings("islands", ROOM, &zone(0.25));
     let message = "Clearance violation (rule 'room' clearance 0.3000 mm; actual 0.2500 mm)";
-    assert_eq!(found.iter().map(|f| &f.message[..]).collect::<Vec<_>>(), [message]);
+    assert_eq!(found.iter().map(|f| f.message.english()).collect::<Vec<_>>(), [message]);
     assert!(findings("islands", ROOM, &zone(0.35)).is_empty());
 }

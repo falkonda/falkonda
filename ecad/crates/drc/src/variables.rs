@@ -1,6 +1,7 @@
 // Made from KiCad's source and changed, 2026. Copyright The KiCad Developers, GPL-3.0-or-later; see NOTICES.txt.
 //! Variables in texts that nothing has a value for, and reminders that people put in texts.
 
+use ecad_say::{Said, say};
 use crate::Kind;
 use crate::describe::place;
 use crate::report::Report;
@@ -25,7 +26,7 @@ pub(crate) fn variables(site: &Site) -> Vec<Finding<Kind>> {
         for (kind, text) in reminders(&t.text) {
             has_reminder = true;
             if let Some(f) = report.add(kind, None, "", at, Some(t.layer), &[item]) {
-                f.message = text.to_owned();
+                f.message = text.to_owned().into();
             }
         }
         let layer = t.layer.name();
@@ -49,17 +50,17 @@ fn in_frame(site: &Site) -> Vec<Finding<Kind>> {
     let folder = board.path.parent().unwrap_or(Path::new(""));
     let frame = Frame::load(&board.project.board_frame, folder, &board.project, &[&board.doc]);
     let page = PageNames { layer: "", sheet: "", number: 1, count: 1 };
-    let place = "(in drawing sheet)";
+    let place = say!("(in drawing sheet)");
     for t in board_frame_texts(board, &frame, page) {
         let mut has_reminder = false;
         for (kind, text) in reminders(&t.raw) {
             has_reminder = true;
             if let Some(f) = report.add(kind, None, "", t.at, None, &[]) {
-                f.message = format!("{text} {place}");
+                f.message = Said::from(text.to_owned()).then(place.clone(), " ");
             }
         }
         if !has_reminder && is_open(&t.shown) {
-            report.add(Kind::UnresolvedVariable, None, place, t.at, None, &[]);
+            report.add(Kind::UnresolvedVariable, None, place.clone(), t.at, None, &[]);
         }
     }
     report.found

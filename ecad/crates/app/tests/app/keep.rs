@@ -157,7 +157,7 @@ fn a_place_is_chosen_or_typed() {
     assert!(p.app.set_place("left edge"));
     assert!(p.app.set_place("on the back"));
     let part = &p.doc().facts(p.doc().selection[0], Default::default());
-    assert!(part.rows.contains(&("Place", "left edge, on the back".to_owned())), "{:?}", part.rows);
+    assert!(part.rows.iter().any(|r| r.0 == "Place" && r.1 == "left edge, on the back"), "{:?}", part.rows);
     assert!(part.fields.iter().all(|f| f.0 != FIELD));
     std::fs::remove_dir_all(dir).unwrap();
 }

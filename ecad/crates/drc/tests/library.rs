@@ -51,7 +51,7 @@ fn changed(name: &str, from: &str, to: &str) -> Vec<String> {
     assert!(BODY.contains(from), "{from}");
     let found = check(name, &part("Own:Part", FRONT, &BODY.replace(from, to)));
     assert!(found.len() < 2);
-    found.into_iter().next().map_or(Vec::new(), |f| f.details)
+    found.into_iter().next().map_or(Vec::new(), |f| f.details.iter().map(|d| d.english().to_owned()).collect())
 }
 
 #[test]
@@ -154,7 +154,7 @@ fn a_keyword_made_net_ties_in_old_files() {
     }
     let on_board = |groups: &str| {
         let found = check("ties", &["Own:Old", "Own:New"].map(|id| part(id, FRONT, &(groups.to_owned() + &tie))).concat());
-        found.iter().map(|f| (f.message.clone(), f.details.clone())).collect::<Vec<_>>()
+        found.iter().map(|f| (f.message.english().to_owned(), f.details.iter().map(|d| d.english().to_owned()).collect())).collect::<Vec<_>>()
     };
     let differs = |name: &str| {
         let message = format!("Footprint '{name}' does not match copy in library 'Own'");

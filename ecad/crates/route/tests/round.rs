@@ -59,7 +59,7 @@ fn faults(board: &Board) -> Vec<String> {
     use ecad_drc::Kind::*;
     let bad = [Clearance, ShortingItems, TracksCrossing, UnconnectedItems, CopperEdgeClearance];
     let found = ecad_drc::check(board.clone(), true).findings;
-    found.iter().filter(|f| bad.contains(&f.kind)).map(|f| f.message.clone()).collect()
+    found.iter().filter(|f| bad.contains(&f.kind)).map(|f| f.message.english().to_owned()).collect()
 }
 
 fn on(router: &Router, p: Pt) -> Spot {

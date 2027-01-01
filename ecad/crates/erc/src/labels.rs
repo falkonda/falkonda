@@ -1,6 +1,7 @@
 // Made from KiCad's source and changed, 2026. Copyright The KiCad Developers, GPL-3.0-or-later; see NOTICES.txt.
 //! Labels that lead nowhere, and names that are easy to mix up.
 
+use ecad_say::{code, say};
 use crate::connections::count_pins;
 use crate::facts::{Facts, What};
 use crate::report::Report;
@@ -303,10 +304,10 @@ fn net_classes(r: &mut Report) {
                 What::Label(l) => &l.fields,
                 _ => continue,
             };
-            for field in fields.iter().filter(|f| ["Netclass", "Net Class"].contains(&&*f.name)) {
+            for field in fields.iter().filter(|f| [code("Netclass"), code("Net Class")].contains(&&*f.name)) {
                 let name = design.shown(&field.value, sheet, fields);
                 if !is_known(&name) {
-                    let message = format!("Netclass {name} is not defined");
+                    let message = say!("Netclass {name} is not defined");
                     r.say(Kind::UndefinedNetclass, message, sheet, f.at, vec![r.item(sheet, f)]);
                 }
             }
@@ -316,7 +317,7 @@ fn net_classes(r: &mut Report) {
             for field in symbol.fields.iter().filter(|f| f.name == "Netclass") {
                 let name = design.symbol_value(symbol, &field.value, sheet);
                 if !is_known(&name) {
-                    let message = format!("Netclass {name} is not defined");
+                    let message = say!("Netclass {name} is not defined");
                     r.say(Kind::UndefinedNetclass, message, sheet, symbol.at, vec![r.part(part)]);
                 }
             }

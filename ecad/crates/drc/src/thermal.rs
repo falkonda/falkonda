@@ -1,6 +1,7 @@
 // Made from KiCad's source and changed, 2026. Copyright The KiCad Developers, GPL-3.0-or-later; see NOTICES.txt.
 //! Pads that hang on fewer spokes of a zone than the rules ask for.
 
+use ecad_say::say;
 use crate::Kind;
 use crate::site::{Site, between};
 use crate::sizes::is_ignored;
@@ -120,13 +121,13 @@ pub(crate) fn spokes(site: &Site) -> Vec<Finding<Kind>> {
             }
             let on = site.rules.layer_name(layer);
             let (detail, at) = if dead_ends > 0 {
-                (format!("(layer {on}; {dead_ends} spokes connected to isolated island)"), dead_end)
+                (say!("(layer {on}; {dead_ends} spokes connected to isolated island)"), dead_end)
             } else {
                 let source = limit.title();
-                let detail = format!("(layer {on}; {source} {name} spoke count {wanted}; actual {spokes})");
+                let detail = say!("(layer {on}; {source} {name} spoke count {wanted}; actual {spokes})");
                 (detail, p.position)
             };
-            report.add(Kind::StarvedThermal, Some(&limit), &detail, at, Some(layer), &[zone, item]);
+            report.add(Kind::StarvedThermal, Some(&limit), detail, at, Some(layer), &[zone, item]);
         }
     })
 }

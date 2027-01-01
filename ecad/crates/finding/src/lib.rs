@@ -1,6 +1,7 @@
 //! What checks find: electrical rule checks of schematics and design rule checks of boards say it
 //! in the same way, so that one list can show both.
 
+use ecad_say::Said;
 use ecad_geom::{Nm, Pt};
 use ecad_sexpr::NodeId;
 
@@ -38,7 +39,7 @@ pub struct Finding<K> {
     pub kind: K,
     pub severity: Severity,
     /// A sentence for people, with the names and numbers.
-    pub message: String,
+    pub message: Said,
     pub at: Pt,
     /// The sheet of a schematic, by its place in the design. Boards have none.
     pub sheet: Option<usize>,
@@ -53,7 +54,7 @@ pub struct Finding<K> {
     /// The way that is `actual` long, if that is not simply the gap between the items.
     pub path: Vec<Pt>,
     /// More sentences, one for each thing that is wrong.
-    pub details: Vec<String>,
+    pub details: Vec<Said>,
     /// Someone looked at it and decided that it is fine. Holds what they wrote about it.
     pub excluded: Option<String>,
 }
@@ -71,7 +72,7 @@ pub struct Involved {
 }
 
 impl<K> Finding<K> {
-    pub fn new(kind: K, severity: Severity, message: impl Into<String>, at: Pt) -> Finding<K> {
+    pub fn new(kind: K, severity: Severity, message: impl Into<Said>, at: Pt) -> Finding<K> {
         Finding {
             kind,
             severity,

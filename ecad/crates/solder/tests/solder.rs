@@ -139,7 +139,7 @@ fn a_part_that_would_stand_up_is_told_with_numbers() {
     let look = Look::of(&b, &Oven::default(), &memory);
     let [f] = look.faults.as_slice() else { panic!("{:?}", look.faults) };
     assert_eq!((f.kind, f.pad), (Kind::Stands, 1));
-    assert!(f.text.starts_with("Pad 2 (GND) warms up last: it lies solid in a copper area. Pad 1 (A) has only a track of 0.2 mm."), "{}", f.text);
+    assert!(f.text.english().starts_with("Pad 2 (GND) warms up last: it lies solid in a copper area. Pad 1 (A) has only a track of 0.2 mm."), "{:?}", f.text);
     // The speed that it says does hold.
     let slow = Oven { ramp: f.fastest * 0.99, ..Oven::default() };
     assert!(Look::of(&b, &slow, &memory).faults.is_empty());
@@ -155,7 +155,7 @@ fn large_parts_stay_down_as_they_did_in_a_trial() {
     let look = Look::of(&board(&part, &area("GND", RIGHT)), &Oven::default(), &Memory::default());
     assert_eq!((look.parts.len(), look.parts[0].small.size), (1, Size::I0805));
     assert!(look.faults.is_empty(), "{:?}", look.faults);
-    assert!(look.all_well().is_some_and(|w| w.starts_with("The 1 small part should stay where it is")));
+    assert!(look.all_well().is_some_and(|w| w.english().starts_with("The 1 small part should stay where it is")));
 }
 
 #[test]
@@ -181,7 +181,7 @@ fn uneven_paste_is_told() {
     let [f] = faults.as_slice() else { panic!("{faults:?}") };
     // 0.56 by 0.62 against 0.4 by 0.46.
     assert_eq!((f.kind, f.pad), (Kind::Paste, 1));
-    assert!(f.text.contains("89 % more") && f.text.contains("0.35 instead of 0.18 mm²"), "{}", f.text);
+    assert!(f.text.english().contains("89 % more") && f.text.english().contains("0.35 instead of 0.18 mm²"), "{:?}", f.text);
 }
 
 #[test]
@@ -193,6 +193,6 @@ fn a_hole_in_one_pad_is_something_to_order() {
         assert!(look.faults.iter().all(|f| f.kind != Kind::Hole));
         look.order(&b)
     };
-    assert!(via("").is_some_and(|w| w.starts_with("C1 has a via in only one of its pads.")));
+    assert!(via("").is_some_and(|w| w.english().starts_with("C1 has a via in only one of its pads.")));
     assert_eq!(via("(filling yes)"), None);
 }

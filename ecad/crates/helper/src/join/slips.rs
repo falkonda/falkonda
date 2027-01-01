@@ -1,6 +1,7 @@
 //! Mistakes that look fine on the page: lines of an interface that are swapped, a bus that nothing
 //! pulls up, and levels that are too high for a chip.
 
+use ecad_say::{Said, say, word};
 use super::names::{Bus, Line, roles};
 use super::{Port, Side, opposite, pins, settled_line, volts, word};
 use crate::view::{Kind, View};
@@ -38,33 +39,33 @@ impl Slip {
 
     pub fn title(self) -> &'static str {
         match self {
-            Slip::Swapped => "Lines of an interface are swapped",
-            Slip::NoPullUp => "I2C line without a pull-up resistor",
-            Slip::TooHigh => "Signal with a higher voltage than the chip runs on",
-            Slip::SamePlug => "The battery fits into another socket",
-            Slip::Reversed => "A battery the wrong way round is not stopped",
+            Slip::Swapped => word!("Lines of an interface are swapped"),
+            Slip::NoPullUp => word!("I2C line without a pull-up resistor"),
+            Slip::TooHigh => word!("Signal with a higher voltage than the chip runs on"),
+            Slip::SamePlug => word!("The battery fits into another socket"),
+            Slip::Reversed => word!("A battery the wrong way round is not stopped"),
         }
     }
 
     /// What to do about it.
     pub fn remedy(self) -> &'static str {
         match self {
-            Slip::Swapped => "Exchange the two wires at one of the chips.",
+            Slip::Swapped => word!("Exchange the two wires at one of the chips."),
             Slip::NoPullUp => {
-                "Chips only pull these lines down. Put one resistor from each line to the supply, \
-                 4.7k is usual."
+                word!("Chips only pull these lines down. Put one resistor from each line to the supply, \
+                 4.7k is usual.")
             }
             Slip::TooHigh => {
-                "Look up in the datasheet whether the pin takes this voltage. If not, put a level \
-                 shifter or a divider in between."
+                word!("Look up in the datasheet whether the pin takes this voltage. If not, put a level \
+                 shifter or a divider in between.")
             }
             Slip::SamePlug => {
-                "Take another kind of connector for one of them, or one with more pins."
+                word!("Take another kind of connector for one of them, or one with more pins.")
             }
             Slip::Reversed => {
-                "Plugs with batteries are sold with both orders of the wires. Put a fuse behind the \
+                word!("Plugs with batteries are sold with both orders of the wires. Put a fuse behind the \
                  plug, and a circuit that is made to block a swapped battery. Where a charger is on \
-                 the same line, a single transistor is not enough."
+                 the same line, a single transistor is not enough.")
             }
         }
     }
@@ -119,11 +120,30 @@ fn involved(design: &Design, p: &Port) -> Involved {
     }
 }
 
-fn finding(design: &Design, kind: Slip, message: String, ports: &[&Port]) -> Finding<Slip> {
+fn finding(design: &Design, kind: Slip, message: Said, ports: &[&Port]) -> Finding<Slip> {
     let mut f = Finding::new(kind, Severity::Warning, message, ports[0].at);
     f.sheet = Some(ports[0].sheet);
     f.items = ports.iter().take(4).map(|p| involved(design, p)).collect();
     f
+}
+
+/// The words for two lines that look swapped. A pin whose name says nothing gets the reason why it counts.
+fn swapped(bus: Bus, [(p, r), (q, s)]: [(&Port, Line); 2]) -> Said {
+    let (a, of_a, b, of_b) = (&p.end.name, &p.end.reference, &q.end.name, &q.end.reference);
+    let (own, other, bus) = (word(bus, r), word(bus, s), bus.word());
+    match (p.is_named, q.is_named) {
+        (true, true) => say!("{a} of {of_a} is connected to {b} of {of_b}. They look swapped for {bus}"),
+        (false, true) => say!(
+            "{a} of {of_a}, which can only be {own}, is connected to {b} of {of_b}. They look swapped for {bus}"
+        ),
+        (true, false) => say!(
+            "{a} of {of_a} is connected to {b} of {of_b}, which can only be {other}. They look swapped for {bus}"
+        ),
+        (false, false) => say!(
+            "{a} of {of_a}, which can only be {own}, is connected to {b} of {of_b}, which can only be {other}. \
+             They look swapped for {bus}"
+        ),
+    }
 }
 
 /// Looks at everything that is connected so far.
@@ -160,23 +180,7 @@ pub fn slips(design: &Design, nets: &Nets) -> Vec<Finding<Slip>> {
                     && let Some(Err((bus, r, s))) = fits(&sides[x.0], p, &sides[y.0], q)
                 {
                     is_told = true;
-                    let say = |p: &Port, line| {
-                        let own = word(bus, line);
-                        if p.is_named {
-                            format!("{} of {}", p.end.name, p.end.reference)
-                        } else {
-                            format!(
-                                "{} of {}, which can only be {own},",
-                                p.end.name, p.end.reference
-                            )
-                        }
-                    };
-                    let text = format!(
-                        "{} is connected to {}. They look swapped for {}",
-                        say(p, r),
-                        say(q, s).trim_end_matches(','),
-                        bus.word()
-                    );
+                    let text = swapped(bus, [(p, r), (q, s)]);
                     out.push(finding(design, Slip::Swapped, text, &[p, q]));
                 }
                 let drives = |p: &Port| p.kind == PinKind::Output;
@@ -185,7 +189,7 @@ pub fn slips(design: &Design, nets: &Nets) -> Vec<Finding<Slip>> {
                         (drives(from), to.kind, supply[d], supply[t])
                         && v > w * 1.2
                     {
-                        let text = format!(
+                        let text = say!(
                             "{} of {} sends {v} V to {} of {}, which runs on {w} V",
                             from.end.name, from.end.reference, to.end.name, to.end.reference
                         );
@@ -223,14 +227,14 @@ pub fn slips(design: &Design, nets: &Nets) -> Vec<Finding<Slip>> {
         if pulls.is_empty() && !outside {
             let name = nets.all[*net].name.rsplit('/').next().unwrap_or("").to_owned();
             let what = if name.contains("-(") || name.is_empty() {
-                format!("{} of {}", first.end.name, first.end.reference)
+                say!("{} of {}", first.end.name, first.end.reference)
             } else {
-                name
+                Said::from(name)
             };
             let ports: Vec<&Port> = std::iter::once(first)
                 .chain(bus.iter().map(|k| port(k)).filter(|p| p.end != first.end))
                 .collect();
-            let text = format!("Nothing pulls the I2C line {what} up");
+            let text = say!("Nothing pulls the I2C line {what} up");
             out.push(finding(design, Slip::NoPullUp, text, &ports));
         }
         let most = pulls.iter().filter_map(|n| ecad_intent::volts(&nets.all[*n].name));
@@ -238,7 +242,7 @@ pub fn slips(design: &Design, nets: &Nets) -> Vec<Finding<Slip>> {
             for k in &bus {
                 if let Some(w) = supply[k.0].filter(|w| v > w * 1.2) {
                     let p = port(k);
-                    let text = format!(
+                    let text = say!(
                         "{} of {} is pulled up to {v} V, but the chip runs on {w} V",
                         p.end.name, p.end.reference
                     );

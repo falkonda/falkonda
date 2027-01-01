@@ -907,7 +907,7 @@ impl App {
         let unit = self.unit;
         let kinds: Vec<String> = whole.iter().map(|&t| match t {
             Target::Part(_) if !on_page => "part".to_owned(),
-            _ => doc.facts(t, unit).kind.to_string(),
+            _ => doc.facts(t, unit).kind.into(),
         }).collect();
         match (kinds.is_empty(), count) {
             (false, _) => counted(&kinds),

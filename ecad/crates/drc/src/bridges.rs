@@ -1,6 +1,7 @@
 // Made from KiCad's source and changed, 2026. Copyright The KiCad Developers, GPL-3.0-or-later; see NOTICES.txt.
 //! Openings in the solder mask that lay bare copper of two nets, so that solder can join them.
 
+use ecad_say::{code, say};
 use crate::Kind;
 use crate::report::Report;
 use crate::sheet::{Pour, Thing, id_of, is_drawn};
@@ -16,7 +17,7 @@ use rayon::prelude::*;
 use std::sync::atomic::Ordering::Relaxed;
 
 /// What KiCad names as the rule behind these findings.
-const RULE: &str = "board setup solder mask min width";
+const RULE: &str = code("board setup solder mask min width");
 
 /// One side of the board.
 struct Side<'s, 'a> {
@@ -235,8 +236,10 @@ impl<'s, 'a> Side<'s, 'a> {
         let at = halfway_between(&shapes[0], &shapes[1]);
         let items: Vec<Item> = bridge.opening.iter().map(|o| o.item).chain(ends.map(|e| e.item())).collect();
         if let Some(f) = report.add(Kind::SolderMaskBridge, None, "", at, Some(bridge.layer), &items) {
-            let side = if self.mask.is_back() { "Rear" } else { "Front" };
-            f.message = format!("{side} solder mask aperture bridges items with different nets");
+            f.message = match self.mask.is_back() {
+                true => say!("Rear solder mask aperture bridges items with different nets"),
+                false => say!("Front solder mask aperture bridges items with different nets"),
+            };
             f.rule = Some(RULE.to_owned());
         }
     }

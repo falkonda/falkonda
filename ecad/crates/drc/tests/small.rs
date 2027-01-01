@@ -15,7 +15,7 @@ fn findings(items: &str, kind: Kind) -> Vec<Finding<Kind>> {
 }
 
 fn messages(items: &str, kind: Kind) -> Vec<String> {
-    findings(items, kind).into_iter().map(|f| f.message).collect()
+    findings(items, kind).into_iter().map(|f| f.message.english().to_owned()).collect()
 }
 
 fn track(from: f64, to: f64, width: f64) -> String {
@@ -38,7 +38,7 @@ const SMD: &str = r#"smd circle (at 0 0) (size 1 1) (layers "F.Cu")"#;
 fn a_narrow_track_is_found_with_its_numbers() {
     let found = findings(&(pad(0.0, SMD) + &track(0.0, 3.0, 0.15) + &pad(3.0, SMD)), Kind::TrackWidth);
     let [f] = &found[..] else { panic!("{found:?}") };
-    assert_eq!(f.message, "Track width (board setup constraints min width 0.2000 mm; actual 0.1500 mm)");
+    assert_eq!(f.message.english().to_owned(), "Track width (board setup constraints min width 0.2000 mm; actual 0.1500 mm)");
     assert_eq!((f.at.x, f.layer.as_deref()), (1_500_000, Some("F.Cu")));
     assert_eq!((f.wanted, f.actual, f.severity), (Some(200_000), Some(150_000), Severity::Error));
     assert_eq!(f.items[0].name, "Track [A] on F.Cu, length 3.0000 mm");

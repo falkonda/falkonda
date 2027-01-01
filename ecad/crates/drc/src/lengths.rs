@@ -1,6 +1,7 @@
 // Made from KiCad's source and changed, 2026. Copyright The KiCad Developers, GPL-3.0-or-later; see NOTICES.txt.
 //! How long connections are, how much they differ in it, and how many vias they have.
 
+use ecad_say::{Said, say};
 use crate::describe::place;
 use crate::{Kind, chains};
 use crate::numbers::Unit;
@@ -197,7 +198,7 @@ pub(crate) fn length<'a>(report: &mut Report<'_, 'a>, limit: &Limit<'a>, measure
     let unit = if limit.options.is_time { Unit::Ps } else { Unit::Mm };
     let [to_have, is] = unit.pair(f64::from(wanted), measured);
     let detail = format!("({} {name} length {to_have}; actual {is})", limit.title());
-    add(report, Kind::LengthOutOfRange, limit, &detail, wanted, measured.round() as i64, items);
+    add(report, Kind::LengthOutOfRange, limit, detail, wanted, measured.round() as i64, items);
 }
 
 /// Adds a finding at the first of its items.
@@ -205,7 +206,7 @@ fn add<'a>(
     report: &mut Report<'_, 'a>,
     kind: Kind,
     limit: &Limit<'a>,
-    detail: &str,
+    detail: impl Into<Said>,
     wanted: Nm,
     actual: i64,
     items: &[Item<'a>],
@@ -252,7 +253,7 @@ fn skews<'a>(report: &mut Report<'_, 'a>, limit: &Limit<'a>, all: &[&Connection<
             limit.title(),
             longest.name,
         );
-        add(report, Kind::SkewOutOfRange, limit, &detail, wanted, skew, &c.items);
+        add(report, Kind::SkewOutOfRange, limit, detail, wanted, skew, &c.items);
     }
 }
 
@@ -261,15 +262,14 @@ fn via_count<'a>(report: &mut Report<'_, 'a>, limit: &Limit<'a>, c: &Connection<
     let is_beyond = |limit: Option<Nm>, order| limit.filter(|&l| (count as i64).cmp(&i64::from(l)) == order);
     let too_many = is_beyond(limit.range.max, std::cmp::Ordering::Greater);
     let too_few = is_beyond(limit.range.min, std::cmp::Ordering::Less);
-    let (word, name, wanted) = match (too_many, too_few) {
-        (Some(max), _) => ("many", "max", max),
-        (_, Some(min)) => ("few", "min", min),
-        _ => return,
-    };
+    let Some(wanted) = too_many.or(too_few) else { return };
     let Some(&first) = c.items.first() else { return };
     let layer = first.main_layer(report.site.board);
     let message =
-        format!("Too {word} vias on a connection ({} {name} count {wanted}; actual {count})", limit.title());
+        match too_many {
+            Some(_) => say!("Too many vias on a connection ({} max count {wanted}; actual {count})", limit.title()),
+            None => say!("Too few vias on a connection ({} min count {wanted}; actual {count})", limit.title()),
+        };
     if let Some(found) = report.add(Kind::TooManyVias, Some(limit), "", place(first), layer, &c.items) {
         found.message = message;
     }

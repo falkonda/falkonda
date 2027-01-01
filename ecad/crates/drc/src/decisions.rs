@@ -1,6 +1,7 @@
 //! What people decided about findings: that some are fine, and which kinds matter how much. The
 //! project file next to a board keeps it.
 
+use ecad_say::{say, word};
 use crate::exclusion::Exclusion;
 use crate::near::Near;
 use crate::numbers::pair;
@@ -59,7 +60,7 @@ impl Decisions {
     /// Saves them in the project file next to the board, and makes one if there is none.
     pub fn save(&self, board: &Board) -> io::Result<()> {
         if board.path.as_os_str().is_empty() {
-            return Err(io::Error::new(io::ErrorKind::NotFound, "the board was never saved"));
+            return Err(io::Error::new(io::ErrorKind::NotFound, word!("the board was never saved")));
         }
         ecad_project::change_file(&board.path, |json| self.write(json))
     }
@@ -149,7 +150,7 @@ impl Decisions {
                 f.excluded = Some(e.comment.clone());
             } else if let Some((then, now)) = same.first().and_then(|e| e.actual).zip(f.actual) {
                 let [then, _] = pair(then, now);
-                f.details.push(format!("Someone decided that {then} is fine here. It is worse now"));
+                f.details.push(say!("Someone decided that {then} is fine here. It is worse now"));
             }
         }
     }

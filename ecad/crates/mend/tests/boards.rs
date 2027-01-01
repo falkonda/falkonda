@@ -60,7 +60,7 @@ fn broken_boards_are_whole_again() {
             println!("    {:?}: {}", d.finding.kind, d.words);
         }
         for (f, why) in left {
-            println!("    LEFT {:?} {why:?} {} {:?}", f.kind, f.message, f.at);
+            println!("    LEFT {:?} {why:?} {} {:?}", f.kind, f.message.english().to_owned(), f.at);
         }
     }
 }

@@ -8,6 +8,7 @@ use crate::measure;
 use crate::pages::{Owner, Pages, What};
 use crate::drops;
 use crate::printed;
+use ecad_say::{Said, say, word};
 use ecad_arrange::{FIELD, names};
 use ecad_board::{DimensionKind, EditError, Footprint, Keepout, Layer, NetId, Text, Units, Zone};
 use ecad_draft::Slot;
@@ -85,20 +86,20 @@ pub enum Control {
 }
 
 const SHAPES: [(Shape, &str, &str); 5] = [
-    (Shape::Input, "input", "input"),
-    (Shape::Output, "output", "output"),
-    (Shape::Bidirectional, "both ways", "bidirectional"),
-    (Shape::TriState, "three states", "tri_state"),
-    (Shape::Passive, "passive", "passive"),
+    (Shape::Input, word!("input"), "input"),
+    (Shape::Output, word!("output"), "output"),
+    (Shape::Bidirectional, word!("both ways"), "bidirectional"),
+    (Shape::TriState, word!("three states"), "tri_state"),
+    (Shape::Passive, word!("passive"), "passive"),
 ];
 
 /// What a keep-out area can forbid: how people call it, and the file.
 pub(crate) const FORBIDS: [(&str, &str); 5] = [
-    ("No tracks", "tracks"),
-    ("No vias", "vias"),
-    ("No copper areas", "copperpour"),
-    ("No pads", "pads"),
-    ("No parts", "footprints"),
+    (word!("No tracks"), "tracks"),
+    (word!("No vias"), "vias"),
+    (word!("No copper areas"), "copperpour"),
+    (word!("No pads"), "pads"),
+    (word!("No parts"), "footprints"),
 ];
 
 /// Units of a size, with their number in the file.
@@ -121,38 +122,39 @@ pub(crate) fn shape_name(s: Shape) -> &'static str {
 }
 
 impl Setting {
-    pub(crate) fn name(&self) -> &str {
+    /// What a change of it is called, also for undo.
+    pub(crate) fn says(&self) -> Said {
         match self {
-            Setting::Reference => "name",
-            Setting::Value => "value",
-            Setting::Field(name) => name,
-            Setting::Words => "text",
-            Setting::SheetName => "name of the sheet",
-            Setting::Page => "page number",
-            Setting::X | Setting::Y => "position",
-            Setting::Angle | Setting::TurnX | Setting::TurnY => "rotation",
-            Setting::Rise => "height",
-            Setting::Width => "width",
-            Setting::Size => "size",
-            Setting::Diameter => "diameter",
-            Setting::Hole => "hole",
-            Setting::Net => "net",
-            Setting::Priority => "priority",
-            Setting::Clearance => "clearance",
-            Setting::Thinnest => "thinnest part",
-            Setting::Layer => "layer",
-            Setting::Shape => "shape",
-            Setting::Fitted | Setting::InPartsList | Setting::OnBoard => "use",
-            Setting::Place => "place",
-            Setting::Teardrop => "teardrops",
-            Setting::SquareEnds => "ends of the track",
-            Setting::Printed => "printed name",
-            Setting::AreaName => "name of the area",
-            Setting::OnLayer(_) => "layers",
-            Setting::Forbids(_) => "keep-out",
-            Setting::Units => "units",
-            Setting::Digits => "digits",
-            Setting::Before | Setting::After => "text",
+            Setting::Reference => say!("Change the name"),
+            Setting::Value => say!("Change the value"),
+            Setting::Field(name) => say!("Change the field {name}"),
+            Setting::Words => say!("Change the text"),
+            Setting::SheetName => say!("Change the name of the sheet"),
+            Setting::Page => say!("Change the page number"),
+            Setting::X | Setting::Y => say!("Change the position"),
+            Setting::Angle | Setting::TurnX | Setting::TurnY => say!("Change the rotation"),
+            Setting::Rise => say!("Change the height"),
+            Setting::Width => say!("Change the width"),
+            Setting::Size => say!("Change the size"),
+            Setting::Diameter => say!("Change the diameter"),
+            Setting::Hole => say!("Change the hole"),
+            Setting::Net => say!("Change the net"),
+            Setting::Priority => say!("Change the priority"),
+            Setting::Clearance => say!("Change the clearance"),
+            Setting::Thinnest => say!("Change the thinnest part"),
+            Setting::Layer => say!("Change the layer"),
+            Setting::Shape => say!("Change the shape"),
+            Setting::Fitted | Setting::InPartsList | Setting::OnBoard => say!("Change what it is used for"),
+            Setting::Place => say!("Change the place"),
+            Setting::Teardrop => say!("Change the teardrops"),
+            Setting::SquareEnds => say!("Change the ends of the track"),
+            Setting::Printed => say!("Change the printed name"),
+            Setting::AreaName => say!("Change the name of the area"),
+            Setting::OnLayer(_) => say!("Change the layers"),
+            Setting::Forbids(_) => say!("Change the keep-out"),
+            Setting::Units => say!("Change the units"),
+            Setting::Digits => say!("Change the digits"),
+            Setting::Before | Setting::After => say!("Change the text"),
         }
     }
 
@@ -167,7 +169,7 @@ impl Setting {
 type Rows = Vec<(String, Setting)>;
 
 const TITLE: &str = "";
-pub(crate) const NO_NET: &str = "no net";
+pub(crate) const NO_NET: &str = word!("no net");
 
 fn rows<const N: usize>(all: [(&str, Setting); N]) -> Rows {
     all.into_iter().map(|(name, s)| (name.to_owned(), s)).collect()
@@ -191,45 +193,45 @@ impl Document {
         match t {
             Target::Net(_) => Vec::new(),
             Target::Part(f) if self.slot(f).is_some() => {
-                rows([("Width", Width), (cuts::PLATED, Net), ("X", X), ("Y", Y), ("Rotation", Angle)])
+                rows([(word!("Width"), Width), (cuts::PLATED, Net), ("X", X), ("Y", Y), (word!("Rotation"), Angle)])
             }
             Target::Part(f) if self.model3d(f).is_some() => rows([
-                ("Over the board", Rise),
-                ("Rotation X", TurnX),
-                ("Rotation Y", TurnY),
+                (word!("Over the board"), Rise),
+                (word!("Rotation X"), TurnX),
+                (word!("Rotation Y"), TurnY),
                 ("X", X),
                 ("Y", Y),
-                ("Rotation", Angle),
+                (word!("Rotation"), Angle),
             ]),
             Target::Part(_) => rows([
                 (TITLE, Reference),
-                ("Value", Value),
-                ("Footprint", Field("Footprint".to_owned())),
+                (word!("Value"), Value),
+                (word!("Footprint"), Field("Footprint".to_owned())),
                 ("X", X),
                 ("Y", Y),
-                ("Rotation", Angle),
-                ("Place", Place),
+                (word!("Rotation"), Angle),
+                (word!("Place"), Place),
                 (printed::ROW, Printed),
-                ("Fitted", Fitted),
+                (word!("Fitted"), Fitted),
             ]),
             Target::Item(i) => match self.item(i).source {
                 Source::Track(_) => {
-                    let mut all = rows([(TITLE, Layer), ("Width", Width)]);
+                    let mut all = rows([(TITLE, Layer), (word!("Width"), Width)]);
                     let ends = self.has_square_ends(self.node(t));
                     all.extend(ends.map(|_| (cuts::ENDS.to_owned(), SquareEnds)));
                     all
                 }
                 source @ Source::Via(_) => {
-                    let mut all = rows([("Diameter", Diameter), ("Hole", Hole), ("X", X), ("Y", Y)]);
+                    let mut all = rows([(word!("Diameter"), Diameter), (word!("Hole"), Hole), ("X", X), ("Y", Y)]);
                     all.extend(self.has_drops(source).then(|| (drops::ROW.to_owned(), Teardrop)));
                     all
                 }
                 source @ Source::Pad { .. } if self.has_drops(source) => rows([(drops::ROW, Teardrop)]),
-                Source::Shape(_) => rows([(TITLE, Layer), ("Line width", Width)]),
+                Source::Shape(_) => rows([(TITLE, Layer), (word!("Line width"), Width)]),
                 Source::Text(_) | Source::TextBox(_) => {
-                    rows([(TITLE, Words), ("Layer", Layer), ("Size", Size)])
+                    rows([(TITLE, Words), (word!("Layer"), Layer), (word!("Size"), Size)])
                 }
-                Source::Barcode(_) => rows([(TITLE, Words), ("Layer", Layer)]),
+                Source::Barcode(_) => rows([(TITLE, Words), (word!("Layer"), Layer)]),
                 Source::Zone(i) => {
                     let z = &self.board.zones[i as usize];
                     let mut all = match z.keepout {
@@ -239,10 +241,10 @@ impl Document {
                             all
                         }
                         None => rows([
-                            ("Net", Net),
-                            ("Priority", Priority),
-                            ("Clearance", Clearance),
-                            ("Thinnest part", Thinnest),
+                            (word!("Net"), Net),
+                            (word!("Priority"), Priority),
+                            (word!("Clearance"), Clearance),
+                            (word!("Thinnest part"), Thinnest),
                         ]),
                     };
                     all.extend(self.area_layers(z).map(|l| (self.layer_tick(l), OnLayer(l))));
@@ -250,16 +252,16 @@ impl Document {
                 }
                 Source::Dimension(i) => match self.board.dimensions[i as usize].kind {
                     DimensionKind::Leader { .. } => {
-                        rows([(TITLE, Words), ("Layer", Layer), ("Letters", Size)])
+                        rows([(TITLE, Words), (word!("Layer"), Layer), (word!("Letters"), Size)])
                     }
-                    DimensionKind::Center => rows([("Layer", Layer)]),
+                    DimensionKind::Center => rows([(word!("Layer"), Layer)]),
                     _ => rows([
-                        ("Layer", Layer),
-                        ("Letters", Size),
-                        ("Units", Units),
-                        ("Digits", Digits),
-                        ("Before it", Before),
-                        ("After it", After),
+                        (word!("Layer"), Layer),
+                        (word!("Letters"), Size),
+                        (word!("Units"), Units),
+                        (word!("Digits"), Digits),
+                        (word!("Before it"), Before),
+                        (word!("After it"), After),
                     ]),
                 },
                 _ => Vec::new(),
@@ -285,28 +287,28 @@ impl Document {
             Meant::Whole(Owner::Symbol(i)) => {
                 let s = &page.symbols[i as usize];
                 if page.lib(s).is_some_and(|l| l.power != Power::No) {
-                    return rows([(TITLE, Value), ("Value", Value)]);
+                    return rows([(TITLE, Value), (word!("Value"), Value)]);
                 }
                 let mut all = rows([
                     (TITLE, Reference),
-                    ("Value", Value),
+                    (word!("Value"), Value),
                     ("X", X),
                     ("Y", Y),
-                    ("Place", Place),
+                    (word!("Place"), Place),
                     (printed::ROW, Printed),
-                    ("Fitted", Fitted),
-                    ("In the parts list", InPartsList),
-                    ("On the board", OnBoard),
+                    (word!("Fitted"), Fitted),
+                    (word!("In the parts list"), InPartsList),
+                    (word!("On the board"), OnBoard),
                 ]);
                 let has_row = |name: &str| ["Reference", "Value", FIELD, names::FIELD].contains(&name);
                 let own = s.fields.iter().filter(|f| !has_row(&f.name));
                 all.extend(own.map(|f| (f.name.clone(), Field(f.name.clone()))));
                 all
             }
-            Meant::Whole(Owner::Sheet(_)) => rows([(TITLE, SheetName), ("Page", Page)]),
+            Meant::Whole(Owner::Sheet(_)) => rows([(TITLE, SheetName), (word!("Page"), Page)]),
             Meant::Whole(Owner::Label(i)) => match page.labels[i as usize].kind {
                 LabelKind::Local => rows([(TITLE, Words)]),
-                _ => rows([(TITLE, Words), ("Shape", Shape)]),
+                _ => rows([(TITLE, Words), (word!("Shape"), Shape)]),
             },
             Meant::Whole(Owner::Directive(i)) => {
                 let all = &page.directives[i as usize].fields;
@@ -319,8 +321,8 @@ impl Document {
                 (Owner::Sheet(_), "Sheetfile" | "Sheet file") => Vec::new(),
                 _ => vec![(TITLE.to_owned(), Field(name))],
             },
-            Meant::SheetPin(..) => rows([(TITLE, Words), ("Shape", Shape)]),
-            Meant::Note(_) => rows([(TITLE, Words), ("Size", Size)]),
+            Meant::SheetPin(..) => rows([(TITLE, Words), (word!("Shape"), Shape)]),
+            Meant::Note(_) => rows([(TITLE, Words), (word!("Size"), Size)]),
             Meant::Other => Vec::new(),
         }
     }
@@ -618,7 +620,7 @@ impl Document {
         s: &Setting,
         new: &New,
         label: &str,
-    ) -> Option<Result<(), String>> {
+    ) -> Option<Result<(), Said>> {
         let variant = self.variant().to_owned();
         if variant.is_empty() {
             return None;
@@ -653,8 +655,7 @@ impl Document {
                     }
                     let reference = &pages.part(i).reference;
                     if reference.ends_with('?') {
-                        let why = "Parts need a number first. Shift N numbers all of them";
-                        return Some(Err(why.to_owned()));
+                        return Some(Err(say!("Parts need a number first. Shift N numbers all of them")));
                     }
                     todo.push((reference.clone(), to(symbol.field(name).map(unescape))));
                 }
@@ -678,7 +679,7 @@ impl Document {
                 })
             }
         };
-        Some(done.map_err(|e| format!("This did not work: {e}")))
+        Some(done.map_err(|e| say!("This did not work: {e}")))
     }
 
     /// Changes a setting of all these things in one step. Says in words why it cannot.
@@ -688,28 +689,29 @@ impl Document {
         s: &Setting,
         text: &str,
         unit: Unit,
-    ) -> Result<(), String> {
+    ) -> Result<(), Said> {
         let new = New::read(self, s, text, unit)?;
         if let Setting::OnLayer(l) = *s
             && !new.on
             && targets.iter().any(|t| self.is_only_on(*t, l))
         {
-            return Err("It has to be on one layer at least. Del deletes it".to_owned());
+            return Err(say!("It has to be on one layer at least. Del deletes it"));
         }
         if s.shifts() && targets.iter().any(|t| self.is_locked(*t)) {
-            return Err("This is locked. Press L to unlock it".to_owned());
+            return Err(say!("This is locked. Press L to unlock it"));
         }
-        let label = format!("Change the {}", s.name());
-        if let Some(done) = self.set_in_variant(targets, s, &new, &label) {
+        let label = s.says();
+        let label = label.english();
+        if let Some(done) = self.set_in_variant(targets, s, &new, label) {
             return done;
         }
         let field = Setting::Field(FIELD.to_owned());
         let s = if *s == Setting::Place { &field } else { s };
         let done = match self.is_schematic() {
-            true => self.set_on_page(targets, s, &new, &label),
-            false => self.set_on_board(targets, s, &new, &label),
+            true => self.set_on_page(targets, s, &new, label),
+            false => self.set_on_board(targets, s, &new, label),
         };
-        done.map_err(|e| format!("This did not work: {e}"))
+        done.map_err(|e| say!("This did not work: {e}"))
     }
 
     fn is_only_on(&self, t: Target, l: Layer) -> bool {
@@ -1070,7 +1072,7 @@ struct New {
 }
 
 impl New {
-    fn read(doc: &Document, s: &Setting, text: &str, unit: Unit) -> Result<New, String> {
+    fn read(doc: &Document, s: &Setting, text: &str, unit: Unit) -> Result<New, Said> {
         let mut new = New::default();
         let least = match s {
             Setting::X | Setting::Y | Setting::Rise => Nm::MIN,
@@ -1080,25 +1082,25 @@ impl New {
         };
         let length = |text: &str| match measure::length(text, unit) {
             Some(v) if v >= least => Ok(v),
-            Some(_) => Err("This has to be larger than zero".to_owned()),
-            None => Err(format!("“{}” is not a length", text.trim())),
+            Some(_) => Err(say!("This has to be larger than zero")),
+            None => Err(say!("“{}” is not a length", text.trim())),
         };
         match s {
             Setting::Reference | Setting::SheetName => {
                 new.text = text.trim().to_owned();
                 if new.text.is_empty() {
-                    return Err("This needs a name".to_owned());
+                    return Err(say!("This needs a name"));
                 }
             }
             // The place of the spaces in these is meant.
             Setting::Before | Setting::After => new.text = text.to_owned(),
             Setting::Units => {
                 let known = UNITS.iter().find(|u| u.1 == text.trim());
-                new.text = known.ok_or("There is no such unit")?.2.to_owned();
+                new.text = known.ok_or(say!("There is no such unit"))?.2.to_owned();
             }
             Setting::Digits => {
                 let number: Option<u32> = text.trim().parse().ok().filter(|n| *n < 6);
-                new.text = number.ok_or("This is a number from 0 to 5")?.to_string();
+                new.text = number.ok_or(say!("This is a number from 0 to 5"))?.to_string();
             }
             Setting::Value | Setting::Field(_) | Setting::Place | Setting::Printed | Setting::AreaName => {
                 new.text = text.trim().to_owned()
@@ -1106,7 +1108,7 @@ impl New {
             Setting::Words => {
                 new.text = text.trim_end().to_owned();
                 if new.text.trim().is_empty() {
-                    return Err("This needs some text. Press Del to delete it".to_owned());
+                    return Err(say!("This needs some text. Press Del to delete it"));
                 }
             }
             Setting::X | Setting::Y | Setting::Rise | Setting::Width | Setting::Clearance | Setting::Thinnest => {
@@ -1123,7 +1125,7 @@ impl New {
                         _ => (v.drill, new.length),
                     };
                     if hole >= all {
-                        return Err("The hole has to be smaller than the via".to_owned());
+                        return Err(say!("The hole has to be smaller than the via"));
                     }
                 }
             }
@@ -1133,33 +1135,33 @@ impl New {
                 new.size = pt(x, parts.next().unwrap_or(Ok(x))?);
             }
             Setting::Angle | Setting::TurnX | Setting::TurnY => {
-                let wrong = || format!("“{}” is not an angle", text.trim());
+                let wrong = || say!("“{}” is not an angle", text.trim());
                 new.angle = measure::angle(text).ok_or_else(wrong)?;
             }
             Setting::Page => {
                 let number: Option<u32> = text.trim().parse().ok().filter(|n| *n > 1);
-                new.text = number.ok_or("The number of the page is 2 or more, as the top sheet is page 1")?.to_string();
+                new.text = number.ok_or(say!("The number of the page is 2 or more, as the top sheet is page 1"))?.to_string();
             }
             Setting::Priority => {
                 let number: Option<u32> = text.trim().parse().ok();
-                new.text = number.ok_or("The priority is a whole number")?.to_string();
+                new.text = number.ok_or(say!("The priority is a whole number"))?.to_string();
             }
             Setting::Layer => {
                 let row = doc.layers.iter().find(|r| r.title() == text);
                 let row = row.or_else(|| doc.layers.iter().find(|r| r.name == text));
                 match row.map(|r| r.surface) {
                     Some(Surface::Layer(l)) => new.layer = Some(l),
-                    _ => return Err(format!("There is no layer {text}")),
+                    _ => return Err(say!("There is no layer {text}")),
                 }
             }
             Setting::Net if text == NO_NET => {}
             Setting::Net => {
-                let net = doc.net_named(text).ok_or_else(|| format!("There is no net {text}"))?;
+                let net = doc.net_named(text).ok_or_else(|| say!("There is no net {text}"))?;
                 new.text = doc.board.nets[net.0 as usize].clone();
             }
             Setting::Shape => {
                 let known = SHAPES.iter().find(|n| n.1 == text);
-                new.text = known.ok_or("There is no such shape")?.2.to_owned();
+                new.text = known.ok_or(say!("There is no such shape"))?.2.to_owned();
             }
             Setting::Fitted
             | Setting::InPartsList

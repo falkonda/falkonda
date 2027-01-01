@@ -10,7 +10,7 @@ pub fn run(top: &str) -> Outcome {
     let all = slips(&design, &Nets::new(&design));
     for s in &all {
         let page = s.sheet.map(|i| design.pages[design.sheets[i].page].0.display().to_string());
-        println!("{}\n  {}\n  {}", s.message, s.kind.remedy(), page.unwrap_or_default());
+        println!("{}\n  {}\n  {}", s.message.english(), s.kind.remedy(), page.unwrap_or_default());
     }
     println!("{} found", all.len());
     Ok(if all.is_empty() { ExitCode::SUCCESS } else { ExitCode::FAILURE })

@@ -208,7 +208,7 @@ fn decide(board: &Board, found: &[Finding<Kind>], choices: &[(&str, Vec<&str>)],
                     _ => decisions.include(f),
                 }
                 let what = if *choice == "--accept" { "Accepted" } else { "Back in the list" };
-                done.push(format!("{what}: {} at {}, {}", f.message, mm(f.at.x), mm(f.at.y)));
+                done.push(format!("{what}: {} at {}, {}", f.message.english(), mm(f.at.x), mm(f.at.y)));
             }
         }
     }
@@ -242,14 +242,14 @@ fn print(f: &Finding<Kind>) {
     let layer = f.layer.as_ref().map_or(String::new(), |l| format!(" on {l}"));
     let (x, y) = (mm(f.at.x), mm(f.at.y));
     let (kind, code) = (f.kind.key(), ecad_drc::code(f));
-    println!("{} at {x}, {y}{layer}: {} [{kind} {code}]", f.severity.name(), f.message);
+    println!("{} at {x}, {y}{layer}: {} [{kind} {code}]", f.severity.name(), f.message.english());
     if let Some(why) = &f.excluded {
         println!("    accepted{}{why}", if why.is_empty() { "" } else { ": " });
     }
     for i in f.items.iter().take(MOST_ITEMS) {
         println!("    {} at {}, {}", i.name, mm(i.at.x), mm(i.at.y));
     }
-    f.details.iter().for_each(|d| println!("    {d}"));
+    f.details.iter().for_each(|d| println!("    {}", d.english()));
     if f.items.len() > MOST_ITEMS {
         println!("    and {} more", f.items.len() - MOST_ITEMS);
     }
@@ -263,7 +263,7 @@ fn to_json(f: &Finding<Kind>) -> Value {
         "kind": f.kind.key(),
         "code": ecad_drc::code(f),
         "severity": f.severity.name(),
-        "message": f.message,
+        "message": f.message.english(),
         "layer": f.layer,
         "at": at(f.at),
         "items": items.collect::<Vec<_>>(),
@@ -271,7 +271,7 @@ fn to_json(f: &Finding<Kind>) -> Value {
         "wanted": f.wanted.map(mm),
         "actual": f.actual.map(mm),
         "path": path,
-        "details": f.details,
+        "details": f.details.iter().map(|d| d.english()).collect::<Vec<_>>(),
         "excluded": f.excluded,
     })
 }

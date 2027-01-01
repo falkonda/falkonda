@@ -1,6 +1,7 @@
 //! Whether holes can be made in the stack of the board: laser holes through one soft layer, on top
 //! of each other only if they are filled, and no hole too deep for its width.
 
+use ecad_say::{Said, say};
 use crate::Kind;
 use crate::report::Report;
 use crate::site::Site;
@@ -20,18 +21,18 @@ pub(crate) fn microvias(site: &Site) -> Vec<Finding<Kind>> {
         let Some(span) = span(&stack, via) else { continue };
         let between = || stack.levels[span.0 + 1..span.1].iter().filter(|l| l.layer.is_none());
         let [top, bottom] = [via.top, via.bottom].map(Layer::name);
-        let mut tell = |kind, message: String| {
+        let mut tell = |kind, message: Said| {
             if let Some(f) = report.add(kind, None, "", via.position, Some(first_layer(via)), &[Item::Via(via)]) {
                 f.message = message;
             }
         };
         if between().any(|l| l.is_core) {
-            let message = format!("The stackup gives the dielectric between {top} and {bottom} as core");
+            let message = say!("The stackup gives the dielectric between {top} and {bottom} as core");
             tell(Kind::MicroviaCrossesCore, message);
         }
         let count = between().count();
         if count > 1 {
-            let message = format!("The stackup gives {count} dielectrics between {top} and {bottom}");
+            let message = say!("The stackup gives {count} dielectrics between {top} and {bottom}");
             tell(Kind::MicroviaSpansDielectrics, message);
         }
     }
@@ -108,7 +109,7 @@ fn column<'a>(site: &Site<'a>, report: &mut Report<'_, 'a>, column: &[&'a Via]) 
             &[item],
         )
     {
-        f.message = format!("Stack is {count} hops deep, limit is {most}");
+        f.message = say!("Stack is {count} hops deep, limit is {most}");
     }
     for via in column.iter().filter(|v| !is_filled(site, v)) {
         let layer = Some(first_layer(via));
@@ -219,7 +220,7 @@ pub(crate) fn aspect_ratios(site: &Site) -> Vec<Finding<Kind>> {
             return;
         }
         if let Some(f) = report.add(Kind::HoleAspectRatio, Some(&limit), "", at, Some(layer), &[item]) {
-            f.message = format!("Aspect ratio {ratio:.2} exceeds the {most:.2} limit");
+            f.message = say!("Aspect ratio {ratio:.2} exceeds the {most:.2} limit");
         }
     })
 }

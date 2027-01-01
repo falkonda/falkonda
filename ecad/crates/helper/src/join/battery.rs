@@ -1,6 +1,7 @@
 //! What a person can do wrong with the plug of a battery, though each wire on the page is right: plug
 //! it in somewhere else, or with plus and minus swapped.
 
+use ecad_say::{Said, say};
 use super::slips::Slip;
 use crate::view::{View, letters};
 use ecad_finding::{Finding, Involved, Severity};
@@ -65,7 +66,7 @@ fn involved(design: &Design, part: usize) -> Involved {
     }
 }
 
-fn finding(design: &Design, kind: Slip, message: String, parts: &[usize]) -> Finding<Slip> {
+fn finding(design: &Design, kind: Slip, message: Said, parts: &[usize]) -> Finding<Slip> {
     let items: Vec<Involved> = parts.iter().map(|&p| involved(design, p)).collect();
     let mut f = Finding::new(kind, Severity::Warning, message, items[0].at);
     f.sheet = items[0].sheet;
@@ -124,12 +125,12 @@ pub(super) fn batteries(design: &Design, nets: &Nets, view: &View) -> Vec<Findin
         let others: Vec<&Plug> = all.iter().filter(same).collect();
         if let Some(first) = others.first() {
             let names: Vec<&str> = others.iter().map(|p| &*design.parts[p.part].reference).collect();
-            let text = format!("The battery of {own} also fits into {}, which has the same plug", names.join(", "));
+            let text = say!("The battery of {own} also fits into {}, which has the same plug", names.join(", "));
             out.push(finding(design, Slip::SamePlug, text, &[battery.part, first.part]));
         }
         let hit = reached(design, nets, view, battery);
         if !hit.is_empty() {
-            let text = format!("A battery with plus and minus swapped at {own} reaches {} with nothing in between", hit.join(", "));
+            let text = say!("A battery with plus and minus swapped at {own} reaches {} with nothing in between", hit.join(", "));
             out.push(finding(design, Slip::Reversed, text, &[battery.part]));
         }
     }

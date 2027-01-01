@@ -1,6 +1,7 @@
 // Made from KiCad's source and changed, 2026. Copyright The KiCad Developers, GPL-3.0-or-later; see NOTICES.txt.
 //! What touches and must not, and what should touch and does not.
 
+use ecad_say::say;
 use crate::facts::{Fact, Isle, Pin, What};
 use crate::report::Report;
 use crate::{Involved, Kind};
@@ -37,7 +38,7 @@ fn several_names(r: &mut Report) {
         else {
             continue;
         };
-        let message = format!(
+        let message = say!(
             "Both {} and {} are attached to the same items; {} will be used in the netlist",
             first.name, second.name, first.name
         );
@@ -55,12 +56,12 @@ fn wire_ends(r: &mut Report) {
     for isle in facts.reported() {
         for f in facts.facts_of(isle) {
             let (from, to, message) = match f.what {
-                What::Line(l) if !l.is_bus => (l.from, l.to, "Unconnected wire endpoint"),
-                What::BusEntry(e) => (e.from, e.to, "Unconnected wire to bus entry"),
+                What::Line(l) if !l.is_bus => (l.from, l.to, say!("Unconnected wire endpoint")),
+                What::BusEntry(e) => (e.from, e.to, say!("Unconnected wire to bus entry")),
                 _ => continue,
             };
             if f.open & 1 != 0 {
-                r.say(kind, message, isle.sheet, from, vec![r.item(isle.sheet, f)]);
+                r.say(kind, message.clone(), isle.sheet, from, vec![r.item(isle.sheet, f)]);
             }
             if f.open & 2 != 0 && !(f.open & 1 != 0 && from == to) {
                 r.say(kind, message, isle.sheet, to, vec![r.item(isle.sheet, f)]);
@@ -115,7 +116,7 @@ fn buses(r: &mut Report) {
             && let (Some(a), Some(b)) = (item(first), item(second))
         {
             let items = vec![r.item(isle.sheet, a), r.item(isle.sheet, b)];
-            let message = "Bus vector and bus group are graphically connected";
+            let message = say!("Bus vector and bus group are graphically connected");
             r.say(Kind::BusToBusConflict, message, isle.sheet, a.at, items);
             continue;
         }
@@ -189,7 +190,7 @@ fn bus_entries(r: &mut Report) {
             }
             let (entry, bus) =
                 (&facts.sheets[isle.sheet].items[entry], &facts.sheets[isle.sheet].items[bus]);
-            let message = format!(
+            let message = say!(
                 "Net {} is graphically connected to bus {} but is not a member of that bus",
                 unescape(&net.name),
                 whole.map_or(String::new(), |w| unescape(&w.name))
@@ -231,7 +232,7 @@ fn forbidden_contacts(r: &mut Report) {
             let pins = pins.into_iter().take(3);
             let items: Vec<usize> = pins.chain(others).take(4).collect();
             let items = items.into_iter().map(|i| r.item(sheet, &on.items[i])).collect();
-            r.say(kind, "Pin with 'no connection' type is connected", sheet, Pt { x, y }, items);
+            r.say(kind, say!("Pin with 'no connection' type is connected"), sheet, Pt { x, y }, items);
         }
     }
 }
@@ -456,7 +457,7 @@ fn four_ways(r: &mut Report) {
             let at = Pt { x, y };
             r.say(
                 Kind::FourWayJunction,
-                format!("Four items connected at {}", place(at)),
+                say!("Four items connected at {}", place(at)),
                 sheet,
                 at,
                 items,
@@ -484,7 +485,7 @@ fn labels_on_wires(r: &mut Report) {
             lines.sort_unstable();
             let wires = lines.into_iter().take(3).map(|i| r.item(sheet, &on.items[i]));
             let items: Vec<Involved> = [r.item(sheet, f)].into_iter().chain(wires).collect();
-            let message = format!("Label connects more than one wire at {}", place(f.at));
+            let message = say!("Label connects more than one wire at {}", place(f.at));
             r.say(Kind::LabelMultipleWires, message, sheet, f.at, items);
         }
     }

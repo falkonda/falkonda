@@ -246,7 +246,7 @@ fn trouble(before: &Board, now: &Board) -> Vec<String> {
             Some(n) if *n > 0 => *n -= 1,
             _ => {
                 let names: Vec<&str> = f.items.iter().map(|i| &*i.name).collect();
-                wrong.push(format!("{} at {}: {}", f.message, point(f.at), names.join(", ")));
+                wrong.push(format!("{} at {}: {}", f.message.english(), point(f.at), names.join(", ")));
             }
         }
     }

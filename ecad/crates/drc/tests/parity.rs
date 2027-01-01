@@ -154,7 +154,7 @@ fn accepting_one_difference_does_not_hide_another() {
     decisions.save(&board).unwrap();
     assert_eq!(fine(&look(&part).1), [true, true]);
     // Another value is another finding.
-    assert!(found[1].message.starts_with("Value (22k)"));
+    assert!(found[1].message.english().starts_with("Value (22k)"));
     assert_eq!(fine(&look(&part.replace("22k", "33k")).1), [true, false]);
     let saved = std::fs::read_to_string(board.path.with_extension("kicad_pro")).unwrap();
     assert_eq!(saved.matches("footprint_symbol_mismatch|").count(), 2, "one for KiCad, one for the words: {saved}");
@@ -214,7 +214,7 @@ fn the_variant_of_the_board_counts() {
         assert!(board.choose_variant(variant));
         let all = check_against(board, Some(&[varied.clone()]), true).findings;
         let all = all.into_iter().filter(|f| PARITY.contains(&f.kind));
-        all.map(|f| f.message).collect::<Vec<_>>()
+        all.map(|f| f.message.english().to_owned()).collect::<Vec<_>>()
     };
     assert!(look("").is_empty());
     assert_eq!(look("Small"), ["Value (10k) doesn't match symbol value (0)"]);

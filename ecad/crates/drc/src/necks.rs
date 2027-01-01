@@ -75,7 +75,7 @@ pub(crate) fn necks(site: &Site) -> Vec<Finding<Kind>> {
         let [to_have, is] = pair(neck.wanted, actual);
         let (source, on) = (limit.title(), site.rules.layer_name(sheet.layer));
         let detail = format!("({source} minimum connection width {to_have}; actual {is}) ({on})");
-        if let Some(f) = report.add(Kind::ConnectionWidth, Some(&limit), &detail, at, layer, &items) {
+        if let Some(f) = report.add(Kind::ConnectionWidth, Some(&limit), detail, at, layer, &items) {
             (f.wanted, f.actual) = (Some(neck.wanted), Some(actual));
         }
     })

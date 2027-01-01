@@ -230,7 +230,7 @@ fn creepage(b: &Board, rules: &str, name: &str) -> (Vec<String>, Vec<String>) {
     let kinds = [Kind::Creepage, Kind::Clearance, Kind::CopperEdgeClearance];
     let is_old = |f: &&&Finding<Kind>| f.items.iter().all(|i| i.uuid.starts_with('p'));
     let (old, new): (Vec<_>, Vec<_>) = checked.findings.iter().filter(|f| kinds.contains(&f.kind)).partition(|f| is_old(&f));
-    let text = |found: Vec<&Finding<Kind>>| found.iter().map(|f| f.message.clone() + &format!("{:?}", f.items)).collect();
+    let text = |found: Vec<&Finding<Kind>>| found.iter().map(|f| f.message.english().to_owned() + &format!("{:?}", f.items)).collect();
     (text(old), text(new))
 }
 

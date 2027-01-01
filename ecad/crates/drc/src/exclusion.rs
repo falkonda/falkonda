@@ -51,7 +51,7 @@ impl Mark {
             items.drain(..items.len().saturating_sub(1));
         }
         let layer = || f.layer.clone().unwrap_or_else(|| Layer::F_CU.name());
-        let says = is_nowhere.then(|| f.message.clone());
+        let says = is_nowhere.then(|| f.message.english().to_owned());
         let at = if is_nowhere { Pt::default() } else { f.at };
         Mark { kind: f.kind, at, items, layer: has_layer(f.kind).then(layer), in_frame, says }
     }
@@ -237,7 +237,7 @@ fn words(f: &Finding<Kind>) -> Option<String> {
     // Those have a size, and are the same as long as it does not get worse.
     let has_size = f.actual.is_some() || f.message.contains("actual ");
     let is_plain = f.message == f.kind.title() && f.details.is_empty();
-    let all = || std::iter::once(&f.message).chain(&f.details).map(String::as_str).collect::<Vec<_>>();
+    let all = || std::iter::once(&f.message).chain(&f.details).map(|w| w.english()).collect::<Vec<_>>();
     (!has_size && !is_plain).then(|| all().join("\n"))
 }
 
@@ -476,7 +476,7 @@ mod tests {
     #[test]
     fn missing_parts_are_told_apart() {
         let missing = |name: &str| {
-            let mut f = Finding::new(Kind::MissingFootprint, Severity::Warning, name, Pt::default());
+            let mut f = Finding::new(Kind::MissingFootprint, Severity::Warning, name.to_owned(), Pt::default());
             f.items.clear();
             f
         };

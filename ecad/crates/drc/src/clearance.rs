@@ -1,6 +1,7 @@
 // Made from KiCad's source and changed, 2026. Copyright The KiCad Developers, GPL-3.0-or-later; see NOTICES.txt.
 //! Copper that is too close to other copper or to a hole, or that touches it.
 
+use ecad_say::{Said, say};
 use crate::Kind;
 use crate::numbers::pair;
 use crate::report::{Broken, Report};
@@ -207,7 +208,7 @@ impl<'s, 'a> Check<'_, 's, 'a> {
         }
         let [none, _] = pair(0, hit.distance);
         let detail = format!("({} clearance {none}; actual < 0)", limit.title());
-        self.report.add(Kind::HoleClearance, Some(&limit), &detail, hit.at, Some(self.layer()), &items);
+        self.report.add(Kind::HoleClearance, Some(&limit), detail, hit.at, Some(self.layer()), &items);
     }
 
     /// A pad and another one, or a text.
@@ -371,11 +372,11 @@ impl<'s, 'a> Check<'_, 's, 'a> {
 
     fn short(&mut self, limit: Option<&Limit>, nets: [Option<NetId>; 2], at: Pt, items: &[Item<'a>]) {
         let name = |n: Option<NetId>| match n.unwrap_or_default() {
-            NetId::NONE => "<no net>",
-            n => self.site().net_name(n),
+            NetId::NONE => say!("<no net>"),
+            n => Said::name(self.site().net_name(n).to_owned()),
         };
-        let detail = format!("(nets {} and {})", name(nets[0]), name(nets[1]));
-        self.report.add(Kind::ShortingItems, limit, &detail, at, Some(self.layer()), items);
+        let detail = say!("(nets {} and {})", name(nets[0]), name(nets[1]));
+        self.report.add(Kind::ShortingItems, limit, detail, at, Some(self.layer()), items);
     }
 
     fn too_close(&mut self, kind: Kind, limit: &Limit, hit: Hit, items: &[Item<'a>]) {

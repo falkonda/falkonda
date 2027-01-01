@@ -1,6 +1,7 @@
 // Made from KiCad's source and changed, 2026. Copyright The KiCad Developers, GPL-3.0-or-later; see NOTICES.txt.
 //! Whether footprints are still the same as in their library.
 
+use ecad_say::{Said, say};
 use crate::Kind;
 use crate::alike::{Side, differences};
 use crate::describe;
@@ -49,12 +50,12 @@ pub(crate) fn footprints(site: &Site) -> Vec<Finding<Kind>> {
                 let own = Side { board, doc: &board.doc, version: board.version, footprint: f };
                 let Original { doc, version, footprint } = &**original;
                 let other = Side { board, doc, version: *version, footprint };
-                let details = differences(&own, &other, &|i| describe::name(board, site.rules, i));
+                let details = differences(&own, &other, &|i| describe::name(board, site.rules, i).into());
                 if details.is_empty() {
                     return;
                 }
                 let (library, name) = f.lib_id.split_once(':').unwrap_or_default();
-                let message = format!("Footprint '{name}' does not match copy in library '{library}'");
+                let message = say!("Footprint '{name}' does not match copy in library '{library}'");
                 (Kind::LibFootprintMismatch, message, details)
             }
         };
@@ -65,7 +66,7 @@ pub(crate) fn footprints(site: &Site) -> Vec<Finding<Kind>> {
 }
 
 /// Reads a footprint from its library, or tells why there is none.
-fn original(libraries: &Libraries, id: &str) -> Result<Arc<Original>, String> {
+fn original(libraries: &Libraries, id: &str) -> Result<Arc<Original>, Said> {
     /// Libraries that are part of the program do not change while it runs.
     static BUILT_IN: Mutex<Option<HashMap<String, Arc<Original>>>> = Mutex::new(None);
     let known = || BUILT_IN.lock().unwrap_or_else(PoisonError::into_inner);
@@ -77,16 +78,16 @@ fn original(libraries: &Libraries, id: &str) -> Result<Arc<Original>, String> {
     }
     let doc = libraries.footprint(id).map_err(|e| match e {
         LibraryError::UnknownLibrary(_) | LibraryError::NoLibrary(_) => {
-            format!("The current configuration does not include the footprint library '{library}'")
+            say!("The current configuration does not include the footprint library '{library}'")
         }
         LibraryError::Disabled(_) => {
-            format!("The footprint library '{library}' is not enabled in the current configuration")
+            say!("The footprint library '{library}' is not enabled in the current configuration")
         }
-        LibraryError::NotFound { .. } => format!("Footprint '{name}' not found in library '{library}'"),
+        LibraryError::NotFound { .. } => say!("Footprint '{name}' not found in library '{library}'"),
         LibraryError::File(path, _) if !path.exists() => {
-            format!("The footprint library '{library}' was not found at '{}'", folder_of(&path).display())
+            say!("The footprint library '{library}' was not found at '{}'", folder_of(&path).display())
         }
-        e => format!("Footprint '{name}' of library '{library}' cannot be read: {e}"),
+        e => say!("Footprint '{name}' of library '{library}' cannot be read: {e}"),
     })?;
     let doc = doc.doc;
     let version = doc.find(doc.root(), "version").and_then(|n| doc.arg(n, 0));

@@ -65,7 +65,7 @@ fn keep(b: &Board, name: &str) {
 /// What the design rule check says, without tracks that end nowhere, as nothing is on these boards.
 fn wrong(b: &Board) -> Vec<(Rule, String)> {
     let found = ecad_drc::check(b.clone(), true).findings;
-    found.into_iter().filter(|f| f.severity == Severity::Error).map(|f| (f.kind, f.message)).collect()
+    found.into_iter().filter(|f| f.severity == Severity::Error).map(|f| (f.kind, f.message.english().to_owned())).collect()
 }
 
 fn laid(b: &mut Board, name: &str) -> Vec<String> {

@@ -16,7 +16,7 @@ impl Person {
             std::thread::sleep(Duration::from_millis(1));
             self.wait(0.01);
         }
-        self.app.checks.found().unwrap().iter().map(|f| f.message.clone()).collect()
+        self.app.checks.found().unwrap().iter().map(|f| f.message.english().to_owned()).collect()
     }
 }
 
@@ -39,8 +39,8 @@ fn mistakes_come_and_go_with_changes() {
     for i in 0..count {
         p.app.show_finding(i);
         let f = &p.app.checks.found().unwrap()[i];
-        assert_eq!(p.doc().pages.as_ref().unwrap().sheet, f.sheet.unwrap(), "{}", f.message);
-        assert!(!p.doc().selection.is_empty(), "{}", f.message);
+        assert_eq!(p.doc().pages.as_ref().unwrap().sheet, f.sheet.unwrap(), "{}", f.message.english().to_owned());
+        assert!(!p.doc().selection.is_empty(), "{}", f.message.english().to_owned());
     }
     p.presses(Key::F(7));
     assert!(!p.app.checks.open);

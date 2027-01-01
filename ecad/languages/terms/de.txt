@@ -728,3 +728,321 @@ Settings
 
 Language
 ~ Sprache
+
+# More parts and schematics
+
+Inductor
+~ Spule
++ Drossel, Induktivität
+
+Ferrite bead
+~ Ferritperle
++ Ferrit
+
+Crystal
+~ Quarz
++ Schwingquarz
+
+Regulator
+~ Spannungsregler
+
+Switching converter
+~ Schaltregler
++ Schaltwandler
+
+Fuse
+~ Sicherung
+
+Connector
+~ Steckverbinder
++ Stecker, Buchse
+
+Battery
+~ Batterie
++ Akku
+
+Relay
+~ Relais
+
+Jumper
+~ Jumper
++ Lötbrücke, Überbrückung
+
+Net tie
+~ Netzverbinder
+
+Mounting hole
+~ Befestigungsbohrung
+
+Fiducial
+~ Passermarke
++ Fiducial
+
+Shield
+~ Abschirmung
++ Schirm
+
+Power symbol
+~ Versorgungssymbol
++ Spannungssymbol
+
+Junction
+~ Verbindungspunkt
++ Knotenpunkt
+
+Datasheet
+~ Datenblatt
+
+Order number
+~ Bestellnummer
+
+Unit @part
+~ Einheit
++ Teil
+
+Field
+~ Feld
+
+Application circuit
+~ Anwendungsschaltung
++ Applikationsschaltung
+
+Bypass capacitor
+~ Abblockkondensator
++ Entkoppelkondensator, Entkopplungskondensator, Stützkondensator
+
+Input
+~ Eingang
+
+Output
+~ Ausgang
+
+Bidirectional
+~ Bidirektional
+
+Three-state
+~ Tri-State
+
+Passive
+~ Passiv
+
+Power input
+~ Versorgungseingang
++ Stromversorgung
+
+Power output
+~ Versorgungsausgang
++ Stromausgang
+
+Open collector
+~ Offener Kollektor
+
+Open emitter
+~ Offener Emitter
+
+Short circuit
+~ Kurzschluss
+
+# More of the board
+
+Board house
+~ Leiterplattenhersteller
++ Fertiger
+
+Assembly @board
+~ Bestückung
+
+Assembly drawing
+~ Bestückungsplan
++ Montagezeichnung
+
+Fabrication drawing
+~ Fertigungszeichnung
+
+Courtyard
+~ Abstandsfläche
++ Courtyard
+
+Unrouted connection
+~ Offene Verbindung
++ Luftlinie, ungeroutet
+
+Active layer
+~ Aktive Lage
+
+Fitted
+~ Bestückt
+
+Not fitted
+~ Nicht bestückt
++ DNP
+
+Panel
+~ Nutzen
+
+V-groove
+~ Ritzung
++ V-Nut, V-Ritzen
+
+Tab @panel
+~ Steg
+
+Panel strip
+~ Nutzenrand
+
+Stiffener
+~ Versteifung
++ Stiffener
+
+Flexible part
+~ Flexbereich
++ flexibler Bereich
+
+Bend radius
+~ Biegeradius
+
+Hatched copper
+~ Schraffiertes Kupfer
++ schraffiert
+
+Slot @board
+~ Schlitz
++ Langloch
+
+Layout
+~ Layout
+
+# Signals, noise and tests
+
+EMC
+~ EMV
++ elektromagnetische Verträglichkeit
+
+Conducted emissions
+~ Leitungsgebundene Störaussendung
+
+Radio noise
+~ Funkstörungen
++ Störaussendung
+
+Limit
+~ Grenzwert
+
+ESD and surge
+~ ESD und Überspannung
++ elektrostatische Entladung
+
+Ringing
+~ Überschwingen
++ Ringing, Nachschwingen
+
+Overtone
+~ Oberwelle
++ Oberschwingung
+
+Eye diagram
+~ Augendiagramm
+
+Skew
+~ Laufzeitunterschied
++ Laufzeitdifferenz, Skew, Versatz
+
+Accordion
+~ Akkordeon
++ Mäander
+
+Trombone
+~ Posaune
++ Mäander
+
+Sawtooth
+~ Sägezahn
++ Mäander
+
+Loss tangent
+~ Verlustfaktor
++ Verlusttangens
+
+Glass weave
+~ Glasgewebe
++ Fasergewebe
+
+Matching @impedance
+~ Anpassung
++ Impedanzanpassung
+
+Network analyzer
+~ Netzwerkanalysator
++ VNA
+
+Ripple
+~ Restwelligkeit
++ Ripple
+
+Test needle
+~ Prüfnadel
+
+Bring-up
+~ Inbetriebnahme
+
+Failure analysis
+~ Ausfallanalyse
+
+Lifetime
+~ Lebensdauer
+
+Static spark
+~ Elektrostatische Entladung
+
+# More of the window
+
+Version history
+~ Versionsverlauf
+
+Read-only
+~ Schreibgeschützt
++ nur lesen
+
+Comments
+~ Kommentare
+
+Design review
+~ Design-Review
++ Entwurfsprüfung
+
+Leader
+~ Hinweislinie
+
+Distribute horizontally
+~ Horizontal verteilen
+
+Distribute vertically
+~ Vertikal verteilen
+
+Mirror horizontally
+~ Horizontal spiegeln
+
+Mirror vertically
+~ Vertikal spiegeln
+
+Symbol fields table
+~ Tabelle der Symbolfelder
++ Symbolfelder-Tabelle
+
+Pin planner
+~ Pin-Planer
+
+Script console
+~ Skriptkonsole
+
+Zoom in
+~ Vergrößern
+
+Zoom out
+~ Verkleinern
+
+Clipboard
+~ Zwischenablage
+
+Tidy up
+~ Aufräumen

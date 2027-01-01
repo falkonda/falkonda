@@ -102,7 +102,7 @@ fn clicks_do_the_same_as_a_held_button() {
     assert!(p.doc().board.tracks.is_empty());
     p.points(50.0, 20.0);
     p.waits_for_the_router();
-    assert!(p.app.stroke_note().starts_with("7 tracks if you end it here"), "{}", p.app.stroke_note());
+    assert!(p.app.stroke_note().starts_with("7 tracks if you end it here"), "{:?}", p.app.stroke_note());
     p.clicks(40.0, 32.0);
     p.clicks(50.0, 20.0);
     p.waits_for_the_router();

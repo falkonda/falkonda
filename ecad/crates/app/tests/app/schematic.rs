@@ -129,7 +129,7 @@ fn a_net_stays_selected_on_every_sheet() {
     let [net @ Target::Net(n)] = p.doc().selection[..] else { panic!("a net is selected") };
     let here = p.doc().net_items(n).len();
     let facts = p.doc().facts(net, Default::default());
-    let pins: Vec<&str> = facts.links.iter().map(|l| l.label.as_str()).collect();
+    let pins: Vec<&str> = facts.links.iter().map(|l| l.label.english()).collect();
     assert_eq!(pins, ["R2  2", "R3  1"]);
     p.presses(Key::PageDown);
     assert_eq!((p.sheet(), p.doc().selection.as_slice()), ("Power", &[net][..]));
@@ -174,8 +174,8 @@ fn a_part_shows_its_fields_and_nets() {
     let part = doc.pages.as_ref().unwrap().owner(1);
     assert_eq!(part, ecad_app::pages::Owner::Symbol(0));
     let facts = doc.facts(Target::Part(1), Default::default());
-    assert_eq!(facts.fields, [("MPN".to_owned(), "RC0402".to_owned())]);
-    let pins: Vec<_> = facts.links.iter().map(|l| (l.label.as_str(), l.note.as_str())).collect();
+    assert_eq!(facts.fields, [("MPN".to_owned().into(), "RC0402".to_owned().into())]);
+    let pins: Vec<_> = facts.links.iter().map(|l| (l.label.english(), l.note.english())).collect();
     assert_eq!(pins, [("1", "not connected"), ("2", "IN")]);
 }
 

@@ -1,7 +1,7 @@
 //! The tool that lays tracks along a line drawn by hand. The line says what to connect and where to
 //! go along. Everything else is found by the router, beside the window.
 
-use ecad_say::{Say, say};
+use ecad_say::{Said, Say, Word, say, word};
 use crate::app::{App, DOUBLE_CLICK, STEADY};
 use crate::beside::{self, News};
 use crate::camera::Point;
@@ -22,7 +22,7 @@ use ecad_shape::Places;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
-const LABEL: &str = "Sketch route";
+const LABEL: &str = word!("Sketch route");
 /// How long the largest buses may take.
 const PATIENCE: Duration = Duration::from_secs(30);
 /// How long a frame waits, so that a few tracks are there at once.
@@ -208,35 +208,29 @@ fn work(board: &Board, asked: &Receiver<Ask>, tell: &mut dyn FnMut(Heard, usize)
 }
 
 /// Why a line connects nothing, and what to do.
-fn why_not(why: NoTie) -> &'static str {
+fn why_not(why: NoTie) -> Said {
     match why {
-        NoTie::Nowhere => "Start the line on a chip or a pad",
-        NoTie::NoEnd => "End the line on another part, or start it on one pad",
-        NoTie::SamePart => "End the line on another part",
-        NoTie::NoNet => "This pad is connected to nothing in the schematic",
-        NoTie::NotShared => "Nothing connects these two in the schematic",
+        NoTie::Nowhere => say!("Start the line on a chip or a pad"),
+        NoTie::NoEnd => say!("End the line on another part, or start it on one pad"),
+        NoTie::SamePart => say!("End the line on another part"),
+        NoTie::NoNet => say!("This pad is connected to nothing in the schematic"),
+        NoTie::NotShared => say!("Nothing connects these two in the schematic"),
     }
-}
-
-fn tracks(n: usize) -> String {
-    if n == 1 { "1 track".to_owned() } else { format!("{n} tracks") }
 }
 
 impl Last {
     /// What came of it, in one line.
-    fn headline(&self) -> String {
+    fn headline(&self) -> Said {
         let (laid, all) = (self.laid, self.laid + self.left.len());
-        let mut words = match (laid, self.left.is_empty()) {
-            (0, _) => return "No track has a way along this line".to_owned(),
-            (_, true) => format!("{} laid along your line", tracks(laid)),
-            (_, false) => format!("{laid} of {all} tracks laid along your line"),
+        let words = match (laid, self.left.is_empty()) {
+            (0, _) => return say!("No track has a way along this line"),
+            (_, true) => say!("{laid} track laid along your line|{laid} tracks laid along your line"),
+            (_, false) => say!("{laid} of {all} tracks laid along your line"),
         };
         match self.changed_layer {
-            0 => {}
-            1 => words += ", 1 with a way of its own through other layers",
-            n => words += &format!(", {n} with ways of their own through other layers"),
+            0 => words,
+            n => words.then(say!("{n} with a way of its own through other layers|{n} with ways of their own through other layers"), ", "),
         }
-        words
     }
 }
 
@@ -424,7 +418,7 @@ impl App {
         let layer = self.stroke_layer();
         let Some(d) = self.drawn_mut() else { return };
         if d.lays.is_some() {
-            return self.tell("Still laying the last tracks".to_owned(), false);
+            return self.tell(say!("Still laying the last tracks"), false);
         }
         (d.pressed, d.held, d.at) = (p, true, Some(end.at));
         d.has_drawn = false;
@@ -528,7 +522,7 @@ impl App {
                 Ok(News::Done(..)) | Err(RecvTimeoutError::Timeout) => break,
                 Err(RecvTimeoutError::Disconnected) => {
                     self.drop_tool();
-                    self.tell("The router stopped unexpectedly".to_owned(), true);
+                    self.tell(say!("The router stopped unexpectedly"), true);
                 }
             }
             self.pass(0.0);
@@ -541,13 +535,13 @@ impl App {
         d.shown = None;
         let done = match done {
             Ok(done) => done,
-            Err(why) => return self.tell(why_not(why).to_owned(), false),
+            Err(why) => return self.tell(why_not(why), false),
         };
         let Done { changes, shown, laid, changed_layer, left, thinner } = *done;
         // First, so that changing the board does not have to copy it.
         d.lane = None;
         if laid > 0 {
-            let label = if laid == 1 { "Lay a track" } else { "Lay several tracks" };
+            let label = if laid == 1 { word!("Lay a track") } else { word!("Lay several tracks") };
             self.change(label, |e| {
                 changes.apply(e)?;
                 Ok(Some(Vec::new()))
@@ -657,28 +651,30 @@ impl App {
     }
 
     /// What the foot says about the tool.
-    pub fn stroke_note(&self) -> String {
-        let Some(d) = self.drawn() else { return String::new() };
+    pub fn stroke_note(&self) -> Said {
+        let Some(d) = self.drawn() else { return Said::default() };
         if d.lays.is_some() {
-            return "Laying the tracks along your line…".to_owned();
+            return say!("Laying the tracks along your line…");
         }
         if d.line.is_none() {
-            return "Tracks along a line   Hold the button and draw from one part to another   Esc puts the tool away"
-                .to_owned();
+            return say!("Tracks along a line   Hold the button and draw from one part to another   Esc puts the tool away");
         }
         let meant = match &d.shown {
-            Some(Ok(shown)) => format!("{} if you end it here", tracks(shown.nets.len())),
-            Some(Err(why)) => why_not(*why).to_owned(),
-            None => "Lead it to another part".to_owned(),
+            Some(Ok(shown)) => say!("{} track if you end it here|{} tracks if you end it here", shown.nets.len()),
+            Some(Err(why)) => why_not(*why),
+            None => say!("Lead it to another part"),
         };
-        let ends = if d.held { "letting go lays them" } else { "click for a corner" };
-        format!("{meant}   V goes on on the other side, {ends}")
+        let ends = match d.held {
+            true => say!("V goes on on the other side, letting go lays them"),
+            false => say!("V goes on on the other side, click for a corner"),
+        };
+        meant.then(ends, "   ")
     }
 
     /// What the line connects, what came of it, and what can be chosen.
     pub(crate) fn stroke_panel(&mut self, area: Area) {
         let mut rest = area;
-        if self.ui.closable(rest.cut_top(theme::HEAD_ROW), LABEL, "", "no line") {
+        if self.ui.closable(rest.cut_top(theme::HEAD_ROW), Word(LABEL), "", "no line") {
             self.drop_tool();
             return;
         }
@@ -690,9 +686,9 @@ impl App {
         let title = |line: &Line| {
             let name = |end: &End| match (end.things.first(), end.part) {
                 (Some(&place), _) if end.things.len() == 1 => name_of(doc, place),
-                (Some(_), _) => format!("{} pads", end.things.len()),
-                (None, Some(p)) => doc.board.footprints[p as usize].reference().to_owned(),
-                (None, None) => "a free end".to_owned(),
+                (Some(_), _) => say!("{} pads", end.things.len()),
+                (None, Some(p)) => Said::name(doc.board.footprints[p as usize].reference().to_owned()),
+                (None, None) => say!("a free end"),
             };
             let [mut from, mut to] = [line.from.clone(), line.to.clone()];
             if line.is_for_all {
@@ -702,7 +698,7 @@ impl App {
             if from.things.is_empty() && to.part.is_some() {
                 to.things.clear();
             }
-            format!("{} to {}", name(&from), name(&to))
+            say!("{} to {}", name(&from), name(&to))
         };
         let quiet = theme::QUIET;
         let (head, mut says, nets) = match (&d.line, &d.lays, &d.last) {
@@ -710,22 +706,22 @@ impl App {
                 let to = d.asked.as_ref().map_or(line.to.clone(), |a| a.1.clone());
                 let is_same = to.things == line.from.things && to.part == line.from.part;
                 let head = match is_same || to.things.is_empty() && to.part.is_none() {
-                    true => "Lead it to another part".to_owned(),
+                    true => say!("Lead it to another part"),
                     false => title(&Line { to, ..line.clone() }),
                 };
                 match &d.shown {
                     Some(Ok(s)) => {
-                        let words = format!("{} along your line", tracks(s.nets.len()));
+                        let words = say!("{} track along your line|{} tracks along your line", s.nets.len());
                         (head, vec![(words, theme::TEXT)], Some((s, &[][..])))
                     }
                     Some(Err(why)) if !is_same => {
-                        (head, vec![(format!("{}.", why_not(*why)), quiet)], None)
+                        (head, vec![(why_not(*why).sentence(), quiet)], None)
                     }
                     _ => (head, Vec::new(), None),
                 }
             }
             (None, Some(line), _) => {
-                (title(line), vec![("Laying the tracks…".to_owned(), quiet)], None)
+                (title(line), vec![(say!("Laying the tracks…"), quiet)], None)
             }
             (None, None, Some(last)) => {
                 let color = if last.left.is_empty() { theme::TEXT } else { theme::WARNING };
@@ -733,31 +729,31 @@ impl App {
                 (title(&last.line), says, Some((&last.shown, &last.left[..])))
             }
             (None, None, None) => {
-                let how = "Hold the mouse button and draw from one part to another. Everything that \
-                           connects the two gets tracks along your line, side by side.";
-                let one = "To lay only one, zoom in and start on its pad.";
-                let says = vec![(how.to_owned(), quiet), (one.to_owned(), quiet)];
-                ("Draw a line".to_owned(), says, None)
+                let how = say!("Hold the mouse button and draw from one part to another. Everything that connects the two gets tracks along your line, side by side.");
+                let one = say!("To lay only one, zoom in and start on its pad.");
+                let says = vec![(how, quiet), (one, quiet)];
+                (say!("Draw a line"), says, None)
             }
         };
         let mut names = Vec::new();
         if let Some((shown, left)) = nets {
             let list = |nets: &[NetId]| {
-                let all = nets.iter().map(|&n| ecad_schematic::unescape(&doc.net_shown(n)));
-                let mut words = all.take(NAMES).collect::<Vec<_>>().join(", ");
-                if nets.len() > NAMES {
-                    words += &format!(" and {} more", nets.len() - NAMES);
+                let all = Said::join(nets.iter().take(NAMES).map(|&n| doc.net_said(n)), ", ");
+                match nets.len().saturating_sub(NAMES) {
+                    0 => all,
+                    more => say!("{all} and {more} more"),
                 }
-                words
             };
             if !left.is_empty() {
-                let words = "No room was left along the line for";
-                says.push((format!("{words} {}.", list(left)), quiet));
+                says.push((say!("No room was left along the line for {}.", list(left)), quiet));
             }
             if !shown.left_out.is_empty() {
-                let is_one = shown.left_out.len() == 1;
-                let what = if is_one { "belongs to a copper area" } else { "belong to copper areas" };
-                says.push((format!("{} {what}, so no track is laid.", list(&shown.left_out)), quiet));
+                let nets = list(&shown.left_out);
+                let words = match shown.left_out.len() {
+                    1 => say!("{nets} belongs to a copper area, so no track is laid."),
+                    _ => say!("{nets} belong to copper areas, so no track is laid."),
+                };
+                says.push((words, quiet));
             }
             names.push(list(&shown.nets));
         }
@@ -769,11 +765,11 @@ impl App {
         });
         let resting = d.last.as_ref().filter(|_| d.line.is_none() && d.lays.is_none());
         let (thinner, all) = resting.map_or((None, 0), |l| (l.thinner, l.laid + l.left.len()));
-        let layer = doc.layer_name(self.stroke_layer()).to_owned();
+        let layer = Said::known(doc.layer_name(self.stroke_layer()));
         let width = self.habits.ways.wish.width;
         let shown_width = match width.or(self.usual_width()) {
-            Some(w) => self.unit.length(f64::from(w)),
-            None => "by the rules".to_owned(),
+            Some(w) => Said::measure(self.unit.length(f64::from(w))),
+            None => say!("by the rules"),
         };
         let place = rest.cut_top(theme::TOOL_TITLE).inset(theme::PADDING, 0.0);
         self.ui.text(place, Side::Left, &head, text(theme::TITLE, theme::TEXT).semibold());
@@ -788,8 +784,8 @@ impl App {
             rest.cut_top(6.0);
             let width = self.unit.length(f64::from(t.width));
             let words = match t.laid == all {
-                true => format!("Lay all {all}, {width} wide"),
-                false => format!("Lay {} of {all}, {width} wide", t.laid),
+                true => say!("Lay all {all}, {width} wide"),
+                false => say!("Lay {} of {all}, {width} wide", t.laid),
             };
             if self.ui.side_button("thinner", row, &words) {
                 self.habits.ways.wish.width = Some(t.width);
@@ -798,19 +794,19 @@ impl App {
         }
         rest.cut_top(4.0);
         let row = rest.cut_top(theme::ROW).inset(theme::PADDING, 0.0);
-        self.ui.text(row, Side::Left, "Layer", text(theme::BODY, quiet));
+        self.ui.text(row, Side::Left, say!("Layer"), text(theme::BODY, quiet));
         self.ui.text(row, Side::Right, &layer, text(theme::BODY, theme::TEXT));
 
         let mut row = rest.cut_top(theme::BUTTON).inset(theme::PADDING, 1.0);
         let more = row.cut_right(24.0);
         let style = text(theme::BODY, theme::TEXT);
-        let used = self.ui.text(row, Side::Left, "Width", text(theme::BODY, quiet));
+        let used = self.ui.text(row, Side::Left, say!("Width"), text(theme::BODY, quiet));
         let w = self.ui.width(&shown_width, style) + 8.0;
         let value = row.cut_right(w);
         let less = row.cut_right(24.0);
         self.ui.text(value, Side::Center, &shown_width, style);
         row.cut_left(used + 10.0);
-        let is_auto = width.is_some() && self.ui.button("line auto", row.cut_left(40.0), "Auto", false);
+        let is_auto = width.is_some() && self.ui.button("line auto", row.cut_left(40.0), say!("Auto"), false);
         if self.ui.button("line less", less, "−", false) {
             self.widen_stroke(false);
         } else if self.ui.button("line more", more, "+", false) {
@@ -821,7 +817,7 @@ impl App {
         }
 
         if let Some(is_all) = scope {
-            let labels = ["Only from this pad", "All between them"];
+            let labels = [word!("Only from this pad"), word!("All between them")];
             if let Some(i) = self.two(&mut rest, say!("What it connects"), labels, is_all) {
                 if let Some(last) = self.drawn_mut().and_then(|d| d.last.as_mut()) {
                     last.line.is_for_all = i == 1;
@@ -830,7 +826,7 @@ impl App {
             }
         }
         let mode = self.habits.ways.mode;
-        let modes = [(Mode::Shove, "Push"), (Mode::WalkAround, "Go around")];
+        let modes = [(Mode::Shove, word!("Push")), (Mode::WalkAround, word!("Go around"))];
         let is_around = mode == Mode::WalkAround;
         if let Some(i) = self.two(&mut rest, say!("What is in the way"), modes.map(|m| m.1), is_around) {
             self.habits.ways.mode = modes[i].0;
@@ -839,7 +835,7 @@ impl App {
         if self.choose_corners(&mut rest, width.or(self.usual_width()).unwrap_or(0)) {
             self.lay_again();
         }
-        let labels = ["Take other layers", "Leave it open"];
+        let labels = [word!("Take other layers"), word!("Leave it open")];
         let stays = !self.habits.along.may_change_layer;
         if let Some(i) = self.two(&mut rest, say!("A track without a way on this layer"), labels, stays) {
             self.habits.along.may_change_layer = i == 0;
@@ -849,7 +845,7 @@ impl App {
 
     /// Two buttons side by side below a caption. Gives the one that was pressed, if it is not
     /// chosen already.
-    pub(crate) fn two(&mut self, rest: &mut Area, words: impl Say, labels: [impl Say; 2], second: bool) -> Option<usize> {
+    pub(crate) fn two(&mut self, rest: &mut Area, words: impl Say, labels: [&str; 2], second: bool) -> Option<usize> {
         let row = rest.cut_top(26.0).inset(theme::PADDING, 0.0);
         let row = Area { y: row.y + 3.0, ..row };
         self.ui.text(row, Side::Left, words, text(theme::SMALL, theme::QUIET));
@@ -859,7 +855,7 @@ impl App {
         for (i, label) in labels.into_iter().enumerate() {
             let place = row.cut_left(w).inset(2.0, 0.0);
             let on = second == (i == 1);
-            if self.ui.button(label.english(), place, &label, on) && !on {
+            if self.ui.button(label, place, Word(label), on) && !on {
                 out = Some(i);
             }
         }
@@ -868,13 +864,13 @@ impl App {
 }
 
 /// `U1.3` for a pad, or what it is.
-fn name_of(doc: &Document, place: Place) -> String {
+fn name_of(doc: &Document, place: Place) -> Said {
     match place {
         Place::Pad(f, i) => {
             let part = &doc.board.footprints[f as usize];
-            format!("{}.{}", part.reference(), part.pads[i as usize].number)
+            Said::name(format!("{}.{}", part.reference(), part.pads[i as usize].number))
         }
-        Place::Via(_) => "a via".to_owned(),
-        _ => "a track".to_owned(),
+        Place::Via(_) => say!("a via"),
+        _ => say!("a track"),
     }
 }

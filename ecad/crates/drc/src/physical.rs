@@ -2,6 +2,7 @@
 //! Rules about physical distance. They count for all that takes up room, whether it conducts or
 //! not, even for things of the same net, and also within one piece of copper.
 
+use ecad_say::say;
 use crate::Kind;
 use crate::numbers::pair;
 use crate::report::{Broken, Report};
@@ -318,7 +319,7 @@ fn within<'a>(report: &mut Report<'_, 'a>, item: Item<'a>) {
             let [to_have, is] = pair(limit.min(), hit.distance);
             if let Some(f) = report.add(Kind::Clearance, Some(&limit), "", hit.at, Some(layer), &[item]) {
                 let source = limit.title();
-                f.message = format!("Internal clearance violation ({source} clearance {to_have}; actual {is})");
+                f.message = say!("Internal clearance violation ({source} clearance {to_have}; actual {is})");
                 (f.wanted, f.actual) = (Some(limit.min()), Some(hit.distance));
             }
         }

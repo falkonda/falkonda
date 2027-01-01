@@ -5,6 +5,7 @@ use crate::{Error, Team, part};
 use ecad_board::Board;
 use ecad_library::{Libraries, Scope};
 use ecad_merge::told;
+use ecad_say::{Said, say};
 use ecad_schematic::{Design, LibSymbol, Page, read_lib_symbol};
 
 use ecad_sexpr::{Doc, NodeId};
@@ -36,9 +37,9 @@ pub struct Newer {
     pub who: String,
     pub when: u64,
     /// What the design would get.
-    pub what: Vec<String>,
+    pub what: Vec<Said>,
     /// What to look after once it is taken in, such as pins at another place.
-    pub care: Vec<String>,
+    pub care: Vec<Said>,
     pub approved: Option<Mark>,
     /// The version in the library.
     pub version: Option<String>,
@@ -122,7 +123,7 @@ impl<'t> Shelf<'t> {
             news,
             who: self.now.who.clone(),
             when: self.now.when,
-            what: docs.map_or(Vec::new(), |(old, new)| told(&old, &new)),
+            what: docs.map_or(Vec::new(), |(old, new)| told(&old, &new).into_iter().map(Said::from).collect()),
             care: Vec::new(),
             approved: now.as_deref().and_then(|v| self.team.known.approval(&self.part, v)).cloned(),
             version: now,
@@ -174,7 +175,7 @@ pub fn of_board(teams: &[Team], libraries: &Libraries, board: &Board) -> Vec<New
                 let mut gone: Vec<&str> = footprint.pads.iter().map(|p| p.number.as_str()).filter(|n| own(n)).collect();
                 gone.sort_by(|a, b| ecad_schematic::natural_order(a, b));
                 gone.dedup();
-                new.care = gone.into_iter().map(|n| format!("pad {n} is not there any more")).collect();
+                new.care = gone.into_iter().map(|n| say!("pad {n} is not there any more")).collect();
             }
             new
         });
@@ -205,7 +206,7 @@ pub fn of_design(teams: &[Team], libraries: &Libraries, design: &Design) -> Vec<
             }
             if new.news == News::Changed {
                 let now = new.version.clone().and_then(|v| shelf.doc(&v).cloned());
-                new.what = now.zip(alone(page, own)).map_or(Vec::new(), |(now, own)| told(&own, &now));
+                new.what = now.zip(alone(page, own)).map_or(Vec::new(), |(now, own)| told(&own, &now).into_iter().map(Said::from).collect());
             }
             new
         });
@@ -225,17 +226,17 @@ fn alone(page: &Page, symbol: &LibSymbol) -> Option<Doc> {
 }
 
 /// Pins that a wire would no longer reach.
-fn loose(old: &LibSymbol, new: &LibSymbol) -> Vec<String> {
+fn loose(old: &LibSymbol, new: &LibSymbol) -> Vec<Said> {
     let mut out = Vec::new();
     for pin in &old.pins {
         let is_it = |p: &&ecad_schematic::LibPin| p.number == pin.number && p.unit == pin.unit && p.body == pin.body;
         let same: Vec<_> = new.pins.iter().filter(is_it).collect();
         let words = if same.is_empty() {
-            format!("pin {} is not there any more", pin.number)
+            say!("pin {} is not there any more", pin.number)
         } else if same.iter().any(|p| p.at == pin.at) {
             continue;
         } else {
-            format!("pin {} is at another place, so its wire has to follow", pin.number)
+            say!("pin {} is at another place, so its wire has to follow", pin.number)
         };
         if !out.contains(&words) {
             out.push(words);

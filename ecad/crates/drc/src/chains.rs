@@ -2,6 +2,7 @@
 //! Net chains: signals that go on in another net behind a resistor or another small part. Their
 //! length, what branches off from them, and whether there is copper for the current to return.
 
+use ecad_say::say;
 use crate::Kind;
 use crate::describe::place;
 use crate::lengths::{Connection, Ruled, length};
@@ -68,7 +69,7 @@ pub(crate) fn tuning_profiles(site: &Site) -> Vec<Finding<Kind>> {
     for (chain, _) in profiles.iter().filter(|(_, p)| p.len() > 1) {
         let found = report.add(Kind::NetChainTuningProfiles, None, "", Pt::default(), None, &[]);
         if let Some(found) = found {
-            found.message = format!("Net chain {chain} nets have multiple tuning profiles assigned");
+            found.message = say!("Net chain {chain} nets have multiple tuning profiles assigned");
         }
     }
     report.found
@@ -166,18 +167,22 @@ impl<'a> Chain<'a> {
             |v: f64| min.is_some_and(|m| v < f64::from(m)) || max.is_some_and(|m| v > f64::from(m));
         let is_time = limit.options.is_time;
         let unit = if is_time { Unit::Ps } else { Unit::Mm };
-        let mut add = |v: f64, more: &str, at: Pt, layer: Option<Layer>, items: &[Item<'a>]| {
+        let mut add = |v: f64, on: Option<&str>, at: Pt, layer: Option<Layer>, items: &[Item<'a>]| {
             let found = report.add(Kind::NetChainStubLength, Some(limit), "", at, layer, items);
             if let Some(found) = found {
                 let v = unit.write(v);
-                found.message = format!("Stub length ({v}) out of range for net chain '{}'{more}.", self.name);
+                let chain = self.name;
+                found.message = match on {
+                    Some(net) => say!("Stub length ({v}) out of range for net chain '{chain}' on net '{net}'."),
+                    None => say!("Stub length ({v}) out of range for net chain '{chain}'."),
+                };
             }
         };
         if let Some(way) = &self.way {
             for stub in &way.stubs {
                 let measured = if is_time { stub.delay } else { stub.length };
                 if is_broken(measured) {
-                    add(measured, "", stub.at, Some(stub.layer), &stub.items);
+                    add(measured, None, stub.at, Some(stub.layer), &stub.items);
                 }
             }
             return;
@@ -187,8 +192,7 @@ impl<'a> Chain<'a> {
         for c in connections.iter().filter(|c| !is_end(c)) {
             let measured = if is_time { c.length.delay.total() } else { c.length.total() } as f64;
             if let Some(&first) = c.items.first().filter(|_| is_broken(measured)) {
-                let more = format!(" on net '{}'", c.name);
-                add(measured, &more, place(first), first.main_layer(board), &c.items);
+                add(measured, Some(c.name), place(first), first.main_layer(board), &c.items);
             }
         }
     }
@@ -224,9 +228,9 @@ impl<'a> Chain<'a> {
             let at = pt(at.x + size.x / 2, at.y + size.y / 2);
             if let Some(found) = report.add(Kind::NetChainReturnPath, Some(limit), "", at, on, &items) {
                 let name = self.name;
-                found.message = format!("Net chain '{name}' has no copper return path on reference layer '{layer}'.");
+                found.message = say!("Net chain '{name}' has no copper return path on reference layer '{layer}'.");
                 if !net.is_empty() {
-                    found.message += &format!(" (net '{net}')");
+                    found.message += say!(" (net '{net}')");
                 }
             }
         }

@@ -1,5 +1,6 @@
 //! What people ask for in rules and settings that can't be, and conditions of theirs that fail.
 
+use ecad_say::say;
 use crate::Kind;
 use crate::describe::place;
 use crate::report::Report;
@@ -25,8 +26,8 @@ pub(crate) fn on_missing_layers(site: &Site) -> Vec<Finding<Kind>> {
             _ => item.layers(site.board).iter().find(is_missing),
         };
         if let Some(layer) = layer {
-            let detail = format!("(layer {})", site.rules.layer_name(layer));
-            report.add(Kind::ItemOnDisabledLayer, None, &detail, place(item), None, &[item]);
+            let detail = say!("(layer {})", site.rules.layer_name(layer));
+            report.add(Kind::ItemOnDisabledLayer, None, detail, place(item), None, &[item]);
         }
     })
 }
@@ -44,7 +45,7 @@ pub(crate) fn assertions(site: &Site) -> Vec<Finding<Kind>> {
         for (rule, _, layer) in site.check.failed_assertions(item) {
             let limit = Limit::of(rules::Kind::Assertion, rule);
             let detail = format!("({})", limit.title());
-            report.add(Kind::AssertionFailure, Some(&limit), &detail, place(item), layer, &[item]);
+            report.add(Kind::AssertionFailure, Some(&limit), detail, place(item), layer, &[item]);
         }
     })
 }
@@ -57,8 +58,8 @@ pub(crate) fn net_classes(site: &Site) -> Vec<Finding<Kind>> {
     for (name, class) in &classes.classes {
         let Some(profile) = class.tuning_profile() else { continue };
         if !settings.tuning_profiles.iter().any(|p| p.name == profile) {
-            let detail = format!("(Net Class: {name}, Tuning Profile: {profile})");
-            report.add(Kind::MissingTuningProfile, None, &detail, Pt::default(), None, &[]);
+            let detail = say!("(Net Class: {name}, Tuning Profile: {profile})");
+            report.add(Kind::MissingTuningProfile, None, detail, Pt::default(), None, &[]);
         }
     }
     let assigned = classes.assignments.values().flatten().map(String::as_str);
@@ -68,7 +69,7 @@ pub(crate) fn net_classes(site: &Site) -> Vec<Finding<Kind>> {
     for name in bad {
         if let Some(f) = report.add(Kind::GenericWarning, None, "", Pt::default(), None, &[]) {
             f.message =
-                format!("Net class '{name}' cannot be used in rules; its clearance and width are not checked");
+                say!("Net class '{name}' cannot be used in rules; its clearance and width are not checked");
         }
     }
     report.found

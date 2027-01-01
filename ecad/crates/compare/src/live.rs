@@ -121,5 +121,5 @@ fn words(f: &Finding<Kind>) -> String {
     let mut items: Vec<String> = f.items.iter().map(|i| format!("{} at {} {}", i.name, i.at.x, i.at.y)).collect();
     items.sort();
     let at = if f.kind == Kind::HoleToHole { pt(0, 0) } else { f.at };
-    format!("{} at {} {} {:?}: {}", f.message, at.x, at.y, f.layer, items.join(", "))
+    format!("{} at {} {} {:?}: {}", f.message.english(), at.x, at.y, f.layer, items.join(", "))
 }

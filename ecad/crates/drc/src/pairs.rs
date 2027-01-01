@@ -151,7 +151,7 @@ fn gap<'a>(report: &mut Report<'_, 'a>, c: &Couple<'a>) -> bool {
     let [to_have, is] = Unit::Mm.pair(f64::from(wanted), c.gap as f64);
     let detail = format!("({} {name} gap {to_have}; actual {is})", rule_name(&limit));
     let at = n.mid.unwrap_or_else(|| halfway(n));
-    let found = report.add(Kind::DiffPairGapOutOfRange, Some(&limit), &detail, at, Some(n.layer), &items);
+    let found = report.add(Kind::DiffPairGapOutOfRange, Some(&limit), detail, at, Some(n.layer), &items);
     if let Some(f) = found {
         (f.wanted, f.actual) = (Some(wanted), Nm::try_from(c.gap).ok());
     }
@@ -172,7 +172,7 @@ fn uncoupled<'a>(report: &mut Report<'_, 'a>, limit: &Limit<'a>, alone: i64, [p,
     let items: Vec<Item> = ends.chain(p.iter().skip(1)).chain(n.iter().skip(1)).copied().collect();
     let layer = first.main_layer(report.site.board);
     let kind = Kind::DiffPairUncoupledLengthTooLong;
-    if let Some(f) = report.add(kind, Some(limit), &detail, place(first), layer, &items) {
+    if let Some(f) = report.add(kind, Some(limit), detail, place(first), layer, &items) {
         (f.wanted, f.actual) = (Some(max), Nm::try_from(alone).ok());
     }
 }

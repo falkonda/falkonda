@@ -100,7 +100,7 @@ fn ours(path: &Path) -> Option<Vec<Said>> {
             design.sheets[sheet].name.clone(),
             f.kind.key().to_owned(),
             f.severity.name().to_owned(),
-            f.message.trim().to_owned(),
+            f.message.english().trim().to_owned(),
             f.items.into_iter().take(2).map(item).collect(),
         )
     });

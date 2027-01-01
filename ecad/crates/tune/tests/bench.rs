@@ -135,7 +135,7 @@ fn what_is_left_of_a_track_can_need_more_room() {
         let found = ecad_drc::check(board.clone(), true).findings.into_iter();
         let found = found.filter(|f| f.kind == ecad_drc::Kind::Clearance);
         let found = found.filter(|f| f.items.iter().any(|i| i.name.contains("[N]")));
-        found.map(|f| f.message).collect()
+        found.map(|f| f.message.english().to_owned()).collect()
     };
     assert_eq!(close(&board), Vec::<String>::new());
 

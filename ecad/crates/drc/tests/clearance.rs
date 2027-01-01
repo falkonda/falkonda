@@ -13,7 +13,7 @@ fn findings(items: &str) -> Vec<Finding<Kind>> {
 }
 
 fn messages(items: &str) -> Vec<String> {
-    findings(items).into_iter().map(|f| f.message).collect()
+    findings(items).into_iter().map(|f| f.message.english().to_owned()).collect()
 }
 
 fn clearance(actual: &str) -> String {
@@ -47,7 +47,7 @@ fn tracks_keep_their_distance() {
     let first = track("A", [0.0, 0.0], [5.0, 0.0]);
     let beside = |net: &str, y: f64| first.clone() + &track(net, [0.0, y], [5.0, y]);
     let found = findings(&beside("B", 0.35));
-    assert_eq!(found.iter().map(|f| &f.message).collect::<Vec<_>>(), [&clearance("0.1500")]);
+    assert_eq!(found.iter().map(|f| f.message.english()).collect::<Vec<_>>(), [clearance("0.1500")]);
     assert_eq!((found[0].wanted, found[0].actual), (Some(200_000), Some(150_000)));
     assert!(messages(&beside("B", 0.4)).is_empty());
     assert!(messages(&beside("A", 0.35)).is_empty());
@@ -63,7 +63,7 @@ fn tracks_that_meet_are_a_short() {
     let first = pads + &track("A", [0.0, 0.0], [5.0, 0.0]) + &track("B", [0.0, -3.0], [2.0, -3.0]);
     let found = |end: f64| {
         let found = findings(&(first.clone() + &track("B", [2.0, -3.0], [2.0, end])));
-        found.into_iter().map(|f| (f.message, f.at.x, f.at.y)).collect::<Vec<_>>()
+        found.into_iter().map(|f| (f.message.english().to_owned(), f.at.x, f.at.y)).collect::<Vec<_>>()
     };
     assert_eq!(found(-0.15), [("Items shorting two nets (nets A and B)".to_owned(), 2_000_000, 0)]);
     assert_eq!(found(5.0), [("Tracks crossing".to_owned(), 2_000_000, 0)]);
@@ -93,7 +93,7 @@ fn no_copper_may_lie_in_a_hole() {
     let hole = footprint(r#"(pad "" np_thru_hole circle (at 5 5) (size 2 2) (drill 2) (layers "*.Mask"))"#);
     // KiCad misses copper on layers that a hole does not name.
     let found = findings(&(hole.clone() + &zone("A", "In1.Cu", [0.0, 0.0, 10.0, 10.0])));
-    assert_eq!(found.iter().map(|f| &f.message).collect::<Vec<_>>(), [&hole_clearance("0.0000")]);
+    assert_eq!(found.iter().map(|f| f.message.english()).collect::<Vec<_>>(), [hole_clearance("0.0000")]);
     assert_eq!(found[0].layer.as_deref(), Some("In1.Cu"));
     assert!(messages(&(hole + &zone("A", "In1.Cu", [0.0, 0.0, 3.0, 10.0]))).is_empty());
 }

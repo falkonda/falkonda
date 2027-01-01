@@ -20,15 +20,15 @@ impl Person {
     /// The rows of the side panel.
     fn row(&self, name: &str) -> String {
         let facts = self.doc().facts(self.it(), Unit::default());
-        let own = facts.rows.into_iter().map(|(n, v)| (n.to_owned(), v)).chain(facts.fields);
-        own.into_iter().find(|r| r.0 == name).map(|r| r.1).unwrap_or_default()
+        let own = facts.rows.into_iter().chain(facts.fields);
+        own.into_iter().find(|r| r.0 == name).map(|r| r.1.into()).unwrap_or_default()
     }
 
     fn told(&self) -> &str {
         self.app.notice.as_ref().map_or("", |n| &n.text)
     }
 
-    fn set(&mut self, s: Setting, text: &str) -> Result<(), String> {
+    fn set(&mut self, s: Setting, text: &str) -> Result<(), ecad_say::Said> {
         let doc = self.app.doc.as_mut().unwrap();
         let all = doc.selection.clone();
         doc.set(&all, &s, text, Unit::default())

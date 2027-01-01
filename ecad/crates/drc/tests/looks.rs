@@ -18,7 +18,7 @@ fn findings(name: &str, rules: &str, items: &str, wanted: &[Kind]) -> Vec<Findin
 }
 
 fn messages(found: &[Finding<Kind>]) -> Vec<&str> {
-    found.iter().map(|f| &f.message[..]).collect()
+    found.iter().map(|f| f.message.english()).collect()
 }
 
 const COURTYARDS: &[Kind] = &[

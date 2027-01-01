@@ -27,7 +27,7 @@ pub fn findings(name: &str, rules: &str, items: &str, wanted: &[Kind]) -> Vec<Fi
 
 #[allow(dead_code)]
 pub fn messages(found: &[Finding<Kind>]) -> Vec<&str> {
-    found.iter().map(|f| &f.message[..]).collect()
+    found.iter().map(|f| f.message.english()).collect()
 }
 
 #[allow(dead_code)] // Not every test asks where.

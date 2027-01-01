@@ -1,5 +1,6 @@
 //! Tools that draw on boards: lines, shapes, text, the board's outline and areas of copper.
 
+use ecad_say::{Said, say, word};
 use crate::app::App;
 use crate::camera::Point;
 use crate::document::Document;
@@ -80,19 +81,19 @@ impl Tool {
 
     pub(crate) fn label(self) -> &'static str {
         match self {
-            Tool::Arc => "Draw an arc",
-            Tool::Rectangle => "Draw a rectangle",
-            Tool::Circle => "Draw a circle",
-            Tool::Polygon => "Draw a filled shape",
-            Tool::Outline => "Draw the board's outline",
-            Tool::Zone => "Fill an area with copper",
-            Tool::ViaArea => "Allow short vias here",
-            Tool::BoardText => "Write a text",
-            Tool::Measure => "Write a size",
-            Tool::Note => "Write a note",
-            Tool::KeepOut => "Keep an area free",
-            Tool::Slot => "Cut a slot",
-            _ => "Draw a line",
+            Tool::Arc => word!("Draw an arc"),
+            Tool::Rectangle => word!("Draw a rectangle"),
+            Tool::Circle => word!("Draw a circle"),
+            Tool::Polygon => word!("Draw a filled shape"),
+            Tool::Outline => word!("Draw the board's outline"),
+            Tool::Zone => word!("Fill an area with copper"),
+            Tool::ViaArea => word!("Allow short vias here"),
+            Tool::BoardText => word!("Write a text"),
+            Tool::Measure => word!("Write a size"),
+            Tool::Note => word!("Write a note"),
+            Tool::KeepOut => word!("Keep an area free"),
+            Tool::Slot => word!("Cut a slot"),
+            _ => word!("Draw a line"),
         }
     }
 }
@@ -278,7 +279,7 @@ impl Sketch {
     }
 
     /// How large it is, for the status line.
-    fn size(&self, tool: Tool, unit: Unit) -> Option<String> {
+    fn size(&self, tool: Tool, unit: Unit) -> Option<Said> {
         let (&last, &first) = (self.corners.last()?, self.corners.first()?);
         let at = self.at?;
         let far = |a: Pt, b: Pt| (b.x as f64 - a.x as f64).hypot(b.y as f64 - a.y as f64);
@@ -286,20 +287,20 @@ impl Sketch {
             Tool::Outline => self.shape_size(unit)?.into(),
             Tool::Rectangle | Tool::ViaArea => {
                 let side = |a: i32, b: i32| unit.length((a as f64 - b as f64).abs());
-                format!("{} × {}", side(at.x, first.x), side(at.y, first.y))
+                Said::measure(format!("{} × {}", side(at.x, first.x), side(at.y, first.y)))
             }
-            Tool::Circle => format!("Radius {}", unit.length(far(first, at).round())),
+            Tool::Circle => say!("Radius {}", unit.length(far(first, at).round())),
             Tool::Measure => {
                 let look = &self.look;
-                measure(&self.all(), self.is_round).map(|m| m.says(look)).filter(|s| !s.is_empty())?
+                measure(&self.all(), self.is_round).map(|m| m.says(look)).filter(|s| !s.is_empty()).map(Said::name)?
             }
             Tool::Note => return None,
             Tool::Slot => {
                 let long = far(first, at) + f64::from(self.mill);
-                format!("{} × {}", unit.length(long.round()), unit.length(self.mill.into()))
+                Said::measure(format!("{} × {}", unit.length(long.round()), unit.length(self.mill.into())))
             }
             Tool::Arc if self.corners.len() > 1 => return None,
-            _ => unit.length(far(last, at).round()),
+            _ => Said::measure(unit.length(far(last, at).round())),
         })
     }
 }
@@ -626,12 +627,12 @@ impl App {
     fn measure_board(&mut self) {
         let (Some(s), Some(doc)) = (self.sketch(), &self.doc) else { return };
         if board_edge(&doc.board).is_empty() {
-            return self.tell("Draw the board's outline first, with O".to_owned(), false);
+            return self.tell(say!("Draw the board's outline first, with O"), false);
         }
         let look = Look { layer: s.layer, ..s.look.clone() };
         let all = board_sizes(&doc.board, true, &look);
         if all.is_empty() {
-            return self.tell("The size of the board is written already".to_owned(), false);
+            return self.tell(say!("The size of the board is written already"), false);
         }
         let new: Vec<String> = all.iter().map(|m| m.text(&look)).collect();
         self.put_sketch(Tool::Measure, look.layer, "", &new, &[]);
@@ -646,7 +647,7 @@ impl App {
         let edge = self.doc.as_ref().map_or(Rect::EMPTY, Document::edge);
         let Some(s) = self.sketch_mut() else { return };
         if edge.is_empty() {
-            return self.tell("Draw the board's outline first, with O".to_owned(), false);
+            return self.tell(say!("Draw the board's outline first, with O"), false);
         }
         let (a, b) = (edge.min, edge.max);
         s.corners = vec![a, pt(b.x, a.y), b, pt(a.x, b.y)];
@@ -761,58 +762,58 @@ impl App {
         }
     }
 
-    pub(crate) fn sketch_note(&self) -> Option<String> {
+    pub(crate) fn sketch_note(&self) -> Option<Said> {
         let d = self.drawing.as_ref()?;
         let (s, doc) = (d.sketch.as_ref()?, self.doc.as_ref()?);
-        let layer = doc.layer_in_words(s.layer);
         if !s.is_busy()
             && let Some(words) = self.plan_words()
         {
-            return Some(words.into());
+            return Some(words);
         }
-        let size = s.size(d.tool, self.unit).map_or(String::new(), |s| s + "   ");
+        let size = s.size(d.tool, self.unit).unwrap_or_default();
         let what = match (d.tool, s.is_busy() || d.words.is_some()) {
-            (Tool::Line, false) => "Line   Click where it starts",
-            (Tool::Line, true) => "Click for a corner, double click ends, Shift keeps it straight",
-            (Tool::Arc, false) => "Arc   Click where it starts",
-            (Tool::Arc, true) if s.corners.len() == 1 => "Click where it ends",
-            (Tool::Arc, true) => "Click where it goes through",
-            (Tool::Rectangle, false) => "Rectangle   Click on a corner",
-            (Tool::ViaArea, false) => "Where vias may end inside the board   Click on a corner of the area",
-            (Tool::Circle, false) => "Circle   Click on the middle",
-            (Tool::Circle, true) => "Click on its edge",
-            (Tool::Polygon, false) => "Filled shape   Click on the first corner",
-            (Tool::Polygon | Tool::Zone | Tool::KeepOut, true) => "Click for a corner, double click ends",
-            (Tool::Outline, false) => "Board edge   Type its size, or pull it open",
+            (Tool::Line, false) => say!("Line   Click where it starts"),
+            (Tool::Line, true) => say!("Click for a corner, double click ends, Shift keeps it straight"),
+            (Tool::Arc, false) => say!("Arc   Click where it starts"),
+            (Tool::Arc, true) if s.corners.len() == 1 => say!("Click where it ends"),
+            (Tool::Arc, true) => say!("Click where it goes through"),
+            (Tool::Rectangle, false) => say!("Rectangle   Click on a corner"),
+            (Tool::ViaArea, false) => say!("Where vias may end inside the board   Click on a corner of the area"),
+            (Tool::Circle, false) => say!("Circle   Click on the middle"),
+            (Tool::Circle, true) => say!("Click on its edge"),
+            (Tool::Polygon, false) => say!("Filled shape   Click on the first corner"),
+            (Tool::Polygon | Tool::Zone | Tool::KeepOut, true) => say!("Click for a corner, double click ends"),
+            (Tool::Outline, false) => say!("Board edge   Type its size, or pull it open"),
             (Tool::Rectangle | Tool::Outline | Tool::ViaArea, true) => {
-                "Click on the corner across, Shift for a square"
+                say!("Click on the corner across, Shift for a square")
             }
-            (Tool::BoardText, false) => "Text   Click where it goes",
-            (Tool::BoardText, true) => "Enter puts the text down, Shift Enter starts a new line",
+            (Tool::BoardText, false) => say!("Text   Click where it goes"),
+            (Tool::BoardText, true) => say!("Enter puts the text down, Shift Enter starts a new line"),
             (Tool::Measure, false) => {
-                "Size   Click two places, or a circle. Enter writes the size of the whole board"
+                say!("Size   Click two places, or a circle. Enter writes the size of the whole board")
             }
-            (Tool::Measure, true) if s.is_round => "Click where the number goes",
-            (Tool::Measure, true) if s.corners.len() == 1 => "Click where it ends",
-            (Tool::Measure, true) => "Click where the line goes: beside, above or below them",
-            (Tool::Note, false) => "Note   Click what it is about",
-            (Tool::Note, true) if d.words.is_none() => "Click where the words go",
-            (Tool::Note, true) => "Enter puts the note down",
-            (Tool::Slot, false) => "Slot   Click where the mill goes in",
-            (Tool::Slot, true) => "Click where it comes out, Shift keeps it straight. Its width is at the right after that",
-            (Tool::KeepOut, false) => "Keep free   Pull the area open or click its corners",
+            (Tool::Measure, true) if s.is_round => say!("Click where the number goes"),
+            (Tool::Measure, true) if s.corners.len() == 1 => say!("Click where it ends"),
+            (Tool::Measure, true) => say!("Click where the line goes: beside, above or below them"),
+            (Tool::Note, false) => say!("Note   Click what it is about"),
+            (Tool::Note, true) if d.words.is_none() => say!("Click where the words go"),
+            (Tool::Note, true) => say!("Enter puts the note down"),
+            (Tool::KeepOut, false) => say!("Keep free   Pull the area open or click its corners"),
+            (Tool::Slot, false) => say!("Slot   Click where the mill goes in"),
+            (Tool::Slot, true) => say!("Click where it comes out, Shift keeps it straight. Its width is at the right after that"),
             (Tool::Zone, false) => {
-                "Copper area   Pull it open or click its corners, Enter covers the whole board"
+                say!("Copper area   Pull it open or click its corners, Enter covers the whole board")
             }
             _ => return None,
         };
-        let net = match d.tool {
-            Tool::Zone if s.net.is_empty() => " for no net".to_owned(),
-            Tool::Zone => format!(" for {}", crate::facts::connected(&ecad_schematic::unescape(&s.net))),
-            _ => String::new(),
+        let layer = Said::known(doc.layer_in_words(s.layer));
+        let on = match d.tool {
+            Tool::ViaArea | Tool::KeepOut | Tool::Slot => Said::default(),
+            Tool::Zone if s.net.is_empty() => say!("On {layer} for no net"),
+            Tool::Zone => say!("On {layer} for {}", crate::facts::net_words(&ecad_schematic::unescape(&s.net))),
+            _ => say!("On {layer}"),
         };
-        let on = if matches!(d.tool, Tool::ViaArea | Tool::KeepOut | Tool::Slot) { String::new() } else { format!("   On {layer}{net}") };
-        Some(format!("{size}{what}{on}"))
+        Some(Said::join([size, what, on], "   "))
     }
 }
 

@@ -418,8 +418,8 @@ fn show(n: &Newer, file: &str, is_in: bool) {
         News::Gone => "not in the library any more",
     };
     println!("{file}: {} ({names}): {what}{}", n.id, by(&n.who, n.when));
-    n.what.iter().for_each(|w| println!("  {w}"));
-    n.care.iter().for_each(|w| println!("  look after it: {w}"));
+    n.what.iter().for_each(|w| println!("  {}", w.english()));
+    n.care.iter().for_each(|w| println!("  look after it: {}", w.english()));
     if let Some(mark) = &n.approved {
         println!("  {}", approved(mark));
     }

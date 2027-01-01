@@ -54,7 +54,7 @@ pub fn run(path: &str, options: &[&str]) -> crate::Outcome {
     }
 
     for f in &look.faults {
-        println!("{}: {}. {}", name(f), f.kind.title(), f.text);
+        println!("{}: {}. {}", name(f), f.kind.title(), f.text.english());
     }
     if all {
         println!("{}The parts, the most endangered first:", if look.faults.is_empty() { "" } else { "\n" });
@@ -70,12 +70,12 @@ pub fn run(path: &str, options: &[&str]) -> crate::Outcome {
             );
         }
         for h in &look.holes {
-            println!("  {}: {}", name(h), h.text);
+            println!("  {}: {}", name(h), h.text.english());
         }
     }
     println!("{}", summary(&look, &oven));
     if let Some(words) = look.order(&board) {
-        println!("{words}");
+        println!("{}", words.english());
     }
     if !look.parts.is_empty() {
         println!("{ABOUT}");
@@ -93,7 +93,7 @@ fn summary(look: &Look, oven: &Oven) -> String {
     };
     let count = look.parts.len();
     if let Some(words) = look.all_well() {
-        return words;
+        return words.into();
     }
     let n = look.faults.len();
     let safe = if look.parts[0].is_over(oven) {

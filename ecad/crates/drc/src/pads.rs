@@ -1,6 +1,7 @@
 // Made from KiCad's source and changed, 2026. Copyright The KiCad Developers, GPL-3.0-or-later; see NOTICES.txt.
 //! Footprints and pads that cannot be made as described, or that hardly anyone wants like that.
 
+use ecad_say::{Said, say};
 use crate::Kind;
 use crate::report::Report;
 use crate::site::Site;
@@ -24,47 +25,47 @@ pub(crate) fn footprints(site: &Site) -> Vec<Finding<Kind>> {
         let item = Item::Footprint(f);
         let (at, layer) = (f.transform.translate, Some(f.side));
         if let Some(words) = wrong_type(site, f) {
-            report.add(Kind::FootprintTypeMismatch, None, &words, at, layer, &[item]);
+            report.add(Kind::FootprintTypeMismatch, None, words, at, layer, &[item]);
         }
         if !f.transform.has_unit_scale() && !f.pads.is_empty() {
             report.add(Kind::FootprintScaledWithPads, None, "", at, layer, &[item]);
         }
         for words in unclear_ties(site, f) {
-            report.add(Kind::Footprint, None, &words, at, layer, &[item]);
+            report.add(Kind::Footprint, None, words, at, layer, &[item]);
         }
     })
 }
 
 /// Whether the footprint calls itself something else than what its pads look like.
-fn wrong_type(site: &Site, f: &Footprint) -> Option<String> {
+fn wrong_type(site: &Site, f: &Footprint) -> Option<Said> {
     // Pads that do not belong to the part's pins.
     let others = ["fiducial_glob", "fiducial_loc", "heatsink", "castellated", "mechanical"];
     let is_pin = |p: &&Pad| !others.contains(&purpose(site, Item::Pad(f, p)).as_str());
     let is_flat = |p: &Pad| p.kind == PadKind::Smd && p.layers.iter().any(Layer::is_copper);
     let looks = match () {
-        _ if f.pads.iter().filter(is_pin).any(|p| p.kind == PadKind::ThroughHole) => "Through hole",
-        _ if f.pads.iter().filter(is_pin).any(is_flat) => "SMD",
+        _ if f.pads.iter().filter(is_pin).any(|p| p.kind == PadKind::ThroughHole) => say!("Through hole"),
+        _ if f.pads.iter().filter(is_pin).any(is_flat) => Said::same("SMD"),
         _ => return None,
     };
     // Before KiCad 6 only parts without holes said what they are.
     let is_old = || site.board.version < 20200826 && f.attributes.is_empty();
     let is = match () {
-        _ if f.has_attribute("smd") => "SMD",
-        _ if f.has_attribute("through_hole") || is_old() => "Through hole",
+        _ if f.has_attribute("smd") => Said::same("SMD"),
+        _ if f.has_attribute("through_hole") || is_old() => say!("Through hole"),
         _ => return None,
     };
-    (looks != is).then(|| format!("(expected '{looks}'; actual '{is}')"))
+    (looks != is).then(|| say!("(expected '{looks}'; actual '{is}')"))
 }
 
 /// What is wrong with the groups of pads that a net tie joins.
-fn unclear_ties(site: &Site, f: &Footprint) -> Vec<String> {
+fn unclear_ties(site: &Site, f: &Footprint) -> Vec<Said> {
     let groups = site.rules.net_ties(f);
-    let (mut told, mut found): (Vec<&str>, Vec<String>) = Default::default();
+    let (mut told, mut found): (Vec<&str>, Vec<Said>) = Default::default();
     for (i, number) in groups.iter().enumerate().flat_map(|(i, g)| g.iter().map(move |n| (i, n))) {
         let words = if !f.pads.iter().any(|p| p.number == *number) {
-            format!("(net-tie pad group contains unknown pad number {number})")
+            say!("(net-tie pad group contains unknown pad number {number})")
         } else if groups[..i].iter().any(|g| g.contains(number)) {
-            format!("(pad {number} appears in more than one net-tie pad group)")
+            say!("(pad {number} appears in more than one net-tie pad group)")
         } else {
             continue;
         };
@@ -106,17 +107,17 @@ struct OnePad<'r, 's, 'a> {
 }
 
 impl OnePad<'_, '_, '_> {
-    fn add(&mut self, kind: Kind, words: &str) {
+    fn add(&mut self, kind: Kind, words: Said) {
         let layer = self.item.main_layer(self.report.site.board);
-        let detail = if words.is_empty() { String::new() } else { format!("({words})") };
-        self.report.add(kind, None, &detail, self.pad.position, layer, &[self.item]);
+        let detail = if words.is_empty() { Said::default() } else { say!("({words})") };
+        self.report.add(kind, None, detail, self.pad.position, layer, &[self.item]);
     }
 
-    fn invalid(&mut self, words: &str) {
+    fn invalid(&mut self, words: Said) {
         self.add(Kind::PadstackInvalid, words);
     }
 
-    fn odd(&mut self, words: &str) {
+    fn odd(&mut self, words: Said) {
         self.add(Kind::Padstack, words);
     }
 
@@ -127,13 +128,13 @@ impl OnePad<'_, '_, '_> {
         let is_custom = matches!(c.shape, PadShape::Custom { .. });
         let is_circle = matches!(c.shape, PadShape::Circle);
         if !is_custom && (c.size.x <= 0 || c.size.y <= 0 && !is_circle) {
-            self.invalid("Pad must have a positive size");
+            self.invalid(say!("Pad must have a positive size"));
         }
         if p.layers.iter().any(Layer::is_copper) && !self.has_no_hole() {
             self.check_hole(c, max_error);
         }
         if p.clearance.is_some_and(|c| c < 0) {
-            self.odd("negative local clearance values have no effect");
+            self.odd(say!("negative local clearance values have no effect"));
         }
         let size = if is_custom {
             let (width, height) = Shape::Group(pad_copper(p, c, max_error)).bounds().size();
@@ -151,20 +152,19 @@ impl OnePad<'_, '_, '_> {
             match &c.shape {
                 PadShape::Custom { shapes, .. } if shapes.iter().any(|s| !is_wide(drawing(s).bounds().size())) => {
                     self.odd(
-                        "negative solder mask clearance is larger than some shape primitives; \
-                         results may be surprising",
+                        say!("negative solder mask clearance is larger than some shape primitives; results may be surprising"),
                     );
                 }
                 PadShape::Custom { .. } => {}
                 _ if !is_wide((size.x.into(), size.y.into())) => self.odd(
-                    "negative solder mask clearance is larger than pad; no solder mask will be generated",
+                    say!("negative solder mask clearance is larger than pad; no solder mask will be generated"),
                 ),
                 _ => {}
             }
         }
         let (paste, ratio) = (p.margins.paste.unwrap_or(0), p.margins.paste_ratio.unwrap_or(0.0));
         if [size.x, size.y].iter().any(|&s| s + paste + round(f64::from(s) * ratio) <= 0) {
-            self.odd("negative solder paste margin is larger than pad; no solder paste mask will be generated");
+            self.odd(say!("negative solder paste margin is larger than pad; no solder paste mask will be generated"));
         }
         self.check_form(c, max_error);
     }
@@ -172,18 +172,18 @@ impl OnePad<'_, '_, '_> {
     fn check_form(&mut self, c: &PadCopper, max_error: Nm) {
         match &c.shape {
             PadShape::RoundRect { radius_ratio } if *radius_ratio < 0.0 => {
-                self.invalid("negative corner radius is not allowed");
+                self.invalid(say!("negative corner radius is not allowed"));
             }
             PadShape::ChamferedRect { chamfer_ratio, .. } if *chamfer_ratio < 0.0 => {
-                self.invalid("negative corner chamfer is not allowed");
+                self.invalid(say!("negative corner chamfer is not allowed"));
             }
             PadShape::Trapezoid { delta } if delta.x.abs() > c.size.y || delta.y.abs() > c.size.x => {
-                self.invalid("trapezoid delta is too large");
+                self.invalid(say!("trapezoid delta is too large"));
             }
             PadShape::Custom { .. } => {
                 let joined = Curves { max_error, fit: Fit::Inside }.merged(c);
                 if joined.polygons.len() > 1 {
-                    self.invalid("custom pad shape must resolve to a single polygon");
+                    self.invalid(say!("custom pad shape must resolve to a single polygon"));
                 }
             }
             _ => {}
@@ -195,17 +195,17 @@ impl OnePad<'_, '_, '_> {
             return;
         };
         if size.x <= TINY_HOLE || size.y <= TINY_HOLE {
-            self.invalid("PTH pad hole size must be larger than 0.000004 mm");
+            self.invalid(say!("PTH pad hole size must be larger than 0.000004 mm"));
         }
         let mut copper = Curves { max_error, fit: Fit::Inside }.pad(self.pad, c, 0);
         if self.pad.kind != PadKind::ThroughHole {
             if !copper.contains(self.pad.position) {
-                self.odd("pad hole not inside pad shape");
+                self.odd(say!("pad hole not inside pad shape"));
             }
         } else if let Some((line, width)) = hole(self.item) {
             copper.subtract(&oval(line.a, line.b, width, max_error, Fit::Outside));
             if copper.is_empty() {
-                self.odd("PTH pad hole leaves no copper");
+                self.odd(say!("PTH pad hole leaves no copper"));
             }
         }
     }
@@ -224,13 +224,13 @@ impl OnePad<'_, '_, '_> {
         let is_plated = p.kind == PadKind::ThroughHole;
         let is_round = p.drill.is_some_and(|d| !d.slot || d.size.x == d.size.y);
         let words = match purpose(self.report.site, self.item).as_str() {
-            "fiducial_glob" | "fiducial_loc" if is_bare => "'fiducial' pads are normally plated",
-            "testpoint" if is_bare => "'testpoint' pads are normally plated",
-            "heatsink" if is_bare => "'heatsink' pads are normally plated",
-            "castellated" if !is_plated => "'castellated' pads are normally PTH",
-            "bga" if p.kind != PadKind::Smd => "'BGA' property is for SMD pads",
-            "mechanical" if !is_plated => "'mechanical' pads are normally PTH",
-            "pressfit" if !is_plated || !is_round => "'press-fit' pads are normally PTH with round holes",
+            "fiducial_glob" | "fiducial_loc" if is_bare => say!("'fiducial' pads are normally plated"),
+            "testpoint" if is_bare => say!("'testpoint' pads are normally plated"),
+            "heatsink" if is_bare => say!("'heatsink' pads are normally plated"),
+            "castellated" if !is_plated => say!("'castellated' pads are normally PTH"),
+            "bga" if p.kind != PadKind::Smd => say!("'BGA' property is for SMD pads"),
+            "mechanical" if !is_plated => say!("'mechanical' pads are normally PTH"),
+            "pressfit" if !is_plated || !is_round => say!("'press-fit' pads are normally PTH with round holes"),
             _ => return,
         };
         self.odd(words);
@@ -245,42 +245,42 @@ impl OnePad<'_, '_, '_> {
         let name = match p.kind {
             PadKind::ThroughHole | PadKind::Mechanical => {
                 if self.has_no_hole() {
-                    self.add(Kind::ThroughHolePadWithoutHole, "");
+                    self.add(Kind::ThroughHolePadWithoutHole, Said::default());
                 }
                 return;
             }
-            PadKind::Smd => "SMD",
-            PadKind::Connector => "Connector",
-            PadKind::NonComponent => "Non-component",
+            PadKind::Smd => Said::same("SMD"),
+            PadKind::Connector => say!("Connector"),
+            PadKind::NonComponent => say!("Non-component"),
         };
         let is_own_copper = p.kind == PadKind::NonComponent;
         if p.kind == PadKind::Connector && (has(Layer::F_PASTE) || has(Layer::B_PASTE)) {
-            self.odd("connector pads normally have no solder paste; use a SMD pad instead");
+            self.odd(say!("connector pads normally have no solder paste; use a SMD pad instead"));
         }
         if copper.is_empty() {
             if is_own_copper {
-                self.invalid(&format!("{name} pad has no copper layers"));
+                self.invalid(say!("{name} pad has no copper layers"));
             }
             return;
         }
         if copper.len() > 1 {
-            self.odd(&format!("{name} pad has more than one copper layer"));
+            self.odd(say!("{name} pad has more than one copper layer"));
         }
         if !has_outer && !is_own_copper {
-            self.odd(&format!("{name} pad has no outer layers"));
+            self.odd(say!("{name} pad has no outer layers"));
         }
         if !has_outer && is_own_copper && !(p.layers & TECH).is_empty() {
-            self.invalid(&format!("{name} pad on an inner layer cannot have mask or paste layers"));
+            self.invalid(say!("{name} pad on an inner layer cannot have mask or paste layers"));
         }
         for (what, front, back) in
-            [("mask", Layer::F_MASK, Layer::B_MASK), ("paste", Layer::F_PASTE, Layer::B_PASTE)]
+            [(say!("mask"), Layer::F_MASK, Layer::B_MASK), (say!("paste"), Layer::F_PASTE, Layer::B_PASTE)]
         {
             if has(Layer::F_CU) && has(back) || has(Layer::B_CU) && has(front) {
-                self.odd(&format!("{name} pad has copper and {what} layers on different sides of the board"));
+                self.odd(say!("{name} pad has copper and {what} layers on different sides of the board"));
             }
         }
         if is_own_copper && !(copper & LayerSet::INNER_COPPER).is_empty() && !self.has_own_layers() {
-            self.odd(&format!("{name} pad on inner layers requires a custom footprint stackup"));
+            self.odd(say!("{name} pad on inner layers requires a custom footprint stackup"));
         }
     }
 

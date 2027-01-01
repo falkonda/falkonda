@@ -43,7 +43,7 @@ pub fn compare(file: &Path) -> Result<Tallies, Failure> {
     for f in &ours.findings {
         let severity = if f.excluded.is_some() { "accepted" } else { f.severity.name() };
         let Finding { kind, items, message, .. } = f;
-        add(0, *kind, items.iter().map(|i| i.uuid.as_str()).collect(), severity, message);
+        add(0, *kind, items.iter().map(|i| i.uuid.as_str()).collect(), severity, message.english());
     }
     for f in ["violations", "unconnected_items"].iter().filter_map(|list| theirs[list].as_array()).flatten() {
         let Some(kind) = f["type"].as_str().and_then(Kind::parse) else {

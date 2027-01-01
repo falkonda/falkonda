@@ -1,6 +1,7 @@
 // Made from KiCad's source and changed, 2026. Copyright The KiCad Developers, GPL-3.0-or-later; see NOTICES.txt.
 //! References, units and footprints of parts.
 
+use ecad_say::{code, say};
 use crate::Kind;
 use crate::facts::full_uuid;
 use crate::report::Report;
@@ -50,7 +51,7 @@ fn references(r: &mut Report) {
         let symbol = design.symbol(p);
         let lib = design.page(p.sheet).lib(symbol);
         let (prefix, digits) = split(&p.reference);
-        let raw = symbol.field("Value").filter(|v| v.contains("${"));
+        let raw = symbol.field(code("Value")).filter(|v| v.contains("${"));
         let units = lib.map_or(0, |l| l.units);
         parts.push(Numbered { part, prefix, digits, value: raw.unwrap_or(&p.value), units });
     }
@@ -73,17 +74,16 @@ fn references(r: &mut Report) {
         let p = &design.parts[n.part];
         let at = design.symbol(p).at;
         if n.digits.is_empty() {
-            let unit = if n.units > 1 && p.unit > 0 {
-                format!(" (unit {})", p.unit)
+            let message = if n.units > 1 && p.unit > 0 {
+                say!("Item not annotated: {}? (unit {})", n.prefix, p.unit)
             } else {
-                String::new()
+                say!("Item not annotated: {}?", n.prefix)
             };
-            let message = format!("Item not annotated: {}?{unit}", n.prefix);
             r.say(Kind::Unannotated, message, p.sheet, at, vec![r.part(n.part)]);
             break;
         }
         if n.units > 0 && n.units < p.unit {
-            let message = format!(
+            let message = say!(
                 "Error: symbol {}{} (unit {}) exceeds units defined ({})",
                 p.reference,
                 unit_name(design, n.part, p.unit),
@@ -113,14 +113,14 @@ fn same_reference(r: &mut Report, a: &Numbered, b: &Numbered) {
     let name = |unit| unit_name(design, a.part, unit);
     let (kind, message) = if p.unit == q.unit {
         let unit = if a.units > 1 { name(p.unit) } else { String::new() };
-        (Kind::DuplicateReference, format!("Duplicate items {}{unit}", shown(a)))
+        (Kind::DuplicateReference, say!("Duplicate items {}{unit}", shown(a)))
     } else if a.units > 0 && b.units > 0 && a.units != b.units {
         let (one, other) = (name(p.unit), name(q.unit));
         let message =
-            format!("Differing unit counts for item {}{one} and {}{other}", shown(a), shown(b));
+            say!("Differing unit counts for item {}{one} and {}{other}", shown(a), shown(b));
         (Kind::DuplicateReference, message)
     } else if a.value != b.value {
-        let message = format!(
+        let message = say!(
             "Different values for {}{} ({}) and {}{} ({})",
             shown(a),
             name(p.unit),
@@ -157,12 +157,7 @@ fn packages(design: &Design) -> BTreeMap<&str, Vec<usize>> {
 }
 
 fn units(r: &mut Report) {
-    let kinds = [
-        (Kind::MissingUnit, "has unplaced units", ""),
-        (Kind::MissingPowerPin, "has input power pins in units", " that are not placed"),
-        (Kind::MissingInputPin, "has input pins in units", " that are not placed"),
-        (Kind::MissingBidiPin, "has bidirectional pins in units", " that are not placed"),
-    ];
+    let kinds = [Kind::MissingUnit, Kind::MissingPowerPin, Kind::MissingInputPin, Kind::MissingBidiPin];
     let design = r.design();
     for (reference, parts) in packages(design) {
         let first = &design.parts[parts[0]];
@@ -172,7 +167,7 @@ fn units(r: &mut Report) {
         let has = |unit: u32, kind: PinKind| {
             lib.pins.iter().any(|p| (p.unit == 0 || p.unit == unit) && p.kind == kind)
         };
-        for (kind, what, end) in kinds {
+        for kind in kinds {
             let counts = |u: &&u32| match kind {
                 Kind::MissingPowerPin => has(**u, PinKind::PowerIn),
                 Kind::MissingInputPin => has(**u, PinKind::Input),
@@ -191,7 +186,19 @@ fn units(r: &mut Report) {
             if units.len() > 3 {
                 names.push("...".to_owned());
             }
-            let message = format!("Symbol {reference} {what} [ {} ]{end}", names.join(", "));
+            let names = names.join(", ");
+            let message = match kind {
+                Kind::MissingPowerPin => {
+                    say!("Symbol {reference} has input power pins in units [ {names} ] that are not placed")
+                }
+                Kind::MissingInputPin => {
+                    say!("Symbol {reference} has input pins in units [ {names} ] that are not placed")
+                }
+                Kind::MissingBidiPin => {
+                    say!("Symbol {reference} has bidirectional pins in units [ {names} ] that are not placed")
+                }
+                _ => say!("Symbol {reference} has unplaced units [ {names} ]"),
+            };
             r.say(kind, message, first.sheet, design.symbol(first).at, vec![r.part(parts[0])]);
         }
     }
@@ -200,7 +207,7 @@ fn units(r: &mut Report) {
 pub(crate) fn footprint(design: &Design, part: usize) -> String {
     let p = &design.parts[part];
     let symbol = design.symbol(p);
-    design.symbol_value(symbol, symbol.field("Footprint").unwrap_or(""), p.sheet)
+    design.symbol_value(symbol, symbol.field(code("Footprint")).unwrap_or(""), p.sheet)
 }
 
 fn footprints(r: &mut Report) {
@@ -213,7 +220,7 @@ fn footprints(r: &mut Report) {
             for &other in parts.iter().filter(|i| !own[i].is_empty() && own[i] != own[&first]) {
                 let name = |i: usize| design.reference_with_unit(&design.parts[i]);
                 let message =
-                    format!("Different footprints assigned to {} and {}", name(first), name(other));
+                    say!("Different footprints assigned to {} and {}", name(first), name(other));
                 let p = &design.parts[other];
                 let items = vec![r.part(first), r.part(other)];
                 r.say(Kind::DifferentUnitFootprint, message, p.sheet, design.symbol(p).at, items);
@@ -235,7 +242,7 @@ fn footprints(r: &mut Report) {
             matches(&f, if f.contains(':') { &id } else { name })
         };
         if !lib.filters.iter().any(fits) {
-            let message = format!(
+            let message = say!(
                 "Assigned footprint ({name}) doesn't match footprint filters ({})",
                 lib.filters.join(" ")
             );
@@ -287,7 +294,7 @@ fn pin_maps(r: &mut Report) {
             let mut pads: HashMap<&str, &String> = HashMap::new();
             for (pin, pad) in &map.entries {
                 if !pins.contains(pin.as_str()) {
-                    let message = format!(
+                    let message = say!(
                         "Pin map '{}' refers to pin {pin}, which the symbol does not have",
                         map.name
                     );
@@ -296,7 +303,7 @@ fn pin_maps(r: &mut Report) {
                 }
                 match pads.insert(pad, pin) {
                     Some(other) if other != pin && !joined(other, pin) => {
-                        let message = format!(
+                        let message = say!(
                             "Pin map '{}' connects pins {other} and {pin} to the same pad {pad}",
                             map.name
                         );
