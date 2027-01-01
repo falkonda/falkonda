@@ -73,7 +73,7 @@ fn two_sketches_make_the_curve_they_are_views_of() {
 fn sketches_far_apart_and_at_an_angle_still_meet() {
     for (d, tilt) in [(0.0, 0.0), (400.0, 0.0), (-250.0, 20.0)] {
         let mut p = Part::new("t");
-        let h = p.add(Does::Plane(Plane { from: On::Front, d: d.into(), about: Axis::X, angle: Num::from(tilt) }));
+        let h = p.add(Does::Plane(Plane { from: On::Front, d: d.into(), about: Axis::X, angle: Num::from(tilt), ..Default::default() }));
         let a = sketch(&mut p, On::Top, |s| { s.circle(at(0.0, 0.0), 20.0).unwrap(); });
         let b = sketch(&mut p, On::Plane(h), |s| { s.line([-40.0, 5.0], [40.0, 25.0]).unwrap(); });
         let m = meet(&mut p, lines(a), lines(b));

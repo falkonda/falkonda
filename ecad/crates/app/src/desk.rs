@@ -46,6 +46,10 @@ pub enum Wish {
     Close,
     /// Only from an app inside another program: shows that program's own start.
     Home,
+    /// Only from an app inside another program: opens its page where one tells us something.
+    Problem,
+    /// Only from an app inside another program: something went wrong, and the work is still there.
+    Fault,
     /// Only from an app inside another program: shows what it says about its new versions.
     Newer,
     /// Only from an app inside another program: that program is to have these colours too.
@@ -276,6 +280,8 @@ impl Desk {
                 Request::Title(name) => wishes.push(Wish::Title(name)),
                 Request::Shade(shade) => wishes.push(Wish::Shade(shade)),
                 Request::Home => wishes.push(Wish::Home),
+                Request::Problem => wishes.push(Wish::Problem),
+                Request::Fault => wishes.push(Wish::Fault),
                 Request::Newer => wishes.push(Wish::Newer),
                 Request::Restart { file, back } => {
                     self.closing = true;

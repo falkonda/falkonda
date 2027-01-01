@@ -90,8 +90,16 @@ impl<'a> View<'a> {
         if kind == Kind::Chip && count == 2 && has_any(&names, &DIODES) {
             return Kind::Diode;
         }
+        // Many call their buttons `K`.
+        if kind == Kind::Relay && !names.contains("RELAY") && self.by_net(part, |_| true).len() <= 2 {
+            return Kind::Switch;
+        }
         if kind == Kind::Inductor && known::bead(&names).is_some() {
             return Kind::Ferrite;
+        }
+        // Such as `CON_PICO_40W`: called like what is plugged in.
+        if kind == Kind::Connector && names.split_whitespace().any(|w| w.starts_with("CON_") || w.starts_with("CONN_")) {
+            return kind;
         }
         let is_unsure =
             matches!(kind, Kind::Chip | Kind::Resistor | Kind::Transistor | Kind::Connector);
@@ -288,7 +296,8 @@ impl<'a> View<'a> {
                 || has_any(
                     &self.about(part),
                     &["CONNECTOR", "HEADER", "BUS_PC", "SOCKET_", "HDR-"],
-                ))
+                )
+                || has_any(&self.names(part), &["HALF-HOLE", "HALF HOLE", "CASTELLATED", "ADD-ON", "XIAO PIN"]))
     }
 
     /// The parts with the same reference, itself among them.

@@ -256,6 +256,7 @@ impl Power {
             if !apart.is_empty() {
                 says(ui, y, &say!("No copper reaches {}, so nothing is known about what is lost there.", apart.join(", ")));
             }
+            crate::sure::show(ui, at.inset(14.0, 0.0), y, ecad_bench::trust::Kind::Lost);
         }
         goal
     }

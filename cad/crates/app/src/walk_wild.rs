@@ -101,6 +101,25 @@ fn does(d: &mut Desk, line: &str) -> Result<(), String> {
     match d.s.run(line) { Err(e) if e.starts_with("no such key") => Ok(()), r => r }
 }
 
+/// Where hands can begin: every card of every tool, then the pages and assemblies.
+fn begins(i: usize) -> (&'static str, fn(&mut Desk)) { if let Some(c) = CARDS.get(i) { (c.0, c.1) } else { PLACES[i - CARDS.len()] } }
+fn places() -> usize { CARDS.len() + PLACES.len() }
+/// A rack of sheets, or the gearbox, in place of the empty desk.
+fn on(d: &mut Desk, page: &str) { *d = Desk::rack(&format!("at-{page}"), 1); if !page.is_empty() { d.go(&format!("key Ctrl K; type {page}; wait 100; key Enter; wait 800")); } }
+fn of_part(d: &mut Desk, page: &str) { d.go(&format!("click New project; key Enter; key Ctrl K; type Box; wait 100; key Enter; wait 200; key Enter; wait 300; key Esc; key Ctrl K; type {page}; wait 100; key Enter; wait 800")); }
+const PLACES: &[(&str, fn(&mut Desk))] = &[
+    ("at home", |d| { d.go("wait 300"); }),
+    ("at an assembly", |d| on(d, "")),
+    ("at gears", |d| { *d = crate::walk_linking::gearbox("at-gears"); }),
+    ("at nest", |d| on(d, "Nest")),
+    ("at drawing", |d| on(d, "Drawing")),
+    ("at can it be made", |d| of_part(d, "Can it be made")),
+    ("at print", |d| of_part(d, "3D print")),
+    ("at mill", |d| of_part(d, "Mill")),
+    ("at strength", |d| of_part(d, "Strength")),
+    ("at drawing of a part", |d| of_part(d, "Drawing")),
+];
+
 /// Plays a list of steps, or makes one up. Gives the steps and what went wrong.
 fn play(card: usize, name: &str, given: Option<&[String]>, mut dice: Dice, steps: usize) -> (Vec<String>, Option<String>) {
     WHERE.lock().unwrap().clear();
@@ -108,7 +127,7 @@ fn play(card: usize, name: &str, given: Option<&[String]>, mut dice: Dice, steps
     let mut d = Desk::new(name);
     let r = catch_unwind(AssertUnwindSafe(|| -> Result<(), String> {
         // the cards have a test of their own
-        if catch_unwind(AssertUnwindSafe(|| CARDS[card].1(&mut d))).is_err() { return Ok(()); }
+        if catch_unwind(AssertUnwindSafe(|| begins(card).1(&mut d))).is_err() { return Ok(()); }
         for i in 0..given.map_or(steps, <[String]>::len) {
             let line = given.map_or_else(|| next(&d, &mut dice), |g| g[i].clone());
             done.push(line.clone());
@@ -154,7 +173,7 @@ fn shorter(card: usize, name: &str, mut l: Vec<String>, bad: &str) -> Vec<String
 fn wild(seeds: impl Iterator<Item = u64>, steps: usize, short: bool) -> Vec<String> {
     listen();
     let only = std::env::var("ONLY").unwrap_or_default();
-    let cards: Vec<usize> = (0..CARDS.len()).filter(|i| CARDS[*i].0.starts_with(&only)).collect();
+    let cards: Vec<usize> = (0..places()).filter(|i| begins(*i).0.starts_with(&only)).collect();
     let mut bad: Vec<String> = vec![];
     let mut seen = std::collections::HashSet::new();
     for seed in seeds {
@@ -167,7 +186,7 @@ fn wild(seeds: impl Iterator<Item = u64>, steps: usize, short: bool) -> Vec<Stri
         if let Some(b) = b {
             let known = !seen.insert(b.split(" | ").next().unwrap_or(&b).to_string());
             let l = if short && !known { shorter(card, &name, l, &b) } else if known { vec!["(as before)".into()] } else { l };
-            let t = format!("seed {seed}, card \"{}\": {b}\n    {}", CARDS[card].0, l.join("; "));
+            let t = format!("seed {seed}, card \"{}\": {b}\n    {}", begins(card).0, l.join("; "));
             eprintln!("{t}");
             bad.push(t);
         }
@@ -198,7 +217,7 @@ fn again() {
     listen();
     let p = std::env::var("PLAY").expect("PLAY=\"card|steps\"");
     let (card, l) = p.split_once('|').expect("PLAY=\"card|steps\"");
-    let card = CARDS.iter().position(|c| c.0 == card).expect("no such card");
+    let card = (0..places()).find(|c| begins(*c).0 == card).expect("no such card");
     let l: Vec<String> = l.split("; ").map(str::to_string).collect();
     let (_, bad) = play(card, "again", Some(&l), Dice(0), 0);
     assert!(bad.is_none(), "{}", bad.unwrap_or_default());

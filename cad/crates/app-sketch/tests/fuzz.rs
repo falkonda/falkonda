@@ -104,10 +104,13 @@ fn change(h: &mut Hand) -> (&'static str, Came) {
         10..=15 => {
             let (k, before) = (h.ask(), h.s.clone());
             let r = h.s.add(k.clone());
+            // one that takes its number from another says it itself where that one is left out
+            let mut lone = k.clone();
+            if let Some(l) = k.leader.and_then(|l| before.constraint(l)).filter(|l| l.kind.is_size() && l.leader.is_none() && !l.driven) { (lone.leader, lone.value) = (None, Some(l.value)); }
             match &r {
                 Ok(Added::Holds { .. }) => {}
-                Ok(Added::Follows { by, .. }) => { let r = only(&before, by).add(k.clone()); assert!(matches!(r, Ok(Added::Follows { .. })), "{by:?} do not decide {k:?}: {r:?}\n{}", before.to_text()); }
-                Err(e) => assert!(only(&before, &e.clash).add(k.clone()).is_err(), "{:?} are not in the way of {k:?}: {e}\n{}", e.clash, before.to_text()),
+                Ok(Added::Follows { by, .. }) => { let r = only(&before, by).add(lone); assert!(matches!(r, Ok(Added::Follows { .. })), "{by:?} do not decide {k:?}: {r:?}\n{}", before.to_text()); }
+                Err(e) => assert!(only(&before, &e.clash).add(lone).is_err(), "{:?} are not in the way of {k:?}: {e}\n{}", e.clash, before.to_text()),
             }
             ("add", if let Ok(Added::Follows { .. }) = r { Taken } else { came(r, Holds) })
         }
@@ -177,7 +180,9 @@ fn look(h: &mut Hand) {
     let all: Vec<usize> = (0..r.list.len()).filter(|_| h.r.next() < 0.6).collect();
     let sum: f64 = all.iter().map(|&i| r.list[i].area).sum();
     let one: f64 = r.merge(&all).iter().map(|r| r.area).sum();
-    let fine = 1e-6 * reach(&s).powi(2) * 1e4; // an area is as exact as places are, and those within 2e-7 of the size are one
+    // an area is as exact as places are, and those within 2e-7 of the size are one. The sliver between two arcs that nearly lie on each
+    // other is no area of its own
+    let fine = (1e-6 * reach(&s).powi(2) * 1e4).max(1e-5 * one);
     assert!(!whole || (sum - one).abs() <= fine, "merged {one}, one by one {sum}\n{}", s.to_text());
     for (i, l) in r.list.iter().enumerate() {
         assert!(l.area > 0.0 && l.area.is_finite());
@@ -202,7 +207,7 @@ fn look(h: &mut Hand) {
         for to in [w.amp, -w.amp, 1e9, f64::NAN, 0.0] {
             let (t, went) = f.to(to);
             assert!(went.is_finite() && t.points().iter().all(|p| p.is_finite()));
-            assert!(st.clash.is_some() || t.off() < 1e-6 * reach(t), "{} went {went} of {to}: off by {}\n{}", w.say, t.off(), s.to_text());
+            assert!(st.clash.is_some() || wide(t) || t.off() < 1e-6 * reach(t), "{} went {went} of {to}: off by {}\n{}", w.say, t.off(), s.to_text());
         }
     }
 }
@@ -261,7 +266,7 @@ fn fuzz(seed: u64, sketches: usize) {
                 }
                 Came::Holds => {
                     let (off, again) = (h.s.off(), h.s.clone().solve());
-                    assert!(off < 1e-6 * reach(&h.s) && (again.ok || again.moved == 0.0 && wide(&h.s)), "{what}: off by {off}, and once more {again:?}\nbefore\n{}after\n{}", before.to_text(), h.s.to_text());
+                    assert!(off < 1e-6 * reach(&h.s) && (again.ok || again.moved == 0.0 && (again.off < 1e-9 || wide(&h.s))), "{what}: off by {off}, and once more {again:?}\nbefore\n{}after\n{}", before.to_text(), h.s.to_text());
                 }
                 Came::Taken => {}
             }

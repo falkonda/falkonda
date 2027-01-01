@@ -476,6 +476,7 @@ AP63301 switching 0.8 -
 AP6502 switching 0.925 -
 AP6503 switching 0.925 -
 AP65111 switching - -
+AP3429 switching 0.6 -
 AP3032 lights 0.2 -
 APE1707 switching 1.23 -
 BD9G341 switching 1.0 -

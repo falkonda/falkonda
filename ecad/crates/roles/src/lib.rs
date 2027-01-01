@@ -324,11 +324,18 @@ impl Roles {
             && pads.iter().any(|&r| {
                 r.part != beside
                     && self.part(r).kind == Kind::Inductor
+                    && !self.is_for_radio(r.part)
                     && self.other_side(r).is_some_and(|o| {
                         let far = self.pad(o).net;
                         self.kind(far) == NetKind::Supply || self.is_measured(far, beside)
                     })
             })
+    }
+
+    /// Whether a coil is far too small for a converter, as those in the supply of a radio are. The least that
+    /// converters take are some 70 nH.
+    pub(crate) fn is_for_radio(&self, part: u32) -> bool {
+        self.parts[part as usize].value.is_some_and(|h| (1e-12..40e-9).contains(&h))
     }
 
     /// Whether this net is the supply behind a small resistor in which the part measures its current.
@@ -467,6 +474,17 @@ mod tests {
             two("LED_SMD:LED_0603", "D1", "red", "/LED_A", "GND"),
         ];
         parse(&text)
+    }
+
+    #[test]
+    fn a_bead_on_the_pads_of_something_else_is_one() {
+        let board = parse(&[
+            two("Capacitor_SMD:C_0603", "FB2", "BLM18PG181SN1D", "+5V", "/A"),
+            two("Resistor_SMD:R_0603", "FB3", "600R", "+5V", "/B"),
+            two("Capacitor_SMD:C_0603", "C2", "1u", "+5V", "GND"),
+        ]);
+        let roles = Roles::of(&board);
+        assert_eq!(roles.parts.iter().map(|p| p.kind).collect::<Vec<_>>(), [Kind::Ferrite, Kind::Ferrite, Kind::Capacitor]);
     }
 
     #[test]

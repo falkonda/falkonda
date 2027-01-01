@@ -7,8 +7,7 @@ use crate::{Bench, Says, amps, three};
 use ecad_roles::NetKind;
 
 /// What all of this can't say.
-pub const NO_LAB: &str = "This is an estimate and never a pass: only a laboratory can tell. Against three published \
-measurements it was 3 to 11 dB off in the mean, and up to 24 dB at single tones. It knows nothing of edges that ring, of \
+pub const NO_LAB: &str = "This is an estimate and never a pass: only a laboratory can tell. It knows nothing of edges that ring, of \
 transformers and mains inputs, of drivers for motors and lights, and of heat sinks. A device with an adapter for the wall is \
 measured at the wall, behind the adapter.";
 

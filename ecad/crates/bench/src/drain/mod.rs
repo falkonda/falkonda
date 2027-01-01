@@ -10,6 +10,7 @@ mod read;
 
 pub use asks::{Asks, Told};
 pub use read::{Cells, Way};
+pub(crate) use read::row;
 
 use crate::live::tally::{WAYS, way};
 use crate::element::{Curve, Does, Element, End};

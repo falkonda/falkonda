@@ -243,6 +243,8 @@ pub struct Report {
     pub lives: Vec<Life>,
     /// The same for all that wears out or gets empty.
     pub ages: Ages,
+    /// What it takes while everything sleeps, if anything feeds it.
+    pub asleep: Option<crate::Asleep>,
     /// Parts whose model is a guess, and those that have none.
     pub guessed: Vec<u32>,
     /// Chips and other parts with figures that are usual for their family, which nobody has compared
@@ -321,6 +323,7 @@ impl Report {
             choices: bench.choices(&runs.states()),
             lives,
             ages,
+            asleep: bench.asleep().ok().flatten(),
             spreads: runs.spreads,
             maps: runs.warmth.maps(&body, scale.0, scale.1),
             scale,

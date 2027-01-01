@@ -441,6 +441,8 @@ mod tests {
         let mut names = Vec::new();
         for &c in Command::ALL {
             assert!(!c.name().is_empty() && c.name().chars().count() <= 42, "{c:?} has no name, or a long one");
+            // The server that adds up usage numbers takes only such names.
+            assert!(c.name().trim_end_matches('…').bytes().all(|b| (b' '..=b'~').contains(&b) && !b"<>\"\\{}".contains(&b)), "{c:?}");
             assert!(!names.contains(&c.name()), "{} is there twice", c.name());
             names.push(c.name());
             assert!((10..=78).contains(&c.says().chars().count()) && !c.says().ends_with('.'), "{c:?} doesn't say when one needs it, or in too many words");

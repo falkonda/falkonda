@@ -252,7 +252,7 @@ impl App {
     pub fn laid(&self) -> Option<&Page> { self.flat.as_ref().filter(|p| self.here == Some(p.work)) }
     pub fn open_flat(&mut self, body: Option<Name>) {
         if self.laid().is_some() { self.close_flat(); return; }
-        if self.work().is_some_and(|w| w.sketch.is_some()) { self.leave_sketch(true); }
+        self.leave_open();
         if self.tool().is_some() { self.leave_tool(true); }
         (self.menu, self.ring, self.find, self.sheet, self.export) = (None, None, None, None, None);
         self.dirty = true;
@@ -262,9 +262,11 @@ impl App {
         self.close_picture();
         self.close_paper();
         self.close_trial();
+        self.close_make();
         self.close_flat();
         self.close_print();
         self.close_mill();
+        self.close_nest();
         let t = self.t;
         let Some(w) = self.work_mut() else { return };
         // the body that is picked, or the first sheet that shows

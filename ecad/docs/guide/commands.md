@@ -235,7 +235,7 @@ Words in capitals are yours to fill in. What says *After 0.8.0* comes with the v
 | --- | --- |
 | `ecad simulate SCHEMATIC` | what a circuit does: at rest, over time, at each frequency, with other values |
 | `ecad model SCHEMATIC U1 FILE` | gives a part the SPICE model of its maker; `--try` only shows which pins belong together. *After 0.8.0* |
-| `ecad simulate BOARD` | volts, amps and heat of the whole board; `--lost NET` tells where a supply loses voltage |
+| `ecad simulate BOARD` | volts, amps and heat of the whole board, what it takes asleep, and how far off such numbers usually are; `--lost NET` tells where a supply loses voltage |
 | `ecad live BOARD STEP` | runs the board as if it lay on the table: which lamps shine, what turns |
 | `ecad shocks BOARD` | what sparks from hands and coils that are switched off break. |
 | `ecad broken BOARD` | what happens when each part breaks, and whether your test finds it. |

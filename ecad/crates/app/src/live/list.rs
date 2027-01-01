@@ -10,6 +10,7 @@ use crate::icons::Icon;
 use crate::plot::{self, Plot, seconds};
 use crate::theme;
 use crate::ui::{Area, Side, Ui, id, text};
+use ecad_bench::trust::Kind;
 use ecad_bench::{Drive, Hand, Told, Touch, amps, three};
 use ecad_board::NetId;
 
@@ -188,8 +189,18 @@ impl Live {
             self.pins(ui, doc, at, &mut y);
             self.lights(ui, doc, at, &mut y);
             self.chips(ui, doc, at, &mut y);
+            self.sure(ui, at, &mut y);
             y - at.y
         });
+    }
+
+    /// How far off such numbers are on real boards.
+    fn sure(&self, ui: &mut Ui, at: Area, y: &mut f32) {
+        head(ui, at, y, say!("How sure is this?"));
+        let kinds = [(true, Kind::Awake), (!self.shown.sounds.is_empty(), Kind::Sound), (!self.shown.motors.is_empty(), Kind::Motor)];
+        for (_, kind) in kinds.into_iter().filter(|k| k.0) {
+            crate::sure::show_named(ui, at.inset(14.0, 0.0), y, kind);
+        }
     }
 
     fn pace(&mut self, ui: &mut Ui, at: Area, y: &mut f32) {

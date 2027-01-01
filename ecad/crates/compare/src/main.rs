@@ -27,6 +27,7 @@ mod fills;
 mod frame;
 mod libraries;
 mod live;
+mod measured;
 mod nets;
 mod pages;
 mod plain;
@@ -185,7 +186,8 @@ fn whole() -> Option<ExitCode> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mut options = whole::Options { only: Vec::new(), at_once: 2, limit: std::time::Duration::from_secs(300) };
     let mut paths = Vec::new();
-    let (mut fetch, mut run, mut touched) = (false, false, false);
+    let (mut fetch, mut run, mut touched, mut measured) = (false, false, false, false);
+    let (mut write, mut note) = (None, None);
     let mut args = args.iter();
     while let Some(a) = args.next() {
         let number = |or| args.clone().next().and_then(|n| n.parse().ok()).unwrap_or(or);
@@ -193,6 +195,9 @@ fn whole() -> Option<ExitCode> {
             "--fetch" => fetch = true,
             "--whole" => run = true,
             "--touch" => touched = true,
+            "--measured" => measured = true,
+            "--write" if measured => write = Some(Path::new(args.next()?)),
+            "--note" if measured => note = Some(Path::new(args.next()?)),
             "--only" => options.only = args.next()?.split(',').map(str::to_owned).collect(),
             "--at-once" => {
                 options.at_once = number(2).max(1) as usize;
@@ -206,6 +211,7 @@ fn whole() -> Option<ExitCode> {
         }
     }
     let result = match paths[..] {
+        [folder] if measured => measured::run(folder, &options.only, write, note),
         [list, folder] if fetch => whole::fetch(list, folder),
         [list, folder] if touched => touch::run(list, folder),
         [list, folder, out] if run => whole::run(list, folder, out, &options),

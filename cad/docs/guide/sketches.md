@@ -158,7 +158,7 @@ to measure from. Pick any line and press `X` to change it into one, and back.
 ![Six holes from one](images/sketches/pattern.webp)
 
 - Pick what should be repeated and take **Pattern**, or take it first, click the things and press `Enter`.
-- On the right choose **In a row** or **In a ring**, and type **How many** and the **Distance**. With **First to last** you give the whole
+- On the right choose **In rows** or **In a circle**, and type **How many** and the **Distance**. With **First to last** you give the whole
   length instead. More **Rows** make a grid. **Direction** turns a row, and **Along** makes it follow a line you click.
 - A ring goes around the origin. Click the name beside **Around**, then a circle or a point, to choose another middle.
 - The copies follow the original: change a size or a line of it, and all of them change. Constraints and dimensions belong to the original only.

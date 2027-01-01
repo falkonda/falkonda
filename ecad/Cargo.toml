@@ -29,6 +29,7 @@ ecad-route = { path = "crates/route" }
 ecad-rules = { path = "crates/rules" }
 ecad-text = { path = "crates/text" }
 ecad-tell = { path = "crates/tell" }
+ecad-count = { path = "crates/count" }
 ecad-teardrop = { path = "crates/teardrop" }
 ecad-scene = { path = "crates/scene" }
 ecad-replace = { path = "crates/replace" }

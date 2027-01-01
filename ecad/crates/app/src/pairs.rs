@@ -803,6 +803,7 @@ impl Pairs {
         }
         if self.list.is_some() {
             says(ui, at, y, say!("A choice is written into the board, for the factory too. Undo takes it back. Loss and εr are for 10 GHz."), theme::QUIET);
+            crate::sure::show_named(ui, at.inset(14.0, 0.0), y, ecad_bench::trust::Kind::Loss);
         }
         pressed
     }

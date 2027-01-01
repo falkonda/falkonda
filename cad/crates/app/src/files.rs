@@ -178,7 +178,8 @@ impl App {
             // on the page for pictures a photo is light, everywhere else something to draw over
             e if crate::base::ENDS.contains(&e) && self.page().is_none() => self.bring_image(p, None),
             e if PHOTOS.contains(&e) => self.pic_photo(p),
-            "mp3" => self.pic_music(p),
+            "mp4" | "mov" | "m4v" => self.clip_add(p, None),
+            "mp3" | "wav" | "m4a" | "aac" => self.pic_music(p),
             _ if self.file.path.as_deref() == Some(&p) => { let first = self.works.first().map(|w| w.id); self.go(self.tabs.first().copied().or(first)); }
             _ => {
                 let shown = short(&p);
@@ -354,9 +355,11 @@ impl App {
         self.close_picture();
         self.close_paper();
         self.close_trial();
+        self.close_make();
         self.close_flat();
         self.close_print();
         self.close_mill();
+        self.close_nest();
         if !self.guests_agree() { return; }
         self.save_all();
         if let Some(e) = self.file.failed.clone() {

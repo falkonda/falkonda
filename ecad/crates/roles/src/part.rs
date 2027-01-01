@@ -91,10 +91,13 @@ fn prefix(reference: &str) -> &str {
     &reference[..end]
 }
 
-const PROTECTION: [&str; 29] = [
+/// Lamps, those with a chip of their own among them.
+const LAMPS: [&str; 5] = ["LED", "WS2812", "WS2813", "SK6812", "APA102"];
+const PROTECTION: [&str; 34] = [
     "TVS", "ESD", "RCLAMP", "PUSB3", "TPD", "USBLC", "PRTR", "SP05", "SRV05", "PESD", "SMBJ", "SMAJ",
     "SMF", "SMCJ", "SMDJ", "SM6T", "P6KE", "P6SMB", "1.5KE", "VARISTOR",
     "CM1213", "UAD8C", "GDT_", "CDSOT", "IP4220", "NUP2", "NUP4", "SM712", "D3V3X",
+    "DF2B", "DF2S", "DF3A", "DF5A", "DF6A",
 ];
 
 /// What names say of parts whose reference tells nothing, as many people call all others `U`.
@@ -179,7 +182,9 @@ pub(crate) fn kind_of(f: &Footprint, has_names: bool) -> Kind {
     if contains(name, &["NETTIE", "NET_TIE"]) || (letters == "NT" && pins <= 4) {
         return Kind::NetTie;
     }
-    if contains(name, &["SOLDERJUMPER", "SOLDER_JUMPER"]) || (matches!(letters, "JP" | "SJ") && pins <= 4) {
+    let is_plug = contains(name, &["JST"]) || contains(&value, &["JST", "LIPO"]);
+    let is_jumper = contains(name, &["SOLDERJUMPER", "SOLDER_JUMPER", "NC_TRACE", "NC_BY_TRACE", "SMT-JUMPER", "PAD-JUMPER"]);
+    if is_jumper || (matches!(letters, "JP" | "SJ") && pins <= 4 && !is_plug) {
         return Kind::Jumper;
     }
     let guards = pins <= 12 && (contains(&value, &PROTECTION) || contains(name, &["D_TVS", "VARISTOR"]));
@@ -187,6 +192,8 @@ pub(crate) fn kind_of(f: &Footprint, has_names: bool) -> Kind {
         return Kind::Protection;
     }
     let from_group = match group {
+        // Drawn on the pads of a resistor or a capacitor, as beads are as large.
+        _ if letters == "FB" && pins == 2 => Some(Kind::Ferrite),
         _ if group.starts_with("RESISTOR") => Some(Kind::Resistor),
         _ if group.starts_with("CAPACITOR") => Some(Kind::Capacitor),
         _ if group.starts_with("INDUCTOR") => Some(if letters == "FB" { Kind::Ferrite } else { Kind::Inductor }),
@@ -213,7 +220,8 @@ pub(crate) fn kind_of(f: &Footprint, has_names: bool) -> Kind {
         "L" if pins <= 4 => Kind::Inductor,
         "FB" | "FL" | "FER" | "BLM" | "EMI" => Kind::Ferrite,
         "LED" => Kind::Led,
-        "D" | "CR" | "DZ" | "ZD" if contains(name, &["LED"]) || contains(&value, &["LED"]) => Kind::Led,
+        "D" | "CR" | "DZ" | "ZD" if contains(name, &LAMPS) || contains(&value, &LAMPS) => Kind::Led,
+        "JP" => Kind::Connector,
         "D" if contains(&value, &["RED", "GREEN", "BLUE", "YELLOW", "WHITE", "ORANGE", "AMBER"]) => Kind::Led,
         "D" | "CR" | "DZ" | "ZD" | "TVS" if pins <= 12 => Kind::Diode,
         "Q" | "T" | "TR" | "M" if pins <= 9 && contains(name, &["SOT", "TO", "SC", "DFN", "SON", "FET", "DPAK"]) => {

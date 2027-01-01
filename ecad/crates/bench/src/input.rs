@@ -304,6 +304,12 @@ fn guess(b: &Builder, rails: &Rails, rail: u32, entry: Option<(Kind, &str)>) -> 
         let cell = battery_volts(text);
         let count = match holder(text) {
             Some((_, count)) if count > 1 => count as f64,
+            // One of lithium is above 3.3 V nearly until it is empty.
+            // What is called 5 V behind it has them from a plug, as no number of its cells gives that.
+            _ if cell > 3.0 => {
+                let volts = volts.filter(|v| !(4.3..5.6).contains(v));
+                (volts.unwrap_or(least - 0.5) / cell / 1.15).ceil().max(1.0)
+            }
             _ => (volts.unwrap_or(least) / cell / 1.15).ceil().max(1.0),
         };
         return cell * count;
@@ -426,8 +432,8 @@ impl Builder<'_> {
     }
 
     /// Connects power at every connector that seems to bring it. `is_last`: whatever still has none
-    /// gets it out of nowhere.
-    pub fn inputs(&mut self, rails: &mut Rails, inputs: &mut Vec<Input>, is_last: bool) {
+    /// gets it out of nowhere. `later`: what regulators will make whose voltage isn't known yet.
+    pub fn inputs(&mut self, rails: &mut Rails, inputs: &mut Vec<Input>, later: &[NetId], is_last: bool) {
         let v = self.view;
         let mut fed: BTreeSet<u32> = BTreeSet::new();
         let is_source =
@@ -443,6 +449,7 @@ impl Builder<'_> {
             };
             fed.extend(out.net(&v).map(|n| rails.of(n)));
         }
+        fed.extend(later.iter().map(|&n| rails.of(n)));
         // And what one makes that is off has none.
         fed.extend(self.off.iter().map(|&(_, n)| rails.of(n)));
         let made = fed.clone();
@@ -533,7 +540,10 @@ impl Builder<'_> {
             }
             let net = rails.main(&v, rail);
             let told = rails.volts[rail as usize];
-            let volts = told.unwrap_or_else(|| guess(self, rails, rail, None));
+            // Soldered on, or with a holder that says nothing.
+            let is_cell = told.is_none() && is_cell_name(v.net_name(net));
+            let usual = |b: &Self| if is_cell { LITHIUM } else { guess(b, rails, rail, None) };
+            let volts = told.unwrap_or_else(|| usual(self));
             rails.learn(net, volts);
             let element = self.elements.len();
             self.add(NOBODY, Does::Source { volts, ohms: CABLE }, [End::Net(net), End::Ground]);
@@ -543,7 +553,7 @@ impl Builder<'_> {
                 part: None,
                 volts,
                 is_guess: told.is_none(),
-                cells: 0,
+                cells: u32::from(is_cell),
                 is_mains: behind(self, rails, rail).is_mains,
                 span: None,
             });
@@ -551,6 +561,15 @@ impl Builder<'_> {
             spread(self, rails, &mut fed);
         }
     }
+}
+
+/// A lithium cell most of the time, in volts.
+pub(crate) const LITHIUM: f64 = 3.7;
+
+/// Whether a net is called like the upper end of a battery that feeds a board.
+pub(crate) fn is_cell_name(net: &str) -> bool {
+    const NAMES: [&str; 10] = ["VBAT", "V_BATT", "V_BAT", "BAT", "BATT", "+BATT", "VBATT", "LIPO", "BAT+", "+BAT"];
+    NAMES.contains(&net.rsplit('/').next().unwrap_or("").to_uppercase().as_str())
 }
 
 /// The part of an element that belongs to none.

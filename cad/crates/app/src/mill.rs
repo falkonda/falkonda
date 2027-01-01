@@ -171,7 +171,7 @@ impl App {
 
     pub fn open_mill(&mut self) {
         if self.mills().is_some() { self.close_mill(); return; }
-        if self.work().is_some_and(|w| w.sketch.is_some()) { self.leave_sketch(true); }
+        self.leave_open();
         if self.tool().is_some() { self.leave_tool(true); }
         (self.menu, self.ring, self.find, self.sheet, self.export) = (None, None, None, None, None);
         self.dirty = true;
@@ -182,10 +182,12 @@ impl App {
         self.close_paper();
         self.close_trial();
         self.close_flat();
+        self.close_make();
         self.close_norms();
         self.close_wear();
         self.close_stock();
         self.close_print();
+        self.close_nest();
         self.close_mill();
         let clock = self.clock;
         let Some(w) = self.work_mut() else { return };
@@ -472,7 +474,7 @@ impl App {
         match k {
             "mill around" => i(of(q.around, g[0]), Is::Length, 0.0, 200.0, "Around the part"), "mill above" => i(of(q.above, g[1]), Is::Length, 0.0, 100.0, "Above the part"), "mill below" => i(of(q.below, g[2]), Is::Length, 0.0, 200.0, "Below the part"),
             "mill grip" => i(of(q.grip, p.map_or(5.0, |p| p.grip)), Is::Length, 1.0, 100.0, "Held by the jaws"),
-            "mill leave" => i(of(q.leave, if self.machine().stiff < 0.3 { 0.15 } else { 0.2 }), Is::Length, 0.0, 3.0, "Left for the last pass"), "mill ridge" => i(q.ridge, Is::Length, 0.001, 0.5, "Ridges on curves"),
+            "mill leave" => i(of(q.leave, if self.machine().stiff < 0.3 { 0.15 } else { 0.2 }), Is::Length, 0.0, 3.0, "Stock to leave"), "mill ridge" => i(q.ridge, Is::Length, 0.001, 0.5, "Scallop height"),
             "mill hurry" => i(q.hurry, Is::Percent, 5.0, 300.0, "Feeds"), "mill spindle" => i(if q.spindle > 0.0 { q.spindle } else { self.machine().turns[1] }, Is::Count, 1.0, 60_000.0, "Fastest turns a minute"),
             _ => None,
         }

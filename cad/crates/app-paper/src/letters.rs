@@ -149,7 +149,7 @@ pub fn has_letter(c: char) -> bool { c.is_whitespace() || !std::ptr::eq(glyph(c)
 pub fn text_width(text: &str, h: f64) -> f64 { walk(text, |_, _| {}) * h / 10.0 }
 
 /// The strokes of a text that begins at `at` on the line it stands on, on paper, where y counts down. `turn` leads counter-clockwise.
-pub(crate) fn strokes(text: &str, h: f64, at: Vec2, turn: f64) -> Vec<Vec<Vec2>> {
+pub fn strokes(text: &str, h: f64, at: Vec2, turn: f64) -> Vec<Vec<Vec2>> {
     let (s, c) = turn.sin_cos();
     let k = h / 10.0;
     let mut out = vec![];

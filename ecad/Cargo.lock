@@ -988,6 +988,7 @@ dependencies = [
  "ecad-collection",
  "ecad-compute",
  "ecad-connect",
+ "ecad-count",
  "ecad-datasheet",
  "ecad-diff",
  "ecad-draft",
@@ -1486,15 +1487,18 @@ dependencies = [
 name = "ecad-compare"
 version = "0.2.0"
 dependencies = [
+ "ecad-bench",
  "ecad-board",
  "ecad-connect",
  "ecad-drc",
  "ecad-fill",
  "ecad-geom",
+ "ecad-intent",
  "ecad-library",
  "ecad-poly",
  "ecad-project",
  "ecad-render",
+ "ecad-roles",
  "ecad-rules",
  "ecad-scene",
  "ecad-schematic",
@@ -1549,6 +1553,15 @@ dependencies = [
  "ecad-signal",
  "ecad-sim",
  "rayon",
+]
+
+[[package]]
+name = "ecad-count"
+version = "0.2.0"
+dependencies = [
+ "ecad-save",
+ "serde_json",
+ "ureq",
 ]
 
 [[package]]

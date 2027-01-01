@@ -26,6 +26,7 @@ pub fn sheet(v: &mut V<'_>) -> Vec<El> {
         Some(Sheet::Export) => crate::export::sheet(v),
         Some(Sheet::Coming) => crate::foreign::coming(v),
         Some(Sheet::Came) => crate::foreign::came(v),
+        Some(Sheet::Tells) => crate::tells::sheet(v),
         Some(Sheet::Ask(q)) => ask(v, q),
     }
 }
@@ -131,7 +132,7 @@ pub fn steer_cards(v: &V<'_>, tall: bool) -> El {
             let with = says.split_once(" + ").map_or(String::new(), |(k, _)| format!("{k} + "));
             row().gap(if tall { 7.0 } else { 8.0 }).kid(icon(ic, 32.0).thick(1.0).inks(Inks { ink: t.ink3, new: t.blue, gone: t.ink3 }).margin(0.0, -4.5, 0.0, -4.5)).kid(if tall { line(&format!("{with}{what}"), size(13.0), t.ink2) } else { para(format!("{with}{what}"), size(13.0), t.ink2).high(1.2).max_w(48.0) })
         };
-        let e = col().id(("steer", s.name())).even().round(R3).pads(11.0, if tall { 8.0 } else { 13.0 }, 10.0, if tall { 12.0 } else { 13.0 }).gap(7.0).fill(t.field).cursor(Cursor::Hand).click(change(move |a| a.set.steer = s)).kid(line(s.name(), bold(), t.ink)).kid(if tall { col().gap(5.0) } else { row().gap(12.0) }.kid(one(turn, "turn")).kid(one(go, "move")));
+        let e = col().id(("steer", s.name())).even().round(R3).pads(11.0, if tall { 8.0 } else { 10.0 }, 10.0, if tall { 12.0 } else { 11.0 }).gap(7.0).fill(t.field).cursor(Cursor::Hand).click(change(move |a| a.set.steer = s)).kid(line(s.name(), bold(), t.ink)).kid(if tall { col().gap(5.0) } else { row().gap(8.0) }.kid(one(turn, "turn")).kid(one(go, "move")));
         if on { e.ring(2.0, t.blue) } else { e.ring(0.5, t.line).hover_ring(1.0, t.blue_line) }
     };
     let all = Steer::ALL;
@@ -259,7 +260,7 @@ fn about(v: &V<'_>) -> El {
     let row_of = |name: &str, law: &str, say: &str| col().pad(0.0, 8.0).line_top(t.line2).kid(row().gap(10.0).justify(Put::Between).kid(line(name, bold(), t.ink)).kid(text(law, small()).ink(t.ink3))).kid(para(say, size(14.0), t.ink2));
     // no logo here: the one in the bar stays in sight, and one is enough
     col().kid(row().margin(8.0, 0.0, 14.0, 0.0).kid(col().kid(text(crate::who().name, size(20.0).weight(600)).ink(t.ink)).kid(text(format!("Version {}", crate::who().version), body()).ink(t.ink2))))
-        .kid(row().margin(0.0, 0.0, 14.0, 0.0).kid(link(t, "Report a problem", act(|a| a.open_page(&crate::fault::form())))))
+        .kid(row().margin(0.0, 0.0, 14.0, 0.0).kid(link(t, "Report a problem", act(|a| a.open_tells(None)))))
         .kid(group(t, "What it is made of"))
         .kid(row_of("OCCT-Rust", "LGPL 2.1 with exception", "The kernel. It builds the exact shapes and reads and writes STEP. A project of its own, by Thrivima-Labs: any program can use it."))
         .kid(row_of("Everything around it", "GPL 3 or later", "The window, the drawing of parts, the sketches and the steps."))
@@ -360,6 +361,9 @@ fn keyboard(v: &V<'_>) -> Vec<El> {
             match now.on(p.sketch, k) {
                 Some(h) => says(Some(h.1), &format!("**{k}   {}**   {}", h.2, h.3)).maybe(held.then(|| btn(t, None, "Use another key", Look::Plain, act(move |a| a.keys.moving = Some((h.2.into(), k1.clone())))))),
                 None => says(None, &format!("**{k}**   Free here")).maybe((held && !bare.is_empty()).then(|| btn(t, None, "Give it to a tool", Look::Plain, act(move |a| {
+                    // a long list is read by its first letters
+                    let mut bare = bare.clone();
+                    bare.sort_by_key(|q| q.2);
                     let l = bare.iter().map(|q| { let (name, k) = (q.2, k1.clone()); entry(Some(q.1), name, act(move |a| a.new_rule(name, &k, None))) }).collect();
                     a.open_menu(To::Key(key("give")), Side::BelowEnd, l);
                 })).id("give"))),

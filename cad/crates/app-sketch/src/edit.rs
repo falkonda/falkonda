@@ -82,7 +82,7 @@ impl Sketch {
         if why.is_some() || !kind.is_size() { return why; }
         let v = v?;
         if !v.is_finite() { return Some(NO_NUMBER); }
-        if matches!(kind, K::Angle(..)) { return None; }
+        if matches!(kind, K::Angle(..)) { return no(v.abs() > FAR, "That angle is far too large."); }
         if v.abs() > FAR { return Some(TOO_FAR); }
         // a minus only makes sense where a size has two sides
         no(!(v >= LEAST || matches!(kind, K::Gap(..) | K::Apart(..)) && v.abs() >= LEAST || matches!(kind, K::Dist { along: Some(_), .. })), TOO_SMALL)

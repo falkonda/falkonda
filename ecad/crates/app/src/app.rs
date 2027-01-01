@@ -194,6 +194,10 @@ pub enum Request {
     Shade(theme::Shade),
     /// Opens a design in a tab of its own. Only an app inside another program asks for it.
     Beside(Beside),
+    /// Opens the page where one tells us something, in the program that this app is inside of.
+    Problem,
+    /// Lets the program that this app is inside of say that something went wrong, and offer to report it.
+    Fault,
     /// Shows what there is to say about new versions of the program that this app is inside of.
     Newer,
     /// Closes, and opens the version that was just put in place, with this file.
@@ -997,7 +1001,9 @@ impl App {
     fn hear_of_faults(&mut self) {
         let new = self.compute.take_faults();
         self.faults += new;
-        if new > 0 && self.notice.as_ref().is_none_or(|n| !n.error) {
+        if new > 0 && self.inside {
+            self.requests.push(Request::Fault);
+        } else if new > 0 && self.notice.as_ref().is_none_or(|n| !n.error) {
             let text = say!("This program has a fault, and something could not be worked out. Your work is still here.");
             self.tell(text.to_owned(), true);
         }
@@ -1171,6 +1177,8 @@ impl App {
 
     pub fn run(&mut self, command: Command) {
         self.settle_change();
+        // Does nothing unless the person switched usage numbers on.
+        ecad_count::tool(command.name());
         // Its key does the like on a page.
         let is_mirrored = command == Command::Flip && self.on_schematic();
         let command = if is_mirrored { Command::MirrorDown } else { command };
@@ -1329,6 +1337,7 @@ impl App {
             Command::Preferences => self.open_prefs(),
             Command::Keys => self.open_keys(),
             Command::About => self.open_about(),
+            Command::Problem if self.inside => self.requests.push(Request::Problem),
             Command::Problem => {
                 let link = crate::start::blank_letter().link();
                 self.requests.push(Request::Show(link.into()));

@@ -82,7 +82,7 @@ impl Session {
 /// In a few words what it is.
 fn short(r: &Repeat, c: Option<&Copies>) -> String {
     let n = c.map_or(0, |c| (c.many * c.rows).saturating_sub(r.skip.iter().filter(|s| (s.0 as usize) < c.many && (s.1 as usize) < c.rows).count()));
-    match (r.ring, c) { (_, None) => if r.ring { "In a ring".into() } else { "In a row".into() }, (true, _) => format!("{n} in a ring"), (_, Some(c)) if c.rows > 1 => format!("{n} in {} rows", c.rows), _ => format!("{n} in a row") }
+    match (r.ring, c) { (_, None) => if r.ring { "In a circle".into() } else { "In rows".into() }, (true, _) => format!("{n} in a circle"), (_, Some(c)) if c.rows > 1 => format!("{n} in {} rows", c.rows), _ => format!("{n} in a row") }
 }
 /// The rows of the patterns, for the panel when nothing is picked.
 pub fn list(v: &V<'_>, s: &Session) -> Option<El> {
@@ -225,7 +225,7 @@ pub fn card(v: &V<'_>, s: &Session, id: u32) -> Vec<El> {
     let n = |name: &str, k: &'static str| kv(t, name, a.num(doc(s.step, Key(k, id)), "right", How::Plain));
     let c = s.copies(id);
     let mut out = vec![crate::view::right::title(t, Some("pattern"), "Pattern", Some(para(format!("{}. The copies follow the original.", short(r, c)), body(), t.ink2)))];
-    let mut e = vec![seg(t, "repeat kind", true, vec![(None, "In a row".into(), !r.ring, set(|r| r.ring = false)), (None, "In a ring".into(), r.ring, set(|r| r.ring = true))])];
+    let mut e = vec![seg(t, "repeat kind", true, vec![(None, "In rows".into(), !r.ring, set(|r| r.ring = false)), (None, "In a circle".into(), r.ring, set(|r| r.ring = true))])];
     if let Some((_, why)) = s.know.wrong.iter().find(|w| w.0 == id) { e.push(note(t, Mood::Bad, &super::rules::cap(why), vec![]).margin(8.0, 0.0, 0.0, 0.0)); }
     e.push(n("How many", "many").margin(6.0, 0.0, 0.0, 0.0));
     let names = |n: u32| super::rules::low(&super::rules::thing(&s.know.names, EntityId::new(n)));

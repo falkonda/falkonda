@@ -57,6 +57,17 @@ Goal: any normal board gives a useful result without setup, and later with every
 - Protection diodes only matter over time (`guard.rs`): surge kinds by the voltage in their name, others start at 7 V with 1.2 Ω.
 - A jump is a mistake (`is_bad`) if a part on that supply is known for less (`limits.txt`). Processors are in `limits.txt` too, by what they are made for (5.5 V for an ATmega, which bears 6.0). If all parts are known to take it, nothing is said. With a chip that nobody knows it is a hint from 1.2 times the voltage on that names the chip; with transistors only, from 1.6 times and 6.5 V on. 5 V from a live USB cable jumps to 7 V and more on a few microfarads: that is real. The ready USB block has 0.47 Ω and 4.7 µF against it (`time.rs` in the tests).
 
+- **Asleep** (`asleep.rs`): all sources but the battery are cut (without one the highest supply stays), programs let go of their pins, and each part takes what its field `Sleep`, `drain.txt`
+  or `asleep.txt` says, else 3 µA. Regulators take their own current. Then whatever has its pin EN low goes off, up to four times in a row. `battery-life.md` is the same with the real program.
+- **Chips that choose between plug and battery** (pins VBUS, BAT and SYS: `power_path` in `feed.rs`) are two ideal diodes to SYS. What else they make comes out of SYS.
+- **An ESP32 feeds its memory** (`gives_memory` in `stand.rs`): 5 Ω from its supply to VDD_SPI. Without that the memory was fed out of nowhere.
+- Jumpers whose footprint says `NC_TRACE` or `NC_BY_TRACE` are closed. A diode without names at its pins that would feed the USB plug from the board is turned round.
+- What a regulator makes never comes from a connector, also while nobody knows its voltage (`later` in `Builder::inputs`).
+- The pin that sets an adjustable regulator is no supply (`is_supply`). What a regulator makes with a knob is taken from the name behind its diode, else as 3.3 V.
+- A bead drawn on the pads of a resistor or a capacitor is a bead by its `FB` (`ecad-roles`). Before, a whole board could lose its supply there.
+- Amplifiers for radio waves (pins RF…, OPHI) get power through coils and are no converters (`is_radio` in `feed.rs`).
+- **How far off it is**: [measured-boards](measured-boards.md). Run its command after a change of any model.
+
 - Running board: the circuit is that over time (`time.rs`, `Made::Live`) with normal loads. Outputs of chips are resistors to the supply and to ground that are switched (`ports.rs`). A threshold that is crossed within a step makes the step end there, so edges are in the right place however long the steps are. Inputs have hysteresis, also a hair for plain ones, or a slow input would never settle.
 - After each switched resistor the first step has 10 ps and its error isn't looked at, as nothing tells it (`sim/src/live.rs`). Shorter steps don't help there: a jump stays a jump. Then steps grow tenfold as long as they are far from the allowed error. One edge takes about 35 rounds.
 - Every coil and cable has 100 Ω for each µH across it, or pulling a cable makes millions of volts.

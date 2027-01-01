@@ -227,6 +227,7 @@ impl<'a> Finder<'a> {
                 let coil = self.on(net).iter().copied().find(|r| {
                     let Some(far) = self.roles.other_side(*r) else { return false };
                     self.kind(r.part) == Kind::Inductor
+                        && !self.roles.is_for_radio(r.part)
                         && (self.net_kind(far) == NetKind::Supply || self.is_behind_sense(chip, far))
                 });
                 let Some(coil) = coil else { continue };

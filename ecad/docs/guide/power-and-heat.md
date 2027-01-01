@@ -42,6 +42,24 @@ Copper is no perfect wire. A thin track with 2 A on it can lose half a volt.
 
 On a ground it is the other way round: its voltage rises.
 
+## What it takes asleep
+
+*Comes after 0.8.0.*
+
+**Asleep** in the list of *Power and thermal analysis* adds up what the board takes while its programs sleep: chips at rest, regulators without a load, lamps and
+resistors that nobody can turn off. You need no program for it, so you see early that a power lamp takes more than all chips together.
+
+- *A guess* stands where nobody wrote the current of a chip down. Give the part a field `Sleep` with `5uA` from its data sheet, and it counts.
+- With your program in it, [Battery life](what-can-go-wrong.md#how-long-the-battery-lasts) is more exact.
+
+## How far off is this?
+
+*Comes after 0.8.0.*
+
+Below the numbers stands how far off they usually are, for instance "usually 30 % off, at worst 5.5 times". It comes from 45 boards that others built, measured and
+published, each compared with what Falkonda says of the same board. All of them, with their sources and what is weak, are
+in [one table](https://github.com/falkonda/falkonda/blob/main/ecad/docs/notes/measured-boards.md). Where nobody published a measurement, it says that it was never compared.
+
 ## What each part has to bear
 
 A capacitor made for 16 V stands at 24. It works, for a week.

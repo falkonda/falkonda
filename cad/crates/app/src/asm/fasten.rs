@@ -75,7 +75,8 @@ impl Field<'_> {
             let mut runs: Vec<(Aim, Vec<Seg>)> = vec![];
             for q in all.iter().filter(|q| q.hollow && !is_norm(q.comp)) {
                 seen.insert((q.piece, q.face));
-                if q.cone { continue; }
+                // a cone alone is no hole for a screw, but one with a pipe thread tells what it is for
+                if q.cone && !f.piped(q) { continue; }
                 let aim = Aim { piece: q.piece, face: q.face, axis: x };
                 let s = f.hole(&aim);
                 if !s.is_empty() { runs.push((aim, s)); }
@@ -99,7 +100,8 @@ impl Field<'_> {
         for z in [aim.axis.z, -aim.axis.z] {
             let aim = Aim { axis: Axis { z, ..aim.axis }, ..*aim };
             let segs = self.hole(&aim);
-            let round: Vec<&Seg> = segs.iter().filter(|s| !s.of.cone).collect();
+            let mut round: Vec<&Seg> = segs.iter().filter(|s| !s.of.cone).collect();
+            if round.is_empty() { round = segs.iter().filter(|s| self.piped(&s.of)).collect(); }
             let (Some(first), Some(last)) = (round.first(), round.last()) else { continue };
             // it has to be open there, with room for the way in
             let least = round.iter().map(|s| s.d).fold(f64::INFINITY, f64::min);
@@ -124,6 +126,8 @@ impl Field<'_> {
         let sure = parts > 1 || plan.as_ref().is_ok_and(|p| ["insert", "ball"].contains(&p.of));
         Some(Empty { aim, mouth, sure, plan })
     }
+    /// Whether a face belongs to a hole with a pipe thread.
+    fn piped(&self, r: &Turned) -> bool { self.made_for(r.piece, r.face).is_some_and(|k| app_doc::tables::pipe(k.1).is_some()) }
     /// The plan for a hole by what it looks like, and whether somebody said what the hole is for.
     pub fn choose(&self, aim: &Aim, style: &Style, by_hand: Option<&'static str>, parts: Option<usize>) -> (Result<Plan, String>, bool) {
         let site = Site { a: self, aim: *aim, rounds: self.on_axis(&aim.axis), segs: self.hole(aim) };

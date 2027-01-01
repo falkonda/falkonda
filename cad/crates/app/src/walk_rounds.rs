@@ -23,7 +23,7 @@ fn some(l: &[(&str, &str)]) -> Vec<(String, String)> { l.iter().map(|x| (x.0.int
 #[test]
 fn from_one_end_to_the_other() {
     let mut d = Desk::block("vary", 60.0, 40.0, 20.0);
-    d.hit(0.0, -20.0, 20.0).go("key F; type 8; click Changing");
+    d.hit(0.0, -20.0, 20.0).go("key F; type 8; click Variable");
     assert_eq!(d.vary(), ("8".into(), "4".into(), vec![], true), "{}", d.told());
     let soft = |x: f64| x * x * (3.0 - 2.0 * x);
     // on the front edge the start is at the left
@@ -61,7 +61,7 @@ fn around_a_rim_there_is_no_end() {
     let mut d = Desk::empty("rim");
     d.go("key Shift S; key 1; key C").click(0.0, 0.0).go("type 40; key Enter; key Esc; key E; type 20; key Enter");
     let plain = d.volume();
-    d.hit(20.0 / 2f64.sqrt(), -20.0 / 2f64.sqrt(), 20.0).go("key F; type 4; click Changing");
+    d.hit(20.0 / 2f64.sqrt(), -20.0 / 2f64.sqrt(), 20.0).go("key F; type 4; click Variable");
     assert_eq!(d.vary().2, some(&[("50", "2")]), "{}", d.told());
     assert!(!d.says("At the end") && !d.says("Other way") && d.says("At the start"));
     assert_eq!(grips(d.app()).len(), 3);
@@ -76,7 +76,7 @@ fn around_a_rim_there_is_no_end() {
 #[test]
 fn too_wide_a_place_is_told() {
     let mut d = Desk::block("wide", 60.0, 40.0, 20.0);
-    d.hit(0.0, -20.0, 20.0).go("key F; type 2; click Changing; type 2; key Tab; type 30; key Tab");
+    d.hit(0.0, -20.0, 20.0).go("key F; type 2; click Variable; type 2; key Tab; type 30; key Tab");
     let b = d.app().work().unwrap().built.clone().unwrap();
     let app_engine::Is::Fails(f) = &b.steps[1].is else { panic!("it works: {:?}", d.vary()) };
     assert!(f.why.contains("about 19 mm"), "{f:?}");

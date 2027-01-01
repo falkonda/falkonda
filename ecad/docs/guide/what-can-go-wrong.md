@@ -76,7 +76,7 @@ rest: what a program does, tracks that burn, and what a dying part does to other
 5. **What empties the battery** lists all that takes a current, the greatest first. A click shows it awake and asleep, and on the board.
 6. **Not known** names the parts whose current no data sheet told. Type it there, such as `5 uA`.
 
-On boards that others measured, this was off by about a quarter at most, to both sides. A real battery also loses with age and in the cold, and Wi-Fi takes more where
+On four boards that others measured, each with its real program in it, this was off by about a quarter at most, to both sides. Without the program it is less sure, and the page says how much. A real battery also loses with age and in the cold, and Wi-Fi takes more where
 the router is far.
 
 ## What ages, and when

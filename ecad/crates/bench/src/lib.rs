@@ -23,6 +23,7 @@
 //! ```
 
 mod ages;
+mod asleep;
 mod capacitor;
 mod cell;
 mod checked;
@@ -43,6 +44,7 @@ pub mod known;
 mod life;
 mod live;
 /// What logic chips do.
+pub use asleep::{Asleep, Sleeper, Why};
 pub use live::logic;
 mod lost;
 pub mod measured;
@@ -63,6 +65,7 @@ mod state;
 mod strain;
 mod time;
 mod told;
+pub mod trust;
 pub use told::reads_load;
 mod trial;
 mod triangle;
@@ -302,13 +305,21 @@ impl<'a> Bench<'a> {
             }
             waiting.extend(found);
         }
+        // Where a regulator makes a supply already, a row of pads or a chip that is only called so doesn't.
+        let is_sure = |o: &feed::Output| o.has_coil || view.regulator(o.part).is_some();
+        let sure: Vec<(u32, u32)> = waiting.iter().filter(|o| is_sure(o)).map(|o| (o.part, rails.of(o.sense))).collect();
+        waiting.retain(|o| {
+            is_sure(o) || view.module(o.part).is_some() || !sure.iter().any(|s| s.0 != o.part && s.1 == rails.of(o.sense))
+        });
         let mut conflicts = Vec::new();
         let mut inputs = Vec::new();
         let outs: Vec<NetId> = waiting.iter().map(|w: &feed::Output| w.sense).collect();
         b.ready_power(&mut rails, &mut inputs, &outs);
         for (guess, connects) in [(false, false), (false, true), (true, true)] {
             if connects {
-                b.inputs(&mut rails, &mut inputs, false);
+                // What a regulator makes comes from no connector, also as long as nobody knows how many volts it is.
+                let made: Vec<NetId> = waiting.iter().filter(|o| is_sure(o)).map(|o| o.sense).collect();
+                b.inputs(&mut rails, &mut inputs, &made, false);
             }
             loop {
                 let before = waiting.len();
@@ -320,7 +331,7 @@ impl<'a> Bench<'a> {
             }
         }
         b.spare_makers();
-        b.inputs(&mut rails, &mut inputs, true);
+        b.inputs(&mut rails, &mut inputs, &[], true);
         let (wanted, _) = input::wanted(&b, &rails);
         let switched = b.turn_on(&mut rails, &wanted);
         told::take(&mut b, &rails);

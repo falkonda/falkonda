@@ -139,7 +139,7 @@ pub fn face_name(w: &Work, f: &Face) -> String {
     let cut = s.cuts();
     match (&s.does, f.side) {
         (Does::Hole(h), Side::Bore) if h.fit != Fit::Plain => format!("{} hole", h.screw), (Does::Hole(h), Side::Seat | Side::SeatFloor) if h.fit != Fit::Plain => format!("{} head pocket", h.screw),
-        (Does::Hole(_), Side::Bore) => "Bore".into(), (Does::Hole(_), Side::Seat) => "Seat".into(), (Does::Hole(_), Side::SeatFloor) => "Floor of the seat".into(), (Does::Hole(_), Side::Sink) => "Countersink".into(), (Does::Hole(_), _) => "Drill point".into(),
+        (Does::Hole(_), Side::Bore) => "Bore".into(), (Does::Hole(_), Side::Piece(_)) => "Drill behind the thread".into(), (Does::Hole(_), Side::Seat) => "Seat".into(), (Does::Hole(_), Side::SeatFloor) => "Floor of the seat".into(), (Does::Hole(_), Side::Sink) => "Countersink".into(), (Does::Hole(_), _) => "Drill point".into(),
         (Does::Case(c), q) => case_face(c, f.copy, q).unwrap_or_else(|| round(hollow)),
         (Does::Round(_), _) => "Fillet".into(), (Does::Chamfer(_), _) => "Chamfer".into(),
         (Does::Letters(_), Side::End(_)) => if cut { "Floor of a letter" } else { "Top of a letter" }.into(), (Does::Letters(_), _) => "Side of a letter".into(),
@@ -174,9 +174,21 @@ pub fn edge_name(w: &Work, e: &Edge) -> String {
 }
 pub fn plane_name(w: &Work, o: &On) -> String { match o { On::Top => "Top plane".into(), On::Front => "Front plane".into(), On::Right => "Right plane".into(), On::Plane(id) => w.part.step(*id).map_or("Plane".into(), |s| s.name.clone()), On::Face(f) => face_name(w, f) } }
 
+/// What a point is, in words that tell it from the others.
+pub fn spot_name(w: &Work, p: &app_doc::steps::Spot3) -> String {
+    use app_doc::steps::Spot3::*;
+    let step = |id: &u32| w.part.step(*id).map_or("a sketch that is gone".to_string(), |s| s.name.clone());
+    match p {
+        Zero => "Middle of the space".into(), Start(e) | End(e) => match edge_info(w, e).map(|i| i.kind) { Some(EdgeKind::Line { .. }) | None => "Corner".into(), _ => "End of an edge".into() }, Middle(_) => "Middle of an edge".into(), Centre(_) => "Middle of a round edge".into(),
+        Face(f) => format!("Middle of {}", { let n = face_name(w, f); let mut c = n.chars(); c.next().map_or(String::new(), |f| f.to_lowercase().collect::<String>() + c.as_str()) }),
+        Dot((id, (_, which))) => format!("{} of {}", match which { 1 | 2 => "End of a line", 3 => "Middle of a line", _ => "Point" }, step(id)), Step(id) => step(id),
+    }
+}
+
 pub fn name(w: &Work, s: &Sel) -> String {
     match s {
         Sel::Face(f) => face_name(w, f), Sel::Edge(e) => edge_name(w, e), Sel::Step(id) => w.part.step(*id).map_or(String::new(), |s| s.name.clone()), Sel::Body(b) => w.body_name(*b), Sel::Plane(o) => plane_name(w, o),
+        Sel::Spot(p) => spot_name(w, p),
         Sel::Shape(id, _) => w.part.step(*id).map_or("Shape".into(), |s| format!("Shape of {}", s.name)), Sel::Line(id, _) => w.part.step(*id).map_or("Line".into(), |s| format!("Line of {}", s.name)),
     }
 }
