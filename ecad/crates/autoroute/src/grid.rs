@@ -1191,6 +1191,12 @@ fn draw_walls(shadows: &Shadows<'_>, shift: &Shifts, walls: &[Wall<'_>], maps: V
             let solid = &*wall.thing.solid;
             let far = wall.reach.iter().copied().fold(0.0, f64::max);
             let [x0, y0, x1, y1] = grid.around(&solid.bounds, far + 2.0 * grid.step);
+            // Some place on it.
+            let some = match solid.parts.first() {
+                Some(Part::Bar { a, .. }) => Some(*a),
+                Some(Part::Filled(o)) => o.sides().first().map(|s| s.0),
+                None => None,
+            };
             // Most of the box around a slanted track is far from it.
             let slanted = match solid.parts[..] {
                 [Part::Bar { a, b, radius }] if a.x != b.x && a.y != b.y => Some((if a.y <= b.y { (a, b) } else { (b, a) }, radius)),
@@ -1206,12 +1212,15 @@ fn draw_walls(shadows: &Shadows<'_>, shift: &Shifts, walls: &[Wall<'_>], maps: V
                 for x in x0..x1 {
                     let i = y * grid.columns + x;
                     let p = shifted(grid.point(i), shift.of(i));
-                    // Where nobody can be, one more in the way changes nothing. For mains that is most of the board.
-                    let open = maps.iter().zip(&wall.reach).filter(|(m, _)| m[i - first * grid.columns] & BLOCKED != BLOCKED);
-                    let reach = open.map(|m| *m.1).fold(f64::NEG_INFINITY, f64::max) + grid.step;
+                    // Where nobody can be, one more in the way changes nothing but for steps past its edge. For mains that is most of the board.
                     let off = |v: f64, min: Nm, max: Nm| (min as f64 - v).max(v - max as f64).max(0.0);
                     let (dx, dy) = (off(p.x, solid.bounds.min.x, solid.bounds.max.x), off(p.y, solid.bounds.min.y, solid.bounds.max.y));
-                    if reach <= 0.0 || dx * dx + dy * dy >= (reach + 2.0) * (reach + 2.0) {
+                    let (least, most) = (dx.hypot(dy) - 2.0, some.map_or(f64::INFINITY, |s| (p - s).length()));
+                    let matters = |(m, &reach): (&&mut [u32], &f64)| {
+                        let is_open = m[i - first * grid.columns] & BLOCKED != BLOCKED;
+                        least < reach + grid.step && (is_open || with_steps && most >= reach)
+                    };
+                    if !maps.iter().zip(&wall.reach).any(matters) {
                         continue;
                     }
                     let d = solid.distance(p, far + 2.0 * grid.step);
