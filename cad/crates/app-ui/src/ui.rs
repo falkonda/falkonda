@@ -128,9 +128,18 @@ impl<M: Clone> Ui<M> {
         if n.s.clip && !(n.r.has(p) && n.seen.has(p)) { return None; }
         let kids: Vec<Id> = self.tree.kids(id).collect();
         for lifted in [true, false] {
-            for k in kids.iter().rev().filter(|k| self.tree.n[**k].s.abs.is_some() == lifted) { if let Some(h) = self.under(*k, p) { return Some(h); } }
+            for k in kids.iter().rev().filter(|k| self.tree.n[**k].s.abs.is_some() == lifted) {
+                let Some(h) = self.under(*k, p) else { continue };
+                // the words and signs on something that lets clicks through do so too
+                if !n.on.through || self.up(h).take_while(|i| *i != id).any(|i| self.takes(i)) { return Some(h); }
+            }
         }
         (!n.on.through && n.r.has(p) && n.seen.has(p)).then_some(id)
+    }
+    /// It does something with the pointer, or keeps it from what lies behind.
+    fn takes(&self, id: Id) -> bool {
+        let (n, o) = (&self.tree.n[id], &self.tree.n[id].on);
+        !o.through && (n.s.scroll || matches!(n.kind, Kind::Field(_)) || o.solid || o.focus || o.click.is_some() || o.double.is_some() || o.menu.is_some() || o.drag.is_some() || o.raw.is_some() || o.enter.is_some() || o.leave.is_some() || o.tip.is_some())
     }
     fn hit(&self, p: Pt) -> Option<Id> { if self.tree.n.is_empty() { None } else { self.under(0, p) } }
     /// Whether the pointer finds this element at its middle, and nothing that lies over it.

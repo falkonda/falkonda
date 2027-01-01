@@ -767,10 +767,10 @@ impl Drawer {
     pub fn hints(&self) -> &'static [(&'static str, &'static str)] {
         match self.what {
             What::Ellipse | What::Spline | What::Conic => self.hints_free(),
-            What::Line => &[("A", "The next piece is a smooth arc"), ("Tab", "From the length to the angle"), ("X", "Helper lines"), ("Alt", "Place it freely"), ("Esc", "Ends the chain")],
-            What::Arc => &[("0–9", "Type the radius"), ("X", "Helper lines"), ("Alt", "Place it freely")],
-            What::Circle => &[("0–9", "Type any number you see"), ("Tab", "To the next number"), ("Enter", "The last size again"), ("X", "Helper lines"), ("Alt", "Place it freely")],
-            What::Rect | What::Slot => &[("0–9", "Type any number you see"), ("Tab", "To the next number"), ("X", "Helper lines"), ("Alt", "Place it freely")],
+            What::Line => &[("A", "The next piece is a smooth arc"), ("Tab", "From the length to the angle"), ("X", "Construction lines"), ("Alt", "Place it freely"), ("Esc", "Ends the chain")],
+            What::Arc => &[("0–9", "Type the radius"), ("X", "Construction lines"), ("Alt", "Place it freely")],
+            What::Circle => &[("0–9", "Type any number you see"), ("Tab", "To the next number"), ("Enter", "The last size again"), ("X", "Construction lines"), ("Alt", "Place it freely")],
+            What::Rect | What::Slot => &[("0–9", "Type any number you see"), ("Tab", "To the next number"), ("X", "Construction lines"), ("Alt", "Place it freely")],
             What::Polygon => &[("Up, Down", "More or fewer sides"), ("0–9", "Type any number you see"), ("Tab", "To the next number"), ("Alt", "Place it freely")],
         }
     }

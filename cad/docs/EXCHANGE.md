@@ -14,7 +14,7 @@ The shapes show first. What it makes of the solids stays in `Taken`, so the step
 building and comparing every step does. The program writes them to `OUT.first` and says `first`; the app shows them after 0.4 s
 if the steps are not there yet (`App::glance` in `foreign.rs`). When they are, `refine` puts them in the place of the shapes, part by part: tabs and view
 stay, and a part shows its old shape until the new one is built. If somebody has changed or saved the project meanwhile, it asks.
-There is no first look if the file goes into an open assembly, and none for a design of Fusion 360 with joints in itself.
+A design of Fusion 360 with components in itself shows each of their solids where it stands. There is no first look if the file goes into an open assembly.
 
 **Export** (`Ctrl E`) has Fusion 360 and SolidWorks beside the other ways. The working file stays the app's
 own `.cad`: only it keeps every step.
@@ -128,9 +128,12 @@ A missing file is reported by its name. A part file holds the solid of the confi
 wants another one, the report says so. If the last solid of a component cannot be read, the component stands in the shape of an
 earlier step, and the report says that too.
 
+A file that broke off or was changed on the way (a download, a stick) says so first, in plain words, with the technical reason behind it.
+A damaged file that still opens says the same in its report, as a part of it may be missing.
+
 ## What was measured
 
-On 30 December 2026 with `cadmpeg` 0.7.19 and kernel patches up to 0034, with files from public repositories (robots, a gripper, electronics,
+On 31 December 2026 with `cadmpeg` 0.7.19 and kernel patches up to 0038, with files from public repositories (robots, a gripper, electronics,
 and the samples of the cadmpeg project). They are not in this repository.
 
 | | Files | Final solids all the same | Not the same | Do not open |
@@ -143,8 +146,8 @@ An assembly only counts as the same if every one of its part files is there and 
 none of their part files beside them, and in one `cadmpeg` finds no components. Of the 15 that are not the same, 14 miss part files and one holds a
 screw in another size than its file was saved in. The Fusion file that is not the same is a sample of `cadmpeg` with a thickened form (a T-spline).
 
-The same solid does not mean that every step can be edited. In the 373 SolidWorks parts that are more than a mesh, 3,481 steps can be edited,
-261 came as exact pieces and 76 as exact solids, and 308 stand behind such a solid, only to look at. Most of the
+The same solid does not mean that every step can be edited. In the 373 SolidWorks parts that are more than a mesh, 3,473 steps can be edited,
+260 came as exact pieces and 79 as exact solids, and 314 stand behind such a solid, only to look at. Most of the
 last are in eleven large parts of a robot arm and a gripper that run out of time. In the Fusion files it is 1,279 steps, 67 pieces, 67 solids and 61 behind them,
 without the largest design: a robot with 742 solids and 44 MB, of which 95 steps can be edited. It takes about four minutes on 4 cores.
 The time limits below make these counts differ a little from run to run.
@@ -162,14 +165,21 @@ solids are those of the file. `EXCHANGE_LOUD=1` shows the measures of every way 
 - **Missing faces.** Of some rolling-ball rounds only the rule is stored. Where it is no ring and no cylinder, `mend::fill` spans such a face between its edges.
   A face with more than one border is not filled. Pulled and turned curves, coils and offsets are rules too, but exact ones: they stay as
   they are, and are only spanned if the kernel cannot use them.
+- **Edges beside their faces.** Some edges are stored as a few points with straight lines between them, up to a third of a millimetre beside round faces.
+  `meet.rs` finds the curve that lies on both faces and goes through the same corners; after it the edge is closer than 0.001 mm.
 - **Seams.** Both formats leave out where a round face meets itself. The kernel puts seams back, but not always, and then the face is
   damaged or the volume wrong. `mend.rs`, `slit.rs` and `turn.rs` see to it before: rims that begin on different sides (a rim gets a
   corner where it needs one), caps and zones of balls, tips of cones, lens-shaped rings, coils, tubes whose spline begins on another side, closed curves that were pulled,
   bevels around a closed border, and cylinders with a hole where the seam would run. `spline.rs` lets a closed spline begin elsewhere without changing its shape.
+- **Domes.** A face can close to a point on its axis: a ring whose tube is wider than the ring, or any curve that is turned around an axis it meets.
+  Without a line up to that point the kernel draws the face flat across. `tip.rs` puts one in, from a corner of the border, there and back. A turned
+  ellipse or spline becomes a spline surface of the same shape, because the kernel knows such points only there. A curve that lies on both sides of its axis looks outwards or inwards depending on which side is
+  turned: the file's range of the curve says which.
 - **Rounds as they are.** A ball that rolls around a circle leaves a ring, and one that rolls straight on leaves a cylinder. A straight line that was
   turned around an axis is a cylinder, a cone or a plane, also where the file keeps it as a spline. `mend.rs` makes them that, so that nothing is guessed.
 - **Edges on faces.** An edge that only says where it runs on a face gets a curve of its own.
-- **Arcs between rounds.** Where two rounds meet, SolidWorks may only say that the edge is on both. Straight across a ring or a cylinder it is an arc.
+- **Arcs between rounds.** Where two rounds meet, SolidWorks may only say that the edge is on both. Straight across a ring or a cylinder it is an arc, and so it is across a round of which only the rule is stored:
+  the ball touches a face there that is known.
 - **Leftovers.** SolidWorks leaves heads of older blocks between the new ones. `unread.rs` does not let them cover a block that is in use.
 - **Circles in disguise.** SolidWorks keeps where two surfaces meet as points in a row, and balls as turned arcs. Where these are circles and
   balls they become that.
@@ -192,7 +202,8 @@ before the file is read. `change` works on the file as it is.
 
 ## Limits
 
-- **Time.** One step has 6 seconds, a part 90, and a part of an assembly 20. Pieces that fail may take 24 of these seconds; one piece gets 3, 8 or 18, by how many steps would be lost without it. After that the exact solid of the file stands in.
+- **Time.** One step has 6 seconds, a part 90, and a part of an assembly 20. The first way to read a step runs alone for a quarter of its time, then the others start beside it (`race.rs`); the first exact one stops the rest. Pieces that fail may take 12 seconds in all (`LOST`), twice that where at least 12 steps would be lost with one, and steps where no way fits 9 (`FUTILE`), after which each further one gets a quarter of its time. After that the exact solid of the file stands in.
+- **Rounds.** SolidWorks and Fusion 360 may end one with the picked edge (`ends`), and may mean more edges than the file lists. `steps.rs` tries these ways (`radii`, `lone`). Chamfers along free curves stay exact pieces.
   These are seconds of a quiet computer (`pace.rs`): a small sum measures every fifth of a second how fast this one works, and the clock goes slower with it, down to a third. So a busy or old computer takes longer but keeps the same steps.
   A way of saying a step that takes longer goes on in its thread until the program ends, because the kernel cannot be stopped in the middle.
 - **Memory.** Fusion keeps the solids of every step. With more than 24 MB of them only the last ones are read (`LARGE` in `lib.rs`):
@@ -259,11 +270,13 @@ target folder is kept.
 | `sketch.rs` | sketches and their rules |
 | `solid.rs`, `mend.rs` | the stored solids, and where components stand; fills faces that are missing, puts back seams that the formats leave out |
 | `slit.rs`, `turn.rs`, `spline.rs` | draws a seam across a round face; turns a closed spline until it begins at the seam |
+| `meet.rs`, `tip.rs` | gives edges of straight pieces the curve where both faces meet; draws a line to the point of a dome |
 | `look.rs` | materials, colours and looks |
 | `whole.rs` | assemblies |
 | `steps.rs` | tries the steps and compares |
 | `steps/places.rs`, `again.rs`, `thin.rs` | planes and axes by name; patterns and copies; thin walls |
 | `steps/winds.rs`, `rib.rs` | coils and helixes; ribs and webs |
+| `damage.rs` | whether a file is damaged, said in plain words when it does not open |
 | `steps/measured.rs`, `went.rs` | extrusions measured on the solid; how bodies were turned and moved |
 | `steps/piece.rs`, `apart.rs` | steps without a match as an exact piece; where two nearly equal solids differ |
 | `mates.rs`, `joints.rs`, `parts.rs` | mates of SolidWorks, joints of Fusion, and the assembly they go into |

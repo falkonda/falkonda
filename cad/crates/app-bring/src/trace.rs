@@ -121,7 +121,7 @@ pub fn outlines(g: &Grey, how: &Dark) -> Result<Drawing, String> {
         let calm = how.calm.max(0.1);
         let [near, far] = [0.2, 0.55].map(|t| { let q = unworn(&p, t * calm); let mut l = fit(&q, true, t * calm); sharp(&mut l, &q, calm); l });
         let l = if weight(&near) <= 1.34 * weight(&far) + 0.5 { near } else { far };
-        for shape in l { d.lines.push(Line { shape, layer: 0, help: false }); }
+        for shape in l { d.lines.push(Line { shape, layer: 0, help: false, width: None }); }
         if d.lines.len() > MOST { return Err("There is too much in it. Try a simpler picture, or calmer lines".into()); }
     }
     if d.lines.is_empty() { return Err("There are only small spots in it".into()); }

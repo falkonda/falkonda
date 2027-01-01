@@ -35,12 +35,27 @@ pub struct Skin { pub name: String, pub material: String, /** Its own, if it doe
 /// What was chosen, and the triangles for it.
 pub struct Export { way: usize, fine: usize, lay: bool, asked: Option<(u32, u64, usize)>, skins: Option<Result<Arc<Vec<Skin>>, String>> }
 
-/// Corners of neighbouring faces become one, which every slicer wants.
+/// Corners of neighbouring faces become one, which every slicer wants. The same corner can come a hair apart from each face, when they
+/// were moved there on different ways: what is no farther apart than a millionth of a millimetre is the same.
 pub fn join(at: &[Vec3], tri: &[[u32; 3]]) -> (Vec<Vec3>, Vec<[u32; 3]>) {
-    let mut of: HashMap<[u64; 3], u32> = HashMap::with_capacity(at.len());
-    let mut out = vec![];
-    let bits = |v: f64| (v + 0.0).to_bits();
-    let to: Vec<u32> = at.iter().map(|p| *of.entry([bits(p.x), bits(p.y), bits(p.z)]).or_insert_with(|| { out.push(*p); out.len() as u32 - 1 })).collect();
+    const NEAR: f64 = 1e-6;
+    const CELL: f64 = 64.0 * NEAR;
+    // the last corner in each box, and for each corner the one in its box before it
+    let mut of: HashMap<[i64; 3], u32> = HashMap::with_capacity(at.len());
+    let (mut out, mut before): (Vec<Vec3>, Vec<u32>) = (vec![], vec![]);
+    let to: Vec<u32> = at.iter().map(|p| {
+        // its own box, and the next one only where it lies at the side of its own
+        let [x, y, z] = [p.x, p.y, p.z].map(|v| [((v - NEAR) / CELL).floor() as i64, ((v + NEAR) / CELL).floor() as i64]);
+        let sides = |r: [i64; 2]| r[0]..=r[1];
+        for a in sides(x) { for b in sides(y) { for c in sides(z) {
+            let mut i = of.get(&[a, b, c]).copied().unwrap_or(u32::MAX);
+            while let Some(q) = out.get(i as usize) { if q.dist(*p) <= NEAR { return i; } i = before[i as usize]; }
+        } } }
+        let me = out.len() as u32;
+        out.push(*p);
+        before.push(of.insert([p.x, p.y, p.z].map(|v| (v / CELL).floor() as i64), me).unwrap_or(u32::MAX));
+        me
+    }).collect();
     let t = tri.iter().map(|t| t.map(|i| to[i as usize])).filter(|t| t[0] != t[1] && t[1] != t[2] && t[2] != t[0]).collect();
     (out, t)
 }
@@ -353,6 +368,12 @@ mod tests {
         let (at, tri) = join(&loose, &(0..12).map(|i| [i * 3, i * 3 + 1, i * 3 + 2]).collect::<Vec<_>>());
         assert_eq!((at.len(), tri.len()), (8, 12));
         assert!(closed(&tri) && !closed(&tri[1..]));
+        // a hair apart, to every side of every place
+        let off: Vec<Vec3> = loose.iter().enumerate().map(|(i, p)| { let k = |n: usize| [0.0, 3e-7, -3e-7, 1e-17][(i / n) % 4]; *p + Vec3::new(k(1), k(3), k(7)) }).collect();
+        let (at, tri) = join(&off, &(0..12).map(|i| [i * 3, i * 3 + 1, i * 3 + 2]).collect::<Vec<_>>());
+        assert!(at.len() == 8 && closed(&tri));
+        // but nothing that is a place of its own
+        assert_eq!(join(&[Vec3::ZERO, Vec3::X * 1e-5], &[]).0.len(), 2);
     }
     #[test]
     fn it_lies_on_its_largest_side() {
