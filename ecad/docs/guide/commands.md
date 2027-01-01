@@ -177,7 +177,7 @@ Words in capitals are yours to fill in. What says *After 0.8.0* comes with the v
 
 | Command | What it does |
 | --- | --- |
-| `ecad rules BOARD` | widths, gaps, vias, net classes, and who can make them |
+| `ecad rules BOARD` | widths, gaps, vias, net classes and their colours, and who can make them |
 | `ecad widths BOARD` | the layers of the board, and the widths for usual impedances |
 | `ecad route BOARD` | lays the missing tracks |
 | `ecad track BOARD U1.3 J1.2` | one track between pads and points |

@@ -36,6 +36,13 @@ before you change it.
 You can also open the file of any sheet: the whole design opens, at that sheet. `Page Down` and `Page Up` go through the sheets, `Enter` goes
 into one, and `Alt Up` leaves it.
 
+### Where else is this net on the sheet?
+
+*Comes after 0.8.0.*
+
+Click a wire or a label. Thin lines lead to all other places on the sheet that belong to it by name alone. **Ratsnest** (`K`) shows these lines for every
+signal, and hides them again. Supplies such as ground show theirs only while they are selected.
+
 ## Change many parts at once
 
 Two ways, for two kinds of work.

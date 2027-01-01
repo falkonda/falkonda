@@ -65,17 +65,40 @@ fn two_wires_become_a_pair_by_their_names() {
     let labels = |p: &Person| -> Vec<String> {
         p.doc().pages.as_ref().unwrap().page().labels.iter().rev().take(2).map(|l| l.text.clone()).collect()
     };
-    p.clicks(45.72, 76.2);
+    p.clicks(48.0, 75.5);
     p.app.run(Command::DefinePair);
     assert!(p.app.notice.as_ref().unwrap().text.contains("first"), "one wire is no pair");
     p.wait(0.6);
     p.does(Event::Mods(Mods { shift: true, ..Mods::default() }));
-    p.clicks(45.72, 88.9);
+    p.clicks(48.0, 88.2);
     p.does(Event::Mods(Mods::default()));
     p.app.run(Command::DefinePair);
     p.waits_until("the pair", |p| p.app.notice.as_ref().is_some_and(|n| n.text.contains("CAN_P and CAN_N are a pair now")));
     assert_eq!(labels(&p), ["CAN_N", "CAN_P"]);
     p.app.run(Command::Undo);
     assert_eq!(labels(&p), ["CAN_L", "CAN_H"]);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn thin_lines_show_where_else_a_net_is() {
+    let (mut p, dir) = Person::with_schematic("links");
+    p.names_a_wire("CAN_H", 45.72, 76.2);
+    p.names_a_wire("CAN_H", 45.72, 88.9);
+    let mut lines = p.app.thin_lines();
+    lines.retain(|l| p.doc().net_name(l.0).ends_with("CAN_H"));
+    assert!(lines.is_empty(), "nothing is selected");
+    p.clicks(48.0, 75.5);
+    p.wait(0.1);
+    let (net, [a, b]) = p.app.thin_lines()[0];
+    assert!(p.doc().net_name(net).ends_with("CAN_H"));
+    assert_eq!([a.y, b.y].map(|y| y.min(88_900_000)).iter().max(), Some(&88_900_000));
+    p.presses(Key::Escape);
+    p.presses(Key::Escape);
+    p.wait(0.1);
+    assert!(p.app.thin_lines().is_empty());
+    p.app.run(Command::Loose);
+    p.wait(0.1);
+    assert!(p.app.thin_lines().iter().any(|l| l.0 == net));
     std::fs::remove_dir_all(dir).unwrap();
 }

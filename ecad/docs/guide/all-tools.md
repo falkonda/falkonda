@@ -189,7 +189,7 @@ These change only what you see, never the design.
 | **Switch to schematic** | `Tab` | The other half of the project |
 | **Trace signal** | `S` | Follow it through all sheets, from its source to its end |
 | **Next unrouted connection** | `J` | What is not joined yet |
-| **Ratsnest** | `K` | Hides or shows the thin lines from pad to pad that are not joined yet |
+| **Ratsnest** | `K` | Hides or shows the thin lines from pad to pad that are not joined yet; in the schematic the lines between equal names (*after 0.8.0*) |
 | **Show front layers** | `1` | Without the back |
 | **Show back layers** | `2` | Without the front |
 | **Show all copper layers** | `3` | Every copper layer and nothing else |

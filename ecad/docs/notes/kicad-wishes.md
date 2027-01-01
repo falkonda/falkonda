@@ -4,7 +4,7 @@ The 80 open wishes with the most votes in KiCad's list on GitLab, looked up on 3
 them. **Have**: it was there. **New**: built for this list, comes after 0.8.0. **Half**: a part of it, the
 rest is said. **No**: missing. Issue N is at `https://gitlab.com/kicad/code/kicad/-/issues/N`.
 
-**30 were there, 19 are new, 13 are half there, 18 are missing.** One of the missing belongs to the reader of Gerber files (10599).
+**30 were there, 24 are new, 10 are half there, 16 are missing.** One of the missing belongs to the reader of Gerber files (10599).
 
 | Votes | Issue | Wish | State | Where, or what is missing |
 | ---: | ---: | --- | --- | --- |
@@ -28,20 +28,20 @@ rest is said. **No**: missing. Issue N is at `https://gitlab.com/kicad/code/kica
 | 25 | 5291 | Parts make way for a part | New | Push aside, a tick in Snap and grid, `ecad push-aside` |
 | 24 | 22842 | See what differs between variants | Have | Assembly variants (Shift V) lists it, `ecad variants` |
 | 24 | 12929 | A 3D model without a footprint | New | Insert 3D model, `ecad body` |
-| 24 | 4581 | Pairs named in the schematic | Half | Known by their names and by what the chips need; two nets with other names can't be called a pair |
+| 24 | 4581 | Pairs named in the schematic | New | Define differential pair, `ecad pair`: gives any two nets the names of a pair |
 | 23 | 2031 | Keys one after the other | New | Keyboard shortcuts: up to three in a row, for every tool |
 | 22 | 11672 | Turned view | New | Rotate view (Alt R) |
-| 20 | 17815 | Scales of plots, from and to | Half | The wheel zooms along the axis; heights go by what is seen |
+| 20 | 17815 | Scales of plots, from and to | New | *Scale* above each plot, *Powers of ten along the axis* beside it |
 | 20 | 15766 | Drag several tracks | Have | Select them and pull |
 | 20 | 5644 | Snapping switched on screen | New | Snap and grid, at the foot of the window |
 | 20 | 4214 | Tracks make way when a part is dragged | Have | Move (M): tracks follow and are laid anew where they would touch |
-| 19 | 16834 | No connection by accident when moving | Half | Each one is told at once and Ctrl Z takes it back; it can't be switched off |
+| 19 | 16834 | No connection by accident when moving | New | Snap and grid in the schematic, *Moving never joins two nets*. Else each one is told at once |
 | 19 | 6512 | Fields at another place for each unit | No | |
 | 18 | 13673 | Easy branches of buses | Half | Bus (B) begins on a bus and joins it; the label is written by hand |
 | 18 | 6329 | Simulate one sheet alone | No | |
 | 18 | 4122 | Shapes become keepouts | New | Keepout from drawings, `ecad keep-out --from` |
 | 17 | 15900 | Plots that follow each change | Have | SPICE simulation (Shift F11) |
-| 17 | 15589 | Colours of nets by pattern | No | Colours of net classes from KiCad show in the schematic |
+| 17 | 15589 | Colours of nets by pattern | New | Design rules, Net classes, *Colour*; `ecad rules BOARD Motor.nets=MOT_* Motor.color=#ff8800`. Wires in the schematic and lines of missing connections have it, laid tracks don't |
 | 17 | 9568 | Fanout of ball grids | Have | Fanout (X), `ecad fanout` |
 | 16 | 7390 | Search for every command | Have | Ctrl K |
 | 16 | 5151 | Rename a net everywhere | Have | Find and replace (Ctrl H), `ecad replace` |
@@ -49,7 +49,7 @@ rest is said. **No**: missing. Issue N is at `https://gitlab.com/kicad/code/kica
 | 15 | 19115 | Choose the usual via | Have | Design rules (Shift I), also for each net class, `ecad rules` |
 | 15 | 3850 | Easier names of bus labels | New | As 15836 |
 | 14 | 23040 | Variants when files are made | Have | Each variant gets its own lists by itself; `--variant NAME` for one |
-| 14 | 15464 | Thin lines of missing wires in the schematic | No | |
+| 14 | 15464 | Thin lines of missing wires in the schematic | New | Shown for what is selected; Ratsnest (`K`) shows those of all signals. Not across sheets |
 | 14 | 13013 | A tool for slots | New | Slot, `ecad slot` |
 | 14 | 2425 | An uneven number of copper layers | No | KiCad's file knows only even numbers |
 | 13 | 21067 | A table of derived symbols | No | |
@@ -106,5 +106,5 @@ rest is said. **No**: missing. Issue N is at `https://gitlab.com/kicad/code/kica
 ## Checked
 
 KiCad 11 on a board with slots, square ends, keepouts and two models without a part: 0 findings, and its STEP export has both
-models at the right height. Tests: `crates/app/tests/app/` (`tie`, `model3d`, `push`, `own_keys`, `number`, `schematic`, `make`) and
+models at the right height. A board with a net tie between two nets: no short; without its `net_tie_pad_groups` KiCad finds one. Tests: `crates/app/tests/app/` (`tie`, `model3d`, `push`, `own_keys`, `number`, `schematic`, `make`) and
 those of the crates `helper`, `space`, `project`, `schematic`, `even`, `fab`.
