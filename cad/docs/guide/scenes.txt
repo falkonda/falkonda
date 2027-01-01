@@ -7,6 +7,7 @@
 #   write_in, key      what is typed
 #   eye PLACE near ms  the camera begins to go there
 #   hold ms            nothing happens for so long
+#   file NAME          opens a copy of a file from `scenes`; `beside NAME` lays a copy of another one beside it
 #   code               a line of PartScript, to get a part to begin with
 
 # ---- sketches ----
@@ -89,7 +90,7 @@ hold 400; tap mirror; eye @25,20 1.5 1000; tap @37.5,5; tap @47.5,22.5; tap @35,
 use top
 key C; click @0,0; type 60; key Enter; click @22,0; type 8; key Enter; key Esc; wait 5000; move 640 640
 film
-hold 400; tap pattern; eye 740 400 1.25 1000; tap @26,0; hold 300; key Enter; hold 500; tap In a ring; hold 500; tap 1172 239; key Ctrl A; write_in 6; key Enter; hold 1800
+hold 400; tap pattern; eye 740 400 1.25 1000; tap @26,0; hold 300; key Enter; hold 500; tap In a circle; hold 500; tap 1172 239; key Ctrl A; write_in 6; key Enter; hold 1800
 
 [sketches/dimension]
 use top
@@ -375,6 +376,21 @@ click New project; wait 300; type Cap; key Enter; wait 500; key Shift S; key 1; 
 film
 hold 400; key Ctrl K; hold 200; write_in Patch; hold 500; key Enter; eye 592 400 1.25 1000; tap @0,-25,30; hold 800; tap Smooth; hold 1200; key Enter; go 640 660; hold 1300
 
+(two tubes)
+click New project; wait 300; type Duct; key Enter; wait 500; key Shift S; key 1; wait 600; key C; click @0,0; type 36; key Enter; key Esc; key Esc; key Enter; wait 500; key E; wait 600; click Surface; type 10; key Enter; wait 500; key Esc
+key Ctrl K; type Plane; key Enter; wait 400; type 36; key Enter; wait 500; key Shift S; wait 800; key C; click @0,0; type 20; key Enter; key Esc; key Esc; key Enter; wait 500; key E; wait 600; click Surface#1; type 10; key Enter; wait 500; key Esc; key F6; wait 900; move 640 660
+
+[tools/blendsurface]
+use two tubes
+film
+hold 400; key Ctrl K; hold 200; write_in Blend surface; hold 500; key Enter; eye 592 400 1.25 1000; tap @18,0,10; hold 400; tap @10,0,36; hold 1400; key Enter; go 640 660; hold 1300
+
+[tools/reflection]
+use two tubes
+key Ctrl K; type Blend surface; key Enter; wait 400; click @18,0,10; click @10,0,36; wait 600; key Enter; wait 500; key Esc; wait 400; move 640 660
+film
+hold 400; key Ctrl K; hold 200; write_in Reflection lines; hold 500; key Enter; go 820 690; hold 700; glide 820 690 -300 -30 1800; hold 900
+
 [tools/material]
 use block
 code b.fillet(6,Z); key Esc; key Esc; move 640 660
@@ -394,6 +410,12 @@ wait 2500; move 640 680
 use arm
 film
 hold 400; eye 560 390 1.25 1000; joint lower -50 1500; joint upper 60 1500; hold 300; joint lower 80 1800; joint upper -110 1500; hold 1300
+
+[assemblies/cable]
+file lid.cad
+wait 2500; move 640 680
+film
+hold 400; tap Cable or pipe; hold 300; tap 641 517; hold 400; tap 578 325; hold 1500; key Esc; eye 578 420 1.2 900; joint Lid -100 2400; hold 300; joint Lid 110 2400; hold 1300
 
 [assemblies/insert]
 use arm
@@ -420,10 +442,24 @@ use arm
 film
 hold 500; tap Exploded view; hold 2500
 
+[assemblies/together]
+use arm
+film
+hold 400; tap Assembly instructions; hold 2200; key Right; hold 2200; key Right; hold 2400; tap Save as PDF; hold 1200
+
 [assemblies/fits]
 use arm
 film
 hold 500; tap 218 295; hold 500; key Ctrl A; write_in 30; key Enter; hold 1500; tap Show; hold 1500
+
+[assemblies/simulate]
+beside ../../examples/barrier/barrier.kicad_pcb
+beside ../../examples/barrier/barrier.kicad_pro
+beside ../../examples/barrier/barrier.elf
+file barrier/Barrier.cad
+wait 2500; move 470 700; wheel 190; wait 500; click Simulate; wait 12000; move 760 640
+film
+hold 500; tap Run; hold 700; tap Press; hold 4600
 
 # ---- sheet metal, drawings, strength, printing, numbers, script ----
 
@@ -489,6 +525,18 @@ code b=box(80,56,22); code b.fillet(8,Z); code c=box(44,30,30).at(z=8); code c.f
 use mount
 film
 hold 400; tap Mill it; hold 1500; tap Use the Bench mill; hold 1500; tap Simulate; hold 3000; go 420 690; glide 420 690 462 0 6000; hold 1500
+
+[sheet-metal/nest]
+click New project; wait 300; type Bracket; key Enter; wait 500
+code b=box(340,240,3); code c=box(200,130,10).at(x=90).at(y=70); code b-=c; code b.fillet(16,Z); code b.hole(20,at=[[-140,-90],[140,-90],[-140,90],[-60,90]]); key Esc; key Esc; wait 700; move 640 660
+film
+hold 400; tap Nest; hold 1600; tap 243 256; key Ctrl A; write_in 18; key Enter; hold 2600; tap Watch it cut; hold 5500
+
+[check/make]
+click New project; wait 300; type Mount; key Enter; wait 500
+code b=box(80,56,22); code b.fillet(8,Z); code c=box(44,30,30).at(z=8); code b-=c; code b.hole(6.6,at=[[-32,-20],[32,-20],[32,20],[-32,20]]); key Esc; key Esc; wait 700; move 640 660
+film
+hold 400; tap Can it be made?; hold 1700; tap 4 sharp corners inside; hold 1600; tap Fillet them with 2 mm; hold 2200
 
 [numbers/parameter]
 use rounded

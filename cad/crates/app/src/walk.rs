@@ -284,8 +284,8 @@ fn a_key_can_be_moved() {
     assert_eq!(tool(&d), Some("hole"), "{}", d.told());
     assert_eq!(crate::set::Settings::find(&d.app().homes).keys, [("Extrude".to_string(), "B".to_string())]);
     // a tool that came without a key
-    d.go("key Esc; key Esc; key ?; key K; click Give it to a tool; click Split; key Esc; key K");
-    assert_eq!(tool(&d), Some("split"), "{}", d.told());
+    d.go("key Esc; key Esc; key ?; key K; click Give it to a tool; click Draft; key Esc; key K");
+    assert_eq!(tool(&d), Some("draft"), "{}", d.told());
     d.go("key Esc; key Esc; key ?; click Back to the Fusion keys; key Esc; key E");
     assert_eq!((tool(&d), d.app().set.keys.len()), (Some("extrude"), 0));
 }

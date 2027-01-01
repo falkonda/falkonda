@@ -48,8 +48,9 @@ impl Assembly {
         for (i, j) in self.joints.iter().enumerate() { if m.edge_of[i] == NONE && self.sleeps(j).is_none() { worst = worst.worse(self.miss(j)); } }
         for l in self.links.iter().filter(|l| l.on) {
             let at = |v: crate::model::Val| { let i = self.joint_index(v.joint).filter(|&i| m.edge_of[i] != NONE)?; let j = &self.joints[i]; Some((self.values_now(j)[v.k as usize], j.kind.values()[v.k as usize].0)) };
-            let (Some(a), Some(b)) = (at(l.from), at(l.to)) else { continue };
-            let d = (l.ratio * a.0 + l.offset - b.0).abs();
+            if l.vals().any(|v| at(v).is_none()) { continue; }
+            let Some(b) = at(l.to) else { continue };
+            let d = (l.wants(|v| at(v).map_or(0.0, |a| a.0)) - b.0).abs();
             worst = worst.worse(match b.1 { Unit::Mm => Miss { mm: d, degrees: 0.0 }, Unit::Degrees => Miss { mm: 0.0, degrees: d } });
         }
         worst
@@ -170,13 +171,13 @@ impl Stand {
     /// Whether loops that have no open number are shut.
     pub fn dead_loops_hold(&self, m: &Mech) -> bool {
         m.loops.iter().filter(|l| l.group == NONE).all(|l| {
-            let (mm, angle) = m.gap_plain(l, &m.round(&self.look, l));
+            let (mm, angle) = m.opens(&self.look, l);
             mm <= fine(l.arm) && angle * l.arm <= fine(l.arm)
         })
     }
     /// The worst gap of all loops.
     pub fn off(&self, m: &Mech) -> Miss {
-        m.loops.iter().fold(Miss::default(), |w, l| { let (mm, angle) = m.gap_plain(l, &m.round(&self.look, l)); w.worse(Miss { mm, degrees: angle * DEG }) })
+        m.loops.iter().fold(Miss::default(), |w, l| { let (mm, angle) = m.opens(&self.look, l); w.worse(Miss { mm, degrees: angle * DEG }) })
     }
 }
 

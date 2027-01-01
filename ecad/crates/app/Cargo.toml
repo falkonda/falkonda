@@ -98,6 +98,7 @@ ecad-repeat.workspace = true
 ecad-remarks.workspace = true
 ecad-replace.workspace = true
 ecad-table.workspace = true
+ecad-count.workspace = true
 ecad-tell.workspace = true
 ecad-teardrop.workspace = true
 ecad-route.workspace = true

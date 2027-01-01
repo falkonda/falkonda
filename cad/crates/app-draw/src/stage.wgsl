@@ -8,7 +8,7 @@ struct Frame {
   pull: vec4f, clip: vec4f, ink: vec4f, mid: vec4f, rim: vec4f, shade: vec4f,
   box: vec4f, // the ground the shadow lies on
   low: vec4f, // height of the ground, two reaches, how much of the shadow is seen
-  half: vec4f, // how wide and high the picture opens
+  half: vec4f, // how wide and high the picture opens; the axis of the long lamps and how many there are
   right: vec4f, up: vec4f, cap_o: vec4f, cap_u: vec4f, cap_v: vec4f,
 }
 struct Item { m: mat4x4f, color: vec4f, look: vec4f, tint: vec4f, more: vec4f, edge: vec4f, ink: vec4f, cap: vec4f, line: vec4f, bend: vec4f, at: vec4u }
@@ -90,6 +90,17 @@ fn ramp(v: f32) -> vec3f {
   return mix(d, e, (t - 0.75) / 0.25);
 }
 
+// long lamps all around the part, seen from a place that turns with it: only the shape moves them
+fn lamps(n: vec3f) -> f32 {
+  var d = vec3f(1.0, 0.0, 0.0);
+  if (f.half.z > 1.5) { d = vec3f(0.0, 0.0, 1.0); } else if (f.half.z > 0.5) { d = vec3f(0.0, 1.0, 0.0); }
+  let u = d.zxy; let v = d.yzx;
+  let r = reflect(-normalize(u + v * 0.8 + d * 0.45), n);
+  let s = sin(atan2(dot(r, u), dot(r, v)) * f.half.w);
+  let w = fwidth(s) * 1.1 + 0.02;
+  return smoothstep(-w, w, s);
+}
+
 @fragment fn mesh_fs(v: MeshOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
   let wide = fwidth(v.value * 10.0);
   if (it.more.z > 0.5 && dot(v.p, f.clip.xyz) > f.clip.w) { discard; }
@@ -103,7 +114,8 @@ fn ramp(v: f32) -> vec3f {
   let own = u32(it.edge.w + 0.5);
   if (own > 0u && v.face < own) { let k = own + v.face * 2u; let b = colour(it.at.x, k + 1u); if (b.y > 0.5) { let a = colour(it.at.x, k); base = lin(a.rgb); metal = a.w; rough = b.x; } }
   let mode = u32(it.more.x + 0.5);
-  if (mode == 4u) { base = lin(ramp(v.value)); let band = abs(fract(v.value * 10.0) - 0.5); base *= mix(0.78, 1.0, smoothstep(0.0, wide * 1.4, 0.5 - band)); metal = 0.0; rough = 0.6; }
+  // (below nothing: no colour of its own there)
+  if (mode == 4u && v.value > -0.5) { base = lin(ramp(v.value)); let band = abs(fract(v.value * 10.0) - 0.5); if (wide > 1e-4) { base *= mix(0.78, 1.0, smoothstep(0.0, wide * 1.4, 0.5 - band)); } metal = 0.0; rough = 0.6; }
   if (mode == 3u) { let a = degrees(asin(clamp(dot(N, f.pull.xyz), -1.0, 1.0))); base = lin(select(select(vec3f(0.62, 0.30, 0.52), vec3f(0.93, 0.45, 0.16), a > -0.5), vec3f(0.36, 0.60, 0.62), a > 1.95)); metal = 0.0; rough = 0.6; }
   base = mix(base, lin(st.rgb), st.a * 0.80); metal *= 1.0 - st.a * 0.75;
   base = mix(base, lin(it.tint.rgb), it.tint.a); metal *= 1.0 - it.tint.a * 0.6;
@@ -113,6 +125,7 @@ fn ramp(v: f32) -> vec3f {
   if (mode == 4u) { fr *= 0.25; }
   var c = base * (1.0 - metal * 0.72) * soft(N) * a2 + fr * studio(R, rough) * mix(1.0, A, 0.8);
   if (mode == 2u) { let q = turn(R); let s = sin(atan2(q.z, q.y + q.x * 0.15) * 13.0); let w = fwidth(s) * 1.1 + 0.02; c = mix(vec3f(0.035), vec3f(0.86), smoothstep(-w, w, s)) * mix(0.8, 1.0, A) + fr * 0.05; }
+  if (mode == 5u) { c = mix(vec3f(0.035), vec3f(0.86), lamps(normalize(v.n))) * mix(0.8, 1.0, A) + fr * 0.05; }
   if (it.look.w > 0.0) { c = mix(c, base * mix(0.75, 1.0, nv), it.look.w); }
   if (st.a > 0.0) { c += lin(st.rgb) * st.a * 0.10; }
   var al = it.look.y;
