@@ -54,6 +54,14 @@ const SLOW: f64 = 4.0;
 /// 100 ohms of a cable. Without it, cutting a coil off would make millions of volts.
 const COIL: f64 = 1e8;
 
+/// A chip stops at about this part of its voltage. From there on it only takes this part of its current for
+/// each part of its voltage above the one where its transistors close, in volts. Below that only what leaks.
+/// Nobody measures this for a whole board, so it is a guess that lets the last volts stay.
+const STOPS: f64 = 0.5;
+const IDLES: f64 = 0.05;
+const SLEEPS: f64 = 0.7;
+const LEAKS: f64 = 1e-4;
+
 /// What a cable resists and how much coil it is: ohms and henries for there and back.
 struct Cable {
     ohms: f64,
@@ -131,6 +139,25 @@ pub(crate) enum Made<'a> {
     Story(f64),
     /// To run on and on. What some elements do is written in `text` instead.
     Live { text: &'a str, without: &'a HashSet<usize>, moved: &'a HashSet<NetId> },
+    /// To be switched on, unplugged and plugged in again.
+    Cycle(&'a Feed),
+}
+
+/// How power comes, and when plugs are in.
+#[derive(Clone, PartialEq, Debug)]
+pub(crate) struct Feed {
+    /// When the contacts close and open, in seconds: open before the first, and then in turns.
+    pub moves: Vec<f64>,
+    /// The sources that this is about, by their places in [`Bench::elements`]. Others are there from the
+    /// start on.
+    pub moved: HashSet<usize>,
+    /// Sources that are not there at all.
+    pub gone: HashSet<usize>,
+    /// How long those that are moved take to come up, in seconds. Else they are there at once.
+    pub rise: f64,
+    /// What the cable is longer by than the usual one of its plug, in ohms and henries.
+    pub longer: (f64, f64),
+    pub until: f64,
 }
 
 /// What a regulator waits for, besides its input.
@@ -188,23 +215,7 @@ impl Bench<'_> {
         let nodes: Vec<String> = nodes.collect();
         let sources: Vec<String> = self.inputs.iter().map(|input| format!("r{}", input.element)).collect();
         let key = Digest::new("story").all(&text).all(&nodes).all(&sources).done();
-        let run = self.memory.or(key, || {
-            let netlist = Netlist::parse(&text, Dialect::LTSPICE_PSPICE).map_err(|e| e.to_string())?;
-            let mut simulation = Simulation::new(&netlist).map_err(|e| e.to_string())?;
-            simulation.options_mut().method = Method::Gear;
-            let of = |node: &String| simulation.voltage(node).unwrap_or(Probe::Voltage(0));
-            let mut probes: Vec<Probe> = nodes.iter().map(of).collect();
-            for source in &sources {
-                probes.push(simulation.current(source).ok_or("a source got lost")?);
-            }
-            let all = netlist.analyses().map_err(|e| e.to_string())?;
-            let analysis = all.into_iter().next().ok_or("no analysis")?;
-            match simulation.run(&analysis, &probes, &mut |_| true) {
-                Ok(results) => Ok((results.axis, results.samples)),
-                Err(Error::Partly(why, _)) => Err(why.to_string()),
-                Err(why) => Err(why.to_string()),
-            }
-        });
+        let run = self.memory.or(key, || solve(&text, &nodes, &sources));
         let (axis, samples) = run.as_ref().as_ref().map_err(|e: &String| e.clone())?;
         let times: Vec<f64> = axis.iter().map(|t| t - PLUG).collect();
         let of = |i: usize| match &samples[i] {
@@ -440,11 +451,24 @@ impl Bench<'_> {
                 out.push_str(text);
                 (true, "1e12 2e12")
             }
+            Made::Cycle(feed) => {
+                let mut points = "0 0".to_owned();
+                for (i, at) in feed.moves.iter().enumerate() {
+                    let (from, to) = if i % 2 == 0 { (0, 1) } else { (1, 0) };
+                    let _ = write!(points, " {at:e} {from} {:e} {to}", at + CONTACT);
+                }
+                let _ = writeln!(out, "Vplug plug 0 PWL({points})");
+                (false, "1e12 2e12")
+            }
+        };
+        let cycle = match made {
+            Made::Cycle(feed) => Some(feed),
+            _ => None,
         };
         let nothing = HashSet::new();
         let moved = match made {
             Made::Live { moved, .. } => moved,
-            Made::Story(_) => &nothing,
+            Made::Story(_) | Made::Cycle(_) => &nothing,
         };
         // The coils of regulators count with them.
         let mut coils: HashSet<(String, String)> = HashSet::new();
@@ -480,7 +504,7 @@ impl Bench<'_> {
                     bank.count += 1.0;
                 }
                 Does::Coil { .. } if coils.contains(&(n[0].clone(), n[1].clone())) => {}
-                Does::Coil { henries, .. } if is_live => {
+                Does::Coil { henries, .. } if is_live || cycle.is_some() => {
                     e.write(i, false, false, &n, &mut out);
                     let _ = writeln!(out, "Rp{i} {} x{i} {:e}", n[0], henries * COIL);
                 }
@@ -491,6 +515,20 @@ impl Bench<'_> {
                     let own = amps::find(&view.names(e.part)).unwrap_or(amps::USUAL);
                     let [plus, minus, output, high, low] = &n[..] else { continue };
                     own.write(&i.to_string(), [plus, minus, output, high, low], &mut out);
+                }
+                // What is lit or warm takes less and less. A chip stops, and then takes next to nothing, so
+                // that the last volts stay for long.
+                Does::Load { normal, volts, .. } if cycle.is_some() && e.part != NOBODY => {
+                    let v = format!("v({},{})", n[0], n[1]);
+                    let _ = writeln!(
+                        out,
+                        "B{i} {} {} I={normal:e}*((0.5+0.5*tanh(20*({v}/{volts}-{STOPS})))\
+                         +{IDLES}*max(0,{v}-{SLEEPS})/{volts}+{LEAKS}*{v}/{volts})",
+                        n[0], n[1]
+                    );
+                }
+                Does::Load { .. } if cycle.is_some() => {
+                    e.write(i, false, false, &n, &mut out);
                 }
                 Does::Load { normal, most, volts } => {
                     let _ = writeln!(
@@ -503,6 +541,9 @@ impl Bench<'_> {
                 }
                 Does::Linear { .. } | Does::Switching { .. } => {
                     self.regulator_over_time(i, e, &n, (rest, most), waits, moved, &mut out);
+                    if cycle.is_some() {
+                        self.goes_back(i, e, &n, &mut out);
+                    }
                 }
                 Does::Amplifier | Does::Comparator { is_open: false } => {
                     let [_, _, output, high, low] = &n[..] else { continue };
@@ -523,6 +564,10 @@ impl Bench<'_> {
                     if at(0) < at(1) {
                         let _ = writeln!(out, "R{i} {} {} 20", n[2], n[4]);
                     }
+                }
+                Does::Source { volts, ohms } if cycle.is_some() => {
+                    let feed = cycle.expect("this is one");
+                    self.plug(i, (volts, ohms), (&n[0], &n[1]), feed, &mut out);
                 }
                 Does::Source { volts, ohms } => {
                     let (a, b) = (&n[0], &n[1]);
@@ -579,6 +624,7 @@ impl Bench<'_> {
         let end = match made {
             Made::Story(until) => PLUG + until + BURST + 0.5e-3,
             Made::Live { .. } => 1.0,
+            Made::Cycle(feed) => feed.until,
         };
         let _ = writeln!(
             out,
@@ -587,6 +633,51 @@ impl Bench<'_> {
             end / 200.0
         );
         out
+    }
+
+    /// A source behind a plug that moves.
+    fn plug(&self, i: usize, (volts, ohms): (f64, f64), (a, b): (&str, &str), feed: &Feed, out: &mut String) {
+        let is_moved = feed.moved.contains(&i);
+        let own = self.cable(i, ohms);
+        // What has no cable comes up slowly, as from another board.
+        let usual = if own.is_some() { 0.0 } else { 1e-3 };
+        let Cable { ohms, henries } = own.unwrap_or(Cable { ohms, henries: 1e-7 });
+        let (ohms, henries) = match is_moved {
+            true => (ohms + feed.longer.0, henries + feed.longer.1),
+            false => (ohms, henries),
+        };
+        // What stays in all the time doesn't jump.
+        let rise = if is_moved { feed.rise.max(usual) } else { 1e-3 };
+        let from = feed.moves.first().copied().unwrap_or(PLUG);
+        let volts = if feed.gone.contains(&i) { 0.0 } else { volts };
+        // The current goes from `a` to `z`, which is the same as that into a source. One that is not there
+        // lets nothing through.
+        let _ = writeln!(
+            out,
+            "V{i} x{i} {b} PWL(0 0 {from:e} 0 {:e} {volts:e})\nL{i} x{i} y{i} {henries:e}\n\
+             Rp{i} x{i} y{i} {:e}\nVs{i} {a} z{i} 0",
+            from + rise.max(CONTACT),
+            henries * COIL
+        );
+        let _ = match (feed.gone.contains(&i), is_moved) {
+            (true, _) => writeln!(out, "R{i} z{i} y{i} 1e9"),
+            (false, true) => writeln!(out, "B{i} z{i} y{i} I=v(z{i},y{i})*max(1e-9,v(plug))/{ohms:e}"),
+            (false, false) => writeln!(out, "R{i} z{i} y{i} {ohms:e}"),
+        };
+    }
+
+    /// The diode in the transistor of a regulator that steps down: what it has made flows back once its
+    /// input is gone.
+    fn goes_back(&self, i: usize, e: &Element, n: &[String], out: &mut String) {
+        let is_one = match e.does {
+            Does::Linear { volts, .. } => volts > 0.0,
+            Does::Switching { volts, is_up, .. } => volts > 0.0 && !is_up && n.len() == 4,
+            _ => false,
+        };
+        if is_one {
+            let diode = Element { part: e.part, does: Does::Diode(Curve::Silicon), ends: vec![] };
+            diode.write(200_000 + i, false, false, &[n[3].clone(), n[0].clone()], out);
+        }
     }
 
     /// Whether an element is a chip that switches a supply on.
@@ -727,6 +818,25 @@ impl Bench<'_> {
             out,
             "Bg{i} {pin} 0 I=v({pin})/100*(0.5-0.5*tanh(50*({made}/{set:e}-{GOOD})))"
         );
+    }
+}
+
+/// Solves a circuit over time: when, and then the voltages of nodes and the currents into elements.
+pub(crate) fn solve(text: &str, nodes: &[String], sources: &[String]) -> Result<(Vec<f64>, Vec<Samples>), String> {
+    let netlist = Netlist::parse(text, Dialect::LTSPICE_PSPICE).map_err(|e| e.to_string())?;
+    let mut simulation = Simulation::new(&netlist).map_err(|e| e.to_string())?;
+    simulation.options_mut().method = Method::Gear;
+    let of = |node: &String| simulation.voltage(node).unwrap_or(Probe::Voltage(0));
+    let mut probes: Vec<Probe> = nodes.iter().map(of).collect();
+    for source in sources {
+        probes.push(simulation.current(source).ok_or("a source got lost")?);
+    }
+    let all = netlist.analyses().map_err(|e| e.to_string())?;
+    let analysis = all.into_iter().next().ok_or("no analysis")?;
+    match simulation.run(&analysis, &probes, &mut |_| true) {
+        Ok(results) => Ok((results.axis, results.samples)),
+        Err(Error::Partly(why, _)) => Err(why.to_string()),
+        Err(why) => Err(why.to_string()),
     }
 }
 
