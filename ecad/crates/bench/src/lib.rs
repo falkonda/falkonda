@@ -29,6 +29,7 @@ mod checked;
 mod cure;
 pub mod conducted;
 mod copper;
+pub mod cracks;
 mod drive;
 mod element;
 mod fault;
