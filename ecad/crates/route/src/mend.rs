@@ -319,7 +319,7 @@ impl Mend {
                 let layers = item.layers.iter().filter(|&l| l < self.layers);
                 out.extend(layers.map(|layer| {
                     let area = item.shape_on(layer).bounds();
-                    let side = (area.max.x - area.min.x).min(area.max.y - area.min.y);
+                    let side = area.max.x.saturating_sub(area.min.x).min(area.max.y.saturating_sub(area.min.y));
                     // Without marks, which are no pads.
                     let side = Some(side).filter(|_| item.parent.is_some());
                     Port { at: item.pos, layer, cost: 0, pad: None, side }
@@ -1219,8 +1219,8 @@ impl Look<'_, '_> {
     fn floor(&self, grid: &Grid, layer: i16) -> Floor {
         let area = grid.area();
         let center = pt(
-            area.min.x + (area.max.x - area.min.x) / 2,
-            area.min.y + (area.max.y - area.min.y) / 2,
+            area.min.x + area.max.x.saturating_sub(area.min.x) / 2,
+            area.min.y + area.max.y.saturating_sub(area.min.y) / 2,
         );
         let is_plane = self.world.rules.is_plane(self.demand.net, center, layer);
         Floor {
@@ -1245,14 +1245,14 @@ impl Look<'_, '_> {
         );
         let place = |p: Pt| pt(grid.origin.x + p.x * grid.step, grid.origin.y + p.y * grid.step);
         let area = Rect { min: place(first), max: place(last) };
-        let middle = area.min.y + (area.max.y - area.min.y) / 2;
+        let middle = area.min.y + area.max.y.saturating_sub(area.min.y) / 2;
         // Between two places, a line gets nearer to a corner than at the places.
         let extra = if let Probe::Track(_) = probe { grid.step * 3 / 10 + 1 } else { 0 };
         // One that covers all places at once.
         let covers = |width: Nm| {
             let more = width / 2 + extra;
             let line = seg(pt(area.min.x - more, middle), pt(area.max.x + more, middle));
-            Shape::Track { line, width: area.max.y - area.min.y + 2 * more }
+            Shape::Track { line, width: area.max.y.saturating_sub(area.min.y) + 2 * more }
         };
         let (all, layers) = match probe {
             Probe::Track(layer) => {

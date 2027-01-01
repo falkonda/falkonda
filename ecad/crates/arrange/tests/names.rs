@@ -137,6 +137,14 @@ fn the_board_says_which_one_it_is() {
     // Once is enough.
     assert!(print_title(&mut b).unwrap());
     assert_eq!(b.texts.len(), 1);
+    // A part that came to stand on it drives it away.
+    let below = one.clone() + r#"(gr_text "${TITLE}" (at 6 Y 0) (layer "F.SilkS") (effects (font (size 1.5 1.5) (thickness 0.2))))"#;
+    for (y, goes) in [("6", true), ("12", false)] {
+        let mut b = parse(&below.replace("Y 0", &format!("{y} 0")), r#"(title_block (title "Clock"))"#);
+        let was = b.texts[0].position;
+        assert!(print_title(&mut b).unwrap() && b.texts.len() == 1);
+        assert_eq!(b.texts[0].position != was, goes);
+    }
     // Without a name there is nothing to print.
     assert!(!print_title(&mut parse(&one, "")).unwrap());
 }

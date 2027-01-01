@@ -144,7 +144,8 @@ impl Team {
     /// Opens the copy in this folder. Waits while another program works on it.
     pub fn open(folder: &Path) -> Result<Team, Error> {
         let path = folder.join("lock");
-        let lock = File::options().create(true).append(true).open(&path).map_err(failed(&path))?;
+        // Windows locks no file that is only open for writing at its end.
+        let lock = File::options().create(true).read(true).append(true).open(&path).map_err(failed(&path))?;
         lock.lock().map_err(failed(&path))?;
         Team::read(folder, Some(lock))
     }

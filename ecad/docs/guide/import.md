@@ -34,8 +34,6 @@ says what could not be read.
 
 ### DipTrace
 
-This comes with the next version, 0.7.0 cannot read these files yet.
-
 Boards (`.dip`), schematics (`.dch`), libraries of parts (`.eli`) and of footprints (`.lib`), as DipTrace saves them. Its export as
 XML is not read, so take the file itself.
 
@@ -46,8 +44,6 @@ footprints along. Add a library by dropping it on the window, or with `ecad part
 
 ### CADSTAR
 
-This comes with the next version, 0.7.0 cannot read these files yet.
-
 Falkonda reads the archives of CADSTAR, not the files it saves by itself. In CADSTAR: *File > Export*, with
 *CADSTAR PCB Archive* (`.cpa`) or *CADSTAR Schematic Archive* (`.csa`) as the format.
 
@@ -57,7 +53,7 @@ window, or add it with `ecad parts add parts.lib`.
 
 ### P-CAD
 
-This comes with the version after 0.7.0.
+This comes with the version after 0.8.0.
 
 Falkonda reads the text files of P-CAD, not those it usually saves. In P-CAD: *File > Save As*, with *ASCII Files* as the type,
 for boards (`.pcb`) and schematics (`.sch`). Libraries (`.lia`) come from its Library Manager in the same way.
@@ -69,7 +65,7 @@ Supply pins that a schematic of P-CAD does not show stand below the drawing, eac
 
 ## Gerber files and ODB++
 
-This comes with the version after 0.7.0.
+This comes with the version after 0.8.0.
 
 Only the files for the factory are left? Drop them on the start screen: a zip, a folder, or one of the files, which brings the others
 beside it along. Gerber files with their drill files work, and ODB++, no matter which program made them. You see the board, measure

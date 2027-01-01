@@ -79,7 +79,7 @@ fn inside(r: Rect, [a, b]: [Pt; 2]) -> f64 {
             return 0.0;
         }
         if way != 0 {
-            let [s, e] = [low, high].map(|v| f64::from(v - start) / f64::from(way));
+            let [s, e] = [low, high].map(|v| (f64::from(v) - f64::from(start)) / f64::from(way));
             (from, to) = (from.max(s.min(e)), to.min(s.max(e)));
         }
     }
@@ -189,7 +189,7 @@ pub fn choose(own: &Processor, nets: &Nets, board: &Board, routed_too: bool) -> 
     let pads: Vec<Option<(Pt, NetId)>> = own.pins.iter().map(|p| pad_of(chip, &p.pad)).collect();
     let around = Rect::of(chip.pads.iter().map(|p| p.position));
     // Pads stand in the way at the edge, so only what goes below the middle counts.
-    let shy = pt(((around.max.x - around.min.x) / 5).min(2_000_000), ((around.max.y - around.min.y) / 5).min(2_000_000));
+    let shy = pt((around.max.x.saturating_sub(around.min.x) / 5).min(2_000_000), (around.max.y.saturating_sub(around.min.y) / 5).min(2_000_000));
     let body = Rect { min: around.min + shy, max: around.max - shy };
     let has_track: HashSet<NetId> = board.tracks.iter().map(|t| t.net).chain(board.vias.iter().map(|v| v.net)).collect();
 

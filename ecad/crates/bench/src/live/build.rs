@@ -351,7 +351,7 @@ impl<'a> Plan<'a> {
         let mut long = vec![0.0; count];
         for t in &self.bench.board.tracks {
             if let Some(sum) = long.get_mut(t.net.0 as usize) {
-                *sum += f64::from(t.end.x - t.start.x).hypot(f64::from(t.end.y - t.start.y)) * 1e-7;
+                *sum += (f64::from(t.end.x) - f64::from(t.start.x)).hypot(f64::from(t.end.y) - f64::from(t.start.y)) * 1e-7;
             }
         }
         let all = (0..count as u32).map(NetId).filter(|n| is_quiet[n.0 as usize]);
@@ -516,6 +516,11 @@ impl<'a> Plan<'a> {
         for (k, ([from, to], formula)) in fit.flows.iter().enumerate() {
             let formula = write(formula, fit.on.map_or(wired::Span { high: None, low: None }, |on| on.0));
             let (from, to) = (&nodes[*from], &nodes[*to]);
+            // Instead of the usual current there.
+            let own = self.bench.elements.iter().enumerate();
+            let usual = own.filter(|(_, e)| e.part == part && matches!(e.does, Does::Load { .. }) && self.node(e.ends[0]) == *from);
+            let usual: Vec<usize> = usual.map(|e| e.0).collect();
+            self.without.extend(usual);
             // No more than there is room for.
             let _ = writeln!(self.text, "Bw{part}c{k} {from} {to} I=min(max(0,{formula}),max(0,v({from},{to}))/20)");
         }
