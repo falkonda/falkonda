@@ -73,6 +73,7 @@ mod replace;
 mod table;
 mod rescue;
 mod pairs;
+mod timing;
 mod returns;
 mod rows;
 mod schematic;

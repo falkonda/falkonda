@@ -497,6 +497,15 @@ ecad: tools for KiCad boards and schematics
       --material \"NAME GLASS\"  what the board is made of, such as \"FR408HR 1080\", and --foil hvlp for
                                 smoother copper. Loss and speed then follow the maker's data
       -o FILE                   write there instead
+  ecad memory BOARD [NET...]    how much time each line of a DDR3, DDR4 or LPDDR4 memory has to spare, the worst
+                                first: length, echoes, lines beside it, reference and supply, against what the
+                                data sheets ask for. Chip, speed and lines are found by themselves. Ends with 2
+                                if a line is red
+      --all                     each line, not only the worst ones and those that are red
+      --speed MBIT              other than the speed that was found, in Mbit/s of each data line
+      --volts V                 other than the supply that was found
+      --repair                  give the red ones the length that they lack time for
+      -o FILE                   write there instead
   ecad impedance BOARD [NET|PART...]
                                 whether each chip gets its current without its supply shaking: the
                                 impedance of the supply from 10 kHz to 1 GHz with all capacitors and

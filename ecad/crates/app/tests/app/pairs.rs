@@ -8,7 +8,7 @@ use ecad_app::input::{Event, Key, Mods};
 use ecad_board::Board;
 
 /// Two pairs from U1 to U2: one goes straight, the other turns back in four bends.
-fn board() -> String {
+pub fn board() -> String {
     let chip = |name: &str, x: f64, pads: &[(&str, f64, f64)]| {
         let pads: String = pads.iter().enumerate().map(|(i, (net, x, y))| {
             let pin = &net[1..];

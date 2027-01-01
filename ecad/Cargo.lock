@@ -1327,6 +1327,7 @@ dependencies = [
  "ecad-board",
  "ecad-geom",
  "ecad-intent",
+ "ecad-memory",
  "ecad-project",
  "ecad-roles",
  "ecad-rules",

@@ -14,7 +14,7 @@ mod speed;
 mod supply;
 mod words;
 
-pub use budget::{Bus, Line, Options, Share, check, traffic};
+pub use budget::{Aim, Bus, Line, Options, Share, aims, check, traffic};
 pub use numbers::{Level, Numbers, Takes, numbers};
 pub use repair::{Repaired, repair};
 pub use speed::{Because, Controller, Own, Speed, grade, speed};

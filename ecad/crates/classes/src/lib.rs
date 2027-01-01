@@ -69,7 +69,7 @@ pub fn plan_with(board: &Board, rules: &Rules, advisor: &Advisor, scope: Scope) 
         scope == Scope::All || class.parts.iter().all(|p| &**p == ecad_rules::DEFAULT || write::is_ours(p) || p.starts_with(ISOLATION))
     };
     let (classes, kept, smallest) = lines::classes(board, rules, advisor, &is_free);
-    let groups = group::groups(&advisor.intent, &advisor.roles, &is_free);
+    let groups = group::groups(&advisor.intent, &advisor.roles, &ecad_memory::aims(advisor, board), &is_free);
     let insulation = advisor.lines.stack.between.iter().flat_map(|b| &b.sheets);
     let (height, slow) = insulation.fold((0.0, 0.0), |(h, s), sheet| {
         (h + sheet.height, s + sheet.height * sheet.permittivity.sqrt())

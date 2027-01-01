@@ -2,8 +2,9 @@
 
 use ecad_board::NetId;
 use ecad_intent::{Duty, Intent, Memory, MemoryKind};
+use ecad_memory::Aim;
 use ecad_roles::{Kind, Roles};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
 /// Lines that have to be equally long.
 #[derive(Clone, PartialEq, Debug)]
@@ -18,7 +19,9 @@ pub struct Group {
     pub why: String,
 }
 
-/// How far apart the lines of a byte may be, and the commands and their clock, in picoseconds.
+/// How far apart the lines of a byte may be, and the commands and their clock, in picoseconds: where nobody publishes
+/// what such a memory asks for. For DDR3, DDR4 and LPDDR4 `ecad_memory::aims` works it out from the time that both chips
+/// leave at the speed of this board, which mostly allows far more than a table of lengths does.
 ///
 /// Up to DDR4 they are what chip makers ask for:
 /// - DDR4: TI 2 and 3 (SPRAD06C); NXP allows 20 mils (3.4 ps) and 10 mils (AN5097).
@@ -43,8 +46,13 @@ fn limits(kind: MemoryKind) -> (f64, f64) {
 /// "approximately 15 ps to 20 ps", from 500 Mbit/s on (SBAA205, 6.3).
 const LANES: f64 = 20.0;
 
-pub(crate) fn groups(intent: &Intent, roles: &Roles, is_free: &dyn Fn(NetId) -> bool) -> Vec<Group> {
+pub(crate) fn groups(intent: &Intent, roles: &Roles, aims: &HashMap<u32, Aim>, is_free: &dyn Fn(NetId) -> bool) -> Vec<Group> {
     let mut out = Vec::new();
+    // Of a line that several chips read, the one with the least time counts.
+    let aim = |all: &[&Memory]| {
+        let each = all.iter().map(|m| aims.get(&m.part).map_or(limits(m.kind), |a| (a.data, a.commands)));
+        each.reduce(|a, b| (a.0.min(b.0), a.1.min(b.1))).unwrap_or_default()
+    };
     let name = |m: &Memory| roles.parts[m.part as usize].reference.as_str();
     for m in &intent.memories {
         let kind = m.kind.name();
@@ -69,7 +77,7 @@ pub(crate) fn groups(intent: &Intent, roles: &Roles, is_free: &dyn Fn(NetId) -> 
             out.push(Group {
                 name: format!("{kind} {} {lane}", name(m)),
                 nets,
-                most: limits(m.kind).0,
+                most: aim(&[m]).0,
                 ways: Vec::new(),
                 why: format!("{} reads these lines at the moment that their strobe tells", name(m)),
             });
@@ -105,7 +113,7 @@ pub(crate) fn groups(intent: &Intent, roles: &Roles, is_free: &dyn Fn(NetId) -> 
             out.push(Group {
                 name: format!("{}{whose} commands{of}", kind.name()),
                 nets,
-                most: limits(kind).1,
+                most: aim(&memories).1,
                 ways: chips.iter().filter_map(way).collect(),
                 why: format!("{} read{} them with the clock", chips.join(" and "), if chips.len() > 1 { "" } else { "s" }),
             });

@@ -225,6 +225,32 @@ pub fn traffic<'a>(advisor: &'a Advisor, board: &Board, options: &Options) -> im
     }
 }
 
+/// How far apart lines that are read together should be at most when tracks are laid, in picoseconds.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Aim {
+    /// A byte with its strobe.
+    pub data: f64,
+    /// The commands with their clock.
+    pub commands: f64,
+}
+
+/// A quarter of what both chips leave over. The rest is for echoes, neighbours, supply and the ways inside of the chips,
+/// which nobody knows before the tracks are there.
+const PART: f64 = 0.25;
+
+/// What to go by for each memory, by its part, before there are tracks. Nothing for those without public numbers.
+pub fn aims(advisor: &Advisor, board: &Board) -> HashMap<u32, Aim> {
+    let all = plans(advisor, board, &Options::default());
+    let of = |plan: Plan| {
+        let n = numbers(plan.memory.kind, plan.speed.rate, plan.volts)?;
+        let chips = plan.chips(&n);
+        let least = |c: &Chips| PART * c.left().into_iter().fold(f64::INFINITY, f64::min);
+        let aim = Aim { data: least(&chips.writes).min(least(&chips.reads)).clamp(2.0, 20.0), commands: least(&chips.takes).clamp(3.0, 40.0) };
+        Some((plan.memory.part, aim))
+    };
+    all.into_iter().filter_map(of).collect()
+}
+
 /// What is left over for each line of each memory on a board.
 pub fn check(advisor: &Advisor, board: &Board, options: &Options, models: Option<&Models>) -> Vec<Bus> {
     let mut plans = plans(advisor, board, options);
@@ -277,14 +303,21 @@ struct Pin {
 }
 
 /// How inexact a sender is before and after the middle of the bit, and what the reader asks for.
-struct Chips<'a> {
+struct Chips {
     sender: [f64; 2],
-    reader: &'a Takes,
+    reader: Takes,
     /// For how much of a bit the reader looks later than the middle of what it is read with.
     reference: f64,
     /// By how many volts less is sent when the supply gives way.
     dip: f64,
     half: f64,
+}
+
+/// Both chips, for each way that lines go.
+struct Ways {
+    writes: Chips,
+    reads: Chips,
+    takes: Chips,
 }
 
 /// A line before the moment to read it is known.
@@ -296,6 +329,24 @@ struct Found {
 }
 
 impl Plan<'_> {
+    fn chips(&self, n: &Numbers) -> Ways {
+        let bit = 1e6 / self.speed.rate;
+        let clock = 2.0 * bit;
+        let own = self.known.and_then(|k| k.own);
+        // A controller that says nothing is taken to be as exact as the memory itself.
+        let data = own.map_or(n.sends, |o| (o.data)(bit));
+        let commands = own.map_or([COMMANDS * clock; 2], |o| (o.commands)(clock));
+        // The sender has less to send, and the middle that the reader ends its lines at moves by half.
+        let [there, here] = self.feeds.map(|f| f.map_or(0.0, |f| f.dip));
+        let (out, back) = (there + here / 2.0, here + there / 2.0);
+        let chips = |sender, reader: &Takes, dip, half| Chips { sender, reader: reader.clone(), reference: n.reference, dip, half };
+        Ways {
+            writes: chips(data, &n.data, out, bit / 2.0),
+            reads: chips(n.sends, own.map(|o| heard(o, bit)).as_ref().unwrap_or(&n.data), back, bit / 2.0),
+            takes: chips(commands, &n.commands, out, bit),
+        }
+    }
+
     fn bus<'s>(&self, find: &impl Fn(NetId, u32, u32) -> Option<&'s Sight>, pin: &dyn Fn(&MemoryPin) -> Pin, is_asked: &dyn Fn(NetId) -> bool) -> Bus {
         let memory = self.memory;
         let numbers = numbers(memory.kind, self.speed.rate, self.volts);
@@ -313,20 +364,8 @@ impl Plan<'_> {
             open: Vec::new(),
         };
         let (Some(controller), Some(n)) = (self.controller, numbers) else { return bus };
-        let bit = bus.bit();
-        let clock = 2.0 * bit;
-        let own = self.known.and_then(|k| k.own);
         let is_trained = n.is_trained || self.known.is_some_and(|k| k.is_trained);
-        let hears = own.map(|o| heard(o, bit));
-        // A controller that says nothing is taken to be as exact as the memory itself.
-        let data = own.map_or(n.sends, |o| (o.data)(bit));
-        let commands = own.map_or([COMMANDS * clock; 2], |o| (o.commands)(clock));
-        // The sender has less to send, and the middle that the reader ends its lines at moves by half.
-        let [there, here] = self.feeds.map(|f| f.map_or(0.0, |f| f.dip));
-        let (out, back) = (there + here / 2.0, here + there / 2.0);
-        let writes = Chips { sender: data, reader: &n.data, reference: n.reference, dip: out, half: bit / 2.0 };
-        let reads = Chips { sender: n.sends, reader: hears.as_ref().unwrap_or(&n.data), reference: n.reference, dip: back, half: bit / 2.0 };
-        let takes = Chips { sender: commands, reader: &n.commands, reference: n.reference, dip: out, half: bit };
+        let chips = self.chips(&n);
 
         for lane in memory.lanes() {
             let way = |duty: Duty| {
@@ -341,7 +380,7 @@ impl Plan<'_> {
             }
             let strobe = memory.of_lane(lane).find(|p| p.duty == Duty::Strobe && p.is_positive != Some(false));
             for is_read in [false, true] {
-                let (from, to, chips) = if is_read { (memory.part, controller, &reads) } else { (controller, memory.part, &writes) };
+                let (from, to, both) = if is_read { (memory.part, controller, &chips.reads) } else { (controller, memory.part, &chips.writes) };
                 let Some((net, strobe)) = strobe.and_then(|s| Some((s.net, find(s.net, from, to)?))) else { continue };
                 if !is_asked(net) {
                     continue;
@@ -349,7 +388,7 @@ impl Plan<'_> {
                 let mut all = Vec::new();
                 for p in memory.of_lane(lane).filter(|p| p.duty == Duty::Data && !(is_read && pin(p).is_mask)) {
                     match find(p.net, from, to) {
-                        Some(s) => all.push((s, chips.line(s, strobe, true))),
+                        Some(s) => all.push((s, both.line(s, strobe, true))),
                         None => bus.open.push(p.net),
                     }
                 }
@@ -365,7 +404,7 @@ impl Plan<'_> {
             for p in memory.commands(channel).filter(|p| p.duty == Duty::Command) {
                 match find(p.net, controller, memory.part) {
                     Some(s) => {
-                        let found = takes.line(s, c, false);
+                        let found = chips.takes.line(s, c, false);
                         let line = found.told(s, net, Duty::Command, None, channel, false, 0.0);
                         bus.lines.push(Line { is_extra: pin(p).is_extra, ..line });
                     }
@@ -405,7 +444,14 @@ fn best_moment(all: &[[f64; 2]]) -> f64 {
     best.2
 }
 
-impl Chips<'_> {
+impl Chips {
+    /// What both chips leave before and after, if nothing else took any.
+    fn left(&self) -> [f64; 2] {
+        let most = |levels: &[Level]| levels.iter().map(|l| l.ps).fold(0.0, f64::max);
+        let before = self.reader.before.iter().map(|b| most(b)).fold(f64::INFINITY, f64::min);
+        [self.half - self.sender[0] - before, self.half - self.sender[1] - most(&self.reader.after)]
+    }
+
     /// Adds up both sides of a line that is read with a strobe or a clock. `is_strobe`: one that begins anew each time.
     fn line(&self, s: &Sight, with: &Sight, is_strobe: bool) -> Found {
         let ps = |seconds: f64| seconds / PICO;

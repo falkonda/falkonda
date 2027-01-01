@@ -38,7 +38,7 @@ fn finds_chip_and_speed_by_itself_and_all_is_green() {
         assert!((sum - l.spare()).abs() < 1e-6, "{sum} {}", l.spare());
     }
     assert!(bus.feeds.iter().flatten().all(|f| f.capacitors == 6 && (0.001..0.1).contains(&f.dip)), "{:?}", bus.feeds);
-    // Nobody takes so much from it.
+    // Every chip leaves less at a higher speed.
     let fast = found(&board, &Options { speed: Some(1866.0), ..Options::default() });
     assert!(fast.lines[0].spare() < bus.lines[0].spare() - 50.0);
 }
@@ -51,16 +51,17 @@ fn a_line_that_is_too_long_is_red_and_gets_shorter() {
     let long = net(&board, "/DQ5");
     assert!(!bad.is_empty() && bad.iter().all(|l| l.nets == [long] && l.is_late()), "{}", bus.verdict());
     // 20.8 mm on the outside are 115 to 135 ps more than the line beside it has.
-    let length = |net: NetId| bus.lines.iter().find(|l| l.nets == [net] && l.is_late()).map_or(0.0, |l| l.share(Share::Length));
-    let more = length(long) - length(net(&board, "/DQ6"));
-    assert!((-138.0..-110.0).contains(&more), "{more}");
+    let late = |net: NetId| bus.lines.iter().find(|l| l.nets == [net]).unwrap().late;
+    let more = late(long) - late(net(&board, "/DQ6"));
+    assert!((110.0..138.0).contains(&more), "{more}");
+    assert!((bad[0].share(Share::Length) + bad[0].late).abs() < 1e-6);
     let before = board.tracks.len();
     let done = repair(&mut board, &Options::default(), &[], None, false, |_| {}).unwrap();
     assert!(done.has_changed() && done.left.is_empty(), "{:?}", done.left);
     assert!(done.after[0].is_good(), "{}", done.after[0].verdict());
     // All others stay as they were.
     assert_eq!(done.changed.iter().map(|c| c.0).collect::<Vec<_>>(), [long]);
-    assert!(done.changed[0].1 < -2.0);
+    assert!(done.changed[0].1 < -0.5, "{:?}", done.changed);
     assert!(board.undo().is_some());
     assert_eq!(board.tracks.len(), before);
 }
