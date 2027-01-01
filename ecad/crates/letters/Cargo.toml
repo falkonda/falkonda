@@ -1,0 +1,22 @@
+[package]
+name = "ecad-letters"
+description = "Letters of Chinese and Japanese, cut to what the window and usual names need"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "letters"
+required-features = ["tool"]
+
+[features]
+# Cuts the letters out of the whole fonts. Not part of any program.
+tool = ["dep:allsorts", "dep:encoding_rs"]
+
+[dependencies]
+allsorts = { version = "0.17", optional = true }
+encoding_rs = { version = "0.8", optional = true }
+
+[lints]
+workspace = true

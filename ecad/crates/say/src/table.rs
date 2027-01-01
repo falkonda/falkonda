@@ -130,15 +130,19 @@ pub const OF_BOARDS: [&str; 2] = ["A board and its parts", "Tools for boards"];
 /// only where they are the whole text. A line `Word: text` in `except` allows one.
 pub fn off_the_list(terms: &str, anywhere: &[&str], except: &str, file: &str) -> Vec<String> {
     let mut known: Vec<(String, String, bool)> = Vec::new();
+    // A word with a meaning, "Slot @board", counts where a text is marked with the same one.
+    let mut meant: HashMap<(String, String), String> = HashMap::new();
     let mut counts = false;
     let heads: Vec<(usize, &str)> = terms.lines().enumerate().filter_map(|(i, l)| Some((i + 1, l.strip_prefix("# ")?))).collect();
     for line in lines(terms) {
         if let Some((_, head)) = heads.iter().rfind(|h| h.0 < line.at) {
             counts = anywhere.contains(head);
         }
-        if let What::Text((key, sense), _, text) = line.what
-            && sense.is_empty()
-        {
+        if let What::Text((key, sense), _, text) = line.what {
+            if !sense.is_empty() {
+                meant.insert((key.to_lowercase(), sense.clone()), text.to_owned());
+                continue;
+            }
             known.push((key.to_lowercase(), text.to_owned(), counts));
         }
     }
@@ -148,11 +152,14 @@ pub fn off_the_list(terms: &str, anywhere: &[&str], except: &str, file: &str) ->
     let mut off = Vec::new();
     for line in lines(file) {
         let What::Text((key, sense), _, text) = line.what else { continue };
+        let whole = key.to_lowercase();
         if !sense.is_empty() {
+            if let Some(ours) = meant.get(&(whole, sense.clone())).filter(|o| !uses(text, o)) {
+                off.push(format!("{key} @{sense}\n    {text}   (the list says {ours})"));
+            }
             continue;
         }
-        let whole = key.to_lowercase();
-        let mut left = format!(" {} ", whole.chars().map(|c| if c.is_alphanumeric() { c } else { ' ' }).collect::<String>());
+        let mut left = format!(" {} ", bare(&whole).chars().map(|c| if c.is_alphanumeric() { c } else { ' ' }).collect::<String>());
         for (english, ours, counts) in &known {
             let mut is_there = whole == *english;
             if *counts {
@@ -167,6 +174,28 @@ pub fn off_the_list(terms: &str, anywhere: &[&str], except: &str, file: &str) ->
         }
     }
     off
+}
+
+/// A text without its values and without what it quotes from files and commands.
+fn bare(text: &str) -> String {
+    let mut closes = None;
+    text.chars()
+        .filter(|&c| match closes {
+            Some(end) if c == end => {
+                closes = None;
+                false
+            }
+            Some(_) => false,
+            None => {
+                closes = match c {
+                    '{' => Some('}'),
+                    '`' => Some('`'),
+                    _ => None,
+                };
+                closes.is_none()
+            }
+        })
+        .collect()
 }
 
 /// Whether a line says how a text is translated: `= `, `~ ` or `?`.

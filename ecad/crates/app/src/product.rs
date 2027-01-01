@@ -1486,7 +1486,7 @@ fn about_link(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, i: usize, deeds
             ui.text(place.cut_left(34.0), Side::Left, &wire.numbers[side], text(theme::BODY, theme::QUIET));
             let (words, color) = match nets[side] {
                 Some(at) => (whole.title(at), if is_wrong { theme::ERROR } else { theme::TEXT }),
-                None => (say!("open", as "joined to nothing"), theme::FAINT),
+                None => (say!("open", as "loose"), theme::FAINT),
             };
             ui.clipped(place, |ui| ui.text(place, Side::Left, &words, text(theme::BODY, color)));
         }

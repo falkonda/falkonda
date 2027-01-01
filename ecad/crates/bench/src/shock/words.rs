@@ -109,7 +109,7 @@ impl Bench<'_> {
         };
         let to = self.pad_called(hit.pad);
         let sum = match hit.share >= 1.0 {
-            true => say!("{:.1} times", hit.share),
+            true => say!("{:.1} times", hit.share, as "factor"),
             false => say!("{:.0} % of", 100.0 * hit.share),
         };
         let gets = match (hit.limit_volts, hit.limit_amps) {
