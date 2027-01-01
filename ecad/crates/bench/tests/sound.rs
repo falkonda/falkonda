@@ -48,7 +48,7 @@ fn a_buzzer_at_a_555() {
     let own = heard(&mut t);
     let hertz = 1.0 / (std::f64::consts::LN_2 * (2.2e3 + 2.0 * 6.8e3) * 33e-9);
     close(own.hertz.unwrap(), hertz, 0.01);
-    assert_eq!((own.name, own.samples.len()), ("Buzzer", 14_400));
+    assert_eq!((own.name.english(), own.samples.len()), ("Buzzer", 14_400));
     assert!(power(&own.samples[4800..]) > 1e-3);
     t.run(0.1);
     assert_eq!(heard(&mut t).samples.len(), 4800);

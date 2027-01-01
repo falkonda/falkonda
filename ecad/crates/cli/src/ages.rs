@@ -11,7 +11,7 @@ const FEW: usize = 15;
 
 pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
     let (variant, options) = crate::variants::taken(options)?;
-    let board = ecad_bench::filled(crate::variants::board(Path::new(file), variant)?)?;
+    let board = ecad_bench::filled(crate::variants::board(Path::new(file), variant)?).map_err(String::from)?;
     let (roles, intent) = crate::bench::known(file, &board);
     let mut habits = Habits::default();
     let (mut rest, mut programs, mut runs_for) = (Vec::new(), Vec::new(), None);
@@ -78,9 +78,9 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
         // What a person tells counts more.
         habits.often.splice(0..0, counted.into_iter().map(|(part, an_hour)| (part, Often::AnHour(an_hour))));
     }
-    let runs = bench.run_all(&body)?;
+    let runs = bench.run_all(&body).map_err(String::from)?;
     let ages = bench.ages(&runs, &bench.lives(&runs));
-    println!("{}", ages.sums_up(&habits));
+    println!("{}", ages.sums_up(&habits).english());
     show(&board, &ages, &habits, options.all);
     if let Some(file) = options.table {
         ecad_save::write(file, ages.csv(&habits)).map_err(|e| format!("{file}: {e}"))?;
@@ -96,20 +96,20 @@ fn show(board: &Board, ages: &ecad_bench::Ages, habits: &Habits, is_all: bool) {
     let (sure, open): (Vec<_>, Vec<_>) = first.iter().partition(|(_, u)| !matches!(u[0], Until::Times(_)));
     let row = |(age, [normal, most]): &(&Age, [Until; 2])| {
         let Ok(known) = &age.known else { return };
-        let often = age.often(habits).zip(age.wears.use_says()).map(|(n, says)| format!("{says} {}", n.says()));
-        let under = [often.unwrap_or_default(), known.under.clone()].into_iter().filter(|t| !t.is_empty());
-        println!("  {}  {}", part(age.part), age.wears.says());
-        let at_most = if most == normal { String::new() } else { format!(", with all chips at their most {}", most.says()) };
-        println!("      Lasts     {}{at_most}", normal.says());
+        let often = age.often(habits).zip(age.wears.use_says()).map(|(n, says)| format!("{} {}", says.english(), n.says().english()));
+        let under = [often.unwrap_or_default(), known.under.english().to_owned()].into_iter().filter(|t| !t.is_empty());
+        println!("  {}  {}", part(age.part), age.wears.says().english());
+        let at_most = if most == normal { String::new() } else { format!(", with all chips at their most {}", most.says().english()) };
+        println!("      Lasts     {}{at_most}", normal.says().english());
         if let Some((a_day, says)) = normal.a_day().zip(age.wears.use_says()) {
-            println!("                Ten years, if {says} {}", rate(a_day));
+            println!("                Ten years, if {} {}", says.english(), rate(a_day).english());
         }
-        println!("      Promised  {}", known.told);
+        println!("      Promised  {}", known.told.english());
         let under: Vec<String> = under.collect();
         if !under.is_empty() {
             println!("      Here      {}", under.join(", "));
         }
-        println!("      Helps     {}", known.helps);
+        println!("      Helps     {}", known.helps.english());
     };
     let on = if habits.hours >= 24.0 { "all day".to_owned() } else { format!("{} hours a day", habits.hours) };
     if !sure.is_empty() {
@@ -131,7 +131,7 @@ fn show(board: &Board, ages: &ecad_bench::Ages, habits: &Habits, is_all: bool) {
             let more = names.len().saturating_sub(shown);
             names.truncate(shown);
             let more = if more > 0 { format!(" and {more} more") } else { String::new() };
-            vec![format!("{}{more}", names.join(", ")), wears.says().to_owned(), why.clone()]
+            vec![format!("{}{more}", names.join(", ")), wears.says().english().to_owned(), why.english().to_owned()]
         }).collect();
         table(&rows);
     }

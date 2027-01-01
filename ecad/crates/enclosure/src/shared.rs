@@ -191,13 +191,14 @@ fn too_hot(w: &Warm, b: usize, name: &str, fitted: &Fitted, packed: &Packed) -> 
     let (level, title, was, limit) = match warmest {
         _ if is > HOT_BOARD => {
             let from = warmest.map_or(String::new(), |(f, _)| format!(", most of all at {}", f.reference()));
-            (if is > SOFT { Level::Wrong } else { Level::Doubt }, format!("{name} itself gets {} warm{from}. Plain boards are made for 105 to 130 °C", degrees(is)), was, HOT_BOARD)
+            (if is > SOFT { Level::Wrong } else { Level::Doubt }, format!("{name} itself gets {} warm{from}. Plain boards are made for 105 to 130 °C", degrees(is).english()), was, HOT_BOARD)
         }
-        Some((f, &(_, was, is))) if is > HOT => (if is > NO_CHIP { Level::Wrong } else { Level::Doubt }, format!("{} of {name} gets {} warm", f.reference(), degrees(is)), was, HOT),
+        Some((f, &(_, was, is))) if is > HOT => (if is > NO_CHIP { Level::Wrong } else { Level::Doubt }, format!("{} of {name} gets {} warm", f.reference(), degrees(is).english()), was, HOT),
         _ => return None,
     };
     let is_hot = was > limit;
     let was = degrees(was);
+    let was = was.english();
     let help = match is_hot {
         true => format!("In the open air it gets {was} as well, so it has to make less heat, or needs more copper"),
         false => format!("In the open air it gets {was}. Openings below and above, a case of metal or a pad to the case help"),

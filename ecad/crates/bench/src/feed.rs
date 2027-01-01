@@ -1,5 +1,6 @@
 //! Finds out what each regulator makes from what.
 
+use ecad_say::{Said, say, word};
 use crate::element::{Curve, Does, End};
 use crate::fault::Fault;
 use crate::figures::{Loss, USUAL};
@@ -18,7 +19,7 @@ const MIRROR: Loss = Loss { efficiency: 0.95, ..USUAL };
 /// What a linear regulator needs over itself, where it isn't known.
 const DROP: f64 = 0.25;
 
-const RESTS: &str = "a charger, taken as at rest, so that the battery feeds the board";
+const RESTS: &str = word!("a charger, taken as at rest, so that the battery feeds the board");
 
 /// One output of a regulator.
 #[derive(Clone, Debug)]
@@ -337,7 +338,7 @@ impl Builder<'_> {
             self.elements.iter().any(|e| e.part == part && matches!(e.does, Does::Load { .. }));
         let Some(&input) = o.inputs.first() else {
             if !is_chip {
-                self.say(part, Grade::Out, "which pin its power comes in at isn't known");
+                self.say(part, Grade::Out, say!("which pin its power comes in at isn't known"));
             }
             return true;
         };
@@ -386,7 +387,7 @@ impl Builder<'_> {
             rails.learn(o.sense, -taken);
             let does = Does::Switching { volts: -taken, loss: MIRROR, is_up: true };
             self.add(part, does, [End::Pad(input), o.out, v.ground(part), End::Net(o.sense)]);
-            self.say(part, Grade::Known, format!("makes {:.3} V from its input", -taken));
+            self.say(part, Grade::Known, say!("makes {:.3} V from its input", -taken));
             return true;
         }
         // What the part itself says counts, as the name of a net is only a wish.
@@ -411,20 +412,20 @@ impl Builder<'_> {
                     named,
                     by_resistors: divided.is_some(),
                 });
-                (named, Grade::Guess, "as its net is called")
+                (named, Grade::Guess, say!("as its net is called"))
             }
-            (Some(made), _) if divided.is_some() => (made, Grade::Known, "set by its resistors"),
-            (Some(made), _) => (made, Grade::Known, "as its name says"),
-            (None, Some(named)) if is_half => (named, Grade::Known, "half of what the memory gets"),
-            (None, Some(named)) => (named, Grade::Known, "as its net is called"),
+            (Some(made), _) if divided.is_some() => (made, Grade::Known, say!("set by its resistors")),
+            (Some(made), _) => (made, Grade::Known, say!("as its name says")),
+            (None, Some(named)) if is_half => (named, Grade::Known, say!("half of what the memory gets")),
+            (None, Some(named)) => (named, Grade::Known, say!("as its net is called")),
             // The cores of chips that make their own supply.
-            (None, None) if is_chip && guess => (1.2, Grade::Guess, ""),
+            (None, None) if is_chip && guess => (1.2, Grade::Guess, Said::default()),
             (None, None) if guess && is_supply(&v, o.sense) && !o.is_up => {
-                (3.3, Grade::Guess, "which is a guess")
+                (3.3, Grade::Guess, say!("which is a guess"))
             }
             (None, None) if guess => {
                 if !is_chip {
-                    self.say(part, Grade::Out, "the voltage it makes isn't known");
+                    self.say(part, Grade::Out, say!("the voltage it makes isn't known"));
                 }
                 return true;
             }
@@ -461,7 +462,7 @@ impl Builder<'_> {
             Does::Switching { volts, loss: v.loss(part, taken.unwrap_or(0.0), volts), is_up }
         };
         if is_off(&v, part) {
-            self.say(part, Grade::Value, "off, as its enable pin is at ground");
+            self.say(part, Grade::Value, say!("off, as its enable pin is at ground"));
             self.off.push((part, o.sense));
             return true;
         }
@@ -474,9 +475,13 @@ impl Builder<'_> {
         if let Some((normal, most)) = v.idle(part).filter(|_| is_linear && !is_chip) {
             self.add(part, Does::Load { normal, most, volts: 1.0 }, [End::Pad(input), v.ground(part)]);
         }
-        let way = if is_linear { "linear" } else { "switching, on average" };
         if !is_chip {
-            self.say(part, grade, format!("{way}, makes {} V, {why}", crate::three(volts)));
+            let volts = crate::three(volts);
+            let says = match is_linear {
+                true => say!("linear, makes {volts} V, {why}"),
+                false => say!("switching, on average, makes {volts} V, {why}"),
+            };
+            self.say(part, grade, says);
         }
         true
     }
@@ -592,7 +597,7 @@ impl Builder<'_> {
             self.say(
                 part,
                 Grade::Guess,
-                format!("switching, on average, makes {} V, with usual losses", made.join(", ")),
+                say!("switching, on average, makes {} V, with usual losses", made.join(", ")),
             );
         }
     }
@@ -617,7 +622,7 @@ impl Builder<'_> {
         });
         let (Some(input), Some(battery), Some(gain), Some(ohms)) = (input, battery, gain, set)
         else {
-            return self.say(part, Grade::Guess, RESTS);
+            return self.say(part, Grade::Guess, Said::known(RESTS));
         };
         let amps = gain / ohms;
         self.add(
@@ -626,7 +631,7 @@ impl Builder<'_> {
             [End::Pad(input), End::Pad(battery), v.ground(part)],
         );
         let amps = crate::amps(amps);
-        self.say(part, Grade::Known, format!("charges with {amps}, set by its resistor"));
+        self.say(part, Grade::Known, say!("charges with {amps}, set by its resistor"));
     }
 
     /// Passes on the highest of its inputs.
@@ -648,7 +653,7 @@ impl Builder<'_> {
             }
         }
         let grade = if told.is_some() { Grade::Known } else { Grade::Guess };
-        self.say(o.part, grade, format!("a switch for a supply, taken as on, with {ohms} Ω"));
+        self.say(o.part, grade, say!("a switch for a supply, taken as on, with {ohms} Ω"));
         true
     }
 }

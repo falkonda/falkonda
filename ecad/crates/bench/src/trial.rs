@@ -5,6 +5,7 @@
 //! alone: regulators and supplies go to their limit, and fuses blow. What a dying part does to others isn't
 //! followed, as nobody knows whether it ends open or shorted.
 
+use ecad_say::{Said, code, say};
 use crate::cure::Missed;
 use crate::element::{Curve, Does, Element, End};
 use crate::fault::{Cases, Fault, NOTHING, shown};
@@ -61,14 +62,14 @@ impl Level {
     pub const ALL: [Level; 6] = [Level::Burns, Level::Dies, Level::Stops, Level::Wrong, Level::Hidden, Level::Unknown];
 
     /// A few words for a list.
-    pub fn says(self) -> &'static str {
+    pub fn says(self) -> Said {
         match self {
-            Level::Burns => "can burn or burst",
-            Level::Dies => "can kill other parts",
-            Level::Stops => "stops the board or a part of it",
-            Level::Wrong => "goes on, but wrong",
-            Level::Hidden => "nothing to see",
-            Level::Unknown => "not worked out",
+            Level::Burns => say!("can burn or burst"),
+            Level::Dies => say!("can kill other parts"),
+            Level::Stops => say!("stops the board or a part of it"),
+            Level::Wrong => say!("goes on, but wrong"),
+            Level::Hidden => say!("nothing to see"),
+            Level::Unknown => say!("not worked out"),
         }
     }
 }
@@ -109,10 +110,10 @@ pub struct Trial {
     pub part: u32,
     pub how: How,
     /// What is done to it: `shorted from input to output`.
-    pub what: String,
+    pub what: Said,
     pub level: Level,
     /// What happens then, in sentences.
-    pub happens: String,
+    pub happens: Said,
     /// Other parts that take harm.
     pub harmed: Vec<u32>,
     /// The warmest part that gets warmer by it, in °C, and what it turns into heat, in watts. None for a
@@ -164,7 +165,7 @@ pub struct Ask {
 #[derive(Clone, PartialEq, Debug)]
 pub struct Trials {
     /// To be read first.
-    pub cautions: Vec<String>,
+    pub cautions: Vec<Said>,
     /// The worst first.
     pub all: Vec<Trial>,
     pub rows: Vec<Row>,
@@ -175,9 +176,9 @@ pub struct Trials {
     /// Where else the test should measure, and how many more it finds with each, one after the other.
     pub more: Vec<(NetId, usize)>,
     /// Parts that were not tried, and why.
-    pub skipped: Vec<(u32, &'static str)>,
+    pub skipped: Vec<(u32, Said)>,
     /// What was assumed.
-    pub assumes: Vec<String>,
+    pub assumes: Vec<Said>,
     /// What people call the nets, by their numbers.
     pub names: Vec<String>,
     /// And as they are written in the board.
@@ -246,12 +247,12 @@ struct Change {
 struct Job {
     part: u32,
     how: How,
-    what: String,
+    what: Said,
     change: Change,
     /// It is at least this bad, whatever the voltages say.
     least: Level,
     /// What to say if no voltage changes.
-    quiet: String,
+    quiet: Said,
 }
 
 /// Something that ends a short, or tries to.
@@ -279,7 +280,7 @@ struct Settled {
 /// Something that another part gets.
 struct Harm {
     part: u32,
-    text: String,
+    text: Said,
     is_fire: bool,
 }
 
@@ -382,17 +383,17 @@ impl Bench<'_> {
     }
 
     /// The pins at the ends of an element: `pin 1 to pin 3`, or their names.
-    fn between(&self, e: &Element, a: usize, b: usize) -> String {
+    fn between(&self, e: &Element, a: usize, b: usize) -> Said {
         let view = self.view();
         let name = |end: End| match end {
-            End::Pad(r) => format!("pin {}", view.roles.pad(r).number),
-            _ => "ground".to_owned(),
+            End::Pad(r) => say!("pin {}", view.roles.pad(r).number),
+            _ => say!("ground"),
         };
-        format!("from {} to {}", name(e.ends[a]), name(e.ends[b]))
+        say!("from {} to {}", name(e.ends[a]), name(e.ends[b]))
     }
 
     /// All ways to break the parts, and the parts that are left as they are.
-    fn jobs(&self, ask: &Ask, missed: &BTreeMap<u32, Missed>) -> (Vec<Job>, Vec<(u32, &'static str)>) {
+    fn jobs(&self, ask: &Ask, missed: &BTreeMap<u32, Missed>) -> (Vec<Job>, Vec<(u32, Said)>) {
         let view = self.view();
         let mains = self.mains();
         let (mut jobs, mut skipped) = (Vec::new(), Vec::new());
@@ -407,20 +408,20 @@ impl Bench<'_> {
                 continue;
             }
             if view.pads(part).any(|r| mains.contains(&view.net(r))) {
-                skipped.push((part, "hangs on the mains"));
+                skipped.push((part, say!("hangs on the mains")));
                 continue;
             }
             if view.ready(part).is_some() {
-                skipped.push((part, "a ready module, which its maker answers for"));
+                skipped.push((part, say!("a ready module, which its maker answers for")));
                 continue;
             }
             let before = jobs.len();
             self.jobs_of(part, kind, missed, &mut jobs);
             if jobs.len() == before {
                 skipped.push((part, match kind {
-                    Kind::Connector | Kind::Battery => "brings no power, and what is plugged in isn't known",
-                    _ if self.parts[part as usize].grade == crate::Grade::Out => "has no model",
-                    _ => "takes no part in what is simulated",
+                    Kind::Connector | Kind::Battery => say!("brings no power, and what is plugged in isn't known"),
+                    _ if self.parts[part as usize].grade == crate::Grade::Out => say!("has no model"),
+                    _ => say!("takes no part in what is simulated"),
                 }));
             }
         }
@@ -444,11 +445,10 @@ impl Bench<'_> {
             }).collect()
         };
         let join = |a: End, b: End| Element { part, does: Does::Resistor { ohms: SHORT }, ends: vec![a, b] };
-        let mut add = |how: How, what: String, change: Change, least: Level, quiet: String| {
+        let mut add = |how: How, what: Said, change: Change, least: Level, quiet: Said| {
             jobs.push(Job { part, how, what, change, least, quiet });
         };
         let gone = || own.iter().map(|(i, _)| (*i, NOTHING)).collect::<Vec<_>>();
-        let words = |text: &str| text.to_owned();
         // Both sides of a part with two of them.
         let nets = view.by_net(part, |_| true);
         let sides = match &nets[..] {
@@ -462,13 +462,13 @@ impl Bench<'_> {
                 return;
             }
             let ends = sources.iter().map(|(i, e)| (*i, vec![e.ends[1], e.ends[0]])).collect();
-            let what = if kind == Kind::Battery { "put in the wrong way round" } else { "fed with plus and minus swapped" };
+            let what = if kind == Kind::Battery { say!("put in the wrong way round") } else { say!("fed with plus and minus swapped") };
             // Chips take something that way round too, or a diode in the way would only leak and hold nothing back.
             let rails: BTreeSet<NetId> = self.elements.iter().filter(|e| !matches!(e.does, Does::Source { .. })).flat_map(|e| &e.ends)
                 .filter_map(|end| end.net(&view)).filter(|n| view.roles.kind(*n) == NetKind::Supply).collect();
             let back = |n: NetId| Element { part: NOBODY, does: Does::Resistor { ohms: BACKWARDS }, ends: vec![End::Net(n), End::Ground] };
             let more = rails.into_iter().map(back).collect();
-            return add(How::Turned, words(what), Change { ends, more, ..Change::default() }, Level::Hidden, words("Nothing: something holds it back"));
+            return add(How::Turned, what, Change { ends, more, ..Change::default() }, Level::Hidden, say!("Nothing: something holds it back"));
         }
         match kind {
             Kind::Capacitor => {
@@ -479,25 +479,25 @@ impl Bench<'_> {
                     view.roles.kind(n) == NetKind::Signal && view.on(n).iter().any(|r| view.part_kind(r.part) == Kind::Crystal)
                 });
                 if is_clock {
-                    let off = words("The clock runs a little too fast, or doesn't start, and no voltage at rest tells it");
-                    add(How::Open, words("open"), Change { does: gone(), ..Change::default() }, Level::Wrong, off);
-                    let stops = words("The clock stops, and no voltage at rest tells it");
-                    return add(How::Shorted, words("shorted"), Change { more: vec![join(a, b)], ..Change::default() }, Level::Stops, stops);
+                    let off = say!("The clock runs a little too fast, or doesn't start, and no voltage at rest tells it");
+                    add(How::Open, say!("open"), Change { does: gone(), ..Change::default() }, Level::Wrong, off);
+                    let stops = say!("The clock stops, and no voltage at rest tells it");
+                    return add(How::Shorted, say!("shorted"), Change { more: vec![join(a, b)], ..Change::default() }, Level::Stops, stops);
                 }
                 let (least, quiet) = match missed.get(&part) {
-                    Some(m) => (Level::Wrong, format!(
+                    Some(m) => (Level::Wrong, say!(
                         "The supply of {} gets less quiet than it should be: {} times what is allowed",
                         view.name(m.chip), three(m.times)
                     )),
-                    None if is_supply => (Level::Hidden, words("Nothing: the other capacitors on this supply are enough")),
-                    None => (Level::Hidden, words("Nothing at rest. What it does for signals isn't simulated")),
+                    None if is_supply => (Level::Hidden, say!("Nothing: the other capacitors on this supply are enough")),
+                    None => (Level::Hidden, say!("Nothing at rest. What it does for signals isn't simulated")),
                 };
-                add(How::Open, words("open"), Change { does: gone(), ..Change::default() }, least, quiet);
-                add(How::Shorted, words("shorted"), Change { more: vec![join(a, b)], ..Change::default() }, Level::Hidden, words("Nothing at rest: both sides have the same voltage"));
+                add(How::Open, say!("open"), Change { does: gone(), ..Change::default() }, least, quiet);
+                add(How::Shorted, say!("shorted"), Change { more: vec![join(a, b)], ..Change::default() }, Level::Hidden, say!("Nothing at rest: both sides have the same voltage"));
                 let make = farads.map(|f| crate::capacitor::make(&view, part, f));
                 use crate::capacitor::Make;
                 if matches!(make, Some(Make::Aluminium | Make::Tantalum | Make::Polymer)) {
-                    add(How::Turned, words("turned round"), Change::default(), Level::Hidden, words("Nothing: it has no voltage"));
+                    add(How::Turned, say!("turned round"), Change::default(), Level::Hidden, say!("Nothing: it has no voltage"));
                 }
             }
             Kind::Resistor | Kind::Ferrite | Kind::Inductor | Kind::Fuse | Kind::Jumper | Kind::Switch | Kind::Relay | Kind::Transformer
@@ -510,23 +510,23 @@ impl Bench<'_> {
                 let Some(ground) = nets.iter().find(is_low) else { return };
                 let hot = nets.iter().filter(|n| !is_low(n)).max_by_key(|n| view.kind(n[0]) == NetKind::Supply);
                 let Some(hot) = hot else { return };
-                add(How::Open, words("open"), Change::default(), Level::Hidden, words("Nothing, until the next surge or spark: then nothing holds it back"));
-                let what = format!("shorted from {} to ground", shown(&view, view.net(hot[0])));
-                add(How::Shorted, what, Change { more: vec![join(End::Pad(hot[0]), End::Pad(ground[0]))], ..Change::default() }, Level::Hidden, words("Nothing at rest"));
+                add(How::Open, say!("open"), Change::default(), Level::Hidden, say!("Nothing, until the next surge or spark: then nothing holds it back"));
+                let what = say!("shorted from {} to ground", shown(&view, view.net(hot[0])));
+                add(How::Shorted, what, Change { more: vec![join(End::Pad(hot[0]), End::Pad(ground[0]))], ..Change::default() }, Level::Hidden, say!("Nothing at rest"));
                 if nets.len() == 2 && !view.names(part).split(' ').any(|w| w.ends_with("CA")) && view.kind(hot[0]) == NetKind::Supply {
                     // Then it is a plain diode across the supply.
                     let does = Does::Diode(Curve::Silicon);
                     let turned = Element { part, does, ends: vec![End::Pad(hot[0]), End::Pad(ground[0])] };
-                    add(How::Turned, words("turned round"), Change { more: vec![turned], ..Change::default() }, Level::Hidden, words("Nothing at rest"));
+                    add(How::Turned, say!("turned round"), Change { more: vec![turned], ..Change::default() }, Level::Hidden, say!("Nothing at rest"));
                 }
             }
             Kind::Crystal => {
                 let is_chip = |r: &&PadRef| r.part != part && matches!(view.part_kind(r.part), Kind::Chip);
                 let chip = nets.iter().filter(|n| view.kind(n[0]) == NetKind::Signal).find_map(|n| view.on(view.net(n[0])).iter().find(is_chip));
                 let Some(chip) = chip else { return };
-                let quiet = format!("The clock of {} stops, and no voltage at rest tells it", view.name(chip.part));
-                add(How::Open, words("open"), Change { does: gone(), ..Change::default() }, Level::Stops, quiet.clone());
-                add(How::Shorted, words("shorted"), Change { does: gone(), ..Change::default() }, Level::Stops, quiet);
+                let quiet = say!("The clock of {} stops, and no voltage at rest tells it", view.name(chip.part));
+                add(How::Open, say!("open"), Change { does: gone(), ..Change::default() }, Level::Stops, quiet.clone());
+                add(How::Shorted, say!("shorted"), Change { does: gone(), ..Change::default() }, Level::Stops, quiet);
             }
             Kind::Chip | Kind::Regulator => self.chip_jobs(part, &own, &mut add),
             _ => {}
@@ -541,21 +541,20 @@ impl Bench<'_> {
         own: &[(usize, &Element)],
         sides: Option<[End; 2]>,
         set: &dyn Fn(Fault) -> Vec<(usize, Does)>,
-        add: &mut dyn FnMut(How, String, Change, Level, String),
+        add: &mut dyn FnMut(How, Said, Change, Level, Said),
     ) {
         /// So many shorts of one part are tried, such as of the resistors in an array.
         const MOST: usize = 8;
-        let words = |text: &str| text.to_owned();
         let view = self.view();
-        let signals = "Nothing at rest. What it does for signals isn't simulated";
+        let signals = say!("Nothing at rest. What it does for signals isn't simulated");
         let (open, closed) = match kind {
-            Kind::Fuse => (signals, "Nothing, until the next short: then this fuse doesn't stop it"),
-            Kind::Diode => ("Nothing at rest. If it catches the kick of a coil or a motor, what switches that dies soon", "Nothing at rest, but it no longer holds back what comes the other way"),
-            Kind::Transistor => ("Nothing at rest. What it switches stays off", "Nothing at rest. What it switches stays on for good"),
-            Kind::Switch => ("Nothing at rest, but it does nothing any more", "Nothing at rest. It stays as if it were pressed"),
-            Kind::Led => ("It stays dark", "It stays dark"),
-            Kind::Relay => ("Nothing at rest, but it never switches", "Nothing at rest. It stays switched"),
-            _ => (signals, signals),
+            Kind::Fuse => (signals.clone(), say!("Nothing, until the next short: then this fuse doesn't stop it")),
+            Kind::Diode => (say!("Nothing at rest. If it catches the kick of a coil or a motor, what switches that dies soon"), say!("Nothing at rest, but it no longer holds back what comes the other way")),
+            Kind::Transistor => (say!("Nothing at rest. What it switches stays off"), say!("Nothing at rest. What it switches stays on for good")),
+            Kind::Switch => (say!("Nothing at rest, but it does nothing any more"), say!("Nothing at rest. It stays as if it were pressed")),
+            Kind::Led => (say!("It stays dark"), say!("It stays dark")),
+            Kind::Relay => (say!("Nothing at rest, but it never switches"), say!("Nothing at rest. It stays switched")),
+            _ => (signals.clone(), signals.clone()),
         };
         let least = if kind == Kind::Led { Level::Wrong } else { Level::Hidden };
         // Without the resistor that pulls it up, a bus is dead, whatever its voltage says.
@@ -565,24 +564,24 @@ impl Bench<'_> {
         let bus = ends.filter(|n| view.roles.kind(*n) == NetKind::Signal).find(is_bus).filter(|_| is_fed && kind == Kind::Resistor);
         let mut does: Vec<(usize, Does)> = own.iter().map(|(i, _)| (*i, NOTHING)).collect();
         does.extend(set(Fault::Open(part)));
-        let what = if kind == Kind::Switch { "never closes" } else { "open" };
+        let what = if kind == Kind::Switch { say!("never closes") } else { say!("open") };
         if !own.is_empty() || matches!(kind, Kind::Switch | Kind::Relay) {
             let (least, open) = match bus {
-                Some(net) => (Level::Stops, format!("Nothing pulls {} up any more, so nobody can talk on this bus", shown(&view, net))),
-                None => (least, words(open)),
+                Some(net) => (Level::Stops, say!("Nothing pulls {} up any more, so nobody can talk on this bus", shown(&view, net))),
+                None => (least, open.clone()),
             };
-            add(How::Open, words(what), Change { does, ..Change::default() }, least, open);
+            add(How::Open, what, Change { does, ..Change::default() }, least, open.clone());
         }
         let join = |a: End, b: End| Element { part, does: Does::Resistor { ohms: SHORT }, ends: vec![a, b] };
         let mut done: Vec<[End; 2]> = Vec::new();
         for (_, e) in own {
             let mut pairs = Vec::new();
             match e.does {
-                Does::Field { .. } => pairs.extend([(0, 2, "shorted from drain to source"), (1, 2, "shorted from gate to source")]),
-                Does::Bipolar { .. } => pairs.extend([(0, 2, "shorted from collector to emitter"), (1, 2, "shorted from base to emitter")]),
+                Does::Field { .. } => pairs.extend([(0, 2, say!("shorted from drain to source")), (1, 2, say!("shorted from gate to source"))]),
+                Does::Bipolar { .. } => pairs.extend([(0, 2, say!("shorted from collector to emitter")), (1, 2, say!("shorted from base to emitter"))]),
                 // What only feels a voltage is a piece of copper.
                 Does::Resistor { ohms } if ohms <= PIN => {}
-                _ if e.ends.len() >= 2 => pairs.push((0, 1, "shorted")),
+                _ if e.ends.len() >= 2 => pairs.push((0, 1, say!("shorted"))),
                 _ => {}
             }
             for (a, b, what) in pairs {
@@ -593,20 +592,20 @@ impl Bench<'_> {
                 }
                 done.push(ends);
                 let is_two = matches!(e.does, Does::Field { .. } | Does::Bipolar { .. });
-                let what = if sides.is_some() && !is_two || own.len() == 1 { words(what) } else { format!("{what}, {}", self.between(e, a, b)) };
-                let quiet = if b == 2 && a == 1 { "Nothing at rest. What it switches stays off" } else { closed };
+                let what = if sides.is_some() && !is_two || own.len() == 1 { what } else { say!("{what}, {}", self.between(e, a, b)) };
+                let quiet = if b == 2 && a == 1 { say!("Nothing at rest. What it switches stays off") } else { closed.clone() };
                 let change = Change { does: set(Fault::Shorted(part)), more: vec![join(ends[0], ends[1])], ..Change::default() };
-                add(How::Shorted, what, change, least, words(quiet));
+                add(How::Shorted, what, change, least, quiet);
             }
         }
         if let (Kind::Switch, true, Some([a, b])) = (kind, own.is_empty(), sides) {
-            add(How::Shorted, words("stuck closed"), Change { more: vec![join(a, b)], ..Change::default() }, Level::Hidden, words(closed));
+            add(How::Shorted, say!("stuck closed"), Change { more: vec![join(a, b)], ..Change::default() }, Level::Hidden, closed.clone());
         }
         if let Some(relay) = (kind == Kind::Relay).then(|| crate::relay::of(&view, part)).flatten() {
             for contact in relay.contacts.iter().take(1) {
                 if let [Some(a), _, Some(b)] = contact {
                     let more = vec![join(End::Pad(*a), End::Pad(*b))];
-                    add(How::Shorted, words("contacts stuck together"), Change { more, ..Change::default() }, Level::Hidden, words(closed));
+                    add(How::Shorted, say!("contacts stuck together"), Change { more, ..Change::default() }, Level::Hidden, closed.clone());
                 }
             }
         }
@@ -615,16 +614,15 @@ impl Bench<'_> {
         }
         if own.len() == 1 && own[0].1.ends.len() == 2 && sides.is_some() {
             let ends = vec![(own[0].0, vec![own[0].1.ends[1], own[0].1.ends[0]])];
-            add(How::Turned, words("turned round"), Change { ends, ..Change::default() }, least, words(if kind == Kind::Led { open } else { signals }));
+            add(How::Turned, say!("turned round"), Change { ends, ..Change::default() }, least, if kind == Kind::Led { open.clone() } else { signals.clone() });
         } else if let Some(to) = self.turned_pads(part).filter(|_| !own.is_empty()) {
             let ends = own.iter().map(|(i, e)| (*i, e.ends.iter().map(|end| turned(*end, &to)).collect())).collect();
-            add(How::Turned, words("turned round"), Change { ends, ..Change::default() }, Level::Hidden, words(signals));
+            add(How::Turned, say!("turned round"), Change { ends, ..Change::default() }, Level::Hidden, signals.clone());
         }
     }
 
-    fn chip_jobs(&self, part: u32, own: &[(usize, &Element)], add: &mut dyn FnMut(How, String, Change, Level, String)) {
+    fn chip_jobs(&self, part: u32, own: &[(usize, &Element)], add: &mut dyn FnMut(How, Said, Change, Level, Said)) {
         let view = self.view();
-        let words = |text: &str| text.to_owned();
         if own.is_empty() {
             return;
         }
@@ -632,25 +630,28 @@ impl Bench<'_> {
         let is_maker = |e: &Element| matches!(e.does, Does::Linear { .. } | Does::Switching { .. });
         let is_load = |e: &Element| matches!(e.does, Does::Load { .. });
         let makes = own.iter().any(|(_, e)| is_maker(e));
-        let does = "Nothing else at rest: only what it does itself is gone";
-        add(How::Open, words(if makes { "dead: makes nothing" } else { "dead or not soldered" }), Change { does: gone.clone(), ..Change::default() }, Level::Stops, words(does));
+        let does = say!("Nothing else at rest: only what it does itself is gone");
+        add(How::Open, if makes { say!("dead: makes nothing") } else { say!("dead or not soldered") }, Change { does: gone.clone(), ..Change::default() }, Level::Stops, does);
         let join = |a: End, b: End| Element { part, does: Does::Resistor { ohms: SHORT }, ends: vec![a, b] };
         let mut done: Vec<[Option<NetId>; 2]> = Vec::new();
         for (i, e) in own {
             let (ends, what) = match e.does {
                 Does::Load { .. } if makes && own.iter().any(|(_, o)| is_maker(o) && o.ends[0].net(&view) == e.ends[0].net(&view)) => continue,
                 Does::Load { .. } => {
-                    let net = e.ends[0].net(&view).map_or(String::new(), |n| format!(" of {}", shown(&view, n)));
-                    ([e.ends[0], e.ends[1]], format!("shorted from its supply{net} to ground"))
+                    let what = match e.ends[0].net(&view) {
+                        Some(net) => say!("shorted from its supply of {} to ground", shown(&view, net)),
+                        None => say!("shorted from its supply to ground"),
+                    };
+                    ([e.ends[0], e.ends[1]], what)
                 }
                 // The switch of one that steps up goes to ground, and one that isolates has it before its transformer.
-                Does::Switching { is_up: true, .. } => ([e.ends[0], e.ends[2]], words("its switch shorted to ground")),
-                Does::Switching { .. } if e.ends.len() > 4 => ([e.ends[0], e.ends[4]], words("its switch shorted")),
+                Does::Switching { is_up: true, .. } => ([e.ends[0], e.ends[2]], say!("its switch shorted to ground")),
+                Does::Switching { .. } if e.ends.len() > 4 => ([e.ends[0], e.ends[4]], say!("its switch shorted")),
                 Does::Linear { .. } | Does::Switching { .. } | Does::Switch { .. } | Does::Diode(_) => {
-                    ([e.ends[0], e.ends[1]], words("shorted from input to output"))
+                    ([e.ends[0], e.ends[1]], say!("shorted from input to output"))
                 }
-                Does::Charger { .. } => ([e.ends[0], e.ends[1]], words("shorted from input to battery")),
-                Does::Shunt { .. } => ([e.ends[0], e.ends[1]], words("shorted")),
+                Does::Charger { .. } => ([e.ends[0], e.ends[1]], say!("shorted from input to battery")),
+                Does::Shunt { .. } => ([e.ends[0], e.ends[1]], say!("shorted")),
                 _ => continue,
             };
             let nets = ends.map(|end| end.net(&view));
@@ -660,7 +661,7 @@ impl Bench<'_> {
             done.push(nets);
             // What is broken doesn't regulate any more.
             let does = if is_load(e) { Vec::new() } else { vec![(*i, NOTHING)] };
-            add(How::Shorted, what, Change { does, more: vec![join(ends[0], ends[1])], ..Change::default() }, Level::Stops, words("Nothing else at rest: only what it does itself is gone"));
+            add(How::Shorted, what, Change { does, more: vec![join(ends[0], ends[1])], ..Change::default() }, Level::Stops, say!("Nothing else at rest: only what it does itself is gone"));
         }
         // Turned round, its pins come to other nets, and its own diodes conduct: from its ground to all its pins, and
         // from these to its supply.
@@ -688,12 +689,12 @@ impl Bench<'_> {
                 more.push(diode(r, high));
             }
         }
-        add(How::Turned, words("turned round"), Change { does: gone, more, ..Change::default() }, Level::Stops, words("Nothing else at rest: only what it does itself is gone"));
+        add(How::Turned, say!("turned round"), Change { does: gone, more, ..Change::default() }, Level::Stops, say!("Nothing else at rest: only what it does itself is gone"));
     }
 
     /// Lets the board come to rest with a change: regulators and supplies go to their limits, and fuses blow.
     /// `caps`: what regulators give that are too hot, by their places.
-    fn settle(&self, job: &Job, work: Work, caps: &BTreeMap<usize, f64>, g: &Ground) -> Result<Settled, String> {
+    fn settle(&self, job: &Job, work: Work, caps: &BTreeMap<usize, f64>, g: &Ground) -> Result<Settled, Said> {
         let view = self.view();
         let right = if work == Work::Most { &g.most } else { &g.normal };
         let mut list = self.elements.clone();
@@ -828,7 +829,7 @@ impl Bench<'_> {
             }
             return Ok(Settled { state, events, before, gone });
         }
-        Err("it doesn't come to rest".into())
+        Err(say!("it doesn't come to rest"))
     }
 
     /// The most that a regulator gives, by its place among the elements.
@@ -855,7 +856,7 @@ impl Bench<'_> {
         let mut out: Vec<Harm> = Vec::new();
         let state = &now.state;
         let right = &g.most;
-        let mut add = |part: u32, text: String, is_fire: bool| match out.iter_mut().find(|h| h.part == part) {
+        let mut add = |part: u32, text: Said, is_fire: bool| match out.iter_mut().find(|h| h.part == part) {
             Some(h) if is_fire && !h.is_fire => *h = Harm { part, text, is_fire },
             Some(_) => {}
             None => out.push(Harm { part, text, is_fire }),
@@ -876,9 +877,9 @@ impl Bench<'_> {
             if celsius <= bears {
                 continue;
             }
-            let name = if part == job.part { "The broken part itself".to_owned() } else { view.name(part) };
+            let name = if part == job.part { say!("The broken part itself") } else { view.name(part).into() };
             if !cooled.contains_key(&part) {
-                add(part, format!("{name} gets {} hot, from {}", degrees(celsius), watts(heat)), celsius > BURNS);
+                add(part, say!("{name} gets {} hot, from {}", degrees(celsius), watts(heat)), celsius > BURNS);
             }
         }
         let is_new = |s: &Strain| {
@@ -898,7 +899,7 @@ impl Bench<'_> {
         let leaks = self.elements.iter().filter(|e| turned.contains(&e.part) && matches!(e.does, Does::Capacitor { .. }));
         let mut change = job.change.clone();
         change.more.extend(leaks.map(|e| Element { does: Does::Resistor { ohms: FIRM }, ..e.clone() }));
-        let firm = if turned.is_empty() { None } else { self.settle(&Job { change, what: String::new(), quiet: String::new(), ..*job }, Work::Most, &BTreeMap::new(), g).ok() };
+        let firm = if turned.is_empty() { None } else { self.settle(&Job { change, what: Said::default(), quiet: Said::default(), ..*job }, Work::Most, &BTreeMap::new(), g).ok() };
         let is_loose = |s: &Strain| {
             s.what == What::Turned && firm.as_ref().is_some_and(|f| across(&f.state, s.part).abs() < 0.5 * across(state, s.part).abs())
         };
@@ -906,14 +907,14 @@ impl Bench<'_> {
             let name = view.name(s.part);
             let (is, limit) = (s.amount(s.is), s.amount(s.limit));
             let (text, is_fire) = match s.what {
-                What::Turned => (format!("{name} has {is} the wrong way round and can burst"), true),
-                What::Volts if view.part_kind(s.part) == Kind::Capacitor => (format!("{name} has {is} across it, and is made for {limit}"), s.share() > 1.5),
-                What::Gate => (format!("{name} gets {is} at its gate, and bears {limit}"), false),
-                What::Pin(r) => (format!("{name} gets {is} at pin {}, and bears about {limit}", view.roles.pad(r).number), false),
-                What::Contact => (format!("a contact of {name} carries {is}, and is made for {limit}"), false),
-                What::Amps => (format!("{name} carries {is}, and is made for {limit}"), false),
-                What::Watts => (format!("{name} turns {is} into heat, and is made for {limit}"), false),
-                _ => (format!("{name} gets {is}, and is made for {limit}"), false),
+                What::Turned => (say!("{name} has {is} the wrong way round and can burst"), true),
+                What::Volts if view.part_kind(s.part) == Kind::Capacitor => (say!("{name} has {is} across it, and is made for {limit}"), s.share() > 1.5),
+                What::Gate => (say!("{name} gets {is} at its gate, and bears {limit}"), false),
+                What::Pin(r) => (say!("{name} gets {is} at pin {}, and bears about {limit}", view.roles.pad(r).number), false),
+                What::Contact => (say!("a contact of {name} carries {is}, and is made for {limit}"), false),
+                What::Amps => (say!("{name} carries {is}, and is made for {limit}"), false),
+                What::Watts => (say!("{name} turns {is} into heat, and is made for {limit}"), false),
+                _ => (say!("{name} gets {is}, and is made for {limit}"), false),
             };
             add(s.part, text, is_fire);
         }
@@ -929,16 +930,16 @@ impl Bench<'_> {
                         let across = |s: &State| self.volts_of(s, e.ends[0]) - self.volts_of(s, e.ends[low]);
                         let (volts, was) = (across(state), across(right));
                         if was > 0.3 && volts < -0.5 {
-                            add(e.part, format!("{} gets {} V the wrong way round", name(), three(-volts)), false);
+                            add(e.part, say!("{} gets {} V the wrong way round", name(), three(-volts)), false);
                         }
                         let limit = view.supply_volts(e.part);
                         let is_more = was > 0.3 && volts > 1.15 * was + 0.2;
                         match limit {
                             Some(limit) if is_more && volts > 1.02 * limit => {
-                                add(e.part, format!("{} gets {} V, and is made for {} V", name(), three(volts), three(limit)), false);
+                                add(e.part, say!("{} gets {} V, and is made for {} V", name(), three(volts), three(limit)), false);
                             }
                             None if is_more => {
-                                add(e.part, format!("{} gets {} V instead of {} V, and nobody told what it bears", name(), three(volts), three(was)), false);
+                                add(e.part, say!("{} gets {} V instead of {} V, and nobody told what it bears", name(), three(volts), three(was)), false);
                             }
                             _ => {}
                         }
@@ -947,7 +948,7 @@ impl Bench<'_> {
                         let (now, was) = (state.amps[i][0], right.amps[i][0].max(0.0));
                         let is_strong = has(&view.about(e.part), &["1W", "3W", "5W", "10W", "HIGH POWER", "HIGH-POWER", "XLAMP", "LUXEON"]);
                         if now > LIGHT && now > 1.5 * was && !is_strong {
-                            add(e.part, format!("{} gets {}, and small lights are made for 20 to 30 mA", name(), amps(now)), false);
+                            add(e.part, say!("{} gets {}, and small lights are made for 20 to 30 mA", name(), amps(now)), false);
                         }
                     }
                     _ => {}
@@ -960,7 +961,7 @@ impl Bench<'_> {
     fn try_one(&self, job: &Job, g: &Ground) -> Trial {
         let view = self.view();
         let mut trial = Trial {
-            part: job.part, how: job.how, what: job.what.clone(), level: Level::Unknown, happens: String::new(), harmed: Vec::new(),
+            part: job.part, how: job.how, what: job.what.clone(), level: Level::Unknown, happens: Said::default(), harmed: Vec::new(),
             hottest: None, found: Found::Nowhere, tells: Vec::new(), takes: None, noticed: None, nets: Vec::new(),
         };
         let mut caps: BTreeMap<usize, f64> = BTreeMap::new();
@@ -1009,32 +1010,37 @@ impl Bench<'_> {
             }
             cooled.retain(|p, _| caps.iter().any(|(i, cap)| self.elements[*i].part == *p && *cap < 0.99 * self.limit(*i, &g.runs.most)));
             let normal = self.settle(job, Work::Normal, &caps, g)?;
-            Ok::<_, String>((now, normal, heat_of))
+            Ok::<_, Said>((now, normal, heat_of))
         };
         let (now, normal, heat_of) = match both() {
             Ok(both) => both,
             Err(why) => {
-                trial.happens = format!("The simulation found no answer: {why}.");
+                trial.happens = say!("The simulation found no answer: {why}.");
                 return trial;
             }
         };
-        let mut says: Vec<String> = Vec::new();
+        let mut says: Vec<Said> = Vec::new();
         for event in &now.events {
             says.push(match *event {
                 Event::Limits(part, _) if cooled.contains_key(&part) => continue,
-                Event::Blows(part) => format!("{} blows", view.name(part)),
-                Event::Limits(part, most) => format!("{} goes to its limit of about {}", view.name(part), amps(most)),
+                Event::Blows(part) => say!("{} blows", view.name(part)),
+                Event::Limits(part, most) => say!("{} goes to its limit of about {}", view.name(part), amps(most)),
                 Event::GivesUp(k, most) => {
                     let input = &self.inputs[k];
-                    let at = input.part.map_or_else(|| format!("on {}", shown(&view, input.net)), |p| format!("at {}", view.name(p)));
-                    let what = if input.cells > 0 || input.part.is_some_and(|p| view.part_kind(p) == Kind::Battery) { "battery" } else { "power supply" };
-                    format!("The {what} {at} gives all it can, taken as {}", amps(most))
+                    let most = amps(most);
+                    let is_battery = input.cells > 0 || input.part.is_some_and(|p| view.part_kind(p) == Kind::Battery);
+                    match (input.part, is_battery) {
+                        (Some(p), true) => say!("The battery at {} gives all it can, taken as {most}", view.name(p)),
+                        (Some(p), false) => say!("The power supply at {} gives all it can, taken as {most}", view.name(p)),
+                        (None, true) => say!("The battery on {} gives all it can, taken as {most}", shown(&view, input.net)),
+                        (None, false) => say!("The power supply on {} gives all it can, taken as {most}", shown(&view, input.net)),
+                    }
                 }
-                Event::Off(part) => format!("{} stays off, as its enable pin has no voltage", view.name(part)),
+                Event::Off(part) => say!("{} stays off, as its enable pin has no voltage", view.name(part)),
             });
         }
         for (part, heat) in &cooled {
-            says.push(format!("{} gets too hot from {} and switches itself off, again and again", view.name(*part), watts(*heat)));
+            says.push(say!("{} gets too hot from {} and switches itself off, again and again", view.name(*part), watts(*heat)));
         }
         let mut level = job.least;
         let mut worse = |to: Level| level = level.min(to);
@@ -1043,7 +1049,7 @@ impl Bench<'_> {
             let taken = |s: &State| s.amps[input.element][0].abs();
             if taken(&now.state) > FIRE && taken(&now.state) > 3.0 * taken(&g.most) {
                 let name = input.part.map_or_else(|| shown(&view, input.net), |p| view.name(p));
-                says.push(format!("{name} gives {} and nothing stops it: a lithium cell can burn", amps(taken(&now.state))));
+                says.push(say!("{name} gives {} and nothing stops it: a lithium cell can burn", amps(taken(&now.state))));
                 worse(Level::Burns);
             }
         }
@@ -1051,18 +1057,18 @@ impl Bench<'_> {
             let own = self.elements.iter().find(|e| e.part == job.part);
             let volts = own.map_or(0.0, |e| (self.volts_of(&now.state, e.ends[0]) - self.volts_of(&now.state, e.ends[1])).abs());
             if volts > 0.5 {
-                says.push(format!("The capacitor has {} V the wrong way round, gets hot and can burst", three(volts)));
+                says.push(say!("The capacitor has {} V the wrong way round, gets hot and can burst", three(volts)));
                 worse(Level::Burns);
             }
         }
         let harms = self.harms(job, &now, g, heat_of, &cooled);
         /// So many of a kind are named, the rest is counted.
         const FEW: usize = 3;
-        let counted = |all: Vec<String>, one: &str, more: &str| {
+        let counted = |all: Vec<Said>, rest: &dyn Fn(usize) -> Said| {
             let count = all.len();
-            let mut out: Vec<String> = all.into_iter().take(FEW).collect();
+            let mut out: Vec<Said> = all.into_iter().take(FEW).collect();
             if count > FEW {
-                out.push(if count == FEW + 1 { format!("1 more {one}") } else { format!("{} more {more}", count - FEW) });
+                out.push(rest(count - FEW));
             }
             out
         };
@@ -1071,7 +1077,7 @@ impl Bench<'_> {
         for h in &told {
             worse(if h.is_fire { Level::Burns } else if h.part == job.part { Level::Stops } else { Level::Dies });
         }
-        says.extend(counted(told.iter().map(|h| h.text.clone()).collect(), "part takes harm", "parts take harm"));
+        says.extend(counted(told.iter().map(|h| h.text.clone()).collect(), &|n| say!("{n} more part takes harm|{n} more parts take harm")));
         trial.harmed = harms.iter().map(|h| h.part).filter(|p| *p != job.part).collect();
 
         // Supplies, then signals that a chip or a plug sees, then lights.
@@ -1088,7 +1094,7 @@ impl Bench<'_> {
             }
         }
         let count = moved.len();
-        says.extend(counted(moved, "supply changes", "supplies change"));
+        says.extend(counted(moved, &|n| say!("{n} more supply changes|{n} more supplies change")));
         let is_seen = |net: NetId| {
             view.on(net).iter().any(|r| r.part != job.part && !view.is_absent(r.part) && matches!(view.part_kind(r.part), Kind::Chip | Kind::Regulator | Kind::Connector | Kind::Transistor))
         };
@@ -1104,7 +1110,7 @@ impl Bench<'_> {
         }
         // With a supply gone they all change, which says nothing more.
         if count == 0 {
-            says.extend(counted(signals.iter().map(|s| change(&shown(&view, s.0), s.1, s.2)).collect(), "net changes", "nets change"));
+            says.extend(counted(signals.iter().map(|s| change(&shown(&view, s.0), s.1, s.2)).collect(), &|n| say!("{n} more net changes|{n} more nets change")));
         }
         trial.nets.extend(signals.into_iter().take(FEW));
         let dark = self.elements.iter().enumerate().filter(|(i, e)| {
@@ -1115,7 +1121,8 @@ impl Bench<'_> {
             worse(Level::Wrong);
             if count == 0 {
                 let names: Vec<String> = dark.iter().take(FEW).map(|p| view.name(*p)).collect();
-                says.push(format!("{} {} dark", names.join(", "), if dark.len() == 1 { "stays" } else { "stay" }));
+                let names = names.join(", ");
+                says.push(if dark.len() == 1 { say!("{names} stays dark") } else { say!("{names} stay dark") });
             }
         }
         // Heat of its own, or of one that isn't too hot yet.
@@ -1128,7 +1135,7 @@ impl Bench<'_> {
             });
             (p as u32, if is_maker && cooled.contains_key(&(p as u32)) { c.min(GUARDS) } else { *c }, if cooled.contains_key(&(p as u32)) { 0.0 } else { *w })
         }).max_by(|a, b| a.1.total_cmp(&b.1));
-        if says.is_empty() || matches!(job.least, Level::Wrong | Level::Stops) && level == job.least && !job.quiet.starts_with("Nothing else") && !says.contains(&format!("{} stays dark", view.name(job.part))) {
+        if says.is_empty() || matches!(job.least, Level::Wrong | Level::Stops) && level == job.least && !job.quiet.english().starts_with("Nothing else") && !says.contains(&say!("{} stays dark", view.name(job.part))) {
             says.push(job.quiet.clone());
         }
         trial.level = level;
@@ -1178,7 +1185,7 @@ impl Bench<'_> {
     }
 
     /// A meter at each net that is hardly moved by it, and at those that nothing holds, which are told too.
-    fn meters(&self, good: &State) -> Result<(Vec<Element>, BTreeSet<NetId>), String> {
+    fn meters(&self, good: &State) -> Result<(Vec<Element>, BTreeSet<NetId>), Said> {
         /// It moves a net that is held by less than this part of its voltage, and one that is loose by more than that.
         const HELD: f64 = 0.01;
         const LOOSE: f64 = 0.3;
@@ -1203,7 +1210,7 @@ impl Bench<'_> {
 
     /// Breaks each part once, in each way that it can be. `first` is the first switch-on of this board. `goes_on` hears how
     /// many of how many are done, and ends it early if it gives `false`.
-    pub fn trials(&self, runs: &Runs, body: &Body, first: &First, ask: &Ask, goes_on: &GoesOn) -> Result<Trials, String> {
+    pub fn trials(&self, runs: &Runs, body: &Body, first: &First, ask: &Ask, goes_on: &GoesOn) -> Result<Trials, Said> {
         let view = self.view();
         let missed: BTreeMap<u32, Missed> = self.missed(&runs.most).into_iter().map(|m| (m.part, m)).collect();
         let (jobs, skipped) = self.jobs(ask, &missed);
@@ -1223,7 +1230,7 @@ impl Bench<'_> {
         let list: Vec<Element> = self.elements.iter().chain(&meters).cloned().collect();
         let good = |work| self.run_with(work, false, &Other { list: Some(&list), keeps: false, ..Other::of(&|_| None) }, &HashMap::new());
         let [normal, mut most] = [good(Work::Normal)?, good(Work::Most)?];
-        let rough = self.in_case(Body::rough(self.board).ok_or("this board has no outline yet")?);
+        let rough = self.in_case(Body::rough(self.board).ok_or(say!("this board has no outline yet"))?);
         let heats = [&rough, body].map(|body| {
             let warmth = self.warm_about(body, &mut most, None);
             Heat { body, warmth, celsius: most.celsius.clone() }
@@ -1245,23 +1252,26 @@ impl Bench<'_> {
             done.fetch_add(1, Ordering::Relaxed);
             trial
         }).collect();
-        let all = all.ok_or("it was stopped")?;
+        let all = all.ok_or(say!("it was stopped"))?;
         let mut cautions = vec![
-            "This list doesn't make a board safe. It is a start for somebody who knows the rules for this product, and who checks it.".to_owned(),
+            say!("This list doesn't make a board safe. It is a start for somebody who knows the rules for this product, and who checks it."),
         ];
         if first.is_stopped {
-            cautions.push("This board is made for the mains. What hangs on them was not tried, nor what breaks through from there: that has to be done by somebody who is trained.".to_owned());
+            cautions.push(say!("This board is made for the mains. What hangs on them was not tried, nor what breaks through from there: that has to be done by somebody who is trained."));
         }
         let mut assumes = vec![
-            format!("One part breaks at a time. A short has {} mΩ, and what a dying part does to others isn't followed.", three(SHORT * 1e3)),
+            say!("One part breaks at a time. A short has {} mΩ, and what a dying part does to others isn't followed.", three(SHORT * 1e3)),
         ];
         for (k, input) in self.inputs.iter().enumerate().filter(|(_, i)| !i.is_mains) {
             let at = input.part.map_or_else(|| shown(&view, input.net), |p| view.name(p));
-            let says = ground.gives[k].map_or(String::new(), |most| format!(", and no more than {}", amps(most)));
-            assumes.push(format!("{at} gives {} V{says}.", three(input.volts)));
+            let volts = three(input.volts);
+            assumes.push(match ground.gives[k] {
+                Some(most) => say!("{at} gives {volts} V, and no more than {}.", amps(most)),
+                None => say!("{at} gives {volts} V."),
+            });
         }
-        assumes.push(format!("Fuses blow from {} times their current on. Regulators limit their current, and switch themselves off at {}.", three(BLOWS), degrees(GUARDS)));
-        assumes.push("Seen at rest, with all chips at their most: what programs do, tracks that burn, and what happens while something is switched isn't in it.".to_owned());
+        assumes.push(say!("Fuses blow from {} times their current on. Regulators limit their current, and switch themselves off at {}.", three(BLOWS), degrees(GUARDS)));
+        assumes.push(say!("Seen at rest, with all chips at their most: what programs do, tracks that burn, and what happens while something is switched isn't in it."));
         let names = (0..self.board.nets.len() as u32).map(|n| shown(&view, NetId(n))).collect();
         let kinds = (0..self.board.footprints.len() as u32).map(|p| (view.part_kind(p), self.board.footprints[p as usize].value().to_owned())).collect();
         let mut trials = Trials {
@@ -1284,7 +1294,7 @@ fn turned(end: End, to: &[u32]) -> End {
 }
 
 /// `+3V3 falls from 3.3 to 0 V`.
-fn change(name: &str, was: f64, now: f64) -> String {
+fn change(name: &str, was: f64, now: f64) -> Said {
     let word = if now * was < 0.0 && now.abs() > 0.1 {
         "turns"
     } else if now.abs() < was.abs() {
@@ -1292,21 +1302,19 @@ fn change(name: &str, was: f64, now: f64) -> String {
     } else {
         "rises"
     };
-    format!("{name} {word} from {} to {} V", three(was), three(now))
+    say!("{name} {word} from {} to {} V", three(was), three(now))
 }
 
-fn sentences(all: &[String]) -> String {
-    let mut out: Vec<String> = Vec::new();
+fn sentences(all: &[Said]) -> Said {
+    let mut out: Vec<Said> = Vec::new();
     for text in all {
-        let mut letters = text.chars();
         // Names of nets and parts begin as they are written.
-        let first = letters.next().map(|c| if text.starts_with("a contact") { c.to_ascii_uppercase() } else { c });
-        let whole: String = first.into_iter().chain(letters).collect();
+        let whole = if text.starts_with("a contact") { text.clone().large() } else { text.clone() };
         if !out.contains(&whole) {
             out.push(whole);
         }
     }
-    out.join(". ") + "."
+    say!("{}.", Said::join(out, ". "))
 }
 
 /// Whether two faults are found in the same place.
@@ -1320,12 +1328,12 @@ fn is_alike(a: &Found, b: &Found) -> bool {
 
 impl Trials {
     /// Works all out for a board. `design` is its schematic, if there is one.
-    pub fn of(board: Board, design: Option<&Design>, know: &Settings, ask: &Ask, goes_on: &GoesOn) -> Result<Trials, String> {
+    pub fn of(board: Board, design: Option<&Design>, know: &Settings, ask: &Ask, goes_on: &GoesOn) -> Result<Trials, Said> {
         let board = filled(board)?;
         let roles = Roles::with_pins(&board, &Drawn::default(), &all_pins(&board, design));
         let intent = Intent::of(&board, &roles, &Rules::load(&board, &NoShapes));
         let bench = Bench::new(&board, &roles, &intent, know);
-        let body = bench.warm_body().ok_or("this board has no outline yet")?;
+        let body = bench.warm_body().ok_or(say!("this board has no outline yet"))?;
         let runs = bench.run_all(&body)?;
         bench.trials(&runs, &body, &bench.first(&runs)?, ask, goes_on)
     }
@@ -1370,7 +1378,7 @@ impl Trials {
     /// The same faults of equal parts, in one row each.
     fn alike(&self) -> Vec<Row> {
         let bare = |text: &str| text.chars().filter(|c| !c.is_ascii_digit() && *c != '.').collect::<String>();
-        let begins = |t: &Trial| t.happens.split(". ").next().map(bare);
+        let begins = |t: &Trial| t.happens.english().split(". ").next().map(bare);
         let found = |t: &Trial| match t.found {
             Found::Volts { net, .. } => (1, bare(self.name(net))),
             Found::Elsewhere { net, .. } => (2, bare(self.name(net))),
@@ -1384,7 +1392,7 @@ impl Trials {
                 let o = &self.all[row.trials[0]];
                 let own = &self.kinds[o.part as usize];
                 let is_like = o.happens == t.happens || own.1 == *value && begins(o) == begins(t);
-                own.0 == *kind && o.level == t.level && bare(&o.what) == bare(&t.what) && is_like && found(o) == found(t)
+                own.0 == *kind && o.level == t.level && bare(o.what.english()) == bare(t.what.english()) && is_like && found(o) == found(t)
             };
             match rows.iter_mut().find(same) {
                 Some(row) => {
@@ -1415,27 +1423,27 @@ impl Trials {
     }
 
     /// What finds a fault, as a sentence without its full stop.
-    pub fn finds(&self, t: &Trial) -> String {
-        let should = |(low, high): (f64, f64)| format!("{} to {} V", three(low), three(high));
+    pub fn finds(&self, t: &Trial) -> Said {
+        let should = |(low, high): (f64, f64)| say!("{} to {} V", three(low), three(high));
         match t.found {
-            Found::Volts { net, reads, should: s } => format!("Yes: {} reads {} V, not {}", self.name(net), three(reads), should(s)),
-            Found::Amps { reads, usual } => format!("Yes, by the current of its supply: {} instead of {}", amps(reads), amps(usual)),
-            Found::Elsewhere { net, reads, should: s } => format!("No. {} would tell: {} V, not {}", self.name(net), three(reads), should(s)),
-            Found::Nowhere if t.level == Level::Unknown => "Not known".to_owned(),
-            Found::Nowhere => "No, and no voltage at rest tells it".to_owned(),
+            Found::Volts { net, reads, should: s } => say!("Yes: {} reads {} V, not {}", self.name(net), three(reads), should(s)),
+            Found::Amps { reads, usual } => say!("Yes, by the current of its supply: {} instead of {}", amps(reads), amps(usual)),
+            Found::Elsewhere { net, reads, should: s } => say!("No. {} would tell: {} V, not {}", self.name(net), three(reads), should(s)),
+            Found::Nowhere if t.level == Level::Unknown => say!("Not known"),
+            Found::Nowhere => say!("No, and no voltage at rest tells it"),
         }
     }
 
     /// Where the test measures, in words.
-    pub fn tests(&self) -> String {
+    pub fn tests(&self) -> Said {
         let nets: Vec<&str> = self.test.iter().map(|n| self.name(*n)).collect();
-        let nets = if nets.is_empty() { "no voltage".to_owned() } else { nets.join(", ") };
+        let nets = if nets.is_empty() { say!("no voltage") } else { nets.join(", ").into() };
         let from = match self.tested {
-            Tested::Told => "as told",
-            Tested::Points => "the test points of the board",
-            Tested::SwitchOn => "the board has no test points, so these are its supplies, as at the first switch-on",
+            Tested::Told => say!("as told"),
+            Tested::Points => say!("the test points of the board"),
+            Tested::SwitchOn => say!("the board has no test points, so these are its supplies, as at the first switch-on"),
         };
-        format!("The test measures {nets} and the current of the supply ({from})")
+        say!("The test measures {nets} and the current of the supply ({from})")
     }
 
     /// The whole list for a spreadsheet, with an empty column for the name of who has looked at each line.
@@ -1443,26 +1451,26 @@ impl Trials {
         let name = |p: u32| board.footprints[p as usize].reference().to_owned();
         let names = |all: &[u32]| all.iter().map(|p| name(*p)).collect::<Vec<_>>().join(" ");
         let head = [
-            "Part", "Value", "Fault", "How bad", "What happens", "Parts that take harm", "Warmest part", "Its temperature in °C",
-            "Found by the test", "By what", "A processor could notice it at", "Checked by",
+            code("Part"), code("Value"), code("Fault"), code("How bad"), code("What happens"), code("Parts that take harm"), code("Warmest part"), code("Its temperature in °C"),
+            code("Found by the test"), code("By what"), code("A processor could notice it at"), code("Checked by"),
         ];
         let mut rows: Vec<Vec<String>> = vec![head.iter().map(|h| (*h).to_owned()).collect()];
         rows.extend(self.all.iter().map(|t| {
             let pin = t.noticed.as_ref().map(|(p, pin)| format!("{} pin {pin}", name(*p)));
             vec![
-                name(t.part), board.footprints[t.part as usize].value().to_owned(), t.what.clone(), t.level.says().to_owned(), t.happens.clone(),
-                names(&t.harmed), t.hottest.map(|h| name(h.0)).unwrap_or_default(), t.hottest.map(|h| if h.1 > BURNS { "over 300".to_owned() } else { format!("{:.0}", h.1) }).unwrap_or_default(),
-                if t.found.is_by_test() { "yes" } else { "no" }.to_owned(), self.finds(t), pin.unwrap_or_default(), String::new(),
+                name(t.part), board.footprints[t.part as usize].value().to_owned(), t.what.clone().into(), t.level.says().into(), t.happens.clone().into(),
+                names(&t.harmed), t.hottest.map(|h| name(h.0)).unwrap_or_default(), t.hottest.map(|h| if h.1 > BURNS { code("over 300").to_owned() } else { format!("{:.0}", h.1) }).unwrap_or_default(),
+                if t.found.is_by_test() { "yes" } else { "no" }.to_owned(), self.finds(t).into(), pin.unwrap_or_default(), String::new(),
             ]
         }));
         rows.extend(self.skipped.iter().map(|(p, why)| {
-            let mut row = vec![name(*p), board.footprints[*p as usize].value().to_owned(), "not tried".to_owned(), String::new(), format!("Not tried: {why}")];
+            let mut row = vec![name(*p), board.footprints[*p as usize].value().to_owned(), code("not tried").to_owned(), String::new(), format!("Not tried: {}", why.english())];
             row.resize(head.len(), String::new());
             row
         }));
         let cell = |text: &String| format!("\"{}\"", text.replace('"', "\"\""));
         let mut out: String = rows.iter().map(|r| r.iter().map(cell).collect::<Vec<_>>().join(",") + "\r\n").collect();
-        out.extend(self.cautions.iter().chain(&self.assumes).map(|text| cell(text) + "\r\n"));
+        out.extend(self.cautions.iter().chain(&self.assumes).map(|text| cell(&text.english().to_owned()) + "\r\n"));
         out
     }
 }

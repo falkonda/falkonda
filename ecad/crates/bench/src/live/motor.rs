@@ -6,6 +6,7 @@
 //! from it. Where the rotor points to matters for steppers and motors with three phases: two more
 //! nodes have the cosine and the sine of its angle, as seen from its coils.
 
+use ecad_say::{Said, say, word};
 use super::Feel;
 use super::shaft::Grip;
 use super::wired::{Catch, Fit, Output};
@@ -119,7 +120,7 @@ pub(crate) struct Motor {
     tacho: Option<PadRef>,
     pace: Option<PadRef>,
     /// Why it is taken for one.
-    pub says: String,
+    pub says: Said,
     /// The chips that drive it, if nothing catches the kick of its coils.
     pub open: Vec<u32>,
     /// Diodes against that, by what is at both ends.
@@ -505,7 +506,7 @@ pub(crate) fn find(
         }
         let mut motor = Motor {
             part, sort, made, coils, tacho, pace,
-            says: String::new(), open: Vec::new(), catches: Vec::new(), is_joined: false,
+            says: Said::default(), open: Vec::new(), catches: Vec::new(), is_joined: false,
         };
         for (pad, side) in &own {
             motor.catch(view, elements, *pad, side);
@@ -562,18 +563,20 @@ impl Motor {
         }
     }
 
-    fn told(&self, is_named: bool) -> String {
+    fn told(&self, is_named: bool) -> Said {
         let Made { volts, amps, speed, .. } = self.made;
         let (volts, amps, running) = (three(volts), three(amps), three(amps * BLOWS));
-        let what = match self.sort {
-            Sort::Plain => format!("a motor for {volts} V with {amps} A when it stands and {speed:.0} turns a minute"),
-            Sort::Fan => format!("a fan for {volts} V with {running} A and {speed:.0} turns a minute"),
-            Sort::Stepper => format!("a stepper for {volts} V with {amps} A in each coil and {speed:.0} steps for a turn"),
-            Sort::Phases => format!("a motor with three phases for {volts} V with {amps} A when it stands and {speed:.0} turns a minute"),
-            Sort::Servo => String::new(),
-        };
-        let start = if is_named { "as usual" } else { "nothing tells what is plugged in here, so" };
-        format!("{start} {what}, all of which can be changed")
+        match (self.sort, is_named) {
+            (Sort::Plain, true) => say!("as usual a motor for {volts} V with {amps} A when it stands and {speed:.0} turns a minute, all of which can be changed"),
+            (Sort::Fan, true) => say!("as usual a fan for {volts} V with {running} A and {speed:.0} turns a minute, all of which can be changed"),
+            (Sort::Stepper, true) => say!("as usual a stepper for {volts} V with {amps} A in each coil and {speed:.0} steps for a turn, all of which can be changed"),
+            (Sort::Phases, true) => say!("as usual a motor with three phases for {volts} V with {amps} A when it stands and {speed:.0} turns a minute, all of which can be changed"),
+            (Sort::Plain, false) => say!("nothing tells what is plugged in here, so a motor for {volts} V with {amps} A when it stands and {speed:.0} turns a minute, all of which can be changed"),
+            (Sort::Fan, false) => say!("nothing tells what is plugged in here, so a fan for {volts} V with {running} A and {speed:.0} turns a minute, all of which can be changed"),
+            (Sort::Stepper, false) => say!("nothing tells what is plugged in here, so a stepper for {volts} V with {amps} A in each coil and {speed:.0} steps for a turn, all of which can be changed"),
+            (Sort::Phases, false) => say!("nothing tells what is plugged in here, so a motor with three phases for {volts} V with {amps} A when it stands and {speed:.0} turns a minute, all of which can be changed"),
+            (Sort::Servo, _) => Said::default(),
+        }
     }
 
     /// Whether where its rotor points to matters.
@@ -734,12 +737,12 @@ impl Motor {
         let Made { volts, amps, speed, load } = self.made;
         let is_step = self.sort == Sort::Stepper;
         [
-            feel("load", "%", 0.0, 120.0, load),
-            feel("made for", "V", 1.0, 60.0, volts),
-            feel(if is_step { "coil current" } else { "stall current" }, "A", 0.02, 30.0, amps),
+            feel(word!("load"), "%", 0.0, 120.0, load),
+            feel(word!("made for"), "V", 1.0, 60.0, volts),
+            feel(if is_step { word!("coil current") } else { word!("stall current") }, "A", 0.02, 30.0, amps),
             match is_step {
-                true => feel("steps a turn", "", 4.0, 4096.0, speed),
-                false => feel("top speed", "/min", 1.0, 20000.0, speed),
+                true => feel(word!("steps a turn"), "", 4.0, 4096.0, speed),
+                false => feel(word!("top speed"), "/min", 1.0, 20000.0, speed),
             },
         ]
     }

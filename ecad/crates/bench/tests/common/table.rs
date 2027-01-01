@@ -31,7 +31,7 @@ impl Table {
         let story = bench.story(&rest, &most).ok();
         let live = bench.live(&rest, &most, story.as_ref());
         let live = live.unwrap_or_else(|e| {
-            panic!("{e}\n{}", bench.live_as_spice(&rest, &most, story.as_ref()))
+            panic!("{e:?}\n{}", bench.live_as_spice(&rest, &most, story.as_ref()))
         });
         Table { live, nets: board.nets.iter().map(|n| n.to_string()).collect() }
     }

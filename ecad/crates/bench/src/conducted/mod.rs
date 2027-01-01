@@ -22,6 +22,7 @@ pub use words::{Bought, NO_LAB, Spot, against, hertz};
 pub use limits::{Limit, Rule, Setup, decibels};
 pub use sender::{Flow, Sender};
 
+use ecad_say::Said;
 use ecad_board::NetId;
 use ecad_sim::Complex;
 use limits::turning;
@@ -147,7 +148,7 @@ pub struct Entry {
 pub struct Conducted {
     pub entries: Vec<Entry>,
     /// What isn't counted, and why.
-    pub left_out: Vec<(u32, String)>,
+    pub left_out: Vec<(u32, Said)>,
     /// Whether the board has a plane of ground.
     pub has_plane: bool,
 }

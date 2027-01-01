@@ -49,7 +49,7 @@ pub struct Item {
     pub restless: Option<Says>,
     pub offers: Vec<Offer>,
     /// Why there is none though it is needed.
-    pub none: Option<String>,
+    pub none: Option<Said>,
     lines: Vec<Line>,
 }
 
@@ -58,7 +58,7 @@ pub struct Item {
 pub struct Found {
     pub rule: Rule,
     pub items: Vec<Item>,
-    pub left_out: Vec<String>,
+    pub left_out: Vec<Said>,
 }
 
 impl Found {
@@ -324,7 +324,7 @@ impl Conducted {
             *y += row.h + 4.0;
             wanted = ui.one_of("class", row, &choices, class).map(Rule::Car).or(wanted);
         }
-        let words = format!("{}, {}.", self.rule.name(), self.rule.used());
+        let words = say!("{}, {}.", self.rule.name(), self.rule.used());
         *y += ui.paragraph(Area::new(at.x, *y, at.w, 1e4), &words, STEP, text(theme::SMALL, theme::QUIET)) + GAP;
         if let Some(rule) = wanted.filter(|r| *r != self.rule) {
             self.rule = rule;
@@ -347,7 +347,7 @@ impl Conducted {
             ui.head(Area::new(at.x, *y, at.w, theme::HEAD_ROW), say!("Not in it"), "");
             *y += theme::HEAD_ROW + 4.0;
             for words in &found.left_out {
-                *y += ui.paragraph(Area::new(inner.x, *y, inner.w, 1e4), &format!("{words}."), STEP, small) + 4.0;
+                *y += ui.paragraph(Area::new(inner.x, *y, inner.w, 1e4), &say!("{words}."), STEP, small) + 4.0;
             }
             *y += GAP;
         }
@@ -357,7 +357,7 @@ impl Conducted {
     fn line(&mut self, ui: &mut Ui, at: Area, y: &mut f32, (i, item, rule): (usize, &Item, Rule), has_schematic: bool) -> Option<Asked> {
         let is_open = self.picked == Some(i);
         let (small, body) = (text(theme::SMALL, theme::QUIET), text(theme::BODY, theme::TEXT));
-        let (mut row, clicked) = crate::power::row(ui, at, y, theme::ROW, item.says.head.as_str());
+        let (mut row, clicked) = crate::power::row(ui, at, y, theme::ROW, item.says.head.english());
         let sign = row.cut_left(18.0);
         match item.over {
             Some(over) if over > 0.0 => _ = ui.text(sign, Side::Left, "!", text(theme::BODY, theme::ERROR).medium()),
@@ -379,13 +379,13 @@ impl Conducted {
         *y += 4.0;
         let chosen = item.offers.get(self.filter).or(item.offers.first());
         spectrum(ui, inner, y, item, chosen, rule);
-        says(ui, y, &Said::from(item.says.what.to_owned()), body);
+        says(ui, y, &item.says.what, body);
         if let Some(restless) = &item.restless {
             says(ui, y, &say!("{}.", restless.head), body.medium());
             says(ui, y, &say!("{} What helps: {}.", restless.what, restless.cure), body);
         }
         if let Some(why) = &item.none {
-            says(ui, y, &Said::from(why.to_owned()), body);
+            says(ui, y, why, body);
         }
         if item.offers.is_empty() {
             return None;
@@ -428,9 +428,9 @@ impl Conducted {
             } else {
                 says(ui, y, &say!("There is no schematic beside this board that it could be drawn into."), small);
             }
-            says(ui, y, &Said::from(offer.says.what.to_owned()), small);
+            says(ui, y, &offer.says.what, small);
             if !offer.says.cure.is_empty() {
-                says(ui, y, &Said::from(offer.says.cure.to_owned()), small);
+                says(ui, y, &offer.says.cure, small);
             }
         }
         *y += GAP;

@@ -1,6 +1,7 @@
 //! What chips do to the transistors that switch supplies. Most of these chips do what a program
 //! says, so a supply that can be on is taken as on, and [`crate::Bench::switched`] tells so.
 
+use ecad_say::say;
 use crate::element::{Curve, Does, Element, End};
 use crate::Grade;
 use crate::input::NOBODY;
@@ -137,7 +138,7 @@ impl Builder<'_> {
                 is_called(&v.pin(r), &["EN", "ON", "UVLO", "UV", "SHDN"]) && v.kind(r) == NetKind::Ground
             });
             if let Some(pin) = low {
-                self.say(part, Grade::Value, format!("off, as its pin {} is at ground", v.pin(pin)));
+                self.say(part, Grade::Value, say!("off, as its pin {} is at ground", v.pin(pin)));
                 continue;
             }
             // Several beside each other share one shunt.
@@ -151,13 +152,14 @@ impl Builder<'_> {
                 *e = Element { part: e.part, does: Does::Switch { ohms }, ends: vec![a, b] };
                 let switch = e.part;
                 names.push(v.part(switch).reference.clone());
-                self.say(switch, Grade::Known, format!("held on by {}", v.name(part)));
+                self.say(switch, Grade::Known, say!("held on by {}", v.name(part)));
             }
-            let limit = match most {
-                Some(amps) => format!(", and lets about {} through, by its shunt", crate::amps(amps)),
-                None => String::new(),
+            let names = names.join(" and ");
+            let says = match most {
+                Some(amps) => say!("holds {names} on, and lets about {} through, by its shunt", crate::amps(amps)),
+                None => say!("holds {names} on"),
             };
-            self.say(part, Grade::Known, format!("holds {} on{limit}", names.join(" and ")));
+            self.say(part, Grade::Known, says);
             self.gated.extend(found.into_iter().map(|own| Gated { most, ..own }));
         }
     }
@@ -312,7 +314,7 @@ impl Builder<'_> {
                 }
             }
             for &own in &led {
-                let says = format!("held on by {}, one way only", v.name(part));
+                let says = say!("held on by {}, one way only", v.name(part));
                 self.say(own, Grade::Known, says);
             }
             let supply = v.pads(part).find(|&r| is_called(&v.pin(r), &["ANODE", "IN", "VS", "VDD", "SOURCE"]));
@@ -323,7 +325,7 @@ impl Builder<'_> {
                 self.add(part, does, [End::Pad(supply), v.ground(part)]);
             }
             if !led.is_empty() {
-                self.say(part, Grade::Known, "leads its transistor as a diode");
+                self.say(part, Grade::Known, say!("leads its transistor as a diode"));
             }
         }
     }

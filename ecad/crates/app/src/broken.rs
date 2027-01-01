@@ -225,7 +225,7 @@ impl App {
                 }
                 !stop.load(Ordering::Relaxed)
             };
-            if send.send(Trials::of(own, design.as_ref(), &settings, &ask, &goes_on)).is_ok() {
+            if send.send(Trials::of(own, design.as_ref(), &settings, &ask, &goes_on).map_err(String::from)).is_ok() {
                 wake();
             }
         });
@@ -275,11 +275,6 @@ impl App {
             Err(e) => self.tell(say!("{name} could not be written: {}", unwritten(&e)), true),
         }
     }
-}
-
-fn capital(words: &str) -> String {
-    let mut letters = words.chars();
-    letters.next().into_iter().flat_map(char::to_uppercase).chain(letters).collect()
 }
 
 fn says(ui: &mut Ui, at: Area, y: &mut f32, words: impl Say, color: Color) {
@@ -485,7 +480,7 @@ impl Broken {
         if rows.is_empty() {
             return;
         }
-        head(ui, at, y, &capital(level.says()), &trials.count(level).to_string());
+        head(ui, at, y, &level.says().large(), &trials.count(level).to_string());
         if level == Level::Hidden && self.shown(List::Level(level), rows.len()) == 0 {
             says(ui, at.inset(14.0, 0.0), y, say!("A fault that nobody sees waits for a second one."), theme::QUIET);
         }
@@ -501,9 +496,9 @@ impl Broken {
         let name = |p: u32| trials.parts.get(p as usize).map_or("", String::as_str);
         let first = &trials.all[own.trials[0]];
         let picked = own.trials.iter().position(|i| self.is_picked(trials, &trials.all[*i]));
-        let (inner, clicked) = row(ui, at, y, HIGH, ("broken", first.part, first.what.as_str()));
+        let (inner, clicked) = row(ui, at, y, HIGH, ("broken", first.part, first.what.english()));
         if clicked {
-            self.picked = if picked.is_some() { None } else { Some((name(first.part).to_owned(), first.what.clone())) };
+            self.picked = if picked.is_some() { None } else { Some((name(first.part).to_owned(), first.what.english().to_owned())) };
             if picked.is_none() {
                 *pressed = Some(Pressed::Part(name(first.part).to_owned()));
             }
@@ -532,7 +527,7 @@ impl Broken {
             let used = ui.text(lines, Side::Right, words, text(theme::SMALL, color));
             lines.cut_right(used + GAP);
         }
-        ui.text(lines, Side::Left, &capital(&first.what), text(theme::SMALL, theme::QUIET));
+        ui.text(lines, Side::Left, &first.what.clone().large(), text(theme::SMALL, theme::QUIET));
         if let Some(i) = picked {
             self.details(ui, at.inset(14.0, 0.0), y, trials, own, i, pressed);
         }
@@ -550,7 +545,7 @@ impl Broken {
             let all: Vec<(&str, usize)> = own.trials[..shown].iter().map(|t| (name(trials.all[*t].part), *t)).collect();
             if let Some(t) = names(ui, at, y, say!("broken one"), &all, Some(i)) {
                 let part = name(trials.all[t].part).to_owned();
-                self.picked = Some((part.clone(), trials.all[t].what.clone()));
+                self.picked = Some((part.clone(), trials.all[t].what.english().to_owned()));
                 *pressed = Some(Pressed::Part(part));
             }
             if shown < own.trials.len() {
@@ -558,7 +553,7 @@ impl Broken {
             }
         }
         if i > 0 {
-            says(ui, at, y, &format!("{}.", capital(&trial.what)), theme::QUIET);
+            says(ui, at, y, &trial.what.clone().sentence(), theme::QUIET);
         }
         says(ui, at, y, &trial.happens, theme::TEXT);
         if let Some((part, celsius, heat)) = trial.hottest {
@@ -592,13 +587,13 @@ impl Broken {
             return;
         }
         let name = |p: u32| trials.parts.get(p as usize).map_or("", String::as_str);
-        let mut whys: Vec<&str> = trials.skipped.iter().map(|s| s.1).collect();
+        let mut whys: Vec<&Said> = trials.skipped.iter().map(|s| &s.1).collect();
         whys.sort_unstable();
         whys.dedup();
         for why in whys {
-            says(ui, at.inset(14.0, 0.0), y, &format!("{}:", capital(why)), theme::QUIET);
+            says(ui, at.inset(14.0, 0.0), y, &say!("{}:", why.clone().large()), theme::QUIET);
             *y -= 4.0;
-            let all: Vec<(&str, u32)> = trials.skipped.iter().filter(|s| s.1 == why).map(|s| (name(s.0), s.0)).collect();
+            let all: Vec<(&str, u32)> = trials.skipped.iter().filter(|s| s.1 == *why).map(|s| (name(s.0), s.0)).collect();
             if let Some(part) = names(ui, at.inset(14.0, 0.0), y, why, &all, None) {
                 *pressed = Some(Pressed::Part(name(part).to_owned()));
             }

@@ -1,16 +1,17 @@
 //! What is said about noise on the supply cable and about filters, the same in the window and in a terminal, and the
 //! parts to buy for a filter.
 
+use ecad_say::{Said, say, word};
 use super::filter::{Coil, Filter, Group, Holds, Steady, Tried, rated};
 use super::{Conducted, Entry, Past, Rule};
 use crate::{Bench, Says, amps, three};
 use ecad_roles::NetKind;
 
 /// What all of this can't say.
-pub const NO_LAB: &str = "This is an estimate and never a pass: only a laboratory can tell. Against three published \
+pub const NO_LAB: &str = word!("This is an estimate and never a pass: only a laboratory can tell. Against three published \
 measurements it was 3 to 11 dB off in the mean, and up to 24 dB at single tones. It knows nothing of edges that ring, of \
 transformers and mains inputs, of drivers for motors and lights, and of heat sinks. A device with an adapter for the wall is \
-measured at the wall, behind the adapter.";
+measured at the wall, behind the adapter.");
 
 /// Where a part of a filter goes.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -78,14 +79,14 @@ impl Group {
         }
     }
 
-    fn told(&self) -> String {
+    fn told(&self) -> Said {
         let times = if self.count > 1 { format!("{} × ", self.count) } else { String::new() };
         let micro = three(self.told * 1e6);
         match self.kind {
-            Holds::Can { .. } => format!("{times}{micro} µF in a can"),
-            Holds::Ceramic => format!("{times}{micro} µF ceramic"),
+            Holds::Can { .. } => say!("{times}{micro} µF in a can"),
+            Holds::Ceramic => say!("{times}{micro} µF ceramic"),
             Holds::WithResistor { ohms } => {
-                format!("{times}{micro} µF ceramic with {} Ω", three(ohms))
+                say!("{times}{micro} µF ceramic with {} Ω", three(ohms))
             }
         }
     }
@@ -123,13 +124,13 @@ impl Filter {
     }
 
     /// `10 µF ceramic, 2.2 µH, 100 µF in a can`, from the plug to the board.
-    pub fn told(&self) -> String {
-        let mut out = Vec::new();
-        out.extend(self.choke.map(|c| format!("choke of {} µH in both wires", three(c.henries * 1e6))));
+    pub fn told(&self) -> Said {
+        let mut out: Vec<Said> = Vec::new();
+        out.extend(self.choke.map(|c| say!("choke of {} µH in both wires", three(c.henries * 1e6))));
         out.extend(self.first.map(|g| g.told()));
-        out.extend(self.coil.map(|c| format!("{} µH", three(c.henries * 1e6))));
+        out.extend(self.coil.map(|c| format!("{} µH", three(c.henries * 1e6)).into()));
         out.extend(self.calms.map(|g| g.told()));
-        out.join(", ")
+        Said::join(out, ", ")
     }
 }
 
@@ -142,19 +143,19 @@ pub fn hertz(value: f64) -> String {
 }
 
 /// `3 dB over the limit`.
-pub fn against(over: f64) -> String {
+pub fn against(over: f64) -> Said {
     match over {
-        o if o >= 0.5 => format!("{o:.0} dB over the limit"),
-        o if o > -0.5 => "right at the limit".to_owned(),
-        o => format!("{:.0} dB under the limit", -o),
+        o if o >= 0.5 => say!("{o:.0} dB over the limit"),
+        o if o > -0.5 => say!("right at the limit"),
+        o => say!("{:.0} dB under the limit", -o),
     }
 }
 
 impl Bench<'_> {
     /// `J1 (+12V)`.
-    pub fn entry_name(&self, entry: &Entry) -> String {
+    pub fn entry_name(&self, entry: &Entry) -> Said {
         let view = self.view();
-        format!("{} ({})", view.part(entry.part).reference, view.net_name(entry.net).trim_start_matches('/'))
+        say!("{} ({})", view.part(entry.part).reference, view.net_name(entry.net).trim_start_matches('/'))
     }
 
     /// What comes out of one place where power comes in.
@@ -162,45 +163,49 @@ impl Bench<'_> {
         let view = self.view();
         let head = self.entry_name(entry);
         let Some((line, over)) = entry.loudest(rule, &Filter::default()) else {
-            let what = "No tone of its converters falls where this standard has a limit, or their noise isn't known.";
-            return Says { head: format!("{head}: nothing to compare"), what: what.to_owned(), cure: String::new() };
+            let what = say!("No tone of its converters falls where this standard has a limit, or their noise isn't known.");
+            return Says { head: say!("{head}: nothing to compare"), what: what.to_owned(), cure: Said::default() };
         };
         let sender = entry.senders.iter().find(|s| s.part == line.part);
         let name = &view.part(line.part).reference;
-        let mut what = String::new();
+        let mut what = Said::default();
         if let Some(sender) = sender {
             let wave = (line.hertz / sender.hertz).round();
-            let told = if sender.is_guess { ", which is a guess as its data sheet isn't known here" } else { "" };
-            what = match wave {
-                1.0 => format!("{name} switches at {}{told}. ", hertz(sender.hertz)),
-                _ => format!("This is {wave} times the {} at which {name} switches{told}. ", hertz(sender.hertz)),
+            let (own, was) = (hertz(sender.hertz), sender.is_guess);
+            what = match (wave == 1.0, was) {
+                (true, true) => say!("{name} switches at {own}, which is a guess as its data sheet isn't known here."),
+                (true, false) => say!("{name} switches at {own}."),
+                (false, true) => {
+                    say!("This is {wave} times the {own} at which {name} switches, which is a guess as its data sheet isn't known here.")
+                }
+                (false, false) => say!("This is {wave} times the {own} at which {name} switches."),
             };
         }
-        what += match line.apart >= line.alike {
-            true => "Most of it goes out in one wire and back in the other: current that the capacitors at the converter don't \
-                deliver, so the cable has to.",
-            false => "Most of it goes the same way in both wires: what jumps at its coil pushes a current through the air \
-                into the table, and that comes back through the cable. A smaller area of copper there or a shielded coil helps.",
-        };
+        what = what.then(match line.apart >= line.alike {
+            true => say!("Most of it goes out in one wire and back in the other: current that the capacitors at the converter don't \
+                deliver, so the cable has to."),
+            false => say!("Most of it goes the same way in both wires: what jumps at its coil pushes a current through the air \
+                into the table, and that comes back through the cable. A smaller area of copper there or a shielded coil helps."),
+        }, " ");
         let past = entry.goes_past(rule, 6.0);
         if let Some(past) = &past {
-            what = format!("Most of it goes past the filter on the board, through the field of {}.", view.part(past.part).reference);
+            what = say!("Most of it goes past the filter on the board, through the field of {}.", view.part(past.part).reference);
         }
         let cure = match over {
-            _ if past.is_some() => "more space between the two".to_owned(),
-            o if o > 0.0 => "a filter at the plug".to_owned(),
-            o if o > -6.0 => "little room for what this doesn't know: a small filter gives more".to_owned(),
-            _ => String::new(),
+            _ if past.is_some() => say!("more space between the two"),
+            o if o > 0.0 => say!("a filter at the plug"),
+            o if o > -6.0 => say!("little room for what this doesn't know: a small filter gives more"),
+            _ => Said::default(),
         };
-        Says { head: format!("{head}: {} at {}", against(over), hertz(line.hertz)), what, cure }
+        Says { head: say!("{head}: {} at {}", against(over), hertz(line.hertz)), what, cure }
     }
 
     /// Whether the supply keeps still as it is. Nothing if it does.
     pub fn restless_says(&self, entry: &Entry) -> Option<Says> {
         let steady = entry.steady(&Filter::default());
         (!steady.is_safe()).then(|| Says {
-            head: format!("{}: the supply may swing by itself with some cables", self.entry_name(entry)),
-            what: format!(
+            head: say!("{}: the supply may swing by itself with some cables", self.entry_name(entry)),
+            what: say!(
                 "With the least favourable cable it has {} Ω at {}. The converters take {} at {} V, which stands for {} Ω, \
                  and the supply should have half of that at most.",
                 three(steady.ohms),
@@ -210,10 +215,9 @@ impl Bench<'_> {
                 three(steady.takes),
             ),
             cure: match entry.has_filter() {
-                true => "a can of 47 µF or more behind the coil of the filter, at the converter: its resistance calms the two",
-                false => "a can of 47 µF or more at the plug, whose resistance calms it",
-            }
-            .to_owned(),
+                true => say!("a can of 47 µF or more behind the coil of the filter, at the converter: its resistance calms the two"),
+                false => say!("a can of 47 µF or more at the plug, whose resistance calms it"),
+            },
         })
     }
 
@@ -221,77 +225,83 @@ impl Bench<'_> {
     pub fn filter_says(&self, entry: &Entry, tried: &Tried) -> Says {
         let Tried { filter, over, steady, away, is_enough } = tried;
         let parts = match filter.parts() {
-            1 => "1 part".to_owned(),
-            n => format!("{n} parts"),
+            1 => say!("1 part"),
+            n => say!("{n} parts"),
         };
-        let head = format!("{}: {}", filter.told(), against(*over));
-        let mut what = format!("{parts}, about {:.0} mm² of board. ", filter.area());
+        let head = say!("{}: {}", filter.told(), against(*over));
+        let mut what = say!("{parts}, about {:.0} mm² of board.", filter.area());
         if let Some(coil) = filter.coil {
             let volts = entry.amps * coil.ohms;
-            what += &format!("The coil loses {} V at {}. ", three(volts), amps(entry.amps));
+            what = what.then(say!("The coil loses {} V at {}.", three(volts), amps(entry.amps)), " ");
         }
-        what += &format!(
+        what = what.then(
+            say!(
             "The supply keeps still, with short and long cables and with capacitors new, old and cold: its ohms are {} times \
              below what the converters stand for, and {} times are needed.",
-            if steady.times() > 50.0 { "more than 50".to_owned() } else { three(steady.times()) },
+            if steady.times() > 50.0 { say!("more than 50") } else { three(steady.times()).into() },
             Steady::ROOM
+            ),
+            " ",
         );
         if *away >= 5.0 {
-            what += &format!(
-                " Keep its parts and {} at least {away:.0} mm away from {}, or the field there goes past the filter.",
+            what = what.then(
+                say!(
+                "Keep its parts and {} at least {away:.0} mm away from {}, or the field there goes past the filter.",
                 self.view().part(entry.part).reference,
                 self.senders_of(entry),
+                ),
+                " ",
             );
         }
         let cure = match *over > 0.0 {
-            true => "Not enough by itself, but the most that a filter of common parts does here. Look for the reason at the \
-                converter: more ceramic right at its input, a shorter loop, a slower edge.",
-            false if !is_enough => "Less room than there should be, but the most that a filter of common parts does here.",
-            false if filter.choke.is_some() => "Choose the footprint of the choke by its data sheet: makers number its pins \
-                in different ways.",
-            false => "",
+            true => say!("Not enough by itself, but the most that a filter of common parts does here. Look for the reason at the \
+                converter: more ceramic right at its input, a shorter loop, a slower edge."),
+            false if !is_enough => say!("Less room than there should be, but the most that a filter of common parts does here."),
+            false if filter.choke.is_some() => say!("Choose the footprint of the choke by its data sheet: makers number its pins \
+                in different ways."),
+            false => Said::default(),
         };
-        Says { head, what, cure: cure.to_owned() }
+        Says { head, what, cure }
     }
 
     /// `U1`, `U1 and U2`.
-    fn senders_of(&self, entry: &Entry) -> String {
+    fn senders_of(&self, entry: &Entry) -> Said {
         let mut names: Vec<&str> = entry.senders.iter().map(|s| self.view().part(s.part).reference.as_str()).collect();
         names.dedup();
-        names.join(" and ")
+        names.into_iter().map(|n| Said::from(n.to_owned())).reduce(|a, b| say!("{a} and {b}")).unwrap_or_default()
     }
 
     /// Why no filter is offered for a place that is over its limit.
-    pub fn none_says(&self, entry: &Entry, rule: Rule, room: f64) -> String {
+    pub fn none_says(&self, entry: &Entry, rule: Rule, room: f64) -> Said {
         if let Some(Past { part, mm, needs }) = entry.goes_past(rule, room) {
             let (name, plug) = (&self.view().part(part).reference, &self.view().part(entry.part).reference);
-            return format!(
+            return say!(
                 "The filter that is on the board already would do, but the field of {name} goes past it: the copper between {plug} \
                  and the filter begins only {mm:.0} mm away. With {needs:.0} mm in between, or a lid of metal over {name}, too little \
                  of it gets there. This distance is a rule of thumb."
             );
         }
         let why = if entry.is_alone {
-            "No filter of common parts helps here without making the supply swing. Look at the converter itself: more ceramic \
-             right at its input, a shorter loop, a slower edge."
+            say!("No filter of common parts helps here without making the supply swing. Look at the converter itself: more ceramic \
+             right at its input, a shorter loop, a slower edge.")
         } else {
-            "No filter in the supply helps here. Other wires go through the same plug, so that a choke in the supply alone \
-             would be passed by. Look at the converter: a smaller area of copper at its coil, a shielded coil, a slower edge."
+            say!("No filter in the supply helps here. Other wires go through the same plug, so that a choke in the supply alone \
+             would be passed by. Look at the converter: a smaller area of copper at its coil, a shielded coil, a slower edge.")
         };
-        why.to_owned()
+        why
     }
 
     /// What isn't counted, a line for each.
-    pub fn conducted_left_out(&self, all: &Conducted) -> Vec<String> {
+    pub fn conducted_left_out(&self, all: &Conducted) -> Vec<Said> {
         let view = self.view();
-        let mut out: Vec<String> =
-            all.left_out.iter().map(|(part, why)| format!("{} {why}", view.part(*part).reference)).collect();
+        let mut out: Vec<Said> =
+            all.left_out.iter().map(|(part, why)| say!("{} {why}", view.part(*part).reference)).collect();
         let mut told = std::collections::HashSet::new();
         out.retain(|words| told.insert(words.clone()));
         if !all.entries.is_empty() && !all.has_plane {
             let has_ground = self.board.nets.iter().enumerate().any(|(n, _)| view.roles.kind(ecad_board::NetId(n as u32)) == NetKind::Ground);
             if has_ground {
-                out.push("The board has no plane of ground, so what goes the same way in both wires is less sure".to_owned());
+                out.push(say!("The board has no plane of ground, so what goes the same way in both wires is less sure"));
             }
         }
         out

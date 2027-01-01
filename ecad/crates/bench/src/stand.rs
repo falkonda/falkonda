@@ -1,5 +1,6 @@
 //! Finds a model for every part except regulators: from its value, or one that stands in for it.
 
+use ecad_say::{Said, say};
 use crate::drive::{Gated, SHUNT};
 use crate::element::{Curve, Does, Element, End};
 use crate::known::{self, ChipKind};
@@ -138,7 +139,7 @@ impl Builder<'_> {
         self.add(part, Does::Resistor { ohms }, [End::Pad(a), End::Pad(b)]);
     }
 
-    pub fn say(&mut self, part: u32, grade: Grade, says: impl Into<String>) {
+    pub fn say(&mut self, part: u32, grade: Grade, says: impl Into<Said>) {
         self.parts[part as usize] = Stand { grade, says: says.into() };
     }
 
@@ -146,7 +147,7 @@ impl Builder<'_> {
     pub fn plain(&mut self, part: u32) {
         let v = self.view;
         if v.is_absent(part) && !v.is_entry(part) {
-            return self.say(part, Grade::Value, "not fitted");
+            return self.say(part, Grade::Value, say!("not fitted"));
         }
         let about = v.about(part);
         let value = v.footprint(part).value().to_owned();
@@ -157,13 +158,13 @@ impl Builder<'_> {
             Kind::Chip if has(&about, &RESISTORS) => self.resistor(part, &value, &pads),
             Kind::Capacitor => {
                 let [a, b] = pads[..] else {
-                    return self.say(part, Grade::Out, "a capacitor with other than two pins");
+                    return self.say(part, Grade::Out, say!("a capacitor with other than two pins"));
                 };
                 match farads(&value).or_else(|| numbers(&value).find_map(farads)) {
                     Some(farads) => {
                         self.add(part, Does::Capacitor { farads }, [End::Pad(a), End::Pad(b)]);
                     }
-                    None => self.say(part, Grade::Out, "its value can't be read"),
+                    None => self.say(part, Grade::Out, say!("its value can't be read")),
                 }
             }
             Kind::Inductor => {
@@ -179,7 +180,7 @@ impl Builder<'_> {
                         done.push(b);
                     }
                 }
-                self.say(part, Grade::Guess, format!("its wire taken as {ohms:.2} Ω"));
+                self.say(part, Grade::Guess, say!("its wire taken as {ohms:.2} Ω"));
             }
             Kind::Ferrite | Kind::Fuse => {
                 let rating = ecad_intent::fuse_amps(v.footprint(part));
@@ -188,7 +189,7 @@ impl Builder<'_> {
                     _ => 0.03,
                 };
                 self.through(part, &pads, ohms);
-                self.say(part, Grade::Guess, format!("taken as {ohms:.2} Ω"));
+                self.say(part, Grade::Guess, say!("taken as {ohms:.2} Ω"));
             }
             Kind::NetTie => self.through(part, &pads, 0.001),
             Kind::Jumper => self.jumper(part, &about, &pads),
@@ -197,7 +198,7 @@ impl Builder<'_> {
             Kind::Diode => self.diode(part, &about, &pads),
             Kind::Led => self.led(part, &about, &pads),
             Kind::Protection => {
-                self.say(part, Grade::Value, "does nothing while the voltage is normal")
+                self.say(part, Grade::Value, say!("does nothing while the voltage is normal"))
             }
             Kind::Transistor => self.transistor(part, &about),
             Kind::Crystal => {
@@ -208,7 +209,7 @@ impl Builder<'_> {
             }
             Kind::Relay => self.relay(part),
             Kind::Transformer => {
-                self.say(part, Grade::Out, "a transformer only passes on what changes");
+                self.say(part, Grade::Out, say!("a transformer only passes on what changes"));
             }
             _ => {}
         }
@@ -231,7 +232,7 @@ impl Builder<'_> {
         // One to turn often has a label instead of a value.
         let turns = pads.iter().filter(|&&r| v.net(r) != NetId::NONE).count() == 3;
         let Some(ohms) = ohms(value).or(turns.then_some(1e4)) else {
-            return self.say(part, Grade::Out, "its value can't be read");
+            return self.say(part, Grade::Out, say!("its value can't be read"));
         };
         // Exactly none can't be solved.
         let ohms = if ohms > 0.0 { ohms.max(PIN) } else { 0.01 };
@@ -246,7 +247,7 @@ impl Builder<'_> {
             (&[a, wiper, b, ..], _) if pads.len() == 3 || turns => {
                 self.join(part, a, wiper, ohms / 2.0);
                 self.join(part, wiper, b, ohms / 2.0);
-                self.say(part, Grade::Guess, "taken as turned to the middle");
+                self.say(part, Grade::Guess, say!("taken as turned to the middle"));
             }
             // The current comes in at 1 and goes out at 4, and 2 and 3 feel the voltage beside them.
             (&[i, feels, feels_too, o], _) if ohms <= SHUNT => {
@@ -254,12 +255,12 @@ impl Builder<'_> {
                 self.join(part, i, far[1], ohms);
                 self.join(part, i, near, PIN);
                 self.join(part, far[1], far[0], PIN);
-                self.say(part, Grade::Value, "a shunt whose pins 2 and 3 only feel the voltage");
+                self.say(part, Grade::Value, say!("a shunt whose pins 2 and 3 only feel the voltage"));
             }
             _ => {
                 self.through(part, pads, ohms);
                 if pads.len() != 2 && pads.iter().all(|&r| v.roles.other_side(r).is_none()) {
-                    self.say(part, Grade::Out, "which pins belong together isn't known");
+                    self.say(part, Grade::Out, say!("which pins belong together isn't known"));
                 }
             }
         }
@@ -274,21 +275,21 @@ impl Builder<'_> {
             }
             [a, b, _] if has(about, &["BRIDGED12", "BRIDGED 1-2", "PINS 1+2"]) => {
                 self.join(part, *a, *b, 0.001);
-                self.say(part, Grade::Value, "closed between 1 and 2");
+                self.say(part, Grade::Value, say!("closed between 1 and 2"));
             }
             [_, a, b] if has(about, &["BRIDGED23"]) => {
                 self.join(part, *a, *b, 0.001);
-                self.say(part, Grade::Value, "closed between 2 and 3");
+                self.say(part, Grade::Value, say!("closed between 2 and 3"));
             }
             _ if has(about, &["OPEN"]) => self.say(part, Grade::Value, "open"),
-            _ => self.say(part, Grade::Guess, "taken as open"),
+            _ => self.say(part, Grade::Guess, say!("taken as open")),
         }
     }
 
     fn switch(&mut self, part: u32, pads: &[PadRef]) {
         let v = self.view;
         if is_pushed(&v, part) {
-            return self.say(part, Grade::Guess, "taken as not pressed");
+            return self.say(part, Grade::Guess, say!("taken as not pressed"));
         }
         // A switch that stays where it is put, in a supply, turns the board on.
         let nets = v.by_net(part, |r| v.kind(r) != NetKind::Ground);
@@ -297,9 +298,9 @@ impl Builder<'_> {
             && (nets.len() == 2 || nets.len() > 2 && nets.iter().any(|n| is_supply(n[0])))
         {
             self.join(part, nets[0][0], nets[1][0], 0.02);
-            return self.say(part, Grade::Guess, "taken as switched on");
+            return self.say(part, Grade::Guess, say!("taken as switched on"));
         }
-        self.say(part, Grade::Guess, "taken as open");
+        self.say(part, Grade::Guess, say!("taken as open"));
     }
 
     /// The pads with this name, one for each net.
@@ -343,16 +344,16 @@ impl Builder<'_> {
         let one = |words: &[&str]| self.called(part, words).first().copied();
         let (k, a) = (one(&["K", "C", "CATHODE", "+REFF", "+"]), one(&["A", "ANODE", "-REFF", "-"]));
         let (Some(k), Some(a)) = (k, a) else {
-            return self.say(part, Grade::Out, "which of its pins are K and A isn't known");
+            return self.say(part, Grade::Out, say!("which of its pins are K and A isn't known"));
         };
         let seen = if own.way == known::Holds::Shunt { Some(k) } else { one(&["REF", "R", "FB", "ADJ"]) };
         let Some(seen) = seen else {
-            return self.say(part, Grade::Out, "which of its pins is REF isn't known");
+            return self.say(part, Grade::Out, say!("which of its pins is REF isn't known"));
         };
         let is_upper = own.way == known::Holds::Upper;
         let does = Does::Shunt { volts: own.volts, least: own.drop, is_upper };
         self.add(part, does, [k, a, seen].map(End::Pad));
-        self.say(part, Grade::Known, format!("holds {} V", own.volts));
+        self.say(part, Grade::Known, say!("holds {} V", own.volts));
     }
 
     fn diode(&mut self, part: u32, about: &str, pads: &[PadRef]) {
@@ -363,7 +364,7 @@ impl Builder<'_> {
         let curve = if has(about, &ZENER) {
             match zener_volts(about) {
                 Some(volts) => Curve::Zener(volts),
-                None => return self.say(part, Grade::Out, "the voltage it holds isn't known"),
+                None => return self.say(part, Grade::Out, say!("the voltage it holds isn't known")),
             }
         } else if is_schottky(about) {
             Curve::Schottky
@@ -377,12 +378,12 @@ impl Builder<'_> {
         }
         let grade = if is_named { Grade::Known } else { Grade::Guess };
         match (curve, found.is_empty()) {
-            (_, true) => self.say(part, Grade::Out, "which way its diodes point isn't known"),
+            (_, true) => self.say(part, Grade::Out, say!("which way its diodes point isn't known")),
             (Curve::Zener(volts), _) => {
-                self.say(part, Grade::Known, format!("a common diode that holds {volts} V"));
+                self.say(part, Grade::Known, say!("a common diode that holds {volts} V"));
             }
-            (Curve::Schottky, _) => self.say(part, grade, "a common Schottky diode"),
-            _ => self.say(part, grade, "a common silicon diode"),
+            (Curve::Schottky, _) => self.say(part, grade, say!("a common Schottky diode")),
+            _ => self.say(part, grade, say!("a common silicon diode")),
         }
     }
 
@@ -417,10 +418,10 @@ impl Builder<'_> {
             self.add(part, Does::Diode(Curve::Light(volts)), [End::Pad(a), End::Pad(k)]);
         }
         match found.len() {
-            0 => self.say(part, Grade::Out, "which way it points isn't known"),
-            1 if is_known => self.say(part, Grade::Known, format!("a light with {volts} V")),
-            1 => self.say(part, Grade::Guess, "taken as red, with 1.9 V"),
-            _ => self.say(part, Grade::Known, "lights with 1.9 to 3 V"),
+            0 => self.say(part, Grade::Out, say!("which way it points isn't known")),
+            1 if is_known => self.say(part, Grade::Known, say!("a light with {volts} V")),
+            1 => self.say(part, Grade::Guess, say!("taken as red, with 1.9 V")),
+            _ => self.say(part, Grade::Known, say!("lights with 1.9 to 3 V")),
         }
     }
 
@@ -451,7 +452,7 @@ impl Builder<'_> {
         // What the library knows of it by its name.
         let made = v.made(part).map(|m| m.0).unwrap_or_default();
         let mut found = 0;
-        let mut says = "";
+        let mut says = Said::default();
         for n in ["", "1", "2"] {
             if let (Some(d), Some(g), Some(s)) = (one("D", n), one("G", n), one("S", n)) {
                 let is_p = made.is_p.unwrap_or_else(|| has(about, &P_FIELD));
@@ -468,37 +469,37 @@ impl Builder<'_> {
                 let does = Does::Field { is_n: !is_p, starts, ohms };
                 self.add(part, does, [d, g, s].map(End::Pad));
                 says = if is_p {
-                    "a common P-channel transistor"
+                    say!("a common P-channel transistor")
                 } else {
-                    "a common N-channel transistor"
+                    say!("a common N-channel transistor")
                 };
                 found += 1;
             } else if let (Some(c), Some(b), Some(e)) = (one("C", n), one("B", n), one("E", n)) {
                 let is_npn = !made.is_p.unwrap_or_else(|| has(about, &PNP));
                 self.add(part, Does::Bipolar { is_npn }, [c, b, e].map(End::Pad));
-                says = if is_npn { "a common NPN transistor" } else { "a common PNP transistor" };
+                says = if is_npn { say!("a common NPN transistor") } else { say!("a common PNP transistor") };
                 found += 1;
             }
         }
         match found {
-            0 => self.say(part, Grade::Out, "which pin is which isn't known"),
+            0 => self.say(part, Grade::Out, say!("which pin is which isn't known")),
             _ => self.say(part, Grade::Known, says),
         }
     }
 
     fn relay(&mut self, part: u32) {
         let Some(own) = relay::of(&self.view, part) else {
-            return self.say(part, Grade::Out, "which pins are its coil isn't known");
+            return self.say(part, Grade::Out, say!("which pins are its coil isn't known"));
         };
         let ohms = own.ohms();
         for [a, b] in &own.coils {
             self.join(part, *a, *b, ohms);
         }
         let volts = own.volts;
-        let usual = if own.is_known { "as usual for its kind" } else { "as usual for small ones" };
+        let usual = if own.is_known { say!("as usual for its kind") } else { say!("as usual for small ones") };
         let says = match own.is_told {
-            true => format!("its coil of {volts} V taken as {ohms:.0} Ω, {usual}, its contacts as open"),
-            false => format!(
+            true => say!("its coil of {volts} V taken as {ohms:.0} Ω, {usual}, its contacts as open"),
+            false => say!(
                 "its coil taken as {ohms:.0} Ω, made for {volts} V, which is a guess, its contacts as open"
             ),
         };
@@ -537,7 +538,7 @@ impl Builder<'_> {
         let (normal, most) = (normal / twins, most / twins);
         if supplies.is_empty() {
             if v.part(part).kind == Kind::Chip {
-                self.say(part, Grade::Out, "which pins bring its power isn't known");
+                self.say(part, Grade::Out, say!("which pins bring its power isn't known"));
             }
             return;
         }
@@ -560,23 +561,23 @@ impl Builder<'_> {
             let does = Does::Load { normal: normal * share, most: most * share, volts: 1.0 };
             self.add(part, does, [End::Pad(pads[0]), ground]);
         }
-        let amps = format!("{} normally, {} at most", crate::amps(normal), crate::amps(most));
+        let amps = say!("{} normally, {} at most", crate::amps(normal), crate::amps(most));
         match known.map(|k| k.kind) {
             Some(ChipKind::Program) => {
                 self.say(
                     part,
                     Grade::Known,
-                    format!("only as a load: {amps}. What it does is up to its program"),
+                    say!("only as a load: {amps}. What it does is up to its program"),
                 );
             }
             Some(ChipKind::Protector) => {
                 self.protect(part);
-                self.say(part, Grade::Known, format!("lets the battery through, and takes {amps}"));
+                self.say(part, Grade::Known, say!("lets the battery through, and takes {amps}"));
             }
-            Some(_) => self.say(part, Grade::Known, format!("only as a load: {amps}")),
+            Some(_) => self.say(part, Grade::Known, say!("only as a load: {amps}")),
             None => {
-                let told = "its field Load can tell it, such as 2A or 5W";
-                let says = format!("only as a load, guessed by its size: {amps}; {told}");
+                let told = say!("its field Load can tell it, such as 2A or 5W");
+                let says = say!("only as a load, guessed by its size: {amps}; {told}");
                 self.say(part, Grade::Guess, says);
             }
         }
@@ -650,7 +651,7 @@ impl Builder<'_> {
             (2, 8 | 9, _) => (&[[3, 2, 1], [5, 6, 7]], [8, 4]),
             (4, 14, false) => (&[[3, 2, 1], [5, 6, 7], [10, 9, 8], [12, 13, 14]], [4, 11]),
             (4, 14, true) => (&[[5, 4, 2], [7, 6, 1], [9, 8, 14], [11, 10, 13]], [3, 12]),
-            _ => return self.say(part, Grade::Out, "which pin is which isn't known"),
+            _ => return self.say(part, Grade::Out, say!("which pin is which isn't known")),
         };
         let pad = |number: u32| {
             let number = number.to_string();
@@ -681,7 +682,7 @@ impl Builder<'_> {
             }
         }
         let what = if is_open.is_some() { "comparators" } else { "amplifiers" };
-        self.say(part, Grade::Known, format!("ideal {what} that take {}", crate::amps(normal)));
+        self.say(part, Grade::Known, say!("ideal {what} that take {}", crate::amps(normal)));
     }
 }
 

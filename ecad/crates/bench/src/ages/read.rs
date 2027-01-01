@@ -1,5 +1,6 @@
 //! Reads what a data sheet promises, as people write it into a field and as it stands in `ages.txt`.
 
+use ecad_say::{Said, say};
 use std::sync::LazyLock;
 
 /// What a part lasts under some load.
@@ -167,11 +168,11 @@ impl Often {
         }
     }
 
-    pub fn says(self) -> String {
+    pub fn says(self) -> Said {
         match self {
             Often::ADay(times) => super::rate(times),
-            Often::AnHour(times) if times >= 59.5 => format!("{} while it is on", super::times(times / 60.0, "a minute")),
-            Often::AnHour(times) => format!("{} while it is on", super::times(times, "an hour")),
+            Often::AnHour(times) if times >= 59.5 => say!("{} while it is on", super::times(times / 60.0, say!("a minute"))),
+            Often::AnHour(times) => say!("{} while it is on", super::times(times, say!("an hour"))),
         }
     }
 }
@@ -279,7 +280,7 @@ mod tests {
         assert_eq!((often("3 per hour").unwrap().a_day(8.0), often("20/day").unwrap().a_day(8.0)), (24.0, 20.0));
         let says = |text| often(text).unwrap().says();
         assert_eq!(says("1/minute"), "once a minute while it is on");
-        assert_eq!((says("4 an hour"), says("0.5/h")), ("4 times an hour while it is on".to_owned(), "0.5 times an hour while it is on".to_owned()));
+        assert_eq!((says("4 an hour"), says("0.5/h")), ("4 times an hour while it is on".into(), "0.5 times an hour while it is on".into()));
         assert_eq!(says("500 a day"), "500 times a day");
         assert_eq!((often("often"), often("0/day"), often("3/moon")), (None, None, None));
     }

@@ -1,5 +1,6 @@
 //! What data sheets say of the parts of a board, before what is usual for their families.
 
+use ecad_say::word;
 use crate::known::{self, Limits, Regulator, Way};
 use crate::view::{View, is_called};
 use ecad_library::facts::{FIELD, Facts, facts_of};
@@ -145,16 +146,16 @@ impl View<'_> {
                 out.push(what);
             }
         };
-        needs(has(&["ilim", "iout"]), "the most it gives");
-        needs(has(&["iq"]), "what it takes for itself");
-        needs(has(&["start"]), "how fast it starts");
-        needs(!has_enable || has(&["en_up", "en_down"]), "when its enable pin turns it on");
+        needs(has(&["ilim", "iout"]), word!("the most it gives"));
+        needs(has(&["iq"]), word!("what it takes for itself"));
+        needs(has(&["start"]), word!("how fast it starts"));
+        needs(!has_enable || has(&["en_up", "en_down"]), word!("when its enable pin turns it on"));
         if is_linear {
-            needs(has(&["drop"]), "what it loses");
+            needs(has(&["drop"]), word!("what it loses"));
         } else {
-            needs(has(&["ron_high", "ron_low", "ron"]), "what its switches resist");
-            needs(has(&["fsw"]), "how often it switches");
-            needs(has(&["uvlo_up", "uvlo_down"]), "from what input on it works");
+            needs(has(&["ron_high", "ron_low", "ron"]), word!("what its switches resist"));
+            needs(has(&["fsw"]), word!("how often it switches"));
+            needs(has(&["uvlo_up", "uvlo_down"]), word!("from what input on it works"));
         }
         out
     }

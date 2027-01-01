@@ -52,7 +52,7 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
             _ => wanted.names.push(o),
         }
     }
-    let board = ecad_bench::filled(crate::variants::board(Path::new(file), variant)?)?;
+    let board = ecad_bench::filled(crate::variants::board(Path::new(file), variant)?).map_err(String::from)?;
     let (roles, intent) = known(file, &board);
     let mut settings = crate::bench::Options::read(&others)?.settings(&board, &roles)?;
     settings.allowed = wanted.allowed.unwrap_or(settings.allowed);
@@ -204,11 +204,11 @@ fn supply(s: &Hum, noise: &Noise, board: &Board, name: &dyn Fn(u32) -> String, a
         println!("  {} more with --all", over - few);
     }
     if let Some(c) = chips.first().filter(|c| c.is_over()) {
-        println!("  {}: {}", name(c.part), Cause::all_say(&c.causes, name));
+        println!("  {}: {}", name(c.part), Cause::all_say(&c.causes, name).english());
     }
     match &s.cure {
         Some(cure) => {
-            let does: Vec<String> = cure.changes.iter().map(|c| c.says(name)).collect();
+            let does: Vec<String> = cure.changes.iter().map(|c| c.says(name).english().to_owned()).collect();
             let gets = match cure.is_enough() {
                 true => "Then all is well".to_owned(),
                 false => format!("Then it is {} instead of {} times as high as it should be", three(cure.after), three(cure.before)),

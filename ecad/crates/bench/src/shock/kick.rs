@@ -6,6 +6,7 @@
 //! Relays of Omron have between 2 and 11 ms of coil for their resistance. With nothing at all, TE Connectivity
 //! measured 1000 to 1500 V at relays for 12 V in cars; one of those with 100 Ω comes to 1300 V here.
 
+use ecad_say::{Said, say};
 use super::circuit::{Piece, joined, solve, write};
 use super::clamp::{BREAKS, RATED};
 use super::zone::{Ground, apart, is_case, node};
@@ -61,7 +62,7 @@ pub enum KickFault {
 /// A diode that has to be added, as it was tried.
 #[derive(Clone, PartialEq, Debug)]
 pub struct Catcher {
-    pub name: String,
+    pub name: Said,
     /// Its cathode is the end with the line.
     pub anode: NetId,
     pub cathode: NetId,
@@ -113,7 +114,7 @@ pub struct Kicks {
     pub all: Vec<Kick>,
     pub bare: Vec<Bare>,
     /// Coils that weren't looked at, and why.
-    pub left_out: Vec<(u32, String)>,
+    pub left_out: Vec<(u32, Said)>,
 }
 
 /// A kick over time.
@@ -247,13 +248,13 @@ fn switches(ground: &Ground, wired: &HashMap<u32, Fit>, steppers: &[Stepper], ne
 }
 
 /// A diode that is sold everywhere, for a current that comes for an instant again and again.
-fn diode(amps: f64, volts: f64) -> String {
+fn diode(amps: f64, volts: f64) -> Said {
     match (amps, volts) {
-        (a, v) if a <= 0.15 && v <= 60.0 => "1N4148W".to_owned(),
-        (a, v) if a <= 1.0 && v <= 30.0 => "SS14".to_owned(),
-        (a, _) if a <= 1.0 => "M7 (1N4007)".to_owned(),
-        (a, v) if a <= 3.0 && v <= 30.0 => "SS34".to_owned(),
-        _ => format!("diode for {} and more than {} V", crate::amps(amps), crate::three(1.3 * volts)),
+        (a, v) if a <= 0.15 && v <= 60.0 => "1N4148W".into(),
+        (a, v) if a <= 1.0 && v <= 30.0 => "SS14".into(),
+        (a, _) if a <= 1.0 => "M7 (1N4007)".into(),
+        (a, v) if a <= 3.0 && v <= 30.0 => "SS34".into(),
+        _ => say!("diode for {} and more than {} V", crate::amps(amps), crate::three(1.3 * volts)),
     }
 }
 
@@ -266,7 +267,7 @@ struct Case {
 }
 
 impl Case {
-    fn run(&self) -> Result<Jump, String> {
+    fn run(&self) -> Result<Jump, Said> {
         let run = solve(&self.text, self.seconds, &[&self.across[0], &self.across[1]], &["lk"])?;
         let volts = run.volts[0].iter().zip(&run.volts[1]).map(|(a, b)| a - b).collect();
         let amps = run.amps[0].iter().map(|a| a.abs()).collect();
@@ -359,12 +360,12 @@ impl Ground<'_, '_> {
         (by, is_turned)
     }
 
-    fn kick(&self, coil: &Coil, found: &[Vec<Switch>; 2]) -> Result<Kick, String> {
+    fn kick(&self, coil: &Coil, found: &[Vec<Switch>; 2]) -> Result<Kick, Said> {
         let view = &self.view;
         // The end that is pulled down is the one that jumps up.
         let pick = |low: bool| (0..2).find_map(|k| Some((k, *found[k].iter().find(|s| s.is_low == low)?)));
         let Some((k, switch)) = pick(true).or_else(|| pick(false)) else {
-            return Err("what switches it isn't known, so look at its data sheet for the diode that it wants".to_owned());
+            return Err(say!("what switches it isn't known, so look at its data sheet for the diode that it wants"));
         };
         let volts = {
             let own = coil.ends.map(|r| self.volts(view.net(r)));
@@ -378,7 +379,7 @@ impl Ground<'_, '_> {
             if best > 0.5 { best } else { chip.fold(0.0, f64::max) }
         };
         if volts < 0.5 {
-            return Err("the voltage of its supply isn't known".to_owned());
+            return Err(say!("the voltage of its supply isn't known"));
         }
         let ohms = coil.ohms.unwrap_or(volts / MAGNET);
         let (amps, henries) = ((volts / ohms).min(coil.most), coil.time * ohms);
@@ -421,7 +422,7 @@ impl Ground<'_, '_> {
             kick.fault = Some(KickFault::Backwards);
             return Ok(kick);
         }
-        let look = |catcher: bool| -> Result<(f64, f64, f64), String> {
+        let look = |catcher: bool| -> Result<(f64, f64, f64), Said> {
             let case = self.case(coil, k, [amps, henries], volts, switch.part, far, switch.is_low, catcher);
             let jump = case.run()?;
             let after = jump.times.iter().position(|t| *t > -TAKES).unwrap_or(0);
@@ -510,7 +511,7 @@ impl Bench<'_> {
     }
 
     /// One of the kicks over time. None where the chip that switches leads the current on by itself.
-    pub fn jump(&self, rest: &State, kick: &Kick) -> Result<Option<Jump>, String> {
+    pub fn jump(&self, rest: &State, kick: &Kick) -> Result<Option<Jump>, Said> {
         self.case_of(rest, kick).map(|case| case.run()).transpose()
     }
 

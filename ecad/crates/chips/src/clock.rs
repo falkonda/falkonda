@@ -1,5 +1,6 @@
 //! Clocks that go on with a battery: DS3231, DS1307, PCF8563 and their like.
 
+use ecad_say::word;
 use crate::noise::Noise;
 use crate::slave::{Pointer, Registers, Slave, on};
 use crate::{Change, Drive, Feel, Model, PLAIN, Talks};
@@ -50,7 +51,7 @@ const SMALL: Model = Model {
     pins: &["SDA", "SCL", "INT|INTA|IRQ|IRQ/FOUT|INT1/CLKOUT|INT1/CLKO|MFP|SQW/INT", "CLKOUT|CLKO|SQW|SQW/INTB", "VBAT|VBACKUP", "-"],
     listens: &[1, 4],
     least: 1.6,
-    lacks: "its alarm and its countdown",
+    lacks: word!("its alarm and its countdown"),
     make: |name| on(Watch::new(Kind::Small(row(name)))),
     ..PLAIN
 };
@@ -670,7 +671,7 @@ impl Slave for Watch {
     fn feels(&self) -> Vec<Feel> {
         match self.kind {
             Kind::Exact { .. } => vec![Feel {
-                name: "Temperature",
+                name: word!("Temperature"),
                 unit: "°C",
                 least: -40.0,
                 most: 85.0,

@@ -21,7 +21,7 @@ fn found(board: &Board) -> Found {
     states.extend(more);
     let states: Vec<_> = states.iter().collect();
     let strains = bench.strains(&states);
-    let notes = bench.strain_notes(&strains).into_iter().map(|n| n.text).collect();
+    let notes = bench.strain_notes(&strains).into_iter().map(|n| n.text.into()).collect();
     let choices = bench.choices(&states).into_iter().map(|c| (c.volts, c.parts.len())).collect();
     (strains.into_iter().map(|s| (roles.parts[s.part as usize].reference.clone(), s)).collect(), notes, choices)
 }

@@ -1,5 +1,6 @@
 //! Memories that keep what they hold without power: EEPROMs on I²C and flash on SPI.
 
+use ecad_say::word;
 use crate::slave::{Slave, on};
 use crate::{Act, Bus, Change, Drive, Model, PLAIN, Swaps, Talk, Talks, number_behind};
 use std::collections::BTreeMap;
@@ -24,7 +25,7 @@ pub const MODELS: &[Model] = &[
         listens: &[0, 1, 2, 4, 5],
         least: 1.65,
         ohms: 35.0,
-        lacks: "commands with two or four lines at once are missing",
+        lacks: word!("commands with two or four lines at once are missing"),
         ..with(|name| Box::new(Flash::new(name)))
     },
 ];
@@ -476,7 +477,7 @@ impl Swaps for Memory {
                 || self.sleeps && byte != 0xAB;
             self.command = Some(if is_deaf { 0 } else { byte });
             if matches!(byte, 0x3B | 0xBB | 0x6B | 0xEB | 0x32 | 0x92 | 0x94 | 0x38) && !is_deaf {
-                self.misses = Some("commands with two or four lines at once");
+                self.misses = Some(word!("commands with two or four lines at once"));
             }
             let first = self.before(byte) == Some(0) && !is_deaf;
             return first.then(|| self.reads(now, byte, 0));

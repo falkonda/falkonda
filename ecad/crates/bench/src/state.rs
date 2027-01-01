@@ -1,5 +1,6 @@
 //! Solves the circuit and gives the results back to the board.
 
+use ecad_say::code;
 use crate::element::{Does, Element, End, Terminals};
 use crate::input::NOBODY;
 use crate::{Bench, Work};
@@ -121,10 +122,10 @@ fn rest_of(text: &str, ends: &[Vec<Terminals>]) -> Result<Rest, String> {
     // First the voltages of all nodes, then all currents.
     let mut probes: Vec<Probe> = (0..circuit.nodes.len()).map(Probe::Voltage).collect();
     for (name, terminal) in ends.iter().flatten().flatten() {
-        let element = *elements.get(name.as_str()).ok_or("an element got lost")?;
+        let element = *elements.get(name.as_str()).ok_or(code("an element got lost"))?;
         probes.push(Probe::Current { element, terminal: *terminal });
     }
-    let analysis = netlist.analysis(".op")?.ok_or("no analysis")?;
+    let analysis = netlist.analysis(".op")?.ok_or(code("no analysis"))?;
     let results = simulation.run(&analysis, &probes, &mut |_| true).map_err(|e| e.to_string())?;
     let value = |s: &Samples| match s {
         Samples::Real(values) => values.first().copied().unwrap_or(0.0),

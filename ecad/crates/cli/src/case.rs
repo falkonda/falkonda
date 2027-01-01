@@ -173,7 +173,7 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
     let simulated = Options::read(&said.rest)?;
     let mut board = crate::variants::board(Path::new(file), variant)?;
     if !said.cold {
-        board = ecad_bench::filled(board)?;
+        board = ecad_bench::filled(board).map_err(String::from)?;
     }
     let (roles, intent) = known(file, &board);
     let solids = solids(file, &board);
@@ -264,8 +264,8 @@ pub(crate) fn warmth(h: &Warm, fitted: &Fitted, pads: &[String], all: bool) {
     println!("\nWarmth with {} W, {}", three(h.watts), of(h));
     let around = &h.around;
     let more = vec![
-        vec!["the air inside".to_owned(), String::new(), degrees(around.air)],
-        vec!["the outside of the case, at its warmest place".to_owned(), String::new(), degrees(around.touch)],
+        vec!["the air inside".to_owned(), String::new(), degrees(around.air).english().to_owned()],
+        vec!["the outside of the case, at its warmest place".to_owned(), String::new(), degrees(around.touch).english().to_owned()],
     ];
     parts(h, fitted, more, all);
     println!("  {}", h.says());
@@ -281,9 +281,9 @@ pub(crate) fn parts(h: &Warm, fitted: &Fitted, more: Vec<Vec<String>>, all: bool
     let mut rows = vec![vec![String::new(), "in the open".to_owned(), "in the case".to_owned()]];
     for &(part, open, inside) in h.parts.iter().take(if all { h.parts.len() } else { 8 }) {
         let f = &fitted.board.footprints[part as usize];
-        rows.push(vec![format!("{} ({})", f.reference(), f.value()), degrees(open), degrees(inside)]);
+        rows.push(vec![format!("{} ({})", f.reference(), f.value()), degrees(open).english().to_owned(), degrees(inside).english().to_owned()]);
     }
-    rows.push(vec!["the board, at its warmest place".to_owned(), degrees(h.board[0]), degrees(h.board[1])]);
+    rows.push(vec!["the board, at its warmest place".to_owned(), degrees(h.board[0]).english().to_owned(), degrees(h.board[1]).english().to_owned()]);
     rows.extend(more);
     table(&rows);
 }

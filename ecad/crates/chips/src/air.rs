@@ -1,5 +1,6 @@
 //! Sensors for the air and the light around the board: temperature, pressure, humidity, brightness.
 
+use ecad_say::word;
 use crate::noise::Noise;
 use crate::slave::{Registers, all_addresses, SCL, SDA, Slave, on};
 use crate::{Act, Bus, Change, Drive, Feel, Model, PLAIN, Swaps, Talks, Wire};
@@ -38,7 +39,7 @@ pub const MODELS: &[Model] = &[
         numbers: &[(8, &[1, 2, 7, 6, 5, 3])],
         listens: &[1, 2, 3, 4],
         least: 2.7,
-        lacks: "its alarm doesn't move its pin",
+        lacks: word!("its alarm doesn't move its pin"),
         make: |_| on(Exact { pointer: 0, told: 0, regs: [0; 9], straps: 0, warm: 25.0, noise: Noise::new(98) }),
         ..PLAIN
     },
@@ -48,7 +49,7 @@ pub const MODELS: &[Model] = &[
         numbers: &[(8, &[1, 4, 2, 3, 6]), (9, &[1, 4, 2, 3, 6])],
         listens: &[1, 2, 4],
         least: 2.15,
-        lacks: "its alarm doesn't move its pin",
+        lacks: word!("its alarm doesn't move its pin"),
         make: |_| on(Damp::new()),
         ..PLAIN
     },
@@ -57,7 +58,7 @@ pub const MODELS: &[Model] = &[
         pins: &["SDA", "SCL"],
         numbers: &[(4, &[1, 2]), (5, &[1, 2])],
         least: 1.1,
-        lacks: "its heater makes it no warmer",
+        lacks: word!("its heater makes it no warmer"),
         make: |name| on(Short::new(name)),
         ..PLAIN
     },
@@ -100,11 +101,11 @@ pub const MODELS: &[Model] = &[
 const WEATHER: &[(usize, &[u32])] = &[(8, &[3, 4, 5, 2]), (6, &[4, 3, 6, 5]), (4, &[4, 3, 0, 0])];
 
 pub const fn warmth(value: f64, least: f64, most: f64) -> Feel {
-    Feel { name: "Temperature", unit: "°C", least, most, value }
+    Feel { name: word!("Temperature"), unit: "°C", least, most, value }
 }
 
 pub const fn damp(value: f64) -> Feel {
-    Feel { name: "Humidity", unit: "%", least: 0.0, most: 100.0, value }
+    Feel { name: word!("Humidity"), unit: "%", least: 0.0, most: 100.0, value }
 }
 
 // BMP280 and BME280.
@@ -429,7 +430,7 @@ impl Act for Weather {
 
     fn feels(&self) -> Vec<Feel> {
         let [t, p, h] = self.own.world;
-        let press = Feel { name: "Pressure", unit: "hPa", least: 300.0, most: 1100.0, value: p };
+        let press = Feel { name: word!("Pressure"), unit: "hPa", least: 300.0, most: 1100.0, value: p };
         let mut all = vec![warmth(t, -40.0, 85.0), press];
         all.extend(self.own.has_damp.then(|| damp(h)));
         all
@@ -1300,7 +1301,7 @@ impl Slave for Bright {
     }
 
     fn feels(&self) -> Vec<Feel> {
-        vec![Feel { name: "Light", unit: "lx", least: 0.0, most: 50_000.0, value: self.lux }]
+        vec![Feel { name: word!("Light"), unit: "lx", least: 0.0, most: 50_000.0, value: self.lux }]
     }
 
     fn feel(&mut self, _which: usize, value: f64) {

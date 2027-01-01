@@ -1,6 +1,7 @@
 //! Displays of dark letters on a lit ground, with an HD44780 or one like it: alone, or on a small
 //! board that speaks I²C and moves its pins (a PCF8574).
 
+use ecad_say::word;
 use crate::glow::Glow;
 use crate::slave::{Slave, on};
 use crate::{Act, Change, Drive, Edge, Model, PLAIN, Screen, Talks};
@@ -18,7 +19,7 @@ pub const MODELS: &[Model] = &[
         pins: &["SDA", "SCL"],
         numbers: &[(4, &[3, 4])],
         least: 2.5,
-        lacks: "Japanese letters are shown as boxes",
+        lacks: word!("Japanese letters are shown as boxes"),
         loads: true,
         make: |name| on(Pack { own: Glass::new(name), port: 0xFF, address: address(name) }),
         ..PLAIN
@@ -34,7 +35,7 @@ pub const MODELS: &[Model] = &[
         ],
         listens: &[0, 1, 2, 11, 12, 13],
         least: 2.7,
-        lacks: "Japanese letters are shown as boxes",
+        lacks: word!("Japanese letters are shown as boxes"),
         ohms: 300.0,
         make: |name| Box::new(Bare::new(name)),
         ..PLAIN
@@ -401,13 +402,13 @@ impl Glass {
 
     fn warns(&self) -> Option<&'static str> {
         if self.lost {
-            return Some("gets letters or commands while it is still busy with the last one, and loses them");
+            return Some(word!("gets letters or commands while it is still busy with the last one, and loses them"));
         }
         // About as far as the letters can be told from the ground.
         match self.volts {
             _ if !self.has_power || !self.is_on => None,
-            ..3.7 => Some("shows nothing, as the voltage at its pin for the contrast is too high"),
-            4.95.. => Some("shows dark boxes, as the voltage at its pin for the contrast is too low"),
+            ..3.7 => Some(word!("shows nothing, as the voltage at its pin for the contrast is too high")),
+            4.95.. => Some(word!("shows dark boxes, as the voltage at its pin for the contrast is too low")),
             _ => None,
         }
     }

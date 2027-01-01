@@ -61,14 +61,14 @@ impl Behaviour {
         let board = match filled(board) {
             Ok(board) => board,
             Err(why) => {
-                out.report = Err(why);
+                out.report = Err(why.into());
                 return Some(out);
             }
         };
         if is_over() {
             return None;
         }
-        out.report = Report::of(board.clone(), design, settings);
+        out.report = Report::of(board.clone(), design, settings).map_err(String::from);
         if is_over() {
             return None;
         }

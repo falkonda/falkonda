@@ -65,7 +65,7 @@ fn a_relay_lasts_as_its_current_lets_it() {
     close(times(&of("1k", &[("Life", "30000 at 10 A, 50000 mechanical")]), "K1"), 50e3, 1e-6);
     let too_much = of("0.6", &[]);
     let Some([Until::TooMuch(why), _]) = age(&too_much, "K1").until(&Habits::default()) else { panic!("{too_much:#?}") };
-    assert!(why.contains("made for 10 A"), "{why}");
+    assert!(why.contains("made for 10 A"), "{why:?}");
     // What a person says counts more than what is found, and a motor wears contacts more.
     let [plain, motor] = ["5 A", "5 A motor"].map(|s| times(&of("1k", &[("Switches", s)]), "K1"));
     close(plain, 60_600.0, 0.01);
@@ -92,7 +92,7 @@ fn a_relay_with_much_direct_current_needs_a_number_for_it() {
         let life = [("Life", life)];
         let nets = |part: String| part.replace("+12V", &format!("+{rail}"));
         let own = ages(&[plug(rail), nets(relay("SRD-12VDC-SL-C", "/COIL", &life)), resistor("R1", "48", "/WORK", "GND")]);
-        age(&own, "K1").known.as_ref().map(|_| times(&own, "K1")).map_err(String::clone)
+        age(&own, "K1").known.as_ref().map(|_| times(&own, "K1")).map_err(|e| e.english().to_owned())
     };
     let why = of("48V", "100000 at 10 A 250 V AC").unwrap_err();
     assert!(why.contains("48 V of direct current") && why.contains("Life = 100000 at 0.3 A 48 V DC"), "{why}");
@@ -159,7 +159,7 @@ fn a_part_without_data_is_named() {
     let missing = own.unknown();
     let why = |name: &str| {
         let own = missing.iter().find(|m| m.2.iter().any(|p| own.name(*p) == name));
-        own.map(|m| m.1.as_str()).unwrap_or_else(|| panic!("{name} is not among {missing:?}"))
+        own.map(|m| m.1.english()).unwrap_or_else(|| panic!("{name} is not among {missing:?}"))
     };
     assert!(why("K1").contains("Life = 100000 at 10 A"));
     assert!(why("J2").contains("Life = 50000 h at 40 °C"));

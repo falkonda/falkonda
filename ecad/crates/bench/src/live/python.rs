@@ -1,6 +1,7 @@
 //! Programs in Python: the files that a program needs, and how they come onto a processor that runs
 //! MicroPython. They go over its serial port, as tools for real boards do it.
 
+use ecad_say::{Said, code, say};
 use super::Live;
 use super::find::programs_near;
 pub use ecad_library::Python;
@@ -27,7 +28,7 @@ pub struct Program {
 pub enum Lack {
     /// It is written in Python, and MicroPython has to be loaded first.
     Python(&'static Python),
-    Other(String),
+    Other(Said),
 }
 
 /// Whether a file is written in Python, by its name.
@@ -45,7 +46,7 @@ impl Program {
     /// Opens a program for a processor of this name. One in Python runs on the MicroPython that lies near
     /// it, or else on the one that was loaded from its site. Beside MicroPython, `main.py` is taken too.
     pub fn open(path: &Path, chip: &str) -> Result<Program, Lack> {
-        let other = |e: ecad_mcu::Trouble| Lack::Other(e.to_string());
+        let other = |e: ecad_mcu::Trouble| Lack::Other(Said::from(e.to_string()));
         if !is_python(path) {
             let firmware = open(path).map_err(other)?;
             let main = path.with_file_name("main.py");
@@ -54,7 +55,7 @@ impl Program {
             return Ok(Program { firmware, scripts, is_python });
         }
         if !path.is_file() {
-            return Err(Lack::Other("This file can't be read.".into()));
+            return Err(Lack::Other(say!("This file can't be read.")));
         }
         let near = programs_near(path.parent().unwrap_or(Path::new("")));
         let near = near.iter().filter(|p| !is_python(p)).filter_map(|p| open(p).ok());
@@ -62,7 +63,7 @@ impl Program {
             Some(firmware) => firmware,
             None => {
                 let python = Python::of(chip).ok_or_else(|| {
-                    Lack::Other(format!(
+                    Lack::Other(say!(
                         "This program needs MicroPython for {chip}. Put its file beside it."
                     ))
                 })?;
@@ -307,7 +308,7 @@ impl Teacher {
             return (Vec::new(), None);
         }
         if self.tries == TRIES {
-            return (Vec::new(), Some(fault("it doesn't answer")));
+            return (Vec::new(), Some(fault(code("it doesn't answer"))));
         }
         self.tries += 1;
         self.since = now;

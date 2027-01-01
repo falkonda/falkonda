@@ -6,6 +6,7 @@
 //! it lasts (as if a coil were across that resistance). This is what the usual control of a regulator
 //! comes to: with the figures of an example of TI (SLUA847) it gives the dip that is worked out there.
 
+use ecad_say::code;
 use crate::capacitor::{Make, make};
 use crate::element::{Curve, Does, Element, End};
 use crate::figures::{Edge, Loss};
@@ -148,7 +149,7 @@ impl Bench<'_> {
     /// `most` [`crate::Work::Most`].
     pub fn story(&self, rest: &State, most: &State) -> Result<Story, String> {
         let (rest, most) = (&rest.rounded(), &most.rounded());
-        let mut best: Result<Story, String> = Err("nothing was tried".to_owned());
+        let mut best: Result<Story, String> = Err(code("nothing was tried").to_owned());
         let count = |s: &Story| s.courses.iter().filter(|c| c.up.is_some()).count();
         // Which chip turns what on is a guess. If two wait for each other by it, it is wrong.
         for waits in [Waits::Chips, Waits::Pins, Waits::Nothing] {
@@ -195,10 +196,10 @@ impl Bench<'_> {
             let of = |node: &String| simulation.voltage(node).unwrap_or(Probe::Voltage(0));
             let mut probes: Vec<Probe> = nodes.iter().map(of).collect();
             for source in &sources {
-                probes.push(simulation.current(source).ok_or("a source got lost")?);
+                probes.push(simulation.current(source).ok_or(code("a source got lost"))?);
             }
             let all = netlist.analyses().map_err(|e| e.to_string())?;
-            let analysis = all.into_iter().next().ok_or("no analysis")?;
+            let analysis = all.into_iter().next().ok_or(code("no analysis"))?;
             match simulation.run(&analysis, &probes, &mut |_| true) {
                 Ok(results) => Ok((results.axis, results.samples)),
                 Err(Error::Partly(why, _)) => Err(why.to_string()),

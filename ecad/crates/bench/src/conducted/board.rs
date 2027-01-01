@@ -1,5 +1,6 @@
 //! The board as it is seen from its plug.
 
+use ecad_say::{Said, say};
 use super::sender::{Flow, Sender};
 use super::{Beside, Conducted, Entry, FROM_STEADY, Ports, limits::TO};
 use crate::element::{Does, Element, End};
@@ -44,7 +45,7 @@ impl Bench<'_> {
                 continue;
             }
             if input.is_mains {
-                out.left_out.push((part, "brings the mains. What goes back into them depends on the transformer and on the filter in front of it, which aren't calculated yet".to_owned()));
+                out.left_out.push((part, say!("brings the mains. What goes back into them depends on the transformer and on the filter in front of it, which aren't calculated yet")));
                 continue;
             }
             out.entries.extend(self.entry(&picture, &grounds, most, input, part, &mut out.left_out));
@@ -60,9 +61,9 @@ impl Bench<'_> {
             let Does::Switching { .. } = e.does else { continue };
             let Some(net) = e.ends[0].net(&view).filter(|_| !told.contains(&e.part) && most.amps[i][0].abs() > 1e-4) else { continue };
             if self.reached(most, net).is_disjoint(&made) {
-                let why = "switches, but no plug was found that its power comes in through, or a part in between isn't understood, such as \
-                    a choke. So its noise isn't counted";
-                out.left_out.push((e.part, why.to_owned()));
+                let why = say!("switches, but no plug was found that its power comes in through, or a part in between isn't understood, such as \
+                    a choke. So its noise isn't counted");
+                out.left_out.push((e.part, why));
             }
         }
         out
@@ -116,7 +117,7 @@ impl Bench<'_> {
         most: &State,
         input: &Input,
         part: u32,
-        left_out: &mut Vec<(u32, String)>,
+        left_out: &mut Vec<(u32, Said)>,
     ) -> Option<Entry> {
         let view = self.view();
         let nets = self.reached(most, input.net);
@@ -172,14 +173,14 @@ impl Bench<'_> {
                     fastest = fastest.max(told.unwrap_or(SWITCHES));
                     let Some(mut sender) = self.flows(i, e, most) else {
                         silent.push((e.part, place));
-                        left_out.push((e.part, "switches, but makes hardly any voltage, so its noise isn't counted".to_owned()));
+                        left_out.push((e.part, say!("switches, but makes hardly any voltage, so its noise isn't counted")));
                         continue;
                     };
                     sender.stray = self.stray(e, grounds.has_plane());
                     senders.push((sender, place));
                     if self.coil_of(e).is_none() {
-                        let why = "has its coil inside, or the coil wasn't found, so a usual one was taken";
-                        left_out.push((e.part, why.to_owned()));
+                        let why = say!("has its coil inside, or the coil wasn't found, so a usual one was taken");
+                        left_out.push((e.part, why));
                     }
                 }
                 _ => {
@@ -219,7 +220,7 @@ impl Bench<'_> {
         // On a board whose tracks aren't laid yet, nothing leads from the plug to a converter.
         if let Some(i) = (0..all.len()).find(|&i| !ports.is_joined(i)) {
             let plug = view.part(part).reference.clone();
-            left_out.push((all[i].0, format!("isn't joined to {plug} by copper yet. Lay the tracks first, then its noise can be worked out")));
+            left_out.push((all[i].0, say!("isn't joined to {plug} by copper yet. Lay the tracks first, then its noise can be worked out")));
             return None;
         }
         let senders: Vec<Sender> = senders.into_iter().map(|s| s.0).collect();

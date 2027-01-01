@@ -1,5 +1,6 @@
 //! Writes the circuit of a board that runs, and finds out what its chips, buttons and lights do.
 
+use ecad_say::word;
 use super::{Feel, fit};
 use super::formula::Bit;
 use super::brain::{Brain, Joint};
@@ -801,7 +802,7 @@ impl<'a> Plan<'a> {
                 pins,
                 outputs,
                 pulls: vec![None; COUNT],
-                lacks: "the ripple of its current is missing, and so is what can be set over its bus",
+                lacks: word!("the ripple of its current is missing, and so is what can be set over its bus"),
                 is_board: false,
                 due: f64::INFINITY,
                 sets,
@@ -843,7 +844,7 @@ impl<'a> Plan<'a> {
             pins: vec![Some(sees(node, 2.0, 1.0))],
             outputs: vec![None],
             pulls: vec![None],
-            lacks: "as quick as usual small ones, 0.1 s for 60°, from 0.544 ms for 0° to 2.4 ms for 180°",
+            lacks: word!("as quick as usual small ones, 0.1 s for 60°, from 0.544 ms for 0° to 2.4 ms for 180°"),
             is_board: false,
             due: f64::INFINITY,
             sets: vec![None],

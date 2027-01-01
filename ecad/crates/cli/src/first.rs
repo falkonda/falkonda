@@ -35,7 +35,7 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
         };
     }
     let design = ecad_bench::drawn_beside(&board, Path::new(file));
-    let first = First::of(board.clone(), design.as_ref(), &settings)?;
+    let first = First::of(board.clone(), design.as_ref(), &settings).map_err(String::from)?;
     match read.is_empty() {
         true => steps(&board, &first),
         false => judge(&board, &first, &read),
@@ -61,10 +61,10 @@ fn places(board: &Board, tips: &Tips) -> String {
 
 fn steps(board: &Board, first: &First) {
     println!("Before you begin");
-    first.cautions.iter().for_each(|c| println!("  ! {c}"));
+    first.cautions.iter().for_each(|c| println!("  ! {}", c.english()));
     for (i, step) in first.steps.iter().enumerate() {
-        println!("\n{}. {}", i + 1, step.title);
-        println!("   {}", step.text);
+        println!("\n{}. {}", i + 1, step.title.english());
+        println!("   {}", step.text.english());
         if let Some((low, high)) = step.range {
             match high.is_finite() {
                 true => println!("   Should be {} to {} V", three(low), three(high)),
@@ -76,7 +76,7 @@ fn steps(board: &Board, first: &First) {
         }
         if !step.wrong.is_empty() {
             println!("   If not:");
-            step.wrong.iter().for_each(|w| println!("   - {}.", w.trim_end_matches('.')));
+            step.wrong.iter().for_each(|w| println!("   - {}.", w.english().trim_end_matches('.')));
         }
     }
     if first.is_stopped {
@@ -109,14 +109,14 @@ fn judge(board: &Board, first: &First, read: &[(NetId, f64)]) {
         return;
     }
     if verdict.suspects.is_empty() {
-        println!("\n{}", first.otherwise(read));
+        println!("\n{}", first.otherwise(read).english());
         return;
     }
     println!("\nProbably, the likeliest first");
     for s in verdict.suspects.iter().take(FEW) {
         let case = &first.cases.all[s.case];
         let at: Vec<String> = verdict.wrong.iter().map(|n| format!("{} at {} V", name(board, *n), three(case.volts[n.0 as usize]))).collect();
-        println!("  {}. That would give {}.", capital(&case.says), at.join(", "));
+        println!("  {}. That would give {}.", capital(&case.says.english()), at.join(", "));
     }
     if verdict.suspects.len() > FEW {
         println!("  {} more would fit too.", verdict.suspects.len() - FEW);
@@ -125,7 +125,7 @@ fn judge(board: &Board, first: &First, read: &[(NetId, f64)]) {
         println!("\nMeasure {} next, that tells them apart:", name(board, next));
         for s in verdict.suspects.iter().take(FEW) {
             let case = &first.cases.all[s.case];
-            println!("  {} V if {}", three(case.volts[next.0 as usize]), case.says);
+            println!("  {} V if {}", three(case.volts[next.0 as usize]), case.says.english());
         }
     }
     if let Some(tips) = verdict.next.and_then(|n| first.tips.get(&n)) {

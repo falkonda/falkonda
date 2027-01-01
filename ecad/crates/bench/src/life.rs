@@ -16,6 +16,7 @@
 //! The hours have to come from the drawing or from a table by order number. Without them there is
 //! no number at all.
 
+use ecad_say::{Said, code, say};
 use crate::capacitor::{Make, make};
 use crate::made::By;
 use crate::note::{During, Note, degrees};
@@ -95,14 +96,14 @@ pub fn hours(aging: Aging, told: (f64, f64), celsius: f64, warmer: f64, diameter
 }
 
 /// A time in words that a person can picture: `9 months`, `4.2 years`.
-pub fn years(hours: f64) -> String {
+pub fn years(hours: f64) -> Said {
     let years = hours / YEAR;
     match years {
-        _ if hours >= LONGEST => "15 years".to_owned(),
-        y if y >= 9.95 => format!("{y:.0} years"),
-        y if y >= 1.95 => format!("{y:.1} years"),
-        y if y >= 0.25 => format!("{:.0} months", 12.0 * y),
-        _ => format!("{:.0} days", hours / 24.0),
+        _ if hours >= LONGEST => say!("15 years"),
+        y if y >= 9.95 => say!("{y:.0} years"),
+        y if y >= 1.95 => say!("{y:.1} years"),
+        y if y >= 0.25 => say!("{:.0} months", 12.0 * y),
+        _ => say!("{:.0} days", hours / 24.0),
     }
 }
 
@@ -224,7 +225,7 @@ fn endures(view: &View, part: u32) -> Option<Endures> {
         let own = f.texts.iter().filter(|t| t.field.as_deref().is_some_and(|n| fits(&n.to_lowercase())));
         own.map(|t| read(&t.text)).collect()
     };
-    let named = |name: &str| ["life", "endurance", "load life"].iter().any(|w| name.starts_with(w) && !name.starts_with("lifecycle") && !name.starts_with("life cycle"));
+    let named = |name: &str| ["life", "endurance", code("load life")].iter().any(|w| name.starts_with(w) && !name.starts_with("lifecycle") && !name.starts_with("life cycle"));
     let about = |name: &str| name == "value" || name.ends_with("description");
     let warm = |name: &str| name.contains("temp") && !name.contains("coeff");
     let told = fields(&named).into_iter().chain(fields(&about));
@@ -304,19 +305,19 @@ impl Bench<'_> {
         let note = |l: &Life| {
             let e = l.endures?;
             let name = view.name(l.part);
-            let note = |is_bad: bool, text: String| {
+            let note = |is_bad: bool, text: Said| {
                 Some(Note { part: Some(l.part), net: None, during: None::<During>, is_bad, text })
             };
             let inside = |s: &Lasts| degrees(s.celsius + s.warmer);
             let made_for = format!("{} °C", e.celsius);
             if l.is_over(&l.normal) {
-                return note(true, format!("{name} gets {} warm in normal use, and is made for {made_for}. It dries out soon.", inside(&l.normal)));
+                return note(true, say!("{name} gets {} warm in normal use, and is made for {made_for}. It dries out soon.", inside(&l.normal)));
             }
             if l.is_over(&l.most) {
-                return note(false, format!("{name} gets {} warm when all chips take their most, and is made for {made_for}. It dries out soon if that goes on.", inside(&l.most)));
+                return note(false, say!("{name} gets {} warm when all chips take their most, and is made for {made_for}. It dries out soon if that goes on.", inside(&l.most)));
             }
             let hours = l.normal.hours.filter(|h| *h < SHORT)?;
-            note(false, format!(
+            note(false, say!(
                 "{name} is worn out after about {} without pause: it gets {} warm, and is made for {} hours at {made_for}. A cooler place or one made for more hours helps.",
                 years(hours), inside(&l.normal), e.hours
             ))

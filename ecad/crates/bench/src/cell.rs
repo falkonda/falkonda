@@ -1,5 +1,6 @@
 //! Boards that run from a battery: how far down they work, and how warm it gets to fill it.
 
+use ecad_say::{Said, say};
 use crate::element::Does;
 use crate::state::Other;
 use crate::{Bench, Note, State, Work, three};
@@ -28,17 +29,18 @@ pub struct Fades {
 impl Bench<'_> {
     /// The state while the chargers work on batteries that are nearly empty, which is when they get
     /// warmest. `None` if there are none, or what they do isn't known.
-    pub fn charging(&self, near: &State) -> Result<Option<State>, String> {
+    pub fn charging(&self, near: &State) -> Result<Option<State>, Said> {
         let has_one = self.elements.iter().any(|e| matches!(e.does, Does::Charger { .. }));
         let empty = |i: usize| Some(self.inputs[i].cells).filter(|c| *c > 0).map(|c| EMPTY * f64::from(c));
-        has_one
+        let state = has_one
             .then(|| self.run_with(Work::Normal, true, &Other { near: Some(near), ..Other::of(&self.fed_with(empty)) }, &HashMap::new()))
-            .transpose()
+            .transpose()?;
+        Ok(state)
     }
 
     /// Supplies that get too low while a battery still has something in it. The voltages of the
     /// others are those of `most`.
-    pub fn fades(&self, most: &State) -> Result<Vec<Fades>, String> {
+    pub fn fades(&self, most: &State) -> Result<Vec<Fades>, Said> {
         /// So close is the voltage found, per cell.
         const STEP: f64 = 0.02;
         let mut out = Vec::new();
@@ -95,7 +97,7 @@ impl Bench<'_> {
     pub(crate) fn note_of(&self, f: &Fades) -> Note {
         let view = self.view();
         let (net, battery) = (view.net_name(f.net), view.net_name(self.inputs[f.input].net));
-        let text = format!(
+        let text = say!(
             "{net} gets too low once {battery} is below about {} V when all chips take their most, \
              so the board stops before the battery is empty.",
             three((f.below * 20.0).round() / 20.0)

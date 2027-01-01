@@ -83,7 +83,7 @@ fn a_live_cable_makes_a_jump_as_measured() {
     let (alone, notes) = peak(&[ceramic]);
     assert!((alone - 40.8).abs() < 1.0, "{alone}");
     let text = &notes[0].text;
-    assert!(notes[0].is_bad && text.contains("U1") && text.contains("made for 32 V"), "{text}");
+    assert!(notes[0].is_bad && text.contains("U1") && text.contains("made for 32 V"), "{text:?}");
     // The measured ones: 33, 35 and 25 V.
     let (tantalum, notes) = peak(&[ceramic, ("22uF tantalum", "CP_EIA-7343")]);
     assert!((tantalum - 33.0).abs() < 1.0 && notes.is_empty(), "{tantalum} {notes:?}");

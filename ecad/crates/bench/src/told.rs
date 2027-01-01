@@ -2,6 +2,7 @@
 //! for what it takes normally and at most, or `+1V0=3A +1V8=0.4A 1A` for each of its supplies. For a
 //! transistor and others that take nothing by themselves, `2.6W` is the heat that they make.
 
+use ecad_say::{Said, code, say};
 use crate::element::{Does, End};
 use crate::Grade;
 use crate::stand::Builder;
@@ -11,7 +12,7 @@ use ecad_roles::value::number;
 use ecad_roles::{Kind, PadRef};
 
 /// The field that says it.
-pub(crate) const FIELD: &str = "Load";
+pub(crate) const FIELD: &str = code("Load");
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Amount {
@@ -66,27 +67,27 @@ fn plain(net: &str) -> String {
 fn without_load(b: &mut Builder, rails: &Rails, part: u32, text: &str, told: Option<Vec<Told>>) {
     let v = b.view;
     let kind = v.part_kind(part);
-    let plus = |b: &mut Builder, says: String| {
+    let plus = |b: &mut Builder, says: Said| {
         let own = &mut b.parts[part as usize].says;
         let before = std::mem::take(own);
-        *own = if before.is_empty() { says } else { format!("{before}; {says}") };
+        *own = if before.is_empty() { says } else { say!("{before}; {says}") };
     };
     // Loudspeakers have such a field as well, for something else.
     if crate::sounder::of(&v, part).is_some() {
         return;
     }
     let Some(told) = told else {
-        return plus(b, format!("its field Load says \"{text}\", which can't be read as 2A or 5W"));
+        return plus(b, say!("its field Load says \"{text}\", which can't be read as 2A or 5W"));
     };
     if kind == Kind::Connector {
         // That of a terminal alone often tells what it is made for.
         if told.iter().all(|t| t.net.is_none()) {
-            return plus(b, format!("its field Load says {text}, but not from which supply, as in +5V=2A"));
+            return plus(b, say!("its field Load says {text}, but not from which supply, as in +5V=2A"));
         }
         for t in &told {
             let is_it = |r: &PadRef| t.net.as_deref().is_some_and(|n| plain(n) == plain(v.net_name(v.net(*r))));
             let Some(pad) = v.pads(part).find(is_it) else {
-                plus(b, format!("nothing of {} is at it", t.net.as_deref().unwrap_or("that")));
+                plus(b, say!("nothing of {} is at it", t.net.as_deref().unwrap_or("that")));
                 continue;
             };
             let volts = rails.volts(v.net(pad)).unwrap_or(3.3).abs().max(0.5);
@@ -99,14 +100,14 @@ fn without_load(b: &mut Builder, rails: &Rails, part: u32, text: &str, told: Opt
             let does = Does::Load { normal, most, volts: 1.0 };
             b.add(crate::input::NOBODY, does, [End::Pad(pad), v.ground(part)]);
         }
-        return plus(b, format!("what hangs on it takes {text}, as its field Load says"));
+        return plus(b, say!("what hangs on it takes {text}, as its field Load says"));
     }
     match told[..] {
         [Told { net: None, normal: Amount::Watts(normal), most: Amount::Watts(most) }] => {
             b.heat.push((part, normal, most.max(normal)));
-            plus(b, format!("makes {text} of heat, as its field Load says"));
+            plus(b, say!("makes {text} of heat, as its field Load says"));
         }
-        _ => plus(b, format!("its field Load says {text}, but only heat can be told for it, as in 2.6W")),
+        _ => plus(b, say!("its field Load says {text}, but only heat can be told for it, as in 2.6W")),
     }
 }
 
@@ -134,7 +135,7 @@ pub(crate) fn take(b: &mut Builder, rails: &Rails) {
             continue;
         }
         let Some(told) = told else {
-            let says = format!("its field Load says \"{text}\", which can't be read as 2A or 5W");
+            let says = say!("its field Load says \"{text}\", which can't be read as 2A or 5W");
             b.say(part, Grade::Guess, says);
             continue;
         };
@@ -162,9 +163,9 @@ pub(crate) fn take(b: &mut Builder, rails: &Rails) {
             }
             missing.extend(t.net.clone().filter(|_| own.is_empty()));
         }
-        let mut says = format!("a load of {text}, as its field Load says");
+        let mut says = say!("a load of {text}, as its field Load says");
         if !missing.is_empty() {
-            says += &format!(", but it takes nothing from {}", missing.join(", "));
+            says += say!(", but it takes nothing from {}", missing.join(", "));
         }
         b.say(part, if missing.is_empty() { Grade::Value } else { Grade::Guess }, says);
     }

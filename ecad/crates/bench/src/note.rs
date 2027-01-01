@@ -1,5 +1,6 @@
 //! What a person should look at.
 
+use ecad_say::{Said, say};
 use crate::cell::LEAST;
 use crate::element::{Curve, Does, End};
 use crate::heat::resistor_watts;
@@ -34,7 +35,7 @@ pub struct Note {
     /// Whether it already happens in normal use.
     pub is_bad: bool,
     /// One sentence.
-    pub text: String,
+    pub text: Said,
 }
 
 /// The part of a supply that may get lost in the copper.
@@ -144,7 +145,7 @@ impl Bench<'_> {
         if mm(gap) >= FROM_MAINS {
             return None;
         }
-        let text = format!(
+        let text = say!(
             "Danger: other copper is only {} mm away from the mains, at {:.0}, {:.0} on {}. For mains of \
              230 V, {FROM_MAINS} mm or more is usual to what people can touch. Don't plug this board in.",
             three(mm(gap)),
@@ -160,7 +161,7 @@ impl Bench<'_> {
         let view = self.view();
         let mut out = Vec::new();
         for s in &noise.supplies {
-            let mut add = |part: u32, net: NetId, during: During, text: String| {
+            let mut add = |part: u32, net: NetId, during: During, text: Said| {
                 out.push(Note {
                     part: Some(part),
                     net: Some(net),
@@ -180,33 +181,34 @@ impl Bench<'_> {
                 let (hertz, ohms) = c.worst;
                 let helps = match &s.cure {
                     Some(cure) if i == 0 => {
-                        let all: Vec<String> = cure.changes.iter().map(|c| c.says(&name)).collect();
-                        format!(" To do: {}.", all.join("; "))
+                        let all: Vec<Said> = cure.changes.iter().map(|c| c.says(&name)).collect();
+                        say!("To do: {}.", Said::join(all, "; "))
                     }
-                    Some(_) => String::new(),
-                    None => format!(" It comes from {}.", Cause::all_say(&c.causes, &name)),
+                    Some(_) => Said::default(),
+                    None => say!("It comes from {}.", Cause::all_say(&c.causes, &name)),
                 };
                 let short = |v: f64| amps(v).replace('A', "Ω");
                 let often = match hertz >= 1e6 {
                     true => format!("{} MHz", three(hertz * 1e-6)),
                     false => format!("{} kHz", three(hertz * 1e-3)),
                 };
-                let text = format!(
+                let text = say!(
                     "The supply of {} on {} isn't quiet enough: {} at {}, and {} is the most. Steps of {}{} may \
-                     shake it by about {}.{helps}",
+                     shake it by about {}.",
                     name(c.part),
                     view.net_name(c.net),
                     short(ohms),
                     often,
                     short(c.wanted),
                     amps(c.step),
-                    if c.is_guess { " (a guess)" } else { "" },
+                    if c.is_guess { say!(" (a guess)") } else { Said::default() },
                     of(c.volts()),
-                );
+                )
+                .then(helps, " ");
                 add(c.part, c.net, During::Steps, text);
             }
             for r in s.ripples.iter().filter(|r| r.volts > RIPPLES * s.volts.abs()) {
-                let text = format!(
+                let text = say!(
                     "{} goes up and down by about {} as {} switches. More ceramic capacitors close to \
                      it make that smaller.",
                     view.net_name(s.net),
@@ -225,26 +227,28 @@ impl Bench<'_> {
         let mut out = Vec::new();
         for c in &story.courses {
             let name = view.net_name(c.net);
-            let mut add = |part: Option<u32>, during: During, is_bad: bool, text: String| {
+            let mut add = |part: Option<u32>, during: During, is_bad: bool, text: Said| {
                 out.push(Note { part, net: Some(c.net), during: Some(during), is_bad, text });
             };
             let input = self.inputs.iter().find(|i| self.rails.of(i.net) == self.rails.of(c.net));
             let from = input.and_then(|i| i.part);
-            let jumps = format!(
-                "{name} jumps to {} V for a moment when a live cable is plugged in{}",
-                three(c.peak),
-                from.map_or(String::new(), |p| format!(" at {}", view.name(p)))
-            );
+            let peak = three(c.peak);
+            let jumps = match from.map(|p| view.name(p)) {
+                Some(plug) => {
+                    say!("{name} jumps to {peak} V for a moment when a live cable is plugged in at {plug}")
+                }
+                None => say!("{name} jumps to {peak} V for a moment when a live cable is plugged in"),
+            };
             let is_usb = from.is_some_and(|p| view.about(p).contains("USB"));
             let helps = match is_usb {
                 // More than 10 µF is not allowed there.
                 true => {
-                    "0.47 Ω in series right after the connector and 4.7 µF behind it take the jump away. \
-                     USB allows 10 µF in all."
+                    say!("0.47 Ω in series right after the connector and 4.7 µF behind it take the jump away. \
+                     USB allows 10 µF in all.")
                 }
                 false => {
-                    "A capacitor of some 47 µF or more at the connector takes the jump away, if it is \
-                     no ceramic one."
+                    say!("A capacitor of some 47 µF or more at the connector takes the jump away, if it is \
+                     no ceramic one.")
                 }
             };
             let takers = self.takers(c.net);
@@ -261,18 +265,18 @@ impl Bench<'_> {
                 Some((part, limit)) => {
                     let who = view.name(part);
                     let text =
-                        format!("{jumps}, and {who} is made for {} V. {helps}", three(limit));
+                        say!("{jumps}, and {who} is made for {} V. {helps}", three(limit));
                     add(Some(part), During::Start, true, text);
                 }
                 None if !unknown.is_empty() && c.peak.abs() > (bears * c.rest.abs()).max(least) => {
                     let who = match chips.is_empty() {
-                        true => "Not every part can take that".to_owned(),
-                        false => format!(
+                        true => say!("Not every part can take that"),
+                        false => say!(
                             "Look in the data sheet of {} whether it bears that",
                             chips.join(", ")
                         ),
                     };
-                    add(from, During::Start, false, format!("{jumps}. {who}. {helps}"));
+                    add(from, During::Start, false, say!("{jumps}. {who}. {helps}"));
                 }
                 None => {}
             }
@@ -281,7 +285,7 @@ impl Bench<'_> {
                     None,
                     During::Start,
                     true,
-                    format!("{name} doesn't come up after the board is plugged in."),
+                    say!("{name} doesn't come up after the board is plugged in."),
                 );
                 continue;
             }
@@ -289,17 +293,17 @@ impl Bench<'_> {
             if lost(c.dip) < DIP || c.rest.abs() < 0.5 {
                 continue;
             }
-            let falls = format!(
+            let falls = say!(
                 "{name} falls to {} V when all chips start to take their most at once",
                 three(c.dip)
             );
             let text = match lost(c.sag) > 0.7 * lost(c.dip) {
                 true if from.is_some() => {
-                    format!("{falls}. Its cable loses the rest, so use a short and thick one.")
+                    say!("{falls}. Its cable loses the rest, so use a short and thick one.")
                 }
                 // The state at rest tells that already.
                 true => continue,
-                false => format!("{falls}, and then recovers. More capacitors at it help."),
+                false => say!("{falls}, and then recovers. More capacitors at it help."),
             };
             add(None, During::Burst, false, text);
         }
@@ -314,20 +318,20 @@ impl Bench<'_> {
         let mut out = Vec::new();
         let open = losses.ways.iter().filter(|w| !w.apart.is_empty()).count();
         if open > FEW {
-            let text = format!(
+            let text = say!(
                 "{open} supplies have no copper yet to some of their parts, so what is lost there is missing."
             );
             out.push(Note { part: None, net: None, during: None, is_bad: true, text });
         }
         for w in losses.ways.iter().filter(|w| !w.apart.is_empty() && open <= FEW) {
             let names: Vec<String> = w.apart.iter().take(5).map(|&p| view.name(p)).collect();
-            let more = if w.apart.len() > names.len() { " and others" } else { "" };
-            let text = format!(
-                "No copper joins {} to {}{more} on {}, so what is lost there is missing.",
-                view.name(w.from),
-                names.join(", "),
-                view.net_name(w.net)
-            );
+            let (from, to, net) = (view.name(w.from), names.join(", "), view.net_name(w.net));
+            let text = match w.apart.len() > names.len() {
+                true => say!(
+                    "No copper joins {from} to {to} and others on {net}, so what is lost there is missing."
+                ),
+                false => say!("No copper joins {from} to {to} on {net}, so what is lost there is missing."),
+            };
             out.push(Note {
                 part: Some(w.from),
                 net: Some(w.net),
@@ -345,12 +349,12 @@ impl Bench<'_> {
             };
             let place = match w.mostly {
                 Mostly::Tracks { layer, width } => {
-                    format!("tracks of {} mm on {}", three(width), layer.name())
+                    say!("tracks of {} mm on {}", three(width), layer.name())
                 }
-                Mostly::Vias => "vias".to_owned(),
-                Mostly::Areas => "areas".to_owned(),
+                Mostly::Vias => say!("vias"),
+                Mostly::Areas => say!("areas"),
             };
-            let text = format!(
+            let text = say!(
                 "Only {} V of the {} V of {} arrive at {}. The rest is lost in the copper, mostly in {place}.",
                 three(volts + worst.volts),
                 three(volts),
@@ -374,15 +378,19 @@ impl Bench<'_> {
         let hottest = sides.into_iter().flatten().map(|s| s.1).fold(0.0, f64::max);
         let own = (0..most.watts.len() as u32).filter(|&p| most.watts[p as usize] > OWN);
         let by = own.max_by(|&a, &b| self.celsius(most, a).total_cmp(&self.celsius(most, b)))?;
-        let air = if self.wind > 0.0 { "" } else { ", without moving air or a heat sink" };
-        let text = format!(
-            "The board itself gets {} warm when all chips take their most without \
-             pause{air}. {} is the warmest, from {}{}.",
-            degrees(hottest),
-            self.view().name(by),
-            watts(most.watts[by as usize]),
-            burns(hottest, &self.parts[by as usize].says)
-        );
+        let (warm, name, takes) =
+            (degrees(hottest), self.view().name(by), watts(most.watts[by as usize]));
+        let text = match self.wind > 0.0 {
+            true => say!(
+                "The board itself gets {warm} warm when all chips take their most without pause. {name} is the \
+                 warmest, from {takes}."
+            ),
+            false => say!(
+                "The board itself gets {warm} warm when all chips take their most without pause, without moving \
+                 air or a heat sink. {name} is the warmest, from {takes}."
+            ),
+        };
+        let text = text.then(burns(hottest, &self.parts[by as usize].says), " ");
         (hottest > HOT_BOARD).then_some(Note {
             part: Some(by),
             net: None,
@@ -399,12 +407,11 @@ impl Bench<'_> {
         let mut out: Vec<Note> = Vec::new();
         for c in &self.conflicts {
             let (part, net) = (view.name(c.part), view.net_name(c.net));
-            let who = if c.by_resistors { "its resistors set" } else { "its name says" };
-            let text = format!(
-                "{part} feeds {net}, but {who} {} V. Taken as {} V here.",
-                three(c.made),
-                three(c.named)
-            );
+            let (made, named) = (three(c.made), three(c.named));
+            let text = match c.by_resistors {
+                true => say!("{part} feeds {net}, but its resistors set {made} V. Taken as {named} V here."),
+                false => say!("{part} feeds {net}, but its name says {made} V. Taken as {named} V here."),
+            };
             out.push(Note {
                 part: Some(c.part),
                 net: Some(c.net),
@@ -415,14 +422,13 @@ impl Bench<'_> {
         }
         for &(part, net) in &self.off {
             let (name, made) = (view.name(part), view.net_name(net));
-            let text = format!(
+            let text = say!(
                 "{name} is off, as its enable pin is at ground. {made} has no power from it."
             );
             out.push(Note { part: Some(part), net: Some(net), during: None, is_bad: true, text });
         }
         for (state, work) in [(normal, Work::Normal), (most, Work::Most)] {
-            let when = if work == Work::Normal { "" } else { " when all chips take their most" };
-            let mut add = |part: Option<u32>, net: Option<NetId>, text: String| {
+            let mut add = |part: Option<u32>, net: Option<NetId>, text: Said, more: Said| {
                 let is_known = out.iter().any(|n| n.part == part && n.net == net);
                 if !is_known {
                     out.push(Note {
@@ -430,7 +436,11 @@ impl Bench<'_> {
                         net,
                         during: None,
                         is_bad: work == Work::Normal,
-                        text: format!("{text}{when}."),
+                        text: match work {
+                            Work::Normal => say!("{text}."),
+                            Work::Most => say!("{text} when all chips take their most."),
+                        }
+                        .then(more, " "),
                     });
                 }
             };
@@ -439,12 +449,12 @@ impl Bench<'_> {
                 let part = s.volts / wanted;
                 if part < LEAST && !s.from.is_empty() {
                     let name = view.net_name(s.net);
-                    let text = format!(
+                    let text = say!(
                         "{name} has only {} V instead of {} V",
                         three(s.volts),
                         three(wanted)
                     );
-                    add(None, Some(s.net), text);
+                    add(None, Some(s.net), text, Said::default());
                 }
             }
             for part in 0..self.parts.len() as u32 {
@@ -459,25 +469,25 @@ impl Bench<'_> {
                 if view.part_kind(part) == Kind::Resistor {
                     let rating = resistor_watts(&view.footprint(part).lib_id);
                     if let Some(rating) = rating.filter(|&r| watts > r) {
-                        let text = format!(
+                        let text = say!(
                             "{name} turns {} into heat, and its size can take {}",
                             self::watts(watts),
                             self::watts(rating)
                         );
-                        add(Some(part), None, text);
+                        add(Some(part), None, text, Said::default());
                     }
                 } else if celsius > HOT
                     && watts > OWN
                     && !is_load
                     && self.parts[part as usize].grade != Grade::Guess
                 {
-                    let text = format!(
-                        "{name} gets {} warm, from {}{}",
+                    let text = say!(
+                        "{name} gets {} warm, from {}",
                         degrees(celsius),
-                        self::watts(watts),
-                        burns(celsius, &self.parts[part as usize].says)
+                        self::watts(watts)
                     );
-                    add(Some(part), None, text);
+                    let more = burns(celsius, &self.parts[part as usize].says);
+                    add(Some(part), None, text, more);
                 }
             }
             for (e, flows) in self.elements.iter().zip(&state.amps) {
@@ -487,23 +497,23 @@ impl Bench<'_> {
                         let input = e.ends[0].net(&view).map_or(0.0, |n| state.volts[n.0 as usize]);
                         let limit = view.limits(e.part).volts;
                         if let Some(limit) = limit.filter(|l| input.abs() > 1.02 * l) {
-                            let text = format!(
+                            let text = say!(
                                 "{} gets {} V, and is made for {} V at most",
                                 view.name(e.part),
                                 three(input),
                                 three(limit)
                             );
-                            add(Some(e.part), None, text);
+                            add(Some(e.part), None, text, Said::default());
                         }
                         let works = view.works(e.part);
                         if let Some(from) = works.input.map(|i| i.up).filter(|v| input.abs() < *v) {
-                            let text = format!(
+                            let text = say!(
                                 "{} gets {} V, and only starts from {} V on",
                                 view.name(e.part),
                                 three(input),
                                 three(from)
                             );
-                            add(Some(e.part), None, text);
+                            add(Some(e.part), None, text, Said::default());
                         }
                         // What a chip turns on is up to its program.
                         let is_told = |n: &NetId| {
@@ -516,46 +526,47 @@ impl Bench<'_> {
                             && volts < on.up
                             && is_told(net)
                         {
-                            let text = format!(
+                            let text = say!(
                                 "{} stays off, as its enable pin gets {} V and needs {} V",
                                 view.name(e.part),
                                 three(volts),
                                 three(on.up)
                             );
-                            add(Some(e.part), Some(*net), text);
+                            add(Some(e.part), Some(*net), text, Said::default());
                         }
                         let rating = view.rating(e.part);
                         if let Some(rating) = rating.filter(|&r| second > r) {
-                            let text = format!(
+                            let text = say!(
                                 "{} has to give {}, and it can give {}",
                                 view.name(e.part),
                                 amps(second),
                                 amps(rating)
                             );
-                            add(Some(e.part), None, text);
+                            add(Some(e.part), None, text, Said::default());
                         }
                     }
                     Does::Diode(Curve::Light(_)) if first > 0.03 => {
                         add(
                             Some(e.part),
                             None,
-                            format!(
+                            say!(
                                 "{} gets {}, which is a lot for a light",
                                 view.name(e.part),
                                 amps(first)
                             ),
+                            Said::default(),
                         );
                     }
                     Does::Resistor { .. } if view.part(e.part).kind == Kind::Fuse => {
                         let rating = ecad_intent::fuse_amps(view.footprint(e.part));
                         if let Some(rating) = rating.filter(|&r| first > r) {
-                            let text = format!(
+                            let text = say!(
                                 "{} carries {}, and is made for {}",
                                 view.name(e.part),
                                 amps(first),
                                 amps(rating)
                             );
-                            add(Some(e.part), None, text);
+                            add(Some(e.part), None, text, Said::default());
                         }
                     }
                     _ => {}
@@ -571,7 +582,7 @@ impl Bench<'_> {
             };
             let celsius = self.celsius(state, part);
             if celsius > HOT {
-                let text = format!(
+                let text = say!(
                     "{} would get {} warm while it charges, from {}. Most chargers \
                      then charge slower instead.",
                     view.name(part),
@@ -594,17 +605,24 @@ impl Bench<'_> {
 const REAL: f64 = 300.0;
 
 /// How warm something gets, in words.
-pub fn degrees(celsius: f64) -> String {
-    if celsius > REAL { format!("over {REAL} °C") } else { format!("about {celsius:.0} °C") }
+pub fn degrees(celsius: f64) -> Said {
+    if celsius > REAL { say!("over {REAL} °C") } else { say!("about {celsius:.0} °C") }
+}
+
+/// The same for a table, `85 °C`.
+pub fn degrees_short(celsius: f64) -> String {
+    if celsius > REAL { format!("> {REAL} °C") } else { format!("{celsius:.0} °C") }
 }
 
 /// What to say about a part that would get warmer than anything can.
-fn burns(celsius: f64, says: &str) -> String {
+fn burns(celsius: f64, says: &Said) -> Said {
     if celsius <= REAL {
-        return String::new();
+        return Said::default();
     }
-    let model = if says.is_empty() { String::new() } else { format!(" ({says})") };
-    format!(". Nothing gets that hot: either it burns, or it is taken for something that it isn't{model}")
+    if says.is_empty() {
+        return say!("Nothing gets that hot: either it burns, or it is taken for something that it isn't.");
+    }
+    say!("Nothing gets that hot: either it burns, or it is taken for something that it isn't ({says}).")
 }
 
 pub fn watts(watts: f64) -> String {

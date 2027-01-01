@@ -168,7 +168,7 @@ fn both(before: f64, after: f64, unit: &str) -> (String, String) {
 }
 
 fn degrees(celsius: f64) -> String {
-    ecad_bench::degrees(celsius).replace("about ", "")
+    ecad_bench::degrees(celsius).english().replace("about ", "")
 }
 
 /// The things of both sides that belong together.
@@ -265,9 +265,9 @@ fn troubles(p: &Pair, out: &mut Vec<Shift>) {
     let then = |n: &Note| {
         let part = n.part.map(|x| p.part(x).ok_or(())).transpose().ok()?;
         let net = n.net.map(|x| p.net(x).ok_or(())).transpose().ok()?;
-        Some((part, net, n.during.map(|d| d as u8), gist(&n.text)))
+        Some((part, net, n.during.map(|d| d as u8), gist(&n.text.english())))
     };
-    let now = |n: &Note| (n.part, n.net, n.during.map(|d| d as u8), gist(&n.text));
+    let now = |n: &Note| (n.part, n.net, n.during.map(|d| d as u8), gist(&n.text.english()));
     let (both, gone, fresh) = Pair::paired(&a, &b, then, now);
     let name = |all: &Behaviour, n: &Note| match (n.part, n.net) {
         (Some(x), _) => Pair::part_name(all, x),
@@ -606,7 +606,7 @@ fn limits(p: &Pair, out: &mut Vec<Shift>) {
             continue;
         }
         let short = if t > s { "closer to its limit" } else { "further from its limit" };
-        let more = format!("{} {}, was {}", y.shown(), y.about(), x.shown());
+        let more = format!("{} {}, was {}", y.shown().english(), y.about().english(), x.shown().english());
         let shift = Shift::new(Kind::Limits, Pair::part_name(p.new, y.part), short, more);
         out.push(p.at_part(shift.numbers(s, t, "", Least { by: NEARER, share: 0.0 }), x.part, y.part));
     }

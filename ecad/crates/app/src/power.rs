@@ -356,7 +356,7 @@ fn course_of(report: &Report, net: NetId) -> Option<(&Story, &Course)> {
 
 pub(crate) fn degrees(celsius: f64) -> String {
     // Beyond what is real, the number says nothing.
-    ecad_bench::degrees(celsius).replace("about ", "").replace("over ", "> ")
+    ecad_bench::degrees_short(celsius)
 }
 
 fn on_scale(celsius: f64, (low, high): (f64, f64)) -> Color {
@@ -534,7 +534,7 @@ impl App {
             let own = Board::clone(&board);
             // Whoever changes the board next need not copy it.
             drop(board);
-            if send.send(Report::again(own, design.as_ref(), &settings, &memory)).is_ok() {
+            if send.send(Report::again(own, design.as_ref(), &settings, &memory).map_err(String::from)).is_ok() {
                 wake();
             }
         });
@@ -1258,7 +1258,7 @@ impl Power {
             let name = doc.board.footprints[s.part as usize].reference();
             ui.text(inner.cut_left(50.0), Side::Left, name, body);
             inner.cut_right(4.0);
-            ui.text(inner, Side::Left, &format!("{} {}", s.shown(), s.about()), small);
+            ui.text(inner, Side::Left, &s.shown().then(s.about(), " "), small);
         }
         self.rest(ui, at, y, List::Strains, near.len());
 

@@ -1,5 +1,6 @@
 //! What a device may send back into its supply, as the standards say, and what it is measured with.
 
+use ecad_say::{Said, say};
 use crate::web::Link;
 use ecad_sim::Complex;
 use std::f64::consts::TAU;
@@ -40,21 +41,21 @@ impl Rule {
     pub const ALL: [Rule; 7] =
         [Rule::Home, Rule::Office, Rule::Car(5), Rule::Car(4), Rule::Car(3), Rule::Car(2), Rule::Car(1)];
 
-    pub fn name(self) -> String {
+    pub fn name(self) -> Said {
         match self {
-            Rule::Home => "CISPR 32 class B".to_owned(),
-            Rule::Office => "CISPR 32 class A".to_owned(),
-            Rule::Car(class) => format!("CISPR 25 class {class}"),
+            Rule::Home => say!("CISPR 32 class B"),
+            Rule::Office => say!("CISPR 32 class A"),
+            Rule::Car(class) => say!("CISPR 25 class {class}"),
         }
     }
 
     /// Where such devices are used.
-    pub fn used(self) -> &'static str {
+    pub fn used(self) -> Said {
         match self {
-            Rule::Home => "for homes, the same as FCC part 15 class B",
-            Rule::Office => "for offices and factories, not for homes",
-            Rule::Car(5) => "for cars, the strictest",
-            Rule::Car(_) => "for cars",
+            Rule::Home => say!("for homes, the same as FCC part 15 class B"),
+            Rule::Office => say!("for offices and factories, not for homes"),
+            Rule::Car(5) => say!("for cars, the strictest"),
+            Rule::Car(_) => say!("for cars"),
         }
     }
 

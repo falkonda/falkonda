@@ -2,6 +2,7 @@
 //! lines, isolators, level shifters and switches. What each does is in `wired.txt`, and in `gains.txt`
 //! for those that give a voltage or current in proportion to something.
 
+use ecad_say::{Said, say};
 use super::Feel;
 use super::formula::{self, Bit};
 use super::logic::{Does, Unit};
@@ -178,7 +179,7 @@ pub struct Entry {
     /// What its pins are called one after the other, for symbols that leave names away.
     legs: Vec<Vec<String>>,
     /// What isn't simulated.
-    pub lacks: String,
+    pub lacks: Said,
     on: Option<(Vec<String>, f64)>,
     rails: Vec<Rail>,
     lines: Vec<Line>,
@@ -296,7 +297,7 @@ pub enum Catch {
 /// What a chip does, with the places of its pins.
 #[derive(Debug)]
 pub struct Fit {
-    pub lacks: String,
+    pub lacks: Said,
     /// The supply that it works from, its ground, and the least of it.
     pub on: Option<(Span, f64)>,
     pub pieces: Vec<Piece>,
@@ -468,7 +469,7 @@ fn read(text: &'static str) -> Vec<Entry> {
             low: names(words[2]),
         };
         match word {
-            "~" => own.lacks = rest.to_owned(),
+            "~" => own.lacks = Said::known(rest),
             "pins" => own.pins = Some(number(0) as usize),
             "legs" => own.legs.push(words.iter().map(|w| w.trim_start_matches('.').to_owned()).collect()),
             "lamp" => {
@@ -848,10 +849,10 @@ pub fn find(names: &str, legs: &[Leg]) -> Option<Fit> {
             by.push((own.letter, usual));
             let is_level = |t: &Term| t.up == Some(Level::ByName);
             let what = match entry.lines.iter().flat_map(|l| &l.inputs).any(is_level) {
-                true => format!("its name doesn't tell at how much it switches, {usual} V is a guess"),
-                false => format!("its name doesn't tell which kind it is, {usual} is a guess"),
+                true => say!("its name doesn't tell at how much it switches, {usual} V is a guess"),
+                false => say!("its name doesn't tell which kind it is, {usual} is a guess"),
             };
-            lacks = if lacks.is_empty() { what } else { format!("{lacks}, {what}") };
+            lacks = lacks.then(what, ", ");
         }
         let finder = Finder { legs, entry, by };
         let on = match &entry.on {

@@ -494,7 +494,7 @@ mod tests {
             assert!(entry.over(rule, &Filter::default()) > 0.0);
             let start = std::time::Instant::now();
             let all = entry.filters(rule, 6.0);
-            println!("{volts} V, {amps} A, {}: {:?}", rule.name(), start.elapsed());
+            println!("{volts} V, {amps} A, {}: {:?}", rule.name().english(), start.elapsed());
             assert!(!all.is_empty());
             for t in &all {
                 println!("{:.1} dB, {:.1} times, {:.0} mm²: {:?}", t.over, t.steady.times(), t.filter.area(), t.filter);
@@ -534,7 +534,7 @@ mod tests {
                     let filter = Filter { coil: Some(Coil { ohms: LEAST + crate::stand::WIRE * coil.henries, ..coil }), ..filter };
                     for cable in CABLES {
                         let left = swings(&entry, &filter, 4e-6, cable);
-                        assert!(left < 0.5, "{watts} W, {}: {left} of the push are left", filter.told());
+                        assert!(left < 0.5, "{watts} W, {}: {left} of the push are left", filter.told().english());
                         tried += 1;
                     }
                 }

@@ -3,12 +3,13 @@
 //! No data sheet of these was read for this file. The registers are those that the usual programs for
 //! them use, compared with the drivers of Linux 7.4 (`checked.txt` of `ecad-bench` says which), and errors and noise are the usual size of their kind.
 
+use ecad_say::word;
 use crate::air::{damp, warmth};
 use crate::cards::{Card, DIE, Die, Kind, NONE, Regs, Serial, World, card, whole};
 use crate::{Drive, Feel, Model, PLAIN};
 
-const NO_ALARM: &str = "its usual errors and noise, and its alarms and its queue are missing";
-const USUAL: &str = "its usual errors and noise, and most of its alarms are missing";
+const NO_ALARM: &str = word!("its usual errors and noise, and its alarms and its queue are missing");
+const USUAL: &str = word!("its usual errors and noise, and most of its alarms are missing");
 
 /// What motion feels: tilts, weight, warmth.
 const fn push(name: &'static str, most: f64, value: f64) -> Feel {
@@ -17,9 +18,9 @@ const fn push(name: &'static str, most: f64, value: f64) -> Feel {
 
 fn pushes() -> Vec<Feel> {
     vec![
-        push("Tilt sideways", 180.0, 0.0),
-        push("Tilt forwards", 90.0, 0.0),
-        Feel { name: "Weight", unit: "g", least: 0.0, most: 16.0, value: 1.0 },
+        push(word!("Tilt sideways"), 180.0, 0.0),
+        push(word!("Tilt forwards"), 90.0, 0.0),
+        Feel { name: word!("Weight"), unit: "g", least: 0.0, most: 16.0, value: 1.0 },
         warmth(25.0, -40.0, 85.0),
     ]
 }
@@ -27,7 +28,7 @@ fn pushes() -> Vec<Feel> {
 fn moves() -> Vec<Feel> {
     let turns = |name| Feel { name, unit: "°/s", least: -2000.0, most: 2000.0, value: 0.0 };
     let mut all = pushes();
-    all.extend(["Turning, x", "Turning, y", "Turning, z"].map(turns));
+    all.extend([word!("Turning, x"), word!("Turning, y"), word!("Turning, z")].map(turns));
     all
 }
 
@@ -39,11 +40,11 @@ fn all_moves() -> Vec<Feel> {
 }
 
 fn heading() -> Feel {
-    Feel { name: "Turned from north", unit: "°", least: 0.0, most: 360.0, value: 0.0 }
+    Feel { name: word!("Turned from north"), unit: "°", least: 0.0, most: 360.0, value: 0.0 }
 }
 
 fn compass() -> Vec<Feel> {
-    vec![push("Tilt sideways", 180.0, 0.0), push("Tilt forwards", 90.0, 0.0), heading(), warmth(25.0, -40.0, 85.0)]
+    vec![push(word!("Tilt sideways"), 180.0, 0.0), push(word!("Tilt forwards"), 90.0, 0.0), heading(), warmth(25.0, -40.0, 85.0)]
 }
 
 const WARM: usize = 3;
@@ -222,7 +223,7 @@ pub const MODELS: &[Model] = &[
         listens: &[1, 2, 3],
         numbers: &[(28, &[20, 19, 17, 11])],
         least: 2.4,
-        lacks: "it works out its position at once and without drift, and its alarms are missing",
+        lacks: word!("it works out its position at once and without drift, and its alarms are missing"),
         make: |name| card(&BNO, name),
         ..PLAIN
     },
@@ -237,7 +238,7 @@ pub const MODELS: &[Model] = &[
         names: &["BME680", "BME688"],
         pins: &["SDA|SDI", "SCL|SCK", "SDO", "CSB|CS", "-"],
         numbers: &[(8, &[3, 4, 5, 2, 0]), (6, &[4, 3, 6, 5, 0])],
-        lacks: "its usual errors and noise, and its resistance to gas is what is set and not told by a gas",
+        lacks: word!("its usual errors and noise, and its resistance to gas is what is set and not told by a gas"),
         make: |name| card(&BME680, name),
         ..ON_LINES
     },
@@ -266,7 +267,7 @@ pub const MODELS: &[Model] = &[
         pins: &["SDA", "SCL", "ADD0|ADDR|A0", "ALERT"],
         listens: &[1, 2],
         numbers: &[(6, &[6, 1, 4, 3]), (7, &[6, 1, 4, 3])],
-        lacks: "its usual error, and its alarm is missing",
+        lacks: word!("its usual error, and its alarm is missing"),
         make: |name| card(&TMP117, name),
         ..PLAIN
     },
@@ -275,14 +276,14 @@ pub const MODELS: &[Model] = &[
         pins: &["SDA", "SCL", "A0|A0/DX4|A0/DXN2", "A1|A1/DX3|A1/DXP2"],
         listens: &[1, 2, 3],
         numbers: &[(8, &[6, 7, 4, 3])],
-        lacks: "its usual error, and what is measured at its diodes is a temperature that is set",
+        lacks: word!("its usual error, and what is measured at its diodes is a temperature that is set"),
         make: |name| card(&TMP421, name),
         ..PLAIN
     },
     Model {
         names: &["HDC1080"],
         numbers: &[(6, &[1, 6]), (7, &[1, 6])],
-        lacks: "its usual errors, and it answers at once instead of after its measurement",
+        lacks: word!("its usual errors, and it answers at once instead of after its measurement"),
         make: |name| card(&HDC, name),
         ..PLAIN
     },
@@ -290,7 +291,7 @@ pub const MODELS: &[Model] = &[
         names: &["HDC1000", "HDC1008", "HDC1010"],
         pins: &["SDA", "SCL", "ADR0|A0", "ADR1|A1"],
         listens: &[1, 2, 3],
-        lacks: "its usual errors, and it answers at once instead of after its measurement",
+        lacks: word!("its usual errors, and it answers at once instead of after its measurement"),
         make: |name| card(&HDC, name),
         ..PLAIN
     },
@@ -300,7 +301,7 @@ pub const MODELS: &[Model] = &[
         listens: &[1, 2],
         numbers: &[(6, &[6, 5, 3]), (7, &[6, 5, 3])],
         least: 1.7,
-        lacks: "its usual error, and its alarm is missing",
+        lacks: word!("its usual error, and its alarm is missing"),
         make: |name| card(&MAX44009, name),
         ..PLAIN
     },
@@ -309,14 +310,14 @@ pub const MODELS: &[Model] = &[
         pins: &["SDA", "SCL", "ADDR"],
         listens: &[1, 2],
         numbers: &[(6, &[6, 4, 2]), (7, &[6, 4, 2])],
-        lacks: "its usual error, and its alarm is missing",
+        lacks: word!("its usual error, and its alarm is missing"),
         make: |name| card(&OPT3001, name),
         ..PLAIN
     },
     Model {
         names: &["VEML7700"],
         numbers: &[(4, &[4, 1])],
-        lacks: "its usual error, and its alarm is missing",
+        lacks: word!("its usual error, and its alarm is missing"),
         make: |name| card(&VEML, name),
         ..PLAIN
     },
@@ -324,7 +325,7 @@ pub const MODELS: &[Model] = &[
         names: &["VEML6030"],
         pins: &["SDA", "SCL", "ADDR"],
         listens: &[1, 2],
-        lacks: "its usual error, and its alarm is missing",
+        lacks: word!("its usual error, and its alarm is missing"),
         make: |name| card(&VEML, name),
         ..PLAIN
     },
@@ -333,7 +334,7 @@ pub const MODELS: &[Model] = &[
         pins: &["SDA|A/SDA|SDA/DO", "SCL|B/SCL|SCL/CLK"],
         numbers: &[(8, &[6, 7]), (17, &[6, 7]), (16, &[6, 7])],
         least: 3.0,
-        lacks: "its pins that tell the angle as a voltage or by pulses are missing",
+        lacks: word!("its pins that tell the angle as a voltage or by pulses are missing"),
         make: |name| card(&MT6701, name),
         ..PLAIN
     },
@@ -341,7 +342,7 @@ pub const MODELS: &[Model] = &[
         names: &["AS5600"],
         numbers: &[(8, &[6, 7])],
         least: 3.0,
-        lacks: "its pin that tells the angle as a voltage is missing",
+        lacks: word!("its pin that tells the angle as a voltage is missing"),
         make: |name| card(&AS5600, name),
         ..PLAIN
     },
@@ -1169,7 +1170,7 @@ const BNO: Kind = Kind {
 // Pressure.
 
 fn weather() -> Vec<Feel> {
-    vec![warmth(25.0, -40.0, 85.0), Feel { name: "Pressure", unit: "hPa", least: 300.0, most: 1100.0, value: 1013.25 }]
+    vec![warmth(25.0, -40.0, 85.0), Feel { name: word!("Pressure"), unit: "hPa", least: 300.0, most: 1100.0, value: 1013.25 }]
 }
 
 /// What makes these numbers of an own piece: temperature by steps, and pressure at 25 °C.
@@ -1278,7 +1279,7 @@ const BME680: Kind = Kind {
     feels: || {
         let mut all = weather();
         all.push(damp(45.0));
-        all.push(Feel { name: "Resistance to gas", unit: "kΩ", least: 1.0, most: 500.0, value: 50.0 });
+        all.push(Feel { name: word!("Resistance to gas"), unit: "kΩ", least: 1.0, most: 500.0, value: 50.0 });
         all
     },
     is_meter: false,
@@ -1525,7 +1526,7 @@ const TMP117: Kind = Kind {
 };
 
 const TMP421: Kind = Kind {
-    feels: || vec![warmth(25.0, -40.0, 125.0), Feel { name: "Temperature at its diode", ..warmth(25.0, -40.0, 125.0) }],
+    feels: || vec![warmth(25.0, -40.0, 125.0), Feel { name: word!("Temperature at its diode"), ..warmth(25.0, -40.0, 125.0) }],
     is_meter: false,
     dies: &[Die {
         // Open pins count too.
@@ -1588,7 +1589,7 @@ const HDC: Kind = Kind {
 // Light.
 
 fn lux() -> Vec<Feel> {
-    vec![Feel { name: "Light", unit: "lx", least: 0.0, most: 100_000.0, value: 300.0 }]
+    vec![Feel { name: word!("Light"), unit: "lx", least: 0.0, most: 100_000.0, value: 300.0 }]
 }
 
 const MAX44009: Kind = Kind {
@@ -1684,7 +1685,7 @@ fn veml_time(r: &Regs) -> f64 {
 // Angles.
 
 fn angle() -> Vec<Feel> {
-    vec![Feel { name: "Turned", unit: "°", least: 0.0, most: 360.0, value: 0.0 }]
+    vec![Feel { name: word!("Turned"), unit: "°", least: 0.0, most: 360.0, value: 0.0 }]
 }
 
 const MT6701: Kind = Kind {

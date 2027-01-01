@@ -1567,6 +1567,7 @@ dependencies = [
  "ecad-mcu",
  "ecad-roles",
  "ecad-rules",
+ "ecad-say",
  "ecad-schematic",
  "ecad-signal",
  "ecad-sim",

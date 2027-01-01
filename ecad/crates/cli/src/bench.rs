@@ -199,7 +199,7 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
     let options = Options::read(&options)?;
     let mut board = crate::variants::board(Path::new(file), variant)?;
     if !options.only_netlist {
-        board = ecad_bench::filled(board)?;
+        board = ecad_bench::filled(board).map_err(String::from)?;
     }
     let (roles, intent) = known(file, &board);
     let mut settings = options.settings(&board, &roles)?;
@@ -216,7 +216,7 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
         return Ok(ExitCode::SUCCESS);
     }
     let body = bench.warm_body().ok_or("this board has no size")?;
-    let runs = bench.run_all(&body)?;
+    let runs = bench.run_all(&body).map_err(String::from)?;
     let Runs { normal, most, losses, warmth, .. } = &runs;
     let net = |n: NetId| board.nets[n.0 as usize].as_str();
     let part = |p: u32| {
@@ -380,7 +380,7 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
             part(h.part),
             watts(h.normal),
             format!("at most {}", watts(h.most)),
-            ecad_bench::degrees(h.celsius),
+            ecad_bench::degrees(h.celsius).english().to_owned(),
         ]
     }).collect();
     table(&rows);
@@ -388,7 +388,7 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
     if let Some(((at, celsius), layer)) = warmest.into_iter().flatten().max_by(|a, b| a.0.1.total_cmp(&b.0.1)) {
         let mm = |v: i32| three(f64::from(v) * 1e-6);
         println!(
-            "  The board itself gets {} warm, at {}, {} on {}, from {} in all.", ecad_bench::degrees(celsius),
+            "  The board itself gets {} warm, at {}, {} on {}, from {} in all.", ecad_bench::degrees(celsius).english(),
             mm(at.x), mm(at.y), layer.name(), watts(warmth.watts)
         );
     }
@@ -399,7 +399,7 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
         let (told, unknown): (Vec<&Life>, Vec<&Life>) = lives.iter().partition(|l| l.endures.is_some());
         let rows: Vec<Vec<String>> = told.iter().take(shown).map(|l| {
             let of = |s: &Lasts| match s.hours {
-                Some(hours) => format!("{} at {:.0} °C", ecad_bench::years(hours), s.celsius + s.warmer),
+                Some(hours) => format!("{} at {:.0} °C", ecad_bench::years(hours).english(), s.celsius + s.warmer),
                 None => format!("no number at {:.0} °C", s.celsius + s.warmer),
             };
             let by = l.endures.map_or(String::new(), |e| {
@@ -434,7 +434,7 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
             By::Usual => "usual for its kind",
         };
         let share = if s.share().is_finite() { format!("{:.0} %", 100.0 * s.share()) } else { String::new() };
-        vec![part(s.part), s.shown(), s.about().to_owned(), share, by.to_owned()]
+        vec![part(s.part), s.shown().english().to_owned(), s.about().english().to_owned(), share, by.to_owned()]
     }).collect();
     if !strains.is_empty() {
         println!("\nClosest to what they are made for, of {} that are known", strains.len());
@@ -502,14 +502,14 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
                 three(i.volts), net(i.net), net(i.net)
             );
         }
-        notes.iter().for_each(|n| println!("  {}", n.text));
+        notes.iter().for_each(|n| println!("  {}", n.text.english()));
     }
 
     let of = |grade: Grade| -> Vec<u32> {
         (0..bench.parts.len() as u32).filter(|&p| bench.parts[p as usize].grade == grade).collect()
     };
     let list = |parts: &[u32]| {
-        let says = |&p: &u32| vec![part(p), bench.parts[p as usize].says.clone()];
+        let says = |&p: &u32| vec![part(p), bench.parts[p as usize].says.english().to_owned()];
         table(&parts.iter().map(says).collect::<Vec<_>>());
     };
     let (known, guessed, out) = (of(Grade::Known), of(Grade::Guess), of(Grade::Out));

@@ -1,6 +1,7 @@
 //! Chips that turn numbers into sound: amplifiers and converters behind a clock, a wire for the side
 //! and one for the data (I²S). What they give is kept as voltages, for loudspeakers to play.
 
+use ecad_say::word;
 use super::{Act, Change, Drive, Frames, Model, PLAIN, Talk, Tie};
 use std::collections::VecDeque;
 
@@ -24,7 +25,7 @@ pub(super) const MODELS: &[Model] = &[
         sees: (0.4, 0.2),
         needs: 3,
         ohms: RESISTS / 2.0,
-        lacks: "more than two places in a frame (TDM) are missing",
+        lacks: word!("more than two places in a frame (TDM) are missing"),
         loads: true,
         make: |name| Box::new(Amplifier::new(name)),
         ..PLAIN
@@ -38,7 +39,7 @@ pub(super) const MODELS: &[Model] = &[
         listens: &[0, 1, 2, 3, 4, 5, 6],
         least: 2.7,
         needs: 3,
-        lacks: "what its outputs give is played as it is, and isn't seen by a probe or by what follows",
+        lacks: word!("what its outputs give is played as it is, and isn't seen by a probe or by what follows"),
         make: |_| Box::new(Converter { most: 2.1 * std::f32::consts::SQRT_2, ..Converter::default() }),
         ..PLAIN
     },
@@ -49,7 +50,7 @@ pub(super) const MODELS: &[Model] = &[
         listens: &[0, 1, 2, 3, 4, 5, 6],
         least: 1.8,
         needs: 3,
-        lacks: "what its outputs give is played as it is, and isn't seen by a probe or by what follows",
+        lacks: word!("what its outputs give is played as it is, and isn't seen by a probe or by what follows"),
         make: |_| Box::new(Converter { most: 0.9 * std::f32::consts::SQRT_2, mutes_high: true, ..Converter::default() }),
         ..PLAIN
     },
@@ -235,12 +236,12 @@ impl Amplifier {
         // By its sheet it works at these only, though many use it at others as well.
         const RATES: [f64; 7] = [8e3, 16e3, 32e3, 44.1e3, 48e3, 88.2e3, 96e3];
         if ![32, 48, 64].contains(&pair.clocks) {
-            self.warns = Some("gets other than 32, 48 or 64 clocks for each frame of its sound, so it stays silent");
+            self.warns = Some(word!("gets other than 32, 48 or 64 clocks for each frame of its sound, so it stays silent"));
             return;
         }
         let is_known = RATES.iter().any(|r| (rate / r - 1.0).abs() < 0.03);
         self.warns = (!is_known).then_some(
-            "gets sound at a rate that its data sheet doesn't promise (8, 16, 32, 44.1, 48, 88.2 and 96 kHz)",
+            word!("gets sound at a rate that its data sheet doesn't promise (8, 16, 32, 44.1, 48, 88.2 and 96 kHz)"),
         );
         let [left, right] = pair.both;
         let own = match self.side {

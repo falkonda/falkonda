@@ -77,7 +77,7 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
     if entries.is_empty() {
         println!("No switching converter that hangs on a cable was found here, so nothing goes back into one.");
     } else {
-        println!("Noise on the supply cable, 150 kHz to 30 MHz, against {}, {}", rule.name(), rule.used());
+        println!("Noise on the supply cable, 150 kHz to 30 MHz, against {}, {}", rule.name().english(), rule.used().english());
     }
     // The filter that is drawn, with its place.
     let mut chosen: Vec<(&Entry, Tried)> = Vec::new();
@@ -104,13 +104,13 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
         }
         let filters = entry.filters(rule, room);
         if filters.is_empty() {
-            wrapped(&bench.none_says(entry, rule, room), "  ");
+            wrapped(&bench.none_says(entry, rule, room).english(), "  ");
             continue;
         }
         println!("\n  Filters at the plug, the smallest first, with {} dB of room", ecad_bench::three(room));
         for (i, tried) in filters.iter().enumerate() {
             let mut says = bench.filter_says(entry, tried);
-            says.head = format!("{}. {}", i + 1, says.head);
+            says.head = format!("{}. {}", i + 1, says.head.english()).into();
             say(&says);
             for b in tried.filter.bought(entry.volts) {
                 println!("      {:<22} {}", b.value, if b.footprint.is_empty() { "footprint by its data sheet" } else { b.footprint });
@@ -124,7 +124,7 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
     let left_out = bench.conducted_left_out(&found);
     if !left_out.is_empty() {
         println!("\nNot in it");
-        left_out.iter().for_each(|l| wrapped(l, "  "));
+        left_out.iter().for_each(|l| wrapped(&l.english(), "  "));
     }
     if let Some(file) = table {
         let entry = entries.first().ok_or("there is nothing for a table")?;

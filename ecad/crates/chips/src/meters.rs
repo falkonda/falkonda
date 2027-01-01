@@ -4,6 +4,7 @@
 //! No data sheet of these was read for this file. The registers are those that the usual programs for
 //! them use, compared with the drivers of Linux 7.4 (`checked.txt` of `ecad-bench` says which), and errors are the usual size of their kind.
 
+use ecad_say::word;
 use crate::air::warmth;
 use crate::cards::{DIE, Die, Kind, Regs, World, card, whole};
 use crate::noise::Noise;
@@ -12,7 +13,7 @@ use crate::slave::{Slave, on};
 use crate::{Act, Bus, Change, Drive, Feel, Model, PLAIN, Swaps, Talks};
 use std::collections::VecDeque;
 
-const USUAL: &str = "its usual error, and its alarms are missing";
+const USUAL: &str = word!("its usual error, and its alarms are missing");
 
 pub const MODELS: &[Model] = &[
     Model {
@@ -42,7 +43,7 @@ pub const MODELS: &[Model] = &[
         numbers: &[(10, &[6, 7, 8, 9, 1, 2, 3, 4])],
         listens: &[1, 2, 3, 4, 5, 6, 7],
         least: 2.9,
-        lacks: "its usual error, and what is measured at its diodes is a temperature that is set",
+        lacks: word!("its usual error, and what is measured at its diodes is a temperature that is set"),
         make: |name| card(&LTC2990, name),
         ..PLAIN
     },
@@ -51,7 +52,7 @@ pub const MODELS: &[Model] = &[
         pins: &["SDA", "SCL", "ADR0", "ADR1", "ADR2", "V1", "V2", "V3", "V4", "V5", "V6", "V7", "V8"],
         listens: &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
         least: 2.9,
-        lacks: "its usual error, its pin for pulses is missing, and what is measured at its diodes is a temperature that is set",
+        lacks: word!("its usual error, its pin for pulses is missing, and what is measured at its diodes is a temperature that is set"),
         make: |name| card(&LTC2991, name),
         ..PLAIN
     },
@@ -61,7 +62,7 @@ pub const MODELS: &[Model] = &[
         numbers: &[(10, &[7, 6, 9, 8, 2, 3, 1, 4])],
         listens: &[1, 2, 3, 4, 5, 7],
         least: 2.7,
-        lacks: "its usual error, and its amplifier or comparator at OUT is missing",
+        lacks: word!("its usual error, and its amplifier or comparator at OUT is missing"),
         make: |name| card(&MAX9611, name),
         ..PLAIN
     },
@@ -69,7 +70,7 @@ pub const MODELS: &[Model] = &[
         names: &["MAX17048", "MAX17043", "MAX17049", "MAX17044", "MAX17058"],
         numbers: &[(8, &[7, 8]), (9, &[7, 8])],
         least: 2.5,
-        lacks: "it tells how full a usual lithium cell is by its voltage alone, and its alarm is missing",
+        lacks: word!("it tells how full a usual lithium cell is by its voltage alone, and its alarm is missing"),
         make: |name| card(&GAUGE, name),
         ..PLAIN
     },
@@ -77,7 +78,7 @@ pub const MODELS: &[Model] = &[
         names: &["MAX17047", "MAX17050"],
         numbers: &[(10, &[4, 3]), (11, &[4, 3])],
         least: 2.5,
-        lacks: "it tells how full a usual lithium cell is by its voltage alone, and measures no current",
+        lacks: word!("it tells how full a usual lithium cell is by its voltage alone, and measures no current"),
         make: |name| card(&BIG_GAUGE, name),
         ..PLAIN
     },
@@ -92,7 +93,7 @@ pub const MODELS: &[Model] = &[
         ],
         listens: &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
         least: 2.7,
-        lacks: "its usual error",
+        lacks: word!("its usual error"),
         make: |name| on(Slow::new(name)),
         ..PLAIN
     },
@@ -102,7 +103,7 @@ pub const MODELS: &[Model] = &[
         numbers: &[(16, &[15, 14, 12, 13, 1, 2, 3, 4, 5, 6, 7, 8, 11, 10])],
         listens: &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13],
         least: 2.7,
-        lacks: "its usual error, and its own reference can't be seen at its pin",
+        lacks: word!("its usual error, and its own reference can't be seen at its pin"),
         make: |name| on(Eight::new(name)),
         ..PLAIN
     },
@@ -112,7 +113,7 @@ pub const MODELS: &[Model] = &[
         numbers: &[(5, &[4, 5, 3])],
         listens: &[1, 2],
         least: 2.7,
-        lacks: "its usual error",
+        lacks: word!("its usual error"),
         make: |name| on(Eight::new(name)),
         ..PLAIN
     },
@@ -122,7 +123,7 @@ pub const MODELS: &[Model] = &[
         numbers: &[(8, &[7, 5, 6, 2, 3, 1])],
         listens: &[0, 1, 3, 4, 5],
         least: 2.7,
-        lacks: "its usual error",
+        lacks: word!("its usual error"),
         make: |_| told(&MCP3201),
         ..STREAMS
     },
@@ -131,7 +132,7 @@ pub const MODELS: &[Model] = &[
         pins: &["SCLK", "CS", "SDO", "VIN"],
         numbers: &[(6, &[4, 6, 5, 3])],
         listens: &[0, 1, 3],
-        lacks: "its usual error",
+        lacks: word!("its usual error"),
         make: |name| match () {
             () if name.contains("7887") || name.contains("7867") => told(&ADS7887),
             () if name.contains("7888") || name.contains("7868") => told(&ADS7888),
@@ -145,7 +146,7 @@ pub const MODELS: &[Model] = &[
         numbers: &[(8, &[5, 6, 7, 3, 2])],
         listens: &[0, 1, 3, 4],
         least: 3.0,
-        lacks: "its usual error, and it feels what is set and not the voltage of a thermocouple",
+        lacks: word!("its usual error, and it feels what is set and not the voltage of a thermocouple"),
         make: |_| told(&MAX31855),
         ..STREAMS
     },
@@ -155,7 +156,7 @@ pub const MODELS: &[Model] = &[
         numbers: &[(8, &[5, 6, 7, 3, 2])],
         listens: &[0, 1, 3, 4],
         least: 3.0,
-        lacks: "its usual error, and it feels what is set and not the voltage of a thermocouple",
+        lacks: word!("its usual error, and it feels what is set and not the voltage of a thermocouple"),
         make: |_| told(&MAX6675),
         ..STREAMS
     },
@@ -165,7 +166,7 @@ pub const MODELS: &[Model] = &[
         numbers: &[(16, &[16, 4, 5, 15]), (14, &[5, 10, 3, 12])],
         listens: &[0, 1, 3],
         least: 3.15,
-        lacks: "its usual error, and its test of itself is missing",
+        lacks: word!("its usual error, and its test of itself is missing"),
         make: |_| Box::new(Turns { bus: Bus::default(), own: Turning::default() }),
         ..STREAMS
     },
@@ -176,7 +177,7 @@ pub const MODELS: &[Model] = &[
         listens: &[0, 1, 3, 4, 5, 6],
         least: 2.7,
         needs: 5,
-        lacks: "its usual error, its alarm and its other ways to send",
+        lacks: word!("its usual error, its alarm and its other ways to send"),
         make: |name| Box::new(Precise::new(name)),
         ..STREAMS
     },
@@ -335,7 +336,7 @@ fn ina228_time(r: &Regs) -> f64 {
 }
 
 const LTC2990: Kind = Kind {
-    feels: || vec![warmth(25.0, -40.0, 125.0), Feel { name: "Temperature at its diode", ..warmth(25.0, -40.0, 125.0) }],
+    feels: || vec![warmth(25.0, -40.0, 125.0), Feel { name: word!("Temperature at its diode"), ..warmth(25.0, -40.0, 125.0) }],
     is_meter: true,
     dies: &[Die {
         at: |c| Some(0x4C | u8::from(c.is_high(3)) << 1 | u8::from(c.is_high(2))),
@@ -845,7 +846,7 @@ const ADS7888: Tale =
     Tale { feels: nothing, is_early: true, bits: |_, v| (part(v[3], v[4], 8) << 4, 16) };
 
 const MAX31855: Tale = Tale {
-    feels: || vec![warmth(25.0, -40.0, 125.0), Feel { name: "Temperature at its wires", ..warmth(100.0, -200.0, 1350.0) }],
+    feels: || vec![warmth(25.0, -40.0, 125.0), Feel { name: word!("Temperature at its wires"), ..warmth(100.0, -200.0, 1350.0) }],
     is_early: true,
     bits: |felt, _| {
         let hot = whole((felt[1] * 4.0).floor(), 14) as u32;
@@ -855,7 +856,7 @@ const MAX31855: Tale = Tale {
 };
 
 const MAX6675: Tale = Tale {
-    feels: || vec![Feel { name: "Temperature at its wires", ..warmth(100.0, 0.0, 1023.0) }],
+    feels: || vec![Feel { name: word!("Temperature at its wires"), ..warmth(100.0, 0.0, 1023.0) }],
     is_early: true,
     bits: |felt, _| (((felt[0] * 4.0).round().clamp(0.0, 4095.0) as u32) << 3, 16),
 };
@@ -1021,7 +1022,7 @@ impl Act for Turns {
     }
 
     fn feels(&self) -> Vec<Feel> {
-        let turns = Feel { name: "Turning", unit: "°/s", least: -300.0, most: 300.0, value: self.own.speed };
+        let turns = Feel { name: word!("Turning"), unit: "°/s", least: -300.0, most: 300.0, value: self.own.speed };
         vec![turns, warmth(self.own.warm, -40.0, 105.0)]
     }
 
