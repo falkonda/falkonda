@@ -72,8 +72,14 @@ fn counted(bins: &[usize], weight: impl Fn(usize) -> bool) -> Vec<f32> {
     soft.iter().map(|v| (v + 0.2) / (sum + 50.0)).collect()
 }
 
+/// A colour without how bright it is.
+fn tone(p: [f32; 3]) -> Spot {
+    let log = |v: f32| f64::from(v.max(0.0) + 0.03).ln();
+    (log(p[0]) - log(p[1]), log(p[2]) - log(p[1]))
+}
+
 /// What of a small picture is board: once without thin things at its rim, and once with them.
-fn board(small: &Pic) -> (Mask, Mask) {
+fn board(small: &Pic) -> (Mask, Option<[Spot; 2]>) {
     let (w, h) = (small.w, small.h);
     let bins: Vec<usize> = small.px.iter().map(|p| bin(*p)).collect();
     let rim = (w.min(h) / 110).max(2);
@@ -88,10 +94,7 @@ fn board(small: &Pic) -> (Mask, Mask) {
     let mut ground = counted(&bins, at_rim);
     let mut own = counted(&bins, inner);
     // Shadows leave the colour as it is, so colour is asked apart from the rest.
-    let colour: Vec<Spot> = small.px.iter().map(|p| {
-        let log = |v: f32| f64::from(v.max(0.0) + 0.03).ln();
-        (log(p[0]) - log(p[1]), log(p[2]) - log(p[1]))
-    }).collect();
+    let colour: Vec<Spot> = small.px.iter().map(|p| tone(*p)).collect();
     let usual = |f: &dyn Fn(usize) -> bool| {
         let own: Vec<Spot> = (0..w * h).step_by(3).filter(|i| f(*i)).map(|i| colour[i]).collect();
         let half = |mut v: Vec<f64>| {
@@ -127,7 +130,8 @@ fn board(small: &Pic) -> (Mask, Mask) {
             break;
         }
     }
-    (out, largest(&fine))
+    let is_colored = (lacquer.0 - table.0).hypot(lacquer.1 - table.1) > 0.35;
+    (if fine.count() > out.count() / 2 { largest(&fine) } else { out }, is_colored.then_some([table, lacquer]))
 }
 
 /// The largest spot without its holes.
@@ -200,8 +204,8 @@ fn lean(hull: &[Spot]) -> f64 {
 /// A line as a point and a way.
 type Line = (Spot, Spot);
 
-/// The line that most points lie on. All else is far away from it.
-fn line(p: &[Spot], near: f64) -> Option<Line> {
+/// The line that most points lie on. All else is far away from it, and hardly any of it on the outer side.
+fn line(p: &[Spot], near: f64, outward: Option<Spot>) -> Option<Line> {
     let n = p.len();
     if n < 8 {
         return None;
@@ -216,7 +220,12 @@ fn line(p: &[Spot], near: f64) -> Option<Line> {
         // Always the same choice, far apart mostly.
         let (a, b) = ((i * 7919 + 13) % n, (i * 104_729 + n / 2) % n);
         if let Some(l) = through(p[a], p[b]) {
-            let count = p.iter().filter(|q| off(&l, q) < near).count();
+            let mut count = p.iter().filter(|q| off(&l, q) < near).count();
+            // Little of the board can be outside of its edge, but much inside: gaps between pads at the rim, for one.
+            if let Some(o) = outward {
+                let beyond = p.iter().filter(|q| (q.0 - l.0.0) * o.0 + (q.1 - l.0.1) * o.1 > near && off(&l, q) >= near).count();
+                count = count.saturating_sub(beyond * 2);
+            }
             if count > best.0 {
                 best = (count, Some(l));
             }
@@ -250,6 +259,12 @@ fn meet(a: &Line, b: &Line) -> Option<Spot> {
     Some((a.0.0 + a.1.0 * t, a.0.1 + a.1.1 * t))
 }
 
+/// Where outside is for the top, right, bottom and left.
+fn outward(side: usize, lean: f64) -> Spot {
+    let (sin, cos) = lean.sin_cos();
+    [(sin, -cos), (cos, sin), (-sin, cos), (-cos, -sin)][side]
+}
+
 /// The rim of a mask as points, one for each row and column from outside.
 fn rim(m: &Mask, lean: f64) -> [Vec<Spot>; 4] {
     // Sides in the order top, right, bottom, left.
@@ -281,7 +296,7 @@ fn rim(m: &Mask, lean: f64) -> [Vec<Spot>; 4] {
 }
 
 /// Moves the points of a side onto the sharpest change of the picture near them.
-fn sharpened(p: &[Spot], l: &Line, outward: Spot, pic: &Pic, reach: f64) -> Vec<Spot> {
+fn sharpened(p: &[Spot], l: &Line, outward: Spot, pic: &Pic, tones: Option<[Spot; 2]>, reach: f64) -> Vec<Spot> {
     let near: Vec<&Spot> = p.iter().filter(|q| ((q.0 - l.0.0) * l.1.1 - (q.1 - l.0.1) * l.1.0).abs() < reach).collect();
     near.par_iter()
         .filter_map(|q| {
@@ -292,6 +307,12 @@ fn sharpened(p: &[Spot], l: &Line, outward: Spot, pic: &Pic, reach: f64) -> Vec<
                     let t = f64::from(k) * 1.5;
                     let c = pic.at(q.0 + outward.0 * d + l.1.0 * t, q.1 + outward.1 * d + l.1.1 * t)?;
                     (0..3).for_each(|i| sum[i] += c[i]);
+                }
+                // Where the colour tells the board from the table, shadows don't matter.
+                if let Some([a, b]) = tones {
+                    let (c, apart) = (tone(sum.map(|v| v / 5.0)), (b.0 - a.0, b.1 - a.1));
+                    let t = ((c.0 - a.0) * apart.0 + (c.1 - a.1) * apart.1) / (apart.0 * apart.0 + apart.1 * apart.1);
+                    sum = [t.clamp(-0.3, 1.3) as f32, 0.0, 0.0];
                 }
                 Some(sum)
             };
@@ -313,7 +334,7 @@ fn sharpened(p: &[Spot], l: &Line, outward: Spot, pic: &Pic, reach: f64) -> Vec<
 pub fn find(pic: &Pic) -> Option<Found> {
     let by = (pic.w.max(pic.h) / 700).max(1);
     let small = pic.smaller(by);
-    let (own, shape) = board(&small);
+    let (own, tones) = board(&small);
     let count = own.count();
     if count < small.w * small.h / 40 {
         return None;
@@ -329,19 +350,18 @@ pub fn find(pic: &Pic) -> Option<Found> {
     let lean = lean(&hull(edge));
     let sides = rim(&own, lean);
     let long = small.w.max(small.h) as f64;
-    let lines: Vec<Line> = sides.iter().map(|s| line(s, long / 350.0)).collect::<Option<_>>()?;
+    let lines: Vec<Line> = sides.iter().enumerate().map(|(i, s)| line(s, long / 350.0, Some(outward(i, lean)))).collect::<Option<_>>()?;
     let large: Vec<Line> = lines
         .iter()
         .zip(&sides)
         .enumerate()
         .map(|(i, (l, s))| {
             let up = |p: Spot| (p.0 * by as f64, p.1 * by as f64);
-            let (sin, cos) = lean.sin_cos();
-            let out = [(sin, -cos), (cos, sin), (-sin, cos), (-cos, -sin)][i];
+            let out = outward(i, lean);
             let l = (up(l.0), l.1);
             let points: Vec<Spot> = s.iter().map(|p| up(*p)).collect();
             let reach = by as f64 * 4.0 + 3.0;
-            line(&sharpened(&points, &l, out, pic, reach), 1.5 + long * by as f64 / 3000.0).unwrap_or(l)
+            line(&sharpened(&points, &l, out, pic, tones, reach), 1.5 + long * by as f64 / 3000.0, None).unwrap_or(l)
         })
         .collect();
     let corners = [meet(&large[3], &large[0])?, meet(&large[0], &large[1])?, meet(&large[1], &large[2])?, meet(&large[2], &large[3])?];
@@ -349,7 +369,7 @@ pub fn find(pic: &Pic) -> Option<Found> {
     let share = (count * by * by) as f64 / area.max(1.0);
     let far = (pic.w + pic.h) as f64 * 0.2;
     let inside = corners.iter().all(|c| c.0 > -far && c.1 > -far && c.0 < pic.w as f64 + far && c.1 < pic.h as f64 + far);
-    (area > 0.0 && inside).then(|| Found { corners, sure: if share > 1.05 { (2.05 - share).max(0.0) } else { share }, shape, by })
+    (area > 0.0 && inside).then(|| Found { corners, sure: if share > 1.05 { (2.05 - share).max(0.0) } else { share }, shape: own, by })
 }
 
 #[cfg(test)]
