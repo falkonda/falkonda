@@ -566,6 +566,7 @@ impl Graph<'_> {
             // A global net can have other names, which nets elsewhere are known by.
             let g = &self.groups[id];
             if g.is_global() && g.several_drivers {
+                let mut seen = HashSet::new();
                 for i in 0..g.drivers.len() {
                     let g = &self.groups[id];
                     let d = &g.drivers[i];
@@ -573,6 +574,9 @@ impl Graph<'_> {
                         continue;
                     }
                     let everywhere = d.strength >= Strength::GlobalPower;
+                    if !seen.insert((d.name.clone(), everywhere)) {
+                        continue;
+                    }
                     let others = global.get(&d.name).cloned().unwrap_or_default();
                     for other in others {
                         let same_sheet = self.groups[other].sheet == self.groups[id].sheet;

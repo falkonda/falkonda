@@ -520,6 +520,12 @@ fn clean(drawings: &mut Vec<Drawing>, others: &[Piece], part: bool) -> EdgeRepai
     let mut tools: Vec<Drawing> = Vec::new();
     let mut at_slots = None;
     let mut closed = false;
+    let mut of_drawing: HashMap<usize, Vec<(Piece, bool)>> = HashMap::new();
+    for (p, kept) in single.iter().zip(&kept) {
+        if let Some(i) = p.drawing {
+            of_drawing.entry(i).or_default().push((*p, *kept));
+        }
+    }
     for (i, d) in drawings.iter().enumerate() {
         let line = matches!(d.geometry, Geometry::Line(..) | Geometry::Arc(_));
         let round = matches!(&d.geometry, Geometry::Arc(a) if a.start == a.end);
@@ -528,12 +534,7 @@ fn clean(drawings: &mut Vec<Drawing>, others: &[Piece], part: bool) -> EdgeRepai
             new.push(d.clone());
             continue;
         }
-        let mut own: Vec<(Piece, bool)> = single
-            .iter()
-            .zip(&kept)
-            .filter(|(p, _)| p.drawing == Some(i))
-            .map(|(p, k)| (*p, *k))
-            .collect();
+        let mut own = of_drawing.remove(&i).unwrap_or_default();
         let cuts = own.iter().any(|(_, kept)| *kept);
         if !cuts && d.width >= TOOL && !own.is_empty() {
             at_slots.get_or_insert(new.len());

@@ -6,7 +6,7 @@ use crate::report::Report;
 use crate::{Involved, Kind};
 use ecad_geom::Pt;
 use ecad_schematic::*;
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 pub fn check(r: &mut Report) {
     several_names(r);
@@ -137,14 +137,18 @@ fn buses(r: &mut Report) {
 fn bus_with_net(r: &mut Report, isle: &Isle, bus_names: &[(&Driver, &Bus)]) {
     let facts = r.facts;
     let (mut net, mut bus) = (None, None);
+    let named: HashSet<_> = bus_names.iter().map(|(d, _)| d.item).collect();
     for f in facts.facts_of(isle) {
         let is_bus = match f.what {
             What::Line(l) => l.is_bus,
-            What::Label(_) | What::SheetPin(_) => bus_names.iter().any(|(d, _)| d.item == f.item),
+            What::Label(_) | What::SheetPin(_) => named.contains(&f.item),
             _ => continue,
         };
         let slot = if is_bus { &mut bus } else { &mut net };
         slot.get_or_insert(f);
+        if net.is_some() && bus.is_some() {
+            break;
+        }
     }
     if let (Some(net), Some(bus)) = (net, bus) {
         let items = vec![r.item(isle.sheet, net), r.item(isle.sheet, bus)];
