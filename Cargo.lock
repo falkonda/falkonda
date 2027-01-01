@@ -1619,12 +1619,14 @@ dependencies = [
  "ecad-poly",
  "ecad-project",
  "ecad-repeat",
+ "ecad-roles",
  "ecad-rules",
  "ecad-save",
  "ecad-scene",
  "ecad-schematic",
  "ecad-sexpr",
  "ecad-shape",
+ "ecad-sim",
  "ecad-update",
  "rayon",
 ]
@@ -1837,6 +1839,7 @@ name = "ecad-compute"
 version = "0.2.0"
 dependencies = [
  "rayon",
+ "rustix 1.1.7",
 ]
 
 [[package]]
@@ -2206,8 +2209,10 @@ dependencies = [
  "ecad-easyeda",
  "ecad-erc",
  "ecad-fill",
+ "ecad-geom",
  "ecad-gerber",
  "ecad-import",
+ "ecad-ltspice",
  "ecad-pads",
  "ecad-pcad",
  "ecad-save",
@@ -2406,6 +2411,14 @@ dependencies = [
  "ecad-save",
  "serde_json",
  "uuid",
+]
+
+[[package]]
+name = "ecad-ltspice"
+version = "0.2.0"
+dependencies = [
+ "ecad-geom",
+ "ecad-import",
 ]
 
 [[package]]
@@ -5304,7 +5317,6 @@ dependencies = [
  "occt-inttools",
  "occt-libm",
  "occt-math",
- "occt-parallel",
  "occt-prim",
  "occt-projapprox",
  "occt-sewing",

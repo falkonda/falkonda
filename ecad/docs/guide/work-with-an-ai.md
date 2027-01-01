@@ -68,4 +68,4 @@ What the AI changes shines for some seconds, and the list says in plain words wh
 - *The AI does not know Falkonda:* start the AI program again, then look whether it says *Connected* in the list.
 - *You see no question:* another panel may be in its place. Press the star.
 
-An AI can work without a window, too: see [Commands and scripts](commands.md#with-a-language-model).
+An AI can work without a window, too: see [Commands and scripts](commands.md#5-let-a-language-model-help).

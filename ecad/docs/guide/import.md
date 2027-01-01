@@ -1,21 +1,23 @@
-# Other programs
+# Designs from other programs
+
+You have boards already, made in another program. Bring them over: parts, tracks, rules and libraries come along, and your old files are never changed.
+
+![The first page of Falkonda, where files and folders can be dropped](../pictures/start-screen.webp)
 
 ## KiCad
 
 Falkonda works on KiCad's own files. Open a `.kicad_pro`, `.kicad_sch` or `.kicad_pcb`, and go on in either program.
 What Falkonda does not understand, it keeps and writes back. For files of KiCad 5 and older: `ecad convert FILE`.
 
-## Altium, Eagle, EasyEDA, Allegro, OrCAD, PADS, DipTrace, CADSTAR, P-CAD
+## Altium, Eagle, EasyEDA, Allegro, OrCAD, PADS, DipTrace, CADSTAR, P-CAD, LTspice
 
-Drop a file or a whole folder on the start screen, or press **Bring over a folder**. With a command:
+1. Drop a file or a whole folder on the start screen, or press **Bring over a folder**.
+2. Every design in it becomes a project, and its libraries become your own.
+3. Press `F7` in each of them, and compare the result with the original before you order.
 
-```sh
-ecad import design.zip my-folder
-```
+**Try it with your whole folder,** not only with one design. Then the parts that you made over the years are in the search of `A`.
 
-Every design in it becomes a project, and its libraries become your own. Your old files are not changed.
-
-Compare the result with the original before you order.
+As a command: `ecad import design.zip my-folder`.
 
 ### PADS
 
@@ -34,8 +36,6 @@ says what could not be read.
 
 ### DipTrace
 
-This comes with the next version, 0.7.0 cannot read these files yet.
-
 Boards (`.dip`), schematics (`.dch`), libraries of parts (`.eli`) and of footprints (`.lib`), as DipTrace saves them. Its export as
 XML is not read, so take the file itself.
 
@@ -46,8 +46,6 @@ footprints along. Add a library by dropping it on the window, or with `ecad part
 
 ### CADSTAR
 
-This comes with the next version, 0.7.0 cannot read these files yet.
-
 Falkonda reads the archives of CADSTAR, not the files it saves by itself. In CADSTAR: *File > Export*, with
 *CADSTAR PCB Archive* (`.cpa`) or *CADSTAR Schematic Archive* (`.csa`) as the format.
 
@@ -57,44 +55,70 @@ window, or add it with `ecad parts add parts.lib`.
 
 ### P-CAD
 
-This comes with the version after 0.7.0.
+*Comes after 0.8.0.*
 
-Falkonda reads the text files of P-CAD, not those it usually saves. In P-CAD: *File > Save As*, with *ASCII Files* as the type,
-for boards (`.pcb`) and schematics (`.sch`). Libraries (`.lia`) come from its Library Manager in the same way.
+Falkonda reads the text files of P-CAD, not those that it usually saves. In P-CAD: *File > Save As*, with *ASCII Files* as the type, for boards (`.pcb`) and
+schematics (`.sch`). Libraries (`.lia`) come from its Library Manager in the same way.
 
-Keep the board and the schematic in one folder: open one of them, and Falkonda finds the other. Add a library by dropping it on
-the window, or with `ecad parts add parts.lia`.
+Keep the board and the schematic in one folder: open one of them, and Falkonda finds the other. Add a library by dropping it on the window, or with
+`ecad parts add parts.lia`.
 
 Supply pins that a schematic of P-CAD does not show stand below the drawing, each with the name of its net.
 
-## Gerber files and ODB++
+### LTspice
 
-This comes with the version after 0.7.0.
+*Comes after 0.8.0.*
 
-Only the files for the factory are left? Drop them on the start screen: a zip, a folder, or one of the files, which brings the others
-beside it along. Gerber files with their drill files work, and ODB++, no matter which program made them. You see the board, measure
-it and turn it in 3D like any other. If the board is still there, compare it with them instead: [Compare two versions](compare.md).
+Open a schematic (`.asc`), and press **Simulate**: sources, commands and models come along. With a command:
 
-It becomes a project that you can change. What comes back depends on what the files say:
+```sh
+ecad import filter.asc my-folder
+ecad simulate my-folder/filter.kicad_sch
+```
+
+- Leave files with models (`.lib`, `.sub`) and your own symbols (`.asy`) beside the schematic. They come along, and so do pages below it.
+- With LTspice on the same computer, its own symbols and models are found by themselves. If it lies in another place, name its folder
+  `lib` in `LTSPICE_LIB`.
+- Without it, its usual symbols are drawn as they are there, and chips and transistors get usual models. `import-notes.txt` says which.
+- Add a symbol to your library by dropping its `.asy` on the window, or with `ecad parts add chip.asy`.
+
+LTspice knows no footprints. Choose one for each part before you make a board of it.
+
+Not taken over: `.step` (the first value counts, others are set with `--step`), formulas with `Laplace`, and sound files.
+
+## Only the factory files are left: Gerber and ODB++
+
+*Comes after 0.8.0.*
+
+The board was made years ago, its design is lost, and only the zip for the factory is there. That is enough for a board that you can open, measure and turn in 3D.
+
+1. Drop the zip or the folder on the start screen. One of the files is enough too, the others beside it come along.
+2. Look at the list of what came in: which file is which layer.
+3. Change it like any other board.
+
+It doesn't matter which program made the files. What comes back depends on what they say:
 
 | | |
 | --- | --- |
-| Always | Outline, holes, tracks, vias, copper areas, solder mask, printing |
-| Only if the files name them | Names of the nets, parts and pins, and values. Newer programs write them, such as KiCad 5 and later, and ODB++ has them |
-| Found out, not told | Which copper is one net, and which pads are one part |
-| Never | The schematic, and the rules for distances and widths |
+| Always | outline, holes, tracks, vias, copper areas, solder mask, print |
+| Only if the files name them | the names of nets, parts and pins, and values. Newer programs write them, such as KiCad 5 and later, and ODB++ has them |
+| Found out, not told | which copper is one net, and which pads are one part |
+| Never | the schematic, and the rules for distances and widths |
 
-Look at these before you order a board from it:
+**Before you order a board from it:**
 
-- Which file is which layer is known by what the file says of itself, or else by its name. The notes list it. If the order of the
-  inner layers is a guess, they say so.
-- Copper areas stay as they are. Filling them again changes them, as nobody knows with which distances they were made.
+- Look at the order of the inner layers. If it is a guess, the notes say so.
+- Leave the copper areas as they are. Filling them again changes them, as nobody knows with which distances they were made.
 - Files that are cut off or damaged are read as far as they go, and the notes name each.
 
+You still have the design, and only want to know if it is the same board? [Compare the two](compare.md#compare-it-with-what-the-factory-got).
+
 ```sh
-ecad info sent.zip                 # which file is which layer
-ecad import sent.zip my-folder     # make a project of it
-ecad diff board.kicad_pcb sent.zip # is this the same board?
+# which file is which layer
+ecad info sent.zip
+
+# make a project of it
+ecad import sent.zip my-folder
 ```
 
 ## Keys you know

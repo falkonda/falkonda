@@ -59,6 +59,7 @@ fn ticked_nets_meet_in_a_new_part() {
 #[test]
 fn two_wires_become_a_pair_by_their_names() {
     let (mut p, dir) = Person::with_schematic("name-pair");
+    p.sees_the_page();
     p.names_a_wire("CAN_H", 45.72, 76.2);
     p.names_a_wire("CAN_L", 45.72, 88.9);
     let labels = |p: &Person| -> Vec<String> {

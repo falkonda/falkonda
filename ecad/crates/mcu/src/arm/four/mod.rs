@@ -14,7 +14,7 @@ use super::stm32::bus::Bus;
 use super::stm32::serial::Serial;
 use super::stm32::timer::{self, Form, Timer};
 use super::stm32::wire::Wire;
-use crate::meter::Need;
+use crate::meter::{Need, Phase};
 use crate::{Pin, Reference, Source, Stop};
 use burner::Burner;
 use calendar::Calendar;
@@ -475,12 +475,13 @@ impl Parts {
         let takes = &TAKES[self.chip.kind as usize];
         if is_deep {
             let is_resting = self.power & 1 != 0;
-            return Need::flat(1e-6 * if self.is_off { takes.off } else if is_resting { takes.rests } else { takes.stops });
+            let phase = if self.is_off { Phase::Sleeps } else { Phase::Naps };
+            return Need::flat(1e-6 * if self.is_off { takes.off } else if is_resting { takes.rests } else { takes.stops }, phase);
         }
         let mega = self.hz / 1e6;
         let parts = takes.parts * self.clocks.clocked() * mega;
         let works = takes.works * if self.chip.kind == Kind::F401 && self.chip.flash > 0x4_0000 { 1.14 } else { 1.0 };
-        Need { works: 1e-3 * (takes.base + works * mega + parts), waits: 1e-3 * (takes.base / 2.0 + takes.waits * mega + parts) }
+        Need::awake(1e-3 * (takes.base + works * mega + parts), 1e-3 * (takes.base / 2.0 + takes.waits * mega + parts))
     }
 
     // Registers.

@@ -132,7 +132,7 @@ fn circuit(board: &Board) -> Option<Circuit> {
     }
     let mut nets = HashMap::new();
     // Its feedback can be the output itself, and it may be switched on by its input.
-    let order = [Net::Ground, Net::In, Net::Out, Net::Switch, Net::Boost, Net::Own, Net::Rate, Net::Slow, Net::Feedback, Net::Enable];
+    let order: [Net; 12] = [Net::Ground, Net::In, Net::Out, Net::Switch, Net::Switch2, Net::Boost, Net::Own, Net::Rate, Net::Slow, Net::Compare, Net::Feedback, Net::Enable];
     for net in order {
         for pin in chip.pins.iter().filter(|p| p.net == net) {
             for pad in body.pads.iter().filter(|p| pin.numbers.contains(&p.number.as_str()) && p.net != NetId::NONE) {
@@ -160,6 +160,15 @@ fn circuit(board: &Board) -> Option<Circuit> {
         let out = board.footprints.iter().find_map(far)?;
         nets.insert(out, Net::Out);
     }
+    // Between the two parts that set the loop.
+    let inner = |f: &Footprint| {
+        let [a, b] = ends(f)?;
+        let is = |n: NetId, m: NetId| nets.get(&n) == Some(&Net::Compare) && !nets.contains_key(&m);
+        if is(a, b) { Some(b) } else { is(b, a).then_some(a) }
+    };
+    if let Some(inner) = board.footprints.iter().find_map(inner) {
+        nets.insert(inner, Net::Middle);
+    }
     let hot = if chip.way == Way::Up { Net::Out } else { Net::In };
     let mut parts = Vec::new();
     let mut fast: Option<(i64, usize)> = None;
@@ -180,7 +189,7 @@ fn circuit(board: &Board) -> Option<Circuit> {
                 () if is(Net::In, Net::Ground) => Role::Input,
                 () if is(Net::Out, Net::Ground) => Role::Output,
                 () if is(Net::Switch, Net::Ground) => Role::Diode,
-                () if is(Net::Switch, Net::Out) || is(Net::Switch, Net::In) => Role::Coil,
+                () if is(Net::Switch, Net::Out) || is(Net::Switch, Net::In) || is(Net::Switch, Net::Switch2) => Role::Coil,
                 () if is(Net::Switch, Net::Boost) => Role::Boost,
                 () if is(Net::Own, Net::Ground) => Role::Own,
                 () if is(Net::Feedback, Net::Ground) => Role::Lower,
@@ -214,13 +223,15 @@ impl Circuit {
         match (role, net) {
             (Role::Fast, _) => 12.0,
             (Role::Diode, _) => HOT,
-            (Role::Coil, Net::Switch) => 5.0,
+            (Role::Coil, Net::Switch | Net::Switch2) => 5.0,
             (Role::Coil, _) => 0.7,
             (Role::Boost | Role::Own, _) => 5.0,
             (Role::Input, n) | (Role::Output, n) if n == hot => 3.0,
+            // Up and down in one switches its output, too.
+            (Role::Output, Net::Out) if self.way == Way::Both => HOT,
             (Role::Input | Role::Output, _) => 2.5,
             (Role::Lower | Role::Upper, Net::Feedback) => 4.0,
-            (Role::Other, Net::Rate | Net::Slow | Net::Enable) => 3.0,
+            (Role::Other, Net::Rate | Net::Slow | Net::Enable | Net::Compare | Net::Middle) => 3.0,
             _ => 0.7,
         }
     }
@@ -256,11 +267,11 @@ impl Circuit {
         // Everything close together.
         let mut sum = 0.12 * at.0.hypot(at.1) + self.wires(i, spot, places).map(|w| w.1 * w.2).sum::<f64>();
         // What the chip measures keeps away from what jumps.
-        for (_, pad) in self.parts[i].turns[turn].1.iter().filter(|p| p.0 == Net::Feedback) {
+        for (_, pad) in self.parts[i].turns[turn].1.iter().filter(|p| matches!(p.0, Net::Feedback | Net::Compare)) {
             let pad = moved(pad, at);
             for (k, other) in self.parts.iter().enumerate().filter(|(_, o)| matches!(o.role, Role::Coil | Role::Boost | Role::Diode)) {
                 let Some((there, t)) = places[k] else { continue };
-                for (_, r) in other.turns[t].1.iter().filter(|(n, _)| matches!(n, Net::Switch | Net::Boost)) {
+                for (_, r) in other.turns[t].1.iter().filter(|(n, _)| matches!(n, Net::Switch | Net::Switch2 | Net::Boost)) {
                     sum += 1.5 * (2.0 - apart(&pad, &moved(r, there))).max(0.0);
                 }
             }
@@ -394,7 +405,7 @@ impl Circuit {
         };
         let one = |net: Net| self.nets.iter().filter(move |n| *n.1 == net).map(|n| *n.0);
         let mut out: Vec<(NetId, PolySet)> = one(Net::Ground).map(|g| (g, hull(&|_| true, MM / 2))).collect();
-        for net in [Net::Out, Net::In, Net::Switch] {
+        for net in [Net::Out, Net::In, Net::Switch, Net::Switch2] {
             out.extend(one(net).map(|n| (n, hull(&|k| k == n, MM / 5))));
         }
         out
@@ -434,7 +445,7 @@ pub fn lay(board: &Board) -> Result<Option<Board>, EditError> {
     let one = |(cost, places): &(f64, Vec<Spot>)| -> Result<(f64, Board), EditError> {
         let board = draw(board, &circuit, places, &compute)?;
         // What the areas do not join runs in tracks, and on the back it cuts the ground.
-        let price = |t: &ecad_board::Track| match (t.layer == Layer::F_CU, matches!(net(t.net), Some(Net::In | Net::Out | Net::Switch))) {
+        let price = |t: &ecad_board::Track| match (t.layer == Layer::F_CU, matches!(net(t.net), Some(Net::In | Net::Out | Net::Switch | Net::Switch2))) {
             (true, false) => 0.3,
             (true, true) => 1.0,
             (false, false) => 1.5,

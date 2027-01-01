@@ -12,6 +12,8 @@ pub enum Way {
     DownWithDiode,
     /// Switches up with a coil. Both switches are in the chip.
     Up,
+    /// Switches up or down with one coil, as its input is below or above its output. Four switches are in the chip.
+    Both,
 }
 
 /// What a pin of a chip is connected to.
@@ -22,6 +24,8 @@ pub enum Net {
     Ground,
     /// Between the switches and the coil.
     Switch,
+    /// The other end of the coil, at the switches of the output, of one that switches up and down.
+    Switch2,
     /// Lifts the drive of the upper switch above the input.
     Boost,
     Feedback,
@@ -32,6 +36,10 @@ pub enum Net {
     Rate,
     /// A capacitor sets how slowly it starts.
     Slow,
+    /// The end of its amplifier, whose parts make the control loop calm.
+    Compare,
+    /// Between the two parts there. It is at no pin.
+    Middle,
     /// Stays open.
     Open,
 }
@@ -66,6 +74,28 @@ pub enum Limit {
     Valley(f64),
 }
 
+/// What a sheet says of the control loop.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Loop {
+    /// The parts of its amplifier are beside the chip: amperes for each volt and the most that it amplifies, the amperes in the coil for
+    /// each volt at its end, and the current in the coil at which the chip usually stops. The ramp that it adds follows
+    /// from the last: see `control.rs`.
+    Open { siemens: f64, most: f64, gain: f64, stops: f64 },
+    /// It is in the chip. Its sheet says only at which frequency it crosses: this divided by the output in volts and farads.
+    Crossing(f64),
+    /// It is in the chip, and its sheet says nothing.
+    Silent,
+}
+
+/// What a plot of the maker shows when the load jumps, as nearly the same circuit.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Jumps {
+    pub amps: f64,
+    /// By which the output falls, and the output itself.
+    pub volts: f64,
+    pub output: f64,
+}
+
 /// What a chip with switches says of them.
 pub struct Switches {
     pub hertz: f64,
@@ -87,6 +117,12 @@ pub struct Switches {
     pub boost: f64,
     /// For one that steps up: what part of its output its input may reach at most.
     pub near: f64,
+    /// Ohms of a third switch that stays on all the time. Zero if there is none.
+    pub through: f64,
+    pub control: Loop,
+    pub jumps: Option<Jumps>,
+    /// Why the ripple of the maker's plot is more than a third off from what is worked out here. Empty if it is not.
+    pub plot: &'static str,
 }
 
 pub struct Chip {
@@ -115,6 +151,9 @@ pub struct Chip {
     pub rows: &'static [Row],
     /// Between the input and the enable pin. Zero if that goes straight to it.
     pub enable: f64,
+    /// The resistor that sets how often it switches, in ohms, and the milliseconds in which it starts with 10 nF. Zero if there is none.
+    pub rate: f64,
+    pub slow: f64,
     pub pins: &'static [Pin],
     /// 1 to 3, by what it is: small and simple, or for much voltage or current. Nobody's price.
     pub price: u8,
@@ -126,6 +165,10 @@ const fn row(volts: f64, micro: f64, out: (usize, f64), kilo: f64, pico: f64) ->
 
 const fn pin(net: Net, numbers: &'static [&'static str], x: i32, y: i32) -> Pin {
     Pin { net, numbers, at: (x, y) }
+}
+
+const fn jumps(amps: f64, volts: f64, output: f64) -> Option<Jumps> {
+    Some(Jumps { amps, volts, output })
 }
 
 const AP2112_ROWS: &[Row] = &[row(6.0, 0.0, (1, 1.0), 0.0, 0.0)];
@@ -156,6 +199,8 @@ const fn ap2112(name: &'static str, symbol: &'static str, volts: f64, dropout: &
         at_input: (1, 1e-6),
         rows: AP2112_ROWS,
         enable: 0.0,
+        rate: 0.0,
+        slow: 0.0,
         pins: AP2112_PINS,
         price: 1,
     }
@@ -203,11 +248,17 @@ const fn ap6320(name: &'static str, symbol: &'static str, volts: Option<f64>, he
             from_curves: false,
             boost: 100e-9,
             near: 0.0,
+            through: 0.0,
+            control: Loop::Silent,
+            jumps: None,
+            plot: "",
         }),
         dropout: &[],
         at_input: (1, 10e-6),
         rows,
         enable: 0.0,
+        rate: 0.0,
+        slow: 0.0,
         pins: AP6320_PINS,
         price: 2,
     }
@@ -242,6 +293,8 @@ pub const CHIPS: &[Chip] = &[
         at_input: (1, 2.2e-6),
         rows: &[row(15.0, 0.0, (1, 2.2), 10.0, 0.0)],
         enable: 0.0,
+        rate: 0.0,
+        slow: 0.0,
         pins: &[
             pin(Net::Feedback, &["8"], -10, -2),
             pin(Net::In, &["2", "3", "4"], 0, -8),
@@ -297,11 +350,17 @@ pub const CHIPS: &[Chip] = &[
             from_curves: true,
             boost: 0.0,
             near: 0.0,
+            through: 0.0,
+            control: Loop::Silent,
+            jumps: jumps(2.9, 0.1, 1.8),
+            plot: "",
         }),
         dropout: &[],
         at_input: (1, 10e-6),
         rows: &[row(5.0, 1.0, (1, 22.0), 100.0, 10.0)],
         enable: 0.0,
+        rate: 0.0,
+        slow: 0.0,
         pins: &[
             pin(Net::Enable, &["4"], -8, -2),
             pin(Net::Switch, &["2"], -8, 0),
@@ -339,11 +398,17 @@ pub const CHIPS: &[Chip] = &[
             from_curves: true,
             boost: 100e-9,
             near: 0.0,
+            through: 0.0,
+            control: Loop::Silent,
+            jumps: jumps(3.0, 0.07, 3.3),
+            plot: "",
         }),
         dropout: &[],
         at_input: (2, 10e-6),
         rows: &[row(1.0, 0.68, (2, 22.0), 10.0, 15.0), row(1.5, 1.0, (2, 22.0), 10.0, 15.0), row(3.3, 1.5, (2, 22.0), 10.0, 15.0), row(7.0, 2.2, (2, 22.0), 10.0, 15.0)],
         enable: 0.0,
+        rate: 0.0,
+        slow: 0.0,
         pins: &[
             pin(Net::Enable, &["5"], -8, -2),
             pin(Net::Boost, &["4"], -8, 0),
@@ -380,11 +445,17 @@ pub const CHIPS: &[Chip] = &[
             from_curves: true,
             boost: 470e-9,
             near: 0.0,
+            through: 0.0,
+            control: Loop::Silent,
+            jumps: jumps(0.55, 0.27, 5.0),
+            plot: "",
         }),
         dropout: &[],
         at_input: (1, 10e-6),
         rows: &[row(3.3, 10.0, (1, 10.0), 10.0, 330.0), row(5.0, 22.0, (1, 22.0), 10.0, 330.0), row(12.0, 47.0, (1, 47.0), 10.0, 330.0)],
         enable: 10e3,
+        rate: 0.0,
+        slow: 0.0,
         pins: &[
             pin(Net::Enable, &["4"], -8, -2),
             pin(Net::Boost, &["1"], -8, 0),
@@ -421,11 +492,17 @@ pub const CHIPS: &[Chip] = &[
             from_curves: true,
             boost: 470e-9,
             near: 0.0,
+            through: 0.0,
+            control: Loop::Crossing(8.32),
+            jumps: jumps(2.7, 0.285, 5.0),
+            plot: "",
         }),
         dropout: &[],
         at_input: (2, 10e-6),
         rows: &[row(3.3, 6.8, (3, 47.0), 14.3, 75.0), row(5.0, 10.0, (2, 47.0), 14.3, 56.0), row(12.0, 15.0, (2, 47.0), 14.3, 0.0)],
         enable: 402e3,
+        rate: 0.0,
+        slow: 0.0,
         pins: &[
             pin(Net::Switch, &["1"], -14, -2),
             pin(Net::Feedback, &["4"], -14, 0),
@@ -465,11 +542,18 @@ pub const CHIPS: &[Chip] = &[
             from_curves: true,
             boost: 100e-9,
             near: 0.0,
+            through: 0.0,
+            control: Loop::Silent,
+            jumps: jumps(1.8, 0.2, 5.0),
+            plot: "The maker's plot shows 11.6 mV where this gives 4.7: its wave has a step at each turn of the switch, as 5 nH of tracks between its \
+                   capacitors and its probe make. With a short way to the ground that part goes.",
         }),
         dropout: &[],
         at_input: (2, 4.7e-6),
         rows: &[row(3.3, 8.2, (2, 47.0), 10.2, 0.0), row(5.0, 10.0, (2, 47.0), 10.2, 0.0), row(12.0, 22.0, (2, 47.0), 10.2, 0.0)],
         enable: 0.0,
+        rate: 48.7e3,
+        slow: 2.5,
         pins: &[
             pin(Net::Enable, &["3"], -12, -4),
             pin(Net::Rate, &["4"], -12, -2),
@@ -508,11 +592,17 @@ pub const CHIPS: &[Chip] = &[
             from_curves: true,
             boost: 0.0,
             near: 0.94,
+            through: 0.0,
+            control: Loop::Silent,
+            jumps: jumps(0.06, 0.08, 3.3),
+            plot: "",
         }),
         dropout: &[],
         at_input: (1, 10e-6),
         rows: &[row(5.5, 4.7, (1, 10.0), 100.0, 0.0)],
         enable: 0.0,
+        rate: 0.0,
+        slow: 0.0,
         pins: &[
             pin(Net::Enable, &["3"], -10, -4),
             pin(Net::Switch, &["1"], -10, 0),
@@ -549,11 +639,17 @@ pub const CHIPS: &[Chip] = &[
             from_curves: true,
             boost: 0.0,
             near: 0.9,
+            through: 0.0,
+            control: Loop::Silent,
+            jumps: jumps(0.6, 0.3, 5.0),
+            plot: "",
         }),
         dropout: &[],
         at_input: (1, 10e-6),
         rows: &[row(5.1, 2.2, (1, 22.0), 110.0, 0.0)],
         enable: 0.0,
+        rate: 0.0,
+        slow: 0.0,
         pins: &[
             pin(Net::Enable, &["3"], -8, -2),
             pin(Net::Switch, &["1"], -8, 0),
@@ -561,6 +657,175 @@ pub const CHIPS: &[Chip] = &[
             pin(Net::Out, &["5"], 8, 0),
             pin(Net::In, &["6"], 0, -8),
             pin(Net::Ground, &["2"], 0, 6),
+        ],
+        price: 2,
+    },
+    Chip {
+        name: "SGM61060",
+        symbol: "SGMicro_DC-DC_Converters:SGM61060",
+        footprint: "Sheet_Packages:TQFN-16-1EP_3x3mm_P0.5mm_EP1.65x1.65mm",
+        size: (4.2, 4.2),
+        source: "SG Micro SGM61060 datasheet, January 2024, pages 2 to 10 and 19 to 24",
+        way: Way::Down,
+        input: (2.9, 6.0),
+        output: (0.6, 5.0),
+        amps: 6.0,
+        feedback: (0.585, 0.6, 0.615),
+        fixed: None,
+        idle: 930e-6,
+        thermal: 42.0,
+        switches: Some(Switches {
+            hertz: 500e3,
+            on_time: 85e-9,
+            off_time: 70e-9,
+            limit: Limit::Peak(7.0),
+            upper: 0.0112,
+            lower: 0.0112,
+            turns: 20e-9,
+            farads: 2750e-12,
+            from_curves: true,
+            boost: 100e-9,
+            near: 0.0,
+            through: 0.0,
+            // What its amplifier gains at most is not said; it only moves what is far below the crossing.
+            control: Loop::Open { siemens: 265e-6, most: 3000.0, gain: 19.0, stops: 12.0 },
+            jumps: jumps(3.0, 0.058, 1.2),
+            plot: "The maker's plot shows 3.9 mV at 3 V where this gives 2.5: a step of its scope is 0.6 mV there, and its line is 1 mV thick.",
+        }),
+        dropout: &[],
+        at_input: (3, 22e-6),
+        rows: &[row(1.3, 1.0, (5, 47.0), 20.0, 0.0), row(1.9, 1.5, (4, 47.0), 20.0, 0.0), row(5.0, 1.5, (3, 47.0), 20.0, 0.0)],
+        enable: 0.0,
+        rate: 82.5e3,
+        slow: 3.3,
+        pins: &[
+            // It turns on by itself if this pin is left alone.
+            pin(Net::Open, &["15"], -12, -6),
+            pin(Net::Rate, &["8"], -12, -2),
+            pin(Net::Slow, &["9"], -12, 0),
+            pin(Net::Switch, &["10"], -12, 2),
+            pin(Net::Switch, &["11"], -12, 4),
+            pin(Net::Switch, &["12"], -12, 6),
+            pin(Net::Feedback, &["6"], 12, -4),
+            pin(Net::Compare, &["7"], 12, -2),
+            pin(Net::Open, &["14"], 12, 0),
+            pin(Net::Boost, &["13"], 12, 4),
+            pin(Net::In, &["1", "2", "16"], 0, -10),
+            pin(Net::Ground, &["3", "4", "17"], -2, 10),
+            pin(Net::Ground, &["5"], 0, 10),
+        ],
+        price: 2,
+    },
+    Chip {
+        name: "SGM61162",
+        symbol: "SGMicro_DC-DC_Converters:SGM61162",
+        footprint: "Sheet_Packages:SOT-23-6_1.6x2.9mm_P0.95mm_3",
+        size: (4.1, 3.4),
+        source: "SG Micro SGM61162 datasheet, January 2026, pages 2 to 7 and 14 to 16",
+        way: Way::Down,
+        input: (4.5, 18.0),
+        output: (0.604, 11.0),
+        amps: 6.0,
+        feedback: (0.589, 0.604, 0.619),
+        fixed: None,
+        idle: 170e-6,
+        thermal: 99.9,
+        switches: Some(Switches {
+            hertz: 420e3,
+            on_time: 65e-9,
+            off_time: 120e-9,
+            limit: Limit::Valley(5.8),
+            upper: 0.032,
+            lower: 0.020,
+            turns: 5e-9,
+            farads: 1320e-12,
+            from_curves: true,
+            boost: 100e-9,
+            near: 0.0,
+            through: 0.0,
+            control: Loop::Silent,
+            jumps: jumps(3.0, 0.11, 3.3),
+            plot: "",
+        }),
+        dropout: &[],
+        at_input: (2, 22e-6),
+        rows: &[
+            row(1.0, 1.2, (2, 22.0), 22.1, 56.0),
+            row(1.9, 2.2, (2, 22.0), 22.1, 56.0),
+            row(3.4, 3.3, (2, 22.0), 22.1, 56.0),
+            row(5.1, 4.7, (2, 22.0), 20.0, 56.0),
+            row(11.0, 6.8, (2, 22.0), 20.0, 56.0),
+        ],
+        enable: 0.0,
+        rate: 0.0,
+        slow: 0.0,
+        pins: &[
+            pin(Net::Enable, &["2"], -8, -2),
+            pin(Net::Boost, &["6"], -8, 0),
+            pin(Net::Feedback, &["1"], 8, -2),
+            pin(Net::Switch, &["5"], 8, 0),
+            pin(Net::In, &["4"], 0, -8),
+            pin(Net::Ground, &["3"], 0, 6),
+        ],
+        price: 2,
+    },
+    Chip {
+        name: "SGM62112-ADJ",
+        symbol: "SGMicro_DC-DC_Converters:SGM62112",
+        footprint: "Sheet_Packages:TDFN-10-1EP_3x3mm_P0.5mm_EP1.65x2.45mm",
+        size: (4.2, 3.6),
+        source: "SG Micro SGM62112 datasheet, March 2025, pages 1 to 7 and 11",
+        way: Way::Both,
+        input: (1.9, 5.5),
+        output: (1.2, 5.5),
+        amps: 1.2,
+        feedback: (0.49, 0.5, 0.51),
+        fixed: None,
+        idle: 39e-6,
+        thermal: 62.0,
+        switches: Some(Switches {
+            hertz: 1.4e6,
+            on_time: 0.0,
+            off_time: 0.0,
+            // It says only that it usually stops at 2.4 A. The sheet promises 0.8 A from 2.5 V and 1.2 A from 3.8 V, and this is what
+            // the coil carries then.
+            limit: Limit::Peak(1.45),
+            upper: 0.090,
+            lower: 0.058,
+            turns: 15e-9,
+            farads: 0.0,
+            from_curves: true,
+            boost: 0.0,
+            near: 0.0,
+            through: 0.090,
+            control: Loop::Silent,
+            jumps: jumps(0.4, 0.1, 3.3),
+            plot: "The maker's plot shows 25 mV from 2.4 V and 4.5 mV from 4.2 V, up to twice what this gives: its capacitors are of size 0603, \
+                   which have half as much left at 3.3 V as the larger ones here.",
+        }),
+        dropout: &[],
+        at_input: (1, 10e-6),
+        rows: &[
+            row(1.9, 2.2, (2, 10.0), 383.0, 2.2),
+            row(2.6, 2.2, (2, 10.0), 249.0, 2.2),
+            row(3.4, 2.2, (2, 10.0), 178.0, 2.2),
+            row(5.5, 2.2, (2, 10.0), 110.0, 2.2),
+        ],
+        enable: 0.0,
+        rate: 0.0,
+        slow: 0.0,
+        pins: &[
+            pin(Net::Enable, &["6"], -14, -4),
+            // To the ground: it leaves out pulses at a small load, which saves the battery.
+            pin(Net::Ground, &["7"], -14, 0),
+            pin(Net::In, &["8"], -14, 2),
+            pin(Net::Out, &["1"], 14, -4),
+            pin(Net::Feedback, &["10"], 14, -2),
+            pin(Net::Switch, &["4"], 14, 2),
+            pin(Net::Switch2, &["2"], 14, 4),
+            pin(Net::In, &["5"], 2, -8),
+            pin(Net::Ground, &["3"], 0, 8),
+            pin(Net::Ground, &["9", "11"], 2, 8),
         ],
         price: 2,
     },

@@ -3,7 +3,8 @@
 
 use super::chips::{Chip, Net, Pin};
 use super::draw::{At, Drawing};
-use ecad_schematic::Shape;
+use crate::list::plate::Legs;
+use ecad_schematic::{PinKind, Shape};
 
 /// A part beside the chip, between two nets.
 #[derive(Clone, Debug)]
@@ -16,7 +17,7 @@ pub struct Bit {
     pub why: String,
 }
 
-const GAP: i32 = 14;
+const GAP: i32 = 16;
 const RAIL: i32 = 28;
 const BELOW: i32 = 56;
 
@@ -32,7 +33,9 @@ pub fn name(net: Net) -> &'static str {
         Net::Own => "VCC",
         Net::Rate => "RT",
         Net::Slow => "SS",
-        Net::Open => "",
+        Net::Switch2 => "SW2",
+        Net::Compare => "COMP",
+        Net::Open | Net::Middle => "",
     }
 }
 
@@ -74,7 +77,7 @@ pub fn sketch(chip: &Chip, why: String, bits: &[Bit]) -> (Drawing, At) {
     }
     d.wire(&[(12, RAIL), (x, RAIL)]);
     d.label("VIN", (x, RAIL), (1, 0));
-    d.ports.push(("VIN", Shape::Input, (12, RAIL), false));
+    d.ports.push(("VIN".into(), Shape::Input, (12, RAIL), false));
     d.ground_flag = vec![(22, RAIL + 7), (15, RAIL + 7)];
 
     // The chip.
@@ -148,21 +151,41 @@ pub fn sketch(chip: &Chip, why: String, bits: &[Bit]) -> (Drawing, At) {
     }
     d.wire(&[(start, RAIL), (x, RAIL)]);
     // A pin that says it is an output does not go together with the sign for a source.
-    if !chip.symbol.contains(":SGM66") && !chip.symbol.contains("Linear") {
+    let legs = Legs::new();
+    let is = |net: Net, kind| chip.pins.iter().any(|p| p.net == net && legs.has(chip.symbol, p.numbers, kind));
+    if !is(Net::Out, PinKind::PowerOut) && !is(Net::Out, PinKind::Output) {
         d.flag((x - 4, RAIL));
     }
-    d.ports.push(("VOUT", Shape::Output, (x, RAIL), true));
+    d.ports.push(("VOUT".into(), Shape::Output, (x, RAIL), true));
 
     // What only the chip needs.
-    let mut x = 22;
+    let (mut x, mut below) = (22, BELOW + 16);
+    // The chip makes this one by itself, but its symbol calls the pin an input.
+    let mut waits = is(Net::Own, PinKind::PowerIn) && !is(Net::Own, PinKind::PowerOut);
     for b in bits {
         let (a, z) = b.between;
         match (a, z) {
             (Net::In | Net::Out | Net::Feedback, Net::Ground) | (Net::Switch, Net::Ground | Net::Out) | (Net::Out, Net::Feedback) => {}
+            // The two that set the loop stand on each other.
+            (Net::Compare, Net::Middle) => {
+                d.wire(&[(x, BELOW), (x, BELOW - 2)]);
+                d.label(name(a), (x, BELOW - 2), (0, -1));
+                b.draw(&mut d, (x, BELOW + 3), 0);
+                for c in on(Net::Middle, Net::Ground) {
+                    c.hang(&mut d, (x, BELOW + 6));
+                }
+                below = BELOW + 22;
+                x += GAP;
+            }
+            (Net::Middle, _) => {}
             (_, Net::Ground) => {
                 d.wire(&[(x, BELOW), (x, BELOW - 2)]);
                 d.label(name(a), (x, BELOW - 2), (0, -1));
                 b.hang(&mut d, (x, BELOW));
+                if a == Net::Own && std::mem::take(&mut waits) {
+                    d.wire(&[(x, BELOW), (x + 4, BELOW)]);
+                    d.flag((x + 4, BELOW));
+                }
                 x += GAP;
             }
             _ => {
@@ -176,5 +199,5 @@ pub fn sketch(chip: &Chip, why: String, bits: &[Bit]) -> (Drawing, At) {
             }
         }
     }
-    (d, (12, if x > 22 { BELOW + 16 } else { BELOW }))
+    (d, (12, if x > 22 { below } else { BELOW }))
 }

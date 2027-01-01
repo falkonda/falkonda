@@ -49,7 +49,7 @@ pub fn run(changes: usize, boards: &[PathBuf]) -> Result<ExitCode, Failure> {
         println!("{}", board.display());
         let (mut does, mut back, mut again) = (Vec::new(), Vec::new(), Vec::new());
         let before = all(&hand.app);
-        let mut does_it = |hand: &mut Hand, what: What| {
+        let does_it = |hand: &mut Hand, what: What| {
             hand.does(&Step { what });
             hand.slowest
         };

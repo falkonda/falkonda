@@ -1308,7 +1308,8 @@ impl<'a> Reader<'a> {
             },
             _ => (None, value(0)),
         };
-        let text = text.replace("%V", "${VALUE}").replace("%R", "${REFERENCE}");
+        // Old short forms, from before there were properties: `5%RH` in one is only text.
+        let text = if head == "property" { text } else { text.replace("%V", "${VALUE}").replace("%R", "${REFERENCE}") };
 
         let at = doc.find(node, "at");
         let position = at.map_or(Pt::default(), |n| self.point(n));

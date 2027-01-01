@@ -263,6 +263,16 @@ impl Bench<'_> {
         }
     }
 
+    /// How a capacitor that dries out ages, if it is one, and how long it lasts if that is known, with so many degrees around it.
+    pub fn ages_at(&self, part: u32, celsius: f64) -> Option<(Aging, Option<f64>)> {
+        let aging = self.aging(part)?;
+        let view = self.view();
+        let lib = &view.footprint(part).lib_id;
+        let can = can(lib.rsplit(':').next().unwrap_or(""));
+        let told = endures(&view, part).filter(|e| celsius <= e.celsius);
+        Some((aging, told.map(|e| hours(aging, (e.hours, e.celsius), celsius, 0.0, can.0))))
+    }
+
     /// How long the parts last that age by themselves, the shortest first and those of which nothing is known
     /// at the end.
     pub fn lives(&self, runs: &Runs) -> Vec<Life> {

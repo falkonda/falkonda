@@ -150,6 +150,7 @@ impl App {
             self.show_broken(rooms.checks);
             self.show_encased(rooms.checks);
             self.show_ages(rooms.checks);
+            self.show_battery(rooms.checks);
             self.show_live(rooms.checks);
             self.show_analyzer(rooms.checks);
             self.show_signals(rooms.checks);
@@ -157,6 +158,7 @@ impl App {
             self.show_pairs(rooms.checks);
             self.show_shocks(rooms.checks);
             self.show_conducted(rooms.checks);
+            self.show_loops(rooms.checks);
             self.show_wanted(rooms.checks);
             self.show_aide(rooms.checks);
             self.show_ruled(rooms.checks);

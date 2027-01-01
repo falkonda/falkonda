@@ -196,6 +196,31 @@ const RADIO: [&str; 12] = [
     "WROOM", "WROVER", "ESP32", "ESP-", "ESP8", "ANTENNA", "RF_MODULE", "BLUETOOTH", "NINA", "BLE", "WIFI", "XBEE",
 ];
 
+/// Modules with a plug for the antenna in its place.
+const PLUGGED: [&str; 4] = ["-32U", "-1U", "-2U", "02U"];
+/// An antenna is at least so deep.
+const LEAST: Nm = 2 * MM;
+
+/// The room of the antenna in a footprint's own frame, if it is an antenna or a module that has one on its board.
+pub fn antenna(f: &Footprint, kind: Kind) -> Option<Rect> {
+    let local = |p: Pt| f.transform.invert(p);
+    let on = LayerSet::of(&[Layer::F_FAB, Layer::B_FAB, Layer::F_SILK, Layer::B_SILK]);
+    let drawn = f.shapes.iter().filter(|s| !(s.layers & on).is_empty()).flat_map(|s| drawing(&s.geometry, 0, false, 20_000));
+    let pads: Vec<Pt> = f.pads.iter().map(|p| local(p.position)).collect();
+    let body = Rect::of(drawn.flat_map(|s| corners(&s.bounds())).map(local).chain(pads.iter().copied()));
+    let (name, reference) = (f.lib_id.to_uppercase(), f.reference().to_uppercase());
+    let begins = |mark: &str| reference.strip_prefix(mark).is_some_and(|r| r.starts_with(|c: char| c.is_ascii_digit()));
+    if kind != Kind::Connector && !body.is_empty() && (name.contains("RF_ANTENNA") || begins("AE") || begins("ANT")) {
+        return Some(body);
+    }
+    if !RADIO.iter().any(|w| name.contains(w)) || PLUGGED.iter().any(|w| name.contains(w)) {
+        return None;
+    }
+    let front = facing(f, kind).filter(|k| !k.is_drawn && kind != Kind::Connector)?;
+    let from = front.beyond.or_else(|| pads.iter().map(|&p| along(p, front.quarter)).max())?;
+    (front.at - from >= LEAST).then(|| crate::distance::part_beyond(body, front.quarter, from))
+}
+
 /// Finds the side, if the part has one.
 pub fn facing(f: &Footprint, kind: Kind) -> Option<Facing> {
     let local = |p: Pt| f.transform.invert(p);
