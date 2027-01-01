@@ -50,3 +50,28 @@ fn new_spots_and_the_list() {
     assert!(p.app.probes().is_none());
     std::fs::remove_dir_all(&folder).unwrap();
 }
+
+#[test]
+fn a_frame_to_print() {
+    let folder = std::env::temp_dir().join(format!("ecad-frame-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let file = folder.join("blinker.kicad_pcb");
+    std::fs::copy(Path::new(env!("CARGO_MANIFEST_DIR")).join("courses/blinker.kicad_pcb"), &file).unwrap();
+    let mut p = Person::at(Document::open(&file).unwrap());
+    p.app.run(Command::Probes);
+    waits(&mut p, |n| n > 0);
+    p.presses(Key::Enter);
+    waits(&mut p, |n| n == 0);
+    p.clicks_button("frame");
+    // The button to show it comes when all is written.
+    for _ in 0..60_000 {
+        if p.app.place_of_button("Show the folder").is_some() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(1));
+        p.wait(0.01);
+    }
+    let guide = std::fs::read_to_string(folder.join("blinker-test-frame/BUILD.md")).unwrap();
+    assert!(guide.contains("# Test frame for blinker") && guide.contains("## Build"), "{guide}");
+    std::fs::remove_dir_all(&folder).unwrap();
+}

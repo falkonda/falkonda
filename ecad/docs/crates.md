@@ -63,6 +63,7 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `swap` | Swaps gates, lines of a buffer, resistors in one case and pins of an FPGA that do the same, so that tracks get short, and tells the schematic |
 | `panel` | Several boards on one sheet, the same or different ones: grooves or bridges, strips, marks and holes for the machine |
 | `probes` | Where needles touch a finished board to test it, how many nets they reach, and new spots for the rest |
+| `jig` | A frame to print that tests boards: plate, lid, wiring list, and the program of its Pico, which judges by what `bench` expects |
 | `balance` | How evenly the copper lies on each layer, and dots of copper where it is missing |
 | `backdrill` | Which plated holes have ends that harm fast signals, and drilling those away from outside |
 | `product` | Several boards as one product: plugs, cables, and what is wrong between the boards |

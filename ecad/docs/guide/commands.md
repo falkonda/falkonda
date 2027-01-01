@@ -254,6 +254,7 @@ Words in capitals are yours to fill in. What says *After 0.8.0* comes with the v
 | `ecad balance BOARD` | how evenly the copper lies on each layer, and dots of copper where it is missing. |
 | `ecad backdrill BOARD` | which holes have ends that harm fast signals, and drilling those away. |
 | `ecad probes BOARD` | which nets needles reach to test the finished board, and new spots for the others. |
+| `ecad frame BOARD` | a test frame to print: plate for needles, lid, wiring list, and the program for a Raspberry Pi Pico that says good or bad. *After 0.8.0* |
 | `ecad ipc2581 BOARD OUT.xml` | the whole board in one file, as IPC-2581 |
 | `ecad odb BOARD OUT.tgz` | the same as ODB++ |
 | `ecad step BOARD OUT.step` | the board with its parts for mechanical programs |

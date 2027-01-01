@@ -199,6 +199,11 @@ do Probes sleep 4 wait 1 at 600 440
 film
 wait 0.4 glide 870 157 0.6 click sleep 2 wait 1 glide 668 157 0.6 click sleep 2 wait 0.8 glide 837 555 0.8 click sleep 3 wait 1.5
 
+[test-frame] station/weather-station.kicad_pcb 960x600 0,0
+do Probes sleep 4 wait 1 at 600 440
+film
+wait 0.4 glide 837 555 0.8 click sleep 3 wait 1.2 glide-to frame 0.8 click wait 0.3 sleep 12 wait 0.5 glide 740 420 0.6 wait 1.8
+
 [fold-it] station/weather-station.kicad_pcb 1240x600 0,0
 do Flex sleep 1 wait 0.5 at 480 420
 film
