@@ -25,12 +25,14 @@ pub fn run(board: &str, places: &[&str]) -> crate::Outcome {
     }
     let name = |l: Layer| layer(&board, l);
     let isolation = ecad_isolation::Reasons::new(&board, &advisor.roles);
+    let distances = ecad_finish::distances(&board, &advisor.roles);
     for place in places {
         let mut parts = board.footprints.iter().zip(0..);
         if let Some((_, i)) = parts.find(|(f, _)| f.reference() == *place) {
             println!("{place}");
             advisor.parts(&board, watts).why(i).iter().for_each(tell);
             isolation.of_part(&board, i).iter().for_each(tell);
+            ecad_finish::distances_of(&distances, &board, i).iter().for_each(tell);
             continue;
         }
         let found = find(&board, place)?;

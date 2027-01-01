@@ -165,6 +165,7 @@ Words in capitals are yours to fill in. What says *After 0.8.0* comes with the v
 | `ecad body BOARD FILE X,Y` | a 3D model that belongs to no part, such as a screw; `--rise`, `--turn`, `--angle`, `--back`. *After 0.8.0* |
 | `ecad repeat BOARD U1` | lays equal circuits out like the finished one that `U1` is in |
 | `ecad judge BOARD` | points for the places of the parts, and what could be better |
+| `ecad distances BOARD` | what has to stand away from what, how far and why, and what it costs if it is too near. *After 0.8.0* |
 | `ecad pins BOARD` | better pins for the processor, so that tracks get short, and a file with them for the program |
 | `ecad swap BOARD` | swaps gates, resistors in one case and pins of an FPGA, so that tracks get short. |
 | `ecad names BOARD` | printed names that are wrong, missing or beside another part |

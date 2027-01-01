@@ -4,6 +4,7 @@
 mod build;
 mod columns;
 mod create;
+mod distances;
 mod doubts;
 mod factories;
 mod facts;
@@ -27,6 +28,7 @@ mod trim;
 pub use build::{Built, How, Wish, build, build_with, complete};
 pub use columns::{columns, field_names, set_columns};
 pub use create::{create, home};
+pub use distances::{Distance, distances, distances_of, told_of_distances};
 pub use doubts::{About, Doubt, count_open, doubts, left_out};
 pub use factories::{FACTORIES, Factory, Film, Sort, Verdict};
 pub use facts::{Facts, Warmth};
