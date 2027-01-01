@@ -273,8 +273,9 @@ impl Work<'_> {
             bit(a) + 2 * bit(a + 1)
         };
         let (write_mode, read_mode) = (mode(self, 0), mode(self, 2));
-        let (lower, upper) = (self.is_set(x, y, "NegClk"), self.is_set(x, y + 1, "NegClk"));
-        let (read_falls, write_falls) = if self.bits.die == Die::D8k { (lower, upper) } else { (upper, lower) };
+        // Each of the two tiles has one of the clocks, and turns it round. Which one differs from chip to chip.
+        let falls = |work: &Self, clock: &str| work.is_set(x, if work.chip.net(x, y, clock).is_some() { y } else { y + 1 }, "NegClk");
+        let (read_falls, write_falls) = (falls(self, "ram/RCLK"), falls(self, "ram/WCLK"));
         let pin = |work: &mut Self, name: &str, else_it_is: Net| {
             let name = format!("ram/{name}");
             work.wire(x, y, &name).or_else(|| work.wire(x, y + 1, &name)).unwrap_or(else_it_is)

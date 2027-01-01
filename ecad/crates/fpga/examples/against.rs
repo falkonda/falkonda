@@ -104,9 +104,9 @@ fn bench(file: &str, package: &str, names: &str, top: &str, clock: &str, count: 
     put(more.into());
     let shown: Vec<&str> = pins.iter().rev().filter(|p| p.name != clock).map(|p| p.name.as_str()).collect();
     put(format!(
-        "  initial begin\n    file = $fopen(\"lines.txt\", \"w\");\n    for (n = 0; n < {count}; n = n + 1) begin\n      \
-         if ($random(seed) % 8 == 0) in = {{$random(seed), $random(seed)}} & {{$random(seed), $random(seed)}};\n      \
-         #5 $fwrite(file, \"%b\\n\", {{{}}});\n      bench_clk = 1; #5 bench_clk = 0;\n    end\n    $fclose(file); $finish;\n  end\nendmodule",
+        "  initial begin\n    file = $fopen(\"lines.txt\", \"w\");\n    for (n = 0; n < {count}; n = n + 1) begin\n      #1 \
+         #1 if ($random(seed) % 8 == 0) in = {{$random(seed), $random(seed)}} & {{$random(seed), $random(seed)}};\n      \
+         #4 $fwrite(file, \"%b\\n\", {{{}}});\n      bench_clk = 1; #5 bench_clk = 0;\n    end\n    $fclose(file); $finish;\n  end\nendmodule",
         shown.join(", ")
     ));
 }

@@ -70,9 +70,12 @@ pub struct Machine {
 
 #[inline(always)]
 fn gather(words: &[u64], pieces: &[Piece], from: &Gather) -> u64 {
-    let mut out = from.ones;
-    for piece in &pieces[from.first as usize..(from.first + from.count) as usize] {
-        out |= words[piece.word as usize].rotate_left(u32::from(piece.turn)) & piece.mask;
+    let take = |piece: &Piece| words[piece.word as usize].rotate_left(u32::from(piece.turn)) & piece.mask;
+    let mut out = from.ones | take(&from.one);
+    if from.count > 0 {
+        for piece in &pieces[from.first as usize..(from.first + from.count) as usize] {
+            out |= take(piece);
+        }
     }
     out
 }
@@ -310,6 +313,9 @@ impl State {
         for begin in (0..count).step_by(64) {
             let own = if count - begin >= 64 { u64::MAX } else { (1 << (count - begin)) - 1 };
             let mut marked = self.marks[first + begin / 64] & own;
+            if marked == 0 {
+                continue;
+            }
             self.marks[first + begin / 64] &= !own;
             while marked != 0 {
                 let k = begin + marked.trailing_zeros() as usize;
@@ -369,7 +375,7 @@ impl State {
 
 impl Source {
     fn at(&self, count: u64) -> Time {
-        (self.begin + self.half * count as f64).round() as Time
+        (self.begin + self.half * count as f64 + 0.5) as Time
     }
 
     /// Goes on behind a time, as if the edges until then had been.
@@ -571,10 +577,49 @@ impl Machine {
         self.level(*boot).then(|| which.iter().enumerate().map(|(k, n)| usize::from(self.level(*n)) << k).sum())
     }
 
+    /// The same as [`Machine::run`] for the usual case of a single clock that only rises, as long as nothing else
+    /// happens. Says whether it did anything.
+    fn run_one(&mut self, plan: &Plan, until: Time, stops_at_pins: bool) -> bool {
+        let mut all = self.sources.iter_mut().filter(|s| s.next != Time::MAX);
+        let (Some(source), None, true) = (all.next(), all.next(), self.locks.is_empty()) else { return false };
+        let Some(domain) = source.only_rises.filter(|_| source.next <= until) else { return false };
+        let state = &mut self.state;
+        let (pins, steered) = (plan.special_pins(), plan.special_steered());
+        let (word, mask) = (pins as usize / 64, 1u64 << (pins % 64));
+        loop {
+            self.now = source.next;
+            source.count += 2;
+            source.next = source.at(source.count);
+            state.sample(plan, domain);
+            if state.sampled.is_empty() && state.wrote.is_empty() && !state.is_waiting(plan) {
+                source.skip(until);
+                return true;
+            }
+            state.commit(plan);
+            state.settle(plan);
+            state.find_edges(plan);
+            if !state.fired.is_empty() {
+                state.work_edges(plan);
+            }
+            if state.take_mark(steered) {
+                // Seen again by the one who asks for it.
+                state.mark(steered);
+                self.look_after_clocks();
+                return true;
+            }
+            if source.next > until || stops_at_pins && state.marks[word] & mask != 0 {
+                return true;
+            }
+        }
+    }
+
     /// Goes on up to a time, or until a pin changes, if that is wanted. Says whether one did.
     pub fn run(&mut self, until: Time, stops_at_pins: bool) -> bool {
         let plan = Arc::clone(&self.plan);
         while !(stops_at_pins && self.take_pins()) {
+            if self.run_one(&plan, until, stops_at_pins) {
+                continue;
+            }
             let next = self.sources.iter().map(|s| s.next).chain(self.locks.iter().map(|l| l.0)).min().unwrap_or(Time::MAX);
             if next > until {
                 self.now = until.max(self.now);

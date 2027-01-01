@@ -14,7 +14,7 @@ pub struct Place {
 }
 
 /// Bits that are taken from one word, turned to the left.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Default, Debug)]
 pub(crate) struct Piece {
     pub word: u32,
     pub turn: u8,
@@ -24,10 +24,16 @@ pub(crate) struct Piece {
 /// A word put together from others.
 #[derive(Clone, Copy, Default, Debug)]
 pub(crate) struct Gather {
+    /// Mostly it is one piece, so the first has its place here; the others follow in the list.
+    pub one: Piece,
     pub first: u32,
     pub count: u32,
     /// Bits that are always high.
     pub ones: u64,
+}
+
+fn all_of<'a>(gather: &'a Gather, pieces: &'a [Piece]) -> impl Iterator<Item = &'a Piece> {
+    std::iter::once(&gather.one).chain(&pieces[gather.first as usize..(gather.first + gather.count) as usize])
 }
 
 /// A table for itself.
@@ -363,8 +369,26 @@ impl<'a> Finder<'a> {
         let design = self.design;
         let mut rows: Vec<Vec<Net>> = Vec::new();
         for chain in &self.chains {
-            let cells = || chain.iter().map(|c| &design.carries[*c as usize]);
-            rows.extend([cells().map(|c| c.to).collect(), cells().map(|c| c.from[0]).collect(), cells().map(|c| c.from[1]).collect()]);
+            // Which number is which the chip doesn't care about, so they are told apart by what drives them.
+            let sign = |net: Net| match (self.lut_of.get(&net), self.flip_of.get(&net)) {
+                (Some(k), _) => (3, Some(self.luts[*k as usize].1), None),
+                (_, Some(k)) => (2, None, Some(steering(&design.flips[*k as usize]))),
+                _ => (i32::from(net > HIGH), None, None),
+            };
+            let (mut a, mut b): (Vec<Net>, Vec<Net>) = (Vec::new(), Vec::new());
+            for cell in chain {
+                let [mut one, mut two] = design.carries[*cell as usize].from;
+                let is_turned = match (a.last(), b.last()) {
+                    (Some(a), Some(b)) if sign(*a) != sign(*b) => sign(one) == sign(*b) || sign(two) == sign(*a),
+                    _ => sign(one) < sign(two),
+                };
+                if is_turned {
+                    std::mem::swap(&mut one, &mut two);
+                }
+                a.push(one);
+                b.push(two);
+            }
+            rows.extend([chain.iter().map(|c| design.carries[*c as usize].to).collect(), a, b]);
         }
         rows.extend(design.sums.iter().flat_map(|s| [&s.a, &s.b, &s.to]).cloned());
         rows.extend(design.products.iter().flat_map(|p| [&p.a, &p.b, &p.to]).cloned());
@@ -535,8 +559,9 @@ impl Plan {
             }
         }
         let first = self.pieces.len() as u32;
-        self.pieces.extend(&pieces);
-        Gather { first, count: pieces.len() as u32, ones }
+        let one = pieces.first().copied().unwrap_or_default();
+        self.pieces.extend(pieces.iter().skip(1));
+        Gather { one, first, count: pieces.len().saturating_sub(1) as u32, ones }
     }
 
     fn bit(&mut self, net: Net) -> Gather {
@@ -552,9 +577,9 @@ impl Plan {
         }
     }
 
-    /// Tables side by side. The order of the inputs of each is chosen so that they are quickly put together.
-    fn wide(&mut self, luts: &[Lut]) -> Op {
-        let count = luts.iter().map(inputs).max().unwrap_or(0);
+    /// Chooses the order of the inputs of each table so that they are quickly put together. Gives them, the tables,
+    /// and the count of pieces.
+    fn sorted(&self, luts: &[Lut], count: usize) -> ([Vec<(Net, u8)>; 4], [u64; 16], usize) {
         let mut known: [Vec<(u32, u8)>; 4] = Default::default();
         let mut tables = [0u64; 16];
         let mut from: [Vec<(Net, u8)>; 4] = Default::default();
@@ -574,7 +599,13 @@ impl Plan {
             let table = ordered(lut.table, order);
             tables.iter_mut().enumerate().for_each(|(k, t)| *t |= u64::from(table >> k & 1) << bit);
         }
-        let pieces: usize = known.iter().map(Vec::len).sum();
+        (from, tables, known.iter().map(Vec::len).sum())
+    }
+
+    /// Tables side by side.
+    fn wide(&mut self, luts: &[Lut]) -> Op {
+        let count = luts.iter().map(inputs).max().unwrap_or(0);
+        let (from, tables, pieces) = self.sorted(luts, count);
         // By the time of each, roughly.
         if pieces * 3 + (2 << count) + 4 > luts.len() * 9 {
             let first = self.singles.len() as u32;
@@ -681,8 +712,8 @@ impl Plan {
                 plan.wide(&luts)
             } else if k < l + c {
                 let cells: Vec<Carry> = finder.chains[k - l].iter().map(|c| design.carries[*c as usize]).collect();
-                let a = plan.gather(cells.iter().map(|c| c.from[0]).zip(0..));
-                let b = plan.gather(cells.iter().map(|c| c.from[1]).zip(0..));
+                let pairs: Vec<Lut> = cells.iter().map(|c| Lut { from: [c.from[0], c.from[1], LOW, LOW], table: 0, to: c.to }).collect();
+                let [a, b, ..] = plan.sorted(&pairs, 2).0.map(|own| plan.gather(own));
                 Op::Carries { a, b, carry: plan.bit(cells[0].carry), mask: u64::MAX >> (64 - cells.len()) }
             } else if k < l + c + s {
                 let sum = &design.sums[k - l - c];
@@ -762,7 +793,7 @@ impl Plan {
         let mut readers: Vec<Vec<(u64, u32)>> = vec![Vec::new(); self.words];
         let pieces = std::mem::take(&mut self.pieces);
         let mut by = |gather: &Gather, mark: u32| {
-            for piece in &pieces[gather.first as usize..(gather.first + gather.count) as usize] {
+            for piece in all_of(gather, &pieces).filter(|p| p.mask != 0) {
                 readers[piece.word as usize].push((piece.mask.rotate_right(u32::from(piece.turn)), mark));
             }
         };
@@ -864,7 +895,7 @@ impl Plan {
     pub fn tell(&self) -> String {
         let wide = self.ops.iter().filter(|o| matches!(o, Op::Wide { .. })).count();
         let singles = self.ops.iter().filter(|o| matches!(o, Op::Singles { .. })).count();
-        let pieces: u32 = self.ops.iter().map(|o| if let Op::Wide { from, .. } = o { from.iter().map(|g| g.count).sum() } else { 0 }).sum();
+        let pieces: u32 = self.ops.iter().map(|o| if let Op::Wide { from, .. } = o { from.iter().map(|g| all_of(g, &self.pieces).filter(|p| p.mask != 0).count() as u32).sum() } else { 0 }).sum();
         let tables = self.simple.design.luts.len() - self.singles.len();
         format!(
             "{} steps: {wide} of {tables} tables side by side from {pieces} pieces, {singles} of {} single tables, {} others; {} words of flip-flops from {} pieces",
@@ -872,10 +903,33 @@ impl Plan {
             self.singles.len(),
             self.ops.len() - wide - singles,
             self.banks.len(),
-            self.banks.iter().map(|b| b.from.count).sum::<u32>()
+            self.banks.iter().map(|b| b.from.count + 1).sum::<u32>()
         )
     }
 }
 
 const PINS: u32 = 0;
 const STEERED: u32 = 1;
+
+impl Plan {
+    /// Every step in a line of its own, to see how well they fit.
+    pub fn list(&self) -> String {
+        let show = |g: &Gather| {
+            let all: Vec<String> = all_of(g, &self.pieces).map(|p| format!("{}<<{}&{:x}", p.word, p.turn, p.mask)).collect();
+            format!("[{}|{:x}]", all.join(" "), g.ones)
+        };
+        let mut out = String::new();
+        for (op, to) in self.ops.iter().zip(&self.to) {
+            out += &match op {
+                Op::Wide { from, inputs, .. } => format!("{to} = wide {inputs} {}\n", from.iter().map(show).collect::<Vec<_>>().join(" ")),
+                Op::Singles { count, .. } => format!("{to} = {count} singles\n"),
+                Op::Carries { a, b, carry, mask } => format!("{to} = carries {} {} {} {mask:x}\n", show(a), show(b), show(carry)),
+                other => format!("{to} = {other:?}\n"),
+            };
+        }
+        for bank in &self.banks {
+            out += &format!("{} <= {} enable {:?} reset {:?} {:?} sets {:x}\n", bank.to, show(&bank.from), bank.enable, bank.reset, bank.how, bank.sets);
+        }
+        out
+    }
+}
