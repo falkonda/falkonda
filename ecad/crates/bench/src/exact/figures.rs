@@ -121,8 +121,9 @@ mod tests {
         }
     }
 
-    const KEYS: [&str; 32] = [
-        "vos", "drift", "ib", "en", "corner", "in", "gain", "gbw", "cin", "gerr", "gdrift", "vout", "tol", "tc", "age", "npp",
-        "bits", "total", "off", "offv", "offdrift", "inl", "noise", "nv", "rate", "zin", "leak", "drive", "span", "band", "two", "iref",
+    const KEYS: [&str; 38] = [
+        "vos", "drift", "ib", "ios", "en", "corner", "in", "gbw", "cin", "gerr", "gdrift", "tol", "tc", "age", "npp", "nd", "psrr",
+        "bits", "total", "off", "offv", "offdrift", "inl", "noise", "nlsb", "rate", "zin", "leak", "band", "cs", "ts", "iref",
+        "vout", "gain", "drive", "span", "two", "iq",
     ];
 }

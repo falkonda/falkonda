@@ -39,6 +39,8 @@ pub(crate) struct Push {
     pub new: f64,
     pub warm: f64,
     pub aged: f64,
+    /// What is left of it after the program was set right, if that is known.
+    pub left: Option<f64>,
     /// Done in the unit of what is measured already.
     pub is_own: bool,
 }
@@ -154,12 +156,13 @@ impl Teller<'_, '_> {
                         // Exact ones also stay as they are for longer.
                         aged: one * AGES.min(off / 10.0) * self.ages(),
                         is_own: false,
+                        left: None,
                     });
                 }
                 (Item::Volts { volts: held, .. }, Stands::Held(net, element)) => {
                     let (part, why, told, is_usual, [new, warm, aged]) = self.held(net, element);
                     let one = reach.volts(i) * held;
-                    out.push(Push { part, why, told, is_usual, new: one * new, warm: one * warm * self.degrees(part), aged: one * aged * self.ages(), is_own: false });
+                    out.push(Push { part, why, told, is_usual, new: one * new, warm: one * warm * self.degrees(part), aged: one * aged * self.ages(), is_own: false, left: None });
                 }
                 (Item::Amplifier { .. }, Stands::Amplifier(part)) => {
                     self.offset(part, reach.volts(i), &mut out);
@@ -205,7 +208,7 @@ impl Teller<'_, '_> {
                 let told = format!("bias current up to {}", super::sensor::Unit::Amps.text(ib));
                 // It doubles every 10 °C in inputs that are gates.
                 let more = if ib < 1e-9 { 2f64.powf((self.ask.warm.1 - 25.0) / 10.0) - 1.0 } else { 0.0 };
-                out.push(Push { part: Some(gate.part), why: Why::Bias, told, is_usual: source == Source::Usual, new, warm: new * more, aged: 0.0, is_own: false });
+                out.push(Push { part: Some(gate.part), why: Why::Bias, told, is_usual: source == Source::Usual, new, warm: new * more, aged: 0.0, is_own: false, left: None });
             }
         }
         self.sensor(x, &mut out);
@@ -220,14 +223,14 @@ impl Teller<'_, '_> {
         let Some((vos, _)) = figures.most("vos") else { return };
         let drift = figures.usual("drift").map(|d| d.0);
         let with = drift.map_or(String::new(), |d| format!(", {}/K", volts(d)));
-        out.push(Push { part: Some(part), why: Why::Offset, told: format!("offset up to {}{with}", volts(vos)), is_usual: false, new: one * vos, warm: one * drift.unwrap_or(0.0) * self.degrees(Some(part)), aged: 0.0, is_own: false });
+        out.push(Push { part: Some(part), why: Why::Offset, told: format!("offset up to {}{with}", volts(vos)), is_usual: false, new: one * vos, warm: one * drift.unwrap_or(0.0) * self.degrees(Some(part)), aged: 0.0, is_own: false, left: None });
     }
 
     fn gain(&self, part: u32, made: f64, out: &mut Vec<Push>) {
         let figures = self.figures(part);
         let Some((off, _)) = figures.most("gerr") else { return };
         let drift = figures.most("gdrift").map_or(0.0, |d| d.0);
-        out.push(Push { part: Some(part), why: Why::Gain, told: format!("gain ±{}", percent(off)), is_usual: false, new: made * off, warm: made * drift * self.degrees(Some(part)), aged: 0.0, is_own: false });
+        out.push(Push { part: Some(part), why: Why::Gain, told: format!("gain ±{}", percent(off)), is_usual: false, new: made * off, warm: made * drift * self.degrees(Some(part)), aged: 0.0, is_own: false, left: None });
     }
 
     /// What the sensor itself is off by.
@@ -235,17 +238,17 @@ impl Teller<'_, '_> {
         let own = Some(self.meter.part).filter(|p| (*p as usize) < self.bench.roles.parts.len());
         if let Some(sensor) = self.meter.sensor {
             for (told, off) in sensor.own(x) {
-                out.push(Push { part: own, why: Why::Sensor, told, is_usual: false, new: off, warm: 0.0, aged: 0.0, is_own: true });
+                out.push(Push { part: own, why: Why::Sensor, told, is_usual: false, new: off, warm: 0.0, aged: 0.0, is_own: true, left: None });
             }
             return;
         }
         let Some(part) = own else { return };
         let figures = self.figures(part);
         if let Some((off, _)) = figures.most("total") {
-            out.push(Push { part: own, why: Why::Sensor, told: format!("±{}", self.meter.unit.text(off)), is_usual: false, new: off, warm: 0.0, aged: 0.0, is_own: true });
+            out.push(Push { part: own, why: Why::Sensor, told: format!("±{}", self.meter.unit.text(off)), is_usual: false, new: off, warm: 0.0, aged: 0.0, is_own: true, left: None });
         }
         if let Some((off, _)) = figures.most("gerr") {
-            out.push(Push { part: own, why: Why::Sensor, told: format!("±{} of what it feels", percent(off)), is_usual: false, new: off * x, warm: 0.0, aged: 0.0, is_own: true });
+            out.push(Push { part: own, why: Why::Sensor, told: format!("±{} of what it feels", percent(off)), is_usual: false, new: off * x, warm: 0.0, aged: 0.0, is_own: true, left: None });
         }
     }
 
@@ -254,8 +257,8 @@ impl Teller<'_, '_> {
         let eye = self.meter.eye;
         let figures = self.figures(own.part);
         let part = Some(own.part);
-        let mut add = |why: Why, told: String, new: f64, warm: f64| {
-            out.push(Push { part, why, told, is_usual: false, new, warm, aged: 0.0, is_own: false });
+        let mut add = |why: Why, told: String, new: f64, warm: f64, left: Option<f64>| {
+            out.push(Push { part, why, told, is_usual: false, new, warm, aged: 0.0, is_own: false, left });
         };
         let degrees = self.degrees(part);
         let full = eye.looks.full(&here.rest).abs();
@@ -263,36 +266,43 @@ impl Teller<'_, '_> {
         if let Some(steps) = eye.steps {
             let in_steps = |key: &str| figures.most(key).map(|(v, _)| (v, v / steps));
             let parts = ["off", "gerr", "inl", "offv"].iter().filter(|k| figures.most(k).is_some()).count();
+            let bend = in_steps("inl");
             if let Some((v, part)) = in_steps("total").filter(|_| parts < 2) {
-                add(Why::Converter, format!("off by up to {v} steps altogether"), part, 0.0);
+                // Sheets count half a step into that. Its line stays bent after the program was set right.
+                let left = bend.map_or(part / 2.0, |b| b.1) + 0.5 / steps;
+                add(Why::Converter, format!("off by up to {v} steps altogether"), part, 0.0, Some(left));
             } else {
                 if let Some((v, part)) = in_steps("off") {
-                    add(Why::ConverterOffset, format!("zero off by up to {v} steps"), part, 0.0);
+                    add(Why::ConverterOffset, format!("zero off by up to {v} steps"), part, 0.0, None);
                 }
-                if let Some((v, part)) = in_steps("inl") {
-                    add(Why::Bend, format!("its line bends by up to {v} steps"), part, 0.0);
+                if let Some((v, part)) = bend {
+                    add(Why::Bend, format!("its line bends by up to {v} steps"), part, 0.0, Some(part));
                 }
+                add(Why::Steps, format!("{steps} steps"), 0.5 / steps, 0.0, Some(0.5 / steps));
             }
-            add(Why::Steps, format!("{} steps", steps), 0.5 / steps, 0.0);
         }
         if let Some((v, _)) = figures.most("offv") {
             let drift = figures.most("offdrift").map_or(0.0, |d| d.0);
-            add(Why::ConverterOffset, format!("zero off by up to {}", volts(v)), v / full, drift * degrees / full);
+            add(Why::ConverterOffset, format!("zero off by up to {}", volts(v)), v / full, drift * degrees / full, None);
         }
         if let Some((v, _)) = figures.most("gerr") {
             let drift = figures.most("gdrift").map_or(0.0, |d| d.0);
             let with = if own.against == Against::Own { ", with its reference" } else { "" };
-            add(Why::ConverterGain, format!("±{} of what it reads{with}", percent(v)), here.read * v, here.read * drift * degrees);
+            add(Why::ConverterGain, format!("±{} of what it reads{with}", percent(v)), here.read * v, here.read * drift * degrees, None);
         }
         let (plus, minus) = (eye.looks.plus, eye.looks.minus);
         let across = here.rest.volts(plus) - here.rest.volts(minus);
         if let Some(zin) = figures.number("zin") {
             let amps = across / zin;
-            add(Why::Load, format!("its input resists {}", super::sensor::Unit::Ohms.text(zin)), reach.amps([plus, minus]) * amps, 0.0);
+            add(Why::Load, format!("its input resists {}", super::sensor::Unit::Ohms.text(zin)), reach.amps([plus, minus]) * amps, 0.0, None);
+        }
+        // What it takes at the pin of its reference makes that one lower, if a resistor is in front of it.
+        if let (Some(amps), Some([a, b])) = (figures.number("iref"), eye.looks.against) {
+            add(Why::Load, format!("its reference takes {}", super::sensor::Unit::Amps.text(amps)), reach.amps([a, b]) * amps, 0.0, None);
         }
         if let Some((leak, _)) = figures.most("leak") {
             let both = reach.amps([0, plus]).abs() + if minus == 0 { 0.0 } else { reach.amps([0, minus]).abs() };
-            add(Why::Leak, format!("its input leaks up to {}", super::sensor::Unit::Amps.text(leak)), both * leak, 0.0);
+            add(Why::Leak, format!("its input leaks up to {}", super::sensor::Unit::Amps.text(leak)), both * leak, 0.0, None);
         }
         // It takes a sip of charge with every sample. Without a capacitor that comes through the circuit in time or not.
         if let (Some(cs), Some(ts)) = (figures.number("cs"), figures.number("ts")) {
@@ -303,7 +313,7 @@ impl Teller<'_, '_> {
             let ohms = reach.amps([0, plus]).abs() * full;
             let after = if held > 50.0 * cs { cs / held } else { (-ts / ((ohms + 1.0) * (cs + held))).exp() };
             if after > 1e-6 && held <= 50.0 * cs {
-                add(Why::Settle, format!("{} in front of it, and no capacitor", super::sensor::Unit::Ohms.text(ohms)), here.read * after, 0.0);
+                add(Why::Settle, format!("{} in front of it, and no capacitor", super::sensor::Unit::Ohms.text(ohms)), here.read * after, 0.0, None);
             }
         }
     }

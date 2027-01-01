@@ -435,7 +435,7 @@ impl Bench<'_> {
                 let (a, b) = (same(&first, p, k), same(&second, p, k));
                 let line = a + (b - a) * (x - marks[0]) / (marks[1] - marks[0]);
                 // Steps and bends are another for each number.
-                let set = if matches!(p.why, Why::Steps | Why::Bend) { here } else if p.why == Why::Converter { here / 2.0 } else { here - line };
+                let set = p.left.map_or(here - line, |l| if p.is_own { l } else { l / slope });
                 teller.cause(p, slope, set.abs())
             }).collect())
         };

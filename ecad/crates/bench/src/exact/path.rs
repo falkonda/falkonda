@@ -377,7 +377,13 @@ impl Finder<'_, '_> {
                 }
                 self.done.push((part, k));
                 let ends = [plus, minus, out].map(|p| self.node(End::Pad(pads[p])));
-                let speed = ecad_roles::amps::find(&self.view.names(part)).map_or(SPEED, |a| a.speed);
+                let figures = super::figures::Figures::of(&self.view, part);
+                let speed = figures.number("gbw").or_else(|| ecad_roles::amps::find(&self.view.names(part)).map(|a| a.speed)).unwrap_or(SPEED);
+                if let Some(farads) = figures.number("cin") {
+                    for end in &ends[..2] {
+                        self.path.add(Item::Farads { ends: [*end, 0], farads }, Stands::Capacitor);
+                    }
+                }
                 let item = self.path.add(Item::Amplifier { ends, gain: OPEN, speed, offset: 0.0 }, Stands::Amplifier(part));
                 let (above, below) = ecad_roles::amps::find(&self.view.names(part)).map_or((0.0, 0.0), |a| (a.above, a.below));
                 self.path.limits.push((ends[2], low + below, high - above));

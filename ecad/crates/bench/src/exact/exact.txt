@@ -1,1 +1,18 @@
-# x
+# What measuring parts are off by. Names, then figures as in the field `Figures` of a part: LEAST~USUAL~MOST, or only
+# the usual one. Those of `ecad-library` count before these. `sheet` tells where a line is from; `by_heart` is a figure
+# that nobody has compared with its data sheet yet, and the app says so.
+#
+# Amplifiers: vos offset in V, drift in V/K, ib and ios bias and offset current in A, en noise in V/√Hz, corner in Hz where
+#   it gets louder below, in noise current in A/√Hz, gbw in Hz, cin capacitance of an input in F, gerr part by which
+#   its gain is off, gdrift the same for a kelvin, psrr in dB.
+# References: tol part of its voltage, tc for a kelvin, age part after 1,000 hours, npp noise from 0.1 to 10 Hz in V
+#   from peak to peak, nd noise above in V/√Hz.
+# Converters: bits, total the sum of all errors in steps, inl how far its line bends in steps, off zero in steps, offv
+#   and offdrift zero in V and V/K, gerr and gdrift gain with its own reference, noise rms in V `@r=` for a range,
+#   nlsb noise rms in steps, rate samples a second, zin resistance of an input, leak current into it in A, cs and ts
+#   capacitor and time to sample with, iref what it takes at its reference, band in Hz.
+# Sensors: total off by so much in the unit of what they feel, gerr part of it.
+
+ATMEGA328|ATMEGA168|ATMEGA88|ATMEGA48 sheet=by_heart way=adc bits=10 total=2 inl=0.5 cs=1.4e-11 ts=1.2e-5
+MAX31865 sheet=by_heart way=adc bits=15 off=3 gerr=0.00003 inl=1 rate=50
+MCP3208|MCP3204|MCP3202 sheet=by_heart way=adc bits=12 off=3 gerr=0.00122 inl=1 cs=2e-11 ts=1.5e-6
