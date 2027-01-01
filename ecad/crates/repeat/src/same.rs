@@ -104,16 +104,19 @@ impl Drawn {
 }
 
 /// Compares the tracks and vias between the parts of a circuit with those of the one that it stands like. Also gives its nets
-/// that are not the same.
-pub fn same_copper(network: &Network, first: &Twin, twin: &Twin) -> (Same, Vec<NetId>) {
+/// that are not the same, and whether these have all that the first one has and only more.
+pub fn same_copper(network: &Network, first: &Twin, twin: &Twin) -> (Same, Vec<(NetId, bool)>) {
     let board = network.contacts.outlines.board;
     let both: Vec<(usize, usize)> = first.parts.iter().zip(&twin.parts).filter_map(|(a, b)| (*a).zip(*b)).collect();
     let layout = |parts: Vec<usize>| Layout::of(network, &parts);
     let model = drawn(board, &layout(both.iter().map(|b| b.0).collect()), &twin.way, |n| twin.nets.get(&n).copied());
     let there: std::collections::HashSet<NetId> = twin.nets.values().copied().collect();
     let copy = drawn(board, &layout(both.iter().map(|b| b.1).collect()), &Way::NONE, |n| there.contains(&n).then_some(n));
-    let (mut out, mut nets) = (Same::default(), BTreeMap::new());
-    model.compare(&copy, &mut out, &mut nets);
-    copy.compare(&model, &mut out, &mut nets);
-    (out, nets.into_iter().filter(|n| n.1 >= LITTLE).map(|n| n.0).collect())
+    let (mut out, mut less, mut more) = (Same::default(), BTreeMap::new(), BTreeMap::new());
+    model.compare(&copy, &mut out, &mut less);
+    copy.compare(&model, &mut out, &mut more);
+    let is_less = |n: &NetId| less.get(n).copied().unwrap_or(0.0);
+    let nets: std::collections::BTreeSet<NetId> = less.keys().chain(more.keys()).copied().collect();
+    let differs = nets.into_iter().filter(|n| is_less(n) + more.get(n).copied().unwrap_or(0.0) >= LITTLE);
+    (out, differs.map(|n| (n, is_less(&n) < LITTLE)).collect())
 }

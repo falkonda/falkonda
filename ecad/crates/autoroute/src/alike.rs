@@ -536,11 +536,16 @@ fn compare(board: &Board, copper: &Copper, groups: &[&Twins], told: &mut [(usize
             c.same = same;
             // What has no reason yet.
             let own: HashSet<usize> = twin.all().collect();
-            for net in nets {
+            for (net, is_more) in nets {
                 let name = &with.nets[net.0 as usize];
                 if !c.why.iter().any(|w| w.ends_with(&format!(" {name}")) || w.starts_with(&format!("{name} "))) {
                     let leaves = with.footprints.iter().enumerate().any(|(i, f)| !own.contains(&i) && f.pads.iter().any(|p| p.net == net));
-                    c.why.push(if leaves { format!("{name} leads on another way") } else { format!("{name} has a way of its own") });
+                    let has_area = with.zones.iter().any(|z| z.net == net && z.keepout.is_none() && z.teardrop.is_none());
+                    c.why.push(match (is_more && has_area, leaves) {
+                        (true, _) => format!("{name} needs more than its area of copper here"),
+                        (_, true) => format!("{name} leads on another way"),
+                        _ => format!("{name} has a way of its own"),
+                    });
                 }
             }
         }
