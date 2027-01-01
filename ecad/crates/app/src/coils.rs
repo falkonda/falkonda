@@ -9,7 +9,7 @@ use crate::line::Line;
 use crate::theme::{self, Color};
 use crate::tools::Command;
 use crate::ui::{Area, Side, Ui, id, text};
-use ecad_board::Layer;
+use ecad_board::{Board, Layer};
 use ecad_geom::Pt;
 use ecad_say::{Said, say};
 use ecad_scene::Surface;
@@ -40,6 +40,8 @@ pub(crate) struct Coils {
     /// Searches, and the words that it searches for.
     running: Option<(Receiver<Option<Result<Found, String>>>, String)>,
     searched: String,
+    /// The coil that is there already, until its values are worked out, and its words.
+    old: Option<(Arc<Board>, NodeId, String)>,
     /// The part whose place it takes, with its name.
     part: Option<(NodeId, String)>,
     /// Where the middle of the chosen one went while sides were pulled, and the coil before the pull that is going on.
@@ -125,11 +127,11 @@ impl App {
         };
         let f = part.as_ref().and_then(|p| board.footprints.iter().find(|f| f.node == p.0));
         // One that is there already is shown as it is, to be changed.
-        let old = f.and_then(|f| Some((Offer::on(&board, f, &place.stack)?, ecad_winding::asked(&board, f))));
+        let old = f.and_then(|f| ecad_winding::kept(f, &place.stack).map(|_| (board.clone(), f.node, ecad_winding::asked(&board, f))));
         // What the schematic says about the part is asked for.
         let value = f.map(|f| format!("{}, 1 A", f.value())).filter(|v| matches!(ecad_winding::ask::read(v), Some(Ok(_))));
         let words = match &old {
-            Some((_, words)) => words.clone(),
+            Some((.., words)) => words.clone(),
             None => value.clone().unwrap_or_else(|| EXAMPLE.to_owned()),
         };
         let mut asked = Line::default();
@@ -140,9 +142,7 @@ impl App {
             asked.put(words.len(), true);
         }
         self.palette = None;
-        let searched = if old.is_some() { words } else { String::new() };
-        let found = old.map_or(Err(String::new()), |o| Ok(Found::Coils(vec![o.0])));
-        self.coils = Some(Coils { asked, place, found, chosen: 0, running: None, searched, part, shift: [0.0; 2], pull: None, sides: None });
+        self.coils = Some(Coils { asked, place, found: Err(String::new()), chosen: 0, running: None, searched: String::new(), old, part, shift: [0.0; 2], pull: None, sides: None });
         self.look_for_coils();
         self.hover(None);
     }
@@ -167,7 +167,7 @@ impl App {
     }
 
     pub fn searches_coils(&self) -> bool {
-        self.coils.as_ref().is_some_and(|c| c.running.is_some() || c.searched != c.asked.text())
+        self.coils.as_ref().is_some_and(|c| c.running.is_some() || c.old.is_some() || c.searched != c.asked.text())
     }
 
     /// A search takes up to a second or two, so it runs in the background, for the words as they are once the one before is done.
@@ -185,7 +185,7 @@ impl App {
             }
         }
         let words = c.asked.text().to_owned();
-        if words == c.searched {
+        if words == c.searched && c.old.is_none() {
             return;
         }
         // The one of a designer that was closed goes on for a moment. Many of them would hold up all other work, such as
@@ -197,9 +197,11 @@ impl App {
         self.coil_search = Arc::downgrade(&alive);
         let (send, running) = channel();
         c.running = Some((running, words.clone()));
+        let old = c.old.take().filter(|o| o.2 == words);
         let (place, wake) = (c.place.clone(), self.wake.clone());
         self.compute.pool.spawn(move || {
-            let found = answer(&words, &place);
+            let on = |(board, node, _): (Arc<Board>, NodeId, String)| Offer::on(&board, board.footprints.iter().find(|f| f.node == node)?, &place.stack);
+            let found = old.and_then(on).map(|o| Ok(Found::Coils(vec![o]))).or_else(|| answer(&words, &place));
             drop(alive);
             let _ = send.send(found);
             wake();
@@ -229,7 +231,7 @@ impl App {
                 key => drop(c.asked.key(key, mods)),
             }
         }
-        let is_busy = c.running.is_some() || c.asked.text() != c.searched;
+        let is_busy = c.running.is_some() || c.old.is_some() || c.asked.text() != c.searched;
         let table = c.found.as_ref().map_or(Vec::new(), Found::table);
         let w = WIDE.min(window.w - 24.0);
         let fixed = 20.0 + 22.0 + 10.0 + FIELD + 12.0 + 12.0 + 30.0 + 18.0;

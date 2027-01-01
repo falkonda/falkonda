@@ -87,7 +87,7 @@ fn a_side_is_pulled_and_the_values_follow() {
     // Opened again, it is the coil as it was left.
     p.clicks(100.0, 90.0);
     p.app.run(Command::Coils);
-    p.wait(0.05);
+    waits(&mut p);
     assert!((value(&p, 0) / after - 1.0).abs() < 0.01);
     p.presses(Key::Escape);
     p.wait(0.02);

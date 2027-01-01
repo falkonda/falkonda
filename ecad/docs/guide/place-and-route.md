@@ -304,7 +304,7 @@ others keep their copper, but for those that must make room. As a command, with 
 3. **Put it on the board** hangs it on the pointer. If an inductor was selected, the coil takes its place and keeps its nets.
 
 Select a coil and open the designer again to change it. Copper areas stay away from it, because copper under a coil takes its
-value. The checks tell you if a track crosses it. The simulation takes the coil as it is drawn. This comes with the version after 0.8.0.
+value. The checks tell you if a track crosses it. The simulation takes the coil as it is drawn. This comes with the version after 0.8.1.
 
 ```text
 ecad coil "10 uH, 1 A, at most 20 mm wide" my-board.kicad_pcb
