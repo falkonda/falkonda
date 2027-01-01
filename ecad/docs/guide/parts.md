@@ -88,17 +88,29 @@ Prices change, and what fits on paper may be sold out: look at the cart before y
 ## Another part in its place
 
 Is a part sold out or too dear? Select it and press *Other parts that fit*, or choose *What else fits* beside it in
-*Bill of materials (BOM)*. Falkonda looks for parts with the same pins, the same size and the same function, the best first, and
-says in yellow what is worse: `800 mA instead of 1 A`. *Take* puts one into your schematic. Undo brings the old one
-back.
+*Bill of materials (BOM)*. Falkonda looks for parts that do the same job, in this order:
 
-Falkonda compares what the library says. It can't see everything, so it also names what to compare in the data
-sheets before you order.
+1. the same pins on the same land,
+2. the same land with other pins,
+3. another package, for which the tracks are laid anew.
+
+Each one is tried on **your** board, in the simulation. So you read what a difference means for you:
+`starts at 1.2 V instead of 0.9 V: your board has 3.3 V, fine`. Yellow is what you should look at yourself. Parts that
+fit on paper but would not do on your board are not offered. *Show why* tells the reason.
+
+*Take* puts one in: schematic, board, tracks, and a resistor if the new part needs another one for its voltage. Then all checks
+and the simulation run again, and Falkonda says what they find. Undo brings the old part back.
+
+Have you dropped the list of a shop on *Bill of materials (BOM)*? Then stock and price stand beside each part, with the name of the shop.
 
 ```text
 $ ecad parts instead AMS1117-3.3
+$ ecad parts instead board.kicad_sch U1 --refused --prices from-the-shop.csv
 $ ecad parts instead board.kicad_sch U1 --take NCP1117-3.3_SOT223
 ```
+
+The simulation does not know every part. Falkonda says so then, and names what to compare in the data sheets before you order.
+Trying parts on your board, other pins, and other packages come with the version after 0.8.0.
 
 ## Parts from everyone
 

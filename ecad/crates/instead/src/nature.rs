@@ -34,7 +34,7 @@ pub fn logic(name: &str) -> Option<(String, String)> {
 }
 
 /// What decides whether two parts do the same.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Nature {
     pub jobs: Vec<&'static str>,
     /// The number of its function and its family.

@@ -413,10 +413,15 @@ ecad: tools for KiCad boards and schematics
       --ask                     ask the shops you have a free key for. Only order numbers are sent
       --only SHOP               all from one shop, instead of the cheapest for each part
       --variant NAME
-  ecad parts instead PART       other parts with the same pins, package and function, and what is worse
-      SCHEMATIC REFERENCE       for a part of a design
-      --take NAME               put that one into the schematic
-      --package FOOTPRINT  --all
+  ecad parts instead PART       other parts that do the same, and what is worse: with the same pins, with other
+                                pins on the same land, and in another package
+      --package FOOTPRINT
+  ecad parts instead SCHEMATIC REFERENCE[,REFERENCE]   the same for a part of a design: each one is
+                                judged by what your board gives it, and tried in the simulation
+      --take NAME               put that one in: schematic, board and tracks, and check all again
+      --refused                 also what fits on paper but not on this board, and why
+      --prices FILE             stock and price from the list of a shop: CSV, XLS, XLSX or ODS
+      --all                     try all, and not only the best
   ecad parts check FOLDER       looks for mistakes in a collection of parts, such as falkonda/parts
       --card FILE...            shows these parts, to compare them with their data sheets
   ecad parts collect FILE... --to FOLDER --maker NAME   adds parts to a collection
