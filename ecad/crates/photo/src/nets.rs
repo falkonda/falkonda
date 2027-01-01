@@ -191,6 +191,9 @@ fn lonely(root: &mut [u32], doubts: &[Doubt], layers: &[&Gray], ends: &[(usize, 
 }
 
 impl Nets {
+    /// No net at all.
+    pub const NONE: u32 = u32::MAX;
+
     /// The net of the copper at a place, or near to it.
     pub fn at(&self, layers: &[&Gray], layer: usize, x: f64, y: f64, near: f64) -> Option<u32> {
         let r = near.ceil() as isize;

@@ -19,6 +19,8 @@ pub struct Said {
 }
 
 pub struct Side {
+    /// What of the picture is board.
+    pub board: Mask,
     pub pic: Pic,
     pub seen: Seen,
     pub dots: Vec<Dot>,
@@ -107,7 +109,7 @@ pub fn read(front: &Pic, back: Option<&Pic>, said: &Said) -> Result<Whole, Strin
     let look = |pic: Pic, board: Mask| {
         let seen = see::see(&pic, &board, per_mm);
         let dots = holes::dots(&pic, &seen);
-        Side { pic, seen, dots }
+        Side { board, pic, seen, dots }
     };
     let plane = Plane::corners(box_of(w, h), c).ok_or_else(bad)?;
     let board_of = |f: &Option<Found>, plane: &Plane| f.as_ref().map_or_else(|| flat::all(w, h), |f| f.board(plane, w, h, per_mm));
