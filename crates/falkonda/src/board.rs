@@ -1,6 +1,6 @@
 //! A circuit board in a tab: the board app, given the hands, the keys and the time of the CAD window.
 use app::files::Old;
-use app::guest::{Dress, Guest, Input, Maker, Portrait, Press, Wish};
+use app::guest::{Dress, Guest, Input, Maker, Portrait, Press, View, Wish};
 use app::manual::Page;
 use app_draw::{Gpu, Size};
 use app_ui::el::Cursor;
@@ -11,7 +11,7 @@ use app_doc::case::Look;
 use ecad_app::fit_case::{Order, Place, Plug, Spot};
 use ecad_app::desk::{self, Around, Call, Desk, Mail};
 use ecad_app::gpu::Stage;
-use ecad_app::input::{self, Button, Event};
+use ecad_app::input::{self, Button, Event, Side};
 use ecad_app::looking::Looking;
 use ecad_app::question::Next;
 use ecad_app::theme::Shade;
@@ -183,6 +183,8 @@ impl Guest for Board {
         self.push(match i {
             Input::At(x, y) => Event::Pointer([x, y]), Input::Left => Event::PointerLeft, Input::Down(b) => Event::Press(button(b)), Input::Up(b) => Event::Release(button(b)),
             Input::Wheel(n) => Event::Wheel(n), Input::Scroll(x, y) => Event::Scroll([x, y]), Input::Pinch(k) => Event::Pinch(k),
+            Input::Fly { at, turn, go, zoom, free } => Event::Fly(input::Fly { at: at.map(|(x, y)| [x, y]), turn, go: [go.0, go.1], zoom, is_free: free }),
+            Input::Look(v) => Event::Look(match v { View::All => Side::All, View::Top => Side::Top, View::Front => Side::Front, View::Left => Side::Left, View::Right => Side::Right, View::Corner => Side::Corner }),
             Input::Key(k) => Event::Key(key(k)), Input::KeyUp(k) => Event::KeyUp(key(k)), Input::Text(t) => Event::Text(t),
             Input::Mods(m) => Event::Mods(input::Mods { command: m.ctrl, shift: m.shift, alt: m.alt }),
             Input::Over(o) => Event::FileOver(o), Input::File(p) => Event::File(p), Input::Away => Event::LostFocus,
@@ -210,6 +212,7 @@ impl Guest for Board {
     }
     // it takes its letters from the keys, also those put together from several
     fn typing(&self) -> bool { false }
+    fn lists(&self) -> bool { self.desk.app.over_ui() }
     fn find(&mut self) { self.desk.app.run(Command::Search); self.due = true; }
     fn leave(&mut self) { self.desk.app.leave(Next::Close); self.turn(); }
     fn asks(&self) -> bool { self.desk.app.question.is_some() }

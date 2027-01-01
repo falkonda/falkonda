@@ -1643,6 +1643,8 @@ impl App {
                     }
                 }
             }
+            Event::Fly(by) => self.fly_by(by),
+            Event::Look(side) => self.look_from_side(side),
             Event::Key(key) => {
                 let before = self.takes_text();
                 self.key(key);
@@ -1746,7 +1748,7 @@ impl App {
         }
     }
 
-    pub(crate) fn over_ui(&self) -> bool {
+    pub fn over_ui(&self) -> bool {
         self.ui.covered || self.in_window()
     }
 
