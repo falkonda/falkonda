@@ -106,7 +106,7 @@ fn ohms(value: f64) -> String {
 }
 
 /// What it is in one line, with its main figures first. The checks of a board read them here too.
-fn about(kind: &str, what: &str, case: &str, figures: &str) -> String {
+fn about(kind: &str, what: &str, case: &str, figures: &str, rated: Option<&str>) -> String {
     let main = match kind {
         "diode" | "schottky" | "bridge" => {
             with(figure(figures, "vr"), "V") + &with(figure(figures, "if"), "A")
@@ -127,6 +127,7 @@ fn about(kind: &str, what: &str, case: &str, figures: &str) -> String {
         "tvs" | "tvs2" => with(figure(figures, "pulse"), "W"),
         _ => String::new(),
     };
+    let (main, watts) = rated.map_or((main, watts), |r| (format!("{r} "), String::new()));
     let what = match ["r1", "r2"].map(|r| figure(figures, r).map(ohms)) {
         [Some(one), Some(two)] => format!("{what} of {one} and {two}"),
         [one, two] => one.or(two).map_or(what.to_owned(), |r| format!("{what} of {r}")),
@@ -136,11 +137,18 @@ fn about(kind: &str, what: &str, case: &str, figures: &str) -> String {
     letters.next().map_or(String::new(), |c| c.to_uppercase().chain(letters).collect())
 }
 
+/// What parts without the figures of a sheet are sold with: `60V 3A`.
+fn rated() -> impl Iterator<Item = (&'static str, &'static str)> {
+    let lines = include_str!("rated.txt").lines().filter(|l| !l.starts_with('#'));
+    lines.filter_map(|l| l.split_once(' '))
+}
+
 /// All parts of a table.
 pub(crate) fn read(table: &'static str) -> Vec<File> {
     let mut designs: HashMap<&str, Design> = HashMap::new();
     let mut head: Option<[&'static str; 8]> = None;
     let mut out = Vec::new();
+    let rated: HashMap<&str, &str> = rated().collect();
     let by_kind = |kind: &str| match kind {
         "schottky" => "@schottky",
         "zener" | "tvs" => "@zener",
@@ -223,7 +231,7 @@ pub(crate) fn read(table: &'static str) -> Vec<File> {
                     _ if is_transistor => "Q",
                     _ => "D",
                 },
-                about(kind, what, case, &figures),
+                about(kind, what, case, &figures, rated.get(name).copied()),
                 keywords(kind),
                 filters,
             )
@@ -240,5 +248,37 @@ fn finds_figures() {
         [figure(all, "vr"), figure(all, "vf"), figure(all, "if")],
         [Some(50.0), Some(0.93), Some(1.0)]
     );
-    assert_eq!(about("diode", "rectifier diode", "DO-41", all), "50V 1A rectifier diode, DO-41");
+    assert_eq!(
+        about("diode", "rectifier diode", "DO-41", all, None),
+        "50V 1A rectifier diode, DO-41"
+    );
+}
+
+/// What is known from a sheet has no place in the list of the others.
+#[test]
+fn only_parts_without_figures_are_rated() {
+    let tables = [
+        include_str!("diode.txt"),
+        include_str!("diode_bridge.txt"),
+        include_str!("transistor_array.txt"),
+        include_str!("transistor_bjt.txt"),
+        include_str!("transistor_fet.txt"),
+        include_str!("transistor_igbt.txt"),
+        include_str!("transistor_power_module.txt"),
+    ];
+    let own = |text: &str| {
+        let figures = text.split_once("\"Figures\" \"").and_then(|t| t.1.split_once('"'));
+        figures.map_or(String::new(), |f| f.0.to_owned())
+    };
+    let parts: HashMap<String, String> =
+        tables.into_iter().flat_map(read).map(|(name, text)| (name, own(&text))).collect();
+    for (name, _) in rated() {
+        let figures = parts.get(name).unwrap_or_else(|| panic!("no part {name}"));
+        let has = |keys: [&str; 2]| keys.iter().all(|k| figure(figures, k).is_some());
+        let is_known =
+            [["vr", "if"], ["vz", "pmax"], ["vr", "pulse"], ["vds", "id"], ["vceo", "ic"]]
+                .into_iter()
+                .any(has);
+        assert!(!is_known, "{name} has figures");
+    }
 }

@@ -4,11 +4,11 @@ KiCad's symbols are replaced by ours, library by library, as its footprints are 
 and kinds of the pins stay KiCad's, so schematics open as before. Drawing, texts and figures are ours.
 
 ## State (1 Jan 2027)
-- 4,772 symbols. 4,738 have the pins of KiCad's of the same name, 34 are new. KiCad has 22,946.
-- Complete: `4xxx`, `74xx`, `74xGxx`, `Connector`, the three `Connector_Generic`, `Device`, `Diode`, `Diode_Bridge`, `Jumper`, `LED`, `Switch`, `Transistor_Array`, `Transistor_BJT`, `Transistor_FET`, `Transistor_IGBT`, `Transistor_Power_Module`, `power`.
-- Left out on purpose: `Q_PNP_ACAB`, and `IF3602`, where KiCad uses pin 7 twice. The test names them. **Before `xtask pack`** look at both: a part of KiCad's that `extends` one that is now ours would lose its parent.
-- Figures: most diodes, some transistors. LEDs, connectors and logic chips have none yet.
-- Next: voltage regulators, operational amplifiers, comparators, then other chips that are boxes with names.
+- 19,801 symbols in 134 libraries. 19,767 have the pins of KiCad's of the same name, 34 are new. KiCad has 22,946.
+- Complete: logic (`4xxx`, `74xx`, `74xGxx`), all connectors but `Connector_Audio`, `Device`, `Diode`, `Diode_Bridge`, `LED`, `Switch`, `Jumper`, `power`, all transistors but `Transistor_FET_Other`, all regulators but `Regulator_SwitchedCapacitor` and `Regulator_Current`, `Reference_Voltage`, the three `Converter_*`, `Amplifier_Operational`, `_Audio`, `_Current`, `Comparator`, `Timer`, `Isolator`, `Relay`, all `MCU_*` and `CPU*`, `DSP*`, `Power_*`, `Sensor_Current`, `Driver*`, `Display_*`, `Analog*`, `Battery_Management`, `Interface`, `_CAN_LIN`, `_Expansion`, `_UART`, `_USB`, `Oscillator`, `Sensor_Temperature`, `Audio`, `Potentiometer_Digital`.
+- Left out on purpose: `Q_PNP_ACAB`, and `IF3602`, where KiCad uses pin 7 twice. The test names them.
+- Figures: most diodes, some transistors. All others have none yet. A diode or transistor without figures has its volts, amperes and ohms from `rated.txt` in its description; nobody compared these with sheets, and a part leaves the list when its figures come (a test sees to it).
+- Next: memories, radio, the other sensors.
 
 ## Where it is
 Crate `ecad-standard`, folder `src/symbols`:
@@ -17,6 +17,8 @@ Crate `ecad-standard`, folder `src/symbols`:
 - `logic_7400.txt`, `logic_4000.txt`, `logic_single.txt`: as `device.txt`. Lines with a dollar sign name pins and drawings that many have. Gates can be drawn in two ways (De Morgan).
 - `connector.rs`: connectors that are counted; `connector.txt`: all others.
 - `diode.txt`, `led.txt`, `diode_bridge.txt`, `transistor_*.txt`: parts with an order number, read by `named.rs`: `%` a design (pins and drawing), `@` what a group shares, then a line for each part with its figures.
+- All chips (`mcu_*.txt`, `driver_led.txt` and so on) are written as `device.txt`. A part has one line: units, pins, drawing, what it is, keywords, filters, footprint.
+- What else a pin of a processor can be stands behind its name: `name::key@place`, and `$key = NAME,NAME:kind:look`.
 - `sign.rs` writes the file and puts the texts where no pin is in the way.
 
 ## Simulation data
@@ -28,7 +30,22 @@ Crate `ecad-standard`, folder `src/symbols`:
 ## Checks
 - `ECAD_KICAD_SYMBOLS=<kicad-symbols> cargo test -p ecad-standard --test symbols_against_kicad -- --ignored --nocapture`: every symbol of the same name has the same pins (number, place, length, direction, kind, hidden or not), units and footprint. Names of pins have to be the same too, but for those of `Diode`, `Diode_Bridge`, `LED` and the transistors, which are counted as better names.
 - `tests/symbols.rs`: pins on the grid, each reaching the drawing, no text missing. `tests/figures.rs`: all figures can be read and fit together: more current needs more volts, a suppressor holds, starts and lets through in this order, volts times amperes are the watts it is sold with. That found a misprint in a sheet (SMAJ78A).
+- `ECAD_KICAD_FOOTPRINTS=<kicad-footprints> cargo test -p ecad-standard --test pins_and_pads`: each pin has a pad in the footprint of its part, ours or KiCad's. `ECAD_SHOW_FREE=1` names pads without a pin. It found 60 parts of KiCad's that can't work; `OTHER_FOOTPRINT` and `renumbered` in `symbols_against_kicad.rs` say what ours have instead.
+- The simulator and the other checks read descriptions (`bench/src/module.rs`, `made.rs`, `intent/src/amps.rs`, `isolation/src/circuits.rs`). When a library of ours has other words than KiCad's, see that they still find volts, amperes, modules, load switches and isolation: compare what they read from both for every part. This was done for all up to here; what differs is a mistake of KiCad's put right.
 - Look at each new drawing once: a diode the wrong way round passes every test of places.
+
+## Rules for names and drawings
+- A name of a pin that KiCad hides is hidden in ours too, but not where the box would then say nothing. Pins without any name get one (`A K C E B`; relays as in EN 50005).
+- Names that would touch get smaller, from 1.27 to 0.635 mm at the least (`fit` in `table.rs`).
+- Boxes show what is inside where it is simple: switches as they rest, diodes of protections, chokes, the LED of a light coupler, the digits of a display with the letters of their segments, the dots of a screen, adjustable resistors.
+- Two relays of `crates/bench/src/relays.txt` were wrong and are right now (FTR-F1, RT31/RT42). Open: `AZ850P2`, whose coils are at 1–5 and 10–6 in KiCad's drawing and at 1–10 and 5–6 in our table.
+- Where changeover switches rest, and the names we gave to pins without one, come from memory and not from a sheet.
+
+## KiCad's mistakes, right in ours
+- No pad for a pin, or the wrong footprint: MC9S08A…xFGE, MC9S08QG4 and QG8, MSP430F5217/19/27/29, MSP430G2210, PIC18(L)F2450-ISO, NCP107xP, LNK302D to 306D, LT3430, BCP53, BCP56, PBSS301PZ, PZT3904, PZT3906, IRF6802SD, IRL6297SD, STTH2002D, AUIPS6044G, MCP3427-xMF, CH236D, CH246D, DRV8461SPWP, TSC2007xYZG.
+- Volts and amperes: AZ1084, L79L08, L79L12, LD3985M29R, TPS76329, NCP163BFCT180, TC2185-3.0, TEC2-1215WI, CRE1S0515SC, NMA1515, NXE2S1212MC and 1215MC, TMLM04253, IR2112S, ACS770 for 150 and 200 A, 2N7000 (200 V), 2N2219 (50 V), MB6S (1000 V), B700C2300, JFETs with milliohms instead of ohms (BSR56 to 58, MMBF4391 to 4393, MMBFJ111 to 113). Bridges say the volts of the mains there, ours the peak they stand.
+- Size of the memory: PIC16F874A, 877A, 886, 677, 1509, 1513, 1518, 15323, 1786, PIC18F2450, 4450, 4480, PIC10F222, PIC12CE673 and 674, PIC32MX575, ATSAME70J19A and J20A, ATSAME53J19 and J20, ATSAML21J17B and J18B, MC9S08AW16.
+- BF244 and BF245 are JFETs; KiCad says only FET. DS1621 talks by two wires, not by one. MAN3440A, MAN3640A, MAN3840A and MAN74A have a common cathode. 23 parts had a number in their reference (`U6`).
 
 ## Found on the way
 - `ki_locked` says that the parts in one case are not alike. Ours have it where KiCad's have it, though KiCad is not even in this: a 74LS00 has it, a 74LVC2G00 not. The test compares it since the logic chips came; 250 of ours lacked it before.

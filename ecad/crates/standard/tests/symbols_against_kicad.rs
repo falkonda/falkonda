@@ -32,7 +32,10 @@ const OTHER_FOOTPRINT: [(&str, &str); 17] = [
     ("PIC18F2450-ISO", "Package_SO:SOIC-28W_7.5x17.9mm_P1.27mm"),
     ("PIC18LF2450-ISO", "Package_SO:SOIC-28W_7.5x17.9mm_P1.27mm"),
     ("AUIPS6044G", "Package_SO:SOIC-28W_7.5x17.9mm_P1.27mm"),
-    ("DRV8461SPWP", "Package_SO:Texas_PWP0028V_TSSOP-28-1EP_4.4x9.7mm_P0.65mm_EP3.4x9.7mm_Mask2.94x5.62mm"),
+    (
+        "DRV8461SPWP",
+        "Package_SO:Texas_PWP0028V_TSSOP-28-1EP_4.4x9.7mm_P0.65mm_EP3.4x9.7mm_Mask2.94x5.62mm",
+    ),
     // Its balls are in four rows of three.
     ("TSC2007xYZG", "Package_BGA:Texas_DSBGA-12_1.61x2.11mm_Layout3x4_P0.5mm"),
     // 10 pins.
@@ -193,6 +196,9 @@ fn pins_are_where_kicad_has_them() {
             }
             let (ours, mut kicads) = (read(&Doc::parse(text.clone()).unwrap()), read(&theirs));
             [kicads.reference, kicads.footprint] = own;
+            // Some kept the number they had on a sheet.
+            let bare = kicads.reference.trim_end_matches(|c: char| c.is_ascii_digit()).len();
+            kicads.reference.truncate(bare);
             let other = OTHER_FOOTPRINT
                 .iter()
                 .find(|(n, f)| name.starts_with(n) && (*f == ours.footprint || f.is_empty()));

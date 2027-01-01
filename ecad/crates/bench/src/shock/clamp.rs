@@ -94,7 +94,7 @@ pub(crate) fn protection(view: &View, part: u32) -> (Bend, Bend) {
     }
     // Two in a row in one package let through the same both ways: `CA`, `B`.
     let word = names.split([' ', '_']).next().unwrap_or("");
-    let is_even = has(&["BIDIRECTIONAL", "BIDIR"]) || word.ends_with("CA") || word.starts_with("PESD") && (word.contains("BA") || word.contains("BL"));
+    let is_even = has(&["BIDIRECTIONAL", "BIDIR", "BOTH DIRECTIONS", "BOTH WAYS"]) || word.ends_with("CA") || word.starts_with("PESD") && (word.contains("BA") || word.contains("BL"));
     (up, if is_even { up } else { BACK })
 }
 

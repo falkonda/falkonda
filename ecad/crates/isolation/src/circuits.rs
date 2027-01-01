@@ -251,9 +251,9 @@ fn sides(board: &Board, roles: &Roles, intent: &Intent, i: usize) -> Option<(&'s
     if count(Pin::In) >= 2 && count(Pin::Out) >= 2 && has(&about, &["ISOLAT", "CONVERTER_DCDC"]) {
         return Some(("isolated converter", by_pin(Pin::In)));
     }
-    let what = if has(&about, &["OPTOCOUPL", "OPTO-COUPL", "OPTOISOLAT", "PHOTOCOUPL", "PHOTOTRIAC", "OPTOTRIAC", "SOLID STATE RELAY"]) || begins(&about, &OPTO) {
+    let what = if has(&about, &["OPTOCOUPL", "OPTO-COUPL", "OPTOISOLAT", "PHOTOCOUPL", "PHOTOTRIAC", "OPTOTRIAC", "SOLID STATE RELAY", "ISOLATION BY LIGHT"]) || begins(&about, &OPTO) {
         "optocoupler"
-    } else if has(&about, &["DIGITAL ISOLATOR", "GALVANIC", "ISOLATED GATE", "ISOLATED CAN", "ISOLATED RS", "ISOLATED AMPL", "ISOLATION AMPL"]) || begins(&about, &ISOLATORS) {
+    } else if has(&about, &["DIGITAL ISOLATOR", "GALVANIC", "ISOLATED GATE", "ISOLATED CAN", "ISOLATED RS", "ISOLATED AMPL", "ISOLATION AMPL", "ACROSS AN ISOLATION"]) || begins(&about, &ISOLATORS) {
         "isolator"
     } else if p.kind == PartKind::Transformer && !has(&about, &["CHOKE", "COMMON MODE", "COMMON-MODE", "COMMON_MODE", "BALUN"]) {
         "transformer"

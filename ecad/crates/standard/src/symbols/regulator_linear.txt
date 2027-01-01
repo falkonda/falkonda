@@ -1494,26 +1494,26 @@ TC2185-3.0VxCTTR | U all | $pLP2985_1_8 | $box1 | 3V 150mA voltage regulator, lo
 TC2185-3.3VxCTTR | U all | $pLP2985_1_8 | $box1 | 3.3V 150mA voltage regulator, low dropout, can be switched off, SOT-23-5 | LDO fixed linear supply | SOT?23* | Package_TO_SOT_SMD:SOT-23-5
 TC2185-5.0VxCTTR | U all | $pLP2985_1_8 | $box1 | 5V 150mA voltage regulator, low dropout, can be switched off, SOT-23-5 | LDO fixed linear supply | SOT?23* | Package_TO_SOT_SMD:SOT-23-5
 $pTCR2EE10 = 1=CTRL@-10.16,-2.54r2.54input 2=GND@0,-7.62u2.54power_in 3=VIN@-10.16,2.54r2.54power_in 4=VOUT@10.16,2.54l2.54power_out 5=NC@7.62,-2.54l2.54no_connecthidden
-TCR2EE10 | U6 all | $pTCR2EE10 | $box1 | 1V 200mA voltage regulator, up to 5.5V in, low dropout, SOT-553 | LDO fixed linear supply | SOT?553* | Package_TO_SOT_SMD:SOT-553
-TCR2EE105 | U6 all | $pTCR2EE10 | $box1 | 1.05V 200mA voltage regulator, up to 5.5V in, low dropout, SOT-553 | LDO fixed linear supply | SOT?553* | Package_TO_SOT_SMD:SOT-553
-TCR2EE11 | U6 all | $pTCR2EE10 | $box1 | 1.1V 200mA voltage regulator, up to 5.5V in, low dropout, SOT-553 | LDO fixed linear supply | SOT?553* | Package_TO_SOT_SMD:SOT-553
-TCR2EE115 | U6 all | $pTCR2EE10 | $box1 | 1.15V 200mA voltage regulator, up to 5.5V in, low dropout, SOT-553 | LDO fixed linear supply | SOT?553* | Package_TO_SOT_SMD:SOT-553
-TCR2EE12 | U6 all | $pTCR2EE10 | $box1 | 1.2V 200mA voltage regulator, up to 5.5V in, low dropout, SOT-553 | LDO fixed linear supply | SOT?553* | Package_TO_SOT_SMD:SOT-553
-TCR2EE125 | U6 all | $pTCR2EE10 | $box1 | 1.25V 200mA voltage regulator, up to 5.5V in, low dropout, SOT-553 | LDO fixed linear supply | SOT?553* | Package_TO_SOT_SMD:SOT-553
-TCR2EE13 | U6 all | $pTCR2EE10 | $box1 | 1.3V 200mA voltage regulator, up to 5.5V in, low dropout, SOT-553 | LDO fixed linear supply | SOT?553* | Package_TO_SOT_SMD:SOT-553
-TCR2EE135 | U6 all | $pTCR2EE10 | $box1 | 1.35V 200mA voltage regulator, up to 5.5V in, low dropout, SOT-553 | LDO fixed linear supply | SOT?553* | Package_TO_SOT_SMD:SOT-553
-TCR2EE14 | U6 all | $pTCR2EE10 | $box1 | 1.4V 200mA voltage regulator, up to 5.5V in, low dropout, SOT-553 | LDO fixed linear supply | SOT?553* | Package_TO_SOT_SMD:SOT-553
-TCR2EE145 | U6 all | $pTCR2EE10 | $box1 | 1.45V 200mA voltage regulator, up to 5.5V in, low dropout, SOT-553 | LDO fixed linear supply | SOT?553* | Package_TO_SOT_SMD:SOT-553
-TCR2EE15 | U6 all | $pTCR2EE10 | $box1 | 1.5V 200mA voltage regulator, up to 5.5V in, low dropout, SOT-553 | LDO fixed linear supply | SOT?553* | Package_TO_SOT_SMD:SOT-553
-TCR2EE17 | U6 all | $pTCR2EE10 | $box1 | 1.7V 200mA voltage regulator, up to 5.5V in, low dropout, SOT-553 | LDO fixed linear supply | SOT?553* | Package_TO_SOT_SMD:SOT-553
-TCR2EE18 | U6 all | $pTCR2EE10 | $box1 | 1.8V 200mA voltage regulator, up to 5.5V in, low dropout, SOT-553 | LDO fixed linear supply | SOT?553* | Package_TO_SOT_SMD:SOT-553
-TCR2EE185 | U6 all | $pTCR2EE10 | $box1 | 1.85V 200mA voltage regulator, up to 5.5V in, low dropout, SOT-553 | LDO fixed linear supply | SOT?553* | Package_TO_SOT_SMD:SOT-553
-TCR2EE19 | U6 all | $pTCR2EE10 | $box1 | 1.9V 200mA voltage regulator, up to 5.5V in, low dropout, SOT-553 | LDO fixed linear supply | SOT?553* | Package_TO_SOT_SMD:SOT-553
-TCR2EE20 | U6 all | $pTCR2EE10 | $box1 | 2V 200mA voltage regulator, up to 5.5V in, low dropout, SOT-553 | LDO fixed linear supply | SOT?553* | Package_TO_SOT_SMD:SOT-553
-TCR2EE24 | U6 all | $pTCR2EE10 | $box1 | 2.4V 200mA voltage regulator, up to 5.5V in, low dropout, SOT-553 | LDO fixed linear supply | SOT?553* | Package_TO_SOT_SMD:SOT-553
-TCR2EE25 | U6 all | $pTCR2EE10 | $box1 | 2.5V 200mA voltage regulator, up to 5.5V in, low dropout, SOT-553 | LDO fixed linear supply | SOT?553* | Package_TO_SOT_SMD:SOT-553
-TCR2EE27 | U6 all | $pTCR2EE10 | $box1 | 2.7V 200mA voltage regulator, up to 5.5V in, low dropout, SOT-553 | LDO fixed linear supply | SOT?553* | Package_TO_SOT_SMD:SOT-553
-TCR2EE275 | U6 all | $pTCR2EE10 | $box1 | 2.75V 200mA voltage regulator, up to 5.5V in, low dropout, SOT-553 | LDO fixed linear supply | SOT?553* | Package_TO_SOT_SMD:SOT-553
+TCR2EE10 | U all | $pTCR2EE10 | $box1 | 1V 200mA voltage regulator, up to 5.5V in, low dropout, SOT-553 | LDO fixed linear supply | SOT?553* | Package_TO_SOT_SMD:SOT-553
+TCR2EE105 | U all | $pTCR2EE10 | $box1 | 1.05V 200mA voltage regulator, up to 5.5V in, low dropout, SOT-553 | LDO fixed linear supply | SOT?553* | Package_TO_SOT_SMD:SOT-553
+TCR2EE11 | U all | $pTCR2EE10 | $box1 | 1.1V 200mA voltage regulator, up to 5.5V in, low dropout, SOT-553 | LDO fixed linear supply | SOT?553* | Package_TO_SOT_SMD:SOT-553
+TCR2EE115 | U all | $pTCR2EE10 | $box1 | 1.15V 200mA voltage regulator, up to 5.5V in, low dropout, SOT-553 | LDO fixed linear supply | SOT?553* | Package_TO_SOT_SMD:SOT-553
+TCR2EE12 | U all | $pTCR2EE10 | $box1 | 1.2V 200mA voltage regulator, up to 5.5V in, low dropout, SOT-553 | LDO fixed linear supply | SOT?553* | Package_TO_SOT_SMD:SOT-553
+TCR2EE125 | U all | $pTCR2EE10 | $box1 | 1.25V 200mA voltage regulator, up to 5.5V in, low dropout, SOT-553 | LDO fixed linear supply | SOT?553* | Package_TO_SOT_SMD:SOT-553
+TCR2EE13 | U all | $pTCR2EE10 | $box1 | 1.3V 200mA voltage regulator, up to 5.5V in, low dropout, SOT-553 | LDO fixed linear supply | SOT?553* | Package_TO_SOT_SMD:SOT-553
+TCR2EE135 | U all | $pTCR2EE10 | $box1 | 1.35V 200mA voltage regulator, up to 5.5V in, low dropout, SOT-553 | LDO fixed linear supply | SOT?553* | Package_TO_SOT_SMD:SOT-553
+TCR2EE14 | U all | $pTCR2EE10 | $box1 | 1.4V 200mA voltage regulator, up to 5.5V in, low dropout, SOT-553 | LDO fixed linear supply | SOT?553* | Package_TO_SOT_SMD:SOT-553
+TCR2EE145 | U all | $pTCR2EE10 | $box1 | 1.45V 200mA voltage regulator, up to 5.5V in, low dropout, SOT-553 | LDO fixed linear supply | SOT?553* | Package_TO_SOT_SMD:SOT-553
+TCR2EE15 | U all | $pTCR2EE10 | $box1 | 1.5V 200mA voltage regulator, up to 5.5V in, low dropout, SOT-553 | LDO fixed linear supply | SOT?553* | Package_TO_SOT_SMD:SOT-553
+TCR2EE17 | U all | $pTCR2EE10 | $box1 | 1.7V 200mA voltage regulator, up to 5.5V in, low dropout, SOT-553 | LDO fixed linear supply | SOT?553* | Package_TO_SOT_SMD:SOT-553
+TCR2EE18 | U all | $pTCR2EE10 | $box1 | 1.8V 200mA voltage regulator, up to 5.5V in, low dropout, SOT-553 | LDO fixed linear supply | SOT?553* | Package_TO_SOT_SMD:SOT-553
+TCR2EE185 | U all | $pTCR2EE10 | $box1 | 1.85V 200mA voltage regulator, up to 5.5V in, low dropout, SOT-553 | LDO fixed linear supply | SOT?553* | Package_TO_SOT_SMD:SOT-553
+TCR2EE19 | U all | $pTCR2EE10 | $box1 | 1.9V 200mA voltage regulator, up to 5.5V in, low dropout, SOT-553 | LDO fixed linear supply | SOT?553* | Package_TO_SOT_SMD:SOT-553
+TCR2EE20 | U all | $pTCR2EE10 | $box1 | 2V 200mA voltage regulator, up to 5.5V in, low dropout, SOT-553 | LDO fixed linear supply | SOT?553* | Package_TO_SOT_SMD:SOT-553
+TCR2EE24 | U all | $pTCR2EE10 | $box1 | 2.4V 200mA voltage regulator, up to 5.5V in, low dropout, SOT-553 | LDO fixed linear supply | SOT?553* | Package_TO_SOT_SMD:SOT-553
+TCR2EE25 | U all | $pTCR2EE10 | $box1 | 2.5V 200mA voltage regulator, up to 5.5V in, low dropout, SOT-553 | LDO fixed linear supply | SOT?553* | Package_TO_SOT_SMD:SOT-553
+TCR2EE27 | U all | $pTCR2EE10 | $box1 | 2.7V 200mA voltage regulator, up to 5.5V in, low dropout, SOT-553 | LDO fixed linear supply | SOT?553* | Package_TO_SOT_SMD:SOT-553
+TCR2EE275 | U all | $pTCR2EE10 | $box1 | 2.75V 200mA voltage regulator, up to 5.5V in, low dropout, SOT-553 | LDO fixed linear supply | SOT?553* | Package_TO_SOT_SMD:SOT-553
 TLV1117-15 | U all | $pAMS1117_1_5 | $box2 | 1.5V 800mA voltage regulator, low dropout, TO-220/TO-252/TO-263/SOT-223 | LDO fixed linear supply | SOT?223* TO?263* TO?252* TO?220*
 TLV1117-18 | U all | $pAMS1117_1_5 | $box2 | 1.8V 800mA voltage regulator, low dropout, TO-220/TO-252/TO-263/SOT-223 | LDO fixed linear supply | SOT?223* TO?263* TO?252* TO?220*
 TLV1117-25 | U all | $pAMS1117_1_5 | $box2 | 2.5V 800mA voltage regulator, low dropout, TO-220/TO-252/TO-263/SOT-223 | LDO fixed linear supply | SOT?223* TO?263* TO?252* TO?220*

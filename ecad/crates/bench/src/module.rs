@@ -232,8 +232,8 @@ fn by_words(text: &str, is_mains: bool, is_dual: bool) -> Option<Told> {
             "VOUT" => Some(false),
             _ => side(after).or_else(|| side(before)),
         };
-        // `+15V/-9V Vout`: the second is negative, and both are what comes out.
-        let is_below = text[..n.start].ends_with("/-");
+        // `+15V/-9V Vout`, `+15V and -9V output`: the second is negative, and both are what comes out.
+        let is_below = ["/-", " AND -"].iter().any(|w| text[..n.start].ends_with(w));
         match own {
             Some(true) if takes.is_none() => takes = Some((n.least, n.most)),
             Some(true) => {}
@@ -243,6 +243,7 @@ fn by_words(text: &str, is_mains: bool, is_dual: bool) -> Option<Told> {
             }
             Some(false) if n.is_both => makes.extend([n.least, -n.least]),
             Some(false) => makes.push(n.least),
+            None if is_below => unsure.push(-n.least),
             None => unsure.push(n.least),
         }
     }
@@ -284,6 +285,7 @@ fn by_words(text: &str, is_mains: bool, is_dual: bool) -> Option<Told> {
     let is_wide = matches!(takes, Takes::Volts([a, _, b]) if b > 1.3 * a);
     let is_loose = !is_mains
         && (text.contains("UNREGULATED")
+            || text.contains("NOT REGULATED")
             || !text.contains("REGULATED") && !is_wide && amps * first.abs() < 3.5);
     Some(Told { takes, makes, amps, is_loose, is_named: false })
 }
@@ -315,6 +317,12 @@ fn pin(name: &str) -> Option<Pin> {
         _ => return None,
     })
 }
+
+/// What the description of a module has in it, in KiCad's libraries and in ours.
+const SAID: [&str; 10] = [
+    "DC/DC", "DC-DC", "AC/DC", "AC-DC", "ACDC", "ISOLATED", "OUTPUT EMC", "CONVERTER MODULE",
+    "SUPPLY FOR THE MAINS", "SWITCHING REGULATOR",
+];
 
 /// What a module with such pins is, by its description and its name, both in capitals. The numbers are
 /// those of its pins: input and back, and each output with what it is measured against.
@@ -358,9 +366,7 @@ fn find(
         _ => return None,
     };
     let is_dual = places.len() == 2;
-    let is_said = ["DC/DC", "DC-DC", "AC/DC", "AC-DC", "ACDC", "ISOLATED", "OUTPUT EMC"]
-        .iter()
-        .any(|w| about.contains(w));
+    let is_said = SAID.iter().any(|w| about.contains(w));
     let told = is_said.then(|| by_words(about, is_mains, is_dual)).flatten();
     let told = told.or_else(|| by_name(names, is_mains, is_dual));
     let told = told.or_else(|| nets(input, &places).filter(|_| !is_mains))?;
@@ -603,10 +609,16 @@ mod tests {
         assert!((own.amps - 1.0 / 9.0).abs() < 1e-9);
         let own = words("5.2kVDC Isolated 2W Gate Drive, 15V Vin, +15V/-9V Vout", false, true);
         assert_eq!((own.makes, own.takes.usual()), (vec![15.0, -9.0], 15.0));
+        let own = words("Isolated DC/DC converter, 2W, 5V input, +15V and -8.7V output, 5.2kVDC isolation", false, true);
+        assert_eq!((own.makes, own.takes.usual()), (vec![15.0, -8.7], 5.0));
         let own = words("1W 5V to 12V 84mA DC-DC Converter with 1.5kV isolation", false, false);
         assert_eq!((own.makes, own.takes.usual(), own.amps), (vec![12.0], 5.0, 0.084));
         let own = words("Meanwell AC/DC converter, 80-264VAC, output 24V, 10 watts", true, false);
         assert_eq!((own.makes, own.takes), (vec![24.0], Takes::Mains));
+        let own = words("Supply for the mains, 5.52W, 24V output, 230mA", true, false);
+        assert_eq!((own.makes, own.amps), (vec![24.0], 0.23));
+        let own = words("Isolated DC/DC converter, 1W, 4.5-5.5V input, 5V output, 200mA, not regulated, SIP-7", false, false);
+        assert_eq!((own.makes, own.amps, own.is_loose), (vec![5.0], 0.2, true));
         let own = words("Compact AC/DC board mount power module 3W 3.3V", true, false);
         assert!((own.amps - 3.0 / 3.3).abs() < 1e-9);
     }

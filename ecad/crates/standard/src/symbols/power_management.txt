@@ -382,7 +382,7 @@ TPS2069CDBV | U all | $pTPS2051CDBV | $box1 | Switches a supply, limits the curr
 $pTPS2116DRL = 1=GND@0,-10.16u2.54power_in 2=VOUT@10.16,5.08l2.54power_out 3=VIN1@-10.16,5.08r2.54power_in 4=PR1@-10.16,2.54r2.54input 5=MODE@-10.16,-2.54r2.54input 6=VIN2@-10.16,-5.08r2.54power_in 7=VOUT@10.16,5.08l2.54power_outhidden 8=ST@10.16,-5.08l2.54open_collector
 TPS2116DRL | U all | $pTPS2116DRL | $box7 | Chooses one of two supplies, 1.6V to 5.5V, 2.5A, 40mΩ, SOT-583-8 | power mux multiplexer | SOT?5?3* | Package_TO_SOT_SMD:SOT-583-8
 $pTPS22810DBV = 1=VIN@-10.16,2.54r2.54power_in 2=GND@0,-7.62u2.54power_in 3=EN/UVLO@-10.16,0r2.54input 4=CT@10.16,-2.54l2.54output 5=QOD@10.16,0l2.54open_collector 6=VOUT@10.16,2.54l2.54power_out
-TPS22810DBV | U2 all | $pTPS22810DBV | $box1 | Switches a supply, 2.7V to 18V, 2A, 79mΩ, SOT-23-6 | load switch | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+TPS22810DBV | U all | $pTPS22810DBV | $box1 | Switches a supply, 2.7V to 18V, 2A, 79mΩ, SOT-23-6 | load switch | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
 $pTPS22810DRV = 1=VOUT@10.16,2.54l2.54power_out 2=QOD@10.16,0l2.54open_collector 3=CT@10.16,-2.54l2.54output 4=GND@0,-7.62u2.54power_in 5=EN/UVLO@-10.16,0r2.54input 6=VIN@-10.16,2.54r2.54power_in 7=GND@0,-7.62u2.54hidden
 TPS22810DRV | U all | $pTPS22810DRV | $box1 | Switches a supply, 2.7V to 18V, 3A, 79mΩ, WSON-6 | load switch | WSON*1EP*2x2mm*P0.65mm* | Package_SON:WSON-6-1EP_2x2mm_P0.65mm_EP1x1.6mm
 $pTPS22917DBV = 1=VIN@-10.16,2.54r2.54power_in 2=GND@0,-7.62u2.54power_in 3=ON@-10.16,-2.54r2.54input 4=CT@-10.16,0r2.54output 5=QOD@10.16,-2.54l2.54open_collector 6=VOUT@10.16,2.54l2.54power_out

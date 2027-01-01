@@ -625,6 +625,36 @@ pub fn symbols() -> Vec<Symbols> {
             symbols: table::read(include_str!("driver_display.txt")),
         },
         Symbols {
+            name: "Display_Character",
+            description: "Digits of 7 segments and displays for letters",
+            symbols: table::read(include_str!("display_character.txt")),
+        },
+        Symbols {
+            name: "Display_Graphic",
+            description: "Displays that show pictures",
+            symbols: table::read(include_str!("display_graphic.txt")),
+        },
+        Symbols {
+            name: "Oscillator",
+            description: "Oscillators and chips that make clocks",
+            symbols: table::read(include_str!("oscillator.txt")),
+        },
+        Symbols {
+            name: "Sensor_Temperature",
+            description: "Sensors of temperature, thermocouples and platinum resistors",
+            symbols: table::read(include_str!("sensor_temperature.txt")),
+        },
+        Symbols {
+            name: "Audio",
+            description: "Chips for sound",
+            symbols: table::read(include_str!("audio.txt")),
+        },
+        Symbols {
+            name: "Potentiometer_Digital",
+            description: "Adjustable resistors set by a processor",
+            symbols: table::read(include_str!("potentiometer_digital.txt")),
+        },
+        Symbols {
             name: "Regulator_Linear",
             description: "Linear voltage regulators by their order numbers",
             symbols: table::read(include_str!("regulator_linear.txt")),

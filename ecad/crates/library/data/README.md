@@ -20,14 +20,18 @@ cargo run --release -p xtask --features pack -- pack ../kicad-symbols ../kicad-f
 
 ## Parts that follow from standards
 
-`standard.pack` has footprints that are our own work and take the place of KiCad's under the same names:
+`standard.pack` has footprints and symbols that are our own work and take the place of KiCad's under the same names:
 screw holes, packages of chips, resistors, capacitors, connectors and more. Crate `ecad-standard`
-draws them from the sizes in standards (ISO 273, ISO 7380, DIN 965, ISO 14580, ISO 7089) and data sheets,
-nothing is taken from KiCad's files. They have the licence of this program.
+draws the footprints from the sizes in standards (ISO 273, ISO 7380, DIN 965, ISO 14580, ISO 7089) and data
+sheets, nothing in them is taken from KiCad's files. They have the licence of this program.
 
 ```sh
 cargo run --release -p xtask --features pack -- standard
 ```
+
+It has symbols too, drawn by us, with our own texts and figures from data sheets. Names, numbers, places and kinds of
+their pins, and the volts and amperes of parts whose sheet nobody read yet, follow KiCad's symbols, so that every
+schematic opens as before.
 
 ## Parts made from data sheets
 
