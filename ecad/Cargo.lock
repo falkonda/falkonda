@@ -7294,11 +7294,13 @@ name = "xtask"
 version = "0.2.0"
 dependencies = [
  "dunce",
+ "ecad-board",
  "ecad-library",
  "ecad-models",
  "ecad-renew",
  "ecad-sexpr",
  "ecad-solid",
+ "ecad-space",
  "ecad-standard",
  "rayon",
  "resvg",
