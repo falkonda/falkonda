@@ -204,6 +204,11 @@ impl Watch {
         self.is_over(|t| t.over)
     }
 
+    /// Whether somebody asked it to [end](Watch::stop). Unlike when the time is up, nobody waits for a finished work then.
+    pub fn is_given_up(&self) -> bool {
+        self.own.line().any(|c| c.stopped.load(Relaxed))
+    }
+
     /// Whether the time is nearly up, and the work should only finish what it has. Also if it is stopped.
     pub fn is_late(&self) -> bool {
         self.is_over(|t| t.late)

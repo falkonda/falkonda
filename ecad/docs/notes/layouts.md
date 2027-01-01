@@ -50,7 +50,7 @@ First table: 26 December 2026. Second: 31 December, with the newer router and a 
 
 | Board, 31 December 2026 | Usual | Smallest | Saved | How | KiCad 11, errors and open, usual / smallest |
 | --- | --- | --- | --- | --- | --- |
-| ecc83 | 51 × 36 mm | 49 × 35 mm | 7 % | closer | 0, 0 / 0, 0 |
+| ecc83 | 51 × 36 mm | 49 × 35 mm | 7 % | fine tracks | 0, 0 / 0, 0 |
 | bmps | 33 × 24 mm | 30 × 21.5 mm | 19 % | fine tracks | 0, 0 / 0, 0 |
 | high-current-power | 34 × 25 mm | 27 × 19.5 mm | 38 % | closer, smaller packages, both sides, fine tracks | 8, 0 / 2, 0 |
 | sidloc-rffe, 4 layers | 37 × 26 mm | 40 × 18.5 mm | 23 % | fine tracks | 0, 0 / 0, 0 |

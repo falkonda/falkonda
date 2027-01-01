@@ -11,7 +11,7 @@ use ecad_arrange::{Form, Options, Trial, fit, names, signs, place_and_route_with
 use ecad_autoroute::wishes::Wishes;
 use ecad_autoroute::{ground_vias, route_as_wished};
 use ecad_blocks::Layouts;
-use ecad_board::{Board, EditError, Footprint};
+use ecad_board::{Board, EditError, Footprint, NetId};
 use ecad_classes::Plan;
 use ecad_compute::{Compute, Watch};
 use ecad_library::Libraries;
@@ -263,12 +263,15 @@ pub fn complete(
         // pads hang on, which get tracks then.
         const ROUNDS: usize = 3;
         let mut laid = HashSet::new();
+        let mut was_open = false;
         for _ in 0..ROUNDS {
             let is_isolated = has_areas && ecad_isolation::free_areas(&mut board)?;
             let rules = Rules::load(&board, &Places::new(&board));
             // Vias between ground areas come at the end, where these are for good.
             let wishes = Wishes { no_ground_vias: true, ..Wishes::of(&board).0 };
-            let copper = route_as_wished(&board, &rules, &wishes, compute, watch).copper;
+            let routed = route_as_wished(&board, &rules, &wishes, compute, watch);
+            was_open |= !routed.open.is_empty() || !routed.copper.tracks.is_empty();
+            let copper = routed.copper;
             let is_done = copper.tracks.is_empty() && copper.vias.is_empty();
             copper.add_to(&mut board)?;
             laid.extend(copper.nets());
@@ -277,7 +280,12 @@ pub fn complete(
             }
         }
         ecad_flex::lay_new(&mut board, &laid)?;
-        if !laid.is_empty() && !watch.is_stopped() && !Wishes::of(&board).0.no_lengths {
+        // While something was open, no track got its length yet. That is worth a little more than the time there was.
+        if was_open {
+            laid.extend(new_tracks(&board, before));
+        }
+        if !laid.is_empty() && !watch.is_given_up() && !Wishes::of(&board).0.no_lengths {
+            watch.begin("matching the lengths");
             ecad_tune::tune_new(&mut board, laid)?;
         }
         if gets_ground {
@@ -318,6 +326,13 @@ pub fn complete(
     let text = format!("There is no free place to print {}, so it lies where the schematic left it", names.join(", "));
     let doubt = (!homeless.is_empty()).then_some(Doubt { about: About::Outline, text, nodes: homeless });
     Ok((board, doubt))
+}
+
+/// The nets that have tracks now and had none `before`.
+fn new_tracks(board: &Board, before: &Board) -> HashSet<NetId> {
+    let name = |b: &Board, n: NetId| b.nets[n.0 as usize].clone();
+    let old: HashSet<String> = before.tracks.iter().map(|t| name(before, t.net)).collect();
+    board.tracks.iter().map(|t| t.net).filter(|&n| !old.contains(&name(board, n))).collect()
 }
 
 /// What became of the names of small parts, if they had to go.
