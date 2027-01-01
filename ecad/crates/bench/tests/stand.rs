@@ -87,21 +87,21 @@ fn stops_change_nothing_on_an_esp32() {
 /// that changes nothing.
 #[test]
 fn voltages_make_it_stand_still() {
-    for is_risc in [false, true] {
+    for (is_risc, level) in [(false, 1.5), (true, 1.7)] {
         let mut t = swing(is_risc);
         run(&mut t, |_, _| panic!());
         let plain = left(&mut t, is_risc);
 
         let mut t = swing(is_risc);
         let (rc, out) = (t.net("/RC"), t.net("/OUT"));
-        let above = t.live.look_for(rc, When::Above(1.5)).unwrap();
+        let above = t.live.look_for(rc, When::Above(level)).unwrap();
         let falls = t.live.look_for(out, When::Falls).unwrap();
         let mut counts = [0; 2];
         run(&mut t, |t, _| {
             let [Stopped::Eye(id)] = *t.live.stands() else { panic!("{:?}", t.live.stands()) };
             if id == above {
                 counts[0] += 1;
-                assert!((t.volts("/RC") - 1.5).abs() < 1e-6, "{}", t.volts("/RC"));
+                assert!((t.volts("/RC") - level).abs() < 1e-6, "{}", t.volts("/RC"));
             } else {
                 assert_eq!(id, falls);
                 counts[1] += 1;
