@@ -38,6 +38,11 @@ impl Layers {
     }
 }
 
+/// All that is drawn on a layer, as it goes to the factory, as one area.
+pub fn area_on(board: &Board, layer: Layer) -> PolySet {
+    drawn(board, &[layer]).first().map(|o| together(o)).unwrap_or_default()
+}
+
 fn path(p: &Path) -> Vec<Pt> {
     let mut out = vec![p.start];
     for s in &p.steps {

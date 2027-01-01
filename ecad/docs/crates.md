@@ -58,6 +58,7 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `switches` | Puts the switches of a keyboard, each with its diode, where its layout says |
 | `mill` | A board from a small milling machine: gaps around the copper, holes, and the board cut out, as G-code |
 | `pinout` | A picture of a board with a label at each pin of its plugs |
+| `stencil` | Stencils for solder paste, to print in 3D or to cut out of foil |
 | `show` | A design as one page for any browser, to look at, search and follow |
 | `paper` | Writes scenes as PDF and SVG, with lines that stay lines |
 | `drawing` | Drawings of a board for the board house and for assembly, as a PDF, with what a person changes on them |

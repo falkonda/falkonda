@@ -47,6 +47,18 @@ says that it only goes by what is usual. Then look at the part and its data shee
 
 Don't plug it in yet. [The first switch-on](what-can-go-wrong.md#first-switch-on) tells you where to measure first.
 
+## A stencil from your 3D printer
+
+A stencil puts solder paste on all pads at once. Click **Make** at the top and then **Solder paste stencil**. `NAME stencil front.stl` lies next to your board, and one for the
+back if there are pads too.
+
+1. Print it as it lies, with layers of 0.1 mm. The plate is 0.2 mm thick. Allow thin walls in the settings of your printer's program.
+2. Turn it over and lay it on the board. The low wall around it holds it in its place.
+3. Draw the paste over it with an old card, and lift it straight up.
+
+It fits resistors, capacitors and chips whose pins are 1 mm apart or more. For finer ones it says how many walls are too thin for a usual nozzle: order a steel stencil with
+the boards then. It is new, and nobody has printed one yet: start with a board that is not urgent.
+
 ## As a command
 
 ```sh
@@ -54,4 +66,8 @@ ecad build board.kicad_pcb
 
 # for one variant only
 ecad build board.kicad_pcb --variant NAME
+
+# a stencil for a 3D printer, and one as lines for a foil cutter or a laser
+ecad stencil board.kicad_pcb stencil.stl
+ecad stencil board.kicad_pcb stencil.svg --back
 ```

@@ -330,7 +330,7 @@ wait 0.5 ctrl key k up wait 0.3 type key wait 0.1 type "board l" wait 0.6 key en
 [coil-of-tracks] tag/tag.kicad_pcb 960x600 0,0
 at 500 460
 film
-wait 0.4 glide 370 335 0.6 click wait 0.5 ctrl key k up wait 0.3 type coil wait 0.6 key enter wait 1 glide-to "coil both" 0.8 click sleep 2 wait 1.5 glide-to "Make L1 of it" 0.8 click sleep 1 wait 2.4
+wait 0.4 glide 370 335 0.6 click wait 0.5 ctrl key k up wait 0.3 type coil wait 0.6 key enter wait 1 glide-to "coil Square" 0.8 click sleep 2 wait 1.5 glide-to "Make L1 of it" 0.8 click sleep 1 wait 2.4
 
 [logo-and-code] clock/clock.kicad_pcb 960x600 0,0
 at 560 540
@@ -340,7 +340,7 @@ wait 0.4 ctrl key k up wait 0.3 type logo wait 0.6 key enter wait 0.2 drop clock
 [mill-at-home] blink/blink.kicad_pcb 960x600 0,0
 at 560 500
 film
-wait 0.5 do Make wait 0.2 key escape do Mill sleep 2 wait 2 glide-to "Write the files" 0.9 click sleep 1 wait 2
+wait 0.5 ctrl key k up wait 0.3 type mill wait 0.7 key enter sleep 2 wait 1.8 glide-to "Write the files" 0.9 click sleep 1 wait 2
 
 [plugin-names] station/weather-station.kicad_pcb 960x600 0,0
 at 560 500

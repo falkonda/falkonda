@@ -176,3 +176,23 @@ fn a_pinout_shows_what_each_pin_is_called() {
     assert!(drawing.contains("J1; 1: GND; 2: +5V"));
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn a_stencil_for_each_side_with_paste() {
+    let dir = std::env::temp_dir().join(format!("ecad-stencil-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("a.kicad_pcb");
+    let part = |side: &str| format!("(footprint \"R\" (layer \"{side}.Cu\") (at 5 5) (pad \"1\" smd rect (at 0 0) (size 1 1) (layers \"{side}.Cu\" \"{side}.Paste\") (net \"\")))");
+    let board = "(kicad_pcb (version 20250901) (generator \"t\") (layers (0 \"F.Cu\" signal) (2 \"B.Cu\" signal) (25 \"Edge.Cuts\" user) (35 \"F.Paste\" user) (34 \"B.Paste\" user)) (gr_rect (start 0 0) (end 20 20) (stroke (width 0.1)) (layer \"Edge.Cuts\")) PARTS)";
+    std::fs::write(&path, board.replace("PARTS", "")).unwrap();
+    let mut p = Person::at(Document::open(&path).unwrap());
+    p.app.run(Command::Stencil);
+    assert!(p.app.notice.as_ref().unwrap().text.contains("needs no stencil"));
+    std::fs::write(&path, board.replace("PARTS", &format!("{} {}", part("F"), part("B")))).unwrap();
+    let mut p = Person::at(Document::open(&path).unwrap());
+    assert_eq!(saved(&mut p, Command::Stencil), Some(dir.join("a stencil front.stl")));
+    let said = &p.app.notice.as_ref().unwrap().text;
+    assert!(said.contains("next to the board. One for the front"), "{said}");
+    assert!(std::fs::read(dir.join("a stencil back.stl")).unwrap().starts_with(b"Falkonda stencil"));
+    std::fs::remove_dir_all(dir).unwrap();
+}

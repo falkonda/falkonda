@@ -228,6 +228,7 @@ From the finished board to the parcel. How to use them: [Files for the factory](
 | **Export 3D for Blender** |  | A glTF file, also for web pages: each part with its name. *After 0.8.0* |
 | **Render picture** |  | The finished board from the front, the back and at an angle. *After 0.8.0* |
 | **Pinout picture** |  | The board with a label at each pin of its plugs, or of the selected parts. *After 0.8.0* |
+| **Solder paste stencil** |  | To print in 3D: a plate with the openings, and a wall that holds it on the board. *After 0.8.0* |
 | **Share as web page** |  | For somebody without a program for boards: all sheets and the board in any browser. *After 0.8.0* |
 | **Export board view** |  | For OpenBoardView: whoever repairs the board sees each pin and its net. *After 0.8.0* |
 | **Mill at home** |  | For a small milling machine: gaps around the copper, holes and the outline. *After 0.8.0* |

@@ -552,6 +552,7 @@ const WORDS: Words = &[
     (Command::Photo, &[KiCad], &["PcbDraw", "Raytracing", "Export Current View as PNG", "render3d"]),
     (Command::Photo, &[], &["Picture of the board", "Photo of the board", "Image of the board", "PNG", "Export image", "Product picture", "Board image for a shop", "Screenshot"]),
     (Command::Pinout, &[], &["Pin diagram", "Pin map", "Pin labels", "Which pin is which", "Picture with pin names", "Label the connectors", "Pins of a plug"]),
+    (Command::Stencil, &[], &["Paste stencil", "Paste mask", "Solder stencil", "3D printed stencil", "STL", "Stencil frame", "Stencil alignment"]),
     (Command::Share, &[KiCad], &["KiCanvas", "Web viewer"]),
     (Command::Share, &[Altium], &["Altium 365 Viewer", "Share"]),
     (Command::Share, &[], &["Web page", "HTML viewer", "Show the design to somebody", "View in browser", "Share my design", "Send the design to somebody", "Publish"]),

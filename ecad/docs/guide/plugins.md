@@ -16,6 +16,7 @@ Nothing has to be installed, nothing breaks with the next version, and each of t
 | Freerouting, KiCadRoutingTools, OrthoRoute | **Autoroute** | [Place and route](place-and-route.md) |
 | JLCPCB Tools, Fabrication Toolkit, GerberZipper | **Fabrication files (Gerber)** | [Files for the factory](make.md) |
 | KiKit, SparkFun Panelizer | **Panelize** | [Several boards on one sheet](panels.md) |
+| KiKit stencil | **Solder paste stencil** | [A stencil from your 3D printer](solder-by-hand.md#a-stencil-from-your-3d-printer). *After 0.8.0* |
 | KiCAD MCP Server | **Work with an AI** | [Work with an AI](work-with-an-ai.md) |
 | SKiDL, kicad-python | **Script console** | [Commands and scripts](commands.md#4-write-a-script) |
 | KiBot | **Fabrication files (Gerber)** | [Check each change by itself](commands.md#3-check-each-change-by-itself) |

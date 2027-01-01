@@ -16,6 +16,7 @@ pub use file::{Model, Node, Paint, Skin, What};
 pub use file::write as u3d;
 pub use photo::{Flat, Shot, photo};
 pub use picture::{draw, draw_clear, on_picture};
+pub use plate::area_on;
 pub use view::View;
 
 use ecad_board::Board;

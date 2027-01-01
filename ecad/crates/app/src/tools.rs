@@ -318,6 +318,7 @@ commands! {
     Mill "Mill at home" "" Make Mill Board Board "G-code for a small milling machine: gaps around the copper, holes and the outline",
     Photo "Render picture" "" Make Photo Board Parts "The finished board from the front, the back and at an angle, for a shop or a guide",
     Pinout "Pinout picture" "" Make Pinout Board Parts "The board with a label at each pin of its plugs, or of the selected parts, for a page or a guide",
+    Stencil "Solder paste stencil" "" Make Stencil Board Parts "To print in 3D: a plate with the openings, and a wall that holds it on the board",
     Share "Share as web page" "" Make Share Any Design "For somebody without a program for boards: all sheets and the board in any browser",
     FirstOn "Board bring-up" "Shift F10" Make Meter Board Parts "Your real board is here: where to measure, and what is broken",
 

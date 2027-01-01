@@ -102,6 +102,7 @@ mod simulate;
 pub mod skill;
 mod pdf3d;
 mod pinout;
+mod stencil;
 mod remarks;
 mod step;
 mod panel;
@@ -198,6 +199,9 @@ ecad: tools for KiCad boards and schematics
   ecad pinout BOARD OUT.png     the board from above with a label at each pin of its plugs: what it is called and which
                                 pin of the chip it reaches. OUT.svg stays sharp at any size. PART... labels these
                                 instead; --back, --width 1600, --on white, --no-parts
+  ecad stencil BOARD OUT.stl    a stencil for solder paste to print in 3D, with a low wall that holds it on the board;
+                                OUT.svg has the openings as lines for a cutter. --back, --flat leaves out the wall,
+                                --thick 0.2, --gap 0.2 between board and wall, --wall 5, --high 1.2
   ecad glb BOARD OUT.glb        the board with its parts for Blender and web pages (glTF 2.0), each part by its name
                                 Both take --no-parts, --all-parts, --flat, --fold, --variant NAME
   ecad coil BOARD [PART]       a coil of tracks on the board, or in the place of a part: --value 4.7uH finds the turns,
@@ -1051,6 +1055,7 @@ pub fn run() -> ExitCode {
         ["code", file, text, options @ ..] => art::code(file, text, options),
         ["photo", file, out, options @ ..] => pdf3d::run(pdf3d::To::Photo, file, out, options),
         ["pinout", file, out, options @ ..] => pinout::run(file, out, options),
+        ["stencil", file, out, options @ ..] => stencil::run(file, out, options),
         ["glb", file, out, options @ ..] => pdf3d::run(pdf3d::To::Gltf, file, out, options),
         ["board-view", file, out] => view::run(file, out),
         ["mill", file, options @ ..] => mill::run(file, options),

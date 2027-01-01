@@ -14,6 +14,7 @@ pub(crate) const PLUGINS: Words = &[
     (Command::Script, &[KiCad], &["SKiDL", "kicad-python", "pykicad", "Python console"]),
     (Command::Photo, &[KiCad], &["PcbDraw"]),
     (Command::Pinout, &[KiCad], &["kicad-pinout-generator", "PinOut Generator"]),
+    (Command::Stencil, &[KiCad], &["KiKit stencil", "solder stencil generator"]),
     (Command::BareTracks, &[KiCad], &["Mask Expander"]),
     (Command::Share, &[KiCad], &["KiCanvas"]),
     (Command::Bring, &[KiCad], &["altium2kicad"]),

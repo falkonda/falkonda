@@ -103,6 +103,7 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::Mill => (4.0, "The bit goes around each track, and what is left are the tracks.", mill),
         Command::Photo => (4.0, "Three pictures, with nothing behind the board.", space),
         Command::Pinout => (3.5, "Each pin gets a label with what it is called.", pinout),
+        Command::Stencil => (3.5, "The plate goes over the board, and paste comes only on the pads.", stencil),
         Command::Share => (4.4, "Send the file, or put it on a website. A click finds a net on the sheets and on the board.", signal),
         Command::Print => (3.4, "On paper, or as a PDF.", print),
         Command::Variants => (4.2, "One board, once with all parts and once with fewer.", variants),
@@ -735,6 +736,25 @@ fn square_ends(s: &mut Stage) {
     s.field([end - half, 48.0 - half], [end, 48.0 + half], 0.0, front().fade(near));
     s.line(&[[end, 20.0], [end, 76.0]], THIN, theme::TEXT.fade(0.6));
     s.ring(&pulled(BOARD[0], BOARD[1]), 1.6, layer(Layer::EDGE));
+}
+
+fn stencil(s: &mut Stage) {
+    let pads = [[34.0, 34.0], [34.0, 48.0], [34.0, 62.0], [72.0, 34.0], [72.0, 48.0], [72.0, 62.0]];
+    let small = |p: [f32; 2], r: f32| ([p[0] - r * 1.6, p[1] - r], [p[0] + r * 1.6, p[1] + r]);
+    s.field([16.0, 18.0], [92.0, 78.0], 0.0, laminate());
+    for p in pads {
+        let (a, b) = small(p, 3.4);
+        s.field(a, b, 0.0, front());
+    }
+    let down = s.since(0.5, 0.8);
+    let shift = 40.0 * (1.0 - down);
+    let plate = theme::TEXT.fade(0.35 * down.max(0.3));
+    s.field([10.0 + shift, 12.0], [98.0 + shift, 84.0], 2.0, plate);
+    for (i, p) in pads.into_iter().enumerate() {
+        let paste = s.since(1.5 + 0.12 * i as f32, 0.25);
+        let (a, b) = small(p, 3.0);
+        s.field(a, b, 0.0, Color::hex(0xB9BEC4).fade(paste));
+    }
 }
 
 fn pinout(s: &mut Stage) {

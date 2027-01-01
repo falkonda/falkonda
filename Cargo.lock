@@ -1458,6 +1458,7 @@ dependencies = [
  "ecad-solid",
  "ecad-space",
  "ecad-stackup",
+ "ecad-stencil",
  "ecad-step",
  "ecad-swap",
  "ecad-switches",
@@ -1838,6 +1839,7 @@ dependencies = [
  "ecad-solder",
  "ecad-space",
  "ecad-stackup",
+ "ecad-stencil",
  "ecad-step",
  "ecad-swap",
  "ecad-switches",
@@ -3153,6 +3155,18 @@ dependencies = [
  "ecad-sexpr",
  "ecad-shape",
  "ecad-signal",
+]
+
+[[package]]
+name = "ecad-stencil"
+version = "0.2.0"
+dependencies = [
+ "earcut",
+ "ecad-board",
+ "ecad-geom",
+ "ecad-poly",
+ "ecad-shape",
+ "ecad-u3d",
 ]
 
 [[package]]

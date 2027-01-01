@@ -4,7 +4,7 @@
 
 use crate::app::{App, Request};
 use crate::document::Target;
-use ecad_board::Board;
+use ecad_board::{Board, Layer};
 use ecad_compute::Compute;
 use ecad_library::Places;
 use ecad_schematic::Design;
@@ -22,6 +22,8 @@ pub(crate) enum As {
     Photo,
     /// From above, with a label at each pin of the plugs.
     Pinout,
+    /// For solder paste, from a 3D printer.
+    Stencil,
     /// Parts, pins and nets, for whoever repairs it.
     Repair,
     /// For any browser, with the schematic.
@@ -38,6 +40,7 @@ impl As {
             As::Gltf => ["", "glb"],
             As::Photo => [" picture", "png"],
             As::Pinout => [" pinout", "png"],
+            As::Stencil => [" stencil front", "stl"],
             As::Repair => ["", "brd"],
             As::Share => [" design", "html"],
         }
@@ -51,6 +54,7 @@ impl As {
             As::Page => ecad_hand::MARK.as_bytes(),
             As::Gltf => b"\"generator\":\"Falkonda\"",
             As::Photo | As::Pinout => b"Software\0Falkonda",
+            As::Stencil => ecad_stencil::MARK.as_bytes(),
             As::Repair => ecad_fab::VIEW_MARK.as_bytes(),
             As::Share => ecad_show::MARK.as_bytes(),
         }
@@ -105,6 +109,9 @@ fn save(board: &Board, path: &Path, kind: As, chosen: &[String], folder: Option<
         ecad_save::write(&file, text)?;
         let says = vec!["OpenBoardView opens it: click a pin to see its net everywhere. Tracks are not in such files".to_owned()];
         return Ok(Written { file, parts, says, has_outline: true });
+    }
+    if kind == As::Stencil {
+        return save_stencils(board, path);
     }
     let mut finder = Finder::new(Places::of_user(path.parent().unwrap_or(Path::new("."))));
     let space = Space::new(board, &mut finder);
@@ -168,8 +175,32 @@ fn save(board: &Board, path: &Path, kind: As, chosen: &[String], folder: Option<
             says.push(format!("Labels at {} pins of {some}. The SVG file beside it stays sharp at any size", labels.len()));
             Ok(Written { file, parts: w.parts, says, has_outline: w.has_outline })
         }
-        As::Page | As::Repair | As::Share => unreachable!("it needs no bodies"),
+        As::Page | As::Repair | As::Share | As::Stencil => unreachable!("it needs no bodies"),
     }
+}
+
+/// One for each side that has pads for paste.
+fn save_stencils(board: &Board, path: &Path) -> std::io::Result<Written> {
+    let name = path.file_stem().unwrap_or_default().to_string_lossy();
+    let (mut files, mut says) = (Vec::new(), Vec::new());
+    for (is_back, side) in [(false, "front"), (true, "back")] {
+        let how = ecad_stencil::How { is_back, ..Default::default() };
+        if let Some(s) = ecad_stencil::stencil(board, how) {
+            let file = named(path, &format!(" stencil {side}"), "stl", ecad_stencil::MARK.as_bytes());
+            ecad_save::write(&file, s.stl(&name))?;
+            files.push(file);
+            let own = s.says();
+            if own.len() > says.len() {
+                says = own;
+            }
+        }
+    }
+    if files.len() > 1 {
+        says.insert(0, "One for the front and one for the back".to_owned());
+    }
+    let why = "There is no stencil to make: no pad wants solder paste, or the board has no closed outline";
+    let file = files.into_iter().next().ok_or_else(|| std::io::Error::other(why))?;
+    Ok(Written { file, parts: 0, says, has_outline: true })
 }
 
 /// Both halves of the project, as far as they are there.
@@ -233,6 +264,10 @@ impl App {
                 return self.tell("There is no plug on this board. Select the parts whose pins get labels".to_owned(), true);
             }
         }
+        let has_paste = |p: &ecad_board::Pad| p.layers.contains(Layer::F_PASTE) || p.layers.contains(Layer::B_PASTE);
+        if kind == As::Stencil && !board.footprints.iter().any(|f| f.pads.iter().any(has_paste)) {
+            return self.tell("No pad of this board wants solder paste, so it needs no stencil".to_owned(), true);
+        }
         let (folder, compute, wake) = (self.depth.folder.clone(), self.compute.clone(), self.wake.clone());
         let (send, saving) = channel();
         // It waits for work on the shared threads, so it has to be on one of its own.
@@ -257,8 +292,13 @@ impl App {
         match done {
             Ok(Ok(w)) => {
                 let name = w.file.file_name().unwrap_or_default().to_string_lossy();
-                let parts = if w.parts == 1 { "1 part".to_owned() } else { format!("{} parts", w.parts) };
-                let mut words = format!("“{name}” is written next to the board, with {parts}");
+                let parts = match w.parts {
+                    // A stencil has none.
+                    0 => String::new(),
+                    1 => ", with 1 part".to_owned(),
+                    n => format!(", with {n} parts"),
+                };
+                let mut words = format!("“{name}” is written next to the board{parts}");
                 for line in &w.says {
                     words = format!("{words}. {line}");
                 }
