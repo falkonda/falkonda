@@ -326,3 +326,20 @@ fn ripple_of_the_own_regulator_is_seen() {
     assert!((0.005..0.02).contains(&bare), "{bare}");
     assert!(calm < bare / 100.0, "{calm} instead of {bare}");
 }
+
+/// A resistor of unknown kind at a plug: numbers that tell nothing aren't offered, and setting it right makes it better.
+#[test]
+fn a_resistor_at_a_plug_gets_better_when_set_right() {
+    let desk = Desk::new(&[
+        table::plug("5V"),
+        two("Connector:Conn_01x02", "J2", "Sensor", "IN", "GND"),
+        resistor("R1", "10k 0.1%", "+5V", "IN"),
+        converter("MCP3208", "U2", "IN", "+5V"),
+    ]);
+    let ask = Asked { at: Some(1e4), ..Asked::default() };
+    let own = desk.tell(&[("+5V", 5.0)], &ask);
+    say(&own);
+    assert_eq!(own.unit, Unit::Ohms);
+    assert!((4e5..6e5).contains(&own.range.1), "{:?}", own.range);
+    assert!(own.likely(When::Set) < 0.5 * own.likely(When::New), "{} {}", own.likely(When::Set), own.likely(When::New));
+}

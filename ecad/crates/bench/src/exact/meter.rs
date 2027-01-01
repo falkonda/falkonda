@@ -157,7 +157,7 @@ impl Meter {
             && let Item::Amps { ends, .. } = &mut self.path.mesh.items[*i]
         {
             ends.reverse();
-            self.range = (-high, -low);
+            self.range = (0.0 - high, 0.0 - low);
         }
     }
 
@@ -429,7 +429,10 @@ impl Meter {
         let high = if b == all.len() { all[b - 1] } else { edge(all[b - 1], all[b]) };
         // Halving ends near a zero, and not at it.
         let clean = |v: f64| if v.abs() < 3e-5 * (high - low) { 0.0 } else { v };
-        (high > low).then_some((clean(low), clean(high)))
+        let (low, high) = (clean(low), clean(high));
+        // Against a resistor, no number is too large. But from some on nothing is told any more.
+        let high = if self.unit == Unit::Ohms && b == all.len() { self.where_reads((low, high), 0.98).unwrap_or(high) } else { high };
+        (high > low).then_some((low, high))
     }
 
     /// How much the reading changes for one unit of what is measured.
@@ -442,8 +445,7 @@ impl Meter {
 
     /// What is measured where the reading is at some part of the way between its ends. The reading of a resistance goes
     /// by a curve that has no end, so a part of the resistance would say little.
-    fn where_reads(&self, part: f64) -> Option<f64> {
-        let (mut low, mut high) = self.range;
+    fn where_reads(&self, (mut low, mut high): (f64, f64), part: f64) -> Option<f64> {
         let (a, b) = (self.at(low)?.read, self.at(high)?.read);
         let goal = a + (b - a) * part;
         for _ in 0..60 {
@@ -459,7 +461,7 @@ impl Meter {
         if self.unit == Unit::Celsius && (low..=high).contains(&25.0) {
             return 25.0;
         }
-        if let Some(half) = self.where_reads(0.5).filter(|_| self.unit == Unit::Ohms) {
+        if let Some(half) = self.where_reads(self.range, 0.5).filter(|_| self.unit == Unit::Ohms) {
             return half;
         }
         if low <= high * 0.05 { high / 2.0 } else { (low + high) / 2.0 }
@@ -467,7 +469,7 @@ impl Meter {
 
     /// Two places where it could be set right, far from each other but where people get to.
     pub fn marks(&self) -> [f64; 2] {
-        if self.unit == Unit::Ohms && let (Some(a), Some(b)) = (self.where_reads(0.1), self.where_reads(0.9)) {
+        if self.unit == Unit::Ohms && let (Some(a), Some(b)) = (self.where_reads(self.range, 0.1), self.where_reads(self.range, 0.9)) {
             return [a.min(b), a.max(b)];
         }
         let (mut low, mut high) = self.range;

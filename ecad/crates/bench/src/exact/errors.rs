@@ -31,6 +31,10 @@ const STEP: f64 = 0.288_675;
 const SLOWEST: f64 = 0.1;
 const PER_DECADE: f64 = 12.0;
 
+fn step(number: f64) -> &'static str {
+    if number == 1.0 { "step" } else { "steps" }
+}
+
 /// What one cause does, in parts of the whole range.
 #[derive(Clone, Debug)]
 pub(crate) struct Push {
@@ -282,10 +286,10 @@ impl Teller<'_, '_> {
                 add(Why::Converter, told, part, 0.0, Some(left));
             } else {
                 if let Some((v, part)) = in_steps("off") {
-                    add(Why::ConverterOffset, format!("zero off by up to {v} steps"), part, 0.0, None);
+                    add(Why::ConverterOffset, format!("zero off by up to {v} {}", step(v)), part, 0.0, None);
                 }
                 if let Some((v, part)) = bend {
-                    add(Why::Bend, format!("its line bends by up to {v} steps"), part, 0.0, Some(part));
+                    add(Why::Bend, format!("its line bends by up to {v} {}", step(v)), part, 0.0, Some(part));
                 }
                 add(Why::Steps, format!("{steps} steps"), 0.5 / steps, 0.0, Some(0.5 / steps));
             }

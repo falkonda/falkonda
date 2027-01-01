@@ -503,6 +503,9 @@ impl Bench<'_> {
         let teller = Teller { bench: self, meter: &meter, own: own.as_ref(), ask, celsius: &state.celsius, figures };
         let at = ask.at.unwrap_or_else(|| meter.usual()).clamp(meter.range.0, meter.range.1);
         let marks = meter.marks();
+        // A program sets the number itself right. What a divider tells of a resistor is bent, so there it is the reading.
+        let is_reading = meter.unit == Unit::Ohms;
+        let reads = |x: f64| meter.at(x).map(|h| h.read);
         let tell = |x: f64| -> Option<Vec<Cause>> {
             let (_, pushes) = teller.pushes(x)?;
             let slope = meter.slope(x)?;
@@ -511,13 +514,22 @@ impl Bench<'_> {
             // What the same cause does at both marks, where the program is told the truth.
             let same = |all: &(Vec<errors::Push>, f64), p: &errors::Push, k: usize| {
                 let found = all.0.iter().filter(|o| (o.part, o.why) == (p.part, p.why) && o.is_own == p.is_own).nth(k);
-                found.map_or(0.0, |o| if o.is_own { o.new } else { o.new / all.1 })
+                found.map_or(0.0, |o| match (o.is_own, is_reading) {
+                    (true, true) => o.new * all.1,
+                    (false, false) => o.new / all.1,
+                    _ => o.new,
+                })
+            };
+            let share = if is_reading {
+                (reads(x)? - reads(marks[0])?) / (reads(marks[1])? - reads(marks[0])?)
+            } else {
+                (x - marks[0]) / (marks[1] - marks[0])
             };
             Some(pushes.iter().enumerate().map(|(i, p)| {
                 let k = pushes[..i].iter().filter(|o| (o.part, o.why) == (p.part, p.why) && o.is_own == p.is_own).count();
                 let here = if p.is_own { p.new } else { p.new / slope };
                 let (a, b) = (same(&first, p, k), same(&second, p, k));
-                let line = a + (b - a) * (x - marks[0]) / (marks[1] - marks[0]);
+                let line = (a + (b - a) * share) / if is_reading { slope } else { 1.0 };
                 // Steps and bends are another for each number.
                 let set = p.left.map_or(here - line, |l| if p.is_own { l } else { l / slope });
                 teller.cause(p, slope, set.abs())
