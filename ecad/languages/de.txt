@@ -16250,1736 +16250,1736 @@ The broken part itself
 ~ {name} bekommt {is} an Pin {1} und hält etwa {limit} aus
 
 a contact of {name} carries {is}, and is made for {limit}
-?
+~ ein Kontakt von {name} trägt {is} und ist für {limit} gebaut
 
 {name} carries {is}, and is made for {limit}
-?
+~ {name} trägt {is} und ist für {limit} gebaut
 
 {name} turns {is} into heat, and is made for {limit}
-?
+~ {name} setzt {is} in Wärme um und ist für {limit} gebaut
 
 {name} gets {is}, and is made for {limit}
-?
+~ {name} bekommt {is} und ist für {limit} gebaut
 
 {1} gets {2} V the wrong way round
-?
+~ {1} bekommt {2} V verpolt
 
 {1} gets {2} V, and is made for {3} V
-?
+~ {1} bekommt {2} V und ist für {3} V gebaut
 
 {1} gets {2} V instead of {3} V, and nobody told what it bears
-?
+~ {1} bekommt {2} V statt {3} V, und nirgends steht, was es aushält
 
 {1} gets {2}, and small lights are made for 20 to 30 mA
-?
+~ {1} bekommt {2}, und kleine LEDs sind für 20 bis 30 mA gebaut
 
 The simulation found no answer: {why}.
-?
+~ Die Simulation fand keine Lösung: {why}.
 
 {1} blows
-?
+~ {1} brennt durch
 
 {1} goes to its limit of about {2}
-?
+~ {1} geht an seine Grenze von etwa {2}
 
 The battery at {1} gives all it can, taken as {most}
-?
+~ Die Batterie an {1} gibt alles, was sie kann, angenommen {most}
 
 The power supply at {1} gives all it can, taken as {most}
-?
+~ Das Netzteil an {1} gibt alles, was es kann, angenommen {most}
 
 The battery on {1} gives all it can, taken as {most}
-?
+~ Die Batterie auf {1} gibt alles, was sie kann, angenommen {most}
 
 The power supply on {1} gives all it can, taken as {most}
-?
+~ Das Netzteil auf {1} gibt alles, was es kann, angenommen {most}
 
 {1} stays off, as its enable pin has no voltage
-?
+~ {1} bleibt aus, denn sein Freigabe-Pin hat keine Spannung
 
 {1} gets too hot from {2} and switches itself off, again and again
-?
+~ {1} wird durch {2} zu heiß und schaltet sich ab, immer wieder
 
 {name} gives {1} and nothing stops it: a lithium cell can burn
-?
+~ {name} liefert {1}, und nichts hält es auf: Eine Lithiumzelle kann brennen
 
 The capacitor has {1} V the wrong way round, gets hot and can burst
-?
+~ Der Kondensator hat {1} V verpolt, wird heiß und kann platzen
 
 {n} more part takes harm|{n} more parts take harm
-?
+~ {n} weiteres Bauteil nimmt Schaden|{n} weitere Bauteile nehmen Schaden
 
 {n} more supply changes|{n} more supplies change
-?
+~ {n} weitere Versorgung ändert sich|{n} weitere Versorgungen ändern sich
 
 {n} more net changes|{n} more nets change
-?
+~ {n} weiteres Netz ändert sich|{n} weitere Netze ändern sich
 
 {names} stays dark
-?
+~ {names} bleibt dunkel
 
 {names} stay dark
-?
+~ {names} bleiben dunkel
 
 {1} stays dark
-?
+~ {1} bleibt dunkel
 
 This list doesn't make a board safe. It is a start for somebody who knows the rules for this product, and who checks it.
-?
+~ Diese Liste macht eine Leiterplatte nicht sicher. Sie ist ein Anfang für jemanden, der die Vorschriften für dieses Produkt kennt und sie prüft.
 
 This board is made for the mains. What hangs on them was not tried, nor what breaks through from there: that has to be done by somebody who is trained.
-?
+~ Diese Leiterplatte ist für Netzspannung gebaut. Was daran hängt, wurde nicht probiert, und auch nicht, was von dort durchschlägt: Das muss jemand tun, der dafür ausgebildet ist.
 
 One part breaks at a time. A short has {1} mΩ, and what a dying part does to others isn't followed.
-?
+~ Es fällt immer nur ein Bauteil aus. Ein Kurzschluss hat {1} mΩ, und was ein ausfallendes Bauteil mit anderen macht, wird nicht verfolgt.
 
 {at} gives {volts} V, and no more than {1}.
-?
+~ {at} liefert {volts} V und nicht mehr als {1}.
 
 {at} gives {volts} V.
-?
+~ {at} liefert {volts} V.
 
 Fuses blow from {1} times their current on. Regulators limit their current, and switch themselves off at {2}.
-?
+~ Sicherungen brennen ab dem {1}-Fachen ihres Stroms durch. Spannungsregler begrenzen ihren Strom und schalten sich bei {2} ab.
 
 Seen at rest, with all chips at their most: what programs do, tracks that burn, and what happens while something is switched isn't in it.
-?
+~ Im Ruhezustand betrachtet, mit allen Chips bei ihrem Höchsten: Was Programme tun, Leiterbahnen, die brennen, und was beim Schalten geschieht, ist nicht dabei.
 
 {name} {word} from {1} to {2} V
-?
+~ {name} {word} von {1} auf {2} V
 
 Yes: {1} reads {2} V, not {3}
-?
+~ Ja: {1} zeigt {2} V, nicht {3}
 
 Yes, by the current of its supply: {1} instead of {2}
-?
+~ Ja, am Strom der Versorgung: {1} statt {2}
 
 No. {1} would tell: {2} V, not {3}
-?
+~ Nein. {1} würde es zeigen: {2} V, nicht {3}
 
 Not known
-?
+~ Nicht bekannt
 
 No, and no voltage at rest tells it
-?
+~ Nein, und keine Spannung im Ruhezustand verrät es
 
 no voltage
-?
+~ keine Spannung
 
 as told
-?
+~ wie angegeben
 
 the test points of the board
-?
+~ die Testpunkte der Leiterplatte
 
 the board has no test points, so these are its supplies, as at the first switch-on
-?
+~ die Leiterplatte hat keine Testpunkte, deshalb sind das ihre Versorgungen, wie beim ersten Einschalten
 
 The test measures {nets} and the current of the supply ({from})
-?
+~ Der Test misst {nets} und den Strom der Versorgung ({from})
 
 # ---- web
 
 {1}, which is too small there
-?
+~ {1}, dort zu klein
 
 the way through {1}
-?
+~ der Weg durch {1}
 
 the resistance of {1}
-?
+~ der Widerstand von {1}
 
 the way into {1} itself
-?
+~ der Weg in {1} selbst
 
 the copper areas
-?
+~ die Kupferflächen
 
 what comes through {1}
-?
+~ was durch {1} kommt
 
 {1} and {2} ring with each other
-?
+~ {1} und {2} schwingen miteinander
 
 {says} ({1} %)
-?
+~ {says} ({1} %)
 
 many things together
-?
+~ vieles zusammen
 
 # ---- air
 
 its alarm doesn't move its pin
-?
+~ sein Alarm bewegt seinen Pin nicht
 
 its heater makes it no warmer
-?
+~ seine Heizung macht es nicht wärmer
 
 Temperature
-?
+~ Temperatur
 
 Humidity
-?
+~ Luftfeuchte
 
 Pressure
-?
+~ Druck
 
 Light
-?
+~ Licht
 
 # ---- blink
 
 it dims with 1 kHz and not with 97 kHz, and blinking all together is missing
-?
+~ es dimmt mit 1 kHz und nicht mit 97 kHz, und das gemeinsame Blinken fehlt
 
 # ---- clock
 
 its alarm and its countdown
-?
+~ sein Alarm und sein Countdown
 
 # ---- convert
 
 its alarm is missing
-?
+~ sein Alarm fehlt
 
 # ---- dacs
 
 its usual error
-?
+~ sein üblicher Fehler
 
 its usual error, and its address can't be told anew
-?
+~ sein üblicher Fehler, und seine Adresse lässt sich nicht ändern
 
 its usual error, its own reference isn't given at its pin, and its address is told as usual for its kind
-?
+~ sein üblicher Fehler, seine eigene Referenz liegt nicht an ihrem Pin an, und seine Adresse ist die übliche seiner Art
 
 # ---- lamp
 
 what it lights is shown as eight times eight dots, and not at the lamps themselves
-?
+~ was es leuchten lässt, wird als acht mal acht Punkte gezeigt und nicht an den LEDs selbst
 
 # ---- letters
 
 Japanese letters are shown as boxes
-?
+~ japanische Zeichen werden als Kästchen gezeigt
 
 gets letters or commands while it is still busy with the last one, and loses them
-?
+~ bekommt Zeichen oder Befehle, während es noch mit dem letzten beschäftigt ist, und verliert sie
 
 shows nothing, as the voltage at its pin for the contrast is too high
-?
+~ zeigt nichts, denn die Spannung an seinem Pin für den Kontrast ist zu hoch
 
 shows dark boxes, as the voltage at its pin for the contrast is too low
-?
+~ zeigt dunkle Kästchen, denn die Spannung an seinem Pin für den Kontrast ist zu niedrig
 
 # ---- memory
 
 commands with two or four lines at once are missing
-?
+~ Befehle mit zwei oder vier Leitungen gleichzeitig fehlen
 
 commands with two or four lines at once
-?
+~ Befehle mit zwei oder vier Leitungen gleichzeitig
 
 # ---- meters
 
 its usual error, and its alarms are missing
-?
+~ sein üblicher Fehler, und seine Alarme fehlen
 
 its usual error, and what is measured at its diodes is a temperature that is set
-?
+~ sein üblicher Fehler, und was an seinen Dioden gemessen wird, ist eine eingestellte Temperatur
 
 its usual error, its pin for pulses is missing, and what is measured at its diodes is a temperature that is set
-?
+~ sein üblicher Fehler, sein Pin für Pulse fehlt, und was an seinen Dioden gemessen wird, ist eine eingestellte Temperatur
 
 its usual error, and its amplifier or comparator at OUT is missing
-?
+~ sein üblicher Fehler, und sein Verstärker oder Komparator an OUT fehlt
 
 it tells how full a usual lithium cell is by its voltage alone, and its alarm is missing
-?
+~ es schätzt den Ladestand einer üblichen Lithiumzelle nur nach ihrer Spannung, und sein Alarm fehlt
 
 it tells how full a usual lithium cell is by its voltage alone, and measures no current
-?
+~ es schätzt den Ladestand einer üblichen Lithiumzelle nur nach ihrer Spannung und misst keinen Strom
 
 its usual error, and its own reference can't be seen at its pin
-?
+~ sein üblicher Fehler, und seine eigene Referenz ist an ihrem Pin nicht zu sehen
 
 its usual error, and it feels what is set and not the voltage of a thermocouple
-?
+~ sein üblicher Fehler, und es fühlt, was eingestellt ist, und nicht die Spannung eines Thermoelements
 
 its usual error, and its test of itself is missing
-?
+~ sein üblicher Fehler, und sein Selbsttest fehlt
 
 its usual error, its alarm and its other ways to send
-?
+~ sein üblicher Fehler, sein Alarm und seine anderen Arten zu senden
 
 Temperature at its diode
-?
+~ Temperatur an seiner Diode
 
 Temperature at its wires
-?
+~ Temperatur an seinen Leitungen
 
 Turning
-?
+~ Drehung
 
 # ---- motion
 
 only its I²C is simulated, not its SPI
-?
+~ nur sein I²C wird simuliert, nicht sein SPI
 
 the processor for motion (DMP) inside the chip
-?
+~ der Bewegungsprozessor (DMP) im Chip
 
 chips behind this one on its own bus
-?
+~ Chips hinter diesem an seinem eigenen Bus
 
 its alarm at a motion
-?
+~ sein Alarm bei einer Bewegung
 
 its test of itself
-?
+~ sein Selbsttest
 
 Tilt sideways
-?
+~ Neigung seitwärts
 
 Tilt forwards
-?
+~ Neigung vorwärts
 
 Weight
-?
+~ Gewicht
 
 Turning, x
-?
+~ Drehung, x
 
 Turning, y
-?
+~ Drehung, y
 
 Turning, z
-?
+~ Drehung, z
 
 # ---- port
 
 the short strong push as a pin goes high is missing
-?
+~ der kurze starke Impuls, wenn ein Pin auf high geht, fehlt
 
 pulls down at its pins
-?
+~ zieht an seinen Pins nach unten
 
 # ---- sensors
 
 its usual errors and noise, and its alarms and its queue are missing
-?
+~ seine üblichen Fehler und sein Rauschen, und seine Alarme und seine Warteschlange fehlen
 
 its usual errors and noise, and most of its alarms are missing
-?
+~ seine üblichen Fehler und sein Rauschen, und die meisten seiner Alarme fehlen
 
 Turned from north
-?
+~ Drehung gegen Norden
 
 it works out its position at once and without drift, and its alarms are missing
-?
+~ es berechnet seine Lage sofort und ohne Drift, und seine Alarme fehlen
 
 its usual errors and noise, and its resistance to gas is what is set and not told by a gas
-?
+~ seine üblichen Fehler und sein Rauschen, und sein Gaswiderstand ist der eingestellte und stammt nicht von einem Gas
 
 its usual error, and its alarm is missing
-?
+~ sein üblicher Fehler, und sein Alarm fehlt
 
 its usual errors, and it answers at once instead of after its measurement
-?
+~ seine üblichen Fehler, und es antwortet sofort statt nach seiner Messung
 
 its pins that tell the angle as a voltage or by pulses are missing
-?
+~ seine Pins, die den Winkel als Spannung oder durch Pulse angeben, fehlen
 
 its pin that tells the angle as a voltage is missing
-?
+~ sein Pin, der den Winkel als Spannung angibt, fehlt
 
 Resistance to gas
-?
+~ Gaswiderstand
 
 # ---- sound
 
 more than two places in a frame (TDM) are missing
-?
+~ mehr als zwei Plätze in einem Rahmen (TDM) fehlen
 
 what its outputs give is played as it is, and isn't seen by a probe or by what follows
-?
+~ was seine Ausgänge abgeben, wird so abgespielt, wie es ist, und ist weder für einen Tastkopf noch für das sichtbar, was folgt
 
 gets other than 32, 48 or 64 clocks for each frame of its sound, so it stays silent
-?
+~ bekommt andere als 32, 48 oder 64 Takte für jeden Rahmen seines Tons und bleibt deshalb stumm
 
 gets sound at a rate that its data sheet doesn't promise (8, 16, 32, 44.1, 48, 88.2 and 96 kHz)
-?
+~ bekommt Ton mit einer Abtastrate, die sein Datenblatt nicht verspricht (8, 16, 32, 44,1, 48, 88,2 und 96 kHz)
 
 # ---- split
 
 it pulls lines down itself instead of joining them
-?
+~ es zieht Leitungen selbst nach unten, statt sie zu verbinden
 
 it pulls lines down itself instead of joining them, and its alarms are missing
-?
+~ es zieht Leitungen selbst nach unten, statt sie zu verbinden, und seine Alarme fehlen
 
 # ---- steps
 
 current limit
-?
+~ Strombegrenzung
 
 is held in reset, as nothing is joined to its pin for that. Join it to the one for sleep, or to its logic supply
-?
+~ wird im Reset gehalten, denn mit seinem Pin dafür ist nichts verbunden. Verbinden Sie ihn mit dem für den Schlaf oder mit seiner Logikversorgung
 
 sleeps, as nothing is joined to its pin for that. Join it to its logic supply
-?
+~ schläft, denn mit seinem Pin dafür ist nichts verbunden. Verbinden Sie ihn mit seiner Logikversorgung
 
 gets pulses that are shorter than its data sheet allows, so it may miss steps
-?
+~ bekommt Pulse, die kürzer sind, als sein Datenblatt erlaubt, und lässt deshalb vielleicht Schritte aus
 
 # ---- stores
 
 its own number can't be asked for
-?
+~ seine eigene Nummer lässt sich nicht abfragen
 
 writing all of it at once is missing
-?
+~ alles auf einmal zu schreiben, fehlt
 
 # ---- waves
 
 the clock from outside
-?
+~ der Takt von außen
 
 # ---- alike
 
 Footprint types differ
-?
+~ Footprint-Typen sind verschieden
 
 'Allow bridged solder mask apertures between pads' settings differ
-?
+~ Einstellungen für „Brücken der Lötstoppmaske zwischen Pads erlauben“ sind verschieden
 
 Footprint stackup differs
-?
+~ Lagenaufbau des Footprints ist verschieden
 
 Net tie pad groups differ
-?
+~ Pad-Gruppen des Netzverbinders sind verschieden
 
 A barcode
-?
+~ Ein Barcode
 
 A rule area
-?
+~ Ein Regelbereich
 
 3D model differs.
-?
+~ 3D-Modell ist verschieden.
 
 {words} ({n} times).
-?
+~ {words} ({n}-mal).
 
 {what} count differs: {a} on the board, {b} in the library
-?
+~ Anzahl verschieden ({what}): {a} auf der Leiterplatte, {b} in der Bibliothek
 
 Graphic item
-?
+~ Grafik
 
 {1} differs
-?
+~ {1} ist verschieden
 
 Pad {1} is not in the library
-?
+~ Pad {1} ist nicht in der Bibliothek
 
 Pad {1} of the library is missing
-?
+~ Pad {1} der Bibliothek fehlt
 
 Pad {1} {words}
-?
+~ Pad {1} {words}
 
 pad to die length differs
-?
+~ Länge vom Pad zum Chip ist verschieden
 
 position differs
-?
+~ Position ist verschieden
 
 layers differ
-?
+~ Lagen sind verschieden
 
 pad type differs
-?
+~ Pad-Typ ist verschieden
 
 fabrication property differs
-?
+~ Fertigungseigenschaft ist verschieden
 
 orientation differs
-?
+~ Ausrichtung ist verschieden
 
 {words} on layer {1}
-?
+~ {words} auf Lage {1}
 
 pad shape type differs
-?
+~ Formtyp des Pads ist verschieden
 
 size differs
-?
+~ Größe ist verschieden
 
 shape offset from hole differs
-?
+~ Versatz der Form zur Bohrung ist verschieden
 
 trapezoid delta differs
-?
+~ Trapezversatz ist verschieden
 
 rounded corners differ
-?
+~ abgerundete Ecken sind verschieden
 
 chamfered corner sizes differ
-?
+~ Größen der abgeschrägten Ecken sind verschieden
 
 chamfered corners differ
-?
+~ abgeschrägte Ecken sind verschieden
 
 shape primitives differ
-?
+~ Grundformen sind verschieden
 
 drill shape differs
-?
+~ Form der Bohrung ist verschieden
 
 drill size differs
-?
+~ Größe der Bohrung ist verschieden
 
 Multiple rule areas differ
-?
+~ Mehrere Regelbereiche sind verschieden
 
 corner smoothing differs
-?
+~ Eckenglättung ist verschieden
 
 name differs
-?
+~ Name ist verschieden
 
 priority differs
-?
+~ Priorität ist verschieden
 
 keep-out settings differ
-?
+~ Einstellungen der Sperrfläche sind verschieden
 
 placement area settings differ
-?
+~ Einstellungen des Platzierungsbereichs sind verschieden
 
 pad connection property differs
-?
+~ Anbindung der Pads ist verschieden
 
 local clearance differs
-?
+~ eigener Abstand ist verschieden
 
 thermal relief gap differs
-?
+~ Spalt der Wärmefalle ist verschieden
 
 thermal relief spoke width differs
-?
+~ Stegbreite der Wärmefalle ist verschieden
 
 min thickness differs
-?
+~ Mindestdicke ist verschieden
 
 remove islands setting differs
-?
+~ Einstellung zum Entfernen von Inseln ist verschieden
 
 fill type differs
-?
+~ Füllart ist verschieden
 
 corners differ
-?
+~ Ecken sind verschieden
 
 # ---- bridges
 
 Rear solder mask aperture bridges items with different nets
-?
+~ Öffnung der hinteren Lötstoppmaske überbrückt Elemente verschiedener Netze
 
 Front solder mask aperture bridges items with different nets
-?
+~ Öffnung der vorderen Lötstoppmaske überbrückt Elemente verschiedener Netze
 
 # ---- chains
 
 Net chain {chain} nets have multiple tuning profiles assigned
-?
+~ Den Netzen der Netzkette {chain} sind mehrere Abstimmprofile zugewiesen
 
 Stub length ({v}) out of range for net chain '{chain}' on net '{net}'.
-?
+~ Länge der Stichleitung ({v}) außerhalb des erlaubten Bereichs, Netzkette „{chain}“, Netz „{net}“.
 
 Stub length ({v}) out of range for net chain '{chain}'.
-?
+~ Länge der Stichleitung ({v}) außerhalb des erlaubten Bereichs, Netzkette „{chain}“.
 
 Net chain '{name}' has no copper return path on reference layer '{layer}'.
-?
+~ Netzkette „{name}“ hat keinen Rückstrompfad aus Kupfer auf der Bezugslage „{layer}“.
 
  (net '{net}')
-?
+~  (Netz „{net}“)
 
 # ---- clearance
 
 <no net>
-?
+~ <kein Netz>
 
 (nets {1} and {2})
-?
+~ (Netze {1} und {2})
 
 # ---- courtyards
 
 (not a closed shape)
-?
+~ (keine geschlossene Form)
 
 (self-intersecting)
-?
+~ (schneidet sich selbst)
 
 (multiple board outlines not supported)
-?
+~ (mehrere Umrisse werden nicht unterstützt)
 
 # ---- decisions
 
 the board was never saved
-?
+~ die Leiterplatte wurde nie gespeichert
 
 Someone decided that {then} is fine here. It is worse now
-?
+~ Jemand hat entschieden, dass {then} hier in Ordnung ist. Jetzt ist es schlechter
 
 # ---- given
 
 (layer {1})
-?
+~ (Lage {1})
 
 (Net Class: {name}, Tuning Profile: {profile})
-?
+~ (Netzklasse: {name}, Abstimmprofil: {profile})
 
 Net class '{name}' cannot be used in rules; its clearance and width are not checked
-?
+~ Netzklasse „{name}“ lässt sich in Regeln nicht verwenden; ihr Abstand und ihre Breite werden nicht geprüft
 
 # ---- kind
 
 Missing connection between items
-?
+~ Fehlende Verbindung zwischen Elementen
 
 Items shorting two nets
-?
+~ Elemente schließen zwei Netze kurz
 
 Items not allowed
-?
+~ Elemente nicht erlaubt
 
 Text or graphic on Edge.Cuts layer
-?
+~ Text oder Grafik auf der Lage Edge.Cuts
 
 Clearance violation
-?
+~ Abstand verletzt
 
 Creepage violation
-?
+~ Kriechstrecke verletzt
 
 Tracks crossing
-?
+~ Leiterbahnen kreuzen sich
 
 Board edge clearance violation
-?
+~ Abstand zum Rand der Leiterplatte verletzt
 
 Isolated copper fill
-?
+~ Isolierte Kupferfüllung
 
 Thermal relief connection to zone incomplete
-?
+~ Anbindung der Wärmefalle an die Kupferfläche unvollständig
 
 Via is not connected or connected on only one layer
-?
+~ Via ist nicht oder nur auf einer Lage verbunden
 
 Track has unconnected end
-?
+~ Leiterbahn hat ein offenes Ende
 
 Drilled hole too close to other hole
-?
+~ Bohrung zu nah an anderer Bohrung
 
 Drilled holes co-located
-?
+~ Bohrungen an derselben Stelle
 
 Hole clearance violation
-?
+~ Abstand zur Bohrung verletzt
 
 Track angle
-?
+~ Winkel der Leiterbahn
 
 Track segment length
-?
+~ Länge des Leiterbahnstücks
 
 Annular width
-?
+~ Breite des Restrings
 
 Copper connection too narrow
-?
+~ Kupferverbindung zu schmal
 
 Hole size out of range
-?
+~ Bohrungsgröße außerhalb des erlaubten Bereichs
 
 Via diameter
-?
+~ Via-Durchmesser
 
 Padstack is questionable
-?
+~ Pad-Aufbau ist fragwürdig
 
 Padstack is not valid
-?
+~ Pad-Aufbau ist ungültig
 
 Microvia hole size out of range
-?
+~ Bohrung des Microvias außerhalb des erlaubten Bereichs
 
 Microvia stack has malformed span
-?
+~ Microvia-Stapel mit falschem Lagenbereich
 
 Microvia under microvia not filled
-?
+~ Microvia unter Microvia nicht gefüllt
 
 Microvia stack too deep
-?
+~ Microvia-Stapel zu tief
 
 Hole too deep for its diameter
-?
+~ Bohrung zu tief für ihren Durchmesser
 
 Microvia crosses core material
-?
+~ Microvia durchquert Kernmaterial
 
 Microvia spans more than one dielectric
-?
+~ Microvia durchquert mehr als ein Dielektrikum
 
 Courtyards overlap
-?
+~ Abstandsflächen überlappen sich
 
 Footprint has no courtyard defined
-?
+~ Footprint hat keine Abstandsfläche
 
 Footprint has malformed courtyard
-?
+~ Abstandsfläche des Footprints ist fehlerhaft
 
 PTH inside courtyard
-?
+~ Durchkontaktierte Bohrung (PTH) in Abstandsfläche
 
 NPTH inside courtyard
-?
+~ Nicht durchkontaktierte Bohrung (NPTH) in Abstandsfläche
 
 Item on a disabled copper layer
-?
+~ Element auf einer deaktivierten Kupferlage
 
 Board has malformed outline
-?
+~ Umriss der Leiterplatte ist fehlerhaft
 
 Missing footprint
-?
+~ Fehlender Footprint
 
 Duplicate footprints
-?
+~ Doppelte Footprints
 
 Extra footprint
-?
+~ Überzähliger Footprint
 
 Pad net doesn't match schematic
-?
+~ Netz des Pads stimmt nicht mit dem Schaltplan überein
 
 Footprint attributes don't match symbol
-?
+~ Attribute des Footprints stimmen nicht mit dem Symbol überein
 
 Footprint doesn't match symbol's footprint filters
-?
+~ Footprint passt nicht zu den Footprint-Filtern des Symbols
 
 Footprint component type doesn't match footprint pads
-?
+~ Bauteilart des Footprints passt nicht zu seinen Pads
 
 Footprint not found in libraries
-?
+~ Footprint nicht in den Bibliotheken gefunden
 
 Footprint doesn't match copy in library
-?
+~ Footprint stimmt nicht mit der Kopie in der Bibliothek überein
 
 Through hole pad has no hole
-?
+~ Pad für Durchsteckmontage hat keine Bohrung
 
 Footprint is not valid
-?
+~ Footprint ist ungültig
 
 Footprint with pads is scaled (physical part size unchanged)
-?
+~ Footprint mit Pads ist skaliert (das echte Bauteil bleibt gleich groß)
 
 Unresolved text variable
-?
+~ Nicht aufgelöste Textvariable
 
 Assertion failure
-?
+~ Regel mit Bedingung nicht erfüllt
 
 Warning
-?
+~ Warnung
 
 Error
-?
+~ Fehler
 
 Copper sliver
-?
+~ Kupfersplitter
 
 Solder mask aperture bridges items with different nets
-?
+~ Öffnung der Lötstoppmaske überbrückt Elemente verschiedener Netze
 
 Silkscreen clipped by solder mask
-?
+~ Bestückungsdruck von der Lötstoppmaske abgeschnitten
 
 Silkscreen clipped by board edge
-?
+~ Bestückungsdruck vom Rand der Leiterplatte abgeschnitten
 
 Silkscreen clearance
-?
+~ Abstand des Bestückungsdrucks
 
 Text height out of range
-?
+~ Texthöhe außerhalb des erlaubten Bereichs
 
 Line width out of range
-?
+~ Linienbreite außerhalb des erlaubten Bereichs
 
 Track length out of range
-?
+~ Länge der Leiterbahn außerhalb des erlaubten Bereichs
 
 Net chain stub length out of range
-?
+~ Länge der Stichleitung einer Netzkette außerhalb des erlaubten Bereichs
 
 Net chain routed without continuous copper on the required reference layer
-?
+~ Netzkette ohne durchgehendes Kupfer auf der verlangten Bezugslage verlegt
 
 Net chain nets do not have consistent tuning profile assignment
-?
+~ Netze der Netzkette haben kein einheitliches Abstimmprofil
 
 Skew between tracks out of range
-?
+~ Laufzeitunterschied zwischen Leiterbahnen außerhalb des erlaubten Bereichs
 
 Too many or too few vias on a connection
-?
+~ Zu viele oder zu wenige Vias an einer Verbindung
 
 Differential pair gap out of range
-?
+~ Abstand im Differenzialpaar außerhalb des erlaubten Bereichs
 
 Differential uncoupled length too long
-?
+~ Ungekoppelte Länge des Differenzialpaars zu groß
 
 Mirrored text on front layer
-?
+~ Gespiegelter Text auf vorderer Lage
 
 Non-Mirrored text on back layer
-?
+~ Nicht gespiegelter Text auf hinterer Lage
 
 Missing tuning profile
-?
+~ Fehlendes Abstimmprofil
 
 Tuning profile track geometries
-?
+~ Leiterbahnmaße des Abstimmprofils
 
 Track connected to post-machined or backdrilled layer
-?
+~ Leiterbahn an nachbearbeiteter oder zurückgebohrter Lage angeschlossen
 
 Track endpoint not centered on via
-?
+~ Ende der Leiterbahn nicht in der Mitte des Vias
 
 Footprint field does not match symbol field
-?
+~ Feld des Footprints stimmt nicht mit dem Feld des Symbols überein
 
 Via-stitching zones overlap for same net
-?
+~ Via-Stitching-Flächen desselben Netzes überlappen sich
 
 Copper outside board outline
-?
+~ Kupfer außerhalb des Umrisses der Leiterplatte
 
 # ---- lengths
 
 Too many vias on a connection ({1} max count {wanted}; actual {count})
-?
+~ Zu viele Vias an einer Verbindung ({1} höchstens {wanted}; tatsächlich {count})
 
 Too few vias on a connection ({1} min count {wanted}; actual {count})
-?
+~ Zu wenige Vias an einer Verbindung ({1} mindestens {wanted}; tatsächlich {count})
 
 # ---- library
 
 Footprint '{name}' does not match copy in library '{library}'
-?
+~ Footprint „{name}“ stimmt nicht mit der Kopie in der Bibliothek „{library}“ überein
 
 The current configuration does not include the footprint library '{library}'
-?
+~ Die aktuelle Konfiguration enthält die Footprint-Bibliothek „{library}“ nicht
 
 The footprint library '{library}' is not enabled in the current configuration
-?
+~ Die Footprint-Bibliothek „{library}“ ist in der aktuellen Konfiguration nicht eingeschaltet
 
 Footprint '{name}' not found in library '{library}'
-?
+~ Footprint „{name}“ nicht in der Bibliothek „{library}“ gefunden
 
 The footprint library '{library}' was not found at '{1}'
-?
+~ Die Footprint-Bibliothek „{library}“ wurde unter „{1}“ nicht gefunden
 
 Footprint '{name}' of library '{library}' cannot be read: {e}
-?
+~ Footprint „{name}“ der Bibliothek „{library}“ ist nicht lesbar: {e}
 
 # ---- microvias
 
 The stackup gives the dielectric between {top} and {bottom} as core
-?
+~ Der Lagenaufbau nennt das Dielektrikum zwischen {top} und {bottom} als Kern
 
 The stackup gives {count} dielectrics between {top} and {bottom}
-?
+~ Der Lagenaufbau nennt {count} Dielektrika zwischen {top} und {bottom}
 
 Stack is {count} hops deep, limit is {most}
-?
+~ Der Stapel ist {count} Stufen tief, erlaubt sind {most}
 
 Aspect ratio {ratio} exceeds the {most} limit
-?
+~ Verhältnis von Tiefe zu Durchmesser {ratio} überschreitet die Grenze {most}
 
 # ---- outline
 
 (no edges found on Edge.Cuts layer)
-?
+~ (keine Kanten auf der Lage Edge.Cuts gefunden)
 
 rectangle has null or very small size
-?
+~ Rechteck hat keine oder eine sehr kleine Größe
 
 circle has null or very small radius
-?
+~ Kreis hat keinen oder einen sehr kleinen Radius
 
 segment has null or very small length
-?
+~ Linie hat keine oder eine sehr kleine Länge
 
 arc has null or very small size
-?
+~ Kreisbogen hat keine oder eine sehr kleine Größe
 
 (ellipse has null or very small radii: major={major} nm, minor={minor} nm)
-?
+~ (Ellipse hat keine oder sehr kleine Radien: groß={major} nm, klein={minor} nm)
 
 ({what}: {size} nm)
-?
+~ ({what}: {size} nm)
 
 (gap {1})
-?
+~ (Lücke {1})
 
 # ---- pads
 
 Through hole
-?
+~ Durchsteckmontage
 
 (expected '{looks}'; actual '{is}')
-?
+~ (erwartet „{looks}“; tatsächlich „{is}“)
 
 (net-tie pad group contains unknown pad number {number})
-?
+~ (Pad-Gruppe des Netzverbinders enthält unbekannte Pad-Nummer {number})
 
 (pad {number} appears in more than one net-tie pad group)
-?
+~ (Pad {number} kommt in mehr als einer Pad-Gruppe des Netzverbinders vor)
 
 ({words})
-?
+~ ({words})
 
 Pad must have a positive size
-?
+~ Pad muss größer als null sein
 
 negative local clearance values have no effect
-?
+~ negative eigene Abstände haben keine Wirkung
 
 negative solder mask clearance is larger than some shape primitives; results may be surprising
-?
+~ negativer Abstand der Lötstoppmaske ist größer als einige Grundformen; das Ergebnis kann überraschen
 
 negative solder mask clearance is larger than pad; no solder mask will be generated
-?
+~ negativer Abstand der Lötstoppmaske ist größer als das Pad; es wird keine Lötstoppmaske erzeugt
 
 negative solder paste margin is larger than pad; no solder paste mask will be generated
-?
+~ negativer Rand der Lötpaste ist größer als das Pad; es wird keine Lötpaste erzeugt
 
 negative corner radius is not allowed
-?
+~ negativer Eckenradius ist nicht erlaubt
 
 negative corner chamfer is not allowed
-?
+~ negative Eckenfase ist nicht erlaubt
 
 trapezoid delta is too large
-?
+~ Trapezversatz ist zu groß
 
 custom pad shape must resolve to a single polygon
-?
+~ eigene Pad-Form muss ein einziges Polygon ergeben
 
 PTH pad hole size must be larger than 0.000004 mm
-?
+~ Bohrung eines PTH-Pads muss größer als 0,000004 mm sein
 
 pad hole not inside pad shape
-?
+~ Bohrung liegt nicht innerhalb der Pad-Form
 
 PTH pad hole leaves no copper
-?
+~ Bohrung des PTH-Pads lässt kein Kupfer übrig
 
 'fiducial' pads are normally plated
-?
+~ Pads „fiducial“ sind normalerweise durchkontaktiert
 
 'testpoint' pads are normally plated
-?
+~ Pads „testpoint“ sind normalerweise durchkontaktiert
 
 'heatsink' pads are normally plated
-?
+~ Pads „heatsink“ sind normalerweise durchkontaktiert
 
 'castellated' pads are normally PTH
-?
+~ Pads „castellated“ sind normalerweise PTH
 
 'BGA' property is for SMD pads
-?
+~ Die Eigenschaft „BGA“ ist für SMD-Pads
 
 'mechanical' pads are normally PTH
-?
+~ Pads „mechanical“ sind normalerweise PTH
 
 'press-fit' pads are normally PTH with round holes
-?
+~ Pads „press-fit“ sind normalerweise PTH mit runden Bohrungen
 
 Non-component
-?
+~ Kein Bauteil
 
 connector pads normally have no solder paste; use a SMD pad instead
-?
+~ Steckverbinder-Pads haben normalerweise keine Lötpaste; verwenden Sie stattdessen ein SMD-Pad
 
 {name} pad has no copper layers
-?
+~ {name}-Pad hat keine Kupferlagen
 
 {name} pad has more than one copper layer
-?
+~ {name}-Pad hat mehr als eine Kupferlage
 
 {name} pad has no outer layers
-?
+~ {name}-Pad hat keine äußeren Lagen
 
 {name} pad on an inner layer cannot have mask or paste layers
-?
+~ {name}-Pad auf einer inneren Lage kann keine Masken- oder Pastenlagen haben
 
 mask
-?
+~ Maske
 
 paste
-?
+~ Paste
 
 {name} pad has copper and {what} layers on different sides of the board
-?
+~ {name}-Pad hat Kupfer und {what} auf verschiedenen Seiten der Leiterplatte
 
 {name} pad on inner layers requires a custom footprint stackup
-?
+~ {name}-Pad auf inneren Lagen braucht einen eigenen Lagenaufbau des Footprints
 
 # ---- parity
 
 Missing footprint {1} ({2})
-?
+~ Fehlender Footprint {1} ({2})
 
 Value ({value}) doesn't match symbol value ({1})
-?
+~ Wert ({value}) stimmt nicht mit dem Wert des Symbols ({1}) überein
 
 {name} doesn't match footprint given by symbol ({wanted})
-?
+~ {name} stimmt nicht mit dem Footprint überein, den das Symbol nennt ({wanted})
 
 {name} doesn't match symbol's footprint filters ({filters})
-?
+~ {name} passt nicht zu den Footprint-Filtern des Symbols ({filters})
 
 Do not populate
-?
+~ Nicht bestücken
 
 Exclude from bill of materials
-?
+~ Nicht in die Stückliste
 
 Exclude from simulation
-?
+~ Nicht simulieren
 
 : '{title}' settings differ
-?
+~ : Einstellungen für „{title}“ sind verschieden
 
 Missing symbol field '{name}' in footprint
-?
+~ Symbolfeld „{name}“ fehlt im Footprint
 
 Field '{name}' differs (PCB: '{own}', Schematic: '{value}')
-?
+~ Feld „{name}“ ist verschieden (Leiterplatte: „{own}“, Schaltplan: „{value}“)
 
 No corresponding pin found in schematic
-?
+~ Kein zugehöriger Pin im Schaltplan gefunden
 
 Pad missing net given by schematic ({wanted})
-?
+~ Dem Pad fehlt das Netz aus dem Schaltplan ({wanted})
 
 Pad net ({net}) doesn't match net given by schematic ({wanted})
-?
+~ Netz des Pads ({net}) stimmt nicht mit dem Netz aus dem Schaltplan ({wanted}) überein
 
 No pad found for pin {pin} in schematic
-?
+~ Kein Pad für Pin {pin} im Schaltplan gefunden
 
 # ---- physical
 
 Internal clearance violation ({source} clearance {to_have}; actual {is})
-?
+~ Innerer Abstand verletzt ({source} Abstand {to_have}; tatsächlich {is})
 
 # ---- texts
 
 (TrueType font characters with insufficient stroke weight)
-?
+~ (TrueType-Zeichen mit zu dünnen Strichen)
 
 # ---- thermal
 
 (layer {on}; {dead_ends} spokes connected to isolated island)
-?
+~ (Lage {on}; {dead_ends} Stege an isolierter Insel)
 
 (layer {on}; {source} {name} spoke count {wanted}; actual {spokes})
-?
+~ (Lage {on}; {source} {name} Anzahl der Stege {wanted}; tatsächlich {spokes})
 
 # ---- variables
 
 (in drawing sheet)
-?
+~ (im Zeichnungsrahmen)
 
 # ---- words
 
 Connection is missing
-?
+~ Verbindung fehlt
 
 Two nets touch
-?
+~ Zwei Netze berühren sich
 
 Something lies where a rule forbids it
-?
+~ Etwas liegt, wo eine Regel es verbietet
 
 Text on the layer of the board's edge
-?
+~ Text auf der Lage des Platinenumrisses
 
 Copper too close to other copper
-?
+~ Kupfer zu nah an anderem Kupfer
 
 Way along the surface is too short
-?
+~ Weg entlang der Oberfläche ist zu kurz
 
 Tracks of two nets cross
-?
+~ Leiterbahnen zweier Netze kreuzen sich
 
 Copper too close to the edge of the board
-?
+~ Kupfer zu nah am Rand der Leiterplatte
 
 Piece of copper that is joined to nothing
-?
+~ Kupferstück, das mit nichts verbunden ist
 
 Pad is joined weakly to the copper around it
-?
+~ Pad ist nur schwach mit dem Kupfer ringsum verbunden
 
 Via joins nothing on one side
-?
+~ Via verbindet auf einer Seite nichts
 
 Track ends nowhere
-?
+~ Leiterbahn endet im Leeren
 
 Holes too close to each other
-?
+~ Bohrungen zu nah beieinander
 
 Two holes in the same place
-?
+~ Zwei Bohrungen an derselben Stelle
 
 Copper too close to a hole
-?
+~ Kupfer zu nah an einer Bohrung
 
 Track is too narrow or too wide
-?
+~ Leiterbahn ist zu schmal oder zu breit
 
 Track bends too sharply
-?
+~ Leiterbahn knickt zu scharf ab
 
 Piece of a track is too short or too long
-?
+~ Stück einer Leiterbahn ist zu kurz oder zu lang
 
 Ring of copper around a hole is too thin
-?
+~ Kupferring um eine Bohrung ist zu dünn
 
 Copper gets too narrow
-?
+~ Kupfer wird zu schmal
 
 Hole is too small or too large
-?
+~ Bohrung ist zu klein oder zu groß
 
 Via is too small or too large
-?
+~ Via ist zu klein oder zu groß
 
 Pad is made in an odd way
-?
+~ Pad ist ungewöhnlich aufgebaut
 
 Pad can't be made like this
-?
+~ Pad lässt sich so nicht fertigen
 
 Hole of a microvia is too small or too large
-?
+~ Bohrung eines Microvias ist zu klein oder zu groß
 
 Stacked microvias don't meet
-?
+~ Gestapelte Microvias treffen sich nicht
 
 Microvia on a microvia that is not filled
-?
+~ Microvia auf einem nicht gefüllten Microvia
 
 Too many microvias on each other
-?
+~ Zu viele Microvias übereinander
 
 Hole is too deep for its width
-?
+~ Bohrung ist zu tief für ihre Breite
 
 Microvia goes through the core
-?
+~ Microvia geht durch den Kern
 
 Microvia goes through more than one layer
-?
+~ Microvia geht durch mehr als eine Lage
 
 Parts stand in each other's way
-?
+~ Bauteile stehen einander im Weg
 
 Footprint doesn't say how much room it needs
-?
+~ Footprint sagt nicht, wie viel Platz er braucht
 
 The room that a footprint needs is not a closed shape
-?
+~ Der Platz, den ein Footprint braucht, ist keine geschlossene Form
 
 Hole under another part
-?
+~ Bohrung unter einem anderen Bauteil
 
 Screw hole under another part
-?
+~ Schraubenloch unter einem anderen Bauteil
 
 Something lies on a layer that the board doesn't have
-?
+~ Etwas liegt auf einer Lage, die die Leiterplatte nicht hat
 
 Edge of the board is not closed
-?
+~ Rand der Leiterplatte ist nicht geschlossen
 
 Part of the schematic is not on the board
-?
+~ Bauteil des Schaltplans ist nicht auf der Leiterplatte
 
 Part is not in the schematic
-?
+~ Bauteil ist nicht im Schaltplan
 
 Pad is connected in another way than in the schematic
-?
+~ Pad ist anders verbunden als im Schaltplan
 
 Pads don't fit the way the part is soldered
-?
+~ Pads passen nicht dazu, wie das Bauteil gelötet wird
 
 Footprint differs from the one in the library
-?
+~ Footprint weicht von dem in der Bibliothek ab
 
 Pad for a wire has no hole
-?
+~ Pad für einen Draht hat keine Bohrung
 
 Footprint has a fault
-?
+~ Footprint hat einen Fehler
 
 Footprint was made larger or smaller, the real part is not
-?
+~ Footprint wurde vergrößert oder verkleinert, das echte Bauteil nicht
 
 Thin sliver of copper that can come off
-?
+~ Dünner Kupfersplitter, der sich lösen kann
 
 No mask between two nets
-?
+~ Keine Maske zwischen zwei Netzen
 
 Print is cut off at a pad
-?
+~ Druck ist an einem Pad abgeschnitten
 
 Print is cut off at the edge of the board
-?
+~ Druck ist am Rand der Leiterplatte abgeschnitten
 
 Print lies on other print
-?
+~ Druck liegt auf anderem Druck
 
 Text is too small or too large
-?
+~ Text ist zu klein oder zu groß
 
 Line of a text is too thin or too thick
-?
+~ Linie eines Textes ist zu dünn oder zu dick
 
 Track is too short or too long
-?
+~ Leiterbahn ist zu kurz oder zu lang
 
 Branch of a signal is too short or too long
-?
+~ Abzweig eines Signals ist zu kurz oder zu lang
 
 Signal has no whole copper area beside it
-?
+~ Signal hat keine durchgehende Kupferfläche neben sich
 
 Pieces of one signal are tuned in different ways
-?
+~ Stücke eines Signals sind verschieden abgestimmt
 
 # ---- connections
 
 Both {1} and {2} are attached to the same items; {3} will be used in the netlist
-?
+~ {1} und {2} hängen an denselben Elementen; in der Netzliste wird {3} verwendet
 
 Unconnected wire endpoint
-?
+~ Offenes Ende einer Leitung
 
 Unconnected wire to bus entry
-?
+~ Offener Übergang von Leitung zu Bus
 
 Bus vector and bus group are graphically connected
-?
+~ Busvektor und Busgruppe sind grafisch verbunden
 
 Net {1} is graphically connected to bus {2} but is not a member of that bus
-?
+~ Netz {1} ist grafisch mit Bus {2} verbunden, gehört aber nicht zu diesem Bus
 
 Pin with 'no connection' type is connected
-?
+~ Pin vom Typ „Nicht verbunden“ ist verbunden
 
 Four items connected at {1}
-?
+~ Vier Elemente bei {1} verbunden
 
 Label connects more than one wire at {1}
-?
+~ Netzbezeichner verbindet bei {1} mehr als eine Leitung
 
 # ---- hierarchy
 
 Hierarchical label '{shown}' in root sheet cannot be connected to non-existent parent sheet
-?
+~ Hierarchischer Netzbezeichner „{shown}“ im obersten Blatt lässt sich nicht verbinden, denn darüber gibt es kein Blatt
 
 Hierarchical label {shown} has no matching sheet pin in the parent sheet
-?
+~ Hierarchischer Netzbezeichner {shown} hat keinen passenden Blatt-Pin im übergeordneten Blatt
 
 Sheet pin {shown} has no matching hierarchical label inside the sheet
-?
+~ Blatt-Pin {shown} hat keinen passenden hierarchischen Netzbezeichner im Blatt
 
 # ---- kind
 
 Duplicate sheet names within a given sheet
-?
+~ Doppelte Blattnamen innerhalb eines Blatts
 
 Symbol pin or wire end off connection grid
-?
+~ Symbol-Pin oder Leitungsende liegt neben dem Raster
 
 Pin not connected
-?
+~ Pin nicht verbunden
 
 Input pin not driven by any Output pins
-?
+~ Eingangs-Pin wird von keinem Ausgangs-Pin getrieben
 
 Input Power pin not driven by any Output Power pins
-?
+~ Versorgungseingang wird von keinem Versorgungsausgang getrieben
 
 Duplicate pins with different nets
-?
+~ Doppelte Pins mit verschiedenen Netzen
 
 Wired hidden power input pin also connects globally by name
-?
+~ Angeschlossener verborgener Versorgungseingang verbindet auch global über seinen Namen
 
 Conflict problem between pins
-?
+~ Konflikt zwischen Pins
 
 Mismatch between hierarchical labels and sheet pins
-?
+~ Hierarchische Netzbezeichner und Blatt-Pins stimmen nicht überein
 
 Four connection points are joined together
-?
+~ Vier Verbindungspunkte sind miteinander verbunden
 
 Label connects more than one wire
-?
+~ Netzbezeichner verbindet mehr als eine Leitung
 
 A pin with a "no connection" flag is connected
-?
+~ Ein Pin mit dem Zeichen „Nicht verbunden“ ist verbunden
 
 Unconnected "no connection" flag
-?
+~ Zeichen „Nicht verbunden“ hängt an nichts
 
 Label not connected
-?
+~ Netzbezeichner nicht verbunden
 
 Label connected to only one pin
-?
+~ Netzbezeichner mit nur einem Pin verbunden
 
 Labels are similar
-?
+~ Netzbezeichner sind sich ähnlich
 
 Power pins are similar
-?
+~ Versorgungs-Pins sind sich ähnlich
 
 Power pin and label are similar
-?
+~ Versorgungs-Pin und Netzbezeichner sind sich ähnlich
 
 Global label only appears once in the schematic
-?
+~ Globaler Netzbezeichner kommt im Schaltplan nur einmal vor
 
 Local and global labels have same name
-?
+~ Lokaler und globaler Netzbezeichner haben denselben Namen
 
 Local and global power symbols have same name
-?
+~ Lokales und globales Versorgungssymbol haben denselben Namen
 
 Different footprint assigned in another unit of the symbol
-?
+~ Einer anderen Einheit des Symbols ist ein anderer Footprint zugewiesen
 
 Different net assigned to a shared pin in another unit of the symbol
-?
+~ Ein gemeinsamer Pin hat in einer anderen Einheit des Symbols ein anderes Netz
 
 Conflict between bus alias definitions across schematic sheets
-?
+~ Bus-Aliasse sind auf verschiedenen Blättern widersprüchlich festgelegt
 
 More than one name given to this bus or net
-?
+~ Dieser Bus oder dieses Netz hat mehr als einen Namen
 
 Net is graphically connected to a bus but not a bus member
-?
+~ Netz ist grafisch mit einem Bus verbunden, gehört aber nicht dazu
 
 Buses are graphically connected but share no bus members
-?
+~ Busse sind grafisch verbunden, haben aber keine gemeinsamen Mitglieder
 
 Invalid connection between bus and net items
-?
+~ Ungültige Verbindung zwischen Bus und Netz
 
 Ground pin not connected to ground net
-?
+~ Masse-Pin nicht mit dem Massenetz verbunden
 
 Pin name resembles stacked pin
-?
+~ Pin-Name sieht nach gestapeltem Pin aus
 
 Field name has leading or trailing whitespace
-?
+~ Feldname beginnt oder endet mit Leerzeichen
 
 Label has an empty name
-?
+~ Netzbezeichner hat einen leeren Namen
 
 Power symbol has an empty value
-?
+~ Versorgungssymbol hat einen leeren Wert
 
 Reused sheets have the same reference suffix
-?
+~ Mehrfach verwendete Blätter haben denselben Zusatz am Bezeichner
 
 Reference does not match its reused sheet
-?
+~ Bezeichner passt nicht zu seinem mehrfach verwendeten Blatt
 
 Pin map references a pad that does not exist on the footprint
-?
+~ Pin-Zuordnung nennt ein Pad, das es auf dem Footprint nicht gibt
 
 Connected pin is not mapped to any footprint pad
-?
+~ Verbundener Pin ist keinem Pad des Footprints zugeordnet
 
 Two symbol pins are mapped to the same footprint pad
-?
+~ Zwei Pins des Symbols sind demselben Pad zugeordnet
 
 Pin map references a pin number that no longer exists on the symbol
-?
+~ Pin-Zuordnung nennt eine Pin-Nummer, die es am Symbol nicht mehr gibt
 
 Undefined netclass
-?
+~ Nicht festgelegte Netzklasse
 
 SPICE model issue
-?
+~ Problem mit SPICE-Modell
 
 Wires not connected to anything
-?
+~ Leitungen mit nichts verbunden
 
 Library symbol issue
-?
+~ Problem mit Bibliothekssymbol
 
 Symbol doesn't match copy in library
-?
+~ Symbol stimmt nicht mit der Kopie in der Bibliothek überein
 
 Team library part is not released
-?
+~ Bauteil der Teambibliothek ist nicht freigegeben
 
 Footprint link issue
-?
+~ Problem mit dem Verweis auf den Footprint
 
 Assigned footprint doesn't match footprint filters
-?
+~ Zugewiesener Footprint passt nicht zu den Footprint-Filtern
 
 Symbol is not annotated
-?
+~ Symbol ist nicht nummeriert
 
 Symbol has more units than are defined
-?
+~ Symbol hat mehr Einheiten, als festgelegt sind
 
 Symbol has units that are not placed
-?
+~ Symbol hat Einheiten, die nicht platziert sind
 
 Symbol has input pins that are not placed
-?
+~ Symbol hat Eingangs-Pins, die nicht platziert sind
 
 Symbol has bidirectional pins that are not placed
-?
+~ Symbol hat bidirektionale Pins, die nicht platziert sind
 
 Symbol has power input pins that are not placed
-?
+~ Symbol hat Versorgungseingänge, die nicht platziert sind
 
 Units of same symbol have different values
-?
+~ Einheiten desselben Symbols haben verschiedene Werte
 
 Duplicate reference designators
-?
+~ Doppelte Referenzbezeichner
 
 Bus Entry needed
-?
+~ Übergang zum Bus nötig
 
 Variant symbol not found in libraries
-?
+~ Variantensymbol nicht in den Bibliotheken gefunden
 
 Variant symbol is not pin-compatible
-?
+~ Variantensymbol hat andere Pins
 
 # ---- labels
 
 Netclass {name} is not defined
-?
+~ Netzklasse {name} ist nicht festgelegt
 
 # ---- libraries
 
 '{id}' is not a valid footprint identifier
-?
+~ „{id}“ ist kein gültiger Name eines Footprints
 
 The current configuration does not include the symbol library '{library}'
-?
+~ Die aktuelle Konfiguration enthält die Symbolbibliothek „{library}“ nicht
 
 The symbol library '{library}' was not found at '{path}'
-?
+~ Die Symbolbibliothek „{library}“ wurde unter „{path}“ nicht gefunden
 
 Symbol '{shown}' not found in symbol library '{library}'
-?
+~ Symbol „{shown}“ nicht in der Symbolbibliothek „{library}“ gefunden
 
 Symbol '{shown}' doesn't match copy in library '{library}'
-?
+~ Symbol „{shown}“ stimmt nicht mit der Kopie in der Bibliothek „{library}“ überein
 
 # ---- parts
 
 Item not annotated: {1}? (unit {2})
-?
+~ Nicht nummeriert: {1}? (Einheit {2})
 
 Item not annotated: {1}?
-?
+~ Nicht nummeriert: {1}?
 
 Error: symbol {1}{2} (unit {3}) exceeds units defined ({4})
-?
+~ Fehler: Symbol {1}{2} (Einheit {3}) überschreitet die festgelegten Einheiten ({4})
 
 Duplicate items {1}{unit}
-?
+~ Doppelt vorhanden: {1}{unit}
 
 Differing unit counts for item {1}{one} and {2}{other}
-?
+~ Verschiedene Anzahl von Einheiten für {1}{one} und {2}{other}
 
 Different values for {1}{2} ({3}) and {4}{5} ({6})
-?
+~ Verschiedene Werte für {1}{2} ({3}) und {4}{5} ({6})
 
 Symbol {reference} has input power pins in units [ {names} ] that are not placed
-?
+~ Symbol {reference} hat Versorgungseingänge in den Einheiten [ {names} ], die nicht platziert sind
 
 Symbol {reference} has input pins in units [ {names} ] that are not placed
-?
+~ Symbol {reference} hat Eingangs-Pins in den Einheiten [ {names} ], die nicht platziert sind
 
 Symbol {reference} has bidirectional pins in units [ {names} ] that are not placed
-?
+~ Symbol {reference} hat bidirektionale Pins in den Einheiten [ {names} ], die nicht platziert sind
 
 Symbol {reference} has unplaced units [ {names} ]
-?
+~ Symbol {reference} hat nicht platzierte Einheiten [ {names} ]
 
 Different footprints assigned to {1} and {2}
-?
+~ {1} und {2} sind verschiedene Footprints zugewiesen
 
 Assigned footprint ({name}) doesn't match footprint filters ({1})
-?
+~ Zugewiesener Footprint ({name}) passt nicht zu den Footprint-Filtern ({1})
 
 Pin map '{1}' refers to pin {pin}, which the symbol does not have
-?
+~ Pin-Zuordnung „{1}“ nennt Pin {pin}, den das Symbol nicht hat
 
 Pin map '{1}' connects pins {other} and {pin} to the same pad {pad}
-?
+~ Pin-Zuordnung „{1}“ verbindet die Pins {other} und {pin} mit demselben Pad {pad}
 
 # ---- pins
 
 Pins of type {1} and {2} are connected
-?
+~ Pins der Typen {1} und {2} sind verbunden
 
 Pin {name} not connected to ground net
-?
+~ Pin {name} nicht mit dem Massenetz verbunden
 
 Pin {number} is connected to both {net} and {first_net}
-?
+~ Pin {number} ist mit {net} und mit {first_net} verbunden
 
 Pin {number} on symbol '{1}' is connected to different nets: {2} and {3}
-?
+~ Pin {number} des Symbols „{1}“ ist mit verschiedenen Netzen verbunden: {2} und {3}
 
 # ---- texts
 
 Field name has leading or trailing whitespace: '{1}'
-?
+~ Feldname beginnt oder endet mit Leerzeichen: „{1}“
 
 # ---- variants
 
 Variant '{name}': symbol '{id}' not found in libraries
-?
+~ Variante „{name}“: Symbol „{id}“ nicht in den Bibliotheken gefunden
 
 Variant '{name}', alternate '{id}': {issue}
-?
+~ Variante „{name}“, Alternative „{id}“: {issue}
 
 Candidate has {have} unit(s), base requires {need}
-?
+~ Die Alternative hat {have} Einheit(en), gebraucht werden {need}
 
 Candidate has {have} body style(s), base requires {need}
-?
+~ Die Alternative hat {have} Darstellung(en), gebraucht werden {need}
 
 Unit {1}, body style {2}: pin '{3}'
-?
+~ Einheit {1}, Darstellung {2}: Pin „{3}“
 
 {place} not found in candidate
-?
+~ {place} nicht in der Alternative gefunden
 
 {place} position mismatch {a} vs {b}
-?
+~ {place} andere Position {a} gegenüber {b}
 
 {place} type mismatch ('{a}' vs '{b}')
-?
+~ {place} anderer Typ („{a}“ gegenüber „{b}“)
 
 Unit {unit}, body style {body}: candidate has extra pin '{1}'
-?
+~ Einheit {unit}, Darstellung {body}: Die Alternative hat zusätzlich Pin „{1}“
 
 # ---- battery
 
 The battery of {own} also fits into {1}, which has the same plug
-?
+~ Der Akku von {own} passt auch in {1}, das denselben Stecker hat
 
 A battery with plus and minus swapped at {own} reaches {1} with nothing in between
-?
+~ Ein Akku mit vertauschtem Plus und Minus an {own} erreicht {1}, ohne dass etwas dazwischen ist
 
 # ---- slips
 
 Lines of an interface are swapped
-?
+~ Leitungen einer Schnittstelle sind vertauscht
 
 I2C line without a pull-up resistor
-?
+~ I2C-Leitung ohne Pull-up-Widerstand
 
 Signal with a higher voltage than the chip runs on
-?
+~ Signal mit höherer Spannung, als der Chip betrieben wird
 
 The battery fits into another socket
-?
+~ Der Akku passt in eine andere Buchse
 
 A battery the wrong way round is not stopped
-?
+~ Ein verpolter Akku wird nicht aufgehalten
 
 Exchange the two wires at one of the chips.
-?
+~ Vertauschen Sie die beiden Leitungen an einem der Chips.
 
 Chips only pull these lines down. Put one resistor from each line to the supply, 4.7k is usual.
-?
+~ Chips ziehen diese Leitungen nur nach unten. Setzen Sie einen Widerstand von jeder Leitung zur Versorgung, üblich sind 4,7k.
 
 Look up in the datasheet whether the pin takes this voltage. If not, put a level shifter or a divider in between.
-?
+~ Sehen Sie im Datenblatt nach, ob der Pin diese Spannung verträgt. Wenn nicht, setzen Sie einen Pegelwandler oder einen Spannungsteiler dazwischen.
 
 Take another kind of connector for one of them, or one with more pins.
-?
+~ Nehmen Sie für einen davon eine andere Art Steckverbinder oder einen mit mehr Pins.
 
 Plugs with batteries are sold with both orders of the wires. Put a fuse behind the plug, and a circuit that is made to block a swapped battery. Where a charger is on the same line, a single transistor is not enough.
-?
+~ Stecker mit Akkus werden mit beiden Reihenfolgen der Leitungen verkauft. Setzen Sie eine Sicherung hinter den Stecker und eine Schaltung, die einen verpolten Akku sperrt. Wo ein Laderegler an derselben Leitung hängt, genügt ein einzelner Transistor nicht.
 
 {a} of {of_a} is connected to {b} of {of_b}. They look swapped for {bus}
-?
+~ {a} von {of_a} ist mit {b} von {of_b} verbunden. Sie sehen für {bus} vertauscht aus
 
 {a} of {of_a}, which can only be {own}, is connected to {b} of {of_b}. They look swapped for {bus}
-?
+~ {a} von {of_a}, das nur {own} sein kann, ist mit {b} von {of_b} verbunden. Sie sehen für {bus} vertauscht aus
 
 {a} of {of_a} is connected to {b} of {of_b}, which can only be {other}. They look swapped for {bus}
-?
+~ {a} von {of_a} ist mit {b} von {of_b} verbunden, das nur {other} sein kann. Sie sehen für {bus} vertauscht aus
 
 {a} of {of_a}, which can only be {own}, is connected to {b} of {of_b}, which can only be {other}. They look swapped for {bus}
-?
+~ {a} von {of_a}, das nur {own} sein kann, ist mit {b} von {of_b} verbunden, das nur {other} sein kann. Sie sehen für {bus} vertauscht aus
 
 {1} of {2} sends {v} V to {3} of {4}, which runs on {w} V
-?
+~ {1} von {2} sendet {v} V an {3} von {4}, das mit {w} V betrieben wird
 
 Nothing pulls the I2C line {what} up
-?
+~ Nichts zieht die I2C-Leitung {what} hoch
 
 {1} of {2} is pulled up to {v} V, but the chip runs on {w} V
-?
+~ {1} von {2} wird auf {v} V hochgezogen, aber der Chip wird mit {w} V betrieben
 
 # ---- look
 
 Part may stand up in the oven
-?
+~ Bauteil kann sich im Ofen aufstellen
 
 Uneven solder paste
-?
+~ Ungleichmäßige Lötpaste
 
 Hole in one pad of a small part
-?
+~ Bohrung in einem Pad eines kleinen Bauteils
 
 even 10
-?
+~ sogar 10
 
 The 1 small part should stay where it is in the oven, if it warms the board by up to {fast} °C a second. Factories use 1 to 3.
-?
+~ Das 1 kleine Bauteil sollte im Ofen an seinem Platz bleiben, wenn er die Leiterplatte um höchstens {fast} °C pro Sekunde erwärmt. Hersteller nehmen 1 bis 3.
 
 Both small parts should stay where they are in the oven, if it warms the board by up to {fast} °C a second. Factories use 1 to 3.
-?
+~ Beide kleinen Bauteile sollten im Ofen an ihrem Platz bleiben, wenn er die Leiterplatte um höchstens {fast} °C pro Sekunde erwärmt. Hersteller nehmen 1 bis 3.
 
 All {n} small parts should stay where they are in the oven, if it warms the board by up to {fast} °C a second. Factories use 1 to 3.
-?
+~ Alle {n} kleinen Bauteile sollten im Ofen an ihrem Platz bleiben, wenn er die Leiterplatte um höchstens {fast} °C pro Sekunde erwärmt. Hersteller nehmen 1 bis 3.
 
 {a} has a via in only one of its pads.
-?
+~ {a} hat nur in einem seiner Pads ein Via.
 
 {a} and {b} have a via in only one of their pads.
-?
+~ {a} und {b} haben nur in einem ihrer Pads ein Via.
 
 {1}, {2} and {3} have a via in only one of their pads.
-?
+~ {1}, {2} und {3} haben nur in einem ihrer Pads ein Via.
 
 {n} small parts, such as {1}, have a via in only one of their pads.
-?
+~ {n} kleine Bauteile, zum Beispiel {1}, haben nur in einem ihrer Pads ein Via.
 
 Order these vias filled and capped, or solder runs into them and the part can stand up.
-?
+~ Bestellen Sie diese Vias gefüllt und verschlossen, sonst läuft Lot hinein, und das Bauteil kann sich aufstellen.
 
 Pad {1} ({short})
-?
+~ Pad {1} ({short})
 
 lies solid in a copper area
-?
+~ liegt voll in einer Kupferfläche
 
 hangs on a copper area by a bridge of {1} mm
-?
+~ hängt mit einem Steg von {1} mm an einer Kupferfläche
 
 hangs on a copper area by {n} bridges of {1} mm
-?
+~ hängt mit {n} Stegen von {1} mm an einer Kupferfläche
 
 a track of {1} mm
-?
+~ eine Leiterbahn von {1} mm
 
 {n} tracks of up to {1} mm
-?
+~ {n} Leiterbahnen von bis zu {1} mm
 
 {n} via beside it|{n} vias beside it
-?
+~ {n} Via daneben|{n} Vias daneben
 
 {n} via in it|{n} vias in it
-?
+~ {n} Via darin|{n} Vias darin
 
 {n} via in it and {m} beside it|{n} vias in it and {m} beside it
-?
+~ {n} Via darin und {m} daneben|{n} Vias darin und {m} daneben
 
 has almost no copper
-?
+~ hat fast kein Kupfer
 
 has {vias}
-?
+~ hat {vias}
 
 has only {track}
-?
+~ hat nur {track}
 
 has {track}, with {vias}
-?
+~ hat {track}, mit {vias}
 
 {area}, with {more}
-?
+~ {area}, mit {more}
 
 {area}, with {track} and {vias}
-?
+~ {area}, mit {track} und {vias}
 
 The file says that the board is {1} mm thick, which makes it worse. Is that right?
-?
+~ Laut Datei ist die Leiterplatte {1} mm dick, was es verschlimmert. Stimmt das?
 
 {1} warms up last: it {on_slow}. {2} {on_quick}. The ends are about {3} °C apart when the solder melts, and parts of size {4} begin to stand up at {5}. This one holds if the oven warms up by no more than {6} °C a second. Factories use 1 to 3.
-?
+~ {1} wird zuletzt warm: Es {on_slow}. {2} {on_quick}. Die Enden liegen etwa {3} °C auseinander, wenn das Lot schmilzt, und Bauteile der Größe {4} beginnen sich ab {5} aufzustellen. Dieses hält, wenn der Ofen um höchstens {6} °C pro Sekunde wärmer wird. Hersteller nehmen 1 bis 3.
 
 {1} gets {2} % more solder paste than pad {3}: {4} instead of {5} mm². The end with more solder pulls harder, so the part can sit crooked or stand up.
-?
+~ {1} bekommt {2} % mehr Lötpaste als Pad {3}: {4} statt {5} mm². Das Ende mit mehr Lot zieht stärker, deshalb kann das Bauteil schief sitzen oder sich aufstellen.
 
 {1} has a via with an open hole of {2} mm in it, pad {3} has none. Solder runs into the hole, and the other end pulls the part up. Move the via beside the pad, or have the factory fill and cap it, which costs more.
-?
+~ {1} hat ein Via mit einer offenen Bohrung von {2} mm darin, Pad {3} hat keines. Lot läuft in die Bohrung, und das andere Ende zieht das Bauteil hoch. Verschieben Sie das Via neben das Pad, oder lassen Sie es vom Hersteller füllen und verschließen, was mehr kostet.
 
 # ---- newer
 
 pad {n} is not there any more
-?
+~ Pad {n} gibt es nicht mehr
 
 pin {1} is not there any more
-?
+~ Pin {1} gibt es nicht mehr
 
 pin {1} is at another place, so its wire has to follow
-?
+~ Pin {1} ist an einer anderen Stelle, deshalb muss seine Leitung folgen
