@@ -23,7 +23,7 @@ fn a_list_becomes_a_project() {
     assert!(p.app.no_list().is_none(), "{:?}", p.app.no_list());
     let blocks = p.app.listed_blocks();
     assert!(blocks.iter().any(|b| b.contains("ESP32-C3")), "{blocks:?}");
-    p.clicks_button("Only the schematic");
+    p.clicks_button("only the schematic");
     for _ in 0..200 {
         p.wait(0.05);
         if p.doc().path.starts_with(dir.join("home")) {
