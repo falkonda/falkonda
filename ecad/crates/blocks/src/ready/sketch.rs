@@ -150,12 +150,14 @@ pub fn sketch(chip: &Chip, why: String, bits: &[Bit]) -> (Drawing, At) {
         x += GAP;
     }
     d.wire(&[(start, RAIL), (x, RAIL)]);
-    // A pin that says it is an output does not go together with the sign for a source.
+    // A pin that says it is an output does not go together with the sign for a source. So it has to be one itself.
     let legs = Legs::new();
     let is = |net: Net, kind| chip.pins.iter().any(|p| p.net == net && legs.has(chip.symbol, p.numbers, kind));
     if !is(Net::Out, PinKind::PowerOut) && !is(Net::Out, PinKind::Output) {
         d.flag((x - 4, RAIL));
     }
+    let plain = chip.pins.iter().filter(|p| p.net == Net::Out && legs.has(chip.symbol, p.numbers, PinKind::Output));
+    d.brings.extend(plain.map(|p| (chip.symbol, p.numbers)));
     d.ports.push(("VOUT".into(), Shape::Output, (x, RAIL), true));
 
     // What only the chip needs.
