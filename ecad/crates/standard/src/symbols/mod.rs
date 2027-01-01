@@ -605,6 +605,26 @@ pub fn symbols() -> Vec<Symbols> {
             symbols: table::read(include_str!("amplifier_current.txt")),
         },
         Symbols {
+            name: "Driver_LED",
+            description: "Chips that feed and switch LEDs.",
+            symbols: table::read(include_str!("driver_led.txt")),
+        },
+        Symbols {
+            name: "Driver_Motor",
+            description: "Chips and boards that drive motors, and some other loads.",
+            symbols: table::read(include_str!("driver_motor.txt")),
+        },
+        Symbols {
+            name: "Driver",
+            description: "Drivers for what is neither a motor nor an LED.",
+            symbols: table::read(include_str!("driver.txt")),
+        },
+        Symbols {
+            name: "Driver_Display",
+            description: "Chips and modules around displays and touch screens.",
+            symbols: table::read(include_str!("driver_display.txt")),
+        },
+        Symbols {
             name: "Regulator_Linear",
             description: "Linear voltage regulators by their order numbers",
             symbols: table::read(include_str!("regulator_linear.txt")),
