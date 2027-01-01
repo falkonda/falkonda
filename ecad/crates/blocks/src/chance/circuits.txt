@@ -1,0 +1,308 @@
+# Circuits that chance puts together. Each is the usual one of its chip, as its data sheet draws it.
+#
+#   = Title | supplies it can live on, or - | where it is from
+#   chip SYMBOL | VALUE | FOOTPRINT | 1,2=GND 3=V 4=NAME 5=*PORT:kind 6=-
+#   KIND VALUE top>bottom      R C E(lectrolytic) LED D SS(chottky) SHUNT FUSE KEY
+#
+# GND is ground, V the supply, - nothing. A port is named with * where it stands first. Its kind says what it wants:
+# in, out, io, volts, gives, bus or outside.
+
+= Memory for settings | 3V3 5V | the usual circuit of a 24LC256
+chip Memory_EEPROM:24LC256 | 24LC256 | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm | 1,2,3,4,7=GND 5=*SDA:bus 6=*SCL:bus 8=V
+C 100nF V>GND
+
+= Memory for settings in a DIP | 3V3 5V | the usual circuit of a 24LC256, for a board soldered by hand
+chip Memory_EEPROM:24LC256 | 24LC256 | Package_DIP:DIP-8_W7.62mm | 1=V 2,3,4,7=GND 5=*SDA:bus 6=*SCL:bus 8=V
+C 100nF V>GND
+
+= Flash memory | 3V3 | the usual circuit of a W25Q32
+chip Memory_Flash:W25Q32JVSS | W25Q32JVSS | Package_SO:SOIC-8_5.3x5.3mm_P1.27mm | 1=*CS:in 2=*MISO:bus 3=WP 4=GND 5=*MOSI:bus 6=*SCK:bus 7=HOLD 8=V
+C 100nF V>GND
+R 10k V>CS
+R 10k V>WP
+R 10k V>HOLD
+
+= Eight voltages measured | 3V3 5V | the usual circuit of an MCP3008
+chip Analog_ADC:MCP3008 | MCP3008 | Package_SO:SOIC-16_3.9x9.9mm_P1.27mm | 1=*A0:volts 2=*A1:volts 3=*A2:volts 4=*A3:volts 5=*A4:volts 6=*A5:volts 7=*A6:volts 8=*A7:volts 9,14=GND 10=*CS:in 11=*MOSI:bus 12=*MISO:bus 13=*SCK:bus 15=REF 16=V
+R 10 V>REF
+C 1uF REF>GND
+C 100nF V>GND
+
+= Four voltages measured finely | 3V3 5V | the usual circuit of an ADS1115
+chip Analog_ADC:ADS1115IDGS | ADS1115 | Package_SO:TSSOP-10_3x3mm_P0.5mm | 1,3=GND 2=*READY:out 4=*A0:volts 5=*A1:volts 6=*A2:volts 7=*A3:volts 8=V 9=*SDA:bus 10=*SCL:bus
+C 100nF V>GND
+R 10k V>READY
+
+= Clock with battery | 3V3 5V | the usual circuit of a DS3231M
+chip Timer_RTC:DS3231M | DS3231M | Package_SO:SOIC-16W_7.5x10.3mm_P1.27mm | 1=- 2=V 3=*ALARM:out 4=- 5,6,7,8,9,10,11,12,13=GND 14=CELL 15=*SDA:bus 16=*SCL:bus
+chip Connector:Conn_01x02_Pin | Coin cell | Connector_JST:JST_PH_B2B-PH-K_1x02_P2.00mm_Vertical | 1=CELL 2=GND
+C 100nF V>GND
+R 10k V>ALARM
+
+= Eight more pins | 3V3 5V | the usual circuit of a PCF8574
+chip Interface_Expansion:PCF8574TS | PCF8574TS | Package_SO:SSOP-20_4.4x6.5mm_P0.65mm | 1=*CHANGE:out 2=*SCL:bus 4=*SDA:bus 5=V 6,7,9=GND 10=*P0:io 11=*P1:io 12=*P2:io 14=*P3:io 15=GND 16=*P4:io 17=*P5:io 19=*P6:io 20=*P7:io
+C 100nF V>GND
+R 10k V>CHANGE
+
+= Sixteen more pins | 3V3 5V | the usual circuit of an MCP23017
+chip Interface_Expansion:MCP23017x-x-ML | MCP23017 | Package_DFN_QFN:QFN-28-1EP_6x6mm_P0.65mm_EP4.25x4.25mm | 1=*B4:io 2=*B5:io 3=*B6:io 4=*B7:in 5=V 6,29=GND 8=*SCL:bus 9=*SDA:bus 11,12,13=GND 14=RESET 15=- 16=*CHANGE:out 17=*A0:io 18=*A1:io 19=*A2:io 20=*A3:io 21=*A4:io 22=*A5:io 23=*A6:io 24=- 25=*B0:io 26=*B1:io 27=*B2:io 28=*B3:io
+C 100nF V>GND
+R 10k V>RESET
+
+= Eight lamps on three lines | 3V3 5V | the usual circuit of a 74HC595
+chip 74xx:74HC595 | 74HC595 | Package_SO:TSSOP-16_4.4x5mm_P0.65mm | 1=L1 2=L2 3=L3 4=L4 5=L5 6=L6 7=L7 8=GND 9=*NEXT:out 10=V 11=*SHIFT:in 12=*STORE:in 13=GND 14=*DATA:in 15=L0 16=V
+C 100nF V>GND
+R 1k L0>K0
+R 1k L1>K1
+R 1k L2>K2
+R 1k L3>K3
+R 1k L4>K4
+R 1k L5>K5
+R 1k L6>K6
+R 1k L7>K7
+LED red K0>GND
+LED red K1>GND
+LED red K2>GND
+LED red K3>GND
+LED green K4>GND
+LED green K5>GND
+LED green K6>GND
+LED green K7>GND
+
+= Blinker | 5V | the circuit of a 555 that runs by itself
+chip Timer:NE555D | NE555D | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm | 1=GND 2,6=TIME 3=*BEAT:out 4,8=V 5=STEADY 7=TURN
+R 10k V>TURN
+R 100k TURN>TIME
+C 1uF TIME>GND
+C 10nF STEADY>GND
+C 100nF V>GND
+R 1k BEAT>LAMP
+LED yellow LAMP>GND
+
+= Amplifier | 3V3 5V | an operational amplifier that does not turn the signal round, eleven times
+chip Amplifier_Operational:MCP6001-OT | MCP6001 | Package_TO_SOT_SMD:SOT-23-5 | 1=*LARGE:gives 2=GND 3=IN 4=BACK 5=V
+R 1k *SMALL:volts>IN
+C 1nF IN>GND
+R 100k LARGE>BACK
+R 10k BACK>GND
+C 100nF V>GND
+
+= Filter for slow signals | 3V3 5V | a Sallen and Key filter of the second order
+chip Amplifier_Operational:MCP6001-OT | MCP6001 | Package_TO_SOT_SMD:SOT-23-5 | 1,4=*CALM:gives 2=GND 3=P 5=V
+R 10k *WILD:volts>M
+R 10k M>P
+C 22nF M>CALM
+C 10nF P>GND
+C 100nF V>GND
+
+= Long line | 5V | the usual circuit of a MAX485, with the resistors that hold a quiet line
+chip Interface_UART:MAX485E | MAX485E | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm | 1=*HEARS:out 2,3=*TALK:in 4=*SAYS:in 5=GND 6=A 7=B 8=V
+chip Connector:Screw_Terminal_01x03 | RS-485 | TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-3-5.08_1x03_P5.08mm_Horizontal | 1=A 2=B 3=GND
+C 100nF V>GND
+R 120 A>B
+R 680 V>A
+R 680 B>GND
+
+= Line of a car | 3V3 | the usual circuit of an SN65HVD230
+chip Interface_CAN_LIN:SN65HVD230 | SN65HVD230 | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm | 1=*CAN_TX:in 2=GND 3=V 4=*CAN_RX:out 5=- 6=LOW 7=HIGH 8=SLOPE
+chip Connector_Generic:Conn_01x04 | CAN | Connector_JST:JST_PH_B4B-PH-K_1x04_P2.00mm_Vertical | 1=V 2=GND 3=HIGH 4=LOW
+C 100nF V>GND
+R 10k SLOPE>GND
+R 120 HIGH>LOW
+
+= Seven strong outputs | 5V | the usual circuit of a ULN2003A
+chip Transistor_Array:ULN2003A | ULN2003A | Package_SO:SOIC-16_3.9x9.9mm_P1.27mm | 1=*I1:in 2=*I2:in 3=*I3:in 4=*I4:in 5=*I5:in 6=*I6:in 7=*I7:in 8=GND 9=V 10=O7 11=O6 12=O5 13=O4 14=O3 15=O2 16=O1
+chip Connector_Generic:Conn_01x08 | Loads | Connector_PinHeader_2.54mm:PinHeader_1x08_P2.54mm_Vertical | 1=V 2=O1 3=O2 4=O3 5=O4 6=O5 7=O6 8=O7
+C 100nF V>GND
+C 10uF V>GND
+
+= Two small motors | 5V | the usual circuit of a DRV8833
+chip Driver_Motor:DRV8833PW | DRV8833PW | Package_SO:TSSOP-16_4.4x5mm_P0.65mm | 1=*AWAKE:in 2=MA1 3=SA 4=MA2 5=MB2 6=SB 7=MB1 8=*TROUBLE:out 9=*B1:in 10=*B2:in 11=PUMP 12=V 13=GND 14=INSIDE 15=*A2:in 16=*A1:in
+chip Connector_Generic:Conn_01x04 | Motors | Connector_JST:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical | 1=MA1 2=MA2 3=MB1 4=MB2
+R 0.2 SA>GND
+R 0.2 SB>GND
+C 10nF V>PUMP
+C 2.2uF INSIDE>GND
+C 10uF V>GND
+R 10k V>TROUBLE
+R 100k AWAKE>GND
+
+= One motor at 12 V | 12V | the usual circuit of a DRV8871
+chip Driver_Motor:DRV8871DDA | DRV8871DDA | Package_SO:Texas_HTSOP-8-1EP_3.9x4.9mm_P1.27mm_EP2.95x4.9mm_Mask2.4x3.1mm_ThermalVias | 1,7,9=GND 2=*IN2:in 3=*IN1:in 4=LIMIT 5=V 6=M1 8=M2
+chip Connector:Screw_Terminal_01x02 | Motor | TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-3-2-5.08_1x02_P5.08mm_Horizontal | 1=M1 2=M2
+R 33k LIMIT>GND
+C 100nF V>GND
+E 100uF V>GND
+
+= Two motors, turned both ways | 5V | the usual circuit of a TB6612FNG
+chip Driver_Motor:TB6612FNG | TB6612FNG | Package_SO:SSOP-24_5.3x8.2mm_P0.65mm | 1,2=MA1 3,4,9,10,18=GND 5,6=MA2 7,8=MB2 11,12=MB1 13,14,24,20=V 15=*PWMB:in 16=*BIN2:in 17=*BIN1:in 19=*AWAKE:in 21=*AIN1:in 22=*AIN2:in 23=*PWMA:in
+chip Connector_Generic:Conn_01x04 | Motors | Connector_JST:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical | 1=MA1 2=MA2 3=MB1 4=MB2
+C 100nF V>GND
+C 100nF V>GND
+C 10uF V>GND
+R 100k AWAKE>GND
+
+= Current measured | 3V3 5V | the usual circuit of an INA219
+chip Sensor_Energy:INA219AxDCN | INA219AIDCN | Package_TO_SOT_SMD:SOT-23-8 | 1=PLUS 2=MINUS 3,7,8=GND 4=V 5=*SCL:bus 6=*SDA:bus
+chip Connector:Screw_Terminal_01x02 | Source | TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-3-2-5.08_1x02_P5.08mm_Horizontal | 1=PLUS 2=GND
+chip Connector:Screw_Terminal_01x02 | Load | TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-3-2-5.08_1x02_P5.08mm_Horizontal | 1=MINUS 2=GND
+SHUNT 0.1 PLUS>MINUS
+C 100nF V>GND
+
+= Signal from far away, kept apart | 3V3 5V | an optocoupler at a line of 24 V
+chip Isolator:PC817 | PC817 | Package_DIP:SMDIP-4_W9.53mm | 1=LIGHT 2=AWAY 3=GND 4=*SEEN:out
+chip Connector:Screw_Terminal_01x02 | 24 V in | TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-2-5.08_1x02_P5.08mm_Horizontal | 1=FAR 2=AWAY
+R 2.2k FAR>LIGHT
+D 1N4148W AWAY>LIGHT
+R 10k V>SEEN
+
+= Loudspeaker | 3V3 5V | the usual circuit of a PAM8302A
+chip Amplifier_Audio:PAM8302AAD | PAM8302AAD | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm | 1=ON 3=IP 4=IM 5=LOUD1 6=V 7=GND 8=LOUD2
+chip Connector_Generic:Conn_01x02 | Speaker | Connector_JST:JST_PH_B2B-PH-K_1x02_P2.00mm_Vertical | 1=LOUD1 2=LOUD2
+R 100k V>ON
+C 100nF *SOUND:volts>AP
+R 10k AP>IP
+C 100nF AM>GND
+R 10k IM>AM
+C 1uF V>GND
+C 10uF V>GND
+
+= Loudspeaker on a digital line | 3V3 5V | the usual circuit of a MAX98357A
+chip Audio:MAX98357A | MAX98357A | Package_DFN_QFN:TQFN-16-1EP_3x3mm_P0.5mm_EP1.23x1.23mm | 1=*I2S_DATA:in 2=- 3,11,15,17=GND 4=ON 7,8=V 9=LOUD1 10=LOUD2 14=*I2S_WORD:in 16=*I2S_BIT:in
+chip Connector_Generic:Conn_01x02 | Speaker | Connector_JST:JST_PH_B2B-PH-K_1x02_P2.00mm_Vertical | 1=LOUD1 2=LOUD2
+R 1M V>ON
+C 100nF V>GND
+C 10uF V>GND
+
+= Warmth as a voltage | 3V3 5V | the usual circuit of an MCP9700A
+chip Sensor_Temperature:MCP9700Ax-ETT | MCP9700A | Package_TO_SOT_SMD:SOT-23 | 1=V 2=*WARMTH:gives 3=GND
+C 100nF V>GND
+
+= Warmth on the bus | 3V3 | the usual circuit of a TMP102
+chip Sensor_Temperature:TMP102xxDRL | TMP102 | Package_TO_SOT_SMD:SOT-563 | 1=*SCL:bus 2,4=GND 3=*TOO_WARM:out 5=V 6=*SDA:bus
+C 10nF V>GND
+R 10k V>TOO_WARM
+
+= Motion | 3V3 | the usual circuit of an MPU-6050
+chip Sensor_Motion:MPU-6050 | MPU-6050 | Sensor_Motion:InvenSense_QFN-24_4x4mm_P0.5mm | 1,11=GND 6,7=- 8,13=V 9=GND 10=REG 12=*MOVED:out 18=GND 20=PUMP 23=*SCL:bus 24=*SDA:bus
+C 100nF REG>GND
+C 2.2nF PUMP>GND
+C 100nF V>GND
+C 10nF V>GND
+
+= Processor with 8 bits | 3V3 5V | the usual circuit of an ATmega328P with a crystal
+chip MCU_Microchip_ATmega:ATmega328P-A | ATmega328P | Package_QFP:TQFP-32_7x7mm_P0.8mm | 1=*D3:io 2=*D4:io 3,5,21=GND 4,6,18=V 7=X1 8=X2 9=*D5:io 10=*D6:io 11=*D7:io 12=*D8:io 13=*D9:io 14=*D10:io 15=*MOSI:bus 16=*MISO:bus 17=*SCK:bus 19=*A6:volts 20=REF 22=*A7:volts 23=*A0:io 24=*A1:io 25=*A2:io 26=*A3:io 27=*SDA:bus 28=*SCL:bus 29=RESET 30=*RX:io 31=*TX:io 32=*D2:io
+chip Device:Crystal_GND24 | 16MHz | Crystal:Crystal_SMD_3225-4Pin_3.2x2.5mm | 1=X1 2,4=GND 3=X2
+C 18pF X1>GND
+C 18pF X2>GND
+R 10k V>RESET
+KEY Reset RESET>GND
+C 100nF REF>GND
+C 100nF V>GND
+C 100nF V>GND
+C 100nF V>GND
+
+= Processor with 48 pins | 3V3 | the usual circuit of an STM32F103C8 with a crystal
+chip MCU_ST_STM32F1:STM32F103C8Tx | STM32F103C8T6 | Package_QFP:LQFP-48_7x7mm_P0.5mm | 1,9,24,36,48=V 2=*C13:io 3=- 4=- 5=X1 6=X2 7=RESET 8,23,35,47=GND 10=*A0:io 11=*A1:io 12=*A2:io 13=*A3:io 14=*A4:io 15=*SCK:bus 16=*MISO:bus 17=*MOSI:bus 18=*B0:io 19=*B1:io 20=BOOT1 21=*B10:io 22=*B11:io 25=*B12:io 26=*B13:io 27=*B14:io 28=*B15:io 29=*A8:io 30=*A9:io 31=*A10:io 32=*A11:io 33=*A12:io 34=SWDIO 37=SWCLK 38=*A15:io 39=*B3:io 40=*B4:io 41=*B5:io 42=*SCL:bus 43=*SDA:bus 44=BOOT0 45=*B8:io 46=*B9:io
+chip Device:Crystal_GND24 | 8MHz | Crystal:Crystal_SMD_3225-4Pin_3.2x2.5mm | 1=X1 2,4=GND 3=X2
+chip Connector_Generic:Conn_01x04 | Debug | Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Vertical | 1=V 2=SWDIO 3=SWCLK 4=GND
+C 18pF X1>GND
+C 18pF X2>GND
+R 10k V>RESET
+C 100nF RESET>GND
+KEY Reset RESET>GND
+R 10k BOOT0>GND
+R 10k BOOT1>GND
+C 100nF V>GND
+C 100nF V>GND
+C 100nF V>GND
+C 100nF V>GND
+C 4.7uF V>GND
+
+= Processor with 8 pins | 3V3 5V | the usual circuit of an ATtiny85
+chip MCU_Microchip_ATtiny:ATtiny85-20S | ATtiny85 | Package_SO:SOIC-8_5.3x5.3mm_P1.27mm | 1=RESET 2=*P3:io 3=*P4:io 4=GND 5=*P0:io 6=*P1:io 7=*P2:io 8=V
+R 10k V>RESET
+C 100nF V>GND
+
+= Radio for far away | 3V3 | the usual circuit of an RFM95W, with a socket for its antenna
+chip RF_Module:RFM95W-868S2 | RFM95W-868S2 | RF_Module:HOPERF_RFM9XW_SMD | 1,8,10=GND 2=*MISO:bus 3=*MOSI:bus 4=*SCK:bus 5=*CS:in 6=*RESET:in 7,11,12,16=- 9=ANT 13=V 14=*DONE:out 15=*TIMEOUT:out
+chip Connector:Conn_Coaxial | U.FL | Connector_Coaxial:U.FL_Hirose_U.FL-R-SMT-1_Vertical | 1=ANT 2=GND
+C 100nF V>GND
+C 10uF V>GND
+R 10k V>CS
+
+= Relay | 5V | a relay with its transistor and the diode for its kick
+chip Relay:G5LE-1 | G5LE-1 DC5 | Relay_THT:Relay_SPDT_Omron-G5LE-1 | 1=COMMON 2=V 3=OPEN 4=CLOSED 5=PULL
+chip Transistor_BJT:MMBT3904 | MMBT3904 | Package_TO_SOT_SMD:SOT-23 | 1=BASE 2=GND 3=PULL
+chip Connector:Screw_Terminal_01x03 | Contact | TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-3-3-5.08_1x03_P5.08mm_Horizontal | 1=OPEN 2=COMMON 3=CLOSED
+R 1k *PICK:in>BASE
+R 10k BASE>GND
+D 1N4148W PULL>V
+
+= Scale | 5V | the usual circuit of an HX711, fed from the supply itself
+chip Analog_ADC:HX711 | HX711 | Package_SO:SOIC-16_3.9x9.9mm_P1.27mm | 1,3,16=V 2=- 4,5=GND 6=BAND 7=AM 8=AP 9,10=GND 11=*CLOCK:in 12=*WEIGHT:out 13=- 14,15=GND
+chip Connector_Generic:Conn_01x04 | Load cell | Connector_JST:JST_PH_B4B-PH-K_1x04_P2.00mm_Vertical | 1=V 2=CM 3=CP 4=GND
+R 100 CM>AM
+R 100 CP>AP
+C 100nF AM>AP
+C 100nF BAND>GND
+C 100nF V>GND
+C 10uF V>GND
+
+= Eight voltages, one at a time | 3V3 5V | the usual circuit of a 74HC4051
+chip 74xx:74HC4051 | 74HC4051 | Package_SO:SOIC-16_3.9x9.9mm_P1.27mm | 1=*Y4:volts 2=*Y6:volts 3=*CHOSEN:gives 4=*Y7:volts 5=*Y5:volts 6,7,8=GND 9=*S2:in 10=*S1:in 11=*S0:in 12=*Y3:volts 13=*Y0:volts 14=*Y1:volts 15=*Y2:volts 16=V
+C 100nF V>GND
+
+= Strong switch | 5V 12V | a transistor that leads a load to ground
+chip Transistor_FET:AO3400A | AO3400A | Package_TO_SOT_SMD:SOT-23 | 1=GATE 2=GND 3=PULL
+chip Connector_Generic:Conn_01x02 | Load | Connector_JST:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical | 1=V 2=PULL
+R 100 *ON:in>GATE
+R 10k GATE>GND
+SS SS34 PULL>V
+
+= Turned round | 3V3 5V | a gate that turns high into low and cleans the edge
+chip 74xGxx:SN74LVC1G14DBV | SN74LVC1G14DBV | Package_TO_SOT_SMD:SOT-23-5 | 2=*SLOW:in 3=GND 4=*QUICK:out 5=V
+C 100nF V>GND
+
+= Not both | 3V3 5V | one gate
+chip 74xGxx:SN74LVC1G00DBV | SN74LVC1G00DBV | Package_TO_SOT_SMD:SOT-23-5 | 1=*A:in 2=*B:in 3=GND 4=*NOT_BOTH:out 5=V
+C 100nF V>GND
+
+= Key that is calm | 3V3 5V | a button with a resistor and a capacitor against its bouncing
+R 10k V>BUTTON
+KEY Press BUTTON>GND
+R 1k BUTTON>*PRESSED:out
+C 100nF PRESSED>GND
+
+= Lamp | 3V3 5V | a lamp with its resistor
+R 1k *SHINE:in>K
+LED blue K>GND
+
+= Half of a voltage | - | a divider with its capacitor
+R 100k *WHOLE:volts>HALF
+R 100k *HALF:gives>GND
+C 100nF HALF>GND
+
+= Serial to USB | 5V | the usual circuit of a CH340C, with a plug that only carries data and power
+chip Interface_USB:CH340C | CH340C | Package_SO:SOIC-16_3.9x9.9mm_P1.27mm | 1=GND 2=*PC_SAYS:out 3=*PC_HEARS:in 4=V3 5=DP 6=DM 9,10,11,12,13,14=- 15=- 16=V
+chip Connector_Generic:Conn_01x04 | USB cable | Connector_JST:JST_PH_B4B-PH-K_1x04_P2.00mm_Vertical | 1=V 2=DM 3=DP 4=GND
+C 100nF V3>GND
+C 100nF V>GND
+C 10uF V>GND
+
+= Ladder of resistors | 3V3 5V | sixteen steps out of four lines
+R 20k *B0:in>N0
+R 20k N0>GND
+R 10k N0>N1
+R 20k *B1:in>N1
+R 10k N1>N2
+R 20k *B2:in>N2
+R 10k N2>*STEPS:gives
+R 20k *B3:in>STEPS
+
+= Sixteen lights that fade | 3V3 5V | the usual circuit of a PCA9685
+chip Driver_LED:PCA9685PW | PCA9685PW | Package_SO:TSSOP-28_4.4x9.7mm_P0.65mm | 1,2,3,4,5,24=GND 6=L0 7=L1 8=L2 9=L3 10=L4 11=L5 12=L6 13=L7 14=GND 15=L8 16=L9 17=L10 18=L11 19=L12 20=L13 21=L14 22=L15 23=*DARK:in 25=GND 26=*SCL:bus 27=*SDA:bus 28=V
+chip Connector_Generic:Conn_02x10_Odd_Even | Lights | Connector_PinHeader_2.54mm:PinHeader_2x10_P2.54mm_Vertical | 1,2=V 3=L0 4=L1 5=L2 6=L3 7=L4 8=L5 9=L6 10=L7 11=L8 12=L9 13=L10 14=L11 15=L12 16=L13 17=L14 18=L15 19,20=GND
+R 10k DARK>GND
+C 10uF V>GND
+C 100nF V>GND
