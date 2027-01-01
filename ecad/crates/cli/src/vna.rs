@@ -328,8 +328,8 @@ fn antenna(
     };
     let what = board.nets[a.net.0 as usize].trim_start_matches('/');
     println!("{name} on {what}, for {:.0} to {:.1} MHz{}", band[0] / 1e6, band[1] / 1e6, if is_guess { " (a guess; --band changes it)" } else { "" });
-    let model = Model::new(advisor, board, a, options.clone())?;
-    model.remarks.iter().for_each(|r| println!("  {r}."));
+    let model = Model::new(advisor, board, a, options.clone()).map_err(String::from)?;
+    model.remarks.iter().for_each(|r| println!("  {}.", r.english()));
     let seen = model.solve(&mut |_| true);
     let (at, least) = dip(&seen.hertz, &seen.back);
     let measured = as_measured(&seen);
@@ -393,7 +393,7 @@ fn tolerances(advisor: &Advisor, board: &Board, a: &Antenna, options: &Options, 
     let options = Options { listen: Vec::new(), ..options.clone() };
     let mut found = Vec::new();
     for by in [0.95, 1.05] {
-        let mut model = Model::new(advisor, board, a, options.clone())?;
+        let mut model = Model::new(advisor, board, a, options.clone()).map_err(String::from)?;
         model.flat.layers.iter_mut().filter(|l| l.permittivity > 3.0).for_each(|l| l.permittivity *= by);
         let seen: Seen = model.solve(&mut |_| true);
         found.push(dip(&seen.hertz, &seen.back).0);
@@ -411,7 +411,7 @@ fn harmonics(advisor: &Advisor, board: &Board, a: &Antenna, options: &Options, b
     let middle = (band[0] * band[1]).sqrt();
     let listen = vec![2.0 * middle, 3.0 * middle];
     let options = Options { from: 1.9 * middle, to: 3.1 * middle, listen, ..options.clone() };
-    let seen = Model::new(advisor, board, a, options)?.solve(&mut |_| true);
+    let seen = Model::new(advisor, board, a, options).map_err(String::from)?.solve(&mut |_| true);
     println!("  Overtones: a chip makes its frequency two and three times over, too, and the antenna sends them");
     overtones(&seen.far, band).iter().for_each(|(under, l)| println!("    {}{}", if *under { "  " } else { "" }, l.english()));
     Ok(())

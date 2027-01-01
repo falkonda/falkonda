@@ -1,5 +1,6 @@
 //! What about a board is most likely not meant, or not done yet.
 
+use ecad_say::{Said, say};
 use ecad_arrange::plugged::{Misfit, misfits};
 use ecad_arrange::tall::too_tall;
 use ecad_arrange::wish::misplaced;
@@ -22,7 +23,7 @@ pub(crate) const CURVES: i32 = 5_000;
 #[derive(Clone, PartialEq, Debug)]
 pub struct Doubt {
     pub about: About,
-    pub text: String,
+    pub text: Said,
     /// What it is about.
     pub nodes: Vec<NodeId>,
 }
@@ -50,9 +51,6 @@ pub enum About {
     Drawings,
 }
 
-pub(crate) fn count(n: usize, one: &str, many: &str) -> String {
-    format!("{n} {}", if n == 1 { one } else { many })
-}
 
 /// Areas that were never filled, and those whose copper touches something of another net because
 /// it was moved or drawn there later.
@@ -96,8 +94,8 @@ fn bad_areas(board: &Board) -> [Vec<NodeId>; 2] {
 
 /// Labels of the board as it was that found no place where people could not take them for another pin.
 pub fn left_out(before: &Board, after: &Board) -> Option<Doubt> {
-    let all: Vec<String> = ecad_arrange::left_out(before, after).into_iter().map(|(text, part)| format!("{text} at {part}")).collect();
-    let text = format!("Left out {}, as there is no free place where people could not take it for another pin", all.join(", "));
+    let all: Vec<Said> = ecad_arrange::left_out(before, after).into_iter().map(|(text, part)| say!("{text} at {part}")).collect();
+    let text = say!("Left out {}, as there is no free place where people could not take it for another pin", Said::join(all.iter().cloned(), ", "));
     (!all.is_empty()).then_some(Doubt { about: About::Outline, text, nodes: Vec::new() })
 }
 
@@ -153,7 +151,7 @@ fn broken_rules(board: &Board, told: &[NodeId], outline_is_told: bool) -> (usize
 /// last change.
 pub fn doubts(board: &Board, old: bool) -> Vec<Doubt> {
     let mut out = Vec::new();
-    let mut add = |about, text: String, nodes: Vec<NodeId>| out.push(Doubt { about, text, nodes });
+    let mut add = |about, text: Said, nodes: Vec<NodeId>| out.push(Doubt { about, text, nodes });
     // The only ones that can kill come first.
     for l in ecad_isolation::lacks(board, &Roles::of(board)) {
         add(About::Isolation, l.text, l.nodes);
@@ -161,41 +159,41 @@ pub fn doubts(board: &Board, old: bool) -> Vec<Doubt> {
     let edge = board_area(board, CURVES);
     if let Some(fault) = edge.faults.first() {
         let what = match fault.kind {
-            FaultKind::Open => "The board's outline is not closed",
-            _ => "Lines of the board's outline cross each other",
+            FaultKind::Open => say!("The board's outline is not closed"),
+            _ => say!("Lines of the board's outline cross each other"),
         };
         let nodes = fault.drawings.iter().flatten().copied().collect();
-        add(About::Outline, what.to_owned(), nodes);
+        add(About::Outline, what, nodes);
     } else if edge.area.is_empty() {
-        add(About::Outline, "The board has no outline yet".to_owned(), Vec::new());
+        add(About::Outline, say!("The board has no outline yet"), Vec::new());
     }
     let loose = loose(board);
     let [empty, touching] = bad_areas(board);
     let outline_is_told = !edge.faults.is_empty() || edge.area.is_empty();
     let (broken, kinds, places, is_unread) = broken_rules(board, &touching, outline_is_told);
     if is_unread {
-        let text = "The file with the rules has a mistake, so none of its rules are used";
-        add(About::Rules, text.to_owned(), Vec::new());
+        add(About::Rules, say!("The file with the rules has a mistake, so none of its rules are used"), Vec::new());
     }
     if broken > 0 {
-        let n = count(broken, "place breaks", "places break");
         const FEW: usize = 3;
-        let more = if kinds.len() > FEW { " and others" } else { "" };
-        let which = if kinds.is_empty() { "" } else { ": " };
-        let small = |k: &&str| k[..1].to_lowercase() + &k[1..];
-        let kinds = kinds.iter().take(FEW).map(small).collect::<Vec<_>>().join(", ");
-        let text = format!("{n} the rules of this board{which}{kinds}{more}");
+        let what = say!("{broken} place breaks the rules of this board|{broken} places break the rules of this board");
+        let some = Said::join(kinds.iter().take(FEW).map(|k| Said::known(*k).inside()), ", ");
+        let text = match kinds.len() {
+            0 => what,
+            n if n > FEW => say!("{what}: {some} and others"),
+            _ => say!("{what}: {some}"),
+        };
         add(About::Rules, text, places);
     }
     if let Some(first) = loose.first() {
-        let n = count(loose.len(), "connection is", "connections are");
-        add(About::Connections, format!("{n} missing"), first.map(|e| e.node).to_vec());
+        let text = say!("{n} connection is missing|{n} connections are missing", n = loose.len());
+        add(About::Connections, text, first.map(|e| e.node).to_vec());
     }
     for b in misplaced(board).into_iter().chain(too_tall(board)) {
-        add(About::Wishes, b.text, vec![b.node]);
+        add(About::Wishes, b.text.into(), vec![b.node]);
     }
     for m in misfits(board) {
-        add(if m.why == Misfit::Guess { About::Question } else { About::Wishes }, m.text, vec![m.node]);
+        add(if m.why == Misfit::Guess { About::Question } else { About::Wishes }, m.text.into(), vec![m.node]);
     }
     for (text, nodes) in Pressing::of(board).faults() {
         add(About::Holes, text, nodes);
@@ -203,24 +201,25 @@ pub fn doubts(board: &Board, old: bool) -> Vec<Doubt> {
     // What the rules forbid is counted with those already.
     for f in ecad_flex::check(board) {
         if f.severity == ecad_flex::Severity::Error && !f.is_forbidden {
-            add(About::Bends, f.text, f.nodes);
+            add(About::Bends, f.text.into(), f.nodes);
         }
     }
     for text in ecad_drawing::doubts(board) {
-        add(About::Drawings, text, Vec::new());
+        add(About::Drawings, text.into(), Vec::new());
     }
     if old && empty.is_empty() && touching.is_empty() {
-        let text = "The copper areas may be older than the last changes";
-        add(About::Copper, text.to_owned(), Vec::new());
+        add(About::Copper, say!("The copper areas may be older than the last changes"), Vec::new());
     }
     if !empty.is_empty() {
-        let n = count(empty.len(), "copper area is", "copper areas are");
-        let text = format!("{n} not filled, so that copper will be missing");
+        let text = say!(
+            "{n} copper area is not filled, so that copper will be missing|{n} copper areas are not filled, so that copper will be missing",
+            n = empty.len()
+        );
         add(About::Copper, text, empty);
     }
     if !touching.is_empty() {
-        let n = count(touching.len(), "place", "places");
-        add(About::Copper, format!("Copper areas touch another net in {n}"), touching);
+        let text = say!("Copper areas touch another net in {n} place|Copper areas touch another net in {n} places", n = touching.len());
+        add(About::Copper, text, touching);
     }
     out
 }

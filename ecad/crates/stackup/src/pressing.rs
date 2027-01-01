@@ -6,6 +6,7 @@
 //! time. What can be made that way is always packs of layers inside of other packs. Two packs that share
 //! a layer, but neither of which holds the other, can't be made.
 
+use ecad_say::{Said, say};
 use ecad_board::{Board, Layer, ViaKind};
 use ecad_geom::{Nm, Pt, format_mm};
 use ecad_sexpr::NodeId;
@@ -154,9 +155,9 @@ impl Pressing {
     }
 
     /// `1 to 2`, with the layers counted from 1 at the front as board houses do.
-    pub fn span(&self, holes: usize) -> String {
+    pub fn span(&self, holes: usize) -> Said {
         let (a, b) = self.holes[holes].span;
-        format!("{} to {}", a + 1, b + 1)
+        say!("{} to {}", a + 1, b + 1)
     }
 
     /// Whether laser holes stand on top of each other.
@@ -171,57 +172,56 @@ impl Pressing {
     }
 
     /// What a board house has to do for the holes that end inside the board. None if there are none.
-    pub fn says(&self) -> Option<String> {
+    pub fn says(&self) -> Option<Said> {
         if self.is_plain() {
             return None;
         }
         let kind = |laser: bool| {
             let spans = (0..self.holes.len()).filter(|&i| self.holes[i].is_laser == laser);
-            let spans: Vec<String> = spans.map(|i| self.span(i)).collect();
-            (!spans.is_empty()).then(|| {
-                let how = if laser { "Laser holes" } else { "Drilled holes" };
-                format!("{how} between layers {}", listed(&spans))
+            let spans: Vec<Said> = spans.map(|i| self.span(i)).collect();
+            (!spans.is_empty()).then(|| match laser {
+                true => say!("Laser holes between layers {}", listed(&spans)),
+                false => say!("Drilled holes between layers {}", listed(&spans)),
             })
         };
-        let mut out: Vec<String> = [true, false].into_iter().filter_map(kind).collect();
+        let mut out: Vec<Said> = [true, false].into_iter().filter_map(kind).collect();
         if self.is_stacked() {
-            out.push("Laser holes that stand on others are filled with copper".to_owned());
+            out.push(say!("Laser holes that stand on others are filled with copper"));
         }
         if self.conflicts.is_empty() {
             out.push(match self.presses {
-                1 => "The board is still pressed only once, with one more step for each kind of hole".to_owned(),
-                n => format!("The board is pressed {n} times instead of once, which costs more and takes longer"),
+                1 => say!("The board is still pressed only once, with one more step for each kind of hole"),
+                n => say!("The board is pressed {n} times instead of once, which costs more and takes longer"),
             });
         }
-        Some(out.join(". "))
+        Some(Said::join(out, ". "))
     }
 
     /// How much more such a board costs than one with normal vias, very roughly. Only for what a maker has published:
     /// laser holes with one or two more rounds of pressing. The figures are in `docs/notes/short-vias.md`.
-    pub fn price(&self) -> Option<String> {
+    pub fn price(&self) -> Option<Said> {
         if !self.conflicts.is_empty() || !self.holes.iter().any(|h| h.is_laser) {
             return None;
         }
-        let more = match self.presses {
-            1 => "costs up to about a third more",
-            2 => "costs roughly a third to a half more",
-            3 => "costs roughly twice as much",
+        Some(match self.presses {
+            1 => say!("In small numbers such a board costs up to about a third more than one with normal vias. Only a quote tells exactly"),
+            2 => say!("In small numbers such a board costs roughly a third to a half more than one with normal vias. Only a quote tells exactly"),
+            3 => say!("In small numbers such a board costs roughly twice as much than one with normal vias. Only a quote tells exactly"),
             _ => return None,
-        };
-        Some(format!("In small numbers such a board {more} than one with normal vias. Only a quote tells exactly"))
+        })
     }
 
     /// What the holes ask of the factory, and roughly what that costs.
-    pub fn says_with_price(&self) -> Option<String> {
+    pub fn says_with_price(&self) -> Option<Said> {
         let says = self.says()?;
-        Some(self.price().map_or(says.clone(), |p| format!("{says}. {p}")))
+        Some(self.price().map_or(says.clone(), |p| says.then(p, ". ")))
     }
 
     /// Why the board can't be made as it is, with the vias to change.
-    pub fn faults(&self) -> Vec<(String, Vec<NodeId>)> {
+    pub fn faults(&self) -> Vec<(Said, Vec<NodeId>)> {
         let nodes = |h: &Holes| h.vias.iter().map(|v| v.0).collect();
         let pairs = self.conflicts.iter().map(|&(a, b)| {
-            let text = format!(
+            let text = say!(
                 "Vias between layers {} and vias between layers {} can't be on one board: the layers of one would \
                  have to be pressed together before those of the other",
                 self.span(a),
@@ -234,7 +234,7 @@ impl Pressing {
         let is_deep = |i: &usize| self.holes[*i].is_laser && self.holes[*i].depth > self.holes[*i].width;
         let deep = (0..self.holes.len()).filter(is_deep).map(|i| {
             let h = &self.holes[i];
-            let text = format!(
+            let text = say!(
                 "The laser vias between layers {} are {} mm deep but only {} mm wide. A laser hole can't be deeper \
                  than wide: take a stack with less between these layers",
                 self.span(i),
@@ -300,11 +300,11 @@ fn rounded(length: Nm) -> String {
     format_mm((length + 5_000) / 10_000 * 10_000)
 }
 
-fn listed(words: &[String]) -> String {
+fn listed(words: &[Said]) -> Said {
     match words {
-        [] => String::new(),
+        [] => Said::default(),
         [one] => one.clone(),
-        [first @ .., last] => format!("{} and {last}", first.join(", ")),
+        [first @ .., last] => say!("{} and {last}", Said::join(first.iter().cloned(), ", ")),
     }
 }
 

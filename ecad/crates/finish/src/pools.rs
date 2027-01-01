@@ -1,6 +1,7 @@
 //! Copper areas on the outer layers for supplies with much current, around the pads and tracks that they have there.
 //! The tracks are laid already and stay: an area only takes what room is left, as engineers draw it.
 
+use ecad_say::{Said, say};
 use crate::doubts::CURVES;
 use crate::fine::via_width;
 use crate::ground::zone;
@@ -89,9 +90,13 @@ pub fn add_supply_areas(board: &mut Board, rules: &Rules, nets: Option<&HashSet<
 }
 
 /// Says why there are such areas.
-pub fn told_supply_areas(names: &[String]) -> Option<String> {
-    let has = if names.len() > 1 { "have" } else { "has" };
-    (!names.is_empty()).then(|| format!("{} {has} areas of copper on the outer layers, which carry more current and stay cooler than tracks", names.join(", ")))
+pub fn told_supply_areas(names: &[String]) -> Option<Said> {
+    let all = names.join(", ");
+    match names.len() {
+        0 => None,
+        1 => Some(say!("{all} has areas of copper on the outer layers, which carry more current and stay cooler than tracks")),
+        _ => Some(say!("{all} have areas of copper on the outer layers, which carry more current and stay cooler than tracks")),
+    }
 }
 
 /// The board with these areas. Where two overlap, the smaller one goes first.

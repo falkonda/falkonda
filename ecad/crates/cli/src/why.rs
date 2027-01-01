@@ -66,9 +66,9 @@ fn tell(b: &Because) {
         Verdict::Flaw => '!',
         Verdict::Unknown => '?',
     };
-    println!("  {sign} {}", b.says);
+    println!("  {sign} {}", b.says.english());
     if let Some(fix) = &b.fix {
-        println!("    [{}]", fix.label);
+        println!("    [{}]", fix.label.english());
     }
 }
 

@@ -7,7 +7,7 @@ use std::process::ExitCode;
 pub fn run(path: &str, name: Option<&str>) -> crate::Outcome {
     let mut board = Board::open(Path::new(path))?;
     ecad_connect::settle_nets(&mut board);
-    let mut all = ecad_finish::suits(&board)?;
+    let mut all = ecad_finish::suits(&board).map_err(String::from)?;
     if let Some(name) = name {
         let names: Vec<_> = all.iter().map(|s| s.factory.name).collect();
         all.retain(|s| s.factory.name.eq_ignore_ascii_case(name));
@@ -17,8 +17,8 @@ pub fn run(path: &str, name: Option<&str>) -> crate::Outcome {
     }
     for s in &all {
         println!("{}: {}", s.factory.name, s.word());
-        s.no.iter().for_each(|p| println!("  outside: {}", p.text));
-        s.dearer.iter().for_each(|p| println!("  costs more: {}", p.text));
+        s.no.iter().for_each(|p| println!("  outside: {}", p.text.english()));
+        s.dearer.iter().for_each(|p| println!("  costs more: {}", p.text.english()));
     }
     if let Some(s) = all.first() {
         println!("From their own pages, read on {}. Limits and prices change, so look there before you order.", s.factory.read);

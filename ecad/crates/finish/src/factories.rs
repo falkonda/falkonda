@@ -1,6 +1,7 @@
 //! What usual board houses can make, from their own pages. Where each number is from stands in
 //! `docs/notes/design-rules.md`. They change, so each page has the day on which it was read.
 
+use ecad_say::{Said, Word, say, word};
 use crate::sizes::{Limit, Sizes};
 use ecad_board::{Board, Layer};
 use ecad_flex::Flex;
@@ -93,11 +94,11 @@ pub(crate) struct Cheap {
 pub enum Verdict {
     Fine,
     /// It can, but wants more money for this.
-    Dearer(String),
+    Dearer(Said),
     /// It can make these sizes, but the check would let something pass that it can't. Its limits help.
-    Limits(String),
+    Limits(Said),
     /// It can't make this.
-    No(String),
+    No(Said),
     /// Its page says nothing about such boards.
     Unknown,
 }
@@ -116,7 +117,7 @@ pub const FACTORIES: [Factory; 4] = [
             3..=5 => [663.0, 593.0],
             _ => [656.0, 586.0],
         }),
-        refuses: |s| (s.film == Film::Some).then_some("It makes boards of film, but none that are flexible in some parts only"),
+        refuses: |s| (s.film == Film::Some).then_some(word!("It makes boards of film, but none that are flexible in some parts only")),
         short_vias: Some(true),
     },
     Factory {
@@ -285,49 +286,49 @@ impl Factory {
     pub fn judge(&self, sizes: &Sizes, sort: impl Into<Sort>) -> Verdict {
         let sort = sort.into();
         if let Some(why) = (self.refuses)(sort) {
-            return Verdict::No(why.to_owned());
+            return Verdict::No(Said::known(why));
         }
         let Some(can) = (self.can)(sort) else { return Verdict::Unknown };
         let used = sizes.used();
-        let too_small = |list: &[(&str, f64, f64)]| {
+        let too_small = |list: &[(&'static str, f64, f64)]| {
             let small = list.iter().filter(|(_, is, least)| is_less(*is, *least));
             let words = small.map(|(what, is, least)| {
-                format!("{what} {} mm, not {}", short(*least), short(*is))
+                say!("{} {} mm, not {}", Word(what), short(*least), short(*is))
             });
-            words.collect::<Vec<_>>().join(", ")
+            Said::join(words, ", ")
         };
         let to_copper = can.hole_to_copper.unwrap_or(0.0);
         let no = too_small(&[
-            ("tracks", used.track, can.track),
-            ("gaps", used.gap, can.gap),
-            ("holes", used.hole, can.hole),
-            ("rings around holes", used.ring, can.ring),
+            (word!("tracks"), used.track, can.track),
+            (word!("gaps"), used.gap, can.gap),
+            (word!("holes"), used.hole, can.hole),
+            (word!("rings around holes"), used.ring, can.ring),
         ]);
         if !no.is_empty() {
-            return Verdict::No(format!("Needs at least: {no}"));
+            return Verdict::No(say!("Needs at least: {no}"));
         }
         // Nothing says yet that something is so close, only that it may be.
         let limits = too_small(&[
-            ("copper to the edge", used.edge, can.edge),
-            ("hole to hole", used.between_holes, can.between_holes),
-            ("hole to copper", used.hole_to_copper, to_copper),
+            (word!("copper to the edge"), used.edge, can.edge),
+            (word!("hole to hole"), used.between_holes, can.between_holes),
+            (word!("hole to copper"), used.hole_to_copper, to_copper),
         ]);
         let cheap = can.cheap;
         let mut more = too_small(&[
-            ("tracks", used.track, cheap.track),
-            ("gaps", used.gap, cheap.gap),
-            ("holes", used.hole, cheap.hole),
-            ("rings around holes", used.ring, cheap.ring),
+            (word!("tracks"), used.track, cheap.track),
+            (word!("gaps"), used.gap, cheap.gap),
+            (word!("holes"), used.hole, cheap.hole),
+            (word!("rings around holes"), used.ring, cheap.ring),
         ]);
         if more.is_empty()
             && let Some((hole, via)) = cheap.small
             && let Some(v) = used.vias.iter().find(|v| is_less(v.1, hole) && is_less(v.0, via))
         {
-            more = format!("vias {via} mm, not {}, with holes under {hole} mm", short(v.0));
+            more = say!("vias {via} mm, not {}, with holes under {hole} mm", short(v.0));
         }
         match (limits.is_empty(), more.is_empty()) {
-            (_, false) => Verdict::Dearer(format!("Without extra cost: {more}")),
-            (false, _) => Verdict::Limits(format!("Its limits are wider: {limits}")),
+            (_, false) => Verdict::Dearer(say!("Without extra cost: {more}")),
+            (false, _) => Verdict::Limits(say!("Its limits are wider: {limits}")),
             _ => Verdict::Fine,
         }
     }

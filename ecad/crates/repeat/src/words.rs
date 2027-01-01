@@ -1,23 +1,20 @@
 //! What to tell people about circuits that were laid out like others.
 
+use ecad_say::{Said, say};
 use crate::{Fresh, Place};
 
 /// `CH2`, `CH2 and CH3`, `CH2, CH3 and 6 more`.
-pub fn listed(all: &[String]) -> String {
+pub fn listed(all: &[String]) -> Said {
     match all {
-        [] => String::new(),
-        [one] => one.clone(),
-        [most @ .., last] if all.len() <= 4 => format!("{} and {last}", most.join(", ")),
-        [a, b, rest @ ..] => format!("{a}, {b} and {} more", rest.len()),
+        [] => Said::default(),
+        [one] => Said::name(one.clone()),
+        [most @ .., last] if all.len() <= 4 => say!("{} and {last}", most.join(", ")),
+        [a, b, rest @ ..] => say!("{a}, {b} and {} more", rest.len()),
     }
 }
 
-pub fn is_or_are(n: usize) -> &'static str {
-    if n == 1 { "is" } else { "are" }
-}
-
 /// What an update laid out by itself, in one sentence for each finished circuit. Empty if there was nothing.
-pub fn told(fresh: &[Fresh]) -> String {
+pub fn told(fresh: &[Fresh]) -> Said {
     let mut groups: Vec<((&str, bool, bool), Vec<&Fresh>)> = Vec::new();
     for f in fresh {
         let key = (f.like.as_str(), f.is_kept, f.is_worked_out);
@@ -29,19 +26,22 @@ pub fn told(fresh: &[Fresh]) -> String {
     let one = |((like, is_kept, is_worked_out), all): &((&str, bool, bool), Vec<&Fresh>)| {
         let names: Vec<String> = all.iter().map(|f| f.name.clone()).collect();
         let like = match is_kept {
-            true if *is_worked_out => "as its chip needs it".to_owned(),
-            true => "as it was kept with the block".to_owned(),
-            false => format!("like {like}"),
+            true if *is_worked_out => say!("as its chip needs it"),
+            true => say!("as it was kept with the block"),
+            false => say!("like {like}"),
         };
         let beside = all.iter().filter(|f| f.place == Place::Beside).count();
-        let place = match beside {
-            0 => "",
-            n if n == all.len() => ", beside the board",
-            _ => ", some beside the board as there is no more room",
+        let what = match all.len() {
+            1 => say!("{} is laid out {like}", listed(&names)),
+            _ => say!("{} are laid out {like}", listed(&names)),
         };
-        format!("{} {} laid out {like}{place}", listed(&names), is_or_are(all.len()))
+        match beside {
+            0 => what,
+            n if n == all.len() => say!("{what}, beside the board"),
+            _ => say!("{what}, some beside the board as there is no more room"),
+        }
     };
-    groups.iter().map(one).collect::<Vec<_>>().join(". ")
+    Said::join(groups.iter().map(one), ". ")
 }
 
 #[cfg(test)]

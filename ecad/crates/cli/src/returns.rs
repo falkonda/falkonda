@@ -52,7 +52,7 @@ pub fn run(path: &str, words: &[&str]) -> crate::Outcome {
                 println!();
                 println!("{}: {fault}", name(net));
                 for t in advisor.troubles(net).iter().filter(|t| t.is_flaw()) {
-                    println!("  {}. {}", t.title, t.says);
+                    println!("  {}. {}", t.title.english(), t.says.english());
                 }
             }
         }
@@ -63,15 +63,15 @@ pub fn run(path: &str, words: &[&str]) -> crate::Outcome {
         let [from, to] = back.ways[0].ends.map(|e| part(e.part));
         let (words, q) = (back.words(), &back.quick);
         println!();
-        println!("{} from {from} to {to}, {:.0} mm: {}", name(*net), back.ways[0].length(), words.head);
-        println!("  {}", words.why);
+        println!("{} from {from} to {to}, {:.0} mm: {}", name(*net), back.ways[0].length(), words.head.english());
+        println!("  {}", words.why.english());
         if let Some(help) = &words.help {
-            println!("  {help}");
+            println!("  {}", help.english());
         }
         for t in &back.troubles {
             let at = format!("{:.2}, {:.2} mm", f64::from(t.at.x) * 1e-6, f64::from(t.at.y) * 1e-6);
             let far = t.aside.map_or("no way across".to_owned(), |a| format!("{a:.1} mm aside"));
-            println!("  at {at}: {}, {far}. {}", t.title, bears(t));
+            println!("  at {at}: {}, {far}. {}", t.title.english(), bears(t).english());
         }
         if back.ways.len() == 2 {
             println!("  {:.0} % on the other line of the pair, the rest in the ground", q.near * 100.0);

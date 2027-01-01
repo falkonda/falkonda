@@ -1,5 +1,6 @@
 //! Lays a copy of a circuit out like the finished one.
 
+use ecad_say::word;
 use crate::equal::{most, net_votes};
 use crate::take::{Layout, MAX_ERROR};
 use crate::wiring::{Circuit, Wiring, numbered};
@@ -132,7 +133,7 @@ impl<'s, 'a> Source<'s, 'a> {
         let wanted: HashSet<NodeId> = layout.nodes().collect();
         let nodes: Vec<NodeId> = board.doc.args(board.doc.root()).filter(|n| wanted.contains(n)).collect();
         let mut piece = Board::parse(board.excerpt(&nodes))
-            .map_err(|_| EditError::Unsupported(board.doc.root(), "a part of this board cannot be read by itself"))?;
+            .map_err(|_| EditError::Unsupported(board.doc.root(), word!("a part of this board cannot be read by itself")))?;
         let b = &piece;
         let own = b.tracks.iter().map(|t| t.node).chain(b.vias.iter().map(|v| v.node)).chain(b.zones.iter().map(|z| z.node));
         let own = own.chain(b.shapes.iter().map(|s| s.node)).chain(b.texts.iter().map(|t| t.node));
@@ -144,7 +145,7 @@ impl<'s, 'a> Source<'s, 'a> {
         let on_nets = piece.tracks.iter().map(|t| t.node).chain(piece.vias.iter().map(|v| v.node));
         let zones = piece.zones.iter().filter(|z| z.keepout.is_none()).map(|z| z.node);
         let on_nets: Vec<NodeId> = on_nets.chain(zones).chain(piece.shapes.iter().filter(|s| s.net != NetId::NONE).map(|s| s.node)).collect();
-        piece.edit("Take", |e| on_nets.iter().try_for_each(|&n| e.set_net(n, "")))?;
+        piece.edit(word!("Take"), |e| on_nets.iter().try_for_each(|&n| e.set_net(n, "")))?;
         Ok(Source { wiring, layout, name: name.to_owned(), piece, origin })
     }
 

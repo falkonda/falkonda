@@ -31,7 +31,7 @@ pub fn run(path: &str, options: &[&str]) -> crate::Outcome {
         for tip in &tips {
             let Some(Change::Board(change)) = tip.fix.as_ref().map(|f| &f.change) else { continue };
             board.edit("Correct printed names", |e| change(e))?;
-            println!("{}: {}", tip.title, tip.fix.as_ref().map_or("", |f| &f.label));
+            println!("{}: {}", tip.title.english(), tip.fix.as_ref().map_or("", |f| f.label.english()));
         }
         crate::files::save(&board, out)?;
         println!("wrote {out}");
@@ -122,7 +122,7 @@ pub fn find(board: &Board) -> Vec<Tip> {
 pub fn tell(tips: &[Tip]) {
     for tip in tips {
         let level = if tip.level == Level::Problem { "error" } else { "warning" };
-        let fix = tip.fix.as_ref().map_or(String::new(), |f| format!(" [{}]", f.label));
-        println!("{level}: {}{fix}\n    {}", tip.title, tip.says);
+        let fix = tip.fix.as_ref().map_or(String::new(), |f| format!(" [{}]", f.label.english()));
+        println!("{level}: {}{fix}\n    {}", tip.title.english(), tip.says.english());
     }
 }

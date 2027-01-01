@@ -1,5 +1,6 @@
 //! Vias that need not go through the whole board, for what has no way with those that do.
 
+use ecad_say::{Said, say};
 use crate::task::{Short, ViaSize, planned_via};
 use crate::wishes::ShortVias;
 use ecad_board::{Board, Layer, NetId, ViaKind};
@@ -68,7 +69,7 @@ pub struct Gain {
 
 /// Why a board that is routed has vias that end inside it, how many, and what they ask of the factory. `None` if it
 /// got none.
-pub fn told(board: &Board, gains: &[Gain]) -> Option<String> {
+pub fn told(board: &Board, gains: &[Gain]) -> Option<Said> {
     /// So many nets are named.
     const NAMED: usize = 4;
     let vias = gains.iter().map(|g| g.vias).sum::<usize>();
@@ -78,22 +79,27 @@ pub fn told(board: &Board, gains: &[Gain]) -> Option<String> {
     let connections = gains.iter().map(|g| g.connections).sum::<u32>();
     let mut most: Vec<&Gain> = gains.iter().filter(|g| g.connections > 0).collect();
     most.sort_by_key(|g| (std::cmp::Reverse(g.connections), g.net));
-    let mut names: Vec<&str> = most.iter().take(NAMED).map(|g| board.nets[g.net.0 as usize].rsplit('/').next().unwrap_or_default()).collect();
+    let mut names: Vec<Said> = most.iter().take(NAMED).map(|g| Said::name(board.nets[g.net.0 as usize].rsplit('/').next().unwrap_or_default().to_owned())).collect();
     if most.len() > NAMED {
-        names.push("others");
+        names.push(say!("others"));
     }
-    let of = if names.is_empty() { String::new() } else { format!(" ({})", names.join(", ")) };
-    let what = if connections == 1 { "1 connection has" } else { &format!("{connections} connections have") };
-    let what = if connections == 0 { "The board is too full for vias that all go through it" } else { &format!("{what} no room for vias through the whole board{of}") };
-    let how = if vias == 1 { "1 via ends" } else { &format!("{vias} vias end") };
-    let factory = Pressing::of(board).says_with_price().map_or(String::new(), |s| format!(". {s}"));
-    Some(format!("{what}, so {how} inside it{factory}"))
+    let what = match connections {
+        0 => say!("The board is too full for vias that all go through it"),
+        n => say!("{n} connection has no room for vias through the whole board|{n} connections have no room for vias through the whole board"),
+    };
+    let what = if names.is_empty() { what } else { say!("{what} ({})", Said::join(names, ", ")) };
+    let how = say!("{vias} via ends inside it|{vias} vias end inside it");
+    let all = say!("{what}, so {how}");
+    Some(match Pressing::of(board).says_with_price() {
+        Some(factory) => all.then(factory, ". "),
+        None => all,
+    })
 }
 
 /// The same for a finished board of which nobody knows any more what each via brought.
-pub fn told_of(board: &Board) -> Option<String> {
+pub fn told_of(board: &Board) -> Option<Said> {
     let vias = board.vias.iter().filter(|v| v.kind != ecad_board::ViaKind::Through).count();
-    let what = if vias == 1 { "1 via ends" } else { &format!("{vias} vias end") };
     let factory = Pressing::of(board).says_with_price()?;
-    Some(format!("{what} inside the board, where one through all of it had no room. {factory}"))
+    let what = say!("{vias} via ends inside the board, where one through all of it had no room.|{vias} vias end inside the board, where one through all of it had no room.");
+    Some(what.then(factory, " "))
 }

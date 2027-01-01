@@ -1,5 +1,6 @@
 //! What a board needs before its parts get their places.
 
+use ecad_say::Said;
 use crate::fine::fit_chips;
 use crate::ground::add_ground;
 use crate::layers::{told, with_planes};
@@ -21,11 +22,11 @@ pub struct Ready {
     pub board: Board,
     pub roles: Roles,
     /// How many copper layers it got and why, if that was open.
-    pub layers: Option<String>,
+    pub layers: Option<Said>,
     /// What its fast signals get. The board goes by it, but no file is written yet.
     pub signals: Plan,
     /// What was done for chips with close pins, and to pins that are too close for the mains or an isolation.
-    pub rooms: Vec<String>,
+    pub rooms: Vec<Said>,
     /// Nobody drew tracks on it.
     is_bare: bool,
     /// Whether that and nobody drew any areas of copper, so all of them are ours.

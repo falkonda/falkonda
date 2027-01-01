@@ -44,7 +44,7 @@ pub fn run_in_window() -> Outcome {
 /// A new project where the window puts its own.
 pub fn begin(_kind: &str, name: &str) -> Result<PathBuf, String> {
     let folder = ecad_finish::home().ok_or("there is no home folder")?;
-    ecad_finish::create(&folder.join(name))
+    ecad_finish::create(&folder.join(name)).map_err(String::from)
 }
 
 /// `ecad show FILE`

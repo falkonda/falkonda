@@ -21,6 +21,7 @@ mod words;
 pub use circuits::{Look, repeated};
 pub use clear::{hanging, loose_ends};
 pub use equal::copies;
+use ecad_say::{Said, word};
 use equal::copies as copies_of;
 pub use lay::{Laid, Motion, Source};
 pub use new::{Fresh, Kept, cut_out, lay_new, on_sheet, only_parts};
@@ -28,7 +29,7 @@ pub use room::{Place, Spot, Wish, is_alike};
 pub use take::{Copper, Layout, Run, extent};
 pub use whole::{Whole, wholes};
 pub use wiring::{Circuit, Wiring};
-pub use words::{is_or_are, listed, told};
+pub use words::{listed, told};
 
 use clear::Known;
 use exact::{Fixed, Laying, Own, Piece};
@@ -100,7 +101,7 @@ impl Step<'_> {
 pub struct Done {
     pub board: Board,
     /// For each copy where it went and how well it fits, or why it was left as it is.
-    pub copies: Vec<Result<(Spot, Laid), String>>,
+    pub copies: Vec<Result<(Spot, Laid), Said>>,
     /// Tracks and vias of others that had to go.
     pub removed: usize,
 }
@@ -157,7 +158,7 @@ pub fn lay_out(from: &Wiring, source: &Circuit, to: &Wiring, copies: &[&Circuit]
             out.push(match (spot, there) {
                 (Ok(spot), Some((nets, there))) => Ok((*spot, source.lay(e, to, copy, &spot.motion, nets, there)?)),
                 (Err(why), _) => Err(why.clone()),
-                _ => Err(String::new()),
+                _ => Err(Said::default()),
             });
         }
         Ok(out)
@@ -170,7 +171,7 @@ pub fn lay_out(from: &Wiring, source: &Circuit, to: &Wiring, copies: &[&Circuit]
         clear::rest(&board, &Network::new(&outlines), &own, &doubtful, &in_the_way, &lacking)
     };
     if !rest.is_empty() {
-        board.edit_along("Lay out alike", |e| e.delete(&rest))?;
+        board.edit_along(word!("Lay out alike"), |e| e.delete(&rest))?;
     }
     let removed = in_the_way.iter().filter(|n| !doubtful.contains(n)).count();
     Ok(Done { board, copies: laid, removed })
@@ -191,7 +192,7 @@ pub fn are_done(w: &Wiring, source: &Circuit, copies: &[&Circuit]) -> bool {
         let (f, t) = set.iter().zip(&c.parts).find_map(|(&f, t)| Some((f, (*t)?)))?;
         Some(Spot { motion: Motion::between(&w.board.footprints[f], &w.board.footprints[t]), place: Place::Here })
     };
-    let spots: Vec<Result<Spot, String>> = copies.iter().map(|c| spot(c).ok_or(String::new())).collect();
+    let spots: Vec<Result<Spot, Said>> = copies.iter().map(|c| spot(c).ok_or_else(Said::default)).collect();
     let mut nets: Vec<lay::Nets> = copies.iter().map(|c| source.nets(w, c)).collect();
     let known = Known::new(w.board);
     let is_there = |nets: &[lay::Nets]| {
@@ -231,7 +232,7 @@ fn row(w: &Wiring, layout: &Layout, source: &Circuit, copies: &[Circuit]) -> Vec
 /// Leaves tracks out that would run into something that has to stay. That happens where a copy stands already, but
 /// has other neighbours than the finished circuit.
 #[allow(clippy::too_many_arguments)]
-fn block(own: &Own, from: &Wiring, layout: &Layout, to: &Wiring, copies: &[Circuit], nets: &mut [lay::Nets], spots: &[Result<Spot, String>], old: &room::Old) {
+fn block(own: &Own, from: &Wiring, layout: &Layout, to: &Wiring, copies: &[Circuit], nets: &mut [lay::Nets], spots: &[Result<Spot, Said>], old: &room::Old) {
     let laid: Vec<(usize, Motion)> = spots.iter().enumerate().filter_map(|(c, s)| Some((c, s.as_ref().ok()?.motion))).collect();
     let moved: HashSet<usize> = laid.iter().flat_map(|&(c, _)| copies[c].all()).collect();
     let stays: HashSet<usize> = (0..to.board.footprints.len()).filter(|p| !moved.contains(p)).collect();

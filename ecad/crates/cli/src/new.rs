@@ -3,7 +3,7 @@ use std::process::ExitCode;
 
 /// `ecad new FOLDER/NAME`
 pub fn run(path: &str) -> crate::Outcome {
-    let schematic = ecad_finish::create(Path::new(path))?;
+    let schematic = ecad_finish::create(Path::new(path)).map_err(String::from)?;
     println!("made {} with an empty page, and an empty board beside it", schematic.display());
     Ok(ExitCode::SUCCESS)
 }
