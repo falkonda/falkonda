@@ -4,7 +4,7 @@ name: mac
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/project-thread-khjkus]
     paths: [.github/workflows/mac.yml]
   workflow_dispatch:
 
@@ -83,10 +83,6 @@ jobs:
       matrix:
         include:
           - { name: both, folder: ., what: --workspace }
-          - { name: parts, folder: cad, what: "" }
-          - { name: importer, folder: cad, what: -p app-exchange -j 2 }
-          - { name: window of the boards, folder: ecad, what: -p ecad-app }
-          - { name: the rest of the boards, folder: ecad, what: --workspace --exclude ecad-app }
     runs-on: macos-15
     timeout-minutes: 180
     steps:
