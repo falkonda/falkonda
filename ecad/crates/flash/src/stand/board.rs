@@ -60,6 +60,8 @@ pub struct Board {
     is_loading: bool,
     /// There is nothing on it that could run.
     is_blank: bool,
+    /// When somebody looked last.
+    last: std::time::Instant,
 }
 
 /// Bytes of the flash of this chip, or of the one beside it.
@@ -119,6 +121,7 @@ impl Board {
             store,
             is_loading: false,
             is_blank: program.is_none(),
+            last: std::time::Instant::now(),
         })
     }
 
@@ -158,6 +161,15 @@ impl Board {
                 Stop::Tones => self.core.tones_are_taken(),
                 _ => {}
             }
+        }
+    }
+
+    /// The program runs as fast as the clock on the wall. Whoever looks says so, and after a longer pause it goes on from there.
+    pub fn live(&mut self) {
+        let now = self.last.elapsed().min(std::time::Duration::from_millis(200));
+        self.last = std::time::Instant::now();
+        if !self.is_loading {
+            self.pass(now.as_secs_f64());
         }
     }
 

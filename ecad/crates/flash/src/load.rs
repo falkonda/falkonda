@@ -106,10 +106,10 @@ pub fn save(path: &Path, pieces: &[Piece]) -> Done<()> {
         [(_, bytes)] if is_plain => bytes.clone(),
         _ => hex(pieces).into_bytes(),
     };
-    // First beside it, so that a full disk leaves no half file under the name.
-    let beside = path.with_extension("part");
-    std::fs::write(&beside, bytes).map_err(wrong)?;
-    std::fs::rename(&beside, path).map_err(wrong)
+    if let Some(folder) = path.parent() {
+        std::fs::create_dir_all(folder).map_err(wrong)?;
+    }
+    ecad_save::write(path, bytes).map_err(wrong)
 }
 
 /// The same back again. Plain bytes belong to the begin of the flash.

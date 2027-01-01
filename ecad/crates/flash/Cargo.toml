@@ -8,6 +8,7 @@ rust-version.workspace = true
 
 [dependencies]
 ecad-mcu.workspace = true
+ecad-save.workspace = true
 # Probes. Without its list of chips: what it writes to them comes from the packs of their makers, whose terms don't
 # let us pass it on. Ours is in `probe/burn.rs`.
 probe-rs = { version = "0.32", default-features = false, features = ["cmsisdap_v1"] }

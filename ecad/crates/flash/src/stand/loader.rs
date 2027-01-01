@@ -8,7 +8,7 @@ use crate::serial::Line;
 use crate::trouble::{Done, Trouble};
 use ecad_mcu::Chip;
 use std::collections::VecDeque;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 /// One that understands what comes byte by byte.
 pub trait Speaks: Send {
@@ -33,7 +33,6 @@ pub struct StandInPort {
     pub is_boot: bool,
     out: VecDeque<u8>,
     dtr: bool,
-    last: Instant,
 }
 
 impl StandInPort {
@@ -42,7 +41,7 @@ impl StandInPort {
             Chip::Stm32(_) => Box::new(St::default()),
             _ => Box::new(Stk { heard: Vec::new(), at: 0, is_isp: end == End::Programmer, is_ready: false }),
         };
-        StandInPort { board, speaks, end, is_boot: true, out: VecDeque::new(), dtr: false, last: Instant::now() }
+        StandInPort { board, speaks, end, is_boot: true, out: VecDeque::new(), dtr: false }
     }
 }
 
@@ -73,10 +72,7 @@ impl Line for StandInPort {
             return Err(Trouble::Gone(NAME.to_owned()));
         }
         if !board.is_loading() {
-            // The program runs as fast as the clock on the wall.
-            let now = self.last.elapsed().min(Duration::from_millis(200));
-            self.last = Instant::now();
-            board.pass(now.as_secs_f64());
+            board.live();
             self.out.extend(board.core.said());
             if self.out.is_empty() {
                 drop(board);
@@ -260,7 +256,9 @@ impl Speaks for St {
             (0x31, Some(at)) => {
                 board.burn(at.wrapping_sub(0x0800_0000), &bytes[1..]);
             }
-            (0x43, _) => bytes[1..].iter().for_each(|n| drop(board.erase(u32::from(*n) * 1024, 1024))),
+            (0x43, _) => bytes[1..].iter().for_each(|n| {
+                board.erase(u32::from(*n) * 1024, 1024);
+            }),
             (0x44, _) => {
                 let size = board.store().len() as u32;
                 let cut = chips::sectors(&board.chip, size);
