@@ -23,6 +23,10 @@ struct Page {
     /// Its name in the menu.
     title: String,
     group: String,
+    /// What somebody wants who should read it, as the first page says it, such as "Order it".
+    wish: String,
+    /// The address of its first picture, for the first page. Of a film, the still.
+    picture: String,
 }
 
 /// The folder of the table of contents, from the top of the repository.
@@ -47,7 +51,24 @@ pub fn build(root: &Path, args: &[&str]) -> Result<(), Box<dyn Error>> {
         copy(&top.join(from), &source.join("static").join(to))?;
     }
 
-    let pages = contents(&fs::read_to_string(root.join("docs/SUMMARY.md"))?);
+    let mut pages = contents(&fs::read_to_string(root.join("docs/SUMMARY.md"))?);
+    for at in 0..pages.len() {
+        let text = fs::read_to_string(top.join(&pages[at].source))?;
+        let folder = pages[at].source.parent().unwrap_or(Path::new("")).to_owned();
+        if let Some(picture) = first_picture(&text) {
+            let still = picture.replace(".webp", "-still.webp");
+            let still = if top.join(resolve(&folder, &still)).exists() { still } else { picture.to_owned() };
+            pages[at].picture = point(&still, &pages[at], &pages, base, repository);
+        }
+        if pages[at].name == "_index" {
+            for (wish, link) in wishes(&text) {
+                let target = resolve(&folder, link);
+                if let Some(page) = pages.iter_mut().find(|p| p.source == target && p.wish.is_empty()) {
+                    page.wish = wish.to_owned();
+                }
+            }
+        }
+    }
     let folder = source.join("content/docs");
     fs::create_dir_all(&folder)?;
     for (at, page) in pages.iter().enumerate() {
@@ -102,10 +123,25 @@ fn contents(summary: &str) -> Vec<Page> {
                 name,
                 title: title.to_owned(),
                 group: group.clone(),
+                wish: String::new(),
+                picture: String::new(),
             });
         }
     }
     pages
+}
+
+/// What the first page offers: `| Order it | [Files for the factory](make.md) |`.
+fn wishes(text: &str) -> impl Iterator<Item = (&str, &str)> {
+    text.lines().filter_map(|line| {
+        let (wish, page) = line.strip_prefix("| ")?.split_once(" | [")?;
+        Some((wish, page.split_once("](")?.1.split_once(')')?.0))
+    })
+}
+
+/// The first picture that stands alone on a line.
+fn first_picture(text: &str) -> Option<&str> {
+    text.lines().find_map(|line| line.strip_prefix("![")?.strip_suffix(')')?.split_once("](").map(|(_, picture)| picture))
 }
 
 /// The page with what Zola wants to know about it in front, and with its links changed.
@@ -120,6 +156,7 @@ fn with_head(text: &str, page: &Page, at: usize, link: impl Fn(&str) -> String, 
         writeln!(out, "weight = {at}").ok()?;
     }
     writeln!(out, "[extra]\nmenu = {:?}\ngroup = {:?}", page.title, page.group).ok()?;
+    writeln!(out, "wish = {:?}\npicture = {:?}", page.wish, page.picture).ok()?;
     writeln!(out, "source = {:?}\n+++", web(&page.source)).ok()?;
 
     let film_of = |picture: &str| is_film(picture).then(|| link(picture));
@@ -130,6 +167,8 @@ fn with_head(text: &str, page: &Page, at: usize, link: impl Fn(&str) -> String, 
             out.push_str(line);
         } else if let Some(film) = film(line, &film_of) {
             out.push_str(&film);
+        } else if let Some(says) = not_yet(line) {
+            write!(out, "<p class=\"soon\">{says}</p>").ok()?;
         } else {
             let mut rest = line;
             while let Some((before, after)) = rest.split_once("](") {
@@ -137,11 +176,25 @@ fn with_head(text: &str, page: &Page, at: usize, link: impl Fn(&str) -> String, 
                 write!(out, "{before}]({})", link(target)).ok()?;
                 rest = after;
             }
-            out.push_str(rest);
+            match rest.split_once(" *After ").and_then(|(before, after)| Some((before, after.split_once('*')?))) {
+                Some((before, (version, after))) if is_version(version) => write!(out, "{before} <span class=\"soon\">After {version}</span>{after}").ok()?,
+                _ => out.push_str(rest),
+            }
         }
         out.push('\n');
     }
     Some(out)
+}
+
+/// `*Comes after 0.8.0.*` on a line of its own: what the last release does not have yet gets a mark that is seen at once.
+fn not_yet(line: &str) -> Option<&str> {
+    let says = line.strip_prefix('*')?.strip_suffix(".*")?;
+    let (words, version) = says.rsplit_once(" after ")?;
+    (is_version(version) && !words.contains(['*', '<', '['])).then_some(says)
+}
+
+fn is_version(text: &str) -> bool {
+    text.split('.').count() == 3 && text.split('.').all(|n| n.parse::<u32>().is_ok())
 }
 
 /// A picture that has a film of the same name beside it becomes that film. GitHub and the window, which show no films, keep the
@@ -285,6 +338,13 @@ mod tests {
     }
 
     #[test]
+    fn the_first_page_says_what_a_page_is_for() {
+        let all: Vec<_> = wishes("| I want to | Guide |\n| --- | --- |\n| Order it | [Files](make.md) |\n").collect();
+        assert_eq!(all, [("Order it", "make.md")]);
+        assert_eq!(first_picture("Text\n\n![A board](a.webp)\n![B](b.webp)\n"), Some("a.webp"));
+    }
+
+    #[test]
     fn addresses_come_from_the_configuration() {
         let config = "base_url = \"https://a.b/c\"\n[extra]\nrepository = \"https://g.h/r\"\n";
         assert_eq!(setting(config, "base_url").unwrap(), "https://a.b/c");
@@ -300,6 +360,9 @@ mod tests {
         assert!(page.contains("title = \"Install it\"\ndescription = \"Runs on Linux.\""), "{page}");
         assert!(page.contains("group = \"Start\""));
         assert!(page.contains("[Linux](x)") && page.contains("echo [a](b)"));
+        assert_eq!(not_yet("*Comes after 0.8.0.*"), Some("Comes after 0.8.0"));
+        assert_eq!(not_yet("**Bold** and after 0.8.0.*"), None);
+        assert_eq!(not_yet("*Look at it after lunch.*"), None);
         assert!(page.contains("src=\"p/cut.mp4\" poster=\"p/cut-still.webp\"") && page.contains("aria-label=\"A &quot;cut&quot;\""), "{page}");
     }
 }
