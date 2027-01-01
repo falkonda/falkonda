@@ -5,15 +5,20 @@
 
 pub mod ask;
 mod draw;
+mod board;
+mod footprint;
 mod guess;
 mod measure;
 mod offers;
 mod pair;
 mod transformer;
+mod words;
 #[cfg(test)]
 mod tests;
 
+pub use board::{Wound, edge, free_name, kept, middle, own_place, put};
 pub use draw::{Drawing, Hole, Piece, draw};
+pub use footprint::KEPT;
 pub use guess::guess;
 pub use measure::{Values, Work};
 pub use offers::{Offer, Place, offers};
@@ -104,6 +109,8 @@ pub struct Coil {
     pub bridge: Option<usize>,
     /// Both pads lie in the middle, for what stands there. Else outside.
     pub inside: bool,
+    /// So much further out stand the holes outside, past what else is wound there.
+    pub reach: f64,
     /// Turned by half a circle, pads and all.
     pub turned: bool,
     /// Copper around a hole, and the hole.
@@ -140,8 +147,12 @@ impl Coil {
     /// The lines of its sides, so that the holes outside stay within the outline too.
     pub(crate) fn sides(&self) -> Option<Sides> {
         let Form::Sides(points) = &self.form else { return None };
-        let more = (self.beyond() + 0.5 * (self.hole[0] - self.width)).max(0.0);
-        Some(Sides::new(points, 0.5 * self.width, more))
+        Some(Sides::new(points, 0.5 * self.width, self.more()))
+    }
+
+    /// How much room the holes outside take from the turns on the first side.
+    pub(crate) fn more(&self) -> f64 {
+        (self.beyond() + self.reach + 0.5 * (self.hole[0] - self.width)).max(0.0)
     }
 
     /// Does the current go from the middle outwards on the layer that it meets at this place?

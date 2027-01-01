@@ -15,13 +15,15 @@ pub struct Place {
     pub gap: f64,
     /// The smallest hole with its copper.
     pub hole: [f64; 2],
+    /// From copper to the edge of the board and to slots.
+    pub away: f64,
     /// The edge of the board against the clock, already as far inside as copper has to stay.
     pub edge: Option<Vec<[f64; 2]>>,
 }
 
 impl Default for Place {
     fn default() -> Place {
-        Place { stack: Stack::usual(2), track: 0.15, gap: 0.15, hole: [0.6, 0.3], edge: None }
+        Place { stack: Stack::usual(2), track: 0.15, gap: 0.15, hole: [0.6, 0.3], away: 0.3, edge: None }
     }
 }
 
@@ -190,7 +192,7 @@ fn blank(form: Form, [layers, after]: [usize; 2], place: &Place, ask: &Ask) -> O
     let hole = [drill + place.hole[0] - place.hole[1], drill].map(|v| (v * 20.0).ceil() / 20.0);
     let on = (0..after).map(|i| on.iter().copied().skip(i).step_by(after).collect()).collect();
     let inside = ask.kind == Some(Kind::Edge) || matches!(ask.purpose, Purpose::Tag(_)) && place.edge.is_some() && ask.size.is_none();
-    Some(Coil { form, turns: 1, width: place.track, gap: place.gap, layers: on, bridge, inside, turned: false, hole, stack: place.stack.clone(), sheet: None })
+    Some(Coil { form, turns: 1, width: place.track, gap: place.gap, layers: on, bridge, inside, reach: 0.0, turned: false, hole, stack: place.stack.clone(), sheet: None })
 }
 
 /// The track that gives this inductance with so many turns, by the first guess: wide tracks reach further in, and that costs inductance.

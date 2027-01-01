@@ -3,14 +3,16 @@ use super::*;
 pub fn coil(form: Form, turns: usize, layers: usize, inside: bool) -> Coil {
     let stack = Stack::usual(if layers < 2 { 2 } else { layers.next_multiple_of(2) });
     let bridge = (layers % 2 == 1).then_some(layers);
-    Coil { form, turns, width: 0.3, gap: 0.2, layers: (0..layers).map(|l| vec![l]).collect(), bridge, inside, turned: false, hole: [0.6, 0.3], stack, sheet: None }
+    Coil { form, turns, width: 0.3, gap: 0.2, layers: (0..layers).map(|l| vec![l]).collect(), bridge, inside, reach: 0.0, turned: false, hole: [0.6, 0.3], stack, sheet: None }
 }
 
 fn forms() -> Vec<(&'static str, Form)> {
     // The edge of a board with cut corners, and one with a step.
     let edge = vec![[-20.0, -12.0], [20.0, -12.0], [25.0, -7.0], [25.0, 12.0], [-25.0, 12.0], [-25.0, -7.0]];
     let step = vec![[0.0, 0.0], [40.0, 0.0], [40.0, 30.0], [20.0, 30.0], [20.0, 18.0], [0.0, 18.0]];
-    vec![("round", Form::Round(20.0)), ("square", Form::rectangle([20.0, 20.0])), ("long", Form::rectangle([50.0, 30.0])), ("edge", Form::Sides(edge)), ("step", Form::Sides(step))]
+    // One with round corners, as an edge comes from a board.
+    let soft = [[22.0, -12.0], [22.0, 12.0], [-22.0, 12.0], [-22.0, -12.0]].iter().enumerate().flat_map(|(i, c)| (0..6).map(move |k| (i as f64 - 1.0 + f64::from(k) / 5.0) * std::f64::consts::FRAC_PI_2).map(move |a| [c[0] + 3.0 * a.cos(), c[1] + 3.0 * a.sin()].map(|v: f64| (v * 1e4).round() / 1e4))).collect();
+    vec![("round", Form::Round(20.0)), ("square", Form::rectangle([20.0, 20.0])), ("long", Form::rectangle([50.0, 30.0])), ("edge", Form::Sides(edge)), ("step", Form::Sides(step)), ("soft", Form::Sides(soft))]
 }
 
 #[test]
@@ -135,6 +137,96 @@ fn transformers_for_usual_supplies() {
             println!("  {} {} {:?} {:?} {:.1?} mm, {:.0} mT, {:.0} uH, leak {:.2} uH, {:.3?} -> {:.3?} ohm, core {:.2} W copper {:.2} W, {:.0} K, {:.2} V", t.core.name(), t.material.name, t.best, t.turns(), t.size(), d.tesla * 1e3, d.magnetizing * 1e6, d.leakage * 1e6, d.ohms, d.ohms_there, d.core, d.copper, d.warmer, d.output);
             for w in &t.windings {
                 assert!(draw(w).unwrap().closest() > w.gap - 2e-3);
+            }
+        }
+    }
+}
+
+#[test]
+fn words_bring_a_coil_back() {
+    for (_, form) in forms() {
+        let c = Coil { layers: vec![vec![0, 2], vec![1, 3]], stack: Stack::usual(4), ..coil(form, 7, 2, true) };
+        assert_eq!(Coil::of_words(&c.words(), &c.stack).as_ref(), Some(&c));
+        assert!(Coil::of_words(&c.words(), &Stack::usual(2)).is_none());
+    }
+    for poor in ["", "round", "round 20; turns x", "round 20; turns 3; width 0.2; gap 0.2; layers 0; hole 1"] {
+        assert!(Coil::of_words(poor, &Stack::usual(2)).is_none(), "{poor}");
+    }
+}
+
+/// A board of 60 by 50 mm with round corners and two nets.
+fn board(layers: usize) -> ecad_board::Board {
+    let mut names = vec!["(0 \"F.Cu\" signal)".to_owned()];
+    names.extend((1..layers - 1).map(|i| format!("({i} \"In{i}.Cu\" signal)")));
+    names.push("(31 \"B.Cu\" signal)".into());
+    let usual = "(36 \"B.SilkS\" user) (37 \"F.SilkS\" user) (38 \"B.Mask\" user) (39 \"F.Mask\" user) (44 \"Edge.Cuts\" user) (46 \"B.CrtYd\" user) (47 \"F.CrtYd\" user) (48 \"B.Fab\" user) (49 \"F.Fab\" user)";
+    let edge = "(gr_rect (start 100 100) (end 160 150) (radius 3) (stroke (width 0.05) (type solid)) (fill none) (layer \"Edge.Cuts\"))";
+    let text = format!("(kicad_pcb (version 20240108) (generator \"ecad\") (general (thickness 1.6)) (paper \"A4\") (layers {} {usual}) (net 0 \"\") {edge})", names.join(" "));
+    ecad_board::Board::parse(text).unwrap()
+}
+
+/// Puts coils of all kinds on boards. With `ECAD_COILS` in the environment the boards are written there, for KiCad.
+#[test]
+fn coils_lie_on_a_board_and_are_found_again() {
+    let wishes = [
+        ("inductor", 2, "10 µH, 1 A, at most 20 mm wide"),
+        ("four", 4, "10 µH, 1 A, at most 20 mm wide, 4 layers"),
+        ("round", 2, "1 µH, 1 A, round"),
+        ("tag", 2, "nfc tag along the edge"),
+        ("sensor", 2, "metal sensor 18 mm"),
+    ];
+    for (name, layers, words) in wishes {
+        let mut board = board(layers);
+        let place = Place::of(&board);
+        assert_eq!(place.stack.layers(), layers);
+        let ask = crate::ask::read(words).unwrap().unwrap();
+        for (i, offer) in offers(&ask, &place).unwrap().iter().enumerate() {
+            let nets = ["A".to_owned(), "B".to_owned()];
+            let at = crate::own_place(&board, &offer.coil).unwrap_or(crate::middle(&board));
+            board.edit("Coil", |e| crate::put(e, &crate::Wound::Coil(&offer.coil), words, &crate::free_name(e.board(), "L"), at, &nets)).unwrap();
+            let f = board.footprints.last().unwrap();
+            assert_eq!(f.reference(), "L1");
+            let found = crate::kept(f, &place.stack).unwrap_or_else(|| panic!("{name}: {}", offer.coil.words()));
+            let (a, b) = (found.values(offer.work).unwrap().henries, offer.values.henries);
+            assert!((a / b - 1.0).abs() < 1e-3, "{name}: {a} {b}");
+            if let Ok(folder) = std::env::var("ECAD_COILS") {
+                std::fs::write(format!("{folder}/{name}-{i}.kicad_pcb"), board.doc.write(ecad_sexpr::Style::Normal)).unwrap();
+            }
+            board.undo();
+        }
+    }
+}
+
+#[test]
+fn transformers_lie_on_a_board() {
+    let task = crate::Task { input: 24.0, output: 5.0, amps: 3.0, hertz: 300e3, ambient: 25.0 };
+    let mut board = board(6);
+    let found = crate::transformers(task, &Place::of(&board)).unwrap();
+    for (i, t) in found.iter().enumerate() {
+        let nets = ["A", "B", "C", "D"].map(String::from);
+        board.edit("Transformer", |e| crate::put(e, &crate::Wound::Transformer(t), "24 V to 5 V", "T1", crate::middle(e.board()), &nets)).unwrap();
+        let nets: Vec<_> = board.footprints[0].pads.iter().map(|p| (p.number.as_str(), p.net)).collect();
+        assert_eq!(nets.iter().filter(|p| p.1 != ecad_board::NetId::NONE).count(), 4, "{nets:?}");
+        if let Ok(folder) = std::env::var("ECAD_COILS") {
+            std::fs::write(format!("{folder}/transformer-{i}.kicad_pcb"), board.doc.write(ecad_sexpr::Style::Normal)).unwrap();
+        }
+        board.undo();
+    }
+}
+
+#[test]
+fn the_windings_of_a_transformer_keep_apart() {
+    for layers in [4, 6, 8] {
+        let place = Place { stack: Stack::usual(layers), ..Place::default() };
+        for t in crate::transformers(crate::Task { input: 24.0, output: 5.0, amps: 3.0, hertz: 300e3, ambient: 25.0 }, &place).unwrap() {
+            let [a, b] = [0, 1].map(|i| draw(&t.windings[i]).unwrap());
+            for (one, other) in [(&a, &b), (&b, &a)] {
+                let least = one.holes.iter().flat_map(|h| other.pieces.iter().map(move |p| h.apart(p))).fold(f64::MAX, f64::min);
+                assert!(least > 0.199, "{layers} {}: {least}", t.name());
+                let slots = t.slots();
+                let near = |at: [f64; 2], r: f64| slots.iter().map(|[l, u]| (l[0] - at[0]).max(at[0] - u[0]).max(0.0).hypot((l[1] - at[1]).max(at[1] - u[1]).max(0.0)) - r).fold(f64::MAX, f64::min);
+                let least = one.holes.iter().map(|h| near(h.at, 0.5 * h.size)).chain(one.pieces.iter().flat_map(|p| p.ends().map(|e| near(e, 0.5 * p.width())))).fold(f64::MAX, f64::min);
+                assert!(least > 0.299, "{layers} {}: {least} to a slot", t.name());
             }
         }
     }

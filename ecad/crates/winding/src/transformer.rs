@@ -250,8 +250,6 @@ impl Transformer {
 
 /// Between a leg and its slot: cores are up to 2 % larger than they say.
 const ROOM: f64 = 0.35;
-/// From a slot to copper.
-const EDGE: f64 = 0.3;
 
 /// What one hole can carry.
 const AMPS: f64 = 10.0;
@@ -273,6 +271,8 @@ pub fn transformers(task: Task, place: &Place) -> Result<Vec<Transformer>, Strin
     }
     let board = place.stack.heights[0] - place.stack.heights[layers - 1] + place.stack.thickness[0];
     let mut all: Vec<(f64, Transformer, Does)> = Vec::new();
+    let room = place.edge.as_ref().map(|e| crate::Form::Sides(e.clone()).size());
+    let mut large = false;
     for h in HALVES {
         let mut best: Option<(f64, Transformer, Does)> = None;
         for plate in [true, false] {
@@ -299,6 +299,10 @@ pub fn transformers(task: Task, place: &Place) -> Result<Vec<Transformer>, Strin
                     let Some(windings) = wound(h, [each, second], lay, amps, place) else { continue };
                     for material in MATERIALS {
                         let t = Transformer { core, material, windings: windings.clone(), task, best: Vec::new() };
+                        if room.is_some_and(|r| (0..2).any(|d| t.size()[d] > r[d])) {
+                            large = true;
+                            continue;
+                        }
                         let does = t.does();
                         let lost = does.core + does.copper;
                         if does.tesla < 0.6 * material.saturation && does.warmer < 60.0 && best.as_ref().is_none_or(|b| lost < 0.98 * b.0) {
@@ -314,6 +318,9 @@ pub fn transformers(task: Task, place: &Place) -> Result<Vec<Transformer>, Strin
     // The smallest core that stays cool comes first, then the larger ones as long as they lose clearly less.
     all.sort_by(|a, b| (a.2.warmer > 40.0).cmp(&(b.2.warmer > 40.0)));
     let Some(first) = all.iter().map(|a| a.0).next() else {
+        if large {
+            return Err("The flat cores that do this are larger than the board.".into());
+        }
         return Err(format!("No flat E core up to 64 mm stays cool with {:.0} W on {layers} layers. More layers, thicker copper or another frequency would help.", task.output * task.amps));
     };
     let mut kept = vec![first];
@@ -336,24 +343,26 @@ pub fn transformers(task: Task, place: &Place) -> Result<Vec<Transformer>, Strin
 
 /// Both windings around the middle leg, each as wide as the window allows.
 fn wound(h: Half, turns: [usize; 2], layers: [&[Vec<usize>]; 2], amps: [f64; 2], place: &Place) -> Option<[Coil; 2]> {
-    let broad = 0.5 * (h.e - h.f) - 2.0 * (ROOM + EDGE);
+    let broad = 0.5 * (h.e - h.f) - 2.0 * (ROOM + place.away);
     let gap = place.gap.max(0.2);
     let blank = |i: usize| -> Option<Coil> {
         let width = (broad + gap) / turns[i] as f64 - gap;
         let drill = (0.3 * amps[i]).clamp(place.hole[1], 2.0);
         let hole = [drill + place.hole[0] - place.hole[1], drill];
-        (width >= place.track).then(|| Coil { form: Form::Round(1.0), turns: turns[i], width, gap, layers: layers[i].to_vec(), bridge: None, inside: false, turned: false, hole, stack: place.stack.clone(), sheet: None })
+        (width >= place.track).then(|| Coil { form: Form::Round(1.0), turns: turns[i], width, gap, layers: layers[i].to_vec(), bridge: None, inside: false, reach: 0.0, turned: false, hole, stack: place.stack.clone(), sheet: None })
     };
     let coils = [blank(0)?, blank(1)?];
     // Between the middle leg and the turns lie the inner ends and holes, those of the first winding below, of the second above.
     let needs = [0, 1].map(|i| coils[i].gap + 0.5 * coils[i].width + (0.5 * coils[i].width).max(coils[i].beyond() + 0.5 * coils[i].hole[0]));
-    let x = 0.5 * h.f + ROOM + EDGE + broad;
-    let inner = |i: usize| 0.5 * h.c + ROOM + EDGE + needs[i];
+    let x = 0.5 * h.f + ROOM + place.away + broad;
+    let inner = |i: usize| 0.5 * h.c + ROOM + place.away + needs[i];
     let mut out = coils;
     for (i, w) in out.iter_mut().enumerate() {
         let deep = w.turns as f64 * w.pitch() - w.gap;
         // The side with its pads also has the holes outside of the turns.
-        let more = (w.beyond() + 0.5 * (w.hole[0] - w.width)).max(0.0);
+        // They stand past the turns of the other winding.
+        w.reach = (0.5 * w.width + w.gap + 0.5 * w.hole[0] - w.beyond()).max(0.0);
+        let more = w.more();
         let (low, high) = (inner(0) + deep + if i == 0 { more } else { 0.0 }, inner(1) + deep + if i == 1 { more } else { 0.0 });
         let mut points = vec![[-x, -low], [x, -low], [x, high], [-x, high]];
         if i == 1 {

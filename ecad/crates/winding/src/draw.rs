@@ -111,7 +111,7 @@ impl Drawing {
                 (0..steps).fold(at, |at, _| on.iter().filter(|p| p.length() < 4.0 * wide && touch(p, &at)).flat_map(|p| p.ends()).chain(at.clone()).collect())
             };
             for (i, a) in on.iter().enumerate() {
-                let near = along(a.ends().to_vec(), 1, a.width());
+                let near = along(a.ends().to_vec(), 3, a.width());
                 for b in &on[i + 1..] {
                     if !touch(b, &near) {
                         best = best.min(apart(&a.points(), &b.points()) - 0.5 * (a.width() + b.width()));
@@ -135,6 +135,13 @@ impl Drawing {
 
 pub fn far(a: [f64; 2], b: [f64; 2]) -> f64 {
     (a[0] - b[0]).hypot(a[1] - b[1])
+}
+
+impl Hole {
+    /// From its copper to the copper of a track, whatever the layer.
+    pub fn apart(&self, p: &Piece) -> f64 {
+        apart(&p.points(), &[self.at, self.at]) - 0.5 * (p.width() + self.size)
+    }
 }
 
 fn apart(a: &[[f64; 2]], b: &[[f64; 2]]) -> f64 {
@@ -228,25 +235,32 @@ impl Sides {
 
     /// The sides that are still there this far inside. Short ones vanish. None once nothing is left.
     fn left(&self, far_in: f64) -> Option<Vec<usize>> {
-        let mut on: Vec<usize> = (0..self.lines.len()).collect();
+        let ways = self.around([far_in; 3])?;
+        Some(ways[..ways.len() - 1].iter().map(|w| w.0).collect())
+    }
+
+    /// Once around from the first side to itself, each side with how far in it lies: the first one may have moved in between.
+    /// Sides that find no room vanish. None once nothing is left.
+    fn around(&self, [from, others, to]: [f64; 3]) -> Option<Vec<(usize, f64)>> {
+        let mut on: Vec<(usize, f64)> = vec![(0, from)];
+        on.extend((1..self.lines.len()).map(|i| (i, others)));
+        on.push((0, to));
         loop {
             let n = on.len();
-            if n < 3 {
+            if n < 4 {
                 return None;
             }
             let long = |k: usize| {
-                let (before, this, next) = (on[(k + n - 1) % n], on[k], on[(k + 1) % n]);
-                let (Some(a), Some(b)) = (self.meet((before, far_in), (this, far_in)), self.meet((this, far_in), (next, far_in))) else { return -1.0 };
-                let way = self.lines[this][1];
+                let (Some(a), Some(b)) = (self.meet(on[k - 1], on[k]), self.meet(on[k], on[k + 1])) else { return -1.0 };
+                let way = self.lines[on[k].0][1];
                 (b[0] - a[0]) * way[0] + (b[1] - a[1]) * way[1]
             };
-            let shortest = (0..n).map(|k| (k, long(k))).min_by(|a, b| a.1.total_cmp(&b.1))?;
+            let shortest = (1..n - 1).map(|k| (k, long(k))).min_by(|a, b| a.1.total_cmp(&b.1))?;
             if shortest.1 > 1e-6 {
-                return Some(on);
-            }
-            // Without its first side a coil has no place for its pads.
-            if on[shortest.0] == 0 {
-                return None;
+                // Without its first side a coil has no place for its pads.
+                let (a, b) = (self.meet(on[n - 2], on[n - 1])?, self.meet(on[0], on[1])?);
+                let way = self.lines[0][1];
+                return ((b[0] - a[0]) * way[0] + (b[1] - a[1]) * way[1] > 1e-6).then_some(on);
             }
             on.remove(shortest.0);
         }
@@ -269,16 +283,13 @@ impl Sides {
     fn sweep(&self, pitch: f64, turns: usize, [from, to]: [f64; 2], out: bool) -> Option<Vec<[f64; 2]>> {
         let depth = |k: usize| pitch * if out { turns - k } else { k } as f64;
         let mut path = vec![self.on_first(depth(0), from)];
-        let mut last = (0, depth(0));
         for k in 0..turns {
             // Going out, the first side still belongs to the turn before.
             let around = depth(if out { k + 1 } else { k });
-            for side in self.left(around)?.into_iter().skip(1) {
-                path.push(self.meet(last, (side, around))?);
-                last = (side, around);
+            let ways = self.around([depth(k), around, depth(k + 1)])?;
+            for pair in ways.windows(2) {
+                path.push(self.meet(pair[0], pair[1])?);
             }
-            path.push(self.meet(last, (0, depth(k + 1)))?);
-            last = (0, depth(k + 1));
         }
         path.push(self.on_first(depth(turns), to));
         Some(path)
@@ -338,7 +349,7 @@ pub fn draw(coil: &Coil) -> Option<Drawing> {
         Shape::Ring(r) => polar([0.0; 2], r - far_in, CORNER + along(i)),
         Shape::Sides(s) => s.on_first(far_in, along(i)),
     };
-    let hole_at = |i: usize, out: bool| place(i, if out { -beyond } else { all + beyond });
+    let hole_at = |i: usize, out: bool| place(i, if out { -beyond - coil.reach } else { all + beyond });
     if let Shape::Sides(s) = &shape {
         // The innermost turn has to leave room for its end, which comes one pitch further in on the first side, and for
         // all holes that stand there.

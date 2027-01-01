@@ -3023,7 +3023,14 @@ dependencies = [
 name = "ecad-winding"
 version = "0.2.0"
 dependencies = [
+ "ecad-board",
  "ecad-fields",
+ "ecad-geom",
+ "ecad-poly",
+ "ecad-rules",
+ "ecad-sexpr",
+ "ecad-shape",
+ "ecad-signal",
  "ecad-sim",
  "rayon",
 ]
