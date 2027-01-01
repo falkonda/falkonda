@@ -154,6 +154,7 @@ impl App {
             self.show_ages(rooms.checks);
             self.show_battery(rooms.checks);
             self.show_cracks(rooms.checks);
+            self.show_cycling(rooms.checks);
             self.show_live(rooms.checks);
             self.show_analyzer(rooms.checks);
             self.show_signals(rooms.checks);

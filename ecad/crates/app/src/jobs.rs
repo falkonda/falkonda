@@ -91,7 +91,7 @@ mod lists {
         Run(Space),
     ];
     pub const SIMULATE: &[Does] = &[
-        Run(Live), Run(Plots), Run(Measured), Run(Loops), Run(Simulate), Run(Shocks), Run(Conducted), Run(Broken), Run(Battery), Run(Ages), Run(Cracks), Run(Analyzer), Run(Differs),
+        Run(Live), Run(Plots), Run(Measured), Run(Loops), Run(Simulate), Run(Cycle), Run(Shocks), Run(Conducted), Run(Broken), Run(Battery), Run(Ages), Run(Cracks), Run(Analyzer), Run(Differs),
     ];
     pub const MAKE: &[Does] = &[
         Run(Make), Run(Cost), Run(Buy), Run(Soldering), Run(Drawings), Run(Print), Run(Many), Run(Balance), Run(Backdrill), Run(Probes), Run(ForCase), Run(Turning), Run(Program), Run(FirstOn),

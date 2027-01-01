@@ -10,6 +10,7 @@
 | **Checks** | KiCad's design rules and more, repairs with a preview, gaps for mains voltage, small parts that would stand up in the oven |
 | **Simulation** | Whole boards without setup: supplies, heat, start-up, buttons, lamps, displays, sensors, motors and sound; programs for ATmega328P, STM32F103, STM32F4, ESP32-H2, nRF52, RP2040, ESP32, ESP32-C3, ESP32-C6, ESP32-S2 and ESP32-S3, with MicroPython on the last seven and Wi-Fi on the last five; SPICE |
 | **Lifetime** | Relays, fans, batteries, lamps, LEDs, memories, plugs, capacitors: which goes first, after how many years, and what helps. A part without data is named, not guessed |
+| **Power cycling** | What fails when the board is switched on slowly, plugged in live, unplugged for a moment and plugged in again, and the cure (not measured on a board yet) |
 | **ESD and surge** | What a static discharge at a plug or button, or a relay that is switched off, breaks, and the smallest thing that protects it (no replacement for a laboratory) |
 | **Board bring-up** | Where to measure on the real board, step by step, what it should be, and which part is probably broken if it is not |
 | **Broken on purpose** | Each part open, shorted and turned round once in the simulation: what dies, how hot it gets, and whether your test would find it. A list to check, not a proof that a board is safe |

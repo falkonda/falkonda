@@ -372,6 +372,14 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
         ],
     ),
     (
+        Command::Cycle,
+        &[],
+        &[
+            "Inrush current", "Inrush", "Hot plug", "Power-up sequence", "Power sequencing", "Startup", "Brown-out", "Brownout", "Power-on reset", "Backfeed",
+            "Back-powering", "Phantom power", "Voltage dip", "Power off", "Hold-up time", "Bleeder resistor", "Long cable", "Ringing at the plug",
+        ],
+    ),
+    (
         Command::Shocks,
         &[],
         &["ESD", "Static discharge", "Electrostatic discharge", "Lightning", "Surge", "TVS diode", "IEC 61000-4-2", "Protection", "Flyback diode", "Freewheeling diode", "Snubber", "Back EMF"],
@@ -719,6 +727,7 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
     (Command::Live, &[], &["Switch on", "Turn it on", "Does it work", "Power on", "Play", "Press the buttons", "Try it", "Test the board", "Switch the board on and try it out"]),
     (Command::Plots, &[], &["Curves", "Measure voltage", "The circuit, in plots", "See what the circuit does, in plots"]),
     (Command::Simulate, &[], &["Warm", "Hot", "Watts", "Voltage", "Loss", "Cooling", "Power and heat", "Power the board up, and see how warm it gets"]),
+    (Command::Cycle, &[], &["Switched on and off", "Unplug it", "Plug it in again", "Doesn't start", "Hangs after a power cut"]),
     (Command::Shocks, &[], &["Sparks and kicks", "Static electricity", "Touch it with a finger", "Shock", "Burned chip"]),
     (Command::Broken, &[], &["Break each part once", "What if a part breaks", "Is it safe", "What if it fails"]),
     (Command::Ages, &[], &["What ages, and when", "How long does it last", "Years", "Old", "Warranty"]),

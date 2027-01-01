@@ -33,6 +33,7 @@ pub enum Call {
     SaveAges(PathBuf),
     SaveBattery(PathBuf),
     SaveCracks(PathBuf),
+    SaveCycles(PathBuf),
     Cards(Vec<Card>),
 }
 
@@ -268,6 +269,10 @@ impl Desk {
                 self.choosing = false;
                 self.events.push(Event::SaveBattery(path));
             }
+            Call::SaveCycles(path) => {
+                self.choosing = false;
+                self.events.push(Event::SaveCycles(path));
+            }
             Call::Cards(cards) => self.events.push(Event::Cards(cards)),
         }
     }
@@ -470,6 +475,11 @@ impl Desk {
                     let dialog = rfd::AsyncFileDialog::new().set_title("Save what empties the battery");
                     let dialog = dialog.set_file_name(format!("{name}-battery.csv"));
                     self.ask(dialog.add_filter("Tables", &["csv"]), Some(Call::SaveBattery));
+                }
+                Request::NameCycles(name) => {
+                    let dialog = rfd::AsyncFileDialog::new().set_title("Save all curves");
+                    let dialog = dialog.set_file_name(format!("{name}-power-cycling.csv"));
+                    self.ask(dialog.add_filter("Tables", &["csv"]), Some(Call::SaveCycles));
                 }
                 Request::KeepScripts => self.app.scripts.keep(),
                 Request::NameProject => self.name_project(),

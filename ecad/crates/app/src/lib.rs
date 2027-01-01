@@ -212,6 +212,7 @@ mod sketch;
 pub mod speed;
 mod smith;
 pub mod conducted;
+pub mod cycling;
 pub mod steady;
 pub mod shocks;
 pub mod space;

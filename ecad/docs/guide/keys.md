@@ -51,6 +51,7 @@ Falkonda's own.
 | `F11` | live simulation: switch the board on |
 | `Shift F11` | SPICE simulation, in plots |
 | `Alt F11` | ESD and surge: sparks, and the kick of coils |
+| `Alt O` | power cycling: switched on, unplugged, plugged in again, after 0.8.0 |
 | `F12` | network analyzer |
 | `Shift F12` | return current path |
 | `Shift F5` | check in enclosure |

@@ -810,3 +810,8 @@ mod tests {
         assert_eq!(before_that(&times, &vec![3.3; 300]), None);
     }
 }
+
+/// Gives the processors of a board their programs, for other commands that run it.
+pub fn load_programs(live: &mut Live, board: &Board, roles: &Roles, file: &str, named: &[&str]) -> Result<(), String> {
+    load(live, &Names { board, roles }, file, named)
+}

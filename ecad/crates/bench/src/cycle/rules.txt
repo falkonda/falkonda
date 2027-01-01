@@ -1,0 +1,21 @@
+# What chips ask of a supply that comes, goes, and comes back. One kind on a line: the starts of its names, what it
+# asks for, and where that is written. The first line that fits a part counts. Only what somebody has read there.
+#
+# works=V          below this voltage nobody promises that it works
+# clears=V/ms      it starts anew after its supply was below this voltage for so long
+# rise=V:lo-hi     its supply has to take so many milliseconds from this voltage to `works`
+# guards           it holds itself in reset whenever its supply is too low, always
+# fuse             it can do that too, but it is switched off when the chip is new
+# told             its program can do by commands what its own reset does
+# pin=NAMES/V/ms   the pin that resets it, below which voltage it surely does, and how long its supply has to be there
+#                  before this pin goes up
+# first=A>B        pin A has to have its supply before pin B
+# above=A>B        pin A may never be below pin B
+#
+ESP32|ESP32-S2|ESP32-S3|ESP32-C | works=3.0 pin=EN,CHIP_PU,CHIP_EN/0.6/0.05 | Espressif, hardware design guidelines of the ESP32, schematic checklist, CHIP_PU (tSTBL, VIL_nRST)
+ATMEGA|ATTINY | works=2.7 clears=0.6/0.1 fuse | Microchip, data sheet of the ATmega328PB, tables 34-7 and 34-8 (VPOT falling, BODLEVEL 111)
+RP2040|RP2350|RASPBERRY_PI_PICO|STM32|NRF52|ATSAMD | guards | their reset for a low supply is always on
+HD44780|LCD1602|LCD-1602|1602A|WC1602|HY1602|RC1602|LCM1602|LCD2004|LCD-2004|2004A|WC2004|RC2004|WC0802|NHD-0216|NHD-0420|LCD-016 | works=4.5 rise=0.2:0.1-10 clears=0.2/1 told | Hitachi, data sheet of the HD44780U, figure 30, power supply conditions using internal reset circuit
+SD_CARD|SD-CARD|SDCARD|MICROSD|MICRO_SD|MICRO-SD|TF-CARD|TF_CARD|TFCARD|MICRO SD|SD CARD | works=2.7 rise=0.5:0.1-35 clears=0.5/1 | SD physical layer specification, as in Swissbit's application note AN2111, 2.1 to 2.3
+SSD1306|SSD1309|SSD1315 | first=VDD>VCC | Solomon Systech, data sheet of the SSD1306, 8.9 power on and off sequence
+MT40A|K4A4G|K4A8G|K4AAG|H5AN|DDR4 | above=VPP>VDD first=VPP>VDD | Samsung, DDR4 device operations, 1.3.1 power-up initialization sequence

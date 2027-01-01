@@ -167,6 +167,7 @@ Try the board before it exists. How to use them: [Run your board](run.md), [Powe
 | **Loop stability** |  | Whether a switched supply stays calm when its load jumps, and parts that calm it. *After 0.8.0* |
 | **Assign SPICE model** |  | The file that the maker of a chip offers, for the selected part. *After 0.8.0* |
 | **Power and thermal analysis** | `F10` | How warm it gets, and where voltage is lost |
+| **Power cycling** | `Alt O` | Switched on, unplugged and plugged in again: what fails then, and the cure. *After 0.8.0* |
 | **ESD and surge** | `Alt F11` | What a static spark or a coil that is switched off breaks, and the cure. |
 | **Conducted emissions** | `Alt F10` | Noise on the supply cable against CISPR and FCC, and the filter for it. |
 | **Failure analysis** | `Alt F12` | Breaks each part once: what dies, and whether your test finds it. |

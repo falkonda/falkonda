@@ -95,6 +95,8 @@ pub enum Event {
     SaveBattery(PathBuf),
     /// Where the list of joints that crack goes.
     SaveCracks(PathBuf),
+    /// Where the curves of a board that is switched on and off go.
+    SaveCycles(PathBuf),
     /// The graphics cards of this computer.
     Cards(Vec<crate::prefs::Card>),
     LostFocus,

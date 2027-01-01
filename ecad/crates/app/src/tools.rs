@@ -267,6 +267,7 @@ commands! {
     Model "Assign SPICE model…" "" Simulate Part Page PartSelected "The file that the maker of a chip offers, for the selected part",
     Loops "Loop stability" "" Simulate Swing Page Symbols "Does a switched supply stay calm when its load jumps? And parts that calm it",
     Simulate "Power and thermal analysis" "F10" Simulate Heat Board Parts "How warm it gets, and where voltage is lost",
+    Cycle "Power cycling" "Alt O" Simulate Cycling Board Parts "Switched on, unplugged and plugged in again: what fails then, and the cure",
     Shocks "ESD and surge" "Alt F11" Simulate Spark Board Parts "What a static spark or a coil that is switched off breaks, and the cure",
     Conducted "Conducted emissions" "Alt F10" Simulate Quiet Board Parts "Noise on the supply cable against CISPR and FCC, and the filter for it",
     Broken "Failure analysis" "Alt F12" Simulate Broken Board Parts "Breaks each part once: what dies, and whether your test finds it",

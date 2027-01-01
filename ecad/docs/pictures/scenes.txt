@@ -259,6 +259,9 @@ wait 0.4 glide 738 480 0.7 click sleep 1 wait 1 glide 614 337 0.8 click sleep 3 
 [the-review] station/weather-station.kicad_pcb 1240x600 0,0,960,600
 do Review sleep 1 wait 0.5 at 150 258 click wait 1
 
+[power-cycling] station/weather-station.kicad_pcb 1240x775 0,0,960,775
+do Cycle cycling button "scene 2" wait 0.5
+
 [wishes] station/weather-station.kicad_pcb 1240x600 0,0,960,600
 do Wanted sleep 1 wait 1
 

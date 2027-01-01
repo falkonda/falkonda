@@ -409,6 +409,7 @@ impl App {
             (self.ages.open, Command::Ages),
             (self.battery.open, Command::Battery),
             (self.cracks.open, Command::Cracks),
+            (self.cycling.open, Command::Cycle),
             (self.analyzer.open, Command::Analyzer),
             (self.signals.open, Command::Signals),
             (self.shocks.open, Command::Shocks),
@@ -440,6 +441,9 @@ impl App {
         }
         if self.battery.open && keep != Command::Battery {
             self.battery_or_not();
+        }
+        if self.cycling.open && keep != Command::Cycle {
+            self.cycling_or_not();
         }
         if self.ages.open && keep != Command::Ages {
             self.ages_or_not();
