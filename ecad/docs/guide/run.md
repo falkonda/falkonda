@@ -247,7 +247,7 @@ As a command: `ecad ages board.kicad_pcb --often K1=20/day --on 8`. `--run 10` l
 ## Which solder joints crack
 
 **Solder joint fatigue** (`Alt J`, or in the list of *Simulate*) tells which joints break first where the board is used, and what
-helps. This comes with the version after 0.8.0.
+helps. This comes with the version after 0.8.1.
 
 ![Which solder joints crack: where the board is used, what goes first, and what helps](../pictures/solder-cracks.webp)
 
