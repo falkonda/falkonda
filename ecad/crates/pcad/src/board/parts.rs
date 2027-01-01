@@ -1,5 +1,6 @@
 //! Parts, and the footprints of the library.
 
+use ecad_say::word;
 use super::layers::number;
 use super::{Converter, pads};
 use crate::names::{bars, original, plain};
@@ -75,7 +76,7 @@ impl<'a> Converter<'a> {
             let wanted = if wanted.is_empty() { p.word("patterngraphicsnameref") } else { wanted };
             let found = patterns.get(p.word("patternref")).copied();
             let Some((pattern, drawn)) = found.and_then(|f| Some((f, graphics(f, wanted)?))) else {
-                self.report.item(Level::Lost, "Parts whose footprint is not in the file", name);
+                self.report.item(Level::Lost, word!("Parts whose footprint is not in the file"), name);
                 continue;
             };
             let part = listed.get(name);
@@ -269,7 +270,7 @@ impl<'a> Converter<'a> {
     fn vias_in(&mut self, f: &mut Footprint) {
         let lost = f.pads.iter().filter(|p| p.kind == PadKind::ThroughHole && p.number.is_empty() && p.net == 0).count();
         if lost > 0 {
-            let text = "Vias of footprints that no pad has under it. They are pads without a net";
+            let text = word!("Vias of footprints that no pad has under it. They are pads without a net");
             self.report.item(Level::Changed, text, f.reference());
         }
     }
@@ -285,5 +286,5 @@ pub const OTHER_KEEPOUTS: &str = "keepout on a layer without copper";
 /// What vias are called until their pads are known.
 const VIA: &str = "\u{1}via";
 
-const STYLES: &str = "Pads of a style that the file does not have";
+const STYLES: &str = word!("Pads of a style that the file does not have");
 

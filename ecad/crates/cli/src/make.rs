@@ -40,7 +40,7 @@ pub fn run(schematic: &str, options: &[&str]) -> crate::Outcome {
     let design = Design::load(schematic)?;
     design.warnings.iter().for_each(|w| eprintln!("warning: {w}"));
     let mut libraries = Libraries::for_project(schematic.parent().unwrap_or(Path::new("")));
-    libraries.warnings.iter().for_each(|w| eprintln!("warning: {w}"));
+    libraries.warnings.iter().for_each(|w| eprintln!("warning: {}", w.english()));
     crate::parts::lend_beside(&mut libraries, schematic)?;
     let layouts = if is_plain { Layouts::default() } else { Layouts::of(&design, &path, Shelf::usual().as_ref()) };
     layouts.lend(&mut libraries);

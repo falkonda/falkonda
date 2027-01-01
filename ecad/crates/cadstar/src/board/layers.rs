@@ -1,5 +1,6 @@
 //! Which layer of ours is which of theirs.
 
+use ecad_say::word;
 use crate::path::nm;
 use crate::tree::Node;
 use ecad_geom::Nm;
@@ -132,7 +133,7 @@ impl Layers {
             for l in both {
                 let (id, name) = (l.text(0).to_owned(), l.text(1).trim().to_owned());
                 let Some(layer) = free.next() else {
-                    let text = "KiCad has 45 layers for other drawings, so these are with the comments";
+                    let text = word!("KiCad has 45 layers for other drawings, so these are with the comments");
                     report.item(Level::Changed, text, name);
                     out.map.insert(id, Layer::CMTS);
                     continue;

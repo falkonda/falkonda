@@ -1,6 +1,7 @@
 //! The symbols of a schematic. The library of the file has drawings with numbered terminals, and
 //! the parts say what each terminal is. Here both are one, with the gates of a part as its units.
 
+use ecad_say::word;
 use super::drawing::{figures, is_aslant, round, step, text};
 use super::Design;
 use crate::attributes::bars;
@@ -212,7 +213,7 @@ impl Shelf {
         let mut groups: HashMap<(&str, &str), Vec<&Node>> = HashMap::new();
         for s in all {
             if !d.symbols.contains_key(s.text(1)) {
-                report.item(Level::Lost, "Parts whose symbol is not in the file", d.name_of(s));
+                report.item(Level::Lost, word!("Parts whose symbol is not in the file"), d.name_of(s));
                 continue;
             }
             if let Some(sign) = sign(s) {
@@ -393,7 +394,7 @@ fn gates<'a>(d: &Design<'a>, all: &[&'a Node], part: Option<&'a Node>, report: &
                 let own: Vec<&str> = shown_pins(s).collect();
                 let is_twice = |g: &Gate| g.on_sheet.is_some_and(|s| shown_pins(s).any(|p| own.contains(&p)));
                 if out.iter().any(is_twice) {
-                    let text = "Parts that stand on the sheets twice under the same name. Please check them";
+                    let text = word!("Parts that stand on the sheets twice under the same name. Please check them");
                     report.item(Level::Changed, text, d.name_of(s));
                 }
                 out.push(Gate { letter: letter.unwrap_or("A"), symbol, on_sheet: Some(s) });
@@ -401,7 +402,7 @@ fn gates<'a>(d: &Design<'a>, all: &[&'a Node], part: Option<&'a Node>, report: &
         }
     }
     for g in out.iter().filter(|g| g.on_sheet.is_none()) {
-        report.item(Level::Info, "Gates of parts that stand on no sheet", format!("{} gate {}", d.name_of(all[0]), g.letter));
+        report.item(Level::Info, word!("Gates of parts that stand on no sheet"), format!("{} gate {}", d.name_of(all[0]), g.letter));
     }
     out
 }

@@ -7,6 +7,7 @@
 //! Each pack has a folder in [`Outside::of_user`]: `address`, `head` (the beginning of the file), and
 //! the pieces that are here already, by their numbers.
 
+use ecad_say::{Said, Told, say, word};
 use crate::own_folder;
 use crate::pack::{Head, Pack, broken};
 use sha2::{Digest, Sha256};
@@ -54,8 +55,8 @@ const LET_BE: Duration = Duration::from_secs(60);
 
 /// The addresses that could not be reached, when and why. Otherwise each of many parts would take
 /// the time that it needs to give up.
-fn failures<T>(what: impl FnOnce(&mut HashMap<String, (Instant, String)>) -> T) -> T {
-    static ALL: Mutex<Option<HashMap<String, (Instant, String)>>> = Mutex::new(None);
+fn failures<T>(what: impl FnOnce(&mut HashMap<String, (Instant, Said)>) -> T) -> T {
+    static ALL: Mutex<Option<HashMap<String, (Instant, Said)>>> = Mutex::new(None);
     let mut all = ALL.lock().unwrap_or_else(PoisonError::into_inner);
     what(all.get_or_insert_default())
 }
@@ -80,19 +81,19 @@ impl Far {
             return Ok(bytes);
         }
         let (from, to) = self.head.place(i);
-        let is_new = |f: &&(Instant, String)| f.0.elapsed() < LET_BE;
+        let is_new = |f: &&(Instant, Said)| f.0.elapsed() < LET_BE;
         let known =
             |all: &mut HashMap<_, _>| Some(all.get(&self.address).filter(is_new)?.1.clone());
         if let Some(why) = failures(known) {
-            return Err(Error::other(why));
+            return Err(Error::other(Told(why)));
         }
         let bytes = read(&self.address, from, to - from).inspect_err(|e| {
-            let failed = (Instant::now(), e.to_string());
+            let failed = (Instant::now(), Said::of(e));
             failures(|all| all.insert(self.address.clone(), failed));
         })?;
         if !self.head.fits(i + 1, &bytes) {
-            let why = format!("{} is not the same any more, please load it again", self.address);
-            return Err(Error::new(ErrorKind::InvalidData, why));
+            let why = say!("{} is not the same any more, please load it again", self.address);
+            return Err(Error::new(ErrorKind::InvalidData, Told(why)));
         }
         // Without a place to keep it, the part is there all the same.
         let _ = keep(&own, &bytes);
@@ -166,7 +167,7 @@ impl Outside {
             }
         };
         if !head.is_checked() {
-            let why = "this pack is of an old form without check sums";
+            let why = word!("this pack is of an old form without check sums");
             return Err(Error::new(ErrorKind::InvalidData, why));
         }
         bytes.truncate(head.end());
@@ -187,8 +188,8 @@ impl Outside {
     pub fn remove(&self, address: &str) -> Result<()> {
         let folder = self.of(address);
         if !folder.join("address").is_file() {
-            let why = format!("there is no pack from {address}");
-            return Err(Error::new(ErrorKind::NotFound, why));
+            let why = say!("there is no pack from {address}");
+            return Err(Error::new(ErrorKind::NotFound, Told(why)));
         }
         fs::remove_dir_all(folder)
     }
@@ -216,8 +217,8 @@ impl Outside {
         let name = words.lines().next().unwrap_or("").trim();
         let is_plain = |c: char| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_');
         if !name.ends_with(".pack") || name.starts_with('.') || !name.chars().all(is_plain) {
-            let why = format!("{newest} does not name a pack");
-            return Err(Error::new(ErrorKind::InvalidData, why));
+            let why = say!("{newest} does not name a pack");
+            return Err(Error::new(ErrorKind::InvalidData, Told(why)));
         }
         let at = newest.rfind(['/', '\\']).map_or(0, |i| i + 1);
         let address = format!("{}{name}", &newest[..at]);
@@ -251,14 +252,14 @@ impl Outside {
     }
 
     /// The packs in the order of their names, and what is wrong with others.
-    pub fn all(&self) -> (Vec<Added>, Vec<String>) {
+    pub fn all(&self) -> (Vec<Added>, Vec<Said>) {
         let folders = self.folder.read_dir().into_iter().flatten();
         let folders = folders.filter_map(|f| Some(f.ok()?.path()));
         let (mut all, mut wrong) = (Vec::new(), Vec::new());
         for folder in folders.filter(|f| f.join("address").is_file()) {
             match open(&folder) {
                 Ok(added) => all.push(added),
-                Err(e) => wrong.push(format!("{}: {e}", folder.display())),
+                Err(e) => wrong.push(say!("{}: {e}", folder.display())),
             }
         }
         let key = |a: &Added| (a.pack.about.name.to_lowercase(), a.address.clone());
@@ -340,8 +341,8 @@ pub(crate) fn read(address: &str, from: usize, length: usize) -> Result<Vec<u8>>
 
 #[cfg(not(feature = "net"))]
 fn web(address: &str, _: usize, _: usize) -> Result<Vec<u8>> {
-    let why = format!("this program cannot load {address}");
-    Err(Error::new(ErrorKind::Unsupported, why))
+    let why = say!("this program cannot load {address}");
+    Err(Error::new(ErrorKind::Unsupported, Told(why)))
 }
 
 #[cfg(feature = "net")]
@@ -359,14 +360,14 @@ fn web(address: &str, from: usize, length: usize) -> Result<Vec<u8>> {
     }
     let failed = |e: ureq::Error| {
         let host = address.split('/').nth(2).unwrap_or(address);
-        Error::other(match e {
-            ureq::Error::StatusCode(404 | 410) => format!("{host} has no such file"),
-            ureq::Error::StatusCode(code) => format!("{host} refuses it (code {code})"),
+        Error::other(Told(match e {
+            ureq::Error::StatusCode(404 | 410) => say!("{host} has no such file"),
+            ureq::Error::StatusCode(code) => say!("{host} refuses it (code {code})"),
             ureq::Error::Tls(_) | ureq::Error::Rustls(_) => {
-                format!("{host} cannot be trusted ({e})")
+                say!("{host} cannot be trusted ({e})", e = e.to_string())
             }
-            _ => format!("{host} cannot be reached. Are you online?"),
-        })
+            _ => say!("{host} cannot be reached. Are you online?"),
+        }))
     };
     let range = format!("bytes={from}-{}", from + length - 1);
     let mut answer = AGENT.get(address).header("Range", range).call().map_err(failed)?;

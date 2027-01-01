@@ -1,5 +1,6 @@
 //! Parts and nets that are known by their names: those of the design, or those of one module.
 
+use ecad_say::word;
 use super::page::{PinKey, variants};
 use super::symbol::{Built, Gate, Libraries, Setting, build, field_name, supply_name};
 use crate::values::{description, net, text};
@@ -162,7 +163,7 @@ impl<'a> Common<'a, '_> {
     ) -> Option<PartInfo<'a>> {
         let name = n.str("name");
         let Some(device) = self.libraries.device(n) else {
-            let text = "Parts whose library entry is not in the file";
+            let text = word!("Parts whose library entry is not in the file");
             self.report.item(Level::Lost, text, name);
             return None;
         };
@@ -172,7 +173,7 @@ impl<'a> Common<'a, '_> {
                 Some(info) => {
                     info.shared |= kind == LabelKind::Global;
                     if info.name != own {
-                        let text = "Supply symbols on a net with another name show the name of the net now";
+                        let text = word!("Supply symbols on a net with another name show the name of the net now");
                         let what = format!("{name} {own} / {}", info.name);
                         self.report.item(Level::Changed, text, what);
                     }
@@ -217,7 +218,7 @@ impl<'a> Common<'a, '_> {
         // Such parts are not on the board but in the parts list.
         let external = attributes.iter().any(|(n, _)| n.eq_ignore_ascii_case("_EXTERNAL_"));
         if n.child("spice").is_some() || device.set.child("spice").is_some() {
-            let text = "Simulation models of parts are not carried over";
+            let text = word!("Simulation models of parts are not carried over");
             self.report.item(Level::Lost, text, name);
         }
         Some(PartInfo {

@@ -1,5 +1,6 @@
 //! Versions of a product that leave out some of its parts.
 
+use ecad_say::word;
 use super::Design;
 use crate::tree::Node;
 use ecad_import::schematic::{Page, PartVariant};
@@ -62,7 +63,7 @@ pub fn add(d: &Design, main: &str, keys: &HashMap<&str, (usize, String)>, pages:
         }
     }
     if !names.is_empty() {
-        report.item(Level::Info, "Assembly variants came along", names.join(", "));
+        report.item(Level::Info, word!("Assembly variants came along"), names.join(", "));
     }
     names
 }

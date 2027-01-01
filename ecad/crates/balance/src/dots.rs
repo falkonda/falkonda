@@ -1,5 +1,6 @@
 //! Dots of copper where it is missing: how many, how close, and how they get on the board.
 
+use ecad_say::word;
 use crate::raster::Bits;
 use crate::room::away;
 use crate::{GOAL, LOTS, Look, Pictures, Sheet, TILE};
@@ -14,7 +15,7 @@ use rayon::prelude::*;
 use std::fmt::Write;
 
 /// What the undo list calls it.
-pub const LABEL: &str = "Spread the copper evenly";
+pub const LABEL: &str = word!("Spread the copper evenly");
 /// The name of the areas, by which they are found again.
 pub const NAME: &str = "Even copper";
 /// The name of a footprint with drawn dots.

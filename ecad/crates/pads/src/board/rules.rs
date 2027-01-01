@@ -1,6 +1,7 @@
 //! Net classes and rules. A set of rules is for all nets, for a class, for a net, or for what is
 //! between two of them, and can be for one layer only.
 
+use ecad_say::word;
 use super::draw::length;
 use super::Converter;
 use crate::design::{RuleKind, RuleSet, Scope};
@@ -241,7 +242,7 @@ impl Converter<'_> {
         let mut apart = nm(clearance, "DRILL_TO_DRILL").unwrap_or(0);
         let (many, closest) = self.board.close_holes(apart);
         if many >= MANY {
-            let text = "Many holes are closer to each other than the rule says, so it now allows them";
+            let text = word!("Many holes are closer to each other than the rule says, so it now allows them");
             let what = format!("{} instead of {}", millimetres(closest), millimetres(apart));
             self.report.item(Level::Changed, text, what);
             apart = closest;
@@ -271,12 +272,12 @@ impl Converter<'_> {
         if let Some(v) = self.board.closest_own_pads(own) {
             let condition = format!("A.Type == 'Pad' && {OWN_PADS}");
             add("Pads in one part", condition, Constraint::min("clearance", v));
-            let text = "Pads of the same part are closer to each other than others may be, so they have a rule of their own";
+            let text = word!("Pads of the same part are closer to each other than others may be, so they have a rule of their own");
             self.report.item(Level::Info, text, millimetres(v));
         }
         if let Some(v) = self.board.closest_pad_to_edge(edge.unwrap_or(0)) {
             add("Pads at the edge", "A.Type == 'Pad'".to_owned(), Constraint::min("edge_clearance", v));
-            let text = "Pads are closer to the edge of the board than tracks may be, so they have a rule of their own";
+            let text = word!("Pads are closer to the edge of the board than tracks may be, so they have a rule of their own");
             self.report.item(Level::Info, text, millimetres(v));
         }
         if let Some(v) = nm(clearance, "BODY_TO_BODY").filter(|v| *v > 0) {
@@ -286,7 +287,7 @@ impl Converter<'_> {
             r.values.iter().any(|(k, _)| k.starts_with("SAME_NET") && r.length(k) > Some(0.0))
         };
         if design.rules.iter().any(same) {
-            let text = "Distances between things of the same net, which KiCad does not check";
+            let text = word!("Distances between things of the same net, which KiCad does not check");
             self.report.add(Level::Lost, text);
         }
         out.classes = classes;
@@ -306,7 +307,7 @@ impl Converter<'_> {
         let mut all: Vec<(For, BTreeMap<i32, Distances>)> = Vec::new();
         for r in design.rules.iter().filter(|r| r.kind == RuleKind::Clearance) {
             let Some(who) = self.reach(r) else {
-                let text = "Distances for groups of pins, connections or footprints";
+                let text = word!("Distances for groups of pins, connections or footprints");
                 let what = format!("{} against {}", Scope::words(&r.of), Scope::words(&r.against));
                 self.report.item(Level::Lost, text, what);
                 continue;
@@ -410,7 +411,7 @@ impl Converter<'_> {
             };
             let name = format!("Widths of {}{place}", who.name.replace("All nets", "all nets"));
             if (low, high) != (min, max) {
-                let text = "Tracks are thinner or wider than the rule for their nets, so it now allows them";
+                let text = word!("Tracks are thinner or wider than the rule for their nets, so it now allows them");
                 self.report.item(Level::Changed, text, name.as_str());
             }
             let condition = match who.rank {
@@ -438,7 +439,7 @@ impl Converter<'_> {
             let min = r.length("MIN_LENGTH").filter(|v| *v > 0.0).map(length);
             let max = r.length("MAX_LENGTH").filter(|v| *v > 0.0 && *v < LONGEST).map(length);
             let Some(who) = self.reach(r) else {
-                let text = "Rules for lengths and speed of groups of pins, connections or footprints";
+                let text = word!("Rules for lengths and speed of groups of pins, connections or footprints");
                 self.report.item(Level::Lost, text, Scope::words(&r.of));
                 continue;
             };
@@ -457,7 +458,7 @@ impl Converter<'_> {
                 r.values.iter().any(|v| own(&v))
             };
             if who.rank > 0 && usual.is_some_and(differs) {
-                let text = "Rules for delays, stubs and nets beside each other";
+                let text = word!("Rules for delays, stubs and nets beside each other");
                 self.report.item(Level::Lost, text, who.name.as_str());
             }
         }
@@ -470,7 +471,7 @@ impl Converter<'_> {
             let find = |n: &String| self.nets.get(n.as_str()).map(|n| self.board.nets[*n].clone());
             let (Some(a), Some(b)) = (find(&t.nets.0), find(&t.nets.1)) else { continue };
             if !is_pair(&a, &b) {
-                let text = "Differential pairs whose nets KiCad does not take for one, as their names have to end in P and N or + and -";
+                let text = word!("Differential pairs whose nets KiCad does not take for one, as their names have to end in P and N or + and -");
                 self.report.item(Level::Lost, text, format!("{a}, {b}"));
             }
             for (n, width, gap) in &t.layers {

@@ -1,6 +1,7 @@
 //! 3D models that belong to no part: a screw, a cable, a display, a finger. In the file each is a footprint without
 //! pads that holds its own model, so that every KiCad since 9 shows it, and no list of parts and no machine sees it.
 
+use ecad_say::{Said, say};
 use crate::Place;
 use ecad_board::{Board, Edit, EditError, Footprint, Layer};
 use ecad_edit::values::{quoted, set_value};
@@ -31,9 +32,9 @@ pub struct Loose {
 
 impl Loose {
     /// Reads a file such as a STEP to know how large it is. This can take seconds.
-    pub fn read(name: &str, bytes: &[u8]) -> Result<Loose, String> {
-        let solid: Solid = ecad_solid::read(name, bytes, Fineness::default()).map_err(|e| e.to_string())?;
-        let around = solid.bounds().ok_or("there is no body in it")?;
+    pub fn read(name: &str, bytes: &[u8]) -> Result<Loose, Said> {
+        let solid: Solid = ecad_solid::read(name, bytes, Fineness::default()).map_err(|e| Said::known(e.to_string()))?;
+        let around = solid.bounds().ok_or_else(|| say!("there is no body in it"))?;
         Ok(Loose { rise: 0.0, turn: [0.0; 2], around })
     }
 

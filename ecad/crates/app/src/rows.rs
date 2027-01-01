@@ -477,7 +477,7 @@ impl View<'_> {
         };
         let is_empty = found.changes.is_empty();
         let color = if found.idle > 0 || is_empty { theme::WARNING } else { theme::TEXT };
-        self.words(&format!("{}.", found.says()), theme::BODY, color);
+        self.words(&found.says().sentence(), theme::BODY, color);
         if !is_empty && !looks_only && !self.r.is_due() {
             let row = self.rest.cut_top(theme::BUTTON).inset(theme::PADDING, 0.0);
             if self.ui.main_button(say!("Put them on the board"), row) {

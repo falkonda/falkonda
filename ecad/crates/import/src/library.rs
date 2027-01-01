@@ -1,5 +1,6 @@
 //! A library of another program.
 
+use ecad_say::word;
 use crate::board::{Board, Footprint, Layer, Text};
 use crate::motion::Sides;
 use crate::schematic::{Field, HAlign, Part, Power, Symbol, SymbolThing, VAlign};
@@ -52,7 +53,7 @@ impl Library {
             }
             if there(&f.name).is_some() {
                 let free = (2..).map(|i| format!("{}_{i}", f.name)).find(|n| there(n).is_none());
-                let text = "Several footprints have the same name, so some got another one";
+                let text = word!("Several footprints have the same name, so some got another one");
                 let free = free.unwrap_or_default();
                 self.report.item(Level::Changed, text, free.as_str());
                 f.name = free;

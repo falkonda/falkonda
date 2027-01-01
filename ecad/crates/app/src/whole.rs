@@ -36,7 +36,7 @@ struct Running {
     since: Instant,
     again: Again,
     layers: Option<usize>,
-    result: Receiver<Result<Built, String>>,
+    result: Receiver<Result<Built, Said>>,
     pictures: Receiver<(Option<Mini>, SoFar)>,
     /// How far the board is.
     picture: Option<Mini>,
@@ -374,7 +374,7 @@ impl App {
             let (update, layouts) = (&again.options, &*again.layouts);
             let wish = Wish { update, anew, layers, how: How::default(), layouts, show: &picture };
             let built = build_with(&design, own, &again.libraries, wish, &compute, &watch);
-            if send.send(built.map_err(|e| e.to_string())).is_ok() {
+            if send.send(built.map_err(|e| Said::of(&e))).is_ok() {
                 wake();
             }
         });

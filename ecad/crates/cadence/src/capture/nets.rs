@@ -1,6 +1,7 @@
 //! Compares the nets of the result with those that the file has. Capture keeps the net of every
 //! pin, so what the drawing says can be checked.
 
+use ecad_say::{say, word};
 use super::convert::Slot;
 use super::design::Page;
 use super::look::net_name;
@@ -84,7 +85,7 @@ pub fn check<'a>(
     let circuit = match design.circuit() {
         Ok(circuit) => circuit,
         Err(e) => {
-            let text = "The nets could not be compared with those in the file";
+            let text = word!("The nets could not be compared with those in the file");
             design.report.item(Level::Changed, text, e);
             return;
         }
@@ -203,7 +204,7 @@ pub fn check<'a>(
     for nets in ours.values().filter(|n| n.len() > 1) {
         let parts: Vec<String> =
             nets.iter().map(|(n, pins)| format!("{n} ({})", list(pins))).collect();
-        notes.push(("Nets that are in pieces here, but whole in the original", parts.join(", ")));
+        notes.push((word!("Nets that are in pieces here, but whole in the original"), parts.join(", ")));
     }
     for (net, ids) in theirs.iter().filter(|(_, ids)| ids.len() > 1) {
         // A wire can run over a pin without a connection.
@@ -212,23 +213,23 @@ pub fn check<'a>(
         let (crossed, ids): (Vec<&usize>, Vec<&usize>) = ids.iter().partition(is_crossed);
         if ids.len() == 1 {
             for pin in crossed.iter().flat_map(|i| &ours[*i][net]) {
-                let text = "Pins that a wire runs over without a connection in the original. Please look at them, because here they are connected";
+                let text = word!("Pins that a wire runs over without a connection in the original. Please look at them, because here they are connected");
                 notes.push((text, format!("{pin} to {net}")));
             }
             continue;
         }
         let ids = crossed.into_iter().chain(ids);
         let parts: Vec<String> = ids.map(|i| list(&ours[i][net])).collect();
-        let text = "Nets that are one here, but several in the original";
+        let text = word!("Nets that are one here, but several in the original");
         notes.push((text, format!("{net}: {}", parts.join(" and "))));
     }
     for (pin, net) in lonely.iter().filter(|(_, net)| theirs.contains_key(net)) {
-        let text = "Pins that are open in the original, but connected here";
+        let text = word!("Pins that are open in the original, but connected here");
         notes.push((text, format!("{pin} to {net}")));
     }
     let count = ours.len();
     if notes.is_empty() && pins > 0 {
-        let text = format!(
+        let text = say!(
             "Checked: all {count} nets with their {pins} pins are the same as in the original"
         );
         design.report.add(Level::Info, text);
@@ -238,7 +239,7 @@ pub fn check<'a>(
     }
     for names in supplies.into_values() {
         let text =
-            "Supplies that are connected to each other, in the original too, so they are one net";
+            word!("Supplies that are connected to each other, in the original too, so they are one net");
         let names: Vec<String> = names.into_iter().collect();
         design.report.item(Level::Info, text, names.join(" and "));
     }

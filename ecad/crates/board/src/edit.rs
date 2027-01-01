@@ -1,6 +1,7 @@
 //! Changes to a board. Every change is made to the file's own tree, so what the model does not
 //! know survives, and undo gives back exactly the bytes from before.
 
+use ecad_say::word;
 use crate::convert::PLAIN_FLAGS;
 use crate::items::is_setting;
 use crate::layer::{Layer, LayerSet};
@@ -476,7 +477,7 @@ impl Edit<'_> {
             all.map(|n| doc.args(n).map(|a| doc.text(a)).collect::<Vec<_>>().join(" ")).collect()
         };
         if numbers(&from.doc) != numbers(&self.board.doc) {
-            return Err(EditError::Unsupported(from.doc.root(), "its nets have other numbers, as the file is from another version"));
+            return Err(EditError::Unsupported(from.doc.root(), word!("its nets have other numbers, as the file is from another version")));
         }
         let mut out = Vec::new();
         for item in from.doc.args(from.doc.root()).filter(|n| nodes.contains(n)) {
@@ -534,7 +535,7 @@ impl Edit<'_> {
         let within = doc.find(node, "stroke").unwrap_or(node);
         let has_width = doc.find(within, "width").is_some();
         if !has_width && !matches!(doc.head(node), Some("segment" | "arc")) {
-            return Err(EditError::Unsupported(node, "this item has no line width"));
+            return Err(EditError::Unsupported(node, word!("this item has no line width")));
         }
         set_value(&mut self.board.doc, within, "width", &format_mm(width))
     }
@@ -547,7 +548,7 @@ impl Edit<'_> {
             set_same_kind(doc, a, &name);
             return Ok(());
         }
-        Err(EditError::Unsupported(node, "this item is not on one layer"))
+        Err(EditError::Unsupported(node, word!("this item is not on one layer")))
     }
 
     /// The layers of an area. Copper that was poured on a layer it leaves goes with it.
@@ -556,7 +557,7 @@ impl Edit<'_> {
         let names: Vec<String> = layers.iter().map(|l| self.layer_name(*l)).collect();
         let doc = &mut self.board.doc;
         if doc.head(node) != Some("zone") || names.is_empty() {
-            return Err(EditError::Unsupported(node, "this item needs a layer"));
+            return Err(EditError::Unsupported(node, word!("this item needs a layer")));
         }
         if let Some(one) = doc.find(node, "layer") {
             let new = doc.new_from_text("(layers)")?;
@@ -594,13 +595,13 @@ impl Edit<'_> {
             Some("barcode") => {
                 return set_value(&mut self.board.doc, node, "text", &quoted(text));
             }
-            _ => return Err(EditError::Unsupported(node, "this item has no text")),
+            _ => return Err(EditError::Unsupported(node, word!("this item has no text"))),
         };
         let words = doc.args(node).filter(|&a| {
             doc.kind(a) == Kind::Str || (doc.kind(a) == Kind::Atom && doc.raw(a) != "locked")
         });
         let Some(word) = words.take(index + 1).nth(index) else {
-            return Err(EditError::Unsupported(node, "this item has no text"));
+            return Err(EditError::Unsupported(node, word!("this item has no text")));
         };
         doc.set_str(word, text);
         // The letters stored in the file are those of the old text.
@@ -613,7 +614,7 @@ impl Edit<'_> {
         self.touch(node)?;
         let doc = &mut self.board.doc;
         if !matches!(doc.head(node), Some("property" | "fp_text" | "gr_text")) {
-            return Err(EditError::Unsupported(node, "this item has no letters"));
+            return Err(EditError::Unsupported(node, word!("this item has no letters")));
         }
         // A text in the usual size may say nothing about it.
         let effects = child(doc, node, "effects");
@@ -631,7 +632,7 @@ impl Edit<'_> {
         let is_old = self.board.version < crate::convert::PLAIN_FLAGS;
         let doc = &mut self.board.doc;
         if !matches!(doc.head(node), Some("property" | "fp_text")) {
-            return Err(EditError::Unsupported(node, "this item cannot be hidden"));
+            return Err(EditError::Unsupported(node, word!("this item cannot be hidden")));
         }
         let layer = doc.find(node, "layer").filter(|_| is_old);
         match layer {
@@ -649,7 +650,7 @@ impl Edit<'_> {
         self.touch(node)?;
         let doc = &mut self.board.doc;
         if !matches!(doc.head(node), Some("property" | "fp_text")) {
-            return Err(EditError::Unsupported(node, "this item is always shown"));
+            return Err(EditError::Unsupported(node, word!("this item is always shown")));
         }
         let is_hide = |doc: &Doc, n: NodeId| match doc.kind(n) {
             Kind::Atom => doc.raw(n) == "hide",
@@ -669,11 +670,11 @@ impl Edit<'_> {
     pub fn look_like(&mut self, text: NodeId, from: &Board, like: NodeId) -> Result<(), EditError> {
         self.touch(text)?;
         if !self.board.writes_like(from) {
-            return Err(EditError::Unsupported(text, "the other board has another version"));
+            return Err(EditError::Unsupported(text, word!("the other board has another version")));
         }
         let doc = &mut self.board.doc;
         if !matches!(doc.head(text), Some("property" | "fp_text")) || doc.head(text) != from.doc.head(like) {
-            return Err(EditError::Unsupported(text, "this is not a field like the other"));
+            return Err(EditError::Unsupported(text, word!("this is not a field like the other")));
         }
         // Old files have single words here.
         let is_look = |doc: &Doc, n: NodeId| match doc.kind(n) {
@@ -699,7 +700,7 @@ impl Edit<'_> {
         let head = doc.head(node).unwrap_or("").to_owned();
         let drawing = head.starts_with("gr_") && !head.starts_with("gr_text");
         if !drawing && !matches!(&*head, "segment" | "arc" | "via" | "zone" | "pad") {
-            return Err(EditError::Unsupported(node, "this item cannot be on a net"));
+            return Err(EditError::Unsupported(node, word!("this item cannot be on a net")));
         }
         let doc = &mut self.board.doc;
         if net.is_empty() && !(coded && matches!(&*head, "segment" | "arc" | "via" | "zone")) {
@@ -754,7 +755,7 @@ impl Edit<'_> {
     pub fn set_fills(&mut self, zone: NodeId, fills: &[ZoneFill]) -> Result<(), EditError> {
         self.touch(zone)?;
         if self.board.doc.head(zone) != Some("zone") {
-            return Err(EditError::Unsupported(zone, "this item cannot be filled"));
+            return Err(EditError::Unsupported(zone, word!("this item cannot be filled")));
         }
         let version = self.board.version;
         let island = if version < PLAIN_FLAGS { "(island)" } else { "(island yes)" };

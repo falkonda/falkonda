@@ -1,5 +1,6 @@
 //! The paper: its frame and title block, what fits on it, and the things that lie on it.
 
+use ecad_say::Said;
 use crate::changes::SheetChange;
 use crate::facts::About;
 use crate::pen::Pen;
@@ -187,7 +188,7 @@ pub struct Sheet {
     /// What is there by itself but was taken off, with its name.
     pub hidden: Vec<(String, String)>,
     /// What can't be drawn as it was asked for.
-    pub doubts: Vec<String>,
+    pub doubts: Vec<Said>,
     pub change: SheetChange,
 }
 

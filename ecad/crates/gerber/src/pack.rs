@@ -1,5 +1,6 @@
 //! Files that are packed into one: zip, tar, gzip, and the old `compress` of Unix that ODB++ uses.
 
+use ecad_say::{Said, say};
 use std::io::{Cursor, Read};
 
 /// Together they may become this large, so that no small file fills the memory.
@@ -18,18 +19,18 @@ fn is_tar(head: &[u8]) -> bool {
 }
 
 /// All files in one, also those in others within. A file that is not packed is returned as it is.
-pub fn unpack(name: &str, data: Vec<u8>) -> Result<Files, String> {
+pub fn unpack(name: &str, data: Vec<u8>) -> Result<Files, Said> {
     let mut out = Vec::new();
     let mut left = MOST;
     open(name.to_owned(), data, 0, &mut left, &mut out)?;
     Ok(out)
 }
 
-fn open(name: String, data: Vec<u8>, depth: u32, left: &mut u64, out: &mut Files) -> Result<(), String> {
+fn open(name: String, data: Vec<u8>, depth: u32, left: &mut u64, out: &mut Files) -> Result<(), Said> {
     if out.len() >= MOST_FILES {
-        return Err(format!("more than {MOST_FILES} files are packed in it"));
+        return Err(say!("more than {MOST_FILES} files are packed in it"));
     }
-    *left = left.checked_sub(data.len() as u64).ok_or("it is too large once it is unpacked")?;
+    *left = left.checked_sub(data.len() as u64).ok_or_else(|| say!("it is too large once it is unpacked"))?;
     if depth > 4 || !is_one(&data) {
         out.push((name, data));
         return Ok(());
@@ -37,7 +38,7 @@ fn open(name: String, data: Vec<u8>, depth: u32, left: &mut u64, out: &mut Files
     // Names of files within one that lies beside others begin with its own name.
     let front = if depth == 0 { String::new() } else { format!("{}/", name.rsplit_once('.').map_or(name.as_str(), |n| n.0)) };
     if data.starts_with(b"PK") {
-        let broken = |e: zip::result::ZipError| format!("{name} cannot be unpacked: {e}");
+        let broken = |e: zip::result::ZipError| say!("{name} cannot be unpacked: {e}", e = e.to_string());
         let mut zip = zip::ZipArchive::new(Cursor::new(data)).map_err(broken)?;
         for i in 0..zip.len() {
             let mut file = zip.by_index(i).map_err(broken)?;
@@ -45,7 +46,7 @@ fn open(name: String, data: Vec<u8>, depth: u32, left: &mut u64, out: &mut Files
                 continue;
             }
             let own = file.name().map_err(broken)?.replace('\\', "/");
-            let data = all(&mut file, *left).map_err(|e| format!("{own} in {name} cannot be unpacked: {e}"))?;
+            let data = all(&mut file, *left).map_err(|e| say!("{own} in {name} cannot be unpacked: {e}"))?;
             open(format!("{front}{own}"), data, depth + 1, left, out)?;
         }
         return Ok(());
@@ -58,9 +59,9 @@ fn open(name: String, data: Vec<u8>, depth: u32, left: &mut u64, out: &mut Files
     }
     let (data, ending) = if data[1] == 0x8b {
         let mut file = flate2::read::MultiGzDecoder::new(&data[..]);
-        (all(&mut file, *left).map_err(|e| format!("{name} cannot be unpacked: {e}"))?, "gz")
+        (all(&mut file, *left).map_err(|e| say!("{name} cannot be unpacked: {e}"))?, "gz")
     } else {
-        (lzw(&data, *left).ok_or_else(|| format!("{name} cannot be unpacked: it is damaged"))?, "z")
+        (lzw(&data, *left).ok_or_else(|| say!("{name} cannot be unpacked: it is damaged"))?, "z")
     };
     let own = match name.rsplit_once('.') {
         Some((stem, e)) if e.eq_ignore_ascii_case(ending) => stem.to_owned(),
@@ -70,10 +71,10 @@ fn open(name: String, data: Vec<u8>, depth: u32, left: &mut u64, out: &mut Files
     open(own, data, depth.max(1), left, out)
 }
 
-fn all(from: &mut dyn Read, most: u64) -> Result<Vec<u8>, String> {
+fn all(from: &mut dyn Read, most: u64) -> Result<Vec<u8>, Said> {
     let mut out = Vec::new();
     from.take(most + 1).read_to_end(&mut out).map_err(|e| e.to_string())?;
-    if out.len() as u64 > most { Err("it is too large".to_owned()) } else { Ok(out) }
+    if out.len() as u64 > most { Err(say!("it is too large")) } else { Ok(out) }
 }
 
 /// The files in an archive of `tar`. One that is cut off ends with the last whole file.

@@ -1,6 +1,7 @@
 //! `Footprint Design Information` at the end of newer Renesas sheets: each size in a row of its own,
 //! `Minimum Lead Width | Bmin | 0.15`, made for people who draw footprints.
 
+use ecad_say::say;
 use crate::outline::{Outline, family, meaning, number, size};
 use crate::page::Page;
 use crate::table::{Table, text_of};
@@ -86,12 +87,12 @@ pub fn read(pages: &[Page]) -> Vec<Outline> {
                 && matches!(form, Form::FourSides | Form::NoLeadFour)
                 && (2.0 * (d + e) - f64::from(pins)).abs() > 0.1
             {
-                doubts.push(format!("{d} and {e} pins at the sides are not {pins}"));
+                doubts.push(say!("{d} and {e} pins at the sides are not {pins}"));
             }
             if let (Some(d), Some(e)) = (count("PitchD"), count("PitchE"))
                 && (d - e).abs() > 0.01
             {
-                doubts.push(format!("the pitch is {d} at one side and {e} at the other"));
+                doubts.push(say!("the pitch is {d} at one side and {e} at the other"));
             }
             out.push(Outline {
                 family: family.to_owned(),

@@ -1,6 +1,7 @@
 // Made from KiCad's source and changed, 2026. Copyright The KiCad Developers, GPL-3.0-or-later; see NOTICES.txt.
 //! Which layer of ours each class and subclass is.
 
+use ecad_say::word;
 use crate::allegro::blocks::{Block, LayerName, On};
 use crate::allegro::file::File;
 use ecad_import::board::{Layer, LayerDef, LayerKind, LayerSet};
@@ -267,7 +268,7 @@ impl Layers {
             entry.1.push(*on);
         }
         for name in unused {
-            let text = "Drawings that none of the films for manufacturing has are on layers of their own, or on the fabrication layer";
+            let text = word!("Drawings that none of the films for manufacturing has are on layers of their own, or on the fabrication layer");
             report.item(Level::Info, text, name);
         }
         l.add_users(open, report);
@@ -336,7 +337,7 @@ impl Layers {
             for own in rest {
                 for name in &own.names {
                     let text =
-                        "KiCad has 45 layers for other drawings, so the least used ones share one";
+                        word!("KiCad has 45 layers for other drawings, so the least used ones share one");
                     report.item(Level::Changed, text, name.as_str());
                 }
                 self.map.extend(own.on.into_iter().map(|(on, _)| (on, layer)));
@@ -401,7 +402,7 @@ impl Layers {
         for layer in self.copper_layers() {
             let at = (0..self.copper.len()).find(|i| self.copper(*i) == Some(layer));
             if at.is_none() {
-                let text = "KiCad needs an even number of copper layers, so an empty one was added";
+                let text = word!("KiCad needs an even number of copper layers, so an empty one was added");
                 report.item(Level::Changed, text, layer.name());
             }
             let name = at.map(|i| self.copper[i].name.trim().to_owned());
@@ -409,7 +410,7 @@ impl Layers {
             if at.is_some_and(|i| self.copper[i].flags & 0x600 != 0)
                 && self.leaves_out_pads() == [false; 2]
             {
-                let text = "Pads without a connection had no copper on this layer. KiCad does this on all inner layers or on none, so they have it now";
+                let text = word!("Pads without a connection had no copper on this layer. KiCad does this on all inner layers or on none, so they have it now");
                 report.item(Level::Changed, text, layer.name());
             }
             let plane = at.is_some_and(|i| self.is_plane(i));

@@ -1,6 +1,6 @@
 //! The app itself, without a window: takes events, gives frames.
 
-use ecad_say::{Said, say, word};
+use ecad_say::{Said, word, say};
 use crate::add_parts::{self, Adding};
 use crate::advice::Advice;
 use crate::aide::Aide;
@@ -320,7 +320,7 @@ struct Loading {
     path: PathBuf,
     /// The sheet that was asked for, of this design.
     sheet: Option<PathBuf>,
-    result: Receiver<Result<(Document, Option<Imported>), String>>,
+    result: Receiver<Result<(Document, Option<Imported>), Said>>,
     since: f64,
     /// Keep the view, layers and selection of the open board.
     again: bool,
@@ -854,7 +854,7 @@ impl App {
         let Some(loading) = &self.loading else { return };
         let result = match loading.result.try_recv() {
             Err(TryRecvError::Empty) => return,
-            Err(TryRecvError::Disconnected) => Err(ecad_say::code("reading it failed unexpectedly").to_owned()),
+            Err(TryRecvError::Disconnected) => Err(say!("reading it failed unexpectedly")),
             Ok(r) => r,
         };
         let Some(loading) = self.loading.take() else { return };

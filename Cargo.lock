@@ -1329,6 +1329,7 @@ dependencies = [
  "ecad-import",
  "ecad-poly",
  "ecad-project",
+ "ecad-say",
  "ecad-text",
  "flate2",
 ]
@@ -1556,6 +1557,7 @@ dependencies = [
  "ecad-roles",
  "ecad-route",
  "ecad-rules",
+ "ecad-say",
  "ecad-shape",
  "rayon",
 ]
@@ -1649,6 +1651,7 @@ dependencies = [
  "ecad-edit",
  "ecad-geom",
  "ecad-project",
+ "ecad-say",
  "ecad-sexpr",
 ]
 
@@ -1660,6 +1663,7 @@ dependencies = [
  "ecad-import",
  "ecad-poly",
  "ecad-project",
+ "ecad-say",
  "ecad-schematic",
  "ecad-text",
  "flate2",
@@ -1672,6 +1676,7 @@ dependencies = [
  "ecad-geom",
  "ecad-import",
  "ecad-poly",
+ "ecad-say",
  "ecad-text",
 ]
 
@@ -1844,6 +1849,7 @@ dependencies = [
  "ecad-library",
  "ecad-parts",
  "ecad-save",
+ "ecad-say",
  "ecad-schematic",
  "ecad-sexpr",
  "sha2 0.10.9",
@@ -1898,6 +1904,7 @@ version = "0.2.0"
 dependencies = [
  "ecad-casing",
  "ecad-package",
+ "ecad-say",
  "hayro-cmap",
  "hayro-interpret",
  "hayro-syntax",
@@ -1929,6 +1936,7 @@ dependencies = [
  "ecad-geom",
  "ecad-import",
  "ecad-poly",
+ "ecad-say",
  "ecad-text",
  "encoding_rs",
 ]
@@ -1960,6 +1968,7 @@ dependencies = [
  "ecad-paper",
  "ecad-poly",
  "ecad-save",
+ "ecad-say",
  "ecad-scene",
  "ecad-shape",
  "ecad-space",
@@ -1998,6 +2007,7 @@ dependencies = [
  "ecad-import",
  "ecad-poly",
  "ecad-project",
+ "ecad-say",
  "ecad-sexpr",
  "ecad-text",
 ]
@@ -2020,6 +2030,7 @@ dependencies = [
  "ecad-import",
  "ecad-poly",
  "ecad-project",
+ "ecad-say",
  "ecad-sexpr",
  "ecad-text",
  "serde_json",
@@ -2031,6 +2042,7 @@ name = "ecad-edit"
 version = "0.2.0"
 dependencies = [
  "ecad-geom",
+ "ecad-say",
  "ecad-sexpr",
  "uuid",
 ]
@@ -2084,6 +2096,7 @@ dependencies = [
  "ecad-geom",
  "ecad-route",
  "ecad-rules",
+ "ecad-say",
  "ecad-sexpr",
  "ecad-shape",
 ]
@@ -2097,6 +2110,7 @@ dependencies = [
  "ecad-flex",
  "ecad-geom",
  "ecad-poly",
+ "ecad-say",
  "ecad-scene",
  "ecad-shape",
  "ecad-text",
@@ -2240,6 +2254,7 @@ dependencies = [
  "ecad-pads",
  "ecad-pcad",
  "ecad-save",
+ "ecad-say",
  "ecad-schematic",
  "ecad-sexpr",
 ]
@@ -2258,6 +2273,7 @@ dependencies = [
  "ecad-geom",
  "ecad-import",
  "ecad-poly",
+ "ecad-say",
  "flate2",
  "rayon",
  "serde_json",
@@ -2348,6 +2364,7 @@ dependencies = [
  "ecad-poly",
  "ecad-project",
  "ecad-save",
+ "ecad-say",
  "ecad-schematic",
  "ecad-sexpr",
  "ecad-text",
@@ -2415,6 +2432,7 @@ version = "0.2.0"
 dependencies = [
  "dunce",
  "ecad-project",
+ "ecad-say",
  "ecad-sexpr",
 ]
 
@@ -2511,6 +2529,7 @@ dependencies = [
  "ecad-geom",
  "ecad-poly",
  "ecad-rules",
+ "ecad-say",
  "ecad-sexpr",
  "ecad-shape",
  "ecad-signal",
@@ -2522,6 +2541,7 @@ dependencies = [
 name = "ecad-merge"
 version = "0.2.0"
 dependencies = [
+ "ecad-say",
  "ecad-sexpr",
  "serde_json",
 ]
@@ -2535,6 +2555,7 @@ dependencies = [
  "ecad-gerber",
  "ecad-library",
  "ecad-parts",
+ "ecad-say",
  "ecad-sexpr",
  "rayon",
  "zip",
@@ -2554,6 +2575,7 @@ version = "0.2.0"
 dependencies = [
  "ecad-edit",
  "ecad-geom",
+ "ecad-say",
  "ecad-scene",
  "ecad-schematic",
  "ecad-sexpr",
@@ -2588,6 +2610,7 @@ dependencies = [
  "ecad-board",
  "ecad-geom",
  "ecad-poly",
+ "ecad-say",
  "ecad-sexpr",
  "ecad-shape",
 ]
@@ -2596,6 +2619,7 @@ dependencies = [
 name = "ecad-package"
 version = "0.2.0"
 dependencies = [
+ "ecad-say",
  "ecad-sexpr",
 ]
 
@@ -2607,6 +2631,7 @@ dependencies = [
  "ecad-import",
  "ecad-poly",
  "ecad-project",
+ "ecad-say",
  "ecad-schematic",
  "ecad-text",
  "encoding_rs",
@@ -2643,6 +2668,7 @@ dependencies = [
  "ecad-geom",
  "ecad-poly",
  "ecad-save",
+ "ecad-say",
  "ecad-sexpr",
  "ecad-shape",
  "serde_json",
@@ -2682,6 +2708,7 @@ dependencies = [
  "ecad-geom",
  "ecad-import",
  "ecad-poly",
+ "ecad-say",
  "ecad-text",
 ]
 
@@ -2695,6 +2722,7 @@ dependencies = [
  "ecad-helper",
  "ecad-intent",
  "ecad-roles",
+ "ecad-say",
  "ecad-schematic",
  "ecad-sexpr",
 ]
@@ -2798,6 +2826,7 @@ dependencies = [
  "ecad-fab",
  "ecad-geom",
  "ecad-save",
+ "ecad-say",
  "ecad-schematic",
  "ecad-sexpr",
  "rayon",
@@ -2811,6 +2840,7 @@ dependencies = [
  "ecad-board",
  "ecad-geom",
  "ecad-project",
+ "ecad-say",
  "ecad-scene",
  "pollster 0.4.0",
  "rayon",
@@ -2870,6 +2900,7 @@ name = "ecad-replace"
 version = "0.2.0"
 dependencies = [
  "ecad-board",
+ "ecad-say",
  "ecad-schematic",
  "ecad-sexpr",
 ]
@@ -2973,6 +3004,7 @@ dependencies = [
  "ecad-geom",
  "ecad-legacy",
  "ecad-project",
+ "ecad-say",
  "ecad-sexpr",
  "rayon",
 ]
@@ -3024,6 +3056,7 @@ dependencies = [
  "calamine",
  "ecad-board",
  "ecad-library",
+ "ecad-say",
  "ecad-schematic",
  "ecad-sexpr",
  "serde",
@@ -3045,6 +3078,7 @@ dependencies = [
 name = "ecad-sim"
 version = "0.2.0"
 dependencies = [
+ "ecad-say",
  "ecad-spice",
 ]
 
@@ -3063,6 +3097,7 @@ dependencies = [
  "ecad-measured",
  "ecad-project",
  "ecad-roles",
+ "ecad-say",
  "ecad-schematic",
  "ecad-sexpr",
  "ecad-sim",
@@ -3118,6 +3153,7 @@ dependencies = [
  "ecad-models",
  "ecad-poly",
  "ecad-project",
+ "ecad-say",
  "ecad-sexpr",
  "ecad-shape",
  "ecad-solid",
@@ -3169,6 +3205,7 @@ dependencies = [
  "ecad-pins",
  "ecad-roles",
  "ecad-rules",
+ "ecad-say",
  "ecad-schematic",
  "ecad-sexpr",
  "ecad-shape",
@@ -3180,6 +3217,7 @@ name = "ecad-table"
 version = "0.2.0"
 dependencies = [
  "ecad-edit",
+ "ecad-say",
  "ecad-schematic",
  "ecad-sexpr",
 ]

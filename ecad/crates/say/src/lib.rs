@@ -132,6 +132,16 @@ impl Said {
         Said { english: text.into(), made: Made::Known }
     }
 
+    /// What an error says: the text it carries as [`Told`], or its own, which some `word!` holds.
+    pub fn of(error: &(dyn std::error::Error + 'static)) -> Said {
+        let inside = error.downcast_ref::<std::io::Error>().and_then(|e| e.get_ref());
+        let told = match inside {
+            Some(e) => e.downcast_ref::<Told>(),
+            None => error.downcast_ref::<Told>(),
+        };
+        told.map_or_else(|| Said::known(error.to_string()), |t| t.0.clone())
+    }
+
     /// All after another with `between` in the gaps. Empty ones are left out.
     pub fn join(all: impl IntoIterator<Item = Said>, between: &str) -> Said {
         let mut all: Vec<Said> = all.into_iter().filter(|s| !s.is_empty()).collect();
@@ -372,6 +382,30 @@ impl From<&Said> for Said {
     }
 }
 
+/// A text as an error, to go through a [`std::io::Error`]. [`Said::of`] gives it back.
+#[derive(Clone, Debug)]
+pub struct Told(pub Said);
+
+impl fmt::Display for Told {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.0.english())
+    }
+}
+
+impl std::error::Error for Told {}
+
+impl From<Said> for Box<dyn std::error::Error> {
+    fn from(said: Said) -> Self {
+        Box::new(Told(said))
+    }
+}
+
+impl From<Said> for Box<dyn std::error::Error + Send + Sync> {
+    fn from(said: Said) -> Self {
+        Box::new(Told(said))
+    }
+}
+
 /// A text that stays as it is, without keeping it: `Name(&net.name)`.
 #[derive(Clone, Copy, Debug)]
 pub struct Name<'a>(pub &'a str);
@@ -598,9 +632,26 @@ pub mod worth {
         fn worth(&self, english: String) -> Value;
     }
 
-    impl<T: Known + ?Sized> First for &Worth<'_, T> {
+    impl<T: Known + ?Sized> First for &&Worth<'_, T> {
         fn worth(&self, english: String) -> Value {
             self.0.value(english)
+        }
+    }
+
+    /// What an error says is shown in another language if all of it is one text that some `word!` holds.
+    pub trait Fault {
+        fn worth(&self, english: String) -> Value;
+    }
+
+    impl<T: std::error::Error + ?Sized> Fault for &Worth<'_, T> {
+        fn worth(&self, english: String) -> Value {
+            Value::Said(Said::known(english))
+        }
+    }
+
+    impl Known for std::io::Error {
+        fn value(&self, _: String) -> Value {
+            Value::Said(Said::of(self))
         }
     }
 
@@ -662,9 +713,9 @@ macro_rules! value {
         match &$value {
             value => {
                 #[allow(unused_imports)]
-                use $crate::worth::{First as _, Second as _, Written as _, WrittenItself as _};
+                use $crate::worth::{Fault as _, First as _, Second as _, Written as _, WrittenItself as _};
                 let worth = $crate::worth::Worth(value);
-                ($name, (&&worth).worth(::std::format!($form, (&&worth).written())))
+                ($name, (&&&worth).worth(::std::format!($form, (&&worth).written())))
             }
         }
     };

@@ -1446,6 +1446,7 @@ dependencies = [
  "ecad-edit",
  "ecad-geom",
  "ecad-project",
+ "ecad-say",
  "ecad-sexpr",
 ]
 
@@ -1572,6 +1573,7 @@ name = "ecad-edit"
 version = "0.2.0"
 dependencies = [
  "ecad-geom",
+ "ecad-say",
  "ecad-sexpr",
  "uuid",
 ]
@@ -1701,6 +1703,7 @@ version = "0.2.0"
 dependencies = [
  "dunce",
  "ecad-project",
+ "ecad-say",
  "ecad-sexpr",
 ]
 
@@ -1751,6 +1754,7 @@ dependencies = [
 name = "ecad-package"
 version = "0.2.0"
 dependencies = [
+ "ecad-say",
  "ecad-sexpr",
 ]
 
@@ -1877,6 +1881,7 @@ dependencies = [
  "ecad-geom",
  "ecad-legacy",
  "ecad-project",
+ "ecad-say",
  "ecad-sexpr",
  "rayon",
 ]
@@ -1916,6 +1921,7 @@ dependencies = [
 name = "ecad-sim"
 version = "0.2.0"
 dependencies = [
+ "ecad-say",
  "ecad-spice",
 ]
 
@@ -1948,6 +1954,7 @@ dependencies = [
  "ecad-models",
  "ecad-poly",
  "ecad-project",
+ "ecad-say",
  "ecad-sexpr",
  "ecad-shape",
  "ecad-solid",

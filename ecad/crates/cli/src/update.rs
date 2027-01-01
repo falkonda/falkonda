@@ -31,7 +31,7 @@ pub fn run(schematic: &str, board: &str, words: &[&str]) -> crate::Outcome {
         board = ecad_finish::titled(board, &design);
     }
     let mut libraries = Libraries::for_project(path.parent().unwrap_or(Path::new("")));
-    libraries.warnings.iter().for_each(|w| eprintln!("warning: {w}"));
+    libraries.warnings.iter().for_each(|w| eprintln!("warning: {}", w.english()));
     let options = options.for_design(&design);
     let components = design.components(&Nets::new(&design), Audience::Board);
     let variants = design.variants();

@@ -1,5 +1,6 @@
 //! One sheet: its parts, wires and labels.
 
+use ecad_say::word;
 use super::check::Connected;
 use super::look::{figures, placed, turn};
 use super::scope::{Bus, PartInfo, Scope};
@@ -87,12 +88,12 @@ impl<'a, 'b> Maker<'a, 'b> {
     fn instance(&mut self, n: &'a Node) {
         let name = n.str("part");
         let Some(part) = self.scope.parts.get(name) else {
-            let text = "Parts on a sheet that are not in the list of parts, or have no drawing in the file";
+            let text = word!("Parts on a sheet that are not in the list of parts, or have no drawing in the file");
             self.report.item(Level::Lost, text, name);
             return;
         };
         let Some(gate) = part.gates.iter().find(|g| g.name == n.str("gate")) else {
-            let text = "Gates that are not in the library of the file";
+            let text = word!("Gates that are not in the library of the file");
             self.report.item(Level::Lost, text, format!("{name} {}", n.str("gate")));
             return;
         };
@@ -310,9 +311,9 @@ impl<'a, 'b> Maker<'a, 'b> {
         let mut open: Vec<Pt> = open.collect();
         open.sort_by_key(|p| (p.x, p.y));
         let out = keep_apart(&mut self.segments, &open, &self.page.places(symbols));
-        let shorter = "Wires that end where something else is without being connected to it now end a little earlier, because here they would connect";
-        let around = "Wires that ran over something without being connected to it now lead around it, because here they would connect";
-        let touching = "Wires that touch something without being connected to it in the original, but are here. Please move them apart";
+        let shorter = word!("Wires that end where something else is without being connected to it now end a little earlier, because here they would connect");
+        let around = word!("Wires that ran over something without being connected to it now lead around it, because here they would connect");
+        let touching = word!("Wires that touch something without being connected to it in the original, but are here. Please move them apart");
         for (level, text, nets) in [
             (Level::Changed, shorter, out.shorter),
             (Level::Changed, around, out.around),
@@ -365,7 +366,7 @@ impl<'a, 'b> Maker<'a, 'b> {
             self.place(name, part, gate, at - corner, Turn::NONE);
             at.x += around.max.x - corner.x + 12_700_000;
             at.x = snap(at.x);
-            let text = "Gates with supply pins that were on no sheet are now below the drawing, connected by the names of their pins";
+            let text = word!("Gates with supply pins that were on no sheet are now below the drawing, connected by the names of their pins");
             self.report.item(Level::Changed, text, format!("{name} {}", gate.name));
         }
     }
@@ -387,7 +388,7 @@ impl<'a, 'b> Maker<'a, 'b> {
                 let kind = if global { LabelKind::Global } else { LabelKind::Local };
                 self.page.labels.push(Label { kind, ..label });
             }
-            let text = "Supply pins without a wire, which Eagle connects by their names, now have a label that says so";
+            let text = word!("Supply pins without a wire, which Eagle connects by their names, now have a label that says so");
             self.report.item(Level::Info, text, format!("{part} {name}"));
         }
     }
@@ -408,7 +409,7 @@ impl<'a, 'b> Maker<'a, 'b> {
                 }
             }
             "dimension" => {
-                let text = "Dimensions on sheets";
+                let text = word!("Dimensions on sheets");
                 self.report.item(Level::Lost, text, format!("sheet {}", self.sheet + 1));
             }
             _ => self.page.figures.extend(figures(n, &mut self.page.texts)),
@@ -440,7 +441,7 @@ impl<'a, 'b> Maker<'a, 'b> {
                 }
             }
             if info.has_own_name {
-                let text = "Names of nets that Eagle does not show now have a label, so that they stay the same";
+                let text = word!("Names of nets that Eagle does not show now have a label, so that they stay the same");
                 self.report.item(Level::Info, text, info.name.as_str());
             }
         }
@@ -465,7 +466,7 @@ impl<'a, 'b> Maker<'a, 'b> {
         }
         marks.sort_by_key(|p| (p.x, p.y));
         if !marks.is_empty() {
-            let text = "Pins that are open in the original, too, have a mark that says so";
+            let text = word!("Pins that are open in the original, too, have a mark that says so");
             self.report.item(
                 Level::Info,
                 text,

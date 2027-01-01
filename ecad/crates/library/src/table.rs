@@ -1,3 +1,4 @@
+use ecad_say::{Said, say};
 use crate::pack::{Pack, PackedLibrary};
 use crate::team::Shared;
 use crate::{Places, kept};
@@ -49,7 +50,7 @@ const DEEPEST: u32 = 8;
 pub(crate) fn read_all(
     places: &Places,
     name: &str,
-    warnings: &mut Vec<String>,
+    warnings: &mut Vec<Said>,
 ) -> (Vec<Library>, Vec<Library>) {
     let mut out = Vec::new();
     let own = places.project.join(name);
@@ -210,20 +211,20 @@ fn read(
     scope: Scope,
     depth: u32,
     out: &mut Vec<Library>,
-    warnings: &mut Vec<String>,
+    warnings: &mut Vec<Said>,
 ) {
     let mut warn =
-        |why: &dyn std::fmt::Display| warnings.push(format!("{}: {why}", path.display()));
+        |why: Said| warnings.push(say!("{}: {why}", path.display()));
     if depth > DEEPEST {
-        return warn(&"library tables name each other in a circle");
+        return warn(say!("library tables name each other in a circle"));
     }
     let text = match std::fs::read_to_string(path) {
         Ok(text) => text,
-        Err(e) => return warn(&e),
+        Err(e) => return warn(Said::of(&e)),
     };
     let doc = match Doc::parse(text) {
         Ok(doc) => doc,
-        Err(e) => return warn(&e),
+        Err(e) => return warn(Said::of(&e)),
     };
     for row in doc.find_all(doc.root(), "lib") {
         let value = |name: &str| {
@@ -254,7 +255,7 @@ fn read(
         } else if !library.disabled {
             match &library.path {
                 Some(path) => read(places, path, scope, depth + 1, out, warnings),
-                None => warnings.push(format!("cannot find the library table {}", library.uri)),
+                None => warnings.push(say!("cannot find the library table {}", library.uri)),
             }
         }
     }

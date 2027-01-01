@@ -1,6 +1,7 @@
 // Made from KiCad's source and changed, 2026. Copyright The KiCad Developers, GPL-3.0-or-later; see NOTICES.txt.
 //! One schematic page: a `.sch` file.
 
+use ecad_say::say;
 use crate::Error;
 use crate::library::read_style;
 use crate::lines::{Line, Lines};
@@ -80,7 +81,7 @@ impl Page {
         let mut first = lines.need()?;
         let words = ["EESchema", "Schematic", "File", "Version"];
         if !words.iter().all(|w| first.takes(w)) {
-            return Err(first.error("this is no schematic of KiCad"));
+            return Err(first.error(say!("this is no schematic of KiCad")));
         }
         let version = first.number()?;
         while lines.need()?.rest() != "EELAYER END" {}
@@ -114,11 +115,11 @@ impl Page {
                 // A mark of the electrical checks until 2009.
                 "Kmarq" => {}
                 "$EndSCHEMATC" => return Ok(page),
-                _ => return Err(line.error("unknown item")),
+                _ => return Err(line.error(say!("unknown item"))),
             }
         }
         // The first version has no end.
-        if version > 1 { Err(lines.error("the file ends too early")) } else { Ok(page) }
+        if version > 1 { Err(lines.error(say!("the file ends too early"))) } else { Ok(page) }
     }
 }
 
@@ -159,10 +160,10 @@ fn read_wire(mut line: Line, lines: &mut Lines) -> Result<String, Error> {
         "Wire" => "wire",
         "Bus" => "bus",
         "Notes" => "polyline",
-        _ => return Err(line.error("unknown kind of line")),
+        _ => return Err(line.error(say!("unknown kind of line"))),
     };
     if !line.takes("Line") {
-        return Err(line.error("expected 'Line'"));
+        return Err(line.error(say!("expected 'Line'")));
     }
     let mut width = "0".to_owned();
     let mut style = if kind == "polyline" { "dash" } else { "default" };
@@ -217,7 +218,7 @@ fn read_entry(mut line: Line, lines: &mut Lines) -> Result<String, Error> {
             let ([x, y], [u, v]) = (start, [u, v].map(mm));
             format!("(bus (pts (xy {x} {y}) (xy {u} {v})) {stroke} @)")
         }
-        _ => return Err(line.error("unknown kind of bus entry")),
+        _ => return Err(line.error(say!("unknown kind of bus entry"))),
     })
 }
 
@@ -230,7 +231,7 @@ fn read_text(mut line: Line, lines: &mut Lines, version: i32) -> Result<String, 
         // The first version has no other global labels.
         "GLabel" if version == 1 => "hierarchical_label",
         "GLabel" => "global_label",
-        _ => return Err(line.error("unknown kind of text")),
+        _ => return Err(line.error(say!("unknown kind of text"))),
     };
     let at = line.point()?;
     let [x, y] = at.map(mm);
@@ -255,7 +256,7 @@ fn read_text(mut line: Line, lines: &mut Lines, version: i32) -> Result<String, 
             "BiDi" => " (shape bidirectional)",
             "3State" => " (shape tri_state)",
             "UnSpc" => " (shape passive)",
-            _ => return Err(line.error("unknown shape of a label")),
+            _ => return Err(line.error(say!("unknown shape of a label"))),
         },
         false => "",
     };
@@ -299,7 +300,7 @@ fn read_picture(lines: &mut Lines) -> Result<Option<String>, Error> {
                 }
                 while let Some(byte) = line.word().filter(|w| !w.starts_with('$')) {
                     let byte = u8::from_str_radix(byte, 16);
-                    file.push(byte.map_err(|_| line.error("broken picture"))?);
+                    file.push(byte.map_err(|_| line.error(say!("broken picture")))?);
                 }
             },
             "$EndBitmap" => break,
@@ -347,7 +348,7 @@ fn read_sheet(lines: &mut Lines) -> Result<Sheet, Error> {
                     'B' => "bidirectional",
                     'T' => "tri_state",
                     'U' => "passive",
-                    _ => return Err(line.error("unknown type of a sheet pin")),
+                    _ => return Err(line.error(say!("unknown type of a sheet pin"))),
                 };
                 let side = line.letter()?;
                 let mut at = line.point()?;
@@ -359,7 +360,7 @@ fn read_sheet(lines: &mut Lines) -> Result<Sheet, Error> {
                     'R' => (0, 'R'),
                     'T' => (90, 'R'),
                     'B' => (270, 'L'),
-                    _ => return Err(line.error("unknown side of a sheet")),
+                    _ => return Err(line.error(say!("unknown side of a sheet"))),
                 };
                 match side {
                     'L' => at[0] = x,
@@ -428,10 +429,10 @@ fn read_part(lines: &mut Lines, version: i32) -> Result<Part, Error> {
                     false => part.fields.push(f),
                 }
             }
-            _ => return Err(line.error("unknown part of a symbol")),
+            _ => return Err(line.error(say!("unknown part of a symbol"))),
         }
     }
-    part.turn = turn(matrix).ok_or_else(|| lines.error("the symbol is turned in no known way"))?;
+    part.turn = turn(matrix).ok_or_else(|| lines.error(say!("the symbol is turned in no known way")))?;
     let [x, y] = part.at;
     // Those that the file does not have are where the symbol is.
     for f in &mut part.fields {
@@ -456,7 +457,7 @@ fn read_place(line: &mut Line) -> Result<Option<Place>, Error> {
     let [path, reference, unit] = all;
     let mut path: Vec<String> = path.split('/').filter(|p| !p.is_empty()).map(long_id).collect();
     path.pop();
-    let unit = unit.trim().parse().map_err(|_| line.error("expected a number"))?;
+    let unit = unit.trim().parse().map_err(|_| line.error(say!("expected a number")))?;
     Ok(Some(Place { path, reference, unit }))
 }
 

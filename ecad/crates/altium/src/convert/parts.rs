@@ -1,3 +1,4 @@
+use ecad_say::word;
 use super::{Converter, PartLink, angle};
 use crate::names;
 use crate::props::Props;
@@ -131,7 +132,7 @@ impl Converter<'_> {
                         break name;
                     }
                 };
-                let text = "Parts without a designator got one";
+                let text = word!("Parts without a designator got one");
                 self.report.item(Level::Info, text, free.as_str());
                 f.fields[0].text.text = free;
             }

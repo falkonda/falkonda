@@ -1,3 +1,4 @@
+use ecad_say::word;
 use super::joined::Loose;
 use super::zones::KeepoutShape;
 use super::{Converter, Owner};
@@ -400,11 +401,11 @@ impl Converter<'_> {
             }
             (RegionKind::Cavity, _) => {
                 let text =
-                    "Cavities in the board for embedded parts, which KiCad boards can not have";
+                    word!("Cavities in the board for embedded parts, which KiCad boards can not have");
                 self.report.item(Level::Lost, text, self.part_name(owner));
             }
             (RegionKind::Unknown, _) => {
-                let text = "Shapes of an unknown kind";
+                let text = word!("Shapes of an unknown kind");
                 self.report.item(Level::Lost, text, r.props.text("KIND"));
             }
         }
@@ -421,7 +422,7 @@ impl Converter<'_> {
             let (Some(top), Some(bottom)) = (top, bottom) else {
                 self.report.item(
                     Level::Lost,
-                    "Vias between layers the board does not have",
+                    word!("Vias between layers the board does not have"),
                     self.layers.name(v.start_layer),
                 );
                 continue;
@@ -484,7 +485,7 @@ impl Converter<'_> {
             let through = top == Layer::F_CU && bottom == Layer::B_CU;
             let owner = self.owner(v.head.component);
             if doc.library && !through {
-                let text = "Vias in footprints that did not go through the whole board do so now";
+                let text = word!("Vias in footprints that did not go through the whole board do so now");
                 self.report.item(Level::Changed, text, self.part_name(owner));
             }
             match owner {

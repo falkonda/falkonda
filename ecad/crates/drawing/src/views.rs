@@ -1,5 +1,6 @@
 //! What a view can show: the bare board, the parts of a side, the board from its edge, or one layer.
 
+use ecad_say::word;
 use crate::facts::{mm, of};
 use crate::parts::Side;
 use crate::plate::{self, Facts, View};
@@ -34,11 +35,11 @@ impl Shows {
 
     pub fn title(self, board: &Board) -> String {
         match self {
-            Shows::Board => "Board, seen from the front".to_owned(),
-            Shows::Parts(Layer::B_CU) => "Parts on the back, seen from the back".to_owned(),
-            Shows::Parts(_) => "Parts on the front".to_owned(),
-            Shows::Edge { is_right: false } => "Seen from its lower edge".to_owned(),
-            Shows::Edge { is_right: true } => "Seen from its right edge".to_owned(),
+            Shows::Board => word!("Board, seen from the front").to_owned(),
+            Shows::Parts(Layer::B_CU) => word!("Parts on the back, seen from the back").to_owned(),
+            Shows::Parts(_) => word!("Parts on the front").to_owned(),
+            Shows::Edge { is_right: false } => word!("Seen from its lower edge").to_owned(),
+            Shows::Edge { is_right: true } => word!("Seen from its right edge").to_owned(),
             Shows::Layer(l) => {
                 let def = board.layers.iter().find(|d| d.layer == l);
                 let name = def.and_then(|d| d.user_name.clone()).unwrap_or_else(|| l.name());

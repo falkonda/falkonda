@@ -1,5 +1,6 @@
 //! Lines and areas without a net of their own.
 
+use ecad_say::word;
 use super::Converter;
 use super::layers::number;
 use crate::path::{Path, area};
@@ -66,7 +67,7 @@ impl<'a> Converter<'a> {
         let count = all.len();
         all.retain(|d| is_near(&d.geometry));
         if all.len() < count {
-            let text = "Lines that lie more than a metre away from the board";
+            let text = word!("Lines that lie more than a metre away from the board");
             self.report.item(Level::Lost, text, r.kind());
         }
         all
@@ -127,7 +128,7 @@ impl<'a> Converter<'a> {
                     let all = Path::read(r.text(2)).lines(self.origin);
                     out.extend(all.into_iter().map(|g| Drawing::line(g, width, l)));
                 }
-                let text = "Dimensions became lines, which do not follow what they measure";
+                let text = word!("Dimensions became lines, which do not follow what they measure");
                 self.report.add(Level::Changed, text);
                 out
             }
@@ -157,7 +158,7 @@ impl<'a> Converter<'a> {
             if matches!(layer, number::BODY | number::LEADS | number::MARKS) || l == Layer::EDGE {
                 out.extend(rims(&area, l));
             } else if kind == "cutout" {
-                let text = "Areas that are cut out of drawings";
+                let text = word!("Areas that are cut out of drawings");
                 self.report.item(Level::Lost, text, l.name());
             } else {
                 out.extend(solid(&area, l).map(|d| Drawing { net, ..d }));

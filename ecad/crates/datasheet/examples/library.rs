@@ -226,7 +226,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     for f in &all {
         let p = &f.part;
         // One of two pin orders: that goes into the description.
-        let note = p.open.iter().find_map(|o| o.strip_prefix(ORDERS));
+        let note = p.open.iter().find_map(|o| o.english().strip_prefix(ORDERS));
         let note = note.map_or(String::new(), |n| format!(". One of the pin orders:{n}"));
         let is_good = if p.open.iter().all(|o| o.starts_with(ORDERS)) {
             twice += 1;
@@ -242,7 +242,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         };
         let Some(footprint) = p.footprint.as_ref().filter(|_| is_good) else {
             left +=
-                &format!("{}\t{}\t{}\t{}\n", f.sheet, p.symbol.name, p.package, p.open.join("; "));
+                &format!("{}\t{}\t{}\t{}\n", f.sheet, p.symbol.name, p.package, p.open.iter().map(|o| o.english()).collect::<Vec<_>>().join("; "));
             continue;
         };
         let first = f.group.split(" /").next().unwrap_or_default();

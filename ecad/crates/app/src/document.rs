@@ -1,6 +1,6 @@
 //! An open board or schematic with everything the window needs to show it and find things on it.
 
-use ecad_say::{Said, code, say};
+use ecad_say::{code, Said, say};
 use crate::change::{Stamp, Versions, nearest};
 use crate::filling::Filling;
 use crate::index::{Hit, Index};
@@ -282,7 +282,7 @@ impl Drawn {
 
 impl Document {
     /// Says in words what is wrong if it cannot.
-    pub fn open(path: &Path) -> Result<Document, String> {
+    pub fn open(path: &Path) -> Result<Document, Said> {
         let is_old = ecad_schematic::is_old(path);
         if is_old || path.extension().is_some_and(|e| e == "kicad_sch") {
             let design = Design::load(path).map_err(|e| unread::schematic(&e, path))?;

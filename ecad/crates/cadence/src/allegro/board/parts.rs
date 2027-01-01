@@ -1,5 +1,6 @@
 //! Footprints on the board.
 
+use ecad_say::word;
 use super::dims;
 use super::draw::{self, angle};
 use super::layers::{self, TextPlace, class};
@@ -148,7 +149,7 @@ impl<'a> Converter<'a> {
             let Block::PlacedPad(placed) = b else { continue };
             let Some(Block::Pad(pad)) = file.get(placed.pad) else { continue };
             let Some(Block::Stack(s)) = file.get(pad.stack) else {
-                let text = "Pads whose padstack is missing in the file";
+                let text = word!("Pads whose padstack is missing in the file");
                 self.report.item(Level::Lost, text, c.reference.as_str());
                 continue;
             };
@@ -328,7 +329,7 @@ impl<'a> Converter<'a> {
         let Some(layer) = common else { return };
         if ecad_import::touch(&a.area_on(layer), &b.area_on(layer)) && f.net_ties.is_empty() {
             f.net_ties.push(format!("{}, {}", a.number, b.number));
-            let text = "Parts that join two nets on purpose are net ties now";
+            let text = word!("Parts that join two nets on purpose are net ties now");
             self.report.item(Level::Info, text, f.reference());
         }
     }

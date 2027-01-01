@@ -56,7 +56,7 @@ impl Given {
 
 /// Ends when it is let go.
 struct Running {
-    answer: Receiver<Result<Trials, String>>,
+    answer: Receiver<Result<Trials, Said>>,
     /// How many faults are done, and of how many.
     done: Arc<[AtomicUsize; 2]>,
     stop: Arc<AtomicBool>,
@@ -115,7 +115,7 @@ impl Broken {
         self.picked.as_ref().is_some_and(|(part, what)| trials.parts[t.part as usize] == *part && t.what == *what)
     }
 
-    fn take(&mut self, answer: Result<Trials, String>) {
+    fn take(&mut self, answer: Result<Trials, Said>) {
         match answer {
             Ok(trials) => {
                 (self.trials, self.trouble) = (Some(trials), None);
@@ -191,7 +191,7 @@ impl App {
             Some(Err(TryRecvError::Empty)) | None => {}
             Some(answer) => {
                 of.running = None;
-                let fault = |_| Err(String::from(say!("the simulation stopped because of a fault in this program")));
+                let fault = |_| Err(say!("the simulation stopped because of a fault in this program"));
                 of.take(answer.unwrap_or_else(fault));
             }
         }
@@ -225,7 +225,7 @@ impl App {
                 }
                 !stop.load(Ordering::Relaxed)
             };
-            if send.send(Trials::of(own, design.as_ref(), &settings, &ask, &goes_on).map_err(String::from)).is_ok() {
+            if send.send(Trials::of(own, design.as_ref(), &settings, &ask, &goes_on)).is_ok() {
                 wake();
             }
         });

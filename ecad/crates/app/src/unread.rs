@@ -24,7 +24,9 @@ fn in_text(e: &ecad_sexpr::Error) -> Said {
         ErrorKind::UnclosedList | ErrorKind::UnterminatedString => {
             say!("its end is missing, as if it was not copied or saved completely")
         }
-        ErrorKind::TooLarge | ErrorKind::TooDeep | ErrorKind::TrailingText => e.to_string().into(),
+        ErrorKind::TooLarge => say!("the file is larger than 4 GiB"),
+        ErrorKind::TooDeep => say!("line {}: there are more brackets inside of brackets here than any real file has", e.line),
+        ErrorKind::TrailingText => say!("line {}: there is text after the end of the file's list", e.line),
     }
 }
 
@@ -33,7 +35,7 @@ pub(crate) fn board(e: &NoBoard) -> Said {
         NoBoard::File(e) => Said::from(on_disk(e)),
         NoBoard::Syntax(e) => in_text(e),
         NoBoard::NotABoard(_) => say!("there is no board in it"),
-        NoBoard::TooOld(_) => e.to_string().into(),
+        NoBoard::TooOld(v) => say!("board format {} is too old to read", v.to_string()),
     }
 }
 
@@ -45,7 +47,7 @@ pub(crate) fn schematic(e: &LoadError, opened: &Path) -> Said {
         LoadError::Read(path, NoPage::NotASchematic(_)) => {
             (path, say!("there is no schematic in it"))
         }
-        LoadError::Old(e) => return e.to_string().into(),
+        LoadError::Old(e) => return e.said(),
     };
     match path.file_name() == opened.file_name() {
         true => why,

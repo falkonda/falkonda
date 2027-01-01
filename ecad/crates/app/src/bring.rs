@@ -1,7 +1,7 @@
 //! A folder with work from another program, or a zip of one, is dropped on the window or chosen.
 //! A page says what is in it, and one button brings all designs and libraries over.
 
-use ecad_say::{Said, Say, say};
+use ecad_say::{say, Said, Say};
 use crate::parts::FAULT;
 use crate::app::{App, Request};
 use crate::input::Key;
@@ -29,9 +29,9 @@ pub(crate) struct Bringing {
 }
 
 enum State {
-    Looking(Arc<AtomicUsize>, Receiver<Result<Plan, String>>),
+    Looking(Arc<AtomicUsize>, Receiver<Result<Plan, Said>>),
     Found(Box<Plan>),
-    Working(Arc<Mutex<Progress>>, Receiver<Result<Done, String>>),
+    Working(Arc<Mutex<Progress>>, Receiver<Result<Done, Said>>),
     Done(Box<Done>),
 }
 
@@ -77,7 +77,7 @@ impl App {
                 }
                 !stopped.load(Ordering::Relaxed)
             };
-            let plan = Plan::look(&path, &go_on).map_err(|e| e.to_string());
+            let plan = Plan::look(&path, &go_on).map_err(|e| Said::of(&e));
             if send.send(plan).is_ok() {
                 wake();
             }
@@ -117,7 +117,7 @@ impl App {
                 !stop.load(Ordering::Relaxed)
             };
             let folder = place_for(&source, home.as_deref());
-            let done = plan.run(&folder, store.as_ref(), &go_on).map_err(|e| e.to_string());
+            let done = plan.run(&folder, store.as_ref(), &go_on).map_err(|e| Said::of(&e));
             if send.send(done).is_ok() {
                 wake();
             }
@@ -152,7 +152,7 @@ impl App {
                 Err(TryRecvError::Empty) => {}
                 Err(TryRecvError::Disconnected) => {
                     self.bringing = None;
-                    self.tell(say!("{name} could not be read: {FAULT}"), true);
+                    self.tell(say!("{name} could not be read: {FAULT}", FAULT = Said::known(FAULT)), true);
                 }
             },
             State::Working(_, coming) => match coming.try_recv() {
@@ -178,7 +178,7 @@ impl App {
                 Err(TryRecvError::Empty) => {}
                 Err(TryRecvError::Disconnected) => {
                     self.bringing = None;
-                    self.tell(say!("{name} could not be brought over: {FAULT}"), true);
+                    self.tell(say!("{name} could not be brought over: {FAULT}", FAULT = Said::known(FAULT)), true);
                 }
             },
             State::Found(_) | State::Done(_) => {}
@@ -487,8 +487,8 @@ fn came(report: &Report) -> Said {
     match (missing.next(), missing.count(), report.notes.len()) {
         (None, _, 0) => say!("Everything came over"),
         (None, _, n) => say!("Nothing is missing. {n} note in its folder|Nothing is missing. {n} notes in its folder"),
-        (Some(first), 0, _) => say!("Missing: {}", first.line()),
-        (Some(first), n, _) => say!("Missing, with {n} more in its notes: {}", first.line()),
+        (Some(first), 0, _) => say!("Missing: {}", first.said()),
+        (Some(first), n, _) => say!("Missing, with {n} more in its notes: {}", first.said()),
     }
 }
 

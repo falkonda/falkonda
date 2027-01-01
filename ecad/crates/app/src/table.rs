@@ -343,7 +343,7 @@ impl App {
             return false;
         }
         let name = file.file_name().unwrap_or_default().to_string_lossy().into_owned();
-        let words = std::fs::read(file).map_err(|e| e.to_string());
+        let words = std::fs::read(file).map_err(|e| Said::of(&e));
         match words.and_then(|b| read_csv(&String::from_utf8_lossy(&b))) {
             Ok(changes) => self.change_in_table(&changes, &name),
             Err(why) => {

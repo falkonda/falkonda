@@ -1,5 +1,6 @@
 //! Reads a Gerber file, also of the kinds before today's: RS-274X with and without attributes.
 
+use ecad_say::{Said, say};
 use crate::macros::{LARGEST, Macro, holed, regular};
 use crate::model::{Motion, Object, Part, Path, Plot, Shape, Stamp, Step, Tag, What};
 use ecad_geom::{Nm, Pt, Vec2, pt, round};
@@ -97,9 +98,9 @@ struct Reader {
 }
 
 /// Reads a file. An error is a sentence for its owner.
-pub fn read(data: &[u8]) -> Result<Plot, String> {
+pub fn read(data: &[u8]) -> Result<Plot, Said> {
     if data.starts_with(b"PK") || data.contains(&0) {
-        return Err("it is no text, so it is no Gerber file or it is damaged".to_owned());
+        return Err(say!("it is no text, so it is no Gerber file or it is damaged"));
     }
     let text = String::from_utf8_lossy(data);
     let mut r = Reader::new();
@@ -110,7 +111,7 @@ pub fn read(data: &[u8]) -> Result<Plot, String> {
         }
         if c == '%' {
             let Some(end) = rest[1..].find('%') else {
-                r.fault("the file ends in the middle of a command");
+                r.fault(say!("the file ends in the middle of a command"));
                 break;
             };
             r.extended(&rest[1..1 + end])?;
@@ -124,13 +125,13 @@ pub fn read(data: &[u8]) -> Result<Plot, String> {
             let end = end.unwrap_or(rest.len());
             r.word(&rest[..end])?;
             if end == rest.len() && !rest.trim().starts_with('M') {
-                r.fault("the file ends in the middle of a command");
+                r.fault(say!("the file ends in the middle of a command"));
             }
             rest = &rest[end..];
         }
     }
     if !r.has_stopped {
-        r.fault("the end of the file is missing, so there may be more to it");
+        r.fault(say!("the end of the file is missing, so there may be more to it"));
     }
     let mut plot = r.finish()?;
     plot.keep_near();
@@ -209,7 +210,7 @@ impl Reader {
         }
     }
 
-    fn fault(&mut self, text: impl Into<String>) {
+    fn fault(&mut self, text: impl Into<Said>) {
         let text = text.into();
         if self.plot.faults.len() < MOST_FAULTS && !self.plot.faults.contains(&text) {
             self.plot.faults.push(text);
@@ -225,11 +226,11 @@ impl Reader {
         new
     }
 
-    fn finish(mut self) -> Result<Plot, String> {
+    fn finish(mut self) -> Result<Plot, Said> {
         self.end_path();
         self.end_repeat()?;
         while let Some((_, objects, ..)) = self.blocks.pop() {
-            self.fault("a block of shapes has no end");
+            self.fault(say!("a block of shapes has no end"));
             self.plot.objects = objects;
         }
         if self.offset != Pt::default() || !self.whole.is_none() {
@@ -243,7 +244,7 @@ impl Reader {
 
     // ---- Commands between percent signs
 
-    fn extended(&mut self, text: &str) -> Result<(), String> {
+    fn extended(&mut self, text: &str) -> Result<(), Said> {
         let text = joined(text);
         let text = text.trim();
         if let Some(rest) = text.strip_prefix("AM") {
@@ -260,9 +261,9 @@ impl Reader {
         Ok(())
     }
 
-    fn command(&mut self, c: &str) -> Result<(), String> {
+    fn command(&mut self, c: &str) -> Result<(), Said> {
         let (Some(name), Some(rest)) = (c.get(..2), c.get(2..)) else {
-            self.fault(format!("“{c}” is no command"));
+            self.fault(say!("“{c}” is no command"));
             return Ok(());
         };
         let on = |t: &str| t.trim() == "1" || t.trim().eq_ignore_ascii_case("X") || t.trim().eq_ignore_ascii_case("Y");
@@ -273,7 +274,7 @@ impl Reader {
                 match rest.trim() {
                     "MM" => self.unit = 1e6,
                     "IN" => self.unit = 25.4e6,
-                    other => self.fault(format!("“{other}” is no unit")),
+                    other => self.fault(say!("“{other}” is no unit")),
                 }
                 self.has_unit = true;
             }
@@ -285,11 +286,11 @@ impl Reader {
             "LM" => (self.motion.mirror_x, self.motion.mirror_y) = (rest.contains('X'), rest.contains('Y')),
             "LR" => match number(rest) {
                 Some(turn) => self.motion.turn = turn,
-                None => self.fault("a turn without its angle"),
+                None => self.fault(say!("a turn without its angle")),
             },
             "LS" => match number(rest).filter(|s| *s > 0.0) {
                 Some(scale) => self.motion.scale = scale,
-                None => self.fault("a scale without its number"),
+                None => self.fault(say!("a scale without its number")),
             },
             "SR" => self.step_and_repeat(rest)?,
             "AB" => self.block(rest)?,
@@ -318,11 +319,11 @@ impl Reader {
                 if a > 0.0 && a == b {
                     self.whole.scale = a;
                 } else {
-                    self.fault("a picture that is stretched in one direction only is shown as it was before");
+                    self.fault(say!("a picture that is stretched in one direction only is shown as it was before"));
                 }
             }
             "AS" => self.swaps_axes = rest.trim().starts_with("AY"),
-            "IF" => self.fault(format!("a part of the picture is in another file, “{}”", rest.trim())),
+            "IF" => self.fault(say!("a part of the picture is in another file, “{}”", rest.trim())),
             "IN" | "LN" => {
                 if self.plot.remarks.len() < MOST_REMARKS {
                     self.plot.remarks.push(rest.to_owned());
@@ -331,7 +332,7 @@ impl Reader {
             "IJ" | "IO" | "KO" | "PF" | "RO" | "IC" | "ID" => {}
             // Some programs put ordinary words between percent signs.
             _ if name.starts_with(['G', 'X', 'Y', 'D', 'M']) => self.word(c)?,
-            _ => self.fault(format!("the command “{name}” is not known")),
+            _ => self.fault(say!("the command “{name}” is not known")),
         }
         Ok(())
     }
@@ -346,7 +347,7 @@ impl Reader {
         let (x, y) = (read(b'X'), read(b'Y'));
         match (x.or(y), y.or(x)) {
             (Some(x), Some(y)) => self.digits = Some((x, y)),
-            _ => self.fault("the number of digits is missing in the head"),
+            _ => self.fault(say!("the number of digits is missing in the head")),
         }
         let head = text.split('X').next().unwrap_or("");
         self.trailing = head.contains('T');
@@ -357,7 +358,7 @@ impl Reader {
         let text = text.trim();
         let digits = text.strip_prefix('D').map_or(0, |t| t.bytes().take_while(u8::is_ascii_digit).count());
         let Some(n) = text.get(1..1 + digits).and_then(|n| n.parse::<i64>().ok()) else {
-            return self.fault(format!("an aperture without a number, “{text}”"));
+            return self.fault(say!("an aperture without a number, “{text}”"));
         };
         let rest = &text[1 + digits..];
         let (kind, values) = rest.split_once(',').unwrap_or((rest, ""));
@@ -376,7 +377,7 @@ impl Reader {
             name => match self.macros.get(name).map(|m| m.shape(&values, self.unit)) {
                 Some(Ok(shape)) => shape,
                 Some(Err(e)) => return self.fault(e),
-                None => return self.fault(format!("the shape “{name}” is not described")),
+                None => return self.fault(say!("the shape “{name}” is not described")),
             },
         };
         self.tools.insert(n, (Tool::Stamp(Stamp::new(shape)), self.function.clone()));
@@ -450,7 +451,7 @@ impl Reader {
         }
     }
 
-    fn step_and_repeat(&mut self, text: &str) -> Result<(), String> {
+    fn step_and_repeat(&mut self, text: &str) -> Result<(), Said> {
         self.end_path();
         self.end_repeat()?;
         let of = |c| value_after(text, c).and_then(number);
@@ -463,7 +464,7 @@ impl Reader {
         Ok(())
     }
 
-    fn end_repeat(&mut self) -> Result<(), String> {
+    fn end_repeat(&mut self) -> Result<(), Said> {
         let Some(r) = self.repeat.take() else { return Ok(()) };
         let own = self.plot.objects[r.from.min(self.plot.objects.len())..].to_vec();
         self.expect(own.len().saturating_mul((r.count.0 * r.count.1).saturating_sub(1)))?;
@@ -480,19 +481,19 @@ impl Reader {
     }
 
     /// Counts what will be drawn, and ends it if a file asks for far too much.
-    fn expect(&mut self, more: usize) -> Result<(), String> {
+    fn expect(&mut self, more: usize) -> Result<(), Said> {
         self.count = self.count.saturating_add(more);
         if self.count > MOST_OBJECTS {
-            return Err("it asks for more shapes than any board has, so it is damaged".to_owned());
+            return Err(say!("it asks for more shapes than any board has, so it is damaged"));
         }
         Ok(())
     }
 
-    fn block(&mut self, text: &str) -> Result<(), String> {
+    fn block(&mut self, text: &str) -> Result<(), Said> {
         self.end_path();
         if let Some(n) = text.trim().strip_prefix('D').and_then(|n| n.parse().ok()) {
             if self.blocks.len() >= DEEPEST {
-                return Err("it has blocks inside blocks without an end, so it is damaged".to_owned());
+                return Err(say!("it has blocks inside blocks without an end, so it is damaged"));
             }
             let outer = std::mem::take(&mut self.plot.objects);
             self.blocks.push((n, outer, self.motion, self.dark));
@@ -502,14 +503,14 @@ impl Reader {
             self.tools.insert(n, (Tool::Block(Arc::new(own)), None));
             (self.motion, self.dark) = (motion, dark);
         } else {
-            self.fault("a block of shapes ends that never began");
+            self.fault(say!("a block of shapes ends that never began"));
         }
         Ok(())
     }
 
     // ---- Words that draw
 
-    fn word(&mut self, text: &str) -> Result<(), String> {
+    fn word(&mut self, text: &str) -> Result<(), Said> {
         let trimmed = text.trim_start();
         for sign in ["G04", "G4 ", "G4,"] {
             if let Some(remark) = trimmed.strip_prefix(sign) {
@@ -518,7 +519,7 @@ impl Reader {
         }
         let text = joined(trimmed);
         if !text.is_ascii() {
-            self.fault("some characters are damaged");
+            self.fault(say!("some characters are damaged"));
             return Ok(());
         }
         let bytes = text.as_bytes();
@@ -546,7 +547,7 @@ impl Reader {
                         self.end_path();
                         self.tool = Some(n);
                     }
-                    _ => self.fault(format!("“D{value}” is no command")),
+                    _ => self.fault(say!("“D{value}” is no command")),
                 },
                 b'M' => {
                     if matches!(value.parse::<i64>(), Ok(0 | 2 | 30)) {
@@ -561,7 +562,7 @@ impl Reader {
                 _ => {
                     // Text, or a file that is something else.
                     let start: String = text.chars().take(24).collect();
-                    self.fault(format!("“{start}” is not understood"));
+                    self.fault(say!("“{start}” is not understood"));
                     return Ok(());
                 }
             }
@@ -624,7 +625,7 @@ impl Reader {
             75 => self.quarter = Some(false),
             90 => self.incremental = false,
             91 => self.incremental = true,
-            _ => self.fault(format!("the command “G{n:02}” is not known")),
+            _ => self.fault(say!("the command “G{n:02}” is not known")),
         }
     }
 
@@ -639,14 +640,14 @@ impl Reader {
             _ => (1.0, text),
         };
         let Some((of_x, of_y)) = self.digits else {
-            self.fault("nothing says how many digits the numbers have, so 2 before and 4 after the point were taken");
+            self.fault(say!("nothing says how many digits the numbers have, so 2 before and 4 after the point were taken"));
             self.digits = Some((Digits { whole: 2, after: 4 }, Digits { whole: 2, after: 4 }));
             return self.coordinate(text, is_y);
         };
         let form = if is_y { of_y } else { of_x };
         let Ok(value) = digits.parse::<u64>() else {
             if !digits.is_empty() {
-                self.fault("some numbers are too long or damaged");
+                self.fault(say!("some numbers are too long or damaged"));
             }
             return 0.0;
         };
@@ -670,7 +671,7 @@ impl Reader {
         pt(on(x, self.at.x, 1.0), on(y, self.at.y, -1.0))
     }
 
-    fn act(&mut self, action: Action, to: Pt, middle: Vec2) -> Result<(), String> {
+    fn act(&mut self, action: Action, to: Pt, middle: Vec2) -> Result<(), Said> {
         let from = std::mem::replace(&mut self.at, to);
         match action {
             Action::Move => self.end_path(),
@@ -703,7 +704,7 @@ impl Reader {
                 return None;
             }
             if from != to && !is_right(full) {
-                self.fault("some arcs do not end on their circle");
+                self.fault(say!("some arcs do not end on their circle"));
             }
             return Some((full, clockwise));
         }
@@ -722,7 +723,7 @@ impl Reader {
         let fits = all.into_iter().filter(|c| (-1e-4..=std::f64::consts::FRAC_PI_2 + 0.02).contains(&sweep(*c)));
         let best = fits.min_by(|a, b| miss(*a).total_cmp(&miss(*b)));
         if best.is_none() {
-            self.fault("some arcs do not end on their circle");
+            self.fault(say!("some arcs do not end on their circle"));
         }
         best.map(|c| (c, clockwise))
     }
@@ -739,11 +740,11 @@ impl Reader {
             return self.plot.objects.push(Object { what, dark: self.dark, tag });
         }
         let Some((tool, function)) = self.tool.and_then(|t| self.tools.get(&t)).cloned() else {
-            let what = self.tool.map_or("a line comes before any aperture".to_owned(), |t| format!("the aperture D{t} is not described"));
+            let what = self.tool.map_or_else(|| say!("a line comes before any aperture"), |t| say!("the aperture D{t} is not described"));
             return self.fault(what);
         };
         let Tool::Stamp(stamp) = tool else {
-            return self.fault("a line cannot be drawn with a block of shapes");
+            return self.fault(say!("a line cannot be drawn with a block of shapes"));
         };
         let stamp = self.turned_stamp(&stamp);
         let tag = self.tag_now(function);
@@ -766,9 +767,9 @@ impl Reader {
         self.turned.entry(key).or_insert_with(|| Stamp::new(stamp.shape.moved(&m))).clone()
     }
 
-    fn flash(&mut self, at: Pt) -> Result<(), String> {
+    fn flash(&mut self, at: Pt) -> Result<(), Said> {
         let Some((tool, function)) = self.tool.and_then(|t| self.tools.get(&t)).cloned() else {
-            let what = self.tool.map_or("a shape comes before any aperture".to_owned(), |t| format!("the aperture D{t} is not described"));
+            let what = self.tool.map_or_else(|| say!("a shape comes before any aperture"), |t| say!("the aperture D{t} is not described"));
             self.fault(what);
             return Ok(());
         };

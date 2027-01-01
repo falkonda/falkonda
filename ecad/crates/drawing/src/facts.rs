@@ -1,5 +1,6 @@
 //! What the drawings say in words.
 
+use ecad_say::word;
 use crate::table::{Table, words};
 use ecad_board::{Board, Layer};
 use ecad_shape::Stack;
@@ -59,7 +60,7 @@ pub fn of(v: i32) -> f64 {
 /// What the board is made of, from the front to the back, and whether somebody chose it.
 pub fn layers(board: &Board) -> (Table, bool) {
     let doc = &board.doc;
-    let title = "Layers, from the front".to_owned();
+    let title = word!("Layers, from the front").to_owned();
     let name = |l: Layer| {
         let def = board.layers.iter().find(|d| d.layer == l);
         def.and_then(|d| d.user_name.clone()).unwrap_or_else(|| l.name())

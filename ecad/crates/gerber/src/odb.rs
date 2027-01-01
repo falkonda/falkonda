@@ -4,6 +4,7 @@
 //! All of it becomes the same [`Set`] that Gerber files become, only that nothing has to be
 //! guessed: the matrix names the layers, and the list of nets names the owner of each feature.
 
+use ecad_say::say;
 use crate::drill::{Drills, Form, Hole, Zeros};
 use crate::job::Job;
 use crate::model::{ERROR, Motion, Object, Part, Path, Plot, Shape, Stamp, Step, Tag, What};
@@ -256,7 +257,7 @@ impl<'a> Reader<'a> {
             out.of_record.push(from..out.plot.objects.len());
         }
         if bad > 0 {
-            out.plot.faults.push(format!("{bad} features could not be read"));
+            out.plot.faults.push(say!("{bad} features could not be read"));
         }
         out
     }
@@ -727,7 +728,7 @@ impl<'a> Odb<'a> {
         for (r, made) in rows.iter().zip(made) {
             let Some((role, mut f)) = made else { continue };
             let file = label(r);
-            set.remarks.extend(f.plot.faults.iter().map(|x| (Remark::Odd, format!("{file}: {x}"))));
+            set.remarks.extend(f.plot.faults.iter().map(|x| (Remark::Odd, say!("{file}: {x}"))));
             let is_drill = matches!(kind(r).as_str(), "DRILL" | "ROUT") && is_board(r);
             if !is_drill {
                 if role == Role::Copper(Level::Front) {
@@ -777,7 +778,7 @@ impl<'a> Odb<'a> {
         }
         set.bores.retain(|b| !b.drills.holes.is_empty());
         let unknown = unknown.into_inner().expect("no reader panics");
-        set.remarks.extend(unknown.into_iter().map(|n| (Remark::Odd, format!("nobody described the shape {n}, so it is missing"))));
+        set.remarks.extend(unknown.into_iter().map(|n| (Remark::Odd, say!("nobody described the shape {n}, so it is missing"))));
         set.job = self.job(&base);
         set
     }

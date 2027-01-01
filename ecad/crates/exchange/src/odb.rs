@@ -3,6 +3,7 @@
 //!
 //! Lengths are millimetres, sizes of symbols micrometres, and turns go clockwise.
 
+use ecad_say::word;
 use crate::design::{
     Design, P2, Part, Run, degrees, dielectrics, facts, flat, is_fitted, length, lines, middle, mm, number,
 };
@@ -584,7 +585,7 @@ fn components(d: &Design, side: &[usize], pins: &Pins, nets: &Nets, order: &[Str
             found.map_or(String::new(), |(_, v)| quoted(v))
         };
         let maker = fact(&["Manufacturer", "MFR", "Vendor"]);
-        let mpn = fact(&["MPN", "Manufacturer Part Number", "Manufacturer_Part_Number", "Part Number"]);
+        let mpn = fact(&["MPN", word!("Manufacturer Part Number"), "Manufacturer_Part_Number", "Part Number"]);
         if !mpn.is_empty() {
             let (package, value) = (word(&d.packages[part.package].name), fact(&["Value"]));
             let _ = writeln!(out, "CPN {number_}\nPKG {package}\nIPN\nDSC {value}\nVPL_VND\nVPL_MPN");

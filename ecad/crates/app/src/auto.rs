@@ -1,6 +1,6 @@
 //! Lays all the tracks that a board still needs, in the background.
 
-use ecad_say::{Said, say, word};
+use ecad_say::{say, word, Said};
 use crate::app::{App, Command};
 use crate::theme::{self, Color};
 use crate::ui::{Area, Side, id, text};
@@ -435,7 +435,7 @@ impl App {
         let found = match running.result.try_recv() {
             Err(TryRecvError::Empty) => return,
             Err(TryRecvError::Disconnected) => Err(say!("this program has a fault there")),
-            Ok(found) => found.map_err(|e| e.to_string()).map_err(Said::from),
+            Ok(found) => found.map_err(|e| Said::of(&e)),
         };
         let Some(running) = self.auto.running.take() else { return };
         let found = match found {

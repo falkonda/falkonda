@@ -1,5 +1,6 @@
 //! All sheets of a design together.
 
+use ecad_say::word;
 use super::file::{SheetFile, kind};
 use super::harness::Harnesses;
 use super::page::{Job, Scope, frame_look, make, parameters, port_name, stem};
@@ -144,7 +145,7 @@ pub fn draw(
 
     out.variables = common;
     for name in unknown.into_inner() {
-        let text = "Texts name values the design does not have. They stay empty until they are set in the project's text variables";
+        let text = word!("Texts name values the design does not have. They stay empty until they are set in the project's text variables");
         report.item(Level::Changed, text, name.as_str());
         out.variables.insert(name.to_uppercase(), String::new());
     }
@@ -178,13 +179,13 @@ impl Links {
                     continue;
                 };
                 if files.next().is_some() {
-                    let text = "Boxes that stand for several sheets: only the first is below its box, the others stand alone";
+                    let text = word!("Boxes that stand for several sheets: only the first is below its box, the others stand alone");
                     report.item(Level::Lost, text, format!("{first} on {}", s.name));
                 }
                 let name = stem(names::file_of(first)).to_owned();
                 let next = sheets.len() + missing.len();
                 let page = *by_name.entry(name.to_lowercase()).or_insert_with(|| {
-                    let text = "Sheets that are not there. Their boxes lead to empty pages";
+                    let text = word!("Sheets that are not there. Their boxes lead to empty pages");
                     report.item(Level::Lost, text, first.as_str());
                     missing.push(name);
                     next
@@ -214,7 +215,7 @@ impl Links {
             let mut above = Vec::new();
             unwind(*t, &mut boxes, &mut above, &mut |from, to| {
                 let name = |i: usize| sheets.get(i).map_or("?", |s| s.name.as_str());
-                let text = "Boxes that lead back to a sheet above them are left out";
+                let text = word!("Boxes that lead back to a sheet above them are left out");
                 report.item(Level::Changed, text, format!("{} on {}", name(to), name(from)));
             });
         }

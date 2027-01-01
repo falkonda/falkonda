@@ -10,6 +10,7 @@ pub mod text;
 mod tests;
 mod tree;
 
+use ecad_say::Said;
 use ecad_import::pair::{self, Names};
 use ecad_import::{Import, Level, Severity};
 
@@ -22,7 +23,7 @@ pub fn is_one(head: &[u8]) -> bool {
 
 /// Why a file of PADS can't be read, in words for its owner. `None` if it can, or if it is not
 /// one of PADS.
-pub fn trouble(data: &[u8]) -> Option<String> {
+pub fn trouble(data: &[u8]) -> Option<Said> {
     if binary::is_board(data) {
         return binary::trouble(data);
     }

@@ -1,6 +1,7 @@
 //! Patterns as footprints. Everything in here is as if the part stood at the origin and was not
 //! turned.
 
+use ecad_say::word;
 use crate::design::{Bore, Kind, Lettering, Pad, PadForm, Pattern, Place, Shape};
 use ecad_geom::{Angle, Arc, Chain, Fill, Geometry, HAlign, Nm, Pt, VAlign, pt};
 use ecad_import::board::{self, *};
@@ -396,7 +397,7 @@ pub fn footprint(p: &Pattern, back: bool, inner: LayerSet, pens: Pens, report: &
             Place::TraceKeepout | Place::PartKeepout => match s.area() {
                 Some(area) => f.zones.push(keepout(place, area, copper)),
                 None => {
-                    let text = "Lines around nothing that say where no track may be";
+                    let text = word!("Lines around nothing that say where no track may be");
                     report.item(Level::Lost, text, p.name.as_str());
                 }
             },
@@ -411,11 +412,11 @@ pub fn footprint(p: &Pattern, back: bool, inner: LayerSet, pens: Pens, report: &
         }
     }
     if p.dimensions > 0 {
-        let text = "Dimensions inside of patterns";
+        let text = word!("Dimensions inside of patterns");
         report.item(Level::Lost, text, format!("{} ({})", p.name, p.dimensions));
     }
     if let Some(m) = p.model.as_ref().filter(|m| !m.file.trim().is_empty()) {
-        let text = "3D models, which DipTrace keeps in folders of its own";
+        let text = word!("3D models, which DipTrace keeps in folders of its own");
         report.item(Level::Lost, text, m.file.as_str());
     }
     f.join_copper();
@@ -435,7 +436,7 @@ fn shape(f: &mut Footprint, s: &Shape, layer: Layer, pens: Pens, report: &mut Re
         }
         Kind::Text => {}
         Kind::Picture => {
-            let text = "Pictures, which DipTrace keeps in files of their own";
+            let text = word!("Pictures, which DipTrace keeps in files of their own");
             report.item(Level::Lost, text, f.name.as_str());
         }
         _ => {

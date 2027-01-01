@@ -1,6 +1,7 @@
 //! What a person changed on the drawings. It lies in a file of its own beside the board, `NAME.ecad_drawing`, and says
 //! only what is other than the program would have made it. So all that nobody touched follows the board.
 
+use ecad_say::{Said, say};
 use crate::sheet::{P2, Scale};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -171,12 +172,12 @@ impl Changes {
     }
 
     /// Those beside a board. None is not a mistake.
-    pub fn beside(board: &Path) -> Result<Changes, String> {
+    pub fn beside(board: &Path) -> Result<Changes, Said> {
         let file = Changes::file(board);
         match std::fs::read_to_string(&file) {
-            Ok(text) => Changes::parse(&text).map_err(|e| format!("{}: {e}", file.display())),
+            Ok(text) => Changes::parse(&text).map_err(|e| say!("{}: {e}", file.display())),
             Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(Changes::default()),
-            Err(e) => Err(format!("{}: {e}", file.display())),
+            Err(e) => Err(say!("{}: {e}", file.display())),
         }
     }
 

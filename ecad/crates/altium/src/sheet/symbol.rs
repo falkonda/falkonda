@@ -1,5 +1,6 @@
 //! Parts and their symbols.
 
+use ecad_say::word;
 use super::draw::{Artist, Thing, into_symbol};
 use super::file::{Record, SheetFile, kind};
 use super::look::{Fonts, Frame, nm, raw, size};
@@ -39,7 +40,7 @@ pub fn library_symbol(file: &SheetFile, header: &Props, report: &mut Report) -> 
     let placed = source.part(0, &mut symbols, report);
     let mut symbol = symbols.all.swap_remove(placed.part.symbol);
     if !placed.images.is_empty() {
-        let text = "Symbols have no pictures here, so those in them are missing";
+        let text = word!("Symbols have no pictures here, so those in them are missing");
         report.item(Level::Lost, text, symbol.name.as_str());
     }
     for f in symbol.fields.iter_mut().filter(|f| f.name == "Footprint" && !f.value.is_empty()) {

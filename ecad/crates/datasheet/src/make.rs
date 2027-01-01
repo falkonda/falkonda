@@ -1,5 +1,6 @@
 //! From a data sheet to parts that can be placed: symbol, footprint and body.
 
+use ecad_say::{Said, say};
 use crate::book;
 use crate::ends::{self, Order};
 use crate::facts;
@@ -28,7 +29,7 @@ pub struct Ready {
     /// `None` if the sizes of its package were not found.
     pub footprint: Option<Made>,
     /// What a person has to look at. Empty if everything was read twice and agrees.
-    pub open: Vec<String>,
+    pub open: Vec<Said>,
     /// Pages with the pins and the sizes, counted from 1.
     pub pages: Vec<usize>,
     /// The order numbers of the maker's list, if there is one.
@@ -244,19 +245,21 @@ fn grid(pins: &[Pin]) -> (String, String) {
     (format!("{columns} x {rows}"), empty.join(" "))
 }
 
-fn doubts(part: &Part) -> Vec<String> {
+fn doubts(part: &Part) -> Vec<Said> {
     let mut out = Vec::new();
-    let mut only = |sure: Sure, what: &str| {
-        let count = part.pins.iter().filter(|(p, s)| *s == sure && p.number != "EP").count();
-        if count > 0 {
-            out.push(format!("{count} of {} pins were only found in {what}", part.pins.len()));
-        }
-    };
-    only(Sure::OnlyDrawing, "the drawing of the pins");
-    only(Sure::OnlyTable, "the table of pins");
+    let only = |sure: Sure| part.pins.iter().filter(|(p, s)| *s == sure && p.number != "EP").count();
+    let all = part.pins.len();
+    match only(Sure::OnlyDrawing) {
+        0 => {}
+        n => out.push(say!("{n} of {all} pins were only found in the drawing of the pins")),
+    }
+    match only(Sure::OnlyTable) {
+        0 => {}
+        n => out.push(say!("{n} of {all} pins were only found in the table of pins")),
+    }
     for (pin, sure) in &part.pins {
         if let Sure::Differ(other) = sure {
-            out.push(format!(
+            out.push(say!(
                 "pin {} is {} in the drawing and {other} in the table",
                 pin.number, pin.name
             ));
@@ -269,7 +272,7 @@ fn doubts(part: &Part) -> Vec<String> {
         .map(|(p, _)| p.number.as_str())
         .collect();
     if !unnamed.is_empty() {
-        out.push(format!("no name for {}", unnamed.join(", ")));
+        out.push(say!("no name for {}", unnamed.join(", ")));
     }
     // `Q` and `~{Q}` look the same when the line above one of them was missed.
     let drawn = part.pins.iter().filter(|(_, s)| matches!(s, Sure::OnlyDrawing | Sure::Named));
@@ -296,11 +299,11 @@ fn doubts(part: &Part) -> Vec<String> {
                 || n.contains(' ') && !n.contains(char::is_alphabetic))
     };
     if let Some(p) = part.pins.iter().map(|(p, _)| p).find(is_odd) {
-        out.push(format!("{} is an odd name for pin {}", p.name, p.number));
+        out.push(say!("{} is an odd name for pin {}", p.name, p.number));
     }
     // Of a transistor the metal is a pin of its own.
     if let Some((a, b)) = twice.filter(|_| part.inside.is_none()) {
-        out.push(format!("pins {} and {} have the same name {}", a.number, b.number, a.name));
+        out.push(say!("pins {} and {} have the same name {}", a.number, b.number, a.name));
     }
     out
 }
@@ -348,7 +351,7 @@ fn ready(
             n => format!("{}-{n}", o.family),
         };
         pages.extend((o.page > 0).then_some(o.page));
-        open.extend(o.doubts.iter().map(|d| format!("{package}: {d}")));
+        open.extend(o.doubts.iter().map(|d| say!("{package}: {d}")));
         // Parts with leads seldom have a metal area below, but their names say it.
         let all = format!("{} {} {}", part.package, o.family, o.title).to_uppercase();
         let is_said =
@@ -361,7 +364,7 @@ fn ready(
             && matches!(o.form, Form::TwoSides | Form::FourSides)
             && !o.sizes.contains_key("pad")
         {
-            open.push(format!("{package}: no size of a metal area below"));
+            open.push(say!("{package}: no size of a metal area below"));
         }
         let answers: Vec<(&str, String)> =
             o.form.fields().iter().map(|f| (f.key, o.answer(f.key))).collect();
@@ -385,7 +388,7 @@ fn ready(
                     let name = part.metal.as_deref().unwrap_or("EP");
                     pins.push(Pin::with_kind("EP", name, Some(kind)));
                     if part.metal.is_none() {
-                        open.push("what the metal area below connects to was not found".to_owned());
+                        open.push(say!("what the metal area below connects to was not found"));
                     }
                 }
                 if !o.sizes.contains_key("pad") || is_joined {
@@ -401,14 +404,14 @@ fn ready(
                 let lone = match_pads(&mut pins, &made);
                 if !lone.pads.is_empty() || !lone.pins.is_empty() {
                     let (a, b) = (lone.pads.join(", "), lone.pins.join(", "));
-                    open.push(format!("pads without a pin: {a}; pins without a pad: {b}"));
+                    open.push(say!("pads without a pin: {a}; pins without a pad: {b}"));
                 }
                 footprint = Some(made);
             }
-            Err(e) => open.push(format!("{package}: {}", e.why.english())),
+            Err(e) => open.push(say!("{package}: {}", e.why)),
         }
     } else {
-        open.push("the sizes of its package were not found".to_owned());
+        open.push(say!("the sizes of its package were not found"));
     }
     // A symbol names one footprint, so each package has its own.
     let symbol = Symbol {
@@ -786,7 +789,7 @@ pub fn parts_sold(pages: &[Page], density: Density, list: &[Sold]) -> Vec<Ready>
                     || part.sides.is_some() && o.is_some_and(|o| lone.contains(&o.code));
                 r.variant = variant.map(str::to_owned);
                 if !is_named && names.len() > 1 && sold.is_empty() && !is_for_all && !is_only {
-                    r.open.push(format!(
+                    r.open.push(say!(
                         "the drawing does not say which of {} it is",
                         names.join(", ")
                     ));
@@ -831,7 +834,7 @@ pub fn parts_sold(pages: &[Page], density: Density, list: &[Sold]) -> Vec<Ready>
             && is_read(q)
     };
     let captions: Vec<String> = pages.iter().map(caption).collect();
-    let mut told: Vec<(usize, String, String)> = Vec::new();
+    let mut told: Vec<(usize, Said, String)> = Vec::new();
     for (i, r) in out.iter().enumerate() {
         let like: Vec<&Ready> = out.iter().filter(|q| is_like(r, q)).collect();
         let mine = order(r);
@@ -841,12 +844,12 @@ pub fn parts_sold(pages: &[Page], density: Density, list: &[Sold]) -> Vec<Ready>
             r.pins.iter().find(|p| p.number == n).map_or(String::new(), |p| p.name.clone())
         };
         // One pin for each of the others.
-        let mut apart: Vec<String> = Vec::new();
+        let mut apart: Vec<Said> = Vec::new();
         for q in std::iter::once(other).chain(&like).filter(|q| order(q) != mine) {
             let theirs = order(q);
             let pin = mine.iter().find(|m| theirs.iter().any(|t| t.0 == m.0 && t.1 != m.1));
             let Some((n, _)) = pin else { continue };
-            let text = format!("pin {n} is {} and not {}", shown(r, n), shown(q, n));
+            let text = say!("pin {n} is {} and not {}", shown(r, n), shown(q, n));
             if !apart.contains(&text) {
                 apart.push(text);
             }
@@ -859,10 +862,14 @@ pub fn parts_sold(pages: &[Page], density: Density, list: &[Sold]) -> Vec<Ready>
                 let whole = format!("{}_{}_pinout{at}", r.name, r.package);
                 let of = |r: &Ready| captions.get(page(r).wrapping_sub(1)).map_or("", |c| c);
                 let all: Vec<&str> = like.iter().map(|q| of(q)).collect();
-                let own = own_words(of(r), &all).map_or(String::new(), |w| format!(" {w},"));
-                (format!("{ORDERS}{own} page {}, {}", page(r), apart.join(", ")), whole)
+                let (page, apart) = (page(r), Said::join(apart.iter().cloned(), ", "));
+                let note = match own_words(of(r), &all) {
+                    Some(w) => say!("pin orders of this package: {w}, page {page}, {apart}"),
+                    None => say!("pin orders of this package: page {page}, {apart}"),
+                };
+                (note, whole)
             }
-            _ => ("two drawings of this package have different pins".to_owned(), String::new()),
+            _ => (say!("two drawings of this package have different pins"), String::new()),
         };
         told.push((i, note, name));
     }

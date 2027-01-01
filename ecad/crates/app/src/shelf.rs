@@ -1,7 +1,7 @@
 //! The symbols and footprints there are to choose from: those of the libraries, and those the
 //! design has.
 
-use ecad_say::{code, word};
+use ecad_say::{say, word, code, Said};
 use crate::document::{Document, Target, only};
 use crate::update::BLANK as BLANK_BOARD;
 use ecad_board::Board;
@@ -64,7 +64,7 @@ pub(crate) struct Shelf {
     tables: Libraries,
     pub all: Vec<Known>,
     /// Libraries that could not be read, and why.
-    pub failed: Vec<String>,
+    pub failed: Vec<Said>,
     /// The library that a symbol was taken from last.
     open: Mutex<Option<(usize, Arc<SymbolLibrary>)>>,
 }
@@ -208,7 +208,7 @@ pub fn libraries(folder: &Path, own: Option<&Path>) -> Libraries {
 impl Shelf {
     /// For libraries that could not be read because of a mistake in this program.
     pub(crate) fn unread() -> Shelf {
-        let failed = vec![word!("The libraries can't be read, as this program has a fault there").to_owned()];
+        let failed = vec![say!("The libraries can't be read, as this program has a fault there")];
         Shelf { failed, ..Shelf::default() }
     }
 
@@ -218,12 +218,12 @@ impl Shelf {
             .into_iter()
             .filter(|l| !l.disabled && !l.hidden)
             .collect();
-        let read = |(i, l): (usize, &Library)| -> Result<Vec<Known>, String> {
+        let read = |(i, l): (usize, &Library)| -> Result<Vec<Known>, Said> {
             let known = |(name, info): (String, SymbolInfo)| {
                 let id = format!("{}:{name}", l.name);
                 Known::new(Origin::Library(i, name), id, info, 0)
             };
-            Ok(l.symbol_infos().map_err(|e| e.to_string())?.into_iter().map(known).collect())
+            Ok(l.symbol_infos().map_err(|e| Said::of(&e))?.into_iter().map(known).collect())
         };
         let read: Vec<_> = libraries.par_iter().enumerate().map(read).collect();
         let failed = std::mem::take(&mut all.warnings);
@@ -241,11 +241,11 @@ impl Shelf {
     pub fn read_footprints(all: Libraries) -> Shelf {
         let shown = |l: &&Library| !l.disabled && !l.hidden;
         let libraries: Vec<&Library> = all.footprints.iter().filter(shown).collect();
-        let read = |l: &&Library| -> Result<Vec<Known>, String> {
+        let read = |l: &&Library| -> Result<Vec<Known>, Said> {
             let known = |(name, info): (String, SymbolInfo)| {
                 Known::new(Origin::Footprint, format!("{}:{name}", l.name), info, 0)
             };
-            Ok(l.footprint_infos().map_err(|e| e.to_string())?.into_iter().map(known).collect())
+            Ok(l.footprint_infos().map_err(|e| Said::of(&e))?.into_iter().map(known).collect())
         };
         let mut shelf = Shelf { failed: all.warnings.clone(), ..Shelf::default() };
         for outcome in libraries.par_iter().map(read).collect::<Vec<_>>() {
@@ -273,7 +273,7 @@ impl Shelf {
     }
 
     /// Takes something out and pictures it.
-    pub fn sample(&self, known: &Known) -> Result<Sample, String> {
+    pub fn sample(&self, known: &Known) -> Result<Sample, Said> {
         match &known.origin {
             Origin::Footprint => Sample::footprint(&self.tables, known),
             _ => Sample::symbol(self.symbol(known, None)?, known.info.clone()),
@@ -321,19 +321,19 @@ impl Shelf {
     }
 
     /// Takes a symbol out.
-    pub fn symbol(&self, known: &Known, design: Option<&Design>) -> Result<Symbol, String> {
+    pub fn symbol(&self, known: &Known, design: Option<&Design>) -> Result<Symbol, Said> {
         match &known.origin {
             Origin::Library(i, name) => {
                 let from = &self.libraries[*i];
                 // Of these, a single symbol is quickly read.
                 if from.pack.is_some() || from.path.as_ref().is_some_and(|p| p.is_dir()) {
-                    return from.symbol(name).map_err(|e| e.to_string());
+                    return from.symbol(name).map_err(|e| Said::of(&e));
                 }
                 let open = self.open.lock().ok().and_then(|o| o.clone());
                 let library = match open.filter(|(at, _)| at == i) {
                     Some((_, library)) => library,
                     None => {
-                        let read = self.libraries[*i].read_symbols().map_err(|e| e.to_string())?;
+                        let read = self.libraries[*i].read_symbols().map_err(|e| Said::of(&e))?;
                         let read = Arc::new(read);
                         if let Ok(mut open) = self.open.lock() {
                             *open = Some((*i, read.clone()));
@@ -341,17 +341,17 @@ impl Shelf {
                         read
                     }
                 };
-                library.symbol(name).map_err(|e| e.to_string())
+                library.symbol(name).map_err(|e| Said::of(&e))
             }
-            Origin::Footprint | Origin::Nowhere => Err(word!("no library has it").to_owned()),
+            Origin::Footprint | Origin::Nowhere => Err(say!("no library has it")),
             Origin::Page(page, node) => {
-                let gone = || word!("it is no longer on its page").to_owned();
+                let gone = || say!("it is no longer on its page");
                 let (path, page) = design.and_then(|d| d.pages.get(*page)).ok_or_else(gone)?;
                 if !page.library.iter().any(|l| l.node == *node) {
                     return Err(gone());
                 }
                 let head = format!("(kicad_symbol_lib (version {}))", page.version);
-                let mut doc = Doc::parse(head).map_err(|e| e.to_string())?;
+                let mut doc = Doc::parse(head).map_err(|e| Said::of(&e))?;
                 let copy = doc.import(&page.doc, *node);
                 doc.append(doc.root(), copy);
                 Ok(Symbol { id: known.id.clone(), path: path.clone(), doc })
@@ -628,11 +628,11 @@ pub(crate) fn used(design: &Design) -> Vec<Known> {
 }
 
 impl Sample {
-    fn footprint(tables: &Libraries, known: &Known) -> Result<Sample, String> {
-        let source = tables.footprint(&known.id).map_err(|e| e.to_string())?.doc;
-        let mut board = Board::parse(BLANK_BOARD).map_err(|e| e.to_string())?;
+    fn footprint(tables: &Libraries, known: &Known) -> Result<Sample, Said> {
+        let source = tables.footprint(&known.id).map_err(|e| Said::of(&e))?.doc;
+        let mut board = Board::parse(BLANK_BOARD).map_err(|e| Said::of(&e))?;
         let added = board.edit("", |e| e.add_footprint(&source, &known.id));
-        added.map_err(|e| e.to_string())?;
+        added.map_err(|e| Said::of(&e))?;
         let doc = Document::new("sample.kicad_pcb".into(), board);
         let bounds = doc.bounds_of(&[Target::Part(0)]);
         let paints = doc.paints(false);
@@ -641,8 +641,8 @@ impl Sample {
     }
 
     /// Puts all units of a symbol next to each other on a page of their own.
-    pub fn symbol(symbol: Symbol, info: SymbolInfo) -> Result<Sample, String> {
-        let page = Page::parse(BLANK).map_err(|e| e.to_string())?;
+    pub fn symbol(symbol: Symbol, info: SymbolInfo) -> Result<Sample, Said> {
+        let page = Page::parse(BLANK).map_err(|e| Said::of(&e))?;
         let mut design = Design::new("sample.kicad_sch".as_ref(), page);
         let shown = info.units.clamp(1, PICTURED);
         let nodes = design.edit(0, "", |e| {
@@ -650,7 +650,7 @@ impl Sample {
                 .map(|unit| e.add_symbol(&symbol.doc, &symbol.id, pt(0, 0), unit))
                 .collect::<Result<Vec<_>, _>>()
         });
-        let nodes = nodes.map_err(|e| e.to_string())?;
+        let nodes = nodes.map_err(|e| Said::of(&e))?;
         let points = design.pages[0].1.connection_points();
         let mut pins: Vec<Vec<Pt>> =
             nodes.iter().map(|n| points.get(n).cloned().unwrap_or_default()).collect();
@@ -675,7 +675,7 @@ impl Sample {
             }
             Ok(None)
         });
-        moved.map_err(|e| e.to_string())?;
+        moved.map_err(|e| Said::of(&e))?;
         let all: Vec<Target> = (0..shown).map(Target::Part).collect();
         let bounds = doc.bounds_of(&all);
         let is_symbol = |s: Source| matches!(s, Source::Node(_) | Source::Pin { .. });

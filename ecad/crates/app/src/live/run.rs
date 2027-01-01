@@ -354,7 +354,7 @@ struct Runner {
 }
 
 impl Runner {
-    fn new(start: Start) -> Result<Runner, String> {
+    fn new(start: Start) -> Result<Runner, Said> {
         let own = Board::clone(&start.board);
         // Whoever changes the board next need not copy it.
         drop(start.board);
@@ -591,7 +591,7 @@ impl Runner {
         let Some(w) = self.workers.iter_mut().find(|w| w.is.part == part) else { return };
         let Some(python) = w.python.filter(|_| !w.is_loading) else { return };
         w.is_loading = true;
-        let load = || python.fetch().map(drop).map_err(|e| Said::from(e.to_string()));
+        let load = || python.fetch().map(drop).map_err(|e| Said::of(&e));
         self.loading.push((part, std::thread::spawn(load)));
     }
 
@@ -676,7 +676,7 @@ impl Runner {
     }
 
     /// Goes on by so many seconds, or as far as it gets in the time of one picture.
-    fn advance(&mut self, goal: f64, passed: f64, since: Instant) -> Result<f64, String> {
+    fn advance(&mut self, goal: f64, passed: f64, since: Instant) -> Result<f64, Said> {
         let mut done = 0.0;
         let mut sums = vec![0.0; self.lights.len()];
         while done < goal && since.elapsed().as_secs_f64() < ROOM {

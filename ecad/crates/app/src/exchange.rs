@@ -1,6 +1,6 @@
 //! Another footprint for parts that are on the board already.
 
-use ecad_say::{Said, say, word};
+use ecad_say::{word, say, Said};
 use crate::app::App;
 use crate::document::{Document, Target};
 use crate::draw_part::few;
@@ -58,7 +58,7 @@ impl Document {
 
     /// Puts another footprint in the place of these. Gives the pads that are missing now, though
     /// something was connected to them.
-    fn exchange(&mut self, parts: &[u32], source: &Doc, id: &str) -> Result<Vec<String>, String> {
+    fn exchange(&mut self, parts: &[u32], source: &Doc, id: &str) -> Result<Vec<String>, Said> {
         let all = &self.board.footprints;
         let old: Vec<(NodeId, bool)> = parts.iter().map(|&p| (all[p as usize].node, all[p as usize].lib_id == id)).collect();
         let joined = |&p: &u32| {
@@ -159,7 +159,7 @@ impl App {
 
     /// The same without words, for these parts. Gives the pads that are missing now, and whether the
     /// schematic was told.
-    fn exchange_parts(&mut self, parts: &[u32], id: &str) -> Result<(Vec<String>, bool), String> {
+    fn exchange_parts(&mut self, parts: &[u32], id: &str) -> Result<(Vec<String>, bool), Said> {
         let Some(doc) = &self.doc else { return Ok((Vec::new(), false)) };
         let source = self.footprint_doc(doc.path.parent().unwrap_or(Path::new("")), id);
         let source = source.map_err(|e| say!("This footprint cannot be read: {e}"))?;

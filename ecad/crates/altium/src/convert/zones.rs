@@ -1,3 +1,4 @@
+use ecad_say::word;
 use super::edge::vertices;
 use super::{Converter, Owner};
 use crate::names;
@@ -57,11 +58,11 @@ impl Converter<'_> {
         let name = names::numbered_letters(p.text("NAME").trim());
         let mut chain = shapes::outline(&vertices(p))?;
         let Some(layer) = self.layers.named(p.text("LAYER")).filter(|l| l.is_copper()) else {
-            self.report.item(Level::Lost, "Copper areas on layers the board does not have", name);
+            self.report.item(Level::Lost, word!("Copper areas on layers the board does not have"), name);
             return None;
         };
         if p.yes("SHELVED") {
-            let text = "Shelved copper areas, which are not part of the board, were left out";
+            let text = word!("Shelved copper areas, which are not part of the board, were left out");
             self.report.item(Level::Info, text, name);
             return None;
         }
@@ -92,7 +93,7 @@ impl Converter<'_> {
             });
             min_thickness = line;
             if matches!(style, "Horizontal" | "Vertical") {
-                let text = "Copper areas hatched in one direction are hatched in both when they are poured again";
+                let text = word!("Copper areas hatched in one direction are hatched in both when they are poured again");
                 self.report.item(Level::Changed, text, name.as_str());
             }
         }
@@ -235,7 +236,7 @@ impl Converter<'_> {
             let Some(layer) = z.layers.iter().next() else { continue };
             z.fills = area.polygons.into_iter().map(|p| (layer, p.outline)).collect();
             if z.fills.is_empty() && planes[i].is_none() {
-                let text = "Copper areas that were not poured yet are poured now";
+                let text = word!("Copper areas that were not poured yet are poured now");
                 self.report.item(Level::Info, text, z.name.as_str());
             }
         }
@@ -250,7 +251,7 @@ impl Converter<'_> {
                 .filter(|p| p.kind == PadKind::ThroughHole)
                 .for_each(|p| p.unconnected = Unconnected::KeepEnds);
             self.board.vias.iter_mut().for_each(|v| v.unconnected = Unconnected::KeepEnds);
-            let text = "Holes have no copper ring on inner layers where nothing connects to them, as Altium's planes have none";
+            let text = word!("Holes have no copper ring on inner layers where nothing connects to them, as Altium's planes have none");
             self.report.add(Level::Info, text);
         }
     }

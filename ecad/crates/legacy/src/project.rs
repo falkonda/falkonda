@@ -1,6 +1,7 @@
 // Made from KiCad's source and changed, 2026. Copyright The KiCad Developers, GPL-3.0-or-later; see NOTICES.txt.
 //! A whole schematic: the root page, all below it, and the symbols they use.
 
+use ecad_say::{Said, say};
 use crate::Error;
 use crate::library::{Library, Symbol, escape_name};
 use crate::page::{Page, Part, Sheet};
@@ -18,6 +19,16 @@ const HEAD: &str = "(kicad_sch (version 20250114) (generator \"ecad\") (generato
 pub enum Failure {
     Io(PathBuf, std::io::Error),
     Read(PathBuf, Error),
+}
+
+impl Failure {
+    /// For the window, in every language.
+    pub fn said(&self) -> Said {
+        match self {
+            Failure::Io(path, e) => say!("{}: {e}", path.display()),
+            Failure::Read(path, e) => say!("{}: {}", path.display(), e.said()),
+        }
+    }
 }
 
 impl fmt::Display for Failure {

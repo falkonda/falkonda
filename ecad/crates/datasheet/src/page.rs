@@ -1,5 +1,6 @@
 //! What is on a page of a PDF: words with their places, and straight lines.
 
+use ecad_say::{Said, say};
 use hayro_cmap::BfString;
 use hayro_interpret::font::{Glyph, GlyphIdentifier, GlyphRun, OutlineGlyph};
 use hayro_interpret::{
@@ -72,9 +73,15 @@ pub struct Page {
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct NotAPdf(pub String);
 
+impl NotAPdf {
+    pub fn said(&self) -> Said {
+        say!("this PDF cannot be read: {}", self.0)
+    }
+}
+
 impl fmt::Display for NotAPdf {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "this PDF cannot be read: {}", self.0)
+        f.write_str(self.said().english())
     }
 }
 

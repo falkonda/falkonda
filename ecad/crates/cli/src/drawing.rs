@@ -41,7 +41,7 @@ fn write(board: &Board, name: &str, day: &str, out: &str) -> Outcome {
 
 fn doubts(d: &Drawing) {
     for why in &d.doubts {
-        println!("    ! {why}");
+        println!("    ! {}", why.english());
     }
 }
 

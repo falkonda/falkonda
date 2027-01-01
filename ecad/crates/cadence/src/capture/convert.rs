@@ -1,5 +1,6 @@
 //! Puts the pages of a design together. Blocks stand for folders, which can be in other files.
 
+use ecad_say::word;
 use super::design::{Design, Page, Scope};
 use super::nets;
 use super::records::Block;
@@ -402,11 +403,11 @@ fn make(name: &str, designs: &Designs, top: Place, scope: Option<&Scope>) -> (Im
     }
     pages.iter_mut().for_each(|p| labels::move_to_ends(p, &symbols.all));
     for name in &plan.missing {
-        let text = "Files or folders that blocks stand for are not there. Their blocks lead to empty sheets. Put the files next to this one and open it again";
+        let text = word!("Files or folders that blocks stand for are not there. Their blocks lead to empty sheets. Put the files next to this one and open it again");
         report.item(Level::Lost, text, name.as_str());
     }
     for name in &plan.empty {
-        let text = "Blocks with nothing below them, in the original too. They lead to empty sheets";
+        let text = word!("Blocks with nothing below them, in the original too. They lead to empty sheets");
         report.item(Level::Info, text, name.as_str());
     }
 
@@ -467,7 +468,7 @@ fn refer(schematic: &mut Schematic, scopes: &[Option<&Scope>], report: &mut Repo
         }
     }
     for name in differ {
-        let text = "Sheets that are used several times have the same values each time here. These parts had others";
+        let text = word!("Sheets that are used several times have the same values each time here. These parts had others");
         report.item(Level::Changed, text, name);
     }
 }
@@ -482,7 +483,7 @@ pub fn import(name: &str, main: Design, files: Finder) -> Option<Import> {
     let (mut out, plan) = make(name, &designs, (0, main.top), Some(&main.scope));
     for (design, file) in designs.all.iter().zip(&designs.names) {
         for (path, lost) in &design.gaps {
-            let text = "Places in the file that could not be read, so something can be missing";
+            let text = word!("Places in the file that could not be read, so something can be missing");
             out.report.item(Level::Lost, text, format!("{path} of {file}, {lost} bytes"));
         }
     }
@@ -514,7 +515,7 @@ pub fn import(name: &str, main: Design, files: Finder) -> Option<Import> {
         }));
         other.report.add(
             Level::Info,
-            "This folder of the design is not below its top folder, so OrCAD has its designators only as they are on the page",
+            word!("This folder of the design is not below its top folder, so OrCAD has its designators only as they are on the page"),
         );
         out.more.push(other);
     }
@@ -526,10 +527,10 @@ pub fn import_library(design: &Design) -> Library {
     let mut out = Library { source: PROGRAM.to_owned(), ..Library::default() };
     let mut symbols = Symbols::default();
     for name in Shelf::new(design).all(&mut symbols) {
-        out.report.item(Level::Lost, "Parts without a drawing, so they have no symbol", name);
+        out.report.item(Level::Lost, word!("Parts without a drawing, so they have no symbol"), name);
     }
     for (path, lost) in &design.gaps {
-        let text = "Places in the file that could not be read, so something can be missing";
+        let text = word!("Places in the file that could not be read, so something can be missing");
         out.report.item(Level::Lost, text, format!("{path}, {lost} bytes"));
     }
     out.symbols = symbols.all;

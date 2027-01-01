@@ -1,6 +1,7 @@
 //! Libraries. CADSTAR keeps drawings of symbols (`.csa`), footprints (`.cpa`) and the parts that tie them
 //! (`.lib`, lines of text) in files of their own.
 
+use ecad_say::word;
 use crate::attributes::{bars, field_name};
 use crate::board::{Converter, parts::library_footprint};
 use crate::schematic::shelf::{self, Terminal, drawing_name};
@@ -175,7 +176,7 @@ fn directive(part: &mut Part, l: &str, report: &mut Report) {
         "PNM" => part.names.extend(assigned(rest)),
         "VALUE" => add("Value", rest.trim()),
         "SPI" => {
-            let text = "Simulation models of parts are not taken over";
+            let text = word!("Simulation models of parts are not taken over");
             report.item(Level::Lost, text, part.name.as_str());
         }
         // Its own name, how many pins there are, and how it is shown.
@@ -283,7 +284,7 @@ impl Shelf {
         for (_, (d, s)) in left {
             match s.text(1) {
                 "SIGNALREF" => {
-                    let text = "Signs that lead to other sheets are labels here, which need no symbol";
+                    let text = word!("Signs that lead to other sheets are labels here, which need no symbol");
                     out.report.item(Level::Info, text, s.text(2));
                 }
                 _ => _ = symbols.add(alone(d, s)),
@@ -306,7 +307,7 @@ impl Shelf {
             board.footprints = all;
             out.report.append(report);
             for name in board.repair_courtyards() {
-                let text = "Lines in courtyards that enclose nothing moved to the fabrication layer";
+                let text = word!("Lines in courtyards that enclose nothing moved to the fabrication layer");
                 out.report.item(Level::Info, text, name);
             }
             out.add_footprints(board, Default::default());
@@ -347,13 +348,13 @@ fn part(p: &Part, drawings: &HashMap<String, (&Design, &Node)>, report: &mut Rep
         let things = match drawings.get(&g.symbol.to_lowercase()) {
             Some((d, s)) => {
                 if s.all("TERMINAL").count() != terminals.len() {
-                    let text = "Symbols with another number of pins than their part says";
+                    let text = word!("Symbols with another number of pins than their part says");
                     report.item(Level::Lost, text, p.name.as_str());
                 }
                 on_grid(shelf::drawn(d, s, |t| terminals.get(&t).cloned()))
             }
             None => {
-                let text = "Parts whose symbol is in another file got a box with their pins. The file has to be next to this one (.csa)";
+                let text = word!("Parts whose symbol is in another file got a box with their pins. The file has to be next to this one (.csa)");
                 report.item(Level::Changed, text, p.name.as_str());
                 boxed(terminals.into_values().collect())
             }

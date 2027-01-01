@@ -1,5 +1,6 @@
 //! What most boards need once all of their things are there.
 
+use ecad_say::word;
 use crate::board::*;
 use crate::{Level, Report};
 use ecad_geom::Chain;
@@ -46,7 +47,7 @@ impl Board {
             let own = f.reference().to_owned();
             if real(f) && !own.is_empty() {
                 if !twice.insert(own.clone()) {
-                    let text = "Designators that several parts have, in the original too";
+                    let text = word!("Designators that several parts have, in the original too");
                     report.item(Level::Info, text, own);
                 }
                 continue;
@@ -65,7 +66,7 @@ impl Board {
                 }
             };
             if real(f) {
-                let text = "Parts without a designator got one";
+                let text = word!("Parts without a designator got one");
                 report.item(Level::Info, text, free.as_str());
             }
             f.fields[0].text.text = free;

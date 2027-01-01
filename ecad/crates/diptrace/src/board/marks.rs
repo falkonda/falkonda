@@ -1,5 +1,6 @@
 //! The names that are printed beside parts. Where they stand goes by the size of the part.
 
+use ecad_say::word;
 use super::Converter;
 use crate::binary::board::Part;
 use crate::design::{Lettering, nm};
@@ -42,7 +43,7 @@ impl Converter<'_> {
             1 => "Name",
             2 => "Value",
             3..=5 => {
-                let text = "Texts beside parts of a kind that is not known. The designators stand there instead";
+                let text = word!("Texts beside parts of a kind that is not known. The designators stand there instead");
                 self.report.item(Level::Changed, text, p.place.text(24));
                 "Reference"
             }

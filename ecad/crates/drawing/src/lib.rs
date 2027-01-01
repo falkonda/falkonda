@@ -36,6 +36,7 @@ pub use size::{Measured, away, placing, value};
 pub use table::{Notes, Table};
 pub use views::Shows;
 
+use ecad_say::{Said, say, word};
 use ecad_board::{Board, Layer};
 use ecad_paper::{Page, pdf, svg};
 pub use model::for_model;
@@ -63,19 +64,19 @@ pub struct Drawing {
     /// What a person took off, by its name and in words.
     pub hidden: Vec<(String, String)>,
     /// What can't be drawn as it was asked for.
-    pub doubts: Vec<String>,
+    pub doubts: Vec<Said>,
     pub scene: Scene,
     words: Vec<Word>,
 }
 
 /// The sheets that are made by themselves, by their names and in words.
 pub fn usual_sheets(board: &Board) -> Vec<(&'static str, &'static str)> {
-    let mut out = vec![("board", "The board")];
+    let mut out = vec![("board", word!("The board"))];
     // How a board that bends is made comes before where its parts go.
     if !ecad_flex::Flex::of(board).is_none() {
-        out.push(("bends", "Flexible parts"));
+        out.push(("bends", word!("Flexible parts")));
     }
-    let sides = [(Layer::F_CU, ("front", "Parts on the front")), (Layer::B_CU, ("back", "Parts on the back"))];
+    let sides = [(Layer::F_CU, ("front", word!("Parts on the front"))), (Layer::B_CU, ("back", word!("Parts on the back")))];
     out.extend(sides.into_iter().filter(|(side, _)| parts::has_parts(board, *side)).map(|s| s.1));
     out
 }
@@ -89,19 +90,19 @@ pub fn drawings(board: &Board, name: &str, date: &str) -> Vec<Drawing> {
     let (changes, why) = changes.map_or_else(|e| (Changes::default(), Some(e)), |c| (c, None));
     let mut all = drawings_with(&Facts::new(board, name, date), &changes);
     if let (Some(first), Some(why)) = (all.first_mut(), why) {
-        first.doubts.insert(0, format!("What you changed on the drawings can't be read: {why}"));
+        first.doubts.insert(0, say!("What you changed on the drawings can't be read: {why}"));
     }
     all
 }
 
 /// What on the drawings can't be drawn as a person asked for it, mostly as something on the board is gone. Costs nothing
 /// where nobody changed them.
-pub fn doubts(board: &Board) -> Vec<String> {
+pub fn doubts(board: &Board) -> Vec<Said> {
     let name = board.path.file_stem().unwrap_or_default().to_string_lossy();
     if name.is_empty() || !Changes::file(&board.path).exists() {
         return Vec::new();
     }
-    let told = |d: Drawing| d.doubts.into_iter().map(move |why| format!("Drawing \u{201c}{}\u{201d}: {why}", d.title));
+    let told = |d: Drawing| d.doubts.into_iter().map(move |why| say!("Drawing \u{201c}{}\u{201d}: {why}", Said::known(d.title.clone())));
     drawings(board, &name, "").into_iter().flat_map(told).collect()
 }
 
@@ -171,7 +172,7 @@ fn empty(facts: &Facts, number: [usize; 2], change: &SheetChange) -> Sheet {
         }
         _ => None,
     });
-    Sheet::new(paper, "Drawing", &facts.about, scale.unwrap_or(Scale::ONE), number, change)
+    Sheet::new(paper, word!("Drawing"), &facts.about, scale.unwrap_or(Scale::ONE), number, change)
 }
 
 impl Drawing {

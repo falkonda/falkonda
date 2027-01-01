@@ -1,5 +1,6 @@
 //! Lines, shapes, texts and pictures, on sheets and in symbols.
 
+use ecad_say::word;
 use super::file::{Record, kind};
 use super::look::{Fonts, Frame, STEP, nm, paint, pen, points, raw, size, solid};
 use ecad_geom::{Nm, Pt, Vec2, pt};
@@ -144,7 +145,7 @@ impl Artist<'_> {
                 Some(self.image(r, frame, report).map(Thing::Image).into_iter().collect())
             }
             kind::IEEE_SYMBOL => {
-                let text = "Signal marks (IEEE symbols) drawn in symbols are left out";
+                let text = word!("Signal marks (IEEE symbols) drawn in symbols are left out");
                 report.item(Level::Lost, text, self.place);
                 Some(Vec::new())
             }
@@ -185,12 +186,12 @@ impl Artist<'_> {
         let name = p.text("FILENAME");
         let short = crate::names::file_of(name);
         let Some(data) = self.images.get(name) else {
-            let text = "Pictures that are only linked, not part of the file, are missing";
+            let text = word!("Pictures that are only linked, not part of the file, are missing");
             report.item(Level::Lost, text, short);
             return None;
         };
         let Some((data, natural)) = picture(data) else {
-            let text = "Pictures in a format we cannot show are missing";
+            let text = word!("Pictures in a format we cannot show are missing");
             report.item(Level::Lost, text, short);
             return None;
         };

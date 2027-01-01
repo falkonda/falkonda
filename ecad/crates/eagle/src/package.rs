@@ -1,5 +1,6 @@
 //! Packages as footprints.
 
+use ecad_say::word;
 use crate::draw;
 use crate::layers::{Layers, number};
 use crate::rules::DesignRules;
@@ -249,7 +250,7 @@ impl Table<'_> {
                     }
                 }
                 "dimension" => {
-                    let text = "Dimensions inside packages";
+                    let text = word!("Dimensions inside packages");
                     report.item(Level::Lost, text, name);
                 }
                 _ => {}
@@ -312,7 +313,7 @@ impl Table<'_> {
             if !(number::TOP_RESTRICT..=number::VIA_RESTRICT).contains(&layer) {
                 return;
             }
-            let text = "Lines on restrict layers, which enclose nothing";
+            let text = word!("Lines on restrict layers, which enclose nothing");
             report.item(Level::Lost, text, f.name.as_str());
             return;
         };

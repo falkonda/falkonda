@@ -104,7 +104,7 @@ fn colors(name: &str) -> Result<Look, Box<dyn std::error::Error>> {
     let text = std::fs::read_to_string(name).map_err(|e| {
         format!("'{name}' is neither dark, light, contrast or kicad, nor a colour file: {e}")
     })?;
-    Ok(Look::read(&text).map_err(|e| format!("{name}: {e}"))?)
+    Ok(Look::read(&text).map_err(|e| format!("{name}: {}", e.english()))?)
 }
 
 fn save_png(path: &str, pixels: &[u8], w: u32, h: u32) -> Result<(), Box<dyn std::error::Error>> {

@@ -1,5 +1,6 @@
 //! Which of our layers a layer of PADS is, and what the films for the factory show of it.
 
+use ecad_say::word;
 use crate::design::{self, Design, Film, FilmKind, FilmLayer, LayerKind as Kind, Plane};
 use ecad_import::board::{Layer, LayerDef, LayerKind};
 use ecad_import::{Level, Report};
@@ -162,7 +163,7 @@ impl Layers {
             }
         }
         for name in unmade {
-            let text = "Drawings that none of the films for the factory shows are on layers of their own, or on the fabrication layer";
+            let text = word!("Drawings that none of the films for the factory shows are on layers of their own, or on the fabrication layer");
             report.item(Level::Info, text, name);
         }
         l.map.insert(0, Layer::CMTS);
@@ -223,7 +224,7 @@ impl Layers {
         let mut names = BTreeSet::new();
         for (n, name) in open {
             let Some(layer) = free.next() else {
-                let text = "KiCad has 45 layers for other drawings, so these are with the comments";
+                let text = word!("KiCad has 45 layers for other drawings, so these are with the comments");
                 report.item(Level::Changed, text, name.as_str());
                 self.map.insert(n, Layer::CMTS);
                 continue;
@@ -305,7 +306,7 @@ impl Layers {
             let n = (1..=d.copper).find(|n| self.copper(*n) == Some(layer));
             let info = n.and_then(|n| d.layers.get(&n));
             if n.is_none() {
-                let text = "KiCad needs an even number of copper layers, so an empty one was added";
+                let text = word!("KiCad needs an even number of copper layers, so an empty one was added");
                 report.item(Level::Changed, text, layer.name());
             }
             let name = info.map(|i| i.name.trim().to_owned());
@@ -324,7 +325,7 @@ impl Layers {
             let taken = self.users.len() + 1;
             let layer = Layer::from_name(&format!("User.{taken}")).unwrap_or(Layer::CMTS);
             if layer != Layer::CMTS {
-                let name = Some("Not on films".to_owned());
+                let name = Some(word!("Not on films").to_owned());
                 self.users.push(LayerDef { layer, name, kind: LayerKind::User });
             }
             self.other = Some(layer);

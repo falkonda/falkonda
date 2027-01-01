@@ -6,6 +6,7 @@ mod push;
 pub use board::{Done, Move, bumps, move_all, place_of};
 pub use push::{Pushed, make_way, within};
 
+use ecad_say::word;
 use ecad_geom::{Nm, Pt, Rect, pt};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -56,9 +57,9 @@ impl Way {
     /// What the change is called.
     pub fn label(self) -> &'static str {
         match self {
-            Way::Across | Way::Down => "Spread evenly",
-            Way::Grid => "Align to grid",
-            _ => "Line up",
+            Way::Across | Way::Down => word!("Spread evenly"),
+            Way::Grid => word!("Align to grid"),
+            _ => word!("Line up"),
         }
     }
 
@@ -103,9 +104,9 @@ pub enum Refusal {
 impl std::fmt::Display for Refusal {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
         f.write_str(match self {
-            Refusal::TooFew => "there are too few things",
-            Refusal::NoRoom => "locked parts leave no room for the others",
-            Refusal::AllFixed => "all of them are locked",
+            Refusal::TooFew => word!("there are too few things"),
+            Refusal::NoRoom => word!("locked parts leave no room for the others"),
+            Refusal::AllFixed => word!("all of them are locked"),
         })
     }
 }

@@ -7,6 +7,7 @@ mod pads;
 pub mod parts;
 mod rules;
 
+use ecad_say::word;
 use crate::names;
 use crate::text::{self, Letters};
 use crate::tree::Node;
@@ -54,7 +55,7 @@ pub fn convert(root: &Node) -> Converted {
     let had_nets = c.board.nets.len() > 1;
     let found = c.board.find_nets();
     if found > 0 {
-        let text = if had_nets { "Copper without a net that joins pads without one. These are nets now, with a name like Net-(R1-Pad1)" } else { "The file has no nets. What copper joins is one net now, with a name like Net-(R1-Pad1)" };
+        let text = if had_nets { word!("Copper without a net that joins pads without one. These are nets now, with a name like Net-(R1-Pad1)") } else { word!("The file has no nets. What copper joins is one net now, with a name like Net-(R1-Pad1)") };
         c.report.item(Level::Changed, text, format!("{found} nets"));
     }
 
@@ -159,11 +160,11 @@ impl<'a> Converter<'a> {
         }
         for (name, count) in std::mem::take(&mut self.unknown) {
             let (level, text) = match name.as_str() {
-                parts::OTHER_KEEPOUTS => (Level::Info, "Areas that keep printed letters away, which our boards do not have"),
-                n if MARKS.contains(&n) => (Level::Info, "Points for machines and errors, which our boards do not have"),
-                "table" | "metafile" | "detail" | "diagram" => (Level::Lost, "Tables and pictures"),
-                "room" => (Level::Lost, "Rooms, which say where parts are to be placed"),
-                _ => (Level::Lost, "Things in the file that are not known"),
+                parts::OTHER_KEEPOUTS => (Level::Info, word!("Areas that keep printed letters away, which our boards do not have")),
+                n if MARKS.contains(&n) => (Level::Info, word!("Points for machines and errors, which our boards do not have")),
+                "table" | "metafile" | "detail" | "diagram" => (Level::Lost, word!("Tables and pictures")),
+                "room" => (Level::Lost, word!("Rooms, which say where parts are to be placed")),
+                _ => (Level::Lost, word!("Things in the file that are not known")),
             };
             self.report.item(level, text, format!("{name} ({count})"));
         }

@@ -1,5 +1,6 @@
 //! Boards.
 
+use ecad_say::word;
 use crate::draw;
 use crate::layers::{Layers, number};
 use crate::package::{Packages, THIN, Table, place, variable, zones_of};
@@ -163,7 +164,7 @@ impl<'a> Converter<'a> {
         let mut open: Vec<&str> = airwires.into_iter().collect();
         open.sort_unstable();
         for name in open {
-            let text = "Nets that are not completely routed, in the original too";
+            let text = word!("Nets that are not completely routed, in the original too");
             self.report.item(Level::Info, text, name);
         }
     }
@@ -218,7 +219,7 @@ impl<'a> Converter<'a> {
         let tented = open.then_some(false);
         let shape = n.get("shape").unwrap_or("round");
         if shape != "round" {
-            let text = "Vias with a shape of their own became round";
+            let text = word!("Vias with a shape of their own became round");
             self.report.item(Level::Changed, text, shape);
         }
         self.board.vias.push(Via {
@@ -290,7 +291,7 @@ impl<'a> Converter<'a> {
         for e in node.list("elements", "element") {
             let (library, package) = (e.str("library"), e.str("package"));
             let Some(template) = packages.find(library, e.str("library_urn"), package) else {
-                let text = "Parts whose package is not in the file";
+                let text = word!("Parts whose package is not in the file");
                 self.report.item(Level::Lost, text, e.str("name"));
                 continue;
             };
@@ -379,7 +380,7 @@ impl<'a> Converter<'a> {
             _ => format!("{name} = ${{{variable}}}"),
         };
         self.board.texts.push(Text { keep_upright: false, ..t });
-        let text = "Names of values written next to parts became texts of the board";
+        let text = word!("Names of values written next to parts became texts of the board");
         self.report.item(Level::Changed, text, format!("{} {name}", f.reference()));
     }
 
@@ -528,7 +529,7 @@ impl<'a> Converter<'a> {
             "radius" => DimensionKind::Radial { leader: (c.distance(b).round() as Nm).max(1) },
             "leader" => DimensionKind::Leader { frame: TextFrame::None },
             other => {
-                let text = "Dimensions of kinds that KiCad does not have";
+                let text = word!("Dimensions of kinds that KiCad does not have");
                 self.report.item(Level::Lost, text, other);
                 return;
             }
@@ -559,7 +560,7 @@ impl<'a> Converter<'a> {
     fn tell_leftovers(&mut self, node: &Node) {
         let libraries = || node.list("libraries", "library");
         if libraries().any(|l| l.list("packages3d", "package3d").next().is_some()) {
-            let text = "The 3D models are not in the file, only links to Autodesk's servers";
+            let text = word!("The 3D models are not in the file, only links to Autodesk's servers");
             self.report.add(Level::Lost, text);
         }
     }

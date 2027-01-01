@@ -1,5 +1,6 @@
 //! Copper areas, and areas that forbid something.
 
+use ecad_say::word;
 use super::draw::{self, ERROR};
 use super::layers::class;
 use super::{Converter, code};
@@ -85,7 +86,7 @@ impl Converter<'_> {
         let Some(layer) = self.layers.copper(a.on.sub.into()) else { return };
         let outline = draw::outlines(self.file, key, a);
         if outline.is_empty() {
-            let text = "Copper areas without an outline";
+            let text = word!("Copper areas without an outline");
             self.report.item(Level::Lost, text, layer.name());
             return;
         }
@@ -98,7 +99,7 @@ impl Converter<'_> {
             on.is_some_and(|on| on.class == class::COPPER)
         };
         if !shapes.is_empty() && !shapes.iter().any(is_copper) {
-            let text = "Areas without a net that made no copper";
+            let text = word!("Areas without a net that made no copper");
             self.report.item(Level::Info, text, layer.name());
             return;
         }

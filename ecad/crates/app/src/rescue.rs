@@ -5,7 +5,7 @@
 //! was never saved, and the next start offers to bring it back. The files of the project are never
 //! touched.
 
-use ecad_say::{Said, say};
+use ecad_say::{say, Said};
 use crate::app::App;
 use crate::change::{Stamp, Versions};
 use crate::document::Document;
@@ -74,7 +74,7 @@ pub struct Rescue {
     writer: Option<std::thread::JoinHandle<()>>,
     busy: Arc<AtomicBool>,
     /// Why the last state could not be written down.
-    trouble: Arc<Mutex<Option<String>>>,
+    trouble: Arc<Mutex<Option<Said>>>,
     has_warned: bool,
     kept: [Option<State>; 2],
     due: Option<f64>,
@@ -272,7 +272,7 @@ impl Rescue {
                     }
                 };
                 if let Ok(mut wrong) = wrong.lock() {
-                    *wrong = result.err().map(|e| e.to_string());
+                    *wrong = result.err().map(|e| Said::of(&e));
                 }
                 writing.store(false, SeqCst);
             }
@@ -305,7 +305,7 @@ impl Rescue {
         let _ = fs::remove_dir_all(&self.folder);
     }
 
-    fn trouble(&self) -> Option<String> {
+    fn trouble(&self) -> Option<Said> {
         self.trouble.lock().ok()?.clone()
     }
 
@@ -443,11 +443,11 @@ impl Document {
     }
 
     /// Opens a document with the work that was not saved.
-    pub(crate) fn recover(lost: &LostDoc) -> Result<Document, String> {
-        let read = |copy: &Path| fs::read_to_string(copy).map_err(|e| e.to_string());
+    pub(crate) fn recover(lost: &LostDoc) -> Result<Document, Said> {
+        let read = |copy: &Path| fs::read_to_string(copy).map_err(|e| Said::of(&e));
         if lost.path.extension().is_none_or(|e| e != "kicad_sch") {
             let (stamp, _, copy) = lost.files.first().ok_or(say!("nothing was kept"))?;
-            let mut board = Board::open_as(&lost.path, read(copy)?).map_err(|e| e.to_string())?;
+            let mut board = Board::open_as(&lost.path, read(copy)?).map_err(|e| Said::of(&e))?;
             for (_, original, copy) in &lost.files[1..] {
                 let text = Some(read(copy)?.into());
                 match original.extension() {
@@ -464,10 +464,10 @@ impl Document {
         }
         let mut known = Vec::new();
         for (_, original, copy) in &lost.files {
-            let page = Page::parse(read(copy)?).map_err(|e| e.to_string())?;
+            let page = Page::parse(read(copy)?).map_err(|e| Said::of(&e))?;
             known.push((original.clone(), page));
         }
-        let design = Design::load_with(&lost.path, known).map_err(|e| e.to_string())?;
+        let design = Design::load_with(&lost.path, known).map_err(|e| Said::of(&e))?;
         let mut doc = Document::schematic(lost.path.clone(), design);
         doc.versions = Versions::unsaved();
         doc.versions.page_stamps = doc.page_stamps();

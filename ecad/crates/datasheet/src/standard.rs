@@ -1,5 +1,6 @@
 //! The sizes of packages that a standard fixes (JEDEC). Many data sheets only name the package.
 
+use ecad_say::say;
 use crate::outline::Outline;
 use crate::sold::Sold;
 use ecad_package::{Form, Size};
@@ -248,7 +249,7 @@ pub fn find(family: &str, pins: u32) -> Option<Outline> {
     let (s, None) = (all.next()?, all.next()) else { return None };
     let (_, long) = s.lengths.iter().find(|(n, _)| *n == pins)?;
     let mut out = with(s, family, pins, *long);
-    out.doubts.push(format!(
+    out.doubts.push(say!(
         "the sheet has no sizes, so those of the standard JEDEC {} were taken",
         s.name
     ));

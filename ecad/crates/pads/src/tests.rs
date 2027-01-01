@@ -391,7 +391,7 @@ fn nets(design: &Import) -> String {
 }
 
 fn notes(design: &Import, level: Level) -> Vec<String> {
-    design.report.notes.iter().filter(|n| n.level == level).map(|n| n.line()).collect()
+    design.report.notes.iter().filter(|n| n.level == level).map(|n| String::from(n.said())).collect()
 }
 
 fn field<'a>(symbol: &'a ecad_import::schematic::Symbol, name: &str) -> &'a str {
@@ -567,7 +567,7 @@ fn files_that_cannot_be_read_say_why() {
     for (data, why) in all {
         assert!(crate::import("Main", data).is_none());
         let text = crate::trouble(data).unwrap();
-        assert!(text.contains(why) && text.contains("File > Export"), "{text}");
+        assert!(text.contains(why) && text.contains("File > Export"), "{text:?}");
     }
 }
 

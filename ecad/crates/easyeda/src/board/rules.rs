@@ -1,5 +1,6 @@
 //! Design rules.
 
+use ecad_say::word;
 use super::net_name;
 use crate::document::Document;
 use ecad_geom::Nm;
@@ -60,7 +61,7 @@ fn classes(d: &Document, out: &mut Rules, report: &mut Report) {
         let named = nets.filter(|(_, rule)| rule.as_str() == Some(name));
         one.nets.extend(named.map(|(net, _)| net_name(net)));
         if one.nets.is_empty() {
-            let text = "Design rules that name no nets. They are here as net classes, which nets can be put into";
+            let text = word!("Design rules that name no nets. They are here as net classes, which nets can be put into");
             report.item(Level::Changed, text, name.as_str());
         }
         out.classes.push(one);

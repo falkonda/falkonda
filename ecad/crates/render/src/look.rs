@@ -1,5 +1,6 @@
 //! The colours of designs: the usual ones, and others to choose from.
 
+use ecad_say::word;
 use crate::Paint;
 use ecad_board::Layer;
 use ecad_scene::{Ink, Scene, Surface};
@@ -186,13 +187,13 @@ impl Look {
         Look {
             body: Some(hex(0x23282F, 1.0)),
             pads: Some(hex(0xE3B66A, 1.0)),
-            ..Look::new("Dark", DARK, DARK, 0x0E1012, dark_ink)
+            ..Look::new(word!("Dark"), DARK, DARK, 0x0E1012, dark_ink)
         }
     }
 
     /// Dark things on paper.
     pub fn light() -> Look {
-        let mut out = Look::new("Light", 0xE9ECEF, 0xF8F9FA, 0xC4CAD1, ink);
+        let mut out = Look::new(word!("Light"), 0xE9ECEF, 0xF8F9FA, 0xC4CAD1, ink);
         (out.body, out.pads) = (Some(hex(0xFFFFFF, 1.0)), Some(hex(0xC08A2E, 1.0)));
         // What lies further down gets lighter on paper, so copper begins darker.
         out.layers = [
@@ -208,7 +209,7 @@ impl Look {
 
     /// For eyes that need it, or a room full of sun.
     pub fn strong() -> Look {
-        let mut out = Look::new("High contrast", 0x000000, 0x000000, 0x4A4A4A, dark_ink);
+        let mut out = Look::new(word!("High contrast"), 0x000000, 0x000000, 0x4A4A4A, dark_ink);
         (out.body, out.pads) = (Some(hex(0x1C1C1C, 1.0)), Some(hex(0xFFD27A, 1.0)));
         out.layers = [(Layer::F_SILK, 0xFFFFFF, 1.0)].map(|(l, rgb, a)| (l, hex(rgb, a))).into();
         out.stand_out(4.5)

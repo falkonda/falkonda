@@ -49,7 +49,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let good: Vec<&(String, Outline)> =
             found.iter().filter(|f| f.1.doubts.is_empty()).collect();
         for (sheet, o) in found.iter().filter(|f| !f.1.doubts.is_empty()) {
-            println!("{code} {sheet}: {}", o.doubts.join("; "));
+            println!("{code} {sheet}: {}", o.doubts.iter().map(|d| d.english()).collect::<Vec<_>>().join("; "));
         }
         // The sizes that most sheets give.
         let votes = |o: &Outline| good.iter().filter(|g| g.1.sizes == o.sizes).count();

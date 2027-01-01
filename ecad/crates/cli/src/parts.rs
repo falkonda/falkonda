@@ -100,7 +100,7 @@ pub fn keep_with(design: &Design, schematic: &Path) -> Result<ecad_parts::Kept, 
 fn packs(words: &[&str]) -> Outcome {
     let outside = Outside::of_user().ok_or("no folder for own parts is known")?;
     let (all, wrong) = outside.all();
-    wrong.iter().for_each(|w| eprintln!("warning: {w}"));
+    wrong.iter().for_each(|w| eprintln!("warning: {}", w.english()));
     let show = |a: &ecad_library::outside::Added| {
         let count = |l: &[PackedLibrary]| l.iter().map(|l| l.parts.len()).sum::<usize>();
         let (size, here) = a.size();
@@ -301,7 +301,7 @@ fn find(words: &[&str]) -> Outcome {
         return Err("what are you looking for?".into());
     }
     let libraries = Libraries::for_project(Path::new(folder));
-    libraries.warnings.iter().for_each(|w| eprintln!("warning: {w}"));
+    libraries.warnings.iter().for_each(|w| eprintln!("warning: {}", w.english()));
     let list = if footprints { &libraries.footprints } else { &libraries.symbols };
     let read = |l: &Library| -> Vec<(String, SymbolInfo, Searchable)> {
         let all = if footprints { l.footprint_infos() } else { l.symbol_infos() };
@@ -597,7 +597,7 @@ fn about(part: &Ready) -> String {
         text += ": checked twice";
     }
     for open in &part.open {
-        text += &format!("\n    look at this: {open}");
+        text += &format!("\n    look at this: {}", open.english());
     }
     text
 }

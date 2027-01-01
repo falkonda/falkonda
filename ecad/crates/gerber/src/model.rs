@@ -2,6 +2,7 @@
 //!
 //! Lengths are nanometres and y goes down, as on our boards. The files have it the other way round.
 
+use ecad_say::{Said, say};
 use ecad_geom::{Angle, Arc as Curve, Chain, Geometry, Nm, Pt, Rect, Vec2, pt, round};
 use ecad_import::board::{Copper, Layer, PadShape};
 use ecad_import::outline::{solid, stroke};
@@ -26,7 +27,7 @@ pub struct Plot {
     pub program: Option<String>,
     pub parts: BTreeMap<Arc<str>, Part>,
     /// What was not understood, in words.
-    pub faults: Vec<String>,
+    pub faults: Vec<Said>,
 }
 
 /// What the files know about a part.
@@ -519,8 +520,8 @@ impl What {
 }
 
 /// What to say when things were left out for being too far away.
-pub(crate) fn far_away(n: usize) -> String {
-    format!("{n} things lie almost a metre away or more, which no board does, so they are left out")
+pub(crate) fn far_away(n: usize) -> Said {
+    say!("{n} things lie almost a metre away or more, which no board does, so they are left out")
 }
 
 impl Plot {

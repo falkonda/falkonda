@@ -1,6 +1,7 @@
 //! A drawing of a case, or of the board itself: which of its lines are closed, which of them is
 //! the board, and which are holes in it.
 
+use ecad_say::{Said, say};
 use crate::dxf::{Lines, Stroke, lines};
 use crate::fit;
 use crate::form::Kind;
@@ -229,10 +230,10 @@ fn inner(ring: &Ring) -> Option<Pt> {
 }
 
 impl Drawing {
-    pub fn read(bytes: &[u8]) -> Result<Drawing, String> {
+    pub fn read(bytes: &[u8]) -> Result<Drawing, Said> {
         let lines = lines(bytes)?;
         if lines.strokes.is_empty() {
-            return Err("The drawing has no lines".into());
+            return Err(say!("The drawing has no lines"));
         }
         let said = lines.unit.unwrap_or(1.0);
         let is_guess = lines.unit.is_none();
@@ -260,7 +261,7 @@ impl Drawing {
     }
 
     /// The same drawing, if one of its units is this many millimetres.
-    pub fn in_unit(&self, unit: f64) -> Result<Drawing, String> {
+    pub fn in_unit(&self, unit: f64) -> Result<Drawing, Said> {
         Drawing::with(self.lines.clone(), unit)
     }
 
@@ -271,10 +272,10 @@ impl Drawing {
         w.max(h) as f64 / f64::from(MM)
     }
 
-    fn with(lines: Lines, unit: f64) -> Result<Drawing, String> {
+    fn with(lines: Lines, unit: f64) -> Result<Drawing, Said> {
         let (middle, size) = bounds(&lines);
         if size * unit > MOST {
-            return Err(format!("The drawing is {:.0} m large", size * unit / 1000.0));
+            return Err(say!("The drawing is {:.0} m large", size * unit / 1000.0));
         }
         let mut layers: Vec<&str> = lines.strokes.iter().map(|s| s.1.as_str()).collect();
         layers.sort_unstable();
@@ -463,13 +464,13 @@ pub struct Plan {
 
 impl Plan {
     /// Chooses the board: on a layer that says so, or what goes into the case, or the largest.
-    pub fn read(bytes: &[u8]) -> Result<Plan, String> {
+    pub fn read(bytes: &[u8]) -> Result<Plan, Said> {
         Plan::of(Drawing::read(bytes)?)
     }
 
-    fn of(drawing: Drawing) -> Result<Plan, String> {
+    fn of(drawing: Drawing) -> Result<Plan, Said> {
         if drawing.loops.is_empty() {
-            return Err("Nothing in the drawing is closed all around".into());
+            return Err(say!("Nothing in the drawing is closed all around"));
         }
         let is_named = |l: &Loop| {
             let name = l.layer.to_lowercase();
@@ -515,7 +516,7 @@ impl Plan {
     }
 
     /// The same drawing in another unit.
-    pub fn in_unit(&self, unit: f64) -> Result<Plan, String> {
+    pub fn in_unit(&self, unit: f64) -> Result<Plan, Said> {
         let new = self.drawing.in_unit(unit)?;
         // The same lines, unless some are too small now.
         if new.loops.len() != self.drawing.loops.len() {
@@ -525,19 +526,19 @@ impl Plan {
     }
 
     /// The edge of the board and its holes, with the middle of the board here.
-    pub fn paths_at(&self, center: Pt) -> Result<Vec<Path>, String> {
+    pub fn paths_at(&self, center: Pt) -> Result<Vec<Path>, Said> {
         let by = center - self.center();
         Ok(self.paths()?.iter().map(|p| p.moved(by)).collect())
     }
 
     /// The edge of the board and its holes, as they lie in the drawing.
-    pub fn paths(&self) -> Result<Vec<Path>, String> {
+    pub fn paths(&self) -> Result<Vec<Path>, Said> {
         let line = &self.drawing.loops[self.board];
         let edge = match self.gap {
             ..=0 => Some(line.path.clone()),
             gap => inset(&line.path, gap),
         };
-        let mut paths = vec![edge.ok_or("The gap leaves nothing")?];
+        let mut paths = vec![edge.ok_or_else(|| say!("The gap leaves nothing"))?];
         paths.extend(self.holes.iter().map(|h| self.drawing.loops[*h].path.clone()));
         Ok(paths)
     }

@@ -5,6 +5,7 @@
 //! follow right behind it. The first table is about the whole design, and each sheet has one more.
 //! Lengths are in units of 2 mils. All this was learned by comparing files with their text form.
 
+use ecad_say::{Said, say};
 use super::design::*;
 use ecad_geom::{Pt, pt};
 use ecad_import::Compound;
@@ -26,17 +27,17 @@ pub fn is_schematic(head: &[u8]) -> bool {
 }
 
 /// Why a file can't be read, in words for its owner.
-pub fn trouble(data: &[u8]) -> Option<String> {
+pub fn trouble(data: &[u8]) -> Option<Said> {
     if !is_schematic(data) || read(data).is_some() {
         return None;
     }
-    let why = match version(data) {
-        VERSION => "is damaged or not complete".to_owned(),
-        v => format!("is of file version {v}, and only {VERSION} can be read so far"),
-    };
-    Some(format!(
-        "This schematic of PADS Logic {why}. In PADS Logic, File > Export saves it as text (.txt), which can be read"
-    ))
+    Some(match version(data) {
+        VERSION => say!("This schematic of PADS Logic is damaged or not complete. In PADS Logic, File > Export saves it as text (.txt), which can be read"),
+        v => {
+            let (v, known) = (v.to_string(), VERSION.to_string());
+            say!("This schematic of PADS Logic is of file version {v}, and only {known} can be read so far. In PADS Logic, File > Export saves it as text (.txt), which can be read")
+        }
+    })
 }
 
 fn version(data: &[u8]) -> u16 {

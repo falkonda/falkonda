@@ -1,7 +1,7 @@
 //! The shape of the board: a few to choose from, with sizes one types. It is shown on the board
 //! before it is taken. A board that we made is made again in its new shape.
 
-use ecad_say::{Said, say, word};
+use ecad_say::{say, word, Said};
 use crate::app::{App, Command};
 use crate::document::{Document, Target};
 use crate::facts::Unit;
@@ -236,7 +236,7 @@ impl Shaping {
     }
 
     /// Changes one of the sizes, or says why that cannot be.
-    fn set(&mut self, size: usize, to: Nm) -> Result<(), String> {
+    fn set(&mut self, size: usize, to: Nm) -> Result<(), Said> {
         if self.plan.is_some() {
             self.change_plan(|p| p.gap = to.max(0));
         } else if let Some(form) = self.form {
@@ -282,7 +282,7 @@ impl Sketch {
     }
 
     /// What is to be cut, or why that cannot be. Nothing if the board has that shape already.
-    fn next_paths(&self) -> Result<Vec<Path>, String> {
+    fn next_paths(&self) -> Result<Vec<Path>, Said> {
         if let Some(planned) = self.shape.as_ref().and_then(Shaping::plan) {
             return planned.paths.clone();
         }
@@ -700,7 +700,7 @@ impl App {
             }
         };
         match s.plan.as_ref().map(|p| (&p.paths, p.notes())) {
-            Some((Err(why), _)) => tell(&Said::known(why.clone()), theme::ERROR),
+            Some((Err(why), _)) => tell(why, theme::ERROR),
             Some((_, notes)) => {
                 tell(&words, color);
                 tell(&notes.unwrap_or_default(), theme::QUIET);

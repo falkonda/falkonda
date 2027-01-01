@@ -7,6 +7,7 @@ mod parts;
 mod rules;
 mod zones;
 
+use ecad_say::word;
 use super::archive::{Archive, Document, Sheets};
 use super::row::Row;
 use super::shape::{MIL, mil};
@@ -247,19 +248,19 @@ impl Converter<'_> {
     /// What was found out while reading.
     fn tell(&mut self) {
         for (kind, count) in std::mem::take(&mut self.unknown) {
-            let text = "Things of a kind that is not known here";
+            let text = word!("Things of a kind that is not known here");
             self.report.item(Level::Lost, text, format!("{kind} ({count})"));
         }
         if self.has_models {
             let text = if self.guessed {
-                "The 3D models are only on EasyEDA's servers, not in the file. Simple bodies with the right outlines stand in for them, some with a guessed height"
+                word!("The 3D models are only on EasyEDA's servers, not in the file. Simple bodies with the right outlines stand in for them, some with a guessed height")
             } else {
-                "The 3D models are only on EasyEDA's servers, not in the file. Simple bodies with the right outlines and heights stand in for them"
+                word!("The 3D models are only on EasyEDA's servers, not in the file. Simple bodies with the right outlines and heights stand in for them")
             };
             self.report.add(Level::Changed, text);
         }
         if self.has_fonts {
-            let text = "Texts in other fonts now have the usual letters, at the same places";
+            let text = word!("Texts in other fonts now have the usual letters, at the same places");
             self.report.add(Level::Changed, text);
         }
     }
@@ -285,7 +286,7 @@ impl Converter<'_> {
         }
         let layers = self.layers.all(layer);
         if layers.is_empty() && layer != number::AIRWIRES {
-            let text = "Things on layers that have no place here";
+            let text = word!("Things on layers that have no place here");
             self.report.item(Level::Lost, text, format!("{} on layer {layer}", r.kind));
         }
         layers
@@ -300,7 +301,7 @@ impl Converter<'_> {
     /// Counts what nothing here reads.
     fn other(&mut self, r: &Row) {
         if r.kind == "OBJ" {
-            let text = "Pictures and files that were put into the drawing";
+            let text = word!("Pictures and files that were put into the drawing");
             self.report.item(Level::Lost, text, r.text("fileName"));
         } else if !KNOWN.contains(&r.kind.as_str()) {
             *self.unknown.entry(r.kind.clone()).or_default() += 1;
@@ -331,7 +332,7 @@ impl Converter<'_> {
                     .for_each(|d| d.net = net);
                 self.board.drawings.extend(all);
                 if r.yes("isBridgingCopper") {
-                    let text = "Copper that joins several nets on purpose. The design check will report it as a short circuit";
+                    let text = word!("Copper that joins several nets on purpose. The design check will report it as a short circuit");
                     self.report.item(Level::Changed, text, r.text("netName"));
                 }
             }
@@ -428,7 +429,7 @@ impl Converter<'_> {
         let layers = book.blind(&kind);
         let layers = layers.and_then(|(a, b)| self.layers.get(a).zip(self.layers.get(b)));
         let Some((a, b)) = layers else {
-            let text = "Vias that only join some layers and now go through the whole board, as the file does not say which layers";
+            let text = word!("Vias that only join some layers and now go through the whole board, as the file does not say which layers");
             self.report.item(Level::Changed, text, kind);
             return via;
         };

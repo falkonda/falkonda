@@ -1,7 +1,7 @@
 //! Several boards that are one product, on one page: the boards with their plugs and what joins them, what is wrong
 //! between them, and what seems to belong together. Every change is in the file at once, and can be undone.
 
-use ecad_say::{Said, Say, code, say};
+use ecad_say::{Say, Said, code, say};
 use crate::app::{App, Request};
 use crate::document::{Document, Goal, Target};
 use crate::icons::Icon;
@@ -71,7 +71,7 @@ pub struct Joined {
     branching: Option<End>,
     /// The wire that somebody chooses a colour for.
     dyeing: Option<usize>,
-    making: Option<Receiver<Result<Folder, String>>>,
+    making: Option<Receiver<Result<Folder, Said>>>,
     made: Option<Folder>,
     trouble: Option<Said>,
     /// The same in 3D, and the board that is chosen there.
@@ -221,7 +221,7 @@ impl Joined {
         if self.is_kept || self.product.boards.len() > 1 {
             let done = self.product.save(&self.file);
             self.is_kept |= done.is_ok();
-            self.trouble = done.err().map(|e| say!("It could not be saved: {}", crate::unread::unwritten(&e).english()));
+            self.trouble = done.err().map(|e| say!("It could not be saved: {}", crate::unread::unwritten(&e)));
         }
         self.follow();
     }
@@ -429,7 +429,7 @@ impl App {
                 page.read.extend(read);
                 page.follow();
             }
-            Some(None) => return self.tell(say!("The boards could not be read: {FAULT}"), true),
+            Some(None) => return self.tell(say!("The boards could not be read: {FAULT}", FAULT = Said::known(FAULT)), true),
             None => {}
         }
         if page.reading.is_none() {
@@ -449,7 +449,7 @@ impl App {
         }
         if let Some(done) = page.starting.as_ref().and_then(answered) {
             page.starting = None;
-            match done.unwrap_or_else(|| Err(FAULT.into())) {
+            match done.unwrap_or_else(|| Err(Said::known(FAULT))) {
                 Ok((product, begun)) => {
                     page.change(|p| *p = product);
                     (page.start, page.picked, page.begun) = (None, None, Some(begun));
@@ -461,7 +461,7 @@ impl App {
         }
         if let Some(done) = page.saving.as_ref().and_then(answered) {
             page.saving = None;
-            match done.unwrap_or_else(|| Err(FAULT.into())) {
+            match done.unwrap_or_else(|| Err(Said::known(FAULT))) {
                 Ok((file, parts)) => {
                     let name = file.file_name().unwrap_or_default().to_string_lossy();
                     self.tell(say!("“{name}” is written next to the product, with {parts} parts"), false);
@@ -472,7 +472,7 @@ impl App {
         }
         if let Some(done) = page.making.as_ref().and_then(answered) {
             page.making = None;
-            match done.unwrap_or_else(|| Err(FAULT.into())) {
+            match done.unwrap_or_else(|| Err(Said::known(FAULT))) {
                 Ok(folder) => page.made = Some(folder),
                 Err(e) => page.trouble = Some(say!("The files could not be written: {e}")),
             }

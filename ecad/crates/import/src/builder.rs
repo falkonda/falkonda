@@ -1,5 +1,6 @@
 //! Puts a page of a schematic together: parts, wires that connect to them, names and marks.
 
+use ecad_say::word;
 use crate::lines::{Spots, cut, onto, touches};
 use crate::schematic::{
     Direction, Field, Image, Label, LabelKind, Page, Part, Power, Symbol, SymbolItem, SymbolThing,
@@ -194,7 +195,7 @@ impl<'a> Builder<'a> {
                 (Some(p), _) => l.at = p,
                 (None, Some(w)) => l.at = onto(w, l.at),
                 (None, None) => {
-                    let text = "Net labels that touch no wire, in the original too";
+                    let text = word!("Net labels that touch no wire, in the original too");
                     self.report.item(Level::Info, text, format!("{} on {}", l.name, self.title));
                 }
             }
@@ -303,7 +304,7 @@ impl<'a> Builder<'a> {
                 }
             } else {
                 let text =
-                    "Marks for open pins are left out where something is connected, or nothing is";
+                    word!("Marks for open pins are left out where something is connected, or nothing is");
                 self.report.item(Level::Info, text, self.title);
             }
         }
@@ -322,13 +323,13 @@ impl<'a> Builder<'a> {
         match image {
             Some(i) => {
                 if is_turned {
-                    let text = "Pictures that were turned are upright now";
+                    let text = word!("Pictures that were turned are upright now");
                     self.report.item(Level::Changed, text, self.title);
                 }
                 self.page.images.push(i);
             }
             None => {
-                let text = "Pictures in formats that schematics can't show here";
+                let text = word!("Pictures in formats that schematics can't show here");
                 self.report.item(Level::Lost, text, self.title);
             }
         }
@@ -337,7 +338,7 @@ impl<'a> Builder<'a> {
     /// The page with a size. `sheet` is where its paper was.
     pub fn finish(mut self, sheet: Option<Rect>) -> Page {
         for (kind, count) in std::mem::take(&mut self.unknown) {
-            let text = "Things of a kind that is not known here";
+            let text = word!("Things of a kind that is not known here");
             self.report.item(Level::Lost, text, format!("{kind} ({count}) on {}", self.title));
         }
         let space = self.page.bounds(self.symbols);

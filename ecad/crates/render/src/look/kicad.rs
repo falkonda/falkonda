@@ -1,5 +1,6 @@
 //! The colours of KiCad, and the files that it and others keep colours in.
 
+use ecad_say::{Said, say};
 use super::{Look, hex, ink};
 use crate::look;
 use ecad_board::Layer;
@@ -115,8 +116,8 @@ impl Look {
     }
 
     /// A colour file of KiCad. What it leaves out is as in KiCad.
-    pub fn read(text: &str) -> Result<Look, String> {
-        let json: Value = serde_json::from_str(text).map_err(|e| format!("This is no colour file: {e}"))?;
+    pub fn read(text: &str) -> Result<Look, Said> {
+        let json: Value = serde_json::from_str(text).map_err(|e| say!("This is no colour file: {e}", e = e.to_string()))?;
         let mut out = Look::kicad();
         let mut found = 0;
         let mut take = |v: &Value| {
@@ -155,7 +156,7 @@ impl Look {
             out.inks.insert(Ink::NotFitted, c);
         }
         if found == 0 {
-            return Err("This file holds no colours of KiCad".to_owned());
+            return Err(say!("This file holds no colours of KiCad"));
         }
         // Holes are only a little lighter or darker than what is behind the board.
         let end = if super::is_dark(out.board) { 1.0 } else { 0.0 };

@@ -1,5 +1,6 @@
 //! Copper areas, planes, teardrops, and areas that forbid something.
 
+use ecad_say::word;
 use super::Converter;
 use super::draw::{self, ERROR, length, place};
 use crate::design::{Drop, Piece, Plane, Point, Pour, PourKind, Shape};
@@ -37,7 +38,7 @@ impl Converter<'_> {
             match border_of(p) {
                 Some(name) => parts.entry(name).or_default().push(p),
                 None => {
-                    let text = "Poured copper that belongs to no area";
+                    let text = word!("Poured copper that belongs to no area");
                     self.report.item(Level::Lost, text, p.name.as_str());
                 }
             }
@@ -48,12 +49,12 @@ impl Converter<'_> {
         for border in design.pours.iter().filter(|p| p.kind == PourKind::Border) {
             let Some((first, holes)) = border.pieces.split_first() else { continue };
             let Some(layer) = self.layers.copper(first.layer) else {
-                let text = "Areas to be poured on a layer without copper";
+                let text = word!("Areas to be poured on a layer without copper");
                 self.report.item(Level::Lost, text, border.name.as_str());
                 continue;
             };
             let Some(edge) = draw::chain(&first.shape) else {
-                let text = "Copper areas without an outline";
+                let text = word!("Copper areas without an outline");
                 self.report.item(Level::Lost, text, border.name.as_str());
                 continue;
             };
@@ -67,7 +68,7 @@ impl Converter<'_> {
             let width = Some(length(first.width)).filter(|w| *w > 0);
             let is_poured = full.contains(&first.layer);
             if copper.is_empty() && !is_poured && !full.is_empty() {
-                let text = "The file has only the outlines of these areas, so their copper is poured now";
+                let text = word!("The file has only the outlines of these areas, so their copper is poured now");
                 self.report.item(Level::Info, text, border.name.as_str());
             }
             self.board.zones.push(Zone {
@@ -119,7 +120,7 @@ impl Converter<'_> {
         for (n, l) in design.layers.iter().filter(|l| l.1.plane == Plane::Negative) {
             let Some(layer) = self.layers.copper(*n) else { continue };
             let [name] = &l.nets[..] else {
-                let text = "Planes whose net is not clear";
+                let text = word!("Planes whose net is not clear");
                 self.report.item(Level::Lost, text, l.name.as_str());
                 continue;
             };
@@ -148,18 +149,18 @@ impl Converter<'_> {
         let edge = draw::chain(&p.shape)?;
         let layers = self.copper_of(p.layer);
         if layers.iter().next().is_none() {
-            let text = "Areas that forbid something on a layer without copper";
+            let text = word!("Areas that forbid something on a layer without copper");
             self.report.item(Level::Lost, text, name);
             return None;
         }
         let l = p.limits;
         if let Some(height) = l.height {
-            let text = "Areas that limit the height of parts. They only have their names now";
+            let text = word!("Areas that limit the height of parts. They only have their names now");
             let what = format!("{name}, {} mm", ecad_geom::format_mm(length(height)));
             self.report.item(Level::Lost, text, what);
         }
         if l.tests {
-            self.report.item(Level::Lost, "Areas that forbid test points", name);
+            self.report.item(Level::Lost, word!("Areas that forbid test points"), name);
         }
         let keepout = Keepout {
             tracks: l.tracks,

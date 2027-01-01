@@ -56,7 +56,7 @@ pub(crate) struct Fanout {
 struct Found {
     out: Escaped,
     head: Scene,
-    says: Vec<String>,
+    says: Vec<Said>,
     open: Vec<Trouble>,
     /// What would lead more pads out. None while that is being tried.
     ideas: Option<Vec<Idea>>,
@@ -473,11 +473,6 @@ struct View<'a> {
     pressed: Option<Pressed>,
 }
 
-/// The first letter as a sentence begins.
-fn sentence(words: &str) -> String {
-    let mut all = words.chars();
-    all.next().map_or(String::new(), |c| c.to_uppercase().collect::<String>() + all.as_str())
-}
 
 impl View<'_> {
     fn words(&mut self, words: impl ecad_say::Say, size: f32, color: theme::Color) {
@@ -507,7 +502,7 @@ impl View<'_> {
         }
         let Some(found) = &self.f.found else { return };
         let color = if found.open.is_empty() { theme::TEXT } else { theme::WARNING };
-        self.words(&sentence(&found.out.headline()), theme::BODY, color);
+        self.words(&found.out.headline().large(), theme::BODY, color);
         if !found.out.changes.is_empty() && !looks_only && !self.f.is_looking() {
             let row = self.rest.cut_top(theme::BUTTON).inset(theme::PADDING, 0.0);
             if self.ui.main_button(say!("Put it on the board"), row) {
@@ -516,7 +511,7 @@ impl View<'_> {
             self.rest.cut_top(8.0);
         }
         for line in &found.says {
-            self.words(&sentence(line), theme::SMALL, theme::QUIET);
+            self.words(&line.clone().large(), theme::SMALL, theme::QUIET);
         }
     }
 
@@ -526,11 +521,11 @@ impl View<'_> {
         match &found.ideas {
             None => self.words(say!("Trying what would help…"), theme::SMALL, theme::QUIET),
             Some(ideas) if ideas.is_empty() => {
-                self.words(&sentence(found.out.last_word()), theme::SMALL, theme::QUIET);
+                self.words(&found.out.last_word().large(), theme::SMALL, theme::QUIET);
             }
             Some(ideas) => {
                 for idea in ideas {
-                    self.words(&sentence(&idea.says()), theme::SMALL, theme::TEXT);
+                    self.words(&idea.says().large(), theme::SMALL, theme::TEXT);
                     let label = match idea.what {
                         What::ViasInPads => say!("Put vias in the pads"),
                         What::OwnVia => say!("Take vias that fit"),
@@ -552,10 +547,8 @@ impl View<'_> {
         let open = self.f.found.iter().flat_map(|f| &f.open);
         for open in open {
             self.rest.cut_top(10.0);
-            let n = open.pads.len();
-            let count = if n == 1 { say!("1 pad stays") } else { say!("{n} pads stay") };
             self.words(
-                &say!("{count} open, as {}. A click goes there.", open.why),
+                &say!("{}. A click goes there.", open.says),
                 theme::SMALL,
                 theme::QUIET,
             );

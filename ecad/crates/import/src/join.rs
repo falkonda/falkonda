@@ -1,6 +1,7 @@
 //! Ties a board to its schematic, so that each part knows its symbol and both call the nets the
 //! same. What differs between the two in the other program is reported, not repaired.
 
+use ecad_say::{say, word};
 use crate::Import;
 use crate::board::{Board, Field, Footprint, Net, Text};
 use crate::report::{Level, Report};
@@ -121,7 +122,7 @@ pub fn join(
         let Some(c) = found.filter(|i| used.insert(*i)) else {
             *found = None;
             if !f.board_only {
-                let text = "Parts on the board that are not in the schematic, in the original too";
+                let text = word!("Parts on the board that are not in the schematic, in the original too");
                 report.item(Level::Info, text, f.reference());
                 f.board_only = true;
             }
@@ -130,13 +131,13 @@ pub fn join(
         let c = &circuit.components[c];
         matching += 1;
         if f.reference() != c.reference {
-            let text = "Parts that have another designator on the board than in the schematic, in the original too";
+            let text = word!("Parts that have another designator on the board than in the schematic, in the original too");
             report.item(Level::Info, text, format!("{} is {}", f.reference(), c.reference));
         }
         f.take_from(c);
     }
     for (_, c) in circuit.components.iter().enumerate().filter(|(i, _)| !used.contains(i)) {
-        let text = "Parts of the schematic that are not on the board, in the original too";
+        let text = word!("Parts of the schematic that are not on the board, in the original too");
         report.item(Level::Info, text, c.reference.as_str());
     }
 
@@ -155,7 +156,7 @@ pub fn join(
         };
         if !wired.is_empty() {
             let text =
-                "Pins on a net whose part on the board has no pad for them, in the original too";
+                word!("Pins on a net whose part on the board has no pad for them, in the original too");
             report.item(Level::Info, text, list(&wired));
         }
         if !loose.is_empty() {
@@ -167,11 +168,11 @@ pub fn join(
         let nets = board.nets.iter().skip(1).filter(|n| !n.starts_with("unconnected-(")).count();
         report.add(
             Level::Info,
-            format!("Checked: the schematic and the board agree on all {nets} nets of the {matching} parts they share"),
+            say!("Checked: the schematic and the board agree on all {nets} nets of the {matching} parts they share"),
         );
     }
     for pins in open {
-        let text = "Unused pins whose part on the board has no pad for them, in the original too";
+        let text = word!("Unused pins whose part on the board has no pad for them, in the original too");
         report.item(Level::Info, text, pins);
     }
     joined
@@ -312,7 +313,7 @@ fn name_nets(
                 n if n.starts_with("unconnected-(") => "no net".to_owned(),
                 n => ecad_sexpr::markup::unescape(n),
             };
-            let text = "Pads whose net on the board is not that of the schematic, in the original too. Updating the board from the schematic would change them";
+            let text = word!("Pads whose net on the board is not that of the schematic, in the original too. Updating the board from the schematic would change them");
             let what = format!("{reference}.{} {} / {}", p.number, shown(&here), shown(&pin.net));
             report.item(Level::Info, text, what);
         }

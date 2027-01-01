@@ -2,6 +2,7 @@
 //! Moves, turns and mirrors items by changing the coordinates in the file's tree. The rules are
 //! those of the `Rotate`, `MirrorHorizontally` and `MirrorVertically` functions of KiCad's items.
 
+use ecad_say::word;
 use crate::edit::{Edit, field_name};
 use crate::model::*;
 use ecad_edit::EditError;
@@ -103,7 +104,7 @@ impl Edit<'_> {
             "text_box" => self.move_box(n, m),
             "table" => self.move_table(n, m),
             "image" if !moves_only => {
-                return Err(EditError::Unsupported(n, "pictures cannot be turned yet"));
+                return Err(EditError::Unsupported(n, word!("pictures cannot be turned yet")));
             }
             "bus_entry" => {
                 self.move_points(n, m);

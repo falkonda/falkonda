@@ -1,5 +1,6 @@
 //! Which layer of ours each layer of Eagle is.
 
+use ecad_say::word;
 use crate::rules::DesignRules;
 use crate::xml::Node;
 use ecad_import::board::{Layer, LayerDef, LayerKind, LayerSet};
@@ -95,7 +96,7 @@ impl Layers {
             match free.next() {
                 Some(layer) => _ = l.others.insert(n, layer),
                 None => {
-                    let text = "Drawings on layers beyond the 45 that KiCad has for them";
+                    let text = word!("Drawings on layers beyond the 45 that KiCad has for them");
                     report.item(Level::Lost, text, l.name(n));
                 }
             }
@@ -166,7 +167,7 @@ impl Layers {
                 !["Route", "Top", "Bottom", "layer "].contains(&usual)
             });
             if number.is_none() {
-                let text = "KiCad needs an even number of copper layers, so an empty one was added";
+                let text = word!("KiCad needs an even number of copper layers, so an empty one was added");
                 report.item(Level::Changed, text, layer.name());
             }
             all.push(LayerDef { layer, name, kind: LayerKind::Signal });

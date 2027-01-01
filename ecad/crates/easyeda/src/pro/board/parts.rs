@@ -1,5 +1,6 @@
 //! Parts, and the footprints they are made of.
 
+use ecad_say::word;
 use super::super::archive::{Archive, Device, Document, wanted};
 use super::super::row::{Row, number as read_number, text};
 use super::super::shape::{self, MIL, mil};
@@ -175,13 +176,13 @@ impl Converter<'_> {
             // Holes without copper may have none.
             let own = hole.filter(|h| h.x == h.y).map(|h| hole_pad(center, h.x));
             if own.is_none() {
-                self.report.item(Level::Lost, "Pads without a size or a shape", what());
+                self.report.item(Level::Lost, word!("Pads without a size or a shape"), what());
             }
             return own;
         };
         let through = layer == number::MULTI && hole.is_some();
         if layer != number::MULTI && hole.is_some() {
-            let text = "Holes in pads that are only on one side";
+            let text = word!("Holes in pads that are only on one side");
             self.report.item(Level::Lost, text, what());
         }
 
@@ -214,7 +215,7 @@ impl Converter<'_> {
             Form::Ring(_) => None,
         };
         let Some(front) = copper(shape) else {
-            self.report.item(Level::Lost, "Pads without a size or a shape", what());
+            self.report.item(Level::Lost, word!("Pads without a size or a shape"), what());
             return None;
         };
         let small = front.size.x.min(front.size.y);
@@ -239,7 +240,7 @@ impl Converter<'_> {
             if all.iter().any(|(_, c)| *c != front) {
                 stack = Stack::Custom(all);
             } else {
-                let text = "Pads that have another shape on some layers now have one on all";
+                let text = word!("Pads that have another shape on some layers now have one on all");
                 self.report.item(Level::Changed, text, what());
             }
         }
@@ -356,7 +357,7 @@ impl Converter<'_> {
                 }
                 "REGION" => f.zones.extend(self.region(r)),
                 "POUR" => {
-                    let text = "Copper areas inside of parts";
+                    let text = word!("Copper areas inside of parts");
                     self.report.item(Level::Lost, text, f.name.as_str());
                 }
                 _ => self.other(r),
@@ -388,7 +389,7 @@ impl Converter<'_> {
         let mut f = match template {
             Some(t) => self.board.templates[t.at].clone(),
             None => {
-                let text = "Parts whose footprints are not in the file";
+                let text = word!("Parts whose footprints are not in the file");
                 self.report.item(Level::Lost, text, reference.as_str());
                 let name = c.value("Footprint");
                 let name = if name.is_empty() { "Unknown".to_owned() } else { name };

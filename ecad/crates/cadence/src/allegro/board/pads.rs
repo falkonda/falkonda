@@ -1,5 +1,6 @@
 //! Pads and vias, both of which are made from padstacks.
 
+use ecad_say::word;
 use super::Converter;
 use super::draw::{self, ERROR, angle};
 use crate::allegro::blocks::{self, Block, Shape, Stack as Padstack};
@@ -108,7 +109,7 @@ impl Converter<'_> {
             0x16 | 0x17 => {
                 let copper = custom(symbol(self.file, s.drawing), hole);
                 return copper.map(|c| Copper { offset, ..c }).or_else(|| {
-                    let text = "Pads whose shape is missing in the file";
+                    let text = word!("Pads whose shape is missing in the file");
                     self.report.item(Level::Lost, text, name);
                     None
                 });
@@ -154,7 +155,7 @@ impl Converter<'_> {
                 return polygon(&own).map(|c| Copper { offset, ..c });
             }
             _ => {
-                let text = "Pads with a shape that is not known here became rectangles";
+                let text = word!("Pads with a shape that is not known here became rectangles");
                 self.report.item(Level::Changed, text, name);
                 PadShape::Rect
             }
@@ -262,7 +263,7 @@ impl Converter<'_> {
             }
         }
         if s.array.0 > 1 || s.array.1 > 1 {
-            let text = "Pads with several holes now have one";
+            let text = word!("Pads with several holes now have one");
             self.report.item(Level::Lost, text, name.as_str());
         }
         if !through && present.is_empty() {
@@ -274,7 +275,7 @@ impl Converter<'_> {
             Some(_) => PadKind::Mechanical,
         };
         if kind == PadKind::Mechanical && net != 0 {
-            let text = "Pads with a net whose hole has no copper";
+            let text = word!("Pads with a net whose hole has no copper");
             self.report.item(Level::Changed, text, name.as_str());
         }
         let [mask, paste] = margins.map(|m| m.first().copied());
@@ -311,7 +312,7 @@ impl Converter<'_> {
             filled += 1;
         }
         if filled > 0 {
-            let text = "Laser vias on top of each other are now marked as filled with copper, as they have to be";
+            let text = word!("Laser vias on top of each other are now marked as filled with copper, as they have to be");
             self.report.item(Level::Info, text, format!("{filled} of them"));
         }
         let gaps: HashSet<Layer> =
@@ -353,7 +354,7 @@ impl Converter<'_> {
                 _ => c.size.x.min(c.size.y),
             };
             if c.shape != PadShape::Circle {
-                let text = "Vias that are not round now are";
+                let text = word!("Vias that are not round now are");
                 self.report.item(Level::Changed, text, name.as_str());
             }
             if let Some(layer) = self.layers.copper(start + i) {

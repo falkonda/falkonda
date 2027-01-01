@@ -1,6 +1,7 @@
 //! Schematics and boards that belong together where neither file names the other, so what both call
 //! their parts and nets has to tell.
 
+use ecad_say::word;
 use crate::{Import, Level, Report, join};
 use std::collections::{BTreeSet, HashMap};
 
@@ -84,7 +85,7 @@ pub fn add_board(out: &mut Import, board: Import, program: &str) {
             out.rules.rename_nets(&new.collect());
         }
         (Err(e), _) => {
-            let text = "The board and the schematic could not be compared";
+            let text = word!("The board and the schematic could not be compared");
             report.item(Level::Lost, text, e);
         }
         _ => {}

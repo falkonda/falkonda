@@ -6,6 +6,7 @@ pub mod look;
 mod page;
 mod part;
 
+use ecad_say::word;
 use crate::document::Document;
 use crate::record::{Group, Record};
 use ecad_geom::{Pt, pt};
@@ -138,7 +139,7 @@ pub fn draw(docs: &[&Document], setting: &Setting) -> (Schematic, Report) {
         for unit in missing {
             report.item(
                 Level::Info,
-                "Units of parts that are on no sheet, in the original too",
+                word!("Units of parts that are on no sheet, in the original too"),
                 unit,
             );
         }
@@ -173,7 +174,7 @@ pub fn draw(docs: &[&Document], setting: &Setting) -> (Schematic, Report) {
         page.number = (i + 1).to_string();
         pages.push(page);
         if sheet.probes > 0 {
-            report.item(Level::Info, "Voltage probes of the simulation are left out", title);
+            report.item(Level::Info, word!("Voltage probes of the simulation are left out"), title);
         }
     }
 
@@ -227,7 +228,7 @@ pub fn symbols(
         let (symbols, _) = library.finish();
         let first = units[0].1;
         for kind in units.iter().flat_map(|(_, d)| &d.left_out) {
-            let text = "Things inside of symbols that have no place here";
+            let text = word!("Things inside of symbols that have no place here");
             report.item(Level::Lost, text, format!("{kind} in {}", first.name));
         }
         for mut s in symbols.all {

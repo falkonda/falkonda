@@ -1,6 +1,7 @@
 // Made from KiCad's source and changed, 2026. Copyright The KiCad Developers, GPL-3.0-or-later; see NOTICES.txt.
 //! Footprints from libraries: onto a board, or in the place of another one.
 
+use ecad_say::word;
 use crate::{Board, Edit};
 use crate::convert::{self, FIELD_ITEMS, field_name, field_text, id_name, knows};
 use crate::layer::Layer;
@@ -38,7 +39,7 @@ impl Board {
             return Err(EditError::NotAnItem(node));
         };
         if scale != (1.0, 1.0) {
-            return Err(EditError::Unsupported(node, "a footprint that was made larger or smaller"));
+            return Err(EditError::Unsupported(node, word!("a footprint that was made larger or smaller")));
         }
         // A board with nothing else, so that this takes as long on large ones.
         let mut alone = Doc::parse("(kicad_pcb)").map_err(EditError::Syntax)?;

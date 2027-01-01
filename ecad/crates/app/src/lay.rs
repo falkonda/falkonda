@@ -4,7 +4,7 @@
 //! layouts is picked. If it has an edge, the first layouts keep to that, and then come smaller boards
 //! with an edge of their own.
 
-use ecad_say::{Said, Say, say, word};
+use ecad_say::{word, say, Say, Said};
 use crate::app::{App, Command};
 use crate::auto::{MOVES, time, words_of_search};
 use crate::document::{Goal, Target, track_length};
@@ -1012,7 +1012,7 @@ impl App {
         let made = match running.result.try_recv() {
             Err(TryRecvError::Empty) => return,
             Err(TryRecvError::Disconnected) => Err(say!("this program has a fault there")),
-            Ok(made) => made.map_err(|e| e.to_string()).map_err(Said::from),
+            Ok(made) => made.map_err(|e| Said::of(&e)),
         };
         let Some(mut running) = self.layouts.running.take() else { return };
         let (trial, checks) = (running.trial.take(), running.checks.take());
@@ -1075,7 +1075,7 @@ impl App {
         let tried = match trial.result.try_recv() {
             Err(TryRecvError::Empty) => return,
             Err(TryRecvError::Disconnected) => Err(say!("this program has a fault there")),
-            Ok(tried) => tried.map_err(|e| e.to_string()).map_err(Said::from),
+            Ok(tried) => tried.map_err(|e| Said::of(&e)),
         };
         let (all, has_new_edge) = match tried {
             Ok(found) if found.goes_on => (found.all, found.has_new_edge),

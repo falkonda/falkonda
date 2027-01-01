@@ -2,7 +2,7 @@
 //! cooler ones, which are made in the background. Taking one is a single change: with it go finer
 //! rules, and smaller packages in the schematic, and one undo brings all of that back.
 
-use ecad_say::{Said, say, word, code};
+use ecad_say::{word, say, Said, code};
 use crate::app::{App, Command};
 use crate::document::Document;
 use crate::input::Key;
@@ -55,7 +55,7 @@ struct Running {
     watch: Arc<ecad_compute::Watch>,
     since: Instant,
     /// Each board as soon as it is done, and at the end why there are no more.
-    found: Receiver<Result<One, Option<String>>>,
+    found: Receiver<Result<One, Option<Said>>>,
 }
 
 impl Drop for Running {
@@ -358,7 +358,7 @@ impl App {
             let all =
                 layouts(&design, &project, &folder, &libraries, ask, &compute, &watch, &mut made);
             let _ = std::fs::remove_dir_all(&folder);
-            if send.send(Err(all.err().map(|e| e.to_string()))).is_ok() {
+            if send.send(Err(all.err().map(|e| Said::of(&*e)))).is_ok() {
                 wake();
             }
         });

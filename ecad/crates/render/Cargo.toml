@@ -11,6 +11,7 @@ rust-version.workspace = true
 card = ["dep:wgpu", "dep:bytemuck", "dep:pollster"]
 
 [dependencies]
+ecad-say.workspace = true
 ecad-scene.workspace = true
 ecad-geom.workspace = true
 ecad-project.workspace = true

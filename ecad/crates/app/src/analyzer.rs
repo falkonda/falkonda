@@ -427,7 +427,7 @@ impl Known {
             return Err(say!("it was stopped"));
         }
         let on =
-            radio(&self.advisor, &self.board, &load, &seen, band).map_err(|e| e.to_string())?;
+            radio(&self.advisor, &self.board, &load, &seen, band).map_err(|e| Said::of(&e))?;
         let with = |parts: &[Part]| Trace {
             hertz: on.fit.hertz.clone(),
             back: (0..on.fit.hertz.len()).map(|i| on.fit.at(i, &on.spots, parts).1).collect(),
@@ -504,7 +504,7 @@ impl Known {
         let (low, high) = (10e6, 10e9);
         let hertz: Vec<f64> =
             (0..COUNT).map(|i| low + (high - low) * i as f64 / (COUNT - 1) as f64).collect();
-        let seen = way(&self.advisor, &self.board, from, to, &hertz).map_err(|e| e.to_string())?;
+        let seen = way(&self.advisor, &self.board, from, to, &hertz).map_err(|e| Said::of(&e))?;
         let of =
             |i: usize| -> Vec<Complex> { seen.seen.values.iter().map(|s| s.at(i, 0)).collect() };
         let back = of(0);
@@ -806,9 +806,9 @@ impl App {
     /// Takes a file of an analyzer.
     pub fn open_measured(&mut self, path: &Path) {
         let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
-        let read = std::fs::read_to_string(path).map_err(|e| e.to_string());
+        let read = std::fs::read_to_string(path).map_err(|e| Said::of(&e));
         let read = read
-            .and_then(|t| Touchstone::read(&t, ports_by_name(&name)).map_err(|e| e.to_string()));
+            .and_then(|t| Touchstone::read(&t, ports_by_name(&name)).map_err(|e| Said::of(&e)));
         let values = match read {
             Ok(v) => v,
             Err(e) => return self.tell(say!("{name} cannot be read: {e}"), true),

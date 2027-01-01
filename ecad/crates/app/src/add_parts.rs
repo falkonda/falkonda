@@ -1,7 +1,7 @@
 //! Parts from part sites and from libraries of other programs. Their files are dropped on the
 //! window or chosen, go into the user's own library, and a single part hangs on the pointer then.
 
-use ecad_say::{Said, say};
+use ecad_say::{say, Said};
 use crate::parts::{FAULT, answered};
 use crate::app::{App, Request, Wake};
 use crate::input::Key;
@@ -127,13 +127,13 @@ pub(crate) fn is_address(text: &str) -> bool {
 }
 
 /// A symbol out of the user's own library.
-fn sample(store: &Store, id: &str) -> Result<Sample, String> {
+fn sample(store: &Store, id: &str) -> Result<Sample, Said> {
     let places = Places { own: store.folder().to_owned(), ..Places::default() };
-    let symbol = Libraries::with(&places).symbol(id).map_err(|e| e.to_string())?;
+    let symbol = Libraries::with(&places).symbol(id).map_err(|e| Said::of(&e))?;
     let name = id.split_once(':').map_or(id, |(_, name)| name);
     let alone = symbol.doc.write(Default::default());
     let info = SymbolLibrary::parse("", &symbol.path, alone).and_then(|l| l.info(name));
-    Sample::symbol(symbol, info.map_err(|e| e.to_string())?)
+    Sample::symbol(symbol, info.map_err(|e| Said::of(&e))?)
 }
 
 fn add(store: &Store, found: &Found) -> Result<Outcome, Said> {
@@ -167,10 +167,10 @@ fn add(store: &Store, found: &Found) -> Result<Outcome, Said> {
 
 /// Makes the parts that a data sheet is about, or only those that an order number means. Gives
 /// what a person has to look at.
-fn read_sheet(file: &Path, order: Option<&str>, found: &mut Found) -> Result<Vec<String>, Said> {
+fn read_sheet(file: &Path, order: Option<&str>, found: &mut Found) -> Result<Vec<Said>, Said> {
     let name = file.file_name().unwrap_or_default().to_string_lossy().into_owned();
     let bytes = std::fs::read(file).map_err(|e| format!("{name}: {e}"))?;
-    let pages = ecad_datasheet::read(bytes).map_err(|e| format!("{name}: {e}"))?;
+    let pages = ecad_datasheet::read(bytes).map_err(|e| say!("{name}: {}", e.said()))?;
     let mut parts = ecad_datasheet::make::parts(&pages, ecad_package::Density::default());
     if let Some(order) = order.filter(|_| !parts.is_empty()) {
         parts = ecad_datasheet::make::ordered(&pages, order, parts);
@@ -186,7 +186,7 @@ fn read_sheet(file: &Path, order: Option<&str>, found: &mut Found) -> Result<Vec
     for part in &parts {
         part.files().iter().for_each(|(name, text)| found.add(name, text.as_bytes()));
     }
-    let open = parts.iter().flat_map(|p| p.open.iter().map(|o| format!("{}: {o}", p.symbol.name)));
+    let open = parts.iter().flat_map(|p| p.open.iter().map(|o| say!("{}: {o}", p.symbol.name)));
     Ok(open.collect())
 }
 
@@ -277,7 +277,7 @@ impl Adding {
             for f in &files {
                 match f.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf")) {
                     true => match read_sheet(f, order.as_deref(), &mut found) {
-                        Ok(notes) => said.extend(notes.into_iter().map(Said::from)),
+                        Ok(notes) => said.extend(notes),
                         // One bad sheet does not hold up the others.
                         Err(why) if files.len() > 1 => said.push(why),
                         Err(why) => return Err(why),
@@ -360,7 +360,7 @@ impl App {
             }
         }
         let Some(outcome) = self.adding.coming.as_ref().and_then(answered) else { return };
-        let outcome = outcome.unwrap_or_else(|| Err(say!("This could not be added: {FAULT}")));
+        let outcome = outcome.unwrap_or_else(|| Err(say!("This could not be added: {FAULT}", FAULT = Said::known(FAULT))));
         self.adding.coming = None;
         if let Some(a) = self.adding.awaited.as_mut().filter(|a| a.is_reading) {
             a.is_reading = false;
@@ -459,7 +459,7 @@ impl App {
         if let Some(id) = take {
             let made = match list.sample.take() {
                 Some(sample) => Ok(sample),
-                None => self.own_parts().ok_or_else(String::new).and_then(|s| sample(&s, &id)),
+                None => self.own_parts().ok_or_else(Said::default).and_then(|s| sample(&s, &id)),
             };
             return match made {
                 Ok(sample) => self.hang(sample),

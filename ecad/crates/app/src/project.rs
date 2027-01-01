@@ -1,6 +1,6 @@
 //! The two halves of a project, its schematic and its board. One is shown, the other waits.
 
-use ecad_say::{say, code};
+use ecad_say::{code, Said, say};
 use crate::app::{App, Command};
 use crate::camera::Pose;
 use crate::document::{Document, Goal, Target};
@@ -19,7 +19,7 @@ pub struct Half {
 
 pub(crate) struct LoadingHalf {
     path: PathBuf,
-    result: Receiver<Result<Document, String>>,
+    result: Receiver<Result<Document, Said>>,
     /// What to do as soon as it is there.
     pub then: Option<Command>,
 }
@@ -145,7 +145,7 @@ impl App {
         let Some(loading) = &self.loading_other else { return };
         let result = match loading.result.try_recv() {
             Err(TryRecvError::Empty) => return,
-            Err(TryRecvError::Disconnected) => Err(code("reading it failed unexpectedly").to_owned()),
+            Err(TryRecvError::Disconnected) => Err(say!("reading it failed unexpectedly")),
             Ok(r) => r,
         };
         let Some(loading) = self.loading_other.take() else { return };

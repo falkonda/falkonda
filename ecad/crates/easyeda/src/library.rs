@@ -1,6 +1,7 @@
 //! Libraries: symbols and footprints that were saved by themselves, and the parts of designs. People
 //! can only save their own parts one by one, or as a design that has all of them.
 
+use ecad_say::word;
 use crate::document::{Document, File, Kind};
 use crate::sheet::symbols;
 use crate::{PROGRAM, board, designs, read_design};
@@ -15,7 +16,7 @@ pub fn import_library(data: &[u8]) -> Option<Library> {
     let file = File::read(data)?;
     let mut out = Library { source: PROGRAM.to_owned(), ..Library::default() };
     for b in &file.broken {
-        out.report.item(Level::Lost, "Files that could not be read", b.as_str());
+        out.report.item(Level::Lost, word!("Files that could not be read"), b.as_str());
     }
     let mut names: HashMap<String, String> = HashMap::new();
     for d in file.all(Kind::Footprint) {

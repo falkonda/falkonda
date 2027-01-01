@@ -3,6 +3,7 @@
 //! drawing, `TX00055.001`. The table of order numbers names the packages in the same way, so it is
 //! known which product comes in which. The name repeats the size of the body, which is a check.
 
+use ecad_say::{Said, say};
 use crate::copper;
 use crate::ends::Order;
 use crate::outline::{self, Outline, family};
@@ -129,7 +130,7 @@ pub fn read(page: &Page, number: usize) -> Option<Outline> {
         let fits = |a: f64, s: &Size| s.min - 0.051 <= a && a <= s.max + 0.051;
         let same = |[a, b]: [f64; 2]| fits(a, &read[0]) && fits(b, &read[1]);
         if !same(named) && !same([named[1], named[0]]) {
-            doubts.push(format!("the body is not that in the name {title}"));
+            doubts.push(say!("the body is not that in the name {title}"));
         }
     }
     let mut out = Outline {
@@ -148,7 +149,7 @@ pub fn read(page: &Page, number: usize) -> Option<Outline> {
     let is_no_lead = matches!(out.form, Form::NoLeadTwo | Form::NoLeadFour);
     let differs = match copper::differs(&out, page) {
         None if is_no_lead && !out.sizes.contains_key("turned") => {
-            Some("the drawing of the copper couldn't be compared".to_owned())
+            Some(say!("the drawing of the copper couldn't be compared"))
         }
         d => d.flatten(),
     };
@@ -159,7 +160,7 @@ pub fn read(page: &Page, number: usize) -> Option<Outline> {
 type Sizes = BTreeMap<&'static str, Vec<Size>>;
 
 /// What is not alike in the table and in the drawing of the copper that SG Micro recommends.
-fn differs(form: Form, sizes: &Sizes, copper: &[f64]) -> Option<String> {
+fn differs(form: Form, sizes: &Sizes, copper: &[f64]) -> Option<Said> {
     if copper.len() < 3 {
         return None;
     }
@@ -170,7 +171,7 @@ fn differs(form: Form, sizes: &Sizes, copper: &[f64]) -> Option<String> {
     let is_there = has(pitch - 0.026, pitch + 0.026)
         || form == Form::Tab && has(2.0 * pitch - 0.026, 2.0 * pitch + 0.026);
     if !is_there {
-        return Some(format!("the pitch {pitch} is not in the drawing of the copper"));
+        return Some(say!("the pitch {pitch} is not in the drawing of the copper"));
     }
     let (tips, lead) = match form {
         Form::TwoSides | Form::FourSides => (of("span", 0)?, of("lead", 0)?),
@@ -181,14 +182,14 @@ fn differs(form: Form, sizes: &Sizes, copper: &[f64]) -> Option<String> {
     let is_wide = has(tips - 0.05, tips + 1.2)
         || has(tips - lead - 0.2, tips - lead + 0.7)
         || has(tips - 2.0 * lead - 0.8, tips - 2.0 * lead + 0.1);
-    (!is_wide).then(|| format!("no copper is drawn for leads that go over {tips}"))
+    (!is_wide).then(|| say!("no copper is drawn for leads that go over {tips}"))
 }
 
 fn meaning(
     name: &Named,
     copper: &[f64],
     letters: &BTreeMap<String, Size>,
-) -> Option<(Sizes, Vec<String>)> {
+) -> Option<(Sizes, Vec<Said>)> {
     let mut l = letters.clone();
     // `E` is the body and `E1` goes over the leads, the other way round than in the standards.
     if name.form == Form::TwoSides
@@ -253,7 +254,7 @@ fn meaning(
 }
 
 /// Parts with a tab. It has the same net as the lead in the middle.
-fn with_tab(family: &str, pins: u32, l: &BTreeMap<String, Size>) -> Option<(Sizes, Vec<String>)> {
+fn with_tab(family: &str, pins: u32, l: &BTreeMap<String, Size>) -> Option<(Sizes, Vec<Said>)> {
     if family == "SOT-89" {
         return sot89(l);
     }
@@ -301,11 +302,11 @@ fn with_tab(family: &str, pins: u32, l: &BTreeMap<String, Size>) -> Option<(Size
     let key = if family == "TO-252" { "without" } else { "joined" };
     sizes.insert(key, vec![Size::exact(f64::from(pins.div_ceil(2)))]);
     let is_odd = !(0.8..2.0).contains(&out.nominal);
-    Some((sizes, if is_odd { vec!["the tab is odd".into()] } else { vec![] }))
+    Some((sizes, if is_odd { vec![say!("the tab is odd")] } else { vec![] }))
 }
 
 /// The metal below is as in JEDEC TO-243, the rest is in the table.
-fn sot89(l: &BTreeMap<String, Size>) -> Option<(Sizes, Vec<String>)> {
+fn sot89(l: &BTreeMap<String, Size>) -> Option<(Sizes, Vec<Said>)> {
     let get = |k: &str| l.get(k).copied();
     let (body, span, lead) = (get("E")?, get("E1")?, get("L")?);
     let out = span.nominal - body.nominal - lead.nominal;
@@ -321,7 +322,7 @@ fn sot89(l: &BTreeMap<String, Size>) -> Option<(Sizes, Vec<String>)> {
         ("thick", vec![get("c")?]),
         ("joined", vec![Size::exact(2.0)]),
     ];
-    let doubts = if (0.2..1.0).contains(&out) { vec![] } else { vec!["the tab is odd".into()] };
+    let doubts = if (0.2..1.0).contains(&out) { vec![] } else { vec![say!("the tab is odd")] };
     Some((sizes.into_iter().collect(), doubts))
 }
 

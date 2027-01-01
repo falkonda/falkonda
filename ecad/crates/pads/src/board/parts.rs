@@ -1,5 +1,6 @@
 //! Footprints on the board.
 
+use ecad_say::word;
 use super::Converter;
 use super::draw::{self, angle, place};
 use super::layers::What;
@@ -89,7 +90,7 @@ impl<'a> Converter<'a> {
             };
             let decal = decal.or_else(|| known(&p.kind));
             if decal.is_none() {
-                let text = "Parts whose footprint is not in the file, so they have no pads";
+                let text = word!("Parts whose footprint is not in the file, so they have no pads");
                 self.report.item(Level::Lost, text, p.name.as_str());
             }
             let since = self.board.counts();
@@ -115,7 +116,7 @@ impl<'a> Converter<'a> {
         let mut lost: Vec<_> = self.pins.keys().filter(|p| !pads.contains(p)).collect();
         lost.sort_unstable();
         for (part, pin) in lost {
-            let text = "Pins that nets have, but the footprints do not";
+            let text = word!("Pins that nets have, but the footprints do not");
             self.report.item(Level::Lost, text, format!("{part}.{pin}"));
         }
     }
@@ -233,7 +234,7 @@ impl<'a> Converter<'a> {
             let name = kind.and_then(|k| k.names.get(i)).filter(|n| !n.contains(','));
             let number = name.unwrap_or(&pin.name);
             let Some(stack) = d.stacks.get(&(i + 1)).or_else(|| d.stacks.get(&0)) else {
-                let text = "Pads whose padstack is missing in the file";
+                let text = word!("Pads whose padstack is missing in the file");
                 self.report.item(Level::Lost, text, format!("{}.{number}", p.name));
                 continue;
             };

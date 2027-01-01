@@ -27,7 +27,7 @@ struct Kind<'a> {
 }
 
 /// Writes everything into a folder, for a product that lies at `file`.
-pub fn make(product: &Product, members: &[Option<Arc<Member>>], file: &Path, folder: &Path) -> Result<Folder, String> {
+pub fn make(product: &Product, members: &[Option<Arc<Member>>], file: &Path, folder: &Path) -> Result<Folder, Said> {
     let mut groups: Vec<(&str, Vec<&crate::Used>)> = Vec::new();
     for b in &product.boards {
         match groups.iter_mut().find(|g| g.0 == b.project) {

@@ -7,6 +7,7 @@ license.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+ecad-say.workspace = true
 ecad-save.workspace = true
 dunce.workspace = true
 ecad-altium.workspace = true

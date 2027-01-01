@@ -1,5 +1,6 @@
 //! Parts of a board as footprints.
 
+use ecad_say::word;
 use super::Converter;
 use crate::binary::board::Part;
 use crate::binary::details::PadDetail;
@@ -25,7 +26,7 @@ impl Converter<'_> {
     pub fn parts(&mut self) {
         let is_unread = self.file.version >= 47 && self.details.turns.is_empty() && !self.file.parts.is_empty();
         if is_unread {
-            let text = "This version of DipTrace writes the angles of parts and the round corners of pads in a way that is not known. Parts that are not turned by 90 degrees stand wrong";
+            let text = word!("This version of DipTrace writes the angles of parts and the round corners of pads in a way that is not known. Parts that are not turned by 90 degrees stand wrong");
             self.report.add(Level::Lost, text);
         }
         for (i, p) in self.file.parts.iter().enumerate() {

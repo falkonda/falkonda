@@ -1,5 +1,6 @@
 //! Which of our layers one of theirs is. Theirs have numbers, of which 1 to 11 always mean the same.
 
+use ecad_say::word;
 use crate::tree::Node;
 use ecad_import::board::*;
 use ecad_import::{Level, Report};
@@ -116,7 +117,7 @@ impl Layers {
             }
             let name = l.text(0).trim().to_owned();
             let Some(layer) = free.next() else {
-                let text = "KiCad has 45 layers for other drawings, so these are with the comments";
+                let text = word!("KiCad has 45 layers for other drawings, so these are with the comments");
                 report.item(Level::Changed, text, name);
                 out.map.insert(id, Layer::CMTS);
                 continue;

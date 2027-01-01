@@ -1,5 +1,6 @@
 //! All files that belong to one board.
 
+use ecad_say::{Said, say};
 use crate::drill::{self, Drills, Hole};
 use crate::model::{Path, Plot, Shape, Step, What};
 use crate::names::{self, Level, Role};
@@ -35,7 +36,7 @@ pub struct Set {
     pub points: Vec<Point>,
     pub job: Option<job::Job>,
     /// What people should know, with the files it is about.
-    pub remarks: Vec<(Remark, String)>,
+    pub remarks: Vec<(Remark, Said)>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -62,7 +63,7 @@ enum Read {
     Drills(Drills),
     Points(Vec<Point>),
     Job(job::Job),
-    Broken(String),
+    Broken(Said),
     Nothing,
 }
 
@@ -72,7 +73,7 @@ pub fn is_part(head: &[u8]) -> bool {
 }
 
 fn read_one(name: &str, data: &[u8]) -> Read {
-    let or_broken = |r: Result<Read, String>| r.unwrap_or_else(Read::Broken);
+    let or_broken = |r: Result<Read, Said>| r.unwrap_or_else(Read::Broken);
     if job::is_one(data) {
         return job::read(data).map_or(Read::Nothing, Read::Job);
     }
@@ -266,7 +267,7 @@ fn gather(name: &str, files: Vec<File>) -> Set {
         match f.read {
             Read::Plot(plot) => {
                 for fault in &plot.faults {
-                    set.remarks.push((Remark::Odd, format!("{}: {fault}", f.name)));
+                    set.remarks.push((Remark::Odd, say!("{}: {fault}", f.name)));
                 }
                 set.sheets.push(Sheet { file: f.name, role: f.role, plot });
             }
@@ -278,7 +279,7 @@ fn gather(name: &str, files: Vec<File>) -> Set {
             }
             Read::Points(p) => set.points.extend(p),
             Read::Job(j) => set.job = Some(j),
-            Read::Broken(why) => set.remarks.push((Remark::Broken, format!("{}: {why}", f.name))),
+            Read::Broken(why) => set.remarks.push((Remark::Broken, say!("{}: {why}", f.name))),
             Read::Nothing => {}
         }
     }
@@ -322,7 +323,7 @@ impl Set {
             .collect();
         if inner.len() > 1 && (kinds.contains(&3) || kinds.len() > 1) {
             let names: Vec<String> = inner.iter().map(|s| s.file.clone()).collect();
-            self.remarks.extend(names.into_iter().map(|n| (Remark::Order, n)));
+            self.remarks.extend(names.into_iter().map(|n| (Remark::Order, Said::name(n))));
         }
     }
 
@@ -389,7 +390,7 @@ impl Set {
                 }
                 other.span = bore.drills.span;
                 if bore.drills.is_sure {
-                    self.remarks.push((Remark::Form, bore.file.clone()));
+                    self.remarks.push((Remark::Form, Said::name(bore.file.clone())));
                 }
                 form = Some(f);
                 bore.drills = other;
@@ -404,9 +405,9 @@ impl Set {
                     h.at = h.at + by;
                     h.way = h.way.take().map(|w| w.moved(&crate::model::Motion::default(), by));
                 });
-                self.remarks.push((Remark::Moved, bore.file.clone()));
+                self.remarks.push((Remark::Moved, Said::name(bore.file.clone())));
             } else if score.1 < 0.5 {
-                self.remarks.push((Remark::Astray, bore.file.clone()));
+                self.remarks.push((Remark::Astray, Said::name(bore.file.clone())));
             }
         }
         let own: Vec<Pt> = self.points.iter().map(|p| p.at).collect();
@@ -415,7 +416,7 @@ impl Set {
                 Some(by) => self.points.iter_mut().for_each(|p| p.at = p.at + by),
                 None => {
                     self.points.clear();
-                    self.remarks.push((Remark::Astray, "IPC-D-356".to_owned()));
+                    self.remarks.push((Remark::Astray, Said::same("IPC-D-356")));
                 }
             }
         }

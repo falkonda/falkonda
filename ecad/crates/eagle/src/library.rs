@@ -1,5 +1,6 @@
 //! Libraries. A part is a device of a set in one of its technologies, as people choose it in Eagle.
 
+use ecad_say::word;
 use crate::binary::Names;
 use crate::layers::Layers;
 use crate::package::{Packages, Table};
@@ -19,7 +20,7 @@ pub fn import_library(data: &[u8]) -> Option<Library> {
     let mut out = Library { source: PROGRAM.to_owned(), ..Library::default() };
     if is_cut_off(data) {
         out.report
-            .add(Level::Lost, "The end of the file is missing, and with it some of the parts");
+            .add(Level::Lost, word!("The end of the file is missing, and with it some of the parts"));
     }
     let rules = DesignRules::read(None);
     let layers = Layers::read(&[&drawing], &rules, &mut out.report);
@@ -36,7 +37,7 @@ pub fn import_library(data: &[u8]) -> Option<Library> {
         f.library.clear();
     }
     for name in board.repair_courtyards() {
-        let text = "Lines in courtyards that enclose nothing moved to the fabrication layer";
+        let text = word!("Lines in courtyards that enclose nothing moved to the fabrication layer");
         out.report.item(Level::Info, text, name);
     }
     out.add_footprints(board, Models::default());
@@ -88,7 +89,7 @@ fn symbols(
         }
     }
     for s in node.list("symbols", "symbol").filter(|s| !used.contains(s.str("name"))) {
-        let text = "Drawings of symbols that no device uses are left out";
+        let text = word!("Drawings of symbols that no device uses are left out");
         report.item(Level::Info, text, s.str("name"));
     }
     out

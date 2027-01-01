@@ -42,12 +42,12 @@ fn is_drawing(name: &str) -> bool {
 impl Shape {
     pub fn of(words: &str, taken: &Taken) -> Result<Shape, Box<dyn std::error::Error>> {
         if !is_drawing(words) {
-            return Ok(Shape::Form(words.parse()?));
+            return Ok(Shape::Form(words.parse().map_err(String::from)?));
         }
-        let mut plan = Plan::read(&std::fs::read(words)?)?;
+        let mut plan = Plan::read(&std::fs::read(words)?).map_err(String::from)?;
         if let Some(name) = &taken.unit {
             let unit = UNITS.iter().find(|u| u.0 == name).ok_or("the unit is mm, cm, m, in, mil or ft")?;
-            plan = plan.in_unit(unit.1)?;
+            plan = plan.in_unit(unit.1).map_err(String::from)?;
         }
         if let Some(line) = taken.line {
             let count = plan.drawing.loops.len();
@@ -63,7 +63,7 @@ impl Shape {
     fn paths(&self, center: Pt) -> Result<Vec<Line>, String> {
         match self {
             Shape::Form(form) => Ok(form.paths(center)),
-            Shape::Plan(plan) => plan.paths_at(center),
+            Shape::Plan(plan) => plan.paths_at(center).map_err(String::from),
         }
     }
 }

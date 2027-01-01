@@ -407,7 +407,7 @@ fn a_library_of_parts_comes_in() {
     let pins = symbol.items.iter().filter(|i| matches!(i.thing, ecad_import::schematic::SymbolThing::Pin(_)));
     assert_eq!(pins.count(), 3);
     assert_eq!(library.board.footprints.len(), 1);
-    let lost: Vec<_> = library.report.notes.iter().map(|n| n.items.join(" ")).collect();
+    let lost: Vec<_> = library.report.notes.iter().map(|n| n.about(" ")).collect();
     assert_eq!(lost, ["res.step"]);
 }
 

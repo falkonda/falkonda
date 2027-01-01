@@ -107,7 +107,7 @@ fn mm(a: Pt, b: Pt) -> f64 {
 }
 
 fn one(advisor: &Advisor, board: &Board, net: NetId) -> Result<One, Said> {
-    let back = Back::of(advisor, board, net).map_err(|e| e.to_string())?;
+    let back = Back::of(advisor, board, net).map_err(|e| Said::of(&e))?;
     let name = |p: u32| board.footprints[p as usize].reference().to_owned();
     let [from, to] = back.ways[0].ends.map(|e| name(e.part));
     let caps = back.quick.jumps.iter().filter(|j| j.amps.abs() > 0.15);

@@ -1,6 +1,7 @@
 // Made from KiCad's source and changed, 2026. Copyright The KiCad Developers, GPL-3.0-or-later; see NOTICES.txt.
 //! Which layer of ours each of theirs is.
 
+use ecad_say::word;
 use super::super::archive::Document;
 use super::super::row::Row;
 use super::super::shape::mil;
@@ -113,7 +114,7 @@ impl Layers {
         if l.inner.len() % 2 == 1
             && let Some(layer) = Layer::from_name(&format!("In{}.Cu", l.inner.len() + 1))
         {
-            let text = "KiCad needs an even number of copper layers, so an empty one was added";
+            let text = word!("KiCad needs an even number of copper layers, so an empty one was added");
             report.item(Level::Changed, text, layer.name());
             l.defs.push(def(layer, None, LayerKind::Signal));
         }
@@ -122,7 +123,7 @@ impl Layers {
             let name = names.get(&n).map(|n| n.0.clone()).filter(|n| !n.is_empty());
             let name = name.unwrap_or_else(|| format!("Layer {n}"));
             let Some(layer) = Layer::from_name(&format!("User.{}", i + 1)) else {
-                report.item(Level::Lost, "Layers that have no place here", name);
+                report.item(Level::Lost, word!("Layers that have no place here"), name);
                 continue;
             };
             l.defs.push(def(layer, Some(name), LayerKind::User));

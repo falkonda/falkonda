@@ -1,7 +1,7 @@
 //! Swaps gates, lines of a buffer, resistors in one case and pins of an FPGA that do the same: shows what would
 //! make the tracks short, changes the schematic and the board, and writes the pins of an FPGA down.
 
-use ecad_say::{Said, say, word};
+use ecad_say::{word, say, Said};
 use crate::app::{App, Command};
 use crate::document::Target;
 use crate::input::Key;
@@ -128,7 +128,7 @@ impl App {
     }
 
     /// Changes the schematic, and the board after it. Gives the names of the files for the program.
-    fn swap(&mut self, plan: &Plan) -> Result<Vec<String>, String> {
+    fn swap(&mut self, plan: &Plan) -> Result<Vec<String>, Said> {
         let docs = || say!("The project was closed meanwhile");
         let gone = self.halves().find(|d| !d.is_schematic()).map_or(Vec::new(), |d| plan.old_tracks(&d.board));
         let old = self.halves().find_map(|d| d.pages.as_ref()).ok_or_else(docs)?;

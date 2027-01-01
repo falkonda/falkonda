@@ -17,14 +17,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let plan = match Plan::read(&std::fs::read(&file)?) {
             Ok(plan) => plan,
             Err(why) => {
-                println!("{name}: {why}");
+                println!("{name}: {}", why.english());
                 continue;
             }
         };
         let board = Board::parse(&std::fs::read_to_string(file.with_extension("kicad_pcb"))?)?;
         let own = board_area(&board, 5_000);
         let mut read = PolySet::new();
-        let paths = plan.paths()?;
+        let paths = plan.paths().map_err(String::from)?;
         for (i, path) in paths.iter().enumerate() {
             let ring = PolySet::from(path.ring());
             if i == 0 { read = ring } else { read.subtract(&ring) }

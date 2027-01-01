@@ -14,6 +14,7 @@ mod pours;
 mod rules;
 mod tracks;
 
+use ecad_say::{Said, say};
 use crate::design::{Design, Unit};
 use crate::text::BASIC;
 use crate::tree::{Node, Tree};
@@ -29,16 +30,16 @@ pub fn is_board(head: &[u8]) -> bool {
 }
 
 /// Why a file can't be read, in words for its owner.
-pub fn trouble(data: &[u8]) -> Option<String> {
+pub fn trouble(data: &[u8]) -> Option<Said> {
     let version = file::version(data);
-    let why = match (file::is_known(version), File::open(data)) {
-        (_, Some(_)) => return None,
-        (true, None) => "is damaged or not complete".to_owned(),
-        (false, None) => format!("is of version {version:x}, and only 2021 to 2027 can be read so far"),
-    };
-    Some(format!(
-        "This board of PADS Layout {why}. In PADS Layout, File > Export saves it as text (.asc), which can be read"
-    ))
+    match (file::is_known(version), File::open(data)) {
+        (_, Some(_)) => None,
+        (true, None) => Some(say!("This board of PADS Layout is damaged or not complete. In PADS Layout, File > Export saves it as text (.asc), which can be read")),
+        (false, None) => {
+            let version = format!("{version:x}");
+            Some(say!("This board of PADS Layout is of version {version}, and only 2021 to 2027 can be read so far. In PADS Layout, File > Export saves it as text (.asc), which can be read"))
+        }
+    }
 }
 
 pub fn read(data: &[u8]) -> Option<Design> {

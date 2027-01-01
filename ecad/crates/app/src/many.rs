@@ -132,7 +132,7 @@ impl App {
             let lay = || {
                 let mut settled = (*board).clone();
                 ecad_connect::settle_nets(&mut settled);
-                let others: Result<Vec<Arc<Board>>, String> = list.paths(&path).par_iter().map(|p| other(&read, p)).collect();
+                let others: Result<Vec<Arc<Board>>, Said> = list.paths(&path).par_iter().map(|p| other(&read, p)).collect();
                 let boards: Vec<Arc<Board>> = std::iter::once(Arc::new(settled)).chain(others?).collect();
                 let names = list.names(&path);
                 let all: Vec<&Board> = boards.iter().map(|b| &**b).collect();
@@ -338,7 +338,7 @@ fn draw(ui: &mut Ui, mut area: Area, found: &Found) {
 }
 
 /// Reads another board for the sheet, unless it is known as it is now.
-fn other(read: &Read, path: &Path) -> Result<Arc<Board>, String> {
+fn other(read: &Read, path: &Path) -> Result<Arc<Board>, Said> {
     let time = std::fs::metadata(path).and_then(|m| m.modified()).ok();
     let known = |r: &Read| r.lock().ok()?.get(path).filter(|k| k.0 == time).map(|k| k.1.clone());
     if let Some(board) = known(read) {

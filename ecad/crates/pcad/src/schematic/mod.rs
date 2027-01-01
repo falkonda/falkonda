@@ -5,6 +5,7 @@ mod nets;
 pub mod shelf;
 mod sheet;
 
+use ecad_say::word;
 use crate::PROGRAM;
 use crate::names::{original, plain};
 use crate::tree::Node;
@@ -91,7 +92,7 @@ pub fn convert(name: &str, root: &Node) -> Import {
         labels::move_to_ends(p, &shelf.symbols.all);
     });
     let mut out = Import { name: name.to_owned(), source: PROGRAM.to_owned(), ..Import::default() };
-    let words = "P-CAD does not tell pins that give power from those that take it, so the check for power inputs without a supply is off";
+    let words = word!("P-CAD does not tell pins that give power from those that take it, so the check for power inputs without a supply is off");
     report.add(Level::Info, words);
     out.schematic_severities.push(("power_pin_not_driven".to_owned(), Severity::Ignore));
     let mut schematic = Schematic { tops: (0..pages.len()).collect(), pages, symbols: shelf.symbols.all.clone(), aliases: nets.aliases(), ..Schematic::default() };
@@ -131,18 +132,18 @@ fn untold(d: &Design, report: &mut Report) {
     let mut other: Vec<(&str, usize)> = other.into_iter().collect();
     other.sort_unstable();
     for (name, count) in other {
-        let text = if ["table", "metafile", "diagram"].contains(&name) { "Tables and pictures" } else { "Things of a kind that is not known here" };
+        let text = if ["table", "metafile", "diagram"].contains(&name) { word!("Tables and pictures") } else { word!("Things of a kind that is not known here") };
         report.item(Level::Lost, text, format!("{name} ({count})"));
     }
     let nets = d.root.all("netlist").flat_map(|l| &l.nodes);
     for c in nets.filter(|n| n.name == "netclass" && n.nodes.iter().any(|a| a.name == "attr")) {
-        let text = "Net classes of a schematic. The board has its own, which come along with it";
+        let text = word!("Net classes of a schematic. The board has its own, which come along with it");
         report.item(Level::Lost, text, c.text(0));
     }
     let aslant = |n: &&Node| drawing::turn(n).is_none();
     let texts = d.sheets.iter().flat_map(|s| s.nodes.iter()).filter(|n| matches!(n.name.as_str(), "text" | "symbol" | "field")).filter(aslant).count();
     if texts > 0 {
-        report.item(Level::Changed, "Things at an angle, which are level or upright now", texts.to_string());
+        report.item(Level::Changed, word!("Things at an angle, which are level or upright now"), texts.to_string());
     }
 }
 
@@ -240,7 +241,7 @@ impl<'a> Drawer<'a, '_> {
             x += size.0 as i32 + 10 * GRID;
             row = row.max(size.1 as i32);
         }
-        let text = "Supply pins that P-CAD connects without showing them are now below the drawing, each with the name of its net";
+        let text = word!("Supply pins that P-CAD connects without showing them are now below the drawing, each with the name of its net");
         self.to.report.item(Level::Changed, text, self.to.title);
     }
 

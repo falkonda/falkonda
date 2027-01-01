@@ -11,6 +11,7 @@ mod rules;
 mod texts;
 mod zones;
 
+use ecad_say::word;
 use crate::document::Document;
 use crate::layers::{Layers, Place, thickness};
 use crate::props::Props;
@@ -141,7 +142,7 @@ pub fn convert(doc: &Document) -> Converted {
         (expansion("SolderMaskExpansion"), expansion("PasteMaskExpansion"));
 
     for (stream, read, there) in &doc.damaged {
-        let text = "Parts of the file are damaged and could not be read";
+        let text = word!("Parts of the file are damaged and could not be read");
         c.report.item(Level::Lost, text, format!("{stream}: {read} of {there}"));
     }
     c.read_nets();
@@ -219,7 +220,7 @@ impl Converter<'_> {
                     .map(|i| format!("Net{i}"))
                     .find(|n| !known.contains_key(n))
                     .unwrap_or_default();
-                self.report.item(Level::Info, "Nets without a name got one", name.as_str());
+                self.report.item(Level::Info, word!("Nets without a name got one"), name.as_str());
             }
             let net = *known.entry(name.clone()).or_insert_with(|| {
                 self.board.nets.push(crate::names::net(&name));
@@ -242,7 +243,7 @@ impl Converter<'_> {
             Place::Multi if self.doc.library => LayerSet::ALL_COPPER.iter().collect(),
             Place::Multi => self.layers.copper().iter().collect(),
             Place::Off => {
-                let text = "Drawings on mechanical layers that are switched off were left out";
+                let text = word!("Drawings on mechanical layers that are switched off were left out");
                 self.report.item(Level::Info, text, self.layers.name(number));
                 Vec::new()
             }

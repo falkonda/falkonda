@@ -8,6 +8,7 @@ mod rules;
 mod text;
 pub mod zones;
 
+use ecad_say::word;
 use crate::document::Document;
 use crate::record::{Group, Origin, Record, find, pairs};
 use ecad_geom::{Geometry, Pt};
@@ -107,19 +108,19 @@ pub fn convert_footprint(doc: &Document) -> Converted {
 impl<'a> Converter<'a> {
     fn finish(mut self) -> Converted {
         for (kind, count) in std::mem::take(&mut self.unknown) {
-            let text = "Things of a kind that is not known here";
+            let text = word!("Things of a kind that is not known here");
             self.report.item(Level::Lost, text, format!("{kind} ({count})"));
         }
         if self.has_models {
             let text = if self.guessed {
-                "The 3D models are only on EasyEDA's servers, not in the file. Simple bodies with the right outlines stand in for them, some with a guessed height"
+                word!("The 3D models are only on EasyEDA's servers, not in the file. Simple bodies with the right outlines stand in for them, some with a guessed height")
             } else {
-                "The 3D models are only on EasyEDA's servers, not in the file. Simple bodies with the right outlines and heights stand in for them"
+                word!("The 3D models are only on EasyEDA's servers, not in the file. Simple bodies with the right outlines and heights stand in for them")
             };
             self.report.add(Level::Changed, text);
         }
         if self.has_fonts {
-            let text = "Texts in other fonts now have the usual letters, at the same places and as large as before";
+            let text = word!("Texts in other fonts now have the usual letters, at the same places and as large as before");
             self.report.add(Level::Changed, text);
         }
         let rules = rules::rules(self.doc, &self.board, &mut self.report);
@@ -137,7 +138,7 @@ impl<'a> Converter<'a> {
     fn on(&mut self, r: &Record, at: usize) -> Vec<Layer> {
         let layers = self.layers.all(r.text(at).parse().unwrap_or(0));
         if layers.is_empty() {
-            let text = "Things on layers that have no place here";
+            let text = word!("Things on layers that have no place here");
             self.report.item(Level::Lost, text, format!("{} on layer {}", r.kind(), r.text(at)));
         }
         layers

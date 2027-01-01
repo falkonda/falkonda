@@ -2,7 +2,7 @@
 //! folder. And what has to come first: footprints of packs that are not on this computer yet.
 //! Both may need the network, so they are done in the background.
 
-use ecad_say::say;
+use ecad_say::{Said, say};
 use crate::parts::{FAULT, answered};
 use crate::app::App;
 use crate::question::Next;
@@ -13,7 +13,7 @@ use std::sync::mpsc::{Receiver, channel};
 
 #[derive(Default)]
 pub(crate) struct Carry {
-    keeping: Option<Receiver<Result<Kept, String>>>,
+    keeping: Option<Receiver<Result<Kept, Said>>>,
     /// The design was saved once more meanwhile.
     again: bool,
     /// What was asked for after saving.
@@ -49,7 +49,7 @@ impl App {
         let (send, answer) = channel();
         let wake = self.wake.clone();
         self.compute.pool.spawn(move || {
-            let kept = keep(&places, &names, loads).map_err(|e| e.to_string());
+            let kept = keep(&places, &names, loads).map_err(|e| Said::of(&e));
             if send.send(kept).is_ok() {
                 wake();
             }
@@ -117,7 +117,7 @@ impl App {
             self.carry.fetched = false;
         }
         let Some(kept) = self.carry.keeping.as_ref().and_then(answered) else { return };
-        let kept = kept.unwrap_or_else(|| Err(FAULT.to_owned()));
+        let kept = kept.unwrap_or_else(|| Err(Said::known(FAULT)));
         self.carry.keeping = None;
         if std::mem::take(&mut self.carry.again) {
             let next = self.carry.then.take();

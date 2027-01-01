@@ -209,7 +209,7 @@ fn check_library(library: &Library) {
     assert_eq!(all, [Some("J"), Some("10 A"), Some("PLUG3"), Some("4711"), Some("Example"), Some("X-1"), None]);
     // Its symbol is nowhere, so it gets a box.
     assert_eq!(pins(find("NO DRAWING")).len(), 3);
-    let changed: Vec<_> = library.report.notes.iter().filter(|n| n.level == Level::Changed).map(|n| n.items.join(" ")).collect();
+    let changed: Vec<_> = library.report.notes.iter().filter(|n| n.level == Level::Changed).map(|n| n.about(" ")).collect();
     assert_eq!(changed, ["NO DRAWING"]);
     let footprint = library.board.footprints.iter().find(|f| f.name == "PLUG3").unwrap();
     let pads: Vec<&str> = footprint.pads.iter().map(|p| p.number.as_str()).collect();

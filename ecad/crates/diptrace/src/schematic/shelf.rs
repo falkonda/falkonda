@@ -1,6 +1,7 @@
 //! The symbols of a schematic. A file holds every part drawn out as it is turned; here parts that
 //! look the same get one symbol, and parts of one component are its units.
 
+use ecad_say::word;
 use super::drawing::{Drawing, has_sign, join};
 use crate::binary::schematic::{Part, Schematic};
 use ecad_import::letters::plain;
@@ -111,7 +112,7 @@ impl Shelf {
         for k in &kinds {
             for u in &k.units {
                 for p in u.drawing.pins.iter().filter(|p| !has_sign(p.look)) {
-                    let text = "Signs of pins that we don't have, such as the one for hysteresis, are left out";
+                    let text = word!("Signs of pins that we don't have, such as the one for hysteresis, are left out");
                     report.item(Level::Lost, text, format!("{} pin {}", k.name, p.number));
                 }
             }

@@ -2,6 +2,8 @@
 //! a third look at a part that shares nothing with the drawings and tables of the data sheet, and
 //! it tells which of several products in a sheet comes in which package.
 
+use ecad_say::{Said, say};
+
 /// Makers give no more than so many order numbers for a product at once. RL78/G13 has 2,931, of
 /// which five are in the list: a package that is missing there can still be sold.
 pub const SAMPLE: usize = 5;
@@ -66,17 +68,17 @@ impl Sold {
     }
 
     /// What does not fit between the list and the sizes of a body, across and along.
-    pub fn differs(&self, body: [f64; 2], pitch: f64) -> Option<String> {
+    pub fn differs(&self, body: [f64; 2], pitch: f64) -> Option<Said> {
         let (long, short) = (body[0].max(body[1]), body[0].min(body[1]));
         let off = |a: f64, b: f64, room: f64| a > 0.0 && (a - b).abs() > room;
         if off(self.length, long, 0.26) || off(self.width, short, 0.26) {
-            return Some(format!(
+            return Some(say!(
                 "the maker's list says {} x {} mm for {}, not {short} x {long}",
                 self.width, self.length, self.order
             ));
         }
         // Lists round 1.27 to 1.3.
         off(self.pitch, pitch, 0.06)
-            .then(|| format!("the maker's list says a pitch of {} mm, not {pitch}", self.pitch))
+            .then(|| say!("the maker's list says a pitch of {} mm, not {pitch}", self.pitch))
     }
 }

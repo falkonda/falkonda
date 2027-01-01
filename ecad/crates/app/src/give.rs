@@ -1,7 +1,7 @@
 //! Falkonda's collection of parts on GitHub: it is followed in the background, and a person can give
 //! an own part to everyone, without knowing Git.
 
-use ecad_say::{Said, say};
+use ecad_say::{say, Said};
 use crate::app::{App, Request};
 use crate::theme;
 use crate::ui::{Area, Ui, text};
@@ -31,9 +31,9 @@ pub(crate) struct Giving {
 }
 
 pub(crate) enum Given {
-    Checked(Gift, Result<Vec<Finding>, String>),
+    Checked(Gift, Result<Vec<Finding>, Said>),
     /// The zip lies here now, and this page is the form.
-    Ready(Result<(PathBuf, String), String>),
+    Ready(Result<(PathBuf, String), Said>),
 }
 
 impl Giving {
@@ -136,7 +136,7 @@ impl Giving {
 pub(crate) fn check(store: &Store, gift: Gift) -> Given {
     // What everybody has. The parts of this computer don't count.
     let known = Libraries::with(&Places { built_in: true, ..Places::default() });
-    let found = gift.check(store, &known).map_err(|e| e.to_string());
+    let found = gift.check(store, &known).map_err(|e| Said::of(&*e));
     Given::Checked(gift, found)
 }
 
@@ -145,8 +145,8 @@ pub(crate) fn ready(store: &Store, gift: &Gift, folder: Option<PathBuf>) -> Give
     let folder = folder.unwrap_or_else(|| store.folder().to_owned());
     let name = gift.part.replace(|c: char| !c.is_ascii_alphanumeric() && !"-_.".contains(c), "_");
     let path = folder.join(format!("{name}-for-everyone.zip"));
-    let made = gift.zip(store).map_err(|e| e.to_string());
-    let made = made.and_then(|zip| ecad_save::write(&path, zip).map_err(|e| crate::unread::unwritten(&e).into()));
+    let made = gift.zip(store).map_err(|e| Said::of(&*e));
+    let made = made.and_then(|zip| ecad_save::write(&path, zip).map_err(|e| crate::unread::unwritten(&e)));
     Given::Ready(made.map(|()| (path, gift.page())))
 }
 

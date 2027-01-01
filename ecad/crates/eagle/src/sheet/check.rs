@@ -1,5 +1,6 @@
 //! Compares what is connected here with what the file says is connected.
 
+use ecad_say::{say, word};
 use ecad_import::schematic::{Schematic, Use};
 use ecad_import::{Import, Level, Report};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -78,7 +79,7 @@ pub fn check(
     let circuit = match all.circuit() {
         Ok(circuit) => circuit,
         Err(e) => {
-            report.item(Level::Lost, "The nets could not be compared with those of the file", e);
+            report.item(Level::Lost, word!("The nets could not be compared with those of the file"), e);
             return BTreeMap::new();
         }
     };
@@ -137,18 +138,18 @@ pub fn check(
         if !right {
             wrong += 1;
             let text =
-                "Nets that do not connect the same pins as in the original. Please compare them";
+                word!("Nets that do not connect the same pins as in the original. Please compare them");
             report.item(Level::Lost, text, n.name.as_str());
         }
     }
     if wrong == 0 && on_nets > known {
-        let text = "Pins that are open in the original are connected here. Please compare the nets";
+        let text = word!("Pins that are open in the original are connected here. Please compare the nets");
         report.item(Level::Lost, text, format!("{} pins", on_nets - known));
         wrong += 1;
     }
     let nets = found.values().filter(|n| n.pins > 0).count();
     if wrong == 0 && nets > 0 {
-        let text = format!(
+        let text = say!(
             "Checked: all {nets} nets of the schematic connect the same {known} pins as in the original"
         );
         report.add(Level::Info, text);

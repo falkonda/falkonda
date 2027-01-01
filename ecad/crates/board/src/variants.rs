@@ -5,6 +5,7 @@
 //! everything made from them, such as position files and drawings. The board as such is the
 //! variant with the empty name.
 
+use ecad_say::word;
 use crate::edit::Edit;
 use crate::model::{Board, Footprint};
 use crate::read::since;
@@ -190,7 +191,7 @@ impl Edit<'_> {
             return Err(EditError::NotAnItem(footprint));
         }
         if variant.is_empty() {
-            return Err(EditError::Unsupported(footprint, "a variant needs a name"));
+            return Err(EditError::Unsupported(footprint, word!("a variant needs a name")));
         }
         self.raise()?;
         let has_simulation = self.can_hold("exclude_from_sim");

@@ -19,7 +19,7 @@ fn show(path: &str, library: &ecad_import::Library, folder: &str) {
     let pads: usize = library.board.footprints.iter().map(|f| f.pads.len()).sum();
     println!("{path}: {} symbols, {} footprints, {pads} pads", library.symbols.len(), library.board.footprints.len());
     for n in &library.report.notes {
-        println!("  {}", n.line());
+        println!("  {}", n.said().english());
     }
     if folder == "-" {
         return;

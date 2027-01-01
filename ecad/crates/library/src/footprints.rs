@@ -1,3 +1,4 @@
+use ecad_say::word;
 use crate::pack::PackedLibrary;
 use crate::{Library, LibraryError, SymbolInfo, skim};
 use ecad_sexpr::Doc;
@@ -37,7 +38,7 @@ impl Library {
             });
         }
         self.path.as_deref().ok_or_else(|| {
-            let why = "a name in the path of the library is not known on this computer";
+            let why = word!("a name in the path of the library is not known on this computer");
             LibraryError::File(
                 self.uri.clone().into(),
                 std::io::Error::new(std::io::ErrorKind::NotFound, why),

@@ -1,5 +1,6 @@
 //! Shapes that a Gerber file describes itself: aperture macros.
 
+use ecad_say::{Said, say};
 use crate::model::Shape;
 use ecad_geom::{Angle, Geometry, Nm, Pt, Vec2, pt, round};
 use ecad_import::outline::stroke;
@@ -143,14 +144,14 @@ struct Seen {
 
 impl Macro {
     /// The statements between the name and the end, each without its star.
-    pub fn read<'a>(statements: impl Iterator<Item = &'a str>) -> Result<Macro, String> {
+    pub fn read<'a>(statements: impl Iterator<Item = &'a str>) -> Result<Macro, Said> {
         let mut out = Macro::default();
         for s in statements {
             let s = s.trim();
             if s.is_empty() || s == "0" || s.starts_with("0 ") || s.starts_with("0,") {
                 continue;
             }
-            let wrong = || format!("a macro has “{}”, which is no shape", s.chars().take(40).collect::<String>());
+            let wrong = || say!("a macro has “{}”, which is no shape", s.chars().take(40).collect::<String>());
             if let Some((name, sum)) = s.strip_prefix('$').and_then(|s| s.split_once('=')) {
                 let name = name.trim().parse().map_err(|_| wrong())?;
                 out.statements.push(Statement::Set(name, read_sum(sum).ok_or_else(wrong)?));
@@ -173,7 +174,7 @@ impl Macro {
     }
 
     /// The shape for these values. `unit` is the length of 1 in nanometres.
-    pub fn shape(&self, values: &[f64], unit: f64) -> Result<Shape, String> {
+    pub fn shape(&self, values: &[f64], unit: f64) -> Result<Shape, Said> {
         let mut known: HashMap<usize, f64> = (1..).zip(values.iter().copied()).collect();
         let mut all = PolySet::new();
         let mut seen = Seen::default();
@@ -208,7 +209,7 @@ fn place(x: f64, y: f64, turn: f64) -> Vec2 {
     Vec2::new(x, -y).rotated(Angle(turn))
 }
 
-fn draw(kind: u32, v: &[f64], unit: f64, seen: &mut Seen) -> Result<(PolySet, bool), String> {
+fn draw(kind: u32, v: &[f64], unit: f64, seen: &mut Seen) -> Result<(PolySet, bool), Said> {
     let at = |i: usize| v.get(i).copied().unwrap_or(0.0);
     let mm = |i: usize| (at(i) * unit).clamp(-LARGEST, LARGEST);
     let least = match kind {
@@ -217,10 +218,10 @@ fn draw(kind: u32, v: &[f64], unit: f64, seen: &mut Seen) -> Result<(PolySet, bo
         21 | 22 | 5 => 5,
         4 => 4,
         6 | 7 => 5,
-        n => return Err(format!("a macro has a shape of the unknown kind {n}")),
+        n => return Err(say!("a macro has a shape of the unknown kind {n}")),
     };
     if v.len() < least {
-        return Err("a macro has a shape without all of its numbers".to_owned());
+        return Err(say!("a macro has a shape without all of its numbers"));
     }
     let dark = !matches!(kind, 1 | 2 | 20 | 21 | 22 | 4 | 5) || at(0) != 0.0;
     let area = match kind {
@@ -245,7 +246,7 @@ fn draw(kind: u32, v: &[f64], unit: f64, seen: &mut Seen) -> Result<(PolySet, bo
         4 => {
             let n = at(1);
             if !(1.0..=MOST_CORNERS as f64).contains(&n) || v.len() < 2 + 2 * (n as usize + 1) {
-                return Err("a macro has an outline without all of its corners".to_owned());
+                return Err(say!("a macro has an outline without all of its corners"));
             }
             let n = n as usize;
             let turn = at(2 + 2 * (n + 1));

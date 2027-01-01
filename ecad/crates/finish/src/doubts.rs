@@ -205,7 +205,7 @@ pub fn doubts(board: &Board, old: bool) -> Vec<Doubt> {
         }
     }
     for text in ecad_drawing::doubts(board) {
-        add(About::Drawings, text.into(), Vec::new());
+        add(About::Drawings, text, Vec::new());
     }
     if old && empty.is_empty() && touching.is_empty() {
         add(About::Copper, say!("The copper areas may be older than the last changes"), Vec::new());

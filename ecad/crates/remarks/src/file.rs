@@ -1,6 +1,7 @@
 //! The file: a head, then a line for each event. What belongs together stands together, sorted by random ids, so two
 //! people rarely write at the same line. If they do, all lines of both are right.
 
+use ecad_say::{Said, say};
 use crate::place::{Half, On, Place, Where};
 use crate::{Event, How, Remarks, What, path_for};
 use ecad_geom::{Pt, pt};
@@ -22,13 +23,20 @@ pub enum Trouble {
     Other(PathBuf),
 }
 
+impl Trouble {
+    /// For the window, in every language.
+    pub fn said(&self) -> Said {
+        match self {
+            Trouble::Read(p, e) => say!("{} cannot be read: {e}", p.display()),
+            Trouble::Write(p, e) => say!("{} cannot be written: {e}", p.display()),
+            Trouble::Other(p) => say!("{} is not a file of remarks, so nothing is written to it", p.display()),
+        }
+    }
+}
+
 impl fmt::Display for Trouble {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        match self {
-            Trouble::Read(p, e) => write!(f, "{} cannot be read: {e}", p.display()),
-            Trouble::Write(p, e) => write!(f, "{} cannot be written: {e}", p.display()),
-            Trouble::Other(p) => write!(f, "{} is not a file of remarks, so nothing is written to it", p.display()),
-        }
+        f.write_str(self.said().english())
     }
 }
 

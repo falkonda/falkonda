@@ -56,7 +56,7 @@ impl App {
         let done = match tidying.result.try_recv() {
             Err(TryRecvError::Empty) => return,
             Err(TryRecvError::Disconnected) => Err(say!("this program has a fault there")),
-            Ok(done) => done.map_err(|e| e.to_string()).map_err(Said::from),
+            Ok(done) => done.map_err(|e| Said::of(&e)),
         };
         let Some(Tidying { path, .. }) = self.tidying.take() else { return };
         let (design, done) = match done {

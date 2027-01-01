@@ -31,8 +31,8 @@ pub fn run(file: &str, words: &[&str]) -> crate::Outcome {
         }
         return Ok(ExitCode::SUCCESS);
     };
-    let words = std::fs::read(from).map_err(|e| format!("{from}: {e}"))?;
-    let changes = read_csv(&String::from_utf8_lossy(&words)).map_err(|e| format!("{from}: {e}"))?;
+    let words = std::fs::read(from).map_err(|e| format!("{from}: {}", e))?;
+    let changes = read_csv(&String::from_utf8_lossy(&words)).map_err(|e| format!("{from}: {}", e.english()))?;
     let checked = check(&design, &changes);
     if !checked.clash.is_empty() {
         let names = short(&checked.clash);

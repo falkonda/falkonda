@@ -1,5 +1,6 @@
 //! Copper areas and regions.
 
+use ecad_say::word;
 use super::super::archive::Document;
 use super::super::row::{Row, number as read_number, text, yes};
 use super::super::shape::{self, MIL, POURED, mil};
@@ -76,7 +77,7 @@ impl Converter<'_> {
         let path = shape::path(r.get("path"), MIL);
         let outlines = outlines(path.outlines(self.origin), &path.area(self.origin));
         if layers.is_empty() || outlines.is_empty() {
-            let text = "Copper areas without an outline";
+            let text = word!("Copper areas without an outline");
             self.report.item(Level::Lost, text, net_name);
             return;
         }
@@ -85,7 +86,7 @@ impl Converter<'_> {
         let part = |name: &str, at: usize| style.and_then(|s| s.get(name).or_else(|| s.get(at)));
         let kind = part("pourType", 0).map(text).unwrap_or_default();
         if !matches!(kind.as_ref(), "" | "SOLID") {
-            let text = "Copper areas with a grid are poured solid when they are filled anew";
+            let text = word!("Copper areas with a grid are poured solid when they are filled anew");
             self.report.item(Level::Changed, text, net_name.as_str());
         }
         let pen = style.and_then(|s| s.get("fineness")).and_then(read_number);
@@ -153,7 +154,7 @@ impl Converter<'_> {
             }
         }
         for o in others {
-            let text = "What regions forbid and KiCad has no word for";
+            let text = word!("What regions forbid and KiCad has no word for");
             self.report.item(Level::Lost, text, o);
         }
         let mut layers: LayerSet = self.on(r).into_iter().filter(|l| l.is_copper()).collect();

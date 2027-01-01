@@ -1,5 +1,6 @@
 //! Parts, pads and holes.
 
+use ecad_say::word;
 use super::layers::number;
 use super::{Converter, head_values, text, values};
 use crate::path::{Path, area};
@@ -102,7 +103,7 @@ impl<'a> Converter<'a> {
                 "TEXT" => self.part_text(&r, f),
                 "SVGNODE" if self.model(line, f, lines) => {}
                 "COPPERAREA" => {
-                    let text = "Copper areas inside of parts";
+                    let text = word!("Copper areas inside of parts");
                     self.report.item(Level::Lost, text, f.name.as_str());
                 }
                 _ => {
@@ -175,7 +176,7 @@ impl<'a> Converter<'a> {
         let number = plain(r.text(8));
         let what = || format!("{} of {}", number, f.name);
         if size.x <= 0 || size.y <= 0 {
-            self.report.item(Level::Lost, "Pads without a size", what());
+            self.report.item(Level::Lost, word!("Pads without a size"), what());
             return None;
         }
         let through = layer == number::MULTI && hole > 0;
@@ -219,7 +220,7 @@ impl<'a> Converter<'a> {
             None => shape_of(r, size),
             Some(ring) => {
                 if ring.len() < 3 {
-                    self.report.item(Level::Lost, "Pads without a shape", what());
+                    self.report.item(Level::Lost, word!("Pads without a shape"), what());
                     return None;
                 }
                 custom(ring, center, turn, hole_size)?
@@ -241,7 +242,7 @@ impl<'a> Converter<'a> {
             _ => PadKind::Smd,
         };
         if layer != number::MULTI && hole > 0 {
-            let text = "Holes in pads that are only on one side";
+            let text = word!("Holes in pads that are only on one side");
             self.report.item(Level::Lost, text, what());
         }
         let on_both = layer == number::MULTI && !through;

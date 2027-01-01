@@ -1,6 +1,7 @@
 //! Compares the nets of the result with those that the file has: it lists every wire with the pins
 //! at its ends, so what the drawing says can be checked.
 
+use ecad_say::{say, word};
 use super::design::*;
 use super::symbol::number;
 use ecad_import::{Import, Level};
@@ -11,7 +12,7 @@ pub fn check(out: &mut Import, design: &Design, keys: &[Vec<Option<String>>]) {
     let circuit = match out.circuit() {
         Ok(circuit) => circuit,
         Err(e) => {
-            let text = "The nets could not be compared with those in the file";
+            let text = word!("The nets could not be compared with those in the file");
             return out.report.item(Level::Changed, text, e);
         }
     };
@@ -62,24 +63,24 @@ pub fn check(out: &mut Import, design: &Design, keys: &[Vec<Option<String>>]) {
     let mut notes: Vec<(&str, String)> = Vec::new();
     for (name, nets) in ours.iter().filter(|(_, n)| n.len() > 1) {
         let parts: Vec<String> = nets.values().map(|pins| list(pins)).collect();
-        let text = "Nets that are in pieces here, but whole in the original";
+        let text = word!("Nets that are in pieces here, but whole in the original");
         notes.push((text, format!("{name}: {}", parts.join(" and "))));
     }
     for (net, names) in theirs.iter().filter(|(_, n)| n.len() > 1) {
         let parts: Vec<String> =
             names.iter().map(|n| format!("{n} ({})", list(&ours[n][net]))).collect();
-        notes.push(("Nets that are one here, but several in the original", parts.join(", ")));
+        notes.push((word!("Nets that are one here, but several in the original"), parts.join(", ")));
     }
     for (pin, net) in open.into_iter().filter(|(_, net)| theirs.contains_key(net)) {
-        let text = "Pins that are open in the original, but connected here";
+        let text = word!("Pins that are open in the original, but connected here");
         notes.push((text, format!("{pin} to {net}")));
     }
     for end in lost {
-        notes.push(("Wires that lead to pins that are not in the file", end));
+        notes.push((word!("Wires that lead to pins that are not in the file"), end));
     }
     let count = ours.len();
     if notes.is_empty() && pins > 0 {
-        let text = format!(
+        let text = say!(
             "Checked: all {count} nets with their {pins} pins are the same as in the original"
         );
         out.report.add(Level::Info, text);

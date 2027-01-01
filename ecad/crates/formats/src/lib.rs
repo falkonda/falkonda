@@ -1,5 +1,6 @@
 //! Opens designs of other programs. What a file is shows in its content, not in its name.
 
+use ecad_say::{Told, say, word};
 use ecad_board::Board;
 use ecad_geom::Rect;
 use ecad_import::Compound;
@@ -63,7 +64,7 @@ pub fn read(path: &Path) -> io::Result<Option<Import>> {
             .or_else(|| ecad_pcad::import_pair(&name, &data, &other));
         if let Some(mut design) = pair {
             let file = partner.file_name().unwrap_or_default().to_string_lossy();
-            let text = format!("{file} was brought along, because it has the same parts and nets");
+            let text = say!("{file} was brought along, because it has the same parts and nets");
             design.report.add(Level::Info, text);
             return Ok(Some(design));
         }
@@ -91,7 +92,7 @@ pub fn read(path: &Path) -> io::Result<Option<Import>> {
         .or_else(|| ecad_cadstar::trouble(&data))
         .or_else(|| ecad_pcad::trouble(&data));
     if let Some(why) = trouble {
-        return Err(io::Error::other(why));
+        return Err(io::Error::other(Told(why)));
     }
     if let Some(design) = ecad_eagle::import(&name, &data, &files) {
         return Ok(Some(design));
@@ -119,7 +120,7 @@ pub fn read(path: &Path) -> io::Result<Option<Import>> {
     {
         let file = path.file_name().unwrap_or_default().to_string_lossy();
         let text =
-            format!("{file} belongs to the project {}, so all of it was brought over", design.name);
+            say!("{file} belongs to the project {}, so all of it was brought over", design.name);
         design.report.add(Level::Info, text);
         return Ok(Some(design));
     }
@@ -273,7 +274,7 @@ pub fn import(path: &Path, goal: Goal) -> io::Result<Option<Imported>> {
     for other in others {
         let written = other.write();
         let own = folder.join(&written.name);
-        let text = "The file has several designs. The others are projects of their own, with their own notes, in folders of this one";
+        let text = word!("The file has several designs. The others are projects of their own, with their own notes, in folders of this one");
         design.report.item(Level::Info, text, written.name.as_str());
         written.save(&own)?;
         finish(other, &own, &written.name)?;
@@ -288,7 +289,7 @@ fn finish(design: Import, folder: &Path, name: &str) -> io::Result<Imported> {
     if design.board.as_ref().is_some_and(has_unpoured) {
         let filled = pour(&board)?;
         if !filled {
-            let text = "Thousands of copper areas lie on top of each other, so they have no copper yet. Filling them can take hours. Fill zones in the window does it";
+            let text = say!("Thousands of copper areas lie on top of each other, so they have no copper yet. Filling them can take hours. Fill zones in the window does it");
             report.add(ecad_import::Level::Lost, text);
         }
     }
@@ -318,8 +319,8 @@ fn accept_designators(path: &Path, report: &mut Report) -> io::Result<()> {
     let names: Vec<&str> =
         design.parts.iter().map(|p| p.reference.as_str()).filter(|r| odd(r)).collect();
     let Some(one) = names.first() else { return Ok(()) };
-    let text = "Designators that end in a letter count as unfinished here. They stay as they are, and the check of them is told so";
-    report.item(Level::Info, text, format!("{one} and others like it"));
+    let text = word!("Designators that end in a letter count as unfinished here. They stay as they are, and the check of them is told so");
+    report.item(Level::Info, text, say!("{one} and others like it"));
     let mut settings = ecad_erc::Settings::of(&design);
     let found = ecad_erc::check(&design, &settings, None);
     // The check stops at the first one, so this is one finding at most.
@@ -349,7 +350,7 @@ fn pour(path: &Path) -> io::Result<bool> {
     let mut new = ecad_fill::refill(board.clone());
     let empty = |node| board.zones.iter().any(|z| z.node == node && z.fills.is_empty());
     new.zones.retain(|(node, _)| empty(*node));
-    board.edit("Fill zones", |e| new.store(e)).map_err(io::Error::other)?;
+    board.edit(word!("Fill zones"), |e| new.store(e)).map_err(io::Error::other)?;
     ecad_save::write(path, board.doc.write(Default::default()))?;
     Ok(true)
 }
