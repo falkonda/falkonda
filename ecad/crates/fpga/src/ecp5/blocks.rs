@@ -117,8 +117,8 @@ impl<'a> Work<'a> {
                     let how = if is_at_once { Reset::AtOnce } else { Reset::Clocked };
                     net = flip(self, net, reads_on, reset, how, false);
                 }
-                // With 36 lines the upper half comes out at the other side.
-                let (side, k) = if k >= 18 { ('A', k - 18) } else { (side, k) };
+                // With 36 lines the lower half comes out at the side that writes.
+                let (side, k) = if width < 36 { (side, k) } else { (if k < 18 { 'A' } else { 'B' }, k % 18) };
                 let to = self.output(x, y, &format!("JDO{side}{k}_EBR"));
                 self.copy(net, to);
             }

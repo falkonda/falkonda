@@ -138,6 +138,7 @@ fn check(file: &str, package: &str, names: &str, clock: &str, lines: &str) {
     let more_is_known = !std::path::Path::new("more.v").exists();
     let (mut same, mut wrong, mut unknown, mut count) = (0u64, 0u64, 0u64, 0u64);
     let mut last = Vec::new();
+    let mut by_pin: BTreeMap<&str, u64> = BTreeMap::new();
     for line in std::io::BufReader::new(std::fs::File::open(lines).expect("lines")).lines() {
         let line = line.expect("a line");
         let (line, given) = line.split_once(' ').unwrap_or((&line, "0"));
@@ -162,6 +163,7 @@ fn check(file: &str, package: &str, names: &str, clock: &str, lines: &str) {
                 same += 1;
             } else {
                 wrong += 1;
+                *by_pin.entry(&pin.name).or_default() += 1;
                 if wrong <= 10 {
                     println!("  clock {count}: {} is {is}, not {want}", pin.name);
                 }
@@ -187,6 +189,10 @@ fn check(file: &str, package: &str, names: &str, clock: &str, lines: &str) {
         count += 1;
     }
     println!("  {count} clocks: {same} levels the same, {wrong} wrong, {unknown} that the other one doesn't know; {:.1} steps a clock", machine.worked() as f64 / count as f64);
+
+    if wrong > 0 {
+        println!("  wrong by pin: {by_pin:?}");
+    }
 
     // By itself, with the inputs low.
     let mut machine = fresh;

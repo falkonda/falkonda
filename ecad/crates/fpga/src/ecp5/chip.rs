@@ -403,11 +403,15 @@ impl Chip {
     /// A number in tiles that belong together.
     pub fn word(&self, bits: &Bits, tiles: &[&Tile], name: &str) -> Option<u64> {
         let tables = Tables::get();
-        let own = |t: &&Tile| {
-            let all = tables.kinds[usize::from(t.kind?)].words.get(name)?;
-            Some(all.iter().enumerate().filter(|(_, b)| self.fits(bits, t, b)).fold(0, |v, (k, _)| v | 1 << k))
+        let own: Vec<(&Tile, &Vec<Vec<Bit>>)> =
+            tiles.iter().filter_map(|t| Some((*t, tables.kinds[usize::from(t.kind?)].words.get(name)?))).collect();
+        let count = own.first()?.1.len();
+        // Each tile may know only some of its bits.
+        let is_high = |k: &usize| {
+            let need: Vec<(&Tile, &Vec<Bit>)> = own.iter().filter_map(|(t, all)| Some((*t, all.get(*k)?))).filter(|(_, b)| !b.is_empty()).collect();
+            !need.is_empty() && need.iter().all(|(t, b)| self.fits(bits, t, b))
         };
-        tiles.iter().find_map(own)
+        Some((0..count).filter(is_high).fold(0, |v, k| v | 1 << k))
     }
 
     /// The wire that drives another one.

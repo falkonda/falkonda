@@ -327,6 +327,11 @@ impl<'a> Work<'a> {
     fn sum(&mut self, x: i16, y: i16, s: u8) {
         let Some(tile) = self.tile(x, y, "PLC2") else { return };
         let slice = letter(s);
+        // The line for the carry goes through all slices, also through those that don't add.
+        if !self.is(&[tile], &format!("SLICE{slice}.MODE"), "CCU2") {
+            let to = self.output(x, y, &if s == 3 { "FCO_SLICE".to_owned() } else { format!("FCO{slice}_SLICE") });
+            return self.copy(LOW, to);
+        }
         let name = if s == 0 { "FCI_SLICE".to_owned() } else { format!("FCI{slice}_SLICE") };
         let mut carry = self.input(x, y, &name);
         for i in 0..2 {
