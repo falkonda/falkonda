@@ -3,7 +3,7 @@
 You want to hold the board this evening, not next week. With a small milling machine you can: it scratches the gaps around the tracks out of a plate of copper, drills the
 holes and cuts the board out.
 
-*This page comes after 0.8.0.*
+*This page comes after 0.8.1.*
 
 ![The gaps that the machine cuts, on the board](../pictures/mill-at-home.webp)
 

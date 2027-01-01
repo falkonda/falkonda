@@ -52,7 +52,7 @@ for which connections, and roughly what that costs. **The same with normal vias*
 
 ## Or let another autorouter do it
 
-*Comes after 0.8.0.*
+*Comes after 0.8.1.*
 
 You have another router that you like, such as [Freerouting](https://github.com/freerouting/freerouting)? It can work on your board.
 

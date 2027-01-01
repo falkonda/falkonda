@@ -3,7 +3,7 @@
 Some boards have things that go by a pattern: twelve LEDs of a clock, the keys of a keyboard, your logo. Nobody should place those one
 by one. Here each of them takes a minute.
 
-*This page comes after 0.8.0.*
+*This page comes after 0.8.1.*
 
 ![Twelve LEDs go into a ring](../pictures/ring-of-leds.webp)
 

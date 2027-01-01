@@ -35,7 +35,7 @@ They are in the folder `fabrication` beside your board:
 | `…-ipc2581.zip` | the whole board with its parts in one file. Send it instead of the others if a factory asks for IPC-2581 |
 | `…-odb.tgz` | the same, for a factory that asks for ODB++ |
 | `…-drill-map.pdf` | all holes on paper |
-| `…-jlcpcb-parts.csv`, `…-jlcpcb-places.csv` | the same two lists in the form that JLCPCB wants, if it puts the parts on. *After 0.8.0* |
+| `…-jlcpcb-parts.csv`, `…-jlcpcb-places.csv` | the same two lists in the form that JLCPCB wants, if it puts the parts on. *After 0.8.1* |
 | `….d356` | test points: which places have to be connected |
 
 **More columns for the assembly house:** below the list of files, tick fields of your parts such as *Tolerance* or *MPN*. They become columns of the positions,
@@ -45,7 +45,7 @@ Each assembly variant gets a list of positions and of parts of its own, with its
 
 ## With parts from JLCPCB
 
-*Comes after 0.8.0.*
+*Comes after 0.8.1.*
 
 JLCPCB wants its two lists in columns of its own, and counts the turns of some parts differently. Falkonda writes both for you:
 

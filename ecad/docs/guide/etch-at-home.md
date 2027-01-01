@@ -2,7 +2,7 @@
 
 A laser printer, a flat iron and a bath are enough for a board this evening. Or film, a lamp and a plate that takes light.
 
-*This page comes after 0.8.0.*
+*This page comes after 0.8.1.*
 
 > Acid and lye burn skin and eyes, and eat metal. Wear gloves and glasses, open the window, and never pour the used bath into the drain: it holds copper. Bring it to
 > where your town takes chemicals.

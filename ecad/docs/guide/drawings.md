@@ -87,7 +87,7 @@ People without a program for boards can turn it, come closer and hide parts.
 
 ## A picture of the finished board
 
-*Comes after 0.8.0.*
+*Comes after 0.8.1.*
 
 ![The board as it looks when it is made](../pictures/picture-of-the-board.webp)
 
@@ -96,7 +96,7 @@ the back. Around the board they are clear, so they fit on any ground.
 
 ## Which pin is which: a pinout picture
 
-*Comes after 0.8.0.*
+*Comes after 0.8.1.*
 
 ![Each pin of the plugs has a label: its name, and the pin of the processor](../pictures/pinout.webp)
 
@@ -107,7 +107,7 @@ To label other parts, select them first. `NAME pinout.png` and `NAME pinout.svg`
 
 ## To show the whole design: a web page
 
-*Comes after 0.8.0.*
+*Comes after 0.8.1.*
 
 ![A click on a part shows it in the schematic and on the board](../pictures/web-page.webp)
 
@@ -116,14 +116,14 @@ gets it can look around, search, click a part or a net and find it on both sides
 
 ## For Blender and for web pages: glTF
 
-*Comes after 0.8.0.*
+*Comes after 0.8.1.*
 
 **Export 3D for Blender** (under **Make**) writes `NAME.glb`, the board with all its parts, colours and print. In Blender choose File, Import, glTF 2.0. Each part has its name from the
 board, so you can move the lid off or let parts fly in. Viewers for 3D on web pages read the same file.
 
 ## For whoever repairs it: a board view
 
-*Comes after 0.8.0.*
+*Comes after 0.8.1.*
 
 **Export board view** (under **Make**) writes `NAME.brd` for OpenBoardView, which people in repair shops use. They click a pin and see everything that it is joined to. Tracks
 and values are not in it, but what is joined to what is.

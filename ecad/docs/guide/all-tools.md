@@ -38,10 +38,10 @@ What you put on the page or on the board. In the schematic a part is a symbol, o
 | **Keepout from drawings** |  | Lines and shapes that are drawn or selected become areas without copper. *After 0.8.0* |
 | **Slot** |  | A long hole through the board, for a tab, a strap or air between voltages. *After 0.8.0* |
 | **Insert 3D model** |  | A screw, a heat sink or a display that belongs to no part. *After 0.8.0* |
-| **Image or logo** |  | A picture or a drawing as print, as shining copper or in all colours of the board. *After 0.8.0* |
-| **Label in a box** |  | Words in a filled box, as beside plugs and buttons. *After 0.8.0* |
-| **QR code or barcode** |  | A link or a serial number that a phone reads from the board. *After 0.8.0* |
-| **Keyboard layout** |  | Switches and their diodes go where a file of keyboard-layout-editor, VIA or QMK says. *After 0.8.0* |
+| **Image or logo** |  | A picture or a drawing as print, as shining copper or in all colours of the board. *After 0.8.1* |
+| **Label in a box** |  | Words in a filled box, as beside plugs and buttons. *After 0.8.1* |
+| **QR code or barcode** |  | A link or a serial number that a phone reads from the board. *After 0.8.1* |
+| **Keyboard layout** |  | Switches and their diodes go where a file of keyboard-layout-editor, VIA or QMK says. *After 0.8.1* |
 
 ## Change
 
@@ -91,7 +91,7 @@ For what is there already. Select it first, then a right click offers all that f
 | **Distribute vertically** |  | The same gaps from top to bottom. The first and the last one stay |
 | **Align to grid** |  | Each selected part goes to the next point of the grid. *After 0.8.0* |
 | **Push aside** |  | Parts that lie in the way of the selected ones make room, with their tracks. *After 0.8.0* |
-| **Circular or grid array** |  | LEDs in a ring, or parts in rows. *After 0.8.0* |
+| **Circular or grid array** |  | LEDs in a ring, or parts in rows. *After 0.8.1* |
 
 ## Repeat and reuse
 
@@ -120,7 +120,7 @@ Wires in the schematic, tracks and copper on the board. How to use them: [Place 
 | --- | --- | --- |
 | **Wire** | `W` | Click on one pin, then on the other |
 | **Net label** | `L` | Names a net. Wires with the same name belong together |
-| **Label open pins** |  | Each open pin of the selected part gets a label with its name. *After 0.8.0* |
+| **Label open pins** |  | Each open pin of the selected part gets a label with its name. *After 0.8.1* |
 | **Bus** | `B` | One thick line for many wires |
 | **No connect** | `X` | A pin that stays open on purpose |
 | **Define differential pair** |  | Names two nets alike, NAME_P and NAME_N, so that they are routed side by side. *After 0.8.0* |
@@ -133,8 +133,8 @@ Wires in the schematic, tracks and copper on the board. How to use them: [Place 
 | **Copper zone** | `P` | Fills an area with copper, mostly for ground |
 | **Sketch route** | `Q` | Draw one line from part to part. All tracks that connect them go along it |
 | **Fanout** | `X` | Leads all pads of a chip out. For chips with rows of pads below them |
-| **Export Specctra DSN** |  | For another autorouter, such as Freerouting. *After 0.8.0* |
-| **Import Specctra session** |  | Puts the tracks of another autorouter on the board (`.ses`). *After 0.8.0* |
+| **Export Specctra DSN** |  | For another autorouter, such as Freerouting. *After 0.8.1* |
+| **Import Specctra session** |  | Puts the tracks of another autorouter on the board (`.ses`). *After 0.8.1* |
 | **Via stitching** |  | A wall beside a fast track or at the board's edge, or all over an area |
 | **Tune length** | `L` | For signals that have to arrive together |
 | **Refill all zones** | `B` | After tracks or parts have moved |
@@ -143,7 +143,7 @@ Wires in the schematic, tracks and copper on the board. How to use them: [Place 
 | **Fillet tracks** |  | Makes the corners round: of the selected tracks, or of all. |
 | **Remove track fillets** |  | Makes round corners sharp again: of the selected tracks, or of all. |
 | **Square track ends** |  | For wide tracks that carry current or radio. Once more makes them round. *After 0.8.0* |
-| **Open solder mask over tracks** |  | Bare copper that takes solder and carries more, or an antenna without anything over it. Once more closes it. *After 0.8.0* |
+| **Open solder mask over tracks** |  | Bare copper that takes solder and carries more, or an antenna without anything over it. Once more closes it. *After 0.8.1* |
 
 ## Check
 
@@ -230,14 +230,14 @@ From the finished board to the parcel. How to use them: [Files for the factory](
 | **Test points** |  | What the needles of a factory reach, and new spots for the rest. |
 | **Export STEP** |  | The board with all parts, for whoever draws its case |
 | **Export 3D PDF** |  | For somebody without a program for boards: they turn it in Acrobat. |
-| **Export 3D for Blender** |  | A glTF file, also for web pages: each part with its name. *After 0.8.0* |
-| **Render picture** |  | The finished board from the front, the back and at an angle. *After 0.8.0* |
-| **Pinout picture** |  | The board with a label at each pin of its plugs, or of the selected parts. *After 0.8.0* |
-| **Solder paste stencil** |  | To print in 3D: a plate with the openings, and a wall that holds it on the board. *After 0.8.0* |
-| **Share as web page** |  | For somebody without a program for boards: all sheets and the board in any browser. *After 0.8.0* |
-| **Export board view** |  | For OpenBoardView: whoever repairs the board sees each pin and its net. *After 0.8.0* |
-| **Etch at home** |  | The copper to print on film or for toner. *After 0.8.0* |
-| **Mill at home** |  | For a small milling machine: gaps around the copper, holes and the outline. *After 0.8.0* |
+| **Export 3D for Blender** |  | A glTF file, also for web pages: each part with its name. *After 0.8.1* |
+| **Render picture** |  | The finished board from the front, the back and at an angle. *After 0.8.1* |
+| **Pinout picture** |  | The board with a label at each pin of its plugs, or of the selected parts. *After 0.8.1* |
+| **Solder paste stencil** |  | To print in 3D: a plate with the openings, and a wall that holds it on the board. *After 0.8.1* |
+| **Share as web page** |  | For somebody without a program for boards: all sheets and the board in any browser. *After 0.8.1* |
+| **Export board view** |  | For OpenBoardView: whoever repairs the board sees each pin and its net. *After 0.8.1* |
+| **Etch at home** |  | The copper to print on film or for toner. *After 0.8.1* |
+| **Mill at home** |  | For a small milling machine: gaps around the copper, holes and the outline. *After 0.8.1* |
 | **Board bring-up** | `Shift F10` | Your real board is here: where to measure, and what is broken |
 
 ## File

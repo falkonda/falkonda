@@ -171,7 +171,7 @@ Only an end where nothing goes on becomes square. KiCad shows and checks it as c
 
 ## Bare copper over tracks
 
-*Comes after 0.8.0.*
+*Comes after 0.8.1.*
 
 A track without solder mask takes solder. That makes it thick, so it carries much more current, and an antenna or a contact for a finger has to be bare too.
 

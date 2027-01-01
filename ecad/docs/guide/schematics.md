@@ -34,7 +34,7 @@ A dot shows where wires are joined. Wires that only cross have none, and are not
 Names are worth it anyway: they show in the simulation, on the test list and in the check. "MOTOR_ON" tells you more than "Net-(R7-Pad2)".
 
 **A chip with many pins:** select it, press `Ctrl K` and choose **Label open pins**. Each open pin gets a label with its name, such as `PA5`. Then you only give the other end the
-same name. Supplies are left out, and nothing is joined by it: two chips with a pin SDA get `U1_SDA` and `U2_SDA`. *This comes after 0.8.0.*
+same name. Supplies are left out, and nothing is joined by it: two chips with a pin SDA get `U1_SDA` and `U2_SDA`. *This comes after 0.8.1.*
 
 ## 3. Say what they are
 

@@ -1,7 +1,7 @@
 # What people install beside their program
 
 The 50 most starred plugins and helpers of KiCad and the best known scripts of Altium and ULPs of Eagle, looked up on 31 December 2026, and what this app has of
-them. **Have**: it was there. **New**: built for this list, comes after 0.8.0. **Half**: a part of it, the rest is said. **No**: missing.
+them. **Have**: it was there. **New**: built for this list, comes after 0.8.1. **Half**: a part of it, the rest is said. **No**: missing.
 
 Found by: KiCad's own list of packages (repository.kicad.org, which counts no downloads) and searches on GitHub, sorted by stars (read through ecosyste.ms).
 Stars say how many liked it, not how many use it. Left out: lists, copies, and what no longer runs.
@@ -94,3 +94,15 @@ should know".
   | pic_programmer | 86 | 5 | 4 | none | 4 holes too near to tracks, 4 at the edge |
   | interf_u | 169 | 11 | 10 | 8 vias that lead nowhere | 6 of the same |
   | weather station | 77 | 8 | not tried | 48 tracks thinner than allowed (Freerouting does it), 2 vias that lead nowhere | |
+
+## Tried by hand
+On 1 January 2027, in the running window (Linux, a board with 35 parts), 60 of the names above were typed into the search and what came was opened. Every *Have* and *New* of the
+lists was among them. What that showed, all mended:
+- `fillet` opened the teardrops, `Import LIB` a SPICE model, `KiCad Parasitics` the dialog for files. `Multiboard`, `easyeda2kicad` and `drill-aid` found nothing.
+  Names are now also found with other hyphens or none (`joined` in `search.rs`).
+- There was no print for etching at home at all. *Etch at home* came out of it.
+- *Update from library* tells about changed parts only if the library is shared with a team.
+- If no program of the computer opens a file that was written, the window says where it lies. Before, it only said that it can't be shown.
+
+Not tried: on Windows or a Mac, with a real printer, etching bath, milling machine or 3D printer. Traps: coils come from the coil designer, not from here; the picture in the browser,
+the script and what an AI does were only opened, their own notes say how they were checked.
