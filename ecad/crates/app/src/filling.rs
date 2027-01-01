@@ -377,7 +377,10 @@ impl App {
     }
 
     /// What is going on in the background and is worth waiting for.
-    pub(crate) fn work_note(&self) -> Option<String> {
+    pub fn work_note(&self) -> Option<String> {
+        if self.saving.is_some() {
+            return Some("Saving as soon as the copper areas are filled…".to_owned());
+        }
         if let Some(now) = self.whole_progress().filter(|_| !self.guide.shown || !self.panels) {
             return Some(ecad_say::say!("{}, {}", now.title, now.time).into());
         }

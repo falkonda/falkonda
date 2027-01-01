@@ -132,3 +132,15 @@ fn a_bend_that_cracks_is_told_before_the_files_are_made() {
     let all = told(200_000);
     assert!(all.len() == 1 && all[0].starts_with("Bend 1 is too sharp: its radius is 0.2 mm"), "{all:?}");
 }
+
+/// A solder bridge is drawn over its pads, and shorts are a matter of the design checks.
+#[test]
+fn copper_that_touches_has_no_gap() {
+    let bridge = r#"(footprint "x:bridge" (layer "F.Cu") (uuid "j") (at 20 15) (attr smd)
+          (fp_poly (pts (xy -1 -0.2) (xy 1 -0.2) (xy 1 0.2) (xy -1 0.2)) (stroke (width 0) (type solid)) (fill yes) (layer "F.Cu"))
+          (pad "1" smd rect (at -1 0) (size 1 1) (layers "F.Cu") (net 1 "A"))
+          (pad "2" smd rect (at 1 0) (size 1 1) (layers "F.Cu") (net 2 "B")))"#;
+    for s in suits(&board(20.0, 0.25, bridge)).unwrap() {
+        assert!(s.no.iter().chain(&s.dearer).all(|p| !p.text.contains("between copper")), "{s:?}");
+    }
+}
