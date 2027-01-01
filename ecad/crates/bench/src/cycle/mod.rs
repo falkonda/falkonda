@@ -9,6 +9,9 @@ mod look;
 mod program;
 mod rules;
 mod scene;
+mod whole;
+
+pub use whole::Programs;
 
 use crate::{Bench, Work, three};
 use ecad_board::NetId;

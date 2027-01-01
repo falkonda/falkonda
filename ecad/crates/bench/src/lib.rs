@@ -70,7 +70,7 @@ mod warm;
 pub use ages::{Age, Ages, Fate, Habits, Known, Load as Switches, Often, Store, Until, Wears, count, often, rate};
 pub use cell::Fades;
 pub use copper::{Copper, Losses, Mostly, Reached, Way};
-pub use cycle::{About, Cycles, DIP, Find, Played, Scene, Supplied, Watched, Weight};
+pub use cycle::{About, Cycles, DIP, Find, Played, Programs, Scene, Supplied, Watched, Weight};
 pub use drive::Switched;
 pub use element::{Curve, Does, Element, End};
 pub use fault::{Case, Cases, Fault, Suspect, Verdict};
