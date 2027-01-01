@@ -90,7 +90,7 @@ fn tell(board: &Board, plan: &Plan) {
         println!("{net}: {limit}");
         for s in all {
             let what = match &s.verdict {
-                Verdict::NoRoom(l, what) => format!("stays, as {what} is in the way on {}", layer(*l)),
+                Verdict::NoRoom(l, what) => format!("stays, as {} is in the way on {}", what.english(), layer(*l)),
                 Verdict::Pair(other) => format!("stays, as its pair {other} has no room for the drill there"),
                 Verdict::NoGain(now, then) => {
                     format!("stays, as the receiver would see {:.0} mV instead of {:.0}", 1e3 * then, 1e3 * now)

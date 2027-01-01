@@ -1,5 +1,6 @@
 //! The symbols of a design: those beside it, those of LTspice on this computer, or ours.
 
+use ecad_say::word;
 use crate::asc::Sheet;
 use crate::asy::{self, Drawing, Pin};
 use crate::text::{self, Stand, shown};
@@ -111,7 +112,7 @@ impl Shelf {
             draw_box(drawing, &places);
         }
         for name in wanting {
-            let text = "Symbols that are neither beside the file nor known here. They are boxes with pins where wires end, so check them. With LTspice on this computer, or the .asy file beside the schematic, they come in as they are";
+            let text = word!("Symbols that are neither beside the file nor known here. They are boxes with pins where wires end, so check them. With LTspice on this computer, or the .asy file beside the schematic, they come in as they are");
             report.item(Level::Changed, text, name);
         }
         let mut ours = 0;
@@ -126,7 +127,7 @@ impl Shelf {
             out.known.insert(lower, Known { title: title(&name).to_owned(), drawing, about, origin, symbol, numbers });
         }
         if ours > 0 {
-            report.add(Level::Info, "LTspice is not on this computer, so its own symbols are drawn as they are here, with their pins in the same places");
+            report.add(Level::Info, word!("LTspice is not on this computer, so its own symbols are drawn as they are here, with their pins in the same places"));
         }
         out
     }

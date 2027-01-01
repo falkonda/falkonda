@@ -8,6 +8,7 @@ mod legs;
 mod mover;
 mod sampler;
 
+use ecad_say::word;
 use super::around::{Burn, Move, Waits, Why};
 use super::model::{Kind, Stm32};
 use super::stm32::bus::Bus;
@@ -417,26 +418,26 @@ impl Parts {
     /// Parts with a clock that aren't simulated.
     pub fn misses(&self) -> Vec<&'static str> {
         let all = [
-            (1, 0, "the camera port"),
-            (4, 25, "CAN"),
-            (4, 26, "CAN"),
-            (4, 24, "the fast I²C"),
-            (4, 29, "the converter from numbers to voltages (DAC)"),
-            (5, 11, "the port for memory cards (SDIO)"),
-            (5, 22, "the port for sound (SAI)"),
-            (5, 26, "the display controller"),
-            (2, 0, "memory outside (FMC)"),
-            (2, 1, "memory outside (QUADSPI)"),
-            (0, 25, "Ethernet"),
-            (0, 29, "the fast USB port"),
+            (1, 0, word!("the camera port")),
+            (4, 25, word!("CAN")),
+            (4, 26, word!("CAN")),
+            (4, 24, word!("the fast I²C")),
+            (4, 29, word!("the converter from numbers to voltages (DAC)")),
+            (5, 11, word!("the port for memory cards (SDIO)")),
+            (5, 22, word!("the port for sound (SAI)")),
+            (5, 26, word!("the display controller")),
+            (2, 0, word!("memory outside (FMC)")),
+            (2, 1, word!("memory outside (QUADSPI)")),
+            (0, 25, word!("Ethernet")),
+            (0, 29, word!("the fast USB port")),
         ];
         let mut out: Vec<&str> = all.into_iter().filter(|a| self.clocks.is_on(a.0, a.1)).map(|a| a.2).collect();
         out.dedup();
         if bits(self.clocks.on.buses.into()).any(|k| self.buses[k].is_sound()) {
-            out.push("sound over I²S");
+            out.push(word!("sound over I²S"));
         }
         if self.samplers_control & 31 != 0 {
-            out.push("converters that work together");
+            out.push(word!("converters that work together"));
         }
         out
     }

@@ -16,6 +16,7 @@
 
 mod shape;
 
+use ecad_say::word;
 use ecad_solid::{Material, Piece, Solid};
 use shape::{Cut, Placed, STEPS, Shape, Shapes, cut, turned, unfold};
 use std::io::{Error, ErrorKind, Read, Result};
@@ -54,7 +55,7 @@ pub fn built_in() -> &'static Models {
 }
 
 fn broken() -> Error {
-    Error::new(ErrorKind::InvalidData, "the file of models is damaged")
+    Error::new(ErrorKind::InvalidData, word!("the file of models is damaged"))
 }
 
 fn unpack(bytes: &[u8]) -> Result<Vec<u8>> {

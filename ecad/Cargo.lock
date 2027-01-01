@@ -1160,6 +1160,7 @@ dependencies = [
  "ecad-geom",
  "ecad-intent",
  "ecad-rules",
+ "ecad-say",
  "ecad-shape",
  "rayon",
 ]
@@ -2073,6 +2074,7 @@ dependencies = [
 name = "ecad-ibis"
 version = "0.2.0"
 dependencies = [
+ "ecad-say",
  "ecad-sim",
  "ecad-wave",
  "zip",
@@ -2194,6 +2196,7 @@ version = "0.2.0"
 dependencies = [
  "ecad-geom",
  "ecad-import",
+ "ecad-say",
 ]
 
 [[package]]
@@ -2226,6 +2229,7 @@ name = "ecad-mcu"
 version = "0.2.0"
 dependencies = [
  "aes",
+ "ecad-say",
  "flate2",
  "md-5",
  "num-bigint",
@@ -2294,6 +2298,7 @@ dependencies = [
 name = "ecad-models"
 version = "0.2.0"
 dependencies = [
+ "ecad-say",
  "ecad-solid",
  "ruzstd",
 ]
@@ -2466,6 +2471,7 @@ name = "ecad-player"
 version = "0.2.0"
 dependencies = [
  "cpal",
+ "ecad-say",
  "pollster 0.4.0",
  "pulseaudio",
 ]
@@ -2611,6 +2617,7 @@ dependencies = [
  "aws-lc-rs",
  "base64",
  "ecad-save",
+ "ecad-say",
  "lzma-rust2",
  "serde_json",
  "sha2 0.10.9",
@@ -2968,6 +2975,7 @@ dependencies = [
  "ecad-models",
  "ecad-poly",
  "ecad-project",
+ "ecad-say",
  "ecad-solid",
  "ecad-space",
  "rayon",
@@ -3033,6 +3041,7 @@ dependencies = [
  "ecad-geom",
  "ecad-poly",
  "ecad-rules",
+ "ecad-say",
  "ecad-sexpr",
  "ecad-shape",
  "rayon",
@@ -3134,6 +3143,7 @@ dependencies = [
  "ecad-library",
  "ecad-paper",
  "ecad-poly",
+ "ecad-say",
  "ecad-solid",
  "ecad-space",
  "flate2",

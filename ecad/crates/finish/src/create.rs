@@ -35,11 +35,11 @@ pub fn create(path: &Path) -> Result<PathBuf, Said> {
     if let Some((there, _)) = files.iter().find(|(f, _)| f.exists()) {
         return Err(say!("{} is already there", there.display()));
     }
-    std::fs::create_dir_all(&folder).map_err(|e| Said::from(e.to_string()))?;
+    std::fs::create_dir_all(&folder).map_err(|e| Said::of(&e))?;
     for (path, text) in &files {
         // Never over a file that came meanwhile.
         let new = std::fs::OpenOptions::new().write(true).create_new(true).open(path);
-        new.and_then(|mut f| f.write_all(text.as_bytes())).map_err(|e| Said::from(e.to_string()))?;
+        new.and_then(|mut f| f.write_all(text.as_bytes())).map_err(|e| Said::of(&e))?;
     }
     Ok(file("kicad_sch"))
 }

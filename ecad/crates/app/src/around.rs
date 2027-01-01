@@ -111,11 +111,6 @@ fn ends(a: &Advice) -> Said {
     say!("{from} to {to}")
 }
 
-pub(crate) fn first_large(words: &str) -> String {
-    let mut letters = words.chars();
-    letters.next().map_or(String::new(), |c| c.to_uppercase().chain(letters).collect())
-}
-
 fn why(a: &Advice) -> Said {
     let ask = a.ask.then(|| say!("The datasheet has the right value."));
     Said::join([Said::known(a.why).sentence()].into_iter().chain(ask).chain([a.source().sentence()]), " ")

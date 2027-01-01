@@ -1,5 +1,6 @@
 //! Makes one of our schematics out of a page of LTspice and those below it.
 
+use ecad_say::word;
 use crate::PROGRAM;
 use crate::asc::{self, Part, Sheet};
 use crate::commands;
@@ -82,7 +83,7 @@ pub fn convert(name: &str, data: &[u8], files: &Files) -> Import {
     for kind in ["power_pin_not_driven", "pin_not_driven", "single_global_label", "isolated_pin_label", "footprint_link_issues"] {
         done.schematic_severities.push((kind.to_owned(), Severity::Ignore));
     }
-    report.add(Level::Info, "LTspice knows no footprints, so parts have none yet. Sources are not for the board");
+    report.add(Level::Info, word!("LTspice knows no footprints, so parts have none yet. Sources are not for the board"));
     let once: HashSet<usize> = {
         let mut count: HashMap<usize, usize> = HashMap::new();
         schematic.uses().iter().for_each(|u| *count.entry(u.page).or_default() += 1);
@@ -155,7 +156,7 @@ fn rename(schematic: &mut Schematic, report: &mut Report) {
                 name = format!("{start}{n}");
             }
             if name != own {
-                let text = "Parts on pages below that have another name now, because a name can be there only once here";
+                let text = word!("Parts on pages below that have another name now, because a name can be there only once here");
                 report.item(Level::Changed, text, format!("{own}: {name}"));
             }
             if count[&u.page] > 1 {
@@ -169,11 +170,11 @@ fn rename(schematic: &mut Schematic, report: &mut Report) {
 
 fn untold(sheets: &[&Sheet], report: &mut Report) {
     for (kind, count) in sheets.iter().flat_map(|s| &s.unknown) {
-        report.item(Level::Lost, "Things of a kind that is not known here", format!("{kind} ({count})"));
+        report.item(Level::Lost, word!("Things of a kind that is not known here"), format!("{kind} ({count})"));
     }
     for what in sheets.iter().flat_map(|s| &s.readings) {
         let what = if what.trim().is_empty() { "$" } else { what };
-        report.item(Level::Lost, "Places that show a voltage or a current of the last run. The simulation here shows voltages on the page by itself", what);
+        report.item(Level::Lost, word!("Places that show a voltage or a current of the last run. The simulation here shows voltages on the page by itself"), what);
     }
 }
 

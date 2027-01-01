@@ -173,7 +173,7 @@ pub enum Doing {
     /// This pin was low at the start, so it waits for a new program over a cable.
     Waits(&'static str),
     /// The program went wrong, with why and where.
-    Lost(String),
+    Lost(Said),
 }
 
 /// What a probe saw since the last time.
@@ -631,7 +631,7 @@ impl Live {
             if let Some(misses) = device.act.misses()
                 && let Some(mark) = all.iter_mut().find(|m| m.part == device.part)
             {
-                (mark.like, mark.says) = (Likeness::Near, say!("the program uses what is missing: {misses}"));
+                (mark.like, mark.says) = (Likeness::Near, say!("the program uses what is missing: {}", Said::known(misses)));
             }
         }
         let is_missing = |m: &Mark| {
@@ -907,7 +907,7 @@ impl Live {
             trace.join(begun.get(), &own, &curves);
             begun.set(trace.times.len());
         };
-        let result = host.run(until, each, curves).map_err(|e| Said::from(e.to_string()));
+        let result = host.run(until, each, curves).map_err(|e| e.said());
         sound::listen(voices, &mut host.world.devices, host.circuit.time());
         result
     }

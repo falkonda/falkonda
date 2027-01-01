@@ -13,6 +13,7 @@ mod timer;
 mod uart;
 mod usb;
 
+use ecad_say::word;
 use super::sio::Sio;
 use super::{TICKS, period_of};
 use crate::meter::{Meter, Need, Phase};
@@ -838,19 +839,19 @@ impl Parts {
     pub fn misses(&self) -> Vec<&'static str> {
         let mut out = Vec::new();
         if self.spis.iter().any(Spi::is_slave) {
-            out.push("SPI as the one who listens");
+            out.push(word!("SPI as the one who listens"));
         }
         if self.i2cs.iter().any(I2c::is_slave) {
-            out.push("I²C as the one who listens");
+            out.push(word!("I²C as the one who listens"));
         }
         if self.usb.is_host() {
-            out.push("USB as the computer");
+            out.push(word!("USB as the computer"));
         }
         let is_fast = |(pin, k): &(usize, usize)| {
             self.io.of[io::CLOCK] >> pin & 1 != 0 && self.clocks.out(*k) > 0.0 && self.half_of(*k).is_none()
         };
         if CLOCKS.iter().any(is_fast) {
-            out.push("A clock above 2 MHz at a pin");
+            out.push(word!("A clock above 2 MHz at a pin"));
         }
         out
     }

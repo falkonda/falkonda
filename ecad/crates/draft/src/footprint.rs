@@ -220,7 +220,7 @@ fn set_angle(doc: &mut Doc, node: NodeId, angle: f64) {
 }
 
 fn read_text(doc: &mut Doc, text: &str) -> Result<NodeId, Wrong> {
-    doc.new_from_text(text).map_err(|e| Wrong(e.to_string().into()))
+    doc.new_from_text(text).map_err(|e| Wrong(Said::of(&e)))
 }
 
 fn quoted(text: &str) -> String {
@@ -359,7 +359,7 @@ pub fn later(number: &str, by: i64) -> String {
 impl FootprintDraft {
     /// Takes the footprint of a library file.
     pub fn read(text: &str) -> Result<FootprintDraft, Wrong> {
-        let doc = Doc::parse(text).map_err(|e| Wrong(e.to_string().into()))?;
+        let doc = Doc::parse(text).map_err(|e| Wrong(Said::of(&e)))?;
         if !matches!(doc.head(doc.root()), Some("footprint" | "module")) {
             return wrong(say!("There is no footprint in this file"));
         }
@@ -1508,6 +1508,6 @@ fn write_hole(doc: &mut Doc, pad: NodeId, hole: Option<Pt>) -> Result<(), Wrong>
 fn newer(old: &Doc) -> Result<Doc, Wrong> {
     let mut board = Board::blank();
     let name = old.arg(old.root(), 0).map(|a| old.text(a).into_owned()).unwrap_or_default();
-    let node = board.edit("", |e| e.add_footprint(old, &format!("x:{name}"))).map_err(|e| Wrong(e.to_string().into()))?;
-    board.as_library(node).map_err(|e| Wrong(e.to_string().into()))
+    let node = board.edit("", |e| e.add_footprint(old, &format!("x:{name}"))).map_err(|e| Wrong(Said::of(&e)))?;
+    board.as_library(node).map_err(|e| Wrong(Said::of(&e)))
 }

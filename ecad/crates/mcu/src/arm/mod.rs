@@ -16,6 +16,7 @@ mod ops;
 mod program;
 mod stm32;
 
+use ecad_say::{Said, say};
 use crate::esp::Memory;
 use crate::meter::{Meter, Phase, Spent};
 use crate::{Pin, Stop};
@@ -55,17 +56,17 @@ pub enum Fault {
     Return,
 }
 
-impl std::fmt::Display for Fault {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl Fault {
+    pub(super) fn said(self) -> Said {
         match self {
-            Fault::Instruction => f.write_str("There is no instruction"),
-            Fault::Address(to) => write!(f, "Nothing is at the address {to:#x}, asked for"),
-            Fault::Aligned(to) => write!(f, "The address {to:#x} is no multiple of four, used"),
-            Fault::Division => f.write_str("Division by zero"),
-            Fault::Unit => f.write_str("Numbers with a point, but their unit (FPU) is off"),
-            Fault::Break => f.write_str("A breakpoint"),
-            Fault::Kind => f.write_str("A jump to a place without code"),
-            Fault::Return => f.write_str("A wrong end of an interrupt"),
+            Fault::Instruction => say!("There is no instruction"),
+            Fault::Address(to) => say!("Nothing is at the address {to:#x}, asked for"),
+            Fault::Aligned(to) => say!("The address {to:#x} is no multiple of four, used"),
+            Fault::Division => say!("Division by zero"),
+            Fault::Unit => say!("Numbers with a point, but their unit (FPU) is off"),
+            Fault::Break => say!("A breakpoint"),
+            Fault::Kind => say!("A jump to a place without code"),
+            Fault::Return => say!("A wrong end of an interrupt"),
         }
     }
 }

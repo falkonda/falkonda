@@ -173,7 +173,7 @@ pub struct Shown {
     pub motors: Vec<Turning>,
     /// What makes sound, and why this computer doesn't play it, if so.
     pub sounds: Vec<Sounding>,
-    pub mute: Option<String>,
+    pub mute: Option<Said>,
     /// Chips that answer to the same address on a bus.
     pub clashes: Vec<(Vec<u32>, u8)>,
     /// What programs do wrong with chips, by their parts, as the ends of sentences.
@@ -740,7 +740,7 @@ impl Runner {
     }
 
     fn shown(&mut self, pace: f64) -> Shown {
-        let mute = self.player.as_mut().and_then(|p| p.trouble()).map(str::to_owned);
+        let mute = self.player.as_mut().and_then(|p| p.trouble()).cloned();
         self.listen();
         let live = &self.live;
         let time = live.time();

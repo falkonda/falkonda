@@ -1,5 +1,6 @@
 //! What a part is for the simulation, in the fields that ours and that of KiCad read.
 
+use ecad_say::word;
 use crate::library::{Libraries, Place};
 use crate::made;
 use crate::shelf::{Files, Known, Origin, field};
@@ -83,7 +84,7 @@ impl Models<'_> {
         }
         if a.known.drawing.pins.iter().any(|p| p.guessed) {
             // Which pin is which is not known.
-            let text = "Parts without a model for the simulation, as nobody knows here which of their pins is which";
+            let text = word!("Parts without a model for the simulation, as nobody knows here which of their pins is which");
             self.report.item(Level::Lost, text, format!("{} ({})", a.name, a.known.title));
             return (None, Vec::new());
         }
@@ -97,7 +98,7 @@ impl Models<'_> {
             _ => {
                 let model = self.joined(a);
                 if model.to_ascii_lowercase().contains("laplace") {
-                    let text = "Sources with a formula of Laplace, which the simulation does not know here. A run stops there and says so";
+                    let text = word!("Sources with a formula of Laplace, which the simulation does not know here. A run stops there and says so");
                     self.report.item(Level::Lost, text, a.name);
                 }
                 (None, if model.is_empty() { Vec::new() } else { line(letter, &model, &numbers, None) })
@@ -117,7 +118,7 @@ impl Models<'_> {
         let number = text::number(value);
         let is_named_so = a.name.to_ascii_uppercase().starts_with(letter);
         if letter == 'L' && a.in_loop && !self.joined(a).to_ascii_lowercase().contains("rser") {
-            let text = "Coils in a loop without any resistance. They have a milliohm for the simulation, as LTspice gives to each";
+            let text = word!("Coils in a loop without any resistance. They have a milliohm for the simulation, as LTspice gives to each");
             self.report.item(Level::Info, text, a.name);
             return (None, line(letter, &format!("{} Rser=1m", self.joined(a)), numbers, None));
         }
@@ -133,7 +134,7 @@ impl Models<'_> {
             return ((letter != 'V' && letter != 'I' || value != shown).then_some(shown), fields);
         }
         if value.is_empty() && more.is_empty() || value.eq_ignore_ascii_case(&letter.to_string()) {
-            let text = "Parts without a value, in LTspice too";
+            let text = word!("Parts without a value, in LTspice too");
             self.report.item(Level::Info, text, a.name);
             return (None, Vec::new());
         }
@@ -145,13 +146,13 @@ impl Models<'_> {
                 model.replace_range(at..at + 4, "SIN");
             }
             if model.to_ascii_lowercase().contains("wavefile") {
-                let text = "Sources that play a sound file, which the simulation can't do here";
+                let text = word!("Sources that play a sound file, which the simulation can't do here");
                 self.report.item(Level::Lost, text, a.name);
                 model = "0".to_owned();
             }
         }
         if model.to_ascii_lowercase().contains("hc=") {
-            let text = "Coils with a core that saturates by the model of Chan, which the simulation does not know here";
+            let text = word!("Coils with a core that saturates by the model of Chan, which the simulation does not know here");
             self.report.item(Level::Lost, text, a.name);
         }
         (None, line(letter, &model, numbers, None))
@@ -198,7 +199,7 @@ impl Models<'_> {
             }
             _ => {
                 let _ = prefix;
-                let text = "Parts whose model comes with LTspice, which is not on this computer. The simulation takes a usual model for each of them";
+                let text = word!("Parts whose model comes with LTspice, which is not on this computer. The simulation takes a usual model for each of them");
                 self.report.item(Level::Changed, text, format!("{} ({name})", a.name));
                 Vec::new()
             }
@@ -246,16 +247,16 @@ impl Models<'_> {
             let mut pins: Vec<&str> = numbers.to_vec();
             pins.truncate(if title == "opamp" { 3 } else { 8 });
             let model = self.make(base, |name| make(name, given));
-            let text = "Parts that LTspice has its own models for. Here they have models that do the same, written anew, in a file beside the schematic";
+            let text = word!("Parts that LTspice has its own models for. Here they have models that do the same, written anew, in a file beside the schematic");
             self.report.item(Level::Changed, text, format!("{} ({})", a.name, a.known.title));
             return line('X', &model, &pins, Some(&self.file));
         }
         let text = match a.known.origin {
             Origin::Beside if a.known.drawing.attribute("ModelFile").is_empty() && first.is_empty() => {
-                "Parts whose model is in no file here"
+                word!("Parts whose model is in no file here")
             }
-            Origin::Beside => "Parts whose file with the model is not beside the schematic",
-            _ => "Chips whose model comes with LTspice. Amplifiers and other usual parts get a usual model in the simulation, others none",
+            Origin::Beside => word!("Parts whose file with the model is not beside the schematic"),
+            _ => word!("Chips whose model comes with LTspice. Amplifiers and other usual parts get a usual model in the simulation, others none"),
         };
         self.report.item(Level::Changed, text, format!("{} ({})", a.name, if name.is_empty() { &a.known.title } else { &name }));
         Vec::new()
@@ -293,12 +294,12 @@ impl Models<'_> {
         let given: Vec<String> = a.values.iter().flat_map(|v| made::values(v)).filter(|(_, v)| !v.is_empty()).map(|(n, v)| format!("{n}={v}")).collect();
         let given = given.join(" ");
         if made::logic("x", &kind, &given, &ends).is_none() {
-            let text = "Logic of LTspice that has no model here, so the simulation leaves it out";
+            let text = word!("Logic of LTspice that has no model here, so the simulation leaves it out");
             self.report.item(Level::Lost, text, format!("{} ({})", a.name, a.known.title));
             return Vec::new();
         }
         let model = self.make(&format!("logic_{kind}"), |name| made::logic(name, &kind, &given, &ends).unwrap_or_default());
-        let text = "Logic of LTspice. It has models that do the same here, written anew, in a file beside the schematic";
+        let text = word!("Logic of LTspice. It has models that do the same here, written anew, in a file beside the schematic");
         self.report.item(Level::Changed, text, format!("{} ({})", a.name, a.known.title));
         line('X', &model, &numbers, Some(&self.file))
     }

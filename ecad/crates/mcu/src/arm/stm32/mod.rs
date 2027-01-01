@@ -7,6 +7,7 @@ pub(super) mod serial;
 pub(super) mod timer;
 pub(super) mod wire;
 
+use ecad_say::word;
 use super::around::{Burn, Move, Waits, Why};
 use super::model::Stm32;
 use crate::meter::{Need, Phase};
@@ -209,10 +210,10 @@ impl Parts {
     pub fn misses(&self) -> Vec<&'static str> {
         let c = self.clocks;
         let all = [
-            (c.slow >> 11 & 1, "the window watchdog"),
-            (c.slow >> 23 & 1, "USB"),
-            (c.slow >> 25 & 1, "CAN"),
-            (c.backup >> 15 & 1, "the clock with a battery"),
+            (c.slow >> 11 & 1, word!("the window watchdog")),
+            (c.slow >> 23 & 1, word!("USB")),
+            (c.slow >> 25 & 1, word!("CAN")),
+            (c.backup >> 15 & 1, word!("the clock with a battery")),
         ];
         all.into_iter().filter(|m| m.0 != 0).map(|m| m.1).collect()
     }

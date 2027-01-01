@@ -1,7 +1,8 @@
 //! What GitHub knows about the newest version, and how its file gets here.
 
+use ecad_say::{Said, say};
 use crate::signed::{self, LIST, SIGNATURE, hex};
-use crate::{Error, Result, Version};
+use crate::{Result, Version};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::fs::File;
@@ -101,26 +102,26 @@ fn ask(address: &str, source: &Source, accept: &str, from: u64) -> Result<ureq::
     if signed_in {
         answer = call(key);
     }
-    answer.map_err(|e| -> Error {
+    Ok(answer.map_err(|e| -> Said {
         match e {
             ureq::Error::StatusCode(404) if signed_in => {
-                "This account on GitHub may not see the versions, or there is none yet".into()
+                say!("This account on GitHub may not see the versions, or there is none yet")
             }
             ureq::Error::StatusCode(404) if source.key.is_some() => {
-                "There is no version that everybody may fetch. For others, sign in with `gh auth login`".into()
+                say!("There is no version that everybody may fetch. For others, sign in with `gh auth login`")
             }
-            ureq::Error::StatusCode(404) => "There is no version to fetch".into(),
-            ureq::Error::StatusCode(401) => "GitHub refuses the sign-in of this computer".into(),
+            ureq::Error::StatusCode(404) => say!("There is no version to fetch"),
+            ureq::Error::StatusCode(401) => say!("GitHub refuses the sign-in of this computer"),
             ureq::Error::StatusCode(403 | 429) => {
-                "GitHub was asked too often from this network. Try again in an hour".into()
+                say!("GitHub was asked too often from this network. Try again in an hour")
             }
-            ureq::Error::StatusCode(code) => format!("GitHub refuses it (code {code})").into(),
+            ureq::Error::StatusCode(code) => say!("GitHub refuses it (code {code})"),
             ureq::Error::Tls(_) | ureq::Error::Rustls(_) => {
-                format!("The connection to GitHub cannot be trusted ({e})").into()
+                say!("The connection to GitHub cannot be trusted ({e})")
             }
-            _ => "GitHub cannot be reached. Are you online?".into(),
+            _ => say!("GitHub cannot be reached. Are you online?"),
         }
-    })
+    })?)
 }
 
 /// A short text.
@@ -135,7 +136,7 @@ fn short(address: &str, source: &Source, accept: &str) -> Result<String> {
 pub fn newest(source: &Source, now: Version) -> Result<Release> {
     let address = format!("{}/repos/{}/releases/latest", source.server(), source.repository);
     let text = short(&address, source, "application/vnd.github+json")?;
-    let about: Value = serde_json::from_str(&text).map_err(|_| "GitHub gave a strange answer")?;
+    let about: Value = serde_json::from_str(&text).map_err(|_| say!("GitHub gave a strange answer"))?;
     let release = Release::of(&about, source)?;
     if release.version > now { release.proven(source) } else { Ok(release) }
 }
@@ -144,14 +145,14 @@ impl Release {
     fn of(about: &Value, source: &Source) -> Result<Release> {
         let word = |v: &Value, name: &str| v[name].as_str().unwrap_or_default().to_owned();
         let tag = word(about, "tag_name");
-        let version = Version::parse(&tag).ok_or(format!("“{tag}” is no version"))?;
+        let version = Version::parse(&tag).ok_or(say!("“{tag}” is no version"))?;
         let (start, end) = source.file;
         let fits = |n: &str| n.len() >= start.len() + end.len() && n.starts_with(start) && n.ends_with(end);
         let files = about["assets"].as_array().map_or(&[][..], Vec::as_slice);
         let file = files
             .iter()
             .find(|f| f["name"].as_str().is_some_and(fits))
-            .ok_or(format!("Version {version} has no file for this computer yet"))?;
+            .ok_or(say!("Version {version} has no file for this computer yet"))?;
         let at = |file: &Value| {
             let id = file["id"].as_u64()?;
             Some(format!("{}/repos/{}/releases/assets/{id}", source.server(), source.repository))
@@ -159,14 +160,14 @@ impl Release {
         let named = |name: &str| at(files.iter().find(|f| f["name"] == name)?);
         let sha256 = word(file, "digest").strip_prefix("sha256:").unwrap_or_default().to_owned();
         if sha256.len() != 64 {
-            return Err(format!("Version {version} has no checksum, so it cannot be trusted").into());
+            return Err(say!("Version {version} has no checksum, so it cannot be trusted").into());
         }
         Ok(Release {
             version,
             notes: word(about, "body"),
-            bytes: file["size"].as_u64().filter(|s| *s <= MOST).ok_or("This file is far too large")?,
+            bytes: file["size"].as_u64().filter(|s| *s <= MOST).ok_or(say!("This file is far too large"))?,
             name: word(file, "name"),
-            address: at(file).ok_or("GitHub gave a strange answer")?,
+            address: at(file).ok_or(say!("GitHub gave a strange answer"))?,
             sha256,
             signed: named(LIST).zip(named(SIGNATURE)).map(|(list, signature)| [list, signature]),
         })
@@ -179,7 +180,7 @@ impl Release {
             return Ok(self);
         }
         let signers: Vec<&str> = signers.iter().map(String::as_str).collect();
-        let none = format!("Version {} is not signed by Falkonda, so it is not used", self.version);
+        let none = say!("Version {} is not signed by Falkonda, so it is not used", self.version);
         let [list, signature] = self.signed.as_ref().ok_or(none)?;
         let get = |address| short(address, source, "application/octet-stream");
         let texts = (get(list)?, get(signature)?);
@@ -235,7 +236,7 @@ impl Release {
             }
             tries += 1;
             if tries == TRIES {
-                return Err("The connection broke off while the new version was on its way".into());
+                return Err(say!("The connection broke off while the new version was on its way").into());
             }
             std::thread::sleep(Duration::from_secs(tries.into()));
             if !step(here) {
@@ -245,7 +246,7 @@ impl Release {
         file.sync_all()?;
         let is = hex(&hash.finalize());
         if here != self.bytes || !is.eq_ignore_ascii_case(&self.sha256) {
-            return Err("What arrived is not what was published, so it was thrown away".into());
+            return Err(say!("What arrived is not what was published, so it was thrown away").into());
         }
         Ok(())
     }

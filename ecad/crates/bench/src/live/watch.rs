@@ -139,7 +139,7 @@ impl Live {
                     if all.is_empty() {
                         continue;
                     }
-                    say!("its program uses {}, which isn't simulated. What that takes is missing here", all.join(", "))
+                    say!("its program uses {}, which isn't simulated. What that takes is missing here", Said::join(all.into_iter().map(Said::known), ", "))
                 }
             };
             lacks.push((brain.part, says));

@@ -67,9 +67,9 @@ impl State {
             if !known.iter().any(|k| k.0 == path) {
                 return Err(say!("it was not there yet"));
             }
-            What::Pages(Box::new(Design::load_with(&path, known).map_err(|e| Said::from(e.to_string()))?))
+            What::Pages(Box::new(Design::load_with(&path, known).map_err(|e| Said::of(&e))?))
         } else {
-            What::Board(Box::new(Board::open_as(&path, board.ok_or_else(|| say!("it was not there yet"))?).map_err(|e| Said::from(e.to_string()))?))
+            What::Board(Box::new(Board::open_as(&path, board.ok_or_else(|| say!("it was not there yet"))?).map_err(|e| Said::of(&e))?))
         };
         Ok(State { what, project })
     }
@@ -120,7 +120,7 @@ fn folder(path: &Path) -> PathBuf {
 }
 
 fn git(folder: &Path, words: &[&str]) -> Result<String, Said> {
-    let out = Command::new("git").arg("-C").arg(folder).args(words).output().map_err(|e| say!("git cannot be started: {e}", e = Said::from(e.to_string())))?;
+    let out = Command::new("git").arg("-C").arg(folder).args(words).output().map_err(|e| say!("git cannot be started: {e}", e = Said::of(&e)))?;
     if !out.status.success() {
         let why = String::from_utf8_lossy(&out.stderr);
         return Err(say!("git says: {words}", words = Said::from(why.lines().next().unwrap_or("no").to_owned())));

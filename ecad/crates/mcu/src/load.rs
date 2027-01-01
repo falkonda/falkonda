@@ -1,5 +1,6 @@
 //! Reads a program as the usual tools write it: Intel HEX, ELF, or plain bytes.
 
+use ecad_say::{Said, say};
 use crate::esp::image::{RISC, XTENSA, place_of_files};
 use std::fmt;
 use std::path::Path;
@@ -20,18 +21,18 @@ pub struct Firmware {
 
 /// Why a file can't be read, in words for a person.
 #[derive(Clone, PartialEq, Eq, Debug)]
-pub struct Trouble(pub String);
+pub struct Trouble(pub Said);
 
 impl fmt::Display for Trouble {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.0)
+        f.write_str(self.0.english())
     }
 }
 
 impl std::error::Error for Trouble {}
 
-fn trouble<T>(text: impl Into<String>) -> Result<T, Trouble> {
-    Err(Trouble(text.into()))
+fn trouble<T>(text: Said) -> Result<T, Trouble> {
+    Err(Trouble(text))
 }
 
 impl Firmware {
@@ -88,7 +89,7 @@ pub fn read(bytes: &[u8]) -> Result<Firmware, Trouble> {
     }
     let start = bytes.iter().position(|b| !b.is_ascii_whitespace());
     match start.map(|k| bytes[k]) {
-        None => trouble("The file is empty."),
+        None => trouble(say!("The file is empty.")),
         Some(b':') => hex(bytes),
         Some(_) => {
             let pieces = vec![(0, bytes.to_vec())];
@@ -100,7 +101,7 @@ pub fn read(bytes: &[u8]) -> Result<Firmware, Trouble> {
 
 /// Reads a program from its file, and what the tools have put beside it for the same flash.
 pub fn open(path: &Path) -> Result<Firmware, Trouble> {
-    let bytes = std::fs::read(path).map_err(|_| Trouble("This file can't be read.".to_owned()))?;
+    let bytes = std::fs::read(path).map_err(|_| Trouble(say!("This file can't be read.")))?;
     let mut out = read(&bytes)?;
     let is_for_flash = matches!(out.machine, Some(RISC | XTENSA)) || out.is_plain && bytes[0] == 0xE9;
     // A file with a table of what is where has everything already.
@@ -159,7 +160,7 @@ fn uf2(bytes: &[u8]) -> Result<Firmware, Trouble> {
     let mut wants = 0;
     for (k, b) in (&mut blocks).enumerate() {
         if [word(b, 0), word(b, 4), word(b, 508)] != [0x0A32_4655, 0x9E5D_5157, 0x0AB1_6F30] {
-            return trouble(format!("Block {} of the file is damaged.", k + 1));
+            return trouble(say!("Block {} of the file is damaged.", k + 1));
         }
         let (flags, at, size) = (word(b, 8), word(b, 12), word(b, 16) as usize);
         let family = if flags & 0x2000 != 0 { word(b, 28) } else { RP2040 };
@@ -171,7 +172,7 @@ fn uf2(bytes: &[u8]) -> Result<Firmware, Trouble> {
             continue;
         }
         if size > 476 {
-            return trouble(format!("Block {} of the file is damaged.", k + 1));
+            return trouble(say!("Block {} of the file is damaged.", k + 1));
         }
         own = Some(family);
         out.machine = Some(40);
@@ -179,10 +180,10 @@ fn uf2(bytes: &[u8]) -> Result<Firmware, Trouble> {
         (seen, wants) = (seen + 1, word(b, 24));
     }
     if seen == 0 {
-        return trouble("This program is for another kind of processor.");
+        return trouble(say!("This program is for another kind of processor."));
     }
     if !blocks.remainder().is_empty() || seen < wants {
-        return trouble("The file is cut off.");
+        return trouble(say!("The file is cut off."));
     }
     Ok(out)
 }
@@ -199,13 +200,13 @@ fn hex(bytes: &[u8]) -> Result<Firmware, Trouble> {
         let row: Option<Vec<u8>> =
             line[1..].chunks(2).map(|c| Some(digit(c[0])? << 4 | digit(*c.get(1)?)?)).collect();
         let Some(row) = row.filter(|r| line[0] == b':' && r.len() >= 5) else {
-            return trouble(format!("Line {} is not Intel HEX.", k + 1));
+            return trouble(say!("Line {} is not Intel HEX.", k + 1));
         };
         if row.len() != usize::from(row[0]) + 5 {
-            return trouble(format!("Line {} is cut off.", k + 1));
+            return trouble(say!("Line {} is cut off.", k + 1));
         }
         if row.iter().fold(0u8, |sum, b| sum.wrapping_add(*b)) != 0 {
-            return trouble(format!("Line {} has a wrong sum, so the file is damaged.", k + 1));
+            return trouble(say!("Line {} has a wrong sum, so the file is damaged.", k + 1));
         }
         let at = u32::from(row[1]) << 8 | u32::from(row[2]);
         let data = &row[4..row.len() - 1];
@@ -218,14 +219,14 @@ fn hex(bytes: &[u8]) -> Result<Firmware, Trouble> {
             _ => {}
         }
     }
-    trouble("The file has no end, so a part of it is missing.")
+    trouble(say!("The file has no end, so a part of it is missing."))
 }
 
 fn elf(bytes: &[u8]) -> Result<Firmware, Trouble> {
     let short = |at: usize| Some(u16::from_le_bytes(bytes.get(at..at + 2)?.try_into().ok()?));
     let long = |at: usize| Some(u32::from_le_bytes(bytes.get(at..at + 4)?.try_into().ok()?));
     if bytes.get(4..6) != Some(&[1, 1]) {
-        return trouble("This program is for a computer, not for a processor on a board.");
+        return trouble(say!("This program is for a computer, not for a processor on a board."));
     }
     let parts = || -> Option<Firmware> {
         let mut out = Firmware { machine: short(18), entry: long(24)?, ..Firmware::default() };
@@ -255,8 +256,8 @@ fn elf(bytes: &[u8]) -> Result<Firmware, Trouble> {
         Some(out)
     };
     match parts() {
-        None => trouble("The file is cut off."),
-        Some(out) if out.pieces.is_empty() => trouble("There is no program in the file."),
+        None => trouble(say!("The file is cut off.")),
+        Some(out) if out.pieces.is_empty() => trouble(say!("There is no program in the file.")),
         Some(out) => Ok(out),
     }
 }

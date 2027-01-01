@@ -4,6 +4,7 @@
 //! thing that is known to happen. With several of them on a board, one may change a pin that another
 //! one sees. Then that one goes back to where both were together, and comes again with the new input.
 
+use ecad_say::Said;
 use super::ports::{Drive, Sense};
 use super::world::{Giver, Load};
 use ecad_mcu::{Ask, Chip, Core, Firmware, Frame, Kept, Message, Pin, Reference, Source, Spent, Stop, Told, Tones};
@@ -559,7 +560,7 @@ impl Brain {
     }
 
     /// What went wrong in its program.
-    pub fn trouble(&self) -> Option<String> {
+    pub fn trouble(&self) -> Option<Said> {
         self.core.as_ref().and_then(Core::trouble)
     }
 

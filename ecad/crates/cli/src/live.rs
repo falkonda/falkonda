@@ -725,7 +725,7 @@ pub fn run(file: &str, words: &[&str]) -> crate::Outcome {
             Doing::Sleeps => "sleeps until something wakes it".to_owned(),
             Doing::Other => "waits for a program over its serial port, as BOOT0 is high".to_owned(),
             Doing::Waits(pin) => format!("waits for a new program, as {pin} was low when it started"),
-            Doing::Lost(why) => format!("failed: {why}"),
+            Doing::Lost(why) => format!("failed: {}", why.english()),
         };
         println!("\n{} {does}", names.part(p.part));
         let t = p.takes;

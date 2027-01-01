@@ -131,7 +131,7 @@ impl LibraryError {
     pub fn said(&self) -> Said {
         let name = |text: &str| Said::name(text.to_owned());
         let file = |path: &Path| Said::name(path.display().to_string());
-        let trouble = |path: &Path, e: String| file(path).then(Said::from(e), ": ");
+        let trouble = |path: &Path, e: Said| file(path).then(e, ": ");
         match self {
             LibraryError::NoLibrary(id) => say!("'{id}' does not say which library it is from", id = name(id)),
             LibraryError::UnknownLibrary(l) => say!("there is no library '{library}' in the library tables", library = name(l)),
@@ -141,7 +141,7 @@ impl LibraryError {
             }
             LibraryError::NotFound { library, name: own } => say!("the library '{library}' has no '{part}'", library = name(library), part = name(own)),
             LibraryError::File(path, e) => file(path).then(Said::of(e), ": "),
-            LibraryError::Syntax(path, e) => trouble(path, e.to_string()),
+            LibraryError::Syntax(path, e) => trouble(path, Said::of(e)),
             LibraryError::Old(path, e) => file(path).then(e.said(), ": "),
             LibraryError::WrongFile(path) => say!("{file} is not a library file", file = file(path)),
         }

@@ -325,7 +325,7 @@ impl Found {
                 Ok((name, f)) if f.is_dir() || !is_of_use(&name) => continue,
                 Ok((name, f)) => {
                     let read = f.take(LARGEST).read_to_end(&mut content);
-                    let read = read.map_err(|e| Said::from(e.to_string()));
+                    let read = read.map_err(|e| Said::of(&e));
                     (
                         name,
                         read.and_then(|n| {

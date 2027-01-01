@@ -15,6 +15,7 @@ mod parts;
 mod space;
 pub mod xtensa;
 
+use ecad_say::Said;
 use cores::{Codes, Cores};
 use crate::meter::{Phase, Spent};
 use crate::{Ask, Told, Firmware, Message, Pin, Stop, Tones};
@@ -141,7 +142,7 @@ impl Esp {
     }
 
     /// Puts a program in, in any form in which the tools write it.
-    pub fn start(firmware: &Firmware, kind: EspKind, quartz: f64) -> Result<Esp, String> {
+    pub fn start(firmware: &Firmware, kind: EspKind, quartz: f64) -> Result<Esp, Said> {
         // What is there without a program is about as large as the smallest flash.
         let wants =
             firmware.beside.iter().chain(&firmware.pieces).map(|p| p.0 as usize + p.1.len());

@@ -2,6 +2,7 @@
 //!
 //! Moments are in ticks, see [`super::TICKS`], as both processors and all parts have clocks of their own.
 
+use ecad_say::{Said, say};
 use super::World;
 use crate::arm::interrupts::{Interrupts, number};
 
@@ -27,15 +28,15 @@ pub(super) enum Fault {
     Return,
 }
 
-impl std::fmt::Display for Fault {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl Fault {
+    pub(super) fn said(self) -> Said {
         match self {
-            Fault::Instruction => f.write_str("There is no instruction"),
-            Fault::Address(to) => write!(f, "Nothing is at the address {to:#x}, asked for"),
-            Fault::Aligned(to) => write!(f, "The address {to:#x} doesn't fit the size of what is there, used"),
-            Fault::Break => f.write_str("A breakpoint"),
-            Fault::Kind => f.write_str("A jump to a place without code"),
-            Fault::Return => f.write_str("A wrong end of an interrupt"),
+            Fault::Instruction => say!("There is no instruction"),
+            Fault::Address(to) => say!("Nothing is at the address {to:#x}, asked for"),
+            Fault::Aligned(to) => say!("The address {to:#x} doesn't fit the size of what is there, used"),
+            Fault::Break => say!("A breakpoint"),
+            Fault::Kind => say!("A jump to a place without code"),
+            Fault::Return => say!("A wrong end of an interrupt"),
         }
     }
 }

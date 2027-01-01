@@ -1,5 +1,6 @@
 //! The files with models that a design names, and what is in them.
 
+use ecad_say::word;
 use crate::shelf::{Files, find};
 use crate::text;
 use ecad_import::{Level, Report};
@@ -104,7 +105,7 @@ impl Libraries {
         let base = path.rsplit('/').next().unwrap_or(&path).to_owned();
         if let Some(data) = (files.beside)(&path).or_else(|| (files.beside)(&base)) {
             if is_secret(&data) {
-                let text = "Models that LTspice keeps encrypted, so only LTspice can use them";
+                let text = word!("Models that LTspice keeps encrypted, so only LTspice can use them");
                 report.item(Level::Lost, text, base);
                 return Place::Missing;
             }
@@ -119,7 +120,7 @@ impl Libraries {
         let Some(found) = files.homes.iter().find_map(below) else { return Place::Missing };
         let Ok(data) = std::fs::read(&found) else { return Place::Missing };
         if is_secret(&data) {
-            let text = "Models that LTspice keeps encrypted, so only LTspice can use them";
+            let text = word!("Models that LTspice keeps encrypted, so only LTspice can use them");
             report.item(Level::Lost, text, base);
             return Place::Missing;
         }

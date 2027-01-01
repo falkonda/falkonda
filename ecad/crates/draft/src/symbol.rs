@@ -272,7 +272,7 @@ fn write_points(doc: &mut Doc, mark: &Mark, to: &[Pt]) {
 impl SymbolDraft {
     /// Takes the only symbol of a library file, or the one with this name.
     pub fn read(text: &str, name: Option<&str>) -> Result<SymbolDraft, Wrong> {
-        let doc = Doc::parse(text).map_err(|e| Wrong(e.to_string().into()))?;
+        let doc = Doc::parse(text).map_err(|e| Wrong(Said::of(&e)))?;
         let all: Vec<NodeId> = doc.find_all(doc.root(), "symbol").collect();
         let is_it = |s: &&NodeId| {
             let own = doc.arg(**s, 0).map(|a| doc.text(a));
@@ -325,7 +325,7 @@ impl SymbolDraft {
                 Some(node) => node,
                 None => {
                     let text = format!("({})", what.in_file());
-                    let new = doc.new_from_text(&text).map_err(|e| Wrong(e.to_string().into()))?;
+                    let new = doc.new_from_text(&text).map_err(|e| Wrong(Said::of(&e)))?;
                     match doc.arg(symbol, 0) {
                         Some(name) => doc.insert_after(name, new),
                         None => doc.append(symbol, new),
@@ -393,7 +393,7 @@ impl SymbolDraft {
                 return Ok(());
             }
             let text = "(property \"\" \"\" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))";
-            let new = doc.new_from_text(text).map_err(|e| Wrong(e.to_string().into()))?;
+            let new = doc.new_from_text(text).map_err(|e| Wrong(Said::of(&e)))?;
             for (i, word) in [name, value].into_iter().enumerate() {
                 if let Some(a) = doc.arg(new, i) {
                     doc.set_str(a, word);
@@ -614,7 +614,7 @@ impl SymbolDraft {
         let body = bodies.iter().filter(|(_, u)| u.0 == unit).map(|(_, u)| u.1).min().unwrap_or(1);
         let (piece, own, symbol) = (self.piece(unit, body), self.name(), self.symbol);
         self.draft.step(name, |doc| {
-            let failed = |e: ecad_sexpr::Error| Wrong(e.to_string().into());
+            let failed = |e: ecad_sexpr::Error| Wrong(Said::of(&e));
             let new = doc.new_from_text(text).map_err(failed)?;
             let piece = match piece {
                 Some(p) => p,
@@ -832,7 +832,7 @@ impl SymbolDraft {
         };
         let made = Symbol { name: self.name(), pins: old.iter().map(pin).collect(), ..Symbol::default() };
         let made = made.make().map_err(|e| Wrong(e.0.into()))?;
-        let new = Doc::parse(made.text).map_err(|e| Wrong(e.to_string().into()))?;
+        let new = Doc::parse(made.text).map_err(|e| Wrong(Said::of(&e)))?;
         let (symbol, pieces) = (self.symbol, self.pieces());
         let from = new.find(new.root(), "symbol").ok_or(Wrong(say!("There is no symbol")))?;
         self.draft.step(word!("Arrange"), |doc| {

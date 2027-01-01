@@ -9,6 +9,7 @@ mod stream;
 
 pub use stream::RATE;
 
+use ecad_say::Said;
 use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 use std::sync::{Arc, Mutex, PoisonError};
 use stream::Stream;
@@ -18,8 +19,8 @@ pub struct Player {
     stream: Arc<Mutex<Stream>>,
     /// Its end tells the thread to stop.
     _keeps: Sender<()>,
-    news: Receiver<Result<(), String>>,
-    trouble: Option<String>,
+    news: Receiver<Result<(), Said>>,
+    trouble: Option<Said>,
 }
 
 impl Player {
@@ -50,12 +51,12 @@ impl Player {
     }
 
     /// Why nothing can be heard, if so.
-    pub fn trouble(&mut self) -> Option<&str> {
+    pub fn trouble(&mut self) -> Option<&Said> {
         match self.news.try_recv() {
             Ok(Ok(())) => self.trouble = None,
             Ok(Err(why)) => self.trouble = Some(why),
             Err(TryRecvError::Empty | TryRecvError::Disconnected) => {}
         }
-        self.trouble.as_deref()
+        self.trouble.as_ref()
     }
 }

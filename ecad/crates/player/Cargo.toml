@@ -6,6 +6,9 @@ edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 
+[dependencies]
+ecad-say.workspace = true
+
 [target.'cfg(unix)'.dependencies]
 pollster = "0.4"
 

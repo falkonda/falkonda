@@ -628,7 +628,7 @@ impl App {
                     }
                 }
                 News::Lost => {
-                    let fault = || say!("This stopped: {}", crate::parts::FAULT);
+                    let fault = || say!("This stopped: {}", Said::known(crate::parts::FAULT));
                     packs.own.get_or_insert_with(|| Err(fault()));
                     for row in packs.rows.iter_mut().filter(|r| r.is_loading) {
                         (row.is_loading, row.why) = (false, Some(fault()));

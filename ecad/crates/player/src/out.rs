@@ -1,5 +1,6 @@
 //! The way to the loudspeakers, on each system by its own means.
 
+use ecad_say::{Said, say};
 use std::sync::mpsc::{Receiver, Sender};
 
 /// Gives samples whenever they are wanted, so many a second.
@@ -9,7 +10,7 @@ impl<T: FnMut(&mut [[f32; 2]], u32) + Send + 'static> Fill for T {}
 
 /// Plays until `ends` has no other end any more. Says once whether there is a way at all.
 #[cfg(all(unix, not(target_os = "macos")))]
-pub(crate) fn play(mut fill: impl Fill, tell: &Sender<Result<(), String>>, ends: &Receiver<()>) {
+pub(crate) fn play(mut fill: impl Fill, tell: &Sender<Result<(), Said>>, ends: &Receiver<()>) {
     use pulseaudio::protocol::{self, SampleFormat, SampleSpec, stream::BufferAttr};
     use pulseaudio::{AsPlaybackSource, Client};
     /// Bytes of a sample for both sides, and those that the server keeps: 40 ms.
@@ -50,20 +51,20 @@ pub(crate) fn play(mut fill: impl Fill, tell: &Sender<Result<(), String>>, ends:
             // Only its end matters.
             let _ = ends.recv();
         }
-        Err(pulseaudio::ClientError::ServerUnavailable) => drop(tell.send(Err("no sound server is running".into()))),
-        Err(why) => drop(tell.send(Err(format!("its sound server refused ({why})")))),
+        Err(pulseaudio::ClientError::ServerUnavailable) => drop(tell.send(Err(say!("no sound server is running")))),
+        Err(why) => drop(tell.send(Err(say!("its sound server refused ({why})")))),
     }
 }
 
 /// The same, by the ways of Windows and macOS.
 #[cfg(any(windows, target_os = "macos"))]
-pub(crate) fn play(mut fill: impl Fill, tell: &Sender<Result<(), String>>, ends: &Receiver<()>) {
+pub(crate) fn play(mut fill: impl Fill, tell: &Sender<Result<(), Said>>, ends: &Receiver<()>) {
     use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
     let open = || {
-        let device = cpal::default_host().default_output_device().ok_or("no loudspeaker was found")?;
-        let own = device.default_output_config().map_err(|e| e.to_string())?;
+        let device = cpal::default_host().default_output_device().ok_or(say!("no loudspeaker was found"))?;
+        let own = device.default_output_config().map_err(|e| Said::of(&e))?;
         if own.sample_format() != cpal::SampleFormat::F32 {
-            return Err(format!("sound as {} isn't known here", own.sample_format()));
+            return Err(say!("sound as {} isn't known here", own.sample_format()));
         }
         let config = cpal::StreamConfig::from(own);
         let (sides, rate) = (usize::from(config.channels), config.sample_rate);
@@ -80,8 +81,8 @@ pub(crate) fn play(mut fill: impl Fill, tell: &Sender<Result<(), String>>, ends:
                 }
             }
         };
-        let stream = device.build_output_stream(config, source, |_| {}, None).map_err(|e| e.to_string())?;
-        stream.play().map_err(|e| e.to_string())?;
+        let stream = device.build_output_stream(config, source, |_| {}, None).map_err(|e| Said::of(&e))?;
+        stream.play().map_err(|e| Said::of(&e))?;
         Ok(stream)
     };
     match open() {

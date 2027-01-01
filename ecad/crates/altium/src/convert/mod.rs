@@ -11,7 +11,7 @@ mod rules;
 mod texts;
 mod zones;
 
-use ecad_say::word;
+use ecad_say::{Said, word};
 use crate::document::Document;
 use crate::layers::{Layers, Place, thickness};
 use crate::props::Props;
@@ -249,7 +249,7 @@ impl Converter<'_> {
             }
             Place::Nowhere => {
                 let text = format!("{what} on layers the board does not have");
-                self.report.item(Level::Lost, text, self.layers.name(number));
+                self.report.item(Level::Lost, text, Said::name(self.layers.name(number)));
                 Vec::new()
             }
         }

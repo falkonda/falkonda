@@ -12,6 +12,7 @@ mod parts;
 mod rom;
 mod sio;
 
+use ecad_say::{Said, say};
 use crate::esp::Memory;
 use crate::meter::{Phase, Spent};
 use crate::{Firmware, Pin, Stop};
@@ -271,21 +272,21 @@ impl Pico {
     }
 
     /// Puts a program in, in any form in which the tools write it.
-    pub fn start(firmware: &Firmware, quartz: Option<f64>) -> Result<Pico, String> {
+    pub fn start(firmware: &Firmware, quartz: Option<f64>) -> Result<Pico, Said> {
         const LARGEST: usize = 16 << 20;
         let from = if firmware.is_plain { 0 } else { FLASH };
         let flash = firmware.image(from, LARGEST);
         if firmware.outside(from, LARGEST) > 0 {
             return Err(if flash.is_empty() {
-                "This program runs from memory, not from the flash. Build it for the flash.".to_owned()
+                say!("This program runs from memory, not from the flash. Build it for the flash.")
             } else {
-                "A part of this program belongs somewhere else than in the flash of an RP2040.".to_owned()
+                say!("A part of this program belongs somewhere else than in the flash of an RP2040.")
             });
         }
         let size = flash.len().next_power_of_two().max(2 << 20);
         let mut pico = Pico::new(&flash, size, quartz);
         if flash.len() < 256 || !pico.w.find_program() {
-            return Err("This program is for another kind of processor than RP2040, or lacks its beginning (boot2).".to_owned());
+            return Err(say!("This program is for another kind of processor than RP2040, or lacks its beginning (boot2)."));
         }
         Ok(pico)
     }
@@ -634,8 +635,8 @@ impl Pico {
     }
 
     /// The first thing that went wrong, and where.
-    pub fn trouble(&self) -> Option<String> {
-        self.cpus.iter().find_map(|c| c.trouble).map(|(at, fault): (u32, Fault)| format!("{fault} at {at:#x}"))
+    pub fn trouble(&self) -> Option<Said> {
+        self.cpus.iter().find_map(|c| c.trouble).map(|(at, fault): (u32, Fault)| say!("{} at {at:#x}", fault.said()))
     }
 
     /// The registers of both processors, to look for mistakes.
