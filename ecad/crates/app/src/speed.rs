@@ -4,7 +4,7 @@
 use crate::app::{App, Command};
 use crate::document::Target;
 use crate::gpu::Stage;
-use crate::input::{Button, Event};
+use crate::input::{Button, Event, Key};
 use crate::rescue::Rescue;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -20,6 +20,11 @@ const PICTURE: Duration = Duration::from_millis(16);
 const LONGEST: Duration = Duration::from_secs(60);
 /// Pictures in which the pointer goes from one place to another.
 const WAY: usize = 40;
+
+/// Groups of steps that are taken if nobody asks for some. The others take minutes.
+const GROUPS: [&str; 5] = ["look", "small", "large", "fill", "space"];
+/// So long a page has for its answer. What runs on and on, such as a board that is switched on, never has one.
+const LONGEST_PAGE: Duration = Duration::from_secs(30);
 
 type Outcome<T> = Result<T, Box<dyn std::error::Error>>;
 
@@ -47,6 +52,8 @@ pub struct Report {
     pub steps: Vec<Step>,
     /// What drew the pictures. Without it only their contents were laid out.
     pub card: Option<String>,
+    /// The most memory that the program had at once, in megabytes.
+    pub memory: Option<f64>,
 }
 
 impl Report {
@@ -100,7 +107,9 @@ struct Run {
 
 /// Works on a copy of the board in memory: nothing is written beside it.
 ///
-/// `only` names the groups of steps to take: `look`, `small`, `large`, `fill` and `space`. Empty is all.
+/// `only` names the groups of steps to take: `look`, `small`, `large`, `fill`, `space`, and two that are only taken when
+/// they are asked for: `pages`, all that a command opens, and `save`. Empty is all but these two. The name of a command
+/// takes that one alone.
 pub fn measure(board: &Path, draws: bool, only: &[&str]) -> Outcome<Report> {
     let scratch = std::env::temp_dir().join(format!("ecad-speed-{}", std::process::id()));
     let mut app = App::new(SIZE, 1.0, Arc::new(|| {}));
@@ -110,15 +119,16 @@ pub fn measure(board: &Path, draws: bool, only: &[&str]) -> Outcome<Report> {
     let drawer = if draws { Drawer::new().ok() } else { None };
     let now = Instant::now();
     let run = Run { app, drawer, begin: now, pictures: Vec::new(), from: now, owed: Duration::ZERO, steps: Vec::new() };
-    let result = run.all(board.to_owned(), &|group| only.is_empty() || only.contains(&group));
+    let wants = |group: &str| if only.is_empty() { GROUPS.contains(&group) } else { only.contains(&group) };
+    let result = run.all(board.to_owned(), &scratch, &wants);
     let _ = std::fs::remove_dir_all(&scratch);
     result
 }
 
 impl Run {
-    fn all(mut self, board: PathBuf, wants: &dyn Fn(&str) -> bool) -> Outcome<Report> {
+    fn all(mut self, board: PathBuf, scratch: &Path, wants: &dyn Fn(&str) -> bool) -> Outcome<Report> {
         self.begin();
-        self.app.open(board);
+        self.app.open(board.clone());
         let read = self.until(|a| !a.is_loading());
         let Some(doc) = self.app.doc.as_ref().filter(|d| !d.is_schematic()) else {
             return Err(self.app.notice.as_ref().map_or("this is no board", |n| n.text.as_str()).into());
@@ -153,8 +163,12 @@ impl Run {
         if wants("space") {
             self.in_space();
         }
+        self.pages(wants);
+        if wants("save") {
+            self.save(&board, scratch)?;
+        }
         let card = self.drawer.as_ref().map(|d| d.name.clone());
-        Ok(Report { parts, tracks, vias, layers, steps: self.steps, card })
+        Ok(Report { parts, tracks, vias, layers, steps: self.steps, card, memory: memory() })
     }
 
     fn begin(&mut self) {
@@ -300,6 +314,105 @@ impl Run {
         self.until(App::is_at_rest);
     }
 
+    /// Everything on a board that a command opens, with its largest part selected. Whatever lays or moves things is
+    /// measured by `ecad-compare --times`, as the command alone does the same.
+    fn pages(&mut self, wants: &dyn Fn(&str) -> bool) {
+        use crate::tools::Group::{Change, Check, Connect, Draw, Look, Make, Reuse, Simulate};
+        const LONG_WORK: [Command; 7] = [
+            Command::Whole,
+            Command::Arrange,
+            Command::Compare,
+            Command::Update,
+            Command::Route,
+            Command::Repair,
+            Command::Switch,
+        ];
+        let part = self.parts_to_move()[1];
+        let is_wanted = |c: &Command| {
+            [Draw, Change, Reuse, Connect, Check, Simulate, Look, Make].contains(&c.group()) && !LONG_WORK.contains(c) && (wants("pages") || wants(c.name()))
+        };
+        for &command in Command::ALL.iter().filter(|c| is_wanted(c)) {
+            if self.app.on_schematic() {
+                self.app.run(Command::Switch);
+                self.until(App::is_at_rest);
+            }
+            self.app.select(part.map(Target::Part).into_iter().collect());
+            if !command.fits(self.app.doc.as_ref()) {
+                continue;
+            }
+            self.idle(LONGEST_PAGE);
+            self.begin();
+            self.run(command);
+            let answered = self.idle(LONGEST_PAGE);
+            let quiet = QUIET.as_secs_f64() * 1e3;
+            self.end(command.name(), command.name().to_owned(), answered);
+            if let Some(done) = self.steps.last_mut().and_then(|s| s.done.as_mut()) {
+                *done = (*done - quiet).max(0.0);
+            }
+            // Leaves whatever was opened, and takes back what was done.
+            for _ in 0..3 {
+                self.frame(vec![Event::Key(Key::Escape)]);
+            }
+            self.app.question = None;
+            for _ in 0..5 {
+                if !self.app.is_unsaved() {
+                    break;
+                }
+                self.app.run(Command::Undo);
+                self.until(|a| !a.is_landing());
+            }
+        }
+    }
+
+    /// Until the program has nothing more to do, as far as the system tells how busy it is.
+    fn idle(&mut self, longest: Duration) -> Option<bool> {
+        let end = Instant::now() + longest;
+        let (mut since, mut before) = (Instant::now(), busy()?);
+        loop {
+            self.frame(Vec::new());
+            if since.elapsed() >= QUIET {
+                // The pictures alone take a part of one processor.
+                let now = busy()?;
+                let share = (now - before) / since.elapsed().as_secs_f64();
+                if share < 0.5 {
+                    return Some(true);
+                }
+                (since, before) = (Instant::now(), now);
+            }
+            if Instant::now() > end {
+                return Some(false);
+            }
+        }
+    }
+
+    /// Changes a copy of the board and saves it.
+    fn save(&mut self, board: &Path, scratch: &Path) -> Outcome<()> {
+        let folder = scratch.join("copy");
+        std::fs::create_dir_all(&folder)?;
+        let copy = folder.join(board.file_name().unwrap_or_default());
+        for ending in ["kicad_pcb", "kicad_pro", "kicad_dru"] {
+            let file = board.with_extension(ending);
+            if file.exists() {
+                std::fs::copy(&file, copy.with_extension(ending))?;
+            }
+        }
+        self.app.doc = None;
+        self.app.open(copy);
+        self.until(|a| !a.is_loading());
+        self.until(App::is_at_rest);
+        for (key, title) in [("save", "Save a change"), ("save-again", "Save another one")] {
+            self.app.select(self.parts_to_move()[0].map(Target::Part).into_iter().collect());
+            self.run(Command::Turn);
+            self.until(|a| !a.is_landing());
+            self.until(App::is_at_rest);
+            self.begin();
+            self.run(Command::Save);
+            let saved = self.until(|a| !a.is_unsaved());
+            self.end(key, title.to_owned(), Some(saved));
+        }
+        Ok(())
+    }
+
     fn wait(&mut self, seconds: f64) {
         let end = Instant::now() + Duration::from_secs_f64(seconds);
         while Instant::now() < end {
@@ -327,6 +440,25 @@ impl Run {
         self.end("turn", "Turn it in 3D".to_owned(), None);
         self.frame(vec![Event::Release(Button::Middle)]);
     }
+}
+
+/// If the program does next to nothing for so long, it has nothing to do.
+const QUIET: Duration = Duration::from_millis(150);
+
+/// How long this program has kept the processor busy so far, in seconds. `None` where the system does not tell.
+fn busy() -> Option<f64> {
+    let stat = std::fs::read_to_string("/proc/self/stat").ok()?;
+    // The name of the program can have spaces.
+    let (_, rest) = stat.rsplit_once(')')?;
+    let ticks: Vec<f64> = rest.split_whitespace().skip(11).take(2).filter_map(|t| t.parse().ok()).collect();
+    Some(ticks.iter().sum::<f64>() / 100.0)
+}
+
+/// The most memory that it had at once, in megabytes.
+fn memory() -> Option<f64> {
+    let status = std::fs::read_to_string("/proc/self/status").ok()?;
+    let line = status.lines().find_map(|l| l.strip_prefix("VmHWM:"))?;
+    Some(line.trim().trim_end_matches(" kB").parse::<f64>().ok()? / 1024.0)
 }
 
 impl App {
@@ -368,7 +500,7 @@ pub fn run(words: &[String]) -> Result<(), String> {
     Ok(())
 }
 
-const USE: &str = "ecad speed BOARD [--json] [--no-card] [--only look,small,large,fill,space]";
+const USE: &str = "ecad speed BOARD [--json] [--no-card] [--only look,small,large,fill,space,pages,save]";
 
 /// Such as `7 ms` or `1.3 s`.
 fn time(ms: f64) -> String {
@@ -385,7 +517,7 @@ impl Report {
         let step = |s: &Step| serde_json::json!({"key": s.key, "title": s.title, "held": s.held, "usual": s.usual, "done": s.done});
         serde_json::json!({
             "parts": self.parts, "tracks": self.tracks, "vias": self.vias, "layers": self.layers,
-            "card": self.card, "steps": self.steps.iter().map(step).collect::<Vec<_>>(),
+            "card": self.card, "memory": self.memory, "steps": self.steps.iter().map(step).collect::<Vec<_>>(),
         })
     }
 }
@@ -402,6 +534,9 @@ impl std::fmt::Display for Report {
         }
         writeln!(f, "\nanswer: until it was there. longest: how long the window stood still at most, above {FELT} ms one")?;
         writeln!(f, "feels it. picture: the usual time to make one; a screen shows one each 16 ms.")?;
+        if let Some(memory) = self.memory {
+            writeln!(f, "The program had {memory:.0} MB of memory at most.")?;
+        }
         match &self.card {
             Some(card) => writeln!(f, "The time that the graphics card itself needs is not in it ({card})."),
             None => writeln!(f, "Without a graphics card, so sending the pictures is not in it."),
