@@ -101,8 +101,9 @@ fn every_symbol_can_be_used() {
                 }
             }
             let units: Vec<NodeId> = doc.find_all(symbol, "symbol").collect();
-            let mut used = BTreeSet::new();
             for &unit in &units {
+                // What belongs to several parts, as a common anode, stands in each.
+                let mut used = BTreeSet::new();
                 for pin in doc.find_all(unit, "pin") {
                     let number = doc.text(doc.arg(doc.find(pin, "number").unwrap(), 0).unwrap());
                     let [x, y, _] = at(&doc, pin);

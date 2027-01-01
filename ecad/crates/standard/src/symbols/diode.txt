@@ -113,6 +113,8 @@ B160-E3 vr=-~-~60 vf=-~-~0.75@1#1 ir=-~-~2e-4@v=60#1 tj=-~-~150
 % SERIES2 = numbers | 1=A1@-7.62,0r2.54 2=K2@7.62,0l2.54 6=K1A2@0,-5.08u2.54 / 3=K3A4@0,-5.08u2.54 4=A3@-7.62,0r2.54 5=K4@7.62,0l2.54 | $ -2.54,0 m; $ 2.54,0 m; l -5.08,0 5.08,0; l 0,-2.54 0,0; O 0,0 / $ -2.54,0 m; $ 2.54,0 m; l -5.08,0 5.08,0; l 0,-2.54 0,0; O 0,0
 % CATHODES2X2 = numbers | 1=A1@-7.62,0r3.81 2=A2@7.62,0l3.81 6=K1K2@0,-5.08u2.54 / 3=K3K4@0,-5.08u2.54 4=A3@-7.62,0r3.81 5=A4@7.62,0l3.81 | $ -2.54,0 m; $ 2.54,0; l -3.81,0 3.81,0; l 0,-2.54 0,0; O 0,0 / $ -2.54,0 m; $ 2.54,0; l -3.81,0 3.81,0; l 0,-2.54 0,0; O 0,0
 % THREE = numbers | 1=A1@3.81,0l2.54 6=K1@-3.81,0r2.54 / 2=A2@3.81,0l2.54 5=K2@-3.81,0r2.54 / 3=A3@3.81,0l2.54 4=K3@-3.81,0r2.54 | $ 0,0 / $ 0,0 / $ 0,0
+% QUADK = numbers | 1=A1@3.81,0l2.54 2=K@-3.81,0r2.54 / 2=K@-3.81,0r2.54 3=A2@3.81,0l2.54 / 2=K@-3.81,0r2.54 4=A3@3.81,0l2.54 / 2=K@-3.81,0r2.54 5=A4@3.81,0l2.54 | $ 0,0 / $ 0,0 / $ 0,0 / $ 0,0
+% QUADA = numbers | 1=K1@-3.81,0r2.54 6=A1A2@3.81,0l2.54 / 2=K2@-3.81,0r2.54 6=A1A2@3.81,0l2.54 / 3=A3A4@3.81,0l2.54 4=K3@-3.81,0r2.54 / 3=A3A4@3.81,0l2.54 5=K4@-3.81,0r2.54 | $ 0,0 / $ 0,0 / $ 0,0 / $ 0,0
 
 @ diode KA | switching diode | DO-35 | Diode_THT:D_DO-35_SOD27_P7.62mm_Horizontal | D*DO?35* | https://assets.nexperia.com/documents/data-sheet/1N4148_1N4448.pdf | sheet=NXP_1N4148_2004 vr=-~-~100 if=-~-~0.2 ifsm=-~-~4 ir=-~-~2.5e-8@v=20#3 cj=-~-~4e-12@v=0#3 trr=-~-~4e-9#3 rja=-~350~- tj=-~-~200
 1N4148 vf=-~-~1@0.01#3
@@ -630,3 +632,204 @@ C4D30120D
 C4D40120D
 @ schottky CATHODES4 | two silicon carbide Schottky diodes with one cathode | TO-247-3 | Package_TO_SOT_THT:TO-247-3_Vertical | TO?247* | https://www.wolfspeed.com/media/downloads/969/C3D30065D.pdf | sheet=Wolfspeed_C3D30065D_2026 vr=-~-~650 if=-~-~15 vf=-~1.45~1.8@16#3 ir=-~1.85e-5~9.5e-5@v=650#3 cj=-~1.183e-9~-@v=0;-~8.6e-11~-@v=200;-~6.2e-11~-@v=400#3 qc=-~5.1e-8~-#3 tj=-~-~175
 C3D30065D
+@ diode KA | rectifier diode | MELF | Diode_SMD:D_MELF | D*MELF* | http://cdn-reichelt.de/documents/datenblatt/A400/SMD1N400%23DIO.pdf | sheet=Diotec_2002 if=-~-~1 ifsm=-~-~40 vf=-~-~1.1@1 rja=-~-~45 tj=-~-~175#1
+SM4001 vr=-~-~50 ir=-~-~5e-6@v=50
+SM4002 vr=-~-~100 ir=-~-~5e-6@v=100
+SM4003 vr=-~-~200 ir=-~-~5e-6@v=200
+SM4004 vr=-~-~400 ir=-~-~5e-6@v=400
+SM4005 vr=-~-~600 ir=-~-~5e-6@v=600
+SM4006 vr=-~-~800 ir=-~-~5e-6@v=800
+SM4007 vr=-~-~1000 ir=-~-~5e-6@v=1000
+SM513 vr=-~-~1300 ir=-~-~5e-6@v=1300
+SM516 vr=-~-~1600 ir=-~-~5e-6@v=1600
+SM518 vr=-~-~1800 ir=-~-~5e-6@v=1800
+SM2000 vr=-~-~2000 ir=-~-~5e-6@v=2000
+@ diode KA | rectifier diode | MELF | Diode_SMD:D_MELF | D*MELF* | https://diotec.com/request/datasheet/sm5059.pdf | sheet=DIOTEC_20260813_2026 if=-~-~2 ifsm=-~-~50 vf=-~-~1.1@2 cj=-~1e-11~-@v=4 trr=-~1.5e-6~- rja=-~45~- tj=-~-~175#2
+SM5059 vr=-~-~200 ir=-~-~5e-6@v=200
+SM5060 vr=-~-~400 ir=-~-~5e-6@v=400
+SM5061 vr=-~-~600 ir=-~-~5e-6@v=600
+SM5062 vr=-~-~800 ir=-~-~5e-6@v=800
+SM5063 vr=-~-~1000 ir=-~-~5e-6@v=1000
+@ diode KA | switching diode | 0805 2012Metric | Diode_SMD:D_0805_2012Metric | D*0805* | https://www.dccomponents.com/upload/product/original/623524775088.pdf | sheet=DCCOMPONENTS_2017 vr=-~-~100 if=-~-~0.15 vf=-~-~1@0.01 ir=-~-~2.5e-8@v=20;-~-~5e-7@v=80 cj=-~4e-12~-@v=0 trr=-~-~4e-9 rja=-~375~- tj=-~-~150#1
+CD4148W
+@ diode KA | switching diode | SOD-523 | Diode_SMD:D_SOD-523 | D*SOD?523* | https://www.diodes.com/assets/Datasheets/ds30396.pdf | sheet=FAIRCHILD_REVA2_2009 vr=-~-~75 vf=-~-~1@0.01 ir=-~-~2.5e-8@v=20;-~-~5e-6@v=75 cj=-~-~4e-12@v=0 trr=-~-~4e-9 rja=-~-~500 tj=-~-~150#1
+1N4148WT
+@ schottky KA | Schottky diode | SMA | Diode_SMD:D_SMA | D*SMA* | https://www.microdiode.com/uploadfiles//PDF/SS32-THRU-SS3200-SMA.pdf | sheet=MICRODIODE_2024A4_2024 if=-~-~3 ifsm=-~-~80 cj=-~1.8e-10~-@v=4 rja=-~70~- tj=-~-~125#1
+SS38 vr=-~-~80 vf=-~-~0.85@3 ir=-~-~3e-4@v=80
+SS310 vr=-~-~100 vf=-~-~0.85@3 ir=-~-~3e-4@v=100
+SS3150 vr=-~-~150 vf=-~-~0.95@3 ir=-~-~3e-4@v=150
+SS3200 vr=-~-~200 vf=-~-~0.95@3 ir=-~-~3e-4@v=200
+@ schottky KA | Schottky diode | SMA | Diode_SMD:D_SMA | D*SMA* | https://www.wontop.com/uploadfiles/56/sort_excel/pdf/ss1150.pdf | sheet=WONTOP_SEP2012_2012 if=-~-~1 ifsm=-~-~30 vf=-~-~0.9@1 cj=-~3.5e-11~-@v=4 rja=-~-~88 tj=-~-~150#1
+SS1150 vr=-~-~150 ir=-~-~2e-4@v=150
+SS1200 vr=-~-~200 ir=-~-~2e-4@v=200
+@ schottky KA | Schottky diode | SMA | Diode_SMD:D_SMA | D*SMA* | https://www.wontop.com/uploadfiles/56/sort_excel/pdf/ss22.pdf | sheet=WONTOP_SEP2012_2012 if=-~-~2 ifsm=-~-~50 vf=-~-~0.85@2 cj=-~1e-10~-@v=4 rja=-~-~80 tj=-~-~150#1
+SS28 vr=-~-~80 ir=-~-~5e-4@v=80
+SS210 vr=-~-~100 ir=-~-~5e-4@v=100
+@ schottky KA | Schottky diode | SMB | Diode_SMD:D_SMB | D*SMB* | http://www.jameco.com/Jameco/Products/ProdDS/1538777.pdf | sheet=DIODES_DS13004REV12 if=-~-~2 ifsm=-~-~50 cj=-~2e-10~-@v=4 tj=-~-~150#1
+B220 vr=-~-~20 vf=-~-~0.5@2 ir=-~-~5e-4@v=20
+B230 vr=-~-~30 vf=-~-~0.5@2 ir=-~-~5e-4@v=30
+B240 vr=-~-~40 vf=-~-~0.5@2 ir=-~-~5e-4@v=40
+B250 vr=-~-~50 vf=-~-~0.7@2 ir=-~-~5e-4@v=50
+B260 vr=-~-~60 vf=-~-~0.7@2 ir=-~-~5e-4@v=60
+@ schottky KA | Schottky diode | DO-35 | Diode_THT:D_DO-35_SOD27_P7.62mm_Horizontal | D*DO?35* | http://www.vishay.com/docs/85514/bat86s.pdf | sheet=VISHAY_85514_2024 if=-~-~0.2 ifsm=-~-~5 vf=-~-~0.3@0.0001;-~-~0.38@0.001;-~-~0.45@0.01;-~-~0.6@0.03;-~-~0.9@0.1 ir=-~-~5e-6@v=40 cj=-~-~8e-12@v=1 rja=-~-~320 tj=-~-~125#1
+BAT86S
+@ diode THREE | three switching diodes, each for itself | SOT-363 SC-70-6 | Package_TO_SOT_SMD:SOT-363_SC-70-6 | *SOT?363* | http://www.centralsemi.com/PDFs/products/CMKD4448.PDF | sheet=CENTRAL_R6_2011 vr=-~-~100 if=-~-~0.25 vf=-~-~1@0.1 ir=-~-~2.5e-8@v=20 cj=-~-~4e-12@v=0 trr=-~-~4e-9 rja=-~-~461 tj=-~-~175#1
+CMKD4448
+@ diode THREE | three switching diodes with very little leakage, each for itself | SOT-363 SC-70-6 | Package_TO_SOT_SMD:SOT-363_SC-70-6 | *SOT?363* | http://www.centralsemi.com/PDFs/products/CMKD6001.PDF | sheet=CENTRAL_R5_2011 vr=-~-~100 if=-~-~0.25 vf=-~-~0.85@0.001;-~-~0.95@0.01;-~-~1.1@0.1 ir=-~-~5e-10@v=75 cj=-~-~2e-12@v=0 trr=-~-~3e-6 rja=-~-~500 tj=-~-~150#1
+CMKD6001
+@ diode QUADK | four switching diodes with one cathode | SOT-353 SC-70-5 | Package_TO_SOT_SMD:SOT-353_SC-70-5 | SOT?353* | https://fscdn.rohm.com/en/products/databook/datasheet/discrete/diode/switching/umn1ntr-e.pdf | sheet=ROHM_2018 vr=-~-~80 if=-~-~0.025 vf=-~-~0.9@0.005 ir=-~-~1e-7@v=70 cj=-~-~3.5e-12@v=6 trr=-~-~4e-9 tj=-~-~150#1
+Rohm_UMN1N
+@ diode QUADA | two pairs of switching diodes with one anode each | SOT-363 SC-70-6 | Package_TO_SOT_SMD:SOT-363_SC-70-6 | SOT?363* | https://fscdn.rohm.com/en/products/databook/datasheet/discrete/diode/switching/ump11ntn-e.pdf | sheet=ROHM_2018 vr=-~-~80 if=-~-~0.1 vf=-~-~1.2@0.1 ir=-~-~1e-7@v=70 cj=-~-~3.5e-12@v=6 trr=-~-~4e-9 tj=-~-~150#1
+Rohm_UMP11N
+@ schottky KA | Schottky diode | CFP3 SOD-123W | Diode_SMD:Nexperia_CFP3_SOD-123W | Nexperia*CFP3*SOD?123W* | https://assets.nexperia.com/documents/data-sheet/PMEG2010ER.pdf | sheet=Nexperia_PMEG2010ER_2023 vr=-~-~20 if=-~-~1 ifsm=-~-~50 vf=-~0.22~0.25@0.1;-~0.29~0.32@0.7;-~0.31~0.34@1#4 ir=-~6e-5~-@v=5;-~2.5e-4~1e-3@v=20#4 cj=-~1.75e-10~-@v=1;-~6.5e-11~-@v=10#4 rja=-~-~220 tj=-~-~150
+PMEG2010ER
+@ schottky KA | Schottky diode | CFP3 SOD-123W | Diode_SMD:Nexperia_CFP3_SOD-123W | Nexperia*CFP3*SOD?123W* | https://assets.nexperia.com/documents/data-sheet/PMEG2010BER.pdf | sheet=Nexperia_PMEG2010BER_2023 vr=-~-~20 if=-~-~1 ifsm=-~-~50 vf=-~0.31~0.34@0.1;-~0.38~0.43@0.7;-~0.395~0.45@1#5 ir=-~2e-6~-@v=5;-~3e-6~-@v=10;-~8e-6~5e-5@v=20#5 cj=-~1.85e-10~-@v=1;-~6.5e-11~-@v=10#5 rja=-~-~220 tj=-~-~150
+PMEG2010BER
+@ schottky KA | Schottky diode | CFP3 SOD-123W | Diode_SMD:Nexperia_CFP3_SOD-123W | Nexperia*CFP3*SOD?123W* | https://assets.nexperia.com/documents/data-sheet/PMEG3010ER.pdf | sheet=Nexperia_PMEG3010ER_2023 vr=-~-~30 if=-~-~1 ifsm=-~-~50 vf=-~0.23~0.26@0.1;-~0.3~0.33@0.7;-~0.32~0.36@1#4 ir=-~5.5e-5~-@v=5;-~6e-4~1.5e-3@v=30#4 cj=-~1.7e-10~-@v=1;-~6e-11~-@v=10#4 rja=-~-~220 tj=-~-~150
+PMEG3010ER
+@ schottky KA | Schottky diode | CFP3 SOD-123W | Diode_SMD:Nexperia_CFP3_SOD-123W | Nexperia*CFP3*SOD?123W* | https://assets.nexperia.com/documents/data-sheet/PMEG3010BER.pdf | sheet=Nexperia_PMEG3010BER_2023 vr=-~-~30 if=-~-~1 ifsm=-~-~50 vf=-~0.315~0.36@0.1;-~0.39~0.43@0.7;-~0.405~0.45@1#5 ir=-~2e-6~-@v=5;-~3e-6~-@v=10;-~1.5e-5~5e-5@v=30#5 cj=-~1.7e-10~-@v=1;-~6e-11~-@v=10#5 rja=-~-~220 tj=-~-~150
+PMEG3010BER
+@ schottky KA | Schottky diode | CFP3 SOD-123W | Diode_SMD:Nexperia_CFP3_SOD-123W | Nexperia*CFP3*SOD?123W* | https://assets.nexperia.com/documents/data-sheet/PMEG3020ER.pdf | sheet=Nexperia_PMEG3020ER_2023 vr=-~-~30 if=-~-~2 ifsm=-~-~50 vf=-~0.23~0.26@0.1;-~0.32~0.36@1;-~0.34~0.38@1.5;-~0.365~0.42@2#4 ir=-~5.5e-5~-@v=5;-~6e-4~1.5e-3@v=30#4 cj=-~1.7e-10~-@v=1;-~6e-11~-@v=10#4 rja=-~-~220 tj=-~-~150
+PMEG3020ER
+@ schottky KA | Schottky diode | CFP3 SOD-123W | Diode_SMD:Nexperia_CFP3_SOD-123W | Nexperia*CFP3*SOD?123W* | https://assets.nexperia.com/documents/data-sheet/PMEG3020BER.pdf | sheet=Nexperia_PMEG3020BER_2023 vr=-~-~30 if=-~-~2 ifsm=-~-~50 vf=-~0.315~0.36@0.1;-~0.39~0.43@0.7;-~0.405~0.45@1;-~0.43~0.48@1.5;-~0.46~0.52@2#5 ir=-~2e-6~-@v=5;-~3e-6~-@v=10;-~1.5e-5~5e-5@v=30#5 cj=-~1.7e-10~-@v=1;-~6e-11~-@v=10#5 rja=-~-~220 tj=-~-~150
+PMEG3020BER
+@ schottky KA | Schottky diode | CFP3 SOD-123W | Diode_SMD:Nexperia_CFP3_SOD-123W | Nexperia*CFP3*SOD?123W* | https://assets.nexperia.com/documents/data-sheet/PMEG4010ER.pdf | sheet=Nexperia_PMEG4010ER_2023 vr=-~-~40 if=-~-~1 ifsm=-~-~50 vf=-~0.31~0.36@0.1;-~0.43~0.49@1#5 ir=-~3e-6~1.3e-5@v=10;-~1e-5~5e-5@v=40#5 cj=-~1.3e-10~-@v=1;-~5e-11~-@v=10#5 rja=-~-~220 tj=-~-~150
+PMEG4010ER
+@ schottky KA | Schottky diode | CFP3 SOD-123W | Diode_SMD:Nexperia_CFP3_SOD-123W | Nexperia*CFP3*SOD?123W* | https://assets.nexperia.com/documents/data-sheet/PMEG4020ER.pdf | sheet=Nexperia_PMEG4020ER_2023 vr=-~-~40 if=-~-~2 ifsm=-~-~50 vf=-~0.295~0.33@0.1;-~0.38~0.44@1;-~0.43~0.49@2#4 ir=-~5e-6~-@v=10;-~2.5e-5~1e-4@v=40#4 cj=-~2.5e-10~-@v=1;-~9.5e-11~-@v=10#4 rja=-~-~220 tj=-~-~150
+PMEG4020ER
+@ schottky KA | Schottky diode | CFP3 SOD-123W | Diode_SMD:Nexperia_CFP3_SOD-123W | Nexperia*CFP3*SOD?123W* | https://assets.nexperia.com/documents/data-sheet/PMEG4030ER.pdf | sheet=Nexperia_PMEG4030ER_2023 vr=-~-~40 if=-~-~3 ifsm=-~-~50 vf=-~0.295~0.33@0.1;-~0.38~0.44@1;-~0.46~0.54@3#5 ir=-~5e-6~-@v=10;-~2.5e-5~1e-4@v=40#5 cj=-~2.5e-10~-@v=1;-~9.5e-11~-@v=10#5 rja=-~-~220 tj=-~-~150
+PMEG4030ER
+@ schottky KA | Schottky diode | CFP3 SOD-123W | Diode_SMD:Nexperia_CFP3_SOD-123W | Nexperia*CFP3*SOD?123W* | https://assets.nexperia.com/documents/data-sheet/PMEG40T10ER.pdf | sheet=Nexperia_PMEG40T10ER_2023 vr=-~-~40 if=-~-~1 ifsm=-~-~20 vf=-~0.31~0.36@0.1;-~0.365~0.42@0.5;-~0.4~0.46@1#4 ir=-~3e-6~1.15e-5@v=10;-~5e-6~-@v=30;-~6e-6~2.2e-5@v=40#4 cj=-~3.5e-10~-@v=1;-~1.45e-10~-@v=10#4 trr=-~1.15e-8~-#4 rja=-~-~220 tj=-~-~175
+PMEG40T10ER
+@ schottky KA | Schottky diode | CFP3 SOD-123W | Diode_SMD:Nexperia_CFP3_SOD-123W | Nexperia*CFP3*SOD?123W* | https://assets.nexperia.com/documents/data-sheet/PMEG40T20ER.pdf | sheet=Nexperia_PMEG40T20ER_2023 vr=-~-~40 if=-~-~2 ifsm=-~-~20 vf=-~0.31~0.36@0.1;-~0.365~0.42@0.5;-~0.4~0.46@1;-~0.45~0.515@2#4 ir=-~3e-6~1.15e-5@v=10;-~5e-6~-@v=30;-~6e-6~2.2e-5@v=40#4 cj=-~3.5e-10~-@v=1;-~1.45e-10~-@v=10#4 trr=-~1.15e-8~-#4 rja=-~-~220 tj=-~-~175
+PMEG40T20ER
+@ schottky KA | Schottky diode | CFP3 SOD-123W | Diode_SMD:Nexperia_CFP3_SOD-123W | Nexperia*CFP3*SOD?123W* | https://assets.nexperia.com/documents/data-sheet/PMEG40T30ER.pdf | sheet=Nexperia_PMEG40T30ER_2023 vr=-~-~40 if=-~-~3 ifsm=-~-~40 vf=-~0.3~0.345@0.1;-~0.38~0.44@1;-~0.425~0.49@2;-~0.46~0.525@3#4 ir=-~5e-6~1.6e-5@v=10;-~7e-6~-@v=30;-~8e-6~2.8e-5@v=40#4 cj=-~5.6e-10~-@v=1;-~2.4e-10~-@v=10#4 trr=-~1.8e-8~-#4 rja=-~-~220 tj=-~-~175
+PMEG40T30ER
+@ schottky AAK | Schottky diode | CFP15 SOT-1289 | Package_TO_SOT_SMD:Nexperia_CFP15_SOT-1289 | Nexperia*CFP15*SOT?1289* | https://assets.nexperia.com/documents/data-sheet/PMEG45A10EPD.pdf | sheet=Nexperia_PMEG45A10EPD_2014 vr=-~-~45 if=-~-~10 ifsm=-~-~170 vf=-~0.33~0.38@1;-~0.357~-@2;-~0.377~-@3;-~0.409~0.47@5;-~0.473~0.54@10#6 ir=-~1e-5~-@v=5;-~1.3e-5~3e-5@v=10;-~3.6e-5~-@v=30;-~1.5e-4~5e-4@v=45#6 cj=-~7.15e-10~-@v=1;-~2.4e-10~-@v=10#6 trr=-~2.1e-8~-#6 rja=-~-~165 tj=-~-~150
+PMEG45A10EPD
+@ schottky AAK | Schottky diode | CFP15 SOT-1289 | Package_TO_SOT_SMD:Nexperia_CFP15_SOT-1289 | Nexperia*CFP15*SOT?1289* | https://assets.nexperia.com/documents/data-sheet/PMEG45T15EPD.pdf | sheet=Nexperia_PMEG45T15EPD_2015 vr=-~-~45 if=-~-~15 ifsm=-~-~210 vf=-~0.32~0.38@1;-~0.39~0.46@5;-~0.44~-@10;-~0.48~0.58@15#6 ir=-~1.2e-5~-@v=5;-~1.6e-5~5e-5@v=10;-~3e-5~1e-4@v=45#6 cj=-~2.2e-9~-@v=1;-~8e-10~-@v=10#6 trr=-~6e-8~-#6 rja=-~-~90 tj=-~-~150
+PMEG45T15EPD
+@ schottky AAK | Schottky diode | CFP15 SOT-1289 | Package_TO_SOT_SMD:Nexperia_CFP15_SOT-1289 | Nexperia*CFP15*SOT?1289* | https://assets.nexperia.com/documents/data-sheet/PMEG45U10EPD.pdf | sheet=Nexperia_PMEG45U10EPD_2014 vr=-~-~45 if=-~-~10 ifsm=-~-~180 vf=-~0.314~0.36@1;-~0.338~-@2;-~0.355~-@3;-~0.38~0.43@5;-~0.43~0.49@10#6 ir=-~1.5e-5~-@v=5;-~2e-5~5e-5@v=10;-~6.5e-5~-@v=30;-~2.3e-4~6e-4@v=45#6 cj=-~1.17e-9~-@v=1;-~3.9e-10~-@v=10#6 trr=-~3.4e-8~-#6 rja=-~-~90 tj=-~-~150
+PMEG45U10EPD
+@ schottky KA | Schottky diode | CFP3 SOD-123W | Diode_SMD:Nexperia_CFP3_SOD-123W | Nexperia*CFP3*SOD?123W* | https://assets.nexperia.com/documents/data-sheet/PMEG6010ELR.pdf | sheet=Nexperia_PMEG6010ELR_2023 vr=-~-~60 if=-~-~1 ifsm=-~-~50 vf=-~0.475~0.54@0.1;-~0.55~0.605@0.5;-~0.575~0.625@0.7;-~0.605~0.66@1#4 ir=-~5e-9~-@v=5;-~6e-9~-@v=10;-~2.5e-8~5e-8@v=40;-~9e-8~3e-7@v=60#4 cj=-~1.1e-10~-@v=1;-~6.5e-11~-@v=4;-~4.5e-11~-@v=10#4 trr=-~4.5e-9~-#4 rja=-~-~220 tj=-~-~175
+PMEG6010ELR
+@ schottky KA | Schottky diode | CFP3 SOD-123W | Diode_SMD:Nexperia_CFP3_SOD-123W | Nexperia*CFP3*SOD?123W* | https://assets.nexperia.com/documents/data-sheet/PMEG6010ER.pdf | sheet=Nexperia_PMEG6010ER_2023 vr=-~-~60 if=-~-~1 ifsm=-~-~50 vf=-~0.32~0.37@0.1;-~0.43~0.49@0.7;-~0.46~0.53@1#4 ir=-~1.2e-6~-@v=5;-~1.7e-6~-@v=10;-~3e-5~6e-5@v=60#4 cj=-~1.2e-10~-@v=1;-~4e-11~-@v=10#4 rja=-~-~220 tj=-~-~150
+PMEG6010ER
+@ schottky KA | Schottky diode | CFP3 SOD-123W | Diode_SMD:Nexperia_CFP3_SOD-123W | Nexperia*CFP3*SOD?123W* | https://assets.nexperia.com/documents/data-sheet/PMEG6020AELR.pdf | sheet=Nexperia_PMEG6020AELR_2023 vr=-~-~60 if=-~-~2 ifsm=-~-~50 vf=-~0.45~0.51@0.1;-~0.51~0.57@0.5;-~0.525~0.59@0.7;-~0.545~0.61@1;-~0.58~0.65@1.6;-~0.6~0.67@2#4 ir=-~1.5e-8~-@v=10;-~5e-8~-@v=40;-~2.35e-7~7e-7@v=60#4 cj=-~2.2e-10~-@v=1;-~1.35e-10~-@v=4;-~8.8e-11~-@v=10#4 trr=-~9e-9~-#4 rja=-~-~220 tj=-~-~175
+PMEG6020AELR
+@ schottky KA | Schottky diode | CFP3 SOD-123W | Diode_SMD:Nexperia_CFP3_SOD-123W | Nexperia*CFP3*SOD?123W* | https://assets.nexperia.com/documents/data-sheet/PMEG6020ELR.pdf | sheet=Nexperia_PMEG6020ELR_2023 vr=-~-~60 if=-~-~2 ifsm=-~-~50 vf=-~0.475~0.54@0.1;-~0.55~0.605@0.5;-~0.575~0.625@0.7;-~0.605~0.66@1;-~0.66~0.72@1.6;-~0.69~0.76@2#4 ir=-~5e-9~-@v=5;-~6e-9~-@v=10;-~2.5e-8~5e-8@v=40;-~9e-8~3e-7@v=60#4 cj=-~1.1e-10~-@v=1;-~6.5e-11~-@v=4;-~4.5e-11~-@v=10#4 trr=-~4.5e-9~-#4 rja=-~-~220 tj=-~-~175
+PMEG6020ELR
+@ schottky KA | Schottky diode | CFP3 SOD-123W | Diode_SMD:Nexperia_CFP3_SOD-123W | Nexperia*CFP3*SOD?123W* | https://assets.nexperia.com/documents/data-sheet/PMEG6020ER.pdf | sheet=Nexperia_PMEG6020ER_2023 vr=-~-~60 if=-~-~2 ifsm=-~-~50 vf=-~0.3~0.34@0.1;-~0.36~0.42@0.5;-~0.4~0.46@1;-~0.43~0.5@1.5;-~0.46~0.53@2#4 ir=-~2.5e-6~-@v=5;-~3.5e-6~-@v=10;-~6e-5~1.5e-4@v=60#4 cj=-~2.4e-10~-@v=1;-~8e-11~-@v=10#4 rja=-~-~220 tj=-~-~150
+PMEG6020ER
+@ schottky KA | Schottky diode | SOD-128 | Diode_SMD:D_SOD-128 | D*SOD?128* | https://assets.nexperia.com/documents/data-sheet/PMEG6045ETP.pdf | sheet=Nexperia_PMEG6045ETP_2023 vr=-~-~60 if=-~-~4.5 ifsm=-~-~70 vf=-~0.275~0.31@0.1;-~0.325~-@0.5;-~0.355~0.4@1;-~0.375~-@1.5;-~0.39~0.44@2;-~0.42~0.475@3;-~0.45~0.51@4;-~0.46~0.53@4.5#4 ir=-~7e-6~2e-5@v=5;-~9e-6~4e-5@v=10;-~2e-5~8e-5@v=30;-~1.15e-4~4e-4@v=60#4 cj=-~5.75e-10~-@v=1;-~2e-10~-@v=10#4 trr=-~2e-8~-#4 rja=-~-~200 tj=-~-~175
+PMEG6045ETP
+@ schottky KA | Schottky diode | CFP3 SOD-123W | Diode_SMD:Nexperia_CFP3_SOD-123W | Nexperia*CFP3*SOD?123W* | https://assets.nexperia.com/documents/data-sheet/PMEG60T10ELR.pdf | sheet=Nexperia_PMEG60T10ELR_2023 vr=-~-~60 if=-~-~1 ifsm=-~-~30 vf=-~0.41~0.485@0.1;-~0.48~0.56@0.5;-~0.525~0.6@1#4 ir=-~6e-8~3.5e-7@v=10;-~7e-8~-@v=40;-~1.2e-7~6.5e-7@v=60#4 cj=-~2.45e-10~-@v=1;-~7.5e-11~-@v=10#4 trr=-~7e-9~-#4 rja=-~-~220 tj=-~-~175
+PMEG60T10ELR
+@ schottky KA | Schottky diode | CFP3 SOD-123W | Diode_SMD:Nexperia_CFP3_SOD-123W | Nexperia*CFP3*SOD?123W* | https://assets.nexperia.com/documents/data-sheet/PMEG60T20ELR.pdf | sheet=Nexperia_PMEG60T20ELR_2023 vr=-~-~60 if=-~-~2 ifsm=-~-~50 vf=-~0.4~0.46@0.1;-~0.46~0.52@0.5;-~0.495~0.56@1;-~0.55~0.62@2#4 ir=-~8e-8~6e-7@v=10;-~1.2e-7~-@v=40;-~2e-7~1.2e-6@v=60#4 cj=-~3.7e-10~-@v=1;-~1.2e-10~-@v=10#4 trr=-~1.2e-8~-#4 rja=-~-~220 tj=-~-~175
+PMEG60T20ELR
+@ schottky KA | Schottky diode | CFP3 SOD-123W | Diode_SMD:Nexperia_CFP3_SOD-123W | Nexperia*CFP3*SOD?123W* | https://assets.nexperia.com/documents/data-sheet/PMEG60T30ELR.pdf | sheet=Nexperia_PMEG60T30ELR_2023 vr=-~-~60 if=-~-~3 ifsm=-~-~60 vf=-~0.38~0.45@0.1;-~0.44~0.51@0.5;-~0.47~0.54@1;-~0.515~0.59@2;-~0.55~0.62@3#4 ir=-~1.4e-7~9e-7@v=10;-~1.8e-7~-@v=40;-~3e-7~1.8e-6@v=60#4 cj=-~5.8e-10~-@v=1;-~1.8e-10~-@v=10#4 trr=-~1.7e-8~-#4 rja=-~-~220 tj=-~-~175
+PMEG60T30ELR
+@ schottky KA | Schottky diode | CFP3 SOD-123W | Diode_SMD:Nexperia_CFP3_SOD-123W | Nexperia*CFP3*SOD?123W* | https://assets.nexperia.com/documents/data-sheet/PMEG10010ELR.pdf | sheet=Nexperia_PMEG10010ELR_2023 vr=-~-~100 if=-~-~1 ifsm=-~-~50 vf=-~0.505~0.565@0.1;-~0.64~0.71@0.5;-~0.675~0.74@0.7;-~0.71~0.77@1#5 ir=-~4e-9~-@v=10;-~1.2e-8~-@v=60;-~4e-8~1.5e-7@v=100#5 cj=-~7e-11~-@v=1;-~4.2e-11~-@v=4;-~2.8e-11~-@v=10#5 trr=-~3.7e-9~-#5 rja=-~-~220 tj=-~-~175
+PMEG10010ELR
+@ schottky KA | Schottky diode | CFP3 SOD-123W | Diode_SMD:Nexperia_CFP3_SOD-123W | Nexperia*CFP3*SOD?123W* | https://assets.nexperia.com/documents/data-sheet/PMEG10020AELR.pdf | sheet=Nexperia_PMEG10020AELR_2023 vr=-~-~100 if=-~-~2 ifsm=-~-~50 vf=-~0.47~0.52@0.1;-~0.58~0.63@0.5;-~0.61~0.67@0.7;-~0.65~0.71@1;-~0.69~0.75@1.6;-~0.71~0.77@2#5 ir=-~1e-8~-@v=10;-~2.5e-8~-@v=60;-~7e-8~3e-7@v=100#5 cj=-~1.35e-10~-@v=1;-~8e-11~-@v=4;-~5e-11~-@v=10#5 trr=-~5e-9~-#5 rja=-~-~220 tj=-~-~175
+PMEG10020AELR
+@ schottky KA | Schottky diode | CFP3 SOD-123W | Diode_SMD:Nexperia_CFP3_SOD-123W | Nexperia*CFP3*SOD?123W* | https://assets.nexperia.com/documents/data-sheet/PMEG10020ELR.pdf | sheet=Nexperia_PMEG10020ELR_2023 vr=-~-~100 if=-~-~2 ifsm=-~-~50 vf=-~0.505~0.565@0.1;-~0.64~0.71@0.5;-~0.675~0.74@0.7;-~0.71~0.77@1;-~0.75~0.81@1.6;-~0.77~0.83@2#5 ir=-~4e-9~-@v=10;-~1.2e-8~-@v=60;-~4e-8~1.5e-7@v=100#5 cj=-~7e-11~-@v=1;-~4.2e-11~-@v=4;-~2.8e-11~-@v=10#5 trr=-~3.7e-9~-#5 rja=-~-~220 tj=-~-~175
+PMEG10020ELR
+@ schottky AAK | Schottky diode | CFP15 SOT-1289 | Package_TO_SOT_SMD:Nexperia_CFP15_SOT-1289 | Nexperia*CFP15*SOT?1289* | https://assets.nexperia.com/documents/data-sheet/PMEG100V060ELPD.pdf | sheet=Nexperia_PMEG100V060ELPD_2016 vr=-~-~100 if=-~-~6 ifsm=-~-~130 vf=-~0.455~-@0.1;-~0.6~-@1;-~0.67~0.74@2;-~0.71~0.77@3;-~0.74~0.81@4;-~0.77~0.84@6#7 ir=-~3.5e-8~-@v=60;-~5.5e-8~-@v=80;-~1.1e-7~4.5e-7@v=100#7 cj=-~2e-10~-@v=1;-~1.2e-10~-@v=4;-~8e-11~-@v=10#7 trr=-~8e-9~-#7 rja=-~-~90 tj=-~-~175
+PMEG100V060ELPD
+@ schottky AAK | Schottky diode | CFP15 SOT-1289 | Package_TO_SOT_SMD:Nexperia_CFP15_SOT-1289 | Nexperia*CFP15*SOT?1289* | https://assets.nexperia.com/documents/data-sheet/PMEG100V080ELPD.pdf | sheet=Nexperia_PMEG100V080ELPD_2016 vr=-~-~100 if=-~-~8 ifsm=-~-~160 vf=-~0.44~-@0.1;-~0.565~-@1;-~0.635~0.74@2;-~0.705~0.79@4;-~0.725~-@5;-~0.74~-@6;-~0.77~0.85@8#6 ir=-~5e-8~-@v=60;-~7.5e-8~-@v=80;-~1.4e-7~5e-7@v=100#6 cj=-~2.75e-10~-@v=1;-~1.7e-10~-@v=4;-~1.1e-10~-@v=10#6 trr=-~1e-8~-#6 rja=-~-~90 tj=-~-~175
+PMEG100V080ELPD
+@ schottky AAK | Schottky diode | CFP15 SOT-1289 | Package_TO_SOT_SMD:Nexperia_CFP15_SOT-1289 | Nexperia*CFP15*SOT?1289* | https://assets.nexperia.com/documents/data-sheet/PMEG100V100ELPD.pdf | sheet=Nexperia_PMEG100V100ELPD_2018 vr=-~-~100 if=-~-~10 ifsm=-~-~210 vf=-~0.44~-@0.1;-~0.545~0.65@1;-~0.61~0.71@2;-~0.685~-@4;-~0.7~0.79@5;-~0.72~-@6;-~0.745~-@8;-~0.77~0.85@10#5 ir=-~6e-8~-@v=60;-~9e-8~-@v=80;-~2e-7~8e-7@v=100#5 cj=-~3.65e-10~-@v=1;-~2.15e-10~-@v=4;-~1.35e-10~-@v=10#5 trr=-~1.4e-8~-#5 rja=-~-~90 tj=-~-~175
+PMEG100V100ELPD
+@ diode KA | switching diode | SOD-323F | Diode_SMD:D_SOD-323F | D*SOD?323F* | https://fscdn.rohm.com/en/products/databook/datasheet/discrete/diode/switching/1ss355vmte-17-e.pdf | sheet=ROHM_2016 vr=-~-~90 if=-~-~0.1 vf=-~-~1.2@0.1 ir=-~-~1e-7@v=80 cj=-~-~3e-12@v=0.5 trr=-~-~4e-9 tj=-~-~150#1
+1SS355VM
+@ diode KA | fast rectifier diode | SOD-323 | Diode_SMD:D_SOD-323 | D*SOD?323* | https://fscdn.rohm.com/en/products/databook/datasheet/discrete/diode/fast_recovery/rf01vm2s.pdf | sheet=ROHM_REVB_2016 vr=-~-~250 ifsm=-~-~1 vf=-~1~1.2@0.1 ir=-~1e-8~1e-5@v=250 trr=-~1e-8~5e-8 tj=-~-~150#1
+RF01VM2S
+@ schottky AAK | Schottky diode | CFP15 SOT-1289 | Package_TO_SOT_SMD:Nexperia_CFP15_SOT-1289 | Nexperia*CFP15*SOT?1289* | https://assets.nexperia.com/documents/data-sheet/PMEG030V030EPD.pdf | sheet=Nexperia_PMEG030V030EPD_2016 vr=-~-~30 if=-~-~3 ifsm=-~-~120 vf=-~0.28~0.32@0.1;-~0.35~0.4@1;-~0.365~0.42@1.5;-~0.38~0.44@2;-~0.4~0.45@3#5 ir=-~6e-6~1.5e-5@v=5;-~9e-6~3e-5@v=10;-~4.5e-5~1.5e-4@v=30#5 cj=-~4.95e-10~-@v=1;-~2.65e-10~-@v=4;-~1.65e-10~-@v=10#5 trr=-~1.6e-8~-#5 rja=-~-~90 tj=-~-~175
+PMEG030V030EPD
+@ schottky AAK | Schottky diode | CFP15 SOT-1289 | Package_TO_SOT_SMD:Nexperia_CFP15_SOT-1289 | Nexperia*CFP15*SOT?1289* | https://assets.nexperia.com/documents/data-sheet/PMEG030V050EPD.pdf | sheet=Nexperia_PMEG030V050EPD_2016 vr=-~-~30 if=-~-~5 ifsm=-~-~120 vf=-~0.28~0.32@0.1;-~0.35~0.4@1;-~0.365~0.42@1.5;-~0.38~0.44@2;-~0.4~0.45@3;-~0.44~0.5@5#5 ir=-~6e-6~1.5e-5@v=5;-~9e-6~3e-5@v=10;-~4.5e-5~1.5e-4@v=30#5 cj=-~4.95e-10~-@v=1;-~2.65e-10~-@v=4;-~1.65e-10~-@v=10#5 trr=-~1.6e-8~-#5 rja=-~-~90 tj=-~-~175
+PMEG030V050EPD
+@ schottky AAK | Schottky diode | CFP15 SOT-1289 | Package_TO_SOT_SMD:Nexperia_CFP15_SOT-1289 | Nexperia*CFP15*SOT?1289* | https://assets.nexperia.com/documents/data-sheet/PMEG040V030EPD.pdf | sheet=Nexperia_PMEG040V030EPD_2016 vr=-~-~40 if=-~-~3 ifsm=-~-~120 vf=-~0.285~0.32@0.1;-~0.36~0.42@1;-~0.38~0.435@1.5;-~0.395~-@2;-~0.425~0.49@3#5 ir=-~6e-6~5.2e-5@v=10;-~1.7e-5~-@v=30;-~3.2e-5~1.2e-4@v=40#5 cj=-~3.95e-10~-@v=1;-~2.1e-10~-@v=4;-~1.3e-10~-@v=10#5 trr=-~1.3e-8~-#5 rja=-~-~90 tj=-~-~175
+PMEG040V030EPD
+@ schottky AAK | Schottky diode | CFP15 SOT-1289 | Package_TO_SOT_SMD:Nexperia_CFP15_SOT-1289 | Nexperia*CFP15*SOT?1289* | https://assets.nexperia.com/documents/data-sheet/PMEG040V050EPD.pdf | sheet=Nexperia_PMEG040V050EPD_2016 vr=-~-~40 if=-~-~5 ifsm=-~-~120 vf=-~0.285~0.32@0.1;-~0.36~0.42@1;-~0.38~0.435@1.5;-~0.395~-@2;-~0.425~0.49@3;-~0.475~0.52@5#5 ir=-~6e-6~5.2e-5@v=10;-~1.7e-5~-@v=30;-~3.2e-5~1.2e-4@v=40#5 cj=-~3.95e-10~-@v=1;-~2.1e-10~-@v=4;-~1.3e-10~-@v=10#5 trr=-~1.3e-8~-#5 rja=-~-~90 tj=-~-~175
+PMEG040V050EPD
+@ schottky AAK | Schottky diode | CFP15 SOT-1289 | Package_TO_SOT_SMD:Nexperia_CFP15_SOT-1289 | Nexperia*CFP15*SOT?1289* | https://assets.nexperia.com/documents/data-sheet/PMEG045T050EPD.pdf | sheet=Nexperia_PMEG045T050EPD_2018 vr=-~-~45 if=-~-~5 ifsm=-~-~45 vf=-~0.29~-@0.1;-~0.365~0.41@1;-~0.395~0.445@2;-~0.465~0.525@5#5 ir=-~7e-6~2.4e-5@v=10;-~1e-5~-@v=30;-~1.3e-5~4.4e-5@v=45#5 cj=-~8.3e-10~-@v=1;-~3.5e-10~-@v=10#5 trr=-~2.4e-8~-#5 rja=-~-~90 tj=-~-~175
+PMEG045T050EPD
+@ schottky AAK | Schottky diode | CFP15 SOT-1289 | Package_TO_SOT_SMD:Nexperia_CFP15_SOT-1289 | Nexperia*CFP15*SOT?1289* | https://assets.nexperia.com/documents/data-sheet/PMEG045T100EPD.pdf | sheet=Nexperia_PMEG045T100EPD_2019 vr=-~-~45 if=-~-~10 ifsm=-~-~130 vf=-~0.275~-@0.1;-~0.34~0.385@1;-~0.415~0.475@5;-~0.48~0.545@10#4 ir=-~1.1e-5~4.1e-5@v=10;-~1.7e-5~-@v=30;-~2.2e-5~8e-5@v=45#4 cj=-~1.4e-9~-@v=1;-~6e-10~-@v=10#4 trr=-~4e-8~-#4 rja=-~-~90 tj=-~-~175
+PMEG045T100EPD
+@ schottky AAK | Schottky diode | CFP15 SOT-1289 | Package_TO_SOT_SMD:Nexperia_CFP15_SOT-1289 | Nexperia*CFP15*SOT?1289* | https://assets.nexperia.com/documents/data-sheet/PMEG045T150EIPD.pdf | sheet=Nexperia_PMEG045T150EIPD_2017 vr=-~-~45 ifsm=-~-~130 vf=-~0.335~0.375@1;-~0.41~0.46@5;-~0.465~0.52@10;-~0.51~0.57@15#5 ir=-~1.4e-5~5.1e-5@v=10;-~2.3e-5~-@v=30;-~3e-5~9.8e-5@v=45#5 cj=-~1.7e-9~-@v=1;-~7.2e-10~-@v=10#5 trr=-~4.9e-8~-#5 rja=-~-~90 tj=-~-~175
+PMEG045T150EIPD
+@ schottky AAK | Schottky diode | CFP15 SOT-1289 | Package_TO_SOT_SMD:Nexperia_CFP15_SOT-1289 | Nexperia*CFP15*SOT?1289* | https://assets.nexperia.com/documents/data-sheet/PMEG045T150EPD.pdf | sheet=Nexperia_PMEG045T150EPD_2015 vr=-~-~45 if=-~-~15 ifsm=-~-~210 vf=-~0.32~0.38@1;-~0.39~0.46@5;-~0.44~-@10;-~0.48~0.55@15#6 ir=-~1.2e-5~-@v=5;-~1.6e-5~5e-5@v=10;-~3e-5~1e-4@v=45#6 cj=-~2.2e-9~-@v=1;-~8e-10~-@v=10#6 trr=-~6e-8~-#6 rja=-~-~90 tj=-~-~175
+PMEG045T150EPD
+@ schottky AAK | Schottky diode | CFP15 SOT-1289 | Package_TO_SOT_SMD:Nexperia_CFP15_SOT-1289 | Nexperia*CFP15*SOT?1289* | https://assets.nexperia.com/documents/data-sheet/PMEG045V050EPD.pdf | sheet=Nexperia_PMEG045V050EPD_2015 vr=-~-~45 if=-~-~5 ifsm=-~-~160 vf=-~0.34~0.39@1;-~0.37~-@2;-~0.425~0.49@5#6 ir=-~7e-6~-@v=5;-~1e-5~3e-5@v=10;-~3e-5~-@v=30;-~1.2e-4~3e-4@v=45#6 cj=-~5.8e-10~-@v=1;-~1.9e-10~-@v=10#6 trr=-~1.9e-8~-#6 rja=-~-~90 tj=-~-~175
+PMEG045V050EPD
+@ schottky AAK | Schottky diode | CFP15 SOT-1289 | Package_TO_SOT_SMD:Nexperia_CFP15_SOT-1289 | Nexperia*CFP15*SOT?1289* | https://assets.nexperia.com/documents/data-sheet/PMEG045V100EPD.pdf | sheet=Nexperia_PMEG045V100EPD_2014 vr=-~-~45 if=-~-~10 ifsm=-~-~210 vf=-~0.32~0.36@1;-~0.34~-@2;-~0.38~0.43@5;-~0.42~0.49@10#5 ir=-~1.5e-5~-@v=5;-~2e-5~5e-5@v=10;-~6e-5~-@v=30;-~2.5e-4~6e-4@v=45#5 cj=-~1.19e-9~-@v=1;-~4e-10~-@v=10#5 trr=-~3.7e-8~-#5 rja=-~-~90 tj=-~-~175
+PMEG045V100EPD
+@ schottky AAK | Schottky diode | CFP15 SOT-1289 | Package_TO_SOT_SMD:Nexperia_CFP15_SOT-1289 | Nexperia*CFP15*SOT?1289* | https://assets.nexperia.com/documents/data-sheet/PMEG045V150EPD.pdf | sheet=Nexperia_PMEG045V150EPD_2016 vr=-~-~45 if=-~-~15 ifsm=-~-~270 vf=-~0.305~0.35@1;-~0.36~0.41@5;-~0.4~-@10;-~0.43~0.49@15#6 ir=-~2e-5~-@v=5;-~3e-5~7e-5@v=10;-~9e-5~-@v=30;-~2.6e-4~9e-4@v=45#6 cj=-~1.87e-9~-@v=1;-~6.1e-10~-@v=10#6 trr=-~5.4e-8~-#6 rja=-~-~90 tj=-~-~175
+PMEG045V150EPD
+@ schottky AAK | Schottky diode | CFP15 SOT-1289 | Package_TO_SOT_SMD:Nexperia_CFP15_SOT-1289 | Nexperia*CFP15*SOT?1289* | https://assets.nexperia.com/documents/data-sheet/PMEG050T150EPD.pdf | sheet=Nexperia_PMEG050T150EPD_2016 vr=-~-~50 if=-~-~15 ifsm=-~-~210 vf=-~0.32~0.38@1;-~0.39~0.46@5;-~0.44~-@10;-~0.48~0.55@15#6 ir=-~1.2e-5~-@v=5;-~1.6e-5~5e-5@v=10;-~3.4e-5~1e-4@v=50#6 cj=-~2.2e-9~-@v=1;-~8e-10~-@v=10#6 trr=-~6e-8~-#6 rja=-~-~90 tj=-~-~175
+PMEG050T150EPD
+@ schottky AAK | Schottky diode | CFP15 SOT-1289 | Package_TO_SOT_SMD:Nexperia_CFP15_SOT-1289 | Nexperia*CFP15*SOT?1289* | https://assets.nexperia.com/documents/data-sheet/PMEG050V030EPD.pdf | sheet=Nexperia_PMEG050V030EPD_2016 vr=-~-~50 if=-~-~3 ifsm=-~-~120 vf=-~0.285~0.33@0.1;-~0.375~0.44@1;-~0.4~0.47@1.5;-~0.42~0.5@2;-~0.46~0.53@3#5 ir=-~4e-6~1.5e-5@v=5;-~5e-6~3e-5@v=10;-~3.5e-5~1e-4@v=50#5 cj=-~3.5e-10~-@v=1;-~1.95e-10~-@v=4;-~1.2e-10~-@v=10#5 trr=-~1.2e-8~-#5 rja=-~-~90 tj=-~-~175
+PMEG050V030EPD
+@ schottky AAK | Schottky diode | CFP15 SOT-1289 | Package_TO_SOT_SMD:Nexperia_CFP15_SOT-1289 | Nexperia*CFP15*SOT?1289* | https://assets.nexperia.com/documents/data-sheet/PMEG050V150EPD.pdf | sheet=Nexperia_PMEG050V150EPD_2014 vr=-~-~50 if=-~-~15 ifsm=-~-~240 vf=-~0.305~0.35@1;-~0.365~0.42@5;-~0.415~-@10;-~0.45~0.5@15#5 ir=-~2e-5~-@v=5;-~3e-5~7e-5@v=10;-~7e-5~-@v=30;-~2.6e-4~1e-3@v=50#5 cj=-~1.75e-9~-@v=1;-~5.7e-10~-@v=10#5 trr=-~5.1e-8~-#5 rja=-~-~90 tj=-~-~175
+PMEG050V150EPD
+@ schottky AAK | Schottky diode | CFP15 SOT-1289 | Package_TO_SOT_SMD:Nexperia_CFP15_SOT-1289 | Nexperia*CFP15*SOT?1289* | https://assets.nexperia.com/documents/data-sheet/PMEG060V030EPD.pdf | sheet=Nexperia_PMEG060V030EPD_2016 vr=-~-~60 if=-~-~3 ifsm=-~-~120 vf=-~0.285~0.33@0.1;-~0.375~0.44@1;-~0.4~0.47@1.5;-~0.42~0.5@2;-~0.46~0.53@3#5 ir=-~4e-6~1.5e-5@v=5;-~5e-6~3e-5@v=10;-~7.5e-5~2e-4@v=60#5 cj=-~3.5e-10~-@v=1;-~1.95e-10~-@v=4;-~1.2e-10~-@v=10#5 trr=-~1.2e-8~-#5 rja=-~-~90 tj=-~-~175
+PMEG060V030EPD
+@ schottky AAK | Schottky diode | CFP15 SOT-1289 | Package_TO_SOT_SMD:Nexperia_CFP15_SOT-1289 | Nexperia*CFP15*SOT?1289* | https://assets.nexperia.com/documents/data-sheet/PMEG060V050EPD.pdf | sheet=Nexperia_PMEG060V050EPD_2015 vr=-~-~60 if=-~-~5 ifsm=-~-~160 vf=-~0.35~0.4@1;-~0.39~-@2;-~0.48~0.56@5#6 ir=-~6e-6~-@v=5;-~1e-5~3e-5@v=10;-~2e-5~-@v=30;-~1e-4~4e-4@v=60#6 cj=-~5.1e-10~-@v=1;-~1.75e-10~-@v=10#6 trr=-~1.7e-8~-#6 rja=-~-~90 tj=-~-~175
+PMEG060V050EPD
+@ schottky AAK | Schottky diode | CFP15 SOT-1289 | Package_TO_SOT_SMD:Nexperia_CFP15_SOT-1289 | Nexperia*CFP15*SOT?1289* | https://assets.nexperia.com/documents/data-sheet/PMEG060V100EPD.pdf | sheet=Nexperia_PMEG060V100EPD_2015 vr=-~-~60 if=-~-~10 ifsm=-~-~210 vf=-~0.325~0.37@1;-~0.35~-@2;-~0.41~0.47@5;-~0.48~0.56@10#6 ir=-~1.5e-5~-@v=5;-~2e-5~5e-5@v=10;-~4e-5~-@v=30;-~2e-4~7e-4@v=60#6 cj=-~1.05e-9~-@v=1;-~3.5e-10~-@v=10#6 trr=-~3.3e-8~-#6 rja=-~-~90 tj=-~-~175
+PMEG060V100EPD
+@ tvs KA | surge suppressor for one direction | DSN1608-2 1.6x0.8mm | Diode_SMD:Nexperia_DSN1608-2_1.6x0.8mm | *DSN1608?2* | https://assets.nexperia.com/documents/data-sheet/PTVS10VZ1USK.pdf | sheet=Nexperia_PTVS10VZ1USK_2020 vr=-~-~10 vbr=11.1~12~12.9@0.01#4 vc=-~15.1~18.2@12.5#4 ir=-~1e-10~2e-7@v=10#4 cj=-~5e-10~-@v=0#4 pulse=-~-~220 p820=-~-~2000 tj=-~-~150
+PTVS10VZ1USK
+@ tvs KA | surge suppressor for one direction | DSN1608-2 1.6x0.8mm | Diode_SMD:Nexperia_DSN1608-2_1.6x0.8mm | *DSN1608?2* | https://assets.nexperia.com/documents/data-sheet/PTVS15VZ1USK.pdf | sheet=Nexperia_PTVS15VZ1USK_2020 vr=-~-~15 vbr=16.7~18~19.4@0.01#4 vc=-~22.8~27.4@7.5#4 ir=-~1e-10~2e-7@v=15#4 cj=-~3.4e-10~-@v=0#4 pulse=-~-~200 p820=-~-~1900 tj=-~-~150
+PTVS15VZ1USK
+@ tvs KA | surge suppressor for one direction | DSN1608-2 1.6x0.8mm | Diode_SMD:Nexperia_DSN1608-2_1.6x0.8mm | *DSN1608?2* | https://assets.nexperia.com/documents/data-sheet/PTVS18VZ1USK.pdf | sheet=Nexperia_PTVS18VZ1USK_2020 vr=-~-~18 vbr=20~21.6~23.2@0.01#4 vc=-~27~32.8@6.4#4 ir=-~1e-10~2e-7@v=18#4 cj=-~2.9e-10~-@v=0#4 pulse=-~-~210 p820=-~-~1800 tj=-~-~150
+PTVS18VZ1USK
+@ tvs KA | surge suppressor for one direction | DSN1608-2 1.6x0.8mm | Diode_SMD:Nexperia_DSN1608-2_1.6x0.8mm | *DSN1608?2* | https://assets.nexperia.com/documents/data-sheet/PTVS20VZ1USK.pdf | sheet=Nexperia_PTVS20VZ1USK_2020 vr=-~-~20 vbr=22.2~23.8~25.4@0.01#4 vc=-~30.75~36.9@6#4 ir=-~1e-9~1e-7@v=20#4 cj=-~2.6e-10~-@v=0#4 pulse=-~-~220 p820=-~-~2000 tj=-~-~150
+PTVS20VZ1USK
+@ tvs KA | surge suppressor for one direction | DSN1608-2 1.6x0.8mm | Diode_SMD:Nexperia_DSN1608-2_1.6x0.8mm | *DSN1608?2* | https://assets.nexperia.com/documents/data-sheet/PTVS22VZ1USK.pdf | sheet=Nexperia_PTVS22VZ1USK_2017 vr=-~-~22 vbr=24.4~25.7~26.9@0.01#4 vc=-~33~39.5@5.3#4 ir=-~1e-10~2e-7@v=22#4 cj=-~2.47e-10~-@v=0#4 pulse=-~-~200 p820=-~-~1900 tj=-~-~150
+PTVS22VZ1USK
+@ tvs KA | surge suppressor for one direction | DSN1608-2 1.6x0.8mm | Diode_SMD:Nexperia_DSN1608-2_1.6x0.8mm | *DSN1608?2* | https://assets.nexperia.com/documents/data-sheet/PTVS26VZ1USK.pdf | sheet=Nexperia_PTVS26VZ1USK_2020 vr=-~-~26 vbr=28.9~31.1~33.4@0.01#4 vc=-~38.4~46@4.5#4 ir=-~1e-10~2e-7@v=26#4 cj=-~2.15e-10~-@v=0#4 pulse=-~-~200 p820=-~-~1850 tj=-~-~150
+PTVS26VZ1USK
+@ tvs KA | surge suppressor for one direction | DSN1608-2 1.6x0.8mm | Diode_SMD:Nexperia_DSN1608-2_1.6x0.8mm | *DSN1608?2* | https://assets.nexperia.com/documents/data-sheet/PTVS5V0Z1USKP.pdf | sheet=Nexperia_PTVS5V0Z1USKP_2017 vr=-~-~5 vbr=6.4~7.1~7.8@0.01#4 vc=-~9.5~11.4@23#4 ir=-~1.5e-8~2e-7@v=5#4 pulse=-~-~260 p820=-~-~2000 tj=-~-~150
+PTVS5V0Z1USKP
+@ tvs KA | surge suppressor for one direction | DSN1608-2 1.6x0.8mm | Diode_SMD:Nexperia_DSN1608-2_1.6x0.8mm | *DSN1608?2* | https://assets.nexperia.com/documents/data-sheet/PTVS7V5Z1USK.pdf | sheet=Nexperia_PTVS7V5Z1USK_2020 vr=-~-~7.5 vbr=8.33~9~9.65@0.01#4 vc=-~11.2~13.5@17#4 ir=-~1e-9~2e-7@v=7.5#4 cj=-~7.1e-10~-@v=0#4 pulse=-~-~230 p820=-~-~2200 tj=-~-~150
+PTVS7V5Z1USK
+@ tvs KA | surge suppressor for one direction | SOD-882 | Diode_SMD:D_SOD-882 | D*SOD?882 | https://assets.nexperia.com/documents/data-sheet/PESD3V3S1UL.pdf | sheet=Nexperia_PESD3V3S1UL_2025 vr=-~-~3.3 vbr=5.2~5.6~6@0.005#4 vc=-~-~8@1;-~-~20@15#4 ir=-~7e-7~2e-6@v=3.3#4 cj=-~2.07e-10~3e-10@v=0#4 p820=-~-~150 tj=-~-~150
+PESD3V3S1UL
+@ tvs KA | surge suppressor for one direction | SOD-882 | Diode_SMD:D_SOD-882 | D*SOD?882 | https://assets.nexperia.com/documents/data-sheet/PESD3V3U1UL.pdf | sheet=Nexperia_PESD3V3U1UL_2024 vr=-~-~3.3 vbr=4.5~5.6~6.8@0.005#4 ir=-~1e-9~1e-7@v=3#4 cj=-~2.6e-12~3.1e-12@v=0#4 tj=-~-~150
+PESD3V3U1UL
+@ tvs KA | surge suppressor for one direction | SOD-882D | Diode_SMD:D_SOD-882D | D*SOD?882D* | \"https://assets.nexperia.com/documents/data-sheet/PESD5V0L1ULD.pdf | sheet=Nexperia_PESD5V0L1ULD_2023 vr=-~-~5 vbr=6.4~6.8~7.2@0.005#4 vc=-~-~9@1;-~-~12@3.5#4 ir=-~1e-8~1e-7@v=5#4 cj=-~2.5e-11~3e-11@v=0#4 p820=-~-~42 tj=-~-~150
+PESD5V0L1ULD
+@ schottky KA | silicon carbide Schottky diode | TO-252-2 | Package_TO_SOT_SMD:TO-252-2_TabPin1 | TO?252*TabPin1* | https://www.wolfspeed.com/media/downloads/118/C3D02065E.pdf | sheet=Cree_C3D02065E_2024 vr=-~-~650 if=-~-~2 ifsm=-~-~16.5 vf=-~1.5~1.7@2#3 ir=-~3.5e-6~1.8e-5@v=650#3 cj=-~1.75e-10~-@v=0;-~1.05e-11~-@v=200;-~8.5e-12~-@v=400#3 qc=-~5.8e-9~-#3 tj=-~-~175
+C3D02065E
+@ schottky KA | silicon carbide Schottky diode | TO-252-2 | Package_TO_SOT_SMD:TO-252-2_TabPin1 | TO?252*TabPin1* | https://www.wolfspeed.com/media/downloads/839/C3D08065E.pdf | sheet=Cree_C3D08065E_2024 vr=-~-~650 if=-~-~8 ifsm=-~-~71 vf=-~1.5~1.8@8#3 ir=-~1e-5~5e-5@v=650#3 cj=-~3.95e-10~-@v=0;-~3.7e-11~-@v=200;-~3.2e-11~-@v=400#3 qc=-~2e-8~-#3 tj=-~-~175
+C3D08065E
+@ schottky KA | silicon carbide Schottky diode | TO-252-2 | Package_TO_SOT_SMD:TO-252-2_TabPin1 | TO?252*TabPin1* | https://www.wolfspeed.com/media/downloads/127/C3D10065E.pdf | sheet=Cree_C3D10065E_2024 vr=-~-~650 if=-~-~10 ifsm=-~-~90 vf=-~1.5~1.8@10#3 ir=-~1.2e-5~6e-5@v=650#3 cj=-~4.605e-10~-@v=0;-~4.4e-11~-@v=200;-~4e-11~-@v=400#3 qc=-~2.4e-8~-#3 tj=-~-~175
+C3D10065E
+@ schottky KA | silicon carbide Schottky diode | TO-252-2 | Package_TO_SOT_SMD:TO-252-2_TabPin1 | TO?252*TabPin1* | https://www.wolfspeed.com/media/downloads/125/C3D06065E.pdf | sheet=Cree_C3D06065E_2026 vr=-~-~650 if=-~-~6 ifsm=-~-~63 vf=-~1.5~1.7@6#3 ir=-~8e-6~4e-5@v=650#3 cj=-~4.77e-10~-@v=0;-~3.5e-11~-@v=200;-~2.6e-11~-@v=400#3 qc=-~2.1e-8~-#3 tj=-~-~175
+C3D06065E
+@ schottky KA | silicon carbide Schottky diode | TO-252-2 | Package_TO_SOT_SMD:TO-252-2_TabPin1 | TO?252*TabPin1* | https://www.wolfspeed.com/media/downloads/132/C4D08120E.pdf | sheet=Cree_C4D08120E_2024 vr=-~-~1200 if=-~-~8 ifsm=-~-~64 vf=-~1.5~1.8@8#3 ir=-~3.5e-5~2.5e-4@v=1200#3 cj=-~5.6e-10~-@v=0;-~3.7e-11~-@v=400;-~2.7e-11~-@v=800#3 qc=-~3.7e-8~-#3 tj=-~-~175
+C4D08120E
+@ schottky KA | silicon carbide Schottky diode | TO-252-2 | Package_TO_SOT_SMD:TO-252-2_TabPin1 | TO?252*TabPin1* | https://www.wolfspeed.com/media/downloads/130/C4D05120E.pdf | sheet=Cree_C4D05120E_2026 vr=-~-~1200 if=-~-~5 ifsm=-~-~46 vf=-~1.4~1.8@5#3 ir=-~2e-5~1.5e-4@v=1200#3 cj=-~5e-10~-@v=0;-~2.6e-11~-@v=400;-~2.2e-11~-@v=800#3 qc=-~3.09e-8~-#3 tj=-~-~175
+C4D05120E
+@ schottky KA | silicon carbide Schottky diode | TO-252-2 | Package_TO_SOT_SMD:TO-252-2_TabPin1 | TO?252*TabPin1* | https://www.wolfspeed.com/media/downloads/134/C4D10120E.pdf | sheet=Cree_C4D10120E_2024 vr=-~-~1200 if=-~-~10 ifsm=-~-~71 vf=-~1.5~1.8@10#3 ir=-~3e-5~2.5e-4@v=1200#3 cj=-~7.54e-10~-@v=0;-~4.5e-11~-@v=400;-~3.8e-11~-@v=800#3 qc=-~5.2e-8~-#3 tj=-~-~175
+C4D10120E
+@ schottky KA | silicon carbide Schottky diode | TO-220-2 | Package_TO_SOT_THT:TO-220-2_Vertical | TO?220* | https://www.wolfspeed.com/media/downloads/75/C4D02120A.pdf | sheet=Cree_C4D02120A_2024 vr=-~-~1200 if=-~-~2 ifsm=-~-~19 vf=-~1.4~1.8@2#3 ir=-~1e-5~5e-5@v=1200#3 cj=-~1.67e-10~-@v=0;-~1.1e-11~-@v=400;-~8e-12~-@v=800#3 qc=-~1.1e-8~-#3 tj=-~-~175
+C4D02120A
+@ schottky KA | silicon carbide Schottky diode | TO-247-2 | Package_TO_SOT_THT:TO-247-2_Vertical | TO?247* | https://www.wolfspeed.com/media/downloads/1190/C4D15120H.pdf | sheet=Cree_C4D15120H_2024 vr=-~-~1200 if=-~-~15 ifsm=-~-~87 vf=-~1.5~1.8@15#3 ir=-~3.5e-5~2e-4@v=1200#3 cj=-~1.2e-9~-@v=0;-~7e-11~-@v=400;-~5e-11~-@v=800#3 qc=-~7.75e-8~-#3 tj=-~-~175
+C4D15120H
+@ schottky KA | silicon carbide Schottky diode | TO-220-2 | Package_TO_SOT_THT:TO-220-2_Vertical | TO?220* | https://www.wolfspeed.com/media/downloads/49/C3D10065I.pdf | sheet=Cree_C3D10065I_2024 vr=-~-~650 if=-~-~10 ifsm=-~-~90 vf=-~1.5~1.8@10#3 ir=-~1.2e-5~6e-5@v=650#3 cj=-~4.605e-10~-@v=0;-~4.4e-11~-@v=200;-~4e-11~-@v=400#3 qc=-~2.4e-8~-#3 tj=-~-~175
+C3D10065I
+@ schottky KA | silicon carbide Schottky diode | TO-220-2 | Package_TO_SOT_THT:TO-220-2_Vertical | TO?220* | https://www.wolfspeed.com/media/downloads/47/C3D08065I.pdf | sheet=Cree_C3D08065I_2018 vr=-~-~650 if=-~-~8 ifsm=-~-~69 vf=-~1.5~1.8@8#2 ir=-~1e-5~5.1e-5@v=650#2 cj=-~3.95e-10~-@v=0;-~3.7e-11~-@v=200;-~3.2e-11~-@v=400#2 qc=-~2e-8~-#2 tj=-~-~175
+C3D08065I
+@ schottky KA | silicon carbide Schottky diode | TO-247-2 | Package_TO_SOT_THT:TO-247-2_Vertical | TO?247* | https://www.wolfspeed.com/media/downloads/103/C3D25170H.pdf | sheet=Cree_C3D25170H_2011 vr=-~-~1700 if=-~-~25 ifsm=-~-~117 vf=-~1.8~2.5@25#2 ir=-~2e-5~1e-4@v=1700#2 cj=-~2.079e-9~-@v=0;-~1.875e-10~-@v=200;-~9.7e-11~-@v=800#2 qc=-~2.3e-7~-#2 tj=-~-~175
+C3D25170H
+@ schottky KA | silicon carbide Schottky diode | TO-220F-2 | Package_TO_SOT_THT:TO-220F-2_Vertical | TO?220F* | https://www.wolfspeed.com/media/downloads/39/C3D03060F.pdf | sheet=Cree_C3D03060F_2024 vr=-~-~600 if=-~-~3 ifsm=-~-~18 vf=-~1.5~1.7@3#3 ir=-~4e-6~2e-5@v=600#3 cj=-~1.66e-10~-@v=0;-~1.4e-11~-@v=200;-~1.1e-11~-@v=400#3 qc=-~7.6e-9~-#3 tj=-~-~175
+C3D03060F
+@ schottky KA | silicon carbide Schottky diode | TO-263-2 | Package_TO_SOT_SMD:TO-263-2_TabPin1 | TO?263*TabPin1* | https://www.wolfspeed.com/media/downloads/143/C3D10060G.pdf | sheet=Cree_C3D10060G_2026 vr=-~-~600 if=-~-~10 ifsm=-~-~90 vf=-~1.5~1.8@10#3 ir=-~1e-5~5e-5@v=600#3 cj=-~7.6e-10~-@v=0;-~5.6e-11~-@v=200;-~4e-11~-@v=400#3 qc=-~3.3e-8~-#3 tj=-~-~175
+C3D10060G
+@ schottky KA | silicon carbide Schottky diode | TO-220-2 | Package_TO_SOT_THT:TO-220-2_Vertical | TO?220* | https://www.wolfspeed.com/media/downloads/57/C3D03060A.pdf | sheet=Cree_C3D03060A_2010 vr=-~-~600 if=-~-~3 ifsm=-~-~26 vf=-~1.5~1.7@3#2 ir=-~1e-5~5e-5@v=600#2 cj=-~1.55e-10~-@v=0;-~1.3e-11~-@v=200;-~1.2e-11~-@v=400#2 qc=-~6.7e-9~-#2 tj=-~-~175
+C3D03060A
+@ schottky CATHODES4 | two silicon carbide Schottky diodes with one cathode | TO-247-3 | Package_TO_SOT_THT:TO-247-3_Vertical | TO?247* | https://www.wolfspeed.com/media/downloads/104/C4D10120D.pdf | sheet=Cree_C4D10120D_2026 vr=-~-~1200 if=-~-~5 ifsm=-~-~46 vf=-~1.4~1.8@5#3 ir=-~2e-5~1.5e-4@v=1200#3 cj=-~5e-10~-@v=0;-~2.6e-11~-@v=400;-~2.2e-11~-@v=800#3 qc=-~3.09e-8~-#3 tj=-~-~175
+C4D10120D

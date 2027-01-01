@@ -23,7 +23,8 @@ fn all() -> Vec<(String, Facts)> {
 }
 
 const KEYS: &[&str] = &[
-    "vr", "if", "ifsm", "vf", "ir", "cj", "qc", "trr", "rja", "tj", "vz", "zz", "vbr", "vc", "pulse",
+    "vr", "if", "ifsm", "vf", "ir", "cj", "vceo", "vcbo", "ic", "hfe", "vcesat", "vbesat", "vbe",
+    "ft", "cob", "rjc", "r1", "r2", "qc", "trr", "rja", "tj", "vz", "zz", "vbr", "vc", "pulse",
     "p820", "pmax",
 ];
 
@@ -33,7 +34,9 @@ fn figures_fit_together() {
     let all = all();
     for (name, f) in &all {
         let mut say = |what: String| wrong.push(format!("{name}: {what}"));
-        if f.sheet.is_none() || f.way.is_none() {
+        // The resistors inside a transistor are all that its name says.
+        let by_name = f.keys().all(|k| ["r1", "r2"].contains(&k));
+        if f.sheet.is_none() && !by_name || f.way.is_none() {
             say("no sheet or no kind".into());
         }
         for key in f.keys() {
@@ -48,7 +51,7 @@ fn figures_fit_together() {
             }
         }
         // More current needs more volts, and a Zener diode gets stiffer.
-        for (key, by) in [("vf", "a"), ("ir", "v")] {
+        for (key, by) in [("vf", "a"), ("ir", "v"), ("vcesat", "a"), ("vbesat", "a")] {
             for w in f.all(key).windows(2) {
                 let grows = w[0].at(by) < w[1].at(by);
                 let limits = |of: fn(&ecad_library::facts::Fact) -> Option<f64>| match (
@@ -73,6 +76,9 @@ fn figures_fit_together() {
             if p.at("v").zip(limit).is_none_or(|(at, limit)| at > limit) {
                 say("ir is told beyond its voltage".into());
             }
+        }
+        if f.most("vceo").zip(f.most("vcbo")).is_some_and(|(open, shut)| open > shut) {
+            say("holds more with its base open".into());
         }
         let steps = [f.most("vr"), f.least("vbr"), f.most("vc")];
         if !steps.iter().flatten().is_sorted() {

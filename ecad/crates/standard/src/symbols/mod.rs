@@ -63,6 +63,11 @@ pub fn symbols() -> Vec<Symbols> {
             description: "Switches and push buttons",
             symbols: switch::all(),
         },
+        Symbols {
+            name: "Transistor_BJT",
+            description: "Bipolar transistors by their order numbers, with what their data sheets say",
+            symbols: named::read(include_str!("transistor_bjt.txt")),
+        },
         Symbols { name: "power", description: "Supplies and grounds", symbols: power::all() },
     ]
 }

@@ -51,7 +51,34 @@ fn keywords(kind: &str) -> &'static str {
         "rgb" => "LED light diode RGB colour color",
         "smart" => "LED RGB NeoPixel addressable colour color light diode",
         "bar" => "LED bar graph display light diode",
+        "ujt" => "transistor UJT unijunction oscillator",
+        _ if bipolar(kind).is_some() => match () {
+            _ if kind.ends_with('d') => "transistor bipolar BJT Darlington",
+            _ if kind.contains('r') => "transistor bipolar BJT digital prebiased resistor",
+            _ => "transistor bipolar BJT",
+        },
         _ => panic!("no kind {kind}"),
+    }
+}
+
+/// The drawings of the first and the second one in a case of bipolar transistors: `npnpnpr` has one of each, both
+/// with resistors.
+fn bipolar(kind: &str) -> Option<[String; 2]> {
+    let ends = kind.trim_end_matches(['d', 'r', '1', '2']);
+    let (one, other) = match ends {
+        "npn" | "pnp" => (ends, ends),
+        "npnpnp" => ("npn", "pnp"),
+        "pnpnpn" => ("pnp", "npn"),
+        _ => return None,
+    };
+    Some([one, other].map(|one| format!("@{one}{}", &kind[ends.len()..])))
+}
+
+/// `4.7k` for 4700 ohms.
+fn ohms(value: f64) -> String {
+    match value {
+        v if v < 1e3 => format!("{v}"),
+        v => format!("{}k", v / 1e3),
     }
 }
 
@@ -62,6 +89,10 @@ fn about(kind: &str, what: &str, case: &str, figures: &str) -> String {
             with(figure(figures, "vr"), "V") + &with(figure(figures, "if"), "A")
         }
         "zener" => with(figure(figures, "vz"), "V"),
+        "ujt" => String::new(),
+        _ if bipolar(kind).is_some() => {
+            with(figure(figures, "vceo"), "V") + &with(figure(figures, "ic"), "A")
+        }
         "tvs" | "tvs2" => with(figure(figures, "vr"), "V"),
         _ => String::new(),
     };
@@ -69,6 +100,10 @@ fn about(kind: &str, what: &str, case: &str, figures: &str) -> String {
         "zener" => with(figure(figures, "pmax").map(|w| (w * 1e3).round()), "mW"),
         "tvs" | "tvs2" => with(figure(figures, "pulse"), "W"),
         _ => String::new(),
+    };
+    let what = match ["r1", "r2"].map(|r| figure(figures, r).map(ohms)) {
+        [Some(one), Some(two)] => format!("{what} of {one} and {two}"),
+        [one, two] => one.or(two).map_or(what.to_owned(), |r| format!("{what} of {r}")),
     };
     let text = format!("{main}{watts}{what}, {case}");
     let mut letters = text.chars();
@@ -85,6 +120,7 @@ pub(crate) fn read(table: &'static str) -> Vec<File> {
         "zener" | "tvs" => "@zener",
         "tvs2" => "@tvs",
         "diac" => "@diac",
+        "ujt" => "@nujt",
         _ => "@diode",
     };
     for line in table.lines().filter(|l| !l.starts_with('#') && !l.is_empty()) {
@@ -121,9 +157,21 @@ pub(crate) fn read(table: &'static str) -> Vec<File> {
         let figures =
             words.chain(own.split(' ').filter(|w| !w.is_empty())).collect::<Vec<_>>().join(" ");
         let design = &designs[design];
+        let [first, second] = bipolar(kind).unwrap_or([by_kind(kind).to_owned(), String::new()]);
+        let values = |one: &str, two: &str, size: f64| {
+            let text = |r, at| figure(&figures, r).map(|v| format!("; T {} {at} {size}", ohms(v)));
+            [text("r1", one), text("r2", two)].into_iter().flatten().collect::<String>()
+        };
+        let small = format!("{first}s 0,0{}", values("-2.667,0.889", "-2.286,-1.27", 0.635));
+        let large = format!(" 0,0{}", values("-4.318,1.143", "-3.429,-1.27", 0.762));
+        let picture = |text: &str| {
+            let text = text.replace("$s 0,0", &small);
+            let text = text.replace("$ 0,0", &format!("{first}{large}"));
+            let text = text.replace("& 0,0", &format!("{second}{large}"));
+            text.replace('$', &first)
+        };
         let mut units = design.drawing.split(" / ").zip(design.pins.split(" / "));
-        let mut one =
-            || units.next().map(|(d, p)| (draw(&d.replace('$', by_kind(kind)), false), legs(p)));
+        let mut one = || units.next().map(|(d, p)| (draw(&picture(d), false), legs(p)));
         let (shape, pins) = one().expect("splitting gives one at least");
         let others = std::iter::from_fn(one).collect();
         let kind = Kind {
@@ -135,7 +183,11 @@ pub(crate) fn read(table: &'static str) -> Vec<File> {
                 false => format!("way={kind} {figures}"),
             },
             ..Kind::new(
-                if kind == "bar" { "BAR" } else { "D" },
+                match kind {
+                    "bar" => "BAR",
+                    _ if kind == "ujt" || bipolar(kind).is_some() => "Q",
+                    _ => "D",
+                },
                 about(kind, what, case, &figures),
                 keywords(kind),
                 filters,
