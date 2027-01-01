@@ -8,6 +8,7 @@ use crate::drawing::{Drawing, Tool, only_named};
 use crate::exchange;
 use crate::icons::Icon;
 use crate::input::Key;
+use crate::kinds::Kinds;
 use crate::joins::Rewired;
 use crate::line::Line;
 use crate::moving::Step;
@@ -27,6 +28,7 @@ use ecad_library::passive::Passive;
 use ecad_parts::sheet;
 use ecad_render::View;
 use ecad_schematic::{Design, Edit, EditAll, EditError, Mirror, Pairing, Renumber, Turn};
+use ecad_say::say;
 use ecad_sexpr::NodeId;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -51,10 +53,12 @@ pub(crate) struct Chooser {
     /// Only one is wanted.
     once: bool,
     query: Line,
-    used: Vec<Known>,
-    found: Vec<Hit>,
+    pub(crate) used: Vec<Known>,
+    pub(crate) found: Vec<Hit>,
+    /// The kinds of parts, if one looks around in them.
+    pub(crate) kinds: Option<Kinds>,
     /// What `found` was found in. The libraries may be forgotten or read anew while this is open.
-    shelf: Arc<Shelf>,
+    pub(crate) shelf: Arc<Shelf>,
     /// Blocks that go with what is typed. They stand above the parts.
     blocks: Vec<Deed>,
     /// Those that are kept for all projects.
@@ -62,7 +66,7 @@ pub(crate) struct Chooser {
     /// Where a block goes.
     near: Option<Pt>,
     /// Counts the blocks first, then the parts.
-    chosen: usize,
+    pub(crate) chosen: usize,
     /// The last one that was asked for, and what came of it.
     pictured: Option<(Place, Result<Arc<Sample>, String>)>,
     asked: Option<(Place, Receiver<Result<Sample, String>>)>,
@@ -450,6 +454,12 @@ impl Chooser {
     fn search(&mut self, shelf: &Arc<Shelf>, doc: Option<&Document>) {
         self.shelf = shelf.clone();
         let query = self.query.text();
+        if let Some(kinds) = &mut self.kinds {
+            self.found = kinds.find(shelf, query);
+            self.blocks.clear();
+            self.chosen = 0;
+            return;
+        }
         self.found = match &self.kind {
             Kind::Footprint(fit) => shelf.find_footprints(&self.used, query, fit),
             kind => shelf.find(&self.used, query, matches!(kind, Kind::Power)),
@@ -734,6 +744,7 @@ impl App {
             query: Line::default(),
             used,
             found: Vec::new(),
+            kinds: is_part.then(|| self.by_kind.clone()).filter(|l| l.on).map(Kinds::new),
             blocks: Vec::new(),
             kept,
             near,
@@ -964,11 +975,14 @@ impl App {
         c.query.insert(&typed);
         c.is_hasty &= typed.is_empty();
         let mods = self.ui.input.mods;
-        let w = 880.0f32.min(window.w - 24.0);
-        let h = 560.0f32.min(window.h - 24.0);
+        // A table needs more room than a list.
+        let (w, h, line) = match c.kinds {
+            Some(_) => (1240.0f32.min(window.w - 24.0), 660.0f32.min(window.h - 24.0), crate::kinds::ROW),
+            None => (880.0f32.min(window.w - 24.0), 560.0f32.min(window.h - 24.0), ROW),
+        };
         let area = Area::new((window.w - w) / 2.0, ((window.h - h) * 0.4).max(12.0), w, h);
         let foot = if matches!(c.kind, Kind::Part) { 34.0 } else { 0.0 };
-        let view = h - 52.0 - 12.0 - foot;
+        let view = h - 52.0 - 12.0 - foot - if c.kinds.is_some() { 29.0 } else { 0.0 };
         for key in std::mem::take(&mut self.ui.input.keys) {
             let last = (c.blocks.len() + c.found.len()).saturating_sub(1);
             match key {
@@ -992,13 +1006,13 @@ impl App {
                     c.query.key(key, mods);
                 }
             }
-            let top = c.chosen as f32 * ROW;
-            self.ui.reveal("parts", view, top, top + ROW);
+            let top = c.chosen as f32 * line;
+            self.ui.reveal("parts", view, top, top + line);
         }
         if c.query.text() != before {
             c.search(&shelf, self.doc.as_ref());
-            let top = c.chosen as f32 * ROW;
-            self.ui.reveal("parts", view, top, top + ROW);
+            let top = c.chosen as f32 * line;
+            self.ui.reveal("parts", view, top, top + line);
             // Enter in the same moment means what is found now.
             if go.is_some() || block.is_some() {
                 (go, block) = (c.hit().cloned(), c.blocks.get(c.chosen).cloned());
@@ -1036,6 +1050,18 @@ impl App {
         };
         self.ui.icon(field.cut_left(48.0), icon, 18.0, theme::QUIET);
         field.cut_right(16.0);
+        if matches!(c.kind, Kind::Part) {
+            let mut place = field.cut_right(100.0);
+            place = Area { y: place.y + 11.0, h: 30.0, ..place };
+            let words = if c.kinds.is_some() { say!("As one list") } else { say!("By kind") };
+            if self.ui.side_button("parts by kind", place, &words) {
+                self.by_kind.on = c.kinds.is_none();
+                c.kinds = self.by_kind.on.then(|| Kinds::new(self.by_kind.clone()));
+                c.search(&shelf, self.doc.as_ref());
+                self.ui.reveal("parts", view, 0.0, 0.0);
+            }
+            field.cut_right(8.0);
+        }
         if c.query.text().is_empty() {
             self.ui.text(field, Side::Left, hint, text(16.0, theme::FAINT));
         }
@@ -1090,7 +1116,7 @@ impl App {
             }
         }
         let list = rest;
-        if c.found.is_empty() && c.blocks.is_empty() {
+        if c.found.is_empty() && c.blocks.is_empty() && (c.kinds.is_none() || shelf.all.is_empty()) {
             let place = Area { h: ROW, ..list };
             let what = match self.is_reading_libraries() {
                 _ if is_address => "This is an address",
@@ -1130,83 +1156,94 @@ impl App {
         let moved = self.ui.input.pointer != c.pointer && c.pointer.is_some();
         c.pointer = self.ui.input.pointer;
         let is_plain = self.origin() != Origin::KiCad;
-        self.ui.scrolled("parts", list, |ui, at| {
-            let row_of = |i: usize| Area::new(at.x + 6.0, at.y + i as f32 * ROW, at.w - 12.0, ROW);
-            for (i, deed) in c.blocks.iter().enumerate() {
-                let row = row_of(i);
-                let r = ui.sense(id(("block found", i)), row);
-                if r.hovered && moved {
-                    chosen = i;
-                }
-                if r.clicked {
-                    block = Some(deed.clone());
-                }
-                if i == c.chosen {
-                    ui.fill(row, theme::SMALL_RADIUS, theme::PRESSED);
-                }
-                let (title, note) = deed.words();
-                let mut inner = row.inset(12.0, 4.0);
-                let mut first = inner.cut_top(18.0);
-                let faint = text(theme::SMALL, theme::FAINT);
-                // What is ready with everything it needs says so. "Block" alone would tell a beginner nothing.
-                let kind = if matches!(deed, Deed::Ready(_)) { "Ready circuit" } else { "Block" };
-                ui.text(first.cut_right(80.0), Side::Right, kind, faint);
-                ui.text(first, Side::Left, &title, text(theme::BODY, theme::TEXT).medium());
-                let quiet = text(theme::SMALL, theme::QUIET);
-                ui.text(inner.cut_top(16.0), Side::Left, &note, quiet);
+        if c.kinds.is_some() && !shelf.all.is_empty() {
+            let (clicked, is_new) = c.show_kinds(&mut self.ui, list, moved);
+            go = go.or(clicked);
+            if let Some(kinds) = c.kinds.as_ref().filter(|_| is_new) {
+                self.by_kind = kinds.look.clone();
+                c.search(&shelf, self.doc.as_ref());
+                self.ui.reveal("parts", view, 0.0, 0.0);
             }
-            for (i, hit) in (c.blocks.len()..).zip(&c.found) {
-                let row = row_of(i);
-                if row.bottom() < list.y || row.y > list.bottom() {
-                    continue;
-                }
-                let r = ui.sense(id(("part", i)), row);
-                if r.hovered && moved {
-                    chosen = i;
-                }
-                if r.clicked {
-                    go = Some(hit.clone());
-                }
-                if i == c.chosen {
-                    ui.fill(row, theme::SMALL_RADIUS, theme::PRESSED);
-                }
-                let known = shelf.known(&c.used, hit.at);
-                let plain = is_plain.then(|| crate::usual::plain_name(&known.id)).flatten();
-                let name = plain.as_ref().map_or(&*known.info.name, |n| n.english());
-                let says = crate::usual::told(&known.info.description);
-                let bare = says.is_empty() || says == name;
-                let mut inner = row.inset(12.0, if bare { 12.0 } else { 4.0 });
-                let mut first = inner.cut_top(18.0);
-                let note = match known.used {
-                    0 => known.id.split_once(':').map_or(String::new(), |(l, _)| l.to_owned()),
-                    n => format!("{n} in this design"),
-                };
-                let used = ui.width(&note, text(theme::SMALL, theme::FAINT));
-                let place = first.cut_right(used.min(first.w * 0.5) + 1.0);
-                ui.text(place, Side::Right, &note, text(theme::SMALL, theme::FAINT));
-                first.cut_right(12.0);
-                let title = text(theme::BODY, theme::TEXT).medium();
-                let wide = ui.text(first, Side::Left, name, title);
-                if name != known.info.name && hit.value.is_none() {
-                    // Its name in the library, for who looks for that.
-                    first.cut_left(wide + 8.0);
+            chosen = c.chosen;
+        } else {
+            self.ui.scrolled("parts", list, |ui, at| {
+                let row_of = |i: usize| Area::new(at.x + 6.0, at.y + i as f32 * ROW, at.w - 12.0, ROW);
+                for (i, deed) in c.blocks.iter().enumerate() {
+                    let row = row_of(i);
+                    let r = ui.sense(id(("block found", i)), row);
+                    if r.hovered && moved {
+                        chosen = i;
+                    }
+                    if r.clicked {
+                        block = Some(deed.clone());
+                    }
+                    if i == c.chosen {
+                        ui.fill(row, theme::SMALL_RADIUS, theme::PRESSED);
+                    }
+                    let (title, note) = deed.words();
+                    let mut inner = row.inset(12.0, 4.0);
+                    let mut first = inner.cut_top(18.0);
                     let faint = text(theme::SMALL, theme::FAINT);
-                    ui.text(first, Side::Left, &known.info.name, faint);
-                }
-                if let Some(value) = &hit.value {
-                    first.cut_left(wide + 8.0);
-                    let more = hit.passive.as_ref().map_or(String::new(), |p| p.summary());
-                    let value = format!("{value} {more}");
-                    let style = text(theme::BODY, ui.light).medium();
-                    ui.text(first, Side::Left, value.trim_end(), style);
-                }
-                if !bare {
+                    // What is ready with everything it needs says so. "Block" alone would tell a beginner nothing.
+                    let kind = if matches!(deed, Deed::Ready(_)) { "Ready circuit" } else { "Block" };
+                    ui.text(first.cut_right(80.0), Side::Right, kind, faint);
+                    ui.text(first, Side::Left, &title, text(theme::BODY, theme::TEXT).medium());
                     let quiet = text(theme::SMALL, theme::QUIET);
-                    ui.text(inner.cut_top(16.0), Side::Left, says, quiet);
+                    ui.text(inner.cut_top(16.0), Side::Left, &note, quiet);
                 }
-            }
-            (c.blocks.len() + c.found.len()) as f32 * ROW
-        });
+                for (i, hit) in (c.blocks.len()..).zip(&c.found) {
+                    let row = row_of(i);
+                    if row.bottom() < list.y || row.y > list.bottom() {
+                        continue;
+                    }
+                    let r = ui.sense(id(("part", i)), row);
+                    if r.hovered && moved {
+                        chosen = i;
+                    }
+                    if r.clicked {
+                        go = Some(hit.clone());
+                    }
+                    if i == c.chosen {
+                        ui.fill(row, theme::SMALL_RADIUS, theme::PRESSED);
+                    }
+                    let known = shelf.known(&c.used, hit.at);
+                    let plain = is_plain.then(|| crate::usual::plain_name(&known.id)).flatten();
+                    let name = plain.as_ref().map_or(&*known.info.name, |n| n.english());
+                    let says = crate::usual::told(&known.info.description);
+                    let bare = says.is_empty() || says == name;
+                    let mut inner = row.inset(12.0, if bare { 12.0 } else { 4.0 });
+                    let mut first = inner.cut_top(18.0);
+                    let note = match known.used {
+                        0 => known.id.split_once(':').map_or(String::new(), |(l, _)| l.to_owned()),
+                        n => format!("{n} in this design"),
+                    };
+                    let used = ui.width(&note, text(theme::SMALL, theme::FAINT));
+                    let place = first.cut_right(used.min(first.w * 0.5) + 1.0);
+                    ui.text(place, Side::Right, &note, text(theme::SMALL, theme::FAINT));
+                    first.cut_right(12.0);
+                    let title = text(theme::BODY, theme::TEXT).medium();
+                    let wide = ui.text(first, Side::Left, name, title);
+                    if name != known.info.name && hit.value.is_none() {
+                        // Its name in the library, for who looks for that.
+                        first.cut_left(wide + 8.0);
+                        let faint = text(theme::SMALL, theme::FAINT);
+                        ui.text(first, Side::Left, &known.info.name, faint);
+                    }
+                    if let Some(value) = &hit.value {
+                        first.cut_left(wide + 8.0);
+                        let more = hit.passive.as_ref().map_or(String::new(), |p| p.summary());
+                        let value = format!("{value} {more}");
+                        let style = text(theme::BODY, ui.light).medium();
+                        ui.text(first, Side::Left, value.trim_end(), style);
+                    }
+                    if !bare {
+                        let quiet = text(theme::SMALL, theme::QUIET);
+                        ui.text(inner.cut_top(16.0), Side::Left, says, quiet);
+                    }
+                }
+                (c.blocks.len() + c.found.len()) as f32 * ROW
+            });
+        }
         c.chosen = chosen;
         c.picture(&shelf, self.doc.as_ref(), &self.compute, &self.wake);
         self.show_sample(&mut c, &shelf, side);
@@ -1318,6 +1355,17 @@ impl App {
             ("Order as", order.map(|o| format!("{} {}", o.maker, o.number))),
             ("Datasheet", shown(order.map_or(&*info.datasheet, |o| o.datasheet))),
         ] {
+            let Some(value) = value else { continue };
+            let mut row = rest.cut_top(20.0);
+            if row.bottom() > area.bottom() {
+                break;
+            }
+            let name = text(theme::SMALL, theme::FAINT);
+            self.ui.text(row.cut_left(70.0), Side::Left, label, name);
+            self.ui.text(row, Side::Left, &value, text(theme::SMALL, theme::TEXT));
+        }
+        // What only this part has a word for.
+        for (label, value) in info.fields.iter().map(|(n, v)| (n.as_str(), Some(v.clone()))) {
             let Some(value) = value else { continue };
             let mut row = rest.cut_top(20.0);
             if row.bottom() > area.bottom() {

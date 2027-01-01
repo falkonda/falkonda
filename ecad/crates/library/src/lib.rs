@@ -11,6 +11,7 @@
 pub mod facts;
 mod footprints;
 pub mod kept;
+pub mod kinds;
 pub mod outside;
 pub mod pack;
 pub mod passive;

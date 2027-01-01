@@ -482,6 +482,9 @@ pub struct App {
     pub(crate) jobs: Jobs,
     pub live: Live,
     pub(crate) numbering: Option<Numbering>,
+    pub(crate) harnesses: Option<crate::harness::Harnesses>,
+    /// How one looked around in the parts by kind.
+    pub(crate) by_kind: crate::kinds::Looking,
     pub(crate) printed: Option<crate::printed::Printing>,
     pub(crate) dropping: Option<crate::drops::Dropping>,
     pub(crate) tying: Option<crate::tie::Tying>,
@@ -707,6 +710,8 @@ impl App {
             jobs: Jobs::default(),
             live: Live::default(),
             numbering: None,
+            harnesses: None,
+            by_kind: Default::default(),
             printed: None,
             dropping: None,
             tying: None,
@@ -1329,6 +1334,10 @@ impl App {
             Command::Differs => self.differs_or_not(),
             Command::Look => self.look_or_not(),
             Command::Switch => self.switch(),
+            Command::UpdateSome => {
+                self.whole.wanted = false;
+                self.review_changes(true);
+            }
             Command::Update => {
                 (self.whole.wanted, self.whole.only_places) = (false, false);
                 self.review_update();
@@ -1351,6 +1360,7 @@ impl App {
             Command::Turning => self.save_whole(crate::case_file::As::Pdf),
             Command::Gif => self.save_gif(),
             Command::Number => self.number_parts(),
+            Command::Harnesses => self.open_harnesses(),
             Command::Names => self.choose_names(),
             Command::Tidy => self.tidy_page(),
             Command::Around => self.draw_around(),
@@ -1898,6 +1908,7 @@ impl App {
             || self.adding.is_open()
             || self.new_part.open
             || self.numbering.is_some()
+            || self.harnesses.is_some()
             || self.printed.is_some()
             || self.dropping.is_some()
             || self.tying.is_some()
@@ -1949,6 +1960,7 @@ impl App {
             || self.bends.is_typing()
             || self.signals.is_typing()
             || self.packs.as_ref().is_some_and(|p| p.is_typing())
+            || self.harnesses.as_ref().is_some_and(|h| h.is_typing())
             || self.keying.is_some() && !self.chooses_key()
             || self.crew.page.as_ref().is_some_and(|p| p.is_typing())
             || self.buying.as_ref().is_some_and(|b| b.is_typing())
@@ -1982,6 +1994,7 @@ impl App {
         let query = query.or(self.replace.as_mut().map(|r| r.line()));
         let query = query.or(self.table.as_mut().and_then(|t| t.line()));
         let query = query.or(self.packs.as_mut().and_then(|p| p.line()));
+        let query = query.or(self.harnesses.as_mut().and_then(|h| h.line()));
         let query = query.or(self.keying.as_mut().and_then(|k| k.line()));
         let query = query.or(self.crew.page.as_mut().and_then(|p| p.line()));
         let query = query.or(self.buying.as_mut().and_then(|b| b.line()));
@@ -2024,6 +2037,7 @@ impl App {
         let is_window = self.prefs_open
             || self.about_open
             || self.numbering.is_some()
+            || self.harnesses.is_some()
             || self.printed.is_some()
             || self.dropping.is_some()
             || self.tying.is_some()
@@ -2091,6 +2105,7 @@ impl App {
             || self.arrival.is_some()
             || self.followed.is_some()
             || self.numbering.is_some()
+            || self.harnesses.is_some()
             || self.printed.is_some()
             || self.dropping.is_some()
             || self.tying.is_some()

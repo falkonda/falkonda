@@ -32,6 +32,8 @@ pub struct Nets {
     schematic: HashSet<String>,
     pads: HashMap<NodeId, String>,
     changed: HashSet<NodeId>,
+    /// Pads that keep their net although the schematic has another one.
+    left: HashSet<NodeId>,
     /// Pads of replaced footprints, by those that were in their place.
     old_pads: HashMap<NodeId, NodeId>,
     /// How many pads went from a net to another.
@@ -41,6 +43,11 @@ pub struct Nets {
 impl Nets {
     fn pad_now(&self, pad: NodeId) -> NodeId {
         *self.old_pads.get(&pad).unwrap_or(&pad)
+    }
+
+    /// Whether one of these pads keeps its net on purpose.
+    pub fn stay(&self, pads: &[NodeId]) -> bool {
+        !self.left.is_empty() && pads.iter().any(|p| self.left.contains(&self.pad_now(*p)))
     }
 
     pub fn changed(&self, pad: NodeId) -> bool {
@@ -212,6 +219,10 @@ pub fn run(
             }
         }
         let is_stale = component.is_some();
+        // It stays linked, so that the next update asks again.
+        if options.left.has(&f.reference, &What::Removed) {
+            continue;
+        }
         let is_gone = options.follow && !components.is_empty() && !f.path.is_empty();
         let delete = options.delete_extra || is_stale || is_gone;
         let locked = f.locked && !options.override_locks;
@@ -241,13 +252,14 @@ pub fn run(
                 kind: NoteKind::Locked,
             });
         }
-        if !f.path.is_empty() && !is_stale {
+        let link = What::Link { to: String::new() };
+        if !f.path.is_empty() && !is_stale && !options.left.has(&f.reference, &link) {
             parts::set_text(run.e, f.node, "path", "")?;
             run.report.changes.push(Change {
                 component: None,
                 node: Some(f.node),
                 reference: f.reference.clone(),
-                what: What::Link { to: String::new() },
+                what: link,
             });
         }
     }
@@ -285,6 +297,11 @@ impl Run<'_, '_> {
             reference: reference.to_owned(),
             what,
         });
+    }
+
+    /// Whether this change is not wanted. What is new comes as a whole.
+    pub fn leaves(&self, footprint: NodeId, reference: &str, what: &What) -> bool {
+        !self.options.left.is_empty() && !self.is_new(footprint) && self.options.left.has(reference, what)
     }
 
     /// Whether it was just added.
@@ -341,8 +358,11 @@ impl Run<'_, '_> {
                 self.note(Some(f.node), &c.reference, kind);
                 return Ok(Some(f.node));
             }
-            let new = self.replace(f.node, name)?;
             let what = What::Replaced { from: f.lib_id.clone(), to: name.clone() };
+            if self.options.left.has(&c.reference, &what) {
+                return Ok(Some(f.node));
+            }
+            let new = self.replace(f.node, name)?;
             self.change(new, &c.reference, what);
             return Ok(Some(new));
         }
@@ -354,6 +374,10 @@ impl Run<'_, '_> {
     }
 
     fn add(&mut self, c: &Component, name: &str) -> Result<Option<NodeId>, EditError> {
+        let what = What::Added { footprint: name.to_owned() };
+        if self.options.left.has(&c.reference, &what) {
+            return Ok(None);
+        }
         let (doc, extent, board) = match self.source(name) {
             Ok(s) => (s.doc.clone(), s.extent, s.board.clone()),
             Err(why) => {
@@ -364,7 +388,7 @@ impl Run<'_, '_> {
         };
         let node = self.e.add_footprint(&doc, name)?;
         self.added.push((node, c.sheet, extent));
-        self.change(node, &c.reference, What::Added { footprint: name.to_owned() });
+        self.change(node, &c.reference, what);
         if let Some(board) = board {
             let board = board.file_name().unwrap_or_default().to_string_lossy().into_owned();
             self.note(Some(node), &c.reference, NoteKind::FromBoard { footprint: name.to_owned(), board });
@@ -398,9 +422,10 @@ impl Run<'_, '_> {
         self.fields(f, c)?;
 
         let path = paths(c).next().unwrap_or_default();
-        if text_of(&self.e.board().doc, f, "path") != path {
+        let link = What::Link { to: path.clone() };
+        if text_of(&self.e.board().doc, f, "path") != path && !self.leaves(f, r, &link) {
             parts::set_text(self.e, f, "path", &path)?;
-            self.change(f, r, What::Link { to: path });
+            self.change(f, r, link);
         }
         let sheet_file = c.sheet_fields.get(1).map_or("", |(_, file)| file.as_str());
         let sheet_name = match (&*c.sheet_name, c.sheet_fields.first()) {
@@ -411,7 +436,11 @@ impl Run<'_, '_> {
             [("sheetname", "Sheetname", sheet_name), ("sheetfile", "Sheetfile", sheet_file)]
         {
             let from = self.sheet(f, list, property);
-            if from == to {
+            let what = match list {
+                "sheetname" => What::Sheet { from: from.clone(), to: to.to_owned() },
+                _ => What::SheetFile { to: to.to_owned() },
+            };
+            if from == to || self.leaves(f, r, &what) {
                 continue;
             }
             if self.version < OLD_PROPERTIES {
@@ -419,16 +448,15 @@ impl Run<'_, '_> {
             } else {
                 parts::set_text(self.e, f, list, to)?;
             }
-            let to = to.to_owned();
-            let what =
-                if list == "sheetname" { What::Sheet { from, to } } else { What::SheetFile { to } };
             self.change(f, r, what);
         }
 
         let filters = c.filters.join(" ");
-        if self.version >= OLD_PROPERTIES && parts::filters(&self.e.board().doc, f).1 != filters {
+        let what = What::Filters { to: filters.clone() };
+        let differs = self.version >= OLD_PROPERTIES && parts::filters(&self.e.board().doc, f).1 != filters;
+        if differs && !self.leaves(f, r, &what) {
             self.set_filters(f, &filters)?;
-            self.change(f, r, What::Filters { to: filters });
+            self.change(f, r, what);
         }
         if self.options.update_fields {
             self.attributes(f, c)?;
@@ -438,14 +466,16 @@ impl Run<'_, '_> {
             from.sort();
             to.sort();
             to.dedup();
-            if from != to {
+            let what = What::Classes { from: from.clone(), to: to.clone() };
+            if from != to && !self.leaves(f, r, &what) {
                 let list: String = to.iter().map(|n| format!("(class {})", quoted(n))).collect();
                 let list = if to.is_empty() { list } else { format!("(component_classes {list})") };
                 parts::set_list(self.e, f, "component_classes", &list)?;
-                self.change(f, r, What::Classes { from, to });
+                self.change(f, r, what);
             }
         }
-        if self.e.can_hold("units") && parts::units(&self.e.board().doc, f) != c.units {
+        let differs = self.e.can_hold("units") && parts::units(&self.e.board().doc, f) != c.units;
+        if differs && !self.leaves(f, r, &What::Units) {
             let unit = |(name, pins): &(String, Vec<String>)| {
                 format!("(unit (name {}) (pins {}))", quoted(name), quoted_all(pins))
             };
@@ -513,15 +543,14 @@ impl Run<'_, '_> {
         };
         for (name, to) in [("Reference", &c.reference), ("Value", &c.value)] {
             let from = now(name).unwrap_or_default();
-            if from != *to {
+            let differs = from != *to;
+            let what = match name {
+                "Reference" => What::Reference { from },
+                _ => What::Value { from, to: to.clone() },
+            };
+            if differs && !self.leaves(f, r, &what) {
                 self.e.set_field(f, name, to)?;
-                let to = to.clone();
-                let is_name = name == "Reference";
-                self.change(
-                    f,
-                    r,
-                    if is_name { What::Reference { from } } else { What::Value { from, to } },
-                );
+                self.change(f, r, what);
             }
         }
         let own =
@@ -534,8 +563,11 @@ impl Run<'_, '_> {
                 if from.as_ref() == Some(to) || (from.is_none() && to.is_empty() && always(name)) {
                     continue;
                 }
-                self.e.set_field(f, &stored(name), to)?;
                 let what = What::Field { name: name.clone(), from, to: Some(to.clone()) };
+                if self.leaves(f, r, &what) {
+                    continue;
+                }
+                self.e.set_field(f, &stored(name), to)?;
                 self.change(f, r, what);
             }
         }
@@ -546,12 +578,12 @@ impl Run<'_, '_> {
                 if kept || c.fields.iter().any(|(n, _)| n == name) {
                     continue;
                 }
+                let what = What::Field { name: name.clone(), from: Some(from.clone()), to: None };
+                if self.leaves(f, r, &what) {
+                    continue;
+                }
                 self.e.change(f, |doc| doc.remove(f, *node))?;
-                self.change(
-                    f,
-                    r,
-                    What::Field { name: name.clone(), from: Some(from.clone()), to: None },
-                );
+                self.change(f, r, what);
             }
         }
         Ok(())
@@ -567,12 +599,14 @@ impl Run<'_, '_> {
         for ((word, name), on) in
             ATTRIBUTES.into_iter().zip([!c.in_bom, !c.in_simulation, c.dnp, is_out])
         {
-            if self.e.can_hold(word) && parts::has_attribute(&self.e.board().doc, f, word) != on {
+            let what = What::Attribute { name, on };
+            let differs = self.e.can_hold(word) && parts::has_attribute(&self.e.board().doc, f, word) != on;
+            if differs && !self.leaves(f, r, &what) {
                 parts::set_attribute(self.e, f, word, on)?;
-                self.change(f, r, What::Attribute { name, on });
+                self.change(f, r, what);
             }
         }
-        if !self.e.can_hold("jumper_pad_groups") {
+        if !self.e.can_hold("jumper_pad_groups") || self.leaves(f, r, &What::Jumpers) {
             return Ok(());
         }
         let doc = &self.e.board().doc;
@@ -662,6 +696,12 @@ impl Run<'_, '_> {
                 }
                 Some(t) => t.net.clone(),
             };
+            let what = What::Net { pad: p.number.clone(), from: p.net.clone(), to: net.clone() };
+            if net != p.net && self.leaves(f, r, &what) {
+                self.nets.left.insert(p.node);
+                self.nets.pads.insert(p.node, p.net.clone());
+                continue;
+            }
             if net != p.net {
                 self.e.set_net(p.node, &net)?;
                 self.nets.changed.insert(p.node);
@@ -675,8 +715,6 @@ impl Run<'_, '_> {
                         .or_default() += 1;
                 }
                 if !is_new {
-                    let what =
-                        What::Net { pad: p.number.clone(), from: p.net.clone(), to: net.clone() };
                     self.change(f, r, what);
                 }
             }

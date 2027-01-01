@@ -206,6 +206,14 @@ impl Project {
         })
     }
 
+    /// Writes the lists of lines that go by one name.
+    pub fn save_aliases(&self, page: &Path, all: &[BusAlias]) -> io::Result<()> {
+        change_file(page, |json| {
+            let one = |a: &BusAlias| (a.name.clone(), Value::from(a.members.clone()));
+            json["schematic"]["bus_aliases"] = Value::Object(all.iter().map(one).collect());
+        })
+    }
+
     /// The value of a text variable that belongs to the project.
     pub fn variable(&self, name: &str) -> Option<Cow<'_, str>> {
         if name == "PROJECTNAME" {

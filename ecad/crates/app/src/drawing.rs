@@ -150,12 +150,14 @@ pub(crate) struct Habits {
     pub slot: Nm,
     /// The last name that was given.
     name: String,
+    /// What the next label says, if that was chosen elsewhere.
+    pub exactly: Option<String>,
 }
 
 impl Default for Habits {
     fn default() -> Habits {
         let (ways, longer, along) = (Ways::default(), How::default(), Along::default());
-        Habits { label: LabelKind::Local, layer: None, ways, longer, along, slot: 1_000_000, name: String::new() }
+        Habits { label: LabelKind::Local, layer: None, ways, longer, along, slot: 1_000_000, name: String::new(), exactly: None }
     }
 }
 
@@ -877,6 +879,7 @@ impl App {
     fn begin_words(&mut self, at: Spot) {
         let arrow = self.label_kind() != LabelKind::Local;
         let last = self.habits.name.clone();
+        let exactly = self.habits.exactly.take();
         let Some(d) = &mut self.drawing else { return };
         let Some(pages) = self.doc.as_ref().and_then(|d| d.pages.as_ref()) else { return };
         let is_text = d.tool == Tool::Text;
@@ -897,7 +900,7 @@ impl App {
                 let says = name.chars().any(char::is_alphabetic);
                 says.then_some(name)
             };
-            line = Line::new(next_name(&last).or_else(of_pin).unwrap_or(last));
+            line = Line::new(exactly.or_else(|| next_name(&last)).or_else(of_pin).unwrap_or(last));
         }
         d.words = Some(Words { at: at.at, turn, line, offers, chosen: None });
         self.try_drawing();

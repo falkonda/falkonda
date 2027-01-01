@@ -20,6 +20,7 @@ mod edit;
 mod edit_all;
 mod pairing;
 mod graphics;
+mod harness;
 mod island;
 mod maze;
 mod junction;
@@ -49,6 +50,7 @@ pub use pairing::Pairing;
 pub use graphics::{
     Drawing, DrawingKind, Figure, Margins, Note, NoteBox, Paint, Pen, Table, TextStyle,
 };
+pub use harness::members_shown;
 pub use island::find as islands_on;
 pub use island::{Driver, Island, Item, Strength, TOUCHED, stacked_numbers};
 pub use ecad_sexpr::markup::{escape_net_name, unescape};

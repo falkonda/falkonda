@@ -61,15 +61,21 @@ impl Item<'_> {
     }
 }
 
-/// The prefix, the number and how it is written. There is no number if the part needs one.
+/// The prefix, the number and how it is written, which may end in letters as in `R1A`. There is no number if the
+/// part needs one.
 fn split(reference: &str) -> (&str, Option<(i32, &str)>) {
-    if let Some(prefix) = reference.strip_suffix('?') {
-        return (prefix, None);
+    let bare = reference.strip_suffix('?').unwrap_or(reference);
+    let stem = bare.trim_end_matches(|c: char| c.is_ascii_alphabetic());
+    let prefix = stem.trim_end_matches(|c: char| c.is_ascii_digit());
+    let digits = &stem[prefix.len()..];
+    if digits.is_empty() || (prefix.is_empty() && stem.len() < bare.len()) {
+        return (bare, None);
     }
-    let prefix = reference.trim_end_matches(|c: char| c.is_ascii_digit());
-    let digits = &reference[prefix.len()..];
-    let number = digits.parse().unwrap_or(i32::MAX);
-    (prefix, (!digits.is_empty()).then_some((number, digits)))
+    // A copy of `R1A` is `R1A?` in KiCad, and then wants to be another `R`.
+    if bare.len() < reference.len() {
+        return (if stem.len() < bare.len() { prefix } else { bare }, None);
+    }
+    (prefix, Some((digits.parse().unwrap_or(i32::MAX), &bare[prefix.len()..])))
 }
 
 /// `R` for `R2.`, which stands before the number of a part on sheet 2.
@@ -138,6 +144,7 @@ impl Design {
             let (prefix, Some((_, digits))) = split(&self.parts[i].reference) else { continue };
             all += 1;
             dotted += usize::from(without_sheet(prefix) != prefix);
+            let digits = digits.trim_end_matches(|c: char| c.is_ascii_alphabetic());
             if digits.starts_with('0') {
                 zeros = zeros.max(digits.len());
             }

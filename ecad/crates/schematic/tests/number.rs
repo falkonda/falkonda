@@ -203,3 +203,16 @@ fn a_sheet_without_a_name_of_its_own_keeps_what_it_showed() {
     assert_eq!(names(&design), "R1 R1");
     assert_eq!(number(&mut design, Renumber::All, &NumberRules::default()), "R1 R2");
 }
+
+#[test]
+fn numbers_that_end_in_a_letter_are_numbers() {
+    let all = [("R", "R1A", 1, 0, 0), ("R", "R1B", 1, 9, 0), ("R", "R?", 1, 18, 0), ("R", "R1A?", 1, 27, 0), ("U", "U2A", 1, 0, 9)];
+    let rules = NumberRules::default();
+    let mut d = page(&all);
+    assert_eq!(number(&mut d, Renumber::New, &rules), "R1A R1B R2 R3 U2A");
+    // A copy is another part, and not `R1A?`.
+    let copy = |d: &mut Design| d.edit_all("Number", |all| all.number(&[0], Renumber::Copies, &rules)).unwrap();
+    copy(&mut d);
+    assert_eq!(names(&d), "R4 R1B R2 R3 U2A");
+    assert_eq!(number(&mut page(&all), Renumber::All, &rules), "R1 R2 R3 R4 U1");
+}

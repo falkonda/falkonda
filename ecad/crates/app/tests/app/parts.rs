@@ -396,3 +396,48 @@ fn a_file_that_is_read_again_does_not_take_the_list_of_parts_away() {
     assert_eq!(p.app.offered_parts(), offered);
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// Parts as a distributor would sort them, and fields of their own as columns.
+#[test]
+fn parts_are_looked_for_by_kind() {
+    let (mut p, dir) = Person::with_schematic("by-kind");
+    let part = |name: &str, kind: &str, tolerance: &str| {
+        format!(
+            r#"(symbol "{name}" (property "Reference" "R" (at 0 0 0)) (property "Value" "{name}" (at 0 0 0))
+            (property "Category" "Bench/{kind}" (at 0 0 0)) (property "Tolerance" "{tolerance}" (at 0 0 0))
+            (symbol "{name}_1_1" (pin passive line (at 0 0 0) (length 2.54) (name "1") (number "1"))))"#
+        )
+    };
+    let all = [part("T10", "Thick film", "5%"), part("T2", "Thick film", "10%"), part("T3", "Thick film", "1%"), part("W1", "Wire", "0.1%")];
+    std::fs::write(dir.join("Mine.kicad_sym"), format!("(kicad_symbol_lib (version 20241209) {})", all.join(" "))).unwrap();
+    let table = r#"(sym_lib_table (version 7) (lib (name "Mine")(type "KiCad")(uri "${KIPRJMOD}/Mine.kicad_sym")(options "")(descr "")))"#;
+    std::fs::write(dir.join("sym-lib-table"), table).unwrap();
+    p.chooses('a', "");
+    p.app.ui.written = Some(Vec::new());
+    let says = |p: &Person| p.app.ui.written.as_ref().unwrap().iter().map(|w| w.shown.clone()).collect::<Vec<_>>();
+    p.clicks_button("parts by kind");
+    p.wait(0.1);
+    assert!(p.app.offered_parts().is_empty() && says(&p).iter().any(|t| t == "Choose a kind at the left"), "{:?}", says(&p));
+    p.clicks_thing(("kind", "Bench"));
+    p.wait(0.1);
+    assert_eq!(p.app.offered_parts(), ["Mine:T2", "Mine:T3", "Mine:T10", "Mine:W1"]);
+    p.clicks_thing(("kind", "Bench/Thick film"));
+    p.clicks_thing(("kind column", 1usize));
+    p.wait(0.1);
+    assert_eq!(p.app.offered_parts(), ["Mine:T3", "Mine:T10", "Mine:T2"], "by size, not by letters");
+    p.clicks_thing(("kind column", 1usize));
+    p.wait(0.1);
+    assert_eq!(p.app.offered_parts(), ["Mine:T2", "Mine:T10", "Mine:T3"]);
+    assert!(["Tolerance", "10%", "Thick film"].iter().all(|w| says(&p).iter().any(|t| t == w)), "{:?}", says(&p));
+    p.presses(Key::Down);
+    p.presses(Key::Enter);
+    p.clicks(63.5, 120.65);
+    assert!(p.parts().iter().any(|t| t.ends_with(" T10")), "{:?}", p.parts());
+    // The next time one goes on where one was.
+    p.presses(Key::Escape);
+    p.chooses('a', "");
+    assert_eq!(p.app.offered_parts().len(), 3);
+    p.clicks_button("parts by kind");
+    p.wait(0.1);
+    assert!(p.app.offered_parts().len() > 3);
+}

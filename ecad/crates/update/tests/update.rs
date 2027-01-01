@@ -204,6 +204,41 @@ fn a_changed_footprint_takes_the_place_of_the_old() {
 }
 
 #[test]
+fn single_changes_can_be_left_out() {
+    let p = Project::new("left");
+    let usual = Options::default();
+    let mut board = Board::parse(EMPTY).unwrap();
+    let old = [symbol("R1", 1, 50, "10k", "Parts:Small"), symbol("R2", 2, 70, "1k", "Parts:Small"), symbol("R3", 3, 90, "1k", "Parts:Small")];
+    apply(&mut board, &p.components(&old, "MID"), &[], &p.libraries(), &usual).unwrap();
+    let before = text(&board);
+    // R3 is gone, R4 is new, the net has another name, and both others are changed.
+    let new = [symbol("R1", 1, 50, "22k", "Parts:Large"), symbol("R2", 2, 70, "2k2", "Parts:Small"), symbol("R4", 4, 110, "1k", "Parts:Small")];
+    let components = p.components(&new, "ELSE");
+    let all = preview(&mut board, &components, &[], &p.libraries(), &usual).unwrap();
+    let names: std::collections::BTreeSet<String> = all.changes.iter().filter_map(ecad_update::Left::name_of).collect();
+    for name in ["R1 value", "R1 footprint", "R2 value", "R3 remove", "R4 add"] {
+        assert!(names.contains(name), "{name} in {names:?}");
+    }
+    // With all of them left nothing happens.
+    let none = Options { left: ecad_update::Left(names), ..Options::default() };
+    let report = apply(&mut board, &components, &[], &p.libraries(), &none).unwrap();
+    assert!(report.is_empty(), "{:?}", texts(&report));
+    assert_eq!(text(&board), before);
+
+    let left = ["R1 footprint", "R2", "R3 remove", "R4 add"].map(str::to_owned);
+    let some = Options { left: ecad_update::Left(left.into()), ..Options::default() };
+    apply(&mut board, &components, &[], &p.libraries(), &some).unwrap();
+    let value = |r| Some(part(&board, r).value().to_owned());
+    assert_eq!((part(&board, "R1").lib_id.as_str(), value("R1").as_deref()), ("Parts:Small", Some("22k")));
+    assert_eq!((value("R2").as_deref(), board.footprints.len()), (Some("1k"), 3));
+    assert_eq!((net(&board, "R1", 1), net(&board, "R2", 0)), ("/ELSE", "/MID"));
+    // The next time they are offered again.
+    let again = preview(&mut board, &components, &[], &p.libraries(), &usual).unwrap();
+    let names: Vec<String> = again.changes.iter().filter_map(ecad_update::Left::name_of).collect();
+    assert!(["R1 footprint", "R2 value", "R3 remove", "R4 add"].iter().all(|n| names.iter().any(|o| o == n)), "{names:?}");
+}
+
+#[test]
 fn a_board_stands_in_for_a_library_that_is_gone() {
     let p = Project::new("lend");
     let options = Options::default();

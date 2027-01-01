@@ -107,6 +107,8 @@ mod give;
 pub mod gpu;
 pub mod guide;
 mod guide_view;
+mod kinds;
+mod harness;
 mod hand;
 mod hum;
 pub mod icons;

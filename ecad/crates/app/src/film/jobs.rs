@@ -25,6 +25,7 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         }
         Command::Whole => (4.6, "Parts, tracks and a last check, one after the other.", whole),
         Command::Update => (3.4, "What is new on the page comes to the board.", update),
+        Command::UpdateSome => (3.4, "You see each change first, and say what stays as it is.", update),
         Command::Usual => (3.4, "Each symbol gets the pads that most people take.", usual),
         Command::Keep => (3.8, "This one stays. The others arrange themselves around it.", keep),
         Command::Repeat => (4.0, "One is finished, and the others become like it.", repeat),
@@ -99,6 +100,7 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::Variants => (4.2, "One board, once with all parts and once with fewer.", variants),
         Command::Around => (3.8, "The parts that its maker wants beside it.", around),
         Command::NumberPages => (3.2, "Pages count up as they lie in each other.", number_pages),
+        Command::Harnesses => (3.4, "Many lines go together under one name, and come apart again where you need them.", harness),
         Command::DefinePair => (3.2, "Two wires get names that belong together, and are laid side by side.", name_pair),
         Command::NetTie => (3.2, "Two grounds stay apart, and meet at just one place.", net_tie),
         Command::Feed => (3.6, "One connector for all supplies and ground.", feed),
@@ -1491,6 +1493,26 @@ fn push_aside(s: &mut Stage) {
     let (b, c) = ((x + 27.0).max(62.0), (x + 54.0).max(88.0));
     for (x, color) in [(b, front()), (c, front()), (x, good())] {
         s.field([x - 12.0, 34.0], [x + 12.0, 62.0], 2.0, color);
+    }
+}
+
+fn harness(s: &mut Stage) {
+    let green = good();
+    for (i, y) in [26.0, 41.0, 56.0, 71.0].into_iter().enumerate() {
+        let out = s.since(0.3 + 0.2 * i as f32, 0.4);
+        if out > 0.0 {
+            let (near, far) = (46.0, 46.0 - 32.0 * out);
+            s.line(&[[near, 48.0], [near - 8.0, y], [far.min(near - 8.0), y]], WIRE + 0.2, green);
+        }
+        let back = s.since(1.9 + 0.1 * i as f32, 0.4);
+        if back > 0.0 {
+            s.line(&[[90.0, 48.0], [98.0, y], [98.0 + 24.0 * back, y]], WIRE + 0.2, green);
+        }
+    }
+    let along = s.since(1.2, 0.6);
+    if along > 0.0 {
+        s.line(&[[46.0, 48.0], [46.0 + 44.0 * along, 48.0]], WIRE + 2.4, green);
+        s.words([68.0, 38.0], "{MOTOR}", 10.0, theme::TEXT.fade(along));
     }
 }
 

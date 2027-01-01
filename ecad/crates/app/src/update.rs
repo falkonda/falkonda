@@ -13,7 +13,7 @@ use ecad_blocks::{Layouts, Shelf};
 use ecad_board::{Board, EditError};
 use ecad_library::Libraries;
 use ecad_schematic::{Audience, Component, Variant};
-use ecad_update::{Change, Note, NoteKind, Options, Report, What};
+use ecad_update::{Change, Left, Note, NoteKind, Options, Report, What};
 use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -31,6 +31,8 @@ pub struct Review {
     layouts: Layouts,
     lays_out: bool,
     rows: Vec<Row>,
+    /// One wants to see it even if nothing gets lost, to leave something out.
+    picks: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
@@ -45,10 +47,18 @@ struct Row {
     text: Said,
     /// More about it, on a second line.
     detail: Said,
+    /// The single changes in it: what each does, and its name for [`Left`].
+    singles: Vec<(Said, String)>,
+    /// They are seen one by one.
+    open: bool,
 }
 
 impl Row {
     fn height(&self) -> f32 {
+        self.head() + if self.open { ROW * self.singles.len() as f32 } else { 0.0 }
+    }
+
+    fn head(&self) -> f32 {
         if self.detail.is_empty() { ROW } else { ROW + 18.0 }
     }
 }
@@ -104,14 +114,17 @@ impl Review {
     }
 
     fn look(&mut self, board: &mut Document) -> Result<(), EditError> {
-        self.report = ecad_update::preview(
-            Arc::make_mut(&mut board.board),
-            &self.components,
-            &self.variants,
-            &self.libraries,
-            &self.options,
-        )?;
-        self.rows = rows(&self.report);
+        // What is left out stays in the list, so that one can take it in again.
+        let all = Options { left: Left::default(), ..self.options.clone() };
+        let board = Arc::make_mut(&mut board.board);
+        let mut look = |o: &Options| ecad_update::preview(board, &self.components, &self.variants, &self.libraries, o);
+        let whole = look(&all)?;
+        let mut rows = rows(&whole);
+        for row in &mut rows {
+            row.open = self.rows.iter().any(|o| o.open && o.text == row.text);
+        }
+        self.report = if self.options.left.is_empty() { whole } else { look(&self.options)? };
+        self.rows = rows;
         Ok(())
     }
 }
@@ -132,6 +145,7 @@ fn rows(report: &Report) -> Vec<Row> {
     for change in &report.changes {
         let r = &change.reference;
         let is_new = new.contains(r.as_str());
+        folds.single = Left::name_of(change).map(|name| (change.to_string().into(), name));
         let mut fold = |rank, one: String| {
             let key =
                 Change { component: None, node: None, reference: PARTS.into(), ..change.clone() };
@@ -189,6 +203,7 @@ fn rows(report: &Report) -> Vec<Row> {
             }
         }
     }
+    folds.single = None;
     for note in &report.notes {
         let weight = if note.kind.is_error() { Weight::Problem } else { Weight::Aside };
         let one = note.reference.clone();
@@ -237,7 +252,9 @@ type Text = Box<dyn Fn(Said) -> (Said, Said)>;
 #[derive(Default)]
 struct Folds {
     places: HashMap<(Weight, String), usize>,
-    all: Vec<(Weight, u8, Text, Vec<Said>)>,
+    all: Vec<(Weight, u8, Text, Vec<Said>, Vec<(Said, String)>)>,
+    /// The change that is added next.
+    single: Option<(Said, String)>,
 }
 
 impl Folds {
@@ -247,8 +264,10 @@ impl Folds {
         let key = format!("{}\n{}", text.english(), detail.english());
         let place = *self.places.entry((weight, key)).or_insert(self.all.len());
         if place == self.all.len() {
-            self.all.push((weight, rank, Box::new(what), Vec::new()));
+            self.all.push((weight, rank, Box::new(what), Vec::new(), Vec::new()));
         }
+        let single = self.single.clone().filter(|s| self.all[place].4.iter().all(|o| o.1 != s.1));
+        self.all[place].4.extend(single);
         let ones = &mut self.all[place].3;
         if !one.is_empty() && !ones.contains(&one) {
             ones.push(one);
@@ -257,10 +276,12 @@ impl Folds {
 
     fn rows(mut self) -> Vec<Row> {
         self.all.sort_by_key(|f| (f.0, f.1));
-        let row = |(weight, _, what, mut ones): (Weight, u8, Text, Vec<Said>)| {
+        type Fold = (Weight, u8, Text, Vec<Said>, Vec<(Said, String)>);
+        let row = |(weight, _, what, mut ones, mut singles): Fold| {
             ones.sort_by(|a, b| ecad_schematic::natural_order(a.english(), b.english()));
+            singles.sort_by(|a, b| ecad_schematic::natural_order(&a.1, &b.1));
             let (text, detail) = what(named(&ones));
-            Row { weight, text, detail }
+            Row { weight, text, detail, singles, open: false }
         };
         self.all.into_iter().map(row).collect()
     }
@@ -288,10 +309,15 @@ impl App {
         }
     }
 
-    /// Shows what an update of the board from the schematic would do.
+    /// Shows what an update of the board from the schematic would do, if there is something to ask.
     pub(crate) fn review_update(&mut self) {
+        self.review_changes(false);
+    }
+
+    /// The same. With `picks` every change is shown, to leave some of them out.
+    pub(crate) fn review_changes(&mut self, picks: bool) {
         if let Some(loading) = &mut self.loading_other {
-            loading.then = Some(Command::Update);
+            loading.then = Some(if picks { Command::UpdateSome } else { Command::Update });
             return;
         }
         let Some(doc) = &self.doc else { return };
@@ -305,8 +331,7 @@ impl App {
         self.number_for_board();
         let own = self.own_parts.clone();
         let Some((board, schematic)) = self.board_and_schematic() else { return };
-        let options = Options::default();
-        let options = schematic.pages.as_ref().map_or(options, |p| options.for_design(&p.design));
+        let options = schematic.pages.as_ref().map(|p| Options::default().for_design(&p.design)).unwrap_or_default();
         let folder: PathBuf = board.path.parent().map(Path::to_owned).unwrap_or_default();
         let is_new = board.board.footprints.is_empty();
         let components = schematic.components();
@@ -322,7 +347,7 @@ impl App {
         let Some((board, _)) = self.board_and_schematic() else { return };
         let report = Report::default();
         let rows = Vec::new();
-        let mut review = Review { report, options, components, variants, libraries, layouts, lays_out: true, rows };
+        let mut review = Review { report, options, components, variants, libraries, layouts, lays_out: true, rows, picks };
         match review.look(board) {
             Err(e) => self.tell(say!("The board cannot be updated: {e}"), true),
             // Only what is wrong with a part is worth asking about.
@@ -343,7 +368,7 @@ impl App {
                 self.tell(words.to_owned(), false);
             }
             // Where nothing gets lost there is nothing to ask. One undo takes it back.
-            Ok(()) if !self.whole.wanted && review.is_plain() && review.keeps_all() => {
+            Ok(()) if !self.whole.wanted && !picks && review.is_plain() && review.keeps_all() => {
                 self.review = Some(review);
                 self.update_board();
             }
@@ -377,6 +402,7 @@ impl App {
             return self.begin_whole(review.options, review.libraries, layouts);
         }
         self.whole.wanted = false;
+        let leaves = !review.options.left.is_empty();
         let Some((board, _)) = self.board_and_schematic() else { return };
         let Review { components, variants, libraries, options, .. } = &review;
         let layouts = Some(&review.layouts).filter(|_| review.lays_out);
@@ -397,7 +423,7 @@ impl App {
             self.select(new.unwrap_or_default());
         }
         self.after_change();
-        self.behind = false;
+        self.behind = leaves;
         if places {
             // That chooses the layers as well.
             self.select(Vec::new());
@@ -460,9 +486,13 @@ impl App {
         self.ui.text(rest.cut_top(22.0), Side::Left, ecad_say::Word(crate::app::Command::Update.name()), head);
         let problems = review.rows.iter().filter(|r| r.weight == Weight::Problem).count();
         let changes = review.rows.iter().filter(|r| r.weight == Weight::Change).count();
+        let singles = review.rows.iter().flat_map(|r| &r.singles);
+        let out = singles.filter(|s| review.options.left.0.contains(&s.1)).count();
         let count = |n: usize, one: &str| format!("{n} {one}{}", if n == 1 { "" } else { "s" });
         let note = match (changes, problems) {
             (0, 0) => say!("Nothing to change"),
+            (c, _) if out > 0 => say!("{}, {out} left out. They are offered again the next time", count(c, "change")),
+            (c, 0) if review.picks => say!("{}. Without its tick, one is left out", count(c, "change")),
             (c, 0) => count(c, "change").into(),
             (c, p) => say!("{}, {} to look at", count(c, "change"), count(p, "problem")),
         };
@@ -471,12 +501,46 @@ impl App {
         rest.cut_top(8.0);
 
         let place = rest.cut_top(list);
+        let mut again = false;
+        let (rows, left) = (&mut review.rows, &mut review.options.left.0);
         self.ui.scrolled("review", place, |ui, at| {
             let mut y = at.y;
-            for row in &review.rows {
+            for (i, row) in rows.iter_mut().enumerate() {
                 let line = Area::new(at.x, y, at.w - 8.0, row.height());
                 y = line.bottom();
                 if line.bottom() < place.y || line.y > place.bottom() {
+                    continue;
+                }
+                let names = || row.singles.iter().map(|s| &s.1);
+                if !row.singles.is_empty() {
+                    let mut rest = line;
+                    let mut first = rest.cut_top(ROW);
+                    let on = names().any(|n| !left.contains(n));
+                    if row.singles.len() > 1 {
+                        let label = if row.open { say!("Together") } else { say!("One by one") };
+                        let button = first.cut_right(ui.width(&label, text(theme::SMALL, theme::QUIET)) + 20.0);
+                        if ui.button(&format!("open change {i}"), button, &label, false) {
+                            row.open = !row.open;
+                        }
+                    }
+                    if ui.check(&format!("change {i}"), first, &row.text, on) {
+                        for s in &row.singles {
+                            if on { left.insert(s.1.clone()) } else { left.remove(&s.1) };
+                        }
+                        again = true;
+                    }
+                    rest.cut_left(26.0);
+                    if !row.detail.is_empty() {
+                        let quiet = text(theme::SMALL, theme::QUIET);
+                        ui.text(rest.cut_top(18.0), Side::Left, &row.detail, quiet);
+                    }
+                    for (says, name) in row.singles.iter().filter(|_| row.open) {
+                        let on = !left.contains(name);
+                        if ui.check(&format!("change {name}"), rest.cut_top(ROW), says, on) {
+                            if on { left.insert(name.clone()) } else { left.remove(name) };
+                            again = true;
+                        }
+                    }
                     continue;
                 }
                 let (dot, color) = match row.weight {
@@ -498,7 +562,6 @@ impl App {
         });
         rest.cut_top(14.0);
 
-        let mut again = false;
         let o = &mut review.options;
         for (label, on) in [
             (say!("Change footprints where the schematic names another one"), &mut o.replace_footprints),
@@ -538,7 +601,7 @@ impl App {
                 gives = self.ui.button(&label, place, &label, false);
             }
         }
-        if review.report.is_empty() {
+        if review.report.is_empty() && out == 0 {
             if self.whole.wanted && !lacks {
                 let label = if places { say!("Place the parts") } else { say!("Lay the tracks") };
                 tracks = self.ui.main_button(label, row.cut_right(150.0)) || go;

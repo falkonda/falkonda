@@ -21,6 +21,7 @@ const SHOWN: usize = 20;
 pub fn run(what: &str, words: &[&str]) -> Outcome {
     match what {
         "find" => find(words),
+        "kinds" => crate::kinds::run(words),
         "add" => add(words),
         "make" => make(words),
         "read" => read_sheets(words),

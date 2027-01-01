@@ -167,7 +167,8 @@ impl Joined {
             e.set_net(node, to)
         };
         let mut done = HashSet::new();
-        for c in &self.clusters {
+        // What is joined to a pad that stays as it is, stays too.
+        for c in self.clusters.iter().filter(|c| !nets.stay(&c.pads)) {
             if !c.pads.iter().any(|p| nets.changed(*p)) {
                 continue;
             }
@@ -188,7 +189,7 @@ impl Joined {
             let kind = NoteKind::UnknownNet { item, net: net.to_owned() };
             notes.push(Note { component: None, node: Some(node), reference: String::new(), kind });
         };
-        for w in self.clusters.iter().flat_map(|c| &c.wires) {
+        for w in self.clusters.iter().filter(|c| !nets.stay(&c.pads)).flat_map(|c| &c.wires) {
             if w.net.is_empty() || done.contains(&w.node) || nets.in_schematic(&w.net) {
                 continue;
             }
@@ -199,7 +200,7 @@ impl Joined {
             }
         }
         for z in &self.zones {
-            if nets.in_schematic(&z.net) || nets.is_part_of_known(&z.net) {
+            if nets.in_schematic(&z.net) || nets.is_part_of_known(&z.net) || nets.stay(&z.pads) {
                 continue;
             }
             let of_pad = z

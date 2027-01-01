@@ -364,6 +364,7 @@ fn read_table(text: &str, pieces: usize) -> Result<Vec<PackedLibrary>> {
                 units: number(&text()?)? as u32,
                 pins: number(&text()?)?,
                 based_on: Some(text()?).filter(|b| !b.is_empty()),
+                fields: Vec::new(),
             },
             piece: number(&text()?)?,
             from: number(&text()?)?,

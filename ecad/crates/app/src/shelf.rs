@@ -5,6 +5,7 @@ use crate::document::{Document, Target, only};
 use crate::update::BLANK as BLANK_BOARD;
 use ecad_board::Board;
 use ecad_geom::{Pt, Rect, pt};
+use ecad_library::kinds::{Kind, natural};
 use ecad_library::passive::Passive;
 use ecad_library::search::{Query, Searchable};
 use ecad_library::{
@@ -234,6 +235,25 @@ impl Shelf {
             }
         }
         shelf
+    }
+
+    /// All of its parts by kind.
+    pub fn tree(&self) -> Kind {
+        let path = |k: &Known| ecad_library::kinds::path(k.id.split_once(':').map_or("", |(l, _)| l), &k.info);
+        Kind::tree(self.all.iter().map(path))
+    }
+
+    /// Those of these parts that have the words, the best first. Without words, by their names.
+    pub fn with_words(&self, mut parts: Vec<usize>, query: &str) -> Vec<usize> {
+        let words = Query::new(query);
+        parts.sort_by(|&a, &b| natural(&self.all[a].info.name, &self.all[b].info.name));
+        if words.is_empty() {
+            return parts;
+        }
+        let score = |i: usize| Some((self.all[i].score(&words)?, i));
+        let mut found: Vec<(i32, usize)> = parts.into_iter().filter_map(score).collect();
+        found.sort_by_key(|f| std::cmp::Reverse(f.0));
+        found.into_iter().map(|f| f.1).collect()
     }
 
     /// Reads what there is to know about all footprints of these libraries.
@@ -618,6 +638,7 @@ pub(crate) fn used(design: &Design) -> Vec<Known> {
                 units: l.units.max(1),
                 pins: l.pins.iter().filter(|p| p.body < 2).count(),
                 based_on: None,
+                fields: Vec::new(),
             };
             Some(Known::new(Origin::Page(page, node), id.to_owned(), info, used))
         })

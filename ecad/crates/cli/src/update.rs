@@ -10,9 +10,15 @@ use std::time::Instant;
 
 pub fn run(schematic: &str, board: &str, words: &[&str]) -> crate::Outcome {
     let mut options = Options::default();
-    let (mut write, mut is_plain) = (false, false);
-    for &word in words {
+    let (mut write, mut is_plain, mut tells_names) = (false, false, false);
+    let mut words = words.iter();
+    while let Some(&word) = words.next() {
         match word {
+            "--leave" => {
+                let one = words.next().ok_or("--leave needs a part, or a part and what stays, such as \"R5 value\"")?;
+                options.left.0.insert((*one).to_owned());
+            }
+            "--names" => tells_names = true,
             "--write" => write = true,
             "--as-kicad" => (options.follow, is_plain) = (false, true),
             "--no-layouts" => is_plain = true,
@@ -54,7 +60,12 @@ pub fn run(schematic: &str, board: &str, words: &[&str]) -> crate::Outcome {
         board.edit_along("Print names", ecad_arrange::names::obey)?;
     }
     let took = start.elapsed();
-    report.changes.iter().for_each(|c| println!("{c}"));
+    for c in &report.changes {
+        match ecad_update::Left::name_of(c).filter(|_| tells_names) {
+            Some(name) => println!("{c}\t{name}"),
+            None => println!("{c}"),
+        }
+    }
     report.notes.iter().for_each(|n| println!("note: {n}"));
     fresh.iter().for_each(|f| println!("{}", f.text()));
     if write && (new || !report.is_empty()) {

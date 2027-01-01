@@ -65,6 +65,7 @@ impl Run<'_, '_> {
             let (component, node, reference) = (None, None, String::new());
             self.report.changes.push(crate::Change { component, node, reference, what });
         };
+        // The list of them belongs to the board as a whole, so it always comes along.
         for v in variants.iter().filter(|v| !old.contains(v)) {
             tell(What::Variant { name: v.name.clone() });
         }
@@ -134,12 +135,12 @@ impl Run<'_, '_> {
                     continue;
                 }
                 let base = parts::has_attribute(&self.e.board().doc, node, word);
-                if stored.unwrap_or(base) == out {
+                let what = What::VariantAttribute { variant: v.name.clone(), name: about, on: out };
+                if stored.unwrap_or(base) == out || self.leaves(node, r, &what) {
                     continue;
                 }
                 self.e.vary(node, &v.name, Vary::Setting(setting, Some(!out)))?;
-                let variant = v.name.clone();
-                self.change(node, r, What::VariantAttribute { variant, name: about, on: out });
+                self.change(node, r, what);
             }
 
             // The footprint may have the texts of another variant.
@@ -152,7 +153,7 @@ impl Run<'_, '_> {
             let had = had.map_or(&[][..], |d| &d.fields);
             for (field, to) in &fields {
                 let stored = had.iter().find(|(n, _)| n == field).map(|(_, text)| text.as_str());
-                if stored.unwrap_or(usual(field)) == to {
+                if stored.unwrap_or(usual(field)) == to || self.leaves_field(node, r, &v.name, field) {
                     continue;
                 }
                 let new = Some(to.as_str()).filter(|to| *to != usual(field));
@@ -160,6 +161,9 @@ impl Run<'_, '_> {
                 self.tell_field(node, r, &v.name, field, to);
             }
             for (field, text) in had.iter().filter(|(n, _)| !fields.iter().any(|(o, _)| o == n)) {
+                if self.leaves_field(node, r, &v.name, field) {
+                    continue;
+                }
                 self.e.vary(node, &v.name, Vary::Field(field, None))?;
                 if text != usual(field) {
                     self.tell_field(node, r, &v.name, field, usual(field));
@@ -167,13 +171,22 @@ impl Run<'_, '_> {
             }
         }
         for d in old.iter().filter(|d| !done.contains(&d.variant.to_lowercase())) {
+            let what = What::VariantSame { variant: d.variant.clone() };
+            if self.leaves(node, r, &what) {
+                continue;
+            }
             self.e.vary(node, &d.variant, Vary::Same)?;
-            self.change(node, r, What::VariantSame { variant: d.variant.clone() });
+            self.change(node, r, what);
         }
         if self.is_new(node) {
             self.report.changes.truncate(first);
         }
         Ok(())
+    }
+
+    fn leaves_field(&self, node: NodeId, r: &str, variant: &str, name: &str) -> bool {
+        let what = What::VariantField { variant: variant.into(), name: name.into(), to: String::new() };
+        self.leaves(node, r, &what)
     }
 
     fn tell_field(&mut self, node: NodeId, r: &str, variant: &str, name: &str, to: &str) {

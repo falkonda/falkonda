@@ -20,6 +20,7 @@
 
 mod arrange;
 mod follow;
+mod left;
 mod lend;
 mod links;
 mod parts;
@@ -28,6 +29,7 @@ mod run;
 mod variants;
 
 pub use arrange::wait;
+pub use left::Left;
 pub use lend::lend;
 pub use links::{Link, came_from_schematic, links};
 pub use parts::filters;
@@ -38,7 +40,7 @@ use ecad_library::Libraries;
 use ecad_schematic::{Component, Design, Variant};
 
 /// What an update may do. The defaults are those of KiCad, apart from [`Options::follow`].
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Options {
     /// Finds the footprint of a component by its reference, not by the link to its symbol.
     pub by_reference: bool,
@@ -56,6 +58,8 @@ pub struct Options {
     pub update_fields: bool,
     /// Removes fields that the symbol does not have.
     pub remove_extra_fields: bool,
+    /// Single changes that are not made.
+    pub left: Left,
 }
 
 impl Default for Options {
@@ -68,6 +72,7 @@ impl Default for Options {
             override_locks: false,
             update_fields: true,
             remove_extra_fields: false,
+            left: Left::default(),
         }
     }
 }

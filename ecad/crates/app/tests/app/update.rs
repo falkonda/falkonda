@@ -230,6 +230,31 @@ fn a_part_deleted_in_the_schematic_leaves_the_board_too() {
     std::fs::remove_dir_all(dir).unwrap();
 }
 
+/// Every change has a tick of its own. What has none stays as it is, and is offered again.
+#[test]
+fn single_changes_of_an_update_are_left_out() {
+    let (mut p, dir) = Person::with_schematic("picks");
+    library(&dir);
+    gives_footprints(&mut p);
+    p.app.run(Command::UpdateSome);
+    p.wait(0.1);
+    let left = |p: &Person| p.app.review.as_ref().map(|r| r.report.changes.len());
+    let all = left(&p).expect("it is shown although nothing gets lost");
+    p.clicks_button("open change 0");
+    p.wait(0.1);
+    p.clicks_thing(("check", "change R2 add"));
+    p.wait(0.1);
+    assert_eq!(left(&p), Some(all - 1));
+    p.presses(Key::Enter);
+    let on_board = |p: &Person| p.doc().board.footprints.iter().map(|f| f.reference().to_owned()).collect::<Vec<_>>();
+    assert!(!p.doc().is_schematic() && !on_board(&p).contains(&"R2".to_owned()), "{:?}", on_board(&p));
+    // The next time it comes along by itself.
+    p.app.run(Command::Update);
+    p.presses(Key::Enter);
+    assert!(on_board(&p).contains(&"R2".to_owned()), "{:?}", on_board(&p));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
 /// The button of the guide says "Set the value  V", so that key has to do it.
 #[test]
 fn the_key_on_the_button_of_the_guide_does_what_the_button_does() {

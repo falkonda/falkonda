@@ -100,6 +100,7 @@ impl App {
             || self.adding.is_open()
             || self.new_part.open
             || self.numbering.is_some()
+            || self.harnesses.is_some()
             || self.printed.is_some()
             || self.dropping.is_some()
             || self.tying.is_some()
@@ -217,6 +218,7 @@ impl App {
         self.show_new_parts(window);
         self.show_new_part(window);
         self.show_numbering(window);
+        self.show_harnesses(window);
         self.show_printed(window);
         self.show_drops(window);
         self.show_tie(window);

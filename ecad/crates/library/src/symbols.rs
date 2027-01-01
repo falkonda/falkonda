@@ -46,6 +46,17 @@ pub struct SymbolInfo {
     pub pins: usize,
     /// The symbol that this one is a variation of.
     pub based_on: Option<String>,
+    /// The properties that only this part has a name for, such as `Tolerance`, and its value if that isn't its
+    /// name. Packs don't keep them.
+    pub fields: Vec<(String, String)>,
+}
+
+impl SymbolInfo {
+    /// What one of its own fields says, if it says something.
+    pub fn field(&self, name: &str) -> Option<&str> {
+        let own = self.fields.iter().find(|(n, _)| n.eq_ignore_ascii_case(name));
+        own.map(|(_, v)| v.as_str())
+    }
 }
 
 /// A symbol from a library, complete in itself: what it takes from another symbol is filled in.
@@ -372,7 +383,17 @@ impl SymbolLibrary {
             units: 1,
             pins: doc.find_all(base, "pin").count(),
             based_on: self.based_on(chain[0]).map(|b| unescape(&b)),
+            fields: Vec::new(),
         };
+        for &i in &chain {
+            let (doc, version, n) = self.at(i);
+            for (name, value) in fields(doc, n).filter(|(n, _)| crate::kinds::is_property(n)) {
+                let is_new = name != "Value" || (i == chain[0] && value != info.name);
+                if is_new && !is_empty(&value, version) && info.field(&name).is_none() {
+                    info.fields.push((name, value));
+                }
+            }
+        }
         for part in doc.find_all(base, "symbol") {
             let name = doc.arg(part, 0).map_or(String::new(), |a| doc.text(a).into_owned());
             let Some((_, unit, body)) = split_part_name(&name) else { continue };

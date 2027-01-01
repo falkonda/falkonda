@@ -289,6 +289,53 @@ fn a_branch_of_a_bus_takes_some_lines() {
     std::fs::remove_dir_all(dir).unwrap();
 }
 
+#[test]
+fn a_harness_is_made_and_put_on_a_bus() {
+    let (mut p, dir) = Person::with_schematic("harness");
+    p.app.doc.as_mut().unwrap().change_page("Bus", |e| {
+        e.add_wire(&[pt(150_000_000, 150_000_000), pt(200_000_000, 150_000_000)].map(on_grid), true)?;
+        Ok(None)
+    })
+    .unwrap();
+    p.wait(0.1);
+    p.app.run(Command::Fit);
+    p.wait(0.5);
+    p.app.run(Command::Harnesses);
+    p.wait(0.1);
+    for (i, words) in ["I2C", "SCL SDA", "MOTOR", "I2C EN D[1..0]"].into_iter().enumerate() {
+        if i > 0 {
+            p.presses(Key::Tab);
+        }
+        p.types(words);
+    }
+    p.presses(Key::Enter);
+    p.wait(0.1);
+    // Two with one name are not taken, and the window says so.
+    p.clicks_button("harness name 1");
+    p.presses(Key::Backspace);
+    p.presses(Key::Enter);
+    p.app.ui.written = Some(Vec::new());
+    p.wait(0.1);
+    eprintln!("{:?}", p.app.ui.written.as_ref().unwrap().iter().map(|w| w.shown.clone()).collect::<Vec<_>>());
+    p.clicks_button("put harness 1");
+    p.wait(0.1);
+    eprintln!("{:?}", p.app.ui.written.as_ref().unwrap().iter().map(|w| w.shown.clone()).collect::<Vec<_>>());
+
+    let all = &p.doc().pages.as_ref().unwrap().design.harnesses();
+    assert_eq!(all.iter().map(|a| (&*a.name, a.members.join(" "))).collect::<Vec<_>>(), [
+        ("I2C", "SCL SDA".to_owned()),
+        ("MOTO", "{I2C} EN D[1..0]".to_owned())
+    ]);
+    let at = on_grid(pt(175_000_000, 150_000_000));
+    p.clicks(f64::from(at.x) * 1e-6, f64::from(at.y) * 1e-6);
+    p.presses(Key::Enter);
+    p.wait(0.2);
+    let pages = p.doc().pages.as_ref().unwrap();
+    let label = pages.page().labels.iter().find(|l| l.text == "{MOTO}");
+    assert_eq!(label.expect("the name lies on the bus").at, at);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
 fn on_grid(p: Pt) -> Pt {
     let snap = |v: i32| (f64::from(v) / 1_270_000.0).round() as i32 * 1_270_000;
     pt(snap(p.x), snap(p.y))

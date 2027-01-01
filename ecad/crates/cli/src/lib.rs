@@ -5,6 +5,8 @@ mod along;
 mod around;
 mod block;
 mod branch;
+mod harness;
+mod kinds;
 mod supply;
 mod buy;
 mod case;
@@ -365,6 +367,14 @@ ecad: tools for KiCad boards and schematics
   ecad tie SCHEMATIC NET NET... nets that meet at one place of the board, such as grounds: the first one with all
                                 others. Without nets it lists those that have a name
       --wide  --through         for several amperes, or with holes through the board; --sheet NAME
+  ecad branch SCHEMATIC X,Y LINES
+                                lead only some lines of a bus away from it at this place in mm, such as 3..0
+      --to X,Y                  draw the new bus from there to here first; else it has to begin there already
+      --sheet NAME              on another page than the first
+  ecad harness SCHEMATIC        the harnesses: many lines under one name, which one bus carries from sheet to sheet
+  ecad harness SCHEMATIC MOTOR SCL SDA D[7..0] USB
+                                make one or change it; another harness in it goes by its name. Then write {MOTOR}
+                                on a bus and a sheet pin. --remove MOTOR takes it away
   ecad pair SCHEMATIC PLUS MINUS [NAME]
                                 names two nets NAME_P and NAME_N, so that they are a differential pair for the
                                 autorouter, the rules and the checks
@@ -405,6 +415,8 @@ ecad: tools for KiCad boards and schematics
                             put a symbol on the first page, or all with LIBRARY:*
   ecad parts find WORDS...      look for a part in all libraries, also those inside the program
       --footprints  --project FOLDER
+  ecad parts kinds [KIND/KIND]  all parts by kind, and what their fields and data sheets say beside each other, such
+                                as MCU/ST or Regulator/Linear; --table FILE.csv writes all columns
   ecad parts add FILE...        add parts from zips of part sites, and libraries of KiCad, Altium,
                                 Eagle, EasyEDA, PADS, DipTrace, CADSTAR, P-CAD, LTspice, Sprint-Layout and gEDA
       --replace                 instead of parts with the same name
@@ -604,6 +616,8 @@ ecad: tools for KiCad boards and schematics
   ecad update SCHEMATIC BOARD   what the board needs to match its schematic
       --write                   also change the board, or make it if there is none
       --delete-extra  --by-reference  --keep-footprints  --locked-too  --as-kicad
+      --leave R5                leave all about a part as it is, or only one thing: --leave \"R5 value\",
+                                \"R5 add\", \"R5 remove\", \"R5 footprint\", \"R5 pad 2\"; --names says what each is called
       --no-layouts              new sheets are not laid out like equal ones that are finished, or like
                                 the layout that is kept with their block
   ecad variants SCHEMATIC       the versions of a design, and what is different in each
@@ -1056,6 +1070,7 @@ pub fn run() -> ExitCode {
         ["product", file, words @ ..] => product::run(file, words),
         ["line-up", file, options @ ..] => line_up::run(file, options),
         ["branch", file, words @ ..] => branch::run(file, words),
+        ["harness", file, words @ ..] => harness::run(file, words),
         ["replace", file, options @ ..] => replace::run(file, options),
         ["table", file, options @ ..] => table::run(file, options),
         ["pins", file, options @ ..] => pins::run(file, options),
