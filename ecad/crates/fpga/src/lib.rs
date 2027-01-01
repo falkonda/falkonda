@@ -3,4 +3,6 @@
 
 pub mod design;
 pub mod ice40;
+pub mod run;
 pub mod simplify;
+pub mod words;
