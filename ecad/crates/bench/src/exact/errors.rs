@@ -198,6 +198,9 @@ impl Teller<'_, '_> {
                 continue;
             }
             done.push((gate.part, gate.item));
+            if here.mesh.is_open(gate.node) {
+                continue;
+            }
             let pair: Vec<f64> = self.meter.path.gates.iter().filter(|g| (g.part, g.item) == (gate.part, gate.item)).map(|g| reach.amps([0, g.node])).collect();
             let figures = self.figures(gate.part);
             if let Some((ib, source)) = figures.most("ib") {
@@ -494,6 +497,10 @@ impl Teller<'_, '_> {
                 add(part, Lacks::Offset);
             } else if figures.usual("drift").is_none() {
                 add(part, Lacks::Drift);
+            }
+            let is_open = |g: &super::path::Gate| g.part == part && self.meter.path.mesh.is_open(g.node);
+            if self.meter.path.gates.iter().any(is_open) {
+                add(part, Lacks::Open);
             }
             if figures.number("en").is_none() {
                 add(part, Lacks::Noise);

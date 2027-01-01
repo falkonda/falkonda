@@ -175,7 +175,7 @@ fn show(bench: &Bench, reads: &str, own: &Exact, ask: &Asked) {
     }
     if !own.lacks.is_empty() {
         println!("\n  Not known, so not counted. Write it into the field `Figures` of the part");
-        table(&own.lacks.iter().map(|(p, l)| vec![bench.name_of(*p).to_owned(), l.says().to_owned(), format!("as {}", l.key())]).collect::<Vec<_>>());
+        table(&own.lacks.iter().map(|(p, l)| vec![bench.name_of(*p).to_owned(), l.says().to_owned(), if l.key().is_empty() { String::new() } else { format!("as {}", l.key()) }]).collect::<Vec<_>>());
     }
     if !own.unread.is_empty() {
         let names: Vec<&str> = own.unread.iter().map(|p| bench.name_of(*p)).collect();

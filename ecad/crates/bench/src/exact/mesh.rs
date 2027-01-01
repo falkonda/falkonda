@@ -177,6 +177,28 @@ impl Mesh {
         self.items.len() - 1
     }
 
+    /// Whether nothing leads the current of an input away from a node.
+    pub fn is_open(&self, node: usize) -> bool {
+        let mut all = vec![node];
+        let mut k = 0;
+        while k < all.len() {
+            let n = all[k];
+            if n == 0 {
+                return false;
+            }
+            for i in &self.items {
+                match i {
+                    Item::Ohms { ends: [a, b], .. } | Item::Henries { ends: [a, b], .. } if (*a == n || *b == n) && !all.contains(&(a + b - n)) => all.push(a + b - n),
+                    Item::Volts { ends: [a, b], .. } if *a == n || *b == n => return false,
+                    Item::Amplifier { ends: [.., out], .. } | Item::Law { out, .. } if *out == n => return false,
+                    _ => {}
+                }
+            }
+            k += 1;
+        }
+        true
+    }
+
     fn branches(&self) -> (Vec<usize>, usize) {
         let mut next = self.nodes.max(1);
         let mut place = |i: &Item| {

@@ -4,7 +4,7 @@ use super::converter::Converter;
 use super::sensor::{Sensor, Unit};
 use super::{Cause, Ends, Exact, When, Why};
 use crate::Bench;
-use ecad_roles::PadRef;
+use ecad_roles::{Kind, PadRef};
 use std::fmt::Write;
 
 impl Bench<'_> {
@@ -12,10 +12,21 @@ impl Bench<'_> {
     fn place(&self, r: PadRef) -> String {
         let view = self.view();
         let part = &view.part(r.part).reference;
-        let (pin, number) = (view.pin(r), &self.roles.parts[r.part as usize].pads[r.pad as usize].number);
-        // The first of the many names that processors have for a pin.
-        let first = pin.split(['/', ' ']).find(|w| !w.is_empty()).unwrap_or("");
-        if first.is_empty() || first == number { format!("{part} pin {number}") } else { format!("{part} {first}") }
+        let number = &self.roles.parts[r.part as usize].pads[r.pad as usize].number;
+        if view.part_kind(r.part) != Kind::Chip {
+            return format!("{part} pin {number}");
+        }
+        let pin = view.pin(r);
+        let words = || pin.split(['/', ' ', '(', ')']).filter(|w| !w.is_empty());
+        // Of the many names that processors have for a pin, the one of its port.
+        let is_port = |w: &&str| {
+            let end = w.trim_end_matches(|c: char| c.is_ascii_digit());
+            end.len() < w.len() && (matches!(end, "GPIO" | "IO" | "GP") || end.len() == 2 && end.starts_with('P'))
+        };
+        match words().find(is_port).or_else(|| words().next()) {
+            Some(name) if name != number => format!("{part} {name}"),
+            _ => format!("{part} pin {number}"),
+        }
     }
 
     /// Where the number is made: `U1 PA0` or `U4 IN+ and IN-`.

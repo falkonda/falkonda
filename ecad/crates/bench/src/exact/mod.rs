@@ -152,6 +152,7 @@ pub enum Lacks {
     Total,
     Bits,
     Reference,
+    Open,
 }
 
 impl Lacks {
@@ -164,12 +165,14 @@ impl Lacks {
             Lacks::Total => "how exact it is",
             Lacks::Bits => "how many steps it has",
             Lacks::Reference => "how exact its reference is",
+            Lacks::Open => "where the current of its inputs flows to",
         }
     }
 
     /// How to write it into the field `Figures` of the part.
     pub fn key(self) -> &'static str {
         match self {
+            Lacks::Open => "",
             Lacks::Offset => "vos=-~-~0.001",
             Lacks::Drift => "drift=1e-6",
             Lacks::Noise => "en=10e-9",
@@ -325,6 +328,9 @@ impl Exact {
     }
 }
 
+/// Names of nets that a program drives, even if they speak of a current.
+const DRIVEN: [&str; 6] = ["PWM", "_SEL", "_EN", "SET", "_CTRL", "RESET"];
+
 /// Names of nets and pins that tell of something that is measured.
 const MEASURED: [&str; 24] = [
     "ADC", "AIN", "ANALOG", "SENSE", "_MON", "MON_", "VBAT", "VSENS", "ISENS", "IMON", "VMON", "TEMP", "NTC", "THERM", "_FB", "MEAS", "CURRENT", "_AMP", "VDIV", "BATT",
@@ -367,6 +373,10 @@ impl Bench<'_> {
         if on.iter().any(is_digital) || view.is_bus(net) {
             return false;
         }
+        let name = view.net_name(net).rsplit('/').next().unwrap_or("").to_uppercase();
+        if DRIVEN.iter().any(|w| name.contains(w)) {
+            return false;
+        }
         let path = path::Path::find(self, state, part, &[r]);
         if path.starts.iter().any(|s| matches!(s, Start::Feels(..) | Start::Changes(..) | Start::Shunt(..))) || path.stands.iter().any(|s| matches!(s, Stands::Amplifier(_))) {
             return true;
@@ -381,7 +391,6 @@ impl Bench<'_> {
         if ends.contains(&0) && ends.iter().any(|n| *n != 0) {
             return true;
         }
-        let name = view.net_name(net).rsplit('/').next().unwrap_or("").to_uppercase();
         let is_open = path.starts.iter().any(|s| matches!(s, Start::Pad(_)));
         is_open && MEASURED.iter().any(|w| if w.len() == 2 { name == *w } else { name.contains(w) })
     }
@@ -446,6 +455,10 @@ impl Bench<'_> {
         causes.sort_by(|a, b| b.size(When::Always).total_cmp(&a.size(When::Always)));
         let here = meter.at(at)?;
         let slope = meter.slope(at)?;
+        // Off by more than all that it can measure: then something of the circuit isn't understood.
+        if likely(causes.iter().map(|c| c.new)) > 0.5 * (meter.range.1 - meter.range.0) {
+            return None;
+        }
         let mut hiss: Vec<Hiss> = Vec::new();
         for (mut h, size) in teller.hiss(&here, noise) {
             h.rms = size / slope.abs();

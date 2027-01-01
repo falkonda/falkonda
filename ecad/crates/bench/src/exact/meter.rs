@@ -2,7 +2,7 @@
 
 use super::converter::{Against, Converter};
 use super::mesh::{Item, Looks, Mesh, Rest};
-use super::path::{Path, Stands, Start, is_changing};
+use super::path::{BURNS, Path, Stands, Start, is_changing};
 use super::sensor::{Sensor, Unit};
 use crate::view::View;
 use crate::{Bench, State};
@@ -120,12 +120,41 @@ impl Meter {
             let Some(mut own) = Meter::from(view, &path, eye, start, sensor) else { continue };
             let Some(range) = own.find_range() else { continue };
             own.range = range;
+            if !own.is_through(start) {
+                continue;
+            }
+            own.turn(start);
             let size = own.sharpness();
             if size > 1e-12 && best.as_ref().is_none_or(|b| size > b.0 * 1.01) {
                 best = Some((size, own));
             }
         }
         best.map(|b| b.1).or_else(|| Meter::held(path, eye))
+    }
+
+    /// Whether the reading goes by what flows through a resistor, and not by the voltage behind it, as that of a divider
+    /// at a supply does.
+    fn is_through(&self, start: &Start) -> bool {
+        let (Start::Shunt(_, item), Some(here)) = (start, self.at(self.usual())) else { return !matches!(start, Start::Shunt(..)) };
+        let Item::Ohms { ends, ohms } = self.path.mesh.items[*item] else { return false };
+        if ends.contains(&0) {
+            return true;
+        }
+        let Some(reach) = here.mesh.reach(0.0, &here.rest, &self.eye.looks) else { return false };
+        let drop = reach.amps(ends).abs() / ohms;
+        let held = self.path.stands.iter().enumerate().filter(|(_, s)| matches!(s, Stands::Held(..)));
+        drop > 1.5 * held.map(|(i, _)| reach.of_volts(i).abs()).fold(0.0, f64::max)
+    }
+
+    /// Which way a current counts is free, so it is the one that is measured further.
+    fn turn(&mut self, start: &Start) {
+        if let (Start::Shunt(..), Drive::Amps(i), (low, high)) = (start, &self.drive, self.range)
+            && low.abs() > high.abs()
+            && let Item::Amps { ends, .. } = &mut self.path.mesh.items[*i]
+        {
+            ends.reverse();
+            self.range = (-high, -low);
+        }
     }
 
     /// How much of the whole range its own range makes use of.
@@ -146,6 +175,7 @@ impl Meter {
         });
         let (_, item) = found.max_by(|a, b| a.0.total_cmp(&b.0))?;
         let Stands::Held(..) = path.stands[item] else { return None };
+        let Item::Volts { volts, .. } = path.mesh.items[item] else { return None };
         let held = std::mem::replace(&mut path.stands[item], Stands::Outside);
         let mut own = Meter { path, eye, drive: Drive::Volts(item), sensor: Some(Sensor::Volts), unit: Unit::Volts, part: u32::MAX, pads: Vec::new(), span: Sensor::Volts.span(), range: (0.0, 0.0) };
         // The part that holds it is where it comes from.
@@ -153,7 +183,9 @@ impl Meter {
             own.path.measured = Some(net);
         }
         own.range = own.find_range()?;
-        Some(own)
+        // One that the converter is fed from as well tells nothing of itself.
+        let now = own.at(volts)?.read - own.at(0.9 * volts)?.read;
+        (now.abs() > 1e-3).then_some(own)
     }
 
     fn from(view: &View, path: &Path, eye: Eye, start: &Start, sensor: Option<Sensor>) -> Option<Meter> {
@@ -180,7 +212,9 @@ impl Meter {
                 };
                 let amps = path.add(Item::Amps { ends, amps: 0.0 }, Stands::Outside);
                 // Nothing else holds the far side then.
-                (Drive::Amps(amps), Some(Sensor::Amps), Unit::Amps, Sensor::Amps.span(), part, Vec::new())
+                // More than some watts would burn it.
+                let most = (BURNS / ohms_of(&path, item)).sqrt();
+                (Drive::Amps(amps), Some(Sensor::Amps), Unit::Amps, (-most, most), part, Vec::new())
             }
             Start::Pad(r) => return Meter::wires(view, path, eye, r, sensor),
         };

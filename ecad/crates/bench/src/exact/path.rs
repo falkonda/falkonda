@@ -24,6 +24,8 @@ const DRIVES: f64 = 30.0;
 const SPEED: f64 = 1e6;
 /// Resistors up to this many ohms in a path of current are there to measure it.
 const SHUNT: f64 = 1.0;
+/// So many watts are the most that one of them bears.
+pub(crate) const BURNS: f64 = 10.0;
 
 /// What stands for an item of the mesh on the board.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -127,7 +129,7 @@ impl View<'_> {
 }
 
 pub(crate) fn is_changing(view: &View, part: u32) -> Option<Changes> {
-    if view.part_kind(part) != Kind::Resistor {
+    if part as usize >= view.roles.parts.len() || view.part_kind(part) != Kind::Resistor {
         return None;
     }
     let about = view.about(part);
@@ -283,7 +285,7 @@ impl Finder<'_, '_> {
                 let item = self.path.add(Item::Ohms { ends, ohms: ohms.max(1e-6) }, Stands::Resistor(part));
                 if is_changing(&self.view, part).is_some() {
                     self.path.starts.push(Start::Changes(part, item));
-                } else if ohms <= SHUNT && ohms > 2e-5 && self.view.part_kind(part) == Kind::Resistor {
+                } else if ohms <= SHUNT && ohms > 2e-5 && (part as usize) < self.view.roles.parts.len() && self.view.part_kind(part) == Kind::Resistor {
                     self.path.starts.push(Start::Shunt(part, item));
                 }
             }
