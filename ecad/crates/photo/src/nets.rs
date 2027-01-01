@@ -23,6 +23,10 @@ pub struct Doubt {
     pub level: f64,
     /// Places of copper on both sides of it.
     pub between: [u32; 2],
+    /// A pad on each side.
+    pub pads: [u32; 2],
+    /// Hardly a connection, but the nearest to one that a lone pad has.
+    pub is_weak: bool,
 }
 
 pub struct Nets {
@@ -34,8 +38,12 @@ pub struct Nets {
 
 /// From here on two pieces count as connected.
 pub const LINE: f32 = 0.5;
-/// How far from it there is doubt.
+/// How far below it there is doubt.
 pub const UNSURE: f32 = 0.16;
+/// Below this is nothing.
+const WEAK: f32 = 0.12;
+/// From here on a connection is not asked about. Wrong ones came up to this on boards that are known.
+pub const SURE: f32 = 0.78;
 
 fn find(up: &mut [u32], mut i: u32) -> u32 {
     while up[i as usize] != i {
@@ -45,14 +53,15 @@ fn find(up: &mut [u32], mut i: u32) -> u32 {
     i
 }
 
-/// Joins all layers. The ends are places that matter, such as pads: layer, and where.
-pub fn join(layers: &[&Gray], joints: &[Joint], ends: &[(usize, f64, f64)]) -> Nets {
+/// Joins all layers. The ends are places that matter, such as pads: layer, and where. What is `apart` is known not to hang
+/// together.
+pub fn join(layers: &[&Gray], joints: &[Joint], ends: &[(usize, f64, f64)], apart: &[[u32; 2]]) -> Nets {
     let (w, h) = (layers[0].w, layers[0].h);
     let size = w * h;
     let lowest = LINE - UNSURE;
     const STEPS: usize = 200;
     let step = |v: f32| ((1.0 - v.clamp(0.0, 1.0)) * STEPS as f32) as usize;
-    let last = step(lowest);
+    let last = step(WEAK);
     // Sorted by counting.
     let order: Vec<Vec<u32>> = {
         let mut all: Vec<Vec<u32>> = vec![Vec::new(); last + 1];
@@ -68,10 +77,14 @@ pub fn join(layers: &[&Gray], joints: &[Joint], ends: &[(usize, f64, f64)]) -> N
     };
     let mut up: Vec<u32> = (0..(layers.len() * size) as u32).collect();
     let mut there = vec![false; layers.len() * size];
-    let mut has_end = vec![false; layers.len() * size];
+    let mut pads = vec![0u32; layers.len() * size];
+    // One of them for each piece.
+    let mut pad: std::collections::HashMap<u32, u32> = std::collections::HashMap::new();
     for (l, x, y) in ends {
         if *x >= 0.0 && *y >= 0.0 && (*x as usize) < w && (*y as usize) < h {
-            has_end[l * size + *y as usize * w + *x as usize] = true;
+            pads[l * size + *y as usize * w + *x as usize] = 1;
+            let i = (l * size + *y as usize * w + *x as usize) as u32;
+            pad.insert(i, i);
         }
     }
     let mut doubts = Vec::new();
@@ -88,20 +101,26 @@ pub fn join(layers: &[&Gray], joints: &[Joint], ends: &[(usize, f64, f64)]) -> N
         if s > line && at_line.is_none() {
             at_line = Some(up.clone());
         }
-        let is_doubt = (level - f64::from(LINE)).abs() < f64::from(UNSURE);
+        let is_doubt = level < f64::from(SURE);
+        let is_weak = level < f64::from(lowest);
         let mut meet = |up: &mut Vec<u32>, a: u32, b: u32, at: usize| {
             let (a, b) = (find(up, a), find(up, b));
             if a == b {
                 return;
             }
-            let (ea, eb) = (has_end[a as usize], has_end[b as usize]);
-            if ea && eb && is_doubt {
+            let (ea, eb) = (pads[a as usize], pads[b as usize]);
+            // What both hang together without it is rarely joined, a lone pad nearly always is to something.
+            let is_odd = if is_weak { ea.min(eb) == 1 } else { level < f64::from(LINE + UNSURE) || ea.min(eb) > 1 };
+            if ea > 0 && eb > 0 && is_doubt && is_odd {
                 let p = at % size;
-                doubts.push(Doubt { layer: at / size, x: (p % w) as f64 + 0.5, y: (p / w) as f64 + 0.5, level, between: [a, b] });
+                doubts.push(Doubt { layer: at / size, x: (p % w) as f64 + 0.5, y: (p / w) as f64 + 0.5, level, between: [a, b], pads: [pad.get(&a), pad.get(&b)].map(|p| p.copied().unwrap_or(a)), is_weak });
             }
             let (low, high) = (a.min(b), a.max(b));
             up[high as usize] = low;
-            has_end[low as usize] = ea || eb;
+            pads[low as usize] = ea + eb;
+            if ea + eb > 0 && let Some(p) = pad.get(&a).or_else(|| pad.get(&b)).copied() {
+                pad.insert(low, p);
+            }
         };
         for p in points {
             let p = *p as usize;
@@ -154,13 +173,13 @@ pub fn join(layers: &[&Gray], joints: &[Joint], ends: &[(usize, f64, f64)]) -> N
         let r = find(&mut root, i as u32);
         root[i] = r;
     });
-    lonely(&mut root, &doubts, layers, ends);
+    lonely(&mut root, &doubts, layers, ends, apart);
     doubts.sort_by(|a, b| (a.level - 0.5).abs().total_cmp(&(b.level - 0.5).abs()));
     Nets { w, h, root, doubts }
 }
 
 /// A pad with a track that leads nowhere goes on somewhere: it gets the likeliest of its questions.
-fn lonely(root: &mut [u32], doubts: &[Doubt], layers: &[&Gray], ends: &[(usize, f64, f64)]) {
+fn lonely(root: &mut [u32], doubts: &[Doubt], layers: &[&Gray], ends: &[(usize, f64, f64)], apart: &[[u32; 2]]) {
     let (w, h) = (layers[0].w, layers[0].h);
     let mut pads: std::collections::HashMap<u32, usize> = std::collections::HashMap::new();
     for (l, x, y) in ends.iter().filter(|(_, x, y)| *x >= 0.0 && *y >= 0.0 && (*x as usize) < w && (*y as usize) < h) {
@@ -174,12 +193,16 @@ fn lonely(root: &mut [u32], doubts: &[Doubt], layers: &[&Gray], ends: &[(usize, 
         }
         i
     }
-    let mut below: Vec<&Doubt> = doubts.iter().filter(|d| d.level <= f64::from(LINE)).collect();
+    let mut below: Vec<&Doubt> = doubts.iter().filter(|d| !d.is_weak && d.level <= f64::from(LINE)).collect();
     below.sort_by(|a, b| b.level.total_cmp(&a.level));
     for d in below {
         let [a, b] = d.between.map(|p| top(&up, root[p as usize]));
         let count = |n: u32| pads.get(&n).copied().unwrap_or(0);
-        if a != b && (count(a) == 1 || count(b) == 1) {
+        let is_known = apart.iter().any(|q| {
+            let q = q.map(|p| top(&up, root[p as usize]));
+            q == [a, b] || q == [b, a]
+        });
+        if a != b && !is_known && (count(a) == 1 || count(b) == 1) {
             let (from, to) = if count(a) < count(b) { (a, b) } else { (b, a) };
             up.insert(from, to);
             *pads.entry(to).or_default() += count(from);
@@ -213,6 +236,64 @@ impl Nets {
             }
         }
         best.map(|b| b.1)
+    }
+
+    /// Makes one net of those that these places are on.
+    pub fn tie(&mut self, pairs: &[[u32; 2]]) {
+        for pair in pairs {
+            let [a, b] = pair.map(|p| self.root[p as usize]);
+            if a != b {
+                self.root.par_iter_mut().filter(|r| **r == b).for_each(|r| *r = a);
+            }
+        }
+    }
+
+    /// The way from one place to another whose weakest spot is strongest: that spot, and how strong it is.
+    pub fn weakest(layers: &[&Gray], joints: &[Joint], a: u32, b: u32) -> Option<(u32, f32)> {
+        let (w, h) = (layers[0].w, layers[0].h);
+        let size = w * h;
+        let mut hop: std::collections::HashMap<u32, Vec<u32>> = std::collections::HashMap::new();
+        for j in joints {
+            let around: Vec<u32> = (0..layers.len()).flat_map(|l| (0..24).map(move |k| {
+                let (sin, cos) = (f64::from(k) * 0.2618).sin_cos();
+                (l, j.x + (j.r + 1.0) * cos, j.y + (j.r + 1.0) * sin)
+            })).filter(|(_, x, y)| *x >= 0.0 && *y >= 0.0 && (*x as usize) < w && (*y as usize) < h).map(|(l, x, y)| (l * size + y as usize * w + x as usize) as u32).collect();
+            around.iter().for_each(|i| hop.entry(*i).or_default().extend(&around));
+        }
+        let value = |i: u32| (layers[i as usize / size].v[i as usize % size] * 1000.0) as u32;
+        let mut from = vec![u32::MAX; size * layers.len()];
+        let mut best = vec![0u32; size * layers.len()];
+        let mut next = std::collections::BinaryHeap::from([(1000u32, std::cmp::Reverse(0u32), a)]);
+        (from[a as usize], best[a as usize]) = (a, 1000);
+        while let Some((least, std::cmp::Reverse(steps), i)) = next.pop() {
+            if i == b {
+                break;
+            }
+            if least < best[i as usize] {
+                continue;
+            }
+            let p = i as usize % size;
+            let near = [(p % w > 0).then(|| i - 1), (p % w + 1 < w).then(|| i + 1), (p >= w).then(|| i - w as u32), (p + w < size).then(|| i + w as u32)];
+            for n in near.into_iter().flatten().chain(hop.get(&i).into_iter().flatten().copied()) {
+                let l = least.min(value(n));
+                if l > best[n as usize] && l as f32 > LINE * 1000.0 {
+                    (from[n as usize], best[n as usize]) = (i, l);
+                    next.push((l, std::cmp::Reverse(steps + 1), n));
+                }
+            }
+        }
+        if from[b as usize] == u32::MAX {
+            return None;
+        }
+        let (mut i, mut least) = (b, (b, f32::MAX));
+        while i != a {
+            let v = layers[i as usize / size].v[i as usize % size];
+            if v < least.1 {
+                least = (i, v);
+            }
+            i = from[i as usize];
+        }
+        Some(least)
     }
 
     pub fn of(&self, place: u32) -> u32 {
@@ -253,7 +334,7 @@ mod tests {
         row(&mut g, 30, 32, 0.1);
         row(&mut g, 32, 40, 1.0);
         let ends = [3.5, 15.5, 25.5, 35.5].map(|x| (0, x, 2.5));
-        let n = join(&[&g], &[], &ends);
+        let n = join(&[&g], &[], &ends, &[]);
         let net = |x: f64| n.at(&[&g], 0, x, 2.5, 0.0).unwrap();
         assert_eq!(net(3.5), net(15.5));
         assert_ne!(net(15.5), net(25.5));

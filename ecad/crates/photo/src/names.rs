@@ -118,8 +118,8 @@ pub struct Label {
     pub text: String,
     /// Nothing speaks against it.
     pub is_sure: bool,
-    /// Which of the words that were read it is.
-    pub word: usize,
+    /// Which of the words that were read it is, if nobody said it.
+    pub word: Option<usize>,
 }
 
 /// Which name stands beside which part, by the index of the part.
@@ -168,7 +168,7 @@ pub fn labels(pieces: &Pieces, parts: &[Part], words: &[Word]) -> HashMap<usize,
         let (n, more) = (*n)?;
         let w = &words[n];
         let fits = Kind::of_reference(&w.text).is_none_or(|kind| Kind::of(&parts[k]).can_be(kind, parts[k].pads.len()));
-        Some((k, Label { text: w.text.clone(), is_sure: w.is_sure() && fits && more > 0.6 && count(&w.text) == 1, word: n }))
+        Some((k, Label { text: w.text.clone(), is_sure: w.is_sure() && fits && more > 0.6 && count(&w.text) == 1, word: Some(n) }))
     }).collect()
 }
 
@@ -240,8 +240,9 @@ fn fewest(cost: &[Vec<f64>], none: f64) -> Vec<Option<(usize, f64)>> {
     out
 }
 
-/// Names for all nets and parts. `read` has what the print beside a part says, by its index.
-pub fn give(pieces: &Pieces, parts: &[Part], read: &HashMap<usize, Label>) -> (Names, Vec<Kind>, Option<u32>) {
+/// Names for all nets and parts. `read` has what the print beside a part says, by its index, and `fixed` what somebody
+/// said it is.
+pub fn give(pieces: &Pieces, parts: &[Part], read: &HashMap<usize, Label>, fixed: &HashMap<usize, Kind>) -> (Names, Vec<Kind>, Option<u32>) {
     let mut out = Names::default();
     // Copper of a net, and how many pads it has.
     let mut of: BTreeMap<u32, (f64, usize)> = BTreeMap::new();
@@ -287,6 +288,7 @@ pub fn give(pieces: &Pieces, parts: &[Part], read: &HashMap<usize, Label>) -> (N
             }
         }
     }
+    fixed.iter().for_each(|(k, kind)| kinds[*k] = *kind);
     // The rest from the top left on, as people number parts.
     let mut order: Vec<usize> = (0..parts.len()).filter(|k| out.parts[*k].reference.is_empty()).collect();
     order.sort_by(|a, b| {

@@ -6,6 +6,7 @@ use ecad_board::Board;
 use ecad_geom::Rect;
 use ecad_photo::pic::Pic;
 use ecad_photo::plane::Plane;
+use ecad_photo::questions::Ask;
 use ecad_photo::studio::{Dye, Metal, Shot, photo, subject};
 use ecad_photo::whole::{Said, Whole, read};
 use std::collections::{BTreeMap, BTreeSet};
@@ -82,16 +83,21 @@ fn way(w: &Whole, t: &Truth, a: (f64, f64), b: (f64, f64), pa: &Pad, pb: &Pad) -
         around.iter().for_each(|i| hop.entry(*i).or_default().extend(&around));
     }
     let mut from = vec![u32::MAX; size * layers.len()];
-    let mut next = std::collections::VecDeque::from([start]);
-    from[start] = start as u32;
-    while let Some(i) = next.pop_front() {
+    // The way whose weakest place is strongest.
+    let value = |i: usize| (layers[i / size].v[i % size] * 1000.0) as u32;
+    let mut best = vec![0u32; size * layers.len()];
+    let mut next = std::collections::BinaryHeap::from([(1000u32, std::cmp::Reverse(0u32), start)]);
+    (from[start], best[start]) = (start as u32, 1000);
+    while let Some((least, std::cmp::Reverse(steps), i)) = next.pop() {
         if i == end { break; }
+        if least < best[i] { continue; }
         let p = i % size;
         let near = [(p % wide > 0).then(|| i - 1), (p % wide + 1 < wide).then(|| i + 1), (p >= wide).then(|| i - wide), (p + wide < size).then(|| i + wide)];
         for n in near.into_iter().flatten().chain(hop.get(&i).into_iter().flatten().copied()) {
-            if from[n] == u32::MAX && layers[n / size].v[n % size] > 0.5 {
-                from[n] = i as u32;
-                next.push_back(n);
+            let l = least.min(value(n));
+            if l > best[n] && layers[n / size].v[n % size] > 0.5 {
+                (from[n], best[n]) = (i as u32, l);
+                next.push((l, std::cmp::Reverse(steps + 1), n));
             }
         }
     }
@@ -109,7 +115,11 @@ fn way(w: &Whole, t: &Truth, a: (f64, f64), b: (f64, f64), pa: &Pad, pb: &Pad) -
             && (n, j / size) != (now, i / size)
         {
             if j / size == i / size {
-                told.push(format!("bridge {}", mm(*i)));
+                // The weakest place on the way is where a question would be.
+                let near = path.iter().filter(|q| (**q / size == i / size) && ((**q % size % wide) as f64 - (i % size % wide) as f64).hypot((**q % size / wide) as f64 - (i % size / wide) as f64) < w.per_mm * 0.5);
+                let weak = near.map(|q| layers[q / size].v[q % size]).fold(1.0, f32::min);
+                let hidden = w.sides[i / size].seen.print.v[i % size];
+                told.push(format!("bridge {} weakest {weak:.2}{}", mm(*i), if hidden { " under print" } else { "" }));
             } else if !t.holes.iter().any(|h| {
                 let p = ((f64::from(h.x - t.edge.min.x)) / sx, f64::from(h.y - t.edge.min.y) / sy);
                 (p.0 - (i % size % wide) as f64).hypot(p.1 - (i % size / wide) as f64) < w.per_mm * 0.8
@@ -174,7 +184,10 @@ fn gap(w: &Whole, t: &Truth, a: (f64, f64), b: (f64, f64), pa: &Pad, pb: &Pad) -
     let mut was = false;
     for p in path.windows(2) {
         let now = layers[p[0] / size].v[p[0] % size] <= 0.5;
-        if now && !was { told.push(mm(p[0])); }
+        if now && !was {
+            let s = &w.sides[p[0] / size].seen;
+            told.push(format!("{} value {:.2}{}", mm(p[0]), layers[p[0] / size].v[p[0] % size], if s.print.v[p[0] % size] { " under print" } else { "" }));
+        }
         was = now;
         if p[0] / size != p[1] / size && cost[p[0]] - cost[p[1]] > 9 { told.push(format!("no hole {}", mm(p[0]))); }
     }
@@ -249,7 +262,7 @@ fn score(w: &Whole, t: &Truth, pads: &[Pad], place: &dyn Fn((f64, f64)) -> (f64,
 fn made(path: &str, folder: &str, w: Whole, pads: &[Pad], scale: (f64, f64), true_board: &Board) {
     let name = Path::new(path).file_stem().unwrap_or_default().to_string_lossy().into_owned();
     let time = std::time::Instant::now();
-    let found = ecad_photo::design::made(&name, w);
+    let found = ecad_photo::design::made(&name, w, &[]);
     let written = found.import.write();
     let folder = Path::new(folder).join(&name);
     std::fs::create_dir_all(&folder).expect("a folder");
@@ -258,7 +271,7 @@ fn made(path: &str, folder: &str, w: Whole, pads: &[Pad], scale: (f64, f64), tru
     let (_, real) = truth(&board);
     // What is seen and not in the file is purple, what is only in the file is cyan.
     let size = (f64::from(real.edge.max.x - real.edge.min.x), f64::from(real.edge.max.y - real.edge.min.y));
-    for (side, s) in found.whole.sides.iter().enumerate() {
+    for (side, s) in found.whole.sides.iter().enumerate().filter(|_| std::env::var("PICS").is_ok()) {
         let (ww, hh) = (found.whole.w, found.whole.h);
         let px: Vec<[f32; 3]> = (0..ww * hh).map(|i| {
             let (x, y) = ((i % ww) as f64 + 0.5, (i / ww) as f64 + 0.5);
@@ -341,6 +354,31 @@ fn made(path: &str, folder: &str, w: Whole, pads: &[Pad], scale: (f64, f64), tru
     }
     println!("  parts: names {right} right ({sure} sure), {} wrong and sure, {} wrong and unsure, {none} none | {} | {}", bad.len(), asked.len(), bad.join(", "), asked.join(", "));
     println!("  in the board file: {} of {links} connections right ({:.1} %), {wrong} too many, {off} pads without copper ({:.1?})", links - missed, 100.0 * (links - missed) as f64 / links.max(1) as f64, time.elapsed());
+}
+
+/// What somebody with the board in hand says to a question about copper.
+fn truly(t: &Truth, w: &Whole, q: &ecad_photo::questions::Question) -> ecad_photo::questions::Answer {
+    let (sx, sy) = (f64::from(t.edge.max.x - t.edge.min.x) / w.w as f64 * w.per_mm, f64::from(t.edge.max.y - t.edge.min.y) / w.h as f64 * w.per_mm);
+    // Islands of both sides, as one where a hole joins them.
+    let first = t.layers[0].all.polygons.len();
+    let mut root: Vec<usize> = (0..first + t.layers[1].all.polygons.len()).collect();
+    fn top(root: &[usize], mut i: usize) -> usize {
+        while root[i] != i { i = root[i]; }
+        i
+    }
+    for (at, size) in t.holes.iter().zip(&t.sizes) {
+        if let (Some(a), Some(b)) = (t.layers[0].around(*at, *size), t.layers[1].around(*at, *size)) {
+            let (a, b) = (top(&root, a), top(&root, b + first));
+            root[a] = b;
+        }
+    }
+    let net = |(back, at): (bool, (f64, f64))| [0.0, 0.1, 0.3, 0.5, 0.8].iter().find_map(|r| (0..8).find_map(|k| {
+        let (sin, cos) = (f64::from(k) * 0.7854).sin_cos();
+        let p = ecad_geom::pt(t.edge.min.x + ((at.0 + r * cos) * sx) as i32, t.edge.min.y + ((at.1 + r * sin) * sy) as i32);
+        t.layers[usize::from(back)].at(p).map(|n| top(&root, n + usize::from(back) * first))
+    }));
+    let Ask::Joined { pads, .. } = &q.ask else { unreachable!() };
+    q.say(net(pads[0]).is_some() && net(pads[0]) == net(pads[1])).expect("yes or no")
 }
 
 /// How many of the printed names of parts are read right.
@@ -496,7 +534,7 @@ fn main() {
                 Pic::read(&std::fs::read(&file).expect("a file")).expect("a picture")
             });
             let time = std::time::Instant::now();
-            let w = match read(&pics[0], Some(&pics[1]), &Said { width: (!has("nosize")).then_some(wide), ..Said::default() }) {
+            let mut w = match read(&pics[0], Some(&pics[1]), &Said { width: (!has("nosize")).then_some(wide), ..Said::default() }) {
                 Ok(w) => w,
                 Err(e) => {
                     println!("{path}: {e}");
@@ -522,6 +560,23 @@ fn main() {
             }
             let s = score(&w, &real, &pads, &|p| (p.0 * sx, p.1 * sy), tell);
             println!("  {wide:.1} x {high:.1} mm, {} ({:.1} s)", line(&s), time.elapsed().as_secs_f64());
+            if has("answer") {
+                // Somebody who looks at the board answers all questions about copper.
+                let mut answers = Vec::new();
+                let mut found = ecad_photo::design::made("board", w, &[]);
+                for round in 1..=2 {
+                    let new: Vec<_> = ecad_photo::questions::open(&found, &answers).iter().filter(|q| matches!(q.ask, Ask::Joined { .. })).map(|q| truly(&real, &found.whole, q)).collect();
+                    if new.is_empty() { break; }
+                    if has("tellanswers") { print!("{}", ecad_photo::questions::written(&new)) }
+                    let n = new.len();
+                    new.into_iter().for_each(|a| ecad_photo::questions::add(&mut answers, a));
+                    found = found.again(&answers);
+                    let s = score(&found.whole, &real, &pads, &|p| (p.0 * sx, p.1 * sy), false);
+                    println!("  after {n} answers in round {round}: {}", line(&s));
+                }
+                w = found.whole;
+                if tell { println!("  ---- after all"); score(&w, &real, &pads, &|p| (p.0 * sx, p.1 * sy), true); }
+            }
             if let Some(folder) = value("made=") {
                 made(path, &folder, w, &pads, (sx / per_mm, sy / per_mm), &board);
             }

@@ -6,7 +6,9 @@ use crate::flat;
 use crate::holes::{self, Dot};
 use crate::nets::{self, Joint, Nets};
 use crate::pic::{Gray, Mask, Pic};
+use crate::questions::{self, Answer, What};
 use crate::plane::{Plane, Spot, aspect};
+use rayon::prelude::*;
 use crate::see::{self, Seen};
 
 /// What people can say about the photos.
@@ -60,6 +62,41 @@ fn box_of(w: usize, h: usize) -> [Spot; 4] {
 }
 
 impl Whole {
+    /// Takes what people say about the copper, and looks again what hangs together.
+    pub fn answer(&mut self, answers: &[Answer]) {
+        let place = |(back, at): (bool, (f64, f64))| {
+            let (x, y) = ((at.0 * self.per_mm).clamp(0.0, self.w as f64 - 1.0), (at.1 * self.per_mm).clamp(0.0, self.h as f64 - 1.0));
+            let layer = usize::from(back).min(self.sides.len() - 1);
+            (layer * self.w * self.h + y as usize * self.w + x as usize) as u32
+        };
+        let facts: Vec<([u32; 2], bool)> = answers.iter().filter_map(|a| match a.what {
+            What::Joined { to, is } => Some(([place((a.back, a.at)), place(to)], is)),
+            _ => None,
+        }).collect();
+        if facts.is_empty() {
+            return;
+        }
+        let pairs = |want: bool| facts.iter().filter(|f| f.1 == want).map(|f| f.0).collect::<Vec<_>>();
+        let (ties, apart) = (pairs(true), pairs(false));
+        // What is apart has to be cut where it is joined most weakly, until no way is left.
+        for _ in 0..8 {
+            self.nets = join(&self.sides, &self.joints, &apart);
+            let cuts: Vec<(u32, f32)> = {
+                let layers = self.copper();
+                apart.par_iter().filter(|p| self.nets.of(p[0]) == self.nets.of(p[1])).filter_map(|p| Nets::weakest(&layers, &self.joints, p[0], p[1])).filter(|c| c.1 < 0.97).collect()
+            };
+            if cuts.is_empty() {
+                break;
+            }
+            let size = self.w * self.h;
+            for (i, level) in cuts {
+                let (layer, i) = (i as usize / size, i as usize % size);
+                questions::cut(&mut self.sides[layer].seen.copper, ((i % self.w) as f64 + 0.5, (i / self.w) as f64 + 0.5), level, self.per_mm);
+            }
+        }
+        self.nets.tie(&ties);
+    }
+
     pub fn copper(&self) -> Vec<&Gray> {
         self.sides.iter().map(|s| &s.seen.copper).collect()
     }
@@ -132,13 +169,17 @@ pub fn read(front: &Pic, back: Option<&Pic>, said: &Said) -> Result<Whole, Strin
 
     let joints = joints(&sides, per_mm);
     sides.iter_mut().for_each(|s| joints.iter().for_each(|j| plug(s, j)));
+    let nets = join(&sides, &joints, &[]);
+    Ok(Whole { w, h, per_mm, size_from, sides, laid, joints, nets, corners: all })
+}
+
+fn join(sides: &[Side], joints: &[Joint], apart: &[[u32; 2]]) -> Nets {
     let layers: Vec<&Gray> = sides.iter().map(|s| &s.seen.copper).collect();
     let mut ends: Vec<(usize, f64, f64)> = Vec::new();
     for (l, s) in sides.iter().enumerate() {
         ends.extend(s.seen.metal.spots(true).all.iter().map(|p| (l, p.middle.0, p.middle.1)));
     }
-    let nets = nets::join(&layers, &joints, &ends);
-    Ok(Whole { w, h, per_mm, size_from, sides, laid, joints, nets, corners: all })
+    nets::join(&layers, joints, &ends, apart)
 }
 
 /// Holes, by what both sides say.

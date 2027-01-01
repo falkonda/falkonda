@@ -6,6 +6,7 @@ use crate::names::{self, Kind, Label};
 use crate::parts::{self, Part, Shape};
 use crate::pic::Pic;
 use crate::pieces::{self, Pieces};
+use crate::questions::{self, Answer, What};
 use crate::whole::{Said, Whole, read};
 use crate::sheet;
 use ecad_import::{Import, Level, Report, Severity, join};
@@ -35,20 +36,40 @@ pub fn library() -> &'static [Shape] {
 const NOTE: &str = "Read from pictures of the board. Look at everything with a question mark, and compare it with the board before you rely on it.";
 
 /// Reads the pictures and makes a board of them.
-pub fn design(name: &str, front: &Pic, back: Option<&Pic>, said: &Said) -> Result<Found, String> {
-    let whole = read(front, back, said)?;
-    Ok(made(name, whole))
+pub fn design(name: &str, front: &Pic, back: Option<&Pic>, said: &Said, answers: &[Answer]) -> Result<Found, String> {
+    Ok(made(name, read(front, back, said)?, answers))
 }
 
-pub fn made(name: &str, whole: Whole) -> Found {
+impl Found {
+    /// The same with more answers, without looking at the pictures again.
+    pub fn again(self, answers: &[Answer]) -> Found {
+        let name = self.import.name;
+        made(&name, self.whole, answers)
+    }
+}
+
+pub fn made(name: &str, mut whole: Whole, answers: &[Answer]) -> Found {
+    whole.answer(answers);
     let pieces = pieces::find(&whole);
-    let parts = parts::find(&pieces, library());
+    let mut parts = parts::find(&pieces, library());
+    let said: Vec<Vec<What>> = parts.iter().map(|p| questions::about(answers, &pieces, p).cloned().collect()).collect();
+    for (p, _) in parts.iter_mut().zip(&said).filter(|(_, s)| s.contains(&What::Turn(true))) {
+        p.turn(&pieces);
+    }
     let words: Vec<Word> = whole.sides.iter().enumerate().flat_map(|(n, s)| {
         let ink = letters::sharp(&s.pic, &s.seen.print, &s.seen.lacquer, whole.per_mm);
         letters::read(&ink, &s.seen.metal, n == 1, whole.per_mm)
     }).collect();
-    let labels = names::labels(&pieces, &parts, &words);
-    let (names, kinds, ground) = names::give(&pieces, &parts, &labels);
+    let mut labels = names::labels(&pieces, &parts, &words);
+    for (k, s) in said.iter().enumerate() {
+        if let Some(text) = s.iter().find_map(|w| if let What::Name(n) = w { Some(n) } else { None }) {
+            // Who had it by mistake loses it.
+            labels.retain(|_, l| l.text != *text);
+            labels.insert(k, Label { text: text.clone(), is_sure: true, word: None });
+        }
+    }
+    let fixed: HashMap<usize, Kind> = said.iter().enumerate().filter_map(|(k, s)| Some((k, s.iter().find_map(|w| if let What::Kind(n) = w { Some(*n) } else { None })?))).collect();
+    let (names, kinds, ground) = names::give(&pieces, &parts, &labels, &fixed);
     let mut board = board::make(&whole, &pieces, &parts, &names);
     let mut report = Report::default();
     let known = parts.iter().filter(|p| !p.id.is_empty() && !p.loose).count();
