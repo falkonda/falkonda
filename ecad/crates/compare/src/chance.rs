@@ -205,9 +205,6 @@ fn write(own: &Path, seed: u64) -> Result<chance::Told, String> {
         let text = ids.again(&page.doc.write(Default::default()).to_string());
         fs::write(path, text).map_err(|e| format!("{}: {e}", path.display()))?;
     }
-    Ok(told)|(i, _)| design.is_used(*i)) {
-        fs::write(path, page.doc.write(Default::default())).map_err(|e| format!("{}: {e}", path.display()))?;
-    }
     Ok(told)
 }
 
