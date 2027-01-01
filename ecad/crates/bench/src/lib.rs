@@ -64,8 +64,6 @@ mod told;
 mod trial;
 mod triangle;
 mod view;
-
-pub use view::is_called;
 mod warm;
 
 pub use ages::{Age, Ages, Fate, Habits, Known, Load as Switches, Often, Store, Until, Wears, count, often, rate};
@@ -98,6 +96,7 @@ pub use spread::{Spread, Spreads};
 pub use strain::{Choice, Strain, What};
 pub use trial::{Ask, Found, GoesOn, How, Level, Row, Tell, Tested, Trial, Trials};
 pub use time::{Course, Plugged, Story};
+pub use view::is_called;
 
 pub use ecad_copper::memory::Memory;
 
