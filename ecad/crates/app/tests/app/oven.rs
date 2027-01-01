@@ -61,7 +61,7 @@ fn a_part_that_would_stand_up_is_repaired_with_one_click() {
     p.presses(Key::F(7));
     let at = p.finds_it().expect("it is in the list");
     let f = &p.app.checks.found().unwrap()[at];
-    assert_eq!((f.kind.title(), f.items[0].name.as_str()), ("Part may stand up in the oven", "C1"));
+    assert_eq!((f.kind.title().english(), f.items[0].name.as_str()), ("Part may stand up in the oven", "C1"));
     p.app.show_finding(at);
     assert!(!p.doc().selection.is_empty());
     p.waits_until("a repair is shown", |p| p.app.repaired().is_some());

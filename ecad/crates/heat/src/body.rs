@@ -232,6 +232,17 @@ impl<'a> Body<'a> {
         out
     }
 
+    /// How well the whole board passes warmth along itself, in watts for each metre and degree: a plate of one material
+    /// that does the same.
+    pub fn passes_along(&self) -> f64 {
+        let floors = self.floors.len() as u32;
+        // Cells are square, so what goes between two of them is what a square of any size lets through.
+        let level = self.links.iter().filter(|l| l.0 / floors != l.1 / floors);
+        let (sum, count) = level.fold((0.0, 0usize), |s, l| (s.0 + l.2, s.1 + 1));
+        let height: f64 = self.floors.iter().map(|f| f.height).sum();
+        1e3 * sum * f64::from(floors) / count.max(1) as f64 / height.max(0.1)
+    }
+
     /// The box around the board.
     pub fn bounds(&self) -> Rect {
         self.area.bounds()

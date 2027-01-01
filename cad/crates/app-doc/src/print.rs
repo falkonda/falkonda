@@ -23,9 +23,11 @@ record! {
 }
 impl Print {
     /// The way of turning it that was chosen, if it can be one.
-    pub fn laid(&self) -> Option<[f64; 9]> {
-        let m: [f64; 9] = self.lay.clone().try_into().ok()?;
-        let dot = |a: usize, b: usize| (0..3).map(|k| m[a * 3 + k] * m[b * 3 + k]).sum::<f64>();
-        (0..3).all(|a| (0..3).all(|b| (dot(a, b) - f64::from(u8::from(a == b))).abs() < 1e-4)).then_some(m)
-    }
+    pub fn laid(&self) -> Option<[f64; 9]> { turn(&self.lay) }
+}
+/// Nine numbers as a turn, if they are one.
+pub(crate) fn turn(l: &[f64]) -> Option<[f64; 9]> {
+    let m: [f64; 9] = l.try_into().ok()?;
+    let dot = |a: usize, b: usize| (0..3).map(|k| m[a * 3 + k] * m[b * 3 + k]).sum::<f64>();
+    (0..3).all(|a| (0..3).all(|b| (dot(a, b) - f64::from(u8::from(a == b))).abs() < 1e-4)).then_some(m)
 }

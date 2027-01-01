@@ -19,11 +19,12 @@ pub struct Block<'a> { from: usize, to: usize, name: &'a [u8], packed: &'a [u8],
 impl Block<'_> {
     pub fn name(&self) -> String { String::from_utf8_lossy(&self.name.iter().map(|b| b.rotate_left(4)).collect::<Vec<_>>()).into_owned() }
     /// `None` if it is not packed the way it says.
-    pub fn open(&self) -> Option<Vec<u8>> {
-        let mut raw = vec![];
-        DeflateDecoder::new(self.packed).take(self.size as u64 + 1).read_to_end(&mut raw).ok()?;
-        (raw.len() == self.size).then_some(raw)
-    }
+    pub fn open(&self) -> Option<Vec<u8>> { unpacked(self.packed, self.size) }
+}
+pub fn unpacked(packed: &[u8], size: usize) -> Option<Vec<u8>> {
+    let mut raw = vec![];
+    DeflateDecoder::new(packed).take(size as u64 + 1).read_to_end(&mut raw).ok()?;
+    (raw.len() == size).then_some(raw)
 }
 /// All blocks of a file, one after the other.
 pub fn blocks(bytes: &[u8]) -> impl Iterator<Item = Block<'_>> {

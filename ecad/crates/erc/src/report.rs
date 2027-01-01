@@ -4,6 +4,9 @@ use ecad_geom::Pt;
 use ecad_schematic::Design;
 use std::collections::HashMap;
 
+/// So many findings one check may have.
+const MOST: usize = 50_000;
+
 /// Collects what a check finds.
 pub struct Report<'f, 'a> {
     pub facts: &'f Facts<'a>,
@@ -18,6 +21,11 @@ impl<'f, 'a> Report<'f, 'a> {
 
     pub fn design(&self) -> &'a Design {
         self.facts.design
+    }
+
+    /// Whether there is more already than anybody reads. A damaged file can have a thousand things in one place.
+    pub fn is_full(&self) -> bool {
+        self.found.len() >= MOST
     }
 
     pub fn wants(&self, kind: Kind) -> bool {
@@ -50,7 +58,7 @@ impl<'f, 'a> Report<'f, 'a> {
         at: Pt,
         items: Vec<Involved>,
     ) {
-        if severity == Severity::Ignore {
+        if severity == Severity::Ignore || self.is_full() {
             return;
         }
         let mut finding = Finding::new(kind, severity, message, at);

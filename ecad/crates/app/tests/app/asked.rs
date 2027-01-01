@@ -1,5 +1,6 @@
 //! What is said about the thing under the pointer.
 
+use ecad_say::Said;
 use crate::person::Person;
 use ecad_app::document::{Document, Target};
 use ecad_app::facts::Unit;
@@ -75,7 +76,7 @@ fn board() -> Document {
 
 fn said(doc: &Document, target: Target) -> String {
     let e = doc.explain(target, Unit::Millimetre).unwrap();
-    format!("{} | {} | {}", e.title, e.says.join(" "), e.lesson.unwrap_or("-"))
+    format!("{} | {} | {}", e.title.english(), Said::join(e.says, " ").english(), e.lesson.unwrap_or("-"))
 }
 
 #[test]
@@ -105,7 +106,7 @@ fn asking_twice_opens_the_lesson() {
     // Between the pads of R1.
     p.points(36.0, 10.0);
     p.presses(Key::Letter('?'));
-    assert_eq!(title(&p).as_deref(), Some("Pin 2 of R1"));
+    assert_eq!(title(&p).as_ref().map(Said::english), Some("Pin 2 of R1"));
     p.presses(Key::Escape);
     assert_eq!(title(&p), None);
     p.points(35.0, 20.0);

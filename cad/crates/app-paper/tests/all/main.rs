@@ -4,12 +4,16 @@ mod common;
 
 mod files;
 mod fits;
+mod flats;
 mod hand;
 mod hard;
+mod inches;
 mod proposals;
 mod rays;
 mod sections;
 mod sheet;
 mod sizes;
 mod solids;
+mod tables;
+mod templates;
 mod views;

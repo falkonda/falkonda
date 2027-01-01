@@ -122,7 +122,7 @@ fn node(number: &str) -> String {
 }
 
 /// Makes a name of letters and digits. Different texts have different ones.
-fn encode(text: &str) -> String {
+pub(crate) fn encode(text: &str) -> String {
     let mut out = String::new();
     for b in text.bytes() {
         match b.is_ascii_alphanumeric() {
@@ -136,7 +136,7 @@ fn encode(text: &str) -> String {
 }
 
 /// FNV-1a. It has to be the same on every computer.
-fn hash(text: &str) -> u64 {
+pub(crate) fn hash(text: &str) -> u64 {
     let start = 14_695_981_039_346_656_037;
     text.bytes().fold(start, |hash, b| (hash ^ u64::from(b)).wrapping_mul(1_099_511_628_211))
 }

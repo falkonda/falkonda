@@ -88,7 +88,14 @@ impl Board {
         let parts: Vec<NodeId> = out.args(copy).skip(1).collect();
         let is_place = |n: &NodeId| matches!(out.head(*n), Some("at" | "transform"));
         let parts: Vec<NodeId> = parts.into_iter().filter(|n| !is_place(n)).collect();
-        parts.into_iter().for_each(|n| out.append(root, n));
+        let mut last = out.children(root).last();
+        for n in parts {
+            match last {
+                Some(l) => out.insert_after(l, n),
+                None => out.append(root, n),
+            }
+            last = Some(n);
+        }
         Ok(out)
     }
 

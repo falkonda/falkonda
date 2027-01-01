@@ -27,7 +27,9 @@ const NEAR: f64 = 1e-6;
 /// How many of a hundred answers rounding may decide, and how many of ten thousand may lie beside all that it gives here. In a
 /// drag that is 5 of a hundred for the first version itself, when its own answer is held against those from moved points.
 const LOOSE: [usize; 2] = [1, 10];
-const LOOSE_DRAG: [usize; 2] = [15, 300];
+/// More lie beside than when a drag ended early (3 of a hundred then), by a few hundredths of a millimetre at most in nearly all: both
+/// go on until rounding stops them, and that is at another place in each.
+const LOOSE_DRAG: [usize; 2] = [15, 400];
 
 macro_rules! sketches { ($($name:ident $seed:literal)*) => { $(#[test] fn $name() { compare($seed, 125); })* } }
 sketches! {
@@ -197,13 +199,15 @@ fn does(s: &Sketch, q: &str) -> Vec<Came> {
     };
     vec![match r { Ok(moved) => Came::fine("ok".into(), Some(moved), &t), Err(e) => { assert_eq!(&t, s, "a refusal changed something"); Came::no(&e) } }]
 }
+/// The first version calls a fillet a round.
+fn renamed(l: &str) -> String { l.replace("no room for a round here", "no room for a fillet here").replace("no room for this round", "no room for this fillet").replace(" rounds can change size", " fillets can change size") }
 /// The answer of the first version in the same form.
 fn said(q: &str, a: &[&str]) -> Vec<Came> {
     let mut out: Vec<Came> = vec![];
     for l in a {
         if let (Some(l), Some(c)) = (l.strip_prefix("at"), out.last_mut()) { c.num.extend(nums(l)); continue; }
         let (words, v) = match l.split_once(' ') {
-            _ if l.starts_with("no") => (l.replacen("no:", "no :", 1), None),
+            _ if l.starts_with("no") => (renamed(&l.replacen("no:", "no :", 1)), None),
             Some(("follows", l)) => { let (v, by) = l.split_once(' ').unwrap_or((l, "")); (format!("follows {by}").trim_end().into(), Some(num(v))) }
             Some(("ok", v)) => ("ok".into(), Some(num(v))),
             _ => ("off".into(), None),
@@ -355,7 +359,7 @@ impl Beside {
             "ways" => {
                 let ways = t.ways();
                 let text = |w: &Way| format!("{}. {}", w.say, w.also).trim_end().to_string();
-                same("ways", ways.iter().map(text).collect::<Vec<_>>(), a.iter().map(|l| l.split_once(" : ").unwrap().1.trim_end().to_string()).collect())?;
+                same("ways", ways.iter().map(text).collect::<Vec<_>>(), a.iter().map(|l| renamed(l.split_once(" : ").unwrap().1.trim_end())).collect())?;
                 for (g, l) in ways.iter().zip(a) {
                     let w: Vec<&str> = l.split(' ').collect();
                     same("kind", match g.kind { Motion::Slide { .. } => "slide", Motion::Turn { .. } => "turn", Motion::Grow { .. } => "grow", Motion::Size => "size", Motion::Other => "other" }, w[0])?;

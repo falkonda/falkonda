@@ -24,31 +24,27 @@ pub fn unescape(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     let mut before = '\0';
     let mut rest = s;
+    // No sign has a longer name. More is not looked at, as there may be a brace in a brace, a thousand times.
+    const LONGEST: usize = 16;
     while let Some(c) = rest.chars().next() {
         rest = &rest[c.len_utf8()..];
-        if c != '{' {
-            out.push(c);
-            before = c;
-            continue;
-        }
-        let Some(end) = closing_brace(rest) else {
-            out.push('{');
-            out.push_str(&unescape(rest));
-            return out;
-        };
-        let token = &rest[..end];
-        rest = &rest[end + 1..];
-        // `~{RESET}` and `${VAR}` are markup, not an escaped character.
-        let known = (!matches!(before, '$' | '~' | '^' | '_')).then(|| character(token)).flatten();
-        match known {
-            Some(known) => out.push_str(known),
-            None => {
-                out.push('{');
-                out.push_str(&unescape(token));
-                out.push('}');
+        out.push(c);
+        if c == '{' {
+            // `~{RESET}` and `${VAR}` are markup, not an escaped character.
+            let is_markup = matches!(before, '$' | '~' | '^' | '_');
+            let end = rest.bytes().take(LONGEST).position(|b| b == b'}').filter(|_| !is_markup);
+            if let Some((end, known)) = end.and_then(|end| Some((end, character(&rest[..end])?))) {
+                out.pop();
+                out.push_str(known);
+                rest = &rest[end + 1..];
+                before = '}';
+            } else {
+                // What is in it stands for itself.
+                before = '\0';
             }
+        } else {
+            before = c;
         }
-        before = '}';
     }
     out
 }
@@ -57,7 +53,12 @@ pub fn unescape(s: &str) -> String {
 /// is `D+`. Letters below a word stay apart from it, so `AVCC_{L}` is `AVCC_L`. The line above a name, as
 /// in `~{CS}`, says something and stays.
 pub fn level(s: &str) -> Cow<'_, str> {
-    if !s.contains("_{") && !s.contains("^{") {
+    level_inside(s, 0)
+}
+
+fn level_inside(s: &str, depth: u32) -> Cow<'_, str> {
+    // Nobody lowers a letter ten times.
+    if depth > 10 || !s.contains("_{") && !s.contains("^{") {
         return Cow::Borrowed(s);
     }
     let mut out = String::with_capacity(s.len());
@@ -72,7 +73,7 @@ pub fn level(s: &str) -> Cow<'_, str> {
         if is_word && inner.starts_with(|c: char| c.is_alphabetic()) {
             out.push('_');
         }
-        out.push_str(&level(&inner[..end]));
+        out.push_str(&level_inside(&inner[..end], depth + 1));
         rest = &inner[end + 1..];
     }
     out.push_str(rest);

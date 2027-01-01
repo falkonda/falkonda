@@ -1,7 +1,8 @@
 //! From numbers to voltages: MCP4822 and MCP4922, DAC8551 and DAC7311 on SPI, MCP4728, AD5667 and
 //! DAC121C081 on I²C.
 //!
-//! No data sheet of these was read for this file, so times and errors are the usual ones.
+//! No data sheet of these was read for this file, so times and errors are the usual ones. Commands were
+//! compared with the drivers of Linux 7.4, but not those of the DAC8551.
 
 use crate::slave::{Slave, on};
 use crate::{Act, Change, Drive, Model, PLAIN, Talks};

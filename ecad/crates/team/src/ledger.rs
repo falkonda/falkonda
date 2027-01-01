@@ -472,16 +472,7 @@ pub(crate) fn write(path: &Path, bytes: &[u8]) -> io::Result<()> {
     if let Some(folder) = path.parent() {
         std::fs::create_dir_all(folder)?;
     }
-    let mut new = path.as_os_str().to_owned();
-    // Two programs, or two threads of one, must not share it.
-    static COUNT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-    let n = COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    new.push(format!(".{}-{:x}-{n}.new", std::process::id(), now()));
-    let done = std::fs::write(&new, bytes).and_then(|()| std::fs::rename(&new, path));
-    if done.is_err() {
-        let _ = std::fs::remove_file(&new);
-    }
-    done
+    ecad_save::write(path, bytes)
 }
 
 #[cfg(test)]

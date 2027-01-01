@@ -1,6 +1,7 @@
 //! Holes drilled back: which plated holes go on beyond the last layer of a fast signal, which of them are worth a
 //! second drill from outside, and how fast the signals are.
 
+use ecad_say::{Said, say};
 use crate::app::App;
 use crate::document::layer_title;
 use crate::input::Key;
@@ -58,29 +59,29 @@ pub struct Backdrill {
     /// The numbers are shown.
     exact: bool,
     /// What was done, or what went wrong with it.
-    said: Option<(String, bool)>,
+    said: Option<(Said, bool)>,
 }
 
 /// A distance that a person can change, and how it is called.
-type Exact = (&'static str, fn(&mut Wish) -> &mut Nm);
+type Exact = (Said, fn(&mut Wish) -> &mut Nm);
 
 const EXACT: [Exact; 3] = [
-    ("Wider than the hole by", |w| &mut w.wider),
-    ("From this drill to other copper", |w| &mut w.apart),
-    ("Left before the layer that stays", |w| &mut w.spare),
+    (say!("Wider than the hole by"), |w| &mut w.wider),
+    (say!("From this drill to other copper"), |w| &mut w.apart),
+    (say!("Left before the layer that stays"), |w| &mut w.spare),
 ];
 
 impl App {
     pub(crate) fn open_backdrill(&mut self) {
         let Some(doc) = self.halves().find(|d| !d.is_schematic()) else {
-            return self.tell("This needs a board".to_owned(), false);
+            return self.tell(say!("This needs a board"), false);
         };
         if doc.board.tracks.is_empty() {
-            let words = "Finish the tracks first. Which part of a hole is needed depends on them";
+            let words = say!("Finish the tracks first. Which part of a hole is needed depends on them");
             return self.tell(words.to_owned(), false);
         }
         if doc.board.layers.iter().filter(|l| l.layer.is_copper()).count() < 3 {
-            let words = "This board has two layers, so its signals use the whole length of each hole";
+            let words = say!("This board has two layers, so its signals use the whole length of each hole");
             return self.tell(words.to_owned(), false);
         }
         let nets = doc.selection.iter().map(|t| doc.net_of(*t)).filter(|n| *n != NetId::NONE);
@@ -131,7 +132,7 @@ impl App {
         match page.looking.as_ref().map(Receiver::try_recv) {
             Some(Ok(found)) => (page.found, page.looking) = (Some(found), None),
             Some(Err(TryRecvError::Disconnected)) => {
-                return self.tell("The holes could not be looked at".to_owned(), true);
+                return self.tell(say!("The holes could not be looked at"), true);
             }
             _ => {}
         }
@@ -155,8 +156,8 @@ impl App {
         let head = text(theme::TITLE, theme::TEXT).semibold();
         let quiet = text(theme::BODY, theme::QUIET);
         self.ui.text(rest.cut_top(22.0), Side::Left, crate::app::Command::Backdrill.name(), head);
-        let words = "A signal that leaves a hole halfway runs on to its end and comes back as an echo. A wider drill \
-                     from outside takes that end away";
+        let words = say!("A signal that leaves a hole halfway runs on to its end and comes back as an echo. A wider drill \
+                     from outside takes that end away");
         self.ui.text(rest.cut_top(22.0), Side::Left, words, quiet);
         rest.cut_top(12.0);
         let mut foot = rest.cut_bottom(34.0);
@@ -172,7 +173,7 @@ impl App {
                 picture(&mut self.ui, rest.inset(12.0, 12.0), found);
                 list(&mut self.ui, side, &mut page, found);
             }
-            None => _ = self.ui.text(rest, Side::Center, "Working out what the ends of the holes do…", quiet),
+            None => _ = self.ui.text(rest, Side::Center, say!("Working out what the ends of the holes do…"), quiet),
         }
         let again = old != page.wish;
         if again {
@@ -189,27 +190,27 @@ impl App {
             let mut done = false;
             if is_open {
                 let label = match count {
-                    1 => "Drill 1 hole back".to_owned(),
-                    _ => format!("Drill {count} holes back"),
+                    1 => say!("Drill 1 hole back"),
+                    _ => say!("Drill {count} holes back"),
                 };
                 if self.ui.main_button(&label, foot.cut_right(170.0)) || go {
                     done = true;
-                    let words = "Done. The files for the board house have a drill file for each depth. Undo takes it back";
+                    let words = say!("Done. The files for the board house have a drill file for each depth. Undo takes it back");
                     page.said = Some(match self.change_ends(|e| put(e, plan)) {
-                        Ok(()) => (words.to_owned(), false),
-                        Err(e) => (e, true),
+                        Ok(()) => (words, false),
+                        Err(e) => (e.into(), true),
                     });
                     page.done = Some(page.wish.clone());
                 }
             } else {
-                close |= self.ui.main_button("Done", foot.cut_right(90.0)) || go;
+                close |= self.ui.main_button(say!("Done"), foot.cut_right(90.0)) || go;
             }
             foot.cut_right(8.0);
             if has_some && !done {
-                if self.ui.side_button("no drilling", foot.cut_right(170.0), "Leave all holes whole") {
+                if self.ui.side_button("no drilling", foot.cut_right(170.0), say!("Leave all holes whole")) {
                     page.said = Some(match self.change_ends(|e| clear(e).map(|_| ())) {
-                        Ok(()) => ("No hole is drilled back any more. Undo brings it back".to_owned(), false),
-                        Err(e) => (e, true),
+                        Ok(()) => (say!("No hole is drilled back any more. Undo brings it back"), false),
+                        Err(e) => (e.into(), true),
                     });
                     page.done = None;
                 }
@@ -217,17 +218,17 @@ impl App {
             }
         }
         if is_open || !is_ready || plan.is_none() {
-            close |= self.ui.side_button("Cancel", foot.cut_right(90.0), "Close");
+            close |= self.ui.side_button("Cancel", foot.cut_right(90.0), say!("Close"));
         }
         let small = text(theme::SMALL, theme::QUIET);
         match &page.said {
-            _ if !is_ready && found.is_some() => _ = self.ui.text(foot, Side::Left, "Looking again…", small),
+            _ if !is_ready && found.is_some() => _ = self.ui.text(foot, Side::Left, say!("Looking again…"), small),
             Some((words, is_bad)) => {
                 let color = if *is_bad { theme::ERROR } else { theme::TEXT };
                 self.ui.text(foot, Side::Left, words, text(theme::SMALL, color));
             }
             None if is_open && plan.is_some_and(|p| p.raises) => {
-                let words = "The file becomes one of KiCad 10. Older ones don't know such holes";
+                let words = say!("The file becomes one of KiCad 10. Older ones don't know such holes");
                 self.ui.text(foot, Side::Left, words, small);
             }
             None => {}
@@ -242,9 +243,9 @@ impl App {
     fn change_ends(&mut self, change: impl FnOnce(&mut Edit) -> Result<(), EditError>) -> Result<(), String> {
         let shown = self.doc.as_ref().is_some_and(|d| !d.is_schematic());
         let doc = if shown { self.doc.as_mut() } else { self.other.as_mut().map(|o| &mut o.doc) };
-        let doc = doc.ok_or("The board was closed meanwhile")?;
+        let doc = doc.ok_or(say!("The board was closed meanwhile"))?;
         let done = doc.change(LABEL, |e| change(e).map(|_| None));
-        done.map_err(|e| format!("The holes could not be changed: {e}"))?;
+        done.map_err(|e| say!("The holes could not be changed: {e}"))?;
         self.after_change();
         // Poured areas keep away from the wider drill.
         self.copper_is_due();
@@ -257,10 +258,10 @@ fn picture(ui: &mut Ui, mut area: Area, found: &Found) {
     let small = text(theme::SMALL, theme::QUIET);
     let mut key = area.cut_bottom(20.0);
     area.cut_bottom(6.0);
-    for (is_drilled, words) in [(true, "drilled back"), (false, "too long, but it has to stay")] {
+    for (is_drilled, words) in [(true, say!("drilled back")), (false, say!("too long, but it has to stay"))] {
         let at = key.cut_left(14.0);
         sign(ui, [at.x + 6.0, at.y + at.h / 2.0], 4.5, is_drilled);
-        let wide = ui.width(words, small);
+        let wide = ui.width(&words, small);
         ui.text(key.cut_left(wide + 18.0), Side::Left, words, small);
     }
     over(ui, area, found.seen, found.mini.as_ref(), |ui, at, k| {
@@ -294,30 +295,30 @@ fn sign(ui: &mut Ui, [x, y]: [f32; 2], r: f32, is_drilled: bool) {
     }
 }
 
-fn mm(l: Nm) -> String {
-    format!("{:.2} mm", f64::from(l) / 1e6)
+fn mm(l: Nm) -> Said {
+    say!("{:.2} mm", f64::from(l) / 1e6)
 }
 
 /// What it comes to in one line, and one below.
-fn says(plan: &Plan) -> (String, String) {
+fn says(plan: &Plan) -> (Said, Said) {
     let count = plan.drilled().count();
     let nets: usize = plan.kinds.iter().map(|k| k.nets).sum();
     let long = plan.stubs.iter().filter(|s| s.verdict != Verdict::Short).count();
     let head = match count {
-        0 if long > 0 => "No hole can be made better by drilling".to_owned(),
-        0 => "No hole needs it".to_owned(),
-        1 => "1 hole is worth drilling back".to_owned(),
-        n => format!("{n} holes are worth drilling back"),
+        0 if long > 0 => say!("No hole can be made better by drilling"),
+        0 => say!("No hole needs it"),
+        1 => say!("1 hole is worth drilling back"),
+        n => say!("{n} holes are worth drilling back"),
     };
     let below = match (nets, long) {
-        (0, 0) => "There is no fast signal on this board".to_owned(),
-        (_, 0) => format!("The {nets} fast nets don't mind the ends of their holes at these speeds"),
+        (0, 0) => say!("There is no fast signal on this board"),
+        (_, 0) => say!("The {nets} fast nets don't mind the ends of their holes at these speeds"),
         _ => {
             let longest = plan.drilled().map(|s| s.long).max();
             let rest = plan.drilled().map(|s| s.rest).max();
             match (longest, rest) {
-                (Some(a), Some(b)) => format!("Ends of up to {} become {} at most", mm(a), mm(b)),
-                _ => "Below is why they stay as they are".to_owned(),
+                (Some(a), Some(b)) => say!("Ends of up to {} become {} at most", mm(a), mm(b)),
+                _ => say!("Below is why they stay as they are"),
             }
         }
     };
@@ -325,18 +326,18 @@ fn says(plan: &Plan) -> (String, String) {
 }
 
 /// Those that are too long and stay, by the reason, with their nets.
-fn left(found: &Found) -> Vec<(String, String)> {
-    let mut all: BTreeMap<&str, (usize, BTreeSet<String>)> = BTreeMap::new();
+fn left(found: &Found) -> Vec<(Said, Said)> {
+    let mut all: BTreeMap<Said, (usize, BTreeSet<Said>)> = BTreeMap::new();
     for s in &found.plan.stubs {
         let (why, what) = match &s.verdict {
             Verdict::Drill | Verdict::Short => continue,
             Verdict::NoRoom(l, what) => {
-                let words = format!("{}: {what} on {}", found.net(s.net), found.layer(*l));
-                ("no room, as other copper is too close to the drill", words)
+                let words = say!("{}: {what} on {}", found.net(s.net), found.layer(*l));
+                (say!("no room, as other copper is too close to the drill"), words)
             }
-            Verdict::Pair(_) => ("the other line of the pair has no room, and both have to be alike", found.net(s.net)),
-            Verdict::NoGain(..) => ("calculated, and the signal gets no better by it", found.net(s.net)),
-            Verdict::NoDepth => ("the next layer is too close for a drill to stop in between", found.net(s.net)),
+            Verdict::Pair(_) => (say!("the other line of the pair has no room, and both have to be alike"), Said::name(found.net(s.net))),
+            Verdict::NoGain(..) => (say!("calculated, and the signal gets no better by it"), Said::name(found.net(s.net))),
+            Verdict::NoDepth => (say!("the next layer is too close for a drill to stop in between"), Said::name(found.net(s.net))),
         };
         let own = all.entry(why).or_default();
         own.0 += 1;
@@ -344,8 +345,8 @@ fn left(found: &Found) -> Vec<(String, String)> {
     }
     let mut all: Vec<_> = all.into_iter().collect();
     all.sort_by_key(|a| std::cmp::Reverse(a.1.0));
-    let words = |(why, (count, nets)): (&str, (usize, BTreeSet<String>))| {
-        (format!("{count} stay: {why}"), nets.into_iter().collect::<Vec<_>>().join(", "))
+    let words = |(why, (count, nets)): (Said, (usize, BTreeSet<Said>))| {
+        (say!("{count} stay: {why}"), Said::join(nets, ", "))
     };
     all.into_iter().map(words).collect()
 }
@@ -363,15 +364,15 @@ fn list(ui: &mut Ui, area: Area, page: &mut Backdrill, found: &Found) {
             ui.text(inside.cut_top(18.0), Side::Left, &line, body);
         }
         for (from, to, size, count) in plan.runs() {
-            let holes = if count == 1 { "1 hole".to_owned() } else { format!("{count} holes") };
-            let words = format!("{holes} from {} to {}, {} mm wide", found.layer(from), found.layer(to), format_mm(size));
+            let holes = if count == 1 { say!("1 hole") } else { say!("{count} holes") };
+            let words = say!("{holes} from {} to {}, {} mm wide", found.layer(from), found.layer(to), format_mm(size));
             ui.text(inside.cut_top(18.0), Side::Left, &words, small);
         }
         inside.cut_top(12.0);
         let fast: Vec<&Kind> = plan.kinds.iter().filter(|k| k.speed >= FAST).collect();
         if !fast.is_empty() {
             ui.text(inside.cut_top(20.0), Side::Left, "HOW FAST THE SIGNALS ARE", small.semibold());
-            let words = "A board does not say it. Set the speed that yours have";
+            let words = say!("A board does not say it. Set the speed that yours have");
             ui.text(inside.cut_top(22.0), Side::Left, words, small);
             for kind in fast {
                 speed(ui, &mut inside, page, kind);
@@ -389,23 +390,23 @@ fn list(ui: &mut Ui, area: Area, page: &mut Backdrill, found: &Found) {
         }
         if !page.selected.is_empty() {
             let on = page.wish.nets.is_some();
-            if ui.check("selected", inside.cut_top(24.0), "Only the selected nets, however fast they are", on) {
+            if ui.check("selected", inside.cut_top(24.0), say!("Only the selected nets, however fast they are"), on) {
                 page.wish.nets = (!on).then(|| page.selected.clone());
             }
         }
         if page.wish.nets.is_none() {
             let on = !page.wish.only_gains;
-            if ui.check("all", inside.cut_top(24.0), "Also where the signal gets no better by it", on) {
+            if ui.check("all", inside.cut_top(24.0), say!("Also where the signal gets no better by it"), on) {
                 page.wish.only_gains = on;
             }
         }
-        if ui.check("numbers", inside.cut_top(24.0), "Numbers as my board house wants them", page.exact) {
+        if ui.check("numbers", inside.cut_top(24.0), say!("Numbers as my board house wants them"), page.exact) {
             page.exact = !page.exact;
         }
         if page.exact {
             for (words, of) in EXACT {
                 let value = of(&mut page.wish);
-                let by = row(ui, inside.cut_top(26.0), words, words, &format!("{} mm", format_mm(*value)));
+                let by = row(ui, inside.cut_top(26.0), words.english(), &words, &say!("{} mm", format_mm(*value)));
                 *value = (*value + 25_000 * by).clamp(50_000, 1_000_000);
             }
         }
@@ -416,13 +417,13 @@ fn list(ui: &mut Ui, area: Area, page: &mut Backdrill, found: &Found) {
 /// One kind of signal, how fast it is and how long an end it stands.
 fn speed(ui: &mut Ui, inside: &mut Area, page: &mut Backdrill, kind: &Kind) {
     let small = text(theme::SMALL, theme::QUIET);
-    let nets = if kind.nets == 1 { "1 net".to_owned() } else { format!("{} nets", kind.nets) };
+    let nets = if kind.nets == 1 { say!("1 net") } else { say!("{} nets", kind.nets) };
     // The next look may not be there yet.
     let now = page.wish.speeds.iter().find(|s| s.0 == kind.name).map_or(kind.speed, |s| s.1);
-    let value = format!("{} Gbit/s", (now / 1e8).round() / 10.0);
+    let value = say!("{} Gbit/s", (now / 1e8).round() / 10.0);
     let title = kind.name[..1].to_uppercase() + &kind.name[1..];
     let by = row(ui, inside.cut_top(24.0), kind.name, &title, &value);
-    let words = format!("{nets}. Ends of holes up to {} do no harm", mm(stands(now)));
+    let words = say!("{nets}. Ends of holes up to {} do no harm", mm(stands(now)));
     ui.text(inside.cut_top(18.0), Side::Left, &words, small);
     let next = match by {
         1 => SPEEDS.iter().find(|s| **s > now * 1.01),
@@ -436,7 +437,7 @@ fn speed(ui: &mut Ui, inside: &mut Area, page: &mut Backdrill, kind: &Kind) {
 }
 
 /// A number with a button at each side. Says how it should change.
-fn row(ui: &mut Ui, mut row: Area, name: &str, words: &str, value: &str) -> i32 {
+fn row(ui: &mut Ui, mut row: Area, name: &str, words: impl ecad_say::Say, value: impl ecad_say::Say) -> i32 {
     let more = ui.side_button(&format!("more {name}"), row.cut_right(26.0).inset(0.0, 1.0), "+");
     ui.text(row.cut_right(84.0), Side::Center, value, text(theme::BODY, theme::TEXT));
     let less = ui.side_button(&format!("less {name}"), row.cut_right(26.0).inset(0.0, 1.0), "–");

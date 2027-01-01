@@ -2,6 +2,7 @@
 //! at once. Above the cut through the board stands why, and what another number would cost; a
 //! click takes it, whatever we think of it.
 
+use ecad_say::Said;
 use crate::app::{App, Command};
 use crate::document::{Document, Target};
 use crate::lay::Origin;
@@ -613,7 +614,7 @@ impl App {
 }
 
 /// As many whole sentences as there is room for.
-fn lines(ui: &mut Ui, w: f32, words: &[String]) -> Vec<String> {
+fn lines(ui: &mut Ui, w: f32, words: &[String]) -> Vec<Said> {
     let mut lines = Vec::new();
     for n in 1..=words.len() {
         let longer = ui.wrapped(&words[..n].join(" "), w, LINES + 1, SMALL);
