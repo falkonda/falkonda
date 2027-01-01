@@ -84,6 +84,15 @@ fn around(board: &Board, circuits: &Circuits, edge: &PolySet) -> Vec<Area> {
         }
         room.simplify();
         room.intersect(edge);
+        if !circuits.is_mains(one) {
+            // Areas with a name are there for one supply or coil, which need them right there. They stay: on the other side of the board it is far enough
+            // away, and on the same one the rules keep the gap.
+            for z in board.zones.iter().filter(|z| z.keepout.is_none() && !z.name.is_empty() && z.net != NetId::NONE) {
+                if let Some(edge) = z.outline.first() {
+                    room.subtract(&PolySet::from(edge.points().to_vec()));
+                }
+            }
+        }
         let name = if circuits.is_mains(one) { format!("{OWN}around the mains") } else { format!("{OWN}around {}", board.nets[one.0 as usize]) };
         out.push(Area { name, has_tracks: true, room });
     }
