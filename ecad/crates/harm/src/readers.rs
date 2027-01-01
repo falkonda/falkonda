@@ -57,6 +57,8 @@ pub const ALL: &[Reader] = &[
     Reader { name: "orcad", endings: &["dsn", "olb"], is_one: is_compound, read: design_or_parts, largest: 1024 * KB },
     Reader { name: "pads-text", endings: &["asc", "txt", "p", "d", "c", "l"], is_one: |d| d.starts_with(b"!PADS") || d.starts_with(b"*PADS"), read: design_or_parts, largest: 300 * KB },
     Reader { name: "pads-binary", endings: &["pcb", "sch", "pt9", "pd9", "ld9", "ln9"], is_one: |d| d.starts_with(&[0, 0xfe]) || d.starts_with(&[0, 0xff]) || d.first() == Some(&0), read: design_or_parts, largest: 1024 * KB },
+    Reader { name: "pcad", endings: &["pcb", "sch", "lia"], is_one: ecad_pcad::is_one, read: design_or_parts, largest: 1024 * KB },
+    Reader { name: "gerber", endings: &["gbr", "gtl", "gbl", "gko", "art", "drl", "xln", "txt", "gbrjob", "ipc", "zip", "tgz"], is_one: |d| !ecad_formats::is_archive(d), read: design, largest: 512 * KB },
     Reader { name: "diptrace", endings: &["dip", "dch", "eli", "lib"], is_one: |d| d.get(1..3) == Some(b"DT"), read: design_or_parts, largest: 1024 * KB },
     Reader { name: "spice", endings: &["cir", "lib", "sub", "ckt", "mod", "spice", "net"], is_one: |d| d.get(1..3) != Some(b"DT") && !d.starts_with(b"EESchema") && !d.starts_with(b"PCBNEW") && !d.starts_with(b"("), read: spice, largest: 200 * KB },
     Reader { name: "step", endings: &["step", "stp", "stpz"], is_one: any, read: solid, largest: 400 * KB },
@@ -65,6 +67,7 @@ pub const ALL: &[Reader] = &[
     Reader { name: "data-sheet", endings: &["pdf"], is_one: any, read: sheet, largest: 300 * KB },
     Reader { name: "firmware", endings: &["elf", "hex", "bin", "uf2"], is_one: any, read: firmware, largest: 200 * KB },
     Reader { name: "shop-lists", endings: &["csv", "xlsx", "xls", "ods", "tsv"], is_one: any, read: shop, largest: 200 * KB },
+    Reader { name: "ibis", endings: &["ibs"], is_one: any, read: ibis, largest: 200 * KB },
     Reader { name: "networks", endings: &["s1p", "s2p", "s3p", "s4p", "ts"], is_one: any, read: network, largest: 200 * KB },
     Reader { name: "pictures", endings: &["png", "jpg", "jpeg", "bmp", "gif"], is_one: any, read: picture, largest: 100 * KB },
     Reader { name: "own-files", endings: &["remarks", "product", "case", "drawings"], is_one: any, read: own, largest: 100 * KB },
@@ -232,6 +235,25 @@ fn network(path: &Path, data: &[u8]) {
     let _ = ecad_wave::Touchstone::read(&text(data), None);
     let ports = path.extension().and_then(|e| e.to_str()?.strip_prefix('s')?.strip_suffix('p')?.parse().ok());
     let _ = ecad_wave::Touchstone::read(&text(data), ports);
+}
+
+fn ibis(path: &Path, _: &[u8]) {
+    use ecad_ibis::{Buffer, Corner, Side};
+    let Ok(opened) = ecad_ibis::open(path) else { return };
+    for f in &opened.files {
+        for c in &f.components {
+            c.pins.iter().for_each(|p| _ = f.choices(p));
+        }
+        for m in &f.models {
+            for corner in [Corner::Typical, Corner::Slow, Corner::Fast] {
+                for side in [Side::Sends, Side::Hears] {
+                    let Ok(b) = Buffer::new(f, m, corner, side) else { continue };
+                    let _ = (b.ohms(true), b.ohms(false), b.range(), b.lasts());
+                    let _ = b.alone(50.0, 0.0, 2e-12, false, &[(1e-9, true), (6e-9, false)], 20e-12, 500);
+                }
+            }
+        }
+    }
 }
 
 fn picture(_: &Path, data: &[u8]) {
