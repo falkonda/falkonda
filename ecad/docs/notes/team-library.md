@@ -49,3 +49,5 @@ State: 31 December 2026. `crates/team` (`ecad-team`), `ecad parts team`, window 
 - If KiCad had a part open before a sync wrote a newer one, what it saves counts as made from the newer one.
 - Going back with plain git in the repository is undone by the next sync; "Take this again" is the way.
 - Shared drives of cloud services were not tried, only folders and git.
+- On Windows, 0.8.0 could not open any shared library: a file that is only open for writing at its end can not be locked there. Pull requests
+  run no tests on Windows, so look at the job on main after a merge.
