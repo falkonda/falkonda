@@ -44,6 +44,11 @@ const PROGRAMS: &[Program] = &[
         begins_well: ecad_pcad::is_one,
         endings: [&["sch"], &["pcb"]],
     },
+    Program {
+        names: ecad_geda::names,
+        begins_well: ecad_geda::is_one,
+        endings: [&["sch"], &["pcb"]],
+    },
 ];
 
 fn has_ending(path: &Path, endings: &[&str]) -> bool {

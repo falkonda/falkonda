@@ -66,6 +66,7 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `probes` | Where needles touch a finished board to test it, how many nets they reach, and new spots for the rest |
 | `balance` | How evenly the copper lies on each layer, and dots of copper where it is missing |
 | `backdrill` | Which plated holes have ends that harm fast signals, and drilling those away from outside |
+| `thrift` | What makes a board and its assembly dearer than they need to be, and changes that are proven to do no harm |
 | `product` | Several boards as one product: plugs, cables, and what is wrong between the boards |
 | `mate` | A new board from the plugs of another one: the plugs that fit, with the same nets, where they meet |
 | `together` | Boards of one product in space: where each stands, what is in the way, and the cables |
@@ -119,6 +120,8 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `cadstar` | Reads boards, schematics and libraries of CADSTAR |
 | `pcad` | Reads boards, schematics and libraries of P-CAD, as text |
 | `ltspice` | Reads schematics and symbols of LTspice, with all that its simulation needs |
+| `sprint` | Reads boards and library parts of Sprint-Layout 6, with its planes as they are |
+| `geda` | Reads boards, schematics, symbols and footprints of gEDA and Lepton EDA |
 | `formats` | Knows the files of other programs and turns them into projects |
 | `migrate` | Brings over whole folders of other programs: every design becomes a project, every library one of the user's own |
 | `link` | Lets an AI program on this computer work on the design that is open in a window: the protocol (MCP), the bridge that `ecad serve` is, and the door that a person opens. Knows nothing about boards |

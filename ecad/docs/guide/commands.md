@@ -247,6 +247,7 @@ Words in capitals are yours to fill in. What says *After 0.8.0* comes with the v
 | Command | What it does |
 | --- | --- |
 | `ecad factory BOARD` | who can make the board, where it is too fine, and what makes it dearer |
+| `ecad cost BOARD` | what makes the board and its assembly dear; `--change all` changes what does no harm, proven by all checks and the simulation. *After 0.8.0* |
 | `ecad fab BOARD FOLDER` | Gerbers, drill files, positions of the parts and the list to order by |
 | `ecad build BOARD` | a page for the browser for soldering by hand: where each part goes, and what is done. *After 0.8.0* |
 | `ecad panel BOARD FOLDER` | several boards on one sheet, with all files for the factory |

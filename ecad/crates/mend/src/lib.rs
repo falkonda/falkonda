@@ -163,6 +163,22 @@ impl Mender {
         Mender { board, settled, decisions, findings, tally, is_begun }
     }
 
+    /// The board after a change of one's own, as one step to undo. Copper areas flow around it, and all checks run again.
+    pub fn after_change(&self, label: &str, change: impl FnOnce(&mut Edit) -> Result<(), EditError>) -> Result<Mender, EditError> {
+        let mut board = self.board.clone();
+        board.edit(label, change)?;
+        if !board.zones.is_empty() {
+            let poured = ecad_fill::refill(board.clone());
+            board.edit_along(label, |e| poured.store(e))?;
+        }
+        Ok(Mender::with(board, self.decisions.clone(), true))
+    }
+
+    /// What is wrong now and was not on the board before.
+    pub fn new_since<'a>(&'a self, before: &Mender) -> Vec<&'a Finding<Kind>> {
+        self.findings().filter(|f| self.tally.count(&key(f)) > before.tally.count(&key(f))).collect()
+    }
+
     pub fn board(&self) -> &Board {
         &self.board
     }

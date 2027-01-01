@@ -86,6 +86,7 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::Probes => (3.6, "Needles touch every net of the finished board at once.", probes),
         Command::Balance => (3.2, "Dots fill what is bare, so that the copper lies evenly.", balance),
         Command::Backdrill => (3.6, "A wider drill takes away the end that the signal doesn't use.", backdrill),
+        Command::Cost => (4.0, "Small holes become usual ones where there is room, and the price goes down.", cost),
         Command::Many => (4.0, "The factory makes them together, and you break them apart.", make),
         Command::Drawings => (4.2, "They are there by themselves. Add what is missing.", drawings),
         Command::Names => (3.8, "Where parts crowd, only the names one looks for are left.", printed),
@@ -1888,4 +1889,19 @@ fn product(s: &mut Stage) {
     let near = s.since(3.0, 0.3);
     tick(s, [73.0, 24.0], near);
     s.hand(&[(0.1, [30.0, 86.0]), (0.8, from), (1.2, from), (1.8, to)], &[0.9, 1.9]);
+}
+
+fn cost(s: &mut Stage) {
+    let more = s.since(0.8, 1.0);
+    s.field([10.0, 16.0], [84.0, 78.0], 3.0, laminate());
+    s.field([18.0, 45.0], [76.0, 49.0], 2.0, front());
+    for (x, y) in [(26.0, 30.0), (47.0, 47.0), (68.0, 64.0), (26.0, 64.0), (68.0, 30.0)] {
+        let (pad, hole) = (6.5 + 1.5 * more, 1.6 + 2.4 * more);
+        s.field([x - pad, y - pad], [x + pad, y + pad], pad, front());
+        s.field([x - hole, y - hole], [x + hole, y + hole], hole, theme::GROUND);
+    }
+    // What it costs.
+    let less = s.since(1.8, 0.7);
+    let high = 58.0 - 34.0 * less;
+    s.field([100.0, 78.0 - high], [122.0, 78.0], 2.0, theme::QUIET);
 }

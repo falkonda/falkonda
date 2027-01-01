@@ -2,7 +2,7 @@
 
 use crate::library::PIECES;
 use crate::partner::{copies, partner};
-use crate::{find, is_library, is_piece, orcad, read_library, twin};
+use crate::{find, is_library, is_piece, orcad, read_library, title, twin};
 use std::fs::{self, File};
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
@@ -39,7 +39,7 @@ pub struct Files {
 
 /// The endings of parts libraries.
 const LIBRARIES: &[&str] =
-    &["schlib", "pcblib", "intlib", "lbr", "olb", "elibz", "elibz2", "esym", "efoo", "dra", "eli", "lia", "asy"];
+    &["schlib", "pcblib", "intlib", "lbr", "olb", "elibz", "elibz2", "esym", "efoo", "dra", "eli", "lia", "asy", "lmk"];
 
 /// Endings that only one program has, or that say something else in the files we know.
 const OTHERS: &[(&str, &str)] = &[
@@ -50,11 +50,13 @@ const OTHERS: &[(&str, &str)] = &[
     ("t3001", "TARGET 3001!"),
     ("lay", "Sprint-Layout"),
     ("lay6", "Sprint-Layout"),
+    ("lmk", "Sprint-Layout"),
     ("fzz", "Fritzing"),
     ("pdsprj", "Proteus"),
     ("pdsbak", "Proteus"),
     ("ewprj", "Ultiboard"),
     ("ms14", "Multisim"),
+    ("lht", "pcb-rnd"),
 ];
 
 /// What is known by how a file begins, for endings that many programs use.
@@ -62,8 +64,6 @@ const STARTS: &[(&[u8], &str)] = &[
     (b"!PADS-", "PADS"),
     (b"*PADS", "PADS"),
     (b"\0\xfe", "PADS"),
-
-
     (b"v 19", "gEDA"),
     (b"v 20", "gEDA"),
     (b"PCB FILE", "Protel Autotrax"),
@@ -79,6 +79,23 @@ pub fn kind(path: &Path) -> io::Result<Option<Kind>> {
         return Ok(by_program);
     }
     Ok(ecad_gerber::open::kind(path)?.map(Kind::Factory))
+}
+
+/// A board or a schematic of gEDA, with its other half and the pages that belong to it.
+fn geda(path: &Path, order: u8) -> io::Result<Kind> {
+    let data = fs::read(path)?;
+    let mut with = Vec::new();
+    if !ecad_geda::pcb::is_board(&data) {
+        with = ecad_geda::sch::others(&title(path), &data, path);
+    }
+    if let Some((other, data)) = partner(path, &data) {
+        // A board brings the pages of its schematic along.
+        if with.is_empty() && !ecad_geda::pcb::is_board(&data) {
+            with = ecad_geda::sch::others(&title(&other), &data, &other);
+        }
+        with.push(other);
+    }
+    Ok(Kind::Design(Files { with, order }))
 }
 
 fn of_a_program(path: &Path) -> io::Result<Option<Kind>> {
@@ -112,6 +129,8 @@ fn of_a_program(path: &Path) -> io::Result<Option<Kind>> {
                 let twin = twin.file_name().filter(|_| is_board).unwrap_or_default();
                 let with = find(folder, &twin.to_string_lossy()).into_iter().collect();
                 Kind::Design(Files { with, order: if is_board { 1 } else { 2 } })
+            } else if ecad_geda::is_one(&head) {
+                geda(path, 2)?
             } else if head.starts_with(b"EESchema") || head.starts_with(b"PCBNEW") {
                 Kind::Own
             } else {
@@ -147,6 +166,10 @@ fn of_a_program(path: &Path) -> io::Result<Option<Kind>> {
             let with = with.iter().filter_map(|f| find(folder, f)).collect();
             Kind::Design(Files { with, order: 2 })
         }
+        "pcb" if ecad_geda::is_one(&head()?) => geda(path, 1)?,
+        "fp" | "sym" if ecad_geda::is_part(&head()?) => Kind::Library,
+        "lay6" | "lay" if ecad_sprint::is_one(&head()?) => Kind::Design(Files::default()),
+        "lmk" if ecad_sprint::is_one(&head()?) => Kind::Library,
         "epro" | "epro2" | "epcb" | "esch" => Kind::Design(Files::default()),
         "json" => {
             // Many programs write such files, and some are large.

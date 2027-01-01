@@ -3,10 +3,12 @@
 //! And behind a chip with a field of pins, parts belong behind those that need no via of their own.
 //! Beside that, the room that weak signals need around the coils of converters.
 
+use crate::Place;
 use crate::distance::{Distance, WEAK, gap as between};
 use crate::problem::{Part, PinShape, Problem, Pull, shifted};
+use crate::spans::{Span, out_of_line};
 use ecad_congest::Layout;
-use ecad_geom::{Nm, Pt, Rect};
+use ecad_geom::{MM, Nm, Pt, Rect};
 use ecad_roles::{BondKind, Kind};
 
 /// What it costs, in millimetres of track, if two pads of a net cover each other.
@@ -17,6 +19,16 @@ const IN_THE_WAY: f64 = 5.0;
 const MANY: usize = 12;
 /// Chips with fewer pins have them at their sides, where tracks get out without a via.
 const FIELD: usize = 40;
+
+/// What a pad costs right beside a chip with so many signals for each millimetre of its sides, or more. They all have
+/// to get out there, on every layer, and each pad beside it stands in the way with its via. It falls to nothing over
+/// so many millimetres for each signal per millimetre, up to the last number. On a board of professionals with a chip of
+/// 784 pins, 46 pads were on 6 mm around it, and 110 to 170 on ours, which could not be connected. With 15 instead of 40 one start
+/// in four still left 134 there, and after 12 rounds of the router 383 wires were in conflict instead of 133.
+const BESIDE: f64 = 40.0;
+const CROWD: f64 = 2.0;
+const WIDE: f64 = 1.7;
+const WIDEST: f64 = 6.0;
 
 /// What it costs if a part with a weak signal touches the coil of a converter that is not its own. It falls to
 /// nothing over so many millimetres, on both sides of the board, as the field goes through it.
@@ -36,10 +48,16 @@ pub enum Way {
     Pair([u32; 2]),
     /// Pins of the first part that carry signals. The second one is a small part.
     Field(Vec<u32>),
+    /// The signals of the first part need this much room around it, in nanometres, to get out.
+    Around(f64),
     /// The first part carries a weak signal, and the second one is a coil that is switched.
     Quiet,
     /// They have to stand apart for another reason, as a place in [`Problem::distances`].
     Far(u32),
+    /// Rules say how much track there may be between them.
+    Spans(Vec<Span>),
+    /// The rules want a line from the first part over the second one to this third one: a pin of each.
+    Line(u32, Vec<[u32; 3]>),
 }
 
 /// Distances that the search keeps to by themselves. The weak signals have their own costs already.
@@ -92,6 +110,13 @@ pub(crate) fn throughs(parts: &[Part], layout: &Layout, pins_of: &[Vec<u32>], ow
         if !is_dense(&parts[chip]) {
             continue;
         }
+        let (w, h) = parts[chip].shapes[0].copper.size();
+        let crowd = pins.len() as f64 / (2.0 * (w + h) as f64 / f64::from(MM));
+        if crowd >= CROWD {
+            let wide = (WIDE * crowd).min(WIDEST) * f64::from(MM);
+            let others = (0..parts.len()).filter(|&i| i != chip && !(parts[i].is_fixed && parts[chip].is_fixed));
+            out.extend(others.map(|i| Through { parts: [chip as u32, i as u32], kind: Way::Around(wide) }));
+        }
         // The two rows at each side get out between the others on their own side of the board.
         let r = parts[chip].shapes[0].copper;
         let pitch = (r.size().0 as f64 * r.size().1 as f64 / parts[chip].pads.len() as f64).sqrt();
@@ -133,11 +158,35 @@ fn gap(a: &PinShape, b: &PinShape, by: Pt) -> Option<f64> {
 }
 
 impl Through {
-    /// What it costs with the two parts at these places.
-    pub(crate) fn cost(&self, problem: &Problem, at: [crate::Place; 2]) -> f64 {
+    pub(crate) fn all_parts(&self) -> impl Iterator<Item = u32> {
+        let third = if let Way::Line(c, _) = self.kind { Some(c) } else { None };
+        self.parts.into_iter().chain(third)
+    }
+
+    /// What it costs with the parts at these places.
+    pub(crate) fn cost(&self, problem: &Problem, place: impl Fn(u32) -> Place) -> f64 {
+        let at = self.parts.map(&place);
         let [a, b] = [0, 1].map(|k| problem.shape(self.parts[k] as usize, at[k]));
         let (by, via) = (at[0].at - at[1].at, f64::from(problem.via_size));
         match &self.kind {
+            Way::Spans(all) => {
+                let ends = |s: &Span| [a.pins[s.pins[0] as usize].at + at[0].at, b.pins[s.pins[1] as usize].at + at[1].at];
+                all.iter().map(|s| (s, ends(s))).map(|(s, [p, q])| s.cost(p, q, all.len())).sum()
+            }
+            Way::Line(third, pins) => {
+                let last = place(*third);
+                let c = problem.shape(*third as usize, last);
+                let ends = |p: &[u32; 3]| [a.pins[p[0] as usize].at + at[0].at, b.pins[p[1] as usize].at + at[1].at, c.pins[p[2] as usize].at + last.at];
+                pins.iter().map(|p| out_of_line(ends(p))).sum()
+            }
+            Way::Around(wide) => {
+                let of = |q: &PinShape| {
+                    let at = q.at + at[1].at - at[0].at;
+                    let far = -from_side(at, &a.copper);
+                    if far < 0.0 || far >= *wide { 0.0 } else { BESIDE * (1.0 - far / wide) }
+                };
+                b.pins.iter().map(of).sum()
+            }
             Way::Quiet => {
                 let gap = between(&shifted(&a.copper, by), &b.copper);
                 LOUD * (1.0 - gap / QUIET).max(0.0)

@@ -25,8 +25,10 @@ pub fn run(schematic: &str, options: &[&str]) -> crate::Outcome {
                 "one-side" => allowed.both_sides = false,
                 "tracks" => allowed.fine = false,
                 "layers" => allowed.layers = false,
+                "pads" => allowed.filled = false,
+                "through-vias" => allowed.lasers = false,
                 "all" => allowed = Allowed::NONE,
-                other => return Err(format!("{other} is none of packages, one-side, tracks, layers and all").into()),
+                other => return Err(format!("{other} is none of packages, one-side, tracks, layers, pads, through-vias and all").into()),
             },
             _ => return Err(format!("unknown option {o}").into()),
         }
@@ -88,6 +90,7 @@ fn tell(l: &Layout, usual: &Layout) {
     let aims: Vec<&str> = l.aims.iter().map(|a| match a {
         Aim::Usual => "Usual",
         Aim::Smallest => "Smallest",
+        Aim::Plain => "Smallest with usual vias",
         Aim::Cheapest => "Cheapest to make",
         Aim::Coolest => "Coolest",
     }).collect();

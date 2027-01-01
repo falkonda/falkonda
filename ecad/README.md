@@ -73,7 +73,7 @@ Real part shapes, in any colour of solder mask. Then one click makes the files f
 **Everything it chose can be changed**, down to [each width, gap and via](docs/guide/routing-rules.md). Change the schematic later, and one key brings it to the board. What a
 save replaces is kept, so you can go back. Everything the window does is also a command.
 If you use an AI, [watch it work on your open board](docs/guide/work-with-an-ai.md), and stop it or take its steps back at any time. Falkonda also opens
-designs from Altium, Eagle, EasyEDA, Allegro, OrCAD, PADS, DipTrace, CADSTAR, P-CAD and LTspice. [The whole list](docs/what-works.md).
+designs from Altium, Eagle, EasyEDA, Allegro, OrCAD, PADS, DipTrace, CADSTAR, P-CAD, LTspice, Sprint-Layout and gEDA. [The whole list](docs/what-works.md).
 
 > [!WARNING]
 > A clean check is not a tested board. Look through every design before you order it. A board with mains
