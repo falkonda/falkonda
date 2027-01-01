@@ -209,7 +209,7 @@ commands! {
     SpreadDown "Distribute vertically" "" Change SpreadDown Any Three "The same gaps from top to bottom. The first and the last one stay",
     ToGrid "Align to grid" "" Change ToGrid Any PartSelected "Each selected part goes to the next point of the grid",
     PushAside "Push aside" "" Change PushAside Board PartOnBoard "Parts that lie in the way of the selected ones make room, with their tracks",
-    Array "Circular or grid array" "" Change Array Board Two "LEDs in a ring, or parts in rows: how many and how far apart",
+    Array "Circular or grid array" "" Change Array Board Two "By their numbers, as on a clock: you say the radius, or the rows and steps",
 
     // Repeat and reuse
     Duplicate "Duplicate" "Ctrl D" Reuse Duplicate Any Selected "One more of it, on the pointer",

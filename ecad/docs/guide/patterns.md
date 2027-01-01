@@ -23,6 +23,9 @@ They go in the order of their names, from the top clockwise, or row by row. Trac
 
 **If it says that they lie on each other,** the ring is too small for so many parts. Make the radius larger.
 
+**LEDs of a lamp?** There it matters that the light is even and that each string has a short way. The tool **Pattern** does that, and finds the places itself. See
+[A lamp](place-and-route.md).
+
 ## A keyboard
 
 ![Switches and diodes go where the layout says](../pictures/keyboard-layout.webp)
