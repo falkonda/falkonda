@@ -25,10 +25,11 @@ fn ecad(words: &[&str]) -> (bool, String) {
     (out.status.success(), format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr)))
 }
 
-/// The inductances in a row of the table, in the unit that stands there.
+/// The inductances in a row of the table, in µH.
 fn inductances(text: &str) -> Vec<f64> {
     let row = text.lines().find(|l| l.trim_start().starts_with("Inductance")).unwrap_or_else(|| panic!("{text}"));
-    row.split_whitespace().filter_map(|w| w.parse().ok()).collect()
+    let words: Vec<&str> = row.split_whitespace().collect();
+    words.windows(2).filter_map(|w| Some(w[0].parse::<f64>().ok()? * if w[1] == "nH" { 1e-3 } else { 1.0 })).collect()
 }
 
 fn words(file: &Path) -> &str {
@@ -78,6 +79,6 @@ fn without_a_board_it_goes_into_a_library() {
     let made = std::fs::read_to_string(&file).unwrap();
     assert!(made.starts_with("(footprint \"Coil\"") && made.contains("net_tie_pad_groups"), "{}", &made[..200]);
     let (fine, text) = ecad(&["coil", "something round"]);
-    assert!(!fine && text.contains("uH"), "{text}");
+    assert!(!fine && text.contains("µH"), "{text}");
     std::fs::remove_dir_all(at).unwrap();
 }

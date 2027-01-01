@@ -62,7 +62,7 @@ fn find(asked: &str, file: Option<&str>, options: &[&str]) -> crate::Outcome {
     if let Some(into) = library {
         let stem = Path::new(into).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
         let text = wound.footprint_named(&stem, asked).ok_or("there is no room for these turns")?;
-        std::fs::write(into, text).map_err(|e| format!("{into}: {e}"))?;
+        ecad_save::write(into, text).map_err(|e| format!("{into}: {e}"))?;
         println!("\nWrote {into}");
     }
     let (Some(board), Some(out)) = (&mut board, out) else {
