@@ -34,7 +34,7 @@ fn a_track_gets_a_wall_on_both_sides() {
     p.clicks(30.0, 20.0);
     p.waits_for_the_router();
     let shown = p.app.rows_shown().unwrap();
-    assert!(shown.changes.added.len() > 20 && shown.idle == 0, "{}", shown.says());
+    assert!(shown.changes.added.len() > 20 && shown.idle == 0, "{}", shown.says().english());
     assert!(vias(&p).is_empty(), "they are only shown yet");
     p.presses(Key::Enter);
     let all = vias(&p);

@@ -33,12 +33,12 @@ pub fn run(file: &str, words: &[&str]) -> crate::Outcome {
         router
     };
     let out = new().escape(&pads, &options.wish, PATIENCE);
-    println!("{}: {}", names.join(", "), out.headline());
-    out.says(&board).iter().for_each(|line| println!("  {line}"));
+    println!("{}: {}", names.join(", "), out.headline().english());
+    out.says(&board).iter().for_each(|line| println!("  {}", line.english()));
     let troubles = out.troubles(&board);
     for t in &troubles {
         let names: Vec<&str> = t.pads.iter().map(|p| &*p.1).collect();
-        println!("  no way out for {}, as {}:\n    {}", names.len(), t.why, names.join(", "));
+        println!("  no way out for {}, as {}:\n    {}", names.len(), t.why.english(), names.join(", "));
     }
     if !troubles.is_empty() {
         let found = ideas(new, &pads, &options.wish, out.open().count(), PATIENCE);
@@ -49,10 +49,10 @@ pub fn run(file: &str, words: &[&str]) -> crate::Outcome {
                 What::OwnWidth => "leave out --width",
                 What::AllLayers => "leave out --layers",
             };
-            println!("  tried: {} ({how})", idea.says());
+            println!("  tried: {} ({how})", idea.says().english());
         }
         if found.is_empty() {
-            println!("  {}", out.last_word());
+            println!("  {}", out.last_word().english());
         }
     }
     drop((advisor, places));

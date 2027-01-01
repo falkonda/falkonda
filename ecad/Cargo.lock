@@ -2639,6 +2639,7 @@ dependencies = [
  "ecad-geom",
  "ecad-poly",
  "ecad-rules",
+ "ecad-say",
  "ecad-scene",
  "ecad-sexpr",
  "ecad-shape",

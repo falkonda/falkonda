@@ -1943,6 +1943,7 @@ dependencies = [
  "ecad-models",
  "ecad-poly",
  "ecad-project",
+ "ecad-say",
  "ecad-sexpr",
  "ecad-shape",
  "ecad-solid",

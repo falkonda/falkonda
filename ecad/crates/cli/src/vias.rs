@@ -62,7 +62,7 @@ pub fn run(file: &str, words: &[&str]) -> crate::Outcome {
     let router = Router::new(rules.on(&board, &places), Settings::default());
     let row = Row { along, net: NetId(id as u32), apart, gap, size };
     let found = router.row(&row);
-    println!("{net}: {}", found.says());
+    println!("{net}: {}", found.says().english());
     let (d, h) = found.size;
     if !found.changes.is_empty() {
         println!("  {} mm wide with a hole of {} mm; a wall up to {:.1} GHz", format_mm(d), format_mm(h), found.good_to());

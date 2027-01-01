@@ -11,6 +11,7 @@ use ecad_board::{Layer, NetId, Track, Via};
 use ecad_geom::{Nm, Pt, Rect, pt};
 use ecad_poly::{Corners, Fit, PolySet, Segment, arc_points, circle, edges, oval};
 use ecad_rules::{Item as Thing, Kind};
+use ecad_say::{Said, say};
 use ecad_shape::closed::board_outline;
 
 const ERROR: Nm = 5_000;
@@ -70,22 +71,24 @@ impl Rowed {
     }
 
     /// In one sentence.
-    pub fn says(&self) -> String {
-        let new = self.changes.added.len();
-        let vias = |n: usize| if n == 1 { "1 via".to_owned() } else { format!("{n} vias") };
-        let mut out = match (new, self.known) {
-            (0, 0) => "There is no room for a via".to_owned(),
-            (0, _) => "All of them are there already".to_owned(),
-            _ => format!("{}, {:.2} mm apart", vias(new), f64::from(self.apart) / 1e6),
+    pub fn says(&self) -> Said {
+        let (new, blocked, idle) = (self.changes.added.len(), self.blocked.len(), self.idle);
+        let apart = f64::from(self.apart) / 1e6;
+        let out = match (new, self.known) {
+            (0, 0) => say!("There is no room for a via"),
+            (0, _) => say!("All of them are there already"),
+            _ if blocked > 0 => {
+                say!("{new} via, {apart:.2} mm apart, no room for {blocked}|{new} vias, {apart:.2} mm apart, no room for {blocked}")
+            }
+            _ => say!("{new} via, {apart:.2} mm apart|{new} vias, {apart:.2} mm apart"),
         };
-        if new > 0 && !self.blocked.is_empty() {
-            out += &format!(", no room for {}", self.blocked.len());
+        match idle {
+            0 => out,
+            _ if idle == new => {
+                out.then(say!("They join nothing yet: the net needs copper areas on two layers there"), ". ")
+            }
+            _ => out.then(say!("{idle} of them join nothing yet: the net needs copper areas on two layers there"), ". "),
         }
-        if self.idle > 0 {
-            let which = if self.idle == new { "They join".to_owned() } else { format!("{} of them join", self.idle) };
-            out += &format!(". {which} nothing yet: the net needs copper areas on two layers there");
-        }
-        out
     }
 }
 
