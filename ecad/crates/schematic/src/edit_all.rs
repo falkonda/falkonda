@@ -293,6 +293,19 @@ impl Design {
         Some((all, label))
     }
 
+    /// How many changes can be taken back.
+    pub fn steps_back(&self) -> usize {
+        self.undo.len() + self.swaps.before.as_ref().map_or(0, |s| 1 + s.design.steps_back())
+    }
+
+    /// The pages that the last `count` changes were on.
+    pub fn last_pages(&self, count: usize) -> Vec<usize> {
+        let mut pages: Vec<usize> = self.undo.iter().rev().take(count).flatten().copied().collect();
+        pages.sort_unstable();
+        pages.dedup();
+        pages
+    }
+
     /// Takes the last change back. Gives the pages it was on, and its name.
     pub fn undo(&mut self) -> Option<(Vec<usize>, String)> {
         if self.undo.is_empty() {

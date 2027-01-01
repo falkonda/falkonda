@@ -190,7 +190,7 @@ fn resized(v: Pt, length: Nm) -> Pt {
 }
 
 fn center(r: Rect) -> Pt {
-    pt(r.min.x + (r.max.x - r.min.x) / 2, r.min.y + (r.max.y - r.min.y) / 2)
+    pt(r.min.x + r.max.x.saturating_sub(r.min.x) / 2, r.min.y + r.max.y.saturating_sub(r.min.y) / 2)
 }
 
 fn grown_bounds(t: &Text, up: Nm) -> Rect {

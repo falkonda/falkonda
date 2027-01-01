@@ -357,7 +357,7 @@ fn about(command: Command) -> Option<&'static str> {
         Zone | Fill | FillSome => "ground-plane",
         Outline => "edge",
         Flex => "flexible",
-        Arrange | Keep | Repeat => "placement",
+        Arrange | Keep | Repeat | Pattern => "placement",
         Check => "checks",
         Simulate | Encase | Ages => "heat",
         Battery | Live | FirstOn | Broken | Shocks | Conducted => "current",
