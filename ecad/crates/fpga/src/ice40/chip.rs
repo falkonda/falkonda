@@ -179,3 +179,21 @@ impl Chip {
         self.lists.keys().filter(move |k| k.starts_with(begin)).map(String::as_str)
     }
 }
+
+impl Chip {
+    /// The description of one of the chips. It is read once.
+    pub fn of(die: super::Die) -> &'static Chip {
+        use super::Die::*;
+        use std::sync::OnceLock;
+        static ALL: [OnceLock<Chip>; 6] = [const { OnceLock::new() }; 6];
+        let (at, packed): (usize, &[u8]) = match die {
+            D384 => (0, include_bytes!("../../data/ice40-384.gz")),
+            D1k => (1, include_bytes!("../../data/ice40-1k.gz")),
+            D8k => (2, include_bytes!("../../data/ice40-8k.gz")),
+            D5k => (3, include_bytes!("../../data/ice40-5k.gz")),
+            U4k => (4, include_bytes!("../../data/ice40-u4k.gz")),
+            Lm4k => (5, include_bytes!("../../data/ice40-lm4k.gz")),
+        };
+        ALL[at].get_or_init(|| Chip::read(packed).expect("a description that fits"))
+    }
+}

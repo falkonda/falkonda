@@ -92,11 +92,11 @@ pub struct Port {
     pub address: Vec<(Net, u32)>,
     /// Each line, and its distance, less than 64.
     pub data: Vec<(Net, u8)>,
-    pub does: Work,
+    pub does: Does,
 }
 
 #[derive(Clone, PartialEq, Eq, Debug)]
-pub enum Work {
+pub enum Does {
     /// What the output is while the net is high at a clock edge, by a reset.
     Reads { clear: Net },
     /// A line for each data line; only where it is high something is written.
@@ -138,13 +138,18 @@ pub struct Pad {
     pub pad: usize,
     /// The net that gets its level.
     pub level: Option<Net>,
+    /// The pin it is compared with, if it is one of a pair.
+    pub against: Option<usize>,
     pub out: Net,
     /// It drives while this is high.
     pub drives: Net,
-    pub pulls_up: bool,
-    pub pulls_down: bool,
-    /// It only ever pulls down, as the drivers of lamps do.
+    /// Resistors to the supply and to ground.
+    pub pulls_up: Option<f64>,
+    pub pulls_down: Option<f64>,
+    /// It only ever pulls down.
     pub is_open: bool,
+    /// It pulls down with this current, as a driver for lamps.
+    pub sinks: Option<f64>,
 }
 
 #[derive(Clone, PartialEq, Debug, Default)]
@@ -173,6 +178,18 @@ impl Design {
     pub fn net(&mut self) -> Net {
         self.nets += 1;
         self.nets - 1
+    }
+
+    pub fn bus(&mut self, count: usize) -> Vec<Net> {
+        (0..count).map(|_| self.net()).collect()
+    }
+
+    pub fn not(&mut self, net: Net) -> Net {
+        match net {
+            LOW => HIGH,
+            HIGH => LOW,
+            _ => self.lut(&[net], |v| !v[0]),
+        }
     }
 
     /// A net that is a function of up to four others.
