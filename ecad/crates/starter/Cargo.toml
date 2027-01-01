@@ -1,0 +1,19 @@
+[package]
+name = "ecad-starter"
+description = "Writes the first program for a board from its schematic, in Rust, Arduino, MicroPython and for Zephyr"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+ecad-bench.workspace = true
+ecad-chips.workspace = true
+ecad-helper.workspace = true
+ecad-intent.workspace = true
+ecad-mcu.workspace = true
+ecad-roles.workspace = true
+ecad-schematic.workspace = true
+
+[lints]
+workspace = true

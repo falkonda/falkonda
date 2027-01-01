@@ -16,6 +16,16 @@ pub fn is_program(path: &Path) -> bool {
     matches!(end.as_deref(), Some("hex" | "ihex" | "elf" | "bin" | "uf2" | "py"))
 }
 
+/// Programs in Rust have no ending in their name. They lie in the folder `release` or `debug`.
+fn is_bare(path: &Path) -> bool {
+    let is_built = path.parent().and_then(Path::file_name).is_some_and(|f| f == "release" || f == "debug");
+    let mut head = [0; 4];
+    is_built
+        && path.extension().is_none()
+        && std::fs::File::open(path).is_ok_and(|mut f| f.read_exact(&mut head).is_ok())
+        && head == *b"\x7FELF"
+}
+
 /// Whether a file goes into the flash beside a program, by its name.
 fn is_beside(name: &str) -> bool {
     let words = ["bootloader", "partition", "boot_app0", "ota_data", "spiffs", "littlefs", "fatfs"];
@@ -36,11 +46,12 @@ fn runs(path: &Path) -> bool {
 }
 
 /// Whether a file is a program by more than its name. One in Python is called `main.py` and works with pins,
-/// as others may be tools of the project.
+/// itself or in the `pins.py` beside it, as others may be tools of the project.
 fn is_good(path: &Path) -> bool {
     if is_python(path) {
         let is_main = path.file_name().is_some_and(|n| n == "main.py");
-        return is_main && std::fs::read_to_string(path).is_ok_and(|t| t.contains("machine"));
+        let has_pins = |p: &Path| std::fs::read_to_string(p).is_ok_and(|t| t.contains("machine"));
+        return is_main && (has_pins(path) || has_pins(&path.with_file_name("pins.py")));
     }
     !is_bytes(path) || runs(path)
 }
@@ -68,7 +79,7 @@ pub fn programs_near(folder: &Path) -> Vec<PathBuf> {
                 if deep < DEEP && !is_hidden && name != "node_modules" {
                     folders.push((path, deep + 1));
                 }
-            } else if is_program(&path) && !is_beside(&name) && is_good(&path) {
+            } else if is_bare(&path) || is_program(&path) && !is_beside(&name) && is_good(&path) {
                 found.push((about.modified().unwrap_or(SystemTime::UNIX_EPOCH), path));
             }
         }
@@ -80,4 +91,32 @@ pub fn programs_near(folder: &Path) -> Vec<PathBuf> {
     });
     found.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
     found.into_iter().map(|f| f.1).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn programs_lie_where_their_tools_leave_them() {
+        let folder = std::env::temp_dir().join(format!("ecad-find-{}", std::process::id()));
+        let put = |at: &str, text: &[u8]| {
+            let path = folder.join(at);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(&path, text).unwrap();
+        };
+        put("firmware/rust/target/thumbv6m-none-eabi/release/lamp", b"\x7FELF and more");
+        put("firmware/rust/target/thumbv6m-none-eabi/release/notes", b"words");
+        put("firmware/rust/src/main.rs", b"fn main() {}");
+        put("firmware/micropython/main.py", b"import pins");
+        put("firmware/micropython/pins.py", b"from machine import Pin");
+        put("tools/main.py", b"print('no pins')");
+        let mut found: Vec<PathBuf> = programs_near(&folder).iter().map(|p| p.strip_prefix(&folder).unwrap().to_owned()).collect();
+        found.sort();
+        std::fs::remove_dir_all(&folder).unwrap();
+        assert_eq!(found, [
+            Path::new("firmware/micropython/main.py"),
+            Path::new("firmware/rust/target/thumbv6m-none-eabi/release/lamp"),
+        ]);
+    }
 }

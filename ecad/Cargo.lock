@@ -1064,6 +1064,7 @@ dependencies = [
  "ecad-solid",
  "ecad-space",
  "ecad-stackup",
+ "ecad-starter",
  "ecad-step",
  "ecad-swap",
  "ecad-table",
@@ -1447,6 +1448,7 @@ dependencies = [
  "ecad-solid",
  "ecad-space",
  "ecad-stackup",
+ "ecad-starter",
  "ecad-step",
  "ecad-swap",
  "ecad-table",
@@ -2925,6 +2927,19 @@ dependencies = [
  "ecad-models",
  "ecad-package",
  "ecad-sexpr",
+]
+
+[[package]]
+name = "ecad-starter"
+version = "0.2.0"
+dependencies = [
+ "ecad-bench",
+ "ecad-chips",
+ "ecad-helper",
+ "ecad-intent",
+ "ecad-mcu",
+ "ecad-roles",
+ "ecad-schematic",
 ]
 
 [[package]]

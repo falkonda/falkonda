@@ -212,7 +212,7 @@ impl Command {
                 || matches!(self, ZoomToSelection | Closer | Further | OnFront | OnBack | Returns | Pairs)
                 || matches!(self, What | AddParts | Bring | MakePart | Guide | Script | Aide | Check)
                 || matches!(self, Route | Compare | Arrange | Look | Signal | Print | ForCase | Turning | Soldering | Many | Drawings | Product | Pins | SwapGates | Probes | Simulate)
-                || matches!(self, Balance | Backdrill | Cost | Live | FirstOn | Broken | Encase | Ages | Battery | Shocks | Conducted | Remarks | Review | Analyzer | Signals | Plots | Measured);
+                || matches!(self, Balance | Backdrill | Cost | Program | Live | FirstOn | Broken | Encase | Ages | Battery | Shocks | Conducted | Remarks | Review | Analyzer | Signals | Plots | Measured);
         !looks
     }
 
@@ -420,6 +420,8 @@ pub struct App {
     pub(crate) balance: Option<crate::balance::Balance>,
     pub(crate) backdrill: Option<crate::backdrill::Backdrill>,
     pub(crate) cost: Option<crate::cost::Cost>,
+    pub(crate) program: Option<crate::program::Program>,
+    pub(crate) brains: crate::program::Brains,
     pub(crate) printing: Option<Printing>,
     /// The board as a STEP file or a PDF, while it is written.
     pub(crate) case_file: Option<crate::case_file::Saving>,
@@ -655,6 +657,8 @@ impl App {
             balance: None,
             backdrill: None,
             cost: None,
+            program: None,
+            brains: Default::default(),
             printing: None,
             case_file: None,
             lining: None,
@@ -1345,6 +1349,7 @@ impl App {
             Command::Balance => self.open_balance(),
             Command::Backdrill => self.open_backdrill(),
             Command::Cost => self.open_cost(),
+            Command::Program => self.open_program(),
             Command::Print => self.print(),
             Command::ForCase => self.save_whole(crate::case_file::As::Step),
             Command::Soldering => self.save_whole(crate::case_file::As::Page),
@@ -1885,7 +1890,7 @@ impl App {
         self.windows().iter().filter(|w| w.1).map(|w| w.0).collect()
     }
 
-    fn windows(&self) -> [(&'static str, bool); 45] {
+    fn windows(&self) -> [(&'static str, bool); 46] {
         [
             ("palette", self.palette.is_some()),
             ("question", self.question.is_some()),
@@ -1902,6 +1907,7 @@ impl App {
             ("balance", self.balance.is_some()),
             ("backdrill", self.backdrill.is_some()),
             ("cost", self.cost.is_some()),
+            ("program", self.program.is_some()),
             ("printing", self.printing.is_some()),
             ("arrival", self.arrival.is_some()),
             ("bringing", self.bringing.is_some()),
@@ -2032,6 +2038,7 @@ impl App {
             || self.balance.is_some()
             || self.backdrill.is_some()
             || self.cost.is_some()
+            || self.program.is_some()
             || self.printing.is_some();
         let is_window = self.prefs_open
             || self.about_open
@@ -2092,6 +2099,7 @@ impl App {
             || self.balance.is_some()
             || self.backdrill.is_some()
             || self.cost.is_some()
+            || self.program.is_some()
             || self.printing.is_some();
         let clipboard = matches!(key, Key::Letter('c' | 'v' | 'x'));
         if (self.packs.is_some() || self.has_team_window() || self.buying.is_some() || self.desk.is_some() || self.pad_desk.is_some() || self.sheets.is_some()) && self.takes_text() && mods.command && clipboard {

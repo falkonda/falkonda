@@ -71,6 +71,20 @@ fn has_table(flash: &[u8]) -> bool {
     flash.get(TABLE..TABLE + 2) == Some(&ROW)
 }
 
+/// A program that is loaded into memory whole goes in the place of the bootloader and starts by itself, as those
+/// of Zephyr do. The places of its pieces say so.
+fn starts_by_itself(app: &[u8], kind: &Kind) -> bool {
+    let mut at = 24;
+    let count = app.get(1).copied().unwrap_or(0);
+    app.first() == Some(&MAGIC)
+        && count > 0
+        && (0..count).all(|_| {
+            let (Some(to), Some(long)) = (word(app, at), word(app, at + 4)) else { return false };
+            at += 8 + long as usize;
+            to != 0 && !kind.map.is_flash(to)
+        })
+}
+
 /// All that is in the flash, for a program in any form.
 pub fn image(firmware: &Firmware, kind: &Kind, size: usize) -> Result<Vec<u8>, String> {
     let beside = Firmware { pieces: firmware.beside.clone(), ..Firmware::default() };
@@ -105,7 +119,10 @@ pub fn image(firmware: &Firmware, kind: &Kind, size: usize) -> Result<Vec<u8>, S
             chip_name(kind.number)
         ));
     }
-    if has_table(&app) {
+    if starts_by_itself(&app, kind) {
+        flash.resize(flash.len().max(kind.begins), 0xFF);
+        put(&mut flash, kind.begins, &app);
+    } else if has_table(&app) {
         flash = app;
     } else if !app.is_empty() {
         if flash.get(kind.begins) != Some(&MAGIC) {
@@ -342,5 +359,15 @@ mod tests {
         let f = Firmware { pieces: vec![(0, bytes)], is_plain: true, ..Firmware::default() };
         let said = image(&f, &KIND, 4 << 20).unwrap_err();
         assert_eq!(said, "This program is for an ESP32-S3, and here is an ESP32-C6.");
+    }
+
+    #[test]
+    fn a_program_without_a_bootloader_begins_where_that_would_be() {
+        let mut bytes = vec![0; 200];
+        (bytes[0], bytes[1], bytes[12]) = (MAGIC, 1, 13);
+        bytes[24..28].copy_from_slice(&0x4080_0000u32.to_le_bytes());
+        bytes[28..32].copy_from_slice(&100u32.to_le_bytes());
+        let f = Firmware { pieces: vec![(0, bytes.clone())], is_plain: true, ..Firmware::default() };
+        assert_eq!(image(&f, &KIND, 4 << 20).unwrap(), bytes);
     }
 }
