@@ -111,3 +111,57 @@ fn a_closed_chain_comes_out_as_worked_out_by_hand() {
     let tilt = now("Ball").iter().map(|v| v * v).sum::<f64>().sqrt();
     assert!((tilt - (turn - 20.0)).abs() < 1e-3, "{tilt} instead of {}", turn - 20.0);
 }
+
+/// A case with a lid at its back, and a board on each. A script asks for a cable and gets its length, or what is wrong with it.
+const BOX: &str = "case=box(120,80,40)-box(116,76,40).at(z=2)\nlid=box(120,80,2).at(z=40)\nlow=box(6,6,6).at(z=2)\nup=box(6,6,6).at(x=-15,y=10,z=34)\nh=join(lid,case,\"turns\",at=[0,40,41],axis=[-1,0,0],min=0,max=110)\njoin(low,case)\njoin(up,lid)\n";
+#[test]
+fn a_cable_follows_the_lid() {
+    let ran = |more: &str| run(&mut Runner::new(kern_occt::Occt), &format!("{BOX}{more}"), &Options::default());
+    let r = ran("cable(low,[0,0,8],up,[-15,10,34],kind=\"bundle\",wires=3,name=\"Loom\")\nassembly([case,lid,low,up],\"box.cad\")");
+    let t = r.report.to_string();
+    println!("{t}");
+    assert!(r.report.ok() && r.checked && t.contains("Loom: ") && t.contains("positions of lid on case"), "{t}");
+    // in the project it runs between the same places
+    let p = app_doc::Project::read(&r.saves[0].1.write()).unwrap();
+    let a = p.items.iter().find_map(|i| i.assembly()).unwrap();
+    let c = &a.cables[&1];
+    let at = |i: usize| a.mech.world(app_doc::app_joint::CompId::new(c.stops[i].on)).transform().point(c.stops[i].p());
+    assert!(at(0).dist(Vec3::new(0.0, 0.0, 8.0)) < 1e-6 && at(1).dist(Vec3::new(-15.0, 10.0, 34.0)) < 1e-6, "{:?} {:?}", at(0), at(1));
+    assert_eq!((c.name.as_str(), c.wires.len()), ("Loom", 3));
+    for (more, says) in [
+        ("cable(low,[0,0,8],up,[-15,10,34],kind=\"bundle\",wires=3,long=50)", "too short with lid on case at"),
+        ("cable(low,[0,0,8],up,[-15,10,34],kind=\"pipe\",d=4)", "A pipe can't follow that"),
+        ("cable(low,[0,0,30],up,[-15,10,34])", "it begins more than 5 mm away from low"),
+        ("cable(low,[0,0,8],up,[-15,10,34],kind=\"rope\")", "there is no kind \"rope\""),
+    ] { let r = ran(more); let t = r.report.to_string(); assert!(!r.report.ok() && t.contains(says), "{more}: {t}"); }
+}
+
+/// What a wheel, a belt, a bar or a cam does is read off the bodies where the script says no number.
+#[test]
+fn links_are_read_off_the_shapes() {
+    let at = |src: &str, body: u32, p: Vec3, s: f64| { let r = ran(src); assert!(r.report.ok(), "{}", r.report); let m = r.jobs[0].moves(&r.report.given).unwrap().unwrap(); m.motion.at(0, s, 1.0, app_doc::Body { step: body, piece: 0 }).unwrap().point(p) };
+    let end = |j: &str, to: f64, all: &str| format!("scene(1)\nanimate({j},to={to})\nfilm([{all}],\"x.mp4\")");
+    let gears = "base=box(100,40,4).at(z=-4)\na=(gear(2,15,gap=0.1)-circle(4)).extrude(8)\nb=(gear(2,30,gap=0.1)-circle(4)).extrude(8).rotate(Z,6).at(45)\nj=join(a,base,\"turns\",at=[0,0,0])\nk=join(b,base,\"turns\",at=[45,0,0])\n";
+    for (say, how) in [("couple(j,k)", 1.0), ("couple(j,k,\"gears\")", 1.0)] {
+        let p = at(&format!("{gears}{say}\n{}", end("j", 180.0 * how, "base,a,b")), 3, Vec3::new(65.0, 0.0, 0.0), 1.0);
+        assert!((p - Vec3::new(45.0, -20.0, 0.0)).norm() < 1e-6, "{say}: {p:?}");
+    }
+    let belt = "base=box(100,40,4).at(z=-4)\na=cylinder(d=20,h=8)-cylinder(d=4,h=8)\nb=(cylinder(d=40,h=8)-cylinder(d=4,h=8)).at(60)\nj=join(a,base,\"turns\",at=[0,0,0])\nk=join(b,base,\"turns\",at=[60,0,0])\ncouple(j,k,\"belt\")\n";
+    let p = at(&format!("{belt}{}", end("j", 180.0, "base,a,b")), 3, Vec3::new(80.0, 0.0, 0.0), 1.0);
+    assert!((p - Vec3::new(60.0, 20.0, 0.0)).norm() < 1e-3, "{p:?}");
+    // a disc whose middle is 5 beside its axle, and a bar that begins 1 mm away from it: the gap stays
+    let cam = "base=box(100,100,4).at(z=-4)\nc=cylinder(d=30,h=8).at(5)-cylinder(d=8,h=8)\nf=box(10,40,8).at(0,36,0)\nj=join(c,base,\"turns\",at=[0,0,0])\nk=join(f,base,\"slides\",axis=Y)\ncouple(j,k,\"cam\")\n";
+    for v in [90.0f64, 210.0, -40.0] {
+        let p = at(&format!("{cam}{}", end("j", v, "base,c,f")), 3, Vec3::new(0.0, 16.0, 0.0), 1.0);
+        assert!((p.y - 16.0 - 5.0 * v.to_radians().sin()).abs() < 1e-3, "{v}: {p:?}");
+    }
+    let no = ran(&format!("{gears}couple(j,k,\"rack\")\nfilm([base,a,b],\"x.mp4\")"));
+    let told = no.report.to_string() + &no.jobs.first().and_then(|j| j.moves(&no.report.given).err()).unwrap_or_default();
+    assert!(told.contains("rack do") || told.contains("they are no rack"), "{told}");
+    // the project that comes of it knows what they were read off
+    let r = ran(&format!("{gears}couple(j,k)\nassembly([base,a,b],\"x.cad\")"));
+    assert!(r.report.ok(), "{}", r.report);
+    let p = app_doc::Project::read(&r.saves[0].1.write()).unwrap();
+    let a = p.items.iter().find_map(|i| i.assembly()).unwrap();
+    assert_eq!((a.drives.len(), a.mech.links()[0].ratio), (1, -0.5));
+}

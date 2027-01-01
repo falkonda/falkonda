@@ -28,8 +28,10 @@ pub fn panel(v: &mut V<'_>) -> El {
     if let Some(p) = a.page() { return if p.script { super::script::films(v, w) } else { super::picture::left(v) }; }
     if a.paper().is_some() { return super::paper::left(v); }
     if a.test().is_some() { return super::trial::left(v); }
+    if a.makes().is_some() { return super::make::left(v); }
     if a.prints().is_some() { return super::print::left(v); }
     if a.mills().is_some() { return super::mill::left(v); }
+    if a.nests().is_some() { return super::nest::left(v); }
     if let Some(q) = &w.asm { return crate::asm::left::panel(v, q); }
     if a.script { return super::script::panel(v, w); }
     let mut e = col().id("left").scroll().pads(0.0, 0.0, 16.0, 0.0);
@@ -69,7 +71,7 @@ fn steps(v: &mut V<'_>, w: &Work) -> El {
     let picked: HashSet<u32> = w.sel.iter().filter_map(|p| if let Sel::Step(id) = p.what { Some(id) } else { None }).collect();
     // what is picked on the part shines a little at the step it comes from
     let from: HashSet<u32> = w.sel.iter().filter(|p| !matches!(p.what, Sel::Step(_))).filter_map(|p| w.made_by(&p.what)).collect();
-    let own = w.tool.as_ref().and_then(|t| t.step).or(w.sketch.as_ref().map(|s| s.step));
+    let own = w.tool.as_ref().and_then(|t| t.step).or(w.sketch.as_ref().map(|s| s.step)).or(w.form.as_ref().map(|s| s.step));
     let now = w.part.now.min(n);
     for (i, s) in w.part.steps.iter().enumerate() {
         if i == now { e = e.kid(now_bar(t, now, n)); }
@@ -96,7 +98,7 @@ fn main_numbers(v: &V<'_>, w: &Work, s: &Step, ink: Color) -> Vec<El> {
     let blue = |n: &N| if let N::Doc(at) = n && w.part.tied(at) { v.t.blue_ink } else { ink };
     let show = |n: N, say: Option<&dyn Fn(f64) -> String>| quiet(a.num_as(n.clone(), "step", How::Plain, say, blue(&n)), v);
     match &s.does {
-        Does::Hole(h) if h.fit != Fit::Plain => { let many = match &h.circle { Some(_) => None, None => Some(h.spots.len()) }; let screw = h.screw.clone(); let pale = if ink == v.t.ink { v.t.ink3 } else { ink }; let kind = text(format!("× {screw}"), mid().even()).ink(pale); match many { None => vec![show(N::Doc(At::Step(s.id, app_doc::Key::new("n"))), None).margin(0.0, -10.0, 0.0, 0.0), kind.margin(0.0, 7.0, 0.0, 0.0)], Some(k) if k > 1 => vec![row().gap(4.0).margin(0.0, 7.0, 0.0, 0.0).kid(text(k.to_string(), mid().even()).ink(ink)).kid(kind)], Some(_) => vec![text(screw, mid()).ink(ink).margin(0.0, 7.0, 0.0, 0.0)] } }
+        Does::Hole(h) if h.fit != Fit::Plain => { let many = match &h.circle { Some(_) => None, None => Some(if h.of == 0 { h.spots.len() } else { w.taken(h).iter().filter(|d| d.2).count() }) }; let screw = h.screw.clone(); let pale = if ink == v.t.ink { v.t.ink3 } else { ink }; let kind = text(format!("× {screw}"), mid().even()).ink(pale); match many { None => vec![show(N::Doc(At::Step(s.id, app_doc::Key::new("n"))), None).margin(0.0, -10.0, 0.0, 0.0), kind.margin(0.0, 7.0, 0.0, 0.0)], Some(k) if k > 1 => vec![row().gap(4.0).margin(0.0, 7.0, 0.0, 0.0).kid(text(k.to_string(), mid().even()).ink(ink)).kid(kind)], Some(_) => vec![text(screw, mid()).ink(ink).margin(0.0, 7.0, 0.0, 0.0)] } }
         Does::Chamfer(c) if c.other.is_some() || c.angle.is_some() => { let second = if c.angle.is_some() { "angle" } else { "r2" }; let n = |k: &'static str| show(N::Doc(At::Step(s.id, app_doc::Key::new(k))), None); vec![n("r").margin(0.0, -7.0, 0.0, 0.0), text("×", mid().even()).ink(if ink == v.t.ink { v.t.ink3 } else { ink }), n(second).margin(0.0, 0.0, 0.0, -7.0)] }
         // what it says, and how high
         Does::Letters(l) => {
@@ -125,7 +127,7 @@ fn step_row(v: &mut V<'_>, w: &Work, s: &Step, i: usize, on: bool, from: bool, o
     let (a, t) = (v.a, v.t);
     let id = s.id;
     let is = w.built.as_ref().and_then(|b| b.step(id)).map(|d| &d.is);
-    let later = i >= w.part.now || w.tool.as_ref().and_then(|t| t.step).or(w.sketch.as_ref().map(|s| s.step)).or(w.film.as_ref().and_then(|f| f.step())).and_then(|o| w.part.index(o)).is_some_and(|o| i > o);
+    let later = i >= w.part.now || w.tool.as_ref().and_then(|t| t.step).or(w.sketch.as_ref().map(|s| s.step)).or(w.form.as_ref().map(|s| s.step)).or(w.film.as_ref().and_then(|f| f.step())).and_then(|o| w.part.index(o)).is_some_and(|o| i > o);
     let begun = w.unfilled() == Some(id);
     let bad = matches!(is, Some(Is::Fails(_))) && !later && !begun;
     let waits = matches!(is, Some(Is::Waits(_))) && !later && !begun;

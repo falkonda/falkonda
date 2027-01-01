@@ -64,7 +64,7 @@ impl Work {
     pub fn rows_changed(&mut self) { self.table.vals = if self.table.open { (0..self.part.variants.len()).filter_map(|i| self.part.row(i)).map(|p| p.values()).collect() } else { vec![] }; }
     fn next_row(&self) -> Option<usize> { (0..self.part.variants.len()).find(|i| self.size_of(*i).is_none_or(|s| !s.1)) }
     /// Whether the other sizes belong on the stage right now.
-    fn wants_beside(&self) -> bool { self.table.open && self.table.all && self.sketch.is_none() && self.tool.is_none() && self.film.is_none() && !self.pale }
+    fn wants_beside(&self) -> bool { self.table.open && self.table.all && !self.drawing() && self.tool.is_none() && self.film.is_none() && !self.pale }
 
     /// Where the other sizes stand: in one line with the one in use, with the same gap between all of them.
     fn line_up(&self) -> Vec<(usize, Vec3)> {

@@ -1,9 +1,11 @@
 //! Builds a part: every step on the kernel, in order. What is still right is kept, what does not work says why and
 //! what would help, and the other steps go on without it.
+pub mod cutout;
 pub mod fault;
 mod knows;
 pub mod lettering;
 pub mod letters;
+pub mod points;
 pub mod repeat;
 pub mod metal;
 mod place;
@@ -139,6 +141,12 @@ pub struct Did {
     pub choice: Arc<Vec<Vec<Vec3>>>,
     /// The edges or the faces it works on.
     pub on: Vec<(Name, Vec<usize>)>,
+    /// How a patch goes over beside each run of edges.
+    pub joins: Vec<(Name, Vec<usize>, app_doc::steps::Joint)>,
+    /// The lines it runs through that are no edges, in their order.
+    pub leads: Vec<Path>,
+    /// The lines of both families of a net in the order in which they stand, by their place in the lists of the step.
+    pub order: [Vec<usize>; 2],
     /// The faces that the first of two sizes is measured on.
     pub sides: Vec<(Name, Vec<usize>)>,
     /// With an angle: how far each edge was cut back on its other side.
@@ -147,6 +155,14 @@ pub struct Did {
     pub before: Vec<Name>,
     /// Every time it joined, cut or overlapped: how, and with which bodies.
     pub met: Vec<(Blend, Vec<Name>)>,
+    /// What a pattern repeats and its copies, by their place in both directions: where the middle of each is, and whether it is there.
+    pub places: Vec<((u32, u32), Vec3, bool)>,
+    /// The middles of holes, as they lie in the drawing.
+    pub spots: Vec<Point2>,
+    /// How far apart the copies of a ring are, in degrees.
+    pub gap: f64,
+    /// How wide the bore of a hole begins, how wide it ends, and how far down that is.
+    pub drill: Option<(f64, f64, f64)>,
     /// Where threads run, in the order of `on`.
     pub threads: Vec<thread::Winding>,
     /// The marks of copies, each with the mark of what was copied.
@@ -155,6 +171,8 @@ pub struct Did {
     pub letters: Vec<Stood>,
     /// What sheets were cut and grown by, in this order, each with its body.
     pub prisms: Vec<(Name, run::metal::Prism)>,
+    /// The cage of a soft form, in the space of the part.
+    pub forms: Option<Arc<kern_form::Cage>>,
 }
 
 /// A letter on a round face: its shapes are drawn flat in `frame`, and it fills the space `under` them.
@@ -167,6 +185,9 @@ pub struct Built {
     pub bodies: Vec<Solid>,
     pub flats: BTreeMap<u32, Arc<Flat>>,
     pub planes: BTreeMap<u32, Frame>,
+    /// A point on every axis that has a step, and its direction.
+    pub axles: BTreeMap<u32, (Vec3, Vec3)>,
+    pub dots: BTreeMap<u32, Vec3>,
     /// Lines of drawings that were projected onto the part.
     pub trails: BTreeMap<u32, Arc<Vec<Trail>>>,
     pub tools: BTreeMap<u32, Vec<Tool>>,

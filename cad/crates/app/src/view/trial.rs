@@ -262,7 +262,7 @@ pub fn strip(v: &V<'_>, r: El, tool: &dyn Fn(&'static str, String, bool, Act) ->
 }
 
 /// The same colours as on the part, `v` from 0 to 1.
-fn ramp(v: f32) -> Color {
+pub fn ramp(v: f32) -> Color {
     let l = [[0.10, 0.20, 0.42], [0.22, 0.50, 0.72], [0.86, 0.89, 0.82], [0.96, 0.62, 0.22], [0.72, 0.10, 0.10f32]];
     let x = v.clamp(0.0, 1.0) * 4.0;
     let i = (x as usize).min(3);

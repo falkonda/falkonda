@@ -77,7 +77,13 @@ fn lines(o: Vec3, d: Vec3, q: Vec3, e: Vec3, like: Vec3) -> (Vec3, Vec3, bool) {
     (o + d * ((b * y - x) / k), q + e * ((y - b * x) / k), false)
 }
 
+/// Between two things, and how they join where they are edges of surfaces.
 pub fn between(w: &Work, x: &Picked, y: &Picked) -> Option<Reading> {
+    let mut r = distance(w, x, y)?;
+    if matches!((&x.what, &y.what), (Sel::Edge(_), Sel::Edge(_))) { r.rows.extend(joined(w, &[&x.what, &y.what])); }
+    Some(r)
+}
+fn distance(w: &Work, x: &Picked, y: &Picked) -> Option<Reading> {
     let (p, q) = (thing(w, &x.what), thing(w, &y.what));
     let at = |s: &Picked| s.at.unwrap_or(Vec3::ZERO);
     let angle = |a: Vec3, b: Vec3| { let t = a.cross(b).norm().atan2(a.dot(b)).to_degrees(); if t > 90.0 { 180.0 - t } else { t } };
@@ -123,11 +129,24 @@ pub fn between(w: &Work, x: &Picked, y: &Picked) -> Option<Reading> {
     }
 }
 
+/// How two faces join along an edge, or two surfaces along theirs.
+fn joined(w: &Work, l: &[&Sel]) -> Vec<(String, String)> {
+    let Some(s) = w.seam_at(l) else { return vec![] };
+    let k = crate::joins::kind(&s);
+    let mut v = vec![("Join".to_string(), k.name().to_string())];
+    let angle = s.angle.to_degrees();
+    if s.gap > 1e-5 || k == crate::joins::Kind::Open { v.push(("Gap".into(), format!("{} mm", crate::view::checks::tiny(s.gap, "")))); }
+    v.push(("Angle".into(), crate::view::checks::tiny(angle, "°")));
+    // at a corner nobody asks for the rest
+    if angle < crate::joins::CORNER { v.push(("Curvature jump".into(), crate::view::checks::tiny(s.jump * 100.0, " %"))); }
+    v
+}
+
 /// What is worth knowing about one thing.
 pub fn alone(w: &Work, s: &Sel) -> Vec<(String, String)> {
     let mm = |v: f64| format!("{} mm", fmt(v, 3));
     match s {
-        Sel::Edge(e) => { let Some(i) = about::edge_info(w, e) else { return vec![] }; let mut v = vec![("Length".into(), mm(i.len))]; if let EdgeKind::Circle { center, r, .. } = i.kind { v.push(("Diameter".into(), format!("⌀{}", fmt(2.0 * r, 3)))); v.push(("Middle".into(), [center.x, center.y, center.z].map(|c| fmt(c, 2)).join(", "))); } v }
+        Sel::Edge(e) => { let Some(i) = about::edge_info(w, e) else { return vec![] }; let join = joined(w, &[s]); let mut v = vec![("Length".into(), mm(i.len))]; if let EdgeKind::Circle { center, r, .. } = i.kind { v.push(("Diameter".into(), format!("⌀{}", fmt(2.0 * r, 3)))); v.push(("Middle".into(), [center.x, center.y, center.z].map(|c| fmt(c, 2)).join(", "))); } v.extend(join); v }
         Sel::Face(f) => {
             let Some((b, i)) = w.find_face(f) else { return vec![] };
             let mut v = vec![];

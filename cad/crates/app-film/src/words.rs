@@ -6,11 +6,13 @@
 use app_doc::Body as Name;
 use app_doc::pic::{Art, Coat, Ground, Ink, Label, Lamp, Light, Pic, Size, Skin, Tint};
 use app_picture::looks::Look;
-use app_doc::reel::{Cut, Drive, Eye, Move, Pace, Reel, Scene, Style};
+use app_doc::reel::{Come, Cut, Drive, Eye, Move, Pace, Place, Reel, Scene, Show, Style, Voice};
 use kern_script::world::{Call, Datum, Refusal, Thing, Words, World};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock};
-use crate::joints::{Check, Join, Joints, KINDS};
+use crate::cables::Lay;
+use app_doc::cables::{COLORS, Cable, Sort, Stop, Wire};
+use crate::joints::{Check, Join, Joints, KINDS, Rate, TIES, Tie};
 use app_doc::app_joint::Kind;
 pub use kern_script::world::Given;
 
@@ -23,16 +25,19 @@ lamp(turn:num,up:num,power:num=,wide:num=,warm:num=,tall:num=,color:str=) +none
 ground(name:str,shine:num=) +none
 lens(mm:num,deep:num=) +none
 music(file:str,loud:num=) +none
-scene(long:num=,view:str|list=,to:str|list=,title:str=,say:str=,apart:num|list=,turn:num=,start:str=,blur:num|list=,even:bool=) +none
+scene(long:num=,view:str|list=,to:str|list=,title:str=,say:str=,apart:num|list=,turn:num=,start:str=,blur:num|list=,even:bool=,come:str=,place:str=) +none
+clip(file:str,at:num=,long:num=,speed:num=,whole:bool=,near:num|list=,loud:num=,start:str=,title:str=,say:str=,come:str=,place:str=) +none
+voice(file:str,start:num=,loud:num=) +none
 hide(*what:body|list) +none
 ";
 static WORDS: LazyLock<Words> = LazyLock::new(|| Words::new(&[("joint", "a joint")], Box::leak(format!("{SHARED}
 animate(what:body|list|joint,x:num=,y:num=,z:num=,deg:num=,axis:list=,at:list=,start:num=,end:num=,to:num|list=) +none
 join(a:body|list,b:body|list,kind:str=,at:list=,axis:list=,min:num=,max:num=,pitch:num=,name:str=) +joint
 hold(*what:body|list) +none
-couple(a:joint,b:joint,ratio:num) +none
+couple(a:joint,b:joint,ratio:num|str=) +none
 drive(j:joint,to:num|list) +none
 clearance(j:joint,to:num|list=,gap:num=,steps:num=,what:body|list=) +none
+cable(a:body,at:list,b:body,end:list,out:list=,back:list=,by:list=,kind:str=,d:num=,wires:num=,bend:num=,gap:num=,long:num=,wall:num=,what:body|list=,name:str=) +none
 assembly(what:body|list,file:str,name:str=) +none
 film(what:body|list,file:str,style:str=,name:str=,size:str|list=,quality:str=) +none
 picture(what:body|list,file:str,view:str|list=,size:str|list=,quality:str=) +none
@@ -44,10 +49,10 @@ film(what:body|list=,file:str=,style:str=,name:str=,size:str|list=,quality:str=)
 picture(what:body|list=,file:str=,view:str|list=,size:str|list=,quality:str=) +none
 ").into_boxed_str())));
 /// What the words want, for whoever types them.
-pub const HELP: [(&str, &str); 13] = [
+pub const HELP: [(&str, &str); 15] = [
     ("ready_look", "\"Rose\"  light, ground and lens in one, such as Showroom, Black glass, Clean room"),
     ("look", "b,\"black anodised\"  a surface"), ("label", "b,\"logo.png\",\"top\", wide=20  your logo on it"), ("light", "\"studio\"  or box, window, evening, own, three lamps"), ("lamp", "turn=30, up=25, power=80  one more beside your own"), ("ground", "\"dark\"  or white, grey, none, a colour such as sand or \"#c25a30\", shine=60"), ("lens", "mm, deep=  how much is sharp"),
-    ("scene", "seconds, view=, to=, apart=, turn=, title=, say="), ("animate", "b, z=20, deg=90, start=, end="), ("hide", "b  in this scene"), ("music", "\"song.mp3\", loud=80  your music under the film"), ("film", "style=\"launch\"  a ready video"), ("picture", "view=\"low\""),
+    ("scene", "seconds, view=, to=, apart=, turn=, title=, say=, come=\"type\""), ("clip", "\"tour.mp4\", at=2, long=5, speed=2  a film or a photo of yours"), ("voice", "\"words.wav\", start=0.5  spoken in this scene"), ("animate", "b, z=20, deg=90, start=, end="), ("hide", "b  in this scene"), ("music", "\"song.mp3\", loud=80  your music under the film"), ("film", "style=\"launch\"  a ready video"), ("picture", "view=\"low\""),
 ];
 /// Whether a line uses one of these words.
 pub fn is_word(line: &str) -> bool { line.trim_start().split_once('(').is_some_and(|(w, _)| HELP.iter().any(|h| h.0 == w.trim_end())) }
@@ -62,6 +67,8 @@ pub(crate) const GROUNDS: [(&str, Ground); 4] = [("white", Ground::White), ("gre
 pub(crate) const SIDES: [(&str, [f64; 3]); 6] = [("top", [0.0, 0.0, 1.0]), ("bottom", [0.0, 0.0, -1.0]), ("front", [0.0, -1.0, 0.0]), ("back", [0.0, 1.0, 0.0]), ("left", [-1.0, 0.0, 0.0]), ("right", [1.0, 0.0, 0.0])];
 pub(crate) const INKS: [(&str, Ink); 3] = [("print", Ink::Print), ("glossy", Ink::Gloss), ("foil", Ink::Foil)];
 pub(crate) const STARTS: [(&str, Cut); 4] = [("cut", Cut::Hard), ("mix", Cut::Mix), ("fade", Cut::Fade), ("on", Cut::On)];
+pub(crate) const COMES: [(&str, Come); 5] = [("fade", Come::Rise), ("words", Come::Each), ("type", Come::Type), ("slide", Come::Slide), ("grow", Come::Grow)];
+pub(crate) const PLACES: [(&str, Place); 4] = [("below", Place::Low), ("middle", Place::Middle), ("above", Place::High), ("subtitle", Place::Under)];
 /// Paths of light for each point. A film gets its size by them, too.
 pub(crate) const QUALITIES: [(&str, u32); 3] = [("draft", 64), ("good", 256), ("best", 1024)];
 
@@ -85,14 +92,14 @@ pub struct Job {
 pub struct Save { pub file: String, pub name: String, pub bodies: Vec<Given>, /** Body `i` is called step `i + 1` in it. */ pub pic: Pic, pub joints: Joints }
 /// What a script has said so far.
 #[derive(Default)]
-pub struct Studio { pic: Pic, /** Whether the script has chosen the light, and the ground. */ lit: [bool; 2], looks: Vec<(Given, Coat)>, labels: Vec<(Given, Label)>, /** Where the pictures of labels lie. */ folder: Option<PathBuf>, scenes: Vec<Shot>, joints: Joints, pub jobs: Vec<Job>, pub saves: Vec<Save>, /** Distances that are wanted, and between which bodies. */ pub checks: Vec<(Check, Vec<Given>)>, /** The words change an open part. */ here: Option<Here> }
+pub struct Studio { /** What else a cable has to keep away from. */ pub(crate) beside_cables: Vec<Given>, pic: Pic, /** Whether the script has chosen the light, and the ground. */ lit: [bool; 2], looks: Vec<(Given, Coat)>, labels: Vec<(Given, Label)>, /** Where the pictures of labels lie. */ folder: Option<PathBuf>, scenes: Vec<Shot>, pub(crate) joints: Joints, pub jobs: Vec<Job>, pub saves: Vec<Save>, /** Distances that are wanted, and between which bodies. */ pub checks: Vec<(Check, Vec<Given>)>, /** The words change an open part. */ here: Option<Here> }
 /// What was said to an open part.
 #[derive(Default)]
 struct Here { /** So many scenes were there before. */ old: usize, cast: Option<Vec<Given>>, film: Option<bool>, eye: Option<Eye>, say: String }
 /// What a line makes of the pictures and the film of an open part.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Change { pub pic: Pic, /** A picture from here. */ pub eye: Option<Eye>, /** The scenes are new or different. */ pub scene: bool, pub say: String }
-struct Shot { scene: Scene, moves: Vec<(Given, Move)>, hide: Vec<Given> }
+struct Shot { scene: Scene, moves: Vec<(Given, Move)>, hide: Vec<Given>, /** How long it takes was not said: a voice makes it longer. */ free: bool }
 
 type Said<T> = Result<T, Refusal>;
 fn no<T>(what: impl Into<String>, fix: impl Into<String>) -> Said<T> { Err((what.into(), fix.into())) }
@@ -191,7 +198,68 @@ impl Studio {
         let Some(d) = &self.folder else { return no("the project has no folder yet to look for it", "save it first, or click Add your music") };
         let at = d.join(&file);
         if !at.is_file() { return no(format!("there is no {file} in {}", d.display()), "put the music beside the script"); }
-        self.pic.music = Some(Arc::new(app_picture::sound::read(&at).map_err(|e| (format!("{file} cannot be used: {e}"), "take an MP3".into()))?));
+        self.pic.music = Some(Arc::new(app_picture::sound::read(&at).map_err(|e| (format!("{file} cannot be used: {e}"), "take an MP3, a WAV or an M4A".into()))?));
+        Ok(())
+    }
+    /// Where a file of this name lies, beside the script.
+    fn beside_it(&self, file: &str, such: &str, what: &str) -> Said<PathBuf> {
+        if file.is_empty() || file.contains(['/', '\\']) || file == ".." { return no(format!("\"{file}\" is not a name of a file"), format!("such as \"{such}\", in the folder of the script")); }
+        let Some(d) = &self.folder else { return no("the project has no folder yet to look for it", format!("save it first, or add the {what} on the page")) };
+        let at = d.join(file);
+        if at.is_file() { Ok(at) } else { no(format!("there is no {file} in {}", d.display()), format!("put the {what} beside the script")) }
+    }
+    /// Words of a scene: what they say, how they come and where they stand.
+    fn written(c: &mut Call, s: &mut Scene) -> Said<()> {
+        (s.title, s.say) = (text(c, "title").unwrap_or_default(), text(c, "say").unwrap_or_default());
+        if let Some(w) = text(c, "come") { s.come = one(&COMES, "way for words", &w)?; }
+        if let Some(w) = text(c, "place") { s.place = one(&PLACES, "place for words", &w)?; }
+        Ok(())
+    }
+    fn push(&mut self, scene: Scene, free: bool) -> Said<()> {
+        let all: f64 = self.scenes.iter().map(|s| s.scene.long).sum::<f64>() + scene.long;
+        if all > app_doc::reel::LONGEST { return no("the film gets longer than ten minutes", "make two films"); }
+        self.scenes.push(Shot { scene, moves: vec![], hide: vec![], free });
+        Ok(())
+    }
+    /// A film or a picture of one's own is a scene.
+    fn clip(&mut self, c: &mut Call) -> Said<()> {
+        let file = text(c, "file").unwrap_or_default();
+        if self.pic.reel.clip(&file).is_none() {
+            let at = self.beside_it(&file, "tour.mp4", "film")?;
+            let clip = app_picture::clip::read(&at, &|_| true).map_err(|e| (format!("{file} cannot be used: {e}"), "take an MP4, a MOV, a PNG or a JPG".to_string()))?;
+            self.pic.reel.take_clip(clip);
+        }
+        let ms = self.pic.reel.clip(&file).map_or(0, |c| c.ms);
+        let own = f64::from(ms) / 1000.0;
+        let from = num(c, "at").map_or(Ok(0.0), |v| if ms == 0 { no("a picture has no beginning", "leave at= out") } else { within(v, "at", 0.0, (own - 0.25).max(0.0)) })?;
+        let speed = num(c, "speed").map_or(Ok(1.0), |v| if ms == 0 { no("a picture has no speed", "near=[1,1.15] brings it nearer") } else { within(v, "speed", 0.1, 20.0) })?;
+        let long = num(c, "long").map(|v| within(v, "long", 0.25, 120.0)).transpose()?;
+        let near = match c.take("near") { None => [1.0; 2], Some(Datum::Num(v)) => [v, v], Some(d) => nums(&d).and_then(|l| l.try_into().ok()).ok_or(("near is one number or two".to_string(), "near=1.2, or near=[1,1.15] for the beginning and the end".to_string()))? };
+        for v in near { within(v, "near", 0.1, 20.0)?; }
+        let cut = text(c, "start").map_or(Ok(Cut::Hard), |s| one(&STARTS, "start", &s))?;
+        if cut == Cut::On { return no("a clip cannot go on from the part", "start=\"mix\", \"fade\" or \"cut\""); }
+        let whole = matches!(c.take("whole"), Some(Datum::Bool(true)));
+        let loud = num(c, "loud").map_or(Ok(100.0), |v| within(v, "loud", 0.0, 200.0))?;
+        let last = self.scenes.last().map(|s| s.scene.to).unwrap_or_default();
+        let mut scene = Scene { long: long.unwrap_or(if ms == 0 { 4.0 } else { (((own - from) / speed * 100.0).floor() / 100.0).clamp(0.25, 120.0) }), from: last, to: last, pace: Pace::Even, cut, show: Some(Show { clip: file, from, speed, loud, whole, near }), ..Scene::default() };
+        Self::written(c, &mut scene)?;
+        self.push(scene, long.is_none() && ms == 0)
+    }
+    /// Something spoken belongs to the scene before it.
+    fn voice(&mut self, c: &mut Call) -> Said<()> {
+        let file = text(c, "file").unwrap_or_default();
+        let at = num(c, "start").map_or(Ok(0.2), |v| within(v, "start", 0.0, 120.0))?;
+        let loud = num(c, "loud").map_or(Ok(100.0), |v| within(v, "loud", 0.0, 200.0))?;
+        if self.scenes.is_empty() { return no("there is no scene yet", "put scene(...) before it"); }
+        if self.pic.reel.voice(&file).is_none() {
+            let p = self.beside_it(&file, "words.wav", "voice")?;
+            self.pic.reel.take_voice(app_picture::sound::read(&p).map_err(|e| (format!("{file} cannot be used: {e}"), "take an MP3, a WAV or an M4A".to_string()))?);
+        }
+        let ends = at + self.pic.reel.voice(&file).map_or(0.0, |v| f64::from(v.ms) / 1000.0) + 0.6;
+        if let Some(s) = self.scenes.last_mut() {
+            s.scene.voice = Some(Voice { sound: file, at, loud });
+            if s.free { s.scene.long = s.scene.long.max((ends * 10.0).ceil() / 10.0).min(120.0); }
+        }
         Ok(())
     }
     fn label(&mut self, c: &mut Call) -> Said<()> {
@@ -213,7 +281,7 @@ impl Studio {
 
     /// For an open part: the words change `pic`, and `scenes` are those that its film has now.
     pub fn over(pic: &Pic, scenes: &[Scene]) -> Self {
-        let scenes: Vec<Shot> = scenes.iter().map(|s| Shot { scene: s.clone(), moves: vec![], hide: vec![] }).collect();
+        let scenes: Vec<Shot> = scenes.iter().map(|s| Shot { scene: s.clone(), moves: vec![], hide: vec![], free: false }).collect();
         Self { pic: pic.clone(), here: Some(Here { old: scenes.len(), ..Here::default() }), scenes, ..Self::default() }
     }
     fn told(&mut self, say: impl FnOnce() -> String) { if let Some(h) = &mut self.here { h.say = say(); } }
@@ -241,6 +309,7 @@ impl Studio {
                 l.push(n);
             }
             pic.reel = Reel { style: None, scenes: l, ..pic.reel };
+            pic.reel.tidy();
         }
         if touched || film == Some(true) { if pic.film == 0 { pic.film = 6; } } else if film == Some(false) { pic.film = 0; }
         Ok(Change { pic, eye, scene: touched, say })
@@ -265,7 +334,8 @@ impl Studio {
 
     fn scene(&mut self, c: &mut Call) -> Said<()> {
         let old = self.scenes.last().map(|s| s.scene.to);
-        let long = num(c, "long").map_or(Ok(3.0), |v| within(v, "long", 0.25, 120.0))?;
+        let said = num(c, "long");
+        let long = said.map_or(Ok(3.0), |v| within(v, "long", 0.25, 120.0))?;
         let view = c.take("view").map(|d| eye(&d, "view")).transpose()?;
         let to = c.take("to").map(|d| eye(&d, "to")).transpose()?;
         let blur: Option<[f64; 2]> = match c.take("blur") {
@@ -290,11 +360,9 @@ impl Studio {
         for a in apart { within(a, "apart", 0.0, 1.0)?; }
         let turn = num(c, "turn").unwrap_or(0.0);
         let even = if let Some(Datum::Bool(b)) = c.take("even") { b } else { turn != 0.0 };
-        let scene = Scene { long, from, to, pace: if even { Pace::Even } else { Pace::Soft }, turn, apart, title: text(c, "title").unwrap_or_default(), say: text(c, "say").unwrap_or_default(), cut, ..Scene::default() };
-        let all: f64 = self.scenes.iter().map(|s| s.scene.long).sum::<f64>() + long;
-        if all > app_doc::reel::LONGEST { return no("the film gets longer than ten minutes", "make two films"); }
-        self.scenes.push(Shot { scene, moves: vec![], hide: vec![] });
-        Ok(())
+        let mut scene = Scene { long, from, to, pace: if even { Pace::Even } else { Pace::Soft }, turn, apart, cut, ..Scene::default() };
+        Self::written(c, &mut scene)?;
+        self.push(scene, said.is_none())
     }
     fn animate(&mut self, c: &mut Call) -> Said<()> {
         // a joint goes somewhere, and takes along what hangs on it
@@ -371,7 +439,7 @@ impl Studio {
         if most == 0 { return no(format!("{} is fixed", q.name), "give it a kind that moves"); }
         if l.is_empty() || l.len() > most { return no(format!("{} has {most} number{}", q.name, if most == 1 { "" } else { "s" }), if most == 1 { "to=45".to_string() } else { format!("to={}, in this order: {}", ["", "45", "[5,45]", "[5,5,45]"][most], q.kind.values().iter().map(|v| v.1).collect::<Vec<_>>().join(", ")) }); }
         if let Some((v, lo, hi)) = l.first().map(|v| (*v, q.lo, q.hi)) { if lo.is_some_and(|l| v < l) || hi.is_some_and(|h| v > h) { return no(format!("{} only goes from {} to {}", q.name, lo.map_or("anywhere".into(), |v| v.to_string()), hi.map_or("anywhere".into(), |v| v.to_string())), "stay within min= and max= of the joint"); } }
-        if let Some(k) = self.joints.links.iter().find(|k| k.1 == j) { return no(format!("{} follows {}", q.name, self.joints.list[k.0].name), "move that one"); }
+        if let Some(k) = self.joints.links.iter().find(|k| k.b == j) { return no(format!("{} follows {}", q.name, self.joints.list[k.a].name), "move that one"); }
         Ok(l)
     }
     fn clearance(&mut self, c: &mut Call) -> Said<()> {
@@ -383,6 +451,33 @@ impl Studio {
         let mut l = vec![];
         if let Some(d) = c.take("what") { bodies(d, &mut l); } else { for g in self.joints.list.iter().flat_map(|j| j.a.iter().chain(&j.b)).chain(&self.joints.held) { if place(g, &l).is_none() { l.push(g.clone()); } } }
         self.checks.push((Check { joint: j, to, gap, steps, joints: self.joints.clone() }, l));
+        Ok(())
+    }
+    fn cable(&mut self, c: &mut Call) -> Said<()> {
+        let one_body = |c: &mut Call, k: &str| { let mut l = vec![]; if let Some(d) = c.take(k) { bodies(d, &mut l); } if l.len() == 1 { Ok(l.remove(0)) } else { no(format!("{k} has to be one body"), c.usage()) } };
+        let ends = [one_body(c, "a")?, one_body(c, "b")?];
+        let there = |c: &mut Call, k: &str| point(c, k)?.ok_or_else(|| (format!("where is {k}?"), format!("{k}=[x,y,z], a place on its body")));
+        let (at, end) = (there(c, "at")?, there(c, "end")?);
+        let way = |c: &mut Call, k: &str| -> Said<Option<[f64; 3]>> { let v = point(c, k)?; if v == Some([0.0; 3]) { return no(format!("{k} has no direction"), format!("{k}=Z, the way out of the plug")); } Ok(v.map(|v| { let n = v.iter().map(|x| x * x).sum::<f64>().sqrt(); v.map(|x| x / n) })) };
+        let (out, back) = (way(c, "out")?, way(c, "back")?);
+        let mut by = vec![];
+        if let Some(d) = c.take("by") {
+            let Datum::List(l) = d else { return no("by= wants places", "by=[[x,y,z],[x,y,z]]") };
+            for d in &l { let Some([x, y, z]) = nums(d).and_then(|l| <[f64; 3]>::try_from(l).ok()) else { return no("by= wants places", "by=[[x,y,z],[x,y,z]]") }; by.push([x, y, z]); }
+        }
+        let sort = text(c, "kind").map_or(Ok(Sort::Cable), |s| one(&[("cable", 0), ("bundle", 1), ("hose", 2), ("pipe", 3)], "kind", &s).map(|i: usize| [Sort::Cable, Sort::Bundle, Sort::Hose, Sort::Pipe][i].clone()))?;
+        let mut more = |k: &str, lo: f64, hi: f64| num(c, k).map(|v| within(v, k, lo, hi)).transpose();
+        let (d, wires, bend, gap, long, wall) = (more("d", 0.2, 500.0)?, more("wires", 1.0, 200.0)?, more("bend", 0.1, 5000.0)?, more("gap", 0.0, 100.0)?, more("long", 1.0, 1e5)?, more("wall", 0.05, 100.0)?);
+        if wires.is_some() && !sort.wired() { return no("only a cable or a bundle has wires", "leave wires= out"); }
+        let n = self.joints.cables.len() + 1;
+        let name = text(c, "name").filter(|n| !n.trim().is_empty()).unwrap_or_else(|| if n == 1 { sort.name().into() } else { format!("{} {n}", sort.name()) });
+        if let Some(d) = c.take("what") { bodies(d, &mut self.beside_cables); }
+        let mut stops = vec![Stop { id: 1, on: 0, at, way: out, ..Stop::default() }];
+        for (i, p) in by.into_iter().enumerate() { stops.push(Stop { id: i as u32 + 3, on: 0, at: p, ..Stop::default() }); }
+        stops.push(Stop { id: 2, on: 1, at: end, way: back, ..Stop::default() });
+        let wires = (0..wires.unwrap_or(0.0).round() as usize).map(|i| Wire { name: format!("{}", i + 1), color: COLORS[i % (COLORS.len() - 1)].0.into(), ..Wire::default() }).collect();
+        let d = d.or((!sort.wired()).then_some(6.0));
+        self.joints.cables.push(Lay { cable: Cable { name, stops, wires, d, bend, long, gap: gap.unwrap_or(1.0), wall: wall.unwrap_or(1.0), sort, ..Cable::default() }, ends });
         Ok(())
     }
     fn assembly(&mut self, c: &mut Call) -> Said<()> {
@@ -407,7 +502,8 @@ impl Studio {
         }
         // nothing was said: the part as it sells best
         let style = style.or(scenes.is_empty().then_some(Style::Launch));
-        j.pic.reel = Reel { style, scenes, ..Reel::default() };
+        j.pic.reel = Reel { style, scenes, clips: j.pic.reel.clips, voices: j.pic.reel.voices, ..Reel::default() };
+        j.pic.reel.tidy();
         j.pic.film = 6;
         if style == Some(Style::Launch) && self.lit == [false; 2] { (j.pic.light, j.pic.ground) = (Light::Studio, Ground::Dark); }
         self.jobs.push(j);
@@ -483,16 +579,18 @@ impl World for Studio {
             }
             "lens" => { self.pic.lens = within(num(&mut c, "mm").unwrap_or(50.0), "mm", 16.0, 300.0)?; self.pic.deep = num(&mut c, "deep").map_or(Ok(0.0), |v| within(v, "deep", 0.1, 10000.0))?; }
             "scene" => self.scene(&mut c)?,
+            "clip" => self.clip(&mut c)?,
+            "voice" => self.voice(&mut c)?,
             "animate" => self.animate(&mut c)?,
             "join" => return self.join(&mut c),
             "hold" => for d in std::mem::take(&mut c.rest) { bodies(d, &mut self.joints.held); },
             "couple" => {
                 let (a, b) = { let (a, b) = (c.take("a"), c.take("b")); (self.joint(a)?, self.joint(b)?) };
-                let ratio = num(&mut c, "ratio").unwrap_or(1.0);
+                let rate = match c.take("ratio") { Some(Datum::Text(s)) => Rate::Seen(Some(one(&TIES, "link", &s)?)), Some(Datum::Num(v)) => Rate::By(v), _ => Rate::Seen(None) };
                 if a == b { return no("a joint cannot follow itself", "couple(j1,j2,ratio=-2)"); }
                 for j in [a, b] { if self.joints.list[j].kind.free() == 0 { return no(format!("{} is fixed", self.joints.list[j].name), "give it a kind that moves"); } }
-                if ratio == 0.0 { return no("the ratio is 0", "how far the second one goes when the first goes 1, below 0 for the other way"); }
-                self.joints.links.push((a, b, ratio));
+                if rate == Rate::By(0.0) { return no("the ratio is 0", "how far the second one goes when the first goes 1, below 0 for the other way"); }
+                self.joints.links.push(Tie { a, b, rate });
             }
             "drive" => {
                 let j = { let d = c.take("j"); self.joint(d)? };
@@ -500,6 +598,7 @@ impl World for Studio {
                 self.joints.set.push((j, to));
             }
             "clearance" => self.clearance(&mut c)?,
+            "cable" => self.cable(&mut c)?,
             "assembly" => self.assembly(&mut c)?,
             "hide" => {
                 let mut l = vec![];
@@ -515,7 +614,7 @@ impl World for Studio {
         if word != "look" {
             self.told(|| match word {
                 "light" => "The light is set".into(), "ready_look" => "The look is set".into(), "label" => "It is on the part".into(), "lamp" => format!("Lamp {lamps} is there"), "ground" => "The ground is set".into(), "lens" => "The lens is set".into(), "music" => "The music is there. The saved video has it".into(),
-                "scene" => format!("Scene {n} is there"), "animate" => format!("It moves in scene {n}"), "hide" => format!("Hidden in scene {n}"),
+                "scene" | "clip" => format!("Scene {n} is there"), "voice" => format!("It is spoken in scene {n}"), "animate" => format!("It moves in scene {n}"), "hide" => format!("Hidden in scene {n}"),
                 "film" => "The video is set. Save video makes the file".into(), _ => "The picture is set. Save picture makes the file".into(),
             });
         }

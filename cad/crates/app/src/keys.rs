@@ -83,9 +83,10 @@ pub fn said(s: &str) -> String { s.split("**").enumerate().map(|(i, w)| if i % 2
 
 impl App {
     /// The keys of the place one is in.
-    pub fn moved(&self) -> &Moved { &self.moved[self.session().is_some() as usize] }
+    /// While a form is shaped they stay as they are: its tools have few, and none of them can be moved.
+    pub fn moved(&self) -> &Moved { &self.moved[if self.shaping().is_some() { 2 } else { self.session().is_some() as usize }] }
     /// After a rule came or went, and at the start.
-    pub fn keys_changed(&mut self) { self.moved = [Moved::of(&self.set.keys, false), Moved::of(&self.set.keys, true)]; self.dirty = true; }
+    pub fn keys_changed(&mut self) { self.moved = [Moved::of(&self.set.keys, false), Moved::of(&self.set.keys, true), Moved::default()]; self.dirty = true; }
     /// Runs what came without a key and was given this one.
     pub fn given_key(&mut self, came: &str) -> bool {
         let Some(name) = self.moved().given.iter().find(|g| g.1 == came).map(|g| g.0) else { return false };

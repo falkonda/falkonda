@@ -99,7 +99,9 @@ impl Assembly {
             let g = g as u32;
             let mut have = base.iter().filter(|b| b.0 == g).count();
             while have < free.dims[g as usize] {
-                let best = group.vars.iter().filter(|v| m.vars[**v as usize].ball == NONE).map(|&v| (left(&base, v), v)).max_by(|a, b| (a.0.0).total_cmp(&b.0.0));
+                let lift = |v: u32| m.rows.iter().any(|r| r.law.is_some() && r.terms.iter().any(|t| m.dofs[t.0 as usize].var == v));
+                // what a cam lifts stands still for a part of its turn, so it leads only where nothing else can
+                let best = group.vars.iter().filter(|v| m.vars[**v as usize].ball == NONE).map(|&v| (left(&base, v), v)).max_by(|a, b| { let w = |q: &((f64, f64, Vec<f64>), u32)| if lift(q.1) { 1e-3 * q.0.0 } else { q.0.0 }; w(a).total_cmp(&w(b)) });
                 let Some(((n, all, c), v)) = best else { break };
                 if !(n > 1e-4 * all.max(1e-9 * m.size)) { break; }
                 base.push((g, c));
@@ -188,9 +190,10 @@ impl Ride {
     pub fn tied(&self) -> Vec<[usize; 2]> {
         let ends = |d: u32| { let e = &self.m.edges[self.m.dofs[d as usize].edge as usize]; [e.a as usize, e.b as usize] };
         let mut out: Vec<[usize; 2]> = self.m.edges.iter().map(|e| [e.a as usize, e.b as usize]).collect();
-        for x in &self.m.vars {
-            for (i, &d) in x.dofs.iter().enumerate() { for &e in &x.dofs[..i] { for a in ends(d) { for b in ends(e) { if a != 0 && b != 0 { out.push([a, b]); } } } } }
-        }
+        let mut meet = |d: u32, e: u32| for a in ends(d) { for b in ends(e) { if a != 0 && b != 0 { out.push([a, b]); } } };
+        for x in &self.m.vars { for (i, &d) in x.dofs.iter().enumerate() { for &e in &x.dofs[..i] { meet(d, e); } } }
+        // a cam and its follower
+        for r in &self.m.rows { let l: Vec<u32> = r.dofs().collect(); for (i, &d) in l.iter().enumerate() { for &e in &l[..i] { meet(d, e); } } }
         for t in &mut out { t.sort_unstable(); }
         out.sort_unstable();
         out.dedup();

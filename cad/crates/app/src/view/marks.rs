@@ -19,7 +19,7 @@ use std::collections::HashSet;
 
 /// A line of the overlay, with a bright rim behind it.
 pub struct Stroke { pub pts: Vec<Pt>, pub w: f32, pub c: Color, pub dash: Option<[f32; 2]> }
-pub enum Ink { Line(Stroke), Tip(Pt, Pt, Pt, Color), Dot(Pt, f32, Color), /** A line of a letter, on a broader rim so that it can be read on anything. */ Word(Vec<Pt>, f32, Color) }
+pub enum Ink { Line(Stroke), /** A broad arrow of seven corners, from the end of its shaft round its head and back, with a rim. */ Fill(Vec<Pt>, Color, Color), Tip(Pt, Pt, Pt, Color), Dot(Pt, f32, Color), /** A line of a letter, on a broader rim so that it can be read on anything. */ Word(Vec<Pt>, f32, Color) }
 
 pub enum Word { Num(N), /** A number with words around it. */ Told(N, fn(f64) -> String), Say(String) }
 pub enum Mark {
@@ -43,6 +43,8 @@ impl Plate {
     /// The tip of an arrow at `p` that points along `d`.
     pub fn tip(&mut self, p: Pt, d: Pt, c: Color) { let s = d.side() * 1.7; let q = p - d * 9.0; self.inks.push(Ink::Tip(p, q + s, q - s, c)); }
     pub fn free(&self, r: Rect) -> bool { let r = rect(r.x - 3.0, r.y - 1.0, r.w + 6.0, r.h + 2.0); !self.boxes.iter().any(|b| !b.meet(r).is_empty()) }
+    /// Keeps numbers away from a dot that is there to be clicked.
+    pub fn spare(&mut self, p: Pt, r: f32) { self.boxes.push(rect(p.x - r, p.y - r, 2.0 * r, 2.0 * r)); }
     /// Puts something with its middle at `m`, inside the stage.
     pub fn put(&mut self, m: Pt, w: f32, h: f32, e: El) -> Rect {
         let r = self.room;
@@ -63,8 +65,8 @@ impl Plate {
         let inks = std::mem::take(&mut self.inks);
         let (halo, k) = (t.halo.fade(0.86), t.halo_w);
         draw(move |b: &mut Brush<'_>, _| {
-            for i in &inks { match i { Ink::Line(s) => b.lines(&s.pts, s.w + k, halo), Ink::Dot(p, r, _) => b.disc(*p, r + k / 2.0, halo, 0.0, Color::NONE), Ink::Word(p, w, _) => b.lines(p, w + k + 1.0, halo), Ink::Tip(..) => {} } }
-            for i in &inks { match i { Ink::Line(s) => if let Some(d) = s.dash { b.dashes(&s.pts, s.w, d, s.c) } else { b.lines(&s.pts, s.w, s.c) }, Ink::Dot(p, r, c) => b.disc(*p, *r, *c, 0.0, Color::NONE), Ink::Word(p, w, c) => b.lines(p, *w, *c), Ink::Tip(p, q, s, c) => b.triangle(*p, *q, *s, *c) } }
+            for i in &inks { match i { Ink::Line(s) => b.lines(&s.pts, s.w + k, halo), Ink::Dot(p, r, _) => b.disc(*p, r + k / 2.0, halo, 0.0, Color::NONE), Ink::Word(p, w, _) => b.lines(p, w + k + 1.0, halo), Ink::Fill(p, _, rim) => { let mut q = p.clone(); q.extend(p.first()); b.lines(&q, 3.5, *rim); } Ink::Tip(..) => {} } }
+            for i in &inks { match i { Ink::Line(s) => if let Some(d) = s.dash { b.dashes(&s.pts, s.w, d, s.c) } else { b.lines(&s.pts, s.w, s.c) }, Ink::Dot(p, r, c) => b.disc(*p, *r, *c, 0.0, Color::NONE), Ink::Word(p, w, c) => b.lines(p, *w, *c), Ink::Tip(p, q, s, c) => b.triangle(*p, *q, *s, *c), Ink::Fill(p, c, _) => if let [a, h, l, tip, r, i, z] = p[..] { b.slab(a, h, z, *c); b.triangle(l, tip, r, *c); let _ = i; } } }
         }).cover().through()
     }
 }
@@ -232,13 +234,13 @@ pub fn of_step(v: &V<'_>, id: u32) -> Vec<Mark> {
             if e.shape == Round3::Cone { out.push(Mark::Dim { n: num("h"), a: c + f.x() * (val(&e.d) / 2.0), b: c + f.x() * (val(&e.d) / 2.0) + f.z() * val(&e.h), out: f.x(), px: 30.0, cut }); out.push(Mark::Round { n: num("d2"), c: c + f.z() * val(&e.h), z: f.z(), r: val(&e.d2) / 2.0, dia: true, turn: 2.2, px: 30.0, cut }); }
             if e.shape == Round3::Ring { out.push(Mark::Label { p: c + f.y() * (val(&e.d) / 2.0) + f.z() * (val(&e.d2) / 2.0), d: pt(-34.0, -40.0), words: vec![Word::Num(num("d2"))], cut }); }
         },
-        Does::Hole(h) => if let Some(f) = w.frame(&h.on) {
-            let i = w.tool.as_ref().filter(|t| t.step == Some(id)).and_then(|t| t.spot).unwrap_or(0).min(h.spots.len().saturating_sub(1));
-            if let Some(p) = w.spot_at(h, i) {
+        Does::Hole(h) => if let Some((f, all)) = w.drilled(h) {
+            let i = w.tool.as_ref().filter(|t| t.step == Some(id)).and_then(|t| t.spot).unwrap_or(0).min(all.len().saturating_sub(1));
+            if let Some(p) = all.get(i).copied() {
                 if h.fit == Fit::Plain {
                     if h.head != Head::None { out.push(Mark::Round { n: num("seat"), c: p, z: f.z(), r: val(&h.seat) / 2.0, dia: true, turn: 3.74, px: 46.0, cut }); }
                     out.push(Mark::Round { n: num("d"), c: p, z: f.z(), r: val(&h.d) / 2.0, dia: true, turn: 4.57, px: 54.0, cut });
-                } else { let many = if h.circle.is_some() { 0 } else { h.spots.len() }; out.push(Mark::Label { p, d: pt(34.0, -44.0), words: vec![Word::Say(if many > 1 { format!("{many} × {}", h.screw) } else { h.screw.clone() })], cut }); }
+                } else { let many = if h.circle.is_some() { 0 } else { all.len() }; out.push(Mark::Label { p, d: pt(34.0, -44.0), words: vec![Word::Say(if many > 1 { format!("{many} × {}", h.screw) } else { h.screw.clone() })], cut }); }
                 if let Some(c) = &h.circle {
                     let r = val(&c.d) / 2.0;
                     let ring: Vec<Vec3> = (0..=72).map(|i| { let a = i as f64 / 72.0 * std::f64::consts::TAU; p + f.x() * (r * a.cos()) + f.y() * (r * a.sin()) }).collect();
@@ -246,7 +248,7 @@ pub fn of_step(v: &V<'_>, id: u32) -> Vec<Mark> {
                     out.push(Mark::Round { n: num("circle"), c: p, z: f.z(), r, dia: true, turn: 2.06, px: 40.0, cut: false });
                     let a = val(&c.turn).to_radians();
                     out.push(Mark::Label { p: p + f.x() * (r * a.cos()) + f.y() * (r * a.sin()), d: pt(-46.0, 40.0), words: vec![Word::Told(num("n"), |v| format!("{}×", fmt(v, 0)))], cut: false });
-                } else if h.spots.len() <= 1 || w.holds() {
+                } else if h.of == 0 && (h.spots.len() <= 1 || w.holds()) {
                     // how far it is from the middle of the face, along both directions
                     if let Some(s) = h.spots.get(i) {
                         let (x, y) = (val(&s.x), val(&s.y));
@@ -354,7 +356,7 @@ pub fn of_step(v: &V<'_>, id: u32) -> Vec<Mark> {
         Does::Hem(q) => if let Some(p) = own_spot(w, id) { out.push(Mark::Label { p, d: pt(44.0, -40.0), words: vec![Word::Num(num(if q.curl == Curl::Rolled { "d" } else { "l" }))], cut: false }); },
         Does::Fold(q) => if let Some(p) = own_spot(w, id) { out.push(Mark::Label { p, d: pt(44.0, -40.0), words: vec![Word::Num(num(if q.jog.is_some() { "jog" } else { "angle" }))], cut: false }); },
         Does::Sweep(e) if e.wire.is_some() => if let Some(p) = own_spot(w, id) { out.push(Mark::Label { p, d: pt(44.0, -40.0), words: vec![Word::Num(num("d"))], cut }); },
-        Does::Plane(e) => if let Some(f) = w.frame(&e.from) { let c = w.plane_middle(&On::Plane(id), &f); let r = w.plane_half() * 0.8; let b = f.to_world(Vec3::new(c.x + r, c.y - r, 0.0)); out.push(Mark::Dim { n: num("d"), a: b, b: b + f.z() * val(&e.d), out: f.x(), px: 22.0, cut: false }); },
+        Does::Plane(e) if e.how == app_doc::steps::Lies::Off => if let Some(f) = w.frame(&e.from) { let c = w.plane_middle(&On::Plane(id), &f); let r = w.plane_half() * 0.8; let b = f.to_world(Vec3::new(c.x + r, c.y - r, 0.0)); out.push(Mark::Dim { n: num("d"), a: b, b: b + f.z() * val(&e.d), out: f.x(), px: 22.0, cut: false }); },
         _ => {}
     }
     out
@@ -508,9 +510,11 @@ impl Plate {
                     }
                 }
                 if els.is_empty() { return; }
-                let mut k = at + d;
                 let mid = |k: Pt| pt(if d.x >= 0.0 { k.x + wide / 2.0 } else { k.x - wide / 2.0 }, k.y);
-                for _ in 0..7 { let q = mid(k); if self.free(rect(q.x - wide / 2.0, q.y - 11.0, wide, 22.0)) { break; } k.y += if d.y < 0.0 { -12.0 } else { 12.0 }; }
+                // further and further out, then the same on the other side
+                let up = if d.y < 0.0 { -12.0 } else { 12.0 };
+                let ways: Vec<Pt> = [1.0, -1.0].iter().flat_map(|s| (0..8).map(move |i| at + pt(d.x, s * (d.y + up * i as f32)))).collect();
+                let k = ways.iter().copied().find(|k| { let q = mid(*k); self.room.has(pt(q.x, q.y)) && self.free(rect(q.x - wide / 2.0, q.y - 11.0, wide, 22.0)) }).unwrap_or(ways[7]);
                 let b = self.put(mid(k), wide, 22.0, row().round(R1).fill(t.halo.fade(0.84)).kids(els));
                 let end = pt(if b.mid().x > at.x { b.x } else { b.right() }, b.mid().y);
                 self.line(vec![at, end], 1.25, c, false);

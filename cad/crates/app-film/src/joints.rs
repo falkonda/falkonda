@@ -4,8 +4,10 @@
 //! built at the end of a script. What has to be looked up on them, such as the axis of a pin, is therefore looked up afterwards.
 use crate::same::one_of_many;
 use crate::words::{Given, place};
-use app_doc::app_joint::{Assembly, CompId, Connector, JointId, Kind, Leg, Unit, Vec3};
+use app_doc::app_joint::{Assembly, CompId, Connector, How, JointId, Kind, Leg, Unit, Vec3};
+use app_doc::assembly;
 use app_doc::reel::Drive;
+use app_gear::Sort;
 use app_stage::Mesh;
 use app_stage::touch::{Gap, Skin, Under};
 use kern_math::{Aabb3, Transform};
@@ -24,6 +26,13 @@ pub const KINDS: [(&str, Kind); 8] = [
 
 #[derive(Clone, Debug)]
 pub struct Join { pub a: Vec<Given>, pub b: Vec<Given>, pub kind: Kind, pub at: Option<[f64; 3]>, pub axis: Option<[f64; 3]>, pub lo: Option<f64>, pub hi: Option<f64>, pub name: String }
+/// How far a joint goes for another one.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Rate { /** So many times as far. */ By(f64), /** Read off the shapes: as this sort, or as what fits best. */ Seen(Option<Sort>) }
+#[derive(Clone, Copy, Debug)]
+pub struct Tie { pub a: usize, pub b: usize, pub rate: Rate }
+/// What a script calls them.
+pub const TIES: [(&str, Sort); 4] = [("gears", Sort::Gears), ("belt", Sort::Belt), ("rack", Sort::Rack), ("cam", Sort::Cam)];
 /// A movement whose distances are wanted.
 #[derive(Clone, Debug)]
 pub struct Check { pub joint: usize, pub to: Vec<f64>, /** Nothing may come nearer than this. */ pub gap: Option<f64>, pub steps: usize, /** The joints as they were said until then. */ pub joints: Joints }
@@ -33,14 +42,16 @@ pub struct Check { pub joint: usize, pub to: Vec<f64>, /** Nothing may come near
 pub struct Joints {
     pub list: Vec<Join>,
     pub held: Vec<Given>,
-    /// The second one turns so many times as far as the first.
-    pub links: Vec<(usize, usize, f64)>,
+    /// The second one follows the first.
+    pub links: Vec<Tie>,
     /// Where joints stand, one after the other.
     pub set: Vec<(usize, Vec<f64>)>,
+    /// What runs between them.
+    pub cables: Vec<crate::cables::Lay>,
 }
 
 /// The joints on real bodies.
-pub struct Mech { pub asm: Assembly, /** For each body that was asked for. */ pub comps: Vec<CompId>, pub joints: Vec<JointId> }
+pub struct Mech { pub asm: Assembly, /** For each body that was asked for. */ pub comps: Vec<CompId>, pub joints: Vec<JointId>, /** What the links were read off. */ pub drives: BTreeMap<u32, assembly::Drive> }
 
 fn v(p: [f64; 3]) -> Vec3 { Vec3::new(p[0], p[1], p[2]) }
 fn called(g: &Given) -> String { g.name.as_deref().unwrap_or("a body").to_string() }
@@ -99,16 +110,36 @@ impl Joints {
             if j.kind.free() > 0 { ask = ask.limits_of(0, j.lo, j.hi); }
             joints.push(asm.tie(ask).map_err(|e| wrong(e.why))?);
         }
-        for &(a, b, ratio) in &self.links { asm.link(joints[a], joints[b], ratio, Some(0.0)).map_err(|e| format!("{} and {}: {}", self.list[a].name, self.list[b].name, e.why))?; }
+        let mut drives = BTreeMap::new();
+        for t in &self.links {
+            let (x, y) = (&self.list[t.a], &self.list[t.b]);
+            let wrong = |e: String| format!("{} and {}: {e}", x.name, y.name);
+            let want = match t.rate { Rate::By(r) => { asm.link(joints[t.a], joints[t.b], r, Some(0.0)).map_err(|e| wrong(e.why))?; continue } Rate::Seen(w) => w };
+            let shapes = |j: &Join| -> Result<Vec<Mesh>, String> { Ok(j.a.iter().map(|g| seen(g, built)).collect::<Result<Vec<_>, _>>()?.into_iter().flatten().map(|s| mesh(&s)).collect()) };
+            let (sa, sb) = (shapes(x)?, shapes(y)?);
+            fn stand(l: &[Mesh]) -> Vec<app_gear::Body<'_>> { l.iter().map(|m| app_gear::Body { mesh: m, at: Transform::IDENTITY }).collect() }
+            let (ca, cb) = (carries[of(&x.a[0])], carries[of(&y.a[0])]);
+            let l = app_gear::offers(&asm, ca, cb, &stand(&sa), &stand(&sb)).map_err(wrong)?;
+            let o = match want {
+                None => l.into_iter().find(|o| o.sure).ok_or_else(|| wrong("their shapes do not say how they drive each other, so say it: couple(j1,j2,-0.5)".into()))?,
+                Some(s) => l.into_iter().find(|o| o.sort == s).ok_or_else(|| wrong(format!("they are no {}", TIES.iter().find(|t| t.1 == s).map_or("pair", |t| t.0))))?,
+            };
+            if let Some(w) = o.warn { return Err(wrong(w)); }
+            // it stands where it was built, also where that leaves a gap to a cam
+            let mut c = o.couple;
+            c.offset = Some(match &c.how { How::Cam(law) => -law.look(0.0).0, _ => 0.0 });
+            let l = asm.couple(c).map_err(|e| wrong(e.why))?;
+            drives.insert(l.number(), assembly::Drive { a: ca.number(), b: cb.number(), own: false, da: o.wheels.a, db: o.wheels.b });
+        }
         let s = asm.solve();
         if !s.ok { return Err("the joints do not fit together as the bodies stand".into()); }
         for (j, to) in &self.set { for (k, to) in to.iter().enumerate() { asm.go(joints[*j].val(k as u8), *to).map_err(|e| format!("{}: {}", self.list[*j].name, e.why))?; } }
-        Ok(Mech { asm, comps: comps[..bodies.len()].to_vec(), joints })
+        Ok(Mech { asm, comps: comps[..bodies.len()].to_vec(), joints, drives })
     }
 
     /// Shows by itself how it moves: each joint that has two ends once there and back, or a single one without ends all the way round.
     pub fn shows(&self) -> (Vec<Drive>, f64) {
-        let leads = |i: usize| !self.links.iter().any(|l| l.1 == i);
+        let leads = |i: usize| !self.links.iter().any(|l| l.b == i);
         let now = |i: usize| self.set.iter().rev().find(|s| s.0 == i).and_then(|s| s.1.first().copied()).unwrap_or(0.0);
         let (mut out, mut at) = (vec![], 0.0);
         let mut go = |joint: usize, to: f64| { out.push(Drive { joint: joint as u32, value: 0, to, from: at, until: at + 2.0 }); at += 2.0; };
@@ -123,7 +154,7 @@ impl Joints {
     }
 }
 
-fn fine(b: &Body) -> Result<Fine, String> { let s = b.bounds().map_err(|e| e.message)?.size().norm(); Ok(Fine { chord: (s / 4000.0).clamp(0.002, 0.2), turn: 0.1, small: 0.0 }) }
+pub(crate) fn fine(b: &Body) -> Result<Fine, String> { let s = b.bounds().map_err(|e| e.message)?.size().norm(); Ok(Fine { chord: (s / 4000.0).clamp(0.002, 0.2), turn: 0.1, small: 0.0 }) }
 fn seen(g: &Given, built: &Built) -> Result<Vec<Shown>, String> {
     built.get(&g.id).ok_or_else(|| format!("{} was not built", called(g)))?.iter().map(|b| show(b, fine(b)?).map_err(|e| e.message)).collect()
 }
@@ -168,14 +199,17 @@ fn seat(j: &Join, built: &Built) -> Result<(Vec3, Vec3), String> {
     }
 }
 
+fn mesh(s: &Shown) -> Mesh {
+    let v = (0..s.at.len()).map(|i| { let (p, n) = (s.at[i], s.out[i]); [p.x as f32, p.y as f32, p.z as f32, n.x as f32, n.y as f32, n.z as f32, f32::from_bits(s.face[i])] }).collect();
+    Mesh::new(v, s.tri.clone(), s.faces.len(), vec![])
+}
 /// The surface of a body as something that can touch.
-fn skin(s: &Shown, chord: f64) -> Skin {
+pub(crate) fn skin(s: &Shown, chord: f64) -> Skin {
     let under = s.faces.iter().map(|f| (match f.sits {
         Sits::Plane { .. } => Under::Flat, Sits::Cylinder { o, axis, r } => Under::Cylinder { o, axis, r }, Sits::Cone { tip, axis, half } => Under::Cone { tip, axis, half },
         Sits::Sphere { o, r } => Under::Ball { o, r }, Sits::Torus { o, axis, major, minor } => Under::Ring { o, axis, major, minor }, Sits::Other => Under::Free,
     }, f.hollow)).collect();
-    let v = (0..s.at.len()).map(|i| { let (p, n) = (s.at[i], s.out[i]); [p.x as f32, p.y as f32, p.z as f32, n.x as f32, n.y as f32, n.z as f32, f32::from_bits(s.face[i])] }).collect();
-    Skin { mesh: Arc::new(Mesh::new(v, s.tri.clone(), s.faces.len(), vec![])), under: Arc::new(under), chord }
+    Skin { mesh: Arc::new(mesh(s)), under: Arc::new(under), chord }
 }
 
 /// Two bodies on the way, where they come nearest.

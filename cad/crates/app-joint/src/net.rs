@@ -55,7 +55,7 @@ impl Net {
         n.vars.dedup();
         if !(n.size > 0.0) { n.size = m.size; }
         for (i, &v) in n.vars.iter().enumerate() { n.index[v as usize] = i as u32; }
-        for &l in &n.loops { let c = m.chain(m.loops[l as usize].steps.clone(), |_| true); n.chains.push(c); }
+        for &l in &n.loops { let l = &m.loops[l as usize]; n.chains.push(if l.row == NONE { m.chain(l.steps.clone(), |_| true) } else { m.chain_of(l.row) }); }
         for c in &mut n.chains { for v in &mut c.cols { *v = n.index[*v as usize]; } }
         n.edges = n.vars.iter().flat_map(|&v| &m.vars[v as usize].dofs).map(|&d| m.dofs[d as usize].edge).collect();
         n.edges.sort_unstable();
@@ -84,13 +84,14 @@ impl Net {
     }
     pub fn len(&self) -> usize { self.vars.len() }
     /// Works out the joints that can have changed.
-    pub fn look(&self, m: &Mech, st: &State, look: &mut Look) { for &e in &self.edges { m.look_one(st, e, look); } }
+    pub fn look(&self, m: &Mech, st: &State, look: &mut Look) { for &e in &self.edges { m.look_one(st, e, look); } for &l in &self.loops { let r = m.loops[l as usize].row; if r != NONE { m.look_row(st, r, look); } } }
 
     /// Measures all gaps and gives the largest one, in mm.
     pub fn measure(&mut self, m: &Mech, look: &Look) -> f64 {
         let mut most = 0.0;
         for (i, &l) in self.loops.iter().enumerate() {
             let l = &m.loops[l as usize];
+            if l.row != NONE { self.gaps[i] = [look.rows[l.row as usize].off * m.weight(l), 0.0, 0.0, 0.0, 0.0, 0.0]; most = worst(most, &self.gaps[i]); continue; }
             self.ends[i] = m.end(look, &self.chains[i], &Rt::HOME);
             self.gaps[i] = m.gap(l, &self.ends[i]);
             most = worst(most, &self.gaps[i]);
@@ -102,6 +103,14 @@ impl Net {
         let mut most = 0.0;
         for (i, &l) in self.loops.iter().enumerate() {
             let l = &m.loops[l as usize];
+            if l.row != NONE {
+                let (at, w, c) = (&look.rows[l.row as usize], m.weight(l), &self.chains[i]);
+                self.gaps[i] = [at.off * w, 0.0, 0.0, 0.0, 0.0, 0.0];
+                self.slopes[i] = vec![[0.0; 6]; c.cols.len()];
+                for (n, per) in c.items.iter().zip(&at.per).filter(|(n, _)| n.col != NONE) { self.slopes[i][n.col as usize][0] += per * n.f * w / m.vars[self.vars[c.cols[n.col as usize] as usize] as usize].unit; }
+                most = worst(most, &self.gaps[i]);
+                continue;
+            }
             self.ends[i] = m.walk(look, &self.chains[i], &Rt::HOME, &mut self.go[i]);
             self.gaps[i] = m.gap(l, &self.ends[i]);
             m.slopes(l, &self.chains[i], &self.ends[i], &self.go[i], &mut self.slopes[i]);

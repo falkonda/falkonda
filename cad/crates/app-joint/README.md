@@ -9,7 +9,7 @@ Lengths are in mm, angles in degrees. It needs `kern-math` and nothing else.
 
 - Eight kinds of joint: rigid, turning, sliding, cylinder, flat, ball, screw, and a pin in a slot. Each with flip, offset, start angle,
   limits, a rest value, a driven value, and on or off.
-- Links between the numbers of joints: gears, belts, a rack.
+- Links between the numbers of joints: gears, belts, a rack, a cam whose lift is any smooth law, and planets whose carrier turns as well.
 - Loops of any kind. Joints that say the same thing twice are normal and do no harm.
 - Components inside components, to any depth. A sub-assembly moves as one piece, or is flexible and its own joints take part.
 - Joints that cannot hold together are named, as the smallest set that does not fit, in one sentence and with how far they miss.
