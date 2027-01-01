@@ -177,16 +177,7 @@ fn plain([r, g, b, _]: [f32; 4]) -> Paint {
 
 /// What is seen of something through the solder mask, as in the 3D view.
 fn coated(look: &Look, side: usize, is_copper: bool) -> Paint {
-    let light = |c: f32| c.powf(2.2);
-    let mask = look.mask[side];
-    let bright = mask[..3].iter().map(|c| light(*c)).fold(0.25, f32::max);
-    let color = std::array::from_fn(|i| {
-        let own = light(mask[i]);
-        let below = if is_copper { light(look.copper[i]) * 1.6 + 0.12 } else { light(look.body[i]) * 0.8 };
-        let c = own * if is_copper { 1.15 } else { 0.75 } * mask[3] + below * own / bright * (1.0 - mask[3]);
-        c.clamp(0.0, 1.0).powf(1.0 / 2.2)
-    });
-    Paint { color, opacity: 1.0, shine: 0.5, is_metal: false }
+    Paint { color: look.masked(side, is_copper), opacity: 1.0, shine: 0.5, is_metal: false }
 }
 
 /// Puts in one flat piece of the board, as it lies in the file, at its place.

@@ -278,9 +278,9 @@ impl App {
     }
 
     /// Makes these changes on all sheets.
-    fn change_in_table(&mut self, changes: &[Change], from: &str) {
+    fn change_in_table(&mut self, changes: &[Change], from: impl Say) {
         let Some(mut t) = self.table.take() else { return };
-        let words = self.changed_in_table(&mut t, changes, from);
+        let words = self.changed_in_table(&mut t, changes, from.english());
         match words {
             Ok(words) => t.tell(words, false),
             Err(why) => t.tell(why, true),
@@ -331,7 +331,7 @@ impl App {
             file.as_mut_os_string().push(".csv");
         }
         let name = file.file_name().unwrap_or_default().to_string_lossy().into_owned();
-        match std::fs::write(&file, write_csv(&t.table)) {
+        match ecad_save::write(&file, write_csv(&t.table)) {
             Ok(()) => t.tell(say!("{name} is written. Change it in a spreadsheet, then open it here"), false),
             Err(e) => t.tell(say!("{name} could not be written: {e}"), true),
         }
@@ -505,7 +505,7 @@ impl App {
         let texts = split(words, '\t');
         if !t.shown.is_empty() && !texts.is_empty() {
             let changes = t.put(&texts);
-            self.change_in_table(&changes, "The clipboard");
+            self.change_in_table(&changes, say!("The clipboard"));
         }
         true
     }
@@ -537,13 +537,13 @@ impl App {
         let small = text(theme::SMALL, theme::QUIET);
         let mut pressed = None;
 
-        ui.text(rest.cut_top(22.0), Side::Left, crate::app::Command::Table.name(), text(theme::TITLE, theme::TEXT).semibold());
+        ui.text(rest.cut_top(22.0), Side::Left, ecad_say::Word(crate::app::Command::Table.name()), text(theme::TITLE, theme::TEXT).semibold());
         rest.cut_top(8.0);
         let mut row = rest.cut_top(theme::BUTTON);
         let field = row.cut_left(240.0f32.min(row.w * 0.4));
         let mut starts = None;
         let filters = t.is_at(Place::Filter);
-        if a_field(ui, "table filter", field, &mut t.filter, filters, say!("Filter, such as 0402 100n")) {
+        if a_field(ui, say!("table filter"), field, &mut t.filter, filters, say!("Filter, such as 0402 100n")) {
             starts = Some(Place::Filter);
         }
         if filters {
@@ -553,7 +553,7 @@ impl App {
         if can_change {
             let place = row.cut_right(130.0);
             if let Some((Place::Column, line)) = &mut t.typing {
-                a_field(ui, "table column", place, line, true, say!("Its name"));
+                a_field(ui, say!("table column"), place, line, true, say!("Its name"));
                 t.room = place;
             } else if ui.side_button("new column", place, say!("New column…")) {
                 pressed = Some(Pressed::New);
@@ -751,8 +751,8 @@ impl App {
 }
 
 /// A field to type in, or what stands there. Gives whether one wants to type.
-fn a_field(ui: &mut Ui, name: &str, area: Area, line: &mut Line, is_open: bool, hint: impl Say) -> bool {
-    let r = ui.sense(id(name), area);
+fn a_field(ui: &mut Ui, name: impl Say, area: Area, line: &mut Line, is_open: bool, hint: impl Say) -> bool {
+    let r = ui.sense(id(name.english()), area);
     ui.frame(area, theme::SMALL_RADIUS, theme::FIELD, if is_open { ui.light } else { theme::CONTROL });
     let inner = area.inset(8.0, 0.0);
     let style = text(theme::BODY, theme::TEXT);
@@ -760,7 +760,7 @@ fn a_field(ui: &mut Ui, name: &str, area: Area, line: &mut Line, is_open: bool, 
         ui.text(inner, Side::Left, hint, text(theme::BODY, theme::FAINT));
     }
     if is_open {
-        ui.typed(id((name, "typed")), inner, line, 20.0, style);
+        ui.typed(id((name.english(), "typed")), inner, line, 20.0, style);
     } else {
         ui.text(inner, Side::Left, line.text(), style);
     }

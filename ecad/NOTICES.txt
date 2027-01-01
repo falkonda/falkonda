@@ -414,7 +414,7 @@ cargo run --release -p xtask --features pack -- pack ../kicad-symbols ../kicad-f
 ## Parts that follow from standards
 
 `standard.pack` has footprints that are our own work and take the place of KiCad's under the same names:
-screw holes, tooling holes, fiducials, net ties, test points, pin headers and sockets, chip resistors and capacitors, tantalum and electrolytic capacitors, resistors, capacitors and diodes with wires, TO-220, TO-247, TO-126, TO-92 and metal cans, crystals, inductors, fuses, LEDs with and without legs, diodes, bridge rectifiers, DIP, SO, SOJ, SOT, QFP, QFN, DFN, SON, BGA, headers of JST, Molex and Phoenix Contact, connectors of Samtec and Hirose from board to board, connectors of TE for flat cables, D-sub connectors, push buttons, steel spacers of Würth, DIP switches, varistors, terminal blocks with screws and with springs, box headers, places to solder wires to, solder jumpers, chokes and ring cores, holes to break boards apart. Crate `ecad-standard`
+screw holes, tooling holes, fiducials, net ties, test points, pin headers and sockets, chip resistors and capacitors, tantalum and electrolytic capacitors, resistors, capacitors and diodes with wires, TO-220, TO-247, TO-126, TO-92 and metal cans, crystals, inductors, fuses, LEDs with and without legs, diodes, bridge rectifiers, DIP, SO, SOJ, SOT, QFP, QFN, DFN, SON, BGA, CSP, headers of JST, Molex and Phoenix Contact, connectors of Samtec and Hirose from board to board, connectors of TE for flat cables, D-sub connectors, push buttons, USB sockets, buzzers, relays, DC/DC converters, clock oscillators, trimmers, slide potentiometers, holders for button cells, steel spacers of Würth, DIP switches, varistors, terminal blocks with screws and with springs, box headers, places to solder wires to, solder jumpers, chokes and ring cores, holes to break boards apart. Crate `ecad-standard`
 draws them from the sizes in standards (ISO 273, ISO 7380, DIN 965, ISO 14580, ISO 7089) and data sheets,
 nothing is taken from KiCad's files. They have the licence of this program.
 
@@ -955,6 +955,15 @@ INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
 CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
 ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 POSSIBILITY OF SUCH DAMAGE.
+
+The transistors of level 7, 8 and 49 follow BSIM3v3.3.0, which was developed by the
+BSIM Research Group of the University of California, Berkeley:
+
+Copyright 2004 Regents of the University of California. All rights reserved.
+Authors: 1995 Min-Chie Jeng and Mansun Chan, 1997 - 1999 Weidong Liu, 2001 Xuemei Xi
+
+The software is provided as is, without warranty or support. It may be modified, copied
+and redistributed. The University of California is not liable for its condition or performance.
 
 
 ====================================================================================================

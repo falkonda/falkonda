@@ -44,8 +44,9 @@
   const fit = () => {
     const v = view();
     const [w, h] = size();
-    const scale = Math.max(1e-6, 0.94 * Math.min(w / v.size[0], h / v.size[1]));
-    v.at = { x: v.size[0] / 2, y: v.size[1] / 2, scale };
+    const [left, top, right, bottom] = v.in_sight;
+    const scale = Math.max(1e-6, 0.9 * Math.min(w / Math.max(right - left, 1), h / Math.max(bottom - top, 1)));
+    v.at = { x: (left + right) / 2, y: (top + bottom) / 2, scale };
     sharp();
   };
   // Seen from the back, left and right change places.
@@ -396,6 +397,7 @@
   $('#colors').onclick = () => paintIn(1 - theme);
   addEventListener('resize', draw);
   addEventListener('keydown', (e) => {
+    if (e.target === find && e.key === 'Enter') $('#list button')?.click();
     if (e.target === find && e.key !== 'Escape') return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === 'Escape') {

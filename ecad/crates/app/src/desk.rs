@@ -149,6 +149,7 @@ impl Desk {
         app.set_prefs(prefs::load());
         app.collection = Some(ecad_collection::ADDRESS.to_owned());
         film::ask_system(app.wants_calm.clone());
+        app.asks_system = true;
         app.kept = Kept::load();
         if let Some(file) = recent::own_file("scripts.json", "XDG_STATE_HOME", ".local/state") {
             app.scripts.load(file);
@@ -334,6 +335,24 @@ impl Desk {
                     };
                     self.ask(dialog, None);
                 }
+                Request::ChooseArt(folder) => {
+                    let dialog = rfd::AsyncFileDialog::new().set_title("A picture or a drawing for the board").add_filter("Pictures and drawings", &crate::motif::ENDINGS);
+                    let dialog = match folder {
+                        Some(folder) => dialog.set_directory(folder),
+                        None => dialog,
+                    };
+                    self.ask(dialog, None);
+                }
+                Request::ChooseBody(folder) => {
+                    let dialog = rfd::AsyncFileDialog::new()
+                        .set_title("A 3D model for the board")
+                        .add_filter("3D models", &["step", "stp", "stpz", "wrl", "STEP", "STP", "WRL"]);
+                    let dialog = match folder {
+                        Some(folder) => dialog.set_directory(folder),
+                        None => dialog,
+                    };
+                    self.ask(dialog, None);
+                }
                 Request::ChooseMeasured(folder) => {
                     let dialog = rfd::AsyncFileDialog::new()
                         .set_title("A file of a network analyzer")
@@ -341,6 +360,16 @@ impl Desk {
                             "Touchstone",
                             &["s1p", "s2p", "s4p", "ts", "S1P", "S2P", "S4P"],
                         );
+                    let dialog = match folder {
+                        Some(folder) => dialog.set_directory(folder),
+                        None => dialog,
+                    };
+                    self.ask(dialog, None);
+                }
+                Request::ChooseSignalModel(folder) => {
+                    let dialog = rfd::AsyncFileDialog::new()
+                        .set_title("The signal model of a chip")
+                        .add_filter("IBIS files and archives", &["ibs", "IBS", "zip", "ZIP"]);
                     let dialog = match folder {
                         Some(folder) => dialog.set_directory(folder),
                         None => dialog,
@@ -620,6 +649,8 @@ pub fn translate(event: WindowEvent) -> Option<Event> {
                 MouseButton::Left => input::Button::Left,
                 MouseButton::Middle => input::Button::Middle,
                 MouseButton::Right => input::Button::Right,
+                MouseButton::Back => input::Button::Back,
+                MouseButton::Forward => input::Button::Forward,
                 _ => return None,
             };
             match state {

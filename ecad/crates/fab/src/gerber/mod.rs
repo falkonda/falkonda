@@ -21,6 +21,8 @@ pub mod stackup;
 mod text;
 mod writer;
 
+pub use text::barcode_area;
+
 use std::borrow::Cow;
 use crate::{File, Job, copper_number};
 use ecad_board::{Board, Layer, LayerSet};

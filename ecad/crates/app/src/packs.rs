@@ -1,6 +1,7 @@
 //! The parts that a person added: their own ones, and packs from others. Packs can be loaded whole
 //! for work without a network, and taken away. The own ones can be made into a pack for others.
 
+use ecad_say::{Said, Say, say};
 use crate::add_parts::is_address;
 use crate::app::{App, Request};
 use crate::give::{self, Given, Giving};
@@ -24,15 +25,15 @@ const GAP: f32 = 8.0;
 const NAMES: f32 = 110.0;
 
 /// What others may do with parts, in plain words.
-const LICENCES: [(&str, &str); 3] = [
-    ("CC0-1.0", "Anything. They need not even name me"),
-    ("CC-BY-4.0", "Anything, as long as they name me"),
-    ("CC-BY-SA-4.0", "The same, and what they change stays open for all"),
+const LICENCES: [(&str, Said); 3] = [
+    ("CC0-1.0", say!("Anything. They need not even name me")),
+    ("CC-BY-4.0", say!("Anything, as long as they name me")),
+    ("CC-BY-SA-4.0", say!("The same, and what they change stays open for all")),
 ];
 
 enum News {
     /// Symbols and footprints of one's own.
-    Counted(Result<(usize, usize), String>),
+    Counted(Result<(usize, usize), Said>),
     /// All of the pack at this address is here, or why not.
     Loaded(String, Result<(), String>),
     Shared(Result<Shared, String>),
@@ -43,13 +44,13 @@ enum News {
 
 struct Row {
     added: Added,
-    says: String,
+    says: Said,
     /// All bytes, and those that are on this computer.
     size: (usize, usize),
     is_loading: bool,
     /// It goes once the window closes. Until then it can be brought back.
     is_out: bool,
-    why: Option<String>,
+    why: Option<Said>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -64,14 +65,14 @@ enum Field {
 }
 
 impl Field {
-    fn name(self) -> &'static str {
+    fn name(self) -> Said {
         match self {
-            Field::Address => "pack address",
-            Field::Name => "pack name",
-            Field::By => "pack by",
-            Field::Maker => "part maker",
-            Field::Sheet => "part sheet",
-            Field::What => "part is",
+            Field::Address => say!("pack address"),
+            Field::Name => say!("pack name"),
+            Field::By => say!("pack by"),
+            Field::Maker => say!("part maker"),
+            Field::Sheet => say!("part sheet"),
+            Field::What => say!("part is"),
         }
     }
 }
@@ -85,7 +86,7 @@ struct Sharing {
     licence: Option<usize>,
     is_busy: bool,
     made: Option<Shared>,
-    why: Option<String>,
+    why: Option<Said>,
 }
 
 /// The window while it is open.
@@ -95,7 +96,7 @@ pub(crate) struct Packs {
     /// The libraries that are shared with others, in words.
     team: String,
     has_team: bool,
-    own: Option<Result<(usize, usize), String>>,
+    own: Option<Result<(usize, usize), Said>>,
     address: String,
     typing: Option<(Field, Line)>,
     sharing: Option<Sharing>,
@@ -121,10 +122,6 @@ enum Pressed {
     Back,
 }
 
-fn count(n: usize, what: &str) -> String {
-    if n == 1 { format!("1 {what}") } else { format!("{n} {what}s") }
-}
-
 fn megabytes(bytes: usize) -> String {
     match bytes as f64 / 1e6 {
         v if v < 0.1 => format!("{:.0} kB", (bytes as f64 / 1e3).max(1.0)),
@@ -139,22 +136,22 @@ fn row(added: Added) -> Row {
     let mut says = Vec::new();
     match many(&added.pack.symbols) {
         0 => {}
-        n => says.push(count(n, "part")),
+        n => says.push(say!("{n} part|{n} parts")),
     }
     match many(&added.pack.footprints) {
         0 => {}
-        n => says.push(count(n, "footprint")),
+        n => says.push(say!("{n} footprint|{n} footprints")),
     }
     says.push(if about.licence.is_empty() {
-        "no licence is told".to_owned()
+        say!("no licence is told")
     } else {
-        about.licence.clone()
+        Said::name(about.licence.clone())
     });
     if !about.credits.is_empty() {
-        says.push(format!("by {}", about.credits));
+        says.push(say!("by {}", about.credits));
     }
     let size = added.size();
-    let says = says.join(", ");
+    let says = Said::join(says, ", ");
     Row { added, says, size, is_loading: false, is_out: false, why: None }
 }
 
@@ -237,7 +234,7 @@ impl Packs {
     }
 
     /// A field to type in. `hint` stands there while it is empty.
-    fn field(&mut self, ui: &mut Ui, area: Area, field: Field, hint: &str) {
+    fn field(&mut self, ui: &mut Ui, area: Area, field: Field, hint: impl Say) {
         let r = ui.sense(id(field.name()), area);
         let is_now = self.typing.as_ref().is_some_and(|t| t.0 == field);
         let edge = if is_now { ui.light } else { theme::CONTROL };
@@ -266,35 +263,35 @@ impl Packs {
     fn list(&mut self, ui: &mut Ui, at: Area, pressed: &mut Option<Pressed>) -> f32 {
         let (body, small) = (text(theme::BODY, theme::TEXT), text(theme::SMALL, theme::QUIET));
         let mut rest = Area { h: 1e6, ..at };
-        ui.text(rest.cut_top(22.0), Side::Left, "Your own", body.semibold());
+        ui.text(rest.cut_top(22.0), Side::Left, say!("Your own"), body.semibold());
         let mut line = rest.cut_top(theme::BUTTON + 4.0).inset(0.0, 2.0);
         let has_own = matches!(self.own, Some(Ok((s, f))) if s + f > 0);
         if has_own {
-            if ui.side_button("share parts", line.cut_right(118.0), "Share them…") {
+            if ui.side_button("share parts", line.cut_right(118.0), say!("Share them…")) {
                 *pressed = Some(Pressed::Share);
             }
             line.cut_right(GAP);
-            if ui.side_button("give a part", line.cut_right(150.0), "Give to everyone…") {
+            if ui.side_button("give a part", line.cut_right(150.0), say!("Give to everyone…")) {
                 *pressed = Some(Pressed::Give);
             }
             line.cut_right(GAP);
         }
-        if ui.side_button("add parts", line.cut_right(100.0), "Add files…") {
+        if ui.side_button("add parts", line.cut_right(100.0), say!("Add files…")) {
             *pressed = Some(Pressed::Add);
         }
         line.cut_right(GAP);
         let words = match &self.own {
-            None => "Counting them".to_owned(),
-            Some(Err(why)) => why.clone(),
-            Some(Ok((0, 0))) => "None yet. Take files from a maker, or drop them here".to_owned(),
-            Some(Ok((s, f))) => format!("{} and {}", count(*s, "part"), count(*f, "footprint")),
+            None => say!("Counting them"),
+            Some(Err(why)) => why.clone().into(),
+            Some(Ok((0, 0))) => say!("None yet. Take files from a maker, or drop them here"),
+            Some(Ok((s, f))) => say!("{} and {}", say!("{} part|{} parts", *s), say!("{} footprint|{} footprints", *f)),
         };
         ui.text(line, Side::Left, &words, text(theme::BODY, theme::QUIET));
 
         rest.cut_top(14.0);
-        ui.text(rest.cut_top(22.0), Side::Left, "Shared with your team", body.semibold());
+        ui.text(rest.cut_top(22.0), Side::Left, say!("Shared with your team"), body.semibold());
         let mut line = rest.cut_top(theme::BUTTON + 4.0).inset(0.0, 2.0);
-        let label = if self.has_team { "Open…" } else { "Share with a team…" };
+        let label = if self.has_team { say!("Open…") } else { say!("Share with a team…") };
         if ui.side_button("open team", line.cut_right(150.0), label) {
             *pressed = Some(Pressed::Team);
         }
@@ -302,10 +299,10 @@ impl Packs {
         ui.text(line, Side::Left, &self.team, text(theme::BODY, theme::QUIET));
 
         rest.cut_top(14.0);
-        ui.text(rest.cut_top(22.0), Side::Left, "Packs from others", body.semibold());
+        ui.text(rest.cut_top(22.0), Side::Left, say!("Packs from others"), body.semibold());
         if self.rows.is_empty() {
             let words =
-                "None yet. A pack brings many parts at once, from a friend, a team or a website.";
+                say!("None yet. A pack brings many parts at once, from a friend, a team or a website.");
             let h = ui.paragraph(rest, words, LINE, small);
             rest.cut_top(h + GAP);
         }
@@ -316,13 +313,13 @@ impl Packs {
             let (all, here) = r.size;
             if r.is_out {
                 let back = line.cut_right(110.0).inset(0.0, 5.0);
-                if ui.side_button(&format!("bring pack back {i}"), back, "Bring it back") {
+                if ui.side_button(&format!("bring pack back {i}"), back, say!("Bring it back")) {
                     *pressed = Some(Pressed::Out(i, false));
                 }
                 line.cut_right(GAP);
                 let quiet = text(theme::BODY, theme::QUIET);
                 ui.text(line.cut_top(20.0), Side::Left, &about.name, quiet);
-                ui.text(line, Side::Left, "Goes when this window closes", small);
+                ui.text(line, Side::Left, say!("Goes when this window closes"), small);
                 continue;
             }
             let bin = line.cut_right(30.0).inset(0.0, 5.0);
@@ -332,15 +329,15 @@ impl Packs {
             line.cut_right(GAP);
             let side = line.cut_right(150.0);
             if r.is_loading {
-                let words = format!("{} of {}", megabytes(here), megabytes(all));
+                let words = say!("{} of {}", megabytes(here), megabytes(all));
                 ui.text(side, Side::Right, &words, small);
             } else if here < all {
-                let label = format!("Load all, {}", megabytes(all - here));
+                let label = say!("Load all, {}", megabytes(all - here));
                 if ui.side_button(&format!("load pack {i}"), side.inset(0.0, 5.0), &label) {
                     *pressed = Some(Pressed::Load(i));
                 }
             } else {
-                ui.text(side, Side::Right, "Works offline", small);
+                ui.text(side, Side::Right, say!("Works offline"), small);
             }
             line.cut_right(12.0);
             ui.text(line.cut_top(20.0), Side::Left, &about.name, body.medium());
@@ -357,12 +354,12 @@ impl Packs {
         let button = line.cut_right(100.0);
         line.cut_right(GAP);
         self.field(ui, line, Field::Address, "Address of a pack: https://…");
-        if ui.side_button("fetch pack", button, "Add") {
+        if ui.side_button("fetch pack", button, say!("Add")) {
             self.settle();
             *pressed = Some(Pressed::Fetch);
         }
         rest.cut_top(4.0);
-        let words = "A pack that came as a file is dropped here. Of one with an address, a part is loaded when you take it. Load all of it to work without a network.";
+        let words = say!("A pack that came as a file is dropped here. Of one with an address, a part is loaded when you take it. Load all of it to work without a network.");
         let h = ui.paragraph(rest, words, LINE, small);
         rest.cut_top(h);
         rest.y - at.y
@@ -374,8 +371,8 @@ impl Packs {
         let mut rest = Area { h: 1e6, ..at };
         let is_empty = self.giving.as_ref().is_none_or(|g| g.parts.is_empty());
         let words = match is_empty {
-            true => "You have no parts of your own yet. Make one from a data sheet, or add files. Then it can go to everyone.",
-            false => "Everybody who uses Falkonda can find your part then. A program and a person look at it first. You need a free account at GitHub.",
+            true => say!("You have no parts of your own yet. Make one from a data sheet, or add files. Then it can go to everyone."),
+            false => say!("Everybody who uses Falkonda can find your part then. A program and a person look at it first. You need a free account at GitHub."),
         };
         let h = ui.paragraph(rest, words, LINE, small);
         rest.cut_top(h + 10.0);
@@ -385,9 +382,9 @@ impl Packs {
         let go = self.giving.as_ref().and_then(|g| g.list(ui, &mut rest));
         rest.cut_top(10.0);
         for (field, name, hint) in [
-            (Field::Maker, "Maker", "Such as Texas Instruments"),
-            (Field::Sheet, "Data sheet", "Its address: https://…"),
-            (Field::What, "What it is", "Such as Step-down converter, 3 A, SOT-23-6"),
+            (Field::Maker, say!("Maker"), say!("Such as Texas Instruments")),
+            (Field::Sheet, say!("Data sheet"), say!("Its address: https://…")),
+            (Field::What, say!("What it is"), say!("Such as Step-down converter, 3 A, SOT-23-6")),
         ] {
             let mut line = rest.cut_top(theme::BUTTON);
             rest.cut_top(GAP);
@@ -398,7 +395,7 @@ impl Packs {
         if let Some(giving) = &self.giving {
             giving.findings(ui, &mut rest);
         }
-        let words = "Give only what you drew yourself, or made with Falkonda. Files from part sites and makers may not be handed on.";
+        let words = say!("Give only what you drew yourself, or made with Falkonda. Files from part sites and makers may not be handed on.");
         let h = ui.paragraph(rest, words, LINE, small);
         rest.cut_top(h);
         (rest.y - at.y, go)
@@ -410,21 +407,21 @@ impl Packs {
         let mut rest = Area { h: 1e6, ..at };
         let Some(sharing) = &mut self.sharing else { return 0.0 };
         if let Some(made) = &sharing.made {
-            let mut all = vec![count(made.symbols, "part"), count(made.footprints, "footprint")];
+            let mut all = vec![say!("{} part|{} parts", made.symbols), say!("{} footprint|{} footprints", made.footprints)];
             if made.models > 0 {
-                all.push(count(made.models, "3D model"));
+                all.push(say!("{} 3D model|{} 3D models", made.models));
             }
-            let words =
-                format!("{}: {}, {}", sharing.name, all.join(", "), megabytes(made.bytes.len()));
+            all.push(megabytes(made.bytes.len()).into());
+            let words = say!("{}: {}", sharing.name, Said::join(all, ", "));
             let h = ui.paragraph(rest, &words, 20.0, body.medium());
             rest.cut_top(h + 10.0);
             if made.notes.is_empty() {
-                ui.text(rest.cut_top(20.0), Side::Left, "Everything is in it.", small);
+                ui.text(rest.cut_top(20.0), Side::Left, say!("Everything is in it."), small);
             } else {
                 ui.text(
                     rest.cut_top(22.0),
                     Side::Left,
-                    "What others get in another way",
+                    say!("What others get in another way"),
                     body.semibold(),
                 );
             }
@@ -433,13 +430,13 @@ impl Packs {
                 rest.cut_top(h + 5.0);
             }
             rest.cut_top(6.0);
-            let words = "Send the file to others: they drop it on this program. Or put it on a website: then they only need its address.";
+            let words = say!("Send the file to others: they drop it on this program. Or put it on a website: then they only need its address.");
             let h = ui.paragraph(rest, words, LINE, small);
             rest.cut_top(h);
             return rest.y - at.y;
         }
         let words =
-            "Your parts become one file, with their 3D models inside and no path of this computer.";
+            say!("Your parts become one file, with their 3D models inside and no path of this computer.");
         let h = ui.paragraph(rest, words, LINE, small);
         rest.cut_top(h + 12.0);
         if sharing.libraries.len() > 1 {
@@ -452,8 +449,8 @@ impl Packs {
             rest.cut_top(10.0);
         }
         for (field, name, hint) in [
-            (Field::Name, "Name", "How others find it in their list"),
-            (Field::By, "Made by", "Who others thank for it"),
+            (Field::Name, say!("Name"), say!("How others find it in their list")),
+            (Field::By, say!("Made by"), say!("Who others thank for it")),
         ] {
             let mut line = rest.cut_top(theme::BUTTON);
             rest.cut_top(GAP);
@@ -461,7 +458,7 @@ impl Packs {
             self.field(ui, line, field, hint);
         }
         rest.cut_top(6.0);
-        ui.text(rest.cut_top(24.0), Side::Left, "What others may do with them", body.semibold());
+        ui.text(rest.cut_top(24.0), Side::Left, say!("What others may do with them"), body.semibold());
         let Some(sharing) = &mut self.sharing else { return 0.0 };
         for (i, (name, says)) in LICENCES.iter().enumerate() {
             let mut line = rest.cut_top(28.0);
@@ -471,7 +468,7 @@ impl Packs {
             }
         }
         rest.cut_top(6.0);
-        let words = "Share only what is yours to give. Files that you took from a maker or a website often have rules of their own.";
+        let words = say!("Share only what is yours to give. Files that you took from a maker or a website often have rules of their own.");
         let h = ui.paragraph(rest, words, LINE, small);
         rest.cut_top(h);
         if let Some(why) = &sharing.why {
@@ -483,7 +480,7 @@ impl Packs {
     }
 
     /// What has to be answered before a pack can be made.
-    fn lacks(&self) -> Option<&'static str> {
+    fn lacks(&self) -> Option<Said> {
         let s = self.sharing.as_ref()?;
         let now = |field, kept| match &self.typing {
             Some((f, line)) if *f == field => line.text().trim(),
@@ -491,16 +488,16 @@ impl Packs {
         };
         let name = now(Field::Name, s.name.as_str());
         if name.is_empty() {
-            return Some("Give it a name");
+            return Some(say!("Give it a name"));
         }
         if !s.libraries.iter().any(|l| l.1) {
-            return Some("Tick what goes along");
+            return Some(say!("Tick what goes along"));
         }
         match s.licence {
-            None => Some("Say what others may do"),
+            None => Some(say!("Say what others may do")),
             // All but the first one ask for a name.
             Some(i) if i > 0 && now(Field::By, s.by.as_str()).is_empty() => {
-                Some("Say who made them")
+                Some(say!("Say who made them"))
             }
             Some(_) => None,
         }
@@ -521,7 +518,7 @@ impl App {
         self.packs = Some(Packs {
             rows: Vec::new(),
             wrong: Vec::new(),
-            team: App::shared_in_words(&self.crew.teams),
+            team: App::shared_in_words(&self.crew.teams).into(),
             has_team: !self.crew.teams.is_empty(),
             own: None,
             address: String::new(),
@@ -549,10 +546,10 @@ impl App {
         }
         packs.wrong = wrong;
         let Some(store) = store else {
-            packs.own = Some(Err("No folder for your own parts was found".to_owned()));
+            packs.own = Some(Err(say!("No folder for your own parts was found")));
             return;
         };
-        self.in_background(move || News::Counted(store.count_parts().map_err(|e| e.to_string())));
+        self.in_background(move || News::Counted(store.count_parts().map_err(|e| e.to_string()).map_err(Said::from)));
     }
 
     fn in_background(&self, work: impl FnOnce() -> News + Send + 'static) {
@@ -574,7 +571,7 @@ impl App {
     /// The parts that a person added, as this window tells them: each pack with what is in it.
     pub fn shown_packs(&self) -> Option<Vec<(&str, &str)>> {
         let rows = self.packs.as_ref()?.rows.iter().filter(|r| !r.is_out);
-        Some(rows.map(|r| (&*r.added.pack.about.name, &*r.says)).collect())
+        Some(rows.map(|r| (&*r.added.pack.about.name, r.says.english())).collect())
     }
 
     /// Where a button of a window is, by its name, in pixels.
@@ -608,7 +605,7 @@ impl App {
             match news {
                 News::Given(Given::Checked(gift, found)) => {
                     if let Some(g) = &mut packs.giving {
-                        g.take(gift, found);
+                        g.take(gift, found.map_err(Said::from));
                     }
                 }
                 News::Given(Given::Ready(result)) => {
@@ -616,7 +613,7 @@ impl App {
                     g.is_busy = false;
                     match result {
                         Ok(ready) => form = Some(ready),
-                        Err(why) => g.why = Some(format!("The file could not be made: {why}")),
+                        Err(why) => g.why = Some(say!("The file could not be made: {why}")),
                     }
                 }
                 News::Counted(all) => packs.own = Some(all),
@@ -624,14 +621,14 @@ impl App {
                     let row = packs.rows.iter_mut().find(|r| r.added.address == address);
                     let Some(row) = row else { continue };
                     row.is_loading = false;
-                    row.why = result.err();
+                    row.why = result.err().map(Said::from);
                     if row.why.is_none() {
                         let name = &row.added.pack.about.name;
-                        said = Some(format!("{name} works without a network now"));
+                        said = Some(say!("{name} works without a network now"));
                     }
                 }
                 News::Lost => {
-                    let fault = || format!("This stopped: {}", crate::parts::FAULT);
+                    let fault = || say!("This stopped: {}", crate::parts::FAULT);
                     packs.own.get_or_insert_with(|| Err(fault()));
                     for row in packs.rows.iter_mut().filter(|r| r.is_loading) {
                         (row.is_loading, row.why) = (false, Some(fault()));
@@ -648,10 +645,10 @@ impl App {
                     s.is_busy = false;
                     match result {
                         Ok(made) if made.symbols + made.footprints == 0 => {
-                            s.why = Some("There are no parts in it".to_owned());
+                            s.why = Some(say!("There are no parts in it"));
                         }
                         Ok(made) => s.made = Some(made),
-                        Err(why) => s.why = Some(why),
+                        Err(why) => s.why = Some(why.into()),
                     }
                 }
             }
@@ -686,7 +683,7 @@ impl App {
     }
 
     /// What was found about the part to give.
-    pub fn wrong_with_gift(&self) -> Vec<String> {
+    pub fn wrong_with_gift(&self) -> Vec<Said> {
         self.packs.as_ref().and_then(|p| p.giving.as_ref()).map(Giving::wrong).unwrap_or_default()
     }
 
@@ -704,10 +701,10 @@ impl App {
         self.ui.panel(area);
         let mut rest = area.inset(24.0, 18.0);
         let title = match &packs.sharing {
-            None if packs.giving.is_some() => "Give a part to everyone",
-            None => "Your parts",
-            Some(s) if s.made.is_some() => "Your pack is ready",
-            Some(_) => "Share your parts",
+            None if packs.giving.is_some() => say!("Give a part to everyone"),
+            None => say!("Your parts"),
+            Some(s) if s.made.is_some() => say!("Your pack is ready"),
+            Some(_) => say!("Share your parts"),
         };
         let style = text(theme::TITLE, theme::TEXT).semibold();
         self.ui.text(rest.cut_top(28.0), Side::Left, title, style);
@@ -746,34 +743,34 @@ impl App {
                 let button = foot.cut_right(170.0);
                 let giving = packs.giving.as_ref();
                 if giving.is_some_and(|g| g.is_busy) {
-                    self.ui.text(button, Side::Right, "Packing…", text(theme::BODY, theme::QUIET));
+                    self.ui.text(button, Side::Right, say!("Packing…"), text(theme::BODY, theme::QUIET));
                 } else if giving.is_some_and(Giving::is_good) && packs.typing.is_none() {
-                    if self.ui.main_button("Give it", button) {
+                    if self.ui.main_button(say!("Give it"), button) {
                         pressed = Some(Pressed::Form);
                     }
                 }
-                if self.ui.side_button("back to packs", foot.cut_left(80.0), "Back") {
+                if self.ui.side_button("back to packs", foot.cut_left(80.0), say!("Back")) {
                     pressed = Some(Pressed::Back);
                 }
             }
-            None => close |= self.ui.main_button("Done", foot.cut_right(80.0)),
+            None => close |= self.ui.main_button(say!("Done"), foot.cut_right(80.0)),
             Some(s) => {
                 let is_made = s.made.is_some();
                 let lacks = packs.lacks();
                 let button = foot.cut_right(140.0);
                 if s.is_busy {
-                    self.ui.text(button, Side::Right, "Packing…", text(theme::BODY, theme::QUIET));
+                    self.ui.text(button, Side::Right, say!("Packing…"), text(theme::BODY, theme::QUIET));
                 } else if is_made {
-                    if self.ui.main_button("Save the file…", button) {
+                    if self.ui.main_button(say!("Save the file…"), button) {
                         pressed = Some(Pressed::Save);
                     }
                 } else if let Some(words) = lacks {
                     self.ui.text(button, Side::Right, words, text(theme::BODY, theme::QUIET));
-                } else if self.ui.main_button("Make the pack", button) {
+                } else if self.ui.main_button(say!("Make the pack"), button) {
                     packs.settle();
                     pressed = Some(Pressed::Pack);
                 }
-                if self.ui.side_button("back to packs", foot.cut_left(80.0), "Back") {
+                if self.ui.side_button("back to packs", foot.cut_left(80.0), say!("Back")) {
                     pressed = Some(Pressed::Back);
                 }
             }
@@ -879,14 +876,14 @@ impl App {
             file.as_mut_os_string().push(".pack");
         }
         let name = file.file_name().unwrap_or_default().to_string_lossy().into_owned();
-        match std::fs::write(&file, &made.bytes) {
+        match ecad_save::write(&file, &made.bytes) {
             Ok(()) => {
                 if let Some(packs) = &mut self.packs {
                     packs.sharing = None;
                 }
-                self.tell(format!("{name} is ready to be sent"), false);
+                self.tell(say!("{name} is ready to be sent"), false);
             }
-            Err(e) => self.tell(format!("{name} could not be written: {}", unwritten(&e)), true),
+            Err(e) => self.tell(say!("{name} could not be written: {}", unwritten(&e)), true),
         }
     }
 
@@ -902,7 +899,7 @@ impl App {
             }
             if let Err(e) = folder.remove(&r.added.address) {
                 let name = &r.added.pack.about.name;
-                self.tell(format!("{name} could not be removed: {e}"), true);
+                self.tell(say!("{name} could not be removed: {e}"), true);
             }
         }
         self.shelves.forget();

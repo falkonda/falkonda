@@ -83,7 +83,7 @@ fn install(all: &[Skill], home: &Path, own: &Path) -> Result<Vec<PathBuf>, Strin
             own.display()
         );
         let folder = file.parent().ok_or("no folder")?;
-        std::fs::create_dir_all(folder).and_then(|()| std::fs::write(&file, text)).map_err(|e| format!("{}: {e}", file.display()))?;
+        std::fs::create_dir_all(folder).and_then(|()| ecad_save::write(&file, text)).map_err(|e| format!("{}: {e}", file.display()))?;
         done.push(file);
     }
     Ok(done)

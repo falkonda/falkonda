@@ -510,7 +510,7 @@ impl App {
     /// Lets what moves follow the pointer.
     pub(crate) fn follow(&mut self, p: Point) {
         let at = self.board_point(p);
-        let (step, mods) = (self.snap_step(), self.ui.input.mods);
+        let (step, mods, to_grid) = (self.snap_step(), self.ui.input.mods, self.catches_grid());
         let Some(m) = self.moving.as_mut().filter(|m| !m.lands) else { return };
         let grab = *m.grab.get_or_insert(m.anchor);
         let mut by = at - grab;
@@ -518,7 +518,7 @@ impl App {
             // Along one axis only.
             if by.x.abs() >= by.y.abs() { by.y = 0 } else { by.x = 0 }
         }
-        if !mods.alt {
+        if to_grid {
             let snap = |anchor: i32, by: i32| {
                 if by == 0 { 0 } else { nearest(anchor as f64 + by as f64, step) - anchor }
             };
@@ -551,6 +551,9 @@ impl App {
     pub(crate) fn snap_step(&self) -> f64 {
         if self.on_schematic() {
             return PAGE_GRID;
+        }
+        if let Some(step) = self.prefs.catch.step {
+            return f64::from(step);
         }
         let most = if self.unit == Unit::Millimetre { 1e6 } else { 1.27e6 };
         self.grid_step().min(most)
@@ -599,6 +602,7 @@ impl App {
             return self.commit(label, &route, |new| route.copy.then_some(new));
         }
         let held = if m.copy { Vec::new() } else { self.held(&m.nodes) };
+        let before = self.doc.as_ref().map(|d| d.board.clone());
         if let Some(answer) = m.aside.as_ref().and_then(|a| a.at(&m.stand())) {
             self.change(label, |e| {
                 // They are numbered as on the board now, so they come first.
@@ -606,7 +610,8 @@ impl App {
                 m.way().apply(e, &m.found.nodes)?;
                 Ok(None)
             });
-            return self.keep_up(label, held);
+            self.keep_up(label, held);
+            return self.push_after(before);
         }
         self.change(label, |e| {
             m.followers.apply(e, &m.way())?;
@@ -618,6 +623,7 @@ impl App {
             Ok(copies)
         });
         self.keep_up(label, held);
+        self.push_after(before);
     }
 
     /// Makes a change that was tried out, and says what it did to the nets. `chosen` gives what
@@ -634,7 +640,7 @@ impl App {
         if let (Some(before), Some(now), true) = (before, now, what.is_wired()) {
             let rewired = what.judge(before.compare(&now.design, &now.nets));
             if let Some(words) = rewired.words(true) {
-                self.tell(format!("{words}. Ctrl Z takes it back"), true);
+                self.tell(ecad_say::say!("{words}. Ctrl Z takes it back"), true);
             }
         }
     }
@@ -880,7 +886,7 @@ impl App {
 
     /// What the change that is tried out would do to the nets, or what is in its way on a board.
     pub fn move_warning(&self) -> Option<String> {
-        self.trial().map_or_else(|| self.clash_warning(), |t| t.rewired.words(false))
+        self.trial().map_or_else(|| self.clash_warning(), |t| t.rewired.words(false).map(String::from))
     }
 
     /// What is said about the move in the status line.

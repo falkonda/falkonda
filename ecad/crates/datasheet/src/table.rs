@@ -319,6 +319,11 @@ pub fn barred(page: &Page, number: usize) -> Vec<Table> {
     while let Some(first) = left.first().copied() {
         let is_like = |r: &Rule| (r.from - first.from).abs() < 3.0 && (r.to - first.to).abs() < 3.0;
         let (same, rest): (Vec<Rule>, Vec<Rule>) = left.into_iter().partition(is_like);
+        // A line without a length is not even like itself.
+        if same.is_empty() {
+            left = rest.into_iter().skip(1).collect();
+            continue;
+        }
         left = rest;
         let ys = cluster(same.iter().map(|r| r.at).collect());
         let is_wide = first.to - first.from > 0.4 * page.size.0;

@@ -13,7 +13,7 @@ use std::sync::mpsc::{Receiver, TryRecvError, channel};
 pub struct Half {
     pub doc: Document,
     /// Where one looked last, and whether from the back.
-    view: Option<(Pose, bool)>,
+    view: Option<(Pose, bool, u8)>,
 }
 
 pub(crate) struct LoadingHalf {
@@ -221,13 +221,15 @@ impl App {
         let empty = doc.selection.is_empty();
         let (goals, missing) = across(doc, &other.doc);
         std::mem::swap(doc, &mut other.doc);
-        let view = other.view.replace((self.camera.pose(), self.camera.flipped()));
+        let view = other.view.replace((self.camera.pose(), self.camera.flipped(), self.camera.turns()));
         let is_schematic = doc.is_schematic();
-        if self.camera.flipped() != view.is_some_and(|(_, flipped)| flipped) {
+        let (flipped, turns) = view.map_or((false, 0), |(_, flipped, turns)| (flipped, turns));
+        if self.camera.flipped() != flipped {
             self.camera.flip();
         }
+        self.camera.turn_to(turns);
         match view {
-            Some((pose, _)) => self.camera.set(pose),
+            Some((pose, ..)) => self.camera.set(pose),
             None => self.camera.jump(doc.first_view(), self.insets()),
         }
         self.last_click = None;

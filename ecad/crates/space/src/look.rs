@@ -72,6 +72,19 @@ pub fn usual_masks() -> impl Iterator<Item = (&'static str, [f32; 4])> {
 const COVER: [f32; 4] = rgb(196, 122, 12, 0.72);
 
 impl Look {
+    /// What is seen of copper or of the bare board through the solder mask, 0 for the front and 1 for the back.
+    pub fn masked(&self, side: usize, is_copper: bool) -> [f32; 3] {
+        let light = |c: f32| c.powf(2.2);
+        let mask = self.mask[side];
+        let bright = mask[..3].iter().map(|c| light(*c)).fold(0.25, f32::max);
+        std::array::from_fn(|i| {
+            let own = light(mask[i]);
+            let below = if is_copper { light(self.copper[i]) * 1.6 + 0.12 } else { light(self.body[i]) * 0.8 };
+            let c = own * if is_copper { 1.15 } else { 0.75 } * mask[3] + below * own / bright * (1.0 - mask[3]);
+            c.clamp(0.0, 1.0).powf(1.0 / 2.2)
+        })
+    }
+
     /// The same with film in place of the mask, on the front and on the back.
     pub(crate) fn film(mut self, covered: [bool; 2]) -> Look {
         for side in (0..2).filter(|s| covered[*s]) {

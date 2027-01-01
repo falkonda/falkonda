@@ -14,7 +14,10 @@ name = "ecad"
 path = "src/main.rs"
 
 [dependencies]
+ecad-save.workspace = true
 ecad-sexpr.workspace = true
+ecad-art.workspace = true
+ecad-barcode.workspace = true
 ecad-advice.workspace = true
 ecad-arrange.workspace = true
 ecad-autoroute.workspace = true
@@ -79,6 +82,7 @@ ecad-neat.workspace = true
 ecad-package.workspace = true
 ecad-project.workspace = true
 ecad-paper.workspace = true
+ecad-ibis.workspace = true
 ecad-parts.workspace = true
 ecad-collection.workspace = true
 ecad-diff.workspace = true

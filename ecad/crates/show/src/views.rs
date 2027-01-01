@@ -33,6 +33,8 @@ pub struct View {
     pub depth: usize,
     /// Width and height, in micrometres. All places are from the upper left corner of it.
     pub size: [i64; 2],
+    /// What is seen at first: left, top, right and bottom. The hidden layers can reach much further.
+    pub in_sight: [i64; 4],
     /// Behind everything, on a dark and on a light page.
     pub ground: [String; 2],
     /// From the bottom up.
@@ -197,7 +199,7 @@ impl Show {
                 Source::Pin { symbol, .. } => Some(symbol as usize),
                 _ => None,
             };
-            let boxes = boxes(&scene, area.min, owner);
+            let boxes = boxes(&scene, area.min, |_| true, owner);
             let of_sheet = design.parts.iter().filter(|p| p.sheet == i);
             let parts = of_sheet.filter_map(|p| Some((*known.get(&p.reference)?, *boxes.get(&p.symbol)?))).collect();
             let ways = design.sheets.iter().enumerate().filter_map(|(n, s)| {
@@ -206,12 +208,13 @@ impl Show {
                 let r = Rect::of([b.at, b.at + b.size]);
                 Some(([r.min.x, r.min.y, r.max.x, r.max.y].map(|v| i64::from(v) / 1000), n))
             });
-            let name = if sheet.own_name.is_empty() { "Schematic" } else { &sheet.own_name };
+            let name = if sheet.parent.is_none() || sheet.own_name.is_empty() { "Schematic" } else { &sheet.own_name };
             self.views.push(View {
                 name: name.to_owned(),
                 is_board: false,
                 depth: sheet.depth,
                 size: [i64::from(area.max.x) / 1000, i64::from(area.max.y) / 1000],
+                in_sight: [0, 0, i64::from(area.max.x) / 1000, i64::from(area.max.y) / 1000],
                 ground: [Look::dark(), Look::light()].map(|l| hex(l.page)),
                 layers,
                 parts,
@@ -258,7 +261,9 @@ impl Show {
             Source::Pad { footprint, .. } | Source::FootprintShape { footprint, .. } => Some(footprint as usize),
             _ => None,
         };
-        let boxes = boxes(&scene, area.min, owner);
+        let is_usual = |s: Surface| order[..usual].contains(&s);
+        let in_sight = boxes(&scene, area.min, is_usual, |_| Some(0)).get(&0).copied();
+        let boxes = boxes(&scene, area.min, is_usual, owner);
         let mut parts = Vec::new();
         for (i, f) in board.footprints.iter().enumerate() {
             let name = ecad_fab::name_of(board, f);
@@ -287,6 +292,7 @@ impl Show {
             is_board: true,
             depth: 0,
             size: [w / 1000, h / 1000],
+            in_sight: in_sight.unwrap_or([0, 0, w / 1000, h / 1000]),
             ground: [Look::dark(), Look::light()].map(|l| hex(l.board)),
             layers,
             parts,
@@ -339,7 +345,7 @@ fn shape(net: usize, s: &Shapes) -> Shape {
 }
 
 /// Left, top, right and bottom of all that belongs to one owner, in micrometres.
-fn boxes(scene: &Scene, min: Pt, owner: impl Fn(Source) -> Option<usize>) -> HashMap<usize, [i64; 4]> {
+fn boxes(scene: &Scene, min: Pt, of_sheet: impl Fn(Surface) -> bool, owner: impl Fn(Source) -> Option<usize>) -> HashMap<usize, [i64; 4]> {
     let mut out: HashMap<usize, [i64; 4]> = HashMap::new();
     let of: Vec<Option<usize>> = scene.items.iter().map(|i| owner(i.source)).collect();
     let mut add = |item: u32, at: [f64; 2], reach: [f64; 2]| {
@@ -349,7 +355,7 @@ fn boxes(scene: &Scene, min: Pt, owner: impl Fn(Source) -> Option<usize>) -> Has
         let all = out.entry(owner).or_insert([a, b, c, d]);
         *all = [all[0].min(a), all[1].min(b), all[2].max(c), all[3].max(d)];
     };
-    for s in &scene.sheets {
+    for s in scene.sheets.iter().filter(|s| of_sheet(s.surface)) {
         for b in &s.bars {
             let half = f64::from(b.across);
             add(b.item, b.center.map(f64::from), b.along.map(|v| f64::from(v).abs() + half));

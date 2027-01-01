@@ -121,6 +121,18 @@ impl PolySet {
         self.combine(ClipType::Xor, other);
     }
 
+    /// What these rings enclose, whichever way round they run and however they cross. A place inside of two counts as
+    /// outside if `even_odd`, and else if one runs against the other.
+    pub fn filled(rings: &[Ring], even_odd: bool) -> PolySet {
+        let paths: Paths64 = rings.iter().map(|r| r.iter().map(|p| Point64::new(p.x as i64, p.y as i64)).collect()).collect();
+        let mut clipper = Clipper64::new();
+        clipper.add_subject(&paths);
+        let mut tree = PolyTree64::new();
+        let rule = if even_odd { FillRule::EvenOdd } else { FillRule::NonZero };
+        clipper.execute_tree(ClipType::Union, rule, &mut tree, &mut Paths64::new());
+        import(&tree)
+    }
+
     /// Joins polygons that touch or overlap, and splits those that cross themselves.
     pub fn simplify(&mut self) {
         self.split_waists();

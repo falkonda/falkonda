@@ -1,5 +1,6 @@
 //! Footprints for all parts that have none, without asking for each of them.
 
+use ecad_say::{Said, say, word};
 use crate::app::{App, Command};
 use crate::shelf::{self, Fit};
 use crate::theme;
@@ -11,35 +12,35 @@ use std::path::Path;
 
 /// What most circuits begin with, in plain words.
 const FIRST: [(&str, &str); 14] = [
-    ("Resistor", "Device:R"),
-    ("Capacitor", "Device:C"),
-    ("Capacitor +", "Device:C_Polarized"),
-    ("Inductor", "Device:L"),
-    ("Diode", "Device:D"),
+    (word!("Resistor"), "Device:R"),
+    (word!("Capacitor"), "Device:C"),
+    (word!("Capacitor +"), "Device:C_Polarized"),
+    (word!("Inductor"), "Device:L"),
+    (word!("Diode"), "Device:D"),
     ("LED", "Device:LED"),
     ("NPN", "Device:Q_NPN_BCE"),
     ("N MOSFET", "Device:Q_NMOS_GSD"),
-    ("Crystal", "Device:Crystal"),
-    ("Button", "Switch:SW_Push"),
-    ("Connector 2", "Connector_Generic:Conn_01x02"),
-    ("Connector 4", "Connector_Generic:Conn_01x04"),
-    ("Ground", "power:GND"),
+    (word!("Crystal"), "Device:Crystal"),
+    (word!("Button"), "Switch:SW_Push"),
+    (word!("Connector 2"), "Connector_Generic:Conn_01x02"),
+    (word!("Connector 4"), "Connector_Generic:Conn_01x04"),
+    (word!("Ground"), "power:GND"),
     ("+5 V", "power:+5V"),
 ];
 
 /// What a part of the library is, in plain words, if its name alone doesn't say it.
-pub(crate) fn plain_name(id: &str) -> Option<String> {
+pub(crate) fn plain_name(id: &str) -> Option<Said> {
     if let Some(pins) = id.strip_prefix("Connector_Generic:Conn_01x") {
         let count: u32 = pins.parse().ok()?;
-        return Some(if count == 1 { "1 pin".to_owned() } else { format!("{count} pins in a row") });
+        return Some(if count == 1 { say!("1 pin") } else { say!("{count} pins in a row") });
     }
-    FIRST.iter().find(|(_, of)| *of == id).map(|(name, _)| (*name).to_owned())
+    FIRST.iter().find(|(_, of)| *of == id).map(|(name, _)| Said::known(*name))
 }
 
 /// The same as short as in the list of the usual parts, for other lists.
-pub(crate) fn short_name(id: &str) -> Option<String> {
+pub(crate) fn short_name(id: &str) -> Option<Said> {
     let pins = id.strip_prefix("Connector_Generic:Conn_01x").and_then(|n| n.parse::<u32>().ok());
-    pins.map(|n| format!("Connector {n}")).or_else(|| plain_name(id))
+    pins.map(|n| say!("Connector {n}")).or_else(|| plain_name(id))
 }
 
 /// A usual part by its name in the library alone, as courses ask for it, with its plain name.
@@ -66,8 +67,8 @@ impl App {
         let mut rest = area;
         let head = rest.cut_top(theme::HEAD_ROW);
         rest.cut_top(4.0);
-        self.ui.head(head, "Usual parts", "");
-        let words = format!("All parts  {}", self.keys_for(Command::Part));
+        self.ui.head(head, say!("Usual parts"), "");
+        let words = say!("All parts  {}", self.keys_for(Command::Part));
         let w = self.ui.width(&words, text(theme::BODY, theme::TEXT)) + 20.0;
         if self.ui.side_button("all parts", head.inset(4.0, 2.0).cut_right(w), &words) {
             self.run(Command::Part);
@@ -160,29 +161,29 @@ impl App {
         given.sort_by_key(|g| (g.0, g.1));
         given.dedup_by_key(|g| (g.0, g.1));
         if !given.is_empty() {
-            self.change_design("Choose footprints", |all, _| {
+            self.change_design(word!("Choose footprints"), |all, _| {
                 for (page, node, footprint) in given {
                     all.page(page).set_field(node, "Footprint", &footprint)?;
                 }
                 Ok(None)
             });
         }
-        let parts = |n: usize| if n == 1 { "1 part has".into() } else { format!("{n} parts have") };
+        let parts = |n: usize| if n == 1 { say!("1 part has") } else { say!("{n} parts have") };
         let mut says = match (count, open.is_empty() && lost.is_empty()) {
-            (0, true) => "Every part has a footprint already".to_owned(),
-            (0, false) => String::new(),
-            (n, _) => format!("{} a footprint now. Ctrl Z takes it back", parts(n)),
+            (0, true) => say!("Every part has a footprint already"),
+            (0, false) => Said::default(),
+            (n, _) => say!("{} a footprint now. Ctrl Z takes it back", parts(n)),
         };
         for (what, mut list) in
-            [("Choose one yourself for", open), ("No library has the footprint named for", lost)]
+            [(say!("Choose one yourself for"), open), (say!("No library has the footprint named for"), lost)]
         {
             if list.is_empty() {
                 continue;
             }
-            let more = if list.len() > 4 { " and others" } else { "" };
+            let more = if list.len() > 4 { say!(" and others") } else { Said::default() };
             list.truncate(4);
             let gap = if says.is_empty() { "" } else { ". " };
-            says += &format!("{gap}{what} {}{more}", list.join(", "));
+            says += say!("{gap}{what} {}{more}", list.join(", "));
         }
         self.tell(says, false);
         self.footprints_are_given();
@@ -200,7 +201,7 @@ mod tests {
         assert_eq!(plain_name("Connector_Generic:Conn_01x02_Pin"), None);
         // The list of the usual parts and the list of parts below it call a part alike.
         for (name, id) in FIRST {
-            assert_eq!(short_name(id).as_deref(), Some(name));
+            assert_eq!(short_name(id).as_ref().map(Said::english), Some(name));
         }
         assert_eq!(plain_name("Timer:NE555P"), None);
         assert_eq!(by_name("R"), Some(("Resistor", "Device:R")));

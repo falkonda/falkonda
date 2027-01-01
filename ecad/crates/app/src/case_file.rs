@@ -103,7 +103,7 @@ fn save(board: &Board, path: &Path, kind: As, folder: Option<PathBuf>, compute: 
     match kind {
         As::Step => {
             let w = ecad_step::write(board, &space, &shelf, &name, &time, Default::default());
-            std::fs::write(&file, &w.text)?;
+            ecad_save::write(&file, &w.text)?;
             let mut says = w.says();
             // The last line is only where zero is.
             says.pop();
@@ -111,7 +111,7 @@ fn save(board: &Board, path: &Path, kind: As, folder: Option<PathBuf>, compute: 
         }
         As::Pdf => {
             let w = ecad_u3d::write(board, &space, &shelf, &name, &time[..10], Default::default());
-            std::fs::write(&file, &w.pdf)?;
+            ecad_save::write(&file, &w.pdf)?;
             let mut says = w.says();
             says.push("Adobe Acrobat Reader turns it. Other programs show a still picture".to_owned());
             Ok(Written { file, parts: w.parts, says, has_outline: w.has_outline })
@@ -119,7 +119,7 @@ fn save(board: &Board, path: &Path, kind: As, folder: Option<PathBuf>, compute: 
         As::Gltf => {
             let mut w = ecad_u3d::Written::default();
             let model = ecad_u3d::model(board, &space, &shelf, Default::default(), &mut w);
-            std::fs::write(&file, ecad_u3d::glb(&model, &name))?;
+            ecad_save::write(&file, ecad_u3d::glb(&model, &name))?;
             let mut says = w.says();
             says.push("In Blender: File, Import, glTF 2.0".to_owned());
             Ok(Written { file, parts: w.parts, says, has_outline: w.has_outline })
@@ -130,7 +130,7 @@ fn save(board: &Board, path: &Path, kind: As, folder: Option<PathBuf>, compute: 
             let model = ecad_u3d::model(board, &space, &shelf, Default::default(), &mut w);
             let write = |shot: Shot, file: &Path| {
                 let (picture, _) = ecad_u3d::photo(&model, &shot).map_err(std::io::Error::other)?;
-                std::fs::write(file, picture)
+                ecad_save::write(file, picture)
             };
             write(Shot::ANGLE, &file)?;
             for (shot, after) in [(Shot::FRONT, " picture front"), (Shot::BACK, " picture back")] {
@@ -153,7 +153,7 @@ fn save_share(design: Option<&Design>, board: Option<Board>, path: &Path) -> std
     });
     let show = ecad_show::Show::new(design, board.as_ref(), &name, &ecad_fab::Stamp::now().time[..10]);
     let file = free(path, As::Share);
-    std::fs::write(&file, ecad_show::write(&show))?;
+    ecad_save::write(&file, ecad_show::write(&show))?;
     let says = vec!["Send it, or put it on a website. It opens in any browser and needs no network".to_owned()];
     Ok(Written { file, parts: show.parts.len(), says, has_outline: true })
 }
@@ -227,7 +227,7 @@ impl App {
             }
             Ok(Err(e)) => {
                 let why = crate::unread::unwritten(&e);
-                self.tell(format!("This could not be written: {why}"), true);
+                self.tell(format!("This could not be written: {}", why.english()), true);
             }
             Err(_) => self.tell("The board could not be written".to_owned(), true),
         }

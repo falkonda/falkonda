@@ -137,7 +137,7 @@ impl App {
         let folder = board.and_then(|d| d.path.parent()).map_or(PathBuf::new(), |p| p.join(FOLDER));
         let write = || {
             std::fs::create_dir_all(&folder)?;
-            code(plan).iter().try_for_each(|f| std::fs::write(folder.join(f.name), &f.text))
+            code(plan).iter().try_for_each(|f| ecad_save::write(folder.join(f.name), &f.text))
         };
         write().map_err(|e: std::io::Error| crate::unread::unwritten(&e))?;
         Ok(folder)
@@ -168,7 +168,7 @@ impl App {
         let mut rest = area.inset(24.0, 18.0);
         let head = text(theme::TITLE, theme::TEXT).semibold();
         let quiet = text(theme::BODY, theme::QUIET);
-        self.ui.text(rest.cut_top(22.0), Side::Left, crate::app::Command::Pins.name(), head);
+        self.ui.text(rest.cut_top(22.0), Side::Left, ecad_say::Word(crate::app::Command::Pins.name()), head);
         let words = say!("Most jobs can be done by many pins. From the right ones, tracks are short and don't cross");
         self.ui.text(rest.cut_top(22.0), Side::Left, words, quiet);
         rest.cut_top(12.0);

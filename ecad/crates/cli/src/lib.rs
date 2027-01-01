@@ -28,6 +28,7 @@ mod edge;
 mod eye;
 mod noise;
 mod quality;
+mod pair;
 mod packed;
 mod pairs;
 mod returns;
@@ -37,17 +38,21 @@ mod fanout;
 mod feed;
 mod factory;
 mod files;
+mod art;
 mod fill;
 mod first;
 mod flex;
 mod fix;
+mod ibis;
+pub use ibis::shared as shared_models;
 mod import;
 mod info;
 mod intent;
 mod make;
 mod mask;
 mod repair;
-mod show;
+mod web;
+mod slot;
 mod solder;
 mod repeat;
 mod names;
@@ -99,10 +104,14 @@ mod step;
 mod panel;
 mod suits;
 mod swap;
+mod body;
+mod sheets;
 mod team;
 mod tidy;
+mod tie;
 mod trace;
 mod track;
+mod track_ends;
 mod tune;
 mod update;
 pub mod upgrade;
@@ -146,7 +155,7 @@ ecad: tools for KiCad boards and schematics
   ecad build BOARD [OUT.html]   a page for soldering by hand, for any browser and without a network: the board from both
                                 sides, the parts in the order that is easiest, which way round each goes, and ticks for
                                 what is placed and soldered. It has all variants; --variant NAME takes only one
-  ecad show FILE [OUT.html]     the design as one page to look around in, for whoever has no program for boards: every
+  ecad web FILE [OUT.html]      the design as one page to look around in, for whoever has no program for boards: every
                                 sheet and the board, to search, to click a part or a net and find it on both. Any
                                 browser opens it without a network, so it can be sent or put on a website.
                                 --only takes the named file alone; --variant NAME
@@ -181,6 +190,17 @@ ecad: tools for KiCad boards and schematics
       --width 2000  --on white  how many points across; a ground behind it, also as #RRGGBB
   ecad glb BOARD OUT.glb        the board with its parts for Blender and web pages (glTF 2.0), each part by its name
                                 Both take --no-parts, --all-parts, --flat, --fold, --variant NAME
+  ecad art BOARD PICTURE        puts a logo or a picture on the board: SVG, PNG, JPEG, GIF, BMP or WebP
+      --as print                as print, or bare (copper that shines), copper, open (without solder mask), or colors:
+                                each place gets the look of the board that is closest, from print, gold and mask
+      --width MM  --at X Y      how wide, and where its middle is; else half as large as the board, at the free place next to its middle
+      --back  --invert          on the back; the light places instead of the dark ones
+      --dots  --dark PERCENT    grey as dots, for photos; how much counts as dark
+  ecad art PICTURE NAME.kicad_mod   the same as a footprint for a library
+  ecad label BOARD TEXT         words in a filled box, as beside plugs: --ends round, square, pointed, left, right or none
+      --height MM  --at X Y     how high the box is, and where its middle is. --as, --back as above, --font NAME, --thin
+  ecad code BOARD TEXT          a QR code: a link, a serial number. KiCad 10 and newer can change it
+      --type KIND  --width MM   or microqr, datamatrix, code128, code39; without a width as small as a phone still reads
   ecad netlist SCHEMATIC        what connects to what, under KiCad's net names
   ecad simulate SCHEMATIC       simulate what the schematic or its workbook asks for
       --run \".tran 1u 10m\"     or an analysis of your own: .op, .dc, .ac or .tran
@@ -309,6 +329,9 @@ ecad: tools for KiCad boards and schematics
   ecad number SCHEMATIC         give a number to the parts that have none
       --all  --regroup          to all parts, and also decide again which units go together
       --by-rows  --by-columns  --hundreds  --thousands  --after NUMBER  --try
+      --dotted  --digits 3  --plain   R2.1 on sheet 2, or R001; new parts go on like the others
+  ecad sheets SCHEMATIC         all pages with their numbers; `in-order` numbers them as they lie in each other, and
+                                `NAME 3` makes a sheet page 3
   ecad tidy SCHEMATIC           make all pages easier to read; what is connected stays the same
       --try                     only tell what would change
   ecad around SCHEMATIC [CHIP...]
@@ -316,6 +339,14 @@ ecad: tools for KiCad boards and schematics
       --add                     also draw it and connect it
   ecad feed SCHEMATIC           which supplies nothing feeds
       --add                     also draw a connector for them
+  ecad bus NAME                 writes a short name of a bus out as KiCad reads it: 'D[0..3]_P', 'L[0..3]{+ -}',
+                                'M[0..1]_[0..3]', or such names within braces
+  ecad tie SCHEMATIC NET NET... nets that meet at one place of the board, such as grounds: the first one with all
+                                others. Without nets it lists those that have a name
+      --wide  --through         for several amperes, or with holes through the board; --sheet NAME
+  ecad pair SCHEMATIC PLUS MINUS [NAME]
+                                names two nets NAME_P and NAME_N, so that they are a differential pair for the
+                                autorouter, the rules and the checks
   ecad join SCHEMATIC CHIP CHIP [INTERFACE]
                             which pins of two chips belong together, such as I2C or USB
       --add                     also connect them
@@ -474,6 +505,14 @@ ecad: tools for KiCad boards and schematics
                                 and what would make it better
       --speed GBIT              other than the usual speed of each kind, in Gbit/s
       --all                     each way, not only those that are too bad
+  ecad ibis BOARD              which chips have a signal model of their maker (an .ibs file beside the board), what each
+                                pin does by it, and who has one. `eye` and `edge` go by these files
+      --take U3=FILE[:CHIP]     gives a chip a file, whatever it is called
+      --pin U3.A5=MODEL         one of several settings for a pin
+      --usual U3 | --again U3   back to usual values, or look for a file again
+      --chips slow              the slowest chips the maker sells, or \"fast\", or \"usual\"
+      --all                     each group of pins
+  ecad ibis FILE [MODEL]        what is in such a file, or the numbers of one pin
   ecad noise BOARD [NET=MHZ...] which signals and regulators a test house would hear, with which cable, against
                                 FCC and CE limits, and what makes them quieter. An estimate, never a pass
       --all                     each of them, not only the ten loudest
@@ -559,6 +598,8 @@ ecad: tools for KiCad boards and schematics
   ecad fab BOARD FOLDER         Gerbers, drill files, part positions and test points for making a
                                 board; for JLCPCB also its own parts list and places, by the LCSC numbers of the parts
       --drill-origin            measure from the board's drill and place origin
+      --columns MPN,Tolerance   these fields of the parts as further columns of the list of positions. The project
+                                keeps them, also for the window; `none` takes them out
   ecad panel BOARD FOLDER       several boards on one sheet with all files for the factory. How many, and
                                 whether grooves or bridges hold them, is chosen and explained
       --across N  --down N      how many beside and below each other
@@ -600,7 +641,10 @@ ecad: tools for KiCad boards and schematics
   ecad line-up BOARD|SCHEMATIC HOW PART...
                                 lines parts up or spreads them evenly, with their tracks or wires. HOW is left,
                                 right, top, bottom, column (middles one below the other), row (beside each
-                                other), across or down (the same gaps). Locked parts stay, and the others go by them
+                                other), across or down (the same gaps), or grid (each to its next point, 0.5 mm
+                                on boards and 1.27 mm on pages; all instead of names takes every part).
+                                Locked parts stay, and the others go by them
+      --grid MM                 how wide the grid is
       --leave-tracks  --try     leave tracks and wires where they are, only tell what would move
       --anyway                  also if a track finds no way, or a part would lie on another
   ecad repeat BOARD             circuits that are there several times, such as equal channels
@@ -817,6 +861,15 @@ ecad: tools for KiCad boards and schematics
       --no tracks,vias,copper   what is forbidden there: these three if left out; also pads, parts
       --layer F.Cu,B.Cu         only on these layers, all copper layers if left out
       --name NAME  -o FILE  --try
+      --from User.1 --room MM   makes such areas out of all that is drawn on a layer, with room around the lines
+  ecad track-ends BOARD square|round NET|X,Y|all...   tracks that end square instead of round, where nothing goes on
+  ecad slot BOARD X,Y X,Y       a long hole through the board, 1 mm wide or --width MM; --plated NET puts metal inside.
+                                Without places it lists those there are
+  ecad push-aside BOARD PART... parts that lie on these go to the nearest free place, with their tracks, and push others
+                                in turn; --leave-tracks, --try
+  ecad body BOARD FILE X,Y      a 3D model that belongs to no part, such as a screw or a display: a STEP or VRML file, kept
+                                inside of the board. Without a file it lists those there are
+      --rise MM  --turn X,Y     how far over the board, and turned around x and y; --angle DEGREES, --back
   ecad flex BOARD               what of the board bends and how, what would break or can't be made, and what is in
                                 the way when it is folded. Or:
       whole                     the whole board becomes flexible; --thickness 0.11|0.12|0.2
@@ -964,6 +1017,9 @@ pub fn run() -> ExitCode {
         ["remarks", file, words @ ..] => remarks::run(file, words),
         ["review", file, words @ ..] => remarks::review(file, words),
         ["pdf3d", file, out, options @ ..] => pdf3d::run(pdf3d::To::Pdf, file, out, options),
+        ["art", first, second, options @ ..] => art::run(first, second, options),
+        ["label", file, text, options @ ..] => art::label(file, text, options),
+        ["code", file, text, options @ ..] => art::code(file, text, options),
         ["photo", file, out, options @ ..] => pdf3d::run(pdf3d::To::Photo, file, out, options),
         ["glb", file, out, options @ ..] => pdf3d::run(pdf3d::To::Gltf, file, out, options),
         ["make", schematic, options @ ..] => make::run(schematic, options),
@@ -972,6 +1028,7 @@ pub fn run() -> ExitCode {
         ["layouts", schematic, options @ ..] => layouts::run(schematic, options),
         ["layers", path, options @ ..] => layers::run(path, options),
         ["signals", board, options @ ..] => signals::run(board, options),
+        ["ibis", path, options @ ..] => ibis::run(path, options),
         ["edge", board, options @ ..] => edge::run(board, options),
         ["eye", board, options @ ..] => eye::run(board, options),
         ["impedance", board, options @ ..] => impedance::run(board, options),
@@ -995,7 +1052,7 @@ pub fn run() -> ExitCode {
         ["mask", board, color, options @ ..] => mask::run(board, color, options),
         ["repair", board, options @ ..] => repair::run(board, options),
         ["case", board, options @ ..] => case::run(board, options),
-        ["show", file, options @ ..] => show::run(file, options),
+        ["web", file, options @ ..] => web::run(file, options),
         ["solder", board, options @ ..] => solder::run(board, options),
         ["diff", file, options @ ..] => diff::run(file, options),
         ["merge", options @ ..] => merge::run(options),
@@ -1006,6 +1063,8 @@ pub fn run() -> ExitCode {
         ["track", board, words @ ..] => track::run(board, words),
         ["measure", board, words @ ..] => measure::run(board, words),
         ["keep-out", board, words @ ..] => keep_out::run(board, words),
+        ["track-ends", board, words @ ..] => track_ends::run(board, words),
+        ["slot", board, words @ ..] => slot::run(board, words),
         ["flex", board, words @ ..] => flex::run(board, words),
         ["along", board, words @ ..] => along::run(board, words),
         ["curve", board, words @ ..] => curve::run(board, words),
@@ -1030,6 +1089,18 @@ pub fn run() -> ExitCode {
         ["model", schematic, part, words @ ..] => model::run(schematic, part, words),
         ["feed", schematic] => feed::run(schematic, false),
         ["feed", schematic, "--add"] => feed::run(schematic, true),
+        ["bus", names @ ..] if !names.is_empty() => {
+            for name in names {
+                println!("{}", ecad_project::spell_out(name).unwrap_or_else(|| (*name).to_owned()));
+            }
+            Ok(ExitCode::SUCCESS)
+        }
+        ["push-aside", board, words @ ..] if !words.is_empty() => line_up::push(board, words),
+        ["sheets", schematic, words @ ..] => sheets::run(schematic, words),
+        ["body", board, words @ ..] => body::run(board, words),
+        ["tie", schematic, words @ ..] => tie::run(schematic, words),
+        ["pair", schematic, plus, minus] => pair::run(schematic, plus, minus, None),
+        ["pair", schematic, plus, minus, name] => pair::run(schematic, plus, minus, Some(name)),
         ["join", schematic, a, b, words @ ..] => join::run(schematic, a, b, words),
         ["block", words @ ..] => block::run(words),
         ["repeat", file, options @ ..] => repeat::run(file, options),

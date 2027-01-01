@@ -16,6 +16,7 @@ ecad-board.workspace = true
 ecad-channel.workspace = true
 ecad-copper.workspace = true
 ecad-geom.workspace = true
+ecad-ibis.workspace = true
 ecad-library.workspace = true
 ecad-project.workspace = true
 ecad-roles.workspace = true

@@ -274,7 +274,7 @@ impl SheetWorld<'_, '_> {
             self.name(unit, &name)?;
         }
         if to.ends_with('?') {
-            let rules = self.design().project.numbers.clone();
+            let rules = self.design().number_rules();
             self.edit.number(&units, Renumber::All, &rules).map_err(failed)?;
         }
         Ok(())

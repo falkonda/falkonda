@@ -177,6 +177,7 @@ impl App {
     /// Finds out what the selected chips need, and takes over what was drawn.
     pub(crate) fn look_around(&mut self) {
         self.take_drawn();
+        self.take_loose_model();
         if self.looks_only() || self.moving.is_some() || self.around.drawn.is_some() {
             return;
         }

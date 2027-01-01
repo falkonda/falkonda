@@ -1,11 +1,11 @@
-//! A design as a page to look around in, for whoever has no program for boards: `ecad show`.
+//! A design as a page to look around in, for whoever has no program for boards: `ecad web`.
 
 use crate::Outcome;
 use ecad_show::Show;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-/// `ecad show FILE [OUT.html] [--only] [--variant NAME]`
+/// `ecad web FILE [OUT.html] [--only] [--variant NAME]`
 pub fn run(file: &str, words: &[&str]) -> Outcome {
     let (variant, words) = crate::variants::taken(words)?;
     let (mut out, mut only) = (None, false);
@@ -49,7 +49,7 @@ pub fn run(file: &str, words: &[&str]) -> Outcome {
     }
     let show = Show::new(design.as_ref(), board.as_ref(), &name, &ecad_fab::Stamp::now().time[..10]);
     let page = ecad_show::write(&show);
-    std::fs::write(&out, &page)?;
+    ecad_save::write(&out, &page)?;
     let sheets = show.views.iter().filter(|v| !v.is_board).count();
     let with = match (sheets, board.is_some()) {
         (0, _) => "the board".to_owned(),

@@ -1,6 +1,6 @@
 //! Changes to an open schematic, taking them back, and saving its pages.
 
-use crate::change::{Editable, Stamp, middle, nearest, write};
+use crate::change::{Editable, Stamp, middle, nearest};
 use crate::document::{Document, Target};
 use crate::joins::Rewired;
 use crate::moving::Step;
@@ -257,15 +257,17 @@ impl Document {
         self.versions.page_stamps.resize(pages.design.pages.len(), None);
         let mut touched: Vec<usize> = self.touched.iter().copied().collect();
         touched.sort_unstable();
-        for page in touched {
-            // Its sheet was taken back. It may come again, so it is not forgotten.
-            if !pages.design.is_used(page) {
-                continue;
-            }
+        // The sheet of a page can be taken back. It may come again, so it is not forgotten.
+        touched.retain(|p| pages.design.is_used(*p));
+        let files = touched.iter().map(|&page| {
             let (path, content) = &pages.design.pages[page];
             let path = dunce::canonicalize(path).unwrap_or_else(|_| path.clone());
-            write(&path, content.doc.write(Style::Normal).as_bytes())?;
-            self.versions.page_stamps[page] = Stamp::of(&path);
+            (path, content.doc.write(Style::Normal))
+        });
+        let files: Vec<_> = files.collect();
+        ecad_save::write_all(&files)?;
+        for (page, (path, _)) in touched.into_iter().zip(&files) {
+            self.versions.page_stamps[page] = Stamp::of(path);
             self.touched.remove(&page);
         }
         if self.names_changed {

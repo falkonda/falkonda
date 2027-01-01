@@ -9,13 +9,19 @@ struct View {
     thinnest: f32,
     // 1 for words, which get fainter where they are too small to be read.
     fades: f32,
+    // Where right leads on screen, as the view can be turned.
+    right: vec2<f32>,
 }
 
 @group(0) @binding(0) var<uniform> view: View;
 
+fn turned(p: vec2<f32>) -> vec2<f32> {
+    return p.x * view.right + p.y * vec2(-view.right.y, view.right.x);
+}
+
 fn to_pixels(at: vec2<i32>) -> vec2<f32> {
     // Subtracted as integers, so nothing shakes however far in the view is.
-    return vec2<f32>(at - view.center) * view.scale;
+    return turned(vec2<f32>(at - view.center) * view.scale);
 }
 
 fn to_clip(p: vec2<f32>) -> vec4<f32> {
@@ -40,7 +46,7 @@ fn bar_vertex(
     @location(3) strength: f32,
 ) -> Bar {
     let scale = abs(view.scale.y);
-    let axis = along * view.scale;
+    let axis = turned(along * view.scale);
     let length = length(axis);
     var x = vec2(1.0, 0.0);
     if length > 0.0 {

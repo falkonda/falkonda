@@ -74,7 +74,7 @@ pub fn run(to: To, file: &str, out: &str, words: &[&str]) -> crate::Outcome {
             (if to == To::Photo { ecad_u3d::photo(&model, &shot)?.0 } else { ecad_u3d::glb(&model, &name) }, done)
         }
     };
-    std::fs::write(out, &data)?;
+    ecad_save::write(out, &data)?;
     let size = data.len() as f64 / 1e6;
     println!("wrote {}: the board and {} parts, {} triangles, {size:.1} MB", out.display(), done.parts, done.triangles);
     match to {

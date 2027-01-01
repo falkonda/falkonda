@@ -312,7 +312,7 @@ impl Shocks {
             },
             _ => Said::default(),
         };
-        let is_closed = ui.closable(rest.cut_top(theme::HEAD_ROW), crate::app::Command::Shocks.name(), &note, "close sparks and kicks");
+        let is_closed = ui.closable(rest.cut_top(theme::HEAD_ROW), ecad_say::Word(crate::app::Command::Shocks.name()), &note, "close sparks and kicks");
         let found = self.found.take();
         ui.scrolled("sparks and kicks", rest, |ui, at| {
             let inner = at.inset(14.0, 0.0);

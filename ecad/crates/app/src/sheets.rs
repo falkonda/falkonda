@@ -159,7 +159,7 @@ pub(crate) struct Sheets {
     pins: String,
     shows_layers: bool,
     why: Option<String>,
-    writing: Option<Receiver<Result<PathBuf, String>>>,
+    writing: Option<Receiver<Result<PathBuf, ecad_say::Said>>>,
 }
 
 enum Pressed {
@@ -248,7 +248,7 @@ impl Sheets {
             (m[0] * 1e6 + off(corner[0], a.x, a.w, width)).round() as i32,
             (m[1] * 1e6 + off(corner[1], a.y, a.h, height)).round() as i32,
         );
-        let view = ecad_render::View { center, scale: k, flipped: false, width, height, thinnest: 1.0 };
+        let view = ecad_render::View { center, scale: k, flipped: false, turns: 0, width, height, thinnest: 1.0 };
         let paints = INKS.map(|(surface, color)| Paint { surface, color, only: Only::All }).to_vec();
         Some(gpu::Sample { view, corner, paints })
     }
@@ -380,7 +380,7 @@ impl Sheets {
         }
         match self.changes.save(&self.path) {
             Ok(()) => self.saved = self.changes.clone(),
-            Err(e) => self.why = Some(format!("The drawings could not be saved: {}", crate::unread::unwritten(&e))),
+            Err(e) => self.why = Some(format!("The drawings could not be saved: {}", crate::unread::unwritten(&e).english())),
         }
     }
 
@@ -1294,13 +1294,13 @@ impl App {
         sheets.hear(Instant::now());
         if let Some(done) = sheets.writing.as_ref().and_then(answered) {
             sheets.writing = None;
-            match done.unwrap_or_else(|| Err(FAULT.to_owned())) {
+            match done.unwrap_or_else(|| Err(FAULT.into())) {
                 Ok(file) => {
                     let name = file.file_name().unwrap_or_default().to_string_lossy().into_owned();
                     self.tell(format!("“{name}” is written next to the board"), false);
                     self.requests.push(Request::Show(file));
                 }
-                Err(e) => sheets.why = Some(format!("The PDF could not be written: {e}")),
+                Err(e) => sheets.why = Some(format!("The PDF could not be written: {}", e.english())),
             }
         }
         let board = sheets.board.clone();
@@ -1377,7 +1377,7 @@ impl App {
                 let (send, writing) = channel();
                 self.compute.pool.spawn(move || {
                     let all: Vec<Drawing> = all.into_iter().map(Arc::unwrap_or_clone).collect();
-                    let done = std::fs::write(&file, ecad_drawing::as_pdf(&all)).map(|()| file);
+                    let done = ecad_save::write(&file, ecad_drawing::as_pdf(&all)).map(|()| file);
                     if send.send(done.map_err(|e| crate::unread::unwritten(&e))).is_ok() {
                         wake();
                     }

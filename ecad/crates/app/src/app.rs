@@ -1,6 +1,6 @@
 //! The app itself, without a window: takes events, gives frames.
 
-use ecad_say::Said;
+use ecad_say::{Said, say, word};
 use crate::add_parts::{self, Adding};
 use crate::advice::Advice;
 use crate::aide::Aide;
@@ -141,12 +141,18 @@ pub enum Request {
     ChooseDrawing(Option<PathBuf>),
     /// Wants the STEP file of a case, as `Event::File`. Starts in this folder.
     ChooseCase(Option<PathBuf>),
+    /// Wants a 3D model that belongs to no part, as `Event::File`. Starts in this folder.
+    ChooseBody(Option<PathBuf>),
     /// Wants the program of a processor, as `Event::File`. Starts in this folder.
     ChooseProgram(Option<PathBuf>),
     /// Wants a file with a model for SPICE, as `Event::File`. Starts in this folder.
     ChooseModel(Option<PathBuf>),
+    /// A picture or a drawing for the board.
+    ChooseArt(Option<PathBuf>),
     /// A file of a network analyzer.
     ChooseMeasured(Option<PathBuf>),
+    /// Wants the signal model of a chip, as `Event::File`. Starts in this folder.
+    ChooseSignalModel(Option<PathBuf>),
     /// A file with colours of KiCad, as `Event::File`.
     ChooseColors,
     /// Wants files with parts, each as `Event::File`.
@@ -198,8 +204,8 @@ impl Command {
         let looks =
             matches!(
                 self,
-                New | Open | Window | Copy | Search | Fit | Flip | Front | Back | Copper | Default
-            ) || matches!(self, Units | Colors | Preferences | About | Newer | Earlier | Differs | Panels | Loose | Follow | Start)
+                New | Open | Window | Copy | Search | Fit | Flip | TurnView | Catch | Front | Back | Copper | Default
+            ) || matches!(self, Units | Colors | Preferences | Keys | About | Newer | Earlier | Differs | Panels | Loose | Follow | Start)
                 || matches!(self, ZoomToSelection | Closer | Further | OnFront | OnBack | Returns | Pairs)
                 || matches!(self, What | AddParts | Bring | MakePart | Guide | Script | Aide | Check)
                 || matches!(self, Route | Compare | Arrange | Look | Signal | Print | ForCase | Turning | Gltf | Photo | Share | Soldering | Many | Drawings | Product | Pins | SwapGates | Probes | Simulate)
@@ -219,7 +225,7 @@ impl Command {
     /// Whether it leaves the design as it is, so that it can be used where one only looks.
     pub(crate) fn only_looks(self) -> bool {
         use Command::*;
-        let views = matches!(self, Fit | Flip | Front | Back | Copper | Default | Space | Switch)
+        let views = matches!(self, Fit | Flip | TurnView | Catch | Front | Back | Copper | Default | Space | Switch)
             || matches!(self, ZoomToSelection | Closer | Further | OnFront | OnBack | Returns | Pairs | Panels)
             || matches!(self, OpenSheet | SheetAbove | NextSheet | PreviousSheet | SelectNet | SelectAll)
             || matches!(self, Loose | NextLoose | Check | Guide | Units | Pointer | Simulate)
@@ -231,6 +237,7 @@ impl Command {
                 Look | What
                     | Colors
                     | Preferences
+                    | Keys
                     | About
                     | Newer
                     | AddParts
@@ -283,6 +290,7 @@ impl Command {
             Command::Measure => Tool::Measure,
             Command::Note => Tool::Note,
             Command::KeepOut => Tool::KeepOut,
+            Command::Slot => Tool::Slot,
             _ => return None,
         })
     }
@@ -470,6 +478,12 @@ pub struct App {
     pub(crate) numbering: Option<Numbering>,
     pub(crate) printed: Option<crate::printed::Printing>,
     pub(crate) dropping: Option<crate::drops::Dropping>,
+    pub(crate) tying: Option<crate::tie::Tying>,
+    /// The window for logos, labels and codes.
+    pub(crate) motifs: crate::motif::Motifs,
+    /// The page with all keys is open.
+    pub(crate) keying: Option<crate::own_keys::Keying>,
+    pub(crate) loosely: crate::model3d::Loosely,
     pub(crate) naming: Option<crate::naming::Naming>,
     pub(crate) replace: Option<crate::replace::Replace>,
     pub(crate) table: Option<crate::table::Parts>,
@@ -518,6 +532,8 @@ pub struct App {
     loading: Option<Loading>,
     /// The sheet that the list of sheets was last scrolled to.
     pub(crate) listed_sheet: Option<usize>,
+    /// The sheet that is held in the list, and where in the window it was taken.
+    pub(crate) held_sheet: Option<(usize, f32)>,
     pub other: Option<Half>,
     pub(crate) loading_other: Option<LoadingHalf>,
     /// In pixels.
@@ -535,6 +551,15 @@ pub struct App {
     pub(crate) watched: Watched,
     /// The system was told that things should not move.
     pub wants_calm: Arc<AtomicBool>,
+    /// Whether the system shows its windows dark or light.
+    pub system_shade: crate::dark::Said,
+    /// It is asked again now and then. Not in tests, where each says it itself.
+    pub(crate) asks_system: bool,
+    pub(crate) asked_system: f64,
+    /// The colours that were put on last.
+    pub(crate) dressed: Option<theme::Shade>,
+    /// The page with what the pointer catches is open.
+    pub(crate) catching: bool,
     pub(crate) asked: Option<Asked>,
     /// What the reasons of the last answer were worked out from.
     pub(crate) explained: crate::why::Before,
@@ -670,6 +695,10 @@ impl App {
             numbering: None,
             printed: None,
             dropping: None,
+            tying: None,
+            motifs: Default::default(),
+            keying: None,
+            loosely: Default::default(),
             naming: None,
             replace: None,
             table: None,
@@ -703,6 +732,7 @@ impl App {
             requests: Vec::new(),
             loading: None,
             listed_sheet: None,
+            held_sheet: None,
             other: None,
             loading_other: None,
             pointer: None,
@@ -714,6 +744,11 @@ impl App {
             tipped: None,
             watched: Watched::default(),
             wants_calm: Arc::default(),
+            system_shade: Default::default(),
+            asks_system: false,
+            asked_system: f64::MIN,
+            dressed: None,
+            catching: false,
             asked: None,
             explained: Default::default(),
             space: false,
@@ -803,7 +838,7 @@ impl App {
         let Some(loading) = &self.loading else { return };
         let result = match loading.result.try_recv() {
             Err(TryRecvError::Empty) => return,
-            Err(TryRecvError::Disconnected) => Err("reading it failed unexpectedly".to_owned()),
+            Err(TryRecvError::Disconnected) => Err(ecad_say::code("reading it failed unexpectedly").to_owned()),
             Ok(r) => r,
         };
         let Some(loading) = self.loading.take() else { return };
@@ -818,10 +853,10 @@ impl App {
                     self.begin_at_sheet(file);
                 }
                 if is_back {
-                    self.tell("Your changes are back. Ctrl S saves them".to_owned(), false);
+                    self.tell(say!("Your changes are back. Ctrl S saves them"), false);
                 } else if is_old {
                     let text =
-                        "From an old KiCad. Ctrl S writes it as new files, the old ones stay";
+                        say!("From an old KiCad. Ctrl S writes it as new files, the old ones stay");
                     self.tell(text.to_owned(), false);
                 }
                 self.go_to_wanted_places();
@@ -833,7 +868,7 @@ impl App {
                 let name = loading.path.file_name().unwrap_or_default().to_string_lossy();
                 self.recent.retain(|p| *p != loading.path);
                 self.stays_lost();
-                self.tell(format!("Could not open {name}: {e}"), true);
+                self.tell(say!("Could not open {name}: {e}"), true);
             }
         }
     }
@@ -846,7 +881,7 @@ impl App {
         let Some(page) = pages.design.pages.iter().position(|(p, _)| same(p)) else { return };
         let Some(sheet) = pages.design.sheets.iter().position(|s| s.page == page) else { return };
         let name = file.file_stem().unwrap_or_default().to_string_lossy();
-        let words = format!("{name} is a sheet of {}, so all of it is open", doc.name());
+        let words = say!("{name} is a sheet of {}, so all of it is open", doc.name());
         self.show_sheet(sheet);
         self.tell(words, false);
     }
@@ -865,6 +900,7 @@ impl App {
             if doc.is_schematic() && self.camera.flipped() {
                 self.camera.flip();
             }
+            self.camera.turn_to(0);
         }
         self.depth.forget(!again);
         self.at_start = false;
@@ -876,8 +912,7 @@ impl App {
         let warnings = doc.pages.as_ref().map_or(0, |p| p.design.warnings.len());
         let unread = doc.board.warnings.len() + warnings;
         if unread > 0 {
-            let s = if unread == 1 { "part" } else { "parts" };
-            self.tell(format!("{unread} {s} of this file could not be read"), false);
+            self.tell(say!("{unread} part of this file could not be read|{unread} parts of this file could not be read"), false);
         }
         let view = doc.first_view();
         self.doc = Some(doc);
@@ -934,7 +969,7 @@ impl App {
         let new = self.compute.take_faults();
         self.faults += new;
         if new > 0 && self.notice.as_ref().is_none_or(|n| !n.error) {
-            let text = "This program has a fault, and something could not be worked out. Your work is still here.";
+            let text = say!("This program has a fault, and something could not be worked out. Your work is still here.");
             self.tell(text.to_owned(), true);
         }
     }
@@ -1016,7 +1051,7 @@ impl App {
     fn open_selected_sheet(&mut self) {
         match self.on_sheet_symbol() {
             Some(sheet) => self.show_sheet(sheet),
-            None => self.tell("Select a sheet first".to_owned(), false),
+            None => self.tell(say!("Select a sheet first"), false),
         }
     }
 
@@ -1029,7 +1064,7 @@ impl App {
                 // Sheets come first among the parts of a page.
                 self.select(vec![Target::Part(symbol as u32)]);
             }
-            None => self.tell("This is the top sheet".to_owned(), false),
+            None => self.tell(say!("This is the top sheet"), false),
         }
     }
 
@@ -1087,7 +1122,7 @@ impl App {
         }
         let Some(doc) = &self.doc else { return };
         if doc.selection.is_empty() {
-            return self.tell("Select something first".to_owned(), false);
+            return self.tell(say!("Select something first"), false);
         }
         self.zoom_to(doc.bounds_of(&doc.selection));
     }
@@ -1199,6 +1234,11 @@ impl App {
             Command::LineBottom => self.line_up(Way::Bottom),
             Command::SpreadAcross => self.line_up(Way::Across),
             Command::SpreadDown => self.line_up(Way::Down),
+            Command::ToGrid => self.line_up(Way::Grid),
+            Command::PushAside => self.push_selected(),
+            Command::Catch => self.choose_catch(),
+            Command::TurnView if self.in_space() => self.tell("In 3D you turn the board with the mouse".to_owned(), false),
+            Command::TurnView => self.turn_view(),
             Command::Keep => self.keep_or_free(),
             Command::Repair => self.repair_all(),
             Command::Edit => self.begin_with(&[]),
@@ -1217,7 +1257,9 @@ impl App {
             Command::SquareOff => self.turn_corners(false),
             Command::Stroke => {}
             Command::Rectangle | Command::Circle | Command::Polygon | Command::BoardText => {}
-            Command::Measure | Command::Note | Command::KeepOut => {}
+            Command::Measure | Command::Note | Command::KeepOut | Command::Slot => {}
+            Command::KeepDrawings => self.keep_drawings_free(),
+            Command::SquareEnds => self.square_track_ends(),
             Command::Fit if self.in_space() => self.fit_space(),
             Command::Fit => {
                 let area = self.doc.as_ref().map_or(Rect::EMPTY, Document::to_see);
@@ -1255,6 +1297,7 @@ impl App {
             }
             Command::Colors => self.open_colors(),
             Command::Preferences => self.open_prefs(),
+            Command::Keys => self.open_keys(),
             Command::About => self.open_about(),
             Command::Newer if self.inside => self.requests.push(Request::Newer),
             Command::Newer => self.open_newer(),
@@ -1289,6 +1332,13 @@ impl App {
             Command::Tidy => self.tidy_page(),
             Command::Around => self.draw_around(),
             Command::Feed => self.draw_feed(),
+            Command::NetTie => self.choose_tie(),
+            Command::DefinePair => self.define_pair(),
+            Command::NumberPages => self.number_pages(),
+            Command::Model3d => self.ask_for_model(),
+            Command::Logo => self.design_motif(crate::motif::Of::File),
+            Command::BoxedLabel => self.design_motif(crate::motif::Of::Words),
+            Command::Barcode => self.design_motif(crate::motif::Of::Code),
             Command::Blocks => self.open_blocks(),
             Command::Supplies => self.open_supplies("", None),
             Command::Variants => self.open_variants(),
@@ -1340,7 +1390,7 @@ impl App {
             Command::Buy => self.open_buying(),
             Command::DrawSymbol => self.draw_symbol(),
             Command::DrawFootprint => self.draw_footprint(),
-            Command::Bring => self.requests.push(Request::ChooseFolder("A folder with designs and libraries of another program")),
+            Command::Bring => self.requests.push(Request::ChooseFolder(word!("A folder with designs and libraries of another program"))),
             Command::MakePart => self.make_part(),
             Command::Script => {
                 if self.shows_plots() {
@@ -1381,6 +1431,19 @@ impl App {
         self.camera.pan([middle[0] - now[0], middle[1] - now[1]]);
     }
 
+    /// Turns the view by a quarter, around the middle of what is seen. The board stays as it is.
+    fn turn_view(&mut self) {
+        let [left, top, right, bottom] = self.insets();
+        let [w, h] = self.camera.size();
+        let middle = [(left + w - right) / 2.0, (top + h - bottom) / 2.0];
+        let under = self.camera.to_board(middle);
+        self.camera.turn(1);
+        let now = self.camera.to_screen(under);
+        self.camera.pan([middle[0] - now[0], middle[1] - now[1]]);
+        self.keep_hand();
+        self.changed.all();
+    }
+
     /// Jobs that belong to the board can be asked for in the schematic, too.
     fn run_on_board(&mut self, command: Command) {
         use Command::*;
@@ -1409,16 +1472,16 @@ impl App {
             return;
         }
         if matches!(command, OpenSheet | SheetAbove | NextSheet | PreviousSheet) {
-            let words = if self.on_schematic() { "There is only one sheet" } else { "Sheets are in the schematic" };
-            return self.tell(words.to_owned(), false);
+            let words = if self.on_schematic() { say!("There is only one sheet") } else { say!("Sheets are in the schematic") };
+            return self.tell(words, false);
         }
-        let place = if command.is_for_board() { "on the board" } else { "in the schematic" };
+        let place = if command.is_for_board() { say!("on the board") } else { say!("in the schematic") };
         let keys = self.keys_for(Switch);
         let way = match self.halves().nth(1) {
-            Some(_) if !keys.is_empty() => format!(". {keys} goes there"),
-            _ => String::new(),
+            Some(_) if !keys.is_empty() => say!(". {keys} goes there"),
+            _ => Said::default(),
         };
-        self.tell(format!("“{}” works {place}{way}", command.name()), false);
+        self.tell(say!("“{}” works {place}{way}", ecad_say::Word(command.name())), false);
     }
 
     /// Says it where a command would do its work on nothing.
@@ -1427,7 +1490,7 @@ impl App {
         if matches!(command, Number | Tidy | Usual)
             && self.doc.as_ref().and_then(|d| d.pages.as_ref()).is_some_and(|p| p.design.parts.is_empty())
         {
-            self.tell(format!("There are no parts yet. {} places one", self.keys_for(Part)), false);
+            self.tell(say!("There are no parts yet. {} places one", self.keys_for(Part)), false);
             return true;
         }
         if !matches!(command, Route | Arrange | Fill | Make | Space | Simulate | Live | FirstOn | Broken | Encase | Ages | Shocks | Conducted | Analyzer | Signals) || self.in_space() {
@@ -1443,8 +1506,8 @@ impl App {
             return false;
         }
         let words = match has_parts {
-            true => format!("The board is still empty. {} makes it from the schematic", self.keys_for(Whole)),
-            false => "The board is still empty. Begin with a part in the schematic".to_owned(),
+            true => say!("The board is still empty. {} makes it from the schematic", self.keys_for(Whole)),
+            false => say!("The board is still empty. Begin with a part in the schematic"),
         };
         self.tell(words, false);
         true
@@ -1457,8 +1520,8 @@ impl App {
         nets.sort_unstable_by_key(|n| n.0);
         nets.dedup();
         if nets.is_empty() {
-            let what = if doc.is_schematic() { "wire, pin or label" } else { "track, pad or via" };
-            self.tell(format!("Select a {what} first, then press N"), false);
+            let what = if doc.is_schematic() { say!("wire, pin or label") } else { say!("track, pad or via") };
+            self.tell(say!("Select a {what} first, then press N"), false);
         } else {
             self.select(nets.into_iter().map(Target::Net).collect());
         }
@@ -1469,10 +1532,10 @@ impl App {
         let Some(doc) = &self.doc else { return };
         let (all, hidden) = doc.pick_all(flipped);
         let words = match hidden {
-            _ if all.is_empty() => "There is nothing to select yet".to_owned(),
-            0 => String::new(),
-            1 => "One of them is on a hidden layer".to_owned(),
-            n => format!("{n} of them are on hidden layers"),
+            _ if all.is_empty() => say!("There is nothing to select yet"),
+            0 => Said::default(),
+            1 => say!("One of them is on a hidden layer"),
+            n => say!("{n} of them are on hidden layers"),
         };
         if !words.is_empty() {
             self.tell(words, false);
@@ -1489,6 +1552,7 @@ impl App {
 
     /// Takes events and moves on to the time `now`, in seconds. Draws nothing yet.
     pub fn update(&mut self, events: impl IntoIterator<Item = Event>, now: f64) {
+        self.go_with_system(now);
         self.wear();
         let dt = (now - self.now).clamp(0.0, 0.05);
         self.now = now;
@@ -1606,6 +1670,13 @@ impl App {
                 self.pointer = None;
                 self.ui.input.pointer = None;
             }
+            Event::Press(Button::Middle) if self.chooses_key() => self.choose_key(Key::Mouse(3)),
+            Event::Press(b @ (Button::Back | Button::Forward)) => {
+                self.asks_no_more();
+                self.follow_mouse();
+                self.key(Key::Mouse(if b == Button::Back { 4 } else { 5 }));
+            }
+            Event::Release(Button::Back | Button::Forward) => {}
             Event::Press(b) => {
                 self.asks_no_more();
                 self.follow_mouse();
@@ -1707,8 +1778,20 @@ impl App {
                 if ecad_bench::is_program(&path) {
                     return self.take_program(path);
                 }
+                if crate::chip_models::is_model(&path) {
+                    return self.take_signal_model(&path);
+                }
                 if crate::analyzer::is_measured(&path) {
                     return self.open_measured(&path);
+                }
+                if self.takes_script_for_key(&path) {
+                    return;
+                }
+                if self.takes_art(&path) {
+                    return;
+                }
+                if self.takes_model(&path) {
+                    return self.bring_model(path);
                 }
                 if crate::encased::is_case(&path) && self.take_case_of_product(&path) {
                     return;
@@ -1779,6 +1862,8 @@ impl App {
             || self.numbering.is_some()
             || self.printed.is_some()
             || self.dropping.is_some()
+            || self.tying.is_some()
+            || self.motifs.is_open()
             || self.naming.is_some()
             || self.replace.is_some()
             || self.table.is_some()
@@ -1788,6 +1873,7 @@ impl App {
             || self.ready.is_open
             || self.earlier.is_some()
             || self.colors.is_some()
+            || self.keying.is_some()
             || self.packs.is_some()
             || self.has_team_window()
             || self.buying.is_some()
@@ -1823,6 +1909,8 @@ impl App {
             || self.bends.is_typing()
             || self.signals.is_typing()
             || self.packs.as_ref().is_some_and(|p| p.is_typing())
+            || self.motifs.is_typing()
+            || self.keying.is_some() && !self.chooses_key()
             || self.crew.page.as_ref().is_some_and(|p| p.is_typing())
             || self.buying.as_ref().is_some_and(|b| b.is_typing())
             || self.desk.as_ref().is_some_and(|d| d.is_typing())
@@ -1855,6 +1943,8 @@ impl App {
         let query = query.or(self.replace.as_mut().map(|r| r.line()));
         let query = query.or(self.table.as_mut().and_then(|t| t.line()));
         let query = query.or(self.packs.as_mut().and_then(|p| p.line()));
+        let query = query.or(self.motifs.line());
+        let query = query.or(self.keying.as_mut().and_then(|k| k.line()));
         let query = query.or(self.crew.page.as_mut().and_then(|p| p.line()));
         let query = query.or(self.buying.as_mut().and_then(|b| b.line()));
         let query = query.or(self.desk.as_mut().and_then(|d| d.line()));
@@ -1897,12 +1987,15 @@ impl App {
             || self.numbering.is_some()
             || self.printed.is_some()
             || self.dropping.is_some()
+            || self.tying.is_some()
+            || self.motifs.is_open()
             || self.arrival.is_some()
             || self.followed.is_some()
             || self.newer.is_some()
             || self.ready.is_open
             || self.earlier.is_some()
             || self.colors.is_some()
+            || self.keying.is_some()
             || self.packs.is_some()
             || self.has_team_window()
             || self.buying.is_some()
@@ -1931,6 +2024,9 @@ impl App {
     }
 
     fn key(&mut self, key: Key) {
+        if self.chooses_key() {
+            return self.choose_key(key);
+        }
         let mods = self.ui.input.mods;
         if self.steps(key) {
             return;
@@ -1958,12 +2054,16 @@ impl App {
             || self.numbering.is_some()
             || self.printed.is_some()
             || self.dropping.is_some()
+            || self.tying.is_some()
+            || self.motifs.is_open()
+            || self.catching
             || self.prefs_open
             || self.about_open
             || self.newer.is_some()
             || self.ready.is_open
             || self.earlier.is_some()
             || self.colors.is_some()
+            || self.keying.is_some()
             || self.packs.is_some()
             || self.has_team_window()
             || self.buying.is_some()
@@ -2068,6 +2168,7 @@ impl App {
         match self.hear(key) {
             Heard::Run(command) if self.turn_drawn(command) => return,
             Heard::Run(command) => return self.run(command),
+            Heard::Script(file) => return self.press_script(&file),
             Heard::Taken => return,
             Heard::Nothing => {}
         }
@@ -2097,8 +2198,11 @@ impl App {
             (true, Key::Letter('p')) => Command::Print,
             (true, Key::Letter('l')) => Command::Look,
             (true, _) => return,
+            (_, Key::Mouse(4)) if Command::SheetAbove.fits(self.doc.as_ref()) => Command::SheetAbove,
+            (_, Key::Mouse(5)) if Command::OpenSheet.fits(self.doc.as_ref()) => Command::OpenSheet,
             (_, Key::Letter('m')) if mods.shift => Command::Arrange,
             (_, Key::Letter('m')) => Command::Move,
+            (_, Key::Letter('r')) if mods.alt => Command::TurnView,
             (_, Key::Letter('r')) if mods.shift => Command::TurnBack,
             (_, Key::Letter('r')) => Command::Turn,
             (_, Key::Letter('l')) if self.on_schematic() => Command::Label,
@@ -2322,6 +2426,9 @@ impl App {
         if pressed == Some(Button::Right) && free && is_quiet {
             self.asks_at = Some(p);
         }
+        if pressed == Some(Button::Middle) && free && is_quiet && self.has_key(Key::Mouse(3)) {
+            self.asks_at = Some(p);
+        }
         self.asks_at = self.asks_at.filter(|s| (p[0] - s[0]).hypot(p[1] - s[1]) <= steady);
         match pressed {
             Some(Button::Middle | Button::Right) if free => self.drag = Some(Drag::Pan { last: p }),
@@ -2374,8 +2481,12 @@ impl App {
                 Some(Drag::Box { start }) => self.take_box(start, p),
                 _ => {}
             }
-            if self.asks_at.take().is_some() && released == Some(Button::Right) {
-                self.offer_at(p);
+            if self.asks_at.take().is_some() {
+                match released {
+                    Some(Button::Right) => self.offer_at(p),
+                    Some(Button::Middle) => self.key(Key::Mouse(3)),
+                    _ => {}
+                }
             }
         }
         self.ui.cursor = match self.drag {
@@ -2522,6 +2633,9 @@ impl App {
         let k = self.ui.scale as f64;
         if self.on_schematic() {
             return page_grid_step(self.camera.scale(), k);
+        }
+        if let Some(step) = self.prefs.catch.step {
+            return crate::catch::drawn(step, 16.0 * k / self.camera.scale());
         }
         grid_step(self.unit, self.camera.scale(), k)
     }
@@ -2705,7 +2819,7 @@ impl App {
         let inset = match self.joined.as_mut().map(|p| p.case.draw(stage, now, scale)) {
             Some(Err(why)) => {
                 eprintln!("3D view: {why}");
-                self.tell("The graphics card cannot show these boards in 3D".to_owned(), true);
+                self.tell(say!("The graphics card cannot show these boards in 3D"), true);
                 None
             }
             Some(Ok(inset)) => inset,

@@ -24,7 +24,7 @@ struct Triangle {
 
 /// The picture of a model, on this ground.
 pub fn draw(model: &Model, view: &View, width: usize, height: usize, ground: [f32; 3]) -> Picture {
-    let light = bright(model, view, width, height, ground.map(|c| c.powf(2.2)));
+    let light = bright(model, view, width, height, ground);
     Picture { width, height, rgb: light.iter().flatten().map(|v| shown(*v)).collect() }
 }
 

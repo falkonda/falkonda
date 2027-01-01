@@ -1,0 +1,27 @@
+[package]
+name = "ecad-art"
+description = "Pictures and drawings as print, copper and open mask on a board"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+ecad-barcode.workspace = true
+ecad-board.workspace = true
+ecad-draft.workspace = true
+ecad-geom.workspace = true
+ecad-poly.workspace = true
+ecad-project.workspace = true
+ecad-scene.workspace = true
+ecad-sexpr.workspace = true
+ecad-space.workspace = true
+rayon.workspace = true
+usvg = { version = "0.51", default-features = false, features = ["text", "system-fonts"] }
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+ecad-fab.workspace = true
+png = "0.18"

@@ -154,7 +154,7 @@ impl App {
         if let (Some(folder), false) = (folder, code.is_empty()) {
             let write = || {
                 std::fs::create_dir_all(&folder)?;
-                code.iter().try_for_each(|f| std::fs::write(folder.join(&f.name), &f.text))
+                code.iter().try_for_each(|f| ecad_save::write(folder.join(&f.name), &f.text))
             };
             write().map_err(|e: std::io::Error| crate::unread::unwritten(&e))?;
         }
@@ -186,7 +186,7 @@ impl App {
         let mut rest = area.inset(24.0, 18.0);
         let head = text(theme::TITLE, theme::TEXT).semibold();
         let quiet = text(theme::BODY, theme::QUIET);
-        self.ui.text(rest.cut_top(22.0), Side::Left, crate::app::Command::SwapGates.name(), head);
+        self.ui.text(rest.cut_top(22.0), Side::Left, ecad_say::Word(crate::app::Command::SwapGates.name()), head);
         let words = say!("It makes no difference to the circuit, but tracks get short and cross less");
         self.ui.text(rest.cut_top(22.0), Side::Left, words, quiet);
         rest.cut_top(12.0);

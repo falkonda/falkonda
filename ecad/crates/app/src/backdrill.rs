@@ -155,7 +155,7 @@ impl App {
         let mut rest = area.inset(24.0, 18.0);
         let head = text(theme::TITLE, theme::TEXT).semibold();
         let quiet = text(theme::BODY, theme::QUIET);
-        self.ui.text(rest.cut_top(22.0), Side::Left, crate::app::Command::Backdrill.name(), head);
+        self.ui.text(rest.cut_top(22.0), Side::Left, ecad_say::Word(crate::app::Command::Backdrill.name()), head);
         let words = say!("A signal that leaves a hole halfway runs on to its end and comes back as an echo. A wider drill \
                      from outside takes that end away");
         self.ui.text(rest.cut_top(22.0), Side::Left, words, quiet);
