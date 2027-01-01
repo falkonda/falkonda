@@ -93,44 +93,44 @@ fn conflicts(r: &mut Report, pins: &[OnNet]) {
     if !r.wants(Kind::PinToPin) {
         return;
     }
-    let mut left: Vec<(usize, usize, Severity)> = Vec::new();
-    let mut involved = vec![false; pins.len()];
-    for (i, a) in pins.iter().enumerate() {
-        for (j, b) in pins.iter().enumerate().skip(i + 1) {
-            let bad = r.settings.between(a.pin.place.kind, b.pin.place.kind);
-            if bad != Severity::Ignore && !is_stacked(a, b) {
-                left.push((i, j, bad));
-                involved[i] = true;
-                involved[j] = true;
-            }
-        }
-    }
     // Every pin is reported once, together with the nearest one that it does not go with.
-    let mut order: Vec<usize> = (0..pins.len()).filter(|&i| involved[i]).collect();
+    let mut order: Vec<usize> = (0..pins.len()).collect();
     order.sort_by_key(|&i| -weight(pins[i].pin.place.kind));
+    let mut is_done = vec![false; pins.len()];
+    // For each kind the pins that may not go with it. Nets of a supply have thousands that all go together.
+    let mut bad_ones: HashMap<PinKind, Vec<usize>> = HashMap::new();
     for i in order {
         let own = pins[i];
+        is_done[i] = true;
+        let kind = own.pin.place.kind;
+        let others = bad_ones.entry(kind).or_insert_with(|| {
+            let is_bad = |k| [r.settings.between(kind, k), r.settings.between(k, kind)].iter().any(|s| *s != Severity::Ignore);
+            (0..pins.len()).filter(|&o| is_bad(pins[o].pin.place.kind)).collect()
+        });
         let mut nearest: Option<(usize, Severity)> = None;
         let mut distance: Option<f64> = None;
-        left.retain(|&(a, b, bad)| {
-            if a != i && b != i {
-                return true;
+        for other in others.iter().copied().filter(|&o| !is_done[o]) {
+            let (a, b) = (&pins[i.min(other)], &pins[i.max(other)]);
+            let bad = r.settings.between(a.pin.place.kind, b.pin.place.kind);
+            if bad == Severity::Ignore || is_stacked(a, b) {
+                continue;
             }
-            let other = if a == i { b } else { a };
             if pins[other].sheet != own.sheet {
                 if distance.is_none() {
                     nearest = Some((other, bad));
                 }
-                return false;
+                continue;
             }
             let (p, q) = (own.fact.at, pins[other].fact.at);
-            let d = ((p.x - q.x) as f64).hypot((p.y - q.y) as f64);
+            let d = (f64::from(p.x) - f64::from(q.x)).hypot(f64::from(p.y) - f64::from(q.y));
             if distance.is_none_or(|best| d < best) {
                 distance = Some(d);
                 nearest = Some((other, bad));
             }
-            false
-        });
+            if d == 0.0 {
+                break;
+            }
+        }
         let Some((other, bad)) = nearest else { continue };
         let other = &pins[other];
         let message = format!(

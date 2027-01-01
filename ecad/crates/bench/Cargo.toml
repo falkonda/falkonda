@@ -27,4 +27,5 @@ ecad-schematic.workspace = true
 ecad-signal.workspace = true
 ecad-sim.workspace = true
 ecad-spice.workspace = true
+ecad-winding.workspace = true
 rayon.workspace = true

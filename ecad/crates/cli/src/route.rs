@@ -3,6 +3,7 @@ use ecad_autoroute::{Open, route_as_wished, strip};
 use ecad_board::Board;
 use ecad_compute::{Choice, Compute, Watch};
 use ecad_geom::{Pt, Rect};
+use ecad_roles::Roles;
 use ecad_rules::Rules;
 use ecad_shape::Places;
 use std::io::{IsTerminal, Write};
@@ -51,9 +52,9 @@ pub fn follow<T>(most: Option<Duration>, work: impl FnOnce(&Watch) -> T) -> (T, 
 }
 
 /// Options for what a person wants. Those from the fourth on are in the order of [`VARIABLES`].
-const WISHES: [&str; 17] = [
+const WISHES: [&str; 18] = [
     "--only", "--parts", "--area", "--first", "--skip", "--layers", "--no-vias", "--ways", "--via-price", "--vias-in-pads", "--gaps-through", "--widths",
-    "--ground-vias", "--pairs-apart", "--lengths", "--short-vias", "--supply-areas",
+    "--ground-vias", "--pairs-apart", "--lengths", "--short-vias", "--supply-areas", "--alike",
 ];
 
 /// Names after an option, with commas between them.
@@ -144,7 +145,8 @@ pub fn run(words: &[&str]) -> crate::Outcome {
                         13 => put(&mut wishes.apart, new.apart, is_more),
                         14 => wishes.no_lengths = new.no_lengths,
                         15 => wishes.short_vias = new.short_vias,
-                        _ => wishes.no_supply_areas = new.no_supply_areas,
+                        16 => wishes.no_supply_areas = new.no_supply_areas,
+                        _ => wishes.no_alike = new.no_alike,
                     }
                 }
             }
@@ -165,27 +167,35 @@ pub fn run(words: &[&str]) -> crate::Outcome {
     if is_saved {
         save(Path::new(file), &wishes)?;
     }
-    if again {
-        wishes.before = strip(&mut board)?;
-    }
+    let is_whole = wishes.only.is_empty() && wishes.parts.is_empty() && wishes.area.is_none();
     let start = Instant::now();
     let mut rules = Rules::load(&board, &Places::new(&board));
     let strong = ecad_intent::join_strong_pads(&mut board, &rules)?;
-    if !strong.is_empty() {
-        rules = Rules::load(&board, &Places::new(&board));
-    }
     let compute = Compute::new(Choice { cores });
-    let (found, is_stopped) = follow(seconds, |watch| route_as_wished(&board, &rules, &wishes, &compute, watch));
+    let is_first = board.tracks.is_empty() && board.vias.is_empty() && board.zones.iter().all(|z| z.keepout.is_some());
+    let lifted = if is_whole { ecad_finish::Lifted::off(&mut board, again)? } else { Default::default() };
+    if again {
+        wishes.before = strip(&mut board)?;
+    }
+    // The lights of a lamp in rings or rows, before anything else.
+    let roles = Roles::of(&board);
+    let lamp = if is_whole && !wishes.shape_tracks() { ecad_lamp::lay_lights(&mut board, &roles)? } else { Default::default() };
+    rules = Rules::load(&board, &Places::new(&board));
+    let fixed = board.tracks.iter().map(|t| t.node).collect();
+    let (mut found, is_stopped) = follow(seconds, |watch| route_as_wished(&board, &rules, &wishes, &compute, watch));
     found.copper.add_to(&mut board)?;
     ecad_flex::lay_new(&mut board, &found.copper.nets())?;
     let mut lengths = None;
     if !wishes.no_lengths && !is_stopped {
         lengths = Some(ecad_tune::tune_new(&mut board, found.copper.nets())?).filter(|l| l.1 > 0);
     }
+    // On a part of the board, nobody asked for more than its tracks.
+    if is_whole {
+        let (_, said) = ecad_finish::after_routes(&mut board, &mut found.open, &fixed, is_first, &lifted, &compute, &Watch::default())?;
+        found.notes.extend(said);
+    }
     let poured = ecad_fill::refill(board.clone());
     board.edit("Fill zones", |e| poured.store(e))?;
-    // On a part of the board, nobody asked for more than its tracks.
-    let is_whole = wishes.only.is_empty() && wishes.parts.is_empty() && wishes.area.is_none();
     let mut areas = None;
     if is_whole && !is_stopped && !wishes.no_supply_areas {
         let rules = Rules::load(&board, &Places::new(&board));
@@ -194,6 +204,9 @@ pub fn run(words: &[&str]) -> crate::Outcome {
     crate::files::save(&board, out)?;
 
     notes.iter().chain(&found.notes).for_each(|n| println!("note: {n}"));
+    if lamp.tracks > 0 {
+        println!("{} tracks for the lights, in rings or rows, and what belongs to them", lamp.tracks);
+    }
     if !strong.is_empty() {
         println!("joined well to their areas of copper, for much current or heat: {}", strong.join(", "));
     }
@@ -209,6 +222,9 @@ pub fn run(words: &[&str]) -> crate::Outcome {
     );
     if let Some(words) = ecad_autoroute::short::told(&board, &found.short_vias) {
         println!("{words}. --short-vias no goes without them");
+    }
+    if let Some(words) = ecad_autoroute::alike::told(&found.alike) {
+        println!("{words}. --alike no goes without them");
     }
     if let Some(words) = areas {
         println!("{words}. --supply-areas no goes without them");

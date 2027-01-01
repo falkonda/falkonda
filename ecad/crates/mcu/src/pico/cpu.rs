@@ -5,7 +5,7 @@
 use super::World;
 use crate::arm::interrupts::{Interrupts, number};
 
-const SP: usize = 13;
+pub(super) const SP: usize = 13;
 const LR: usize = 14;
 const PC: usize = 15;
 
@@ -199,7 +199,7 @@ impl Cpu {
 
     // Memory.
 
-    fn load(&mut self, w: &mut World, at: u32, size: Size) -> u32 {
+    pub(super) fn load(&mut self, w: &mut World, at: u32, size: Size) -> u32 {
         if let Some(value) = w.take(at, size) {
             return value;
         }
@@ -228,7 +228,7 @@ impl Cpu {
         }
     }
 
-    fn store(&mut self, w: &mut World, at: u32, size: Size, value: u32) {
+    pub(super) fn store(&mut self, w: &mut World, at: u32, size: Size, value: u32) {
         self.is_busy = true;
         if w.put(at, size, value) {
             return;
@@ -873,6 +873,30 @@ impl Cpu {
                 1
             }
         }
+    }
+
+    // For a debugger.
+
+    /// The registers, in the order of [`crate::looks::ARM`].
+    pub fn seen(&self) -> Vec<u32> {
+        let more = [8, 9, 16, 17, 19, 20].map(|k| self.special(k));
+        self.r[..PC].iter().copied().chain([self.pc, self.status()]).chain(more).collect()
+    }
+
+    pub fn set_seen(&mut self, which: usize, value: u32) {
+        match which {
+            SP => self.r[SP] = value & !3,
+            0..PC => self.r[which] = value,
+            PC => (self.pc, self.fault, self.sleeps) = (value & !1, None, false),
+            16 => self.set_flags(value),
+            17..=22 => self.set_special([8, 9, 16, 17, 19, 20][which - 17], value),
+            _ => {}
+        }
+        self.is_busy = true;
+    }
+
+    pub fn forget_mark(&mut self) {
+        self.mark.is_set = false;
     }
 
     /// The few with 32 bits.

@@ -79,8 +79,8 @@ mod lists {
         Run(AddParts), Run(Packs), Run(Team), Run(NewerParts), Run(Give), Run(Wire), Run(Label), Run(Unused), Run(Signal),
     ];
     pub const PLACE: &[Does] = &[
-        PlaceAll, PlaceSome, Run(Whole), Run(Update), Run(Outline), Run(Compare), Run(Flex), Run(Keep), Run(Usual), Run(Pins), Run(SwapGates),
-        Run(Repeat), Run(Array), Run(KeyLayout), Run(NewerParts),
+        PlaceAll, PlaceSome, Run(Whole), Run(Update), Run(Outline), Run(Compare), Run(Flex), Run(Coils), Run(Keep), Run(Usual), Run(Pins), Run(SwapGates),
+        Run(Repeat), Run(Pattern), Run(Array), Run(KeyLayout), Run(NewerParts),
     ];
     pub const ROUTE: &[Does] = &[
         Run(Route), Run(Wanted), Run(Rules), Run(Track), Run(Pair), Run(Zone), Run(Stroke), Run(Fanout), Run(Lengths), Run(Rows), Run(Fill),
@@ -91,10 +91,10 @@ mod lists {
         Run(Space),
     ];
     pub const SIMULATE: &[Does] = &[
-        Run(Live), Run(Plots), Run(Measured), Run(Loops), Run(Simulate), Run(Shocks), Run(Conducted), Run(Broken), Run(Battery), Run(Ages), Run(Analyzer), Run(Differs),
+        Run(Live), Run(Plots), Run(Measured), Run(Loops), Run(Simulate), Run(Cycle), Run(Shocks), Run(Conducted), Run(Misuse), Run(Broken), Run(Battery), Run(Ages), Run(Cracks), Run(Exact), Run(Analyzer), Run(Differs),
     ];
     pub const MAKE: &[Does] = &[
-        Run(Make), Run(Cost), Run(Buy), Run(Soldering), Run(Drawings), Run(Print), Run(Many), Run(Balance), Run(Backdrill), Run(Probes), Run(ForCase), Run(Turning), Run(Gltf), Run(Photo), Run(Pinout), Run(Stencil), Run(Share), Run(BoardView), Run(Etch), Run(Mill), Run(FirstOn),
+        Run(Make), Run(Cost), Run(Buy), Run(Soldering), Run(Drawings), Run(Print), Run(Many), Run(Balance), Run(Backdrill), Run(Probes), Run(ForCase), Run(Turning), Run(Gltf), Run(Photo), Run(Pinout), Run(Stencil), Run(Share), Run(BoardView), Run(Etch), Run(Mill), Run(Program), Run(FirstOn),
         Run(Measure), Run(Note), Run(Names), Run(Variants), Run(Space),
     ];
 }
@@ -112,6 +112,8 @@ const COLUMN: f32 = 232.0;
 const WIDEST_COLUMN: f32 = 300.0;
 /// What the line under the pointer is for, below all of them.
 const FOOT: f32 = 30.0;
+/// A line of the menu with all tools in a small window. Lower ones could hardly be hit.
+const LEAST_ROW: f32 = 18.0;
 
 /// A line of the menu with all tools.
 #[derive(Clone, Copy)]
@@ -499,6 +501,8 @@ impl App {
             Need::Pages => (pages.is_some() || waits, no_pages),
             Need::Symbols if pages.is_none() => (waits, no_pages),
             Need::Symbols => (pages.is_some_and(|p| !p.design.parts.is_empty()), word!("Place a part in the schematic first")),
+            Need::Processor if pages.is_none() => (waits, no_pages),
+            Need::Processor => (!self.brains().is_empty(), word!("There is no processor in the schematic")),
             Need::Board => (board.is_some() || waits, no_board),
             Need::Parts => (has_parts || waits, word!("Place the parts first")),
             Need::Tracks | Need::Areas if board.is_none() => (waits, no_board),
@@ -753,7 +757,7 @@ impl App {
         let most = ((wide - 10.0) / COLUMN).floor().clamp(1.0, 6.0) as usize;
         let columns = in_columns(&groups, most.min(job.groups().len()));
         let rows = columns.iter().map(Vec::len).max().unwrap_or(1) as f32;
-        let each = ((room - FOOT - 14.0) / rows).clamp(18.0, theme::ROW);
+        let each = ((room - FOOT - 14.0) / rows).clamp(LEAST_ROW, theme::ROW);
         let tall = rows * each + 4.0;
         let column = ((wide - 10.0) / columns.len() as f32).min(WIDEST_COLUMN);
         let w = column * columns.len() as f32 + 10.0;

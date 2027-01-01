@@ -1,0 +1,368 @@
+# How a program talks to usual parts for the first time, from their data sheets. The test `parts_are_read_right`
+# holds each of them against the same part in the simulation.
+#
+# NAMES = what it is
+#   send BYTES            writes them
+#   wait MILLISECONDS
+#   get COUNT REGISTER = name     reads bytes from a register on
+#   take COUNT = name             reads bytes
+#   swap BYTES = name             sends bytes over SPI, and keeps what comes back meanwhile
+#   let name = formula
+#   show Name, unit, digits = formula
+#   spi BITS              it can do the same over SPI, with these bits set in the number of a register to read
+#   mode 0 or 3           of SPI
+#   mono COLUMN BYTES     a display with dots that are on or off, its first column and how it starts
+#   colour WIDTH HEIGHT BYTES     one in colour, with the bytes of each dot
+#   tell COMMAND DATA = wait      how that starts
+
+SHT30 SHT31 SHT35 SHT3X SHT85 = temperature and humidity
+  send 24 00
+  wait 20
+  take 6 = b
+  show Temperature, °C, 1 = -45 + 175 * u16(b, 0) / 65535
+  show Humidity, %, 0 = 100 * u16(b, 3) / 65535
+
+SHT40 SHT41 SHT43 SHT45 SHT4X = temperature and humidity
+  send FD
+  wait 10
+  take 6 = b
+  show Temperature, °C, 1 = -45 + 175 * u16(b, 0) / 65535
+  show Humidity, %, 0 = -6 + 125 * u16(b, 3) / 65535
+
+SHTC3 SHTC1 SHTW2 = temperature and humidity
+  send 35 17
+  wait 1
+  send 78 66
+  wait 15
+  take 6 = b
+  show Temperature, °C, 1 = -45 + 175 * u16(b, 0) / 65536
+  show Humidity, %, 0 = 100 * u16(b, 3) / 65536
+
+SI7021 HTU21 SHT21 SI7020 SHT20 GY-21 = temperature and humidity
+  send F3
+  wait 90
+  take 3 = b
+  send F5
+  wait 40
+  take 3 = c
+  show Temperature, °C, 1 = -46.85 + 175.72 * u16(b, 0) / 65536
+  show Humidity, %, 0 = -6 + 125 * u16(c, 0) / 65536
+
+AHT20 AHT21 AHT25 DHT20 AM2301B = temperature and humidity
+  wait 40
+  send BE 08 00
+  wait 10
+  send AC 33 00
+  wait 80
+  take 7 = b
+  show Temperature, °C, 1 = mod(u24(b, 3), 1048576) / 1048576 * 200 - 50
+  show Humidity, %, 0 = u24(b, 1) / 16777216 * 100
+
+AHT10 = temperature and humidity
+  wait 40
+  send E1 08 00
+  wait 10
+  send AC 33 00
+  wait 80
+  take 6 = b
+  show Temperature, °C, 1 = mod(u24(b, 3), 1048576) / 1048576 * 200 - 50
+  show Humidity, %, 0 = u24(b, 1) / 16777216 * 100
+
+HDC1080 HDC1000 HDC1008 HDC1010 = temperature and humidity
+  send 02 10 00
+  wait 1
+  send 00
+  wait 20
+  take 4 = b
+  show Temperature, °C, 1 = u16(b, 0) / 65536 * 165 - 40
+  show Humidity, %, 0 = u16(b, 2) / 65536 * 100
+
+LM75 TMP75 TMP175 DS1775 TCN75 TMP102 TMP112 TMP1075 TMP100 TMP101 MCP9800 MCP9801 DS75 CT75 STLM75 PCT2075 = temperature
+  wait 30
+  get 2 00 = b
+  show Temperature, °C, 1 = s16(b, 0) / 256
+
+MCP9808 = temperature
+  wait 250
+  get 2 05 = b
+  show Temperature, °C, 1 = (mod(u16(b, 0) + 4096, 8192) - 4096) / 16
+
+TMP117 TMP116 TMP119 = temperature
+  wait 1000
+  get 2 00 = b
+  show Temperature, °C, 2 = s16(b, 0) / 128
+
+BME280 = temperature, humidity and air pressure
+  spi 80
+  send F2 01
+  send F4 25
+  wait 20
+  get 24 88 = t
+  get 1 A1 = g
+  get 7 E1 = e
+  get 8 F7 = d
+  let raw = u24(d, 3) / 16
+  let a = (raw / 16384 - l16(t, 0) / 1024) * sl16(t, 2)
+  let b = (raw / 131072 - l16(t, 0) / 8192) * (raw / 131072 - l16(t, 0) / 8192) * sl16(t, 4)
+  let fine = a + b
+  let v = fine / 2 - 64000
+  let w = (v * v * sl16(t, 16) / 32768 + v * sl16(t, 14) * 2) / 4 + sl16(t, 12) * 65536
+  let x = (1 + (sl16(t, 10) * v * v / 524288 + sl16(t, 8) * v) / 524288 / 32768) * l16(t, 6)
+  let p = (1048576 - u24(d, 0) / 16 - w / 4096) * 6250 / x
+  let q = p + (sl16(t, 22) * p * p / 2147483648 + p * sl16(t, 20) / 32768 + sl16(t, 18)) / 16
+  let h = fine - 76800
+  let m = (s8(e, 3) * 16 + mod(u8(e, 4), 16)) * 64 + (s8(e, 5) * 16 + floor(u8(e, 4) / 16)) / 16384 * h
+  let k = (u16(d, 6) - m) * sl16(e, 0) / 65536 * (1 + s8(e, 6) / 67108864 * h * (1 + u8(e, 2) / 67108864 * h))
+  show Temperature, °C, 1 = fine / 5120
+  show Humidity, %, 0 = k * (1 - u8(g, 0) * k / 524288)
+  show Air pressure, hPa, 1 = q / 100
+
+BMP280 = temperature and air pressure
+  spi 80
+  send F4 25
+  wait 20
+  get 24 88 = t
+  get 6 F7 = d
+  let raw = u24(d, 3) / 16
+  let a = (raw / 16384 - l16(t, 0) / 1024) * sl16(t, 2)
+  let b = (raw / 131072 - l16(t, 0) / 8192) * (raw / 131072 - l16(t, 0) / 8192) * sl16(t, 4)
+  let fine = a + b
+  let v = fine / 2 - 64000
+  let w = (v * v * sl16(t, 16) / 32768 + v * sl16(t, 14) * 2) / 4 + sl16(t, 12) * 65536
+  let x = (1 + (sl16(t, 10) * v * v / 524288 + sl16(t, 8) * v) / 524288 / 32768) * l16(t, 6)
+  let p = (1048576 - u24(d, 0) / 16 - w / 4096) * 6250 / x
+  let q = p + (sl16(t, 22) * p * p / 2147483648 + p * sl16(t, 20) / 32768 + sl16(t, 18)) / 16
+  show Temperature, °C, 1 = fine / 5120
+  show Air pressure, hPa, 1 = q / 100
+
+BH1750 = brightness
+  send 01
+  send 10
+  wait 180
+  take 2 = b
+  show Brightness, lx, 0 = u16(b, 0) / 1.2
+
+OPT3001 OPT3002 OPT3004 OPT3007 = brightness
+  send 01 C2 10
+  wait 130
+  get 2 00 = b
+  show Brightness, lx, 1 = 0.01 * pow2(floor(u8(b, 0) / 16)) * mod(u16(b, 0), 4096)
+
+MAX44009 = brightness
+  wait 160
+  get 1 03 = b
+  get 1 04 = c
+  show Brightness, lx, 1 = 0.045 * pow2(floor(u8(b, 0) / 16)) * (mod(u8(b, 0), 16) * 16 + mod(u8(c, 0), 16))
+
+MPU6050 MPU-6050 GY-521 GY521 MPU6052 MPU6500 MPU-6500 MPU9250 MPU-9250 MPU9255 MPU-9255 = acceleration and turning
+  send 6B 00
+  wait 50
+  get 6 3B = b
+  show Acceleration x, g, 2 = s16(b, 0) / 16384
+  show y, g, 2 = s16(b, 2) / 16384
+  show z, g, 2 = s16(b, 4) / 16384
+
+LIS3DH LIS2DH SC7A20 = acceleration
+  send 20 57
+  send 23 88
+  wait 30
+  get 6 A8 = b
+  show Acceleration x, g, 2 = sl16(b, 0) / 16384
+  show y, g, 2 = sl16(b, 2) / 16384
+  show z, g, 2 = sl16(b, 4) / 16384
+
+LSM6DS ISM330D LSM6DS3 = acceleration and turning
+  send 10 40
+  wait 50
+  get 6 28 = b
+  show Acceleration x, g, 2 = sl16(b, 0) * 0.000061
+  show y, g, 2 = sl16(b, 2) * 0.000061
+  show z, g, 2 = sl16(b, 4) * 0.000061
+
+ADXL345 ADXL343 ADXL346 = acceleration
+  send 2D 08
+  wait 30
+  get 6 32 = b
+  show Acceleration x, g, 2 = sl16(b, 0) / 256
+  show y, g, 2 = sl16(b, 2) / 256
+  show z, g, 2 = sl16(b, 4) / 256
+
+MMA8451 MMA8452 MMA8453 MMA8652 MMA8653 = acceleration
+  send 2A 01
+  wait 20
+  get 6 01 = b
+  show Acceleration x, g, 2 = s16(b, 0) / 16384
+  show y, g, 2 = s16(b, 2) / 16384
+  show z, g, 2 = s16(b, 4) / 16384
+
+DS3231 DS3232 ZS-042 = clock
+  get 3 00 = b
+  get 2 11 = c
+  show Seconds, s, 0 = floor(u8(b, 0) / 16) * 10 + mod(u8(b, 0), 16)
+  show Temperature, °C, 2 = s16(c, 0) / 256
+
+PCF8563 BM8563 HYM8563 = clock
+  get 3 02 = b
+  show Seconds, s, 0 = floor(mod(u8(b, 0), 128) / 16) * 10 + mod(u8(b, 0), 16)
+
+ADS1115 ADS1114 ADS1113 ADS1015 ADS1014 ADS1013 = converter for voltages
+  send 01 C3 83
+  wait 15
+  get 2 00 = b
+  show Voltage at AIN0, V, 3 = s16(b, 0) * 4.096 / 32768
+
+INA219 INA220 = current and voltage
+  wait 2
+  get 2 02 = b
+  get 2 01 = c
+  show Voltage, V, 2 = floor(u16(b, 0) / 8) * 0.004
+  show Voltage at the resistor, mV, 2 = s16(c, 0) * 0.01
+
+INA226 INA230 INA231 = current and voltage
+  wait 5
+  get 2 02 = b
+  get 2 01 = c
+  show Voltage, V, 2 = u16(b, 0) * 0.00125
+  show Voltage at the resistor, mV, 2 = s16(c, 0) * 0.0025
+
+MAX17048 MAX17043 MAX17058 = how full a battery is
+  wait 200
+  get 2 02 = b
+  get 2 04 = c
+  show Voltage, V, 2 = floor(u16(b, 0) / 16) * 0.00125
+  show Charge, %, 0 = u16(c, 0) / 256
+
+MAX17049 MAX17044 = how full a battery is, two cells in a row
+  wait 200
+  get 2 02 = b
+  get 2 04 = c
+  show Voltage, V, 2 = floor(u16(b, 0) / 16) * 0.0025
+  show Charge, %, 0 = u16(c, 0) / 256
+
+AS5600 = angle of a magnet
+  get 2 0C = b
+  show Angle, °, 1 = mod(u16(b, 0), 4096) * 360 / 4096
+
+VEML7700 VEML6030 = brightness
+  send 00 00 10
+  wait 220
+  get 2 04 = b
+  show Brightness, lx, 1 = l16(b, 0) * 0.5376
+
+LPS22H LPS33HW LPS35HW LPS27HHW = air pressure and temperature
+  send 10 50
+  wait 60
+  get 5 28 = b
+  show Air pressure, hPa, 1 = (u8(b, 0) + u8(b, 1) * 256 + u8(b, 2) * 65536) / 4096
+  show Temperature, °C, 1 = sl16(b, 3) / 100
+
+BNO055 = direction and tilt
+  send 3D 0C
+  wait 800
+  get 6 1A = b
+  show Heading, °, 1 = l16(b, 0) / 16
+  show Roll, °, 1 = sl16(b, 2) / 16
+  show Pitch, °, 1 = sl16(b, 4) / 16
+
+PCF8574 PCA8574 TCA8574 = more pins
+  take 1 = b
+  show Levels of its pins, of 255, 0 = u8(b, 0)
+
+PCF8575 = more pins
+  take 2 = b
+  show Levels of its pins, of 65535, 0 = l16(b, 0)
+
+MCP23017 MCP23018 = more pins
+  get 2 12 = b
+  show Levels of its pins, of 65535, 0 = l16(b, 0)
+
+MCP23008 MCP23009 = more pins
+  get 1 09 = b
+  show Levels of its pins, of 255, 0 = u8(b, 0)
+
+TCA6408 PCA6408 PCAL6408 TCAL6408 = more pins
+  get 1 00 = b
+  show Levels of its pins, of 255, 0 = u8(b, 0)
+
+TCA6416 PCA6416 PCAL6416 TCAL6416 = more pins
+  get 2 00 = b
+  show Levels of its pins, of 65535, 0 = l16(b, 0)
+
+W25Q W25X MX25L GD25Q IS25LP AT25SF S25FL EN25Q XM25Q BY25Q P25Q ZB25VQ = flash memory
+  swap 9F 00 00 00 = b
+  show Maker, number, 0 = u8(b, 1)
+  show Size, kB, 0 = pow2(u8(b, 3)) / 1024
+
+MAX31855 = temperature of a thermocouple
+  wait 100
+  swap 00 00 00 00 = b
+  show Temperature at its wires, °C, 2 = floor(s16(b, 0) / 4 + 512) * 0.25 - 128
+
+MAX6675 = temperature of a thermocouple
+  wait 250
+  swap 00 00 = b
+  show Temperature at its wires, °C, 2 = floor(u16(b, 0) / 8) * 0.25
+
+MCP3008 MCP3004 = converter for voltages
+  swap 01 80 00 = b
+  show Channel 0, of 1023, 0 = mod(u8(b, 1), 4) * 256 + u8(b, 2)
+
+MCP3208 MCP3204 = converter for voltages
+  swap 06 00 00 = b
+  show Channel 0, of 4095, 0 = mod(u8(b, 1), 16) * 256 + u8(b, 2)
+
+SSD1306 SSD1309 SSD1315 OLED-128 OLED128 OLED UG-2864 HS96L GME12864 GME12832 UG-2832 ER-OLED X096-2864 X091-2832 = display
+  mono 0 D5 80 D3 00 40 8D 14 20 02 A1 C8 81 7F D9 F1 DB 40 A4 A6
+
+SH1106 SH1107 GME12864-7 = display
+  mono 2 D5 80 D3 00 40 AD 8B A1 C8 81 7F D9 22 DB 35 A4 A6
+
+ILI9341 CR2013-MI2120 MSP2402 MSP2807 TFT-2.8 ILI9340 = display
+  colour 240 320 2
+  tell 01 = 150
+  tell 11 = 150
+  tell 3A 55
+  tell 36 48
+  tell 29 = 20
+
+ST7789 = display
+  colour 240 320 2
+  tell 01 = 150
+  tell 11 = 150
+  tell 3A 55
+  tell 36 00
+  tell 21
+  tell 29 = 20
+
+ST7735 TFT-1.8 = display
+  colour 132 162 2
+  tell 01 = 150
+  tell 11 = 150
+  tell 3A 05
+  tell 36 C8
+  tell 29 = 20
+
+GC9A01 = display
+  colour 240 240 2
+  tell 01 = 150
+  tell 11 = 150
+  tell 3A 55
+  tell 36 48
+  tell 21
+  tell 29 = 20
+
+ST7796 = display
+  colour 320 480 2
+  tell 01 = 150
+  tell 11 = 150
+  tell 3A 55
+  tell 36 48
+  tell 29 = 20
+
+ILI9488 = display
+  colour 320 480 3
+  tell 01 = 150
+  tell 11 = 150
+  tell 3A 66
+  tell 36 48
+  tell 29 = 20

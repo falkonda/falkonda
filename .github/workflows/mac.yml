@@ -1,11 +1,13 @@
 # The whole program on a Mac with an Apple chip: all tests, the download, and pictures of the window. GitHub gives few Macs, so it never runs for a
-# pull request: by hand, and on main when this file changes. Once all tests pass there it may run for each change of main.
+# pull request: by hand, each Monday on main, and there when this file changes.
 name: mac
 
 on:
   push:
     branches: [main]
     paths: [.github/workflows/mac.yml]
+  schedule:
+    - cron: "17 3 * * 1"
   workflow_dispatch:
 
 permissions:

@@ -129,7 +129,7 @@ impl Scalar for Complex {
 pub type Entry = usize;
 
 /// Collects the entries that devices will write.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Entries {
     places: HashMap<(usize, usize), Entry>,
 }

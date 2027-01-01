@@ -27,7 +27,7 @@ mod report;
 mod run;
 mod variants;
 
-pub use arrange::wait;
+pub use arrange::{extent, wait};
 pub use lend::lend;
 pub use links::{Link, came_from_schematic, links};
 pub use parts::filters;

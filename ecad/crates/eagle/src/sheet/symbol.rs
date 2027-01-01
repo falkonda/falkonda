@@ -43,8 +43,11 @@ impl<'a> Libraries<'a> {
 }
 
 impl<'a> Device<'a> {
+    /// The gates, each name once as in Eagle. In KiCad each gate lists the pins of all, so thousands would fill the memory.
     pub fn gates(self) -> impl Iterator<Item = &'a Node> {
-        self.set.list("gates", "gate")
+        const MOST_GATES: usize = 1000;
+        let mut seen = HashSet::new();
+        self.set.list("gates", "gate").filter(move |g| seen.insert(g.str("name"))).take(MOST_GATES)
     }
 
     /// The drawing of a gate.
@@ -167,6 +170,7 @@ pub fn build<'a>(
         device,
         setting,
         numbers: 0,
+        seen: HashSet::new(),
         supply: supply.is_some(),
         symbol: Symbol::default(),
     };
@@ -226,6 +230,8 @@ pub fn build<'a>(
 struct Builder<'a, 'b> {
     device: Device<'a>,
     setting: &'b Setting<'b>,
+    /// The pins that are there already, with their units.
+    seen: HashSet<(u32, &'a str)>,
     /// How many pins without a pad there are.
     numbers: usize,
     supply: bool,
@@ -270,6 +276,11 @@ impl<'a> Builder<'a, '_> {
 
     fn pin(&mut self, n: &'a Node, unit: u32, gate: &mut Gate<'a>) {
         let written = n.str("name");
+        // Only a damaged file has a pin twice or more pins than any chip, and enough of them fill the memory.
+        const MOST_PINS: usize = 100_000;
+        if self.symbol.items.len() > MOST_PINS || !self.seen.insert((unit, written)) {
+            return;
+        }
         let direction = n.str("direction");
         // The letters after an @ only make the name one of its own.
         let shown = text(written.split_once('@').map_or(written, |(name, _)| name));

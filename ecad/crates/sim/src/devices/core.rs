@@ -101,6 +101,7 @@ impl Law {
     }
 }
 
+#[derive(Clone)]
 pub struct Winding {
     branch: Branch,
     law: Law,

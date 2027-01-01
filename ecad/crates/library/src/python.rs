@@ -19,7 +19,7 @@ pub struct Python {
     sha256: &'static str,
 }
 
-const ALL: [Python; 11] = [
+const ALL: [Python; 12] = [
     Python {
         chip: "ESP32-C6",
         version: "1.29.0",
@@ -84,6 +84,14 @@ const ALL: [Python; 11] = [
         address: "https://micropython.org/resources/firmware/RPI_PICO-20260824-v1.29.0.uf2",
         size: 680_960,
         sha256: "e1160e602e277d85920adb5fe741435edccba9ba6ecadc85fdab75252eeff4e9",
+    },
+    // For a crystal of 25 MHz, as on the Black Pill.
+    Python {
+        chip: "STM32F411",
+        version: "1.29.0",
+        address: "https://micropython.org/resources/firmware/WEACT_F411_BLACKPILL-20260824-v1.29.0.hex",
+        size: 936_170,
+        sha256: "041c182622f89408dbe133302dfe9c092e1133f40274f56b862fae2404fba5d4",
     },
     Python {
         chip: "nRF52840",

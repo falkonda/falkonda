@@ -6,6 +6,7 @@ use super::glass::Felt;
 use super::scope::{SPAN, Seen, Track};
 use super::phone::Phone;
 use super::sensor::Sensor;
+use super::stand::{Halted, Halts};
 use super::wifi::Radio;
 use crate::app::Wake;
 use ecad_bench::{
@@ -73,6 +74,14 @@ pub(crate) enum Order {
     Adjust(u32, Adjust),
     /// How loud the board is played, from 0 to 1.
     Volume(f32),
+    /// The board stands still when this happens, or no longer.
+    Stop(String),
+    Forget(String),
+    /// It goes on after it has stood still, or only up to the next line of the program.
+    GoOn,
+    NextLine,
+    /// Debuggers may join, or no longer.
+    Debugger(bool),
     /// Seconds on the board for each second at the wall. 0 stops it.
     Pace(f64),
 }
@@ -93,6 +102,9 @@ pub(crate) struct Start {
     /// Where programs are looked for, and those that were chosen by hand.
     pub folder: Option<PathBuf>,
     pub programs: Vec<(Option<String>, PathBuf)>,
+    /// At what it stands still, and whether debuggers may join.
+    pub wishes: Vec<String>,
+    pub may_join: bool,
     pub wifi: Wifi,
     pub volume: f32,
 }
@@ -134,6 +146,8 @@ pub struct Worker {
     /// The mean of its current lately, in amperes, and its charge and time when that was found.
     pub amps: f64,
     counted: (f64, f64),
+    /// Its program can be stopped at a line.
+    pub can_stop: bool,
 }
 
 /// The current of a processor is the mean over so many seconds of the board.
@@ -186,6 +200,8 @@ pub struct Shown {
     pub phones: Vec<Phone>,
     /// The sensors beside the chips that look for others over Bluetooth.
     pub sensors: Vec<Sensor>,
+    /// Where it stands still, and at what it would.
+    pub halted: Halted,
     /// Why it stopped.
     pub trouble: Option<Said>,
 }
@@ -215,6 +231,7 @@ impl Shown {
             && self.phones == other.phones
             && self.sensors == other.sensors
             && self.workers == other.workers
+            && self.halted == other.halted
             && self.trouble == other.trouble
             && self
                 .lights
@@ -343,6 +360,7 @@ struct Runner {
     pressed: Vec<(usize, Instant, bool)>,
     /// MicroPython on its way, for a processor.
     loading: Vec<(u32, JoinHandle<Result<(), Said>>)>,
+    halts: Halts,
     sounds: Vec<Sounding>,
     /// Comes with the first sound.
     player: Option<Player>,
@@ -407,6 +425,7 @@ impl Runner {
             said: String::new(),
             amps: 0.0,
             counted: (0.0, 0.0),
+            can_stop: false,
         };
         let mut runner = Runner {
             lights: live.lights().iter().map(shine).collect(),
@@ -421,6 +440,7 @@ impl Runner {
             probes: Vec::new(),
             pressed: Vec::new(),
             loading: Vec::new(),
+            halts: Halts::new(board.nets.to_vec()),
             sounds: Vec::new(),
             player: None,
             volume: start.volume,
@@ -432,6 +452,12 @@ impl Runner {
             runner.load(part.as_deref(), &path);
         }
         runner.look_for_programs();
+        for wish in start.wishes {
+            runner.halts.add(&mut runner.live, &wish);
+        }
+        if start.may_join {
+            runner.halts.open(&mut runner.live, true);
+        }
         Ok(runner)
     }
 
@@ -478,9 +504,14 @@ impl Runner {
             let goal = passed * pace;
             let result = self.advance(goal, passed, now);
             self.sound(result.as_ref().map_or(0.0, |done| *done), went);
-            paced.0 += passed;
-            paced.1 += goal;
-            paced.2 += result.as_ref().map_or(0.0, |done| *done);
+            let left = ROOM - now.elapsed().as_secs_f64();
+            let is_held = self.halts.serve(&mut self.live, Duration::from_secs_f64(left.max(0.0)));
+            // What it missed while it stood isn't slowness.
+            if self.live.stands().is_empty() {
+                paced.0 += passed;
+                paced.1 += goal;
+                paced.2 += result.as_ref().map_or(0.0, |done| *done);
+            }
             if paced.0 > PACED {
                 speed = if paced.1 > 0.0 { (paced.2 / paced.1).min(1.0) } else { 1.0 };
                 paced = (0.0, 0.0, 0.0);
@@ -490,6 +521,8 @@ impl Runner {
             let is_new = told.as_ref().is_none_or(|(when, last)| {
                 !shown.looks_like(last) || pace > 0.0 && when.elapsed().as_secs_f64() > CLOCK
             });
+            // A debugger goes from line to line much faster than anybody looks.
+            let is_new = is_new && !(is_held && told.as_ref().is_some_and(|t| t.0.elapsed().as_secs_f64() < FRAME));
             if is_new {
                 out.tell(shown.clone());
                 told = Some((now, shown));
@@ -498,7 +531,9 @@ impl Runner {
                 return;
             }
             let rest = FRAME - now.elapsed().as_secs_f64();
-            std::thread::sleep(Duration::from_secs_f64(rest.max(0.0)));
+            if !is_held {
+                std::thread::sleep(Duration::from_secs_f64(rest.max(0.0)));
+            }
         }
     }
 
@@ -539,6 +574,11 @@ impl Runner {
                     player.set_volume(volume);
                 }
             }
+            Order::Stop(text) => self.halts.add(&mut self.live, &text),
+            Order::Forget(text) => self.halts.take_away(&mut self.live, &text),
+            Order::GoOn => self.halts.stops.go_on(&mut self.live),
+            Order::NextLine => self.halts.next_line(&mut self.live),
+            Order::Debugger(is_open) => self.halts.open(&mut self.live, is_open),
             Order::Pace(_) => {}
         }
     }
@@ -581,6 +621,8 @@ impl Runner {
                 (w.file, w.is_python) = (name, is_python);
                 w.said.clear();
                 self.raw[at].clear();
+                self.halts.stops.program(&mut self.live, *part, path);
+                self.workers[at].can_stop = self.live.core(*part).is_some_and(|c| c.family().1);
             }
         }
         is_good
@@ -682,17 +724,22 @@ impl Runner {
         while done < goal && since.elapsed().as_secs_f64() < ROOM {
             let piece = self.piece.min(goal - done);
             let start = Instant::now();
-            self.live.run(piece)?;
+            let before = self.live.time();
+            let stands = self.halts.stops.run(&mut self.live, piece)?;
+            let piece = self.live.time() - before;
             done += piece;
             sums.iter_mut().zip(self.live.lights()).for_each(|(sum, l)| *sum += l.amps * piece);
             let took = start.elapsed().as_secs_f64().max(1e-7);
-            if piece == self.piece || took > ROOM / 4.0 {
+            if piece > 0.0 && (piece >= 0.999 * self.piece || took > ROOM / 4.0) {
                 let k = (ROOM / 4.0 / took).clamp(0.2, 2.0);
                 self.piece = (piece * k).clamp(1e-9, FRAME);
             }
             let seen = self.live.seen();
             for ((_, track), volts) in self.probes.iter_mut().zip(&seen.volts) {
                 seen.times.iter().zip(volts).for_each(|(t, v)| track.add(*t, *v));
+            }
+            if stands {
+                break;
             }
         }
         if done > 0.0 {
@@ -740,6 +787,7 @@ impl Runner {
     }
 
     fn shown(&mut self, pace: f64) -> Shown {
+        let halted = self.halts.shown(&mut self.live, self.folder.as_deref());
         let mute = self.player.as_mut().and_then(|p| p.trouble()).map(str::to_owned);
         self.listen();
         let live = &self.live;
@@ -780,6 +828,7 @@ impl Runner {
             }),
             phones: phones(live),
             sensors: live.sensors().iter().map(Sensor::of).collect(),
+            halted,
             trouble: None,
         }
     }

@@ -279,7 +279,11 @@ impl Rect {
         if self.is_empty() {
             return self;
         }
-        Rect { min: self.min - pt(by, by), max: self.max + pt(by, by) }
+        let (min, max) = (self.min, self.max);
+        Rect {
+            min: pt(min.x.saturating_sub(by), min.y.saturating_sub(by)),
+            max: pt(max.x.saturating_add(by), max.y.saturating_add(by)),
+        }
     }
 
     pub fn contains(&self, p: Pt) -> bool {

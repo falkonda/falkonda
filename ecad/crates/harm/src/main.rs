@@ -23,8 +23,6 @@ fn seconds(reader: &Reader) -> u64 {
     let set = std::env::var("HARM_SECONDS").ok().and_then(|s| s.parse().ok());
     set.unwrap_or(match reader.name {
         "kicad-board-checks" => 40,
-        // The reader of PDF goes over long gaps again and again, but comes to an end.
-        "data-sheet" => 60,
         _ => 20,
     })
 }

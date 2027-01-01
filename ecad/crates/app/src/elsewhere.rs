@@ -8,6 +8,7 @@ use crate::change::Stamp;
 use crate::document::Document;
 use crate::question::Question;
 use ecad_board::Board;
+use ecad_say::say;
 use ecad_schematic::Design;
 use ecad_sexpr::{Doc, Kind, NodeId};
 use std::collections::HashMap;
@@ -46,6 +47,8 @@ struct Reading {
     stamps: Stamps,
     result: Receiver<Result<Read, String>>,
     read: Option<Read>,
+    /// The person knows that it waits.
+    is_told: bool,
 }
 
 /// A half of the project as its files are now.
@@ -205,9 +208,14 @@ impl App {
                     wake();
                 }
             });
-            self.elsewhere.reading = Some(Reading { on_page, stamps, result, read: None });
+            self.elsewhere.reading = Some(Reading { on_page, stamps, result, read: None, is_told: false });
             return;
         }
+    }
+
+    /// Whether another program wrote the files and what is here had no time for it yet.
+    pub fn is_read_later(&self) -> bool {
+        self.elsewhere.reading.is_some()
     }
 
     /// Why what was written elsewhere has to wait here.
@@ -217,7 +225,6 @@ impl App {
 
     fn finish_reading(&mut self) {
         let Some(mut reading) = self.elsewhere.reading.take() else { return };
-        let i = usize::from(!reading.on_page);
         if reading.read.is_none() {
             match reading.result.try_recv() {
                 Ok(Ok(read)) => reading.read = Some(read),
@@ -227,11 +234,11 @@ impl App {
                 }
                 // Half written, or no longer a design: what is shown stays, until it is written again.
                 Ok(Err(why)) => {
-                    self.elsewhere.left[i] = Some(reading.stamps);
+                    self.leaves(reading);
                     return self.tell(format!("Another program wrote a file that cannot be read, so yours stays: {why}"), true);
                 }
                 Err(TryRecvError::Disconnected) => {
-                    self.elsewhere.left[i] = Some(reading.stamps);
+                    self.leaves(reading);
                     let words = format!("Another program wrote a file that could not be read, so yours stays: {}", crate::parts::FAULT);
                     return self.tell(words, true);
                 }
@@ -243,11 +250,18 @@ impl App {
             return;
         }
         if self.is_in_the_way() {
+            // Work can take minutes, hands are soon free.
+            if let Some(what) = self.works_on().filter(|_| !std::mem::replace(&mut reading.is_told, true)) {
+                let known = stamps_of(doc);
+                let file = known.iter().zip(&reading.stamps).find(|(a, b)| a.1 != b.1).and_then(|(a, _)| a.0.file_name());
+                let name = file.unwrap_or_default().to_string_lossy();
+                self.tell(say!("Another program changed {name}. You see it as soon as {what} is done"), false);
+            }
             self.elsewhere.reading = Some(reading);
             return;
         }
-        let is_unsaved = doc.is_unsaved();
-        if is_unsaved && !std::mem::take(&mut self.elsewhere.wanted) {
+        let has_changes = doc.has_changes();
+        if has_changes && !std::mem::take(&mut self.elsewhere.wanted) {
             self.question = Some(Question::WrittenElsewhere);
             self.elsewhere.reading = Some(reading);
             return;
@@ -261,8 +275,21 @@ impl App {
         if is_wanted {
             self.elsewhere.wanted = true;
         } else if let Some(reading) = self.elsewhere.reading.take() {
-            self.elsewhere.left[usize::from(!reading.on_page)] = Some(reading.stamps);
+            self.leaves(reading);
         }
+    }
+
+    /// What is shown stays, and is in no file any more.
+    fn leaves(&mut self, reading: Reading) {
+        if let Some(doc) = self.half_mut(reading.on_page) {
+            let known = stamps_of(doc);
+            let paths: Vec<_> = known.iter().zip(&reading.stamps).filter(|(a, b)| a.1 != b.1).map(|(a, _)| a.0.clone()).collect();
+            let pages = doc.pages.iter().flat_map(|p| p.design.pages.iter().enumerate());
+            let pages: Vec<usize> = pages.filter(|(_, p)| paths.contains(&p.0)).map(|p| p.0).collect();
+            doc.is_overwritten(pages);
+        }
+        self.elsewhere.left[usize::from(!reading.on_page)] = Some(reading.stamps);
+        self.retitle();
     }
 
     fn take_from_files(&mut self, on_page: bool, read: Read) {

@@ -5,6 +5,7 @@
 //! It is small and quick to copy, so that whoever runs it can go back if an input changes meanwhile.
 
 mod io;
+mod looks;
 mod model;
 mod ops;
 mod serial;
@@ -90,6 +91,8 @@ pub enum Stop {
     Tones,
     /// It takes much more current from now on, or much less.
     Power,
+    /// It stands still for a debugger: [`crate::Probe::why`]. It goes on when it runs again.
+    Halt,
 }
 
 /// Some frames of sound, each a number for each side, over a clock, a wire for the side and one for
@@ -199,6 +202,8 @@ pub struct Avr {
     stop: Option<Stop>,
     /// Something that isn't known here, at an address in bytes.
     pub trouble: Option<u32>,
+    /// What a debugger has asked for. Addresses are in bytes there.
+    pub probe: crate::Probe,
 }
 
 impl Avr {
@@ -244,6 +249,7 @@ impl Avr {
             watched: 0,
             stop: None,
             trouble: None,
+            probe: crate::Probe::default(),
         };
         avr.reset(1);
         avr
@@ -343,16 +349,23 @@ impl Avr {
                     self.wake();
                 }
                 if !self.is_held && !self.sleeps {
+                    if self.probe.is_on {
+                        self.probe.interrupted(self.at());
+                    }
                     self.interrupt(waits.trailing_zeros() as u8);
                     continue;
                 }
             }
-            self.is_held = false;
+            let was_held = std::mem::take(&mut self.is_held);
             if self.sleeps {
                 let next = self.next.min(until).max(self.now);
                 self.waited += next - self.now;
                 self.now = next;
                 continue;
+            }
+            if self.probe.is_on && self.stands() {
+                self.is_held = was_held;
+                return Stop::Halt;
             }
             self.step();
         }

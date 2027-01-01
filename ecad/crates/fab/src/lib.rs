@@ -60,6 +60,9 @@ pub fn origin(board: &Board) -> Pt {
 fn copper_layers(board: &Board) -> impl Iterator<Item = Layer> {
     let mut layers: Vec<_> =
         board.layers.iter().map(|l| l.layer).filter(|l| l.is_copper()).collect();
+    if ecad_board::is_on_metal(&board.doc) {
+        layers.retain(|l| !ecad_board::BEHIND_METAL.contains(l));
+    }
     layers.sort_by_key(|l| l.copper_depth());
     layers.into_iter()
 }

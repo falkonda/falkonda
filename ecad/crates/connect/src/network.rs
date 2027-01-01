@@ -164,7 +164,7 @@ fn of_drawing(g: &Geometry, is_filled: bool) -> Vec<Pt> {
     let of_box = |points: &[Pt]| crate::center_of(&Rect::of(points.iter().copied()));
     match g {
         Geometry::Circle { center, .. } | Geometry::Ellipse { center, .. } if is_filled => vec![*center],
-        Geometry::Line(a, b) if is_filled => vec![pt((a.x + b.x) / 2, (a.y + b.y) / 2)],
+        Geometry::Line(a, b) if is_filled => vec![pt(a.x.midpoint(b.x), a.y.midpoint(b.y))],
         Geometry::Arc(arc) if is_filled => vec![ArcLine::drawn(*arc, 0).center],
         Geometry::Polygon(c) if is_filled => vec![of_box(c.points())],
         Geometry::Bezier(p) if is_filled => vec![of_box(p)],

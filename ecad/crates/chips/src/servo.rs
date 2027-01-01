@@ -15,9 +15,10 @@ const SURE: u32 = 3;
 const LETS_GO: f64 = 0.1;
 /// A tenth of a second for 60°, as small ones need at 5 V, in degrees a second.
 const SPEED: f64 = 600.0;
-/// What it takes at rest, while it turns and while something holds it, in amperes.
+/// What it takes at rest, while it turns with nothing to move, and while something holds it, in amperes. As the FS90 is told to; one of
+/// about the same size took 10 and 70 mA on a board of SparkFun.
 const RESTS: f64 = 0.008;
-const TURNS: f64 = 0.25;
+const TURNS: f64 = 0.11;
 const STALLS: f64 = 0.7;
 /// The most that some usual ones move, in Nm at about 5 V by their data sheets. The first stands for all others.
 const STRONG: [(&str, f64); 8] = [

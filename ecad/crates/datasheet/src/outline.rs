@@ -33,6 +33,14 @@ impl Outline {
         matches!(self.form, Form::NoLeadTwo | Form::NoLeadFour) && !self.sizes.contains_key("pad")
     }
 
+    /// Whether its code is one of Texas Instruments, `RGT16`.
+    pub fn is_of_ti(&self) -> bool {
+        self.title.split(' ').next().is_some_and(|t| {
+            let letters = ti_letters(t);
+            !letters.is_empty() && self.code == format!("{letters}{}", self.pins)
+        })
+    }
+
     /// An answer for the form, such as `3.8..3.9..4 x 4.8..5`.
     pub fn answer(&self, key: &str) -> String {
         if key == "pins" {
@@ -60,6 +68,11 @@ impl Outline {
             .collect();
         all.join(" x ")
     }
+}
+
+/// `RGT` of `RGT0016C`.
+fn ti_letters(code: &str) -> &str {
+    crate::ti::code(code).map_or("", |c| c.0)
 }
 
 /// How many of the pins are at the left and at the top of a part with four sides. A longer side
@@ -128,8 +141,30 @@ pub fn size(name: &str, min: Option<f64>, nominal: Option<f64>, max: Option<f64>
     size.is_real().then_some(size)
 }
 
+/// `D1/E1`
+fn is_two(name: &str) -> bool {
+    name.split_once('/').is_some_and(|(a, b)| {
+        // `D/E`, `D1/E1` and `D2/E2`.
+        let (one, other) = (a.strip_prefix('D'), b.strip_prefix('E'));
+        a.len() < 3 && one.is_some() && one == other
+    })
+}
+
+/// `D1(2)(5)` and `D1 (option1)` without the notes.
+fn unnoted(name: &str) -> String {
+    match name.split_once('(') {
+        Some((letter, _)) if (1..4).contains(&letter.trim().len()) => letter.trim().to_owned(),
+        _ => name.to_owned(),
+    }
+}
+
 /// The sizes by their letters, if this is a table of sizes.
 pub(crate) fn letters(t: &Table) -> Option<BTreeMap<String, Size>> {
+    some_letters(t).filter(|l| l.len() >= 4)
+}
+
+/// The same, also of the end of a table that began on the page before.
+pub(crate) fn some_letters(t: &Table) -> Option<BTreeMap<String, Size>> {
     let mut cells: Vec<Vec<String>> =
         t.rows.iter().map(|r| r.iter().map(|c| text_of(c)).collect()).collect();
     // A letter and its first value can stand in one cell: `SYMBOL MIN` above `A1 0.10`.
@@ -167,10 +202,9 @@ pub(crate) fn letters(t: &Table) -> Option<BTreeMap<String, Size>> {
     let first = blocks.iter().flat_map(|b| &b.1).map(|(c, _)| *c).min()?;
     let mut out = BTreeMap::new();
     for r in head + 1..t.rows.len() {
-        let Some(name) = (0..first).map(|c| text(r, c)).find(|t| !t.is_empty()) else { continue };
-        if name.len() > 4 {
-            continue;
-        }
+        // Microchip puts words before the letter: `Overall Height`, `A`.
+        let mut names = (0..first).map(|c| unnoted(&text(r, c))).filter(|t| !t.is_empty());
+        let Some(name) = names.find(|t| t.len() < 5 || is_two(t)) else { continue };
         // All limits can stand in one wide cell: `5.90 6.00 6.10`.
         let wide = text(r, block[0].0);
         let values: Vec<f64> = wide.split(' ').filter_map(number).collect();
@@ -183,18 +217,22 @@ pub(crate) fn letters(t: &Table) -> Option<BTreeMap<String, Size>> {
         let find = |limit: Limit| {
             let at = block.iter().position(|(_, l)| *l == limit)?;
             let value = if is_wide { values[at] } else { number(&text(r, block[at].0))? };
-            Some(value * unit)
+            // `N` is how many pins there are.
+            Some(if name == "N" { value } else { value * unit })
         };
         // Old and new value in one cell, one of them crossed out: `8.108.26`.
         if block.iter().any(|(c, _)| text(r, *c).split(' ').any(|w| w.matches('.').count() > 1)) {
             continue;
         }
         let (min, nominal, max) = (find(Limit::Min), find(Limit::Nominal), find(Limit::Max));
-        if let Some(size) = size(&name, min, nominal, max) {
-            out.entry(name).or_insert(size);
+        // `D2/E2` is one line for both.
+        for name in name.split('/') {
+            if let Some(size) = size(name, min, nominal, max) {
+                out.entry(name.to_owned()).or_insert(size);
+            }
         }
     }
-    (out.len() >= 4).then_some(out)
+    (!out.is_empty()).then_some(out)
 }
 
 /// Names of families, longer ones first, and words that mean them.
@@ -304,7 +342,9 @@ fn count(text: &str) -> Option<u32> {
         text.split_whitespace().map(|w| w.trim_matches(['(', ')', ','])).collect();
     let before = words.windows(2).find_map(|w| {
         let is_pin = ["LEAD", "LEADS", "LD", "PIN", "PINS", "PAD", "PADS"].contains(&w[1]);
-        w[0].parse().ok().filter(|_| is_pin)
+        // `24-QFN` as well.
+        let is_family = FAMILIES.iter().any(|(n, _)| *n == w[1]);
+        w[0].parse().ok().filter(|n| is_pin || is_family && *n > 2)
     });
     before.or_else(|| {
         words.iter().find_map(|w| {
@@ -399,7 +439,10 @@ pub fn meaning(
         // From an edge to the first ball.
         for (body, edge) in [(across, get(&["ZD", "SD"])), (down, get(&["ZE", "SE"]))] {
             let Some(edge) = edge else { continue };
-            let steps = (body.nominal - 2.0 * edge.nominal) / pitch.nominal;
+            // `D1` goes from the first ball to the last. `SD` is measured from the middle then.
+            let inner = get(&[if body == across { "D1" } else { "E1" }]);
+            let field = inner.map_or(body.nominal - 2.0 * edge.nominal, |i| i.nominal);
+            let steps = field / pitch.nominal;
             if (steps - steps.round()).abs() > 0.15 {
                 doubts.push(format!("no whole number of balls fits along {}", body.nominal));
             }
@@ -464,7 +507,12 @@ pub fn meaning(
             if let Some(c) = get(&["c", "C"]) {
                 out.insert("thick", vec![c]);
             }
-            if let Some((d, e)) = middle.filter(|_| all.contains_key("D2")) {
+            // Some call the row of leads `D2`, which is nearly as long as the body.
+            let is_area = |(d, e): &(Size, Size)| {
+                form == Form::TwoSides
+                    || d.nominal < 0.8 * along.nominal && e.nominal < 0.8 * body.nominal
+            };
+            if let Some((d, e)) = middle.filter(is_area).filter(|_| all.contains_key("D2")) {
                 out.insert("pad", vec![e, d]);
             }
         }
@@ -504,7 +552,14 @@ pub fn meaning(
             let body = get(&["E1", "E"])?;
             let thick = get(&["C", "c"])?;
             out.insert("body", vec![body, along]);
-            out.insert("between", vec![get(&["eA", "e1", "E"])?]);
+            let mut between = get(&["eA", "e1", "E"])?;
+            // The legs are bent to go into holes on a grid of tenths of an inch.
+            let usual = [7.62, 10.16, 15.24];
+            let near = |u: &&f64| (between.min - 0.3..between.max + 0.3).contains(*u);
+            if let Some(u) = usual.iter().find(near) {
+                between = Size::exact(*u);
+            }
+            out.insert("between", vec![between]);
             out.insert("lead", vec![Size::exact(width.max.hypot(thick.max))]);
         }
         _ => return None,
@@ -533,6 +588,12 @@ pub fn meaning(
 
 /// The packages on these pages.
 pub fn read(pages: &[Page]) -> Vec<Outline> {
+    if crate::st::is_mine(pages) {
+        let all = crate::st::read(pages);
+        if !all.is_empty() {
+            return all;
+        }
+    }
     let mut out: Vec<Outline> = crate::ecad::read(pages);
     let made_for_us: Vec<(u32, usize)> = out.iter().map(|o| (o.pins, o.page)).collect();
     for (i, page) in pages.iter().enumerate() {
@@ -541,6 +602,19 @@ pub fn read(pages: &[Page]) -> Vec<Outline> {
         }
         if crate::sgmicro::is_mine(page) {
             out.extend(crate::sgmicro::read(page, i + 1));
+            continue;
+        }
+        if crate::linear::is_outline(page) {
+            out.extend(crate::linear::read(page, i + 1));
+            continue;
+        }
+        let adi = crate::adi::read(page, i + 1);
+        if !adi.is_empty() {
+            out.extend(adi);
+            continue;
+        }
+        if crate::ti::is_outline(page) {
+            out.extend(crate::ti::read(pages, i));
             continue;
         }
         let coded = crate::jeita::read(page, i + 1);

@@ -178,7 +178,7 @@ impl<'a> Sheet<'a> {
     fn new(kind: Kind, part: &'a Part, built: &Built, steps: bool) -> Res<Self> {
         let live: Vec<_> = part.steps.iter().take(part.now).filter(|s| !s.off).collect();
         let fresh = |s: &app_doc::Step, first: bool| match &s.does { Does::Extrude(e) => (e.result == Blend::New || first && e.result != Blend::Skin) && matches!(e.to, To::Far) && e.thin.is_none() && [&e.taper, &e.start].into_iter().all(|n| built.values.num(n).is_ok_and(|t| t.abs() < 1e-9)), _ => false };
-        let solid: Vec<_> = live.iter().filter(|s| !matches!(s.does, Does::Sketch(_) | Does::Plane(_) | Does::Image(_) | Does::Curve(_) | Does::Meet(_) | Does::Bridge(_))).collect();
+        let solid: Vec<_> = live.iter().filter(|s| !s.does.helps() && !matches!(s.does, Does::Sketch(_) | Does::Image(_) | Does::Curve(_) | Does::Meet(_) | Does::Bridge(_))).collect();
         if steps && !solid.iter().enumerate().all(|(i, s)| fresh(s, i == 0)) { return Err(bad("Not all steps have a match in a new file.")); }
         // SolidWorks files made here hold one pulled body at most.
         if steps && kind == Kind::SolidWorks && solid.len() != 1 { return Err(bad("Only a single extrude can be a step in a new SolidWorks file.")); }

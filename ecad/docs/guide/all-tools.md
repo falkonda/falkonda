@@ -6,7 +6,7 @@ is called.
 ![A tool is found by saying what it should do](../pictures/find-anything.webp)
 
 **Three ways to every tool:** press `Ctrl K` and say it in your own words, click **All tools**, or click a part with the right button. A grey tool says what it needs
-first. What says *After 0.8.0* comes with the version after that one. Before 0.8.0 some had [other names](keys.md#new-names).
+first. What says *After 0.8.1* comes with the version after that one. Before 0.8.0 some had [other names](keys.md#new-names).
 
 ## Draw and place
 
@@ -35,9 +35,10 @@ What you put on the page or on the board. In the schematic a part is a symbol, o
 | **Dimension** | `Shift S` | Sizes with arrows, for whoever makes the board or its case. Also all at once |
 | **Leader** |  | A note with an arrow: what somebody has to know about one place |
 | **Keepout area** | `Shift O` | No tracks, vias or copper there. Around antennas, or below something high |
-| **Keepout from drawings** |  | Lines and shapes that are drawn or selected become areas without copper. *After 0.8.0* |
-| **Slot** |  | A long hole through the board, for a tab, a strap or air between voltages. *After 0.8.0* |
-| **Insert 3D model** |  | A screw, a heat sink or a display that belongs to no part. *After 0.8.0* |
+| **Keepout from drawings** |  | Lines and shapes that are drawn or selected become areas without copper. *After 0.8.1* |
+| **Slot** |  | A long hole through the board, for a tab, a strap or air between voltages. *After 0.8.1* |
+| **Insert 3D model** |  | A screw, a heat sink or a display that belongs to no part. *After 0.8.1* |
+| **Coil designer** |  | Coils, NFC antennas, charging pads and flat transformers made of tracks. *After 0.8.1* |
 | **Image or logo** |  | A picture or a drawing as print, as shining copper or in all colours of the board. *After 0.8.1* |
 | **Label in a box** |  | Words in a filled box, as beside plugs and buttons. *After 0.8.1* |
 | **QR code or barcode** |  | A link or a serial number that a phone reads from the board. *After 0.8.1* |
@@ -74,7 +75,7 @@ For what is there already. Select it first, then a right click offers all that f
 | **Find and replace** | `Ctrl H` | Names, values and texts, all at once |
 | **Symbol fields table** |  | All parts in one table, to change many values, footprints or fields at once |
 | **Annotate** | `Shift N` | Numbers the parts: R? becomes R1, R2 and so on |
-| **Renumber sheets** |  | Page 1, 2, 3 as in the list on the left, where you can drag them. *After 0.8.0* |
+| **Renumber sheets** |  | Page 1, 2, 3 as in the list on the left, where you can drag them. *After 0.8.1* |
 | **Tidy up page** | `Shift T` | Parts and wires in good order |
 | **Autoplace fields** | `O` | Puts name and value beside the part, where they are easy to read |
 | **Assign usual footprints** | `Shift U` | For all parts that have none yet |
@@ -89,8 +90,9 @@ For what is there already. Select it first, then a right click offers all that f
 | **Align bottom** |  | Their lower edges on one line |
 | **Distribute horizontally** |  | The same gaps from left to right. The first and the last one stay |
 | **Distribute vertically** |  | The same gaps from top to bottom. The first and the last one stay |
-| **Align to grid** |  | Each selected part goes to the next point of the grid. *After 0.8.0* |
-| **Push aside** |  | Parts that lie in the way of the selected ones make room, with their tracks. *After 0.8.0* |
+| **Align to grid** |  | Each selected part goes to the next point of the grid. *After 0.8.1* |
+| **Push aside** |  | Parts that lie in the way of the selected ones make room, with their tracks. *After 0.8.1* |
+| **Pattern** |  | LEDs, buttons or sensors in rings, a grid, a row or along the edge, all equally far apart. *After 0.8.1* |
 | **Circular or grid array** |  | LEDs in a ring, or parts in rows. *After 0.8.1* |
 
 ## Repeat and reuse
@@ -123,8 +125,8 @@ Wires in the schematic, tracks and copper on the board. How to use them: [Place 
 | **Label open pins** |  | Each open pin of the selected part gets a label with its name. *After 0.8.1* |
 | **Bus** | `B` | One thick line for many wires |
 | **No connect** | `X` | A pin that stays open on purpose |
-| **Define differential pair** |  | Names two nets alike, NAME_P and NAME_N, so that they are routed side by side. *After 0.8.0* |
-| **Net tie** |  | Grounds or other nets that have to meet, but only at one place. *After 0.8.0* |
+| **Define differential pair** |  | Names two nets alike, NAME_P and NAME_N, so that they are routed side by side. *After 0.8.1* |
+| **Net tie** |  | Grounds or other nets that have to meet, but only at one place. *After 0.8.1* |
 | **Autoroute** | `Shift W` | Lays the tracks that are missing. Moves no part |
 | **Autorouter settings** | `I` | Layers, order, nets to leave alone. Nothing has to be set |
 | **Design rules** | `Shift I` | Track widths, gaps, vias, net classes, and who can make it |
@@ -142,7 +144,7 @@ Wires in the schematic, tracks and copper on the board. How to use them: [Place 
 | **Teardrops** |  | Tracks get wider at pads and vias, so they don't tear off there. |
 | **Fillet tracks** |  | Makes the corners round: of the selected tracks, or of all. |
 | **Remove track fillets** |  | Makes round corners sharp again: of the selected tracks, or of all. |
-| **Square track ends** |  | For wide tracks that carry current or radio. Once more makes them round. *After 0.8.0* |
+| **Square track ends** |  | For wide tracks that carry current or radio. Once more makes them round. *After 0.8.1* |
 | **Open solder mask over tracks** |  | Bare copper that takes solder and carries more, or an antenna without anything over it. Once more closes it. *After 0.8.1* |
 
 ## Check
@@ -171,15 +173,19 @@ Try the board before it exists. How to use them: [Run your board](run.md), [Powe
 | --- | --- | --- |
 | **Live simulation** | `F11` | Switch the board on and try it out: buttons, lights, voltages |
 | **SPICE simulation** | `Shift F11` | The circuit in plots: voltages and currents over time and frequency |
-| **Compare with a measurement** |  | Lay the file of your oscilloscope over the simulation: what differs, and why. *After 0.8.0* |
-| **Loop stability** |  | Whether a switched supply stays calm when its load jumps, and parts that calm it. *After 0.8.0* |
-| **Assign SPICE model** |  | The file that the maker of a chip offers, for the selected part. *After 0.8.0* |
+| **Compare with a measurement** |  | Lay the file of your oscilloscope over the simulation: what differs, and why. *After 0.8.1* |
+| **Loop stability** |  | Whether a switched supply stays calm when its load jumps, and parts that calm it. *After 0.8.1* |
+| **Assign SPICE model** |  | The file that the maker of a chip offers, for the selected part. *After 0.8.1* |
 | **Power and thermal analysis** | `F10` | How warm it gets, and where voltage is lost |
+| **Power cycling** | `Alt O` | Switched on, unplugged and plugged in again: what fails then, and the cure. *After 0.8.1* |
 | **ESD and surge** | `Alt F11` | What a static spark or a coil that is switched off breaks, and the cure. |
+| **Misuse analysis** |  | What survives a battery turned round or the wrong supply at each plug, and the circuit that saves it. *After 0.8.1* |
+| **Measurement accuracy** | `Alt M` | How far off a measured weight, temperature or current is, and through what. *After 0.8.1* |
 | **Conducted emissions** | `Alt F10` | Noise on the supply cable against CISPR and FCC, and the filter for it. |
 | **Failure analysis** | `Alt F12` | Breaks each part once: what dies, and whether your test finds it. |
 | **Lifetime** | `Alt A` | What ages, and when: relays, fans, batteries, lamps, memories. |
-| **Battery life** | `Alt B` | How many days a battery lasts with your real program, and what empties it. *After 0.8.0* |
+| **Battery life** | `Alt B` | How many days a battery lasts with your real program, and what empties it. *After 0.8.1* |
+| **Solder joint fatigue** | `Alt J` | Which joints crack first from warmth, shaking and falls, and what helps. *After 0.8.1* |
 | **Network analyzer** | `F12` | Measures antennas, coils and fast lines |
 
 ## Look
@@ -194,12 +200,12 @@ These change only what you see, never the design.
 | **Zoom in** | `+` | Also with the wheel of the mouse |
 | **Zoom out** | `-` | Also with the wheel of the mouse |
 | **Flip board view** | `Shift F` | Look at its back as if you held it |
-| **Rotate view** | `Alt R` | You see it a quarter further round. The board itself stays as it is. *After 0.8.0* |
-| **Snap and grid** |  | How wide the grid is, and what the pointer goes to by itself. *After 0.8.0* |
+| **Rotate view** | `Alt R` | You see it a quarter further round. The board itself stays as it is. *After 0.8.1* |
+| **Snap and grid** |  | How wide the grid is, and what the pointer goes to by itself. *After 0.8.1* |
 | **Switch to schematic** | `Tab` | The other half of the project |
 | **Trace signal** | `S` | Follow it through all sheets, from its source to its end |
 | **Next unrouted connection** | `J` | What is not joined yet |
-| **Ratsnest** | `K` | Hides or shows the thin lines from pad to pad that are not joined yet; in the schematic the lines between equal names (*after 0.8.0*) |
+| **Ratsnest** | `K` | Hides or shows the thin lines from pad to pad that are not joined yet; in the schematic the lines between equal names (*after 0.8.1*) |
 | **Show front layers** | `1` | Without the back |
 | **Show back layers** | `2` | Without the front |
 | **Show all copper layers** | `3` | Every copper layer and nothing else |
@@ -219,15 +225,16 @@ From the finished board to the parcel. How to use them: [Files for the factory](
 | Tool | Key | What it is for |
 | --- | --- | --- |
 | **Fabrication files (Gerber)** | `Ctrl M` | Copper, holes, mask and part places in one folder |
-| **Cost check** |  | What makes the board dearer than it has to be, and ways to change that. *After 0.8.0* |
+| **Cost check** |  | What makes the board dearer than it has to be, and ways to change that. *After 0.8.1* |
 | **Bill of materials (BOM)** |  | Parts to buy: what they cost, who has them, and lists to order by |
-| **Interactive BOM** |  | For soldering by hand: a page that shows where each part goes. *After 0.8.0* |
+| **Interactive BOM** |  | For soldering by hand: a page that shows where each part goes. *After 0.8.1* |
 | **Fabrication drawings** |  | For the board house and assembly: sizes, holes, layers and parts on paper |
 | **Print or export a PDF** | `Ctrl P` | The schematic, or layers of the board |
 | **Panelize** |  | Several boards on one sheet, the same or different ones, to break apart later |
 | **Copper balancing** |  | Dots where a layer has too little copper, so that the board stays flat. |
 | **Backdrilling** |  | Finds holes whose unused ends harm fast signals, and has those drilled away. |
-| **Test points** |  | What the needles of a factory reach, and new spots for the rest. |
+| **Test points** |  | Spots that needles can touch, and a frame to print that tests your boards. |
+| **Generate code** |  | The first program for your processor: its pins, and a loop that tries each part. *After 0.8.1* |
 | **Export STEP** |  | The board with all parts, for whoever draws its case |
 | **Export 3D PDF** |  | For somebody without a program for boards: they turn it in Acrobat. |
 | **Export 3D for Blender** |  | A glTF file, also for web pages: each part with its name. *After 0.8.1* |
@@ -269,7 +276,7 @@ For the program itself, for scripts and for an AI: [Commands and scripts](comman
 | **Units** | `U` | Millimetres, mils or inches |
 | **Colours** |  | Of the window and the design, light or dark |
 | **Preferences** | `Ctrl ,` | Keys of the program you know, size, processor cores |
-| **Keyboard shortcuts** |  | Your own keys and mouse buttons for any tool, and for your scripts. *After 0.8.0* |
+| **Keyboard shortcuts** |  | Your own keys and mouse buttons for any tool, and for your scripts. *After 0.8.1* |
 | **Check for updates** |  | And what is new in it |
-| **Report a problem** |  | For a mistake, an idea or a question: a form opens in the browser, and you press send. *After 0.8.0* |
+| **Report a problem** |  | For a mistake, an idea or a question: a form opens in the browser, and you press send. *After 0.8.1* |
 | **About Falkonda** |  | Its version, and whose work is in it |

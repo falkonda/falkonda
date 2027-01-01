@@ -7,7 +7,9 @@ use crate::stand::{Builder, is_supply};
 use crate::view::{Rails, View, is_called};
 use ecad_board::NetId;
 use ecad_roles::{Kind, NetKind, PadRef};
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
+
+type Loads = HashMap<NetId, (usize, f64)>;
 
 /// Where power comes from.
 #[derive(Clone, PartialEq, Debug)]
@@ -43,16 +45,23 @@ const WIRES: f64 = 0.4;
 /// That of a cell with its contacts and what is inside.
 pub(crate) const CELL: f64 = 0.08;
 
+/// How many loads each net has, and what they take together.
+fn loads(b: &Builder) -> Loads {
+    let mut out = Loads::new();
+    for e in &b.elements {
+        if let (Does::Load { normal, .. }, Some(net)) = (&e.does, e.ends[0].net(&b.view)) {
+            let sum = out.entry(net).or_default();
+            *sum = (sum.0 + 1, sum.1 + *normal);
+        }
+    }
+    out
+}
+
 /// The rails that an element passes power between, and whether it does so both ways.
-fn passes(b: &Builder, rails: &Rails, e: &Element) -> Option<(u32, u32, bool)> {
+fn passes(b: &Builder, loads: &Loads, rails: &Rails, e: &Element) -> Option<(u32, u32, bool)> {
     let is_pin = |end: End, ohms: f64| {
         let Some(net) = end.net(&b.view).filter(|&n| b.view.on(n).len() <= 5) else { return false };
-        let takes = b.elements.iter().filter(|e| e.ends[0].net(&b.view) == Some(net));
-        let takes = takes.filter_map(|e| match e.does {
-            Does::Load { normal, .. } => Some(normal),
-            _ => None,
-        });
-        let (count, amps) = takes.fold((0, 0.0), |sum, amps| (sum.0 + 1, sum.1 + amps));
+        let (count, amps) = loads.get(&net).copied().unwrap_or_default();
         count > 0 && (b.view.roles.kind(net) == NetKind::Signal || amps * ohms < LOSES)
     };
     let (from, to, is_both) = match e.does {
@@ -75,7 +84,8 @@ fn passes(b: &Builder, rails: &Rails, e: &Element) -> Option<(u32, u32, bool)> {
 
 /// Rails that get power from others that have it.
 fn spread(b: &Builder, rails: &Rails, fed: &mut BTreeSet<u32>) {
-    let ways: Vec<_> = b.elements.iter().filter_map(|e| passes(b, rails, e)).collect();
+    let loads = loads(b);
+    let ways: Vec<_> = b.elements.iter().filter_map(|e| passes(b, &loads, rails, e)).collect();
     loop {
         let before = fed.len();
         for &(from, to, is_both) in &ways {
@@ -241,12 +251,13 @@ struct Behind {
 
 fn behind(b: &Builder, rails: &Rails, rail: u32) -> Behind {
     let v = &b.view;
+    let loads = loads(b);
     let ways: Vec<_> = b
         .elements
         .iter()
         .filter_map(|e| {
             let is_regulator = matches!(e.does, Does::Linear { .. } | Does::Switching { .. });
-            passes(b, rails, e).filter(|_| !is_regulator)
+            passes(b, &loads, rails, e).filter(|_| !is_regulator)
         })
         .collect();
     let mut found = BTreeSet::from([rail]);
@@ -293,6 +304,12 @@ fn guess(b: &Builder, rails: &Rails, rail: u32, entry: Option<(Kind, &str)>) -> 
         let cell = battery_volts(text);
         let count = match holder(text) {
             Some((_, count)) if count > 1 => count as f64,
+            // One of lithium is above 3.3 V nearly until it is empty.
+            // What is called 5 V behind it has them from a plug, as no number of its cells gives that.
+            _ if cell > 3.0 => {
+                let volts = volts.filter(|v| !(4.3..5.6).contains(v));
+                (volts.unwrap_or(least - 0.5) / cell / 1.15).ceil().max(1.0)
+            }
             _ => (volts.unwrap_or(least) / cell / 1.15).ceil().max(1.0),
         };
         return cell * count;
@@ -375,6 +392,11 @@ impl Builder<'_> {
 
     /// Connects power at a pad of a connector or battery.
     fn feed(&mut self, rails: &mut Rails, inputs: &mut Vec<Input>, r: PadRef) {
+        self.feed_with(rails, inputs, r, None);
+    }
+
+    /// The same, with the voltage that it probably has.
+    fn feed_with(&mut self, rails: &mut Rails, inputs: &mut Vec<Input>, r: PadRef, usual: Option<f64>) {
         let v = self.view;
         let rail = rails.of(v.net(r));
         let about = v.about(r.part);
@@ -389,7 +411,7 @@ impl Builder<'_> {
             is_socket.then(|| ecad_intent::volts(value)).flatten().filter(|v| *v > 0.0)
         });
         let volts =
-            told.unwrap_or_else(|| guess(self, rails, rail, Some((v.part(r.part).kind, &about))));
+            told.or(usual).unwrap_or_else(|| guess(self, rails, rail, Some((v.part(r.part).kind, &about))));
         rails.learn(v.net(r), volts);
         let element = self.elements.len();
         let is_battery = v.part(r.part).kind == Kind::Battery || is_cell(&v, r);
@@ -410,8 +432,8 @@ impl Builder<'_> {
     }
 
     /// Connects power at every connector that seems to bring it. `is_last`: whatever still has none
-    /// gets it out of nowhere.
-    pub fn inputs(&mut self, rails: &mut Rails, inputs: &mut Vec<Input>, is_last: bool) {
+    /// gets it out of nowhere. `later`: what regulators will make whose voltage isn't known yet.
+    pub fn inputs(&mut self, rails: &mut Rails, inputs: &mut Vec<Input>, later: &[NetId], is_last: bool) {
         let v = self.view;
         let mut fed: BTreeSet<u32> = BTreeSet::new();
         let is_source =
@@ -427,6 +449,7 @@ impl Builder<'_> {
             };
             fed.extend(out.net(&v).map(|n| rails.of(n)));
         }
+        fed.extend(later.iter().map(|&n| rails.of(n)));
         // And what one makes that is off has none.
         fed.extend(self.off.iter().map(|&(_, n)| rails.of(n)));
         let made = fed.clone();
@@ -436,8 +459,9 @@ impl Builder<'_> {
             Does::Resistor { ohms } => !(10.0..=PASSES).contains(&ohms),
             _ => !matches!(e.does, Does::Bipolar { .. }),
         };
+        let loads = loads(self);
         let ways: Vec<_> =
-            self.elements.iter().filter(brings).filter_map(|e| passes(self, rails, e)).collect();
+            self.elements.iter().filter(brings).filter_map(|e| passes(self, &loads, rails, e)).collect();
         // Modules take power through their connectors, but bring none.
         let takes = |part: u32| {
             self.elements.iter().any(|e| e.part == part && !matches!(e.does, Does::Source { .. }))
@@ -475,6 +499,22 @@ impl Builder<'_> {
             self.feed(rails, inputs, r);
             fed.insert(rail);
         }
+        // A battery beside a cable is there too, also where the cable alone would do: it takes over when that is pulled out.
+        for part in (0..self.parts.len() as u32).filter(|&p| entries[p as usize] && !v.is_absent(p)) {
+            let is_free = |r: &PadRef| {
+                let rail = rails.of(v.net(*r));
+                v.kind(*r) != NetKind::Ground && !v.is_low(v.net(*r)) && v.on(v.net(*r)).len() >= 2 && !made.contains(&rail) && !inputs.iter().any(|i| rails.of(i.net) == rail)
+            };
+            if v.ground(part) == End::Ground || inputs.iter().any(|i| i.part == Some(part)) {
+                continue;
+            }
+            if let Some(r) = v.pads(part).find(|r| is_free(r) && (v.part(part).kind == Kind::Battery || is_cell(&v, *r))) {
+                // What the cable brings says how many cells it is only if that is more than USB gives.
+                let text = v.about(part);
+                let is_one = holder(&text).is_none_or(|h| h.1 == 1) && behind(self, rails, rails.of(v.net(r))).volts.is_none_or(|v| v < 6.0);
+                self.feed_with(rails, inputs, r, is_one.then(|| battery_volts(&text)));
+            }
+        }
         if !is_last {
             return;
         }
@@ -500,7 +540,10 @@ impl Builder<'_> {
             }
             let net = rails.main(&v, rail);
             let told = rails.volts[rail as usize];
-            let volts = told.unwrap_or_else(|| guess(self, rails, rail, None));
+            // Soldered on, or with a holder that says nothing.
+            let is_cell = told.is_none() && is_cell_name(v.net_name(net));
+            let usual = |b: &Self| if is_cell { LITHIUM } else { guess(b, rails, rail, None) };
+            let volts = told.unwrap_or_else(|| usual(self));
             rails.learn(net, volts);
             let element = self.elements.len();
             self.add(NOBODY, Does::Source { volts, ohms: CABLE }, [End::Net(net), End::Ground]);
@@ -510,7 +553,7 @@ impl Builder<'_> {
                 part: None,
                 volts,
                 is_guess: told.is_none(),
-                cells: 0,
+                cells: u32::from(is_cell),
                 is_mains: behind(self, rails, rail).is_mains,
                 span: None,
             });
@@ -518,6 +561,15 @@ impl Builder<'_> {
             spread(self, rails, &mut fed);
         }
     }
+}
+
+/// A lithium cell most of the time, in volts.
+pub(crate) const LITHIUM: f64 = 3.7;
+
+/// Whether a net is called like the upper end of a battery that feeds a board.
+pub(crate) fn is_cell_name(net: &str) -> bool {
+    const NAMES: [&str; 10] = ["VBAT", "V_BATT", "V_BAT", "BAT", "BATT", "+BATT", "VBATT", "LIPO", "BAT+", "+BAT"];
+    NAMES.contains(&net.rsplit('/').next().unwrap_or("").to_uppercase().as_str())
 }
 
 /// The part of an element that belongs to none.

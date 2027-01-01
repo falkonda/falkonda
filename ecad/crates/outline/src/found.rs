@@ -111,7 +111,7 @@ fn between(ring: &Ring, r: &Rect, is_x: bool) -> Option<Nm> {
 pub(crate) fn form_of(ring: &Ring, hole: Option<&Ring>) -> Option<Form> {
     let r = Rect::of(ring.iter().copied());
     let center = middle(&r);
-    let (w, h) = (r.max.x - r.min.x, r.max.y - r.min.y);
+    let (w, h) = (r.max.x.saturating_sub(r.min.x), r.max.y.saturating_sub(r.min.y));
     let (width, height) = (tidy(mm(w)), tidy(mm(h)));
     let area = ring_area(ring).abs() / f64::from(MM) / f64::from(MM);
     if (w - h).abs() <= NEAR {
@@ -200,7 +200,7 @@ pub fn find(board: &Board) -> Option<Found> {
 /// The bounds as they are in the drawings, as those of a curve made of lines are a little off.
 fn drawn(r: Rect, parts: &[&Shape]) -> Rect {
     let own = Rect::of(parts.iter().flat_map(|s| points(&s.geometry)));
-    let side = |own: Nm, r: Nm| if (own - r).abs() <= NEAR { own } else { r };
+    let side = |own: Nm, r: Nm| if own.abs_diff(r) <= NEAR.unsigned_abs() { own } else { r };
     Rect {
         min: pt(side(own.min.x, r.min.x), side(own.min.y, r.min.y)),
         max: pt(side(own.max.x, r.max.x), side(own.max.y, r.max.y)),
@@ -209,14 +209,14 @@ fn drawn(r: Rect, parts: &[&Shape]) -> Rect {
 
 /// Round sizes as they are in the drawings, as those from an area are a little off.
 fn exact(form: Form, parts: &[&Shape]) -> Form {
-    let is_near = |a: Nm, b: Nm| (a - b).abs() <= MM / 10;
+    let is_near = |a: Nm, b: Nm| a.abs_diff(b) <= MM.unsigned_abs() / 10;
     let radii = parts.iter().filter_map(|s| match &s.geometry {
         Geometry::Circle { radius, .. } | Geometry::Rect { radius, .. } => Some(*radius),
         Geometry::Arc(a) => a.circle().map(|c| tidy(c.radius / f64::from(MM))),
         _ => None,
     });
     let radii: Vec<Nm> = radii.collect();
-    let twice = |d: Nm| radii.iter().map(|r| 2 * r).find(|r| is_near(*r, d)).unwrap_or(d);
+    let twice = |d: Nm| radii.iter().map(|r| r.saturating_mul(2)).find(|r| is_near(*r, d)).unwrap_or(d);
     let once = |r: Nm| radii.iter().copied().find(|o| is_near(*o, r)).unwrap_or(r);
     let exact = match form {
         Form::Circle { diameter } => Form::Circle { diameter: twice(diameter) },
@@ -284,4 +284,16 @@ pub fn room(board: &Board) -> f64 {
         board.footprints.iter().filter(|f| f.side.is_back() == back).map(area).sum()
     };
     side(false).max(side(true)) / f64::from(MM) / f64::from(MM) * ROOM
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Hands at random drew such an outline: none of its drawings lies on it, and nothing has no size.
+    #[test]
+    fn an_outline_without_its_drawings_keeps_its_size() {
+        let r = Rect { min: pt(-5 * MM, 0), max: pt(9 * MM, 7 * MM) };
+        assert_eq!(drawn(r, &[]), r);
+    }
 }

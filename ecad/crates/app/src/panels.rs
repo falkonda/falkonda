@@ -113,6 +113,8 @@ impl App {
             || self.followed.is_some()
             || self.blocks.is_some()
             || self.supplies.is_some()
+            || self.listed.is_some()
+            || self.coils.is_some()
             || self.variants.is_some()
             || self.question.is_some()
             || self.menu.is_some()
@@ -156,6 +158,9 @@ impl App {
             self.show_encased(rooms.checks);
             self.show_ages(rooms.checks);
             self.show_battery(rooms.checks);
+            self.show_cracks(rooms.checks);
+            self.show_cycling(rooms.checks);
+            self.show_exact(rooms.checks);
             self.show_live(rooms.checks);
             self.show_analyzer(rooms.checks);
             self.show_signals(rooms.checks);
@@ -164,6 +169,7 @@ impl App {
             self.show_shocks(rooms.checks);
             self.show_conducted(rooms.checks);
             self.show_loops(rooms.checks);
+            self.show_misuse(rooms.checks);
             self.show_wanted(rooms.checks);
             self.show_aide(rooms.checks);
             self.show_ruled(rooms.checks);
@@ -215,6 +221,7 @@ impl App {
         self.show_balance(window);
         self.show_backdrill(window);
         self.show_cost(window);
+        self.show_program(window);
         self.show_printing(window);
         self.show_arrival(window);
         self.show_bringing(window);
@@ -235,6 +242,8 @@ impl App {
         self.show_followed(window);
         self.show_blocks(window);
         self.show_supplies(window);
+        self.show_listed(window);
+        self.show_coils(window);
         self.show_variants(window);
         self.search(window);
         self.ask(window);
@@ -543,8 +552,9 @@ impl App {
         let shapes = self.shaping().is_some();
         let fans = self.fanout().is_some();
         let rows = self.rows().is_some();
+        let patterns = self.patterning().is_some();
         let draws = self.drawn().is_some();
-        let lays = matches || fans || rows || draws || shapes || self.laying().is_some() && !self.is_dragging_copper();
+        let lays = matches || fans || rows || patterns || draws || shapes || self.laying().is_some() && !self.is_dragging_copper();
         let auto = !doc.is_schematic()
             && !lays
             && self.shows_auto()
@@ -575,6 +585,8 @@ impl App {
                 self.fanout_panel(rest);
             } else if rows {
                 self.rows_panel(rest);
+            } else if patterns {
+                self.pattern_panel(rest);
             } else if draws {
                 self.stroke_panel(rest);
             } else if lays {
@@ -628,7 +640,7 @@ impl App {
                     let short = |v: i64| unit.length(v as f64).replace(&format!(" {}", unit.name()), "");
                     rows.push((say!("Size"), format!("{} × {}", short(w), unit.length(h as f64))));
                 }
-                rows.push((say!("Copper layers"), number(crate::layers::count(b))));
+                rows.push((say!("Copper layers"), number(self.layers_of(b).layers)));
                 rows.push((say!("Parts"), number(b.footprints.len())));
                 rows.push((say!("Vias"), number(b.vias.len())));
                 if let Some(loose) = doc.loose.as_ref().filter(|l| l.has_nets() && so_far.is_none()) {

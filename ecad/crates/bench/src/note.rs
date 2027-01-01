@@ -52,7 +52,7 @@ pub const HOT_BOARD: f64 = 100.0;
 const FROM_MAINS: f64 = 5.0;
 
 /// Parts take this much more than they are made for, if it is only for a moment.
-const MOMENT: f64 = 1.1;
+pub(crate) const MOMENT: f64 = 1.1;
 /// A supply may jump to this multiple of its voltage before anybody should look at it: with chips of which
 /// nobody told what they bear, and with transistors only. Chips for 5 V bear 6 V, those for 3.3 V 4 V.
 const JUMP: f64 = 1.2;

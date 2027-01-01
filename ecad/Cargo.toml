@@ -23,12 +23,14 @@ ecad-edit = { path = "crates/edit" }
 ecad-project = { path = "crates/project" }
 ecad-barcode = { path = "crates/barcode" }
 ecad-bench = { path = "crates/bench" }
+ecad-debug = { path = "crates/debug" }
 ecad-board = { path = "crates/board" }
 ecad-schematic = { path = "crates/schematic" }
 ecad-route = { path = "crates/route" }
 ecad-rules = { path = "crates/rules" }
 ecad-text = { path = "crates/text" }
 ecad-tell = { path = "crates/tell" }
+ecad-count = { path = "crates/count" }
 ecad-teardrop = { path = "crates/teardrop" }
 ecad-scene = { path = "crates/scene" }
 ecad-replace = { path = "crates/replace" }
@@ -71,6 +73,7 @@ ecad-panel = { path = "crates/panel" }
 ecad-product = { path = "crates/product" }
 ecad-together = { path = "crates/together" }
 ecad-pins = { path = "crates/pins" }
+ecad-starter = { path = "crates/starter" }
 ecad-swap = { path = "crates/swap" }
 ecad-switches = { path = "crates/switches" }
 ecad-mill = { path = "crates/mill" }
@@ -117,6 +120,7 @@ ecad-measured = { path = "crates/measured" }
 ecad-merge = { path = "crates/merge" }
 ecad-mate = { path = "crates/mate" }
 ecad-mend = { path = "crates/mend" }
+ecad-metal = { path = "crates/metal" }
 ecad-package = { path = "crates/package" }
 ecad-pads = { path = "crates/pads" }
 ecad-parts = { path = "crates/parts" }
@@ -125,10 +129,13 @@ ecad-keys = { path = "crates/keys" }
 ecad-say = { path = "crates/say" }
 ecad-say-macro = { path = "crates/say-macro" }
 ecad-arrange = { path = "crates/arrange" }
+ecad-pattern = { path = "crates/pattern" }
+ecad-lamp = { path = "crates/lamp" }
 ecad-update = { path = "crates/update" }
 ecad-signal = { path = "crates/signal" }
 ecad-ibis = { path = "crates/ibis" }
 ecad-intent = { path = "crates/intent" }
+ecad-jig = { path = "crates/jig" }
 ecad-advice = { path = "crates/advice" }
 ecad-script = { path = "crates/script" }
 ecad-import = { path = "crates/import" }
@@ -140,6 +147,7 @@ ecad-formats = { path = "crates/formats" }
 ecad-migrate = { path = "crates/migrate" }
 ecad-neat = { path = "crates/neat" }
 ecad-trace = { path = "crates/trace" }
+ecad-trade = { path = "crates/trade" }
 ecad-team = { path = "crates/team" }
 ecad-table = { path = "crates/table" }
 ecad-tune = { path = "crates/tune" }
@@ -147,6 +155,7 @@ ecad-helper = { path = "crates/helper" }
 ecad-blocks = { path = "crates/blocks" }
 ecad-ways = { path = "crates/ways" }
 ecad-wave = { path = "crates/wave" }
+ecad-winding = { path = "crates/winding" }
 ecad-link = { path = "crates/link" }
 # The language of the scripts, without its modelling kernel.
 kern-script = { git = "https://github.com/falkonda/PartScript", rev = "313e1607e4995c9f13b70fe4b592a983b02d83c7" }

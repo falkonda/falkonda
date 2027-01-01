@@ -70,9 +70,21 @@ impl Clashes {
         let (pool, wake) = (app.compute.pool.clone(), app.wake.clone());
         let own = load.nodes.iter().copied().filter(|_| !load.copy).chain(load.followers.pulled());
         let own = own.collect();
+        // With quick hands the move is over before there is time for it, and the board of that time is gone.
+        let board = Arc::downgrade(&board);
         std::thread::spawn(move || {
-            let Ok(mut bench) = pool.install(|| Bench::new(board, load)) else { return };
-            while let Ok(first) = asked.recv() {
+            let bench = pool.install(move || {
+                let mut early = None;
+                loop {
+                    match asked.try_recv() {
+                        Ok(stand) => early = Some(stand),
+                        Err(TryRecvError::Disconnected) => return None,
+                        Err(TryRecvError::Empty) => return Some((asked, early, Bench::new(board.upgrade()?, load).ok()?)),
+                    }
+                }
+            });
+            let Some((asked, mut early, mut bench)) = bench else { return };
+            while let Some(first) = early.take().or_else(|| asked.recv().ok()) {
                 // Where the pointer was in the meantime does not matter any more.
                 let stand = asked.try_iter().last().unwrap_or(first);
                 let found = pool.install(|| bench.look(&stand));

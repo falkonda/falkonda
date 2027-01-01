@@ -98,6 +98,7 @@ pub enum Icon {
     What,
     // One for each command, see `tools.rs`.
     NewFile,
+    Ticks,
     Windows,
     Home,
     History,
@@ -138,8 +139,12 @@ pub enum Icon {
     Around,
     /// A coil, for supplies.
     Coil,
+    /// A coil made of tracks.
+    Spiral,
     Block,
     Repeat,
+    /// Equal parts in a ring.
+    Pattern,
     Shelf,
     Team,
     NewerPart,
@@ -177,9 +182,13 @@ pub enum Icon {
     Spark,
     Quiet,
     Swing,
+    Wrong,
     Broken,
     Hourglass,
     Battery,
+    Crack,
+    Cycling,
+    Scales,
     Analyzer,
     ZoomTo,
     Closer,
@@ -207,6 +216,7 @@ pub enum Icon {
     Coins,
     StepFile,
     Turning,
+    Code,
     Gltf,
     BoardView,
     Etch,
@@ -222,6 +232,7 @@ pub enum Icon {
 impl Icon {
     fn path(self) -> &'static str {
         match self {
+            Icon::Ticks => "M4 6 L5.8 8 L9 4.2 M4 12 L5.8 14 L9 10.2 M4 18 L5.8 20 L9 16.2 M12.5 6.5 L20 6.5 M12.5 12.5 L20 12.5 M12.5 18.5 L20 18.5",
             Icon::NewFile => "M6 3.5 L13 3.5 L18.5 9 L18.5 20.5 L6 20.5 Z M12.2 11 L12.2 17 M9.2 14 L15.2 14",
             Icon::Windows => "M4 4 L16 4 L16 14 L4 14 Z M8 14 L8 20 L20 20 L20 9 L16 9",
             Icon::Home => "M4 11.5 L12 4.5 L20 11.5 M6.5 9.5 L6.5 19.5 L17.5 19.5 L17.5 9.5",
@@ -262,6 +273,7 @@ impl Icon {
             Icon::Flex => "M3.5 9 L9 9 C13 9 11 17 15 17 L20.5 17 M3.5 6 L3.5 12 M20.5 14 L20.5 20",
             Icon::Around => "M9 9 L15 9 L15 15 L9 15 Z M12 9 L12 6.5 M10 6.5 L14 6.5 M10 4 L14 4 M15 12 L17.5 12 M17.5 10 L20.5 10 L20.5 14 L17.5 14 Z M12 15 L12 17.5 M10 17.5 L14 17.5 M10 20 L14 20 M9 12 L4 12",
             Icon::Block => "M4 6 L20 6 L20 18 L4 18 Z M7.5 10 L11 10 L11 14 L7.5 14 Z M11 12 L20 12 M4 12 L7.5 12",
+            Icon::Pattern => "M12 6.4 A1.9 1.9 0 1 0 12 2.6 A1.9 1.9 0 1 0 12 6.4 M19.5 13.9 A1.9 1.9 0 1 0 19.5 10.1 A1.9 1.9 0 1 0 19.5 13.9 M12 21.4 A1.9 1.9 0 1 0 12 17.6 A1.9 1.9 0 1 0 12 21.4 M4.5 13.9 A1.9 1.9 0 1 0 4.5 10.1 A1.9 1.9 0 1 0 4.5 13.9 M15 5.2 A7.5 7.5 0 0 1 18.8 9 M18.8 15 A7.5 7.5 0 0 1 15 18.8 M9 18.8 A7.5 7.5 0 0 1 5.2 15 M5.2 9 A7.5 7.5 0 0 1 9 5.2",
             Icon::Repeat => "M4 4 L10 4 L10 10 L4 10 Z M14 14 L20 14 L20 20 L14 20 Z M13.5 7 L17 7 L17 11 M14.8 9 L17 11.2 L19.2 9 M4 14 L10 14 L10 20 L4 20 Z",
             Icon::Shelf => "M4 4 L4 20 M20 4 L20 20 M4 11.5 L20 11.5 M4 19 L20 19 M7.5 6.5 L7.5 11.5 M11 6.5 L11 11.5 M14 7 L16.5 11.5 M8 14.5 L15 14.5 L15 19",
             Icon::Team => "M6.5 5 L10.5 5 L10.5 9 L6.5 9 Z M3.5 19 L3.5 14 L5.5 12 L11.5 12 L13.5 14 L13.5 19 M14 5 L17.5 5 L17.5 9 L14 9 M16 12 L18.5 12 L20.5 14 L20.5 19",
@@ -300,9 +312,13 @@ impl Icon {
             Icon::Spark => "M13 3.5 L5.5 13.5 L11.5 13.5 L10.5 20.5 L18.5 10 L12.5 10 Z",
             Icon::Quiet => "M3 12 L4.5 6 L6.5 18 L8.5 6 L10 12 M12.5 4 L12.5 20 M15 12 L21 12",
             Icon::Swing => "M3 12 L6 12 C7.5 2 9 2 10.5 12 C11.7 19 12.8 19 14 12 C14.8 8 15.7 8 16.5 12 C17 14 17.6 14 18 12 L21 12",
+            Icon::Wrong => "M8 3 L8 8 M16 3 L16 8 M5 8 L19 8 L19 12 L15 16 L9 16 L5 12 Z M12 16 L12 21 M3 21 L21 3",
             Icon::Broken => "M3.5 7 L10 7 L8 12 L10 17 L3.5 17 Z M14 7 L20.5 7 L20.5 17 L14 17 L12 12 Z",
             Icon::Hourglass => "M6 4 L18 4 M6 20 L18 20 M7.5 4 C7.5 9 16.5 15 16.5 20 M16.5 4 C16.5 9 7.5 15 7.5 20",
+            Icon::Cycling => "M3 18 L6 18 L6 7 L11 7 L11 18 L14.5 18 L14.5 7 L21 7",
             Icon::Battery => "M4 8 L17.5 8 L17.5 16 L4 16 Z M20 10.5 L20 13.5 M7 11 L7 13 M10 11 L10 13",
+            Icon::Crack => "M3 18 L21 18 M7 18 L7 15 M17 18 L17 15 M5 6 L19 6 L19 15 L5 15 Z M13 6 L10.5 9.5 L13.5 11.5 L11 15",
+            Icon::Scales => "M3.5 15 C3.5 9.5 7.5 6 12 6 C16.5 6 20.5 9.5 20.5 15 Z M12 15 L16 9.5 M6.5 11 L8 12 M12 6 L12 8 M3.5 19 L20.5 19",
             Icon::Analyzer => "M20 12 C20 16.4 16.4 20 12 20 C7.6 20 4 16.4 4 12 C4 7.6 7.6 4 12 4 C16.4 4 20 7.6 20 12 Z M4 12 L20 12 M20 12 C20 14.8 17.8 17 15 17 C12.2 17 10 14.8 10 12 C10 9.2 12.2 7 15 7 C17.8 7 20 9.2 20 12 Z",
             Icon::ZoomTo => "M4 8 L4 4 L8 4 M16 4 L20 4 L20 8 M20 16 L20 20 L16 20 M8 20 L4 20 L4 16 M12 8.5 L12 15.5 M8.5 12 L15.5 12",
             Icon::Closer => "M16.5 10.5 C16.5 13.8 13.8 16.5 10.5 16.5 C7.2 16.5 4.5 13.8 4.5 10.5 C4.5 7.2 7.2 4.5 10.5 4.5 C13.8 4.5 16.5 7.2 16.5 10.5 Z M15 15 L20 20 M10.5 8 L10.5 13 M8 10.5 L13 10.5",
@@ -330,6 +346,7 @@ impl Icon {
             Icon::StepFile => "M5 3.5 L14 3.5 L19 8.5 L19 20.5 L5 20.5 Z M12 9.5 L15.5 11.3 L15.5 15 L12 16.8 L8.5 15 L8.5 11.3 Z M8.5 11.3 L12 13 L15.5 11.3 M12 13 L12 16.8",
             Icon::Soldering => "M20.5 3.5 L14 10 M12.2 8.2 L15.8 11.8 L12.5 15 L9 11.5 Z M10.7 13.3 L6 18 M3.5 20.5 L13 20.5",
             Icon::Turning => "M12 4 L16.5 6.4 L16.5 11.3 L12 13.7 L7.5 11.3 L7.5 6.4 Z M4 14 C5 18 8.5 19.8 12 19.8 C15.5 19.8 18.5 18.2 19.8 15 M17 15.8 L20 14.3 L21 17.5",
+            Icon::Code => "M8.5 7 L3.5 12 L8.5 17 M15.5 7 L20.5 12 L15.5 17 M13.5 4.5 L10.5 19.5",
             Icon::Gltf => "M12 3 L18.5 6.7 L18.5 14.3 L12 18 L5.5 14.3 L5.5 6.7 Z M5.5 6.7 L12 10.4 L18.5 6.7 M12 10.4 L12 21.5 M9.5 19 L12 21.5 L14.5 19",
             Icon::BoardView => "M3 4 L17 4 L17 18 L3 18 Z M6 8 L11 8 L11 13 L6 13 Z M14 8 L14 9 M14 12 L14 13 M21 21 L13.5 13.5 M21 21 L21 18 M21 21 L18 21",
             Icon::Etch => "M3 9 L6 19 L18 19 L21 9 M4 12 L20 12 M8 3 L8 9 M8 15.5 L13 15.5 L15.5 13.5 M12 4 L12 7 M16 3 L16 9",
@@ -360,6 +377,7 @@ impl Icon {
                 "M3 13 L5 13 C5 7.5 9.7 7.5 9.7 13 C9.7 7.5 14.3 7.5 14.3 13 C14.3 7.5 19 7.5 19 13 L21 13 \
                  M5 17.5 L19 17.5"
             }
+            Icon::Spiral => "M4 20.5 L4 4 L20 4 L20 20 L8 20 L8 8 L16 8 L16 16 L12 16 L12 12",
             Icon::Plug => {
                 "M9 3.5 L9 8 M15 3.5 L15 8 M6.5 8 L17.5 8 L17.5 11.5 C17.5 14.5 15 17 12 17 \
                  C9 17 6.5 14.5 6.5 11.5 Z M12 17 L12 20.5"
@@ -567,17 +585,17 @@ mod tests {
             After, Before, Close, Copy, Delete, Eye, EyeOff, Fit, Flip, Folder, Lock, Move, Panels,
             Part, Power, Redo, Save, Search, Turn, LineLeft, LineMiddle, LineRight, LineTop, LineCentre, LineBottom, SpreadAcross, SpreadDown, ToGrid, Undo, Check, Update, Bus, Label, Lengths,
             Sound, Silent, Pointer, Text, Track, Unused, Wire, Pin, Fanout, Stroke,
-            NewFile, Windows, Home, History, Reload, FolderIn, Flag, Script, Sliders, Palette,
+            Ticks, NewFile, Windows, Home, History, Reload, FolderIn, Flag, Script, Sliders, Palette,
             Ruler, Info, Pencil, Ohm, Width, Pads, TurnBack, OtherSide, Cut, Paste,
             Duplicate, Follow, Replace, Table, SelectAll, Net, Alike, Beside, Hash, Tidy,
             Usual, Names, Chip, Cross, Arrange, Whole, Compare, Flex, Around, Block,
-            Repeat, Shelf, Team, NewerPart, FromSheet, DrawSymbol, DrawPads, AddParts, Give, Variants, Route, Pair,
+            Repeat, Pattern, Shelf, Team, NewerPart, FromSheet, DrawSymbol, DrawPads, AddParts, Give, Variants, Route, Pair,
             Wishes, Rules, RoundOff, SquareOff, Fill, FillSome, Teardrop, NextLoose, Loose, Mistake,
             Repair, Returns, Pairs, Radio, Encase, Product, Remark, Review, Differs, SwitchOn,
-            Plots, Measured, Heat, Spark, Broken, Hourglass, Battery, Analyzer, ZoomTo, Closer, Further, Front,
+            Plots, Measured, Heat, Spark, Wrong, Broken, Hourglass, Battery, Crack, Cycling, Scales, Analyzer, ZoomTo, Closer, Further, Front,
             Back, AllCopper, OnFront, OnBack, Switch, OpenSheet, SheetAbove, NextSheet, PreviousSheet, Signal,
             Factory, Buy, Soldering, Drawing, Print, Panel, Probes, Balance, Backdrill, Coins, StepFile, Turning, Gltf, BoardView, Etch, Mill, Photo, Pinout, Stencil, Share,
-            Meter, Tools, Slot, KeepDrawings, Model3d, Logo, BoxedLabel, Barcode, NumberPages, PushAside, Array, KeyLayout, NetTie, DefinePair, LabelPins, SquareEnds, BareTracks, RouterOut, RouterBack, TurnView, Magnet, Keyboard, Letter,
+            Code, Meter, Tools, Slot, KeepDrawings, Model3d, Logo, BoxedLabel, Barcode, NumberPages, PushAside, Array, KeyLayout, NetTie, DefinePair, LabelPins, SquareEnds, BareTracks, RouterOut, RouterBack, TurnView, Magnet, Keyboard, Letter,
         ] {
             assert!(zeno::validate_svg(icon.path()).is_ok(), "{icon:?}");
             let p = icon.pixels(24);

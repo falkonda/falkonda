@@ -187,6 +187,7 @@ fn ripple_of_measured_regulators() {
     for m in &boards {
         let (input, output) = regulator(m);
         let told = format!("{}: {input:.0} and {output:.1} mV, measured {:?}", m.chip, m.ripple);
+        println!("{told}");
         assert!((0.45..1.1).contains(&(input / m.ripple.0)), "{told}");
         assert!((0.1..1.0).contains(&(output / m.ripple.1)), "{told}");
     }

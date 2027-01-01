@@ -46,7 +46,7 @@ Nothing was copied from any of them; some have licences that would not allow it.
 | 154 | [Stretch](https://github.com/JarrettR/Stretch) | Board to SVG, change it, and back | No | Drawings come in (Image or logo, outline from DXF), a whole board doesn't go round |
 | 124 | [kicad-breadboard](https://github.com/kerstensrobin/kicad-breadboard) | Circuit on a breadboard | No | |
 | 108 | [kicad-action-tools](https://github.com/easyw/kicad-action-tools) | Grid, annular rings, drawings to a layer | Have | Align to grid, the check, the layer of what is selected |
-| 106 | [kimotor](https://github.com/cooked/kimotor) | Windings of motors | Half | The coil designer (task of its own, same version) makes each coil, in a ring with Circular array; joining them to phases is by hand |
+| 106 | [kimotor](https://github.com/cooked/kimotor) | Windings of motors | Half | The coil designer ([coils](coils.md)) makes each coil, in a ring with Circular array; joining them to phases is by hand |
 | 89 | [WireIt](https://github.com/devbisme/WireIt) | Nets made on the board | Half | Pin and gate swap. Nets come from the schematic here |
 | 87 | [PCBWay](https://github.com/pcbway/PCBWay-Plug-in-for-Kicad), [AISLER Push](https://github.com/aislerhq/PushForKiCad) (61) | Orders with one click | No | Left out: needs their service and sends the design there |
 | 83 | [kicad-python](https://github.com/atait/kicad-python), [pykicad](https://github.com/dvc94ch/pykicad) (68) | Boards from Python | Have | `ecad script`, in our own language |

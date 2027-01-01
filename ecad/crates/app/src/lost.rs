@@ -105,8 +105,8 @@ impl App {
         }
         // More than what is in view, so that not every step to the side needs a new one.
         let near = now.map(|(r, scale)| {
-            let (w, h) = ((r.max.x - r.min.x) / 2, (r.max.y - r.min.y) / 2);
-            (Rect { min: pt(r.min.x - w, r.min.y - h), max: pt(r.max.x + w, r.max.y + h) }, scale)
+            let half = pt((r.size().0 / 2) as i32, (r.size().1 / 2) as i32);
+            (Rect { min: r.min - half, max: r.max + half }, scale)
         });
         let layers = self.layers_of_loss(lost, is_back);
         let seen = near.map_or(Some(area), |(r, _)| overlap(r, area));
@@ -256,6 +256,7 @@ impl Power {
             if !apart.is_empty() {
                 says(ui, y, &say!("No copper reaches {}, so nothing is known about what is lost there.", apart.join(", ")));
             }
+            crate::sure::show(ui, at.inset(14.0, 0.0), y, ecad_bench::trust::Kind::Lost);
         }
         goal
     }

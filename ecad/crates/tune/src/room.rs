@@ -94,7 +94,7 @@ fn lay_anew(board: &mut Board, nets: &HashSet<NetId>, room: f64) -> Result<HashS
     let mut wishes = Wishes::of(board).0;
     wishes.room = names.iter().map(|n| (n.clone(), room)).collect();
     wishes.only = names;
-    (wishes.no_ground_vias, wishes.no_supply_areas) = (true, true);
+    (wishes.no_ground_vias, wishes.no_supply_areas, wishes.no_alike) = (true, true, true);
     let rules = Rules::load(board, &Places::new(board));
     let found = route_as_wished(board, &rules, &wishes, &Compute::new(Choice::default()), &Watch::default());
     if !found.open.is_empty() {

@@ -1,6 +1,6 @@
 # Places for test probes
 
-Crate `ecad-probes`, command `ecad probes`, page "Places for test probes" (`crates/app/src/probes.rs`).
+Crate `ecad-probes`, command `ecad probes`, page "Places for test probes" (`crates/app/src/probes.rs`). The frame itself: [test-frames](test-frames.md).
 
 - `spots.rs` finds what a needle can touch: pads made for it, solder of pins, vias without solder mask, and for needles that fly the outer ends of pads. If nothing is there it looks for a new spot: on the net's own copper, else at the end of a short straight track, else over a new via.
 - `choose.rs` gives each net one of its places so that all have room beside each other. A net without room may send its neighbours elsewhere. Then each needle gets the largest size that fits (100, 75 or 50 mil).
@@ -43,5 +43,5 @@ Read on 2026-12-31. Test houses differ, so all can be changed.
 ## Not done
 - Tracks to new spots are straight. A router that goes around things would reach more.
 - What was chosen is not kept with the project.
-- Which faults the test finds, and boundary scan, which reaches pins under chips without needles.
+- Boundary scan, which reaches pins under chips without needles.
 - Rows for a machine such as `.d356` with needle numbers.

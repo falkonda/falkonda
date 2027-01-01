@@ -16,6 +16,9 @@ const LOOKS: usize = 4;
 /// It is found if no more than this part of a step is behind it, or no more than these seconds.
 const CLOSE: f64 = 0.001;
 const AT_ONCE: f64 = 1e-9;
+/// Moments that are this near are the same. Sums of seconds are rounded, and what is left can be less than the shortest
+/// step, for which there is no solution.
+pub const NEAR: f64 = 1e-12;
 
 /// How far estimates of the error in time are trusted, a seventh of what ngspice does.
 const TRUST: f64 = 1.0;
@@ -35,6 +38,7 @@ const TRUST: f64 = 1.0;
 /// assert!((live.volts(out) - 5.0).abs() < 1e-3);
 /// # Ok::<(), ecad_sim::Error>(())
 /// ```
+#[derive(Clone)]
 pub struct Live {
     engine: Engine,
     circuit: Circuit,
@@ -143,7 +147,7 @@ impl Live {
         until: f64,
         mut crosses: impl FnMut(&[f64], &[f64]) -> Option<f64>,
     ) -> Result<(), Failure> {
-        let near = 1e-15_f64.max(until.abs() * 4.0 * f64::EPSILON);
+        let near = NEAR.max(until.abs() * 4.0 * f64::EPSILON);
         while until - self.time() > near {
             if self.step(until, &mut crosses)? {
                 break;

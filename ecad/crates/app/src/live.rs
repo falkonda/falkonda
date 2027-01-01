@@ -10,6 +10,7 @@ mod programs;
 mod run;
 mod scope;
 pub(crate) mod shine;
+mod stand;
 mod sound;
 mod turns;
 mod phone;
@@ -18,6 +19,7 @@ mod wifi;
 
 pub use run::{Shine, Shown, Worker};
 pub use scope::Seen;
+pub use stand::{Halted, Reason, Stood};
 pub use wifi::Radio;
 
 use ecad_say::{Said, Say, say};
@@ -29,7 +31,7 @@ use crate::icons::Icon;
 use crate::line::Line;
 use crate::theme::{self, Color};
 use crate::ui::{Area, Side, Ui, id, text};
-use ecad_bench::{Hand, Loose, Told, Touch, Wifi, Worn};
+use ecad_bench::{Hand, Knob, Loose, Told, Touch, Wifi, Worn};
 use ecad_board::{Board, Layer, NetId};
 use ecad_geom::{Pt, Rect, pt};
 pub(crate) use run::{Start, beside};
@@ -79,6 +81,8 @@ enum Typed {
     Write(u32, usize, usize),
     /// Something of the sensor beside a chip.
     Sensor(u32, sensor::Own),
+    /// At what the board stands still.
+    Stop,
 }
 
 /// A knob that is being turned.
@@ -110,6 +114,10 @@ pub struct Live {
     felt: Vec<glass::Felt>,
     /// What is felt alike and yet set for each sensor.
     apart: Option<&'static str>,
+    /// At what the board stands still, in words.
+    wishes: Vec<String>,
+    /// Debuggers may join.
+    may_join: bool,
     /// Programs that were chosen, by the processors that get them.
     programs: Vec<(Option<String>, PathBuf)>,
     /// The processor for which a file is being chosen.
@@ -164,6 +172,8 @@ impl Default for Live {
             pins: Vec::new(),
             felt: Vec::new(),
             apart: None,
+            wishes: Vec::new(),
+            may_join: false,
             programs: Vec::new(),
             asks: None,
             wants_file: false,
@@ -224,6 +234,10 @@ impl Live {
             }
         }
         self.turned = self.shown.motors.iter().map(|m| (m.part, m.turns)).collect();
+        if !shown.volts.is_empty() {
+            // For when the board changes. What was no good isn't among them.
+            self.wishes.clone_from(&shown.halted.wishes);
+        }
         self.shown = shown;
     }
 
@@ -413,6 +427,7 @@ fn says(doc: &Document, hand: &Hand, key: Option<&Said>) -> Said {
         Touch::Switch if is_on => say!("Open {name}"),
         Touch::Switch => say!("Close {name}"),
         Touch::Choice => say!("Switch {name}"),
+        Touch::Knob if hand.knob == Knob::Light => say!("Light on {name}: {:.0} %", hand.value * 100.0),
         Touch::Knob => say!("Turn {name}: {:.0} %", hand.value * 100.0),
         Touch::Plug if is_on => say!("Pull out {name}"),
         Touch::Plug => say!("Plug in {name}"),
@@ -490,9 +505,9 @@ impl App {
         let old = std::mem::take(&mut self.live);
         let new = Live { open: old.open, project: path, ..Live::default() };
         self.live = if old.project == new.project {
-            let Live { pace, before, probes, hands, pins, felt, programs, mut keys, .. } = old;
+            let Live { pace, before, probes, hands, pins, felt, programs, wishes, may_join, mut keys, .. } = old;
             keys.clear();
-            Live { pace, before, probes, hands, pins, felt, programs, keys, ..new }
+            Live { pace, before, probes, hands, pins, felt, programs, wishes, may_join, keys, ..new }
         } else {
             new
         };
@@ -708,6 +723,8 @@ impl Live {
             felt: self.felt.clone(),
             folder: doc.path.parent().map(|p| p.to_owned()),
             programs: self.programs.clone(),
+            wishes: self.wishes.clone(),
+            may_join: self.may_join,
             wifi: self.wifi.clone(),
             volume: self.volume,
         }

@@ -1,7 +1,8 @@
-//! Draws the filter that was chosen for a plug into the schematic of its board.
+//! Draws the filter that was chosen for a plug, or what protects it, into the schematic of its board.
 
 use ecad_bench::conducted::{Entry, Filter, Spot as Place};
-use ecad_blocks::before::{Piece, Put, Spot, before};
+use ecad_bench::{Contact, Fix, FixKind, FixSpot, Plug, Role};
+use ecad_blocks::before::{Job, Piece, Put, Spot, before, before_all};
 use ecad_board::{Board, NetId};
 use ecad_edit::EditError;
 use ecad_roles::{NetKind, Roles};
@@ -39,5 +40,41 @@ pub fn add_emi_filter(
         footprint: b.footprint.to_owned(),
     });
     let reference = &roles.parts[entry.part as usize].reference;
-    before(design, reference, &on(entry.net), &ground, &pieces.collect::<Vec<_>>())
+    before(design, "Add an EMI filter", reference, &on(entry.net), &ground, &pieces.collect::<Vec<_>>())
+}
+
+/// Puts a circuit that protects at a plug into the schematic, in one step that can be undone.
+pub fn add_protection(design: &mut Design, plug: &Plug, reference: &str, fix: &Fix) -> Result<Put, EditError> {
+    let on = |fits: &dyn Fn(&Contact) -> bool| {
+        let mut numbers: Vec<String> = plug.contacts.iter().filter(|c| fits(c)).map(|c| c.number.clone()).collect();
+        numbers.sort();
+        numbers.dedup();
+        numbers
+    };
+    let pieces: Vec<Piece> = fix.bought.iter().map(|b| Piece {
+        spot: match b.spot {
+            FixSpot::In => Spot::Coil,
+            FixSpot::Across => Spot::Behind,
+            FixSpot::Back => Spot::Back,
+            FixSpot::Over => Spot::Over,
+            FixSpot::Gate => Spot::Gate,
+            FixSpot::GateZener => Spot::GateZener,
+            FixSpot::Off => Spot::Off,
+            FixSpot::OffZener => Spot::OffZener,
+            FixSpot::OffBase => Spot::OffBase,
+            FixSpot::OffLine => Spot::OffLine,
+        },
+        symbol: b.symbol.to_owned(),
+        value: b.value.clone(),
+        footprint: b.footprint.to_owned(),
+    }).collect();
+    let (name, mark) = match fix.kind {
+        FixKind::Line { .. } => ("LINE", "_IN"),
+        FixKind::Limit { .. } => ("VOUT", "_OUT"),
+        _ => ("VIN", "_IN"),
+    };
+    let jobs: Vec<Job> = fix.nets.iter().map(|net| Job { pins: on(&|c| c.net == *net), name: name.to_owned(), mark, pieces: pieces.clone() }).collect();
+    // All grounds of a plug are one, or nothing could be said of it.
+    let low = plug.contacts.iter().find(|c| c.role == Role::Ground).map(|c| c.net);
+    before_all(design, "Protect a plug", reference, &on(&|c| Some(c.net) == low), &jobs)
 }

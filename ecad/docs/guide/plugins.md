@@ -41,6 +41,7 @@ Nothing has to be installed, nothing breaks with the next version, and each of t
 | KiField | **Symbol fields table** | [Change many parts at once](bigger-schematics.md#change-many-parts-at-once) |
 | KiVar | **Assembly variants** | [One board, several versions](bigger-schematics.md#one-board-several-versions-of-it) |
 | KiPI, KiCad-Parasitics | **Power and thermal analysis** | [Power and heat](power-and-heat.md) |
+| KiMotor | **Coil designer** | [Lay tracks yourself](by-hand.md). *After 0.8.1* |
 | kicad-boardview | **Export board view** | [For whoever repairs it](drawings.md#for-whoever-repairs-it-a-board-view). *After 0.8.1* |
 | FlatCAM, pcb2gcode | **Mill at home** | [Mill it at home](mill-at-home.md). *After 0.8.1* |
 
@@ -55,6 +56,7 @@ Nothing has to be installed, nothing breaks with the next version, and each of t
 | ThievingPads | **Copper balancing** | [Better for the factory](better-for-the-factory.md#copper-spread-evenly) |
 | TestpointMaker | **Test points** | [Better for the factory](better-for-the-factory.md#places-for-test-probes) |
 | LengthTuningHelper | **Tune length** | [Lay tracks yourself](by-hand.md) |
+| SpiralTrack | **Coil designer** | [Lay tracks yourself](by-hand.md). *After 0.8.1* |
 | AddWireStubsSch | **Label open pins** | [Draw a circuit](schematics.md). *After 0.8.1* |
 
 ## From Eagle

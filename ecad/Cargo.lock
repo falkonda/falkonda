@@ -990,7 +990,9 @@ dependencies = [
  "ecad-collection",
  "ecad-compute",
  "ecad-connect",
+ "ecad-count",
  "ecad-datasheet",
+ "ecad-debug",
  "ecad-diff",
  "ecad-draft",
  "ecad-drawing",
@@ -1016,13 +1018,16 @@ dependencies = [
  "ecad-instead",
  "ecad-intent",
  "ecad-isolation",
+ "ecad-jig",
  "ecad-keys",
+ "ecad-lamp",
  "ecad-library",
  "ecad-link",
  "ecad-mate",
  "ecad-measured",
  "ecad-mend",
  "ecad-merge",
+ "ecad-metal",
  "ecad-migrate",
  "ecad-mill",
  "ecad-neat",
@@ -1033,6 +1038,7 @@ dependencies = [
  "ecad-panel",
  "ecad-paper",
  "ecad-parts",
+ "ecad-pattern",
  "ecad-pinout",
  "ecad-pins",
  "ecad-player",
@@ -1067,6 +1073,7 @@ dependencies = [
  "ecad-space",
  "ecad-specctra",
  "ecad-stackup",
+ "ecad-starter",
  "ecad-stencil",
  "ecad-step",
  "ecad-swap",
@@ -1078,11 +1085,13 @@ dependencies = [
  "ecad-thrift",
  "ecad-together",
  "ecad-trace",
+ "ecad-trade",
  "ecad-tune",
  "ecad-u3d",
  "ecad-update",
  "ecad-vna",
  "ecad-wave",
+ "ecad-winding",
  "png",
  "pollster 0.4.0",
  "rayon",
@@ -1108,6 +1117,8 @@ dependencies = [
  "ecad-edit",
  "ecad-geom",
  "ecad-intent",
+ "ecad-lamp",
+ "ecad-pattern",
  "ecad-poly",
  "ecad-project",
  "ecad-repeat",
@@ -1158,6 +1169,7 @@ dependencies = [
  "ecad-poly",
  "ecad-project",
  "ecad-quality",
+ "ecad-repeat",
  "ecad-roles",
  "ecad-rules",
  "ecad-sexpr",
@@ -1251,6 +1263,7 @@ dependencies = [
  "ecad-signal",
  "ecad-sim",
  "ecad-spice",
+ "ecad-winding",
  "rayon",
 ]
 
@@ -1400,6 +1413,7 @@ dependencies = [
  "ecad-compute",
  "ecad-connect",
  "ecad-datasheet",
+ "ecad-debug",
  "ecad-diff",
  "ecad-draft",
  "ecad-drawing",
@@ -1424,12 +1438,15 @@ dependencies = [
  "ecad-instead",
  "ecad-intent",
  "ecad-isolation",
+ "ecad-jig",
+ "ecad-lamp",
  "ecad-library",
  "ecad-link",
  "ecad-mate",
  "ecad-measured",
  "ecad-mend",
  "ecad-merge",
+ "ecad-metal",
  "ecad-migrate",
  "ecad-mill",
  "ecad-neat",
@@ -1440,6 +1457,7 @@ dependencies = [
  "ecad-panel",
  "ecad-paper",
  "ecad-parts",
+ "ecad-pattern",
  "ecad-pinout",
  "ecad-pins",
  "ecad-poly",
@@ -1472,6 +1490,7 @@ dependencies = [
  "ecad-space",
  "ecad-specctra",
  "ecad-stackup",
+ "ecad-starter",
  "ecad-stencil",
  "ecad-step",
  "ecad-swap",
@@ -1482,11 +1501,13 @@ dependencies = [
  "ecad-thrift",
  "ecad-together",
  "ecad-trace",
+ "ecad-trade",
  "ecad-tune",
  "ecad-u3d",
  "ecad-update",
  "ecad-vna",
  "ecad-wave",
+ "ecad-winding",
  "png",
  "rayon",
  "serde_json",
@@ -1508,15 +1529,18 @@ dependencies = [
 name = "ecad-compare"
 version = "0.2.0"
 dependencies = [
+ "ecad-bench",
  "ecad-board",
  "ecad-connect",
  "ecad-drc",
  "ecad-fill",
  "ecad-geom",
+ "ecad-intent",
  "ecad-library",
  "ecad-poly",
  "ecad-project",
  "ecad-render",
+ "ecad-roles",
  "ecad-rules",
  "ecad-scene",
  "ecad-schematic",
@@ -1574,6 +1598,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-count"
+version = "0.2.0"
+dependencies = [
+ "ecad-save",
+ "serde_json",
+ "ureq",
+]
+
+[[package]]
 name = "ecad-datasheet"
 version = "0.2.0"
 dependencies = [
@@ -1584,6 +1617,18 @@ dependencies = [
  "hayro-interpret",
  "hayro-syntax",
  "kurbo",
+]
+
+[[package]]
+name = "ecad-debug"
+version = "0.2.0"
+dependencies = [
+ "ecad-bench",
+ "ecad-board",
+ "ecad-intent",
+ "ecad-roles",
+ "ecad-rules",
+ "flate2",
 ]
 
 [[package]]
@@ -1867,9 +1912,12 @@ dependencies = [
  "ecad-heat",
  "ecad-intent",
  "ecad-isolation",
+ "ecad-lamp",
  "ecad-library",
+ "ecad-metal",
  "ecad-panel",
  "ecad-paper",
+ "ecad-pattern",
  "ecad-poly",
  "ecad-project",
  "ecad-repeat",
@@ -2140,8 +2188,45 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-jig"
+version = "0.2.0"
+dependencies = [
+ "earcut",
+ "ecad-bench",
+ "ecad-board",
+ "ecad-compute",
+ "ecad-geom",
+ "ecad-library",
+ "ecad-mcu",
+ "ecad-poly",
+ "ecad-probes",
+ "ecad-roles",
+ "ecad-save",
+ "ecad-schematic",
+ "ecad-shape",
+ "ecad-solid",
+ "ecad-space",
+ "ecad-step",
+]
+
+[[package]]
 name = "ecad-keys"
 version = "0.2.0"
+
+[[package]]
+name = "ecad-lamp"
+version = "0.2.0"
+dependencies = [
+ "ecad-board",
+ "ecad-geom",
+ "ecad-pattern",
+ "ecad-poly",
+ "ecad-roles",
+ "ecad-rules",
+ "ecad-sexpr",
+ "ecad-shape",
+ "rayon",
+]
 
 [[package]]
 name = "ecad-legacy"
@@ -2256,6 +2341,22 @@ version = "0.2.0"
 dependencies = [
  "ecad-sexpr",
  "serde_json",
+]
+
+[[package]]
+name = "ecad-metal"
+version = "0.2.0"
+dependencies = [
+ "ecad-board",
+ "ecad-classes",
+ "ecad-draft",
+ "ecad-drc",
+ "ecad-geom",
+ "ecad-isolation",
+ "ecad-roles",
+ "ecad-rules",
+ "ecad-sexpr",
+ "ecad-shape",
 ]
 
 [[package]]
@@ -2420,6 +2521,16 @@ dependencies = [
  "ecad-sexpr",
  "flate2",
  "zip",
+]
+
+[[package]]
+name = "ecad-pattern"
+version = "0.2.0"
+dependencies = [
+ "ecad-board",
+ "ecad-geom",
+ "ecad-poly",
+ "ecad-roles",
 ]
 
 [[package]]
@@ -2858,6 +2969,7 @@ dependencies = [
  "ecad-sim",
  "ecad-spice",
  "ecad-text",
+ "ecad-winding",
  "rayon",
  "serde_json",
 ]
@@ -2963,6 +3075,19 @@ dependencies = [
  "ecad-models",
  "ecad-package",
  "ecad-sexpr",
+]
+
+[[package]]
+name = "ecad-starter"
+version = "0.2.0"
+dependencies = [
+ "ecad-bench",
+ "ecad-chips",
+ "ecad-helper",
+ "ecad-intent",
+ "ecad-mcu",
+ "ecad-roles",
+ "ecad-schematic",
 ]
 
 [[package]]
@@ -3127,6 +3252,35 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-trade"
+version = "0.2.0"
+dependencies = [
+ "ecad-autoroute",
+ "ecad-bench",
+ "ecad-board",
+ "ecad-compute",
+ "ecad-connect",
+ "ecad-drc",
+ "ecad-edit",
+ "ecad-erc",
+ "ecad-fill",
+ "ecad-geom",
+ "ecad-instead",
+ "ecad-intent",
+ "ecad-library",
+ "ecad-mend",
+ "ecad-roles",
+ "ecad-rules",
+ "ecad-schematic",
+ "ecad-script",
+ "ecad-sexpr",
+ "ecad-shape",
+ "ecad-shops",
+ "ecad-update",
+ "rayon",
+]
+
+[[package]]
 name = "ecad-tune"
 version = "0.2.0"
 dependencies = [
@@ -3218,6 +3372,22 @@ dependencies = [
  "ecad-geom",
  "ecad-roles",
  "ecad-shape",
+]
+
+[[package]]
+name = "ecad-winding"
+version = "0.2.0"
+dependencies = [
+ "ecad-board",
+ "ecad-fields",
+ "ecad-geom",
+ "ecad-poly",
+ "ecad-rules",
+ "ecad-sexpr",
+ "ecad-shape",
+ "ecad-signal",
+ "ecad-sim",
+ "rayon",
 ]
 
 [[package]]
@@ -7561,11 +7731,13 @@ name = "xtask"
 version = "0.2.0"
 dependencies = [
  "dunce",
+ "ecad-board",
  "ecad-library",
  "ecad-models",
  "ecad-renew",
  "ecad-sexpr",
  "ecad-solid",
+ "ecad-space",
  "ecad-standard",
  "image",
  "rayon",

@@ -1,5 +1,6 @@
 //! `ecad shocks`: sparks from hands and cables at plugs and buttons, and the kick of coils that are switched off.
 
+use ecad_bench::trust::{Kind, says};
 use ecad_bench::{Bench, Fails, NO_LAB, Reach, Says, Settings, USUAL, Work, amps, three};
 use ecad_intent::Intent;
 use ecad_roles::Roles;
@@ -92,6 +93,7 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
             crate::bench::table(&rows);
             println!();
     wrapped(NO_LAB, "");
+    wrapped(&says(Kind::Spark), "");
             return Ok(ExitCode::SUCCESS);
         }
         let Some(kick) = kicks.all.iter().find(|k| name(k.part) == part || name(k.switch) == part) else {
@@ -170,6 +172,7 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
     }
     println!();
     wrapped(NO_LAB, "");
+    wrapped(&says(Kind::Spark), "");
     println!("More about one: ecad shocks {file} --at {}", pins.first().map_or("J1", |p| name(p.part)));
     Ok(ExitCode::SUCCESS)
 }

@@ -2,6 +2,7 @@
 
 use crate::bench::{Options, table};
 use crate::live::Names;
+use ecad_bench::trust::{Kind, says};
 use ecad_bench::{Bench, Drain, Drains, Rhythm, amps, three};
 use std::path::Path;
 use std::process::ExitCode;
@@ -146,5 +147,9 @@ fn show(names: &Names, d: &Drain, is_all: bool) {
     for (part, source) in &d.open {
         println!("\n{}: its figure was written down from memory ({source}). Look into its data sheet.", names.part(*part));
     }
-    println!("\nHow this is worked out and how far off it was for measured boards: docs/notes/battery-life.md.");
+    println!("\nHow far off such numbers were where others measured real boards");
+    for kind in [Kind::Asleep, Kind::Awake] {
+        println!("  {}", says(kind));
+    }
+    println!("  With the real program in it a board came within a quarter: docs/notes/battery-life.md.");
 }

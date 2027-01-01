@@ -29,7 +29,7 @@ use crate::state::{Options, Sim, SmallSignal, State};
 use ecad_spice::{Circuit, Element, Error, Kind, Level, Settings};
 use std::collections::HashMap;
 
-pub(crate) trait Device: Send {
+pub(crate) trait Device: Copied + Send {
     /// Adds to the equations at the voltages of the last iteration.
     fn load(&mut self, sim: &mut Sim);
 
@@ -67,6 +67,23 @@ pub(crate) trait Device: Send {
     ) -> Complex;
 }
 
+/// Lets a whole circuit be copied, to see how it goes on.
+pub(crate) trait Copied {
+    fn copied(&self) -> Box<dyn Device>;
+}
+
+impl<T: Device + Clone + 'static> Copied for T {
+    fn copied(&self) -> Box<dyn Device> {
+        Box::new(self.clone())
+    }
+}
+
+impl Clone for Box<dyn Device> {
+    fn clone(&self) -> Box<dyn Device> {
+        (**self).copied()
+    }
+}
+
 /// What an unknown stands for.
 #[derive(Clone, PartialEq, Debug)]
 pub enum Unknown {
@@ -77,6 +94,7 @@ pub enum Unknown {
 }
 
 /// Collects what the devices of a circuit need.
+#[derive(Clone)]
 pub(crate) struct Setup<'a> {
     pub circuit: &'a Circuit,
     pub options: &'a Options,

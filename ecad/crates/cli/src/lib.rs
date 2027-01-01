@@ -15,6 +15,7 @@ mod arrange;
 mod conducted;
 mod convert;
 mod curve;
+mod cycle;
 mod coil;
 mod drag;
 mod build;
@@ -44,6 +45,7 @@ mod art;
 mod fill;
 mod first;
 mod flex;
+mod frame;
 mod fix;
 mod ibis;
 pub use ibis::shared as shared_models;
@@ -68,6 +70,7 @@ mod measure;
 mod measured;
 mod model;
 mod merge;
+mod metal;
 mod mistakes;
 mod netlist;
 mod new;
@@ -86,6 +89,7 @@ mod balance;
 mod probes;
 mod cable;
 mod product;
+mod program;
 mod replace;
 mod table;
 mod teardrops;
@@ -98,9 +102,13 @@ pub mod serve;
 mod bench;
 mod ages;
 mod battery;
+mod cracks;
+mod exact;
 mod broken;
+mod misuse;
 mod impedance;
 mod live;
+mod stops;
 mod shift;
 mod signals;
 mod shocks;
@@ -113,6 +121,7 @@ mod specctra;
 mod remarks;
 mod step;
 mod panel;
+mod pattern;
 mod suits;
 mod swap;
 mod body;
@@ -134,6 +143,7 @@ mod vias;
 mod shape;
 mod why;
 mod widths;
+mod wind;
 
 use std::process::ExitCode;
 
@@ -303,6 +313,15 @@ ecad: tools for KiCad boards and schematics
       --board eye               which board --place, --find, --move, --turn, --flip and --at mean
       --outside eye  --inside eye   a board that is not in this case; one that is after all
       --pad main.U1  --load main.U1=2W   parts are named with their board
+  ecad coil WORDS [BOARD]       coils and flat transformers made of tracks, two or three that do what the words say:
+                                '10 uH, 1 A, at most 20 mm wide', 'nfc tag along the edge', 'charging 5 W over 5 mm',
+                                'metal sensor 18 mm', 'transformer 24 V to 5 V 3 A 300 kHz'
+      --put 1                   puts the first one on the board, clear of other copper
+      --as L1                   in the place of this part, which keeps its nets; or the name of a new one
+      --nets SW,+5V  --at X,Y   for a new one: the nets of its pads, and where its middle goes, in mm
+      --into FILE.kicad_mod     writes it as a footprint
+  ecad coil BOARD               the coils of tracks on a board, with what they do
+  ecad coil BOARD L1 --size 25x20  --turns 12  --track 0.3  --gap 0.2   changes one: before and after side by side
   ecad conducted BOARD          noise that switching converters send back into the supply cable, from 150 kHz to
                                 30 MHz, against the limits of CISPR 32 and 25, and the smallest EMI filter that
                                 brings it below without making the supply unstable. An estimate, never a pass
@@ -328,6 +347,23 @@ ecad: tools for KiCad boards and schematics
       --supply VIN=12           and --load, --around, --wind, --case and --variant, as for `ecad simulate`
       --all                     also the faults that nobody sees
       --table FILE.csv          the whole list, with an empty column for who has checked each line
+  ecad cycle BOARD              switch it on slowly, live and with a long cable, take its supply away for 10 ms, unplug
+                                it, and plug it in again at the worst moment: current at the plug, jumps, order of the
+                                supplies, chips that start too early or not anew, and chips that are fed through a pin
+      --program FILE            run this through the breaks too (or U3=FILE); else the newest program beside the board
+      --no-program              without any
+      --supply VIN=12           and --load, --variant, as for `ecad simulate`
+      --table FILE.csv          all curves
+  ecad misuse BOARD [PLUG...]   what people do wrong at the plugs: battery turned round, 24 V into the 5 V plug, a plug
+                                in the wrong socket, an output on ground, a wet finger. What survives, what dies, and
+                                which circuit of a few cents saves it
+      --draw [N]                draws the best circuits into the schematic, or number N of the list
+      --into FILE.kicad_sch     the schematic, if it isn't beside the board with the same name
+      --volts 24V               this wrong voltage, in place of the usual ones; no more than 60 V
+      --limit 2A                the most that a supply outside gives
+      --supply VIN=12           and --around and --variant, as for `ecad simulate`
+      --all                     what happens in full, also where nothing breaks
+      --table FILE.csv          the whole list, with an empty column for who has checked each line
   ecad ages BOARD               what wears out or gets empty first, in years, and what would help: capacitors,
                                 relays, fans, lamps, batteries, memories, plugs and buttons. A part of which
                                 nothing is known is named
@@ -346,14 +382,38 @@ ecad: tools for KiCad boards and schematics
       --run 60                  watch it for so many seconds at least; else 10, and three rounds of sleep
       --supply VIN=12           and --load, --around and --variant, as for `ecad simulate`
       --all  --table FILE.csv   all of them; save the list
+  ecad cracks BOARD             which solder joints crack first, by where the board is used: warm and cold, shaking and
+                                falls, after how long, and what helps
+      --use 'in a pocket'       one use in full: desk, pocket, outside, machine, truck, car, bonnet, engine
+      --warm 60=2/day           your own numbers: 60 °C colder and warmer, twice a day
+      --shake 3@120=20          3 g at 120 Hz for 20 hours a year, or g²/Hz at each Hz: 10:0.015,500:0.0002=20
+      --fall 1.5                from so many metres
+      --leaded                  soldered with lead
+      --supply VIN=12           and --load, --around, --wind, --case and --variant, as for `ecad simulate`
+      --all  --table FILE.csv   all of them; save the list
+  ecad exact BOARD [PIN...]     how exactly it measures a voltage, a current, a temperature or a weight: what it is
+                                off by over warmth and age, which part is to blame, and what a better one brings.
+                                Without a pin all that the board measures; else as U1.PA0, a net, or U3.1-U3.7
+      --sensor J3=\"ntc 10k 3950 1%\"   what hangs at a plug; also pt100, \"bridge 2mV/V 5kg\", volts, amps, ohms.
+                                It can stand in the field Sensor of the part
+      --from J3                 where it comes in, if there are several ways
+      --warm -20..60 --years 5  how cold and warm it gets, and how old; else 0..50 °C and 10 years
+      --samples 16 --rate 100   the program takes the mean of 16, with so many a second
+      --at 25                   look at this value; --gain 3 the third range of the converter; --band 0.1..10k in Hz
+      --quiet                   without the noise of the board's own converters
+      --supply VIN=12           and --load, --around, --wind and --variant, as for `ecad simulate`
+      --table FILE.csv          all about one of them, for a spreadsheet
   ecad live BOARD STEP...       run the board as if it lay on the table: which lights shine, what swings
       press SW1  release SW1    a button; on SW2 and off SW2 for a switch
-      set RV1=0.3               a knob, from 0 to 1
+      set RV1=0.3               a knob, from 0 to 1; also a dial without an end (one turn) and the light on a sensor
       set U1.PB0=high           a pin that a program would move: high, low, free, 5Hz, or 1kHz@20
                                 for one that is high for 20 % of the time
       pull J1  plug J1          a cable or battery
       say \"text\\n\"           type something to the serial port of the processor
       wait 0.2                  so many seconds between the steps
+      stop \"LED falls\"          from then on the board stands still when that happens, and tells the line of the
+                                program that ran. Also \"LED rises\", \"+3V3 < 3\", \"+3V3 > 3.4\",
+                                main.c:42, or the name of a function
       serve                     let it run at its real pace until Ctrl+C, so that a browser can open
                                 its web page; serve 60 for a minute
       join                      join the Wi-Fi network that the board opens itself
@@ -370,6 +430,7 @@ ecad: tools for KiCad boards and schematics
                                 nRF52, RP2040, ESP32, S2, S3, C3, C6, H2), also .elf, .bin, .uf2
                                 or, for nRF52, RP2040 and ESP32 but the H2, main.py.
                                 Without it, the newest one near the board is taken
+      --gdb [PORT]              let debuggers of this computer join the program: gdb, VS Code. Port 3333
       --watch A,B               only these nets; --table FILE.csv: save what they do
       --measured FILE           lay what was really measured over it, as for `ecad measured`: it is lined up by itself,
                                 the difference is told in numbers with its likely reason, and buses are read out
@@ -519,10 +580,15 @@ ecad: tools for KiCad boards and schematics
       --ask                     ask the shops you have a free key for. Only order numbers are sent
       --only SHOP               all from one shop, instead of the cheapest for each part
       --variant NAME
-  ecad parts instead PART       other parts with the same pins, package and function, and what is worse
-      SCHEMATIC REFERENCE       for a part of a design
-      --take NAME               put that one into the schematic
-      --package FOOTPRINT  --all
+  ecad parts instead PART       other parts that do the same, and what is worse: with the same pins, with other
+                                pins on the same land, and in another package
+      --package FOOTPRINT
+  ecad parts instead SCHEMATIC REFERENCE[,REFERENCE]   the same for a part of a design: each one is
+                                judged by what your board gives it, and tried in the simulation
+      --take NAME               put that one in: schematic, board and tracks, and check all again
+      --refused                 also what fits on paper but not on this board, and why
+      --prices FILE             stock and price from the list of a shop: CSV, XLS, XLSX or ODS
+      --all                     try all, and not only the best
   ecad parts check FOLDER       looks for mistakes in a collection of parts, such as falkonda/parts
       --card FILE...            shows these parts, to compare them with their data sheets
   ecad parts collect FILE... --to FOLDER --maker NAME   adds parts to a collection
@@ -534,7 +600,8 @@ ecad: tools for KiCad boards and schematics
   ecad make SCHEMATIC           the whole way: a board with all parts placed and connected, checked,
                                 and the files for the factory
       -o BOARD  --to FOLDER     other places for them
-      --layers NUMBER           so many copper layers, whatever would be best
+      --layers NUMBER           so many copper layers, whatever would be best; --layers aluminium for one layer on
+                                a sheet of aluminium, with the options of `ecad aluminium`
       --shape SHAPE|DRAWING     of this shape, with the options of `ecad shape`
       --seconds NUMBER          stop placing and connecting then
       --anyway                  write the files even if something is not finished
@@ -565,6 +632,16 @@ ecad: tools for KiCad boards and schematics
   ecad layers SCHEMATIC [NUMBER]
                                 which copper layers the board should have, why, how a maker builds
                                 them, and what gets worse with fewer; also of a BOARD
+  ecad pattern BOARD            how evenly the LEDs of a lamp or other equal parts are spread: from one to the next, crossings of
+                                strings, and from which distance a wall shows no single lights
+      [D1-D12] PATTERN          spreads them anew: ring, rings 12 6, grid 6 x 3, staggered grid, row, along the edge 4,
+                                even, free; with pitch 10, across 40, starts 90, turned 45, upright
+      --route  --beam 60  --wall 20  -o BOARD  --json
+  ecad aluminium BOARD          whether the board is on a sheet of aluminium, and what on it would touch the metal: vias, legs,
+                                copper on the back, at the edge or at holes
+      on | off                  makes it so: one layer of copper, thin insulation, metal; and rules that keep all that away
+      --thickness 1.6  --insulation 0.1  --copper 0.035   in mm
+      --conducts 1              how well the insulation passes heat on, in W/mK  --mask white  -o BOARD  --json
   ecad signals BOARD            how wide the tracks of fast signals have to be on each layer and why,
                                 and which lines have to be equally long
       --set                     write it as net classes, tuning profiles and rules
@@ -747,6 +824,15 @@ ecad: tools for KiCad boards and schematics
       --code                    only write the pins as they are for the program
       --keep 3,4  --free 7      pins that stay, and pins that may move although the schematic does not tell
       --routed-too              also nets that have tracks already; those tracks go
+  ecad program SCHEMATIC [LANGUAGE...]
+                                the first program for the board: each pin of the processor with its name from the
+                                net and what it does, the addresses of the chips, and a loop that tries each part
+                                once. LANGUAGE is arduino, micropython, rust, zephyr (an overlay) or all; without
+                                one it only shows what it found. A pin that can't do what its net asks for is told
+                                and not written. Called again after a change of the schematic, it writes only what
+                                comes from there, never what you wrote
+      --chip U3                 this processor, if there are several
+      --out FOLDER              instead of the folder firmware beside the schematic
   ecad swap BOARD [A B]         swaps gates, lines of a buffer, inputs, resistors in one case and pins of an FPGA
                                 that do the same, so that tracks get short. With A and B just these two, such
                                 as U3A U3C, or U5.3 U5.4
@@ -773,6 +859,16 @@ ecad: tools for KiCad boards and schematics
       --price side=40           what your factory wants for one order: kind, side, hand, joint, holes, fine, vias, size,
                                 layers, or currency=euros
       --save-prices             remember these for all boards
+  ecad frame BOARD [FOLDER]     a frame to print at home that tests finished boards: plate for the needles, lid, wiring
+                                list, and the program for a Raspberry Pi Pico that says good or bad
+      --front                   needles at the front instead of the back
+      --needles short|long      cheap ones with 2.65 mm of way, or longer ones for boards with tall pins
+      --wider MM                holes for the sleeves so much wider, as printers make them too narrow (0.2)
+      --without NET,NET         nets that get no needle
+      --programmed              the chips have their programs already, so their pins are told and not judged
+      --supply NET=V            what somebody feeds the board with
+      --settles SECONDS         how long a board needs after switching on (0.5)
+      --all                     all faults that it does not find
   ecad backdrill BOARD [NET...] ends of plated holes that harm fast signals, and drilling them out with a wider
                                 drill from outside; or those of these nets
       --write  -o FILE          put it on the board, instead of what was there; into another file
@@ -894,6 +990,8 @@ ecad: tools for KiCad boards and schematics
                                 several of these with ; between them
       --supply-areas no         no areas of copper around the pads and tracks of supplies on the outer
                                 layers
+      --alike no                circuits that stand alike need not have the same tracks. Without it, the
+                                others get those of the best one, or of the one you routed by hand
       --gaps-through MM         gaps from so many millimetres on hold through all layers, 4 if left
                                 out; \"no\" is on the same layer only
       --save                    keep all this in the project, for the next time and the window
@@ -1077,9 +1175,14 @@ pub fn run() -> ExitCode {
         ["first", board, options @ ..] => first::run(board, options),
         ["ages", board, options @ ..] => ages::run(board, options),
         ["battery", board, options @ ..] => battery::run(board, options),
+        ["cracks", board, options @ ..] => cracks::run(board, options),
+        ["coil", words @ ..] if !words.is_empty() => wind::run(words),
+        ["exact", board, options @ ..] => exact::run(board, options),
         ["conducted", board, options @ ..] => conducted::run(board, options),
         ["shocks", board, options @ ..] => shocks::run(board, options),
         ["broken", board, options @ ..] => broken::run(board, options),
+        ["cycle", board, options @ ..] => cycle::run(board, options),
+        ["misuse", board, options @ ..] => misuse::run(board, options),
         ["simulate", board, options @ ..] if board.ends_with(".kicad_pcb") => bench::run(board, options),
         ["simulate", file, options @ ..] if simulate::is_netlist(file) => {
             simulate::run_netlist(file, options)
@@ -1102,7 +1205,9 @@ pub fn run() -> ExitCode {
         ["replace", file, options @ ..] => replace::run(file, options),
         ["table", file, options @ ..] => table::run(file, options),
         ["pins", file, options @ ..] => pins::run(file, options),
+        ["program", file, options @ ..] => program::run(file, options),
         ["probes", file, options @ ..] => probes::run(file, options),
+        ["frame", file, options @ ..] => frame::run(file, options),
         ["backdrill", file, options @ ..] => backdrill::run(file, options),
         ["cost", file, options @ ..] => cost::run(file, options),
         ["balance", file, options @ ..] => balance::run(file, options),
@@ -1133,6 +1238,8 @@ pub fn run() -> ExitCode {
         ["heights", file, options @ ..] => fix::heights(file, options),
         ["layouts", schematic, options @ ..] => layouts::run(schematic, options),
         ["layers", path, options @ ..] => layers::run(path, options),
+        ["aluminium" | "aluminum", board, words @ ..] => metal::run(board, words),
+        ["pattern", board, words @ ..] => pattern::run(board, words),
         ["signals", board, options @ ..] => signals::run(board, options),
         ["ibis", path, options @ ..] => ibis::run(path, options),
         ["edge", board, options @ ..] => edge::run(board, options),
@@ -1244,7 +1351,41 @@ pub fn run() -> ExitCode {
         }
     }
     outcome.unwrap_or_else(|e| {
-        eprintln!("error: {e}");
+        eprintln!("error: {}", with_its_file(&e.to_string(), &args));
         ExitCode::FAILURE
     })
+}
+
+/// Says once which file it is about, and in plain words that it is not there.
+fn with_its_file(words: &str, args: &[&str]) -> String {
+    let words = words.replace("No such file or directory (os error 2)", "there is no such file or folder");
+    let files = || args.iter().skip(1).filter(|a| !a.starts_with('-') && a.contains(['.', '/', '\\']));
+    for file in files() {
+        let twice = format!("{file}: {file}: ");
+        if words.starts_with(&twice) {
+            return words[file.len() + 2..].to_owned();
+        }
+    }
+    if files().any(|f| words.contains(*f)) {
+        return words;
+    }
+    // Only what comes from reading: other words are about something else.
+    let missing = words.starts_with("there is no such file");
+    let broken = words.starts_with("line ");
+    let file = files().find(|f| !missing || !std::path::Path::new(f).exists());
+    match file {
+        Some(file) if missing || broken => format!("{file}: {words}"),
+        _ => words,
+    }
+}
+
+#[test]
+fn faults_name_their_file_once() {
+    let gone = "No such file or directory (os error 2)";
+    let args = ["merge", "src/lib.rs", "x/gone.kicad_pcb", "--to", "y.kicad_pcb"];
+    let expected = "x/gone.kicad_pcb: there is no such file or folder";
+    assert_eq!(with_its_file(gone, &args), expected);
+    assert_eq!(with_its_file(&format!("x/gone.kicad_pcb: x/gone.kicad_pcb: {gone}"), &args), expected);
+    assert_eq!(with_its_file("line 1, column 2: this '(' is never closed", &["drc", "a.kicad_pcb"]), "a.kicad_pcb: line 1, column 2: this '(' is never closed");
+    assert_eq!(with_its_file("there is no part R9", &args), "there is no part R9");
 }

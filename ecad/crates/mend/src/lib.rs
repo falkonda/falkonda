@@ -27,6 +27,8 @@ pub use stand::Settled;
 use tally::{Tally, key, matters};
 
 /// What a repair is called where one can take it back.
+pub use strand::strand;
+
 pub const LABEL: &str = "Repair";
 /// How much longer one line of a pair may get if it is mended alone, in millimetres and as a factor.
 const PAIR: (f64, f64) = (1.0, 1.1);
@@ -213,11 +215,14 @@ impl Mender {
         let is_wanted = |f: &&Finding<Kind>| with_open || f.kind != Kind::UnconnectedItems;
         let count = |m: &Mender| m.findings().filter(is_wanted).count() as u32;
         let total = count(&self);
+        // How many there are now, and up to where all of them were tried. Both hold until something is repaired.
+        let (mut now, mut from) = (total, 0);
         while !watch.is_stopped() {
-            let is_next = |f: &&Finding<Kind>| is_wanted(f) && !tried.contains(&key(f));
-            let next = self.findings().find(is_next).cloned();
-            let Some(f) = next else { break };
-            watch.set(total.saturating_sub(count(&self)) + left.len() as u32, total);
+            let is_next = |f: &Finding<Kind>| matters(f) && is_wanted(&f) && !tried.contains(&key(f));
+            let Some(at) = self.findings[from..].iter().position(is_next) else { break };
+            from += at;
+            let f = self.findings[from].clone();
+            watch.set(total.saturating_sub(now) + left.len() as u32, total);
             let after = if self.tie(&f).is_some() { Err(Refusal::Tie) } else { self.after(&f, compute, watch, FOLLOWERS) };
             match after {
                 Ok(after) => {
@@ -225,6 +230,7 @@ impl Mender {
                     let settled = self.tally.sum() - after.tally.sum();
                     done.push(Done { finding: f, words: change.words(), settled });
                     self = after;
+                    (now, from) = (count(&self), 0);
                 }
                 Err(why) => {
                     tried.insert(key(&f));

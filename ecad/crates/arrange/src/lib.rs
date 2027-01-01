@@ -38,6 +38,7 @@ mod loose;
 pub mod measure;
 pub mod moves;
 pub mod names;
+pub mod pattern;
 pub mod plugged;
 pub mod problem;
 pub mod proposal;
@@ -48,6 +49,7 @@ pub mod shield;
 pub mod signs;
 pub mod spans;
 pub mod spot;
+pub mod spreading;
 pub mod state;
 pub mod tall;
 pub mod tidy;
@@ -67,12 +69,15 @@ pub use here::Here;
 pub use tall::broken;
 pub use wish::{Broken, FIELD, Wish};
 pub use held::old_tracks;
+pub use pattern::Spread;
+pub use spreading::{Spreading, as_it_is, joins, make_way, spread_anew};
 pub use loose::{is_sign, left_out};
 pub use proposal::{PartMove, Proposal};
 pub use trial::{Prepare, Trial, is_shrunk, place_and_route, place_and_route_from, place_and_route_with, smallest, try_out, try_out_with};
 
 use anneal::{Found, Plan, Start, search};
 use ecad_board::Board;
+pub use ecad_congest::Weights;
 use ecad_geom::{Angle, Pt};
 use ecad_roles::Roles;
 use ecad_sexpr::NodeId;
@@ -117,6 +122,8 @@ pub struct Options {
     pub grown: f64,
     /// How much it matters that parts warm each other, compared with usual boards.
     pub warmth: f64,
+    /// How the wires between the parts are judged. Other numbers find other layouts.
+    pub wires: Weights,
     /// How long to search, compared with the usual time.
     pub effort: f64,
     /// How many different layouts to give.
@@ -129,6 +136,10 @@ pub struct Options {
     /// Takes circuits apart that have their tracks already and wait for a place. Otherwise each of them moves as
     /// one piece.
     pub splits: bool,
+    /// Parts that are spread evenly stay where they are, though others move.
+    pub keeps_patterns: bool,
+    /// Each one leaves more room beside such parts for all others. [`arrange`] counts it up by itself.
+    pub pattern_round: usize,
 }
 
 impl Default for Options {
@@ -148,11 +159,14 @@ impl Default for Options {
             vias_in_pads: false,
             grown: 1.0,
             warmth: 1.0,
+            wires: Weights::default(),
             effort: 1.0,
             count: 3,
             seed: 1,
             keep_angles: false,
             splits: false,
+            keeps_patterns: false,
+            pattern_round: 0,
         }
     }
 }
@@ -172,6 +186,26 @@ const TIDY_TRIES: f64 = 800.0;
 /// Finds places for all parts that may move. Gives the best layouts, the best one first. Empty if
 /// nothing may move, or if the search was ended early.
 pub fn arrange(board: &Board, roles: Roles, options: &Options, goes_on: Progress) -> Vec<Proposal> {
+    let mut best = Vec::new();
+    for round in 0..PATTERN_ROUNDS {
+        let options = Options { pattern_round: options.pattern_round + round, ..options.clone() };
+        let found = arrange_once(board, roles.clone(), &options, goes_on);
+        let left = |all: &[Proposal]| all.first().map_or(usize::MAX, |p| p.no_room.len());
+        if best.is_empty() || left(&found) < left(&best) {
+            best = found;
+        }
+        let is_spread = best.first().is_some_and(|p: &Proposal| !p.spreads.is_empty());
+        if !is_spread || left(&best) == 0 || !goes_on(1.0) {
+            break;
+        }
+    }
+    best
+}
+
+/// So often a pattern makes more room for the other parts.
+const PATTERN_ROUNDS: usize = 4;
+
+fn arrange_once(board: &Board, roles: Roles, options: &Options, goes_on: Progress) -> Vec<Proposal> {
     let problem = Problem::new(board, roles.clone(), options);
     let found = find(&problem, options, Start::Anywhere, goes_on);
     if !problem.could_spill || found.is_empty() || found.iter().any(|p| p.no_room.is_empty()) {
@@ -187,6 +221,10 @@ pub fn arrange(board: &Board, roles: Roles, options: &Options, goes_on: Progress
 pub fn adapt(board: &Board, roles: Roles, moved: &[NodeId], options: &Options, goes_on: Progress) -> Option<Proposal> {
     let mut options = Options { count: 1, ..options.clone() };
     options.stay.extend(moved);
+    // Whoever pulls at one light does not want all others to jump.
+    let spread = pattern::members(board, &roles);
+    options.stay.extend(board.footprints.iter().filter(|f| spread.contains(&f.node)).map(|f| f.node));
+    options.keeps_patterns = true;
     let mut problem = Problem::new(board, roles, &options);
     problem.staying = 0.3;
     let places = problem.parts.iter().map(|p| p.home).collect();

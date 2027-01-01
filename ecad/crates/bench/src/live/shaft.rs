@@ -150,6 +150,7 @@ impl Live {
     /// Tells what hangs on the shaft of a part from now on. For a motor its part has to be among
     /// [`Bench::joined`](crate::Bench::joined). Gives false if nothing turns there.
     pub fn burden(&mut self, part: u32, burden: Burden) -> bool {
+        self.touch();
         if let Some(spin) = self.spins.iter_mut().find(|s| s.motor.part == part) {
             let is_joined = spin.motor.is_joined;
             spin.bear(burden, &mut self.host.circuit);
@@ -166,6 +167,7 @@ impl Live {
 
     /// How strong a servo is, in Nm. Other motors are told by what they are made for.
     pub fn strengthen(&mut self, part: u32, most: f64) {
+        self.touch();
         let now = self.time();
         for d in self.host.world.devices.iter_mut().filter(|d| d.part == part) {
             d.act.strengthen(now, most);

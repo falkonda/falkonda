@@ -51,11 +51,14 @@ Falkonda's own.
 | `F11` | live simulation: switch the board on |
 | `Shift F11` | SPICE simulation, in plots |
 | `Alt F11` | ESD and surge: sparks, and the kick of coils |
+| `Alt O` | power cycling: switched on, unplugged, plugged in again, after 0.8.1 |
 | `F12` | network analyzer |
 | `Shift F12` | return current path |
 | `Shift F5` | check in enclosure |
 | `Alt A` | lifetime: what ages, and when |
-| `Alt B` | battery life: how many days, after 0.8.0 |
+| `Alt B` | battery life: how many days, after 0.8.1 |
+| `Alt J` | solder joint fatigue: which joints crack first. *After 0.8.1* |
+| `Alt M` | measurement accuracy: how exactly it measures. *After 0.8.1* |
 | `Alt F12` | failure analysis: break each part once |
 | `Ctrl M` | fabrication files (Gerber) |
 | `Ctrl P` | print, or make a PDF |
@@ -102,13 +105,13 @@ Falkonda's own.
 | `1`, `2`, `3`, `4` | front, back, copper, usual layers |
 | `Page Up`, `Page Down` | work on the front, on the back |
 | `Alt 3` | the board in 3D |
-| `Alt R` | rotate the view by a quarter; the board stays as it is. *After 0.8.0* |
+| `Alt R` | rotate the view by a quarter; the board stays as it is. *After 0.8.1* |
 | `D`, `S`, `C`, `G`, `Shift D` | line, rectangle, circle, polygon, arc |
 | `Shift S` | write a size, with arrows |
 
 ## Your own keys
 
-*Comes after 0.8.0.*
+*Comes after 0.8.1.*
 
 ![The slot gets the keys Y and S, and they work at once](../pictures/own-keys.webp)
 
@@ -146,6 +149,7 @@ they do. The search finds the names from before, too.
 | The circuit, in plots | SPICE simulation |
 | Sparks and kicks | ESD and surge |
 | Break each part once | Failure analysis |
+| Used the wrong way | Misuse analysis |
 | Parts to buy | Bill of materials (BOM) |
 | Several boards on one sheet | Panelize |
 | First switch-on | Board bring-up |

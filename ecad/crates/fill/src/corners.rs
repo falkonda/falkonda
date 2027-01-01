@@ -58,7 +58,7 @@ struct Corner {
 
 impl Corner {
     fn new(before: Pt, at: Pt, after: Pt) -> Corner {
-        let to = |p: Pt| ((p.x - at.x) as f64, (p.y - at.y) as f64);
+        let to = |p: Pt| (f64::from(p.x) - f64::from(at.x), f64::from(p.y) - f64::from(at.y));
         let (a, b) = (to(before), to(after));
         Corner { at, a, b, len_a: a.0.hypot(a.1), len_b: b.0.hypot(b.1) }
     }

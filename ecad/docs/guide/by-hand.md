@@ -125,11 +125,11 @@ those that must make room.
 **When you need it:** below an antenna, first of all. Copper there makes the radio deaf. Then around screw heads, and below parts that must not touch
 anything.
 
-**Is the shape drawn already?** After 0.8.0 you can select lines, circles or arcs and take **Keepout from drawings** in the search (`Ctrl K`). They become such an area.
+**Is the shape drawn already?** After 0.8.1 you can select lines, circles or arcs and take **Keepout from drawings** in the search (`Ctrl K`). They become such an area.
 
 ## Slots
 
-*Comes after 0.8.0.*
+*Comes after 0.8.1.*
 
 ![Two clicks make a slot, and a number makes it wider](../pictures/slot.webp)
 
@@ -142,6 +142,41 @@ one to the other gets longer.
 
 It goes into the drill files, so the factory can't overlook it.
 
+
+## Coils and transformers made of tracks
+
+*Comes after 0.8.1.*
+
+*Place → Coil designer* makes coils out of copper, also a flat transformer in a core that you buy. Type what it must do:
+
+| Type | You get |
+| --- | --- |
+| `10 uH, 1 A, at most 20 mm wide` | a coil with that value: round, square or long, on one or several layers |
+| `nfc tag 40 x 25 mm`, `nfc tag along the edge` | the antenna of a tag, with the capacitor that tunes it |
+| `charging 5 W over 5 mm` | two equal coils that carry power without a wire, and how much of it arrives |
+| `metal sensor 18 mm` | a coil that feels metal, and how much its value changes with the distance |
+| `transformer 24 V to 5 V 3 A 300 kHz` | both windings around a flat ferrite core, with their turns and losses |
+
+![The coil designer: three coils for a charger side by side, and the chosen one with sides to pull](../pictures/coil-designer.webp)
+
+1. Up to three stand side by side, with inductance, resistance, own resonance, quality and how much warmer they get. Click one.
+2. Pull a side of the drawing, or change turns, track and gap. The values follow at once.
+3. **Put it on the board** hangs it on the pointer. If an inductor was selected, the coil takes its place and keeps its nets.
+
+Select a coil and open the designer again to change it. Copper areas stay away from it, because copper under a coil takes its
+value. The checks tell you if a track crosses it. The simulation takes the coil as it is drawn.
+
+```text
+ecad coil "10 uH, 1 A, at most 20 mm wide" my-board.kicad_pcb
+ecad coil "10 uH, 1 A, at most 20 mm wide" my-board.kicad_pcb --as L1
+ecad coil my-board.kicad_pcb L1 --size 25x20
+```
+
+The first line shows the coils, the second puts the best one in the place of L1, the third makes it larger.
+
+All values are worked out from the copper, not measured. Against 42 coils that others built and measured, 33 are within 5 % in
+inductance. Resistance is less certain, as copper of a real board is often thinner than ordered. The film between the two windings
+of a flat transformer is no protection against mains: leave that to a qualified person.
 
 ## Teardrops
 
@@ -163,7 +198,7 @@ Boards of KiCad 7 and older can't say what wants teardrops. Save them once in a 
 
 ## Square track ends
 
-*Comes after 0.8.0.*
+*Comes after 0.8.1.*
 
 A track ends round. An antenna or a wide track sometimes has to end exactly at a line. Select it and tick **Square ends** at the right.
 
@@ -193,11 +228,11 @@ and the others go by it. If a part lies on another one afterwards, or a track fi
 
 In a schematic the same buttons line up symbols, with their wires.
 
-**Align to grid**, the button after them, brings each selected part to the next point of the grid, also a single one. It comes after 0.8.0.
+**Align to grid**, the button after them, brings each selected part to the next point of the grid, also a single one. It comes after 0.8.1.
 
 ## Push parts aside
 
-*Comes after 0.8.0.*
+*Comes after 0.8.1.*
 
 ![A capacitor goes where a resistor is, and the resistor makes room](../pictures/push-aside.webp)
 
@@ -213,11 +248,11 @@ takes both back.
 
 ## Grid, and the way you look at the board
 
-*Comes after 0.8.0.*
+*Comes after 0.8.1.*
 
 - **Snap and grid:** click **Grid** at the foot of the window. Choose how wide the grid is, and whether the pointer goes to its points, and to pads, ends and
   middles of lines. Hold `Alt` to leave both off for a moment. In the schematic it also has **Moving never joins two nets**: a part that would touch a
-  foreign wire goes back to where it was. *After 0.8.0*
+  foreign wire goes back to where it was. *After 0.8.1*
 - **Rotate view** (`Alt R`) shows the board a quarter further round, as if you turned your head. Nothing on the board changes. Arrow keys go by what you see.
   Four times brings it back.
 

@@ -98,6 +98,9 @@ fn plotted_layers(board: &Board) -> Vec<Layer> {
     // These exist on every board, listed or not.
     layers.extend([Layer::F_CU, Layer::B_CU, Layer::F_COURTYARD, Layer::B_COURTYARD]);
     layers.extend([Layer::EDGE, Layer::MARGIN]);
+    if ecad_board::is_on_metal(&board.doc) {
+        layers.retain(|l| !ecad_board::BEHIND_METAL.contains(l));
+    }
     layers.sort();
     layers.dedup();
     layers

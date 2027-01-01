@@ -18,6 +18,7 @@ pub use write::Style;
 
 use shared::{Nodes, Text};
 use std::borrow::Cow;
+use std::ops::Range;
 
 /// Index of a node inside its [`Doc`].
 #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]
@@ -214,10 +215,9 @@ impl Doc {
     }
 
     fn push_text(&mut self, s: &str) -> (u32, u32) {
-        let start = self.text.len();
-        self.text.push_str(s);
+        let Range { start, end } = self.text.push(s);
         assert!(self.text.len() < NONE as usize, "document text exceeds 4 GiB");
-        (start as u32, self.text.len() as u32)
+        (start as u32, end as u32)
     }
 
     fn push_node(&mut self, start: u32, end: u32, kind: Kind) -> NodeId {

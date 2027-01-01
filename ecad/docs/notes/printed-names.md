@@ -50,7 +50,7 @@ Why: a board can pass ERC and DRC and still be soldered wrong, because C1 is pri
 - A part that prints its own value (`USB5` in the silkscreen of its footprint) does not get the same word again from `signs`.
 - Names that are fine stay where they are (`homeless`). Hidden names stay in the file, and the drawing for assembly (`ecad drawing`) shows them all.
 - The tip `no-name` leaves out parts whose name is missing on purpose.
-- The name of the board and its revision are printed on new boards (`title.rs`), as `${TITLE}  Rev ${REVISION}`, so a later revision does not carry an old number. A new board takes the title block of its schematic (`ecad_finish::titled`).
+- The name of the board and its revision are printed on new boards (`title.rs`), as `${TITLE}  Rev ${REVISION}`, so a later revision does not carry an old number. A new board takes the title block of its schematic (`ecad_finish::titled`). Where a part came to stand on it, it gets another place (`is_covered`).
 
 ## Names of parts (`crates/arrange/src/labels.rs`)
 - All names are placed together: each has up to 160 places (`choices`), and a search (`choose`) finds the best set, first with chance and then without. One after the other, the last ones ended up far away. 920 names on 15 boards of professionals, placed again: farther than 2 mm 29 before and 15 now, than 4 mm 17 and 6, nearer to another part with the same letters 44 and 12. The people who made them: 16, 0 and 30. It takes 0.1 s for a board. A name that finds nothing among its 160 best places looks at all of them, and up to two others move for it (`rescue`). While words are printed that is the last resort, after words that only help are left out: as an earlier step it put 8 of 275 names farther than 2 mm away instead of 3.

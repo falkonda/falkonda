@@ -28,7 +28,7 @@ struct Piece {
     of: &'static [&'static str],
 }
 
-const PIECES: [Piece; 12] = [
+const PIECES: [Piece; 15] = [
     Piece { name: "KiCad", texts: &["xtask/notices/kicad.txt"], of: &[] },
     Piece {
         name: "Curves, triangles and points in areas after KiCad",
@@ -41,9 +41,9 @@ const PIECES: [Piece; 12] = [
         of: &["library/data/", "package/data/"],
     },
     Piece {
-        name: "3D models of the KiCad libraries",
+        name: "3D models of the KiCad libraries, and our own",
         texts: &["models/data/README.md", "models/data/LICENSE.md"],
-        of: &["models/data/"],
+        of: &["models/data/", "space/data/"],
     },
     Piece {
         name: "The typeface of the boards, Newstroke",
@@ -102,9 +102,24 @@ const PIECES: [Piece; 12] = [
         of: &["mcu/data/LICENSE-ST.md", "mcu/data/stm32f4.pins"],
     },
     Piece {
+        name: "Packages in the program for the Pico of a test frame",
+        texts: &["jig/data/LICENSE.md"],
+        of: &["jig/data/"],
+    },
+    Piece {
+        name: "Flat cores and ferrites, after OpenMagnetics",
+        texts: &["winding/NOTICE.md", "mcu/data/LICENSE-APACHE"],
+        of: &["winding/NOTICE.md"],
+    },
+    Piece {
         name: "What the helper learnt from open designs",
         texts: &["helper/data/README.md"],
         of: &["helper/data/"],
+    },
+    Piece {
+        name: "Which parts stand in for others, as their makers say",
+        texts: &["instead/data/README.md"],
+        of: &["instead/data/"],
     },
 ];
 

@@ -100,7 +100,7 @@ or USB 3, begin with four.
 
 ## The chips as their makers describe them
 
-*Comes after 0.8.0.*
+*Comes after 0.8.1.*
 
 Makers of chips give out signal models, files that end with `.ibs`. They say how hard a pin drives, and what it takes. Without one, Falkonda goes by usual
 values, and it says which of the two it used.

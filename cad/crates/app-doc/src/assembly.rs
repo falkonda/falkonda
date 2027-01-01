@@ -7,7 +7,7 @@ use crate::names::Body;
 use crate::pic::{Coat, Wear};
 use crate::steps::Pick;
 use crate::{choice, record};
-use app_joint::{CompId, JointId, Place};
+use app_joint::{CompId, JointId, LinkId, Place};
 use std::collections::{BTreeMap, BTreeSet};
 
 choice! {
@@ -45,6 +45,10 @@ record! {
     pub struct Grip { pub body: Option<Body> = None, pub on: Option<Pick> = None, /** Which place of it: 0 the middle, then its ends. */ pub spot: u32 = 0 }
 }
 record! {
+    /// The two components a motion link was read off, so that their teeth are counted again when one of them changes.
+    pub struct Drive { pub a: u32 = 0, pub b: u32 = 0, /** Its numbers were typed, so they stay whatever the shapes say. */ pub own: bool = false, /** The diameters a belt runs on, in mm. */ pub da: f64 = 0.0, pub db: f64 = 0.0 }
+}
+record! {
     /// Where all joints stand, with a name. Played one after the other they are a movement.
     pub struct Pose { pub name: String = String::new(), /** How long the way there takes, in seconds. */ pub secs: f64 = 1.0, /** By joint and which of its numbers. */ pub at: BTreeMap<(u32, u32), f64> = BTreeMap::new() }
 }
@@ -56,6 +60,8 @@ pub struct Assembly {
     /// By the number of the component. Whoever is not in here only holds others.
     pub comps: BTreeMap<u32, Comp>,
     pub grips: BTreeMap<u32, [Grip; 2]>,
+    /// By the number of the link.
+    pub drives: BTreeMap<u32, Drive>,
     pub poses: Vec<Pose>,
     /// Pairs of components that may overlap, such as a pin pressed into its hole.
     pub meant: BTreeSet<(u32, u32)>,
@@ -63,6 +69,10 @@ pub struct Assembly {
     pub sheets: Vec<std::sync::Arc<app_paper::Sheet>>,
     /// What ties it to the circuit board in it.
     pub runs: crate::runs::Runs,
+    /// How it goes together, where somebody has changed what the program found.
+    pub howto: crate::howto::HowTo,
+    /// Cables, hoses and pipes, by their numbers.
+    pub cables: BTreeMap<u32, crate::cables::Cable>,
     /// What is chosen for its pictures and its film. A body is called by its component and which one of the part it is.
     pub pic: crate::pic::Pic,
 }
@@ -73,7 +83,7 @@ impl Default for Assembly { fn default() -> Self { Self::new("Assembly") } }
 pub struct Line { pub of: u32, pub row: Option<usize>, pub only: Option<Body>, pub count: usize }
 
 impl Assembly {
-    pub fn new(name: &str) -> Self { Self { name: name.into(), mech: app_joint::Assembly::new(), comps: BTreeMap::new(), grips: BTreeMap::new(), poses: vec![], meant: BTreeSet::new(), sheets: vec![], runs: Default::default(), pic: Default::default() } }
+    pub fn new(name: &str) -> Self { Self { name: name.into(), mech: app_joint::Assembly::new(), comps: BTreeMap::new(), grips: BTreeMap::new(), drives: BTreeMap::new(), poses: vec![], meant: BTreeSet::new(), sheets: vec![], runs: Default::default(), cables: BTreeMap::new(), howto: Default::default(), pic: Default::default() } }
 
     pub fn comp(&self, id: CompId) -> Comp { self.comps.get(&id.number()).cloned().unwrap_or_default() }
     pub fn of(&self, id: CompId) -> &Of { self.comps.get(&id.number()).map_or(&Of::Group, |c| &c.of) }
@@ -123,13 +133,23 @@ impl Assembly {
             new.insert(old.id, is);
         }
         let joints: Vec<app_joint::Joint> = self.mech.joints().iter().filter(|j| new.contains_key(&j.a.on) && new.contains_key(&j.b.on)).cloned().collect();
+        let mut came: BTreeMap<JointId, JointId> = BTreeMap::new();
         for j in joints {
             let (mut a, mut b) = (j.a, j.b);
             (a.on, b.on) = (new[&a.on], new[&b.on]);
             let name = self.free_joint(plain_name(&j.name));
             let mut ask = j.kind.between(a, b).name(name).flip(j.flip).offset(j.offset).start(j.start);
             for (k, v) in j.values().iter().enumerate() { ask.values[k] = *v; }
-            if let Ok(n) = self.mech.tie(ask) { if !j.on { self.mech.set_on(n, false).ok(); } if let Some(g) = self.grips.get(&j.id.number()).cloned() { self.grips.insert(n.number(), g); } }
+            if let Ok(n) = self.mech.tie(ask) { if !j.on { self.mech.set_on(n, false).ok(); } if let Some(g) = self.grips.get(&j.id.number()).cloned() { self.grips.insert(n.number(), g); } came.insert(j.id, n); }
+        }
+        // and so do the gears between them
+        let links: Vec<app_joint::Link> = self.mech.links().iter().filter(|l| l.vals().all(|v| came.contains_key(&v.joint))).cloned().collect();
+        for l in links {
+            let to = |v: app_joint::Val| came[&v.joint].val(v.k);
+            let ask = app_joint::Couple { from: to(l.from), to: to(l.to), ratio: l.ratio, offset: Some(l.offset), how: l.how, with: l.with.iter().map(|(v, r)| (to(*v), *r)).collect(), name: l.name };
+            let Ok(n) = self.mech.couple(ask) else { continue };
+            if !l.on { self.mech.set_link_on(n, false).ok(); }
+            if let Some(d) = self.drives.get(&l.id.number()).cloned() { let at = |c: u32| new.get(&CompId::new(c)).map_or(c, |c| c.number()); self.drives.insert(n.number(), Drive { a: at(d.a), b: at(d.b), ..d }); }
         }
         new.get(&id).copied()
     }
@@ -141,12 +161,15 @@ impl Assembly {
         let mech = &self.mech;
         self.comps.retain(|c, _| mech.component(CompId::new(*c)).is_some());
         self.grips.retain(|j, _| mech.joint(JointId::new(*j)).is_some());
+        self.drives.retain(|l, _| mech.link_of(LinkId::new(*l)).is_some());
         self.meant.retain(|(a, b)| [a, b].iter().all(|c| mech.component(CompId::new(**c)).is_some()));
         for p in &mut self.poses { p.at.retain(|(j, k), _| mech.joint(JointId::new(*j)).is_some_and(|j| (*k as usize) < j.values().len())); }
         let here = |a: crate::runs::At| mech.joint(JointId::new(a.0)).is_some_and(|j| (a.1 as usize) < j.values().len());
         self.runs.leads.retain(|l| here(l.joint));
         self.runs.feels.retain(|f| here(f.joint));
         self.runs.loose.retain(|c| mech.component(CompId::new(*c)).is_some());
+        self.howto.sweep(|u| mech.component(CompId::new(u.0)).is_some());
+        self.sweep_cables();
     }
 
     /// The numbers of all parts and assemblies in it, straight ones only.

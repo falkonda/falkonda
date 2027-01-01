@@ -16,7 +16,7 @@ pub(crate) const TILDE_IS_TEXT: u32 = 20250318;
 /// From this date `(hide yes)` stands beside the effects of a field, not in them.
 const FIELD_FLAGS: u32 = 20251028;
 /// From this date flags are `(hide yes)` instead of `hide`.
-const PLAIN_FLAGS: u32 = 20241004;
+pub(crate) const PLAIN_FLAGS: u32 = 20241004;
 const OVERBAR_BRACES: u32 = 20210606;
 const REGULAR_WIDTH: u32 = 20260826;
 const LOCAL_POWER: u32 = 20250227;

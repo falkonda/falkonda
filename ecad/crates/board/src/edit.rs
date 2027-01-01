@@ -155,6 +155,11 @@ impl Board {
         }
     }
 
+    /// How many changes can be taken back.
+    pub fn steps_back(&self) -> usize {
+        self.history.len() + self.swaps.before.as_ref().map_or(0, |s| 1 + s.board.steps_back())
+    }
+
     /// Takes the last change back and gives its name.
     pub fn undo(&mut self) -> Option<String> {
         if self.history.is_empty()

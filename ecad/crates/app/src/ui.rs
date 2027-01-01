@@ -227,9 +227,13 @@ const BAR_HEIGHT: f32 = 0.84;
 const CAPITALS: f32 = 0.698;
 
 /// The pieces of a text between which a line may end, and whether a space stands before each. A number and its unit are one, so
-/// they stay on one line. Chinese and Japanese have no spaces: a line may end after each character, but none begins with a comma.
+/// they stay on one line. A long address may end after its signs. Chinese and Japanese have no spaces: a line may end after each character, but none begins with a comma.
 fn words(text: &str) -> Vec<(String, bool)> {
-    const UNITS: [&str; 10] = ["mm", "µm", "A", "mA", "V", "W", "Ω", "°C", "ms", "s"];
+    /// More letters than any word of a language that has spaces.
+    const LONG: usize = 36;
+    const UNITS: [&str; 22] = [
+        "mm", "µm", "A", "mA", "µA", "V", "mV", "W", "mW", "Ω", "kΩ", "°C", "ms", "µs", "s", "Hz", "kHz", "MHz", "GHz", "%", "times", "dB",
+    ];
     let is_wide = |c: char| matches!(c, '\u{2E80}'..='\u{9FFF}' | '\u{F900}'..='\u{FAFF}' | '\u{FF00}'..='\u{FFEF}');
     let ends = |c: char| "，。、；：？！）》」』”’％".contains(c);
     let opens = |c: char| "（《「『“‘".contains(c);
@@ -247,8 +251,9 @@ fn words(text: &str) -> Vec<(String, bool)> {
             continue;
         }
         let mut before = None;
+        let is_long = word.chars().count() > LONG;
         for c in word.chars() {
-            let breaks = before.is_some_and(|b| (is_wide(c) || is_wide(b)) && !ends(c) && !opens(b));
+            let breaks = before.is_some_and(|b| (is_wide(c) || is_wide(b)) && !ends(c) && !opens(b) || is_long && "/:,=".contains(b) && c.is_alphanumeric());
             match all.last_mut() {
                 Some((last, _)) if !breaks => last.push(c),
                 _ => all.push((c.to_string(), false)),
@@ -380,6 +385,11 @@ impl Ui {
     pub fn hovers(&self, area: Area) -> bool {
         let area = self.clip().overlap(area);
         !self.blocked && self.input.pointer.is_some_and(|p| area.has(p))
+    }
+
+    /// All that can be pressed and is seen, and where it was drawn last.
+    pub fn places(&self) -> impl Iterator<Item = (Id, Area)> + '_ {
+        self.stops.iter().filter(|s| s.is_seen).map(|s| (s.id, s.area))
     }
 
     /// Where something that can be pressed was drawn last.

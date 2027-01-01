@@ -33,6 +33,9 @@ pub enum Call {
     SaveFaults(PathBuf),
     SaveAges(PathBuf),
     SaveBattery(PathBuf),
+    SaveCracks(PathBuf),
+    SaveCycles(PathBuf),
+    SaveExact(PathBuf),
     Cards(Vec<Card>),
 }
 
@@ -47,6 +50,10 @@ pub enum Wish {
     Close,
     /// Only from an app inside another program: shows that program's own start.
     Home,
+    /// Only from an app inside another program: opens its page where one tells us something.
+    Problem,
+    /// Only from an app inside another program: something went wrong, and the work is still there.
+    Fault,
     /// Only from an app inside another program: shows what it says about its new versions.
     Newer,
     /// Only from an app inside another program: that program is to have these colours too.
@@ -252,6 +259,10 @@ impl Desk {
                 self.choosing = false;
                 self.events.push(Event::SaveFaults(path));
             }
+            Call::SaveCracks(path) => {
+                self.choosing = false;
+                self.events.push(Event::SaveCracks(path));
+            }
             Call::SaveAges(path) => {
                 self.choosing = false;
                 self.events.push(Event::SaveAges(path));
@@ -259,6 +270,14 @@ impl Desk {
             Call::SaveBattery(path) => {
                 self.choosing = false;
                 self.events.push(Event::SaveBattery(path));
+            }
+            Call::SaveCycles(path) => {
+                self.choosing = false;
+                self.events.push(Event::SaveCycles(path));
+            }
+            Call::SaveExact(path) => {
+                self.choosing = false;
+                self.events.push(Event::SaveExact(path));
             }
             Call::Cards(cards) => self.events.push(Event::Cards(cards)),
         }
@@ -277,6 +296,8 @@ impl Desk {
                 Request::Title(name) => wishes.push(Wish::Title(name)),
                 Request::Shade(shade) => wishes.push(Wish::Shade(shade)),
                 Request::Home => wishes.push(Wish::Home),
+                Request::Problem => wishes.push(Wish::Problem),
+                Request::Fault => wishes.push(Wish::Fault),
                 Request::Newer => wishes.push(Wish::Newer),
                 Request::Restart { file, back } => {
                     self.closing = true;
@@ -471,6 +492,11 @@ impl Desk {
                     let dialog = dialog.set_file_name(format!("{name}-broken-parts.csv"));
                     self.ask(dialog.add_filter("Tables", &["csv"]), Some(Call::SaveFaults));
                 }
+                Request::NameCracks(name) => {
+                    let dialog = rfd::AsyncFileDialog::new().set_title("Save which joints crack first");
+                    let dialog = dialog.set_file_name(format!("{name}-joints.csv"));
+                    self.ask(dialog.add_filter("Tables", &["csv"]), Some(Call::SaveCracks));
+                }
                 Request::NameAges(name) => {
                     let dialog = rfd::AsyncFileDialog::new().set_title("Save what ages, and when");
                     let dialog = dialog.set_file_name(format!("{name}-ageing.csv"));
@@ -480,6 +506,16 @@ impl Desk {
                     let dialog = rfd::AsyncFileDialog::new().set_title("Save what empties the battery");
                     let dialog = dialog.set_file_name(format!("{name}-battery.csv"));
                     self.ask(dialog.add_filter("Tables", &["csv"]), Some(Call::SaveBattery));
+                }
+                Request::NameCycles(name) => {
+                    let dialog = rfd::AsyncFileDialog::new().set_title("Save all curves");
+                    let dialog = dialog.set_file_name(format!("{name}-power-cycling.csv"));
+                    self.ask(dialog.add_filter("Tables", &["csv"]), Some(Call::SaveCycles));
+                }
+                Request::NameExact(name) => {
+                    let dialog = rfd::AsyncFileDialog::new().set_title("Save how exactly it measures");
+                    let dialog = dialog.set_file_name(format!("{name}.csv"));
+                    self.ask(dialog.add_filter("Tables", &["csv"]), Some(Call::SaveExact));
                 }
                 Request::KeepScripts => self.app.scripts.keep(),
                 Request::NameProject => self.name_project(),

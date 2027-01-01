@@ -23,6 +23,7 @@ const HALF: usize = 3;
 const CHARGE_BODY: usize = 6;
 
 /// A junction between the body and the drain or the source.
+#[derive(Clone)]
 struct Side {
     saturation: f64,
     bottom: Depletion,
@@ -30,6 +31,7 @@ struct Side {
 }
 
 /// The inner nodes of a MOSFET, and how their voltages move from one iteration to the next.
+#[derive(Clone)]
 pub struct Ports {
     /// Nodes behind the resistances.
     pub drain: usize,
@@ -48,6 +50,7 @@ pub struct Ports {
     pub critical: [f64; 2],
 }
 
+#[derive(Clone)]
 pub struct Mosfet {
     block: Block,
     ports: Ports,
@@ -67,7 +70,7 @@ pub struct Mosfet {
 }
 
 /// Conductances and capacitances for small signals.
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Small {
     /// By gate, drain and body.
     channel: [f64; 3],

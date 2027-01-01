@@ -12,6 +12,7 @@ use crate::line::Line;
 use crate::matcher::How;
 use crate::fanout::Fanout;
 use crate::bends::Flexing;
+use crate::pattern::Patterning;
 use crate::rows::Rows;
 use crate::stroke::{Along, Drawn};
 use crate::matching::Matching;
@@ -65,6 +66,8 @@ pub enum Tool {
     Fanout,
     /// Walls of vias.
     Rows,
+    /// Equal parts in rings, a grid or a row.
+    Pattern,
     /// Flexible parts, bends and stiffeners.
     Flex,
     /// Lays tracks along a line drawn by hand.
@@ -99,6 +102,8 @@ pub(crate) struct Drawing {
     pub fanout: Option<Fanout>,
     /// A row of vias.
     pub rows: Option<Rows>,
+    /// Equal parts that are spread evenly.
+    pub pattern: Option<Patterning>,
     /// What makes the board bend.
     pub flexing: Option<Flexing>,
     /// A line that tracks are to go along.
@@ -250,6 +255,7 @@ impl Drawing {
             matching: None,
             fanout: None,
             rows: None,
+            pattern: None,
             flexing: None,
             drawn: None,
             points: Vec::new(),
@@ -284,6 +290,10 @@ impl Drawing {
 
     pub fn rowing(rows: Rows) -> Drawing {
         Drawing { rows: Some(rows), ..Drawing::new(Tool::Rows) }
+    }
+
+    pub fn patterning(pattern: Patterning) -> Drawing {
+        Drawing { pattern: Some(pattern), ..Drawing::new(Tool::Pattern) }
     }
 
     pub fn flexing(flexing: Flexing) -> Drawing {
@@ -532,6 +542,9 @@ impl App {
         if tool == Tool::Rows {
             return self.take_rows();
         }
+        if tool == Tool::Pattern {
+            return self.take_pattern();
+        }
         if tool == Tool::Stroke {
             return self.take_stroke();
         }
@@ -581,7 +594,7 @@ impl App {
         if let Some(drawn) = had.as_ref().and_then(|d| d.drawn.as_ref()) {
             self.end_stroke(drawn);
         }
-        if had.as_ref().is_some_and(|d| d.fanout.is_some() || d.rows.is_some() || d.flexing.is_some()) {
+        if had.as_ref().is_some_and(|d| d.fanout.is_some() || d.rows.is_some() || d.pattern.is_some() || d.flexing.is_some()) {
             self.changed.all();
         }
         had.is_some()
@@ -590,7 +603,7 @@ impl App {
     /// Forgets what is begun, and keeps the tool.
     pub(crate) fn drop_begun(&mut self) {
         // What was found is for the board as it was.
-        if self.fanout().is_some() || self.rows().is_some() {
+        if self.fanout().is_some() || self.rows().is_some() || self.patterning().is_some() {
             self.drop_tool();
         }
         let Some(d) = &mut self.drawing else { return };
@@ -686,6 +699,9 @@ impl App {
         if self.rows().is_some() {
             return self.row_to(p);
         }
+        if self.patterning().is_some() {
+            return self.pattern_to(p);
+        }
         if self.flexing().is_some() {
             return self.flex_to(p);
         }
@@ -764,6 +780,9 @@ impl App {
         if self.rows().is_some() {
             return self.row_down(p);
         }
+        if self.patterning().is_some() {
+            return self.pattern_down(p);
+        }
         if self.flexing().is_some() {
             return self.flex_down(p);
         }
@@ -802,6 +821,9 @@ impl App {
         }
         if self.rows().is_some() {
             return self.row_up();
+        }
+        if self.patterning().is_some() {
+            return self.pattern_up();
         }
         if self.flexing().is_some() {
             return self.flex_up();
@@ -927,7 +949,7 @@ impl App {
             return true;
         }
         let is_plain =
-            |d: &&mut Drawing| d.sketch.is_none() && d.matching.is_none() && d.fanout.is_none() && d.rows.is_none() && d.flexing.is_none() && d.drawn.is_none();
+            |d: &&mut Drawing| d.sketch.is_none() && d.matching.is_none() && d.fanout.is_none() && d.rows.is_none() && d.pattern.is_none() && d.flexing.is_none() && d.drawn.is_none();
         let Some(d) = self.drawing.as_mut().filter(is_plain) else { return false };
         let bends = d.is_busy();
         match &mut d.part {
@@ -955,6 +977,9 @@ impl App {
         }
         if self.rows().is_some() {
             return self.row_key(key);
+        }
+        if self.patterning().is_some() {
+            return self.pattern_key(key);
         }
         if self.flexing().is_some() {
             return self.flex_key(key);
@@ -1020,6 +1045,9 @@ impl App {
         if self.rows().is_some() {
             return self.row_mark();
         }
+        if self.patterning().is_some() {
+            return self.pattern_mark();
+        }
         if self.flexing().is_some() {
             return;
         }
@@ -1070,6 +1098,9 @@ impl App {
         }
         if d.rows.is_some() {
             return Some(self.row_note().into());
+        }
+        if d.pattern.is_some() {
+            return Some(self.pattern_note().into());
         }
         if d.flexing.is_some() {
             return Some(self.flex_note());

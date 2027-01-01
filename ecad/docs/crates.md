@@ -40,6 +40,7 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `earlier` | Keeps what a board or schematic was before it is saved over, and goes back to it: in the window and as `ecad earlier` |
 | `diff` | What is different between two boards or schematics, in words, also against a commit of git |
 | `behaviour` | What two versions of a board do differently: both are powered up and run, and voltages, currents, start, lights, heat, limits, noise and fast signals are compared. It knows how much the calculation itself is off, and tells nothing below that |
+| `debug` | Lets gdb, VS Code and others join the programs on a running board, as they join a real one with a probe. Also stops the board at a voltage, an edge, a line or a function, tells the line that ran, and goes on to the next line |
 | `merge` | Puts what two people changed in the same file into one, by parts and tracks, and says where they disagree |
 | `remarks` | What people say about places of a design, and the list of a review, in a file that git can merge |
 | `guide` | What a design still needs and why: open points as tips, short [lessons](../crates/guide/lessons/en), and courses that build a real board |
@@ -52,6 +53,7 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `space` | The board as a body in space, folded if it bends, where the models of its parts stand, and what is in the way |
 | `step` | Writes the board with its parts as a STEP file |
 | `u3d` | The board with its parts as a 3D PDF that can be turned in Adobe Acrobat Reader |
+| `starter` | Writes the first program for a board from its schematic, in Rust, Arduino, MicroPython and for Zephyr, with the right pins and addresses |
 | `hand` | A page for the browser for whoever solders the board by hand: where each part goes, which way round, and what is done |
 | `art` | Pictures, drawings, labels and codes on a board: as print, as copper, as bare copper, or in the colours that the board itself has |
 | `switches` | Puts the switches of a keyboard, each with its diode, where its layout says |
@@ -65,13 +67,18 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `exchange` | The whole board in one file for a factory: IPC-2581 and ODB++ |
 | `even` | Lines parts up and spreads them evenly. The router takes their tracks along |
 | `tell` | What a person tells us about the program: the ready-filled form on GitHub, with everything private taken out |
+| `count` | Usage numbers of those who switch them on: counted on the computer, one short message for each day. The server that adds them up is `counter/` of the repository |
 | `team` | Parts that several people share through a folder or git: history, approvals, changes put together, what is newer |
 | `table` | The parts of a schematic as a table, to change many at once, and as CSV |
 | `replace` | Finds words in a schematic and on a board, puts others there, and tells which nets that would join |
 | `pins` | Chooses the pins of a processor so that its tracks get short, changes the schematic, and writes the pins for the program |
 | `swap` | Swaps gates, lines of a buffer, resistors in one case and pins of an FPGA that do the same, so that tracks get short, and tells the schematic |
+| `pattern` | Spreads equal parts evenly, such as the LEDs of a lamp or buttons: rings, grid, row, along the edge; says how even that is, and how even the light on a wall |
+| `lamp` | Boards full of lights: places for plug and drivers, and tracks as true arcs and straight lines that keep the supply out from between the lights |
+| `metal` | Boards on a sheet of aluminium: their material, the rules that keep copper, vias and legs off the metal, and a check |
 | `panel` | Several boards on one sheet, the same or different ones: grooves or bridges, strips, marks and holes for the machine |
 | `probes` | Where needles touch a finished board to test it, how many nets they reach, and new spots for the rest |
+| `jig` | A frame to print that tests boards: plate, lid, wiring list, and the program of its Pico, which judges by what `bench` expects |
 | `balance` | How evenly the copper lies on each layer, and dots of copper where it is missing |
 | `backdrill` | Which plated holes have ends that harm fast signals, and drilling those away from outside |
 | `thrift` | What makes a board and its assembly dearer than they need to be, and changes that are proven to do no harm |
@@ -79,17 +86,18 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `mate` | A new board from the plugs of another one: the plugs that fit, with the same nets, where they meet |
 | `together` | Boards of one product in space: where each stands, what is in the way, and the cables |
 | `render3d` | Draws the board in 3D on the graphics card, with shadows; says what the pointer meets |
-| `blocks` | Turns parts of a schematic into a block with pins, uses blocks again, and keeps them for other projects in KiCad's own form, with their finished layout. Has ready blocks with calculated values: a USB-C input, and supplies with two or three answers side by side, which it also lays out; tells whether switched supplies stay calm, and which parts calm them |
+| `blocks` | Turns parts of a schematic into a block with pins, uses blocks again, and keeps them for other projects in KiCad's own form, with their finished layout. Has ready blocks with calculated values: a USB-C input, and supplies with two or three answers side by side, which it also lays out; tells whether switched supplies stay calm, and which parts calm them. Draws whole schematics from a list of what a board shall do |
 | `library` | All symbols and footprints of the KiCad libraries in one small file inside the program, a search that understands order numbers and typing mistakes, and the libraries of a project |
 | `package` | Footprints from the dimensions of a package and symbols from a pasted table of pins, as datasheets give them |
 | `parts` | The parts of the user: takes over downloaded zips and KiCad files, new and old, and keeps symbol, footprint and 3D model together |
 | `shops` | What a design needs, who has it and for how much: reads the lists of shops (CSV and Excel), asks Farnell and TME with the user's own free key, knows what is at home, and writes a list to order by |
 | `draft` | Changes symbols and footprints by hand: pins, pads, shapes and texts, with undo, and says what would not work. What it doesn't understand in a file stays as it is |
 | `collection` | Parts that many people add to, as in falkonda/parts: checks them for mistakes, shows their pins as a table, makes the pack that Falkonda reads, and gets an own part ready for it |
-| `instead` | Parts that can stand in for another one: same pins, package and function, with what is worse about them |
+| `instead` | Parts that can stand in for another one, on paper: with the same pins, with other pins on the same land, or in another package, with what is worse about them and what makers name themselves |
+| `trade` | Puts another part in the place of one that can't be had: judges it by what the board gives it, powers the board up with it, and changes schematic, board and tracks |
 | `spice` | SPICE netlists and model libraries, read as ngspice reads them |
 | `simulate` | the circuit of a schematic with the models of its parts: as a SPICE netlist, or simulated, with signals such as `P(U1)` and measurements |
-| `bench` | Powers up a whole board in simulation, without setup: voltages, currents, losses and warmth, and what gets lost in the copper. Parts get models by their values and names, and it tells which are guesses and what is left out. Then it plugs the board in: how high the supply jumps, in which order all come up, and how far they fall when all chips take their most at once. For each chip it knows the impedance of its supply over frequency, what it should be, why it is too high and which capacitor repairs that. It also works out what switching converters send back into the supply cable, and the smallest filter against it. In the app, F10 draws the warmth on the board and each supply over time. It can also run on and on while buttons are pressed, knobs turned and pins switched, with lights, logic chips, timers, amplifiers, relays, drivers of motors and lines, motors, steppers, fans and servos that turn, optocouplers and analog sensors at work, and with an ATmega328P, STM32F103, STM32F4, nRF52, RP2040 or ESP32-C6 that runs its real program, in Python too on the last three, and speaks to the displays and sensors: in the app with F11, where LEDs glow on the board, its buttons and knobs are used where they are, and a click on a track shows its voltage over time |
+| `bench` | Powers up a whole board in simulation, without setup: voltages, currents, losses and warmth, and what gets lost in the copper. Parts get models by their values and names, and it tells which are guesses and what is left out. Then it plugs the board in: how high the supply jumps, in which order all come up, and how far they fall when all chips take their most at once. For each chip it knows the impedance of its supply over frequency, what it should be, why it is too high and which capacitor repairs that. It also works out what switching converters send back into the supply cable, and the smallest filter against it. In the app, F10 draws the warmth on the board and each supply over time. It tries what people do wrong at the plugs, and which small circuit saves the board. It can also run on and on while buttons are pressed, knobs turned and pins switched, with lights, logic chips, timers, amplifiers, relays, drivers of motors and lines, motors, steppers, fans and servos that turn, optocouplers and analog sensors at work, and with an ATmega328P, STM32F103, STM32F4, nRF52, RP2040 or ESP32-C6 that runs its real program, in Python too on the last three, and speaks to the displays and sensors: in the app with F11, where LEDs glow on the board, its buttons and knobs are used where they are, and a click on a track shows its voltage over time |
 | `measured` | What oscilloscopes and logic analysers save (CSV of many makers, sigrok, VCD, WAV): reads it, lines it up in time with a simulation, says what differs and why, and reads buses out as text |
 | `copper` | How currents spread over the real copper of a net, through tracks, vias and areas, and what they lose; how large a coil it is over its ground, and how areas ring. It also has the memory that lets a simulation work out only what changed |
 | `enclosure` | A board, or all boards of a product, in its real case from a STEP file: where it stands, whether plugs, buttons, lamps and screens meet their openings, what is in the way, fingers and mains, antennas in metal, whether cables have room, and how warm it gets inside |
@@ -108,6 +116,7 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `wave` | Lines, holes and parts as a network at each frequency: scattering (Touchstone files too), loss, crosstalk between lines, and the eye at the end |
 | `ibis` | Signal models of chip makers (.ibs files): reads them, and lets a pin drive a line or listen as its tables say |
 | `fields` | Electromagnetic fields in space, followed through time, for antennas |
+| `winding` | Coils and flat transformers made of tracks: from words to copper, what they do, and their footprints. `ecad coil`, in the app *Coil designer* |
 | `antenna` | Antennas made of the copper of a board, and what a network analyzer would see of them |
 | `vna` | A network analyzer for boards that are not built yet, and the small parts that match an antenna or tune an NFC coil. In the app with F12: click an antenna or two pads |
 | `ways` | How far a current goes from pad to pad through all copper of a net |

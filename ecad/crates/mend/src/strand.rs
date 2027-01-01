@@ -13,7 +13,7 @@ use std::collections::{BTreeSet, HashMap};
 const CURVES: i32 = 5_000;
 
 /// The way from one pad or branch to the next that `from` is a part of. Locked copper ends it.
-pub(crate) fn strand(board: &Board, from: NodeId) -> Vec<NodeId> {
+pub fn strand(board: &Board, from: NodeId) -> Vec<NodeId> {
     let outlines = Outlines::without_rules(board, CURVES);
     let contacts = Contacts::new(&outlines);
     let joins = Joins::of(board);

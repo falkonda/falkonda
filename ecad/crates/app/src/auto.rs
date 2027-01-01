@@ -11,7 +11,7 @@ use ecad_compute::Compute;
 use ecad_compute::Watch;
 use ecad_finish::{marked, ready};
 use ecad_geom::Rect;
-use ecad_roles::Drawn;
+use ecad_roles::{Drawn, Roles};
 use ecad_rules::Rules;
 use ecad_schematic::Design;
 use ecad_shape::Places;
@@ -60,6 +60,8 @@ struct Found {
     is_normal: bool,
     /// Why there are areas of copper for supplies.
     areas: Option<String>,
+    /// Which circuits have equal tracks.
+    alike: Option<String>,
     /// Copper areas came with the tracks.
     has_ground: bool,
     /// How many fast connections are as long as they should be, and how many there are.
@@ -116,6 +118,7 @@ pub struct Outcome {
     pub short_vias: Option<Short>,
     is_normal: bool,
     pub areas: Option<String>,
+    pub alike: Option<String>,
     cost: Cost,
     /// The one that was gone to last.
     shown: Option<usize>,
@@ -201,25 +204,49 @@ fn work(
     if !strong.is_empty() {
         was.get_or_insert_with(|| plain.clone());
     }
-    let old = if again { loose_copper(&board) } else { Vec::new() };
-    let mut bare = board.clone();
-    if again {
-        wishes.before = strip(&mut bare)?;
+    let is_whole = wishes.only.is_empty() && wishes.parts.is_empty() && wishes.area.is_none();
+    let lifted = if is_whole { ecad_finish::Lifted::off(&mut board, again)? } else { Default::default() };
+    if lifted.is_any() {
+        was.get_or_insert_with(|| plain.clone());
     }
+    let mut bare = board.clone();
+    let old = if again {
+        wishes.before = strip(&mut bare)?;
+        loose_copper(&board)
+    } else {
+        Vec::new()
+    };
+    // The lights of a lamp in rings or rows, before anything else.
+    let roles = Roles::of(&bare);
+    let lamp = is_whole && !wishes.shape_tracks() && ecad_lamp::lay_lights(&mut bare, &roles)?.tracks > 0;
     let rules = Rules::load(&bare, &Places::new(&bare));
     let strong_note = (!strong.is_empty()).then(|| say!("The areas of copper join {} well, for much current or heat", strong.join(", ")));
-    let found = route_as_wished(&bare, &rules, &wishes, compute, watch);
+    let mut found = route_as_wished(&bare, &rules, &wishes, compute, watch);
     let mut lengths = (0, 0);
-    board.edit(LABEL, |e| {
-        e.delete(&old)?;
-        found.copper.store(e, &bare.nets)
-    })?;
+    board.edit(LABEL, |e| e.delete(&old))?;
+    if lamp {
+        was.get_or_insert_with(|| plain.clone());
+        let roles = Roles::of(&board);
+        ecad_lamp::lay_lights(&mut board, &roles)?;
+    }
+    let fixed = board.tracks.iter().map(|t| t.node).collect();
+    board.edit(LABEL, |e| found.copper.store(e, &bare.nets))?;
     ecad_flex::lay_new(&mut board, &found.copper.nets())?;
     if !wishes.no_lengths && !watch.is_stopped() {
         watch.begin(word!("matching the lengths of fast signals"));
         lengths = ecad_tune::tune_new(&mut board, found.copper.nets())?;
     }
-    let is_whole = wishes.only.is_empty() && wishes.parts.is_empty() && wishes.area.is_none();
+    let mut bridges = None;
+    if is_whole {
+        let mut done = board.clone();
+
+        let (is_changed, said) = ecad_finish::after_routes(&mut done, &mut found.open, &fixed, is_bare, &lifted, compute, watch)?;
+        bridges = said;
+        if is_changed {
+            was.get_or_insert_with(|| plain.clone());
+            board = done;
+        }
+    }
     let mut areas = None;
     if is_whole && !wishes.no_supply_areas && !watch.is_stopped() {
         watch.begin(word!("laying areas of copper for supplies"));
@@ -257,11 +284,12 @@ fn work(
         sum: Sum::of(&found),
         ground_vias: found.ground_vias,
         in_pads: found.copper.vias.iter().filter(|v| v.in_pad.is_some()).count(),
-        notes: found.notes,
+        notes: found.notes.into_iter().chain(bridges).collect(),
         strong: strong_note,
         short_vias,
         is_normal,
         areas,
+        alike: ecad_autoroute::alike::told(&found.alike),
         has_ground,
         lengths,
         faults,
@@ -391,7 +419,7 @@ impl App {
                 since: Instant::now(),
                 result,
             };
-            let (compute, wake) = (self.compute.clone(), self.wake.clone());
+            let (compute, wake) = (self.compute.for_long(), self.wake.clone());
             // Its own thread, as the work itself spreads over the pool.
             std::thread::spawn(move || {
                 if send.send(work(board, job, &compute, &watch)).is_ok() {
@@ -455,7 +483,7 @@ impl App {
         }
         let cost = if found.wishes.shape_tracks() && !stopped && found.wanted > 0 {
             let with = (found.before, found.rules, found.wishes);
-            Cost::Asked(compare(with, self.compute.clone(), self.wake.clone()))
+            Cost::Asked(compare(with, self.compute.for_long(), self.wake.clone()))
         } else {
             Cost::None
         };
@@ -477,6 +505,7 @@ impl App {
             short_vias: found.short_vias,
             is_normal: found.is_normal,
             areas: found.areas,
+            alike: found.alike,
             cost,
             shown: None,
         });
@@ -546,6 +575,7 @@ impl App {
             more.push((say!("All vias go through the whole board. {keys} brings the others back."), theme::TEXT));
         }
         more.extend(o.areas.iter().map(|n| (Said::from(format!("{n}.")), theme::QUIET)));
+        more.extend(o.alike.iter().map(|n| (Said::from(format!("{n}.")), theme::QUIET)));
         if o.wanted == 0 && !self.doc.as_ref().is_some_and(|d| has_nets(&d.board)) {
             more.push((say!("Wires in the schematic say which do."), theme::QUIET));
         }

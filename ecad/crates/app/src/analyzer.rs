@@ -776,7 +776,7 @@ impl App {
             stop: stop.clone(),
             result,
         });
-        let (compute, wake) = (self.compute.clone(), self.wake.clone());
+        let (compute, wake) = (self.compute.for_long(), self.wake.clone());
         std::thread::spawn(move || {
             let answer =
                 compute.pool.install(|| known.measure(&place, maker.as_ref(), band, chip, &stop));
@@ -795,7 +795,7 @@ impl App {
         let since = Instant::now();
         let (own, stopped) = (place.clone(), stop.clone());
         of.overtones = Some(Overtones { place, since, stop, result, said: None });
-        let (compute, wake) = (self.compute.clone(), self.wake.clone());
+        let (compute, wake) = (self.compute.for_long(), self.wake.clone());
         std::thread::spawn(move || {
             let said = compute.pool.install(|| known.overtones(&own, band, &stopped));
             if send.send(said).is_ok() {

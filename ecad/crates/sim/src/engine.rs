@@ -9,6 +9,7 @@ use crate::{Error, Failure};
 use ecad_spice::{Circuit, Kind};
 use std::collections::HashSet;
 
+#[derive(Clone)]
 pub(crate) struct Engine {
     pub sim: Sim,
     pub devices: Vec<Box<dyn Device>>,
@@ -36,6 +37,7 @@ pub(crate) struct Engine {
 }
 
 /// A node with a given voltage at the start.
+#[derive(Clone)]
 struct Held {
     node: usize,
     voltage: f64,

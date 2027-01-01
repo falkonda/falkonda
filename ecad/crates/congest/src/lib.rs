@@ -72,11 +72,19 @@ pub struct Weights {
     pub via: f64,
     /// Millimetres of track that one millimetre without room is worth.
     pub overflow: f64,
+    /// Part of the crossings that end up as a via. Tracks avoid most of them by going around or by another order.
+    pub crossing: f64,
 }
 
+impl Weights {
+    /// Keeps more room free between the parts. Worse on most boards, see `docs/notes/learning.md`, and better on some.
+    pub const ROOMY: Weights = Weights { via: 3.0, overflow: 10.0, crossing: 0.35 };
+}
+
+/// Found by placing and routing 33 boards again and again with other numbers, see `docs/notes/learning.md`.
 impl Default for Weights {
     fn default() -> Weights {
-        Weights { via: 3.0, overflow: 10.0 }
+        Weights { via: 3.0, overflow: 3.0, crossing: 0.8 }
     }
 }
 
@@ -97,10 +105,6 @@ pub struct Score {
     /// Everything as millimetres of track. Less is better.
     pub total: f64,
 }
-
-/// Part of the crossings that end up as a via. Tracks avoid most of them by going around or by
-/// another order.
-const VIAS_PER_CROSSING: f64 = 0.35;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 struct Totals {
@@ -223,7 +227,7 @@ impl Estimate {
         let overflow = self.load.over() as f64 / self.pitch as f64 / 1000.0;
         let crossings = self.load.crossings();
         let changes = self.sum.changes as u32;
-        let vias = changes as f64 + VIAS_PER_CROSSING * crossings;
+        let vias = changes as f64 + self.weights.crossing * crossings;
         let extra = self.sum.extra as f64 / 1000.0;
         let total = length + extra + self.weights.via * vias + self.weights.overflow * overflow;
         Score { length, overflow, crossings, changes, vias, extra, total }

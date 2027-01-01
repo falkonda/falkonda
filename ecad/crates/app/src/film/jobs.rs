@@ -79,11 +79,15 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::Differs => (3.8, "Both versions run, and it says what is different.", versions),
         Command::FirstOn => (4.4, "Measure where it says. If it is wrong, it names the part.", first_on),
         Command::Encase => (4.2, "An opening that is off, and what is too tall for the lid, get a mark.", encase),
+        Command::Cycle => (4.8, "Plugged in, it jumps. Unplugged for a moment, it doesn't get low enough to start anew.", cycling),
         Command::Shocks => (4.8, "A spark breaks the chip, unless a diode at the plug leads it away.", shocks),
         Command::Conducted => (4.8, "The noise on the cable goes below the red line once a filter is at the plug.", conducted),
+        Command::Misuse => (4.8, "The battery is put in the wrong way round. A transistor of a few cents keeps the chip alive.", misuse),
         Command::Broken => (4.6, "One part after the other breaks, and the list says what happens then.", broken),
+        Command::Cracks => (4.6, "Say where the board is used. The joint that cracks first stands on top, with what helps.", cracks),
         Command::Ages => (4.4, "The shortest line goes first. It says what would help.", ages),
         Command::Battery => (4.6, "The board sleeps and wakes, and its battery empties. The bars say by what.", battery),
+        Command::Exact => (4.4, "How far off the number can be, and how much less with a better part.", exact),
         Command::Plots => (3.8, "Click a wire to see its voltage.", plots),
         Command::Measured => (4.4, "What you measured goes over the simulation, and it says why it differs.", measured),
         Command::Analyzer => (3.8, "How well an antenna takes its frequency.", analyzer),
@@ -122,7 +126,9 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
             (4.4, "Select a circuit, keep it as a block, and place it again.", blocks)
         }
         Command::Loops => (4.6, "One that swings, and the same with other parts at its amplifier.", loops),
+        Command::Coils => (4.4, "Say what it must do, or pull a side. The values follow at once.", coils),
         Command::Supplies => (4.2, "Say what goes in and out, choose one, and it is on the page.", supplies),
+        Command::Listed => (4.4, "Tick what it shall have. The circuit is drawn, and the board made.", listed),
         Command::Number => (2.8, "Every part gets a number of its own.", number),
         Command::Tidy => (3.0, "The same circuit, easier to read.", tidy),
         Command::Signal => (3.6, "Lights the way of a signal, through all it passes.", signal),
@@ -131,6 +137,7 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::DrawFootprint => (3.8, "Pads, holes and print, drawn by hand.", draw_footprint),
         Command::AddParts => (3.6, "Choose the files, or drop them on the window.", add_parts),
         Command::Soldering => (4.4, "Click a value, and all its places light up. Tick what is done.", soldering),
+        Command::Program => (4.2, "Each pin becomes a line of the program, and the lamp blinks.", program),
         Command::Buy => (4.2, "Each part with its price, from the shop that has it.", buy),
         Command::Give => (3.8, "Your part goes into the collection, and all can find it.", packs),
         Command::Packs => (3.8, "A pack holds many parts in one file.", packs),
@@ -1260,6 +1267,35 @@ fn shocks(s: &mut Stage) {
     }
 }
 
+/// Twice the same battery the wrong way round: once the chip dies, once a transistor at the plug stays closed.
+fn misuse(s: &mut Stage) {
+    board(s, [[44.0, 20.0], [128.0, 80.0]]);
+    let is_saved = s.t > 2.5;
+    let start = if is_saved { 2.9 } else { 0.3 };
+    // The battery comes from the left, with plus where minus belongs.
+    let x = -34.0 * (1.0 - s.since(start, 0.5));
+    s.field([8.0 + x, 38.0], [36.0 + x, 62.0], 2.0, theme::CONTROL);
+    s.field([36.0 + x, 42.0], [40.0 + x, 48.0], 1.0, theme::QUIET);
+    s.field([36.0 + x, 52.0], [40.0 + x, 58.0], 1.0, theme::QUIET);
+    s.words([28.0 + x, 45.0], "-", 12.0, theme::TEXT);
+    s.words([28.0 + x, 55.0], "+", 12.0, theme::TEXT);
+    s.line(&[[44.0, 45.0], [96.0, 45.0]], 2.0, front());
+    s.line(&[[44.0, 55.0], [96.0, 55.0]], 2.0, front());
+    chip(s, [107.0, 50.0]);
+    let runs = s.since(start + 0.6, 0.4);
+    if is_saved {
+        let there = s.since(2.5, 0.3);
+        s.field([60.0, 39.0], [72.0, 51.0], 2.0, Color::hex(0x44506B).fade(there));
+        s.line(&[[44.0, 45.0], [44.0 + 15.0 * runs, 45.0]], 3.4, theme::ERROR.fade(runs));
+        s.dot([66.0, 45.0], 4.0, good().fade(s.since(start + 1.0, 0.3)));
+        s.words([95.0, 72.0], "survives", 9.0, theme::QUIET.fade(s.since(start + 1.1, 0.3)));
+    } else {
+        let near = 1.0 - s.since(2.2, 0.3);
+        s.line(&[[44.0, 45.0], [44.0 + 50.0 * runs, 45.0]], 3.4, theme::ERROR.fade(runs * near));
+        s.dot([107.0, 50.0], 17.0, theme::ERROR.fade(0.6 * s.since(start + 1.0, 0.3) * near));
+    }
+}
+
 /// One part after the other gets a cross, and a line says what comes of it.
 fn encase(s: &mut Stage) {
     // A case cut open, seen from the side: the board comes in, and its plug is not where the opening is.
@@ -1312,6 +1348,29 @@ fn broken(s: &mut Stage) {
     }
 }
 
+/// A board swings, and the joint of the part in its middle cracks.
+fn cracks(s: &mut Stage) {
+    let now = s.since(0.3, 3.0);
+    let swing = 9.0 * (now * 38.0).sin() * (1.0 - now * 0.35);
+    let at = |x: f32| [x, 58.0 - swing * (std::f32::consts::PI * (x - 16.0) / 108.0).sin()];
+    let board: Vec<At> = (0..=27).map(|i| at(16.0 + 4.0 * i as f32)).collect();
+    s.line(&board, 4.0, theme::CONTROL);
+    for x in [16.0, 124.0] {
+        s.line(&[[x, 50.0], [x, 74.0]], 3.0, theme::QUIET);
+    }
+    let is_cracked = now >= 0.75;
+    let high = at(70.0)[1] - 10.0;
+    s.line(&[[52.0, high], [88.0, high]], 10.0, theme::QUIET);
+    for x in [54.0, 86.0] {
+        let color = if is_cracked && x > 80.0 { theme::ERROR } else { good() };
+        s.line(&[[x, high + 5.0], [x, at(x)[1] - 2.0]], 4.0, color);
+    }
+    if is_cracked {
+        s.line(&[[92.0, high - 2.0], [95.0, high + 3.0], [91.0, high + 6.0], [95.0, high + 11.0]], 1.6, theme::ERROR);
+        s.words([58.0, 26.0], "9 months", 9.0, theme::ERROR);
+    }
+}
+
 /// A line for each part grows, year after year, until it is worn out.
 fn ages(s: &mut Stage) {
     let years = s.since(0.4, 3.0);
@@ -1354,6 +1413,46 @@ fn battery(s: &mut Stage) {
         s.words([14.0, y - 4.0], name, 8.0, theme::QUIET);
         let long = (62.0 * part * gone).max(0.5);
         s.line(&[[64.0, y], [64.0 + long, y]], 3.0, if i == 0 { theme::WARNING } else { theme::QUIET });
+    }
+}
+
+/// The supply of a board: it jumps at the plug, falls slowly, and comes back before it is low.
+fn cycling(s: &mut Stage) {
+    let wide = 112.0 * s.since(0.3, 3.8);
+    // What the chip bears, and below what it starts anew.
+    s.line(&[[14.0, 26.0], [126.0, 26.0]], 0.8, theme::ERROR.fade(0.7));
+    s.line(&[[14.0, 72.0], [126.0, 72.0]], 0.8, theme::TEXT.fade(0.3));
+    s.words([98.0, 75.0], "Reset", 7.0, theme::QUIET);
+    let high = |x: f32| match x {
+        x if x < 8.0 => 84.0,
+        x if x < 50.0 => 38.0 - 24.0 * (-(x - 8.0) / 7.0).exp() * ((x - 8.0) / 2.2).cos().abs(),
+        x if x < 82.0 => 64.0 - 26.0 * (-(x - 50.0) / 10.0).exp(),
+        _ => 38.0,
+    };
+    let all: Vec<[f32; 2]> = (0..=wide as usize).map(|x| [14.0 + x as f32, high(x as f32)]).collect();
+    s.line(&all, WIRE + 0.4, good());
+    if wide > 78.0 {
+        s.line(&[[80.0, 64.0], [80.0, 71.0]], 1.2, theme::WARNING);
+    }
+}
+
+fn exact(s: &mut Stage) {
+    // A scale with the number, and around it how far off it can be. Then the part with the longest line is replaced.
+    let wide = s.since(0.3, 0.9) * (1.0 - 0.72 * s.since(2.4, 0.9));
+    s.line(&[[14.0, 30.0], [126.0, 30.0]], 1.0, theme::CONTROL);
+    for i in 0..=8 {
+        let x = 14.0 + 14.0 * i as f32;
+        s.line(&[[x, 30.0], [x, if i % 4 == 0 { 22.0 } else { 26.0 }]], 1.0, theme::QUIET);
+    }
+    if wide > 0.0 {
+        s.line(&[[70.0 - 44.0 * wide, 30.0], [70.0 + 44.0 * wide, 30.0]], 4.0, good());
+    }
+    s.line(&[[70.0, 18.0], [70.0, 36.0]], 1.6, theme::TEXT);
+    for (i, (name, part, after)) in [("Reference", 1.0, 0.1), ("Resistor", 0.3, 0.3), ("Amplifier", 0.16, 0.16)].into_iter().enumerate() {
+        let y = 54.0 + 20.0 * i as f32;
+        s.words([14.0, y - 4.0], name, 9.0, theme::QUIET);
+        let now = (part + (after - part) * s.since(2.4, 0.9)) * s.since(0.5 + 0.2 * i as f32, 0.7);
+        s.line(&[[68.0, y], [68.0 + 58.0 * now.max(0.01), y]], 3.0, if i == 0 && s.since(2.4, 0.9) < 1.0 { theme::WARNING } else { good() });
     }
 }
 
@@ -1751,6 +1850,24 @@ fn loops(s: &mut Stage) {
     }
 }
 
+fn coils(s: &mut Stage) {
+    // The right side is pulled, and the value follows.
+    let wide = 56.0 + 26.0 * s.since(1.6, 1.4);
+    let (left, top, low) = (8.0, 18.0, 78.0);
+    let front = theme::surface(ecad_scene::Surface::Layer(ecad_board::Layer::F_CU));
+    for i in 0..5 {
+        let near = s.since(0.15 * i as f32, 0.3);
+        if near > 0.0 {
+            let by = 5.0 * i as f32;
+            let (x, y) = ([left + by, left + wide - by], [top + by, low - by]);
+            s.line(&[[x[0], y[0] + 5.0], [x[0], y[1]], [x[1], y[1]], [x[1], y[0]], [x[0] + 5.0, y[0]]], 2.2, front.fade(near));
+        }
+    }
+    let henries = 4.7 + 5.3 * s.since(1.6, 1.4);
+    s.words([left, 6.0], &format!("{henries:.1} \u{b5}H"), 9.0, theme::TEXT);
+    s.hand(&[(0.9, [112.0, 84.0]), (1.5, [left + 56.0, 48.0]), (1.6, [left + 56.0, 48.0]), (3.0, [left + 82.0, 48.0])], &[1.6]);
+}
+
 fn supplies(s: &mut Stage) {
     let said = "12 V to 5 V, 3 A";
     let letters = ((s.t / 0.07) as usize).min(said.len());
@@ -1771,6 +1888,33 @@ fn supplies(s: &mut Stage) {
         s.line(&[a, [b[0], a[1]], b, [a[0], b[1]], a], 1.6, body);
         s.line(&[[30.0, 74.0], [48.0, 74.0]], WIRE + 0.4, good().fade(there));
         s.line(&[[92.0, 74.0], [110.0, 74.0]], WIRE + 0.4, good().fade(there));
+    }
+}
+
+fn listed(s: &mut Stage) {
+    for (i, wide) in [34.0, 26.0, 40.0].into_iter().enumerate() {
+        let y = 14.0 + 13.0 * i as f32;
+        s.line(&[[10.0, y - 3.0], [16.0, y - 3.0], [16.0, y + 3.0], [10.0, y + 3.0], [10.0, y - 3.0]], 1.0, theme::QUIET);
+        s.line(&[[22.0, y], [22.0 + wide, y]], WIRE, theme::TEXT.fade(0.35));
+        if s.t > 0.5 + 0.6 * i as f32 {
+            s.line(&[[11.0, y], [13.0, y + 2.2], [16.6, y - 3.4]], 1.6, theme::TEXT);
+        }
+        // Each tick becomes a block.
+        let there = s.since(0.8 + 0.6 * i as f32, 0.4);
+        if there > 0.0 {
+            let (a, b) = ([78.0, y - 5.0], [104.0, y + 5.0]);
+            s.line(&[a, [b[0], a[1]], b, [a[0], b[1]], a], 1.4, ink(Ink::Body).fade(there));
+            s.line(&[[104.0, y], [116.0, y]], WIRE, good().fade(there));
+        }
+    }
+    let there = s.since(2.8, 0.6);
+    if there > 0.0 {
+        s.line(&[[116.0, 14.0], [116.0, 40.0]], WIRE, good().fade(there));
+        s.field([40.0, 54.0], [100.0, 90.0], 2.0, front().fade(0.35 * there));
+        for i in 0..4 {
+            let x = 48.0 + 14.0 * i as f32;
+            s.line(&[[x, 60.0], [x, 74.0], [x + 6.0, 80.0]], 2.0, front().fade(there));
+        }
     }
 }
 
@@ -1938,6 +2082,22 @@ fn soldering(s: &mut Stage) {
         let color = if is_one { theme::QUIET.mix(front(), lit).mix(good(), done) } else { theme::QUIET };
         s.field([x - 5.0, y - 3.0], [x + 5.0, y + 3.0], 0.5, color);
     }
+}
+
+/// The pins of the processor become lines of a program.
+fn program(s: &mut Stage) {
+    s.field([66.0, 12.0], [130.0, 84.0], 1.0, theme::PANEL);
+    s.field([18.0, 24.0], [48.0, 72.0], 1.5, theme::CONTROL);
+    for (i, long) in [34.0, 46.0, 28.0, 40.0].into_iter().enumerate() {
+        let y = 31.0 + 11.0 * i as f32;
+        let lit = s.since(0.5 + 0.6 * i as f32, 0.4);
+        s.line(&[[48.0, y], [56.0, y]], 2.4, theme::QUIET.mix(good(), lit));
+        if lit > 0.0 {
+            s.line(&[[74.0, y], [74.0 + long * lit, y]], 2.4, theme::TEXT);
+        }
+    }
+    let is_on = s.t > 3.0 && (s.t * 2.5) as i32 % 2 == 1;
+    s.field([29.0, 78.0], [37.0, 84.0], 1.0, if is_on { Color::hex(0xFF5A4F) } else { theme::CONTROL });
 }
 
 fn buy(s: &mut Stage) {

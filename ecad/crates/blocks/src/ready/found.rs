@@ -7,7 +7,7 @@ use super::calm::{CALM, Circuit, Curves, Steady};
 use super::chips::{CHIPS, Limit, Loop, Net as Of, Way};
 use super::control::{Bank, Parts};
 use super::power::{Coil, ESL, ESR, FEW_MILLIVOLTS, SIZES, left};
-use super::values::text;
+use super::values::{said, text};
 use ecad_edit::EditError;
 use ecad_roles::value::number;
 use ecad_schematic::{Design, Nets};
@@ -264,7 +264,7 @@ impl Page<'_> {
         let sheet = chip.map(|c| (c.input, c.amps)).or(known.map(|k| (k.input, k.amps)));
         let amps = told.amps.or(sheet.map(|s| s.1)).or(own.map(|o| 0.6 * o.stops)).unwrap_or(1.0);
         if told.amps.is_none() {
-            counts.push(format!("{} at the output, {}", text(amps, "A"), if sheet.is_some() { "all that the chip gives" } else { "a guess" }));
+            counts.push(format!("{} at the output, {}", said(amps, "A"), if sheet.is_some() { "all that the chip gives" } else { "a guess" }));
         }
         let by_name = volts_of(&self.nets.all[input].name).map(|v| (v, v));
         let range = told.input.or(by_name).unwrap_or_else(|| {

@@ -106,6 +106,7 @@ pub enum Phase {
 /// A place in the state vectors.
 pub type State = usize;
 
+#[derive(Clone)]
 pub struct Sim {
     pub options: Options,
     pub goal: Goal,

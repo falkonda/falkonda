@@ -103,6 +103,9 @@ fn passes(material: &str) -> Passes {
     let name = material.to_lowercase();
     let has = |names: &[&str]| names.iter().any(|n| name.contains(n));
     let same = |value: f64| Passes { along: value, through: value };
+    if let Some(told) = ecad_board::conducts(material) {
+        return same(told * 1e-3);
+    }
     match () {
         () if has(&["al2o3", "alumina", "ceramic"]) => same(24e-3),
         () if has(&["aln"]) => same(170e-3),
@@ -503,6 +506,11 @@ impl<'a> Body<'a> {
         }
         let place = self.places[y as usize * self.across + x as usize];
         (place != NONE).then_some(place)
+    }
+
+    /// Whether there is board at a place.
+    pub fn is_board(&self, at: Pt) -> bool {
+        self.place(at).is_some()
     }
 
     /// The middle of a cell, given by its column and row.

@@ -578,6 +578,8 @@ impl Document {
             return pages.target(source, item);
         }
         match source {
+            // The free area of a coil of tracks covers all of it, and one means the coil.
+            Source::FootprintZone { .. } if footprint_of(source).is_some_and(|f| self.board.footprints[f as usize].field(ecad_winding::KEPT).is_some()) => footprint_of(source).map_or(Target::Item(item), Target::Part),
             Source::Pad { .. } | Source::FootprintZone { .. } => Target::Item(item),
             s => footprint_of(s).map_or(Target::Item(item), Target::Part),
         }
@@ -1107,11 +1109,13 @@ fn role(board: &Board, scene: &Scene, layer: Layer) -> String {
 fn rows(board: &Board, scene: &Scene, all: bool) -> Vec<LayerRow> {
     let used = |s: &Sheet| !s.bars.is_empty() || !s.indices.is_empty();
     let start = look::layers(scene, false);
+    // On aluminium there is no copper on the back, unless somebody put it there by mistake.
+    let has_no_back = ecad_board::is_on_metal(&board.doc);
     let mut rows: Vec<LayerRow> = scene
         .sheets
         .iter()
         .filter_map(|s| match s.surface {
-            Surface::Layer(l) if used(s) || l.is_copper() => {
+            Surface::Layer(l) if used(s) || l.is_copper() && !(has_no_back && l == Layer::B_CU) => {
                 let def = board.layers.iter().find(|d| d.layer == l);
                 Some(LayerRow {
                     surface: s.surface,

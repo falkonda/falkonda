@@ -20,6 +20,10 @@ pub struct Theme {
 }
 
 pub type T = &'static Theme;
+impl Theme {
+    /// The rim of a dot in a colour of its own: a black one has to be seen on dark panels too.
+    pub fn edge(&self) -> Color { if self.dark { rgba(255, 255, 255, 0.3) } else { rgba(0, 0, 0, 0.2) } }
+}
 
 /// The look that is asked for. The clear one has the same colours with darker words and lines that stand out.
 pub fn of(dark: bool, clear: bool) -> T { match (dark, clear) { (false, false) => &LIGHT, (true, false) => &DARK, (false, true) => &LIGHT_CLEAR, (true, true) => &DARK_CLEAR } }

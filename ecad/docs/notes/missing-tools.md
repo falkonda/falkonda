@@ -31,6 +31,7 @@ Not proven: none of the four mentions them where we looked.
 | Done | **Broken on purpose** (`ecad broken`, Alt F12). Each part open, shorted or turned round once, in simulation: what dies, how hot it gets, and would the test find it? | Safety reviews ask for this list, and people write it by hand |
 | Done | **Two versions compared by what they do** (`ecad diff --does`, at the top of *What has changed*). Not only which track moved, but "the regulator is 8 degrees cooler and starts 2 ms later" | A list of moved tracks doesn't say if it got better |
 | F | **Heat and buttons in the real case.** Done: `ecad case`, page "Check in its case", see [real-case](real-case.md). Open: cases with several boards, a measurement of a real small case | Board and case are in one program only here |
+| Done | **This part can't be had** (`ecad parts instead`, *Other parts that fit*). Each part that could take its place is put on this board and powered up, and then changed by one click with its tracks. See [stand-ins](stand-ins.md) | Others compare tables of figures. Whether the board still works, people find out on the bench |
 | Done | **Will it solder?** (`ecad solder`, F7). Small parts that would stand up in the oven, because one pad warms up slower than the other, and what to change. See [soldering](soldering.md) | It shows up only in the factory, and we know the copper around each pad |
 
 ## Sources

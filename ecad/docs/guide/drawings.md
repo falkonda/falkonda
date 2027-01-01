@@ -74,7 +74,7 @@ Whoever draws the case needs the board as a body, with everything that stands on
 Zero is the middle of the board, half way through it, or the drill and place origin if the board has one. After a change, do it again: Falkonda writes over its own file, and
 never over one from another program.
 
-Falkonda can make the case itself, too: [A board and its case](../../../docs/guide/board-and-case.md).
+Falkonda can make the case itself, too: [A board and its case](https://github.com/falkonda/falkonda/blob/main/docs/guide/board-and-case.md).
 
 ## To show it to somebody: 3D PDF
 

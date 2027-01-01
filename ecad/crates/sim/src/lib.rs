@@ -13,7 +13,7 @@ mod random;
 mod run;
 mod state;
 
-pub use live::Live;
+pub use live::{Live, NEAR};
 pub use matrix::Complex;
 pub use run::{Change, Probe, Progress, Results, Samples, Simulation};
 pub use state::{Method, Options};

@@ -134,7 +134,7 @@ fn tell(board: &Board, sizes: &Sizes, sort: Sort) {
             Verdict::No(w) => format!("no. {w}"),
             Verdict::Unknown => "its page says nothing about such a board".to_owned(),
         };
-        println!("  {:<10} {verdict} ({}, read {})", f.name, f.page, f.read);
+        println!("  {:<10} {verdict} ({}, read {})", f.name, f.source(sort).0, f.source(sort).1);
     }
     for words in too_large(board, &Roles::of(board), sizes) {
         println!("\nwarning: {words}");

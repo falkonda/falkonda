@@ -14,7 +14,7 @@ The form stands. Now it gets its finish: round edges that feel good, thin walls 
 2. Type the radius and press `Enter`.
 
 - **Smooth** makes light run over the edge without a break, as on a phone.
-- **Changing** gives it another size along the way.
+- **Variable** gives it another size along the way.
 - It goes on along edges that run into each other smoothly. With **Go on along smooth edges** off, only the edges you clicked are taken. The
   same switch is on the card of the chamfer.
 
@@ -24,7 +24,7 @@ Up to version 0.7.0 this tool is called "Round".
 
 ### A radius that changes
 
-A fillet that is **Changing** has a radius **At the start** and one **At the end**. **One more radius** puts another one between, at a place that is told in
+A fillet that is **Variable** has a radius **At the start** and one **At the end**. **One more radius** puts another one between, at a place that is told in
 percent of the length. On the part each radius has its arrow, and the picked one can be pulled along the edge. **Soft changes** leave no kink in the
 size, and **Other way** swaps the ends. It goes on over edges that run into each other without a corner. A rim has no end, so there only the radii
 between count.

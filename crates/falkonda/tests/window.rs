@@ -72,6 +72,14 @@ fn a_board_follows_its_case_and_the_case_the_board() {
 }
 
 #[test]
+fn a_problem_with_a_board_is_told_on_the_same_page() {
+    let h = Home::new("tell");
+    let b = h.board();
+    let out = h.go(&format!("open {}; key Ctrl K; type report; key Enter; wait 100; words", b.display()));
+    assert!(says(&out, "Tell us") && says(&out, "Go on in the browser"), "{out}");
+}
+
+#[test]
 fn the_first_page_leads_to_the_lessons_and_to_old_folders() {
     let h = Home::new("begin");
     let out = h.go("home; words; click Build your first board; words");
@@ -97,9 +105,9 @@ fn every_guide_opens_and_leads_on() {
     let list = all.iter().find(|p| p.id == "README.md").unwrap().text;
     for p in &all { let name = p.id.rsplit('/').next().unwrap(); assert!(p.id == "README.md" || list.contains(&format!("/{name})")) || list.contains(&format!("({name})")), "{} is not in the list", p.id); }
     let h = Home::new("guides");
-    let mut out = h.go("key F1; click Files for the factory; words");
-    // those for parts stand further down in the list, which is longer than the window
-    out += &h.go("key F1; move 430 600; wheel 400; wait 200; click All tools for parts; words");
+    let mut out = h.go("key F1; move 430 600; wheel 400; wait 200; click Files for the factory; words");
+    // most stand further down in the list, which is longer than the window
+    out += &h.go("key F1; move 430 600; wheel 1000; wait 200; click All tools for parts; words");
     assert!(says(&out, "Make the files") && says(&out, "Commands and scripts") && says(&out, "All tools for parts"), "{out}");
 }
 

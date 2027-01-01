@@ -1,8 +1,9 @@
 //! Runs a board as if it lay on the table, and does by the command line what hands would do.
 
 use crate::bench::{hertz, known, seconds, table, volts};
+use crate::stops::Stops;
 use ecad_bench::{
-    Bench, Doing, Drive, Heard, Joins, Likeness, Live, Loose, Mark, Processor, Screen, Settings, Sort, State, Told, Touch, Trace,
+    Bench, Doing, Drive, Hand, Heard, Joins, Knob, Likeness, Live, Loose, Mark, Processor, STEPS, Screen, Settings, Sort, State, Told, Touch, Trace,
     Turning, Visit, Wifi, Wireless, Work, typed, amps, programs_near, Lack, Program, RATE, three, together,
 };
 use ecad_bench::measured::Recorder;
@@ -10,7 +11,7 @@ use ecad_board::{Board, NetId};
 use ecad_roles::Roles;
 use std::collections::HashMap;
 use std::io::{IsTerminal, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
@@ -43,18 +44,22 @@ impl Names<'_> {
     }
 
     /// `SW1`, or `SW1.3` for the third of several.
-    fn hand(&self, live: &Live, name: &str) -> Result<usize, String> {
+    /// Of a part with several, such as a dial with a button in it, that which `turns` or not.
+    fn hand(&self, live: &Live, name: &str, turns: bool) -> Result<usize, String> {
         let (reference, place) = match name.split_once('.') {
             Some((r, n)) => (r, Some(n.parse().map_err(|_| format!("`{n}` is no number"))?)),
             None => (name, None),
         };
-        let found = live.hands().iter().position(|h| match h.part {
+        let hands = live.hands();
+        let is_it = |h: &Hand| match h.part {
             Some(p) => {
                 self.roles.parts[p as usize].reference.eq_ignore_ascii_case(reference)
                     && (place.is_none() || h.place == place)
             }
             None => h.net.is_some_and(|n| self.board.nets[n.0 as usize] == *name),
-        });
+        };
+        let fits = |h: &Hand| is_it(h) && (h.touch == Touch::Knob) == turns;
+        let found = hands.iter().position(fits).or_else(|| hands.iter().position(is_it));
         found.ok_or_else(|| format!("{name} is nothing to press, switch, turn or plug in"))
     }
 
@@ -253,7 +258,7 @@ fn wireless(names: &Names, live: &Live, w: &Wireless) -> Vec<String> {
 
 /// Runs the board at its real pace, for so many seconds or until it is stopped, and tells what happens. So a
 /// browser can open its web page.
-fn serve(live: &mut Live, names: &Names, time: Option<f64>) -> Result<(), String> {
+fn serve(live: &mut Live, names: &Names, stops: &mut Stops, time: Option<f64>) -> Result<(), String> {
     /// One look, in seconds.
     const LOOK: f64 = 0.01;
     let (begun, from) = (Instant::now(), live.time());
@@ -261,7 +266,7 @@ fn serve(live: &mut Live, names: &Names, time: Option<f64>) -> Result<(), String
     let mut known: Vec<String> = Vec::new();
     let mut late = 0.0;
     while time.is_none_or(|t| live.time() - from < t) {
-        live.run(LOOK)?;
+        stops.run(live, names, LOOK)?;
         // Nobody hears it here.
         drop(live.heard());
         for p in live.processors() {
@@ -289,16 +294,16 @@ fn serve(live: &mut Live, names: &Names, time: Option<f64>) -> Result<(), String
 }
 
 /// Does one thing after the other.
-fn act(live: &mut Live, names: &Names, steps: &[&str]) -> Result<(), String> {
+fn act(live: &mut Live, names: &Names, stops: &mut Stops, steps: &[&str]) -> Result<(), String> {
     let mut steps = steps;
     loop {
         steps = match steps {
             ["press" | "on" | "plug", name, rest @ ..] => {
-                live.set(names.hand(live, name)?, 1.0);
+                live.set(names.hand(live, name, false)?, 1.0);
                 rest
             }
             ["release" | "off" | "pull", name, rest @ ..] => {
-                live.set(names.hand(live, name)?, 0.0);
+                live.set(names.hand(live, name, false)?, 0.0);
                 rest
             }
             ["say", text, rest @ ..] => {
@@ -312,7 +317,11 @@ fn act(live: &mut Live, names: &Names, steps: &[&str]) -> Result<(), String> {
             }
             ["wait", time, rest @ ..] => {
                 let time = ecad_roles::value::number(time).ok_or("wait for how many seconds?")?;
-                live.run(time)?;
+                stops.run(live, names, time)?;
+                rest
+            }
+            ["stop", what, rest @ ..] => {
+                stops.add(live, what)?;
                 rest
             }
             ["join", rest @ ..] => {
@@ -325,7 +334,7 @@ fn act(live: &mut Live, names: &Names, steps: &[&str]) -> Result<(), String> {
                     if live.time() - from > PATIENCE {
                         return Err("the board opens no Wi-Fi network that one could join".into());
                     }
-                    live.run(LOOKS)?;
+                    stops.run(live, names, LOOKS)?;
                 };
                 live.visit(Some(part));
                 rest
@@ -340,7 +349,7 @@ fn act(live: &mut Live, names: &Names, steps: &[&str]) -> Result<(), String> {
             }
             ["serve", rest @ ..] => {
                 let time = rest.first().and_then(|t| ecad_roles::value::number(t));
-                serve(live, names, time)?;
+                serve(live, names, stops, time)?;
                 if time.is_some() { &rest[1..] } else { rest }
             }
             ["set", what, rest @ ..] => {
@@ -354,7 +363,7 @@ fn act(live: &mut Live, names: &Names, steps: &[&str]) -> Result<(), String> {
                     }
                     Err(no_pin) => {
                         let hand =
-                            names.hand(live, name).map_err(|e| format!("{no_pin}, and {e}"))?;
+                            names.hand(live, name, true).map_err(|e| format!("{no_pin}, and {e}"))?;
                         let value =
                             value.parse().map_err(|_| format!("`{value}` is not from 0 to 1"))?;
                         live.set(hand, value);
@@ -369,7 +378,7 @@ fn act(live: &mut Live, names: &Names, steps: &[&str]) -> Result<(), String> {
 }
 
 /// Runs the board as long as was measured, from the moment it is plugged in, and lays the measurement over it.
-fn beside(live: &mut Live, names: &Names, measured: &ecad_measured::Measured, told: &[(String, String)], steps: &[&str]) -> crate::Outcome {
+fn beside(live: &mut Live, names: &Names, measured: &ecad_measured::Measured, told: &[(String, String)], stops: &mut Stops, steps: &[&str]) -> crate::Outcome {
     let named = ecad_bench::measured::named(names.board, measured, told)?;
     let nets: Vec<NetId> = named.iter().map(|n| n.1).collect();
     let mut recorder = Recorder::new(live, names.roles, &nets, named.len() == measured.channels.len());
@@ -381,7 +390,7 @@ fn beside(live: &mut Live, names: &Names, measured: &ecad_measured::Measured, to
         true
     };
     recorder.run(live, SETTLES, Instant::now() + MEASURING, &mut progress)?;
-    act(live, names, steps)?;
+    act(live, names, stops, steps)?;
     recorder.take(live);
     let laid = recorder.compare(live, names.board, names.roles, measured, &named, MEASURING, &mut progress);
     if is_watched {
@@ -413,7 +422,9 @@ fn opened(path: &Path, chip: &str) -> Result<Program, String> {
 }
 
 /// Gives the processors their programs: those that were named, or the newest one near the board.
-pub fn load(live: &mut Live, names: &Names, file: &str, named: &[&str]) -> Result<(), String> {
+/// Says which file each of them runs.
+pub fn load(live: &mut Live, names: &Names, file: &str, named: &[&str]) -> Result<Vec<(u32, PathBuf)>, String> {
+    let mut out = Vec::new();
     let all = live.processors();
     let from = |p: &Processor, path: &Path, live: &mut Live| {
         let result = opened(path, p.name).and_then(|f| live.begin(p.part, &f));
@@ -432,17 +443,20 @@ pub fn load(live: &mut Live, names: &Names, file: &str, named: &[&str]) -> Resul
         };
         let p = all.iter().find(is_it);
         let none = "there is no processor on the board whose program can be run here";
-        from(p.ok_or(none)?, Path::new(path), live)?;
+        let p = p.ok_or(none)?;
+        from(p, Path::new(path), live)?;
+        out.push((p.part, PathBuf::from(path)));
     }
     if let ([], [p]) = (named, &all[..]) {
         let folder = Path::new(file).parent().unwrap_or(Path::new(""));
         for path in programs_near(folder) {
             if from(p, &path, live).is_ok() {
+                out.push((p.part, path));
                 break;
             }
         }
     }
-    Ok(())
+    Ok(out)
 }
 
 /// A row for a motor.
@@ -532,6 +546,7 @@ pub fn run(file: &str, words: &[&str]) -> crate::Outcome {
     let mut steps: Vec<&str> = Vec::new();
     let (mut watched, mut out, mut only_netlist) = (Vec::new(), None, false);
     let mut programs = Vec::new();
+    let mut gdb: Option<Option<u16>> = None;
     let mut sound = None;
     let mut wifi = Wifi::default();
     let mut asked = crate::measured::Asked::default();
@@ -569,6 +584,11 @@ pub fn run(file: &str, words: &[&str]) -> crate::Outcome {
                 sound = Some(*file);
                 rest
             }
+            ["--gdb", rest @ ..] => {
+                let port = rest.first().and_then(|p| p.parse::<u16>().ok());
+                gdb = Some(port);
+                if port.is_some() { &rest[1..] } else { rest }
+            }
             ["--netlist", rest @ ..] => {
                 only_netlist = true;
                 rest
@@ -593,17 +613,25 @@ pub fn run(file: &str, words: &[&str]) -> crate::Outcome {
     let names = Names { board: &board, roles: &roles };
     let mut live = bench.live(&rest, &most, story.as_ref())?;
     live.set_wifi(wifi);
-    load(&mut live, &names, file, &programs)?;
+    let files = load(&mut live, &names, file, &programs)?;
+    let mut stops = Stops::new(&mut live, &names, files);
+    if let Some(port) = gdb {
+        stops.listen(&live, &names, port)?;
+        // Without more to do it waits for somebody.
+        if !steps.contains(&"serve") {
+            steps.push("serve");
+        }
+    }
     let start = Instant::now();
     if let Some(measured) = measured {
-        return beside(&mut live, &names, &measured, &asked.told, &steps);
+        return beside(&mut live, &names, &measured, &asked.told, &mut stops, &steps);
     }
     live.run(SETTLES)?;
     let nets = watched.iter().map(|n| names.net(n)).collect::<Result<Vec<_>, _>>()?;
     if !nets.is_empty() {
         live.watch(&nets);
     }
-    act(&mut live, &names, &steps)?;
+    act(&mut live, &names, &mut stops, &steps)?;
     // What a table holds starts with the first step.
     let mut seen = live.seen();
     // What only one pad has leads nowhere.
@@ -612,14 +640,14 @@ pub fn run(file: &str, words: &[&str]) -> crate::Outcome {
     let all: Vec<NetId> = all.filter(|&n| leads(n) && live.volts(n).is_some()).collect();
     let shown = if nets.is_empty() { &all } else { &nets };
     live.watch(shown);
-    live.run(GLANCE)?;
+    stops.run(&mut live, &names, GLANCE)?;
     let mut last = live.seen();
     let is_busy = nets.is_empty() && last.times.len() > BUSY;
     if is_busy {
         // A fast bus shows all of itself in a moment, and following each edge of it takes long.
         live.watch(&[]);
     }
-    live.run(LOOKS - GLANCE)?;
+    stops.run(&mut live, &names, LOOKS - GLANCE)?;
     if !is_busy {
         let more = live.seen();
         last.times.extend(more.times);
@@ -629,6 +657,7 @@ pub fn run(file: &str, words: &[&str]) -> crate::Outcome {
     let heard = live.heard();
 
     let supplies = bench.supplies(&rest);
+    stops.sum();
     println!("After {}", seconds(live.time()));
     let mut rows = Vec::new();
     for (net, v) in shown.iter().zip(&last.volts) {
@@ -687,6 +716,8 @@ pub fn run(file: &str, words: &[&str]) -> crate::Outcome {
             (Touch::Switch, false) => "open".to_owned(),
             (Touch::Choice, true) => "on the second side".to_owned(),
             (Touch::Choice, false) => "on the first side".to_owned(),
+            (Touch::Knob, _) if h.knob == Knob::Dial => format!("at step {:.0} of {STEPS}", h.value * STEPS),
+            (Touch::Knob, _) if h.knob == Knob::Light => format!("in light of {} %, from dark to sun", three(100.0 * h.value)),
             (Touch::Knob, _) => format!("turned to {} %", three(100.0 * h.value)),
             (Touch::Plug, true) => "plugged in".to_owned(),
             (Touch::Plug, false) => "pulled out".to_owned(),
@@ -803,4 +834,9 @@ mod tests {
         assert_eq!(before_that(&times, &blinks).unwrap(), "before that 0 mV to 3.6 V, 1 Hz");
         assert_eq!(before_that(&times, &vec![3.3; 300]), None);
     }
+}
+
+/// Gives the processors of a board their programs, for other commands that run it.
+pub fn load_programs(live: &mut Live, board: &Board, roles: &Roles, file: &str, named: &[&str]) -> Result<(), String> {
+    load(live, &Names { board, roles }, file, named).map(drop)
 }

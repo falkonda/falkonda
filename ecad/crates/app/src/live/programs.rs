@@ -26,7 +26,7 @@ impl App {
         let part = live.asks.take();
         live.programs.retain(|p| p.0 != part);
         live.programs.push((part.clone(), path.clone()));
-        if self.battery.open {
+        if self.battery.open || self.cycling.open {
             // That page runs it by itself.
         } else if live.open {
             live.send(Order::Load(part, path));
@@ -198,6 +198,7 @@ impl Live {
         if ui.side_button(&format!("restart {name}"), row, say!("Start again")) {
             self.send(Order::Restart(w.is.part));
         }
+        self.debugger(ui, at, y, w, &name);
         self.talk(ui, at, y, w, &name);
     }
 

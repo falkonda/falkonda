@@ -4,6 +4,12 @@
 pub(crate) const RADIATION: f64 = 5.67e-8;
 /// How much a board radiates, compared with a black body. Solder mask of any colour is near this.
 const DARKNESS: f64 = 0.9;
+/// How well air at 40 °C leads heat, in watts for each metre and degree.
+const LEADS: f64 = 0.0271;
+/// What air that doesn't move at all leads away from a thin plate on both sides together: this many times what [`LEADS`],
+/// by the length of its edge. (M. M. Yovanovich, for a square plate: 3.34 by the root of all of its surface.) It hardly
+/// counts for a board of 100 mm, and as much as the glow for one of 15 mm.
+const STANDS: f64 = 2.36;
 /// What 0 °C is in kelvin.
 pub(crate) const ZERO: f64 = 273.15;
 
@@ -36,7 +42,8 @@ impl Air {
     pub(crate) fn flows(&self, size: f64, warmer: f64) -> [f64; 2] {
         let own = (warmer.max(0.1) / size.max(1e-3)).powf(0.25);
         match self.flow {
-            Flow::Still => [1.32 * own, 0.59 * own],
+            // Air that stands still leads as well, which adds up with what it takes when it rises.
+            Flow::Still => [1.32 * own, 0.59 * own].map(|own| own + STANDS * LEADS / size.max(1e-3)),
             Flow::Wind(speed) => {
                 let blown = 3.9 * (speed / size.max(1e-3)).sqrt();
                 // The stronger of both leads.
@@ -62,13 +69,21 @@ mod tests {
 
     #[test]
     fn still_air_takes_about_ten_watts() {
-        // Makers and handbooks use 8 to 12 W/m²K in all for boards in still air.
+        // Makers and handbooks use 8 to 12 W/m²K in all for boards in still air. Small ones have more.
         let air = Air::still(25.0);
         for (size, warmer) in [(0.1, 20.0), (0.05, 40.0), (0.2, 40.0)] {
             let [front, back] = air.flows(size, warmer);
             let mean = (front + back) / 2.0 + air.radiates(25.0 + warmer);
-            assert!((8.5..12.5).contains(&mean), "{size} {warmer}: {mean}");
+            assert!((8.5..13.5).contains(&mean), "{size} {warmer}: {mean}");
         }
+    }
+
+    /// A plate that is no warmer than the air by anything to speak of only has what the air leads.
+    #[test]
+    fn small_boards_lose_more_for_each_square_millimetre() {
+        let at = |size: f64| Air::still(25.0).flows(size, 30.0).iter().sum::<f64>() / 2.0;
+        assert!((at(0.1) - 4.6).abs() < 0.2, "{}", at(0.1));
+        assert!((at(0.0254) - 8.1).abs() < 0.3, "{}", at(0.0254));
     }
 
     #[test]

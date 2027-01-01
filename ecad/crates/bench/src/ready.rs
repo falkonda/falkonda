@@ -956,6 +956,46 @@ pub(crate) fn inside(part: u32, lamp: usize) -> [End; 2] {
     [End::Inside(part, k), End::Inside(part, k + 1)]
 }
 
+/// A ready board, for others who want to know how its processor is connected.
+#[derive(Clone, Copy, Debug)]
+pub struct Made(&'static Ready);
+
+impl Made {
+    /// By what a part is called, in capitals, and how many pins it has. Sockets for it are called so as well.
+    pub fn of(names: &str, pins: usize) -> Option<Made> {
+        of_name(names).filter(|_| pins >= 11).map(Made)
+    }
+
+    pub fn chip(&self) -> Option<Chip> {
+        self.0.chip()
+    }
+
+    /// Cycles per second of the quartz on it.
+    pub fn quartz(&self) -> f64 {
+        self.0.quartz()
+    }
+
+    /// The pin of the processor at a pad, by the name of the pad or else its number.
+    pub fn leg(&self, name: &str, number: &str) -> Option<Leg> {
+        self.0.leg(name, number)
+    }
+
+    /// The pins of the lamps on it, and whether each shines while its pin is low.
+    pub fn lamps(&self) -> impl Iterator<Item = (usize, bool)> {
+        self.0.lamps.iter().map(|l| (l.pin, l.is_low))
+    }
+
+    /// The pin of its colour lamp, and whether that is told red first.
+    pub fn glows(&self) -> Option<(usize, bool)> {
+        self.0.glows.map(|pin| (pin, self.0.is_red_first))
+    }
+
+    /// Whether its USB socket leads to the processor itself, and not to a chip beside it.
+    pub fn talks(&self) -> bool {
+        self.0.talks
+    }
+}
+
 impl View<'_> {
     /// A processor whose program can be run here, also that of a ready board.
     pub(crate) fn processor(&self, part: u32) -> Option<Chip> {
@@ -972,7 +1012,14 @@ impl View<'_> {
 
     pub(crate) fn ready(&self, part: u32) -> Option<&'static Ready> {
         // Sockets for it are called so as well, but have no chip.
-        of_name(&self.names(part)).filter(|_| self.by_number(part).len() >= 11)
+        let own = of_name(&self.names(part)).filter(|_| self.by_number(part).len() >= 11)?;
+        // On the drawing of such a board itself it is only the row of its pads.
+        let family = own.chip.split("-N").next().unwrap_or(own.chip);
+        let is_same = |p: u32| {
+            let value = self.footprint(p).value().to_uppercase();
+            p != part && self.part(p).kind != Kind::Connector && value.contains(family) && of_name(&value).is_none()
+        };
+        (!(0..self.roles.parts.len() as u32).any(is_same)).then_some(own)
     }
 
     /// The pads of a ready board where a pin of its processor comes out, the best one first.

@@ -110,10 +110,10 @@ fn powers_up() {
     let found = power_up(&board, |_, _| {});
     assert_eq!(found.inputs, [("+5V".to_owned(), 5.0, false)]);
     near((found.volts)("+3V3"), 3.3, 0.01);
-    // The processor takes 80 mA, the light what its resistor lets through.
+    // The processor takes 100 mA with its radio on, as boards were measured, the light what its resistor lets through.
     let light = (3.3 - (found.volts)("Net-(D1-A)")) / 1000.0;
     assert!((1.7..2.0).contains(&(found.volts)("Net-(D1-A)")));
-    near(found.amps, 0.08 + light, 0.01);
+    near(found.amps, 0.1 + light, 0.01);
     // At most it is 0.5 A, and the regulator burns the rest of the voltage.
     near((found.watts)("U2"), 0.5 * 1.7, 0.03);
     near((found.watts)("U1"), 0.5 * 3.3, 0.03);
@@ -132,7 +132,7 @@ fn believes_the_person() {
         s.around = 40.0;
     });
     near((found.volts)("+5V"), 9.0, 0.01);
-    near(found.amps, 1.08, 0.01);
+    near(found.amps, 1.1, 0.01);
     near((found.watts)("U2"), 1.5 * 5.7, 0.03);
     // Too much for the regulator, and it gets far too hot.
     assert!(found.notes.iter().any(|n| n.starts_with("U2 (AMS1117-3.3) ")), "{:?}", found.notes);

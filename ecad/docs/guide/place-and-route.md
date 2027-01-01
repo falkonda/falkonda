@@ -63,7 +63,7 @@ You have another router that you like, such as [Freerouting](https://github.com/
 
 ## What disturbs what
 
-*Comes after 0.8.0.*
+*Comes after 0.8.1.*
 
 Some parts don't like each other. The placement keeps them apart by itself:
 
@@ -85,6 +85,18 @@ Too near
 Each distance names its source, or says that it is our own opinion. If you know better, select the part, click **Place** at the right, choose *far from another
 part…* and type `far from U1 20`. That counts more. As a command: `ecad fix my-board.kicad_sch L2 far from U1 20`.
 
+## Equal circuits look alike
+
+*Comes after 0.8.1.*
+
+Channels of an amplifier, a row of lights, two equal converters: they get the same tracks, also if they are turned, mirrored or on the other side of the
+board. Falkonda takes those of the best one. Have you routed one of them yourself? Then the others get yours:
+
+1. Route one channel the way you like it.
+2. Press **Autoroute**. All of them look like it, and a line says how much is the same.
+
+*Equal tracks for equal circuits* in *Autorouter settings* switches it off. As a command: `ecad route my-board.kicad_pcb --alike no`.
+
 ## Choose from several boards
 
 ![Finished boards at the same scale, from the coolest to the smallest, and what the smallest one costs more](../pictures/pick-a-board.webp)
@@ -99,9 +111,49 @@ more vias*, or that yours is still the best.
 
 **For very small boards:** some have vias in the pads of parts, which the factory fills, and vias made by laser that end inside the board. Both cost more.
 Falkonda only shows such a board if it is clearly smaller, says what to order, and puts the *smallest with usual vias* beside it. *No vias in pads* and
-*All vias right through* leave them out. *After 0.8.0*
+*All vias right through* leave them out. *After 0.8.1*
 
 **When it is worth it:** when you order more than ten, or when it has to fit into something. For a single board, the first one is fine.
+
+## Lamps, buttons and other equal parts
+
+*Comes after 0.8.1.*
+
+![The tool Pattern on a round lamp](../pictures/pattern-lamp.webp)
+
+A board with many LEDs is taken for a lamp, and comes out the way lamp makers build them: each string has its own part of the board, the LEDs stand
+evenly, plug and drivers stand together in the middle or at the side, and copper covers the whole front to carry the heat away. To
+change it, or for buttons and sensors:
+
+1. Choose the parts, or none for the LEDs of a lamp, and take **Pattern** in the step *Place*.
+2. Pick rings, grid, row, along the edge or even, and set the numbers, or pull at one of the parts. The picture follows.
+3. **Put them there** moves them, and the drivers of a lamp along with them. That takes a few seconds, and one undo takes it back. Lay the tracks again with **Autoroute**.
+
+It says how far it is from one to the next, and from which distance a wall shows no single lights. The pattern is kept: with other numbers
+later, all of them move. How many there are comes from the schematic: draw four more there, press `F8`, and all of them move closer
+together to make room.
+
+As a command: `ecad pattern lamp.kicad_pcb rings 12 6 across 45 --route`.
+
+## A board on aluminium
+
+*Comes after 0.8.1.*
+
+![A finished round lamp: each string has its own third of the board, and copper covers all of it](../pictures/aluminium-lamp.webp)
+
+Bright LEDs and power parts get hot. A sheet of aluminium behind the board takes that away. In *Copper layers*, tick **One layer on aluminium**
+and pick the thickness, how well it conducts, and white or black. Or from the schematic:
+
+```sh
+ecad make lamp.kicad_sch --layers aluminium --shape "circle 60"
+```
+
+- All parts lie flat on the front. Legs, vias and copper at the edge would touch the metal, and are marked as faults.
+- If tracks have to cross, small resistors of 0 Ω lead over them. They are in the list of parts.
+- The files for the factory say what the board is made of.
+
+**Mains on such a board?** Only a tenth of a millimetre lies between it and the metal. No program can tell you that this is safe: someone qualified has to
+check it.
 
 ## You changed the schematic afterwards
 

@@ -74,14 +74,27 @@ before you pay.
 
 ## Another part in its place
 
-Sold out, or too dear?
+Sold out, or too dear? Select the part and press *Other parts that fit*, or choose *What else fits* beside it in the bill of materials.
+Falkonda looks for parts that do the same job, in this order:
 
-1. Select the part and press *Other parts that fit*, or choose *What else fits* beside it in the bill of materials.
-2. Falkonda looks for parts with the same pins, the same size and the same function, the best first. What is worse stands there in yellow:
-   `800 mA instead of 1 A`.
-3. *Take* puts one into your schematic. `Ctrl Z` brings the old one back.
+1. the same pins on the same land,
+2. the same land with other pins. *After 0.8.1*
+3. another package, for which the tracks are laid anew. *After 0.8.1*
 
-Falkonda compares what the library says. It can't see everything, so it also names what to compare in the data sheets before you order.
+### Tried on your board
+
+*Comes after 0.8.1.*
+
+Each one is tried on **your** board, in the simulation. So you read what a difference means for you:
+`starts at 1.2 V instead of 0.9 V: your board has 3.3 V, fine`. Yellow is what you should look at yourself. Parts that
+fit on paper but would not do on your board are not offered. *Show why* tells the reason.
+
+*Take* puts one in: schematic, board, tracks, and a resistor if the new part needs another one for its voltage. Then all checks
+and the simulation run again, and Falkonda says what they find. `Ctrl Z` brings the old part back.
+
+Have you dropped the list of a shop on the bill of materials? Then stock and price stand beside each part, with the name of the shop.
+
+The simulation does not know every part. Falkonda says so then, and names what to compare in the data sheets before you order.
 
 ## As a command
 

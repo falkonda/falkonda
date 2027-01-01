@@ -10,31 +10,54 @@ const PART: usize = 1 << BITS;
 const BITS: usize = 11;
 
 /// The source, which never changes, followed by what was added since.
+///
+/// What was added lies in pieces, so that a copy for the background copies none of them but the last. Each token
+/// is whole in one piece. A piece takes `PIECE` places for itself, or as many times that as a very long token needs.
 #[derive(Clone, Debug)]
 pub(crate) struct Text {
     source: Arc<String>,
-    added: String,
+    /// For each `PIECE` places after the source: what lies there, and the place where that begins.
+    added: Vec<(Arc<String>, usize)>,
 }
+
+const PIECE: usize = 1 << 14;
 
 impl Text {
     pub fn new(source: String) -> Text {
-        Text { source: Arc::new(source), added: String::new() }
+        Text { source: Arc::new(source), added: Vec::new() }
     }
 
+    /// Everything lies before this place.
     pub fn len(&self) -> usize {
-        self.source.len() + self.added.len()
+        self.source.len() + self.added.len() * PIECE
     }
 
-    pub fn push_str(&mut self, s: &str) {
-        self.added.push_str(s);
+    /// Adds a token, and says where it lies now.
+    pub fn push(&mut self, s: &str) -> Range<usize> {
+        if let Some((piece, from)) = self.added.last_mut()
+            && piece.len() + s.len() <= PIECE
+        {
+            let start = *from + piece.len();
+            Arc::make_mut(piece).push_str(s);
+            return start..start + s.len();
+        }
+        let start = self.len();
+        let count = s.len().div_ceil(PIECE).max(1);
+        let piece = Arc::new(s.to_owned());
+        self.added.extend((0..count).map(|_| (piece.clone(), start)));
+        start..start + s.len()
     }
 
-    /// A token, which is always whole in one of the two.
+    /// A token, which is always whole in one of them.
     pub fn get(&self, start: u32, end: u32) -> &str {
         let Range { start, end } = start as usize..end as usize;
         match start.checked_sub(self.source.len()) {
             None => &self.source[start..end],
-            Some(start) => &self.added[start..end - self.source.len()],
+            Some(_) if start == end => "",
+            Some(place) => {
+                let (piece, from) = &self.added[place / PIECE];
+                &piece[start - from..end - from]
+            }
         }
     }
 }
@@ -101,7 +124,22 @@ impl IndexMut<usize> for Nodes {
 
 #[cfg(test)]
 mod tests {
+    use super::{PIECE, Text};
     use crate::Doc;
+
+    #[test]
+    fn tokens_of_any_length_are_found_again() {
+        let mut text = Text::new("source".to_owned());
+        let lengths = [0, 1, PIECE - 1, 0, 1, 1, PIECE, 0, PIECE + 1, 3, 5 * PIECE, 2, 3 * PIECE - 7, PIECE / 2, PIECE / 2, 1];
+        let token = |i: usize| char::from(b'a' + (i % 26) as u8).to_string().repeat(lengths[i % lengths.len()]);
+        let all: Vec<_> = (0..100).map(|i| (text.push(&token(i)), text.clone())).collect();
+        for (i, (at, copy)) in all.iter().enumerate() {
+            for text in [&text, copy] {
+                assert_eq!(text.get(at.start as u32, at.end as u32), token(i));
+                assert!(at.end <= text.len() && text.get(0, 6) == "source");
+            }
+        }
+    }
 
     #[test]
     fn copies_do_not_see_each_others_changes() {

@@ -238,6 +238,7 @@ pub(crate) fn show(
         match loudest {
             Some(r) if r.volts >= FAINT * hum.volts.abs() => {
                 ripple(ui, area, y, r, &name(r.part));
+                crate::sure::show(ui, area, y, ecad_bench::trust::Kind::RippleOut);
             }
             Some(r) => {
                 let words = say!("{} leaves less than 0.1 % of ripple.", name(r.part));

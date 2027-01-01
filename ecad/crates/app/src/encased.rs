@@ -309,7 +309,7 @@ impl App {
 
     /// Whether the case is still being looked at.
     pub fn is_busy_with_case(&self) -> bool {
-        self.encased.is_busy() || self.joined.as_ref().is_some_and(|p| p.case.is_busy() || p.case.around.is_busy() || p.case.around.is_to_come())
+        self.encased.is_busy() || self.joined.as_ref().is_some_and(|p| p.is_busy_with_case())
     }
 
     /// Whether the board has a case that is not looked at yet, so that nothing can be told about its warmth.
@@ -320,7 +320,7 @@ impl App {
 
     /// Looks at the board in its case in the background: when one has opened the page, or wants to know how warm it gets.
     pub(crate) fn look_at_case(&mut self) {
-        let is_wanted = self.shows_encased() || self.shows_power() || self.shows_broken();
+        let is_wanted = self.shows_encased() || self.shows_power() || self.shows_broken() || self.shows_cracks();
         if !is_wanted {
             return;
         }

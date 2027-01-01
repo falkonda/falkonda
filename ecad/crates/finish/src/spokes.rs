@@ -17,7 +17,7 @@ enum Way {
     Apart,
     /// Between the directions of the tracks.
     Aslant,
-    /// Without spokes, where there is only room for one, such as at the edge of the board.
+    /// Without spokes, where there is only room for one, such as at the edge of the board or between the pads of a chip.
     Whole,
 }
 
@@ -38,8 +38,8 @@ pub(crate) fn mend(board: &mut Board) -> Result<(), EditError> {
 
 /// Joins the starved pads that it suits in another way, if fewer of them are left then.
 fn join(board: &mut Board, starved: &mut Vec<NodeId>, way: Way) -> Result<(), EditError> {
-    let pads = board.footprints.iter().flat_map(|f| &f.pads);
-    let chosen: Vec<NodeId> = pads.filter(|p| starved.contains(&p.node) && suits(p, way)).map(|p| p.node).collect();
+    let pads = board.footprints.iter().flat_map(|f| f.pads.iter().map(move |p| (p, f.pads.len())));
+    let chosen: Vec<NodeId> = pads.filter(|(p, count)| starved.contains(&p.node) && suits(p, *count, way)).map(|(p, _)| p.node).collect();
     if chosen.is_empty() {
         return Ok(());
     }
@@ -115,13 +115,14 @@ fn is_starved(f: &Finding<Kind>) -> bool {
     f.kind == Kind::StarvedThermal && f.severity == Severity::Error && f.excluded.is_none()
 }
 
-fn suits(p: &Pad, way: Way) -> bool {
+/// `count`: how many pads the part has.
+fn suits(p: &Pad, count: usize, way: Way) -> bool {
     let on_both = p.layers.contains(Layer::F_CU) && p.layers.contains(Layer::B_CU);
     match way {
         Way::Apart => p.drill.is_none() && !on_both,
         Way::Aslant => true,
-        // Small parts stand up while they are soldered if one of their ends is cold.
-        Way::Whole => p.drill.is_some(),
+        // Small parts with two ends stand up while they are soldered if one of them is cold. Chips don't.
+        Way::Whole => p.drill.is_some() || count > 3,
     }
 }
 
@@ -176,6 +177,13 @@ mod tests {
         mend(&mut board).unwrap();
         assert!(starved(&board).len() < before);
         assert!(open(&board) <= was_open);
+    }
+
+    #[test]
+    fn only_chips_and_holes_are_joined_without_spokes() {
+        let board = cut_off("2 0.9", r#"smd rect (at 0 0) (size 1 0.5) (layers "F.Cu")"#, [3.0, 1.75]);
+        let pad = &board.footprints[0].pads[0];
+        assert!(suits(pad, 4, Way::Whole) && !suits(pad, 2, Way::Whole));
     }
 
     #[test]

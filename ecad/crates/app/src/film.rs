@@ -472,6 +472,7 @@ fn film(does: Does, turn: &str) -> Option<Film> {
         Command::Lengths => (3.4, say!("Drag along a track to make it longer."), lengths),
         Command::Stroke => (4.6, say!("Draw roughly from chip to chip. Tracks follow."), stroke),
         Command::Fanout => (3.6, say!("Click a chip. Each pad gets its own way out."), ways_out),
+        Command::Pattern => (4.0, say!("Click one of them. Pull, and the ring follows your hand."), pattern),
         Command::Rows => (3.2, say!("Click a track. Vias on both sides keep its waves in."), rows),
         Command::Outline => (3.0, say!("Pull it open, or type its size."), outline),
         Command::Zone => (3.0, say!("Enter fills the board with copper, or click corners."), zone),
@@ -705,6 +706,24 @@ fn zone(s: &mut Stage) {
     }
     s.pad(ground, front);
     s.key([96.0, 72.0], say!("Enter"), 1.0);
+}
+
+fn pattern(s: &mut Stage) {
+    s.field([8.0, 6.0], [130.0, 90.0], 2.0, laminate());
+    let (near, wide) = (s.since(1.0, 0.7), s.since(2.3, 0.9));
+    let radius = 22.0 + 11.0 * wide;
+    let middle = [69.0, 48.0];
+    for i in 0..8 {
+        // They lie about until one of them is clicked.
+        let heap = [24.0 + 13.0 * i as f32, if i % 2 == 0 { 20.0 } else { 78.0 }];
+        let angle = std::f32::consts::TAU * i as f32 / 8.0;
+        let to = [middle[0] + radius * angle.cos(), middle[1] - radius * angle.sin()];
+        let at = mix(heap, to, near);
+        for side in [-3.4, 3.4] {
+            s.field([at[0] + side - 2.0, at[1] - 2.6], [at[0] + side + 2.0, at[1] + 2.6], 0.5, layer(Layer::F_CU));
+        }
+    }
+    s.hand(&[(0.1, [100.0, 60.0]), (0.7, [24.0, 20.0]), (1.1, [24.0, 20.0]), (2.1, [middle[0] + 22.0, middle[1]]), (2.3, [middle[0] + 22.0, middle[1]]), (3.2, [middle[0] + 33.0, middle[1]])], &[0.9, 2.2]);
 }
 
 fn rows(s: &mut Stage) {

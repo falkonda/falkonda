@@ -35,6 +35,8 @@ const TAKES: f64 = 0.03;
 /// The coil of a buzzer, in ohms, and the plates of one with a crystal, in farads.
 const COIL: f64 = 42.0;
 const PLATES: f64 = 15e-9;
+/// Coils by the names of their makers.
+const COILS: [(&str, f64); 6] = [("CCV", 16.0), ("CMT-8540", 16.0), ("CMT-8530", 16.0), ("MLT-8530", 16.0), ("MLT-5020", 12.0), ("CEM-1203", 42.0)];
 
 /// The first number before one of these units.
 fn before(text: &str, units: &[&str]) -> Option<f64> {
@@ -78,7 +80,7 @@ fn sort_of(about: &str, is_loudspeaker: bool) -> (Sort, Does, String) {
         || has(about, &["ACTIVE", "INDICATOR", "CMI-", "CPI-", "CEP-", "SFM-", "OSCILLATOR"])
             && !has(about, &["PASSIVE", "INACTIVE"]);
     let is_passive = is_crystal && !is_active
-        || has(about, &["PASSIVE", "TRANSDUCER", "MLT-", "CEM-", "CMT-", "KLJ-", "CSS-", "AT-"]);
+        || has(about, &["PASSIVE", "TRANSDUCER", "MLT-", "CEM-", "CMT-", "KLJ-", "CSS-", "CCV", "AT-"]);
     if is_active {
         let hertz = khz.unwrap_or(2300.0);
         let says = match volts {
@@ -89,7 +91,8 @@ fn sort_of(about: &str, is_loudspeaker: bool) -> (Sort, Does, String) {
     }
     if is_passive {
         let hertz = khz.unwrap_or(if is_crystal { 4000.0 } else { 2700.0 });
-        let coil = before(about, &["OHMS", "OHM", "Ω", "Ω"]).unwrap_or(COIL);
+        let coil = before(about, &["OHMS", "OHM", "Ω", "Ω"])
+            .or_else(|| COILS.iter().find(|c| about.contains(c.0)).map(|c| c.1)).unwrap_or(COIL);
         let does = if is_crystal { plates } else { Does::Resistor { ohms: coil } };
         return (Sort::Buzzer { hertz, volts: own }, does, "loudest at a usual frequency".to_owned());
     }

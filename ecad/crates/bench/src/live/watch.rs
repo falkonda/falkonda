@@ -67,7 +67,7 @@ impl Live {
         let rhythm = loop {
             self.run(PIECE)?;
             let is_forever = self.host.leap(DAY).is_infinite();
-            let Host { circuit, world, tally } = &mut self.host;
+            let Host { circuit, world, tally, .. } = &mut self.host;
             let Some(tally) = tally.as_mut() else { return Err("it isn't counted".to_owned()) };
             let seconds = tally.count.all_seconds();
             if !tell(seconds) {
@@ -106,7 +106,7 @@ impl Live {
     }
 
     fn all_seen(&mut self, rhythm: Rhythm) -> Result<Seen, String> {
-        let Host { circuit, world, tally } = &mut self.host;
+        let Host { circuit, world, tally, .. } = &mut self.host;
         let tally = tally.as_mut().ok_or("it isn't counted")?;
         let all = tally.all(circuit, &mut world.brains);
         let count = match rhythm {

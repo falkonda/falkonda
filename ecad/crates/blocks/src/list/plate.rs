@@ -115,7 +115,7 @@ impl Legs {
         let legs = legs.map(|p| Leg {
             number: p.number.clone(),
             kind: p.kind,
-            at: ((p.at.x / STEP) as i32, (p.at.y / STEP) as i32),
+            at: (p.at.x / STEP, p.at.y / STEP),
             // The angle leads from the end of the pin to the body.
             out: match p.angle {
                 90 => (0, 1),

@@ -52,6 +52,8 @@ pub struct Tie {
     pub from: Spot,
     /// None if the track ends where the line does.
     pub to: Option<Spot>,
+    /// The net of what it starts from, as that can be thrown away while others are laid.
+    pub net: NetId,
 }
 
 /// What is where a drawn line starts or ends.
@@ -134,7 +136,7 @@ impl Sketched {
         let layer = sketch.strokes.first()?.layer;
         let mut router = new();
         let number = router.layers.number(layer).unwrap_or(0);
-        let nets: Vec<(NetId, Spot)> = ties.iter().filter_map(|t| Some((router.net_at(t)?, t.from))).collect();
+        let nets: Vec<(NetId, Spot)> = ties.iter().map(|t| (t.net, t.from)).collect();
         let usual = nets.iter().map(|&(net, spot)| {
             wish(net, layer).width.unwrap_or_else(|| router.sizes(spot, layer).width)
         });
@@ -230,11 +232,11 @@ impl Router<'_> {
         starts.retain(|s| seen.insert(s.0));
         let tie = |&(net, from): &(NetId, Spot)| {
             if to.is_free() {
-                return Some(Tie { from, to: None });
+                return Some(Tie { from, to: None, net });
             }
             let there = ends.iter().find(|e| e.0 == net && e.1.item != from.item).map(|e| e.1);
             let there = there.or_else(|| self.pad_on(to.part?, net, to.at));
-            there.filter(|t| t.item != from.item).map(|t| Tie { from, to: Some(t) })
+            there.filter(|t| t.item != from.item).map(|t| Tie { from, to: Some(t), net })
         };
         let ties: Vec<Tie> = starts.iter().filter_map(tie).collect();
         if ties.is_empty() { Err(NoTie::NotShared) } else { Ok(ties) }
@@ -275,7 +277,7 @@ impl Router<'_> {
             let pairs = from.iter().flat_map(|&f| into.iter().map(move |&i| (f, i)));
             let Some((f, i)) = pairs.min_by_key(|&(f, i)| distance_sq(at(f), at(i))) else { continue };
             let spot = |id: ItemId| Spot { at: at(id), item: Some(id) };
-            let tie = Tie { from: spot(f), to: Some(spot(i)) };
+            let tie = Tie { from: spot(f), to: Some(spot(i)), net: NetId(net) };
             if is_open {
                 open.push(tie);
             } else if self.count_parts(NetId(net)) <= MOST_PARTS {
@@ -331,7 +333,7 @@ impl Router<'_> {
                 continue;
             }
             if Instant::now() < until && self.lead_group(&group, sketch, &guide, wish) {
-                out.laid.extend(group.iter().filter_map(|t| self.net_at(t)));
+                out.laid.extend(group.iter().map(|t| t.net));
             } else if group.len() > 1 {
                 let (a, b) = group.split_at(widest_step(&group));
                 open.extend([b.to_vec(), a.to_vec()]);
@@ -340,7 +342,7 @@ impl Router<'_> {
             }
         }
         for tie in left {
-            let Some(net) = self.net_at(&tie) else { continue };
+            let net = tie.net;
             let width = wish(net, sketch.strokes[0].layer).width;
             let patience = until.saturating_duration_since(Instant::now());
             if sketch.may_change_layer && self.join_along(&tie, &guide, width, patience) {
@@ -354,19 +356,14 @@ impl Router<'_> {
         out
     }
 
-    fn net_at(&self, tie: &Tie) -> Option<NetId> {
-        Some(self.net_of(self.now(tie.from)?.item?))
-    }
-
     /// The same place, after others were pushed aside or cut there.
-    fn now(&self, spot: Spot) -> Option<Spot> {
+    fn now(&self, spot: Spot, net: NetId) -> Option<Spot> {
         let id = spot.item?;
         if self.world.shows(ROOT, id) {
             return Some(spot);
         }
-        let net = self.world.item(id).net;
         let mut here = self.world.at_point(ROOT, spot.at).into_iter();
-        let item = here.find(|&i| !i.is_hole() && self.world.item(i).net == net)?;
+        let item = here.find(|&i| !i.is_hole() && self.net_of(i) == net)?;
         Some(Spot { at: spot.at, item: Some(item) })
     }
 
@@ -378,9 +375,9 @@ impl Router<'_> {
         guide: &Guide,
         wish: &dyn Fn(NetId, Layer) -> Wish,
     ) -> bool {
-        let from: Option<Vec<Spot>> = group.iter().map(|t| self.now(t.from)).collect();
+        let from: Option<Vec<Spot>> = group.iter().map(|t| self.now(t.from, t.net)).collect();
         let Some(from) = from else { return false };
-        let into: Vec<Option<Spot>> = group.iter().map(|t| self.now(t.to?)).collect();
+        let into: Vec<Option<Spot>> = group.iter().map(|t| self.now(t.to?, t.net)).collect();
         let Some(legs) = self.legs(&from, &into, sketch, guide) else { return false };
         let middle = from.len() / 2;
         let net = from[middle].item.map_or(NetId::NONE, |i| self.net_of(i));
@@ -476,7 +473,7 @@ impl Router<'_> {
 
     /// Joins two things along the line on any layer.
     fn join_along(&mut self, tie: &Tie, guide: &Arc<Guide>, width: Option<Nm>, patience: Duration) -> bool {
-        let ends = [Some(tie.from), tie.to].map(|s| self.now(s?)?.item);
+        let ends = [Some(tie.from), tie.to].map(|s| self.now(s?, tie.net)?.item);
         let [Some(from), Some(to)] = ends else { return false };
         self.start_carry(&[], &[]);
         let net = self.world.item(from).net;
@@ -499,7 +496,7 @@ impl Router<'_> {
 fn in_a_row(ties: &[Tie]) -> Vec<Tie> {
     let mut out = ties.to_vec();
     let area = Rect::of(ties.iter().map(|t| t.from.at));
-    let is_level = area.max.x - area.min.x > area.max.y - area.min.y;
+    let is_level = area.max.x.saturating_sub(area.min.x) > area.max.y.saturating_sub(area.min.y);
     out.sort_by_key(|t| if is_level { (t.from.at.x, t.from.at.y) } else { (t.from.at.y, t.from.at.x) });
     out
 }

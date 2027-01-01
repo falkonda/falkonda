@@ -8,8 +8,10 @@ use hayro_interpret::{
 };
 use hayro_syntax::Pdf;
 use kurbo::{Affine, BezPath, PathEl, Point, Rect, Shape};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fmt;
+use std::sync::mpsc::channel;
+use std::time::Duration;
 
 /// Letters that belong together. Places are in points from the top left corner, down.
 #[derive(Clone, PartialEq, Debug)]
@@ -66,6 +68,16 @@ pub struct Page {
     pub shapes: Vec<Rect>,
     /// Letters that the file gives no meaning.
     pub unknown: usize,
+    /// Small lines, as the letters of some drawings are made of them.
+    pub strokes: Vec<Stroke>,
+}
+
+/// A small line with corners.
+#[derive(Clone, PartialEq, Debug)]
+pub struct Stroke {
+    pub points: Vec<Point>,
+    /// The room inside it is black.
+    pub is_filled: bool,
 }
 
 /// The file is no PDF that can be read.
@@ -80,11 +92,58 @@ impl fmt::Display for NotAPdf {
 
 impl std::error::Error for NotAPdf {}
 
+/// Whether looking for the parts of a damaged file would not end soon: after each number it goes over all gaps and
+/// remarks that follow, which can be the rest of the file.
+fn is_endless(data: &[u8]) -> bool {
+    const MOST_STEPS: usize = 2_000_000_000;
+    // Where gaps and remarks end that begin at the last place, and at the last end of a line.
+    let (mut end, mut end_of_line) = (data.len(), data.len());
+    let mut steps = 0usize;
+    for (i, &b) in data.iter().enumerate().rev() {
+        let is_gap = matches!(b, 0 | b'\t' | b'\n' | 0x0c | b'\r' | b' ');
+        if b.is_ascii_digit() {
+            steps = steps.saturating_add(end - i);
+        }
+        if b == b'%' {
+            end = end_of_line;
+        } else if !is_gap {
+            end = i;
+        }
+        if matches!(b, b'\r' | b'\n') {
+            end_of_line = end;
+        }
+    }
+    steps > MOST_STEPS
+}
+
+/// Opens a file, unless that takes longer than any real one. In a damaged file the library looks for the parts at each
+/// place anew, and it can't be stopped: what it does then ends by itself some time later, and nobody waits for it.
+fn open(data: Vec<u8>) -> Result<Pdf, NotAPdf> {
+    const LONGEST: Duration = Duration::from_secs(10);
+    let (done, opened) = channel();
+    let thread = std::thread::Builder::new().name("pdf".to_owned()).stack_size(8 << 20);
+    let thread = thread.spawn(move || _ = done.send(Pdf::new(data)));
+    thread.map_err(|e| NotAPdf(e.to_string()))?;
+    match opened.recv_timeout(LONGEST) {
+        Ok(pdf) => pdf.map_err(|e| NotAPdf(format!("{e:?}"))),
+        Err(_) => Err(NotAPdf("it is damaged".to_owned())),
+    }
+}
+
 /// Reads all pages.
 pub fn read(data: Vec<u8>) -> Result<Vec<Page>, NotAPdf> {
-    let pdf = Pdf::new(data).map_err(|e| NotAPdf(format!("{e:?}")))?;
+    if is_endless(&data) {
+        return Err(NotAPdf("it is damaged".to_owned()));
+    }
+    let pdf = open(data)?;
     let cache = InterpreterCache::new();
     let mut out = Vec::new();
+    let mut shapes = Shapes::new();
+    // Letters are told apart by what never changes in them.
+    #[allow(clippy::mutable_key_type)]
+    let mut seen = HashSet::new();
+    // Pages with letters that have no names wait for what the shapes on the others are.
+    let mut waiting = Vec::new();
     for page in pdf.pages().iter() {
         let (w, h) = page.render_dimensions();
         let (w, h) = (w as f64, h as f64);
@@ -94,9 +153,24 @@ pub fn read(data: Vec<u8>) -> Result<Vec<Page>, NotAPdf> {
         let settings = InterpreterSettings::default();
         let mut context = Context::new(start, room, &cache, pdf.xref(), settings);
         let mut sheet =
-            Sheet { page: Page { size: (w, h), ..Page::default() }, ..Sheet::default() };
+            Sheet { page: Page { size: (w, h), ..Page::default() }, shapes, seen, ..Sheet::default() };
         interpret_page(page, &mut context, &mut sheet);
-        out.push(sheet.done());
+        shapes = std::mem::take(&mut sheet.shapes);
+        seen = std::mem::take(&mut sheet.seen);
+        if sheet.page.unknown > 0 {
+            waiting.push((out.len(), sheet));
+            out.push(Page::default());
+        } else {
+            out.push(sheet.done(&shapes));
+        }
+    }
+    if !waiting.is_empty() {
+        for (shape, text) in usual_shapes() {
+            shapes.entry(shape).or_insert(Some(text));
+        }
+    }
+    for (at, sheet) in waiting {
+        out[at] = sheet.done(&shapes);
     }
     Ok(out)
 }
@@ -110,6 +184,44 @@ struct Letter {
     size: f64,
     turns: u8,
     has_bar: bool,
+    /// The number in the font, where the file does not say which letter it is.
+    code: Option<u32>,
+    /// Its shape, then.
+    shape: u64,
+}
+
+/// Letters by their shape. `None` where one shape is two letters.
+type Shapes = HashMap<u64, Option<String>>;
+
+/// Shapes of the letters in fonts that many sheets use, as at least two sheets name them, always alike.
+fn usual_shapes() -> impl Iterator<Item = (u64, String)> {
+    include_str!("shapes.txt").lines().filter_map(|l| l.split_once(' ')).flat_map(|(text, all)| {
+        let read = |h: &str| u64::from_str_radix(h, 16).ok();
+        all.split(' ').filter_map(read).map(move |h| (h, text.to_owned()))
+    })
+}
+
+/// A number for the outline of a letter, the same in each sheet with this font.
+fn shape_of(g: &OutlineGlyph) -> Option<u64> {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    let mut count = 0;
+    for piece in g.outline().elements() {
+        let mut points = |all: &[Point]| {
+            for v in all.iter().flat_map(|p| [p.x, p.y]) {
+                for b in (v.round() as i32).to_le_bytes() {
+                    hash = (hash ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3);
+                }
+            }
+        };
+        match piece {
+            PathEl::MoveTo(a) | PathEl::LineTo(a) => points(&[*a]),
+            PathEl::QuadTo(a, b) => points(&[*a, *b]),
+            PathEl::CurveTo(a, b, c) => points(&[*a, *b, *c]),
+            PathEl::ClosePath => {}
+        }
+        count += 1;
+    }
+    (count > 2).then_some(hash)
 }
 
 #[derive(Default)]
@@ -118,6 +230,9 @@ struct Sheet {
     barred: HashMap<GlyphIdentifier, bool>,
     page: Page,
     letters: Vec<Letter>,
+    /// What each shape in fonts with names is, and which letters were looked at.
+    shapes: Shapes,
+    seen: HashSet<GlyphIdentifier>,
 }
 
 /// Points nearer than this are the same place.
@@ -135,7 +250,30 @@ impl Sheet {
         }
     }
 
+    /// Keeps the pieces of a path that are small enough for a letter.
+    fn strokes(&mut self, path: &BezPath, is_filled: bool) {
+        const LARGEST: f64 = 30.0;
+        let mut points: Vec<Point> = Vec::new();
+        let mut all = Vec::new();
+        kurbo::flatten(path.elements().iter().copied(), 0.05, |part| match part {
+            PathEl::MoveTo(p) => all.push(std::mem::replace(&mut points, vec![p])),
+            PathEl::LineTo(p) => points.push(p),
+            _ => points.extend(points.first().copied()),
+        });
+        all.push(points);
+        let is_small = |points: &Vec<Point>| {
+            let Some(first) = points.first() else { return false };
+            points.len() > 1
+                && points.iter().all(|p| {
+                    (p.x - first.x).abs().max((p.y - first.y).abs()) < LARGEST
+                })
+        };
+        let all = all.into_iter().filter(is_small);
+        self.page.strokes.extend(all.map(|points| Stroke { points, is_filled }));
+    }
+
     fn path(&mut self, path: &BezPath, is_filled: bool) {
+        self.strokes(path, is_filled);
         let room = path.bounding_box();
         if is_filled && room.width().min(room.height()) < 1.6 {
             // Many programs draw lines as thin boxes.
@@ -180,15 +318,58 @@ impl Sheet {
         }
     }
 
-    fn done(self) -> Page {
-        let Sheet { mut page, letters, .. } = self;
+    fn done(self, shapes: &Shapes) -> Page {
+        let Sheet { mut page, mut letters, .. } = self;
+        page.unknown -= name_letters(&mut letters, shapes);
         page.across = joined(page.across);
         page.down = joined(page.down);
         let mut words = words(letters);
         words.iter_mut().for_each(|w| set_bars(w, &page));
         page.words = words.into_iter().map(|w| w.0).collect();
+        if let Some(drawn) = crate::strokes::text(&page) {
+            page.words.extend(drawn);
+            page.words.sort_by(|a, b| {
+                let line = |w: &Word| (w.turns, (w.base / 1.5).round() as i64);
+                line(a).cmp(&line(b)).then(a.from.total_cmp(&b.from))
+            });
+        }
         page
     }
+}
+
+/// Some old sheets have fonts without a list of what each letter is. In the fonts that every
+/// Windows has, the letters stand in the order of ASCII, 29 places further on. Whether it is such a
+/// font follows from the words that come out. Returns how many letters were named.
+fn name_letters(letters: &mut [Letter], shapes: &Shapes) -> usize {
+    let named = |l: &Letter| -> Option<char> {
+        let c = char::from_u32(l.code? + 29)?;
+        (' '..='~').contains(&c).then_some(c)
+    };
+    // The same shape in another font of the sheet that does have names.
+    let by_shape = |l: &Letter| shapes.get(&l.shape).cloned().flatten();
+    let mut count = 0;
+    for l in letters.iter_mut().filter(|l| l.code.is_some()) {
+        if let Some(text) = by_shape(l) {
+            l.text = text;
+            l.code = None;
+            count += 1;
+        }
+    }
+    let all: String = letters.iter().filter_map(named).collect();
+    let all = all.to_uppercase();
+    let usual =
+        ["MILLIMETERS", "PACKAGE", "DIMENSION", "NUMBER", " THE ", "NOTE", "VOLTAGE", "PATTERN"];
+    if usual.iter().filter(|w| all.contains(*w)).count() < 2 {
+        return count;
+    }
+    for l in letters.iter_mut() {
+        if let Some(c) = named(l) {
+            l.text = c.to_string();
+            l.code = None;
+            count += 1;
+        }
+    }
+    count
 }
 
 /// Lines that go on from each other become one.
@@ -430,14 +611,36 @@ impl<'a> Device<'a> for Sheet {
                 Glyph::Outline(g) => g.advance_width(),
                 Glyph::Type3(g) => g.advance_width(),
             };
+            let mut code = None;
+            let mut shape = 0;
             let text = match glyph.as_unicode() {
                 Some(BfString::Char(c)) => plain(&c.to_string()),
                 Some(BfString::String(s)) => plain(&s),
                 None => {
-                    self.page.unknown += 1;
-                    '\u{fffd}'.to_string()
+                    code = Some(glyph.char_code());
+                    if let Glyph::Outline(g) = &**glyph {
+                        shape = shape_of(g).unwrap_or(0);
+                    }
+                    // Nothing is drawn: a space.
+                    if shape == 0 && matches!(&**glyph, Glyph::Outline(_)) {
+                        code = None;
+                    } else {
+                        self.page.unknown += 1;
+                    }
+                    if code.is_some() { '\u{fffd}' } else { ' ' }.to_string()
                 }
             };
+            if code.is_none()
+                && let Glyph::Outline(g) = &**glyph
+                && self.seen.insert(g.identifier())
+                && !text.trim().is_empty()
+                && let Some(shape) = shape_of(g)
+            {
+                let known = self.shapes.entry(shape).or_insert_with(|| Some(text.clone()));
+                if known.as_ref().is_some_and(|k| *k != text) {
+                    *known = None;
+                }
+            }
             let has_bar = match &**glyph {
                 Glyph::Outline(g) if text.chars().all(|c| c.is_ascii_alphanumeric()) => {
                     *self.barred.entry(g.identifier()).or_insert_with(|| is_barred(g))
@@ -456,7 +659,7 @@ impl<'a> Device<'a> for Sheet {
             };
             let size = c.hypot(d) * unit;
             let to = from + wide.map_or(0.5 * size, |w| w as f64 * along);
-            self.letters.push(Letter { text, from, to, base, size, turns, has_bar });
+            self.letters.push(Letter { text, from, to, base, size, turns, has_bar, code, shape });
         }
     }
 

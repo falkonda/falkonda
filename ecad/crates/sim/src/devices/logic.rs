@@ -11,6 +11,7 @@ const PAST: f64 = 0.005;
 const CLOSE: f64 = 1e-12;
 
 /// Reads a voltage.
+#[derive(Clone)]
 pub struct Reader {
     /// The voltage, and the low and the high supply.
     nodes: [usize; 3],
@@ -120,6 +121,7 @@ impl Device for Reader {
 }
 
 /// Makes a voltage.
+#[derive(Clone)]
 pub struct Driver {
     nodes: [usize; 3],
     /// The entries of the first node with each of the three, and of the other two with it.
@@ -275,10 +277,12 @@ impl Device for Driver {
 
 /// Digital nodes that no voltage is on. They show the level as a voltage between their supplies, or of
 /// 0 and 1 V.
+#[derive(Clone)]
 pub struct Show {
     nets: Vec<Shown>,
 }
 
+#[derive(Clone)]
 struct Shown {
     net: usize,
     node: usize,
@@ -343,6 +347,7 @@ impl Device for Show {
 }
 
 /// A gate. It works in the world of levels, not here.
+#[derive(Clone)]
 pub struct Silent;
 
 impl Device for Silent {

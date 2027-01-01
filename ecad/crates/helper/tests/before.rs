@@ -59,7 +59,7 @@ fn whole() -> Vec<Piece> {
 }
 
 fn put(design: &mut Design, pieces: &[Piece]) -> ecad_helper::before::Put {
-    before(design, "J1", &["1".to_owned()], &["2".to_owned()], pieces).unwrap()
+    before(design, "Add an EMI filter", "J1", &["1".to_owned()], &["2".to_owned()], pieces).unwrap()
 }
 
 /// What is on the net of a pin.
@@ -133,9 +133,74 @@ fn nothing_is_drawn_that_would_be_wrong() {
     let mut d = page("");
     let was = text(&d);
     assert!(put(&mut d, &whole()).left.is_some());
-    assert!(before(&mut d, "J7", &["1".to_owned()], &["2".to_owned()], &whole()).unwrap().left.unwrap().contains("J7"));
+    assert!(before(&mut d, "Add an EMI filter", "J7", &["1".to_owned()], &["2".to_owned()], &whole()).unwrap().left.unwrap().contains("J7"));
     assert_eq!(text(&d), was);
     // Supply and ground are one here, so this isn't what the board says.
     let mut d = page(&(wire(101.6, 88.9, 101.6, 91.44) + &label("GND", 101.6, 91.44)));
     assert!(put(&mut d, &whole()).left.unwrap().contains("another way"));
+}
+
+const ALONE: fn() -> Design = || page(&(label("VIN", 101.6, 88.9) + &label("VIN", 152.4, 88.9) + &label("GND", 101.6, 91.44) + &label("GND", 152.4, 91.44)));
+
+/// Two transistors in the line that close when it comes the wrong way round or too high, as the simulation tried them.
+#[test]
+fn transistors_go_into_the_supply() {
+    let fet = "Transistor_FET:Q_PMOS_GSD";
+    let all = [
+        piece(Spot::Back, fet),
+        piece(Spot::Over, fet),
+        piece(Spot::Gate, "Device:R"),
+        piece(Spot::GateZener, "Device:D_Zener"),
+        piece(Spot::Off, "Transistor_BJT:Q_PNP_BEC"),
+        piece(Spot::OffZener, "Device:D_Zener"),
+        piece(Spot::OffBase, "Device:R"),
+        piece(Spot::OffLine, "Device:R"),
+    ];
+    let mut d = ALONE();
+    let done = before(&mut d, "Protect a plug", "J1", &["1".to_owned()], &["2".to_owned()], &all).unwrap();
+    assert_eq!((done.left, done.parts.len()), (None, 8));
+    // Drain of the first at the plug, and of the second at the board.
+    let back = on(&d, "J1.1");
+    let over = on(&d, "U1.1");
+    let only = |set: &BTreeSet<String>, not: &str| set.iter().find(|p| *p != not).unwrap().clone();
+    let (q1, q2) = (only(&back, "J1.1"), only(&over, "U1.1"));
+    assert!(back.len() == 2 && over.len() == 2 && q1.ends_with(".3") && q2.ends_with(".3") && q1 != q2, "{back:?} {over:?}");
+    let pin = |q: &str, n: u32| format!("{}.{n}", q.split('.').next().unwrap());
+    let off = done.parts.iter().find(|p| p.starts_with('Q') && !q1.starts_with(*p) && !q2.starts_with(*p)).unwrap();
+    let middle = on(&d, &pin(&q1, 2));
+    assert!(middle.contains(&pin(&q2, 2)) && middle.contains(&pin(off, 2)) && middle.len() == 5, "{middle:?}");
+    let gates = on(&d, &pin(&q1, 1));
+    assert!(gates.contains(&pin(&q2, 1)) && gates.contains(&pin(off, 3)) && gates.len() == 5, "{gates:?}");
+    // Cathode of the one diode at the sources, that of the other behind its resistor.
+    assert_eq!(middle.iter().filter(|p| p.starts_with('D') && p.ends_with(".1")).count(), 1, "{middle:?}");
+    let base = on(&d, &pin(off, 1));
+    assert!(base.len() == 3 && base.iter().filter(|p| p.starts_with('R')).count() == 2, "{base:?}");
+    let low = on(&d, "J1.2");
+    assert!(low.iter().filter(|p| p.starts_with('D') && p.ends_with(".2")).count() == 1 && low.len() == 4, "{low:?}");
+    assert_eq!(d.undo().unwrap().1, "Protect a plug");
+}
+
+/// A diode points away from the plug, and one to ground holds with its cathode at the supply.
+#[test]
+fn diodes_lie_the_right_way_round() {
+    let mut d = ALONE();
+    put(&mut d, &[piece(Spot::Coil, "Device:D_Schottky"), piece(Spot::Behind, "Device:D_Zener")]);
+    let (at_plug, behind) = (on(&d, "J1.1"), on(&d, "U1.1"));
+    assert!(at_plug.len() == 2 && at_plug.iter().any(|p| p.starts_with('D') && p.ends_with(".2")), "{at_plug:?}");
+    assert_eq!(behind.iter().filter(|p| p.starts_with('D') && p.ends_with(".1")).count(), 2, "{behind:?}");
+}
+
+/// The smaller ones.
+#[test]
+fn one_transistor_alone() {
+    let fet = "Transistor_FET:Q_PMOS_GSD";
+    let mut d = ALONE();
+    let done = put(&mut d, &[piece(Spot::Back, fet), piece(Spot::Gate, "Device:R")]);
+    assert_eq!(done.left, None);
+    assert!(on(&d, "J1.1").contains("Q1.3") && on(&d, "U1.1") == set(&["U1.1", "Q1.2"]) && on(&d, "Q1.1") == set(&["Q1.1", "R1.1"]));
+    let mut d = ALONE();
+    let over = [piece(Spot::Over, fet), piece(Spot::Gate, "Device:R"), piece(Spot::Off, "Transistor_BJT:Q_PNP_BEC"), piece(Spot::OffZener, "Device:D_Zener"), piece(Spot::OffBase, "Device:R"), piece(Spot::OffLine, "Device:R")];
+    assert_eq!(put(&mut d, &over).left, None);
+    let (first, last) = (on(&d, "J1.1"), on(&d, "U1.1"));
+    assert!(first.len() == 4 && last.len() == 2, "{first:?} {last:?}");
 }

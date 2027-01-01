@@ -283,7 +283,7 @@ fn gone_along(d: &Dimension, [first, second]: [Option<Pt>; 2], ratio: f64) -> Di
                 *height = line + by - across(new.start);
             }
             if d.text_place == TextPlace::Manual {
-                new.text.position = d.text.position + pt((a.x + b.x) / 2, (a.y + b.y) / 2);
+                new.text.position = d.text.position + pt(a.x.midpoint(b.x), a.y.midpoint(b.y));
             }
         }
     }

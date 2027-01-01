@@ -14,7 +14,6 @@ use app_doc::steps::Kind;
 use app_doc::tables::{Amount, Group, MATERIALS, Material, material};
 use app_doc::Body as Name;
 use app_ui::el::{Cursor, Field, Put, col, draw, field, icon, key, row, text};
-use app_ui::geom::rgba;
 use std::rc::Rc;
 
 /// The sheet of materials while it is open.
@@ -53,7 +52,7 @@ impl App {
         if self.asm().is_some() { self.tell("A material belongs to a part. Open the part to change it, or give the component an appearance here", Some(("Appearance", act(App::open_wear)))); return; }
         self.close_wear();
         let Some(work) = self.here else { return };
-        if self.work().is_none_or(|w| w.sketch.is_some() || w.tool.is_some()) { return; }
+        if self.work().is_none_or(|w| w.drawing() || w.tool.is_some()) { return; }
         (self.stock, self.right) = (Some(Stock { work, of, find: String::new(), edit: None, looks: false }), true);
         self.focus = Some(key("stock-find"));
         self.sized();
@@ -67,7 +66,7 @@ impl App {
     /// It follows what is picked, and goes when it could not be about anything any more.
     pub fn stock_tick(&mut self) {
         let Some(s) = &self.stock else { return };
-        let gone = self.work().is_none_or(|w| w.id != s.work || w.sketch.is_some() || w.tool.is_some() || w.asm.is_some());
+        let gone = self.work().is_none_or(|w| w.id != s.work || w.drawing() || w.tool.is_some() || w.asm.is_some());
         if gone || self.page().is_some() || self.paper().is_some() { self.close_stock(); return; }
         let (Some(w), Some(s)) = (self.work(), &self.stock) else { return };
         // while a part is tested its bodies are chosen on that page
@@ -139,7 +138,7 @@ fn made(w: &Work, of: &[Name]) -> &'static Material { material(of.first().map_or
 fn ball(t: T, m: &'static Material, side: f32) -> El {
     match m.look {
         Wear::Coat(c) => draw(move |b, n| b.cell(n.r, 0.0, crate::picture::BALLS, crate::picture::ball(c))).size(side, side),
-        Wear::Paint(_) => row().size(side, side).justify(Put::Center).kid(row().size(side * 0.78, side * 0.78).round(side * 0.39).fill(swatch(m.id)).rim(1.0, rgba(0, 0, 0, if t.dark { 0.5 } else { 0.2 }))),
+        Wear::Paint(_) => row().size(side, side).justify(Put::Center).kid(row().size(side * 0.78, side * 0.78).round(side * 0.39).fill(swatch(m.id)).rim(1.0, t.edge())),
     }
 }
 fn says(m: &Material) -> String { format!("{} g/cm³, {} {} MPa", fmt(m.density, 2), if m.care == app_doc::tables::Care::Brittle { "breaks at" } else { "holds" }, wide(m.yields)) }

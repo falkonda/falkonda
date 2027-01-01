@@ -120,8 +120,9 @@ pub fn read(data: &[u8]) -> Result<Plot, String> {
         } else {
             // A forgotten star before a command ends the word too.
             let is_remark = rest.starts_with("G04") || rest.starts_with("G4 ");
-            let end = if is_remark { rest.find('*').into_iter().chain(rest.find("\n%")).min() } else { rest.find(['*', '%']) };
-            let end = end.unwrap_or(rest.len());
+            let end = rest.find(if is_remark { &['*'][..] } else { &['*', '%'][..] }).unwrap_or(rest.len());
+            // Only up to the star: a look through the whole file for each remark takes minutes.
+            let end = if is_remark { rest[..end].find("\n%").unwrap_or(end) } else { end };
             r.word(&rest[..end])?;
             if end == rest.len() && !rest.trim().starts_with('M') {
                 r.fault("the file ends in the middle of a command");

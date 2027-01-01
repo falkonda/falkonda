@@ -121,6 +121,29 @@ pub struct Limits {
     pub speed: Option<f64>,
 }
 
+/// A driver of lights that lets a set current flow to ground.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Sink {
+    /// So many times the current through its resistor, which stands at `SINK_VOLTS`.
+    pub times: f64,
+    pub most: f64,
+    pub ohms: f64,
+}
+
+pub const SINK_VOLTS: f64 = 0.5;
+
+static SINKS: Table<Sink> = LazyLock::new(|| {
+    let read = |words: Vec<&'static str>| {
+        let [name, times, most, ohms] = words[..] else { return None };
+        Some((name, Sink { times: times.parse().ok()?, most: most.parse().ok()?, ohms: ohms.parse().ok()? }))
+    };
+    entries(include_str!("sinks.txt")).filter_map(read).collect()
+});
+
+pub fn sink(name: &str) -> Option<Sink> {
+    find(&SINKS, name)
+}
+
 static LIMITS: Table<Limits> = LazyLock::new(|| {
     let read = |words: Vec<&'static str>| {
         let [name, volts, start, speed] = words[..] else { return None };
@@ -250,9 +273,19 @@ fn find<T: Copy>(table: &HashMap<&'static str, T>, text: &str) -> Option<T> {
         ends.filter_map(|end| table.get(&word[..end])).next().copied()
     };
     words.into_iter().map(unpack).find_map(|word| {
-        let bare = ["SN", "MM", "CY", "NC"].iter().find_map(|maker| word.strip_prefix(maker));
+        let bare = ["SN", "MM", "CY", "NC", "MCU-", "IC-"].iter().find_map(|maker| word.strip_prefix(maker));
         longest(word).or_else(|| longest(bare?))
     })
+}
+
+static ASLEEP: Table<f64> = LazyLock::new(|| {
+    let read = |words: Vec<&'static str>| Some((words[0], words.get(1)?.parse::<f64>().ok()? * 1e-6));
+    entries(include_str!("asleep.txt")).filter_map(read).collect()
+});
+
+/// What a chip takes asleep, or a regulator without a load, in amperes.
+pub fn asleep(name: &str) -> Option<f64> {
+    find(&ASLEEP, name)
 }
 
 pub fn chip(name: &str) -> Option<Chip> {

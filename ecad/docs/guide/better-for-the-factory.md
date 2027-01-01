@@ -46,6 +46,34 @@ Good to know:
 - Test houses differ. Ask yours for its smallest spot and its distances, and set them under **Distances as my test house wants them**.
 - For a frame, plan two holes of 3 mm without copper in opposite corners. The page tells you if they are missing.
 
+## A test frame to print yourself
+
+*Comes after 0.8.1.*
+
+![A test frame is made for a board, and the page lists what it finds](../pictures/test-frame.webp)
+
+For ten or fifty boards you can print a frame at home. Needles below the board touch its nets, a lid presses it down, and a Raspberry Pi Pico says good or bad in two seconds.
+
+1. Open **Make** and take **Test points**. Add the new spots before you order your boards.
+2. Press **Make a test frame**. A folder beside your board gets everything.
+3. Open `BUILD.md` there. It says what to buy, what to print and how to put it together.
+4. Solder the wires as `wires.csv` says. `wires.svg` shows all needles from below, with their numbers.
+5. Hold BOOTSEL on the Pico, plug it in, and drop `tester.uf2` on it.
+
+Then lay a board in, close the lid and press the button. Green is good, red is bad. A serial terminal says which net is wrong:
+
+```text
+BAD +3V3: 0.000 V, should be 3.090 to 3.509
+```
+
+Good to know:
+
+- **It doesn't find everything.** On our five demo boards it found 163 of 255 faults. It sees wrong voltages, not a chip that is dead or a clock that stands still. The page lists what it misses on yours.
+- Nobody has printed one of these frames yet. Try one sleeve in the plate first. Too tight? `--wider 0.3` makes the holes wider.
+- Use a supply that limits its current. The frame looks for shorts before it switches the power on.
+- Boards for the mains or with more than 60 V get no frame.
+- Test before the program is in the chips, or add `--programmed`. Their pins are then told and not judged.
+
 ## Holes drilled back
 
 A via goes through the whole board. If a signal comes from the front and leaves on the third layer, the rest of the hole hangs on it like a dead end. Fast signals come back from that
@@ -90,4 +118,5 @@ That only shows it, and `--write` does it.
 | --- | --- |
 | `ecad balance` | `--layers`, `--goal`, `--size` and `--apart` choose for yourself |
 | `ecad probes` | `--list probes.csv` writes the list, `--flying` is for needles that fly |
+| `ecad frame` | `--front` has the needles at the front, `--needles long` is for tall pins, `--without` leaves nets out. *After 0.8.1* |
 | `ecad backdrill` | `--none --write` takes it back |

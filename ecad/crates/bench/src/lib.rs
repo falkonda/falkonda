@@ -23,15 +23,19 @@
 //! ```
 
 mod ages;
+mod asleep;
 mod capacitor;
 mod cell;
 mod checked;
 mod cure;
+mod cycle;
 pub mod conducted;
 mod copper;
 mod drain;
+pub mod cracks;
 mod drive;
 mod element;
+mod exact;
 mod fault;
 mod feed;
 mod figures;
@@ -43,15 +47,18 @@ pub mod known;
 mod life;
 mod live;
 /// What logic chips do.
+pub use asleep::{Asleep, Sleeper, Why};
 pub use live::logic;
 mod lost;
 pub mod measured;
 mod made;
+mod misuse;
 pub mod module;
 mod noise;
 mod web;
 mod note;
 mod pins;
+mod plug;
 mod ready;
 mod relay;
 mod shock;
@@ -63,6 +70,7 @@ mod state;
 mod strain;
 mod time;
 mod told;
+pub mod trust;
 pub use told::reads_load;
 mod trial;
 mod triangle;
@@ -72,6 +80,7 @@ mod warm;
 pub use ages::{Age, Ages, Fate, Habits, Known, Load as Switches, Often, Store, Until, Wears, count, often, rate};
 pub use cell::Fades;
 pub use copper::{Copper, Losses, Mostly, Reached, Way};
+pub use cycle::{About, Cycles, DIP, Find, Played, Programs, Scene, Supplied, Watched, Weight};
 pub use drain::{Asks as Drains, FIELD as BATTERY, Told as Drained, Battery, Cells, Drain, Eater, Help, Looks, Rhythm, Seen, Taker, Stage as Times, Way as Rests};
 pub use drive::Switched;
 pub use element::{Curve, Does, Element, End};
@@ -80,11 +89,11 @@ pub use first::{Act, First, Step, Tips};
 pub use input::Input;
 pub use life::{Aging, Endures, LONGEST, Lasts, Life, hours, years};
 pub use lost::{Along, Lost, color as color_of_loss, marks};
-pub use ecad_mcu::{Firmware, open as open_firmware, read as read_firmware};
+pub use ecad_mcu::{Core, Family, Firmware, Halt, Probe, Register, open as open_firmware, read as read_firmware};
 pub use live::{
     Heard, RATE, together,
-    Doing, Drive, Edge, Feel, Hand, Light, Likeness, Live, Loose, Mark, Processor, Screen, Sort, Told, Touch, Trace, Turning, Worn,
-    work_of, Burden, Shaft, Joins, Own, Address, Adjust, Beside, BlueKind, Nearby, Phone, Service, Stage, Tap, Value, typed, Visit, Wifi, Wireless,
+    Doing, Drive, Edge, Feel, Hand, Knob, Light, Likeness, Live, Loose, Mark, Processor, STEPS, Screen, Sort, Told, Touch, Trace, Turning, Worn,
+    work_of, Burden, Shaft, Joins, Own, Ran, Stopped, When, Address, Adjust, Beside, BlueKind, Nearby, Phone, Service, Stage, Tap, Value, typed, Visit, Wifi, Wireless,
     is_program, programs_near, Lack, Program, Python, Script, is_python, program_changed,
 };
 pub use cure::{Change, Cure};
@@ -92,14 +101,19 @@ pub use noise::{ABOVE, Held, Hum, Noise, Quiet, Ripple};
 pub use shock::{Bare, Catcher, Fails, Flash, Hit, Jump, Kick, KickFault, Kicks, Load, MOST, NO_LAB, Near, Pins, Reach, Says, Shield, Spark, Sparks, USUAL, standard};
 pub use web::Cause;
 pub use note::{During, HOT, HOT_BOARD, Note, degrees, watts};
+pub use misuse::{Bought, Ending, Fix, FixKind, FixSpot, Mishap, Misuses, Offer, Tries, Wrong};
+pub use plug::{Contact, Plug, Role, Sort as PlugSort, Who};
 pub use pins::{drawn_beside, pins};
+pub use ready::Made;
 pub use report::{Fed, Hot, Rail, Report, Runs, all_pins, filled};
 pub use made::By;
 pub use state::{State, Supply};
 pub use spread::{Spread, Spreads};
+pub use exact::{Ask as Asked, Better, Cause as OffBy, Ends, Exact, Exacts, Hiss, Lacks, Reading, Sensor, Unit, When as Moment, Why as Reason};
 pub use strain::{Choice, Strain, What};
 pub use trial::{Ask, Found, GoesOn, How, Level, Row, Tell, Tested, Trial, Trials};
 pub use time::{Course, Plugged, Story};
+pub use view::is_called;
 
 pub use ecad_copper::memory::Memory;
 
@@ -301,13 +315,21 @@ impl<'a> Bench<'a> {
             }
             waiting.extend(found);
         }
+        // Where a regulator makes a supply already, a row of pads or a chip that is only called so doesn't.
+        let is_sure = |o: &feed::Output| o.has_coil || view.regulator(o.part).is_some();
+        let sure: Vec<(u32, u32)> = waiting.iter().filter(|o| is_sure(o)).map(|o| (o.part, rails.of(o.sense))).collect();
+        waiting.retain(|o| {
+            is_sure(o) || view.module(o.part).is_some() || !sure.iter().any(|s| s.0 != o.part && s.1 == rails.of(o.sense))
+        });
         let mut conflicts = Vec::new();
         let mut inputs = Vec::new();
         let outs: Vec<NetId> = waiting.iter().map(|w: &feed::Output| w.sense).collect();
         b.ready_power(&mut rails, &mut inputs, &outs);
         for (guess, connects) in [(false, false), (false, true), (true, true)] {
             if connects {
-                b.inputs(&mut rails, &mut inputs, false);
+                // What a regulator makes comes from no connector, also as long as nobody knows how many volts it is.
+                let made: Vec<NetId> = waiting.iter().filter(|o| is_sure(o)).map(|o| o.sense).collect();
+                b.inputs(&mut rails, &mut inputs, &made, false);
             }
             loop {
                 let before = waiting.len();
@@ -319,7 +341,7 @@ impl<'a> Bench<'a> {
             }
         }
         b.spare_makers();
-        b.inputs(&mut rails, &mut inputs, true);
+        b.inputs(&mut rails, &mut inputs, &[], true);
         let (wanted, _) = input::wanted(&b, &rails);
         let switched = b.turn_on(&mut rails, &wanted);
         told::take(&mut b, &rails);
@@ -339,6 +361,8 @@ impl<'a> Bench<'a> {
                 *volts = (above - at(e.ends[1]).unwrap_or(0.0)).abs().max(0.5);
             }
         }
+        // Last, as what hangs on them is no supply that somebody has to bring.
+        b.sinks();
         let Builder { elements, parts, off, heat, sets, gated, .. } = b;
         Bench {
             board,

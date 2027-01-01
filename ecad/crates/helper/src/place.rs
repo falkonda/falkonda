@@ -34,6 +34,7 @@ pub(crate) enum Tip {
 
 #[derive(Clone, Debug)]
 pub(crate) enum Thing {
+    /// From four quarters on, left and right change places first.
     Part { lib: String, at: Pt, quarters: u32, value: String, footprint: String },
     Tip { tip: Tip, at: Pt, out: Pt, ground: bool },
     Wire(Vec<Pt>),
@@ -590,7 +591,7 @@ impl Drawer<'_> {
         let long = tips.iter().map(width_of).max().unwrap_or(0) / STEP / 2 * 2 + 2;
         let half = 6;
         let size = steps(pt(1, 0), 2 * (long + half + 2) + 8) + steps(pt(0, 1), 20);
-        let near = pt((ends[0].tip.x + ends[1].tip.x) / 2, ends[0].tip.y)
+        let near = pt(ends[0].tip.x.midpoint(ends[1].tip.x), ends[0].tip.y)
             + steps(ends[0].out, long + half + 4);
         let near = pt(ends[0].tip.x + (near.x - ends[0].tip.x) / STEP * STEP, near.y);
         let Some(corner) = self.rooms[&sheet].place(size, near, ends[0].tip) else { return false };
@@ -1056,7 +1057,10 @@ fn apply(all: &mut EditAll, page: usize, things: &[Thing], names: &[NodeId]) -> 
                 let (library, name) = lib.split_once(':').unwrap_or(("Device", lib));
                 let doc = symbol(library, name).ok_or(()).map_err(missing)?;
                 let node = e.add_symbol(&doc, lib, *at, 1)?;
-                for _ in 0..*quarters {
+                if *quarters >= 4 {
+                    e.mirror(&[node], *at, ecad_schematic::Mirror::LeftRight)?;
+                }
+                for _ in 0..*quarters % 4 {
                     e.rotate(&[node], *at, true)?;
                 }
                 e.set_field(node, "Value", value)?;

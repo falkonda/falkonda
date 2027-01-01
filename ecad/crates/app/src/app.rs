@@ -13,6 +13,7 @@ use crate::blocks::Blocks;
 use crate::bring::Bringing;
 use crate::camera::{Camera, Insets, Point, Pose};
 use crate::carry::Carry;
+use crate::change::Mark;
 use crate::checks::{Checks, is_blank};
 use crate::colors::Colors;
 use crate::coming::Coming;
@@ -182,10 +183,16 @@ pub enum Request {
     NameTable(String),
     /// Wants a file for the list of broken parts, as `Event::SaveFaults`. With a name to start with.
     NameFaults(String),
+    /// Wants a file for all about one measurement, as `Event::SaveExact`. With a name to start with.
+    NameExact(String),
     /// Wants a file for the list of what ages, as `Event::SaveAges`. With a name to start with.
     NameAges(String),
     /// The same for what empties the battery, as `Event::SaveBattery`.
     NameBattery(String),
+    /// Wants a file for the list of joints that crack, as `Event::SaveCracks`. With a name to start with.
+    NameCracks(String),
+    /// The same for the curves of a board that is switched on and off, as `Event::SaveCycles`.
+    NameCycles(String),
     /// `App::scripts` is to be written down.
     KeepScripts,
     /// `App::kept` is another now.
@@ -200,6 +207,10 @@ pub enum Request {
     Shade(theme::Shade),
     /// Opens a design in a tab of its own. Only an app inside another program asks for it.
     Beside(Beside),
+    /// Opens the page where one tells us something, in the program that this app is inside of.
+    Problem,
+    /// Lets the program that this app is inside of say that something went wrong, and offer to report it.
+    Fault,
     /// Shows what there is to say about new versions of the program that this app is inside of.
     Newer,
     /// Closes, and opens the version that was just put in place, with this file.
@@ -216,9 +227,9 @@ impl Command {
                 New | Open | Window | Copy | Search | Fit | Flip | TurnView | Catch | Front | Back | Copper | Default
             ) || matches!(self, Units | Colors | Preferences | Keys | About | Problem | Newer | Earlier | Differs | Panels | Loose | Follow | Start)
                 || matches!(self, ZoomToSelection | Closer | Further | OnFront | OnBack | Returns | Pairs)
-                || matches!(self, What | AddParts | Bring | MakePart | Guide | Script | Aide | Check)
+                || matches!(self, What | AddParts | Bring | Listed | MakePart | Guide | Script | Aide | Check)
                 || matches!(self, Route | Compare | Arrange | Look | Signal | Print | ForCase | Turning | Gltf | BoardView | Photo | Pinout | Stencil | Dsn | Share | Soldering | Many | Drawings | Product | Pins | SwapGates | Probes | Simulate)
-                || matches!(self, Balance | Backdrill | Cost | Live | FirstOn | Broken | Encase | Ages | Battery | Shocks | Conducted | Remarks | Review | Analyzer | Signals | Plots | Measured);
+                || matches!(self, Balance | Backdrill | Cost | Program | Live | FirstOn | Broken | Misuse | Encase | Ages | Battery | Cracks | Cycle | Exact | Shocks | Conducted | Remarks | Review | Analyzer | Signals | Plots | Measured);
         !looks
     }
 
@@ -228,7 +239,7 @@ impl Command {
         matches!(
             self,
             Compare | Undo | Redo | Units | Search | Save | Colors | Preferences | About | Problem | Newer | Window | What
-        ) || matches!(self, New | Open | Start | Look | Guide)
+        ) || matches!(self, New | Listed | Open | Start | Look | Guide)
     }
 
     /// Whether it leaves the design as it is, so that it can be used where one only looks.
@@ -238,7 +249,7 @@ impl Command {
             || matches!(self, ZoomToSelection | Closer | Further | OnFront | OnBack | Returns | Pairs | Panels)
             || matches!(self, OpenSheet | SheetAbove | NextSheet | PreviousSheet | SelectNet | SelectAll)
             || matches!(self, Loose | NextLoose | Check | Guide | Units | Pointer | Simulate)
-            || matches!(self, Live | FirstOn | Broken | Encase | Ages | Battery | Shocks | Conducted | Remarks | Review | Analyzer | Signals | Plots | Measured);
+            || matches!(self, Live | FirstOn | Broken | Misuse | Encase | Ages | Battery | Cracks | Cycle | Exact | Shocks | Conducted | Remarks | Review | Analyzer | Signals | Plots | Measured);
         views
             || matches!(self, New | Open | Window | Start | Search | Save | Copy | Reload | Aide)
             || matches!(
@@ -252,6 +263,7 @@ impl Command {
                     | Newer
                     | AddParts
                     | Bring
+                    | Listed
                     | MakePart
                     | Signal
                     | Variants
@@ -291,6 +303,7 @@ impl Command {
             Command::Lengths => Tool::Lengths,
             Command::Fanout => Tool::Fanout,
             Command::Rows => Tool::Rows,
+            Command::Pattern => Tool::Pattern,
             Command::Stroke => Tool::Stroke,
             Command::Outline => Tool::Outline,
             Command::Zone => Tool::Zone,
@@ -431,6 +444,8 @@ pub struct App {
     pub(crate) balance: Option<crate::balance::Balance>,
     pub(crate) backdrill: Option<crate::backdrill::Backdrill>,
     pub(crate) cost: Option<crate::cost::Cost>,
+    pub(crate) program: Option<crate::program::Program>,
+    pub(crate) brains: crate::program::Brains,
     pub(crate) printing: Option<Printing>,
     /// The board as a STEP file or a PDF, while it is written.
     pub(crate) case_file: Option<crate::case_file::Saving>,
@@ -451,6 +466,8 @@ pub struct App {
     /// Finished boards to choose from, and the packages in the schematic that came with one.
     pub(crate) compared: Option<Compared>,
     pub(crate) along: Vec<Along>,
+    /// Changes of the schematic and the board that are one: undo takes both back.
+    pub(crate) twins: Vec<[Mark; 2]>,
     pub(crate) noted: Vec<Noted>,
     pub(crate) layers: crate::layers::Layers,
     pub(crate) arrival: Option<Arrival>,
@@ -479,6 +496,9 @@ pub struct App {
     pub(crate) encased: Encased,
     pub ages: crate::ages::Page,
     pub battery: crate::battery::Page,
+    pub cracks: crate::cracks::Page,
+    pub cycling: crate::cycling::Page,
+    pub exact: crate::exact::Page,
     pub(crate) analyzer: Analyzer,
     pub(crate) signals: Signals,
     pub(crate) returns: Returns,
@@ -486,6 +506,7 @@ pub struct App {
     pub shocks: crate::shocks::Shocks,
     pub conducted: crate::conducted::Conducted,
     pub loops: crate::steady::Loops,
+    pub misuse: crate::misuse::Misuse,
     pub(crate) wanted: Wanted,
     pub(crate) ruled: Ruled,
     pub(crate) bends: Bends,
@@ -512,6 +533,12 @@ pub struct App {
     pub(crate) chooser: Option<Chooser>,
     pub(crate) blocks: Option<Blocks>,
     pub(crate) supplies: Option<crate::supplies::Supplies>,
+    pub(crate) listed: Option<crate::listed::Listed>,
+    /// A project from a list that shall become a finished board as soon as it is open.
+    pub(crate) goes_on: Option<PathBuf>,
+    pub(crate) coils: Option<crate::coils::Coils>,
+    /// Alive while coils are looked for, also for a designer that was closed since.
+    pub(crate) coil_search: std::sync::Weak<()>,
     pub(crate) variants: Option<Variants>,
     pub(crate) followed: Option<Box<Followed>>,
     pub(crate) shelves: Shelves,
@@ -671,6 +698,8 @@ impl App {
             balance: None,
             backdrill: None,
             cost: None,
+            program: None,
+            brains: Default::default(),
             printing: None,
             case_file: None,
             lining: None,
@@ -685,6 +714,7 @@ impl App {
             placed: Vec::new(),
             compared: None,
             along: Vec::new(),
+            twins: Vec::new(),
             noted: Vec::new(),
             layers: Default::default(),
             arrival: None,
@@ -709,6 +739,9 @@ impl App {
             encased: Encased::default(),
             ages: Default::default(),
             battery: Default::default(),
+            cracks: Default::default(),
+            cycling: Default::default(),
+            exact: Default::default(),
             analyzer: Analyzer::default(),
             signals: Signals::default(),
             returns: Returns::default(),
@@ -716,6 +749,7 @@ impl App {
             shocks: Default::default(),
             conducted: Default::default(),
             loops: Default::default(),
+            misuse: Default::default(),
             wanted: Wanted::default(),
             ruled: Ruled::default(),
             bends: Bends::default(),
@@ -739,6 +773,10 @@ impl App {
             chooser: None,
             blocks: None,
             supplies: None,
+            listed: None,
+            goes_on: None,
+            coils: None,
+            coil_search: std::sync::Weak::new(),
             variants: None,
             followed: None,
             shelves: Shelves::default(),
@@ -942,7 +980,7 @@ impl App {
         self.at_start = false;
         self.requests.push(Request::Recent);
         let file = file_of(doc.path.clone());
-        self.recent.retain(|p| *p != file);
+        self.recent.retain(|p| !crate::recent::same_design(p, &file));
         self.recent.insert(0, file.clone());
         self.recent.truncate(crate::recent::MOST);
         let warnings = doc.pages.as_ref().map_or(0, |p| p.design.warnings.len());
@@ -966,6 +1004,9 @@ impl App {
         self.forget_encased();
         self.forget_ages();
         self.forget_battery();
+        self.forget_cracks();
+        self.forget_cycling();
+        self.forget_exact();
         self.forget_analyzer();
         self.forget_signals();
         self.forget_returns();
@@ -973,6 +1014,7 @@ impl App {
         self.forget_shocks();
         self.forget_conducted();
         self.forget_loops();
+        self.forget_misuse();
         self.forget_wanted();
         self.forget_ruled();
         self.forget_differs();
@@ -1007,7 +1049,9 @@ impl App {
     fn hear_of_faults(&mut self) {
         let new = self.compute.take_faults();
         self.faults += new;
-        if new > 0 && self.notice.as_ref().is_none_or(|n| !n.error) {
+        if new > 0 && self.inside {
+            self.requests.push(Request::Fault);
+        } else if new > 0 && self.notice.as_ref().is_none_or(|n| !n.error) {
             let text = say!("This program has a fault, and something could not be worked out. Your work is still here.");
             self.tell(text.to_owned(), true);
         }
@@ -1181,6 +1225,8 @@ impl App {
 
     pub fn run(&mut self, command: Command) {
         self.settle_change();
+        // Does nothing unless the person switched usage numbers on.
+        ecad_count::tool(command.name());
         // Its key does the like on a page.
         let is_mirrored = command == Command::Flip && self.on_schematic();
         let command = if is_mirrored { Command::MirrorDown } else { command };
@@ -1292,7 +1338,7 @@ impl App {
             Command::Label | Command::Unused | Command::Text => {}
             Command::Outline | Command::Zone | Command::Line | Command::Arc => {}
             Command::Track | Command::Pair | Command::Lengths | Command::Fanout => {}
-            Command::Rows => {}
+            Command::Rows | Command::Pattern => {}
             Command::RoundOff => self.turn_corners(true),
             Command::SquareOff => self.turn_corners(false),
             Command::Stroke => {}
@@ -1340,6 +1386,7 @@ impl App {
             Command::Preferences => self.open_prefs(),
             Command::Keys => self.open_keys(),
             Command::About => self.open_about(),
+            Command::Problem if self.inside => self.requests.push(Request::Problem),
             Command::Problem => {
                 let link = crate::start::blank_letter().link();
                 self.requests.push(Request::Show(link.into()));
@@ -1366,6 +1413,7 @@ impl App {
             Command::Balance => self.open_balance(),
             Command::Backdrill => self.open_backdrill(),
             Command::Cost => self.open_cost(),
+            Command::Program => self.open_program(),
             Command::Print => self.print(),
             Command::ForCase => self.save_whole(crate::case_file::As::Step),
             Command::Soldering => self.save_whole(crate::case_file::As::Page),
@@ -1397,6 +1445,8 @@ impl App {
             Command::Mill => self.mill_at_home(),
             Command::Blocks => self.open_blocks(),
             Command::Supplies => self.open_supplies("", None),
+            Command::Listed => self.open_listed(),
+            Command::Coils => self.open_coils(),
             Command::Variants => self.open_variants(),
             Command::Usual => self.usual_footprints(),
             Command::Check => {
@@ -1417,6 +1467,9 @@ impl App {
             Command::Encase => self.encase_or_not(),
             Command::Ages => self.ages_or_not(),
             Command::Battery => self.battery_or_not(),
+            Command::Cracks => self.cracks_or_not(),
+            Command::Cycle => self.cycling_or_not(),
+            Command::Exact => self.exact_or_not(),
             Command::Live => self.plug_in_or_not(),
             Command::Plots => self.plots_or_not(),
             Command::Measured => self.measured_or_not(),
@@ -1428,6 +1481,7 @@ impl App {
             Command::Shocks => self.shocks_or_not(),
             Command::Conducted => self.conducted_or_not(),
             Command::Loops => self.loops_or_not(),
+            Command::Misuse => self.misuse_or_not(),
             Command::Wanted => self.wanted_or_not(),
             Command::Rules => self.ruled_or_not(),
             Command::Flex => self.bends_or_not(),
@@ -1510,7 +1564,7 @@ impl App {
     /// Jobs that belong to the board can be asked for in the schematic, too.
     fn run_on_board(&mut self, command: Command) {
         use Command::*;
-        let is_job = matches!(command, Make | Route | Fill | Simulate | Live | FirstOn | Broken | Encase | Ages | Battery | Shocks | Conducted | Analyzer | Signals)
+        let is_job = matches!(command, Make | Route | Fill | Simulate | Live | FirstOn | Broken | Misuse | Encase | Ages | Battery | Cracks | Cycle | Exact | Shocks | Conducted | Analyzer | Signals)
             || matches!(command, Repair | Many | Drawings | Names | ForCase | Turning | Gltf | BoardView | Photo | Pinout | Stencil | Dsn | Ses | Soldering);
         if !is_job {
             return self.tell_where_it_works(command);
@@ -1556,7 +1610,7 @@ impl App {
             self.tell(say!("There are no parts yet. {} places one", self.keys_for(Part)), false);
             return true;
         }
-        if !matches!(command, Route | Arrange | Fill | Make | Space | Simulate | Live | FirstOn | Broken | Encase | Ages | Battery | Shocks | Conducted | Analyzer | Signals) || self.in_space() {
+        if !matches!(command, Route | Arrange | Fill | Make | Space | Simulate | Live | FirstOn | Broken | Misuse | Encase | Ages | Battery | Cracks | Cycle | Exact | Shocks | Conducted | Analyzer | Signals) || self.in_space() {
             return false;
         }
         let Some(board) = self.halves().find(|d| !d.is_schematic()) else { return false };
@@ -1684,6 +1738,7 @@ impl App {
         self.hear_matcher();
         self.hear_fanout();
         self.hear_rows();
+        self.hear_pattern();
         self.hear_stroke();
         self.hear_corners();
         self.look_for_advice();
@@ -1709,6 +1764,9 @@ impl App {
         self.look_at_broken();
         self.look_at_ages();
         self.look_at_battery();
+        self.look_at_cracks();
+        self.look_at_cycling();
+        self.look_at_exact();
         self.look_at_analyzer();
         self.look_at_signals();
         self.look_at_returns();
@@ -1716,6 +1774,7 @@ impl App {
         self.look_at_shocks();
         self.look_at_conducted();
         self.look_at_loops();
+        self.look_at_misuse();
         self.look_at_live();
         self.look_at_new_parts();
         self.look_at_team();
@@ -1834,6 +1893,9 @@ impl App {
             Event::SaveFaults(file) => self.save_faults(file),
             Event::SaveAges(file) => self.save_ages(file),
             Event::SaveBattery(file) => self.save_battery(file),
+            Event::SaveCracks(file) => self.save_cracks(file),
+            Event::SaveCycles(file) => self.save_cycles(file),
+            Event::SaveExact(file) => self.save_exact(file),
             Event::Cards(cards) => self.cards = Some(cards),
             Event::FileOver(over) => self.file_over = over,
             Event::File(path) => {
@@ -1922,55 +1984,71 @@ impl App {
 
     /// Whether something lies over the design and wants an answer first.
     pub fn in_window(&self) -> bool {
-        self.palette.is_some()
-            || self.question.is_some()
-            || self.menu.is_some()
-            || self.offers.is_some()
-            || self.jobs.open.is_some()
-            || self.review.is_some()
-            || self.making.is_some()
-            || self.many.is_some()
-            || self.joined.is_some()
-            || self.pins.is_some()
-            || self.swaps.is_some()
-            || self.probes.is_some()
-            || self.balance.is_some()
-            || self.backdrill.is_some()
-            || self.cost.is_some()
-            || self.printing.is_some()
-            || self.arrival.is_some()
-            || self.bringing.is_some()
-            || self.adding.is_open()
-            || self.new_part.open
-            || self.numbering.is_some()
-            || self.printed.is_some()
-            || self.dropping.is_some()
-            || self.tying.is_some()
-            || self.motifs.is_open()
-            || self.arrays.is_open()
-            || self.keyboards.is_open()
-            || self.mills.is_open()
-            || self.naming.is_some()
-            || self.replace.is_some()
-            || self.table.is_some()
-            || self.prefs_open
-            || self.about_open
-            || self.newer.is_some()
-            || self.ready.is_open
-            || self.earlier.is_some()
-            || self.colors.is_some()
-            || self.keying.is_some()
-            || self.packs.is_some()
-            || self.has_team_window()
-            || self.buying.is_some()
-            || self.desk.is_some()
-            || self.pad_desk.is_some()
-            || self.sheets.is_some()
-            || self.followed.is_some()
-            || self.blocks.is_some()
-            || self.supplies.is_some()
-            || self.variants.is_some()
-            || self.chooser.is_some()
+        self.windows().iter().any(|w| w.1)
+    }
+
+    /// Which of all windows is open, for whoever looks for a fault.
+    pub fn open_windows(&self) -> Vec<&'static str> {
+        self.windows().iter().filter(|w| w.1).map(|w| w.0).collect()
+    }
+
+    fn windows(&self) -> [(&'static str, bool); 54] {
+        [
+            ("palette", self.palette.is_some()),
+            ("question", self.question.is_some()),
+            ("menu", self.menu.is_some()),
+            ("offers", self.offers.is_some()),
+            ("jobs", self.jobs.open.is_some()),
+            ("review", self.review.is_some()),
+            ("making", self.making.is_some()),
+            ("many", self.many.is_some()),
+            ("joined", self.joined.is_some()),
+            ("pins", self.pins.is_some()),
+            ("swaps", self.swaps.is_some()),
+            ("probes", self.probes.is_some()),
+            ("balance", self.balance.is_some()),
+            ("backdrill", self.backdrill.is_some()),
+            ("cost", self.cost.is_some()),
+            ("program", self.program.is_some()),
+            ("printing", self.printing.is_some()),
+            ("arrival", self.arrival.is_some()),
+            ("bringing", self.bringing.is_some()),
+            ("adding", self.adding.is_open()),
+            ("new part", self.new_part.open),
+            ("numbering", self.numbering.is_some()),
+            ("printed", self.printed.is_some()),
+            ("dropping", self.dropping.is_some()),
+            ("tying", self.tying.is_some()),
+            ("motifs", self.motifs.is_open()),
+            ("arrays", self.arrays.is_open()),
+            ("keyboards", self.keyboards.is_open()),
+            ("mills", self.mills.is_open()),
+            ("naming", self.naming.is_some()),
+            ("replace", self.replace.is_some()),
+            ("table", self.table.is_some()),
+            ("prefs", self.prefs_open),
+            ("about", self.about_open),
+            ("newer", self.newer.is_some()),
+            ("ready", self.ready.is_open),
+            ("earlier", self.earlier.is_some()),
+            ("colors", self.colors.is_some()),
+            ("keying", self.keying.is_some()),
+            ("packs", self.packs.is_some()),
+            ("team window", self.has_team_window()),
+            ("buying", self.buying.is_some()),
+            ("desk", self.desk.is_some()),
+            ("pad desk", self.pad_desk.is_some()),
+            ("sheets", self.sheets.is_some()),
+            ("followed", self.followed.is_some()),
+            ("blocks", self.blocks.is_some()),
+            ("supplies", self.supplies.is_some()),
+            ("listed", self.listed.is_some()),
+            ("keying", self.keying.is_some()),
+            ("tying", self.tying.is_some()),
+            ("coils", self.coils.is_some()),
+            ("variants", self.variants.is_some()),
+            ("chooser", self.chooser.is_some()),
+        ]
     }
 
     /// Whether letters are typed into something, and are not commands.
@@ -1979,6 +2057,8 @@ impl App {
             || self.chooser.is_some()
             || self.blocks.is_some()
             || self.supplies.is_some()
+            || self.listed.is_some()
+            || self.coils.is_some()
             || self.variants.is_some()
             || self.typing.is_some()
             || self.menu.as_ref().is_some_and(|m| m.is_long())
@@ -1988,6 +2068,8 @@ impl App {
             || self.ages.is_typing()
             || self.battery.is_typing()
             || self.cost.as_ref().is_some_and(|c| c.is_typing())
+            || self.cracks.is_typing()
+            || self.exact.is_typing()
             || self.plots.is_typing()
             || self.loops.is_typing()
             || self.switch_on.is_typing()
@@ -2009,6 +2091,7 @@ impl App {
             || self.sheets.as_ref().is_some_and(|s| s.is_typing())
             || self.live.is_typing()
             || self.types_length()
+            || self.types_pattern()
             || self.types_size()
             || self.new_part.open
             || self.naming.is_some()
@@ -2028,6 +2111,8 @@ impl App {
         let query = query.or(self.chooser.as_mut().map(|c| c.query_mut()));
         let query = query.or(self.blocks.as_mut().map(|b| b.query_mut()));
         let query = query.or(self.supplies.as_mut().map(|s| s.line()));
+        let query = query.or(self.listed.as_mut().map(|l| l.line()));
+        let query = query.or(self.coils.as_mut().map(|c| c.line()));
         let query = query.or(self.variants.as_mut().map(|v| v.query_mut()));
         let query = query.or(self.new_part.line());
         let query = query.or(self.naming.as_mut().map(|n| n.line()));
@@ -2073,6 +2158,7 @@ impl App {
             || self.balance.is_some()
             || self.backdrill.is_some()
             || self.cost.is_some()
+            || self.program.is_some()
             || self.printing.is_some();
         let is_window = self.prefs_open
             || self.about_open
@@ -2137,6 +2223,7 @@ impl App {
             || self.balance.is_some()
             || self.backdrill.is_some()
             || self.cost.is_some()
+            || self.program.is_some()
             || self.printing.is_some();
         let clipboard = matches!(key, Key::Letter('c' | 'v' | 'x'));
         if (self.packs.is_some() || self.has_team_window() || self.buying.is_some() || self.desk.is_some() || self.pad_desk.is_some() || self.sheets.is_some()) && self.takes_text() && mods.command && clipboard {
@@ -2173,9 +2260,10 @@ impl App {
             self.ui.input.keys.push(key);
             return;
         }
-        let types = self.power.is_typing() || self.ages.is_typing() || self.battery.is_typing() || self.switch_on.is_typing() || self.live.is_typing() || self.remarks.is_typing();
+        let types = self.power.is_typing() || self.ages.is_typing() || self.battery.is_typing() || self.cracks.is_typing() || self.exact.is_typing() || self.switch_on.is_typing() || self.live.is_typing() || self.remarks.is_typing();
         let types = types
             || self.types_length()
+            || self.types_pattern()
             || self.types_size()
             || self.plots.is_typing()
             || self.loops.is_typing()
@@ -2195,6 +2283,8 @@ impl App {
         if self.chooser.is_some()
             || self.blocks.is_some()
             || self.supplies.is_some()
+            || self.listed.is_some()
+            || self.coils.is_some()
             || self.variants.is_some()
             || self.new_part.open
             || self.naming.is_some()
@@ -2300,6 +2390,7 @@ impl App {
             (true, _) => return,
             (_, Key::Mouse(4)) if Command::SheetAbove.fits(self.doc.as_ref()) => Command::SheetAbove,
             (_, Key::Mouse(5)) if Command::OpenSheet.fits(self.doc.as_ref()) => Command::OpenSheet,
+            (_, Key::Letter('m')) if mods.alt => Command::Exact,
             (_, Key::Letter('m')) if mods.shift => Command::Arrange,
             (_, Key::Letter('m')) => Command::Move,
             (_, Key::Letter('r')) if mods.alt => Command::TurnView,
@@ -2323,6 +2414,7 @@ impl App {
             (_, Key::Letter('i')) if !self.on_schematic() => Command::Wanted,
             (_, Key::Letter('o')) if self.on_schematic() => Command::Fields,
             (_, Key::Letter('o')) if mods.shift => Command::KeepOut,
+            (_, Key::Letter('o')) if mods.alt => Command::Cycle,
             (_, Key::Letter('o')) => Command::Outline,
             (_, Key::Letter('d')) => Command::Line,
             (_, Key::Letter('s')) if self.on_schematic() => Command::Signal,
@@ -2378,6 +2470,7 @@ impl App {
             (_, Key::F(12)) => Command::Analyzer,
             (_, Key::Tab) => Command::Switch,
             (_, Key::Letter('h')) => Command::Panels,
+            (_, Key::Letter('j')) if mods.alt => Command::Cracks,
             (_, Key::Letter('j')) => Command::NextLoose,
             (_, Key::Letter('k')) if mods.shift && !self.on_schematic() => Command::Keep,
             (_, Key::Letter('k')) => Command::Loose,
@@ -2412,8 +2505,8 @@ impl App {
             _ => return,
         };
         // What a finished board does is asked for from its pages, too.
-        use Command::{Ages, Analyzer, Battery, Broken, Conducted, Encase, FirstOn, Live, Pairs, Returns, Shocks, Signals, Simulate};
-        if self.on_schematic() && matches!(command, Simulate | Live | FirstOn | Broken | Encase | Ages | Battery | Shocks | Conducted | Analyzer | Signals | Returns | Pairs) {
+        use Command::{Ages, Analyzer, Battery, Broken, Conducted, Cracks, Cycle, Encase, Exact, FirstOn, Live, Misuse, Pairs, Returns, Shocks, Signals, Simulate};
+        if self.on_schematic() && matches!(command, Simulate | Live | FirstOn | Broken | Misuse | Encase | Ages | Battery | Cracks | Cycle | Exact | Shocks | Conducted | Analyzer | Signals | Returns | Pairs) {
             if self.lacks_something(command) {
                 return;
             }

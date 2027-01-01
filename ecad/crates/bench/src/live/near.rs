@@ -91,6 +91,7 @@ impl Live {
 
     /// Changes the sensor beside a chip. False if there is none.
     pub fn change_sensor(&mut self, part: u32, change: Adjust) -> bool {
+        self.touch();
         let Some(beside) = self.phones.sensors.iter_mut().find(|s| s.part == part) else { return false };
         let ask = beside.gadget.change(change);
         let now = self.time();

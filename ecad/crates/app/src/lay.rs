@@ -881,7 +881,7 @@ impl App {
                 is_ours,
             };
             let design = self.halves().find_map(|d| d.pages.as_ref()).map(|p| p.design.clone());
-            let (compute, wake) = (self.compute.clone(), self.wake.clone());
+            let (compute, wake) = (self.compute.for_long(), self.wake.clone());
             let is_new = only.is_none();
             let is_missed = is_new && !is_ours && !board.tracks.is_empty();
             // Its own thread, as the work itself spreads over the pool.

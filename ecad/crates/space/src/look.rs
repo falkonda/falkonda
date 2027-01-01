@@ -124,14 +124,15 @@ impl Look {
             _ => GOLD,
         };
         let has = |layer| board.layers.iter().any(|l| l.layer == layer);
+        let is_metal = ecad_board::is_on_metal(doc);
         Look {
             mask: [mask(Layer::F_MASK), mask(Layer::B_MASK)],
             silk: [silk(Layer::F_SILK), silk(Layer::B_SILK)],
             finish,
             copper: COPPER,
             paste: rgb(140, 142, 146, 1.0),
-            body: known(&BODIES, color(None), rgb(110, 115, 77, 0.9)),
-            has_mask: [has(Layer::F_MASK), has(Layer::B_MASK)],
+            body: if is_metal { BODIES[4].1 } else { known(&BODIES, color(None), rgb(110, 115, 77, 0.9)) },
+            has_mask: [has(Layer::F_MASK), has(Layer::B_MASK) && !is_metal],
         }
     }
 }

@@ -14,11 +14,26 @@ pub enum Touch {
     Switch,
     /// Joins its middle to one side (0) or to the other (1).
     Choice,
-    /// Turns from 0 to 1, clockwise.
+    /// Goes from 0 to 1, clockwise if it turns. [`Knob`] says what it is.
     Knob,
     /// A cable or battery. 1 is plugged in.
     Plug,
 }
+
+/// What goes from 0 to 1.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Knob {
+    /// A potentiometer.
+    #[default]
+    Turns,
+    /// Turns without an end, in steps: [`STEPS`] of them from 0 to 1.
+    Dial,
+    /// How much light falls on it, from the dark (0) to the sun (1).
+    Light,
+}
+
+/// Steps of a dial in one turn. In each, both of its contacts close and open once.
+pub const STEPS: f64 = 20.0;
 
 /// The contacts of a part, each with the pads that it joins: a middle, the pad that it is joined to
 /// while it is closed or on the first side, and that on the other side.
@@ -56,6 +71,17 @@ pub(crate) fn contacts(v: &View, part: u32) -> Vec<Contacts> {
         (&[_, _, _, _, _, _], _) if !is_pushed => one(Touch::Choice, vec![triple(0), triple(3)]),
         _ => Vec::new(),
     }
+}
+
+/// The two contacts of a dial that turns without an end, that which is first clockwise, and what they share. Then those of
+/// its button, if it has one.
+pub(crate) fn dial(v: &View, part: u32) -> Option<([PadRef; 3], Option<[PadRef; 2]>)> {
+    if !has(&v.about(part), &["ENCODER", "ROTARYENCODER", "ROTARY_ENCODER"]) {
+        return None;
+    }
+    let at = |name: &str| v.by_number(part).into_iter().find(|r| v.roles.pad(*r).number == name && v.net(*r) != NetId::NONE);
+    let button = at("S1").zip(at("S2")).map(|(a, b)| [a, b]);
+    Some(([at("A")?, at("B")?, at("C")?], button))
 }
 
 /// Whether two pads are of these nets, either way around.

@@ -1,5 +1,5 @@
 # Autorouter
-How it is measured, and the numbers: `autorouter-tests.md`.
+How it is measured, and the numbers: `autorouter-tests.md`. What learning would bring (nothing beyond luck, as measured): `learning.md`.
 
 ## Goals
 - The best autorouter there is, not only better than Altium's. Report the numbers honestly.
@@ -106,6 +106,30 @@ How it is measured, and the numbers: `autorouter-tests.md`.
 - When ways get better, each net looks only between all others. So a line stays below the board because of a neighbour that could just as well go elsewhere. Now a net that would have a much better way alone gets it, up to ten others in its way look for a new one, and all that is kept only if the sum is better.
 - It is worth most on full boards (BeagleBone Black: 1,157 to 1,114 vias, 25 s) and may look at no more than twice as many points as all before it.
 - Vias in fast signals below large chips are still behind people: 285 beside 218 there, 660 beside 382 on BeagleBone AI. The rounds that look for room decide which layer a line is on, with cheap vias, and what comes after moves few of them.
+
+## Equal circuits (`alike.rs`)
+Channels, phases of a motor, memories and lights that stand alike get the same tracks, vias between areas included. `ecad_repeat::standing_alike` finds them by the
+places of their pads (`stand.rs`), moved, turned, mirrored or on the other side: what `circuits` finds by wiring and at least half of which lies alike.
+- After the board is routed, one of them is taken as the model: the one whose own copper costs least (length by the price of its layer, 12 mm for a via, 20 mm for each way that has to lead out of
+  it), plus what has no room in the others. A circuit that somebody routed by hand goes before all others, also if it costs more; what somebody
+  laid in the others stays as it is. Trap: the first version counted how many pads a circuit's own tracks join. That took the circuit with the *most* copper, as others had left the same to areas: 43 vias more on issue14559 instead of 9 less.
+- Each piece of the model that keeps all rules in a copy (`World::fits`) replaces the copy's own. Pieces without room are left out, and both lines of a pair with them. What is in the way of
+  new pieces goes, and the usual router lays what is open then, with all equal copper fixed. Loose ends are cut first, as the copies
+  would be led back to their old tracks by them (garland 86 % equal instead of 96). If that makes the board dearer or a fast signal longer, it tries once more with them (D0+ of issue22826).
+- What only a copy has stays: tracks at pads that are free in the model, or at parts it lacks. Trap: they were taken away like the rest and laid anew, and issue14559 had its USB lines apart.
+  Vias between areas lead to no pad, but they do follow the model (multichannel_mixer lost 28 equal ones when they did not).
+  Pairs and fast signals that lead past a copy don't make way either (`stays` in `lay_alike`).
+- Where most of a board is equal circuits (at least half of its tracks), the second round for fewer vias (`fewer.rs`) starts with the tracks of one circuit in all of them, and only the rest is
+  laid anew. That takes less time and costs less on multichannel_mixer. With fewer equal tracks it was slower and not better (issue22826 10 s, issue14559 19 s more).
+- The router that lays the rest places the points of its grid between tracks only within 2 mm of what is missing (`Task::missing`). With the whole board, garland took 47 s for it.
+  Most of that were its mains with 8 mm distance to all else: maps are now drawn only where somebody could still be. With the same tracks, that board takes 38 s in all instead of 70.
+- If something stays open, the copies give up tracks near those places, 0.5 mm around them first, then 1.5, 5 and all of them. If the board got more than 1 % dearer, the
+  nets that cost most do. So do pairs whose lines lie apart for a millimetre more than before, and fast signals that take longer ways (`harmed`): the plug of USB-C is a circuit
+  that lies like itself turned by 180 degrees, and its copy tore the two lines apart. A net that was given up keeps what it had before. So in the end it is the old board at worst, and never one with more open.
+- What differs is told with its reason (`Copied::why`): no room, another way out, a part that stands differently.
+- Stub ends at the border of a circuit stay while the rest is routed, and go at the end if nobody used them.
+- A trial of a placement leaves it out (`no_alike`), and so does who routes only some nets. `complete` in `ecad-finish` calls `of_routed` once all is laid.
+- Off: `ROUTE_ALIKE` = `no`, `--alike no`, *Equal tracks for equal circuits* in the window. `copies BOARD...` (example) does it on boards that are routed, `alike BOARD...` (example of `ecad-repeat`) only looks.
 
 ## Vias in pads
 - Open holes only stand in pads that lead heat away: large ones of chips, transistors and LEDs, and tabs that are more than twice as large as the other pads of their part. All other pads only hold a part (`Pin.keeps_solder`, `find_cold_pads`), and a hole would draw their solder off, however large they are. Touch keys and the like, where the solder mask is closed, may have holes: nothing is soldered there (issue5093 has eight that can be reached no other way). Contacts of plugs at the edge of a board have none either. Before, capacitors, diodes and the contacts of a USB plug got some (`quality` counts them).

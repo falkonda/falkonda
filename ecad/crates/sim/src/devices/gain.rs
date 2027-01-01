@@ -5,6 +5,7 @@ use crate::matrix::{Complex, Entry};
 use crate::state::{Sim, SmallSignal};
 use ecad_spice::{Element, Kind};
 
+#[derive(Clone)]
 pub struct Gain {
     /// For sources of voltage.
     branch: Option<Branch>,

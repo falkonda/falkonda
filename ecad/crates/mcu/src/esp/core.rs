@@ -4,6 +4,7 @@ use super::model::Model;
 use super::ops::{Kind, Op, decode, is_long};
 use super::parts::Parts;
 use super::space::Space;
+use crate::Probe;
 
 /// Why a program can't go on, as the processor names it.
 pub mod cause {
@@ -114,6 +115,13 @@ impl Code {
                 break;
             }
         }
+        // What waits for a value waits for it behind the end of a piece too.
+        if loads != 0
+            && let (Some(low), Some(high)) = (space.load(at, 2), space.load(at.wrapping_add(2), 2).or(Some(0)))
+        {
+            let op = decode(low as u16, high as u16, at);
+            spent += u16::from(op.a == loads || op.b == loads && op.kind != Kind::Control);
+        }
         // One more, for how long it takes in all.
         self.ops.push(Op { kind: Kind::Nop, d: 0, a: 0, b: 0, v: 0 });
         self.before.push((spent, ((at.wrapping_sub(pc)) >> 1) as u16));
@@ -136,7 +144,7 @@ pub struct Cpu {
     pub now: u64,
     pub step: u32,
     /// An address that is watched for a store of its own.
-    alone: Option<u32>,
+    pub(super) alone: Option<u32>,
     pub is_machine: bool,
     pub status: u32,
     pub table: u32,
@@ -281,7 +289,7 @@ impl Cpu {
     }
 
     /// Runs a piece of the program, but nothing that would begin at the limit or later.
-    pub fn piece(&mut self, code: &mut Code, space: &mut Space, parts: &mut Parts, limit: u64) {
+    pub fn piece(&mut self, code: &mut Code, space: &mut Space, parts: &mut Parts, probe: &mut Probe, limit: u64) {
         let slot = code.find(self.pc, space);
         let first = slot.first as usize;
         let Some(all) = code.ops.get(first..first + usize::from(slot.count)) else { return };
@@ -297,6 +305,13 @@ impl Cpu {
             while count > 1 && at(count - 1) >= limit {
                 count -= 1;
             }
+        }
+        if probe.is_on {
+            // It ends before each place where it may have to stand.
+            let is_end = |k: &usize| {
+                all[*k].kind == Kind::Break || probe.is_stop(slot.pc.wrapping_add(u32::from(before[*k].1) * 2))
+            };
+            count = if probe.is_close() { 1 } else { (1..count).find(is_end).unwrap_or(count) };
         }
         let (mut to, mut more) = (None, 0);
         let mut fault: Option<Fault> = None;
@@ -522,6 +537,9 @@ impl Cpu {
             Some(to) if count == all.len() => to,
             _ => slot.pc.wrapping_add(u32::from(before[count].1) * 2),
         };
+        if probe.is_on {
+            probe.has_run(0, slot.pc.wrapping_add(u32::from(before[count.max(1) - 1].1) * 2));
+        }
         if let Some((cause, value)) = fault {
             self.trap(cause, value);
         }

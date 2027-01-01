@@ -1,0 +1,6 @@
+# Drivers that let a set current flow from one pin to ground, through lights that hang on a supply.
+# The start of the name, how many times the current through the resistor at the pin REXT flows at OUT if that
+# pin stands at 0.5 V, the most of it in amperes, and what it resists when the voltage left for it is too low.
+# BCR430: Infineon tells on the page of its evaluation board that 12 kOhm give 50 mA, and that it needs 135 mV
+# then. In proportion to that for other resistors, which nobody has compared.
+BCR430 1200 0.1 2.7

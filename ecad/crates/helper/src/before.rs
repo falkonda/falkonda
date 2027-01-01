@@ -1,10 +1,10 @@
-//! Draws a filter between a plug and what it feeds. The pins of the plug get a net of their own, the wires that led to
+//! Draws a filter, or a circuit that protects, between a plug and what it feeds. The pins of the plug get a net of their own, the wires that led to
 //! them go away as far as they led nowhere else, and the filter joins the two.
 
 use crate::place::{At, DOWN, Drawer, LEFT, Plan, RIGHT, Thing, Tip, UP, carry_out, steps, width_of};
-use crate::room::{Room, STEP, on};
+use crate::room::{Room, STEP, Shape, on};
 use ecad_edit::EditError;
-use ecad_geom::{Pt, pt};
+use ecad_geom::{Pt, Rect, pt};
 use ecad_schematic::{Design, Item, LabelKind, Nets, Power};
 use ecad_sexpr::NodeId;
 use std::collections::{BTreeMap, BTreeSet};
@@ -22,6 +22,18 @@ pub enum Spot {
     Behind,
     /// Between the capacitors behind the coil and ground.
     Resistor,
+    /// A transistor in the supply, in place of the coil, that closes when it comes the wrong way round.
+    Back,
+    /// One behind it that closes when it gets too high.
+    Over,
+    /// From their gates to ground, and a diode that holds the gates.
+    Gate,
+    GateZener,
+    /// Closes the second transistor, with the resistor at its base, its diode to ground, and the resistor before that.
+    Off,
+    OffZener,
+    OffBase,
+    OffLine,
 }
 
 /// A part of a filter.
@@ -63,76 +75,136 @@ enum Held {
     Name(NodeId),
 }
 
-/// Draws a filter before a part that power comes in through. `supply` and `ground` are the numbers of its pins.
+/// What goes before one net of a plug.
+#[derive(Clone, PartialEq, Debug)]
+pub struct Job {
+    /// The numbers of its pins.
+    pub pins: Vec<String>,
+    /// What the net behind is called if nobody gave it a name.
+    pub name: String,
+    /// What the name of the net at the plug has behind it: `_IN`.
+    pub mark: &'static str,
+    pub pieces: Vec<Piece>,
+}
+
+/// Draws a filter before a part that power comes in through. `title` is what undoing it is called, `supply` and
+/// `ground` are the numbers of its pins.
 pub fn before(
     design: &mut Design,
+    title: &str,
     plug: &str,
     supply: &[String],
     ground: &[String],
     pieces: &[Piece],
 ) -> Result<Put, EditError> {
+    before_all(design, title, plug, ground, &[Job { pins: supply.to_vec(), name: "VIN".to_owned(), mark: "_IN", pieces: pieces.to_vec() }])
+}
+
+/// The same for several nets of a plug, in one step that can be undone. A plug without ground gets that of the board.
+pub fn before_all(design: &mut Design, title: &str, plug: &str, ground: &[String], jobs: &[Job]) -> Result<Put, EditError> {
     let nets = Nets::new(design);
     let left = |why: String| Ok(Put { left: Some(why), ..Put::default() });
-    let found = [supply, ground].map(|numbers| pins(design, &nets, plug, numbers));
-    let [supply, ground] = found;
-    let (Some(first), Some(low)) = (supply.first().copied(), ground.first().copied()) else {
+    let supplies: Vec<Vec<At>> = jobs.iter().map(|j| pins(design, &nets, plug, &j.pins)).collect();
+    let ground = pins(design, &nets, plug, ground);
+    let needs_low = jobs.iter().flat_map(|j| &j.pieces).any(|p| p.spot == Spot::Choke);
+    if supplies.is_empty() || supplies.iter().any(Vec::is_empty) || needs_low && ground.is_empty() {
         return left(format!("{plug} isn't in the schematic with these pins. Bring the board and the schematic together first"));
-    };
-    let sheet = design.parts[first.part].sheet;
-    if supply.iter().chain(&ground).any(|p| design.parts[p.part].sheet != sheet) {
+    }
+    let low = ground.first().copied();
+    let sheet = design.parts[supplies[0][0].part].sheet;
+    if supplies.iter().flatten().chain(&ground).any(|p| design.parts[p.part].sheet != sheet) {
         return left(format!("the pins of {plug} are on more than one page"));
     }
-    let (Some(net), Some(low_net)) = (first.net, low.net) else {
+    if supplies.iter().any(|s| s[0].net.is_none()) || low.is_some_and(|l| l.net.is_none()) {
         return left(format!("the pins of {plug} aren't connected in the schematic"));
+    }
+    let low_net = low.and_then(|l| l.net);
+    let is_other = |(i, s): (usize, &Vec<At>)| {
+        let own = s[0].net;
+        s.iter().any(|p| p.net != own) || own == low_net || supplies[..i].iter().any(|o| o[0].net == own)
     };
-    if supply.iter().any(|p| p.net != first.net) || net == low_net {
+    if supplies.iter().enumerate().any(is_other) {
         return left(format!("the pins of {plug} are connected in another way in the schematic than on the board"));
     }
-    let has_choke = pieces.iter().any(|p| p.spot == Spot::Choke);
-    let ground: Vec<At> = ground.into_iter().filter(|p| p.net == low.net).collect();
+    let ground: Vec<At> = ground.into_iter().filter(|p| p.net == low_net).collect();
     let mut drawer = Drawer::new(design, &nets);
     let mut room = Room::new(design, sheet);
 
-    let cuts = [(net, &supply, true), (low_net, &ground, has_choke)].map(|(net, pins, is_cut)| match is_cut {
-        true => cut(design, &nets, net, sheet, pins),
-        false => Some(Cut::default()),
-    });
-    let [Some(own), Some(lower)] = cuts else {
+    let owns: Option<Vec<Cut>> = supplies.iter().map(|s| cut(design, &nets, s[0].net?, sheet, s)).collect();
+    let lower = if needs_low { low_net.and_then(|n| cut(design, &nets, n, sheet, &ground)) } else { Some(Cut::default()) };
+    let (Some(owns), Some(lower)) = (owns, lower) else {
         return left(format!("another part sits right on a pin of {plug}. Draw a wire between them first"));
     };
-    let gone: Vec<NodeId> = own.erased.iter().chain(&lower.erased).copied().collect();
+    let gone: Vec<NodeId> = owns.iter().chain([&lower]).flat_map(|c| &c.erased).copied().collect();
     room.free(design, sheet, &gone);
     drawer.rooms.insert(sheet, room);
     drawer.things.extend(gone.iter().map(|n| Thing::Erase(*n)));
-    drawer.things.extend(own.wires.iter().chain(&lower.wires).map(|w| Thing::Wire(w.clone())));
+    drawer.things.extend(owns.iter().chain([&lower]).flat_map(|c| &c.wires).map(|w| Thing::Wire(w.clone())));
 
+    let mut splits = Vec::new();
+    let places = |pins: &[At]| pins.iter().map(|p| (p.part, p.index)).collect::<Vec<_>>();
+    let mut called = None;
+    for ((job, supply), own) in jobs.iter().zip(&supplies).zip(&owns) {
+        let has_choke = job.pieces.iter().any(|p| p.spot == Spot::Choke);
+        let low = low.filter(|_| has_choke).map(|l| (l, &ground[..], &lower));
+        splits.push(places(supply));
+        splits.extend(has_choke.then(|| places(&ground)));
+        let tip = low_tip(&drawer, ground.first().copied());
+        match draw(&mut drawer, plug, sheet, supply, own, low, tip, job) {
+            Ok(name) => _ = called.get_or_insert(name),
+            Err(why) => return left(why),
+        }
+    }
+    let plan = Plan { sheet, things: drawer.things, joins: drawer.joins, splits, names: drawer.names };
+    let parts = carry_out(design, title, &nets, &[plan])?;
+    Ok(Put { parts, name: called.unwrap_or_default(), left: None })
+}
+
+fn low_tip(drawer: &Drawer, low: Option<At>) -> Tip {
+    low.and_then(|l| drawer.given(l)).unwrap_or_else(|| Tip::Power(drawer.ground.clone()))
+}
+
+/// Draws one of them. `low` is there if it parts ground too: its first pin, all of them, and what was taken off. Gives
+/// the name of the net at the plug, or says why not.
+#[allow(clippy::too_many_arguments)]
+fn draw(
+    drawer: &mut Drawer,
+    plug: &str,
+    sheet: usize,
+    supply: &[At],
+    own: &Cut,
+    low: Option<(At, &[At], &Cut)>,
+    low_tip: Tip,
+    job: &Job,
+) -> Result<String, String> {
+    let (first, pieces) = (supply[0], &job.pieces[..]);
     // How the rest of the net is reached. If nobody gave it a name, it gets one where the wire came in.
     let mut goes_on = |at: At, cut: &Cut, name: &str| {
         drawer.given(at).or_else(|| {
             let &(end, out) = cut.ends.first()?;
-            let tip = Tip::Label(LabelKind::Local, free_name(&drawer, name));
+            let tip = Tip::Label(LabelKind::Local, free_name(drawer, name));
             drawer.things.push(Thing::Tip { tip: tip.clone(), at: end, out, ground: false });
             Some(tip)
         })
     };
-    let to = goes_on(first, &own, "VIN");
-    let low_tip = match has_choke {
-        true => goes_on(low, &lower, "GND"),
-        false => drawer.given(low).or(Some(Tip::Power(drawer.ground.clone()))),
+    let to = goes_on(first, own, &job.name);
+    let low_tip = match low {
+        Some((at, _, cut)) => goes_on(at, cut, "GND"),
+        None => Some(low_tip),
     };
     let (Some(to), Some(low_tip)) = (to, low_tip) else {
-        return left(format!("the net at {plug} has no name on this page. Put a label on it first"));
+        return Err(format!("the net at {plug} has no name on this page. Put a label on it first"));
     };
 
     // The pins of the plug get names of their own.
     let mut name_pins = |pins: &[At], tip: &Tip| {
         let (Tip::Power(base) | Tip::Label(_, base)) = tip;
-        let own = Tip::Label(LabelKind::Local, free_name(&drawer, &format!("{base}_IN")));
+        let own = Tip::Label(LabelKind::Local, free_name(drawer, &format!("{base}{}", job.mark)));
         drawer.name_pins(pins, &own);
         own
     };
-    let from = name_pins(&supply, &to);
-    let low_from = has_choke.then(|| name_pins(&ground, &low_tip));
+    let from = name_pins(supply, &to);
+    let low_from = low.map(|l| name_pins(l.1, &low_tip));
 
     let words = pieces.iter().filter(|p| !matches!(p.spot, Spot::Choke | Spot::Coil)).map(|p| p.value.chars().count());
     let pitch = (words.max().unwrap_or(4) as i32 + 7) / 2 * 2;
@@ -141,12 +213,21 @@ pub fn before(
     let has = |spot: Spot| pieces.iter().filter(|p| p.spot == spot).count() as i32;
     let across = has(Spot::First) + has(Spot::Behind);
     let long = left_side + 12 * has(Spot::Choke) + 10 * has(Spot::Coil) + pitch * across + 4 + lead(&to);
-    let low_end = if has(Spot::Resistor) > 0 { 13 } else { 7 };
+    let switches = switches(pieces);
+    let long = long + switches.as_ref().map_or(0, |s| s.long);
+    let low_end = match &switches {
+        Some(s) => s.high,
+        None if has(Spot::Resistor) > 0 => 13,
+        None => 7,
+    };
     let size = pt(long * STEP, (7 + low_end + 5) * STEP);
     let near = first.tip + steps(first.out, 8 + left_side) + pt(first.out.x * size.x / 2, first.out.y * size.y / 2);
     let Some(corner) = drawer.rooms[&sheet].place(size, near, first.tip) else {
-        return left("there is no room for it on the page. Take a larger page, or move something".to_owned());
+        return Err("there is no room for it on the page. Take a larger page, or move something".to_owned());
     };
+    if let Some(room) = drawer.rooms.get_mut(&sheet) {
+        room.take(&Shape { boxes: vec![Rect { min: corner, max: corner + size }], ..Shape::default() });
+    }
 
     let rail = corner + steps(DOWN, 7) + steps(RIGHT, left_side);
     let mut x = 0;
@@ -177,20 +258,26 @@ pub fn before(
     }
     x += 2;
     for p in of(Spot::First) {
-        things.push(part(p, at(x, 3), 0));
+        things.push(part(p, at(x, 3), if is_diode(p) { 3 } else { 0 }));
         things.push(lowest(at(x, 6)));
         x += pitch;
     }
     if let Some(p) = of(Spot::Coil).next() {
         // Not farther from the last capacitor than it has to be.
         things.push(Thing::Wire(vec![at(start, 0), at(x, 0)]));
-        things.push(part(p, at(x + 3, 0), 1));
+        things.push(part(p, at(x + 3, 0), if is_diode(p) { 2 } else { 1 }));
         (start, x) = (x + 6, x + 8);
+    }
+    if let Some(s) = switches {
+        things.extend(s.parts.into_iter().map(|(p, x, y, quarters)| part(p, at(start + x, y), quarters)));
+        things.extend(s.wires.into_iter().map(|w| Thing::Wire(w.into_iter().map(|(x, y)| at(start + x, y)).collect())));
+        things.extend(s.lows.into_iter().map(|(x, y)| lowest(at(start + x, y))));
+        (start, x) = (start + s.long, start + s.long + 2);
     }
     let resistor = of(Spot::Resistor).next();
     let behind = has(Spot::Behind);
     for (i, p) in of(Spot::Behind).enumerate() {
-        things.push(part(p, at(x, 3), 0));
+        things.push(part(p, at(x, 3), if is_diode(p) { 3 } else { 0 }));
         if resistor.is_none() {
             things.push(lowest(at(x, 6)));
         } else if i > 0 {
@@ -209,13 +296,89 @@ pub fn before(
     things.push(Thing::Tip { tip: to, at: at(end, 0), out, ground: false });
     drawer.things.extend(things);
 
-    let places = |pins: &[At]| pins.iter().map(|p| (p.part, p.index)).collect::<Vec<_>>();
-    let mut splits = vec![places(&supply)];
-    splits.extend(has_choke.then(|| places(&ground)));
-    let plan = Plan { sheet, things: drawer.things, joins: drawer.joins, splits, names: drawer.names };
-    let parts = carry_out(design, "Add an EMI filter", &nets, &[plan])?;
     let (Tip::Power(name) | Tip::Label(_, name)) = from;
-    Ok(Put { parts, name, left: None })
+    Ok(name)
+}
+
+/// Whether a part is a diode, which lies with its cathode to the left.
+fn is_diode(p: &Piece) -> bool {
+    p.symbol.starts_with("Device:D_")
+}
+
+/// Transistors in a line with what they need, in steps from where the line begins.
+struct Switches<'a> {
+    /// Each with its middle and how it is turned.
+    parts: Vec<(&'a Piece, i32, i32, u32)>,
+    wires: Vec<Vec<(i32, i32)>>,
+    /// Where ground goes.
+    lows: Vec<(i32, i32)>,
+    /// How far the line goes on, and how deep it gets.
+    long: i32,
+    high: i32,
+}
+
+/// Lays out the transistors: both have their sources in the middle, and one line under them joins their gates.
+fn switches(pieces: &[Piece]) -> Option<Switches<'_>> {
+    let of = |spot: Spot| pieces.iter().find(|p| p.spot == spot);
+    let (back, over) = (of(Spot::Back), of(Spot::Over));
+    if back.is_none() && over.is_none() {
+        return None;
+    }
+    let mut out = Switches { parts: Vec::new(), wires: Vec::new(), lows: Vec::new(), long: 0, high: 0 };
+    /// How deep the line of the gates lies.
+    const LINE: i32 = 10;
+    /// Room for the name of a part beside it.
+    const NAME: i32 = 12;
+    let mut x = 0;
+    let mut gates = Vec::new();
+    if let Some(p) = back {
+        out.parts.push((p, 4, 2, 1));
+        gates.push(4);
+        x = 8;
+    }
+    let middle = x;
+    if let Some(p) = of(Spot::GateZener) {
+        x += 6;
+        out.parts.push((p, x, 3, 3));
+        out.wires.push(vec![(x, 6), (x, LINE)]);
+        gates.push(x);
+        x += NAME - 4;
+    }
+    if let (Some(off), Some(zener), Some(base), Some(line)) = (of(Spot::Off), of(Spot::OffZener), of(Spot::OffBase), of(Spot::OffLine)) {
+        // Its emitter on top, its base to the right.
+        x += 6;
+        out.parts.push((off, x, 6, 2));
+        out.wires.extend([vec![(x - 2, 0), (x - 2, 2)], vec![(x + 4, 6), (x + NAME, 6), (x + NAME, LINE + 2)]]);
+        gates.push(x - 2);
+        x += NAME;
+        out.parts.extend([(base, x, 3, 0), (line, x, LINE + 5, 0), (zener, x, LINE + 11, 3)]);
+        out.lows.push((x, LINE + 14));
+        out.high = LINE + 15;
+        x += 6;
+    }
+    if let Some(p) = over {
+        let center = x + 4;
+        out.wires.push(vec![(middle, 0), (x, 0)]);
+        out.parts.push((p, center, 2, 7));
+        gates.push(center);
+        x += 8;
+    } else if x > middle {
+        out.wires.push(vec![(middle, 0), (x, 0)]);
+    }
+    for g in back.map(|_| 4).into_iter().chain(over.map(|_| x - 4)) {
+        out.wires.push(vec![(g, 6), (g, LINE)]);
+    }
+    gates.sort();
+    if let Some(first) = gates.first() {
+        out.wires.extend(gates.windows(2).map(|w| vec![(w[0], LINE), (w[1], LINE)]));
+        if let Some(p) = of(Spot::Gate) {
+            out.parts.push((p, *first, LINE + 3, 0));
+            out.lows.push((*first, LINE + 6));
+            out.high = out.high.max(LINE + 7);
+        }
+    }
+    out.long = x;
+    Some(out)
 }
 
 /// The pins of a part with these numbers, and what is hidden below them.

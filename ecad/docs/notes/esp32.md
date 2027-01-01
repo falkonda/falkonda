@@ -50,6 +50,7 @@ Goal: a board with an ESP32 runs the program that would be flashed, unchanged, f
 - FreeRTOS waits with `wfi` between ticks, so waiting is no sleep.
 - What the flash is told stands in its address register as it is, whatever length the address has: bits beyond 24 are its mode.
 - What is burnt in writes to address 0 before light sleep, and real chips let that pass although the memory there is closed (`is_let_go`).
+- Zephyr builds images without the description of a program, loaded whole into memory ("simple boot"). They go where the bootloader would (`starts_by_itself` in `esp/image.rs`). Its ELF file can't be used: the `.bin` beside it is taken.
 
 ## How it is checked
 - Instructions against QEMU (`qemu-system-riscv32`): the example `against_rv` puts random registers into random instructions, `against_rv c3|c6|h2 60 100`: 3,960 (C3) and 4,680 (C6, H2) instructions with 100 states each, 0 differ.

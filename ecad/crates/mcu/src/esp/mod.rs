@@ -8,6 +8,7 @@ mod core;
 mod cores;
 pub mod image;
 mod legs;
+mod looks;
 pub(crate) mod memory;
 pub mod model;
 mod ops;
@@ -106,6 +107,7 @@ pub struct EspKept {
     parts: Parts,
     table: Table,
     page: u32,
+    probe: crate::Probe,
 }
 
 /// A processor with its program and its parts.
@@ -117,6 +119,8 @@ pub struct Esp {
     parts: Parts,
     /// The frequency of its quartz. Everything runs faster or slower with it.
     quartz: f64,
+    /// What a debugger has asked for.
+    pub probe: crate::Probe,
 }
 
 impl Esp {
@@ -131,6 +135,7 @@ impl Esp {
             space: Space::new(map, burnt.rom.clone(), memory),
             parts: Parts::new(burnt.resets.clone(), burnt.front),
             quartz,
+            probe: crate::Probe::default(),
         };
         if model == Model::First {
             // Its table is for the memory beside it, too, which has smaller pages.
@@ -170,6 +175,7 @@ impl Esp {
             parts: self.parts.light(),
             table: self.space.table,
             page: self.space.page,
+            probe: self.probe.clone(),
         }
     }
 
@@ -182,6 +188,7 @@ impl Esp {
         self.space.other_table |= self.space.table != kept.table || self.space.page != kept.page;
         self.space.table = kept.table;
         self.space.page = kept.page;
+        self.probe.clone_from(&kept.probe);
     }
 
     /// Nobody goes back to before this moment any more.
@@ -308,7 +315,9 @@ impl Esp {
             if self.cores.now() >= last {
                 return Stop::Time;
             }
-            self.cores.go(&mut self.codes, &mut self.space, &mut self.parts, last);
+            if self.cores.go(&mut self.codes, &mut self.space, &mut self.parts, &mut self.probe, last) {
+                return Stop::Halt;
+            }
         }
     }
 

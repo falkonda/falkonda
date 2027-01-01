@@ -211,7 +211,7 @@ impl App {
         self.settle();
         self.cancel_move();
         if !self.halves().any(|d| d.pages.is_some()) {
-            return self.tell(say!("The table is for a schematic. This board has none"), true);
+            return self.tell(say!("The table is for a schematic. This board has none"), false);
         }
         if !self.on_schematic() {
             self.switch();

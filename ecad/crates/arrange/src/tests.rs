@@ -1102,7 +1102,7 @@ fn loose_tracks_under_a_part_that_moved_are_laid_again() {
     let mut plan = arrange(&board, Roles::of(&board), &options, &|_| true).remove(0);
     let to = pt(20 * MM, 25 * MM);
     with_copper(&mut board, &[("15 24.4", "25 24.4", "TX", false), ("15 28", "25 28", "TX", false)], &[]);
-    plan.moves[0].to = to;
+    (plan.moves[0].to, plan.moves[0].angle) = (to, ecad_geom::Angle(90.0));
     let old = old_tracks(&board, &plan);
     assert_eq!(old, [board.tracks[0].node]);
 }
@@ -1146,7 +1146,7 @@ fn from_text(b: &Board, text: &str, part: &str, number: &str) -> f64 {
     let t = b.texts.iter().find(|t| t.text == text).unwrap();
     let f = b.footprints.iter().find(|f| f.reference() == part).unwrap();
     let p = f.pads.iter().find(|p| p.number == number).unwrap().position;
-    f64::from(t.position.x - p.x).hypot(f64::from(t.position.y - p.y)) / 1e6
+    (f64::from(t.position.x) - f64::from(p.x)).hypot(f64::from(t.position.y) - f64::from(p.y)) / 1e6
 }
 
 #[test]

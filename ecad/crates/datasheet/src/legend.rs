@@ -360,6 +360,7 @@ pub(crate) fn read(pages: &[Page]) -> Vec<Part> {
                 pages: vec![i + 1],
                 metal: None,
                 inside: head.inside.iter().copied().find(|s| s.fits(&own)),
+                only: Vec::new(),
             });
         }
     }

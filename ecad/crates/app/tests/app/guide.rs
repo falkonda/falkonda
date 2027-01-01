@@ -11,7 +11,7 @@ use std::time::Duration;
 impl Person {
     pub fn waits_for_the_path(&mut self) {
         self.wait(0.5);
-        for _ in 0..5_000 {
+        for _ in crate::person::patience() {
             if !self.app.guide.is_behind() && self.app.guide.path().is_some() {
                 return;
             }
@@ -371,7 +371,7 @@ fn ground_flows_in_with_one_click() {
     let title = "DDR_A3 has no ground under it";
     let i = p.open_in(Stage::Tracks).iter().position(|t| t == title).expect("there is none");
     p.app.fix_tip(i);
-    for _ in 0..5_000 {
+    for _ in crate::person::patience() {
         if !p.doc().board.zones[0].fills.is_empty() {
             break;
         }
@@ -429,10 +429,10 @@ fn everything_on_the_start_screen_can_be_reached_with_keys() {
         }
         stops += 1;
     }
-    // New, open, a folder, back, about, the keys, colours, new versions, preferences, and the courses.
-    assert_eq!(stops, 5 + 4 + ecad_guide::courses().len());
+    // New, from a list, open, a folder, back, about, the keys, colours, new versions, preferences, and the courses.
+    assert_eq!(stops, 6 + 4 + ecad_guide::courses().len());
 
-    // From "Open" to the right is the first course.
+    // From "From a list" to the right is the first course.
     p.presses(Key::Down);
     p.presses(Key::Right);
     p.presses(Key::Enter);

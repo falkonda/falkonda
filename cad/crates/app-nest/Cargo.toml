@@ -1,0 +1,23 @@
+# Flat parts on sheets, for laser, water, plasma and router: lays them out with little waste, says in which order and on which ways they are
+# cut, what that costs, and writes the files for the machine. Knows nothing of the window or the document: it takes outlines.
+[package]
+name = "app-nest"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+app-paper = { path = "../app-paper" }
+kern-math.workspace = true
+cavalier_contours = { version = "0.9", default-features = false }
+jagua-rs = "2.0"
+rand = { version = "0.10", default-features = false }
+rayon = "1"
+slotmap = "1.1"
+
+[dev-dependencies]
+serde_json = "1"

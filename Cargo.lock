@@ -130,28 +130,43 @@ dependencies = [
 ]
 
 [[package]]
+name = "anyhow"
+version = "1.0.105"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2cb931c189b85683d69a5cfad41d4d418671e1ac413dd209f3f2fc31e3cfd902"
+
+[[package]]
 name = "app"
 version = "0.0.1"
 dependencies = [
  "app-board",
  "app-bring",
+ "app-build",
+ "app-cable",
  "app-case",
+ "app-clip",
  "app-doc",
  "app-draw",
  "app-engine",
  "app-film",
+ "app-gear",
+ "app-make",
  "app-mesh",
  "app-mill",
+ "app-nest",
  "app-paper",
  "app-picture",
  "app-print",
  "app-run",
  "app-sketch",
+ "app-sound",
  "app-stage",
  "app-trial",
  "app-ui",
  "arboard",
+ "ecad-tell",
  "jiff",
+ "kern-form",
  "kern-math 0.4.0",
  "kern-occt",
  "kern-script 0.4.0",
@@ -183,6 +198,7 @@ dependencies = [
  "ecad-intent",
  "ecad-isolation",
  "ecad-library",
+ "ecad-product",
  "ecad-roles",
  "ecad-rules",
  "ecad-sexpr",
@@ -200,10 +216,43 @@ dependencies = [
 ]
 
 [[package]]
+name = "app-build"
+version = "0.0.1"
+dependencies = [
+ "app-stage",
+ "kern-math 0.4.0",
+ "krilla",
+ "miniz_oxide 0.9.1",
+ "rayon",
+ "skrifa 0.42.1",
+]
+
+[[package]]
+name = "app-cable"
+version = "0.0.1"
+dependencies = [
+ "app-doc",
+ "app-stage",
+ "kern-math 0.4.0",
+]
+
+[[package]]
 name = "app-case"
 version = "0.0.1"
 dependencies = [
  "app-doc",
+]
+
+[[package]]
+name = "app-clip"
+version = "0.0.1"
+dependencies = [
+ "rayon",
+ "rust_h265",
+ "rusty_aac",
+ "rusty_h264-common",
+ "rusty_h264-decoder",
+ "rusty_mp3",
 ]
 
 [[package]]
@@ -213,6 +262,7 @@ dependencies = [
  "app-joint",
  "app-paper",
  "app-sketch",
+ "kern-form",
 ]
 
 [[package]]
@@ -235,6 +285,7 @@ dependencies = [
  "app-sketch",
  "app-stage",
  "harfrust 0.7.0",
+ "kern-form",
  "kern-math 0.4.0",
  "kern-occt",
  "kern-script 0.4.0",
@@ -246,7 +297,9 @@ dependencies = [
 name = "app-film"
 version = "0.0.1"
 dependencies = [
+ "app-cable",
  "app-doc",
+ "app-gear",
  "app-picture",
  "app-stage",
  "kern-math 0.4.0",
@@ -256,10 +309,34 @@ dependencies = [
 ]
 
 [[package]]
+name = "app-gear"
+version = "0.0.1"
+dependencies = [
+ "app-joint",
+ "app-stage",
+ "kern-math 0.4.0",
+]
+
+[[package]]
 name = "app-joint"
 version = "0.0.1"
 dependencies = [
  "kern-math 0.4.0",
+]
+
+[[package]]
+name = "app-make"
+version = "0.0.1"
+dependencies = [
+ "app-doc",
+ "app-engine",
+ "app-print",
+ "app-stage",
+ "app-trial",
+ "kern-math 0.4.0",
+ "kern-occt",
+ "kern-script 0.4.0",
+ "rayon",
 ]
 
 [[package]]
@@ -284,6 +361,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "app-nest"
+version = "0.0.1"
+dependencies = [
+ "app-paper",
+ "cavalier_contours",
+ "jagua-rs",
+ "kern-math 0.4.0",
+ "rand",
+ "rayon",
+ "slotmap",
+]
+
+[[package]]
 name = "app-paper"
 version = "0.0.1"
 dependencies = [
@@ -295,6 +385,7 @@ dependencies = [
 name = "app-picture"
 version = "0.0.1"
 dependencies = [
+ "app-clip",
  "app-doc",
  "app-ui",
  "kern-math 0.4.0",
@@ -335,6 +426,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "app-sound"
+version = "0.0.1"
+dependencies = [
+ "cpal",
+ "ecad-player",
+ "pollster 0.4.0",
+ "pulseaudio",
+]
+
+[[package]]
 name = "app-stage"
 version = "0.0.1"
 dependencies = [
@@ -361,6 +462,15 @@ dependencies = [
  "harfrust 0.7.0",
  "skrifa 0.42.1",
  "unicode-segmentation",
+]
+
+[[package]]
+name = "approx"
+version = "0.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cab112f0a86d568ea0e627cc1d6be74a1e9cd55214684db5561995f6dad897c6"
+dependencies = [
+ "num-traits",
 ]
 
 [[package]]
@@ -582,6 +692,12 @@ dependencies = [
  "dunce",
  "pkg-config",
 ]
+
+[[package]]
+name = "base64"
+version = "0.22.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "72b3254f16251a8381aa12e40e3c4d2f0199f8c6508fbecb9d91f575e0fbb8c6"
 
 [[package]]
 name = "base64"
@@ -811,6 +927,18 @@ dependencies = [
  "rustix 1.1.7",
  "wayland-backend",
  "wayland-client",
+]
+
+[[package]]
+name = "cavalier_contours"
+version = "0.9.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "85e06038a969c5e4d93565f12b044814d3b1a48d50c4ef868d588e79956fea51"
+dependencies = [
+ "ahash",
+ "num-traits",
+ "smallvec",
+ "static_aabb2d_index",
 ]
 
 [[package]]
@@ -1152,6 +1280,38 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f27ae1dd37df86211c42e150270f82743308803d90a6f6e6651cd730d5e1732f"
 
 [[package]]
+name = "dashu-base"
+version = "0.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a64b04cdfc4c8533100fe00304eb9687173bda47b1f1dac8af12ba13712ed49d"
+
+[[package]]
+name = "dashu-int"
+version = "0.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b6ee98721d5d223e5b64b642dd9588b79d9ef415554b13720308b77d628c3be6"
+dependencies = [
+ "cfg-if",
+ "dashu-base",
+ "num-modular",
+ "num-traits",
+ "rustversion",
+ "static_assertions",
+]
+
+[[package]]
+name = "dashu-ratio"
+version = "0.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "727613e0312d442301147d9e45eb2e7c2797230fc6d223a2c51ecf0e98dfeb5e"
+dependencies = [
+ "dashu-base",
+ "dashu-int",
+ "num-traits",
+ "rustversion",
+]
+
+[[package]]
 name = "dasp_sample"
 version = "0.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1383,7 +1543,9 @@ dependencies = [
  "ecad-collection",
  "ecad-compute",
  "ecad-connect",
+ "ecad-count",
  "ecad-datasheet",
+ "ecad-debug",
  "ecad-diff",
  "ecad-draft",
  "ecad-drawing",
@@ -1409,13 +1571,16 @@ dependencies = [
  "ecad-instead",
  "ecad-intent",
  "ecad-isolation",
+ "ecad-jig",
  "ecad-keys",
+ "ecad-lamp",
  "ecad-library",
  "ecad-link",
  "ecad-mate",
  "ecad-measured",
  "ecad-mend",
  "ecad-merge",
+ "ecad-metal",
  "ecad-migrate",
  "ecad-mill",
  "ecad-neat",
@@ -1426,6 +1591,7 @@ dependencies = [
  "ecad-panel",
  "ecad-paper",
  "ecad-parts",
+ "ecad-pattern",
  "ecad-pinout",
  "ecad-pins",
  "ecad-player",
@@ -1460,6 +1626,7 @@ dependencies = [
  "ecad-space",
  "ecad-specctra",
  "ecad-stackup",
+ "ecad-starter",
  "ecad-stencil",
  "ecad-step",
  "ecad-swap",
@@ -1471,11 +1638,13 @@ dependencies = [
  "ecad-thrift",
  "ecad-together",
  "ecad-trace",
+ "ecad-trade",
  "ecad-tune",
  "ecad-u3d",
  "ecad-update",
  "ecad-vna",
  "ecad-wave",
+ "ecad-winding",
  "pollster 0.4.0",
  "rayon",
  "rfd",
@@ -1500,6 +1669,8 @@ dependencies = [
  "ecad-edit",
  "ecad-geom",
  "ecad-intent",
+ "ecad-lamp",
+ "ecad-pattern",
  "ecad-poly",
  "ecad-project",
  "ecad-repeat",
@@ -1543,6 +1714,7 @@ dependencies = [
  "ecad-intent",
  "ecad-poly",
  "ecad-project",
+ "ecad-repeat",
  "ecad-roles",
  "ecad-rules",
  "ecad-sexpr",
@@ -1633,6 +1805,7 @@ dependencies = [
  "ecad-signal",
  "ecad-sim",
  "ecad-spice",
+ "ecad-winding",
  "rayon",
 ]
 
@@ -1776,6 +1949,7 @@ dependencies = [
  "ecad-compute",
  "ecad-connect",
  "ecad-datasheet",
+ "ecad-debug",
  "ecad-diff",
  "ecad-draft",
  "ecad-drawing",
@@ -1800,12 +1974,15 @@ dependencies = [
  "ecad-instead",
  "ecad-intent",
  "ecad-isolation",
+ "ecad-jig",
+ "ecad-lamp",
  "ecad-library",
  "ecad-link",
  "ecad-mate",
  "ecad-measured",
  "ecad-mend",
  "ecad-merge",
+ "ecad-metal",
  "ecad-migrate",
  "ecad-mill",
  "ecad-neat",
@@ -1816,6 +1993,7 @@ dependencies = [
  "ecad-panel",
  "ecad-paper",
  "ecad-parts",
+ "ecad-pattern",
  "ecad-pinout",
  "ecad-pins",
  "ecad-poly",
@@ -1847,6 +2025,7 @@ dependencies = [
  "ecad-space",
  "ecad-specctra",
  "ecad-stackup",
+ "ecad-starter",
  "ecad-stencil",
  "ecad-step",
  "ecad-swap",
@@ -1857,11 +2036,13 @@ dependencies = [
  "ecad-thrift",
  "ecad-together",
  "ecad-trace",
+ "ecad-trade",
  "ecad-tune",
  "ecad-u3d",
  "ecad-update",
  "ecad-vna",
  "ecad-wave",
+ "ecad-winding",
  "png",
  "rayon",
  "serde_json",
@@ -1923,6 +2104,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-count"
+version = "0.2.0"
+dependencies = [
+ "ecad-save",
+ "serde_json",
+ "ureq",
+]
+
+[[package]]
 name = "ecad-datasheet"
 version = "0.2.0"
 dependencies = [
@@ -1932,6 +2122,15 @@ dependencies = [
  "hayro-interpret",
  "hayro-syntax",
  "kurbo",
+]
+
+[[package]]
+name = "ecad-debug"
+version = "0.2.0"
+dependencies = [
+ "ecad-bench",
+ "ecad-board",
+ "flate2",
 ]
 
 [[package]]
@@ -2205,9 +2404,12 @@ dependencies = [
  "ecad-heat",
  "ecad-intent",
  "ecad-isolation",
+ "ecad-lamp",
  "ecad-library",
+ "ecad-metal",
  "ecad-panel",
  "ecad-paper",
+ "ecad-pattern",
  "ecad-poly",
  "ecad-project",
  "ecad-repeat",
@@ -2434,8 +2636,44 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-jig"
+version = "0.2.0"
+dependencies = [
+ "earcut",
+ "ecad-bench",
+ "ecad-board",
+ "ecad-compute",
+ "ecad-geom",
+ "ecad-library",
+ "ecad-poly",
+ "ecad-probes",
+ "ecad-roles",
+ "ecad-save",
+ "ecad-schematic",
+ "ecad-shape",
+ "ecad-solid",
+ "ecad-space",
+ "ecad-step",
+]
+
+[[package]]
 name = "ecad-keys"
 version = "0.2.0"
+
+[[package]]
+name = "ecad-lamp"
+version = "0.2.0"
+dependencies = [
+ "ecad-board",
+ "ecad-geom",
+ "ecad-pattern",
+ "ecad-poly",
+ "ecad-roles",
+ "ecad-rules",
+ "ecad-sexpr",
+ "ecad-shape",
+ "rayon",
+]
 
 [[package]]
 name = "ecad-legacy"
@@ -2550,6 +2788,22 @@ version = "0.2.0"
 dependencies = [
  "ecad-sexpr",
  "serde_json",
+]
+
+[[package]]
+name = "ecad-metal"
+version = "0.2.0"
+dependencies = [
+ "ecad-board",
+ "ecad-classes",
+ "ecad-draft",
+ "ecad-drc",
+ "ecad-geom",
+ "ecad-isolation",
+ "ecad-roles",
+ "ecad-rules",
+ "ecad-sexpr",
+ "ecad-shape",
 ]
 
 [[package]]
@@ -2708,6 +2962,16 @@ dependencies = [
  "ecad-sexpr",
  "flate2",
  "zip",
+]
+
+[[package]]
+name = "ecad-pattern"
+version = "0.2.0"
+dependencies = [
+ "ecad-board",
+ "ecad-geom",
+ "ecad-poly",
+ "ecad-roles",
 ]
 
 [[package]]
@@ -2885,7 +3149,7 @@ name = "ecad-renew"
 version = "0.2.0"
 dependencies = [
  "aws-lc-rs",
- "base64",
+ "base64 0.23.1",
  "ecad-save",
  "lzma-rust2",
  "serde_json",
@@ -3003,7 +3267,7 @@ dependencies = [
  "ecad-schematic",
  "ecad-sexpr",
  "ecad-text",
- "i_overlay",
+ "i_overlay 9.5.0",
  "rayon",
 ]
 
@@ -3126,6 +3390,7 @@ dependencies = [
  "ecad-sim",
  "ecad-spice",
  "ecad-text",
+ "ecad-winding",
  "rayon",
  "serde_json",
 ]
@@ -3218,6 +3483,19 @@ dependencies = [
  "ecad-sexpr",
  "ecad-shape",
  "ecad-signal",
+]
+
+[[package]]
+name = "ecad-starter"
+version = "0.2.0"
+dependencies = [
+ "ecad-bench",
+ "ecad-chips",
+ "ecad-helper",
+ "ecad-intent",
+ "ecad-mcu",
+ "ecad-roles",
+ "ecad-schematic",
 ]
 
 [[package]]
@@ -3377,6 +3655,34 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-trade"
+version = "0.2.0"
+dependencies = [
+ "ecad-autoroute",
+ "ecad-bench",
+ "ecad-board",
+ "ecad-compute",
+ "ecad-connect",
+ "ecad-drc",
+ "ecad-edit",
+ "ecad-erc",
+ "ecad-fill",
+ "ecad-geom",
+ "ecad-instead",
+ "ecad-intent",
+ "ecad-library",
+ "ecad-mend",
+ "ecad-roles",
+ "ecad-rules",
+ "ecad-schematic",
+ "ecad-sexpr",
+ "ecad-shape",
+ "ecad-shops",
+ "ecad-update",
+ "rayon",
+]
+
+[[package]]
 name = "ecad-tune"
 version = "0.2.0"
 dependencies = [
@@ -3464,6 +3770,22 @@ dependencies = [
  "ecad-geom",
  "ecad-roles",
  "ecad-shape",
+]
+
+[[package]]
+name = "ecad-winding"
+version = "0.2.0"
+dependencies = [
+ "ecad-board",
+ "ecad-fields",
+ "ecad-geom",
+ "ecad-poly",
+ "ecad-rules",
+ "ecad-sexpr",
+ "ecad-shape",
+ "ecad-signal",
+ "ecad-sim",
+ "rayon",
 ]
 
 [[package]]
@@ -3577,7 +3899,7 @@ dependencies = [
 
 [[package]]
 name = "falkonda"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "app",
  "app-board",
@@ -3683,6 +4005,24 @@ name = "float-cmp"
 version = "0.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "98de4bbd547a563b716d8dfa9aad1cb19bfab00f4fa09a6a4ed21dbcf44ce9c4"
+dependencies = [
+ "num-traits",
+]
+
+[[package]]
+name = "float-cmp"
+version = "0.10.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b09cf3155332e944990140d967ff5eceb70df778b34f77d8075db46e4704e6d8"
+dependencies = [
+ "num-traits",
+]
+
+[[package]]
+name = "float_next_after"
+version = "2.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "37007738a80ea34f969af54a3390dd72cacdef654974cfd449c9f6f72dbaac10"
 
 [[package]]
 name = "fnv"
@@ -3891,6 +4231,47 @@ checksum = "85649ca51fd72272d7821adaf274ad91c288277713d9c18820d8499a7ff69e9a"
 dependencies = [
  "typenum",
  "version_check",
+]
+
+[[package]]
+name = "geo"
+version = "0.33.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "30eb1fdc57c1e5cfd11826fe0caec4b9dc7901f3758263bb506228d88c8d9e9a"
+dependencies = [
+ "float_next_after",
+ "geo-types",
+ "geographiclib-rs",
+ "i_overlay 4.5.2",
+ "log",
+ "num-traits",
+ "rand",
+ "rand_pcg",
+ "robust",
+ "rstar",
+ "sif-itree",
+]
+
+[[package]]
+name = "geo-types"
+version = "0.7.21"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c180387602f8ab649c98dd5e9540e42cdb40a62455fc4790f4d80e15d31daac5"
+dependencies = [
+ "approx",
+ "num-traits",
+ "rstar",
+ "serde",
+ "thiserror 2.0.24",
+]
+
+[[package]]
+name = "geographiclib-rs"
+version = "0.2.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c5a7f08910fd98737a6eda7568e7c5e645093e073328eeef49758cfe8b0489c7"
+dependencies = [
+ "libm",
 ]
 
 [[package]]
@@ -4174,6 +4555,16 @@ dependencies = [
 
 [[package]]
 name = "heapless"
+version = "0.8.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0bfb9eb618601c89945a70e254898da93b13be0388091d42117462b265bb3fad"
+dependencies = [
+ "hash32",
+ "stable_deref_trait",
+]
+
+[[package]]
+name = "heapless"
 version = "0.9.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "411fdef4df93751117bd9ef8caa0e7f99c65dafec5bd84313eb8e2fdd75e32f2"
@@ -4221,6 +4612,15 @@ dependencies = [
 
 [[package]]
 name = "i_float"
+version = "1.16.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "813145bb0ad5b60f55cbbf3c74cdceda1c0a9d253b35c4cc36ae0df7887cb78f"
+dependencies = [
+ "libm",
+]
+
+[[package]]
+name = "i_float"
 version = "5.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f22f48d61ab8407d1764ce387d6688028fb936c9f0e748f41c523ef90a29d449"
@@ -4230,9 +4630,27 @@ dependencies = [
 
 [[package]]
 name = "i_key_sort"
+version = "0.10.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d73d122b937fca067feb0ad74f62388920272b27c356d4df2d0cfdd59e044cf0"
+
+[[package]]
+name = "i_key_sort"
 version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "14269ee362009550495e20650ff3c2bca14a8147fe251e216760381ffed90b6f"
+
+[[package]]
+name = "i_overlay"
+version = "4.5.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8dd314b4668e2b3a12508f2e125558c82a6c0a8636fa5107a900f79ce414e450"
+dependencies = [
+ "i_float 1.16.0",
+ "i_key_sort 0.10.3",
+ "i_shape 1.18.0",
+ "i_tree 0.18.0",
+]
 
 [[package]]
 name = "i_overlay"
@@ -4240,10 +4658,19 @@ version = "9.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9ea6d146a0109540379a0675cda4672426091ed788416d9e084f4e2d6d24ee7b"
 dependencies = [
- "i_float",
- "i_key_sort",
- "i_shape",
- "i_tree",
+ "i_float 5.1.0",
+ "i_key_sort 0.12.0",
+ "i_shape 5.0.0",
+ "i_tree 0.20.0",
+]
+
+[[package]]
+name = "i_shape"
+version = "1.18.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bfa9eac533d7509a8ab87672b60ac610c17240f9ea4851d26227689fdfe349c8"
+dependencies = [
+ "i_float 1.16.0",
 ]
 
 [[package]]
@@ -4252,8 +4679,14 @@ version = "5.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "fa1878f91ef7921feaf1b2346253ebc5e661878b22d5715195c1d5dcf0f20ae5"
 dependencies = [
- "i_float",
+ "i_float 5.1.0",
 ]
+
+[[package]]
+name = "i_tree"
+version = "0.18.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4804bdc1dc124eb7e1aa9e144ecc04096bcf787a10a15fa44af682b51f0f6cce"
 
 [[package]]
 name = "i_tree"
@@ -4291,6 +4724,12 @@ dependencies = [
 
 [[package]]
 name = "imagesize"
+version = "0.14.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "09e54e57b4c48b40f7aec75635392b12b3421fa26fe8b4332e63138ed278459c"
+
+[[package]]
+name = "imagesize"
 version = "0.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "65b27460c2c92b037f3f94c538ed9a3342f3fdf923606781629ccb35f82d042a"
@@ -4315,10 +4754,41 @@ dependencies = [
 ]
 
 [[package]]
+name = "itertools"
+version = "0.15.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8b4baf93f58d4425749ca49a51c50ebab072c5df6994d08fed93541c331481dc"
+dependencies = [
+ "either",
+]
+
+[[package]]
 name = "itoa"
 version = "1.0.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
+
+[[package]]
+name = "jagua-rs"
+version = "2.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bd9a7090b532d11d6e6a7ef3ad50646848b3a59025dc7970f2a77c38dcd743fd"
+dependencies = [
+ "anyhow",
+ "document-features",
+ "float-cmp 0.10.0",
+ "geo",
+ "geo-types",
+ "itertools",
+ "log",
+ "ordered-float",
+ "rayon",
+ "serde",
+ "slotmap",
+ "svg",
+ "thiserror 2.0.24",
+ "web-time",
+]
 
 [[package]]
 name = "jiff"
@@ -4452,6 +4922,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "kern-form"
+version = "0.4.0"
+source = "git+https://github.com/falkonda/PartScript?rev=1c06d1770e707c85f05225da78ecd772e1de710d#1c06d1770e707c85f05225da78ecd772e1de710d"
+dependencies = [
+ "kern-math 0.4.0",
+]
+
+[[package]]
 name = "kern-math"
 version = "0.1.0"
 source = "git+https://github.com/falkonda/PartScript?rev=313e1607e4995c9f13b70fe4b592a983b02d83c7#313e1607e4995c9f13b70fe4b592a983b02d83c7"
@@ -4459,14 +4937,31 @@ source = "git+https://github.com/falkonda/PartScript?rev=313e1607e4995c9f13b70fe
 [[package]]
 name = "kern-math"
 version = "0.4.0"
-source = "git+https://github.com/falkonda/PartScript?rev=39e0f6e9823b7f8cf522da7854563b898f0ee5bb#39e0f6e9823b7f8cf522da7854563b898f0ee5bb"
+source = "git+https://github.com/falkonda/PartScript?rev=1c06d1770e707c85f05225da78ecd772e1de710d#1c06d1770e707c85f05225da78ecd772e1de710d"
+
+[[package]]
+name = "kern-mesh"
+version = "0.4.0"
+source = "git+https://github.com/falkonda/PartScript?rev=1c06d1770e707c85f05225da78ecd772e1de710d#1c06d1770e707c85f05225da78ecd772e1de710d"
+dependencies = [
+ "flate2",
+ "kern-math 0.4.0",
+ "manifold-rust",
+ "meshrepair",
+ "rayon",
+ "robust",
+ "roxmltree",
+ "zip",
+]
 
 [[package]]
 name = "kern-occt"
 version = "0.4.0"
-source = "git+https://github.com/falkonda/PartScript?rev=39e0f6e9823b7f8cf522da7854563b898f0ee5bb#39e0f6e9823b7f8cf522da7854563b898f0ee5bb"
+source = "git+https://github.com/falkonda/PartScript?rev=1c06d1770e707c85f05225da78ecd772e1de710d#1c06d1770e707c85f05225da78ecd772e1de710d"
 dependencies = [
+ "kern-form",
  "kern-math 0.4.0",
+ "kern-mesh",
  "kern-script 0.4.0",
  "occt-approx",
  "occt-bop",
@@ -4502,8 +4997,9 @@ dependencies = [
 [[package]]
 name = "kern-script"
 version = "0.4.0"
-source = "git+https://github.com/falkonda/PartScript?rev=39e0f6e9823b7f8cf522da7854563b898f0ee5bb#39e0f6e9823b7f8cf522da7854563b898f0ee5bb"
+source = "git+https://github.com/falkonda/PartScript?rev=1c06d1770e707c85f05225da78ecd772e1de710d#1c06d1770e707c85f05225da78ecd772e1de710d"
 dependencies = [
+ "kern-form",
  "kern-math 0.4.0",
  "rayon",
 ]
@@ -4524,6 +5020,34 @@ name = "khronos_api"
 version = "3.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e2db585e1d738fc771bf08a151420d3ed193d9d895a36df7f6f8a9456b911ddc"
+
+[[package]]
+name = "krilla"
+version = "0.8.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "27da593198b20eeba65caeb73c2bbeec3e53ab08fa549898312ce81c4fce5e33"
+dependencies = [
+ "base64 0.22.1",
+ "bumpalo",
+ "flate2",
+ "float-cmp 0.9.0",
+ "gif",
+ "image-webp",
+ "imagesize 0.14.0",
+ "indexmap",
+ "pdf-writer",
+ "png",
+ "rustc-hash 2.1.5",
+ "rustybuzz",
+ "siphasher",
+ "skrifa 0.42.1",
+ "smallvec",
+ "subsetter",
+ "tiny-skia-path 0.12.0",
+ "xmp-writer",
+ "yoke",
+ "zune-jpeg",
+]
 
 [[package]]
 name = "kurbo"
@@ -4648,6 +5172,20 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0ca88d725a0a943b096803bd34e73a4437208b6077654cc4ecb2947a5f91618d"
 
 [[package]]
+name = "manifold-rust"
+version = "0.19.10"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "384dd7f4b2a33567b9b33bf3e28ba157e78c1f767a7f8f363bd6e492f14b307f"
+dependencies = [
+ "clipper2-rust",
+ "dashu-int",
+ "dashu-ratio",
+ "num-traits",
+ "rayon",
+ "rustc-hash 2.1.5",
+]
+
+[[package]]
 name = "md-5"
 version = "0.10.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4680,6 +5218,12 @@ checksum = "488016bfae457b036d996092f6cb448677611ce4449e970ceaf42695203f218a"
 dependencies = [
  "autocfg",
 ]
+
+[[package]]
+name = "meshrepair"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1b8d77af1e6b2a50a2ab52aa895564c4e1e6c9141153959b23e3765e52be59d9"
 
 [[package]]
 name = "miniz_oxide"
@@ -4847,6 +5391,12 @@ checksum = "7ce2d95d4b3734dc35aa2f45e1aa22cd416814592a4f9d9205e11affd5b8e10b"
 dependencies = [
  "num-traits",
 ]
+
+[[package]]
+name = "num-modular"
+version = "0.6.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bd8e500409e6cd603b03e477c26a6caecdc27ac58979a53e881c75eafc079f44"
 
 [[package]]
 name = "num-traits"
@@ -6020,6 +6570,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7a28d003a040eac4d70a6c40185593e79451f27a6e870dcdfb90b53fa7b2083b"
 
 [[package]]
+name = "pdf-writer"
+version = "0.15.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f5e456864a7a304047bff84977dc6fb162bd956475d40ba50b2dcecaada7f753"
+dependencies = [
+ "bitflags 2.13.2",
+ "itoa",
+ "memchr",
+ "ryu",
+]
+
+[[package]]
 name = "percent-encoding"
 version = "2.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6295,6 +6857,30 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "985ede7b27e96936c369ba18787c9178af0ef38d130792fc88e936242a7071c4"
 
 [[package]]
+name = "rand"
+version = "0.10.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c3c39e495a89562f371647a166266ac5e2e5e1734a9961edbf41222eab2697d7"
+dependencies = [
+ "rand_core",
+]
+
+[[package]]
+name = "rand_core"
+version = "0.10.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "63b8176103e19a2643978565ca18b50549f6101881c443590420e4dc998a3c69"
+
+[[package]]
+name = "rand_pcg"
+version = "0.10.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "eb95882a1e14462c69aea9984bb261293ccfe6022ef8de0eda18bd5afb0052df"
+dependencies = [
+ "rand_core",
+]
+
+[[package]]
 name = "range-alloc"
 version = "0.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6559,6 +7145,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "rstar"
+version = "0.12.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "421400d13ccfd26dfa5858199c30a5d76f9c54e0dba7575273025b43c5175dbb"
+dependencies = [
+ "heapless 0.8.0",
+ "num-traits",
+ "smallvec",
+]
+
+[[package]]
+name = "rust_h265"
+version = "0.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "136c8cbd70fc2e95b3d40a089a06f8af6a5d913aae29954ef26faf78369773f6"
+
+[[package]]
 name = "rustc-hash"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6687,6 +7290,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
+name = "rusty_aac"
+version = "2.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ad17919c00d7ccf33302170fb417709c4090fd76d4c9e842a94043ca371aa33e"
+
+[[package]]
 name = "rusty_h264-common"
 version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6699,12 +7308,45 @@ dependencies = [
 ]
 
 [[package]]
+name = "rusty_h264-decoder"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "06cbe74e470565903843c02b80c414b659ce6cf2cf780a9f17989756d695684d"
+dependencies = [
+ "rusty_h264-common",
+]
+
+[[package]]
 name = "rusty_h264-encoder"
 version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8624804c35dfd5e832a16fb68bde3794d2e21d92d22d4820f6d3d7c7daddb747"
 dependencies = [
  "rusty_h264-common",
+]
+
+[[package]]
+name = "rusty_mp3"
+version = "1.9.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "83cddec05cf96f4aa82045db7912f94714f5253b2a0267096d7f6755b25a36fc"
+
+[[package]]
+name = "rustybuzz"
+version = "0.20.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fd3c7c96f8a08ee34eff8857b11b49b07d71d1c3f4e88f8a88d4c9e9f90b1702"
+dependencies = [
+ "bitflags 2.13.2",
+ "bytemuck",
+ "core_maths",
+ "log",
+ "smallvec",
+ "ttf-parser",
+ "unicode-bidi-mirroring",
+ "unicode-ccc",
+ "unicode-properties",
+ "unicode-script",
 ]
 
 [[package]]
@@ -6715,6 +7357,12 @@ checksum = "69e4ce4a039f42bf25920b95667e4d789e98749ab11bbb8d2c2936f788421bb5"
 dependencies = [
  "twox-hash",
 ]
+
+[[package]]
+name = "ryu"
+version = "1.0.24"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a0b8895c1ea5a2cc23198273983716ed391a85079b6e38dc29fcbe4a9e4afe94"
 
 [[package]]
 name = "safe_arch"
@@ -6892,6 +7540,12 @@ name = "shlex"
 version = "2.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
+
+[[package]]
+name = "sif-itree"
+version = "0.4.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d7f45b8998ced5134fb1d75732c77842a3e888f19c1ff98481822e8fbfbf930b"
 
 [[package]]
 name = "signal-hook-registry"
@@ -7081,7 +7735,7 @@ dependencies = [
  "byteorder",
  "cfg-if",
  "defmt",
- "heapless",
+ "heapless 0.9.4",
  "log",
  "managed",
 ]
@@ -7114,6 +7768,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6ce2be8dc25455e1f91df71bfa12ad37d7af1092ae736f3a6cd0e37bc7810596"
 
 [[package]]
+name = "static_aabb2d_index"
+version = "2.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7a753368e4dd146a347d0ea692f0f8a37df18df7eee5659d36dd75eb287c6454"
+dependencies = [
+ "num-traits",
+]
+
+[[package]]
 name = "static_assertions"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7125,7 +7788,19 @@ version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6637bab7722d379c8b41ba849228d680cc12d0a45ba1fa2b48f2a30577a06731"
 dependencies = [
- "float-cmp",
+ "float-cmp 0.9.0",
+]
+
+[[package]]
+name = "subsetter"
+version = "0.2.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "38803281d1c23166c5ebcb455439a5d2afe711cc909cf88af72448c297756ad6"
+dependencies = [
+ "kurbo",
+ "rustc-hash 2.1.5",
+ "skrifa 0.42.1",
+ "write-fonts",
 ]
 
 [[package]]
@@ -7133,6 +7808,12 @@ name = "subtle"
 version = "2.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
+
+[[package]]
+name = "svg"
+version = "0.18.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "94afda9cd163c04f6bee8b4bf2501c91548deae308373c436f36aeff3cf3c4a3"
 
 [[package]]
 name = "svgtypes"
@@ -7456,6 +8137,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5c1cb5db39152898a79168971543b1cb5020dff7fe43c8dc468b0885f5e29df5"
 
 [[package]]
+name = "unicode-bidi-mirroring"
+version = "0.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5dfa6e8c60bb66d49db113e0125ee8711b7647b5579dc7f5f19c42357ed039fe"
+
+[[package]]
+name = "unicode-ccc"
+version = "0.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ce61d488bcdc9bc8b5d1772c404828b17fc481c0a582b5581e95fb233aef503e"
+
+[[package]]
 name = "unicode-ident"
 version = "1.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7466,6 +8159,12 @@ name = "unicode-linebreak"
 version = "0.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3b09c83c3c29d37506a3e260c08c03743a6bb66a9cd432c6934ab501a190571f"
+
+[[package]]
+name = "unicode-properties"
+version = "0.1.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "993ad287eb20e8ba755312801cfe1413e0f25d604075863acaddca10b04c1833"
 
 [[package]]
 name = "unicode-script"
@@ -7503,7 +8202,7 @@ version = "3.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b019e091c7f0b7d69ff216293c10bfaffc2073516b55ee4bb38e897fbed17559"
 dependencies = [
- "base64",
+ "base64 0.23.1",
  "log",
  "percent-encoding",
  "rustls",
@@ -7520,7 +8219,7 @@ version = "0.7.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c52bf72dd94070b2931265ffa590a5a6db92a6878e1795ce0c5591196edb0704"
 dependencies = [
- "base64",
+ "base64 0.23.1",
  "http",
  "httparse",
  "log",
@@ -7532,12 +8231,12 @@ version = "0.51.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "df9fda038c83cfdaa2e872e0ca3256df6e5c31961285e316e642520c66d72074"
 dependencies = [
- "base64",
+ "base64 0.23.1",
  "data-url",
  "filtra_types",
  "fontdb 0.24.0",
  "harfrust 0.16.2",
- "imagesize",
+ "imagesize 0.15.0",
  "kurbo",
  "log",
  "pico-args",
@@ -8344,6 +9043,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "write-fonts"
+version = "0.48.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cb731d4c4d93eacc69a1ad2f270f905788a98e4a3438267bcafbe08d3431c8d8"
+dependencies = [
+ "font-types 0.11.3",
+ "indexmap",
+ "kurbo",
+ "log",
+ "read-fonts 0.39.2",
+]
+
+[[package]]
 name = "x11-dl"
 version = "2.21.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8413,8 +9125,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ec7a2a501ed189703dba8b08142f057e887dfc4b2cc4db2d343ac6376ba3e0b9"
 
 [[package]]
+name = "xmp-writer"
+version = "0.3.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5a9ad9395d31fa8d98f36d24dd4385da5ddf54e17dfa2a1a95e3cc5036e9b9a2"
+
+[[package]]
 name = "xtask"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "serde_json",
 ]

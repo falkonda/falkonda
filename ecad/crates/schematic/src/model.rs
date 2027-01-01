@@ -113,7 +113,7 @@ pub struct LibPin {
     pub alternates: Vec<(String, PinKind, PinShape)>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum PinKind {
     Input,
     Output,

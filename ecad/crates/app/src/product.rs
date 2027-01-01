@@ -144,6 +144,12 @@ enum Deed {
 }
 
 impl Joined {
+    /// Also in the moment before one begins to look at what has just changed.
+    pub(crate) fn is_busy_with_case(&self) -> bool {
+        let around = &self.case.around;
+        self.reading.is_some() || self.case.is_busy() || around.is_busy() || around.is_to_come() || self.case.is_behind(&self.product)
+    }
+
     pub(crate) fn is_typing(&self) -> bool {
         self.start.is_some() && self.starting.is_none()
     }

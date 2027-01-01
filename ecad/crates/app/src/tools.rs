@@ -91,6 +91,8 @@ pub enum Need {
     TwoNets,
     Sheets,
     SheetSelected,
+    /// A processor for which programs can be written.
+    Processor,
     ToUndo,
     ToRedo,
 }
@@ -148,6 +150,7 @@ commands! {
     Update "Update board from schematic" "F8" Draw Update Any Pages "Brings over what changed. New parts wait beside the board",
     Outline "Board outline" "O" Draw Outline Board Board "Its shape and size, typed, drawn or taken from a drawing of the case",
     Compare "Compare layouts" "Alt F8" Draw Compare Any SomeParts "Makes smaller, cheaper and cooler boards and shows them side by side",
+    Coils "Coil designer" "" Draw Spiral Board Board "Coils, NFC antennas, charging pads and flat transformers made of tracks",
     Flex "Rigid-flex" "" Draw Flex Board Board "Rigid boards joined by film that bends, or a board that is film all over",
     Line "Line" "D" Draw Line Board Board "On any layer: print, edge or copper",
     Arc "Arc" "Shift D" Draw Arc Board Board "Through three points",
@@ -214,6 +217,7 @@ commands! {
     // Repeat and reuse
     Duplicate "Duplicate" "Ctrl D" Reuse Duplicate Any Selected "One more of it, on the pointer",
     Repeat "Replicate layout" "" Reuse Repeat Board PartOnBoard "Select a part of the finished circuit. Equal ones get the same layout",
+    Pattern "Pattern" "" Reuse Pattern Board Parts "Equal parts in rings, a grid, a row or along the edge: LEDs, keys, sensors",
     Blocks "Design blocks" "Shift B" Reuse Block Page Pages "A circuit to use again, such as a USB plug with all it needs",
     Variants "Assembly variants" "Shift V" Reuse Variants Any Design "The same board with other parts on it",
     MakePart "Part from datasheet" "" Reuse FromSheet Any Nothing "Reads pins and size from the PDF",
@@ -273,11 +277,15 @@ commands! {
     Model "Assign SPICE model…" "" Simulate Part Page PartSelected "The file that the maker of a chip offers, for the selected part",
     Loops "Loop stability" "" Simulate Swing Page Symbols "Does a switched supply stay calm when its load jumps? And parts that calm it",
     Simulate "Power and thermal analysis" "F10" Simulate Heat Board Parts "How warm it gets, and where voltage is lost",
+    Cycle "Power cycling" "Alt O" Simulate Cycling Board Parts "Switched on, unplugged and plugged in again: what fails then, and the cure",
     Shocks "ESD and surge" "Alt F11" Simulate Spark Board Parts "What a static spark or a coil that is switched off breaks, and the cure",
     Conducted "Conducted emissions" "Alt F10" Simulate Quiet Board Parts "Noise on the supply cable against CISPR and FCC, and the filter for it",
+    Misuse "Misuse analysis" "" Simulate Wrong Board Parts "A battery turned round, 24 V into the 5 V plug, a short: what dies, what saves",
     Broken "Failure analysis" "Alt F12" Simulate Broken Board Parts "Breaks each part once: what dies, and whether your test finds it",
+    Exact "Measurement accuracy" "Alt M" Simulate Scales Board Parts "How far off a measured weight, temperature or current is, and through what",
     Ages "Lifetime" "Alt A" Simulate Hourglass Board Parts "What ages, and when: relays, fans, batteries, lamps, memories",
     Battery "Battery life" "Alt B" Simulate Battery Board Parts "How many days a battery lasts with the real program, and what empties it",
+    Cracks "Solder joint fatigue" "Alt J" Simulate Crack Board Parts "Which joints crack first from warmth, shaking and falls, and what helps",
     Analyzer "Network analyzer" "F12" Simulate Analyzer Board Parts "Measures antennas, coils and fast lines",
 
     // Look
@@ -315,7 +323,7 @@ commands! {
     Many "Panelize" "" Make Panel Board Parts "Several boards on one sheet, the same or different ones, to break apart later",
     Balance "Copper balancing" "" Make Balance Any Tracks "Dots where a layer has too little copper, so that the board stays flat",
     Backdrill "Backdrilling" "" Make Backdrill Any Tracks "Finds holes whose unused ends harm fast signals, and has those drilled away",
-    Probes "Test points" "" Make Probes Any Tracks "What the needles of a factory reach, and new spots for the rest",
+    Probes "Test points" "" Make Probes Any Tracks "Spots that needles can touch, and a frame to print that tests your boards",
     ForCase "Export STEP" "" Make StepFile Board Parts "The board with all parts, for whoever draws its case",
     Turning "Export 3D PDF" "" Make Turning Board Parts "For somebody without a program for boards: they turn it in Acrobat",
     Gltf "Export 3D for Blender" "" Make Gltf Board Parts "A glTF file, also for web pages: the board with all parts, each with its name",
@@ -326,10 +334,12 @@ commands! {
     Pinout "Pinout picture" "" Make Pinout Board Parts "The board with a label at each pin of its plugs, for a page or a guide",
     Stencil "Solder paste stencil" "" Make Stencil Board Parts "To print in 3D: a plate with the openings, and a wall that holds it",
     Share "Share as web page" "" Make Share Any Design "For somebody without a program for boards: all of it in any browser",
+    Program "Generate code" "" Make Code Any Processor "First program for the processor: its pins, and a loop that tries each part",
     FirstOn "Board bring-up" "Shift F10" Make Meter Board Parts "Your real board is here: where to measure, and what is broken",
 
     // File
     New "New project…" "Ctrl N" File NewFile Any Nothing "An empty schematic and its board",
+    Listed "New board from a list…" "" File Ticks Any Nothing "Tick what it shall have, and get the finished circuit and its board",
     Open "Open…" "Ctrl O" File Folder Any Nothing "A design of this app, KiCad, Altium, Eagle and others",
     Save "Save" "Ctrl S" File Save Any Design "What was there before is kept as an earlier version",
     Start "Start screen" "" File Home Any Nothing "All designs you worked on, and the courses",
@@ -411,10 +421,10 @@ pub(crate) mod on {
     use super::Command::{self, *};
 
     pub const PART: &[Command] = &[
-        Move, Turn, Swap, Delete, Edit, Value, Footprint, Lock, Keep, PushAside, Array, Alike, Duplicate, Repeat, Track, What, ZoomToSelection,
+        Coils, Move, Turn, Swap, Delete, Edit, Value, Footprint, Lock, Keep, PushAside, Array, Alike, Duplicate, Repeat, Pattern, Track, What, ZoomToSelection, Program,
     ];
     pub const SYMBOL: &[Command] = &[
-        Around, Move, Turn, Swap, MirrorDown, Delete, Edit, Value, Footprint, Fields, Alike, Duplicate, Blocks, DrawSymbol, LabelPins, What, Model, ZoomToSelection, OpenSheet,
+        Around, Move, Turn, Swap, MirrorDown, Delete, Edit, Value, Footprint, Fields, Alike, Duplicate, Blocks, DrawSymbol, LabelPins, What, Model, ZoomToSelection, OpenSheet, Program,
     ];
     pub const PAD: &[Command] = &[SelectNet, Track, Pair, Fanout, What, Returns, ZoomToSelection];
     pub const TRACK: &[Command] = &[
@@ -429,7 +439,7 @@ pub(crate) mod on {
     pub const DRAWN: &[Command] = &[Move, Turn, Swap, Delete, Edit, Lock, Alike, Duplicate, What, ZoomToSelection];
     pub const SEVERAL: &[Command] = &[
         Move, Turn, Swap, Delete, Value, Width, Footprint, Lock, Keep, LineLeft, LineMiddle, LineRight, LineTop, LineCentre, LineBottom, SpreadAcross,
-        SpreadDown, Array, Duplicate, Blocks, ZoomToSelection,
+        SpreadDown, Array, Duplicate, Pattern, Blocks, ZoomToSelection,
     ];
     /// Nothing is there.
     pub const BOARD: &[Command] = &[
@@ -453,6 +463,8 @@ mod tests {
         let mut names = Vec::new();
         for &c in Command::ALL {
             assert!(!c.name().is_empty() && c.name().chars().count() <= 42, "{c:?} has no name, or a long one");
+            // The server that adds up usage numbers takes only such names.
+            assert!(c.name().trim_end_matches('…').bytes().all(|b| (b' '..=b'~').contains(&b) && !b"<>\"\\{}".contains(&b)), "{c:?}");
             assert!(!names.contains(&c.name()), "{} is there twice", c.name());
             names.push(c.name());
             assert!((10..=78).contains(&c.says().chars().count()) && !c.says().ends_with('.'), "{c:?} doesn't say when one needs it, or in too many words");

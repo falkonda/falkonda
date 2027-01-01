@@ -78,6 +78,17 @@ fn usual_pins(about: &str, count: usize) -> &'static [(&'static str, &'static st
 pub(crate) const RESISTORS: [&str; 4] =
     ["R_ARRAY", "R_NETWORK", "RESISTOR NETWORK", "RESISTOR ARRAY"];
 
+/// Whether a resistor tells how bright it is.
+pub(crate) fn feels_light(v: &View, part: u32) -> bool {
+    has(&v.about(part), &["R_LDR", "R_PHOTO", "GL55", "GL125", "PHOTORESISTOR"])
+}
+
+/// What the common kind of such a cell (GL5528) resists, from the dark (0) to the sun (1): 10 to 20 kohm at 10 lux and a
+/// hundred times as much in the dark. In a lit room, in the middle, it is about 5 kohm.
+pub(crate) fn lit_ohms(light: f64) -> f64 {
+    1e6 * 2.5e-5f64.powf(light.clamp(0.0, 1.0))
+}
+
 const PUSHED: [&str; 19] = [
     "PUSH", "TACT", "KEY", "BUTTON", "BTN", "RESET", "RST", "BOOT", "KMR", "SKRK", "EVQ", "PTS",
     "B3F", "B3U", "434", "430", "FSM", "TS-1", "SKQ",
@@ -129,6 +140,9 @@ pub(crate) struct Builder<'a> {
     pub heat: Vec<(u32, f64, f64)>,
 }
 
+/// Pins at which an ESP32 feeds its memory.
+const MEMORY: [&str; 2] = ["VDD_SPI", "VDD_SDIO"];
+
 impl Builder<'_> {
     pub fn add(&mut self, part: u32, does: Does, ends: impl Into<Vec<End>>) {
         self.elements.push(Element { part, does, ends: ends.into() });
@@ -167,6 +181,13 @@ impl Builder<'_> {
                 }
             }
             Kind::Inductor => {
+                if let Some(known) = ecad_winding::electric(v.board, v.footprint(part)) {
+                    let ends: Vec<PadRef> = ["1", "2"].iter().filter_map(|n| pads.iter().copied().find(|&p| v.roles.pad(p).number == **n)).collect();
+                    if let [a, b] = ends[..] {
+                        self.add(part, Does::Coil { henries: known.henries, ohms: known.ohms }, [End::Pad(a), End::Pad(b)]);
+                        return self.say(part, Grade::Value, format!("{:.3} µH and {:.2} Ω, as its tracks are drawn", known.henries * 1e6, known.ohms));
+                    }
+                }
                 let henries = numbers(&value).filter_map(number).find(|v| (1e-10..1.0).contains(v));
                 let known = henries.unwrap_or(1e-5);
                 let ohms = 0.02 + (WIRE * known).min(5.0);
@@ -184,7 +205,7 @@ impl Builder<'_> {
             Kind::Ferrite | Kind::Fuse => {
                 let rating = ecad_intent::fuse_amps(v.footprint(part));
                 let ohms = match v.part(part).kind {
-                    Kind::Fuse => (0.1 / rating.unwrap_or(2.0)).min(1.0),
+                    Kind::Fuse => (0.1 / rating.unwrap_or(crate::trial::USUAL_FUSE)).min(1.0),
                     _ => 0.03,
                 };
                 self.through(part, &pads, ohms);
@@ -228,6 +249,10 @@ impl Builder<'_> {
 
     fn resistor(&mut self, part: u32, value: &str, pads: &[PadRef]) {
         let v = self.view;
+        if let (&[a, b], true, None) = (pads, feels_light(&v, part), ohms(value)) {
+            self.join(part, a, b, lit_ohms(0.5));
+            return self.say(part, Grade::Guess, "a cell that conducts better in the light, taken as one of the common kind");
+        }
         // One to turn often has a label instead of a value.
         let turns = pads.iter().filter(|&&r| v.net(r) != NetId::NONE).count() == 3;
         let Some(ohms) = ohms(value).or(turns.then_some(1e4)) else {
@@ -266,8 +291,21 @@ impl Builder<'_> {
     }
 
     fn jumper(&mut self, part: u32, about: &str, pads: &[PadRef]) {
-        let is_closed = has(about, &["BRIDGED", "CLOSED"]);
+        // A track of copper between them, which is to be cut. Of three pads `1-NC` has it between the first two, `2-NC` between all.
+        let has_trace = has(about, &["NC_TRACE", "NC_BY_TRACE"]);
+        let is_closed = has_trace || has(about, &["BRIDGED", "CLOSED"]);
+        if let ([a, b], true) = (&self.view.by_net(part, |_| true)[..], is_closed) {
+            self.join(part, a[0], b[0], 0.001);
+            return self.say(part, Grade::Value, if has_trace { "closed by a track" } else { "closed" });
+        }
         match pads {
+            [a, b, c] if has_trace => {
+                self.join(part, *a, *b, 0.001);
+                if has(about, &["2-NC", "2OF3"]) {
+                    self.join(part, *b, *c, 0.001);
+                }
+                self.say(part, Grade::Value, "closed by a track");
+            }
             [a, b] if is_closed => {
                 self.join(part, *a, *b, 0.001);
                 self.say(part, Grade::Value, "closed");
@@ -287,6 +325,9 @@ impl Builder<'_> {
 
     fn switch(&mut self, part: u32, pads: &[PadRef]) {
         let v = self.view;
+        if crate::live::hands::dial(&v, part).is_some() {
+            return self.say(part, Grade::Guess, "taken as at rest between two steps");
+        }
         if is_pushed(&v, part) {
             return self.say(part, Grade::Guess, "taken as not pressed");
         }
@@ -313,6 +354,15 @@ impl Builder<'_> {
         let anodes = self.called(part, &["A", "ANODE"]);
         let cathodes = self.called(part, &["K", "C", "CATHODE", "KATHODE"]);
         let nets = self.view.by_net(part, |_| true);
+        // Some only say `+` and `-`.
+        if let (&[a, b], [], []) = (pads, &anodes[..], &cathodes[..]) {
+            let names = [a, b].map(|r| self.view.pin(r));
+            match [names[0].trim(), names[1].trim()] {
+                ["+", "-"] => return vec![(a, b)],
+                ["-", "+"] => return vec![(b, a)],
+                _ => {}
+            }
+        }
         match (&anodes[..], &cathodes[..]) {
             // Both ways, for surges.
             ([_, _], []) if nets.len() == 2 => Vec::new(),
@@ -330,12 +380,43 @@ impl Builder<'_> {
                     }
                     (Some(_), _) => vec![(b, a)],
                     (_, Some(_)) => vec![(a, b)],
+                    _ if self.is_turned(part, b, a) => vec![(a, b)],
                     _ => vec![(b, a)],
                 },
+                (_, [a, b]) if self.is_turned(part, b[0], a[0]) => vec![(a[0], b[0])],
                 (_, [a, b]) => vec![(b[0], a[0])],
                 _ => Vec::new(),
             },
         }
+    }
+
+    /// Whether a diode must point the other way than from `a` to `k`, as nothing would work otherwise: it would short
+    /// a supply, or keep the only power that comes in away from everything.
+    fn is_turned(&self, part: u32, a: PadRef, k: PadRef) -> bool {
+        let v = &self.view;
+        let is_low = |r: PadRef| v.kind(r) == NetKind::Ground || v.is_low(v.net(r));
+        let is_below = |r: PadRef| v.intent.net(v.net(r)).volts.is_some_and(|w| w < 0.0);
+        if is_low(k) {
+            return !is_low(a) && !is_below(a) && v.kind(a) == NetKind::Supply;
+        }
+        if v.kind(a) != NetKind::Supply || v.kind(k) != NetKind::Supply {
+            return false;
+        }
+        // The power of a USB plug comes in at one side, and nothing brings any to the other.
+        let is_plug = |r: PadRef| {
+            let name = v.net_name(v.net(r)).to_uppercase();
+            let name = name.rsplit('/').next().unwrap_or("");
+            name.contains("USB") || is_called(name, &["VBUS"])
+                || v.on(v.net(r)).iter().any(|&p| v.is_entry(p.part) && v.pin(p) == "VBUS")
+        };
+        let is_made = |r: PadRef| {
+            v.on(v.net(r)).iter().any(|&p| {
+                p.part != part
+                    // The edge of a small module, soldered onto another board, brings nothing by itself.
+                    && (v.is_out(p) || matches!(v.part_kind(p.part), Kind::Inductor | Kind::Connector | Kind::Battery))
+            })
+        };
+        is_plug(k) && !is_plug(a) && !is_made(a)
     }
 
     /// A reference of voltage that takes what is too much.
@@ -360,8 +441,12 @@ impl Builder<'_> {
         if let Some(own) = known::shunt(&v.names(part)) {
             return self.shunt(part, own);
         }
-        let curve = if has(about, &ZENER) {
-            match zener_volts(about) {
+        // `LNZ8F5V6T5G`: only one that holds a voltage has it in its name like this.
+        let value = v.footprint(part).value();
+        let is_held = value.starts_with(|c: char| c.is_ascii_alphabetic())
+            && value.as_bytes().windows(3).any(|w| w[0].is_ascii_digit() && w[1] == b'V' && w[2].is_ascii_digit());
+        let curve = if is_held || has(about, &ZENER) {
+            match zener_volts(if is_held { value } else { about }) {
                 Some(volts) => Curve::Zener(volts),
                 None => return self.say(part, Grade::Out, "the voltage it holds isn't known"),
             }
@@ -373,6 +458,11 @@ impl Builder<'_> {
         let is_named = v.footprint(part).value().chars().filter(char::is_ascii_digit).count() >= 2;
         let found = self.diodes(part, pads);
         for &(a, k) in &found {
+            // One that holds a voltage below a supply has its cathode there. Its band can't tell, as makers differ.
+            let is_named = [a, k].iter().any(|r| v.pin(*r).chars().any(char::is_alphabetic));
+            let is_turned = matches!(curve, Curve::Zener(_)) && !is_named && found.len() == 1
+                && v.kind(a) == NetKind::Supply && v.kind(k) == NetKind::Signal;
+            let (a, k) = if is_turned { (k, a) } else { (a, k) };
             self.add(part, Does::Diode(curve), [End::Pad(a), End::Pad(k)]);
         }
         let grade = if is_named { Grade::Known } else { Grade::Guess };
@@ -454,7 +544,9 @@ impl Builder<'_> {
         let mut says = "";
         for n in ["", "1", "2"] {
             if let (Some(d), Some(g), Some(s)) = (one("D", n), one("G", n), one("S", n)) {
-                let is_p = made.is_p.unwrap_or_else(|| has(about, &P_FIELD));
+                // One with its gate on ground in a line of plus would never do anything as N-channel.
+                let is_held = v.kind(g) == NetKind::Ground && v.kind(d) != NetKind::Ground && v.kind(s) != NetKind::Ground;
+                let is_p = made.is_p.unwrap_or_else(|| self.is_p_field(about, d, s) || is_held);
                 let is_small = has(about, &["2N700", "BSS138", "BS170", "BSS84", "BSS123"]);
                 let is_large = has(about, &["IRF", "TO-220", "TO-247", "IRLZ", "STP"]);
                 let (starts, ohms) = match (is_small, is_large) {
@@ -486,6 +578,18 @@ impl Builder<'_> {
         }
     }
 
+    /// Which kind a transistor is that no list knows. How it is wired says more than its words, as many share the
+    /// footprint of the other kind: the diode inside of it must not short a supply.
+    fn is_p_field(&self, about: &str, d: PadRef, s: PadRef) -> bool {
+        let v = &self.view;
+        let is_low = |r: PadRef| v.kind(r) == NetKind::Ground || v.is_low(v.net(r));
+        let is_below = v.intent.net(v.net(d)).volts.is_some_and(|w| w < 0.0);
+        if is_low(s) && !is_low(d) && !is_below {
+            return false;
+        }
+        has(about, &P_FIELD)
+    }
+
     fn relay(&mut self, part: u32) {
         let Some(own) = relay::of(&self.view, part) else {
             return self.say(part, Grade::Out, "which pins are its coil isn't known");
@@ -505,9 +609,26 @@ impl Builder<'_> {
         self.say(part, Grade::Guess, says);
     }
 
+    /// The ESP32 passes its own supply on to its memory: the pads of what it takes, and of what it gives.
+    fn gives_memory(&self, part: u32) -> Option<[PadRef; 2]> {
+        let v = &self.view;
+        if !v.names(part).contains("ESP32") || v.by_number(part).len() < 20 {
+            return None;
+        }
+        let last = |net: NetId| v.net_name(net).rsplit('/').next().unwrap_or("").to_uppercase();
+        // Some draw the chip without the names of its pins.
+        let gives = v.pads(part).find(|&r| is_called(&v.pin(r), &MEMORY) || MEMORY.contains(&&*last(v.net(r))))?;
+        let is_upper = |r: &PadRef| v.net(*r) != NetId::NONE && v.net(*r) != v.net(gives) && is_supply(v, v.net(*r)) && v.kind(*r) != NetKind::Ground;
+        let named = v.pads(part).filter(is_upper).find(|&r| v.pin(r).starts_with("VDD3P3_") || v.pin(r).starts_with("VDD_3P3_"));
+        Some([named.or_else(|| v.pads(part).find(is_upper))?, gives])
+    }
+
     /// What a chip takes from its supplies, and its amplifiers.
     pub fn chip(&mut self, part: u32) {
         let v = self.view;
+        if let Some(own) = self.gives_memory(part) {
+            self.add(part, Does::Resistor { ohms: 5.0 }, own.map(End::Pad));
+        }
         if let Some(own) = known::shunt(&v.names(part)) {
             return self.shunt(part, own);
         }
@@ -622,6 +743,13 @@ impl Builder<'_> {
         if !found.is_empty() {
             return found;
         }
+        // Modules call theirs `3V3`.
+        let found = v.by_net(part, |r| {
+            v.kind(r) == NetKind::Supply && is_above(r) && !v.is_out(r) && ecad_intent::volts(&v.pin(r)).is_some_and(|w| w > 0.0)
+        });
+        if !found.is_empty() {
+            return found;
+        }
         // Without names of any use, whatever is on a supply.
         let is_told =
             v.pads(part).any(|r| !v.pin(r).is_empty() && v.pin(r) != v.roles.pad(r).number);
@@ -699,7 +827,10 @@ fn rough(pins: usize) -> (f64, f64) {
 /// Whether a net is one that parts take power from.
 pub(crate) fn is_supply(view: &View, net: NetId) -> bool {
     // The resistor that sets a regulator is often called like what it makes.
-    let sets = |r: &PadRef| crate::feed::set_net(view, r.part) == Some(net);
+    let sets = |r: &PadRef| {
+        let is_adjust = || is_called(&view.pin(*r), &["ADJ", "ADJUST", "VADJ"]) && view.regulator(r.part).is_some();
+        crate::feed::set_net(view, r.part) == Some(net) || is_adjust()
+    };
     let is_small = view.on(net).len() <= 12;
     view.roles.kind(net) == NetKind::Supply && !(is_small && view.on(net).iter().any(sets))
 }

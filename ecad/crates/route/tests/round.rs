@@ -188,3 +188,30 @@ fn a_thinner_width_is_found_where_there_is_no_room() {
     let all = new().follow_sketch(&meant.ties, &sketch, &thin, patience);
     assert_eq!((all.laid.len(), all.thinner(&new, &meant.ties, &sketch, &thin, patience)), (5, None));
 }
+
+/// The second track lies in the way of the first one, which pushes it aside, so what it started from is not there any more.
+#[test]
+fn a_line_from_tracks_that_push_each_other_goes_on() {
+    let tracks: String = (0..4)
+        .map(|i| {
+            let y = 20.0 + f64::from(i) * 0.4;
+            format!(r#"(segment (start 5 {y}) (end 20 {y}) (width 0.2) (layer "F.Cu") (net "D{i}"))"#)
+        })
+        .collect();
+    let board = board(&tracks);
+    let rules = Rules::load(&board, &Places::new(&board));
+    let places = Places::with_rules(&board, &rules);
+    for (x, to) in [(20.0, 30.0), (12.0, 30.0), (20.0, 10.0), (12.0, 10.0), (8.0, 21.0)] {
+        for near in [300_000, 3_000_000] {
+            let mut router = Router::new(rules.on(&board, &places), Settings::default());
+            let things = (0..4).map(|i| Place::Track(i)).collect();
+            let from = End { at: at(x, 20.6), part: None, things };
+            let meant = router.meaning(&from, &End { at: at(x, to), part: None, things: Vec::new() }, &|_| false).unwrap();
+            let strokes = vec![Stroke { layer: Layer::F_CU, points: vec![at(x, 20.6), at(x, to)] }];
+            let sketch = Sketch { strokes, near, may_change_layer: true };
+            let out = router.follow_sketch(&meant.ties, &sketch, &|_, _| Wish::default(), Duration::from_secs(5));
+            println!("{x} {to} {near} {} laid, {} left", out.laid.len(), out.left.len());
+            assert_eq!(out.laid.len() + out.left.len(), meant.ties.len());
+        }
+    }
+}

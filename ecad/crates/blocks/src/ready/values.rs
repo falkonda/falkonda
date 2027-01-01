@@ -81,6 +81,13 @@ pub fn text(value: f64, unit: &str) -> String {
     format!("{digits}{letter}{unit}")
 }
 
+/// `4.7 uH`: the same in a sentence.
+pub fn said(value: f64, unit: &str) -> String {
+    let all = text(value, unit);
+    let number = all.find(|c: char| c.is_ascii_alphabetic()).unwrap_or(all.len());
+    format!("{} {}", &all[..number], &all[number..])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -88,6 +95,7 @@ mod tests {
     #[test]
     fn values_are_written_as_people_do() {
         assert_eq!(text(3.9e-6, "H"), "3.9uH");
+        assert_eq!([said(3.9e-6, "H"), said(1.0, "A"), said(-0.25, "V")], ["3.9 uH", "1 A", "-250 mV"]);
         assert_eq!(text(100e-9, "F"), "100nF");
         assert_eq!(text(22e-6, "F"), "22uF");
         assert_eq!(text(182e3, ""), "182k");

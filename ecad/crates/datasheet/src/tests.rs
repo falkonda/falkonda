@@ -5,7 +5,7 @@ use crate::part::{Sure, read};
 use crate::{Page, Rule, Word, outline};
 use ecad_package::{Density, Form, Kind};
 
-fn write(page: &mut Page, x: f64, y: f64, size: f64, text: &str) {
+pub(crate) fn write(page: &mut Page, x: f64, y: f64, size: f64, text: &str) {
     let mut from = x;
     for t in text.split(' ') {
         let wide = 0.5 * size * t.chars().count() as f64;
@@ -23,12 +23,12 @@ fn write(page: &mut Page, x: f64, y: f64, size: f64, text: &str) {
     }
 }
 
-fn page() -> Page {
+pub(crate) fn page() -> Page {
     Page { size: (612.0, 792.0), ..Page::default() }
 }
 
 /// Cells with lines around them.
-fn table(page: &mut Page, x: f64, y: f64, wide: &[f64], rows: &[&[&str]]) {
+pub(crate) fn table(page: &mut Page, x: f64, y: f64, wide: &[f64], rows: &[&[&str]]) {
     let (step, all) = (14.0, wide.iter().sum::<f64>());
     for r in 0..=rows.len() {
         page.across.push(Rule { at: y + step * r as f64, from: x, to: x + all });
@@ -46,7 +46,7 @@ fn table(page: &mut Page, x: f64, y: f64, wide: &[f64], rows: &[&[&str]]) {
 }
 
 /// A part from above, with pins at the left and the right.
-fn drawing(page: &mut Page, title: &str, names: &[&str]) {
+pub(crate) fn drawing(page: &mut Page, title: &str, names: &[&str]) {
     let half = names.len() / 2;
     write(page, 250.0, 100.0, 8.0, title);
     for (i, name) in names.iter().enumerate() {
@@ -741,7 +741,7 @@ fn contacts_at_odd_places_are_found_in_the_drawing_of_the_copper() {
 }
 
 /// A pad of the copper that a maker recommends, at 30 points per millimetre.
-fn pad(page: &mut Page, at: [f64; 2], size: [f64; 2]) {
+pub(crate) fn pad(page: &mut Page, at: [f64; 2], size: [f64; 2]) {
     let [x, y] = [430.0 + 30.0 * at[0], 380.0 + 30.0 * at[1]];
     let [w, h] = size.map(|s| 15.0 * s);
     for s in [-1.0, 1.0] {

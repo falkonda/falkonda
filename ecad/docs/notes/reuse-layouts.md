@@ -13,6 +13,9 @@ names or sets up anything. Crate `ecad-repeat`; `ecad-blocks` keeps layouts, `ec
 - A supply that the program designed has no finished layout, so one is worked out for its chip (`ready/lay.rs`): [supplies](supplies.md).
 - *Make a board* and *Place all parts* move each finished circuit as one piece and lay the rest around it.
 
+The autorouter does it for tracks alone, with circuits that stand alike already, also mirrored and on the other side: `standing_alike` (`stand.rs`),
+`same_copper` (`same.rs`), and "Equal circuits" in [autorouter](autorouter.md).
+
 **How equal circuits are found** (`wiring.rs`, `circuits.rs`, `equal.rs`)
 - Sheets that are used several times, by the ids in the path of each part. Then parts that are wired the same way, which
   begins at equal parts and follows the nets in all copies at once. `copies` finds the others for any set of parts.

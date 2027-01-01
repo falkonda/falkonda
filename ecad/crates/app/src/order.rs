@@ -9,19 +9,12 @@ impl Document {
     pub(crate) fn order_sheets(&mut self, order: &[usize], label: &str) -> Result<bool, EditError> {
         let Some(pages) = &self.pages else { return Ok(false) };
         let design = &pages.design;
-        let mut changed = Vec::new();
-        let mut number = 1;
-        for &i in order {
-            let Some((parent, _)) = design.sheets[i].parent else { continue };
-            number += 1;
-            if design.sheets[i].number != number.to_string() {
-                changed.push(design.sheets[parent].page);
-            }
-        }
-        if changed.is_empty() {
+        // The first sheet is the design itself.
+        let below = order.iter().map(|&i| &design.sheets[i]).filter(|s| s.parent.is_some());
+        if below.zip(2..).all(|(s, number): (_, usize)| s.number == number.to_string()) {
             return Ok(false);
         }
-        self.change_many(label, &changed, |all| all.order_sheets(order)).map(|()| true)
+        self.change_many(label, |all| all.order_sheets(order)).map(|()| true)
     }
 }
 
