@@ -1,7 +1,11 @@
 //! Thinner tracks and smaller vias than usual, for smaller boards, in the settings of a project.
 
-use ecad_board::Board;
+use ecad_board::{Board, Footprint, Layer, NetId, PadKind};
+use ecad_geom::{MM, Nm};
 use ecad_roles::Roles;
+use ecad_rules::Item;
+use ecad_shape::Shape;
+use ecad_shape::item::Outlines;
 use ecad_stackup::fields;
 use serde_json::{Value, json};
 use std::f64::consts::SQRT_2;
@@ -102,6 +106,51 @@ pub(crate) fn fit_chips(board: &mut Board, roles: &Roles) -> Option<String> {
     Some(text)
 }
 
+/// Makes the usual gap as small as the closest pads of a chip have it between them, if nobody chose one, and says why. Packages such as
+/// SOT-23-8 have 0.15 mm there, and no place and no track makes that more: every check calls it an error.
+pub(crate) fn fit_gaps(board: &mut Board) -> Option<String> {
+    /// The gap that any factory can make.
+    const LEAST: Nm = MM / 10;
+    const ROUND: Nm = MM / 100;
+    let mut settings: Value = serde_json::from_str(&sizes_beside(board)).ok()?;
+    let class = settings["net_settings"]["classes"].as_array().and_then(|c| c.iter().find(|c| c["name"] == "Default"));
+    // KiCad writes its own sizes into each new project.
+    let is_chosen = (0..4).any(|i| class.and_then(|c| c[CLASS[i]].as_f64()).is_some_and(|v| v != UNTOUCHED[i]));
+    if is_chosen {
+        return None;
+    }
+    let usual = (UNTOUCHED[1] * f64::from(MM)) as Nm;
+    let outlines = Outlines::without_rules(board, 5_000);
+    let between = |f: &Footprint| -> Option<Nm> {
+        let of = |layer: Layer| {
+            let pads = f.pads.iter().filter(|p| p.kind != PadKind::Mechanical && p.layers.contains(layer));
+            let all: Vec<(NetId, &str, Shape)> = pads.map(|p| (p.net, p.number.as_str(), outlines.shape(Item::Pad(f, p), layer))).collect();
+            let gap = |(i, a): (usize, &(NetId, &str, Shape))| {
+                let others = all[i + 1..].iter().filter(|b| (a.0, a.1) != (b.0, b.1) && (a.0 != b.0 || a.0 == NetId::NONE));
+                others.filter_map(|b| Some(a.2.hit(&b.2, usual)?.distance)).min()
+            };
+            all.iter().enumerate().filter_map(gap).min()
+        };
+        [Layer::F_CU, Layer::B_CU].into_iter().filter_map(of).min()
+    };
+    // Pads that touch are joined on purpose, and what is closer than all factories can make stays an error.
+    let all = board.footprints.iter().filter_map(|f| Some((between(f)? / ROUND * ROUND, f.reference())));
+    let (gap, name) = all.filter(|g| g.0 >= LEAST && g.0 < usual).min()?;
+    let name = name.to_owned();
+    let gap = f64::from(gap) / f64::from(MM);
+    let classes = &mut settings["net_settings"]["classes"];
+    if !classes.is_array() {
+        *classes = json!([]);
+    }
+    let all = classes.as_array_mut()?;
+    match all.iter_mut().find(|c| c["name"] == "Default") {
+        Some(c) => c["clearance"] = json!(gap),
+        None => all.push(json!({ "name": "Default", "clearance": gap })),
+    }
+    board.beside.settings = Some(settings.to_string().into());
+    Some(format!("Gaps are {gap} mm, as the pads of {name} are no further apart"))
+}
+
 /// How wide a via of the usual class is, in millimetres.
 pub(crate) fn via_width(board: &Board) -> f64 {
     let settings: Value = serde_json::from_str(&sizes_beside(board)).unwrap_or_default();
@@ -200,6 +249,23 @@ pub fn keep_sizes(board: &Board, path: &Path) -> io::Result<()> {
 mod tests {
     use super::*;
     use ecad_board::BLANK;
+
+    #[test]
+    fn the_gap_follows_the_closest_pads_of_a_chip() {
+        let chip = r#"(footprint "x:chip" (layer "F.Cu") (at 20 5) (property "Reference" "U8" (at 0 0) (layer "F.SilkS"))
+            (pad "1" smd rect (at 0 0) (size 0.5 1) (layers "F.Cu") (net "A"))
+            (pad "2" smd rect (at 0.65 0) (size 0.5 1) (layers "F.Cu") (net "B")))"#;
+        let text = BLANK.trim_end().strip_suffix(')').unwrap().to_owned() + chip + ")";
+        let mut board = Board::parse(&text).unwrap();
+        assert_eq!(fit_gaps(&mut board).as_deref(), Some("Gaps are 0.15 mm, as the pads of U8 are no further apart"));
+        assert_eq!(fit_gaps(&mut board), None, "now it is small enough");
+        // What somebody chose stays, and what KiCad wrote into a new project is no choice.
+        let with = |track: f64| Some(json!({ "net_settings": { "classes": [{ "name": "Default", "clearance": 0.2, "track_width": track }] } }).to_string().into());
+        board.beside.settings = with(0.3);
+        assert_eq!(fit_gaps(&mut board), None);
+        board.beside.settings = with(0.2);
+        assert!(fit_gaps(&mut board).is_some());
+    }
 
     #[test]
     fn only_sizes_go_to_the_project() {

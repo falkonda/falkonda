@@ -32,6 +32,7 @@ are too close to the mains, no factory files although all is well, more than 125
 | The pads of a chip were closer than the project allows; it said "5 places break the rules" | 16 | names the part, both numbers and what helps |
 | The middle contact of a relay on the mains had no way out: the slots beside it were only as long as the pins ask for, and its terminal lay far away | 4 | the slots leave room for a track (`leads` in `pins.rs` of `ecad-isolation`), and wires that need wide gaps are kept short (`Apart::extra`) |
 | The heat of a sound amplifier was all it takes, 4.6 W, though most of it goes to the loudspeaker | 12 | a fifth word in `chips.txt`, and a figure of its own for one channel |
+| SOT-23-8 has 0.15 mm between its pads, and the usual gap is 0.2, so every check found errors | 16 | `fit_gaps` in `fine.rs` of `ecad-finish` takes the smaller gap if nobody chose one |
 | Small regulators (SOT-563-6) were 222 °C warm: 150 K/W to the board were taken, the data sheet says 27.6 | 12 | its own line in `package.rs` of `ecad-heat` |
 | Slots between the pins of a relay were taken for copper on inner layers, 0.1 mm from the mains | 16 | holes without copper are none |
 | A box of the list found no room on A4 | 19 of 600 | the next larger paper |

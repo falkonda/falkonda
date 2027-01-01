@@ -1,6 +1,6 @@
 //! What a board needs before its parts get their places.
 
-use crate::fine::fit_chips;
+use crate::fine::{fit_chips, fit_gaps};
 use crate::ground::add_ground;
 use crate::layers::{told, told_of_metal, with_planes};
 use ecad_board::{Board, EditError, Footprint, Layer};
@@ -64,12 +64,13 @@ pub fn ready(
         signals.try_on(&mut board);
     }
     let sizes = if is_bare { fit_chips(&mut board, &roles) } else { None };
+    let close = if is_bare { fit_gaps(&mut board) } else { None };
     let circuits = ecad_isolation::circuits(&board, &Roles::of(&board));
     let rooms = if is_bare { ecad_isolation::make_room(&mut board, &circuits)? } else { Vec::new() };
     if !rooms.is_empty() {
         roles = Roles::with_hints(&board, drawn);
     }
-    let rooms = sizes.into_iter().chain(rooms.into_iter().map(|r| r.text)).collect();
+    let rooms = sizes.into_iter().chain(close).chain(rooms.into_iter().map(|r| r.text)).collect();
     let gaps = ecad_isolation::gaps(&board, &circuits);
     if !gaps.is_empty() {
         gaps.try_on(&mut board);
