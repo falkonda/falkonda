@@ -119,7 +119,12 @@ impl<'a> Converter<'a> {
     /// Everything with a name that is on a layer.
     fn drawn_on(&self, name: &str) -> Vec<(&'a Node, Layer)> {
         let layers = self.design().filter(|n| n.name == "layercontents");
-        layers.flat_map(|l| l.nodes.iter().map(|n| (n, self.layers.of(number(l))))).filter(|n| n.0.name == name).collect()
+        let on = |l: &'a Node| {
+            // Found once: the search goes through everything on the layer.
+            let layer = self.layers.of(number(l));
+            l.nodes.iter().filter(|n| n.name == name).map(move |n| (n, layer))
+        };
+        layers.flat_map(on).collect()
     }
 
     fn nets(&mut self) {

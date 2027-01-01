@@ -7,7 +7,7 @@ use clipper2_rust::core::{FillRule, Path64, Paths64, Point64};
 use clipper2_rust::engine::ClipType;
 use clipper2_rust::engine_public::{Clipper64, PolyTree64};
 use clipper2_rust::offset::{ClipperOffset, EndType, JoinType};
-use ecad_geom::{Nm, Pt, pt};
+use ecad_geom::{Nm, Pt, Rect, pt};
 use std::f64::consts::PI;
 
 /// What growing does to corners.
@@ -124,7 +124,49 @@ impl PolySet {
     /// Joins polygons that touch or overlap, and splits those that cross themselves.
     pub fn simplify(&mut self) {
         self.split_waists();
+        if self.is_heap() {
+            self.join_in_groups();
+        }
         self.combine(ClipType::Union, &PolySet::new());
+    }
+
+    /// Whether most polygons lie on many others, as only happens in damaged files. Joining them all at once would
+    /// take minutes and all memory, as each crosses all others.
+    fn is_heap(&self) -> bool {
+        const MOST_PAIRS: usize = 200_000;
+        const MOST_EACH: usize = 30;
+        let most = MOST_PAIRS.max(MOST_EACH * self.polygons.len());
+        if self.polygons.len() * self.polygons.len() / 2 < most {
+            return false;
+        }
+        let mut boxes: Vec<Rect> = self.polygons.iter().map(|p| Rect::of(p.outline.iter().copied())).collect();
+        boxes.sort_by_key(|b| b.min.x);
+        let mut pairs = 0;
+        for (i, a) in boxes.iter().enumerate() {
+            let near = boxes[i + 1..].iter().take_while(|b| b.min.x <= a.max.x);
+            pairs += near.filter(|b| a.touches(b)).count();
+            if pairs > most {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Joins a few at a time, and then what comes of them, so that what lies inside is gone early.
+    fn join_in_groups(&mut self) {
+        const GROUP: usize = 32;
+        self.polygons.sort_by_cached_key(|p| Rect::of(p.outline.iter().copied()).min.x);
+        let mut groups: Vec<PolySet> =
+            self.polygons.chunks(GROUP).map(|c| PolySet { polygons: c.to_vec() }).collect();
+        while groups.len() > 1 {
+            let join = |some: &[PolySet]| {
+                let mut all = PolySet { polygons: some.iter().flat_map(|g| g.polygons.iter().cloned()).collect() };
+                all.combine(ClipType::Union, &PolySet::new());
+                all
+            };
+            groups = groups.chunks(2).map(join).collect();
+        }
+        *self = groups.pop().unwrap_or_default();
     }
 
     /// Grows the set by `amount`, or shrinks it when negative. Round corners stay within
@@ -203,5 +245,23 @@ mod tests {
                 assert!(near >= gap as f64, "{near} instead of {gap}");
             }
         }
+    }
+
+    /// A thousand frames on each other, joined in groups and all at once.
+    #[test]
+    fn heaps() {
+        let square = |x: i32, y: i32, size: i32| vec![pt(x, y), pt(x + size, y), pt(x + size, y + size), pt(x, y + size)];
+        let frame = |i: i32| {
+            let (x, y) = (i * 977 % 20_000, i * 3_571 % 20_000);
+            Polygon { outline: square(x, y, 50_000), holes: vec![square(x + 20_000, y + 20_000, 4_000)] }
+        };
+        let mut heap = PolySet { polygons: (0..1000).map(frame).collect() };
+        assert!(heap.is_heap());
+        let mut whole = heap.clone();
+        whole.combine(ClipType::Union, &PolySet::new());
+        heap.simplify();
+        let mut apart = heap.clone();
+        apart.xor(&whole);
+        assert!(whole.area() > 0.0 && apart.area() == 0.0, "{} of {}", apart.area(), whole.area());
     }
 }

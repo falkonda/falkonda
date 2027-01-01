@@ -37,6 +37,8 @@ pub struct Maker<'a, 'b> {
     sheet: usize,
     pub page: Page,
     pins: HashMap<PinKey<'a>, Spot<'a>>,
+    /// Parts and gates that stand here.
+    placed: HashSet<(&'a str, &'a str)>,
     /// They have the names of nets that are in the file.
     segments: Vec<Segment>,
     pub connected: Connected,
@@ -54,6 +56,7 @@ impl<'a, 'b> Maker<'a, 'b> {
             sheet,
             page: Page::default(),
             pins: HashMap::new(),
+            placed: HashSet::new(),
             segments: Vec::new(),
             connected: Connected::default(),
             report,
@@ -96,6 +99,12 @@ impl<'a, 'b> Maker<'a, 'b> {
             self.report.item(Level::Lost, text, format!("{name} {}", n.str("gate")));
             return;
         };
+        // Eagle has each once. In a damaged file it can be there thousands of times.
+        if !self.placed.insert((name, gate.name)) {
+            let text = "Gates that were on a sheet twice are there once";
+            self.report.item(Level::Lost, text, format!("{name} {}", gate.name));
+            return;
+        }
         let turn = turn(n.rot());
         self.place(name, part, gate, n.at(), turn);
         let Some(placed) = self.page.parts.last_mut() else { return };
@@ -352,9 +361,16 @@ impl<'a, 'b> Maker<'a, 'b> {
     fn hidden_gates(&mut self, symbols: &[Symbol]) {
         let Some(all) = self.scope.unplaced.get(&self.sheet) else { return };
         let space = self.page.bounds(symbols);
+        let space = if space.is_empty() { ecad_geom::Rect::of([pt(0, 0)]) } else { space };
         let mut at = pt(snap(space.min.x), snap(space.max.y) + 12_700_000);
+        let (left, mut height) = (at.x, 0);
         for (name, gate) in all {
             let Some(part) = self.scope.parts.get(name) else { continue };
+            // So many that they leave every sheet go on below.
+            if at.x - left > 1_000_000_000 {
+                at = pt(left, at.y.saturating_add(height));
+                height = 0;
+            }
             let mut around = ecad_geom::Rect::EMPTY;
             for p in &gate.pins {
                 around.add(p.at);
@@ -365,6 +381,7 @@ impl<'a, 'b> Maker<'a, 'b> {
             self.place(name, part, gate, at - corner, Turn::NONE);
             at.x += around.max.x - corner.x + 12_700_000;
             at.x = snap(at.x);
+            height = height.max(snap(around.max.y - corner.y) + 12_700_000);
             let text = "Gates with supply pins that were on no sheet are now below the drawing, connected by the names of their pins";
             self.report.item(Level::Changed, text, format!("{name} {}", gate.name));
         }

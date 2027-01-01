@@ -10,6 +10,8 @@ use hayro_syntax::Pdf;
 use kurbo::{Affine, BezPath, PathEl, Point, Rect, Shape};
 use std::collections::HashMap;
 use std::fmt;
+use std::sync::mpsc::channel;
+use std::time::Duration;
 
 /// Letters that belong together. Places are in points from the top left corner, down.
 #[derive(Clone, PartialEq, Debug)]
@@ -80,9 +82,50 @@ impl fmt::Display for NotAPdf {
 
 impl std::error::Error for NotAPdf {}
 
+/// Whether looking for the parts of a damaged file would not end soon: after each number it goes over all gaps and
+/// remarks that follow, which can be the rest of the file.
+fn is_endless(data: &[u8]) -> bool {
+    const MOST_STEPS: usize = 2_000_000_000;
+    // Where gaps and remarks end that begin at the last place, and at the last end of a line.
+    let (mut end, mut end_of_line) = (data.len(), data.len());
+    let mut steps = 0usize;
+    for (i, &b) in data.iter().enumerate().rev() {
+        let is_gap = matches!(b, 0 | b'\t' | b'\n' | 0x0c | b'\r' | b' ');
+        if b.is_ascii_digit() {
+            steps = steps.saturating_add(end - i);
+        }
+        if b == b'%' {
+            end = end_of_line;
+        } else if !is_gap {
+            end = i;
+        }
+        if matches!(b, b'\r' | b'\n') {
+            end_of_line = end;
+        }
+    }
+    steps > MOST_STEPS
+}
+
+/// Opens a file, unless that takes longer than any real one. In a damaged file the library looks for the parts at each
+/// place anew, and it can't be stopped: what it does then ends by itself some time later, and nobody waits for it.
+fn open(data: Vec<u8>) -> Result<Pdf, NotAPdf> {
+    const LONGEST: Duration = Duration::from_secs(10);
+    let (done, opened) = channel();
+    let thread = std::thread::Builder::new().name("pdf".to_owned()).stack_size(8 << 20);
+    let thread = thread.spawn(move || _ = done.send(Pdf::new(data)));
+    thread.map_err(|e| NotAPdf(e.to_string()))?;
+    match opened.recv_timeout(LONGEST) {
+        Ok(pdf) => pdf.map_err(|e| NotAPdf(format!("{e:?}"))),
+        Err(_) => Err(NotAPdf("it is damaged".to_owned())),
+    }
+}
+
 /// Reads all pages.
 pub fn read(data: Vec<u8>) -> Result<Vec<Page>, NotAPdf> {
-    let pdf = Pdf::new(data).map_err(|e| NotAPdf(format!("{e:?}")))?;
+    if is_endless(&data) {
+        return Err(NotAPdf("it is damaged".to_owned()));
+    }
+    let pdf = open(data)?;
     let cache = InterpreterCache::new();
     let mut out = Vec::new();
     for page in pdf.pages().iter() {
