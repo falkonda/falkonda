@@ -27,3 +27,6 @@ ecad-signal.workspace = true
 ecad-sim.workspace = true
 ecad-spice.workspace = true
 rayon.workspace = true
+
+[dev-dependencies]
+flate2 = "1"

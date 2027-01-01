@@ -1214,6 +1214,7 @@ dependencies = [
  "ecad-signal",
  "ecad-sim",
  "ecad-spice",
+ "flate2",
  "rayon",
 ]
 

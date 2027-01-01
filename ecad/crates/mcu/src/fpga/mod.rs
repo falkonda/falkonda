@@ -581,7 +581,7 @@ impl Fpga {
         self.state.born = self.state.now;
         self.state.which += 1;
         let levels: Vec<(Net, bool)> = made.pins.iter().filter_map(|p| Some((p.level?, self.level(p)))).collect();
-        machine.set(levels);
+        machine.begin(levels);
         for &(pin, hertz) in &self.beats {
             if let Some(net) = made.pins.iter().find(|p| p.pin == pin).and_then(|p| p.level) {
                 // Its clock runs since long before.

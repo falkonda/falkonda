@@ -525,6 +525,20 @@ impl Machine {
         self.look_after_clocks();
     }
 
+    /// Levels from outside that were there before the design began, so that none of them is an edge.
+    pub fn begin(&mut self, levels: impl IntoIterator<Item = (Net, bool)>) {
+        for (net, level) in levels {
+            if let Ok(place) = self.plan.place(net) {
+                self.state.put_bit(&self.plan, place, level);
+            }
+        }
+        self.state.settle(&self.plan);
+        for (k, clock) in self.plan.clocks.iter().enumerate() {
+            self.state.levels[k] = bit(&self.state.words, clock.place);
+        }
+        self.look_after_clocks();
+    }
+
     /// Lets a net from outside run by itself from `begin` on, rising first. Without a frequency it stops.
     pub fn clock(&mut self, net: Net, hertz: Option<f64>, begin: Time) {
         self.stop(net);

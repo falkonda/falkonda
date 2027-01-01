@@ -1,7 +1,7 @@
 //! A design of our own, whose levels Icarus Verilog has worked out with Yosys' own cells: `small/levels.gz` holds one byte
 //! for each clock. It was made by Yosys, nextpnr and icepack out of `small/small.v`, and by the example `against`.
 
-use ecad_fpga::design::{Clock, LOW, Net};
+use ecad_fpga::design::{Clock, Design, Edge, Flip, HIGH, LOW, Net, Pad, Reset};
 use ecad_fpga::ice40::{self, Chip};
 use ecad_fpga::run::Machine;
 use std::io::Read;
@@ -48,4 +48,19 @@ fn a_design_does_what_yosys_says() {
         machine.set([(clock, true)]);
         machine.set([(clock, false)]);
     }
+}
+
+/// A clock that is high already is no edge: else the first one would see everything else as it was before.
+#[test]
+fn levels_from_before_the_start_are_no_edges() {
+    let [clock, data, out] = [2, 3, 4];
+    let flip = Flip { edge: Edge { clock, falls: false }, from: data, enable: HIGH, reset: LOW, how: Reset::Clocked, sets: false, starts: false, to: out };
+    let pad = |net| Pad { pad: net as usize, level: Some(net), against: None, out: LOW, drives: LOW, pulls_up: None, pulls_down: None, is_open: false, sinks: None };
+    let design = Design { nets: 5, flips: vec![flip], pads: vec![pad(clock), pad(data)], ..Design::default() };
+    let mut machine = Machine::new(design, &[out]);
+    machine.begin([(clock, true), (data, true)]);
+    assert!(!machine.level(out), "nothing has clocked it");
+    machine.set([(clock, false)]);
+    machine.set([(clock, true)]);
+    assert!(machine.level(out));
 }
