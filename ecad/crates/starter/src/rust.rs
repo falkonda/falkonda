@@ -125,6 +125,16 @@ fn stm32(chip: &str) -> String {
     format!("{head}{}", if size == 'x' { 'b' } else { size })
 }
 
+/// The memory of some can be one piece or two, and the driver wants to be told. As they come from the factory.
+fn banks(chip: &str) -> Option<&'static str> {
+    let (kind, size) = (chip.get(5..8)?, chip.chars().nth(10)?);
+    match (kind, size) {
+        ("F42" | "F43" | "F46" | "F47", 'G') | ("F76" | "F77", 'G' | 'I') => Some("single-bank"),
+        ("G0B" | "G0C", 'C') | ("G47" | "G48" | "L4R" | "L4P" | "L4Q" | "L55" | "L56", _) => Some("dual-bank"),
+        _ => None,
+    }
+}
+
 /// Its converter and what its numbers come to, on Espressif.
 fn calibration(kind: Esp) -> &'static str {
     match kind {
@@ -1287,8 +1297,9 @@ pub fn around(plan: &Plan, name: &str) -> Vec<(&'static str, String)> {
         }
         Family::Stm32 => {
             p.line(format!(
-                "embassy-stm32 = {{ version = \"0.6\", features = [\"{}\", \"memory-x\", \"time-driver-any\"] }}",
-                stm32(&plan.brain.chip)
+                "embassy-stm32 = {{ version = \"0.6\", features = [\"{}\", {}\"memory-x\", \"time-driver-any\"] }}",
+                stm32(&plan.brain.chip),
+                banks(&plan.brain.chip).map_or(String::new(), |b| format!("\"{b}\", "))
             ));
             p.line("embassy-futures = \"0.1\"");
             p.line("cortex-m = { version = \"0.7\", features = [\"critical-section-single-core\"] }");

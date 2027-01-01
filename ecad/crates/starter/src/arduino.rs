@@ -719,7 +719,10 @@ pub fn board(plan: &Plan) -> (String, Option<&'static str>) {
                 Esp::H2 => "esp32h2",
             };
             let usb = if plan.has_usb && !matches!(kind, Esp::First | Esp::C2) { ":CDCOnBoot=cdc" } else { "" };
-            (format!("esp32:esp32:{board}{usb}"), None)
+            (
+                format!("esp32:esp32:{board}{usb}"),
+                Some("https://espressif.github.io/arduino-esp32/package_esp32_index.json"),
+            )
         }
         Family::Nrf { is_large } => (
             format!("adafruit:nrf52:{}", if is_large { "pca10056" } else { "feather52832" }),
@@ -749,9 +752,8 @@ pub fn project(plan: &Plan) -> String {
     let index = index.map(|i| format!("        platform_index_url: {i}\n")).unwrap_or_default();
     let library = if needs_pixels(plan) { "    libraries:\n      - Adafruit NeoPixel (1.16.0)\n" } else { "" };
     format!(
-        "# The board, for `arduino-cli compile` and the Arduino IDE.
+        "# The board, for the Arduino IDE and arduino-cli. `arduino-cli compile --profile board` loads all that is needed by itself.
 default_fqbn: {board}
-default_profile: board
 profiles:
   board:
     fqbn: {board}

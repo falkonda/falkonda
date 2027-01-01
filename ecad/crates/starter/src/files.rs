@@ -244,7 +244,7 @@ pub fn steps(plan: &Plan, name: &str, language: Language) -> Vec<String> {
             if let Some(index) = index {
                 out.push(format!("In File, Preferences, add this address for more boards: {index}"));
             }
-            out.push(format!("Choose the board that is `{board}`, then Upload. On the command line: `arduino-cli compile --upload -p PORT {name}`"));
+            out.push(format!("Choose the board that is `{board}`, then Upload. On the command line: `arduino-cli compile --profile board --upload -p PORT {name}`"));
             if arduino::needs_pixels(plan) {
                 out.push("For the colour lamps, install the library Adafruit NeoPixel in the Library Manager.".to_owned());
             }
