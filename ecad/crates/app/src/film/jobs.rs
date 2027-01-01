@@ -99,6 +99,7 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::DrawFootprint => (3.8, "Pads, holes and print, drawn by hand.", draw_footprint),
         Command::AddParts => (3.6, "Choose the files, or drop them on the window.", add_parts),
         Command::Soldering => (4.4, "Click a value, and all its places light up. Tick what is done.", soldering),
+        Command::Program => (4.2, "Each pin becomes a line of the program, and the lamp blinks.", program),
         Command::Buy => (4.2, "Each part with its price, from the shop that has it.", buy),
         Command::Give => (3.8, "Your part goes into the collection, and all can find it.", packs),
         Command::Packs => (3.8, "A pack holds many parts in one file.", packs),
@@ -1520,6 +1521,22 @@ fn soldering(s: &mut Stage) {
         let color = if is_one { theme::QUIET.mix(front(), lit).mix(good(), done) } else { theme::QUIET };
         s.field([x - 5.0, y - 3.0], [x + 5.0, y + 3.0], 0.5, color);
     }
+}
+
+/// The pins of the processor become lines of a program.
+fn program(s: &mut Stage) {
+    s.field([66.0, 12.0], [130.0, 84.0], 1.0, theme::PANEL);
+    s.field([18.0, 24.0], [48.0, 72.0], 1.5, theme::CONTROL);
+    for (i, long) in [34.0, 46.0, 28.0, 40.0].into_iter().enumerate() {
+        let y = 31.0 + 11.0 * i as f32;
+        let lit = s.since(0.5 + 0.6 * i as f32, 0.4);
+        s.line(&[[48.0, y], [56.0, y]], 2.4, theme::QUIET.mix(good(), lit));
+        if lit > 0.0 {
+            s.line(&[[74.0, y], [74.0 + long * lit, y]], 2.4, theme::TEXT);
+        }
+    }
+    let is_on = s.t > 3.0 && (s.t * 2.5) as i32 % 2 == 1;
+    s.field([29.0, 78.0], [37.0, 84.0], 1.0, if is_on { Color::hex(0xFF5A4F) } else { theme::CONTROL });
 }
 
 fn buy(s: &mut Stage) {

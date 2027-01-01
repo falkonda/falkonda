@@ -703,6 +703,7 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
     (Command::Probes, &[], &["Places for test probes"]),
     (Command::ForCase, &[], &["3D file", "Export", "STP", "Save it as a STEP file", "Save as a STEP file for the case"]),
     (Command::Turning, &[], &["Save it as a 3D PDF", "Save as a 3D PDF that everybody can turn"]),
+    (Command::Program, &[], &["Firmware", "Program the board", "Program for the processor", "First program", "Write code", "Code", "Arduino", "Sketch", "MicroPython", "Python", "Rust", "Zephyr", "Device tree", "Overlay", "Pin header", "pins.h", "Blink", "Embedded software", "Board support package", "CubeMX", "Driver", "Software for my board", "How do I program it"]),
     (Command::FirstOn, &[], &["Measure", "Broken board", "First switch-on"]),
     (Command::New, &[], &["Create", "Empty design", "Begin", "New project"]),
     (Command::Open, &[], &["Load", "File", "Open", "Gerber viewer", "View Gerbers", "Open Gerber files", "ODB++"]),
