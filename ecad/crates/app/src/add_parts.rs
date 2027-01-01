@@ -135,8 +135,8 @@ fn sample(store: &Store, id: &str) -> Result<Sample, String> {
 }
 
 fn add(store: &Store, found: &Found) -> Result<Outcome, Said> {
-    let left = found.left_out.iter().map(|l| format!("{}: {}", l.file, l.why));
-    let mut notes: Vec<Said> = found.notes.iter().cloned().chain(left).map(Said::from).collect();
+    let left = found.left_out.iter().map(|l| say!("{}: {}", l.file, l.why));
+    let mut notes: Vec<Said> = found.notes.iter().cloned().chain(left).collect();
     let parts = store.add(found, Same::KeepBoth).map_err(|e| {
         say!("The parts could not be saved in {}: {e}", store.folder().display())
     })?;

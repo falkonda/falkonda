@@ -348,7 +348,7 @@ fn antenna(
     }
     advise(board, &on);
     if let Some(f) = seen.far.first() {
-        println!("  {}.", radiates(f, &measured));
+        println!("  {}.", radiates(f, &measured).english());
     }
     if wanted.harmonics {
         harmonics(advisor, board, a, &options, band)?;
@@ -374,7 +374,7 @@ fn advise(board: &Board, on: &Radio) {
         Advice::Unreached => println!("  Nothing reaches it: a track is missing on the way, or a part in the line is not fitted"),
         Advice::Enough => println!("  No small part would make that better by more than 3 %"),
         Advice::Fixes { list, has_places, why } => {
-            list.iter().for_each(|f| println!("    {}", f.text));
+            list.iter().for_each(|f| println!("    {}", f.text.english()));
             println!(
                 "  Then {:.0} % get into it, and at least {:.0} % with parts that are 5 % off",
                 on.best.least * 100.0,
@@ -383,7 +383,7 @@ fn advise(board: &Board, on: &Radio) {
             if !has_places {
                 println!("  There are no places for them yet. Add three beside the antenna: to ground, in the line, to ground.");
             }
-            println!("  Why: {why}");
+            println!("  Why: {}", why.english());
         }
     }
 }
@@ -413,6 +413,6 @@ fn harmonics(advisor: &Advisor, board: &Board, a: &Antenna, options: &Options, b
     let options = Options { from: 1.9 * middle, to: 3.1 * middle, listen, ..options.clone() };
     let seen = Model::new(advisor, board, a, options)?.solve(&mut |_| true);
     println!("  Overtones: a chip makes its frequency two and three times over, too, and the antenna sends them");
-    overtones(&seen.far, band).iter().for_each(|l| println!("    {l}"));
+    overtones(&seen.far, band).iter().for_each(|(under, l)| println!("    {}{}", if *under { "  " } else { "" }, l.english()));
     Ok(())
 }

@@ -72,7 +72,7 @@ pub fn team(words: &[&str]) -> Outcome {
             let same = if replace { Same::Replace } else if both { Same::Both } else { Same::Ask };
             looked(&mut team)?;
             let put = team.put(&libraries, &ids, to.as_deref(), same, Some(folder))?;
-            put.notes.iter().for_each(|n| eprintln!("warning: {n}"));
+            put.notes.iter().for_each(|n| eprintln!("warning: {}", n.english()));
             put.same.iter().for_each(|id| println!("{id} is there already, just like this"));
             put.done.iter().for_each(|p| println!("{} {}", if p.is_new { "new:" } else { "changed:" }, p.id));
             for r in &put.refused {
@@ -267,7 +267,7 @@ fn counted(team: &Team) -> String {
 
 /// Takes in what was changed with other programs in the copy, before something is done with it.
 fn looked(team: &mut Team) -> Result<(), Box<dyn Error>> {
-    team.look()?.1.iter().for_each(|n| eprintln!("warning: {n}"));
+    team.look()?.1.iter().for_each(|n| eprintln!("warning: {}", n.english()));
     Ok(())
 }
 
@@ -299,7 +299,7 @@ fn tell(team: &Team, report: &Report) {
         p.clashes.iter().for_each(|c| println!("    {}: {} stays, and not {}", c.what, c.stays, c.other));
         println!("    ecad parts team settle {} [--other]", p.id);
     }
-    report.notes.iter().for_each(|n| eprintln!("warning: {n}"));
+    report.notes.iter().for_each(|n| eprintln!("warning: {}", n.english()));
     if let Some(why) = &report.away {
         let waiting = match team.waiting() {
             0 => String::new(),

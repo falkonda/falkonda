@@ -1,5 +1,6 @@
 //! Brings the copy on this computer and the shared place together.
 
+use ecad_say::{Said, say};
 use crate::ledger::{Change, Clash, Entry, Ledger, Way, hash, now};
 use crate::{Error, PartNow, Team, failed, git, part};
 use ecad_merge::{Winner, merge, told};
@@ -42,7 +43,7 @@ pub struct Report {
     /// Why the shared place could not be reached. The copy here goes on working.
     pub away: Option<String>,
     /// What people have to know, a sentence each.
-    pub notes: Vec<String>,
+    pub notes: Vec<Said>,
 }
 
 /// Why the two could not be brought together.
@@ -108,7 +109,7 @@ pub(crate) fn reach(place: &Path) -> Result<(String, String), String> {
 impl Team {
     /// Writes down what was changed in the copy itself, by the window or with KiCad. Gives the parts, and what
     /// people have to know.
-    pub fn look(&mut self) -> Result<(Vec<String>, Vec<String>), Error> {
+    pub fn look(&mut self) -> Result<(Vec<String>, Vec<Said>), Error> {
         let mut notes = Vec::new();
         let found = self.take_in(HERE, &self.folder.clone(), &mut notes).map_err(|e| match e {
             Stop::Away(why) => Error::Told(why),
@@ -176,7 +177,7 @@ impl Team {
                 Err(why) => {
                     // What others did is here all the same.
                     report.sent = 0;
-                    report.notes.push(format!("Your changes wait here, as they could not be sent: {why}"));
+                    report.notes.push(say!("Your changes wait here, as they could not be sent: {why}"));
                     return Ok(());
                 }
             }
@@ -226,7 +227,7 @@ impl Team {
             }
             Err(e) if matches!(e.kind(), ErrorKind::PermissionDenied | ErrorKind::ReadOnlyFilesystem) => {
                 if !self.unsent.is_empty() {
-                    report.notes.push("You may read this library but not change it, so your changes stay on this computer".to_owned());
+                    report.notes.push(say!("You may read this library but not change it, so your changes stay on this computer"));
                 }
                 Ok(())
             }
@@ -252,11 +253,11 @@ impl Team {
     }
 
     /// Writes down what was changed in the files themselves, on one side.
-    fn take_in(&mut self, side: usize, folder: &Path, notes: &mut Vec<String>) -> Result<Found, Stop> {
+    fn take_in(&mut self, side: usize, folder: &Path, notes: &mut Vec<Said>) -> Result<Found, Stop> {
         let (parts, others) = part::all_in(folder).map_err(away(folder))?;
         if self.seen[side].is_empty() {
             for other in others {
-                notes.push(format!("{other} is left out: only libraries that are folders can be shared. `ecad parts add` takes it into your own parts"));
+                notes.push(say!("{other} is left out: only libraries that are folders can be shared. `ecad parts add` takes it into your own parts"));
             }
         }
         let ledger = self.ledger();
@@ -277,7 +278,7 @@ impl Team {
                 Err(_) => None,
             };
             let Some(text) = text else {
-                notes.push(format!("{part} cannot be read, so it is left as it is"));
+                notes.push(say!("{part} cannot be read, so it is left as it is"));
                 left.insert(part);
                 continue;
             };
@@ -295,7 +296,7 @@ impl Team {
             let is_known = line.is_some_and(|l| l.changes.iter().any(|c| c.version.as_ref() == Some(&version)));
             if is_known && (side == THERE || was.as_deref() != at_head) {
                 if side == THERE && !self.is_git {
-                    notes.push(format!("{} had an older version in the shared folder, so the newest one was put back", part::id(&part)));
+                    notes.push(say!("{} had an older version in the shared folder, so the newest one was put back", part::id(&part)));
                 }
                 continue;
             }
@@ -345,7 +346,7 @@ impl Team {
     }
 
     /// A part that others can use: with its 3D files in it, and without paths of this computer.
-    pub(crate) fn for_others(&self, part: &str, text: String, notes: &mut Vec<String>) -> String {
+    pub(crate) fn for_others(&self, part: &str, text: String, notes: &mut Vec<Said>) -> String {
         let Ok(mut doc) = Doc::parse(text.as_str()) else { return text };
         ecad_parts::for_others(&mut doc, part::split(part).map_or(part, |p| p.name), notes);
         doc.write(Style::Normal)
@@ -461,7 +462,7 @@ impl Team {
     }
 
     /// Writes the parts as they are now, for KiCad and for the libraries of this program.
-    pub(crate) fn write_out(&mut self, side: usize, folder: &Path, left: &HashSet<String>, notes: &mut Vec<String>) -> Result<(), Error> {
+    pub(crate) fn write_out(&mut self, side: usize, folder: &Path, left: &HashSet<String>, notes: &mut Vec<Said>) -> Result<(), Error> {
         let ledger = self.ledger();
         let mut taken: HashMap<String, &str> = HashMap::new();
         let mut seen = std::mem::take(&mut self.seen[side]);
@@ -472,7 +473,7 @@ impl Team {
             let is_first = change.version.is_none() || *taken.entry(part.to_lowercase()).or_insert(part) == part.as_str();
             if !is_first {
                 let other = part::id(taken[&part.to_lowercase()]);
-                notes.push(format!("{} and {other} differ only in capitals, so only the second one can be used. Take one of them out", part::id(part)));
+                notes.push(say!("{} and {other} differ only in capitals, so only the second one can be used. Take one of them out", part::id(part)));
                 continue;
             }
             let have = seen.get(part);
@@ -511,7 +512,7 @@ impl Team {
                 Ok(()) => {}
                 Err(e) if e.kind() == ErrorKind::NotFound && change.version.is_none() => {}
                 Err(e) if matches!(e.kind(), ErrorKind::InvalidInput | ErrorKind::InvalidFilename) => {
-                    notes.push(format!("{part} cannot have this name on this computer: {e}"));
+                    notes.push(say!("{part} cannot have this name on this computer: {e}"));
                 }
                 Err(e) => {
                     done = Err(Error::File(path, e));

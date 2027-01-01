@@ -1,5 +1,6 @@
 //! Makes a pack of own libraries, which others can add by an address or as a file.
 
+use ecad_say::{Said, say};
 use crate::Store;
 use ecad_library::pack::{About, Packer, compress};
 use ecad_library::{LibraryError, OWN_LIBRARY, SymbolLibrary};
@@ -21,7 +22,7 @@ pub struct Shared {
     /// 3D files that are inside now.
     pub models: usize,
     /// What the pack doesn't have, or has in another way.
-    pub notes: Vec<String>,
+    pub notes: Vec<Said>,
 }
 
 impl Store {
@@ -107,7 +108,7 @@ impl Store {
 impl Store {
     /// A zip with these symbols, their footprints and 3D files, for others to add. It names no file of
     /// this computer. Gives also what is not in it.
-    pub fn give(&self, symbols: &[String]) -> Result<(Vec<u8>, Vec<String>), LibraryError> {
+    pub fn give(&self, symbols: &[String]) -> Result<(Vec<u8>, Vec<Said>), LibraryError> {
         let (mut files, mut notes) = (BTreeMap::new(), Vec::new());
         for name in symbols {
             let path = self.symbol_file(name);
@@ -138,7 +139,7 @@ impl Store {
                         doc.set_str(name, &own);
                     }
                     Err(_) => {
-                        notes.push(format!("{footprint}: its 3D file {own} is not on this computer, so it goes without"));
+                        notes.push(say!("{footprint}: its 3D file {own} is not on this computer, so it goes without"));
                         let root = doc.root();
                         doc.remove_where(root, |_, c| c == model);
                     }
@@ -207,7 +208,7 @@ pub(crate) fn take_models_in(
     doc: &mut Doc,
     own: &str,
     for_others: bool,
-    notes: &mut Vec<String>,
+    notes: &mut Vec<Said>,
 ) -> usize {
     let root = doc.root();
     let models: Vec<NodeId> = doc.find_all(root, "model").collect();
@@ -230,7 +231,7 @@ pub(crate) fn take_models_in(
                 doc.set_str(name, &format!("kicad-embed://{file}"));
             }
             Err(e) => {
-                notes.push(format!("{own}: its 3D file {file} could not be taken along: {e}"));
+                notes.push(say!("{own}: its 3D file {file} could not be taken along: {e}"));
                 if for_others {
                     doc.remove_where(root, |_, c| c == model);
                 }
@@ -268,7 +269,7 @@ fn find_models(doc: &mut Doc, folder: &Path) {
 
 /// Makes a symbol or footprint complete for other people: its 3D files go into it, and no path of this computer stays.
 /// `notes` gets what is lost by that.
-pub fn for_others(doc: &mut Doc, own: &str, notes: &mut Vec<String>) {
+pub fn for_others(doc: &mut Doc, own: &str, notes: &mut Vec<Said>) {
     take_models_in(doc, own, true, notes);
     without_paths(doc, own, notes);
 }
@@ -292,7 +293,7 @@ fn lead_to(doc: &mut Doc, shown: &str) {
 }
 
 /// Empties fields that name a file of this computer.
-fn without_paths(doc: &mut Doc, own: &str, notes: &mut Vec<String>) {
+fn without_paths(doc: &mut Doc, own: &str, notes: &mut Vec<Said>) {
     let mut open = vec![doc.root()];
     while let Some(list) = open.pop() {
         open.extend(doc.children(list).filter(|&c| doc.head(c).is_some()));
@@ -302,7 +303,7 @@ fn without_paths(doc: &mut Doc, own: &str, notes: &mut Vec<String>) {
         let (Some(name), Some(value)) = (doc.arg(list, 0), doc.arg(list, 1)) else { continue };
         if is_local(&doc.text(value)) {
             let name = doc.text(name).into_owned();
-            notes.push(format!(
+            notes.push(say!(
                 "{own}: its field {name} named a file of this computer, so it is empty"
             ));
             doc.set_str(value, "");

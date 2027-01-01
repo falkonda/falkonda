@@ -592,7 +592,7 @@ impl App {
     }
 
     /// What others would get of the parts that were just packed, and what is told about it.
-    pub fn packed(&self) -> Option<(usize, &[String])> {
+    pub fn packed(&self) -> Option<(usize, &[Said])> {
         let made = self.packs.as_ref()?.sharing.as_ref()?.made.as_ref()?;
         Some((made.symbols, &made.notes))
     }

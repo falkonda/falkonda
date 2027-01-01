@@ -92,7 +92,7 @@ pub fn keep_with(design: &Design, schematic: &Path) -> Result<ecad_parts::Kept, 
     let places = Places::of_user(schematic.parent().unwrap_or(Path::new("")));
     let kept = ecad_parts::keep(&places, &design.from_libraries(), true)?;
     kept.new.iter().for_each(|n| println!("kept with the project: {n}"));
-    kept.notes.iter().for_each(|n| eprintln!("warning: {n}"));
+    kept.notes.iter().for_each(|n| eprintln!("warning: {}", n.english()));
     Ok(kept)
 }
 
@@ -203,7 +203,7 @@ fn share(words: &[&str]) -> Outcome {
         None => Store::of_user().ok_or("no folder for own parts is known: use --from FOLDER")?,
     };
     let shared = store.share(&libraries, about)?;
-    shared.notes.iter().for_each(|n| eprintln!("note: {n}"));
+    shared.notes.iter().for_each(|n| eprintln!("note: {}", n.english()));
     if shared.symbols + shared.footprints == 0 {
         return Err("there are no parts to share".into());
     }
@@ -353,8 +353,8 @@ impl Goal<'_> {
             Some(f) => Store::at(std::path::absolute(f)?),
             None => Store::of_user().ok_or("no folder for own parts is known: use --to FOLDER")?,
         };
-        found.left_out.iter().for_each(|l| eprintln!("left out: {}: {}", l.file, l.why));
-        found.notes.iter().for_each(|n| eprintln!("note: {n}"));
+        found.left_out.iter().for_each(|l| eprintln!("left out: {}: {}", l.file, l.why.english()));
+        found.notes.iter().for_each(|n| eprintln!("note: {}", n.english()));
         let added = store.add(found, self.same)?;
         added.iter().for_each(|a| println!("{}", line(a)));
         if added.is_empty() {

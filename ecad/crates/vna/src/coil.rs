@@ -1,6 +1,7 @@
 //! A coil with its capacitor: at which frequency it rings, and what is missing. The words are the same on
 //! the command line and in the window.
 
+use ecad_say::{Said, say, word};
 use ecad_advice::Advisor;
 use ecad_antenna::{Band, Coil, NFC};
 use ecad_board::{Board, NetId};
@@ -12,7 +13,7 @@ use ecad_wave::touchstone::reflection;
 use std::f64::consts::PI;
 
 /// How far the inductance was off from published, measured windings.
-const OFF: &str = "0.6 to 1.3 %";
+const OFF: &str = word!("0.6 to 1.3 %");
 
 /// What of the inductance the copper nearby may take before a reader notices.
 const FEW: f64 = 0.1;
@@ -25,7 +26,7 @@ const CLOSE: f64 = 0.03;
 #[derive(Clone, Debug)]
 pub struct Tuning {
     /// From where to where it goes, and around how often.
-    pub name: String,
+    pub name: Said,
     /// Where it has to ring.
     pub hertz: f64,
     pub henries: f64,
@@ -84,8 +85,8 @@ impl Tuning {
             format!("{}.{}", f.reference(), f.pads[e.pad as usize].number)
         });
         let is_one = coil.nets[0] == coil.nets[1];
-        let nets = if is_one { net(coil.nets[0]).to_owned() } else { coil.nets.map(net).join(" and ") };
-        let name = format!(
+        let nets = if is_one { Said::name(net(coil.nets[0]).to_owned()) } else { say!("{} and {}", net(coil.nets[0]), net(coil.nets[1])) };
+        let name = say!(
             "Coil from {} to {} on {nets}: {:.1} turns, {:.0} by {:.0} mm",
             ends[0], ends[1], coil.turns, coil.size[0], coil.size[1]
         );
@@ -121,37 +122,36 @@ impl Tuning {
         }
     }
 
-    pub fn about_need(&self, chip: f64) -> String {
-        let with = format!("With {} in the chip", pico(chip));
-        match self.need(chip) {
-            Need::Nothing => format!("{with} it is tuned."),
+    pub fn about_need(&self, chip: f64) -> Said {
+        let need = self.need(chip);
+        let chip = pico(chip);
+        match need {
+            Need::Nothing => say!("With {chip} in the chip it is tuned."),
             Need::More(v) => {
-                format!("{with}, fit {} more between its ends, or {} from each end to ground.", pico(v), pico(2.0 * v))
+                say!("With {chip} in the chip, fit {} more between its ends, or {} from each end to ground.", pico(v), pico(2.0 * v))
             }
-            Need::Fewer { hertz, turns } => format!(
-                "{with} it rings too low, at {:.2} MHz, and no capacitor can help. Why: too many turns. About {turns:.1} would be right.",
+            Need::Fewer { hertz, turns } => say!(
+                "With {chip} in the chip it rings too low, at {:.2} MHz, and no capacitor can help. Why: too many turns. About {turns:.1} would be right.",
                 hertz / 1e6
             ),
         }
     }
 
-    pub fn about_coil(&self) -> String {
+    pub fn about_coil(&self) -> Said {
         let (henries, ohms) = (self.henries, self.ohms);
         let good = self.turn() * henries / ohms;
-        format!("{:.3} uH and {ohms:.1} ohms at {:.2} MHz, so its Q is {good:.0}.", henries * 1e6, self.hertz / 1e6)
+        say!("{:.3} uH and {ohms:.1} ohms at {:.2} MHz, so its Q is {good:.0}.", henries * 1e6, self.hertz / 1e6)
     }
 
-    pub fn about_wanted(&self) -> String {
-        let parts = match self.fitted > 0.0 {
-            true => format!(", and the capacitors on the board {}", pico(self.fitted)),
-            false => String::new(),
-        };
-        format!(
-            "To ring at {:.2} MHz it wants {} between its ends. Its own turns bring about {}{parts}.",
-            self.hertz / 1e6,
-            pico(self.wanted()),
-            pico(self.own)
-        )
+    pub fn about_wanted(&self) -> Said {
+        let (at, wants, own) = (self.hertz / 1e6, pico(self.wanted()), pico(self.own));
+        match self.fitted > 0.0 {
+            true => say!(
+                "To ring at {at:.2} MHz it wants {wants} between its ends. Its own turns bring about {own}, and the capacitors on the board {}.",
+                pico(self.fitted)
+            ),
+            false => say!("To ring at {at:.2} MHz it wants {wants} between its ends. Its own turns bring about {own}."),
+        }
     }
 
     /// Whether copper nearby spoils it.
@@ -160,20 +160,20 @@ impl Tuning {
     }
 
     /// What copper nearby does to it, if that is worth a word.
-    pub fn about_copper(&self) -> Option<String> {
+    pub fn about_copper(&self) -> Option<Said> {
         let how = match self.taken {
-            t if t > MUCH => "So a phone or card reader will hardly reach it",
-            t if t > FEW => "So it is read from less far away",
+            t if t > MUCH => say!("So a phone or card reader will hardly reach it"),
+            t if t > FEW => say!("So it is read from less far away"),
             _ => return None,
         };
-        Some(format!(
+        Some(say!(
             "Copper near it takes {:.0} % of its inductance: whirls of current in it work against the coil. {how}. Keep its inside and a few mm around it free of copper, on all layers.",
             self.taken * 100.0
         ))
     }
 
-    pub fn how_sure() -> String {
-        format!(
+    pub fn how_sure() -> Said {
+        say!(
             "Five windings on boards that others built and measured were off by {OFF}. A phone or metal held to it changes it by much more, so leave a place for a capacitor."
         )
     }

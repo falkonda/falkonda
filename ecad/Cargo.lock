@@ -2329,6 +2329,7 @@ dependencies = [
  "ecad-library",
  "ecad-project",
  "ecad-save",
+ "ecad-say",
  "ecad-sexpr",
  "flate2",
  "zip",
@@ -2389,6 +2390,7 @@ dependencies = [
  "ecad-roles",
  "ecad-route",
  "ecad-rules",
+ "ecad-say",
  "ecad-shape",
  "ecad-space",
 ]
@@ -3004,6 +3006,7 @@ dependencies = [
  "ecad-noise",
  "ecad-roles",
  "ecad-rules",
+ "ecad-say",
  "ecad-sim",
  "ecad-wave",
  "rayon",
@@ -3014,6 +3017,7 @@ name = "ecad-wave"
 version = "0.2.0"
 dependencies = [
  "ecad-geom",
+ "ecad-say",
  "ecad-signal",
  "ecad-sim",
  "rayon",

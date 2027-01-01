@@ -1,5 +1,6 @@
 //! Where the analyzer is joined to a board.
 
+use ecad_say::{Said, say};
 use crate::fit::{Fit, Fitted, Part, Spot, fit};
 use ecad_advice::Advisor;
 use ecad_advice::wiring;
@@ -23,13 +24,19 @@ pub enum Fault {
     Circuit,
 }
 
+impl Fault {
+    pub fn said(&self) -> Said {
+        match self {
+            Fault::Loose(_) => say!("the pad leads nowhere"),
+            Fault::Apart => say!("no tracks lead from one to the other, not even through small parts"),
+            Fault::Circuit => say!("the circuit between them has no solution"),
+        }
+    }
+}
+
 impl std::fmt::Display for Fault {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-        match self {
-            Fault::Loose(_) => write!(f, "the pad leads nowhere"),
-            Fault::Apart => write!(f, "no tracks lead from one to the other, not even through small parts"),
-            Fault::Circuit => write!(f, "the circuit between them has no solution"),
-        }
+        f.write_str(self.said().english())
     }
 }
 

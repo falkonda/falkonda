@@ -230,7 +230,7 @@ impl fmt::Display for Done {
             let footprints = count(l.footprints, "footprint", "footprints");
             writeln!(f, "  {}: {symbols} and {footprints}, from {files}", l.name)?;
             for left in &l.left_out {
-                writeln!(f, "    not brought over: {}: {}", left.file, left.why)?;
+                writeln!(f, "    not brought over: {}: {}", left.file, left.why.english())?;
             }
             for note in &l.notes {
                 writeln!(f, "    {note}")?;
