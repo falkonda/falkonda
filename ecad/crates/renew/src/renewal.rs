@@ -138,6 +138,11 @@ impl Renewal {
             let _ = Memory::change(&self.place.home, |m| m.told = true);
             return Some(format!("Version {failed} did not open here, so {now} is back"));
         }
+        // The setup of Windows has ended without it, or this would be the new one.
+        if let Some(new) = m.proving.filter(|v| *v > now) {
+            let _ = Memory::change(&self.place.home, |m| (m.installed, m.proving) = (None, None));
+            return Some(format!("Version {new} could not be put in place, so this is still {now}"));
+        }
         self.place.is_proving().then(|| format!("This is version {now} now"))
     }
 }

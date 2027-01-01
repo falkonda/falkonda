@@ -1059,6 +1059,7 @@ dependencies = [
  "ecad-table",
  "ecad-team",
  "ecad-teardrop",
+ "ecad-tell",
  "ecad-thrift",
  "ecad-together",
  "ecad-trace",
@@ -2896,6 +2897,10 @@ dependencies = [
  "rayon",
  "serde_json",
 ]
+
+[[package]]
+name = "ecad-tell"
+version = "0.2.0"
 
 [[package]]
 name = "ecad-text"
