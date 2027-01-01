@@ -376,6 +376,13 @@ impl From<&'static str> for Said {
     }
 }
 
+/// A text that came along, such as a mistake of another part of the program.
+impl From<&String> for Said {
+    fn from(text: &String) -> Said {
+        text.clone().into()
+    }
+}
+
 impl From<&Said> for Said {
     fn from(said: &Said) -> Said {
         said.clone()

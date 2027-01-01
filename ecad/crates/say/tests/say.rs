@@ -191,3 +191,12 @@ fn errors_are_shown_in_the_language() {
     assert_eq!(Said::of(&std::io::Error::other("Not yet there")).shown(&de), "Noch nicht da");
     assert_eq!(say!("It failed: {e}", e = "Not yet there").shown(&de), "Es ging nicht: Not yet there");
 }
+
+/// The sense of a text is for who translates, never a text by itself.
+#[cfg(feature = "tool")]
+#[test]
+fn a_sense_is_not_a_forgotten_text() {
+    let q = ecad_say::source::look(r#"fn a() { b(say!("flat", as "a surface that does not bend")); c(say!("{} of {}", f("Left alone"), 2)); }"#).unwrap();
+    assert_eq!(q.told[0].sense, "a surface that does not bend");
+    assert_eq!(q.forgotten.iter().map(|b| &b.text[..]).collect::<Vec<_>>(), ["Left alone"]);
+}

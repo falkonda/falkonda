@@ -30,9 +30,9 @@ pub struct Found {
 }
 
 /// Macros whose texts nobody sees in the window.
-const SILENT: [&str; 23] = [
+const SILENT: [&str; 25] = [
     "assert", "assert_eq", "assert_ne", "debug_assert", "debug_assert_eq", "panic", "unreachable", "todo", "unimplemented", "include_str",
-    "include_bytes", "env", "option_env", "concat", "matches", "println", "eprintln", "print", "eprint", "cfg", "compile_error", "json", "plain",
+    "include_bytes", "env", "option_env", "concat", "matches", "println", "eprintln", "print", "eprint", "cfg", "compile_error", "json", "plain", "write", "writeln",
 ];
 /// Functions that take a name for the program, for a file or for the owner of a thread, not for people.
 const NAMED: [&str; 17] = [
@@ -145,7 +145,9 @@ fn walk_in(tokens: TokenStream, found: &mut Found, silent: bool, with: &str) -> 
                     let sense = inside.windows(2).find(|w| matches!(&w[0], TokenTree::Ident(a) if a == "as")).and_then(|w| literal(&w[1]));
                     let key = pattern::key(&text).map_err(|e| format!("line {line}: {e}"))?;
                     found.told.push(Told { line, key, sense: sense.unwrap_or_default() });
-                    walk(inside.into_iter().skip(1).collect(), found, silent)?;
+                    // the sense is for who translates
+                    let at = inside.iter().position(|t| matches!(t, TokenTree::Ident(a) if a == "as")).filter(|i| inside.get(i + 1).and_then(literal).is_some());
+                    walk(inside.into_iter().enumerate().filter(|(i, _)| *i > 0 && at.is_none_or(|a| *i != a + 1)).map(|t| t.1).collect(), found, silent)?;
                 } else if name == "word" {
                     let key = text.map(|t| pattern::plain_key(&t)).unwrap_or_default();
                     found.told.push(Told { line: g.span_open().start().line, key, sense: String::new() });
@@ -227,8 +229,19 @@ fn literal(t: &TokenTree) -> Option<String> {
     }
 }
 
+/// The name of a key, or of several at once: `Ctrl Shift S`, `Enter`.
+fn is_keys(text: &str) -> bool {
+    const KEYS: [&str; 10] = ["Ctrl", "Shift", "Alt", "Enter", "Esc", "Tab", "Del", "Backspace", "PageUp", "PageDown"];
+    const OTHERS: [&str; 7] = ["Space", "Up", "Down", "Left", "Right", "Home", "End"];
+    let keys: Vec<&str> = text.split(' ').collect();
+    keys.iter().any(|k| KEYS.contains(k)) && keys.iter().all(|k| KEYS.contains(k) || OTHERS.contains(k) || k.chars().count() < 2)
+}
+
 /// Whether a text is one for people: a word that begins with a capital, or several words.
 pub fn is_words(text: &str) -> bool {
+    if is_keys(text) {
+        return false;
+    }
     let bare = pattern::pieces(text).map_or(text.to_owned(), |p| {
         p.iter().map(|p| if let pattern::Piece::Words(w) = p { w.as_str() } else { "0" }).collect()
     });

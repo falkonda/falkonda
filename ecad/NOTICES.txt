@@ -467,7 +467,7 @@ The KiCad libraries are compiled by the KiCad community - if you find an error i
 
 
 ====================================================================================================
-3D models of the KiCad libraries
+3D models of the KiCad libraries, and our own
 ====================================================================================================
 
 # The 3D models that are part of the program
@@ -488,6 +488,17 @@ cargo run --release -p xtask --features pack -- models ../kicad-packages3D
 
 Every model is taken out again and compared, triangle by triangle. Those that the program cannot
 read are listed and left out.
+
+## Our own
+
+`own.pack` has the models that Falkonda draws itself, with every detail. They go before KiCad's. Each is a script in
+<https://github.com/falkonda/parts>, folder `bodies`, drawn from the sizes of standards and data sheets, none from a model of KiCad. The
+licence is the same.
+
+```sh
+cargo run --release -p xtask --features pack -- own-models FOLDER   # what the tool `bodies` there wrote, about 4 minutes
+cargo run --release -p ecad-models --example weigh                  # what takes the room
+```
 
 ### KiCad Libraries License
 

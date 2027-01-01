@@ -791,7 +791,7 @@ impl Wanted {
                         .any(|n| n.eq_ignore_ascii_case(&w.0))
                 };
                 let way = self.wishes.ways.iter().find(|w| is_it(w)).map(|w| w.1);
-                let choices = [(word!("down"), Some(Way::Down)), (word!("across"), Some(Way::Across)), (word!("freely"), None)];
+                let choices = [(say!("down", as "route"), Some(Way::Down)), (say!("across", as "route"), Some(Way::Across)), (say!("freely", as "route"), None)];
                 // The name of the layer comes first where there is little room.
                 let wide = ((row.w - 80.0) / 3.0).clamp(44.0, WAY);
                 let frame = row.cut_right(3.0 * wide + 4.0).inset(0.0, 1.0);
@@ -799,7 +799,7 @@ impl Wanted {
                 let mut fields = frame.inset(2.0, 2.0);
                 for (label, choice) in choices {
                     let place = fields.cut_right(wide);
-                    let clicked = ui.button(&format!("way {name} {label}"), place, Word(label), way == choice);
+                    let clicked = ui.button(&format!("way {name} {}", label.english()), place, label, way == choice);
                     if clicked && way != choice {
                         let mut wishes = self.wishes.clone();
                         wishes.ways.retain(|w| !is_it(w));
