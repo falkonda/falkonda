@@ -155,6 +155,38 @@ fn fit(shape: &Shape, legs: &mut Legs) {
         })
         .collect();
     legs.iter_mut().zip(sizes).for_each(|(l, size)| l.size = size);
+    // The space of a name: left, low, right, high.
+    let space = |l: &Leg| {
+        let (sin, cos) = (l.turn as f64).to_radians().sin_cos();
+        let (from, half) = (end(l), l.size * 0.55);
+        let to = |far: f64| (from.0 + far * cos, from.1 + far * sin);
+        let (a, b) = (to(1.016), to(1.016 + letters(l) * l.size * 0.9));
+        let (wide, high) = (half * sin.abs(), half * cos.abs());
+        [a.0.min(b.0) - wide, a.1.min(b.1) - high, a.0.max(b.0) + wide, a.1.max(b.1) + high]
+    };
+    let crosses = |a: &Leg, b: &Leg| {
+        let (a, b) = (space(a), space(b));
+        a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]
+    };
+    let has_name = |l: &Leg| !l.is_hidden && !l.name.is_empty() && l.name != "~";
+    // Names from above and below that would meet those from the sides get smaller first, then the others.
+    for (is_upright, least) in [(true, 0.8), (false, 0.8), (true, 0.7)] {
+        for i in 0..legs.len() {
+            while (legs[i].turn % 180 == 90) == is_upright
+                && has_name(&legs[i])
+                && legs[i].size > least
+                && (legs.iter()).any(|o| {
+                    has_name(o) && (o.turn + legs[i].turn) % 180 == 90 && crosses(o, &legs[i])
+                })
+            {
+                legs[i].size = match legs[i].size {
+                    s if s > 1.1 => 1.016,
+                    s if s > 0.9 => 0.762,
+                    _ => 0.635,
+                };
+            }
+        }
+    }
 }
 
 /// One part of several in a case. Behind ` // ` stands a second way to draw it, with its pins.
@@ -199,12 +231,17 @@ pub(crate) fn sign(
     // Beside the drawing, unless a pin with its number is in the way there.
     let is_free =
         |l: &Leg| l.is_hidden || l.turn != 180 || l.at.1.abs() < 1.27 || l.at.1.abs() > 3.81;
-    let is_tall =
-        from(270).next().is_some() && legs.iter().all(|l| l.at.0 <= high.0 + 2.54 && is_free(l));
+    // Between wires a text would be in the way of what they lead to.
+    let is_middle = |l: &Leg| l.at.1.abs() < 1.27;
+    let is_between =
+        from(180).any(is_middle) && from(180).any(|l| !is_middle(l) && l.at.1.abs() < 7.62);
+    let is_tall = from(270).next().is_some()
+        && !is_between
+        && legs.iter().all(|l| l.at.0 <= high.0 + 2.54 && is_free(l));
     let texts = if is_tall {
         let x = high.0 + 1.27;
         // Over and under a wire that comes from the right.
-        let y = if from(180).any(|l| l.at.1.abs() < 1.27) { 2.54 } else { 1.27 };
+        let y = if from(180).any(is_middle) { 2.54 } else { 1.27 };
         [Some(((x, y), "left")), Some(((x, -y), "left"))]
     } else {
         // Beside the wires.

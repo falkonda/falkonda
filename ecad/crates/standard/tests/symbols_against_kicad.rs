@@ -27,10 +27,13 @@ const MISNAMED: [&str; 7] = [
 ];
 
 /// The start of names, and what ours have instead of KiCad's footprint, which lacks pads for their pins.
-const OTHER_FOOTPRINT: [(&str, &str); 13] = [
+const OTHER_FOOTPRINT: [(&str, &str); 15] = [
     // 28 pins.
     ("PIC18F2450-ISO", "Package_SO:SOIC-28W_7.5x17.9mm_P1.27mm"),
     ("PIC18LF2450-ISO", "Package_SO:SOIC-28W_7.5x17.9mm_P1.27mm"),
+    ("AUIPS6044G", "Package_SO:SOIC-28W_7.5x17.9mm_P1.27mm"),
+    // 10 pins.
+    ("MCP3427x-xMF", "Package_DFN_QFN:DFN-10-1EP_3x3mm_P0.5mm_EP1.58x2.35mm"),
     ("LT3430", "Package_SO:TSSOP-16-1EP_4.4x5mm_P0.65mm"),
     // Pin 3 is left out, not pin 6.
     ("LNK30", "Package_SO:PowerIntegrations_SO-8C"),
@@ -63,6 +66,9 @@ fn renumbered(name: &str, number: &str) -> Option<String> {
     } else if name == "MSP430G2210ID" {
         let place = [1, 4, 7, 14, 15, 16, 17, 20].iter().position(|p| Some(*p) == n)?;
         Some((place + 1).to_string())
+    } else if ["CH236D", "CH246D"].contains(&name) {
+        // The pad under the chip.
+        (number == "0").then(|| "21".to_owned())
     } else {
         let is_one = ["17", "19", "27", "29"].iter().any(|n| name == format!("MSP430F52{n}IYFF"));
         (is_one && number == "J7").then(|| "E6".to_owned())
@@ -157,7 +163,8 @@ fn property(doc: &Doc, name: &str) -> String {
 #[ignore = "needs KiCad's libraries"]
 fn pins_are_where_kicad_has_them() {
     let folder = std::env::var("ECAD_KICAD_SYMBOLS").expect("ECAD_KICAD_SYMBOLS names the folder");
-    let (mut same, mut more, mut renamed, mut moved, mut wrong) = (0, 0, 0, 0, Vec::new());
+    let (mut same, mut more, mut renamed, mut shown, mut moved) = (0, 0, 0, 0, 0);
+    let mut wrong = Vec::new();
     for library in ecad_standard::symbols() {
         let kicads = Path::new(&folder).join(format!("{}.kicad_symdir", library.name));
         let names = std::fs::read_dir(&kicads).unwrap().map(|f| f.unwrap().path());
@@ -212,6 +219,18 @@ fn pins_are_where_kicad_has_them() {
             if ["LED_Dual_KAK", "LED_Dual_KKA"].contains(&name.as_str()) {
                 kicads.silent = [true, false];
             }
+            // Names that KiCad has, but shows nobody.
+            if kicads.silent[0] && !ours.silent[0] {
+                kicads.silent[0] = false;
+                shown += 1;
+            }
+            // Pins that KiCad gives no name at all.
+            for (theirs, our) in kicads.pins.iter_mut().zip(&ours.pins) {
+                if theirs.name.is_empty() && our.number == theirs.number && !our.name.is_empty() {
+                    println!("{name} {}: is {}", our.number, our.name);
+                    theirs.name.clone_from(&our.name);
+                }
+            }
             let is_named = library.name.starts_with("Transistor_")
                 || ["Diode", "Diode_Bridge", "LED", "Isolator", "Relay"].contains(&library.name);
             let is_misnamed = MISNAMED.iter().any(|m| name.starts_with(m));
@@ -244,7 +263,7 @@ fn pins_are_where_kicad_has_them() {
         wrong.extend(theirs.iter().map(|n| format!("{}:{n} is missing", library.name)));
     }
     println!(
-        "{same} as in KiCad, of these {renamed} with better names and {moved} that had the wrong pads, {more} that KiCad does not have, {} wrong",
+        "{same} as in KiCad, of these {renamed} with better names, {shown} that show their names and {moved} that had the wrong pads, {more} that KiCad does not have, {} wrong",
         wrong.len()
     );
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));

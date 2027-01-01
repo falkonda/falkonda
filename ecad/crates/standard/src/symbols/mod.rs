@@ -520,6 +520,91 @@ pub fn symbols() -> Vec<Symbols> {
             symbols: table::read(include_str!("mcu_wch_riscv.txt")),
         },
         Symbols {
+            name: "Power_Management",
+            description: "Load switches, electronic fuses, hot swap, ideal diodes and other chips that lead supplies.",
+            symbols: table::read(include_str!("power_management.txt")),
+        },
+        Symbols {
+            name: "Power_Supervisor",
+            description: "Chips that watch supplies and give the reset.",
+            symbols: table::read(include_str!("power_supervisor.txt")),
+        },
+        Symbols {
+            name: "Power_Protection",
+            description: "Chips and diode arrays that keep sparks and surges from a circuit.",
+            symbols: table::read(include_str!("power_protection.txt")),
+        },
+        Symbols {
+            name: "Sensor_Current",
+            description: "Sensors for current.",
+            symbols: table::read(include_str!("sensor_current.txt")),
+        },
+        Symbols {
+            name: "Driver_FET",
+            description: "Drivers for the gates of transistors.",
+            symbols: table::read(include_str!("driver_fet.txt")),
+        },
+        Symbols {
+            name: "Analog_ADC",
+            description: "Converters from a voltage to a number.",
+            symbols: table::read(include_str!("analog_adc.txt")),
+        },
+        Symbols {
+            name: "Analog_DAC",
+            description: "Converters from a number to a voltage or current.",
+            symbols: table::read(include_str!("analog_dac.txt")),
+        },
+        Symbols {
+            name: "Analog_Switch",
+            description: "Switches for analog signals.",
+            symbols: table::read(include_str!("analog_switch.txt")),
+        },
+        Symbols {
+            name: "Analog",
+            description: "Chips for analog signals that fit nowhere else.",
+            symbols: table::read(include_str!("analog.txt")),
+        },
+        Symbols {
+            name: "Interface_UART",
+            description: "Serial lines: UART, RS-232 and RS-485.",
+            symbols: table::read(include_str!("interface_uart.txt")),
+        },
+        Symbols {
+            name: "Interface",
+            description: "Chips that join other chips: buses, clocks, LVDS, old computers.",
+            symbols: table::read(include_str!("interface.txt")),
+        },
+        Symbols {
+            name: "Interface_Expansion",
+            description: "More pins and more buses for a processor.",
+            symbols: table::read(include_str!("interface_expansion.txt")),
+        },
+        Symbols {
+            name: "Interface_CAN_LIN",
+            description: "CAN and LIN buses.",
+            symbols: table::read(include_str!("interface_can_lin.txt")),
+        },
+        Symbols {
+            name: "Interface_USB",
+            description: "USB: bridges, hubs, switches, charging and power delivery.",
+            symbols: table::read(include_str!("interface_usb.txt")),
+        },
+        Symbols {
+            name: "Battery_Management",
+            description: "Chips that charge, guard and measure batteries.",
+            symbols: table::read(include_str!("battery_management.txt")),
+        },
+        Symbols {
+            name: "Regulator_Controller",
+            description: "Controllers for switching supplies.",
+            symbols: table::read(include_str!("regulator_controller.txt")),
+        },
+        Symbols {
+            name: "Amplifier_Current",
+            description: "Amplifiers that measure the current in a resistor.",
+            symbols: table::read(include_str!("amplifier_current.txt")),
+        },
+        Symbols {
             name: "Regulator_Linear",
             description: "Linear voltage regulators by their order numbers",
             symbols: table::read(include_str!("regulator_linear.txt")),
