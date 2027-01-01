@@ -425,7 +425,7 @@ fn every_page_has_its_icons() {
         if let app_ui::el::Kind::Icon { name, .. } = &e.kind { assert!(d.s.f.ui.studio.icons.has(name), "{on}: there is no icon {name}"); seen.insert(*name); }
     };
     for l in ["home", "key ?", "key Esc", "sample", "key Shift A", "key Esc", "key ?", "key Esc", "key Ctrl ,", "click Mouse and keys", "click Speed", "click Files", "click About", "key Esc", "key Ctrl E", "key Esc", "key S", "key Esc", "key Ctrl K", "type a", "key Esc", "key Esc",
-        "step Extrude", "key Enter", "key Esc", "step Bolt circle", "key Enter", "key Esc", "step Pockets", "key Enter", "key Esc", "step Round outer edges", "key Enter", "key Esc", "key X", "key Esc", "key I", "key Esc", "step Outline", "key Enter", "key L", "key Esc", "key ?", "key Esc", "key Enter", "key Ctrl N", "key Shift S", "key 1", "key C", "key Esc"] { d.go(l); look(&d, l); }
+        "step Extrude", "key Enter", "key Esc", "step Bolt circle", "key Enter", "key Esc", "step Pockets", "key Enter", "key Esc", "step Fillet outer edges", "key Enter", "key Esc", "key X", "key Esc", "key I", "key Esc", "step Outline", "key Enter", "key L", "key Esc", "key ?", "key Esc", "key Enter", "key Ctrl N", "key Shift S", "key 1", "key C", "key Esc"] { d.go(l); look(&d, l); }
     let list = include_str!("../assets/icons.txt");
     assert!(seen.len() > 60, "only {} of {} icons were met", seen.len(), list.lines().count());
 }

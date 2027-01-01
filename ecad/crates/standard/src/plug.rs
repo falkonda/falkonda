@@ -240,8 +240,15 @@ impl Plug {
         let near_top = first.at.1 < (top + bottom) / 2.0;
         let (edge, inward) = if near_top { (top, 0.7) } else { (bottom, -0.7) };
         let x = first.at.0;
-        page.line((x - 0.5, edge), (x, edge + inward), 0.1, "F.Fab");
-        page.line((x, edge + inward), (x + 0.5, edge), 0.1, "F.Fab");
+        if x - 0.5 >= left && x + 0.5 <= right {
+            page.line((x - 0.5, edge), (x, edge + inward), 0.1, "F.Fab");
+            page.line((x, edge + inward), (x + 0.5, edge), 0.1, "F.Fab");
+        } else {
+            // Beside the body: the nearer corner cut off.
+            let cut = ((right - left).min(bottom - top) / 4.0).min(1.0);
+            let (side, to) = if x < middle { (left, cut) } else { (right, -cut) };
+            page.line((side, edge + cut * inward.signum()), (side + to, edge), 0.1, "F.Fab");
+        }
         let [a, b] = [(left - 0.11, top - 0.11), (right + 0.11, bottom + 0.11)];
         // The slot leaves the line on the left open.
         let slot = [-1.0, 1.0].map(|s| (a.1 + b.1 + s * self.key) / 2.0);

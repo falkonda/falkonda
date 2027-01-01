@@ -28,11 +28,13 @@ const MAINS: [Mains; 17] = [
 /// Ring cores: length, width, distance of the wires, maker and series, the thickest wire, hole. Vishay
 /// 34079, Bourns 5700 of 07/16.
 type Ring = (&'static str, &'static str, &'static str, &'static str, f64, f64);
-const RINGS: [Ring; 15] = [
+const RINGS: [Ring; 16] = [
     ("16.4", "7.6", "6.60", "Vishay_TJ3", 0.813, 1.2),
     ("16.8", "9.2", "7.10", "Vishay_TJ3", 0.813, 1.2),
     ("16.8", "9.2", "7.10", "Vishay_TJ3_BigPads", 0.813, 1.5),
     ("22.4", "10.2", "7.90", "Vishay_TJ4", 0.813, 1.5),
+    // TJ5-HT.
+    ("25.4", "14.7", "12.20", "Vishay_TJ5_BigPads", 1.346, 1.5),
     ("35.1", "21.1", "18.50", "Vishay_TJ6", 1.14, 1.5),
     ("41.9", "19.1", "15.80", "Vishay_TJ7", 1.14, 1.5),
     ("48.8", "25.4", "20.80", "Vishay_TJ8", 1.3, 1.7),

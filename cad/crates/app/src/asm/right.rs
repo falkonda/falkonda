@@ -16,6 +16,7 @@ use app_ui::el::{Put, Side, To, col, key, row, text};
 pub fn panel(v: &mut V<'_>, w: &Work, a: &Asm) -> El {
     let t = v.t;
     if a.joining.is_some() { return joining(v, a); }
+    if a.run.is_some() { return super::running::panel(v, a); }
     let (list, foot) = match a.sel[..] {
         [] if a.doc.mech.components().is_empty() => (empty(v, w), None),
         [] => (whole(v, w, a), None),
@@ -66,7 +67,7 @@ fn whole(v: &mut V<'_>, w: &Work, a: &Asm) -> Vec<El> {
     if a.doc.mech.joints().is_empty() && a.doc.mech.components().len() > 1 { e = e.kid(go(t, "joint", "Join two parts", "Click a place on one, then a place on the other", "J", act(|a| a.join_start())).id("go-join")); }
     e = e.kid(go(t, "insert", "Insert a part", "Of this project, a new one, or a file", "I", act(|a| a.insert_menu(To::Key(key("go-insert")), Side::Before))).id("go-insert")).kid(go(t, "norm", "Standard parts", "Click a hole, and the right screw is in it", "", act(|a| a.open_norms())).id("go-norm"));
     if !a.pieces.is_empty() { e = e.kid(go(t, "fasten", "Fasten", "The right screw for every hole, and holes where there are none", "F", act(|a| a.open_fasten())).id("go-fasten")); }
-    if all > 1 { e = e.kid(go(t, "explode", "Pull it apart", "Shows how it goes together", "", act(|a| a.explode()))).kid(go(t, "list", "Parts list", "How many of each, with their mass", "", act(|a| a.show_list(true)))); }
+    if all > 1 { e = e.kid(go(t, "explode", "Exploded view", "Shows how it goes together", "", act(|a| a.explode()))).kid(go(t, "list", "Parts list", "How many of each, with their mass", "", act(|a| a.show_list(true)))); }
     if all > 0 { e = e.kid(go(t, "export", "Export it", "Every part in its place", "Ctrl E", act(|a| a.open_export()))).kid(go(t, "drawing", "Drawing", "On paper, with a parts list and a number at each part", "", act(|a| a.open_paper())).id("go-drawing")).kid(go(t, "image", "Picture", "A real picture, or a video in which it moves", "", act(|a| a.open_picture())).id("go-picture")).kid(go(t, "section", "Look inside", "Cut the view open, the parts stay whole", "X", act(|a| a.start("section")))); }
     l.push(e);
     l
