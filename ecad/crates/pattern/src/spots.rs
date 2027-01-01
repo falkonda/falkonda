@@ -49,6 +49,9 @@ const WHOLE: f64 = 0.8;
 /// So many times as long as wide, and a board is a strip.
 const STRIP: f64 = 4.0;
 const MOST_RINGS: usize = 6;
+/// In the middle of a lamp there are corners between round and square, and the drivers stand around the plug. So that takes
+/// so many times as much room.
+const CORE: f64 = 2.2;
 
 impl Ask<'_> {
     fn count(&self) -> usize {
@@ -176,7 +179,7 @@ fn rings(pattern: &Pattern, ask: &Ask, wanted: &[usize]) -> Option<Laid> {
     let half = ask.size[1] / 2.0;
     // What is in the middle needs a disc of its own, with room for the largest part.
     let core = match ask.others > 0.0 {
-        true => (ask.needs() / PI + d.inside * d.inside).sqrt().max(ask.longest / 2.0 + d.inside),
+        true => (CORE * ask.needs() / PI + d.inside * d.inside).sqrt().max(ask.longest / 2.0 + d.inside),
         false => d.inside,
     };
     let most = d.outside - ask.margin - half;
@@ -214,7 +217,9 @@ fn rings(pattern: &Pattern, ask: &Ask, wanted: &[usize]) -> Option<Laid> {
             if r.iter().any(|r| *r > most + 1e-6) {
                 continue;
             }
-            let good = gap(&counts, &r) * if ask.is_whole(&counts) || in_sectors(&counts, ask.strings) { 1.0 } else { WHOLE };
+            // With a sector for each string, all supply comes from the middle and crosses nothing.
+            let whole = if in_sectors(&counts, ask.strings) { 1.0 } else if ask.is_whole(&counts) { WHOLE } else { WHOLE * WHOLE };
+            let good = gap(&counts, &r) * whole;
             if best.as_ref().is_none_or(|b| good > b.0 * 1.001) {
                 best = Some((good, counts));
             }
@@ -308,6 +313,8 @@ fn shares(n: usize, strings: &[usize]) -> Vec<Vec<usize>> {
     if strings.len() > 1 && strings.iter().all(|s| *s == first) {
         let whole: Vec<Vec<usize>> = parts_of(strings.len(), MOST_RINGS).into_iter().map(|p| p.iter().map(|s| s * first).collect()).collect();
         out.extend(whole);
+        // Or each string has as many as all others on each ring.
+        out.extend(parts_of(first, MOST_RINGS).into_iter().map(|p| p.iter().map(|s| s * strings.len()).collect()));
     }
     out.sort();
     out.dedup();
@@ -338,26 +345,18 @@ fn grid(pattern: &Pattern, ask: &Ask, wanted: Option<[usize; 2]>, is_staggered: 
     let b = ask.area.bounds();
     let (from, to) = (mm(b.min), mm(b.max));
     let n = ask.count();
-    // From the second round on a strip at the lower or the right side is left to the other parts.
     let (mut wide, mut high) = (to.x - from.x, to.y - from.y);
-    if ask.round > 0 && ask.others > 0.0 && pattern.pitch.is_none() {
-        let needs = ask.needs() / MORE;
-        if wide > high { wide -= (needs / high).max(ask.longest + 1.0) } else { high -= (needs / wide).max(ask.longest + 1.0) }
-        if wide <= 0.0 || high <= 0.0 {
-            return None;
-        }
-    }
-    let steps = |[c, r]: [usize; 2]| pattern.pitch.map_or([wide / c as f64, high / r as f64], |p| {
+    let steps = |[c, r]: [usize; 2], [wide, high]: [f64; 2]| pattern.pitch.map_or([wide / c as f64, high / r as f64], |p| {
         // Rows of a staggered grid are nearer to each other, so that all neighbours are equally far.
         [p, if is_staggered { p * 0.75f64.sqrt() } else { p }]
     });
-    let next = |size: [usize; 2]| {
-        let [x, y] = steps(size);
+    let next = |size: [usize; 2], room: [f64; 2]| {
+        let [x, y] = steps(size, room);
         let along = if size[0] > 1 { x } else { f64::INFINITY };
         let across = if size[1] > 1 { if is_staggered { y.hypot(x / 2.0) } else { y } } else { f64::INFINITY };
         along.min(across)
     };
-    let size = match wanted {
+    let choose = |room: [f64; 2]| Some(match wanted {
         Some([c, r]) if c * r == n => [c, r],
         // For another number of parts the rows stay as long as they are, or as many as they are.
         Some([c, _]) if n.is_multiple_of(c) => [c, n / c],
@@ -365,18 +364,31 @@ fn grid(pattern: &Pattern, ask: &Ask, wanted: Option<[usize; 2]>, is_staggered: 
         _ => {
             let long = ask.strings[0];
             let is_whole = |[c, r]: [usize; 2]| [c, r].iter().any(|s| long.is_multiple_of(*s) || s.is_multiple_of(long));
-            let good = |s: &[usize; 2]| next(*s) * if is_whole(*s) { 1.0 } else { WHOLE };
+            let good = |s: &[usize; 2]| next(*s, room) * if is_whole(*s) { 1.0 } else { WHOLE };
             let all = (1..=n).filter(|c| n.is_multiple_of(*c)).map(|c| [c, n / c]);
             let best = all.max_by(|a, b| good(a).total_cmp(&good(b)))?;
             // A prime number makes one long row, and that is not even at all on a square board.
-            let ideal = (wide * high / n as f64).sqrt();
-            if next(best) < 0.5 * ideal && wanted.is_none() && pattern.pitch.is_none() {
+            let ideal = (room[0] * room[1] / n as f64).sqrt();
+            if next(best, room) < 0.5 * ideal && wanted.is_none() && pattern.pitch.is_none() {
                 return None;
             }
             best
         }
-    };
-    let [step_x, step_y] = steps(size);
+    });
+    let size = choose([wide, high])?;
+    if ask.others > 0.0 && pattern.pitch.is_none() {
+        // The other parts stand where the strings end, at the right or the lower side, in a lane of their own. The plug
+        // has to fit there, too, or the supply would have to go between the lights.
+        let is_turned = best_order(ask.strings, size[0], size[1]).iter().any(|p| [90.0, 270.0].contains(&p.2));
+        let (long, short, count) = if is_turned { (&mut high, wide, size[1]) } else { (&mut wide, high, size[0]) };
+        let lane = (ask.needs() / MORE.powi(ask.round.min(1) as i32) / short).max(ask.longest + 1.0);
+        // There is some room anyway, half as much as between two lights.
+        *long -= if ask.round > 0 { lane } else { (lane - (*long / count as f64 - ask.size[0]) / 2.0).max(0.0) };
+        if *long <= 0.0 {
+            return None;
+        }
+    }
+    let [step_x, step_y] = steps(size, [wide, high]);
     let [columns, rows] = size;
     let all = Vec2::new(step_x * columns as f64, step_y * rows as f64);
     let start = from + Vec2::new(wide, high).scaled(0.5) - all.scaled(0.5);
