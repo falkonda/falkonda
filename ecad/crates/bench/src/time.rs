@@ -61,6 +61,8 @@ const STOPS: f64 = 0.5;
 const IDLES: f64 = 0.05;
 const SLEEPS: f64 = 0.7;
 const LEAKS: f64 = 1e-4;
+/// Between the output of a regulator and ground, in ohms: with what it measures itself.
+const DIVIDES: f64 = 1e6;
 
 /// What a cable resists and how much coil it is: ohms and henries for there and back.
 struct Cable {
@@ -635,10 +637,25 @@ impl Bench<'_> {
         out
     }
 
+    /// Whether something on the board seems to make the supply of an input, so that its connector more likely gives it
+    /// away: a coil leads to it, or a pin that says it is a source.
+    pub(crate) fn is_made_here(&self, element: usize) -> bool {
+        let view = self.view();
+        let Some(input) = self.inputs.iter().find(|i| i.element == element) else { return false };
+        let rail = self.rails.of(input.net);
+        let is_on = |end: &End| end.net(&view).is_some_and(|n| self.rails.of(n) == rail);
+        let by_coil = self.elements.iter().any(|e| matches!(e.does, Does::Coil { henries, .. } if henries > 3e-7) && e.ends.iter().filter(|x| is_on(x)).count() == 1);
+        let is_source = |r: &PadRef| {
+            let is_chip = Some(r.part) != input.part && matches!(view.part_kind(r.part), Kind::Chip | Kind::Regulator);
+            is_chip && (view.roles.pad(*r).pin == Some(PinKind::PowerOut) || is_called(&view.pin(*r), &["VOUT", "OUT"]))
+        };
+        by_coil || view.on(input.net).iter().any(is_source)
+    }
+
     /// A source behind a plug that moves.
     fn plug(&self, i: usize, (volts, ohms): (f64, f64), (a, b): (&str, &str), feed: &Feed, out: &mut String) {
         let is_moved = feed.moved.contains(&i);
-        let own = self.cable(i, ohms);
+        let own = self.cable(i, ohms).filter(|_| !self.is_made_here(i));
         // What has no cable comes up slowly, as from another board.
         let own_is = own.is_some();
         let usual = if own_is { 0.0 } else { 1e-3 };
@@ -667,7 +684,7 @@ impl Bench<'_> {
         };
     }
 
-    /// The diode in the transistor of a regulator that steps down: what it has made flows back once its
+    /// The diode in the transistor of a regulator that steps down, and its divider: what it has made flows back once its
     /// input is gone.
     fn goes_back(&self, i: usize, e: &Element, n: &[String], out: &mut String) {
         let is_one = match e.does {
@@ -678,6 +695,8 @@ impl Bench<'_> {
         if is_one {
             let diode = Element { part: e.part, does: Does::Diode(Curve::Silicon), ends: vec![] };
             diode.write(200_000 + i, false, false, &[n[3].clone(), n[0].clone()], out);
+            // What it measures its output with takes a bit too, also without an input.
+            let _ = writeln!(out, "R{} {} {} {DIVIDES:e}", 200_000 + i, n[3], n[2]);
         }
     }
 

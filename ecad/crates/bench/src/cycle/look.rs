@@ -86,6 +86,8 @@ const HIGH: f64 = 0.75;
 const EMPTY: f64 = 0.1;
 /// More than this in a resistor that only empties a supply is a waste, in watts.
 const WASTE: f64 = 0.1;
+/// Who plugs something in again waits for some seconds at most.
+const LONG: f64 = 3.0;
 /// Breaks that are shorter than this don't happen at a plug, in seconds.
 const SHORT: f64 = 0.02;
 
@@ -537,7 +539,7 @@ impl Bench<'_> {
                 cure += &self.empties(a.supply, a.rest, limit);
             }
             out.push(Find {
-                weight: if hangs && clear.is_none_or(|c| c > 0.5) { Weight::Bad } else { Weight::Look },
+                weight: if hangs && clear.is_none_or(|c| c > LONG) { Weight::Bad } else { Weight::Look },
                 about: About::Stuck,
                 scenes,
                 part: Some(a.part),

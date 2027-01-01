@@ -8,6 +8,7 @@
 use super::{About, Find, Scene, Weight};
 use crate::element::{Curve, Does, Element, End};
 use crate::state::Other;
+use crate::input::looks;
 use crate::view::is_called;
 use crate::{Bench, State, Work, amps, three};
 use ecad_board::NetId;
@@ -71,9 +72,10 @@ const BOARDS: usize = 12;
 /// A pin that takes in what a serial port sends. In a long list of all that a pin can do, this one says nothing.
 fn is_receiver(text: &str) -> bool {
     let list: Vec<&str> = text.split('/').collect();
-    let ends = |w: &&str| matches!(w.rsplit('_').next().unwrap_or(w).trim_end_matches(|c: char| c.is_ascii_digit()), "RX" | "RXD" | "RXI");
-    let first = |w: &&str| w.split('_').next().is_some_and(|w| w.starts_with("RX") && !w.contains("CLK")) && !w.contains("CLK");
-    list.len() <= 4 && list.iter().any(|w| ends(w) || first(w))
+    // Not one of a pair, as `RXN` and `RX1+`, and no clock.
+    let is_one = |w: &str| matches!(w.trim_end_matches(|c: char| c.is_ascii_digit()), "RX" | "RXD" | "RXI");
+    let is_line = |w: &&str| !w.contains("CLK") && (w.split('_').next().is_some_and(is_one) || w.rsplit('_').next().is_some_and(is_one));
+    list.len() <= 4 && list.iter().any(is_line)
 }
 
 /// Nets that are high while nothing is sent.
@@ -89,7 +91,10 @@ impl Bench<'_> {
         // Where these come from nobody knows, so not when they are there either.
         let mut unknown = Vec::new();
         for input in self.inputs.iter().filter(|i| i.volts != 0.0) {
-            input.part.map_or(&mut unknown, |p| groups.entry(p).or_default()).push(input.element);
+            // Headers that only happen to have this supply don't bring it alone.
+            let has_ground = |p: u32| view.pads(p).any(|r| view.kind(r) == NetKind::Ground);
+            let part = input.part.filter(|p| has_ground(*p) && (looks(&view, *p) >= 3 || input.cells > 0 || view.part(*p).kind == Kind::Battery || view.ready(*p).is_some()) && !self.is_made_here(input.element));
+            part.map_or(&mut unknown, |p| groups.entry(p).or_default()).push(input.element);
         }
         let mut out = Vec::new();
         if groups.len() > 1 {
@@ -113,7 +118,7 @@ impl Bench<'_> {
 
     /// The supplies that hang on something of which nobody knows where it comes from.
     fn unsure(&self, rest: &State) -> Vec<NetId> {
-        let cut: Vec<usize> = self.inputs.iter().filter(|i| i.part.is_none() && i.volts != 0.0).map(|i| i.element).collect();
+        let cut: Vec<usize> = self.inputs.iter().filter(|i| (i.part.is_none() || self.is_made_here(i.element)) && i.volts != 0.0).map(|i| i.element).collect();
         if cut.is_empty() {
             return Vec::new();
         }
@@ -223,7 +228,8 @@ impl Bench<'_> {
             };
             let Ok(now) = run(&list) else { continue };
             let at = |n: NetId| now.volts[n.0 as usize];
-            let is_off = |p: u32| supply.get(&p).is_some_and(|n| at(*n) < GONE * rest.volts[n.0 as usize]);
+            // One that still has another supply, such as that for its port of USB, is not without.
+            let is_off = |p: u32| supply.contains_key(&p) && self.fed_by(p).iter().filter(|n| rest.volts[n.0 as usize] > 1.0).all(|n| at(*n) < GONE * rest.volts[n.0 as usize]);
             // Of one with several supplies, such as an isolator, nobody here knows which one a pin belongs to.
             let is_on = |p: u32| self.fed_by(p).iter().filter(|n| rest.volts[n.0 as usize] > 1.0).all(|n| at(*n) > 0.8 * rest.volts[n.0 as usize]) && supply.contains_key(&p);
             // A regulator without an input holds nothing down. What is at its output goes back through the diode of
@@ -255,7 +261,7 @@ impl Bench<'_> {
                     let is_sent = |r: PadRef| view.pads(r.part).any(|q| is_called(&view.pin(q), &["CANH", "CANL", "LIN"]));
                     let found = if case.is_unplugged {
                         // Something with a supply of its own at a connector, such as an adapter for a serial port.
-                        let to = reached.iter().find(|(q, _)| view.part(q.part).kind == Kind::Connector && !self.inputs.iter().any(|i| i.part == Some(q.part) && view.about(q.part).contains("USB")));
+                        let to = reached.iter().find(|(q, _)| view.part(q.part).kind == Kind::Connector && !self.inputs.iter().any(|i| i.part == Some(q.part)));
                         to.filter(|(q, _)| !is_sent(r) && (is_receiver(&view.pin(r)) || is_named(net) || is_named(view.net(*q))) && !self.joins_boards(q.part))
                             .map(|(q, _)| (By::Outside(q.part), *q, *supply.get(&part).expect("it is a key"), rest.volts[supply[&part].0 as usize]))
                     } else {
