@@ -1,6 +1,7 @@
 //! `ecad conducted`: what converters send back into the supply cable, and the filter against it.
 
 use crate::shocks::{say, wrapped};
+use ecad_bench::trust::{Kind, says};
 use ecad_bench::conducted::{Entry, Filter, NO_LAB, Rule, Tried, hertz};
 use ecad_bench::{Bench, Settings, Work};
 use ecad_intent::Intent;
@@ -155,6 +156,7 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
     }
     println!();
     wrapped(NO_LAB, "");
+    wrapped(&says(Kind::Conducted), "");
     Ok(ExitCode::SUCCESS)
 }
 

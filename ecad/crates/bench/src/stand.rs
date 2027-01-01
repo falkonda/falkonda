@@ -129,6 +129,9 @@ pub(crate) struct Builder<'a> {
     pub heat: Vec<(u32, f64, f64)>,
 }
 
+/// Pins at which an ESP32 feeds its memory.
+const MEMORY: [&str; 2] = ["VDD_SPI", "VDD_SDIO"];
+
 impl Builder<'_> {
     pub fn add(&mut self, part: u32, does: Does, ends: impl Into<Vec<End>>) {
         self.elements.push(Element { part, does, ends: ends.into() });
@@ -579,9 +582,26 @@ impl Builder<'_> {
         self.say(part, Grade::Guess, says);
     }
 
+    /// The ESP32 passes its own supply on to its memory: the pads of what it takes, and of what it gives.
+    fn gives_memory(&self, part: u32) -> Option<[PadRef; 2]> {
+        let v = &self.view;
+        if !v.names(part).contains("ESP32") || v.by_number(part).len() < 20 {
+            return None;
+        }
+        let last = |net: NetId| v.net_name(net).rsplit('/').next().unwrap_or("").to_uppercase();
+        // Some draw the chip without the names of its pins.
+        let gives = v.pads(part).find(|&r| is_called(&v.pin(r), &MEMORY) || MEMORY.contains(&&*last(v.net(r))))?;
+        let is_upper = |r: &PadRef| v.net(*r) != NetId::NONE && v.net(*r) != v.net(gives) && is_supply(v, v.net(*r)) && v.kind(*r) != NetKind::Ground;
+        let named = v.pads(part).filter(is_upper).find(|&r| v.pin(r).starts_with("VDD3P3_") || v.pin(r).starts_with("VDD_3P3_"));
+        Some([named.or_else(|| v.pads(part).find(is_upper))?, gives])
+    }
+
     /// What a chip takes from its supplies, and its amplifiers.
     pub fn chip(&mut self, part: u32) {
         let v = self.view;
+        if let Some(own) = self.gives_memory(part) {
+            self.add(part, Does::Resistor { ohms: 5.0 }, own.map(End::Pad));
+        }
         if let Some(own) = known::shunt(&v.names(part)) {
             return self.shunt(part, own);
         }

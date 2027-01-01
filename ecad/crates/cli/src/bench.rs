@@ -1,3 +1,4 @@
+use ecad_bench::trust::{Kind, says};
 use ecad_bench::{Bench, By, Choice, Grade, Hum, Lasts, Life, Mostly, Quiet, Reached, Runs, Settings, State, Switched, Way, Work, Why, amps, three};
 use ecad_board::{Board, Layer, NetId};
 use ecad_intent::Intent;
@@ -544,6 +545,10 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
         bench.programs().into_iter().map(|p| roles.parts[p as usize].reference.as_str()).collect();
     if !programs.is_empty() {
         println!("Programs are not simulated, so these only take their current: {}", programs.join(", "));
+    }
+    println!("\nHow far off such numbers were where others measured real boards");
+    for kind in [Kind::Awake, Kind::Asleep, Kind::Warmth, Kind::RippleIn, Kind::RippleOut, Kind::Jump, Kind::Start, Kind::Lost] {
+        println!("  {}", says(kind));
     }
     if !options.all {
         println!("--all lists every part. --supply NAME=VOLTS and --load NAME=AMPS replace a guess.");

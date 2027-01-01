@@ -229,7 +229,7 @@ const CAPITALS: f32 = 0.698;
 /// The pieces of a text between which a line may end, and whether a space stands before each. A number and its unit are one, so
 /// they stay on one line. Chinese and Japanese have no spaces: a line may end after each character, but none begins with a comma.
 fn words(text: &str) -> Vec<(String, bool)> {
-    const UNITS: [&str; 10] = ["mm", "µm", "A", "mA", "V", "W", "Ω", "°C", "ms", "s"];
+    const UNITS: [&str; 13] = ["%", "times", "dB", "mm", "µm", "A", "mA", "V", "W", "Ω", "°C", "ms", "s"];
     let is_wide = |c: char| matches!(c, '\u{2E80}'..='\u{9FFF}' | '\u{F900}'..='\u{FAFF}' | '\u{FF00}'..='\u{FFEF}');
     let ends = |c: char| "，。、；：？！）》」』”’％".contains(c);
     let opens = |c: char| "（《「『“‘".contains(c);

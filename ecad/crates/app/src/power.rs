@@ -989,7 +989,7 @@ impl Power {
                 }
             }
             self.rest(ui, at, &mut y, List::Rails, rails.len());
-            crate::sure::show(ui, at.inset(14.0, 0.0), &mut y, Kind::Awake);
+            crate::sure::show_named(ui, at.inset(14.0, 0.0), &mut y, Kind::Awake);
             if let Some(own) = &report.asleep {
                 if let Some(asked) = self.asleep(ui, at, &mut y, doc, own) {
                     goal = Some(asked);
