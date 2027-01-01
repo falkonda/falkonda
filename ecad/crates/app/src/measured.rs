@@ -432,12 +432,12 @@ impl Beside {
     fn told_of(&mut self, ui: &mut Ui, at: Area, y: &mut f32, answer: Option<&Answer>, picked: Option<&str>, goal: &mut Option<Goal>) {
         let Some(measured) = self.measured.clone() else {
             says(ui, at, y, say!("Save what your oscilloscope or logic analyser shows as a CSV file, and drop it here. It is laid over the simulation by itself."), theme::QUIET);
-            says(ui, at, y, say!("Files of Rigol, Siglent, Tektronix, Keysight, Rohde & Schwarz, LeCroy, PicoScope, Digilent, Saleae, Hantek, GW Instek and sigrok, other tables with times, VCD and WAV."), theme::FAINT);
             let button = Area::new(at.x, *y, at.w, theme::BUTTON).inset(14.0, 0.0);
             *y += theme::BUTTON + GAP;
             if ui.main_button(say!("Open a measurement"), button) {
                 *goal = Some(Goal::Choose);
             }
+            says(ui, at, y, say!("Files of Rigol, Siglent, Tektronix, Keysight, Rohde & Schwarz, LeCroy, PicoScope, Digilent, Saleae, Hantek, GW Instek and sigrok, other tables with times, VCD and WAV."), theme::FAINT);
             return;
         };
         let name = self.file.file_name().unwrap_or_default().to_string_lossy().into_owned();

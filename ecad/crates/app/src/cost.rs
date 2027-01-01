@@ -278,8 +278,8 @@ impl App {
         self.ui.text(rest.cut_top(22.0), Side::Left, crate::app::Command::Cost.name(), head);
         let words = say!("What makes this board and putting its parts on dearer than they have to be. What is changed here is \
                      checked and simulated first");
-        self.ui.text(rest.cut_top(22.0), Side::Left, words, quiet);
-        rest.cut_top(12.0);
+        let used = self.ui.paragraph(Area::new(rest.x, rest.y + 2.0, rest.w, 40.0), words, 18.0, quiet);
+        rest.cut_top(used + 16.0);
         let mut foot = rest.cut_bottom(52.0);
         rest.cut_bottom(12.0);
         let side = rest.cut_right(LIST.min(rest.w * 0.62));
@@ -345,7 +345,11 @@ fn told(ui: &mut Ui, mut foot: Area, page: &Cost) {
                 Some((page, day)) => say!("Amounts are from {page}, read on {day}. They change, so yours count more"),
                 None => say!("This factory tells no amounts on its pages. Type in what yours wants"),
             };
-            ui.text(foot, Side::Left, words, small);
+            let lines = ui.wrapped(words, foot.w, 2, small);
+            foot.cut_top((foot.h - 16.0 * lines.len() as f32) / 2.0);
+            for line in lines {
+                ui.text(foot.cut_top(16.0), Side::Left, &line, small);
+            }
         }
     }
 }

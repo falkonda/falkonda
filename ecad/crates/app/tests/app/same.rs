@@ -27,13 +27,18 @@ fn without_chance(text: &str) -> String {
 
 /// Goes on until nothing has changed for a while.
 fn settles(p: &mut Person) {
-    let (mut last, mut since) = (p.file(), Instant::now());
+    // A board that changes is another one. Writing a large one each time would hold up all else.
+    let state = |p: &Person| match p.doc().is_schematic() {
+        true => p.file(),
+        false => format!("{:p}", std::sync::Arc::as_ptr(&p.doc().board)),
+    };
+    let (mut last, mut since) = (state(p), Instant::now());
     let begin = Instant::now();
-    while since.elapsed() < Duration::from_millis(700) || p.app.work_note().is_some() {
+    while since.elapsed() < Duration::from_millis(700) || p.app.work_note().is_some() || p.app.is_making_drops() {
         assert!(begin.elapsed() < Duration::from_secs(600), "{:?}", p.app.work_note());
         std::thread::sleep(Duration::from_millis(5));
         p.wait(0.01);
-        let now = p.file();
+        let now = state(p);
         if now != last {
             (last, since) = (now, Instant::now());
         }
@@ -47,7 +52,7 @@ fn in_the_window(file: &Path, job: impl FnOnce(&mut Person)) {
     settles(&mut p);
     p.app.run(Command::Save);
     settles(&mut p);
-    assert!(!p.app.is_unsaved());
+    assert!(!p.app.is_unsaved(), "{}: {:?}", file.display(), p.app.notice.as_ref().map(|n| &n.text));
 }
 
 fn as_a_command(home: &Path, words: &[&str]) {
@@ -135,6 +140,15 @@ fn a_job_on_a_page_ends_alike_in_the_window_and_as_a_command() {
         wrong.extend(differs(page, [""; 2], "tidy", &["tidy", "FILE"], |p| p.app.run(Command::Tidy), &mut done));
         let anew = |p: &mut Person| {
             p.app.run(Command::Number);
+            p.wait(0.1);
+            // Parts without a number get one at once. Only the second time it asks about all.
+            if p.app.place_of_button("which All").is_none() {
+                p.app.run(Command::Number);
+                p.wait(0.1);
+            }
+            if p.app.place_of_button("which All").is_some() {
+                p.clicks_button("which All");
+            }
             p.wait(0.1);
             p.presses(Key::Enter);
         };
