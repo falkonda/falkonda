@@ -194,6 +194,8 @@ pub struct Trials {
 pub(crate) const SHORT: f64 = 0.01;
 /// A fuse blows soon from so many times its current on.
 pub(crate) const BLOWS: f64 = 2.0;
+/// What a fuse is made for if nobody tells, in amperes.
+pub(crate) const USUAL_FUSE: f64 = 2.0;
 /// So often something may go to its limit or blow, until the board is at rest.
 const ROUNDS: usize = 24;
 /// And so often the limit of a regulator is set, until it gives what it should.
@@ -298,7 +300,7 @@ pub(crate) struct Heat<'a> {
     body: &'a Body<'a>,
     warmth: Warmth,
     /// By part, in °C.
-    celsius: Vec<f64>,
+    pub(crate) celsius: Vec<f64>,
 }
 
 /// The board at rest with a fault.
@@ -711,6 +713,21 @@ impl Bench<'_> {
         add(How::Turned, words("turned round"), Change { does: gone, more, ..Change::default() }, Level::Stops, words("Nothing else at rest: only what it does itself is gone"));
     }
 
+    /// The current of a fuse of the board, by its element. If nobody told, one that is usual, and that bears a good day.
+    fn fuse_blows(&self, i: usize, g: &Ground) -> f64 {
+        let told = ecad_intent::fuse_amps(self.view().footprint(self.elements[i].part));
+        // What the board takes on a good day is a guess of its own, and no reason to let a fuse go.
+        told.unwrap_or(USUAL_FUSE).max(g.most.amps[i][0].abs())
+    }
+
+    /// A sentence about the fuses of which nobody told the current, if there are any.
+    pub(crate) fn fuses_untold(&self) -> Option<String> {
+        let view = self.view();
+        let is_one = |p: &u32| view.part_kind(*p) == Kind::Fuse && !view.is_absent(*p) && ecad_intent::fuse_amps(view.footprint(*p)).is_none();
+        let all: Vec<String> = (0..self.parts.len() as u32).filter(is_one).map(|p| view.name(p)).collect();
+        (!all.is_empty()).then(|| format!("Nobody told the current of {}: taken as {}. Write it into the value.", all.join(", "), crate::amps(USUAL_FUSE)))
+    }
+
     /// Lets the board come to rest with a change: regulators and supplies go to their limits, and fuses blow.
     /// `caps`: what regulators give that are too hot, by their places.
     pub(crate) fn settle(&self, job: &Job, work: Work, caps: &BTreeMap<usize, f64>, g: &Ground) -> Result<Settled, String> {
@@ -728,7 +745,7 @@ impl Bench<'_> {
         let limits: Vec<(usize, f64)> = own.clone().filter(|&i| is_maker(&list[i])).map(|i| (i, caps.get(&i).copied().unwrap_or_else(|| self.limit(i, g.full)))).collect();
         let fuses: Vec<(usize, f64)> = own
             .filter(|&i| view.part_kind_of(self.elements[i].part) == Some(Kind::Fuse) && self.elements[i].part != job.part)
-            .filter_map(|i| Some((i, ecad_intent::fuse_amps(view.footprint(self.elements[i].part))?)))
+            .map(|i| (i, self.fuse_blows(i, g)))
             .collect();
         let new = self.elements.len()..self.elements.len() + job.change.more.len();
         let fuses: Vec<(usize, f64)> = fuses.into_iter().chain(job.change.fuses.iter().map(|(k, most)| (new.start + k, *most))).collect();
@@ -902,7 +919,8 @@ impl Bench<'_> {
             }
             let name = if part == job.part { "The broken part itself".to_owned() } else { view.name(part) };
             if !cooled.contains_key(&part) {
-                add(part, format!("{name} gets {} hot, from {}", degrees(celsius), watts(heat)), celsius > BURNS);
+                let from = if heat < 0.1 { " beside what burns".to_owned() } else { format!(", from {}", watts(heat)) };
+                add(part, format!("{name} gets {} hot{from}", degrees(celsius)), celsius > BURNS);
             }
         }
         let is_new = |s: &Strain| {
@@ -1314,6 +1332,7 @@ impl Bench<'_> {
             assumes.push(format!("{at} gives {} V{says}.", three(input.volts)));
         }
         assumes.push(format!("Fuses blow from {} times their current on. Regulators limit their current, and switch themselves off at {}.", three(BLOWS), degrees(GUARDS)));
+        assumes.extend(self.fuses_untold());
         assumes.push("Seen at rest, with all chips at their most: what programs do, tracks that burn, and what happens while something is switched isn't in it.".to_owned());
         let names = (0..self.board.nets.len() as u32).map(|n| shown(&view, NetId(n))).collect();
         let kinds = (0..self.board.footprints.len() as u32).map(|p| (view.part_kind(p), self.board.footprints[p as usize].value().to_owned())).collect();

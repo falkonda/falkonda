@@ -184,7 +184,7 @@ impl Builder<'_> {
             Kind::Ferrite | Kind::Fuse => {
                 let rating = ecad_intent::fuse_amps(v.footprint(part));
                 let ohms = match v.part(part).kind {
-                    Kind::Fuse => (0.1 / rating.unwrap_or(2.0)).min(1.0),
+                    Kind::Fuse => (0.1 / rating.unwrap_or(crate::trial::USUAL_FUSE)).min(1.0),
                     _ => 0.03,
                 };
                 self.through(part, &pads, ohms);

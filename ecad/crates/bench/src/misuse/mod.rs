@@ -218,6 +218,39 @@ impl Bench<'_> {
         (job, clamps, trips)
     }
 
+    /// Where a chip that protects gets its voltage.
+    fn input_of(&self, part: u32) -> Option<NetId> {
+        const NAMES: [&str; 7] = ["VIN", "IN", "ANODE", "VCC", "VS", "VDD", "A"];
+        let view = self.view();
+        let called = |name: &str| view.pads(part).find(|r| view.pin(*r).trim_end_matches(|c: char| c.is_ascii_digit() || c == '_') == name);
+        NAMES.iter().find_map(|n| called(n)).map(|r| view.net(r)).filter(|n| *n != NetId::NONE)
+    }
+
+    /// The transistors that a chip beside them switches off, by their elements: at this state of the board, or all that could
+    /// be if there is none.
+    fn gates(&self, state: Option<&State>, g: &Ground) -> Vec<usize> {
+        let view = self.view();
+        let mut out = Vec::new();
+        for part in (0..self.parts.len() as u32).filter(|p| !view.is_absent(*p)) {
+            let Some(held) = holds(&view, part) else { continue };
+            let Some(input) = self.input_of(part) else { continue };
+            let usual = g.most.volts[input.0 as usize];
+            let most = held.cuts.map(|c| if c.is_finite() { c } else { 1.3 * usual.abs() });
+            let is_off = state.is_none_or(|s| {
+                let volts = s.volts[input.0 as usize];
+                volts < -0.3 && usual > 0.3 || most.is_some_and(|m| usual > 0.3 && volts > m)
+            });
+            if !is_off {
+                continue;
+            }
+            let own: BTreeSet<NetId> = view.pads(part).map(|r| view.net(r)).filter(|n| !matches!(view.roles.kind(*n), NetKind::Ground | NetKind::None)).collect();
+            out.extend(self.elements.iter().enumerate().filter(|(_, e)| {
+                matches!(e.does, Does::Field { .. }) && e.part != part && e.ends[1].net(&view).is_some_and(|n| own.contains(&n))
+            }).map(|(i, _)| i));
+        }
+        out
+    }
+
     /// Protection parts on the nets behind these contacts.
     fn guards_at(&self, hit: &BTreeSet<NetId>) -> Vec<(NetId, PadRef)> {
         let view = self.view();
@@ -240,6 +273,12 @@ impl Bench<'_> {
             let (job, clamps, trips) = self.misused(plug, case, &sure, fixes, &off);
             let warm = match self.warmed(&job, g) {
                 Ok(warm) => warm,
+                // A chip that moves its transistors needn't come to rest. They are off at such a voltage.
+                Err(_) if round == 0 && !self.gates(None, g).is_empty() => {
+                    off.extend(self.gates(None, g));
+                    round += 1;
+                    continue;
+                }
                 Err(why) => return Judged { fate: Ending::Unknown, happens: format!("The simulation found no answer: {why}."), harmed: Vec::new() },
             };
             round += 1;
@@ -254,7 +293,8 @@ impl Bench<'_> {
                 let cuts = holds(&view, e.part).and_then(|h| h.cuts).map(|c| if c.is_finite() { c } else { 1.3 * usual.abs() });
                 volts < -0.3 && usual > 0.3 || cuts.is_some_and(|c| volts > c)
             };
-            let more: Vec<usize> = self.elements.iter().enumerate().filter(cuts).map(|(i, _)| i).collect();
+            let mut more: Vec<usize> = self.elements.iter().enumerate().filter(cuts).map(|(i, _)| i).collect();
+            more.extend(self.gates(Some(&warm.now.state), g).into_iter().filter(|i| !off.contains(i)));
             let (far, near): (Vec<Pin>, Vec<Pin>) = open.iter().partition(|p| p.is_far(self, &warm.now.state) && p.bears == pins::Bears::Nobody);
             if round >= ROUNDS || more.is_empty() && far.is_empty() {
                 break (warm, job, clamps, trips);
@@ -273,7 +313,16 @@ impl Bench<'_> {
             if h.is_flow {
                 return false;
             }
-            let Some(volts) = h.volts else { return true };
+            let Some(volts) = h.volts else {
+                // What is nearly too hot on a good day isn't the fault of who made the mistake.
+                let at = h.part as usize;
+                let is_same = now.state.watts[at] < 1.1 * g.most.watts[at] + 0.01 && now.state.celsius.get(at).zip(warm.heat_of.celsius.get(at)).is_some_and(|(is, was)| *is < was + 30.0);
+                if is_same && h.text.contains(" hot") {
+                    return false;
+                }
+                // A chip that is there to hold off what comes takes next to nothing.
+                return !(h.text.contains(" hot") && holds(&view, h.part).is_some_and(|k| self.input_of(h.part).is_some_and(|n| (k.low..=k.high).contains(&now.state.volts[n.0 as usize]))));
+            };
             let is_borne = holds(&view, h.part).is_some_and(|k| (k.low..=k.high).contains(&volts));
             !is_borne && !(has_guard && (-LEFT..0.0).contains(&volts))
         });
@@ -309,7 +358,7 @@ impl Bench<'_> {
         }
         let mut told: Vec<(bool, bool, u32, String)> = harms.into_iter().map(|h| (!h.is_fire, h.is_doubt, h.part, h.text)).collect();
         // What a chip turns into heat with far too many volts is a guess. The volts aren't.
-        for (is_cold, is_doubt, part, text) in told.iter_mut().filter(|t| t.3.contains(" hot, from ")) {
+        for (is_cold, is_doubt, part, text) in told.iter_mut().filter(|t| t.3.contains(" hot")) {
             let across = |s: &State| self.elements.iter().filter(|e| e.part == *part && matches!(e.does, Does::Load { .. })).map(|e| self.volts_of(s, e.ends[0]) - self.volts_of(s, e.ends[1])).fold(0.0, |m: f64, v| if v.abs() > m.abs() { v } else { m });
             let (volts, was) = (across(&now.state), across(&g.most));
             let limit = view.supply_volts(*part);
@@ -333,7 +382,7 @@ impl Bench<'_> {
             if let Some((text, is_sure)) = pin.harm(self, &states, flows) {
                 match told.iter_mut().find(|t| t.2 == pin.pad.part) {
                     Some(t) => {
-                        if is_sure && (t.1 || t.3.contains(" hot, from ")) {
+                        if is_sure && (t.1 || t.3.contains(" hot")) {
                             *t = (true, false, pin.pad.part, text);
                         }
                     }
@@ -621,6 +670,7 @@ impl Bench<'_> {
             "Pins of chips that nobody knows are taken as usual ones, with diodes to their supply that bear 20 mA. What is known of chips is from memory of their data sheets: look it up before you rely on it.".to_owned(),
             "Lines of USB have to bear their own 5 V, as its standard asks for that, so this is not tried.".to_owned(),
         ];
+        assumes.extend(self.fuses_untold());
         for (k, input) in self.inputs.iter().enumerate().filter(|(_, i)| !i.is_mains) {
             let at = input.part.map_or_else(|| shown(&view, input.net), |p| view.name(p));
             let says = g.gives[k].map_or(String::new(), |most| format!(", and no more than {}", amps(most)));

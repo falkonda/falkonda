@@ -391,7 +391,10 @@ impl Misuse {
         ui.text(top, Side::Left, plug.sort.says(), text(theme::BODY, theme::TEXT));
         let (well, bad): (Vec<_>, Vec<_>) = all.iter().partition(|m| m.1.fate.is_well());
         let count = match bad.len() {
+            0 if all.len() == 1 => say!("Survives the one mistake that was tried"),
             0 => say!("Survives all {} mistakes", all.len()),
+            1 if all.len() == 1 => say!("One mistake was tried, and does harm"),
+            1 => say!("1 of {} mistakes does harm", all.len()),
             n => say!("{n} of {} mistakes do harm", all.len()),
         };
         let words = match found.bears[i] {
@@ -405,7 +408,7 @@ impl Misuse {
         let inner = at.inset(14.0, 0.0);
         *y += 4.0;
         for (k, m) in bad {
-            self.mistake(ui, at, y, (*k, m), pressed);
+            self.mistake(ui, at, y, (k, m), pressed);
         }
         if !well.is_empty() {
             let names: Vec<&str> = well.iter().map(|m| m.1.what.as_str()).collect();
@@ -514,7 +517,14 @@ fn offer_shown(ui: &mut Ui, at: Area, y: &mut f32, found: &Misuses, (k, offer): 
     let lines = offer.fix.nets.len();
     for b in &offer.fix.bought {
         let line = Area::new(at.x, *y, at.w, STEP);
-        let value = if lines > 1 { format!("{lines} × {}", b.value) } else { b.value.clone() };
+        // What it is comes first, as a beginner doesn't know an AO3401A.
+        let kind = match b.symbol {
+            "Device:R" => say!("Resistor"),
+            "Device:Polyfuse" => say!("Fuse (PTC)"),
+            s if s.starts_with("Transistor") => say!("Transistor"),
+            _ => say!("Diode"),
+        };
+        let value = if lines > 1 { say!("{kind} {}, {lines} times", Said::name(b.value.clone())) } else { say!("{kind} {}", Said::name(b.value.clone())) };
         let used = ui.text(line, Side::Left, &value, small);
         let mut rest = line;
         rest.cut_left(used + 10.0);
