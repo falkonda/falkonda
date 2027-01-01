@@ -6,7 +6,7 @@ use ecad_roles::NetKind;
 use std::fmt;
 
 /// Letters, the name, and how it looks.
-const ALL: [(&str, &str, [f32; 3]); 12] = [
+const ALL: [(&str, &str, [f32; 3]); 22] = [
     ("BK", "black", [0.07, 0.07, 0.08]),
     ("RD", "red", [0.80, 0.12, 0.10]),
     ("YE", "yellow", [0.93, 0.78, 0.16]),
@@ -19,7 +19,21 @@ const ALL: [(&str, &str, [f32; 3]); 12] = [
     ("GY", "grey", [0.55, 0.56, 0.58]),
     ("PK", "pink", [0.92, 0.60, 0.68]),
     ("TQ", "turquoise", [0.20, 0.68, 0.68]),
+    // From here on those that are only read: nobody picks them here, but wires of others have them.
+    ("LB", "light blue", [0.55, 0.78, 0.93]),
+    ("OL", "olive", [0.44, 0.48, 0.12]),
+    ("BG", "beige", [0.81, 0.71, 0.45]),
+    ("IV", "ivory", [0.96, 0.94, 0.82]),
+    ("SL", "slate", [0.44, 0.50, 0.56]),
+    ("CU", "copper", [0.84, 0.47, 0.37]),
+    ("SN", "tin", [0.67, 0.67, 0.67]),
+    ("SR", "silver", [0.52, 0.53, 0.55]),
+    ("GD", "gold", [0.85, 0.68, 0.30]),
+    // Nobody said one.
+    ("", "any colour", [0.55, 0.56, 0.58]),
 ];
+/// So many of them are offered.
+const PLAIN: u8 = 12;
 const BLACK: u8 = 0;
 const RED: u8 = 1;
 const GREEN: u8 = 3;
@@ -33,15 +47,18 @@ pub struct Color {
 }
 
 impl Color {
+    /// For a wire whose colour nobody has said.
+    pub const ANY: Color = Color { base: ALL.len() as u8 - 1, stripe: None };
+
     /// The plain ones.
     pub fn all() -> impl Iterator<Item = Color> {
-        (0..ALL.len() as u8).map(|base| Color { base, stripe: None })
+        (0..PLAIN).map(|base| Color { base, stripe: None })
     }
 
     /// `RD`, `WHBK` for white with a black stripe, or the name in words.
     pub fn parse(text: &str) -> Option<Color> {
         let text = text.trim();
-        let one = |t: &str| ALL.iter().position(|c| c.0.eq_ignore_ascii_case(t) || c.1.eq_ignore_ascii_case(t)).map(|i| i as u8);
+        let one = |t: &str| ALL[..ALL.len() - 1].iter().position(|c| c.0.eq_ignore_ascii_case(t) || c.1.eq_ignore_ascii_case(t)).map(|i| i as u8);
         if let Some(base) = one(text) {
             return Some(Color { base, stripe: None });
         }

@@ -78,7 +78,7 @@ pub fn make(product: &Product, members: &[Option<Arc<Member>>], file: &Path, fol
     if !made.is_empty() {
         write("cables.csv", wires_csv(&made).as_bytes())?;
         write("cable-parts.csv", orders_csv(&made).as_bytes())?;
-        let sheets: Vec<_> = made.iter().flat_map(|h| crate::plan::sheets(&whole, h, &crate::plan::today())).collect();
+        let sheets: Vec<_> = made.iter().flat_map(|h| crate::plan::sheets(&product.name, h, &crate::plan::today())).collect();
         write("cables.pdf", &ecad_drawing::as_pdf(&sheets))?;
         out.files += 3;
     }

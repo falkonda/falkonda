@@ -1,10 +1,11 @@
 //! What flows through the wires between two plugs, how thick they have to be for it, and which pins belong together
 //! by the names of their nets.
 
-use crate::family::{WIRES, carries, family, ohms};
+use crate::family::{WIRES, family, ohms};
 use crate::member::{Net, Part};
 use crate::names::{Job, is_bare, job, plain};
-use crate::whole::{Seen, Whole};
+use crate::warm::{Warmth, carries};
+use crate::whole::{Seen, Whole, Wire};
 use ecad_roles::NetKind;
 use std::collections::BTreeMap;
 
@@ -26,6 +27,9 @@ pub struct Used {
     pub range: [f64; 2],
     /// The copper of one wire: what somebody chose, or else what is enough.
     pub wire: Option<f64>,
+    /// How many wires with current run beside each other, in all cables of its bundle.
+    pub crowd: usize,
+    pub warmth: Warmth,
 }
 
 /// So much of its voltage may a supply lose where the wire is chosen by itself.
@@ -36,7 +40,8 @@ const USUAL: f64 = 0.14;
 impl Used {
     /// The volts lost on the way there and back.
     pub fn lost(&self, length_mm: f64, mm2: f64) -> f64 {
-        let one = ohms(length_mm, mm2);
+        // The copper is reckoned at 50 °C. Where it is hotter around, it has more ohms.
+        let one = ohms(length_mm, mm2) * (1.0 + 0.0035 * (self.warmth.around - 50.0).max(0.0));
         let back = if self.ground_wires > 0 { self.back / self.ground_wires as f64 } else { 0.0 };
         one * (self.amps / self.supply_wires.max(1) as f64 + back)
     }
@@ -45,9 +50,26 @@ impl Used {
         mm2 >= 0.95 * self.range[0] && mm2 <= 1.05 * self.range[1]
     }
 
+    /// The amperes of one wire.
+    pub fn each(&self) -> f64 {
+        self.amps / self.supply_wires.max(1) as f64
+    }
+
+    pub fn carries(&self, mm2: f64) -> f64 {
+        carries(mm2, self.warmth, self.crowd)
+    }
+
+    /// Why the wire is as thick as it is, for one with so many amperes.
+    pub fn why(&self, length_mm: f64, amps: f64) -> String {
+        let Some(mm2) = self.wire.filter(|_| amps > 0.0) else { return String::new() };
+        let warm = self.warmth.warms(amps, mm2, self.crowd);
+        let lost = self.volts.map(|v| format!(", {:.1} % lost", 100.0 * self.lost(length_mm, mm2) / v.abs())).unwrap_or_default();
+        format!("{amps:.2} of {:.1} A, {warm:.0} °C{lost}", self.carries(mm2))
+    }
+
     /// Whether so much copper is enough.
     pub fn suits(&self, length_mm: f64, mm2: f64) -> bool {
-        self.amps / self.supply_wires.max(1) as f64 <= carries(mm2) && self.volts.is_none_or(|v| self.lost(length_mm, mm2) <= LOST * v.abs())
+        self.each() <= self.carries(mm2) && self.volts.is_none_or(|v| self.lost(length_mm, mm2) <= LOST * v.abs())
     }
 }
 
@@ -73,7 +95,7 @@ pub fn used(whole: &Whole, link: usize) -> Option<Used> {
             _ => {}
         }
     }
-    let mut out = Used { ground_wires, back: supplies.values().filter_map(|s| s.0).sum(), supply_wires: 1, pins: 1, ..Used::default() };
+    let mut out = Used { crowd: crowd(whole, link), warmth: whole.product.warmth, ground_wires, back: supplies.values().filter_map(|s| s.0).sum(), supply_wires: 1, pins: 1, ..Used::default() };
     let share = |s: &(Option<f64>, Option<f64>, usize)| s.0.unwrap_or(0.0) / s.2 as f64;
     if let Some(&(amps, volts, wires)) = supplies.values().max_by(|a, b| share(a).total_cmp(&share(b))) {
         (out.amps, out.volts, out.supply_wires) = (amps.unwrap_or(0.0), volts, wires);
@@ -88,6 +110,16 @@ pub fn used(whole: &Whole, link: usize) -> Option<Used> {
         out.wire = cable.wire_mm2.or(enough).or(fitting.last().copied());
     }
     Some(out)
+}
+
+/// How many wires of supplies and grounds there are beside each other. Signals carry next to nothing.
+fn crowd(whole: &Whole, link: usize) -> usize {
+    let beside = whole.product.bundle_of(link).map_or(vec![link], |b| whole.product.cables_of(b));
+    let counts = beside.iter().filter_map(|l| whole.links.get(*l)).map(|seen| {
+        let is_loaded = |w: &&Wire| whole.nets_of(seen, w).iter().flatten().filter_map(|n| whole.net(*n)).any(|n| n.kind != NetKind::Signal);
+        seen.wires.iter().filter(is_loaded).count()
+    });
+    counts.sum::<usize>().max(1)
 }
 
 /// Joins the pins of two plugs by what their nets are called, if that is another way than now. Those that nothing is

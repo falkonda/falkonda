@@ -148,7 +148,7 @@ pub fn link(a: &str, b: &str, by: By) -> Link {
 }
 
 pub fn cable(length_mm: f64) -> By {
-    By::Cable(Cable { length_mm, wire_mm2: Some(0.14) })
+    By::Cable(Cable { length_mm, wire_mm2: Some(0.14), shield: Shield::None })
 }
 
 pub fn links(length_mm: f64) -> Vec<Link> {

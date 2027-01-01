@@ -1,6 +1,6 @@
 //! One more cable at a plug that has one already: which of its pins it takes.
 
-use crate::file::{By, Cable, End, Link, Product};
+use crate::file::{By, Cable, End, Link, Product, Shield};
 use crate::member::{Member, Net};
 use crate::names::plain;
 use crate::whole::Whole;
@@ -23,7 +23,7 @@ fn belong(a: &Net, b: &Net) -> bool {
 /// nets are the same, such as a supply, its ground, or a bus. All others stay free.
 fn branched(whole: &Whole, ends: [End; 2], length_mm: f64) -> Link {
     let product = whole.product;
-    let mut link = Link::new(ends[0].clone(), ends[1].clone(), By::Cable(Cable { length_mm, wire_mm2: None }));
+    let mut link = Link::new(ends[0].clone(), ends[1].clone(), By::Cable(Cable { length_mm, wire_mm2: None, shield: Shield::None }));
     let taken: [BTreeSet<&str>; 2] = [0, 1].map(|k| {
         let others = product.links.iter().zip(&whole.links).filter(|(l, _)| l.has(&ends[k]) && !l.ends.iter().all(|e| ends.contains(e)));
         let side = |l: &Link| usize::from(l.ends[1] == ends[k]);

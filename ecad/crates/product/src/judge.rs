@@ -4,7 +4,7 @@
 //! Only what the files show is said. Where names leave it open, nothing is.
 
 use crate::cables::Foot;
-use crate::family::{self, Half, WIRES, carries, family, half, wire_name};
+use crate::family::{self, Half, WIRES, family, half, wire_name};
 use crate::file::{By, Link};
 use crate::meet::{Fit, wrong_way_round};
 use crate::member::{Net, Part, Pin, Sort};
@@ -680,7 +680,7 @@ impl<'a> Judge<'a, '_> {
                 self.add(Level::Wrong, "wire-size", Some(i), says, help).fix = better.map(Fix::Wire);
                 continue;
             }
-            let is_thin = amps / used.supply_wires as f64 > 1.05 * carries(wire);
+            let is_thin = amps / used.supply_wires as f64 > 1.05 * used.carries(wire);
             let is_lossy = used.volts.is_some_and(|v| lost > LOST * v.abs());
             if !is_thin && !is_lossy {
                 continue;
@@ -688,7 +688,7 @@ impl<'a> Judge<'a, '_> {
             let better = WIRES.iter().map(|w| w.0).find(|w| *w > wire && used.fits(*w) && used.suits(cable.length_mm, *w));
             let says = match (is_lossy, used.volts) {
                 (true, Some(volts)) => format!("The cable {} loses {} of {} with {} in wires of {}.", link.title(), amount(lost, "V"), amount(volts, "V"), amount(amps, "A"), wire_name(wire)),
-                _ => format!("The wires of {} have {}, too thin for {}.", link.title(), wire_name(wire), amount(amps, "A")),
+                _ => format!("The wires of {} have {}, too thin for {} at {} °C around them.", link.title(), wire_name(wire), amount(amps, "A"), used.warmth.around),
             };
             let help = match better {
                 Some(b) => format!("Wires of {} are enough.", wire_name(b)),

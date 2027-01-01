@@ -2468,6 +2468,7 @@ dependencies = [
  "ecad-shops",
  "rayon",
  "serde_json",
+ "serde_yaml_ng",
 ]
 
 [[package]]

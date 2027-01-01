@@ -178,7 +178,7 @@ fn one_row_goes_in_from_both_sides() {
 fn boards_on_a_cable_lie_beside_each_other() {
     let main = board([60.0, 40.0], &[plug("J1", "PinHeader", 3, [55.0, 12.0], 0.0, "F")]);
     let small = board([30.0, 20.0], &[plug("J2", "PinHeader", 3, [5.0, 10.0], 0.0, "F")]);
-    let link = Link::new(End::new("a", "J1"), End::new("b", "J2"), By::Cable(Cable { length_mm: 100.0, wire_mm2: None }));
+    let link = Link::new(End::new("a", "J1"), End::new("b", "J2"), By::Cable(Cable { length_mm: 100.0, wire_mm2: None, shield: Shield::None }));
     let mut case = Case::new(vec![main, small], vec![link]);
     let (stood, found) = case.look();
     assert!(found.is_empty(), "{found:#?}");

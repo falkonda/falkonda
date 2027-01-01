@@ -215,15 +215,15 @@ fn cables_carry_what_flows() {
     let orders = cables::orders(&made);
     assert_eq!((orders[0].number.as_str(), orders[0].count), ("PHR-2", 2));
     assert_eq!((orders[1].number.as_str(), orders[1].count), ("SPH-002T-P0.5S", 4));
-    assert!(cables::wires_csv(&made).contains("W1,Main.J1,1,+5V,Motor.J1,1,+5V,0.22,200,1,RD,\n"));
+    assert!(cables::wires_csv(&made).contains("W1,Main.J1,1,+5V,Motor.J1,1,+5V,0.22,200,1,RD,,200,\n"));
     assert!(judge(&whole).is_empty(), "{:#?}", judge(&whole));
     let (a, b) = motor(4.0);
     assert!(kinds(&look(&p, vec![a, b])).contains(&"weak-plug"));
-    p.links[0].by = By::Cable(Cable { length_mm: 200.0, wire_mm2: Some(0.08) });
+    p.links[0].by = By::Cable(Cable { length_mm: 200.0, wire_mm2: Some(0.08), shield: Shield::None });
     let (a, b) = motor(1.5);
     let found = look(&p, vec![a, b]);
     assert_eq!((found[0].kind, found[0].fix.clone()), ("thin-wires", Some(Fix::Wire(0.22))), "{found:#?}");
-    p.links[0].by = By::Cable(Cable { length_mm: 200.0, wire_mm2: Some(1.5) });
+    p.links[0].by = By::Cable(Cable { length_mm: 200.0, wire_mm2: Some(1.5), shield: Shield::None });
     let (a, b) = motor(1.5);
     assert_eq!(kinds(&look(&p, vec![a, b])), ["wire-size"]);
 }
@@ -314,7 +314,7 @@ fn the_drawing_says_all_that_a_workshop_needs() {
     let h = &cables::harnesses(&whole)[0];
     let plan = plan::Plan::of(h);
     assert_eq!((plan.sides[0].len(), plan.sides[1].len(), plan.knots.len()), (1, 2, 1), "{plan:#?}");
-    let sheets = plan::sheets(&whole, h, "2026-12-31");
+    let sheets = plan::sheets(&p.name, h, "2026-12-31");
     let texts: Vec<&str> = sheets.iter().flat_map(|s| s.texts()).collect();
     for word in ["Cable H1", "Main.J1: JST PH, PHR-6", "INT_A", "S1 to S4", "Wires", "What it is made of", "none", "2026-12-31"] {
         assert!(texts.iter().any(|t| t.contains(word)), "{word} is not in {texts:#?}");

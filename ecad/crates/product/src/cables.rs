@@ -4,9 +4,11 @@
 use crate::bundle::{Bundle, Node, Way};
 use crate::color::{Color, fitting};
 use crate::family::{WIRES, across, family, wire_name};
-use crate::file::End;
+use crate::face::{Face, face};
+use crate::file::{End, Made, Shield};
 use crate::member::Net;
 use crate::names::{Job, job};
+use crate::warm::carries;
 use crate::whole::{At, Seen, Whole, Wire};
 use crate::wires::used;
 use ecad_roles::NetKind;
@@ -33,12 +35,16 @@ pub struct Run {
     pub color: Color,
     pub wire_mm2: Option<f64>,
     pub length_mm: f64,
+    /// How long it is cut. Twisted wires have a longer way.
+    pub cut_mm: f64,
     /// The ways of the bundle that it goes through.
     pub ways: Vec<usize>,
     /// The number of the wire that it is to be twisted with.
     pub twisted: Option<usize>,
     /// What flows through it at most, if that is known.
     pub amps: f64,
+    /// Why it is as thick as it is, in words.
+    pub why: String,
 }
 
 /// Where wires are joined with each other, and not in a plug.
@@ -58,6 +64,22 @@ pub struct Plug {
     pub order: Option<[String; 2]>,
     /// How many contacts get a wire.
     pub contacts: usize,
+    /// Goes around each wire, and closes each place without one. Empty if there is none.
+    pub seal: String,
+    pub blank: String,
+    /// All places for a contact.
+    pub face: Face,
+}
+
+/// Wires that are in one cable with a skin of its own, and maybe a braid around them.
+#[derive(Clone, PartialEq, Debug)]
+pub struct Jacket {
+    pub name: String,
+    /// The numbers of its wires.
+    pub runs: Vec<usize>,
+    pub length_mm: f64,
+    /// What the braid is joined to, if it has one. It may end open.
+    pub shield: Option<Vec<Foot>>,
 }
 
 /// What runs through one way of a bundle.
@@ -83,6 +105,9 @@ pub struct Harness {
     pub plugs: Vec<Plug>,
     /// For each way of the tree.
     pub trunks: Vec<Trunk>,
+    pub jackets: Vec<Jacket>,
+    /// What could not be drawn or read as it was meant.
+    pub doubts: Vec<String>,
 }
 
 /// The sleeves that one can buy, by what fits in, in millimetres.
@@ -99,6 +124,7 @@ struct Strand {
     ways: Vec<usize>,
     mm2: Option<f64>,
     amps: f64,
+    why: String,
 }
 
 impl Harness {
@@ -222,10 +248,13 @@ fn harness(whole: &Whole, colors: &[Vec<Option<Color>>], name: String, links: Ve
                 () => 0.0,
             });
             let feet = [0, 1].map(|k| (link.ends[k].clone(), w.numbers[k].clone()));
-            strands.push(Strand { link: l, wire, feet, nets, nodes: nodes.clone(), ways: ways.clone(), mm2: load.as_ref().and_then(|u| u.wire), amps });
+            let length = link.cable().map_or(0.0, |c| c.length_mm);
+            let why = load.as_ref().map(|u| u.why(length, amps)).unwrap_or_default();
+            strands.push(Strand { link: l, wire, feet, nets, nodes: nodes.clone(), ways: ways.clone(), mm2: load.as_ref().and_then(|u| u.wire), amps, why });
         }
     }
-    let (runs, splices) = cut(whole, &tree, &strands, colors);
+    let (mut runs, splices) = cut(whole, &tree, &strands, colors);
+    let jackets = jackets(whole, &links, &mut runs);
     let mut plugs: Vec<Plug> = Vec::new();
     for (l, k) in links.iter().flat_map(|l| [(l, 0), (l, 1)]) {
         let end = &product.links[*l].ends[k];
@@ -234,28 +263,25 @@ fn harness(whole: &Whole, colors: &[Vec<Option<Color>>], name: String, links: Ve
         }
         let part = whole.links[*l].ends.and_then(|e| whole.part(e[k]));
         let kind = part.and_then(family);
-        let mut pins: Vec<&String> = strands.iter().flat_map(|s| &s.feet).filter(|f| f.0 == *end).map(|f| &f.1).collect();
+        let braids = jackets.iter().flat_map(|j| j.shield.iter().flatten()).filter_map(|f| if let Foot::Pin(e, pin) = f { Some((e, pin)) } else { None });
+        let braids = braids.filter(|f| *f.0 == *end).map(|f| f.1);
+        let mut pins: Vec<&String> = strands.iter().flat_map(|s| &s.feet).filter(|f| f.0 == *end).map(|f| &f.1).chain(braids).collect();
         pins.sort_unstable();
         pins.dedup();
         plugs.push(Plug {
             end: end.clone(),
             kind: kind.map(|f| f.name.to_owned()).or(part.map(|p| p.value.clone())).unwrap_or_default(),
-            order: part.and_then(|p| kind?.parts(p.contacts().count())),
+            order: ordered(part.and_then(|p| kind?.parts(p.contacts().count())), product.plugs.get(end)),
             contacts: pins.len(),
+            seal: product.plugs.get(end).map(|m| m.seal.clone()).unwrap_or_default(),
+            blank: product.plugs.get(end).map(|m| m.blank.clone()).unwrap_or_default(),
+            face: part.map(face).unwrap_or_default(),
         });
     }
-    let trunk = |w: usize| {
-        let mut thick: Vec<f64> = runs.iter().filter(|r| r.ways.contains(&w)).map(|r| across(r.wire_mm2.unwrap_or(WIRES[1].0))).collect();
-        thick.sort_by(|a, b| b.total_cmp(a));
-        // Round things leave room between them. Two lie beside each other.
-        let round = 1.2 * thick.iter().map(|d| d * d).sum::<f64>().sqrt();
-        let round = if thick.len() < 2 { round / 1.2 } else { round.max(thick[0] + thick[1]) };
-        let sleeve = SLEEVES.into_iter().find(|s| *s >= round).filter(|_| thick.len() > 1 && !tree.is_bare);
-        Trunk { wires: thick.len(), thick: (round * 10.0).round() / 10.0, sleeve }
-    };
-    let trunks = (0..tree.ways.len()).map(trunk).collect();
-    Some(Harness { name, links, tree, runs, splices, plugs, trunks })
+    let trunks = trunks(&tree, &runs, &jackets);
+    Some(Harness { name, links, tree, runs, splices, plugs, trunks, jackets, doubts: Vec::new() })
 }
+
 
 /// Cuts the strands where several share a pin: one wire goes to that pin, and where their ways part it is joined with the
 /// others.
@@ -309,7 +335,8 @@ fn cut(whole: &Whole, tree: &Bundle, strands: &[Strand], colors: &[Vec<Option<Co
             let ways = if k == 0 { s.ways[..steps].to_vec() } else { s.ways[s.ways.len() - steps..].to_vec() };
             let amps: f64 = all.iter().map(|t| t.amps).sum();
             let most = all.iter().filter_map(|t| t.mm2).reduce(f64::max);
-            let wire_mm2 = most.map(|m| WIRES.iter().find(|w| w.0 >= m && w.2 >= amps).map_or(m, |w| w.0));
+            let load = used(whole, s.link).map(|u| (u.warmth, u.crowd)).unwrap_or_default();
+            let wire_mm2 = most.map(|m| WIRES.iter().find(|w| w.0 >= m && carries(w.0, load.0, load.1) >= amps).map_or(m, |w| w.0));
             let mut links: Vec<usize> = all.iter().map(|t| t.link).collect();
             links.dedup();
             runs.push(Run {
@@ -320,9 +347,11 @@ fn cut(whole: &Whole, tree: &Bundle, strands: &[Strand], colors: &[Vec<Option<Co
                 color: color(all[0]),
                 wire_mm2,
                 length_mm: long(&ways),
+                cut_mm: long(&ways),
                 ways,
                 twisted: None,
                 amps,
+                why: if amps > 0.0 { format!("{amps:.2} A for all that share it") } else { s.why.clone() },
             });
         }
         let foot = |k: usize| joined[i][k].map_or_else(|| Foot::Pin(s.feet[k].0.clone(), s.feet[k].1.clone()), |j| Foot::Splice(place(j.0)));
@@ -334,7 +363,7 @@ fn cut(whole: &Whole, tree: &Bundle, strands: &[Strand], colors: &[Vec<Option<Co
         let ways = s.ways[from..to].to_vec();
         // All that hang on one splice are one net, so they look alike.
         let like = (0..2).find_map(|k| joined[i][k]).map_or(s, |j| &strands[splices[j.0].1[0].0]);
-        runs.push(Run { number: 0, links: vec![s.link], feet, nets: s.nets.map(title), color: color(like), wire_mm2: s.mm2, length_mm: long(&ways), ways, twisted: None, amps: s.amps });
+        runs.push(Run { number: 0, links: vec![s.link], feet, nets: s.nets.map(title), color: color(like), wire_mm2: s.mm2, length_mm: long(&ways), cut_mm: long(&ways), ways, twisted: None, amps: s.amps, why: s.why.clone() });
     }
     let key = |r: &Run| {
         let of = |f: &Foot| match f {
@@ -345,7 +374,7 @@ fn cut(whole: &Whole, tree: &Bundle, strands: &[Strand], colors: &[Vec<Option<Co
     };
     runs.sort_by_cached_key(key);
     runs.iter_mut().enumerate().for_each(|(i, r)| r.number = i + 1);
-    twist(&mut runs);
+    twist(whole, &mut runs);
     let splices = kept.iter().enumerate().map(|(i, k)| Splice { name: format!("S{}", i + 1), at: splices[*k].0.clone() }).collect();
     (runs, splices)
 }
@@ -358,16 +387,107 @@ fn is_pair(a: &str, b: &str) -> bool {
         || [["+", "-"], ["_P", "_N"]].into_iter().any(same)
 }
 
-fn twist(runs: &mut [Run]) {
-    for i in 0..runs.len() {
-        if runs[i].twisted.is_some() {
-            continue;
-        }
-        let is_other = |r: &Run| r.twisted.is_none() && r.ways == runs[i].ways && r.nets.iter().zip(&runs[i].nets).any(|(n, m)| is_pair(m, n));
-        if let Some(j) = (0..runs.len()).find(|j| *j != i && is_other(&runs[*j])) {
-            (runs[i].twisted, runs[j].twisted) = (Some(runs[j].number), Some(runs[i].number));
+/// The usual way that two thin wires need for one turn around each other, in millimetres.
+const TURN: f64 = 20.0;
+
+/// How long a wire of this copper has to be cut to be so long once it is twisted with another one. It runs around their
+/// middle as a screw does.
+pub fn twisted_length(length_mm: f64, mm2: f64) -> f64 {
+    let around = std::f64::consts::PI * across(mm2);
+    (length_mm * (1.0 + (around / TURN).powi(2)).sqrt() * 10.0).round() / 10.0
+}
+
+pub(crate) fn pair_up(runs: &mut [Run], i: usize, j: usize) {
+    (runs[i].twisted, runs[j].twisted) = (Some(runs[j].number), Some(runs[i].number));
+    for r in [i, j] {
+        runs[r].cut_mm = twisted_length(runs[r].length_mm, runs[r].wire_mm2.unwrap_or(WIRES[1].0));
+    }
+}
+
+fn twist(whole: &Whole, runs: &mut [Run]) {
+    let product = whole.product;
+    // What somebody chose comes first.
+    for (link, seen) in product.links.iter().zip(&whole.links) {
+        for [a, b] in link.twists.iter().flatten() {
+            for k in 0..2 {
+                let at = |pin: &String| {
+                    let number = &seen.wires.iter().find(|w| w.numbers[0] == *pin)?.numbers[k];
+                    let foot = Foot::Pin(link.ends[k].clone(), number.clone());
+                    runs.iter().position(|r| r.twisted.is_none() && r.feet.contains(&foot))
+                };
+                if let (Some(i), Some(j)) = (at(a), at(b))
+                    && i != j
+                    && runs[i].ways == runs[j].ways
+                {
+                    pair_up(runs, i, j);
+                }
+            }
         }
     }
+    let is_free = |r: &Run| r.twisted.is_none() && r.links.iter().all(|l| product.links[*l].twists.is_none());
+    for i in 0..runs.len() {
+        if !is_free(&runs[i]) {
+            continue;
+        }
+        let is_other = |r: &Run| is_free(r) && r.ways == runs[i].ways && r.nets.iter().zip(&runs[i].nets).any(|(n, m)| is_pair(m, n));
+        if let Some(j) = (0..runs.len()).find(|j| *j != i && is_other(&runs[*j])) {
+            pair_up(runs, i, j);
+        }
+    }
+}
+
+/// The cables with a braid: each link that is to have one. Its wires go into a cable of their own.
+fn jackets(whole: &Whole, links: &[usize], runs: &mut [Run]) -> Vec<Jacket> {
+    let mut out = Vec::new();
+    for &l in links {
+        let link = &whole.product.links[l];
+        let Some(cable) = link.cable().filter(|c| c.shield != Shield::None) else { continue };
+        let own: Vec<&mut Run> = runs.iter_mut().filter(|r| r.links == [l]).collect();
+        // A wire that is shared with other cables runs outside of it.
+        let length_mm = own.iter().map(|r| r.length_mm).fold(0.0, f64::max);
+        let feet = (0..2).filter(|k| cable.shield.is_at(*k)).filter_map(|k| {
+            let ground = whole.links[l].wires.iter().find(|w| {
+                let net = whole.nets_of(&whole.links[l], w)[k].and_then(|n| whole.net(n));
+                net.is_some_and(|n| n.kind == NetKind::Ground)
+            })?;
+            Some(Foot::Pin(link.ends[k].clone(), ground.numbers[k].clone()))
+        });
+        let feet = feet.collect();
+        let numbers = own.into_iter().map(|r| {
+            // It is cut with the cable. The maker has made room for the twist.
+            r.cut_mm = r.length_mm;
+            r.number
+        });
+        out.push(Jacket { name: format!("C{}", l + 1), runs: numbers.collect(), length_mm, shield: Some(feet) });
+    }
+    out
+}
+
+/// Housing and contact: what somebody chose, and else what is known.
+fn ordered(known: Option<[String; 2]>, chosen: Option<&Made>) -> Option<[String; 2]> {
+    let Some(m) = chosen.filter(|m| !m.housing.is_empty() || !m.contact.is_empty()) else { return known };
+    let [housing, contact] = known.unwrap_or_default();
+    let or = |own: &String, other: String| if own.is_empty() { other } else { own.clone() };
+    Some([or(&m.housing, housing), or(&m.contact, contact)])
+}
+
+/// What runs through each way of a tree.
+pub(crate) fn trunks(tree: &Bundle, runs: &[Run], jackets: &[Jacket]) -> Vec<Trunk> {
+    let trunk = |w: usize| {
+        let here: Vec<&Run> = runs.iter().filter(|r| r.ways.contains(&w)).collect();
+        let mut thick: Vec<f64> = here.iter().map(|r| across(r.wire_mm2.unwrap_or(WIRES[1].0))).collect();
+        thick.sort_by(|a, b| b.total_cmp(a));
+        // Round things leave room between them. Two lie beside each other.
+        let round = 1.2 * thick.iter().map(|d| d * d).sum::<f64>().sqrt();
+        let round = if thick.len() < 2 { round / 1.2 } else { round.max(thick[0] + thick[1]) };
+        // A skin of 0.5 mm, and a braid of 0.25 mm.
+        let own: Vec<&Jacket> = jackets.iter().filter(|j| here.iter().any(|r| j.runs.contains(&r.number))).collect();
+        let round = round + own.iter().map(|j| if j.shield.is_some() { 1.5 } else { 1.0 }).sum::<f64>();
+        let is_one = own.iter().any(|j| here.iter().all(|r| j.runs.contains(&r.number)));
+        let sleeve = SLEEVES.into_iter().find(|s| *s >= round).filter(|_| thick.len() > 1 && !tree.is_bare && !is_one);
+        Trunk { wires: thick.len(), thick: (round * 10.0).round() / 10.0, sleeve }
+    };
+    (0..tree.ways.len()).map(trunk).collect()
 }
 
 /// A thing to order for the cables.
@@ -377,37 +497,55 @@ pub struct Order {
     pub number: String,
     pub count: usize,
     pub unit: &'static str,
+    /// For what is cut off a roll, how much of it is in the cables, in metres.
+    pub exact: Option<f64>,
 }
 
 /// The same things together. Wire and sleeve are in metres, rounded up, with a tenth more for cutting.
 pub fn orders(all: &[Harness]) -> Vec<Order> {
     let mut out: Vec<Order> = Vec::new();
     let mut add = |what: &str, number: &str, count: usize| match out.iter_mut().find(|o| o.what == what && o.number == number) {
+        _ if count == 0 => {}
         Some(o) => o.count += count,
-        None => out.push(Order { what: what.to_owned(), number: number.to_owned(), count, unit: "pcs" }),
+        None => out.push(Order { what: what.to_owned(), number: number.to_owned(), count, unit: "pcs", exact: None }),
     };
     let mut metres: Vec<(String, f64)> = Vec::new();
     let mut long = |what: String, mm: f64| match metres.iter_mut().find(|m| m.0 == what) {
         Some(m) => m.1 += mm,
         None => metres.push((what, mm)),
     };
+    let mut seen: Vec<&End> = Vec::new();
     for h in all {
         for p in &h.plugs {
+            // A plug that two cables go to is one housing.
+            let is_new = !seen.contains(&&p.end);
+            seen.push(&p.end);
             match &p.order {
                 Some([housing, contact]) => {
-                    add(&format!("{} housing", p.kind), housing, 1);
-                    add(&format!("{} contact", p.kind), contact, p.contacts);
+                    add(format!("{} housing", p.kind).trim_start(), housing, usize::from(is_new));
+                    add(format!("{} contact", p.kind).trim_start(), contact, p.contacts);
                 }
-                None => add(&format!("plug for {}", p.kind), "", 1),
+                None if p.kind.is_empty() => add(&format!("plug for {}", p.end), "", usize::from(is_new)),
+                None => add(&format!("plug for {}", p.kind), "", usize::from(is_new)),
+            }
+            if !p.seal.is_empty() {
+                add("seal for a wire", &p.seal, p.contacts);
+            }
+            if !p.blank.is_empty() && is_new {
+                add("seal for an empty place", &p.blank, p.face.holes.len().saturating_sub(p.contacts));
             }
         }
-        if !h.splices.is_empty() {
-            add("splice with sleeve", "", h.splices.len());
+        add("splice with sleeve", "", h.splices.len());
+        for j in &h.jackets {
+            let own: Vec<&Run> = h.runs.iter().filter(|r| j.runs.contains(&r.number)).collect();
+            let thick = own.iter().filter_map(|r| r.wire_mm2).reduce(f64::max).map(|w| format!(" × {w} mm²")).unwrap_or_default();
+            let colors: Vec<String> = own.iter().map(|r| r.color.code()).filter(|c| !c.is_empty()).collect();
+            let shield = if j.shield.is_some() { " with shield" } else { "" };
+            long(format!("cable {}{thick}{shield} {}", own.len(), colors.join(" ")).trim_end().to_owned(), j.length_mm);
         }
-        for r in &h.runs {
-            if let Some(w) = r.wire_mm2 {
-                long(format!("wire {} {}", wire_name(w), r.color.name()), r.length_mm);
-            }
+        for r in h.runs.iter().filter(|r| !h.jackets.iter().any(|j| j.runs.contains(&r.number))) {
+            let thick = r.wire_mm2.map(|w| wire_name(w) + " ").unwrap_or_default();
+            long(format!("wire {thick}{}", r.color.name()), r.cut_mm);
         }
         for (t, w) in h.trunks.iter().zip(&h.tree.ways) {
             if let Some(s) = t.sleeve {
@@ -416,7 +554,7 @@ pub fn orders(all: &[Harness]) -> Vec<Order> {
         }
     }
     metres.sort_by_key(|m| m.0.starts_with("sleeve"));
-    out.extend(metres.into_iter().map(|(what, mm)| Order { what, number: String::new(), count: (mm * 1.1 / 1000.0).ceil() as usize, unit: "m" }));
+    out.extend(metres.into_iter().filter(|m| m.1 > 0.0).map(|(what, mm)| Order { what, number: String::new(), count: (mm * 1.1 / 1000.0).ceil() as usize, unit: "m", exact: Some((mm * 10.0).round() / 10_000.0) }));
     out
 }
 
@@ -431,33 +569,54 @@ pub(crate) fn row(cells: &[String]) -> String {
     out
 }
 
-/// One line for each wire.
+/// In the column of the number of a wire, for a braid.
+pub(crate) const BRAID: &str = "shield";
+
+/// One line for each wire, and one for each braid. [`crate::table::read`] reads it again.
 pub fn wires_csv(all: &[Harness]) -> String {
-    let mut out = "Cable,From,Pin,Net,To,Pin,Net,Wire mm2,Length mm,Wire,Colour,Twisted with\n".to_owned();
+    let mut out = "Cable,From,Pin,Net,To,Pin,Net,Wire mm2,Length mm,Wire,Colour,Twisted with,Cut to mm,Inside of\n".to_owned();
     for h in all {
+        let place = |f: &Foot| match f {
+            Foot::Pin(end, pin) => [end.to_string(), pin.clone()],
+            Foot::Splice(i) => [h.splices[*i].name.clone(), String::new()],
+        };
         for r in &h.runs {
-            let foot = |k: usize| match &r.feet[k] {
-                Foot::Pin(end, pin) => [end.to_string(), pin.clone(), r.nets[k].clone()],
-                Foot::Splice(i) => [h.splices[*i].name.clone(), String::new(), String::new()],
-            };
             let mut cells = vec![h.name.clone()];
-            cells.extend(foot(0));
-            cells.extend(foot(1));
+            for k in 0..2 {
+                cells.extend(place(&r.feet[k]));
+                cells.push(r.nets[k].clone());
+            }
             cells.push(r.wire_mm2.map(|w| w.to_string()).unwrap_or_default());
             cells.push(r.length_mm.to_string());
             cells.push(r.number.to_string());
             cells.push(r.color.code());
             cells.push(r.twisted.map(|t| t.to_string()).unwrap_or_default());
+            cells.push(r.cut_mm.to_string());
+            cells.push(h.jackets.iter().find(|j| j.runs.contains(&r.number)).map(|j| j.name.clone()).unwrap_or_default());
             out += &row(&cells);
+        }
+        for j in &h.jackets {
+            let Some(feet) = &j.shield else { continue };
+            // More than two places need more lines.
+            let pairs: Vec<&[Foot]> = if feet.is_empty() { vec![&[]] } else { feet.chunks(2).collect() };
+            for pair in pairs {
+                let mut cells = vec![h.name.clone()];
+                for k in 0..2 {
+                    cells.extend(pair.get(k).map(place).unwrap_or_default());
+                    cells.push(String::new());
+                }
+                cells.extend([String::new(), j.length_mm.to_string(), BRAID.to_owned(), String::new(), String::new(), j.length_mm.to_string(), j.name.clone()]);
+                out += &row(&cells);
+            }
         }
     }
     out
 }
 
 pub fn orders_csv(all: &[Harness]) -> String {
-    let mut out = "What,Number,Count,Unit\n".to_owned();
+    let mut out = "What,Number,Count,Unit,In the cables\n".to_owned();
     for o in orders(all) {
-        out += &row(&[o.what, o.number, o.count.to_string(), o.unit.to_owned()]);
+        out += &row(&[o.what, o.number, o.count.to_string(), o.unit.to_owned(), o.exact.map(|e| e.to_string()).unwrap_or_default()]);
     }
     out
 }

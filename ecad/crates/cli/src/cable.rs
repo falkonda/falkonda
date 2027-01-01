@@ -216,7 +216,7 @@ pub fn drawing(whole: &Whole, out: &Path, which: &[&str]) -> Outcome {
     if wanted.is_empty() {
         return Err("no cable joins these boards".into());
     }
-    let sheets: Vec<_> = wanted.iter().flat_map(|h| plan::sheets(whole, h, &plan::today())).collect();
+    let sheets: Vec<_> = wanted.iter().flat_map(|h| plan::sheets(&whole.product.name, h, &plan::today())).collect();
     let is = |e: &str| out.extension().is_some_and(|x| x.eq_ignore_ascii_case(e));
     if is("pdf") {
         ecad_save::write(out, ecad_drawing::as_pdf(&sheets))?;

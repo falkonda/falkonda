@@ -80,6 +80,12 @@ impl Way {
     }
 }
 
+/// `A` to `Z`, then `A2` and so on.
+pub(crate) fn letters(i: usize) -> String {
+    let letter = char::from(b'A' + (i % 26) as u8);
+    if i < 26 { letter.to_string() } else { format!("{letter}{}", i / 26 + 1) }
+}
+
 /// Lengths are not finer than a tenth of a millimetre.
 fn tidy(mm: f64) -> f64 {
     (mm * 10.0).round() / 10.0
@@ -161,11 +167,7 @@ impl Bundle {
     }
 
     fn free_knot(&self) -> Node {
-        let name = |i: usize| {
-            let letter = char::from(b'A' + (i % 26) as u8);
-            if i < 26 { letter.to_string() } else { format!("{letter}{}", i / 26 + 1) }
-        };
-        (0..).map(|i| Node::Knot(name(i))).find(|k| !self.has(k)).unwrap_or(Node::Knot("A".to_owned()))
+        (0..).map(|i| Node::Knot(letters(i))).find(|k| !self.has(k)).unwrap_or(Node::Knot("A".to_owned()))
     }
 
     /// The knot about so far from a plug on the way to another node. A new one is made where none is near.
@@ -472,10 +474,10 @@ impl Product {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::file::Cable;
+    use crate::file::{Cable, Shield};
 
     fn cable(a: &str, b: &str, mm: f64) -> Link {
-        Link::new(End::parse(a).unwrap(), End::parse(b).unwrap(), By::Cable(Cable { length_mm: mm, wire_mm2: None }))
+        Link::new(End::parse(a).unwrap(), End::parse(b).unwrap(), By::Cable(Cable { length_mm: mm, wire_mm2: None, shield: Shield::None }))
     }
 
     fn with(all: &[(&str, &str, f64)]) -> Product {

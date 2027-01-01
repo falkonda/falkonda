@@ -22,7 +22,8 @@ pub struct Family {
     pub amps: f64,
     /// The copper of the wires that fit, in square millimetres.
     pub wires: [f64; 2],
-    /// The housing at the end of a cable and the contact in it, with `#` for the number of pins and `##` for two digits.
+    /// The housing at the end of a cable and the contact in it, with `#` for the number of pins, `##` for two
+    /// digits and `%` for `S` or `D`, one row or two.
     pub cable: Option<(&'static str, &'static str)>,
     /// It goes in one way only.
     pub is_keyed: bool,
@@ -35,13 +36,15 @@ const fn wired(name: &'static str, amps: f64, wires: [f64; 2], housing: &'static
 }
 
 /// Words in the name of a footprint or symbol, in capitals, and what they mean. The first that fits counts.
-const FAMILIES: [(&[&str], Family); 15] = [
+const FAMILIES: [(&[&str], Family); 16] = [
     (&["JST_PH", "B-PH-"], wired("JST PH", 2.0, [0.05, 0.22], "PHR-#", "SPH-002T-P0.5S")),
     (&["JST_XH", "B-XH-"], wired("JST XH", 3.0, [0.05, 0.35], "XHP-#", "SXH-001T-P0.6")),
     (&["JST_SH", "B-SRSS"], wired("JST SH", 1.0, [0.03, 0.08], "SHR-##V-S-B", "SSH-003T-P0.2-H")),
     (&["JST_GH", "B-GHS"], wired("JST GH", 1.0, [0.05, 0.14], "GHR-##V-S", "SSHL-002T-P0.2")),
     (&["JST_ZH", "B-ZR"], wired("JST ZH", 1.0, [0.05, 0.14], "ZHR-#", "SZH-002T-P0.5")),
     (&["JST_VH", "P-VH"], wired("JST VH", 7.0, [0.33, 0.83], "VHR-#N", "SVH-21T-P1.1")),
+    // Against water: its seal is a plate in the housing, so none goes around the single wire.
+    (&["JST_JWPF", "-JWPF"], wired("JST JWPF", 3.0, [0.13, 0.33], "##R-JWPF-VSLE-%", "SWPR-001T-P025")),
     (&["PICOBLADE"], wired("Molex PicoBlade", 1.0, [0.03, 0.14], "51021-##00", "50079-8000")),
     (&["MICRO-FIT", "MICROFIT"], Family { cable: None, ..wired("Molex Micro-Fit", 5.0, [0.05, 0.5], "", "") }),
     (&["MINI-FIT", "MINIFIT"], Family { cable: None, ..wired("Molex Mini-Fit", 9.0, [0.2, 1.3], "", "") }),
@@ -107,7 +110,7 @@ impl Family {
     /// What to order for one end of a cable with so many pins: housing and contact.
     pub fn parts(&self, pins: usize) -> Option<[String; 2]> {
         let (housing, contact) = self.cable?;
-        let housing = housing.replace("##", &format!("{pins:02}")).replace('#', &pins.to_string());
+        let housing = housing.replace("##", &format!("{pins:02}")).replace('#', &pins.to_string()).replace("%", if pins < 6 { "S" } else { "D" });
         Some([housing, contact.to_owned()])
     }
 }

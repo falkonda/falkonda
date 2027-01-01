@@ -3,6 +3,7 @@
 
 use crate::bundle::{Bundle, Node, Way};
 use crate::color::Color;
+use crate::warm::Warmth;
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
 use std::fmt;
@@ -26,6 +27,10 @@ pub struct Product {
     pub bundles: Vec<Bundle>,
     /// What somebody has looked at and found right, by [`crate::Finding::key`].
     pub accepted: Vec<String>,
+    /// What the plugs at the ends of cables are made of, where somebody has chosen it.
+    pub plugs: BTreeMap<End, Made>,
+    /// How warm it is around the cables, and how warm they may get.
+    pub warmth: Warmth,
     rest: Rest,
 }
 
@@ -72,7 +77,26 @@ pub struct Link {
     pub gap_mm: Option<f64>,
     /// What somebody chose for a wire, by its pin at the first end. All others get a colour by what they do.
     pub colors: BTreeMap<String, Color>,
+    /// Which wires are twisted with each other, by their pins at the first end. Chosen by the names of the nets if left open.
+    pub twists: Option<Vec<[String; 2]>>,
     rest: Rest,
+}
+
+/// What one orders for the end of a cable. Empty is what nobody has said.
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct Made {
+    pub housing: String,
+    pub contact: String,
+    /// One goes around each wire and keeps water out.
+    pub seal: String,
+    /// Closes a place without a wire.
+    pub blank: String,
+}
+
+impl Made {
+    pub fn is_empty(&self) -> bool {
+        *self == Made::default()
+    }
 }
 
 /// How two plugs are joined.
@@ -88,6 +112,34 @@ pub struct Cable {
     pub length_mm: f64,
     /// The copper of one wire. Chosen by the currents if left open.
     pub wire_mm2: Option<f64>,
+    pub shield: Shield,
+}
+
+/// A braid around the wires of a cable, and at which of its ends it is joined to the ground.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Shield {
+    #[default]
+    None,
+    First,
+    Second,
+    Both,
+}
+
+impl Shield {
+    pub const ALL: [Shield; 4] = [Shield::None, Shield::First, Shield::Second, Shield::Both];
+
+    pub fn parse(text: &str) -> Option<Shield> {
+        Shield::ALL.into_iter().find(|s| s.key() == text)
+    }
+
+    pub fn key(self) -> &'static str {
+        ["none", "from", "to", "both"][self as usize]
+    }
+
+    /// Whether it is joined at this end, 0 or 1.
+    pub fn is_at(self, end: usize) -> bool {
+        self == Shield::Both || self == [Shield::First, Shield::Second][end]
+    }
 }
 
 /// As long as most cables between boards in one case.
@@ -95,7 +147,7 @@ pub const USUAL_LENGTH: f64 = 200.0;
 
 impl Default for Cable {
     fn default() -> Cable {
-        Cable { length_mm: USUAL_LENGTH, wire_mm2: None }
+        Cable { length_mm: USUAL_LENGTH, wire_mm2: None, shield: Shield::None }
     }
 }
 
@@ -121,13 +173,14 @@ impl End {
 
 impl fmt::Display for End {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}.{}", self.board, self.plug)
+        // A plug of a cable that was read from a table has no board.
+        if self.board.is_empty() { f.write_str(&self.plug) } else { write!(f, "{}.{}", self.board, self.plug) }
     }
 }
 
 impl Link {
     pub fn new(a: End, b: End, by: By) -> Link {
-        Link { ends: [a, b], by, pins: None, gap_mm: None, colors: BTreeMap::new(), rest: Rest::new() }
+        Link { ends: [a, b], by, pins: None, gap_mm: None, colors: BTreeMap::new(), twists: None, rest: Rest::new() }
     }
 
     pub fn cable(&self) -> Option<&Cable> {
@@ -200,8 +253,9 @@ impl Product {
             let ends = [end("from")?, end("to")?];
             let by = match l.remove("cable") {
                 Some(Value::Object(c)) => {
+                    let shield = c.get("shield").and_then(Value::as_str).and_then(Shield::parse).unwrap_or_default();
                     let number = |key: &str| c.get(key).and_then(Value::as_f64).filter(|v| *v > 0.0 && v.is_finite());
-                    By::Cable(Cable { length_mm: number("length_mm").unwrap_or(USUAL_LENGTH), wire_mm2: number("wire_mm2") })
+                    By::Cable(Cable { length_mm: number("length_mm").unwrap_or(USUAL_LENGTH), wire_mm2: number("wire_mm2"), shield })
                 }
                 _ => By::Plugged,
             };
@@ -210,6 +264,7 @@ impl Product {
                 Some([text(0)?, text(1)?])
             };
             let pins = l.remove("pins").and_then(|p| p.as_array().map(|a| a.iter().filter_map(pair).collect()));
+            let twists = l.remove("twists").and_then(|p| p.as_array().map(|a| a.iter().filter_map(pair).collect()));
             let gap_mm = l.get("gap_mm").and_then(Value::as_f64).filter(|v| *v >= 0.0 && v.is_finite());
             if gap_mm.is_some() {
                 l.remove("gap_mm");
@@ -221,7 +276,7 @@ impl Product {
                     colors.insert(pin, Color::parse(text).ok_or(format!("{value} in it is not the colour of a wire, such as RD"))?);
                 }
             }
-            out.links.push(Link { ends, by, pins, gap_mm, colors, rest: l });
+            out.links.push(Link { ends, by, pins, gap_mm, colors, twists, rest: l });
         }
         for mut b in take_objects(&mut rest, "bundles") {
             let mut bundle = Bundle { name: take_text(&mut b, "name").ok_or("a bundle in it has no name")?, ..Bundle::default() };
@@ -244,6 +299,18 @@ impl Product {
         }
         if let Some(Value::Array(all)) = rest.remove("accepted") {
             out.accepted = all.iter().filter_map(|v| v.as_str().map(str::to_owned)).collect();
+        }
+        if let Some(Value::Object(all)) = rest.remove("plugs") {
+            for (end, v) in all {
+                let text = |key: &str| v.get(key).and_then(Value::as_str).unwrap_or_default().trim().to_owned();
+                let end = End::parse(&end).ok_or(format!("{end} in it is not a plug, such as Main.J3"))?;
+                out.plugs.insert(end, Made { housing: text("housing"), contact: text("contact"), seal: text("seal"), blank: text("blank") });
+            }
+        }
+        if let Some(w) = rest.remove("warmth") {
+            let usual = Warmth::default();
+            let number = |key: &str, usual: f64| w.get(key).and_then(Value::as_f64).filter(|v| v.is_finite()).unwrap_or(usual);
+            out.warmth = Warmth { around: number("around", usual.around), most: number("most", usual.most) }.tidy();
         }
         out.rest = rest;
         // Somebody may have changed the ways by hand.
@@ -271,10 +338,16 @@ impl Product {
                 if let Some(wire) = c.wire_mm2 {
                     cable["wire_mm2"] = json!(wire);
                 }
+                if c.shield != Shield::None {
+                    cable["shield"] = json!(c.shield.key());
+                }
                 o.insert("cable".to_owned(), cable);
             }
             if let Some(pins) = &l.pins {
                 o.insert("pins".to_owned(), json!(pins));
+            }
+            if let Some(twists) = &l.twists {
+                o.insert("twists".to_owned(), json!(twists));
             }
             if let Some(gap) = l.gap_mm {
                 o.insert("gap_mm".to_owned(), json!(gap));
@@ -311,6 +384,16 @@ impl Product {
         o.insert("links".to_owned(), Value::Array(links.collect()));
         if !self.bundles.is_empty() {
             o.insert("bundles".to_owned(), Value::Array(bundles.collect()));
+        }
+        if !self.plugs.is_empty() {
+            let all = self.plugs.iter().map(|(end, m)| {
+                let texts = [("housing", &m.housing), ("contact", &m.contact), ("seal", &m.seal), ("blank", &m.blank)];
+                (end.to_string(), Value::Object(texts.into_iter().filter(|t| !t.1.is_empty()).map(|(k, t)| (k.to_owned(), json!(t))).collect()))
+            });
+            o.insert("plugs".to_owned(), Value::Object(all.collect()));
+        }
+        if self.warmth != Warmth::default() {
+            o.insert("warmth".to_owned(), json!({ "around": self.warmth.around, "most": self.warmth.most }));
         }
         if !self.accepted.is_empty() {
             o.insert("accepted".to_owned(), json!(self.accepted));
@@ -360,6 +443,7 @@ impl Product {
     pub fn remove(&mut self, name: &str) {
         self.boards.retain(|b| b.name != name);
         self.links.retain(|l| l.ends.iter().all(|e| e.board != name));
+        self.plugs.retain(|e, _| e.board != name);
         self.settle();
     }
 
@@ -376,6 +460,8 @@ impl Product {
         let nodes = nodes.filter_map(|n| if let Node::Plug(e) = n { Some(&mut e.board) } else { None });
         let names = self.boards.iter_mut().map(|b| &mut b.name);
         names.chain(ends).chain(nodes).filter(|n| *n == old).for_each(|n| new.clone_into(n));
+        let plugs = std::mem::take(&mut self.plugs);
+        self.plugs = plugs.into_iter().map(|(e, m)| (if e.board == old { End::new(new, e.plug) } else { e }, m)).collect();
         Ok(())
     }
 

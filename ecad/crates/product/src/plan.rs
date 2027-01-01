@@ -2,8 +2,9 @@
 //! length and branch, a table of all wires, what to order, and notes. It is not to scale: the lengths are written on it.
 
 use crate::bundle::Node;
-use crate::cables::{Foot, Harness, harnesses, orders};
+use crate::cables::{Foot, Harness, Plug, harnesses, orders};
 use crate::file::End;
+use crate::trial::{APART_MEGOHMS, Step, amount, steps};
 use crate::whole::Whole;
 use ecad_drawing::{About, Area, Drawing, Notes, P2, PAPERS, Pen, Scale, Sheet, SheetChange, Table, room};
 use ecad_scene::Stand;
@@ -157,16 +158,54 @@ fn wires(h: &Harness) -> Table {
     if is_twisted {
         head.push("Twist with".to_owned());
     }
+    let (has_why, has_cable) = (h.runs.iter().any(|r| !r.why.is_empty()), !h.jackets.is_empty());
+    if has_cable {
+        head.push("In cable".to_owned());
+    }
+    if has_why {
+        head.push("Carries, gets, loses".to_owned());
+    }
     let rows = h.runs.iter().map(|r| {
         let net = r.nets.iter().find(|n| !n.is_empty()).map(|n| short(n)).unwrap_or_default();
         let copper = r.wire_mm2.map(|w| format!("{w} mm²")).unwrap_or_default();
-        let mut row = vec![r.number.to_string(), h.foot(&r.feet[0]), h.foot(&r.feet[1]), net, r.color.code(), copper, format!("{} mm", number(r.length_mm))];
+        let mut row = vec![r.number.to_string(), h.foot(&r.feet[0]), h.foot(&r.feet[1]), net, r.color.code(), copper, format!("{} mm", number(r.cut_mm))];
         if is_twisted {
             row.push(r.twisted.map(|t| t.to_string()).unwrap_or_default());
+        }
+        if has_cable {
+            row.push(h.jackets.iter().find(|j| j.runs.contains(&r.number)).map(|j| j.name.clone()).unwrap_or_default());
+        }
+        if has_why {
+            row.push(r.why.clone());
         }
         row
     });
     Table { title: "Wires".to_owned(), head, rows: rows.collect() }
+}
+
+/// Cables with a skin of their own, and where their braid goes.
+fn shields(h: &Harness) -> Option<Table> {
+    let rows: Vec<Vec<String>> = h
+        .jackets
+        .iter()
+        .map(|j| {
+            let shield = match &j.shield {
+                None => "none".to_owned(),
+                Some(f) if f.is_empty() => "open at both ends".to_owned(),
+                Some(f) => f.iter().map(|f| h.foot(f)).collect::<Vec<_>>().join(", "),
+            };
+            vec![j.name.clone(), j.runs.len().to_string(), format!("{} mm", number(j.length_mm)), shield]
+        })
+        .collect();
+    (!rows.is_empty()).then(|| Table { title: "Cables with a skin".to_owned(), head: words(&["Cable", "Wires", "Length", "Shield goes to"]), rows })
+}
+
+/// What to measure once it is made, with room for a tick.
+fn tests(h: &Harness) -> Table {
+    let all = steps(h);
+    let joined = all.iter().filter_map(|s| if let Step::Joined { from, to, most_ohms } = s { Some((from, to, most_ohms)) } else { None });
+    let rows = joined.enumerate().map(|(i, (a, b, most))| vec![(i + 1).to_string(), format!("{} {}", a.0, a.1), format!("{} {}", b.0, b.1), amount(*most), String::new()]);
+    Table { title: "Test: these are joined, and each against all others is open".to_owned(), head: words(&["Step", "From", "To", "At most", "Good"]), rows: rows.collect() }
 }
 
 fn parts(h: &Harness) -> Table {
@@ -193,7 +232,14 @@ fn notes(h: &Harness) -> Notes {
     if h.plugs.iter().any(|p| p.order.is_none()) {
         out.push("Falkonda doesn’t know the housing of every plug here: choose it by its data sheet.".to_owned());
     }
-    out.push("Test every wire from pin to pin before the cable goes in.".to_owned());
+    if h.runs.iter().any(|r| !r.why.is_empty()) {
+        out.push(format!("How much a wire carries and how warm it gets: {}. Never more than about 10 A for each mm².", crate::warm::SOURCES));
+    }
+    if h.plugs.iter().any(|p| !p.face.is_sure) {
+        out.push("Where the places of a plug are not known, they are drawn in their order. Look for the number 1 on the housing.".to_owned());
+    }
+    out.push(format!("Test it before it goes in: first each step of the list, then each group against all others, which takes more than {APART_MEGOHMS} MΩ."));
+    out.extend(h.doubts.iter().cloned());
     Notes(out)
 }
 
@@ -201,24 +247,110 @@ fn notes(h: &Harness) -> Notes {
 pub fn at_way(h: &Harness, way: usize) -> [String; 2] {
     let t = &h.trunks[way];
     let mut about = if t.wires == 1 { "1 wire".to_owned() } else { format!("{} wires, ⌀ {}", t.wires, number(t.thick)) };
+    let is_braided = h.jackets.iter().any(|j| j.shield.is_some() && h.runs.iter().any(|r| r.ways.contains(&way) && j.runs.contains(&r.number)));
+    if is_braided {
+        about += ", shield";
+    }
     if let Some(s) = t.sleeve {
         about += &format!(", sleeve {}", number(s));
     }
     [format!("{} mm", number(h.tree.ways[way].length_mm)), about]
 }
 
+/// A plug with its places as one sees them who pushes the wires in: number above, colour below.
+struct Looks<'h> {
+    h: &'h Harness,
+    plug: &'h Plug,
+}
+
+/// A plug with more places than this has only its table, as nobody could read the picture.
+const PLACES: usize = 80;
+
+impl Looks<'_> {
+    /// How much larger it is drawn than it is.
+    fn grows(&self) -> f64 {
+        let at: Vec<P2> = self.plug.face.holes.iter().map(|h| h.1).collect();
+        let mut least = f64::INFINITY;
+        for (i, a) in at.iter().enumerate() {
+            at[..i].iter().for_each(|b| least = least.min((a[0] - b[0]).abs().max((a[1] - b[1]).abs())));
+        }
+        if least.is_finite() && least > 0.05 { PLACE / least } else { 1.0 }
+    }
+
+    fn is_shown(&self) -> bool {
+        (1..=PLACES).contains(&self.plug.face.holes.len())
+    }
+
+    fn size(&self) -> P2 {
+        if !self.is_shown() {
+            return [0.0; 2];
+        }
+        let k = self.grows();
+        let reach = [0, 1].map(|i| self.plug.face.holes.iter().map(|h| h.1[i]).fold(0.0, f64::max) * k);
+        [(reach[0] + PLACE + 3.0).max(34.0), reach[1] + PLACE + 3.0 + 5.0]
+    }
+
+    fn draw(&self, c: &mut Pen, [x, y]: P2) {
+        if !self.is_shown() {
+            return;
+        }
+        let words = if self.plug.face.is_sure { "Seen from the wires" } else { "Places in their order only" };
+        c.text(words, [x, y + 2.0], Stand::left(SMALL));
+        let k = self.grows();
+        let at = self.h.at(&self.plug.end);
+        let reach = [0, 1].map(|i| self.plug.face.holes.iter().map(|h| h.1[i]).fold(0.0, f64::max) * k);
+        let corner = [x, y + 4.5];
+        let far = [corner[0] + reach[0] + PLACE + 3.0, corner[1] + reach[1] + PLACE + 3.0];
+        c.ring(&[corner, [far[0], corner[1]], far, [corner[0], far[1]]], 0.5);
+        for (i, (pin, p)) in self.plug.face.holes.iter().enumerate() {
+            let middle = [corner[0] + 1.5 + PLACE / 2.0 + p[0] * k, corner[1] + 1.5 + PLACE / 2.0 + p[1] * k];
+            let half = PLACE / 2.0 - 0.4;
+            let square = |s: f64| [[middle[0] - s, middle[1] - s], [middle[0] + s, middle[1] - s], [middle[0] + s, middle[1] + s], [middle[0] - s, middle[1] + s]];
+            let wire = at.iter().find(|a| a.0 == pin);
+            c.ring(&square(half), if i == 0 { 0.5 } else { THIN });
+            let fit = |t: &str, height: f64| height * ((2.0 * half - 0.6) / Pen::width(t, height)).min(1.0);
+            c.text(pin, [middle[0], middle[1] - 1.3], Stand::middle(fit(pin, 1.9)).bold());
+            match wire.map(|w| w.1.color.code()) {
+                Some(code) => c.text(&code, [middle[0], middle[1] + 1.4], Stand::middle(fit(&code, 1.7))),
+                None => c.line(&[[middle[0] - 0.9, middle[1] + 1.4], [middle[0] + 0.9, middle[1] + 1.4]], HAIR),
+            }
+        }
+    }
+}
+
+/// So large is a place of a plug on paper.
+const PLACE: f64 = 6.0;
+const HAIR: f64 = 0.13;
+
+/// What stands at one plug: its table, and below it the plug itself.
+struct Stack<'h> {
+    table: Table,
+    looks: Option<Looks<'h>>,
+}
+
+impl Stack<'_> {
+    fn size(&self) -> P2 {
+        let ([w, h], [v, k]) = (self.table.size(), self.looks.as_ref().map_or([0.0; 2], Looks::size));
+        [w.max(v), h + if k > 0.0 { k + 2.0 } else { 0.0 }]
+    }
+}
+
 /// Draws the plugs and the way between them into a room that is large enough.
-fn picture(sheet: &mut Sheet, h: &Harness, plan: &Plan, tables: &[Vec<Table>; 2], at: Area) {
-    let wide = |s: usize| tables[s].iter().map(|t| t.size()[0]).fold(0.0, f64::max);
-    let high = |s: usize| tables[s].iter().map(|t| t.size()[1] + APART).sum::<f64>() - APART;
+fn picture(sheet: &mut Sheet, h: &Harness, plan: &Plan, stacks: &[Vec<Stack>; 2], at: Area) {
+    let wide = |s: usize| stacks[s].iter().map(|t| t.size()[0]).fold(0.0, f64::max);
+    let high = |s: usize| stacks[s].iter().map(|t| t.size()[1] + APART).sum::<f64>() - APART;
     let body = 7.0;
     let mut heights = [Vec::new(), Vec::new()];
     for s in 0..2 {
         let mut y = at.min[1] + (at.size()[1] - high(s)) / 2.0;
-        for t in &tables[s] {
-            let [w, tall] = t.size();
+        for t in &stacks[s] {
+            let ([w, tall], whole) = (t.table.size(), t.size()[1]);
             let x = if s == 0 { at.min[0] + wide(0) - w } else { at.max[0] - wide(1) };
-            t.draw(sheet, [x, y]);
+            t.table.draw(sheet, [x, y]);
+            if let Some(l) = &t.looks {
+                let x = if s == 0 { x + w - l.size()[0] } else { x };
+                l.draw(&mut sheet.canvas, [x, y + tall + 2.0]);
+            }
             // Where the cable goes into the plug, beside the rows of its pins.
             let row = 5.5;
             let middle = y + (tall + row) / 2.0;
@@ -229,7 +361,7 @@ fn picture(sheet: &mut Sheet, h: &Harness, plan: &Plan, tables: &[Vec<Table>; 2]
             sheet.canvas.pale(false);
             sheet.canvas.ring(&[[x, middle - half], [x + body, middle - half], [x + body, middle + half], [x, middle + half]], THIN);
             heights[s].push(middle);
-            y += tall + APART;
+            y += whole + APART;
         }
     }
     let (left, right) = (at.min[0] + wide(0) + body, at.max[0] - wide(1) - body);
@@ -311,9 +443,9 @@ fn columns(blocks: &[Block], room: Area) -> Vec<P2> {
 }
 
 /// The sheets for one cable. Most need only one.
-pub fn sheets(whole: &Whole, h: &Harness, date: &str) -> Vec<Drawing> {
+pub fn sheets(name: &str, h: &Harness, date: &str) -> Vec<Drawing> {
     let plan = Plan::of(h);
-    let tables = [0, 1].map(|s| plan.sides[s].iter().map(|e| pins(h, e)).collect::<Vec<Table>>());
+    let tables = [0, 1].map(|s| plan.sides[s].iter().map(|e| Stack { table: pins(h, e), looks: h.plug(e).map(|plug| Looks { h, plug }) }).collect::<Vec<Stack>>());
     let wide = |s: usize| tables[s].iter().map(|t| t.size()[0]).fold(0.0, f64::max);
     let high = |s: usize| tables[s].iter().map(|t| t.size()[1] + APART).sum::<f64>() - APART;
     let needed = [wide(0) + wide(1) + 14.0 + STEP * plan.steps as f64, high(0).max(high(1)).max(14.0)];
@@ -328,6 +460,8 @@ pub fn sheets(whole: &Whole, h: &Harness, date: &str) -> Vec<Drawing> {
     let mut blocks: Vec<Block> = Vec::new();
     blocks.extend(wires(h).parts(high_most).into_iter().map(Block::Table));
     blocks.extend(parts(h).parts(high_most).into_iter().map(Block::Table));
+    blocks.extend(shields(h).iter().flat_map(|t| t.parts(high_most)).map(Block::Table));
+    blocks.extend(tests(h).parts(high_most).into_iter().map(Block::Table));
     // Beside the title block there is room for the notes, which are read first.
     let corner = Area { min: [first.min[0], first.max[1] + 1.0], max: [paper.1[0] - 10.0 - 180.0 - GAP, paper.1[1] - 10.0] };
     let words = notes(h);
@@ -357,7 +491,7 @@ pub fn sheets(whole: &Whole, h: &Harness, date: &str) -> Vec<Drawing> {
         () if thin == thick => format!("{} wires, {thin} mm²", h.runs.len()),
         () => format!("{} wires, {thin} to {thick} mm²", h.runs.len()),
     };
-    let about = About { name: whole.product.name.clone(), date: date.to_owned(), made_of, what: "Cable", is_to_scale: false, ..About::default() };
+    let about = About { name: name.to_owned(), date: date.to_owned(), made_of, what: "Cable", is_to_scale: false, ..About::default() };
     let title = format!("Cable {}", h.name);
     let page = |(i, blocks): (usize, Vec<(P2, Block)>)| {
         let paper = if i == 0 { paper } else { PAPERS[1] };
@@ -383,5 +517,5 @@ pub fn today() -> String {
 
 /// The sheets of all cables of a product.
 pub fn drawings(whole: &Whole, date: &str) -> Vec<Drawing> {
-    harnesses(whole).iter().flat_map(|h| sheets(whole, h, date)).collect()
+    harnesses(whole).iter().flat_map(|h| sheets(&whole.product.name, h, date)).collect()
 }
