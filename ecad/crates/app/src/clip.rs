@@ -129,7 +129,7 @@ impl App {
         let is_page = doc.is_schematic();
         let clip = match (read(text), is_page) {
             (Some(Clip::Board(_)), true) => {
-                return self.tell("This is from a board. Go to a board to paste it".into(), false);
+                return self.tell("This is from a board. Go to a board to paste it", false);
             }
             (Some(Clip::Page(_)), false) => {
                 let text = "This is from a schematic. Go to a schematic to paste it";

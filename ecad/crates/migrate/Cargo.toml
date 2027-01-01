@@ -9,6 +9,7 @@ rust-version.workspace = true
 [dependencies]
 dunce.workspace = true
 ecad-formats.workspace = true
+ecad-gerber.workspace = true
 ecad-library.workspace = true
 ecad-parts.workspace = true
 ecad-sexpr.workspace = true

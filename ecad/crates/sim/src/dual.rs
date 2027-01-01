@@ -34,6 +34,10 @@ impl<const N: usize> Dual<N> {
         self.chain(grown, grown)
     }
 
+    pub fn ln(self) -> Dual<N> {
+        self.chain(self.value.ln(), 1.0 / self.value)
+    }
+
     pub fn powf(self, exponent: f64) -> Dual<N> {
         self.chain(self.value.powf(exponent), exponent * self.value.powf(exponent - 1.0))
     }

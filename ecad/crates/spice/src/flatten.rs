@@ -3,51 +3,60 @@
 use crate::circuit::{
     Circuit, Element, Kind, Model, Port, Setting, Settings, Shape, Source, Start, Wave,
 };
+use crate::digital::{Bridges, USUAL, is_digital};
 use crate::expr::{Binary, Expr};
 use crate::formula::{Ends, Input, Table};
 use crate::netlist::{Body, Card, Netlist};
 use crate::number;
 use crate::scan::{Item, Value};
 use crate::scope::{Frame, Quantities, Scopes, polynomial};
+use crate::transfer::Transfer;
 use crate::{Error, Formula};
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// How deep subcircuits may contain each other.
 const MAX_LEVELS: usize = 60;
 
-struct Flattener<'a> {
-    scopes: Scopes<'a>,
-    netlist: &'a Netlist,
+pub(crate) struct Flattener<'a> {
+    pub scopes: Scopes<'a>,
+    pub netlist: &'a Netlist,
+    /// What the first round found out about digital parts.
+    pub bridges: &'a Bridges,
+    /// Models of digital parts that nobody has.
+    pub missing: HashSet<String>,
     /// The factor by which each frame's elements are multiplied (`m=` where it is used).
     counts: Vec<f64>,
     /// Lines that are elements, with the frame they are in.
-    cards: Vec<(usize, &'a Card)>,
-    names: Names,
+    pub cards: Vec<(usize, &'a Card)>,
+    pub names: Names,
     /// The elements of `cards`, in the same order.
-    elements: Vec<Element>,
+    pub elements: Vec<Element>,
     /// Further elements that some lines need.
-    extra: Vec<Element>,
-    models: Vec<Model>,
+    pub extra: Vec<Element>,
+    pub models: Vec<Model>,
     known_models: HashMap<(usize, &'a str), usize>,
+    starts: Vec<Start>,
     warnings: Vec<Error>,
 }
 
 /// Nodes and elements by name.
 #[derive(Default)]
-struct Names {
-    nodes: Vec<String>,
+pub(crate) struct Names {
+    pub nodes: Vec<String>,
     node_places: HashMap<String, usize>,
     elements: HashMap<String, usize>,
     globals: Vec<String>,
     /// For each frame, its prefix and what its ports are connected to.
     frames: Vec<(String, HashMap<String, Connection>)>,
     /// The ports of the subcircuits that the netlist itself uses.
-    ports: Vec<Port>,
+    pub ports: Vec<Port>,
+    /// What expressions remember, with the node of each.
+    remembered: Vec<(usize, Kind)>,
 }
 
 #[derive(Clone, Copy)]
-struct Connection {
+pub(crate) struct Connection {
     node: usize,
     /// The port of [`Names::ports`] through which it leads there.
     port: Option<usize>,
@@ -56,13 +65,32 @@ struct Connection {
 impl Netlist {
     /// Expands the netlist for a temperature in degrees Celsius.
     pub fn circuit(&self, temperature: f64) -> Result<Circuit, Error> {
+        let none = Bridges::default();
+        let mut flattener = self.flattener(temperature, &none);
+        flattener.collect()?;
+        let has_digital = |e: &Element| matches!(e.kind, Kind::Logic(_));
+        let bridges = if flattener.elements.iter().any(has_digital) {
+            flattener.bridges()
+        } else {
+            Bridges::default()
+        };
+        if !bridges.cards.is_empty() {
+            flattener = self.flattener(temperature, &bridges);
+            flattener.collect()?;
+        }
+        Ok(flattener.finished())
+    }
+
+    fn flattener<'a>(&'a self, temperature: f64, bridges: &'a Bridges) -> Flattener<'a> {
         let names = Names {
             nodes: vec!["0".to_string()],
             node_places: HashMap::from([("0".to_string(), 0)]),
             globals: self.globals.clone(),
             ..Names::default()
         };
-        let mut flattener = Flattener {
+        Flattener {
+            bridges,
+            missing: HashSet::new(),
             scopes: Scopes {
                 frames: Vec::new(),
                 dialect: self.dialect,
@@ -77,9 +105,9 @@ impl Netlist {
             extra: Vec::new(),
             models: Vec::new(),
             known_models: HashMap::new(),
+            starts: Vec::new(),
             warnings: Vec::new(),
-        };
-        flattener.run()
+        }
     }
 
     /// Calculates an expression with the parameters of the netlist.
@@ -115,9 +143,9 @@ impl Netlist {
 }
 
 /// The words and named values of an element.
-struct Words<'a> {
-    words: Vec<&'a Value>,
-    named: Vec<(&'a str, &'a Value)>,
+pub(crate) struct Words<'a> {
+    pub words: Vec<&'a Value>,
+    pub named: Vec<(&'a str, &'a Value)>,
 }
 
 impl<'a> Words<'a> {
@@ -127,11 +155,11 @@ impl<'a> Words<'a> {
         Words { words: words.collect(), named: named.collect() }
     }
 
-    fn named(&self, name: &str) -> Option<&'a Value> {
+    pub fn named(&self, name: &str) -> Option<&'a Value> {
         self.named.iter().rev().find(|(other, _)| *other == name).map(|(_, value)| *value)
     }
 
-    fn text(&self, at: usize) -> &'a str {
+    pub fn text(&self, at: usize) -> &'a str {
         self.words.get(at).map_or("", |word| &word.text)
     }
 
@@ -144,7 +172,7 @@ impl<'a> Words<'a> {
         Some((self.words.get(at + 1)?, at + 2))
     }
 
-    fn nodes(&self, count: usize) -> Result<Vec<&'a str>, String> {
+    pub fn nodes(&self, count: usize) -> Result<Vec<&'a str>, String> {
         if self.words.len() < count {
             return Err(format!("{count} nodes are needed, but only {} given", self.words.len()));
         }
@@ -153,12 +181,20 @@ impl<'a> Words<'a> {
 }
 
 impl<'a> Flattener<'a> {
-    fn run(&mut self) -> Result<Circuit, Error> {
+    /// Lists all elements.
+    fn collect(&mut self) -> Result<(), Error> {
         self.enter(None, &self.netlist.body, HashMap::new(), HashMap::new(), "", None, 1.0)?;
+        self.scopes.frames[0].bodies.push(&USUAL.body);
         let mut starts = Vec::new();
         let mut frame = 0;
         while frame < self.scopes.frames.len() {
             self.expand(frame, &mut starts)?;
+            if frame == 0 {
+                for card in &self.bridges.cards {
+                    let fail = |message| Error { place: card.place.clone(), message };
+                    self.instance(0, card).map_err(fail)?;
+                }
+            }
             frame += 1;
         }
         for (at, (frame, card)) in self.cards.iter().enumerate() {
@@ -175,9 +211,24 @@ impl<'a> Flattener<'a> {
                 let message = format!("{prefix}{}: {message}", card.name);
                 Error { place: card.place.clone(), message }
             })?;
+            for (node, kind) in std::mem::take(&mut self.names.remembered) {
+                self.extra.push(Element {
+                    name: self.names.nodes[node].clone(),
+                    kind,
+                    nodes: vec![node],
+                    model: None,
+                    settings: Settings::default(),
+                    place: card.place.clone(),
+                });
+            }
             self.elements.push(element);
         }
         self.elements.append(&mut self.extra);
+        self.starts = starts;
+        Ok(())
+    }
+
+    fn finished(mut self) -> Circuit {
         self.add_meters();
         let options = Words::new(&self.netlist.options);
         let mut settings = Settings::default();
@@ -188,16 +239,16 @@ impl<'a> Flattener<'a> {
             let value = self.setting(0, value).unwrap_or(Setting::Text(value.text.clone()));
             settings.0.insert(name.to_string(), value);
         }
-        Ok(Circuit {
+        Circuit {
             title: self.netlist.title.clone(),
-            nodes: std::mem::take(&mut self.names.nodes),
-            elements: std::mem::take(&mut self.elements),
-            models: std::mem::take(&mut self.models),
-            starts,
+            nodes: self.names.nodes,
+            elements: self.elements,
+            models: self.models,
+            starts: self.starts,
             options: settings,
-            warnings: std::mem::take(&mut self.warnings),
-            ports: std::mem::take(&mut self.names.ports),
-        })
+            warnings: self.warnings,
+            ports: self.names.ports,
+        }
     }
 
     /// Adds a frame for the content of a subcircuit.
@@ -380,7 +431,11 @@ impl<'a> Flattener<'a> {
                 Err(_) if matches!(expr, Expr::Name(_)) && !value.text.starts_with(['{', '\'']) => {
                     Ok(Setting::Text(value.text.clone()))
                 }
-                Err(error) => Err(error),
+                // A number with a unit such as `0.46mF/cm2`.
+                Err(error) => match number::word(&value.text) {
+                    Some(number) => Ok(Setting::Number(number)),
+                    None => Err(error),
+                },
             },
             Err(_) if !value.text.starts_with(['{', '\'']) => Ok(Setting::Text(value.text.clone())),
             Err(error) => Err(error.clone()),
@@ -395,7 +450,7 @@ impl<'a> Flattener<'a> {
         Ok(Setting::List(value.all().map(number).collect::<Result<_, String>>()?))
     }
 
-    fn settings(&self, frame: usize, named: &[(&str, &Value)]) -> Result<Settings, String> {
+    pub(crate) fn settings(&self, frame: usize, named: &[(&str, &Value)]) -> Result<Settings, String> {
         let mut settings = Settings::default();
         for (name, value) in named {
             let value = self.setting(frame, value).map_err(|error| format!("`{name}`: {error}"))?;
@@ -407,12 +462,12 @@ impl<'a> Flattener<'a> {
         Ok(settings)
     }
 
-    fn number(&self, frame: usize, value: &Value) -> Result<f64, String> {
+    pub(crate) fn number(&self, frame: usize, value: &Value) -> Result<f64, String> {
         self.scopes.number(frame, value.expr.as_ref().map_err(String::clone)?)
     }
 
     /// The model with a name, as seen from a frame.
-    fn model(&mut self, frame: usize, name: &str) -> Result<usize, String> {
+    pub(crate) fn model(&mut self, frame: usize, name: &str) -> Result<usize, String> {
         let (at, model) =
             self.scopes.model(frame, name).ok_or_else(|| format!("there is no model `{name}`"))?;
         if let Some(known) = self.known_models.get(&(at, model.name.as_str())) {
@@ -446,6 +501,9 @@ impl<'a> Flattener<'a> {
                 }
             };
         }
+        if self.scopes.dialect.ltspice && matches!(kind.as_str(), "sw" | "csw") {
+            glide(&mut settings);
+        }
         let place = model.place.clone();
         self.models.push(Model { name: model.name.clone(), kind, settings, place });
         self.known_models.insert((at, &model.name), self.models.len() - 1);
@@ -462,6 +520,16 @@ impl<'a> Flattener<'a> {
         match kind {
             b'r' | b'c' | b'l' => self.passive(frame, card, &words, kind),
             b'k' => self.coupling(frame, card, &words),
+            b'i' if matches!(words.text(2), "tbl" | "table") => {
+                // A current that depends on its own voltage, in LTspice.
+                let nodes = words.nodes(2)?;
+                let across = Expr::Voltage(nodes[0].to_string(), Some(nodes[1].to_string()));
+                let points = words.words[3..].iter().map(|word| word.expr.clone());
+                let mut args = vec![across];
+                args.extend(points.collect::<Result<Vec<_>, _>>()?);
+                let expr = Expr::Call("table".to_string(), args);
+                self.behaviour(frame, card, &words, &nodes, &expr, false, false)
+            }
             b'v' | b'i' => {
                 let nodes = words.nodes(2)?;
                 let source = self.source(frame, &words)?;
@@ -469,7 +537,11 @@ impl<'a> Flattener<'a> {
                     b'v' => Kind::VoltageSource(source),
                     _ => Kind::CurrentSource(source),
                 };
-                self.finish(frame, card, &words, kind, &nodes, None)
+                let mut element = self.finish(frame, card, &words, kind, &nodes, None)?;
+                if matches!(element.kind, Kind::VoltageSource(_)) {
+                    self.losses(&mut element);
+                }
+                Ok(element)
             }
             b'b' => {
                 let nodes = words.nodes(2)?;
@@ -478,8 +550,11 @@ impl<'a> Flattener<'a> {
                     (None, Some(value)) => (false, value),
                     _ => return Err("neither `v=` nor `i=` is given".to_string()),
                 };
-                let expr = value.expr.as_ref().map_err(String::clone)?;
-                self.behaviour(frame, card, &words, &nodes, expr, voltage, false)
+                let mut expr = value.expr.clone()?;
+                if let Some(transfer) = words.named("laplace") {
+                    expr = self.transfer(frame, &expr, transfer)?;
+                }
+                self.behaviour(frame, card, &words, &nodes, &expr, voltage, false)
             }
             b'e' | b'g' => self.gain(frame, card, &words, kind == b'e'),
             b'f' | b'h' => self.current_gain(frame, card, &words, kind == b'h'),
@@ -500,7 +575,19 @@ impl<'a> Flattener<'a> {
             b'q' => self.with_model(frame, card, &words, Kind::Bipolar, 3, 5),
             b'j' | b'z' => self.with_model(frame, card, &words, Kind::JunctionFet, 3, 3),
             b'm' => self.with_model(frame, card, &words, Kind::Mosfet, 3, 7),
+            b'u' if is_digital(&words) => self.digital(frame, card, &words),
+            b'n' => self.interface(frame, card, &words, true),
+            b'o' if words.named("dgtlnet").is_some() => {
+                self.interface(frame, card, &words, false)
+            }
+            b'a' if card.text.contains(['[', '%'])
+                || self.scopes.model(frame, last_word(&card.text)).is_some() =>
+            {
+                self.part_of_xspice(frame, card)
+            }
+            b'a' => self.part_of_ltspice(frame, card, &words),
             b'o' => self.with_model(frame, card, &words, Kind::LossyLine, 4, 4),
+            b'y' if card.text.contains("ohms:") => self.copper(frame, card),
             b't' => {
                 let nodes = words.nodes(4)?;
                 self.finish(frame, card, &words, Kind::Line, &nodes, None)
@@ -509,7 +596,16 @@ impl<'a> Flattener<'a> {
         }
     }
 
-    fn finish(
+    pub(crate) fn warn(&mut self, frame: usize, message: String) {
+        // Where it is said does not matter much, as it holds for all parts of a kind.
+        let place = self.cards.get(self.elements.len()).map(|(_, card)| card.place.clone());
+        let prefix = self.scopes.frames[frame].prefix.trim_end_matches('.');
+        let message =
+            if prefix.is_empty() { message } else { format!("{prefix}: {message}") };
+        self.warnings.push(Error { place: place.unwrap_or_default(), message });
+    }
+
+    pub(crate) fn finish(
         &mut self,
         frame: usize,
         card: &Card,
@@ -565,6 +661,45 @@ impl<'a> Flattener<'a> {
         Ok(element)
     }
 
+    /// Our own way to write the copper of a net: `Yname node node … quickest: 2e9 ohms: … henries: …`, where the
+    /// numbers are the lower halves of the tables, row by row.
+    fn copper(&mut self, frame: usize, card: &Card) -> Result<Element, String> {
+        let mut parts: [Vec<&str>; 4] = Default::default();
+        let mut at = 0;
+        for word in card.text.split_whitespace() {
+            match word {
+                "quickest:" => at = 1,
+                "ohms:" => at = 2,
+                "henries:" => at = 3,
+                _ => parts[at].push(word),
+            }
+        }
+        let [nodes, quickest, ohms, henries] = parts;
+        let size = nodes.len().saturating_sub(1);
+        let full = |half: &[&str]| -> Result<Vec<f64>, String> {
+            if half.len() != size * (size + 1) / 2 {
+                return Err(format!("{} nodes need {} numbers", nodes.len(), size * (size + 1) / 2));
+            }
+            let mut out = vec![0.0; size * size];
+            let places = (0..size).flat_map(|a| (0..=a).map(move |b| (a, b)));
+            for ((a, b), text) in places.zip(half) {
+                let value = text.parse().map_err(|_| format!("`{text}` is no number"))?;
+                out[a * size + b] = value;
+                out[b * size + a] = value;
+            }
+            Ok(out)
+        };
+        if size == 0 {
+            return Err("copper needs two nodes".to_owned());
+        }
+        let kind = Kind::Copper {
+            ohms: full(&ohms)?,
+            henries: if henries.is_empty() { Vec::new() } else { full(&henries)? },
+            quickest: quickest.first().and_then(|q| q.parse().ok()).unwrap_or(0.0),
+        };
+        self.finish(frame, card, &Words::new(&[]), kind, &nodes, None)
+    }
+
     /// Resistors, capacitors and inductors.
     fn passive(
         &mut self,
@@ -592,7 +727,18 @@ impl<'a> Flattener<'a> {
                 flags.push(word.text.as_str());
             }
         }
-        let charge = words.named("q").filter(|_| kind == b'c');
+        let charge = match kind {
+            b'c' => words.named("q"),
+            b'l' => words.named("flux"),
+            _ => None,
+        };
+        if let Some(word) = words.named("hc").or(words.named("bs")).filter(|_| kind == b'l') {
+            return Err(format!(
+                "`{}` describes a magnetic core as only LTspice does. It is not calculated here; the \
+                 core of PSpice (`.model … core`) and `flux=` are",
+                word.text
+            ));
+        }
         if let Some(expr) = charge.or(value).and_then(|value| value.expr.as_ref().ok())
             && (charge.is_some() || self.scopes.varies(frame, expr))
         {
@@ -623,7 +769,51 @@ impl<'a> Flattener<'a> {
         for flag in flags {
             element.settings.0.insert(flag.to_string(), Setting::Flag);
         }
+        self.losses(&mut element);
         Ok(element)
+    }
+
+    /// The losses that LTspice writes at a capacitor, a coil or a source (`Rser`, `Lser`, `Rpar`, `Cpar`,
+    /// `RLshunt`) become parts of their own.
+    fn losses(&mut self, element: &mut Element) {
+        let settings = element.settings.clone();
+        let given = |name: &str| settings.get(name).filter(|&value| value != 0.0);
+        let (own, a, b) = (element.name.clone(), element.nodes[0], element.nodes[1]);
+        let place = element.place.clone();
+        let mut add = |name: &str, kind: Kind, setting: &str, value: f64, nodes: [usize; 2]| {
+            let mut settings = Settings::default();
+            settings.set(setting, value);
+            self.extra.push(Element {
+                name: format!("{own}#{name}"),
+                kind,
+                nodes: nodes.to_vec(),
+                model: None,
+                settings,
+                place: place.clone(),
+            });
+        };
+        if let Some(value) = given("cpar") {
+            add("cpar", Kind::Capacitor, "c", value, [a, b]);
+        }
+        let is_coil = matches!(element.kind, Kind::Inductor);
+        let mut end = b;
+        for name in ["rser", "lser"] {
+            let Some(value) = given(name) else { continue };
+            let inner = self.names.node(0, &format!("{own}#{name}"));
+            let (kind, setting) = match name {
+                "rser" => (Kind::Resistor, "r"),
+                _ => (Kind::Inductor, "l"),
+            };
+            add(name, kind, setting, value, [inner, end]);
+            if let Some(shunt) = given("rlshunt").filter(|_| name == "lser") {
+                add("rlshunt", Kind::Resistor, "r", shunt, [inner, end]);
+            }
+            end = inner;
+        }
+        if let Some(value) = given("rpar") {
+            add("rpar", Kind::Resistor, "r", value, [a, if is_coil { b } else { end }]);
+        }
+        element.nodes[1] = end;
     }
 
     /// A resistor, capacitor or inductor whose value depends on the circuit.
@@ -638,17 +828,20 @@ impl<'a> Flattener<'a> {
         value: &Expr,
         is_charge: bool,
     ) -> Result<Element, String> {
-        let value = Box::new(value.clone());
         let across = Expr::Voltage(nodes[0].to_string(), Some(nodes[1].to_string()));
+        let through = Expr::Current(card.name.clone());
+        // `x` is the voltage of a capacitor or the current of a coil.
+        let mut value = Box::new(value.clone());
+        if is_charge {
+            value.replace("x", if kind == b'l' { &through } else { &across });
+        }
         let rate = |of: Expr| Box::new(Expr::Call("ddt".to_string(), vec![of]));
         let (expr, voltage) = match kind {
             b'r' => (Expr::Binary(Binary::Divide, Box::new(across), value), false),
             b'c' if is_charge => (*rate(*value), false),
             b'c' => (Expr::Binary(Binary::Multiply, value, rate(across)), false),
-            _ => {
-                let through = Expr::Current(card.name.clone());
-                (Expr::Binary(Binary::Multiply, value, rate(through)), true)
-            }
+            _ if is_charge => (*rate(*value), true),
+            _ => (Expr::Binary(Binary::Multiply, value, rate(through)), true),
         };
         self.behaviour(frame, card, words, nodes, &expr, voltage, kind == b'r')
     }
@@ -665,7 +858,7 @@ impl<'a> Flattener<'a> {
         voltage: bool,
         divides: bool,
     ) -> Result<Element, String> {
-        let skip = ["v", "i", "r", "c", "l", "q", "value", "vol", "cur", "table"];
+        let skip = ["v", "i", "r", "c", "l", "q", "flux", "value", "vol", "cur", "table", "laplace", "window", "nfft", "mtol"];
         let named: Vec<_> =
             words.named.iter().filter(|(name, _)| !skip.contains(name)).copied().collect();
         let settings = self.settings(frame, &named)?;
@@ -699,6 +892,14 @@ impl<'a> Flattener<'a> {
 
     fn coupling(&mut self, frame: usize, card: &Card, words: &Words) -> Result<Element, String> {
         let mut inductors = words.words.clone();
+        // The name of a core comes last, perhaps with a size after it.
+        let core = (inductors.len().saturating_sub(2)..inductors.len()).rev().find_map(|at| {
+            let model = self.model(frame, &inductors[at].text).ok()?;
+            (self.models[model].kind == "core").then_some((at, model))
+        });
+        if let Some((at, _)) = core {
+            inductors.truncate(at);
+        }
         let factor = match words.named("k") {
             Some(factor) => factor,
             None => inductors.pop().ok_or("the coupling factor is missing")?,
@@ -706,6 +907,10 @@ impl<'a> Flattener<'a> {
         let factor = self.number(frame, factor)?;
         let find = |word: &&Value| self.names.element(frame, &word.text);
         let inductors = inductors.iter().map(find).collect::<Result<Vec<_>, _>>()?;
+        if let Some((_, model)) = core {
+            let kind = Kind::Core { windings: inductors, factor };
+            return self.finish(frame, card, words, kind, &[], Some(model));
+        }
         let mut elements = Vec::new();
         for (at, &a) in inductors.iter().enumerate() {
             for &b in &inductors[at + 1..] {
@@ -719,6 +924,21 @@ impl<'a> Flattener<'a> {
         Ok(first)
     }
 
+    /// An expression behind a transfer function.
+    fn transfer(&mut self, frame: usize, input: &Expr, transfer: &Value) -> Result<Expr, String> {
+        let expr = transfer.expr.as_ref().map_err(String::clone)?;
+        let Transfer { above, below, delay } = Transfer::read(&self.scopes, frame, expr)?;
+        let input = match delay {
+            0.0 => input.clone(),
+            _ => Expr::Call("delay".to_string(), vec![input.clone(), Expr::Number(delay)]),
+        };
+        let input = self.formula(frame, &input)?;
+        match self.names.remember(Kind::Transfer { input, above, below })? {
+            Input::Voltage(node) => Ok(Expr::Voltage(self.names.nodes[node].clone(), None)),
+            Input::Current(_) => unreachable!("what is remembered is a voltage"),
+        }
+    }
+
     /// Voltage controlled sources, E and G.
     fn gain(
         &mut self,
@@ -728,6 +948,22 @@ impl<'a> Flattener<'a> {
         voltage: bool,
     ) -> Result<Element, String> {
         let nodes = words.nodes(2)?;
+        if let Some(table) = words.named("table").filter(|table| !table.more.is_empty()) {
+            // `G1 a b c d table=(0 0, 1 2)` of LTspice.
+            let ends = words.nodes(4)?;
+            let across = Expr::Voltage(ends[2].to_string(), Some(ends[3].to_string()));
+            let mut args = vec![across];
+            args.extend(table.all().map(|v| v.expr.clone()).collect::<Result<Vec<_>, _>>()?);
+            let expr = Expr::Call("table".to_string(), args);
+            return self.behaviour(frame, card, words, &nodes, &expr, voltage, false);
+        }
+        if let Some(transfer) = words.named("laplace") {
+            // `E1 a b c d laplace=1/(1+s)` of LTspice.
+            let ends = words.nodes(4)?;
+            let across = Expr::Voltage(ends[2].to_string(), Some(ends[3].to_string()));
+            let expr = self.transfer(frame, &across, transfer)?;
+            return self.behaviour(frame, card, words, &nodes, &expr, voltage, false);
+        }
         let keys = ["value", if voltage { "vol" } else { "cur" }];
         for key in keys {
             if let Some((value, _)) = words.keyed(key, 2) {
@@ -770,9 +1006,16 @@ impl<'a> Flattener<'a> {
                 }
                 self.polynomial(frame, card, words, &nodes, &expr_inputs, &factors, voltage)
             }
-            "laplace" | "freq" | "chebyshev" => {
-                Err(format!("`{}` is not supported yet", words.text(2)))
+            "laplace" => {
+                let part = |at: usize| words.words.get(at).ok_or("the transfer function is missing");
+                let input = part(3)?.expr.as_ref().map_err(String::clone)?;
+                let expr = self.transfer(frame, input, part(4)?)?;
+                self.behaviour(frame, card, words, &nodes, &expr, voltage, false)
             }
+            "freq" => Err("a table of frequencies (FREQ) only says how small signals pass; it can't run \
+                over time"
+                .to_string()),
+            "chebyshev" => Err("filters by their name (CHEBYSHEV) are not supported yet".to_string()),
             _ => {
                 let skip = usize::from(matches!(words.text(2), "vcvs" | "vccs"));
                 let gain = words.words.get(4 + skip).ok_or("the gain is missing")?;
@@ -899,6 +1142,27 @@ impl<'a> Flattener<'a> {
     }
 }
 
+/// Switches of LTspice: below zero, the hysteresis is half of the way over which the resistance changes
+/// slowly. They can have a voltage in series and a limit of their current.
+fn glide(settings: &mut Settings) {
+    let names = if settings.has("it") || settings.has("ih") {
+        ["it", "ih", "ion", "ioff"]
+    } else {
+        ["vt", "vh", "von", "voff"]
+    };
+    let [at, reach] = [names[0], names[1]].map(|name| settings.or(name, 0.0));
+    let is_special = settings.or("vser", 0.0) != 0.0 || settings.or("ilimit", 0.0) > 0.0;
+    if reach < 0.0 || is_special && reach == 0.0 {
+        let reach = reach.abs().max(1e-3);
+        settings.set(names[2], at + reach);
+        settings.set(names[3], at - reach);
+    }
+}
+
+fn last_word(text: &str) -> &str {
+    text.split_whitespace().next_back().unwrap_or("")
+}
+
 impl Element {
     /// Calls `f` for each element whose current this one uses.
     fn for_currents(&self, mut f: impl FnMut(&usize)) {
@@ -950,7 +1214,7 @@ impl Kind {
 
 impl Names {
     /// The node with a name, as seen from a frame. It is made if it is new.
-    fn node(&mut self, frame: usize, name: &str) -> usize {
+    pub fn node(&mut self, frame: usize, name: &str) -> usize {
         let (prefix, ports) = &self.frames[frame];
         if let Some(to) = ports.get(name) {
             return to.node;
@@ -959,7 +1223,9 @@ impl Names {
             "0" | "gnd" | "gnd!" => return 0,
             _ if self.globals.iter().any(|global| global == name) => name.to_string(),
             // PSpice's own global nodes.
-            _ if name.starts_with("$g_") => name.to_string(),
+            _ if name.starts_with("$g_") || name.starts_with("$d_") => name.to_string(),
+            // What expressions remember.
+            _ if name.starts_with("memory#") => name.to_string(),
             _ => format!("{prefix}{name}"),
         };
         *self.node_places.entry(full).or_insert_with_key(|full| {
@@ -969,7 +1235,7 @@ impl Names {
     }
 
     /// The port of the netlist's own subcircuits through which a node is connected.
-    fn port(&self, frame: usize, name: &str) -> Option<usize> {
+    pub fn port(&self, frame: usize, name: &str) -> Option<usize> {
         self.frames[frame].1.get(name)?.port
     }
 
@@ -991,5 +1257,11 @@ impl Quantities for Names {
 
     fn current(&mut self, frame: usize, element: &str) -> Result<Input, String> {
         self.element(frame, element).map(Input::Current)
+    }
+
+    fn remember(&mut self, kind: Kind) -> Result<Input, String> {
+        let node = self.node(0, &format!("memory#{}", self.nodes.len()));
+        self.remembered.push((node, kind));
+        Ok(Input::Voltage(node))
     }
 }

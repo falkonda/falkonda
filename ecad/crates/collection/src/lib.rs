@@ -112,8 +112,8 @@ impl Collection {
         let sum: String = sum[..6].iter().map(|b| format!("{b:02x}")).collect();
         let name = format!("falkonda-parts-{sum}.pack");
         std::fs::create_dir_all(to)?;
-        std::fs::write(to.join(&name), &shared.bytes)?;
-        std::fs::write(to.join(NEWEST), format!("{name}\n"))?;
+        ecad_save::write(to.join(&name), &shared.bytes)?;
+        ecad_save::write(to.join(NEWEST), format!("{name}\n"))?;
         Ok((name, shared.notes))
     }
 
@@ -140,7 +140,7 @@ fn change(path: &Path, what: impl FnOnce(&mut Doc)) -> io::Result<()> {
     let mut doc = Doc::parse(text.clone()).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
     what(&mut doc);
     let new = doc.write(Style::Normal);
-    if new == text { Ok(()) } else { std::fs::write(path, new) }
+    if new == text { Ok(()) } else { ecad_save::write(path, new) }
 }
 
 /// The value of a field of the first symbol in a library.

@@ -2,7 +2,7 @@
 //!
 //! A real one joins the lines by transistors. Here it pulls a line down on one side while somebody
 //! pulls it down on the other, which looks the same to all that hang there. No data sheet of these was
-//! read for this file.
+//! read for this file; its register was compared with the driver of Linux 7.4, i2c-mux-pca954x.c.
 
 use crate::slave::{SCL, SDA, all_addresses};
 use crate::{Act, Change, Drive, Model, PLAIN, Talks, Wire};

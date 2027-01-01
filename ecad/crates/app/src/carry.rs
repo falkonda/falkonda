@@ -128,7 +128,7 @@ impl App {
             }
             Ok(kept) => match (kept.notes.first(), kept.new.is_empty()) {
                 (Some(why), _) => self.tell(format!("Saved, but not all is there: {why}"), true),
-                (None, false) => self.tell("Saved, with its parts in the project".into(), false),
+                (None, false) => self.tell("Saved, with its parts in the project", false),
                 (None, true) => {}
             },
         }

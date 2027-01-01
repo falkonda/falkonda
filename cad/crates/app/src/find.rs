@@ -40,6 +40,9 @@ pub fn of_tool(ask: &str, t: &crate::table::Tool) -> f64 { (score(ask, t.name) *
 /// The word of a list that fits, with a capital letter.
 fn known(ask: &str, list: &str) -> String { list.split(", ").find(|w| score(ask, w) > 0.0).or(list.split(", ").next()).unwrap_or_default().to_string() }
 
+/// The first names of a list, as many as fit into a row.
+fn few(list: &str) -> String { let mut n = 0; list.split(", ").take_while(|w| { n += w.chars().count() + 2; n <= 62 }).collect::<Vec<_>>().join(", ") }
+
 /// What other programs call it, where the table of tools does not say so.
 const OTHER: &[(&str, &str)] = &[("Workplane, datum plane, offset plane, construct", "plane"), ("Press pull, push pull", "pull"), ("Circular pattern, polar array, rectangular pattern", "pattern"), ("Countersink, counterbore", "hole"), ("Section analysis", "section"), ("Inspect", "measure")];
 
@@ -60,7 +63,14 @@ const COMMANDS: &[Command] = &[
     ("info", "About", "Version, licences, kernel", "", |a| a.sheet = Some(Sheet::Settings("about"))),
     ("export", "Export", "STEP, STL, 3MF, 3D print, save as", "Ctrl E", |a| a.open_export()),
     ("drawing", "Drawing", "Workshop drawing, technical drawing, blueprint, sheet, draft, 2D, dimensions, sizes, tolerances, GD&T, title block, views, section, projection, print, PDF, DXF", "", |a| a.open_paper()),
+    ("table", "Hole table", "Hole chart, table of holes, drill table, coordinates, ordinate, positions of holes, drawing", "", |a| { a.open_paper(); a.paper_holes(); }),
+    ("flat", "Flat pattern on the drawing", "Unfold, unroll, develop, flat view, blank, sheet metal, bend lines, laser", "", |a| { a.open_paper(); a.paper_flat(); }),
+    ("table", "Bend table", "Bends, bend lines, bend notes, bending angle, press brake, sheet metal, flat pattern, drawing", "", |a| { a.open_paper(); a.paper_bends(); }),
+    ("sheetsize", "Template", "Company, logo, title block, own frame, border, sheet format, drawing template, letterhead, custom fields, slddrt, dwt, customer", "", |a| { a.open_paper(); a.paper_select(Some(crate::paper::On::Template)); }),
+    ("ruler", "Sizes in inches", "Inch, inches, imperial, metric, millimetres, mm, units, dual dimensions, decimals, precision, decimal places, ASME, ANSI, American, drawing", "", |a| { a.open_paper(); a.paper_select(None); }),
+    ("history", "Revision", "List of changes, revision table, revision block, revision triangle, cloud, change note, ECO, ECN, new version of a drawing, index", "", |a| { a.open_paper(); a.paper_select(Some(crate::paper::On::Change)); }),
     ("printer", "3D print", "Slicer, slice, slicing, layers, supports, brim, infill, G-code, additive, FDM, filament, PLA, PETG, Bambu, Prusa, Creality, Klipper", "", |a| if a.prints().is_none() { a.open_print() }),
+    ("mill", "Milling", "CAM, CNC, G-code, toolpath, machining, mill, router, manufacture, pocket, contour, facing, drilling, adaptive clearing, feeds and speeds, setup, stock, post processor, Grbl, Mach3, LinuxCNC, Haas, Fanuc, Siemens, Sinumerik, HSM, CAMWorks", "", |a| if a.mills().is_none() { a.open_mill() }),
     ("load", "Strength", "Simulation, simulate, FEA, FEM, finite elements, stress, stress analysis, strain, load, force, does it hold, will it break, bending, deflection, von Mises, safety factor, test", "", |a| a.open_trial(Some(app_doc::trial::Asks::Strength))),
     ("sun", "Heat", "Simulation, thermal, temperature, how hot, warm, cooling, heat sink, thermal analysis", "", |a| a.open_trial(Some(app_doc::trial::Asks::Heat))),
     ("image", "Picture", "Render, rendering, photo, realistic, Cycles, studio light, catalogue, product picture, image, film, video, turntable, animation, MP4", "", |a| a.open_picture()),
@@ -78,6 +88,7 @@ const COMMANDS: &[Command] = &[
     ("insert", "Insert a part", "Component, place component, into the assembly", "", |a| if a.asm().is_some() { let at = a.stage().mid(); a.insert_menu(app_ui::el::To::Box(app_ui::geom::rect(at.x, at.y, 0.0, 0.0)), app_ui::el::Side::Below); } else { a.new_assembly(None); }),
     ("board", "Insert a circuit board", "PCB, KiCad, board as a part, into the assembly", "", |a| a.ask_board(|a, p| a.bring_circuit(p))),
     ("joint", "Join two parts", "Joint, mate, constraint, hinge, connect, motion, revolute, slider, rigid", "", |a| if a.asm().is_some() { a.join_start(); } else { a.tell("Joints hold parts together in an assembly", Some(("New assembly", act(|a| a.new_assembly(None))))); }),
+    ("motor", "Simulate the product", "Run, simulation, motion study, motion analysis, digital twin, mechatronics, co-simulation, multibody, dynamics, physics, contact, collision, gravity, friction, falling, drop, motor, servo, firmware, program, limit switch, does it move, whole product", "", |a| a.open_run()),
     ("fasten", "Fasten", "Screws into all holes, insert fastener, bolted connection, fill holes, drill and screw together, fix parts", "", |a| if a.asm().is_some() { a.open_fasten(); } else { a.tell("Screws hold parts together in an assembly", Some(("New assembly", act(|a| a.new_assembly(None))))); }),
     ("explode", "Pull an assembly apart", "Exploded view, explosion", "", |a| if a.asm().is_some() { a.explode(); } else { a.tell("Open an assembly first", None); }),
     ("list", "Parts list", "Bill of materials, BOM, how many parts", "", |a| if a.asm().is_some() { a.show_list(true); } else { a.tell("Open an assembly first", None); }),
@@ -94,7 +105,7 @@ const COMMANDS: &[Command] = &[
     ("part", "Mass", "Weight, volume, size, centre of mass", "", |a| { a.right = true; a.sized(); a.pick_at(None, false); }),
     ("steps", "Steps", "Timeline, feature tree, history, rollback", "", |a| { a.left = true; a.script = false; a.sized(); }),
     ("script", "Script", "Code, text, program, command line, console, PartScript, macro", "", |a| a.show_script(true)),
-    ("folder", "Save it elsewhere", "Save as", "Ctrl Shift S", |a| a.save_as()),
+    ("folder", "Save as", "Save it elsewhere, save a copy", "Ctrl Shift S", |a| a.save_as()),
 ];
 
 fn answers(a: &App, raw: &str) -> Vec<Hit> {
@@ -142,13 +153,14 @@ fn answers(a: &App, raw: &str) -> Vec<Hit> {
     for t in TOOLS.iter().filter(|_| parts).filter(|t| !here || crate::sketch::DRAW.iter().all(|d| d.name != t.name)) {
         let id = t.id;
         let other = [t.also].into_iter().chain(OTHER.iter().filter(|o| o.1 == id).map(|o| o.0)).find(|l| score(raw, l) > 0.0);
-        add(of_tool(raw, t), t.icon, t.name.into(), match other { Some(l) if score(raw, t.name) == 0.0 => format!("Known elsewhere as {}", known(raw, l)), _ => t.say.into() }, &t.key(), act(move |a| a.start(id)));
+        add(of_tool(raw, t), t.icon, t.name.into(), match other { Some(l) if score(raw, t.name) == 0.0 => format!("Known elsewhere as {}", known(raw, l)), _ => match a.lacks(id) { Some(w) => format!("{w}. {}", t.say), None => t.say.into() } }, &t.key(), act(move |a| a.start(id)));
     }
     for t in crate::sketch::DRAW.iter().filter(|_| parts).filter(|t| here || TOOLS.iter().all(|q| q.name != t.name)) {
         let (n, al) = (score(raw, t.name), score_of(raw, t.also));
         let s = (n * if here { 3.0 } else { 2.0 }).max(al * if here { 1.1 } else { 0.9 }).max(score(raw, t.say) * 0.5);
         let id = t.id;
         let say = if n == 0.0 && al > 0.0 { format!("Known elsewhere as {}", known(raw, t.also)) } else { t.say.to_string() };
+        let say = match a.session().and_then(|q| crate::sketch::waits(id, q)) { Some(w) => format!("{w}. {say}"), None => say };
         add(s, t.icon, t.name.into(), if here { say } else { format!("In a sketch. {say}") }, &if here { t.key() } else { String::new() }, act(move |a| a.draw_with(id)));
     }
     if let Some(w) = a.work() {
@@ -188,7 +200,8 @@ fn answers(a: &App, raw: &str) -> Vec<Hit> {
     for (ic, name, also, k, f) in COMMANDS.iter().filter(|c| parts || ALWAYS.contains(&c.1)) {
         let s = (score(raw, name) * 2.1).max(score(raw, also) * 0.9).max(score(raw, &format!("{name}, {also}")) * 0.8);
         let f = *f;
-        add(s, ic, (*name).into(), (*also).into(), k, act(f));
+        let hint = if score(raw, name) == 0.0 && score_of(raw, also) > 0.0 { format!("Known elsewhere as {}", known(raw, also)) } else { few(also) };
+        add(s, ic, (*name).into(), hint, k, act(f));
     }
     out.sort_by(|a, b| b.s.total_cmp(&a.s));
     out.truncate(9);
@@ -203,7 +216,7 @@ fn begin(a: &App, near: bool) -> Vec<(Option<&'static str>, Vec<Hit>)> {
     let used = a.used.iter().map(|id| { let t = tool(id); let id = t.id; hit(t.icon, t.name, t.say, &t.key(), act(move |a| a.start(id))) }).collect();
     let mut l = vec![(Some("Used lately"), used)];
     if near { return l; }
-    let mut tries = vec![hit("round", "round 3", "Rounds the edges you click with 3 mm", "", write("round 3".into()))];
+    let mut tries = vec![hit("round", "fillet 3", "Rounds the edges you click with 3 mm", "", write("fillet 3".into()))];
     if let Some(w) = a.work() && let Some(p) = w.part.params.first() { let v = w.vals.of(&p.id).unwrap_or(10.0); let s = format!("{} {}", p.id, fmt((v * 1.2).round(), 0)); tries.push(hit("params", &s.clone(), "Changes a parameter", "", write(s))); }
     tries.push(hit("hole", "m4 hole", "Drill sizes, and places it", "", write("m4 hole".into())));
     tries.push(hit("ask", "5/8 in to mm", "Sums and units", "", write("5/8 in to mm".into())));
@@ -292,9 +305,9 @@ mod tests {
     use super::*;
     #[test]
     fn words_are_found_where_they_begin() {
-        assert!(score("round", "Round") > score("round", "Round off edges or whole faces"));
+        assert!(score("fillet", "Fillet") > score("fillet", "A fillet of edges or whole faces"));
         assert!(score("po", "Pocket") > 0.0 && score("ck", "Pocket") == 0.0 && score("cket", "Pocket") > 0.0);
-        assert_eq!(score("round hole", "Round"), 0.0);
+        assert_eq!(score("round hole", "Fillet"), 0.0);
         assert!(score("Fläche", "flache") > 0.0);
     }
     #[test]
@@ -303,7 +316,7 @@ mod tests {
         let p = app_doc::file::Project::read(include_str!("../../app-doc/assets/upper-link.cad")).unwrap();
         a.take_project(p, None);
         let first = |a: &App, s: &str| answers(a, s).first().map(|h| h.name.clone()).unwrap_or_default();
-        for (ask, is) in [("fillet", "Round"), ("round 3", "Round with 3 mm"), ("bevel 1.5", "Chamfer with 1.5 mm"), ("5/8 in to mm", "15.875 mm"), ("25.4*3", "= 76.2"), ("m4 hole", "M4 hole: ⌀4.5"), ("pocket", "Pockets"), ("boss", "Extrude"), ("dark", "Dark look"), ("hollow", "Shell"), ("torus", "Ring"), ("weight", "Mass"), ("export", "Export"), ("press pull", "Pull"), ("reach 180", "Set reach to 180")] { assert_eq!(first(&a, ask), is, "{ask}"); }
+        for (ask, is) in [("fillet", "Fillet"), ("round", "Fillet"), ("fillet 3", "Fillet with 3 mm"), ("round 3", "Fillet with 3 mm"), ("bevel 1.5", "Chamfer with 1.5 mm"), ("5/8 in to mm", "15.875 mm"), ("25.4*3", "= 76.2"), ("m4 hole", "M4 hole: ⌀4.5"), ("pocket", "Pockets"), ("boss", "Extrude"), ("dark", "Dark look"), ("hollow", "Shell"), ("ring", "Torus"), ("ball", "Sphere"), ("sew", "Stitch"), ("unfold", "Flat pattern"), ("base picture", "Canvas"), ("dimension", "Dimension"), ("weight", "Mass"), ("export", "Export"), ("press pull", "Press pull"), ("reach 180", "Set reach to 180")] { assert_eq!(first(&a, ask), is, "{ask}"); }
         assert!(answers(&a, "qqxz").is_empty());
     }
 }

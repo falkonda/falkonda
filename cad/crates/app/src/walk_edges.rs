@@ -20,7 +20,7 @@ fn a_drawing_with_edges_of_the_part() {
     assert!(d.says("One click takes") && d.says("They follow when the part or the other sketch changes."));
     let p = d.at(30.0, 4.0);
     d.go(&format!("move {p}"));
-    assert_eq!(d.app().pointer_word().map(|w| w.0).as_deref(), Some("Edge of Block"));
+    assert_eq!(d.app().pointer_word().map(|w| w.0).as_deref(), Some("Edge of Box"));
     d.go(&format!("click {p}"));
     assert_eq!((d.drawn(), d.ties(), d.told()), (4, 4, "4 lines projected. They follow when that changes."));
     d.go(&format!("click {p}"));
@@ -70,7 +70,7 @@ fn a_sketch_through_the_middle_takes_what_it_cuts() {
     // the outline on one side of the hole, and then all of it with a click inside
     let p = d.at(-30.0, 5.0);
     d.go(&format!("move {p}"));
-    assert_eq!(d.app().pointer_word().map(|w| w.0).as_deref(), Some("Cut through Block"));
+    assert_eq!(d.app().pointer_word().map(|w| w.0).as_deref(), Some("Cut through Box"));
     d.go(&format!("click {p}"));
     assert_eq!((d.drawn(), d.ties(), d.told(), l(&d)), (4, 4, "4 lines projected. They follow when that changes.", 340.0));
     let p = d.at(30.0, 5.0);

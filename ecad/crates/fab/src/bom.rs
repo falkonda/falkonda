@@ -18,6 +18,8 @@ pub struct Line<'a> {
     pub package: &'a str,
     /// The value of each extra field.
     pub more: Vec<String>,
+    /// Which footprints of the board they are, in the order of `references`.
+    pub of: Vec<usize>,
 }
 
 /// Whether somebody has to buy this part.
@@ -48,15 +50,20 @@ pub fn without_order_number(board: &Board) -> Vec<String> {
 
 /// The parts of the board, those that are the same together, and the names of their other fields.
 pub fn parts_lines(board: &Board) -> (Vec<&str>, Vec<Line<'_>>) {
-    let bought = || board.footprints.iter().filter(|f| is_bought(f));
-    let fields = bought().flat_map(|f| &f.texts).filter(|t| !t.text.trim().is_empty());
+    lines_of(board, is_bought)
+}
+
+/// The same for other parts than those that are bought.
+pub fn lines_of(board: &Board, wanted: impl Fn(&Footprint) -> bool) -> (Vec<&str>, Vec<Line<'_>>) {
+    let all = || board.footprints.iter().enumerate().filter(|(_, f)| wanted(f));
+    let fields = all().flat_map(|(_, f)| &f.texts).filter(|t| !t.text.trim().is_empty());
     let names = fields.filter_map(|t| t.field.as_deref());
     let extra: BTreeSet<&str> = names
         .filter(|n| !KNOWN.contains(n) && !n.starts_with("KLC_") && !n.starts_with("Sim.") && !n.starts_with("ki_"))
         .collect();
 
     let mut lines: Vec<Line> = Vec::new();
-    for f in bought() {
+    for (i, f) in all() {
         let reference = one_line(&ecad_scene::shown(f.reference(), board, Some(f), ""));
         let clean = |s: &str| one_line(&unescape(s)).trim().to_owned();
         let value = clean(f.value());
@@ -64,12 +71,17 @@ pub fn parts_lines(board: &Board) -> (Vec<&str>, Vec<Line<'_>>) {
         let more: Vec<_> = extra.iter().map(|n| clean(f.field(n).unwrap_or(""))).collect();
         let same = |l: &&mut Line| (&l.value, l.package, &l.more) == (&value, package, &more);
         match lines.iter_mut().find(same) {
-            Some(l) => l.references.push(reference),
-            None => lines.push(Line { references: vec![reference], value, package, more }),
+            Some(l) => {
+                l.references.push(reference);
+                l.of.push(i);
+            }
+            None => lines.push(Line { references: vec![reference], value, package, more, of: vec![i] }),
         }
     }
     for l in &mut lines {
-        l.references.sort_by(|a, b| by_number(a, b));
+        let mut both: Vec<_> = l.references.drain(..).zip(l.of.drain(..)).collect();
+        both.sort_by(|a, b| by_number(&a.0, &b.0));
+        (l.references, l.of) = both.into_iter().unzip();
     }
     lines.sort_by(|a, b| by_number(&a.references[0], &b.references[0]));
     (extra.into_iter().collect(), lines)

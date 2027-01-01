@@ -1,6 +1,7 @@
 //! What a board does when it is powered up: how warm it gets, drawn on the board itself, and a
 //! list of what needs a look, the warmest parts and the supplies. It follows each change.
 
+use ecad_say::Said;
 use crate::app::{App, Command};
 use crate::course;
 use crate::document::{Document, Target};
@@ -1107,8 +1108,8 @@ impl Power {
         let mut lines = ui.wrapped(&note.text, at.w - 44.0, 12, body);
         if !is_picked && lines.len() > SHORT {
             // The last line ends in dots.
-            let rest = lines.split_off(SHORT - 1).join(" ");
-            lines.push(rest);
+            let rest = lines.split_off(SHORT - 1);
+            lines.push(Said::join(rest, " "));
         }
         let h = lines.len() as f32 * STEP + GAP;
         let (inner, clicked) = row(ui, at, y, h, ("power note", i));

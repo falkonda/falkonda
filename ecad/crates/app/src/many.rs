@@ -1,5 +1,6 @@
 //! Several boards on one sheet, the same or different ones: chooses how they lie and what holds them, shows it, says why, and writes the files.
 
+use ecad_say::{Said, say};
 use crate::app::{App, Request};
 use crate::input::Key;
 use crate::mini::Mini;
@@ -48,7 +49,7 @@ pub struct Many {
     /// The others of the product that the board belongs to, with how many of each, and its name.
     family: Option<(String, Vec<(PathBuf, usize)>)>,
     /// What went wrong with the last thing that somebody did here.
-    wrong: Option<String>,
+    wrong: Option<Said>,
     /// The board it is about. A changed one has to be laid out again.
     of: Weak<Board>,
     found: Option<Answer>,
@@ -72,7 +73,7 @@ impl App {
             list,
             read: Read::default(),
             family,
-            wrong,
+            wrong: wrong.map(Said::from),
             of: Weak::new(),
             found: None,
             looking: None,
@@ -88,7 +89,7 @@ impl App {
         let (Some(many), Some(doc)) = (self.many.as_mut().filter(|_| is_board), &self.doc) else { return false };
         let mut list = many.list.clone();
         let board = path.with_extension("kicad_pcb");
-        let added = if board.is_file() { list.add(&doc.path, &board) } else { Err(format!("{} has no board yet", path.display())) };
+        let added = if board.is_file() { list.add(&doc.path, &board).map_err(Said::from) } else { Err(say!("{} has no board yet", path.display())) };
         match added {
             Ok(()) => self.change_many(list),
             Err(e) => many.wrong = Some(e),
@@ -101,7 +102,7 @@ impl App {
         let Some(mut many) = self.many.take() else { return };
         // A board that was never saved has no place for it.
         let kept = self.doc.as_ref().filter(|d| d.path.exists()).map(|d| list.write(&d.path));
-        many.wrong = kept.and_then(Result::err).map(|e| crate::unread::unwritten(&e));
+        many.wrong = kept.and_then(Result::err).map(|e| crate::unread::unwritten(&e).into());
         (many.list, many.written, many.writing) = (list, false, None);
         // What was being laid out is of no use any more.
         many.looking = None;
@@ -160,7 +161,7 @@ impl App {
                 std::fs::create_dir_all(&folder)?;
                 let all: Vec<&Board> = boards.iter().map(|b| &**b).collect();
                 let files = ecad_finish::panel_files(&list.designs(&all, &names), &panel, &name);
-                files.iter().try_for_each(|f| std::fs::write(folder.join(&f.name), &f.bytes))
+                files.iter().try_for_each(|f| ecad_save::write(folder.join(&f.name), &f.bytes))
             };
             if send.send(write().map_err(|e: std::io::Error| crate::unread::unwritten(&e))).is_ok() {
                 wake();
@@ -178,7 +179,7 @@ impl App {
         match many.looking.as_ref().map(Receiver::try_recv) {
             Some(Ok(found)) => (many.found, many.looking) = (Some(found), None),
             Some(Err(TryRecvError::Disconnected)) => {
-                return self.tell("The panel could not be made".to_owned(), true);
+                return self.tell(say!("The panel could not be made"), true);
             }
             _ => {}
         }
@@ -186,7 +187,7 @@ impl App {
             many.writing = None;
             let done = done.unwrap_or_else(|| Err(FAULT.to_owned()));
             if let Err(e) = done {
-                return self.tell(format!("The files could not be written: {e}"), true);
+                return self.tell(say!("The files could not be written: {e}"), true);
             }
             many.written = true;
         }
@@ -207,7 +208,7 @@ impl App {
         let head = text(theme::TITLE, theme::TEXT).semibold();
         let quiet = text(theme::BODY, theme::QUIET);
         self.ui.text(rest.cut_top(22.0), Side::Left, crate::app::Command::Many.name(), head);
-        let words = "The factory makes them together. You break them apart, or the factory does";
+        let words = say!("The factory makes them together. You break them apart, or the factory does");
         self.ui.text(rest.cut_top(22.0), Side::Left, words, quiet);
         rest.cut_top(12.0);
         let mut foot = rest.cut_bottom(34.0);
@@ -220,7 +221,7 @@ impl App {
         if let Some(found) = found {
             draw(&mut self.ui, rest.inset(16.0, 16.0), found);
         } else if many.found.is_none() {
-            self.ui.text(rest, Side::Center, "Laying out the boards…", quiet);
+            self.ui.text(rest, Side::Center, say!("Laying out the boards…"), quiet);
         }
 
         let (own, folder) = match &self.doc {
@@ -235,21 +236,21 @@ impl App {
             self.requests.push(Request::ChooseBoard(folder));
         }
         side.cut_top(8.0);
-        let mut says: Vec<(String, bool)> = many.wrong.iter().map(|w| (w.clone(), true)).collect();
+        let mut says: Vec<(Said, bool)> = many.wrong.iter().map(|w| (w.clone().into(), true)).collect();
         match &many.found {
             Some(Ok(found)) => {
                 if let Some(first) = found.open.first() {
                     let more = match found.open.len() {
-                        1 => String::new(),
-                        n => format!(", and {} more", n - 1),
+                        1 => Said::default(),
+                        n => say!(", and {} more", n - 1),
                     };
-                    says.push((format!("The board itself is not finished: {first}{more}"), true));
+                    says.push((say!("The board itself is not finished: {first}{more}"), true));
                 }
                 // Its size stands below the drawing already.
                 let is_careful = |s: &String| s.starts_with("Careful");
-                says.extend(found.panel.says.iter().skip(1).map(|s| (s.clone(), is_careful(s))));
+                says.extend(found.panel.says.iter().skip(1).map(|s| (s.clone().into(), is_careful(s))));
             }
-            Some(Err(why)) => says.push((why.clone(), true)),
+            Some(Err(why)) => says.push((why.clone().into(), true)),
             None => {}
         }
         self.ui.scrolled("many says", side, |ui, mut inside| {
@@ -268,27 +269,27 @@ impl App {
         });
 
         if many.written {
-            close |= self.ui.main_button("Done", foot.cut_right(90.0)) || go;
+            close |= self.ui.main_button(say!("Done"), foot.cut_right(90.0)) || go;
             foot.cut_right(8.0);
-            if self.ui.side_button("Show the folder", foot.cut_right(120.0), "Show the folder") {
+            if self.ui.side_button("Show the folder", foot.cut_right(120.0), say!("Show the folder")) {
                 self.requests.push(Request::Show(many.folder.clone()));
             }
         } else {
             if found.is_some() && many.looking.is_none() && many.writing.is_none() {
                 let is_open = found.is_some_and(|f| !f.open.is_empty());
-                let label = if is_open { "Make them anyway" } else { "Make the files" };
+                let label = if is_open { say!("Make them anyway") } else { say!("Make the files") };
                 go = self.ui.main_button(label, foot.cut_right(160.0)) || go && !is_open;
                 foot.cut_right(8.0);
                 if go {
                     self.write_many(&mut many);
                 }
             }
-            close |= self.ui.side_button("Cancel", foot.cut_right(90.0), "Cancel");
+            close |= self.ui.side_button("Cancel", foot.cut_right(90.0), say!("Cancel"));
         }
         let words = match (many.writing.is_some(), many.written) {
-            (true, _) => "Writing the files…".to_owned(),
-            (_, true) => format!("They are in the folder “{FOLDER}” next to the board"),
-            _ => format!("They go to the folder “{FOLDER}” next to the board"),
+            (true, _) => say!("Writing the files…"),
+            (_, true) => say!("They are in the folder “{FOLDER}” next to the board"),
+            _ => say!("They go to the folder “{FOLDER}” next to the board"),
         };
         self.ui.text(foot, Side::Left, &words, text(theme::SMALL, theme::QUIET));
 
@@ -344,7 +345,7 @@ fn other(read: &Read, path: &Path) -> Result<Arc<Board>, String> {
         return Ok(board);
     }
     let name = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
-    let mut board = Board::open(path).map_err(|e| format!("{name} can't be read: {e}"))?;
+    let mut board = Board::open(path).map_err(|e| say!("{name} can't be read: {e}"))?;
     ecad_connect::settle_nets(&mut board);
     let board = Arc::new(board);
     if let Ok(mut all) = read.lock() {
@@ -396,11 +397,11 @@ fn boards(
     let body = text(theme::BODY, theme::TEXT);
     let plan = now.map(|n| &n.plan);
     if list.others.is_empty() {
-        for (name, is_down) in [("Beside each other", false), ("Below each other", true)] {
+        for (name, is_down) in [(say!("Beside each other"), false), (say!("Below each other"), true)] {
             let mut row = side.cut_top(ROW);
             let here = plan.map(|p| if is_down { p.down } else { p.across });
             let asked = if is_down { list.wish.down } else { list.wish.across };
-            if let Some(n) = counter(ui, &mut row, name, asked.or(here).unwrap_or(1)) {
+            if let Some(n) = counter(ui, &mut row, name.english(), asked.or(here).unwrap_or(1)) {
                 // The other one stays as it is seen, or it would jump while one counts.
                 let other = plan.map(|p| if is_down { p.across } else { p.down });
                 let w = &mut list.wish;
@@ -449,13 +450,13 @@ fn boards(
         }
     }
     let mut row = side.cut_top(ROW);
-    *add = ui.side_button("another board", row.cut_left(150.0).inset(0.0, 2.0), "Add another board…");
+    *add = ui.side_button("another board", row.cut_left(150.0).inset(0.0, 2.0), say!("Add another board…"));
     let missing = |list: &List, p: &Path| !list.paths(board).iter().any(|o| o.canonicalize().is_ok_and(|o| o == p));
     if let Some((name, others)) = family
         && others.iter().any(|(p, _)| missing(list, p))
     {
         row.cut_left(8.0);
-        let label = format!("All of {name}");
+        let label = say!("All of {name}");
         let w = (ui.width(&label, text(theme::BODY, theme::TEXT).medium()) + 24.0).min(row.w);
         if ui.side_button("whole product", row.cut_left(w).inset(0.0, 2.0), &label) {
             for (path, n) in others {
@@ -473,25 +474,25 @@ fn boards(
 /// What holds the boards, and the way back to what is chosen by itself.
 fn holding(ui: &mut Ui, side: &mut Area, list: &mut List) {
     side.cut_top(6.0);
-    ui.text(side.cut_top(22.0), Side::Left, "What holds them", text(theme::BODY, theme::QUIET));
+    ui.text(side.cut_top(22.0), Side::Left, say!("What holds them"), text(theme::BODY, theme::QUIET));
     let cuts = [
-        ("Best".to_owned(), None),
-        ("Grooves".to_owned(), Some(Cut::Score)),
-        ("Bridges".to_owned(), Some(Cut::Tabs)),
-        ("Uncut".to_owned(), Some(Cut::Uncut)),
+        (say!("Best"), None),
+        (say!("Grooves"), Some(Cut::Score)),
+        (say!("Bridges"), Some(Cut::Tabs)),
+        (say!("Uncut"), Some(Cut::Uncut)),
     ];
     if let Some(cut) = ui.one_of("cut", side.cut_top(32.0), &cuts, list.wish.cut) {
         list.wish.cut = cut;
     }
     side.cut_top(8.0);
     let rails = list.wish.rails.unwrap_or(list.wish.cut != Some(Cut::Uncut));
-    if ui.check("rails", side.cut_top(24.0), "Strips for the machine that puts parts on", rails) {
+    if ui.check("rails", side.cut_top(24.0), say!("Strips for the machine that puts parts on"), rails) {
         list.wish.rails = Some(!rails);
     }
     let is_own = list.wish != Wish::default() || list.count.or(list.others.iter().find_map(|o| o.count)).is_some();
     let is_own = is_own || list.turned.or(list.others.iter().find_map(|o| o.turned)).is_some();
     let place = side.cut_top(28.0);
-    if is_own && ui.side_button("best many", Area { w: 160.0, h: 26.0, ..place }, "Choose the best again") {
+    if is_own && ui.side_button("best many", Area { w: 160.0, h: 26.0, ..place }, say!("Choose the best again")) {
         (list.wish, list.count, list.turned) = Default::default();
         for o in &mut list.others {
             (o.count, o.turned) = (None, None);

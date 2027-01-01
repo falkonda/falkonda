@@ -44,7 +44,7 @@ fn a_tray_goes_to_the_laser() {
     let mut d = Desk::empty("tray");
     d.a_tray();
     assert_eq!(d.app().work().unwrap().failed(), 0, "{}", d.told());
-    d.go("click Unfold; wait 1500");
+    d.go("click Flat pattern; wait 1500");
     let text = report(d.app()).unwrap();
     // both outside sizes less what a bend takes away: 2 (r + t) - (r + K t) π / 2
     let less = 2.0 * 4.0 - (2.0 + K * 2.0) * PI / 2.0;
@@ -83,7 +83,7 @@ fn a_tray_goes_to_the_laser() {
 #[test]
 fn the_flat_sheet_folds() {
     let mut d = Desk::empty("folds");
-    d.a_tray().go("click Unfold; wait 1500");
+    d.a_tray().go("click Flat pattern; wait 1500");
     let high = |d: &Desk| { let w = d.app().work().unwrap(); w.scene.items[w.laid.unwrap().item].mesh.bounds.size().z };
     assert!((high(&d) - 2.0).abs() < 1e-6, "{}", high(&d));
     d.go("key Space; wait 1500");
@@ -101,7 +101,7 @@ fn the_flat_sheet_folds() {
 #[test]
 fn a_test_strip_tells_the_k_factor() {
     let mut d = Desk::empty("strip");
-    d.a_tray().go("click Unfold; wait 1500");
+    d.a_tray().go("click Flat pattern; wait 1500");
     d.s.f.app.flat_try();
     let p = 0.38;
     let flat = 100.0 - 8.0 + (2.0 + p * 2.0) * PI / 2.0;
@@ -127,7 +127,7 @@ fn hems_lines_and_steps() {
     let mut d = Desk::sketch("line");
     d.go("key L").click(-20.0, 20.0).click(-20.0, 0.0).click(20.0, 0.0).click(20.0, 20.0).go("key Esc; key Esc; key Enter; wait 300").tool("plate").go("click Bent line; wait 300");
     assert!(matches!(&d.app().tool_step().unwrap().does, Does::Plate(q) if q.form == Form::Path && q.of != 0), "{}", d.told());
-    d.go("key Enter; wait 300; click Unfold; wait 1500");
+    d.go("key Enter; wait 300; click Flat pattern; wait 1500");
     assert_eq!(report(d.app()).unwrap().matches("90°").count(), 2);
     // where a side stands is a click
     let mut d = Desk::empty("seat");
@@ -141,7 +141,7 @@ fn a_bend_that_is_too_tight_is_told() {
     let mut d = Desk::empty("tight");
     d.a_tray();
     d.s.f.app.edit(|p| { let Does::Plate(q) = &mut p.step_mut(p.steps[0].id).unwrap().does else { return Err("no sheet".into()) }; q.rule.r = Num::from(0.3); Ok(()) }).unwrap();
-    d.go("wait 300; click Unfold; wait 1500");
+    d.go("wait 300; click Flat pattern; wait 1500");
     let c = d.app().laid().unwrap().cares.clone();
     assert!(c.iter().any(|c| c.kind == app_engine::metal::Trouble::Tight), "{c:?}");
     let (_, does) = c.iter().find_map(|c| d.app().flat_help(c)).unwrap();

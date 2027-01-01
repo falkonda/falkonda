@@ -105,12 +105,10 @@ pub fn run(words: &[&str]) -> Outcome {
     }
     let new = texts(&design);
     crate::files::keep_pages(&design);
-    for (i, (path, _)) in design.pages.iter().enumerate() {
-        if design.is_used(i) && old.get(i) != Some(&new[i]) {
-            std::fs::write(path, &new[i])?;
-            eprintln!("saved {}", path.display());
-        }
-    }
+    let is_new = |i: &usize| design.is_used(*i) && old.get(*i) != Some(&new[*i]);
+    let files: Vec<_> = (0..new.len()).filter(is_new).map(|i| (&design.pages[i].0, &new[i])).collect();
+    ecad_save::write_all(&files)?;
+    files.iter().for_each(|(path, _)| eprintln!("saved {}", path.display()));
     Ok(ExitCode::SUCCESS)
 }
 
