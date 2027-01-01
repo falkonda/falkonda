@@ -7,6 +7,10 @@ use std::collections::HashMap;
 
 /// So many places in a second are worked out; between them it goes straight.
 const RATE: f64 = 30.0;
+/// The steps of names from here on are the pieces of cables that bend: they never come apart.
+pub const LINK: u32 = 1 << 30;
+/// Tells where the pieces of cables stand, when the components stand like this. They are the same pieces every time.
+pub type Links<'a> = &'a dyn Fn(&dyn Fn(CompId) -> Place) -> Vec<(Name, Place)>;
 
 /// How bodies stand at each moment, against how they stand when the film begins.
 #[derive(Clone, Debug, Default)]
@@ -59,10 +63,12 @@ fn scene(mech: &mut Assembly, s: &Scene, comps: &[CompId]) -> Result<Vec<HashMap
 
 impl Motion {
     /// `who` tells to which component each body belongs.
-    pub fn new(mech: &Assembly, who: &[(Name, CompId)], scenes: &[Scene]) -> Self {
+    pub fn new(mech: &Assembly, who: &[(Name, CompId)], scenes: &[Scene]) -> Self { Self::with(mech, who, scenes, &|_| vec![]) }
+    /// The same with cables between them.
+    pub fn with(mech: &Assembly, who: &[(Name, CompId)], scenes: &[Scene], links: Links) -> Self {
         if scenes.iter().all(|s| s.drives.is_empty()) { return Self::default(); }
         let mut m = mech.clone();
-        let mut comps: Vec<CompId> = who.iter().map(|w| w.1).collect();
+        let mut comps: Vec<CompId> = mech.components().iter().map(|c| c.id).collect();
         comps.sort_unstable();
         comps.dedup();
         let mut rows: Vec<Vec<HashMap<CompId, Place>>> = vec![];
@@ -76,9 +82,16 @@ impl Motion {
         // only what moves is kept
         let stirs = |c: &CompId| rows.iter().flatten().any(|r| r[c] != rows[0][0][c]);
         let moving: Vec<CompId> = comps.iter().copied().filter(stirs).collect();
-        let who = who.iter().filter_map(|(n, c)| Some((*n, moving.iter().position(|m| m == c)?))).collect();
+        let bent: Vec<Vec<Vec<(Name, Place)>>> = if moving.is_empty() { vec![] } else { rows.iter().map(|l| l.iter().map(|r| links(&|c| r.get(&c).copied().unwrap_or(Place::HOME))).collect()).collect() };
+        let who: HashMap<Name, usize> = who.iter().filter_map(|(n, c)| Some((*n, moving.iter().position(|m| m == c)?))).collect();
         let back = moving.iter().map(|c| rows[0][0][c].transform().inverse()).collect();
-        Self { who, rows: rows.iter().map(|l| l.iter().map(|r| moving.iter().map(|c| r[c]).collect()).collect()).collect(), back, trouble }
+        let rows = rows.iter().map(|l| l.iter().map(|r| moving.iter().map(|c| r[c]).collect()).collect()).collect();
+        let mut out = Self { who, rows, back, trouble };
+        if let Some(first) = bent.first().and_then(|l| l.first()) {
+            for (i, (n, p)) in first.iter().enumerate() { out.who.insert(*n, moving.len() + i); out.back.push(p.transform().inverse()); }
+            for (l, b) in out.rows.iter_mut().flatten().zip(bent.iter().flatten()) { l.extend(b.iter().map(|p| p.1)); }
+        }
+        out
     }
     /// How far a body has been moved at a time of a scene.
     pub fn at(&self, scene: usize, t: f64, long: f64, name: Name) -> Option<Transform> {

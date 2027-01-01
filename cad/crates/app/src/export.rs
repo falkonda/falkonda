@@ -236,7 +236,7 @@ pub fn sheet(v: &mut V<'_>) -> Vec<El> {
             Some(Err(why)) => side.kid(note(t, Mood::Bad, why, vec![])),
             None => side.kid(kv(t, "Triangles", text("Counting", body()).ink(t.ink3))),
         };
-        let out = bodies(w).iter().filter(|g| g.body.sheet).count();
+        let out = w.asm.as_ref().map_or_else(|| bodies(w).iter().filter(|g| g.body.sheet).count(), |a| a.placed().iter().filter(|p| p.body.sheet).count());
         if out > 0 && matches!(e.skins, Some(Ok(_))) { side = side.kid(note(t, Mood::Warn, &if out == 1 { "The surface is left out, it has no thickness".to_string() } else { format!("{out} surfaces are left out, they have no thickness") }, vec![])); }
         side = side.kid(kv(t, "Off by at most", value(t, format!("{} mm", fmt(FINE[e.fine].1, 3)))));
     }
@@ -245,6 +245,10 @@ pub fn sheet(v: &mut V<'_>) -> Vec<El> {
     if way.id == "picture" { side = side.kid(para("For a page or a shop, with real light and real surfaces:", size(14.0), t.ink2).margin(0.0, 0.0, 10.0, 0.0)).kid(btn(t, Some("sun"), "Make a real picture", Look::Plain, act(|a| a.open_picture()))); }
     if way.id == "drawing" { side = side.kid(para(if w.sheets().is_empty() { "It is laid out by itself, and you can change everything on it before you save it." } else { if w.asm.is_some() { "This assembly has one already. It follows its parts." } else { "This part has one already. It follows the part." } }, size(14.0), t.ink2).margin(10.0, 0.0, 0.0, 0.0)); }
     if way.id == "text" { side = side.kid(kv(t, "Parts", value(t, a.works.len().to_string()))); }
+    if w.asm.is_none() && w.failed() > 0 && way.id != "text" {
+        let say = if w.pale { "A step does not fit. The file would hold the last shape that worked." } else { "A step does not fit. The file would be without it." };
+        side = side.kid(note(t, Mood::Warn, say, vec![chip(t, None, "Show the step", act(|a| { a.sheet = None; a.dirty = true; a.show_trouble(); }))]).margin(12.0, 0.0, 0.0, 0.0));
+    }
     let ready = !tri || matches!(e.skins, Some(Ok(_)));
     let foot = row().pads(12.0, 24.0, 16.0, 24.0).gap(10.0).line_top(t.line2).kid(off(btn(t, Some(if way.id == "drawing" { "drawing" } else { "export" }), if way.id == "drawing" { "Open the drawing" } else { "Save file" }, Look::Main, act(|a| a.ask_export())), !ready)).kid(line("The next export starts with this choice", size(14.0), t.ink3));
     over(v, 760.0, &format!("Export {}", w.part.name), col().shrink(1.0).kid(para("What is it for?", body(), t.ink2).margin(-6.0, 24.0, 10.0, 24.0)).kid(row().align(Put::Start).gap(20.0).pads(4.0, 24.0, 14.0, 24.0).scroll().kid(list).kid(side)).kid(foot.shrink(0.0)))
@@ -278,7 +282,8 @@ fn step(list: &[Goes]) -> Result<Vec<u8>, String> {
 }
 fn bodies(w: &crate::work::Work) -> Vec<Goes> {
     if let Some(a) = &w.asm {
-        return a.placed().into_iter().map(|p| Goes { body: p.body, place: Some(p.place), name: p.name, material: p.material, color: p.color, count: p.count, faces: p.faces }).collect();
+        return a.placed().into_iter().map(|p| Goes { body: p.body, place: Some(p.place), name: p.name, material: p.material, color: p.color, count: p.count, faces: p.faces })
+            .chain(a.cable_bodies().0.iter().map(|c| Goes { count: 0, body: c.body.clone(), place: None, name: c.name.clone(), material: String::new(), color: Some(c.color), faces: vec![] })).collect();
     }
     let all = w.shown.iter().filter(|s| !w.part.look(s.solid.id).hide).count();
     w.shown.iter().filter(|s| !w.part.look(s.solid.id).hide).map(|s| Goes { name: if all == 1 { w.part.name.clone() } else { w.body_name(s.solid.id) }, material: w.part.material_of(s.solid.id).to_string(), color: w.part.look(s.solid.id).rgb(), faces: painted(&crate::wear::faces_of(&w.part, &s.solid)), count: s.solid.faces.len(), body: s.solid.body.clone(), place: None }).collect()
@@ -286,7 +291,7 @@ fn bodies(w: &crate::work::Work) -> Vec<Goes> {
 
 impl App {
     pub fn open_export(&mut self) {
-        if self.work().is_some_and(|w| w.sketch.is_some()) { self.leave_sketch(true); }
+        self.leave_open();
         if self.tool().is_some() { self.leave_tool(true); }
         let Some(w) = self.work() else { self.tell("Open a part first", None); return };
         if w.bounds().is_empty() { self.tell("There is nothing solid to export yet", None); return; }

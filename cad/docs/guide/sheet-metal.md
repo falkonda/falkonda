@@ -71,3 +71,5 @@ Every press and every metal stretches a little differently. For tight fits:
 
 - **A part from another program:** it can be unfolded, too, if it is equally thick everywhere and bent in straight lines.
 - **"Fails" on a side:** two sides want the same place. Pick both edges in one **Flange**, or give one some room with **Free at the start** or **Free at the end**.
+
+Many parts at once, or more than one of them? [Cut parts out of sheets](cutting-sheets.md) lays them all onto sheets with little waste.

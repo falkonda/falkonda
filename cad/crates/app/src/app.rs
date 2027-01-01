@@ -19,10 +19,10 @@ use std::rc::Rc;
 pub struct Menu { pub to: To, pub side: Side, pub list: Vec<Entry>, /** What it was opened from is shown pressed. */ pub of: u64 }
 pub struct Say { pub text: String, pub act: Option<(&'static str, Act)>, pub until: f64, /** What it offers has no sense any more. */ pub over: Option<Rc<dyn Fn(&App) -> bool>> }
 #[derive(Clone, PartialEq, Eq, Debug)]
-pub enum Named { Part, /** Of an assembly, by number. */ Comp(u32), Joint(u32), Pose(usize), /** A load case. */ Case(u32), Step(u32), Body(names::Body), Param(String), Variant(usize), /** A project on the shelf; none for a new one that waits for its name. */ Project(Option<PathBuf>) }
+pub enum Named { Part, /** Of an assembly, by number. */ Comp(u32), Joint(u32), Link(u32), Pose(usize), Cable(u32), /** Of a cable: its place among them. */ Wire(u32, usize), /** A load case. */ Case(u32), Step(u32), Body(names::Body), Param(String), Variant(usize), /** A project on the shelf; none for a new one that waits for its name. */ Project(Option<PathBuf>) }
 /// A name that is being typed where it stands.
 pub struct Naming { pub what: Named, pub first: String, pub now: String, /** A new number, whose value is asked for next. */ pub fresh: bool }
-pub enum Sheet { Settings(&'static str), /** The guides, step by step. */ Guide, Keys, Tools, Export, /** How far a file of another program is. */ Coming, /** What became of its steps. */ Came, /** A new version of the program is ready. It hangs from the sign in the bar. */ Ready, /** A question that has to be answered. */ Ask(Ask) }
+pub enum Sheet { Settings(&'static str), /** What a person tells us about the program. */ Tells, /** The guides, step by step. */ Guide, Keys, Tools, Export, /** How far a file of another program is. */ Coming, /** What became of its steps. */ Came, /** A new version of the program is ready. It hangs from the sign in the bar. */ Ready, /** A question that has to be answered. */ Ask(Ask) }
 /// What the page with the keys shows: the keys of the part or of a sketch, those with Shift, the key that was pressed, and the one under the pointer.
 #[derive(Clone, Debug, Default)]
 pub struct KeyPage {
@@ -34,7 +34,7 @@ pub struct Ask { pub title: String, pub text: String, /** The last one is the us
 
 /// What the window has to do for the program.
 #[derive(Clone, Debug, PartialEq)]
-pub enum Want { Close, Small, Large, /** Moves the window with the pointer. */ Carry, /** What the desktop offers for the window, at the pointer. */ Offer, /** Shade, size or card changed. */ Again, /** The part as it stands, as a picture file. */ Picture(PathBuf) }
+pub enum Want { Close, /** All of the window as a picture in this file. */ Snap(PathBuf), Small, Large, /** Moves the window with the pointer. */ Carry, /** What the desktop offers for the window, at the pointer. */ Offer, /** Shade, size or card changed. */ Again, /** The part as it stands, as a picture file. */ Picture(PathBuf) }
 
 /// A button held down on the stage.
 #[derive(Clone, Copy, Debug)]
@@ -49,7 +49,7 @@ pub struct App {
     pub works: Vec<Work>, pub tabs: Vec<u32>, pub here: Option<u32>,
     pub file: crate::files::Kept,
     /// Tabs that another program draws.
-    pub guests: crate::guest::Guests, pub renews: crate::renew::Renews,
+    pub guests: crate::guest::Guests, pub renews: crate::renew::Renews, pub tells: crate::tells::Tells,
     pub live: Option<Live>, pub typing: Option<Typing>, pub naming: Option<Naming>,
     pub menu: Option<Menu>, pub sheet: Option<Sheet>, pub say: Option<Say>, pub find: Option<crate::find::Find>, pub tip: Option<(Tip, u64)>,
     pub ring: Option<Pt>,
@@ -86,7 +86,7 @@ pub struct App {
     pub filter: String,
     pub keys: KeyPage,
     /// Where the keys are now: on a part, and in a sketch.
-    pub moved: [crate::keys::Moved; 2],
+    pub moved: [crate::keys::Moved; 3],
     /// The tools used last, the newest first.
     pub used: Vec<&'static str>,
     /// Set by an example in the search that only writes itself into the field.
@@ -116,7 +116,7 @@ pub struct App {
     /// The steps show as a script, and what is typed below it.
     pub script: bool, pub typed: crate::script::Typed,
     /// The page for pictures, and a picture on its way into a file.
-    /** The page that shows a sheet flat. */ pub flat: Option<crate::metal::Page>, /** The page that asks what a part stands. */ pub test: Option<crate::trial::Page>, /** The page that gets a part ready for the printer, and what it has worked out so far. */ pub print: Option<crate::print::Page>, pub sliced: crate::print::Kept, /** The page that mills it, and what that has worked out. */ pub mill: Option<crate::mill::Page>, pub milled: crate::mill::Kept, pub page: Option<crate::picture::Page>, pub saving: Option<crate::picture::Saving>,
+    /** The page that shows a sheet flat. */ pub flat: Option<crate::metal::Page>, /** Curvature or joins, while they are looked at. */ pub check: Option<crate::joins::Check>, /** The page that asks what a part stands. */ pub test: Option<crate::trial::Page>, /** The page that asks whether a part can be made. */ pub make: Option<crate::make::Page>, /** The page that gets a part ready for the printer, and what it has worked out so far. */ pub print: Option<crate::print::Page>, pub sliced: crate::print::Kept, /** The page that mills it, and what that has worked out. */ pub mill: Option<crate::mill::Page>, pub milled: crate::mill::Kept, /** The page that lays flat parts onto sheets, and what was chosen there for each work. */ pub nest: Option<crate::nest::Page>, pub nest_kept: std::collections::HashMap<u32, crate::nest::Chosen>, pub page: Option<crate::picture::Page>, pub saving: Option<crate::picture::Saving>, /** The window is recorded. */ pub rec: Option<crate::rec::Rec>,
     /// The page for workshop drawings.
     pub paper: Option<crate::paper::Page>,
     /// Pixels of the screen for one unit of the window, and how fine a picture gets by itself.
@@ -134,10 +134,11 @@ impl App {
     pub fn new(set: Settings, homes: Homes) -> Self {
         let t = if set.shade == Shade::Dark { &DARK } else { &LIGHT };
         kern_occt::set_threads(set.threads());
-        let moved = [false, true].map(|s| crate::keys::Moved::of(&set.keys, s));
+        let moved = [crate::keys::Moved::of(&set.keys, false), crate::keys::Moved::of(&set.keys, true), crate::keys::Moved::default()];
         Self {
+            tells: Default::default(),
             wearing: None, stock: None, norms: None, fasten: None, balls: false, t, set, homes, size: pt(1600.0, 940.0), clock: 0.0, works: vec![], tabs: vec![], here: None, file: Default::default(), guests: Default::default(), renews: Default::default(), live: None, typing: None, naming: None, menu: None, sheet: None, say: None, find: None, tip: None, ring: None,
-            nums: Default::default(), only_looks: false, left: true, right: true, film_end: None, debut: false, grab: None, at: None, worker: Worker::new(), hues: vec![], unused: vec![], kept: Default::default(), boards: Default::default(), going: Default::default(), manual: Default::default(), dirty: true, still: false, focus: None, insert: None, wants: vec![], card: String::new(), card_sleeps: false, card_waits: false, pace: None, full: false, active: true, desk: Default::default(), room: 1.0, framed: false, lights: false, last: Default::default(), held: None, habits: Default::default(), mods: Mods::default(), paper: None, page: None, flat: None, test: None, print: None, mill: None, milled: Default::default(), sliced: Default::default(), saving: None, dots: 1.0, pic_most: 1024, pic_rough: false, step_drag: None, comp_drag: None, shapes: Default::default(), pointer: pt(-1.0, -1.0), filter: String::new(), keys: KeyPage::default(), moved, used: vec!["hole", "round", "measure"], refill: false, reveal: None, clip: None, shelf: Default::default(), export: None, unseen: false, asking: false, sheet_in: None, fit_soon: false, meshes: Default::default(), script: false, typed: Default::default(), helper: crate::foreign::program(), coming: None, came: None, first: false, asks: None,
+            nums: Default::default(), only_looks: false, left: true, right: true, film_end: None, debut: false, grab: None, at: None, worker: Worker::new(), hues: vec![], unused: vec![], kept: Default::default(), boards: Default::default(), going: Default::default(), manual: Default::default(), dirty: true, still: false, focus: None, insert: None, wants: vec![], card: String::new(), card_sleeps: false, card_waits: false, pace: None, full: false, active: true, desk: Default::default(), room: 1.0, framed: false, lights: false, last: Default::default(), held: None, habits: Default::default(), mods: Mods::default(), paper: None, page: None, flat: None, check: None, test: None, make: None, print: None, mill: None, milled: Default::default(), sliced: Default::default(), nest: None, nest_kept: Default::default(), saving: None, rec: None, dots: 1.0, pic_most: 1024, pic_rough: false, step_drag: None, comp_drag: None, shapes: Default::default(), pointer: pt(-1.0, -1.0), filter: String::new(), keys: KeyPage::default(), moved, used: vec!["hole", "round", "measure"], refill: false, reveal: None, clip: None, shelf: Default::default(), export: None, unseen: false, asking: false, sheet_in: None, fit_soon: false, meshes: Default::default(), script: false, typed: Default::default(), helper: crate::foreign::program(), coming: None, came: None, first: false, asks: None,
         }
     }
 
@@ -205,7 +206,9 @@ impl App {
         self.norms_tick();
         self.fasten_tick();
         self.paper_tick();
-        if self.trial_tick() | self.flat_tick() | self.print_tick(ms) | self.mill_tick(ms) { busy = true; self.dirty = true; }
+        self.inertia_tick();
+        if self.trial_tick() | self.make_tick() | self.flat_tick() | self.print_tick(ms) | self.mill_tick(ms) | self.nest_tick(ms) { busy = true; self.dirty = true; }
+        self.joins_tick();
         self.table_tick();
         self.boards_tick();
         if self.guests_tick(now) { busy = true; }
@@ -224,7 +227,7 @@ impl App {
     /// The next time something has to happen by itself.
     pub fn wake(&self) -> Option<f64> {
         let rest = self.work().filter(|w| w.asked_quick).map(|w| (w.touched + 151.0).max(self.clock + 10.0));
-        [self.say.as_ref().map(|s| s.until), rest, self.file.at.filter(|_| !self.save_waits()), self.live.as_ref().and_then(|l| l.until), self.typed_wake(), self.sketch_wake(), self.table_wake(), self.boards_wake(), self.guests_wake(), self.going_wake(), self.trial_wake(), self.flat_wake(), self.print_wake(), self.mill_wake()].into_iter().flatten().reduce(f64::min)
+        [self.say.as_ref().map(|s| s.until), rest, self.file.at.filter(|_| !self.save_waits()), self.live.as_ref().and_then(|l| l.until), self.typed_wake(), self.sketch_wake(), self.table_wake(), self.boards_wake(), self.guests_wake(), self.going_wake(), self.trial_wake(), self.make_wake(), self.flat_wake(), self.print_wake(), self.mill_wake(), self.nest_wake(), self.rec_wake()].into_iter().flatten().reduce(f64::min)
     }
     pub fn drain(&mut self) {
         while let Some(o) = self.worker.take() { self.got(o); }
@@ -317,10 +320,11 @@ impl App {
         // what is only typed so far goes first
         if self.typing.as_ref().is_some_and(|t| t.was.is_some()) { self.stop_typing(); return; }
         if self.session().is_some() { self.sketch_undo(true); return; }
+        if self.shaping().is_some() { self.form_undo(true); return; }
         if self.work().is_some_and(|w| w.holds()) { self.leave_tool(false); return; }
         self.go_back(true);
     }
-    pub fn redo(&mut self) { if self.session().is_some() { self.sketch_undo(false); } else if !self.work().is_some_and(|w| w.holds()) { self.go_back(false); } }
+    pub fn redo(&mut self) { if self.session().is_some() { self.sketch_undo(false); } else if self.shaping().is_some() { self.form_undo(false); } else if !self.work().is_some_and(|w| w.holds()) { self.go_back(false); } }
     pub fn go_back(&mut self, back: bool) {
         let clock = self.clock;
         self.live = None;
@@ -365,11 +369,11 @@ impl App {
 
     // ---- the stage ----
     pub fn on_stage(&mut self, r: Raw) {
-        if self.pic_on_stage(&r) || self.paper_on_stage(&r) || self.trial_on_stage(&r) || self.flat_on_stage(&r) || self.print_on_stage(&r) || self.mill_on_stage(&r) { return; }
+        if self.pic_on_stage(&r) || self.paper_on_stage(&r) || self.trial_on_stage(&r) || self.make_on_stage(&r) || self.flat_on_stage(&r) || self.print_on_stage(&r) || self.mill_on_stage(&r) || self.nest_on_stage(&r) { return; }
         if self.asm_on_stage(&r) { return; }
         match r {
             Raw::Move(p, m) => self.hover(p, m),
-            Raw::Leave => { self.at = None; if self.session().is_some() { self.sketch_leave_stage(); } else { self.cool(); } }
+            Raw::Leave => { self.at = None; if self.session().is_some() { self.sketch_leave_stage(); } else if self.shaping().is_some() { self.form_leave_stage(); } else { self.cool(); } }
             Raw::Wheel(p, by, m) => {
                 let k = (by.clamp(-160.0, 160.0) as f64 * if m.ctrl { 0.006 } else { 0.0016 }).exp();
                 let k = if self.set.steer.flips() && !m.ctrl { 1.0 / k } else { k };
@@ -415,14 +419,14 @@ impl App {
                 let Some(g) = self.grab.take() else { return };
                 // the press was taken away: nothing of it counts
                 if d.phase == Phase::Stop {
-                    if self.session().is_some() { self.sketch_stop(); } else if g.tool { self.tool_stop_draw(); }
+                    if self.session().is_some() { self.sketch_stop(); } else if self.shaping().is_some() { self.form_stop(); } else if g.tool { self.tool_stop_draw(); }
                     self.dirty = true;
                     return;
                 }
                 if g.tool { self.tool_up(&d); return; }
                 if g.turn == Turn::Ring && g.moved { self.ring_let(d.at); return; }
                 if g.moved { self.hover(d.at, d.mods); self.dirty = true; return; }
-                match d.button { 0 if d.double => self.double_on_stage(d.at, d.mods), 0 => self.click_on_stage(d.at, d.mods), 2 => if !self.sketch_right(d.at) { self.ring = Some(d.at); if self.session().is_none() { self.right_pick(d.at); } }, _ => self.still = true }
+                match d.button { 0 if d.double => self.double_on_stage(d.at, d.mods), 0 => self.click_on_stage(d.at, d.mods), 2 => if !self.sketch_right(d.at) { self.ring = Some(d.at); if self.shaping().is_some() { self.form_ring(d.at); } else if self.session().is_none() { self.right_pick(d.at); } }, _ => self.still = true }
             }
         }
     }
@@ -442,27 +446,29 @@ impl App {
         self.at = Some(p);
         self.still = true;
         if self.tool_hover(p, m) { self.still = false; return; }
-        let t = self.t;
+        let (t, joins) = (self.t, self.shows_joins());
         let Some(w) = self.work_mut() else { return };
         if w.flight.is_some() { return; }
-        let (edges, smooth) = w.tool.as_ref().map_or((true, false), |x| x.takes_edges());
-        let now = w.under(p, edges, smooth);
+        let (edges, smooth) = w.tool.as_ref().map_or((true, joins), |x| x.takes_edges());
+        let part = w.tool.is_some().then(|| w.under(p, edges, smooth)).flatten();
+        let now = if w.tool.is_some() { part } else { w.helper_under(p, true).or_else(|| w.under(p, edges, smooth)).or_else(|| w.helper_under(p, false)) };
         let plane = if now.is_none() { w.plane_under(p) } else { None };
         let size = if now.is_none() { w.size_under(p) } else { None };
         let other = size != w.table.hot;
         w.table.hot = size;
-        let same = match (&w.hot, &now) { (None, None) => true, (Some(a), Some(b)) => a.body == b.body && a.face == b.face && a.edge == b.edge, _ => false } && plane == w.hot_plane;
+        let same = match (&w.hot, &now) { (None, None) => true, (Some(a), Some(b)) => a.body == b.body && a.face == b.face && a.edge == b.edge && (a.face.is_some() || a.edge.is_some() || w.same(&a.what, &b.what)), _ => false } && plane == w.hot_plane;
         w.hot = now;
         w.hot_plane = plane;
         if !same { w.paint(t, false); }
         if !same || other { self.still = false; }
     }
     fn click_on_stage(&mut self, p: Pt, m: Mods) {
+        if self.shaping().is_some() { self.form_click(p, m); return; }
         if self.tool_click(p, m) { return; }
         let Some(w) = self.work() else { return };
         // another size that stands beside the part
-        if let Some(i) = w.size_under(p).filter(|_| w.under(p, true, false).is_none()) { self.use_variant(i); return; }
-        let what = w.under(p, true, false).map(|u| Picked { what: u.what, at: Some(u.at) }).or_else(|| w.plane_under(p).map(|o| Picked { what: Sel::Plane(o), at: None })).or_else(|| w.image_under(p).map(|id| Picked { what: Sel::Step(id), at: None }));
+        if let Some(i) = w.size_under(p).filter(|_| w.under(p, true, self.shows_joins()).is_none()) { self.use_variant(i); return; }
+        let what = w.helper_under(p, true).or_else(|| w.under(p, true, self.shows_joins())).map(|u| Picked { what: u.what, at: Some(u.at) }).or_else(|| w.helper_under(p, false).map(|u| Picked { what: u.what, at: Some(u.at) })).or_else(|| w.plane_under(p).map(|o| Picked { what: Sel::Plane(o), at: None })).or_else(|| w.image_under(p).map(|id| Picked { what: Sel::Step(id), at: None }));
         self.pick_on_stage(what, m.shift || m.ctrl);
     }
     /// Picks what was clicked on the part, and brings its body into view in the list, which can be longer than the window.
@@ -474,15 +480,16 @@ impl App {
     }
     /// A double click picks the step that made the face, or opens the sketch.
     fn double_on_stage(&mut self, p: Pt, m: Mods) {
+        if self.shaping().is_some() { self.form_double(p, m); return; }
         if self.work().is_some_and(|w| w.tool.is_some()) { self.tool_click(p, m); return; }
         let Some(w) = self.work() else { return };
-        if let Some(id) = w.under(p, true, false).and_then(|u| w.made_by(&u.what)).or_else(|| w.image_under(p)) { self.left = true; self.sized(); self.edit_step(id); }
+        if let Some(id) = w.helper_under(p, true).or_else(|| w.under(p, true, false)).or_else(|| w.helper_under(p, false)).and_then(|u| w.made_by(&u.what)).or_else(|| w.image_under(p)) { self.left = true; self.sized(); self.edit_step(id); }
     }
     /// The right button picks what it points at, unless that is picked already.
     fn right_pick(&mut self, p: Pt) {
         let Some(w) = self.work() else { return };
         if w.tool.is_some() { return; }
-        if let Some(u) = w.under(p, true, false) && !w.sel.iter().any(|s| w.same(&s.what, &u.what)) { self.pick_on_stage(Some(Picked { what: u.what, at: Some(u.at) }), false); }
+        if let Some(u) = w.helper_under(p, true).or_else(|| w.under(p, true, false)).or_else(|| w.helper_under(p, false)) && !w.sel.iter().any(|s| w.same(&s.what, &u.what)) { self.pick_on_stage(Some(Picked { what: u.what, at: Some(u.at) }), false); }
     }
 
     // ---- looking ----
@@ -501,6 +508,7 @@ impl App {
     }
     pub fn see_all(&mut self) {
         if self.paper().is_some() { self.paper_fit(); return; }
+        if self.nests().is_some() { self.nest_fit(); return; }
         if self.page().is_some() { let Some(c) = self.work().map(|w| w.flight_end()) else { return }; self.pic_look(c.yaw, c.pitch, false); return; }
         if self.session().is_some() { self.sketch_fit(320.0); return; }
         let (now, ms) = (self.clock, self.flight());
@@ -513,7 +521,7 @@ impl App {
     }
     /// Looks along a direction: straight for one axis, a little opened for all others.
     pub fn look_along(&mut self, d: Vec3) {
-        if self.paper().is_some() { return; }
+        if self.paper().is_some() || self.nests().is_some() { return; }
         if self.page().is_some() { let Some((yaw, pitch)) = self.work().map(|w| w.scene.cam.facing(d)) else { return }; self.pic_look(yaw, pitch, false); return; }
         let (now, ms) = (self.clock, self.flight());
         let Some(w) = self.work_mut() else { return };
@@ -528,6 +536,7 @@ impl App {
     /// Straight at what is picked, or from above.
     pub fn look_at_it(&mut self) {
         if self.session().is_some() { self.sketch_fit(320.0); return; }
+        if self.shaping().is_some() { self.form_look_at(); return; }
         let Some(w) = self.work() else { return };
         let n = match w.one().map(|p| &p.what) {
             Some(Sel::Plane(o)) => w.frame(o).map(|f| f.z()),
@@ -551,6 +560,7 @@ impl App {
             match d {
                 "Z" => self.undo(), "Y" | "Shift Z" => self.redo(), "K" | "F" => self.open_find(), "S" => self.save_now(), "Shift S" => self.save_as(), "O" => self.open_dialog(), "N" => self.new_here(),
                 "W" => match self.guests.here { Some(g) => self.close_guest(g), None => self.close_tab(self.here) }, "E" => self.open_export(), "Tab" => self.next_of_all(true), "Shift Tab" => self.next_of_all(false), "," => self.sheet = Some(Sheet::Settings("look")), "Q" => self.close(), "D" => self.copy_step(), "H" => self.show_versions(),
+                "A" if self.shaping().is_some() => self.form_pick_all(),
                 _ => return false,
             }
             return true;
@@ -562,7 +572,7 @@ impl App {
         if self.here.is_none() { return self.home_key(k); }
         // from here on a key is called as it came, wherever it is now
         if let Some(done) = self.pic_key(k).or_else(|| self.paper_key(k)) { return done; }
-        if let Some(done) = self.trial_key(k).or_else(|| self.flat_key(k)).or_else(|| self.print_key(k)).or_else(|| self.mill_key(k)) { return done; }
+        if let Some(done) = self.trial_key(k).or_else(|| self.make_key(k)).or_else(|| self.flat_key(k)).or_else(|| self.print_key(k)).or_else(|| self.mill_key(k)).or_else(|| self.nest_key_down(k)) { return done; }
         let came = self.moved().came(k).to_string();
         if self.given_key(&came) { return true; }
         let k = &came[..];
@@ -594,7 +604,7 @@ impl App {
     /// What a tool waits for before it can do anything here.
     pub fn lacks(&self, id: &str) -> Option<&'static str> {
         let w = self.work()?;
-        if w.asm.is_some() { return (!matches!(id, "section" | "norm" | "case" | "measure")).then_some("Works in a part. Double-click one to open it"); }
+        if w.asm.is_some() { return (!matches!(id, "section" | "norm" | "case" | "measure" | "nest")).then_some("Works in a part. Double-click one to open it"); }
         crate::table::lacks(id, &w.has)
     }
     pub fn open_tools(&mut self) { self.filter.clear(); (self.menu, self.ring, self.sheet) = (None, None, Some(Sheet::Tools)); self.focus = Some(app_ui::el::key("filter")); self.dirty = true; }
@@ -609,9 +619,10 @@ impl App {
         if self.typing.is_some() { self.stop_typing(); return true; }
         if self.session().is_some_and(|s| s.naming.is_some()) { self.size_named(false); return true; }
         if self.session().is_some() { self.sketch_escape(); return true; }
+        if self.shaping().is_some() { self.form_escape(); return true; }
         if self.norms_escape() || self.close_fasten() { return true; }
         if self.work().is_some_and(|w| w.tool.is_some()) { self.image_done(false); return true; }
-        if self.stock_escape() || self.pic_escape() || self.paper_escape() || self.trial_escape() || self.flat_escape() || self.print_escape() || self.mill_escape() || self.close_wear() { return true; }
+        if self.stock_escape() || self.pic_escape() || self.paper_escape() || self.trial_escape() || self.make_escape() || self.flat_escape() || self.print_escape() || self.mill_escape() || self.nest_escape() || self.close_wear() || self.work().is_some_and(|w| w.tool.is_none() && w.sel.is_empty() && w.sketch.is_none()) && self.check_escape() { return true; }
         if self.sight_escape() || self.asm_escape() { return true; }
         if self.work().is_some_and(|w| !w.sel.is_empty()) { self.pick_at(None, false); return true; }
         if self.work().is_some_and(|w| w.table.open) { self.show_table(false); return true; }
@@ -705,8 +716,8 @@ impl App {
     // ---- names ----
     pub fn name_of(&self, n: &Named) -> String {
         let Some(w) = self.work() else { return String::new() };
-        if let Some(a) = &w.asm { let m = &a.doc.mech; match n { Named::Comp(c) => return a.name(app_doc::app_joint::CompId::new(*c)), Named::Joint(j) => return a.joint_name(app_doc::app_joint::JointId::new(*j)), Named::Pose(i) => return a.doc.poses.get(*i).map_or(String::new(), |p| p.name.clone()), _ => { let _ = m; } } }
-        match n { Named::Part => w.part.name.clone(), Named::Case(id) => w.part.trial.cases.iter().find(|c| c.id == *id).map_or(String::new(), |c| c.name.clone()), Named::Step(id) => w.part.step(*id).map_or(String::new(), |s| s.name.clone()), Named::Body(b) => w.body_name(*b), Named::Param(p) => p.clone(), Named::Variant(i) => w.part.variants.get(*i).map_or(String::new(), |v| v.name.clone()), Named::Project(_) | Named::Comp(_) | Named::Joint(_) | Named::Pose(_) => String::new() }
+        if let Some(a) = &w.asm { let m = &a.doc.mech; match n { Named::Comp(c) => return a.name(app_doc::app_joint::CompId::new(*c)), Named::Joint(j) => return a.joint_name(app_doc::app_joint::JointId::new(*j)), Named::Link(l) => return a.link_name(app_doc::app_joint::LinkId::new(*l)), Named::Pose(i) => return a.doc.poses.get(*i).map_or(String::new(), |p| p.name.clone()), Named::Cable(k) => return a.doc.cables.get(k).map_or(String::new(), |c| c.name.clone()), Named::Wire(k, i) => return a.doc.cables.get(k).and_then(|c| c.wires.get(*i)).map_or(String::new(), |w| w.name.clone()), _ => { let _ = m; } } }
+        match n { Named::Part => w.part.name.clone(), Named::Case(id) => w.part.trial.cases.iter().find(|c| c.id == *id).map_or(String::new(), |c| c.name.clone()), Named::Step(id) => w.part.step(*id).map_or(String::new(), |s| s.name.clone()), Named::Body(b) => w.body_name(*b), Named::Param(p) => p.clone(), Named::Variant(i) => w.part.variants.get(*i).map_or(String::new(), |v| v.name.clone()), Named::Project(_) | Named::Comp(_) | Named::Joint(_) | Named::Link(_) | Named::Pose(_) | Named::Cable(_) | Named::Wire(..) => String::new() }
     }
     pub fn rename(&mut self, n: Named) { let first = if let Named::Project(Some(p)) = &n { p.file_stem().map_or(String::new(), |s| s.to_string_lossy().into_owned()) } else { self.name_of(&n) }; self.focus = Some(app_ui::el::key("naming")); self.naming = Some(Naming { what: n, now: first.clone(), first, fresh: false }); }
     pub fn rename_picked(&mut self) {
@@ -732,6 +743,9 @@ impl App {
             Named::Case(id) => { self.trial_set(|t| if let Some(c) = t.cases.iter_mut().find(|c| c.id == id) { c.name.clone_from(&v); }); Ok(()) }
             Named::Comp(c) => { self.asm_edit(|d| d.mech.rename(app_doc::app_joint::CompId::new(c), v.clone()).map_err(|e| e.why)); return; }
             Named::Joint(j) => { self.asm_edit(|d| d.mech.edit(app_doc::app_joint::JointId::new(j), |j| j.name.clone_from(&v)).map_err(|e| e.why)); return; }
+            Named::Cable(k) => { self.cable_edit(k, |c| c.name.clone_from(&v)); return; }
+            Named::Wire(k, i) => { self.cable_edit(k, |c| if let Some(w) = c.wires.get_mut(i) { w.name.clone_from(&v); }); return; }
+            Named::Link(l) => { self.asm_edit(|d| d.mech.edit_link(app_doc::app_joint::LinkId::new(l), |l| l.name.clone_from(&v)).map_err(|e| e.why)); return; }
             Named::Pose(i) => { self.asm_edit(|d| { if let Some(p) = d.poses.get_mut(i) { p.name.clone_from(&v); } Ok(()) }); return; }
             Named::Step(id) => self.edit(|p| { if let Some(s) = p.step_mut(id) { s.name.clone_from(&v); } Ok(()) }),
             Named::Body(b) => self.edit(|p| { let mut l = p.look(b); l.name.clone_from(&v); p.set_look(b, l); Ok(()) }),
@@ -761,9 +775,11 @@ impl App {
         self.close_picture();
         self.close_paper();
         self.close_trial();
+        self.close_make();
         self.close_flat();
         self.close_print();
         self.close_mill();
+        self.close_nest();
         self.asm_halt();
         if let Some(a) = self.asm_mut() { (a.joining, a.pull) = (None, None); }
         (self.live, self.typing, self.menu, self.ring, self.naming) = (None, None, None, None, None);

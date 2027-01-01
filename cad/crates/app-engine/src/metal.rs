@@ -62,12 +62,12 @@ impl Bit {
             Bit::One(p) => { let r = if let Piece::Arc { r, .. } = p { *r } else { 1.0 }; let step = 2.0 * (1.0 - (tol / r).min(0.5)).acos(); let n = (p.sweep().abs() / step).ceil().max(2.0) as usize; (0..=n).map(|i| if i == 0 { p.start() } else if i == n { p.end() } else { p.at(i as f64 / n as f64).0 }).collect() }
         }
     }
-    fn moved(&self, to: &impl Fn(Point2) -> Point2) -> Self { match self { Bit::One(p) => Bit::One(p.moved(1.0, to)), Bit::Run(l) => Bit::Run(l.iter().map(|p| to(*p)).collect()) } }
+    pub(crate) fn moved(&self, to: &impl Fn(Point2) -> Point2) -> Self { match self { Bit::One(p) => Bit::One(p.moved(1.0, to)), Bit::Run(l) => Bit::Run(l.iter().map(|p| to(*p)).collect()) } }
 }
 pub fn points(ring: &[Bit], tol: f64) -> Vec<Point2> { let mut v: Vec<Point2> = vec![]; for b in ring { for p in b.points(tol) { if v.last().is_none_or(|q| q.dist(p) > 1e-9) { v.push(p); } } } if v.len() > 1 && v[0].dist(v[v.len() - 1]) < 1e-7 { v.pop(); } v }
 pub fn area(p: &[Point2]) -> f64 { (0..p.len()).map(|i| p[i].cross(p[(i + 1) % p.len()])).sum::<f64>() / 2.0 }
-fn within(p: &[Point2], q: Point2) -> bool { let mut c = false; for i in 0..p.len() { let (a, b) = (p[i], p[(i + 1) % p.len()]); if (a.y > q.y) != (b.y > q.y) && q.x < a.x + (b.x - a.x) * (q.y - a.y) / (b.y - a.y) { c = !c; } } c }
-fn apart(a: Point2, b: Point2, q: Point2) -> f64 { let d = b - a; let t = if d.norm2() > 0.0 { ((q - a).dot(d) / d.norm2()).clamp(0.0, 1.0) } else { 0.0 }; q.dist(a + d * t) }
+pub(crate) fn within(p: &[Point2], q: Point2) -> bool { let mut c = false; for i in 0..p.len() { let (a, b) = (p[i], p[(i + 1) % p.len()]); if (a.y > q.y) != (b.y > q.y) && q.x < a.x + (b.x - a.x) * (q.y - a.y) / (b.y - a.y) { c = !c; } } c }
+pub(crate) fn apart(a: Point2, b: Point2, q: Point2) -> f64 { let d = b - a; let t = if d.norm2() > 0.0 { ((q - a).dot(d) / d.norm2()).clamp(0.0, 1.0) } else { 0.0 }; q.dist(a + d * t) }
 
 /// One bend in the flat sheet.
 #[derive(Clone, Debug, PartialEq)]
@@ -280,6 +280,25 @@ fn from(b: &Body, m: &Metal, base: usize) -> Result<Blank, Fault> {
     let zero = here.origin() + x * lo.x + y * lo.y;
     zones[0].root = (None, Vec2::ZERO, Vec2::new(1.0, 0.0), Vec2::new(0.0, 1.0));
     Ok(Blank { metal: m.clone(), rings, bends, zones, base, size: hi - lo, area: full, home: [zero, x, y, here.z()], more: (real - solid).abs() > 2e-3 * solid })
+}
+
+/// The borders of all faces that lie in one plane, looked at from the front of it. What two of them share is no border.
+pub(crate) fn border(b: &Body, here: &kern_math::Frame) -> Option<Vec<Vec<Bit>>> {
+    let (all, edges) = (lies(b).ok()?, b.edges().ok()?);
+    let n = here.z();
+    // a cut across a body is a face alone, and may look the other way
+    let on: Vec<bool> = all.iter().map(|l| matches!(l.sits, Sits::Plane { n: m, o } if if b.sheet { m.dot(n).abs() > 1.0 - 1e-9 } else { m.dot(n) > 1.0 - 1e-9 && (o - here.origin()).dot(n).abs() < 1e-5 })).collect();
+    let lay = Lay { q: here.origin(), t: here.x(), w: here.y(), p: Vec2::ZERO, x: Vec2::new(1.0, 0.0), y: Vec2::new(0.0, 1.0), roll: None };
+    let mut free = vec![];
+    for (i, e) in b.parts.edges.iter().enumerate() {
+        let sides: Vec<_> = e.sides.iter().filter(|s| on[s.face]).collect();
+        let [s] = sides[..] else { continue };
+        let mut line = trace(b, i);
+        if line.len() < 2 { continue; }
+        if s.reversed { line.reverse(); }
+        free.push(bit(&lay, &edges[i].kind, &line));
+    }
+    ring(free)
 }
 
 /// An edge as it lies in the flat sheet.

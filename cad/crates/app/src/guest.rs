@@ -33,6 +33,8 @@ pub enum Wish {
     /** Another file in a tab of its own. True if it was made just now. */ Beside(PathBuf, bool),
     /** Something to be said at the foot of the window. */ Say(String),
     /** The page about new versions of the program. */ Newer,
+    /** The page where one tells us about a problem. */ Problem,
+    /** Something went wrong beside its window, and its work is still there. */ Fault,
 }
 
 /// The colours of the window.
@@ -273,6 +275,8 @@ impl App {
                 Wish::Beside(p, new) => self.open_guest(Some(&p), new),
                 Wish::Say(t) => self.tell(&t, None),
                 Wish::Newer => self.show_new(),
+                Wish::Problem => self.open_tells(None),
+                Wish::Fault => { let p = crate::fault::elsewhere(); self.stumbled(p); }
             }
         }
     }
