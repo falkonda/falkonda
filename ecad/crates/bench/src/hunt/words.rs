@@ -87,14 +87,18 @@ impl Bench<'_> {
         Entry { wrong, says, cure, parts, is_unseen }
     }
 
-    pub(super) fn asks(&self, take: Take) -> String {
+    pub(super) fn asks(&self, take: Take, also: Option<PadRef>) -> String {
         let name = |n: NetId| self.net_named(n);
         match take {
             Take::Volts(n) => format!("Volts on {}", name(n)),
             Take::Ohms(a, b) if self.view().roles.kind(a) == NetKind::Ground => format!("Ohms from {} to ground", name(b)),
             Take::Ohms(a, b) => format!("Ohms between {} and {}", name(a), name(b)),
             Take::Diode(p) => format!("Diode test on {}", self.view().name(p)),
-            Take::Joint(r) => format!("Ohms from {} to the rest of its net", self.pin_of(r)),
+            Take::Clamp(n) => format!("Diode test from ground to {}", name(n)),
+            Take::Joint(r) => match also {
+                Some(b) => format!("Ohms from the leg of {} to that of {}", self.pin_of(r), self.pin_of(b)),
+                None => format!("Ohms from the leg of {} to the rest of its net", self.pin_of(r)),
+            },
         }
     }
 
@@ -142,7 +146,7 @@ pub fn reading(text: &str, take: Take) -> Option<f64> {
     if matches!(&*small, "ol" | "0l" | "o.l" | "o.l." | "0.l" | "open" | "inf" | "∞" | "1." | "over") && !(small == "1." && !is_ohms) {
         return match take {
             Take::Volts(_) => None,
-            Take::Diode(_) => Some(3.0),
+            Take::Diode(_) | Take::Clamp(_) => Some(3.0),
             _ => Some(f64::INFINITY),
         };
     }

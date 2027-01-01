@@ -69,14 +69,15 @@ fn main() {
         }
         i += 1;
     }
-    let slips: [(&str, usize, &[Option<Slip>]); 5] = [
-        ("as it is", most, &[None]),
+    let slips: [(&str, usize, &[Option<Slip>]); 6] = [
+        ("told what fails", most, &[None]),
+        ("told nothing", most, &[None]),
         ("one 5 % off", most, &[Some(Slip::Off(0, 0.05)), Some(Slip::Off(2, -0.05))]),
         ("one wrong", most, &[Some(Slip::Wrong(0)), Some(Slip::Wrong(1)), Some(Slip::Wrong(3))]),
         ("one wrong, 4 more", most + 4, &[Some(Slip::Wrong(0)), Some(Slip::Wrong(1)), Some(Slip::Wrong(3))]),
         ("4 more", most + 4, &[None]),
     ];
-    let mut sums = [Sum::default(); 5];
+    let mut sums = [Sum::default(); 6];
     let mut kinds: std::collections::BTreeMap<&str, Sum> = Default::default();
     for path in &boards {
         let name = Path::new(path).file_stem().unwrap_or_default().to_string_lossy().into_owned();
@@ -89,7 +90,7 @@ fn main() {
         };
         let took = start.elapsed().as_secs_f64();
         let start = Instant::now();
-        let first = hunt.judge(&[], &[]);
+        let first = hunt.judge(&[], &[], &[]);
         let thinks = start.elapsed().as_secs_f64();
         println!("{name}: {} parts, {} faults ({} unseen, {} left out), {} places, {took:.1} s, then {thinks:.2} s a step{}", board.footprints.len(), hunt.entries.len(),
             hunt.entries.iter().filter(|e| e.is_unseen).count(), hunt.left_out, hunt.places.len(), if hunt.is_cold { ", mains" } else { "" });
@@ -104,7 +105,8 @@ fn main() {
             let mut sum = Sum::default();
             for h in &hidden {
                 for slip in *slips {
-                    let all = hunt.seek(h, *most, *slip);
+                    let seen: Vec<_> = h.seen.into_iter().filter(|_| k != 1).collect();
+                    let all = hunt.seek(h, &seen, *most, *slip);
                     let end = all.last().expect("one at least");
                     let place = end.suspects.iter().position(|s| s.entry == h.entry);
                     let own = &hunt.entries[h.entry];
@@ -120,12 +122,12 @@ fn main() {
                     if k == 0 {
                         kinds.entry(kind(own.wrong)).or_default().add(&one);
                         if is_loud && place.is_none_or(|p| p > 2) {
-                            println!("   MISSED {}{} {} (place {place:?})", own.says, if own.is_unseen { " [unseen]" } else { "" }, h.more);
+                            println!("   MISSED {}{} {} (place {place:?}, sees {:?})", own.says, if own.is_unseen { " [unseen]" } else { "" }, h.more, h.seen);
                             let mut read = Vec::new();
                             for o in &all {
                                 let Some(n) = o.next.filter(|_| read.len() < *most) else { break };
                                 let v = h.read(&hunt, n, read.len(), None);
-                                println!("      {} = {v:.4}, good {:?}, with it {:?}", hunt.places[n].title, hunt.range(n), hunt.range_with(n, h.entry, &read));
+                                println!("      {} = {v:.4}, good {:?}, with it {:?}", hunt.places[n].title, hunt.range(n), hunt.range_with(n, h.entry, &seen, &read));
                                 read.push((n, v));
                             }
                             for s in end.suspects.iter().take(3) {
@@ -149,5 +151,5 @@ fn main() {
 }
 
 fn slips_name(k: usize) -> &'static str {
-    ["as it is", "one 5 % off", "one wrong", "one wrong, 4 more", "4 more"][k]
+    ["told what fails", "told nothing", "one 5 % off", "one wrong", "one wrong, 4 more", "4 more"][k]
 }

@@ -220,7 +220,8 @@ impl Bench<'_> {
 
         // Resistors of another value.
         for part in (0..self.parts.len() as u32).filter(|p| view.part_kind(*p) == Kind::Resistor && !on_mains(*p)) {
-            if !of(part).any(|i| matches!(self.elements[i].does, Does::Resistor { .. })) || view.is_absent(part) {
+            // One of less than an ohm is a wire.
+            if !of(part).any(|i| matches!(self.elements[i].does, Does::Resistor { ohms } if ohms >= 1.0)) || view.is_absent(part) {
                 continue;
             }
             let pairs = STEPS.windows(2).filter(|s| !(s[0] < 1.0 && s[1] > 1.0));
@@ -242,8 +243,10 @@ impl Bench<'_> {
         }
 
         // Solder between pads, and parts that are shorted inside.
+        let none = cold.bent(&[]);
         for ((a, b), spots) in self.spots() {
-            if mains.contains(&a) || mains.contains(&b) {
+            // What is joined anyway takes no harm.
+            if mains.contains(&a) || mains.contains(&b) || cold.ohms(cold.net(a), cold.net(b), &none).1 < 0.5 {
                 continue;
             }
             let (change, vague) = self.with_joined(a, b);

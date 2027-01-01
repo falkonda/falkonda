@@ -8,14 +8,17 @@
 //! `cold.rs` is the board without power, `faults.rs` what can be wrong, `judge.rs` what readings tell, `words.rs` what
 //! is said, and `practice.rs` hides a fault for somebody to find, which also measures how good this is.
 
+mod clamps;
 mod cold;
 mod faults;
 mod judge;
 mod practice;
+mod told;
 mod words;
 
 pub use judge::{Outcome, Suspect};
 pub use practice::{Hidden, Slip};
+pub use told::Seen;
 pub use words::{ohms, reading};
 
 use crate::element::{Curve, Does, Element, End};
@@ -25,6 +28,7 @@ use crate::input::NOBODY;
 use crate::report::{all_pins, filled};
 use crate::trial::{Change, Job, Still};
 use crate::{Bench, GoesOn, Settings, State, Work};
+use clamps::{Clamps, cap};
 use cold::{Bend, Bent, Cold, Node};
 use ecad_board::{Board, NetId};
 use ecad_intent::Intent;
@@ -35,6 +39,7 @@ use faults::Way;
 use judge::{Axis, Expect};
 use rayon::prelude::*;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use told::Stops;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// Something that is wrong with a board.
@@ -106,7 +111,9 @@ pub enum Take {
     Ohms(NetId, NetId),
     /// The range for diodes, without power, with the red tip at the anode of this part.
     Diode(u32),
-    /// Ohms from the leg of a part to the rest of its net, without power.
+    /// The range for diodes from ground to a signal, without power, with the red tip on ground.
+    Clamp(NetId),
+    /// Ohms from the leg of a part to another leg or pad of its net, without power.
     Joint(PadRef),
 }
 
@@ -123,6 +130,8 @@ pub struct Place {
     /// What to do, in a few words.
     pub title: String,
     pub tips: Tips,
+    /// The leg at the black tip, if it may be loose too.
+    also: Option<PadRef>,
     good: Expect,
     axis: Axis,
 }
@@ -146,6 +155,7 @@ pub struct Entry {
 struct Guess {
     entry: u32,
     weight: f64,
+    stops: Stops,
 }
 
 /// What can be wrong with a board and what a meter shows then, kept without the board.
@@ -159,6 +169,8 @@ pub struct Hunt {
     pub is_cold: bool,
     pub places: Vec<Place>,
     pub entries: Vec<Entry>,
+    /// Parts of which one can see whether they do their job.
+    pub can_fail: Vec<u32>,
     /// Faults that were not simulated, to save time.
     pub left_out: usize,
     guesses: Vec<Guess>,
@@ -176,7 +188,7 @@ const METER: f64 = 10e6;
 /// What may pull a net up that nothing holds, such as a pin of a chip.
 const PULLS: f64 = 3.3e6;
 /// A chip without its program takes this part of what it is taken to need.
-const IDLE: f64 = 0.3;
+const IDLE: f64 = 0.05;
 /// A meter on volts is off by this part of what it reads and by so many volts.
 const OFF: (f64, f64) = (0.01, 0.015);
 /// What a broken board does is known this much worse, as a part of what changes.
@@ -306,7 +318,7 @@ impl Bench<'_> {
         let driven = self.driven();
         let spreads = if is_cold { None } else { self.spreads(&goods.right[0], 120).ok() };
         let high = goods.right[0].volts.iter().copied().fold(0.0, f64::max).max(1.0);
-        let low = goods.right[0].volts.iter().copied().fold(0.0, f64::min);
+        let low = goods.right[0].volts.iter().copied().fold(-high, f64::min);
         let hot_axis = Axis::volts(1.3 * low - 0.3, 1.3 * high + 0.3);
         let usual = |net: NetId, lows: f64, highs: f64, change: f64, vague: f64| {
             let middle = (lows + highs) / 2.0;
@@ -328,7 +340,7 @@ impl Bench<'_> {
         let nets: Vec<NetId> = nets.into_iter().filter(|n| !mains.contains(n)).collect();
         for &net in nets.iter().filter(|_| !is_cold) {
             if let Some(tips) = reach.tips(net) {
-                places.push(Place { take: Take::Volts(net), title: self.asks(Take::Volts(net)), tips, good: volts_at(net, &goods_volts, 0.0), axis: hot_axis });
+                places.push(Place { take: Take::Volts(net), title: self.asks(Take::Volts(net), None), tips, also: None, good: volts_at(net, &goods_volts, 0.0), axis: hot_axis });
             }
         }
         // Across each part with two ends, from each net to ground, and where solder may join two nets.
@@ -357,19 +369,31 @@ impl Bench<'_> {
         for (&(a, b), across) in &pairs {
             let Some(tips) = self.tips_between(&reach, ground, a, b, *across) else { continue };
             let good = Expect::ohms(cold.ohms(cold.net(a), cold.net(b), &none));
-            places.push(Place { take: Take::Ohms(a, b), title: self.asks(Take::Ohms(a, b)), tips, good, axis: Axis::OHMS });
+            places.push(Place { take: Take::Ohms(a, b), title: self.asks(Take::Ohms(a, b), None), tips, also: None, good, axis: Axis::OHMS });
         }
         let mut diodes: HashMap<u32, Lit> = HashMap::new();
         for part in 0..self.parts.len() as u32 {
             let Some(lit) = self.lit(&cold, part).filter(|l| reach.of(l.anode).is_some() && reach.of(l.cathode).is_some()) else { continue };
             let tips = Tips { red: lit.anode, black: lit.cathode };
-            places.push(Place { take: Take::Diode(part), title: self.asks(Take::Diode(part)), tips, good: lit.shows(&cold, &[], true), axis: Axis::DIODE });
+            places.push(Place { take: Take::Diode(part), title: self.asks(Take::Diode(part), None), tips, also: None, good: lit.shows(&cold, &[], true), axis: Axis::DIODE });
             diodes.insert(part, lit);
         }
-        for f in &found {
-            let Wrong::Joint(r) = f.wrong else { continue };
-            if let Some(tips) = self.tips_joint(&reach, r) {
-                places.push(Place { take: Take::Joint(r), title: self.asks(Take::Joint(r)), tips, good: Expect::ohms((0.0, 0.3)), axis: Axis::OHMS });
+        let clamps = Clamps::of(self);
+        for net in clamps.nets().into_iter().filter(|n| !mains.contains(n)) {
+            let Some(tips) = reach.tips(net).map(|t| Tips { red: t.black, black: t.red }) else { continue };
+            let take = Take::Clamp(net);
+            places.push(Place { take, title: self.asks(take, None), tips, also: None, good: clamps.shows(&cold, net, Wrong::Nothing, &[]), axis: Axis::DIODE });
+        }
+        let joints: BTreeSet<PadRef> = found.iter().filter_map(|f| if let Wrong::Joint(r) = f.wrong { Some(r) } else { None }).collect();
+        let mut covered: BTreeSet<PadRef> = BTreeSet::new();
+        for &r in &joints {
+            if covered.contains(&r) {
+                continue;
+            }
+            if let Some(tips) = self.tips_joint(&reach, r, &joints, &covered) {
+                let also = Some(tips.black).filter(|b| joints.contains(b));
+                covered.extend(also);
+                places.push(Place { take: Take::Joint(r), title: self.asks(Take::Joint(r), also), tips, also, good: Expect::ohms((0.0, 0.3)), axis: Axis::OHMS });
             }
         }
 
@@ -429,8 +453,16 @@ impl Bench<'_> {
                         }
                         lit.shows(&cold, bends, w.diode != Some(part))
                     }
+                    Take::Clamp(net) => {
+                        let bends = w.cold.first().map_or(&[][..], |b| &b[..]);
+                        let wrong = found[w.entry].wrong;
+                        if !clamps.is_near(&cold, net, wrong, bends) {
+                            continue;
+                        }
+                        clamps.shows(&cold, net, wrong, bends)
+                    }
                     // Through the rest of the board some ohms may be left.
-                    Take::Joint(r) if w.joint == Some(r) => Expect::ohms((30.0, f64::INFINITY)),
+                    Take::Joint(r) if w.joint.is_some() && (w.joint == Some(r) || w.joint == place.also) => Expect::ohms((30.0, f64::INFINITY)),
                     Take::Joint(_) => continue,
                 };
                 if now.differs(&place.good) {
@@ -452,11 +484,12 @@ impl Bench<'_> {
             sums[faults::share(&f.wrong).0] += f.weight;
         }
         let total: f64 = found.iter().zip(&is_seen).filter(|f| *f.1).map(|f| faults::share(&f.0.wrong)).collect::<BTreeMap<usize, f64>>().values().sum();
-        let mut guesses: Vec<Guess> = ways.iter().map(|(w, [weight, _], _)| {
+        let can_fail = self.can_fail();
+        let mut guesses: Vec<Guess> = ways.iter().map(|(w, [weight, _], volts)| {
             let f = &found[w.entry];
             let (kind, share) = faults::share(&f.wrong);
             let weight = if is_seen[w.entry] { weight / sums[kind].max(1e-9) * share / total.max(1e-9) } else { 0.0 };
-            Guess { entry: w.entry as u32, weight }
+            Guess { entry: w.entry as u32, weight, stops: self.stops(f.wrong, &goods.right[0], volts.first().map(|v| &v[..]), &can_fail) }
         }).collect();
         /// A board at which a meter finds nothing, though it does nothing.
         const NOTHING_SEEN: f64 = 0.02;
@@ -470,11 +503,11 @@ impl Bench<'_> {
         }
         let mut entries: Vec<Entry> = found.iter().zip(&is_seen).map(|(f, seen)| self.worded(f.wrong, &f.spots, !seen)).collect();
         entries.push(self.worded(Wrong::Nothing, &[], false));
-        guesses.push(Guess { entry: entries.len() as u32 - 1, weight: NOTHING_SEEN });
+        guesses.push(Guess { entry: entries.len() as u32 - 1, weight: NOTHING_SEEN, stops: Stops::default() });
         let (cautions, feeds) = (self.cautions(is_cold), self.feeds(&goods.right[0], &fed));
         // Places that never show anything else than on a good board tell nothing.
         let (places, changed) = places.into_iter().zip(changed).filter(|p| !p.1.is_empty()).unzip();
-        Ok(Hunt { cautions, feeds, is_cold, places, entries, left_out, guesses, changed })
+        Ok(Hunt { cautions, feeds, is_cold, places, entries, can_fail, left_out, guesses, changed })
     }
 
     /// Where the tips go for ohms between two nets: at parts other than the one between them if they can be reached as well, since
@@ -491,13 +524,21 @@ impl Bench<'_> {
         Some(Tips { red: best(a)?, black: best(b)? })
     }
 
-    /// From a leg to another pad on its net. None where no tip gets at the leg, as under a flat package.
-    fn tips_joint(&self, reach: &Reach, r: PadRef) -> Option<Tips> {
+    /// From a leg to another one on its net that may be loose too, so that one reading tells of both, or to any pad.
+    /// None where no tip gets at the leg, as under a flat package.
+    fn tips_joint(&self, reach: &Reach, r: PadRef, joints: &BTreeSet<PadRef>, covered: &BTreeSet<PadRef>) -> Option<Tips> {
         let view = self.view();
-        let name = view.footprint(r.part).lib_id.to_uppercase();
         let hides = ["BGA", "QFN", "DFN", "SON", "LGA", "WLCSP", "CSP", "LCC", "MLF", "MODULE", "RF_", "FLIPCHIP"];
-        if hides.iter().any(|w| name.contains(w)) {
+        let is_hidden = |part: u32| {
+            let name = view.footprint(part).lib_id.to_uppercase();
+            hides.iter().any(|w| name.contains(w))
+        };
+        if is_hidden(r.part) {
             return None;
+        }
+        let legs = view.on(view.net(r)).iter().filter(|o| o.part != r.part && joints.contains(o) && !covered.contains(o) && !is_hidden(o.part));
+        if let Some(black) = legs.copied().min() {
+            return Some(Tips { red: r, black });
         }
         let far = view.on(view.net(r)).iter().filter(|o| o.part != r.part).filter_map(|o| Some((reach.of(*o)?, *o)));
         let black = far.max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1)))?.1;
@@ -550,7 +591,6 @@ impl Lit {
         all.extend(bends.iter().filter(|b| !self.own.contains(b)));
         let (low, high) = cold.ohms(self.nodes.0, self.nodes.1, &cold.bent(&all));
         let (least, most) = if is_good { self.volts } else { (3.0, 3.0) };
-        let cap = |v: f64| if v > SHOWS { 3.0 } else { v };
         Expect::between(cap(least.min(SENDS * low)), cap(most.min(SENDS * high)), 0.03, 0.0)
     }
 }

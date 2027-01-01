@@ -1,6 +1,6 @@
 //! What readings tell: which faults fit, and where the next reading tells the most.
 
-use super::{Hunt, Take, Wrong};
+use super::{Hunt, Seen, Take, Wrong};
 use rayon::prelude::*;
 
 /// So often a reading is simply wrong: the tip slipped, the wrong pad, the wrong range.
@@ -10,7 +10,7 @@ pub(super) const OPEN: f64 = 2e6;
 /// What is likelier than this after all others is told as found.
 const SURE: f64 = 0.9;
 /// Less than this is not worth another measurement, in bits.
-const LITTLE: f64 = 0.02;
+const LITTLE: f64 = 0.001;
 
 /// What a meter can show at a place, on a scale on which equal steps count alike.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -21,7 +21,7 @@ pub(super) struct Axis {
 }
 
 impl Axis {
-    pub const OHMS: Axis = Axis { low: 0.0, high: 14.51, is_ohms: true };
+    pub const OHMS: Axis = Axis { low: 0.0, high: 18.42, is_ohms: true };
     pub const DIODE: Axis = Axis { low: 0.0, high: 3.05, is_ohms: false };
 
     pub fn volts(low: f64, high: f64) -> Axis {
@@ -35,7 +35,7 @@ impl Axis {
 }
 
 fn ohms_as(ohms: f64) -> f64 {
-    (1.0 + ohms.clamp(0.0, OPEN)).ln()
+    (1.0 + ohms.clamp(0.0, 1e8)).ln()
 }
 
 /// What a meter shows at a place, as far as that is known: anything between two values, and a bit beyond.
@@ -90,6 +90,10 @@ impl Expect {
 
     /// How dense readings are at `x`.
     fn density(&self, x: f64, axis: &Axis) -> f64 {
+        // A meter shows the same for all that is too much for it.
+        if axis.is_ohms && x >= ohms_as(OPEN) {
+            return (1.0 - self.part(ohms_as(OPEN))).max(0.0) / (axis.high - ohms_as(OPEN));
+        }
         let (low, high, sigma) = (f64::from(self.low), f64::from(self.high), f64::from(self.sigma));
         let own = if self.is_narrow() {
             bell((x - (low + high) / 2.0) / sigma) / sigma
@@ -112,7 +116,7 @@ impl Expect {
         if !axis.is_ohms {
             return (low, high);
         }
-        let back = |x: f64| if x >= axis.high - 0.1 { f64::INFINITY } else { (x.exp() - 1.0).max(0.0) };
+        let back = |x: f64| if x >= ohms_as(OPEN) { f64::INFINITY } else { (x.exp() - 1.0).max(0.0) };
         (back(low), back(high))
     }
 
@@ -144,12 +148,13 @@ pub struct Outcome {
 }
 
 /// So many steps a scale is cut into.
-const BINS: usize = 96;
+const BINS: usize = 160;
 
 impl Hunt {
     /// How well each guess fits what was read.
-    fn fits(&self, read: &[(usize, f64)]) -> Vec<f64> {
-        let mut out: Vec<f64> = self.guesses.iter().map(|g| g.weight.max(0.0).ln()).collect();
+    fn fits(&self, seen: &[Seen], read: &[(usize, f64)]) -> Vec<f64> {
+        let count = self.can_fail.len();
+        let mut out: Vec<f64> = self.guesses.iter().map(|g| g.weight.max(0.0).ln() + seen.iter().map(|s| g.stops.fits(*s, count).ln()).sum::<f64>()).collect();
         let mut done: Vec<usize> = Vec::new();
         for &(place, _) in read {
             if done.contains(&place) {
@@ -203,6 +208,8 @@ impl Hunt {
             let reach = 4.0 * f64::from(e.sigma);
             let at = |x: f64| ((x - p.axis.low) / step).floor().clamp(0.0, BINS as f64 - 1.0) as usize;
             let (from, to) = (at(f64::from(e.low) - reach), at(f64::from(e.high) + reach));
+            // All that a meter can't show counts as one.
+            let open = if p.axis.is_ohms { at(ohms_as(OPEN)) } else { BINS };
             let mut last = 0.0;
             for (i, slot) in out.iter_mut().enumerate() {
                 *slot = even;
@@ -211,6 +218,11 @@ impl Hunt {
                     *slot += most * (next - last);
                     last = next;
                 }
+            }
+            if open < BINS {
+                let all: f64 = out[open..].iter().sum();
+                out[open..].fill(0.0);
+                out[open] = all;
             }
             out
         };
@@ -248,8 +260,8 @@ impl Hunt {
     }
 
     /// What was read at places, by their places in [`Hunt::places`]. `skips` are places that nobody can get at.
-    pub fn judge(&self, read: &[(usize, f64)], skips: &[usize]) -> Outcome {
-        let fits = self.fits(read);
+    pub fn judge(&self, seen: &[Seen], read: &[(usize, f64)], skips: &[usize]) -> Outcome {
+        let fits = self.fits(seen, read);
         let shares = self.shares(&fits);
         let mut suspects: Vec<Suspect> = shares.iter().enumerate().filter(|s| *s.1 > 1e-4).map(|(entry, share)| Suspect { entry, share: *share }).collect();
         suspects.sort_by(|a, b| b.share.total_cmp(&a.share).then(a.entry.cmp(&b.entry)));
@@ -291,8 +303,8 @@ impl Hunt {
     }
 
     /// What it would show with one of the suspects, at least and at most.
-    pub fn range_with(&self, place: usize, entry: usize, read: &[(usize, f64)]) -> Option<(f64, f64)> {
-        let fits = self.fits(read);
+    pub fn range_with(&self, place: usize, entry: usize, seen: &[Seen], read: &[(usize, f64)]) -> Option<(f64, f64)> {
+        let fits = self.fits(seen, read);
         let own = self.guesses.iter().enumerate().filter(|(_, g)| g.entry as usize == entry);
         let guess = own.max_by(|a, b| fits[a.0].total_cmp(&fits[b.0]))?.0;
         let p = &self.places[place];

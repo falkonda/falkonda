@@ -7,7 +7,8 @@
 
 use super::cold::{Bend, Cold};
 use super::faults::Found;
-use super::{Hunt, Lit, OFF, Outcome, Spot, Take, Wrong};
+use super::clamps::Clamps;
+use super::{Hunt, Lit, OFF, Outcome, Seen, Spot, Take, Wrong};
 use crate::element::{Curve, Does, Element, End};
 use crate::input::NOBODY;
 use crate::trial::Change;
@@ -73,6 +74,8 @@ pub struct Hidden {
     pub entry: usize,
     /// More about it, such as the value that a resistor has.
     pub more: String,
+    /// What somebody sees without a meter.
+    pub seen: Option<Seen>,
     /// What is there at each place of the hunt.
     there: Vec<f64>,
     seed: u64,
@@ -189,7 +192,8 @@ impl Hunt {
             // Solder likes small gaps. All else is as likely as its neighbour.
             let weights: Vec<f64> = own.iter().map(|f| if wanted == 1 { f.spots.iter().map(Spot::weight).sum() } else { 1.0 }).collect();
             let Some(found) = own.get(dice.one_of(&weights)) else { continue };
-            if let Some(hidden) = self.hide_this(bench, &cold, &goods, found, dice) {
+            // What nobody notices, nobody looks for, such as one of ten capacitors that is missing.
+            if let Some(hidden) = self.hide_this(bench, &cold, &goods, found, dice).filter(|h| h.seen.is_some()) {
                 return Some(hidden);
             }
         }
@@ -214,6 +218,17 @@ impl Hunt {
             let (low, high) = (low.max(0.01), high.max(0.01));
             (low.ln() + (high.ln() - low.ln()) * part).exp()
         };
+        let stops = bench.stops(found.wrong, &goods.right[0], Some(&volts[..]).filter(|v| !v.is_empty()), &self.can_fail);
+        let seen = if f64::from(stops.all) > 0.5 && dice.part() < f64::from(stops.all) {
+            Some(Seen::Nothing)
+        } else if stops.parts.is_empty() {
+            None
+        } else if dice.part() < 0.05 {
+            Some(Seen::Fails(self.can_fail[dice.below(self.can_fail.len())]))
+        } else {
+            Some(Seen::Fails(stops.parts[dice.one_of(&stops.parts.iter().map(|p| f64::from(p.1)).collect::<Vec<_>>())].0))
+        };
+        let clamps = Clamps::of(bench);
         let bent = cold.bent(&bends);
         let there = self.places.iter().enumerate().map(|(i, place)| {
             let mut own = Dice::new(seed, i as u64 + 1);
@@ -225,20 +240,21 @@ impl Hunt {
                     between(low, high, part) + 0.1 + 0.3 * own.part()
                 }
                 Take::Diode(p) => bench.lit(cold, p).map_or(3.0, |lit| lit.there(cold, &bends, way.diode != Some(p), part)),
-                Take::Joint(r) if way.joint == Some(r) => between(100.0, 1e8, part),
+                Take::Clamp(net) => clamps.there(cold, net, found.wrong, &bends, part, own.part() < 0.03),
+                Take::Joint(r) if way.joint.is_some() && (way.joint == Some(r) || way.joint == place.also) => between(100.0, 1e8, part),
                 Take::Joint(_) => 0.1 + 0.4 * part,
             }
         }).collect();
-        Some(Hidden { entry, more, there, seed })
+        Some(Hidden { entry, more, seen, there, seed })
     }
 
     /// Lets the hunt look for a hidden fault by itself, with so many measurements at most. Gives what it says after each.
-    pub fn seek(&self, hidden: &Hidden, most: usize, slip: Option<Slip>) -> Vec<Outcome> {
+    pub fn seek(&self, hidden: &Hidden, seen: &[Seen], most: usize, slip: Option<Slip>) -> Vec<Outcome> {
         let mut read = Vec::new();
-        let mut out = vec![self.judge(&read, &[])];
+        let mut out = vec![self.judge(seen, &read, &[])];
         while let Some(next) = out.last().and_then(|o| o.next).filter(|_| read.len() < most) {
             read.push((next, hidden.read(self, next, read.len(), slip)));
-            out.push(self.judge(&read, &[]));
+            out.push(self.judge(seen, &read, &[]));
         }
         out
     }
@@ -252,8 +268,8 @@ impl Hidden {
         let there = self.there[place];
         let shown = match take {
             Take::Volts(_) => there * dice.around(OFF.0) + 0.005 * dice.around(1.0) - 0.005,
-            Take::Diode(_) => if there > 2.9 { 3.0 } else { there * dice.around(0.01) },
-            _ => if there > 2e7 { f64::INFINITY } else { there * dice.around(0.01) },
+            Take::Diode(_) | Take::Clamp(_) => if there > 2.9 { 3.0 } else { there * dice.around(0.01) },
+            _ => if there > 2e6 { f64::INFINITY } else { there * dice.around(0.01) },
         };
         match slip {
             Some(Slip::Off(at, by)) if at == count => shown * (1.0 + by),
@@ -263,7 +279,7 @@ impl Hidden {
                     let all: Vec<f64> = hunt.places.iter().zip(&self.there).filter(|p| p.0.take.has_power()).map(|p| *p.1).collect();
                     if dice.part() < 0.3 { 0.0 } else { all[dice.below(all.len())] }
                 }
-                Take::Diode(_) => 3.0 * dice.part(),
+                Take::Diode(_) | Take::Clamp(_) => 3.0 * dice.part(),
                 _ => if dice.part() < 0.4 { f64::INFINITY } else { 10f64.powf(7.0 * dice.part() - 0.5) },
             },
             _ => shown,
