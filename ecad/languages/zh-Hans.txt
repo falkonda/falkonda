@@ -9388,3836 +9388,3836 @@ Wires stay where they are
 ~ 导线留在原位
 
 Tracks follow what moves
-?
+~ 走线跟随移动的对象
 
 Tracks stay where they are
-?
+~ 走线留在原位
 
 Left where it was, as it would join {names} there. Ctrl Shift Z puts it there anyway
-?
+~ 留在原处，因为在那里会连接 {names}。按 Ctrl Shift Z 仍然放到那里
 
 Flip
-?
+~ 翻面
 
 Rotate
-?
+~ 旋转
 
 Place names and values
-?
+~ 放置位号和值
 
 This net has no wires on this sheet
-?
+~ 这个网络在这张图纸上没有导线
 
 Deleted the wires of the net. Ctrl Z brings them back
-?
+~ 已删除该网络的导线。按 Ctrl Z 恢复
 
 This net has no tracks to delete
-?
+~ 这个网络没有可删除的走线
 
 Deleted {routes} track or via. Ctrl Z brings them back|Deleted {routes} tracks and vias. Ctrl Z brings them back
-?
+~ 已删除 {routes} 条走线和过孔。按 Ctrl Z 恢复
 
 Select parts or tracks first
-?
+~ 请先选择元件或走线
 
 Lock
-?
+~ 锁定
 
 Unlock
-?
+~ 解锁
 
 Unlocked
-?
+~ 已解锁
 
 Undone
-?
+~ 已撤消
 
 Done again
-?
+~ 已重做
 
 {word}: {1}
-?
+~ {word}：{1}
 
 Nothing to undo
-?
+~ 没有可撤消的操作
 
 Nothing to redo
-?
+~ 没有可重做的操作
 
 {1}   Finding room for the tracks… Esc takes them as they are
-?
+~ {1}   正在为走线寻找空间… Esc 按现在的样子采用
 
 T leaves wires
-?
+~ T 不带导线
 
 T takes wires along
-?
+~ T 带上导线
 
 T leaves tracks
-?
+~ T 不带走线
 
 T takes tracks along
-?
+~ T 带上走线
 
 {turn} turns
-?
+~ {turn} 旋转
 
 {flip} mirrors
-?
+~ {flip} 镜像
 
 {flip} flips
-?
+~ {flip} 翻面
 
 Esc cancels
-?
+~ Esc 取消
 
 Copy of {1}
-?
+~ {1} 的副本
 
 Δ {x}, {y}
-?
+~ Δ {x}，{y}
 
 # ---- name_pair
 
 Select a wire of each of the two nets first, the second one with Shift
-?
+~ 请先在两个网络上各选择一条导线，第二条按住 Shift 选择
 
 {p} and {n} are a pair already
-?
+~ {p} 和 {n} 已经是差分对
 
 {p} and {n} are a pair now, and get routed side by side. Ctrl Z takes it back
-?
+~ {p} 和 {n} 现在是差分对，会并排布线。按 Ctrl Z 撤消
 
 # ---- naming
 
 Type a name
-?
+~ 输入名称
 
 A name of a file cannot have {c} in it
-?
+~ 文件名中不能有 {c}
 
 A name cannot begin or end with a dot
-?
+~ 名称不能以点开头或结尾
 
 There is a {name} already. Type another name
-?
+~ 已经有 {name} 了。请输入另一个名称
 
 your home folder
-?
+~ 你的主文件夹
 
 Name your new board
-?
+~ 为你的新电路板命名
 
 It gets a folder in {1}
-?
+~ 它会在 {1} 中得到一个文件夹
 
 Begin
-?
+~ 开始
 
 Another folder
-?
+~ 其他文件夹
 
 # ---- neat
 
 {moved} thing moved|{moved} things moved
-?
+~ 移动了 {moved} 个对象
 
 {wires} net has new wires|{wires} nets have new wires
-?
+~ {wires} 个网络有新导线
 
 {texts} text has a new place|{texts} texts have new places
-?
+~ {texts} 个文本有新位置
 
 {1}. The connections are the same. Ctrl Z takes it back
-?
+~ {1}。连接保持不变。按 Ctrl Z 撤消
 
 The page could not be tidied up: {e}
-?
+~ 无法整理页面：{e}
 
 The page is tidy already
-?
+~ 页面已经很整齐
 
 The schematic changed meanwhile, so nothing was tidied up
-?
+~ 原理图在此期间有更改，所以没有整理
 
 # ---- newer
 
 All of it is here. Checking and unpacking it.
-?
+~ 已全部下载。正在检查和解压。
 
 {1} % is here.
-?
+~ 已下载 {1} %。
 
 just now
-?
+~ 刚刚
 
 {n} minute ago|{n} minutes ago
-?
+~ {n} 分钟前
 
 {1} hour ago|{1} hours ago
-?
+~ {1} 小时前
 
 {1} day ago|{1} days ago
-?
+~ {1} 天前
 
 {1} week ago|{1} weeks ago
-?
+~ {1} 周前
 
 {1} month ago|{1} months ago
-?
+~ {1} 个月前
 
 {1} year ago|{1} years ago
-?
+~ {1} 年前
 
 • It is fetched while you work, and nothing changes until you restart.
-?
+~ • 它在你工作时下载，重新启动之前不会有任何变化。
 
 • Your designs and settings stay. You are asked about what is not saved.
-?
+~ • 你的设计和设置保持不变。没有保存的内容会先询问你。
 
 • This version is kept. If the new one does not open, this one comes back.
-?
+~ • 这个版本会保留。如果新版本打不开，就会恢复这个版本。
 
 When there is a new one
-?
+~ 有新版本时
 
 {1} is ready
-?
+~ {1} 已准备好
 
 {1} is out
-?
+~ {1} 已发布
 
 Unpacking
-?
+~ 正在解压
 
 New versions
-?
+~ 新版本
 
 This is Falkonda {own}
-?
+~ 这是 Falkonda {own}
 
 It was not installed here, so it can't renew itself. The newest one is on its page.
-?
+~ 它不是通过安装得到的，所以无法自行更新。最新版本在它的网页上。
 
 Open the page
-?
+~ 打开网页
 
 You are back from {v}, so that one only comes when you look for it.
-?
+~ 你已从 {v} 退回，所以只有在你主动查找时才会再提供该版本。
 
 Looked for a new one {1}.
-?
+~ {1}查找过新版本。
 
 Nobody has looked for a new one yet.
-?
+~ 还没有查找过新版本。
 
 Look now
-?
+~ 立即查找
 
 Looking for a new one…
-?
+~ 正在查找新版本…
 
 Falkonda {own} is the newest version
-?
+~ Falkonda {own} 是最新版本
 
 Looked {1}.
-?
+~ {1}查找过。
 
 Falkonda {1} is out
-?
+~ Falkonda {1} 已发布
 
 You have {own}. The new one is {1} MB.
-?
+~ 你的版本是 {own}。新版本大小为 {1} MB。
 
 Get it
-?
+~ 下载
 
 Falkonda {1} is on its way
-?
+~ 正在下载 Falkonda {1}
 
 {1} You can go on with your work.
-?
+~ {1}你可以继续工作。
 
 Falkonda {1} is ready
-?
+~ Falkonda {1} 已准备好
 
 You have {own}. Restarting takes a moment, and your design opens again.
-?
+~ 你的版本是 {own}。重新启动只需片刻，你的设计会再次打开。
 
 Restart into {1}
-?
+~ 重新启动到 {1}
 
 {why}.
-?
+~ {why}。
 
 Every few hours it asks GitHub for the newest version, and tells nothing about you or your designs. You decide when to restart.
-?
+~ 程序每隔几小时向 GitHub 查询最新版本，不发送任何关于你或你的设计的信息。何时重新启动由你决定。
 
 Get new versions automatically
-?
+~ 自动获取新版本
 
 What is new in {1}
-?
+~ {1} 的新内容
 
 Go back to {before}
-?
+~ 退回到 {before}
 
 # ---- noise
 
 {height} mV arrive. A zero is below {low} V and a one above {high} V, and {1} mV are missing.
-?
+~ 到达 {height} mV。低于 {low} V 为 0，高于 {high} V 为 1，还差 {1} mV。
 
 {height} mV arrive. A zero is below {low} V and a one above {high} V, and {least} mV are to spare.
-?
+~ 到达 {height} mV。低于 {low} V 为 0，高于 {high} V 为 1，还有 {least} mV 余量。
 
 {height} mV arrive, {1} mV are needed.
-?
+~ 到达 {height} mV，需要 {1} mV。
 
 {height} mV arrive. How much it needs is not known.
-?
+~ 到达 {height} mV。需要多少未知。
 
 , which is enough
-?
+~ ，已经足够
 
 {1}: {2} mV{then}.
-?
+~ {1}：{2} mV{then}。
 
 MHz
-?
+~ MHz
 
 Mbit/s
-?
+~ Mbit/s
 
 with a cable at {1}
-?
+~ {1} 处接电缆时
 
 with all cables
-?
+~ 接上所有电缆时
 
 {by} dB over the limit at {1} MHz, {with}.
-?
+~ {with}，在 {1} MHz 超出限值 {by} dB。
 
 {by} dB under the limit at {1} MHz, {with}.
-?
+~ {with}，在 {1} MHz 低于限值 {by} dB。
 
 , as its name or part says
-?
+~ ，根据其名称或元件判断
 
 , the most that such a line does
-?
+~ ，这类线路的最高速度
 
 , which is a guess
-?
+~ ，为猜测
 
 {1} {unit}{known}
-?
+~ {1} {unit}{known}
 
 Sent by {1} at {speed_words}.
-?
+~ 由 {1} 以 {speed_words} 发送。
 
 {bare} mm of it have no ground plane below. Close that gap first.
-?
+~ 其中 {bare} mm 下方没有地平面。请先补上这个缺口。
 
 The regulator {1} switches at {speed_words}.
-?
+~ 稳压器 {1} 的开关频率为 {speed_words}。
 
 Its loop with {c} is {around} mm around. Closer is quieter.
-?
+~ 它与 {c} 的环路一圈长 {around} mm。越近越安静。
 
 {by} dB less with a resistor of a few ohms at its boot capacitor.
-?
+~ 在它的自举电容处加一个几欧姆的电阻，可降低 {by} dB。
 
 {by} dB less with a slower setting of the pin, or a resistor right at it.
-?
+~ 把引脚设为较慢的档位，或紧靠引脚加一个电阻，可降低 {by} dB。
 
 {by} dB less with a ferrite around the cable.
-?
+~ 在电缆上套一个磁环，可降低 {by} dB。
 
 {1} GHz
-?
+~ {1} GHz
 
 {1} MHz
-?
+~ {1} MHz
 
 The edge at {1}
-?
+~ {1} 处的边沿
 
 {1}: {2} %
-?
+~ {1}：{2} %
 
 From {1} to {2} V, and between {3} and {4} V on the way.
-?
+~ 从 {1} 到 {2} V，途中在 {3} 和 {4} V 之间。
 
 It gets there from {1} without ringing.
-?
+~ 它从 {1} 到达那里，没有振铃。
 
 It is calm {calm} after it left {1}.
-?
+~ 离开 {1} 后 {calm} 稳定下来。
 
 With the pin of {1} at its strongest setting it would ring. Leave it at a lower one.
-?
+~ {1} 的引脚设为最强档时会出现振铃。请保持在较低档。
 
 The voltage shoots {1} % past where it should stop.
-?
+~ 电压超过应停下的值 {1} %。
 
 The voltage falls {1} % back after it arrived.
-?
+~ 电压到达后回落 {1} %。
 
 {1} may count it twice.
-?
+~ {1} 可能会把它计为两次。
 
 Put {ohms} ohms into the line right at {1}. Then {left} % are left.
-?
+~ 紧靠 {1} 在线路中串联 {ohms} Ω。这样还剩 {left} %。
 
 No resistor alone calms it: its branches are too long. Lead the track from chip to chip instead.
-?
+~ 仅靠电阻不能使它平静：分支太长。请改为从芯片到芯片依次走线。
 
 Decibels, and the limit in red
-?
+~ 分贝，红色为限值
 
 {1}: {v} dB
-?
+~ {1}：{v} dB
 
 {1} {unit}
-?
+~ {1} {unit}
 
 \? MHz
-?
+~ \? MHz
 
 all calm
-?
+~ 全部平静
 
 {wild} of {n} ring
-?
+~ {n} 条中有 {wild} 条振铃
 
 Clocks and plain logic
-?
+~ 时钟和普通逻辑信号
 
 Calm
-?
+~ 平静
 
 Show the {left}
-?
+~ 显示 {left} 条
 
 no limit known
-?
+~ 限值未知
 
 all arrive
-?
+~ 全部能到达
 
 {shut} of {n} too weak
-?
+~ {n} 条中有 {shut} 条太弱
 
 Fast pairs and memory
-?
+~ 高速差分对和存储器
 
 What arrives, against what the receiver needs. Below 100 % is too little.
-?
+~ 到达的幅度与接收端所需幅度之比。低于 100 % 表示不足。
 
 Radio noise, against FCC and CE
-?
+~ 辐射发射，对照 FCC 和 CE
 
 This takes 10 to 30 seconds.
-?
+~ 需要 10 到 30 秒。
 
 Not known: {e}.
-?
+~ 未知：{e}。
 
 Up to 10 dB off either way, so this is never a pass. It says where to look first.
-?
+~ 偏差最多 10 dB，偏高偏低都有可能，所以绝不代表通过测试。它说明应先查看哪里。
 
 {1} dB over
-?
+~ 超出 {1} dB
 
 Its real speed
-?
+~ 它的实际速度
 
 How fast are these?
-?
+~ 这些信号有多快？
 
 Nothing says it, so they are left out. Type the speed of those that are fast.
-?
+~ 没有任何信息说明它们的速度，所以没有计入。请输入其中高速信号的速度。
 
 Noise: a board that a university measured came out 1.6 dB too high on average, and 9 dB at worst. On yours the speed and the edges of most signals are only what is usual, also where a maker tells more. Only a test house can say that a device passes.
-?
+~ 噪声：对一块由大学实测过的电路板，计算结果平均偏高 1.6 dB，最差偏高 9 dB。在你的电路板上，多数信号的速度和边沿只是常见值，即使制造商提供了更多数据。只有测试机构才能判定设备是否通过。
 
 Not in it: supply planes that ring, cables that carry signals themselves, and what goes back into the supply.
-?
+~ 未包含：电源平面的谐振、本身传输信号的电缆，以及传回电源的部分。
 
 Edges: how strong and steep a chip is depends on its settings. With the file of its maker they are mostly within 2 % of what the maker measured, else only usual. Pins at their quickest setting ring more, so leave them at a slower one.
-?
+~ 边沿：芯片的驱动强度和边沿快慢取决于它的设置。有了制造商的文件，结果多数与制造商实测值相差不超过 2 %，否则只是常见值。引脚设为最快档时振铃更大，请保持在较慢档。
 
 Fast pairs: the worst case of all bits, without the jitter and noise of the chips.
-?
+~ 高速差分对：所有比特的最坏情况，不含芯片的抖动和噪声。
 
 # ---- number
 
 . {keys} again numbers all anew
-?
+~ 。再按 {keys} 重新编号全部元件
 
 1 part has a new number
-?
+~ 1 个元件有新编号
 
 {n} parts have new numbers
-?
+~ {n} 个元件有新编号
 
 {words}{board}
-?
+~ {words}{board}
 
 Unnumbered
-?
+~ 未编号的
 
 All, units anew
-?
+~ 全部，单元也重新分配
 
 Which parts
-?
+~ 哪些元件
 
 By columns
-?
+~ 按列
 
 By rows
-?
+~ 按行
 
 Order on a page
-?
+~ 页面上的顺序
 
 First on sheet 2
-?
+~ 图纸 2 的起始编号
 
 Leading zeros
-?
+~ 前导零
 
 Nothing changes
-?
+~ 没有变化
 
 All have a number already. {n} would get another one
-?
+~ 全部已有编号。{n} 个会得到另一个编号
 
 {n} part gets a new number|{n} parts get new numbers
-?
+~ {n} 个元件得到新编号
 
 Number them
-?
+~ 编号
 
 Number them anew
-?
+~ 重新编号
 
 # ---- order
 
 There is only one page
-?
+~ 只有一页
 
 The {count} pages are numbered in their order. Drag one in the list of sheets to move it
-?
+~ {count} 页已按顺序编号。在图纸列表中拖动即可移动
 
 The pages are in their order already. Drag one in the list of sheets to move it
-?
+~ 页面已按顺序排列。在图纸列表中拖动即可移动
 
 That is page {number} now. All others stay in their order
-?
+~ 它现在是第 {number} 页。其他页面保持顺序
 
 Order of the pages
-?
+~ 页面顺序
 
 The order did not change: {e}
-?
+~ 顺序没有更改：{e}
 
 # ---- oven
 
 Worked out for an oven with hot air. Ovens differ, so it can be off by half.
-?
+~ 按热风回流炉计算。回流炉各不相同，误差可能达到一半。
 
 # ---- own_keys
 
 Keyboard shortcuts
-?
+~ 键盘快捷键
 
 The script {1} is no longer there
-?
+~ 脚本 {1} 已不存在
 
 Find a tool by its name
-?
+~ 按名称查找工具
 
 Press the keys for {1}, up to three one after the other, or a side button of the mouse. Esc leaves it as it is.
-?
+~ 请按下 {1} 的快捷键，最多依次按三个，或者按鼠标侧键。Esc 保持不变。
 
 {1} is free. Press more keys, or Enter to take it.
-?
+~ {1} 未被占用。可以继续按键，或者按 Enter 采用。
 
 {1} will no longer do this: {2}. Enter takes it anyway.
-?
+~ {1} 将不再执行：{2}。按 Enter 仍然采用。
 
 Use these keys
-?
+~ 使用这些键
 
 Click on the keys of a tool to choose others. Those of a tool that you change work beside the usual ones, as long as nothing else needs them.
-?
+~ 点击工具的按键可以选择其他按键。更改后的按键与常用按键同时有效，只要没有其他功能需要它们。
 
 Key for a script…
-?
+~ 脚本的快捷键…
 
 Your scripts
-?
+~ 你的脚本
 
 {1}  (schematic)
-?
+~ {1}（原理图）
 
 {1}  (board)
-?
+~ {1}（电路板）
 
 No tool has this name
-?
+~ 没有这个名称的工具
 
 Press keys…
-?
+~ 请按键…
 
 Add
-?
+~ 添加
 
 # ---- packs
 
 Anything. They need not even name me
-?
+~ 可以做任何事，不必提到我的名字
 
 Anything, as long as they name me
-?
+~ 可以做任何事，只要注明我的名字
 
 The same, and what they change stays open for all
-?
+~ 同上，而且他们更改的内容也要对所有人开放
 
 {n} footprint|{n} footprints
-?
+~ {n} 个封装
 
 no licence is told
-?
+~ 没有注明许可证
 
 by {1}
-?
+~ 作者 {1}
 
 Your own
-?
+~ 你自己的
 
 Share them…
-?
+~ 共享…
 
 Give to everyone…
-?
+~ 提供给所有人…
 
 Add files…
-?
+~ 添加文件…
 
 Counting them
-?
+~ 正在计数
 
 None yet. Take files from a maker, or drop them here
-?
+~ 还没有。请使用制造商提供的文件，或者把文件拖到这里
 
 {1} and {2}
-?
+~ {1} 和 {2}
 
 {1} footprint|{1} footprints
-?
+~ {1} 个封装
 
 Shared with your team
-?
+~ 与你的团队共享
 
 Open…
-?
+~ 打开…
 
 Share with a team…
-?
+~ 与团队共享…
 
 Packs from others
-?
+~ 其他人的库包
 
 None yet. A pack brings many parts at once, from a friend, a team or a website.
-?
+~ 还没有。一个库包一次带来许多元件，可以来自朋友、团队或网站。
 
 Bring it back
-?
+~ 恢复
 
 Goes when this window closes
-?
+~ 关闭这个窗口后移除
 
 {1} of {2}
-?
+~ {1}/{2}
 
 Load all, {1}
-?
+~ 全部加载，{1}
 
 Works offline
-?
+~ 可离线使用
 
 A pack that came as a file is dropped here. Of one with an address, a part is loaded when you take it. Load all of it to work without a network.
-?
+~ 以文件形式得到的库包，拖到这里即可。有网址的库包，在你使用某个元件时才加载它。要离线使用，请全部加载。
 
 You have no parts of your own yet. Make one from a data sheet, or add files. Then it can go to everyone.
-?
+~ 你还没有自己的元件。请根据数据手册制作一个，或者添加文件。然后就可以提供给所有人。
 
 Everybody who uses Falkonda can find your part then. A program and a person look at it first. You need a free account at GitHub.
-?
+~ 这样每个使用 Falkonda 的人都能找到你的元件。会先由程序和人检查。你需要一个免费的 GitHub 账号。
 
 Such as Texas Instruments
-?
+~ 例如 Texas Instruments
 
 Data sheet
-?
+~ 数据手册
 
 Its address: https://…
-?
+~ 它的网址：https://…
 
 Such as Step-down converter, 3 A, SOT-23-6
-?
+~ 例如：降压转换器，3 A，SOT-23-6
 
 Give only what you drew yourself, or made with Falkonda. Files from part sites and makers may not be handed on.
-?
+~ 只提供你自己绘制的或用 Falkonda 制作的内容。元件网站和制造商的文件可能不允许转发。
 
 {1} 3D model|{1} 3D models
-?
+~ {1} 个 3D 模型
 
 Everything is in it.
-?
+~ 全部都在里面。
 
 What others get in another way
-?
+~ 其他人需要从别处获取的内容
 
 Send the file to others: they drop it on this program. Or put it on a website: then they only need its address.
-?
+~ 把文件发送给其他人：拖到这个程序上即可。或者放到网站上：这样只需要它的网址。
 
 Your parts become one file, with their 3D models inside and no path of this computer.
-?
+~ 你的元件会成为一个文件，其中包含 3D 模型，不含这台计算机的任何路径。
 
 How others find it in their list
-?
+~ 其他人在列表中看到的名称
 
 Made by
-?
+~ 制作者
 
 Who others thank for it
-?
+~ 其他人应感谢的人
 
 What others may do with them
-?
+~ 其他人可以用它们做什么
 
 Share only what is yours to give. Files that you took from a maker or a website often have rules of their own.
-?
+~ 只共享你有权提供的内容。来自制造商或网站的文件往往有自己的规定。
 
 Give it a name
-?
+~ 请给它命名
 
 Tick what goes along
-?
+~ 勾选要包含的内容
 
 Say what others may do
-?
+~ 说明其他人可以做什么
 
 Say who made them
-?
+~ 说明制作者是谁
 
 The file could not be made: {why}
-?
+~ 无法生成文件：{why}
 
 {name} works without a network now
-?
+~ {name} 现在可以离线使用
 
 This stopped: {1}
-?
+~ 已中止：{1}
 
 There are no parts in it
-?
+~ 里面没有元件
 
 Give a part to everyone
-?
+~ 把元件提供给所有人
 
 Your pack is ready
-?
+~ 你的库包已准备好
 
 Share your parts
-?
+~ 共享你的元件
 
 Packing…
-?
+~ 正在打包…
 
 Give it
-?
+~ 提供
 
 Save the file…
-?
+~ 保存文件…
 
 Make the pack
-?
+~ 制作库包
 
 {name} is ready to be sent
-?
+~ {name} 可以发送了
 
 {name} could not be removed: {e}
-?
+~ 无法移除 {name}：{e}
 
 # ---- page_facts
 
 Label
-?
+~ 标签
 
 Global label
-?
+~ 全局标签
 
 Label to the sheet above
-?
+~ 通往上级图纸的标签
 
 Net class flag
-?
+~ 网络类标志
 
 {1}, upside down
-?
+~ {1}，上下颠倒
 
 {1}, mirrored
-?
+~ {1}，已镜像
 
 Symbol
-?
+~ 符号
 
 In the parts list
-?
+~ 在元件清单中
 
 On the board
-?
+~ 在电路板上
 
 Power symbol
-?
+~ 电源符号
 
 Open this sheet
-?
+~ 打开这张图纸
 
 page {1}
-?
+~ 第 {1} 页
 
 Page
-?
+~ 页面
 
 Sheet
-?
+~ 图纸
 
 Goes to
-?
+~ 通往
 
 Power symbols
-?
+~ 电源符号
 
 Sheets
-?
+~ 图纸
 
 Nets in it
-?
+~ 其中的网络
 
 Bus
-?
+~ 总线
 
 Belongs to
-?
+~ 属于
 
 Bus line
-?
+~ 总线线段
 
 Wire
-?
+~ 导线
 
 Way into a bus
-?
+~ 总线入口
 
 Junction
-?
+~ 结点
 
 Stays unconnected
-?
+~ 保持未连接
 
 Sheet pin
-?
+~ 图纸引脚
 
 Inside the sheet
-?
+~ 图纸内部
 
 Rule area
-?
+~ 规则区域
 
 input
-?
+~ 输入
 
 output
-?
+~ 输出
 
 both ways
-?
+~ 双向
 
 three states
-?
+~ 三态
 
 passive
-?
+~ 无源
 
 free
-?
+~ 自由
 
 not specified
-?
+~ 未指定
 
 power input
-?
+~ 电源输入
 
 power output
-?
+~ 电源输出
 
 open collector
-?
+~ 集电极开路
 
 open emitter
-?
+~ 发射极开路
 
 not connected inside
-?
+~ 内部未连接
 
 # ---- pairs
 
 FR4, as nothing else is said
-?
+~ FR4，因为没有其他说明
 
 what is usual for it
-?
+~ 按常见情况
 
 {1} was good already
-?
+~ {1} 原本就很好
 
 {1} stays as it was, as {but}
-?
+~ {1} 保持原样，因为{but}
 
 . Not all of it, as {b}
-?
+~ 。没有全部完成，因为{b}
 
 {1}: {2}. Before: {3}{more}
-?
+~ {1}：{2}。之前：{3}{more}
 
 {good} of {1} pairs are good now
-?
+~ {1} 个差分对中现在有 {good} 个良好
 
 , {better} are better
-?
+~ ，{better} 个有改善
 
 there was no room
-?
+~ 没有空间
 
 , {left} stay as they were. One of them because {why}
-?
+~ ，{left} 个保持原样。其中一个的原因是{why}
 
 The board was changed meanwhile, so its pairs were left as they are
-?
+~ 电路板在此期间有更改，所以差分对保持原样
 
 You were moving something, so the pairs were left as they are
-?
+~ 你正在移动对象，所以差分对保持原样
 
 This program has a fault there, so nothing was changed
-?
+~ 程序在那里出现故障，所以没有任何更改
 
 That did not work: {e}
-?
+~ 没有成功：{e}
 
 Laying teeth where a line falls behind
-?
+~ 在落后的线上加锯齿形
 
 Mend pairs
-?
+~ 修正差分对
 
 Leading it in a slight zigzag
-?
+~ 让它走轻微的之字形
 
 it is gone
-?
+~ 它已不存在
 
 Zigzag over the glass
-?
+~ 之字形跨过玻纤布
 
 {name} is not connected all the way yet
-?
+~ {name} 尚未全程连通
 
 {name} stays as it was, as {but}
-?
+~ {name} 保持原样，因为{but}
 
 {name}: {1} mm go in a zigzag now. The glass adds {2} instead of {3}, and both lines are {4} mm longer
-?
+~ {name}：{1} mm 现在走之字形。玻纤布带来的时延差从 {3} 变为 {2}，两条线各长了 {4} mm
 
 Say first how the board is built, as no usual stack is known for so many layers
-?
+~ 请先说明电路板的叠层结构，因为这么多层没有已知的常用叠层
 
 Material of the board
-?
+~ 电路板的材料
 
 Set. Fast tracks may need another width now, which Signals and radio noise and the rules tell
-?
+~ 已设置。高速走线现在可能需要另一个宽度，“信号和辐射发射”与规则会说明
 
 Turn the board against the glass
-?
+~ 让电路板相对玻纤布转一个角度
 
 The board lies along the glass again
-?
+~ 电路板重新与玻纤布平行
 
 A remark beside the board and in the drawing asks for it. Say it in your order too, as some factories want more money for it
-?
+~ 电路板旁边和图纸中都有备注提出这一要求。订购时也请说明，因为有些工厂会加价
 
 Following each pair from chip to chip…
-?
+~ 正在从芯片到芯片跟踪每个差分对…
 
 No pair on this board has tracks yet. Two nets are a pair if their names end in + and −, P and N or DP and DM.
-?
+~ 这块电路板上还没有已布线的差分对。两个网络的名称末尾为 + 和 −、P 和 N 或 DP 和 DM 时，就是差分对。
 
 {1} to {2}, {3} mm
-?
+~ {1} 到 {2}，{3} mm
 
 Its lines don't lead from one part to the same other one yet. Connect both first.
-?
+~ 它的两条线还没有从一个元件通到同一个元件。请先把两条都连接好。
 
 How fast it is, in Gbit/s
-?
+~ 速度，单位 Gbit/s
 
 , {1} of {2}
-?
+~ ，{2} 中的 {1}
 
 {1}{count}…
-?
+~ {1}{count}…
 
 Mend it where it happens
-?
+~ 在出现的地方修正
 
 Mend it against that rule
-?
+~ 不顾该规则进行修正
 
 Being behind all the way mostly does more harm than teeth that are a little longer. The check will name the rule.
-?
+~ 全程落后通常比稍长一点的锯齿形危害更大。检查时会指出这条规则。
 
 Where a line falls behind
-?
+~ 线在哪里落后
 
 click to look there
-?
+~ 点击可前往查看
 
 plus by {1}
-?
+~ 正线落后 {1}
 
 minus by {1}
-?
+~ 负线落后 {1}
 
 The glass in the board
-?
+~ 电路板中的玻纤布
 
 Laying it over 400 boards…
-?
+~ 正在 400 块电路板上试算…
 
 Lead it in a slight zigzag
-?
+~ 让它走轻微的之字形
 
 The factory turns the board by {angle}°
-?
+~ 工厂把电路板转 {angle}°
 
 Minus line behind, green before
-?
+~ 负线落后，绿色为修正前
 
 How far the minus line is behind
-?
+~ 负线落后多少
 
 {t} mm: together
-?
+~ {t} mm：并齐
 
 {t} mm: plus {1}
-?
+~ {t} mm：正线落后 {1}
 
 {t} mm: minus {1}
-?
+~ {t} mm：负线落后 {1}
 
 all {1} fine
-?
+~ 全部 {1} 个良好
 
 {bad} of {1} not fine
-?
+~ {1} 个中有 {bad} 个不好
 
 All pairs, the worst first
-?
+~ 所有差分对，最差的在前
 
 Mend all {late} that are behind
-?
+~ 修正全部 {late} 个落后的
 
 {1} at the end
-?
+~ 末端 {1}
 
 {1} on the way
-?
+~ 途中 {1}
 
 {1} by glass
-?
+~ 玻纤布造成 {1}
 
 fine
-?
+~ 良好
 
 What the board is made of
-?
+~ 电路板由什么制成
 
 Material
-?
+~ 材料
 
 Glass
-?
+~ 玻纤布
 
 loss {1}, εr {2}
-?
+~ 损耗 {1}，εr {2}
 
 threads {1} mm apart
-?
+~ 纱线间距 {1} mm
 
 {1} µm rough
-?
+~ 粗糙度 {1} µm
 
 A choice is written into the board, for the factory too. Undo takes it back. Loss and εr are for 10 GHz.
-?
+~ 所选内容会写入电路板，工厂也能看到。可以撤消。损耗和 εr 为 10 GHz 时的值。
 
 # ---- panels
 
 Drop a design to open it, parts to add them, a drawing for the board's edge, or a whole folder
-?
+~ 拖入设计即可打开，拖入元件即可添加，也可以拖入板框图形或整个文件夹
 
 Ctrl K
-?
+~ Ctrl K
 
 Part, net or command
-?
+~ 元件、网络或命令
 
 Search
-?
+~ 搜索
 
 Board
-?
+~ 电路板
 
 To connect
-?
+~ 待连接
 
 Board so far
-?
+~ 目前的电路板
 
 It is still being made.
-?
+~ 仍在生成。
 
 Begin with a part from the list on the left.
-?
+~ 从左侧列表中选一个元件开始。
 
 The parts come from the schematic.
-?
+~ 元件来自原理图。
 
 Click anything to see and change it.
-?
+~ 点击任何对象即可查看和更改。
 
 {done} of {count} done
-?
+~ 已完成 {done}/{count}
 
 Grid {1}
-?
+~ 网格 {1}
 
 {n} to connect
-?
+~ 待连接 {n}
 
 Opening {name}
-?
+~ 正在打开 {name}
 
 Find a part, value, net or command
-?
+~ 查找元件、值、网络或命令
 
 Nothing found.
-?
+~ 没有找到。
 
 Try a part like R1, a net like GND, or a word like wire.
-?
+~ 可以试试元件 R1、网络 GND，或者“导线”这样的词。
 
 # ---- parts
 
 {what}, unit {1} of {reference}
-?
+~ {what}，{reference} 的单元 {1}
 
 {reference}  {what}
-?
+~ {reference}  {what}
 
 Pin {shown} has no pad in this footprint. Choose another footprint.
-?
+~ 引脚 {shown} 在这个封装中没有焊盘。请选择另一个封装。
 
 {n} pins have no pad in this footprint: {shown}. Choose another one.
-?
+~ {n} 个引脚在这个封装中没有焊盘：{shown}。请选择另一个。
 
 {n} pins have no pad in this footprint: {shown} and more. Choose another one.
-?
+~ {n} 个引脚在这个封装中没有焊盘：{shown} 等。请选择另一个。
 
 This part cannot be used: {e}
-?
+~ 无法使用这个元件：{e}
 
 {title}   Click to place it   {turn} turns, {flip} mirrors, Esc ends
-?
+~ {title}   点击放置   {turn} 旋转，{flip} 镜像，Esc 结束
 
 Find a part or a block, such as LM358, 10k 0603 or 12V to 3.3V 1A
-?
+~ 查找元件或图块，例如 LM358、10k 0603 或 12V to 3.3V 1A
 
 Find a power symbol, such as GND or +3V3
-?
+~ 查找电源符号，例如 GND 或 +3V3
 
 Find a footprint, such as 0603 or SOIC-8
-?
+~ 查找封装，例如 0603 或 SOIC-8
 
 Take this one
-?
+~ 采用这个
 
 Place it
-?
+~ 放置
 
 Make by hand
-?
+~ 手动制作
 
 Add from file
-?
+~ 从文件添加
 
 From file
-?
+~ 从文件
 
 Waiting for the datasheet of {coming}
-?
+~ 正在等待 {coming} 的数据手册
 
 Find its datasheet
-?
+~ 查找它的数据手册
 
 Not here? Drop its file on the window
-?
+~ 没有找到？把它的文件拖到窗口上
 
 This is an address
-?
+~ 这是一个网址
 
 Reading the libraries
-?
+~ 正在读取库
 
 No libraries on this computer
-?
+~ 这台计算机上没有库
 
 If a pack of parts is there, all its parts can be found here. Only those that you take are loaded.
-?
+~ 如果那里有元件库包，就能在这里找到它的所有元件。只加载你使用的元件。
 
 Add the pack
-?
+~ 添加库包
 
 Drop a file with it on the window: a part, its datasheet or a pack of parts. Or paste the address of a pack above.
-?
+~ 把包含它的文件拖到窗口上：元件、数据手册或元件库包。或者在上面粘贴库包的网址。
 
 Its datasheet is enough. Save the PDF, and the part is made from it: symbol, footprint and 3D body.
-?
+~ 有数据手册就够了。保存 PDF，就会据此制作元件：符号、封装和 3D 外形。
 
 Ready circuit
-?
+~ 现成电路
 
 Block
-?
+~ 图块
 
 {n} in this design
-?
+~ 这个设计中有 {n} 个
 
 This part cannot be loaded: {e}
-?
+~ 无法加载这个元件：{e}
 
 Looking for the pack
-?
+~ 正在查找库包
 
 Loading, then it is yours
-?
+~ 正在加载，之后就归你使用
 
 Loading
-?
+~ 正在加载
 
 {n} in {units} units, placed one after the other
-?
+~ {n}，共 {units} 个单元，依次放置
 
 Library
-?
+~ 库
 
 Source
-?
+~ 来源
 
 Checked
-?
+~ 已核对
 
 Every pin has a pad
-?
+~ 每个引脚都有焊盘
 
 Order as
-?
+~ 订购型号
 
 KiCad's libraries were not found on this computer, so only the ones that this design has are listed.
-?
+~ 在这台计算机上没有找到 KiCad 的库，所以只列出这个设计自带的库。
 
 # ---- pins
 
 This needs the board and its schematic side by side
-?
+~ 这需要电路板和它的原理图同时打开
 
 Place the parts first. Where they are decides which pins are best
-?
+~ 请先放置元件。它们的位置决定哪些引脚最合适
 
 It knows STM32, RP2040, RP2350, ESP32, nRF52 and ATmega328
-?
+~ 它支持 STM32、RP2040、RP2350、ESP32、nRF52 和 ATmega328
 
 There is no processor here whose pins the app knows. {known}
-?
+~ 这里没有程序了解其引脚的处理器。{known}
 
 The project was closed meanwhile
-?
+~ 工程在此期间被关闭了
 
 The schematic was not changed: {e}
-?
+~ 原理图没有更改：{e}
 
 Remove tracks to old pins
-?
+~ 移除通往旧引脚的走线
 
 The old tracks could not be removed: {e}
-?
+~ 无法移除旧走线：{e}
 
 The pins could not be compared
-?
+~ 无法比较引脚
 
 Most jobs can be done by many pins. From the right ones, tracks are short and don't cross
-?
+~ 多数功能可以由许多引脚完成。选对引脚，走线就短而且不交叉
 
 With better pins
-?
+~ 使用更合适的引脚
 
 Looking for better pins…
-?
+~ 正在寻找更合适的引脚…
 
 Change this pin
-?
+~ 更改这个引脚
 
 Change these {count} pins
-?
+~ 更改这 {count} 个引脚
 
 Write them for the program
-?
+~ 为程序写出引脚
 
 The pins could not be written: {e}
-?
+~ 无法写出引脚：{e}
 
 pins.h and pins.py are in the folder “{FOLDER}” next to the board
-?
+~ pins.h 和 pins.py 在电路板旁边的文件夹“{FOLDER}”中
 
 Changed in the schematic and on the board. The program has to know them too
-?
+~ 原理图和电路板上都已更改。程序也需要知道这些更改
 
 Changes the schematic and the board. Undo takes it back, in each of them
-?
+~ 会更改原理图和电路板。可以在两边分别撤消
 
 1 crossing
-?
+~ 1 处交叉
 
 {1} crossings
-?
+~ {1} 处交叉
 
 {1} mm and {crossings}
-?
+~ {1} mm 和 {crossings}
 
 {1} ({2}): nothing to gain
-?
+~ {1} ({2})：没有改善的余地
 
 as nets that have tracks stay where they are
-?
+~ 因为已有走线的网络保持不动
 
 {1} ({2}) is on good pins: nothing to gain
-?
+~ {1} ({2}) 的引脚已经合适：没有改善的余地
 
 {1} ({2}), in straight lines:
-?
+~ {1} ({2})，按直线计算：
 
 {1} instead of {2}
-?
+~ {1}，原为 {2}
 
 {1}: {2} instead of {3}
-?
+~ {1}：{2}，原为 {3}
 
 {1} on {2}
-?
+~ {1}，在 {2}
 
 Also nets with tracks, which are then laid again
-?
+~ 也包括已有走线的网络，之后会重新布线
 
 # ---- plain
 
 Two sheets have the same name
-?
+~ 两张图纸名称相同
 
 Pin or wire beside the grid
-?
+~ 引脚或导线偏离网格
 
 Pin or label is not connected
-?
+~ 引脚或标签未连接
 
 Input gets no signal
-?
+~ 输入没有信号
 
 Nothing says where this supply comes from
-?
+~ 没有说明这路电源来自哪里
 
 Two pins with one number are on different nets
-?
+~ 编号相同的两个引脚在不同的网络上
 
 Hidden supply pin is joined twice, by a wire and by its name
-?
+~ 隐藏的电源引脚被连接了两次：一次通过导线，一次通过名称
 
 Two pins work against each other
-?
+~ 两个引脚相互冲突
 
 Sheet and page don't have the same connections
-?
+~ 图纸符号与页面的连接不一致
 
 Four wires meet in one point
-?
+~ 四条导线相交于一点
 
 Label lies on more than one wire
-?
+~ 标签压在多条导线上
 
 Pin is marked as unused, but connected
-?
+~ 引脚标记为未使用，却有连接
 
 “Not used” mark without a pin
-?
+~ “未使用”标记没有对应的引脚
 
 Label is not on a wire
-?
+~ 标签不在导线上
 
 Nothing else has the name of this label
-?
+~ 没有其他地方使用这个标签的名称
 
 Two names differ only in capital letters
-?
+~ 两个名称只有大小写不同
 
 Two supplies differ only in capital letters
-?
+~ 两路电源的名称只有大小写不同
 
 Label and supply differ only in capital letters
-?
+~ 标签和电源的名称只有大小写不同
 
 Label for all sheets is there only once
-?
+~ 全局标签只出现了一次
 
 One name for this sheet and for all sheets
-?
+~ 本图纸标签与全局标签同名
 
 One supply name for this sheet and for all sheets
-?
+~ 本图纸电源与全局电源同名
 
 Halves of one part have different footprints
-?
+~ 同一元件的各部分封装不同
 
 Halves of one part put a shared pin on different nets
-?
+~ 同一元件的各部分把共用引脚接到了不同的网络
 
 A bus has different lines on different sheets
-?
+~ 同一总线在不同图纸上包含的线不同
 
 One net has several names
-?
+~ 一个网络有多个名称
 
 Net doesn't belong to the bus it is drawn on
-?
+~ 网络不属于它所连接的总线
 
 Two buses are joined that have no line in common
-?
+~ 两条相连的总线没有共同的线
 
 A bus is joined to a single wire
-?
+~ 总线连接到了单条导线
 
 Ground pin is not on ground
-?
+~ 接地引脚没有接地
 
 Name of a pin looks like a list of pins
-?
+~ 引脚名称看起来像引脚列表
 
 Name of a field begins or ends with a space
-?
+~ 字段名称以空格开头或结尾
 
 Label without a name
-?
+~ 标签没有名称
 
 Power symbol without a name
-?
+~ 电源符号没有名称
 
 Copies of a sheet give their parts the same names
-?
+~ 图纸的多个副本使元件的位号重复
 
 Name of a part doesn't fit its sheet
-?
+~ 元件的位号与所在图纸不符
 
 Pin leads to a pad that the footprint doesn't have
-?
+~ 引脚对应的焊盘在封装中不存在
 
 Connected pin has no pad on the footprint
-?
+~ 已连接的引脚在封装上没有焊盘
 
 Two pins lead to one pad
-?
+~ 两个引脚对应同一个焊盘
 
 A pad is meant for a pin that is gone
-?
+~ 焊盘对应的引脚已不存在
 
 Text with a variable that nobody knows
-?
+~ 文字中有未知的变量
 
 Net class doesn't exist
-?
+~ 网络类不存在
 
 Model for the simulation has a fault
-?
+~ 仿真模型有错误
 
 Wire leads nowhere
-?
+~ 导线没有通到任何地方
 
 Symbol is not in the libraries
-?
+~ 符号不在库中
 
 Symbol differs from the one in the library
-?
+~ 符号与库中的不同
 
 Part of the team library is not released
-?
+~ 团队库中的元件尚未发布
 
 Footprint is not in the libraries
-?
+~ 封装不在库中
 
 Footprint is none of those that the symbol wants
-?
+~ 封装不在符号所要求的范围内
 
 Part has no number yet
-?
+~ 元件还没有编号
 
 Part has more units than its symbol
-?
+~ 元件的单元数超过其符号
 
 A unit of this part is on no page
-?
+~ 这个元件有一个单元不在任何页面上
 
 Inputs of this part are on no page
-?
+~ 这个元件的输入不在任何页面上
 
 Pins of this part are on no page
-?
+~ 这个元件的引脚不在任何页面上
 
 Supply pins of this part are on no page
-?
+~ 这个元件的电源引脚不在任何页面上
 
 Halves of one part have different values
-?
+~ 同一元件的各部分值不同
 
 Two parts have the same name
-?
+~ 两个元件的位号相同
 
 Wire and bus need a slanted entry between them
-?
+~ 导线和总线之间需要斜向的总线入口
 
 One end of a wire hangs free
-?
+~ 导线的一端悬空
 
 Symbol of a variant is not in the libraries
-?
+~ 变体的符号不在库中
 
 Symbol of a variant has other pins
-?
+~ 变体的符号引脚不同
 
 Power symbol {own}
-?
+~ 电源符号 {own}
 
 {part}, hidden pin {number}{own}
-?
+~ {part}，隐藏引脚 {number}{own}
 
 {part}, pin {number}{own}
-?
+~ {part}，引脚 {number}{own}
 
 {part}, pin{own}
-?
+~ {part}，引脚{own}
 
 Label {label}
-?
+~ 标签 {label}
 
 Sheet pin {pin}
-?
+~ 图纸引脚 {pin}
 
 Sheet {sheet}
-?
+~ 图纸 {sheet}
 
 Name of {rest}
-?
+~ {rest} 的名称
 
 a pad
-?
+~ 一个焊盘
 
 pad {number}
-?
+~ 焊盘 {number}
 
 {part}, {pad}
-?
+~ {part}，{pad}
 
 {part}, {pad}, {net}
-?
+~ {part}，{pad}，{net}
 
 Hole of {1}
-?
+~ {1} 的孔
 
 Text box {1}
-?
+~ 文本框 {1}
 
 Text {1}
-?
+~ 文本 {1}
 
 Text of {1}
-?
+~ {1} 的文本
 
 Keep-out area {1}
-?
+~ 禁布区 {1}
 
 The board
-?
+~ 电路板
 
 Picture
-?
+~ 图片
 
 Area
-?
+~ 区域
 
 Rectangle
-?
+~ 矩形
 
 Polygon
-?
+~ 多边形
 
 Curve
-?
+~ 曲线
 
 Dimension
-?
+~ 尺寸
 
 {what} without a net
-?
+~ 没有网络的{what}
 
 the front print
-?
+~ 正面丝印
 
 the back print
-?
+~ 背面丝印
 
 the front mask
-?
+~ 正面阻焊
 
 the back mask
-?
+~ 背面阻焊
 
 the front paste
-?
+~ 正面锡膏
 
 the back paste
-?
+~ 背面锡膏
 
 the front glue
-?
+~ 正面粘胶
 
 the back glue
-?
+~ 背面粘胶
 
 the front room
-?
+~ 正面元件外框
 
 the back room
-?
+~ 背面元件外框
 
 the front assembly
-?
+~ 正面装配图
 
 the back assembly
-?
+~ 背面装配图
 
 the board edge
-?
+~ 板框
 
 on {1}
-?
+~ 在{1}
 
 of {part} {on}
-?
+~ {part} 的，{on}
 
 # ---- plans
 
 {name}, I think
-?
+~ {name}，为推测
 
 Closed a small gap.
-?
+~ 已封闭一个小缺口。
 
 Closed {n} small gaps.
-?
+~ 已封闭 {n} 个小缺口。
 
 1 line closes nothing and is left out.
-?
+~ 有 1 条线没有围成区域，已忽略。
 
 {n} lines close nothing and are left out.
-?
+~ 有 {n} 条线没有围成区域，已忽略。
 
 Open the board first, then the drawing for its edge
-?
+~ 请先打开电路板，再打开板框图形
 
 Click on the line that is the board, or on a hole to leave it out
-?
+~ 点击代表电路板的线，或者点击一个孔来排除它
 
 This is the board
-?
+~ 这是电路板
 
 Click to take this line as the board
-?
+~ 点击以采用这条线作为电路板
 
 Click to leave this hole out
-?
+~ 点击以排除这个孔
 
 Click to cut this out
-?
+~ 点击以切出这个孔
 
 # ---- plots
 
 Current in {part}, pin {pin}
-?
+~ {part} 中的电流，引脚 {pin}
 
 Current in {part}
-?
+~ {part} 中的电流
 
 Power of {part}
-?
+~ {part} 的功率
 
 nothing was found
-?
+~ 没有找到
 
 # ---- plots_view
 
 At rest
-?
+~ 静态
 
 Over time
-?
+~ 随时间变化
 
 Frequencies
-?
+~ 频率
 
 Sweep
-?
+~ 扫描
 
 no simulation model
-?
+~ 没有仿真模型
 
 {1}: {why}
-?
+~ {1}：{why}
 
 {1} and {more} more: {why}
-?
+~ {1} 和另外 {more} 个：{why}
 
 The copper of the board…
-?
+~ 电路板上的铜…
 
 {1} cases without a result
-?
+~ {1} 种情况没有结果
 
 {1} cases
-?
+~ {1} 种情况
 
 Once all has settled. Click a line in the lists to find it on the page.
-?
+~ 一切稳定之后的状态。点击列表中的一行，可在页面上找到它。
 
 How long
-?
+~ 时长
 
 From
-?
+~ 从
 
 To
-?
+~ 到
 
 Goes in at
-?
+~ 输入位置
 
 What changes
-?
+~ 变化的量
 
 Use {name}, which is selected
-?
+~ 使用选中的 {name}
 
 Powers of ten along the axis
-?
+~ 坐标轴按 10 的幂次
 
 Signal into {1}
-?
+~ 信号输入 {1}
 
 Up to
-?
+~ 上限
 
 Put a signal in at {1}
-?
+~ 在 {1} 输入信号
 
 Supplies, by their names
-?
+~ 电源，按名称
 
 Some nets have no path to ground, so each gets one of 1 TΩ.
-?
+~ 有些网络没有通往接地的路径，所以各加了一条 1 TΩ 的路径。
 
 Usual models, as these have none
-?
+~ 使用常用模型，因为这些没有自己的模型
 
 Nothing feeds this circuit. Click a wire on the page to give it a voltage.
-?
+~ 这个电路没有供电。点击页面上的导线，给它加上电压。
 
 Feeds {1}
-?
+~ 为 {1} 供电
 
 Feed {1} with a voltage
-?
+~ 给 {1} 加上电压
 
 As drawn
-?
+~ 按所画的
 
 Values
-?
+~ 数值
 
 Tolerances
-?
+~ 容差
 
 no part here has a value that can be changed
-?
+~ 这里没有值可以更改的元件
 
 Use {1}, which is selected
-?
+~ 使用选中的 {1}
 
 Its values
-?
+~ 它的数值
 
 Each part somewhere within its tolerance: resistors 1 %, capacitors 10 %, coils 20 %, or what its value or field Tolerance says.
-?
+~ 每个元件都取容差范围内的某个值：电阻 1 %，电容 10 %，电感 20 %，或者按它的值或字段 Tolerance 的说明。
 
 Beside the board, once there is one
-?
+~ 与电路板对比，有了电路板之后可用
 
 Beside the board, once it has tracks
-?
+~ 与电路板对比，布线之后可用
 
 Beside the board, for values as drawn
-?
+~ 与电路板对比，数值按所画的
 
 Beside the same on its board
-?
+~ 与它在电路板上的情况对比
 
 the same
-?
+~ 相同
 
 {1}. Copper: {why}
-?
+~ {1}。铜：{why}
 
 Shown
-?
+~ 显示的内容
 
 Selected on the page
-?
+~ 在页面上选中的
 
 Click a wire or a part on the page to see it here.
-?
+~ 点击页面上的导线或元件，就会在这里显示。
 
 {a} to {b}
-?
+~ {a} 到 {b}
 
 from {a}
-?
+~ 从 {a} 起
 
 up to {b}
-?
+~ 最多 {b}
 
 Simulating. This follows each change of the schematic.
-?
+~ 正在仿真。结果会随原理图的每次更改而更新。
 
 Click a wire on the page to see its voltage, or a part to see its current.
-?
+~ 点击页面上的导线查看电压，点击元件查看电流。
 
 Gain
-?
+~ 增益
 
 Phase
-?
+~ 相位
 
 Voltage
-?
+~ 电压
 
 Power
-?
+~ 功率
 
 {words}, on the board. Faint: without its copper
-?
+~ {words}，在电路板上。浅色：不计铜的影响
 
 {words}, in the circuit
-?
+~ {words}，在电路中
 
 {words}, on the board
-?
+~ {words}，在电路板上
 
 On the board: {why}
-?
+~ 在电路板上：{why}
 
 Working out the copper of the board. This takes a moment, once for each board.
-?
+~ 正在计算电路板上的铜。需要片刻，每块电路板只算一次。
 
 Scale
-?
+~ 比例
 
 {name} at {1}
-?
+~ {name}，在 {1}
 
 Powers of ten
-?
+~ 10 的幂次
 
 As it fits
-?
+~ 自动适合
 
 {owner}, pin {pin}
-?
+~ {owner}，引脚 {pin}
 
 Circuit
-?
+~ 电路
 
 {1}: {a} to {b}, from {2}
-?
+~ {1}：{a} 到 {b}，从 {2}
 
 # ---- power
 
 {name} is {new} now
-?
+~ {name} 现在是 {new}
 
 Warmth
-?
+~ 温度
 
 Lost voltage
-?
+~ 电压损失
 
 In its case, {1}
-?
+~ 在外壳中，{1}
 
 Powering the board up. Large boards take some seconds.
-?
+~ 正在给电路板通电。大电路板需要几秒钟。
 
 Grey ones can't be simulated yet, so nobody knows how warm they get.
-?
+~ 灰色的元件还不能仿真，所以不知道它们会有多热。
 
 Grey ones take nothing from this supply.
-?
+~ 灰色的元件不从这路电源取电。
 
 Each part has the colour of its inside.
-?
+~ 每个元件的颜色表示其内部温度。
 
 Each part has the colour of what it is short of.
-?
+~ 每个元件的颜色表示缺少多少电压。
 
 To look at
-?
+~ 需要查看
 
 Warmest inside, all at their most
-?
+~ 内部最热处，所有元件满负荷时
 
 What else ages, and when
-?
+~ 还有什么会老化，以及何时
 
 Power comes from
-?
+~ 供电来源
 
 Supplies, at most
-?
+~ 电源，最大值
 
 Up after {1}
-?
+~ {1} 后建立
 
 Doesn't come up
-?
+~ 无法建立
 
 Not quiet enough for {1}
-?
+~ 对 {1} 来说噪声太大
 
 {1} less at {2}
-?
+~ {2} 处低 {1}
 
 Show where its voltage is lost
-?
+~ 显示电压损失在哪里
 
 Takes up to {1} at first.
-?
+~ 启动时最多消耗 {1}。
 
 Around the board
-?
+~ 电路板周围
 
 Air
-?
+~ 空气
 
 Wind from a fan
-?
+~ 风扇的风
 
 {shown} at {part}
-?
+~ {part} 处 {shown}
 
 {most} at most. The voltage is a guess
-?
+~ 最多 {most}。电压为猜测值
 
 {most} at most. The mains, 120 V in some countries
-?
+~ 最多 {most}。市电，有些国家为 120 V
 
 {most} at most
-?
+~ 最多 {most}
 
 Steps of the current of {name}
-?
+~ {name} 的电流跳变
 
 May shake by
-?
+~ 允许波动
 
 How long capacitors last, always on
-?
+~ 电容的寿命，一直通电
 
 too hot
-?
+~ 太热
 
 In normal use, by the rule of Nippon Chemi-Con: twice as long for each 10 °C less, and never more than 15 years.
-?
+~ 正常使用时，按 Nippon Chemi-Con 的规则计算：每降低 10 °C，寿命加倍，但最多不超过 15 年。
 
 Where it is not known, nothing tells the hours that the part is made for. Write them into a field Life of the part, such as 2000 h at 105 °C.
-?
+~ 寿命未知时，是因为没有说明元件的额定小时数。请写入元件的字段 Life，例如 2000 h at 105 °C。
 
 Closest to what they are made for
-?
+~ 最接近额定值的
 
 None of the {1} limits that are known is used by more than half.
-?
+~ 已知的 {1} 项极限值中，没有一项用到一半以上。
 
 Buy capacitors for this voltage or more
-?
+~ 请购买此耐压或更高的电容
 
 {names} and {1} more
-?
+~ {names} 和另外 {1} 个
 
 How far off they can be, as parts differ
-?
+~ 元件有差异，偏差可能有多大
 
 {1} to {2} V
-?
+~ {1} 到 {2} V
 
 what comes in
-?
+~ 输入的电源
 
 Turn {1} to set it
-?
+~ 旋转 {1} 来设定它
 
 Because of {1}
-?
+~ 由于 {1}
 
 {words}; at worst {1}
-?
+~ {words}；最坏 {1}
 
 997 of 1,000 boards stay within this. {1} part doesn't say its tolerance, so a usual one is taken. Write it into the value, such as 10k 1%.|997 of 1,000 boards stay within this. {1} parts don't say their tolerance, so a usual one is taken. Write it into the value, such as 10k 1%.
-?
+~ 1,000 块电路板中有 997 块在此范围内。{1} 个元件没有注明容差，所以采用常见值。请写入元件的值，例如 10k 1%。
 
 Take a guessed current
-?
+~ 电流为猜测值的元件
 
 Have typical values that nobody has checked against their data sheet
-?
+~ 采用典型值、尚无人与数据手册核对的元件
 
 Left out
-?
+~ 未包含
 
 Run a program, which is not simulated
-?
+~ 运行程序的元件，没有仿真
 
 {words}: {1}
-?
+~ {words}：{1}
 
 # ---- prefs
 
 Preferences
-?
+~ 偏好设置
 
 Language
-?
+~ 语言
 
 Size of the interface
-?
+~ 界面大小
 
 Pictures at the tools
-?
+~ 工具的图示
 
 Choose your own…
-?
+~ 自行选择…
 
 Keys as in
-?
+~ 按键方式
 
 Projects
-?
+~ 工程
 
 Keep the parts in the project, so that it opens on any computer
-?
+~ 把元件保存在工程中，以便在任何计算机上都能打开
 
 Find new parts in the public collection by itself
-?
+~ 自动在公共库中查找新元件
 
 Work in the background
-?
+~ 后台工作
 
 {used} of {all}
-?
+~ {used}/{all}
 
 Processor cores
-?
+~ 处理器核心
 
 Automatic: all but one, so that the window stays quick
-?
+~ 自动：留出一个，使窗口保持流畅
 
 Graphics cards
-?
+~ 显卡
 
 Looking for them…
-?
+~ 正在查找…
 
 None found
-?
+~ 没有找到
 
 draws the window, without a real card
-?
+~ 绘制窗口，没有真实显卡
 
 draws the window
-?
+~ 绘制窗口
 
 not a real card
-?
+~ 不是真实显卡
 
 Get them automatically. You decide when to restart
-?
+~ 自动下载。何时重新启动由你决定
 
 # ---- print
 
 This could not be written: {e}
-?
+~ 无法写入：{e}
 
 This could not be drawn
-?
+~ 无法绘制
 
 Print the board
-?
+~ 打印电路板
 
 Print the schematic
-?
+~ 打印原理图
 
 Pages
-?
+~ 页面
 
 As I see it now
-?
+~ 按现在看到的
 
 One for each layer
-?
+~ 每层一页
 
 True size
-?
+~ 实际大小
 
 Fill the page
-?
+~ 铺满页面
 
 This sheet
-?
+~ 这张图纸
 
 All sheets
-?
+~ 所有图纸
 
 SVG picture
-?
+~ SVG 图片
 
 Black only
-?
+~ 仅黑色
 
 Open it when it is ready
-?
+~ 完成后打开
 
 It is written to “{name}” next to the design
-?
+~ 写入到设计旁边的“{name}”
 
 Make the SVG
-?
+~ 生成 SVG
 
 Make the PDF
-?
+~ 生成 PDF
 
 There is nothing to print
-?
+~ 没有可打印的内容
 
 “{1}” is written next to the design
-?
+~ “{1}”已写到设计旁边
 
 “{1}” and {2} more are written next to the design
-?
+~ “{1}”和另外 {2} 个已写到设计旁边
 
 # ---- printed
 
 Choose the printed names
-?
+~ 选择印在板上的位号
 
 Printed name
-?
+~ 印在板上的位号
 
 always
-?
+~ 始终
 
 never
-?
+~ 从不
 
 automatic
-?
+~ 自动
 
 automatic: printed
-?
+~ 自动：已印上
 
 automatic: left out
-?
+~ 自动：已省略
 
 All names, but where small resistors and capacitors stand too close together, theirs are left out.
-?
+~ 印上所有位号，但在小电阻和小电容过于密集的地方省略它们的位号。
 
 Every name that has room beside its part.
-?
+~ 印上元件旁边放得下的每个位号。
 
 Plugs, switches and chips, but no small resistors, capacitors or coils.
-?
+~ 印上插座、开关和芯片的位号，不印小电阻、电容或电感的。
 
 Only names that you set to “always”. Marks such as pin 1 stay.
-?
+~ 只印你设为“始终”的位号。引脚 1 等标记保留。
 
 Looking for places…
-?
+~ 正在寻找位置…
 
 {1} printed
-?
+~ 已印上 {1} 个
 
 , {1} left out
-?
+~ ，省略 {1} 个
 
 , {1} without a free place
-?
+~ ，{1} 个没有空位
 
 the name {one}
-?
+~ 位号 {one}
 
 {1} of these names
-?
+~ 其中 {1} 个位号
 
 Drag it to a better one
-?
+~ 把它拖到更好的位置
 
 Choose “always” to print it anyway
-?
+~ 选择“始终”可仍然印上
 
 There is no free place for {name}. {then}
-?
+~ {name} 没有空位。{then}
 
 This is for the board. Tab goes there
-?
+~ 这用于电路板。按 Tab 可切换过去
 
 The project could not keep this choice: {e}
-?
+~ 工程无法保存这个选择：{e}
 
 {1} names are printed. Ctrl Z takes it back
-?
+~ 已印上 {1} 个位号。按 Ctrl Z 撤消
 
 The names are like that already
-?
+~ 位号已经是这样了
 
 Automatic
-?
+~ 自动
 
 No small parts
-?
+~ 不印小元件
 
 The drawing for assembly has all names in any case. For one part alone, select it and choose under “Printed name”.
-?
+~ 装配图始终包含所有位号。如果只针对一个元件，请选中它，然后在“印在板上的位号”中选择。
 
 Print these
-?
+~ 印上这些
 
 # ---- probes
 
 A spot is at least so wide
-?
+~ 测试点的最小宽度
 
 A new spot is so wide
-?
+~ 新测试点的宽度
 
 From needle to needle
-?
+~ 探针之间的距离
 
 From a needle to a part
-?
+~ 探针到元件的距离
 
 From a needle to the edge
-?
+~ 探针到板边的距离
 
 Longest new track
-?
+~ 新走线的最大长度
 
 Finish the tracks first. Where needles can touch depends on them
-?
+~ 请先完成布线。探针能接触哪里取决于走线
 
 The places could not be found
-?
+~ 无法找到位置
 
 A factory tests finished boards with needles. Each net that one can touch can be tested
-?
+~ 工厂用探针测试成品电路板。能接触到的网络都可以测试
 
 Looking where needles can touch…
-?
+~ 正在查找探针可以接触的位置…
 
 Add {count} new spot|Add {count} new spots
-?
+~ 添加 {count} 个新测试点
 
 Added, with their tracks and vias. Undo takes them back
-?
+~ 已添加，包括它们的走线和过孔。可以撤消
 
 Save the list
-?
+~ 保存列表
 
 New spots are bare copper, with a track or via where one is needed
-?
+~ 新测试点是裸露的铜，需要时带有走线或过孔
 
 The spots could not be added: {e}
-?
+~ 无法添加测试点：{e}
 
 The list is in {name}, beside the board
-?
+~ 列表在 {name} 中，位于电路板旁边
 
 A frame of needles
-?
+~ 针床夹具
 
 Flying needles
-?
+~ 飞针
 
 Touches all at once. Takes seconds, but the frame is made for this board
-?
+~ 同时接触所有测试点。只需几秒，但夹具专为这块电路板制作
 
 Touch a few at a time. Takes minutes for each board, and needs no frame
-?
+~ 每次接触几个点。每块电路板需要几分钟，不需要夹具
 
 The back
-?
+~ 背面
 
 The front
-?
+~ 正面
 
 Both
-?
+~ 两面
 
 Make new spots for nets that nothing reaches
-?
+~ 为接触不到的网络添加新测试点
 
 Leave out {1}, which you selected
-?
+~ 排除你选中的 {1}
 
 Leave out the {1} nets you selected
-?
+~ 排除你选中的 {1} 个网络
 
 Distances as my test house wants them
-?
+~ 采用我的测试机构要求的距离
 
 touches what is there
-?
+~ 接触已有位置
 
 new spot
-?
+~ 新测试点
 
 not reached
-?
+~ 接触不到
 
 {1} touches what is there|{1} touch what is there
-?
+~ {1} 个接触已有位置
 
 {new} needs a new spot|{new} need a new spot
-?
+~ {new} 个需要新测试点
 
 {1} not reached: {2}
-?
+~ {1} 个接触不到：{2}
 
 {1} ({has} of {wants})
-?
+~ {1}（{has}/{wants}）
 
 Too few needles for the current they carry
-?
+~ 就承载的电流而言，探针太少
 
 Thick ones last longer and cost less. They need more room between them
-?
+~ 粗探针更耐用，价格更低，但彼此之间需要更大的距离
 
 Needles: {1}
-?
+~ 探针：{1}
 
 {p} ({mm} mm)
-?
+~ {p} ({mm} mm)
 
 Tall parts, for which the frame is milled out
-?
+~ 较高的元件，夹具需要为它们铣出空位
 
 The frame holds the board by two holes of 3 mm without copper, in opposite corners
-?
+~ 夹具用两个 3 mm 的非镀铜孔固定电路板，位于对角
 
 The board has no hole for the frame
-?
+~ 电路板没有供夹具使用的孔
 
 The board has only one hole for the frame
-?
+~ 电路板只有一个供夹具使用的孔
 
 # ---- cable
 
 This wire is {1} ({2}). Choose another colour
-?
+~ 这根线芯是 {1}（{2}）。选择另一种颜色
 
 Take the usual one
-?
+~ 采用常用的
 
 It is one cable with {one}, called {1}
-?
+~ 它与 {one} 同属一根电缆，名为 {1}
 
 It is one cable with {1} others, called {2}
-?
+~ 它与另外 {1} 组同属一根电缆，名为 {2}
 
 Its own wires are {1} long. With Shift the steps are small
-?
+~ 它自己的线芯长 {1}。按住 Shift 可微调
 
 With a sleeve around the wires
-?
+~ 线芯外加套管
 
 One cable for several boards
-?
+~ 多块电路板共用一根电缆
 
 It can branch and go to one more board, or run in one bundle with other cables
-?
+~ 它可以分支到另一块电路板，也可以与其他电缆捆成一束
 
 Branch from {e}…
-?
+~ 从 {e} 分支…
 
 Tie together with {title}
-?
+~ 与 {title} 捆在一起
 
 Tie all together
-?
+~ 全部捆在一起
 
 Take it out of the bundle
-?
+~ 从线束中取出
 
 Untie all
-?
+~ 全部松开
 
 For the workshop
-?
+~ 供车间使用
 
 One sheet with pins, colours, cut lengths and what to order. All files have it, too
-?
+~ 一张图，包含引脚、颜色、下料长度和需要订购的物品。所有文件中也包含它
 
 Save its drawing
-?
+~ 保存图纸
 
 Cable {1}, {2} wires
-?
+~ 电缆 {1}，{2} 芯
 
 The drawing of {1} is written next to the product
-?
+~ {1} 的图纸已写到产品旁边
 
 The drawing could not be written: {1}
-?
+~ 无法写入图纸：{1}
 
 Where else does the cable at {end} go?
-?
+~ {end} 处的电缆还通往哪里？
 
 Each pin goes where the net has the same name. A supply, its ground and a bus go to both
-?
+~ 每个引脚都接到同名网络所在的位置。电源、其接地和总线接到两边
 
 The other boards have no free plug
-?
+~ 其他电路板没有空闲的插座
 
 {1} of {2} named pins agree
-?
+~ {2} 个有名称的引脚中有 {1} 个一致
 
 # ---- fits
 
 Does it all fit into its case?
-?
+~ 外壳里全都放得下吗？
 
 Openings for plugs and lamps, parts in the way, room for the cables, and how warm all boards get together
-?
+~ 插头和指示灯的开口、挡住的元件、电缆的空间，以及所有电路板一起会有多热
 
 Take {o}
-?
+~ 采用 {o}
 
 A STEP file, which every mechanical program can save. No case yet? “Save as STEP” below gives you all boards to draw one around
-?
+~ STEP 文件，任何机械设计程序都能保存。还没有外壳？下面的“保存为 STEP”会给你所有电路板，以便围绕它们绘制外壳
 
 In its case
-?
+~ 在外壳中
 
 Reading the case, and looking for the place of each board…
-?
+~ 正在读取外壳，并寻找每块电路板的位置…
 
 Make it {1} long
-?
+~ 长度改为 {1}
 
 Show less
-?
+~ 收起
 
 {1} more that fit
-?
+~ 另外 {1} 项合适
 
 Where each board is
-?
+~ 每块电路板的位置
 
 not in it
-?
+~ 不在其中
 
 where you put it
-?
+~ 在你放置的位置
 
 over its posts
-?
+~ 在支柱上方
 
 in its plug
-?
+~ 在插座中
 
 where it is drawn
-?
+~ 在图纸所画的位置
 
 a guess
-?
+~ 为猜测
 
 found
-?
+~ 自动找到
 
 What the case is like
-?
+~ 外壳的情况
 
 Its pieces are of several materials
-?
+~ 它的各部分材料不同
 
 Which side is up, as it is in the picture
-?
+~ 哪一侧朝上，以图中为准
 
 Underside
-?
+~ 底面
 
 How sure is this? Openings are measured in the file. How boards stand on their plugs, and how far the plug of a cable sticks out, is usual for their kinds. Warmth is a few degrees off, as real cases are. Click a board to say where it is
-?
+~ 结果有多可靠？开口的尺寸从文件中测得。电路板在插座上的高度，以及电缆插头伸出多少，按同类常见值计算。温度会有几度偏差，真实的外壳也是如此。点击电路板可以指定它的位置
 
 Openings, parts in the way, room for the cables, and how warm all boards get together
-?
+~ 开口、挡住的元件、电缆的空间，以及所有电路板一起会有多热
 
 It is being looked at…
-?
+~ 正在检查…
 
 Everything that was looked at fits
-?
+~ 检查过的内容全部合适
 
 One thing does not fit, gets too warm, or is not sure
-?
+~ 有一项不合适、过热或不确定
 
 {n} things do not fit, get too warm, or are not sure
-?
+~ 有 {n} 项不合适、过热或不确定
 
 See it
-?
+~ 查看
 
 Check them in their case
-?
+~ 在外壳中检查它们
 
 It is not known yet
-?
+~ 目前未知
 
 It can’t be told: {why}. Click a part to say how much heat it makes
-?
+~ 无法得出结果：{why}。点击一个元件，填写它的发热量
 
 With {1} W from all boards at most, and {2} °C around it. {3}
-?
+~ 所有电路板最多 {1} W，周围 {2} °C。{3}
 
 {1} gives {2} {3} V and {4} on {5}
-?
+~ {1} 向 {5} 提供 {2} {3} V 和 {4}
 
 Nothing feeds {1}, as far as is known, so it only takes on the warmth of the others
-?
+~ 就目前所知，{1} 没有供电，所以它只受其他电路板加热
 
 It is not in this case, as you said
-?
+~ 按你的设定，它不在这个外壳中
 
 It has no board yet, so it is not in the check
-?
+~ 它还没有电路板，所以没有参与检查
 
 It is in this case
-?
+~ 它在这个外壳中
 
 Plugged to {1}, so they move together
-?
+~ 与 {1} 插接在一起，所以它们一起移动
 
 It is where you put it
-?
+~ 它在你放置的位置
 
 Its place is {how}. Drag the board to where it belongs
-?
+~ 它的位置{how}。把电路板拖到正确的位置
 
 Its place was found {how}. Drag the board to put it elsewhere
-?
+~ 它的位置是{how}找到的。拖动电路板可以放到别处
 
 To the right
-?
+~ 向右
 
 With Shift the steps are small
-?
+~ 按住 Shift 可微调
 
 It is not in this case
-?
+~ 它不在这个外壳中
 
 How warm it gets here
-?
+~ 它在这里会有多热
 
 It can’t be told: {why}
-?
+~ 无法得出结果：{why}
 
 {1} in the open, {2} in the case
-?
+~ 在敞开环境中 {1}，在外壳中 {2}
 
 The pad on {pad} has to be {1} thick
-?
+~ {pad} 上的导热垫需要 {1} 厚
 
 A pad on {pad} reaches nothing: no case is within 12 mm over it
-?
+~ {pad} 上的导热垫接触不到任何东西：它上方 12 mm 内没有外壳
 
 Click a part of the board to lead its heat to the case with a pad, or to say how much it makes
-?
+~ 点击电路板上的元件，可以用导热垫把热量导到外壳，或者填写它的发热量
 
 What was found on it
-?
+~ 对它的检查结果
 
 # ---- product
 
 Could not open {why}
-?
+~ 无法打开 {why}
 
 The boards could not be read: {FAULT}
-?
+~ 无法读取电路板：{FAULT}
 
 The new board could not begin: {why}
-?
+~ 无法开始新电路板：{why}
 
 “{name}” is written next to the product, with {parts} parts
-?
+~ “{name}”已写到产品旁边，包含 {parts} 个元件
 
 The STEP file could not be written: {1}
-?
+~ 无法写入 STEP 文件：{1}
 
 Plugs
-?
+~ 插座
 
 In 3D
-?
+~ 3D 视图
 
 {end} is picked. Click the plug it goes to
-?
+~ 已选择 {end}。点击它要连接的插座
 
 In their case. What does not fit has a mark, and is told at the right
-?
+~ 在外壳中的样子。不合适的地方有标记，右侧有说明
 
 As they stand in their case. What is in the way of something else is told at the right
-?
+~ 在外壳中的摆放。相互妨碍的地方在右侧说明
 
 Click a plug, then the one it goes to. Each board stays a project of its own
-?
+~ 点击一个插座，再点击它要连接的插座。每块电路板仍是独立的工程
 
 Make all files
-?
+~ 生成全部文件
 
 Save as STEP
-?
+~ 保存为 STEP
 
 Saving…
-?
+~ 正在保存…
 
 Undo
-?
+~ 撤消
 
 Writing the files of all boards…
-?
+~ 正在写入所有电路板的文件…
 
 {1} files. Not finished: {first}, and {2} more
-?
+~ {1} 个文件。未完成：{first} 和另外 {2} 个
 
 {1} files. Not finished: {first}
-?
+~ {1} 个文件。未完成：{first}
 
 {1} files: each board, one parts list, and the cables
-?
+~ {1} 个文件：每块电路板、一份元件清单和电缆
 
 Each change is in “{name}” at once
-?
+~ 每次更改都会立即写入“{name}”
 
 {1} go together, so they are joined
-?
+~ {1} 相互匹配，所以已连接
 
 {1} pairs of plugs go together, so they are joined
-?
+~ {1} 对插座相互匹配，所以已连接
 
 Reading…
-?
+~ 正在读取…
 
 No plugs on it yet
-?
+~ 还没有插座
 
 plugged
-?
+~ 插接
 
 {mm} mm
-?
+~ {mm} mm
 
 {1} has begun
-?
+~ {1} 已开始
 
 Open {1}
-?
+~ 打开 {1}
 
 Good
-?
+~ 良好
 
 These seem to belong together
-?
+~ 这些看起来应该相连
 
 Pairs that seem to belong together
-?
+~ 看起来应该相连的各对
 
 Join all {1}
-?
+~ 连接全部 {1} 对
 
 Between the boards
-?
+~ 电路板之间
 
 Nothing wrong was found: supplies, grounds, signals, and what the wires carry
-?
+~ 没有发现错误：电源、接地、信号和线芯承载的电流都已检查
 
 What is joined
-?
+~ 已连接的
 
 Said to be fine
-?
+~ 已标记为没有问题
 
 Not fine after all
-?
+~ 仍然有问题
 
 Add the other boards
-?
+~ 添加其他电路板
 
 Add a board
-?
+~ 添加电路板
 
 No other project is beside this one
-?
+~ 旁边没有其他工程
 
 Choose a file…
-?
+~ 选择文件…
 
 Join
-?
+~ 连接
 
 With a cable that crosses the wires
-?
+~ 用线芯交叉的电缆
 
 With a cable
-?
+~ 用电缆
 
 Plugged together
-?
+~ 直接插接
 
 {way}. {a} of {n} named pins agree
-?
+~ {way}。{n} 个有名称的引脚中有 {a} 个一致
 
 Where does {end} go?
-?
+~ {end} 连接到哪里？
 
 Add the other board first
-?
+~ 请先添加另一块电路板
 
 {1} more plugs fit less well. Click one on its board to take it
-?
+~ 另外 {1} 个插座不太匹配。在电路板上点击一个即可采用
 
 No board for it yet? A new one gets the plug that fits, with the same nets
-?
+~ 还没有对应的电路板？新电路板会自带匹配的插座，网络也相同
 
 Begin a new board…
-?
+~ 开始新电路板…
 
 A new board for {1}.{2}
-?
+~ 为 {1}.{2} 新建电路板
 
 It goes to these plugs at once
-?
+~ 它会立即连接到这些插座
 
 Fitting
-?
+~ 自动适合
 
 Same size
-?
+~ 同样大小
 
 As large as the other board if the plugs reach over most of it, or else just around them
-?
+~ 如果插座分布在另一块电路板的大部分区域，就与它一样大，否则只围住插座
 
 With the edge and the screw holes of the other board
-?
+~ 板框和螺丝孔与另一块电路板相同
 
 Just around the plugs
-?
+~ 只围住插座
 
 Its plugs lie where they meet the other ones, so nothing has to be measured
-?
+~ 它的插座位于与对方对接的位置，所以不需要测量
 
 It gets the same plug with the same nets, and a cable joins the two
-?
+~ 它得到同样的插座和同样的网络，并用电缆连接两者
 
 Making the new board…
-?
+~ 正在生成新电路板…
 
 Begin the board
-?
+~ 开始这块电路板
 
 {pins} pin: {nets}{more}|{pins} pins: {nets}{more}
-?
+~ {pins} 个引脚：{nets}{more}
 
 {kind}, {pins} pin: {nets}{more}|{kind}, {pins} pins: {nets}{more}
-?
+~ {kind}，{pins} 个引脚：{nets}{more}
 
 Cross the wires
-?
+~ 交叉线芯
 
 Take {w} mm²
-?
+~ 采用 {w} mm²
 
 Show in {name}
-?
+~ 在 {name} 中显示
 
 Back to all
-?
+~ 返回全部
 
 It stays where it was put
-?
+~ 它留在所放的位置
 
 Its place was found by itself. Drag the board to put it elsewhere
-?
+~ 它的位置是自动找到的。拖动电路板可以放到别处
 
 It stands on its edge, as its plug wants it. Move the board that it is plugged to
-?
+~ 它按插座的要求竖立。请移动它所插接的电路板
 
 Turned
-?
+~ 旋转角度
 
 Cable
-?
+~ 电缆
 
 Up to {1} A
-?
+~ 最多 {1} A
 
 Wires of {wire}
-?
+~ 线芯 {wire}
 
 Wires of {wire}, enough for what flows
-?
+~ 线芯 {wire}，足以承载电流
 
 Wires of {wire}, the usual ones
-?
+~ 线芯 {wire}，常用规格
 
 Up to {1} A, {2} V are lost
-?
+~ 最多 {1} A，损失 {2} V
 
 {gap} mm
-?
+~ {gap} mm
 
 This was set by hand
-?
+~ 这是手动设置的
 
 The usual height of such plugs. Look it up in their datasheets
-?
+~ 这类插座的常见高度。请在数据手册中查证
 
 From the 3D models of the plugs
-?
+~ 来自插座的 3D 模型
 
 What each pin meets
-?
+~ 每个引脚对应什么
 
 open @loose
-?
+~ 开路
 
 Join pins by their names
-?
+~ 按名称连接引脚
 
 Join pins by their numbers
-?
+~ 按编号连接引脚
 
 Take apart
-?
+~ 断开
 
 # ---- project
 
 There is no board next to this schematic
-?
+~ 这张原理图旁边没有电路板
 
 {first} is not in the schematic
-?
+~ {first} 不在原理图中
 
 {first} is not on the board
-?
+~ {first} 不在电路板上
 
 {n} of these are not in the schematic
-?
+~ 其中 {n} 个不在原理图中
 
 {n} of these are not on the board
-?
+~ 其中 {n} 个不在电路板上
 
 # ---- properties
 
 Parts and labels
-?
+~ 元件和标签
 
 Wires and others
-?
+~ 导线和其他
 
 Tracks and others
-?
+~ 走线和其他
 
 Nets
-?
+~ 网络
 
 different
-?
+~ 各不相同
 
 {1} selected
-?
+~ 已选中 {1} 个
 
 There is nothing to type here
-?
+~ 这里没有可输入的内容
 
 Another part is called {1} too
-?
+~ 还有另一个元件也叫 {1}
 
 The schematic says so too now
-?
+~ 原理图中现在也已更改
 
 Shift Enter starts a new line
-?
+~ Shift Enter 换行
 
 Name of the field
-?
+~ 字段名称
 
 Add a field
-?
+~ 添加字段
 
 Shape and size
-?
+~ 形状和大小
 
 Other parts that fit
-?
+~ 其他合适的元件
 
 Change its symbol
-?
+~ 更改它的符号
 
 Change its pads
-?
+~ 更改它的焊盘
 
 usually none
-?
+~ 通常没有
 
 usually {1}
-?
+~ 通常为 {1}
 
 Type to find one
-?
+~ 输入以查找
 
 # ---- question
 
 Saved, but the version from before could not be kept
-?
+~ 已保存，但无法保留之前的版本
 
 {words}: {e}
-?
+~ {words}：{e}
 
 Your changes are still here, so save again once that is solved
-?
+~ 你的更改仍在这里，解决问题后请再次保存
 
 Could not save: {why}. {next}
-?
+~ 无法保存：{why}。{next}
 
 Save the changes to {name}?
-?
+~ 保存对 {name} 的更改吗？
 
 Without saving they are lost.
-?
+~ 不保存就会丢失。
 
 Save
-?
+~ 保存
 
 Don't save
-?
+~ 不保存
 
 {name} was changed by another program
-?
+~ {name} 已被另一个程序更改
 
 Saving replaces what that program wrote. It stays under File, Version history.
-?
+~ 保存会替换那个程序写入的内容。它仍保留在“文件”的“版本历史记录”中。
 
 Save anyway
-?
+~ 仍然保存
 
 You have changes that are not saved. Undo brings them back.
-?
+~ 你有未保存的更改。撤消可恢复它们。
 
 Show the new one
-?
+~ 显示新的
 
 Keep mine
-?
+~ 保留我的
 
 The program stopped {1}, before you saved. The design is in {2}
-?
+~ 程序在{1}停止，当时你还没有保存。设计在 {2} 中
 
 Bring back your changes to {1}?
-?
+~ 恢复你对 {1} 的更改吗？
 
 Bring them back
-?
+~ 恢复
 
 Throw away
-?
+~ 放弃
 
 Later
-?
+~ 稍后
 
 # ---- ready
 
 Your board is still being made. A restart ends that.
-?
+~ 你的电路板仍在生成。重新启动会中止它。
 
 The autorouter is still at work. A restart ends that.
-?
+~ 自动布线仍在进行。重新启动会中止它。
 
 Layouts are still being searched. A restart ends that.
-?
+~ 仍在寻找布局方案。重新启动会中止它。
 
 New version {version}
-?
+~ 新版本 {version}
 
 {1} {version} is ready
-?
+~ {1} {version} 已准备好
 
 Your design opens again. You are asked first about what is not saved.
-?
+~ 你的设计会再次打开。对于未保存的内容，会先询问你。
 
 Falkonda opens again in a moment.
-?
+~ Falkonda 很快会再次打开。
 
 All that is new
-?
+~ 全部新内容
 
 What is new
-?
+~ 新内容
 
 Restart and update
-?
+~ 重新启动并更新
 
 # ---- remarks
 
 Jan
-?
+~ 1 月
 
 Feb
-?
+~ 2 月
 
 Mar
-?
+~ 3 月
 
 Apr
-?
+~ 4 月
 
 May
-?
+~ 5 月
 
 Jun
-?
+~ 6 月
 
 Jul
-?
+~ 7 月
 
 Aug
-?
+~ 8 月
 
 Sep
-?
+~ 9 月
 
 Oct
-?
+~ 10 月
 
 Nov
-?
+~ 11 月
 
 Dec
-?
+~ 12 月
 
 {day} {month}
-?
+~ {month}{day} 日
 
 about everything
-?
+~ 关于整体
 
 in the schematic
-?
+~ 在原理图中
 
 at {part}
-?
+~ 在 {part} 处
 
 {1} is gone
-?
+~ {1} 已不存在
 
 Save the design first, as remarks go into a file beside it
-?
+~ 请先保存设计，因为备注会写入它旁边的文件
 
 It is on the schematic, which is not here
-?
+~ 它在原理图上，而原理图没有打开
 
 It is on the board, which is not here
-?
+~ 它在电路板上，而电路板没有打开
 
 The page of this remark is not in the schematic any more
-?
+~ 这条备注所在的页面已不在原理图中
 
 {n} remark is still open. Check, then Remarks shows it|{n} remarks are still open. Check, then Remarks shows them
-?
+~ 还有 {n} 条备注未处理。可在“检查”的“备注”中查看
 
 {n} point of the review is wrong. Check, then Review shows it|{n} points of the review are wrong. Check, then Review shows them
-?
+~ 评审中有 {n} 项不正确。可在“检查”的“评审”中查看
 
 Remarks
-?
+~ 备注
 
 {open} open
-?
+~ {open} 条未处理
 
 Review
-?
+~ 评审
 
 You write as {1}
-?
+~ 你以 {1} 的名义书写
 
 At this place
-?
+~ 在这个位置
 
 About everything
-?
+~ 关于整体
 
 Keep it
-?
+~ 保留
 
 Click what it is about on the page.
-?
+~ 请在页面上点击它所指的内容。
 
 Click what it is about on the board.
-?
+~ 请在电路板上点击它所指的内容。
 
 New remark
-?
+~ 新备注
 
 Say something about a place: a question, a wish, a mistake. Others see it there, answer, and tick it off. It is kept in a file beside the project, and the design itself stays as it is.
-?
+~ 针对某个位置写点什么：问题、愿望或错误。其他人会在那里看到，可以回复并标记为完成。它保存在工程旁边的文件中，设计本身保持不变。
 
 {done} done
-?
+~ {done} 条已完成
 
 {1}, {2} {3}
-?
+~ {1}，{2} {3}
 
 , {1} answer|, {1} answers
-?
+~ ，{1} 条回复
 
 Done, {by} {1}
-?
+~ 已完成，{by} {1}
 
 Answer
-?
+~ 回复
 
 Open again
-?
+~ 重新打开
 
 Remove
-?
+~ 移除
 
 What no program can see for you. Go through it before the board is made, best with somebody who didn't draw it.
-?
+~ 没有程序能替你看出来的问题。请在制造电路板之前逐项检查，最好与没有参与绘制的人一起。
 
 All points are settled.
-?
+~ 所有项目都已处理。
 
 The design has changed. Look again at {old} of them.
-?
+~ 设计已更改。请重新查看其中 {old} 项。
 
 Add it
-?
+~ 添加
 
 Add a point of my own
-?
+~ 添加自己的检查项
 
 Wrong: {1}
-?
+~ 不正确：{1}
 
 Was right, but the design has changed
-?
+~ 原本正确，但设计已更改
 
 Doesn't apply
-?
+~ 不适用
 
 {what}. {1} {2}
-?
+~ {what}。{1} {2}
 
 What is wrong?
-?
+~ 哪里不正确？
 
 There is no board yet.
-?
+~ 还没有电路板。
 
 There is no schematic beside this board.
-?
+~ 这块电路板旁边没有原理图。
 
 Wrong…
-?
+~ 不正确…
 
 Clear
-?
+~ 清除
 
 Show where
-?
+~ 显示位置
 
 # ---- repair
 
 This repair could not be worked out, as this program has a fault there.
-?
+~ 无法计算这项修复，因为程序在那里出现故障。
 
 Repairing has stopped, as the board was changed
-?
+~ 修复已停止，因为电路板已更改
 
 The board could not be repaired, as this program has a fault there
-?
+~ 无法修复电路板，因为程序在那里出现故障
 
 There are no mistakes to repair
-?
+~ 没有需要修复的错误
 
 No repair was found. Each mistake says why
-?
+~ 没有找到修复方法。每个错误都说明了原因
 
 1 mistake is repaired
-?
+~ 已修复 1 个错误
 
 {n} mistakes are repaired
-?
+~ 已修复 {n} 个错误
 
 Only mistakes on a board can be repaired so far
-?
+~ 目前只能修复电路板上的错误
 
 # ---- repeats
 
 Lay out alike
-?
+~ 按相同方式布局
 
 the circuit of {1}
-?
+~ {1} 的电路
 
 Lay out {n} other like {1}|Lay out {n} others like {1}
-?
+~ 按 {1} 的方式布局另外 {n} 个
 
 This is for the board: select a part of a finished circuit there
-?
+~ 这用于电路板：请在那里选择已完成电路中的一个元件
 
 Select a part of the circuit that is finished first
-?
+~ 请先选择已完成电路中的一个元件
 
 Nothing else on the board is wired like {name}
-?
+~ 电路板上没有其他接线与 {name} 相同的电路
 
 The others were not laid out: {e}
-?
+~ 其他电路没有布局：{e}
 
 The others were not laid out, as something went wrong
-?
+~ 其他电路没有布局，因为出现了故障
 
 {1} stays as it is: {why}
-?
+~ {1} 保持原样：{why}
 
 {1} is laid out like {like}
-?
+~ {1} 已按 {like} 的方式布局
 
 {1} are laid out like {like}
-?
+~ {1} 已按 {like} 的方式布局
 
 , beside the board where there is no room
-?
+~ ，没有空间的放在电路板旁边
 
 . {why}
-?
+~ 。{why}
 
 Tracks that were in the way are gone
-?
+~ 挡住的走线已删除
 
 Some tracks are left out, as there is not enough room
-?
+~ 有些走线没有布，因为空间不够
 
 . {what}: {1} lays them anew
-?
+~ 。{what}：{1} 可重新布线
 
 {words}. {undo} takes it back
-?
+~ {words}。{undo} 撤消
 
 # ---- replace
 
 Names of parts
-?
+~ 元件位号
 
 Footprints and fields
-?
+~ 封装和字段
 
 Texts
-?
+~ 文本
 
 The schematic was closed meanwhile
-?
+~ 原理图在此期间被关闭了
 
 Replaced in {1}. Ctrl Z takes it back
-?
+~ 已在 {1} 处替换。按 Ctrl Z 撤消
 
 , in the schematic and on the board each
-?
+~ ，原理图和电路板上分别撤消
 
 {words}. The net class {class} still goes by the old name {net}{more}: change it in the rules of the board
-?
+~ {words}。网络类 {class} 仍使用旧名称 {net}{more}：请在电路板的规则中更改
 
 Find and replace
-?
+~ 查找和替换
 
 Find
-?
+~ 查找
 
 Replace with
-?
+~ 替换为
 
 Capital letters count
-?
+~ 区分大小写
 
 Only if nothing stands beside it
-?
+~ 全字匹配
 
 {1} ({count})
-?
+~ {1} ({count})
 
 Type what you look for. All sheets and the board are searched
-?
+~ 输入要查找的内容。会搜索所有图纸和电路板
 
 Both words are the same
-?
+~ 两个词相同
 
 “{1}” is nowhere on the sheets or the board
-?
+~ 图纸和电路板上都没有“{1}”
 
 {1}, {place}
-?
+~ {1}，{place}
 
 Not ticked, as {1}
-?
+~ 未勾选，因为{1}
 
 Stays, as {1}
-?
+~ 保留，因为{1}
 
 Take out
-?
+~ 删除
 
 Replace
-?
+~ 替换
 
 Found in {1}
-?
+~ 在 {1} 处找到
 
 # ---- rescue
 
 less than a minute ago
-?
+~ 不到一分钟前
 
 {m} minute ago|{m} minutes ago
-?
+~ {m} 分钟前
 
 Unsaved work cannot be kept safe: {e}. Save often
-?
+~ 无法为未保存的工作做备份：{e}。请经常保存
 
 # ---- returns
 
 No fast signal is known on this board. Click on any track to see where its current comes back.
-?
+~ 这块电路板上没有已知的高速信号。点击任意走线，可以查看它的电流从哪里返回。
 
 {name}: {e}.
-?
+~ {name}：{e}。
 
 Click on another track to see its current.
-?
+~ 点击另一条走线，查看它的电流。
 
 {n} of {1} not fine
-?
+~ {1} 个中有 {n} 个不好
 
 Fast signals, the worst first
-?
+~ 高速信号，最差的在前
 
 {far} mm aside
-?
+~ 偏离 {far} mm
 
 no way across
-?
+~ 无法跨越
 
 pair, fine
-?
+~ 差分对，良好
 
 Click on any track to see its current. Worked out from the copper as it is filled. What it can't know is how the current goes on inside of the chips.
-?
+~ 点击任意走线查看它的电流。结果根据已填充的覆铜计算。电流在芯片内部如何流动无法得知。
 
 As it is, fast
-?
+~ 实际情况，高速
 
 If it were slow
-?
+~ 如果是低速
 
 Where it leaves its way
-?
+~ 在哪里偏离路径
 
 Change of layer
-?
+~ 换层
 
 No copper below
-?
+~ 下方没有铜
 
 Gap
-?
+~ 缺口
 
 {a} mm aside
-?
+~ 偏离 {a} mm
 
 {far}, harmless
-?
+~ {far}，无害
 
 Its loop
-?
+~ 它的环路
 
 Within {1} mm of the track
-?
+~ 在走线 {1} mm 范围内
 
 Area between way and way back
-?
+~ 去路和回路之间的面积
 
 At best it could be
-?
+~ 最好能达到
 
 Through capacitors
-?
+~ 经过电容
 
 Drawn on the board
-?
+~ 在电路板上显示
 
 {1} layers
-?
+~ {1} 层
 
 The signal
-?
+~ 信号
 
 Back in {1}
-?
+~ 在 {1} 中返回
 
 # ---- routing
 
 Tracks go on copper layers. Choose one first
-?
+~ 走线只能在铜层上。请先选择一个
 
 This hole has no copper to connect to
-?
+~ 这个孔没有可连接的铜
 
 No tracks are allowed in this area
-?
+~ 这个区域不允许走线
 
 No tracks are allowed in the area {name}
-?
+~ 区域 {name} 不允许走线
 
 Tracks cannot start at a text
-?
+~ 不能从文字开始走线
 
 Too close to something else to start here
-?
+~ 离其他对象太近，不能从这里开始
 
 Start at one half of a pair: nets with the same name but for + and -, or P and N, at the end
-?
+~ 请从差分对的其中一条开始：两个网络名称相同，只是末尾为 + 和 -，或 P 和 N
 
 The other net of the pair has nothing to connect here
-?
+~ 差分对的另一个网络在这里没有可连接的对象
 
 Nothing beside it goes to the same part
-?
+~ 旁边没有通往同一个元件的走线
 
 These tracks start on different layers. Take only those of one
-?
+~ 这些走线从不同的层开始。请只选择同一层的
 
 Nothing goes to this pad in the schematic, so {track} cannot
-?
+~ 原理图中没有任何网络连到这个焊盘，所以 {track} 不能连接
 
 This pad is {1}, the track is {track}. Joined, they would be a short circuit
-?
+~ 这个焊盘是 {1}，走线是 {track}。连接起来就会短路
 
 The router stopped unexpectedly
-?
+~ 布线程序意外停止
 
 Drag a track
-?
+~ 拖动走线
 
 Lay several tracks
-?
+~ 布多条走线
 
 Lay a track
-?
+~ 布走线
 
 Others move aside
-?
+~ 其他走线让开
 
 Goes around others
-?
+~ 绕开其他对象
 
 {name}Too close here, it would go back   Esc cancels
-?
+~ {name}这里太近，走线会折回   Esc 取消
 
 B one line
-?
+~ B 单条走线
 
 B both lines
-?
+~ B 两条走线
 
 {name}{others}{lines}Esc cancels
-?
+~ {name}{others}{lines}Esc 取消
 
 the via
-?
+~ 过孔
 
 both vias
-?
+~ 两个过孔
 
 {count} vias
-?
+~ {count} 个过孔
 
 {name}No room for {what} here, point somewhere else   V none
-?
+~ {name}这里放不下{what}，请指向别处   V 不用过孔
 
 {name}No room for all {count} here   Shift W narrower   V vias   G only one
-?
+~ {name}这里放不下全部 {count} 条   Shift W 变窄   V 过孔   G 只布一条
 
 {name}No room for both lines here   Shift W narrower   B one line
-?
+~ {name}这里放不下两条走线   Shift W 变窄   B 单条走线
 
 {name}Click puts the vias down, V takes them away
-?
+~ {name}点击放下过孔，V 取消过孔
 
 {name}Click puts the via down, V takes it away
-?
+~ {name}点击放下过孔，V 取消过孔
 
 {name}Click sets a corner, double click ends   V vias   F other bend   B one line
-?
+~ {name}点击设置拐角，双击结束   V 过孔   F 换拐角方向   B 单条走线
 
 {name}Click sets a corner, double click ends   V vias   W wider   G only one
-?
+~ {name}点击设置拐角，双击结束   V 过孔   W 变宽   G 只布一条
 
 {name}Click sets a corner, double click ends   V via   F other bend   W wider
-?
+~ {name}点击设置拐角，双击结束   V 过孔   F 换拐角方向   W 变宽
 
 {count} tracks   Click lays them side by side, Shift click takes one more or less   On {layer}
-?
+~ {count} 条走线   点击并排布线，按住 Shift 点击可增减一条   在 {layer}
 
 Track   Click starts it, G takes all {1} that go the same way   On {layer}
-?
+~ 走线   点击开始，G 选取同方向的全部 {1} 条   在 {layer}
 
 Pair   Click lays both lines   On {layer}
-?
+~ 差分对   点击布两条走线   在 {layer}
 
 Pair   Click lays both lines, B only one   On {layer}
-?
+~ 差分对   点击布两条走线，B 只布一条   在 {layer}
 
 Pair   Click on one of its pads to start   On {layer}
-?
+~ 差分对   点击它的一个焊盘开始   在 {layer}
 
 Track   Click on a pad or track to start   On {layer}
-?
+~ 走线   点击焊盘或走线开始   在 {layer}
 
 New pair
-?
+~ 新差分对
 
 New tracks
-?
+~ 新走线
 
 New track
-?
+~ 新走线
 
 by the rules
-?
+~ 按规则
 
 {1} / {2}
-?
+~ {1} / {2}
 
 Pair
-?
+~ 差分对
 
 {count} tracks side by side
-?
+~ {count} 条并排走线
 
 At a pair of nets, such as USB
-?
+~ 在成对的网络上，例如 USB
 
 Lay both lines
-?
+~ 布两条
 
 Lay one line
-?
+~ 布一条
 
 Beside it, to the same part
-?
+~ 旁边通往同一元件的
 
 Lay all {alike}
-?
+~ 布全部 {alike} 条
 
 Lay only one
-?
+~ 只布一条
 
 Vias go
-?
+~ 过孔通往
 
 Through the board
-?
+~ 贯穿电路板
 
 To the next layer
-?
+~ 到下一层
 
 V goes to the next layer for tracks, a click on a layer to that one. The board costs more.
-?
+~ V 切换到下一个布线层，点击某一层则切换到该层。电路板价格会更高。
 
 At pads smaller than the track
-?
+~ 焊盘小于走线时
 
 Get narrower
-?
+~ 变窄
 
 Keep the width
-?
+~ 保持宽度
 
 What is in the way
-?
+~ 挡住的对象
 
 Push
-?
+~ 推开
 
 Go around
-?
+~ 绕开
 
 Ignore
-?
+~ 忽略
 
 {first} and {1} more
-?
+~ {first} 和另外 {1} 个
 
 # ---- rows
 
 Via stitching
-?
+~ 过孔缝合
 
 Vias need a net, such as ground, and this board has none yet
-?
+~ 过孔需要一个网络，例如接地，而这块电路板还没有
 
 Draw the board's outline first, with O
-?
+~ 请先用 O 绘制电路板的板框
 
 The search for places stopped unexpectedly
-?
+~ 寻找位置意外停止
 
 Still looking for places
-?
+~ 仍在寻找位置
 
 Row of vias
-?
+~ 过孔排
 
 Rows of vias   Click a track, or along a line. Pull an area open. Enter goes round the board
-?
+~ 过孔排   点击走线，或沿一条线点击。拖动可拉出区域。Enter 沿板边一周
 
 Click somewhere else   Esc puts the tool away
-?
+~ 请点击别处   Esc 退出工具
 
 Enter puts them on the board   Esc leaves it as it was
-?
+~ Enter 放到电路板上   Esc 保持原样
 
 Where?
-?
+~ 放在哪里？
 
 Beside {1}
-?
+~ 在 {1} 旁边
 
 Beside the tracks
-?
+~ 在走线旁边
 
 Along the line
-?
+~ 沿着线
 
 All over the area
-?
+~ 整个区域
 
 At the board's edge
-?
+~ 在板边
 
 Click a track for a wall on both sides of it, which keeps its waves in. Click along a line, or pull an area open to fill it. They join the ground of all layers.
-?
+~ 点击走线，可在它两侧各建一道过孔墙，把电磁波限制在内。沿一条线点击，或者拖出一个区域来填满。它们连接所有层的接地。
 
 All around the board's edge
-?
+~ 沿板边一周
 
 Put them on the board
-?
+~ 放到电路板上
 
 So close together they are a wall for waves up to about {1} GHz.
-?
+~ 间距这么小，对约 {1} GHz 以下的波来说就是一道墙。
 
 They are on
-?
+~ 已放置
 
 # ---- ruled
 
 Change the rules
-?
+~ 更改规则
 
 Sizes
-?
+~ 尺寸
 
 Net classes
-?
+~ 网络类
 
 Limits
-?
+~ 限值
 
 Can be made by
-?
+~ 可以制造的厂家
 
 Costs more at
-?
+~ 价格更高的厂家
 
 Too fine for
-?
+~ 太精细，做不了的厂家
 
 {w} {1}.
-?
+~ {w} {1}。
 
 Laying the tracks
-?
+~ 正在布线
 
 Start over
-?
+~ 重新开始
 
 Good values are filled in. The router, your own tracks, the check and KiCad go by them.
-?
+~ 已填入合适的值。自动布线、你自己的走线、检查和 KiCad 都遵守它们。
 
 Tracks that lie already stay as they are. Start over lays them anew.
-?
+~ 已有的走线保持原样。“重新开始”会重新布线。
 
 yes, with its limits
-?
+~ 可以，在其限值内
 
 costs more
-?
+~ 价格更高
 
 Its page says nothing about such boards.
-?
+~ 它的网页没有提到这类电路板。
 
 Take limits
-?
+~ 采用限值
 
 The limits are those of {1} now. What it can't make has grown
-?
+~ 现在的限值是 {1} 的。它做不了的地方已放大
 
 From their own pages, read on {read}. Prices and limits change, so look there before you order.
-?
+~ 摘自厂家自己的网页，读取于 {read}。价格和限值会变，订购前请在那里查看。
 
 Other sizes for some nets, such as wide tracks for a motor. The upper class goes before the lower one.
-?
+~ 为某些网络设置其他尺寸，例如电机用的宽走线。上面的类优先于下面的类。
 
 New net class
-?
+~ 新网络类
 
 New class for {1}
-?
+~ 为 {1} 新建类
 
 Select tracks or pads first, and it is for their nets.
-?
+~ 先选中走线或焊盘，新建的类就用于它们的网络。
 
 The check calls anything beyond these a mistake, and the router keeps to them.
-?
+~ 超出这些值时，检查会报告为错误，自动布线也会遵守它们。
 
 {count} nets
-?
+~ {count} 个网络
 
 The app worked this out by itself, from the layers and the parts. A class of your own goes before it.
-?
+~ 这是程序根据叠层和元件自动得出的。你自己的类优先于它。
 
 {own}. {words}
-?
+~ {own}。{words}
 
 Colour
-?
+~ 颜色
 
 What is grey is as for all nets. Empty a field to go back to that.
-?
+~ 灰色的值与所有网络相同。清空字段即可恢复。
 
 Add nets
-?
+~ 添加网络
 
 names, or USB_*
-?
+~ 名称，或 USB_*
 
 Add {1}
-?
+~ 添加 {1}
 
 Remove this class
-?
+~ 移除这个类
 
 # ---- scripts
 
 Open a board or a schematic first
-?
+~ 请先打开电路板或原理图
 
 The script cannot be read: {e}
-?
+~ 无法读取脚本：{e}
 
 {name}.kern is there already. Choose it to replace it
-?
+~ 已经有 {name}.kern。选择它即可替换
 
 Saved {name}
-?
+~ 已保存 {name}
 
 Another program had changed it: that text is in the list under Not saved
-?
+~ 另一个程序更改过它：那份文本在列表的“未保存”下
 
 Saved {name}. {text}
-?
+~ 已保存 {name}。{text}
 
 The script cannot be saved: {1}
-?
+~ 无法保存脚本：{1}
 
 The script could not start: {e}
-?
+~ 无法启动脚本：{e}
 
 the script stopped because of a fault in this program
 ?
