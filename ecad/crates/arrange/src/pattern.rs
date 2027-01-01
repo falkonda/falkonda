@@ -116,19 +116,30 @@ impl Wanted {
     }
 }
 
+/// What the parts that are not in a pattern need, in millimetres.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Others {
+    area: f64,
+    /// The longest side of the largest one.
+    longest: f64,
+    /// So much room holes for screws need in the corners.
+    corner: f64,
+}
+
 /// The room that the other parts of a finished board take, as [`others`] says it.
-pub(crate) fn others_on(board: &Board, roles: &Roles, members: &std::collections::HashSet<usize>) -> (f64, f64) {
+pub(crate) fn others_on(board: &Board, roles: &Roles, members: &std::collections::HashSet<usize>) -> Others {
     let own = (0..board.footprints.len()).filter(|i| !members.contains(i) && !roles.parts[*i].kind.is_mechanical());
-    own.fold((0.0, 0.0f64), |(area, long), i| {
+    let (area, longest) = own.fold((0.0, 0.0f64), |(area, long), i| {
         let f = &board.footprints[i];
         let side = if f.side == Layer::B_CU { Layer::B_COURTYARD } else { Layer::F_COURTYARD };
         let (w, h) = courtyard(f, side).area.bounds().size();
         (area + mm(w) * mm(h), long.max(mm(w.max(h))))
-    })
+    });
+    Others { area, longest, corner: 0.0 }
 }
 
 /// The places of one pattern on a board that is there already, and where each of its parts goes with its origin.
-pub(crate) fn spread_one(board: &Board, w: &Wanted, area: &PolySet, others: (f64, f64)) -> Option<(Spread, Vec<(Pt, Angle)>)> {
+pub(crate) fn spread_one(board: &Board, w: &Wanted, area: &PolySet, others: Others) -> Option<(Spread, Vec<(Pt, Angle)>)> {
     let laid = lay(&w.group.pattern, &ask(w, area, others, &Options::default(), 0.0))?;
     let place = |(s, &i): (&Spot, &usize)| {
         let turned = w.group.own.map_or(board.footprints[i].transform.rotate.0, |own| fine(s.way - own, 100.0).rem_euclid(360.0));
@@ -147,20 +158,22 @@ pub(crate) fn has_place(f: &Footprint) -> bool {
     wish(f).is_some_and(|w| w.is_ok_and(|w| w.spot.is_some()))
 }
 
-/// The parts that are not in a pattern: how much room they need in square millimetres, and the longest side of the
-/// largest one. Holes stand at the edge.
-fn others(parts: &[Part], all: &[Wanted]) -> (f64, f64) {
+/// The parts that are not in a pattern. Holes stand at the edge.
+fn others(parts: &[Part], all: &[Wanted]) -> Others {
     let is_other = |i: &usize| parts[*i].kind != Kind::MountingHole && !all.iter().any(|w| w.group.parts.contains(i));
     let own = (0..parts.len()).filter(is_other).filter(|&i| !parts[i].is_fixed && parts[i].ride.is_none());
-    own.fold((0.0, 0.0f64), |(area, long), i| {
+    let (area, longest) = own.fold((0.0, 0.0f64), |(area, long), i| {
         let (w, h) = parts[i].shapes[0].extent.size();
         (area + parts[i].area, long.max(mm(w.max(h))))
-    })
+    });
+    let holes = parts.iter().filter(|p| p.kind == Kind::MountingHole && !p.is_fixed && p.wish.is_none());
+    let corner = holes.map(|p| mm(p.shapes[0].extent.size().0) + 1.0).fold(0.0, f64::max);
+    Others { area, longest, corner }
 }
 
-fn ask<'a>(w: &'a Wanted, area: &'a PolySet, others: (f64, f64), options: &Options, gap: f64) -> Ask<'a> {
+fn ask<'a>(w: &'a Wanted, area: &'a PolySet, others: Others, options: &Options, gap: f64) -> Ask<'a> {
     let margin = MARGIN.max(gap);
-    Ask { area, strings: &w.group.strings, size: w.size, margin, others: others.0, longest: others.1, round: options.pattern_round }
+    Ask { area, strings: &w.group.strings, size: w.size, margin, others: others.area, longest: others.longest, corner: others.corner, round: options.pattern_round }
 }
 
 /// Which form a new board gets for its patterns, and its width and height in millimetres.

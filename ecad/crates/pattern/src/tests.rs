@@ -12,7 +12,7 @@ fn plate(w: i32, h: i32) -> PolySet {
 }
 
 fn ask<'a>(area: &'a PolySet, strings: &'a [usize], others: f64) -> Ask<'a> {
-    Ask { area, strings, size: [3.0, 2.0], margin: 1.0, others, longest: 8.0, round: 0 }
+    Ask { area, strings, size: [3.0, 2.0], margin: 1.0, others, longest: 8.0, corner: 0.0, round: 0 }
 }
 
 fn read(text: &str) -> Pattern {
@@ -35,7 +35,7 @@ fn each_string_of_a_bulb_gets_the_same_sector_of_all_rings() {
     let middle = Vec2::new(100.0, 100.0);
     for (a, b) in laid.spots[..6].iter().zip(&laid.spots[6..]) {
         let turned = middle + (a.at - middle).rotated(ecad_geom::Angle(120.0));
-        assert!((turned - b.at).length() < 1e-6 && (b.way - a.way - 120.0).rem_euclid(360.0) < 1e-6, "{a:?} {b:?}");
+        assert!((turned - b.at).length() < 1e-6 && (b.way - a.way - 120.0).to_radians().cos() > 1.0 - 1e-9, "{a:?} {b:?}");
     }
     // Strings of seven can't have that on rings of 14 and 7.
     let seven = lay(&read(""), &ask(&area, &[7; 3], 130.0)).unwrap();
@@ -81,6 +81,12 @@ fn a_panel_gets_rows_that_all_begin_at_one_side() {
     assert_eq!(driven.pattern.to_string(), "grid 7 x 4");
     let last = driven.spots.iter().map(|s| s.at.x).fold(0.0, f64::max);
     assert!(80.0 - last - 1.5 >= 9.0 - 1e-6 && (driven.spots[7].at.y - driven.spots[0].at.y - 20.0).abs() < 1e-6, "{last}");
+    // Strings of two rows end where they began, and so the others stand there.
+    let back = lay(&read(""), &ask(&area, &[8, 8], 100.0)).unwrap();
+    assert!(back.spots.iter().all(|s| s.at.x >= 10.5 - 1e-6), "{:?}", back.spots[0]);
+    // Screws in the corners have room.
+    let screwed = lay(&read(""), &Ask { corner: 8.0, ..ask(&area, &[8; 8], 0.0) }).unwrap();
+    assert!(screwed.spots.iter().all(|s| s.at.x.min(80.0 - s.at.x) - 1.5 >= 8.0 - 1e-6 || s.at.y.min(80.0 - s.at.y) - 1.0 >= 8.0 - 1e-6));
     let staggered = lay(&read("staggered grid 4 x 4"), &ask(&area, &[4; 4], 0.0)).unwrap();
     assert!(staggered.even.next[0] >= 20.0);
 }

@@ -27,6 +27,8 @@ pub struct Ask<'a> {
     /// The square millimetres that all other parts need, and the longest side of the largest of them.
     pub others: f64,
     pub longest: f64,
+    /// Screws need so much of each corner of a board with corners. 0 if there are none.
+    pub corner: f64,
     /// Which try this is: each one leaves more room for the other parts.
     pub round: usize,
 }
@@ -376,22 +378,42 @@ fn grid(pattern: &Pattern, ask: &Ask, wanted: Option<[usize; 2]>, is_staggered: 
         }
     });
     let size = choose([wide, high])?;
+    let mut ends_low = false;
     if ask.others > 0.0 && pattern.pitch.is_none() {
-        // The other parts stand where the strings end, at the right or the lower side, in a lane of their own. The plug
-        // has to fit there, too, or the supply would have to go between the lights.
-        let is_turned = best_order(ask.strings, size[0], size[1]).iter().any(|p| [90.0, 270.0].contains(&p.2));
+        // The other parts stand where the strings end, in a lane of their own. The plug has to fit there, too, or the
+        // supply would have to go between the lights.
+        let order = best_order(ask.strings, size[0], size[1]);
+        let is_turned = order.iter().any(|p| [90.0, 270.0].contains(&p.2));
+        let place = |k: usize| if is_turned { order[k].1 } else { order[k].0 };
+        // Strings that go to and fro end where they began.
+        ends_low = ask.strings[0] > 1 && place(ask.strings[0] - 1) <= place(0);
         let (long, short, count) = if is_turned { (&mut high, wide, size[1]) } else { (&mut wide, high, size[0]) };
         let lane = (ask.needs() / MORE.powi(ask.round.min(1) as i32) / short).max(ask.longest + 1.0);
         // There is some room anyway, half as much as between two lights.
-        *long -= if ask.round > 0 { lane } else { (lane - (*long / count as f64 - ask.size[0]) / 2.0).max(0.0) };
+        let half = 0.5 / count as f64;
+        *long -= if ask.round > 0 { lane } else { ((lane + ask.size[0] / 2.0 - *long * half) / (1.0 - half)).max(0.0) };
         if *long <= 0.0 {
+            return None;
+        }
+    }
+    let from = if ends_low { to - Vec2::new(wide, high) } else { from };
+    let middle = from + Vec2::new(wide, high).scaled(0.5);
+    // Lights that would stand where a screw goes all move inwards a little, the way that takes less.
+    let beside = |long: f64, count: usize, size: f64| ask.corner - (long / count as f64 - size) / 2.0;
+    let along = if order_is_level(ask.strings, size) { ask.size } else { [ask.size[1], ask.size[0]] };
+    let (x, y) = (beside(wide, size[0], along[0]), beside(high, size[1], along[1]));
+    if ask.corner > 0.0 && pattern.pitch.is_none() && x > 0.0 && y > 0.0 {
+        let less = |long: f64, count: usize, by: f64| long - if count > 1 { 2.0 * by * count as f64 / (count - 1) as f64 } else { f64::INFINITY };
+        let (new_wide, new_high) = (less(wide, size[0], x), less(high, size[1], y));
+        if new_wide / wide > new_high / high { wide = new_wide } else { high = new_high }
+        if wide <= 0.0 || high <= 0.0 {
             return None;
         }
     }
     let [step_x, step_y] = steps(size, [wide, high]);
     let [columns, rows] = size;
     let all = Vec2::new(step_x * columns as f64, step_y * rows as f64);
-    let start = from + Vec2::new(wide, high).scaled(0.5) - all.scaled(0.5);
+    let start = middle - all.scaled(0.5);
     let at = |c: usize, r: usize| {
         let shift = if !is_staggered || rows == 1 { 0.0 } else if r % 2 == 0 { -0.25 } else { 0.25 };
         start + Vec2::new((c as f64 + 0.5 + shift) * step_x, (r as f64 + 0.5) * step_y)
@@ -399,6 +421,11 @@ fn grid(pattern: &Pattern, ask: &Ask, wanted: Option<[usize; 2]>, is_staggered: 
     let spots = best_order(ask.strings, columns, rows).into_iter().map(|(c, r, way)| Spot { at: at(c, r), way }).collect();
     let kind = if wanted.is_some() && rows.min(columns) == 1 && pattern.kind == Kind::Row { Kind::Row } else { Kind::Grid { size: Some(size), is_staggered } };
     Some(laid(spots, Pattern { kind, ..pattern.clone() }))
+}
+
+/// Whether strings run along the rows.
+fn order_is_level(strings: &[usize], [columns, rows]: [usize; 2]) -> bool {
+    best_order(strings, columns, rows).iter().all(|p| [0.0, 180.0].contains(&p.2))
 }
 
 /// The way of all strings through the columns and rows, with the direction at each place. Each string is as short as
