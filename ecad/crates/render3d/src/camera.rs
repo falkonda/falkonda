@@ -210,7 +210,7 @@ impl Camera {
         // The shorter way around.
         let shorter = |by: f32| (by + PI).rem_euclid(2.0 * PI) - PI;
         let turn = shorter(to.turn - self.turn);
-        let roll = if self.roll == to.roll { to.roll } else { self.roll + shorter(to.roll - self.roll) * part };
+        let roll = if part >= 1.0 || self.roll == to.roll { to.roll } else { self.roll + shorter(to.roll - self.roll) * part };
         Camera {
             target: self.target.lerp(to.target, part),
             distance: mix(self.distance.ln(), to.distance.ln()).exp(),
