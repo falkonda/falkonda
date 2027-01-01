@@ -101,8 +101,8 @@ board whose own pads break its rules. [How it was measured](docs/notes/autoroute
 - **Design check:** 77 of KiCad's 78 kinds; about 562,000 findings on 471 boards are the same as KiCad's.
   [More](docs/notes/design-checks.md)
 - **Simulation:** 25 boards at rest within 0.14 % of ngspice. [More](docs/notes/board-simulation.md)
-- **Library, built in:** 22,946 symbols, 15,476 footprints and 7,255 3D models by KiCad's library team, and 2,986
-  parts and 7,845 detailed 3D models of our own. [More](docs/notes/part-library.md)
+- **Library, built in:** 22,994 symbols, 9,626 footprints, 7,845 detailed 3D models and 2,986 whole parts of our
+  own, and 6,423 footprints and 7,255 3D models by KiCad's library team. [More](docs/notes/part-library.md)
 
 ## Quick start
 

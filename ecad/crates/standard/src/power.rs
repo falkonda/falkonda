@@ -16,13 +16,14 @@ struct Family {
     /// Length and width of the metal that is soldered.
     tab: [[f64; 2]; 2],
     /// Name, whether the lead in the middle is cut short, the number of the tab, and the 3D body.
+    /// Tab number 1 is for diodes: there the leads count 1, 2 without a gap.
     names: &'static [(&'static str, bool, u32, &'static str)],
     /// Places for leads.
     rows: u32,
     standard: &'static str,
 }
 
-const FAMILIES: [Family; 4] = [
+const FAMILIES: [Family; 5] = [
     // Alpha & Omega PO-00152, NXP SOT223-1.
     Family {
         body: [[3.3, 3.7], [6.3, 6.7]],
@@ -49,6 +50,7 @@ const FAMILIES: [Family; 4] = [
         tab: [[5.0, 5.22], [4.95, 5.5]],
         names: &[
             ("TO-252-2", true, 2, "TO-252-2"),
+            ("TO-252-2_TabPin1", true, 1, "TO-252-2"),
             ("TO-252-3_TabPin2", false, 2, "TO-252-3_TabPin2"),
             ("TO-252-3_TabPin4", false, 4, "TO-252-3_TabPin4"),
         ],
@@ -66,10 +68,28 @@ const FAMILIES: [Family; 4] = [
         tab: [[7.3, 9.7], [9.65, 10.67]],
         names: &[
             ("TO-263-2", true, 2, "TO-263-2"),
+            ("TO-263-2_TabPin1", true, 1, "TO-263-2"),
             ("TO-263-3_TabPin2", false, 2, "TO-263-3_TabPin2"),
             ("TO-263-3_TabPin4", false, 4, "TO-263-3_TabPin4"),
         ],
         rows: 3,
+        standard: "TO-263",
+    },
+    // The same with 5 leads: Micrel LM2576 (package U), Diodes TO263-5.
+    Family {
+        body: [[8.38, 9.65], [9.65, 10.67]],
+        span: [14.6, 15.88],
+        out: [1.02, 1.68],
+        foot: [1.78, 2.79],
+        width: [0.74, 0.89],
+        pitch: 1.7,
+        tab: [[7.3, 9.7], [9.65, 10.67]],
+        names: &[
+            ("TO-263-4", true, 3, "TO-263-4"),
+            ("TO-263-5_TabPin3", false, 3, "TO-263-5_TabPin3"),
+            ("TO-263-5_TabPin6", false, 6, "TO-263-5_TabPin6"),
+        ],
+        rows: 5,
         standard: "TO-263",
     },
     // The same with 7 leads: MCC TO-263-7, sizes else as above.
@@ -126,6 +146,8 @@ impl Family {
              (offset (xyz 0 0 0)) (scale (xyz 1 1 1)) (rotate (xyz 0 0 0)))"
         );
         let file = renamed(&made.text, [&made.name, name], [&made.description, &about], &model);
+        // A diode has no number 3.
+        let file = if tab_pin == 1 { file.replace("(pad \"3\"", "(pad \"2\"") } else { file };
         (name.to_owned(), file)
     }
 }

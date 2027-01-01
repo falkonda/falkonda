@@ -120,9 +120,11 @@ pub(crate) fn all() -> Vec<(String, String)> {
         ("SOT-23", "_Handsoldering"),
         ("SOT-23-5", "_HandSoldering"),
         ("SOT-23-6", "_Handsoldering"),
+        ("SOT-23-8", "_Handsoldering"),
         ("TSOT-23", "_HandSoldering"),
         ("TSOT-23-5", "_HandSoldering"),
         ("TSOT-23-6", "_HandSoldering"),
+        ("TSOT-23-8", "_HandSoldering"),
     ] {
         let (_, text) = out.iter().find(|(n, _)| n == name).expect("it is one of those above");
         let full = format!("{name}{by_hand}");

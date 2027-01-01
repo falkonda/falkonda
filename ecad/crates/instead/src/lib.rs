@@ -365,7 +365,7 @@ fn compare(ours: &Nature, theirs: &Nature) -> Option<(Vec<Note>, f64)> {
             }
             continue;
         };
-        let of = name.map_or(String::new(), |n| format!("{n} "));
+        let of = name.or(is_chip.then_some("supply")).map_or(String::new(), |n| format!("{n} "));
         let range = |f: &Figure| match f.least {
             Some(l) => format!("{} to {}", written(l, f.unit), written(f.most, f.unit)),
             None => written(f.most, f.unit),

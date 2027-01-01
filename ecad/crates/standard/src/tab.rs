@@ -53,7 +53,7 @@ const CASES: [Case; 9] = [
         bend: 4.05,
         screw: [16.66, 3.5],
         metal: 1.34,
-        leads: &[2, 3],
+        leads: &[2, 3, 4],
         ways: WAYS,
     },
     Case {
@@ -209,13 +209,13 @@ impl Case {
         };
         let about = format!("{}, {leads} leads through the board, {stands}", self.name);
         // With two leads the middle one is missing.
-        let middle = self.pitch;
         let at: Vec<f64> = match leads {
             2 => vec![0.0, 2.0 * self.pitch],
             // The first stands apart from the others.
-            4 => [0.0, 1.0, 1.5, 2.0].map(|n| n * self.pitch).into(),
-            _ => vec![0.0, self.pitch, 2.0 * self.pitch],
+            4 if self.name == "TO-247" => [0.0, 1.0, 1.5, 2.0].map(|n| n * self.pitch).into(),
+            _ => (0..leads).map(|n| f64::from(n) * self.pitch).collect(),
         };
+        let middle = at[at.len() - 1] / 2.0;
         let half = self.wide / 2.0;
         let (left, right) = (middle - half, middle + half);
         let (from, to) = if is_up {
@@ -308,8 +308,8 @@ impl Case {
                 mm(self.hole)
             );
         }
-        // KiCad has these two lying only without a body.
-        if is_up || self.name == "TO-220" {
+        // KiCad has these two lying only without a body, and no TO-220 with 4 leads.
+        if is_up || (self.name == "TO-220" && leads != 4) {
             let _ = write!(
                 text,
                 "(model \"${{KICAD10_3DMODEL_DIR}}/Package_TO_SOT_THT.3dshapes/{name}.step\" \
@@ -346,7 +346,20 @@ const T5: [f64; 4] = [10.54, 4.57, 15.75, 0.0];
 /// 5.84 mm of that are leads.
 const MULTIWATT: [f64; 4] = [20.2, 5.0, 17.75, 14.7];
 
-const STAGGERED: [Staggered; 11] = [
+/// The same lying: from the lower end of the body to the screw it is 11.3 to 13.3 mm (Vishay 92506).
+const LYING: [f64; 4] = [10.54, 4.57, 15.75, 12.85];
+
+const STAGGERED: [Staggered; 21] = [
+    Staggered::up("TO-220", 4, ["5.08", "3.7", "3.8"], false, 1.3, T5, "TO-220"),
+    Staggered::up("TO-220", 4, ["5.08", "3.7", "3.8"], true, 1.3, T5, "TO-220"),
+    Staggered::down("TO-220", 4, ["5.08", "3.8", "5.85"], false, 1.3, LYING, "TO-220"),
+    Staggered::down("TO-220", 4, ["5.08", "3.8", "5.85"], true, 1.3, LYING, "TO-220"),
+    Staggered::down("TO-220", 5, ["3.4", "3.8", "7.13"], false, 1.3, LYING, "TO-220"),
+    Staggered::down("TO-220", 5, ["3.4", "3.8", "7.13"], true, 1.3, LYING, "TO-220"),
+    Staggered::down("TO-220", 7, ["2.54", "3.8", "5.85"], false, 1.2, LYING, "TO-220"),
+    Staggered::down("TO-220", 7, ["2.54", "3.8", "5.85"], true, 1.2, LYING, "TO-220"),
+    Staggered::down("TO-220", 11, ["3.4", "2.54", "5.84"], false, 1.2, MULTIWATT, "Multiwatt11 H"),
+    Staggered::down("TO-220", 11, ["3.4", "2.54", "5.84"], true, 1.2, MULTIWATT, "Multiwatt11 H"),
     Staggered::up("TO-220", 5, ["3.4", "3.7", "3.8"], false, 1.3, T5, "Linear Technology T5"),
     Staggered::up("TO-220", 5, ["3.4", "3.7", "3.8"], true, 1.3, T5, "Linear Technology T5"),
     Staggered::up("TO-220", 7, ["2.54", "3.7", "3.8"], false, 1.2, T5, "Linear Technology T7"),
@@ -357,30 +370,16 @@ const STAGGERED: [Staggered; 11] = [
     Staggered::up("TO-220", 11, ["3.4", "5.08", "4.58"], true, 1.2, MULTIWATT, "Multiwatt11 V"),
     Staggered::up("TO-220", 15, ["2.54", "5.08", "4.58"], false, 1.05, MULTIWATT, "Multiwatt15 V"),
     Staggered::up("TO-220", 15, ["2.54", "5.08", "4.58"], true, 1.05, MULTIWATT, "Multiwatt15 V"),
-    Staggered {
-        is_up: false,
-        ..Staggered::up(
-            "TO-220",
-            15,
-            ["2.54", "2.54", "5.84"],
-            false,
-            1.05,
-            MULTIWATT,
-            "Multiwatt15 H",
-        )
-    },
-    Staggered {
-        is_up: false,
-        ..Staggered::up(
-            "TO-220",
-            15,
-            ["2.54", "2.54", "5.84"],
-            true,
-            1.05,
-            MULTIWATT,
-            "Multiwatt15 H",
-        )
-    },
+    Staggered::down(
+        "TO-220",
+        15,
+        ["2.54", "2.54", "5.84"],
+        false,
+        1.05,
+        MULTIWATT,
+        "Multiwatt15 H",
+    ),
+    Staggered::down("TO-220", 15, ["2.54", "2.54", "5.84"], true, 1.05, MULTIWATT, "Multiwatt15 H"),
 ];
 
 impl Staggered {
@@ -394,6 +393,19 @@ impl Staggered {
         source: &'static str,
     ) -> Self {
         Self { case, leads, pitch, rows, is_even, to_body, is_up: true, hole, size, source }
+    }
+
+    const fn down(
+        case: &'static str,
+        leads: u32,
+        name: [&'static str; 3],
+        is_even: bool,
+        hole: f64,
+        size: [f64; 4],
+        source: &'static str,
+    ) -> Self {
+        let up = Self::up(case, leads, name, is_even, hole, size, source);
+        Self { is_up: false, ..up }
     }
 
     fn file(&self) -> (String, String) {

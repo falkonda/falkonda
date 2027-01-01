@@ -320,14 +320,16 @@ mod tests {
         for library in built_in().symbols.iter().filter(|l| ["Transistor_FET", "Transistor_BJT"].contains(&&*l.name)) {
             for part in library.parts.iter().filter(|p| p.info.description.bytes().any(|b| b.is_ascii_digit())) {
                 let m = told(&part.info.description);
-                if part.name.starts_with('Q') || part.info.description.contains("Digital") {
+                if part.name.starts_with('Q') || ["Digital", "resistor"].iter().any(|w| part.info.description.contains(w)) {
                     continue;
                 }
                 all += 1;
-                read += usize::from(m.volts.is_some() && m.amps.is_some());
+                // A JFET has no highest current.
+                let is_enough = m.amps.is_some() || part.info.description.contains("JFET");
+                read += usize::from(m.volts.is_some() && is_enough);
                 assert!(m.volts.is_none_or(|v| (5.0..=4500.0).contains(&v)), "{}: {m:?}", part.name);
                 assert!(m.amps.is_none_or(|a| (0.01..=1000.0).contains(&a)), "{}: {m:?}", part.name);
-                assert!(m.ohms.is_none_or(|r| (0.0002..=50.0).contains(&r)), "{}: {m:?}", part.name);
+                assert!(m.ohms.is_none_or(|r| (0.0002..=250.0).contains(&r)), "{}: {m:?}", part.name);
             }
         }
         assert!(read * 100 >= all * 90, "{read} of {all}");

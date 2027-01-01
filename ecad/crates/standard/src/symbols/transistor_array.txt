@@ -1,0 +1,59 @@
+# Several drivers in one case. How this is written stands in named.rs.
+
+% SOURCE20 = all | 1=IN1@-10.16,7.62r2.54input 2=IN2@-10.16,5.08r2.54input 3=IN3@-10.16,2.54r2.54input 4=IN4@-10.16,0r2.54input 5=IN5@-10.16,-2.54r2.54input 6=IN6@-10.16,-5.08r2.54input 7=IN7@-10.16,-7.62r2.54input 8=IN8@-10.16,-10.16r2.54input 9=+VS@0,12.7d2.54power_in 10=NC@-2.54,-12.7u2.54no_connecthidden 11=NC@2.54,-12.7u2.54no_connecthidden 12=GND@0,-15.24u2.54power_in 13=OUT8@10.16,-10.16l2.54open_emitter 14=OUT7@10.16,-7.62l2.54open_emitter 15=OUT6@10.16,-5.08l2.54open_emitter 16=OUT5@10.16,-2.54l2.54open_emitter 17=OUT4@10.16,0l2.54open_emitter 18=OUT3@10.16,2.54l2.54open_emitter 19=OUT2@10.16,5.08l2.54open_emitter 20=OUT1@10.16,7.62l2.54open_emitter | P -7.62,10.16 7.62,-12.7; F -1.524,1.27 -1.524,-1.27 0.508,0 -1.524,1.27
+% SINK16 = all | 1=I1@-10.16,5.08r2.54input 2=I2@-10.16,2.54r2.54input 3=I3@-10.16,0r2.54input 4=I4@-10.16,-2.54r2.54input 5=I5@-10.16,-5.08r2.54input 6=I6@-10.16,-7.62r2.54input 7=I7@-10.16,-10.16r2.54input 8=GND@0,-15.24u2.54power_in 9=COM@10.16,10.16l2.54 10=O7@10.16,-10.16l2.54open_collector 11=O6@10.16,-7.62l2.54open_collector 12=O5@10.16,-5.08l2.54open_collector 13=O4@10.16,-2.54l2.54open_collector 14=O3@10.16,0l2.54open_collector 15=O2@10.16,2.54l2.54open_collector 16=O1@10.16,5.08l2.54open_collector | P -7.62,12.7 7.62,-12.7; F -1.524,1.27 -1.524,-1.27 0.508,0 -1.524,1.27; C 0.889,0 0.381
+% SOURCE18 = all | 1=I1@-10.16,7.62r2.54input 2=I2@-10.16,5.08r2.54input 3=I3@-10.16,2.54r2.54input 4=I4@-10.16,0r2.54input 5=I5@-10.16,-2.54r2.54input 6=I6@-10.16,-5.08r2.54input 7=I7@-10.16,-7.62r2.54input 8=I8@-10.16,-10.16r2.54input 9=VCC@0,12.7d2.54power_in 10=GND@0,-15.24u2.54power_in 11=O8@10.16,-10.16l2.54open_emitter 12=O7@10.16,-7.62l2.54open_emitter 13=O6@10.16,-5.08l2.54open_emitter 14=O5@10.16,-2.54l2.54open_emitter 15=O4@10.16,0l2.54open_emitter 16=O3@10.16,2.54l2.54open_emitter 17=O2@10.16,5.08l2.54open_emitter 18=O1@10.16,7.62l2.54open_emitter | P -7.62,10.16 7.62,-12.7; F -1.524,1.27 -1.524,-1.27 0.508,0 -1.524,1.27
+% SINK16_2 = all | 1=IN1@-10.16,5.08r2.54input 2=IN2@-10.16,2.54r2.54input 3=IN3@-10.16,0r2.54input 4=IN4@-10.16,-2.54r2.54input 5=IN5@-10.16,-5.08r2.54input 6=IN6@-10.16,-7.62r2.54input 7=IN7@-10.16,-10.16r2.54input 8=GND@0,-15.24u2.54power_in 9=COM@0,15.24d2.54power_in 10=OUT7@10.16,-10.16l2.54open_collector 11=OUT6@10.16,-7.62l2.54open_collector 12=OUT5@10.16,-5.08l2.54open_collector 13=OUT4@10.16,-2.54l2.54open_collector 14=OUT3@10.16,0l2.54open_collector 15=OUT2@10.16,2.54l2.54open_collector 16=OUT1@10.16,5.08l2.54open_collector | P -7.62,12.7 7.62,-12.7; F -1.524,1.27 -1.524,-1.27 0.508,0 -1.524,1.27; C 0.889,0 0.381
+% SINK18 = all | 1=I1@-10.16,5.08r2.54input 2=I2@-10.16,2.54r2.54input 3=I3@-10.16,0r2.54input 4=I4@-10.16,-2.54r2.54input 5=I5@-10.16,-5.08r2.54input 6=I6@-10.16,-7.62r2.54input 7=I7@-10.16,-10.16r2.54input 8=I8@-10.16,-12.7r2.54input 9=GND@0,-17.78u2.54power_in 10=COM@10.16,7.62l2.54 11=O8@10.16,-12.7l2.54open_collector 12=O7@10.16,-10.16l2.54open_collector 13=O6@10.16,-7.62l2.54open_collector 14=O5@10.16,-5.08l2.54open_collector 15=O4@10.16,-2.54l2.54open_collector 16=O3@10.16,0l2.54open_collector 17=O2@10.16,2.54l2.54open_collector 18=O1@10.16,5.08l2.54open_collector | P -7.62,10.16 7.62,-15.24; F -1.524,1.27 -1.524,-1.27 0.508,0 -1.524,1.27; C 0.889,0 0.381
+
+@ drivers SOURCE20 | eight drivers that pull to the supply | SOIC-20W | Package_SO:SOIC-20W_7.5x12.8mm_P1.27mm | SOIC*20W*7.5x12.8mm*P1.27mm* | https://www.allegromicro.com/~/media/Files/Datasheets/A2981-2-Datasheet.ashx |
+A2982
+
+@ drivers SINK16 | seven drivers that pull to ground, Darlington transistors | SOIC16 or SOIC16W or DIP16 |  | DIP*W7.62mm* SOIC*3.9x9.9mm*P1.27mm* SOIC*W*5.3x10.2mm*P1.27mm* | http://www.ti.com/lit/ds/slrs023e/slrs023e.pdf |
+SN75468
+SN75469
+
+@ drivers SINK16 | seven drivers that pull to ground, Darlington transistors | SOIC16 or SOIC16W or DIP16 or TSSOP16 |  | DIP*W7.62mm* SOIC*3.9x9.9mm*P1.27mm* SSOP*4.4x5.2mm*P0.65mm* TSSOP*4.4x5mm*P0.65mm* SOIC*W*5.3x10.2mm*P1.27mm* | http://www.ti.com/lit/ds/symlink/uln2003a.pdf |
+ULN2002
+ULN2002A
+ULN2003
+ULN2003A
+ULN2004
+ULN2004A
+
+@ drivers SINK16 | seven drivers that pull to ground, Darlington transistors | SOIC16W or TSSOP16 |  | DIP*W7.62mm* SOIC*3.9x9.9mm*P1.27mm* SSOP*4.4x5.2mm*P0.65mm* TSSOP*4.4x5mm*P0.65mm* SOIC*W*5.3x10.2mm*P1.27mm* | http://www.ti.com/lit/ds/symlink/uln2003a.pdf |
+ULQ2003A
+ULQ2004A
+
+@ drivers SINK16 | seven drivers that pull to ground, Darlington transistors | DIP-16 | Package_DIP:DIP-16_W7.62mm | DIP*W7.62mm* | http://www.onsemi.com/pub_link/Collateral/MC1413-D.PDF |
+MC1413BP
+MC1413P
+
+@ drivers SINK16 | seven drivers that pull to ground, Darlington transistors | SOIC-16 | Package_SO:SOIC-16_3.9x9.9mm_P1.27mm | SOIC*3.9x9.9mm*P1.27mm* | http://www.onsemi.com/pub_link/Collateral/MC1413-D.PDF |
+MC1413BD
+MC1413D
+NCV1413B
+
+@ drivers SOURCE18 | eight drivers that pull to the supply | DIP-18 or SOP-18 or SSOP-18 or SOIC-18W |  | DIP*W7.62mm* SOP*7.0x12.5mm*P1.27mm* SSOP*4.4x6.5mm*P0.65mm* SOIC*7.5x11.6mm*P1.27mm* | http://toshiba.semicon-storage.com/info/docget.jsp?did=30523&prodName=TBD62783APG |
+TBD62783A
+
+@ drivers SOURCE18 | eight drivers that pull to the supply | DIP-18 | Package_DIP:DIP-18_W7.62mm | DIP*W7.62mm* | https://toshiba.semicon-storage.com/info/TBD62785APG_datasheet_en_20170530.pdf?did=58399&prodName=TBD62785APG |
+TBD62785APG
+
+@ drivers SOURCE18 | eight drivers that pull to the supply | SOP-18 | Package_SO:SOP-18_7.495x11.515mm_P1.27mm | SOP*7.495x11.515mm*P1.27mm* | https://toshiba.semicon-storage.com/info/TBD62785AFWG_datasheet_en_20170530.pdf?did=58399&prodName=TBD62785AFWG |
+TBD62785AFWG
+
+@ drivers SINK16_2 | seven drivers that pull to ground | SOIC-16 | Package_SO:SOIC-16_3.9x9.9mm_P1.27mm | SOIC*3.9x9.9mm*P1.27mm* | https://www.ti.com/lit/gpn/tpl7407la |
+TPL7407LAD
+
+@ drivers SINK16_2 | seven drivers that pull to ground | TSSOP-16 | Package_SO:TSSOP-16_4.4x5mm_P0.65mm | TSSOP*4.4x5mm*P0.65mm* | https://www.ti.com/lit/gpn/tpl7407la |
+TPL7407LAPW
+
+@ drivers SINK18 | eight drivers that pull to ground, Darlington transistors | SOIC18 or DIP18 |  | DIP*W7.62mm* SOIC*7.5x11.6mm*P1.27mm* | http://www.promelec.ru/pdf/1536.pdf |
+ULN2801A
+ULN2802A
+ULN2804A
+ULN2805A
+
+@ drivers SINK18 | eight drivers that pull to ground, Darlington transistors | SOIC18 or DIP18 |  | DIP*W7.62mm* SOIC*7.5x11.6mm*P1.27mm* | http://www.ti.com/lit/ds/symlink/uln2803a.pdf |
+ULN2803A

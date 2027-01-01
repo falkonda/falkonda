@@ -1,0 +1,60 @@
+# Amplifiers for the small difference of two voltages. How this is written stands in device.txt.
+$triangle1 = G -7.62,7.62 7.62,0 -7.62,-7.62 -7.62,7.62
+$triangle2 = G -5.08,7.62 10.16,0 -5.08,-7.62 -5.08,7.62
+$triangle3 = G -5.08,5.08 5.08,0 -5.08,-5.08 -5.08,5.08
+$triangle4 = G -5.08,6.35 7.62,0 -5.08,-6.35 -5.08,6.35
+$pAD620 = 1=Rg@-10.16,2.54r2.54 2=-@-10.16,5.08r2.54input 3=+@-10.16,-5.08r2.54input 4=Vs-@-2.54,-7.62u2.54power_in 5=Ref@2.54,-7.62u5.08 6=@10.16,0l2.54output 7=Vs+@-2.54,7.62d2.54power_in 8=Rg@-10.16,-2.54r2.54
+AD620 | U all | $pAD620 | $triangle1 | Instrumentation amplifier, one resistor gives the gain | INAMP low power | SOIC*P1.27mm* DIP*W7.62mm*
+AD623 | U all | $pAD620 | $triangle1 | Instrumentation amplifier, one supply, up to the supply | INAMP rail-to-rail single supply | SOIC*P1.27mm* DIP*W7.62mm*
+$pAD623AN = 1=Rg@-7.62,2.54r2.54 2=-@-7.62,5.08r2.54input 3=+@-7.62,-5.08r2.54input 4=Vs-@0,-7.62u2.54power_in 5=Ref@5.08,-7.62u5.08 6=@12.7,0l2.54output 7=Vs+@0,7.62d2.54power_in 8=Rg@-7.62,-2.54r2.54
+AD623AN | U all | $pAD623AN | $triangle2 | Instrumentation amplifier, one supply, up to the supply | INAMP rail-to-rail single supply | DIP-8*
+AD623ANZ | U all | $pAD623AN | $triangle2 | Instrumentation amplifier, one supply, up to the supply | INAMP rail-to-rail single supply | DIP-8*
+AD623AR | U all | $pAD623AN | $triangle2 | Instrumentation amplifier, one supply, up to the supply | INAMP rail-to-rail single supply | SOIC-8*
+AD623ARM | U all | $pAD623AN | $triangle2 | Instrumentation amplifier, one supply, up to the supply | INAMP rail-to-rail single supply | MSOP-8*
+AD623ARMZ | U all | $pAD623AN | $triangle2 | Instrumentation amplifier, one supply, up to the supply | INAMP rail-to-rail single supply | MSOP-8*
+AD623ARZ | U all | $pAD623AN | $triangle2 | Instrumentation amplifier, one supply, up to the supply | INAMP rail-to-rail single supply | SOIC-8*
+AD623BN | U all | $pAD623AN | $triangle2 | Instrumentation amplifier, one supply, up to the supply | INAMP rail-to-rail single supply | DIP-8*
+AD623BNZ | U all | $pAD623AN | $triangle2 | Instrumentation amplifier, one supply, up to the supply | INAMP rail-to-rail single supply | DIP-8*
+AD623BR | U all | $pAD623AN | $triangle2 | Instrumentation amplifier, one supply, up to the supply | INAMP rail-to-rail single supply | SOIC-8*
+AD623BRZ | U all | $pAD623AN | $triangle2 | Instrumentation amplifier, one supply, up to the supply | INAMP rail-to-rail single supply | SOIC-8*
+$pAD8230 = 1=V-@-2.54,-7.62u3.81power_in 2=V+@-2.54,7.62d3.81power_in 3=Vr1@0,-7.62u5.08input 4=+@-7.62,2.54r2.54input 5=-@-7.62,-2.54r2.54input 6=Vr2@2.54,-7.62u6.35input 7=Rg@0,7.62d5.08output 8=@7.62,0l2.54output
+AD8230 | U all | $pAD8230 | $triangle3 | Instrumentation amplifier, almost no drift, 16V, SOIC-8 | INAMP zero drift precision rail-to-rail | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+$pAD8231 = 2=-@-10.16,-5.08r2.54input 3=+@-10.16,5.08r2.54input 9=REF@0,-7.62u3.8input 10=@10.16,0l2.54output / 6=+@-7.62,2.54r2.54input 7=-@-7.62,-2.54r2.54input 8=@7.62,0l2.54output / 1=NC@7.62,5.08l2.54no_connecthidden 4=NC@7.62,2.54l2.54no_connecthidden 5=~{SDN}@-10.16,-7.62r2.54input 11=V-@0,-12.7u2.54power_in 12=V+@0,10.16d2.54power_in 13=~{CS}@-10.16,-5.08r2.54input 14=A0@-10.16,5.08r2.54input 15=A1@-10.16,2.54r2.54input 16=A2@-10.16,0r2.54input 17=EP@10.16,-7.62l2.54
+AD8231 | U all lock | $pAD8231 | G -7.62,7.64 7.62,0 -7.62,-7.64 -7.62,7.64 / $triangle3 / P -7.62,7.62 7.62,-10.16 | Instrumentation amplifier, gain chosen by pins, almost no drift, 2.7MHz | INAMP programmable zero drift difference | Analog*LFCSP*4x4mm*P0.65mm*EP2.1x2.1mm* | Package_CSP:Analog_LFCSP-16-1EP_4x4mm_P0.65mm_EP2.1x2.1mm
+$pAD8236 = 1=-@-10.16,5.08r2.54input 2=Rg@-10.16,2.54r2.54 3=Rg@-10.16,-2.54r2.54 4=+@-10.16,-5.08r2.54input 5=Vs-@-2.54,-7.62u2.54power_in 6=Ref@2.54,-7.62u5.08 7=@10.16,0l2.54output 8=Vs+@-2.54,7.62d2.54power_in
+AD8236 | U all | $pAD8236 | $triangle1 | Instrumentation amplifier, needs 40µA | INAMP micropower | SOIC*3.9x4.9mm*P1.27mm* MSOP*3x3mm*P0.65mm*
+$pAD8236ARMZ = 1=-@-7.62,5.08r2.54input 2=Rg@-7.62,2.54r2.54 3=Rg@-7.62,-2.54r2.54 4=+@-7.62,-5.08r2.54input 5=Vs-@0,-7.62u2.54power_in 6=Ref@5.08,-7.62u5.08 7=@12.7,0l2.54output 8=Vs+@0,7.62d2.54power_in
+AD8236ARMZ | U all | $pAD8236ARMZ | $triangle2 | Instrumentation amplifier, needs 40µA | INAMP micropower | MSOP-8*
+AD8421 | U all | $pAD8236 | $triangle1 | Instrumentation amplifier, needs little current | INAMP low power precision | SOIC*3.9x4.9mm*P1.27mm* MSOP*3x3mm*P0.65mm*
+AD8421ARMZ | U all | $pAD8236ARMZ | $triangle2 | Instrumentation amplifier, needs little current | INAMP low power precision | MSOP-8*
+AD8421ARZ | U all | $pAD8236ARMZ | $triangle2 | Instrumentation amplifier, needs little current | INAMP low power precision | SOIC-8*
+AD8421BRMZ | U all | $pAD8236ARMZ | $triangle2 | Instrumentation amplifier, needs little current | INAMP low power precision | MSOP-8*
+AD8421BRZ | U all | $pAD8236ARMZ | $triangle2 | Instrumentation amplifier, needs little current | INAMP low power precision | SOIC-8*
+AD8422 | U all | $pAD8236 | $triangle1 | Instrumentation amplifier, needs little current | INAMP low power precision | SOIC*3.9x4.9mm*P1.27mm* MSOP*3x3mm*P0.65mm*
+AD8422ARMZ | U all | $pAD8236ARMZ | $triangle2 | Instrumentation amplifier, needs little current | INAMP low power precision | MSOP-8*
+AD8422ARZ | U all | $pAD8236ARMZ | $triangle2 | Instrumentation amplifier, needs little current | INAMP low power precision | SOIC-8*
+AD8422BRMZ | U all | $pAD8236ARMZ | $triangle2 | Instrumentation amplifier, needs little current | INAMP low power precision | MSOP-8*
+AD8422BRZ | U all | $pAD8236ARMZ | $triangle2 | Instrumentation amplifier, needs little current | INAMP low power precision | SOIC-8*
+AD8429 | U all | $pAD8236 | $triangle1 | Instrumentation amplifier, very quiet | INAMP low noise | SOIC*3.9x4.9mm*P1.27mm* MSOP*3x3mm*P0.65mm*
+AD8429ARZ | U all | $pAD8236ARMZ | $triangle2 | Instrumentation amplifier, very quiet | INAMP low noise | SOIC-8*
+AD8429BRZ | U all | $pAD8236ARMZ | $triangle2 | Instrumentation amplifier, very quiet | INAMP low noise | SOIC-8*
+$pINA128 = 1=Rg@-7.62,2.54r2.54 2=-@-7.62,-5.08r2.54input 3=+@-7.62,5.08r2.54input 4=V-@0,-7.62u3.81power_in 5=Ref@2.54,-7.62u5.08input 6=@10.16,0l2.54output 7=V+@0,7.62d3.81power_in 8=Rg@-7.62,-2.54r2.54
+INA128 | U all | $pINA128 | $triangle4 | Instrumentation amplifier, gain 1 + 50kΩ/Rg | INAMP precision | DIP*W7.62mm* SOIC*P1.27mm*
+INA129 | U all | $pINA128 | $triangle4 | Instrumentation amplifier, gain 1 + 49.4kΩ/Rg | INAMP precision | DIP*W7.62mm* SOIC*P1.27mm*
+$pINA326 = 1=R1@-7.62,2.54r2.54 2=-@-7.62,-5.08r2.54input 3=+@-7.62,5.08r2.54input 4=V-@0,-7.62u3.81power_in 5=R2@2.54,-7.62u5.08input 6=@10.16,0l2.54output 7=V+@0,7.62d3.81power_in 8=R1@-7.62,-2.54r2.54
+INA326 | U all | $pINA326 | $triangle4 | Instrumentation amplifier, up to the supply at both ends, MSOP-8 | INAMP precision rail-to-rail | MSOP*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+$pINA327 = 1=R1@-7.62,2.54r2.54 2=-@-7.62,-5.08r2.54input 3=+@-7.62,5.08r2.54input 4=V-@0,-7.62u3.81power_in 5=V+@0,7.62d3.81power_in 6=EN@2.54,7.62d5.08input 7=R2@2.54,-7.62u5.08input 8=@10.16,0l2.54output 9=V+@0,7.62d3.81hidden 10=R1@-7.62,-2.54r2.54
+INA327 | U all | $pINA327 | $triangle4 | Instrumentation amplifier, up to the supply at both ends, can be switched off, MSOP-10 | INAMP precision rail-to-rail enable | MSOP*3x3mm*P0.5mm* | Package_SO:MSOP-10_3x3mm_P0.5mm
+INA333xxDGK | U all | $pINA128 | $triangle4 | Instrumentation amplifier, gain 1 + 100kΩ/Rg, almost no drift, needs little current, VSSOP-8 | INAMP zero drift micropower | VSSOP*3x3mm*P0.65mm* | Package_SO:VSSOP-8_3x3mm_P0.65mm
+$pINA333xxDRG = 1=Rg@-7.62,2.54r2.54 2=-@-7.62,-5.08r2.54input 3=+@-7.62,5.08r2.54input 4=V-@0,-7.62u3.81power_in 5=Ref@2.54,7.62d5.08input 6=@10.16,0l2.54output 7=V+@0,7.62d3.81power_in 8=Rg@-7.62,-2.54r2.54 9=EP@2.54,-7.62u5.08
+INA333xxDRG | U all | $pINA333xxDRG | $triangle4 | Instrumentation amplifier, gain 1 + 100kΩ/Rg, almost no drift, needs little current, WSON-8 | INAMP zero drift micropower | WSON*3x3mm*P0.5mm* | Package_SON:WSON-8-1EP_3x3mm_P0.5mm_EP1.45x2.4mm
+INA821xD | U all | $pAD8236ARMZ | $triangle2 | Instrumentation amplifier, gain 1 + 49.4kΩ/Rg, 4.5V to 36V, 4.7MHz, SOIC-8 | INAMP precision | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+INA821xDGK | U all | $pAD8236ARMZ | $triangle2 | Instrumentation amplifier, gain 1 + 49.4kΩ/Rg, 4.5V to 36V, 4.7MHz, VSSOP-8 | INAMP precision | VSSOP*3x3mm*P0.65mm* | Package_SO:VSSOP-8_3x3mm_P0.65mm
+$pINA821xDRG = 1=-@-10.16,5.08r2.54input 2=Rg@-10.16,2.54r2.54 3=Rg@-10.16,-2.54r2.54 4=+@-10.16,-5.08r2.54input 5=Vs-@-2.54,-7.62u2.54power_in 6=Ref@2.54,-7.62u5.08 7=@10.16,0l2.54output 8=Vs+@-2.54,7.62d2.54power_in 9=Vs-@-2.54,-7.62u2.54hidden
+INA821xDRG | U all | $pINA821xDRG | $triangle1 | Instrumentation amplifier, gain 1 + 49.4kΩ/Rg, 4.5V to 36V, 4.7MHz, WSON-8 | INAMP precision | WSON*3x3mm*P0.5mm*EP1.45x2.4mm* | Package_SON:WSON-8-1EP_3x3mm_P0.5mm_EP1.45x2.4mm
+INA849D | U all | $pAD8236ARMZ | $triangle2 | Instrumentation amplifier, very quiet, 8V to 36V, 28MHz, SOIC-8 | INAMP low noise | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+INA849DGK | U all | $pAD8236ARMZ | $triangle2 | Instrumentation amplifier, very quiet, 8V to 36V, 28MHz, VSSOP-8 | INAMP low noise | VSSOP*3x3mm*P0.65mm* | Package_SO:VSSOP-8_3x3mm_P0.65mm
+$pLTC1100xN8 = 1=GND@2.54,-7.62u6.35input 2=CMRR@0,-7.62u5.08input 3=-@-7.62,-2.54r2.54input 4=V-@-2.54,-7.62u3.81power_in 5=V+@-2.54,7.62d3.81power_in 6=+@-7.62,2.54r2.54input 7=COMP@0,7.62d5.08input 8=@7.62,0l2.54output
+LTC1100xN8 | U all | $pLTC1100xN8 | $triangle3 | Instrumentation amplifier, gain 100, almost no drift, DIP-8 | INAMP zero drift precision | DIP*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+$pLTC1100xSW = 1=NC@-5.08,2.54d2.54no_connecthidden 2=GND@2.54,-7.62u6.35input 3=@5.08,7.62d3.81 4=CMRR@0,-7.62u5.08input 5=NC@-2.54,2.54d2.54no_connecthidden 6=-@-7.62,-2.54r2.54input 7=V-@-2.54,-7.62u3.81power_in 8=NC@0,2.54d2.54no_connecthidden 9=NC@-5.08,-2.54u2.54no_connecthidden 10=V+@-2.54,7.62d3.81power_in 11=+@-7.62,2.54r2.54input 12=NC@-2.54,-2.54u2.54no_connecthidden 13=COMP@0,7.62d5.08input 14=@2.54,7.62d3.81 15=@7.62,0l2.54output 16=NC@0,-2.54u2.54no_connecthidden
+LTC1100xSW | U all | $pLTC1100xSW | G -5.08,15.24 5.08,0 -5.08,-15.24 -5.08,15.24; l 2.54,-1.27 2.54,-3.81; l 5.08,3.81 5.08,0; l 0,-2.54 0,-7.62; l -2.54,-3.81 -2.54,-11.43; l -2.54,3.81 -2.54,11.43; l 0,2.54 0,7.62 | Instrumentation amplifier, gain 10 or 100, almost no drift, SOIC-16W | INAMP zero drift precision | SOIC*7.5x10.3mm*P1.27mm* | Package_SO:SOIC-16W_7.5x10.3mm_P1.27mm

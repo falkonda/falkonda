@@ -1,0 +1,221 @@
+# Filters for radio. How this is written stands in device.txt.
+$box1 = P -6.35,2.54 6.35,-6.35; @wave 0,1.57 ; l -0.45,0.97 0.45,2.17; @wave 0,0.3 ; @wave 0,-0.97 ; l -0.45,-1.57 0.45,-0.37
+$box2 = P -7.62,2.54 7.62,-7.62; @wave 0,1.57 ; l -0.45,0.97 0.45,2.17; @wave 0,0.3 ; @wave 0,-0.97 ; l -0.45,-1.57 0.45,-0.37
+$box3 = P -7.62,2.54 7.62,-6.35; @wave 0,1.57 ; l -0.45,0.97 0.45,2.17; @wave 0,0.3 ; @wave 0,-0.97 ; l -0.45,-1.57 0.45,-0.37
+$box4 = P -7.62,2.54 7.62,-7.62; @wave 0,0.935 ; @wave 0,-0.335 ; l -0.45,-0.935 0.45,0.265
+$box5 = P -7.62,2.54 7.62,-7.62; @wave 0,0.935 ; l -0.45,0.335 0.45,1.535; @wave 0,-0.335 
+$box6 = P -6.35,2.54 6.35,-6.35; @wave 0,0.935 ; l -0.45,0.335 0.45,1.535; @wave 0,-0.335 
+$box7 = P -6.35,2.54 6.35,-6.35; @wave 0,1.57 ; l -0.45,0.97 0.45,2.17; @wave 0,0.3 ; @wave 0,-0.97 ; l -0.45,-1.57 0.45,-0.37
+$box8 = P -6.35,5.08 6.35,-6.35; @wave 0,3.67 ; l -0.45,3.07 0.45,4.27; @wave 0,2.4 ; @wave 0,1.13 ; l -0.45,0.53 0.45,1.73
+$pB3715 = 1=GND@-5.08,-10.16u3.81power_in 2=IN@-10.16,0r3.81input 3=GND@-5.08,-10.16u3.81hidden 4=GND@-5.08,-10.16u3.81hidden 5=OUT@10.16,0l3.81output 6=GND@-5.08,-10.16u3.81hidden
+B3715 | X numbers | $pB3715 | $box1 | Band-pass filter with sound in a crystal, 869MHz | SAW surface acoustic wave bandpass | Filter*SAW*DCC6C*3x3mm* | Filter:Filter_SAW_Epcos_DCC6C_3x3mm
+$pBFCN_1445 = 1=IN@-10.16,0r2.54 2=GND@0,-10.16u2.54 3=OUT@10.16,0l2.54 4=GND@0,-10.16u2.54hidden
+BFCN-1445 | FL all | $pBFCN_1445 | $box2 | Band-pass filter, 1.42GHz to 1.47GHz, 50Ω | bandpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+BFCN-1525 | FL all | $pBFCN_1445 | $box2 | Band-pass filter, 1.48GHz to 1.57GHz, 50Ω | bandpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+$pBFCN_152W_75 = 1=IN@-10.16,0r2.54 2=GND@0,-10.16u2.54 3=OUT@10.16,0l2.54
+BFCN-152W-75 | FL all | $pBFCN_152W_75 | $box2 | Band-pass filter, 950MHz to 1.97GHz, 75Ω | bandpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206?7* | Filter:Filter_Mini-Circuits_FV1206-7
+$pBFCN_1560 = 1=IN@-10.16,0r2.54 2=GND@0,-10.16u2.54 3=OUT@10.16,0l2.54 4=GND@0,-10.16u2.54hidden 5=GND@0,-10.16u2.54hidden 6=GND@0,-10.16u2.54hidden
+BFCN-1560 | FL all | $pBFCN_1560 | $box2 | Band-pass filter, 1.5GHz to 1.62GHz, 50Ω | bandpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206?1* | Filter:Filter_Mini-Circuits_FV1206-1
+BFCN-1575 | FL all | $pBFCN_1445 | $box2 | Band-pass filter, 1.53GHz to 1.62GHz, 50Ω | bandpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+BFCN-1690 | FL all | $pBFCN_1560 | $box2 | Band-pass filter, 1.57GHz to 1.81GHz, 50Ω | bandpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206?1* | Filter:Filter_Mini-Circuits_FV1206-1
+BFCN-1840 | FL all | $pBFCN_1445 | $box2 | Band-pass filter, 1.75GHz to 1.93GHz, 50Ω | bandpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+BFCN-1855 | FL all | $pBFCN_1445 | $box2 | Band-pass filter, 1.79GHz to 1.92GHz, 50Ω | bandpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+BFCN-1860 | FL all | $pBFCN_1445 | $box2 | Band-pass filter, 1.58GHz to 2.2GHz, 50Ω | bandpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206?4* | Filter:Filter_Mini-Circuits_FV1206-4
+BFCN-1900 | FL all | $pBFCN_1445 | $box2 | Band-pass filter, 1.893GHz to 1.92GHz, 50Ω | bandpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206?5* | Filter:Filter_Mini-Circuits_FV1206-5
+BFCN-1945 | FL all | $pBFCN_1445 | $box2 | Band-pass filter, 1.85GHz to 2.04GHz, 50Ω | bandpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+BFCN-2275 | FL all | $pBFCN_1445 | $box2 | Band-pass filter, 2.17GHz to 2.38GHz, 50Ω | bandpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+BFCN-2360 | FL all | $pBFCN_1445 | $box2 | Band-pass filter, 2.25GHz to 2.47GHz, 50Ω | bandpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+BFCN-2435 | FL all | $pBFCN_1445 | $box2 | Band-pass filter, 2.34GHz to 2.53GHz, 50Ω | bandpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+BFCN-2450 | FL all | $pBFCN_1445 | $box2 | Band-pass filter, 2.4GHz to 2.55GHz, 50Ω | bandpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206?4* | Filter:Filter_Mini-Circuits_FV1206-4
+BFCN-2500 | FL all | $pBFCN_1445 | $box2 | Band-pass filter, 2.1GHz to 2.9GHz, 50Ω | bandpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206?4* | Filter:Filter_Mini-Circuits_FV1206-4
+BFCN-2555 | FL all | $pBFCN_1560 | $box2 | Band-pass filter, 2.5GHz to 2.61GHz, 50Ω | bandpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206?1* | Filter:Filter_Mini-Circuits_FV1206-1
+BFCN-2700 | FL all | $pBFCN_1445 | $box2 | Band-pass filter, 2.6GHz to 2.8GHz, 50Ω | bandpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+BFCN-2840 | FL all | $pBFCN_1445 | $box2 | Band-pass filter, 2.75GHz to 2.93GHz, 50Ω | bandpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+BFCN-2850 | FL all | $pBFCN_1445 | $box2 | Band-pass filter, 2.75GHz to 2.95GHz, 50Ω | bandpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+BFCN-2900 | FL all | $pBFCN_1560 | $box2 | Band-pass filter, 2.7GHz to 3.1GHz, 50Ω | bandpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206?1* | Filter:Filter_Mini-Circuits_FV1206-1
+BFCN-2910 | FL all | $pBFCN_1445 | $box2 | Band-pass filter, 2.85GHz to 2.97GHz, 50Ω | bandpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+BFCN-2975 | FL all | $pBFCN_1445 | $box2 | Band-pass filter, 2.57GHz to 3.44GHz, 50Ω | bandpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+BFCN-3010 | FL all | $pBFCN_1445 | $box2 | Band-pass filter, 2.92GHz to 3.1GHz, 50Ω | bandpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+BFCN-3085 | FL all | $pBFCN_1445 | $box2 | Band-pass filter, 2.8GHz to 3.4GHz, 50Ω | bandpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+BFCN-3085A | FL all | $pBFCN_1445 | $box2 | Band-pass filter, 2.8GHz to 3.4GHz, 50Ω | bandpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+BFCN-3115 | FL all | $pBFCN_1445 | $box2 | Band-pass filter, 2.72GHz to 3.57GHz, 50Ω | bandpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+BFCN-3600 | FL all | $pBFCN_1445 | $box2 | Band-pass filter, 3.3GHz to 3.9GHz, 50Ω | bandpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+BFCN-3700 | FL all | $pBFCN_1445 | $box2 | Band-pass filter, 3GHz to 4.6GHz, 50Ω | bandpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206?4* | Filter:Filter_Mini-Circuits_FV1206-4
+BFCN-4100 | FL all | $pBFCN_1445 | $box2 | Band-pass filter, 3.7GHz to 4.5GHz, 50Ω | bandpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+BFCN-4440 | FL all | $pBFCN_1445 | $box2 | Band-pass filter, 4.2GHz to 4.7GHz, 50Ω | bandpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+BFCN-4800 | FL all | $pBFCN_1445 | $box2 | Band-pass filter, 4.4GHz to 5.2GHz, 50Ω | bandpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+$pBFCN_5100 = 1=IN@-10.16,0r2.54 2=GND@0,-10.16u2.54 3=GND@0,-10.16u2.54hidden 4=GND@0,-10.16u2.54hidden 5=OUT@10.16,0l2.54 6=GND@0,-10.16u2.54hidden 7=GND@0,-10.16u2.54hidden 8=GND@0,-10.16u2.54hidden
+BFCN-5100 | FL all | $pBFCN_5100 | $box2 | Band-pass filter, 3.1GHz to 7.1GHz, 50Ω | bandpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206?6* | Filter:Filter_Mini-Circuits_FV1206-6
+BFCN-5200 | FL all | $pBFCN_1445 | $box2 | Band-pass filter, 4.25GHz to 6.3GHz, 50Ω | bandpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206?4* | Filter:Filter_Mini-Circuits_FV1206-4
+BFCN-5540 | FL all | $pBFCN_1445 | $box2 | Band-pass filter, 4.62GHz to 6.64GHz, 50Ω | bandpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206?4* | Filter:Filter_Mini-Circuits_FV1206-4
+BFCN-5750 | FL all | $pBFCN_1445 | $box2 | Band-pass filter, 5.65GHz to 5.85GHz, 50Ω | bandpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206?4* | Filter:Filter_Mini-Circuits_FV1206-4
+BFCN-7200 | FL all | $pBFCN_1445 | $box2 | Band-pass filter, 7.1GHz to 7.3GHz, 50Ω | bandpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206?4* | Filter:Filter_Mini-Circuits_FV1206-4
+BFCN-7331 | FL all | $pBFCN_1445 | $box2 | Band-pass filter, 6.85GHz to 7.85GHz, 50Ω | bandpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206?4* | Filter:Filter_Mini-Circuits_FV1206-4
+BFCN-7350 | FL all | $pBFCN_1445 | $box2 | Band-pass filter, 7.15GHz to 7.55GHz, 50Ω | bandpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206?4* | Filter:Filter_Mini-Circuits_FV1206-4
+BFCN-7500 | FL all | $pBFCN_1445 | $box2 | Band-pass filter, 7.45GHz to 7.65GHz, 50Ω | bandpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206?4* | Filter:Filter_Mini-Circuits_FV1206-4
+BFCN-7700 | FL all | $pBFCN_1445 | $box2 | Band-pass filter, 7.5GHz to 7.9GHz, 50Ω | bandpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206?4* | Filter:Filter_Mini-Circuits_FV1206-4
+BFCN-7900 | FL all | $pBFCN_1445 | $box2 | Band-pass filter, 7.8GHz to 8.1GHz, 50Ω | bandpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206?4* | Filter:Filter_Mini-Circuits_FV1206-4
+BFCN-8000 | FL all | $pBFCN_1445 | $box2 | Band-pass filter, 7.9GHz to 8.1GHz, 50Ω | bandpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206?4* | Filter:Filter_Mini-Circuits_FV1206-4
+BFCN-8350 | FL all | $pBFCN_1445 | $box2 | Band-pass filter, 8.25GHz to 8.45GHz, 50Ω | bandpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206?4* | Filter:Filter_Mini-Circuits_FV1206-4
+BFCN-8450 | FL all | $pBFCN_1445 | $box2 | Band-pass filter, 8.35GHz to 8.55GHz, 50Ω | bandpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206?4* | Filter:Filter_Mini-Circuits_FV1206-4
+BFCN-8650 | FL all | $pBFCN_1445 | $box2 | Band-pass filter, 8.55GHz to 8.75GHz, 50Ω | bandpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206?4* | Filter:Filter_Mini-Circuits_FV1206-4
+$pBPF_A355 = 1=IN@-10.16,0r2.54input 2=GND@-5.08,-10.16u3.81power_in 3=GND@-5.08,-10.16u3.81hidden 4=GND@-5.08,-10.16u3.81hidden 5=GND@-5.08,-10.16u3.81hidden 6=GND@-5.08,-10.16u3.81hidden 7=GND@-5.08,-10.16u3.81hidden 8=OUT@10.16,0l2.54output 9=GND@-5.08,-10.16u3.81hidden 10=GND@-5.08,-10.16u3.81hidden 11=GND@-5.08,-10.16u3.81hidden 12=GND@-5.08,-10.16u3.81hidden 13=GND@-5.08,-10.16u3.81hidden 14=GND@-5.08,-10.16u3.81hidden
+BPF-A355 | U all | $pBPF_A355 | $box3 | Band-pass filter, 310MHz to 400MHz, 50Ω | bandpass Mini-Circuits | Mini?Circuits*HQ1157* | RF_Mini-Circuits:Mini-Circuits_HQ1157
+HFCN-1000 | FL all | $pBFCN_1445 | $box4 | High-pass filter, from 1GHz, 50Ω | highpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+HFCN-1080 | FL all | $pBFCN_1445 | $box4 | High-pass filter, from 1.08GHz, 50Ω | highpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+HFCN-1100 | FL all | $pBFCN_1445 | $box4 | High-pass filter, from 1.1GHz, 50Ω | highpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+HFCN-1150 | FL all | $pBFCN_1445 | $box4 | High-pass filter, from 1.15GHz, 50Ω | highpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+HFCN-1200 | FL all | $pBFCN_1445 | $box4 | High-pass filter, from 1.18GHz, 50Ω | highpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+HFCN-1200D | FL all | $pBFCN_1445 | $box4 | High-pass filter, a direct voltage may lie on it, from 1.18GHz, 50Ω | highpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+HFCN-1300 | FL all | $pBFCN_1445 | $box4 | High-pass filter, from 1.3GHz, 50Ω | highpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+HFCN-1300D | FL all | $pBFCN_1445 | $box4 | High-pass filter, a direct voltage may lie on it, from 1.3GHz, 50Ω | highpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+HFCN-1320 | FL all | $pBFCN_1445 | $box4 | High-pass filter, from 1.32GHz, 50Ω | highpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+HFCN-1320D | FL all | $pBFCN_1445 | $box4 | High-pass filter, a direct voltage may lie on it, from 1.32GHz, 50Ω | highpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+HFCN-1322 | FL all | $pBFCN_1445 | $box4 | High-pass filter, from 13.3GHz, 50Ω | highpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206?4* | Filter:Filter_Mini-Circuits_FV1206-4
+HFCN-1500 | FL all | $pBFCN_1445 | $box4 | High-pass filter, from 1.55GHz, 50Ω | highpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+HFCN-1500D | FL all | $pBFCN_1445 | $box4 | High-pass filter, a direct voltage may lie on it, from 1.55GHz, 50Ω | highpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+HFCN-1600 | FL all | $pBFCN_1445 | $box4 | High-pass filter, from 1.6GHz, 50Ω | highpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+HFCN-1600D | FL all | $pBFCN_1445 | $box4 | High-pass filter, a direct voltage may lie on it, from 1.6GHz, 50Ω | highpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+HFCN-1760 | FL all | $pBFCN_1445 | $box4 | High-pass filter, from 1.76GHz, 50Ω | highpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+HFCN-1810 | FL all | $pBFCN_1445 | $box4 | High-pass filter, from 1.81GHz, 50Ω | highpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+HFCN-1810D | FL all | $pBFCN_1445 | $box4 | High-pass filter, a direct voltage may lie on it, from 1.81GHz, 50Ω | highpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+HFCN-1910 | FL all | $pBFCN_1445 | $box4 | High-pass filter, from 1.91GHz, 50Ω | highpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+HFCN-1910D | FL all | $pBFCN_1445 | $box4 | High-pass filter, a direct voltage may lie on it, from 1.91GHz, 50Ω | highpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+HFCN-2000 | FL all | $pBFCN_1445 | $box4 | High-pass filter, from 2GHz, 50Ω | highpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+HFCN-2100 | FL all | $pBFCN_1445 | $box4 | High-pass filter, from 2.1GHz, 50Ω | highpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+HFCN-2100D | FL all | $pBFCN_1445 | $box4 | High-pass filter, a direct voltage may lie on it, from 2.1GHz, 50Ω | highpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+HFCN-2275 | FL all | $pBFCN_1445 | $box4 | High-pass filter, from 2.275GHz, 50Ω | highpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+HFCN-2700 | FL all | $pBFCN_1445 | $box4 | High-pass filter, from 2.5GHz, 50Ω | highpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+HFCN-2700A | FL all | $pBFCN_1560 | $box4 | High-pass filter, from 2.7GHz, 50Ω | highpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206?1* | Filter:Filter_Mini-Circuits_FV1206-1
+HFCN-2700AD | FL all | $pBFCN_1560 | $box4 | High-pass filter, a direct voltage may lie on it, from 2.7GHz, 50Ω | highpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206?1* | Filter:Filter_Mini-Circuits_FV1206-1
+HFCN-3100 | FL all | $pBFCN_1560 | $box4 | High-pass filter, from 3.1GHz, 50Ω | highpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206?1* | Filter:Filter_Mini-Circuits_FV1206-1
+HFCN-3100D | FL all | $pBFCN_1560 | $box4 | High-pass filter, a direct voltage may lie on it, from 3.1GHz, 50Ω | highpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206?1* | Filter:Filter_Mini-Circuits_FV1206-1
+HFCN-3500 | FL all | $pBFCN_1560 | $box4 | High-pass filter, from 3.5GHz, 50Ω | highpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206?1* | Filter:Filter_Mini-Circuits_FV1206-1
+HFCN-3500D | FL all | $pBFCN_1560 | $box4 | High-pass filter, a direct voltage may lie on it, from 3.5GHz, 50Ω | highpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206?1* | Filter:Filter_Mini-Circuits_FV1206-1
+HFCN-3800 | FL all | $pBFCN_1560 | $box4 | High-pass filter, from 3.8GHz, 50Ω | highpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206?1* | Filter:Filter_Mini-Circuits_FV1206-1
+HFCN-3800D | FL all | $pBFCN_1560 | $box4 | High-pass filter, a direct voltage may lie on it, from 3.8GHz, 50Ω | highpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206?1* | Filter:Filter_Mini-Circuits_FV1206-1
+HFCN-440 | FL all | $pBFCN_1445 | $box4 | High-pass filter, from 440MHz, 50Ω | highpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+HFCN-4400 | FL all | $pBFCN_1560 | $box4 | High-pass filter, from 4.4GHz, 50Ω | highpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206?1* | Filter:Filter_Mini-Circuits_FV1206-1
+HFCN-4400D | FL all | $pBFCN_1560 | $box4 | High-pass filter, a direct voltage may lie on it, from 4.4GHz, 50Ω | highpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206?1* | Filter:Filter_Mini-Circuits_FV1206-1
+HFCN-4600 | FL all | $pBFCN_1560 | $box4 | High-pass filter, from 4.6GHz, 50Ω | highpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206?1* | Filter:Filter_Mini-Circuits_FV1206-1
+HFCN-5050 | FL all | $pBFCN_1560 | $box4 | High-pass filter, from 5.05GHz, 50Ω | highpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206?1* | Filter:Filter_Mini-Circuits_FV1206-1
+HFCN-5500 | FL all | $pBFCN_1560 | $box4 | High-pass filter, from 5.5GHz, 50Ω | highpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206?1* | Filter:Filter_Mini-Circuits_FV1206-1
+HFCN-5500D | FL all | $pBFCN_1560 | $box4 | High-pass filter, a direct voltage may lie on it, from 5.5GHz, 50Ω | highpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206?1* | Filter:Filter_Mini-Circuits_FV1206-1
+HFCN-6010 | FL all | $pBFCN_1560 | $box4 | High-pass filter, from 6.01GHz, 50Ω | highpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206?1* | Filter:Filter_Mini-Circuits_FV1206-1
+HFCN-650 | FL all | $pBFCN_1445 | $box4 | High-pass filter, from 650MHz, 50Ω | highpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+HFCN-650D | FL all | $pBFCN_1445 | $box4 | High-pass filter, a direct voltage may lie on it, from 650MHz, 50Ω | highpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+HFCN-672 | FL all | $pBFCN_1560 | $box4 | High-pass filter, from 6.275GHz, 50Ω | highpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206?1* | Filter:Filter_Mini-Circuits_FV1206-1
+HFCN-7150 | FL all | $pBFCN_1560 | $box4 | High-pass filter, from 7.15GHz, 50Ω | highpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206?1* | Filter:Filter_Mini-Circuits_FV1206-1
+HFCN-740 | FL all | $pBFCN_1445 | $box4 | High-pass filter, from 740MHz, 50Ω | highpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+HFCN-740D | FL all | $pBFCN_1445 | $box4 | High-pass filter, a direct voltage may lie on it, from 740MHz, 50Ω | highpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+HFCN-7971 | FL all | $pBFCN_1560 | $box4 | High-pass filter, from 8GHz, 50Ω | highpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206?1* | Filter:Filter_Mini-Circuits_FV1206-1
+HFCN-8400 | FL all | $pBFCN_1560 | $box4 | High-pass filter, from 8.4GHz, 50Ω | highpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206?1* | Filter:Filter_Mini-Circuits_FV1206-1
+HFCN-8400D | FL all | $pBFCN_1560 | $box4 | High-pass filter, a direct voltage may lie on it, from 8.4GHz, 50Ω | highpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206?1* | Filter:Filter_Mini-Circuits_FV1206-1
+HFCN-880 | FL all | $pBFCN_1445 | $box4 | High-pass filter, from 880MHz, 50Ω | highpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+HFCN-880D | FL all | $pBFCN_1445 | $box4 | High-pass filter, a direct voltage may lie on it, from 880MHz, 50Ω | highpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+HFCN-9700 | FL all | $pBFCN_1445 | $box4 | High-pass filter, from 9.07GHz, 50Ω | highpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206?4* | Filter:Filter_Mini-Circuits_FV1206-4
+LFCN-1000 | FL all | $pBFCN_1445 | $box5 | Low-pass filter, up to 1GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-1000D | FL all | $pBFCN_1445 | $box5 | Low-pass filter, a direct voltage may lie on it, up to 1GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-105 | FL all | $pBFCN_1445 | $box5 | Low-pass filter, up to 105MHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-113 | FL all | $pBFCN_1445 | $box5 | Low-pass filter, up to 11GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206?4* | Filter:Filter_Mini-Circuits_FV1206-4
+LFCN-120 | FL all | $pBFCN_1445 | $box5 | Low-pass filter, up to 120MHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-1200 | FL all | $pBFCN_1445 | $box5 | Low-pass filter, up to 1.2GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-1200D | FL all | $pBFCN_1445 | $box5 | Low-pass filter, a direct voltage may lie on it, up to 1.2GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-123 | FL all | $pBFCN_1445 | $box5 | Low-pass filter, up to 12GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206?4* | Filter:Filter_Mini-Circuits_FV1206-4
+LFCN-1282 | FL all | $pBFCN_1445 | $box5 | Low-pass filter, up to 12.8GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206?4* | Filter:Filter_Mini-Circuits_FV1206-4
+LFCN-1325 | FL all | $pBFCN_1445 | $box5 | Low-pass filter, up to 1.325GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-1400 | FL all | $pBFCN_1445 | $box5 | Low-pass filter, up to 1.4GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-1400D | FL all | $pBFCN_1445 | $box5 | Low-pass filter, a direct voltage may lie on it, up to 1.4GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-1450 | FL all | $pBFCN_1445 | $box5 | Low-pass filter, up to 1.45GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-1500 | FL all | $pBFCN_1445 | $box5 | Low-pass filter, up to 1.5GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-1500D | FL all | $pBFCN_1445 | $box5 | Low-pass filter, a direct voltage may lie on it, up to 1.5GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-1525 | FL all | $pBFCN_1445 | $box5 | Low-pass filter, up to 1.525GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-1525D | FL all | $pBFCN_1445 | $box5 | Low-pass filter, a direct voltage may lie on it, up to 1.525GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-1575 | FL all | $pBFCN_1445 | $box5 | Low-pass filter, up to 1.575GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-1575D | FL all | $pBFCN_1445 | $box5 | Low-pass filter, a direct voltage may lie on it, up to 1.575GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-160 | FL all | $pBFCN_1445 | $box5 | Low-pass filter, up to 160MHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-1700 | FL all | $pBFCN_1445 | $box5 | Low-pass filter, up to 1.7GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-1700D | FL all | $pBFCN_1445 | $box5 | Low-pass filter, a direct voltage may lie on it, up to 1.7GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-180 | FL all | $pBFCN_1445 | $box5 | Low-pass filter, up to 180MHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-1800 | FL all | $pBFCN_1445 | $box5 | Low-pass filter, up to 1.8GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-1800D | FL all | $pBFCN_1445 | $box5 | Low-pass filter, a direct voltage may lie on it, up to 1.8GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-190 | FL all | $pBFCN_1445 | $box5 | Low-pass filter, up to 190MHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-2000 | FL all | $pBFCN_1445 | $box5 | Low-pass filter, up to 2GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-2000D | FL all | $pBFCN_1445 | $box5 | Low-pass filter, a direct voltage may lie on it, up to 2GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-225 | FL all | $pBFCN_1445 | $box5 | Low-pass filter, up to 225MHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-2250 | FL all | $pBFCN_1445 | $box5 | Low-pass filter, up to 2.2GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-2250D | FL all | $pBFCN_1445 | $box5 | Low-pass filter, a direct voltage may lie on it, up to 2.25GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-225D | FL all | $pBFCN_1445 | $box5 | Low-pass filter, a direct voltage may lie on it, up to 225MHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-2290 | FL all | $pBFCN_1445 | $box5 | Low-pass filter, up to 2.29GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-2400 | FL all | $pBFCN_1445 | $box5 | Low-pass filter, up to 2.4GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-2400D | FL all | $pBFCN_1445 | $box5 | Low-pass filter, a direct voltage may lie on it, up to 2.4GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-2500 | FL all | $pBFCN_1445 | $box5 | Low-pass filter, up to 2.5GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-2500D | FL all | $pBFCN_1445 | $box5 | Low-pass filter, a direct voltage may lie on it, up to 2.5GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-2600 | FL all | $pBFCN_1445 | $box5 | Low-pass filter, up to 2.6GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-2600D | FL all | $pBFCN_1445 | $box5 | Low-pass filter, a direct voltage may lie on it, up to 2.6GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-2750 | FL all | $pBFCN_1445 | $box5 | Low-pass filter, up to 2.75GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-2750D | FL all | $pBFCN_1445 | $box5 | Low-pass filter, a direct voltage may lie on it, up to 2.75GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-2850 | FL all | $pBFCN_1445 | $box5 | Low-pass filter, up to 2.8GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-2850D | FL all | $pBFCN_1445 | $box5 | Low-pass filter, a direct voltage may lie on it, up to 2.8GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-3000 | FL all | $pBFCN_1445 | $box5 | Low-pass filter, up to 3GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-3000D | FL all | $pBFCN_1445 | $box5 | Low-pass filter, a direct voltage may lie on it, up to 3GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-320 | FL all | $pBFCN_1445 | $box5 | Low-pass filter, up to 320MHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-320D | FL all | $pBFCN_1445 | $box5 | Low-pass filter, a direct voltage may lie on it, up to 320MHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-3400 | FL all | $pBFCN_1445 | $box5 | Low-pass filter, up to 3.4GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-3400D | FL all | $pBFCN_1445 | $box5 | Low-pass filter, a direct voltage may lie on it, up to 3.4GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-3800 | FL all | $pBFCN_1445 | $box5 | Low-pass filter, up to 3.9GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-3800D | FL all | $pBFCN_1445 | $box5 | Low-pass filter, a direct voltage may lie on it, up to 3.9GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-400 | FL all | $pBFCN_1445 | $box5 | Low-pass filter, up to 400MHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-400D | FL all | $pBFCN_1445 | $box5 | Low-pass filter, a direct voltage may lie on it, up to 400MHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-4400 | FL all | $pBFCN_1445 | $box5 | Low-pass filter, up to 4.4GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-4400D | FL all | $pBFCN_1445 | $box5 | Low-pass filter, a direct voltage may lie on it, up to 4.4GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-490 | FL all | $pBFCN_1445 | $box5 | Low-pass filter, up to 490MHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-490D | FL all | $pBFCN_1445 | $box5 | Low-pass filter, a direct voltage may lie on it, up to 490MHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-5000 | FL all | $pBFCN_1445 | $box5 | Low-pass filter, up to 5GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-5000D | FL all | $pBFCN_1445 | $box5 | Low-pass filter, a direct voltage may lie on it, up to 5GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-530 | FL all | $pBFCN_1445 | $box5 | Low-pass filter, up to 530MHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-530D | FL all | $pBFCN_1445 | $box5 | Low-pass filter, a direct voltage may lie on it, up to 530MHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-5500 | FL all | $pBFCN_1445 | $box5 | Low-pass filter, up to 5.5GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-5500D | FL all | $pBFCN_1445 | $box5 | Low-pass filter, a direct voltage may lie on it, up to 5.5GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-575 | FL all | $pBFCN_1445 | $box5 | Low-pass filter, up to 575MHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-575D | FL all | $pBFCN_1445 | $box5 | Low-pass filter, a direct voltage may lie on it, up to 575MHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-5850 | FL all | $pBFCN_1445 | $box5 | Low-pass filter, up to 5.85GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-5850D | FL all | $pBFCN_1445 | $box5 | Low-pass filter, a direct voltage may lie on it, up to 5.85GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-6000 | FL all | $pBFCN_1445 | $box5 | Low-pass filter, up to 6GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-6000D | FL all | $pBFCN_1445 | $box5 | Low-pass filter, a direct voltage may lie on it, up to 6GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-630 | FL all | $pBFCN_1445 | $box5 | Low-pass filter, up to 630MHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-630D | FL all | $pBFCN_1445 | $box5 | Low-pass filter, a direct voltage may lie on it, up to 630MHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-6400 | FL all | $pBFCN_1445 | $box5 | Low-pass filter, up to 6.4GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-6400D | FL all | $pBFCN_1445 | $box5 | Low-pass filter, a direct voltage may lie on it, up to 6.4GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-6700 | FL all | $pBFCN_1445 | $box5 | Low-pass filter, up to 6.7GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-6700D | FL all | $pBFCN_1445 | $box5 | Low-pass filter, a direct voltage may lie on it, up to 6.7GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-7200 | FL all | $pBFCN_1445 | $box5 | Low-pass filter, up to 7.2GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-7200D | FL all | $pBFCN_1445 | $box5 | Low-pass filter, a direct voltage may lie on it, up to 7.2GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-722 | FL all | $pBFCN_1445 | $box5 | Low-pass filter, up to 7.2GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-80 | FL all | $pBFCN_1445 | $box5 | Low-pass filter, up to 80MHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-800 | FL all | $pBFCN_1445 | $box5 | Low-pass filter, up to 800MHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-800D | FL all | $pBFCN_1445 | $box5 | Low-pass filter, a direct voltage may lie on it, up to 800MHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-8400 | FL all | $pBFCN_1445 | $box5 | Low-pass filter, up to 8.4GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206?4* | Filter:Filter_Mini-Circuits_FV1206-4
+LFCN-8440 | FL all | $pBFCN_1445 | $box5 | Low-pass filter, up to 8.44GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206?4* | Filter:Filter_Mini-Circuits_FV1206-4
+LFCN-900 | FL all | $pBFCN_1445 | $box5 | Low-pass filter, up to 850MHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-900D | FL all | $pBFCN_1445 | $box5 | Low-pass filter, a direct voltage may lie on it, up to 850MHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+LFCN-9170 | FL all | $pBFCN_1445 | $box5 | Low-pass filter, up to 9.17GHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206?4* | Filter:Filter_Mini-Circuits_FV1206-4
+LFCN-95 | FL all | $pBFCN_1445 | $box5 | Low-pass filter, up to 95MHz, 50Ω | lowpass Mini-Circuits ceramic LTCC | Filter*Mini?Circuits*FV1206* | Filter:Filter_Mini-Circuits_FV1206
+$pLPF_B0R3 = 1=IN@-10.16,0r3.81input 2=OUT@10.16,0l3.81output 3=GND@-5.08,-10.16u3.81power_in 4=GND@-5.08,-10.16u3.81hidden 5=GND@-5.08,-10.16u3.81hidden 6=GND@-5.08,-10.16u3.81hidden
+LPF-B0R3 | U all | $pLPF_B0R3 | $box6 | Low-pass filter, up to 0.3MHz, 50Ω | lowpass Mini-Circuits | Mini?Circuits*HZ1198* | RF_Mini-Circuits:Mini-Circuits_HZ1198_LandPatternPL-247
+$pRBP_280 = 1=GND@-5.08,-10.16u3.81power_in 2=IN@-10.16,0r3.81input 3=GND@-5.08,-10.16u3.81hidden 4=GND@-5.08,-10.16u3.81hidden 5=GND@-5.08,-10.16u3.81hidden 6=OUT@10.16,0l3.81output 7=GND@-5.08,-10.16u3.81hidden 8=GND@-5.08,-10.16u3.81hidden
+RBP-280 | U all | $pRBP_280 | $box7 | Band-pass filter, 260MHz to 310MHz, 50Ω | bandpass Mini-Circuits | Mini?Circuits*GP731* | RF_Mini-Circuits:Mini-Circuits_GP731_LandPatternPL-176
+$pRBPF_246 = 1=GND@-5.08,-10.16u3.81power_in 2=IN@-10.16,0r2.54input 3=GND@-5.08,-10.16u3.81hidden 4=GND@-5.08,-10.16u3.81hidden 5=GND@-5.08,-10.16u3.81hidden 6=GND@-5.08,-10.16u3.81hidden 7=GND@-5.08,-10.16u3.81hidden 8=GND@-5.08,-10.16u3.81hidden 9=GND@-5.08,-10.16u3.81hidden 10=OUT@10.16,0l2.54output 11=GND@-5.08,-10.16u3.81hidden 12=GND@-5.08,-10.16u3.81hidden 13=GND@-5.08,-10.16u3.81hidden 14=NC@7.62,-2.54l2.54no_connecthidden 15=GND@-5.08,-10.16u3.81hidden 16=GND@-5.08,-10.16u3.81hidden
+RBPF-246 | U all | $pRBPF_246 | $box3 | Band-pass filter, 236MHz to 265MHz, 50Ω | bandpass Mini-Circuits | Mini?Circuits*CK605* | RF_Mini-Circuits:Mini-Circuits_CK605_LandPatternPL-012
+RLP-30 | U all | $pRBP_280 | $box6 | Low-pass filter, up to 30MHz, 50Ω | lowpass Mini-Circuits | Mini?Circuits*GP1212* | RF_Mini-Circuits:Mini-Circuits_GP1212_LandPatternPL-176
+$pSCHF_31 = 1=IN@-10.16,0r3.81input 2=GND@-5.08,-10.16u3.81power_in 3=GND@-5.08,-10.16u3.81hidden 4=GND@-5.08,-10.16u3.81hidden 5=GND@-5.08,-10.16u3.81hidden 6=GND@-5.08,-10.16u3.81hidden 7=GND@-5.08,-10.16u3.81hidden 8=OUT@10.16,0l3.81output
+SCHF-31 | U all | $pSCHF_31 | P -6.35,2.54 6.35,-6.35; @wave 0,0.935 ; @wave 0,-0.335 ; l -0.45,-0.935 0.45,0.265 | High-pass filter, 31MHz to 1.5GHz, 50Ω | highpass Mini-Circuits | Mini?Circuits*YY161* | RF_Mini-Circuits:Mini-Circuits_YY161_LandPatternPL-049
+$pSTA0232A = 1=IN_1@-10.16,2.54r3.81input 2=IN_2@-10.16,-2.54r3.81input 3=GND@-5.08,-10.16u3.81power_in 4=GND@-5.08,-10.16u3.81hidden 5=OUT_1@10.16,2.54l3.81output 6=OUT_2@10.16,-2.54l3.81output 7=GND@-5.08,-10.16u3.81hidden 8=GND@-5.08,-10.16u3.81hidden
+STA0232A | X numbers | $pSTA0232A | $box8 | Band-pass filter with sound in a crystal, 1090MHz | SAW surface acoustic wave bandpass ADS-B transponder | Filter*SAW*3.8x3.8mm* | Filter:Filter_SAW-8_3.8x3.8mm
+STA1090EC | X numbers | $pB3715 | $box1 | Band-pass filter with sound in a crystal, 1090MHz | SAW surface acoustic wave bandpass ADS-B transponder | Filter*SAW*3.8x3.8mm* | Filter:Filter_SAW-6_3.8x3.8mm
+SXBP-100 | U all | $pSCHF_31 | $box7 | Band-pass filter, 87MHz to 117MHz, 50Ω | bandpass Mini-Circuits | Mini?Circuits*HF1139* | RF_Mini-Circuits:Mini-Circuits_HF1139_LandPatternPL-230
+SXBP-140 | U all | $pSCHF_31 | $box7 | Band-pass filter, 130MHz to 150MHz, 50Ω | bandpass Mini-Circuits | Mini?Circuits*HF1139* | RF_Mini-Circuits:Mini-Circuits_HF1139_LandPatternPL-230
+SXBP-202 | U all | $pSCHF_31 | $box7 | Band-pass filter, 198MHz to 206MHz, 50Ω | bandpass Mini-Circuits | Mini?Circuits*HF1139* | RF_Mini-Circuits:Mini-Circuits_HF1139_LandPatternPL-230
+SXBP-27R5 | U all | $pSCHF_31 | $box7 | Band-pass filter, 24MHz to 31MHz, 50Ω | bandpass Mini-Circuits | Mini?Circuits*HF1139* | RF_Mini-Circuits:Mini-Circuits_HF1139_LandPatternPL-230
+TA0232A | X numbers | $pSTA0232A | $box8 | Band-pass filter with sound in a crystal, 1090MHz | SAW surface acoustic wave bandpass ADS-B transponder | Filter*SAW*3.8x3.8mm* | Filter:Filter_SAW-8_3.8x3.8mm
+TA0970B | X numbers | $pB3715 | $box1 | Band-pass filter with sound in a crystal, 1090MHz | SAW surface acoustic wave bandpass ADS-B transponder | Filter*SAW*3.8x3.8mm* | Filter:Filter_SAW-6_3.8x3.8mm

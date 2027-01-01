@@ -1,6 +1,6 @@
 //! Finds the files that a schematic names: beside it, inside it, or in a folder for models.
 
-use crate::usual::{MADE, library};
+use crate::usual::{KICADS, MADE, library};
 use ecad_library::Places;
 use ecad_project::{embedded_file, embedded_file_in};
 use ecad_schematic::Design;
@@ -58,7 +58,9 @@ impl Sources {
         let shared = || Some(self.shared.as_ref()?.join(&plain));
         let is_there = |path: &PathBuf| path.is_file();
         let usual = || self.places.path(name).filter(is_there);
-        beside.filter(is_there).or_else(usual).or_else(|| shared().filter(is_there))
+        let found = beside.filter(is_there).or_else(usual).or_else(|| shared().filter(is_there));
+        // Symbols name this file of KiCad's, which is only there where KiCad is.
+        found.or_else(|| plain.ends_with(KICADS).then(|| PathBuf::from(format!("{EMBEDDED}{MADE}{KICADS}"))))
     }
 
     /// Whether this file is inside the schematic.

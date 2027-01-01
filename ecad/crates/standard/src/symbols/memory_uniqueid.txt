@@ -1,0 +1,6 @@
+# Chips that hold nothing but a number. How this is written stands in device.txt.
+$box1 = P -5.08,2.54 5.08,-7.62
+$pDS2401P = 1=GND@0,-10.16u2.54power_in 2=DQ@7.62,0l2.54bidirectional 3=NC@-5.08,5.08r2.54no_connecthidden 4=NC@-5.08,2.54r2.54no_connecthidden 5=NC@-5.08,-2.54r2.54no_connecthidden 6=NC@-5.08,-5.08r2.54no_connecthidden
+DS2401P | U all | $pDS2401P | $box1 | A number that no other chip has, read over a single wire, TSOC-6 | unique serial number ID 1-Wire OneWire | TSOC* | Package_SO_J-Lead:TSOC-6_3.76x3.94mm_P1.27mm
+$pDS2401Z = 1=DQ@7.62,0l2.54bidirectional 2=GND@0,-10.16u2.54power_in 3=NC@-5.08,0r2.54no_connecthidden 4=GND@0,-10.16u2.54hidden
+DS2401Z | U all | $pDS2401Z | $box1 | A number that no other chip has, read over a single wire, SOT-223 | unique serial number ID 1-Wire OneWire | SOT?223* | Package_TO_SOT_SMD:SOT-223

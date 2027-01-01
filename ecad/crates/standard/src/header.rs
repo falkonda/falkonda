@@ -16,6 +16,8 @@
 //!   2 mm for each row: Platan PBS2 and PBD2. Sockets of 1.27 mm with one row are 2.54 mm wide: Platan PBS1.27.
 //! - 2.00 mm, angled: the plastic begins 1.5 mm after the last row, is 2 mm deep, and the pins stand out by
 //!   4 mm: TE 2823090, Adam Tech 2PH1R (3.9 mm).
+//! - 1.27 mm, angled: the front of the plastic is 1.5 mm from the last row, the plastic 1 mm deep, and the pins
+//!   stand out by 4 mm: Harwin M50-390 and M50-393.
 
 use crate::draw::{Page, Point, mm};
 use std::fmt::Write;
@@ -76,7 +78,7 @@ const SMALL: Grid = Grid {
     socket: [Some(2.54), Some(3.0)],
     end: 0.885,
     aside: 0.0,
-    angled: [0.0; 3],
+    angled: [0.5, 1.0, 4.0],
     lying: [0.0; 2],
 };
 /// A ring of 0.17 mm, and 0.15 mm between pads.
@@ -128,7 +130,7 @@ pub(crate) fn headers_1_00() -> Vec<(String, String)> {
 }
 
 pub(crate) fn headers_1_27() -> Vec<(String, String)> {
-    all(&SMALL, &[Kind::Upright])
+    all(&SMALL, &[Kind::Upright, Kind::Angled])
 }
 
 pub(crate) fn sockets_1_00() -> Vec<(String, String)> {

@@ -1,0 +1,55 @@
+# Signals by light. How this is written stands in device.txt.
+$box1 = P -7.62,7.62 7.62,-7.62
+$box2 = P -10.16,15.24 10.16,-15.24
+$pIRM_H6xxT = 1=GND@10.16,-5.08l2.54power_in 2=GND@10.16,-5.08l2.54hidden 3=OUT@10.16,0l2.54output 4=Vcc@10.16,5.08l2.54power_in
+IRM-H6xxT | U all | $pIRM_H6xxT | $box1 | Receives a remote control by infrared | IR receiver demodulator Everlight | Everlight*IRM?H6xxT* | OptoDevice:Everlight_IRM-H6xxT
+$pIS471F = 1=Vs@10.16,5.08l2.54power_in 2=OUT@10.16,0l2.54output 3=GND@10.16,-7.62l2.54power_in 4=GLo@10.16,-2.54l2.54open_collector
+IS471F | U all | $pIS471F | P -7.62,7.62 7.62,-10.16 | Receives its own pulsed infrared light, steers the LED for it | light barrier OPIC photo interrupter Sharp | Sharp*IS471F* | OptoDevice:Sharp_IS471F
+$pIS485 = 1=GND@10.16,-5.08l2.54power_in 2=OUT@10.16,0l2.54output 3=Vs@10.16,5.08l2.54power_in
+IS485 | U all | $pIS485 | $box1 | Light sensor with a switched output, high in light | OPIC light detector Schmitt trigger Sharp | Sharp*IS485* | OptoDevice:Sharp_IS485
+IS486 | U all | $pIS485 | $box1 | Light sensor with a switched output, low in light | OPIC light detector Schmitt trigger Sharp | Sharp*IS485* | OptoDevice:Sharp_IS485
+$pQSE159 = 1=GND@2.54,-7.62u2.54power_in 2=Out@7.62,0l2.54output 3=Vcc@2.54,7.62d2.54power_in
+QSE159 | U all | $pQSE159 | P -5.08,5.08 5.08,-5.08 | Light sensor with a switched output, open collector | photosensor Schmitt trigger OPTOLOGIC | *QSE15* | OptoDevice:ONSemi_QSE15x
+$pSFP = 1=VeeT@-2.54,-17.78u2.54power_in 2=TX_FAULT@12.7,-10.16l2.54open_collector 3=TX_DISABLE@-12.7,-5.08r2.54input 4=MOD_DEF2@-12.7,7.62r2.54bidirectional 5=MOD_DEF1@-12.7,5.08r2.54input 6=MOD_DEF0@-12.7,2.54r2.54 7=RATE_SELECT@-12.7,-2.54r2.54input 8=RX_LOS@12.7,10.16l2.54open_collector 9=VeeR@0,-17.78u2.54hidden 10=VeeR@0,-17.78u2.54power_in 11=VeeR@0,-17.78u2.54hidden 12=RD-@12.7,2.54l2.54output 13=RD+@12.7,5.08l2.54output 14=VeeR@0,-17.78u2.54hidden 15=VccR@0,17.78d2.54power_in 16=VccT@-2.54,17.78d2.54power_in 17=VeeT@-2.54,-17.78u2.54hidden 18=TD+@12.7,-2.54l2.54input 19=TD-@12.7,-5.08l2.54input 20=VeeT@-2.54,-17.78u2.54hidden CAGE=CAGE@-5.08,-17.78u2.54
+SFP | J all | $pSFP | $box2 | Socket for an SFP module, 1 Gbit/s | fiber optic transceiver network | *SFP*
+$pSFP_ = 1=VeeT@-2.54,-17.78u2.54power_in 2=TX_FAULT@12.7,-10.16l2.54open_collector 3=TX_DISABLE@-12.7,-7.62r2.54input 4=SDA@-12.7,7.62r2.54bidirectional 5=SCL@-12.7,5.08r2.54input 6=MOD_ABS@-12.7,2.54r2.54 7=RS0@-12.7,-2.54r2.54input 8=RX_LOS@12.7,10.16l2.54open_collector 9=RS1@-12.7,-5.08r2.54input 10=VeeR@0,-17.78u2.54power_in 11=VeeR@0,-17.78u2.54hidden 12=RD-@12.7,2.54l2.54output 13=RD+@12.7,5.08l2.54output 14=VeeR@0,-17.78u2.54hidden 15=VccR@0,17.78d2.54power_in 16=VccT@-2.54,17.78d2.54power_in 17=VeeT@-2.54,-17.78u2.54hidden 18=TD+@12.7,-2.54l2.54input 19=TD-@12.7,-5.08l2.54input 20=VeeT@-2.54,-17.78u2.54hidden CAGE=CAGE@-5.08,-17.78u2.54
+SFP+ | J all | $pSFP_ | $box2 | Socket for an SFP+ module, 10 Gbit/s | fiber optic transceiver network | *SFP*
+$pTSDP341xx = 1=OUT@10.16,0l2.54output 2=GND@10.16,-5.08l2.54power_in 3=Vs@10.16,5.08l2.54power_in
+TSDP341xx | U all | $pTSDP341xx | $box1 | Receives data by infrared | IR receiver demodulator Vishay | Vishay*MOLD* | OptoDevice:Vishay_MOLD-3Pin
+TSDP343xx | U all | $pTSDP341xx | $box1 | Receives data by infrared | IR receiver demodulator Vishay | Vishay*MOLD* | OptoDevice:Vishay_MOLD-3Pin
+TSMP58000 | U all | $pTSDP341xx | $box1 | Receives infrared of any frequency, to learn a remote control | IR receiver learning Vishay | Vishay*MINICAST* | OptoDevice:Vishay_MINICAST-3Pin
+TSMP58138 | U all | $pTSDP341xx | $box1 | Receives infrared and passes on its carrier, for a repeater | IR receiver repeater learning Vishay | Vishay*MINICAST* | OptoDevice:Vishay_MINICAST-3Pin
+$pTSOP17xx = 1=GND@10.16,-5.08l2.54power_in 2=Vs@10.16,5.08l2.54power_in 3=OUT@10.16,0l2.54output
+TSOP17xx | U all | $pTSOP17xx | $box1 | Receives a remote control by infrared | IR receiver demodulator Vishay | Vishay*CAST* | OptoDevice:Vishay_CAST-3Pin
+$pTSOP21xx = 1=OUT@10.16,0l2.54output 2=Vs@10.16,5.08l2.54power_in 3=GND@10.16,-5.08l2.54power_in
+TSOP21xx | U all | $pTSOP21xx | $box1 | Receives a remote control by infrared | IR receiver demodulator Vishay | Vishay*MOLD* | OptoDevice:Vishay_MOLD-3Pin
+TSOP23xx | U all | $pTSOP21xx | $box1 | Receives a remote control by infrared | IR receiver demodulator Vishay | Vishay*MOLD* | OptoDevice:Vishay_MOLD-3Pin
+TSOP25xx | U all | $pTSOP21xx | $box1 | Receives a remote control by infrared | IR receiver demodulator Vishay | Vishay*MOLD* | OptoDevice:Vishay_MOLD-3Pin
+TSOP312xx | U all | $pTSOP17xx | $box1 | Receives a remote control by infrared | IR receiver demodulator Vishay | Vishay*CAST* | OptoDevice:Vishay_CAST-3Pin
+TSOP314xx | U all | $pTSOP17xx | $box1 | Receives a remote control by infrared | IR receiver demodulator Vishay | Vishay*CAST* | OptoDevice:Vishay_CAST-3Pin
+TSOP321xx | U all | $pTSOP21xx | $box1 | Receives a remote control by infrared | IR receiver demodulator Vishay | Vishay*MOLD* | OptoDevice:Vishay_MOLD-3Pin
+TSOP323xx | U all | $pTSOP21xx | $box1 | Receives a remote control by infrared | IR receiver demodulator Vishay | Vishay*MOLD* | OptoDevice:Vishay_MOLD-3Pin
+TSOP325xx | U all | $pTSOP21xx | $box1 | Receives a remote control by infrared | IR receiver demodulator Vishay | Vishay*MOLD* | OptoDevice:Vishay_MOLD-3Pin
+TSOP32S40F | U all | $pTSOP21xx | $box1 | Receives the remote control of 3D glasses by infrared | IR receiver demodulator Vishay | Vishay*MOLD* | OptoDevice:Vishay_MOLD-3Pin
+TSOP331xx | U all | $pTSDP341xx | $box1 | Receives a remote control by infrared | IR receiver demodulator Vishay | Vishay*MINIMOLD* | OptoDevice:Vishay_MINIMOLD-3Pin
+TSOP333xx | U all | $pTSDP341xx | $box1 | Receives a remote control by infrared | IR receiver demodulator Vishay | Vishay*MINIMOLD* | OptoDevice:Vishay_MINIMOLD-3Pin
+TSOP335xx | U all | $pTSDP341xx | $box1 | Receives a remote control by infrared | IR receiver demodulator Vishay | Vishay*MINIMOLD* | OptoDevice:Vishay_MINIMOLD-3Pin
+TSOP341xx | U all | $pTSDP341xx | $box1 | Receives a remote control by infrared | IR receiver demodulator Vishay | Vishay*MOLD* | OptoDevice:Vishay_MOLD-3Pin
+TSOP343xx | U all | $pTSDP341xx | $box1 | Receives a remote control by infrared | IR receiver demodulator Vishay | Vishay*MOLD* | OptoDevice:Vishay_MOLD-3Pin
+TSOP345xx | U all | $pTSDP341xx | $box1 | Receives a remote control by infrared | IR receiver demodulator Vishay | Vishay*MOLD* | OptoDevice:Vishay_MOLD-3Pin
+TSOP348xx | U all | $pTSDP341xx | $box1 | Receives a remote control by infrared | IR receiver demodulator Vishay | Vishay*MOLD* | OptoDevice:Vishay_MOLD-3Pin
+TSOP34S40F | U all | $pTSDP341xx | $box1 | Receives the remote control of 3D glasses by infrared | IR receiver demodulator Vishay | Vishay*MOLD* | OptoDevice:Vishay_MOLD-3Pin
+TSOP382xx | U all | $pTSDP341xx | $box1 | Receives a remote control by infrared | IR receiver demodulator Vishay | Vishay*MINICAST* | OptoDevice:Vishay_MINICAST-3Pin
+TSOP384xx | U all | $pTSDP341xx | $box1 | Receives a remote control by infrared | IR receiver demodulator Vishay | Vishay*MINICAST* | OptoDevice:Vishay_MINICAST-3Pin
+TSOP38G36 | U all | $pTSDP341xx | $box1 | Receives a remote control by infrared | IR receiver demodulator Vishay | Vishay*MINICAST* | OptoDevice:Vishay_MINICAST-3Pin
+TSOP41xx | U all | $pTSDP341xx | $box1 | Receives a remote control by infrared | IR receiver demodulator Vishay | Vishay*MOLD* | OptoDevice:Vishay_MOLD-3Pin
+TSOP43xx | U all | $pTSDP341xx | $box1 | Receives a remote control by infrared | IR receiver demodulator Vishay | Vishay*MOLD* | OptoDevice:Vishay_MOLD-3Pin
+TSOP45xx | U all | $pTSDP341xx | $box1 | Receives a remote control by infrared | IR receiver demodulator Vishay | Vishay*MOLD* | OptoDevice:Vishay_MOLD-3Pin
+TSOP531xx | U all | $pTSDP341xx | $box1 | Receives a remote control by infrared | IR receiver demodulator Vishay | Vishay*MINIMOLD* | OptoDevice:Vishay_MINIMOLD-3Pin
+TSOP533xx | U all | $pTSDP341xx | $box1 | Receives a remote control by infrared | IR receiver demodulator Vishay | Vishay*MINIMOLD* | OptoDevice:Vishay_MINIMOLD-3Pin
+TSOP535xx | U all | $pTSDP341xx | $box1 | Receives a remote control by infrared | IR receiver demodulator Vishay | Vishay*MINIMOLD* | OptoDevice:Vishay_MINIMOLD-3Pin
+TSOP581xx | U all | $pTSDP341xx | $box1 | Receives a remote control by infrared | IR receiver demodulator Vishay | Vishay*MINICAST* | OptoDevice:Vishay_MINICAST-3Pin
+TSOP582xx | U all | $pTSDP341xx | $box1 | Receives a remote control by infrared | IR receiver demodulator Vishay | Vishay*MINICAST* | OptoDevice:Vishay_MINICAST-3Pin
+TSOP583xx | U all | $pTSDP341xx | $box1 | Receives a remote control by infrared | IR receiver demodulator Vishay | Vishay*MINICAST* | OptoDevice:Vishay_MINICAST-3Pin
+TSOP584xx | U all | $pTSDP341xx | $box1 | Receives a remote control by infrared | IR receiver demodulator Vishay | Vishay*MINICAST* | OptoDevice:Vishay_MINICAST-3Pin
+TSOP585xx | U all | $pTSDP341xx | $box1 | Receives a remote control by infrared | IR receiver demodulator Vishay | Vishay*MINICAST* | OptoDevice:Vishay_MINICAST-3Pin

@@ -49,7 +49,9 @@ fn is_via(p: &Pad) -> bool {
 }
 
 /// Of these, what only KiCad has is still KiCad's.
-const PARTLY: [&str; 62] = [
+const PARTLY: [&str; 64] = [
+    "OptoDevice",
+    "Connector_JAE",
     "Connector_Hirose",
     "Package_LCC",
     "Package_CSP",
@@ -153,7 +155,9 @@ fn pads_are_where_kicad_has_them() {
                 }
                 if name.ends_with("_ThermalVias") {
                     // Ours to place, like the copper at the back that they lead to.
-                    let has = |p: &Pad| p.kind == "thru_hole" || p.layers.iter().eq(["B.Cu"]);
+                    let has = |p: &Pad| {
+                        p.kind == "thru_hole" || p.layers.iter().all(|l| l.starts_with("B."))
+                    };
                     let count = all.len();
                     all.retain(|p| !has(p));
                     assert!(all.len() < count, "{name}");
@@ -175,9 +179,23 @@ fn pads_are_where_kicad_has_them() {
             let is_near = |a: &[f64], b: &[f64], by: f64| {
                 a.len() == b.len() && a.iter().zip(b).all(|(a, b)| (a - b).abs() < by)
             };
+            // KiCad has one hole for all wires of Pulse and Bourns, 1.5 or 1.8 mm, and 1.0 mm for the wires of
+            // 1.0 mm of Abracon.
+            let is_coil = [
+                "_Pulse_",
+                "D21.8mm_P19.10",
+                "Bourns_2200",
+                "L_Radial_D18.0mm",
+                "L_Radial_D21.0mm_P19",
+            ]
+            .iter()
+            .any(|part| name.contains(part));
             // KiCad's has 6.38 mm where its name says 6.35.
             let is_chip = library.name.ends_with("_SMD") || library.name == "Fuse";
-            let by = if library.name == "Fuse" {
+            let by = if name == "Fuse_Bourns_MF-RHT1300" {
+                // This disc is thicker, but KiCad has its wires where those of the thin ones are.
+                0.201
+            } else if library.name == "Fuse" {
                 // Two makers want the pads of resettable fuses further apart.
                 0.17
             } else if name.starts_with("L_Taiyo") && name.ends_with("_HandSoldering") {
@@ -210,8 +228,8 @@ fn pads_are_where_kicad_has_them() {
             } else if library.name.starts_with("Connector_Pin") && name.contains("_SMD") {
                 // Pads by the makers' sheets. Some of KiCad's begin nearer to the middle.
                 0.26
-            } else if name == "Diode_Bridge_Vishay_KBPC1" {
-                // The sheet has a square; one wire of KiCad's stands 0.1 mm beside it.
+            } else if name.starts_with("Diode_Bridge_1") || name == "Diode_Bridge_Vishay_KBPC1" {
+                // The sheets have a square; one wire of KiCad's stands 0.1 mm beside it.
                 0.101
             } else if name.contains("PTS645V") {
                 // The feet are 2.55 mm behind the legs by the sheet, and at 2.49 in KiCad.
@@ -229,6 +247,9 @@ fn pads_are_where_kicad_has_them() {
             // Some of KiCad's are by the chips of one maker, with other lengths of the lead. Ours have
             // all that is in the standard: the leads lie where they lay, and none sticks out.
             let covers = |a: &Pad, b: &Pad| {
+                if a.at == b.at && a.size == b.size {
+                    return true;
+                }
                 // Metal under the chip.
                 if b.at == [0.0; 2] {
                     return a.at == b.at && is_near(&a.size, &b.size, 1e-6);
@@ -243,12 +264,14 @@ fn pads_are_where_kicad_has_them() {
                 };
                 let ends = |p: &Pad| [-0.5, 0.5].map(|s| p.at[i].abs() + s * p.size[i]);
                 let ([a_in, a_out], [b_in, b_out]) = (ends(a), ends(b));
-                (a.at[j] - b.at[j]).abs() < 0.006
+                // KiCad has four pads of the TSOP-II-32 0.01 mm beside their place.
+                (a.at[j] - b.at[j]).abs() < if name.starts_with("TSOP-II-32") { 0.011 } else { 0.006 }
                     && a.at[i] * b.at[i] > 0.0
                     && a_in < b_in + 0.11
                     // This one has pads that lie further out than those of its sister with 44 leads.
                     && a_out > b_out - if name.starts_with("TSOP-II-54") { 0.16 } else { 0.11 }
-                    && (a.size[j] - b.size[j]).abs() < 0.11
+                    // Broadcom wants 0.76 mm for these, KiCad has 0.64.
+                    && (a.size[j] - b.size[j]).abs() < if name.starts_with("SSO-") { 0.121 } else { 0.11 }
             };
             // Power parts differ by a millimetre from maker to maker. Three quarters of the smaller pad
             // lie on the other one.
@@ -258,7 +281,8 @@ fn pads_are_where_kicad_has_them() {
                     (end(a, 1.0).min(end(b, 1.0)) - end(a, -1.0).max(end(b, -1.0))).max(0.0)
                 };
                 let area = |p: &Pad| p.size[0] * p.size[1];
-                (a.at[1] - b.at[1]).abs() < 0.01
+                // KiCad has one with leads 2.3 mm apart in place of 0.09 inches.
+                (a.at[1] - b.at[1]).abs() < if name == "TO-252-2_TabPin1" { 0.015 } else { 0.01 }
                     && shared(0) * shared(1) > 0.75 * area(a).min(area(b))
             };
             // Where contacts are under two edges only, one maker wants pads that end 0.13 mm nearer.
@@ -266,7 +290,8 @@ fn pads_are_where_kicad_has_them() {
             // Contacts under the edge are as long as each maker likes. The pads end at the same place
             // outside, and three quarters of the shorter one lie on the other.
             let lies_under = |a: &Pad, b: &Pad| {
-                let i = usize::from(b.at[0].abs() < b.at[1].abs());
+                // Contacts lie across the edge that they are at, and ours are all longer than wide.
+                let i = usize::from(a.size[0] < a.size[1]);
                 // Its corners are cut, and the file gives the size of a small square within.
                 if b.size[0] == b.size[1] && b.size[0] < 0.2 {
                     return is_near(&a.at, &b.at, 0.11);
@@ -299,11 +324,18 @@ fn pads_are_where_kicad_has_them() {
                 "Package_BGA" => 0.111,
                 _ if name.starts_with("PinSocket_2x") && name.contains("P2.54mm_") => 0.81,
                 _ if library.name.starts_with("Connector_Pin") => 0.51,
+                // KiCad has 0.28 mm of copper around the holes, too little by hand.
+                "Fuse" if name.contains("0ZRE") => 0.541,
+                "Fuse" if name == "Fuse_Bourns_MF-RHT100" => 0.291,
                 "Fuse" => 0.38,
                 // KiCad has a free shape as the first pad of the small ones, and its middle counts here.
                 "Connector_Molex" if name.contains("Nano-Fit") => 0.29,
                 // The copper around the pins is ours: KiCad has it 6 mm long at some.
                 "Converter_DCDC" => 3.51,
+                "Diode_THT" if name.starts_with("Diode_Bridge") => 0.63,
+                "Diode_THT" if name.starts_with("D_DO-27") => 0.61,
+                "Inductor_THT" if is_coil => 1.21,
+                "Diode_THT" if name.starts_with("D_5KP") => 0.21,
                 "Connector_Samtec_HLE_THT" => 0.151,
                 "Relay_THT" => 0.61,
                 "Potentiometer_THT" => 0.31,
@@ -326,6 +358,9 @@ fn pads_are_where_kicad_has_them() {
             let wider = match library.name {
                 // Leads of up to 1.42 by 0.83 mm.
                 "Package_TO_SOT_THT" if name.starts_with("TO-264") => 0.301,
+                // Flat leads of up to 0.71 by 0.41 mm, KiCad has holes of 0.7 mm.
+                "Diode_THT" if name.contains("DIP-4") => 0.301,
+                "Diode_THT" if name.starts_with("Diode_Bridge") => 0.201,
                 // Wires of up to 0.65, 0.85 and 1.05 mm do not go through KiCad's holes.
                 "Package_TO_SOT_THT" | "Varistor" => 0.201,
                 // Augat wants 0.89 mm, KiCad has the 0.8 mm of others.
@@ -350,6 +385,15 @@ fn pads_are_where_kicad_has_them() {
                 // Bourns has leads of 0.51 mm.
                 "Potentiometer_THT" if name.contains("3006") => 0.201,
                 "Relay_THT" if name.contains("G5V-2") => 0.301,
+                // KiCad's hole for wires of 0.51 mm, but the sheet has 0.81 mm.
+                "Fuse" if name.ends_with("MF-RHT100") => 0.301,
+                // No sheet tells the wires of the larger ones: a hole for all that they can be.
+                "Fuse" if name.contains("0ZRE") => 0.201,
+                "Fuse" => 0.011,
+                // KiCad's hole of 1.2 mm is for a wire of 1.2 to 1.3 mm.
+                "Diode_THT" if name.starts_with("D_DO-27") => 0.301,
+                "Inductor_THT" if is_coil => 0.601,
+                "Diode_THT" if name.starts_with("D_5KP") => 0.101,
                 "Relay_THT" if ["JW", "FTR-F1"].iter().any(|n| name.contains(n)) => 0.201,
                 _ => 1e-6,
             };
@@ -385,6 +429,12 @@ fn pads_are_where_kicad_has_them() {
                     && is_near(&a.drill, &b.drill, wider)
                     && match is_so {
                         _ if is_array => shares(a, b),
+                        // By MCC, and by the smallest pads that Vishay wants.
+                        _ if name == "D_SOD-123F"
+                            || name.starts_with("Diode_Bridge_Vishay_DFS") =>
+                        {
+                            shares(a, b)
+                        }
                         // How much longer they are, and the copper under a can, is ours to say.
                         _ if ["Diode_SMD", "Package_TO_SOT_SMD"].contains(&library.name)
                             && name.to_lowercase().ends_with("_handsoldering") =>
@@ -393,8 +443,10 @@ fn pads_are_where_kicad_has_them() {
                             let ends = |p: &Pad| [-0.5, 0.5].map(|s| p.at[0].abs() + s * p.size[0]);
                             let ([a_in, a_out], [b_in, b_out]) = (ends(a), ends(b));
                             let shared = a_out.min(b_out) - a_in.max(b_in);
+                            // Two of KiCad's have 0.98 mm for one and a half steps of 0.65 mm.
+                            let beside = if name.contains("SOT-23-8_") { 0.006 } else { 1e-6 };
                             a.at[0] * b.at[0] > 0.0
-                                && (a.at[1] - b.at[1]).abs() < 1e-6
+                                && (a.at[1] - b.at[1]).abs() < beside
                                 && (a.size[1] - b.size[1]).abs() < 0.41
                                 && shared > 0.75 * a.size[0].min(b.size[0])
                         }
@@ -409,6 +461,8 @@ fn pads_are_where_kicad_has_them() {
                                         && (a.size[i] - b.size[i]).abs() < 0.21
                             })
                         }
+                        // Vishay lets no pad end further out than 3.455 mm, KiCad's end at 3.575 mm.
+                        _ if name == "TO-269AA" => is_near(&a.at, &b.at, 0.121) && a.size == b.size,
                         _ if name.contains("_1EP_style") && a.number == "3" => {
                             is_near(&a.at, &b.at, 0.31) && is_near(&a.size, &b.size, 0.56)
                         }

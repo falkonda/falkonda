@@ -5,11 +5,14 @@ use crate::qfn::{Look, files};
 
 /// For each pitch, how wide a contact is, and how long. From drawings of NXP (SOT908, SOT782), Nexperia
 /// (SOT8047), Renesas (L10.3x3D, L8.4x4B), Alpha & Omega (DFN2x2) and Diodes (W-DFN2020, U-DFN1610).
-pub(crate) const CONTACTS: [(f64, [f64; 2], [f64; 2]); 4] = [
+pub(crate) const CONTACTS: [(f64, [f64; 2], [f64; 2]); 6] = [
     (0.4, [0.15, 0.25], [0.3, 0.5]),
+    (0.45, [0.2, 0.3], [0.35, 0.45]),
     (0.5, [0.18, 0.3], [0.3, 0.5]),
     (0.65, [0.25, 0.35], [0.3, 0.5]),
     (0.8, [0.25, 0.35], [0.3, 0.5]),
+    // Micron's memories of 6 x 5 mm.
+    (1.27, [0.35, 0.45], [0.55, 0.65]),
 ];
 
 /// Contacts, body across and down, pitch, and then what the maker chose: the name and the metal. Those
@@ -189,6 +192,7 @@ fn all(chips: &[Chip]) -> Vec<(String, String)> {
                 width,
                 length,
                 rows: contacts / 2,
+                between: None,
                 standard: "MO-229",
                 model,
             }));

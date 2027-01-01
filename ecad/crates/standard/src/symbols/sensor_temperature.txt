@@ -1,0 +1,200 @@
+# Sensors of temperature, and chips that read thermocouples and platinum resistors. How this is written stands in device.txt.
+$triangle1 = G -7.62,7.62 7.62,0 -7.62,-7.62 -7.62,7.62
+$box2 = P -7.62,5.08 7.62,-5.08
+$box3 = P -10.16,7.62 10.16,-7.62
+$box4 = P -5.08,5.08 5.08,-5.08
+$box5 = P -5.08,2.54 5.08,-5.08
+$box6 = P -7.62,7.62 7.62,-7.62
+$box7 = @res 0,0; @slope 0,0; T +t° -3.302,-1.27 1.27
+$box8 = R -1.27,0.762 1.27,-0.762; l -1.905,-1.905 -1.397,-1.905 1.397,1.905; T +t° 0.9,-1.7 1.016
+$box9 = P -12.7,7.62 12.7,-7.62
+$box10 = P -7.62,10.16 7.62,-10.16
+$box11 = P -7.62,7.62 7.62,-5.08
+$box12 = P -10.16,12.7 10.16,-12.7
+$box13 = P -12.7,17.78 12.7,-15.24
+$box14 = P -10.16,10.16 10.16,-10.16
+$a1 = ~{THERM2}:open_collector
+$a2 = ~{ALERT}:open_collector,~{THERM2}:open_collector
+$pAD8494 = 1=-IN@-10.16,2.54r2.54input 2=REF@2.54,-7.62u5.08input 3=-Vs@-2.54,-7.62u2.54power_in 4=NC@-5.08,0l2.54no_connecthidden 5=SENSE@0,-7.62u3.81 6=@10.16,0l2.54output 7=+Vs@-2.54,7.62d2.54power_in 8=+IN@-10.16,-2.54r2.54input
+AD8494 | U all | $pAD8494 | $triangle1 | Amplifier for a thermocouple of type J, 5mV/°C, makes up for its cold end, MSOP-8 | thermocouple cold junction compensation | MSOP*8* | Package_SO:MSOP-8_3x3mm_P0.65mm
+AD8495 | U all | $pAD8494 | $triangle1 | Amplifier for a thermocouple of type K, 5mV/°C, makes up for its cold end, MSOP-8 | thermocouple cold junction compensation | MSOP*8* | Package_SO:MSOP-8_3x3mm_P0.65mm
+AD8496 | U all | $pAD8494 | $triangle1 | Amplifier for a thermocouple of type J, 5mV/°C, makes up for its cold end, MSOP-8 | thermocouple cold junction compensation | MSOP*8* | Package_SO:MSOP-8_3x3mm_P0.65mm
+AD8497 | U all | $pAD8494 | $triangle1 | Amplifier for a thermocouple of type K, 5mV/°C, makes up for its cold end, MSOP-8 | thermocouple cold junction compensation | MSOP*8* | Package_SO:MSOP-8_3x3mm_P0.65mm
+$pBD1020HFV = 1=NC@-7.62,-2.54r2.54no_connecthidden 2=PG@-10.16,0r2.54 3=OUT@10.16,2.54l2.54output 4=VDD@-10.16,2.54r2.54power_in 5=GND@10.16,-2.54l2.54power_in
+BD1020HFV | U all | $pBD1020HFV | $box2 | Temperature sensor, voltage output | analog thermometer | HVSOF5* | Package_TO_SOT_SMD:HVSOF5
+$pDS1621 = 1=SDA@-12.7,5.08r2.54bidirectional 2=SCL@-12.7,2.54r2.54input 3=T_{OUT}@12.7,0l2.54output 4=GND@0,-10.16u2.54power_in 5=A2@-12.7,-5.08r2.54input 6=A1@-12.7,-2.54r2.54input 7=A0@-12.7,0r2.54input 8=V_{DD}@0,10.16d2.54power_in
+DS1621 | U all | $pDS1621 | $box3 | Temperature sensor and thermostat, 9 bit, I²C, DIP-8 | thermometer digital | DIP*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+DS1621S | U all | $pDS1621 | $box3 | Temperature sensor and thermostat, 9 bit, I²C, SOIC-8 | thermometer digital | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+DS1621V | U all | $pDS1621 | $box3 | Temperature sensor and thermostat, 9 bit, I²C, SOIC-8 | thermometer digital | *SOIC*5.3x5.3mm*P1.27mm* | Package_SO:SOIC-8_5.3x5.3mm_P1.27mm
+$pDS1804 = 1=~{INC}@-11.43,2.54r5.08input 2=U/~{D}@-11.43,0r5.08input 3=H@11.43,3.81l5.08 4=GND@0,-7.62u2.54power_in 5=W@11.43,0l5.08 6=L@11.43,-3.81l5.08 7=~{CS}@-11.43,-2.54r5.08input 8=V_{CC}@0,7.62d2.54power_in
+DS1804 | U all | $pDS1804 | P -6.35,5.08 6.35,-5.08 | Adjustable resistor of 100 steps, keeps its place without supply, DIP-8 | digital potentiometer trimmer | DIP*W7.62mm* | Package_DIP:DIP-8_W7.62mm
+$pDS1821C = 1=GND@0,-7.62u2.54power_in 2=DQ@7.62,0l2.54bidirectional 3=V_{DD}@0,7.62d2.54power_in
+DS1821C | U all | $pDS1821C | $box4 | Temperature sensor and thermostat, one wire, TO-92 | thermometer digital 1-Wire | TO*92* | Package_TO_SOT_THT:TO-92_Inline
+DS1822 | U all | $pDS1821C | $box4 | Temperature sensor, ±2°C, one wire, TO-92 | thermometer digital 1-Wire | TO*92* | Package_TO_SOT_THT:TO-92_Inline
+$pDS1822_PAR = 1=GND@0,-7.62u2.54power_in 2=DQ@7.62,0l2.54bidirectional 3=NC@5.08,2.54l2.54no_connecthidden
+DS1822-PAR | U all | $pDS1822_PAR | $box5 | Temperature sensor, ±2°C, one wire, lives on the signal, TO-92 | thermometer digital 1-Wire parasite power | TO*92* | Package_TO_SOT_THT:TO-92_Inline
+$pDS1822Z = 1=NC@-5.08,2.54r2.54no_connecthidden 2=NC@-5.08,0r2.54no_connecthidden 3=V_{DD}@0,7.62d2.54power_in 4=DQ@7.62,0l2.54bidirectional 5=GND@0,-7.62u2.54power_in 6=NC@-5.08,-2.54r2.54no_connecthidden 7=NC@5.08,2.54l2.54no_connecthidden 8=NC@5.08,-2.54l2.54no_connecthidden
+DS1822Z | U all | $pDS1822Z | $box4 | Temperature sensor, ±2°C, one wire, SOIC-8 | thermometer digital 1-Wire | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+$pDS1825 = 1=V_{DD}@0,10.16d2.54power_in 2=DQ@10.16,0l2.54bidirectional 3=NC@-7.62,-5.08r2.54no_connecthidden 4=GND@0,-10.16u2.54power_in 5=AD0@-10.16,5.08r2.54input 6=AD1@-10.16,2.54r2.54input 7=AD2@-10.16,0r2.54input 8=AD3@-10.16,-2.54r2.54input
+DS1825 | U all | $pDS1825 | $box6 | Temperature sensor, 9 to 12 bit, address by 4 pins, one wire, MSOP-8 | thermometer digital 1-Wire | MSOP*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+DS18B20 | U all | $pDS1821C | $box4 | Temperature sensor, ±0.5°C, 9 to 12 bit, one wire, TO-92 | thermometer digital 1-Wire | TO*92* | Package_TO_SOT_THT:TO-92_Inline
+DS18B20-PAR | U all | $pDS1822_PAR | $box5 | Temperature sensor, ±0.5°C, one wire, lives on the signal, TO-92 | thermometer digital 1-Wire parasite power | TO*92* | Package_TO_SOT_THT:TO-92_Inline
+$pDS18B20U = 1=DQ@7.62,0l2.54bidirectional 2=NC@-5.08,2.54r2.54no_connecthidden 3=NC@-5.08,0r2.54no_connecthidden 4=GND@0,-7.62u2.54power_in 5=NC@-5.08,-2.54r2.54no_connecthidden 6=NC@5.08,2.54l2.54no_connecthidden 7=NC@5.08,-2.54l2.54no_connecthidden 8=V_{DD}@0,7.62d2.54power_in
+DS18B20U | U all | $pDS18B20U | $box4 | Temperature sensor, ±0.5°C, 9 to 12 bit, one wire, MSOP-8 | thermometer digital 1-Wire | MSOP*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+DS18B20Z | U all | $pDS1822Z | $box4 | Temperature sensor, ±0.5°C, 9 to 12 bit, one wire, SOIC-8 | thermometer digital 1-Wire | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+DS18S20 | U all | $pDS1821C | $box4 | Temperature sensor, ±0.5°C, 9 bit, one wire, TO-92 | thermometer digital 1-Wire | TO*92* | Package_TO_SOT_THT:TO-92_Inline
+DS18S20-PAR | U all | $pDS1822_PAR | $box5 | Temperature sensor, ±0.5°C, one wire, lives on the signal, TO-92 | thermometer digital 1-Wire parasite power | TO*92* | Package_TO_SOT_THT:TO-92_Inline
+DS18S20Z | U all | $pDS1822Z | $box4 | Temperature sensor, ±0.5°C, 9 bit, one wire, SOIC-8 | thermometer digital 1-Wire | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+$pDS28EA00 = 1=IO@-10.16,2.54r2.54bidirectional 2=NC@-7.62,0r2.54no_connecthidden 3=NC@7.62,2.54l2.54no_connecthidden 4=GND@0,-7.62u2.54power_in 5=NC@7.62,0l2.54no_connecthidden 6=PIOA@10.16,-2.54l2.54bidirectional 7=PIOB@-10.16,-2.54r2.54bidirectional 8=V_{DD}@0,7.62d2.54power_in
+DS28EA00 | U all | $pDS28EA00 | $box2 | Temperature sensor, finds out its place in a chain, 2 pins to switch, one wire, MSOP-8 | thermometer digital 1-Wire | MSOP*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+$pKT100 = 1=@0,3.81d1.27 2=@0,-3.81u1.27
+KT100 | TH names | $pKT100 | $box7 | Temperature sensor of silicon, its resistance rises with the heat | PTC resistor thermistor | SOD?70*
+KTY10 | TH names | $pKT100 | $box7 | Temperature sensor of silicon, its resistance rises with the heat | PTC resistor thermistor | SOD?70*
+KTY81 | TH names | $pKT100 | $box7 | Temperature sensor of silicon, its resistance rises with the heat | PTC resistor thermistor | SOD?70*
+KTY82 | TH names | $pKT100 | $box7 | Temperature sensor of silicon, its resistance rises with the heat, SOT-23 | PTC resistor thermistor | SOT?23* | Package_TO_SOT_SMD:SOT-23
+$pKTY83 = 1=K@-3.81,0r2.54 2=A@3.81,0l2.54
+KTY83 | TH nothing | $pKTY83 | $box8 | Temperature sensor of silicon, its resistance rises with the heat, works one way round | PTC resistor thermistor | *DO?34*SOD68* | Diode_THT:D_DO-34_SOD68_P7.62mm_Horizontal
+KTY84 | TH nothing | $pKTY83 | $box8 | Temperature sensor of silicon, its resistance rises with the heat, works one way round | PTC resistor thermistor | *DO?34*SOD68* | Diode_THT:D_DO-34_SOD68_P7.62mm_Horizontal
+KTY85 | TH nothing | $pKTY83 | $box8 | Temperature sensor of silicon, its resistance rises with the heat, works one way round | PTC resistor thermistor | SOD80* | Diode_SMD:D_MiniMELF
+$pLM20BIM7 = 1=NC@5.08,-5.08u2.54no_connecthidden 2=GND/DIE@2.54,-7.62u2.54 3=VO@10.16,0l2.54output 4=V+@0,7.62d2.54power_in 5=GND@0,-7.62u2.54power_in
+LM20BIM7 | U all | $pLM20BIM7 | $box2 | Temperature sensor, voltage output, -11.7mV/°C, ±1.5°C to ±4°C at 30°C, SOT-353 | analog thermometer | SOT?353* | Package_TO_SOT_SMD:SOT-353_SC-70-5
+LM20CIM7 | U all | $pLM20BIM7 | $box2 | Temperature sensor, voltage output, -11.7mV/°C, ±4°C to ±5°C at 30°C, SOT-353 | analog thermometer | SOT?353* | Package_TO_SOT_SMD:SOT-353_SC-70-5
+$pLM35_D = 1=V_{OUT}@10.16,0l2.54output 2=NC@-2.54,-5.08u2.54no_connecthidden 3=NC@-2.54,5.08d2.54no_connecthidden 4=GND@0,-7.62u2.54power_in 5=NC@2.54,-5.08u2.54no_connecthidden 6=NC@5.08,-5.08u2.54no_connecthidden 7=NC@7.62,2.54l2.54no_connecthidden 8=+V_{S}@0,7.62d2.54power_in
+LM35-D | U all | $pLM35_D | $box2 | Temperature sensor, voltage output, 10mV/°C, SOIC-8 | analog thermometer celsius | SOIC* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+$pLM35_LP = 1=+V_{S}@0,7.62d2.54power_in 2=V_{OUT}@10.16,0l2.54output 3=GND@0,-7.62u2.54power_in
+LM35-LP | U all | $pLM35_LP | $box2 | Temperature sensor, voltage output, 10mV/°C, TO-92 | analog thermometer celsius | TO?92* | Package_TO_SOT_THT:TO-92_Inline
+$pLM35_NEB = 1=+V_{S}@0,7.62d2.54power_in 2=GND@0,-7.62u2.54power_in 3=V_{OUT}@10.16,0l2.54output
+LM35-NEB | U all | $pLM35_NEB | $box2 | Temperature sensor, voltage output, 10mV/°C, TO-220-3 | analog thermometer celsius | TO?220* | Package_TO_SOT_THT:TO-220-3_Vertical
+$pLM73_1 = 1=ADDR@15.24,2.54l2.54input 2=GND@0,-10.16u2.54power_in 3=V_{DD}@0,10.16d2.54power_in 4=SMBCLK@-15.24,-2.54r2.54input 5=~{ALERT}@15.24,-2.54l2.54output 6=SMBDAT@-15.24,2.54r2.54bidirectional
+LM73 | U all | $pLM73_1 | $box9 | Temperature sensor, 11 to 14 bit, I²C, SOT-23-6 | thermometer digital | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+LM73-1 | U all | $pLM73_1 | $box9 | Temperature sensor, 11 to 14 bit, I²C, SOT-23-6 | thermometer digital | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+$pLM74CIM = 1=SI/O@-10.16,2.54r2.54bidirectional 2=SC@-10.16,0r2.54input 3=NC@7.62,2.54l2.54no_connecthidden 4=GND@0,-12.7u2.54power_in 5=NC@7.62,0l2.54no_connecthidden 6=NC@7.62,-2.54l2.54no_connecthidden 7=~{CS}@-10.16,-2.54r2.54input 8=V^{+}@0,12.7d2.54power_in
+LM74CIM | U all | $pLM74CIM | $box10 | Temperature sensor, 13 bit, SPI, SOIC-8 | thermometer digital Microwire | SOIC?8*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+$pLM74CITP = A1=SI/O@-10.16,2.54r2.54bidirectional A2=SC@-10.16,0r2.54input A3=GND@0,-12.7u2.54power_in B1=V^{+}@0,12.7d2.54power_in B3=~{CS}@-10.16,-2.54r2.54input
+LM74CITP | U all | $pLM74CITP | $box10 | Temperature sensor, 13 bit, SPI, DSBGA-5 | thermometer digital Microwire | *DSBGA*1.5855x1.6365*P0.5mm* | Package_BGA:Texas_DSBGA-5_1.5855x1.6365mm_Layout3x2_P0.5mm
+$pLM75B = 1=SDA@10.16,2.54l2.54bidirectional 2=SCL@10.16,0l2.54input 3=O.S.@10.16,-2.54l2.54open_collector 4=GND@0,-7.62u2.54power_in 5=A2@-10.16,-2.54r2.54input 6=A1@-10.16,0r2.54input 7=A0@-10.16,2.54r2.54input 8=+Vs@0,7.62d2.54power_in
+LM75B | U all | $pLM75B | $box2 | Temperature sensor and alarm, 9 bit, I²C | thermometer digital thermal watchdog | SOIC*3.9x4.9mm*P1.27mm* VSSOP*3x3mm*P0.65mm*
+LM75C | U all | $pLM75B | $box2 | Temperature sensor and alarm, 9 bit, I²C | thermometer digital thermal watchdog | SOIC*3.9x4.9mm*P1.27mm* VSSOP*3x3mm*P0.65mm*
+$pLM92CIM = 1=SDA@-10.16,5.08r2.54bidirectional 2=SCL@-10.16,2.54r2.54input 3=T_CRIT_A@10.16,5.08l2.54open_collector 4=GND@0,-12.7u2.54power_in 5=INT@10.16,2.54l2.54open_collector 6=A1@-10.16,-5.08r2.54input 7=A0@-10.16,-2.54r2.54input 8=+Vs@0,12.7d2.54power_in
+LM92CIM | U all | $pLM92CIM | $box10 | Temperature sensor and alarm, 13 bit, I²C, SOIC-8 | thermometer digital window comparator | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+$pLM94021 = 1=GS0@-12.7,2.54r2.54input 2=GND@0,-7.62u2.54power_in 3=OUT@10.16,0l2.54output 4=V_{DD}@0,7.62d2.54power_in 5=GS1@-12.7,-2.54r2.54input
+LM94021 | U all | $pLM94021 | P -10.16,5.08 7.62,-5.08 | Temperature sensor, voltage output, 4 slopes to choose, 1.5V to 5.5V, -50°C to 150°C, DCK-5 | analog thermometer | Texas?R?PDSO?G5?DCK* | Package_TO_SOT_SMD:Texas_R-PDSO-G5_DCK-5
+$pLMT01DQX = 1=VP@0,7.62d2.54bidirectional 2=VN@0,-7.62u2.54bidirectional
+LMT01DQX | U all | $pLMT01DQX | $box4 | Temperature sensor with two pins, ±0.5°C, tells the temperature as a number of pulses, WSON-2 | thermometer digital | Texas?DQX* | Package_SON:Texas_DQX002A
+$pLMT01LPG = 1=VN@0,-7.62u2.54bidirectional 2=VP@0,7.62d2.54bidirectional
+LMT01LPG | U all | $pLMT01LPG | $box4 | Temperature sensor with two pins, ±0.5°C, tells the temperature as a number of pulses, TO-92-2 | thermometer digital | TO?92* | Package_TO_SOT_THT:TO-92-2
+$pLMT84DCK = 1=GND@-2.54,-7.62u2.54power_in 2=GND@0,-7.62u2.54power_in 3=OUT@10.16,0l2.54output 4=V_{DD}@0,7.62d2.54power_in 5=GND@2.54,-7.62u2.54power_in
+LMT84DCK | U all | $pLMT84DCK | $box2 | Temperature sensor, voltage output, -5.5mV/°C, 1.5V to 5.5V, -50°C to 150°C, SOT-353 | analog thermometer | *SC?70* | Package_TO_SOT_SMD:SOT-353_SC-70-5
+$pLMT85DCK = 1=V_{DD}@-2.54,7.62d2.54power_in 2=GND@0,-7.62u2.54power_in 3=OUT@10.16,0l2.54output 4=V_{DD}@0,7.62d2.54power_in 5=GND@2.54,-7.62u2.54power_in
+LMT85DCK | U all | $pLMT85DCK | $box2 | Temperature sensor, voltage output, -8.2mV/°C, 1.8V to 5.5V, -50°C to 150°C, SOT-353 | analog thermometer | *SC?70* | Package_TO_SOT_SMD:SOT-353_SC-70-5
+$pLMT86DCK = 1=GND@2.54,-7.62u2.54power_in 2=GND@0,-7.62u2.54power_in 3=OUT@10.16,0l2.54output 4=V_{DD}@0,7.62d2.54power_in 5=V_{DD}@-2.54,7.62d2.54power_in
+LMT86DCK | U all | $pLMT86DCK | $box2 | Temperature sensor, voltage output, -10.9mV/°C, 2.2V to 5.5V, -50°C to 150°C, SOT-353 | analog thermometer | *SC?70* | Package_TO_SOT_SMD:SOT-353_SC-70-5
+$pLMT87DCK = 1=V_{DD}@2.54,7.62d2.54power_in 2=GND@0,-7.62u2.54power_in 3=OUT@10.16,0l2.54output 4=V_{DD}@0,7.62d2.54power_in 5=V_{DD}@-2.54,7.62d2.54power_in
+LMT87DCK | U all | $pLMT87DCK | $box2 | Temperature sensor, voltage output, -13.6mV/°C, 2.7V to 5.5V, -50°C to 150°C, SOT-353 | analog thermometer | *SC?70* | Package_TO_SOT_SMD:SOT-353_SC-70-5
+$pLTC2983 = 1=GND@-10.16,-33.02u3.81power_in 2=V_{DD}@-5.08,35.56d3.81power_in 3=GND@-7.62,-33.02u3.81power_in 4=V_{DD}@-2.54,35.56d3.81power_in 5=GND@-5.08,-33.02u3.81power_in 6=V_{DD}@0,35.56d3.81power_in 7=GND@-2.54,-33.02u3.81power_in 8=V_{DD}@2.54,35.56d3.81power_in 9=GND@0,-33.02u3.81power_in 10=NC@16.51,22.86l3.81no_connecthidden 11=V_{REF_BYP}@20.32,5.08l3.81 12=GND@2.54,-33.02u3.81power_in 13=V_{REFOUT}@20.32,12.7l3.81 14=V_{REFP}@20.32,10.16l3.81 15=GND@5.08,-33.02u3.81power_in 16=CH1@-20.32,27.94r3.81 17=CH2@-20.32,25.4r3.81 18=CH3@-20.32,22.86r3.81 19=CH4@-20.32,20.32r3.81 20=CH5@-20.32,17.78r3.81 21=CH6@-20.32,15.24r3.81 22=CH7@-20.32,12.7r3.81 23=CH8@-20.32,10.16r3.81 24=CH9@-20.32,7.62r3.81 25=CH10@-20.32,5.08r3.81 26=CH11@-20.32,2.54r3.81 27=CH12@-20.32,0r3.81 28=CH13@-20.32,-2.54r3.81 29=CH14@-20.32,-5.08r3.81 30=CH15@-20.32,-7.62r3.81 31=CH16@-20.32,-10.16r3.81 32=CH17@-20.32,-12.7r3.81 33=CH18@-20.32,-15.24r3.81 34=CH19@-20.32,-17.78r3.81 35=CH20@-20.32,-20.32r3.81 36=COM@-20.32,-25.4r3.81 37=INTERRUPT@20.32,-7.62l3.81output 38=SCK@20.32,-22.86l3.81input 39=SDO@20.32,-17.78l3.81tri_state 40=SDI@20.32,-20.32l3.81input 41=~{CS}@20.32,-25.4l3.81input 42=~{RESET}@20.32,-12.7l3.81input 43=LDO@20.32,0l3.81 44=GND@7.62,-33.02u3.81power_in 45=V_{DD}@5.08,35.56d3.81power_in 46=Q3@20.32,17.78l3.81 47=Q2@20.32,20.32l3.81 48=Q1@20.32,27.94l3.81
+LTC2983 | U all | $pLTC2983 | P -16.51,31.75 16.51,-29.21 | Reads up to 20 thermocouples, platinum resistors, thermistors and diodes, 24 bit, SPI, LQFP-48 | thermocouple RTD thermistor measurement | LQFP*7x7mm*P0.5mm* | Package_QFP:LQFP-48_7x7mm_P0.5mm
+MAX31820 | U all | $pDS1821C | $box4 | Temperature sensor, ±0.5°C, one wire, TO-92 | thermometer digital 1-Wire | TO*92* | Package_TO_SOT_THT:TO-92_Inline
+MAX31820PAR | U all | $pDS1822_PAR | $box5 | Temperature sensor, ±0.5°C, one wire, lives on the signal, TO-92 | thermometer digital 1-Wire parasite power | TO*92* | Package_TO_SOT_THT:TO-92_Inline
+MAX31826 | U all | $pDS1825 | $box6 | Temperature sensor with 1kbit of memory, one wire, MSOP-8 | thermometer digital 1-Wire EEPROM | MSOP*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+$pMAX31855EASA = 1=GND@0,-7.62u2.54power_in 2=T-@-10.16,-2.54r2.54 3=T+@-10.16,2.54r2.54 4=V_{CC}@0,10.16d2.54power_in 5=SCK@10.16,5.08l2.54input 6=~{CS}@10.16,-2.54l2.54input 7=SO@10.16,2.54l2.54tri_state 8=NC@-7.62,5.08r2.54no_connecthidden
+MAX31855EASA | U all | $pMAX31855EASA | $box11 | Reads a thermocouple of type E, 14 bit, makes up for its cold end, SPI, SOIC-8 | thermocouple cold junction compensation converter | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+MAX31855JASA | U all | $pMAX31855EASA | $box11 | Reads a thermocouple of type J, 14 bit, makes up for its cold end, SPI, SOIC-8 | thermocouple cold junction compensation converter | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+MAX31855KASA | U all | $pMAX31855EASA | $box11 | Reads a thermocouple of type K, 14 bit, makes up for its cold end, SPI, SOIC-8 | thermocouple cold junction compensation converter | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+MAX31855NASA | U all | $pMAX31855EASA | $box11 | Reads a thermocouple of type N, 14 bit, makes up for its cold end, SPI, SOIC-8 | thermocouple cold junction compensation converter | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+MAX31855RASA | U all | $pMAX31855EASA | $box11 | Reads a thermocouple of type R, 14 bit, makes up for its cold end, SPI, SOIC-8 | thermocouple cold junction compensation converter | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+MAX31855SASA | U all | $pMAX31855EASA | $box11 | Reads a thermocouple of type S, 14 bit, makes up for its cold end, SPI, SOIC-8 | thermocouple cold junction compensation converter | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+MAX31855TASA | U all | $pMAX31855EASA | $box11 | Reads a thermocouple of type T, 14 bit, makes up for its cold end, SPI, SOIC-8 | thermocouple cold junction compensation converter | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+$pMAX31856 = 1=AGND@-2.54,-15.24u2.54power_in 2=BIAS@-12.7,-2.54r2.54input 3=T-@-12.7,0r2.54input 4=T+@-12.7,2.54r2.54input 5=AVDD@-2.54,15.24d2.54power_in 6=DNC@-10.16,-7.62r2.54no_connecthidden 7=~{DRDY}@12.7,7.62l2.54output 8=DVDD@2.54,15.24d2.54power_in 9=~{CS}@12.7,0l2.54input 10=SCK@12.7,-2.54l2.54input 11=SDO@12.7,-5.08l2.54output 12=SDI@12.7,-7.62l2.54input 13=~{FAULT}@12.7,5.08l2.54output 14=DGND@2.54,-15.24u2.54power_in
+MAX31856 | U all | $pMAX31856 | $box12 | Reads thermocouples of 8 types, 19 bit, makes up for their cold end, SPI, TSSOP-14 | thermocouple cold junction compensation converter | TSSOP*14*4.4x5mm*P0.65mm* | Package_SO:TSSOP-14_4.4x5mm_P0.65mm
+$pMAX31865xAP = 1=~{DRDY}@-15.24,15.24r2.54output 2=DVDD@-2.54,20.32d2.54power_in 3=VDD@2.54,20.32d2.54power_in 4=BIAS@15.24,15.24l2.54power_out 5=REFIN+@15.24,12.7l2.54input 6=REFIN-@15.24,7.62l2.54input 7=ISENSOR@15.24,5.08l2.54 8=FORCE+@15.24,0l2.54 9=FORCE2@15.24,-2.54l2.54input 10=RTDIN+@15.24,-5.08l2.54input 11=RTDIN-@15.24,-10.16l2.54input 12=FORCE-@15.24,-12.7l2.54power_out 13=GND@2.54,-17.78u2.54power_in 14=SDI@-15.24,12.7r2.54input 15=SCLK@-15.24,10.16r2.54input 16=~{CS}@-15.24,7.62r2.54input 17=SDO@-15.24,5.08r2.54tri_state 18=DGND@-2.54,-17.78u2.54power_in 19=GND@2.54,-17.78u2.54hidden 20=NC@-12.7,-2.54r2.54no_connecthidden
+MAX31865xAP | U all | $pMAX31865xAP | $box13 | Reads a platinum resistor, 15 bit, 2 to 4 wires, SPI, SSOP-20 | RTD PT100 PT1000 converter | SSOP*P0.65mm* | Package_SO:SSOP-20_5.3x7.2mm_P0.65mm
+$pMAX31865xTP = 1=BIAS@15.24,15.24l2.54power_out 2=REFIN+@15.24,12.7l2.54input 3=REFIN-@15.24,7.62l2.54input 4=ISENSOR@15.24,5.08l2.54 5=FORCE+@15.24,0l2.54 6=FORCE2@15.24,-2.54l2.54input 7=RTDIN+@15.24,-5.08l2.54input 8=RTDIN-@15.24,-10.16l2.54input 9=FORCE-@15.24,-12.7l2.54power_out 10=GND@2.54,-17.78u2.54power_in 11=SDI@-15.24,12.7r2.54input 12=SCLK@-15.24,10.16r2.54input 13=~{CS}@-15.24,7.62r2.54input 14=SDO@-15.24,5.08r2.54tri_state 15=DGND@-2.54,-17.78u2.54power_in 16=GND@2.54,-17.78u2.54hidden 17=NC@-12.7,-2.54r2.54no_connecthidden 18=~{DRDY}@-15.24,15.24r2.54output 19=DVDD@-2.54,20.32d2.54power_in 20=VDD@2.54,20.32d2.54power_in 21=GND@2.54,-17.78u2.54hidden
+MAX31865xTP | U all | $pMAX31865xTP | $box13 | Reads a platinum resistor, 15 bit, 2 to 4 wires, SPI, TQFN-20 | RTD PT100 PT1000 converter | TQFN*1EP*5x5mm*P0.65mm* | Package_DFN_QFN:TQFN-20-1EP_5x5mm_P0.65mm_EP3.25x3.25mm
+$pMAX6654 = 1=NC@7.62,0l2.54no_connecthidden 2=Vcc@0,12.7d2.54power_in 3=DXP@-10.16,-2.54r2.54input 4=DXN@-10.16,-5.08r2.54input 5=NC@7.62,-2.54l2.54no_connecthidden 6=ADD1@-10.16,5.08r2.54input 7=GND@0,-12.7u2.54power_in 8=GND@0,-12.7u2.54hidden 9=NC@7.62,-7.62l2.54no_connecthidden 10=ADD0@-10.16,7.62r2.54input 11=~{ALERT}@10.16,-5.08l2.54open_collector 12=SMBDATA@10.16,5.08l2.54bidirectional 13=NC@-7.62,2.54r2.54no_connecthidden 14=SMBCLK@10.16,2.54l2.54input 15=~{STBY}@10.16,7.62l2.54input 16=NC@-7.62,0r2.54no_connecthidden
+MAX6654 | U all | $pMAX6654 | $box10 | Temperature sensor for itself and a transistor somewhere else, I²C, SSOP-16 | thermometer digital remote diode | *SOP*3.9x4.9mm*P0.635mm* | Package_SO:SSOP-16_3.9x4.9mm_P0.635mm
+$pMCP9501 = 1=GND@0,-10.16u2.54power_in 2=GND@2.54,-10.16u2.54power_in 3=Hyst@5.08,10.16d2.54input 4=VDD@0,10.16d2.54power_in 5=Out@10.16,0l2.54open_collector
+MCP9501 | U all | $pMCP9501 | $box6 | Switches when it gets hot, open drain, low when it is hot, SOT-23-5 | temperature switch thermostat | SOT?23* | Package_TO_SOT_SMD:SOT-23-5
+$pMCP9502 = 1=GND@0,-10.16u2.54power_in 2=GND@2.54,-10.16u2.54power_in 3=Hyst@5.08,10.16d2.54input 4=VDD@0,10.16d2.54power_in 5=Out@10.16,0l2.54output
+MCP9502 | U all | $pMCP9502 | $box6 | Switches when it gets hot, push-pull, high when it is hot, SOT-23-5 | temperature switch thermostat | SOT?23* | Package_TO_SOT_SMD:SOT-23-5
+MCP9503 | U all | $pMCP9501 | $box6 | Switches when it gets cold, open drain, low when it is cold, SOT-23-5 | temperature switch thermostat | SOT?23* | Package_TO_SOT_SMD:SOT-23-5
+MCP9504 | U all | $pMCP9502 | $box6 | Switches when it gets cold, push-pull, high when it is cold, SOT-23-5 | temperature switch thermostat | SOT?23* | Package_TO_SOT_SMD:SOT-23-5
+$pMCP96xx01x_x_MX = 2=V_{IN}+@-12.7,5.08r2.54input 4=V_{IN}-@-12.7,2.54r2.54input 6=V_{SENSE}@-12.7,10.16r2.54input 7=SC_Alert@12.7,7.62l2.54output 8=V_{DD}@0,15.24d2.54power_in 9=OC_Alert@12.7,5.08l2.54output 11=Alert_1@12.7,0l2.54output 12=Alert_2@12.7,-2.54l2.54output 14=Alert_3@12.7,-5.08l2.54output 15=Alert_4@12.7,-7.62l2.54output 16=ADDR@-12.7,-10.16r2.54input 19=SCL@-12.7,-2.54r2.54input 20=SDA@-12.7,-5.08r2.54bidirectional [1,3,5,10,13,17,18,21]=GND@0,-15.24u2.54power_in
+MCP96xx01x-x-MX | U all | $pMCP96xx01x_x_MX | $box12 | Reads a thermocouple and tells its temperature, makes up for its cold end, I²C, QFN-20 | thermocouple cold junction compensation converter | *QFN*5x5mm?P0.65mm?EP3.35x3.35mm* | Package_DFN_QFN:QFN-20-1EP_5x5mm_P0.65mm_EP3.35x3.35mm
+$pMCP9700Ax_ELT = 1=NC@7.62,-2.54l2.54no_connecthidden 2=GND@0,-7.62u2.54power_in 3=V_{OUT}@10.16,0l2.54output 4=V_{DD}@0,7.62d2.54power_in 5=NC@7.62,2.54l2.54no_connecthidden
+MCP9700Ax-ELT | U all | $pMCP9700Ax_ELT | $box2 | Temperature sensor, voltage output, 10mV/°C, ±2°C, -40°C to 125°C, SOT-353 | analog thermometer | *SC?70* | Package_TO_SOT_SMD:SOT-353_SC-70-5
+$pMCP9700Ax_ETT = 1=V_{DD}@0,7.62d2.54power_in 2=V_{OUT}@10.16,0l2.54output 3=GND@0,-7.62u2.54power_in
+MCP9700Ax-ETT | U all | $pMCP9700Ax_ETT | $box2 | Temperature sensor, voltage output, 10mV/°C, ±2°C, -40°C to 125°C, SOT-23 | analog thermometer | SOT?23* | Package_TO_SOT_SMD:SOT-23
+MCP9700Ax-HLT | U all | $pMCP9700Ax_ELT | $box2 | Temperature sensor, voltage output, 10mV/°C, ±2°C, -40°C to 150°C, SOT-353 | analog thermometer | *SC?70* | Package_TO_SOT_SMD:SOT-353_SC-70-5
+MCP9700Ax-HTT | U all | $pMCP9700Ax_ETT | $box2 | Temperature sensor, voltage output, 10mV/°C, ±2°C, -40°C to 150°C, SOT-23 | analog thermometer | SOT?23* | Package_TO_SOT_SMD:SOT-23
+MCP9700x-ELT | U all | $pMCP9700Ax_ELT | $box2 | Temperature sensor, voltage output, 10mV/°C, ±4°C, -40°C to 125°C, SOT-353 | analog thermometer | *SC?70* | Package_TO_SOT_SMD:SOT-353_SC-70-5
+MCP9700x-ETT | U all | $pMCP9700Ax_ETT | $box2 | Temperature sensor, voltage output, 10mV/°C, ±4°C, -40°C to 125°C, SOT-23 | analog thermometer | SOT?23* | Package_TO_SOT_SMD:SOT-23
+MCP9700x-HLT | U all | $pMCP9700Ax_ELT | $box2 | Temperature sensor, voltage output, 10mV/°C, ±4°C, -40°C to 150°C, SOT-353 | analog thermometer | *SC?70* | Package_TO_SOT_SMD:SOT-353_SC-70-5
+MCP9700x-HTT | U all | $pMCP9700Ax_ETT | $box2 | Temperature sensor, voltage output, 10mV/°C, ±4°C, -40°C to 150°C, SOT-23 | analog thermometer | SOT?23* | Package_TO_SOT_SMD:SOT-23
+$pMCP9800Ax_xOT = 1=V_{DD}@0,7.62d2.54power_in 2=GND@0,-7.62u2.54power_in 3=ALERT@10.16,0l2.54output 4=SCLK@-10.16,0r2.54input 5=SDA@-10.16,2.54r2.54bidirectional
+MCP9800Ax-xOT | U all | $pMCP9800Ax_xOT | $box2 | Temperature sensor, 9 to 12 bit, I²C, SOT-23-5 | thermometer digital | SOT?23* | Package_TO_SOT_SMD:SOT-23-5
+MCP9802Ax-xOT | U all | $pMCP9800Ax_xOT | $box2 | Temperature sensor, 9 to 12 bit, I²C, lets go of a bus that hangs, SOT-23-5 | thermometer digital SMBus | SOT?23* | Package_TO_SOT_SMD:SOT-23-5
+$pMCP9804_DFN = 1=SDA@-10.16,7.62r2.54bidirectional 2=SCL@-10.16,5.08r2.54input 3=Alert@10.16,0l2.54output 4=GND@0,-12.7u2.54power_in 5=A2@-10.16,-7.62r2.54input 6=A1@-10.16,-5.08r2.54input 7=A0@-10.16,-2.54r2.54input 8=V_{DD}@0,12.7d2.54power_in 9=EP/GND@2.54,-12.7u2.54power_in
+MCP9804_DFN | U all | $pMCP9804_DFN | $box10 | Temperature sensor and alarm, ±0.25°C usual, ±1°C at most, I²C, DFN-8 | thermometer digital | DFN*1EP*3x2mm*P0.5mm* | Package_DFN_QFN:DFN-8-1EP_3x2mm_P0.5mm_EP1.7x1.4mm
+$pMCP9804_MSOP = 1=SDA@-10.16,7.62r2.54bidirectional 2=SCL@-10.16,5.08r2.54input 3=Alert@10.16,0l2.54output 4=GND@0,-12.7u2.54power_in 5=A2@-10.16,-7.62r2.54input 6=A1@-10.16,-5.08r2.54input 7=A0@-10.16,-2.54r2.54input 8=V_{DD}@0,12.7d2.54power_in
+MCP9804_MSOP | U all | $pMCP9804_MSOP | $box10 | Temperature sensor and alarm, ±0.25°C usual, ±1°C at most, I²C, MSOP-8 | thermometer digital | MSOP*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+MCP9808_DFN | U all | $pMCP9804_DFN | $box10 | Temperature sensor and alarm, ±0.25°C usual, ±0.5°C at most, I²C, DFN-8 | thermometer digital | DFN*1EP*3x2mm*P0.5mm* | Package_DFN_QFN:DFN-8-1EP_3x2mm_P0.5mm_EP1.7x1.4mm
+MCP9808_MSOP | U all | $pMCP9804_MSOP | $box10 | Temperature sensor and alarm, ±0.25°C usual, ±0.5°C at most, I²C, MSOP-8 | thermometer digital | MSOP*3x3mm*P0.65mm* | Package_SO:MSOP-8_3x3mm_P0.65mm
+$pMCP9844x_xMN = 1=A0@-10.16,-2.54r2.54input 2=A1@-10.16,-5.08r2.54input 3=A2@-10.16,-7.62r2.54input 4=GND@0,-12.7u2.54power_in 5=SDA@-10.16,7.62r2.54bidirectional 6=SCL@-10.16,5.08r2.54input 7=Event@10.16,0l2.54open_collector 8=V_{DD}@0,12.7d2.54power_in 9=EP/GND@2.54,-12.7u2.54power_in
+MCP9844x-xMN | U all | $pMCP9844x_xMN | $box10 | Temperature sensor and alarm, ±1°C, 1.8V, I²C, DFN-8 | thermometer digital memory module | DFN*3x2mm*P0.5mm* | Package_DFN_QFN:DFN-8-1EP_3x2mm_P0.5mm_EP1.36x1.46mm
+$pPCT2075D = 1=SDA@10.16,2.54l2.54bidirectional 2=SCL@10.16,0l2.54input 3=OS@10.16,-2.54l2.54open_collector 4=GND@0,-7.62u2.54power_in 5=A2@-10.16,-2.54r2.54input 6=A1@-10.16,0r2.54input 7=A0@-10.16,2.54r2.54input 8=VCC@0,7.62d2.54power_in
+PCT2075D | U all | $pPCT2075D | $box2 | Temperature sensor and alarm, 11 bit, I²C, SO-8 | thermometer digital thermal watchdog | SO*3.9x4.9mm*P1.27mm* | Package_SO:SO-8_3.9x4.9mm_P1.27mm
+PCT2075DP | U all | $pPCT2075D | $box2 | Temperature sensor and alarm, 11 bit, I²C, TSSOP-8 | thermometer digital thermal watchdog | TSSOP*3x3mm*P0.65mm* | Package_SO:TSSOP-8_3x3mm_P0.65mm
+PT100 | TH names | $pKT100 | $box7 | Platinum resistor for temperature, 100Ω at 0°C | RTD thermometer | TO?92* PIN?ARRAY* bornier* Terminal?Block* SOD70* R*1206* R*0805*
+PT1000 | TH names | $pKT100 | $box7 | Platinum resistor for temperature, 1000Ω at 0°C | RTD thermometer | TO?92* PIN?ARRAY* bornier* Terminal?Block* SOD70* R*1206* R*0805*
+PT500 | TH names | $pKT100 | $box7 | Platinum resistor for temperature, 500Ω at 0°C | RTD thermometer | TO?92* PIN?ARRAY* bornier* Terminal?Block* SOD70* R*1206* R*0805*
+$pSi7050_A20 = 1=SDA@-10.16,0r2.54bidirectional 2=GND@0,-7.62u2.54power_in 3=NC@7.62,2.54l2.54no_connecthidden 4=NC@7.62,-2.54l2.54no_connecthidden 5=VDD@0,7.62d2.54power_in 6=SCL@-10.16,2.54r2.54input
+Si7050-A20 | U all | $pSi7050_A20 | $box2 | Temperature sensor, ±1°C, I²C, DFN-6 | thermometer digital | DFN*1EP*3x3mm*P1mm* | Package_DFN_QFN:DFN-6-1EP_3x3mm_P1mm_EP1.65x2.55mm
+Si7051-A20 | U all | $pSi7050_A20 | $box2 | Temperature sensor, ±0.1°C, I²C, DFN-6 | thermometer digital | DFN*1EP*3x3mm*P1mm* | Package_DFN_QFN:DFN-6-1EP_3x3mm_P1mm_EP1.65x2.55mm
+Si7053-A20 | U all | $pSi7050_A20 | $box2 | Temperature sensor, ±0.3°C, I²C, DFN-6 | thermometer digital | DFN*1EP*3x3mm*P1mm* | Package_DFN_QFN:DFN-6-1EP_3x3mm_P1mm_EP1.65x2.55mm
+Si7054-A20 | U all | $pSi7050_A20 | $box2 | Temperature sensor, ±0.4°C, I²C, DFN-6 | thermometer digital | DFN*1EP*3x3mm*P1mm* | Package_DFN_QFN:DFN-6-1EP_3x3mm_P1mm_EP1.65x2.55mm
+Si7055-A20 | U all | $pSi7050_A20 | $box2 | Temperature sensor, ±0.5°C, I²C, DFN-6 | thermometer digital | DFN*1EP*3x3mm*P1mm* | Package_DFN_QFN:DFN-6-1EP_3x3mm_P1mm_EP1.65x2.55mm
+TC1047AxNB | U all | $pMCP9700Ax_ETT | $box2 | Temperature sensor, voltage output, 10mV/°C, ±2°C, 2.5V to 5.5V, -40°C to 125°C, SOT-23 | analog thermometer | SOT?23* | Package_TO_SOT_SMD:SOT-23
+TC1047xNB | U all | $pMCP9700Ax_ETT | $box2 | Temperature sensor, voltage output, 10mV/°C, ±2°C, 2.7V to 4.4V, -40°C to 125°C, SOT-23 | analog thermometer | SOT?23* | Package_TO_SOT_SMD:SOT-23
+$pTMP100 = 1=SCL@-10.16,2.54r2.54input 2=GND@0,-10.16u2.54power_in 3=ADD1@-10.16,-5.08r2.54input 4=V+@0,10.16d2.54power_in 5=ADD0@-10.16,-2.54r2.54input 6=SDA@-10.16,5.08r2.54bidirectional
+TMP100 | U all | $pTMP100 | $box6 | Temperature sensor, 9 to 12 bit, I²C, SOT-23-6 | thermometer digital | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+$pTMP101 = 1=SCL@-10.16,2.54r2.54input 2=GND@0,-10.16u2.54power_in 3=ALERT@10.16,5.08l2.54open_collector 4=V+@0,10.16d2.54power_in 5=ADD0@-10.16,-2.54r2.54input 6=SDA@-10.16,5.08r2.54bidirectional
+TMP101 | U all | $pTMP101 | $box6 | Temperature sensor and alarm, ±2°C, 9 to 12 bit, I²C, SOT-23-6 | thermometer digital | SOT?23* | Package_TO_SOT_SMD:SOT-23-6
+$pTMP102xxDRL = 1=SCL@-10.16,2.54r2.54input 2=GND@0,-10.16u2.54power_in 3=ALERT@10.16,5.08l2.54open_collector 4=ADD0@-10.16,-2.54r2.54input 5=V+@0,10.16d2.54power_in 6=SDA@-10.16,5.08r2.54bidirectional
+TMP102xxDRL | U all | $pTMP102xxDRL | $box6 | Temperature sensor and alarm, ±3°C, 12 bit, little current, I²C, SOT-563 | thermometer digital | SOT?563* | Package_TO_SOT_SMD:SOT-563
+$pTMP1075D = 1=SDA@10.16,2.54l2.54bidirectional 2=SCL@10.16,0l2.54input 3=ALERT@10.16,-2.54l2.54open_collector 4=GND@0,-7.62u2.54power_in 5=A2@-10.16,-2.54r2.54input 6=A1@-10.16,0r2.54input 7=A0@-10.16,2.54r2.54input 8=V+@0,7.62d2.54power_in
+TMP1075D | U all | $pTMP1075D | $box2 | Temperature sensor and alarm, 12 bit, I²C, SO-8 | thermometer digital LM75 thermal watchdog | SO*3.9x4.9mm*P1.27mm* | Package_SO:SO-8_3.9x4.9mm_P1.27mm
+TMP1075DGK | U all | $pTMP1075D | $box2 | Temperature sensor and alarm, 12 bit, I²C, VSSOP-8 | thermometer digital LM75 thermal watchdog | VSSOP*3x3mm*P0.65mm* | Package_SO:VSSOP-8_3x3mm_P0.65mm
+$pTMP1075DSG = 1=SDA@10.16,2.54l2.54bidirectional 2=SCL@10.16,0l2.54input 3=ALERT@10.16,-2.54l2.54open_collector 4=GND@0,-7.62u2.54power_in 5=A2@-10.16,-2.54r2.54input 6=A1@-10.16,0r2.54input 7=A0@-10.16,2.54r2.54input 8=V+@0,7.62d2.54power_in 9=EP@-2.54,-7.62u2.54
+TMP1075DSG | U all | $pTMP1075DSG | $box2 | Temperature sensor and alarm, 12 bit, I²C, WSON-8 | thermometer digital LM75 thermal watchdog | *WSON*1EP*2x2mm*P0.5mm* | Package_SON:Texas_DSG0008A_WSON-8-1EP_2x2mm_P0.5mm_EP0.9x1.6mm_ThermalVias
+$pTMP110D = 1=GND@0,-10.16u2.54power_in 2=SCL@-10.16,2.54r2.54input 3=ADD0@-10.16,-2.54r2.54input 4=SDA@-10.16,5.08r2.54bidirectional 5=V+@0,10.16d2.54power_in
+TMP110D | U all | $pTMP110D | $box6 | Temperature sensor, ±1°C, 12 bit, I²C, SON-5 | thermometer digital | Texas?X2SON*0.8x0.8mm*P0.48mm* | Package_SON:Texas_X2SON-5_0.8x0.8mm_P0.48mm
+TMP112xxDRL | U all | $pTMP102xxDRL | $box6 | Temperature sensor and alarm, ±1°C, 12 bit, I²C, SOT-563 | thermometer digital | SOT?563* | Package_TO_SOT_SMD:SOT-563
+$pTMP114 = A1=V+@0,10.16d2.54power_in A2=GND@0,-10.16u2.54power_in B1=SDA@-10.16,5.08r2.54bidirectional B2=SCL@-10.16,2.54r2.54input
+TMP114 | U all | $pTMP114 | $box6 | Temperature sensor and alarm, 16 bit, 1.08V to 1.98V, 0.15mm flat, I²C, BGA-4 | thermometer digital | *Texas*PicoStar* | Package_BGA:Texas_PicoStar_BGA-4_0.758x0.758mm_Layout2x2_P0.4mm
+TMP116xxDRV | U all | $pTMP102xxDRL | $box6 | Temperature sensor and alarm, ±0.3°C, 16 bit, with memory, I²C, WSON-6 | thermometer digital precise EEPROM | WSON*1EP?2x2mm?P0.65mm?EP1x1.6mm* | Package_SON:WSON-6-1EP_2x2mm_P0.65mm_EP1x1.6mm
+TMP117xxDRV | U all | $pTMP102xxDRL | $box6 | Temperature sensor and alarm, ±0.3°C, 16 bit, with memory, I²C, WSON-6 | thermometer digital precise EEPROM | WSON*1EP?2x2mm?P0.65mm?EP1x1.6mm* | Package_SON:WSON-6-1EP_2x2mm_P0.65mm_EP1x1.6mm
+$pTMP117xxYBG = A1=SDA@-10.16,5.08r2.54bidirectional A2=SCL@-10.16,2.54r2.54input B1=V+@0,10.16d2.54power_in B2=GND@0,-10.16u2.54power_in C1=ADD0@-10.16,-2.54r2.54input C2=ALERT@10.16,5.08l2.54open_collector
+TMP117xxYBG | U all | $pTMP117xxYBG | $box6 | Temperature sensor and alarm, ±0.3°C, 16 bit, with memory, I²C, DSBGA-6 | thermometer digital precise EEPROM | Texas?DSBGA?6?0.95x1.488mm?Layout2x3?P0.4mm* | Package_BGA:Texas_DSBGA-6_0.95x1.488mm_Layout2x3_P0.4mm
+TMP119AIYBGR | U all | $pTMP117xxYBG | $box6 | Temperature sensor and alarm, very exact, 16 bit, with memory, I²C, DSBGA-6 | thermometer digital precise EEPROM | Texas?DSBGA?6?0.95x1.488mm?Layout2x3?P0.4mm* | Package_BGA:Texas_DSBGA-6_0.95x1.488mm_Layout2x3_P0.4mm
+$pTMP1826DGK = 1=V+@0,10.16d2.54power_in 2=SDQ@-10.16,5.08r2.54bidirectional 3=ADDR@-10.16,-2.54r2.54input 4=GND@0,-10.16u2.54power_in 5=IO3@10.16,-5.08l2.54open_collector 6=IO0@10.16,0l2.54open_collector 7=IO1@10.16,-2.54l2.54open_collector 8=~{ALERT}@10.16,5.08l2.54open_collector
+TMP1826DGK | U all | $pTMP1826DGK | $box6 | Temperature sensor and alarm with memory, one wire, VSSOP-8 | thermometer digital 1-Wire EEPROM | VSSOP*3x3mm*P0.65mm* | Package_SO:VSSOP-8_3x3mm_P0.65mm
+$pTMP20AIDCK = 1=NC@10.16,-2.54l2.54no_connecthidden 2=GND@0,-7.62u2.54power_in 3=V_{OUT}@10.16,0l2.54output 4=V_{DD}@0,7.62d2.54power_in 5=GND@0,-7.62u2.54hidden
+TMP20AIDCK | U all | $pTMP20AIDCK | $box2 | Temperature sensor, voltage output, ±2.5°C, -55°C to 130°C, SOT-353 | analog thermometer | *SC?70* | Package_TO_SOT_SMD:SOT-353_SC-70-5
+$pTMP20AIDRL = 1=NC@7.62,-2.54l2.54no_connecthidden 2=GND@0,-7.62u2.54power_in 3=V_{OUT}@10.16,0l2.54output 4=V_{DD}@0,7.62d2.54power_in 5=NC@7.62,2.54l2.54no_connecthidden 6=GND@0,-7.62u2.54hidden
+TMP20AIDRL | U all | $pTMP20AIDRL | $box2 | Temperature sensor, voltage output, ±2.5°C, -55°C to 130°C, SOT-563 | analog thermometer | SOT?563* | Package_TO_SOT_SMD:SOT-563
+$pTMP36xS = 1=V_{OUT}@12.7,0l2.54output 4=GND@0,-10.16u2.54power_in 5=~{SHUTDOWN}@-12.7,0r2.54input 8=+Vs@0,10.16d2.54power_in
+TMP36xS | U all | $pTMP36xS | $box3 | Temperature sensor, voltage output, 10mV/°C, 750mV at 25°C, SOIC-8 | analog thermometer | SOIC?8*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+$pTMP411 = 1=V+@0,10.16d2.54power_in 2=D+@-10.16,-2.54r2.54 3=D-@-10.16,-5.08r2.54 4=~{THERM}@10.16,-2.54l2.54open_collector 5=GND@0,-10.16u2.54power_in 6=~{ALERT}::a1@10.16,-5.08l2.54open_collector 7=SDA@10.16,5.08l2.54bidirectional 8=SCL@10.16,2.54l2.54input
+TMP411 | U all | $pTMP411 | $box6 | Temperature sensor for itself and a transistor somewhere else, I²C | thermometer digital remote diode | SOIC*3.9x4.9mm*P1.27mm* VSSOP*3x3mm*P0.65mm*
+$pTMP461xxRUN = 1=V+@0,12.7d2.54power_in 2=D+@12.7,7.62l2.54 3=D-@12.7,-5.08l2.54 4=~{THERM}@-12.7,0r2.54open_collector 5=A0@-12.7,-5.08r2.54 6=GND@0,-12.7u2.54power_in 7=~{ALERT/THERM2}::a2@-12.7,-2.54r2.54open_collector 8=SDA@-12.7,7.62r2.54bidirectional 9=SCL@-12.7,5.08r2.54input 10=A1@-12.7,-7.62r2.54
+TMP461xxRUN | U all | $pTMP461xxRUN | $box14 | Temperature sensor for itself and a transistor somewhere else, address by pins, I²C, WQFN-10 | thermometer digital remote diode | Texas*RUN0010A* | Package_DFN_QFN:Texas_RUN0010A_WQFN-10_2x2mm_P0.5mm
+$pTMP464xxRGT = 1=NC@10.16,-2.54l2.54no_connecthidden 2=NC@10.16,-7.62l2.54no_connecthidden 3=D4+@12.7,0l2.54 4=D3+@12.7,2.54l2.54 5=D2+@12.7,5.08l2.54 6=D1+@12.7,7.62l2.54 7=D-@12.7,-5.08l2.54 8=GND@0,-12.7u2.54power_in 9=ADD@-12.7,-7.62r2.54 10=~{THERM}@-12.7,0r2.54open_collector 11=~{THERM2}@-12.7,-2.54r2.54open_collector 12=SDA@-12.7,7.62r2.54bidirectional 13=SCL@-12.7,5.08r2.54input 14=V+@0,12.7d2.54power_in 15=NC@-10.16,2.54r2.54no_connecthidden 16=NC@-10.16,-5.08r2.54no_connecthidden 17=GND@0,-12.7u2.54hidden
+TMP464xxRGT | U all | $pTMP464xxRGT | $box14 | Temperature sensor for itself and 4 transistors somewhere else, address by a pin, I²C, VQFN-16 | thermometer digital remote diode | *QFN*1EP*3x3mm*P0.5mm* | Package_DFN_QFN:VQFN-16-1EP_3x3mm_P0.5mm_EP1.68x1.68mm
+$pTMP468xxRGT = 1=D6+@12.7,-7.62l2.54 2=D5+@12.7,-5.08l2.54 3=D4+@12.7,5.08l2.54 4=D3+@12.7,7.62l2.54 5=D2+@12.7,10.16l2.54 6=D1+@12.7,12.7l2.54 7=D-@12.7,0l2.54 8=GND@0,-17.78u2.54power_in 9=ADD@-12.7,-2.54r2.54 10=~{THERM}@-12.7,5.08r2.54open_collector 11=~{THERM2}@-12.7,2.54r2.54open_collector 12=SDA@-12.7,12.7r2.54bidirectional 13=SCL@-12.7,10.16r2.54input 14=V+@0,17.78d2.54power_in 15=D8+@12.7,-12.7l2.54 16=D7+@12.7,-10.16l2.54 17=GND@0,-17.78u2.54hidden
+TMP468xxRGT | U all | $pTMP468xxRGT | P -10.16,15.24 10.16,-15.24 | Temperature sensor for itself and 8 transistors somewhere else, address by a pin, I²C, VQFN-16 | thermometer digital remote diode | *QFN*1EP*3x3mm*P0.5mm* | Package_DFN_QFN:VQFN-16-1EP_3x3mm_P0.5mm_EP1.68x1.68mm
+$pTSIC206_SO8 = 1=V+@0,7.62d2.54power_in 2=Signal@10.16,0l2.54output 3=NC@7.62,-2.54l2.54no_connecthidden 4=GND@0,-7.62u2.54power_in 5=NC@-5.08,-5.08u2.54no_connecthidden 6=NC@-2.54,-5.08u2.54no_connecthidden 7=NC@2.54,-5.08u2.54no_connecthidden 8=NC@5.08,-5.08u2.54no_connecthidden
+TSIC206-SO8 | U all | $pTSIC206_SO8 | $box2 | Temperature sensor, ±0.5°C, -50°C to 150°C, one wire, SOIC-8 | thermometer digital | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+$pTSIC206_TO92 = 1=V+@0,7.62d2.54power_in 2=Signal@10.16,0l2.54output 3=GND@0,-7.62u2.54power_in
+TSIC206-TO92 | U all | $pTSIC206_TO92 | $box2 | Temperature sensor, ±0.5°C, -50°C to 150°C, one wire, TO-92 | thermometer digital | TO?92* | Package_TO_SOT_THT:TO-92_Inline
+TSIC306-SO8 | U all | $pTSIC206_SO8 | $box2 | Temperature sensor, ±0.3°C, -50°C to 150°C, one wire, SOIC-8 | thermometer digital | SOIC*3.9x4.9mm*P1.27mm* | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+TSIC306-TO92 | U all | $pTSIC206_TO92 | $box2 | Temperature sensor, ±0.3°C, -50°C to 150°C, one wire, TO-92 | thermometer digital | TO?92* | Package_TO_SOT_THT:TO-92_Inline

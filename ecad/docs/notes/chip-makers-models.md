@@ -105,3 +105,18 @@ By kind and by the names of the pins, never by a table of parts. Counted over Ki
 
 Without one, and said so: charge pumps, buck-boost, flyback and controllers with outside switches.
 Converters are averaged, but with the ripple that their coil and capacitors give.
+
+### Transistors by their figures
+
+Without figures an NPN or PNP is a common one, which has no capacitances and no limit to its speed. If the data sheet's `ft` and `cob`
+(or `cre`) are known, from the field `Figures` of the symbol or by its number from `data/facts.txt` of `ecad-library`, `usual/fitted.rs`
+makes a Gummel-Poon model out of them, with the gain, the volts when it is on, `cib` and `rbcc` where they are told. A generic symbol
+with the number as its value is enough. No model of a maker is copied.
+
+- Where a sheet tells only the least speed, 1.3 times that is taken; of a capacitance only the most, 0.8 of it. So is a typical one.
+- Checked in our simulator as a sheet measures it: 17 transistors for radio within 7 % of the speed told, 42 rows of our library within
+  12 %, all with a gain as told.
+- A transmitter for FM with the MMBTH10: 115.7 MHz, with the model that Fairchild prints 116.1 MHz; its swing within 2 %.
+- Not in it: the wires of the package, noise, the falling speed at high currents. At 1 GHz the 2SC3356 amplifies up to 3 dB more than
+  its sheet says. Above some 500 MHz take the maker's file.
+- Simulated boards (`ecad-bench`) don't use it: their steps are too long for radio.

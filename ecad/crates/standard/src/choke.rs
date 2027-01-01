@@ -28,7 +28,16 @@ const MAINS: [Mains; 17] = [
 /// Ring cores: length, width, distance of the wires, maker and series, the thickest wire, hole. Vishay
 /// 34079, Bourns 5700 of 07/16.
 type Ring = (&'static str, &'static str, &'static str, &'static str, f64, f64);
-const RINGS: [Ring; 16] = [
+const RINGS: [Ring; 24] = [
+    // Pulse P635 (sizes A to H): wires of 0.51 to 1.63 mm, each up to 0.08 mm more.
+    ("14.0", "6.3", "4.57", "Pulse_A", 0.584, 1.0),
+    ("17.8", "9.7", "7.11", "Pulse_B", 0.711, 1.0),
+    ("21.6", "9.5", "7.11", "Pulse_C", 0.889, 1.2),
+    ("26.7", "14.0", "10.16", "Pulse_D", 1.143, 1.5),
+    ("35.6", "17.8", "12.70", "Pulse_E", 1.372, 1.8),
+    ("41.9", "17.8", "12.70", "Pulse_F", 1.702, 2.0),
+    ("21.6", "8.4", "8.38", "Pulse_G", 0.889, 1.2),
+    ("16.3", "7.1", "7.11", "Pulse_H", 0.584, 1.0),
     ("16.4", "7.6", "6.60", "Vishay_TJ3", 0.813, 1.2),
     ("16.8", "9.2", "7.10", "Vishay_TJ3", 0.813, 1.2),
     ("16.8", "9.2", "7.10", "Vishay_TJ3_BigPads", 0.813, 1.5),
@@ -83,6 +92,8 @@ pub(crate) fn all() -> Vec<(String, String)> {
     let rings = RINGS.iter().map(|&(long, wide, pitch, series, wire, hole)| {
         let name = format!("L_Toroid_Vertical_L{long}mm_W{wide}mm_P{pitch}mm_{series}");
         assert!(hole - wire > 0.149, "{name}: the wire does not fit");
+        // Pulse prints 10.41 mm for this one, the name has the length of its wires.
+        let wide = if series == "Pulse_C" { "10.4" } else { wide };
         let (half, y) = ((number(long) / 2.0, number(wide) / 2.0), number(pitch));
         Plug {
             library: "Inductor_THT",

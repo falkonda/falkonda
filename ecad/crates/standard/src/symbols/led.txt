@@ -1,0 +1,164 @@
+# Light emitting diodes with order numbers, alone, in groups, and with a chip that takes its colours by wire.
+# How this is written stands in named.rs. Bars have a unit for each light, or all of them in one drawing (names with _2).
+
+% APA106 = numbers | 1=DO@7.62,2.54l2.54output 2=GND@0,-7.62u2.54power_in 3=VDD@0,7.62d2.54power_in 4=DI@-7.62,2.54r2.54input | P -5.08,5.08 5.08,-5.08; @led 3.302,-3.429 *0.6; T DO 3.637,2.54 1.016; T GND 0,-4.191 1.016; T VDD 0,4.191 1.016; T DI -3.637,2.54 1.016
+% APA102-2020 = numbers | 1=VDD@0,7.62d2.54power_in 2=CKO@7.62,0l2.54output 3=SDO@7.62,2.54l2.54output 4=SDI@-7.62,2.54r2.54input 5=CKI@-7.62,0r2.54input 6=GND@0,-7.62u2.54power_in | P -5.08,5.08 5.08,-5.08; @led 3.302,-3.429 *0.6; T VDD 0,4.191 1.016; T CKO 3.17,0 1.016; T SDO 3.17,2.54 1.016; T SDI -3.17,2.54 1.016; T CKI -3.17,0 1.016; T GND 0,-4.191 1.016
+% APA102 = numbers | 1=DI@-7.62,2.54r2.54input 2=CI@-7.62,0r2.54input 3=GND@0,-7.62u2.54power_in 4=VCC@0,7.62d2.54power_in 5=CO@7.62,0l2.54output 6=DO@7.62,2.54l2.54output | P -5.08,5.08 5.08,-5.08; @led 3.302,-3.429 *0.6; T DI -3.637,2.54 1.016; T CI -3.637,0 1.016; T GND 0,-4.191 1.016; T VCC 0,4.191 1.016; T CO 3.637,0 1.016; T DO 3.637,2.54 1.016
+% CA = numbers | 1=R@-5.08,5.08r2.54input 2=A@5.08,0l2.54power_in 3=G@-5.08,0r2.54input 4=B@-5.08,-5.08r2.54input | P -2.54,7.62 2.54,-7.62; @led 0,5.08 *0.8; l -2.54,5.08 1.905,5.08; T R -1.778,3.81 1.016; @led 0,0 *0.8; l -2.54,0 1.905,0; T G -1.778,-1.27 1.016; @led 0,-5.08 *0.8; l -2.54,-5.08 1.905,-5.08; T B -1.778,-6.35 1.016; l 1.905,5.08 1.905,-5.08; l 1.905,0 2.54,0; O 1.905,0
+% CA1 = numbers | 1=A@5.08,0l2.54 2=BK@-5.08,-5.08r2.54 3=GK@-5.08,0r2.54 4=RK@-5.08,5.08r2.54 | P -2.54,7.62 2.54,-7.62; @led 0,5.08 *0.8; l -2.54,5.08 1.905,5.08; T R -1.778,3.81 1.016; @led 0,0 *0.8; l -2.54,0 1.905,0; T G -1.778,-1.27 1.016; @led 0,-5.08 *0.8; l -2.54,-5.08 1.905,-5.08; T B -1.778,-6.35 1.016; l 1.905,5.08 1.905,-5.08; l 1.905,0 2.54,0; O 1.905,0
+% CA2 = numbers | 1=RK@-5.08,5.08r2.54 2=GK@-5.08,0r2.54 3=BK@-5.08,-5.08r2.54 4=A@5.08,0l2.54 | P -2.54,7.62 2.54,-7.62; @led 0,5.08 *0.8; l -2.54,5.08 1.905,5.08; T R -1.778,3.81 1.016; @led 0,0 *0.8; l -2.54,0 1.905,0; T G -1.778,-1.27 1.016; @led 0,-5.08 *0.8; l -2.54,-5.08 1.905,-5.08; T B -1.778,-6.35 1.016; l 1.905,5.08 1.905,-5.08; l 1.905,0 2.54,0; O 1.905,0
+% SIX = numbers | 1=KB@7.62,-2.54l2.54 2=KG@7.62,0l2.54 3=KR@7.62,2.54l2.54 4=AR@-7.62,2.54r2.54 5=AG@-7.62,0r2.54 6=AB@-7.62,-2.54r2.54 | P -5.08,5.08 5.08,-5.08; @led 0,2.54 *0.6 m; l -5.08,2.54 5.08,2.54; T R 3.81,3.429 1.016; @led 0,0 *0.6 m; l -5.08,0 5.08,0; T G 3.81,0.889 1.016; @led 0,-2.54 *0.6 m; l -5.08,-2.54 5.08,-2.54; T B 3.81,-1.651 1.016
+% SIX3 = numbers | 1=AB@-7.62,-2.54r2.54 2=KB@7.62,-2.54l2.54 3=AR@-7.62,2.54r2.54 4=KR@7.62,2.54l2.54 5=AG@-7.62,0r2.54 6=KG@7.62,0l2.54 | P -5.08,5.08 5.08,-5.08; @led 0,2.54 *0.6 m; l -5.08,2.54 5.08,2.54; T R 3.81,3.429 1.016; @led 0,0 *0.6 m; l -5.08,0 5.08,0; T G 3.81,0.889 1.016; @led 0,-2.54 *0.6 m; l -5.08,-2.54 5.08,-2.54; T B 3.81,-1.651 1.016
+% CA3 = numbers | 1=A@5.08,0l2.54 2=RK@-5.08,5.08r2.54 3=GK@-5.08,0r2.54 4=BK@-5.08,-5.08r2.54 | P -2.54,7.62 2.54,-7.62; @led 0,5.08 *0.8; l -2.54,5.08 1.905,5.08; T R -1.778,3.81 1.016; @led 0,0 *0.8; l -2.54,0 1.905,0; T G -1.778,-1.27 1.016; @led 0,-5.08 *0.8; l -2.54,-5.08 1.905,-5.08; T B -1.778,-6.35 1.016; l 1.905,5.08 1.905,-5.08; l 1.905,0 2.54,0; O 1.905,0
+% IR = nothing | 1=K@-5.08,0r2.54 2=A@2.54,0l2.54 | @led -1.27,0
+% BARS = numbers | 1=A1@-5.08,0r2.54 20=K1@5.08,0l2.54 / 2=A2@-5.08,0r2.54 19=K2@5.08,0l2.54 / 3=A3@-5.08,0r2.54 18=K3@5.08,0l2.54 / 4=A4@-5.08,0r2.54 17=K4@5.08,0l2.54 / 5=A5@-5.08,0r2.54 16=K5@5.08,0l2.54 / 6=A6@-5.08,0r2.54 15=K6@5.08,0l2.54 / 7=A7@-5.08,0r2.54 14=K7@5.08,0l2.54 / 8=A8@-5.08,0r2.54 13=K8@5.08,0l2.54 / 9=A9@-5.08,0r2.54 12=K9@5.08,0l2.54 / 10=A10@-5.08,0r2.54 11=K10@5.08,0l2.54 | @led 0,0 m; l -2.54,0 2.54,0 / @led 0,0 m; l -2.54,0 2.54,0 / @led 0,0 m; l -2.54,0 2.54,0 / @led 0,0 m; l -2.54,0 2.54,0 / @led 0,0 m; l -2.54,0 2.54,0 / @led 0,0 m; l -2.54,0 2.54,0 / @led 0,0 m; l -2.54,0 2.54,0 / @led 0,0 m; l -2.54,0 2.54,0 / @led 0,0 m; l -2.54,0 2.54,0 / @led 0,0 m; l -2.54,0 2.54,0
+% BAR = numbers | 1=A1@-5.08,10.16r2.54 2=A2@-5.08,7.62r2.54 3=A3@-5.08,5.08r2.54 4=A4@-5.08,2.54r2.54 5=A5@-5.08,0r2.54 6=A6@-5.08,-2.54r2.54 7=A7@-5.08,-5.08r2.54 8=A8@-5.08,-7.62r2.54 9=A9@-5.08,-10.16r2.54 10=A10@-5.08,-12.7r2.54 11=K10@5.08,-12.7l2.54 12=K9@5.08,-10.16l2.54 13=K8@5.08,-7.62l2.54 14=K7@5.08,-5.08l2.54 15=K6@5.08,-2.54l2.54 16=K5@5.08,0l2.54 17=K4@5.08,2.54l2.54 18=K3@5.08,5.08l2.54 19=K2@5.08,7.62l2.54 20=K1@5.08,10.16l2.54 | P -2.54,12.7 2.54,-13.97; @led 0,10.16 *0.5 m; l -2.54,10.16 2.54,10.16; @led 0,7.62 *0.5 m; l -2.54,7.62 2.54,7.62; @led 0,5.08 *0.5 m; l -2.54,5.08 2.54,5.08; @led 0,2.54 *0.5 m; l -2.54,2.54 2.54,2.54; @led 0,0 *0.5 m; l -2.54,0 2.54,0; @led 0,-2.54 *0.5 m; l -2.54,-2.54 2.54,-2.54; @led 0,-5.08 *0.5 m; l -2.54,-5.08 2.54,-5.08; @led 0,-7.62 *0.5 m; l -2.54,-7.62 2.54,-7.62; @led 0,-10.16 *0.5 m; l -2.54,-10.16 2.54,-10.16; @led 0,-12.7 *0.5 m; l -2.54,-12.7 2.54,-12.7
+% KA = nothing | 1=K@-3.81,0r2.54 2=A@3.81,0l2.54 | @led 0,0
+% SIX2 = numbers | 1=KB@7.62,-2.54l2.54 2=KR@7.62,0l2.54 3=KG@7.62,2.54l2.54 4=AG@-7.62,2.54r2.54 5=AR@-7.62,0r2.54 6=AB@-7.62,-2.54r2.54 | P -5.08,5.08 5.08,-5.08; @led 0,2.54 *0.6 m; l -5.08,2.54 5.08,2.54; T G 3.81,3.429 1.016; @led 0,0 *0.6 m; l -5.08,0 5.08,0; T R 3.81,0.889 1.016; @led 0,-2.54 *0.6 m; l -5.08,-2.54 5.08,-2.54; T B 3.81,-1.651 1.016
+% CHIP = numbers | 1=VSS@0,-7.62u2.54power_in 2=DIN@-7.62,0r2.54input 3=VDD@0,7.62d2.54power_in 4=DO@7.62,0l2.54output | P -5.08,5.08 5.08,-5.08; @led 3.302,-3.429 *0.6; T VSS 0,-4.191 1.016; T DIN -3.17,0 1.016; T VDD 0,4.191 1.016; T DO 3.637,0 1.016
+% CHIP6 = numbers | 1=DO@7.62,0l2.54output 2=DIN@-7.62,0r2.54input 3=VDD@-2.54,7.62d2.54power_in 4=NC@5.08,2.54l2.54no_connecthidden 5=VCC@0,7.62d2.54power_in 6=VSS@0,-7.62u2.54power_in | P -5.08,5.08 5.08,-5.08; @led 3.302,-3.429 *0.6; T DO 3.637,0 1.016; T DIN -3.17,0 1.016; T VDD -2.54,4.191 0.762; T VCC 0,4.191 0.762; T VSS 0,-4.191 1.016
+% FOUR12 = numbers | 1=K@-10.16,0r2.54 2=A@10.16,0l2.54 3=PAD@0,-7.62u2.54 | P -7.62,3.81 7.62,-5.08; l -7.62,0 7.62,0; @led -5.715,0 *0.8; @led -1.905,0 *0.8; @led 1.905,0 *0.8; @led 5.715,0 *0.8; L -6.35,-3.81 6.35,-3.81; l 0,-3.81 0,-5.08
+% FOUR3 = numbers | 1=K@-12.7,0r2.54 2=A@12.7,0l2.54 3=PAD@0,-15.24u2.54 | P -10.16,10.16 10.16,-12.7; @led 0,6.35; l -3.81,6.35 3.81,6.35; @led 0,1.905; l -3.81,1.905 3.81,1.905; @led 0,-2.54; l -3.81,-2.54 3.81,-2.54; @led 0,-6.985; l -3.81,-6.985 3.81,-6.985; l -3.81,6.35 -3.81,-6.985; l 3.81,6.35 3.81,-6.985; l -10.16,0 -3.81,0; l 3.81,0 10.16,0; O -3.81,0; O 3.81,0; L -8.89,-11.43 8.89,-11.43; l 0,-11.43 0,-12.7
+% FOUR6 = numbers | 1=K@-7.62,0r2.54 2=A@7.62,0l2.54 3=PAD@0,-12.7u2.54 | P -5.08,7.62 5.08,-10.16; @led -1.905,3.81; @led 1.905,3.81; l -4.191,3.81 4.191,3.81; @led -1.905,-3.81; @led 1.905,-3.81; l -4.191,-3.81 4.191,-3.81; l -4.191,3.81 -4.191,-3.81; l 4.191,3.81 4.191,-3.81; l -5.08,0 -4.191,0; l 4.191,0 5.08,0; O -4.191,0; O 4.191,0; L -3.81,-8.89 3.81,-8.89; l 0,-8.89 0,-10.16
+% BIG12 = numbers | 1=K@-8.89,0r2.54 2=A@8.89,0l2.54 3=PAD@0,-5.08u2.54 | P -6.35,3.81 6.35,-2.54; l -6.35,0 6.35,0; @led -4.572,0 *0.7; @led -1.524,0 *0.7; @led 1.524,0 *0.7; @led 4.572,0 *0.7; L -5.08,-1.778 5.08,-1.778; l 0,-1.778 0,-2.54
+% BIG6 = numbers | 1=K@-6.35,0r2.54 2=A@6.35,0l2.54 3=PAD@0,-10.16u2.54 | P -3.81,5.08 3.81,-7.62; @led -1.397,2.54 *0.8; @led 1.397,2.54 *0.8; l -3.048,2.54 3.048,2.54; @led -1.397,-3.302 *0.8; @led 1.397,-3.302 *0.8; l -3.048,-3.302 3.048,-3.302; l -3.048,2.54 -3.048,-3.302; l 3.048,2.54 3.048,-3.302; l -3.81,0 -3.048,0; l 3.048,0 3.81,0; O -3.048,0; O 3.048,0; L -2.54,-6.35 2.54,-6.35; l 0,-6.35 0,-7.62
+% TWO = numbers | 1=K2@7.62,-2.54l2.54input 2=A2@-7.62,-2.54r2.54input 3=A1@-7.62,2.54r2.54input 4=K1@7.62,2.54l2.54input | P -5.08,5.08 5.08,-5.08; @led 0,2.54 *0.6 m; l -5.08,2.54 5.08,2.54; T 1 3.81,3.429 1.016; @led 0,-2.54 *0.6 m; l -5.08,-2.54 5.08,-2.54; T 2 3.81,-1.651 1.016
+% CHIP3 = numbers | 1=VSS@0,-7.62u2.54power_in 2=DIN@-7.62,0r2.54input 3=DOUT@7.62,0l2.54output 4=VDD@0,7.62d2.54power_in | P -5.08,5.08 5.08,-5.08; @led 3.302,-3.429 *0.6; T VSS 0,-4.191 1.016; T DIN -3.17,0 1.016; T DOUT 2.703,0 1.016; T VDD 0,4.191 1.016
+% CHIP5 = numbers | 1=DOUT@7.62,0l2.54output 2=GND@0,-7.62u2.54power_in 3=VDD@0,7.62d2.54power_in 4=DIN@-7.62,0r2.54input | P -5.08,5.08 5.08,-5.08; @led 3.302,-3.429 *0.6; T DOUT 2.703,0 1.016; T GND 0,-4.191 1.016; T VDD 0,4.191 1.016; T DIN -3.17,0 1.016
+% SIX4 = numbers | 1=AB@-7.62,-5.08r2.54 2=KB@7.62,-5.08l2.54 3=AR@-7.62,5.08r2.54 4=KR@7.62,5.08l2.54 5=AG@-7.62,0r2.54 6=KG@7.62,0l2.54 | P -5.08,7.62 5.08,-7.62; @led 0,5.08 *0.6 m; l -5.08,5.08 5.08,5.08; T R 3.81,5.969 1.016; @zener 0,3.175 *0.45; l -1.905,5.08 -1.905,3.175 1.905,3.175 1.905,5.08; @led 0,0 *0.6 m; l -5.08,0 5.08,0; T G 3.81,0.889 1.016; @zener 0,-1.905 *0.45; l -1.905,0 -1.905,-1.905 1.905,-1.905 1.905,0; @led 0,-5.08 *0.6 m; l -5.08,-5.08 5.08,-5.08; T B 3.81,-4.191 1.016; @zener 0,-6.985 *0.45; l -1.905,-5.08 -1.905,-6.985 1.905,-6.985 1.905,-5.08
+% SK6805 = numbers | 1=DOUT@7.62,0l2.54output 2=VSS@0,-7.62u2.54power_in 3=DIN@-7.62,0r2.54input 4=VDD@0,7.62d2.54power_in | P -5.08,5.08 5.08,-5.08; @led 3.302,-3.429 *0.6; T DOUT 2.703,0 1.016; T VSS 0,-4.191 1.016; T DIN -3.17,0 1.016; T VDD 0,4.191 1.016
+% SK6812 = numbers | 1=VSS@0,-7.62u2.54power_in 2=DIN@-7.62,0r2.54input 3=VDD@0,7.62d2.54power_in 4=DOUT@7.62,0l2.54output | P -5.08,5.08 5.08,-5.08; @led 3.302,-3.429 *0.6; T VSS 0,-4.191 1.016; T DIN -3.17,0 1.016; T VDD 0,4.191 1.016; T DOUT 2.703,0 1.016
+% SIX5 = numbers | 1=BA@-5.08,5.08r2.54 2=RA@-5.08,0r2.54 3=GA@-5.08,-5.08r2.54 4=GK@5.08,-5.08l2.54 5=RK@5.08,0l2.54 6=BK@5.08,5.08l2.54 | P -2.54,7.62 2.54,-7.62; @led 0,5.08 *0.8 m; l -2.54,5.08 2.54,5.08; T B 1.905,4.191 1.016; @led 0,0 *0.8 m; l -2.54,0 2.54,0; T R 1.905,-0.889 1.016; @led 0,-5.08 *0.8 m; l -2.54,-5.08 2.54,-5.08; T G 1.905,-5.969 1.016
+% WS2812 = numbers | 1=DOUT@7.62,0l2.54output 2=DIN@-7.62,0r2.54input 3=VCC@0,7.62d2.54power_in 4=NC@5.08,2.54l2.54no_connecthidden 5=VDD@-2.54,7.62d2.54power_in 6=VSS@0,-7.62u2.54power_in | P -5.08,5.08 5.08,-5.08; @led 3.302,-3.429 *0.6; T DOUT 2.703,0 1.016; T DIN -3.17,0 1.016; T VCC 0,4.191 0.762; T VDD -2.54,4.191 0.762; T VSS 0,-4.191 1.016
+% WS2812B = numbers | 1=VDD@0,7.62d2.54power_in 2=DOUT@7.62,0l2.54output 3=VSS@0,-7.62u2.54power_in 4=DIN@-7.62,0r2.54input | P -5.08,5.08 5.08,-5.08; @led 3.302,-3.429 *0.6; T VDD 0,4.191 1.016; T DOUT 2.703,0 1.016; T VSS 0,-4.191 1.016; T DIN -3.17,0 1.016
+% WS2813 = numbers | 1=VCC@0,7.62d2.54power_in 2=VDD@-2.54,7.62d2.54power_in 3=DOUT@7.62,0l2.54output 4=DIN@-7.62,0r2.54input 5=GND@0,-7.62u2.54power_in 6=BIN@-7.62,-2.54r2.54input | P -5.08,5.08 5.08,-5.08; @led 3.302,-3.429 *0.6; T VCC 0,4.191 0.762; T VDD -2.54,4.191 0.762; T DOUT 2.703,0 1.016; T DIN -3.17,0 1.016; T GND 0,-4.191 1.016; T BIN -3.17,-2.54 1.016
+% WS2822S = numbers | 1=DAI@-7.62,-2.54r2.54input 2=ADRI@-7.62,0r2.54input 3=VCC@0,7.62d2.54power_in 4=GND@0,-7.62u2.54power_in 5=ADRO@7.62,0l2.54output 6=VDD@-2.54,7.62d2.54power_in | P -5.08,5.08 5.08,-5.08; @led 3.302,-3.429 *0.6; T DAI -3.17,-2.54 1.016; T ADRI -2.703,0 1.016; T VCC 0,4.191 0.762; T GND 0,-4.191 1.016; T ADRO 2.703,0 1.016; T VDD -2.54,4.191 0.762
+
+@ smart APA106 | red, green and blue LED with a chip | 5 mm | LED_THT:LED_D5.0mm-4_RGB | LED*D5.0mm*RGB* | https://cdn.sparkfun.com/datasheets/Components/LED/COM-12877.pdf |
+APA-106-F5
+@ smart APA102 | red, green and blue LED with a chip | 5 x 5 mm | LED_SMD:LED_RGB_5050-6 | LED*RGB*5050* | http://www.led-color.com/upload/201506/APA102%20LED.pdf |
+APA102
+@ smart APA102-2020 | red, green and blue LED with a chip | 2 x 2 mm | LED_SMD:LED-APA102-2020 | LED*APA102* | http://www.led-color.com/upload/201604/APA102-2020%20SMD%20LED.pdf |
+APA102-2020
+@ rgb CA | red, green and blue LED, one anode, shines to the side | for the surface | LED_SMD:LED_Kingbright_APFA3010_3x1.5mm_Horizontal | *Kingbright*APFA3010*3x1.5mm*Horizontal* | http://www.kingbrightusa.com/images/catalog/SPEC/APFA3010LSEEZGKQBKC.pdf |
+APFA3010
+@ rgb CA1 | red, green and blue LED, one anode | PLCC-4 3.2 x 2.8 mm | LED_SMD:LED_Avago_PLCC4_3.2x2.8mm_CW | *Avago*PLCC4*3.2x2.8mm* | https://docs.broadcom.com/docs/AV02-4186EN |
+ASMB-MTB0-0A3A2
+@ rgb CA2 | red, green and blue LED, one anode | PLCC-4 3.2 x 2.8 mm | LED_SMD:LED_Avago_PLCC4_3.2x2.8mm_CW | *Avago*PLCC4*3.2x2.8mm* | https://docs.broadcom.com/docs/AV02-4194EN |
+ASMB-MTB1-0A3A2
+@ rgb SIX | red, green and blue LED | PLCC-6 | LED_SMD:LED_Avago_PLCC6_3x2.8mm | LED?Avago?PLCC6?3x2.8mm* | http://www.avagotech.com/docs/AV02-2589EN |
+ASMT-YTC2-0AA02
+@ rgb SIX | red, green and blue LED | PLCC-6 | LED_SMD:LED_Avago_PLCC6_3x2.8mm | LED?Avago?PLCC6?3x2.8mm* | https://docs.broadcom.com/docs/AV02-3793EN |
+ASMT-YTB7-0AA02
+@ rgb SIX | red, green and blue LED | PLCC-6 | LED_SMD:LED_RGB_PLCC-6 | LED?RGB?PLCC* | https://assets.cree-led.com/a/ds/h/HB-CLX6F-FKC.pdf |
+CLX6F-FKC
+@ rgb SIX3 | red, green and blue LED | PLCC-6 4.7 x 1.5 mm | LED_SMD:LED_Cree-PLCC6_4.7x1.5mm | LED*Cree*PLCC*4.7x1.5mm* | https://www.cree.com/led-components/media/documents/1397-QLS6BFKW.pdf |
+QLS6B-FKW
+@ rgb SIX3 | red, green and blue LED | PLCC-6 4.7 x 1.5 mm | LED_SMD:LED_Cree-PLCC6_4.7x1.5mm | LED*Cree*PLCC*4.7x1.5mm* | https://www.cree.com/led-components/media/documents/CLS6B-FKW.pdf |
+CLS6B-FKW
+@ rgb CA3 | red, green and blue LED, one anode | PLCC-4 3.2 x 2.8 mm | LED_SMD:LED_Cree-PLCC4_3.2x2.8mm_CCW | *Cree*PLCC4*3.2x2.8mm* | http://www.cree.com/led-components/media/documents/CLV1L-FKB-1238.pdf |
+CLV1L-FKB
+@ ledir IR | infrared LED | 3 mm | LED_THT:LED_D3.0mm_IRBlack | LED*3.0mm*IRBlack* | http://cdn-reichelt.de/documents/datenblatt/A500/SFH4346.pdf |
+SFH4346
+@ ledir IR | infrared LED | 3 mm | LED_THT:LED_D3.0mm_IRBlack | LED*3.0mm*IRBlack* | http://www.everlight.com/file/ProductFile/IR204-A.pdf |
+IR204A
+@ ledir IR | infrared LED | 3 mm | LED_THT:LED_D3.0mm_IRBlack | LED*3.0mm*IRBlack* | http://www.osram-os.com/Graphics/XPic5/00181708_0.pdf |
+SFH4356P
+@ ledir IR | infrared LED | 3 mm | LED_THT:LED_D3.0mm_IRBlack | LED*3.0mm*IRBlack* | http://www.vishay.com/docs/81006/tsal4400.pdf |
+TSAL4400
+@ ledir IR | infrared LED | 5 mm | LED_THT:LED_D5.0mm_IRGrey | LED*5.0mm*IRGrey* | http://pdf.datasheetcatalog.com/datasheet/siemens/LD274.pdf |
+LD274
+@ ledir IR | infrared LED | 5 mm | LED_THT:LED_D5.0mm_IRGrey | LED*5.0mm*IRGrey* | http://www.alliedelec.com/m/d/40788c34903a719969df15f1fbea1056.pdf |
+LD271
+@ ledir IR | infrared LED | 5 mm | LED_THT:LED_D5.0mm_IRGrey | LED*5.0mm*IRGrey* | http://www.osram-os.com/Graphics/XPic1/00101982_0.pdf |
+SFH4546
+@ ledir IR | infrared LED | 5 mm | LED_THT:LED_D5.0mm_IRGrey | LED*5.0mm*IRGrey* | http://www.osram-os.com/Graphics/XPic3/00116140_0.pdf |
+SFH4550
+@ ledir IR | infrared LED | 5 mm | LED_THT:LED_D5.0mm_IRGrey | LED*5.0mm*IRGrey* | https://www.prtice.info/IMG/pdf/CQY99.pdf |
+CQY99
+@ ledir IR | infrared LED | on its side | LED_THT:LED_SideEmitter_Rectangular_W4.5mm_H1.6mm | LED*SideEmitter*Rectangular*W4.5mm*H1.6mm* | http://www.osram-os.com/Graphics/XPic0/00203825_0.pdf |
+IRL81A
+@ ledir IR | infrared LED | TO-18 | Package_TO_SOT_THT:TO-18-2_Window | TO?18*Window* | http://www.osram-os.com/Graphics/XPic1/00083613_0.pdf |
+SFH480
+@ ledir IR | infrared LED | TO-18 | Package_TO_SOT_THT:TO-18-2_Window | TO?18*Window* | http://www.osram-os.com/Graphics/XPic2/00182155_0.pdf/SFH%20482%20E7800,%20Lead%20(Pb)%20Free%20Product%20-%20RoHS%20Compliant.pdf |
+SFH482
+@ ledir IR | infrared LED | TO-18 | Package_TO_SOT_THT:TO-18-2_Window | TO?18*Window* | http://www.osram-os.com/Graphics/XPic6/00029609_0.pdf/SFh%20460.pdf |
+SFH460
+@ bar BARS | ten red LEDs in a row | ten bars | Display:HDSP-4830 | HDSP?48* | https://docs.broadcom.com/docs/AV02-1798EN |
+HDSP-4830
+@ bar BARS | ten red, yellow and green LEDs in a row | ten bars | Display:HDSP-4832 | HDSP?48* | https://docs.broadcom.com/docs/AV02-1798EN |
+HDSP-4832
+@ bar BARS | ten red, yellow and green LEDs in a row | ten bars | Display:HDSP-4836 | HDSP?48* | https://docs.broadcom.com/docs/AV02-1798EN |
+HDSP-4836
+@ bar BARS | ten yellow LEDs in a row | ten bars | Display:HDSP-4840 | HDSP?48* | https://docs.broadcom.com/docs/AV02-1798EN |
+HDSP-4840
+@ bar BARS | ten green LEDs in a row | ten bars | Display:HDSP-4850 | HDSP?48* | https://docs.broadcom.com/docs/AV02-1798EN |
+HDSP-4850
+@ bar BARS | ten red LEDs in a row | ten bars | Display:HLCP-J100 | HLCP*J100* | https://docs.broadcom.com/docs/AV02-1798EN |
+HLCP-J100
+@ bar BAR | ten red LEDs in a row, drawn as one | ten bars | Display:HDSP-4830 | HDSP?48* | https://docs.broadcom.com/docs/AV02-1798EN |
+HDSP-4830_2
+@ bar BAR | ten red, yellow and green LEDs in a row, drawn as one | ten bars | Display:HDSP-4832 | HDSP?48* | https://docs.broadcom.com/docs/AV02-1798EN |
+HDSP-4832_2
+@ bar BAR | ten red, yellow and green LEDs in a row, drawn as one | ten bars | Display:HDSP-4836 | HDSP?48* | https://docs.broadcom.com/docs/AV02-1798EN |
+HDSP-4836_2
+@ bar BAR | ten yellow LEDs in a row, drawn as one | ten bars | Display:HDSP-4840 | HDSP?48* | https://docs.broadcom.com/docs/AV02-1798EN |
+HDSP-4840_2
+@ bar BAR | ten green LEDs in a row, drawn as one | ten bars | Display:HDSP-4850 | HDSP?48* | https://docs.broadcom.com/docs/AV02-1798EN |
+HDSP-4850_2
+@ bar BAR | ten red LEDs in a row, drawn as one | ten bars | Display:HLCP-J100 | HLCP?J100* | https://docs.broadcom.com/docs/AV02-1798EN |
+HLCP-J100_2
+@ ledir KA | infrared LED | 1206 | LED_SMD:LED_1206_3216Metric | LED*1206*3216Metric* | http://www.everlight.com/file/ProductFile/IR26-21C-L110-TR8.pdf |
+IR26-21C_L110_TR8
+@ rgb SIX2 | red, green and blue LED | PLCC-6 5 x 5.5 mm | LED_SMD:LED_Inolux_IN-P55TATRGB_PLCC6_5.0x5.5mm_P1.8mm | LED*Inolux*PLCC6*5.0x5.5mm* | https://www.inolux-corp.com/datasheet/SMDLED/RGB%20Top%20View/IN-P55TATRGB.pdf |
+Inolux_IN-P55TATRGB
+@ smart CHIP | red, green and blue LED with a chip | PLCC-4 5 x 5 mm | LED_SMD:LED_Inolux_IN-PI554FCH_PLCC4_5.0x5.0mm_P3.2mm | LED*IN-PI554FCH*PLCC*5.0x5.0mm*P3.2mm* | http://www.inolux-corp.com/datasheet/SMDLED/Addressable%20LED/IN-PI554FCH.pdf |
+Inolux_IN-PI554FCH
+@ smart CHIP6 | red, green and blue LED with a chip | PLCC-6 5 x 5 mm | LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm | LED*WS2812*PLCC*5.0x5.0mm*P1.6mm* | http://www.inolux-corp.com/datasheet/SMDLED/Addressable%20LED/IN-PI556FCH.pdf |
+Inolux_IN-PI556FCH
+@ led FOUR12 | power LED of four, 12 V | for the surface | LED_SMD:LED_Cree-XHP50_12V_HighDensity | LED?Cree?XHP50?12V* | https://downloads.cree-led.com/files/ds/x/XLamp-XHP50.3.pdf |
+LED_Cree_XHP50_12V_HighDensity
+@ led FOUR12 | power LED of four, 12 V | for the surface | LED_SMD:LED_Cree-XHP50_12V_HighIntensity | LED?Cree?XHP50?12V* | https://downloads.cree-led.com/files/ds/x/XLamp-XHP50.3.pdf |
+LED_Cree_XHP50_12V_HighIntensity
+@ led FOUR3 | power LED of four, 3 V | for the surface | LED_SMD:LED_Cree-XHP50_3V_HighDensity | LED?Cree?XHP50?3V* | https://downloads.cree-led.com/files/ds/x/XLamp-XHP50.3.pdf |
+LED_Cree_XHP50_3V_HighDensity
+@ led FOUR3 | power LED of four, 3 V | for the surface | LED_SMD:LED_Cree-XHP50_3V_HighIntensity | LED?Cree?XHP50?3V* | https://downloads.cree-led.com/files/ds/x/XLamp-XHP50.3.pdf |
+LED_Cree_XHP50_3V_HighIntensity
+@ led FOUR6 | power LED of four, 6 V | for the surface | LED_SMD:LED_Cree-XHP50_6V_HighDensity | LED?Cree?XHP50?6V* | https://downloads.cree-led.com/files/ds/x/XLamp-XHP50.3.pdf |
+LED_Cree_XHP50_6V_HighDensity
+@ led FOUR6 | power LED of four, 6 V | for the surface | LED_SMD:LED_Cree-XHP50_6V_HighIntensity | LED?Cree?XHP50?6V* | https://downloads.cree-led.com/files/ds/x/XLamp-XHP50.3.pdf |
+LED_Cree_XHP50_6V_HighIntensity
+@ led BIG12 | power LED of four, 12 V | for the surface | LED_SMD:LED_Cree-XHP70_12V | LED?Cree?XHP70?12V* | http://www.cree.com/%7E/media/Files/Cree/LED%20Components%20and%20Modules/XLamp/Data%20and%20Binning/ds%20XHP70.pdf |
+LED_Cree_XHP70_12V
+@ led BIG6 | power LED of four, 6 V | for the surface | LED_SMD:LED_Cree-XHP70_6V | LED?Cree?XHP70?6V* | http://www.cree.com/%7E/media/Files/Cree/LED%20Components%20and%20Modules/XLamp/Data%20and%20Binning/ds%20XHP70.pdf |
+LED_Cree_XHP70_6V
+@ rgb TWO | red and green LED | for the surface | LED_SMD:LED_LiteOn_LTST-C235KGKRKT | *LTST*C235K* | https://optoelectronics.liteon.com/upload/download/DS22-2009-0219/LTST-C235KGKRKT.pdf |
+LTST-C235KGKRKT
+@ smart CHIP3 | red, green and blue LED with a chip | PLCC-4 5 x 5 mm | LED_SMD:LED_LiteOn_LTST-E563C_PLCC4_5.0x5.0mm_P3.2mm | LED*LiteOn*LTST?E563C*PLCC4*5.0x5.0mm*P3.2mm* | https://optoelectronics.liteon.com/upload/download/DS35-2018-0092/LTST-E563CHEGBW-AW.PDF |
+LiteOn_LTST-E563C
+@ smart CHIP5 | red, green and blue LED with a chip | 5 or 8 mm |  | LED*D5.0mm* LED*D8.0mm* | https://www.adafruit.com/product/1938 |
+NeoPixel_THT
+@ rgb SIX4 | red, green and blue LED, each with a Zener diode | PLCC-6 4.7 x 1.5 mm | LED_SMD:LED_Cree-PLCC6_4.7x1.5mm | LED*Cree*PLCC*4.7x1.5mm* | https://www.cree.com/led-components/media/documents/1381-QLS6AFKW.pdf |
+QLS6A-FKW
+@ smart SK6805 | red, green and blue LED with a chip | PLCC-4 2.4 x 2.7 mm | LED_SMD:LED_SK6805_PLCC4_2.4x2.7mm_P1.3mm | LED*SK6805*PLCC*2.4x2.7mm*P1.3mm* | https://cdn-shop.adafruit.com/product-files/3484/3484_Datasheet.pdf |
+SK6805
+@ smart SK6805 | red, green and blue LED with a chip | PLCC-4 3.5 x 3.5 mm | LED_SMD:LED_SK6812MINI_PLCC4_3.5x3.5mm_P1.75mm | LED*SK6812MINI*PLCC*3.5x3.5mm*P1.75mm* | https://cdn-shop.adafruit.com/product-files/2686/SK6812MINI_REV.01-1-2.pdf |
+SK6812MINI
+@ smart SK6805 | red, green and blue LED with a chip | PLCC-4 2 x 2 mm | LED_SMD:LED_WS2812B-2020_PLCC4_2.0x2.0mm | LED*WS2812*-2020_PLCC4* | https://cdn-shop.adafruit.com/product-files/4684/4684_WS2812B-2020_V1.3_EN.pdf |
+WS2812B-2020
+@ smart SK6812 | red, green and blue LED with a chip | 3.2 x 2.8 mm | LED_SMD:LED_SK6812MINI-E_3.2x2.8mm_P1.5mm_ReverseMount | LED?SK6812MINI?E?3.2x2.8mm?P1.5mm* | https://www.lcsc.com/datasheet/C5149201.pdf |
+SK6812MINI-E
+@ smart SK6812 | red, green and blue LED with a chip | PLCC-4 5 x 5 mm | LED_SMD:LED_SK6812_PLCC4_5.0x5.0mm_P3.2mm | LED*SK6812*PLCC*5.0x5.0mm*P3.2mm* | https://cdn-shop.adafruit.com/product-files/1138/SK6812+LED+datasheet+.pdf |
+SK6812
+@ rgb SIX5 | red, green and blue LED | for the surface | LED_SMD:LED_ROHM_SMLVN6 | LED*ROHM*SMLVN6* | https://www.rohm.com/datasheet/SMLVN6RGB1U |
+SMLVN6RGB
+@ smart WS2812 | red, green and blue LED with a chip | PLCC-6 5 x 5 mm | LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm | LED*WS2812*PLCC*5.0x5.0mm*P1.6mm* | http://www.world-semi.com/DownLoadFile/115 |
+WS2812S
+@ smart WS2812 | red, green and blue LED with a chip | PLCC-6 5 x 5 mm | LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm | LED*WS2812*PLCC*5.0x5.0mm*P1.6mm* | https://cdn-shop.adafruit.com/datasheets/WS2812.pdf |
+WS2812
+@ smart WS2812B | red, green and blue LED with a chip | PLCC-4 5 x 5 mm | LED_SMD:LED_WS2812B_PLCC4_5.0x5.0mm_P3.2mm | LED*WS2812*PLCC*5.0x5.0mm*P3.2mm* | https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf |
+WS2812B
+@ smart WS2813 | red, green and blue LED with a chip | PLCC-6 5 x 5 mm | LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm | LED*WS2812*PLCC*5.0x5.0mm*P1.6mm* | http://www.normandled.com/upload/201605/WS2813%20LED%20Datasheet.pdf |
+WS2813
+@ smart WS2822S | red, green and blue LED with a chip | PLCC-6 5 x 5 mm | LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm | LED*WS2812*PLCC*5.0x5.0mm*P1.6mm* | http://akizukidenshi.com/download/ds/worldsemi/WS2822S.pdf |
+WS2822S

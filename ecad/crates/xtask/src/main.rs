@@ -332,9 +332,15 @@ fn pack(symbols: &Path, footprints: &Path, name: &str) -> Result<(), Box<dyn Err
     };
     let mut packer = Packer::default();
     let mut sources = Vec::new();
+    let ours = ecad_standard::symbols();
     for library in tables(symbols).symbols {
         let folder = library.path.as_ref().ok_or("a library without a folder")?;
-        packer.add_symbols(&library.name, &library.description, &files(folder, "kicad_sym")?)?;
+        // Ours take the place of a whole library. Three of KiCad's have none of ours: see `part-symbols.md`.
+        if ours.iter().any(|l| l.name == library.name) {
+            continue;
+        }
+        let files = files(folder, "kicad_sym")?;
+        packer.add_symbols(&library.name, &library.description, &files)?;
         sources.push(library);
     }
     let mut libraries = Vec::new();
@@ -394,11 +400,26 @@ fn standard(_: Option<&Path>) -> Result<(), Box<dyn Error>> {
     Err("this needs `--features pack`".into())
 }
 
-/// Packs the footprints that need no data sheet.
+/// Packs the footprints and symbols that need no data sheet.
 #[cfg(feature = "pack")]
 fn standard(folder: Option<&Path>) -> Result<(), Box<dyn Error>> {
     let mut packer = ecad_library::pack::Packer::default();
     let mut count = 0;
+    let mut symbols = 0;
+    for library in ecad_standard::symbols() {
+        symbols += library.symbols.len();
+        let mut open = ecad_library::SymbolLibrary::open(library.name, &[])?;
+        for (name, text) in library.symbols {
+            let to = Path::new(library.name).with_extension("kicad_symdir").join(format!("{name}.kicad_sym"));
+            if let Some(folder) = folder {
+                let to = folder.join(&to);
+                std::fs::create_dir_all(to.parent().unwrap_or(folder))?;
+                std::fs::write(to, &text)?;
+            }
+            open.add_text(&to, text)?;
+        }
+        packer.add_symbol_library(library.name, library.description, &open)?;
+    }
     for library in ecad_standard::libraries() {
         count += library.footprints.len();
         if let Some(folder) = folder {
@@ -412,7 +433,7 @@ fn standard(folder: Option<&Path>) -> Result<(), Box<dyn Error>> {
     }
     let bytes = packer.write(compress);
     std::fs::write(Path::new(env!("CARGO_MANIFEST_DIR")).join("../library/data/standard.pack"), &bytes)?;
-    println!("{count} footprints, {} bytes", bytes.len());
+    println!("{count} footprints, {symbols} symbols, {} bytes", bytes.len());
     Ok(())
 }
 

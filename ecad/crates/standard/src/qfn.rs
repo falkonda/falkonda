@@ -5,8 +5,10 @@ use crate::draw::renamed;
 use ecad_package::{Density, Package, Pins, Size};
 
 /// For each pitch, how wide a contact is, and how long.
-pub(crate) const CONTACTS: [(f64, [f64; 2], [f64; 2]); 4] = [
+pub(crate) const CONTACTS: [(f64, [f64; 2], [f64; 2]); 5] = [
     (0.4, [0.15, 0.25], [0.3, 0.5]),
+    // Vishay's MLP44-24.
+    (0.45, [0.2, 0.3], [0.35, 0.45]),
     (0.5, [0.18, 0.3], [0.3, 0.5]),
     (0.65, [0.23, 0.35], [0.45, 0.75]),
     (0.8, [0.28, 0.4], [0.35, 0.75]),
@@ -360,6 +362,7 @@ pub(crate) fn all() -> Vec<(String, String)> {
                 width,
                 length,
                 rows,
+                between: None,
                 standard: "MO-220",
                 model,
             }));
@@ -383,12 +386,16 @@ pub(crate) struct Look {
     /// Across and down, as the metal.
     pub body: [f64; 2],
     pub pitch: f64,
+    /// 0 without.
     pub metal: [f64; 2],
     /// Of a contact.
     pub width: [f64; 2],
     pub length: [f64; 2],
     /// Contacts at the left, and as many at the right. The others are at the top and bottom.
     pub rows: u32,
+    /// JEDEC MO-241: the first contact is at the top, beside the left corner, and at the top and bottom
+    /// there is room for so many contacts between the two.
+    pub between: Option<u32>,
     pub standard: &'static str,
     /// Library and name of a 3D file.
     pub model: Option<(&'static str, &'static str)>,
@@ -396,9 +403,26 @@ pub(crate) struct Look {
 
 /// Without vias in the metal, and with them.
 pub(crate) fn files(chip: &Look) -> Vec<(String, String)> {
-    let Look { first, contacts, body, pitch, metal, width, length, rows, standard, model, .. } =
-        *chip;
+    let &Look {
+        first,
+        contacts,
+        body,
+        pitch,
+        metal,
+        width,
+        length,
+        rows,
+        between,
+        standard,
+        model,
+        ..
+    } = chip;
     let ([across, down], [x, y]) = (body, metal);
+    let room = between.unwrap_or(0);
+    let columns = contacts / 2 - rows + room;
+    let gaps =
+        [rows, 2 * rows + columns].into_iter().flat_map(|at| at + 2..at + 2 + room).collect();
+    let has_metal = x > 0.0;
     let name = chip.name.map_or_else(
         || format!("{first}-{contacts}-1EP_{across}x{down}mm_P{pitch}mm_EP{x}x{y}mm"),
         str::to_owned,
@@ -410,16 +434,23 @@ pub(crate) fn files(chip: &Look) -> Vec<(String, String)> {
         lead_width: Size::between(width[0], width[1]),
         inset: Size::default(),
         pitch,
-        pins: Pins { rows, columns: contacts / 2 - rows, ..Pins::default() },
-        middle: Some(metal.map(Size::exact)),
+        pins: Pins { rows, columns, gaps, ..Pins::default() },
+        middle: has_metal.then(|| metal.map(Size::exact)),
         is_turned: false,
     };
-    let made = package
+    let mut made = package
         .footprint(Density::Nominal)
         .unwrap_or_else(|e| panic!("the sizes of {name} are not those of a chip: {e:?}"));
+    if between.is_some() {
+        made.text = one_further(&made.text, contacts);
+    }
+    let middle = match has_metal {
+        true => format!("metal of {x} x {y} mm in the middle, "),
+        false => String::new(),
+    };
     let about = format!(
-        "{first}, {contacts} contacts, {across} x {down} mm, pitch {pitch} mm, metal of {x} x {y} mm in the middle, \
-         JEDEC {standard}, pads by IPC-7351B"
+        "{first}, {contacts} contacts, {across} x {down} mm, pitch {pitch} mm, {middle}JEDEC {standard}, \
+         pads by IPC-7351B"
     );
     let model = model.map_or(String::new(), |(library, body)| {
         format!(
@@ -432,8 +463,25 @@ pub(crate) fn files(chip: &Look) -> Vec<(String, String)> {
         (name, text)
     };
     let mut out = vec![write(&made.text, name.clone(), &about)];
-    if let Some(text) = crate::vias::with(&made.text, contacts + 1, metal) {
+    let vias =
+        has_metal.then_some(()).and_then(|()| crate::vias::with(&made.text, contacts + 1, metal));
+    if let Some(text) = vias {
         out.push(write(&text, name + "_ThermalVias", &format!("{about}, vias for its heat")));
+    }
+    out
+}
+
+/// The last contact becomes the first, and all others have the next number.
+fn one_further(text: &str, contacts: u32) -> String {
+    let mut parts = text.split("(pad \"");
+    let mut out = parts.next().unwrap_or_default().to_owned();
+    for part in parts {
+        let (number, rest) = part.split_once('"').expect("a number in quotes");
+        let number = match number.parse::<u32>() {
+            Ok(n) if n <= contacts => (n % contacts + 1).to_string(),
+            _ => number.to_owned(),
+        };
+        out += &format!("(pad \"{number}\"{rest}");
     }
     out
 }

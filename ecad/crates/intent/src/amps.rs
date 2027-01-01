@@ -26,12 +26,20 @@ pub fn of_regulator<'a>(value: &str, descriptions: impl Iterator<Item = &'a str>
     })
 }
 
-/// `Load Switch` or `Power Distribution Switch`, but not `Switching Regulator` or `4-Switch Boost`.
+/// `Load Switch`, `Power Distribution Switch` or `Switches a supply`, but not `Switching Regulator`, `4-Switch Boost`
+/// or the `2.5A switch` that is part of a regulator. An electronic fuse is one too.
 pub fn is_switch(text: &str) -> bool {
     let words: Vec<&str> = text.split(|c: char| !c.is_alphanumeric()).collect();
-    let is_number = |w: &str| w.parse::<u32>().is_ok();
-    let is_it = |i: usize| words[i].eq_ignore_ascii_case("switch") && (i == 0 || !is_number(words[i - 1]));
-    (0..words.len()).any(is_it)
+    let is = |i: usize, all: &[&str]| words.get(i).is_some_and(|w| all.iter().any(|a| w.eq_ignore_ascii_case(a)));
+    let is_part = |i: usize| {
+        let amps = words[i].trim_end_matches(['A', 'm']);
+        amps.parse::<u32>().is_ok() || is(i, &["the", "one", "with", "transistor", "outside"])
+    };
+    let is_supply = |i: usize| (i + 1..i + 5).any(|k| is(k, &["supply", "supplies", "ground"]));
+    let is_it = |i: usize| {
+        is(i, &["switch"]) && (i == 0 || !is_part(i - 1)) || is(i, &["switches"]) && is_supply(i)
+    };
+    (0..words.len()).any(is_it) || text.starts_with("Electronic fuse")
 }
 
 /// The first current in a text that is worth to be called a rating, such as `600mA` in
@@ -108,6 +116,10 @@ mod tests {
         let described = |d| of_regulator("AP22615", [d].into_iter());
         assert_eq!(described("Power Distribution Switch, High Side, 5.5 V, 3.6 A"), None);
         assert_eq!(described("4-Switch Buck-Boost, 3A"), Some(3.0));
+        assert_eq!(described("Switches the supply of a USB socket, limits the current, 3A"), None);
+        assert_eq!(described("Four switches for the supply, protect themselves, 2A"), None);
+        assert_eq!(described("Electronic fuse, 2.7V to 19V, 0.125A to 2A, SO-8"), None);
+        assert_eq!(described("Step-up switching regulator, 3-12V input, 2.5A switch, VSON-10"), Some(2.5));
     }
 
     #[test]
