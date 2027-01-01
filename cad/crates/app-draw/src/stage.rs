@@ -269,7 +269,7 @@ impl Stage {
         o.extend(l.shade);
         o.extend([c.x - r, c.y - r, c.x + r, c.y + r].map(|v| v as f32));
         o.extend([ground, reach * 0.05 + 1.0, reach * 0.22 + 4.0, up].map(|v| v as f32));
-        o.extend([(e.tan * e.w / e.high) as f32, e.tan as f32, 0.0, 0.0]);
+        o.extend([(e.tan * e.w / e.high) as f32, e.tan as f32, s.lamps as f32, s.lines as f32]);
         o.extend(v4(e.x, 0.0));
         o.extend(v4(e.y, 0.0));
         o.extend(v4(e.cam.t - n * (e.cam.t.dot(n) - cut[3]), e.reach * 2.0));

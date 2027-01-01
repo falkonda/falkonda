@@ -12,14 +12,14 @@ mod tester;
 mod zip;
 
 pub use assembly::{Assembly, assembly};
-pub use bom::{Line as PartsLine, parts_lines, parts_list, without_order_number};
+pub use bom::{Line as PartsLine, lines_of, parts_lines, parts_list, without_order_number};
 pub use drill::{DrillRun, DrillTool, Zeros, drill_runs, report};
 pub use excellon::{ExcellonOptions, excellon};
 pub use gerber::{
     GerberDrillOptions, GerberOptions, GerberPlaceOptions, between_copper, gerber_drills,
     gerber_places, gerbers,
 };
-pub use place::{PlaceOptions, Side, place, unescape};
+pub use place::{PlaceOptions, Side, is_placed, name_of, place, placement_of, unescape};
 pub use sorting::by_number;
 pub use stamp::Stamp;
 pub use tester::test_points;
@@ -56,6 +56,9 @@ pub fn origin(board: &Board) -> Pt {
 fn copper_layers(board: &Board) -> impl Iterator<Item = Layer> {
     let mut layers: Vec<_> =
         board.layers.iter().map(|l| l.layer).filter(|l| l.is_copper()).collect();
+    if ecad_board::is_on_metal(&board.doc) {
+        layers.retain(|l| !ecad_board::BEHIND_METAL.contains(l));
+    }
     layers.sort_by_key(|l| l.copper_depth());
     layers.into_iter()
 }

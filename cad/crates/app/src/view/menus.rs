@@ -49,17 +49,20 @@ pub fn slices(a: &App) -> Vec<Slice> {
     let all = || s("all", "All tools", act(|a| a.open_tools()));
     let own = || s("steps", "Its step", act(|a| { let id = a.work().and_then(|w| w.made_by(&w.sel.first()?.what)); if let Some(id) = id { a.pick(Sel::Step(id), false); } }));
     if let Some(q) = &w.asm {
-        if q.joining.is_some() { return vec![s("close", "Cancel", act(|a| { a.asm_escape(); })), fit()]; }
+        if q.joining.is_some() || q.cables.making.is_some() { return vec![s("close", "Cancel", act(|a| { a.asm_escape(); })), fit()]; }
         let undo = || Slice { off: !w.past.can_undo(), ..s("undo", "Undo", act(|a| a.undo())) };
         let asm = |icon, name, off: bool, does: Act| Slice { off, ..s(icon, name, does) };
         let few = q.doc.mech.components().len() < 2;
         return match q.sel[..] {
+            [crate::asm::On::Cable(_)] => vec![s("cable", "One more", act(|a| a.cable_start(app_doc::cables::Sort::Cable))), fit(), s("trash", "Delete", act(|a| a.asm_delete())), undo()],
             [crate::asm::On::Joint(j)] => vec![s("play", "Show it", act(move |a| a.show_joint(j))), s("angle", "Quarter", act(move |a| a.joint_quarter(j))), s("flip", "Turn over", act(move |a| a.joint_flip(j))), fit(), s("trash", "Delete", act(|a| a.asm_delete())), undo()],
+            [crate::asm::On::Link(l)] => vec![s("play", "Show it", act(move |a| a.show_link(l))), s("flip", "Other way", act(move |a| a.link_turn(l))), fit(), s("trash", "Delete", act(|a| a.asm_delete())), undo()],
             [crate::asm::On::Comp(c)] => vec![asm("joint", "Joint", few, act(|a| a.join_start())), s("part", "Open", act(move |a| a.open_comp(c))), s("copy", "One more", act(move |a| a.copy_comp(c))), s("eyeoff", "Hide", act(move |a| a.show_comp(c))), s("trash", "Delete", act(|a| a.asm_delete())), fit(), undo(), s("group", "Group", act(|a| a.group()))],
             _ => vec![asm("joint", "Joint", few, act(|a| a.join_start())), asm("explode", "Exploded view", few, act(|a| a.explode())), fit(), tool("section"), s("list", "Parts list", act(|a| a.show_list(true))), undo()],
         };
     }
     if w.sketch.is_some() { return crate::sketch::view::slices(a); }
+    if w.form.is_some() { return crate::form::view::slices(a); }
     if w.tool.is_some() { return vec![Slice { off: !a.tool_ready(), ..s("check", "OK", act(|a| a.image_done(true))) }, fit(), s("close", "Cancel", act(|a| a.image_done(false))), look()]; }
     match w.sel.first().map(|p| &p.what) {
         Some(Sel::Face(f)) if w.is_flat(f) => vec![tool("sketch"), tool("hole"), tool("round"), tool("section"), look(), tool("measure"), own(), tool("extrude")],

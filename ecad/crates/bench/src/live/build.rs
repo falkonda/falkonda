@@ -512,6 +512,11 @@ impl<'a> Plan<'a> {
         for (k, ([from, to], formula)) in fit.flows.iter().enumerate() {
             let formula = write(formula, fit.on.map_or(wired::Span { high: None, low: None }, |on| on.0));
             let (from, to) = (&nodes[*from], &nodes[*to]);
+            // Instead of the usual current there.
+            let own = self.bench.elements.iter().enumerate();
+            let usual = own.filter(|(_, e)| e.part == part && matches!(e.does, Does::Load { .. }) && self.node(e.ends[0]) == *from);
+            let usual: Vec<usize> = usual.map(|e| e.0).collect();
+            self.without.extend(usual);
             // No more than there is room for.
             let _ = writeln!(self.text, "Bw{part}c{k} {from} {to} I=min(max(0,{formula}),max(0,v({from},{to}))/20)");
         }
@@ -646,7 +651,8 @@ impl<'a> Plan<'a> {
         for (k, photo) in fit.photos.iter().enumerate() {
             let [c, e] = [photo.collector, photo.emitter].map(|p| &nodes[p]);
             let base = photo.base.map_or_else(|| format!("b{part}p{k}"), |p| nodes[p].clone());
-            // Its base is where the light makes a current. Two transistors in a row lose more.
+            // Its base is where the light makes a current. Two transistors in a row lose more. With
+            // 100 Ω and 2 mA it rises in 4 µs, as an LTV-817 does.
             let is_double = photo.ratio >= 4.0 && photo.base.is_none();
             let foot = if is_double { format!("e{part}p{k}") } else { e.clone() };
             if is_double {
@@ -654,7 +660,7 @@ impl<'a> Plan<'a> {
             }
             let _ = writeln!(
                 self.text,
-                "Qw{part}p{k} {c} {base} {foot} mphoto\nCw{part}p{k} {c} {base} 10p\n\
+                "Qw{part}p{k} {c} {base} {foot} mphoto\nCw{part}p{k} {c} {base} 15p\nCv{part}p{k} {base} {foot} 150p\n\
                  Rw{part}p{k} {base} {e} 1e7\nFw{part}p{k} {c} {base} Vw{part}l{} {:e}",
                 photo.lamp,
                 photo.ratio / 300.0

@@ -6,6 +6,7 @@ mod base;
 mod mesh;
 mod cases;
 mod check;
+mod clips;
 mod coils;
 mod curve;
 mod cutting;
@@ -17,6 +18,7 @@ mod fault;
 pub mod files;
 mod find;
 mod foreign;
+mod form;
 pub mod front;
 mod blank;
 mod frames;
@@ -24,8 +26,12 @@ mod gcode;
 mod going;
 pub mod guest;
 mod guide;
+mod helpers;
+mod inertia;
+mod joins;
 mod keys;
 mod kit;
+pub mod make;
 pub mod manual;
 mod measure;
 mod metal;
@@ -33,6 +39,7 @@ mod num;
 mod pace;
 mod paper;
 mod picture;
+mod rec;
 mod reel;
 mod norms;
 mod rounds;
@@ -43,6 +50,7 @@ mod plate;
 mod play;
 mod bench;
 mod mill;
+mod nest;
 mod print;
 mod script;
 mod send;
@@ -51,10 +59,13 @@ pub mod renew;
 pub mod lens;
 pub mod shot;
 mod sight;
-mod sleeper;
+mod sleeper; mod smooth;
 mod letter;
+#[cfg(target_os = "macos")]
+mod mac;
 mod sketch;
 mod table;
+mod tells;
 pub mod theme;
 mod tools;
 mod variants;
@@ -68,6 +79,8 @@ mod walk_tools;
 #[cfg(test)]
 mod walk_case;
 #[cfg(test)]
+mod walk_clips;
+#[cfg(test)]
 mod walk_picture;
 #[cfg(test)]
 mod walk_project;
@@ -77,6 +90,8 @@ mod walk_paper;
 mod walk_variants;
 #[cfg(all(test, unix))]
 mod walk_foreign;
+#[cfg(test)]
+mod walk_form;
 #[cfg(test)]
 mod walk_going;
 #[cfg(test)]
@@ -100,6 +115,8 @@ mod walk_lettering;
 #[cfg(test)]
 mod walk_corners;
 #[cfg(test)]
+mod walk_make;
+#[cfg(test)]
 mod walk_many;
 #[cfg(test)]
 mod walk_moving;
@@ -112,6 +129,8 @@ mod walk_rounds;
 #[cfg(test)]
 mod walk_faces;
 #[cfg(test)]
+mod walk_smooth;
+#[cfg(test)]
 mod walk_surfaces;
 #[cfg(test)]
 mod walk_thread;
@@ -119,6 +138,8 @@ mod walk_thread;
 mod walk_renew;
 #[cfg(test)]
 mod walk_text;
+#[cfg(test)]
+mod walk_tells;
 #[cfg(test)]
 mod walk_uses;
 #[cfg(test)]
@@ -130,6 +151,8 @@ mod walk_trial;
 #[cfg(test)]
 mod walk_asm;
 #[cfg(test)]
+mod walk_linking;
+#[cfg(test)]
 mod walk_stock;
 #[cfg(test)]
 mod walk_norms;
@@ -138,11 +161,19 @@ mod walk_metal;
 #[cfg(test)]
 mod walk_fasten;
 #[cfg(test)]
+mod walk_helpers;
+#[cfg(test)]
+mod walk_nest;
+#[cfg(test)]
 mod walk_print;
 #[cfg(test)]
 mod walk_mill;
 #[cfg(test)]
 mod walk_run;
+#[cfg(test)]
+mod walk_cables;
+#[cfg(test)]
+mod walk_howto;
 mod wear;
 mod window;
 mod words;
@@ -174,11 +205,16 @@ Pictures and videos from a PartScript, without a window (film --help says more):
 A product with a circuit board in it, its program and its motors, without a window (run --help says more):
   cad-app run product.cad press SW1 wait 3
 
+Assembly instructions, step by step, without a window (howto --help says more):
+  cad-app howto product.cad --pdf product.pdf
+
 Without a window, for checking:
   --do \"commands\"    click x y, click words, key Ctrl K, type text, drag x y dx dy, shot name.png, words, time
   --shot name.png    one picture of what is open
+  --make             whether it can be printed, milled, bent from a sheet and moulded, with the reasons
   --test             whether the part holds and how warm it gets, for the holds, loads and heat saved in the file
   --print            how long it prints, on which side, what will go wrong; with --printer mk4s --filament petg
+  --nest folder      lays all flat parts onto sheets, and writes a DXF for each sheet into the folder
   --gcode part.gcode the steps for the printer as a file, or part.3mf as it lies on the plate
   --mill             how it is milled, how long that takes, what will go wrong; with --machine router --stuff alu
                      and --gcode part.nc for the G-code with its setup sheet. Try it with care: no real machine has run it yet
@@ -196,7 +232,7 @@ pub fn main(me: Who, maker: Option<Box<dyn guest::Maker>>) {
     let Err(e) = run(me, maker, std::env::args().skip(1).collect()) else { return };
     eprintln!("{e}");
     // started from a menu nobody sees that line
-    if std::env::args().nth(1).is_none_or(|a| a != "film" && a != "run") && std::env::args().all(|a| a != "--do" && a != "--shot" && a != "--test" && a != "--print" && a != "--mill" && a != "--gcode") { desktop::message(&format!("{} could not go on", who().name), &e); }
+    if std::env::args().nth(1).is_none_or(|a| a != "film" && a != "run" && a != "cable" && a != "howto") && std::env::args().all(|a| a != "--do" && a != "--shot" && a != "--test" && a != "--make" && a != "--print" && a != "--mill" && a != "--gcode" && a != "--nest") { desktop::message(&format!("{} could not go on", who().name), &e); }
     std::process::exit(1);
 }
 /// The same with other words after the command, for a program that says itself what went wrong.
@@ -204,7 +240,9 @@ pub fn run(me: Who, maker: Option<Box<dyn guest::Maker>>, words: Vec<String>) ->
     let _ = WHO.set(me);
     // an older file may be called just like that
     if words.first().is_some_and(|w| w == "film") && (words.len() > 1 || !std::path::Path::new("film").exists()) { return if app_film::command::command(words.into_iter().skip(1))? { Ok(()) } else { Err("Nothing was made".into()) }; }
+    if words.first().is_some_and(|w| w == "cable") { return asm::flat::command(&words[1..]); }
     if words.first().is_some_and(|w| w == "run") && words.len() > 1 { return asm::running::command(&words[1..]); }
+    if words.first().is_some_and(|w| w == "howto") && words.len() > 1 { return asm::howto_out::command(&words[1..]); }
     // the order of these doesn't matter to whoever types them
     let mut mill = words.iter().any(|w| w == "--mill" || w == "--machine");
     let mut it = words.into_iter();
@@ -216,7 +254,9 @@ pub fn run(me: Who, maker: Option<Box<dyn guest::Maker>>, words: Vec<String>) ->
             "--version" => { println!("{} {}", who().name, who().version); return Ok(()); }
             "--do" => { let s = want()?; script = Some(script.map_or(s.clone(), |q| format!("{q};{s}"))); }
             "--shot" => { let s = want()?; script = Some(script.map_or(String::new(), |q| q + ";") + "shot " + &s); }
+            "--make" => { script = Some(script.map_or(String::new(), |q| q + ";") + "makes"); }
             "--test" => { script = Some(script.map_or(String::new(), |q| q + ";") + "stands"); }
+            "--nest" => { let s = want()?; script = Some(script.map_or(String::new(), |q| q + ";") + "nest " + &s); }
             "--print" => { script = Some(script.map_or(String::new(), |q| q + ";") + "print; printed"); }
             "--mill" => { mill = true; script = Some(script.map_or(String::new(), |q| q + ";") + "mill; milled"); }
             // --gcode is for the machine that is spoken of
@@ -239,7 +279,7 @@ pub fn run(me: Who, maker: Option<Box<dyn guest::Maker>>, words: Vec<String>) ->
     // whoever asks for the fast card always gets it, also if it has to be woken
     if power == Some(Power::Thrifty) || set.card != set::Card::Fast { sleeper::let_sleep(); }
     let power = power.unwrap_or(set.card.power());
-    let ready: Box<window::Ready> = Box::new(move |mut f, stands| { let real = stands.is_some(); if let Some(mut m) = maker { if let Some((w, i)) = stands { m.window(w, i); } f.app.guests.maker = Some(m); } let first = real && (f.app.uses_told(first) || f.app.asks.is_some()); f.app.look_at_shelf(); if !first { f.app.guests_lost(); } if first { f.app.begin(); } if sample { f.app.open_sample(); } if let Some(p) = &file { f.app.open_path(p.clone()); } if real { f.app.renews(); } if fault::ended() { f.app.tell("The program had to end by itself last time. Your work was saved before.", None); } f });
+    let ready: Box<window::Ready> = Box::new(move |mut f, stands| { let real = stands.is_some(); if let Some(mut m) = maker { if let Some((w, i)) = stands { m.window(w, i); } f.app.guests.maker = Some(m); } let first = real && (f.app.uses_told(first) || f.app.asks.is_some()); f.app.look_at_shelf(); if !first { f.app.guests_lost(); } if first { f.app.begin(); } if sample { f.app.open_sample(); } if let Some(p) = &file { f.app.open_path(p.clone()); } if real { f.app.renews(); } if fault::ended() { f.app.tell("The program had to end by itself last time. Your work was saved before.", fault::latest().map(|p| ("Report it", kit::act(move |a| a.open_tells(Some(&p)))))); } f });
     if let Some(s) = script {
         let mut f = Front::new(set, homes, Box::new(shot::Pocket::default()))?;
         if dark { f.app.set.shade = set::Shade::Dark; f.app.shade(); }

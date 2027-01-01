@@ -179,6 +179,9 @@ mod sheet {
     pub const UNKNOWN: [usize; 2] = [13, 23];
 }
 
+/// No bus has more nets.
+const MOST_WAYS: i32 = 1024;
+
 pub fn read(data: &[u8]) -> Option<Design> {
     if !is_schematic(data) || version(data) != VERSION {
         return None;
@@ -194,7 +197,7 @@ pub fn read(data: &[u8]) -> Option<Design> {
     design.border = settings.text(4 * 66, 40);
 
     // Fields and the nets of buses are one after the other.
-    let words = whole.lists[whole::FIELDS].0;
+    let words = whole.lists.get(whole::FIELDS).map_or(&[][..], |l| l.0);
     for word in words.split(|b| *b == 0) {
         let word = latin(word);
         if let Some((name, value)) = word.strip_prefix("Field\n").and_then(|w| w.split_once('\u{1}')) {
@@ -214,7 +217,10 @@ pub fn read(data: &[u8]) -> Option<Design> {
         if from >= 0 && count > 0 {
             let mut at = from as usize;
             let mut all = Vec::new();
-            for _ in 0..count {
+            for _ in 0..count.min(MOST_WAYS) {
+                if at >= words.len() {
+                    break;
+                }
                 let word = Record(words).text(at, 256);
                 at += word.len() + 1;
                 all.push(word);

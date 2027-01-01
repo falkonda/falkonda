@@ -31,10 +31,9 @@ pub fn run(schematic: &str, options: &[&str]) -> crate::Outcome {
     if write && let Some((pages, _)) = design.undo() {
         design.redo();
         crate::files::keep_pages(&design);
-        for page in pages {
-            let (path, page) = &design.pages[page];
-            ecad_sexpr::save(path, page.doc.write(Default::default()))?;
-        }
+        let files = pages.into_iter().map(|p| &design.pages[p]);
+        let files: Vec<_> = files.map(|(path, page)| (path, page.doc.write(Default::default()))).collect();
+        ecad_save::write_all(&files)?;
     }
     let done = if write { "given" } else { "to give" };
     eprintln!("{} new references {done}", renamed.len());

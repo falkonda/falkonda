@@ -45,6 +45,10 @@ pub enum Wish {
     Close,
     /// Only from an app inside another program: shows that program's own start.
     Home,
+    /// Only from an app inside another program: opens its page where one tells us something.
+    Problem,
+    /// Only from an app inside another program: something went wrong, and the work is still there.
+    Fault,
     /// Only from an app inside another program: shows what it says about its new versions.
     Newer,
     /// Only from an app inside another program: that program is to have these colours too.
@@ -117,15 +121,23 @@ fn open_another() -> std::io::Result<()> {
     Ok(())
 }
 
-fn show_folder(folder: &Path) -> std::io::Result<()> {
-    let program = if cfg!(windows) {
+pub(crate) fn show(what: &Path) -> std::io::Result<()> {
+    let is_page = what.to_str().is_some_and(|w| w.starts_with("https://"));
+    let program = if cfg!(windows) && is_page {
+        // The file manager opens a folder instead of a page whose address has a "?" in it.
+        "rundll32"
+    } else if cfg!(windows) {
         "explorer"
     } else if cfg!(target_os = "macos") {
         "open"
     } else {
         "xdg-open"
     };
-    let mut child = std::process::Command::new(program).arg(folder).spawn()?;
+    let mut call = std::process::Command::new(program);
+    if program == "rundll32" {
+        call.arg("url.dll,FileProtocolHandler");
+    }
+    let mut child = call.arg(what).spawn()?;
     // Nobody else waits for it to end.
     std::thread::spawn(move || child.wait());
     Ok(())
@@ -262,6 +274,8 @@ impl Desk {
                 Request::Title(name) => wishes.push(Wish::Title(name)),
                 Request::Shade(shade) => wishes.push(Wish::Shade(shade)),
                 Request::Home => wishes.push(Wish::Home),
+                Request::Problem => wishes.push(Wish::Problem),
+                Request::Fault => wishes.push(Wish::Fault),
                 Request::Newer => wishes.push(Wish::Newer),
                 Request::Restart { file, back } => {
                     self.closing = true;
@@ -274,7 +288,7 @@ impl Desk {
                 Request::Prefs => prefs::save(&self.app.prefs),
                 Request::FindCards => self.find_cards(),
                 Request::Show(folder) => {
-                    if let Err(e) = show_folder(&folder) {
+                    if let Err(e) = show(&folder) {
                         self.app.tell(format!("This cannot be shown: {e}"), true);
                     }
                 }
@@ -297,6 +311,17 @@ impl Desk {
                             "Programs",
                             &["hex", "elf", "bin", "uf2", "ihex", "py", "HEX", "ELF", "BIN", "UF2"],
                         );
+                    let dialog = match folder {
+                        Some(folder) => dialog.set_directory(folder),
+                        None => dialog,
+                    };
+                    self.ask(dialog, None);
+                }
+                Request::ChooseModel(folder) => {
+                    let dialog = rfd::AsyncFileDialog::new()
+                        .set_title("The model that the maker offers")
+                        .add_filter("Models for SPICE", &crate::maker::endings())
+                        .add_filter("All files", &["*"]);
                     let dialog = match folder {
                         Some(folder) => dialog.set_directory(folder),
                         None => dialog,
@@ -330,6 +355,16 @@ impl Desk {
                             "Touchstone",
                             &["s1p", "s2p", "s4p", "ts", "S1P", "S2P", "S4P"],
                         );
+                    let dialog = match folder {
+                        Some(folder) => dialog.set_directory(folder),
+                        None => dialog,
+                    };
+                    self.ask(dialog, None);
+                }
+                Request::ChooseSignalModel(folder) => {
+                    let dialog = rfd::AsyncFileDialog::new()
+                        .set_title("The signal model of a chip")
+                        .add_filter("IBIS files and archives", &["ibs", "IBS", "zip", "ZIP"]);
                     let dialog = match folder {
                         Some(folder) => dialog.set_directory(folder),
                         None => dialog,
@@ -375,7 +410,9 @@ impl Desk {
                 }
                 Request::ChooseOther => {
                     let dialog = rfd::AsyncFileDialog::new().set_title("The design to compare with");
-                    self.ask(dialog.add_filter("Boards and schematics", &["kicad_pcb", "kicad_sch"]), None);
+                    let dialog = dialog.add_filter("Boards and schematics", &["kicad_pcb", "kicad_sch"]);
+                    let all = [ecad_formats::FOR_FACTORY, &["art", "pho", "gbx", "GTL", "GBL", "GBR", "TXT", "ART"]].concat();
+                    self.ask(dialog.add_filter("Gerber and drill files, ODB++, or a zip of them", &all).add_filter("All files", &["*"]), None);
                 }
                 Request::NameTable(name) => {
                     let dialog = rfd::AsyncFileDialog::new().set_title("Save the table of parts");

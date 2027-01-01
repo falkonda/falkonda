@@ -1,5 +1,7 @@
 //! Surfaces: along lines, out of faces and flat shapes, sewn together, and made solid.
 use super::*;
+use super::net::join;
+use kern_script::kernel::Join;
 use app_doc::steps::{Extend, Patch, Pick, Ruled, Sew, Sheet, Thicken};
 
 impl Run<'_> {
@@ -131,18 +133,32 @@ impl Run<'_> {
     /// A surface over openings, sewn to the surfaces around them if it should be.
     pub(super) fn patch(&mut self, s: &Step, q: &Patch) -> Do<()> {
         if q.edges.is_empty() && q.bodies.is_empty() { return no("Pick the open edges around an opening, or a surface for all of its openings"); }
-        let bulge = if q.smooth { self.num(&q.bulge)? / 100.0 } else { 1.0 };
+        let bulge = if q.follows() { self.num(&q.bulge)? / 100.0 } else { 1.0 };
         if !(bulge > 1e-3) { return Err(Fault::new("The bulge has to be more than zero").fix("Use 100", Mend::Set(at(s.id, "bulge"), 100.0)).into()); }
         let on = self.rims(s.id, &q.edges, &q.bodies, "Pick the edges of an opening in it")?;
+        // the edges that go over in a way of their own
+        let mut odd: BTreeMap<(usize, usize), Join> = BTreeMap::new();
+        for (e, how) in &q.odd { odd.insert(self.edge(e)?, join(how)); }
+        let usual = join(&q.usual());
+        let how = |i: usize, e: usize| odd.get(&(i, e)).copied().unwrap_or(usual);
+        let mut inner = vec![];
+        for of in &q.through { inner.push(self.one_way(s.id, *of)?); }
+        self.did.leads.clone_from(&inner);
         for (i, e) in &on {
             let all = self.bodies[*i].body.edges()?;
-            if q.smooth && e.iter().any(|e| all.get(*e).is_some_and(|e| e.faces[0] != e.faces[1])) { return no("Two faces meet in this edge, so a smooth patch cannot know which one to follow. Choose Tight"); }
+            if e.iter().any(|k| all.get(*k).is_some_and(|e| e.faces[0] != e.faces[1]) && how(*i, *k) != Join::Touch) { return no("Two faces meet in this edge, so a smooth patch cannot know which one to follow. Choose Tight"); }
         }
+        self.did.joins = on.iter().flat_map(|(i, e)| {
+            let of = |j: Join| e.iter().copied().filter(|e| how(*i, *e) == j).collect::<Vec<_>>();
+            [(Join::Touch, app_doc::steps::Joint::Touch), (Join::Tangent, app_doc::steps::Joint::Flow), (Join::Curved, app_doc::steps::Joint::Bend)].map(|(j, w)| (self.bodies[*i].id, of(j), w))
+        }).filter(|w| !w.1.is_empty()).collect();
         let f = self.eng.own(s.id, 0);
-        let key = on.iter().fold(Mix::new("patch").num(bulge).int(u32::from(q.smooth)).int(f), |m, (i, e)| e.iter().fold(m.key(self.bodies[*i].key).int(number(e.len())), |m, e| m.int(number(*e)))).done();
+        let key = on.iter().fold(Mix::new("patch").num(bulge).int(f), |m, (i, e)| e.iter().fold(m.key(self.bodies[*i].key).int(number(e.len())), |m, e| m.int(number(*e)).int(how(*i, *e) as u32)));
+        let key = inner.iter().fold(key, |m, p| m.text(&format!("{p:?}"))).done();
         let made = {
-            let rims: Vec<(&Body, &[usize])> = on.iter().map(|(i, e)| (&self.bodies[*i].body, &e[..])).collect();
-            self.op(key, f, |cx| Occt.patch(cx, &rims, &[], q.smooth, bulge))?
+            let ways: Vec<(usize, Vec<usize>, Join)> = on.iter().flat_map(|(i, e)| [Join::Touch, Join::Tangent, Join::Curved].map(|j| (*i, e.iter().copied().filter(|e| how(*i, *e) == j).collect::<Vec<_>>(), j))).filter(|w| !w.1.is_empty()).collect();
+            let rims: Vec<(&Body, &[usize], Join)> = ways.iter().map(|(i, e, j)| (&self.bodies[*i].body, &e[..], *j)).collect();
+            self.op(key, f, |cx| Occt.patch(cx, &rims, &[], &inner, bulge))?
         };
         self.know_pieces(f, &made)?;
         let around: Vec<usize> = on.keys().copied().filter(|i| self.bodies[*i].body.sheet).collect();

@@ -55,6 +55,8 @@ pub enum Icon {
     Move,
     /// A new version of the app.
     Newer,
+    /// Something to be told to those who make the app.
+    Letter,
     Panels,
     Part,
     Plug,
@@ -117,6 +119,8 @@ pub enum Icon {
     Coil,
     Block,
     Repeat,
+    /// Equal parts in a ring.
+    Pattern,
     Shelf,
     Team,
     NewerPart,
@@ -171,6 +175,7 @@ pub enum Icon {
     Signal,
     Factory,
     Buy,
+    Soldering,
     Drawing,
     Print,
     Panel,
@@ -226,6 +231,7 @@ impl Icon {
             Icon::Flex => "M3.5 9 L9 9 C13 9 11 17 15 17 L20.5 17 M3.5 6 L3.5 12 M20.5 14 L20.5 20",
             Icon::Around => "M9 9 L15 9 L15 15 L9 15 Z M12 9 L12 6.5 M10 6.5 L14 6.5 M10 4 L14 4 M15 12 L17.5 12 M17.5 10 L20.5 10 L20.5 14 L17.5 14 Z M12 15 L12 17.5 M10 17.5 L14 17.5 M10 20 L14 20 M9 12 L4 12",
             Icon::Block => "M4 6 L20 6 L20 18 L4 18 Z M7.5 10 L11 10 L11 14 L7.5 14 Z M11 12 L20 12 M4 12 L7.5 12",
+            Icon::Pattern => "M12 6.4 A1.9 1.9 0 1 0 12 2.6 A1.9 1.9 0 1 0 12 6.4 M19.5 13.9 A1.9 1.9 0 1 0 19.5 10.1 A1.9 1.9 0 1 0 19.5 13.9 M12 21.4 A1.9 1.9 0 1 0 12 17.6 A1.9 1.9 0 1 0 12 21.4 M4.5 13.9 A1.9 1.9 0 1 0 4.5 10.1 A1.9 1.9 0 1 0 4.5 13.9 M15 5.2 A7.5 7.5 0 0 1 18.8 9 M18.8 15 A7.5 7.5 0 0 1 15 18.8 M9 18.8 A7.5 7.5 0 0 1 5.2 15 M5.2 9 A7.5 7.5 0 0 1 9 5.2",
             Icon::Repeat => "M4 4 L10 4 L10 10 L4 10 Z M14 14 L20 14 L20 20 L14 20 Z M13.5 7 L17 7 L17 11 M14.8 9 L17 11.2 L19.2 9 M4 14 L10 14 L10 20 L4 20 Z",
             Icon::Shelf => "M4 4 L4 20 M20 4 L20 20 M4 11.5 L20 11.5 M4 19 L20 19 M7.5 6.5 L7.5 11.5 M11 6.5 L11 11.5 M14 7 L16.5 11.5 M8 14.5 L15 14.5 L15 19",
             Icon::Team => "M6.5 5 L10.5 5 L10.5 9 L6.5 9 Z M3.5 19 L3.5 14 L5.5 12 L11.5 12 L13.5 14 L13.5 19 M14 5 L17.5 5 L17.5 9 L14 9 M16 12 L18.5 12 L20.5 14 L20.5 19",
@@ -288,6 +294,7 @@ impl Icon {
             Icon::Balance => "M4 4 L20 4 L20 20 L4 20 Z M8 8 L8 8.1 M12 8 L12 8.1 M16 8 L16 8.1 M8 12 L8 12.1 M12 12 L12 12.1 M16 12 L16 12.1 M8 16 L8 16.1 M12 16 L12 16.1 M16 16 L16 16.1",
             Icon::Backdrill => "M9 3.5 L15 3.5 L15 13.5 L12 17 L9 13.5 Z M9 7 L15 9.5 M9 11 L15 13.5 M4 20.5 L20 20.5",
             Icon::StepFile => "M5 3.5 L14 3.5 L19 8.5 L19 20.5 L5 20.5 Z M12 9.5 L15.5 11.3 L15.5 15 L12 16.8 L8.5 15 L8.5 11.3 Z M8.5 11.3 L12 13 L15.5 11.3 M12 13 L12 16.8",
+            Icon::Soldering => "M20.5 3.5 L14 10 M12.2 8.2 L15.8 11.8 L12.5 15 L9 11.5 Z M10.7 13.3 L6 18 M3.5 20.5 L13 20.5",
             Icon::Turning => "M12 4 L16.5 6.4 L16.5 11.3 L12 13.7 L7.5 11.3 L7.5 6.4 Z M4 14 C5 18 8.5 19.8 12 19.8 C15.5 19.8 18.5 18.2 19.8 15 M17 15.8 L20 14.3 L21 17.5",
             Icon::Meter => "M6 3.5 L18 3.5 L18 20.5 L6 20.5 Z M8.8 6.5 L15.2 6.5 L15.2 10.5 L8.8 10.5 Z M15 15.5 C15 17.2 13.7 18 12 18 C10.3 18 9 17.2 9 15.5 C9 13.9 10.3 13 12 13 C13.7 13 15 13.9 15 15.5 Z M12 15.5 L13.6 14.2",
             Icon::Tools => "M4 4 L9 4 L9 9 L4 9 Z M15 4 L20 4 L20 9 L15 9 Z M4 15 L9 15 L9 20 L4 20 Z M15 15 L20 15 L20 20 L15 20 Z",
@@ -345,6 +352,7 @@ impl Icon {
             Icon::Note => "M4 20 L10 13 M4 15.5 L4 20 L8.5 20 M11 4 L20 4 L20 13 L11 13 Z",
             Icon::Bus => "M4 7 L13 7 L13 20 M4 11 L9 11 L9 20 M17 4 L20 7 M13 12 L17 8 L20 8",
             Icon::Check => "M5 12.5 L10 17.5 L19 7",
+            Icon::Letter => "M3.5 6 L20.5 6 L20.5 18 L3.5 18 Z M4 6.5 L12 13 L20 6.5",
             Icon::Newer => {
                 "M20 12 C20 16.4 16.4 20 12 20 C7.6 20 4 16.4 4 12 C4 7.6 7.6 4 12 4 \
                  C16.4 4 20 7.6 20 12 Z M12 16 L12 8.5 M8.8 11.5 L12 8.3 L15.2 11.5"
@@ -500,13 +508,13 @@ mod tests {
             Ruler, Info, Pencil, Ohm, Width, Pads, TurnBack, OtherSide, Cut, Paste,
             Duplicate, Follow, Replace, Table, SelectAll, Net, Alike, Beside, Hash, Tidy,
             Usual, Names, Chip, Cross, Arrange, Whole, Compare, Flex, Around, Block,
-            Repeat, Shelf, Team, NewerPart, FromSheet, DrawSymbol, DrawPads, AddParts, Give, Variants, Route, Pair,
+            Repeat, Pattern, Shelf, Team, NewerPart, FromSheet, DrawSymbol, DrawPads, AddParts, Give, Variants, Route, Pair,
             Wishes, Rules, RoundOff, SquareOff, Fill, FillSome, Teardrop, NextLoose, Loose, Mistake,
             Repair, Returns, Pairs, Radio, Encase, Product, Remark, Review, Differs, SwitchOn,
             Plots, Heat, Spark, Broken, Hourglass, Analyzer, ZoomTo, Closer, Further, Front,
             Back, AllCopper, OnFront, OnBack, Switch, OpenSheet, SheetAbove, NextSheet, PreviousSheet, Signal,
-            Factory, Buy, Drawing, Print, Panel, Probes, Balance, Backdrill, StepFile, Turning,
-            Meter, Tools,
+            Factory, Buy, Soldering, Drawing, Print, Panel, Probes, Balance, Backdrill, StepFile, Turning,
+            Meter, Tools, Letter,
         ] {
             assert!(zeno::validate_svg(icon.path()).is_ok(), "{icon:?}");
             let p = icon.pixels(24);

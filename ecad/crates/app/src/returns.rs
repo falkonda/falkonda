@@ -1,6 +1,7 @@
 //! Where the current of a fast signal comes back, drawn over the board: it glows in the colour of the
 //! layer that it flows in, and dots go along with it. A panel says in words whether that is good.
 
+use ecad_say::{Said, Say, say};
 use crate::app::{App, Command};
 use crate::document::Target;
 use crate::film::Films;
@@ -56,7 +57,7 @@ struct One {
 }
 
 enum News {
-    One(Box<Result<One, String>>),
+    One(Box<Result<One, Said>>),
     /// All fast signals, the worst first.
     List(Vec<Brief>),
 }
@@ -68,7 +69,7 @@ pub(crate) struct Returns {
     /// The board that this is about, and the signal of it.
     board: Weak<Board>,
     net: Option<String>,
-    one: Option<Result<One, String>>,
+    one: Option<Result<One, Said>>,
     list: Vec<Brief>,
     /// The shown signal, and the list of all.
     running: Option<Receiver<News>>,
@@ -105,7 +106,7 @@ fn mm(a: Pt, b: Pt) -> f64 {
     a.distance(b) / f64::from(MM)
 }
 
-fn one(advisor: &Advisor, board: &Board, net: NetId) -> Result<One, String> {
+fn one(advisor: &Advisor, board: &Board, net: NetId) -> Result<One, Said> {
     let back = Back::of(advisor, board, net).map_err(|e| e.to_string())?;
     let name = |p: u32| board.footprints[p as usize].reference().to_owned();
     let [from, to] = back.ways[0].ends.map(|e| name(e.part));
@@ -203,7 +204,7 @@ impl App {
                 Ok(_) => {}
                 Err(TryRecvError::Empty) => break,
                 Err(TryRecvError::Disconnected) => {
-                    self.returns.one = Some(Err("this program has a fault there".to_owned()));
+                    self.returns.one = Some(Err(say!("this program has a fault there")));
                     self.returns.running = None;
                 }
             }
@@ -386,7 +387,7 @@ impl App {
                 let s = one.back.spread(self.returns.is_slow);
                 Ok((name, s.near, s.aside))
             }
-            Err(e) => Err(e),
+            Err(e) => Err(e.english()),
         })
     }
 }
@@ -572,7 +573,7 @@ fn shares(s: &Spread) -> Vec<(Layer, f64)> {
 }
 
 /// A line with a value at the right.
-fn fact(ui: &mut Ui, at: Area, y: &mut f32, words: &str, value: &str, swatch: Option<Color>) {
+fn fact(ui: &mut Ui, at: Area, y: &mut f32, words: impl Say, value: impl Say, swatch: Option<Color>) {
     let mut line = Area::new(at.x, *y, at.w, theme::ROW).inset(14.0, 0.0);
     *y += theme::ROW;
     if let Some(color) = swatch {
@@ -600,12 +601,12 @@ impl Returns {
         ui.scrolled("returns", rest, |ui, at| {
             let mut y = at.y;
             match &self.one {
-                None if is_busy || self.listing.is_some() => says(ui, at, &mut y, "Working…", theme::QUIET),
-                None => says(ui, at, &mut y, "No fast signal is known on this board. Click on any track to see where its current comes back.", theme::QUIET),
+                None if is_busy || self.listing.is_some() => says(ui, at, &mut y, say!("Working…"), theme::QUIET),
+                None => says(ui, at, &mut y, say!("No fast signal is known on this board. Click on any track to see where its current comes back."), theme::QUIET),
                 Some(Err(e)) => {
                     let name = self.net.as_deref().map_or("", short);
-                    says(ui, at, &mut y, &format!("{name}: {e}."), theme::WARNING);
-                    says(ui, at, &mut y, "Click on another track to see its current.", theme::QUIET);
+                    says(ui, at, &mut y, say!("{name}: {e}."), theme::WARNING);
+                    says(ui, at, &mut y, say!("Click on another track to see its current."), theme::QUIET);
                 }
                 Some(Ok(one)) => {
                     if let Some(p) = show_one(ui, doc, at, &mut y, one, self.is_slow, is_busy) {
@@ -616,22 +617,22 @@ impl Returns {
             if !self.list.is_empty() || self.listing.is_some() {
                 let bad = self.list.iter().filter(|b| b.harm.is_some()).count();
                 let count = match (self.listing.is_some(), bad) {
-                    (true, _) => "Working…".to_owned(),
-                    (false, 0) => format!("all {} fine", self.list.len()),
-                    (false, n) => format!("{n} of {} not fine", self.list.len()),
+                    (true, _) => say!("Working…"),
+                    (false, 0) => say!("all {} fine", self.list.len()),
+                    (false, n) => say!("{n} of {} not fine", self.list.len()),
                 };
-                head(ui, at, &mut y, "Fast signals, the worst first", &count);
+                head(ui, at, &mut y, say!("Fast signals, the worst first"), &count);
             }
             let few = if self.is_whole || self.list.len() <= FEW + 1 { self.list.len() } else { FEW };
             for b in &self.list[..few] {
                 let is_now = self.net.as_ref() == Some(&b.net);
-                let (inner, clicked) = row(ui, at, &mut y, theme::ROW, ("signal back", &b.net));
+                let (inner, clicked) = row(ui, at, &mut y, theme::ROW, (say!("signal back"), &b.net));
                 let (value, color) = match b.harm {
-                    Some((_, Some(far))) => (format!("{far:.0} mm aside"), theme::WARNING),
-                    Some((_, None)) => ("no way across".to_owned(), theme::WARNING),
-                    None if b.is_open => ("not connected".to_owned(), theme::QUIET),
-                    None if b.is_pair => ("pair, fine".to_owned(), theme::QUIET),
-                    None => ("fine".to_owned(), theme::QUIET),
+                    Some((_, Some(far))) => (say!("{far:.0} mm aside"), theme::WARNING),
+                    Some((_, None)) => (say!("no way across"), theme::WARNING),
+                    None if b.is_open => (say!("not connected"), theme::QUIET),
+                    None if b.is_pair => (say!("pair, fine"), theme::QUIET),
+                    None => (say!("fine"), theme::QUIET),
                 };
                 let style = text(theme::BODY, theme::TEXT);
                 let used = ui.text(inner, Side::Right, &value, text(theme::BODY, color));
@@ -642,14 +643,17 @@ impl Returns {
                 }
             }
             if few < self.list.len() {
-                let (inner, clicked) = row(ui, at, &mut y, theme::ROW, "more signals back");
-                let words = format!("{} more", self.list.len() - few);
+                let (inner, clicked) = row(ui, at, &mut y, theme::ROW, say!("more signals back"));
+                let words = say!("{} more", self.list.len() - few);
                 ui.text(inner, Side::Left, &words, text(theme::SMALL, theme::QUIET));
                 self.is_whole |= clicked;
             }
             y += 10.0;
-            let any = if self.one.is_some() { "Click on any track to see its current. " } else { "" };
-            says(ui, at, &mut y, &format!("{any}Worked out from the copper as it is filled. What it can't know is how the current goes on inside of the chips."), theme::QUIET);
+            let words = match self.one {
+                Some(_) => say!("Click on any track to see its current. Worked out from the copper as it is filled. What it can't know is how the current goes on inside of the chips."),
+                None => say!("Worked out from the copper as it is filled. What it can't know is how the current goes on inside of the chips."),
+            };
+            says(ui, at, &mut y, words, theme::QUIET);
             y - at.y
         });
         pressed
@@ -670,8 +674,8 @@ fn show_one(
     let mut name = Area::new(at.x, *y, at.w, theme::ROW).inset(14.0, 0.0);
     *y += theme::ROW + 4.0;
     let far = match is_busy {
-        true => "Working…".to_owned(),
-        false => format!("{} to {}, {:.0} mm", one.from, one.to, back.ways[0].length()),
+        true => say!("Working…"),
+        false => say!("{} to {}, {:.0} mm", one.from, one.to, back.ways[0].length()),
     };
     let used = ui.text(name, Side::Right, &far, text(theme::SMALL, theme::QUIET));
     name.cut_right(used + 8.0);
@@ -686,7 +690,7 @@ fn show_one(
         *y += 40.0;
         let half = (choice.w - 6.0) / 2.0;
         for (i, (label, slow)) in
-            [("As it is, fast", false), ("If it were slow", true)].into_iter().enumerate()
+            [(say!("As it is, fast"), false), (say!("If it were slow"), true)].into_iter().enumerate()
         {
             let place = Area::new(choice.x + i as f32 * (half + 6.0), choice.y, half, choice.h);
             if ui.button(
@@ -719,18 +723,18 @@ fn show_one(
                 break;
             }
         }
-        head(ui, at, y, "Where it leaves its way", "click to look there");
+        head(ui, at, y, say!("Where it leaves its way"), say!("click to look there"));
         for (i, t) in back.troubles.iter().enumerate().take(PLACES) {
-            let (mut inner, clicked) = row(ui, at, y, theme::ROW, ("trouble back", i));
+            let (mut inner, clicked) = row(ui, at, y, theme::ROW, (say!("trouble back"), i));
             let mark = inner.cut_left(20.0);
             ui.fill(Area::new(mark.x, mark.y + mark.h / 2.0 - 5.0, 10.0, 10.0), 2.0, of_trouble(t));
             let kind = match t.key {
-                "return-via" => "Change of layer",
-                "no-ground" => "No copper below",
-                _ => "Gap",
+                "return-via" => say!("Change of layer"),
+                "no-ground" => say!("No copper below"),
+                _ => say!("Gap"),
             };
-            let far = t.aside.map_or("no way across".to_owned(), |a| format!("{a:.0} mm aside"));
-            let value = if t.is_flaw() { far } else { format!("{far}, harmless") };
+            let far = t.aside.map_or(say!("no way across"), |a| say!("{a:.0} mm aside"));
+            let value = if t.is_flaw() { far } else { say!("{far}, harmless") };
             ui.text(inner, Side::Right, &value, text(theme::BODY, if t.is_flaw() { theme::WARNING } else { theme::QUIET }));
             ui.text(inner, Side::Left, kind, text(theme::BODY, theme::TEXT));
             if clicked {
@@ -739,13 +743,13 @@ fn show_one(
         }
     }
     if back.ways.len() == 1 {
-        head(ui, at, y, if is_slow { "If it were slow" } else { "Its loop" }, "");
-        let within = format!("Within {} mm of the track", ecad_bench::three(back.reach));
+        head(ui, at, y, if is_slow { say!("If it were slow") } else { say!("Its loop") }, "");
+        let within = say!("Within {} mm of the track", ecad_bench::three(back.reach));
         fact(ui, at, y, &within, &format!("{:.0} %", 100.0 * s.near), None);
-        fact(ui, at, y, "Area between way and way back", &square_mm(s.area), None);
-        fact(ui, at, y, "At best it could be", &square_mm(back.least), None);
+        fact(ui, at, y, say!("Area between way and way back"), &square_mm(s.area), None);
+        fact(ui, at, y, say!("At best it could be"), &square_mm(back.least), None);
         if !one.caps.is_empty() && !is_slow {
-            fact(ui, at, y, "Through capacitors", &one.caps.join(", "), None);
+            fact(ui, at, y, say!("Through capacitors"), &one.caps.join(", "), None);
         }
     }
     let mut on: Vec<String> = Vec::new();
@@ -757,13 +761,13 @@ fn show_one(
             }
         }
     }
-    head(ui, at, y, "Drawn on the board", "");
-    let on = if on.len() > 3 { format!("{} layers", on.len()) } else { on.join(", ") };
-    fact(ui, at, y, "The signal", &on, Some(theme::TEXT));
+    head(ui, at, y, say!("Drawn on the board"), "");
+    let on = if on.len() > 3 { say!("{} layers", on.len()) } else { on.join(", ").into() };
+    fact(ui, at, y, say!("The signal"), &on, Some(theme::TEXT));
     // The two lines of a pair do most of it by themselves.
     let whole = if back.ways.len() == 2 { 1.0 - s.near } else { 1.0 };
     for (layer, part) in shares(s) {
-        let words = format!("Back in {}", doc.layer_name(layer));
+        let words = say!("Back in {}", doc.layer_name(layer));
         fact(ui, at, y, &words, &format!("{:.0} %", 100.0 * part * whole), Some(glows_in(layer)));
     }
     pressed

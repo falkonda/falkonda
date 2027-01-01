@@ -1,4 +1,4 @@
-From 188550a244ffcb4b684b80c5fd2334a8cee83278 Mon Sep 17 00:00:00 2001
+From 6b94f77379a9b9403b4c6555a0e1475653561c85 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Thu, 31 Dec 2026 20:22:48 +0000
 Subject: [PATCH] occt-mesh: a face that fills its whole rectangle becomes a
@@ -7,27 +7,29 @@ Subject: [PATCH] occt-mesh: a face that fills its whole rectangle becomes a
 Sweeps, springs, pipes and lofts. Long thin triangles were halved again and again: 327,000 of them in 2.5 s for a spring
 with a wire of 1 mm, and a minute for one of 0.01 mm. The bounds of distance and angle are the same.
 ---
- crates/occt-mesh/src/face_discret.rs |  32 +++
- crates/occt-mesh/src/grid.rs         | 371 +++++++++++++++++++++++++++
- crates/occt-mesh/src/lib.rs          |   1 +
- 3 files changed, 404 insertions(+)
+ crates/occt-mesh/src/face_discret.rs   |  33 ++
+ crates/occt-mesh/src/grid.rs           | 402 +++++++++++++++++++++++++
+ crates/occt-mesh/src/lib.rs            |   1 +
+ crates/occt-mesh/src/range_splitter.rs |  30 +-
+ 4 files changed, 464 insertions(+), 2 deletions(-)
  create mode 100644 crates/occt-mesh/src/grid.rs
 
 diff --git a/crates/occt-mesh/src/face_discret.rs b/crates/occt-mesh/src/face_discret.rs
-index 67558de..fd23f99 100644
+index 67558de..69ec02e 100644
 --- a/crates/occt-mesh/src/face_discret.rs
 +++ b/crates/occt-mesh/src/face_discret.rs
-@@ -589,6 +589,9 @@ impl FaceMesher {
+@@ -589,6 +589,10 @@ impl FaceMesher {
          if !self.init_data_structure(face, edges, face_idx, params) {
              return;
          }
-+        if deflection_control && params.control_surface_deflection && self.as_grid(face, edges, params) {
++        let round = self.splitter.as_ref().is_some_and(|s| s.kind == SplitterKind::Torus);
++        if (deflection_control || round) && params.control_surface_deflection && self.as_grid(face, edges, params) {
 +            return;
 +        }
          let mut vertex_order: Vec<usize> = (1..=self.nodes_map.len()).collect();
          let (cu, cv) = match (&self.splitter, &face.surface) {
              (Some(sp), Some(surf)) => cells_count(
-@@ -625,6 +628,35 @@ impl FaceMesher {
+@@ -625,6 +629,35 @@ impl FaceMesher {
          self.commit_surface_triangulation(face);
      }
  
@@ -65,10 +67,10 @@ index 67558de..fd23f99 100644
          if tris_keys.is_empty() {
 diff --git a/crates/occt-mesh/src/grid.rs b/crates/occt-mesh/src/grid.rs
 new file mode 100644
-index 0000000..15394d7
+index 0000000..2c1fc24
 --- /dev/null
 +++ b/crates/occt-mesh/src/grid.rs
-@@ -0,0 +1,371 @@
+@@ -0,0 +1,402 @@
 +// SPDX-License-Identifier: LGPL-2.1-only WITH OCCT-exception-1.0
 +
 +//! Triangles for a face that fills a whole rectangle of its surface, such as a sweep, a spring, a pipe or a loft. OCCT halves
@@ -124,6 +126,12 @@ index 0000000..15394d7
 +        at.sort_by(f64::total_cmp);
 +        let near = 1e-9 * (at[at.len() - 1] - at[0]);
 +        at.dedup_by(|b, a| *b - *a <= near);
++        // close to both ends the lines may have to stand much closer than between them
++        let e = at.len() - 1;
++        let (a, b) = (at[1] - at[0], at[e] - at[e - 1]);
++        let more = [0.03, 0.1, 0.3].map(|f| [at[0] + a * f, at[e] - b * f]);
++        at.extend(more.into_iter().flatten());
++        at.sort_by(f64::total_cmp);
 +        let (mut r, mut k) = (0, 0);
 +        let dense = at
 +            .windows(2)
@@ -225,6 +233,15 @@ index 0000000..15394d7
 +    if sides.iter().map(|s| s.len() - 1).sum::<usize>() != links || rims.len() != links {
 +        return None;
 +    }
++    // how far it is from each point to the next ones along the right and the left, and along the bottom and the top
++    let mut steps = [vec![0.0f64; rims.len()], vec![0.0f64; rims.len()]];
++    for (k, s) in sides.iter().enumerate() {
++        for w in s.windows(2) {
++            for (_, i) in w {
++                steps[k / 2][*i] = steps[k / 2][*i].max(w[1].0 - w[0].0);
++            }
++        }
++    }
 +    let [left, right, bottom, top] = &sides;
 +    let geom = face.surface.geom_surface()?;
 +    let look = Look { face, geom, least: params.min_size * params.min_size, turn: params.angle_interior };
@@ -257,8 +274,11 @@ index 0000000..15394d7
 +        let at = |i: usize| if i < rims.len() { &rims[i] } else { &inside[i - rims.len()] };
 +        let no = |i: usize, j: usize| rims.len() + i * n + j;
 +        let mut tri: Vec<[usize; 3]> = Vec::with_capacity(2 * (m + 1) * (n + 1) + 4);
++        // from here on the triangles stand beside the bottom and the top, and from there on beside the right and the left
++        let (mut low, mut side) = (0, 0);
 +        if n == 0 {
 +            zip(bottom, top, &mut tri);
++            side = tri.len();
 +        } else if m == 0 {
 +            zip(right, left, &mut tri);
 +        } else {
@@ -274,9 +294,11 @@ index 0000000..15394d7
 +            }
 +            let row = |j: usize| (0..m).map(|i| (us[i], no(i, j))).collect::<Vec<_>>();
 +            let column = |i: usize| (0..n).map(|j| (vs[j], no(i, j))).collect::<Vec<_>>();
++            low = tri.len();
 +            zip(bottom, &row(0), &mut tri);
-+            zip(right, &column(m - 1), &mut tri);
 +            zip(&back(top), &back(&row(n - 1)), &mut tri);
++            side = tri.len();
++            zip(right, &column(m - 1), &mut tri);
 +            zip(&back(left), &back(&column(0)), &mut tri);
 +        }
 +        let (mut wide, mut high) = (vec![0.0; across.dense.len()], vec![0.0; along.dense.len()]);
@@ -286,8 +308,25 @@ index 0000000..15394d7
 +        let sides = |p: &Pnt2d| {
 +            [(p.x() - face.u.0).min(face.u.1 - p.x()) <= near.0, (p.y() - face.v.0).min(face.v.1 - p.y()) <= near.1]
 +        };
-+        let mut ask = |x: bool, y: bool, a: &Pnt2d, b: &Pnt2d, times: f64| {
-+            let (x, y) = look.ways(a, b, x, y);
++        // no longer along the rim than the steps on it
++        let tight = |w: usize, l: &[usize], (x, y): (f64, f64)| {
++            let long = if w == 0 { y } else { x }.abs();
++            l.iter().any(|i| *i < rims.len() && long <= 1.01 * steps[w][*i])
++        };
++        // Beside a rim its points are the size of the triangles along it. Only a line closer to it helps there, `off` is the way
++        // to it: `None` inside.
++        let mut ask = |off: Option<usize>, a: &Pnt2d, b: &Pnt2d, far: f64, times: f64| {
++            let (x, y, times) = match off {
++                None => {
++                    let (x, y) = look.ways(a, b);
++                    (x, y, times)
++                }
++                Some(w) if far >= face.deflection => (w == 0, w == 1, (1.03 * far / face.deflection).clamp(times, 6.0)),
++                Some(w) => {
++                    let [x, y] = look.bends(a, b);
++                    (w == 0 && x > 1.0, w == 1 && y > 1.0, times)
++                }
++            };
 +            if x {
 +                across.closer(&mut wide, a.x(), b.x(), times);
 +            }
@@ -296,14 +335,10 @@ index 0000000..15394d7
 +            }
 +            x || y
 +        };
-+        for t in &tri {
++        for (i, t) in tri.iter().enumerate() {
++            let off = if i < low { None } else if i < side { Some(1) } else { Some(0) };
 +            let p = t.map(at);
 +            let on = [0, 1, 2].map(|k| if t[k] < rims.len() { sides(&p[k].0) } else { [false; 2] });
-+            // the points on a rim stay where they are: only lines closer to it make a triangle there smaller
-+            let free = |l: &[usize], far: f64| {
-+                let f = [0, 1].map(|w| !l.iter().any(|k| on[*k][1 - w]));
-+                if f == [false; 2] { [far > face.deflection; 2] } else { f }
-+            };
 +            for (a, b) in [(0, 1), (1, 2), (2, 0)] {
 +                // each line inside is seen from both sides, the rims are as they are
 +                let rim = on[a][0] && on[b][0] && (p[a].0.x() - p[b].0.x()).abs() <= near.0
@@ -313,8 +348,8 @@ index 0000000..15394d7
 +                }
 +                let (far, times) = look.line(p[a], p[b], &normals[t[a]], &normals[t[b]])?;
 +                worst = worst.max(far);
-+                let [x, y] = free(&[a, b], far);
-+                if times > 1.0 && (ask(x, y, &p[a].0, &p[b].0, times) || far > 2.0 * face.deflection) {
++                let off = off.filter(|w| tight(*w, &[t[a], t[b]], (p[a].0.x() - p[b].0.x(), p[a].0.y() - p[b].0.y())));
++                if times > 1.0 && ask(off, &p[a].0, &p[b].0, far, times) {
 +                    fine = false;
 +                }
 +            }
@@ -325,8 +360,8 @@ index 0000000..15394d7
 +                let least = |l: [f64; 3]| l[0].min(l[1]).min(l[2]);
 +                let most = |l: [f64; 3]| l[0].max(l[1]).max(l[2]);
 +                let (a, b) = (Pnt2d::new(least(xs), least(ys)), Pnt2d::new(most(xs), most(ys)));
-+                let [x, y] = free(&[0, 1, 2], far);
-+                if ask(x, y, &a, &b, times) || far > 2.0 * face.deflection {
++                let off = off.filter(|w| tight(*w, t, (a.x() - b.x(), a.y() - b.y())));
++                if ask(off, &a, &b, far, times) {
 +                    fine = false;
 +                }
 +            }
@@ -392,16 +427,14 @@ index 0000000..15394d7
 +        };
 +        turn.max(square_deflection_of_segment(&x, &y, &m).sqrt() / self.face.deflection)
 +    }
-+    /// Which way lines should stand closer between two points, of the ways that are free: where the surface bends, or both. If
-+    /// one way is not free, the bends in the other may be small enough already.
-+    fn ways(&self, a: &Pnt2d, b: &Pnt2d, free_x: bool, free_y: bool) -> (bool, bool) {
++    /// The bends from one point to another, one way and the other.
++    fn bends(&self, a: &Pnt2d, b: &Pnt2d) -> [f64; 2] {
 +        let (u, v) = ((a.x() + b.x()) / 2.0, (a.y() + b.y()) / 2.0);
-+        let x = if free_x { self.bend(Pnt2d::new(a.x(), v), Pnt2d::new(b.x(), v)) } else { 0.0 };
-+        let y = if free_y { self.bend(Pnt2d::new(u, a.y()), Pnt2d::new(u, b.y())) } else { 0.0 };
-+        if !(free_x && free_y) {
-+            // the bends the other way are up to the rim
-+            return (x > 1.0, y > 1.0);
-+        }
++        [self.bend(Pnt2d::new(a.x(), v), Pnt2d::new(b.x(), v)), self.bend(Pnt2d::new(u, a.y()), Pnt2d::new(u, b.y()))]
++    }
++    /// Which way lines should stand closer between two points: where the surface bends, or both.
++    fn ways(&self, a: &Pnt2d, b: &Pnt2d) -> (bool, bool) {
++        let [x, y] = self.bends(a, b);
 +        let most = x.max(y);
 +        (x >= 0.3 * most, y >= 0.3 * most)
 +    }
@@ -452,6 +485,54 @@ index 4d9e82d..f77285d 100644
  pub mod incremental_mesh;
  pub mod mesh_tool;
  pub mod model_builder;
+diff --git a/crates/occt-mesh/src/range_splitter.rs b/crates/occt-mesh/src/range_splitter.rs
+index cff2cb3..0826272 100644
+--- a/crates/occt-mesh/src/range_splitter.rs
++++ b/crates/occt-mesh/src/range_splitter.rs
+@@ -163,8 +163,8 @@ impl RangeSplitter {
+             self.is_valid = false;
+             return;
+         }
+-        let len_u = self.compute_length_u();
+-        let len_v = self.compute_length_v();
++        let len_u = self.compute_length_u().max(self.winding(true));
++        let len_v = self.compute_length_v().max(self.winding(false));
+         self.is_valid = len_u > precision::p_confusion() && len_v > precision::p_confusion();
+         if self.is_valid {
+             self.compute_tolerance();
+@@ -225,6 +225,32 @@ impl RangeSplitter {
+         self.delta.1 = diff_v / if len_v < self.tolerance.1 { 1.0 } else { len_v };
+     }
+ 
++    /// How long a surface is that winds around more than once, such as the flank of a thread. The 20 steps of
++    /// `compute_length_u` and `compute_length_v` jump from turn to turn there, and the triangles then join one turn to another.
++    /// 0 for all others.
++    fn winding(&self, along_u: bool) -> f64 {
++        if self.kind != SplitterKind::Nurbs {
++            return 0.0;
++        }
++        let parts = if along_u { self.surface.u_intervals(GeomAbsShape::CN) } else { self.surface.v_intervals(GeomAbsShape::CN) };
++        let ((from, to), (a, b)) = if along_u { (self.range_u, self.range_v) } else { (self.range_v, self.range_u) };
++        let steps = 4 * parts.map_or(0, |l| l.iter().filter(|k| **k > from && **k < to).count()).min(5000);
++        if steps <= 20 {
++            return 0.0;
++        }
++        let across = (a + b) / 2.0;
++        let way = |n: usize| {
++            let at = |i: usize| {
++                let x = from + (to - from) * i as f64 / n as f64;
++                if along_u { self.surface.d0(x, across) } else { self.surface.d0(across, x) }
++            };
++            let l: Vec<Pnt> = (0..=n).filter_map(|i| at(i).ok()).collect();
++            l.windows(2).map(|w| w[0].distance(&w[1])).sum::<f64>()
++        };
++        let long = way(steps);
++        if long > 1.5 * way(20) { long } else { 0.0 }
++    }
++
+     fn compute_length_u(&self) -> f64 {
+         let mut longu = 0.0;
+         let du = 0.05 * (self.range_u.1 - self.range_u.0);
 -- 
 2.43.0
 

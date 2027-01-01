@@ -57,7 +57,7 @@ pub fn run(file: &str, folder: &str, words: &[&str]) -> crate::Outcome {
     let folder = Path::new(folder);
     std::fs::create_dir_all(folder)?;
     let files = ecad_finish::panel_files(&list.designs(&boards, &names), &panel, &name);
-    ecad_sexpr::save_all(files.iter().map(|f| (folder.join(&f.name), &f.bytes)))?;
+    ecad_save::write_all(&files.iter().map(|f| (folder.join(&f.name), &f.bytes)).collect::<Vec<_>>())?;
     println!("wrote {} files to {}", files.len(), folder.display());
     if is_kept {
         println!("  As chosen in {}. Options here would take its place", List::file(path).display());

@@ -1,5 +1,6 @@
 //! What an assembly is made of: components, the connectors on them, joints, and links between the numbers of joints.
 
+use crate::law::Law;
 use crate::lead::Went;
 use crate::pose::{Place, Rt};
 use crate::words::{Refusal, say};
@@ -268,8 +269,28 @@ impl JointId {
     pub fn val(self, k: u8) -> Val { Val { joint: self, k } }
 }
 
+/// What a link stands for. The numbers in it are what somebody sees and types, [`Link::ratio`] is what counts, with its sign.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub enum How {
+    /// Nothing but a ratio.
+    #[default]
+    Plain,
+    /// Two gears, by their teeth or by their diameters. `inside`: the second one is a ring around the first, or the other way round.
+    Gears { a: f64, b: f64, teeth: bool, inside: bool },
+    /// Two pulleys on a belt or two sprockets on a chain, by their teeth or by their diameters.
+    Belt { a: f64, b: f64, teeth: bool, crossed: bool },
+    /// A pinion and its rack, or a spindle and its nut: so many mm for each full turn.
+    Rack { turn: f64 },
+    /// A cam and its follower. The ratio does not count here.
+    Cam(Law),
+}
+impl How {
+    /// The ratio without its sign, where it follows from these numbers.
+    pub fn rate(&self) -> Option<f64> { match *self { Self::Gears { a, b, .. } | Self::Belt { a, b, .. } => Some(a / b), Self::Rack { turn } => Some(turn / 360.0), Self::Plain | Self::Cam(_) => None } }
+}
+
 /// Ties one number of a joint to another one, like gears, a belt or a rack: `to = ratio · from + offset`, in degrees and mm.
-/// [`ratio`](crate::ratio) works out the ratio.
+/// [`ratio`](crate::ratio) works out the ratio. For a cam it is `to = law(from) + offset`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Link {
     pub id: LinkId,
@@ -279,6 +300,32 @@ pub struct Link {
     pub ratio: f64,
     pub offset: f64,
     pub on: bool,
+    pub how: How,
+    /// More numbers that add to it, each by its own ratio: the arm that carries the planets of a gearbox.
+    pub with: Vec<(Val, f64)>,
+}
+impl Link {
+    /// Every number that takes part.
+    pub fn vals(&self) -> impl Iterator<Item = Val> + '_ { [self.from, self.to].into_iter().chain(self.with.iter().map(|w| w.0)) }
+    /// One number is only a multiple of the other.
+    pub(crate) fn is_plain(&self) -> bool { self.with.is_empty() && !matches!(self.how, How::Cam(_)) }
+    /// It holds more than versions of the program up to 0.7 can read.
+    pub fn is_new(&self) -> bool { !self.is_plain() || self.how != How::Plain }
+    /// Where the driven number has to stand, by where the others do.
+    pub fn wants(&self, at: impl Fn(Val) -> f64) -> f64 { self.with.iter().map(|(v, r)| r * at(*v)).sum::<f64>() + self.offset + match &self.how { How::Cam(l) => l.look(at(self.from)).0, _ => self.ratio * at(self.from) } }
+}
+
+/// A link that is asked for, see [`Assembly::couple`](crate::Assembly::couple).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Couple { pub from: Val, pub to: Val, pub ratio: f64, /** Without it everything stays where it is now. */ pub offset: Option<f64>, pub how: How, pub with: Vec<(Val, f64)>, pub name: String }
+impl Couple {
+    pub fn new(from: impl Into<Val>, to: impl Into<Val>, ratio: f64) -> Self { Self { from: from.into(), to: to.into(), ratio, offset: None, how: How::Plain, with: vec![], name: String::new() } }
+    /// A cam that leads a number by a law.
+    pub fn cam(from: impl Into<Val>, to: impl Into<Val>, law: Law) -> Self { Self { offset: Some(0.0), how: How::Cam(law), ..Self::new(from, to, 1.0) } }
+    pub fn how(mut self, how: How) -> Self { self.how = how; self }
+    pub fn with(mut self, v: impl Into<Val>, ratio: f64) -> Self { self.with.push((v.into(), ratio)); self }
+    pub fn offset(mut self, o: f64) -> Self { self.offset = Some(o); self }
+    pub fn name(mut self, n: impl Into<String>) -> Self { self.name = n.into(); self }
 }
 
 /// A joint that is asked for. What is left out is taken from how the two parts stand to each other.

@@ -121,6 +121,29 @@ pub struct Limits {
     pub speed: Option<f64>,
 }
 
+/// A driver of lights that lets a set current flow to ground.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Sink {
+    /// So many times the current through its resistor, which stands at `SINK_VOLTS`.
+    pub times: f64,
+    pub most: f64,
+    pub ohms: f64,
+}
+
+pub const SINK_VOLTS: f64 = 0.5;
+
+static SINKS: Table<Sink> = LazyLock::new(|| {
+    let read = |words: Vec<&'static str>| {
+        let [name, times, most, ohms] = words[..] else { return None };
+        Some((name, Sink { times: times.parse().ok()?, most: most.parse().ok()?, ohms: ohms.parse().ok()? }))
+    };
+    entries(include_str!("sinks.txt")).filter_map(read).collect()
+});
+
+pub fn sink(name: &str) -> Option<Sink> {
+    find(&SINKS, name)
+}
+
 static LIMITS: Table<Limits> = LazyLock::new(|| {
     let read = |words: Vec<&'static str>| {
         let [name, volts, start, speed] = words[..] else { return None };
@@ -321,6 +344,10 @@ mod tests {
         assert_eq!(regulator("RT9080-33GJ5").unwrap().ohms, Some(0.31 / 0.6));
         assert_eq!(regulator("AP22653W6").unwrap().way, Way::Switch);
         assert_eq!(regulator("TPS54331DR").unwrap().feedback, Some(0.8));
+        assert_eq!(regulator("TPS259470ARPWR").unwrap().ohms, Some(0.0283));
+        assert_eq!(regulator("TPS7A4901DGNT").unwrap().feedback, Some(1.194));
+        assert_eq!(regulator("LTC6655BHMS8-1.25").unwrap().way, Way::Linear);
+        assert_eq!(fixed_volts("LTC6655BHMS8-1.25"), Some(1.25));
         assert_eq!(regulator("STM32F103"), None);
     }
 

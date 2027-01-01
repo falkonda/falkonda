@@ -178,7 +178,7 @@ fn no_command_leaves_half_a_file() {
         let path = entry.unwrap().path();
         let text = std::fs::read_to_string(&path).unwrap();
         let is_ours = text.lines().take_while(|l| !l.contains("#[cfg(test)]")).all(|l| !l.contains("fs::write("));
-        assert!(is_ours, "{} has to use ecad_sexpr::save", path.display());
+        assert!(is_ours, "{} has to use ecad_save::write", path.display());
     }
 }
 

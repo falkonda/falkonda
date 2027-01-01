@@ -83,7 +83,7 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
     println!("{}", ages.sums_up(&habits));
     show(&board, &ages, &habits, options.all);
     if let Some(file) = options.table {
-        ecad_sexpr::save(file, ages.csv(&habits)).map_err(|e| format!("{file}: {e}"))?;
+        ecad_save::write(file, ages.csv(&habits)).map_err(|e| format!("{file}: {e}"))?;
         println!("\nThe whole list is in {file}.");
     }
     Ok(ExitCode::SUCCESS)

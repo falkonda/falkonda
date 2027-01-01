@@ -57,6 +57,17 @@ pub fn base(a: &mut App, then: impl FnOnce(&mut App, PathBuf) + Send + 'static) 
     ask(a, Ask { title: "Choose a picture".into(), name: None, kinds: vec![("Pictures".into(), crate::base::ENDS.map(String::from).to_vec())], folder: (!folder.is_empty()).then(|| folder.into()) }, then);
 }
 
+/// Asks for a film or a picture that becomes a scene.
+pub fn clip(a: &mut App, then: impl FnOnce(&mut App, PathBuf) + Send + 'static) {
+    let folder = a.set.folder.clone();
+    ask(a, Ask { title: "Choose a video or a picture".into(), name: None, kinds: vec![("Videos and pictures".into(), app_picture::clip::ENDS.map(String::from).to_vec())], folder: (!folder.is_empty()).then(|| folder.into()) }, then);
+}
+const SOUNDS: [&str; 4] = ["mp3", "wav", "m4a", "aac"];
+/// Asks for a recording.
+pub fn voice(a: &mut App, then: impl FnOnce(&mut App, PathBuf) + Send + 'static) {
+    let folder = a.set.folder.clone();
+    ask(a, Ask { title: "Choose a recording".into(), name: None, kinds: vec![("Sound, or a video with it".into(), SOUNDS.iter().chain(&["mp4", "mov"]).map(|s| (*s).to_string()).collect())], folder: (!folder.is_empty()).then(|| folder.into()) }, then);
+}
 /// Asks for the sign of a company.
 pub fn logo(a: &mut App, then: impl FnOnce(&mut App, PathBuf) + Send + 'static) {
     let folder = a.set.folder.clone();
@@ -66,7 +77,7 @@ pub fn logo(a: &mut App, then: impl FnOnce(&mut App, PathBuf) + Send + 'static) 
 /// Asks for music.
 pub fn music(a: &mut App, then: impl FnOnce(&mut App, PathBuf) + Send + 'static) {
     let folder = a.set.folder.clone();
-    ask(a, Ask { title: "Choose your music".into(), name: None, kinds: vec![("Music".into(), vec!["mp3".into()])], folder: (!folder.is_empty()).then(|| folder.into()) }, then);
+    ask(a, Ask { title: "Choose your music".into(), name: None, kinds: vec![("Music".into(), SOUNDS.map(String::from).to_vec())], folder: (!folder.is_empty()).then(|| folder.into()) }, then);
 }
 
 fn home() -> PathBuf {
@@ -189,21 +200,21 @@ mod system {
 mod system {
     use super::Ask;
     use std::path::{Path, PathBuf};
-    /// The one of Windows. It runs on the thread that asks and gives nothing when it is cancelled.
-    #[cfg(windows)]
+    /// The one of Windows runs on the thread that asks, that of a Mac on the one of the window. They give nothing when they are cancelled.
+    #[cfg(any(windows, target_os = "macos"))]
     pub fn ask(q: &Ask) -> Result<Option<PathBuf>, String> {
         let mut d = rfd::FileDialog::new().set_title(&q.title);
         for (name, ends) in &q.kinds { d = d.add_filter(name, ends); }
         if let Some(f) = q.folder.as_ref().filter(|f| f.is_dir()) { d = d.set_directory(f); }
         Ok(match &q.name { Some(n) => d.set_file_name(n).save_file(), None => d.pick_file() })
     }
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "macos")))]
     pub fn ask(_: &Ask) -> Result<Option<PathBuf>, String> { Err("it is not built yet for this system".into()) }
     pub fn show(p: &Path, file: bool) -> Result<(), String> {
         // the file manager of Windows opens a folder instead of a page whose address has a "?" in it
         if cfg!(windows) && p.to_str().is_some_and(|u| u.starts_with("https://")) { return std::process::Command::new("rundll32").arg("url.dll,FileProtocolHandler").arg(p).spawn().map(|_| ()).map_err(|e| e.to_string()); }
         let mut c = std::process::Command::new(if cfg!(windows) { "explorer" } else { "open" });
-        if file && cfg!(windows) { c.arg(format!("/select,{}", p.display())); } else { c.arg(if file { p.parent().unwrap_or(p) } else { p }); }
+        if file && cfg!(windows) { c.arg(format!("/select,{}", p.display())); } else if file && cfg!(target_os = "macos") { c.arg("-R").arg(p); } else { c.arg(if file { p.parent().unwrap_or(p) } else { p }); }
         c.spawn().map(|_| ()).map_err(|e| e.to_string())
     }
 }

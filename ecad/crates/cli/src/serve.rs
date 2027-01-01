@@ -378,7 +378,7 @@ impl Server {
         let all: Vec<PathBuf> = self.on_disk.iter().map(|h| h.file.clone()).collect();
         crate::files::keep(&self.file, &all);
         for (file, new) in changed {
-            write(&file, &new).map_err(|e| format!("cannot write {}: {e}", name(&file)))?;
+            ecad_save::write(&file, &new).map_err(|e| format!("cannot write {}: {e}", name(&file)))?;
             self.on_disk.retain(|h| h.file != file);
             self.on_disk.push(Held { file, text: new.clone(), ours: new });
         }
@@ -396,7 +396,7 @@ impl Server {
         if file.exists() {
             return Err(format!("{other} exists already\n  fix: use another name"));
         }
-        write(&file, new).map_err(|e| format!("cannot write {other}: {e}"))?;
+        ecad_save::write(&file, new).map_err(|e| format!("cannot write {other}: {e}"))?;
         Ok(text(&format!("saved {other}")))
     }
 
@@ -422,23 +422,6 @@ fn read(file: &Path) -> Result<(Work, Vec<Held>), String> {
     });
     let held = held.collect::<Result<_, String>>()?;
     Ok((work, held))
-}
-
-/// Replaces a file in one step, so that a failure half way leaves the old one.
-fn write(file: &Path, text: &str) -> std::io::Result<()> {
-    let new = file.with_file_name(format!(".{}.{}.new", name(file), std::process::id()));
-    let put = || {
-        ecad_sexpr::save(&new, text)?;
-        if let Ok(m) = std::fs::metadata(file) {
-            std::fs::set_permissions(&new, m.permissions())?;
-        }
-        std::fs::rename(&new, file)
-    };
-    let done = put();
-    if done.is_err() {
-        let _ = std::fs::remove_file(&new);
-    }
-    done
 }
 
 fn name(file: &Path) -> String {

@@ -28,6 +28,8 @@ record! {
         pub keys: Vec<(String, String)> = vec![],
         pub hints: bool = true,
         pub calm: bool = false,
+        /// Videos play without their sound on the page.
+        pub film_quiet: bool = false,
         /// New versions of the program are looked for and fetched by itself, if it can do that.
         pub renew: bool = true,
         /// Darker words and lines that stand out.
@@ -60,6 +62,42 @@ record! {
         pub links: Vec<(String, String)> = vec![],
         /// Files opened lately, the newest first.
         pub recent: Vec<String> = vec![],
+        /// How flat parts are cut out of sheets.
+        pub cut: Cutting = Cutting::default(),
+    }
+}
+record! {
+    /// What was chosen on the page that lays parts onto sheets.
+    pub struct Cutting {
+        pub process: String = "laser".to_string(),
+        /// The sheets that are bought.
+        pub w: f64 = 2000.0,
+        pub h: f64 = 1000.0,
+        /// How parts may be turned: in any way, in quarters, by half a turn, not at all.
+        pub turn: u32 = 0,
+        /// Small parts lie in the holes of others, and parts may be turned over.
+        pub inside: bool = true,
+        pub over: bool = false,
+        /// What is engraved: the names, and the lines for the press.
+        pub names: bool = false,
+        pub bends: bool = false,
+        /// What is left is cut off straight; holes that are too narrow get a cross for the drill.
+        pub trim: bool = true,
+        pub centre: bool = true,
+        /// Bridges at no part, at small ones, at all.
+        pub bridges: u32 = 1,
+        /// So long it looks for better places at first, s.
+        pub secs: f64 = 10.0,
+        /// Numbers of one's own: the process, the kind of material, how thick, and which number.
+        pub own: Vec<(String, f64)> = vec![],
+        /// What a sheet costs, and an hour of the machine, both by money.
+        pub sheets: Vec<(String, f64)> = vec![],
+        pub hours: Vec<(String, f64)> = vec![],
+        /// Pieces that were kept: material and thickness, and the size.
+        pub rests: Vec<(String, String)> = vec![],
+        /// The files: for a machine that follows the lines as they are, and SVG instead of DXF.
+        pub machine: bool = false,
+        pub svg: bool = false,
     }
 }
 
@@ -112,6 +150,10 @@ impl Homes {
             return Self { config: base.join(folder), data: var("LOCALAPPDATA").unwrap_or(base).join(folder) };
         }
         let home = var("HOME").unwrap_or_else(std::env::temp_dir);
+        if cfg!(target_os = "macos") {
+            let base = home.join("Library/Application Support").join(folder);
+            return Self { data: base.join("data"), config: base };
+        }
         Self { config: var("XDG_CONFIG_HOME").unwrap_or_else(|| home.join(".config")).join(folder), data: var("XDG_DATA_HOME").unwrap_or_else(|| home.join(".local/share")).join(folder) }
     }
 }

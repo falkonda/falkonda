@@ -47,6 +47,10 @@ pub fn run(file: &str, words: &[&str]) -> Outcome {
         ["rename", old, new] => {
             product.board(old).ok_or_else(|| no_board(&product, old))?;
             product.rename(old, new)?;
+            if let Some(Ok(mut case)) = ecad_enclosure::Setup::load(path) {
+                case.rename(old, new);
+                case.save(path)?;
+            }
         }
         ["join", a, b, ref options @ ..] => {
             let boards = boards(&product);
@@ -158,7 +162,7 @@ fn together(product: &Product, boards: Boards, path: &Path, step: Option<&Path>)
             .collect();
         let cables = ecad_together::cables(&whole, &stood);
         let done = ecad_step::write_all(&members, &cables, &product.name, &ecad_fab::Stamp::now().time, ecad_step::Options::default());
-        ecad_sexpr::save(out, &done.text)?;
+        ecad_save::write(out, &done.text)?;
         println!("wrote {}: {} boards with {} parts, {} cables", out.display(), members.len(), done.parts, cables.len());
         done.says().iter().for_each(|l| println!("  {l}"));
         return Ok(ExitCode::SUCCESS);
@@ -185,7 +189,7 @@ fn together(product: &Product, boards: Boards, path: &Path, step: Option<&Path>)
     Ok(if is_wrong { ExitCode::FAILURE } else { ExitCode::SUCCESS })
 }
 
-fn no_board(product: &Product, name: &str) -> String {
+pub(crate) fn no_board(product: &Product, name: &str) -> String {
     let names: Vec<&str> = product.boards.iter().map(|b| &*b.name).collect();
     format!("there is no board {name}, but {}", names.join(", "))
 }

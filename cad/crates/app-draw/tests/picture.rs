@@ -115,7 +115,7 @@ fn every_way_of_showing_a_part_can_be_drawn() {
     // two parts through one plane: each is closed by itself
     let at = shot("cut-two", &|s| { s.cut = Some(Cut { n: Vec3::Z, d: 7.0 }); s.items[1].visible = true; });
     assert!(at(ring).0 >= 248, "{:?}", at(ring));
-    for m in [Mode::Glass, Mode::Stripes, Mode::Draft, Mode::Values] {
+    for m in [Mode::Glass, Mode::Stripes, Mode::Lines, Mode::Draft, Mode::Values] {
         let at = shot(&format!("{m:?}"), &move |s| s.mode = m);
         if m != Mode::Values { assert_ne!(at(ring), whole(ring), "{m:?} looks like the usual picture"); }
         let _ = shot(&format!("{m:?}-cut"), &move |s| { s.mode = m; s.cut = Some(Cut { n: Vec3::Z, d: 7.0 }); });
@@ -127,6 +127,42 @@ fn every_way_of_showing_a_part_can_be_drawn() {
     let _ = shot("empty-cut", &|s| { s.items.clear(); s.cut = Some(Cut { n: Vec3::Z, d: 7.0 }); });
     let sheet = |z: f32, top| Tris { v: [[-50.0, -50.0], [50.0, -50.0], [50.0, 50.0]].map(|[x, y]| [x, y, z, 0.17, 0.23, 0.86, 0.3]).to_vec(), top };
     let _ = shot("sheets", &|s| s.tris = vec![sheet(20.0, true), sheet(-5.0, false), sheet(7.0, false)]);
+}
+
+/// Reflection lines are fixed to the part. Zebra stripes hang in the room, so they wander over it.
+#[test]
+fn reflection_lines_stay_while_the_part_turns() {
+    let Some(mut d) = card() else { return };
+    let mut st = studio();
+    let s = Size { w: 640, h: 480 };
+    let places: Vec<(Point3, Vec3)> = (0..360).map(|i| { let a = f64::from(i).to_radians(); (Point3::new(a.cos() * 40.0, a.sin() * 40.0, 7.0), Vec3::new(a.cos(), a.sin(), 0.0)) }).collect();
+    let mut look = |mode: Mode, turn: f64| -> Vec<Option<bool>> {
+        let mut scene = Scene { mode, ..Default::default() };
+        scene.items.push(Item::new(Arc::new(washer(40.0, 18.0, 14.0, 360))));
+        scene.cam.yaw += turn;
+        scene.cam = scene.cam.fit(scene.bounds(), 640.0, 480.0, [0.0; 4], 1.28);
+        let mut q: Vec<Quad> = vec![];
+        Brush::new(&mut q, &mut st, 1.0).stage(rect(0.0, 0.0, 640.0, 480.0), 0.0);
+        let px = d.picture(s, &q, &mut st.atlas, Behind::Scene(&scene, s, true)).unwrap();
+        keep(&format!("lines-{mode:?}-{turn}"), s, &px);
+        let e = scene.eye(640.0, 480.0);
+        places.iter().map(|(p, n)| {
+            if n.dot(e.at - *p) / (e.at - *p).norm() < 0.25 { return None; }
+            let (x, y, _) = e.project(*p);
+            let mut r = (0u8, 255u8);
+            for dy in -1i32..=1 { for dx in -1i32..=1 { let i = (((y.round() as i32 + dy) * 640 + x.round() as i32 + dx) * 4) as usize; r = (r.0.max(px[i]), r.1.min(px[i])); } }
+            // not where one stripe ends
+            (r.0 - r.1 < 40).then_some(r.1 > 128)
+        }).collect()
+    };
+    for (mode, stays) in [(Mode::Lines, true), (Mode::Stripes, false)] {
+        let (a, b) = (look(mode, 0.0), look(mode, 0.35));
+        let both: Vec<(bool, bool)> = a.iter().zip(&b).filter_map(|(a, b)| Some(((*a)?, (*b)?))).collect();
+        let (n, moved) = (both.len(), both.iter().filter(|(a, b)| a != b).count());
+        println!("{mode:?}: {n} places, {moved} changed");
+        assert!(n > 50 && both.iter().any(|x| x.0) && both.iter().any(|x| !x.0));
+        assert!(if stays { moved == 0 } else { moved * 5 > n }, "{mode:?}: {moved} of {n}");
+    }
 }
 
 #[test]

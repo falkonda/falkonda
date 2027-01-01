@@ -219,13 +219,13 @@ pub fn drawing(whole: &Whole, out: &Path, which: &[&str]) -> Outcome {
     let sheets: Vec<_> = wanted.iter().flat_map(|h| plan::sheets(whole, h, &plan::today())).collect();
     let is = |e: &str| out.extension().is_some_and(|x| x.eq_ignore_ascii_case(e));
     if is("pdf") {
-        ecad_sexpr::save(out, ecad_drawing::as_pdf(&sheets))?;
+        ecad_save::write(out, ecad_drawing::as_pdf(&sheets))?;
         println!("wrote {}: {} cables on {} sheets", out.display(), wanted.len(), sheets.len());
     } else if is("svg") {
         for (i, s) in sheets.iter().enumerate() {
             let stem = out.file_stem().unwrap_or_default().to_string_lossy();
             let file = if sheets.len() == 1 { out.to_owned() } else { out.with_file_name(format!("{stem}-{}.svg", i + 1)) };
-            ecad_sexpr::save(&file, s.svg())?;
+            ecad_save::write(&file, s.svg())?;
             println!("wrote {}", file.display());
         }
     } else {

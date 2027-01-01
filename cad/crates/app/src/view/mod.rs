@@ -1,9 +1,11 @@
 //! The window as a picture of the state. Nothing in here changes anything: what a click does is an act that runs later.
 pub mod bar;
-mod case;
+mod case; pub mod checks;
 pub mod first;
+mod helper;
 pub mod home;
 pub mod left;
+mod make;
 pub mod marks;
 pub mod menus;
 pub mod layers;
@@ -13,6 +15,7 @@ pub mod picture;
 pub mod reel;
 pub mod trial;
 pub mod mill;
+pub mod nest;
 pub mod print;
 pub mod right;
 pub mod script;
@@ -29,7 +32,7 @@ use app_ui::font::{Fonts, Type};
 use app_ui::scene::Brush;
 
 pub struct V<'a> { pub a: &'a App, pub t: T, pub f: &'a mut Fonts }
-impl V<'_> { pub fn wide(&mut self, s: &str, ty: Type) -> f32 { self.f.line(s, ty).width } }
+impl V<'_> { pub fn wide(&mut self, s: &str, ty: Type) -> f32 { self.f.line(&app_ui::el::span(s, ty).text, ty).width } }
 
 /// How round the window is while it does not fill the screen.
 pub const CORNER: f32 = 12.0;
@@ -66,7 +69,7 @@ pub fn root(v: &mut V<'_>) -> El {
     }
     if !a.first { e = e.kid(at(bar::bar(v), 0.0, 0.0, w, BAR)); }
     // what lies above everything
-    e = e.maybe(a.caliper()).maybe(menus::ring(v)).maybe(menus::say(v)).kids(sheets::sheet(v)).kids(crate::find::panel(v)).kids(menus::menu(v)).maybe(menus::tip(v));
+    e = e.maybe(a.caliper()).maybe(menus::ring(v)).maybe(menus::say(v)).kids(sheets::sheet(v)).maybe(crate::rec::mark(v)).kids(crate::find::panel(v)).kids(menus::menu(v)).maybe(menus::tip(v));
     if a.framed { e = e.kid(row().cover().round(CORNER).rim(1.0, t.line).through()); }
     e
 }

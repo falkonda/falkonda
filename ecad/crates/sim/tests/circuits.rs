@@ -156,3 +156,28 @@ fn can_be_stopped() {
     let last = *results.axis.last().unwrap();
     assert!(last > 0.005 && last < 0.02, "{last}");
 }
+
+/// As a part of its own, copper does the same as the resistors and coils it is made of: a stem and two
+/// branches.
+#[test]
+fn copper_is_its_resistors_and_coils() {
+    let load = "R1 a 0 3\nC1 a 0 100n\nR2 b 0 5\nI2 b 0 PULSE(0 1 1u 20n 20n 2u 10u)\n";
+    let star = "RS in s1 20m\nLS s1 s 8n\nRA s a1 5m\nLA a1 a 3n\nRB s b1 10m\nLB b1 b 6n\n";
+    let copper = "Yin in a b ohms: 25e-3 20e-3 30e-3 henries: 11e-9 8e-9 14e-9\n";
+    let ask = |parts: &str, source: &str, view: &str| {
+        run(&format!("copper\nV1 in 0 {source}\n{parts}{load}{view}\n"), &["a", "b", "#v1"]).unwrap()
+    };
+    let [is, wanted] = [copper, star].map(|c| ask(c, "3", ".tran 5n 5u 0 5n"));
+    for probe in 0..3 {
+        for step in 0..500 {
+            let time = 1e-8 * step as f64;
+            near(at(&is, probe, time), at(&wanted, probe, time), 2e-3);
+        }
+    }
+    let [is, wanted] = [copper, star].map(|c| ask(c, "3 AC 1", ".ac dec 5 1k 100meg"));
+    for probe in 0..3 {
+        for (a, b) in is.complex(probe).iter().zip(wanted.complex(probe)) {
+            assert!((a.re - b.re).hypot(a.im - b.im) < 1e-9 * b.re.hypot(b.im).max(1e-3), "{a:?} is not {b:?}");
+        }
+    }
+}

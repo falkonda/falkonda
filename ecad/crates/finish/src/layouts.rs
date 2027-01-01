@@ -125,7 +125,7 @@ impl Maker<'_> {
         if plan.fine {
             make_fine(&mut settings);
         }
-        ecad_sexpr::save(file.with_extension("kicad_pro"), format!("{settings:#}\n"))?;
+        ecad_save::write(file.with_extension("kicad_pro"), format!("{settings:#}\n"))?;
         let rules = self.project.with_extension("kicad_dru");
         if rules.exists() {
             std::fs::copy(rules, file.with_extension("kicad_dru"))?;
@@ -139,7 +139,7 @@ impl Maker<'_> {
             remove(&file)?;
             return Ok(None);
         }
-        ecad_sexpr::save(&file, built.board.doc.write(Default::default()))?;
+        ecad_save::write(&file, built.board.doc.write(Default::default()))?;
         crate::keep(&mut built.board, &file)?;
         let mut layout = self.judged(&plan.name, built);
         layout.uses.fine = plan.fine;

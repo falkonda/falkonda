@@ -44,6 +44,20 @@ fn nothing_is_missing_and_everything_can_be_read() {
     }
 }
 
+/// A plain block has nothing inside its outlines, and the small view of the whole still stands beside them.
+#[test]
+fn a_plain_block_has_its_views_side_by_side() {
+    let mut seen = 0;
+    for (x, y, z) in [(60.0, 40.0, 20.0), (40.0, 40.0, 40.0), (200.0, 90.0, 4.0), (10.0, 90.0, 60.0), (35.0, 30.0, 8.0), (500.0, 400.0, 300.0)] {
+        for paper in [None, Some(Paper::A4), Some(Paper::A3)] {
+            let (_, p, d) = made(&[pull(&rounded(0.0, 0.0, x, y, 0.0), z, &[], step())], &Wish { paper, ..Wish::default() });
+            for (i, a) in d.views.iter().enumerate() { for b in &d.views[i + 1..] { assert!(!a.on.meets(&b.on), "{x} {y} {z} {paper:?}: {:?} {:?}", a.on, b.on); } }
+            if p.views.iter().any(|v| v.what == What::From(Look::iso())) { seen += 1; }
+        }
+    }
+    assert!(seen > 16, "{seen}");
+}
+
 #[test]
 fn no_size_can_be_left_out() {
     for (name, b) in parts() {

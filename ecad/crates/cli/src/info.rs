@@ -6,6 +6,13 @@ use std::process::ExitCode;
 use std::time::Instant;
 
 pub fn run(paths: &[&str]) -> crate::Outcome {
+    if let [path] = paths
+        && crate::factory::is_one(path.as_ref())
+        // A folder of boards often has their files for a factory in it too.
+        && !files::collect(paths, &["kicad_pcb"]).is_ok_and(|f| f.iter().any(|f| f.extension().is_some_and(|e| e == "kicad_pcb")))
+    {
+        return crate::factory::info(path.as_ref());
+    }
     let files = files::collect(paths, &["kicad_pcb"])?;
     if let [file] = files.as_slice() {
         return one(file);

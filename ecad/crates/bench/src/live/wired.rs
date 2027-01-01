@@ -415,6 +415,24 @@ fn spread(line: &str) -> Vec<String> {
     }
 }
 
+/// The lines of a table. `like NAME` stands for those of the entry with that name, but for the lines
+/// that follow it: they take the place of those that begin with the same word.
+fn whole(text: &'static str) -> Vec<&'static str> {
+    let lines: Vec<&str> = text.lines().filter(|l| !l.starts_with('#') && !l.is_empty()).collect();
+    let all: Vec<&[&str]> = lines.chunk_by(|_, next| !next.starts_with("= ")).collect();
+    let word = |l: &str| l.split(' ').next().map(str::to_owned);
+    let of = |own: &&[&'static str]| {
+        let Some(name) = own.iter().find_map(|l| l.strip_prefix("like ")) else { return own.to_vec() };
+        let has = |o: &&&[&str]| o[0].split(' ').any(|n| n == name) && !o[1].starts_with("like ");
+        let model = all.iter().find(has).unwrap_or_else(|| panic!("nothing is called {name}"));
+        let new = |l: &&'static str| own[2..].iter().find(|o| word(o) == word(l));
+        let more = own[2..].iter().filter(|o| !model.iter().any(|l| word(l) == word(o)));
+        let rest = model[1..].iter().map(|l| *new(l).unwrap_or(l));
+        own[..1].iter().chain(more).copied().chain(rest).collect()
+    };
+    all.iter().flat_map(of).collect()
+}
+
 fn read(text: &'static str) -> Vec<Entry> {
     const PLAIN: Figures = Figures {
         up: 1.5,
@@ -429,7 +447,7 @@ fn read(text: &'static str) -> Vec<Entry> {
     const STAGE: Stage = Stage { above: 0.05, below: 0.02, most: 0.01, ohms: 10.0, late: 1e-6 };
     let mut all: Vec<Entry> = Vec::new();
     let (mut now, mut stage) = (PLAIN, STAGE);
-    for line in text.lines().filter(|l| !l.starts_with('#') && !l.is_empty()) {
+    for line in whole(text) {
         fn wrong<T>(line: &str) -> T {
             panic!("wired.txt or gains.txt: {line}")
         }
@@ -966,6 +984,17 @@ mod tests {
                 assert!(entry.rails.iter().any(is_there), "{:?} has no {rail}", entry.names);
             }
         }
+    }
+
+    #[test]
+    fn an_entry_can_be_like_another() {
+        let of = |name: &str| entries(name)[0];
+        let (own, model) = (of("L6498DTR"), of("IR2104"));
+        assert_eq!(own.lines.len(), model.lines.len());
+        assert_eq!((own.lines[0].figures.ohms, own.lines[0].figures.delay), ([7.5, 6.0], 1.5e-7));
+        assert_eq!(of("TS5A23157DGSR").lines[0].figures.ohms, [10.0; 2]);
+        assert_eq!(of("ADUM1201AR").lines[0].figures.delay, 5e-8);
+        assert_eq!(of("UCC27524D").lines[0].figures.up, 2.1);
     }
 
     #[test]

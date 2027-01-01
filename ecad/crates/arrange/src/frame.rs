@@ -7,7 +7,7 @@ use crate::problem::{Part, Place, Problem, shifted};
 use crate::region::Region;
 use crate::wish::Spot;
 use ecad_board::{Board, Footprint, Layer};
-use ecad_geom::{MM, Nm, Pt, Rect, format_mm, pt};
+use ecad_geom::{MM, Nm, Pt, Rect, Vec2, format_mm, pt};
 use ecad_poly::PolySet;
 use ecad_roles::Kind;
 use ecad_shape::item::drawing;
@@ -51,6 +51,12 @@ pub struct Outline {
 }
 
 impl Outline {
+    /// A board of so many millimetres.
+    pub(crate) fn sized((form, [w, h]): (Form, [f64; 2])) -> Outline {
+        let nm = |v: f64| (v * f64::from(MM)).round() as Nm;
+        Outline { form, bounds: Rect { min: pt(0, 0), max: pt(nm(w), nm(h)) } }
+    }
+
     /// Width and height.
     pub fn size(&self) -> (i64, i64) {
         self.bounds.size()
@@ -163,12 +169,18 @@ pub(crate) fn least_area(parts: &[Part]) -> f64 {
     [1.0, 1.4, 2.2].into_iter().map(area).fold(f64::INFINITY, f64::min)
 }
 
-/// The board to begin with, which is [`Options::room`] times as large as its parts, and whether it is a
-/// new one that nobody drew. `gaps` are square millimetres that it needs beside them.
-pub fn frame(board: &Board, parts: &[Part], options: &Options, gaps: f64) -> (Outline, bool) {
+/// Around what somebody drew of an edge, if it is more than a dot.
+pub(crate) fn drawn(board: &Board) -> Option<Rect> {
     let drawn = board.shapes.iter().filter(|s| s.layers.contains(Layer::EDGE));
     let drawn = drawn.flat_map(|s| drawing(&s.geometry, 0, false, 10_000)).fold(Rect::EMPTY, |a, s| a.union(s.bounds()));
-    if drawn.size().0 > i64::from(MM) && drawn.size().1 > i64::from(MM) {
+    (drawn.size().0 > i64::from(MM) && drawn.size().1 > i64::from(MM)).then_some(drawn)
+}
+
+/// The board to begin with, which is [`Options::room`] times as large as its parts, and whether it is a
+/// new one that nobody drew. `gaps` are square millimetres that it needs beside them. Parts that
+/// are spread in a `pattern` say themselves what board they are on.
+pub fn frame(board: &Board, parts: &[Part], options: &Options, pattern: Option<(Form, [f64; 2])>, gaps: f64) -> (Outline, bool) {
+    if let Some(drawn) = drawn(board) {
         // Somebody began to draw one, but it is not closed.
         return (Outline { form: Form::Rectangle, bounds: drawn }, false);
     }
@@ -178,12 +190,15 @@ pub fn frame(board: &Board, parts: &[Part], options: &Options, gaps: f64) -> (Ou
     let on = |side: usize| parts.iter().filter(|p| p.stands_on() == side).map(|p| p.area).sum::<f64>();
     let own = if options.tight { needed(parts) } else { on(0).max(on(1)) };
     let area = options.area.unwrap_or(options.room * own + gaps);
-    let is_round = options.form == Form::Round;
+    let form = pattern.map_or(options.form, |p| p.0);
+    let is_round = form == Form::Round;
     let Least { width, height, around, most, wished: least } = least(parts, area, options.aspect, options.tight);
     // Whole millimetres, and half ones for boards that have to be small.
     let step = if options.tight { 4.0 } else { 2.0 };
     let half = |size: f64| ((size / 2.0 * step).ceil() / step * mm) as Nm;
-    let half = if is_round {
+    let half = if let Some((_, [w, h])) = pattern {
+        pt(half(w), half(h))
+    } else if is_round {
         let round = if options.area.is_some() { 1.0 } else { ROUND };
         let across = 2.0 * (area * round / std::f64::consts::PI).sqrt();
         let across = across.max(around / std::f64::consts::PI).max(most.0.hypot(most.1) + 1.0).max(least.0).max(least.1);
@@ -204,7 +219,7 @@ pub fn frame(board: &Board, parts: &[Part], options: &Options, gaps: f64) -> (Ou
         let least = 25 * MM;
         let at = pt((middle.x - half.x).max(least), (middle.y - half.y).max(least));
         let bounds = Rect { min: at, max: at + pt(2 * half.x, 2 * half.y) };
-        return (Outline { form: options.form, bounds }, true);
+        return (Outline { form, bounds }, true);
     }
     if is_round {
         let (w, h) = fixed.size();
@@ -218,10 +233,68 @@ pub fn frame(board: &Board, parts: &[Part], options: &Options, gaps: f64) -> (Ou
     (Outline { form: Form::Rectangle, bounds }, true)
 }
 
+/// Puts holes around a round board, all as far apart. They stand as far out as they can beside what has its place
+/// already, such as the outer ring of a lamp. The first one is as near to the top as it can be.
+fn holes_around(parts: &mut [Part], holes: &[usize], region: &Region, (middle, radius): (Vec2, f64)) -> bool {
+    const STEP: f64 = 2.5;
+    let reach = |i: usize| {
+        let p = &parts[i];
+        let shape = &p.shapes[usize::from(p.home.pose)];
+        let own = if shape.extent.is_empty() { shape.copper } else { shape.extent };
+        let says_room = own.size().0 > shape.copper.size().0 + i64::from(MM) / 2;
+        own.size().0.max(own.size().1) as f64 / 2.0 + f64::from(HOLE_GAP[usize::from(!says_room)])
+    };
+    let far = radius - holes.iter().map(|&i| reach(i)).fold(0.0, f64::max);
+    let each = 360.0 / holes.len() as f64;
+    let place = |k: usize, start: f64, far: f64| {
+        let (sin, cos) = (90.0 + start + each * k as f64).to_radians().sin_cos();
+        let at = middle + Vec2::new(far * cos, -far * sin);
+        pt((at.x / f64::from(FINE)).round() as Nm * FINE, (at.y / f64::from(FINE)).round() as Nm * FINE)
+    };
+    let is_free = |i: usize, at: Pt| {
+        let shape = &parts[i].shapes[usize::from(parts[i].home.pose)];
+        shape.inside.iter().all(|(on, r)| region.outside(usize::from(*on), &shifted(r, at)) == 0) && !is_hit(parts, shape, at)
+    };
+    let turns: Vec<f64> = (0..(each / STEP) as i32).map(|k| if k % 2 == 1 { -STEP * f64::from(k / 2 + 1) } else { STEP * f64::from(k / 2) }).collect();
+    let deep = (radius / 3.0 / f64::from(MM / 4)) as i32;
+    for inwards in 0..deep.max(1) {
+        let far = far - f64::from(inwards * MM / 4);
+        // Next to the upper end, or else beside it.
+        let start = turns.iter().find(|&&t| holes.iter().enumerate().all(|(k, &i)| is_free(i, place(k, t, far))));
+        if let Some(&start) = start {
+            for (k, &i) in holes.iter().enumerate() {
+                parts[i].home.at = place(k, start, far);
+                parts[i].is_fixed = true;
+                parts[i].edge = None;
+            }
+            return true;
+        }
+    }
+    false
+}
+
+/// Whether a shape at some place is in the way of a part that has its place.
+fn is_hit(parts: &[Part], shape: &crate::problem::Shape, at: Pt) -> bool {
+    let hits = |p: &Part| {
+        let other = &p.shapes[usize::from(p.home.pose)];
+        (0..2).any(|on| other.boxes[on].iter().chain(other.over.iter().filter(|o| usize::from(o.0) == on).map(|o| &o.1)).any(|r| {
+            let r = shifted(r, p.home.at);
+            shape.boxes[on].iter().any(|own| shifted(own, at).touches(&r))
+        }))
+    };
+    parts.iter().any(|p| p.is_fixed && hits(p))
+}
+
 /// Puts the holes that are not on the board yet into its corners, where they stay. If there are more
-/// than corners, two go to the middle of the long sides. Others are placed like parts.
-pub fn holes_to_corners(parts: &mut [Part], region: &Region) {
+/// than corners, two go to the middle of the long sides. Others are placed like parts. A `round` board, with its
+/// middle and radius, has none, so they stand around it.
+pub fn holes_to_corners(parts: &mut [Part], region: &Region, round: Option<(Vec2, f64)>) {
     let holes: Vec<usize> = (0..parts.len()).filter(|&i| parts[i].kind == Kind::MountingHole && !parts[i].is_fixed && parts[i].wish.is_none()).collect();
+    if let Some(round) = round.filter(|_| holes.len() > 1)
+        && holes_around(parts, &holes, region, round)
+    {
+        return;
+    }
     let b = region.bounds;
     let middle = crate::state::middle(&b);
     let is_wide = b.size().0 >= b.size().1;
@@ -249,17 +322,7 @@ pub fn holes_to_corners(parts: &mut [Part], region: &Region) {
         // Inwards until it is on the board and beside what stays there.
         let step = MM / 4;
         let most = (b.size().0.min(b.size().1) / 3 / i64::from(step)) as Nm;
-        let is_free = |at: Pt| {
-            let on_board = shape.inside.iter().all(|(on, r)| region.outside(usize::from(*on), &shifted(r, at)) == 0);
-            let hits = |p: &Part| {
-                let other = &p.shapes[usize::from(p.home.pose)];
-                (0..2).any(|on| other.boxes[on].iter().chain(other.over.iter().filter(|o| usize::from(o.0) == on).map(|o| &o.1)).any(|r| {
-                    let r = shifted(r, p.home.at);
-                    shape.boxes[on].iter().any(|own| shifted(own, at).touches(&r))
-                }))
-            };
-            on_board && !parts.iter().any(|p| p.is_fixed && hits(p))
-        };
+        let is_free = |at: Pt| shape.inside.iter().all(|(on, r)| region.outside(usize::from(*on), &shifted(r, at)) == 0) && !is_hit(parts, shape, at);
         let spot = (0..most.max(1)).map(|k| corner - pt(x * k * step, y * k * step)).find(|&at| is_free(at));
         if let Some(at) = spot {
             parts[i].home = Place { at, ..place };
@@ -309,6 +372,9 @@ impl Problem {
     /// along. Edges where a part stands stay.
     pub(crate) fn cut_back(&self, places: &mut [Place], outline: Outline) -> Outline {
         let Some(margin) = self.margin else { return outline };
+        if !self.spreads.is_empty() {
+            return outline;
+        }
         let spots = self.parts.iter().filter_map(|p| p.wish?.spot);
         // What is counted from the upper left corner keeps it.
         let (mut keeps_corner, mut keeps_all) = (false, false);

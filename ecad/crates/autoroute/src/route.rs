@@ -184,24 +184,28 @@ pub struct Effort {
     pub is_repeated: AtomicBool,
     /// Whether to stop soon where something finds no way.
     pub is_short: bool,
+    /// Whether there is one layer only. What finds no way there seldom finds one later, as nothing can cross.
+    pub is_flat: bool,
 }
 
 impl Effort {
-    pub fn new(is_short: bool) -> Effort {
-        Effort { is_short, ..Effort::default() }
+    pub fn new(is_short: bool, is_flat: bool) -> Effort {
+        Effort { is_short, is_flat, ..Effort::default() }
     }
 
     /// For a router that runs beside others.
     pub fn copy(&self) -> Effort {
         let of = |v: &AtomicU64| AtomicU64::new(v.load(Relaxed));
-        Effort { usual: of(&self.usual), in_rescues: of(&self.in_rescues), is_repeated: AtomicBool::default(), is_short: self.is_short }
+        Effort { usual: of(&self.usual), in_rescues: of(&self.in_rescues), is_repeated: AtomicBool::default(), ..Effort::new(self.is_short, self.is_flat) }
     }
 
     /// Whether what is still open is not worth more time.
     pub fn is_over(&self) -> bool {
         /// So many times more than usual, but not more than this, which takes some minutes.
         const IN_ALL: (u64, u64) = (40, 1_500_000_000);
-        self.is_short || self.in_rescues.load(Relaxed) > IN_ALL.1.min(IN_ALL.0 * self.usual.load(Relaxed))
+        const IF_FLAT: (u64, u64) = (10, 60_000_000);
+        let (times, most) = if self.is_flat { IF_FLAT } else { IN_ALL };
+        self.is_short || self.in_rescues.load(Relaxed) > most.min(times * self.usual.load(Relaxed))
     }
 }
 
@@ -296,7 +300,7 @@ impl<'a> Router<'a> {
             const OTHER_WAY: f32 = 1.2;
             wished_way(task, l).unwrap_or_else(|| by_way(task.prices[l], OTHER_WAY, l % 2 == 0))
         });
-        let costs = Costs { via: (task.via_price * MM / step) as f32, layers: layers.collect(), conflict: 0.5, short: f32::INFINITY, stacks: task.stacks(), least: 1.0 };
+        let costs = Costs { via: (task.via_price * MM / step) as f32, layers: layers.collect(), conflict: 0.5, near: Vec::new(), far: (0.0, 0.0), short: f32::INFINITY, stacks: task.stacks(), least: 1.0 };
         let threads = rayon::current_num_threads() + 1;
         let mut maps = maps;
         let mut sheets = sheets(task, &maps);
@@ -839,7 +843,18 @@ impl<'a> Router<'a> {
         let via = if goes_down && !self.is_settled { self.costs.via.min((crate::balls::PRICE * MM / self.maps.grid.step) as f32) } else { self.costs.via };
         let is_fast = (!goes_down || self.is_settled) && (self.task.nets[net as usize].edge.is_some() || self.task.nets[net as usize].partner.is_some());
         let via = if is_fast { via * FAST_VIA } else { via };
-        (is_fast || !dear.is_empty() || alone != 0 || goes_down).then(|| Costs { via, layers, ..self.costs })
+        // What goes down below a chip has to come up at its other end, but nowhere in between.
+        let steps = |mm: f64| (mm * MM / self.maps.grid.step) as f32;
+        // Nets with more pads are supplies, whose vias lead to a plane.
+        const MOST: usize = 24;
+        let (near, far) = if goes_down && !self.is_settled && self.task.nets[net as usize].pins.len() <= MOST {
+            let grid = &self.maps.grid;
+            let pads = self.task.nets[net as usize].pins.iter().map(|&p| self.task.pins[p as usize].center - grid.point(0));
+            (pads.map(|p| [p.x, p.y].map(|v| (v / grid.step) as f32)).collect(), (steps(crate::balls::NEAR), steps(crate::balls::FAR)))
+        } else {
+            (Vec::new(), (0.0, 0.0))
+        };
+        (is_fast || !dear.is_empty() || alone != 0 || goes_down).then(|| Costs { via, layers, near, far, ..self.costs })
     }
 
     /// Finds what the wires cost with the current costs.
@@ -861,7 +876,7 @@ impl<'a> Router<'a> {
                     let ((ax, ay), (bx, by)) = (self.place(s[0]), self.place(s[1]));
                     if layer != l {
                         let in_pad = if thin < 2 && self.maps.is_in_pad(s[0] as usize % self.maps.grid.sheet) { crate::search::VIA_IN_PAD } else { 1.0 };
-                        return in_pad * costs.via * costs.of_kind(thin as usize).min(NOT_WANTED) * (1.0 + self.maps.history[self.maps.history_at(self.maps.grid.layers, ax, ay)]);
+                        return in_pad * costs.via_at(ax, ay) * costs.of_kind(thin as usize).min(NOT_WANTED) * (1.0 + self.maps.history[self.maps.history_at(self.maps.grid.layers, ax, ay)]);
                     }
                     let long = (ax as f32 - bx as f32).hypot(ay as f32 - by as f32);
                     long * costs.layers[layer][0] * if thin > 0 { self.maps.narrow[net as usize] } else { 1.0 } * (1.0 + self.maps.history[self.maps.history_at(layer, bx, by)])

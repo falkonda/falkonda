@@ -24,7 +24,7 @@ pub fn run(top: &str, name: &str, out: &str) -> Outcome {
         let ends: Vec<&str> = s.nets.iter().flat_map(|n| &n.ends).map(|e| e.reference.as_str()).collect();
         println!("{} from {from} to {}", unescape(&nets.all[s.nets[0].net].name), ends.join(", "));
     }
-    ecad_sexpr::save(out, trace.design.pages[0].1.doc.write(Default::default()))?;
+    ecad_save::write(out, trace.design.pages[0].1.doc.write(Default::default()))?;
     eprintln!("saved {out}");
     Ok(ExitCode::SUCCESS)
 }

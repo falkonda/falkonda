@@ -40,7 +40,8 @@ repairs. On that revision [brep-conformance](https://github.com/springcraft-ai/b
 | `0037` | parts of a STEP file stand in their place where the relation names the assembly first, as SolidWorks can write it: they lay scattered |
 | `0038` | an edge that runs a hair beside its surface takes the quick way onto it: the exact one took up to a second and came no closer |
 | `0039` | work that nobody wants any more ends within milliseconds: a round that comes to nothing kept a core busy for minutes |
-| `0042` | springs, sweeps and lofts get a grid of triangles: about a ninth as many, and thirty times as fast |
+| `0040` | sweeps along free curves need a third of the pieces, long ones are cut and joined several times faster, and flat faces with hundreds of holes get their triangles in half the time |
+| `0042` | springs, sweeps, lofts and rings get a grid of triangles: about a ninth as many, and thirty times as fast. The flanks of a cut thread are measured along their turns, not from turn to turn: an eighth of the triangles and of the time |
 
 `setup.sh` fetches the public revision into `.kernel` (about 30 MB), applies the patches in order and
 compares the result with `expected-tree`, the git tree that was tested. `[patch]` in `Cargo.toml`

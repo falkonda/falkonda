@@ -1,5 +1,6 @@
 //! The app itself, without a window: takes events, gives frames.
 
+use ecad_say::Said;
 use crate::add_parts::{self, Adding};
 use crate::advice::Advice;
 use crate::aide::Aide;
@@ -142,8 +143,12 @@ pub enum Request {
     ChooseCase(Option<PathBuf>),
     /// Wants the program of a processor, as `Event::File`. Starts in this folder.
     ChooseProgram(Option<PathBuf>),
+    /// Wants a file with a model for SPICE, as `Event::File`. Starts in this folder.
+    ChooseModel(Option<PathBuf>),
     /// A file of a network analyzer.
     ChooseMeasured(Option<PathBuf>),
+    /// Wants the signal model of a chip, as `Event::File`. Starts in this folder.
+    ChooseSignalModel(Option<PathBuf>),
     /// A file with colours of KiCad, as `Event::File`.
     ChooseColors,
     /// Wants files with parts, each as `Event::File`.
@@ -182,6 +187,10 @@ pub enum Request {
     Shade(theme::Shade),
     /// Opens a design in a tab of its own. Only an app inside another program asks for it.
     Beside(Beside),
+    /// Opens the page where one tells us something, in the program that this app is inside of.
+    Problem,
+    /// Lets the program that this app is inside of say that something went wrong, and offer to report it.
+    Fault,
     /// Shows what there is to say about new versions of the program that this app is inside of.
     Newer,
     /// Closes, and opens the version that was just put in place, with this file.
@@ -196,10 +205,10 @@ impl Command {
             matches!(
                 self,
                 New | Open | Window | Copy | Search | Fit | Flip | Front | Back | Copper | Default
-            ) || matches!(self, Units | Colors | Preferences | About | Newer | Earlier | Differs | Panels | Loose | Follow | Start)
+            ) || matches!(self, Units | Colors | Preferences | About | Problem | Newer | Earlier | Differs | Panels | Loose | Follow | Start)
                 || matches!(self, ZoomToSelection | Closer | Further | OnFront | OnBack | Returns | Pairs)
                 || matches!(self, What | AddParts | Bring | MakePart | Guide | Script | Aide | Check)
-                || matches!(self, Route | Compare | Arrange | Look | Signal | Print | ForCase | Turning | Many | Drawings | Product | Pins | SwapGates | Probes | Simulate)
+                || matches!(self, Route | Compare | Arrange | Look | Signal | Print | ForCase | Turning | Soldering | Many | Drawings | Product | Pins | SwapGates | Probes | Simulate)
                 || matches!(self, Balance | Backdrill | Live | FirstOn | Broken | Encase | Ages | Shocks | Conducted | Remarks | Review | Analyzer | Signals | Plots);
         !looks
     }
@@ -209,7 +218,7 @@ impl Command {
         use Command::*;
         matches!(
             self,
-            Compare | Undo | Redo | Units | Search | Save | Colors | Preferences | About | Newer | Window | What
+            Compare | Undo | Redo | Units | Search | Save | Colors | Preferences | About | Problem | Newer | Window | What
         ) || matches!(self, New | Open | Start | Look | Guide)
     }
 
@@ -229,6 +238,7 @@ impl Command {
                     | Colors
                     | Preferences
                     | About
+                    | Problem
                     | Newer
                     | AddParts
                     | Bring
@@ -238,6 +248,7 @@ impl Command {
                     | Print
                     | ForCase
                     | Turning
+                    | Soldering
                     | Many
                     | Drawings
                     | Product
@@ -264,6 +275,7 @@ impl Command {
             Command::Lengths => Tool::Lengths,
             Command::Fanout => Tool::Fanout,
             Command::Rows => Tool::Rows,
+            Command::Pattern => Tool::Pattern,
             Command::Stroke => Tool::Stroke,
             Command::Outline => Tool::Outline,
             Command::Zone => Tool::Zone,
@@ -311,9 +323,19 @@ struct Loading {
 }
 
 pub struct Notice {
+    /// In English, for scripts and tests.
     pub text: String,
+    pub said: Said,
     pub error: bool,
     pub until: f64,
+}
+
+impl Notice {
+    /// More words behind the others.
+    pub(crate) fn add(&mut self, more: Said) {
+        self.text += more.english();
+        self.said += more;
+    }
 }
 
 /// Which parts of the picture need new shapes.
@@ -916,14 +938,17 @@ impl App {
     fn hear_of_faults(&mut self) {
         let new = self.compute.take_faults();
         self.faults += new;
-        if new > 0 && self.notice.as_ref().is_none_or(|n| !n.error) {
+        if new > 0 && self.inside {
+            self.requests.push(Request::Fault);
+        } else if new > 0 && self.notice.as_ref().is_none_or(|n| !n.error) {
             let text = "This program has a fault, and something could not be worked out. Your work is still here.";
             self.tell(text.to_owned(), true);
         }
     }
 
-    pub fn tell(&mut self, text: String, error: bool) {
-        self.notice = Some(Notice { text, error, until: self.now + if error { 8.0 } else { 5.0 } });
+    pub fn tell(&mut self, text: impl Into<Said>, error: bool) {
+        let text = text.into();
+        self.notice = Some(Notice { text: text.english().to_owned(), said: text, error, until: self.now + if error { 8.0 } else { 5.0 } });
     }
 
     /// Room that the panels take from the board, in pixels.
@@ -1088,6 +1113,8 @@ impl App {
     }
 
     pub fn run(&mut self, command: Command) {
+        // Does nothing unless the person switched usage numbers on.
+        ecad_count::tool(command.name());
         // Its key does the like on a page.
         let is_mirrored = command == Command::Flip && self.on_schematic();
         let command = if is_mirrored { Command::MirrorDown } else { command };
@@ -1194,7 +1221,7 @@ impl App {
             Command::Label | Command::Unused | Command::Text => {}
             Command::Outline | Command::Zone | Command::Line | Command::Arc => {}
             Command::Track | Command::Pair | Command::Lengths | Command::Fanout => {}
-            Command::Rows => {}
+            Command::Rows | Command::Pattern => {}
             Command::RoundOff => self.turn_corners(true),
             Command::SquareOff => self.turn_corners(false),
             Command::Stroke => {}
@@ -1238,6 +1265,11 @@ impl App {
             Command::Colors => self.open_colors(),
             Command::Preferences => self.open_prefs(),
             Command::About => self.open_about(),
+            Command::Problem if self.inside => self.requests.push(Request::Problem),
+            Command::Problem => {
+                let link = crate::start::blank_letter().link();
+                self.requests.push(Request::Show(link.into()));
+            }
             Command::Newer if self.inside => self.requests.push(Request::Newer),
             Command::Newer => self.open_newer(),
             Command::Earlier => self.open_earlier(),
@@ -1261,6 +1293,7 @@ impl App {
             Command::Backdrill => self.open_backdrill(),
             Command::Print => self.print(),
             Command::ForCase => self.save_whole(crate::case_file::As::Step),
+            Command::Soldering => self.save_whole(crate::case_file::As::Page),
             Command::Turning => self.save_whole(crate::case_file::As::Pdf),
             Command::Number => self.number_parts(),
             Command::Names => self.choose_names(),
@@ -1290,6 +1323,7 @@ impl App {
             Command::Ages => self.ages_or_not(),
             Command::Live => self.plug_in_or_not(),
             Command::Plots => self.plots_or_not(),
+            Command::Model => self.choose_model(),
             Command::Analyzer => self.analyzer_or_not(),
             Command::Signals => self.signals_or_not(),
             Command::Returns => self.returns_or_not(),
@@ -1362,7 +1396,7 @@ impl App {
     fn run_on_board(&mut self, command: Command) {
         use Command::*;
         let is_job = matches!(command, Make | Route | Fill | Simulate | Live | FirstOn | Broken | Encase | Ages | Shocks | Conducted | Analyzer | Signals)
-            || matches!(command, Repair | Many | Drawings | Names | ForCase | Turning);
+            || matches!(command, Repair | Many | Drawings | Names | ForCase | Turning | Soldering);
         if !is_job {
             return self.tell_where_it_works(command);
         }
@@ -1529,6 +1563,7 @@ impl App {
         self.hear_matcher();
         self.hear_fanout();
         self.hear_rows();
+        self.hear_pattern();
         self.hear_stroke();
         self.hear_corners();
         self.look_for_advice();
@@ -1670,7 +1705,7 @@ impl App {
                 if self.take_panel_board(&path) || self.take_table(&path) || self.take_other(&path) || self.take_shop_list(&path) {
                     return;
                 }
-                if self.take_board(&path) {
+                if self.take_model(&path) || self.take_board(&path) {
                     return;
                 }
                 // It lies over what is open, so nothing has to be left for it.
@@ -1680,8 +1715,14 @@ impl App {
                 if ecad_bench::is_program(&path) {
                     return self.take_program(path);
                 }
+                if crate::chip_models::is_model(&path) {
+                    return self.take_signal_model(&path);
+                }
                 if crate::analyzer::is_measured(&path) {
                     return self.open_measured(&path);
+                }
+                if crate::encased::is_case(&path) && self.take_case_of_product(&path) {
+                    return;
                 }
                 if self.shows_encased() && crate::encased::is_case(&path) {
                     return self.take_case(&path);
@@ -1811,6 +1852,7 @@ impl App {
             || self.sheets.as_ref().is_some_and(|s| s.is_typing())
             || self.live.is_typing()
             || self.types_length()
+            || self.types_pattern()
             || self.types_size()
             || self.new_part.open
             || self.naming.is_some()
@@ -1958,6 +2000,7 @@ impl App {
         let types = self.power.is_typing() || self.ages.is_typing() || self.switch_on.is_typing() || self.live.is_typing() || self.remarks.is_typing();
         let types = types
             || self.types_length()
+            || self.types_pattern()
             || self.types_size()
             || self.plots.is_typing()
             || self.analyzer.is_typing()
@@ -2654,7 +2697,7 @@ impl App {
             };
             let back = if doc.is_schematic() { theme::PAGE } else { theme::BOARD };
             let one = |color: [f32; 4]| -> Vec<Paint> {
-                if differs { paints.iter().map(|p| crate::differs::paint(p, color)).collect() } else { Vec::new() }
+                if differs { self.differs_paints(&paints, color) } else { Vec::new() }
             };
             let [gone, new] = crate::differs::colors(back).map(one);
             let [over_gone, over_new] = if differs { self.differs_opacity() } else { [0.0; 2] };

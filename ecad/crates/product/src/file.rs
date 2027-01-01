@@ -328,9 +328,7 @@ impl Product {
 
     /// Writes it in one go, so that nobody finds half a file.
     pub fn save(&self, path: &Path) -> std::io::Result<()> {
-        let part = path.with_extension(format!("{ENDING}.part"));
-        std::fs::write(&part, self.write())?;
-        std::fs::rename(&part, path)
+        ecad_save::write(path, self.write())
     }
 
     pub fn board(&self, name: &str) -> Option<&Used> {

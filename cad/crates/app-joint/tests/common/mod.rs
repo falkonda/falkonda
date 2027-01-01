@@ -118,7 +118,19 @@ pub fn holds(a: &Assembly, mm: f64, degrees: f64, what: &str) {
     }
     for l in a.links().iter().filter(|l| l.on) {
         let at = |v: app_joint::Val| a.joint(v.joint).filter(|j| j.on).map(|j| j.values()[v.k as usize].now);
-        if let (Some(f), Some(t)) = (at(l.from), at(l.to)) { near(t, l.ratio * f + l.offset, 1e-7 * (1.0 + t.abs()), what); }
+        let rest: Option<f64> = l.with.iter().map(|(v, r)| at(*v).map(|x| x * r)).sum();
+        let (Some(f), Some(t), Some(rest)) = (at(l.from), at(l.to), rest) else { continue };
+        // a cam is looked up between the two nearest values of its table, through the four around it
+        let (made, e) = match &l.how {
+            app_joint::How::Cam(law) => {
+                let (n, x) = (law.values().len(), f.rem_euclid(360.0) / 360.0 * law.values().len() as f64);
+                let p = |k: usize| law.values()[(x as usize + n + k - 1) % n];
+                let u = x.fract();
+                (p(0) * -u * (u - 1.0) * (u - 2.0) / 6.0 + p(1) * (u + 1.0) * (u - 1.0) * (u - 2.0) / 2.0 - p(2) * (u + 1.0) * u * (u - 2.0) / 2.0 + p(3) * (u + 1.0) * u * (u - 1.0) / 6.0, 1e-5)
+            }
+            _ => (l.ratio * f, 1e-7),
+        };
+        near(t, made + rest + l.offset, e * (1.0 + t.abs()), what);
     }
 }
 

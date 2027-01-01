@@ -479,6 +479,7 @@ impl Converter<'_> {
                 filled: false,
                 capped: false,
                 unconnected: Unconnected::Keep,
+                joined: Default::default(),
             };
             let through = top == Layer::F_CU && bottom == Layer::B_CU;
             let owner = self.owner(v.head.component);

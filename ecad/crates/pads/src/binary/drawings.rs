@@ -96,6 +96,10 @@ impl Reader<'_> {
         let arcs = r.index(21).unwrap_or_default();
         let mut out: Vec<Piece> = Vec::new();
         for p in self.file.some(list::PIECES, r.index(19), r.index(23)) {
+            if self.left == 0 {
+                break;
+            }
+            self.left -= 1;
             let count = p.index(1).unwrap_or_default();
             let (code, layer) = (p.byte(8), i32::from(p.byte(9) as i8));
             let (kind, circle, closed) = match piece_kind(code) {
@@ -108,8 +112,9 @@ impl Reader<'_> {
                     continue;
                 }
             };
-            let corners: Vec<Corner> =
-                self.file.some(list::CORNERS, Some(corner), Some(count)).map(|c| self.corner(c, arcs, origin)).collect();
+            let corners = self.file.some(list::CORNERS, Some(corner), Some(count.min(self.left)));
+            let corners: Vec<Corner> = corners.map(|c| self.corner(c, arcs, origin)).collect();
+            self.left -= corners.len();
             corner = corner.saturating_add(count);
             let shape = shape(corners, circle, closed);
             let width = length(p.int(0));

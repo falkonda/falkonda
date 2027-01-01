@@ -18,6 +18,14 @@ const fn matter(name: &'static str, words: &'static [&'static str], passes: f64,
     Matter { name, words, passes, glows, is_metal }
 }
 
+/// What passes warmth on as a board with its copper does, in watts for each metre and degree.
+pub(crate) const fn circuit(passes: f64, is_metal: bool) -> Matter {
+    matter("circuit board", &[], passes, 0.9, is_metal)
+}
+
+/// Parts on a board: mostly plastic, with some metal in it.
+pub(crate) const PART: Matter = matter("part", &[], 1.0, 0.9, false);
+
 /// Values from tables of handbooks. The surface counts as much as what is under it: a bare metal case hardly glows.
 /// Those with longer names come before those that they contain.
 pub const ALL: [Matter; 14] = [

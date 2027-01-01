@@ -73,7 +73,7 @@ Real part shapes, in any colour of solder mask. Then one click makes the files f
 **Everything it chose can be changed**, down to [each width, gap and via](docs/guide/routing-rules.md). Change the schematic later, and one key brings it to the board. What a
 save replaces is kept, so you can go back. Everything the window does is also a command.
 If you use an AI, [watch it work on your open board](docs/guide/work-with-an-ai.md), and stop it or take its steps back at any time. Falkonda also opens
-designs from Altium, Eagle, EasyEDA, Allegro, OrCAD, PADS, DipTrace and CADSTAR. [The whole list](docs/what-works.md).
+designs from Altium, Eagle, EasyEDA, Allegro, OrCAD, PADS, DipTrace, CADSTAR and P-CAD. [The whole list](docs/what-works.md).
 
 > [!WARNING]
 > A clean check is not a tested board. Look through every design before you order it. A board with mains
@@ -102,7 +102,7 @@ board whose own pads break its rules. [How it was measured](docs/notes/autoroute
   [More](docs/notes/design-checks.md)
 - **Simulation:** 25 boards at rest within 0.14 % of ngspice. [More](docs/notes/board-simulation.md)
 - **Library, built in:** 22,946 symbols, 15,476 footprints and 7,255 3D models by KiCad's library team, and 2,986
-  parts of our own. [More](docs/notes/part-library.md)
+  parts and 7,845 detailed 3D models of our own. [More](docs/notes/part-library.md)
 
 ## Quick start
 

@@ -33,6 +33,8 @@ pub enum Wish {
     /** Another file in a tab of its own. True if it was made just now. */ Beside(PathBuf, bool),
     /** Something to be said at the foot of the window. */ Say(String),
     /** The page about new versions of the program. */ Newer,
+    /** The page where one tells us about a problem. */ Problem,
+    /** Something went wrong beside its window, and its work is still there. */ Fault,
 }
 
 /// The colours of the window.
@@ -273,6 +275,8 @@ impl App {
                 Wish::Beside(p, new) => self.open_guest(Some(&p), new),
                 Wish::Say(t) => self.tell(&t, None),
                 Wish::Newer => self.show_new(),
+                Wish::Problem => self.open_tells(None),
+                Wish::Fault => { let p = crate::fault::elsewhere(); self.stumbled(p); }
             }
         }
     }
@@ -288,7 +292,7 @@ fn size_of(r: Rect, k: f32) -> Size { Size { w: (r.w * k).round().max(1.0) as u3
 
 /// Hands and keys on their way to a guest.
 impl Front {
-    fn guest_open(&self) -> bool { self.app.guests.here.is_some() && !self.app.guest_covered() }
+    pub fn guest_open(&self) -> bool { self.app.guests.here.is_some() && !self.app.guest_covered() }
     /// Gives it to the guest in front.
     pub fn guest(&mut self, i: Input) { if let Some(s) = self.app.guests.here_mut() { s.guest.input(i); self.stale = true; } }
     /// The pointer moved. What lies in the room of a guest is its own, and so is a drag that began there.
