@@ -5,10 +5,11 @@
 //! to them but tracks. Those that are in the way go, and what is open then is routed anew around the copies. If the board
 //! is worse than before in the end, it stays as it was.
 
+use crate::route::Router;
 use crate::task::Task;
 use crate::wishes::{Plan, Wishes};
 use crate::world::{Piece, World};
-use crate::{Copper, NewTrack, NewVia, Open, Outcome, ends, fewer, route_task, stitch};
+use crate::{Copper, NewTrack, NewVia, Open, Outcome, Why, ends, fewer, route_task, stitch};
 use ecad_board::{Board, EditError, NetId, Zone};
 use ecad_compute::{Compute, Race, Watch};
 use ecad_connect::Network;
@@ -32,7 +33,7 @@ const BLOCKED: f64 = 10.0;
 const TRIED: usize = 4;
 /// Alike tracks may cost so many times more on the whole board.
 const WORTH_IT: f64 = 1.01;
-/// So many steps the router may take in any case, and else this part of what it took for the whole board. What works takes a sixth.
+/// All tries together may take this part of the steps that the whole board took, and ten times the `LEAST` in any case. One try may take `LEAST`.
 const LEAST: u64 = 500_000;
 const PART: u64 = 4;
 /// The same for each track of a board that was routed before.
@@ -477,12 +478,19 @@ fn lay_alike(board: &Board, task: &Task, fixed: &World, group: usize, twins: &Tw
     Some(((best, told), most > 0))
 }
 
+/// Whether something in the `world` is too close that was not there before. What is too close to a pad or an edge was so before.
+fn is_closer(p: &Piece, world: &World, before: &World) -> bool {
+    /// In nanometres.
+    const MORE: f64 = 1.0;
+    !world.fits(p) && world.missing(p, true) > before.missing(p, true) + MORE
+}
+
 /// Takes away what is too close to tracks that are alike now.
 fn clear(task: &Task, fixed: &World, state: &mut State) -> usize {
     let mut world = fixed.clone();
     let tracks = state.tracks.iter().filter(|t| t.of.is_some()).filter_map(|t| piece_of_track(task, &t.is));
     tracks.chain(state.vias.iter().filter(|v| v.of.is_some()).filter_map(|v| piece_of_via(task, &v.is))).for_each(|p| _ = world.add(p));
-    let is_in_the_way = |p: Option<Piece>| p.is_none_or(|p| !world.fits(&p));
+    let is_in_the_way = |p: Option<Piece>| p.is_none_or(|p| is_closer(&p, &world, fixed));
     let gone: Vec<NetId> = state.tracks.iter().filter(|t| t.of.is_none() && is_in_the_way(piece_of_track(task, &t.is))).map(|t| t.is.net)
         .chain(state.vias.iter().filter(|v| v.of.is_none() && is_in_the_way(piece_of_via(task, &v.is))).map(|v| v.is.net)).collect();
     // The lines of a pair lie side by side again only if they are laid together.
@@ -595,6 +603,34 @@ fn ban(board: &Board, task: &Task, state: &State, open: &[Open], near: f64, bann
     };
     state.tracks.iter().for_each(|t| look(t.of, piece_of_track(task, &t.is)));
     state.vias.iter().for_each(|v| look(v.of, piece_of_via(task, &v.is)));
+    banned.len() - before
+}
+
+/// Copies that lie where one of these nets was give way, and circuits keep what they had of it, so that it can go there again.
+fn ban_there(board: &Board, task: &Task, groups: &[Twins], fixed: &World, state: &State, nets: &BTreeSet<NetId>, old: &Copper, banned: &mut Banned) -> usize {
+    let before = banned.len();
+    // Lines of a pair go together.
+    let partner = |n: &NetId| Some(NetId(task.on_board(task.nets[n.0 as usize].partner.as_ref()?.net)));
+    let of_all = state.tracks.iter().filter_map(|t| t.of).chain(state.vias.iter().filter_map(|v| v.of));
+    let first: BTreeSet<(usize, usize)> = of_all.filter(|o| o.is_first).map(|o| (o.group, o.circuit)).collect();
+    for net in nets {
+        let both = [Some(*net), partner(net)];
+        let has = |t: &Twin| t.all().flat_map(|p| &board.footprints[p].pads).any(|p| p.net == *net);
+        let circuits = groups.iter().enumerate().flat_map(|(g, twins)| twins.iter().enumerate().map(move |(i, t)| ((g, i), t)));
+        for ((group, circuit), _) in circuits.filter(|(at, t)| !first.contains(at) && has(t)) {
+            both.into_iter().flatten().for_each(|n| _ = banned.entry((group, circuit, n)).or_insert_with(|| format!("no way for {}", board.nets[net.0 as usize])));
+        }
+        let mut world = fixed.clone();
+        let tracks = old.tracks.iter().filter(|t| both.contains(&Some(t.net))).filter_map(|t| piece_of_track(task, t));
+        tracks.chain(old.vias.iter().filter(|v| both.contains(&Some(v.net))).filter_map(|v| piece_of_via(task, v))).for_each(|p| _ = world.add(p));
+        let pieces = state.tracks.iter().map(|t| (t.of, piece_of_track(task, &t.is))).chain(state.vias.iter().map(|v| (v.of, piece_of_via(task, &v.is))));
+        for (of, p) in pieces.filter_map(|(of, p)| Some((of.filter(|o| !o.is_first)?, p?))).filter(|(_, p)| is_closer(p, &world, fixed)) {
+            let why = format!("{} makes room for {}", board.nets[p.net as usize], board.nets[net.0 as usize]);
+            for net in [Some(NetId(p.net)), partner(&NetId(p.net))].into_iter().flatten() {
+                banned.entry((of.group, of.circuit, net)).or_insert_with(|| why.clone());
+            }
+        }
+    }
     banned.len() - before
 }
 
@@ -739,6 +775,8 @@ pub fn make(board: &Board, rules: &Rules, plan: &Arc<Plan>, watch: &Watch, steps
     const NEAR: [f64; 4] = [0.5e6, 1.5e6, 5e6, f64::INFINITY];
     /// So many times it looks for what makes the board dearer.
     const CHEAPER: usize = 2;
+    /// So many times copies make room for nets that have no way at all.
+    const LOOKS: usize = 8;
     let roles = Roles::of(board);
     let groups = standing_alike(&Wiring::new(board, &roles));
     if groups.is_empty() || watch.is_late() {
@@ -754,6 +792,11 @@ pub fn make(board: &Board, rules: &Rules, plan: &Arc<Plan>, watch: &Watch, steps
     let mut cheaper = 0..CHEAPER;
     // Without the loose ends of their old tracks they become more alike. With them, fast signals more often keep a short way.
     let mut keeps_ends = false;
+    // Large boards take minutes, so all tries together may not take more than this.
+    let most = (steps / PART).max(10 * LEAST);
+    let nets = |open: &[Open]| open.iter().map(|o| o.net).collect::<BTreeSet<NetId>>();
+    let is_late = |used: u64| watch.is_late() || used >= most;
+    let (mut used, mut looks) = (0, 0..LOOKS);
     loop {
         let mut state = State::of(out);
         let (mut told, mut kept, mut by_hand) = (Vec::new(), Vec::new(), false);
@@ -769,8 +812,25 @@ pub fn make(board: &Board, rules: &Rules, plan: &Arc<Plan>, watch: &Watch, steps
             trim(board, &task, &mut state, &[], true);
         }
         say(format!("{} groups are alike, {gone} pieces are in the way", kept.len()));
-        let own = Race::new((steps / PART).max(LEAST)).part(&watch.quiet_part());
-        let new = finished(board, rules, &task, plan, &own, &state, out);
+        let own = Race::new((steps / PART).max(LEAST).min(most - used)).part(&watch.quiet_part());
+        let rest = rest(board, rules, &task, plan, &state, out);
+        // What was open before is not their fault.
+        let is_new = |o: &&Open| !out.open.iter().any(|b| b.net == o.net);
+        // Who has no way at all between the copies is known at once. To route the others for that would be in vain.
+        let shut: Vec<Open> = rest.iter().flat_map(|(_, task)| no_way(task, &own)).filter(|o| is_new(&o)).collect();
+        if !shut.is_empty() {
+            let names = nets(&shut).into_iter().map(|n| &board.nets[n.0 as usize][..]);
+            say(format!("no way for {}", names.collect::<Vec<_>>().join(", ")));
+            used += own.steps();
+            if !is_late(used) && looks.next().is_some() && (ban_there(board, &task, &groups, &fixed, &state, &nets(&shut), &out.copper, &mut banned) > 0 || NEAR[..3].iter().any(|near| ban(board, &task, &state, &shut, *near, &mut banned) > 0)) {
+                continue;
+            }
+            say("it stays as it was".into());
+            compare(board, &out.copper, &kept, &mut told);
+            return told.into_iter().map(|t| t.1).collect();
+        }
+        let new = rest.map(|rest| finished(board, rules, &task, plan, &own, rest, &state, out));
+        used += own.steps();
         if let Some(new) = &new {
             let now = (new.open.len(), cost(&task, &new.copper));
             let harmed = harmed(&task, &out.copper, &new.copper);
@@ -783,13 +843,13 @@ pub fn make(board: &Board, rules: &Rules, plan: &Arc<Plan>, watch: &Watch, steps
                     all + ban_dear(board, &task, &state, &harmed, [&out.copper, &new.copper], &mut banned)
                 };
                 let is_good = is_worth_it && harmed.is_empty();
-                if !is_good && !keeps_ends && !watch.is_late() {
+                if !is_good && !keeps_ends && !is_late(used) {
                     say("once more with the loose ends".into());
                     keeps_ends = true;
                     continue;
                 }
                 keeps_ends = false;
-                if !is_good && !watch.is_late() && cheaper.next().is_some_and(|round| give_way(round) > 0) {
+                if !is_good && !is_late(used) && cheaper.next().is_some_and(|round| give_way(round) > 0) {
                     say(format!("{} nets of circuits have ways of their own", banned.len()));
                     continue;
                 }
@@ -801,10 +861,8 @@ pub fn make(board: &Board, rules: &Rules, plan: &Arc<Plan>, watch: &Watch, steps
                 compare(board, &out.copper, &kept, &mut told);
                 return told.into_iter().map(|t| t.1).collect();
             }
-            // What was open before is not their fault.
-            let is_new = |o: &&Open| !out.open.iter().any(|b| b.net == o.net);
             let open: Vec<Open> = new.open.iter().filter(is_new).copied().collect();
-            if near.by_ref().any(|near| ban(board, &task, &state, &open, near, &mut banned) > 0) && !watch.is_late() {
+            if !is_late(used) && (ban_there(board, &task, &groups, &fixed, &state, &nets(&open), &out.copper, &mut banned) > 0 || near.by_ref().any(|near| ban(board, &task, &state, &open, near, &mut banned) > 0)) {
                 say(format!("{} nets of circuits give way, as {} are open", banned.len(), open.iter().map(|o| &board.nets[o.net.0 as usize][..]).collect::<Vec<_>>().join(", ")));
                 continue;
             }
@@ -829,18 +887,31 @@ fn missing(task: &Task, old: &Copper, new: &Copper) -> Vec<Rect> {
     pieces(old).iter().filter(|p| !is_there(p)).map(|p| Rect::of([p.a.round(), p.b.round()])).collect()
 }
 
-/// Routes what is open, with this copper on the board.
-fn finished(board: &Board, rules: &Rules, bare: &Task, plan: &Arc<Plan>, watch: &Watch, state: &State, old: &Outcome) -> Option<Outcome> {
-    /// In nanometres.
-    const NEAR: f64 = 2e6;
+/// The board with this copper, and what is left to route on it.
+fn rest(board: &Board, rules: &Rules, bare: &Task, plan: &Arc<Plan>, state: &State, old: &Outcome) -> Option<(Board, Task)> {
     const AROUND: Nm = 2_000_000;
-    let (copper, ground_vias) = state.copper();
+    let copper = state.copper().0;
     let mut with = board.clone();
     copper.add_to(&mut with).ok()?;
     let mut task = Task::planned(&with, rules, &Places::new(&with), plan.clone());
     // What is missing now went about here before. Points between all other tracks would take longer to place than all the rest.
     let gone = missing(bare, &old.copper, &copper);
     task.missing = Some(gone.into_iter().map(|b| b.grown(AROUND)).collect());
+    Some((with, task))
+}
+
+/// Who can't be connected whatever the others do.
+fn no_way(task: &Task, watch: &Watch) -> Vec<Open> {
+    let open = Router::new(task, task.grid_step(), watch).without_a_way().into_iter();
+    open.map(|o| Open { net: NetId(task.on_board(o.net)), from: o.from.round(), to: o.to.round(), why: Why::NoRoom }).collect()
+}
+
+/// Routes the [rest] of the board.
+fn finished(board: &Board, rules: &Rules, bare: &Task, plan: &Arc<Plan>, watch: &Watch, rest: (Board, Task), state: &State, old: &Outcome) -> Outcome {
+    /// In nanometres.
+    const NEAR: f64 = 2e6;
+    let (copper, ground_vias) = state.copper();
+    let (with, task) = rest;
     let found = route_task(task, &with, rules, watch, false);
     let mut new = Outcome { copper, ground_vias, open: found.open, wanted: old.wanted, ..old.clone() };
     let first = new.copper.vias.len() - ground_vias;
@@ -862,7 +933,7 @@ fn finished(board: &Board, rules: &Rules, bare: &Task, plan: &Arc<Plan>, watch: 
     let mut shorts: BTreeMap<NetId, usize> = BTreeMap::new();
     new.copper.vias.iter().filter(|v| v.short.is_some()).for_each(|v| *shorts.entry(v.net).or_default() += 1);
     new.short_vias.retain(|g| shorts.contains_key(&g.net));
-    Some(new)
+    new
 }
 
 /// Does it on a board that is routed. The `old` tracks and vias stay as they are, but others get tracks like them.

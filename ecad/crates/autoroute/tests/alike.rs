@@ -190,6 +190,30 @@ fn what_only_a_copy_has_stays_as_it_was() {
 }
 
 #[test]
+fn what_was_too_close_before_stays() {
+    let part = |name: &str, x: f64, net: &str| format!(
+        r#"(footprint "Test:One" (layer "F.Cu") (at {x} 5) (property "Reference" "{name}" (at 0 0) (layer "F.SilkS")) (pad "1" smd rect (at 0 0) (size 0.8 0.8) (layers "F.Cu") (net "{net}")))"#
+    );
+    let b = board(&FOUR[..2], &[part("X1", 36.0, "X"), part("X2", 50.0, "X"), part("Y1", 43.0, "Y"), part("Y2", 43.0 + 12.0, "Y")].concat());
+    let mut found = routed(&b, &Wishes { no_alike: true, ..Wishes::default() });
+    let net = ecad_board::NetId(b.nets.iter().position(|n| n == "X").unwrap() as u32);
+    let of_net = found.copper.tracks.iter().find(|t| t.net == net).unwrap().clone();
+    found.copper.tracks.retain(|t| t.net != net);
+    found.copper.vias.retain(|v| v.net != net);
+    // Much closer to the pad between them than it may be, and nowhere near the channels.
+    let at = |x: f64, y: f64| ecad_geom::Pt { x: (x * 1e6) as i32, y: (y * 1e6) as i32 };
+    let side = 5.0 + 0.4 + of_net.width as f64 / 2e6 + 0.05;
+    let way = [at(36.0, 5.0), at(36.0, side), at(50.0, side), at(50.0, 5.0)];
+    found.copper.tracks.extend(way.windows(2).map(|w| NewTrack { a: w[0], b: w[1], layer: ecad_board::Layer::F_CU, ..of_net.clone() }));
+    let mut after = with(&b, &found);
+    let before = (laid(&after, "X"), faults(&after));
+    assert!(before.1 > 0);
+    let all = of_routed(&mut after, &HashSet::new(), &Compute::new(Default::default()), &Watch::default()).unwrap();
+    assert!(is_alike(&after, 1, 2), "{all:?}");
+    assert_eq!((laid(&after, "X"), faults(&after)), before);
+}
+
+#[test]
 fn vias_between_areas_are_the_same_too() {
     let area = r#"(zone (net "GND") (layers "F&B.Cu") (hatch edge 0.5) (connect_pads (clearance 0.2)) (min_thickness 0.2)
         (fill yes (thermal_gap 0.3) (thermal_bridge_width 0.3)) (polygon (pts (xy 1 1) (xy 59 1) (xy 59 59) (xy 1 59))))"#;

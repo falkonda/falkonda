@@ -502,6 +502,13 @@ impl<'a> Router<'a> {
         nets.iter().copied().filter(|&n| !self.open(n).iter().any(|o| o.is_impossible)).collect()
     }
 
+    /// What could not be connected even if nets might cross each other. Nobody knows yet how far areas reach, so nets that have some don't count.
+    pub fn without_a_way(&mut self) -> Vec<Open> {
+        let nets = self.nets();
+        self.can_connect(&nets);
+        nets.iter().filter(|&&n| !self.has_planes(n)).flat_map(|&n| self.open(n)).filter(|o| o.is_impossible).collect()
+    }
+
     /// Finds ways for the pairs, and for all others only as far as it shows where there is room.
     /// Gives the links that cannot be made even if there were no others. [`Router::go_on_planning`] does the rest.
     pub fn plan(&mut self, links: &[u32]) -> Vec<u32> {
