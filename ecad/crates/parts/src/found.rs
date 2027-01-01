@@ -208,7 +208,8 @@ impl Found {
             }
             "mod" => self.leave(file, "A footprint in the format of KiCad before version 4"),
             "schlib" | "pcblib" | "intlib" | "lbr" | "asc" | "dra" | "psm" | "olb" | "pad"
-            | "elibz" | "elibz2" | "epro" | "epro2" | "esym" | "efoo" | "eli" | "lia" | "asy" | "lmk" | "lib" => {
+            | "elibz" | "elibz2" | "epro" | "epro2" | "esym" | "efoo" | "eli" | "lia" | "asy" | "lmk" | "sym" | "fp"
+            | "lib" => {
                 match ecad_formats::read_library(plain, bytes) {
                     Some(library) => {
                         self.foreign.push((file.to_owned(), library));
@@ -545,6 +546,8 @@ fn is_of_use(name: &str) -> bool {
         "lia",
         "asy",
         "lmk",
+        "sym",
+        "fp",
     ];
     !is_shadow && KNOWN.iter().chain(&ecad_formats::PIECES).any(|e| *e == ending)
 }

@@ -461,7 +461,14 @@ fn convert(name: &str, data: &[u8], path: Option<&Path>) -> (Import, HashMap<Str
     let mut report = Report::default();
     let places = Places::new(path.map(|p| p.parent().filter(|f| !f.as_os_str().is_empty()).unwrap_or(Path::new("."))));
     let own = path.and_then(Path::file_name).map_or_else(|| format!("{name}.sch"), |n| n.to_string_lossy().into_owned());
-    let leaves = pages(name, &own, data, &places, &mut report);
+    let mut leaves = pages(name, &own, data, &places, &mut report);
+    for o in leaves.iter_mut().flat_map(|l| &mut l.sheet.objects) {
+        if let Thing::Picture(.., file, data) = &mut o.thing
+            && data.is_empty()
+        {
+            *data = places.page(file).unwrap_or_default();
+        }
+    }
     let sheets: Vec<&Sheet> = leaves.iter().map(|l| &l.sheet).collect();
     let shelf = Shelf::new(&sheets, &places, &mut report);
     let mut design = Design::new(&leaves, &shelf, &places);
@@ -676,9 +683,12 @@ impl<'a, 'b> Drawer<'a, 'b> {
 
     fn picture(&mut self, o: &Object, place: &dyn Fn(Pt) -> Pt) {
         let Thing::Picture(at, size, angle, name, data) = &o.thing else { return };
-        let data = if data.is_empty() { Path::new(name).file_name().and_then(|n| std::fs::read(Path::new(n)).ok()).unwrap_or_default() } else { data.clone() };
+        if data.is_empty() {
+            self.to.report.item(Level::Lost, "Pictures that are not beside the file", name);
+            return;
+        }
         let corner = place(*at + pt(0, -size.y));
-        self.to.image(corner, (long(size.x), long(size.y)), &data, *angle != 0);
+        self.to.image(corner, (long(size.x), long(size.y)), data, *angle != 0);
     }
 
     /// What is written beside a part and in its list.

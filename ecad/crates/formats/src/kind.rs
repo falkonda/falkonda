@@ -39,7 +39,7 @@ pub struct Files {
 
 /// The endings of parts libraries.
 const LIBRARIES: &[&str] =
-    &["schlib", "pcblib", "intlib", "lbr", "olb", "elibz", "elibz2", "esym", "efoo", "dra", "eli", "lia", "asy"];
+    &["schlib", "pcblib", "intlib", "lbr", "olb", "elibz", "elibz2", "esym", "efoo", "dra", "eli", "lia", "asy", "lmk"];
 
 /// Endings that only one program has, or that say something else in the files we know.
 const OTHERS: &[(&str, &str)] = &[
