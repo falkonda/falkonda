@@ -231,7 +231,7 @@ pub(crate) fn read(source: &Source, bytes: Option<Vec<u8>>, folder: Option<&Path
     };
     // Our own models are made to be looked at from close by.
     let is_own = bytes.windows(12).any(|w| w == b", roughness ");
-    let fineness = if is_own { Fineness { distance: 0.004, angle: 0.25 } } else { Fineness::default() };
+    let fineness = if is_own { Fineness { distance: 0.005, angle: 0.5 } } else { Fineness::default() };
     let solid = ecad_solid::read(&name, &bytes, fineness)?;
     if let Some(path) = kept {
         // Another window may write the same file, so it only appears once it is whole.

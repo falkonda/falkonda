@@ -374,20 +374,29 @@ impl Plan {
     /// The same for footprints that would get the same solder and marking. `None` if they get none.
     pub fn dress_key(&self) -> Option<String> {
         let r = |p: P2| p.map(|c| (c * 200.0).round() as i32);
-        let pads: Vec<_> = self.lying().into_iter().map(|p| p.map(r)).collect();
-        (!pads.is_empty() || !self.marking.is_empty()).then(|| format!("{:?} {}", pads, self.marking))
+        let pads: Vec<_> = self.lying().into_iter().chain(self.through()).map(|p| p.map(r)).collect();
+        (!pads.is_empty() || !self.marking.is_empty()).then(|| format!("{pads:?} {} {}", self.thickness, self.marking))
     }
 
     /// What the board adds to a model of this part.
     pub fn dress(&self, model: &Solid) -> Solid {
-        ecad_casing::dress(model, &self.lying(), &self.marking.lines().collect::<Vec<_>>())
+        ecad_casing::dress(model, &self.lying(), &self.through(), self.thickness, &self.marking.lines().collect::<Vec<_>>())
     }
 
     /// The pads that lie on the board, by their middles and halves. They are turned by quarters, or the part does not
     /// fit them anyway.
     fn lying(&self) -> Vec<[P2; 2]> {
-        let lying = self.leads.iter().filter(|l| l.hole.is_none());
-        lying.map(|l| {
+        self.pads(false)
+    }
+
+    /// The same with holes.
+    fn through(&self) -> Vec<[P2; 2]> {
+        self.pads(true)
+    }
+
+    fn pads(&self, has_hole: bool) -> Vec<[P2; 2]> {
+        let some = self.leads.iter().filter(|l| l.hole.is_some() == has_hole);
+        some.map(|l| {
             let [a, b] = l.half;
             [l.at, [a[0].abs() + b[0].abs(), a[1].abs() + b[1].abs()]]
         }).collect()

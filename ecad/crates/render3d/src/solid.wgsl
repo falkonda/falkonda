@@ -75,6 +75,14 @@ fn grains(at: vec3<f32>, rough: f32, metal: f32) -> vec3<f32> {
     return sum * mix(smoothstep(0.55, 0.85, rough), 0.20 * smoothstep(0.33, 0.45, rough), metal);
 }
 
+// Smooth sheet metal is never quite flat, and has fine lines from the rolls it went through.
+fn rolled(at: vec3<f32>, rough: f32) -> vec3<f32> {
+    let pixel = max(length(fwidth(at)), 1e-6);
+    let wave = cloud(at * vec3(0.55, 0.9, 0.9) + 70.0) - 0.5;
+    let lines = (cloud(at * vec3(2.0, 28.0, 28.0) + 150.0) - 0.5) * clamp(1.6 - 2.4 * pixel * 28.0, 0.0, 1.0);
+    return (wave * 0.05 + lines * 0.06) * (1.0 - smoothstep(0.28, 0.36, rough));
+}
+
 @fragment
 fn fragment(in: Solid) -> @location(0) vec4<f32> {
     let v = normalize(frame.eye - in.at);
@@ -84,6 +92,7 @@ fn fragment(in: Solid) -> @location(0) vec4<f32> {
     // Files do not always say right which side is outside.
     n *= sign(dot(n, flat_normal) + 1e-9);
     let grain = grains(in.at, in.finish.x, in.finish.y);
+    n = normalize(n + rolled(in.at, in.finish.x) * in.finish.y);
     n = normalize(n + grain * 0.42);
     let own = mix(in.color.rgb * (1.0 + 0.22 * grain.x), in.tint.rgb, in.tint.a);
     let s = Surface(own, in.finish.y * (1.0 - in.tint.a), mix(in.finish.x, 0.7, in.tint.a));

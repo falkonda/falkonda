@@ -82,6 +82,18 @@ pub fn parts(
         };
         let before = out.len();
         let has_models = !models.is_empty();
+        // Our own stands as the footprint does.
+        let names: Vec<&str> = models.iter().map(|m| m.name.as_str()).collect();
+        let is_plain = models.iter().all(|m| m.place == Place::shift([0.0; 3]) && m.opacity == 1.0);
+        let is_any_hidden = f.others.iter().filter(|(name, _)| name == "model").count() > models.len();
+        let own = if is_plain && !is_any_hidden { finder.own(&f.lib_id, &names) } else { None };
+        let models = match own {
+            Some(own) => {
+                out.push(part(Some(own), place, 1.0));
+                Vec::new()
+            }
+            None => models,
+        };
         for m in models {
             let source = known.entry(m.name).or_insert_with_key(|name| {
                 let found = finder.find(board, f.node, name);

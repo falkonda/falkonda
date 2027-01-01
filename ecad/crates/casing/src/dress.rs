@@ -8,8 +8,9 @@ use ecad_solid::{Piece, Solid};
 /// Contacts end at the height of the board, and a few stand a little above it.
 const LOW: f32 = 0.06;
 
-/// `pads`: the middles and halves of those that lie on the board.
-pub fn dress(model: &Solid, pads: &[[P2; 2]], marking: &[&str]) -> Solid {
+/// `pads`: the middles and halves of those that lie on the board, `holes`: the same of those with a hole through a board
+/// of this `thickness`.
+pub fn dress(model: &Solid, pads: &[[P2; 2]], holes: &[[P2; 2]], thickness: f32, marking: &[&str]) -> Solid {
     let mut m = Mesh::default();
     let metal: Vec<[P3; 3]> = model.pieces.iter().filter(|p| p.material.metal).flat_map(triangles).collect();
     for &pad in pads {
@@ -21,6 +22,23 @@ pub fn dress(model: &Solid, pads: &[[P2; 2]], marking: &[&str]) -> Solid {
             let top = [0, 1].map(|i| (p[i] + h[i] - 0.01).max(at[i] + half[i] + 0.01));
             let outer = [[0, 1].map(|i| (low[i] + top[i]) / 2.0), [0, 1].map(|i| (top[i] - low[i]) / 2.0)];
             m.fillet(outer, contact, high, SOLDER);
+        }
+    }
+    for &[p, h] in holes {
+        // From above, and from below, where the pin comes out.
+        for (from, to, is_below) in [(-0.3, -0.05, false), (-thickness - 0.35, -thickness - 0.15, true)] {
+            let Some((a, b)) = room(&metal, [p[0] - h[0], p[1] - h[1], from], [p[0] + h[0], p[1] + h[1], to]) else {
+                continue;
+            };
+            let half = [(b[0] - a[0]) / 2.0, (b[1] - a[1]) / 2.0];
+            let at = [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0];
+            if half[0].min(half[1]) < 0.05 || (0..2).any(|i| half[i] > h[i] - 0.05) {
+                continue;
+            }
+            let climbs = (0.9 * (h[0] - half[0]).min(h[1] - half[1]) + 0.1).min(0.7);
+            let mut own = Mesh::default();
+            own.fillet([p, h.map(|h| h - 0.02)], [at, half], climbs, SOLDER);
+            m.add(own, |[x, y, z]| [x, y, if is_below { -thickness - z } else { z }]);
         }
     }
     if let Some((low, high, z, is_glossy)) = top(model) {

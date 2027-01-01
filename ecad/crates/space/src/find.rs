@@ -48,6 +48,30 @@ impl Finder {
         found
     }
 
+    /// Our own model of a footprint such as `Package_SO:SOIC-8_3.9x4.9mm_P1.27mm`, which fits it exactly, metal below included.
+    /// `models` are those that it names. If somebody chose another part than its library did, there is none.
+    pub(crate) fn own(&mut self, lib_id: &str, models: &[&str]) -> Option<Source> {
+        let (library, name) = lib_id.split_once(':')?;
+        // Holes below the part change nothing about it.
+        let name = name.split("_ThermalVias").next()?;
+        let first = |n: &str| n.split('_').next().unwrap_or(n).replace("-1EP", "").to_lowercase();
+        let is_usual = |m: &&str| {
+            let m = m.replace('\\', "/");
+            let (folder, own) = m.rsplit_once('/').unwrap_or(("", &m));
+            (folder.contains("3DMODEL_DIR") || folder.contains("KISYS3DMOD")) && first(own.rsplit_once('.').map_or(own, |n| n.0)) == first(name)
+        };
+        if models.len() > 1 || !models.iter().all(is_usual) {
+            return None;
+        }
+        let path = format!("${{KICAD10_3DMODEL_DIR}}/{library}.3dshapes/{name}.step");
+        if let Some(found) = self.known.get(&path) {
+            return found.clone();
+        }
+        let found = self.places.path(&path).filter(|p| p.is_file()).map(Source::File);
+        self.known.insert(path, found.clone());
+        found
+    }
+
     /// Files come first, as they may be newer or changed. The program's own models are there when
     /// KiCad's are not.
     fn look(&mut self, name: &str) -> Option<Source> {
