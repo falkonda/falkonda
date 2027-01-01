@@ -26,13 +26,12 @@ fn main() -> ExitCode {
         Some("--remove") => install::remove().map(|()| println!("Falkonda is gone from the menu. If other programs of ours were there before, they are back. Projects and settings stay.")),
         _ => window(),
     };
-    match done { Ok(()) => ExitCode::SUCCESS, Err(e) => { start::report(&e); ExitCode::FAILURE } }
+    match done { Ok(()) => ExitCode::SUCCESS, Err(e) => { if is_quiet() { eprintln!("error: {e}"); } else { start::report(&e); } ExitCode::FAILURE } }
 }
 /// The window, in a program of its own: what breaks there is told here, and other ways to draw are tried if it never shows a picture.
 fn window() -> Result<(), String> {
     let mut words: Vec<String> = std::env::args_os().skip(1).map(|a| a.to_string_lossy().into_owned()).collect();
-    let no_window = words.first().is_some_and(|w| w == "run" || w == "film") || words.iter().any(|w| NO_WINDOW.contains(&w.as_str()));
-    if !no_window {
+    if !is_quiet() {
         let all: Vec<_> = std::env::args_os().skip(1).collect();
         // a new version that never showed a window goes, and the one before opens
         if let Some(end) = start::watch(&all) { return ended(end, &all).map_err(|e| e.to_string()); }
@@ -53,6 +52,11 @@ fn ended(end: Result<(), ecad_app::window::Error>, all: &[OsString]) -> Result<(
 }
 /// Words after the command that end without a window.
 const NO_WINDOW: [&str; 6] = ["--do", "--shot", "--test", "--help", "-h", "--version"];
+/// Whoever calls it so reads what it prints. A message on the screen would wait for a click that never comes.
+fn is_quiet() -> bool {
+    let words: Vec<_> = std::env::args_os().skip(1).collect();
+    words.first().is_some_and(|w| w == "run" || w == "film") || words.iter().any(|w| w.to_str().is_some_and(|w| NO_WINDOW.contains(&w)))
+}
 fn put(open: bool) -> Result<(), String> {
     let p = install::install()?;
     println!("Falkonda is in the menu now. `ecad help` shows the commands for circuit boards.");
