@@ -457,6 +457,7 @@ impl Timing {
             (false, _) => (say!("Nobody has published what such a memory asks for, so there is no verdict"), theme::WARNING),
             (_, None) => (say!("None of its lines goes all the way to the processor yet"), theme::WARNING),
             (_, Some(l)) if bad == 0 => (say!("All {} lines are in time, with {:.0} ps to spare or more", all.len(), l.spare()), better()),
+            _ if bad == 1 => (say!("1 of {} lines is not in time", all.len()), theme::ERROR),
             _ => (say!("{bad} of {} lines are not in time", all.len()), theme::ERROR),
         };
         let wide = Area::new(at.x + 14.0, *y, at.w - 28.0, 1e4);
