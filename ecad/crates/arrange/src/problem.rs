@@ -18,7 +18,7 @@ use crate::plugged::{Plugged, guesses, is_flat, plugged};
 use crate::unit::{self, Ride};
 use crate::wish::{Spot, Wish, wish};
 use ecad_board::{Board, Footprint, Layer, LayerSet, NetId, Pad, PadKind, Zone};
-use ecad_congest::{Layout, Net, Pin};
+use ecad_congest::{Layout, Net, Pin, Weights};
 use ecad_geom::{Angle, MM, Nm, Pt, Rect, pt};
 use ecad_intent::{Bus, Intent};
 use ecad_poly::{PolySet, Ring};
@@ -153,6 +153,7 @@ pub struct Problem {
     /// the two lowest, and so on.
     pub low: Vec<Region>,
     pub layout: Layout,
+    pub wires: Weights,
     pub pulls: Vec<Pull>,
     /// For each part, its places in `pulls`.
     pub pulls_of: Vec<Vec<u32>>,
@@ -890,6 +891,7 @@ impl Problem {
             off_edge: if options.tight { 0 } else { OFF_EDGE },
             low,
             layout,
+            wires: options.wires,
             pulls: Vec::new(),
             roles,
             buses,

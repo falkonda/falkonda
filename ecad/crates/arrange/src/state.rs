@@ -147,12 +147,14 @@ impl<'a> State<'a> {
             }
         }
         let count = problem.parts.len();
+        let mut estimate = Estimate::new(&layout);
+        estimate.weights = problem.wires;
         let mut s = State {
             problem,
             places,
             cost: Cost::default(),
             bounds: [Bounds::new(count), Bounds::new(count)],
-            estimate: Estimate::new(&layout),
+            estimate,
             pull_costs: vec![0.0; problem.pulls.len()],
             row_costs: Vec::new(),
             warm_costs: Vec::new(),

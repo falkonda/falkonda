@@ -119,8 +119,9 @@ const SMALLER_ROUNDS: u64 = 8;
 /// parts, so that one layout is about as good as the best of several.
 const MANY: usize = 400;
 
-/// On a board with a given edge, so many more times other layouts are routed once one is complete, and only while that takes the router
-/// no more steps than this for one of them, which is a few seconds. On 27 boards the best of 12 has 3 % less track than the best of 3.
+/// On a board with a given edge, so many more times other layouts are routed once one is complete. More than one time only while that takes
+/// the router no more steps than this for one of them, which is a few seconds, and the board has no more than [`SHRINKS`] parts.
+/// On 27 boards the best of 12 has 3 % less track than the best of 3.
 const MORE_ROUNDS: u64 = 3;
 const QUICK: u64 = 2_000_000;
 
@@ -213,7 +214,9 @@ fn search_on(
         tried += 1;
         watch.begin_try(tried, most_tries);
         let count = if count > MANY { 1 } else { options.count };
-        let options = Options { seed: options.seed.wrapping_add(round), count, room, area: less.or(options.area), spills, aspect: aspects[shape % aspects.len()], ..options.clone() };
+        // Which way to judge wires is better depends on the board, so they take turns, each with the same start.
+        let wires = if round % 2 == 0 { options.wires } else { Weights::ROOMY };
+        let options = Options { wires, seed: options.seed.wrapping_add(round / 2), count, room, area: less.or(options.area), spills, aspect: aspects[shape % aspects.len()], ..options.clone() };
         watch.begin(if less.is_some() { "trying a smaller board" } else { "placing the parts" });
         let search = || arrange(board, roles.clone(), &options, &|_| !watch.is_stopped());
         let mut layouts = if first.is_empty() { compute.pool.install(search) } else { std::mem::take(&mut first) };
@@ -273,7 +276,7 @@ fn search_on(
                 let Some(m) = (misses..MISSES.len()).find(is_open) else { break };
                 (less, misses) = (Some(next(&MISSES[m])), m);
             }
-            true if !is_new && more < MORE_ROUNDS && all[0].steps <= QUICK && is_shrunk(board) => more += 1,
+            true if !is_new && more < if all[0].steps <= QUICK && is_shrunk(board) { MORE_ROUNDS } else { 1 } => more += 1,
             true => break,
             false if round + 1 >= ROUNDS => break,
             // Another layout may do for the last connections before a larger board, and more so for lengths: a pair that

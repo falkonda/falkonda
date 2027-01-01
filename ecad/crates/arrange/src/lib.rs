@@ -70,6 +70,7 @@ pub use trial::{Prepare, Trial, is_shrunk, place_and_route, place_and_route_from
 
 use anneal::{Found, Plan, Start, search};
 use ecad_board::Board;
+pub use ecad_congest::Weights;
 use ecad_geom::{Angle, Pt};
 use ecad_roles::Roles;
 use ecad_sexpr::NodeId;
@@ -111,6 +112,8 @@ pub struct Options {
     pub grown: f64,
     /// How much it matters that parts warm each other, compared with usual boards.
     pub warmth: f64,
+    /// How the wires between the parts are judged. Other numbers find other layouts.
+    pub wires: Weights,
     /// How long to search, compared with the usual time.
     pub effort: f64,
     /// How many different layouts to give.
@@ -141,6 +144,7 @@ impl Default for Options {
             tight: false,
             grown: 1.0,
             warmth: 1.0,
+            wires: Weights::default(),
             effort: 1.0,
             count: 3,
             seed: 1,
