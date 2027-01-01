@@ -1,0 +1,12 @@
+[package]
+name = "app-run"
+description = "A whole product in one simulation: the board with its program, and the assembly that its motors move."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+app-joint = { path = "../app-joint" }

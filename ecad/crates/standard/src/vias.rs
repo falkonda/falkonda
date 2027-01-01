@@ -66,7 +66,7 @@ pub(crate) fn with(text: &str, number: u32, metal: [f64; 2]) -> Option<String> {
 }
 
 /// How long the first bracket is, up to the one that closes it.
-fn length(text: &str) -> usize {
+pub(crate) fn length(text: &str) -> usize {
     let mut depth = 0;
     let end = text.find(|c| {
         depth += i32::from(c == '(') - i32::from(c == ')');

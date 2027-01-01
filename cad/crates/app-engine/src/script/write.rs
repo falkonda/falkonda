@@ -606,13 +606,13 @@ impl<'a> Writer<'a> {
                 vec![var.name]
             }
             Does::Hole(h) => self.hole(now, h)?,
-            Does::Round(q) => { let r = self.n(s, "r"); self.edged(now, "fillet", &r, None, q.smooth, q.vary.as_ref())? }
+            Does::Round(q) => { let r = self.n(s, "r"); self.edged(now, "fillet", &r, None, q.smooth, q.vary.as_ref(), q.ends && !q.smooth && q.vary.is_none())? }
             Does::Chamfer(c) => { let r = self.n(s, "r"); let o = if c.angle.is_some() {
                     // the language knows two sizes only
                     let Some(v) = now.did.backs.first().copied().filter(|v| now.did.backs.iter().all(|o| (o - v).abs() < 1e-9)) else { return Err("its angle comes to a different size on each edge".into()) };
                     self.note(s, " has an angle, written as a second size");
                     Some(Val::plain(v))
-                } else { c.other.as_ref().map(|_| self.n(s, "r2")) }; self.edged(now, "chamfer", &r, o, false, None)? }
+                } else { c.other.as_ref().map(|_| self.n(s, "r2")) }; self.edged(now, "chamfer", &r, o, false, None, c.ends)? }
             Does::Shell(_) | Does::Draft(_) | Does::Erase(_) | Does::Swap(_) | Does::Push(_) | Does::Score(_) => self.faced(now)?,
             Does::Thread(q) => { if !q.real { self.note(s, " is only drawn, so nothing is cut"); return Ok(()); } self.wound(now)? }
             Does::Pattern(p) => {
@@ -1005,7 +1005,7 @@ impl<'a> Writer<'a> {
     }
 
     /// Rounds and chamfers.
-    fn edged(&mut self, now: Now<'_>, what: &str, r: &Val, other: Option<Val>, smooth: bool, vary: Option<&app_doc::steps::Vary>) -> Say<Vec<String>> {
+    fn edged(&mut self, now: Now<'_>, what: &str, r: &Val, other: Option<Val>, smooth: bool, vary: Option<&app_doc::steps::Vary>, ends: bool) -> Say<Vec<String>> {
         let mut by = vec![];
         for var in self.vars_of(&now.did.on) {
             let of = self.solids(&var, now.before);
@@ -1028,6 +1028,7 @@ impl<'a> Writer<'a> {
                     t.code(format!(",on={}", q.expr));
                 }
             }
+            if ends { t.code(",chain=False"); }
             if let Some(q) = vary {
                 let (mut rims, mut open, mut from) = (false, false, 0);
                 for b in &of {

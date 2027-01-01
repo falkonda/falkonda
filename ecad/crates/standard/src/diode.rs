@@ -1,6 +1,6 @@
 //! Diodes with a lead at each end. The cathode is number 1, at the left.
 
-use crate::draw::{Page, ROOM, mm};
+use crate::draw::{BY_HAND, Page, ROOM, mm};
 use ecad_package::{Density, Package, Pins, Size};
 use std::fmt::Write;
 
@@ -108,17 +108,34 @@ const GIVEN: [Given; 4] = [
 ];
 
 pub(crate) fn all() -> Vec<(String, String)> {
-    DIODES.iter().map(Diode::file).chain(GIVEN.iter().map(Given::file)).collect()
+    let each = DIODES.iter().map(|d| d.file("")).chain(GIVEN.iter().map(|d| d.file("")));
+    let by_hand = |name: &str| match name {
+        "SOD-323" => Some("_HandSoldering"),
+        "SMA" | "SMB" | "SMC" | "MiniMELF" | "MELF" => Some("_Handsoldering"),
+        _ => None,
+    };
+    let bent = DIODES.iter().filter_map(|d| Some(d.file(by_hand(d.name)?)));
+    let round = GIVEN.iter().filter_map(|d| Some(d.file(by_hand(d.name)?)));
+    each.chain(bent).chain(round).collect()
+}
+
+/// What it says of itself, and how much further out the pads reach.
+fn longer(about: String, by_hand: &str) -> (String, f64) {
+    match by_hand {
+        "" => (about, 0.0),
+        _ => (format!("{about}, longer for soldering by hand"), BY_HAND),
+    }
 }
 
 impl Given {
-    fn file(&self) -> (String, String) {
-        let name = format!("D_{}", self.name);
+    fn file(&self, by_hand: &str) -> (String, String) {
+        let model = format!("Diode_SMD.3dshapes/D_{}", self.name);
+        let name = format!("D_{}{by_hand}", self.name);
         let about =
             format!("Diode, {}, cathode is number 1, pads as the maker wants them", self.name);
+        let (about, more) = longer(about, by_hand);
         let [between, long, wide] = self.pads;
-        let pad = [between / 2.0, between / 2.0 + long, wide];
-        let model = format!("Diode_SMD.3dshapes/{name}");
+        let pad = [between / 2.0, between / 2.0 + long + more, wide];
         let half = [self.long / 2.0, self.wide / 2.0];
         (name.clone(), two_leads([&name, &about, "diode"], half, pad, &model))
     }
@@ -152,13 +169,15 @@ impl Diode {
         [pad.at.0 - pad.size.0 / 2.0, pad.at.0 + pad.size.0 / 2.0, wide]
     }
 
-    fn file(&self) -> (String, String) {
-        let name = format!("D_{}", self.name);
+    fn file(&self, by_hand: &str) -> (String, String) {
+        let model = format!("Diode_SMD.3dshapes/D_{}", self.name);
+        let name = format!("D_{}{by_hand}", self.name);
         let also = if self.also.is_empty() { String::new() } else { format!(" ({})", self.also) };
         let about = format!("Diode, {}{also}, cathode is number 1, pads by IPC-7351B", self.name);
+        let (about, more) = longer(about, by_hand);
+        let [inner, outer, wide] = self.pad();
         let half = [self.long, self.wide].map(|[least, most]| (least + most) / 4.0);
-        let model = format!("Diode_SMD.3dshapes/{name}");
-        let text = two_leads([&name, &about, "diode"], half, self.pad(), &model);
+        let text = two_leads([&name, &about, "diode"], half, [inner, outer + more, wide], &model);
         (name, text)
     }
 }

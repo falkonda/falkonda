@@ -85,6 +85,7 @@ pub fn convert(name: &str, file: &File) -> Import {
     }
     schematic.frame = Some(frame(FrameLook { border: false, title: false, margin: 0 }));
     schematic.number_power();
+    schematic.settle_grid();
     said(file, &mut report);
     if !footprints.board.footprints.is_empty() {
         footprints.board.footprints.iter_mut().for_each(|f| f.library = name.to_owned());

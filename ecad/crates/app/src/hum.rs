@@ -1,6 +1,7 @@
 //! How quiet a supply is: what a chip has of it at each frequency, and what a switching regulator
 //! leaves on it.
 
+use ecad_say::{Said, say};
 use crate::plot::{self, GAP, LINE, Plot, seconds, volts};
 use crate::power::row;
 use crate::theme::{self, Color};
@@ -73,24 +74,24 @@ fn impedance(ui: &mut Ui, area: Area, y: &mut f32, noise: &Noise, chip: &Quiet, 
     let worst = [place, plot::at(&trace, place)];
     let mut levels = vec![(worst[1], ohms(10f64.powf(worst[1])), Color::CLEAR)];
     levels.extend(decades(up).map(|d| (d, ohms(10f64.powf(d)), theme::PANEL_EDGE)));
-    let words = format!("Supply at {name}");
+    let words = say!("Supply at {name}");
     let plot = Plot {
         more: Vec::new(),
         band: Some([chip.first.log10(), ABOVE.log10()]),
-        words: &words,
+        words,
         along,
         up,
         ticks: decades(along).filter(|d| d % 2.0 == 0.0).map(|d| (d, tick(d, along[1]))).collect(),
         levels,
         limit: Some((
-            format!("{} at most", ohms(chip.wanted)),
+            say!("{} at most", ohms(chip.wanted)),
             wanted,
             if chip.is_over() { theme::ERROR } else { theme::CONTROL },
         )),
         dot: Some((worst, None)),
         trace,
     };
-    plot.show(ui, area, y, |h, o| format!("{} at {}", ohms(10f64.powf(o)), hertz(10f64.powf(h))));
+    plot.show(ui, area, y, |h, o| say!("{} at {}", ohms(10f64.powf(o)), hertz(10f64.powf(h))));
 }
 
 /// The voltage while a regulator switches.
@@ -107,14 +108,14 @@ fn ripple(ui: &mut Ui, area: Area, y: &mut f32, ripple: &Ripple, name: &str) {
     let along = [0.0, TURNS as f64 * turn];
     let spare = SPARE * (high - low).max(1e-6);
     let about = if ripple.is_guess { "about " } else { "" };
-    let words = format!("{name} switches at {about}{}", hertz(ripple.hertz));
+    let words = say!("{name} switches at {about}{}", hertz(ripple.hertz));
     // Two digits are enough beside a guess, and fit.
     let digit = 10f64.powf((high - low).max(1e-9).log10().floor() - 1.0);
     let level = |v: f64| (v, volts((v / digit).round() * digit), theme::PANEL_EDGE);
     let plot = Plot {
         more: Vec::new(),
         band: None,
-        words: &words,
+        words,
         trace,
         along,
         up: [low - spare, high + spare],
@@ -123,7 +124,7 @@ fn ripple(ui: &mut Ui, area: Area, y: &mut f32, ripple: &Ripple, name: &str) {
         limit: None,
         dot: None,
     };
-    plot.show(ui, area, y, |t, v| format!("{} at {}", volts(v), seconds(t)));
+    plot.show(ui, area, y, |t, v| say!("{} at {}", volts(v), seconds(t)));
 }
 
 /// What is known of the impedance, and what to do about it.
@@ -135,36 +136,36 @@ fn told(
     name: &dyn Fn(u32) -> String,
 ) -> Option<Asked> {
     let (small, body) = (text(theme::SMALL, theme::QUIET), text(theme::SMALL, theme::TEXT));
-    let mut says = |y: &mut f32, words: &str, style| {
+    let mut says = |y: &mut f32, words: &Said, style| {
         *y += ui.paragraph(Area { y: *y, h: 1e4, ..area }, words, LINE, style) + GAP;
     };
     let own = name(chip.part);
-    let guess = if chip.is_guess { ", a guess," } else { "" };
-    let steps = format!("steps of {}{guess}", amps(chip.step));
+    let guess = if chip.is_guess { say!(", a guess,") } else { Said::default() };
+    let steps = say!("steps of {}{guess}", amps(chip.step));
     let shake = volts(chip.volts());
     if !chip.is_over() {
-        says(y, &format!("Good: {steps} shake the supply of {own} by {shake} at most."), small);
+        says(y, &say!("Good: {steps} shake the supply of {own} by {shake} at most."), small);
     } else {
         let ranges = chip.over(&noise.hertz);
         let place = match ranges[..] {
-            [[from, to]] if to >= 0.99 * ABOVE => format!("above {}", hertz(from)),
-            [[from, to]] if from < to => format!("from {} to {}", hertz(from), hertz(to)),
-            _ => format!("at {}", hertz(chip.worst.0)),
+            [[from, to]] if to >= 0.99 * ABOVE => say!("above {}", hertz(from)),
+            [[from, to]] if from < to => say!("from {} to {}", hertz(from), hertz(to)),
+            _ => say!("at {}", hertz(chip.worst.0)),
         };
-        says(y, &format!("Too high {place}: {steps} may shake the supply of {own} by {shake}."), body);
+        says(y, &say!("Too high {place}: {steps} may shake the supply of {own} by {shake}."), body);
         let why = Cause::all_say(&chip.causes, name);
         if !why.is_empty() {
-            says(y, &format!("It comes from {why}."), small);
+            says(y, &say!("It comes from {why}."), small);
         }
     }
     if let Some((other, by)) = chip.neighbour.filter(|n| n.1 > chip.volts()) {
-        says(y, &format!("Steps of {} shake it more, by up to {}.", name(other), volts(by)), small);
+        says(y, &say!("Steps of {} shake it more, by up to {}.", name(other), volts(by)), small);
     }
     if !hum.chips.iter().any(Quiet::is_over) {
         return None;
     }
     let Some(cure) = &hum.cure else {
-        says(y, "No other capacitor helps here.", small);
+        says(y, &say!("No other capacitor helps here."), small);
         return None;
     };
     let mut asked = None;
@@ -185,8 +186,8 @@ fn told(
         }
     }
     let then = match cure.is_enough() {
-        true => "Then all is well.".to_owned(),
-        false => format!("Then it is {} times too high, not {}.", three(cure.after), three(cure.before)),
+        true => say!("Then all is well."),
+        false => say!("Then it is {} times too high, not {}.", three(cure.after), three(cure.before)),
     };
     *y += 3.0;
     *y += ui.paragraph(Area { y: *y, h: 1e4, ..area }, &then, LINE, small) + GAP;
@@ -194,9 +195,9 @@ fn told(
     let values: Vec<Change> = cure.changes.iter().filter(is_value).copied().collect();
     if !values.is_empty() {
         let label = match (values.len(), cure.changes.len()) {
-            (1, _) => "Change this value".to_owned(),
-            (own, all) if own == all => "Change these values".to_owned(),
-            (own, _) => format!("Change these {own} values"),
+            (1, _) => say!("Change this value"),
+            (own, all) if own == all => say!("Change these values"),
+            (own, _) => say!("Change these {own} values"),
         };
         let place = Area::new(area.x, *y, area.w, theme::BUTTON);
         *y += theme::BUTTON + GAP;
@@ -220,7 +221,7 @@ pub(crate) fn show(
 ) -> Option<Asked> {
     let mut asked = None;
     let small = text(theme::SMALL, theme::QUIET);
-    let says = |ui: &mut Ui, y: &mut f32, words: &str| {
+    let says = |ui: &mut Ui, y: &mut f32, words: &Said| {
         *y += ui.paragraph(Area { y: *y, h: 1e4, ..area }, words, LINE, small) + GAP;
     };
     let chip = hum.chips.iter().find(|c| Some(c.part) == wanted).or(worst(hum));
@@ -228,7 +229,7 @@ pub(crate) fn show(
         impedance(ui, area, y, noise, chip, &name(chip.part));
         asked = told(ui, area, y, (noise, hum, chip), &name);
         if hum.chips.len() > 1 && only.is_none() {
-            says(ui, y, "Select another chip on the board to see its supply.");
+            says(ui, y, &say!("Select another chip on the board to see its supply."));
         }
     }
     if only != Some(During::Steps) {
@@ -239,7 +240,7 @@ pub(crate) fn show(
                 ripple(ui, area, y, r, &name(r.part));
             }
             Some(r) => {
-                let words = format!("{} leaves less than 0.1 % of ripple.", name(r.part));
+                let words = say!("{} leaves less than 0.1 % of ripple.", name(r.part));
                 says(ui, y, &words);
             }
             None => {}

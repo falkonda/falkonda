@@ -51,6 +51,16 @@ fn drawing(bodies: &[Body]) -> Result<(), Box<dyn std::error::Error>> {
 
 **Title block.** `sheet.title` has the fields. Empty ones for title, material and mass are filled in from the part. `sheet.cell(Cell::Mass, &all)` is what stands in a field, `sheet.cell_box(cell)` where, for a text box on top of it.
 
+**Tables.** `hole_table(view)` names every hole a view looks into and takes away the sizes that say the same, as long as nothing is missing afterwards. `Solids::with_list(List { name, head, rows })` brings a list of the app, such as the lengths of profiles, and `own_table(name)` puts it on the sheet; its numbers are written in the units of the sheet, and it follows the part. `bend_table(view)` tells the bends of a flat view. A table finds a free place by itself; `move_table` holds it somewhere, `free_table` lets it go. `table_rows` has what stands in it.
+
+**Sheet metal.** `Solids::with_blank(Blank)` brings the flat sheet of a bent part with its `Crease`s. `propose_all` then adds a sheet for it (not if it is only a `guess`), `put_flat` adds it to a sheet. A view with `View.flat`, and what is made from it, takes its lines and sizes from that body: `Sheet::lay` tells which one, `Sheet::solids_of` gives it.
+
+**Changes.** `write_change` remembers what every size and table row says (`Sheet::known`). `changed` compares, so nobody has to remember what was different. Another way to write the same number is no change.
+
+**Units.** The part is always in millimetres. `set_unit` changes only how sizes are written: `Sheet.unit`, `both`, `places`, and `Size.places` for one of them.
+
+**Templates.** `Template` has the company, a logo, fields of one's own and `Page`s: frames for papers, with `Word`s where something is filled in. `Page::of` takes one from the lines of a file. It lies in the sheet, so a file opens the same everywhere. `like` gives a new sheet the look of another one.
+
 For work by hand there is `hand.rs`: `guess` and `between` turn a click into the size it asks for, `put` and `cut_at` add a view or a section
 where there is room, `roomy` takes larger paper when there is none, `aim` turns a section to another side, `change` moves a sheet to other paper.
 
@@ -71,7 +81,9 @@ cargo run --release --example speed        # how long everything takes
 ## What it does not do
 
 - The tables of ISO 286 were typed from memory and checked against 44 known limits and one page of a textbook, not against the standard itself.
-- No DXF of it has been opened in LibreCAD, a laser cutter's program or Fusion yet. A reader written for the tests reads all of them back.
+- No DXF of it has been opened in LibreCAD, a laser cutter's program or Fusion yet. A reader written for the tests reads all of them back, and the Rust crate `dxf` 0.6 (not from us) read a sheet with all tables on 31 December 2026: R12, millimetres, every word there.
 - A size can only be taken from planes, cylinders, cones, spheres, rings, straight edges and circles, not from free shapes.
 - A curve without a formula is written to the DXF as arcs through its points; between two points they may be up to 0.08 mm away from a straight line.
-- Welding signs, lists of revisions and sizes in inches are not there.
+- Welding signs are not there. A hole table knows round holes and slots, no pockets.
+- How far a drawing in inches follows ASME Y14.5: decimals as it asks for (`.500`), third angle and paper A to E. Everything else stays ISO.
+- The flat sheet comes from the app (`Blank`). Nothing here unfolds a body.

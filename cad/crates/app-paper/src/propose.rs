@@ -8,15 +8,18 @@ use crate::needs::axes;
 use crate::refs::Ref;
 use crate::sheet::{Cutting, Paper, Pass, SCALES, Sheet, What};
 use crate::solid::Sits;
-use crate::solids::Solids;
+use crate::solids::{Lay, Solids};
 use crate::space::Look;
 use crate::stand::usual;
 use crate::trace::Rect;
+use crate::units::Unit;
 use kern_math::{Vec2, Vec3};
 
 /// What a proposal has to keep to. Everything that is left open is chosen.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Wish { pub paper: Option<Paper>, pub upright: Option<bool>, pub scale: Option<f64>, /** Third angle, as in America. */ pub third: bool, /** Without the picture of the whole part. */ pub flat: bool }
+pub struct Wish { pub paper: Option<Paper>, pub upright: Option<bool>, pub scale: Option<f64>, /** Third angle, as in America. */ pub third: bool, /** Without the picture of the whole part. */ pub flat: bool, /** In what sizes are written. With inches paper is that of America. */ pub unit: Unit, /** The frame and the title block of a company. */ pub template: Option<std::sync::Arc<crate::template::Template>> }
+
+impl Wish { fn sheet(&self, paper: Paper, upright: bool) -> Sheet { let mut s = Sheet::new(paper, upright); s.use_unit(self.unit); s.template.clone_from(&self.template); s } }
 
 /// A parts list with more rows than this gets sheets of its own.
 const LISTED: usize = 16;
@@ -149,28 +152,30 @@ impl Sheet {
         let n = Self::rows(all).len();
         if n >= OPENED { out.extend(Self::propose_apart(all, wish)); }
         if all.len() > 1 && n > LISTED { out.extend(Self::propose_list(all, wish)); }
+        if !all.at(Lay::Flat).guess && all.at(Lay::Flat).creases.iter().any(|c| !c.at.is_empty()) { out.extend(Self::propose_flat(all, wish)); }
         let n = out.len() as u32;
         for (s, i) in out.iter_mut().zip(1..) { (s.title.page, s.title.pages) = (i, n); }
         out
     }
     /// This sheet laid out anew, as what it is: views of the whole, everything pulled apart, or a page of the parts list.
     pub fn again(&self, all: &Solids, wish: &Wish) -> Sheet {
-        if self.list > 0 { return Sheet { list: self.list, third: wish.third, ..Sheet::new(wish.paper.unwrap_or(Paper::A4), wish.upright.unwrap_or(true)) }; }
-        let own = !self.views.is_empty() && self.views.iter().all(|v| self.is_apart(v.id));
+        if self.list > 0 { return Sheet { list: self.list, third: wish.third, ..wish.sheet(wish.paper.unwrap_or(Paper::of(wish.unit)[0]), wish.upright.unwrap_or(true)) }; }
+        if !self.views.is_empty() && self.views.iter().all(|v| self.lay(v.id) == Lay::Flat) && let Some(s) = Self::propose_flat(all, wish) { return s; }
+        let own = !self.views.is_empty() && self.views.iter().all(|v| self.lay(v.id) == Lay::Apart);
         own.then(|| Self::propose_apart(all, wish)).flatten().unwrap_or_else(|| Self::propose(all, wish))
     }
     /// Whether the parts list is short enough to stand above the title block of this sheet.
     pub fn list_fits(&self, all: &Solids) -> bool { let n = Self::rows(all).len(); n <= LISTED && n <= self.list_room() }
     /// The parts list on sheets of its own.
     pub fn propose_list(all: &Solids, wish: &Wish) -> Vec<Sheet> {
-        let page = Sheet { third: wish.third, ..Sheet::new(Paper::A4, true) };
+        let page = Sheet { third: wish.third, ..wish.sheet(Paper::of(wish.unit)[0], true) };
         (1..=page.list_pages(all)).map(|list| Sheet { list, ..page.clone() }).collect()
     }
     /// A sheet with everything pulled apart, so large that the numbers of all parts have room around it.
     pub fn propose_apart(all: &Solids, wish: &Wish) -> Option<Sheet> {
         let n = Self::rows(all).len();
         if !all.opens() { return None; }
-        let far = all.at(true);
+        let far = all.at(Lay::Apart);
         // from the front, the right and above, unless from another corner more parts are seen
         let mut iso = Look::iso();
         let mut most = far.fronts(&iso).len();
@@ -182,14 +187,15 @@ impl Sheet {
         }
         let b = far.view(&iso, crate::solids::How { hidden: false, crumb: 0.0 }).bounds?;
         let listed = n <= LISTED;
-        let papers: Vec<Paper> = wish.paper.map_or(Paper::ALL.to_vec(), |p| vec![p]);
+        let papers: Vec<Paper> = wish.paper.map_or(Paper::of(wish.unit).to_vec(), |p| vec![p]);
         let mut found = None;
         // as sheets are filed, and the other way round before a larger one is taken
-        for (p, up) in papers.into_iter().flat_map(|p| wish.upright.map_or(vec![p == Paper::A4, p != Paper::A4], |u| vec![u]).into_iter().map(move |u| (p, u))) {
-            let s = Sheet::new(p, up);
-            let (r, low) = (s.inner(), 43.0 + if listed { 7.0 * (n + 1) as f64 } else { 0.0 });
+        for (p, up) in papers.into_iter().flat_map(|p| wish.upright.map_or(vec![p.least(), !p.least()], |u| vec![u]).into_iter().map(move |u| (p, u))) {
+            let s = wish.sheet(p, up);
+            let (r, block) = (s.inner(), s.block());
+            let low = r.max.y - block.min.y + if listed { 7.0 * (n + 1) as f64 } else { 0.0 };
             // above the title block or left of it, whichever makes it larger
-            let ways = [Rect::new(r.min.x, r.min.y, r.w(), r.h() - low), Rect::new(r.min.x, r.min.y, r.w() - 180.0, r.h())];
+            let ways = [Rect::new(r.min.x, r.min.y, r.w(), r.h() - low), Rect::new(r.min.x, r.min.y, (block.min.x - r.min.x).min(r.w() - 180.0), r.h())];
             let fits = |a: &Rect| ((a.w() - 2.0 * AROUND) / b.w().max(1e-9)).min((a.h() - 2.0 * AROUND) / b.h().max(1e-9));
             let Some(on) = ways.into_iter().max_by(|x, y| fits(x).total_cmp(&fits(y))) else { continue };
             let k = wish.scale.unwrap_or_else(|| plain(fits(&on).max(1e-5)));
@@ -199,17 +205,44 @@ impl Sheet {
             if good { break; }
         }
         let (paper, up, scale, on) = found?;
-        let mut s = Sheet { third: wish.third, scale, parts: listed, ..Sheet::new(paper, up) };
+        let mut s = Sheet { third: wish.third, scale, parts: listed, ..wish.sheet(paper, up) };
         let off = (iso.at(far.bounds().center()) - b.mid()) * scale;
         let id = s.add(What::From(iso), on.mid() + Vec2::new(off.x, -off.y));
         if let Some(v) = s.view_mut(id) { (v.apart, v.shade, v.numbers, v.smooth, v.hidden, v.marks) = (true, true, true, false, false, false); }
         Some(s)
     }
 
+    /// A sheet with what a bent part is cut from: laid flat, with its bending lines, its size, and a table of the bends.
+    pub fn propose_flat(all: &Solids, wish: &Wish) -> Option<Sheet> {
+        if !all.unfolds() { return None; }
+        let b = all.at(Lay::Flat).view(&Look::ABOVE, crate::solids::How { hidden: false, crumb: 0.0 }).bounds?;
+        let papers: Vec<Paper> = wish.paper.map_or(Paper::of(wish.unit).to_vec(), |p| vec![p]);
+        let mut found: Option<(usize, Sheet)> = None;
+        for (p, up) in papers.into_iter().flat_map(|p| wish.upright.map_or(vec![p.least(), !p.least()], |u| vec![u]).into_iter().map(move |u| (p, u))) {
+            let s = wish.sheet(p, up);
+            let (r, block) = (s.inner(), s.block());
+            // above the title block or left of it, whichever makes it larger
+            let ways = [Vec2::new(r.w(), block.min.y - r.min.y), Vec2::new(block.min.x - r.min.x, r.h())];
+            let fits = ways.map(|a| ((a.x - 2.0 * AROUND) / b.w().max(1e-9)).min((a.y - 2.0 * AROUND) / b.h().max(1e-9))).into_iter().fold(1e-5, f64::max);
+            let scales: Vec<f64> = wish.scale.map_or_else(|| SCALES.into_iter().filter(|k| *k <= fits * (1.0 + 1e-9)).take(2).collect(), |k| vec![k]);
+            for scale in scales {
+                // rather on larger paper than too small to read
+                if found.is_some() && b.w().max(b.h()) * scale < 90.0 && scale < 1.0 { continue; }
+                let mut s = Sheet { third: wish.third, scale, ..s.clone() };
+                let Ok((_, room)) = s.put_flat(all) else { return None };
+                let d = s.draw(all);
+                let bad = usize::from(!room) * 100 + d.sizes.iter().filter(|q| q.tight).count() + 10 * d.troubles.len() + 5 * usize::from(b.w().max(b.h()) * scale < 90.0 && scale < 1.0);
+                if found.as_ref().is_none_or(|f| bad < f.0) { found = Some((bad, s)); }
+                if bad == 0 { return found.map(|f| f.1); }
+            }
+        }
+        found.map(|f| f.1)
+    }
+
     /// A drawing with everything a workshop needs to make the part: views, a section if something is hidden inside, and all sizes.
     /// Of several bodies it shows the whole, with numbers and a list of the parts.
     pub fn propose(all: &Solids, wish: &Wish) -> Sheet {
-        let mut sheet = Sheet::new(wish.paper.unwrap_or_default(), wish.upright.unwrap_or(false));
+        let mut sheet = wish.sheet(wish.paper.unwrap_or(Paper::of(wish.unit)[1]), wish.upright.unwrap_or(false));
         sheet.third = wish.third;
         if all.bounds().is_empty() { return sheet; }
         let v = Vec2::new;
@@ -281,22 +314,22 @@ impl Sheet {
         let listed = many && count <= LISTED;
         let rows = if listed { count as f64 * 7.0 + 7.0 } else { 0.0 };
         let mut ways: Vec<(Paper, bool, f64, Vec<Vec2>)> = vec![];
-        let papers: Vec<Paper> = wish.paper.map_or(Paper::ALL.to_vec(), |p| vec![p]);
-        for papers in [papers.iter().copied().filter(|p| *p <= Paper::A3 || papers.len() == 1).collect::<Vec<_>>(), papers.clone()] {
+        let papers: Vec<Paper> = wish.paper.map_or(Paper::of(wish.unit).to_vec(), |p| vec![p]);
+        for papers in [papers.iter().copied().filter(|p| *p <= p.kind()[1] || papers.len() == 1).collect::<Vec<_>>(), papers.clone()] {
             for step in 0..SCALES.len() {
                 let Some(scale) = wish.scale.or_else(|| SCALES.get(from + step).copied()) else { break };
                 for p in &papers {
                     for up in wish.upright.map_or(vec![false, true], |u| vec![u]) {
                         // small sheets stand, large ones lie, as they are filed
-                        if wish.upright.is_none() && wish.paper.is_none() && up != (*p == Paper::A4) { continue; }
-                        if let Some(at) = spread_out(p.size(up), &sizes, &sides, scale, rows) { ways.push((*p, up, scale, at)); }
+                        if wish.upright.is_none() && wish.paper.is_none() && up != p.least() { continue; }
+                        if let Some(at) = spread_out(&wish.sheet(*p, up), &sizes, &sides, scale, rows) { ways.push((*p, up, scale, at)); }
                     }
                 }
                 if wish.scale.is_some() || (step >= 2 && wish.paper.is_none()) { break; }
             }
             if !ways.is_empty() { break; }
         }
-        if ways.is_empty() { let p = wish.paper.unwrap_or(Paper::A0); let up = wish.upright.unwrap_or(false); let s = wish.scale.unwrap_or(start); ways.push((p, up, s, squeeze(p.size(up), &sizes, &sides, s))); }
+        if ways.is_empty() { let p = wish.paper.unwrap_or(Paper::of(wish.unit)[4]); let up = wish.upright.unwrap_or(false); let s = wish.scale.unwrap_or(start); ways.push((p, up, s, squeeze(p.size(up), &sizes, &sides, s))); }
         // the first one on which every size finds a free place
         let mut best: Option<(usize, Sheet)> = None;
         for (paper, upright, scale, at) in ways.into_iter().take(4) {
@@ -366,7 +399,7 @@ impl Sheet {
         let d = self.draw(all);
         let inner = self.inner();
         let (table, view): (Vec<Rect>, Vec<Rect>) = { let (t, v): (Vec<_>, Vec<_>) = d.items.iter().partition(|i| i.layer == crate::drawing::Layer::Frame); (t.into_iter().map(|i| i.bounds()).collect(), v.into_iter().map(|i| i.bounds()).collect()) };
-        [view, table.into_iter().filter(|r| r.min.y > inner.min.y + 1.0 && inner.grown(-1.0).has(r.mid())).chain([self.block()]).collect()]
+        [view, table.into_iter().filter(|r| r.min.y > inner.min.y + 1.0 && inner.grown(-1.0).has(r.mid())).chain(self.blocks()).collect()]
     }
 
     /// The first corner that is free for something as large as `b`, at the largest of some scales, when all views move by `d`.
@@ -440,8 +473,8 @@ const ROOM: f64 = 34.0;
 const EDGE: f64 = 27.0;
 
 /// Where the views go on a sheet: the first one in the middle and the others at their sides. Nothing if they do not fit.
-fn spread_out(paper: Vec2, sizes: &[Vec2], sides: &[Vec2], scale: f64, rows: f64) -> Option<Vec<Vec2>> {
-    let inner = Rect::new(20.0, 10.0, paper.x - 30.0, paper.y - 20.0);
+fn spread_out(sheet: &Sheet, sizes: &[Vec2], sides: &[Vec2], scale: f64, rows: f64) -> Option<Vec<Vec2>> {
+    let (inner, block, blocks) = (sheet.inner(), sheet.block(), sheet.blocks());
     let main = sizes[0] * scale;
     // how far everything reaches from the middle of the first view
     let (mut lo, mut hi) = (main * -0.5, main * 0.5);
@@ -458,15 +491,17 @@ fn spread_out(paper: Vec2, sizes: &[Vec2], sides: &[Vec2], scale: f64, rows: f64
         off.push(at);
     }
     let need = hi - lo + Vec2::new(2.0 * EDGE, 2.0 * EDGE - 6.0);
-    let low = 43.0 + rows + 4.0;
+    let low = inner.max.y - block.min.y + rows + 4.0;
+    // on a frame somebody drew other things may stand anywhere
+    let free = |a: &Rect| sheet.page().is_none() || { let mid = a.mid() - (lo + hi) * 0.5; off.iter().zip(sizes).all(|(o, s)| { let r = Rect::of([mid + *o - *s * (0.5 * scale), mid + *o + *s * (0.5 * scale)]).grown(8.0); !blocks.iter().any(|b| b.meets(&r)) }) };
     // above the title block, or left of it
     let above = Rect::new(inner.min.x, inner.min.y, inner.w(), inner.h() - low);
-    let left = Rect::new(inner.min.x, inner.min.y, inner.w() - 180.0, inner.h());
-    let area = [above, left].into_iter().find(|a| need.x <= a.w() && need.y <= a.h());
+    let left = Rect::new(inner.min.x, inner.min.y, (block.min.x - inner.min.x).min(inner.w() - 180.0), inner.h());
+    let area = [above, left].into_iter().find(|a| need.x <= a.w() && need.y <= a.h() && free(a));
     let area = area.or_else(|| {
         // only the first views reach down beside the block
         let r = Rect::new(inner.min.x, inner.min.y, inner.w(), inner.h());
-        (need.x <= r.w() && need.y <= r.h() && {
+        (need.x <= r.w() && need.y <= r.h() && free(&r) && {
             let mid = r.mid() - (lo + hi) * 0.5;
             let block = Rect::new(r.max.x - 180.0, r.max.y - low, 180.0, low);
             off.iter().zip(sizes).all(|(o, s)| !Rect::of([mid + *o - *s * (0.5 * scale), mid + *o + *s * (0.5 * scale)]).grown(20.0).meets(&block))

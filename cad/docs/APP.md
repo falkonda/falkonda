@@ -8,7 +8,7 @@ measure: when the app differs from the concept, the app is wrong, unless this fi
 
 One native program in Rust, drawn by the graphics card with `wgpu`, in a window made by `winit`. No browser engine, no
 ready-made interface toolkit: an own small one gives exact control over look, speed and text. The kernel sits inside.
-Linux (X11 and Wayland) and Windows first; nothing may shut out the Mac.
+Linux (X11 and Wayland), Windows and the Mac. What only a Mac has (menu at the top of the screen, opened files, buttons of the window) is in `crates/app/src/mac.rs`; how Falkonda is built and tried there: `ecad/docs/notes/mac.md` in falkonda/falkonda. From Linux at least `cargo check -p app --target aarch64-apple-darwin` before a merge.
 
 ## The parts
 
@@ -41,6 +41,8 @@ that made them, so a selection survives a rebuild.
    While a number is dragged, the last finished shape stays visible and new ones appear as they are ready.
    A file with more than 3,000 faces is shown while it is read: each body gets its triangles on the core that read it (`Order::eyes`, `Glimpse`), as finely as it
    stays, and stands on the stage without being picked (`Work::glimpse`) until the whole is there. Names and colours of large files come beside it (`App::name_later`).
+   Springs, sweeps and lofts get a grid of triangles (kernel patch 0042, `occt-mesh/src/grid.rs`): a spring with a wire of 1 mm takes 0.09 s in place of 2.45 s and has a ninth of
+   the triangles, one of 0.01 mm 0.18 s in place of a minute. `app-engine/tests/wires.rs` holds them to the exactness asked for, without gaps.
    Everything goes to the disk beside the window (`Worker::save`), settings too: a slow disk that has 400 MB to write lets even these wait for seconds.
    What was only just opened is written once, when it is there, and what takes long to write is written less often (`Kept::touch`).
 2. **State, then picture.** `view(state)` makes the tree of elements; what an element does when it is used is a small function
@@ -89,6 +91,11 @@ that made them, so a selection survives a rebuild.
   writes them, and the kernel checks every face; what it does not take stays flat (`held`). Up to 10,000 faces with round ones, else 4,000 flat ones, made coarser in steps.
   Tried with 89 public files: `cargo run --release -p app-mesh --example meshes -- files...` prints one line for each. Two of them become solids that touch themselves at an edge,
   and the kernel complains about those.
+- Corners that lie less than a millionth of a millimetre apart are one (`export::join`), in the files for printing and in "The skin has gaps" (`check.rs`). Two faces of a bent
+  tube reach the same corner on different ways, and the last digits differ.
+- A surface is open on purpose, so "Closed" and wall thickness are not looked at for it (`check.rs`).
+- What stands on a `through` element of `app-ui` lets clicks through as well, unless it does something itself (`Ui::takes`).
+- The kernel wants outlines counter-clockwise. Turned the other way an extrusion fails with "The extrusion failed" and nothing else; `KERN_DEBUG=1` says more.
 - The step holds the finished solid as STEP. The triangles stay only in memory (`mesh.rs`, `Held`), so unit and kind of faces can be changed until the app closes.
 - Without a window: `cad-exchange open part.stl part.cad [mm|cm|m|inch] [flat]`.
 - Not there yet: free-form faces from scans, cutting a mesh without making a solid of it, texts of drawings.
@@ -200,13 +207,20 @@ when there are more. At most 2047 copies in one pattern, 31 patterns in a sketch
 - Distances of `Sheet`, `Extend` and `Plane` may be below zero in the window (`num.rs`).
 - A surface that ends inside a body is refused with the place and the way out. All faces of the knife have to look to one side.
 
+**The tool is called Fillet** (31 December), because that is the word people know from other programs. Its id, its key, its step in the file (`round`) and
+`Does::Round` keep their names. The search finds it under "round" too. A step that an older version named "Round" or "Round 2" gets its new name when the file
+is opened (`Part::fillets`).
+
+**Only the edges that were picked** (31 December, file version 45 where it is used). `Round::ends` and `Chamfer::ends`, in the script `chain=False`: the strip ends
+where the picked edge ends, also if the next one goes on smoothly. The switch is only there if there are such edges (`Work::goes_on`).
+
 **Rounds that change their radius** (30 December, file version 18). `Round::vary` has the radius at the end, those between with their places in percent, and `soft` (a monotone curve that is level at the ends, in place of straight pieces). In the script `.fillet(r,sel,to=…,ease=True)`.
 - The kernel makes them by itself (`kern-occt/src/swell.rs`): exact arcs across, along the whole smooth run, without cutting. It works beside flat faces, upright walls of any form and cones; two of them cannot meet in one corner. The own way of OCCT-Rust ignores radii between the ends, without an error.
 - The start is the lower end, else the left one, else the front one. `kern_occt::courses` tells the runs; arrows and labels stand on the one that was picked last (`app/src/rounds.rs`), all others have the same sizes.
 - A run that comes back to its start ends with the radius it began with, so its card has no end (`app-engine/src/vary.rs` makes one law for each kind).
 - When it is too wide the card says how wide the widest place can be, without a button: which number that is, the person decides.
 
-**Smooth rounds** (27 December). The card of Round has the choice "Round, Smooth, Changing" (`Round::smooth`, in the script `.fillet(r,sel,smooth=True)`). Smooth ones start without a jump in curvature; their number is how far they reach from the edge into each face, not a radius. Files with one are version 4 (3 came with pictures).
+**Smooth rounds** (27 December). The card of Fillet has the choice "Constant, Smooth, Changing" (`Round::smooth`, in the script `.fillet(r,sel,smooth=True)`). Smooth ones start without a jump in curvature; their number is how far they reach from the edge into each face, not a radius. Files with one are version 4 (3 came with pictures).
 - They run along lines and arcs, on blocks, pockets, bosses and cones. They also go all around a flat face with upright free-form walls (kernel patch `0025`): the rim of a block with smooth upright edges or of an ellipse, the floor of such a pocket, the foot of such a boss. How far they reach is limited by the tightest bend of the outline. Not yet: along other free-form walls and where two pipes cross; the step then says that it does not work.
 - Where three of them meet they end on one smooth piece, at square corners (kernel patch `0024`) and at any others, also with unequal sizes (`0026`). Where outside and inside edges meet in one corner there are fine lines, and the card says so.
 
@@ -237,7 +251,8 @@ Everything of the table "In the app" works and has tests that use the program li
 | Files | own `.cad`, DXF, SVG and pictures into a sketch, meshes (STL, OBJ, 3MF, PLY) as solids, STEP in and out, STL, 3MF, pictures, Fusion 360 and SolidWorks (`docs/EXCHANGE.md`) | |
 | Program | home, search, all tools, keys that can be moved, light and dark, processor or graphics card, number of cores, catching of mistakes | updates, server for teams |
 | Assemblies | parts, boards and sub-assemblies, eight joints, dragging, contact, overlaps, poses, pulled apart, parts list (`docs/ASSEMBLY.md`) | gears that turn each other, joints of other programs |
-| Other areas | | test, print, mill, sheet metal, gears, scan, board |
+| Milling | 2.5 and 3 axes from one or both sides, drilling, seven machines, a simulation of the finished G-code | tapping, a fourth axis, turning, clamps of other kinds, tried on a real machine |
+| Other areas | | test, print, sheet metal, gears, scan, board |
 
 **Package:** `dist/`, made by `packaging/linux/package.sh` from the program that passed the tests. It holds both programs. It needs
 glibc 2.43, so an older Linux needs a build on an older system. Before it goes to anybody else: the licence text of the
@@ -253,9 +268,16 @@ on the NVIDIA and 15.2 ms on the Intel card. Start: 0.18 to 0.36 s, and 2 s when
 
 ### How the newer things work
 
+- **File** stands at the left end of every bar and "All tools" at the right end of the tools, the same as beside a circuit board (`App::file_menu`).
 - **The bar of tools** (`table::strip`, `Has` and `Work::bar_ready`): a tool stands there only while it finds something to work on. A sketch has a bar of its own.
   Project, Curve and Rib are never in the bar of the part: they are in "All tools", in the search, on their keys and beside a picked sketch. With a tool in the
   hand the bar stays as it is, so nothing moves away under the pointer. A new tool goes into `STRIP` with what it waits for, and into `ASIDE`.
+  "All tools", the ring and the search show every tool in a group by what one wants to do (`GROUPS`). What can not start yet is fainter there and says what it waits for (`table::lacks`).
+  Names are those CAD designers know from SolidWorks, Fusion and Onshape (Sphere, Flat pattern, Coincident, Revolute), never made-up easier ones; the everyday word goes into the words for the search and into the tip.
+- **Random hands** (`walk_wild.rs`): presses, types and drags at random on every card of `walk_cards.rs`, and says the shortest list of steps after which something went wrong. A few run
+  with the other tests. Longer: `WILD=0..500 STEPS=80 cargo test --release -p app --lib walk_wild::hunt -- --ignored`, again: `PLAY="card|step; step" ... walk_wild::again`, hurt files: `FILES=0..2000 KIND=step ... walk_wild::files`. A window that
+  stands still for more than 5 s counts as wrong, the kernel at work in the background only after 120 s (`Script::held`).
+- **Large parts** (`walk_heavy.rs`): 100 to 900 holes, 200 steps, 300 bodies, 200 screws, sketches of up to 400 lines (`LINES=1500` for more). It prints what building, pointing, turning, picking, pulling and saving take: `ONLY=sketch cargo test --release -p app --lib walk_heavy -- --ignored --nocapture`, with nothing beside it. 31 December, 4 cores: 900 holes 9 s and 200 boxes on a plate 13.5 s, both in the kernel; every movement of a hand below 10 ms.
 - **Letters** (`app-ui/src/font.rs`, `crates/app/assets/fonts/`): Ubuntu Sans and Ubuntu Sans Mono lie in the program, so it looks the same on every
   computer. The concept uses Sofia Sans; it may take their place later.
 - **Script** (`app-engine/src/script/`, `crates/app/src/script.rs`): `write` turns steps into lines with their live numbers, `read` turns a typed line
@@ -328,10 +350,14 @@ on the NVIDIA and 15.2 ms on the Intel card. Start: 0.18 to 0.36 s, and 2 s when
 
 ### What takes time
 
-- **The guides in the window** (`manual.rs`): `F1`, the book in the bar, "Guides" on the first page and the search open them, and `F1` picks the one for A test holds each tool and its key against the guides `tools.md` and `sketches.md`: a new tool needs its row there.
-  what is being done. Their words are the files in `docs/guide`, so GitHub shows the same. The program around this one adds its own
+- **The guides in the window** (`manual.rs`): `F1`, the book in the bar, "Guides" on the first page and the search open them, and `F1` picks the one for
+  what is being done, or for the tool in hand (`page_of`). A test holds each tool and its key against the guides `tools.md` and `sketches.md`: a new tool needs its row there. Their words are the files in `docs/guide`, so GitHub shows the same. The program around this one adds its own
   (`Maker::guides`). What stands in bold in a guide has to be the name of a button; a test looks for it in the source. What only makes sense
   on the web stands between `<!-- web -->` and `<!-- window -->`. When a button gets another name, change the guide with it.
+- **The films in the guides** (`docs/guide/images/CHAPTER/NAME.mp4`, `.webp` for GitHub, `-still.webp`) are filmed by `tools/films` from the words in
+  `docs/guide/scenes.txt`, with the same words as `--do` (`shot.rs`; `film`, `eye`, `go`, `tap`, `glide` are for films, `lens.rs` moves nearer). When a page changes its look, film
+  its scenes again: `cd tools/films; cargo run --release -- FALKONDA CHAPTER/NAME`, with `--draft` first for a quick sheet. The guide window shows no
+  pictures, so the words have to be complete without them.
 - **A bar is full only when the work is finished** (`going.rs`). If nobody knows how much is left, a line moves, with what is done now and for how long. Where the share is
   known but one step may take long (building, files of other programs), the line moves in what is left.
 - `App::long("Reading …")` says something for as long as its answer is held, so a message no longer goes away before the work does, and a crash ends it too.
@@ -415,10 +441,15 @@ Not there yet: graphics cards of Intel and AMD, text or labels on a part.
 - **Drawings of assemblies** use the same page. The sheets lie in `Assembly.sheets`. `App::paper_asm` gives every body with its place, the row of its part in the parts list of the window, and a number of its own that stays the same while the component, the part, the body and its turn stay the same. Copies of a part are worked out once and put to their places.
   - `Body.whole` says whether a section leaves a body whole: `Some(true)` for names such as screw, pin, nut or shaft (`never_cut`), else its shape decides (turned, no bore along the axis, longer than 2.4 radii). `View.turned` holds the bodies somebody decided otherwise about.
   - `Sheet::propose` cuts an assembly along the line with the most holes and shafts on it. Only the overall sizes and parts that no view shows are looked for.
-  - **Pulled apart**: `Body.apart` tells how far a body moves, from `Asm::plan_apart`, as in the window. `Solids` then keeps a second set of moved bodies, and a view with `View.apart` (or made from such a view) uses that one: ask `Sheet::solids_of` for the right set before looking anything up. No size goes from one part to another there.
+  - **Pulled apart**: `Body.apart` tells how far a body moves, from `Asm::plan_apart`, as in the window. `Solids` then keeps a second set of moved bodies, and a view with `View.apart` (or made from such a view) uses that one: ask `Sheet::solids_of` for the right set before looking anything up. No size goes from one part to another there. A part that nobody sees from the usual corner even then goes further out (`free.rs`).
   - `Sheet::propose_all` makes all sheets: the views, one pulled apart from 3 different parts on, and the list on sheets of its own (`Sheet.list`) from 17 rows on. `keep_lists` adds and removes such pages when the assembly changes. From 26 different parts on numbers stand only on the sheet that is pulled apart.
   - Shading leaves out triangles nobody sees before it sorts (`shade::shown`). With 2.3 million triangles that took it from 73 s to under 3 s. An assembly of more than 20 parts is also cut into coarser triangles for the drawing.
-- `paper name.pdf` (or `.dxf`, `.svg`) in the script of `--do` writes the drawing that is open.
+- **Tables** (`app-paper/src/tables.rs`): holes, bends, lists of the app (`Solids::with_list`, they show in the menu by themselves) and changes. All are made anew each time the sheet is drawn; only their place is kept.
+- **Flat pattern**: `blank.rs` makes the thin plate from `app_engine::metal::Blank`. Borders that look the same way share one number, so a size takes the nearest one and survives a notch elsewhere. Only parts of one body; if nobody said it is sheet metal it is a guess (K 0.44) and never comes by itself.
+- **Changes** are written on all sheets at once (`paper_revise`), the list stands on one.
+- **Inches** and **templates** of new drawings are settings (`Set.inches`, `both`, `template`). A template lies in the drawing; the ones to choose from are files in `templates/` of the data folder (`frames.rs`). `app_bring::sheet` reads frames with their words.
+- Drawings that use any of this are saved with file version 53, all others with 9 as before.
+- `paper name.pdf` (or `.dxf`, `.svg`, and `.csv` for the tables) in the script of `--do` writes the drawing that is open.
 
 ### Strength and heat (`trial.rs`, `view/trial.rs`)
 
@@ -455,6 +486,20 @@ Not there yet: graphics cards of Intel and AMD, text or labels on a part.
 - In a script of `--do`: `printer mk4s`, `filament petg`, `print` opens the page, `print x.gcode` or `x.3mf` writes the file, `printed` says everything as text.
 - The guide is `docs/guide/printing.md`: change it together with the buttons.
 - Not there yet: several parts on one plate, more than one filament, support painted by hand, a seam chosen by hand, profiles of one's own, binary G-code.
+
+### Milling (`app-mill`, `app/src/mill.rs`, `bench.rs`, `view/mill.rs`)
+
+- `app-mill` knows nothing of the app: triangles and a `Job` in, a `Plan` out (block, sides, steps, ways). `gcode` writes it for one of seven controls, `read` reads that text again **without knowing the writer**, and `sim` runs what it read on a block of heights: into the part, through the block at full speed, holder, jaws, table, and what is left. `check` puts it into words. Never let the simulation use the plan instead of the text: that is what makes it worth something.
+- Everything counts from the lower corner of the part. The zero point is only taken off while the G-code is written, and `Report.ways` is already back.
+- `film` turns the ways into time: scenes (one for each step), the block at any moment (`Roll`, rolled on or begun anew), its skin as triangles.
+- `lays` compares which side looks up, by what no tool gets to. It works on the shape alone, so it is quick.
+- How a part is milled (`app_doc::mill::Mill`) belongs to the part: saved (file version 47) and undone. A value below zero or empty means "as proposed". The last machine is kept in the settings.
+- The page follows that for 3D printing: `mill_tick` compares `Ask` with `Done`, `Kept` holds the last ones, and saving waits until the plan is that of the settings. With a check that is `Bad` saving takes a second, quieter button.
+- Saving writes all files side by side with `-setup.txt`, and tells of files of an earlier plan that still lie there.
+- In a script of `--do`: `machine router`, `stuff alu`, `mill` opens the page, `mill x.nc` writes the files, `milled` says everything as text.
+- **No real machine has run it.** That sentence (`NEW`) stands in the G-code, on the sheet, on the page and in the guide. Take it out only when somebody has.
+- The guide is `docs/guide/milling.md`: change it together with the buttons.
+- Not there yet: tapping, a fourth axis, turning, undercuts with special cutters, engraving along a line, clamps, profiles of one's own machine, probing.
 
 ### Different from the concept on purpose
 

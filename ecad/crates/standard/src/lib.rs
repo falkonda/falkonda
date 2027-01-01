@@ -4,12 +4,17 @@
 //! pads are the same as there, so that designs find their parts. All else is our own: sizes come from
 //! the sources that each module names, and nothing is copied from KiCad's files.
 
+mod array;
+mod battery;
 mod bga;
 mod bite;
+mod buzzer;
 mod can;
 mod chip;
 mod choke;
+mod clock;
 mod coil;
+mod converter;
 mod diode;
 mod dip;
 mod draw;
@@ -24,9 +29,12 @@ mod jst;
 mod jumper;
 mod lead;
 mod led;
+mod little;
 mod metal;
 mod molex;
+mod named;
 mod phoenix;
+mod plcc;
 mod plug;
 mod power;
 mod probe;
@@ -34,6 +42,7 @@ mod push;
 mod qfn;
 mod qfp;
 mod quartz;
+mod relay;
 mod rows;
 mod samtec;
 mod samtec_fast;
@@ -51,6 +60,8 @@ mod tab;
 mod tantalum;
 mod terminal;
 mod tie;
+mod trimmer;
+mod usb;
 mod varistor;
 mod vias;
 mod wire;
@@ -138,6 +149,32 @@ pub fn libraries() -> Vec<Library> {
             footprints: lead::all(),
         },
         Library {
+            name: "Converter_DCDC",
+            description: "DC/DC converters as blocks",
+            footprints: converter::all(),
+        },
+        Library {
+            name: "Potentiometer_THT",
+            description: "Trimmers and slide potentiometers through the board",
+            footprints: trimmer::all(),
+        },
+        Library { name: "Buzzer_Beeper", description: "Buzzers", footprints: buzzer::all() },
+        Library {
+            name: "Connector_USB",
+            description: "USB sockets and plugs",
+            footprints: usb::all(),
+        },
+        Library {
+            name: "Battery",
+            description: "Holders for button cells",
+            footprints: battery::all(),
+        },
+        Library {
+            name: "Relay_THT",
+            description: "Relays with pins through the board",
+            footprints: relay::all(),
+        },
+        Library {
             name: "Fiducial",
             description: "Marks by which machines find the board",
             footprints: fiducial::all(),
@@ -167,6 +204,7 @@ pub fn libraries() -> Vec<Library> {
             description: "Copper that joins nets at one place",
             footprints: tie::all(),
         },
+        Library { name: "Oscillator", description: "Clock oscillators", footprints: clock::all() },
         Library {
             name: "Panelization",
             description: "Holes along which boards break out of a panel",
@@ -230,7 +268,12 @@ pub fn libraries() -> Vec<Library> {
         Library {
             name: "Connector_FFC-FPC",
             description: "Connectors for flat cables",
-            footprints: flat::all(),
+            footprints: [flat::all(), hirose::flat()].concat(),
+        },
+        Library {
+            name: "Connector_Hirose",
+            description: "Connectors of Hirose",
+            footprints: hirose::boxes(),
         },
         Library {
             name: "Connector_Hirose_DF40",
@@ -243,6 +286,16 @@ pub fn libraries() -> Vec<Library> {
             footprints: samtec::sockets(),
         },
         Library {
+            name: "Connector_Samtec_HLE_THT",
+            description: "Low sockets with two rows and leads through the board, Samtec HLE",
+            footprints: samtec::through(),
+        },
+        Library {
+            name: "Connector_Samtec_LTMM",
+            description: "Low headers in a box, Samtec LTMM",
+            footprints: samtec::boxes(),
+        },
+        Library {
             name: "TerminalBlock_Phoenix",
             description: "Terminal blocks with screws, Phoenix Contact",
             footprints: terminal::all(),
@@ -253,9 +306,19 @@ pub fn libraries() -> Vec<Library> {
             footprints: varistor::all(),
         },
         Library {
+            name: "Package_LCC",
+            description: "Chips with leads bent below the body at four sides, and sockets for them",
+            footprints: plcc::all(),
+        },
+        Library {
             name: "Package_BGA",
             description: "Chips with balls of solder below them",
             footprints: bga::all(),
+        },
+        Library {
+            name: "Package_CSP",
+            description: "Chips as small as their silicon, with balls below them",
+            footprints: [bga::chips(), named::lfcsp()].concat(),
         },
         Library {
             name: "Package_DIP",
@@ -308,7 +371,7 @@ pub fn libraries() -> Vec<Library> {
         Library {
             name: "Package_TO_SOT_SMD",
             description: "Transistors and small chips that lie on the board",
-            footprints: [sot::all(), sot89::all(), power::all()].concat(),
+            footprints: [sot::all(), little::all(), sot89::all(), power::all()].concat(),
         },
         Library {
             name: "Package_TO_SOT_THT",
@@ -318,7 +381,7 @@ pub fn libraries() -> Vec<Library> {
         Library {
             name: "Package_DFN_QFN",
             description: "Flat chips with contacts under their edges",
-            footprints: [qfn::all(), son::dfn()].concat(),
+            footprints: [qfn::all(), son::dfn(), named::flat()].concat(),
         },
         Library {
             name: "Package_QFP",
@@ -333,12 +396,12 @@ pub fn libraries() -> Vec<Library> {
         Library {
             name: "Package_SON",
             description: "Flat chips with contacts under two edges",
-            footprints: son::son(),
+            footprints: [son::son(), named::small()].concat(),
         },
         Library {
             name: "Resistor_SMD",
             description: "Resistors for the surface of the board",
-            footprints: chip::resistors(),
+            footprints: [chip::resistors(), array::all()].concat(),
         },
         Library {
             name: "TestPoint",

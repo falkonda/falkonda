@@ -1,0 +1,31 @@
+(cad-project 1 "Phone stand")
+
+(part 1 "Phone stand" material "al6061" now 4 last 4)
+  (step (id 1 name "Sketch" does (sketch (on right draw "sketch 1 last 15
+p1 80 0
+p2 53.7809585112704 75.58149154000785
+p3 43.7809585112704 75.58149154000785
+p4 21.007537061126236 13.634972061879672
+p5 9.007537061126236 13.634972061879672
+p6 9.007537061126236 21.634972061879672
+p7 0 21.634972061879672
+e1 line p0 p1
+e4 line p1 p2
+e5 line p2 p3
+e7 line p3 p4
+e8 line p4 p5
+e10 line p5 p6
+e12 line p6 p7
+e15 line p7 p0
+k2 level e1
+k3 len e1 = 80
+k6 level e5
+k9 level e8
+k11 upright e10
+k13 level e12
+k14 on p7 Y
+end
+"))))
+  (step (id 2 name "Extrude" does (extrude (of 1 shapes ((lines (1 4 5 7 8 10 12 15) at (48.18 17.635))) h 70 to both result new))))
+  (step (id 3 name "Fillet" does (round (at ((edge ((2 (wall 5) 0 (0 48.781 75.581)) (2 (wall 7) 0 (0 32.394 44.608)) (0 43.781 75.581))) (edge ((2 (wall 4) 0 (0 66.89 37.791)) (2 (wall 5) 0 (0 49.304 75.581)) (0 53.781 75.581))) (edge ((2 (wall 12) 0 (0 4.504 21.635)) (2 (wall 15) 0 (0 0 10.817)) (0 0 21.635))) (edge ((2 (wall 10) 0 (0 9.008 17.635)) (2 (wall 12) 0 (0 5.254 21.635)) (0 9.008 21.635))) (edge ((2 (wall 1) 0 (0 40 0)) (2 (wall 15) 0 (0 0 10.067)) (0 0 0)))) r 4))))
+  (step (id 4 name "Shell" does (shell (open ((2 (end 1) 0 (35 25.097 31.45)) (2 (start 1) 0 (-35 25.097 31.45))) t 3))))

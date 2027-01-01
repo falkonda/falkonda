@@ -212,7 +212,7 @@ impl Work {
     /// Whether the part is made of sheet metal.
     pub fn metal(&self) -> bool { self.part.steps.iter().any(|s| matches!(s.does, Does::Plate(_) | Does::Flange(_) | Does::Hem(_) | Does::Fold(_))) }
     /// What holds for a body that is a sheet, as far as somebody said so.
-    fn metal_of(&self, b: Name) -> Option<Metal> { self.built.as_ref()?.metals.get(&b).cloned() }
+    pub fn metal_of(&self, b: Name) -> Option<Metal> { self.built.as_ref()?.metals.get(&b).cloned() }
     /// The step that says how thick a sheet is and how it bends.
     pub fn rule_of(&self, b: Name) -> Option<u32> { self.part.step(b.step).filter(|s| matches!(s.does, Does::Plate(_))).map(|s| s.id) }
     /// The edges of a face that a side can be folded up from. The narrow side of a sheet stands for its edge that is turned to the eye.
@@ -264,6 +264,7 @@ impl App {
         self.close_trial();
         self.close_flat();
         self.close_print();
+        self.close_mill();
         let t = self.t;
         let Some(w) = self.work_mut() else { return };
         // the body that is picked, or the first sheet that shows

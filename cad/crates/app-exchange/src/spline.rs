@@ -97,6 +97,31 @@ impl Rows {
         let [a, b] = other.ends();
         Self { p: self.bloom(span, &vec![t; self.d]).into_iter().map(|p| vec![p]).collect(), ..other.clone() }.cut(a, b).lane()
     }
+    /// An arc of an ellipse from one angle to another, less than half a turn away. `x` and `y` are its half axes.
+    pub fn arc(o: Vec3, x: Vec3, y: Vec3, from: f64, to: f64) -> Option<Self> {
+        let (half, mid) = ((0.5 * (to - from)).cos(), 0.5 * (from + to));
+        if half < 0.1 { return None; }
+        let at = |a: f64| o + x * a.cos() + y * a.sin();
+        Some(Self { d: 2, k: vec![0.0, 0.0, 0.0, 1.0, 1.0, 1.0], p: vec![vec![(at(from), 1.0)], vec![(o * half + x * mid.cos() + y * mid.sin(), half)], vec![(at(to), 1.0)]] })
+    }
+    /// Every pole at another place.
+    pub fn moved(&self, to: &dyn Fn(Vec3) -> Vec3) -> Self { Self { p: self.p.iter().map(|r| r.iter().map(|p| (to(p.0 / p.1) * p.1, p.1)).collect()).collect(), ..self.clone() } }
+    /// The other way round.
+    pub fn back(&self) -> Self {
+        let [a, b] = self.ends();
+        Self { d: self.d, k: self.k.iter().rev().map(|k| a + b - k).collect(), p: self.p.iter().rev().cloned().collect() }
+    }
+    /// Its first lane turned once around an axis. The turn is the first direction: only there the kernel knows a side that is a point.
+    pub fn around(&self, o: Vec3, axis: Vec3) -> Option<NurbsSurface> {
+        const RING: [(f64, f64); 9] = [(1.0, 0.0), (1.0, 1.0), (0.0, 1.0), (-1.0, 1.0), (-1.0, 0.0), (-1.0, -1.0), (0.0, -1.0), (1.0, -1.0), (1.0, 0.0)];
+        let p = self.p.iter().map(|r| {
+            let (p, w) = (r[0].0 / r[0].1, r[0].1);
+            let foot = o + axis * (p - o).dot(axis);
+            let (x, y) = (p - foot, axis.cross(p - foot));
+            RING.iter().enumerate().map(|(i, (c, s))| { let w = if i % 2 == 1 { w * std::f64::consts::FRAC_1_SQRT_2 } else { w }; ((foot + x * *c + y * *s) * w, w) }).collect()
+        }).collect();
+        Self { p, ..self.clone() }.across(&Self { d: 2, k: vec![0.0, 0.0, 0.0, 0.25, 0.25, 0.5, 0.5, 0.75, 0.75, 1.0, 1.0, 1.0], p: vec![] }).first(self)
+    }
     /// The curve of its first lane.
     pub fn lane(self) -> Option<NurbsCurve> {
         let l = self;

@@ -5,6 +5,9 @@ use crate::fits::General;
 use crate::refs::Ref;
 use crate::size::{Measure, Size, Tolerance};
 use crate::space::Look;
+use crate::tables::{Change, Table};
+use crate::units::{Style, Unit};
+use crate::words::num;
 use kern_math::Vec2;
 use std::fmt;
 
@@ -13,17 +16,30 @@ use std::fmt;
 pub struct ViewId(pub u32);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct SizeId(pub u32);
+/// A table that stands free on a sheet.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct TableId(pub u32);
+impl fmt::Display for TableId { fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result { write!(f, "t{}", self.0) } }
 impl fmt::Display for ViewId { fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result { write!(f, "v{}", self.0) } }
 impl fmt::Display for SizeId { fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result { write!(f, "s{}", self.0) } }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum Paper { A4, #[default] A3, A2, A1, A0 }
+pub enum Paper { A4, #[default] A3, A2, A1, A0, /** 11 by 8.5 inches, as in America. */ A, B, C, D, E }
 
 impl Paper {
-    pub const ALL: [Paper; 5] = [Paper::A4, Paper::A3, Paper::A2, Paper::A1, Paper::A0];
+    /// Paper of most of the world, the smallest first.
+    pub const ISO: [Paper; 5] = [Paper::A4, Paper::A3, Paper::A2, Paper::A1, Paper::A0];
+    /// Paper of America after ASME Y14.1.
+    pub const ANSI: [Paper; 5] = [Paper::A, Paper::B, Paper::C, Paper::D, Paper::E];
+    pub fn american(self) -> bool { Self::ANSI.contains(&self) }
+    /// All papers of the same kind, the smallest first.
+    pub fn kind(self) -> [Paper; 5] { if self.american() { Self::ANSI } else { Self::ISO } }
+    pub(crate) fn of(unit: Unit) -> [Paper; 5] { if unit == Unit::Inch { Self::ANSI } else { Self::ISO } }
+    /// The smallest one of its kind. It stands where the others lie, as they are filed.
+    pub(crate) fn least(self) -> bool { matches!(self, Paper::A4 | Paper::A) }
     /// How wide and how high it is in millimetres.
-    pub fn size(self, upright: bool) -> Vec2 { let (w, h) = [(297.0, 210.0), (420.0, 297.0), (594.0, 420.0), (841.0, 594.0), (1189.0, 841.0)][self as usize]; if upright { Vec2::new(h, w) } else { Vec2::new(w, h) } }
-    pub fn name(self) -> &'static str { ["A4", "A3", "A2", "A1", "A0"][self as usize] }
+    pub fn size(self, upright: bool) -> Vec2 { let (w, h) = [(297.0, 210.0), (420.0, 297.0), (594.0, 420.0), (841.0, 594.0), (1189.0, 841.0), (279.4, 215.9), (431.8, 279.4), (558.8, 431.8), (863.6, 558.8), (1117.6, 863.6)][self as usize]; if upright { Vec2::new(h, w) } else { Vec2::new(w, h) } }
+    pub fn name(self) -> &'static str { ["A4", "A3", "A2", "A1", "A0", "A", "B", "C", "D", "E"][self as usize] }
 }
 
 /// What a view shows.
@@ -82,6 +98,8 @@ pub struct View {
     pub numbers: bool,
     /// The parts are pulled apart, so that those inside show too. What is made from this view shows them the same way.
     pub apart: bool,
+    /// Sheet metal is laid flat, with its bending lines. What is made from this view shows it the same way.
+    pub flat: bool,
     /// It need not stay in line.
     pub loose: bool,
     pub breaks: Vec<Break>,
@@ -103,13 +121,17 @@ pub struct Title {
     pub surfaces: String,
     /// What happens to edges nobody says anything about.
     pub edges: String,
+    /// Own words for the tolerances of everything without its own. Empty for those of [`Sheet::general`].
+    pub tolerances: String,
+    /// What stands in the fields that a template brings, see [`Sheet::more`].
+    pub more: Vec<(String, String)>,
     pub page: u32,
     pub pages: u32,
 }
 impl Default for Title {
     fn default() -> Self {
         let no = String::new;
-        Self { title: no(), number: no(), revision: no(), material: no(), mass: no(), by: no(), date: no(), surfaces: "Ra 3.2".into(), edges: "−0.3".into(), page: 1, pages: 1 }
+        Self { title: no(), number: no(), revision: no(), material: no(), mass: no(), by: no(), date: no(), surfaces: "Ra 3.2".into(), edges: "−0.3".into(), tolerances: no(), more: vec![], page: 1, pages: 1 }
     }
 }
 
@@ -124,6 +146,14 @@ pub struct Sheet {
     /// How thick visible lines are. Thin ones have half of it and letters are seven times as high.
     pub pen: f64,
     pub title: Title,
+    /// The frame and the title block of a company. Without one they are the usual ones.
+    pub template: Option<std::sync::Arc<crate::template::Template>>,
+    /// In what sizes are written.
+    pub unit: Unit,
+    /// The other unit stands behind every size in brackets.
+    pub both: bool,
+    /// Decimals of every length. Without it a millimetre has as many as say something, and an inch three.
+    pub places: Option<u8>,
     /// How far every size may be off that says nothing itself, after ISO 2768.
     pub general: General,
     /// A table with all parts.
@@ -134,6 +164,12 @@ pub struct Sheet {
     pub fits: bool,
     pub views: Vec<View>,
     pub sizes: Vec<Size>,
+    /// Tables that stand where there is room: holes, changes, lists of the app.
+    pub tables: Vec<Table>,
+    /// What has changed on this drawing, the oldest first.
+    pub changes: Vec<Change>,
+    /// What every size said when the last change was written down.
+    pub(crate) known: Vec<(u32, String)>,
     /// The last number that was given.
     pub(crate) last: u32,
 }
@@ -146,7 +182,7 @@ pub fn scale_name(s: f64) -> String { if s >= 1.0 { format!("{}:1", crate::words
 
 impl Sheet {
     pub fn new(paper: Paper, upright: bool) -> Self {
-        Self { paper, upright, third: false, scale: 1.0, pen: 0.5, title: Title::default(), general: General::Medium, parts: false, list: 0, fits: true, views: vec![], sizes: vec![], last: 0 }
+        Self { paper, upright, third: false, scale: 1.0, pen: 0.5, title: Title::default(), template: None, unit: Unit::Mm, both: false, places: None, general: General::Medium, parts: false, list: 0, fits: true, views: vec![], sizes: vec![], tables: vec![], changes: vec![], known: vec![], last: 0 }
     }
     /// How wide and how high the paper is.
     pub fn size(&self) -> Vec2 { self.paper.size(self.upright) }
@@ -154,7 +190,30 @@ impl Sheet {
     pub fn letters(&self) -> f64 { 7.0 * self.pen }
     /// All small lengths are made for lines of 0.5 mm and grow with them.
     pub(crate) fn k(&self) -> f64 { self.pen / 0.5 }
-    fn next(&mut self) -> u32 { self.last += 1; self.last }
+    /// How lengths are written.
+    pub(crate) fn style(&self) -> Style { Style { unit: self.unit, places: self.places.map(|n| n.min(6)), both: self.both } }
+    /// The same for one size, which may have decimals of its own.
+    pub(crate) fn style_of(&self, q: &Size) -> Style { let s = self.style(); Style { places: q.places.map(|n| n.min(6)).or(s.places), ..s } }
+    /// Writes sizes in this unit, `both` with the other one behind them. What the title block says about surfaces and edges in
+    /// numbers is written anew too. The part stays as it is.
+    pub fn set_unit(&mut self, all: &crate::solids::Solids, unit: Unit, both: bool) {
+        self.keep_known(all, |s| { s.both = both; s.use_unit(unit); });
+        self.arrange(all, crate::draw::Arrange::New);
+    }
+    pub(crate) fn use_unit(&mut self, unit: Unit) {
+        if self.unit == unit { return; }
+        let (was, now) = (self.style(), Style { unit, places: None, both: false });
+        let number = |t: &str| t.trim().replace(['−', '-'], "").parse::<f64>().ok();
+        let t = &mut self.title;
+        // only where it is written the way this app writes it
+        let ra = t.surfaces.strip_prefix("Ra ").and_then(|r| number(r.trim_end_matches(" µin"))).filter(|_| (was.unit == Unit::Inch) == t.surfaces.ends_with("µin"));
+        if let Some(v) = ra { t.surfaces = if unit == Unit::Inch { format!("Ra {} µin", now.rough(v)) } else { format!("Ra {}", num(crate::units::ra_of(v), 2)) }; }
+        if let Some(v) = number(&t.edges) { let sign = if t.edges.trim().starts_with(['−', '-']) { "−" } else { "" }; t.edges = format!("{sign}{}", if unit == Unit::Inch { now.len(v) } else { num(v * crate::units::INCH, 1) }); }
+        // decimals mean something else in the other unit
+        (self.unit, self.places) = (unit, None);
+        for q in &mut self.sizes { q.places = None; }
+    }
+    pub(crate) fn next(&mut self) -> u32 { self.last += 1; self.last }
 
     /// Adds a view. Sections and details get the next free letter.
     pub fn add(&mut self, what: What, at: Vec2) -> ViewId {
@@ -166,7 +225,7 @@ impl Sheet {
             What::Section { .. } => (self.letter(), false, true),
             What::Detail { of, .. } => (self.letter(), self.view(*of).is_some_and(|v| v.hidden), true),
         };
-        self.views.push(View { id, what, at, scale: None, name, hidden, smooth: true, marks, shade: false, numbers: false, apart: false, loose: false, breaks: vec![], turned: vec![] });
+        self.views.push(View { id, what, at, scale: None, name, hidden, smooth: true, marks, shade: false, numbers: false, apart: false, flat: false, loose: false, breaks: vec![], turned: vec![] });
         id
     }
     pub fn view(&self, id: ViewId) -> Option<&View> { self.views.iter().find(|v| v.id == id) }
@@ -179,20 +238,23 @@ impl Sheet {
         out.remove(0);
         out
     }
-    /// Whether a view shows the parts pulled apart, by itself or because the one it is made from does.
-    pub fn is_apart(&self, id: ViewId) -> bool {
-        let mut now = Some(id);
-        for _ in 0..=self.views.len() { let Some(v) = now.and_then(|i| self.view(i)) else { break }; if v.apart { return true; } now = v.what.of(); }
-        false
+    /// How a view has the parts, by itself or because the one it is made from has them so.
+    pub fn lay(&self, id: ViewId) -> crate::solids::Lay {
+        use crate::solids::Lay;
+        let (mut now, mut lay) = (Some(id), Lay::Whole);
+        for _ in 0..=self.views.len() { let Some(v) = now.and_then(|i| self.view(i)) else { break }; if v.flat { return Lay::Flat; } if v.apart { lay = Lay::Apart; } now = v.what.of(); }
+        lay
     }
+    pub fn is_apart(&self, id: ViewId) -> bool { self.lay(id) == crate::solids::Lay::Apart }
     /// The bodies where a view has them. What is clicked in a view is looked up in these.
-    pub fn solids_of<'a>(&self, all: &'a crate::solids::Solids, id: ViewId) -> &'a crate::solids::Solids { all.at(self.is_apart(id)) }
+    pub fn solids_of<'a>(&self, all: &'a crate::solids::Solids, id: ViewId) -> &'a crate::solids::Solids { all.at(self.lay(id)) }
     /// Takes a view away, with all that are made from it and with all sizes in them.
     pub fn remove_view(&mut self, id: ViewId) {
         let mut all = self.kids(id);
         all.push(id);
         self.views.retain(|v| !all.contains(&v.id));
         self.sizes.retain(|s| !all.contains(&s.view));
+        self.tables.retain(|t| !t.what.view().is_some_and(|v| all.contains(&v)));
     }
     /// The first letter no section or detail has yet. I, O and Q look too much like figures.
     pub fn letter(&self) -> String {
@@ -205,7 +267,7 @@ impl Sheet {
     pub fn measure(&mut self, view: ViewId, what: Measure) -> SizeId {
         let id = SizeId(self.next());
         let all = matches!(what, Measure::Hole { .. } | Measure::Radius { .. } | Measure::Chamfer { .. });
-        self.sizes.push(Size { id, view, what, tolerance: Tolerance::None, before: String::new(), after: String::new(), all, at: None, held: false });
+        self.sizes.push(Size { id, view, what, tolerance: Tolerance::None, before: String::new(), after: String::new(), all, at: None, held: false, changed: None, places: None });
         id
     }
     pub fn get(&self, id: SizeId) -> Option<&Size> { self.sizes.iter().find(|s| s.id == id) }

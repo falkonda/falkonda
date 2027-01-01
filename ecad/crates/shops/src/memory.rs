@@ -37,7 +37,9 @@ pub(crate) fn store<T: Serialize>(folder: Option<&Path>, name: &str, what: &T) -
     options.write(true).create(true).truncate(true);
     #[cfg(unix)]
     std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
-    io::Write::write_all(&mut options.open(&new)?, &serde_json::to_vec_pretty(what)?)?;
+    let mut file = options.open(&new)?;
+    io::Write::write_all(&mut file, &serde_json::to_vec_pretty(what)?)?;
+    file.sync_all()?;
     fs::rename(&new, &path).inspect_err(|_| drop(fs::remove_file(&new)))
 }
 

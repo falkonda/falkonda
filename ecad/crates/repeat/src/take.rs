@@ -80,6 +80,11 @@ pub(crate) fn room(f: &Footprint) -> [PolySet; 2] {
     out
 }
 
+/// The box around the room that a part takes on both sides.
+pub fn extent(f: &Footprint) -> Rect {
+    room(f).iter().filter(|r| !r.is_empty()).fold(Rect::EMPTY, |all, r| all.union(r.bounds()))
+}
+
 pub(crate) fn rectangle(r: Rect) -> PolySet {
     vec![r.min, pt(r.max.x, r.min.y), r.max, pt(r.min.x, r.max.y)].into()
 }

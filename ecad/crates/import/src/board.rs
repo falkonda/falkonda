@@ -488,6 +488,8 @@ pub struct Via {
     pub filled: bool,
     pub capped: bool,
     pub unconnected: Unconnected,
+    /// Layers on which a filled zone joins it, so that it keeps its copper there.
+    pub joined: LayerSet,
     pub group: Option<usize>,
 }
 

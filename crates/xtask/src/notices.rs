@@ -10,7 +10,7 @@ use std::process::Command;
 
 /// What the download is made of: the place of its workspace, and its package.
 const PROGRAMS: [(&str, &str); 2] = [("Cargo.toml", "falkonda"), ("cad/Cargo.toml", "app-exchange")];
-const TARGETS: [&str; 2] = ["x86_64-unknown-linux-gnu", "x86_64-pc-windows-msvc"];
+const TARGETS: [&str; 3] = ["x86_64-unknown-linux-gnu", "x86_64-pc-windows-msvc", "aarch64-apple-darwin"];
 /// The circuit boards, with a file of their own.
 const BOARDS: &str = "ecad";
 /// Where the packages begin in the file of the board app.
