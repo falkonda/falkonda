@@ -1,5 +1,6 @@
 //! Pictures and films from a PartScript, without a window: [`run`] works a script out and says which files it wants, and
 //! [`Job::begin`] makes one of them. The language itself knows nothing of this: the words are those of a host.
+pub mod cables;
 pub mod command;
 pub mod joints;
 pub mod said;
@@ -52,10 +53,14 @@ pub fn run_beside(runner: &mut Runner<Occt>, src: &str, opt: &Options, folder: O
                 Err(e) => report.errors.push(Diag::new(0, e)),
             }
         }
+        match cables::lay(&s.joints, &s.beside_cables, &report.given) {
+            Ok(l) => for t in l { report.output.push((0, t.line)); for w in t.wrong { report.errors.push(Diag::new(0, w).fix("move its ends, lead it with by=[[x,y,z]], or give the joint min= and max=")); } },
+            Err(e) => report.errors.push(Diag::new(0, e)),
+        }
         for q in &s.saves { match save::project(q, &report.given) { Ok(p) => saves.push((q.file.clone(), p)), Err(e) => report.errors.push(Diag::new(0, format!("{}: {e}", q.file))) } }
         if report.ok() { jobs = s.jobs; } else { saves.clear(); }
     }
-    Ran { report, jobs, saves, checked: !s.checks.is_empty() }
+    Ran { report, jobs, saves, checked: !s.checks.is_empty() || !s.joints.cables.is_empty() }
 }
 
 /// What the joints of a film come to.

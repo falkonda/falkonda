@@ -136,6 +136,7 @@ impl App {
         self.close_picture();
         self.close_paper();
         self.close_trial();
+        self.close_make();
         let back = self.session().map(|s| s.step);
         let at = back.and_then(|id| self.work()?.part.step(id)).and_then(|s| if let Does::Sketch(k) = &s.does { Some(k.on.clone()) } else { None });
         if back.is_some() { self.leave_sketch(true); }

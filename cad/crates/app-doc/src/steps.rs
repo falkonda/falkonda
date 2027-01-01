@@ -28,6 +28,14 @@ impl Save for Drawing {
     fn load(n: &Node) -> Read<Self> { app_sketch::Sketch::from_text(n.str()?).map(Drawing).map_err(|e| Bad(format!("{e}"))) }
 }
 
+/// The cage of a soft form. A step holds it as one, so that keeping many states of a large form for undo costs nothing.
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct Caged(pub Arc<kern_form::Cage>);
+impl Save for Caged {
+    fn save(&self) -> Node { Node::Text(self.0.to_text()) }
+    fn load(n: &Node) -> Read<Self> { kern_form::Cage::from_text(n.str()?).map(|c| Caged(Arc::new(c))).map_err(Bad) }
+}
+
 choice! {
     /// A flat place.
     pub enum On { Top = "top", Front = "front", Right = "right", Plane(u32) = "plane", Face(Face) = "face" }
@@ -41,6 +49,8 @@ choice! {
         Edge(Edge) = "edge",
         /// A line of a sketch: the step and the number of the line.
         Line((u32, u32)) = "line",
+        /// An axis with a step of its own.
+        Step(u32) = "step",
     }
 }
 choice! {
@@ -336,7 +346,13 @@ record! {
         pub high: Num = Num::from(360.0),
     }
 }
-record! { pub struct Loft { pub through: Vec<u32> = vec![], pub ruled: bool = false, pub result: Blend = Blend::Join } }
+record! {
+    pub struct Loft {
+        pub through: Vec<u32> = vec![], pub ruled: bool = false, pub result: Blend = Blend::Join,
+        /// Edges that a surface begins at before the first line, and those it ends at after the last one. It goes over into the faces beside them.
+        pub a: Rail = Rail::default(), pub b: Rail = Rail::default(),
+    }
+}
 
 choice! { pub enum Outline { Rect = "rect", Circle = "circle", Slot = "slot" } }
 record! {
@@ -373,6 +389,16 @@ record! {
     }
 }
 
+record! {
+    /// A soft form, held by a cage of flat faces that is pushed and pulled like clay.
+    pub struct Clay {
+        /// The cage is given as seen from there.
+        pub on: On = On::Top,
+        pub cage: Caged = Caged::default(),
+        pub result: Blend = Blend::New,
+    }
+}
+
 choice! {
     /// What the hole is for.
     pub enum Fit {
@@ -384,6 +410,8 @@ choice! {
         Thread = "thread",
         /// A brass insert is melted into it, and the screw holds in that.
         Insert = "insert",
+        /// A pipe or its fitting is screwed into it. `screw` then names a pipe thread, such as `G 1/4`.
+        Pipe = "pipe",
     }
 }
 choice! { pub enum Head { None = "none", Sunk = "sunk", Cone = "cone" } }
@@ -405,6 +433,17 @@ record! {
         pub deep: Num = Num::from(5.0),
         /// How far it goes in; none means through.
         pub h: Option<Num> = None,
+        /// A hole at every point of this sketch, and not at `spots`. 0 for none.
+        pub of: u32 = 0,
+        /// Only at these points of it, each a line and what of it: 0 its middle or a lone point, 1 and 2 its ends, 3 halfway along it. None means at all that stand alone; where there are none of them, in the middle of every circle, and
+        /// where there is no circle either, at the ends of all lines.
+        pub dots: Vec<(u32, u32)> = vec![],
+        /// It goes out of the front of the flat place and not into it.
+        pub flip: bool = false,
+        /// The whole angle of a bore that becomes narrower on its way in.
+        pub taper: Option<Num> = None,
+        /// Such a bore is as wide as `d` at its narrow end, and not at its mouth.
+        pub small: bool = false,
     }
 }
 
@@ -511,6 +550,37 @@ record! {
     }
 }
 record! {
+    /// A line that a surface begins at or runs through: edges in a row, all lines of a sketch, or a curve in space.
+    pub struct Rail {
+        pub edges: Vec<Edge> = vec![],
+        /// Where it is no edge: the sketch or the curve.
+        pub of: u32 = 0,
+        /// How the surface goes over into the face beside its edges.
+        pub how: Joint = Joint::Bend,
+        /// How far it keeps the direction of that, in percent of what looks best.
+        pub pull: Num = Num::from(100.0),
+    }
+}
+impl Rail {
+    pub fn is_empty(&self) -> bool { self.edges.is_empty() && self.of == 0 }
+}
+record! {
+    /// A surface from one line to another. Lines that run along with it lead it.
+    pub struct Span { pub a: Rail = Rail::default(), pub b: Rail = Rail::default(), pub along: Vec<Rail> = vec![], /** It becomes one with the surfaces whose open edges it touches. */ pub sew: bool = true }
+}
+record! {
+    /// A surface through two families of lines that cross each other.
+    pub struct Net { pub a: Vec<Rail> = vec![], pub b: Vec<Rail> = vec![], /** It becomes one with the surfaces whose open edges it touches. */ pub sew: bool = true }
+}
+record! {
+    /// An open edge of a surface that moves onto another line. The surface bends along with it as far as `reach`.
+    pub struct Match { pub edges: Vec<Edge> = vec![], pub to: Rail = Rail::default(), /** In percent of the way across the face. */ pub reach: Num = Num::from(100.0), pub sew: bool = false }
+}
+record! {
+    /// Surfaces that get back what was cut away from them.
+    pub struct Untrim { pub edges: Vec<Edge> = vec![], /** All open edges and holes of these. */ pub bodies: Vec<Body> = vec![] }
+}
+record! {
     /// Faces that give way to the surface of another face or to a plane.
     pub struct Swap { pub faces: Vec<Face> = vec![], pub by: Option<On> = None }
 }
@@ -522,6 +592,13 @@ record! {
     /// Surfaces that go on beyond their open edges, or end earlier if `d` is negative.
     pub struct Extend { pub edges: Vec<Edge> = vec![], /** All open edges of these. */ pub bodies: Vec<Body> = vec![], pub d: Num = Num::from(10.0) }
 }
+impl Patch {
+    /// How it goes over at the edges that say nothing else.
+    pub fn usual(&self) -> Joint { if !self.smooth { Joint::Touch } else if self.bend { Joint::Bend } else { Joint::Flow } }
+    pub fn how(&self, e: &Edge) -> Joint { self.odd.iter().find(|o| o.0 == *e).map_or_else(|| self.usual(), |o| o.1.clone()) }
+    /// Whether it follows a face anywhere, so that it can swell.
+    pub fn follows(&self) -> bool { self.smooth || self.odd.iter().any(|o| o.1 != Joint::Touch) }
+}
 record! {
     /// A surface over closed runs of open edges.
     pub struct Patch {
@@ -529,6 +606,12 @@ record! {
         /** All openings of these. */ pub bodies: Vec<Body> = vec![],
         /// It goes over into the faces beside its edges without a kink.
         pub smooth: bool = false,
+        /// Also with equal curvature, so that no eye sees where one ends. Only with `smooth`.
+        pub bend: bool = false,
+        /// Edges that go over in another way than the rest.
+        pub odd: Vec<(Edge, Joint)> = vec![],
+        /// Sketches and curves in space that it runs through.
+        pub through: Vec<u32> = vec![],
         /// How far a smooth one swells, in percent; 100 is round.
         pub bulge: Num = Num::from(100.0),
         /// It becomes one with the surfaces around it, and solid where that closes.
@@ -616,10 +699,31 @@ record! {
     }
 }
 choice! { pub enum Array { Ring(Ring) = "ring", Grid(Grid) = "grid" } }
-record! { pub struct Pattern { pub what: Vec<u32> = vec![], pub bodies: Vec<Body> = vec![], pub how: Array = Array::Ring(Ring::default()) } }
+record! {
+    pub struct Pattern {
+        pub what: Vec<u32> = vec![], pub bodies: Vec<Body> = vec![], pub how: Array = Array::Ring(Ring::default()),
+        /// Copies that are left out, by their place in both directions; `(0, 0)` is what was there before. A ring has only the first.
+        pub skip: Vec<(u32, u32)> = vec![],
+        /// Copies that are not like the others.
+        pub other: Vec<Other> = vec![],
+    }
+}
+record! {
+    /// How one copy of a pattern differs: it stands elsewhere, or has other sizes.
+    pub struct Other {
+        pub at: (u32, u32) = (0, 0),
+        /// Away from the place the pattern gives it, along the axes of the space.
+        pub x: Num = Num::from(0.0), pub y: Num = Num::from(0.0), pub z: Num = Num::from(0.0),
+        pub own: Vec<Instead> = vec![],
+    }
+}
+record! {
+    /// A number of a repeated step that is another one here: the step, the name of the number, and which one where there are several.
+    pub struct Instead { pub of: u32 = 0, pub key: String = String::new(), pub no: u32 = 0, pub is: Num = Num::from(0.0) }
+}
 record! { pub struct Mirror { pub what: Vec<u32> = vec![], pub bodies: Vec<Body> = vec![], pub about: On = On::Right, pub join: bool = true } }
 record! { pub struct Combine { pub to: Vec<Body> = vec![], pub with: Vec<Body> = vec![], pub result: Blend = Blend::Join, pub keep: bool = false } }
-record! { pub struct Split { pub bodies: Vec<Body> = vec![], pub by: On = On::Right, /** A surface that cuts instead of `by`. It is kept. */ pub with: Option<Body> = None, pub one: bool = false, pub flip: bool = false } }
+record! { pub struct Split { pub bodies: Vec<Body> = vec![], pub by: On = On::Right, /** A surface that cuts instead of `by`. It is kept. */ pub with: Option<Body> = None, /** Lines of this sketch cut instead, straight through; 0 if something else does. */ pub of: u32 = 0, pub one: bool = false, pub flip: bool = false } }
 record! {
     pub struct Move {
         pub bodies: Vec<Body> = vec![],
@@ -633,7 +737,84 @@ record! {
         pub copy: bool = false,
     }
 }
-record! { pub struct Plane { pub from: On = On::Top, pub d: Num = Num::from(10.0), pub about: Axis = Axis::X, pub angle: Num = Num::from(0.0) } }
+choice! {
+    /// A point that something goes by.
+    pub enum Spot3 {
+        /// Where X, Y and Z are nothing.
+        Zero = "zero",
+        /// The ends of an edge, and the place halfway along it.
+        Start(Edge) = "start", End(Edge) = "end", Middle(Edge) = "middle",
+        /// The middle of a round edge.
+        Centre(Edge) = "centre",
+        /// The middle of a ball, and of what lies around a flat face.
+        Face(Face) = "face",
+        /// A point of a sketch: the step, a line of it, and what of that: 0 its middle or a lone point, 1 and 2 its ends, 3 halfway along it.
+        Dot((u32, (u32, u32))) = "dot",
+        /// A point with a step of its own.
+        Step(u32) = "step",
+    }
+}
+choice! {
+    pub enum Lies {
+        /// At a distance from another flat place, and tilted from it.
+        Off = "off",
+        /// Through three points.
+        Three = "three",
+        /// Touching a round face, along the flat place `from` and turned around the face by `angle`.
+        Touch = "touch",
+        /// Halfway between two flat places. Where they are not parallel it halves the angle between them.
+        Midway = "midway",
+        /// Square to a line, at a point of it.
+        Square = "square",
+    }
+}
+record! {
+    pub struct Plane {
+        pub from: On = On::Top, pub d: Num = Num::from(10.0), pub about: Axis = Axis::X, pub angle: Num = Num::from(0.0),
+        pub how: Lies = Lies::Off,
+        /// The points it goes through: three, or the one where it stands square to `about`.
+        pub at: Vec<Spot3> = vec![],
+        pub touch: Option<Face> = None,
+        /// The second of two places that it lies between.
+        pub to: Option<On> = None,
+        /// It touches on the other side, or halves the other angle.
+        pub flip: bool = false,
+    }
+}
+choice! {
+    pub enum Rod {
+        /// The middle of something round, or a straight line: `of`.
+        Along = "along",
+        /// Through two points.
+        Two = "two",
+        /// Where two flat places meet.
+        Cross = "cross",
+        /// Through a point, square to a flat place.
+        Square = "square",
+    }
+}
+record! {
+    /// An axis to turn things around, to repeat them along or to measure from.
+    pub struct Axle { pub how: Rod = Rod::Along, pub of: Option<Axis> = None, pub at: Vec<Spot3> = vec![], pub a: Option<On> = None, pub b: Option<On> = None }
+}
+choice! {
+    pub enum Mark {
+        /// As far from the first of `at` as `x`, `y` and `z` say.
+        Off = "off",
+        /// Halfway between two points.
+        Between = "between",
+        /// Where a line goes through a flat place.
+        Cross = "cross",
+    }
+}
+record! {
+    /// A point to build on.
+    pub struct Point {
+        pub how: Mark = Mark::Off, pub at: Vec<Spot3> = vec![],
+        pub x: Num = Num::from(0.0), pub y: Num = Num::from(0.0), pub z: Num = Num::from(0.0),
+        pub of: Option<Axis> = None, pub on: Option<On> = None,
+    }
+}
 record! { pub struct File { pub name: String = String::new(), pub data: Arc<String> = Arc::default(), /** What it calls its solids, how they look and what they are made of is known here. */ pub seen: bool = false } }
 record! {
     /// A picture to draw over. It lies on a flat place, in its true size, and changes nothing of the part.
@@ -657,18 +838,20 @@ record! {
 choice! {
     pub enum Does {
         Sketch(Sketch) = "sketch", Extrude(Extrude) = "extrude", Revolve(Revolve) = "revolve", Sweep(Sweep) = "sweep", Loft(Loft) = "loft",
-        Simple(Simple) = "simple", Solid(Solid) = "solid", Letters(Letters) = "letters", Project(Project) = "project", Rib(Rib) = "rib", Sheet(Sheet) = "sheet", Thicken(Thicken) = "thicken", Sew(Sew) = "sew", Extend(Extend) = "extend", Patch(Patch) = "patch", Ruled(Ruled) = "ruled", Hole(Hole) = "hole",
+        Simple(Simple) = "simple", Solid(Solid) = "solid", Clay(Clay) = "form", Letters(Letters) = "letters", Project(Project) = "project", Rib(Rib) = "rib", Sheet(Sheet) = "sheet", Thicken(Thicken) = "thicken", Sew(Sew) = "sew", Extend(Extend) = "extend", Patch(Patch) = "patch", Ruled(Ruled) = "ruled", Span(Span) = "blend", Net(Net) = "net", Match(Match) = "match", Untrim(Untrim) = "untrim", Hole(Hole) = "hole",
         Round(Round) = "round", Chamfer(Chamfer) = "chamfer", Shell(Shell) = "shell", Draft(Draft) = "draft", Erase(Erase) = "erase", Swap(Swap) = "swap", Push(Push) = "push", Score(Score) = "score", Thread(Thread) = "thread",
         Pattern(Pattern) = "pattern", Mirror(Mirror) = "mirror",
         Combine(Combine) = "combine", Split(Split) = "split", Move(Move) = "move",
-        Plane(Plane) = "plane", Curve(Curve) = "curve", Meet(Meet) = "meet", Bridge(Bridge) = "bridge", File(File) = "file", Image(Image) = "image", Case(Case) = "case", Circuit(Circuit) = "circuit", Norm(Norm) = "norm",
+        Plane(Plane) = "plane", Axle(Axle) = "axis", Point(Point) = "point", Curve(Curve) = "curve", Meet(Meet) = "meet", Bridge(Bridge) = "bridge", File(File) = "file", Image(Image) = "image", Case(Case) = "case", Circuit(Circuit) = "circuit", Norm(Norm) = "norm",
         Plate(Plate) = "plate", Flange(Flange) = "flange", Hem(Hem) = "hem", Fold(Fold) = "fold",
     }
 }
 impl Does {
     /// What becomes of the shape it makes, where that can be chosen.
-    pub fn blend_mut(&mut self) -> Option<&mut Blend> { match self { Does::Extrude(x) => Some(&mut x.result), Does::Revolve(x) => Some(&mut x.result), Does::Sweep(x) => Some(&mut x.result), Does::Loft(x) => Some(&mut x.result), Does::Simple(x) => Some(&mut x.result), Does::Solid(x) => Some(&mut x.result), Does::Letters(x) => Some(&mut x.result), Does::Combine(x) => Some(&mut x.result), Does::Thicken(x) => Some(&mut x.result), _ => None } }
-    pub fn flip_mut(&mut self) -> Option<&mut bool> { match self { Does::Extrude(x) => Some(&mut x.flip), Does::Revolve(x) => Some(&mut x.flip), Does::Simple(x) => Some(&mut x.flip), Does::Project(x) => Some(&mut x.flip), Does::Rib(x) => Some(&mut x.flip), Does::Split(x) => Some(&mut x.flip), Does::Score(x) => Some(&mut x.flip), Does::Ruled(x) => Some(&mut x.flip), Does::Norm(x) => Some(&mut x.flip), Does::Plate(x) => Some(&mut x.flip), Does::Flange(x) => Some(&mut x.flip), Does::Hem(x) => Some(&mut x.flip), Does::Fold(x) => Some(&mut x.flip), _ => None } }
+    pub fn blend_mut(&mut self) -> Option<&mut Blend> { match self { Does::Extrude(x) => Some(&mut x.result), Does::Revolve(x) => Some(&mut x.result), Does::Sweep(x) => Some(&mut x.result), Does::Loft(x) => Some(&mut x.result), Does::Simple(x) => Some(&mut x.result), Does::Solid(x) => Some(&mut x.result), Does::Clay(x) => Some(&mut x.result), Does::Letters(x) => Some(&mut x.result), Does::Combine(x) => Some(&mut x.result), Does::Thicken(x) => Some(&mut x.result), _ => None } }
+    pub fn flip_mut(&mut self) -> Option<&mut bool> { match self { Does::Extrude(x) => Some(&mut x.flip), Does::Revolve(x) => Some(&mut x.flip), Does::Simple(x) => Some(&mut x.flip), Does::Project(x) => Some(&mut x.flip), Does::Rib(x) => Some(&mut x.flip), Does::Split(x) => Some(&mut x.flip), Does::Score(x) => Some(&mut x.flip), Does::Ruled(x) => Some(&mut x.flip), Does::Norm(x) => Some(&mut x.flip), Does::Plate(x) => Some(&mut x.flip), Does::Flange(x) => Some(&mut x.flip), Does::Hem(x) => Some(&mut x.flip), Does::Fold(x) => Some(&mut x.flip), Does::Hole(x) => Some(&mut x.flip), Does::Plane(x) => Some(&mut x.flip), _ => None } }
+    /// A flat place, a line, a point or a drawing: something to build on, and nothing of the part itself.
+    pub fn helps(&self) -> bool { matches!(self, Does::Sketch(_) | Does::Plane(_) | Does::Axle(_) | Does::Point(_) | Does::Image(_) | Does::Curve(_) | Does::Meet(_) | Does::Bridge(_)) }
     /// Whether a pull goes down from its plane: a cut goes into the material by itself, everything else rises, and `flip` turns both round.
     pub fn down(&self) -> bool { match self { Does::Extrude(Extrude { result, flip, .. }) | Does::Simple(Simple { result, flip, .. }) => (*result == Blend::Cut) != *flip, _ => false } }
     pub fn to_mut(&mut self) -> Option<&mut To> { match self { Does::Extrude(x) => Some(&mut x.to), Does::Simple(x) => Some(&mut x.to), _ => None } }
@@ -717,12 +900,16 @@ macro_rules! numbers_of {
                 put!("beside", *id, gap);
                 put!("across", *id, across);
             } }
-            Does::Loft(_) | Does::Combine(_) | Does::Split(_) | Does::Mirror(_) | Does::File(_) | Does::Circuit(_) => {}
+            Does::Span(Span { a, b, .. }) => for (k, Rail { edges, how, pull, .. }) in [("pull", a), ("pull2", b)] { if !edges.is_empty() && *how != Joint::Touch { $v.push((Key(k, 0), pull)); } },
+            Does::Net(Net { a, b, .. }) => for (k, l) in [("pull", a), ("pull2", b)] { for (i, Rail { edges, how, pull, .. }) in l.into_iter().enumerate() { if !edges.is_empty() && *how != Joint::Touch { $v.push((Key(k, i as u32), pull)); } } },
+            Does::Match(Match { to: Rail { edges, how, pull, .. }, reach, .. }) => { if !edges.is_empty() && *how != Joint::Touch { put!("pull", pull); } put!("reach", reach); }
+            Does::Loft(Loft { a, b, .. }) => for (k, Rail { edges, how, pull, .. }) in [("pull", a), ("pull2", b)] { if !edges.is_empty() && *how != Joint::Touch { $v.push((Key(k, 0), pull)); } },
+            Does::Untrim(_) | Does::Clay(_) | Does::Combine(_) | Does::Split(_) | Does::Mirror(_) | Does::File(_) | Does::Circuit(_) => {}
             Does::Sheet(Sheet { d, .. }) | Does::Extend(Extend { d, .. }) | Does::Push(Push { d, .. }) => put!("d", d),
             Does::Thicken(Thicken { t, .. }) => put!("t", t),
             Does::Sew(Sew { gap, .. }) => put!("gap", gap),
             Does::Ruled(Ruled { d, angle, .. }) => { put!("d", d); put!("angle", angle); }
-            Does::Patch(Patch { smooth, bulge, .. }) => if *smooth { put!("bulge", bulge) },
+            Does::Patch(Patch { smooth, odd, bulge, .. }) => if *smooth || odd.iter().any(|o| o.1 != Joint::Touch) { put!("bulge", bulge) },
             Does::Sweep(Sweep { wire, wall, .. }) => if let Some(d) = wire { put!("d", d); if let Some(t) = wall { put!("t", t); } }
             Does::Curve(Curve { how, x, y, d, d2, pitch, h, n, counted, turn, stops, straight, r, low, high, .. }) => match how {
                 Bow::Helix => { put!("d", d); if let Some(d) = d2 { put!("d2", d); } put!("h", h); if *counted { put!("n", n); } else { put!("pitch", pitch); } put!("turn", turn); put!("x", x); put!("y", y); }
@@ -757,11 +944,11 @@ macro_rules! numbers_of {
             }
             Does::Letters(Letters { tall, h, x, y, turn, .. }) => { put!("tall", tall); put!("h", h); put!("x", x); put!("y", y); put!("turn", turn); }
             Does::Project(Project { how, h, .. }) => if !matches!(how, Print::Lines) { put!("h", h) },
-            Does::Hole(Hole { spots, circle, fit, head, d, seat, deep, h, .. }) => {
-                if let Fit::Plain = fit { put!("d", d); match head { Head::None => {} Head::Sunk => { put!("seat", seat); put!("deep", deep); } Head::Cone => put!("seat", seat) } }
+            Does::Hole(Hole { of, spots, circle, fit, head, d, seat, deep, h, taper, .. }) => {
+                if let Fit::Plain = fit { put!("d", d); if let Some(a) = taper { put!("taper", a); } match head { Head::None => {} Head::Sunk => { put!("seat", seat); put!("deep", deep); } Head::Cone => put!("seat", seat) } }
                 if let Some(h) = h { put!("h", h); }
                 if let Some(Circle { d, n, turn }) = circle { put!("n", n); put!("circle", d); put!("turn", turn); }
-                for (i, Spot { x, y }) in spots.into_iter().enumerate() { put!("x", i as u32, x); put!("y", i as u32, y); }
+                if *of == 0 { for (i, Spot { x, y }) in spots.into_iter().enumerate() { put!("x", i as u32, x); put!("y", i as u32, y); } }
             }
             Does::Round(Round { r, vary, .. }) => { put!("r", r); if let Some(Vary { to, by, .. }) = vary { put!("r2", to); for (i, Width { at, r }) in by.into_iter().enumerate() { put!("at", i as u32, at); put!("wide", i as u32, r); } } }
             Does::Chamfer(Chamfer { r, other, angle, .. }) => { put!("r", r); if let Some(o) = other { put!("r2", o); } if let Some(o) = angle { put!("angle", o); } }
@@ -770,12 +957,21 @@ macro_rules! numbers_of {
             Does::Erase(_) | Does::Swap(_) | Does::Score(_) | Does::Meet(_) => {}
             Does::Bridge(Bridge { a: Tip { how: x, pull: p, .. }, b: Tip { how: y, pull: q, .. }, .. }) => { if *x != Joint::Touch { put!("pull", p); } if *y != Joint::Touch { put!("pull2", q); } }
             Does::Thread(Thread { pitch, len, .. }) => { if let Some(n) = len { put!("len", n); } if let Some(n) = pitch { put!("pitch", n); } }
-            Does::Pattern(Pattern { how, .. }) => match how {
-                Array::Ring(Ring { n, turn, .. }) => { put!("n", n); put!("turn", turn); }
-                Array::Grid(Grid { n, gap, m, gap2, .. }) => { put!("n", n); put!("gap", gap); put!("m", m); put!("gap2", gap2); }
-            },
+            Does::Pattern(Pattern { how, other, .. }) => {
+                match how {
+                    Array::Ring(Ring { n, turn, .. }) => { put!("n", n); put!("turn", turn); }
+                    Array::Grid(Grid { n, gap, m, gap2, .. }) => { put!("n", n); put!("gap", gap); put!("m", m); put!("gap2", gap2); }
+                }
+                let mut k = 0;
+                for (i, Other { x, y, z, own, .. }) in other.into_iter().enumerate() {
+                    put!("x", i as u32, x); put!("y", i as u32, y); put!("z", i as u32, z);
+                    for Instead { is, .. } in own { put!("own", k, is); k += 1; }
+                }
+            }
             Does::Move(Move { x, y, z, turn, size, each, sx, sy, sz, .. }) => { put!("x", x); put!("y", y); put!("z", z); put!("turn", turn); if *each { put!("sx", sx); put!("sy", sy); put!("sz", sz); } else { put!("scale", size); } }
-            Does::Plane(Plane { d, angle, .. }) => { put!("d", d); put!("angle", angle); }
+            Does::Plane(Plane { how, d, angle, .. }) => match how { Lies::Off => { put!("d", d); put!("angle", angle); } Lies::Touch => put!("angle", angle), _ => {} },
+            Does::Axle(_) => {}
+            Does::Point(Point { how, x, y, z, .. }) => if matches!(how, Mark::Off) { put!("x", x); put!("y", y); put!("z", z); },
             Does::Image(Image { w, x, y, turn, .. }) => { put!("w", w); put!("x", x); put!("y", y); put!("turn", turn); }
             Does::Plate(Plate { form, x, y, w, l, wide, rule: crate::metal::Rule { t, r, k, slot, gap, .. }, .. }) => {
                 put!("t", t);
@@ -797,7 +993,9 @@ macro_rules! numbers_of {
 macro_rules! refs_of {
     ($does:expr, $v:ident, $R:ident) => {{
         macro_rules! on { ($o:expr) => { match $o { On::Plane(s) => $v.push($R::Step(s)), On::Face(f) => $v.push($R::Face(f)), _ => {} } }; }
-        macro_rules! axis { ($o:expr) => { match $o { Axis::Line((s, _)) => $v.push($R::Step(s)), Axis::Face(f) => $v.push($R::Face(f)), Axis::Edge(e) => $v.push($R::Edge(e)), _ => {} } }; }
+        macro_rules! axis { ($o:expr) => { match $o { Axis::Line((s, _)) | Axis::Step(s) => $v.push($R::Step(s)), Axis::Face(f) => $v.push($R::Face(f)), Axis::Edge(e) => $v.push($R::Edge(e)), _ => {} } }; }
+        macro_rules! spot { ($o:expr) => { match $o { Spot3::Zero => {} Spot3::Start(e) | Spot3::End(e) | Spot3::Middle(e) | Spot3::Centre(e) => $v.push($R::Edge(e)), Spot3::Face(f) => $v.push($R::Face(f)), Spot3::Dot((s, _)) | Spot3::Step(s) => $v.push($R::Step(s)) } }; }
+        macro_rules! rail { ($o:expr) => {{ let Rail { edges, of, .. } = $o; for e in edges { $v.push($R::Edge(e)); } if *of != 0 { $v.push($R::Step(of)); } }}; }
         macro_rules! to { ($o:expr) => { if let To::Face(f) = $o { $v.push($R::Face(f)); } }; }
         macro_rules! picks { ($o:expr) => { for p in $o { match p { Pick::Edge(e) => $v.push($R::Edge(e)), Pick::Face(f) => $v.push($R::Face(f)) } } }; }
         match $does {
@@ -806,14 +1004,19 @@ macro_rules! refs_of {
             Does::Rib(Rib { of, .. }) => $v.push($R::Step(of)),
             Does::Sheet(Sheet { of, faces, .. }) => { if *of != 0 { $v.push($R::Step(of)); } for f in faces { $v.push($R::Face(f)); } }
             Does::Thicken(Thicken { bodies, .. }) | Does::Sew(Sew { bodies, .. }) => for b in bodies { $v.push($R::Body(b)); },
-            Does::Extend(Extend { edges, bodies, .. }) | Does::Patch(Patch { edges, bodies, .. }) => { for e in edges { $v.push($R::Edge(e)); } for b in bodies { $v.push($R::Body(b)); } }
+            Does::Patch(Patch { edges, bodies, odd, through, .. }) => { for e in edges { $v.push($R::Edge(e)); } for b in bodies { $v.push($R::Body(b)); } for (e, _) in odd { $v.push($R::Edge(e)); } for s in through { $v.push($R::Step(s)); } }
+            Does::Span(Span { a, b, along, .. }) => { rail!(a); rail!(b); for r in along { rail!(r); } }
+            Does::Net(Net { a, b, .. }) => for r in a.into_iter().chain(b) { rail!(r); },
+            Does::Match(Match { edges, to, .. }) => { for e in edges { $v.push($R::Edge(e)); } rail!(to); }
+            Does::Extend(Extend { edges, bodies, .. }) | Does::Untrim(Untrim { edges, bodies }) => { for e in edges { $v.push($R::Edge(e)); } for b in bodies { $v.push($R::Body(b)); } }
             Does::Ruled(Ruled { edges, bodies, dir, .. }) => { for e in edges { $v.push($R::Edge(e)); } for b in bodies { $v.push($R::Body(b)); } if let Some(dir) = dir { axis!(dir); } }
             Does::Revolve(Revolve { of, axis, .. }) => { $v.push($R::Step(of)); axis!(axis); }
             Does::Sweep(Sweep { of, along, edges, .. }) => { if *of != 0 { $v.push($R::Step(of)); } if *along != 0 { $v.push($R::Step(along)); } for e in edges { $v.push($R::Edge(e)); } }
-            Does::Loft(Loft { through, .. }) => for s in through { $v.push($R::Step(s)); },
+            Does::Loft(Loft { through, a, b, .. }) => { for s in through { $v.push($R::Step(s)); } rail!(a); rail!(b); }
             Does::Project(Project { of, onto, .. }) => { $v.push($R::Step(of)); for f in onto { $v.push($R::Face(f)); } }
             Does::Simple(Simple { on, to, .. }) => { on!(on); to!(to); }
-            Does::Solid(Solid { on, .. }) | Does::Letters(Letters { on, .. }) | Does::Hole(Hole { on, .. }) | Does::Image(Image { on, .. }) | Does::Norm(Norm { on, .. }) => on!(on),
+            Does::Solid(Solid { on, .. }) | Does::Clay(Clay { on, .. }) | Does::Letters(Letters { on, .. }) | Does::Image(Image { on, .. }) | Does::Norm(Norm { on, .. }) => on!(on),
+            Does::Hole(Hole { on, of, .. }) => if *of == 0 { on!(on) } else { $v.push($R::Step(of)) },
             Does::Curve(Curve { on, how, stops, .. }) => { on!(on); if matches!(how, Bow::Through) { for Stop { tie, .. } in stops { if let Some(Tip { edge, of, .. }) = tie { if let Some(e) = edge { $v.push($R::Edge(e)); } if *of != 0 { $v.push($R::Step(of)); } } } } }
             Does::Round(Round { at, .. }) | Does::Chamfer(Chamfer { at, .. }) => picks!(at),
             Does::Shell(Shell { open, .. }) => for f in open { $v.push($R::Face(f)); },
@@ -824,16 +1027,30 @@ macro_rules! refs_of {
             Does::Meet(Meet { a, b, .. }) => for Party { faces, of, by, with, .. } in [a, b] { for f in faces { $v.push($R::Face(f)); } if *of != 0 { $v.push($R::Step(of)); } if let Some(by) = by { on!(by); } if let Some(b) = with { $v.push($R::Body(b)); } },
             Does::Bridge(Bridge { a, b, .. }) => for Tip { edge, of, .. } in [a, b] { if let Some(e) = edge { $v.push($R::Edge(e)); } if *of != 0 { $v.push($R::Step(of)); } },
             Does::Thread(Thread { on, .. }) => for f in on { $v.push($R::Face(f)); },
-            Does::Pattern(Pattern { what, bodies, how }) => {
+            Does::Pattern(Pattern { what, bodies, how, other, .. }) => {
                 for s in what { $v.push($R::Step(s)); }
+                for Other { own, .. } in other { for Instead { of, .. } in own { $v.push($R::Step(of)); } }
                 for b in bodies { $v.push($R::Body(b)); }
                 match how { Array::Ring(Ring { axis, .. }) => axis!(axis), Array::Grid(Grid { a, b, .. }) => { axis!(a); axis!(b); } }
             }
             Does::Mirror(Mirror { what, bodies, about, .. }) => { for s in what { $v.push($R::Step(s)); } for b in bodies { $v.push($R::Body(b)); } on!(about); }
             Does::Combine(Combine { to, with, .. }) => { for b in to { $v.push($R::Body(b)); } for b in with { $v.push($R::Body(b)); } }
-            Does::Split(Split { bodies, by, with, .. }) => { for b in bodies { $v.push($R::Body(b)); } if let Some(b) = with { $v.push($R::Body(b)); } else { on!(by); } }
+            Does::Split(Split { bodies, by, with, of, .. }) => { for b in bodies { $v.push($R::Body(b)); } if *of != 0 { $v.push($R::Step(of)); } else if let Some(b) = with { $v.push($R::Body(b)); } else { on!(by); } }
             Does::Move(Move { bodies, axis, .. }) => { for b in bodies { $v.push($R::Body(b)); } axis!(axis); }
-            Does::Plane(Plane { from, about, .. }) => { on!(from); axis!(about); }
+            Does::Plane(Plane { from, about, how, at, touch, to, .. }) => match how {
+                Lies::Off => { on!(from); axis!(about); }
+                Lies::Three => for p in at { spot!(p); },
+                Lies::Touch => { on!(from); if let Some(f) = touch { $v.push($R::Face(f)); } }
+                Lies::Midway => { on!(from); if let Some(o) = to { on!(o); } }
+                Lies::Square => { axis!(about); for p in at { spot!(p); } }
+            },
+            Does::Axle(Axle { how, of, at, a, b }) => match how {
+                Rod::Along => if let Some(of) = of { axis!(of); },
+                Rod::Two => for p in at { spot!(p); },
+                Rod::Cross => for o in [a, b] { if let Some(o) = o { on!(o); } },
+                Rod::Square => { for p in at { spot!(p); } if let Some(o) = a { on!(o); } }
+            },
+            Does::Point(Point { how, at, of, on, .. }) => if matches!(how, Mark::Cross) { if let Some(of) = of { axis!(of); } if let Some(o) = on { on!(o); } } else { for p in at { spot!(p); } },
             Does::Plate(Plate { on, form, of, .. }) => if matches!(form, Form::Rect) { on!(on) } else { $v.push($R::Step(of)) },
             Does::Flange(Flange { edges, .. }) | Does::Hem(Hem { edges, .. }) => for e in edges { $v.push($R::Edge(e)); },
             Does::Fold(Fold { of, .. }) => $v.push($R::Step(of)),
@@ -863,6 +1080,14 @@ impl Step {
     /// The text it writes, with its sums still in braces.
     pub fn words(&self) -> Option<&str> { if let Does::Letters(l) = &self.does { Some(&l.words) } else { None } }
     pub fn words_mut(&mut self) -> Option<&mut String> { if let Does::Letters(l) = &mut self.does { Some(&mut l.words) } else { None } }
+    /// Whether a program that knows files up to number 53 cannot read it.
+    pub(crate) fn newest(&self) -> bool {
+        let inch = |n: &str| crate::tables::screw(n).is_some_and(|s| s.is_inch());
+        match &self.does {
+            Does::Hole(h) => h.of != 0 || h.flip || h.taper.is_some() || h.fit == Fit::Pipe || h.fit != Fit::Plain && inch(&h.screw), Does::Thread(t) => inch(&t.size) || crate::tables::pipe(&t.size).is_some(),
+            Does::Pattern(p) => !p.skip.is_empty() || !p.other.is_empty(), Does::Plane(p) => p.how != Lies::Off, Does::Axle(_) | Does::Point(_) => true, Does::Norm(n) => n.family().is_some_and(|f| f.is_inch()), _ => false,
+        }
+    }
     /// All texts in it, also those of a sketch.
     /// The sums that hold for every place of a curve. `t` in them is what runs, and no parameter.
     pub fn laws(&self) -> Vec<(&'static str, &Num)> { match &self.does { Does::Curve(Curve { how: Bow::Formula, fx, fy, fz, .. }) => vec![("X", fx), ("Y", fy), ("Z", fz)], _ => vec![] } }
@@ -875,7 +1100,7 @@ impl Step {
     pub fn result(&self) -> Option<&Blend> {
         match &self.does {
             Does::Extrude(e) => Some(&e.result), Does::Revolve(e) => Some(&e.result), Does::Sweep(e) => Some(&e.result), Does::Loft(e) => Some(&e.result),
-            Does::Simple(e) => Some(&e.result), Does::Solid(e) => Some(&e.result), Does::Letters(e) => Some(&e.result), Does::Combine(e) => Some(&e.result), Does::Thicken(e) => Some(&e.result), _ => None,
+            Does::Simple(e) => Some(&e.result), Does::Solid(e) => Some(&e.result), Does::Clay(e) => Some(&e.result), Does::Letters(e) => Some(&e.result), Does::Combine(e) => Some(&e.result), Does::Thicken(e) => Some(&e.result), _ => None,
         }
     }
     /// Whether it makes a surface out of lines, and nothing solid.
@@ -886,24 +1111,24 @@ impl Step {
     pub fn usual_name(&self) -> &'static str {
         if self.skin() { return "Surface"; }
         match &self.does {
-            Does::Sheet(_) => "Surface", Does::Thicken(_) => "Thickness", Does::Sew(_) => "Stitched surfaces", Does::Extend(_) => "Extended surface", Does::Patch(_) => "Patch", Does::Ruled(_) => "Ruled surface",
+            Does::Sheet(_) => "Surface", Does::Thicken(_) => "Thickness", Does::Sew(_) => "Stitched surfaces", Does::Extend(_) => "Extended surface", Does::Patch(_) => "Patch", Does::Ruled(_) => "Ruled surface", Does::Span(_) => "Blend surface", Does::Net(_) => "Boundary surface", Does::Match(_) => "Matched edge", Does::Untrim(_) => "Untrimmed surface",
             Does::Sketch(_) => "Sketch", Does::Extrude(e) => if self.cuts() { "Cut" } else if e.thin.is_some() { "Wall" } else { "Extrude" }, Does::Revolve(_) => "Revolve", Does::Sweep(e) => match (&e.wire, &e.wall) { (None, _) => "Sweep", (_, None) => "Wire", _ => "Tube" }, Does::Loft(_) => "Loft",
             Does::Simple(s) => match (self.cuts(), &s.shape) { (true, _) => "Cut", (_, Outline::Rect) => "Box", (_, Outline::Circle) => "Cylinder", _ => "Slot" },
-            Does::Solid(s) => match s.shape { Round3::Ball => "Sphere", Round3::Cone => "Cone", Round3::Ring => "Torus" }, Does::Letters(_) => "Text", Does::Project(p) => match p.how { Print::Lines => "Projected lines", Print::In => "Engraving", Print::Out => "Raised shape" }, Does::Rib(_) => "Rib",
-            Does::Hole(h) => match (&h.circle, &h.fit) { (Some(_), _) => "Bolt circle", (_, Fit::Thread) => "Threaded hole", (_, Fit::Insert) => "Hole for an insert", (_, Fit::Clear) => "Screw hole", _ => "Hole" },
+            Does::Solid(s) => match s.shape { Round3::Ball => "Sphere", Round3::Cone => "Cone", Round3::Ring => "Torus" }, Does::Clay(_) => "Form", Does::Letters(_) => "Text", Does::Project(p) => match p.how { Print::Lines => "Projected lines", Print::In => "Engraving", Print::Out => "Raised shape" }, Does::Rib(_) => "Rib",
+            Does::Hole(h) => match (&h.circle, &h.fit) { (Some(_), _) => "Bolt circle", (_, Fit::Thread) => "Threaded hole", (_, Fit::Pipe) => "Pipe thread", (_, Fit::Insert) => "Hole for an insert", (_, Fit::Clear) => "Screw hole", _ => if h.taper.is_some() { "Tapered hole" } else { "Hole" } },
             Does::Round(_) => "Fillet", Does::Chamfer(_) => "Chamfer", Does::Shell(_) => "Shell", Does::Draft(_) => "Draft", Does::Erase(_) => "Deleted faces", Does::Swap(_) => "Replaced face", Does::Push(_) => "Offset face", Does::Score(_) => "Split face", Does::Thread(_) => "Thread", Does::Pattern(_) => "Pattern", Does::Mirror(_) => "Mirror",
-            Does::Combine(c) => match c.result { Blend::Cut => "Subtract", Blend::Common => "Intersect", _ => "Join" }, Does::Split(_) => "Split", Does::Move(_) => "Move", Does::Plane(_) => "Plane", Does::Curve(c) => match c.how { Bow::Helix => "Helix", Bow::Spiral => "Spiral", Bow::Through => "Curve", Bow::Formula => "Formula curve" }, Does::Meet(_) => "Intersection curve", Does::Bridge(_) => "Bridge curve", Does::File(_) => "File", Does::Image(_) => "Canvas", Does::Case(_) => "Case", Does::Circuit(_) => "Circuit board", Does::Norm(n) => n.family().map_or("Standard part", |f| f.name),
+            Does::Combine(c) => match c.result { Blend::Cut => "Subtract", Blend::Common => "Intersect", _ => "Join" }, Does::Split(_) => "Split", Does::Move(_) => "Move", Does::Plane(_) => "Plane", Does::Axle(_) => "Axis", Does::Point(_) => "Point", Does::Curve(c) => match c.how { Bow::Helix => "Helix", Bow::Spiral => "Spiral", Bow::Through => "Curve", Bow::Formula => "Formula curve" }, Does::Meet(_) => "Intersection curve", Does::Bridge(_) => "Bridge curve", Does::File(_) => "File", Does::Image(_) => "Canvas", Does::Case(_) => "Case", Does::Circuit(_) => "Circuit board", Does::Norm(n) => n.family().map_or("Standard part", |f| f.name),
             Does::Plate(_) => "Base flange", Does::Flange(_) => "Flange", Does::Hem(_) => "Hem", Does::Fold(f) => if f.jog.is_some() { "Step in the sheet" } else { "Bend" },
         }
     }
     /// The name of its picture in the icon file.
     pub fn icon(&self) -> &'static str {
         match &self.does {
-            Does::Sheet(_) => "surface", Does::Thicken(_) => "thicken", Does::Sew(_) => "sew", Does::Extend(_) => "extend", Does::Patch(_) => "patch", Does::Ruled(_) => "ruled",
+            Does::Sheet(_) => "surface", Does::Thicken(_) => "thicken", Does::Sew(_) => "sew", Does::Extend(_) => "extend", Does::Patch(_) => "patch", Does::Ruled(_) => "ruled", Does::Span(_) => "blendsurface", Does::Net(_) => "boundary", Does::Match(_) => "matchedge", Does::Untrim(_) => "untrim",
             Does::Sketch(_) => "sketch", Does::Extrude(_) | Does::Simple(_) => if self.cuts() { "pocket" } else { "extrude" }, Does::Revolve(_) => "revolve", Does::Sweep(_) => "sweep", Does::Loft(_) => "loft",
-            Does::Solid(s) => match s.shape { Round3::Ball => "ball", Round3::Cone => "cone", Round3::Ring => "ring" }, Does::Letters(_) => "text3d", Does::Project(_) => "project", Does::Rib(_) => "rib", Does::Hole(h) => if h.circle.is_some() { "circlepattern" } else { "hole" },
+            Does::Solid(s) => match s.shape { Round3::Ball => "ball", Round3::Cone => "cone", Round3::Ring => "ring" }, Does::Clay(_) => "form", Does::Letters(_) => "text3d", Does::Project(_) => "project", Does::Rib(_) => "rib", Does::Hole(h) => if h.circle.is_some() { "circlepattern" } else { "hole" },
             Does::Round(_) => "round", Does::Chamfer(_) => "chamfer", Does::Shell(_) => "shell", Does::Draft(_) => "draft", Does::Erase(_) => "deleteface", Does::Swap(_) => "replaceface", Does::Push(_) => "offsetface", Does::Score(_) => "splitface", Does::Thread(_) => "thread", Does::Pattern(p) => if matches!(p.how, Array::Ring(_)) { "circlepattern" } else { "pattern" },
-            Does::Mirror(_) => "mirror", Does::Combine(_) => "combine", Does::Split(_) => "split", Does::Move(_) => "move", Does::Plane(_) => "plane", Does::Curve(_) => "curve", Does::Meet(_) => "meet", Does::Bridge(_) => "bridge", Does::File(_) => "import", Does::Image(_) => "image", Does::Case(_) => "case", Does::Circuit(_) => "board", Does::Norm(_) => "norm",
+            Does::Mirror(_) => "mirror", Does::Combine(_) => "combine", Does::Split(_) => "split", Does::Move(_) => "move", Does::Plane(_) => "plane", Does::Axle(_) => "axis", Does::Point(_) => "point", Does::Curve(_) => "curve", Does::Meet(_) => "meet", Does::Bridge(_) => "bridge", Does::File(_) => "import", Does::Image(_) => "image", Does::Case(_) => "case", Does::Circuit(_) => "board", Does::Norm(_) => "norm",
             Does::Plate(_) => "sheet", Does::Flange(_) => "flange", Does::Hem(_) => "hem", Does::Fold(f) => if f.jog.is_some() { "jog" } else { "fold" },
         }
     }
@@ -952,11 +1177,24 @@ impl Step {
             (Does::Hole(_), "h") => ("Depth", "", Length),
             (_, "h") => ("Height", "", Length),
             (_, "start") => ("Starts at", "", Length),
+            (Does::Hole(_), "taper") => ("Taper", "", Angle),
+            (Does::Hole(Hole { taper: Some(_), small, .. }), "d") => (if *small { "Narrow end" } else { "Wide end" }, "⌀", Length),
+            (Does::Pattern(_), "own") => ("Size", "", Plain),
+            (Does::Pattern(_), "x") => ("Along X", "", Length),
+            (Does::Pattern(_), "y") => ("Along Y", "", Length),
+            (Does::Pattern(_), "z") => ("Along Z", "", Length),
+            (Does::Point(_), "x") => ("X", "", Length),
+            (Does::Point(_), "y") => ("Y", "", Length),
+            (Does::Point(_), "z") => ("Z", "", Length),
             (_, "taper") => ("Draft", "", Angle),
             (_, "angle") => ("Angle", "", Angle),
             (Does::Pattern(_), "turn") => ("Angle", "", Angle),
-            (Does::Bridge(_), "pull") => ("Pull at the first", "", Percent),
-            (Does::Bridge(_), "pull2") => ("Pull at the second", "", Percent),
+            (Does::Match(_), "pull") => ("Pull", "", Percent),
+            (_, "reach") => ("Reaches back", "", Percent),
+            (Does::Loft(_), "pull") => ("Pull at the start", "", Percent),
+            (Does::Loft(_), "pull2") => ("Pull at the end", "", Percent),
+            (_, "pull") => ("Pull at the first", "", Percent),
+            (_, "pull2") => ("Pull at the second", "", Percent),
             (Does::Curve(_), "turn") => ("Begins at", "", Angle),
             (_, "turn") => ("Turn", "", Angle),
             (_, "w") => ("Width", "", Length),
@@ -970,7 +1208,7 @@ impl Step {
             (Does::Curve(Curve { how: Bow::Spiral, .. }), "d") => ("Inner diameter", "⌀", Length),
             (Does::Curve(_), "d2") => ("Diameter above", "⌀", Length),
             (Does::Curve(Curve { how: Bow::Spiral, .. }), "pitch") => ("Gap between turns", "", Length),
-            (Does::Curve(_), "pitch") => ("One turn goes up", "", Length),
+            (Does::Curve(_), "pitch") => ("Pitch", "", Length),
             (Does::Curve(_), "n") => ("Turns", "", Length),
             (Does::Curve(Curve { how: Bow::Through, .. }), "r") => ("Corners", "R", Length),
             (Does::Curve(_), "round") => ("Corner here", "R", Length),
@@ -1049,22 +1287,30 @@ mod tests {
             Does::Extrude(Extrude { of: 1, shapes: vec![Region { lines: vec![3, 4], at: [1.0, 2.5] }], h: "thick".into(), to: To::Two(3.0.into()), result: Blend::Cut, ..Default::default() }),
             Does::Extrude(Extrude { of: 1, thin: Some("wall".into()), stands: Stands::In, lines: vec![3, 9], start: 2.0.into(), ..Default::default() }), Does::Revolve(Revolve { of: 1, thin: Some(1.5.into()), stands: Stands::Out, ..Default::default() }),
             Does::Revolve(Revolve { of: 1, axis: Axis::Line((1, 7)), ..Default::default() }), Does::Sweep(Sweep { of: 1, along: 2, edges: vec![e], ..Default::default() }), Does::Sweep(Sweep { along: 2, wire: Some(3.0.into()), wall: Some(0.5.into()), put: true, axial: true, ..Default::default() }),
-            Does::Curve(Curve { on: On::Face(f), d2: Some(8.0.into()), left: true, counted: true, ..Default::default() }), Does::Curve(Curve { how: Bow::Spiral, flip: true, ..Default::default() }), Does::Curve(Curve { how: Bow::Through, stops: vec![Stop::default(), Stop { z: "h/2".into(), leg: Some(Leg::Smooth), round: Some("w".into()), tie: Some(Tip { edge: Some(e), last: true, ..Default::default() }), ..Default::default() }, Stop { tie: Some(Tip { of: 1, line: 4, ..Default::default() }), ..Default::default() }], straight: true, closed: true, ..Default::default() }), Does::Loft(Loft { through: vec![1, 2], ruled: true, result: Blend::New }),
+            Does::Curve(Curve { on: On::Face(f), d2: Some(8.0.into()), left: true, counted: true, ..Default::default() }), Does::Curve(Curve { how: Bow::Spiral, flip: true, ..Default::default() }), Does::Curve(Curve { how: Bow::Through, stops: vec![Stop::default(), Stop { z: "h/2".into(), leg: Some(Leg::Smooth), round: Some("w".into()), tie: Some(Tip { edge: Some(e), last: true, ..Default::default() }), ..Default::default() }, Stop { tie: Some(Tip { of: 1, line: 4, ..Default::default() }), ..Default::default() }], straight: true, closed: true, ..Default::default() }), Does::Loft(Loft { through: vec![1, 2], ruled: true, result: Blend::New, ..Default::default() }),
             Does::Simple(Simple { on: On::Face(f), shape: Outline::Slot, to: To::Face(f), ..Default::default() }), Does::Solid(Solid { shape: Round3::Ring, ..Default::default() }),
             Does::Hole(Hole { circle: Some(Circle::default()), spots: vec![Spot::default()], ..Default::default() }), Does::Round(Round { at: vec![Pick::Edge(e), Pick::Face(f)], r: 2.0.into(), smooth: true, vary: Some(Vary { by: vec![Width::default()], ..Default::default() }), ends: true }),
             Does::Chamfer(Chamfer { at: vec![Pick::Face(f)], other: Some(2.0.into()), ..Default::default() }), Does::Chamfer(Chamfer { at: vec![Pick::Face(f)], angle: Some(30.0.into()), turn: true, ends: true, ..Default::default() }), Does::Shell(Shell { open: vec![f], ..Default::default() }), Does::Draft(Draft { faces: vec![f], from: On::Face(f), ..Default::default() }), Does::Erase(Erase { faces: vec![f] }), Does::Swap(Swap { faces: vec![f], by: Some(On::Face(f)) }), Does::Swap(Swap { faces: vec![f], by: None }), Does::Push(Push { faces: vec![f], d: (-3.0).into() }), Does::Score(Score { faces: vec![f], of: 1, lines: vec![2, 5], one: true, flip: true, ..Default::default() }), Does::Score(Score { faces: vec![f], by: Some(On::Face(f)), ..Default::default() }), Does::Score(Score { faces: vec![f], with: Some(b), ..Default::default() }),
             Does::Bridge(Bridge { a: Tip { edge: Some(e), last: true, how: Joint::Flow, pull: "reach".into(), ..Default::default() }, b: Tip { of: 1, line: 4, ..Default::default() }, whole: true }), Does::Bridge(Bridge::default()),
             Does::Meet(Meet { a: Party { of: 1, lines: vec![3, 5], ..Default::default() }, b: Party { faces: vec![f, f], ..Default::default() }, which: 2 }), Does::Meet(Meet { a: Party { with: Some(b), ..Default::default() }, b: Party { by: Some(On::Plane(3)), ..Default::default() }, which: 0 }),
             Does::Extrude(Extrude { of: 1, lines: vec![2], result: Blend::Skin, ..Default::default() }), Does::Sheet(Sheet { faces: vec![f], ..Default::default() }), Does::Sheet(Sheet { of: 1, shapes: vec![Region { lines: vec![3, 4], at: [1.0, 2.5] }], ..Default::default() }),
-            Does::Thicken(Thicken { bodies: vec![b], t: "wall".into(), stands: Stands::Middle, result: Blend::Join }), Does::Sew(Sew { bodies: vec![b, b], gap: 0.1.into() }), Does::Sheet(Sheet { faces: vec![f], d: "-wall".into(), ..Default::default() }), Does::Extend(Extend { edges: vec![Edge::new(f, f, [2.0; 3])], bodies: vec![b], d: 4.0.into() }), Does::Patch(Patch { edges: vec![Edge::new(f, f, [2.0; 3])], bodies: vec![b], smooth: true, bulge: 80.0.into(), sew: false }), Does::Ruled(Ruled { edges: vec![Edge::new(f, f, [2.0; 3])], bodies: vec![b], d: "wall".into(), angle: 30.0.into(), dir: Some(Axis::Face(f)), flip: true, other: true, sew: false }),
+            Does::Thicken(Thicken { bodies: vec![b], t: "wall".into(), stands: Stands::Middle, result: Blend::Join }), Does::Sew(Sew { bodies: vec![b, b], gap: 0.1.into() }), Does::Sheet(Sheet { faces: vec![f], d: "-wall".into(), ..Default::default() }), Does::Extend(Extend { edges: vec![Edge::new(f, f, [2.0; 3])], bodies: vec![b], d: 4.0.into() }), Does::Patch(Patch { edges: vec![Edge::new(f, f, [2.0; 3])], bodies: vec![b], smooth: true, bulge: 80.0.into(), sew: false, ..Default::default() }), Does::Ruled(Ruled { edges: vec![Edge::new(f, f, [2.0; 3])], bodies: vec![b], d: "wall".into(), angle: 30.0.into(), dir: Some(Axis::Face(f)), flip: true, other: true, sew: false }),
+            Does::Span(Span { a: Rail { edges: vec![Edge::new(f, f, [2.0; 3])], how: Joint::Flow, pull: "reach".into(), ..Default::default() }, b: Rail { of: 3, ..Default::default() }, along: vec![Rail { of: 4, ..Default::default() }], sew: false }), Does::Net(Net { a: vec![Rail { edges: vec![e], ..Default::default() }, Rail { of: 2, ..Default::default() }], b: vec![Rail { of: 5, ..Default::default() }], sew: false }), Does::Match(Match { edges: vec![Edge::new(f, f, [2.0; 3])], to: Rail { edges: vec![e], ..Default::default() }, reach: 40.0.into(), sew: true }), Does::Untrim(Untrim { edges: vec![e], bodies: vec![b] }),
+            Does::Patch(Patch { edges: vec![e], smooth: true, bend: true, odd: vec![(e, Joint::Touch)], through: vec![4], ..Default::default() }), Does::Loft(Loft { through: vec![2], a: Rail { edges: vec![e], ..Default::default() }, b: Rail { edges: vec![e, e], how: Joint::Touch, ..Default::default() }, result: Blend::Skin, ..Default::default() }), Does::Split(Split { bodies: vec![b], of: 3, one: true, ..Default::default() }),
             Does::Pattern(Pattern { what: vec![3], how: Array::Grid(Grid { a: Axis::Edge(e), ..Default::default() }), ..Default::default() }), Does::Mirror(Mirror { bodies: vec![b], about: On::Plane(3), ..Default::default() }),
             Does::Combine(Combine { to: vec![b], with: vec![b], result: Blend::Common, keep: true }), Does::Split(Split { bodies: vec![b], by: On::Front, one: true, flip: true, ..Default::default() }), Does::Split(Split { with: Some(b), ..Default::default() }), Does::Move(Move { bodies: vec![b], each: true, sy: "reach".into(), sz: 250.0.into(), ..Default::default() }), Does::Move(Move { bodies: vec![b], copy: true, size: 150.0.into(), ..Default::default() }),
             Does::Sketch(Sketch { repeats: vec![Repeat::default(), Repeat { id: 4, of: vec![3, 0, 9], ring: true, many: "holes".into(), apart: 7.5.into(), total: true, along: 12, toward: "tilt".into(), rows: 2.0.into(), gap: 11.0.into(), across: 60.0.into(), on: 5, over: 180.0.into(), upright: true, skip: vec![(1, 0), (2, 1)] }], texts: vec![Lettering::default(), Lettering { id: 3, on: 7, words: "M6 \"left\"\n{thick} mm".into(), tall: "wall".into(), stroke: Stroke::Bold, stand: Stand::Right, back: true, mirrored: true, lift: 1.0.into(), shift: (-2.0).into(), gap: 0.1.into(), turn: 45.0.into() }], ..Default::default() }),
             Does::Letters(Letters { on: On::Face(f), words: "M6 \"left\"\n{thick} mm".into(), stand: Stand::Right, stroke: Stroke::Bold, result: Blend::Join, ..Default::default() }),
             Does::Project(Project { of: 1, onto: vec![f], how: Print::Out, flip: true, ..Default::default() }), Does::Project(Project { of: 1, ..Default::default() }), Does::Rib(Rib { of: 1, lines: vec![4], stands: Stands::Out, grows: Grows::Down, flip: true, ..Default::default() }),
-            Does::Plane(Plane { from: On::Face(f), about: Axis::Face(f), ..Default::default() }), Does::File(File { name: "a.step".into(), data: Arc::new("ISO-10303-21;\nDATA;\n".into()), seen: true }), Does::Image(Image { on: On::Face(f), name: "a \"b\".jpg".into(), data: Arc::new("/9j/4AA+".into()), size: (1600, 1200), w: "wide".into(), clear: 70, flip: true, over: true, ..Default::default() }), Does::Case(crate::case::tests::case()), Does::Circuit(crate::circuit::tests::circuit()),
+            Does::Plane(Plane { from: On::Face(f), about: Axis::Face(f), ..Default::default() }), Does::Plane(Plane { how: Lies::Three, at: vec![Spot3::Zero, Spot3::Start(e), Spot3::Dot((1, (4, 1)))], ..Default::default() }), Does::Plane(Plane { how: Lies::Touch, touch: Some(f), flip: true, ..Default::default() }), Does::Plane(Plane { how: Lies::Midway, to: Some(On::Face(f)), ..Default::default() }), Does::Plane(Plane { how: Lies::Square, about: Axis::Edge(e), at: vec![Spot3::End(e)], ..Default::default() }),
+            Does::Axle(Axle { of: Some(Axis::Step(7)), ..Default::default() }), Does::Axle(Axle { how: Rod::Two, at: vec![Spot3::Middle(e), Spot3::Centre(e)], ..Default::default() }), Does::Axle(Axle { how: Rod::Cross, a: Some(On::Top), b: Some(On::Plane(3)), ..Default::default() }), Does::Axle(Axle { how: Rod::Square, at: vec![Spot3::Step(4)], a: Some(On::Face(f)), ..Default::default() }),
+            Does::Point(Point::default()), Does::Point(Point { how: Mark::Between, at: vec![Spot3::Face(f), Spot3::Zero], ..Default::default() }), Does::Point(Point { how: Mark::Cross, of: Some(Axis::Step(5)), on: Some(On::Right), ..Default::default() }),
+            Does::Hole(Hole { of: 1, dots: vec![(3, 0), (9, 2)], flip: true, fit: Fit::Pipe, screw: "G 1/4".into(), ..Default::default() }), Does::Hole(Hole { fit: Fit::Plain, taper: Some("2 * atan(1/100)".into()), small: true, ..Default::default() }),
+            Does::Pattern(Pattern { what: vec![3], skip: vec![(1, 0), (2, 1)], other: vec![Other { at: (3, 0), x: "reach".into(), own: vec![Instead { of: 3, key: "d".into(), no: 0, is: 9.0.into() }], ..Default::default() }], ..Default::default() }),
+            Does::File(File { name: "a.step".into(), data: Arc::new("ISO-10303-21;\nDATA;\n".into()), seen: true }), Does::Image(Image { on: On::Face(f), name: "a \"b\".jpg".into(), data: Arc::new("/9j/4AA+".into()), size: (1600, 1200), w: "wide".into(), clear: 70, flip: true, over: true, ..Default::default() }), Does::Case(crate::case::tests::case()), Does::Circuit(crate::circuit::tests::circuit()),
             Does::Plate(Plate::default()), Does::Plate(Plate { form: Form::Path, of: 1, lines: vec![2, 3], flip: true, rule: crate::metal::Rule { slot: Some(1.0.into()), relief: crate::metal::Relief::Tear, ..Default::default() }, ..Default::default() }), Does::Plate(Plate { form: Form::Drawn, of: 1, shapes: vec![Region::default()], ..Default::default() }),
             Does::Flange(Flange { edges: vec![e], r: Some("reach".into()), seat: crate::metal::Seat::Beyond, corner: crate::metal::Corner::Mitre, flip: true, ..Default::default() }), Does::Hem(Hem { edges: vec![e], curl: Curl::Rolled, ..Default::default() }), Does::Hem(Hem { curl: Curl::Drop, ..Default::default() }), Does::Fold(Fold { of: 1, lines: vec![4], jog: Some(5.0.into()), r: Some(1.0.into()), down: true, ..Default::default() }),
+            Does::Clay(Clay { on: On::Face(f), cage: Caged(Arc::new({ let mut c = kern_form::Cage::block(kern_form::Vec3::new(30.1, 20.0, 10.0 / 3.0), [2, 1, 1]).unwrap(); c.symmetric(kern_form::Vec3::ZERO, kern_form::Vec3::X).unwrap(); let e = c.edges()[3]; c.sharpen(&[e], 0.4).unwrap(); c })), result: Blend::Join }), Does::Clay(Clay::default()),
             Does::Norm(Norm { on: On::Face(f), of: "ball".into(), size: "608".into(), len: "reach".into(), flip: true, real: true, open: true, ..Norm::default() }), Does::Norm(Norm::default()),
         ];
         for d in all {

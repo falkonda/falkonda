@@ -60,7 +60,7 @@ pub const DRAW: &[Pencil] = &[
     p("split", "split", "Split", "", "Cuts a line in two without a gap", "break, split entities, divide"),
     p("offset", "offset", "Offset", "O", "A copy at the same distance all around", "offset curve, offset entities"),
     p("move", "move", "Move", "M", "Moves, turns or scales what is picked, or a copy of it, with all that holds it together", "copy, rotate, scale, translate, move entities, copy entities, rotate entities, scale entities"),
-    p("repeat", "pattern", "Pattern", "", "Repeats what is picked in rows or in a ring. The copies follow the original.", "linear sketch pattern, circular sketch pattern, array"),
+    p("repeat", "pattern", "Pattern", "", "Repeats what is picked in rows or in a circle. The copies follow the original.", "linear sketch pattern, circular sketch pattern, array"),
     p("mirror", "mirror", "Mirror", "", "A copy that follows the original", "symmetry, mirror entities"),
     p("edges", "takeover", "Project", "P", "Brings edges, faces and other sketches into this one. They follow when those change.", "part edges, project geometry, convert entities, use edges, include geometry, intersect, intersection curve, section of a body, cut edges"),
     p("bring", "import", "Import", "", "Puts a drawing from a DXF or SVG file into this one, with exact arcs and curves", "insert DXF, import SVG, vector drawing, laser cutting"),
@@ -369,7 +369,7 @@ impl App {
     }
     pub fn open_sketch(&mut self, id: u32) { self.enter_sketch(id, false); }
     fn enter_sketch(&mut self, id: u32, made: bool) {
-        if self.session().is_some() { self.leave_sketch(true); }
+        self.leave_open();
         if self.work().is_some_and(|w| w.holds()) { self.leave_tool(true); }
         let (now, ms, t) = (self.clock, self.quiet(460.0), self.t);
         let Some(w) = self.work_mut() else { return };

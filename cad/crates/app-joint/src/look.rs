@@ -1,6 +1,7 @@
 //! Where everything is for given numbers, and how it goes when they change a little.
 
 use crate::mech::{Loop, Mech, NONE, State};
+use crate::pose::DEG;
 use crate::pose::{Rt, Twist, mul, unit};
 use kern_math::Vec3;
 
@@ -24,7 +25,13 @@ pub struct Look {
     /// Side b as seen from side a, and the small motions of the numbers seen from side a.
     pub t: Vec<Rt>,
     pub ax: Vec<[Twist; 3]>,
+    /// How the rows stand.
+    pub rows: Vec<Stands>,
 }
+
+/// By how much a row is off, how that changes with each of its numbers, and how much it bends with the one of its law.
+#[derive(Clone, Debug, Default)]
+pub struct Stands { pub off: f64, pub per: Vec<f64>, pub bend: f64 }
 
 impl Mech {
     /// The numbers of a joint in a state.
@@ -35,6 +42,16 @@ impl Mech {
         q
     }
 
+    /// Works out one row.
+    pub fn look_row(&self, st: &State, r: u32, out: &mut Look) {
+        let at = |d: u32| { let d = &self.dofs[d as usize]; if d.var == NONE { d.o } else { d.s * st.y[d.var as usize] + d.o } };
+        let (row, to) = (&self.rows[r as usize], &mut out.rows[r as usize]);
+        to.off = row.o + row.terms.iter().map(|(d, f)| f * at(*d)).sum::<f64>();
+        to.per.clear();
+        to.per.extend(row.terms.iter().map(|t| t.1));
+        to.bend = 0.0;
+        if let Some((d, law, f)) = &row.law { let (v, s, b) = law.look(at(*d) * DEG); to.off += v / f; to.per.push(s * DEG / f); to.bend = b * DEG * DEG / f; }
+    }
     /// Works out one joint.
     #[inline]
     pub fn look_one(&self, st: &State, e: u32, out: &mut Look) {
@@ -47,8 +64,9 @@ impl Mech {
     }
     /// Works out all joints.
     pub fn look(&self, st: &State) -> Look {
-        let mut out = Look { t: vec![Rt::HOME; self.edges.len()], ax: vec![[Twist::NONE; 3]; self.edges.len()] };
+        let mut out = Look { t: vec![Rt::HOME; self.edges.len()], ax: vec![[Twist::NONE; 3]; self.edges.len()], rows: vec![Stands::default(); self.rows.len()] };
         for e in 0..self.edges.len() as u32 { self.look_one(st, e, &mut out); }
+        for r in 0..self.rows.len() as u32 { self.look_row(st, r, &mut out); }
         out
     }
 
@@ -77,6 +95,17 @@ impl Mech {
                 let at = *col.entry(d.var).or_insert_with(|| { c.cols.push(d.var); c.cols.len() as u32 - 1 });
                 c.items.push(Item { k: k as u8, col: at, f });
             }
+        }
+        c
+    }
+    /// The numbers of a row, made ready like a way that leads nowhere.
+    pub fn chain_of(&self, r: u32) -> Chain {
+        let mut c = Chain::default();
+        for d in self.rows[r as usize].dofs() {
+            let d = &self.dofs[d as usize];
+            if d.var == NONE { c.items.push(Item { k: 0, col: NONE, f: 0.0 }); continue; }
+            let col = c.cols.iter().position(|v| *v == d.var).unwrap_or_else(|| { c.cols.push(d.var); c.cols.len() - 1 });
+            c.items.push(Item { k: 0, col: col as u32, f: d.s });
         }
         c
     }
@@ -141,6 +170,15 @@ impl Mech {
     }
     /// The same as somebody would measure it: the gap in mm and the angle.
     pub fn gap_plain(&self, l: &Loop, end: &Rt) -> (f64, f64) { ((end.point(l.at) - l.at).norm(), end.rotation().norm()) }
+
+    /// By how much a loop or a row is open, as somebody would measure it: in mm and as an angle.
+    pub fn opens(&self, look: &Look, l: &Loop) -> (f64, f64) {
+        if l.row == NONE { return self.gap_plain(l, &self.round(look, l)); }
+        let off = look.rows[l.row as usize].off.abs();
+        if self.rows[l.row as usize].turns { (0.0, off) } else { (off, 0.0) }
+    }
+    /// How much one of what a row counts is in mm.
+    pub fn weight(&self, l: &Loop) -> f64 { if self.rows[l.row as usize].turns { l.arm } else { 1.0 } }
 
     /// How the gap of a loop changes with each of its numbers. `go` are the motions around it.
     pub fn slopes(&self, l: &Loop, c: &Chain, end: &Rt, go: &[Twist], out: &mut Vec<[f64; 6]>) {

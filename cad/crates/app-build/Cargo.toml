@@ -1,0 +1,18 @@
+[package]
+name = "app-build"
+description = "How an assembly goes together: the order, the way in of every part, and the pages that tell it"
+publish = false
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+app-stage = { path = "../app-stage" }
+kern-math.workspace = true
+krilla = { version = "0.8.2", default-features = false, features = ["simple-text", "raster-images"] }
+miniz_oxide = "0.9.1"
+rayon = "1"
+skrifa = "0.42"
+
+[lints]
+workspace = true

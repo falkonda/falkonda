@@ -1,0 +1,14 @@
+[package]
+name = "app-cable"
+description = "Cables, hoses and pipes in an assembly: how they run, how long they are, and what they do when the parts move."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+app-stage = { path = "../app-stage" }
+app-doc = { path = "../app-doc" }
+kern-math.workspace = true

@@ -59,7 +59,7 @@ fn a_cone_and_a_spiral() {
     assert!(c.counted && c.d2 == Some(10.0.into()), "{c:?}");
     d.go("key Shift W; click Spiral");
     assert_eq!(d.coil().how, Bow::Spiral);
-    d.go("click Winds to the left; key Enter");
+    d.go("click Left-handed; key Enter");
     assert!(d.coil().left);
     assert_eq!(d.steps(), ["Helix", "Spiral"]);
 }

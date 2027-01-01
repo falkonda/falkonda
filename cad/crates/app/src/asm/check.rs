@@ -58,7 +58,7 @@ impl Asm {
         for (k, a) in all.iter().enumerate() {
             for b in &all[k + 1..] {
                 let (ca, cb) = (self.pieces[a.0].comp, self.pieces[b.0].comp);
-                if ca == cb || !(moved.contains(&ca) || moved.contains(&cb)) || !a.2.intersects(&b.2) || before.contains(&(a.0, b.0)) || ok.contains(&(ca.min(cb), ca.max(cb))) { continue; }
+                if ca == cb || !(moved.contains(&ca) || moved.contains(&cb)) || !a.2.intersects(&b.2) || before.contains(&(a.0, b.0)) || super::linking::drives_each_other(&self.doc, ca, cb) || ok.contains(&(ca.min(cb), ca.max(cb))) { continue; }
                 let rel = b.1.then(&a.1.inverse());
                 if alike(&rel, &self.world_of(b.0, was).then(&self.world_of(a.0, was).inverse())) { continue; }
                 if self.pieces[a.0].is().skin.touch(&self.pieces[b.0].is().skin, &rel, true).is_some() { return Some((a.0, b.0)); }
