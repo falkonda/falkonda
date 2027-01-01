@@ -6,3820 +6,3820 @@ small: and = と, or = または, Space = スペース, Up = 上矢印, Down = �
 # ---- bare
 
 For {1} mm there is neither ground nor supply below or beside. The current has to come back a long way around there, and that loop works like an antenna. Stay over ground.
-?
+~ {1} mm にわたって、下にも横にもグランドや電源がありません。電流はそこで大きく遠回りして戻ることになり、そのループはアンテナのように働きます。グランドの上を通してください。
 
 {first} has no ground under it
-?
+~ {first} の下にグランドがありません
 
 {first} and {1} have no ground under them
-?
+~ {first} と {1} の下にグランドがありません
 
 {first} and {1} other fast signals have no ground
-?
+~ {first} と他の高速信号 {1} 本の下にグランドがありません
 
 The current of a fast signal comes back right below its track, if there is ground. Without it, the way back is long, and that loop works like an antenna.
-?
+~ グランドがあれば、高速信号の電流は配線のすぐ下を通って戻ります。グランドがないと戻る経路が長くなり、そのループはアンテナのように働きます。
 
 {1} has no ground under it
-?
+~ {1} の下にグランドがありません
 
 Cover {1} with {2}
-?
+~ {1} を {2} で覆う
 
 # ---- bridges
 
 Up to {amps} A flow through a pad of {name}, over only one thin bridge with {copper} mm of copper in all. That needs {width} mm.
-?
+~ {name} のパッドには最大 {amps} A が流れますが、つながっているのは銅箔の幅が合計 {copper} mm の細いブリッジ 1 本だけです。{width} mm 必要です。
 
 Up to {amps} A flow through a pad of {name}, over only {n} thin bridges with {copper} mm of copper in all. That needs {width} mm.
-?
+~ {name} のパッドには最大 {amps} A が流れますが、つながっているのは銅箔の幅が合計 {copper} mm の細いブリッジ {n} 本だけです。{width} mm 必要です。
 
 The whole current of {name} flows through a pad that only one thin bridge with {copper} mm of copper in all joins to the area around.
-?
+~ {name} の全電流が流れるパッドは、銅箔の幅が合計 {copper} mm の細いブリッジ 1 本だけで周囲のゾーンにつながっています。
 
 The whole current of {name} flows through a pad that only {n} thin bridges with {copper} mm of copper in all join to the area around.
-?
+~ {name} の全電流が流れるパッドは、銅箔の幅が合計 {copper} mm の細いブリッジ {n} 本だけで周囲のゾーンにつながっています。
 
 {name} gets rid of its heat through a pad that only one thin bridge with {copper} mm of copper in all joins to the area around.
-?
+~ {name} の熱を逃がすパッドは、銅箔の幅が合計 {copper} mm の細いブリッジ 1 本だけで周囲のゾーンにつながっています。
 
 {name} gets rid of its heat through a pad that only {n} thin bridges with {copper} mm of copper in all join to the area around.
-?
+~ {name} の熱を逃がすパッドは、銅箔の幅が合計 {copper} mm の細いブリッジ {n} 本だけで周囲のゾーンにつながっています。
 
 Wide bridges at holes and full joints elsewhere help.
-?
+~ 穴の部分は幅の広いブリッジ、その他は全面接続にすると改善します。
 
 Join it over its whole edge. An oven solders it as well.
-?
+~ 縁全体で接続してください。リフロー炉なら問題なくはんだ付けできます。
 
 Join them well
-?
+~ しっかり接続する
 
 Join them over their whole edge
-?
+~ 縁全体で接続する
 
 {name} hangs on thin bridges of copper
-?
+~ {name} は細い銅箔のブリッジだけでつながっています
 
 {1} and {2} hang on thin bridges of copper
-?
+~ {1} と {2} は細い銅箔のブリッジだけでつながっています
 
 {name} and {others} other parts hang on thin bridges of copper
-?
+~ {name} と他の部品 {others} 個は細い銅箔のブリッジだけでつながっています
 
 # ---- chain
 
 1 of 1 line has a side way of more than {least} mm, whose echoes reach all chips.
-?
+~ 1 本中 1 本の線に {least} mm を超える分岐があり、その反射がすべてのチップに届きます。
 
 {n} of {all} lines has a side way of more than {least} mm, whose echoes reach all chips.|{n} of {all} lines have a side way of more than {least} mm, whose echoes reach all chips.
-?
+~ {all} 本中 {n} 本の線に {least} mm を超える分岐があり、その反射がすべてのチップに届きます。
 
 The longest: {net} to {part}, {long} mm. Go {way} in one line. Makers of chips ask for side ways of up to {SIDE_WAY} mm.
-?
+~ 最長: {net} から {part} まで {long} mm。{way} を 1 本の線で通してください。チップメーカーは分岐を {SIDE_WAY} mm 以下にするよう求めています。
 
 Commands of {1} branch off
-?
+~ {1} へのコマンド線が分岐しています
 
 Commands of {n} memories branch off
-?
+~ {n} 個のメモリへのコマンド線が分岐しています
 
 # ---- crystal
 
 The {1} mm between them pick up noise and send some out, because the signal of a crystal is weak. It works best within {2} mm.
-?
+~ 水晶振動子の信号は弱いため、間の {1} mm がノイズを拾い、また放射もします。{2} mm 以内が最適です。
 
 {name} is far from {chip}
-?
+~ {name} が {chip} から離れています
 
 Move {name} to {chip}
-?
+~ {name} を {chip} へ移動
 
 # ---- impedance
 
 {1} mm with {2} mm between the lines
-?
+~ {1} mm、線間 {2} mm
 
 From the net class
-?
+~ ネットクラスから
 
 From the impedance table of the board
-?
+~ 基板のインピーダンス表から
 
 From the rule {name}
-?
+~ ルール {name} から
 
 {ohms} Ω over {over}
-?
+~ {ohms} Ω、{over} の上
 
 {ohms} Ω for {bus}
-?
+~ {ohms} Ω、{bus} 用
 
 {ohms} Ω for {bus} over {over}
-?
+~ {ohms} Ω、{bus} 用、{over} の上
 
 {amps} A warm it by {degrees} °C
-?
+~ {amps} A で {degrees} °C 上昇
 
 The net class {name} wants {from} to {to} Ω.
-?
+~ ネットクラス {name} は {from} ～ {to} Ω を必要とします。
 
 {1} wants {from} to {to} Ω.
-?
+~ {1} は {from} ～ {to} Ω を必要とします。
 
 On {layer}, tracks {1} wide with {2} between them have it.
-?
+~ {layer} では、幅 {1}、間隔 {2} の配線がこの値になります。
 
 On {layer}, a track {1} wide has it.
-?
+~ {layer} では、幅 {1} の配線がこの値になります。
 
 {own} and {1} have {is} Ω instead of {wanted} Ω
-?
+~ {own} と {1} は {wanted} Ω ではなく {is} Ω です
 
 {own} has {is} Ω instead of {wanted} Ω
-?
+~ {own} は {wanted} Ω ではなく {is} Ω です
 
 Make both {1} wide
-?
+~ 両方の幅を {1} にする
 
 Make it {1} wide
-?
+~ 幅を {1} にする
 
 # ---- lib
 
 Enter in the board setup what your board maker gives
-?
+~ 基板メーカーが示す値を基板の設定に入力してください
 
 The right width of {count} fast track depends on how far the layers are apart.|The right width of {count} fast tracks depends on how far the layers are apart.
-?
+~ 高速配線 {count} 本の適切な幅は、レイヤーの間隔で決まります。
 
 The layer stack is not filled in
-?
+~ 層構成が入力されていません
 
 Take that of {1}
-?
+~ {1} の層構成を使う
 
 # ---- names
 
 This text was typed by hand and does not follow the part. The part there is {right}, and {text} is another part, somewhere else on the board. Whoever solders or repairs the board will take the wrong one.
-?
+~ このテキストは手で入力されたもので、部品に追従しません。そこにある部品は {right} で、{text} は基板の別の場所にある別の部品です。はんだ付けや修理をする人が部品を取り違えます。
 
 This text was typed by hand and does not follow the part. The part there is {right}, and there is no {text}. Whoever solders or repairs the board will take the wrong one.
-?
+~ このテキストは手で入力されたもので、部品に追従しません。そこにある部品は {right} で、{text} は存在しません。はんだ付けや修理をする人が部品を取り違えます。
 
 {right} is printed as {text}
-?
+~ {right} が {text} と印字されています
 
 Take the wrong name away
-?
+~ 間違った名前を削除
 
 Print {right}
-?
+~ {right} を印字
 
 {1} parts are called {first}
-?
+~ {1} 個の部品が {first} という名前です
 
 {n} names are used for several parts
-?
+~ {n} 個の名前が複数の部品に使われています
 
 Nobody can tell from the print which is which, and neither can the machine that places them: {1}.
-?
+~ 印字を見てもどれがどれか分からず、実装機にも区別できません: {1}。
 
 The name {1} stands beside {2}
-?
+~ {1} の名前が {2} の横にあります
 
 {n} names stand beside other parts
-?
+~ {n} 個の名前が別の部品の横にあります
 
 {1} beside {2}
-?
+~ {1} が {2} の横
 
 They are nearer to another part of the same kind than to their own, so they seem to be its name: {1}.
-?
+~ 自分の部品より同じ種類の別の部品に近いため、その部品の名前に見えます: {1}。
 
 Put them beside their parts
-?
+~ それぞれの部品の横に置く
 
 {1} under {2}
-?
+~ {1} が {2} の下
 
 {1} {2} mm away, beside {3}
-?
+~ {1} が {2} mm 離れて {3} の横
 
 The name {1} lies under {2}
-?
+~ {1} の名前が {2} の下にあります
 
 The name {1} is far from its part
-?
+~ {1} の名前が部品から離れています
 
 {n} names are hidden or far from their parts
-?
+~ {n} 個の名前が隠れているか、部品から離れています
 
 Nobody finds these names on the finished board: {1}.
-?
+~ 完成した基板でこれらの名前を見つけられません: {1}。
 
 {one} has no printed name
-?
+~ {one} の名前が印字されていません
 
 {1} parts have no printed name
-?
+~ {1} 個の部品の名前が印字されていません
 
 The others have one, so these are hard to find: {1}.
-?
+~ 他の部品には名前があるため、これらは見つけにくくなります: {1}。
 
 Print them where there is room
-?
+~ 空いている場所に印字
 
 The plus of {name} is marked at the wrong end
-?
+~ {name} のプラス表示が逆の端にあります
 
 The mark for the plus stands at pin {pin}, which is the other end in the schematic.
-?
+~ プラスの表示がピン {pin} にありますが、回路図では反対側の端です。
 
 The minus of {name} is marked at the wrong end
-?
+~ {name} のマイナス表示が逆の端にあります
 
 The mark for the minus stands at pin {pin}, which is the other end in the schematic.
-?
+~ マイナスの表示がピン {pin} にありますが、回路図では反対側の端です。
 
 The cathode of {name} is marked at the wrong end
-?
+~ {name} のカソード表示が逆の端にあります
 
 The mark for the cathode stands at pin {pin}, which is the other end in the schematic.
-?
+~ カソードの表示がピン {pin} にありますが、回路図では反対側の端です。
 
 The anode of {name} is marked at the wrong end
-?
+~ {name} のアノード表示が逆の端にあります
 
 The mark for the anode stands at pin {pin}, which is the other end in the schematic.
-?
+~ アノードの表示がピン {pin} にありますが、回路図では反対側の端です。
 
 Soldered by the print, the part sits the wrong way round. The footprint counts its pins differently from the symbol, or the symbol is wrong. Look at the datasheet.
-?
+~ 印字のとおりにはんだ付けすると、部品の向きが逆になります。フットプリントのピン番号がシンボルと異なるか、シンボルが間違っています。データシートを確認してください。
 
 The dot stands at pin {1}. Who solders by the print turns the part the wrong way round. Look at the datasheet, and move the dot in the footprint.
-?
+~ 丸印がピン {1} にあります。印字のとおりにはんだ付けすると、部品の向きが逆になります。データシートを確認し、フットプリントの丸印を移動してください。
 
 The dot of {1} is not at pin 1
-?
+~ {1} の丸印がピン 1 にありません
 
 # ---- noise
 
 The signal of a crystal is weak.
-?
+~ 水晶振動子の信号は弱いものです。
 
 A regulator goes by this voltage.
-?
+~ レギュレータはこの電圧を基準に動作します。
 
 Keep {1} between them, or ground.
-?
+~ 間を {1} 空けるか、グランドを入れてください。
 
 Put ground between them, or lead one of them another way.
-?
+~ 間にグランドを入れるか、どちらかを別の経路に通してください。
 
 They are side by side for {1} mm, so each time {from} jumps, {weak} jumps by about {2} V.
-?
+~ {1} mm にわたって並走しているため、{from} が変化するたびに {weak} が約 {2} V 振られます。
 
 {weak} runs beside {from}
-?
+~ {weak} が {from} と並走しています
 
 # ---- part
 
 The board has no edge yet, so no place on it can be judged.
-?
+~ 基板の外形がまだないため、どの場所も判断できません。
 
 It is not on the board yet, so its place has no reason.
-?
+~ まだ基板上にないため、場所の理由もありません。
 
 Nothing on the board tells why it is just here.
-?
+~ なぜちょうどここにあるのか、基板からは分かりません。
 
 {1} from the edge, so it can be reached.
-?
+~ 基板の端から {1} なので、手が届きます。
 
 At the edge, with its opening outwards, so it can be reached.
-?
+~ 基板の端にあり、開口部が外を向いているので、手が届きます。
 
 At the edge, with its antenna away from the copper.
-?
+~ 基板の端にあり、アンテナが銅箔と反対側を向いています。
 
 Its opening is {1} from the edge it points to. The board doesn't tell whether a plug still gets there.
-?
+~ 開口部は向いている端から {1} の位置にあります。プラグがまだ届くかどうかは、基板からは分かりません。
 
 Its antenna is {1} from the edge it points to. It reaches farthest with nothing but air in front.
-?
+~ アンテナは向いている端から {1} の位置にあります。前に空気しかないとき、最も遠くまで届きます。
 
 It holds energy for {supply}. No chip here takes power from it.
-?
+~ {supply} のエネルギーを蓄えています。ここでこの電源を使うチップはありません。
 
 It holds energy for {supply}. That works from anywhere on it, here {1} from {to}.
-?
+~ {supply} のエネルギーを蓄えています。この電源上ならどこでも働きます。ここは {to} から {1} です。
 
 {1} from {to}, it helps to steady {supply} there: {2}.
-?
+~ {to} から {1} の位置で、{supply} の安定を助けています: {2}。
 
 The nearest chip on {supply} is {1} away, too far for its quick bursts. The board doesn't tell what else it is for.
-?
+~ {supply} 上の最も近いチップまで {1} あり、急な電流の変化に応えるには遠すぎます。他に何の役目があるかは、基板からは分かりません。
 
 {away} from {pin} on {supply}. The current of this regulator jumps through it, so it has to be close: {way}.
-?
+~ {supply} の {pin} から {away}。このレギュレータの断続する電流が流れるため、近くに置く必要があります: {way}。
 
 {away} from {pin} on {supply}. The quick bursts of current come from it, so it has to be close: {way}.
-?
+~ {supply} の {pin} から {away}。急な電流はここから供給されるため、近くに置く必要があります: {way}。
 
 Nothing on {supply} is closer to {pin} than this, but {away} are too far for its quick bursts: {nano} nH in the way, and up to {limit} are fine.
-?
+~ {supply} 上で {pin} にこれより近いものはありませんが、{away} は急な電流の変化には遠すぎます。経路のインダクタンスは {nano} nH で、{limit} までなら問題ありません。
 
 The nearest capacitor on {supply} is {part}, but {away} are too far for its quick bursts: {nano} nH in the way, and up to {limit} are fine.
-?
+~ {supply} 上の最も近いコンデンサは {part} ですが、{away} は急な電流の変化には遠すぎます。経路のインダクタンスは {nano} nH で、{limit} までなら問題ありません。
 
 Under {1}, on the other side
-?
+~ {1} の下、反対の面
 
 {1} from {2}
-?
+~ {2} から {1}
 
 It steadies the supply there.
-?
+~ そこの電源を安定させます。
 
 Switched current jumps through it, and a small loop radiates less.
-?
+~ スイッチングされた電流が流れるため、ループが小さいほど放射が減ります。
 
 The voltage between them jumps all the time, so the way has to be short.
-?
+~ 間の電圧が常に変化するため、経路を短くする必要があります。
 
 It works between two pins of that part.
-?
+~ その部品の 2 つのピンの間で働きます。
 
 It gives the beat, and a short way radiates less.
-?
+~ クロックの元になる部品で、経路が短いほど放射が減ります。
 
 It belongs to the clock and makes it swing right.
-?
+~ クロック回路の一部で、正しく発振させます。
 
 The signal there is weak, and a short way picks up little noise.
-?
+~ そこの信号は弱く、経路が短いほどノイズを拾いません。
 
 It takes the echo of the signal, which works only where that starts.
-?
+~ 信号の反射を吸収します。信号の出発点でのみ効果があります。
 
 The power of that plug passes through it, so little of the board is on the way.
-?
+~ そのプラグの電力がすべて通るので、基板上の経路が短くて済みます。
 
 {place}.
-?
+~ {place}。
 
 On most boards it is at most {1} away.
-?
+~ 多くの基板では離れていても {1} 以内です。
 
 It keeps noise away from there.
-?
+~ そこにノイズが届かないようにします。
 
 {place}. Its signal is weak, so the way has to be short: up to {1} works well.
-?
+~ {place}。信号が弱いため、経路を短くする必要があります。{1} までなら良好です。
 
 {1} is closer to {2} than this, {3} instead of {4}. A surge gets there first.
-?
+~ {1} はこれより {2} に近く、{4} に対して {3} です。サージは先にそちらに届きます。
 
 {place}, where surges come in, and before {1}, which is {2} away from there.
-?
+~ {place}。サージが入ってくる場所で、{1} より手前にあります。{1} まではそこから {2} です。
 
 {place}, where surges come in.
-?
+~ {place}。サージが入ってくる場所です。
 
 Move {1} to {2}
-?
+~ {1} を {2} へ移動
 
 It has no capacitor on {supply}. Its quick bursts of current need one right at {1}, such as 100 nF to ground.
-?
+~ {supply} にコンデンサがありません。急な電流の変化に応えるため、{1} のすぐ横にグランドとの間に 100 nF などが必要です。
 
 {name} steadies {supply} for it from {away} away: {way}.
-?
+~ {name} が {away} 離れて {supply} を安定させています: {way}。
 
 {fine} supplies have a capacitor near enough. The farthest is {name} on {supply}, {away} away: {way}.
-?
+~ {fine} 系統の電源は十分近くにコンデンサがあります。最も遠いのは {supply} の {name} で、{away} です: {way}。
 
 It would measure that warmth.
-?
+~ その熱まで測ってしまいます。
 
 Each 10 °C more halve its life.
-?
+~ 10 °C 上がるごとに寿命が半分になります。
 
 {name} makes up to {watts} W, {away} away. With all others, this gets about {warmer} °C warmer.
-?
+~ {name} は {away} 離れた位置で最大 {watts} W 発熱します。他の部品も合わせると、ここは約 {warmer} °C 上昇します。
 
 {name} makes up to {watts} W, {away} away. This gets about {warmer} °C warmer.
-?
+~ {name} は {away} 離れた位置で最大 {watts} W 発熱します。ここは約 {warmer} °C 上昇します。
 
 That makes it a little less exact.
-?
+~ そのため精度が少し下がります。
 
 Away from the heat: {name} makes up to {watts} W, {away} away, doesn't warm it.
-?
+~ 熱から離れています: {name} は {away} 離れた位置で最大 {watts} W 発熱しますが、影響はありません。
 
 Away from the heat: {name} makes up to {watts} W, {away} away, warms it by only {warmer} °C.
-?
+~ 熱から離れています: {name} は {away} 離れた位置で最大 {watts} W 発熱しますが、上昇は {warmer} °C だけです。
 
 Nothing is connected to it, so the board doesn't tell why it is here.
-?
+~ 何にも接続されていないため、ここにある理由は基板からは分かりません。
 
 It is connected to {name}, {1} away.
-?
+~ {1} 離れた {name} に接続されています。
 
 It has {n} connections to {name}. The longest goes over {1}.
-?
+~ {name} と {n} 本で接続されています。最も長いものは {1} です。
 
 Turn {1} round
-?
+~ {1} を 180° 回転
 
 Turned round, its connections would be {1} shorter.
-?
+~ 180° 回転すると、接続が {1} 短くなります。
 
 {all} is close by to serve it.
-?
+~ {all} がこの部品のために近くにあります。
 
 {all} are close by to serve it.
-?
+~ {all} がこの部品のために近くにあります。
 
 about {1} nH in the way, the most that is fine
-?
+~ 経路のインダクタンスは約 {1} nH で、許容の上限です
 
 {1} nH in the way, and up to {2} are fine
-?
+~ 経路のインダクタンスは {1} nH で、{2} までなら問題ありません
 
 # ---- power
 
 {1} lets {amps} through.
-?
+~ {1} は {amps} まで通します。
 
 {1} passes up to {amps}.
-?
+~ {1} は最大 {amps} を通します。
 
 It carries up to {amps}.
-?
+~ 最大 {amps} が流れます。
 
 A track {1} wide then gets about {2} °C warmer than the board.
-?
+~ そのとき幅 {1} の配線は基板より約 {2} °C 熱くなります。
 
 Of {1} V, {2} V are then lost on the way to {3}.
-?
+~ そのとき {1} V のうち {2} V が {3} までの間に失われます。
 
 {1} is right for this.
-?
+~ これには {1} が適切です。
 
 There is room for {1}, which is enough.
-?
+~ {1} 分の余裕があり、これで十分です。
 
 It needs {1}, so better pour an area of copper.
-?
+~ {1} 必要なので、導体ゾーンにする方がよいでしょう。
 
 It needs {1}, and there is no room for that here.
-?
+~ {1} 必要ですが、ここにはその余裕がありません。
 
 {supply} is too thin for {amps}
-?
+~ {supply} は {amps} に対して細すぎます
 
 # ---- signal
 
 {1} ({2})
-?
+~ {1} ({2})
 
 The return current of {name} finds no way across here, which makes noise.
-?
+~ {name} のリターン電流がここを横切る経路がなく、ノイズの原因になります。
 
 The return current of {name} has to go {far} mm around here, which makes noise.
-?
+~ {name} のリターン電流がここで {far} mm 遠回りし、ノイズの原因になります。
 
 Cross where {before} is whole, or close the gap.
-?
+~ {before} が途切れていない所で横切るか、隙間をふさいでください。
 
 {own} crosses a gap in {before}
-?
+~ {own} が {before} の隙間を横切っています
 
 The return current of {name} finds no way from {before} to {after} here.
-?
+~ {name} のリターン電流が、ここで {before} から {after} へ移る経路がありません。
 
 The return current of {name} has to go {far} mm aside from {before} to {after} here.
-?
+~ {name} のリターン電流が、ここで {before} から {after} へ移るのに {far} mm 遠回りします。
 
 Stay over one of them, or put a capacitor between them beside the track.
-?
+~ どちらか一方の上だけを通すか、配線の横で両者の間にコンデンサを入れてください。
 
 {own} crosses between two planes
-?
+~ {own} が 2 つのプレーンをまたいでいます
 
 The track of {first} cuts it open on {layer}. Lay that one on another layer there.
-?
+~ {first} の配線が {layer} でこれを分断しています。そこではその配線を別のレイヤーに通してください。
 
 Tracks of {first} and {n} other net cut it open on {layer}. Lay those on another layer there.|Tracks of {first} and {n} other nets cut it open on {layer}. Lay those on another layer there.
-?
+~ {first} と他の {n} 個のネットの配線が {layer} でこれを分断しています。そこではそれらを別のレイヤーに通してください。
 
 Holes that stand close together cut it open on {layer}. Leave room for copper between them.
-?
+~ 密集した穴が {layer} でこれを分断しています。穴の間に銅箔が入る余裕を空けてください。
 
 {name} changes from over {m} to over {n} here, and the nearest way for its return current is {far} mm away.
-?
+~ {name} はここで {m} の上から {n} の上へ移りますが、リターン電流の最も近い経路は {far} mm 離れています。
 
 {name} changes from over {m} to over {n} here, and its return current finds no way along.
-?
+~ {name} はここで {m} の上から {n} の上へ移りますが、リターン電流が一緒に移る経路がありません。
 
 Put a capacitor between {m} and {n} within {near} mm, or stay near one of them.
-?
+~ {near} mm 以内に {m} と {n} の間のコンデンサを置くか、どちらか一方の近くだけを通してください。
 
 The return current of {1} cannot follow
-?
+~ {1} のリターン電流が追従できません
 
 {name} changes layers here, but the nearest way for its return current is {far} mm away.
-?
+~ {name} はここでレイヤーを変えますが、リターン電流の最も近い経路は {far} mm 離れています。
 
 {name} changes layers here, but its return current finds no way along.
-?
+~ {name} はここでレイヤーを変えますが、リターン電流が一緒に移る経路がありません。
 
 A {m} via within {near} mm lets it follow.
-?
+~ {near} mm 以内に {m} のビアがあれば追従できます。
 
 {1} needs a {m} via beside it
-?
+~ {1} の横に {m} のビアが必要です
 
 Add a {1} via
-?
+~ {1} のビアを追加
 
 {longer} is {far} mm longer than {shorter}, so it arrives {late} ps later. {bus} takes {skew} ps, which is {long} mm. Add a small detour to the shorter one.
-?
+~ {longer} は {shorter} より {far} mm 長いため、{late} ps 遅れて届きます。{bus} の許容は {skew} ps、つまり {long} mm です。短い方に小さな迂回を加えてください。
 
 {1} and {2} are not equally long
-?
+~ {1} と {2} の長さが等しくありません
 
 The same net has {n} more such place.|The same net has {n} more such places.
-?
+~ 同じネットに同様の箇所があと {n} か所あります。
 
 # ---- supply
 
 Chips take current in quick bursts, and the supply itself is too far away for them. Put 100 nF between {supply} and ground, right at pin {1}.
-?
+~ チップは急激に電流を引き込みますが、電源そのものは遠すぎて応えられません。ピン {1} のすぐ横で、{supply} とグランドの間に 100 nF を入れてください。
 
 The same goes for {n} more chip.|The same goes for {n} more chips.
-?
+~ あと {n} 個のチップも同様です。
 
 {1} has no capacitor on {supply}
-?
+~ {1} の {supply} にコンデンサがありません
 
 The current of this regulator jumps on and off through it.
-?
+~ このレギュレータの断続する電流がここを流れます。
 
 Chips take current in quick bursts, which have to come from there.
-?
+~ チップは急激に電流を引き込み、その電流はここから供給される必要があります。
 
 {capacitor}, the nearest on {supply}, is {1} mm away: about {2} nH in the way.
-?
+~ {supply} 上で最も近い {capacitor} は {1} mm 離れています。経路のインダクタンスは約 {2} nH です。
 
 The same goes for {others} more supply pin.|The same goes for {others} more supply pins.
-?
+~ あと {others} 本の電源ピンも同様です。
 
 The output capacitor is too far from {chip}
-?
+~ 出力コンデンサが {chip} から遠すぎます
 
 {chip} needs a capacitor closer to its supply pin
-?
+~ {chip} の電源ピンのもっと近くにコンデンサが必要です
 
 # ---- text
 
 {1} and {more} more
-?
+~ {1}、他 {more} 件
 
 # ---- turned
 
 Its lines have to go around it. Turned round, they would be about {saves} mm shorter in all.
-?
+~ 配線が部品を回り込む必要があります。180° 回転すると、合計で約 {saves} mm 短くなります。
 
 Turn {name} round
-?
+~ {name} を 180° 回転
 
 Its lines have to go around it. Turned by a quarter, they would be about {saves} mm shorter in all.
-?
+~ 配線が部品を回り込む必要があります。90° 回転すると、合計で約 {saves} mm 短くなります。
 
 Turn {name} by a quarter
-?
+~ {name} を 90° 回転
 
 {name} stands the wrong way round
-?
+~ {name} の向きが逆です
 
 # ---- why
 
 {1} and {last}
-?
+~ {1} と {last}
 
 {1} and {2} more
-?
+~ {1}、他 {2} 件
 
 pin {1} of {2}
-?
+~ {2} のピン {1}
 
 the track of {1}
-?
+~ {1} の配線
 
 a part without a name
-?
+~ 名前のない部品
 
 copper without a net
-?
+~ ネットのない銅箔
 
 the edge of the board
-?
+~ 基板の端
 
 a keep-out area
-?
+~ 禁止領域
 
 An area of {1} is not filled, so what this joins can't be told.
-?
+~ {1} のゾーンが塗りつぶされていないため、これが何をつないでいるか分かりません。
 
 It leads nowhere: it joins copper on one layer only. It can go.
-?
+~ 行き止まりです。1 つのレイヤーの銅箔にしかつながっていません。削除できます。
 
 It leads nowhere: no pin is joined beyond it. It can go.
-?
+~ 行き止まりです。この先につながるピンがありません。削除できます。
 
 It leads nowhere: nothing is joined to its end. It can go.
-?
+~ 行き止まりです。端に何もつながっていません。削除できます。
 
 It joins no pins.
-?
+~ ピンをつないでいません。
 
 All it joins is joined another way too, so it makes a ring.
-?
+~ つないでいるものはすべて別の経路でもつながっているため、輪になっています。
 
 All it joins is joined another way too, so the two share the current.
-?
+~ つないでいるものはすべて別の経路でもつながっているため、両方で電流を分け合います。
 
 It takes the current of {1} back to {net}.
-?
+~ {1} の電流を {net} へ戻します。
 
 It joins {1} to an area of {net}.
-?
+~ {1} を {net} のゾーンにつなぎます。
 
 It brings {net} to {1}.
-?
+~ {net} を {1} に届けます。
 
 It brings {net} from {1} to {2}.
-?
+~ {net} を {1} から {2} に届けます。
 
 It joins {1} with {2}.
-?
+~ {1} と {2} をつなぎます。
 
 It goes the short way: {long} mm from pin to pin.
-?
+~ 最短の経路です。ピンからピンまで {long} mm。
 
 It is as long as {partner}, up to {off} mm, so both arrive together.
-?
+~ {partner} と {off} mm の差で長さが揃っているため、両方が同時に届きます。
 
 It is {extra} mm longer than the shortest way, which is free on {1}.
-?
+~ 最短の経路より {extra} mm 長くなっています。{1} の最短の経路は空いています。
 
 It is {extra} mm longer than the shortest way: {what} is in between.
-?
+~ 最短の経路より {extra} mm 長くなっています。間に {what} があります。
 
 It is {extra} mm longer than the shortest way: {what} are in between.
-?
+~ 最短の経路より {extra} mm 長くなっています。間に {what} があります。
 
 The rule {rule} asks for this width.
-?
+~ ルール {rule} がこの幅を求めています。
 
 The rule {rule} asks for another width.
-?
+~ ルール {rule} は別の幅を求めています。
 
 It is thinner than the usual {class}: no room for more here.
-?
+~ 通常の {class} より細くなっています。ここにはこれ以上の余裕がありません。
 
 It is thinner than the usual {class}, but {wide} bears {bears}.
-?
+~ 通常の {class} より細くなっていますが、{wide} で {bears} まで流せます。
 
 {wide}, the usual width of this board, bears {bears}. A signal needs far less.
-?
+~ この基板の通常の幅 {wide} で {bears} まで流せます。信号にはずっと少なくて足ります。
 
 {wide}, bears {bears}. A signal needs far less.
-?
+~ {wide} で {bears} まで流せます。信号にはずっと少なくて足ります。
 
 Hardly any current flows here, and it bears {bears}.
-?
+~ ここには電流がほとんど流れず、{bears} まで流せます。
 
 About {1} flow here at most, and it bears {bears}.
-?
+~ ここに流れるのは最大約 {1} で、{bears} まで流せます。
 
 About {1} flow here at most, which warms it by {warm} °C. {least} is right.
-?
+~ ここに流れるのは最大約 {1} で、{warm} °C 上昇します。{least} が適切です。
 
 {1} bears {bears}, {2} °C warmer then.
-?
+~ {1} は {bears} まで流せます。そのとき {2} °C 上昇します。
 
 How much comes back here, the board doesn't tell.
-?
+~ ここに戻ってくる電流の大きさは、基板からは分かりません。
 
 How much flows here, the board doesn't tell.
-?
+~ ここに流れる電流の大きさは、基板からは分かりません。
 
 {1} lets up to {amps} through, which warms {wide} by {warm} °C.
-?
+~ {1} は最大 {amps} を通し、{wide} は {warm} °C 上昇します。
 
 {1} passes up to {amps}, which warms {wide} by {warm} °C.
-?
+~ {1} は最大 {amps} を通し、{wide} は {warm} °C 上昇します。
 
 {net} carries up to {amps}, which warms {wide} by {warm} °C.
-?
+~ {net} には最大 {amps} が流れ、{wide} は {warm} °C 上昇します。
 
 {least} would do.
-?
+~ {least} で足ります。
 
 That is bearable, {least} is better.
-?
+~ 許容できますが、{least} の方が良好です。
 
 It should be {least}.
-?
+~ {least} にしてください。
 
 {bus} wants {wants} Ω, which comes from width and layers. Fill in the layer stack to check it.
-?
+~ {bus} には {wants} Ω が必要で、幅と層構成で決まります。確認するには層構成を入力してください。
 
 {bus} wants {wants} Ω. {wide} wide and {1} mm to {layer} gives {gives}.
-?
+~ {bus} には {wants} Ω が必要です。幅 {wide}、{layer} まで {1} mm で {gives} になります。
 
 {bus} wants {wants} Ω. {wide} wide gives {gives}.
-?
+~ {bus} には {wants} Ω が必要です。幅 {wide} で {gives} になります。
 
 {1} wide, {2} apart is right.
-?
+~ 幅 {1}、間隔 {2} が適切です。
 
 {1} is right.
-?
+~ {1} が適切です。
 
 That hardly counts on {1} mm.
-?
+~ {1} mm ではほとんど影響しません。
 
 It is fast, and {net} on {layer} lies along all of it, so its current comes back close by.
-?
+~ 高速信号ですが、全長にわたって {layer} の {net} に沿っているため、電流はすぐ近くを戻ります。
 
 It leads current and warmth of {1} down to {net} on other layers.
-?
+~ {1} の電流と熱を、他のレイヤーの {net} へ逃がします。
 
 It joins two areas of {net} that would be apart without it.
-?
+~ これがないと離れてしまう {net} の 2 つのゾーンをつなぎます。
 
 It joins the areas of {net}, so that currents change layers close by.
-?
+~ {net} のゾーン同士をつなぎ、電流が近くでレイヤーを移れるようにします。
 
 It goes down to the area of {net} on {to}, the short way.
-?
+~ {to} の {net} のゾーンへ最短で降ります。
 
 It leads from {b} on {from} to {a} on {to}.
-?
+~ {from} の {b} から {to} の {a} へ通じています。
 
 It changes to {1}, because {part} is there.
-?
+~ {part} があるため、{1} に移ります。
 
 It changes to {here}, as {blocks} is in the way on {there}.
-?
+~ {there} では {blocks} が邪魔になるため、{here} に移ります。
 
 It changes to {here}, as {blocks} are in the way on {there}.
-?
+~ {there} では {blocks} が邪魔になるため、{here} に移ります。
 
 It changes to {here}, so it does not cut the area of {cut} on {there}.
-?
+~ {there} の {cut} のゾーンを分断しないよう、{here} に移ります。
 
 The {long} mm on {here} would fit on {there} too, without this via.
-?
+~ {here} の {long} mm は {there} にも収まり、このビアは不要になります。
 
 Move it to {there}
-?
+~ {there} へ移動
 
 Take it away
-?
+~ 削除
 
 Lay it the short way
-?
+~ 最短で引き直す
 
 It bears {bears} with the usual {plating} µm of copper on its wall.
-?
+~ 壁の銅めっきが通常の {plating} µm なら {bears} まで流せます。
 
 {1}.
-?
+~ {1}。
 
 # ---- words
 
 not connected
-?
+~ 未接続
 
 Who goes by that connects a battery or a supply the wrong way round.
-?
+~ これに従うと、バッテリーや電源を逆に接続してしまいます。
 
 Who goes by that connects or measures the wrong thing.
-?
+~ これに従うと、間違ったものを接続または測定してしまいます。
 
 It seems to be meant for {1}, which is {2}.
-?
+~ {2} である {1} を指しているようです。
 
 The pin there is {1}.
-?
+~ そこのピンは {1} です。
 
 "{1}" stands at {other}
-?
+~ 「{1}」が {other} にあります
 
 Move it to {1}
-?
+~ {1} へ移動
 
 Only minus is marked at {1}
-?
+~ {1} にはマイナスの表示しかありません
 
 Only plus is marked at {1}
-?
+~ {1} にはプラスの表示しかありません
 
 Only one of plus and minus is marked at {1} connectors
-?
+~ {1} 個のコネクタにプラスとマイナスの片方しか表示がありません
 
 One sign alone is easily missed or read for the wrong pin, and a supply the wrong way round destroys parts. A sign is missing at {1}.
-?
+~ 記号が 1 つだけでは見落としたり別のピンと読み違えたりしやすく、電源を逆に接続すると部品が壊れます。{1} の記号が足りません。
 
 Print the plus
-?
+~ プラスを印字
 
 Print the minus
-?
+~ マイナスを印字
 
 Print the missing signs
-?
+~ 足りない記号を印字
 
 Nothing printed says which pin of {one} is plus
-?
+~ {one} のどのピンがプラスか、印字されていません
 
 Nothing printed says where plus is at {1} connectors
-?
+~ {1} 個のコネクタのプラスの位置が印字されていません
 
 Nothing printed says what {one} is for
-?
+~ {one} が何のためのものか、印字されていません
 
 Nothing printed says what {1} connectors, buttons and lights are for
-?
+~ {1} 個のコネクタ、ボタン、ランプが何のためのものか、印字されていません
 
 Who holds the board in hand sees only names such as {1}. The words for the pins are known from the schematic: + and -, GND, TX, RESET. Without them: {2}.
-?
+~ 基板を手にした人に見えるのは {1} のような名前だけです。ピンを表す言葉は回路図から分かります: + と -、GND、TX、RESET。表示がないもの: {2}。
 
 Print them
-?
+~ 印字する
 
 # ---- handset
 
 Serial port
-?
+~ シリアルポート
 
 Text to the board
-?
+~ 基板へのテキスト
 
 Text from the board
-?
+~ 基板からのテキスト
 
 About the device
-?
+~ デバイス情報
 
 Changes of the services
-?
+~ サービスの変更
 
 Alarm at once
-?
+~ 即時アラート
 
 Time
-?
+~ 時刻
 
 Thermometer
-?
+~ 体温計
 
 Maker and model
-?
+~ メーカーとモデル
 
 Heart rate
-?
+~ 心拍数
 
 Battery
-?
+~ バッテリー
 
 Keyboard, mouse or gamepad
-?
+~ キーボード、マウス、ゲームパッド
 
 Inputs and outputs
-?
+~ 入力と出力
 
 Bicycle
-?
+~ 自転車
 
 Weather and air
-?
+~ 天気と空気
 
 Name
-?
+~ 名前
 
 What it looks like
-?
+~ 外観
 
 Wished times
-?
+~ 希望する時間間隔
 
 Services changed
-?
+~ サービスが変更されました
 
 Alarm
-?
+~ アラート
 
 Charge of the battery
-?
+~ バッテリー残量
 
 Temperature of a body
-?
+~ 体温
 
 Number of the system
-?
+~ システム ID
 
 Model
-?
+~ モデル
 
 Serial number
-?
+~ シリアル番号
 
 Version of the firmware
-?
+~ ファームウェアのバージョン
 
 Version of the hardware
-?
+~ ハードウェアのバージョン
 
 Version of the software
-?
+~ ソフトウェアのバージョン
 
 Maker
-?
+~ メーカー
 
 Time now
-?
+~ 現在時刻
 
 Beats
-?
+~ 心拍
 
 Where it is worn
-?
+~ 装着位置
 
 Orders for the heart rate
-?
+~ 心拍計への命令
 
 Digital
-?
+~ デジタル
 
 Analog
-?
+~ アナログ
 
 Wheel and crank
-?
+~ ホイールとクランク
 
 Air pressure
-?
+~ 気圧
 
 Temperature
-?
+~ 温度
 
 Humidity
-?
+~ 湿度
 
 Ultraviolet light
-?
+~ 紫外線
 
 Brightness of the sun
-?
+~ 太陽光の明るさ
 
 Can hide its address
-?
+~ アドレスを隠せる
 
 What the phone can
-?
+~ スマートフォンの対応機能
 
 What the board can
-?
+~ 基板の対応機能
 
 empty
-?
+~ 空
 
 {beats} beats a minute
-?
+~ 毎分 {beats} 拍
 
 It can't be read.
-?
+~ 読み取れません。
 
 It can't be written.
-?
+~ 書き込めません。
 
 The board wants a pairing first, which isn't simulated.
-?
+~ 基板は先にペアリングを求めていますが、ペアリングはシミュレーションされません。
 
 It has another length.
-?
+~ 長さが違います。
 
 The board refused.
-?
+~ 基板が拒否しました。
 
 That is too long for one message.
-?
+~ 1 つのメッセージには長すぎます。
 
 The board doesn't answer any more.
-?
+~ 基板が応答しなくなりました。
 
 The board ended it.
-?
+~ 基板が接続を終了しました。
 
 The board gave it up.
-?
+~ 基板が接続をあきらめました。
 
 # ---- bodies
 
 3D models that are not in the board's file, only linked
-?
+~ 基板ファイルに含まれず、リンクだけの 3D モデル
 
 3D models in a format other than STEP
-?
+~ STEP 以外の形式の 3D モデル
 
 # ---- copper
 
 Lines
-?
+~ 線
 
 Tracks
-?
+~ 配線
 
 Filled rectangles
-?
+~ 塗りつぶした長方形
 
 Filled shapes
-?
+~ 塗りつぶした図形
 
 Dashed outlines
-?
+~ 破線の輪郭
 
 Cavities in the board for embedded parts, which KiCad boards can not have
-?
+~ 部品を埋め込むための基板内の空洞。KiCad の基板では使えません
 
 Shapes of an unknown kind
-?
+~ 種類の分からない図形
 
 Vias between layers the board does not have
-?
+~ 基板にないレイヤーの間のビア
 
 Vias in footprints that did not go through the whole board do so now
-?
+~ フットプリント内の基板を貫通していなかったビアは、貫通ビアになりました
 
 # ---- dimensions
 
 Dimensions of kinds that KiCad does not have
-?
+~ KiCad にない種類の寸法
 
 Drawings on mechanical layers that are switched off were left out
-?
+~ オフになっているメカニカルレイヤーの図形は省かれました
 
 Dimensions on layers the board does not have
-?
+~ 基板にないレイヤーの寸法
 
 Dimensions of a radius whose arc is not there any more. Check their value
-?
+~ 対象の円弧がもうない半径の寸法。値を確認してください
 
 # ---- edge
 
 Tiny steps back along the board's edge were removed, as they made it cross itself
-?
+~ 基板の端に沿った、外形を自己交差させるごく小さな逆戻りを取り除きました
 
 The board's outline, which the file does not have
-?
+~ ファイルにない基板外形
 
 # ---- mod
 
 Parts of the file are damaged and could not be read
-?
+~ ファイルの一部が壊れていて読み取れませんでした
 
 Nets without a name got one
-?
+~ 名前のないネットに名前を付けました
 
 {1} on layers the board does not have
-?
+~ 基板にないレイヤーの {1}
 
 # ---- pads
 
 Pads
-?
+~ パッド
 
 Square holes became round ones of the same width, as KiCad boards have no square ones
-?
+~ KiCad の基板には四角い穴がないため、同じ幅の丸穴になりました
 
 Plated holes without any copper around them became unplated ones
-?
+~ 周囲に銅箔のないめっき穴は、めっきなしの穴になりました
 
 Pads with different solder mask openings on front and back got the front one on both
-?
+~ 表面と裏面でソルダーレジストの開口が異なるパッドは、両面とも表面の開口になりました
 
 Openings of a shape of their own on other layers than paste
-?
+~ ペースト以外のレイヤーにある独自形状の開口
 
 # ---- parts
 
 Parts without a designator got one
-?
+~ リファレンスのない部品に付けました
 
 # ---- rules
 
 Design rules that do not exist here. They are kept as comments in the rules file
-?
+~ ここにない設計ルール。ルールファイルにコメントとして残します
 
 The only general clearance holds just for pairs there, so that nothing checks the distance of other nets. Here it holds for all
-?
+~ 元のファイルでは唯一の全般クリアランスが差動ペアだけに適用され、他のネットの間隔は何も検査されていませんでした。ここではすべてに適用されます
 
 Clearances of arcs or fills that differ from those of tracks and other shapes. Here they are the same
-?
+~ 配線や他の図形と異なる円弧や塗りつぶしのクリアランス。ここでは同じになります
 
 Differential pairs that are not seen as such here, as their nets do not differ in + and - or P and N
-?
+~ ネット名が + と -、または P と N で区別されていないため、ここでは差動ペアと見なされないペア
 
 # ---- texts
 
 Texts
-?
+~ テキスト
 
 Barcodes without a size
-?
+~ サイズのないバーコード
 
 # ---- zones
 
 Copper areas on layers the board does not have
-?
+~ 基板にないレイヤーの導体ゾーン
 
 Shelved copper areas, which are not part of the board, were left out
-?
+~ 保留中で基板の一部ではない導体ゾーンは省かれました
 
 Copper areas hatched in one direction are hatched in both when they are poured again
-?
+~ 1 方向のハッチングの導体ゾーンは、再塗りつぶしで両方向のハッチングになります
 
 Copper areas that were not poured yet are poured now
-?
+~ まだ塗りつぶされていなかった導体ゾーンを塗りつぶしました
 
 Holes have no copper ring on inner layers where nothing connects to them, as Altium's planes have none
-?
+~ 何も接続しない内層では穴に銅箔のリングがありません。Altium のプレーンにもないためです
 
 # ---- layers
 
 More than 32 copper layers
-?
+~ 32 を超える導体レイヤー
 
 Boards have an even number of copper layers here, so an empty one was added
-?
+~ ここでは導体レイヤーは偶数のため、空のレイヤーを 1 つ追加しました
 
 The board has areas with different layer stacks. The full stack is used everywhere
-?
+~ 基板に層構成の異なる領域があります。すべての場所で全体の層構成を使います
 
 There are only 45 user layers here, so these layers share the last one
-?
+~ ここではユーザーレイヤーは 45 だけのため、これらのレイヤーは最後のレイヤーを共用します
 
 # ---- linked
 
 Parts that variants name, but that are not in the schematic
-?
+~ バリアントにあるが回路図にない部品
 
 # ---- project
 
 Files of the project that are not there or cannot be read
-?
+~ 存在しないか読み取れないプロジェクトのファイル
 
 Files of the project that are for the other program only, or not brought over yet
-?
+~ 元のプログラム専用か、まだ取り込めないプロジェクトのファイル
 
 Texts on the board name values the project does not have. They can be set in the project's text variables
-?
+~ 基板のテキストが、プロジェクトにない値を参照しています。プロジェクトのテキスト変数で設定できます
 
 The board and the schematic could not be compared
-?
+~ 基板と回路図を比較できませんでした
 
 Lines in courtyards that enclose nothing moved to the fabrication layer
-?
+~ 何も囲んでいないコートヤードの線を製造レイヤーへ移しました
 
 Altium does not tell pins that give power from those that take it, so the check for power inputs without a supply is off
-?
+~ Altium は電源を供給するピンと受けるピンを区別しないため、供給元のない電源入力のチェックはオフです
 
 Altium connects the nets of buses by their order, so the check for buses that share no names is off
-?
+~ Altium はバスのネットを順番で接続するため、共通の名前がないバスのチェックはオフです
 
 # ---- design
 
 Texts name values the design does not have. They stay empty until they are set in the project's text variables
-?
+~ テキストが、デザインにない値を参照しています。プロジェクトのテキスト変数で設定するまで空のままです
 
 Boxes that stand for several sheets: only the first is below its box, the others stand alone
-?
+~ 複数のシートを表す枠: 最初のシートだけが枠の下に入り、他は独立したシートになります
 
 Sheets that are not there. Their boxes lead to empty pages
-?
+~ 存在しないシート。枠は空のシートにつながります
 
 Boxes that lead back to a sheet above them are left out
-?
+~ 上の階層のシートに戻る枠は省かれました
 
 # ---- draw
 
 Signal marks (IEEE symbols) drawn in symbols are left out
-?
+~ シンボル内の信号マーク (IEEE 記号) は省かれました
 
 Pictures that are only linked, not part of the file, are missing
-?
+~ ファイルに含まれず、リンクだけの画像はありません
 
 Pictures in a format we cannot show are missing
-?
+~ 表示できない形式の画像はありません
 
 # ---- harness
 
 Signal harnesses without a type connect nothing
-?
+~ 種類のない信号ハーネスは何も接続しません
 
 Harnesses inside of harnesses are not connected. KiCad's buses cannot hold them
-?
+~ ハーネス内のハーネスは接続されません。KiCad のバスには入れられないためです
 
 # ---- page
 
 Ports that are not connected to anything
-?
+~ 何にも接続されていないポート
 
 Wires that end on a bus are connected to it by their names only
-?
+~ バスで終わるワイヤーは、名前だけでバスに接続されます
 
 Marks that switch checks off at one place are left out where something is connected
-?
+~ 1 か所だけチェックをオフにするマークは、何かが接続されている場所では省かれました
 
 Design rules set on wires in the schematic are not carried over. Those the board already has are
-?
+~ 回路図のワイヤーに設定された設計ルールは引き継がれません。基板にすでにあるものは引き継がれます
 
 Compile masks became areas whose parts are not fitted. Wires in them still connect
-?
+~ コンパイルマスクは、部品が未実装の領域になりました。その中のワイヤーは接続されたままです
 
 # ---- symbol
 
 Symbols have no pictures here, so those in them are missing
-?
+~ ここではシンボルに画像を入れられないため、シンボル内の画像はありません
 
 # ---- band
 
 868 and 915 MHz
-?
+~ 868 と 915 MHz
 
 GPS and GLONASS
-?
+~ GPS と GLONASS
 
 UWB channel 5
-?
+~ UWB チャネル 5
 
 # ---- model
 
 the board has no closed outline
-?
+~ 基板に閉じた外形がありません
 
 Of this large board, {1} by {2} mm around the antenna count
-?
+~ この大きな基板のうち、アンテナ周辺の {1} × {2} mm が影響します
 
 there is no copper area for it to work against; are the areas filled?
-?
+~ アンテナの相手となる導体ゾーンがありません。ゾーンは塗りつぶされていますか?
 
 there is no ground under the line that leads to it
-?
+~ アンテナへの線の下にグランドがありません
 
 # ---- about
 
 From a schematic to a board that is ready for the factory.
-?
+~ 回路図から、製造に出せる基板まで。
 
 Free software
-?
+~ 自由ソフトウェア
 
 Anyone may use, study, share and change it, under the GNU General Public License, version 3 or later. It comes without any warranty.
-?
+~ 誰でも GNU General Public License バージョン 3 以降に従って、使用、研究、共有、変更できます。いかなる保証もありません。
 
 Built on the work of KiCad and others
-?
+~ KiCad などの成果の上に作られています
 
 Falkonda began as a port of KiCad. Large parts are made from the source of the KiCad Developers, and the part libraries inside are by the KiCad library team (CC-BY-SA 4.0). It is a project of its own now: not connected with the KiCad project, nor endorsed by it.
-?
+~ Falkonda は KiCad の移植として始まりました。大部分は KiCad Developers のソースから作られ、内蔵の部品ライブラリは KiCad ライブラリチームによるものです (CC-BY-SA 4.0)。現在は独立したプロジェクトで、KiCad プロジェクトとは関係がなく、その承認も受けていません。
 
 Version {1}
-?
+~ バージョン {1}
 
 Notices of others
-?
+~ 第三者の著作権表示
 
 Report a problem
-?
+~ 問題を報告
 
 Done
-?
+~ 完了
 
 # ---- add_parts
 
 {shown} was not added: {e}
-?
+~ {shown} は追加されませんでした: {e}
 
 {footprints} footprint of {1} can be found now. Licence: {2}|{footprints} footprints of {1} can be found now. Licence: {2}
-?
+~ {1} のフットプリント {footprints} 個が検索できるようになりました。ライセンス: {2}
 
 {symbols} part of {1} can be found now. Licence: {2}|{symbols} parts of {1} can be found now. Licence: {2}
-?
+~ {1} の部品 {symbols} 個が検索できるようになりました。ライセンス: {2}
 
 {1}: {2}
-?
+~ {1}: {2}
 
 The parts could not be saved in {1}: {e}
-?
+~ 部品を {1} に保存できませんでした: {e}
 
 Only a 3D model is in it. Drop it together with its footprint
-?
+~ 3D モデルしか入っていません。フットプリントと一緒にドロップしてください
 
 It has no symbol, footprint or library
-?
+~ シンボル、フットプリント、ライブラリのどれも入っていません
 
 No part was added. {why}
-?
+~ 部品は追加されませんでした。{why}
 
 {1}: these pins have no pad in its footprint: {2}
-?
+~ {1}: 次のピンに対応するパッドがフットプリントにありません: {2}
 
 {name}: {1}
-?
+~ {name}: {1}
 
 {name} isn't about {order}. Save its datasheet, or drop {name} here to use it anyway
-?
+~ {name} は {order} のものではありません。正しいデータシートを保存するか、そのまま使う場合は {name} をここにドロップしてください
 
 No pins were found in {name}. Make the part from its sizes instead
-?
+~ {name} にピンが見つかりませんでした。代わりに寸法から部品を作成してください
 
 {1}: {o}
-?
+~ {1}: {o}
 
 Save the datasheet of {order} and drop it here
-?
+~ {order} のデータシートを保存し、ここにドロップしてください
 
 Save the datasheet of {order} in {place}, and the part comes by itself
-?
+~ {order} のデータシートを {place} に保存すると、部品が自動で作成されます
 
 No folder for your own parts was found
-?
+~ 自分の部品用のフォルダーが見つかりませんでした
 
 This could not be added: {FAULT}
-?
+~ 追加できませんでした: {FAULT}
 
 {name} was in your library already
-?
+~ {name} はすでにライブラリにあります
 
 {name} is in your library
-?
+~ {name} をライブラリに追加しました
 
 No pack was added
-?
+~ 追加されたパックはありません
 
 More parts can be found now
-?
+~ 検索できる部品が増えました
 
 One part is in your library now
-?
+~ 部品を 1 個ライブラリに追加しました
 
 {n} parts are in your library now
-?
+~ 部品を {n} 個ライブラリに追加しました
 
 Place
-?
+~ 配置
 
 Close
-?
+~ 閉じる
 
 {1} cannot be placed: {e}
-?
+~ {1} を配置できません: {e}
 
 Footprint {1}
-?
+~ フットプリント {1}
 
 No footprint
-?
+~ フットプリントなし
 
 Only a footprint
-?
+~ フットプリントのみ
 
 3D model
-?
+~ 3D モデル
 
 was there already
-?
+~ すでにありました
 
 # ---- ages
 
 the simulation stopped because of a fault in this program
-?
+~ このプログラムの不具合によりシミュレーションが停止しました
 
 Say how long a part lasts
-?
+~ 部品の寿命を指定してください
 
 The list is being worked out. Save it in a moment
-?
+~ 一覧を計算中です。少し待ってから保存してください
 
 {name} is written
-?
+~ {name} に書き込みました
 
 {name} could not be written: {1}
-?
+~ {name} に書き込めませんでした: {1}
 
 too much
-?
+~ 超過
 
 Working…
-?
+~ 計算中…
 
 Save as a table
-?
+~ 表として保存
 
 Relays, fans, batteries, lamps, memories and plugs wear out. The board is powered up to see how much each has to bear.
-?
+~ リレー、ファン、バッテリー、ランプ、メモリ、プラグは消耗します。基板の電源を入れて、それぞれの負担を調べます。
 
 On for
-?
+~ 稼働時間
 
 8 hours a day
-?
+~ 1 日 8 時間
 
 {1} hours a day
-?
+~ 1 日 {1} 時間
 
 What goes first
-?
+~ 最初に寿命が来る部品
 
 How often these can be used
-?
+~ 使用できる回数
 
 These are times that most parts reach, and no promise for a single one. How warm it is around the board can be said under “Power and heat”.
-?
+~ これは大半の部品が達する時間で、個々の部品を保証するものではありません。基板の周囲温度は「電源・熱解析」で指定できます。
 
 {left} more
-?
+~ 残り {left}
 
 {1}, {2} and {3} more
-?
+~ {1}、{2}、他 {3} 件
 
 {1} for 10 years
-?
+~ {1} を 10 年間
 
 as usual ones
-?
+~ 一般的な部品として
 
 With all chips at their most: {1}.
-?
+~ すべてのチップが最大のとき: {1}。
 
 {1} {2}.
-?
+~ {1} {2}。
 
 Made for {1}.
-?
+~ 定格: {1}。
 
 Here: {1}.
-?
+~ ここでは: {1}。
 
 Not known, so without a number
-?
+~ 不明のため、数値がありません
 
 not known
-?
+~ 不明
 
 What you type here counts for all {1}: {2}.
-?
+~ ここに入力した値は、すべての {1} に適用されます: {2}。
 
 Made for
-?
+~ 定格
 
 Holds
-?
+~ 寿命
 
 Current
-?
+~ 電流
 
 How often
-?
+~ 頻度
 
 20 a day
-?
+~ 1 日 20 回
 
 The running board did it {1} times in {2} seconds. That is {3}.
-?
+~ 動作中の基板では {2} 秒間に {1} 回でした。{3} に相当します。
 
 Take that
-?
+~ この値を使う
 
 Switch the board on with F11 and let it run for a while. Then its count is offered here.
-?
+~ F11 で基板の電源を入れ、しばらく動かしてください。その回数がここに表示されます。
 
 such as {example}
-?
+~ 例: {example}
 
 8, and at most 24
-?
+~ 8 (最大 24)
 
 This can’t be read. Write it like {example}.
-?
+~ 読み取れません。{example} のように入力してください。
 
 # ---- panel
 
 The AI
-?
+~ AI
 
 {who}: {1}
-?
+~ {who}: {1}
 
 Stopped. Nothing can be changed by an AI.
-?
+~ 停止しました。AI は何も変更できません。
 
 Another program works on the files. Each time it writes them, you see it here.
-?
+~ 別のプログラムがファイルを編集しています。書き込まれるたびに、ここに表示されます。
 
 The AI program has left. It can come back at any time.
-?
+~ AI プログラムが切断しました。いつでも再接続できます。
 
 No AI program is here yet.
-?
+~ AI プログラムはまだ接続されていません。
 
 {1} is stopped and changes nothing.
-?
+~ {1} は停止中で、何も変更しません。
 
 {1} is here. Write to it what you want.
-?
+~ {1} が接続しました。してほしいことを書いてください。
 
 schematic
-?
+~ 回路図
 
 board
-?
+~ 基板
 
 taken back
-?
+~ 元に戻しました
 
 Work with an AI
-?
+~ AI と作業する
 
 An AI program on this computer, such as Claude, works on this design while you watch. Meanwhile you can look around and make changes of your own.
-?
+~ このコンピューター上の AI プログラム (Claude など) が、見ている前でこのデザインを編集します。その間も自由に見て回り、自分で変更できます。
 
 It sees and changes only the design that is open here, and only after you allow it. You can stop it at any time and take back each step.
-?
+~ AI が見たり変更したりできるのは、ここで開いているデザインだけで、許可した後に限ります。いつでも停止でき、各ステップを元に戻せます。
 
 Falkonda itself sends nothing to the internet. What the AI program looks at, it may send to its maker.
-?
+~ Falkonda 自体はインターネットに何も送信しません。AI プログラムが見た内容は、その開発元に送信されることがあります。
 
 Let an AI in
-?
+~ AI を受け入れる
 
 Follow the AI
-?
+~ AI を追う
 
 Wait for my OK after each step
-?
+~ 各ステップの後に OK を待つ
 
 Go on
-?
+~ 続ける
 
 Stop
-?
+~ 停止
 
 Let no AI in
-?
+~ AI を受け入れない
 
 No AI program can come in: {why}
-?
+~ AI プログラムは接続できません: {why}
 
 {name} wants to work on this design
-?
+~ {name} がこのデザインの編集を求めています
 
 It will see the design and can change it. You can take back all that it does.
-?
+~ デザインを見て、変更できるようになります。行った変更はすべて元に戻せます。
 
 Allow
-?
+~ 許可
 
 No
-?
+~ いいえ
 
 Is this fine?
-?
+~ これでよろしいですか?
 
 Keep
-?
+~ 残す
 
 Take back
-?
+~ 元に戻す
 
 1. Connect your AI program
-?
+~ 1. AI プログラムを接続
 
 None that Falkonda knows was found on this computer. Any program that speaks MCP works: copy the setup and add it there.
-?
+~ Falkonda が対応する AI プログラムは、このコンピューターに見つかりませんでした。MCP に対応したプログラムなら使えます。設定をコピーして、そちらに追加してください。
 
 Connecting
-?
+~ 接続中
 
 Connected
-?
+~ 接続済み
 
 Connect
-?
+~ 接続
 
 Copy the setup
-?
+~ 設定をコピー
 
 Look again
-?
+~ もう一度探す
 
 2. Write there what you want
-?
+~ 2. そこにしてほしいことを書く
 
 For example: "Look at the design that is open in Falkonda and put the parts of the power supply closer together."
-?
+~ 例: 「Falkonda で開いているデザインを見て、電源の部品をもっと近くにまとめて」
 
 Then it asks here whether it may.
-?
+~ その後、ここで許可を求めてきます。
 
 What was done
-?
+~ 行われた変更
 
 The {1} step after it goes, too.|The {1} steps after it go, too.
-?
+~ それ以降の {1} ステップも元に戻ります。
 
 {1} change after it goes, too. One of them is your own.|{1} changes after it go, too. One of them is your own.
-?
+~ それ以降の {1} 件の変更も元に戻ります。そのうち 1 件は自分の変更です。
 
 {1} changes after it go, too. {o} of them are your own.
-?
+~ それ以降の {1} 件の変更も元に戻ります。そのうち {o} 件は自分の変更です。
 
 Really take back my changes, too
-?
+~ 自分の変更も元に戻す
 
 Take this back
-?
+~ これを元に戻す
 
 Take back from here on
-?
+~ ここから後を元に戻す
 
 The setup is on the clipboard. Add it to the MCP servers of your AI program
-?
+~ 設定をクリップボードにコピーしました。AI プログラムの MCP サーバーに追加してください
 
 # ---- aide
 
 {n} part|{n} parts
-?
+~ 部品 {n} 個
 
 {n} track|{n} tracks
-?
+~ 配線 {n} 本
 
 {n} via|{n} vias
-?
+~ ビア {n} 個
 
 {n} wire|{n} wires
-?
+~ ワイヤー {n} 本
 
 {n} label|{n} labels
-?
+~ ラベル {n} 個
 
 {n} text|{n} texts
-?
+~ テキスト {n} 個
 
 {n} copper area|{n} copper areas
-?
+~ 導体ゾーン {n} 個
 
 {n} drawing|{n} drawings
-?
+~ 図形 {n} 個
 
 {n} × {1}
-?
+~ {n} × {1}
 
 {rest} more
-?
+~ 他 {rest} 件
 
 Change
-?
+~ 変更
 
 An AI program
-?
+~ AI プログラム
 
 {name} wants to work on this design. The star in the bar shows the question
-?
+~ {name} がこのデザインの編集を求めています。バーの星を押すと確認が表示されます
 
 {says}: {what}
-?
+~ {says}: {what}
 
 Part
-?
+~ 部品
 
 something was removed
-?
+~ 何かが削除されました
 
 1 thing on another sheet
-?
+~ 別のシートに 1 件
 
 {n} things on other sheets
-?
+~ 別のシートに {n} 件
 
 Taken back: {says}
-?
+~ 元に戻しました: {says}
 
 Taken back: {n} changes, from “{says}” on
-?
+~ 元に戻しました: 「{says}」以降の変更 {n} 件
 
 You moved the view, so it no longer follows the AI
-?
+~ 表示を動かしたため、AI を追わなくなりました
 
 {1} knows Falkonda now. Start it again if it is open.
-?
+~ {1} が Falkonda を使えるようになりました。開いている場合は再起動してください。
 
 {1} could not be connected: {why}. Copy the setup below and add it by hand.
-?
+~ {1} を接続できませんでした: {why}。下の設定をコピーし、手動で追加してください。
 
 # ---- alike
 
 value and footprint
-?
+~ 値とフットプリント
 
 value
-?
+~ 値
 
 footprint
-?
+~ フットプリント
 
 letters
-?
+~ 文字
 
 name
-?
+~ 名前
 
 width
-?
+~ 幅
 
 width and layer
-?
+~ 幅とレイヤー
 
 layer
-?
+~ レイヤー
 
 size
-?
+~ サイズ
 
 layer and width
-?
+~ レイヤーと幅
 
 size and layer
-?
+~ サイズとレイヤー
 
 All {1}: {2}
-?
+~ すべての{1}: {2}
 
 Same kind of part: {1}
-?
+~ 同じ種類の部品: {1}
 
 Same {1}: {2}
-?
+~ {1}が同じ: {2}
 
 Select something first, then all that are like it
-?
+~ 先に何かを選択してください。それと同じものがすべて選択されます
 
 on this sheet
-?
+~ このシートに
 
 on the board
-?
+~ 基板に
 
 Nothing else {place} is like this
-?
+~ {place}同じものは他にありません
 
 # ---- analyzer
 
 Coil at {1} on {2}
-?
+~ {1} のコイル ({2})
 
 Antenna of tracks
-?
+~ 配線によるアンテナ
 
 {name} on {on}
-?
+~ {name} ({on})
 
 At {1}
-?
+~ {1} で
 
 From {1} to {2}
-?
+~ {1} ～ {2}
 
 it is not on the board any more
-?
+~ もう基板上にありません
 
 Its chip has a capacitor inside. Type it above, from the data sheet, and the rest is told.
-?
+~ チップ内部にコンデンサがあります。データシートの値を上に入力すると、残りが計算されます。
 
 a coil for NFC is joined here. Open the coil's own board to see what it is, and which capacitor tunes it. A line this short does nothing at 13.56 MHz
-?
+~ ここに NFC 用のコイルが接続されています。コイル自体の基板を開くと、その特性と、同調用コンデンサの値が分かります。これほど短い線は 13.56 MHz では影響しません
 
 {1} to {2} MHz
-?
+~ {1} ～ {2} MHz
 
 For {range}.
-?
+~ {range} 用。
 
 For {range}, which is a guess: no name says what it is for. Pick another above.
-?
+~ {range} 用ですが、推測です。用途を示す名前がありません。上で別のものを選べます。
 
 Its best match is at {1} GHz, with {back} dB.
-?
+~ 最もよく整合するのは {1} GHz で、{back} dB です。
 
 It is too long for this band. Make it about {by} % shorter, or match it with parts.
-?
+~ この帯域には長すぎます。約 {by} % 短くするか、部品で整合させてください。
 
 It is too short for this band. Make it about {by} % longer, or match it with parts.
-?
+~ この帯域には短すぎます。約 {by} % 長くするか、部品で整合させてください。
 
 Against published antennas that were measured, the frequency was off by {OFF}.
-?
+~ 実測値が公開されているアンテナと比べた周波数の誤差は {OFF} でした。
 
 How deep the match is can't be promised on a small board: a cable or a hand on it is part of the antenna. Take the values as a start, and leave the places on the board.
-?
+~ 小さな基板では、整合の深さは保証できません。ケーブルや手が触れると、それもアンテナの一部になります。値は出発点とし、基板に整合部品の場所を残してください。
 
 Measure the first board, and lay its file over this.
-?
+~ 最初の基板を測定し、そのファイルをここに重ねてください。
 
 it has no pad on this net
-?
+~ このネットのパッドがありません
 
 The antenna is as its maker's file says, so with the ground of the maker's own test board.
-?
+~ アンテナの特性はメーカーのファイルによるもので、メーカーの評価基板のグランドでの値です。
 
 Only its maker knows how it radiates, so it is taken as perfect here. With the maker's file (.s1p) this gets real.
-?
+~ 放射特性はメーカーにしか分からないため、ここでは理想的なものとして扱います。メーカーのファイル (.s1p) があれば実際の値になります。
 
 it was stopped
-?
+~ 停止されました
 
 {part} % of the power gets into it, over the whole band
-?
+~ 帯域全体で電力の {part} % が入ります
 
 The line leads {part} % of the power to it, over the whole band
-?
+~ 帯域全体で電力の {part} % が線を通って届きます
 
 Nothing reaches it: a track is missing on the way, or a part in the line is not fitted.
-?
+~ 何も届きません。途中の配線がないか、線上の部品が未実装です。
 
 No small part would make that more than 3 % better.
-?
+~ 小さな部品を追加しても、改善は 3 % 以下です。
 
 Then {best} % get into it, and at least {real} % with parts that are 5 % off.
-?
+~ その場合 {best} % が入り、部品の誤差が 5 % でも {real} % 以上になります。
 
 There are no places for them yet. Add three beside the antenna: to ground, in the line, to ground.
-?
+~ 整合部品の場所がまだありません。アンテナの横に 3 つ追加してください: グランドへ、線に直列、グランドへ。
 
 Why: {why}.
-?
+~ 理由: {why}。
 
 Less than half of the power gets through
-?
+~ 通過する電力は半分未満です
 
 More than half of the power gets through up to {1}
-?
+~ {1} まで電力の半分以上が通過します
 
 More than half of the power gets through up to 10 GHz
-?
+~ 10 GHz まで電力の半分以上が通過します
 
 What comes back at this pad
-?
+~ このパッドに戻ってくる分
 
 Between the two lines of the pair, against 100 ohms.
-?
+~ ペアの 2 本の線の間、100 Ω 基準。
 
 Against 50 ohms.
-?
+~ 50 Ω 基準。
 
 Select a second pad with Shift to see what gets through.
-?
+~ Shift を押しながら 2 つ目のパッドを選択すると、通過する分が分かります。
 
 {mm} mm of it have no plane, so that piece is only about right.
-?
+~ そのうち {mm} mm はプレーンがないため、その部分はおおよその値です。
 
 Capacitor inside the chip
-?
+~ チップ内部のコンデンサ
 
 this program has a fault there
-?
+~ このプログラムに不具合があります
 
 {name} cannot be read: {e}
-?
+~ {name} を読み取れません: {e}
 
 Open a board first: this file is laid over what is calculated for it
-?
+~ 先に基板を開いてください。このファイルは計算結果に重ねて表示されます
 
 Analyzer
-?
+~ アナライザ
 
 In
-?
+~ 入力
 
 Out
-?
+~ 出力
 
 Ohms between its ends
-?
+~ 両端の間の抵抗
 
 {1}: {v} ohms
-?
+~ {1}: {v} Ω
 
 90 % gets in
-?
+~ 90 % が入る
 
 gets in
-?
+~ が入る
 
 gets through
-?
+~ が通過
 
 {1}: {part} % {what}
-?
+~ {1}: {part} % {what}
 
 Network analyzer
-?
+~ ネットワークアナライザ
 
 Looking for antennas on the board.
-?
+~ 基板上のアンテナを探しています。
 
 There is no antenna on this board. A module that has its own was measured by its maker. Keep its end free of copper.
-?
+~ この基板にアンテナはありません。アンテナ内蔵のモジュールはメーカーが測定済みです。その端の周囲には銅箔を置かないでください。
 
 Click a pad to see what comes back there, and a second one with Shift for what gets through.
-?
+~ パッドをクリックすると、そこに戻ってくる分が分かります。Shift を押しながら 2 つ目をクリックすると、通過する分が分かります。
 
 Following the waves through the antenna: {s} s. It takes 15 to 60.
-?
+~ アンテナを通る波を計算中: {s} 秒。15 ～ 60 秒かかります。
 
 Measuring
-?
+~ 測定中
 
 The board was changed since.
-?
+~ その後、基板が変更されました。
 
 Calculate again
-?
+~ 再計算
 
 This can't be measured: {e}.
-?
+~ 測定できません: {e}。
 
 Gets through
-?
+~ 通過
 
 Comes back
-?
+~ 反射
 
 Now
-?
+~ 現在
 
 With the right capacitor
-?
+~ 適切なコンデンサの場合
 
 With the parts below
-?
+~ 下の部品を付けた場合
 
 Measured, {1}
-?
+~ 測定値、{1}
 
 Parts to fit
-?
+~ 実装する部品
 
 {1}: {2} {sign} j{3} ohms
-?
+~ {1}: {2} {sign} j{3} Ω
 
 Impedance in ohms. The middle is a perfect match.
-?
+~ インピーダンス (Ω)。中央が完全な整合です。
 
 Overtones
-?
+~ 高調波
 
 A chip makes its frequency two and three times over, too, and the antenna sends that.
-?
+~ チップは基本周波数の 2 倍、3 倍の成分も出し、アンテナがそれを放射します。
 
 How much of that goes out
-?
+~ 放射される割合
 
 Following the waves: {s} s. It takes 15 to 60.
-?
+~ 波を計算中: {s} 秒。15 ～ 60 秒かかります。
 
 This can't be told: {e}.
-?
+~ 判断できません: {e}。
 
 How sure this is
-?
+~ 確からしさ
 
 lay over
-?
+~ 重ねる
 
 Lay a measured file over it…
-?
+~ 測定ファイルを重ねる…
 
 Take the measured file away
-?
+~ 測定ファイルを外す
 
 maker file
-?
+~ メーカーのファイル
 
 Take the maker's file…
-?
+~ メーカーのファイルを使う…
 
 Without the maker's file
-?
+~ メーカーのファイルを使わない
 
 # ---- app
 
 reading it failed unexpectedly
-?
+~ 予期しない問題で読み取れませんでした
 
 Your changes are back. Ctrl S saves them
-?
+~ 変更内容を復元しました。Ctrl S で保存します
 
 From an old KiCad. Ctrl S writes it as new files, the old ones stay
-?
+~ 古い KiCad のファイルです。Ctrl S で新しいファイルとして保存し、元のファイルは残ります
 
 Could not open {name}: {e}
-?
+~ {name} を開けませんでした: {e}
 
 {name} is a sheet of {1}, so all of it is open
-?
+~ {name} は {1} のシートなので、全体を開きました
 
 {unread} part of this file could not be read|{unread} parts of this file could not be read
-?
+~ このファイルの {unread} か所を読み取れませんでした
 
 This program has a fault, and something could not be worked out. Your work is still here.
-?
+~ このプログラムに不具合があり、計算できないものがありました。作業内容は残っています。
 
 Select a sheet first
-?
+~ 先にシートを選択してください
 
 This is the top sheet
-?
+~ これは最上位のシートです
 
 Select something first
-?
+~ 先に何かを選択してください
 
 In 3D you turn the board with the mouse
-?
+~ 3D では基板をマウスで回転します
 
 A folder with designs and libraries of another program
-?
+~ 別のプログラムのデザインとライブラリのフォルダー
 
 There is only one sheet
-?
+~ シートは 1 枚しかありません
 
 Sheets are in the schematic
-?
+~ シートは回路図にあります
 
 “{name}” works on the board
-?
+~ 「{name}」は基板で使います
 
 “{name}” works in the schematic
-?
+~ 「{name}」は回路図で使います
 
 . {keys} goes there
-?
+~ 。{keys} で移動します
 
 There are no parts yet. {1} places one
-?
+~ まだ部品がありません。{1} で配置します
 
 The board is still empty. {1} makes it from the schematic
-?
+~ 基板はまだ空です。{1} で回路図から作成します
 
 The board is still empty. Begin with a part in the schematic
-?
+~ 基板はまだ空です。回路図で部品を置くところから始めてください
 
 Select a wire, pin or label first, then press N
-?
+~ 先にワイヤー、ピン、ラベルのどれかを選択し、N を押してください
 
 Select a track, pad or via first, then press N
-?
+~ 先に配線、パッド、ビアのどれかを選択し、N を押してください
 
 There is nothing to select yet
-?
+~ 選択できるものがまだありません
 
 One of them is on a hidden layer
-?
+~ そのうち 1 つは非表示のレイヤーにあります
 
 {n} of them are on hidden layers
-?
+~ そのうち {n} 個は非表示のレイヤーにあります
 
 The graphics card cannot show these boards in 3D
-?
+~ このグラフィックカードでは、これらの基板を 3D で表示できません
 
 # ---- around
 
 Capacitor
-?
+~ コンデンサ
 
 Resistor
-?
+~ 抵抗
 
 Inductor
-?
+~ インダクタ
 
 Ferrite bead
-?
+~ フェライトビーズ
 
 Diode
-?
+~ ダイオード
 
 LED
-?
+~ LED
 
 Crystal
-?
+~ 水晶振動子
 
 Crystal {value}
-?
+~ 水晶振動子 {value}
 
 {1} × {one}
-?
+~ {1} × {one}
 
 ground
-?
+~ グランド
 
 supply
-?
+~ 電源
 
 pin {n}
-?
+~ ピン {n}
 
 signal
-?
+~ 信号
 
 pin {1}
-?
+~ ピン {1}
 
 {from} to {to}
-?
+~ {from} から {to}
 
 The datasheet has the right value.
-?
+~ 正しい値はデータシートにあります。
 
 {1} {2} to {3} {4}
-?
+~ {1} {2}、{3} から {4}
 
 This usually has a part around it. {keys} draws it
-?
+~ 通常、これには周辺部品が 1 個付きます。{keys} で描きます
 
 This usually has {n} parts around it. {keys} draws them
-?
+~ 通常、これには周辺部品が {n} 個付きます。{keys} で描きます
 
 Tick what to draw in the list at the right
-?
+~ 描くものを右の一覧で選んでください
 
 Nothing is missing around this chip
-?
+~ このチップの周辺に足りないものはありません
 
 No pins of these two belong together
-?
+~ この 2 つには、対応するピンがありません
 
 These two are joined already
-?
+~ この 2 つはすでに接続されています
 
 Select a chip to draw the parts it needs, or two chips to join them
-?
+~ チップを 1 つ選択すると必要な部品を、2 つ選択すると接続を描きます
 
 . {words}
-?
+~ 。{words}
 
 Drew {1}{runs}. Ctrl Z takes it back
-?
+~ {1}を描きました{runs}。Ctrl Z で元に戻せます
 
 Drew {first} and {last}{runs}. Ctrl Z takes them back
-?
+~ {first}と{last}を描きました{runs}。Ctrl Z で元に戻せます
 
 Drew {count} parts{runs}. Ctrl Z takes them back
-?
+~ {count} 個の部品を描きました{runs}。Ctrl Z で元に戻せます
 
 , and {1} more
-?
+~ 、他 {1} 件
 
 {gap}Draw {1} yourself{more}: {2}
-?
+~ {gap}{1}は自分で描いてください{more}: {2}
 
 1 wire
-?
+~ ワイヤー 1 本
 
 {count} wires
-?
+~ ワイヤー {count} 本
 
 Joined over {1} with {wires}. Ctrl Z takes it back
-?
+~ {1} で接続しました ({wires})。Ctrl Z で元に戻せます
 
 Every supply is fed by something already
-?
+~ すべての電源に供給元があります
 
 Drew {name}, where the power comes in
-?
+~ 電源の入口に {name} を描きました
 
 Draw it yourself: {1}
-?
+~ 自分で描いてください: {1}
 
 Connected to ground
-?
+~ グランドに接続しました
 
 Draw it yourself
-?
+~ 自分で描いてください
 
 Ctrl Z takes it back
-?
+~ Ctrl Z で元に戻せます
 
 Drew {memory}, where {chip} keeps its program. Ctrl Z takes it back
-?
+~ {chip} のプログラムを保存する {memory} を描きました。Ctrl Z で元に戻せます
 
 There is no room for it on this page, or pins of {chip} are in use already
-?
+~ このシートに空きがないか、{chip} のピンがすでに使われています
 
 There is no room for it on this page. Move something away from {chip}
-?
+~ このシートに空きがありません。{chip} の周囲から何かを移動してください
 
 Drew {list}, where the program goes into {chip}
-?
+~ {chip} にプログラムを書き込む {list} を描きました
 
 Drew {list} for the motors and for what steers them
-?
+~ モーターとその制御用に {list} を描きました
 
 Drew {list} with all open pins of {chip}
-?
+~ {chip} の空いているピンすべてに {list} を描きました
 
 There was no room for the rest
-?
+~ 残りを置く場所がありませんでした
 
 This could not be drawn: {e}
-?
+~ 描けませんでした: {e}
 
 The schematic changed meanwhile, so nothing was drawn
-?
+~ その間に回路図が変更されたため、何も描いていません
 
 Missing around it
-?
+~ 足りない周辺部品
 
 Draw this part
-?
+~ この部品を描く
 
 Draw these {n} parts
-?
+~ これら {n} 個の部品を描く
 
 Drawing…
-?
+~ 作図中…
 
 Join them over
-?
+~ 接続方法
 
 joined
-?
+~ 接続済み
 
 {n} wires
-?
+~ ワイヤー {n} 本
 
 # ---- arrival
 
 Everything came over. The project is in the new folder {name}
-?
+~ すべて取り込みました。プロジェクトは新しいフォルダー {name} にあります
 
 Brought over from {1}
-?
+~ {1} から取り込みました
 
 The project is in the new folder “{name}”, and these notes too
-?
+~ プロジェクトとこのメモは、新しいフォルダー「{name}」にあります
 
 Show the folder
-?
+~ フォルダーを表示
 
 # ---- aside
 
 The router stopped, so the tracks only follow
-?
+~ 自動配線が停止したため、配線は追従するだけです
 
 {words}. Ctrl Z takes it back
-?
+~ {words}。Ctrl Z で元に戻せます
 
 {1} is beside the board, so no track can reach it
-?
+~ {1} が基板の外にあるため、配線が届きません
 
 {1} parts are beside the board, so no track can reach them
-?
+~ {1} 個の部品が基板の外にあるため、配線が届きません
 
 No room here for a track of {one}
-?
+~ ここには {one} の配線の余裕がありません
 
 No room here for tracks of {one} and {two}
-?
+~ ここには {one} と {two} の配線の余裕がありません
 
 No room here for tracks of {one}, {two} and {1} more
-?
+~ ここには {one}、{two}、他 {1} 件の配線の余裕がありません
 
 # ---- asked
 
 Point at a part, a pin or a wire, then ask again.
-?
+~ 部品、ピン、ワイヤーのどれかを指して、もう一度尋ねてください。
 
 This board
-?
+~ この基板
 
 Working out why…
-?
+~ 理由を調べています…
 
 Show smaller boards
-?
+~ もっと小さい基板を表示
 
 {1} to {2} of {3}
-?
+~ {3} 件中 {1} ～ {2}
 
 Show the next ones
-?
+~ 次を表示
 
 Lesson: {1}
-?
+~ レッスン: {1}
 
 # ---- auto
 
 Route all
-?
+~ すべて配線
 
 Normal vias
-?
+~ 通常のビア
 
 The areas of copper join {1} well, for much current or heat
-?
+~ 大きな電流や熱のため、導体ゾーンが {1} をしっかりつなぎます
 
 matching the lengths of fast signals
-?
+~ 高速信号の長さを調整中
 
 laying areas of copper for supplies
-?
+~ 電源の導体ゾーンを作成中
 
 looking at currents and signals
-?
+~ 電流と信号を確認中
 
 placing the parts
-?
+~ 部品を配置中
 
 a smaller board
-?
+~ より小さい基板
 
 the smallest board
-?
+~ 最小の基板
 
 finishing the best ones
-?
+~ 最良の案を仕上げ中
 
 laying the tracks
-?
+~ 配線中
 
 Try {1} of at most {2}: {does}
-?
+~ {1} 回目 (最大 {2} 回): {does}
 
 Ends by itself, probably within {1}
-?
+~ 自動で終了します (残り約 {1})
 
 Ends by itself
-?
+~ 自動で終了します
 
 {1} s
-?
+~ {1} 秒
 
 {1} min
-?
+~ {1} 分
 
 {s} s
-?
+~ {s} 秒
 
 {1}:{2} min
-?
+~ {1}:{2}
 
 The tracks are being laid already. The panel at the right can stop it
-?
+~ すでに配線中です。右のパネルで停止できます
 
 The tracks come as soon as the parts have their places
-?
+~ 部品の場所が決まり次第、配線します
 
 Routing has stopped, as the board was changed. {keys} begins again
-?
+~ 基板が変更されたため、配線を停止しました。{keys} で再開します
 
 The board could not be routed: {e}
-?
+~ 基板を配線できませんでした: {e}
 
 Routing
-?
+~ 配線
 
 Looking at the board…
-?
+~ 基板を確認中…
 
 All {n} have a way. Making it shorter
-?
+~ {n} 本すべてに経路があります。短縮中
 
 {done} of {n} connections
-?
+~ 接続 {done} / {n}
 
 Stopping…
-?
+~ 停止中…
 
 Stop and keep these
-?
+~ 停止してこの結果を使う
 
 Nothing to route
-?
+~ 配線するものがありません
 
 All connected
-?
+~ すべて接続済み
 
 {1} of {n} connected
-?
+~ {n} 本中 {1} 本を接続
 
 No pads belong together yet.
-?
+~ 接続すべきパッドがまだありません。
 
 Every pad has its connection already.
-?
+~ すべてのパッドがすでに接続されています。
 
 {length} mm of track, {vias} vias, {1}
-?
+~ 配線 {length} mm、ビア {vias} 個、{1}
 
 {n}.
-?
+~ {n}。
 
 All vias go through the whole board. {keys} brings the others back.
-?
+~ すべてのビアが基板を貫通しています。{keys} で他の種類に戻せます。
 
 Wires in the schematic say which do.
-?
+~ どれがそうかは、回路図のワイヤーで分かります。
 
 Ground copper fills the free room, as short ways back make a quiet board.
-?
+~ 空いた場所はグランドの銅箔で埋めてあります。リターン経路が短いほど、ノイズの少ない基板になります。
 
 The lines of fast signals are equally long.
-?
+~ 高速信号の線はすべて同じ長さです。
 
 {right} of {all} fast connections are as long as they should be.
-?
+~ {all} 本の高速接続のうち {right} 本が適切な長さです。
 
 One via joins areas of copper on several layers.
-?
+~ ビア 1 個が複数のレイヤーの導体ゾーンをつないでいます。
 
 {n} of the vias join areas of copper on several layers, mostly ground.
-?
+~ ビアのうち {n} 個は、複数のレイヤーの導体ゾーン (主にグランド) をつないでいます。
 
 One via is in a pad: the factory has to fill it.
-?
+~ 1 個のビアがパッド内にあり、製造時に穴埋めが必要です。
 
 {n} vias are in pads: the factory has to fill them.
-?
+~ {n} 個のビアがパッド内にあり、製造時に穴埋めが必要です。
 
 Finding out what your wishes cost…
-?
+~ 希望の条件で何が犠牲になるかを調べています…
 
 {words}.
-?
+~ {words}。
 
 The same with normal vias
-?
+~ 通常のビアで同じ内容
 
 What I want
-?
+~ 希望の条件
 
 Start over, all new
-?
+~ 最初からやり直す
 
 Not good for currents and signals yet:
-?
+~ まだ電流や信号に問題があります:
 
 {says}.
-?
+~ {says}。
 
 Still open. A click goes there.
-?
+~ 未配線。クリックすると移動します。
 
 # ---- backdrill
 
 Wider than the hole by
-?
+~ 穴より大きくする量
 
 From this drill to other copper
-?
+~ このドリルから他の銅箔まで
 
 Left before the layer that stays
-?
+~ 残すレイヤーの手前の残り
 
 This needs a board
-?
+~ これには基板が必要です
 
 Finish the tracks first. Which part of a hole is needed depends on them
-?
+~ 先に配線を終えてください。穴のどの部分が必要かは配線で決まります
 
 This board has two layers, so its signals use the whole length of each hole
-?
+~ この基板は 2 層なので、信号は穴の全長を使います
 
 The holes could not be looked at
-?
+~ 穴を調べられませんでした
 
 A signal that leaves a hole halfway runs on to its end and comes back as an echo. A wider drill from outside takes that end away
-?
+~ 穴の途中で出る信号は、残りの端まで進んで反射して戻ります。外側から太いドリルで削ると、その端がなくなります
 
 Working out what the ends of the holes do…
-?
+~ 穴の残りの影響を計算中…
 
 Drill 1 hole back
-?
+~ 1 個の穴をバックドリル
 
 Drill {count} holes back
-?
+~ {count} 個の穴をバックドリル
 
 Done. The files for the board house have a drill file for each depth. Undo takes it back
-?
+~ 完了しました。基板メーカー向けデータに、深さごとのドリルファイルが入ります。元に戻すこともできます
 
 Leave all holes whole
-?
+~ すべての穴をそのままにする
 
 No hole is drilled back any more. Undo brings it back
-?
+~ バックドリルする穴はなくなりました。元に戻すと復活します
 
 Looking again…
-?
+~ 再確認中…
 
 The file becomes one of KiCad 10. Older ones don't know such holes
-?
+~ ファイルは KiCad 10 形式になります。それより古い版はこのような穴に対応していません
 
 The board was closed meanwhile
-?
+~ その間に基板が閉じられました
 
 The holes could not be changed: {e}
-?
+~ 穴を変更できませんでした: {e}
 
 drilled back
-?
+~ バックドリル済み
 
 too long, but it has to stay
-?
+~ 長すぎますが、残す必要があります
 
 {1} mm
-?
+~ {1} mm
 
 No hole can be made better by drilling
-?
+~ ドリルで改善できる穴はありません
 
 No hole needs it
-?
+~ 必要な穴はありません
 
 1 hole is worth drilling back
-?
+~ 1 個の穴はバックドリルする価値があります
 
 {n} holes are worth drilling back
-?
+~ {n} 個の穴はバックドリルする価値があります
 
 There is no fast signal on this board
-?
+~ この基板に高速信号はありません
 
 The {nets} fast nets don't mind the ends of their holes at these speeds
-?
+~ この速度では、{nets} 個の高速ネットに穴の残りの影響はありません
 
 Ends of up to {1} become {2} at most
-?
+~ 最大 {1} の残りが、最大 {2} になります
 
 Below is why they stay as they are
-?
+~ そのままにする理由は下にあります
 
 {1}: {what} on {2}
-?
+~ {1}: {what} ({2})
 
 no room, as other copper is too close to the drill
-?
+~ 余裕がありません。他の銅箔がドリルに近すぎます
 
 the other line of the pair has no room, and both have to be alike
-?
+~ ペアのもう一方の線に余裕がなく、両方を同じにする必要があります
 
 calculated, and the signal gets no better by it
-?
+~ 計算の結果、信号は改善しません
 
 the next layer is too close for a drill to stop in between
-?
+~ 次のレイヤーが近すぎて、ドリルを間で止められません
 
 {count} stay: {why}
-?
+~ {count} 個はそのまま: {why}
 
 1 hole
-?
+~ 穴 1 個
 
 {count} holes
-?
+~ 穴 {count} 個
 
 {holes} from {1} to {2}, {3} mm wide
-?
+~ {holes}、{1} から {2}、幅 {3} mm
 
 HOW FAST THE SIGNALS ARE
-?
+~ 信号の速度
 
 A board does not say it. Set the speed that yours have
-?
+~ 速度は基板からは分かりません。使用する速度を設定してください
 
 Only the selected nets, however fast they are
-?
+~ 速度に関係なく、選択したネットのみ
 
 Also where the signal gets no better by it
-?
+~ 信号が改善しない場所も含む
 
 Numbers as my board house wants them
-?
+~ 基板メーカーが求める形の数値
 
 1 net
-?
+~ 1 ネット
 
 {1} nets
-?
+~ {1} ネット
 
 {1} Gbit/s
-?
+~ {1} Gbit/s
 
 {nets}. Ends of holes up to {1} do no harm
-?
+~ {nets}。{1} までの穴の残りは問題ありません
 
 # ---- balance
 
 Finish the tracks first. The dots fill the room that they leave
-?
+~ 先に配線を終えてください。空いた場所をドットで埋めます
 
 The copper could not be looked at
-?
+~ 銅箔を調べられませんでした
 
 Where a layer is bare, tracks get too thick in the bath, and the board bends in the oven. Dots of copper that touch nothing help
-?
+~ 銅箔の少ないレイヤーでは、めっき時に配線が厚くなりすぎ、リフロー炉で基板が反ります。何にも触れない銅のドットが役立ちます
 
 The edge of the board is not closed. Close it first
-?
+~ 基板の外形が閉じていません。先に閉じてください
 
 Looking at the copper of each layer…
-?
+~ 各レイヤーの銅箔を確認中…
 
 Renew the dots
-?
+~ ドットを更新
 
 Add 1 dot
-?
+~ 1 個のドットを追加
 
 Add {count} dots
-?
+~ {count} 個のドットを追加
 
 Added. They go around whatever you change later. Undo takes them back
-?
+~ 追加しました。後で変更したものを自動でよけます。元に戻すこともできます
 
 Added. Undo takes them back
-?
+~ 追加しました。元に戻すこともできます
 
 Take them away
-?
+~ ドットを削除
 
 The dots are gone. Undo brings them back
-?
+~ ドットを削除しました。元に戻すと復活します
 
 These dots stay where they are. Add them when the tracks are finished
-?
+~ このドットは動きません。配線が終わってから追加してください
 
 The dots could not be changed: {e}
-?
+~ ドットを変更できませんでした: {e}
 
 bare
-?
+~ 銅箔なし
 
 40 %, good
-?
+~ 40 %、良好
 
 all copper
-?
+~ 全面銅箔
 
 {1} with its dots
-?
+~ ドットを含めて {1}
 
 {1} to about {2}
-?
+~ {1} から約 {2} へ
 
 squares
-?
+~ 四角形
 
 dots
-?
+~ ドット
 
 {1} {kind} of {2} mm, {3} mm apart
-?
+~ {2} mm の{kind} {1} 個、間隔 {3} mm
 
 No room for dots: tracks, or lines that need room around them
-?
+~ ドットを置く余裕がありません。配線や、周囲に空きが必要な線があります
 
 Fine as it is
-?
+~ このままで良好
 
 A lot, as a ground should have
-?
+~ 多め。グランドとして適切です
 
 LAYERS THAT GET DOTS
-?
+~ ドットを置くレイヤー
 
 by itself
-?
+~ 自動
 
 How much of a layer to cover
-?
+~ レイヤーを覆う割合
 
 How wide a dot is
-?
+~ ドットの幅
 
 From a dot to everything else
-?
+~ ドットから他のすべてまで
 
 Draw each dot, so that KiCad 10 can read them
-?
+~ KiCad 10 で読めるよう、ドットを 1 個ずつ描く
 
 # ---- battery
 
 Say which battery it is
-?
+~ バッテリーの種類を指定してください
 
 Say what a part takes
-?
+~ 部品の消費電流を指定してください
 
 Runs, {seconds} s
-?
+~ 動作中、{seconds} 秒
 
 The board runs from its battery with its real program, until it has slept and woken a few times. All that takes a current is counted.
-?
+~ 基板を実際のプログラムでバッテリー駆動し、数回スリープと復帰を繰り返すまで動かします。電流を消費するものはすべて計算します。
 
 Without its program the processor counts as if it always worked. With it the battery may last many times as long.
-?
+~ プログラムがないと、プロセッサは常に動作しているものとして計算します。プログラムがあれば、バッテリーは何倍も長持ちすることがあります。
 
 Run it from {name} instead, {what}
-?
+~ 代わりに {name} で動かす、{what}
 
 What would help most, each for itself
-?
+~ 最も効果のある対策 (それぞれ単独の場合)
 
 The whole board, by what its processor is at
-?
+~ 基板全体、プロセッサの状態別
 
 {1}, {2} of the time
-?
+~ {1}、時間の {2}
 
 No processor runs a program from it.
-?
+~ プログラムを実行しているプロセッサはありません。
 
 Below {1} V the first supply gets too low, with about {2} still in the battery. That part isn’t counted.
-?
+~ {1} V を下回ると最初の電源の電圧が足りなくなり、バッテリーには約 {2} が残ります。この分は含まれていません。
 
 The figure of {1} was written down from memory ({source}). Look into its data sheet.
-?
+~ {1} の数値は記憶に基づくものです ({source})。データシートで確認してください。
 
 On boards that others measured this was off by about a quarter at most, to both sides. A real battery also loses with age and in the cold.
-?
+~ 他の人が実測した基板では、誤差は上下とも最大で約 4 分の 1 でした。実際のバッテリーは、経年や低温でも容量が減ります。
 
 Nothing on the board looks like a battery. Type which one shall take its place, such as LiPo 1200 mAh, CR2032 or 3xAA.
-?
+~ 基板にバッテリーらしいものがありません。使うバッテリーを入力してください (例: LiPo 1200 mAh、CR2032、3xAA)。
 
 Type what is printed on it, such as LiPo 1200 mAh, CR2032 or 3xAA.
-?
+~ 印刷されている内容を入力してください (例: LiPo 1200 mAh、CR2032、3xAA)。
 
 Taken as {1}.
-?
+~ {1} として扱います。
 
 Taken as {1} at {name}.
-?
+~ {name} では {1} として扱います。
 
 Program
-?
+~ プログラム
 
 Choose…
-?
+~ 選択…
 
 none yet
-?
+~ まだありません
 
 What empties the battery
-?
+~ バッテリーを消費するもの
 
 Something else
-?
+~ その他
 
 While the board is awake
-?
+~ 基板の動作中
 
 While it sleeps
-?
+~ スリープ中
 
 {1} more
-?
+~ 他 {1} 件
 
 Not known
-?
+~ 不明
 
 {1}: {why}.
-?
+~ {1}: {why}。
 
 It takes
-?
+~ 消費
 
 # ---- bends
 
 Rigid-flex
-?
+~ リジッドフレキシブル
 
 {angle}° down
-?
+~ {angle}° 下へ
 
 {angle}° up
-?
+~ {angle}° 上へ
 
 The board is not flexible there from one edge to the other
-?
+~ そこは端から端までフレキシブルになっていません
 
 Flexible part   Pull it open, or click its corners   Esc puts the tool away
-?
+~ フレキシブル部分   ドラッグで広げるか、角をクリック   Esc でツールを終了
 
 Bend   Click on the flexible part. Pull for one at a slant   Esc puts the tool away
-?
+~ 曲げ   フレキシブル部分をクリック。斜めにするにはドラッグ   Esc でツールを終了
 
 Stiffener   Click a part, or pull a plate open   Esc puts the tool away
-?
+~ 補強板   部品をクリックするか、ドラッグで板を広げる   Esc でツールを終了
 
 Click for a corner, double click ends
-?
+~ クリックで角を追加、ダブルクリックで終了
 
 {1} {2}
-?
+~ {1} {2}
 
 Change how it bends
-?
+~ 曲げ方を変更
 
 This board is rigid
-?
+~ この基板はリジッドです
 
 A flexible part joins rigid ones in place of plugs and cables. Its copper goes through from one to the other, and it bends.
-?
+~ フレキシブル部分は、コネクタやケーブルの代わりにリジッドな部分同士をつなぎます。銅箔が端から端まで通り、曲げられます。
 
 It needs four copper layers, as two of them go on in the flexible part.
-?
+~ 導体レイヤーが 4 層必要です。そのうち 2 層がフレキシブル部分を通ります。
 
 Draw a flexible part
-?
+~ フレキシブル部分を描く
 
 Give it four layers
-?
+~ 4 層にする
 
 Or all of it is one thin film, which costs much less. Stiffeners make it hard where parts are.
-?
+~ または全体を 1 枚の薄いフィルムにします。はるかに安価です。部品のある場所は補強板で硬くします。
 
 Make all of it flexible
-?
+~ 全体をフレキシブルにする
 
 Bend
-?
+~ 曲げ
 
 Stiffener
-?
+~ 補強板
 
 Flexible
-?
+~ フレキシブル
 
 Pull it open over the part that is to bend, or click its corners.
-?
+~ 曲げたい部分の上にドラッグで広げるか、角をクリックします。
 
 Click on the flexible part. Pull to bend it at a slant.
-?
+~ フレキシブル部分をクリックします。斜めに曲げるにはドラッグします。
 
 Click a part to make the film hard under it, or pull a plate open.
-?
+~ 部品をクリックするとその下のフィルムを硬くします。ドラッグで板を広げることもできます。
 
 Now say where it bends.
-?
+~ 次に、曲げる場所を指定してください。
 
 Flexible parts
-?
+~ フレキシブル部分
 
 Bends
-?
+~ 曲げ
 
 {1}, {2}
-?
+~ {1}、{2}
 
 Stiffeners
-?
+~ 補強板
 
 Take it out
-?
+~ 取り除く
 
 These copper layers go on through it:
-?
+~ 次の導体レイヤーが通ります:
 
 Good for bends with a radius of {1} and more.
-?
+~ 半径 {1} 以上の曲げに適しています。
 
 Hatched copper in all of it
-?
+~ 全体をハッチングの銅箔にする
 
 Angle
-?
+~ 角度
 
 A bend can turn by up to {MOST_ANGLE}°
-?
+~ 曲げの角度は最大 {MOST_ANGLE}° です
 
 Radius inside
-?
+~ 内側の半径
 
 To the front
-?
+~ 表面側へ
 
 To the back
-?
+~ 裏面側へ
 
 Bends again and again in use
-?
+~ 使用中に繰り返し曲げる
 
 The copper is hatched here, as in all of the flexible part.
-?
+~ フレキシブル部分全体と同じく、ここの銅箔はハッチングです。
 
 Hatched copper
-?
+~ ハッチングの銅箔
 
 It takes {1} of the board.
-?
+~ 基板の {1} を使います。
 
 Lay its tracks well
-?
+~ 配線を適切に通す
 
 Straight over each bend, beside those of the other layers, and round where they turn.
-?
+~ 曲げの部分はまっすぐ横切り、他のレイヤーの配線とずらして、向きを変える所は丸くします。
 
 Crossed lines in place of solid copper bend better and don't crack. Leave it solid under fast signals.
-?
+~ べたの銅箔より格子状の方が曲がりやすく、割れません。高速信号の下はべたのままにしてください。
 
 Thickness
-?
+~ 厚さ
 
 On the front
-?
+~ 表面に
 
 On the back
-?
+~ 裏面に
 
 The film
-?
+~ フィルム
 
 , good for bends with a radius of {g} and more
-?
+~ 、半径 {g} 以上の曲げに適しています
 
 With {1} µm of copper{good}.
-?
+~ 銅箔 {1} µm{good}。
 
 It bends like this, and can be made.
-?
+~ この形に曲げられ、製造できます。
 
 It bends like this, can be made, and nothing is in the way when it is folded.
-?
+~ この形に曲げられ、製造でき、折り曲げたときに干渉もありません。
 
 See it folded
-?
+~ 折り曲げた状態を見る
 
 Flat
-?
+~ 平ら
 
 Folded
-?
+~ 折り曲げ
 
 {words} is no angle
-?
+~ {words} は角度ではありません
 
 {words} is no length
-?
+~ {words} は長さではありません
 
 Auto
-?
+~ 自動
 
 # ---- blocks
 
 there is no folder for your blocks
-?
+~ 自分のブロック用のフォルダーがありません
 
 Type a name for the block first
-?
+~ 先にブロックの名前を入力してください
 
 {name} is a block now. Ctrl Z takes it back
-?
+~ {name} をブロックにしました。Ctrl Z で元に戻せます
 
 {name} is a block now. All uses of it share {nets}
-?
+~ {name} をブロックにしました。すべての使用箇所で {nets} を共有します
 
 The board is still opening. Press Enter again in a moment
-?
+~ 基板をまだ開いています。少し待ってからもう一度 Enter を押してください
 
 {1} is kept for all your projects, with its finished layout
-?
+~ {1} を、完成したレイアウトとともに全プロジェクト用に保存しました
 
 {1} is kept for all your projects. Keep it again once it has tracks, and they go along
-?
+~ {1} を全プロジェクト用に保存しました。配線ができてからもう一度保存すると、配線も入ります
 
 You have a {title} already. Again to replace it
-?
+~ {title} はすでにあります。もう一度押すと置き換えます
 
 The same page once more. Its parts have numbers of their own
-?
+~ 同じシートをもう 1 枚。部品には別の番号が付きます
 
 The same page once more
-?
+~ 同じシートをもう 1 枚
 
 {1}. {why}
-?
+~ {1}。{why}
 
 {many} × {1}. {why}
-?
+~ {many} × {1}。{why}
 
 Check
-?
+~ 確認
 
 Find a block, or type a supply such as 12V battery, 5V at 3A, quiet
-?
+~ ブロックを探すか、「12V battery, 5V at 3A, quiet」のように電源を入力
 
 Name of the block, such as Power supply
-?
+~ ブロックの名前 (例: 電源)
 
 No blocks yet. Select parts first to make one
-?
+~ まだブロックがありません。先に部品を選択して作成してください
 
 Nothing found
-?
+~ 見つかりません
 
 Placed {name} with {count} part|Placed {name} with {count} parts
-?
+~ {name} を {count} 個の部品とともに配置しました
 
 In this design. A change to one changes all
-?
+~ このデザイン内。1 つを変更するとすべて変わります
 
 {n} times in this design. A change to one changes all
-?
+~ このデザイン内に {n} 個。1 つを変更するとすべて変わります
 
 Yours, with its finished layout
-?
+~ 自分のブロック、完成したレイアウト付き
 
 Yours
-?
+~ 自分のブロック
 
 Supply
-?
+~ 電源
 
 Compare {count} supplies for this
-?
+~ この条件の電源 {count} 種を比較
 
 Side by side: heat, ripple, size and price
-?
+~ 並べて比較: 発熱、リップル、サイズ、価格
 
 Turn {count} selected part into a block|Turn {count} selected parts into a block
-?
+~ 選択した {count} 個の部品をブロックにする
 
 Turn {count} selected part into “{name}”|Turn {count} selected parts into “{name}”
-?
+~ 選択した {count} 個の部品を「{name}」にする
 
 They get a page of their own. Here stays a box with their pins
-?
+~ 部品は専用のシートに移り、ここにはピンの付いた枠が残ります
 
 Keep “{name}” for other projects
-?
+~ 「{name}」を他のプロジェクト用に保存
 
 Then it is in this list in all your projects, with its tracks if it has some
-?
+~ すべてのプロジェクトのこの一覧に入り、配線があればそれも入ります
 
 # ---- bring
 
 and {more} more
-?
+~ 、他 {more} 件
 
 {name} could not be read: {e}
-?
+~ {name} を読み取れませんでした: {e}
 
 {name} could not be read: {FAULT}
-?
+~ {name} を読み取れませんでした: {FAULT}
 
 {name} could not be brought over: {e}
-?
+~ {name} を取り込めませんでした: {e}
 
 {name} could not be brought over: {FAULT}
-?
+~ {name} を取り込めませんでした: {FAULT}
 
 There are no designs or libraries in {name}
-?
+~ {name} にデザインもライブラリもありません
 
 {name} has files of {1}, which cannot be read yet
-?
+~ {name} には {1} のファイルがありますが、まだ読み取れません
 
 {n} files so far
-?
+~ これまでに {n} ファイル
 
 Looking through “{name}”
-?
+~ 「{name}」を調べています
 
 {1} of {2}: {3}
-?
+~ {2} 件中 {1} 件目: {3}
 
 Bringing over “{name}”
-?
+~ 「{name}」を取り込み中
 
 Stopped. What was done until then stays
-?
+~ 停止しました。それまでの結果は残ります
 
 {n} design|{n} designs
-?
+~ デザイン {n} 件
 
 {n} library of parts|{n} libraries of parts
-?
+~ 部品ライブラリ {n} 件
 
 {1} in “{name}”
-?
+~ 「{name}」に {1}
 
 The old files stay as they are.
-?
+~ 元のファイルはそのまま残ります。
 
 Each design becomes a project in the new folder “{name} (imported)”.
-?
+~ デザインはそれぞれ、新しいフォルダー「{name} (imported)」内のプロジェクトになります。
 
 The libraries become your own, for every project.
-?
+~ ライブラリは自分のものとして、すべてのプロジェクトで使えます。
 
 Bring all over
-?
+~ すべて取り込む
 
 Cancel
-?
+~ キャンセル
 
 {projects} project|{projects} projects
-?
+~ プロジェクト {projects} 件
 
 {libraries} library|{libraries} libraries
-?
+~ ライブラリ {libraries} 件
 
 Nothing
-?
+~ なし
 
 {1} from “{name}”
-?
+~ 「{name}」から {1}
 
 They are in the new folder “{folder}”, and notes about all of it too.
-?
+~ 新しいフォルダー「{folder}」にあり、全体についてのメモも入っています。
 
 The libraries could not be stored: {e}
-?
+~ ライブラリを保存できませんでした: {e}
 
 Library {1}: {n} symbol names a footprint that is in none of the libraries|Library {1}: {n} symbols name a footprint that is in none of the libraries
-?
+~ ライブラリ {1}: {n} 個のシンボルが、どのライブラリにもないフットプリントを参照しています
 
 Open
-?
+~ 開く
 
 Not brought over: {e}
-?
+~ 取り込めませんでした: {e}
 
 Library {1}
-?
+~ ライブラリ {1}
 
 {symbols} symbol|{symbols} symbols
-?
+~ シンボル {symbols} 個
 
 {footprints} footprint|{footprints} footprints
-?
+~ フットプリント {footprints} 個
 
 Everything came over
-?
+~ すべて取り込みました
 
 Nothing is missing. {n} note in its folder|Nothing is missing. {n} notes in its folder
-?
+~ 不足はありません。フォルダーにメモが {n} 件あります
 
 Missing: {1}
-?
+~ 不足: {1}
 
 Missing, with {n} more in its notes: {1}
-?
+~ 不足: {1} (メモにあと {n} 件)
 
 Files of {program}, which cannot be brought over yet
-?
+~ {program} のファイル。まだ取り込めません
 
 {why}: {1}
-?
+~ {why}: {1}
 
 # ---- broken
 
 The board has changed. Try all parts again first
-?
+~ 基板が変更されました。先にすべての部品をもう一度試してください
 
 {name} is written, with an empty column for who has checked each line
-?
+~ {name} に書き込みました。各行の確認者を記入する空の列があります
 
 Show it
-?
+~ 表示
 
 Show them
-?
+~ すべて表示
 
 {left} more line|{left} more lines
-?
+~ あと {left} 行
 
 {now} of {all}
-?
+~ {now} / {all}
 
 Try again
-?
+~ もう一度試す
 
 Something else is given
-?
+~ 条件が変わりました
 
 The board has changed
-?
+~ 基板が変更されました
 
 Each part is opened, shorted and turned round once, and the whole board is worked out again each time. Large boards take some minutes.
-?
+~ 各部品を 1 回ずつ開放、短絡、逆向きにし、そのたびに基板全体を計算し直します。大きな基板では数分かかります。
 
 {count} faults were tried, one at a time. {all} of them change something.
-?
+~ {count} 件の故障を 1 件ずつ試しました。そのうち {all} 件で何かが変わります。
 
 A test that measures at the places below finds {found} of the {all}
-?
+~ 下の場所を測るテストで、{all} 件中 {found} 件が見つかります
 
 , and {bad} of the {bads} that can burn, burst or kill other parts
-?
+~ 、焼損、破裂、他の部品の破壊につながる {bads} 件のうち {bad} 件も
 
 Where your test measures
-?
+~ テストで測る場所
 
 The places that you ticked, and the current of the supply.
-?
+~ 選んだ場所と、電源の電流。
 
 The test points of this board, and the current of its supply.
-?
+~ この基板のテストポイントと、電源の電流。
 
 This board has no test points. So its supplies count, and the current that it takes.
-?
+~ この基板にはテストポイントがないため、電源電圧と消費電流で判断します。
 
 {1}, which is selected
-?
+~ {1} (選択中)
 
 The usual places
-?
+~ 一般的な場所
 
 It would find more with these too, one after the other:
-?
+~ 次の場所も順に加えると、さらに見つかります:
 
 {count} more
-?
+~ あと {count} 件
 
 A fault that nobody sees waits for a second one.
-?
+~ 誰も気付かない故障は、次の故障を待つことになります。
 
 Test finds it
-?
+~ テストで見つかる
 
 Test misses it
-?
+~ テストで見逃す
 
 And {1} more, which are all in the table.
-?
+~ あと {1} 件。すべて表に入っています。
 
 Warmest: {1} at {2}, from {3}.
-?
+~ 最高温度: {1}、{2} ({3} のとき)。
 
 Warmest: {1} at {2}.
-?
+~ 最高温度: {1}、{2}。
 
 Does the test find it? {1}.
-?
+~ テストで見つかるか: {1}。
 
 {1} could notice it at pin {pin}, if its program looks.
-?
+~ プログラムで確認すれば、{1} がピン {pin} で気付けます。
 
 Takes harm too:
-?
+~ 次の部品も損傷:
 
 Not tried
-?
+~ 未実施
 
 {1}:
-?
+~ {1}:
 
 The supply gives at most
-?
+~ 電源の最大電流
 
 As usual
-?
+~ 標準
 
 0.5 A
-?
+~ 0.5 A
 
 2 A
-?
+~ 2 A
 
 10 A
-?
+~ 10 A
 
 What it gives into a short decides what gets hot.
-?
+~ 短絡時に流せる電流で、何が熱くなるかが決まります。
 
 Taken for granted
-?
+~ 前提条件
 
 Other voltages, and where the board is used, can be said under “Power and heat”.
-?
+~ 他の電圧や基板の使用環境は「電源・熱解析」で指定できます。
 
 # ---- buy
 
 Needed
-?
+~ 必要数
 
 At home
-?
+~ 手持ち
 
 In stock
-?
+~ 在庫
 
 Each
-?
+~ 単価
 
 Together
-?
+~ 合計
 
 Shop
-?
+~ ショップ
 
 none in stock
-?
+~ 在庫なし
 
 only {1} in stock
-?
+~ 在庫 {1} 個のみ
 
 price is for another number of pieces
-?
+~ 価格は別の数量のもの
 
 What is at home could not be kept: {1}
-?
+~ 手持ちの数を保存できませんでした: {1}
 
 Fill in 1 order number
-?
+~ 注文番号 1 件を記入
 
 Fill in {known} order numbers
-?
+~ 注文番号 {known} 件を記入
 
 For
-?
+~ 製作数
 
 boards
-?
+~ 枚
 
 Cheapest for each part
-?
+~ 部品ごとに最安
 
 All from {shop}
-?
+~ すべて {shop} から
 
 No price yet
-?
+~ 価格はまだありません
 
 Needs an order number
-?
+~ 注文番号が必要
 
 only {1}
-?
+~ {1} のみ
 
 Don’t buy it
-?
+~ 購入しない
 
 Order number
-?
+~ 注文番号
 
 Of the maker, such as RC0603FR-0710KL
-?
+~ メーカーの番号 (例: RC0603FR-0710KL)
 
 None
-?
+~ なし
 
 Use it
-?
+~ 使用
 
 Fits value and size. Shops may still not have it.
-?
+~ 値とサイズが合います。ショップにない場合もあります。
 
 Taken from the value. Put the whole number here, with its ending.
-?
+~ 値から取ったものです。末尾まで含む完全な番号をここに入力してください。
 
 Look for the part at a shop, and copy the number of its maker here. It goes into the schematic.
-?
+~ ショップで部品を探し、メーカーの番号をここにコピーしてください。回路図に記入されます。
 
 Open the schematic of this board to give it one.
-?
+~ 番号を付けるには、この基板の回路図を開いてください。
 
 Look at
-?
+~ 確認先
 
 Who has it
-?
+~ 取扱店
 
 What else fits
-?
+~ 代わりに使える部品
 
 No shop has told a price yet.
-?
+~ まだどのショップからも価格を得ていません。
 
 no price
-?
+~ 価格なし
 
 stock ?
-?
+~ 在庫 ?
 
 {1} there
-?
+~ そこに {1}
 
 No prices are known yet. Save the list, upload it at a shop, and open here what the shop makes of it. Or connect a shop with its free key, then the prices come by themselves.
-?
+~ まだ価格が分かりません。一覧を保存してショップにアップロードし、ショップが作った一覧をここで開いてください。無料のキーでショップに接続すると、価格が自動で入ります。
 
 Two shops let a program ask for prices with a free key of your own. The key stays on this computer. Only order numbers are sent, and only when you press “Ask the shops”.
-?
+~ 2 つのショップでは、自分の無料キーを使ってプログラムから価格を問い合わせられます。キーはこのコンピューターに残ります。送信するのは注文番号だけで、「ショップに問い合わせ」を押したときに限ります。
 
 Your country
-?
+~ 国
 
 Such as India or Germany
-?
+~ 例: India、Germany
 
 No store of its own. Take “Any other country”
-?
+~ 専用の店舗はありません。「その他の国」を選んでください
 
 Farnell, Newark and element14
-?
+~ Farnell、Newark、element14
 
 TME
-?
+~ TME
 
 Disconnect
-?
+~ 切断
 
 Get a free key
-?
+~ 無料のキーを取得
 
 Key
-?
+~ キー
 
 Token
-?
+~ トークン
 
 Secret
-?
+~ シークレット
 
 Paste it here
-?
+~ ここに貼り付け
 
 DigiKey, Mouser, LCSC and all others
-?
+~ DigiKey、Mouser、LCSC、その他
 
 They don’t let a program like this one ask. They all take a list, though: press “Save the list” beside your parts, upload it on the page of the shop, and drop the file that you get there on this window. Tables of Excel and CSV files work, also ones you wrote yourself.
-?
+~ このようなプログラムからの問い合わせは認めていませんが、一覧はどこも受け付けます。部品の横の「一覧を保存」を押し、ショップのページにアップロードして、そこで得たファイルをこのウィンドウにドロップしてください。Excel の表や CSV ファイル、自分で作ったものも使えます。
 
 {shop}, page for lists
-?
+~ {shop}、一覧のページ
 
 Forget it
-?
+~ 取り消す
 
 from today
-?
+~ 今日
 
 from yesterday
-?
+~ 昨日
 
 {n} days old
-?
+~ {n} 日前
 
 1 part
-?
+~ 1 部品
 
 {count} parts
-?
+~ {count} 部品
 
 List of {shop}: {parts}, {when}
-?
+~ {shop} の一覧: {parts}、{when}
 
 {reference} is not a part to buy
-?
+~ {reference} は購入する部品ではありません
 
 The prices could not be kept: {1}
-?
+~ 価格を保存できませんでした: {1}
 
 {shop} is connected
-?
+~ {shop} に接続しました
 
 The shops could not be asked: {FAULT}
-?
+~ ショップに問い合わせできませんでした: {FAULT}
 
 {name} can't be read: {1}
-?
+~ {name} を読み取れません: {1}
 
 {name} has no prices in it. It is a list to ask for them
-?
+~ {name} に価格が入っていません。これは問い合わせ用の一覧です
 
 {name} was read, but none of its parts are in this design
-?
+~ {name} を読み取りましたが、このデザインの部品はありませんでした
 
 {shop}: 1 of your parts is in this list
-?
+~ {shop}: この一覧に部品が 1 個あります
 
 {shop}: {n} of your parts are in this list
-?
+~ {shop}: この一覧に部品が {n} 個あります
 
 The schematic could not be changed: {e}
-?
+~ 回路図を変更できませんでした: {e}
 
 Give an order number
-?
+~ 注文番号を入力
 
 {name} is ready. Upload it on the page of a shop
-?
+~ {name} ができました。ショップのページにアップロードしてください
 
 {name} is ready, without {1}: no order number
-?
+~ {name} ができました。注文番号がないため {1} は入っていません
 
 Shops
-?
+~ ショップ
 
 Parts to buy
-?
+~ 購入する部品
 
 {1} of {2} answers
-?
+~ {2} 件中 {1} 件目が応答
 
 Back to the parts
-?
+~ 部品に戻る
 
 This design has no parts to buy yet. Place some first.
-?
+~ このデザインには購入する部品がまだありません。先に配置してください。
 
 Parts
-?
+~ 部品
 
 Order number or value
-?
+~ 注文番号または値
 
 Save the list…
-?
+~ 一覧を保存…
 
 Open a shop’s list…
-?
+~ ショップの一覧を開く…
 
 Asking…
-?
+~ 問い合わせ中…
 
 Ask the shops
-?
+~ ショップに問い合わせ
 
 Shops…
-?
+~ ショップ…
 
 Connect a shop…
-?
+~ ショップに接続…
 
 Together {1}
-?
+~ 合計 {1}
 
 from {1} shops, without shipping
-?
+~ {1} 店、送料別
 
 without shipping and tax
-?
+~ 送料・税別
 
 {n} of {1} kinds have no price yet
-?
+~ {1} 種類中 {n} 種類の価格がまだありません
 
 {n} kind of part has an order number now. Undo takes it back|{n} kinds of parts have an order number now. Undo takes them back
-?
+~ {n} 種類の部品に注文番号が付きました。元に戻すこともできます
 
 {1} could not be read: {why}
-?
+~ {1} を読み取れませんでした: {why}
 
 {1} is {2} now. Undo brings the old part back
-?
+~ {1} を {2} にしました。元に戻すと以前の部品になります
 
 {1} are {2} now. Undo brings the old parts back
-?
+~ {1} を {2} にしました。元に戻すと以前の部品になります
 
 Take another part
-?
+~ 別の部品を使う
 
 {1} left out of the parts list. Undo brings it back
-?
+~ {1} を部品表から外しました。元に戻すと復活します
 
 Leave out of the parts list
-?
+~ 部品表から外す
 
 The shops were asked today already, or no part has an order number
-?
+~ 今日はすでに問い合わせ済みか、注文番号のある部品がありません
 
 # ---- carry
 
 Loading a footprint from its pack
-?
+~ フットプリントをパックから読み込み中
 
 Loading {n} footprints from their packs
-?
+~ {n} 個のフットプリントをパックから読み込み中
 
 Saved, but its parts are not in the project: {why}
-?
+~ 保存しましたが、部品がプロジェクトに入っていません: {why}
 
 Saved, but not all is there: {why}
-?
+~ 保存しましたが、一部が足りません: {why}
 
 Saved, with its parts in the project
-?
+~ 部品をプロジェクトに入れて保存しました
 
 # ---- case_file
 
 {off} more stay off
-?
+~ あと {off} 件はオフのまま
 
 It works without a network and keeps what you tick
-?
+~ ネットワークなしで使え、チェックした内容を保持します
 
 Adobe Acrobat Reader turns it. Other programs show a still picture
-?
+~ Adobe Acrobat Reader では回転できます。他のプログラムでは静止画になります
 
 Open the board first. The schematic has no shape
-?
+~ 先に基板を開いてください。回路図には形がありません
 
 Writing the board with all its parts…
-?
+~ すべての部品を含む基板を書き込み中…
 
 {1} part|{1} parts
-?
+~ 部品 {1} 個
 
 “{name}” is written next to the board, with {parts}
-?
+~ 「{name}」を基板と同じ場所に書き込みました ({parts})
 
 {words}. {line}
-?
+~ {words}。{line}
 
 This could not be written: {1}
-?
+~ 書き込めませんでした: {1}
 
 The board could not be written
-?
+~ 基板を書き込めませんでした
 
 # ---- cased
 
 What you said about the case could not be kept: {e}
-?
+~ ケースに関する指定を保存できませんでした: {e}
 
 # ---- catch
 
 Snap and grid
-?
+~ スナップとグリッド
 
 Symbols and wires stay on a grid of 1.27 mm, as they meet nowhere else.
-?
+~ シンボルとワイヤーは 1.27 mm のグリッドに固定されます。そうしないとつながりません。
 
 Points of the grid
-?
+~ グリッドの点
 
 How far apart, in mm. Auto goes with the zoom.
-?
+~ 間隔 (mm)。「自動」はズームに従います。
 
 How far apart, in thousandths of an inch. Auto goes with the zoom.
-?
+~ 間隔 (1/1000 インチ)。「自動」はズームに従います。
 
 Pins, and ends of wires
-?
+~ ピンとワイヤーの端
 
 Pads, and ends and middles of lines
-?
+~ パッド、線の端と中点
 
 Hold Alt to leave both off for a moment.
-?
+~ Alt を押している間は両方ともオフになります。
 
 Moving never joins two nets
-?
+~ 移動で 2 つのネットがつながることはありません
 
 Parts make way for one that is put down
-?
+~ 置いた部品に他の部品が場所を空ける
 
 # ---- change
 
 Match lengths
-?
+~ 長さを揃える
 
 Update
-?
+~ 更新
 
 # ---- checks
 
 Part is not where it is wanted
-?
+~ 部品が指定の場所にありません
 
 Part is too tall
-?
+~ 部品が高すぎます
 
 Module does not fit into its pin rows
-?
+~ モジュールがピン列に合いません
 
 Size of a module is a guess
-?
+~ モジュールのサイズは推測値です
 
 Part is hidden under a module
-?
+~ 部品がモジュールの下に隠れています
 
 {net}, {1} too short
-?
+~ {net}、{1} 短すぎます
 
 {net}, {1} too long
-?
+~ {net}、{1} 長すぎます
 
 {net}, {1} shorter than the longest
-?
+~ {net}、最長の線より {1} 短い
 
 No edge is drawn yet
-?
+~ 基板外形がまだありません
 
 {part}, no pad {1}
-?
+~ {part}、パッド {1} なし
 
 It is {is} here. Rule {rule} wants at least {wants}
-?
+~ ここは {is} です。ルール {rule} は {wants} 以上を求めています
 
 It is {is} here. Rule {rule} wants at most {wants}
-?
+~ ここは {is} です。ルール {rule} は {wants} 以下を求めています
 
 It is {is} here. Net class {class} wants at least {wants}
-?
+~ ここは {is} です。ネットクラス {class} は {wants} 以上を求めています
 
 It is {is} here. Net class {class} wants at most {wants}
-?
+~ ここは {is} です。ネットクラス {class} は {wants} 以下を求めています
 
 It is {is} here. The rules of the board want at least {wants}
-?
+~ ここは {is} です。基板のルールは {wants} 以上を求めています
 
 It is {is} here. The rules of the board want at most {wants}
-?
+~ ここは {is} です。基板のルールは {wants} 以下を求めています
 
 {w}.
-?
+~ {w}。
 
 {name}. {off}{help}
-?
+~ {name}。{off}{help}
 
 The file with the rules is not used: {e}
-?
+~ ルールのファイルは使われていません: {e}
 
 {more} more things are too close to each other than listed here
-?
+~ ここに示すほかに、近すぎるものがあと {more} か所あります
 
 Both pads belong to one part, whose footprint is made like that. Say that this is fine, or choose another footprint.
-?
+~ 両方のパッドが 1 つの部品のもので、フットプリントがそう作られています。問題ないと指定するか、別のフットプリントを選んでください。
 
 Press O and draw where the board ends. The factory cuts it there.
-?
+~ O を押して基板の端を描いてください。工場はそこで切断します。
 
 Take a lower part, put it on the other side, or allow more height at the board's edge (O).
-?
+~ もっと低い部品を使うか、反対の面に置くか、基板の端の設定 (O) で許容する高さを増やしてください。
 
 Draw a wire to it. If it stays open on purpose, put a “Not used” mark on it.
-?
+~ ワイヤーを接続してください。意図して空けておく場合は「未使用」マークを付けてください。
 
 This input gets no signal. Join it to an output, or to a supply through a resistor.
-?
+~ この入力には信号が来ません。出力に接続するか、抵抗を通して電源に接続してください。
 
 No connector, battery or regulator is on this supply. Join it to one, or place the power symbol PWR_FLAG where its power comes in.
-?
+~ この電源にコネクタ、バッテリー、レギュレータがありません。どれかに接続するか、電源の入口に電源シンボル PWR_FLAG を置いてください。
 
 Two pins of these types work against each other on one net.
-?
+~ 1 つのネットで、これらの種類の 2 つのピンが互いに衝突します。
 
 The label on the page and the pin of the sheet symbol above need the same name.
-?
+~ このシートのラベルと、上の階層のシートシンボルのピンは、同じ名前にする必要があります。
 
 Move the label onto a wire or a pin.
-?
+~ ラベルをワイヤーかピンの上に移動してください。
 
 Nothing else has this name. Check the spelling, or label the other end, too.
-?
+~ 他にこの名前のものがありません。つづりを確認するか、反対の端にもラベルを付けてください。
 
 Take away the mark, or the wire at this pin.
-?
+~ マークか、このピンのワイヤーを削除してください。
 
 This mark belongs on the end of a pin. Move or delete it.
-?
+~ このマークはピンの端に付けるものです。移動するか削除してください。
 
 This wire leads nowhere. Join its ends to something, or delete it.
-?
+~ このワイヤーはどこにもつながっていません。両端を何かに接続するか、削除してください。
 
 One end hangs free. Join it to something, or shorten it.
-?
+~ 片方の端がつながっていません。何かに接続するか、短くしてください。
 
 It may look joined and not be. Move it onto the grid, where all pins meet.
-?
+~ つながって見えても、つながっていない場合があります。すべてのピンが合うグリッド上に移動してください。
 
 Number the parts to give each one a name of its own.
-?
+~ 部品に番号を付けて、それぞれに固有の名前を与えてください。
 
 Two parts have one name. Rename one, or number the parts.
-?
+~ 2 つの部品が同じ名前です。片方の名前を変更するか、部品に番号を付けてください。
 
 Only one of these names is used for the net. Keep that one.
 ?
