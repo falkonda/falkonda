@@ -14,13 +14,16 @@ const PARTLY: [&str; 2] = ["Transistor_BJT", "Transistor_FET"];
 
 /// KiCad's have anode and cathode the wrong way round in the names of their pins, or none for the common one:
 /// their own names, and those of the same symbol for usual diodes, say otherwise. Ours are right.
-const MISNAMED: [&str; 5] = [
+const MISNAMED: [&str; 7] = [
     "D_Dual_Series_AKC_Split",
     "D_Schottky_Dual_Series_",
     "D_Schottky_Dual_CommonCathode_KAA_",
     "D_Zener_Dual_CommonCathode_KAA_",
     // Its sheet has the LED between pins 2 (-) and 3 (+), as its drawing in KiCad.
     "SW_MEC_5",
+    // Two cathodes and two outputs, where the sheets have anode, cathode, base and output.
+    "6N138",
+    "6N139",
 ];
 
 #[derive(Debug, Clone, PartialEq)]
@@ -137,10 +140,17 @@ fn pins_are_where_kicad_has_them() {
                 kicads.silent = [true, false];
             }
             let is_named = library.name.starts_with("Transistor_")
-                || ["Diode", "Diode_Bridge", "LED"].contains(&library.name);
-            if ours != kicads && (is_named || MISNAMED.iter().any(|m| name.starts_with(m))) {
+                || ["Diode", "Diode_Bridge", "LED", "Isolator"].contains(&library.name);
+            let is_misnamed = MISNAMED.iter().any(|m| name.starts_with(m));
+            if ours != kicads && (is_named || is_misnamed) {
                 // All but the names has to be the same.
                 for (theirs, our) in kicads.pins.iter_mut().zip(&ours.pins) {
+                    if library.name == "Isolator"
+                        && !["", "~"].contains(&&*theirs.name)
+                        && !is_misnamed
+                    {
+                        continue;
+                    }
                     if is_named && theirs.name != our.name {
                         println!("{name} {}: {:?} is {}", our.number, theirs.name, our.name);
                     }

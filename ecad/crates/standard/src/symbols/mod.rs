@@ -125,6 +125,11 @@ pub fn symbols() -> Vec<Symbols> {
             symbols: table::read(include_str!("timer.txt")),
         },
         Symbols {
+            name: "Isolator",
+            description: "Optocouplers and digital isolators",
+            symbols: table::read(include_str!("isolator.txt")),
+        },
+        Symbols {
             name: "Regulator_Linear",
             description: "Linear voltage regulators by their order numbers",
             symbols: table::read(include_str!("regulator_linear.txt")),
