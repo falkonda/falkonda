@@ -145,7 +145,9 @@ fn walk_in(tokens: TokenStream, found: &mut Found, silent: bool, with: &str) -> 
                     let sense = inside.windows(2).find(|w| matches!(&w[0], TokenTree::Ident(a) if a == "as")).and_then(|w| literal(&w[1]));
                     let key = pattern::key(&text).map_err(|e| format!("line {line}: {e}"))?;
                     found.told.push(Told { line, key, sense: sense.unwrap_or_default() });
-                    walk(inside.into_iter().skip(1).collect(), found, silent)?;
+                    // the sense is for who translates
+                    let at = inside.iter().position(|t| matches!(t, TokenTree::Ident(a) if a == "as")).filter(|i| inside.get(i + 1).and_then(literal).is_some());
+                    walk(inside.into_iter().enumerate().filter(|(i, _)| *i > 0 && at.is_none_or(|a| *i != a + 1)).map(|t| t.1).collect(), found, silent)?;
                 } else if name == "word" {
                     let key = text.map(|t| pattern::plain_key(&t)).unwrap_or_default();
                     found.told.push(Told { line: g.span_open().start().line, key, sense: String::new() });

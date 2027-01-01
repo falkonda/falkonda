@@ -167,3 +167,12 @@ fn keys_lists_and_the_room_around_a_text_fit_the_language() {
     let (zh, _) = Language::read("zh", "small: and = 和\n\nOpen\n~ 打开\n");
     assert_eq!(Said::names(["R1", "R2"], " and ").shown(&zh), "R1和R2");
 }
+
+/// The sense of a text is for who translates, never a text by itself.
+#[cfg(feature = "tool")]
+#[test]
+fn a_sense_is_not_a_forgotten_text() {
+    let q = ecad_say::source::look(r#"fn a() { b(say!("flat", as "a surface that does not bend")); c(say!("{} of {}", f("Left alone"), 2)); }"#).unwrap();
+    assert_eq!(q.told[0].sense, "a surface that does not bend");
+    assert_eq!(q.forgotten.iter().map(|b| &b.text[..]).collect::<Vec<_>>(), ["Left alone"]);
+}
