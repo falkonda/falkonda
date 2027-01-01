@@ -387,11 +387,26 @@ impl Task {
         self.classes.len() - 1
     }
 
+    /// The via that a pad was led out to. From there a pair can start on all layers.
+    fn way_down(&self, pad: u32) -> Option<u32> {
+        const NEAR: f64 = 1_000_000.0;
+        let own = &self.pins[pad as usize];
+        if own.layers().count_ones() > 1 {
+            return None;
+        }
+        let far = |p: u32| (self.pins[p as usize].center - own.center).length();
+        let is_it = |p: &u32| {
+            let pin = &self.pins[*p as usize];
+            !pin.is_pad && pin.group == own.group && pin.layers().count_ones() > 1 && far(*p) < NEAR
+        };
+        self.nets[own.net as usize].pins.iter().copied().filter(is_it).min_by(|a, b| far(*a).total_cmp(&far(*b)))
+    }
+
     /// The pads of both nets that lie next to each other.
     fn stations(&self, pair: &Pair) -> Vec<Station> {
         let pads = |net: u32| -> Vec<u32> {
             let pins = self.nets[net as usize].pins.iter().copied();
-            pins.filter(|&p| self.pins[p as usize].is_pad).collect()
+            pins.filter(|&p| self.pins[p as usize].is_pad).map(|p| self.way_down(p).unwrap_or(p)).collect()
         };
         let [ps, ns] = pair.nets.map(pads);
         let far = |a: u32, b: u32| (self.pins[a as usize].center - self.pins[b as usize].center).length();

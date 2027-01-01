@@ -111,8 +111,8 @@ pub struct Site {
 
 /// Finds the middles between the balls of a chip.
 fn find_sites(task: &mut Task, balls: &[Vec2], pitch: f64, layers: u32) {
-    /// So many of the four balls around it have to be there.
-    const LEAST: usize = 3;
+    /// So many of the four balls around it have to be there. Between the two halves of a memory chip there are only two.
+    const LEAST: usize = 2;
     // The chip may be turned by any angle.
     let near = |a: Vec2| balls.iter().map(move |&b| b - a).filter(|d| (0.95..1.05).contains(&(d.length() / pitch)));
     let Some(u) = balls.iter().find_map(|&a| near(a).next()) else { return };
@@ -126,7 +126,14 @@ fn find_sites(task: &mut Task, balls: &[Vec2], pitch: f64, layers: u32) {
             around.entry((key(u), key(v))).or_insert((0, at)).0 += 1;
         }
     }
-    let mut at: Vec<Vec2> = around.into_values().filter(|a| a.0 >= LEAST).map(|a| a.1).collect();
+    let u1 = u.scaled(1.0 / u.length());
+    let turned = |p: Vec2| Vec2::new(p.x * u1.x + p.y * u1.y, p.y * u1.x - p.x * u1.y);
+    let (mut low, mut high) = (Vec2::new(f64::INFINITY, f64::INFINITY), Vec2::new(f64::NEG_INFINITY, f64::NEG_INFINITY));
+    for b in balls.iter().map(|&b| turned(b)) {
+        (low, high) = (Vec2::new(low.x.min(b.x), low.y.min(b.y)), Vec2::new(high.x.max(b.x), high.y.max(b.y)));
+    }
+    let is_inside = |p: Vec2| p.x > low.x && p.x < high.x && p.y > low.y && p.y < high.y;
+    let mut at: Vec<Vec2> = around.into_values().filter(|a| a.0 >= LEAST && is_inside(turned(a.1))).map(|a| a.1).collect();
     at.sort_by(|a, b| a.x.total_cmp(&b.x).then(a.y.total_cmp(&b.y)));
     let chip = task.sites.last().map_or(0, |s| s.chip + 1);
     task.sites.extend(at.into_iter().map(|at| Site { at, pitch, balls: layers, chip }));

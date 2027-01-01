@@ -509,7 +509,7 @@ impl<'a> Router<'a> {
 
     /// Shares out the layers and lanes of a large board before the exact ways are searched.
     fn look_over(&mut self, nets: &[u32]) {
-        if self.task.is_huge() {
+        if self.task.is_huge() && std::env::var_os("PLAN").is_some() {
             let costs = |n: u32| self.own_costs(n).unwrap_or_else(|| self.costs.clone());
             self.overview = Some(Arc::new(crate::overview::plan(self.task, &self.maps, nets, costs, |what| self.say(|| what.clone()))));
             if std::env::var_os("ONLY_OVERVIEW").is_some() { std::process::exit(0) }
@@ -2422,6 +2422,7 @@ impl<'a> Router<'a> {
     /// The same for a pair, once it has its two lines. Next to vias these need more room in some places
     /// than the wide track had, and less in others.
     pub fn set_lines(&mut self, net: u32, lines: &[Vec<Piece>; 2]) {
+        self.free_lines(net);
         let mut spans = Vec::new();
         for p in lines.iter().flatten() {
             let class = self.task.nets[p.net as usize].class;
@@ -2443,6 +2444,7 @@ impl<'a> Router<'a> {
 
     /// Gives a net the ways back that it had before.
     pub fn put_back(&mut self, net: u32, old: NetRoute) {
+        self.free_lines(net);
         self.maps.change(&self.routes[net as usize].spans, &old.spans);
         self.routes[net as usize] = old;
     }

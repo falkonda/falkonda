@@ -182,6 +182,7 @@ pub fn lead_out(task: &Task) -> Copper {
         };
         // Those at the rim get out without a via.
         let mut led: Vec<(u32, Vec2)> = pins.iter().map(|p| &task.pins[p.0 as usize]).filter(|p| row_of(p.center) == 0).map(|p| (p.net, p.center)).collect();
+        let pair_of: HashMap<u32, u32> = task.pairs.iter().flat_map(|p| [(p.nets[0], p.nets[1]), (p.nets[1], p.nets[0])]).collect();
         let mut balls = Vec::new();
         for (i, around) in &pins {
             let pin = &task.pins[*i as usize];
@@ -195,7 +196,16 @@ pub fn lead_out(task: &Task) -> Copper {
             let gap = task.gap_at([net.class; 2], layers, pin.center).track;
             let passing = lanes(pitch - pin.width, net.neck[layer], gap);
             let on_top = rows.unwrap_or(1 + passing);
-            if row == 0 || row < on_top && net.planes.is_empty() {
+            // Lines of a pair stay together: both leave on top, or both go down.
+            let mate = pair_of.get(&pin.net).and_then(|&other| {
+                let near = pins.iter().map(|p| &task.pins[p.0 as usize]).filter(|p| p.net == other);
+                near.map(|p| ((p.center - pin.center).length(), row_of(p.center))).filter(|m| m.0 < 2.5 * pitch).min_by(|a, b| a.0.total_cmp(&b.0)).map(|m| m.1)
+            });
+            let is_on_top = match mate {
+                Some(other) if std::env::var_os("BOTH").is_some() => row.max(other) == 0,
+                _ => row == 0 || row < on_top && net.planes.is_empty(),
+            };
+            if is_on_top {
                 continue;
             }
             let others = || net.pins.iter().map(|&p| &task.pins[p as usize]).filter(|p| p.layers().count_ones() > 1);
