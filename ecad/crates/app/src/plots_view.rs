@@ -1,6 +1,6 @@
 //! The panel with the plots of a circuit: what is asked at the left, the plots at the right.
 
-use ecad_say::{Said, Say, say};
+use ecad_say::{Said, Say, Word, say};
 use crate::app::App;
 use crate::chart::{self, Trace};
 use crate::input::Key;
@@ -55,26 +55,25 @@ fn lines(ui: &mut Ui, at: Area, y: &mut f32, all: &[Said], color: Color) {
 }
 
 /// Parts of which the same is said, on one line: `D1, D2: a common silicon diode`.
-fn by_reason(all: &[String]) -> Vec<Said> {
+fn by_reason(all: &[(String, Said)]) -> Vec<Said> {
     const SEEN: usize = 12;
-    let mut groups: Vec<(&str, Vec<&str>)> = Vec::new();
-    for words in all {
-        let (part, why) = words.split_once(": ").unwrap_or(("", words));
+    let mut groups: Vec<(&Said, Vec<&str>)> = Vec::new();
+    for (part, why) in all {
         match groups.iter_mut().find(|g| g.0 == why) {
             Some(group) => group.1.push(part),
             None => groups.push((why, vec![part])),
         }
     }
-    let line = |(why, mut parts): (&str, Vec<&str>)| {
+    let line = |(why, mut parts): (&Said, Vec<&str>)| {
         parts.sort_by_key(|p| {
             let letters = p.trim_end_matches(|c: char| c.is_ascii_digit());
             (letters.to_owned(), p[letters.len()..].parse::<u64>().unwrap_or(0))
         });
-        let why = why.strip_prefix("it has ").unwrap_or(why);
+        let why = if *why == "it has no simulation model" { say!("no simulation model") } else { why.clone() };
         let more = parts.len().saturating_sub(SEEN);
         parts.truncate(SEEN);
         match (parts[..] == [""], more) {
-            (true, _) => Said::from(why.to_owned()),
+            (true, _) => why,
             (_, 0) => say!("{}: {why}", parts.join(", ")),
             _ => say!("{} and {more} more: {why}", parts.join(", ")),
         }
@@ -284,7 +283,7 @@ impl Plots {
         }
         self.signals(ui, at, y, goal);
         let Some(f) = &self.found else { return };
-        let odd = on_board(f).map(|b| b.problems.iter().chain(&b.record.problems).cloned().map(Said::from).collect::<Vec<_>>()).unwrap_or_default();
+        let odd = on_board(f).map(|b| b.problems.iter().chain(&b.record.problems).cloned().collect::<Vec<_>>()).unwrap_or_default();
         if !odd.is_empty() && self.sees_board() {
             head(ui, at, y, say!("On the board"));
             lines(ui, at, y, &odd, theme::WARNING);
@@ -426,8 +425,11 @@ impl Plots {
         ui.text(row, Side::Right, &value, text(theme::SMALL, theme::TEXT));
         if !is_nothing {
             let axis = (b.record.axis.len() > 1).then_some(b.record.unit);
-            let why = apart.why().map(|w| format!(". Copper: {w}")).unwrap_or_default();
-            let words = format!("{}{why}", apart.says(axis)).replace(" u", " µ");
+            let write = |unit: Unit, v: f64| unit.write(v).replace(" u", " µ");
+            let words = match apart.why(write) {
+                Some(why) => say!("{}. Copper: {why}", apart.says(axis, write)),
+                None => apart.says(axis, write),
+            };
             let place = Area::new(at.x + 30.0, *y, at.w - 44.0, 1e4);
             *y += ui.paragraph(place, &words, 15.0, small) + 3.0;
         }
@@ -793,7 +795,7 @@ fn from_what(ui: &mut Ui, at: Area, y: &mut f32, r: &Range) {
     let place = Area::new(at.x + 30.0, *y, at.w - 44.0, 1e4);
     let [a, b] = [r.least, r.most].map(|v| rounded(v, r.unit));
     let from: Vec<String> = r.matters.iter().take(3).map(|m| format!("{} {:.0} %", m.name, 100.0 * m.share)).collect();
-    let words = say!("{}: {a} to {b}, from {}", r.words, from.join(", "));
+    let words = say!("{}: {a} to {b}, from {}", Word(r.words), from.join(", "));
     *y += ui.paragraph(place, &words, 15.0, text(theme::SMALL, theme::QUIET)) + 3.0;
 }
 
@@ -861,7 +863,7 @@ fn traces<'a>(found: &'a Found, shown: &[String], curves: &[&'a Curve], is_phase
         // A sweep within a sweep is a line for each value of the outer one.
         for (i, outer) in base.outer.iter().enumerate() {
             let part = i * run..(i + 1) * run;
-            let end = (base.outer.len() <= 2 * NAMED).then(|| ecad_simulate::short(*outer));
+            let end = (base.outer.len() <= 2 * NAMED).then(|| Said::measure(ecad_simulate::short(*outer)));
             out.push(Trace { color, width: 1.5, x: &base.axis[part.clone()], y: y[part].to_vec(), band: &[], end });
         }
     }
@@ -895,8 +897,8 @@ mod tests {
 
     #[test]
     fn parts_with_the_same_reason_are_on_one_line() {
-        let all = ["J10: it has no simulation model", "D1: a light", "J2: it has no simulation model", "odd"];
-        let lines = by_reason(&all.map(str::to_owned));
+        let all = [("J10", "it has no simulation model"), ("D1", "a light"), ("J2", "it has no simulation model"), ("", "odd")];
+        let lines = by_reason(&all.map(|(part, why)| (part.to_owned(), Said::from(why))));
         assert_eq!(lines, ["J2, J10: no simulation model", "D1: a light", "odd"]);
     }
 }

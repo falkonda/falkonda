@@ -1,5 +1,6 @@
 //! Does it, and says what came of it.
 
+use ecad_say::{Said, say};
 use crate::libraries;
 use crate::look::{Design, Plan};
 use ecad_formats::{Goal, Imported, Level, free_folder, import};
@@ -36,12 +37,12 @@ pub struct Done {
     /// The folder with all projects.
     pub folder: PathBuf,
     /// Each design with its project, or why there is none.
-    pub designs: Vec<(Design, Result<Imported, String>)>,
+    pub designs: Vec<(Design, Result<Imported, Said>)>,
     pub libraries: Vec<LibraryDone>,
     /// Why the libraries could not be stored.
-    pub library_error: Option<String>,
+    pub library_error: Option<Said>,
     /// What could not be brought over, with the reason.
-    pub left: Vec<(PathBuf, String)>,
+    pub left: Vec<(PathBuf, Said)>,
 }
 
 /// A library that is one of the user's own now.
@@ -115,7 +116,7 @@ impl Plan {
             match catch_unwind(libraries) {
                 Ok(Ok(libraries)) => out.libraries = libraries,
                 Ok(Err(e)) if e.kind() == io::ErrorKind::Interrupted => return Err(e),
-                Ok(Err(e)) => out.library_error = Some(e.to_string()),
+                Ok(Err(e)) => out.library_error = Some(Said::known(e.to_string())),
                 Err(e) => out.library_error = Some(said(&*e)),
             }
             Ok(out)
@@ -123,13 +124,13 @@ impl Plan {
         folder.clone_into(&mut out.folder);
         out.left.clone_from(&self.unreadable);
         for (program, files) in &self.others {
-            let why = format!("Files of {program}, which cannot be brought over yet");
+            let why = say!("Files of {program}, which cannot be brought over yet");
             out.left.extend(files.iter().map(|f| (f.clone(), why.clone())));
         }
         if store.is_none() && !self.libraries.is_empty() {
             let files = self.libraries.iter().flatten().map(|f| f.shown.clone());
-            let why = "Libraries, where only designs were wanted";
-            out.left.extend(files.map(|f| (f, why.to_owned())));
+            let why = say!("Libraries, where only designs were wanted");
+            out.left.extend(files.map(|f| (f, why.clone())));
         }
         fs::write(folder.join(NOTES), out.to_string())?;
         Ok(out)
@@ -137,13 +138,13 @@ impl Plan {
 }
 
 /// Imports one design. An error of ours in one of them must not end the others.
-fn bring(design: &Design, folder: &Path) -> Result<Imported, String> {
+fn bring(design: &Design, folder: &Path) -> Result<Imported, Said> {
     let goal = folder.join(&design.goal);
     let done = catch_unwind(AssertUnwindSafe(|| import(&design.file, Goal::Folder(&goal))));
     let why = match done {
         Ok(Ok(Some(done))) => return Ok(done),
-        Ok(Ok(None)) => "The file cannot be read. It may be damaged, or of another version".into(),
-        Ok(Err(e)) => e.to_string(),
+        Ok(Ok(None)) => say!("The file cannot be read. It may be damaged, or of another version"),
+        Ok(Err(e)) => Said::known(e.to_string()),
         Err(e) => said(&*e),
     };
     // What there is of it would be taken for the whole.
@@ -152,10 +153,13 @@ fn bring(design: &Design, folder: &Path) -> Result<Imported, String> {
 }
 
 /// What the message of a panic says.
-fn said(e: &(dyn Any + Send)) -> String {
+fn said(e: &(dyn Any + Send)) -> Said {
     let text = e.downcast_ref::<String>().map(String::as_str);
-    let text = text.or_else(|| e.downcast_ref::<&str>().copied()).unwrap_or("no reason is known");
-    format!("An error in this program: {text}")
+    let text = text.or_else(|| e.downcast_ref::<&str>().copied());
+    match text {
+        Some(text) => say!("An error in this program: {text}"),
+        None => say!("An error in this program: no reason is known"),
+    }
 }
 
 impl Done {
@@ -186,7 +190,7 @@ impl fmt::Display for Done {
         let failed = self.designs.iter().filter_map(|(d, r)| Some((&d.shown, r.as_ref().err()?)));
         let mut missing: BTreeMap<&str, Vec<String>> = BTreeMap::new();
         for (file, why) in failed.chain(self.left.iter().map(|(file, why)| (file, why))) {
-            missing.entry(why).or_default().push(file.display().to_string());
+            missing.entry(why.english()).or_default().push(file.display().to_string());
         }
         if !missing.is_empty() {
             writeln!(f, "Not brought over:")?;
@@ -196,7 +200,7 @@ impl fmt::Display for Done {
             writeln!(f)?;
         }
         if let Some(e) = &self.library_error {
-            writeln!(f, "The libraries could not be stored: {e}\n")?;
+            writeln!(f, "The libraries could not be stored: {}\n", e.english())?;
         }
         let projects = self.projects().count();
         writeln!(f, "{}", count(projects, "project", "projects"))?;

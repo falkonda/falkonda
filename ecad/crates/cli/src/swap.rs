@@ -37,7 +37,7 @@ pub fn run(path: &str, words: &[&str]) -> Outcome {
             return Err("place the parts first: where they are decides which swaps help".into());
         }
         [] => plan(&design, &board, &wish),
-        [a, b] => by_hand(&design, &board, a, b, &wish)?,
+        [a, b] => by_hand(&design, &board, a, b, &wish).map_err(String::from)?,
         _ => return Err("name two things that change places, such as U3A U3C, or U5.3 U5.4".into()),
     };
     show(&found);
@@ -77,17 +77,17 @@ pub fn run(path: &str, words: &[&str]) -> Outcome {
 
 fn show(plan: &Plan) {
     for (part, what) in plan.alike() {
-        println!("{part}: {what} can change places");
+        println!("{part}: {} can change places", what.english());
     }
     let (routed, stays): (Vec<_>, Vec<_>) = plan.stays.iter().partition(|s| s.1 == ROUTED);
     for (what, why) in stays.into_iter().filter(|s| s.1 != KEPT) {
-        println!("  {what} stays: {why}");
+        println!("  {} stays: {why}", what.english());
     }
     if !routed.is_empty() {
         println!("  {} more stay, as their nets have tracks already (--routed-too lets them move)", routed.len());
     }
     for s in &plan.swaps {
-        println!("  {}: {}", s.words(), s.nets.join(", "));
+        println!("  {}: {}", s.words().english(), s.nets.join(", "));
     }
     let mm = |r: Reach| format!("{:.0} mm with {} crossings", r.length as f64 / 1e6, r.crossings);
     match plan.swaps.len() {

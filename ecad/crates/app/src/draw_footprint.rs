@@ -902,7 +902,7 @@ impl PadDesk {
                 Some(done)
             }
             Err(e) => {
-                self.why = Some(e.0.into());
+                self.why = Some(e.0);
                 None
             }
         }
@@ -940,7 +940,7 @@ impl PadDesk {
                             _ => {}
                         }
                     }
-                    Err(e) => self.why = Some(e.0.into()),
+                    Err(e) => self.why = Some(e.0),
                 }
                 return;
             }
@@ -1746,7 +1746,7 @@ impl App {
         let folder = doc.and_then(|d| d.path.parent()).unwrap_or(std::path::Path::new(""));
         let of_library = || {
             let all = crate::shelf::libraries(folder, self.own_parts.as_deref());
-            all.footprint(id).map(|f| f.doc.write(Style::Normal)).map_err(|e| e.to_string())
+            all.footprint(id).map(|f| f.doc.write(Style::Normal)).map_err(|e| Said::known(e.to_string()))
         };
         let read = |text: String| FootprintDraft::read(&text).map_err(|e| e.0);
         let library = mine.map_or_else(of_library, Ok).and_then(read);
@@ -1785,7 +1785,7 @@ impl App {
     pub fn wrong_with_footprint(&self) -> Option<Vec<String>> {
         let desk = self.pad_desk.as_ref()?;
         let open = desk.open.as_ref()?;
-        Some(desk.why.iter().cloned().map(String::from).chain(open.mistakes.iter().map(|m| m.text.clone())).collect())
+        Some(desk.why.iter().cloned().map(String::from).chain(open.mistakes.iter().map(|m| m.text.english().to_owned())).collect())
     }
 
     /// Where a place of the open footprint is on screen, in pixels.
@@ -1900,7 +1900,7 @@ impl App {
             }
             // The worst thing first, in one line.
             let bad = desk.open.as_ref().and_then(|o| o.mistakes.first());
-            let words = desk.why.clone().map(|w| (w, true)).or(bad.map(|m| (Said::known(m.text.clone()), m.is_bad)));
+            let words = desk.why.clone().map(|w| (w, true)).or(bad.map(|m| (m.text.clone(), m.is_bad)));
             if let Some((words, is_bad)) = words {
                 let color = if is_bad { theme::ERROR } else { theme::WARNING };
                 ui.text(foot, Side::Left, words.large(), text(theme::BODY, color));

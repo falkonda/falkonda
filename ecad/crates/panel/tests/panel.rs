@@ -268,7 +268,7 @@ fn boards_as_high_as_each_other_get_grooves() {
     let third = rectangle(33, 27);
     let odd = [Design::new(&a, "a"), Design { turned: Some(true), ..Design::new(&b, "b") }, Design::new(&third, "c")];
     let why = mixed(&odd, &Wish { cut: Some(Cut::Score), ..Wish::default() }).unwrap_err();
-    assert!(why.contains("Bridges hold any boards"), "{why}");
+    assert!(why.contains("Bridges hold any boards"), "{why:?}");
 }
 
 #[test]

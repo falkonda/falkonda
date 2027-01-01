@@ -2,6 +2,7 @@
 //! Parts whose units each have the model on their own, such as the two halves of a dual amplifier
 //! with the model of a single one. A subcircuit with one of it for each unit goes around them.
 
+use ecad_say::{Said, say};
 use crate::kind::Kind;
 use crate::model::{Model, Pin};
 use std::collections::BTreeMap;
@@ -32,24 +33,24 @@ pub(crate) fn wrap(
     base_name: &str,
     units: &[Vec<(String, String)>],
     shared: &[&str],
-) -> Result<Wrapper, String> {
+) -> Result<Wrapper, Said> {
     if !base.parameters.is_empty() {
-        return Err(format!("`{base_name}` has parameters, so it can't be there for each unit"));
+        return Err(say!("`{base_name}` has parameters, so it can't be there for each unit"));
     }
     let order: Vec<&str> = base.pins.iter().map(|p| p.name.as_str()).collect();
     let is_shared = |pin: &str| shared.contains(&pin);
     if let Some(pin) = shared.iter().find(|pin| !order.contains(pin)) {
-        return Err(format!("`{base_name}` has no pin `{pin}` that its units could share"));
+        return Err(say!("`{base_name}` has no pin `{pin}` that its units could share"));
     }
     let mut all: Vec<Unit> = Vec::new();
     for pins in units {
         let mut unit = Unit::new();
         for (number, pin) in pins {
             if !order.contains(&pin.as_str()) {
-                return Err(format!("`{base_name}` has no pin `{pin}`"));
+                return Err(say!("`{base_name}` has no pin `{pin}`"));
             }
             if unit.insert(pin.clone(), number.clone()).is_some_and(|old| old != *number) {
-                return Err(format!("two pins of a unit go to `{pin}` of `{base_name}`"));
+                return Err(say!("two pins of a unit go to `{pin}` of `{base_name}`"));
             }
         }
         all.push(unit);
@@ -59,21 +60,21 @@ pub(crate) fn wrap(
     for &pin in shared {
         for number in all.iter().filter_map(|unit| unit.get(pin)) {
             if common.insert(pin, number.clone()).is_some_and(|old| old != *number) {
-                return Err(format!("the shared pin `{pin}` is there more than once"));
+                return Err(say!("the shared pin `{pin}` is there more than once"));
             }
         }
         if !common.contains_key(pin) {
-            return Err(format!("no unit has the shared pin `{pin}`"));
+            return Err(say!("no unit has the shared pin `{pin}`"));
         }
     }
     let missing = |pin: &&&str| !is_shared(pin) && !all.iter().any(|unit| unit.contains_key(**pin));
     if let Some(pin) = order.iter().find(missing) {
-        return Err(format!("no unit has the pin `{pin}` of `{base_name}`"));
+        return Err(say!("no unit has the pin `{pin}` of `{base_name}`"));
     }
     // A unit that only has the supply is none of them.
     all.retain(|unit| unit.keys().any(|pin| !is_shared(pin)));
     if all.is_empty() {
-        return Err("no unit has a pin of its own".to_owned());
+        return Err(say!("no unit has a pin of its own"));
     }
 
     let mut pins: Vec<Pin> = Vec::new();

@@ -1,6 +1,7 @@
 //! What to show of a simulation: `V(/out)`, `I(R1)`, `P(U1)`, and formulas such as
 //! `db(V(/out)/V(/in))`.
 
+use ecad_say::{Said, say};
 use crate::circuit::Circuit;
 use crate::nodes::node_name;
 use crate::unit::Unit;
@@ -181,23 +182,23 @@ impl<'a> Finder<'a> {
         self.elements.get(name.as_str()).or_else(other).copied()
     }
 
-    fn voltage(&mut self, text: &str) -> Result<Leaf, String> {
+    fn voltage(&mut self, text: &str) -> Result<Leaf, Said> {
         let mut parts: Vec<(usize, f64)> = Vec::new();
         if let Some(node) = self.net(text) {
             parts.push((node, 1.0));
         } else if let Some((a, b)) = text.split_once(',') {
             let find =
-                |name: &str| self.net(name).ok_or_else(|| format!("there is no net `{name}`"));
+                |name: &str| self.net(name).ok_or_else(|| say!("there is no net `{name}`"));
             parts.extend([(find(a)?, 1.0), (find(b)?, -1.0)]);
         } else {
-            let (item, pin) = self.part(text).ok_or_else(|| format!("there is no net `{text}`"))?;
+            let (item, pin) = self.part(text).ok_or_else(|| say!("there is no net `{text}`"))?;
             match (&self.contacts(item)[..], pin) {
                 (contacts, Some(pin)) if pin < contacts.len() => {
                     parts.push((contacts[pin].node, 1.0))
                 }
                 // Across a part, from its first pin to its second, as its current flows.
                 ([a, b], None) => parts.extend([(a.node, 1.0), (b.node, -1.0)]),
-                _ => return Err(format!("`{text}` needs a pin, as in `V({text}:1)`")),
+                _ => return Err(say!("`{text}` needs a pin, as in `V({text}:1)`")),
             }
         }
         parts.retain(|(node, _)| *node != 0);
@@ -205,14 +206,14 @@ impl<'a> Finder<'a> {
         Ok(Leaf::Sum(parts.into_iter().map(probe).collect(), Unit::VOLT))
     }
 
-    fn current(&mut self, text: &str) -> Result<Leaf, String> {
-        let missing = || format!("there is no part `{text}`");
+    fn current(&mut self, text: &str) -> Result<Leaf, Said> {
+        let missing = || say!("there is no part `{text}`");
         let terminals = match self.part(text) {
             Some((item, pin)) => {
                 let mut contacts = self.contacts(item);
                 let pin = pin.unwrap_or(0);
                 if pin >= contacts.len() {
-                    return Err(format!("the current of `{text}` is not known"));
+                    return Err(say!("the current of `{text}` is not known"));
                 }
                 contacts.swap_remove(pin).terminals
             }
@@ -222,17 +223,17 @@ impl<'a> Finder<'a> {
         Ok(Leaf::Sum(probes.into_iter().map(|probe| (probe, 1.0)).collect(), Unit::AMPERE))
     }
 
-    fn power(&mut self, text: &str) -> Result<Leaf, String> {
+    fn power(&mut self, text: &str) -> Result<Leaf, Said> {
         if matches!(self.analysis, Analysis::SmallSignal { .. }) {
-            return Err("small signals have no power".to_owned());
+            return Err(say!("small signals have no power"));
         }
         let Some((item, _)) = self.part(text) else {
-            let element = self.element(text).ok_or_else(|| format!("there is no part `{text}`"))?;
+            let element = self.element(text).ok_or_else(|| say!("there is no part `{text}`"))?;
             return Ok(Leaf::Sum(vec![(self.probe(Probe::Power(element)), 1.0)], Unit::WATT));
         };
         let contacts = self.contacts(item);
         if contacts.is_empty() {
-            return Err(format!("the power of `{text}` is not known"));
+            return Err(say!("the power of `{text}` is not known"));
         }
         let contacts = contacts.into_iter().filter(|contact| contact.node != 0);
         let parts = contacts.map(|contact| {
@@ -242,7 +243,7 @@ impl<'a> Finder<'a> {
     }
 
     /// Reads a signal, and has all recorded that it needs.
-    pub fn read(&mut self, text: &str) -> Result<Signal, String> {
+    pub fn read(&mut self, text: &str) -> Result<Signal, Said> {
         let mut leaves = Vec::new();
         // Names of nets may hold any character, so each of them becomes a plain word.
         let mut plain = String::new();
@@ -317,7 +318,7 @@ impl<'a> Finder<'a> {
                 depth += i32::from(*c == '(') - i32::from(*c == ')');
                 depth == 0
             });
-            let (end, _) = end.ok_or_else(|| format!("a bracket after `{word}` is not closed"))?;
+            let (end, _) = end.ok_or_else(|| say!("a bracket after `{word}` is not closed"))?;
             let leaf = match kind {
                 "v" => self.voltage(&inside[..end])?,
                 "i" => self.current(&inside[..end])?,
@@ -351,7 +352,7 @@ pub(crate) struct Axis<'a> {
 
 impl Signal {
     /// Works out the values from what was recorded.
-    pub fn values(&self, axis: &Axis, recorded: &[Samples]) -> Result<(Samples, Unit), String> {
+    pub fn values(&self, axis: &Axis, recorded: &[Samples]) -> Result<(Samples, Unit), Said> {
         let (data, unit) = self.eval(&self.expr, axis, recorded)?;
         let samples = match data {
             Data::Fixed(value) => Samples::Real(vec![value; axis.values.len()]),
@@ -361,7 +362,7 @@ impl Signal {
         Ok((samples, unit))
     }
 
-    fn eval(&self, expr: &Expr, axis: &Axis, of: &[Samples]) -> Result<(Data, Unit), String> {
+    fn eval(&self, expr: &Expr, axis: &Axis, of: &[Samples]) -> Result<(Data, Unit), Said> {
         let eval = |expr: &Expr| self.eval(expr, axis, of);
         Ok(match expr {
             Expr::Number(value) => (Data::Fixed(*value), Unit::NONE),
@@ -397,7 +398,7 @@ impl Signal {
                 call(name, args, axis)?
             }
             Expr::Voltage(..) | Expr::Current(_) | Expr::Text(_) => {
-                return Err("this formula cannot be read".to_owned());
+                return Err(say!("this formula cannot be read"));
             }
         })
     }
@@ -450,9 +451,9 @@ impl Data {
         }
     }
 
-    fn real(self, of: &str) -> Result<Data, String> {
+    fn real(self, of: &str) -> Result<Data, Said> {
         match self {
-            Data::Complex(_) => Err(format!("`{of}` needs real values, such as `mag(...)`")),
+            Data::Complex(_) => Err(say!("`{of}` needs real values, such as `mag(...)`")),
             data => Ok(data),
         }
     }
@@ -524,13 +525,13 @@ fn exp(a: Complex) -> Complex {
     Complex::polar(a.re.exp(), a.im.to_degrees())
 }
 
-fn binary(op: Binary, a: Data, b: Data, first: Unit, second: Unit) -> Result<(Data, Unit), String> {
+fn binary(op: Binary, a: Data, b: Data, first: Unit, second: Unit) -> Result<(Data, Unit), Said> {
     // A plain number takes the unit of what it is added to.
     let same = if matches!(a, Data::Fixed(_)) { second } else { first };
     let holds = |test: fn(f64, f64) -> bool| move |a: f64, b: f64| f64::from(test(a, b));
     let test = |f: fn(f64, f64) -> bool, a: Data, b: Data| {
         let (a, b) = (a.real("a comparison")?, b.real("a comparison")?);
-        Ok::<_, String>((a.with(b, holds(f), |a, _| a), Unit::NONE))
+        Ok::<_, Said>((a.with(b, holds(f), |a, _| a), Unit::NONE))
     };
     Ok(match op {
         Binary::Add => (a.with(b, |a, b| a + b, |a, b| a + b), same),
@@ -565,8 +566,8 @@ fn decibel(size: f64) -> f64 {
     20.0 * size.max(1e-300).log10()
 }
 
-fn call(name: &str, mut args: Vec<(Data, Unit)>, axis: &Axis) -> Result<(Data, Unit), String> {
-    let wrong = |count: usize| format!("`{name}` needs {count} values");
+fn call(name: &str, mut args: Vec<(Data, Unit)>, axis: &Axis) -> Result<(Data, Unit), Said> {
+    let wrong = |count: usize| say!("`{name}` needs {count} values");
     if matches!(name, "min" | "max" | "atan2" | "pow" | "pwr" | "hypot") {
         let [(a, unit), (b, _)] = <[_; 2]>::try_from(args).map_err(|_| wrong(2))?;
         let f = match name {
@@ -649,6 +650,6 @@ fn call(name: &str, mut args: Vec<(Data, Unit)>, axis: &Axis) -> Result<(Data, U
             }
             (Data::Real(out), unit.times(axis.unit, 1))
         }
-        _ => return Err(format!("there is no function `{name}`")),
+        _ => return Err(say!("there is no function `{name}`")),
     })
 }

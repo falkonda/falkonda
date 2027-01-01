@@ -56,7 +56,7 @@ pub(crate) struct Wanted {
     pub open: bool,
     wishes: Wishes,
     /// What is wrong with those that the project holds.
-    wrong: Vec<String>,
+    wrong: Vec<Said>,
     /// They are not in the project yet, as the board was never saved.
     is_new: bool,
     /// Something was asked for since the board was opened.

@@ -1,5 +1,6 @@
 //! A footprint that is worked on, as it looks on a board.
 
+use ecad_say::say;
 use crate::footprint::is_thing;
 use crate::{Wrong, wrong};
 use ecad_board::{BLANK, Board, Footprint, Layer, NetId, Pad, PadKind};
@@ -26,7 +27,7 @@ pub struct Picture {
 
 impl Picture {
     pub(crate) fn new(doc: &Doc) -> Result<Picture, Wrong> {
-        let failed = |e: String| Wrong(format!("This footprint can't be drawn: {e}"));
+        let failed = |e: String| Wrong(say!("This footprint can't be drawn: {e}"));
         let mut blank = Doc::parse(BLANK).map_err(|e| failed(e.to_string()))?;
         let version = |d: &Doc| d.find(d.root(), "version").and_then(|v| d.arg(v, 0));
         // In its own version, so that nothing has to be turned into anything else.
@@ -38,7 +39,7 @@ impl Picture {
         let things = |d: &Doc, of: NodeId| -> Vec<NodeId> { d.args(of).filter(|n| is_thing(d, *n)).collect() };
         let (ours, theirs) = (things(doc, doc.root()), things(&board.doc, node));
         if ours.len() != theirs.len() {
-            return wrong("This footprint can't be drawn: some of its parts are not known");
+            return wrong(say!("This footprint can't be drawn: some of its parts are not known"));
         }
         let there: HashMap<NodeId, NodeId> = ours.iter().copied().zip(theirs.iter().copied()).collect();
         let back = theirs.into_iter().zip(ours).collect();

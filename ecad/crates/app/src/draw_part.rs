@@ -727,7 +727,7 @@ impl Desk {
                 Some(done)
             }
             Err(e) => {
-                self.why = Some(e.0.into());
+                self.why = Some(e.0);
                 None
             }
         }
@@ -1211,7 +1211,7 @@ impl App {
     pub fn wrong_with_symbol(&self) -> Option<Vec<String>> {
         let desk = self.desk.as_ref()?;
         let open = desk.open.as_ref()?;
-        let all = open.mistakes.iter().filter(|m| m.is_bad).map(|m| m.text.clone());
+        let all = open.mistakes.iter().filter(|m| m.is_bad).map(|m| m.text.english().to_owned());
         Some(desk.why.iter().cloned().map(String::from).chain(all).collect())
     }
 
@@ -1313,7 +1313,7 @@ impl App {
             }
             // The worst thing first, in one line.
             let bad = desk.open.as_ref().and_then(|o| o.mistakes.first());
-            let words = desk.why.clone().map(|w| (w, true)).or(bad.map(|m| (Said::known(m.text.clone()), m.is_bad)));
+            let words = desk.why.clone().map(|w| (w, true)).or(bad.map(|m| (m.text.clone(), m.is_bad)));
             if let Some((words, is_bad)) = words {
                 let color = if is_bad { theme::ERROR } else { theme::WARNING };
                 ui.text(foot, Side::Left, words, text(theme::BODY, color));
@@ -1343,13 +1343,13 @@ impl App {
             }
             Pressed::Own(name) => {
                 let Some(store) = store else { return };
-                let text = std::fs::read_to_string(store.symbol_file(&name)).map_err(|e| Wrong(e.to_string()));
+                let text = std::fs::read_to_string(store.symbol_file(&name)).map_err(|e| Wrong(e.to_string().into()));
                 match text.and_then(|t| SymbolDraft::read(&t, None)) {
                     Ok(draft) => {
                         let id = format!("{}:{}", store.name(), draft.name());
                         desk.open = Some(Open::new(draft, Some(id), true));
                     }
-                    Err(e) => self.tell(say!("{name} could not be opened: {e}"), true),
+                    Err(e) => self.tell(say!("{name} could not be opened: {}", e.0), true),
                 }
             }
             Pressed::Close => {

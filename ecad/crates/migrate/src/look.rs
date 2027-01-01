@@ -1,5 +1,6 @@
 //! Finds out what is there.
 
+use ecad_say::{Said, say};
 use crate::unpack::{Unpacked, has_parts, unpack};
 use ecad_formats::{Files, Kind, kind, title};
 use rayon::prelude::*;
@@ -25,7 +26,7 @@ pub struct Plan {
     /// Files of programs that we cannot read, by the names of the programs.
     pub others: BTreeMap<&'static str, Vec<PathBuf>>,
     /// Files that should be of use but are not, and why.
-    pub unreadable: Vec<(PathBuf, String)>,
+    pub unreadable: Vec<(PathBuf, Said)>,
     /// The content of zips.
     _unpacked: Vec<Unpacked>,
 }
@@ -77,7 +78,7 @@ impl Plan {
                     walk(unpacked.folder(), &shown, 0, &mut files, &mut plan.unreadable, go_on)?;
                     plan._unpacked.push(unpacked);
                 }
-                Err(e) => plan.unreadable.push((zip.shown, e.to_string())),
+                Err(e) => plan.unreadable.push((zip.shown, Said::known(e.to_string()))),
             }
         }
         let kinds: Vec<_> = files.into_par_iter().map(|f| (kind(&f.file), f)).collect();
@@ -97,7 +98,7 @@ impl Plan {
                 Ok(Some(Kind::Other(program))) => {
                     plan.others.entry(program).or_default().push(found.shown);
                 }
-                Err(e) => plan.unreadable.push((found.shown, e.to_string())),
+                Err(e) => plan.unreadable.push((found.shown, Said::known(e.to_string()))),
             }
         }
         let theirs: Vec<&Path> = designs.iter().map(|(f, _)| f).chain(&plan.own).filter_map(|f| f.shown.parent()).collect();
@@ -131,7 +132,7 @@ fn walk(
     shown: &Path,
     depth: usize,
     out: &mut Vec<Found>,
-    unreadable: &mut Vec<(PathBuf, String)>,
+    unreadable: &mut Vec<(PathBuf, Said)>,
     go_on: &(dyn Fn(usize) -> bool + Sync),
 ) -> io::Result<()> {
     if !go_on(out.len()) {
@@ -141,7 +142,7 @@ fn walk(
         Ok(all) => all,
         Err(e) if depth == 0 => return Err(e),
         Err(e) => {
-            unreadable.push((shown.to_owned(), e.to_string()));
+            unreadable.push((shown.to_owned(), Said::known(e.to_string())));
             return Ok(());
         }
     };
@@ -159,7 +160,7 @@ fn walk(
         if what.is_dir() && depth < DEEPEST {
             walk(&entry.path(), &shown, depth + 1, out, unreadable, go_on)?;
         } else if what.is_dir() {
-            unreadable.push((shown, "Too many folders in each other".to_owned()));
+            unreadable.push((shown, say!("Too many folders in each other")));
         } else if what.is_file() {
             out.push(Found { file: entry.path(), shown });
         }
@@ -172,7 +173,7 @@ fn walk(
 fn of_factories(
     files: Vec<(Found, ecad_gerber::open::Kind)>,
     designs: &[&Path],
-    left: &mut Vec<(PathBuf, String)>,
+    left: &mut Vec<(PathBuf, Said)>,
 ) -> Vec<Found> {
     use ecad_gerber::open::{self, Kind};
     let real = |p: &Path| dunce::canonicalize(p).unwrap_or_else(|_| p.to_owned());
@@ -199,8 +200,8 @@ fn of_factories(
         let above = folder(&shown);
         let place = if matches!(kind, Kind::Packed) { &above } else { &shown };
         if designs.iter().any(|d| place.starts_with(d) || (!above.as_os_str().is_empty() && d.starts_with(&above))) {
-            let why = "Files for a factory. The design that they were made of is here too, and knows more";
-            left.push((shown, why.to_owned()));
+            let why = say!("Files for a factory. The design that they were made of is here too, and knows more");
+            left.push((shown, why));
         } else {
             let shown = if shown.as_os_str().is_empty() { found.shown } else { shown };
             out.push(Found { file: found.file, shown });
@@ -212,7 +213,7 @@ fn of_factories(
 /// Leaves out the files that come along with another one, so that every design is there once.
 fn of_their_own(
     mut files: Vec<(Found, Files)>,
-    unreadable: &mut Vec<(PathBuf, String)>,
+    unreadable: &mut Vec<(PathBuf, Said)>,
 ) -> Vec<Found> {
     let real = |p: &Path| dunce::canonicalize(p).unwrap_or_else(|_| p.to_owned());
     let paths: HashMap<PathBuf, usize> =
@@ -249,8 +250,8 @@ fn of_their_own(
         let (found, more) = &mut files[i];
         let found = std::mem::replace(found, Found { file: PathBuf::new(), shown: PathBuf::new() });
         if is_project(&found.file) && more.with.is_empty() {
-            let why = "None of the sheets and boards that this project names is there";
-            unreadable.push((found.shown, why.to_owned()));
+            let why = say!("None of the sheets and boards that this project names is there");
+            unreadable.push((found.shown, why));
         } else {
             out.push(found);
         }

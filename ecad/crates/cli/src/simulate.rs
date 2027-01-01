@@ -91,14 +91,14 @@ pub fn run(schematic: &str, options: &[&str]) -> crate::Outcome {
     }
     for problem in &circuit.problems {
         let end = if problem.is_left_out { ", so it is left out" } else { "" };
-        eprintln!("warning: {}{end}", problem.text);
+        eprintln!("warning: {}{end}", problem.text.english());
     }
     if options.only_netlist {
         print!("{}", circuit.to_spice());
         return Ok(ExitCode::SUCCESS);
     }
     for (part, says) in &circuit.usual {
-        eprintln!("{} has no model, so it is taken as {says}", design.parts[*part].reference);
+        eprintln!("{} has no model, so it is taken as {}", design.parts[*part].reference, says.english());
     }
     for (net, volts) in options.changes.supplies()? {
         circuit.supply(net, volts);
@@ -128,7 +128,7 @@ fn laid(file: &str, schematic: &str, variant: Option<&str>, circuit: &Circuit) -
     let rules = Rules::load(&board, &Places::new(&board));
     let laid = Laid::of(&board, &Advisor::new(&board, &rules), circuit.pins());
     for problem in &laid.problems {
-        eprintln!("warning: {problem}");
+        eprintln!("warning: {}", problem.english());
     }
     Ok(laid)
 }
@@ -159,10 +159,10 @@ fn work(options: &Options, own: Vec<Tab>, circuit: &Circuit, sources: &Sources, 
     let tabs = tabs(options, own, circuit, sources)?;
     let mut is_whole = true;
     for (i, tab) in tabs.iter().enumerate() {
-        let study = Study::new(circuit, sources, Some(&tab.command))?;
+        let study = Study::new(circuit, sources, Some(&tab.command)).map_err(String::from)?;
         let command = study.commands.first().ok_or("no analysis is given")?;
         if options.only_signals {
-            study.signals(command)?.iter().for_each(|signal| println!("{signal}"));
+            study.signals(command).map_err(String::from)?.iter().for_each(|signal| println!("{signal}"));
             break;
         }
         let table = options.table.map(|file| numbered(Path::new(file), i));
@@ -219,7 +219,7 @@ fn analyse(
 ) -> Result<bool, Box<dyn std::error::Error>> {
     let mut signals = tab.signals.clone();
     if signals.is_empty() {
-        signals = study.signals(command)?;
+        signals = study.signals(command).map_err(String::from)?;
         if !command.to_lowercase().starts_with(".op") {
             // The voltages of nets that a person named say most.
             signals.retain(|signal| signal.starts_with("V("));
@@ -232,7 +232,7 @@ fn analyse(
     let shown_count = signals.len();
     let mut measures = Vec::new();
     for text in &tab.measures {
-        measures.push(Measure::parse(text).map_err(|error| format!("`{text}`: {error}"))?);
+        measures.push(Measure::parse(text).map_err(|error| format!("`{text}`: {}", error.english()))?);
     }
     measures.extend(study.measures.iter().filter(|m| m.is_for(command)).cloned());
     for signal in measures.iter().flat_map(Measure::signals) {
@@ -254,7 +254,7 @@ fn analyse(
     if told != start {
         eprint!("\r     \r");
     }
-    let record = record?;
+    let record = record.map_err(String::from)?;
     let time = start.elapsed().as_secs_f64();
     let points = record.axis.len();
     match points {
@@ -271,9 +271,9 @@ fn analyse(
         let driven = options.changes.driven(study, command)?;
         let shown = &signals[..shown_count];
         // Where the search for the voltages at rest begins. Without it, it begins at nothing.
-        let all = study.signals(".op")?;
+        let all = study.signals(".op").map_err(String::from)?;
         let rest = study.run(".op", &all, &mut |_| true).unwrap_or_default();
-        let board = OnBoard::of(circuit, sources, laid, &record, &rest, command, driven.as_deref(), shown, &mut |_| true)?;
+        let board = OnBoard::of(circuit, sources, laid, &record, &rest, command, driven.as_deref(), shown, &mut |_| true).map_err(String::from)?;
         is_whole &= board.record.stopped.is_none();
         print_board(&record, &board, laid);
         for curve in &board.record.curves {
@@ -300,7 +300,7 @@ fn analyse(
                 Ok((value, unit)) => unit.write(value),
                 Err(error) => {
                     is_whole = false;
-                    error
+                    error.english().to_owned()
                 }
             };
             println!("{:<width$}  {text}", measure.name);
@@ -308,10 +308,10 @@ fn analyse(
     }
     println!();
     for problem in &record.problems {
-        eprintln!("warning: {problem}");
+        eprintln!("warning: {}", problem.english());
     }
     if let Some(reason) = &record.stopped {
-        eprintln!("error: {command} ended early: {reason}");
+        eprintln!("error: {command} ended early: {}", reason.english());
     }
     if let Some(file) = table {
         let mut out = std::io::BufWriter::new(std::fs::File::create(&file)?);
@@ -331,18 +331,18 @@ fn print_board(record: &Record, board: &OnBoard, laid: &Laid) {
         let top = record.curve(&a.signal).map_or(0.0, Curve::top);
         let says = match a.is_nothing(top) {
             true => "the same".to_owned(),
-            false => match a.why() {
-                Some(why) => format!("{}  ({why})", a.says(axis)),
-                None => a.says(axis),
+            false => match a.why(Unit::write) {
+                Some(why) => format!("{}  ({})", a.says(axis, Unit::write).english(), why.english()),
+                None => a.says(axis, Unit::write).into(),
             },
         };
         println!("{:<width$}  {says}", a.signal);
     }
     for problem in board.problems.iter().skip(laid.problems.len()).chain(&board.record.problems) {
-        eprintln!("warning: {problem}");
+        eprintln!("warning: {}", problem.english());
     }
     if let Some(reason) = &board.record.stopped {
-        eprintln!("error: on the board it ended early: {reason}");
+        eprintln!("error: on the board it ended early: {}", reason.english());
     }
 }
 

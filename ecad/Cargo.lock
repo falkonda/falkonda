@@ -1099,6 +1099,7 @@ dependencies = [
  "ecad-repeat",
  "ecad-roles",
  "ecad-rules",
+ "ecad-say",
  "ecad-schematic",
  "ecad-sexpr",
  "ecad-shape",
@@ -1248,6 +1249,7 @@ dependencies = [
  "ecad-roles",
  "ecad-rules",
  "ecad-save",
+ "ecad-say",
  "ecad-scene",
  "ecad-schematic",
  "ecad-sexpr",
@@ -1462,6 +1464,7 @@ dependencies = [
  "ecad-library",
  "ecad-parts",
  "ecad-save",
+ "ecad-say",
  "ecad-schematic",
  "ecad-sexpr",
  "sha2 0.10.9",
@@ -1588,6 +1591,7 @@ dependencies = [
  "ecad-package",
  "ecad-poly",
  "ecad-rules",
+ "ecad-say",
  "ecad-scene",
  "ecad-sexpr",
  "ecad-shape",
@@ -2053,6 +2057,7 @@ version = "0.2.0"
 dependencies = [
  "ecad-geom",
  "ecad-library",
+ "ecad-say",
  "ecad-schematic",
  "ecad-sexpr",
  "rayon",
@@ -2186,6 +2191,7 @@ dependencies = [
  "ecad-geom",
  "ecad-poly",
  "ecad-rules",
+ "ecad-say",
  "ecad-sexpr",
  "ecad-shape",
  "ecad-signal",
@@ -2197,6 +2203,7 @@ dependencies = [
 name = "ecad-merge"
 version = "0.2.0"
 dependencies = [
+ "ecad-say",
  "ecad-sexpr",
  "serde_json",
 ]
@@ -2211,6 +2218,7 @@ dependencies = [
  "ecad-gerber",
  "ecad-library",
  "ecad-parts",
+ "ecad-say",
  "ecad-sexpr",
  "rayon",
  "zip",
@@ -2323,6 +2331,7 @@ dependencies = [
  "ecad-geom",
  "ecad-poly",
  "ecad-save",
+ "ecad-say",
  "ecad-sexpr",
  "ecad-shape",
  "serde_json",
@@ -2376,6 +2385,7 @@ dependencies = [
  "ecad-helper",
  "ecad-intent",
  "ecad-roles",
+ "ecad-say",
  "ecad-schematic",
  "ecad-sexpr",
 ]
@@ -2721,6 +2731,7 @@ dependencies = [
  "calamine",
  "ecad-board",
  "ecad-library",
+ "ecad-say",
  "ecad-schematic",
  "ecad-sexpr",
  "serde",
@@ -2742,6 +2753,7 @@ dependencies = [
 name = "ecad-sim"
 version = "0.2.0"
 dependencies = [
+ "ecad-say",
  "ecad-spice",
 ]
 
@@ -2762,6 +2774,7 @@ dependencies = [
  "ecad-project",
  "ecad-roles",
  "ecad-rules",
+ "ecad-say",
  "ecad-schematic",
  "ecad-sexpr",
  "ecad-shape",
@@ -2884,6 +2897,7 @@ dependencies = [
  "ecad-pins",
  "ecad-roles",
  "ecad-rules",
+ "ecad-say",
  "ecad-schematic",
  "ecad-sexpr",
  "ecad-shape",

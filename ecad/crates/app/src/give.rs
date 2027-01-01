@@ -74,7 +74,7 @@ impl Giving {
 
     pub fn wrong(&self) -> Vec<Said> {
         match &self.found {
-            Some((_, Ok(all))) => all.iter().filter(|f| f.is_bad).map(|f| f.text.clone().into()).collect(),
+            Some((_, Ok(all))) => all.iter().filter(|f| f.is_bad).map(|f| f.text.clone()).collect(),
             Some((_, Err(why))) => vec![why.clone()],
             None => Vec::new(),
         }
@@ -121,11 +121,7 @@ impl Giving {
             Some((_, Ok(all))) => {
                 for f in all {
                     let style = if f.is_bad { warn } else { quiet };
-                    let mut words = f.text.clone();
-                    if let Some(first) = words.get_mut(0..1) {
-                        first.make_ascii_uppercase();
-                    }
-                    say(&Said::from(words.to_owned()), style);
+                    say(&f.text.clone().large(), style);
                 }
                 if all.iter().all(|f| !f.is_bad) {
                     say(&say!("No mistakes were found. Only you can compare the pins with the data sheet: please do."), quiet);

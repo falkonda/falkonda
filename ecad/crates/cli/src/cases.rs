@@ -93,7 +93,7 @@ impl<'a> Changes<'a> {
         if let (Some(name), None) = (&name, self.input) {
             eprintln!("no source says that it is for small signals, so 1 V comes in at {name} (--input for another)");
         }
-        name.map(|name| study.driven_by(&name)).transpose()
+        name.map(|name| study.driven_by(&name)).transpose().map_err(String::from)
     }
 
     /// The name of that source.
@@ -148,7 +148,7 @@ impl<'a> Changes<'a> {
         let run = |cases: Vec<Case>| -> Result<Runs, String> {
             let runs = study.run_cases(command, signals, input, cases, &|_| true)?;
             if let Some(why) = &runs.reason {
-                eprintln!("warning: {} cases have no result: {why}", runs.failed);
+                eprintln!("warning: {} cases have no result: {}", runs.failed, why.english());
                 is_whole.store(false, Ordering::Relaxed);
             }
             Ok(runs)
@@ -164,7 +164,7 @@ impl<'a> Changes<'a> {
                     println!("  {words:<14}{}", all.iter().map(cell).collect::<Vec<_>>().join("   "));
                 };
                 row("as drawn", &runs.base);
-                runs.cases.iter().for_each(|(case, r)| row(&case.words, r));
+                runs.cases.iter().for_each(|(case, r)| row(case.words.english(), r));
             }
         }
         let count = match (self.spread, self.worst) {
@@ -178,11 +178,11 @@ impl<'a> Changes<'a> {
                 let from = range.matters.iter().take(3).map(|m: &Matter| format!("{} {:.0} %", m.name, 100.0 * m.share));
                 let from: Vec<String> = from.collect();
                 let from = if from.is_empty() { String::new() } else { format!("   from {}", from.join(", ")) };
-                println!("  {signal} {}: {}   {}{from}", range.words, range.unit.write(range.usual), range.write());
+                println!("  {signal} {}: {}   {}{from}", range.words, range.unit.write(range.usual), range.write().english());
                 if self.worst && !range.matters.is_empty() {
                     let worst = run(Case::worst(&parts, &range.matters).to_vec())?;
                     let worst = worst.ranges(&[], signal).into_iter().find(|w| w.words == range.words);
-                    worst.iter().for_each(|w| println!("      at worst {}", w.write()));
+                    worst.iter().for_each(|w| println!("      at worst {}", w.write().english()));
                 }
             }
         }

@@ -64,7 +64,7 @@ fn a_track_that_is_too_close_goes_around() {
     let mut mend = mend(&mender, Kind::Clearance).unwrap();
     assert!(is_good(&mend.board));
     assert_eq!(mend.gone.len(), 2);
-    assert!(mend.words.starts_with("Lays A anew here: "), "{}", mend.words);
+    assert!(mend.words.starts_with("Lays A anew here: "), "{}", mend.words.english());
     // One step back leads to where it was.
     assert_eq!(mend.board.undo().as_deref(), Some("Repair"));
     assert_eq!(mend.board.doc.write(Default::default()), old);
@@ -81,7 +81,7 @@ fn a_loose_end_goes_and_a_missing_track_comes() {
     assert!(first.new.is_empty() && is_good(&first.board));
 
     let second = mend(&mender(&three()), Kind::UnconnectedItems).unwrap();
-    assert!(second.words.starts_with("Joins A with "), "{}", second.words);
+    assert!(second.words.starts_with("Joins A with "), "{}", second.words.english());
     assert!(second.gone.is_empty() && is_good(&second.board));
 }
 

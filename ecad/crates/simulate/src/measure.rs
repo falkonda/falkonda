@@ -1,5 +1,6 @@
 //! Single numbers from the results: `MAX V(/out)`, `RMS P(R1) from=1m`, `WHEN V(/out)=2.5 rise=1`.
 
+use ecad_say::{Said, say};
 use crate::run::{Curve, Record};
 use crate::unit::Unit;
 use crate::{Notation, convert, number};
@@ -135,10 +136,10 @@ impl Words {
         self.words.remove(at).1
     }
 
-    fn number(&mut self, key: &str) -> Result<Option<f64>, String> {
+    fn number(&mut self, key: &str) -> Result<Option<f64>, Said> {
         let Some(text) = self.take(key) else { return Ok(None) };
         let value = number(&convert(&text, Notation::Spice, Notation::Si));
-        value.map(Some).ok_or_else(|| format!("`{key}` needs a number, found `{text}`"))
+        value.map(Some).ok_or_else(|| say!("`{key}` needs a number, found `{text}`"))
     }
 
     /// The text that is left, up to a word.
@@ -157,7 +158,7 @@ impl Words {
         Some(Words { words })
     }
 
-    fn event(mut self) -> Result<Event, String> {
+    fn event(mut self) -> Result<Event, Said> {
         let mut direction = Direction::Any;
         let mut count = Some(1);
         for (key, kind) in
@@ -167,7 +168,7 @@ impl Words {
                 direction = kind;
                 count = match text.to_lowercase().as_str() {
                     "last" => None,
-                    text => Some(text.parse().map_err(|_| format!("`{key}` needs a count"))?),
+                    text => Some(text.parse().map_err(|_| say!("`{key}` needs a count"))?),
                 };
             }
         }
@@ -182,15 +183,15 @@ impl Words {
                 let other = value.map_or(Other::Signal(other.to_owned()), Other::Value);
                 (signal.trim().to_owned(), other)
             }
-            _ => return Err(format!("`{text}` needs a value to reach, as in `V(out)=1`")),
+            _ => return Err(say!("`{text}` needs a value to reach, as in `V(out)=1`")),
         };
         if signal.is_empty() {
-            return Err("a signal is missing".to_owned());
+            return Err(say!("a signal is missing"));
         }
         Ok(Event { signal, other, direction, count, after })
     }
 
-    fn place(mut self) -> Result<Place, String> {
+    fn place(mut self) -> Result<Place, Said> {
         Ok(match self.number("at")? {
             Some(at) => Place::At(at),
             None => Place::When(self.event()?),
@@ -200,7 +201,7 @@ impl Words {
 
 impl Measure {
     /// Reads `MAX V(out)`, or a line such as `.meas tran top MAX V(out)`.
-    pub fn parse(text: &str) -> Result<Measure, String> {
+    pub fn parse(text: &str) -> Result<Measure, Said> {
         let mut words = Words::new(text);
         let mut name = text.trim().to_owned();
         let mut analysis = None;
@@ -213,12 +214,12 @@ impl Measure {
                 analysis = Some(words.words.remove(0).0.to_lowercase());
             }
             if words.words.is_empty() {
-                return Err("this measures nothing".to_owned());
+                return Err(say!("this measures nothing"));
             }
             name = words.words.remove(0).0;
         }
         if words.words.is_empty() {
-            return Err("this measures nothing".to_owned());
+            return Err(say!("this measures nothing"));
         }
         let what = words.words.remove(0).0.to_lowercase();
         let kind = match what.as_str() {
@@ -228,27 +229,27 @@ impl Measure {
                 let when = words.split_off("when");
                 let signal = words.text(&[]);
                 if signal.is_empty() {
-                    return Err("a signal is missing".to_owned());
+                    return Err(say!("a signal is missing"));
                 }
                 let at = match (at, when) {
                     (Some(at), _) => Place::At(at),
                     (None, Some(when)) => Place::When(when.event()?),
-                    _ => return Err(format!("`{what}` needs `at=` or `when`")),
+                    _ => return Err(say!("`{what}` needs `at=` or `when`")),
                 };
                 Kind::Value { signal, at, is_rate }
             }
             "when" => Kind::Where(words.event()?),
             "trig" => {
-                let end = words.split_off("targ").ok_or("`trig` needs `targ`")?;
+                let end = words.split_off("targ").ok_or(say!("`trig` needs `targ`"))?;
                 Kind::Between(words.place()?, end.place()?)
             }
             _ => {
                 let what = WHATS.iter().find(|(name, _)| *name == what);
-                let (_, what) = *what.ok_or("this kind of measurement is not known")?;
+                let (_, what) = *what.ok_or(say!("this kind of measurement is not known"))?;
                 let (from, to) = (words.number("from")?, words.number("to")?);
                 let signal = words.text(&[]);
                 if signal.is_empty() {
-                    return Err("a signal is missing".to_owned());
+                    return Err(say!("a signal is missing"));
                 }
                 Kind::Range { what, signal, from, to }
             }
@@ -292,19 +293,19 @@ impl Measure {
     }
 
     /// Takes the measurement from results that have its signals.
-    pub fn take(&self, record: &Record) -> Result<(f64, Unit), String> {
+    pub fn take(&self, record: &Record) -> Result<(f64, Unit), Said> {
         let curve = |signal: &str| {
-            let curve = record.curve(signal).ok_or_else(|| format!("`{signal}` is not known"))?;
+            let curve = record.curve(signal).ok_or_else(|| say!("`{signal}` is not known"))?;
             Ok::<_, String>((curve, values(curve)))
         };
         let axis = &record.axis;
-        let find = |event: &Event| -> Result<f64, String> {
+        let find = |event: &Event| -> Result<f64, Said> {
             let (_, a) = curve(&event.signal)?;
             let b = match &event.other {
                 Other::Value(value) => Cow::Owned(vec![*value; a.len()]),
                 Other::Signal(signal) => curve(signal)?.1,
             };
-            event.find(axis, &a, &b).ok_or_else(|| format!("`{}` never gets there", event.signal))
+            event.find(axis, &a, &b).ok_or_else(|| say!("`{}` never gets there", event.signal))
         };
         let place = |place: &Place| match place {
             Place::At(at) => Ok(*at),
@@ -314,12 +315,12 @@ impl Measure {
             Kind::Range { what, signal, from, to } => {
                 let (curve, values) = curve(signal)?;
                 what.of(axis, &values, *from, *to, curve.unit, record.unit)
-                    .ok_or_else(|| "there are no results in this range".to_owned())
+                    .ok_or_else(|| say!("there are no results in this range"))
             }
             Kind::Value { signal, at, is_rate } => {
                 let (curve, values) = curve(signal)?;
                 let at = place(at)?;
-                let missing = || "there are no results at this place".to_owned();
+                let missing = || say!("there are no results at this place");
                 let i = segment(axis, at).ok_or_else(missing)?;
                 let rate = (values[i + 1] - values[i]) / (axis[i + 1] - axis[i]);
                 Ok(match is_rate {
@@ -473,7 +474,7 @@ mod tests {
             (".measure width trig V(a)=0.5 rise=1 targ V(a)=0.5 fall=1", 1.0, Unit::SECOND),
         ] {
             let measure = Measure::parse(text).unwrap();
-            let (found, of) = measure.take(&record()).unwrap_or_else(|e| panic!("{text}: {e}"));
+            let (found, of) = measure.take(&record()).unwrap_or_else(|e| panic!("{text}: {e:?}"));
             assert!((found - value).abs() < 1e-9 && of == unit, "{text}: {found} {of:?}");
         }
     }

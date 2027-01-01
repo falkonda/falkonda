@@ -5,6 +5,7 @@
 //! voltage at each other one is worked out from all of the copper: as resistance for a steady current, as
 //! a coil for a quick one. Both in a row are exact at both ends and near to it between them.
 
+use ecad_say::{Said, say};
 use crate::circuit::Circuit;
 use crate::nodes::node_name;
 use crate::run::Record;
@@ -80,7 +81,7 @@ pub struct Laid {
     /// Between places of two nets.
     between: Vec<([usize; 2], [usize; 2], f64)>,
     /// What is not as in the schematic, or could not be taken in.
-    pub problems: Vec<String>,
+    pub problems: Vec<Said>,
 }
 
 /// What the copper of a net is from where its source is joined to one of its pins.
@@ -175,7 +176,7 @@ impl Laid {
                 let pads: Vec<PadRef> =
                     all.filter(|(p, _)| p.number == pin.number).map(|(_, pad)| PadRef { part, pad }).collect();
                 if pads.is_empty() {
-                    out.problems.push(format!("{} has no pad {} on the board", pin.reference, pin.number));
+                    out.problems.push(say!("{} has no pad {} on the board", pin.reference, pin.number));
                     continue;
                 }
                 on.extend(pads.iter().map(|r| board.footprints[part as usize].pads[r.pad as usize].net));
@@ -189,12 +190,12 @@ impl Laid {
                 [] | [NetId::NONE] => continue,
                 [net] => net,
                 _ => {
-                    out.problems.push(format!("{name} is more than one net on the board, so its copper is left out. Update the board from the schematic"));
+                    out.problems.push(say!("{name} is more than one net on the board, so its copper is left out. Update the board from the schematic"));
                     continue;
                 }
             };
             if let Some(other) = taken.insert(net, name.clone()) {
-                out.problems.push(format!("{other} and {name} are one net on the board. Update the board from the schematic"));
+                out.problems.push(say!("{other} and {name} are one net on the board. Update the board from the schematic"));
                 continue;
             }
             // Where a source from outside is joined: at a plug, else where a chip gives the supply.
@@ -222,14 +223,18 @@ impl Laid {
         let is_source = |r: &&str| r.starts_with(['V', 'I', 'B', 'E', 'F', 'G', 'H']) && !by_name.contains_key(*r);
         absent.retain(|r| !is_source(r));
         if !absent.is_empty() {
-            out.problems.push(format!("{} {} not on the board", listed(&absent), is(&absent)));
+            let all = listed(&names(&absent));
+            out.problems.push(match absent.len() {
+                1 => say!("{all} is not on the board"),
+                _ => say!("{all} are not on the board"),
+            });
         }
 
         let picture = Picture::new(board);
         let is_ground = |n: NetId| roles.kind(n) == NetKind::Ground;
         let lows: Vec<NetId> = (0..roles.nets.len() as u32).map(NetId).filter(|&n| is_ground(n)).collect();
         let grounds = picture.grounds(&lows);
-        let found: Vec<(Vec<String>, bool)> = wires
+        let found: Vec<(Vec<Said>, bool)> = wires
             .par_iter_mut()
             .map(|(net, wire)| {
                 if picture.is_unfilled(*net) {
@@ -242,20 +247,22 @@ impl Laid {
         let torn = wires.iter().zip(&found).filter(|(_, f)| !f.0.is_empty());
         let torn: Vec<&str> = torn.map(|((_, w), _)| w.node.trim_start_matches('/')).collect();
         if torn.len() > 4 {
-            let all = listed(&torn);
-            out.problems.push(format!("{all} are not joined by copper all the way yet. They count as joined here"));
+            let all = listed(&names(&torn));
+            out.problems.push(say!("{all} are not joined by copper all the way yet. They count as joined here"));
         }
         for ((_, wire), (open, is_filled)) in wires.iter().zip(&found) {
             let name = wire.node.trim_start_matches('/');
             if !open.is_empty() && torn.len() <= 4 {
-                let open: Vec<&str> = open.iter().map(String::as_str).collect();
-                out.problems.push(format!("No copper joins {name} to {} yet. It counts as joined here", listed(&open)));
+                out.problems.push(say!("No copper joins {name} to {} yet. It counts as joined here", listed(open)));
             }
             unfilled.extend((!is_filled).then_some(name));
         }
         if !unfilled.is_empty() {
-            let (all, is) = (listed(&unfilled), is(&unfilled));
-            out.problems.push(format!("{all} {is} not filled with copper yet, so nothing is lost there"));
+            let all = listed(&names(&unfilled));
+            out.problems.push(match unfilled.len() {
+                1 => say!("{all} is not filled with copper yet, so nothing is lost there"),
+                _ => say!("{all} are not filled with copper yet, so nothing is lost there"),
+            });
         }
         let mut wires: Vec<(NetId, Wire)> =
             wires.into_iter().zip(&found).filter(|(_, f)| f.1).map(|(w, _)| w).collect();
@@ -371,24 +378,24 @@ impl Laid {
     }
 }
 
-fn is(names: &[&str]) -> &'static str {
-    if names.len() == 1 { "is" } else { "are" }
+fn names(all: &[&str]) -> Vec<Said> {
+    all.iter().map(|n| Said::name((*n).to_owned())).collect()
 }
 
 /// `R1`, `R1 and R2`, `R1, R2, R3 and 5 more`.
-fn listed(names: &[&str]) -> String {
+fn listed(names: &[Said]) -> Said {
     match names {
-        [] => String::new(),
-        [one] => (*one).to_owned(),
-        [all @ .., last] if names.len() <= 4 => format!("{} and {last}", all.join(", ")),
-        [a, b, c, rest @ ..] => format!("{a}, {b}, {c} and {} more", rest.len()),
+        [] => Said::default(),
+        [one] => one.clone(),
+        [all @ .., last] if names.len() <= 4 => say!("{} and {last}", Said::join(all.iter().cloned(), ", ")),
+        [a, b, c, rest @ ..] => say!("{a}, {b}, {c} and {} more", rest.len()),
         _ => unreachable!(),
     }
 }
 
 impl Wire {
     /// Finds its links and coils. Tells which places no copper joins to the first one.
-    fn work_out(&mut self, picture: &Picture, grounds: Option<&ecad_copper::Grounds>, net: NetId) -> Vec<String> {
+    fn work_out(&mut self, picture: &Picture, grounds: Option<&ecad_copper::Grounds>, net: NetId) -> Vec<Said> {
         let count = self.places.len();
         if count < 2 {
             return Vec::new();
@@ -429,7 +436,7 @@ impl Wire {
         };
         self.blocks = std::iter::once(core).chain(hangs).map(block).collect();
         self.open = (1..count).filter(|&i| joined[i] != joined[0]).collect();
-        self.open.iter().map(|&i| format!("{} pin {}", self.places[i].reference, self.places[i].number)).collect()
+        self.open.iter().map(|&i| say!("{} pin {}", self.places[i].reference, self.places[i].number)).collect()
     }
 
     /// The places that know all of each other, and the others in pairs, each with the nearest one of those.

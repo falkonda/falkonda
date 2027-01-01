@@ -19,6 +19,7 @@ pub use lay::AREA;
 pub use supply::{Figures, HOTTEST, Supply};
 pub use usb::{UsbC, usb_c};
 
+use ecad_say::{Said, word};
 use crate::put::Put;
 use crate::{Refusal, file_name, put};
 use draw::Drawing;
@@ -31,13 +32,15 @@ use std::path::Path;
 /// A block that was worked out and is not on a sheet yet.
 #[derive(Clone, Debug)]
 pub struct Ready {
-    pub title: String,
+    pub title: Said,
     /// What it does, in one line.
-    pub summary: String,
+    pub summary: Said,
+    /// The same without its title.
+    pub about: Said,
     /// The parts, without references as long as it is not on a sheet.
     pub notes: Vec<Note>,
     /// What cannot be known from the datasheets, or was not asked.
-    pub check: Vec<String>,
+    pub check: Vec<Said>,
     /// What a supply does, by calculation.
     pub figures: Option<Figures>,
     drawing: Drawing,
@@ -49,14 +52,14 @@ pub struct Note {
     pub reference: String,
     pub role: &'static str,
     pub value: String,
-    pub why: String,
+    pub why: Said,
 }
 
 impl Ready {
     fn new(
-        title: String,
-        summary: String,
-        check: Vec<String>,
+        title: Said,
+        summary: Said,
+        check: Vec<Said>,
         mut drawing: Drawing,
         at: draw::At,
     ) -> Ready {
@@ -69,19 +72,19 @@ impl Ready {
                 why: i.why.clone(),
             })
             .collect();
-        // The page explains itself, also to those who open it in another program.
-        let mut words = summary.clone();
+        // The page explains itself, also to those who open it in another program. Files are in English.
+        let mut words = summary.english().to_owned();
         for same in notes.chunk_by(|a, b| a == b) {
             let count = if same.len() > 1 { format!("{} x ", same.len()) } else { String::new() };
             let n = &same[0];
-            words.push_str(&format!("\n- {}, {count}{}: {}", n.role, n.value, n.why));
+            words.push_str(&format!("\n- {}, {count}{}: {}", n.role, n.value, n.why.english()));
         }
         if !check.is_empty() {
             words.push_str("\n\nTo check:");
-            check.iter().for_each(|c| words.push_str(&format!("\n- {c}")));
+            check.iter().for_each(|c| words.push_str(&format!("\n- {}", c.english())));
         }
         drawing.words = (words, at);
-        Ready { title, summary, notes, check, figures: None, drawing }
+        Ready { title, about: summary.clone(), summary, notes, check, figures: None, drawing }
     }
 }
 
@@ -109,7 +112,7 @@ pub fn add(
 ) -> Result<(Put, Vec<Note>), Refusal> {
     let parent = design.sheets[sheet].page;
     let folder = design.pages[parent].0.parent().unwrap_or(Path::new("")).to_owned();
-    let stem = ready.title.clone();
+    let stem = ready.title.english().to_owned();
     let path = std::iter::once(stem.clone())
         .chain((2..).map(|k| format!("{stem} {k}")))
         .map(|name| folder.join(file_name(&name)))
@@ -119,12 +122,12 @@ pub fn add(
     let (page, order) = ready.drawing.page(&design.pages[parent].1, &path, flag)?;
     let new = vec![(path.clone(), page)];
     let mut why = None;
-    let done = design.as_one("Add a block", |design| {
+    let done = design.as_one(word!("Add a block"), |design| {
         let refused = |e| {
             why = Some(e);
             EditError::Stopped
         };
-        let mut put = put::add(design, sheet, &path, new, &ready.title, near).map_err(refused)?;
+        let mut put = put::add(design, sheet, &path, new, ready.title.english(), near).map_err(refused)?;
         // Without room for the symbols, its pins stay open.
         put.runs = join_supplies(design, sheet).unwrap_or_default();
         Ok(put)

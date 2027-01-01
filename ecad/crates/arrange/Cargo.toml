@@ -21,6 +21,7 @@ ecad-project.workspace = true
 ecad-repeat.workspace = true
 ecad-roles.workspace = true
 ecad-rules.workspace = true
+ecad-say.workspace = true
 ecad-sexpr.workspace = true
 ecad-shape.workspace = true
 ecad-space.workspace = true

@@ -35,7 +35,7 @@ struct Try {
 /// The board as it would be.
 struct Preview {
     board: Board,
-    words: String,
+    words: Said,
     scene: Scene,
     /// Only what is new.
     lit: Scene,
@@ -53,7 +53,7 @@ struct All {
 /// What is known about the repair of the mistake that is shown.
 pub(crate) enum State {
     Working,
-    Ready(String),
+    Ready(Said),
     /// Why there is none.
     No(&'static str),
 }

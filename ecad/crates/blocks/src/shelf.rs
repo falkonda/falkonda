@@ -3,6 +3,7 @@
 //! `Name.json`. The pages below the block lie next to it, and so does its finished layout as
 //! `Name.kicad_pcb`, a board with nothing else on it.
 
+use ecad_say::word;
 use crate::put::add;
 use crate::{Put, Refusal, file_name};
 use ecad_board::Board;
@@ -134,7 +135,7 @@ impl Shelf {
         );
         let path = folder.join(format!("{name}.json"));
         ecad_save::write(&path, words).map_err(io_error(&path))?;
-        Kept::read(&folder).ok_or(Refusal::No("the block was not kept"))
+        Kept::read(&folder).ok_or(Refusal::No(word!("the block was not kept")))
     }
 
     /// Puts a block that was kept on a sheet. Its pages become pages of the design, in files next

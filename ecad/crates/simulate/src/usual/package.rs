@@ -1,5 +1,6 @@
 //! Diodes and transistors, one or several in a package, joined as the names of their pins say.
 
+use ecad_say::{Said, say};
 use super::{About, StandIn, made};
 use ecad_roles::names::{light, N_FIELD, NPN, P_FIELD, PNP, ZENER, has, is_schottky, zener_volts};
 use ecad_schematic::{LibPin, LibSymbol, PinKind};
@@ -111,7 +112,7 @@ fn joined(one: &One, letters: &str) -> Option<String> {
 }
 
 /// A model that is told in its name: the parts, and pins that are the same inside.
-fn package(parts: &[String], same: &[Vec<&str>], says: String) -> StandIn {
+fn package(parts: &[String], same: &[Vec<&str>], says: Said) -> StandIn {
     let mut words = parts.to_vec();
     words.extend(same.iter().filter(|s| s.len() > 1).map(|s| format!("same:{}", s.join("-"))));
     let mut pins: Vec<String> = Vec::new();
@@ -124,12 +125,12 @@ fn package(parts: &[String], same: &[Vec<&str>], says: String) -> StandIn {
     made(&format!("package/{}", words.join("+")), told.join(" "), says)
 }
 
-fn count(count: usize) -> String {
+fn count(count: usize) -> Said {
     match count {
-        2 => "two".to_owned(),
-        3 => "three".to_owned(),
-        4 => "four".to_owned(),
-        n => n.to_string(),
+        2 => say!("two"),
+        3 => say!("three"),
+        4 => say!("four"),
+        n => Said::measure(n.to_string()),
     }
 }
 
@@ -147,7 +148,7 @@ fn bridge(about: &About, lib: &LibSymbol) -> Option<StandIn> {
         words.push(format!("silicon:{}-{plus}", pin.number));
         words.push(format!("silicon:{minus}-{}", pin.number));
     }
-    let says = format!("a rectifier of {} common silicon diodes", count(words.len()));
+    let says = say!("a rectifier of {} common silicon diodes", count(words.len()));
     Some(package(&words, &[], says))
 }
 
@@ -199,7 +200,7 @@ fn lights(about: &About, lib: &LibSymbol) -> Option<StandIn> {
     if words.is_empty() {
         return None;
     }
-    let says = format!("{} common LEDs in one package", count(words.len()));
+    let says = say!("{} common LEDs in one package", count(words.len()));
     Some(package(&words, &[], says))
 }
 
@@ -222,7 +223,7 @@ pub(super) fn resistors(about: &About, lib: &LibSymbol) -> Option<StandIn> {
             return None;
         }
     }
-    let says = format!("{} resistors of {}Ω in one package", count(words.len()), told_ohms(ohms));
+    let says = say!("{} resistors of {}Ω in one package", count(words.len()), told_ohms(ohms));
     (!words.is_empty()).then(|| package(&words, &[], says))
 }
 
@@ -290,19 +291,29 @@ pub(super) fn diodes(about: &About, lib: &LibSymbol) -> Option<StandIn> {
     if pairs.is_empty() || pairs.iter().any(|(a, k)| a == k) {
         return None;
     }
+    let many = (pairs.len() > 1).then(|| count(pairs.len()));
     let (kind, says) = if has(&about.name, &ZENER) || about.all.contains("ZENER") {
         let volts = zener_volts(&about.value).or_else(|| zener_volts(&about.all))?;
-        (format!("zener,{volts}"), format!("common diodes that hold {volts} V"))
+        let says = match many {
+            None => say!("a common diode that holds {volts} V"),
+            Some(n) => say!("{n} common diodes that hold {volts} V in one package"),
+        };
+        (format!("zener,{volts}"), says)
     } else if is_schottky(&about.name) || about.all.contains("SCHOTTKY") {
-        ("schottky".to_owned(), "common Schottky diodes".to_owned())
+        let says = match many {
+            None => say!("a common Schottky diode"),
+            Some(n) => say!("{n} common Schottky diodes in one package"),
+        };
+        ("schottky".to_owned(), says)
     } else {
-        ("silicon".to_owned(), "common silicon diodes".to_owned())
+        let says = match many {
+            None => say!("a common silicon diode"),
+            Some(n) => say!("{n} common silicon diodes in one package"),
+        };
+        ("silicon".to_owned(), says)
     };
     let words: Vec<String> = pairs.iter().map(|(a, k)| format!("{kind}:{a}-{k}")).collect();
-    let says = match pairs.len() {
-        1 => says.replace("diodes", "diode").replacen("common", "a common", 1).replace(" hold ", " holds "),
-        n => format!("{} {says} in one package", count(n)),
-    };
+
     Some(package(&words, &same, says))
 }
 
@@ -398,7 +409,7 @@ fn bipolars(about: &About, pins: &[&LibPin]) -> Option<StandIn> {
         && let [Some(c), Some(d), Some(e), Some(f)] = ["C1", "C2", "E1", "E2"].map(|n| pins.iter().find(|p| p.name == n).map(|p| &p.number))
     {
         let kind = if about.all.contains("PNP") { "pnp" } else { "npn" };
-        let says = format!("two common {} transistors as a current mirror", kind.to_uppercase());
+        let says = say!("two common {} transistors as a current mirror", kind.to_uppercase());
         return Some(package(&[format!("{kind}:{c}-{c}-{e}"), format!("{kind}:{d}-{c}-{f}")], &[], says));
     }
     let all = parts(pins, letters)?;
@@ -406,7 +417,7 @@ fn bipolars(about: &About, pins: &[&LibPin]) -> Option<StandIn> {
     let words = words.filter(|w| !w.is_empty())?;
     if is_igbt {
         let words: Vec<String> = words.iter().map(|w| format!("igbt:{w}")).collect();
-        return Some(package(&words, &doubles(&all), "a common IGBT".to_owned()));
+        return Some(package(&words, &doubles(&all), say!("a common IGBT")));
     }
     let whose: Vec<&str> = all.iter().map(|(w, _)| w.as_str()).collect();
     // Of `BD235` and `BD236`, the even ones are PNP.
@@ -417,25 +428,44 @@ fn bipolars(about: &About, pins: &[&LibPin]) -> Option<StandIn> {
     let is_pnp = is_second(about, &whose, [&["NPN"], &["PNP"]], [&NPN, &PNP]).or_else(by_number)?;
     let is_digital = has(&about.all, &["DIGITAL", "BIAS RESISTOR", "INPUT RESISTOR", "PREBIASED", "PRE-BIASED", "BIASED TRANS"]);
     let mut more = String::new();
-    let mut tail = String::new();
+    let mut inside = None;
     if is_digital {
         let known = base_resistors(&about.all);
         let (series, across) = known.unwrap_or((1e4, 1e4));
         let _ = write!(more, ",{series},{across}");
-        let side = if across > 0.0 { format!(" and {} kΩ to its emitter", across / 1e3) } else { String::new() };
-        let guess = if known.is_none() { ", which is a guess" } else { "" };
-        tail = format!(" with {} kΩ in its base{side}{guess}", series / 1e3);
+        inside = Some((series / 1e3, across / 1e3, known.is_none()));
     }
+    // What is said of the resistors inside, behind what the transistors are.
+    let with = |says: Said, is_one: bool| {
+        let Some((base, emitter, is_guess)) = inside else { return says };
+        let says = match (is_one, emitter > 0.0) {
+            (true, true) => say!("{says} with {base} kΩ in its base and {emitter} kΩ to its emitter"),
+            (true, false) => say!("{says} with {base} kΩ in its base"),
+            (false, true) => say!("{says} with {base} kΩ in each base and {emitter} kΩ to each emitter"),
+            (false, false) => say!("{says} with {base} kΩ in each base"),
+        };
+        if is_guess { say!("{says}, which is a guess") } else { says }
+    };
     let is_darlington = about.all.contains("DARLINGTON");
     let end = if is_darlington { "d" } else { "" };
     let kind = |pnp: bool| if pnp { "PNP" } else { "NPN" };
     let words: Vec<String> = words.iter().zip(&is_pnp)
         .map(|(w, &p)| format!("{}{end}{more}:{w}", kind(p).to_lowercase())).collect();
-    let what = if is_darlington { "Darlington transistor" } else { "transistor" };
     let says = match &is_pnp[..] {
-        [one] => format!("a common {} {what}{tail}", kind(*one)),
-        [first, .., last] if first != last => format!("a common {} and a common {} {what}{tail}, in this order", kind(*first), kind(*last)),
-        [first, ..] => format!("{} common {} {what}s in one package{}", count(is_pnp.len()), kind(*first), tail.replace("its", "each")),
+        [one] if is_darlington => with(say!("a common {} Darlington transistor", kind(*one)), true),
+        [one] => with(say!("a common {} transistor", kind(*one)), true),
+        [first, .., last] if first != last => {
+            let (first, last) = (kind(*first), kind(*last));
+            let both = match is_darlington {
+                true => say!("a common {first} and a common {last} Darlington transistor"),
+                false => say!("a common {first} and a common {last} transistor"),
+            };
+            say!("{}, in this order", with(both, true))
+        }
+        [first, ..] if is_darlington => {
+            with(say!("{} common {} Darlington transistors in one package", count(is_pnp.len()), kind(*first)), false)
+        }
+        [first, ..] => with(say!("{} common {} transistors in one package", count(is_pnp.len()), kind(*first)), false),
         [] => return None,
     };
     Some(package(&words, &doubles(&all), says))
@@ -460,7 +490,7 @@ fn fields(about: &About, pins: &[&LibPin]) -> Option<StandIn> {
     let letter = |p: bool| if p { "P" } else { "N" };
     if about.all.contains("JFET") {
         let words: Vec<String> = words.iter().zip(&is_p).map(|(w, &p)| format!("{}jf:{w}", letter(p).to_lowercase())).collect();
-        let says = format!("a common {}-channel JFET that turns off at 2 V", letter(is_p[0]));
+        let says = say!("a common {}-channel JFET that turns off at 2 V", letter(is_p[0]));
         return Some(package(&words, &doubles(&all), says));
     }
     let told = ohms_on(&about.all);
@@ -473,11 +503,17 @@ fn fields(about: &About, pins: &[&LibPin]) -> Option<StandIn> {
     };
     let ohms = told.unwrap_or(ohms);
     let words: Vec<String> = words.iter().zip(&is_p).map(|(w, &p)| format!("{}mos,{starts},{ohms}:{w}", letter(p).to_lowercase())).collect();
-    let of = if told.is_some() { format!(" of {}Ω", told_ohms(ohms)) } else { String::new() };
+    let of = |says: Said| if told.is_some() { say!("{says} of {}Ω", told_ohms(ohms)) } else { says };
     let says = match &is_p[..] {
-        [one] => format!("a common {}-channel transistor{of}", letter(*one)),
-        [first, .., last] if first != last => format!("a common {}-channel and a common {}-channel transistor{of}, in this order", letter(*first), letter(*last)),
-        [first, ..] => format!("{} common {}-channel transistors{of} in one package", count(is_p.len()), letter(*first)),
+        [one] => of(say!("a common {}-channel transistor", letter(*one))),
+        [first, .., last] if first != last => {
+            let both = say!("a common {}-channel and a common {}-channel transistor", letter(*first), letter(*last));
+            say!("{}, in this order", of(both))
+        }
+        [first, ..] => {
+            let all = say!("{} common {}-channel transistors", count(is_p.len()), letter(*first));
+            say!("{} in one package", of(all))
+        }
         [] => return None,
     };
     Some(package(&words, &doubles(&all), says))
@@ -516,8 +552,11 @@ pub(super) fn drivers(about: &About, lib: &LibSymbol) -> Option<StandIn> {
         (_, Some(clamp)) => pairs.iter().map(|(i, o)| format!("sink,{ohms}:{i}-{o}-{ground}-{clamp}")).collect(),
         (None, None) => return None,
     };
-    let way = if clamp.is_some() { "down, with their diodes" } else { "up" };
-    let says = format!("{} Darlington transistors that pull {way}, with {} kΩ at each input", pairs.len(), ohms / 1e3);
+    let (many, ohms) = (pairs.len(), ohms / 1e3);
+    let says = match clamp {
+        Some(_) => say!("{many} Darlington transistors that pull down, with their diodes, with {ohms} kΩ at each input"),
+        None => say!("{many} Darlington transistors that pull up, with {ohms} kΩ at each input"),
+    };
     Some(package(&words, &[], says))
 }
 

@@ -1,6 +1,7 @@
 // Made from KiCad's source and changed, 2026. Copyright The KiCad Developers, GPL-3.0-or-later; see NOTICES.txt.
 //! How the nets of a schematic are called in a netlist.
 
+use ecad_say::{Said, say};
 use ecad_schematic::unescape;
 use ecad_text::markup::{Event, Kind, parse};
 
@@ -33,7 +34,7 @@ pub fn node_name(net: &str) -> String {
 
 /// Puts nodes into a pattern such as `[? ?] ~?`, as code models need it: with groups, inverted
 /// inputs and the kinds of ports. The result has one piece for each node.
-pub(crate) fn fill(pattern: &str, nodes: &[String]) -> Result<Vec<String>, String> {
+pub(crate) fn fill(pattern: &str, nodes: &[String]) -> Result<Vec<String>, Said> {
     let mut pieces: Vec<String> = Vec::new();
     let mut piece = String::new();
     let mut is_open = false;
@@ -51,19 +52,19 @@ pub(crate) fn fill(pattern: &str, nodes: &[String]) -> Result<Vec<String>, Strin
             }
             ']' if is_open && piece.is_empty() => {
                 is_open = false;
-                pieces.last_mut().ok_or("a group without nodes")?.push(c);
+                pieces.last_mut().ok_or(say!("a group without nodes"))?.push(c);
             }
             '~' | '%' => piece.push(c),
             c if c.is_ascii_alphabetic() && piece.contains('%') => piece.push(c),
-            _ => return Err(format!("`{c}` does not fit into the pattern `{pattern}`")),
+            _ => return Err(say!("`{c}` does not fit into the pattern `{pattern}`")),
         }
     }
     if is_open || !piece.is_empty() {
-        return Err(format!("the pattern `{pattern}` ends too early"));
+        return Err(say!("the pattern `{pattern}` ends too early"));
     }
     if pieces.len() != nodes.len() {
         let (some, all) = (pieces.len(), nodes.len());
-        return Err(format!("the pattern `{pattern}` is for {some} nodes, but there are {all}"));
+        return Err(say!("the pattern `{pattern}` is for {some} nodes, but there are {all}"));
     }
     Ok(pieces)
 }

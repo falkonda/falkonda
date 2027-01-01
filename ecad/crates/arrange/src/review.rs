@@ -7,6 +7,7 @@
 //! boards of professionals: where most of those do otherwise, a rule is no rule. Example `review` says
 //! how those do.
 
+use ecad_say::{Said, say, word};
 use crate::Options;
 use crate::frame::least_area;
 use crate::plugged::{Misfit, Plugged, misfits, plugged};
@@ -55,36 +56,36 @@ impl Habit {
 
     pub fn name(self) -> &'static str {
         match self {
-            Habit::Fits => "Nothing in the way",
-            Habit::Modules => "Modules go in",
-            Habit::Helpers => "Helpers at their pins",
-            Habit::Strays => "Short ways",
-            Habit::Openings => "Sockets at the edge",
-            Habit::EdgeRoom => "Room at the edge",
-            Habit::Quiet => "Weak signals in quiet",
-            Habit::Channels => "Channels the same way",
-            Habit::Rows => "Rows for hands",
-            Habit::SameWay => "Marks the same way",
-            Habit::InLine => "In line",
-            Habit::Size => "No larger than needed",
+            Habit::Fits => word!("Nothing in the way"),
+            Habit::Modules => word!("Modules go in"),
+            Habit::Helpers => word!("Helpers at their pins"),
+            Habit::Strays => word!("Short ways"),
+            Habit::Openings => word!("Sockets at the edge"),
+            Habit::EdgeRoom => word!("Room at the edge"),
+            Habit::Quiet => word!("Weak signals in quiet"),
+            Habit::Channels => word!("Channels the same way"),
+            Habit::Rows => word!("Rows for hands"),
+            Habit::SameWay => word!("Marks the same way"),
+            Habit::InLine => word!("In line"),
+            Habit::Size => word!("No larger than needed"),
         }
     }
 
     /// What it is good for, in a few words.
     pub fn why(self) -> &'static str {
         match self {
-            Habit::Fits => "each part has its own room",
-            Habit::Modules => "a module needs its pins where the board has them, and room under it",
-            Habit::Helpers => "capacitors, crystals and the like work only right beside their chip",
-            Habit::Strays => "small parts stand at what they are connected to",
-            Habit::Openings => "a plug gets in from outside",
-            Habit::EdgeRoom => "parts near the edge crack when boards are broken apart",
-            Habit::Quiet => "switched coils disturb clocks and weak signals",
-            Habit::Channels => "equal channels are used the same way",
-            Habit::Rows => "knobs, buttons and sockets are easy to find",
-            Habit::SameWay => "a part that is soldered in the wrong way round meets the eye",
-            Habit::InLine => "a tidy board is easier to read, to build and to repair",
-            Habit::Size => "people pay for the area of a board, and a small one fits into more cases",
+            Habit::Fits => word!("each part has its own room"),
+            Habit::Modules => word!("a module needs its pins where the board has them, and room under it"),
+            Habit::Helpers => word!("capacitors, crystals and the like work only right beside their chip"),
+            Habit::Strays => word!("small parts stand at what they are connected to"),
+            Habit::Openings => word!("a plug gets in from outside"),
+            Habit::EdgeRoom => word!("parts near the edge crack when boards are broken apart"),
+            Habit::Quiet => word!("switched coils disturb clocks and weak signals"),
+            Habit::Channels => word!("equal channels are used the same way"),
+            Habit::Rows => word!("knobs, buttons and sockets are easy to find"),
+            Habit::SameWay => word!("a part that is soldered in the wrong way round meets the eye"),
+            Habit::InLine => word!("a tidy board is easier to read, to build and to repair"),
+            Habit::Size => word!("people pay for the area of a board, and a small one fits into more cases"),
         }
     }
 
@@ -106,7 +107,7 @@ pub struct Remark {
     pub parts: Vec<NodeId>,
     /// From 0, as bad as it can be, to 1.
     pub good: f64,
-    pub says: String,
+    pub says: Said,
 }
 
 #[derive(Clone, Debug)]
@@ -172,17 +173,17 @@ fn limits(kind: BondKind) -> Option<(f64, f64)> {
 /// What a kind of helper is for, as the end of a sentence.
 fn purpose(kind: BondKind) -> &'static str {
     match kind {
-        BondKind::HotLoop => "switched current jumps through it",
-        BondKind::Decoupling | BondKind::Bulk => "it steadies the supply there",
-        BondKind::Switching => "the voltage between them jumps",
-        BondKind::Bridge => "it works between two pins there",
-        BondKind::Clock => "its signal is weak",
-        BondKind::ClockLoad => "it belongs to the clock",
-        BondKind::Sensitive => "the signal there is weak",
-        BondKind::Filter => "it keeps noise away from there",
-        BondKind::Protection => "surges come in there",
-        BondKind::Series => "it stops echoes only right at the pin that drives",
-        BondKind::Entry => "the power of that plug passes through it",
+        BondKind::HotLoop => word!("switched current jumps through it"),
+        BondKind::Decoupling | BondKind::Bulk => word!("it steadies the supply there"),
+        BondKind::Switching => word!("the voltage between them jumps"),
+        BondKind::Bridge => word!("it works between two pins there"),
+        BondKind::Clock => word!("its signal is weak"),
+        BondKind::ClockLoad => word!("it belongs to the clock"),
+        BondKind::Sensitive => word!("the signal there is weak"),
+        BondKind::Filter => word!("it keeps noise away from there"),
+        BondKind::Protection => word!("surges come in there"),
+        BondKind::Series => word!("it stops echoes only right at the pin that drives"),
+        BondKind::Entry => word!("the power of that plug passes through it"),
     }
 }
 
@@ -288,7 +289,7 @@ impl Judge<'_> {
         let area = outline.area() / f64::from(MM).powi(2);
         let covered = least_area(&self.problem.parts) / area.max(1.0);
         let good = graded(covered, COVERED);
-        let says = format!("The board could be smaller: its parts need only about {:.0} % of it, unless a case decides its size", 100.0 * covered);
+        let says = say!("The board could be smaller: its parts need only about {:.0} % of it, unless a case decides its size", 100.0 * covered);
         self.add(Habit::Size, vec![Remark { parts: Vec::new(), good, says }]);
     }
 
@@ -306,8 +307,8 @@ impl Judge<'_> {
         &self.problem.parts[part as usize].reference
     }
 
-    fn remark(&self, parts: &[u32], good: f64, says: impl FnOnce() -> String) -> Remark {
-        let says = if good < 0.99 { says() } else { String::new() };
+    fn remark(&self, parts: &[u32], good: f64, says: impl FnOnce() -> Said) -> Remark {
+        let says = if good < 0.99 { says() } else { Said::default() };
         Remark { parts: parts.iter().map(|&p| self.problem.parts[p as usize].node).collect(), good, says }
     }
 
@@ -333,7 +334,7 @@ impl Judge<'_> {
             let good = if hits.is_empty() { 1.0 } else { 0.0 };
             all.push(self.remark(&[i as u32], good, || {
                 let names: Vec<&str> = hits.iter().map(|&j| self.name(j)).collect();
-                format!("{} is in the way of {}", self.name(i as u32), names.join(", "))
+                say!("{} is in the way of {}", self.name(i as u32), names.join(", "))
             }));
         }
         self.add(Habit::Fits, all);
@@ -342,7 +343,7 @@ impl Judge<'_> {
     fn modules(&mut self) {
         let found = plugged(self.board, &self.problem.roles);
         let nodes = |p: &Plugged| p.rows.iter().map(|&i| self.board.footprints[i].node).collect::<Vec<_>>();
-        let good = |p: &Plugged| Remark { parts: nodes(p), good: 1.0, says: String::new() };
+        let good = |p: &Plugged| Remark { parts: nodes(p), good: 1.0, says: Said::default() };
         let mut all: Vec<Remark> = found.iter().filter(|p| p.is_sure && p.is_there).map(good).collect();
         // That nobody said how large it is makes the places no worse.
         let wrong = misfits(self.board).into_iter().filter(|m| m.why != Misfit::Guess);
@@ -392,7 +393,7 @@ impl Judge<'_> {
         let all = nearest.into_values().filter_map(|(away, kind, parts)| {
             let good = graded(away, limits(kind)?);
             Some(self.remark(&parts, good, || {
-                format!("{} is {away:.1} mm from {}, though {}", self.name(parts[0]), self.name(parts[1]), purpose(kind))
+                say!("{} is {away:.1} mm from {}, though {}", self.name(parts[0]), self.name(parts[1]), Said::known(purpose(kind)))
             }))
         });
         self.add(Habit::Helpers, all.collect());
@@ -420,7 +421,7 @@ impl Judge<'_> {
             }
             if let Some((away, other)) = worst {
                 all.push(self.remark(&[i as u32, other], graded(away, (limit, 3.0 * limit)), || {
-                    format!("{} is {away:.0} mm from {}, the nearest part on one of its signals", self.name(i as u32), self.name(other))
+                    say!("{} is {away:.0} mm from {}, the nearest part on one of its signals", self.name(i as u32), self.name(other))
                 }));
             }
         }
@@ -433,7 +434,7 @@ impl Judge<'_> {
             let Some(edge) = p.edge.as_ref().filter(|e| e.is_facing) else { continue };
             let away = edge.away(&self.problem.region, self.places[i]);
             all.push(self.remark(&[i as u32], graded(away, AT_EDGE), || {
-                format!("The opening of {} is not at the edge that it looks to", self.name(i as u32))
+                say!("The opening of {} is not at the edge that it looks to", self.name(i as u32))
             }));
         }
         self.add(Habit::Openings, all);
@@ -448,7 +449,7 @@ impl Judge<'_> {
             }
             let away = to_outline(&self.bodies[i], outline);
             all.push(self.remark(&[i as u32], graded(away, EDGE_ROOM), || {
-                format!("{} is only {away:.1} mm from the edge of the board", self.name(i as u32))
+                say!("{} is only {away:.1} mm from the edge of the board", self.name(i as u32))
             }));
         }
         self.add(Habit::EdgeRoom, all);
@@ -468,7 +469,7 @@ impl Judge<'_> {
             let others = others.map(|c| (c[0], gap(&self.bodies[part as usize], &self.bodies[c[0] as usize]), side(c[0]) == side(part)));
             let Some((coil, away, _)) = others.min_by(|a, b| a.1.total_cmp(&b.1)) else { continue };
             all.push(self.remark(&[part, coil], graded(away, QUIET), || {
-                format!("{} carries a weak signal, {away:.1} mm from the coil {}", self.name(part), self.name(coil))
+                say!("{} carries a weak signal, {away:.1} mm from the coil {}", self.name(part), self.name(coil))
             }));
         }
         self.add(Habit::Quiet, all);
@@ -504,7 +505,7 @@ impl Judge<'_> {
         let good = if of.len() > 1 { (most - 1) as f64 / (of.len() - 1) as f64 } else { 1.0 };
         self.remark(of, good, || {
             let first = self.name(of[0]);
-            format!("{first} and {} parts like it lie {} different ways", of.len() - 1, ways.len())
+            say!("{first} and {} parts like it lie {} different ways", of.len() - 1, ways.len())
         })
     }
 
@@ -524,7 +525,7 @@ impl Judge<'_> {
                     j != i && mm(i64::from(by.x.abs().min(by.y.abs()))) <= 2.0 * IN_LINE
                 });
                 all.push(self.remark(&[i], f64::from(u8::from(is_in_line)), || {
-                    format!("{} is not in line with any part like it", self.name(i))
+                    say!("{} is not in line with any part like it", self.name(i))
                 }));
             }
         }
@@ -562,7 +563,7 @@ impl Judge<'_> {
             }
             if has_neighbour {
                 all.push(self.remark(&[i], f64::from(u8::from(is_in_line)), || {
-                    format!("{} is not in line with its neighbours", self.name(i))
+                    say!("{} is not in line with its neighbours", self.name(i))
                 }));
             }
         }

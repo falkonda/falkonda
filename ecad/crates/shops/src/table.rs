@@ -1,6 +1,7 @@
 //! Lists that a person took from a shop: a cart, a parts list with prices, or their own table. Every
 //! shop names its columns in its own way, so they are known by their words, not by their places.
 
+use ecad_say::{Said, say};
 use crate::offer::{Offer, Shop, State, Step};
 use calamine::{Data, Reader};
 use std::io::Cursor;
@@ -162,9 +163,9 @@ fn lines(text: &str) -> Vec<Vec<String>> {
     rows
 }
 
-fn sheets(bytes: &[u8]) -> Result<Vec<Vec<Vec<String>>>, String> {
+fn sheets(bytes: &[u8]) -> Result<Vec<Vec<Vec<String>>>, Said> {
     let mut book = calamine::open_workbook_auto_from_rs(Cursor::new(bytes.to_vec()))
-        .map_err(|e| format!("This table can't be read: {e}"))?;
+        .map_err(|e| say!("This table can't be read: {e}"))?;
     let says = |d: &Data| match d {
         Data::Empty => String::new(),
         d => d.to_string(),
@@ -199,14 +200,14 @@ pub fn is_table(path: &Path) -> bool {
 }
 
 /// Reads a list. The shop is taken from the columns, or else from the name of the file.
-pub fn read(name: &str, bytes: &[u8], now: u64) -> Result<Table, String> {
+pub fn read(name: &str, bytes: &[u8], now: u64) -> Result<Table, Said> {
     let is_book = bytes.starts_with(b"PK") || bytes.starts_with(&[0xd0, 0xcf, 0x11, 0xe0]);
     let all = if is_book { sheets(bytes)? } else { vec![lines(&decode(bytes))] };
     // The sheet that tells most counts.
     let read = all.iter().filter_map(|rows| rows_of(name, rows, now));
     let best = read.max_by_key(|t| t.offers.len());
     best.filter(|t| !t.offers.is_empty()).ok_or_else(|| {
-        format!("{name} has no list of parts: one line has to name the columns, such as Part number, Stock and Price")
+        say!("{name} has no list of parts: one line has to name the columns, such as Part number, Stock and Price")
     })
 }
 

@@ -23,7 +23,7 @@ fn flat(m: &Merged) -> String {
 }
 
 fn clashes(m: &Merged) -> Vec<String> {
-    m.clashes.iter().map(|c| format!("{}: {} or {}", c.what, c.mine, c.theirs)).collect()
+    m.clashes.iter().map(|c| format!("{}: {} or {}", c.what.english(), c.mine.english(), c.theirs.english())).collect()
 }
 
 #[test]
@@ -134,6 +134,6 @@ fn both_made_the_file() {
 fn parts_of_old_boards_have_their_names_too() {
     let base = BASE.replace("property \"Reference\"", "fp_text reference").replace("property \"Value\"", "fp_text value");
     let m = board(&base.replacen("10k", "4k7", 1), &base.replacen("10k", "22k", 1));
-    let told: Vec<_> = m.clashes.iter().map(|c| c.what.as_str()).collect();
+    let told: Vec<_> = m.clashes.iter().map(|c| c.what.english()).collect();
     assert_eq!(told, ["R1: Value"]);
 }

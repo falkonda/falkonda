@@ -75,7 +75,7 @@ fn compare(file: &Path, newest: u32, saved: bool) -> Compared {
     // What belongs to the same part should be together.
     let order = |line: &str| line.split_whitespace().nth(2).unwrap_or("").to_owned();
     differences.sort_by_key(|line| order(line));
-    let problems = circuit.problems.into_iter().map(|p| p.text).collect();
+    let problems = circuit.problems.into_iter().map(|p| p.text.into()).collect();
     Ok(Some(Outcome { lines: theirs.len(), differences, problems }))
 }
 

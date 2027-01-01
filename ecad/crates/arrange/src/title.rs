@@ -1,6 +1,7 @@
 //! The name of a new board and its revision, printed where there is room. Boards of two revisions look alike, and
 //! only this says which one lies on the table.
 
+use ecad_say::word;
 use crate::art::{Free, Print};
 use crate::labels::{LINES, SMALL, vias};
 use crate::problem::{BACK, FRONT};
@@ -53,7 +54,7 @@ pub fn print_title(board: &mut Board) -> Result<bool, EditError> {
         free.place(&[Print::plain(room, side)], None).map(|at| (side, size, angle, at))
     }));
     let Some((side, size, angle, at)) = place(FRONT).or_else(|| place(BACK)) else { return Ok(false) };
-    board.edit("Print the name of the board", |e| e.add(&written(&text, side, size, angle, at)).map(|_| ()))?;
+    board.edit(word!("Print the name of the board"), |e| e.add(&written(&text, side, size, angle, at)).map(|_| ()))?;
     Ok(true)
 }
 

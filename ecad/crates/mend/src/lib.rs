@@ -10,6 +10,7 @@ mod stand;
 mod strand;
 mod tally;
 
+use ecad_say::{Said, word};
 use change::Change;
 use ecad_autoroute::reasons::joined;
 use ecad_board::{Board, Edit, EditError, Footprint, NetId};
@@ -27,7 +28,7 @@ pub use stand::Settled;
 use tally::{Tally, key, matters};
 
 /// What a repair is called where one can take it back.
-pub const LABEL: &str = "Repair";
+pub const LABEL: &str = word!("Repair");
 /// How much longer one line of a pair may get if it is mended alone, in millimetres and as a factor.
 const PAIR: (f64, f64) = (1.0, 1.1);
 /// The copper that stays around a hole that is made larger, in nanometres.
@@ -41,7 +42,7 @@ pub struct Mend {
     /// The board with everything done, one step after the one that it was made from.
     pub board: Board,
     /// What was done, as a sentence with its numbers.
-    pub words: String,
+    pub words: Said,
     /// What is no longer there, on the old board.
     pub gone: Vec<NodeId>,
     /// What came instead, on the new one.
@@ -75,15 +76,15 @@ pub enum Refusal {
 impl Refusal {
     pub fn words(self) -> &'static str {
         match self {
-            Refusal::Kind => "There is no automatic repair for this kind yet.",
-            Refusal::Parts => "This is about parts, and a repair can only change tracks and vias.",
-            Refusal::Locked => "The tracks here are locked, so they stay as they are.",
-            Refusal::Pair => "These tracks are a pair that has to stay together. Lay it by hand.",
-            Refusal::Tie => "The part joins these pads with copper of its own. If that is meant, repair it alone: that marks it as a net tie.",
-            Refusal::NoWay => "No repair was found that does not cause another mistake.",
-            Refusal::Heat => "Bridges and narrower tracks are not enough here, or have no room. Move vias away from this pad, or ask the factory to warm the board more slowly.",
-            Refusal::Paste => "The openings for solder paste are drawn by hand in this footprint. Make them equal there.",
-            Refusal::Hole => "Move the via beside the pad, or have the factory fill and cap it.",
+            Refusal::Kind => word!("There is no automatic repair for this kind yet."),
+            Refusal::Parts => word!("This is about parts, and a repair can only change tracks and vias."),
+            Refusal::Locked => word!("The tracks here are locked, so they stay as they are."),
+            Refusal::Pair => word!("These tracks are a pair that has to stay together. Lay it by hand."),
+            Refusal::Tie => word!("The part joins these pads with copper of its own. If that is meant, repair it alone: that marks it as a net tie."),
+            Refusal::NoWay => word!("No repair was found that does not cause another mistake."),
+            Refusal::Heat => word!("Bridges and narrower tracks are not enough here, or have no room. Move vias away from this pad, or ask the factory to warm the board more slowly."),
+            Refusal::Paste => word!("The openings for solder paste are drawn by hand in this footprint. Make them equal there."),
+            Refusal::Hole => word!("Move the via beside the pad, or have the factory fill and cap it."),
         }
     }
 }
@@ -503,7 +504,7 @@ enum No {
 #[derive(Clone, Debug)]
 pub struct Done {
     pub finding: Finding<Kind>,
-    pub words: String,
+    pub words: Said,
     pub settled: usize,
 }
 

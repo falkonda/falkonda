@@ -13,6 +13,7 @@ pub use choose::{Lines, Reach};
 pub use code::Code;
 pub use find::{Group, KEPT, Member, ROUTED, What};
 
+use ecad_say::{Said, Word, say, word};
 use choose::{Field, MANY, State};
 use ecad_board::{Board, Layer, NetId, Pad};
 use ecad_edit::EditError;
@@ -27,7 +28,7 @@ use find::Found;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 /// What the undo list calls it.
-const LABEL: &str = "Swap gates and pins";
+const LABEL: &str = word!("Swap gates and pins");
 
 /// What the engineer decided.
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
@@ -47,8 +48,8 @@ pub struct Swap {
     /// The part, or several with a comma.
     pub part: String,
     /// `U3A`, or `line 4 of U5`.
-    pub from: String,
-    pub to: String,
+    pub from: Said,
+    pub to: Said,
     /// The other one comes back in its place.
     pub is_mutual: bool,
     /// What it brings along, without the paths in front.
@@ -56,13 +57,10 @@ pub struct Swap {
 }
 
 impl Swap {
-    pub fn words(&self) -> String {
+    pub fn words(&self) -> Said {
         match self.is_mutual {
-            true => {
-                let words = format!("{} and {} change places", self.from, self.to);
-                words[..1].to_uppercase() + &words[1..]
-            }
-            false => format!("What was on {} is on {}", self.from, self.to),
+            true => say!("{} and {} change places", self.from, self.to).large(),
+            false => say!("What was on {} is on {}", self.from, self.to),
         }
     }
 }
@@ -72,7 +70,7 @@ pub struct Plan {
     pub groups: Vec<Group>,
     pub swaps: Vec<Swap>,
     /// What stays although it could move, and why.
-    pub stays: Vec<(String, &'static str)>,
+    pub stays: Vec<(Said, &'static str)>,
     pub before: Reach,
     pub after: Reach,
     pub lines: Vec<Lines>,
@@ -100,7 +98,7 @@ pub fn plan(design: &Design, board: &Board, wish: &Wish) -> Plan {
 
 /// Swaps two things by hand: gates such as `U3A` and `U3C`, or pins such as `U5.3` and `U5.4`. With pins go the
 /// others of their lines.
-pub fn by_hand(design: &Design, board: &Board, a: &str, b: &str, wish: &Wish) -> Result<Plan, String> {
+pub fn by_hand(design: &Design, board: &Board, a: &str, b: &str, wish: &Wish) -> Result<Plan, Said> {
     let nets = Nets::new(design);
     let is_signal = signals(board);
     let found = find::find(design, &nets, board, wish, &is_signal);
@@ -110,7 +108,7 @@ pub fn by_hand(design: &Design, board: &Board, a: &str, b: &str, wish: &Wish) ->
             let has = |(part, pin): (&str, &str)| {
                 m.pins.iter().any(|&i| same(&found.pins[i].reference, part) && found.pins[i].spot.number == pin)
             };
-            same(&m.name, name) || (g.what != What::Units && name.split_once('.').is_some_and(has))
+            same(m.name.english(), name) || (g.what != What::Units && name.split_once('.').is_some_and(has))
         })
     };
     // The smallest thing that has both, so that the ends of a resistor come before two resistors.
@@ -121,9 +119,12 @@ pub fn by_hand(design: &Design, board: &Board, a: &str, b: &str, wish: &Wish) ->
     fits.sort_by_key(|(g, a, _)| (g.what != What::Told, g.members[*a].pins.len()));
     let Some((group, i, j)) = fits.first() else {
         let part = |n: &str| n.split('.').next().unwrap_or(n).trim_end_matches(|c: char| c.is_ascii_alphabetic()).to_owned();
-        let about = |s: &&(String, &str)| s.0.contains(&part(a)) || s.0.contains(&part(b));
-        let why = found.stays.iter().find(about).map(|s| format!(". {}: {}", s.0, s.1));
-        return Err(format!("nothing says that {a} and {b} do the same{}", why.unwrap_or_default()));
+        let about = |s: &&(Said, &str)| s.0.contains(&part(a)) || s.0.contains(&part(b));
+        let says = say!("nothing says that {a} and {b} do the same");
+        return Err(match found.stays.iter().find(about) {
+            Some(s) => say!("{says}. {}: {}", s.0, Word(s.1)),
+            None => says,
+        });
     };
     let field = Field::new(&found, board, |n| is_signal.contains(&n));
     let before = field.start();
@@ -218,12 +219,12 @@ impl Plan {
     }
 
     /// Each part with what is alike in it: `4 gates, 4 times 2 inputs of a gate`.
-    pub fn alike(&self) -> BTreeMap<&str, String> {
-        let mut parts: BTreeMap<&str, Vec<(String, usize)>> = BTreeMap::new();
+    pub fn alike(&self) -> BTreeMap<&str, Said> {
+        let mut parts: BTreeMap<&str, Vec<(Said, usize)>> = BTreeMap::new();
         let mut groups: Vec<&Group> = self.groups.iter().collect();
         groups.sort_by_key(|g| g.what);
         for g in groups {
-            let words = format!("{} {}", g.members.len(), g.what.word());
+            let words = g.what.many(g.members.len());
             for part in g.part.split(", ") {
                 let all = parts.entry(part).or_default();
                 match all.iter_mut().find(|a| a.0 == words) {
@@ -232,8 +233,8 @@ impl Plan {
                 }
             }
         }
-        let say = |(words, count): (String, usize)| if count == 1 { words } else { format!("{count} times {words}") };
-        parts.into_iter().map(|(part, all)| (part, all.into_iter().map(say).collect::<Vec<_>>().join(", "))).collect()
+        let say = |(words, count): (Said, usize)| if count == 1 { words } else { say!("{count} times {words}") };
+        parts.into_iter().map(|(part, all)| (part, Said::join(all.into_iter().map(say), ", "))).collect()
     }
 
     /// Tells the schematic, as one step that can be undone. Gates get the letters of each other, and nets go to
@@ -328,7 +329,7 @@ impl Plan {
             })?;
             match joined(design, false) == wanted {
                 true => Ok(()),
-                false => Err(EditError::Unsupported(root, "this would change other nets too")),
+                false => Err(EditError::Unsupported(root, word!("this would change other nets too"))),
             }
         })
     }

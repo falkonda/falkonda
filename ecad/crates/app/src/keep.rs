@@ -288,7 +288,7 @@ impl App {
         }
         let Some(doc) = &self.doc else { return false };
         let old = |text: &str| text.parse::<Wish>().unwrap_or_default();
-        let merged = |text: &str| -> Result<Wish, String> {
+        let merged = |text: &str| -> Result<Wish, Said> {
             let old = old(text);
             if new == FREE {
                 return Ok(Wish::default());
@@ -322,7 +322,7 @@ impl App {
         let here = Here::of(&doc.board);
         if is_here && here.is_none() {
             let text = say!("The board needs an edge first, as places are measured from it. Press O");
-            self.tell(text.to_owned(), true);
+            self.tell(text, true);
             return false;
         }
         let mut all = Vec::new();
@@ -441,7 +441,7 @@ impl App {
         let mut own = doc.board.footprints.iter().filter(|f| nodes.contains(&f.node));
         if own.any(|f| f.locked) {
             let text = say!("This is locked, so it stays here. Press Shift L to unlock it");
-            return self.tell(text.to_owned(), true);
+            return self.tell(text, true);
         }
         self.place_all();
     }

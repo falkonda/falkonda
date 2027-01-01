@@ -1,6 +1,7 @@
 //! Gives a part the model that its maker offers as a file. The pins of model and symbol find each other by their
 //! names, or by what the maker wrote above the model.
 
+use ecad_say::{Said, say};
 use crate::fields::{DEVICE, LIBRARY, NAME, PARAMS, PINS, SUBTYPE, UNITS};
 use crate::kind::Family;
 use crate::library::Library;
@@ -70,24 +71,24 @@ pub(crate) fn is_locked(text: &str) -> bool {
 }
 
 /// The models of a file that could be for a part, the most likely one first.
-pub fn offers(file: &Path, design: &Design, part: usize) -> Result<Vec<Offer>, String> {
+pub fn offers(file: &Path, design: &Design, part: usize) -> Result<Vec<Offer>, Said> {
     let shown = file.file_name().unwrap_or_default().to_string_lossy().into_owned();
     if file.extension().is_some_and(|e| e.eq_ignore_ascii_case("ibs")) {
-        return Err(format!("{shown} describes the pins of a chip for fast signals (IBIS), not what the chip does"));
+        return Err(say!("{shown} describes the pins of a chip for fast signals (IBIS), not what the chip does"));
     }
     let sources = Sources::beside(file.parent().unwrap_or(Path::new("")));
-    let bytes = sources.read(file).map_err(|e| format!("can't read {shown}: {e}"))?;
+    let bytes = sources.read(file).map_err(|e| say!("can't read {shown}: {e}"))?;
     let text = decode(bytes);
     if is_locked(&text) {
-        return Err(format!("{shown} is locked by its maker, so that only one program can read it. Ask for a file without encryption"));
+        return Err(say!("{shown} is locked by its maker, so that only one program can read it. Ask for a file without encryption"));
     }
-    let library = Library::read(file, &sources).map_err(|e| format!("can't read {shown}: {e}"))?;
+    let library = Library::read(file, &sources).map_err(|e| say!("can't read {shown}: {e}"))?;
     if library.models.is_empty() {
-        return Err(format!("{shown} has no model for SPICE in it"));
+        return Err(say!("{shown} has no model for SPICE in it"));
     }
     let owner = &design.parts[part];
     let symbol = design.symbol(owner);
-    let lib = design.page(owner.sheet).lib(symbol).ok_or("this part has no symbol")?;
+    let lib = design.page(owner.sheet).lib(symbol).ok_or(say!("this part has no symbol"))?;
     let mut sockets: Vec<Socket> = Vec::new();
     for p in lib.pins.iter().filter(|p| p.body <= 1 && p.kind != PinKind::NoConnect) {
         if !sockets.iter().any(|s| s.number == p.number) {
@@ -152,15 +153,15 @@ impl Socket {
 impl Offer {
     /// Joins a pin of the model with one of the symbol, by its number, or leaves it open for `-`. No other one
     /// stays joined with it.
-    pub fn join(&mut self, joint: &str, number: &str) -> Result<(), String> {
+    pub fn join(&mut self, joint: &str, number: &str) -> Result<(), Said> {
         let of = |j: &Joint| j.name.eq_ignore_ascii_case(joint);
-        let at = self.joints.iter().position(of).ok_or_else(|| format!("the model has no pin '{joint}'"))?;
+        let at = self.joints.iter().position(of).ok_or_else(|| say!("the model has no pin '{joint}'"))?;
         if number == "-" {
             self.leave_open(at);
             return Ok(());
         }
         let socket = self.sockets.iter().position(|s| s.number == number);
-        self.put(at, socket.ok_or_else(|| format!("the part has no pin {number}"))?);
+        self.put(at, socket.ok_or_else(|| say!("the part has no pin {number}"))?);
         Ok(())
     }
 

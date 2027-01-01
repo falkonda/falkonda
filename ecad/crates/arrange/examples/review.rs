@@ -35,7 +35,7 @@ fn main() {
         }
         println!();
         for r in found.checks.iter().filter(|_| tells).flat_map(|c| &c.remarks) {
-            println!("    {:.2}  {}", r.good, r.says);
+            println!("    {:.2}  {}", r.good, r.says.english());
         }
     }
 }

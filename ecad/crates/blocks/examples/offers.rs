@@ -8,17 +8,17 @@ fn main() {
         println!("\n{words}");
         let found = read(&words).unwrap_or(Err("not about a supply".into())).and_then(|(ask, wish)| offers(ask, wish));
         match found {
-            Err(why) => println!("  {why}"),
+            Err(why) => println!("  {}", why.english()),
             Ok(all) => {
                 for o in all {
                     let f = o.figures;
-                    println!("  {:<12} {} [{}]", o.chip, o.ready.summary, o.best.join(", "));
+                    println!("  {:<12} {} [{}]", o.chip, o.ready.summary.english(), o.best.join(", "));
                     println!(
                         "     {:.2} W, {:.0} °C, ripple {:.1} mV out {:.0} mV in, {:.0} mm², {} parts, price {}",
                         f.loss, f.hot, 1e3 * f.ripple, 1e3 * f.input_ripple, f.area, f.parts, f.price_class()
                     );
                     for n in &o.ready.notes {
-                        println!("       {:<20} {}: {}", n.value, n.role, n.why);
+                        println!("       {:<20} {}: {}", n.value, n.role, n.why.english());
                     }
                 }
             }

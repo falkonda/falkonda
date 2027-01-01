@@ -1,5 +1,6 @@
 //! What a shop asks for a part, and what a number of them costs there.
 
+use ecad_say::word;
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
@@ -117,8 +118,8 @@ impl State {
     pub fn says(self) -> Option<&'static str> {
         match self {
             State::Unknown | State::Made => None,
-            State::Ending => Some("ends soon, not for new designs"),
-            State::Gone => Some("no longer made"),
+            State::Ending => Some(word!("ends soon, not for new designs")),
+            State::Gone => Some(word!("no longer made")),
         }
     }
 }

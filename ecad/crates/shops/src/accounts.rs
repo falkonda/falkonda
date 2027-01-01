@@ -1,6 +1,7 @@
 //! The accounts of the user at shops. They stay on this computer, in a file that only its owner may
 //! read, and go nowhere but to that shop.
 
+use ecad_say::Said;
 use crate::offer::Shop;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -150,7 +151,7 @@ pub fn sign_up(shop: &Shop) -> Option<&'static str> {
 }
 
 impl Accounts {
-    pub fn open(folder: Option<PathBuf>) -> Result<Accounts, String> {
+    pub fn open(folder: Option<PathBuf>) -> Result<Accounts, Said> {
         let mut all: Accounts = crate::memory::load(folder.as_deref(), FILE)?;
         all.folder = folder;
         Ok(all)

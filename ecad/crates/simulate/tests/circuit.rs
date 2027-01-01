@@ -117,7 +117,7 @@ fn writes_a_netlist() {
            R1 in GND 4.7k\nV1 in GND DC 0 SIN( 0 1 1k )\nXU1 in out +5V amp gain=1Meg\n\
            D1 _EN out D1.fast\nD2 out GND fast\nC1 _EN GND 100n\n.end\n";
     assert_eq!(circuit.to_spice(), wanted);
-    let problems: Vec<&str> = circuit.problems.iter().map(|p| p.text.as_str()).collect();
+    let problems: Vec<&str> = circuit.problems.iter().map(|p| p.text.english()).collect();
     assert_eq!(
         problems,
         ["J1: it has no simulation model", "U2: `parts.lib` has no model `other`"]
@@ -285,7 +285,7 @@ fn asked(page: &str, ask: &Ask) -> Result<Found, String> {
     std::fs::write(&path, page).unwrap();
     let design = Design::load(&path).unwrap();
     let volts = |name: &str| (name == "+5V").then_some(5.0);
-    Found::of(&design, &Nets::new(&design), ask, &[], volts, &|_| true)
+    Found::of(&design, &Nets::new(&design), ask, &[], volts, &|_| true).map_err(String::from)
 }
 
 /// Two resistors and a capacitor on a supply that has only a name.
@@ -425,7 +425,7 @@ fn common_parts_need_no_model() {
     assert!(without.usual.is_empty() && without.items.iter().all(|i| i.reference.starts_with('R')));
 
     let circuit = Circuit::with_usual(&design, &nets, &sources);
-    let problems: Vec<&str> = circuit.problems.iter().map(|p| p.text.as_str()).collect();
+    let problems: Vec<&str> = circuit.problems.iter().map(|p| p.text.english()).collect();
     assert_eq!(problems, ["J1: it has no simulation model"]);
     let mut usual: Vec<&str> = circuit.usual.iter().map(|(i, _)| design.parts[*i].reference.as_str()).collect();
     usual.sort_unstable();
@@ -487,7 +487,7 @@ fn pins_of_makers_files_drive_a_line() {
         ("R5", ohms, &["bits", "GND"]),
     ];
     let circuit = circuit(&folder.0, &page(&parts, "(text \".tran 0.1n 90n\" (at 0 0 0))"));
-    let said: Vec<&str> = circuit.problems.iter().map(|p| &*p.text).collect();
+    let said: Vec<&str> = circuit.problems.iter().map(|p| p.text.english()).collect();
     assert_eq!(said, ["U6: `wrong` is not used for a pin of an IBIS file"]);
     let design = Design::load(&folder.0.join("t.kicad_sch")).unwrap();
     let study = Study::new(&circuit, &Sources::of(&design), None).unwrap();

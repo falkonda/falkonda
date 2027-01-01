@@ -1,5 +1,6 @@
 //! Uses the page of a block once more.
 
+use ecad_say::word;
 use crate::Refusal;
 use crate::draw::{Layout, Port};
 use crate::make::{joined, wanted};
@@ -47,7 +48,7 @@ pub fn put(
     title: &str,
     near: Option<Pt>,
 ) -> Result<Put, Refusal> {
-    let gone = Refusal::No("that page is no longer there");
+    let gone = Refusal::No(word!("that page is no longer there"));
     let path = design.pages.get(page).ok_or(gone)?.0.clone();
     add(design, sheet, &path, Vec::new(), title, near)
 }
@@ -63,7 +64,7 @@ pub(crate) fn add(
 ) -> Result<Put, Refusal> {
     let parent = design.sheets[sheet].page;
     let folder = design.pages[parent].0.parent().unwrap_or(Path::new("")).to_owned();
-    let file = relative(&folder, path).ok_or(Refusal::No("the block is on another drive"))?;
+    let file = relative(&folder, path).ok_or(Refusal::No(word!("the block is on another drive")))?;
     // The name must be new on its page, as names of nets start with it.
     let taken: HashSet<String> =
         design.page(sheet).sheets.iter().map(|s| s.name.to_lowercase()).collect();
@@ -73,10 +74,10 @@ pub(crate) fn add(
         .find(|n| !taken.contains(&n.to_lowercase()))
         .unwrap_or_default();
     if title.is_empty() {
-        return Err(Refusal::No("the block needs a name"));
+        return Err(Refusal::No(word!("the block needs a name")));
     }
     let mut why = None;
-    let result = design.edit_all("Add a block", |all| {
+    let result = design.edit_all(word!("Add a block"), |all| {
         carry_out(all, sheet, (path, &file), new, &title, near, &mut why)
     });
     result.map_err(|e| why.unwrap_or(Refusal::Edit(e)))
@@ -99,7 +100,7 @@ fn carry_out(
     let before = joined(all.design(), &nets, "");
     let (mut changed, mut block) = (Vec::new(), None);
     for (own, page) in new {
-        let i = all.add_page(&own, page).ok_or_else(|| stop("there already is such a file"))?;
+        let i = all.add_page(&own, page).ok_or_else(|| stop(word!("there already is such a file")))?;
         if own == path {
             block = Some(i);
         }
@@ -108,9 +109,9 @@ fn carry_out(
     let design = all.design();
     let parent = design.sheets[sheet].page;
     let block = block.or_else(|| design.pages.iter().position(|(p, _)| p == path));
-    let block = block.ok_or_else(|| stop("the page of the block is not there"))?;
+    let block = block.ok_or_else(|| stop(word!("the page of the block is not there")))?;
     if block == parent {
-        return Err(stop("a block cannot contain itself"));
+        return Err(stop(word!("a block cannot contain itself")));
     }
     let ports: Vec<Port> = wanted(&design.pages[block].1);
     let size = design.page(sheet).paper.size;
@@ -118,7 +119,7 @@ fn carry_out(
     let near = near.unwrap_or(middle);
     let near = Rect { min: near, max: near };
     let layout = Layout::find(design, sheet, near, (title, file), &ports).ok_or_else(|| {
-        stop("there is no room for the block on this page; a larger paper would help")
+        stop(word!("there is no room for the block on this page; a larger paper would help"))
     })?;
     // What is not connected yet has only its pins.
     let layout = Layout { wires: Vec::new(), labels: Vec::new(), ..layout };
@@ -138,10 +139,10 @@ fn carry_out(
     let is_new = |d: &Design, i: usize| d.sheets[d.parts[i].sheet].path.contains(&mark);
     let design = all.refresh();
     if design.warnings.iter().any(|w| w.ends_with("contains itself")) {
-        return Err(stop("a block cannot contain itself"));
+        return Err(stop(word!("a block cannot contain itself")));
     }
     if !design.sheets.iter().any(|s| s.path.contains(&mark)) {
-        return Err(stop("a page of the block cannot be read"));
+        return Err(stop(word!("a page of the block cannot be read")));
     }
     let rules = design.number_rules();
     // Until they are named, the parts have the numbers of another use.
@@ -165,7 +166,7 @@ fn carry_out(
         .filter(|net| net.len() > 1)
         .collect();
     if now != before {
-        return Err(stop("this would change what is connected"));
+        return Err(stop(word!("this would change what is connected")));
     }
     let inside = design.sheets.iter().filter(|s| s.path.contains(&mark)).map(|s| s.page);
     changed.extend(inside.chain([parent]));

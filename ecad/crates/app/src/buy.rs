@@ -62,9 +62,9 @@ impl Field {
 enum News {
     /// What a shop says about a number.
     Told(Shop, String, Vec<Offer>),
-    Done(Vec<String>),
+    Done(Vec<Said>),
     /// Whether an account works.
-    Tried(Shop, Result<(), String>),
+    Tried(Shop, Result<(), Said>),
 }
 
 /// A part to buy for tests: what it is, how many, and at which shop for how much.
@@ -75,7 +75,7 @@ pub(crate) struct Buying {
     needs: Vec<Need>,
     plan: Plan,
     memory: Memory,
-    drawer: Result<Drawer, String>,
+    drawer: Result<Drawer, Said>,
     accounts: Accounts,
     boards: u64,
     way: Way,
@@ -154,7 +154,7 @@ fn cares(offer: &Offer, line: &Choice) -> Option<Said> {
         short,
         offer.state.says().map(Said::known),
         rough.then(|| say!("price is for another number of pieces")),
-        memory::age(offer, memory::now()).map(Said::from),
+        memory::age(offer, memory::now()),
     ];
     let all = Said::join(all.into_iter().flatten(), ", ");
     (!all.is_empty()).then_some(all)
@@ -271,7 +271,7 @@ impl Buying {
             *pressed = Some(Pressed::Field(Field::Boards));
         }
         row.cut_left(GAP);
-        let words = if self.boards == 1 { "board" } else { "boards" };
+        let words = if self.boards == 1 { say!("board") } else { say!("boards") };
         ui.text(row.cut_left(60.0), Side::Left, words, body);
         let shops = ecad_shops::plan::shops(&self.needs, &self.memory);
         if shops.len() < 2 {
@@ -668,10 +668,10 @@ impl App {
         let folder = self.own_parts().map(|s| s.folder().join("shops"));
         let (accounts, mut trouble) = match Accounts::open(folder.clone()) {
             Ok(all) => (all, Vec::new()),
-            Err(why) => (Accounts::default(), vec![Said::from(why)]),
+            Err(why) => (Accounts::default(), vec![why]),
         };
         let drawer = Drawer::open(folder.clone());
-        trouble.extend(drawer.as_ref().err().cloned().map(Said::from));
+        trouble.extend(drawer.as_ref().err().cloned());
         let store = accounts.farnell.as_ref().and_then(|a| accounts::store(&a.store)).map(|s| s.1);
         let mut buying = Buying {
             needs,
@@ -769,7 +769,7 @@ impl App {
                     b.asked.0 += 1;
                 }
                 News::Done(wrong) => {
-                    (b.news, b.trouble) = (None, wrong.into_iter().map(Said::from).collect());
+                    (b.news, b.trouble) = (None, wrong);
                     if let Err(e) = b.memory.save() {
                         b.trouble.push(say!("The prices could not be kept: {}", unwritten(&e)));
                     }
@@ -784,7 +784,7 @@ impl App {
                         }
                         Err(why) => {
                             b.accounts.remove(&shop);
-                            b.trouble = vec![why.into()];
+                            b.trouble = vec![why];
                         }
                     }
                 }

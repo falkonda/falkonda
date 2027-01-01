@@ -69,13 +69,13 @@ pub fn buy(words: &[&str]) -> Outcome {
     for list in &lists {
         let bytes = std::fs::read(list).map_err(|e| format!("{list}: {e}"))?;
         let name = Path::new(list).file_name().unwrap_or_default().to_string_lossy();
-        let read = table::read(&name, &bytes, memory::now())?;
+        let read = table::read(&name, &bytes, memory::now()).map_err(String::from)?;
         eprintln!("{list}: {} parts of {}", read.offers.len(), read.offers[0].shop);
         memory.take(read.offers);
     }
     let mut failed = false;
     if ask {
-        let accounts = Accounts::open(folder.clone())?;
+        let accounts = Accounts::open(folder.clone()).map_err(String::from)?;
         if accounts.shops().is_empty() {
             return Err("there is no account at a shop yet: see ecad parts shops".into());
         }
@@ -89,12 +89,12 @@ pub fn buy(words: &[&str]) -> Outcome {
             memory.learn(&shop, &number, offers, memory::now());
         }
         failed = !wrong.is_empty();
-        wrong.iter().for_each(|w| eprintln!("warning: {w}"));
+        wrong.iter().for_each(|w| eprintln!("warning: {}", w.english()));
     }
     if ask || !lists.is_empty() {
         memory.save()?;
     }
-    let plan = plan(&needs, count, &memory, &Drawer::open(folder)?, &way, &Picks::new());
+    let plan = plan(&needs, count, &memory, &Drawer::open(folder).map_err(String::from)?, &way, &Picks::new());
     for (need, line) in needs.iter().zip(&plan.lines) {
         let guess = if need.is_guess { " (number taken from the value)" } else { "" };
         let value = if need.title() == need.value { String::new() } else { format!("  {}", need.value) };
@@ -121,7 +121,7 @@ pub fn buy(words: &[&str]) -> Outcome {
                 let more = [
                     offer.state.says().map(str::to_owned),
                     buy.is_rough.then(|| "price was for another number of pieces".to_owned()),
-                    memory::age(offer, memory::now()),
+                    memory::age(offer, memory::now()).map(String::from),
                 ];
                 more.into_iter().flatten().for_each(|m| says += &format!(", {m}"));
                 println!("{says}");
@@ -191,7 +191,7 @@ fn give_numbers(file: &str, variant: Option<&str>, old: Vec<Need>) -> Result<Vec
 
 /// The parts at home.
 pub fn have(words: &[&str]) -> Outcome {
-    let mut drawer = Drawer::open(ecad_shops::folder())?;
+    let mut drawer = Drawer::open(ecad_shops::folder()).map_err(String::from)?;
     match words {
         [] => {
             drawer.all().for_each(|(part, n)| println!("{n}\t{part}"));
@@ -234,7 +234,7 @@ fn typed(what: &str) -> Result<String, Box<dyn Error>> {
 
 /// The accounts at shops.
 pub fn shops(words: &[&str]) -> Outcome {
-    let mut all = Accounts::open(ecad_shops::folder())?;
+    let mut all = Accounts::open(ecad_shops::folder()).map_err(String::from)?;
     let new = match words {
         [] => {
             println!("Farnell, Newark and element14: {}", match &all.farnell {
@@ -273,7 +273,7 @@ pub fn shops(words: &[&str]) -> Outcome {
         }
         _ => return Err("say: ecad parts shops farnell India, or: ecad parts shops tme India".into()),
     };
-    ecad_shops::ask::try_out(&all, &new)?;
+    ecad_shops::ask::try_out(&all, &new).map_err(String::from)?;
     all.save()?;
     println!("{new} answers. Now: ecad parts buy DESIGN --ask");
     Ok(ExitCode::SUCCESS)

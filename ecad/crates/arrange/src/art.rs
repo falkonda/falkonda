@@ -1,6 +1,7 @@
 //! Logos and other parts that are only printed: they get a free place once everything else has one, as
 //! they need nothing but room where nobody prints or solders.
 
+use ecad_say::word;
 use crate::problem::{BACK, FRONT, keep_out_ring};
 use crate::wish::{Spot, Wish, wish};
 use ecad_board::{Board, EditError, Footprint, Layer, LayerSet, NetId};
@@ -367,7 +368,7 @@ pub fn place_art(board: &mut Board, parts: &HashSet<NodeId>) -> Result<Vec<NodeI
     let Some(mut free) = Free::new(board, &moving) else { return Ok(here.iter().map(|a| a.0).collect()) };
     // What they look like from the other side.
     let mut turned = board.clone();
-    turned.edit("Turn over", |e| {
+    turned.edit(word!("Turn over"), |e| {
         here.iter().try_for_each(|a| {
             let at = e.board().footprints.iter().find(|f| f.node == a.0).map_or(pt(0, 0), |f| f.transform.translate);
             e.flip_upright(&[a.0], at)
@@ -435,7 +436,7 @@ pub fn place_art(board: &mut Board, parts: &HashSet<NodeId>) -> Result<Vec<NodeI
         }
     }
     let placed: HashSet<NodeId> = steps.iter().map(|s| s.node).collect();
-    board.edit("Place logos", |e| {
+    board.edit(word!("Place logos"), |e| {
         for s in &steps {
             let Some(f) = e.board().footprints.iter().find(|f| f.node == s.node) else { continue };
             let from = f.transform.translate;

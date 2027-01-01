@@ -19,7 +19,7 @@ pub struct Allowed {
 
 impl Allowed {
     /// What can be made on this board, its rules allow and a person wants. Also says what is wrong with the wish.
-    pub fn of(board: &Board, rules: &Rules, wish: &ShortVias) -> (Allowed, Vec<String>) {
+    pub fn of(board: &Board, rules: &Rules, wish: &ShortVias) -> (Allowed, Vec<Said>) {
         let (places, notes) = wish.places(board);
         if places.as_ref().is_some_and(Vec::is_empty) {
             return (Allowed::default(), notes);

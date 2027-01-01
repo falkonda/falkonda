@@ -2,6 +2,7 @@
 //! an own key in a program of one's own work, prices beside those of others for one's own use, and a
 //! copy for 48 hours. Read at in.element14.com/terms-of-use-for-api on 28 December 2026.
 
+use ecad_say::{Said, say};
 use crate::accounts::{Farnell, STORES};
 use crate::offer::{Offer, Shop, State, Step, escaped};
 use serde_json::Value;
@@ -33,15 +34,15 @@ fn number(v: &Value) -> Option<f64> {
 }
 
 /// Reads an answer. The name of what holds the products goes by what was asked.
-pub fn read(json: &str, store: &str, now: u64) -> Result<Vec<Offer>, String> {
-    let all: Value = serde_json::from_str(json).map_err(|e| format!("Farnell's answer can't be read: {e}"))?;
+pub fn read(json: &str, store: &str, now: u64) -> Result<Vec<Offer>, Said> {
+    let all: Value = serde_json::from_str(json).map_err(|e| say!("Farnell's answer can't be read: {e}"))?;
     if let Some(fault) = all.pointer("/Fault/Detail/searchException/exceptionString").or(all.pointer("/Fault/Reason/Text")) {
         // An unknown number is an answer as well.
         let fault = text(fault);
         return if fault.to_lowercase().contains("not valid") || fault.to_lowercase().contains("no result") {
             Ok(Vec::new())
         } else {
-            Err(format!("Farnell says: {fault}"))
+            Err(say!("Farnell says: {fault}"))
         };
     }
     let products = all.as_object().into_iter().flat_map(|o| o.values()).find_map(|r| r.get("products"));

@@ -495,7 +495,7 @@ fn came(report: &Report) -> Said {
 /// Files that stay behind, by the reason for it.
 fn left<'a>(
     others: impl Iterator<Item = (&'a str, &'a Vec<PathBuf>)>,
-    unreadable: &[(PathBuf, String)],
+    unreadable: &[(PathBuf, Said)],
 ) -> Vec<Note> {
     let mut all: Vec<(Said, Vec<&Path>)> = Vec::new();
     for (program, files) in others {
@@ -505,7 +505,7 @@ fn left<'a>(
     for (file, why) in unreadable {
         match all.iter_mut().find(|(w, _)| w == why) {
             Some((_, files)) => files.push(file),
-            None => all.push((why.clone().into(), vec![file])),
+            None => all.push((why.clone(), vec![file])),
         }
     }
     let note = |(why, files): (Said, Vec<&Path>)| {

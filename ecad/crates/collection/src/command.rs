@@ -30,7 +30,7 @@ pub fn check(words: &[&str]) -> Outcome {
         found.iter().filter(|f| f.is_bad || cards.is_empty() || cards.contains(&&*f.file)).collect();
     if is_text {
         for f in &shown {
-            println!("{}\t{}\t{}", if f.is_bad { "wrong" } else { "look" }, f.file, f.text);
+            println!("{}\t{}\t{}", if f.is_bad { "wrong" } else { "look" }, f.file, f.text.english());
         }
     } else {
         let list = |title: &str, is_bad: bool| {
@@ -38,7 +38,7 @@ pub fn check(words: &[&str]) -> Outcome {
             if !of.is_empty() {
                 println!("### {title}\n");
                 let plain = |t: &str| t.replace(['`', '\n', '\r'], " ");
-                of.iter().for_each(|f| println!("- `{}`: `{}`", plain(&f.file), plain(&f.text)));
+                of.iter().for_each(|f| println!("- `{}`: `{}`", plain(&f.file), plain(f.text.english())));
                 println!();
             }
         };

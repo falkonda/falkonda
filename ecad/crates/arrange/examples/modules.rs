@@ -21,7 +21,7 @@ fn main() {
         }
         for m in misfits(&board) {
             count[3] += 1;
-            println!("{name}: {:?}: {}", m.why, m.text);
+            println!("{name}: {:?}: {}", m.why, m.text.english());
         }
     }
     let [all, with, found, wrong] = count;

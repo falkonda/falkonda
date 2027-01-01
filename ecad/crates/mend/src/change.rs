@@ -1,5 +1,6 @@
 //! What copper differs between two states of a board.
 
+use ecad_say::{Said, say};
 use ecad_board::{Board, Footprint, Layer, NetId, net_tie_groups};
 use ecad_geom::{Nm, Pt};
 use ecad_sexpr::NodeId;
@@ -40,13 +41,13 @@ impl Size {
         self.length + VIA * self.vias as f64
     }
 
-    fn words(self) -> String {
-        let vias = if self.vias == 1 { "1 via".to_owned() } else { format!("{} vias", self.vias) };
-        let track = format!("{:.1} mm of track", self.length / 1e6);
+    fn words(self) -> Said {
+        let vias = say!("{} via|{} vias", self.vias);
+        let track = say!("{:.1} mm of track", self.length / 1e6);
         match (self.tracks, self.vias) {
             (0, _) => vias,
             (_, 0) => track,
-            _ => format!("{track} and {vias}"),
+            _ => say!("{track} and {vias}"),
         }
     }
 }
@@ -136,32 +137,32 @@ impl Change {
     }
 
     /// A sentence with the numbers.
-    pub fn words(&self) -> String {
+    pub fn words(&self) -> Said {
         if let Some((part, pads)) = self.tied.first() {
-            return format!("Marks {part} as a net tie: its own copper joins the pads {pads} on purpose.");
+            return say!("Marks {part} as a net tie: its own copper joins the pads {pads} on purpose.");
         }
         let [old, new] = self.sizes;
         let nets: Vec<&str> = self.nets.iter().map(String::as_str).collect();
         let nets = match &nets[..] {
-            [many @ .., last] if !many.is_empty() => format!("{} and {last}", many.join(", ")),
-            _ => nets.concat(),
+            [many @ .., last] if !many.is_empty() => say!("{} and {last}", many.join(", ")),
+            _ => Said::name(nets.concat()),
         };
         let mm = |v: Nm| f64::from(v) / 1e6;
         match self.sized {
             Some(c) if c.is_via => {
                 let (size, hole) = (mm(c.width), mm(c.drill));
-                return format!("Makes the via {size} mm wide, with a hole of {hole} mm.");
+                return say!("Makes the via {size} mm wide, with a hole of {hole} mm.");
             }
-            Some(c) => return format!("Makes the track {} mm wide.", mm(c.width)),
+            Some(c) => return say!("Makes the track {} mm wide.", mm(c.width)),
             None => {}
         }
         match (old.is_none(), new.is_none()) {
             (_, true) if old.vias == 0 && old.length < TINY => {
-                "Takes away a tiny rest of a track, which nothing needs.".to_owned()
+                say!("Takes away a tiny rest of a track, which nothing needs.")
             }
-            (_, true) => format!("Takes away {}, which nothing needs.", old.words()),
-            (true, _) => format!("Joins {nets} with {}.", new.words()),
-            _ => format!("Lays {nets} anew here: {} instead of {}.", new.words(), old.words()),
+            (_, true) => say!("Takes away {}, which nothing needs.", old.words()),
+            (true, _) => say!("Joins {nets} with {}.", new.words()),
+            _ => say!("Lays {nets} anew here: {} instead of {}.", new.words(), old.words()),
         }
     }
 }

@@ -8,6 +8,7 @@ rust-version.workspace = true
 
 [dependencies]
 ecad-library.workspace = true
+ecad-say.workspace = true
 ecad-schematic.workspace = true
 ecad-sexpr.workspace = true
 rayon.workspace = true

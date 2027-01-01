@@ -4,7 +4,6 @@
 
 use ecad_say::{Said, code, say, word};
 use crate::app::App;
-use crate::around::first_large;
 use crate::document::Target;
 use crate::icons::Icon;
 use crate::input::Key;
@@ -41,7 +40,7 @@ pub(crate) enum Deed {
     Mine(Kept),
     Ready(Box<Ready>),
     /// A supply for which something is missing or wrong, in words.
-    Unready(String),
+    Unready(Said),
     /// The designer, with these words and so many supplies side by side.
     Compare(String, usize),
 }
@@ -109,7 +108,7 @@ pub(crate) fn to_use(pages: &Pages, mine: &[Kept], typed: &str) -> Vec<Deed> {
     out.extend(mine.cloned().map(Deed::Mine));
     for data in [false, true] {
         let ready = ready::usb_c(UsbC { data });
-        if fits(&ready.title) || fits(&ready.summary) {
+        if fits(ready.title.english()) || fits(ready.summary.english()) {
             out.push(Deed::Ready(Box::new(ready)));
         }
     }
@@ -122,9 +121,9 @@ pub(crate) fn to_use(pages: &Pages, mine: &[Kept], typed: &str) -> Vec<Deed> {
                     out.push(Deed::Compare(typed, count));
                 }
             }
-            Err(why) => out.push(Deed::Unready(first_large(&why))),
+            Err(why) => out.push(Deed::Unready(why.large())),
         },
-        None if SUPPLY.contains(&*typed) => out.push(Deed::Unready(HINT.to_owned())),
+        None if SUPPLY.contains(&*typed) => out.push(Deed::Unready(Said::known(HINT))),
         None => {}
     }
     out
@@ -202,7 +201,7 @@ impl App {
     /// Draws a supply that makes one voltage out of another, for a usual current.
     pub(crate) fn draw_supply(&mut self, from: f64, to: f64) {
         let typed = format!("{from}V to {to}V");
-        let asked = ready::read(&typed).unwrap_or(Err(HINT.to_owned()));
+        let asked = ready::read(&typed).unwrap_or(Err(Said::known(HINT)));
         let deed = match asked.and_then(|(ask, wish)| ready::offers(ask, wish)).map(|all| all.into_iter().next()) {
             Ok(Some(best)) => Deed::Ready(Box::new(best.ready)),
             Ok(None) => return,
@@ -265,7 +264,7 @@ impl App {
                 .map(|p| placed(&kept.name, p)),
             Deed::Ready(ready) => {
                 let put = ready::add(&mut design, sheet, ready, b.near);
-                put.map(|(p, _)| placed(&ready.title, p))
+                put.map(|(p, _)| placed(ready.title.english(), p))
             }
             Deed::Compare(asked, _) => return self.open_supplies(asked, b.near),
             Deed::Unready(_) => {
@@ -275,7 +274,7 @@ impl App {
         };
         match done {
             Err(e) => {
-                b.trouble = Some(Said::known(e.to_string()));
+                b.trouble = Some(e.said());
                 self.blocks = Some(b);
             }
             Ok((pages, symbol, words)) => {
@@ -353,14 +352,14 @@ impl App {
         // Several of one kind are one line.
         let same = ready.notes.chunk_by(|a, b| (a.role, &a.value) == (b.role, &b.value));
         let parts = same.map(|n| {
-            let why = Said::known(first_large(&n[0].why));
+            let why = n[0].why.clone().large();
             let words = match n.len() {
                 1 => say!("{}. {why}", n[0].value),
                 many => say!("{many} × {}. {why}", n[0].value),
             };
             (Said::known(n[0].role), words)
         });
-        let checks = ready.check.iter().enumerate().map(|(i, c)| (if i == 0 { say!("Check") } else { Said::default() }, Said::known(c.clone())));
+        let checks = ready.check.iter().enumerate().map(|(i, c)| (if i == 0 { say!("Check") } else { Said::default() }, c.clone()));
         for (name, words) in parts.chain(checks) {
             for (i, line) in self.ui.wrapped(&words, w - NAMES, 3, style).into_iter().enumerate() {
                 out.push((if i == 0 { name.clone() } else { Said::default() }, line));
@@ -517,10 +516,9 @@ impl Deed {
                 (Said::name(k.name.clone()), own.then(Said::name(k.description.clone()), ". "))
             }
             Deed::Ready(r) => {
-                let own = r.summary.strip_prefix(&format!("{}: ", r.title));
-                (Said::known(r.title.clone()), Said::known(own.unwrap_or(&r.summary).to_owned()))
+                (r.title.clone(), r.about.clone())
             }
-            Deed::Unready(why) => (say!("Supply"), Said::known(why.clone())),
+            Deed::Unready(why) => (say!("Supply"), why.clone()),
             Deed::Compare(_, count) => (
                 say!("Compare {count} supplies for this"),
                 say!("Side by side: heat, ripple, size and price"),

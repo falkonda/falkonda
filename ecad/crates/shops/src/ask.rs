@@ -37,6 +37,7 @@ mod net {
     use super::questions;
     use crate::accounts::{Farnell, Tme};
     use crate::memory::now;
+    use ecad_say::{Said, say};
     use crate::{Accounts, Memory, Need, Offer, Shop, farnell, tme};
     use std::time::Duration;
 
@@ -58,34 +59,34 @@ mod net {
     }
 
     /// The text of an answer, whatever its number. An address can hold the key, so it is never told.
-    fn text(answer: Result<ureq::http::Response<ureq::Body>, ureq::Error>, shop: &Shop) -> Result<String, String> {
+    fn text(answer: Result<ureq::http::Response<ureq::Body>, ureq::Error>, shop: &Shop) -> Result<String, Said> {
         let mut answer = answer.map_err(|e| match e {
-            ureq::Error::Timeout(_) => format!("{shop} did not answer in time"),
-            _ => format!("{shop} could not be reached"),
+            ureq::Error::Timeout(_) => say!("{shop} did not answer in time"),
+            _ => say!("{shop} could not be reached"),
         })?;
         let status = answer.status().as_u16();
         let body = answer.body_mut().with_config().limit(LONGEST).read_to_string();
         match status {
-            401 | 403 => Err(format!("{shop} did not accept the key")),
-            429 => Err(format!("{shop} was asked too often. Try again in a while")),
-            500.. => Err(format!("{shop} has trouble itself. Try again in a while")),
-            _ => body.map_err(|_| format!("{shop} broke off")),
+            401 | 403 => Err(say!("{shop} did not accept the key")),
+            429 => Err(say!("{shop} was asked too often. Try again in a while")),
+            500.. => Err(say!("{shop} has trouble itself. Try again in a while")),
+            _ => body.map_err(|_| say!("{shop} broke off")),
         }
     }
 
-    fn ask_farnell(agent: &ureq::Agent, account: &Farnell, number: &str, is_own: bool) -> Result<Vec<Offer>, String> {
+    fn ask_farnell(agent: &ureq::Agent, account: &Farnell, number: &str, is_own: bool) -> Result<Vec<Offer>, Said> {
         let address = farnell::address(account, number, is_own);
         // An unknown number comes with 400 or so, and says it in the text.
         farnell::read(&text(agent.get(&address).call(), &Shop::Farnell)?, &account.store, now())
     }
 
-    fn sign_in(agent: &ureq::Agent, account: &Tme) -> Result<String, String> {
+    fn sign_in(agent: &ureq::Agent, account: &Tme) -> Result<String, Said> {
         let both = base64(format!("{}:{}", account.token.trim(), account.secret.trim()).as_bytes());
         let post = agent.post(tme::SIGN_IN).header("Authorization", format!("Basic {both}"));
         tme::read_pass(&text(post.send_form([("grant_type", "client_credentials")]), &Shop::Tme)?)
     }
 
-    fn ask_tme(agent: &ureq::Agent, account: &Tme, pass: &str, numbers: &[&str], is_own: bool) -> Result<Vec<Offer>, String> {
+    fn ask_tme(agent: &ureq::Agent, account: &Tme, pass: &str, numbers: &[&str], is_own: bool) -> Result<Vec<Offer>, Said> {
         let get = |address: String| {
             let get = agent.get(address).header("Authorization", format!("Bearer {pass}"));
             text(get.header("Accept-Language", "en").call(), &Shop::Tme)
@@ -117,12 +118,12 @@ mod net {
     }
 
     /// Asks one question, to see whether an account works.
-    pub fn try_out(accounts: &Accounts, shop: &Shop) -> Result<(), String> {
+    pub fn try_out(accounts: &Accounts, shop: &Shop) -> Result<(), Said> {
         let agent = agent();
         match (shop, &accounts.farnell, &accounts.tme) {
             (Shop::Farnell, Some(a), _) => ask_farnell(&agent, a, "1N4148", false).map(drop),
             (Shop::Tme, _, Some(a)) => sign_in(&agent, a).map(drop),
-            _ => Err(format!("There is no account at {shop} yet")),
+            _ => Err(say!("There is no account at {shop} yet")),
         }
     }
 
@@ -133,7 +134,7 @@ mod net {
         accounts: &Accounts,
         memory: &Memory,
         heard: &mut dyn FnMut(&Shop, &str, Vec<Offer>) -> bool,
-    ) -> Vec<String> {
+    ) -> Vec<Said> {
         let agent = agent();
         let mut wrong = Vec::new();
         if let Some(account) = &accounts.farnell {
@@ -158,7 +159,7 @@ mod net {
         }
         if let Some(account) = &accounts.tme {
             let (numbers, own) = questions(needs, &Shop::Tme, memory);
-            let mut ask = || -> Result<bool, String> {
+            let mut ask = || -> Result<bool, Said> {
                 if numbers.is_empty() && own.is_empty() {
                     return Ok(true);
                 }

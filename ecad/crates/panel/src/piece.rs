@@ -1,5 +1,6 @@
 //! What a panel has to know about the board that is copied: its shape, and what lies near its edge.
 
+use ecad_say::{Said, say};
 use ecad_board::{Board, Layer};
 use ecad_geom::{MM, Nm, Pt, Rect, pt};
 use ecad_poly::{Fit, PolySet, Segment, edges};
@@ -48,10 +49,10 @@ pub(crate) struct Piece {
 }
 
 impl Piece {
-    pub fn of(board: &Board) -> Result<Piece, String> {
+    pub fn of(board: &Board) -> Result<Piece, Said> {
         let closed = board_area(board, EXACT);
         if closed.area.is_empty() || !closed.is_good {
-            return Err("The board has no closed outline yet, so nobody can say where one copy ends".to_owned());
+            return Err(say!("The board has no closed outline yet, so nobody can say where one copy ends"));
         }
         let area = closed.area;
         let bounds = area.bounds();

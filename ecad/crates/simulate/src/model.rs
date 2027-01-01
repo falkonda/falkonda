@@ -1,6 +1,7 @@
 // Made from KiCad's source and changed, 2026. Copyright The KiCad Developers, GPL-3.0-or-later; see NOTICES.txt.
 //! A part's simulation model: its kind, pins and parameters.
 
+use ecad_say::{Said, say};
 use crate::kind::{Family, Kind};
 use crate::parameter::{Group, Parameter};
 use crate::value::{Notation, convert, is_plain};
@@ -107,14 +108,14 @@ impl Model {
         self.values[index] = value;
     }
 
-    pub fn set_named(&mut self, name: &str, value: &str) -> Result<(), String> {
-        let index = self.find(name).ok_or_else(|| format!("unknown parameter `{name}`"))?;
+    pub fn set_named(&mut self, name: &str, value: &str) -> Result<(), Said> {
+        let index = self.find(name).ok_or_else(|| say!("unknown parameter `{name}`"))?;
         self.set(index, value);
         Ok(())
     }
 
     /// Takes a parameter from a `.model` line.
-    pub(crate) fn set_from_library(&mut self, name: &str, value: &str) -> Result<(), String> {
+    pub(crate) fn set_from_library(&mut self, name: &str, value: &str) -> Result<(), Said> {
         if name.eq_ignore_ascii_case("level") || name.eq_ignore_ascii_case("version") {
             return Ok(());
         }
@@ -138,7 +139,7 @@ impl Model {
                 Ok(())
             }
             None if self.can_ignore(name) => Ok(()),
-            None => Err(format!("unknown parameter `{name}`")),
+            None => Err(say!("unknown parameter `{name}`")),
         }
     }
 
@@ -171,7 +172,7 @@ impl Model {
     }
 
     /// Connects a pin of the symbol to one of the model, by its name or by its place from 1.
-    pub fn connect(&mut self, name: &str, number: &str) -> Result<(), String> {
+    pub fn connect(&mut self, name: &str, number: &str) -> Result<(), Said> {
         let bare = name.trim_matches(['<', '>']);
         let digits = name.bytes().take_while(u8::is_ascii_digit).count();
         let place = name[..digits].parse::<usize>().ok().filter(|&place| place > 0);
@@ -192,7 +193,7 @@ impl Model {
             None if self.opaque => {
                 self.pins.push(Pin { name: name.to_owned(), number: number.to_owned() });
             }
-            None => return Err(format!("the model has no pin `{name}`")),
+            None => return Err(say!("the model has no pin `{name}`")),
         }
         Ok(())
     }

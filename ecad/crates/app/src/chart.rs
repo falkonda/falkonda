@@ -1,7 +1,7 @@
 //! A large plot with several traces, for measuring in: a scale of tens where it helps, a pointer that reads
 //! all of them, and the wheel to look closer.
 
-use ecad_say::Say;
+use ecad_say::{Said, Say};
 use crate::plot::{step, thinned};
 use crate::theme::{self, Color};
 use crate::ui::{Area, Side, Ui, text};
@@ -26,7 +26,7 @@ pub(crate) struct Trace<'a> {
     /// How far it goes in other cases, at the same places.
     pub band: &'a [(f64, f64)],
     /// Words at its right end.
-    pub end: Option<String>,
+    pub end: Option<Said>,
 }
 
 /// Where along the axis one looks. Times are as they are, frequencies as powers of ten.

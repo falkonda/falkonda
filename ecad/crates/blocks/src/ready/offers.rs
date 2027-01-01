@@ -1,5 +1,6 @@
 //! Two or three supplies side by side, and what a person writes to ask for them.
 
+use ecad_say::{Said, say, word};
 use super::Ready;
 use super::chips::Way;
 use super::supply::{Figures, Supply, Worked, work_out, work_out_with};
@@ -32,7 +33,7 @@ pub struct Offer {
 const MOST: usize = 3;
 
 /// The best supplies for this, the one to take first. The error says in words what does not fit.
-pub fn offers(ask: Supply, wish: Wish) -> Result<Vec<Offer>, String> {
+pub fn offers(ask: Supply, wish: Wish) -> Result<Vec<Offer>, Said> {
     let mut all = work_out(&ask)?;
     let least = |of: fn(&Figures) -> f64| all.iter().map(|w| of(&w.figures)).fold(f64::MAX, f64::min).max(1e-9);
     let (loss, area) = (least(|f| f.loss), least(|f| f.area));
@@ -81,22 +82,22 @@ pub fn offers(ask: Supply, wish: Wish) -> Result<Vec<Offer>, String> {
 }
 
 /// The supply with the chip that a person wants, also if it would get too hot, which it says then.
-pub fn offer_with(ask: Supply, chip: &str) -> Result<Offer, String> {
+pub fn offer_with(ask: Supply, chip: &str) -> Result<Offer, Said> {
     work_out_with(&ask, chip).map(|w| told(vec![w]).remove(0))
 }
 
 fn kind(way: Way) -> &'static str {
     match way {
-        Way::Linear => "Linear",
-        Way::Down => "Switched, down",
-        Way::DownWithDiode => "Switched, diode",
-        Way::Up => "Switched, up",
+        Way::Linear => word!("Linear"),
+        Way::Down => word!("Switched, down"),
+        Way::DownWithDiode => word!("Switched, diode"),
+        Way::Up => word!("Switched, up"),
     }
 }
 
 fn told(all: Vec<Worked>) -> Vec<Offer> {
     let ways: [(&'static str, fn(&Figures) -> f64); 4] =
-        [("coolest", |f| f.loss), ("quietest", |f| f.ripple), ("smallest", |f| f.area), ("cheapest", |f| f64::from(f.price))];
+        [(word!("coolest"), |f| f.loss), (word!("quietest"), |f| f.ripple), (word!("smallest"), |f| f.area), (word!("cheapest"), |f| f64::from(f.price))];
     let figures: Vec<Figures> = all.iter().map(|w| w.figures).collect();
     let best = |i: usize| {
         let wins = |of: fn(&Figures) -> f64| figures.len() > 1 && (0..figures.len()).all(|k| k == i || of(&figures[i]) < 0.97 * of(&figures[k]));
@@ -109,29 +110,29 @@ fn told(all: Vec<Worked>) -> Vec<Offer> {
 impl Figures {
     /// `low`, `medium` or `high`.
     pub fn price_class(&self) -> &'static str {
-        ["low", "medium", "high"][usize::from(self.price.clamp(1, 3)) - 1]
+        [word!("low"), word!("medium"), word!("high")][usize::from(self.price.clamp(1, 3)) - 1]
     }
 }
 
 /// What to compare them by, line by line: its name, and what each of them has there.
-pub fn table(all: &[Offer]) -> Vec<(&'static str, Vec<String>)> {
-    let row = |name, of: fn(&Figures) -> String| (name, all.iter().map(|o| of(&o.figures)).collect());
-    let milli = |v: f64| if v > 0.0 { format!("{:.1} mV", 1e3 * v) } else { "None".to_owned() };
-    let quiet: Vec<String> = all.iter().map(|o| milli(o.figures.ripple)).collect();
-    let before: Vec<String> = all.iter().map(|o| milli(o.figures.input_ripple)).collect();
+pub fn table(all: &[Offer]) -> Vec<(&'static str, Vec<Said>)> {
+    let row = |name, of: fn(&Figures) -> Said| (name, all.iter().map(|o| of(&o.figures)).collect());
+    let milli = |v: f64| if v > 0.0 { Said::measure(format!("{:.1} mV", 1e3 * v)) } else { say!("None") };
+    let quiet: Vec<Said> = all.iter().map(|o| milli(o.figures.ripple)).collect();
+    let before: Vec<Said> = all.iter().map(|o| milli(o.figures.input_ripple)).collect();
     vec![
-        ("How it works", all.iter().map(|o| o.kind.to_owned()).collect()),
-        row("Efficiency", |f| {
+        (word!("How it works"), all.iter().map(|o| Said::known(o.kind)).collect()),
+        row(word!("Efficiency"), |f| {
             let (a, b) = (100.0 * f.efficiency.0.min(f.efficiency.1), 100.0 * f.efficiency.0.max(f.efficiency.1));
-            if a.round() == b.round() { format!("{a:.0}%") } else { format!("{a:.0} to {b:.0}%") }
+            if a.round() == b.round() { Said::measure(format!("{a:.0}%")) } else { say!("{a:.0} to {b:.0}%") }
         }),
-        row("Heat", |f| format!("{:.2} W", f.loss)),
-        row("Chip gets", |f| format!("{:.0} °C", f.hot)),
-        ("Output ripple", quiet),
-        ("Input ripple", before),
-        row("Room on the board", |f| format!("{:.0} mm²", f.area)),
-        row("Parts", |f| f.parts.to_string()),
-        row("Price", |f| f.price_class().to_owned()),
+        row(word!("Heat"), |f| Said::measure(format!("{:.2} W", f.loss))),
+        row(word!("Chip gets"), |f| Said::measure(format!("{:.0} °C", f.hot))),
+        (word!("Output ripple"), quiet),
+        (word!("Input ripple"), before),
+        row(word!("Room on the board"), |f| Said::measure(format!("{:.0} mm²", f.area))),
+        row(word!("Parts"), |f| Said::measure(f.parts.to_string())),
+        row(word!("Price"), |f| Said::known(f.price_class())),
     ]
 }
 
@@ -154,8 +155,8 @@ const SOURCES: [(&[&str], (f64, f64)); 9] = [
 
 /// Reads what a person writes, such as `12 V battery, 5 V at 3 A, quiet`, `9-15V to 1.8V 500mA` or `usb 3.3V`.
 /// `None` if that is about something else, an error if something is missing.
-pub fn read(typed: &str) -> Option<Result<(Supply, Wish), String>> {
-    let hint = || Some(Err(HINT.to_owned()));
+pub fn read(typed: &str) -> Option<Result<(Supply, Wish), Said>> {
+    let hint = || Some(Err(Said::known(HINT)));
     let mut words = format!(" {} ", typed.trim().to_lowercase().replace(',', " ").replace('–', "-"));
     let mut wish = Wish::Balanced;
     let wishes = [
@@ -208,7 +209,7 @@ pub fn read(typed: &str) -> Option<Result<(Supply, Wish), String>> {
 }
 
 /// What to write to get an answer.
-pub const HINT: &str = "Type what goes in and what shall come out, such as 12V to 5V 3A, or usb to 3.3V 500mA quiet";
+pub const HINT: &str = word!("Type what goes in and what shall come out, such as 12V to 5V 3A, or usb to 3.3V 500mA quiet");
 
 #[cfg(test)]
 mod tests {

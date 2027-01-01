@@ -19,7 +19,7 @@ fn find(name: &str) -> Vec<StandIn> {
 fn less(all: &[StandIn], name: &str) -> Option<Vec<String>> {
     let new = all.iter().find(|s| s.name == name)?;
     let is_less = |n: &&Note| matches!(n, Note::Less(_));
-    Some(new.notes.iter().filter(is_less).map(|n| n.text().to_owned()).collect())
+    Some(new.notes.iter().filter(is_less).map(|n| n.text().english().to_owned()).collect())
 }
 
 #[test]

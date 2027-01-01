@@ -1,6 +1,7 @@
 //! Where a person wants a part, as its field `Placement` says it: "left edge", "at 10 5 turned 90",
 //! "back". The field may come from the schematic, so it holds for every board that is made of it.
 
+use ecad_say::{Said, say};
 use crate::problem::{BACK, FRONT, Part, Place};
 use crate::region::Region;
 use crate::edge::{direction, far_side, facing};
@@ -39,16 +40,16 @@ pub struct Wish {
 }
 
 impl FromStr for Wish {
-    type Err = String;
+    type Err = Said;
 
-    fn from_str(text: &str) -> Result<Wish, String> {
+    fn from_str(text: &str) -> Result<Wish, Said> {
         let lower = text.to_lowercase().replace([',', ';', '/', '(', ')', '°'], " ");
         let words = lower.split_whitespace().filter(|w| !FILLERS.contains(w));
         let words: Vec<&str> = words.collect();
         let number = |i: usize| words.get(i).and_then(|w| w.trim_end_matches("mm").parse::<f64>().ok()).filter(|n| n.abs() <= 1000.0);
         let (mut wish, mut i) = (Wish::default(), 0);
         let put = |wish: &mut Wish, spot| match wish.spot.replace(spot) {
-            Some(_) => Err("a part can only be at one place".to_owned()),
+            Some(_) => Err(say!("a part can only be at one place")),
             None => Ok(()),
         };
         while let Some(&word) = words.get(i) {
@@ -59,18 +60,18 @@ impl FromStr for Wish {
                 "middle" | "center" | "centre" => put(&mut wish, Spot::Middle)?,
                 "at" => {
                     let (Some(x), Some(y)) = (number(i), number(i + 1)) else {
-                        return Err("after \"at\" come two numbers, from the left and from the top of the board".into());
+                        return Err(say!("after \"at\" come two numbers, from the left and from the top of the board"));
                     };
                     put(&mut wish, Spot::At(x, y))?;
                     i += 2;
                 }
                 "turned" => {
-                    wish.turned = Some(number(i).ok_or("after \"turned\" comes an angle in degrees")?);
+                    wish.turned = Some(number(i).ok_or(say!("after \"turned\" comes an angle in degrees"))?);
                     i += 1;
                 }
                 _ => {
                     let Some(quarter) = EDGES.iter().position(|e| *e == word) else {
-                        return Err(format!("\"{word}\" says no place; use left, right, top, bottom, middle, at X Y, front, back, turned ANGLE"));
+                        return Err(say!("\"{word}\" says no place; use left, right, top, bottom, middle, at X Y, front, back, turned ANGLE"));
                     };
                     put(&mut wish, Spot::Edge(quarter as u8, number(i)))?;
                     i += usize::from(number(i).is_some());
@@ -78,9 +79,16 @@ impl FromStr for Wish {
             }
         }
         if wish.turned.is_some() && wish.spot.is_none() {
-            return Err("an angle alone is not enough; say where the part is too, or lock it on the board".into());
+            return Err(say!("an angle alone is not enough; say where the part is too, or lock it on the board"));
         }
         Ok(wish)
+    }
+}
+
+impl Wish {
+    /// As the field has it, for a sentence.
+    pub(crate) fn told(&self) -> Said {
+        Said::name(self.to_string())
     }
 }
 
@@ -103,7 +111,7 @@ impl fmt::Display for Wish {
 }
 
 /// What the field of a footprint says. `None` if there is none, or if it is empty.
-pub fn wish(f: &Footprint) -> Option<Result<Wish, String>> {
+pub fn wish(f: &Footprint) -> Option<Result<Wish, Said>> {
     let read = f.field(FIELD)?.parse::<Wish>();
     (read != Ok(Wish::default())).then_some(read)
 }
@@ -172,7 +180,7 @@ const NEAR: f64 = 15.0;
 #[derive(Clone, PartialEq, Debug)]
 pub struct Broken {
     pub node: NodeId,
-    pub text: String,
+    pub text: Said,
 }
 
 /// So far from its edge a part still counts as standing there, in millimetres: also on round boards and
@@ -191,22 +199,22 @@ pub fn misplaced(board: &Board) -> Vec<Broken> {
     let mut out = Vec::new();
     for (f, wish) in wishes {
         let name = f.reference();
-        let mut tell = |text: String| out.push(Broken { node: f.node, text });
+        let mut tell = |text: Said| out.push(Broken { node: f.node, text });
         let wish = match wish {
             Ok(wish) => wish,
             Err(e) => {
                 let said = f.field(FIELD).unwrap_or_default();
-                tell(format!("The field {FIELD} of {name} says \"{said}\", which cannot be read: {e}"));
+                tell(say!("The field {FIELD} of {name} says \"{said}\", which cannot be read: {e}"));
                 continue;
             }
         };
         if !crate::here::is_there(f, &wish, region.as_ref()) {
-            tell(format!("{name} is not where its field {FIELD} wants it: {wish}"));
+            tell(say!("{name} is not where its field {FIELD} wants it: {}", wish.told()));
         } else if wish.spot.is_some() && closed.is_good && !closed.area.is_empty() {
             let points = Rect::of(f.pads.iter().map(|p| p.position));
             let middle = if points.is_empty() { f.transform.translate } else { crate::state::middle(&points) };
             if !closed.area.contains(middle) {
-                tell(format!("{name} is off the board, as its field {FIELD} wants it: {wish}"));
+                tell(say!("{name} is off the board, as its field {FIELD} wants it: {}", wish.told()));
             }
         }
     }
@@ -257,7 +265,7 @@ mod tests {
     fn reads_what_people_write() {
         let read = |t: &str| t.parse::<Wish>().map(|w| w.to_string());
         assert_eq!(read("Left edge").unwrap(), "left edge");
-        assert_eq!(read("top, 12.5mm from the left end").unwrap_err().split(';').next(), Some("a part can only be at one place"));
+        assert_eq!(read("top, 12.5mm from the left end").unwrap_err().english().split(';').next(), Some("a part can only be at one place"));
         assert_eq!(read("top edge 12.5 mm, back").unwrap(), "top edge 12.5 back");
         assert_eq!(read("at 10, 5 turned 90°").unwrap(), "at 10 5 turned 90");
         assert_eq!(read("middle front").unwrap(), "middle front");

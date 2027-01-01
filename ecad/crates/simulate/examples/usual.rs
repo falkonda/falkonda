@@ -42,7 +42,7 @@ fn main() {
             {
                 println!("{id}: {error}\n{text}");
             }
-            Some((id, lib, own.map(|own| own.says)))
+            Some((id, lib, own.map(|own| String::from(own.says))))
         };
         let parts: Vec<_> = library.parts.par_iter().filter_map(read).collect();
         for (id, lib, says) in parts {

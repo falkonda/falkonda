@@ -1,6 +1,7 @@
 // Made from KiCad's source and changed, 2026. Copyright The KiCad Developers, GPL-3.0-or-later; see NOTICES.txt.
 //! Reads the fields `Sim.Pins` and `Sim.Params`, and values of parts.
 
+use ecad_say::{Said, say};
 use crate::kind::Family;
 use crate::model::Model;
 use crate::value::number;
@@ -46,11 +47,11 @@ fn take_name(text: &str) -> usize {
 }
 
 /// Splits `a=1 b="two words" off` into names and values.
-pub(crate) fn pairs(text: &str) -> Result<Vec<(&str, String)>, String> {
+pub(crate) fn pairs(text: &str) -> Result<Vec<(&str, String)>, Said> {
     let mut out = Vec::new();
     let mut rest = text.trim_start();
     while !rest.is_empty() {
-        let wrong = || format!("expected `name=value` at `{rest}`");
+        let wrong = || say!("expected `name=value` at `{rest}`");
         let end = take_name(rest);
         if end == 0 {
             return Err(wrong());
@@ -106,11 +107,11 @@ pub(crate) fn quote(value: &str) -> String {
 }
 
 /// Splits `1=A 2=K` into the numbers of the symbol's pins and the names of the model's.
-pub(crate) fn pins(text: &str) -> Result<Vec<(&str, &str)>, String> {
+pub(crate) fn pins(text: &str) -> Result<Vec<(&str, &str)>, Said> {
     let pair = |word| {
         let (number, name) = str::split_once(word, '=').unwrap_or_default();
         match number.is_empty() || name.is_empty() {
-            true => Err(format!("expected `pin=name` at `{word}`")),
+            true => Err(say!("expected `pin=name` at `{word}`")),
             false => Ok((number, name)),
         }
     };
@@ -119,13 +120,13 @@ pub(crate) fn pins(text: &str) -> Result<Vec<(&str, &str)>, String> {
 
 impl Model {
     /// Connects the pins as `Sim.Pins` says.
-    pub fn read_pins(&mut self, text: &str) -> Result<(), String> {
+    pub fn read_pins(&mut self, text: &str) -> Result<(), Said> {
         pins(text)?.into_iter().try_for_each(|(number, name)| self.connect(name, number))
     }
 
     /// Sets the parameters as `Sim.Params` says, and the main one from the value of the part if
     /// it is not among them.
-    pub fn read_params(&mut self, params: &str, value: &str) -> Result<(), String> {
+    pub fn read_params(&mut self, params: &str, value: &str) -> Result<(), Said> {
         let mut has_main = !self.kind.has_main_value() || self.opaque;
         for (name, value) in pairs(params)? {
             self.set_named(name, &value)?;
@@ -136,7 +137,7 @@ impl Model {
             return Ok(());
         }
         if !value.is_empty() && number(value).is_none() {
-            return Err(format!("`{value}` is no value"));
+            return Err(say!("`{value}` is no value"));
         }
         if !value.is_empty() {
             self.set(0, value);

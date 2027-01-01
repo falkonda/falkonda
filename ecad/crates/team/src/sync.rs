@@ -359,7 +359,7 @@ impl Team {
         let old = newest.and_then(|c| self.ledger().version(c.version.as_deref()?));
         let read = |t: &str| Doc::parse(t).ok();
         match old.and_then(|o| Some((read(&o)?, read(text)?))) {
-            Some((old, new)) => told(&old, &new),
+            Some((old, new)) => in_english(told(&old, &new)),
             None => Vec::new(),
         }
     }
@@ -441,7 +441,7 @@ impl Team {
                 let turned = winner == Winner::Theirs;
                 let clash = |c: ecad_merge::Clash| {
                     let (stays, other) = if turned { (c.theirs, c.mine) } else { (c.mine, c.theirs) };
-                    Clash { what: c.what, stays, other }
+                    Clash { what: c.what.into(), stays: stays.into(), other: other.into() }
                 };
                 let mut all: Vec<Clash> = m.clashes.into_iter().map(clash).collect();
                 if base.is_empty() {
@@ -455,7 +455,7 @@ impl Team {
         };
         let text = part::plain(&mine.part, &text)?;
         let what = match (Doc::parse(own), Doc::parse(text.as_str())) {
-            (Ok(old), Ok(new)) => told(&old, &new),
+            (Ok(old), Ok(new)) => in_english(told(&old, &new)),
             _ => Vec::new(),
         };
         made(Some(ledger.keep_version(&text).ok()?), what, clashes)
@@ -526,6 +526,11 @@ impl Team {
 }
 
 /// Two parts of one name that were made apart, of which one stays.
+/// The ledger is shared, maybe with people of another language, so it is written in one.
+fn in_english(words: Vec<Said>) -> Vec<String> {
+    words.into_iter().map(String::from).collect()
+}
+
 fn whole(mine: &Change, theirs: &Change, turned: bool) -> Clash {
     let by = |c: &Change| if c.who.is_empty() { "one of them".to_owned() } else { format!("that of {}", c.who) };
     let (stays, other) = if turned { (theirs, mine) } else { (mine, theirs) };

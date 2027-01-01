@@ -187,7 +187,7 @@ fn nothing_that_people_reach_is_under_a_module() {
     let board = carrier(NAMES, Some(places), (20.0, 40.0, 0.0));
     let told = misfits(&board);
     assert_eq!(told.len(), 1);
-    assert_eq!((told[0].why, told[0].text.as_str()), (Misfit::Under, "J1 is under the module on U1A and U1B, where nobody can reach it"));
+    assert_eq!((told[0].why, told[0].text.english()), (Misfit::Under, "J1 is under the module on U1A and U1B, where nobody can reach it"));
     // A person may want it there, and flat parts do no harm.
     assert_eq!(broken(&with_field(board.clone(), "J1", wish::FIELD, "at 20 40")), []);
     let mut flat = board.clone();

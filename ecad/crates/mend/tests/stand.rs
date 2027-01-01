@@ -51,7 +51,7 @@ fn a_pad_in_solid_copper_gets_bridges() {
     assert_eq!((f.kind, f.pad), (Kind::Stands, 1));
     let mender = Mender::new(board.clone());
     let mend = mender.level(f, &Oven::default(), &Watch::default()).unwrap();
-    assert!(mend.words.contains("pad 2 to the copper area by bridges"), "{}", mend.words);
+    assert!(mend.words.contains("pad 2 to the copper area by bridges"), "{}", mend.words.english());
     assert!(faults(&mend.board).is_empty());
     // What is wrong besides is what was wrong before.
     let count = |m: &Mender| m.findings().count();

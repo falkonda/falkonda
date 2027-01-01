@@ -1,5 +1,6 @@
 //! What a program can see about a part without its data sheet.
 
+use ecad_say::{Said, say};
 use crate::{Collection, ENDINGS, field};
 use ecad_library::Libraries;
 use ecad_parts::{FOLDER_VARIABLE, is_local};
@@ -18,7 +19,7 @@ const GRID: i32 = 1_270_000;
 pub struct Finding {
     /// From the folder of the collection.
     pub file: String,
-    pub text: String,
+    pub text: Said,
     /// The part can't go in like this. Others are only to look at.
     pub is_bad: bool,
 }
@@ -29,15 +30,15 @@ struct Findings {
 }
 
 impl Findings {
-    fn add(&mut self, is_bad: bool, text: impl Into<String>) {
-        self.all.push(Finding { file: self.file.clone(), text: text.into(), is_bad });
+    fn add(&mut self, is_bad: bool, text: Said) {
+        self.all.push(Finding { file: self.file.clone(), text, is_bad });
     }
 
-    fn bad(&mut self, text: impl Into<String>) {
+    fn bad(&mut self, text: Said) {
         self.add(true, text);
     }
 
-    fn look(&mut self, text: impl Into<String>) {
+    fn look(&mut self, text: Said) {
         self.add(false, text);
     }
 }
@@ -47,10 +48,10 @@ fn letters(name: &str) -> String {
 }
 
 /// A few of a longer list.
-fn some(all: &[String]) -> String {
+fn some(all: &[String]) -> Said {
     match all.len() {
-        n if n > 8 => format!("{} and {} more", all[..8].join(", "), n - 8),
-        _ => all.join(", "),
+        n if n > 8 => say!("{} and {} more", all[..8].join(", "), n - 8),
+        _ => Said::name(all.join(", ")),
     }
 }
 
@@ -77,10 +78,10 @@ impl Collection {
         for library in &libraries {
             out.file.clone_from(library);
             if Collection::library_of(library).as_ref() != Some(library) {
-                out.bad("the name of a library has only letters, digits, - and _");
+                out.bad(say!("the name of a library has only letters, digits, - and _"));
             }
             if known.symbols.iter().chain(&known.footprints).any(|l| l.name.eq_ignore_ascii_case(library)) {
-                out.bad("Falkonda has a library of this name already, so nobody would see this one");
+                out.bad(say!("Falkonda has a library of this name already, so nobody would see this one"));
             }
         }
         for ending in ENDINGS.iter().rev() {
@@ -96,7 +97,7 @@ impl Collection {
                     match (*ending, kind) {
                         ("3dshapes", "step" | "stp" | "wrl") => {
                             if path.metadata()?.len() > LARGEST {
-                                out.bad("this 3D file has more than 5 MB. Leave out what nobody sees");
+                                out.bad(say!("this 3D file has more than 5 MB. Leave out what nobody sees"));
                             }
                             models.insert(out.file.clone());
                         }
@@ -112,21 +113,21 @@ impl Collection {
                             let Some(symbol) = symbol(&doc, stem, &mut out) else { continue };
                             let key = letters(&symbol.name);
                             if let Some(other) = own.insert(key.clone(), out.file.clone()) {
-                                out.bad(format!("{other} has the same name"));
+                                out.bad(say!("{other} has the same name"));
                             } else if let Some(other) = names.get(&key) {
-                                out.look(format!("Falkonda has {other} already. Is this one better?"));
+                                out.look(say!("Falkonda has {other} already. Is this one better?"));
                             }
                             pads(&doc, &footprints, known, &mut out);
                             shorts(&doc, &symbol, &touching, &mut out);
                         }
-                        _ => out.bad("this file belongs to no part"),
+                        _ => out.bad(say!("this file belongs to no part")),
                     }
                 }
             }
         }
         for model in models.difference(&used) {
             out.file.clone_from(model);
-            out.look("no footprint uses this 3D file");
+            out.look(say!("no footprint uses this 3D file"));
         }
         out.all.sort_by(|a, b| (!a.is_bad, &a.file).cmp(&(!b.is_bad, &b.file)));
         Ok(out.all)
@@ -137,7 +138,7 @@ fn read(path: &Path, out: &mut Findings) -> Option<Doc> {
     let text = match std::fs::read_to_string(path) {
         Ok(text) => text,
         Err(e) => {
-            out.bad(format!("this file can't be read: {e}"));
+            out.bad(say!("this file can't be read: {e}"));
             return None;
         }
     };
@@ -147,7 +148,7 @@ fn read(path: &Path, out: &mut Findings) -> Option<Doc> {
             Some(doc)
         }
         Err(e) => {
-            out.bad(format!("this file can't be read: {e}"));
+            out.bad(say!("this file can't be read: {e}"));
             None
         }
     }
@@ -165,7 +166,10 @@ fn local(doc: &Doc, out: &mut Findings) {
             if doc.head(child).is_some() {
                 open.push(child);
             } else if doc.kind(child) != ecad_sexpr::Kind::List && is_local(&doc.text(child)) {
-                return out.bad(format!("{} names a file of somebody's computer", doc.head(list).unwrap_or("this")));
+                return out.bad(match doc.head(list) {
+                    Some(what) => say!("{what} names a file of somebody's computer"),
+                    None => say!("this names a file of somebody's computer"),
+                });
             }
         }
     }
@@ -174,34 +178,34 @@ fn local(doc: &Doc, out: &mut Findings) {
 fn symbol(doc: &Doc, stem: &str, out: &mut Findings) -> Option<LibSymbol> {
     let all: Vec<NodeId> = doc.find_all(doc.root(), "symbol").collect();
     let (&[node], Some((symbol, _))) = (&all[..], read_lib_symbol(doc)) else {
-        out.bad("a file has one symbol");
+        out.bad(say!("a file has one symbol"));
         return None;
     };
     if letters(&symbol.name) != letters(stem) {
-        out.bad(format!("the symbol is called {}, but its file {stem}", symbol.name));
+        out.bad(say!("the symbol is called {}, but its file {stem}", symbol.name));
     }
     if doc.find(node, "extends").is_some() {
-        out.bad("this symbol is only a variation of another one. Each part has to be complete");
+        out.bad(say!("this symbol is only a variation of another one. Each part has to be complete"));
     }
     let says = |name: &str| field(doc, node, name).filter(|t| !matches!(&**t, "" | "~"));
     let reference = says("Reference").unwrap_or_default();
     if reference.is_empty() || !reference.chars().all(|c| c.is_ascii_uppercase()) {
-        out.bad("Reference has to be letters such as U, Q or J");
+        out.bad(say!("Reference has to be letters such as U, Q or J"));
     }
     if says("Value").is_none_or(|v| letters(&v) != letters(&symbol.name)) {
-        out.bad("Value has to be the name of the part");
+        out.bad(say!("Value has to be the name of the part"));
     }
     if says("Description").is_none_or(|d| d.chars().count() < 8) {
-        out.bad("Description has to say what the part is, or nobody finds it");
+        out.bad(say!("Description has to say what the part is, or nobody finds it"));
     }
     if says("Datasheet").is_none_or(|d| !is_page(&d)) {
-        out.bad("Datasheet has to be the address of its data sheet, at the maker if possible");
+        out.bad(say!("Datasheet has to be the address of its data sheet, at the maker if possible"));
     }
     if says("Manufacturer").is_none() {
-        out.bad("Manufacturer is missing");
+        out.bad(say!("Manufacturer is missing"));
     }
     if symbol.pins.is_empty() {
-        out.bad("this symbol has no pins");
+        out.bad(say!("this symbol has no pins"));
         return Some(symbol);
     }
     let mut seen: HashMap<(String, u32), &str> = HashMap::new();
@@ -209,7 +213,7 @@ fn symbol(doc: &Doc, stem: &str, out: &mut Findings) -> Option<LibSymbol> {
     for pin in &symbol.pins {
         for number in stacked_numbers(&pin.number) {
             if number.trim().is_empty() {
-                out.bad(format!("the pin {} has no number", pin.name));
+                out.bad(say!("the pin {} has no number", pin.name));
             }
             if seen.insert((number.clone(), pin.body), &pin.name).is_some() && !symbol.same_number_joined {
                 twice.insert(number);
@@ -221,10 +225,10 @@ fn symbol(doc: &Doc, stem: &str, out: &mut Findings) -> Option<LibSymbol> {
     }
     if !twice.is_empty() {
         let twice: Vec<String> = twice.into_iter().collect();
-        out.bad(format!("there is more than one pin with the number {}", some(&twice)));
+        out.bad(say!("there is more than one pin with the number {}", some(&twice)));
     }
     if !off.is_empty() {
-        out.bad(format!("wires can't meet the pins {}: they are off the grid of 1.27 mm", some(&off)));
+        out.bad(say!("wires can't meet the pins {}: they are off the grid of 1.27 mm", some(&off)));
     }
     let mut places: HashMap<(i32, i32, u32, u32), &ecad_schematic::LibPin> = HashMap::new();
     for pin in symbol.pins.iter().filter(|p| p.kind != PinKind::NoConnect) {
@@ -232,16 +236,16 @@ fn symbol(doc: &Doc, stem: &str, out: &mut Findings) -> Option<LibSymbol> {
         if let Some(other) = places.insert(at, pin)
             && other.name != pin.name
         {
-            out.bad(format!("the pins {} and {} lie on each other, so a wire would join them", other.name, pin.name));
+            out.bad(say!("the pins {} and {} lie on each other, so a wire would join them", other.name, pin.name));
         }
     }
     let unsure: Vec<String> =
         symbol.pins.iter().filter(|p| p.kind == PinKind::Unspecified).map(|p| p.number.clone()).collect();
     if !unsure.is_empty() {
-        out.look(format!("nobody said what kind of pin {} is, so mistakes there aren't found", some(&unsure)));
+        out.look(say!("nobody said what kind of pin {} is, so mistakes there aren't found", some(&unsure)));
     }
     if reference == "U" && !symbol.pins.iter().any(|p| p.kind == PinKind::PowerIn) {
-        out.look("no pin takes a supply. Is that right for a chip?");
+        out.look(say!("no pin takes a supply. Is that right for a chip?"));
     }
     Some(symbol)
 }
@@ -250,18 +254,18 @@ fn symbol(doc: &Doc, stem: &str, out: &mut Findings) -> Option<LibSymbol> {
 fn pads(doc: &Doc, own: &HashMap<String, Doc>, known: &Libraries, out: &mut Findings) {
     let Some(node) = doc.find(doc.root(), "symbol") else { return };
     let Some(id) = field(doc, node, "Footprint").filter(|f| !f.is_empty()) else {
-        return out.bad("Footprint is missing");
+        return out.bad(say!("Footprint is missing"));
     };
     let pairing = match (own.get(&id), known.footprint(&id)) {
         (Some(footprint), _) => Pairing::new(doc, footprint),
         (None, Ok(footprint)) => Pairing::new(doc, &footprint.doc),
-        (None, Err(_)) => return out.bad(format!("there is no footprint {id}")),
+        (None, Err(_)) => return out.bad(say!("there is no footprint {id}")),
     };
     if !pairing.pins.is_empty() {
-        out.bad(format!("{id} has no pad for the pins {}", some(&pairing.pins)));
+        out.bad(say!("{id} has no pad for the pins {}", some(&pairing.pins)));
     }
     if !pairing.pads.is_empty() {
-        out.look(format!("no pin has the pads {} of {id}", some(&pairing.pads)));
+        out.look(say!("no pin has the pads {} of {id}", some(&pairing.pads)));
     }
 }
 
@@ -277,7 +281,7 @@ fn shorts(doc: &Doc, symbol: &LibSymbol, touching: &HashMap<String, Vec<[String;
     let is_short = |[a, b]: &&[String; 2]| names.get(a).zip(names.get(b)).is_some_and(|(a, b)| a != b);
     let all: Vec<String> = pairs.iter().filter(is_short).map(|[a, b]| format!("{a} and {b}")).collect();
     if !all.is_empty() {
-        out.bad(format!("these pads touch each other, but their pins are not the same signal: {}", some(&all)));
+        out.bad(say!("these pads touch each other, but their pins are not the same signal: {}", some(&all)));
     }
 }
 
@@ -302,11 +306,11 @@ fn footprint(
 ) -> Vec<[String; 2]> {
     let root = doc.root();
     if doc.head(root) != Some("footprint") {
-        out.bad("this is not a footprint of KiCad 6 or newer");
+        out.bad(say!("this is not a footprint of KiCad 6 or newer"));
         return Vec::new();
     }
     if doc.arg(root, 0).is_none_or(|a| doc.text(a) != stem) {
-        out.bad(format!("the footprint has another name than its file {stem}"));
+        out.bad(say!("the footprint has another name than its file {stem}"));
     }
     let mut pads: Vec<Pad> = Vec::new();
     for pad in doc.find_all(root, "pad") {
@@ -314,14 +318,14 @@ fn footprint(
         let list = |name: &str| doc.find(pad, name).map(|n| numbers(doc, n)).unwrap_or_default();
         let (at, size, drill) = (list("at"), list("size"), list("drill"));
         let (&[x, y, ..], &[w, h, ..]) = (&at[..], &size[..]) else {
-            out.bad(format!("the pad {} has no place or size", text(0)));
+            out.bad(say!("the pad {} has no place or size", text(0)));
             continue;
         };
         if let Some(&hole) = drill.first()
             && text(1) == "thru_hole"
             && hole >= w.min(h)
         {
-            out.bad(format!("the hole of the pad {} is as large as the pad, so no copper is left", text(0)));
+            out.bad(say!("the hole of the pad {} is as large as the pad, so no copper is left", text(0)));
         }
         let layers = doc.find(pad, "layers").into_iter().flat_map(|l| (0..).map_while(move |i| doc.arg(l, i)));
         let layers = layers.map(|a| doc.text(a).into_owned()).collect();
@@ -335,7 +339,7 @@ fn footprint(
         pads.push(Pad { number: text(0), at: [x, y], half, layers });
     }
     if pads.is_empty() {
-        out.bad("this footprint has no pads");
+        out.bad(say!("this footprint has no pads"));
     }
     let copper = |p: &Pad, side: &str| p.layers.iter().any(|l| l == side || l == "*.Cu");
     let mut shorts = BTreeSet::new();
@@ -350,7 +354,7 @@ fn footprint(
     }
     if !shorts.is_empty() {
         let shorts: Vec<String> = shorts.iter().map(|[a, b]| format!("{a} and {b}")).collect();
-        out.look(format!("these pads touch each other: {}. Is that meant?", some(&shorts)));
+        out.look(say!("these pads touch each other: {}. Is that meant?", some(&shorts)));
     }
     let has = |ending: &str| {
         doc.children(root).any(|c| {
@@ -359,13 +363,13 @@ fn footprint(
         })
     };
     if !has(".CrtYd") {
-        out.bad("the courtyard is missing, which keeps other parts away");
+        out.bad(say!("the courtyard is missing, which keeps other parts away"));
     }
     if !has(".SilkS") {
-        out.look("nothing is printed around the part");
+        out.look(say!("nothing is printed around the part"));
     }
     if doc.find(root, "attr").is_none() {
-        out.look("nothing says if this part is soldered on the surface or through holes");
+        out.look(say!("nothing says if this part is soldered on the surface or through holes"));
     }
     let mut any = false;
     for name in doc.find_all(root, "model").filter_map(|m| doc.arg(m, 0)) {
@@ -375,14 +379,14 @@ fn footprint(
             if models.contains(own) {
                 used.insert(own.to_owned());
             } else {
-                out.bad(format!("the 3D file {own} is missing"));
+                out.bad(say!("the 3D file {own} is missing"));
             }
         } else if !path.starts_with("${KICAD") && !path.starts_with("kicad-embed://") {
-            out.bad(format!("a 3D file has to be named like {FOLDER_VARIABLE}/Maker.3dshapes/part.step"));
+            out.bad(say!("a 3D file has to be named like {FOLDER_VARIABLE}/Maker.3dshapes/part.step"));
         }
     }
     if !any {
-        out.look("this part has no 3D file. Falkonda makes a plain body for it");
+        out.look(say!("this part has no 3D file. Falkonda makes a plain body for it"));
     }
     shorts.into_iter().collect()
 }

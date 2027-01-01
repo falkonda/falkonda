@@ -1,6 +1,7 @@
 // Made from KiCad's source and changed, 2026. Copyright The KiCad Developers, GPL-3.0-or-later; see NOTICES.txt.
 //! The models and subcircuits that a SPICE library has.
 
+use ecad_say::{Said, say};
 use crate::kind::Kind;
 use crate::model::{Model, Pin};
 use crate::parameter::{Group, Parameter};
@@ -16,7 +17,7 @@ const MAX_INCLUDES: usize = 32;
 #[derive(Debug, Default)]
 pub struct Library {
     pub models: Vec<(String, Arc<Model>)>,
-    pub warnings: Vec<String>,
+    pub warnings: Vec<Said>,
 }
 
 impl Library {
@@ -68,7 +69,7 @@ impl Library {
             Some((text, path)) => self.add(&text, &path, sources, depth + 1),
             None if must => {
                 self.warnings
-                    .push(format!("{} includes `{name}`, which is missing", from.display()));
+                    .push(say!("{} includes `{name}`, which is missing", from.display()));
             }
             None => {}
         }

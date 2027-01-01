@@ -1,5 +1,6 @@
 //! Works out a supply that makes one voltage out of another, with each chip that can do it.
 
+use ecad_say::{Said, say, word};
 use super::Ready;
 use super::chips::{CHIPS, Chip, Limit, Net, Row, Way};
 use super::power::{Coil, Point, SIZES, input_ripple, left, point, ripple};
@@ -51,7 +52,7 @@ pub struct Figures {
 pub const HOTTEST: f64 = 125.0;
 
 /// Why a chip cannot do it, and how far it came: who came furthest has the best reason.
-type No = (f64, String);
+type No = (f64, Said);
 
 /// A supply that was worked out with one chip.
 pub(super) struct Worked {
@@ -60,20 +61,20 @@ pub(super) struct Worked {
     pub ready: Ready,
 }
 
-pub(super) fn check(ask: &Supply) -> Result<(), String> {
+pub(super) fn check(ask: &Supply) -> Result<(), Said> {
     let Supply { input: (low, high), output, current, ambient } = *ask;
     let all = [low, high, output, current, ambient];
     if all.iter().any(|v| !v.is_finite()) || low <= 0.0 || output <= 0.0 || current <= 0.0 {
-        return Err("the voltages and the current must be more than zero".into());
+        return Err(say!("the voltages and the current must be more than zero"));
     }
     if low > high {
-        return Err("the lowest input is above the highest".into());
+        return Err(say!("the lowest input is above the highest"));
     }
     if !(-40.0..=85.0).contains(&ambient) {
-        return Err("the chips known here work from -40 to 85 °C".into());
+        return Err(say!("the chips known here work from -40 to 85 °C"));
     }
     if low <= output && high >= output {
-        return Err(format!(
+        return Err(say!(
             "the input can be below and above {}: that needs a converter that steps up and down, which is not there yet",
             volts(output)
         ));
@@ -82,14 +83,14 @@ pub(super) fn check(ask: &Supply) -> Result<(), String> {
 }
 
 /// With each chip that can do it. The error is that of the one that came closest.
-pub(super) fn work_out(ask: &Supply) -> Result<Vec<Worked>, String> {
+pub(super) fn work_out(ask: &Supply) -> Result<Vec<Worked>, Said> {
     check(ask)?;
     let mut all = Vec::new();
-    let mut best: No = (0.0, "no chip is known for this".into());
+    let mut best: No = (0.0, say!("no chip is known for this"));
     for chip in CHIPS {
         match with(chip, ask, false) {
             Ok(w) => all.push(w),
-            Err(no) if no.0 > best.0 => best = (no.0, format!("{}: {}", chip.name, no.1)),
+            Err(no) if no.0 > best.0 => best = (no.0, say!("{}: {}", chip.name, no.1)),
             Err(_) => {}
         }
     }
@@ -100,27 +101,32 @@ pub(super) fn work_out(ask: &Supply) -> Result<Vec<Worked>, String> {
     let works = |part: &f64| CHIPS.iter().any(|c| with(c, &Supply { current: part * ask.current, ..*ask }, false).is_ok());
     let less = (1..20).rev().map(|n| 0.05 * f64::from(n)).find(works);
     Err(match less {
-        Some(part) => format!("{}. {} would work", best.1, text((part * ask.current * 100.0).round() / 100.0, "A")),
+        Some(part) => say!("{}. {} would work", best.1, told((part * ask.current * 100.0).round() / 100.0, "A")),
         None => best.1,
     })
 }
 
 /// With the chip that a person names, also if it would get too hot, which is said then.
-pub(super) fn work_out_with(ask: &Supply, name: &str) -> Result<Worked, String> {
+pub(super) fn work_out_with(ask: &Supply, name: &str) -> Result<Worked, Said> {
     check(ask)?;
     let chip = CHIPS.iter().find(|c| c.name.eq_ignore_ascii_case(name)).ok_or_else(|| {
         let all: Vec<&str> = CHIPS.iter().map(|c| c.name).collect();
-        format!("'{name}' is not among the chips with known figures: {}", all.join(", "))
+        say!("'{name}' is not among the chips with known figures: {}", all.join(", "))
     })?;
-    with(chip, ask, true).map_err(|no| format!("{name}: {}", no.1))
+    with(chip, ask, true).map_err(|no| say!("{name}: {}", no.1))
 }
 
-fn volts(v: f64) -> String {
-    format!("{} V", (v * 1000.0).round() / 1000.0)
+fn volts(v: f64) -> Said {
+    Said::measure(format!("{} V", (v * 1000.0).round() / 1000.0))
 }
 
-fn range((low, high): (f64, f64)) -> String {
-    if low == high { volts(low) } else { format!("{} to {}", (low * 1000.0).round() / 1000.0, volts(high)) }
+/// The same as [`text`], for a sentence.
+fn told(value: f64, unit: &str) -> Said {
+    Said::measure(text(value, unit))
+}
+
+fn range((low, high): (f64, f64)) -> Said {
+    if low == high { volts(low) } else { say!("{} to {}", (low * 1000.0).round() / 1000.0, volts(high)) }
 }
 
 const RESISTOR: &str = "Resistor_SMD:R_0603_1608Metric";
@@ -157,7 +163,7 @@ impl Ceramic {
         left(self.farads, self.room, volts)
     }
 
-    fn bit(&self, between: (Net, Net), role: &'static str, why: String) -> Bit {
+    fn bit(&self, between: (Net, Net), role: &'static str, why: Said) -> Bit {
         let kind = if self.farads < 9e-9 { "C0G" } else if self.farads > 15e-6 { "X5R" } else { "X7R" };
         Bit {
             symbol: "Device:C",
@@ -179,7 +185,7 @@ struct Plan<'a> {
     ask: &'a Supply,
     row: &'static Row,
     bits: Vec<Bit>,
-    check: Vec<String>,
+    check: Vec<Said>,
     figures: Figures,
     /// Of its parts, in square millimetres.
     room: f64,
@@ -191,19 +197,19 @@ fn with(chip: &'static Chip, ask: &Supply, anyway: bool) -> Result<Worked, No> {
     let Supply { input: (low, high), output, current, ambient } = *ask;
     let is_up = chip.way == Way::Up;
     if is_up != (output > high) {
-        return Err((0.0, format!("it steps {}", if is_up { "up" } else { "down" })));
+        return Err((0.0, if is_up { say!("it steps up") } else { say!("it steps down") }));
     }
     if output < chip.output.0 - 1e-6 || output > chip.output.1 + 1e-6 {
-        return Err((1.0, format!("it makes {} only", range(chip.output))));
+        return Err((1.0, say!("it makes {} only", range(chip.output))));
     }
     if low < chip.input.0 - 1e-9 || high > chip.input.1 + 1e-9 {
         let off = (chip.input.0 - low).max(0.0) + (high - chip.input.1).max(0.0);
-        return Err((2.0 + 0.5 / (1.0 + off), format!("its input must be {}", range(chip.input))));
+        return Err((2.0 + 0.5 / (1.0 + off), say!("its input must be {}", range(chip.input))));
     }
     if current > chip.amps + 1e-9 {
-        return Err((3.0 + 0.01 * chip.amps, format!("it gives {} at most", text(chip.amps, "A"))));
+        return Err((3.0 + 0.01 * chip.amps, say!("it gives {} at most", told(chip.amps, "A"))));
     }
-    let row = chip.rows.iter().find(|r| output <= r.volts + 1e-6).or(chip.rows.last()).ok_or((0.0, String::new()))?;
+    let row = chip.rows.iter().find(|r| output <= r.volts + 1e-6).or(chip.rows.last()).ok_or((0.0, Said::default()))?;
     let mut plan = Plan {
         chip,
         ask,
@@ -224,11 +230,11 @@ fn with(chip: &'static Chip, ask: &Supply, anyway: bool) -> Result<Worked, No> {
     let worst = points.iter().map(|p| p.chip).fold(0.0, f64::max);
     let hot = ambient + worst * chip.thermal;
     if hot > HOTTEST {
-        let why = format!("it would turn {} into heat and reach {hot:.0} °C", text(worst, "W"));
+        let why = say!("it would turn {} into heat and reach {hot:.0} °C", told(worst, "W"));
         if !anyway {
             return Err((7.0, why));
         }
-        plan.check.insert(0, format!("Too hot: {why}. It needs more copper than the board of the datasheet, or moving air."));
+        plan.check.insert(0, say!("Too hot: {why}. It needs more copper than the board of the datasheet, or moving air."));
     }
     let f = &mut plan.figures;
     f.efficiency = (points[0].efficiency, points[1].efficiency);
@@ -242,30 +248,30 @@ fn with(chip: &'static Chip, ask: &Supply, anyway: bool) -> Result<Worked, No> {
     let figures = plan.figures;
 
     let kind = match chip.way {
-        Way::Linear => "linear",
-        Way::Up => "switching up",
-        _ => "switching",
+        Way::Linear => say!("linear"),
+        Way::Up => say!("switching up"),
+        _ => say!("switching"),
     };
     let (least, most) = (figures.efficiency.0.min(figures.efficiency.1), figures.efficiency.0.max(figures.efficiency.1));
     let percent = match (100.0 * least).round() == (100.0 * most).round() {
-        true => format!("{:.0}%", 100.0 * most),
-        false => format!("{:.0} to {:.0}%", 100.0 * least, 100.0 * most),
+        true => Said::measure(format!("{:.0}%", 100.0 * most)),
+        false => say!("{:.0} to {:.0}%", 100.0 * least, 100.0 * most),
     };
-    let summary = format!(
+    let summary = say!(
         "{} ({:.2} to {:.2} V), {} from {}, {kind}: {percent} efficient",
         volts(output),
         bounds.0,
         bounds.1,
-        text(current, "A"),
+        told(current, "A"),
         range(ask.input),
     );
-    let mut why = format!("{hot:.0} °C hot in air of {ambient} °C, as it turns up to {} into heat", text(worst, "W"));
+    let mut why = say!("{hot:.0} °C hot in air of {ambient} °C, as it turns up to {} into heat", told(worst, "W"));
     if figures.hertz > 0.0 {
-        why.push_str(&format!("; switches at {}", text(figures.hertz, "Hz")));
+        why = say!("{why}; switches at {}", told(figures.hertz, "Hz"));
     }
-    why.push_str(&format!(" ({})", chip.source));
+    let why = say!("{why} ({})", chip.source);
     let (drawing, words) = sketch(chip, why, &plan.bits);
-    let mut ready = Ready::new(format!("{} supply", volts(output)), summary, plan.check, drawing, words);
+    let mut ready = Ready::new(say!("{} supply", volts(output)), summary, plan.check, drawing, words);
     ready.figures = Some(figures);
     Ok(Worked { chip, figures, ready })
 }
@@ -278,9 +284,9 @@ impl Plan<'_> {
     }
 
     /// Several equal ones.
-    fn add_all(&mut self, count: usize, c: &Ceramic, between: (Net, Net), role: &'static str, why: &str) {
+    fn add_all(&mut self, count: usize, c: &Ceramic, between: (Net, Net), role: &'static str, why: &Said) {
         for _ in 0..count {
-            self.add(c.bit(between, role, why.to_owned()), c.on_board, if c.on_board > 10.0 { 0.3 } else { 0.1 });
+            self.add(c.bit(between, role, why.clone()), c.on_board, if c.on_board > 10.0 { 0.3 } else { 0.1 });
         }
     }
 
@@ -290,42 +296,42 @@ impl Plan<'_> {
         let lost = chip.dropout.iter().find(|(amps, _)| current <= amps + 1e-9).or(chip.dropout.last());
         let needs = output * chip.feedback.2 / chip.feedback.1 + lost.map_or(0.0, |l| l.1);
         if low < needs {
-            return Err((4.0, format!("it needs {needs:.2} V at its input for this current")));
+            return Err((4.0, say!("it needs {needs:.2} V at its input for this current")));
         }
-        let why = "the value of the datasheet; rated for twice the voltage, as ceramic capacitors lose value near their limit";
-        for (volts, between, role) in [(high, (Net::In, Net::Ground), "Input capacitor"), (output, (Net::Out, Net::Ground), "Output capacitor")] {
-            let c = Ceramic::new(chip.at_input.1, (2.0 * volts).clamp(10.0, 50.0)).ok_or((6.0, "no capacitor is rated for this".to_owned()))?;
+        let why = say!("the value of the datasheet; rated for twice the voltage, as ceramic capacitors lose value near their limit");
+        for (volts, between, role) in [(high, (Net::In, Net::Ground), word!("Input capacitor")), (output, (Net::Out, Net::Ground), word!("Output capacitor"))] {
+            let c = Ceramic::new(chip.at_input.1, (2.0 * volts).clamp(10.0, 50.0)).ok_or((6.0, say!("no capacitor is rated for this")))?;
             let is_input = role.starts_with("In");
             *(if is_input { &mut self.figures.at_input } else { &mut self.figures.at_output }) = c.left(volts);
-            self.add_all(1, &c, between, role, why);
+            self.add_all(1, &c, between, role, &why);
         }
-        self.check.push(format!(
-            "The heat is worked out with {} K/W, the value of the datasheet for a small board without a heat sink. Copper at its {} helps.",
-            chip.thermal,
-            if chip.fixed.is_some() { "ground pin" } else { "large pad, which is the output," }
-        ));
+        let thermal = chip.thermal;
+        self.check.push(match chip.fixed.is_some() {
+            true => say!("The heat is worked out with {thermal} K/W, the value of the datasheet for a small board without a heat sink. Copper at its ground pin helps."),
+            false => say!("The heat is worked out with {thermal} K/W, the value of the datasheet for a small board without a heat sink. Copper at its large pad, which is the output, helps."),
+        });
         Ok([low, high].map(|v| point(chip, v, output, current, (0.0, 0.0), ambient)))
     }
 
     fn switching(&mut self) -> Result<[Point; 2], No> {
         let Supply { input: (low, high), output, current, ambient } = *self.ask;
         let (chip, row) = (self.chip, self.row);
-        let s = chip.switches.as_ref().ok_or((0.0, String::new()))?;
+        let s = chip.switches.as_ref().ok_or((0.0, Said::default()))?;
         let is_up = chip.way == Way::Up;
         if is_up {
             if high > s.near * output {
-                return Err((4.0, format!("its input must stay below {:.0}% of the output, {:.2} V", 100.0 * s.near, s.near * output)));
+                return Err((4.0, say!("its input must stay below {:.0}% of the output, {:.2} V", 100.0 * s.near, s.near * output)));
             }
         } else {
             let on = output / high / s.hertz;
             if on < s.on_time {
                 return Err((
                     4.0,
-                    format!("from {} its switch would have to be on for {:.0} ns only, and it cannot do less than {:.0} ns", volts(high), on * 1e9, s.on_time * 1e9),
+                    say!("from {} its switch would have to be on for {:.0} ns only, and it cannot do less than {:.0} ns", volts(high), on * 1e9, s.on_time * 1e9),
                 ));
             }
             if on < 1.25 * s.on_time {
-                self.check.push(format!("At {} the switch is on for {:.0} ns, close to its shortest time of {:.0} ns.", volts(high), on * 1e9, s.on_time * 1e9));
+                self.check.push(say!("At {} the switch is on for {:.0} ns, close to its shortest time of {:.0} ns.", volts(high), on * 1e9, s.on_time * 1e9));
             }
         }
         // Half of the largest current is the most that sheets want in the coil from its lowest to its highest.
@@ -342,14 +348,14 @@ impl Plan<'_> {
             let resists = 1.4 * s.upper + Coil::usual_ohms(henries);
             let needs = (output + current * resists) / (1.0 - s.off_time * s.hertz);
             if low < needs {
-                return Err((5.0, format!("it needs about {needs:.2} V at its input for this current")));
+                return Err((5.0, say!("it needs about {needs:.2} V at its input for this current")));
             }
         }
         let stops = match s.limit {
-            Limit::Peak(most) => (highest > most).then(|| format!("the current in its coil would reach {highest:.2} A, and it may stop at {most} A")),
+            Limit::Peak(most) => (highest > most).then(|| say!("the current in its coil would reach {highest:.2} A, and it may stop at {most} A")),
             Limit::Valley(most) => {
                 let lowest = first.iter().map(|p| p.coil - p.swing / 2.0).fold(0.0, f64::max);
-                (lowest > most).then(|| format!("the current in its coil would stay above {lowest:.2} A, and it may stop at {most} A"))
+                (lowest > most).then(|| say!("the current in its coil would stay above {lowest:.2} A, and it may stop at {most} A"))
             }
         };
         if let Some(why) = stops {
@@ -357,7 +363,7 @@ impl Plan<'_> {
         }
         let saturates = 1.15 * highest;
         let coil = Coil::smallest(henries, saturates, steady)
-            .ok_or_else(|| (6.0, format!("no usual coil of {} carries {saturates:.1} A", text(henries, "H"))))?;
+            .ok_or_else(|| (6.0, say!("no usual coil of {} carries {saturates:.1} A", told(henries, "H"))))?;
         let ohms = coil.ohms(henries);
         let points = [low, high].map(|v| point(chip, v, output, current, (henries, ohms), ambient));
         let swing = points.iter().map(|p| p.swing).fold(0.0, f64::max);
@@ -372,12 +378,12 @@ impl Plan<'_> {
             between: across,
             value: format!("{} {}A", text(henries, "H"), digits(saturates)),
             footprint: coil.footprint.to_owned(),
-            role: "Inductor",
-            why: format!(
+            role: word!("Inductor"),
+            why: say!(
                 "swings by {}, {share:.0}% of what flows in it, and peaks at {highest:.2} A; {} at most, for {} all the time",
-                text(swing, "A"),
-                text(ohms, "ohm"),
-                text(steady, "A")
+                told(swing, "A"),
+                told(ohms, "ohm"),
+                told(steady, "A")
             ),
         };
         self.add(bit, coil.size.0 * coil.size.1, if coil.size.0 > 5.0 { 1.0 } else { 0.5 });
@@ -389,26 +395,26 @@ impl Plan<'_> {
                 between: (Net::Switch, Net::Ground),
                 value: format!("{rated}V 3A"),
                 footprint: "Diode_SMD:D_SMB".into(),
-                role: "Diode",
-                why: format!("carries the coil while the switch is off, {} on average; a Schottky one with 0.5 V or less", text(current * (1.0 - on), "A")),
+                role: word!("Diode"),
+                why: say!("carries the coil while the switch is off, {} on average; a Schottky one with 0.5 V or less", told(current * (1.0 - on), "A")),
             };
             self.add(bit, 7.3 * 4.6, 0.6);
         }
         self.at_output(&points, is_up)?;
-        self.check.push(format!(
+        self.check.push(say!(
             "Inductor: take a shielded one that does not saturate at {} A and resists {} at most. That is usual for this size; all figures here count on it.",
             digits(saturates),
-            text(ohms, "ohm")
+            told(ohms, "ohm")
         ));
-        self.check.push("At a small load it leaves out pulses to save power. The output then moves by 20 to 50 mV, more slowly.".into());
+        self.check.push(say!("At a small load it leaves out pulses to save power. The output then moves by 20 to 50 mV, more slowly."));
         if share > 60.0 && !is_up {
-            self.check.push(format!("The coil swings by {share:.0}% of the current: more than usual, as this chip is made for {}.", text(chip.amps, "A")));
+            self.check.push(say!("The coil swings by {share:.0}% of the current: more than usual, as this chip is made for {}.", told(chip.amps, "A")));
         }
         if !s.from_curves {
-            self.check.push("The losses are worked out from the resistance of its switches; what turning them costs is only what is usual.".into());
+            self.check.push(say!("The losses are worked out from the resistance of its switches; what turning them costs is only what is usual."));
         }
         if chip.way == Way::DownWithDiode && (output - 5.0).abs() > 0.01 {
-            self.check.push("The datasheet has an example for 5 V only. The coil and the capacitors here follow from its formulas.".into());
+            self.check.push(say!("The datasheet has an example for 5 V only. The coil and the capacitors here follow from its formulas."));
         }
         Ok(points)
     }
@@ -417,7 +423,7 @@ impl Plan<'_> {
         let Supply { input: (low, high), current, .. } = *self.ask;
         let chip = self.chip;
         // Three times the voltage would be too large to be sold, so it is half above.
-        let (mut count, c) = Ceramic::some(chip.at_input.0, chip.at_input.1, 1.5 * high).ok_or((6.0, "no capacitor is rated for this input".to_owned()))?;
+        let (mut count, c) = Ceramic::some(chip.at_input.0, chip.at_input.1, 1.5 * high).ok_or((6.0, say!("no capacitor is rated for this input")))?;
         let moves = |count: usize| {
             let one = |p: &Point, v: f64| input_ripple(chip, p, current, count as f64 * c.left(v), count);
             one(&points[0], low).max(one(&points[1], high))
@@ -428,11 +434,11 @@ impl Plan<'_> {
         self.figures.input_ripple = moves(count);
         self.figures.at_input = count as f64 * c.left(high);
         let rms = points.iter().map(|p| if is_up { p.swing / 12f64.sqrt() } else { current * (p.on * (1.0 - p.on)).sqrt() }).fold(0.0, f64::max);
-        let why = format!("carries {} of ripple and lets the input move by {}; rated for 1.5 times the input", text(rms / count as f64, "A"), text(moves(count), "V"));
+        let why = say!("carries {} of ripple and lets the input move by {}; rated for 1.5 times the input", told(rms / count as f64, "A"), told(moves(count), "V"));
         if !is_up {
             self.fast((Net::In, Net::Ground), high);
         }
-        self.add_all(count, &c, (Net::In, Net::Ground), "Input capacitor", &why);
+        self.add_all(count, &c, (Net::In, Net::Ground), word!("Input capacitor"), &why);
         Ok(())
     }
 
@@ -444,8 +450,8 @@ impl Plan<'_> {
             between,
             value: format!("100nF {rated}V X7R"),
             footprint: SMALL.into(),
-            role: "Fast capacitor",
-            why: "takes the quick edges of the switches, so it is the closest to the chip".into(),
+            role: word!("Fast capacitor"),
+            why: say!("takes the quick edges of the switches, so it is the closest to the chip"),
         };
         self.add(bit, SMALL_ROOM, 0.1);
     }
@@ -457,8 +463,8 @@ impl Plan<'_> {
                 between: (Net::Boost, Net::Switch),
                 value: format!("{} 25V X7R", text(farads, "F")),
                 footprint: SMALL.into(),
-                role: "Boost capacitor",
-                why: "drives the upper switch, the value of the datasheet".into(),
+                role: word!("Boost capacitor"),
+                why: say!("drives the upper switch, the value of the datasheet"),
             };
             self.add(bit, SMALL_ROOM, 0.1);
         }
@@ -467,20 +473,20 @@ impl Plan<'_> {
     fn at_output(&mut self, points: &[Point; 2], is_up: bool) -> Result<(), No> {
         let Supply { output, current, .. } = *self.ask;
         let (chip, row) = (self.chip, self.row);
-        let (count, c) = Ceramic::some(row.out.0, row.out.1, 1.9 * output).ok_or((6.0, "no capacitor is rated for this output".to_owned()))?;
+        let (count, c) = Ceramic::some(row.out.0, row.out.1, 1.9 * output).ok_or((6.0, say!("no capacitor is rated for this output")))?;
         let farads = count as f64 * c.left(output);
         let moves = points.iter().map(|p| ripple(chip, p, current, farads, count)).fold(0.0, f64::max);
         (self.figures.ripple, self.figures.at_output) = (moves, farads);
-        let why = format!(
+        let why = say!(
             "as many as in the datasheet; {} are left of them at {}, so the output moves by {}",
-            text(farads, "F"),
+            told(farads, "F"),
             volts(output),
-            text(moves, "V")
+            told(moves, "V")
         );
         if is_up {
             self.fast((Net::Out, Net::Ground), output);
         }
-        self.add_all(count, &c, (Net::Out, Net::Ground), "Output capacitor", &why);
+        self.add_all(count, &c, (Net::Out, Net::Ground), word!("Output capacitor"), &why);
         Ok(())
     }
 
@@ -499,17 +505,17 @@ impl Plan<'_> {
         };
         // The sheets have them at the reference itself too: then nothing has to be divided.
         let upper = upper.max(0.0);
-        let why = format!("{really:.3} V, as the chip holds the middle at {usual} V");
-        resistor(upper, (Net::Out, Net::Feedback), "Upper divider resistor", why);
-        resistor(lower, (Net::Feedback, Net::Ground), "Lower divider resistor", format!("near the {} of the datasheet", text(row.lower, "")));
+        let why = say!("{really:.3} V, as the chip holds the middle at {usual} V");
+        resistor(upper, (Net::Out, Net::Feedback), word!("Upper divider resistor"), why);
+        resistor(lower, (Net::Feedback, Net::Ground), word!("Lower divider resistor"), say!("near the {} of the datasheet", told(row.lower, "")));
         if row.forward > 0.0 {
             let bit = Bit {
                 symbol: "Device:C",
                 between: (Net::Out, Net::Feedback),
                 value: format!("{} 50V C0G", text(row.forward, "F")),
                 footprint: SMALL.into(),
-                role: "Feed-forward capacitor",
-                why: "answers faster when the load changes, the value of the datasheet".into(),
+                role: word!("Feed-forward capacitor"),
+                why: say!("answers faster when the load changes, the value of the datasheet"),
             };
             self.add(bit, SMALL_ROOM, 0.05);
         }
@@ -521,18 +527,18 @@ impl Plan<'_> {
         let has = |net: Net| self.chip.pins.iter().any(|p| p.net == net);
         let mut more = Vec::new();
         if self.chip.enable > 0.0 {
-            more.push(("Device:R", (Net::In, Net::Enable), format!("{} 1%", text(self.chip.enable, "")), "Enable resistor", "turns the chip on with its input, the value of the datasheet".to_owned()));
+            more.push(("Device:R", (Net::In, Net::Enable), format!("{} 1%", text(self.chip.enable, "")), word!("Enable resistor"), say!("turns the chip on with its input, the value of the datasheet")));
         }
         if has(Net::Own) {
-            more.push(("Device:C", (Net::Own, Net::Ground), "2.2uF 16V X7R".into(), "Capacitor of its own supply", "holds the 5 V that the chip makes for itself, the value of the datasheet".into()));
+            more.push(("Device:C", (Net::Own, Net::Ground), "2.2uF 16V X7R".into(), word!("Capacitor of its own supply"), say!("holds the 5 V that the chip makes for itself, the value of the datasheet")));
         }
         if has(Net::Rate) {
             let hertz = self.figures.hertz;
             let kilo = (17700.0 / (hertz / 1000.0)).powf(1.0 / 0.918);
-            more.push(("Device:R", (Net::Rate, Net::Ground), format!("{} 1%", text(of_hundred(1000.0 * kilo), "")), "Frequency resistor", format!("makes it switch at {}", text(hertz, "Hz"))));
+            more.push(("Device:R", (Net::Rate, Net::Ground), format!("{} 1%", text(of_hundred(1000.0 * kilo), "")), word!("Frequency resistor"), say!("makes it switch at {}", text(hertz, "Hz"))));
         }
         if has(Net::Slow) {
-            more.push(("Device:C", (Net::Slow, Net::Ground), "10nF 50V X7R".into(), "Soft start capacitor", "brings the output up in 2.5 ms, so that the input is not pulled down".into()));
+            more.push(("Device:C", (Net::Slow, Net::Ground), "10nF 50V X7R".into(), word!("Soft start capacitor"), say!("brings the output up in 2.5 ms, so that the input is not pulled down")));
         }
         for (symbol, between, value, role, why) in more {
             let footprint = if symbol.ends_with('R') { RESISTOR } else { SMALL }.to_owned();

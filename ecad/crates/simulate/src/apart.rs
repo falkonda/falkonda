@@ -1,5 +1,6 @@
 //! A circuit beside the same circuit on its board: what the copper changes, where the most, and why.
 
+use ecad_say::{Said, say};
 use crate::circuit::Circuit;
 use crate::laid::{Laid, Way};
 use crate::run::{Curve, Record, Study};
@@ -21,8 +22,11 @@ pub struct OnBoard {
     /// In the order of the signals.
     pub apart: Vec<Apart>,
     /// What is not as in the schematic, or was left out.
-    pub problems: Vec<String>,
+    pub problems: Vec<Said>,
 }
+
+/// How a value is written, as [`Unit::write`] does.
+pub type Writes = fn(Unit, f64) -> String;
 
 /// How far a signal is from what it would be without the copper.
 #[derive(Clone, PartialEq, Debug)]
@@ -53,7 +57,7 @@ impl OnBoard {
         driven: Option<&str>,
         signals: &[String],
         progress: Progress,
-    ) -> Result<OnBoard, String> {
+    ) -> Result<OnBoard, Said> {
         let mut out = OnBoard { problems: laid.problems.clone(), ..OnBoard::default() };
         // Of each signal the places it can be looked at.
         let places: Vec<Vec<(String, Option<[String; 2]>)>> = signals
@@ -80,7 +84,7 @@ impl OnBoard {
             circuit.directives.push(laid.starts(rest));
             let study = Study::new(&circuit, sources, Some(command))?;
             let case = driven.map(|name| study.driven_by(name)).transpose()?;
-            let command = study.commands.first().cloned().ok_or("no analysis is given")?;
+            let command = study.commands.first().cloned().ok_or_else(|| say!("no analysis is given"))?;
             study.run_with(case.as_ref(), &command, &names, progress)
         };
         let mut record = run(!is_steady)?;
@@ -88,7 +92,7 @@ impl OnBoard {
             let again = run(false)?;
             if again.stopped.is_none() {
                 record = again;
-                out.problems.push("With the coils of the tracks no answer was found, so only their resistance counts".to_owned());
+                out.problems.push(say!("With the coils of the tracks no answer was found, so only their resistance counts"));
             }
         }
         for (signal, places) in signals.iter().zip(places) {
@@ -143,55 +147,57 @@ impl Apart {
         }
     }
 
-    /// `43 mV lower at U1 pin 8, after 2.1 ms`. `axis` is what is counted along the axis, if there is one.
-    pub fn says(&self, axis: Option<Unit>) -> String {
-        let way = match (self.unit, self.by < 0.0) {
-            (Unit::VOLT | Unit::Decibel, true) => "lower",
-            (Unit::VOLT | Unit::Decibel, false) => "higher",
-            (_, true) => "less",
-            (_, false) => "more",
+    /// `43 mV lower at U1 pin 8, after 2.1 ms`. `axis` is what is counted along the axis, if there is one, and
+    /// `write` writes values.
+    pub fn says(&self, axis: Option<Unit>, write: Writes) -> Said {
+        let short = |v, unit| short(v, unit, write);
+        let by = short(self.by.abs(), self.unit);
+        let by = match (self.unit, self.by < 0.0) {
+            (Unit::VOLT | Unit::Decibel, true) => say!("{by} lower"),
+            (Unit::VOLT | Unit::Decibel, false) => say!("{by} higher"),
+            (_, true) => say!("{by} less"),
+            (_, false) => say!("{by} more"),
         };
-        let mut out = format!("{} {way}", short(self.by.abs(), self.unit));
-        if let Some([part, pin]) = &self.at {
-            out += &format!(" at {part} pin {pin}");
-        }
+        let by = match &self.at {
+            Some([part, pin]) => say!("{by} at {part} pin {pin}"),
+            None => by,
+        };
         match axis {
-            Some(Unit::SECOND) => out += &format!(", after {}", short(self.x, Unit::SECOND)),
-            Some(unit) => out += &format!(", at {}", short(self.x, unit)),
-            None => {}
+            Some(Unit::SECOND) => say!("{by}, after {}", short(self.x, Unit::SECOND)),
+            Some(unit) => say!("{by}, at {}", short(self.x, unit)),
+            None => by,
         }
-        out
     }
 
     /// What the copper is that does it, for voltages: `35 mΩ and 4.2 nH up to there, 2.1 pF in all`.
-    pub fn why(&self) -> Option<String> {
+    pub fn why(&self, write: Writes) -> Option<Said> {
+        let short = |v, unit| short(v, unit, write);
         self.at.as_ref()?;
         let Way { ohms, henries, farads, is_open } = self.way;
         if is_open {
-            return Some("no copper leads there yet, so it counts as joined".to_owned());
+            return Some(say!("no copper leads there yet, so it counts as joined"));
         }
-        let mut row = vec![short(ohms, Unit::OHM)];
-        if henries > 0.0 {
-            row.push(short(henries, Unit::HENRY));
-        }
-        let mut out = match ohms > 0.0 {
-            true => format!("{} up to there", row.join(" and ")),
-            false => String::new(),
+        let along = match (ohms > 0.0, henries > 0.0) {
+            (true, true) => Some(say!("{} and {} up to there", short(ohms, Unit::OHM), short(henries, Unit::HENRY))),
+            (true, false) => Some(say!("{} up to there", short(ohms, Unit::OHM))),
+            _ => None,
         };
-        if farads > 0.0 {
-            out += &format!("{}{} in all", if out.is_empty() { "" } else { ", " }, short(farads, Unit::FARAD));
+        let around = (farads > 0.0).then(|| short(farads, Unit::FARAD));
+        match (along, around) {
+            (Some(along), Some(around)) => Some(say!("{along}, {around} in all")),
+            (None, Some(around)) => Some(say!("{around} in all")),
+            (along, None) => along,
         }
-        (!out.is_empty()).then_some(out)
     }
 }
 
 /// Three digits say enough about a difference.
-fn short(v: f64, unit: Unit) -> String {
+fn short(v: f64, unit: Unit, write: Writes) -> String {
     if v == 0.0 || !v.is_finite() {
-        return unit.write(v);
+        return write(unit, v);
     }
     let k = 10f64.powi(2 - v.abs().log10().floor() as i32);
-    unit.write((v * k).round() / k)
+    write(unit, (v * k).round() / k)
 }
 
 /// The largest difference of two curves, new less old, and where it is.
