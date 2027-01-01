@@ -51,6 +51,7 @@ Press `F`, or click **Fasten** in the bar.
 - **How many** drills one hole, two across from each other, or all four corners.
 - **It holds in** a thread, a brass insert or a nut. **Auto** takes a thread where the part is thick enough, and otherwise a nut.
 - `Ctrl Z` takes the screws and their holes back together.
+- A hole in inches gets a screw in inches. A pipe thread gets none, and the card says so: it takes a pipe fitting.
 
 Make a plate thicker or a hole larger, and its screws change with it. Only a size that you chose yourself stays. Under **Checks** you see empty holes, screws that hold in too little thread and screws that are too long. **Fit it** puts that right.
 
@@ -83,6 +84,64 @@ Threads are only drawn, which is fast. **Cut the real thread** makes them for a 
 
 To play a movement, click the plus beside **Poses**, move the parts, and click the plus again. `Space` plays the poses one after the other.
 
+## Cables, hoses and pipes
+
+![Two clicks, and a cable follows the lid as it shuts and opens](images/assemblies/cable.webp)
+
+Press `C`, or click **Cable or pipe** in the bar. Choose at the right what it is, then click where it begins and where it ends: a plug of a board, a hole, a nozzle or any face. It finds its way through the case by itself, around everything that is there.
+
+| Kind | |
+| --- | --- |
+| **Cable** | wires in one jacket |
+| **Bundle** | single wires side by side, in their colours |
+| **Hose** | bends, and water or air flows in it |
+| **Pipe** | straight pieces with bends, or with elbows |
+
+**Lead it where you want it.** Pull the cable, or a teal dot on it, onto a wall or a floor: there it is held, as with a clip, and goes along when that part moves. Hold `Alt` to leave the point hanging in the air. `Del` takes the point away again.
+
+**It moves with the joints.** Falkonda tries every joint that moves the two ends, from one limit to the other, and makes the cable just long enough. At the right it says if it is too short, caught, bent too sharply or too near to a part, and at which position of which joint. **Show** takes you there. A hinge without limits is tried until something touches, so give it limits.
+
+**The numbers.** *Smallest bend* is a rule of thumb for the kind and the thickness, larger for what moves. If your case has no room for it, Falkonda takes the widest bend that fits and tells you. The data sheet of your cable knows better: click the number and type it. *Distance to parts* is the air it keeps. **Fixed length** is for a cable you bought: it hangs with the rest of its length, or says that it is too short.
+
+**Branches.** Click a point where the cable is held, then **Branch off here**, then the other plug.
+
+**Wires.** Between two plugs of boards the wires are there by themselves: one for each pin, to the pin with the same net on the other board. The plus beside **Wires** adds one. With its wires the cable knows how thick it is. If your boards are joined in one product in the board app, **Cables from the board app** brings all of its cables with their wires, colours and branches, and you do nothing but lead them.
+
+**To the bench.** **Laid flat** is a drawing with every length, the plugs, the branches and a table of the wires; for a pipe it says how to bend it. Save it as PDF or DXF, also **As large as it is**, to lay the wires on it. The **Parts list** says what to cut off each roll. The STEP file has the cables too.
+
+Cables are in the parts list, on workshop drawings with what they weigh, in STEP files, and in pictures and videos, where they bend along with the parts.
+
+In [PartScript](videos-from-a-script.md) the word is `cable(...)`.
+
+Without a window: `falkonda-cad cable product.cad --table wires.csv --flat cables.pdf`. It ends with an error if a cable is too short or caught.
+
+## Gears, belts, racks and cams
+
+One part drives another. Give both their joints first, so that a wheel turns on its axle and a bar slides on its rail.
+
+1. Click **Motion link** in the bar, or press `L`. It stands there as soon as two joints can move.
+2. Click the part that drives.
+3. Click the part it drives.
+
+Falkonda looks at their shapes and finds the rest by itself: it counts the teeth, measures the wheels, and turns the second gear a little so that its teeth stand in the gaps. The panel at the right says what it found.
+
+| Kind | |
+| --- | --- |
+| **Gears** | teeth in teeth: side by side, one inside of the other, at an angle, or a worm and its wheel |
+| **Belt or chain** | two wheels apart. You see the belt and how long it has to be |
+| **Rack and pinion** | turning drives a bar along, also a lead screw and its nut |
+| **Cam** | the outline of one pushes the other. A small curve shows how high it lifts at each angle |
+| **Any ratio** | you say how far the second one goes |
+
+- Is it another kind? Change **Kind**. Every number can be typed, too. **Count them on the parts again** goes back to what the parts say.
+- **The other way round** turns the direction, and crosses a belt.
+- Pull at either of the two parts, and the other one comes along. **Show how it moves** goes once around.
+- Give a gear more teeth, and its link counts them again. Only a number that you typed stays.
+- For a train of gears, link the first with the second and the second with the third. In a planetary gearbox join the planets to their carrier, then link sun and planet, and planet and ring.
+- Links work in poses, in videos and in **Simulate** as well.
+
+All of them stand under **Motion links** at the left. Click one to change it, and press `Del` to delete it.
+
 ## Does it fit?
 
 Look at **Checks** at the right, with nothing picked.
@@ -106,11 +165,41 @@ Look at **Checks** at the right, with nothing picked.
 - **Exploded view** shows how everything goes together.
 - **Parts list** counts equal parts and gives material and mass. **Save as a table** writes it for a spreadsheet.
 
+## How it goes together
+
+![The arm is built step by step](images/assemblies/together.webp)
+
+**Assembly instructions** makes instructions like those that come with furniture. You do nothing for them: Falkonda takes the assembly apart in
+thought, always what nothing holds back, and turns that round.
+
+- Each step shows the new parts in colour, arrows where they go in, how many screws, and the key or spanner they need.
+- `Right` and `Left` go through the steps, `Space` plays them one after the other. Click a part to see its step.
+- **Drag** a step in the list to another place to change the order. If a part no longer gets in, the step says what is in the way, and
+  **Find a place for it** moves it to where it fits. `Ctrl Z` takes a change back, **Work it out anew** all of them.
+- **Join with the one before** makes one step out of two, **Split** takes one apart.
+- Write your own title, or a note such as how tight a screw is. Turn the view and click **Use this view** to draw the step from there.
+
+Then take it with you:
+
+- **Save as PDF** has one page for each step, and the parts and tools you need in front.
+- **Save as film** lets every part go in by itself.
+- **Save for the browser** is one file for a phone or a tablet at the bench. Steps can be ticked off. It needs no internet.
+
+Good to know:
+
+- Parts go in straight, one after the other or together. What has to be tilted, turned in or bent to get to its place comes "ready made": as one piece, and
+  the page says so. A part that is pressed in or made of rubber may squeeze a little.
+- Screws, nuts and washers are known by their shape and name. Look over a step in which one is missing its tool.
+- Cables, hoses and pipes are named in the last step and not drawn.
+- It is a proposal for the order, not a check that a hand or a spanner has room.
+
 ## Boards and cases
 
 **Insert**, **A circuit board** puts a KiCad board in with all its parts. If a [case](case.md) made around that board is there too, the board goes to its place in it by itself. When the board changes, the assembly follows.
 
 ## Simulate the whole product
+
+![The program on the board opens a barrier, waits, and closes it](images/assemblies/simulate.webp)
 
 **Simulate** stands in the bar as soon as a joint moves or a part is held by nothing. Parts fall, swing and push each other. With a circuit board in the assembly it also switches the board on, runs the real program on its processor, and lets the motors on it move the joints. The joints press the switches of the board, turn its knobs, and their weight pulls at the motors.
 
@@ -159,3 +248,5 @@ An assembly from Fusion 360 or SolidWorks opens as one right away. Each design i
 - **SolidWorks**: every part stands in its place, and its mates become joints. Mates that are not clear are named: join these parts here. If part files are missing, the message after opening names them, and the rest is shown.
 
 **Export** saves the assembly with every part in its place.
+
+**Nest** lays all its flat parts onto sheets for a laser: [Cut parts out of sheets](cutting-sheets.md).

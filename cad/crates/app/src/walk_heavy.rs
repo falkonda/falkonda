@@ -116,10 +116,13 @@ fn heavy() {
 #[test]
 #[ignore = "measures, and wants the computer for itself"]
 fn each_tool() {
+    let only = std::env::var("ONLY").ok();
     let mut l = vec![];
-    for (name, open) in crate::walk_cards::CARDS {
+    for (name, open) in crate::walk_cards::CARDS.iter().filter(|c| only.as_ref().is_none_or(|o| c.0 == o)) {
         let Ok(p) = std::panic::catch_unwind(|| { let mut d = Desk::new("heavy-tool"); open(&mut d); d.go("key Enter"); d.app().work().map(|w| w.part.clone()) }) else { continue };
         let Some(p) = p else { continue };
+        // for a profiler
+        for _ in 0..std::env::var("AGAIN").ok().and_then(|n| n.parse().ok()).unwrap_or(0) { app_engine::Engine::default().build(&p, &app_engine::Order::default()); }
         let e = app_engine::Engine::default();
         let t = Instant::now();
         let Some(b) = e.build(&p, &app_engine::Order::default()) else { continue };

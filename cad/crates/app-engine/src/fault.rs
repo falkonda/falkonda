@@ -31,6 +31,10 @@ pub enum Mend {
     Size(u32, String),
     /// The thread is only drawn.
     Draw(u32),
+    /// Holes at these points of their sketch, or at all.
+    Dots(u32, Vec<(u32, u32)>),
+    /// A tapered hole is measured at its narrow end.
+    Small(u32),
     Shapes(u32, Vec<Region>),
     /// Takes these out of the edges and faces a step works on, by their place in the list.
     Drop(u32, Vec<usize>),
@@ -58,6 +62,8 @@ impl Fix {
             }
             Mend::To(id, to) => { match &mut p.step_mut(*id).ok_or_else(gone)?.does { Does::Extrude(e) => e.to = to.clone(), Does::Simple(e) => e.to = to.clone(), Does::Hole(h) => h.h = None, _ => {} } Ok(()) }
             Mend::Size(id, name) => { match &mut p.step_mut(*id).ok_or_else(gone)?.does { Does::Thread(q) => { q.size.clone_from(name); q.pitch = None; } Does::Hole(h) => h.screw.clone_from(name), Does::Norm(n) => n.size.clone_from(name), _ => {} } Ok(()) }
+            Mend::Dots(id, l) => { if let Does::Hole(h) = &mut p.step_mut(*id).ok_or_else(gone)?.does { h.dots.clone_from(l); } Ok(()) }
+            Mend::Small(id) => { if let Does::Hole(h) = &mut p.step_mut(*id).ok_or_else(gone)?.does { h.small = true; } Ok(()) }
             Mend::Draw(id) => { if let Does::Thread(q) = &mut p.step_mut(*id).ok_or_else(gone)?.does { q.real = false; } Ok(()) }
             Mend::Stand(id, side) => { match &mut p.step_mut(*id).ok_or_else(gone)?.does { Does::Extrude(e) => e.stands = side.clone(), Does::Revolve(e) => e.stands = side.clone(), Does::Rib(e) => e.stands = side.clone(), Does::Thicken(e) => e.stands = side.clone(), _ => {} } Ok(()) }
             Mend::Grow(id, how) => { if let Does::Rib(e) = &mut p.step_mut(*id).ok_or_else(gone)?.does { e.grows = how.clone(); } Ok(()) }

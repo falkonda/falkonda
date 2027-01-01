@@ -51,6 +51,7 @@ pub fn grip_name(g: Grip) -> (&'static str, &'static str) {
 }
 /// A number of the size that is known: not more digits than it is worth.
 pub fn about3(v: f64) -> f64 { if v.abs() < 1e-12 { return 0.0; } let k = 10f64.powi(2 - v.abs().log10().floor() as i32); (v * k).round() / k }
+pub fn about5(v: f64) -> f64 { if v.abs() < 1e-12 { return 0.0; } let k = 10f64.powi(4 - v.abs().log10().floor() as i32); (v * k).round() / k }
 pub fn newton(v: f64) -> String { format!("{} N", wide(about3(v))) }
 pub fn sized(p: Push, v: f64) -> String { let v = about3(v); match p { Push::Force => format!("{} N", wide(v)), Push::Pressure => format!("{} MPa", fmt(v, 3)), Push::Twist => format!("{} Nm", fmt(v, 3)) } }
 pub fn mpa(v: f64) -> String { format!("{} MPa", fmt(v, if v >= 99.95 { 0 } else { 1 })) }
@@ -286,7 +287,7 @@ impl App {
 
     pub fn open_trial(&mut self, asks: Option<Asks>) {
         if self.test().is_none() {
-            if self.work().is_some_and(|w| w.sketch.is_some()) { self.leave_sketch(true); }
+            self.leave_open();
             if self.tool().is_some() { self.leave_tool(true); }
             (self.menu, self.ring, self.find, self.sheet, self.export) = (None, None, None, None, None);
             self.dirty = true;
@@ -298,7 +299,9 @@ impl App {
             self.close_flat();
             self.close_print();
             self.close_mill();
+            self.close_nest();
             self.close_trial();
+            self.close_make();
             let clock = self.clock;
             let t = self.t;
             let Some(w) = self.work_mut() else { return };
@@ -649,7 +652,7 @@ impl App {
     /// The next look while something is worked out: the bar goes on.
     pub fn trial_wake(&self) -> Option<f64> { self.test()?.run.as_ref().map(|_| self.clock + 60.0) }
     /// Whether the last answer is still to come.
-    pub fn trial_busy(&self) -> bool { self.test().is_some_and(|p| p.run.is_some() || p.asked.as_ref().is_none_or(|a| self.work().is_some_and(|w| a.trial != w.part.trial))) }
+    pub fn trial_busy(&self) -> bool { !self.stuck() && self.test().is_some_and(|p| p.run.is_some() || p.asked.as_ref().is_none_or(|a| self.work().is_some_and(|w| a.trial != w.part.trial))) }
 }
 /// Some places all over faces, for the arrows of a pressure.
 fn spots(w: &Work, l: &[Face], area: f64) -> Vec<(Vec3, Vec3)> {

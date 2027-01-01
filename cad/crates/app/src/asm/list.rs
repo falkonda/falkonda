@@ -60,7 +60,7 @@ impl App {
         l.sort_by(|a, b| b.count.cmp(&a.count).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase())));
         l
     }
-    pub fn show_list(&mut self, on: bool) { self.asm_halt(); if let Some(a) = self.asm_mut() { a.list = on; a.joining = None; } self.dirty = true; }
+    pub fn show_list(&mut self, on: bool) { self.close_howto(); self.asm_halt(); if let Some(a) = self.asm_mut() { a.list = on; a.joining = None; } self.dirty = true; }
     pub fn save_list(&mut self) {
         let text = csv(&self.parts_told());
         let name = format!("{} parts.csv", crate::files::safe(&self.work().map_or(String::new(), |w| w.part.name.clone())));
@@ -79,21 +79,24 @@ pub fn csv(l: &[Told]) -> String {
 pub fn page(v: &mut V<'_>) -> El {
     let (a, t) = (v.a, v.t);
     let l = a.parts_told();
+    // in a small window the material stands under the name
+    let slim = a.stage().w < 640.0;
     let (all, sum) = (l.iter().map(|l| l.count).sum::<usize>(), l.iter().map(|l| l.grams.unwrap_or(0.0) * l.count as f64).sum::<f64>());
     let num = |s: String, w: f32, c| row().w(w).shrink(0.0).justify(Put::End).kid(text(s, body().even()).ink(c));
     let top = |s: &str, w: f32| row().w(w).shrink(0.0).justify(Put::End).kid(line(s, small(), t.ink3));
     let mut e = col().id("parts-list").cover().scroll().solid().fill(t.case).pads(14.0, 24.0, 30.0, 24.0)
-        .kid(row().min_h(44.0).gap(8.0).kid(col().grow(1.0).kid(line("Parts list", size(20.0).weight(600), t.ink)).kid(line(format!("{}, {} different, {} together", count(all, "part", "parts"), l.len(), if l.iter().any(|q| q.open) { format!("{} without those that have no material", grams(sum)) } else { grams(sum) }), body(), t.ink2)))
+        .kid(row().min_h(44.0).gap(8.0).kid(col().grow(1.0).kid(line("Parts list", size(20.0).weight(600), t.ink)).kid(para(format!("{}, {} different, {} together", count(all, "part", "parts"), l.len(), if l.iter().any(|q| q.open) { format!("{} without those that have no material", grams(sum)) } else { grams(sum) }), body(), t.ink2)))
             .kid(btn(t, Some("export"), "Save as a table", Look::Plain, act(|a| a.save_list())).tip("Save as a table", "", "A CSV file that every spreadsheet opens")).kid(ib(t, "close", false, act(|a| a.show_list(false))).tip("Close", "Esc", "")))
-        .kid(row().min_h(30.0).margin(10.0, 0.0, 0.0, 0.0).pad(8.0, 0.0).gap(12.0).kid(top("", 24.0)).kid(line("Part", small(), t.ink3).grow(1.0)).kid(row().w(140.0).shrink(1.0).kid(line("Material", small(), t.ink3))).kid(top("Count", 52.0)).kid(top("One", 76.0)).kid(top("All", 76.0)));
+        .kid(row().min_h(30.0).margin(10.0, 0.0, 0.0, 0.0).pad(8.0, 0.0).gap(12.0).kid(top("", 24.0)).kid(line("Part", small(), t.ink3).grow(1.0)).maybe((!slim).then(|| row().w(140.0).shrink(1.0).kid(line("Material", small(), t.ink3)))).kid(top("Count", 52.0)).kid(top("One", 76.0)).kid(top("All", 76.0)));
+    let cut = a.asm().and_then(|q| super::flat::list(v, q));
     for (i, q) in l.into_iter().enumerate() {
         let (of, only) = (q.of, q.only);
         let g = |k: f64| q.grams.map_or(if q.open { "–" } else { "…" }.to_string(), |g| grams(g * k));
         e = e.kid(row().id(("list", i)).min_h(38.0).pad(8.0, 0.0).gap(12.0).round(R2).line_top(t.line2).hover(t.hover).cursor(Cursor::Hand).click(act(move |a| a.pick_all(of, only))).double(act(move |a| a.go(Some(of))))
-            .kid(num((i + 1).to_string(), 24.0, t.ink3)).kid(row().grow(1.0).gap(8.0).kid(icon(a.sign_of(q.of), 18.0).ink(t.ink2)).kid(line(q.name.clone(), mid(), t.ink))).kid(row().w(140.0).shrink(1.0).kid(line(q.material.clone(), body(), t.ink2)))
+            .kid(num((i + 1).to_string(), 24.0, t.ink3)).kid(row().grow(1.0).gap(8.0).kid(icon(a.sign_of(q.of), 18.0).ink(t.ink2)).kid(if slim { col().grow(1.0).shrink(1.0).pad(0.0, 4.0).kid(para(q.name.clone(), mid(), t.ink)).kid(para(q.material.clone(), small(), t.ink2)) } else { line(q.name.clone(), mid(), t.ink) })).maybe((!slim).then(|| row().w(140.0).shrink(1.0).kid(line(q.material.clone(), body(), t.ink2))))
             .kid(num(q.count.to_string(), 52.0, t.ink)).kid(num(g(1.0), 76.0, t.ink2)).kid(num(g(q.count as f64), 76.0, t.ink)).tip("Click shows where they are", "", "Double-click opens the part"));
     }
-    e
+    e.maybe(cut)
 }
 impl App {
     /// Picks every component that shows this part.

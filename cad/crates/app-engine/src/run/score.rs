@@ -134,6 +134,23 @@ impl Run<'_> {
         self.one(key, 0, |_| Ok(called(&m.body, &map)))
     }
 
+    /// A wall on the lines of a sketch, through all of these bodies. Where the lines end it goes on straight, so that it cuts right through.
+    pub(super) fn blade(&mut self, s: &Step, of: u32, which: &[usize]) -> Do<((Solid3, Key, Vec<usize>), Frame, (f64, f64), Shape)> {
+        let flat = self.flat(of)?;
+        let lines = self.along(s.id, &flat.plan, &[], &[])?;
+        let size = which.iter().map(|i| Self::bounds(&self.bodies[*i].body)).collect::<Do<Vec<_>>>()?.iter().map(|b| b.size().norm() + (b.center() - flat.frame.origin()).norm()).fold(0.0, f64::max);
+        let reach = (size / 10.0).ceil() * 20.0 + 10.0;
+        let name = || self.part.step(of).map_or("the sketch", |s| &s.name).to_string();
+        let Some(row) = crate::shape::rows(&led_on(&lines, reach).unwrap_or(lines)) else { return no(format!("The lines of {} branch, so they do not say what to cut", name())) };
+        let one = row.len() < 2 || row.windows(2).all(|w| w[0].1.end().dist(w[1].1.start()) < 1e-6);
+        if row.is_empty() || !one { return no(format!("The lines of {} do not form one way. Cut with one after the other", name())); }
+        let shape = Shape { outer: row, holes: vec![] };
+        let z = flat.frame.z();
+        let span = (-(self.far(&flat.frame, -z)? + 1.0), self.far(&flat.frame, z)? + 1.0);
+        let wall = self.curtain(s, &flat.frame, std::slice::from_ref(&shape), span)?.remove(0);
+        Ok((wall, flat.frame, span, shape))
+    }
+
     /// Walls that stand on lines, square to their sketch.
     pub(super) fn curtain(&self, s: &Step, frame: &Frame, lines: &[Shape], (lo, hi): (f64, f64)) -> Do<Vec<(Solid3, Key, Vec<usize>)>> {
         let f = self.eng.own(s.id, 0);

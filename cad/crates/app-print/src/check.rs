@@ -135,5 +135,5 @@ pub fn tip(p: &Print) -> Option<String> {
         let then: f64 = Kind::ALL.iter().map(|k| { let v = |c: f64| o.speed_of(*k, false).min(o.flow / c); p.sum(*k).time * o.layer / h * (1.0 + (v(a) / v(b) - 1.0) * 0.8) }).sum();
         if all - then > 600.0 { return Some(format!("Layers of {} mm would print about {} faster.", num(h, 2), hours(all - then))); }
     }
-    (o.infill < 0.9).then(|| format!("For more strength add a wall rather than filling: one more wall weighs about {}.", grams((o.grams(p.sum(Kind::Outer).vol) * (1.0 - o.infill)).max(0.1))))
+    (o.infill < 0.9).then(|| format!("For more strength add a wall rather than infill: one more wall weighs about {}.", grams((o.grams(p.sum(Kind::Outer).vol) * (1.0 - o.infill)).max(0.1))))
 }

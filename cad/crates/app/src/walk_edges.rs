@@ -94,7 +94,7 @@ pub fn pipes(d: &mut Desk) {
         k.circle([1.0, 30.0], 6.0).map_err(|r| r.why)?;
         let of = p.add(Does::Sketch(Sketch { on: On::Front, draw: Drawing(k), ..Default::default() }));
         p.add(Does::Extrude(Extrude { of, h: 40.0.into(), result: Blend::Join, ..Default::default() }));
-        let q = p.add(Does::Plane(Plane { from: On::Top, d: 70.0.into(), about: Axis::X, angle: 30.0.into() }));
+        let q = p.add(Does::Plane(Plane { from: On::Top, d: 70.0.into(), about: Axis::X, angle: 30.0.into(), ..Default::default() }));
         leaning = p.step(q).unwrap().name.clone();
         Ok(())
     }).unwrap();

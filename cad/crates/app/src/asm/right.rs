@@ -15,16 +15,21 @@ use app_ui::el::{Put, Side, To, col, key, row, text};
 
 pub fn panel(v: &mut V<'_>, w: &Work, a: &Asm) -> El {
     let t = v.t;
+    if let Some(l) = a.joining.as_ref().and_then(|j| j.link) { return super::linking::steps(v, a, l); }
     if a.joining.is_some() { return joining(v, a); }
+    if let Some(e) = super::cabling::making(v, a) { return e; }
     if a.run.is_some() { return super::running::panel(v, a); }
+    if a.howto.is_some() { return super::howto_view::panel(v, a); }
     let (list, foot) = match a.sel[..] {
         [] if a.doc.mech.components().is_empty() => (empty(v, w), None),
         [] => (whole(v, w, a), None),
         [On::Comp(c)] => comp(v, a, c),
         [On::Joint(j)] => joint(v, a, j),
+        [On::Link(l)] => super::linking::panel(v, a, l),
+        [On::Cable(k)] => super::cabling::panel(v, a, k),
         _ => (several(v, a), None),
     };
-    let one = match a.sel[..] { [On::Comp(c)] => Some((0, c.number())), [On::Joint(j)] => Some((1, j.number())), _ => None };
+    let one = match a.sel[..] { [On::Comp(c)] => Some((0, c.number())), [On::Joint(j)] => Some((1, j.number())), [On::Link(l)] => Some((2, l.number())), [On::Cable(k)] => Some((3, k)), _ => None };
     frame(t, ("right-asm", one), list, foot)
 }
 fn says(t: T, s: impl Into<String>) -> Option<El> { Some(para(s, body(), t.ink2)) }
@@ -65,10 +70,11 @@ fn whole(v: &mut V<'_>, w: &Work, a: &Asm) -> Vec<El> {
     l.push(checks(v, a));
     let mut e = section(t, false).kid(head(t, "Go on with"));
     if a.doc.mech.joints().is_empty() && a.doc.mech.components().len() > 1 { e = e.kid(go(t, "joint", "Join two parts", "Click a place on one, then a place on the other", "J", act(|a| a.join_start())).id("go-join")); }
+    if v.a.can_link() && a.doc.mech.links().is_empty() { e = e.kid(go(t, "drive", "Motion link", "Gears, belts, racks and cams: one part drives another", "L", act(|a| a.link_start())).id("go-link")); }
     e = e.kid(go(t, "insert", "Insert a part", "Of this project, a new one, or a file", "I", act(|a| a.insert_menu(To::Key(key("go-insert")), Side::Before))).id("go-insert")).kid(go(t, "norm", "Standard parts", "Click a hole, and the right screw is in it", "", act(|a| a.open_norms())).id("go-norm"));
-    if !a.pieces.is_empty() { e = e.kid(go(t, "fasten", "Fasten", "The right screw for every hole, and holes where there are none", "F", act(|a| a.open_fasten())).id("go-fasten")); }
-    if all > 1 { e = e.kid(go(t, "explode", "Exploded view", "Shows how it goes together", "", act(|a| a.explode()))).kid(go(t, "list", "Parts list", "How many of each, with their mass", "", act(|a| a.show_list(true)))); }
-    if all > 0 { e = e.kid(go(t, "export", "Export it", "Every part in its place", "Ctrl E", act(|a| a.open_export()))).kid(go(t, "drawing", "Drawing", "On paper, with a parts list and a number at each part", "", act(|a| a.open_paper())).id("go-drawing")).kid(go(t, "image", "Picture", "A real picture, or a video in which it moves", "", act(|a| a.open_picture())).id("go-picture")).kid(go(t, "section", "Look inside", "Cut the view open, the parts stay whole", "X", act(|a| a.start("section")))); }
+    if !a.pieces.is_empty() { e = e.kid(go(t, "fasten", "Fasten", "The right screw for every hole, and holes where there are none", "F", act(|a| a.open_fasten())).id("go-fasten")).kid(super::cabling::offer(t, a)); }
+    if all > 1 { e = e.kid(go(t, "explode", "Exploded view", "Shows how it goes together", "", act(|a| a.explode()))).kid(go(t, "howto", "Assembly instructions", "Step by step, as PDF, for the browser or as a film", "", act(|a| a.open_howto()))).kid(go(t, "list", "Parts list", "How many of each, with their mass", "", act(|a| a.show_list(true)))); }
+    if all > 0 { e = e.kid(go(t, "export", "Export it", "Every part in its place", "Ctrl E", act(|a| a.open_export()))).kid(go(t, "drawing", "Drawing", "On paper, with a parts list and a number at each part", "", act(|a| a.open_paper())).id("go-drawing")).kid(go(t, "nest", "Cut from sheets", "All flat parts on few sheets, for laser, plasma or water", "", act(|a| a.open_nest())).id("go-nest")).kid(go(t, "image", "Picture", "A real picture, or a video in which it moves", "", act(|a| a.open_picture())).id("go-picture")).kid(go(t, "section", "Look inside", "Cut the view open, the parts stay whole", "X", act(|a| a.start("section")))); }
     l.push(e);
     l
 }
@@ -113,6 +119,7 @@ fn checks(v: &V<'_>, a: &Asm) -> El {
         _ => e = clashes(t, a, None, e),
     }
     e = crate::fasten::checks(v, a, e);
+    e = super::cabling::checks(t, a, e);
     if let Some(s) = &a.check.state {
         if let Some(c) = &s.clash { e = e.kid(check(t, Mood::Bad, c.why.clone(), None)); }
         else if s.free == 0 && a.pieces.len() > 1 { e = e.kid(check(t, Mood::Good, "Everything is held", None)); }
@@ -170,6 +177,9 @@ fn comp(v: &mut V<'_>, a: &Asm, c: CompId) -> (Vec<El>, Option<El>) {
     let joints: Vec<(JointId, &'static str)> = a.doc.mech.joints_of(c).map(|j| (j.id, joint_icon(&j.kind))).collect();
     let mut e = section(t, false).kid(head(t, "Joints"));
     e = if joints.is_empty() { e.kid(para(if ground { "Nothing is joined to it yet." } else { "Nothing holds it yet. Drag it on the stage, or join it to another part." }, size(14.0), t.ink3)) } else { e.kid(row().wrap().gap(4.0).kids(joints.into_iter().map(|(j, ic)| chip(t, Some(ic), &a.joint_name(j), act(move |a| a.asm_pick(Some(On::Joint(j)), false)))))) };
+    let ids: Vec<JointId> = a.doc.mech.joints_of(c).map(|j| j.id).collect();
+    let tied = super::linking::chips(t, a, |l| a.linked(l.id).map_or_else(|| ids.iter().any(|j| super::linking::has(l, *j)), |(x, y)| x == c || y == c));
+    if !tied.is_empty() { e = e.kid(row().wrap().gap(4.0).margin(4.0, 0.0, 0.0, 0.0).kids(tied)); }
     l.push(e.kid(btn(t, Some("joint"), "Join it", Look::Plain, act(|a| a.join_start())).margin(8.0, 0.0, 0.0, 0.0)));
     let mut e = section(t, false).kid(head(t, "Where it is"));
     for (i, name) in ["X", "Y", "Z"].into_iter().enumerate() { e = e.kid(kv(t, name, app.anum(ANum::At(c.number(), i as u8), "panel"))); }
@@ -193,6 +203,7 @@ fn several(v: &V<'_>, a: &Asm) -> Vec<El> {
         e = match (hit, &a.check.gap) { (Some(h), _) => e.kid(check(t, Mood::Bad, format!("They run {} mm into each other", fmt(h.depth, 2)), None)), (None, Some(g)) => e.kid(kv(t, "Nearest", value(t, if g.mm < 1e-3 { "They touch".into() } else { format!("{} mm", fmt(g.mm, 2)) }))), _ => e.kid(kv(t, "Nearest", value(t, "…"))) };
         l.push(e.kid(switch(t, "They may overlap", meant, act(move |a| a.allow(x, y)))));
     }
+    if v.a.can_link() && ids.len() == 2 { l.push(list(t).kid(action(t, "drive", "Motion link between them", "L", act(|a| a.link_start())))); }
     l.push(list(t).kid(action(t, "joint", "Join two parts", "J", act(|a| a.join_start()))).kid(action(t, "group", "Put them in a group", "G", act(|a| a.group()))).kid(action(t, "trash", "Delete them", "Del", act(|a| a.asm_delete()))));
     l
 }
@@ -230,6 +241,8 @@ fn joint(v: &mut V<'_>, a: &Asm, id: JointId) -> (Vec<El>, Option<El>) {
         }
         l.push(e.kid(switch(t, "Hold it here", held, act(move |a| a.joint_hold(id, k8))).id(("hold", k)).tip("Hold it here", "", "Like a motor that is braked: nothing else moves it")));
     }
+    let tied = super::linking::chips(t, a, |l| super::linking::has(l, id));
+    if !tied.is_empty() { l.push(section(t, false).kid(head(t, "Moves with")).kid(row().wrap().gap(4.0).kids(tied))); }
     l.extend(trouble(t, a, None));
     let mut e = section(t, false).kid(head(t, "How it sits")).kid(kv(t, "Distance", app.anum(ANum::Offset(no), "panel")));
     if !matches!(kind, Kind::Ball) { e = e.kid(kv(t, "Turned by", app.anum(ANum::Start(no), "panel"))); }

@@ -42,10 +42,16 @@ use std::sync::Arc;
 /// 44 with shapes that stand in the plane through the axis of the helix they are led along.
 /// 45 with rounds and chamfers that end with the chosen edges.
 /// 46 with assemblies that run together with the circuit board in them.
-/// 47 with how a part is milled.
-/// 51 with parts that push each other when an assembly runs. 48 to 50 are taken by other changes.
-/// 53 with drawings that have hole tables, lists of other parts of the app or changes. 52 is taken by another change.
-const VERSION: u32 = 53;
+/// 47 with how a part is milled. 48 with soft forms.
+/// 51 with parts that push each other when an assembly runs. 49 and 50 are taken by other changes.
+/// 52 with gears, belts, racks and cams in an assembly, and which parts they were read off.
+/// 53 with drawings that have hole tables, lists of other parts of the app or changes.
+/// 54 with holes at the points of a sketch, tapered ones, and those for pipes and for screws in inches, with standard parts in inches,
+/// with copies of a pattern that are left out or differ, and with axes, points and planes that go by something.
+/// 56 with cables, hoses and pipes in assemblies. 55 is taken by another change.
+/// 58 with clips and voices in films, and words that move in other ways. 57 is taken by another change.
+/// 62 with the order in which an assembly goes together. 59 to 61 are taken by other changes.
+const VERSION: u32 = 62;
 const HEAD: &str = "cad-project";
 
 /// One thing in a project: what a tab shows.
@@ -73,9 +79,9 @@ impl Project {
         // the oldest that can hold what is in it
         let worn = |p: &Part| !p.faces.is_empty() || p.pic.covers() || !long_known(&p.material) || p.bodies.values().any(|l| l.coat.is_some() || !long_known(&l.material));
         let paper = |l: &[Arc<app_paper::Sheet>]| if l.iter().any(|s| s.version() > 1) { 53 } else if l.is_empty() { 1 } else { 9 };
-        let part = |p: &Part| p.steps.iter().map(|s| match &s.does { Does::Round(r) if r.ends => 45, Does::Chamfer(c) if c.ends => 45, Does::Sweep(e) if e.axial => 44, _ if s.skin() => 20, Does::Ruled(_) => 26, Does::Patch(_) => 24, Does::Extend(_) => 23, Does::Sheet(q) if q.d.0 != "0" => 23, Does::Split(q) if q.with.is_some() => 23, Does::Sheet(_) | Does::Thicken(_) | Does::Sew(_) => 20, Does::Erase(_) | Does::Swap(_) => 19, Does::Push(_) => 37, Does::Score(_) => 39, Does::Meet(_) => 41, Does::Bridge(_) => 42,
-            Does::Curve(c) if c.stops.iter().any(|s| s.tie.is_some() || s.leg.is_some() || s.round.is_some()) => 43, Does::Move(m) if m.each => 38, Does::Chamfer(c) if c.angle.is_some() || c.turn => 36, Does::Round(r) if r.vary.is_some() => 18, Does::Round(r) if r.smooth => 4, Does::Case(c) if c.leads() => 5, Does::Case(_) => 2, Does::File(f) if f.seen => 40, Does::Circuit(_) => 8, Does::Norm(_) => 21, Does::Plate(_) | Does::Flange(_) | Does::Hem(_) | Does::Fold(_) => 25, Does::Project(_) => 12, Does::Image(_) => 22, Does::Rib(_) => 17, Does::Extrude(e) if e.thin.is_some() || e.start.0 != "0" => 16, Does::Revolve(e) if e.thin.is_some() => 16, Does::Curve(c) if c.how == crate::steps::Bow::Formula => 31, Does::Curve(_) => 15, Does::Sweep(e) if e.wire.is_some() || e.put => 15, Does::Sketch(k) if k.follows_curves() => 35, Does::Sketch(k) if k.draw.0.bends() => 34, Does::Sketch(k) if k.draw.0.entities().iter().any(|e| e.what.beside().is_some()) => 33, Does::Sketch(k) if k.ties.iter().any(|t| matches!(t.1, Source::Cast(Cast::Line(((_, 0), _))))) => 32, Does::Sketch(k) if k.ties.iter().any(|t| matches!(t.1, Source::Cast(Cast::Cut(_)))) => 30, Does::Sketch(k) if !k.repeats.is_empty() => 29, Does::Sketch(k) if !k.texts.is_empty() => 27, Does::Sketch(k) if k.draw.0.entities().iter().any(|e| e.what.is_curve()) => 14, Does::Sketch(k) if k.ties.iter().any(|t| matches!(t.1, Source::Cast(_))) => 12, _ => 1 }).max().unwrap_or(1).max(if p.pic.newest() { 11 } else if p.trial != Trial::default() { 10 } else if p.pic.reel != crate::reel::Reel::default() || p.pic.newer() { 7 } else if p.pic.photo.is_some() { 6 } else if p.pic != Pic::default() { 3 } else { 1 }).max(paper(&p.sheets)).max(if worn(p) { 13 } else { 1 }).max(if lent(&p.material) || p.bodies.values().any(|l| lent(&l.material)) { 40 } else { 1 }).max(if p.print == Print::default() { 1 } else { 28 }).max(if p.mill == Mill::default() { 1 } else { 47 });
-        let version = self.items.iter().map(|i| match &i.what { What::Part(p) => part(p), What::Assembly(a) => if a.runs.touches() { 51 } else if !a.runs.none() { 46 } else if a.comps.values().any(Comp::newest) || a.pic.covers() { 13 } else if a.pic.newest() { 11 } else { 8 }.max(paper(&a.sheets)) }).max().unwrap_or(1);
+        let part = |p: &Part| p.steps.iter().map(|s| match &s.does { _ if s.newest() => 54, Does::Clay(_) => 48, Does::Span(_) | Does::Net(_) | Does::Match(_) | Does::Untrim(_) => 49, Does::Patch(q) if q.bend || !q.odd.is_empty() || !q.through.is_empty() => 49, Does::Loft(q) if !q.a.is_empty() || !q.b.is_empty() => 49, Does::Split(q) if q.of != 0 => 49, Does::Round(r) if r.ends => 45, Does::Chamfer(c) if c.ends => 45, Does::Sweep(e) if e.axial => 44, _ if s.skin() => 20, Does::Ruled(_) => 26, Does::Patch(_) => 24, Does::Extend(_) => 23, Does::Sheet(q) if q.d.0 != "0" => 23, Does::Split(q) if q.with.is_some() => 23, Does::Sheet(_) | Does::Thicken(_) | Does::Sew(_) => 20, Does::Erase(_) | Does::Swap(_) => 19, Does::Push(_) => 37, Does::Score(_) => 39, Does::Meet(_) => 41, Does::Bridge(_) => 42,
+            Does::Curve(c) if c.stops.iter().any(|s| s.tie.is_some() || s.leg.is_some() || s.round.is_some()) => 43, Does::Move(m) if m.each => 38, Does::Chamfer(c) if c.angle.is_some() || c.turn => 36, Does::Round(r) if r.vary.is_some() => 18, Does::Round(r) if r.smooth => 4, Does::Case(c) if c.leads() => 5, Does::Case(_) => 2, Does::File(f) if f.seen => 40, Does::Circuit(_) => 8, Does::Norm(_) => 21, Does::Plate(_) | Does::Flange(_) | Does::Hem(_) | Does::Fold(_) => 25, Does::Project(_) => 12, Does::Image(_) => 22, Does::Rib(_) => 17, Does::Extrude(e) if e.thin.is_some() || e.start.0 != "0" => 16, Does::Revolve(e) if e.thin.is_some() => 16, Does::Curve(c) if c.how == crate::steps::Bow::Formula => 31, Does::Curve(_) => 15, Does::Sweep(e) if e.wire.is_some() || e.put => 15, Does::Sketch(k) if k.follows_curves() => 35, Does::Sketch(k) if k.draw.0.bends() => 34, Does::Sketch(k) if k.draw.0.entities().iter().any(|e| e.what.beside().is_some()) => 33, Does::Sketch(k) if k.ties.iter().any(|t| matches!(t.1, Source::Cast(Cast::Line(((_, 0), _))))) => 32, Does::Sketch(k) if k.ties.iter().any(|t| matches!(t.1, Source::Cast(Cast::Cut(_)))) => 30, Does::Sketch(k) if !k.repeats.is_empty() => 29, Does::Sketch(k) if !k.texts.is_empty() => 27, Does::Sketch(k) if k.draw.0.entities().iter().any(|e| e.what.is_curve()) => 14, Does::Sketch(k) if k.ties.iter().any(|t| matches!(t.1, Source::Cast(_))) => 12, _ => 1 }).max().unwrap_or(1).max(if p.pic.newest() { 11 } else if p.trial != Trial::default() { 10 } else if p.pic.reel != crate::reel::Reel::default() || p.pic.newer() { 7 } else if p.pic.photo.is_some() { 6 } else if p.pic != Pic::default() { 3 } else { 1 }).max(paper(&p.sheets)).max(if worn(p) { 13 } else { 1 }).max(if lent(&p.material) || p.bodies.values().any(|l| lent(&l.material)) { 40 } else { 1 }).max(if p.print == Print::default() { 1 } else { 28 }).max(if p.pic.reel.newest() { 58 } else { 1 }).max(if p.mill == Mill::default() { 1 } else { 47 });
+        let version = self.items.iter().map(|i| match &i.what { What::Part(p) => part(p), What::Assembly(a) => if !a.howto.none() { 62 } else if a.pic.reel.newest() { 58 } else if !a.cables.is_empty() { 56 } else if !a.drives.is_empty() || a.mech.links().iter().any(app_joint::Link::is_new) { 52 } else if a.runs.touches() { 51 } else if !a.runs.none() { 46 } else if a.comps.values().any(Comp::newest) || a.pic.covers() { 13 } else if a.pic.newest() { 11 } else { 8 }.max(paper(&a.sheets)) }).max().unwrap_or(1);
         let mut out = format!("({HEAD} {version} ");
         self.name.save().write(&mut out);
         out.push_str(")\n");
@@ -93,10 +99,13 @@ impl Project {
                     for l in a.mech.to_text().lines() { line("  ", "mech", vec![Node::Text(l.into())]); }
                     for (c, v) in &a.comps { line("  ", "comp", vec![c.save(), v.save()]); }
                     for (j, g) in &a.grips { line("  ", "grip", vec![j.save(), g.save()]); }
+                    for (l, d) in &a.drives { line("  ", "drive", vec![l.save(), d.save()]); }
                     for v in &a.poses { line("  ", "pose", vec![v.save()]); }
                     for v in &a.meant { line("  ", "meant", vec![v.save()]); }
                     for s in &a.sheets { for t in s.to_text().lines() { line("  ", "drawing", vec![t.to_string().save()]); } }
                     if !a.runs.none() { line("  ", "runs", vec![a.runs.save()]); }
+                    if !a.howto.none() { line("  ", "howto", vec![a.howto.save()]); }
+                    for (k, c) in &a.cables { line("  ", "cable", vec![k.save(), c.save()]); }
                     if a.pic != Pic::default() { line("  ", "picture", vec![a.pic.save()]); }
                     continue;
                 }
@@ -179,7 +188,10 @@ impl Project {
                 ("drawing", [t]) => drawn(rows, t.str()?, &mut a.sheets)?,
                 ("meant", [v]) => { a.meant.insert(Save::load(v)?); }
                 ("picture", [v]) => a.pic = Pic::load(v)?,
+                ("drive", [l, d]) => { a.drives.insert(u32::load(l)?, Save::load(d)?); }
                 ("runs", [v]) => a.runs = crate::runs::Runs::load(v)?,
+                ("howto", [v]) => a.howto = crate::howto::HowTo::load(v)?,
+                ("cable", [k, c]) => { a.cables.insert(u32::load(k)?, Save::load(c)?); }
                 (w, _) => return bad(format!("\"{w}\" is not known here")),
             }
             return Ok(());
@@ -329,6 +341,49 @@ mod tests {
         let u = both.write();
         assert!(u.starts_with("(cad-project 51 "), "{u}");
         assert_eq!(Project::read(&u).unwrap(), both);
+        // an order that somebody chose. A part that goes takes its place in it along
+        {
+            use crate::howto::{Built, Did, Goes, HowTo};
+            let What::Assembly(a) = &mut both.items[2].what else { unreachable!() };
+            let c: Vec<u32> = a.mech.components().iter().map(|c| c.id.number()).collect();
+            a.howto = HowTo { built: vec![Built { name: "All".into(), steps: vec![Did { puts: vec![Goes::One((c[0], 0))], note: "Slowly".into(), ..Did::default() }, Did { puts: vec![Goes::One((c[1], 0)), Goes::One((9999, 0))], ..Did::default() }] }] };
+            a.sweep();
+            assert_eq!(a.howto.parts().collect::<Vec<_>>(), [(c[0], 0), (c[1], 0)]);
+        }
+        let u = both.write();
+        assert!(u.starts_with("(cad-project 62 "), "{u}");
+        assert_eq!(Project::read(&u).unwrap(), both);
+        // gears, a cam, and which parts they were read off
+        let mut geared = p.clone();
+        {
+            use app_joint::{Couple, How};
+            let What::Assembly(a) = &mut geared.items[2].what else { unreachable!() };
+            let (base, arm) = (a.mech.components()[0].id, a.mech.components()[1].id);
+            let up = |c, x| app_joint::Connector::along(c, app_joint::Vec3::new(x, 0.0, 0.0), app_joint::Vec3::Z);
+            let wheel = a.insert("Wheel", Default::default(), app_joint::Place::shift(0.0, 90.0, 0.0));
+            let j = a.mech.joints()[0].id;
+            let k = a.mech.tie(app_joint::Kind::Turning.between(up(base, 50.0), up(wheel, 0.0))).unwrap();
+            let l = a.mech.couple(Couple::new(j, k, -0.5).how(How::Gears { a: 12.0, b: 24.0, teeth: true, inside: false }).name("Gears")).unwrap();
+            a.drives.insert(l.number(), crate::assembly::Drive { a: arm.number(), b: wheel.number(), own: true, da: 24.0, db: 48.0 });
+            a.drives.insert(99, Default::default());
+            a.sweep();
+            assert_eq!(a.drives.len(), 1);
+        }
+        let g = geared.write();
+        assert!(g.starts_with("(cad-project 52 "), "{g}");
+        assert_eq!(Project::read(&g).unwrap(), geared);
+        {
+            use app_joint::{Couple, Law};
+            let What::Assembly(a) = &mut geared.items[2].what else { unreachable!() };
+            let (j, k) = (a.mech.joints()[0].id, a.mech.joints()[1].id);
+            let l = a.mech.links()[0].id;
+            a.mech.remove_link(l);
+            a.sweep();
+            assert!(a.drives.is_empty());
+            a.mech.couple(Couple::cam(j, k, Law::new(vec![1.0, 2.5, 3.0, 2.0, 1.25]).unwrap())).unwrap();
+        }
+        assert!(geared.write().starts_with("(cad-project 52 "));
+        assert_eq!(Project::read(&geared.write()).unwrap(), geared);
         // what hangs on a joint goes with it
         let What::Assembly(a) = &mut both.items[2].what else { unreachable!() };
         a.remove_joint(a.mech.joints()[0].id);
@@ -337,6 +392,23 @@ mod tests {
         let cut = t.lines().take_while(|l| !l.contains("\"end\"")).collect::<Vec<_>>().join("\n");
         assert_eq!(Project::read(&cut).unwrap_err(), "The file ends in the middle of an assembly");
         assert!(Project::read(&t.replace("(assembly 3 ", "(assembly 1 ")).unwrap_err().contains("the same number"));
+    }
+
+    #[test]
+    fn films_with_clips_come_back() {
+        use crate::pic::Sound;
+        use crate::reel::{Clip, Come, Place, Reel, Scene, Show, Voice};
+        let mut p = project();
+        let pic = &mut p.items[0].part_mut().unwrap().pic;
+        pic.film = 6;
+        pic.reel = Reel { scenes: vec![Scene { come: Come::Each, ..Scene::default() }], ..Reel::default() };
+        let words = p.write();
+        assert!(words.starts_with("(cad-project 58 "), "{}", &words[..30]);
+        let pic = &mut p.items[0].part_mut().unwrap().pic;
+        let (clip, sound) = (pic.reel.take_clip(Clip { name: "My talk (1).mp4".into(), w: 1280, h: 720, ms: 4000, heard: true, px: "AbC+/".into() }), pic.reel.take_voice(Sound { name: "hello.wav".into(), ms: 900, px: "x".into() }));
+        pic.reel.scenes.push(Scene { show: Some(Show { clip, from: 1.5, speed: 2.0, loud: 40.0, whole: true, near: [1.0, 1.2] }), voice: Some(Voice { sound, at: 0.5, loud: 90.0 }), place: Place::Under, ..Scene::default() });
+        assert_eq!(Project::read(&p.write()).unwrap(), p);
+        assert_eq!(Project::read(&words).unwrap().items[0].part().unwrap().pic.reel.scenes[0].come, Come::Each);
     }
 
     /// Older programs can't read a material that says from where its strength is.
@@ -507,6 +579,14 @@ mod tests {
         assert_eq!(Project::read(&t).unwrap(), p, "{t}");
     }
 
+    #[test]
+    fn what_came_with_axes_and_holes_for_pipes_says_so() {
+        use crate::steps::{Axle, Fit, Hole, Lies, Pattern, Plane, Point, Sketch, Thread};
+        let of = |d: Does| { let mut p = Part::new("a"); p.add(Does::Sketch(Sketch::default())); p.add(d); let mut q = Project::new("a"); q.add(What::Part(p)); let t = q.write(); assert_eq!(Project::read(&t).unwrap(), q); t.split(' ').nth(1).unwrap().parse::<u32>().unwrap() };
+        let hole = Hole { fit: Fit::Plain, ..Hole::default() };
+        for d in [Does::Axle(Axle::default()), Does::Point(Point::default()), Does::Plane(Plane { how: Lies::Three, ..Plane::default() }), Does::Hole(Hole { of: 1, ..Hole::default() }), Does::Hole(Hole { screw: "1/4-20 UNC".into(), ..Hole::default() }), Does::Hole(Hole { fit: Fit::Pipe, screw: "G 1/4".into(), ..Hole::default() }), Does::Hole(Hole { taper: Some(1.0.into()), ..hole.clone() }), Does::Pattern(Pattern { skip: vec![(1, 0)], ..Pattern::default() }), Does::Thread(Thread { size: "1/4-18 NPT".into(), ..Thread::default() }), Does::Norm(crate::norms::Norm::new(crate::norms::family("b18.3").unwrap()))] { assert_eq!(of(d.clone()), 54, "{d:?}"); }
+        for d in [Does::Plane(Plane::default()), Does::Hole(Hole::default()), Does::Hole(hole), Does::Pattern(Pattern::default()), Does::Thread(Thread::default())] { assert_eq!(of(d.clone()), 1, "{d:?}"); }
+    }
     #[test]
     fn a_line_in_space_that_holds_on_comes_back_as_it_was() {
         use crate::steps::{Bow, Curve, Leg, Stop, Tip};

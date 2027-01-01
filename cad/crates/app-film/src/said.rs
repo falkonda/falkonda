@@ -1,10 +1,10 @@
 //! The other way round: the pictures and the film of a part in the words of a script, so that both can be read, copied and
 //! typed on. Typed again, the lines make the same picture; what has no words is told as a remark.
-use crate::words::{GROUNDS, INKS, LIGHTS, QUALITIES, SIDES, STARTS, VIEWS};
+use crate::words::{COMES, GROUNDS, INKS, LIGHTS, PLACES, QUALITIES, SIDES, STARTS, VIEWS};
 use app_doc::Body as Name;
 use app_picture::looks::{Look, color_name};
 use app_doc::pic::{Coat, Ground, Ink, Light, Pic, Size};
-use app_doc::reel::{Cut, Eye, Pace, Scene};
+use app_doc::reel::{Come, Cut, Eye, Pace, Place, Scene, Show};
 
 /// A line, and the scene that it belongs to.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -94,7 +94,27 @@ pub fn said(pic: &Pic, scenes: &[Scene], from: Option<Eye>, holds: &[(String, Ve
     out
 }
 
+/// The words of a scene, and what is spoken in it.
+fn written(s: &Scene, a: &mut Vec<String>) {
+    if !s.title.is_empty() { a.push(format!("title={}", quoted(&s.title))); }
+    if !s.say.is_empty() { a.push(format!("say={}", quoted(&s.say))); }
+    if s.come != Come::Rise { a.push(format!("come=\"{}\"", word(&COMES, &s.come))); }
+    if s.place != Place::Low { a.push(format!("place=\"{}\"", word(&PLACES, &s.place))); }
+}
+fn spoken(s: &Scene) -> Option<String> { let v = s.voice.as_ref()?; let mut a = vec![quoted(&v.sound)]; if v.at != 0.2 { a.push(format!("start={}", n(v.at))); } if v.loud != 100.0 { a.push(format!("loud={}", n(v.loud))); } Some(format!("voice({})", a.join(","))) }
+fn clip(s: &Scene, q: &Show) -> Vec<String> {
+    let mut a = vec![quoted(&q.clip), format!("long={}", n(s.long()))];
+    if q.from != 0.0 { a.push(format!("at={}", n(q.from))); }
+    if q.speed != 1.0 { a.push(format!("speed={}", n(q.speed))); }
+    if q.whole { a.push("whole=True".into()); }
+    if q.near != [1.0; 2] { a.push(format!("near={}", row(&q.near))); }
+    if q.loud != 100.0 { a.push(format!("loud={}", n(q.loud))); }
+    if !matches!(s.cut, Cut::Hard | Cut::On) { a.push(format!("start=\"{}\"", word(&STARTS, &s.cut))); }
+    written(s, &mut a);
+    std::iter::once(format!("clip({})", a.join(","))).chain(spoken(s)).collect()
+}
 fn scene(s: &Scene, old: Option<&Scene>, holds: &[(String, Vec<Name>)]) -> Vec<String> {
+    if let Some(q) = &s.show { return clip(s, q); }
     let mut a = vec![n(s.long())];
     // without a view it is the same shot that goes on
     let same = s.cut == Cut::On && old.is_some_and(|o| o.to == s.from);
@@ -108,9 +128,9 @@ fn scene(s: &Scene, old: Option<&Scene>, holds: &[(String, Vec<Name>)]) -> Vec<S
     if s.turn != 0.0 { a.push(format!("turn={}", n(s.turn))); }
     if s.cut != if same { Cut::On } else { Cut::Hard } { a.push(format!("start=\"{}\"", word(&STARTS, &s.cut))); }
     if (s.pace == Pace::Even) != (s.turn != 0.0) { a.push(format!("even={}", if s.pace == Pace::Even { "True" } else { "False" })); }
-    if !s.title.is_empty() { a.push(format!("title={}", quoted(&s.title))); }
-    if !s.say.is_empty() { a.push(format!("say={}", quoted(&s.say))); }
+    written(s, &mut a);
     let mut out = vec![format!("scene({})", a.join(","))];
+    out.extend(spoken(s));
 
     // a variable with several bodies says a movement of all of them once
     let mut done = vec![false; s.moves.len()];
