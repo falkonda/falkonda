@@ -17,6 +17,7 @@ pub struct Seen {
     pub print: Mask,
     /// Dark and round spots that may be holes.
     pub dark: Mask,
+    pub lacquer: Mask,
     /// 1 for copper, 0 for none, between for what can't be told. Metal counts as 1.
     pub copper: Gray,
     /// How much brighter copper is than bare board, in logarithms, against the noise of both.
@@ -42,8 +43,11 @@ fn common(red: &Gray, blue: &Gray) -> (f32, f32) {
         count.v[place(*b) * N + place(*r)] += 1.0;
     }
     let soft = count.blurred(2.0);
-    let best = (0..N * N).max_by(|a, b| soft.v[*a].total_cmp(&soft.v[*b])).unwrap_or(0);
     let value = |i: usize| (i as f32 + 0.5) / N as f32 * 4.0 - 2.0;
+    let most = |f: &dyn Fn(usize) -> bool| (0..N * N).filter(|i| f(*i)).max_by(|a, b| soft.v[*a].total_cmp(&soft.v[*b])).unwrap_or(0);
+    // Large pads can cover more than the lacquer, but only lacquer has much colour.
+    let (any, colored) = (most(&|_| true), most(&|i| value(i % N).hypot(value(i / N)) > 0.45));
+    let best = if soft.v[colored] > soft.v[any] * 0.08 { colored } else { any };
     // The middle of what is near says it more finely.
     let (r0, b0) = (value(best % N), value(best / N));
     let (mut sr, mut sb, mut n) = (0.0f64, 0.0f64, 0.0f64);
@@ -191,18 +195,32 @@ pub fn see(pic: &Pic, board: &Mask, per_mm: f64) -> Seen {
     let high = Gray { w, h, v: f.v.par_iter().zip(&wide.v).zip(&own.v).map(|((a, b), o)| if *o { a - b } else { 0.0 }).collect() };
     // The size of a step: twice what most points beside one are away from the middle.
     let size = Gray { w, h, v: high.v.par_iter().zip(&own.v).map(|(v, o)| if *o { v.abs() } else { f32::NAN }).collect() };
-    let mut step = size.share(0.93) * 1.7;
+    // On boards with little copper most points are nowhere near a step, so only the strongest count.
+    let mut step = (size.share(0.93) * 1.7).max(size.share(0.995) * 1.1);
+    // Right beside metal and print their light spills over.
+    let clear = own.shrunk(2.2);
     let mut value = Gray::new(w, h, 0.0);
     for round in 0..5 {
+        // A step has a strong side and often a weak one beside it. Weak ones alone are noise.
+        let strong = Mask { w, h, v: high.v.par_iter().zip(&clear.v).map(|(v, c)| *c && v.abs() > step * 0.34).collect() };
+        let beside = strong.opened(1.1).grown(per_mm * 0.35);
         let sure = |i: usize| {
-            if round == 0 {
-                (high.v[i].abs() > step * 0.25).then_some(high.v[i] > 0.0)
-            } else {
-                let v = value.v[i];
-                (high.v[i].abs() > step * 0.18 && (high.v[i] > 0.0) == (v > 0.5)).then_some(v > 0.5)
-            }
+            let up = high.v[i] > 0.0;
+            (beside.v[i] && high.v[i].abs() > step * 0.14 && (round == 0 || up == (value.v[i] > 0.5))).then_some(up)
         };
-        let found: Vec<Option<bool>> = (0..w * h).into_par_iter().map(|i| if own.v[i] { sure(i) } else { None }).collect();
+        let found: Vec<Option<bool>> = (0..w * h).into_par_iter().map(|i| if clear.v[i] { sure(i) } else { None }).collect();
+        // Lonely points are noise. And where no step is near, all is as at the nearest step: another would show.
+        let found = if round == 0 { found } else {
+            let clean = |want: bool| {
+                let m = Mask { w, h, v: found.par_iter().map(|f| *f == Some(want)).collect() };
+                let s = m.spots(false);
+                let least = ((per_mm * 0.12).powi(2) as usize).max(4);
+                Mask { w, h, v: s.of.par_iter().map(|n| *n != 0 && s.all[*n as usize - 1].size >= least).collect() }
+            };
+            let (yes, no) = (clean(true), clean(false));
+            let near = nearest(&yes.with(&no, |a, b| a || b));
+            (0..w * h).into_par_iter().map(|i| if own.v[i] { near[i].map(|n| yes.v[n as usize]) } else { None }).collect()
+        };
         let known = Gray { w, h, v: found.par_iter().map(|f| f32::from(u8::from(f.is_some()))).collect() };
         let base = Gray { w, h, v: found.par_iter().zip(&f.v).map(|(s, v)| if *s == Some(true) { v - step } else { *v }).collect() };
         let base = spread(&base, &known, per_mm);
@@ -259,7 +277,7 @@ pub fn see(pic: &Pic, board: &Mask, per_mm: f64) -> Seen {
     guess(&mut copper, &own, &metal, board, per_mm);
     let pieces = Mask { w, h, v: (0..w * h).into_par_iter().map(|i| copper.v[i] > 0.5).collect() }.spots(false).of;
     bridge(&mut copper, &pieces, &own, &metal, &print, &dark, per_mm);
-    Seen { per_mm, metal, print, dark, copper, contrast: 1.0 / noise, is_dark, level }
+    Seen { per_mm, metal, print, dark, lacquer, copper, contrast: 1.0 / noise, is_dark, level }
 }
 
 /// Below print, edges go on the shortest way: each hidden point again and again becomes what most points around it
@@ -472,7 +490,16 @@ fn metal(pale: &Mask, over: &Gray, red: &Gray, blue: &Gray, per_mm: f64) -> Mask
     let has_ink = ink.len() > 200;
     let of_ink = |g: &Gray| median(ink.iter().map(|i| g.v[*i]).collect());
     let (ink_over, ink_red, ink_blue) = (of_ink(over), of_ink(red), of_ink(blue));
-    let parts = pale.closed(per_mm * 0.03).spots(true);
+    // Strokes may run into pads: what is thicker than a stroke is looked at apart from it.
+    let core = pale.opened(per_mm * 0.105).grown(per_mm * 0.03 + 1.0).with(pale, |a, b| a && b);
+    let parts = {
+        let mut a = core.spots(true);
+        let b = pale.with(&core, |a, b| a && !b).closed(per_mm * 0.03).with(&core, |a, b| a && !b).spots(true);
+        let n = a.all.len() as u32;
+        a.of.par_iter_mut().zip(&b.of).filter(|(a, b)| **a == 0 && **b != 0).for_each(|(a, b)| *a = b + n);
+        a.all.extend(b.all);
+        a
+    };
     // For each spot: points, deepest, sums of its values and of their squares.
     #[derive(Clone, Default)]
     struct Of {
@@ -534,7 +561,7 @@ fn metal(pale: &Mask, over: &Gray, red: &Gray, blue: &Gray, per_mm: f64) -> Mask
             }
             let s = &parts.all[n - 1];
             let deep = f64::from(o.deep) / per_mm;
-            if deep < 0.07 || deep < 0.125 && !in_row(n - 1) || deep < 0.2 && full[n].0 < 0.62 || deep < 0.6 && full[n].1 < 0.68 {
+            if deep < 0.07 || deep < 0.125 && !in_row(n - 1) || deep < 0.2 && full[n].0 < 0.62 || deep < 0.6 && full[n].0.min(full[n].1 - 0.13) < 0.55 {
                 return false;
             }
             let mean = o.over / o.count;

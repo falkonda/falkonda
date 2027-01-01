@@ -1,6 +1,6 @@
 //! The whole way from photos to what hangs together.
 
-use crate::find;
+use crate::find::{self, Found};
 use crate::fit::{self, Match};
 use crate::flat;
 use crate::holes::{self, Dot};
@@ -70,13 +70,13 @@ fn mirrored(c: [Spot; 4], w: usize) -> [Spot; 4] {
 }
 
 pub fn read(front: &Pic, back: Option<&Pic>, said: &Said) -> Result<Whole, String> {
-    let corners = |p: &Pic, n: usize| match said.corners[n] {
-        Some(c) => Ok(c),
-        None => find::find(p).map(|f| f.corners).ok_or_else(|| format!("no board was found on the photo of the {}; say where its corners are", ["front", "back"][n])),
+    let corners = |p: &Pic, n: usize| match (said.corners[n], find::find(p)) {
+        (Some(c), f) => Ok((c, f)),
+        (None, f) => f.map(|f| (f.corners, Some(f))).ok_or_else(|| format!("no board was found on the photo of the {}; say where its corners are", ["front", "back"][n])),
     };
-    let c = corners(front, 0)?;
+    let (c, shape) = corners(front, 0)?;
     let ratio = aspect(c, middle(front));
-    let back = back.map(|b| corners(b, 1).map(|c| (b.clone().mirrored(), mirrored(c, b.w), c))).transpose()?;
+    let back = back.map(|b| corners(b, 1).map(|(c, f)| (b.clone().mirrored(), mirrored(c, b.w), c, f.map(|f| f.mirrored())))).transpose()?;
     let natural = flat::sides(&c).0;
 
     // ---- A first look, to learn how large it is
@@ -104,15 +104,17 @@ pub fn read(front: &Pic, back: Option<&Pic>, said: &Said) -> Result<Whole, Strin
     };
     let per_mm = (natural / wide).clamp(COARSEST, FINEST).min((60e6 / (wide * wide / ratio)).sqrt());
     let (w, h) = ((wide * per_mm).round() as usize, (wide / ratio * per_mm).round() as usize);
-    let look = |pic: Pic| {
-        let seen = see::see(&pic, &Mask { w, h, v: vec![true; w * h] }, per_mm);
+    let look = |pic: Pic, board: Mask| {
+        let seen = see::see(&pic, &board, per_mm);
         let dots = holes::dots(&pic, &seen);
         Side { pic, seen, dots }
     };
-    let mut sides = vec![look(flat_of(front, c, w, h).ok_or_else(bad)?)];
+    let plane = Plane::corners(box_of(w, h), c).ok_or_else(bad)?;
+    let board_of = |f: &Option<Found>, plane: &Plane| f.as_ref().map_or_else(|| flat::all(w, h), |f| f.board(plane, w, h, per_mm));
+    let mut sides = vec![look(flat::through(front, &plane, w, h), board_of(&shape, &plane))];
     let mut all = vec![c];
     let mut laid = None;
-    if let Some((pic, c, own)) = back {
+    if let Some((pic, c, own, shape)) = back {
         all.push(own);
         let (bw, bh) = (w, (w as f64 / aspect(c, middle(&pic))).round() as usize);
         let (bw, bh) = if (bw as f64 / bh as f64 - ratio).abs() > (bh as f64 / bw as f64 - ratio).abs() { (h, w) } else { (bw, bh) };
@@ -123,7 +125,7 @@ pub fn read(front: &Pic, back: Option<&Pic>, said: &Said) -> Result<Whole, Strin
         // Once more right from the photo, so that nothing is blurred twice.
         let onto = laid.as_ref().map_or_else(|| Plane::corners(box_of(bw, bh), box_of(w, h)), |m| Some(m.plane)).and_then(|p| p.back()).ok_or_else(bad)?;
         let plane = onto.then(&Plane::corners(box_of(bw, bh), c).ok_or_else(bad)?);
-        sides.push(look(flat::through(&pic, &plane, w, h)));
+        sides.push(look(flat::through(&pic, &plane, w, h), board_of(&shape, &plane)));
     }
 
     let joints = joints(&sides, per_mm);

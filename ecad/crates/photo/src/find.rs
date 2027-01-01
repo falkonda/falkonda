@@ -1,15 +1,44 @@
 //! Finds the board in a photo: what looks different from the rim of the picture, and four straight sides around it.
 
 use crate::pic::{Gray, Mask, Pic};
-use crate::plane::Spot;
+use crate::plane::{Plane, Spot};
 use rayon::prelude::*;
 
 /// Where the board is. The corners go round from the top left one, as one sees the photo.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct Found {
     pub corners: [Spot; 4],
     /// From 0 to 1: how much of the box between the corners looks like board.
     pub sure: f64,
+    /// What is board, in a picture so many times smaller.
+    pub shape: Mask,
+    pub by: usize,
+}
+
+impl Found {
+    /// As the mirrored photo has it. The corners stay as they were.
+    pub fn mirrored(mut self) -> Found {
+        self.shape.v.chunks_mut(self.shape.w).for_each(<[bool]>::reverse);
+        self
+    }
+
+    /// What of a flat picture is board, by the plane that says where its points are in the photo. Small dents are
+    /// more likely pads at the rim that look like the table.
+    pub fn board(&self, plane: &Plane, w: usize, h: usize, per_mm: f64) -> Mask {
+        let by = self.by as f64;
+        let at = |x: usize, y: usize| {
+            let p = plane.at((x as f64 + 0.5, y as f64 + 0.5));
+            ((p.0 / by).floor() as isize, (p.1 / by).floor() as isize)
+        };
+        let own = Mask { w, h, v: (0..w * h).into_par_iter().map(|i| { let p = at(i % w, i / w); self.shape.is(p.0, p.1) }).collect() };
+        let least = per_mm * 1.2;
+        let gone = own.not();
+        let deep = gone.opened(least * 0.5);
+        if deep.count() < w * h / 400 {
+            return Mask { w, h, v: vec![true; w * h] };
+        }
+        deep.grown(least * 2.0).with(&gone, |a, b| a && b).not()
+    }
 }
 
 const LEVELS: usize = 24;
@@ -43,8 +72,8 @@ fn counted(bins: &[usize], weight: impl Fn(usize) -> bool) -> Vec<f32> {
     soft.iter().map(|v| (v + 0.2) / (sum + 50.0)).collect()
 }
 
-/// What of a small picture is board.
-fn board(small: &Pic) -> Mask {
+/// What of a small picture is board: once without thin things at its rim, and once with them.
+fn board(small: &Pic) -> (Mask, Mask) {
     let (w, h) = (small.w, small.h);
     let bins: Vec<usize> = small.px.iter().map(|p| bin(*p)).collect();
     let rim = (w.min(h) / 110).max(2);
@@ -58,9 +87,32 @@ fn board(small: &Pic) -> Mask {
     };
     let mut ground = counted(&bins, at_rim);
     let mut own = counted(&bins, inner);
+    // Shadows leave the colour as it is, so colour is asked apart from the rest.
+    let colour: Vec<Spot> = small.px.iter().map(|p| {
+        let log = |v: f32| f64::from(v.max(0.0) + 0.03).ln();
+        (log(p[0]) - log(p[1]), log(p[2]) - log(p[1]))
+    }).collect();
+    let usual = |f: &dyn Fn(usize) -> bool| {
+        let own: Vec<Spot> = (0..w * h).step_by(3).filter(|i| f(*i)).map(|i| colour[i]).collect();
+        let half = |mut v: Vec<f64>| {
+            v.sort_by(f64::total_cmp);
+            v.get(v.len() / 2).copied().unwrap_or(0.0)
+        };
+        (half(own.iter().map(|c| c.0).collect()), half(own.iter().map(|c| c.1).collect()))
+    };
+    let (table, mut lacquer) = (usual(&at_rim), usual(&inner));
     let mut out = Mask::new(w, h);
+    let mut fine = Mask::new(w, h);
     for _ in 0..8 {
-        let odds = Gray { w, h, v: bins.iter().map(|b| (own[*b] / ground[*b]).ln().clamp(-4.0, 4.0)).collect() };
+        let apart = (lacquer.0 - table.0, lacquer.1 - table.1);
+        let long = apart.0.hypot(apart.1);
+        let more = |i: usize| {
+            let t = ((colour[i].0 - table.0) * apart.0 + (colour[i].1 - table.1) * apart.1) / (long * long).max(1e-6);
+            if long > 0.35 && t > 0.5 { ((t - 0.5) * 12.0).min(5.0) as f32 } else { 0.0 }
+        };
+        let odds = Gray { w, h, v: bins.iter().enumerate().map(|(i, b)| ((own[*b] / ground[*b]).ln().clamp(-4.0, 4.0) + more(i)).min(4.0)).collect() };
+        // Thin lacquer around a pad at the rim keeps the pad in.
+        fine = largest(&odds.blurred(0.7).over(0.0)).opened(w.max(h) as f64 / 350.0);
         out = odds.blurred(w.max(h) as f64 / 250.0).over(0.0);
         out = largest(&out.opened(w.max(h) as f64 / 160.0));
         if out.count() < w * h / 50 {
@@ -69,12 +121,13 @@ fn board(small: &Pic) -> Mask {
         let near = out.grown(rim as f64 * 2.0);
         ground = counted(&bins, |i| !near.v[i]);
         own = counted(&bins, |i| out.v[i]);
+        lacquer = usual(&|i| out.v[i]);
         // A photo that the board fills has no ground left to learn from.
         if near.count() > w * h * 97 / 100 {
             break;
         }
     }
-    out
+    (out, largest(&fine))
 }
 
 /// The largest spot without its holes.
@@ -260,7 +313,7 @@ fn sharpened(p: &[Spot], l: &Line, outward: Spot, pic: &Pic, reach: f64) -> Vec<
 pub fn find(pic: &Pic) -> Option<Found> {
     let by = (pic.w.max(pic.h) / 700).max(1);
     let small = pic.smaller(by);
-    let own = board(&small);
+    let (own, shape) = board(&small);
     let count = own.count();
     if count < small.w * small.h / 40 {
         return None;
@@ -296,7 +349,7 @@ pub fn find(pic: &Pic) -> Option<Found> {
     let share = (count * by * by) as f64 / area.max(1.0);
     let far = (pic.w + pic.h) as f64 * 0.2;
     let inside = corners.iter().all(|c| c.0 > -far && c.1 > -far && c.0 < pic.w as f64 + far && c.1 < pic.h as f64 + far);
-    (area > 0.0 && inside).then(|| Found { corners, sure: if share > 1.05 { (2.05 - share).max(0.0) } else { share } })
+    (area > 0.0 && inside).then(|| Found { corners, sure: if share > 1.05 { (2.05 - share).max(0.0) } else { share }, shape, by })
 }
 
 #[cfg(test)]

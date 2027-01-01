@@ -23,22 +23,30 @@ fn truth(board: &Board) -> (Vec<Pad>, Rect) {
     use ecad_gerber::model::What;
     use ecad_gerber::names::{Level, Role};
     let set = ecad_gerber::compare::of_board(board, "board");
+    // What counts is the copper that is there: boards can have connections that nobody laid yet.
+    let bare: Vec<Vec<_>> = set.copper().map(|s| s.plot.objects.iter().cloned().map(|mut o| {
+        o.tag.net = None;
+        o
+    }).collect()).collect();
+    let joints: Vec<_> = set.bores.iter().flat_map(|b| &b.drills.holes).filter(|h| h.plated != Some(false))
+        .map(|h| ecad_gerber::nets::Joint { at: ecad_gerber::set::middle(h), size: h.size, from: 0, to: bare.len() - 1 }).collect();
+    let real = ecad_gerber::nets::find(&bare, &joints, &[]);
     let edge = ecad_gerber::edge::find(&set, None).area.bounds();
     let mut all: BTreeMap<(String, i32, i32), Pad> = BTreeMap::new();
-    for s in &set.sheets {
+    for (s, real) in set.copper().zip(&real.objects) {
         let side = match s.role {
             Some(Role::Copper(Level::Front)) => 0,
             Some(Role::Copper(Level::Back)) => 1,
             _ => continue,
         };
-        for o in &s.plot.objects {
+        for (o, real) in s.plot.objects.iter().zip(real) {
             let (What::Flash(at, _), Some((part, pad)), Some(net)) = (&o.what, &o.tag.pad, &o.tag.net) else { continue };
             if net.is_empty() {
                 continue;
             }
             let mm = |v: i32, from: i32| f64::from(v - from) / 1e6;
             let p = all.entry((format!("{part}.{pad}"), at.x, at.y)).or_insert_with(|| Pad {
-                net: net.to_string(),
+                net: if *real == 0 { format!("{net} {part}.{pad} alone {}", at.x) } else { format!("{net} {real}") },
                 name: format!("{part}.{pad}"),
                 at: (mm(at.x, edge.min.x), mm(at.y, edge.min.y)),
                 sides: [false; 2],
@@ -189,6 +197,7 @@ fn main() {
     }
     let turns: u64 = value("turns=").and_then(|v| v.parse().ok()).unwrap_or(1);
     let mut sum = Score::default();
+    let shots = std::path::PathBuf::from(value("shots=").unwrap_or_else(|| "/tmp/shots".into()));
     for path in all.iter().filter(|a| a.ends_with(".kicad_pcb")) {
         let board = Board::open(Path::new(path)).expect("a board");
         let set = ecad_gerber::compare::of_board(&board, "board");
@@ -199,8 +208,14 @@ fn main() {
             let own = [shot.varied(t * 2 + 11), shot.varied(t * 2 + 12)];
             let pics = [false, true].map(|b| {
                 let s = &own[usize::from(b)];
-                // As a file has it.
-                Pic::read(&photo(&subject(&set, b, fine, s), s).0.jpeg(s.quality)).expect("a picture")
+                // As a file has it. Drawing takes long, so they are kept.
+                let name = format!("{}-{:?}-{:?}-{}-{}.jpg", Path::new(path).file_stem().unwrap_or_default().to_string_lossy(), s.dye, s.metal, if has("scan") { "scan" } else { "photo" }, s.seed);
+                let file = shots.join(name);
+                if !file.exists() {
+                    std::fs::create_dir_all(&shots).expect("a folder");
+                    std::fs::write(&file, photo(&subject(&set, b, fine, s), s).0.jpeg(s.quality)).expect("a file");
+                }
+                Pic::read(&std::fs::read(&file).expect("a file")).expect("a picture")
             });
             let time = std::time::Instant::now();
             let w = match read(&pics[0], Some(&pics[1]), &Said { width: (!has("nosize")).then_some(wide), ..Said::default() }) {
@@ -211,6 +226,15 @@ fn main() {
                 }
             };
             report(path, &w, keep.as_deref());
+            if has("dots") {
+                w.sides.iter().enumerate().for_each(|(i, s)| s.dots.iter().for_each(|d| println!("    {i} {:.2} {:.2} r {:.2} {} {:.2}", d.x / w.per_mm, d.y / w.per_mm, d.r / w.per_mm, d.in_pad, d.sure)));
+            }
+            let off: Vec<String> = (0..2).map(|b| {
+                let real = ecad_photo::studio::corners(&set, fine, &own[b]);
+                let scale = ecad_photo::flat::sides(&real).0 / wide;
+                real.iter().zip(&w.corners[b]).map(|(r, f)| format!("{:.2}", (r.0 - f.0).hypot(r.1 - f.1) / scale)).collect::<Vec<_>>().join(" ")
+            }).collect();
+            println!("  corners off by {} | {} mm", off[0], off[1]);
             let (sx, sy) = (w.w as f64 / wide, w.h as f64 / high);
             let s = score(&w, &pads, &|p| (p.0 * sx, p.1 * sy), tell);
             println!("  {wide:.1} x {high:.1} mm, {} ({:.1} s)", line(&s), time.elapsed().as_secs_f64());

@@ -81,16 +81,18 @@ pub fn dots(pic: &Pic, s: &Seen) -> Vec<Dot> {
     out
 }
 
-/// Spots within metal that look other than the metal at its rim.
+/// Holes in pads: darker than the metal around them, or otherwise unlike it if something bright lies behind.
 fn in_pads(light: &Gray, s: &Seen) -> Vec<Dot> {
     let w = light.w;
     let mm = s.per_mm;
-    // Holes that were not pale are gaps in the metal; they belong to it here.
+    // What metal goes around and is no lacquer belongs to it here.
     let gaps = s.metal.not().spots(false);
+    let mut coated = vec![0usize; gaps.all.len()];
+    gaps.of.iter().zip(&s.lacquer.v).filter(|(n, l)| **n != 0 && **l).for_each(|(n, _)| coated[*n as usize - 1] += 1);
     let mut whole = s.metal.clone();
     for (i, n) in gaps.of.iter().enumerate().filter(|(_, n)| **n != 0) {
         let g = &gaps.all[*n as usize - 1];
-        whole.v[i] |= (g.size as f64) < (mm * 3.5).powi(2) * 0.8 && round(g) > 0.5;
+        whole.v[i] |= (g.size as f64) < (mm * 6.5).powi(2) * 0.8 && coated[*n as usize - 1] * 2 < g.size;
     }
     let depth = whole.depth();
     let parts = whole.spots(true);
@@ -101,30 +103,48 @@ fn in_pads(light: &Gray, s: &Seen) -> Vec<Dot> {
     of.par_iter()
         .zip(&parts.all)
         .flat_map_iter(|(own, spot)| {
-            let mut out = Vec::new();
             let (bw, bh) = (spot.wide(), spot.high());
             if bw.min(bh) < (mm * 0.3) as usize {
-                return out;
+                return Vec::new();
             }
             let rim: Vec<f32> = own.iter().filter(|i| (1.5..mm as f32 * 0.16 + 1.5).contains(&depth.v[**i])).map(|i| light.v[*i]).collect();
             let usual = middle(rim.clone());
             let off = middle(rim.iter().map(|v| (v - usual).abs()).collect()) * 1.5;
-            let limit = (off * 2.5).max(0.16);
-            let mut odd = Mask::new(bw + 2, bh + 2);
-            for i in own {
-                let (x, y) = (i % w - spot.x.0 + 1, i / w - spot.y.0 + 1);
-                odd.v[y * (bw + 2) + x] = (light.v[*i] - usual).abs() > limit && depth.v[*i] > 2.0;
-            }
-            for p in odd.closed(mm * 0.06).opened(mm * 0.06).spots(false).all {
-                let d = (p.size as f64 / std::f64::consts::FRAC_PI_4).sqrt();
-                let fit = round(&p);
-                if d < mm * 0.2 || fit < 0.5 {
-                    continue;
+            let mut inner: Vec<f32> = own.iter().filter(|i| depth.v[**i] > mm as f32 * 0.12).map(|i| light.v[*i]).collect();
+            inner.sort_by(f32::total_cmp);
+            let share = |s: f64| inner.get((inner.len() as f64 * s) as usize).copied().unwrap_or(usual);
+            let find = |is_odd: &dyn Fn(f32) -> bool| {
+                let mut odd = Mask::new(bw + 2, bh + 2);
+                for i in own {
+                    let (x, y) = (i % w - spot.x.0 + 1, i / w - spot.y.0 + 1);
+                    odd.v[y * (bw + 2) + x] = is_odd(light.v[*i]) && depth.v[*i] > 2.0;
                 }
-                let at = (p.middle.0 - 1.0 + spot.x.0 as f64, p.middle.1 - 1.0 + spot.y.0 as f64);
-                out.push(Dot { x: at.0, y: at.1, r: d / 2.0, in_pad: true, sure: fit });
+                let all = odd.closed(mm * 0.06).opened(mm * 0.06).spots(false).all;
+                all.into_iter().filter_map(|p| {
+                    let d = (p.size as f64 / std::f64::consts::FRAC_PI_4).sqrt();
+                    let fit = round(&p).max(long(&p));
+                    let at = (p.middle.0 - 1.0 + spot.x.0 as f64, p.middle.1 - 1.0 + spot.y.0 as f64);
+                    (d > mm * 0.2 && fit > 0.5).then_some(Dot { x: at.0, y: at.1, r: d / 2.0, in_pad: true, sure: fit })
+                }).collect::<Vec<_>>()
+            };
+            // A few points in a hundred are enough, as large pads can have small holes.
+            let low = share(0.03);
+            if usual - low > (off * 2.5).max(0.3) {
+                let middle = (usual + low) / 2.0;
+                let dark = find(&|v| v < middle);
+                if !dark.is_empty() {
+                    return dark;
+                }
             }
-            out
+            let limit = (off * 3.5).max(0.25);
+            find(&|v| (v - usual).abs() > limit)
         })
         .collect()
+}
+
+/// How much a spot is like a slot, along the picture's sides.
+fn long(s: &crate::pic::Spot) -> f64 {
+    let (w, h) = (s.wide().max(s.high()) as f64, s.wide().min(s.high()) as f64);
+    let area = (w - h) * h + h * h * std::f64::consts::FRAC_PI_4;
+    if w > h * 4.0 { 0.0 } else { (1.0 - (1.0 - s.size as f64 / area).abs() * 3.0).clamp(0.0, 1.0) * 0.9 }
 }

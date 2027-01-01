@@ -165,7 +165,22 @@ fn smear(v: &mut [f32], w: usize, size: usize) {
 }
 
 fn turned<T: Copy + Send + Sync>(v: &[T], w: usize, h: usize) -> Vec<T> {
-    (0..w).into_par_iter().flat_map_iter(|x| (0..h).map(move |y| v[y * w + x])).collect()
+    let mut out = Vec::with_capacity(w * h);
+    out.resize(w * h, v[0]);
+    // In tiles, as reading straight down a large picture is slow.
+    const TILE: usize = 32;
+    out.par_chunks_mut(h * TILE).enumerate().for_each(|(n, out)| {
+        let from = n * TILE;
+        let wide = TILE.min(w - from);
+        for top in (0..h).step_by(TILE) {
+            for y in top..(top + TILE).min(h) {
+                for x in 0..wide {
+                    out[x * h + y] = v[y * w + from + x];
+                }
+            }
+        }
+    });
+    out
 }
 
 impl Gray {
@@ -177,12 +192,57 @@ impl Gray {
         if sigma < 0.3 {
             return self.clone();
         }
+        if sigma > 12.0 && self.w > 64 && self.h > 64 {
+            // So soft that a smaller picture holds all of it.
+            let by = (sigma / 5.0) as usize;
+            return self.smaller(by).blurred(sigma / by as f64).larger(by, self.w, self.h);
+        }
         let mut v = self.v.clone();
         let sizes = boxes(sigma);
         sizes.iter().for_each(|s| smear(&mut v, self.w, *s));
         let mut v = turned(&v, self.w, self.h);
         sizes.iter().for_each(|s| smear(&mut v, self.h, *s));
         Gray { w: self.w, h: self.h, v: turned(&v, self.h, self.w) }
+    }
+
+    /// The middle of each square of points.
+    fn smaller(&self, by: usize) -> Gray {
+        let (w, h) = (self.w.div_ceil(by), self.h.div_ceil(by));
+        let mut v = vec![0.0f32; w * h];
+        v.par_chunks_mut(w).enumerate().for_each(|(y, row)| {
+            for (x, p) in row.iter_mut().enumerate() {
+                let (mut sum, mut n) = (0.0, 0.0f32);
+                for y in y * by..((y + 1) * by).min(self.h) {
+                    for v in &self.v[y * self.w + x * by..y * self.w + ((x + 1) * by).min(self.w)] {
+                        sum += v;
+                        n += 1.0;
+                    }
+                }
+                *p = sum / n;
+            }
+        });
+        Gray { w, h, v }
+    }
+
+    /// Back to the size it had, straight between the points.
+    fn larger(&self, by: usize, w: usize, h: usize) -> Gray {
+        let place = |x: usize, most: usize| {
+            let p = ((x as f32 + 0.5) / by as f32 - 0.5).clamp(0.0, most as f32 - 1.0);
+            let i = (p as usize).min(most.saturating_sub(2));
+            (i, p - i as f32)
+        };
+        let columns: Vec<(usize, f32)> = (0..w).map(|x| place(x, self.w)).collect();
+        let mut v = vec![0.0f32; w * h];
+        v.par_chunks_mut(w).enumerate().for_each(|(y, row)| {
+            let (j, t) = place(y, self.h);
+            let (a, b) = (&self.v[j * self.w..], &self.v[(j + 1).min(self.h - 1) * self.w..]);
+            for (p, (i, s)) in row.iter_mut().zip(&columns) {
+                let k = (i + 1).min(self.w - 1);
+                let (up, down) = (a[*i] * (1.0 - s) + a[k] * s, b[*i] * (1.0 - s) + b[k] * s);
+                *p = up * (1.0 - t) + down * t;
+            }
+        });
+        Gray { w, h, v }
     }
 
     /// Blurred with only the points that count, and how many of them were near.

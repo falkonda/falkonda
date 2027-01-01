@@ -260,14 +260,15 @@ pub fn subject(set: &Set, back: bool, per_mm: f64, shot: &Shot) -> Subject {
     Subject { sheet, look, height, area, drilled, metal }
 }
 
-/// A photo, and where the corners of the board's box are in it: top left, top right, bottom right,
-/// bottom left as one sees it.
-pub fn photo(s: &Subject, shot: &Shot) -> (Pic, [Spot; 4]) {
-    let (bw, bh) = (s.sheet.w as f64, s.sheet.h as f64);
+/// About 60 degrees along the long side.
+const LENS: f64 = 0.87;
+
+/// How far away the camera is, and where the corners of the board are in the photo.
+fn placed(bw: f64, bh: f64, shot: &Shot) -> (f64, [Spot; 4]) {
     let (w, h) = if bw >= bh { (shot.size, shot.size * 3 / 4) } else { (shot.size * 3 / 4, shot.size) };
     let (cx, cy) = (w as f64 / 2.0, h as f64 / 2.0);
     // A lens that sees about 60 degrees along the long side.
-    let f = shot.size as f64 * 0.87;
+    let f = shot.size as f64 * LENS;
     let (ay, ax) = (shot.tilt.0.to_radians(), shot.tilt.1.to_radians());
     let (st, ct) = shot.turn.to_radians().sin_cos();
     let room = |far: f64| {
@@ -288,7 +289,25 @@ pub fn photo(s: &Subject, shot: &Shot) -> (Pic, [Spot; 4]) {
     while !fits(far) && far < bw.max(bh) * 50.0 {
         far *= 1.01;
     }
-    let corners = room(far);
+    (far, room(far))
+}
+
+/// Where the corners of a board's box will be in a photo, without taking it.
+pub fn corners(set: &Set, per_mm: f64, shot: &Shot) -> [Spot; 4] {
+    let holes: Vec<Pt> = set.bores.iter().flat_map(|b| &b.drills.holes).map(middle).collect();
+    let edge = edge::find(set, (!holes.is_empty()).then(|| Rect::of(holes)));
+    let sheet = Sheet::of(edge.area.bounds(), per_mm);
+    placed(sheet.w as f64, sheet.h as f64, shot).1
+}
+
+/// A photo, and where the corners of the board's box are in it: top left, top right, bottom right,
+/// bottom left as one sees it.
+pub fn photo(s: &Subject, shot: &Shot) -> (Pic, [Spot; 4]) {
+    let (bw, bh) = (s.sheet.w as f64, s.sheet.h as f64);
+    let (w, h) = if bw >= bh { (shot.size, shot.size * 3 / 4) } else { (shot.size * 3 / 4, shot.size) };
+    let (cx, cy) = (w as f64 / 2.0, h as f64 / 2.0);
+    let f = shot.size as f64 * LENS;
+    let (far, corners) = placed(bw, bh, shot);
     let plane = Plane::corners(corners, [(0.0, 0.0), (bw, 0.0), (bw, bh), (0.0, bh)]).unwrap_or_default();
     let scale = far / f;
     let look = if scale > 1.3 { s.look.blurred((scale * scale - 1.0).sqrt() * 0.45) } else { s.look.clone() };
