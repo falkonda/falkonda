@@ -123,7 +123,7 @@ SS8550
 @ npn BEC | NPN transistor | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | https://assets.nexperia.com/documents/data-sheet/BC846_SER.pdf | sheet=Nexperia_BC846_SER_2012 vceo=-~-~65 vcbo=-~-~80 ic=-~-~0.1 hfe=110~-~450@0.002 vcesat=-~0.09~0.2@0.01;-~0.2~0.4@0.1 vbesat=-~0.76~-@0.01;-~0.9~-@0.1 vbe=0.58~0.66~0.7@0.002;-~-~0.77@0.01 ft=1e8~-~-@0.01 cob=-~2e-12~3e-12@10 pmax=-~-~0.25 rja=-~-~500 tj=-~-~150
 BC846
 
-@ pnp BEC | PNP radio frequency transistor | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | https://assets.nexperia.com/documents/data-sheet/BFT92_CNV.pdf | 
+@ pnp BEC | PNP radio frequency transistor | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | https://www.nxp.com/docs/en/data-sheet/BFT92.pdf | sheet=NXP_BFT92_2016 vceo=-~-~15 vcbo=-~-~20 ic=-~-~0.025 hfe=20~50~-@0.014 ft=-~5e9~-@0.014 cob=-~7.5e-13~-@10 cib=-~8e-13~-@0.5 pmax=-~-~0.3 tj=-~-~175
 BFT92
 
 @ npn BEC | NPN transistor | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | https://assets.nexperia.com/documents/data-sheet/MMBT2222A.pdf | sheet=Nexperia_MMBT2222A_2026 vceo=-~-~40 vcbo=-~-~75 ic=-~-~0.6 hfe=35~-~-@0.0001;50~-~-@0.001;75~-~-@0.01;100~-~300@0.15;40~-~-@0.5 vcesat=-~-~0.3@0.15;-~-~1@0.5 vbesat=0.6~-~1.2@0.15;-~-~2@0.5 ft=3e8~-~-@0.02 cob=-~-~8e-12@10 pmax=-~-~0.25 rja=-~-~500 tj=-~-~150
@@ -185,7 +185,7 @@ BC858W
 BC859W
 BC860W
 
-@ npn BEC | NPN radio frequency transistor | SOT-323 | Package_TO_SOT_SMD:SOT-323_SC-70 | SOT?323* | https://assets.nexperia.com/documents/data-sheet/BFR92A_N.pdf | 
+@ npn BEC | NPN radio frequency transistor | SOT-323 | Package_TO_SOT_SMD:SOT-323_SC-70 | SOT?323* | https://www.farnell.com/datasheets/689222.pdf | sheet=NXP_BFR92A_2009 vceo=-~-~15 vcbo=-~-~20 ic=-~-~0.025 hfe=65~90~135@0.015 ft=-~5e9~-@0.015 cob=-~6e-13~-@10 pmax=-~-~0.3 tj=-~-~175
 BFR92
 
 @ npn BEC | NPN transistor | SOT-323 | Package_TO_SOT_SMD:SOT-323_SC-70 | SOT?323* | https://toshiba.semicon-storage.com/info/docget.jsp?did=19305&prodName=2SC4213 | 
@@ -470,7 +470,7 @@ Q_PNP_CEB
 @ pnpd CEB | PNP Darlington transistor | pins C E B |  |  |  | 
 Q_PNP_Darlington_CEB
 
-@ npn CEB | NPN radio frequency transistor | TO-92 | Package_TO_SOT_THT:TO-92_Inline | TO?92* | http://www.micropik.com/PDF/BF199.pdf | 
+@ npn CEB | NPN radio frequency transistor | TO-92 | Package_TO_SOT_THT:TO-92_Inline | TO?92* | https://farnell.com/datasheets/43681.pdf | sheet=Farnell_BF199_2008 vceo=-~-~25 vcbo=-~-~40 ic=-~-~0.1 hfe=40~-~-@0.007 vbe=-~-~0.9@0.007 ft=4e8~-~-@0.005 cre=-~-~3.5e-13@10 pmax=-~-~0.35 rja=-~-~357 tj=-~-~150
 BF199
 
 @ npn CEB | NPN radio frequency transistor | TO-92 | Package_TO_SOT_THT:TO-92_Inline | TO?92* | https://www.onsemi.com/pub/Collateral/BF420-D.PDF | 
@@ -876,3 +876,41 @@ TIP127 vceo=-~-~100 vcbo=-~-~100
 % FOUR = numbers lock | 1=C1@2.54,5.08d2.54 2=B1@-5.08,0r2.54input 3=E1@2.54,-5.08u2.54 4=SUB@7.62,0l2.54 11=SUB@7.62,0l2.54hidden / 12=E2@2.54,-5.08u2.54 13=B2@-5.08,0r2.54input 14=C2@2.54,5.08d2.54 / 5=E3@2.54,-5.08u2.54 6=B3@-5.08,0r2.54input 7=C3@2.54,5.08d2.54 / 8=C4@2.54,5.08d2.54 9=B4@-5.08,0r2.54input 10=E4@2.54,-5.08u2.54 | $ 0,0; L 4.572,0.889 4.572,-0.889; l 4.572,0 5.08,0 / $ 0,0 / $ 0,0 / $ 0,0
 @ pnp FOUR | four matched PNP transistors | SO-14 | Package_SO:SOIC-14_3.9x8.7mm_P1.27mm | SOIC*3.9x8.7mm*P1.27mm* | https://www.thatcorp.com/datashts/THAT_300-Series_Datasheet.pdf |
 320S14-U
+
+# Transistors for radio that KiCad doesn't have. cib is the capacitance from emitter to base at a voltage, cre that
+# from collector to base with the emitter held still, rbcc the time of the resistance of the base with the collector.
+% EBCS = numbers | 1=E@2.54,-5.08u2.54 2=B@-5.08,0r2.54input 3=C@2.54,5.08d2.54 4=CASE@7.62,0l3.53 | $ 0,0
+@ npn BEC | NPN radio frequency transistor | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | https://www.nikom.biz/pdf/A117116.pdf | sheet=Fairchild_MPSH10_1997 vceo=-~-~25 vcbo=-~-~30 ic=-~-~0.05 hfe=60~-~-@0.004 vcesat=-~-~0.5@0.004 vbe=-~-~0.95@0.004 ft=6.5e8~-~-@0.004 cob=-~-~7e-13@10 rbcc=-~-~9e-12@0.004 pmax=-~-~0.225 rja=-~-~556 tj=-~-~150
+MMBTH10
+@ npn BEC | NPN radio frequency transistor | TO-92 | Package_TO_SOT_THT:TO-92_Inline | TO?92* | https://central.aeminc.com/datasheets/MPSH10_SERIES.PDF | sheet=Fairchild_MPSH10_1997 vceo=-~-~25 vcbo=-~-~30 ic=-~-~0.05 hfe=60~-~-@0.004 vcesat=-~-~0.5@0.004 vbe=-~-~0.95@0.004 ft=6.5e8~-~-@0.004 cob=-~-~7e-13@10 rbcc=-~-~9e-12@0.004 pmax=-~-~0.225 rja=-~-~556 tj=-~-~150
+MPSH10
+@ npn BEC | NPN radio frequency transistor | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | https://www.kingtronics.com/pdf/MMBT9018.pdf | sheet=Kingtronics_MMBT9018 vceo=-~-~15 vcbo=-~-~30 ic=-~-~0.05 hfe=72~-~190@0.001 vcesat=-~-~0.5@0.01 ft=7e8~1.1e9~-@0.005 cob=-~1.3e-12~1.7e-12@10 pmax=-~-~0.2 tj=-~-~150
+MMBT9018
+@ npn EBC | NPN radio frequency transistor | TO-92 | Package_TO_SOT_THT:TO-92_Inline | TO?92* | https://datasheetspdf.com/pdf/503953/FairchildSemiconductor/SS9018/1 | sheet=Fairchild_SS9018_2002 vceo=-~-~15 vcbo=-~-~30 ic=-~-~0.05 hfe=28~100~198@0.001 vcesat=-~-~0.5@0.01 ft=7e8~1.1e9~-@0.005 cob=-~1.3e-12~1.7e-12@10 pmax=-~-~0.4 tj=-~-~150
+SS9018
+@ npn EBC | NPN radio frequency transistor | TO-92 | Package_TO_SOT_THT:TO-92_Inline | TO?92* | https://datasheetspdf.com/pdf/503953/FairchildSemiconductor/SS9018/1 | sheet=Fairchild_SS9018_2002 vceo=-~-~15 vcbo=-~-~30 ic=-~-~0.05 hfe=28~100~198@0.001 vcesat=-~-~0.5@0.01 ft=7e8~1.1e9~-@0.005 cob=-~1.3e-12~1.7e-12@10 pmax=-~-~0.4 tj=-~-~150
+S9018
+@ npn EBCS | NPN radio frequency transistor | TO-72 | Package_TO_SOT_THT:TO-72-4 | TO?72* | https://central.aeminc.com/datasheets/2N918.PDF | sheet=Central_2N918_2012 vceo=-~-~15 vcbo=-~-~30 ic=-~-~0.05 hfe=20~-~-@0.003 vcesat=-~-~0.4@0.01 vbesat=-~-~1@0.01 ft=6e8~-~-@0.004 cob=-~-~1.7e-12@10 cib=-~-~2e-12@0.5 pmax=-~-~0.2 tj=-~-~200
+2N918
+@ npn EBCS | NPN radio frequency transistor | TO-72 | Package_TO_SOT_THT:TO-72-4 | TO?72* | https://www.farnell.com/datasheets/2899729.pdf | sheet=Multicomp_2N5179_2020 vceo=-~-~12 vcbo=-~-~20 ic=-~-~0.05 hfe=25~-~250@0.003 vcesat=-~-~0.4@0.01 vbesat=-~-~1@0.01 ft=9e8~-~2e9@0.005 cob=-~-~1e-12@10 cib=-~-~2e-12@0.5 rbcc=3e-12~-~1.4e-11@0.002 pmax=-~-~0.2 tj=-~-~200
+2N5179
+@ npn BEC | NPN radio frequency transistor | SOT-523 | Package_TO_SOT_SMD:SOT-523 | SOT?523* | https://www.mouser.com/datasheet/2/68/cmut5179-1652641.pdf | sheet=Central_CMUT5179_2010 vceo=-~-~15 vcbo=-~-~20 ic=-~-~0.05 hfe=25~-~-@0.003 vcesat=-~-~0.4@0.01 vbesat=-~-~1@0.01 ft=9e8~1.45e9~-@0.005 cob=-~-~1e-12@10 pmax=-~-~0.25 rja=-~-~500 tj=-~-~150
+CMUT5179
+@ npn EBC | NPN radio frequency transistor | TO-39-3 | Package_TO_SOT_THT:TO-39-3 | TO?39* | https://central.aeminc.com/datasheets/2N5109.PDF | sheet=Central_2N5109_2016 vceo=-~-~20 vcbo=-~-~40 ic=-~-~0.4 hfe=40~-~210@0.05;5~-~-@0.36 vcesat=-~-~0.5@0.1 ft=1.2e9~-~-@0.05 cob=-~-~3.5e-12@15 pmax=-~-~1 tj=-~-~200
+2N5109
+@ npn EBC | NPN radio frequency transistor | TO-39-3 | Package_TO_SOT_THT:TO-39-3 | TO?39* | https://central.aeminc.com/datasheets/2N3866_SERIES.PDF | sheet=Central_2N3866_2010 vceo=-~-~30 vcbo=-~-~55 ic=-~-~0.4 hfe=10~-~200@0.05;5~-~-@0.36 vcesat=-~-~1@0.1 ft=5e8~-~-@0.05 cob=-~-~3e-12@28 rjc=-~-~35 tj=-~-~200
+2N3866
+@ npn EBC | NPN radio frequency transistor | TO-39-3 | Package_TO_SOT_THT:TO-39-3 | TO?39* | https://central.aeminc.com/datasheets/2N3866_SERIES.PDF | sheet=Central_2N3866_2010 vceo=-~-~30 vcbo=-~-~55 ic=-~-~0.4 hfe=25~-~200@0.05;5~-~-@0.36 vcesat=-~-~1@0.1 ft=8e8~-~-@0.05 cob=-~-~3e-12@28 rjc=-~-~35 tj=-~-~200
+2N3866A
+@ npn BEC | NPN radio frequency transistor | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | https://www.nxp.com/docs/en/data-sheet/BFR92A_N.pdf | sheet=NXP_BFR92A_2009 vceo=-~-~15 vcbo=-~-~20 ic=-~-~0.025 hfe=65~90~135@0.015 ft=-~5e9~-@0.015 cob=-~6e-13~-@10 pmax=-~-~0.3 tj=-~-~175
+BFR92A
+@ npn BEC | NPN radio frequency transistor | SOT-323 | Package_TO_SOT_SMD:SOT-323_SC-70 | SOT?323* | https://www.farnell.com/datasheets/689222.pdf | sheet=NXP_BFR92AW_2008 vceo=-~-~15 vcbo=-~-~20 ic=-~-~0.025 hfe=65~90~135@0.015 ft=3.5e9~5e9~-@0.015 cob=-~6e-13~-@10 cib=-~9e-13~-@0.5 pmax=-~-~0.3 tj=-~-~150
+BFR92AW
+@ npn BEC | NPN radio frequency transistor | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | https://www.nxp.com/docs/en/data-sheet/BFR93A.pdf | sheet=NXP_BFR93A_1997 vceo=-~-~12 vcbo=-~-~15 ic=-~-~0.035 hfe=40~90~-@0.03 ft=4.5e9~6e9~-@0.03 cob=-~7e-13~-@5 cib=-~1.9e-12~-@0.5 pmax=-~-~0.3 tj=-~-~175
+BFR93A
+@ pnp BEC | PNP radio frequency transistor | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | https://www.nxp.com/docs/en/data-sheet/BFT93_CNV.pdf | sheet=NXP_BFT93_1992 vceo=-~-~12 vcbo=-~-~15 ic=-~-~0.035 hfe=20~50~-@0.03 ft=-~5e9~-@0.03 cob=-~9.5e-13~-@10 cib=-~1.8e-12~-@0.5 pmax=-~-~0.3 tj=-~-~175
+BFT93
+@ npn BEC | NPN radio frequency transistor | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | https://rigpix.com/components/2sc3356.pdf | sheet=NEC_P10356EJ5_1997 vceo=-~-~12 vcbo=-~-~20 ic=-~-~0.1 hfe=50~120~300@0.02 ft=-~7e9~-@0.02 cre=-~5.5e-13~1e-12@10 pmax=-~-~0.2 tj=-~-~150
+2SC3356
+@ npn BCE | NPN radio frequency transistor | SOT-89-3 | Package_TO_SOT_SMD:SOT-89-3 | SOT?89* | https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/6166/2SC3357.pdf | sheet=CEL_PU10211EJ01_2003 vceo=-~-~12 vcbo=-~-~20 ic=-~-~0.1 hfe=50~120~250@0.02 ft=-~6.5e9~-@0.02 cre=-~6.5e-13~1e-12@10 pmax=-~-~1.2 rja=-~-~62.5 tj=-~-~150
+2SC3357

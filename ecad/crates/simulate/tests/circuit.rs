@@ -451,6 +451,52 @@ fn common_parts_need_no_model() {
     about("q", 0.0, 0.05);
 }
 
+/// A transmitter for FM, as one draws it: the number of the transistor is all that is told about it.
+#[test]
+fn a_transmitter_starts_from_its_schematic() {
+    let p = "passive";
+    let two: &[(&str, &str)] = &[("~", p), ("~", p)];
+    let (r, c, l): (Kind, Kind, Kind) =
+        (("Device:R", "Resistor", &[two]), ("Device:C", "Capacitor", &[two]), ("Device:L", "Inductor", &[two]));
+    let plain: Kind = ("Device:Q_NPN_BEC", "NPN transistor", &[&[("B", "input"), ("E", p), ("C", p)]]);
+    let cased: Kind =
+        ("Transistor_BJT:2N5179", "NPN radio frequency transistor", &[&[("E", p), ("B", "input"), ("C", p), ("CASE", p)]]);
+    for (value, symbol, nets) in
+        [("MMBTH10", plain, &["b", "e", "c"][..]), ("2N5179", cased, &["e", "b", "c", "GND"])]
+    {
+        let parts = [
+            ("R1", "22k", r, &["vcc", "b"][..]),
+            ("R2", "10k", r, &["b", "GND"]),
+            ("C1", "1n", c, &["b", "GND"]),
+            ("R3", "470", r, &["e", "GND"]),
+            ("L1", "100n", l, &["vcc", "x"]),
+            ("R4", "1", r, &["x", "c"]),
+            ("C2", "15p", c, &["vcc", "c"]),
+            ("C3", "4.7p", c, &["c", "e"]),
+            ("C4", "10p", c, &["e", "GND"]),
+            ("Q1", value, symbol, nets),
+        ];
+        let folder = Folder::new(&format!("transmitter-{value}"));
+        let path = folder.0.join("t.kicad_sch");
+        let order = ".tran 50p 6u 5u 50p";
+        std::fs::write(&path, usual_page(&parts, &format!("{order}\\nV1 vcc 0 PWL(0 0 10n 9)"))).unwrap();
+        let design = Design::load(&path).unwrap();
+        let (nets, sources) = (Nets::new(&design), Sources::of(&design));
+        let circuit = Circuit::with_usual(&design, &nets, &sources);
+        assert!(circuit.problems.is_empty(), "{:?}", circuit.problems.iter().map(|p| &p.text).collect::<Vec<_>>());
+        assert!(circuit.usual[0].1.contains("fitted to the figures"), "{}", circuit.usual[0].1);
+        let study = Study::new(&circuit, &sources, Some(order)).unwrap();
+        let out = study.run(order, &study.signals(order).unwrap(), &mut |_| true).unwrap();
+        let Samples::Real(v) = &out.curve("V(c)").unwrap().samples else { panic!() };
+        let ups: Vec<f64> = (1..v.len())
+            .filter(|&k| out.axis[k] > 5e-6 && v[k - 1] < 9.0 && v[k] >= 9.0)
+            .map(|k| out.axis[k] - (out.axis[k] - out.axis[k - 1]) * (v[k] - 9.0) / (v[k] - v[k - 1]))
+            .collect();
+        let hertz = (ups.len().max(2) - 1) as f64 / (ups.last().unwrap() - ups[0]);
+        assert!((hertz / 115.7e6 - 1.0).abs() < 0.01, "{value}: {hertz} Hz");
+    }
+}
+
 /// A pin of a chip by the file of its maker sends 3.3 V behind 25 ohms, or listens, or lets go.
 #[test]
 fn pins_of_makers_files_drive_a_line() {

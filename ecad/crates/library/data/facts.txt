@@ -455,3 +455,23 @@ SGM6613A sheet=SGMicro_SEPTEMBER_2023_REV._A._4 way=boost en_down=0.4~-~-#4 en_u
 SGM6614 sheet=SGMicro_AUGUST_2024_REV._A._1 way=boost en_down=0.46~-~-#4 en_up=-~-~1.18#4 fsw=4e5~5e5~6e5#4 ilim=10.9~15~17#4 ioff=-~-~1.5e-6#4 ron_high=-~0.0122~-#4 ron_low=-~0.0088~-#4 start=-~0.003~-#4 uvlo_up=-~2.3~2.63#4
 SGM6623 sheet=SGMicro_JANUARY_2025_REV._B way=boost duty_max=-~0.96~-#4 en_down=-~-~0.3#4 en_up=1.1~-~-#4 fsw=4.8e5~6e5~7.2e5#4 ilim=3.65~4.4~5.25#4 ioff=-~-~1.5e-6#4 iq=-~4.7e-5~6.5e-5#4 ron_low=-~0.07~0.11#4 vfb=1.177~1.205~1.231#4
 SGM875 sheet=SGMicro_OCTOBER_2026_REV.A.1 way=currentsense ib=-~1e-8~-#5 iq=-~7e-4~0.001#5 slew=-~4e6~-#5 vos=-1.5e-4~-~1.5e-4#5
+
+# Transistors for radio. `cob` is the capacitance from collector to base at so many volts, `cib` that from emitter
+# to base, `rbcc` the time of the resistance of the base with the capacitance to the collector.
+MMBTH10|MPSH10 sheet=Fairchild_MPSH10_1997 way=npn vceo=-~-~25 vcbo=-~-~30 ic=-~-~0.05 hfe=60~-~-@0.004 vcesat=-~-~0.5@0.004 vbe=-~-~0.95@0.004 ft=6.5e8~-~-@0.004 cob=-~-~7e-13@10 rbcc=-~-~9e-12@0.004 pmax=-~-~0.225 rja=-~-~556 tj=-~-~150
+S9018|SS9018|2SC9018 sheet=Fairchild_SS9018_2002 way=npn vceo=-~-~15 vcbo=-~-~30 ic=-~-~0.05 hfe=28~100~198@0.001 vcesat=-~-~0.5@0.01 ft=7e8~1.1e9~-@0.005 cob=-~1.3e-12~1.7e-12@10 pmax=-~-~0.4 tj=-~-~150
+MMBT9018 sheet=Kingtronics_MMBT9018 way=npn vceo=-~-~15 vcbo=-~-~30 ic=-~-~0.05 hfe=72~-~190@0.001 vcesat=-~-~0.5@0.01 ft=7e8~1.1e9~-@0.005 cob=-~1.3e-12~1.7e-12@10 pmax=-~-~0.2 tj=-~-~150
+2N918 sheet=Central_2N918_2012 way=npn vceo=-~-~15 vcbo=-~-~30 ic=-~-~0.05 hfe=20~-~-@0.003 vcesat=-~-~0.4@0.01 vbesat=-~-~1@0.01 ft=6e8~-~-@0.004 cob=-~-~1.7e-12@10 cib=-~-~2e-12@0.5 pmax=-~-~0.2 tj=-~-~200
+2N5179 sheet=Multicomp_2N5179_2020 way=npn vceo=-~-~12 vcbo=-~-~20 ic=-~-~0.05 hfe=25~-~250@0.003 vcesat=-~-~0.4@0.01 vbesat=-~-~1@0.01 ft=9e8~-~2e9@0.005 cob=-~-~1e-12@10 cib=-~-~2e-12@0.5 rbcc=3e-12~-~1.4e-11@0.002 pmax=-~-~0.2 tj=-~-~200
+CMUT5179 sheet=Central_CMUT5179_2010 way=npn vceo=-~-~15 vcbo=-~-~20 ic=-~-~0.05 hfe=25~-~-@0.003 vcesat=-~-~0.4@0.01 vbesat=-~-~1@0.01 ft=9e8~1.45e9~-@0.005 cob=-~-~1e-12@10 pmax=-~-~0.25 rja=-~-~500 tj=-~-~150
+2N5109 sheet=Central_2N5109_2016 way=npn vceo=-~-~20 vcbo=-~-~40 ic=-~-~0.4 hfe=40~-~210@0.05;5~-~-@0.36 vcesat=-~-~0.5@0.1 ft=1.2e9~-~-@0.05 cob=-~-~3.5e-12@15 pmax=-~-~1 tj=-~-~200
+2N3866A sheet=Central_2N3866_2010 way=npn vceo=-~-~30 vcbo=-~-~55 ic=-~-~0.4 hfe=25~-~200@0.05;5~-~-@0.36 vcesat=-~-~1@0.1 ft=8e8~-~-@0.05 cob=-~-~3e-12@28 rjc=-~-~35 tj=-~-~200
+2N3866 sheet=Central_2N3866_2010 way=npn vceo=-~-~30 vcbo=-~-~55 ic=-~-~0.4 hfe=10~-~200@0.05;5~-~-@0.36 vcesat=-~-~1@0.1 ft=5e8~-~-@0.05 cob=-~-~3e-12@28 rjc=-~-~35 tj=-~-~200
+BFR93A sheet=NXP_BFR93A_1997 way=npn vceo=-~-~12 vcbo=-~-~15 ic=-~-~0.035 hfe=40~90~-@0.03 ft=4.5e9~6e9~-@0.03 cob=-~7e-13~-@5 cib=-~1.9e-12~-@0.5 pmax=-~-~0.3 tj=-~-~175
+BFR92A|BFR92 sheet=NXP_BFR92A_2009 way=npn vceo=-~-~15 vcbo=-~-~20 ic=-~-~0.025 hfe=65~90~135@0.015 ft=-~5e9~-@0.015 cob=-~6e-13~-@10 pmax=-~-~0.3 tj=-~-~175
+BFT93 sheet=NXP_BFT93_1992 way=pnp vceo=-~-~12 vcbo=-~-~15 ic=-~-~0.035 hfe=20~50~-@0.03 ft=-~5e9~-@0.03 cob=-~9.5e-13~-@10 cib=-~1.8e-12~-@0.5 pmax=-~-~0.3 tj=-~-~175
+2SC3356 sheet=NEC_P10356EJ5_1997 way=npn vceo=-~-~12 vcbo=-~-~20 ic=-~-~0.1 hfe=50~120~300@0.02 ft=-~7e9~-@0.02 cre=-~5.5e-13~1e-12@10 pmax=-~-~0.2 tj=-~-~150
+2SC3357|NE85634 sheet=CEL_PU10211EJ01_2003 way=npn vceo=-~-~12 vcbo=-~-~20 ic=-~-~0.1 hfe=50~120~250@0.02 ft=-~6.5e9~-@0.02 cre=-~6.5e-13~1e-12@10 pmax=-~-~1.2 rja=-~-~62.5 tj=-~-~150
+BFT92 sheet=NXP_BFT92_2016 way=pnp vceo=-~-~15 vcbo=-~-~20 ic=-~-~0.025 hfe=20~50~-@0.014 ft=-~5e9~-@0.014 cob=-~7.5e-13~-@10 cib=-~8e-13~-@0.5 pmax=-~-~0.3 tj=-~-~175
+BFR92AW sheet=NXP_BFR92AW_2008 way=npn vceo=-~-~15 vcbo=-~-~20 ic=-~-~0.025 hfe=65~90~135@0.015 ft=3.5e9~5e9~-@0.015 cob=-~6e-13~-@10 cib=-~9e-13~-@0.5 pmax=-~-~0.3 tj=-~-~150
+BF199 sheet=Farnell_BF199_2008 way=npn vceo=-~-~25 vcbo=-~-~40 ic=-~-~0.1 hfe=40~-~-@0.007 vbe=-~-~0.9@0.007 ft=4e8~-~-@0.005 cre=-~-~3.5e-13@10 pmax=-~-~0.35 rja=-~-~357 tj=-~-~150

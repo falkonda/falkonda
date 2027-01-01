@@ -1,5 +1,6 @@
 //! Diodes and transistors, one or several in a package, joined as the names of their pins say.
 
+use super::fitted::Bipolar;
 use super::{About, StandIn, made};
 use ecad_roles::names::{light, N_FIELD, NPN, P_FIELD, PNP, ZENER, has, is_schottky, zener_volts};
 use ecad_schematic::{LibPin, LibSymbol, PinKind};
@@ -429,6 +430,21 @@ fn bipolars(about: &About, pins: &[&LibPin]) -> Option<StandIn> {
     let is_darlington = about.all.contains("DARLINGTON");
     let end = if is_darlington { "d" } else { "" };
     let kind = |pnp: bool| if pnp { "PNP" } else { "NPN" };
+    // What the sheet says is of one transistor, without resistors.
+    let way = if is_pnp[0] { "pnp" } else { "npn" };
+    let facts = about.facts.as_deref().filter(|f| f.way.as_deref() == Some(way));
+    let same = is_pnp.iter().all(|p| *p == is_pnp[0]) && !is_digital && !is_darlington;
+    if let Some((facts, own)) = facts.filter(|_| same).and_then(|f| Some((f, Bipolar::of(f)?))) {
+        let words: Vec<String> = words.iter().map(|w| format!("{way}f{}:{w}", own.told())).collect();
+        let hertz = facts.get("ft").and_then(|f| f.usual.or(f.least)).unwrap_or_default();
+        let hertz = if hertz < 1e9 { format!("{} MHz", hertz / 1e6) } else { format!("{} GHz", hertz / 1e9) };
+        let what = match words.len() {
+            1 => format!("an {} transistor", kind(is_pnp[0])),
+            n => format!("{} {} transistors in one package", count(n), kind(is_pnp[0])),
+        };
+        let says = format!("{what} of {hertz}, fitted to the figures of its data sheet").replace("an PNP", "a PNP");
+        return Some(package(&words, &doubles(&all), says));
+    }
     let words: Vec<String> = words.iter().zip(&is_pnp)
         .map(|(w, &p)| format!("{}{end}{more}:{w}", kind(p).to_lowercase())).collect();
     let what = if is_darlington { "Darlington transistor" } else { "transistor" };
@@ -573,6 +589,9 @@ pub(super) fn body(words: &str) -> Option<(String, String)> {
                 } else {
                     let _ = writeln!(out, "Q{i} {c} {base} {e} {name}");
                 }
+            }
+            ("npnf" | "pnpf", values, [c, b, e]) => {
+                let _ = writeln!(out, "Q{i} {c} {b} {e} {}", model(format!("{}({})", &kind[..3], Bipolar::read(values)?.model())));
             }
             ("nmos" | "pmos", [starts, ohms], [_, _, _]) => {
                 let sign = if kind == "pmos" { "-" } else { "" };

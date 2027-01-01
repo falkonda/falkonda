@@ -24,8 +24,8 @@ fn all() -> Vec<(String, Facts)> {
 
 const KEYS: &[&str] = &[
     "vr", "if", "ifsm", "vf", "ir", "cj", "vceo", "vcbo", "ic", "hfe", "vcesat", "vbesat", "vbe",
-    "ft", "cob", "rjc", "r1", "r2", "qc", "trr", "rja", "tj", "vz", "zz", "vbr", "vc", "pulse",
-    "p820", "pmax",
+    "ft", "cob", "cib", "cre", "rbcc", "rjc", "r1", "r2", "qc", "trr", "rja", "tj", "vz", "zz",
+    "vbr", "vc", "pulse", "p820", "pmax",
 ];
 
 #[test]
