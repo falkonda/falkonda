@@ -30,6 +30,7 @@ mod earlier;
 mod even;
 mod fanout;
 mod stroke;
+mod coils;
 mod supplies;
 mod filling;
 mod film;

@@ -1,7 +1,7 @@
 //! Finds coils for what was asked, and puts two or three side by side.
 
 use crate::ask::{Ask, Kind, Purpose};
-use crate::pair::{Link, link, sheet};
+use crate::pair::{Link, METALS, link, over_metal, sheet};
 use crate::{Coil, Form, Stack, Values, Work, draw, guess};
 use rayon::prelude::*;
 use std::f64::consts::PI;
@@ -38,6 +38,8 @@ pub struct Offer {
     pub values: Values,
     /// For two coils that carry power: how well.
     pub link: Option<Link>,
+    /// For one that feels metal: by which part its inductance falls with copper so far away, in millimetres.
+    pub feels: Vec<(f64, f64)>,
     /// What one has to know before building it.
     pub notes: Vec<String>,
 }
@@ -163,6 +165,9 @@ fn one(ask: &Ask, place: &Place, work: Work, kind: Kind, layers: [usize; 2]) -> 
         }
     };
     found.map(|mut o| {
+        if ask.purpose == Purpose::Metal {
+            finish(&mut o, ask.purpose);
+        }
         remarks(&mut o, place);
         o
     })
@@ -274,7 +279,7 @@ fn by_quality(all: &[Coil], quality: impl Fn(&Coil) -> f64 + Sync) -> Vec<Coil> 
 }
 
 fn offer(coil: Coil, values: Values, work: Work) -> Offer {
-    Offer { kind: String::new(), best: Vec::new(), coil, work, values, link: None, notes: Vec::new() }
+    Offer { kind: String::new(), best: Vec::new(), coil, work, values, link: None, feels: Vec::new(), notes: Vec::new() }
 }
 
 fn plain(blank: &Coil, henries: f64, work: Work, place: &Place) -> Option<Offer> {
@@ -320,11 +325,35 @@ fn feeler(blank: &Coil, henries: Option<f64>, work: Work, place: &Place) -> Opti
     Some(offer(coil, values, work))
 }
 
+/// What it feels of copper close by and further away.
+fn felt(coil: &Coil, work: Work) -> Vec<(f64, f64)> {
+    let [a, b] = coil.form.size();
+    let alone = coil.quick_values(work).map_or(0.0, |v| v.henries);
+    let at = |part: f64| {
+        let away = (2.0 * part * a.min(b)).round().max(1.0) * 0.5;
+        over_metal(coil, METALS[0], away, work.hertz).map(|[l, _]| (away, 1.0 - l / alone))
+    };
+    [0.1, 0.3].into_iter().filter_map(at).collect()
+}
+
+/// What a coil for this purpose has to say besides its values.
+pub(crate) fn finish(o: &mut Offer, purpose: Purpose) {
+    match purpose {
+        Purpose::Metal => o.feels = felt(&o.coil, o.work),
+        Purpose::Charge { watts, volts, away } => o.link = link(&o.coil, away, load(watts, volts), o.work),
+        _ => {}
+    }
+}
+
+/// What a bridge of diodes makes of the load, in ohms.
+fn load(watts: f64, volts: f64) -> f64 {
+    8.0 / (PI * PI) * volts * volts / watts
+}
+
 /// Two equal coils, each with the inductance at which the load takes the most out of the air.
 fn carrier(blank: &Coil, [watts, volts, away]: [f64; 3], henries: Option<f64>, work: Work, place: &Place) -> Option<Offer> {
     let whirl = 2.0 * PI * work.hertz;
-    // What a bridge of diodes makes of the load.
-    let load = 8.0 / (PI * PI) * volts * volts / watts;
+    let load = load(watts, volts);
     let amps = watts / volts * PI / (2.0 * 2f64.sqrt());
     let work = Work { amps: 0.0, alternating: amps, ..work };
     let mut coupling = 0.4;

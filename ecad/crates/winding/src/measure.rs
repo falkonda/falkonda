@@ -87,7 +87,7 @@ impl Coil {
                 (0..self.all_turns()).map(to).collect()
             })
             .collect();
-        let resonance = resonance(&fields, &capacitors(&turns, self));
+        let resonance = resonance(&fields, &capacitors(&turns, self), &around(&turns, self));
         let lost = |warm: f64| {
             let more = 1.0 + WARMER * (work.ambient + warm - 20.0);
             // Where the current crowds together warm copper lets it spread, so that part grows with the root only.
@@ -215,12 +215,25 @@ impl Coil {
     }
 }
 
+/// Farads from each turn to what stands still: the surroundings, as one end of a coil mostly lies at a supply or ground, and the
+/// track below that brings the inner end back.
+fn around(turns: &Turns, coil: &Coil) -> Vec<f64> {
+    let lengths: Vec<f64> = turns.turns[..coil.turns].iter().map(|t| t.outline.length()).collect();
+    // A plate as large as the coil, far from everything.
+    let plate = 8.0 * EMPTY * (coil.form.area() / PI).sqrt();
+    let all = lengths.iter().sum::<f64>() * coil.layers.len() as f64;
+    let crossed = coil.bridge.map_or(0.0, |b| {
+        let on = *coil.layers.last().and_then(|l| l.first()).unwrap_or(&0);
+        let away = (coil.stack.heights[on] - coil.stack.heights[b]).abs().max(0.02);
+        EMPTY * coil.stack.permittivity * (coil.width + 0.9 * away) * (coil.lead() + 0.9 * away) / away
+    });
+    let (n, last) = (coil.turns, coil.layers.len() - 1);
+    (0..coil.all_turns()).map(|i| plate * lengths[i % n] / all + if i / n == last { crossed } else { 0.0 }).collect()
+}
+
 /// The first frequency at which the turns and what lies between them swing by themselves, the far end held still.
-fn resonance(fields: &[Vec<f64>], between: &[(usize, usize, f64)]) -> f64 {
+fn resonance(fields: &[Vec<f64>], between: &[(usize, usize, f64)], around: &[f64]) -> f64 {
     let n = fields.len();
-    if between.is_empty() {
-        return f64::INFINITY;
-    }
     let mut shape = vec![1.0; n + 1];
     shape[n] = 0.0;
     let mut slow = 0.0;
@@ -234,6 +247,11 @@ fn resonance(fields: &[Vec<f64>], between: &[(usize, usize, f64)]) -> f64 {
             flow[i + 1] += moved;
             flow[j] -= moved;
             flow[j + 1] -= moved;
+        }
+        for (i, farads) in around.iter().enumerate() {
+            let moved = 0.5 * farads * volts[i];
+            flow[i] += moved;
+            flow[i + 1] += moved;
         }
         let mut so_far = 0.0;
         let amps: Vec<f64> = flow[..n].iter().map(|f| { so_far += f; so_far }).collect();

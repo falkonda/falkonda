@@ -23,6 +23,7 @@ Everything the window does is also a command. `ecad help` lists all of them. The
 | `ecad solder BOARD` | small parts that would stand up in the oven, and `--fix all` |
 | `ecad upgrade` | gets the newest Falkonda; `--look` only says what is new, `--back` goes back to the version before |
 | `ecad block SCHEMATIC ready supply "12V to 5V 3A" --try` | power supplies worked out, side by side; without `--try` the best one is added |
+| `ecad coil "10 uH, 1 A, at most 20 mm wide" BOARD` | coils and flat transformers made of tracks; `--put 1` puts the first one on the board |
 | `ecad earlier FILE` | what a board or schematic was before each save; `--back 1` goes back to the newest of them |
 | `ecad why BOARD [PLACE]` | why things are as they are |
 | `ecad simulate BOARD` | volts, amps and heat, how long capacitors last; `--lost NET` tells where a supply loses voltage |

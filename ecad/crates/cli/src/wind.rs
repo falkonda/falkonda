@@ -3,7 +3,7 @@
 use ecad_board::{Board, Edit, EditError, Footprint};
 use ecad_geom::{Pt, parse_mm};
 use ecad_sexpr::NodeId;
-use ecad_winding::{Form, Found, KEPT, Offer, Place, Wound, answer, ask, free_name, kept, middle, no_board, own_place, put, put_for, work_of};
+use ecad_winding::{Form, Found, KEPT, Offer, Place, Wound, answer, ask, free_name, middle, no_board, own_place, put, put_for};
 use std::path::Path;
 use std::process::ExitCode;
 
@@ -117,13 +117,17 @@ fn show(found: &Found) {
     }
 }
 
+fn no_room(coil: &ecad_winding::Coil) -> String {
+    let fits = (1..coil.turns).rev().find(|&turns| ecad_winding::draw(&ecad_winding::Coil { turns, ..coil.clone() }).is_some());
+    fits.map_or("there is no room for a single turn".into(), |n| format!("{} turns find no room there. {n} do: --turns {n}", coil.turns))
+}
+
 /// What is there, or one of them changed.
 fn on_board(file: &str, options: &[&str]) -> crate::Outcome {
     let mut board = open(file)?;
     let stack = Place::of(&board).stack;
     let one = |f: &Footprint| -> Result<Offer, String> {
-        let coil = kept(f, &stack).ok_or_else(|| format!("{}: its copper is no longer as it was drawn. `ecad vna` measures coils of any form", f.reference()))?;
-        Offer::of(coil, work_of(&board, f)).ok_or_else(|| format!("{} has no room for its turns", f.reference()))
+        Offer::on(&board, f, &stack).ok_or_else(|| format!("{}: its copper is no longer as it was drawn. `ecad vna` measures coils of any form", f.reference()))
     };
     let Some((name, options)) = options.split_first() else {
         let coils: Vec<&Footprint> = board.footprints.iter().filter(|f| f.field(KEPT).is_some()).collect();
@@ -166,7 +170,7 @@ fn on_board(file: &str, options: &[&str]) -> crate::Outcome {
         }
     }
     let changed = coil != old.coil;
-    let new = if changed { old.changed(coil, false).ok_or("so many turns find no room in that size")? } else { old.clone() };
+    let new = if changed { old.changed(coil.clone(), false).ok_or_else(|| no_room(&coil))? } else { old.clone() };
     show(&Found::Coils(if changed { vec![old, new.clone()] } else { vec![old] }));
     if changed {
         change(&mut board, |e| put_for(e, node, &Wound::Coil(&new.coil), &about, Some(at)))?;

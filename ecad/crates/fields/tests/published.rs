@@ -100,3 +100,21 @@ fn coils_that_were_built_and_measured() {
     println!("{henries} of {with} within 5 % in inductance, {} also within 10 % in resistance", both.len());
     assert!(henries >= 33 && both.len() >= 12, "{henries} {both:?}");
 }
+
+/// PMC13796052: the same four spirals facing each other, 10 mm apart.
+#[test]
+fn pairs_that_were_built_and_measured() {
+    let coil = |turns: usize, from: f64, height: f64| winding(true, [2.0 * (from + turns as f64 - 1.0) + 0.5; 2], 1.0, 0.5, 0.035, turns, &[height]);
+    let t = [(10, 8.0), (8, 8.0), (6, 8.0), (3, 8.4)];
+    let mut good = 0;
+    for (a, b, nano) in [(0, 0, 730.0), (0, 1, 557.5), (1, 1, 402.5), (0, 2, 343.75), (1, 2, 285.0), (2, 2, 197.5), (0, 3, 182.08), (3, 3, 38.75)] {
+        let (mut both, other) = (coil(t[a].0, t[a].1, 0.0), coil(t[b].0, t[b].1, 10.0));
+        let n = both.turns.len();
+        both.turns.extend(other.turns);
+        let z = both.impedance(1e6);
+        let m = z[..n].iter().flat_map(|row| &row[n..]).map(|v| v.im).sum::<f64>() / (2.0 * PI * 1e6) * 1e9;
+        println!("T{}, T{}  {nano:6.1} nH measured, {m:6.1} ours, {:+5.1} %", a + 1, b + 1, (m / nano - 1.0) * 100.0);
+        good += usize::from((m / nano - 1.0).abs() < 0.07);
+    }
+    assert!(good >= 6, "{good} of 8");
+}

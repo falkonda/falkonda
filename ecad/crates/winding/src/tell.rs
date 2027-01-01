@@ -127,6 +127,7 @@ fn coil_row(o: &Offer) -> Vec<(&'static str, String)> {
         ("Own resonance", hertz(v.resonance)),
         ("Warmer by", if flows { format!("{:.0} °C, {}", v.warmer, watts(v.watts)) } else { String::new() }),
         ("Efficiency", link(&|l| format!("{:.0} % over {} mm", 100.0 * l.efficiency, l.away))),
+        ("Copper near it", o.feels.iter().map(|(away, less)| format!("\u{2212}{:.0} % at {away} mm", 100.0 * less)).collect::<Vec<_>>().join(", ")),
         ("In series", link(&|l| farads(l.farads))),
         ("Size", size(c.form.size())),
         ("Turns", turns(c)),
@@ -188,9 +189,12 @@ impl Offer {
     /// A coil that was changed by hand, for the same work. `quick`: while something still moves. `None` if it has no room.
     pub fn changed(&self, coil: Coil, quick: bool) -> Option<Offer> {
         let values = if quick { coil.quick_values(self.work)? } else { coil.values(self.work)? };
-        let mut new = Offer { kind: self.kind.clone(), best: vec!["changed by hand"], coil, work: self.work, values, link: self.link, notes: Vec::new() };
+        let mut new = Offer { kind: self.kind.clone(), best: vec!["changed by hand"], coil, work: self.work, values, link: self.link, feels: self.feels.clone(), notes: Vec::new() };
         if let Some(l) = self.link.filter(|_| !quick) {
             new.link = crate::link(&new.coil, l.away, l.load, self.work);
+        }
+        if !self.feels.is_empty() && !quick {
+            crate::offers::finish(&mut new, crate::ask::Purpose::Metal);
         }
         let place = Place { stack: new.coil.stack.clone(), track: 0.0, ..Place::default() };
         crate::offers::remarks(&mut new, &place);
@@ -207,7 +211,16 @@ impl Offer {
         let values = coil.values(work)?;
         let layers = coil.on_layers();
         let kind = format!("{kind}, {layers} layer{}", if layers == 1 { "" } else { "s" });
-        let blank = Offer { kind, best: vec!["as it is"], coil: coil.clone(), work, values, link: None, notes: Vec::new() };
+        let blank = Offer { kind, best: vec!["as it is"], coil: coil.clone(), work, values, link: None, feels: Vec::new(), notes: Vec::new() };
         blank.changed(coil, false).map(|o| Offer { best: vec!["as it is"], ..o })
+    }
+
+    /// The coil that this part of a board is, with what was asked for. `None` if its copper is no longer as it was drawn.
+    pub fn on(board: &ecad_board::Board, f: &ecad_board::Footprint, stack: &Stack) -> Option<Offer> {
+        let mut offer = Offer::of(crate::kept(f, stack)?, crate::work_of(board, f))?;
+        if let Some(Ok(a)) = ask::read(&crate::asked(board, f)) {
+            crate::offers::finish(&mut offer, a.purpose);
+        }
+        Some(offer)
     }
 }

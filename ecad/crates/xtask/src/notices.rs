@@ -28,7 +28,7 @@ struct Piece {
     of: &'static [&'static str],
 }
 
-const PIECES: [Piece; 12] = [
+const PIECES: [Piece; 13] = [
     Piece { name: "KiCad", texts: &["xtask/notices/kicad.txt"], of: &[] },
     Piece {
         name: "Curves, triangles and points in areas after KiCad",
@@ -100,6 +100,11 @@ const PIECES: [Piece; 12] = [
         name: "Pins of the STM32F4, by STMicroelectronics",
         texts: &["mcu/data/LICENSE-ST.md"],
         of: &["mcu/data/LICENSE-ST.md", "mcu/data/stm32f4.pins"],
+    },
+    Piece {
+        name: "Flat cores and ferrites, after OpenMagnetics",
+        texts: &["winding/NOTICE.md", "mcu/data/LICENSE-APACHE"],
+        of: &["winding/NOTICE.md"],
     },
     Piece {
         name: "What the helper learnt from open designs",

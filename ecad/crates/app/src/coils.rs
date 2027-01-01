@@ -121,7 +121,7 @@ impl App {
         };
         let f = part.as_ref().and_then(|p| board.footprints.iter().find(|f| f.node == p.0));
         // One that is there already is shown as it is, to be changed.
-        let old = f.and_then(|f| Some((Offer::of(ecad_winding::kept(f, &place.stack)?, ecad_winding::work_of(&board, f))?, ecad_winding::asked(&board, f))));
+        let old = f.and_then(|f| Some((Offer::on(&board, f, &place.stack)?, ecad_winding::asked(&board, f))));
         // What the schematic says about the part is asked for.
         let value = f.map(|f| format!("{}, 1 A", f.value())).filter(|v| matches!(ecad_winding::ask::read(v), Some(Ok(_))));
         let words = match &old {

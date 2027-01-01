@@ -142,6 +142,38 @@ fn transformers_for_usual_supplies() {
     }
 }
 
+/// PMC9101558: a square of 15.6 mm with 6.5 turns on FR4, 562 nH, measured to swing by itself at 154 MHz. Its plug and pads
+/// count too: the same board with a single wide turn, 21.3 nH, swings at 1037 MHz, which is 1.1 pF.
+#[test]
+fn a_coil_swings_by_itself_where_it_was_measured() {
+    let plug = 1.0 / ((2.0 * std::f64::consts::PI * 1037e6).powi(2) * 21.32e-9);
+    let at = |turns: usize| {
+        let stack = Stack { thickness: vec![0.017; 2], ..Stack::usual(2) };
+        let coil = Coil { width: 0.4, gap: 0.4, stack, ..coil(Form::rectangle([15.6; 2]), turns, 1, false) };
+        let v = coil.values(Work { hertz: 1e6, ..Work::default() }).unwrap();
+        println!("{turns} turns: {:.0} nH, {:.0} MHz alone, {:.2} pF", v.henries * 1e9, v.resonance * 1e-6, v.farads * 1e12);
+        1e-6 / (2.0 * std::f64::consts::PI * (v.henries * (v.farads + plug)).sqrt())
+    };
+    let ours = 0.5 * (at(6) + at(7));
+    println!("{ours:.0} MHz with the plug, 154 measured");
+    assert!((ours / 154.0 - 1.0).abs() < 0.1, "{ours}");
+}
+
+/// A sheet of copper takes what the coil's own picture behind it would.
+#[test]
+fn metal_takes_as_much_as_a_mirror() {
+    let coil = coil(Form::rectangle([15.6; 2]), 8, 1, false);
+    let hertz = 5e6;
+    let work = Work { hertz, ..Work::default() };
+    let alone = coil.values(work).unwrap().henries;
+    for away in [0.5, 1.0, 2.0, 5.0] {
+        let less = 1.0 - over_metal(&coil, METALS[0], away, hertz).unwrap()[0] / alone;
+        let mirror = link(&coil, 2.0 * away + 0.03, 10.0, work).unwrap().coupling;
+        println!("{away} mm: {:.1} %, by its picture {:.1} %", 100.0 * less, 100.0 * mirror);
+        assert!((less - mirror).abs() < 0.03, "{away} mm: {less} and {mirror}");
+    }
+}
+
 #[test]
 fn words_bring_a_coil_back() {
     for (_, form) in forms() {
