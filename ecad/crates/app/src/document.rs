@@ -564,6 +564,8 @@ impl Document {
             return pages.target(source, item);
         }
         match source {
+            // The free area of a coil of tracks covers all of it, and one means the coil.
+            Source::FootprintZone { .. } if footprint_of(source).is_some_and(|f| self.board.footprints[f as usize].field(ecad_winding::KEPT).is_some()) => footprint_of(source).map_or(Target::Item(item), Target::Part),
             Source::Pad { .. } | Source::FootprintZone { .. } => Target::Item(item),
             s => footprint_of(s).map_or(Target::Item(item), Target::Part),
         }

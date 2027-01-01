@@ -82,7 +82,7 @@ fn a_side_is_pulled_and_the_values_follow() {
     assert_eq!(d.board.footprints.len(), 1);
     let f = &d.board.footprints[0];
     assert_eq!(f.reference(), "L1");
-    let nets: Vec<String> = f.pads.iter().take(2).map(|n| d.board.nets[n.net.0 as usize].clone()).collect();
+    let nets = ["1", "2"].map(|name| f.pads.iter().find(|n| n.number == name).map(|n| d.board.nets[n.net.0 as usize].clone()).unwrap());
     assert_eq!(nets, ["IN", "OUT"]);
     // Opened again, it is the coil as it was left.
     p.clicks(100.0, 90.0);

@@ -274,7 +274,7 @@ ecad coil my-board.kicad_pcb L1 --size 25x20
 
 The first line shows the coils, the second puts the best one in the place of L1, the third makes it larger.
 
-All values are worked out from the copper, not measured. Against 42 coils that others built and measured, 33 were within 5 % in
+All values are worked out from the copper, not measured. Against 42 coils that others built and measured, 33 are within 5 % in
 inductance. Resistance is less certain, as copper of a real board is often thinner than ordered. The film between the two windings
 of a flat transformer is no protection against mains: leave that to a qualified person.
 
