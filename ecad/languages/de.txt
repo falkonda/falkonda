@@ -12636,7 +12636,7 @@ the circuit of {1}
 ~ die Schaltung um {1}
 
 Lay out {n} other like {1}|Lay out {n} others like {1}
-~ {n} weitere wie {1} anordnen
+~ {n} weiteres wie {1} anordnen|{n} weitere wie {1} anordnen
 
 This is for the board: select a part of a finished circuit there
 ~ Das ist für die Leiterplatte: Wählen Sie dort ein Bauteil einer fertigen Schaltung aus
