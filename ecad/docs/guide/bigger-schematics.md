@@ -36,6 +36,13 @@ before you change it.
 You can also open the file of any sheet: the whole design opens, at that sheet. `Page Down` and `Page Up` go through the sheets, `Enter` goes
 into one, and `Alt Up` leaves it.
 
+### Where else is this net on the sheet?
+
+*Comes after 0.8.0.*
+
+Click a wire or a label. Thin lines lead to all other places on the sheet that belong to it by name alone. **Ratsnest** (`K`) shows these lines for every
+signal, and hides them again. Supplies such as ground show theirs only while they are selected.
+
 ## Change many parts at once
 
 Two ways, for two kinds of work.
@@ -103,10 +110,12 @@ Falkonda names them alike, such as `USB_P` and `USB_N`, and changes every label 
 
 *Comes after 0.8.0.*
 
+![Two grounds are joined by a small part made of copper](../pictures/net-tie.webp)
+
 A quiet ground for the measuring part and a loud one for the motor have to be joined, but only once. Otherwise the current of the motor runs where you measure.
 
 1. Choose **Net tie** in the list **Schematic**.
-2. Tick the nets, such as `GND`, `AGND` and the shield. For currents of several amperes choose **For amperes**.
+2. Tick the nets, such as `GND`, `AGND` and the shield. Grounds are ticked already. For currents of several amperes choose **For amperes**.
 3. Press **Draw it**.
 
 The net tie is a small part made of copper. The nets touch in it and nowhere else, and the check of the board finds every other place where they would.

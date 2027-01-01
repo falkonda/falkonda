@@ -1,6 +1,7 @@
 //! On a schematic.
 
 use crate::person::Person;
+use ecad_app::app::Command;
 use ecad_app::document::{Document, Goal, Target};
 use ecad_app::input::{Button, Event, Key, Mods};
 use ecad_schematic::Page;
@@ -348,6 +349,38 @@ fn a_move_that_joins_nets_says_so() {
     p.clicks(91.44, 50.8);
     let said = p.app.notice.as_ref().unwrap().text.clone();
     assert!(said.starts_with("Joined /IN and ") && said.ends_with("Ctrl Z takes it back"));
+}
+
+#[test]
+fn nets_are_kept_apart_while_moving_if_one_wants_that() {
+    let (mut p, dir) = Person::with_schematic("apart");
+    p.app.run(Command::Catch);
+    p.clicks_button("keep nets apart");
+    p.presses(Key::Escape);
+    assert!(p.app.prefs.catch.apart);
+    let text = |p: &Person| p.doc().pages.as_ref().unwrap().page().doc.write(Default::default());
+    let before = text(&p);
+    p.clicks(50.8, 50.8);
+    p.points(50.8, 50.8);
+    p.presses(Key::Letter('m'));
+    p.points(91.44, 50.8);
+    p.wait(0.1);
+    p.clicks(91.44, 50.8);
+    assert_eq!(text(&p), before);
+    let said = p.app.notice.as_ref().unwrap().text.clone();
+    assert!(said.starts_with("Left where it was, as it would join /IN and "), "{said}");
+    p.app.run(Command::Redo);
+    assert_ne!(text(&p), before);
+    // Where nothing is touched it goes as always.
+    p.app.run(Command::Undo);
+    p.clicks(50.8, 50.8);
+    p.points(50.8, 50.8);
+    p.presses(Key::Letter('m'));
+    p.points(50.8, 48.26);
+    p.wait(0.1);
+    p.clicks(50.8, 48.26);
+    assert_ne!(text(&p), before);
+    std::fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]

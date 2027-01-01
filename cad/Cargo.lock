@@ -1427,6 +1427,7 @@ dependencies = [
  "ecad-intent",
  "ecad-library",
  "ecad-mcu",
+ "ecad-measured",
  "ecad-roles",
  "ecad-rules",
  "ecad-say",
@@ -1491,6 +1492,7 @@ name = "ecad-compute"
 version = "0.2.0"
 dependencies = [
  "rayon",
+ "rustix 1.1.6",
 ]
 
 [[package]]
@@ -1726,6 +1728,15 @@ dependencies = [
  "num-bigint",
  "sha1",
  "sha2 0.10.9",
+]
+
+[[package]]
+name = "ecad-measured"
+version = "0.2.0"
+dependencies = [
+ "flate2",
+ "rayon",
+ "zip",
 ]
 
 [[package]]

@@ -17,8 +17,12 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
     };
     let mut settings = Settings::default();
     let mut read = Vec::new();
+    let mut asked = crate::measured::Asked::default();
     let mut options = &options[..];
     loop {
+        if asked.read(&mut options)? {
+            continue;
+        }
         options = match options {
             ["--supply", supply, rest @ ..] => {
                 let (name, volts) = crate::bench::pair(supply)?;
@@ -33,6 +37,13 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
             [] => break,
             [other, ..] => return Err(format!("`{other}`: write what you measured as NET=VOLTS, such as +3V3=2.9").into()),
         };
+    }
+    if let Some(measured) = asked.open()? {
+        let named = ecad_bench::measured::named(&board, &measured, &asked.told)?;
+        if named.is_empty() {
+            return Err("No channel of the file is called like a net. Say where each was, such as --as CH1=+3V3".into());
+        }
+        read.extend(ecad_bench::measured::steady(&measured, &named)?);
     }
     let design = ecad_bench::drawn_beside(&board, Path::new(file));
     let first = First::of(board.clone(), design.as_ref(), &settings).map_err(String::from)?;

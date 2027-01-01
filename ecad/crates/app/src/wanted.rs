@@ -42,7 +42,7 @@ enum Length {
 }
 
 impl Length {
-    fn name(self) -> Said {
+    fn name(self) -> &'static str {
         match self {
             Length::Via => code("wished via price"),
             Length::Gaps => code("wished gaps"),

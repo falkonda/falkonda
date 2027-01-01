@@ -99,7 +99,7 @@ impl Document {
         };
         let place = match power || !s.on_board {
             true => Said::default(),
-            false => keep::words(s.field(FIELD).unwrap_or_default(), unit),
+            false => keep::both(s.field(FIELD).unwrap_or_default(), s.field(ecad_arrange::distance::FIELD), unit),
         };
         let printed = match power || !s.on_board {
             true => Said::default(),

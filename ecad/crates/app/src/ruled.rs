@@ -9,7 +9,7 @@ use crate::icons::Icon;
 use crate::input::Key;
 use crate::line::Line;
 use crate::measure;
-use crate::theme;
+use crate::theme::{self, Color};
 use crate::ui::{Area, Side, Ui, id, text};
 use crate::wanted::{Picked, said};
 use ecad_board::{Board, NetId};
@@ -27,6 +27,9 @@ const GAP: f32 = 7.0;
 /// The room for a length, and for a name.
 const FIELD: f32 = 84.0;
 const NAME: f32 = 150.0;
+/// To choose from for a class. Any other can be given by the command.
+const COLORS: [[u8; 3]; 7] =
+    [[229, 72, 77], [240, 140, 40], [214, 194, 60], [47, 191, 143], [79, 157, 245], [156, 134, 245], [232, 112, 184]];
 /// The name of the change in the list of what can be undone.
 const CHANGE: &str = word!("Change the rules");
 
@@ -545,6 +548,36 @@ impl Ruled {
             let what = What::Size(class.name.clone(), size);
             pressed = self.field(ui, field, what, &Said::name(shown), own.is_some(), sizes, unit).or(pressed);
         }
+        // Of the wires in the schematic, and of what is not connected yet on the board.
+        let mut row = Area { h: theme::BUTTON, ..inner(*y) };
+        *y += theme::BUTTON + GAP;
+        let none = row.cut_right(24.0);
+        if class.color.is_some() && ui.icon_button("class color none", none, Icon::Close, false) {
+            let mut new = sizes.clone();
+            if new.set_color(&class.name, None).is_ok() {
+                pressed = Some(Pressed::Set(new, None));
+            }
+        }
+        for (i, color) in COLORS.into_iter().enumerate().rev() {
+            let place = row.cut_right(22.0);
+            let r = ui.sense(id(format!("class color {i}")), place);
+            let is_it = class.color == Some(color);
+            let far = if is_it { 9.0 } else if r.hovered { 8.0 } else { 6.5 };
+            let [x, y] = [place.x + place.w / 2.0, place.y + place.h / 2.0];
+            let dot = |far: f32| Area::new(x - far, y - far, 2.0 * far, 2.0 * far);
+            let paint = Color::hex(u32::from_be_bytes([0, color[0], color[1], color[2]]));
+            if is_it {
+                ui.fill(dot(far + 2.0), far + 2.0, theme::TEXT);
+            }
+            ui.fill(dot(far), far, paint);
+            if r.clicked {
+                let mut new = sizes.clone();
+                if new.set_color(&class.name, Some(color)).is_ok() {
+                    pressed = Some(Pressed::Set(new, None));
+                }
+            }
+        }
+        ui.text(row, Side::Left, say!("Colour"), body);
         let words = say!("What is grey is as for all nets. Empty a field to go back to that.");
         *y += ui.paragraph(inner(*y), words, STEP, small) + GAP;
         for (i, pattern) in class.nets.iter().enumerate() {

@@ -76,7 +76,9 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::Conducted => (4.8, "The noise on the cable goes below the red line once a filter is at the plug.", conducted),
         Command::Broken => (4.6, "One part after the other breaks, and the list says what happens then.", broken),
         Command::Ages => (4.4, "The shortest line goes first. It says what would help.", ages),
+        Command::Battery => (4.6, "The board sleeps and wakes, and its battery empties. The bars say by what.", battery),
         Command::Plots => (3.8, "Click a wire to see its voltage.", plots),
+        Command::Measured => (4.4, "What you measured goes over the simulation, and it says why it differs.", measured),
         Command::Analyzer => (3.8, "How well an antenna takes its frequency.", analyzer),
         Command::Make => (3.8, "One file for each layer, all in one folder.", make),
         Command::Pins => (3.6, "Each net starts where its part is, so fewer of them cross.", compare),
@@ -102,6 +104,7 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::Blocks => {
             (4.4, "Select a circuit, keep it as a block, and place it again.", blocks)
         }
+        Command::Loops => (4.6, "One that swings, and the same with other parts at its amplifier.", loops),
         Command::Supplies => (4.2, "Say what goes in and out, choose one, and it is on the page.", supplies),
         Command::Number => (2.8, "Every part gets a number of its own.", number),
         Command::Tidy => (3.0, "The same circuit, easier to read.", tidy),
@@ -1201,6 +1204,34 @@ fn ages(s: &mut Stage) {
     }
 }
 
+/// A battery that empties in steps, each time the board wakes, and what took it.
+fn battery(s: &mut Stage) {
+    let time = s.since(0.3, 3.4);
+    // Three times awake: the level falls then, and hardly in between.
+    let gone: f32 = (0..3).map(|k| ((time - 0.12 - 0.3 * k as f32) / 0.08).clamp(0.0, 1.0)).sum::<f32>() / 3.0;
+    s.line(&[[14.0, 16.0], [54.0, 16.0], [54.0, 36.0], [14.0, 36.0], [14.0, 16.0]], 1.4, theme::TEXT);
+    s.line(&[[58.0, 22.0], [58.0, 30.0]], 2.4, theme::TEXT);
+    let full = 34.0 * (1.0 - 0.75 * gone);
+    s.line(&[[17.0, 26.0], [17.0 + full, 26.0]], 12.0, if gone > 0.9 { theme::WARNING } else { good() });
+    let mut wave = vec![[68.0, 34.0]];
+    for k in 0..3 {
+        let x = 68.0 + 58.0 * (0.12 + 0.3 * k as f32);
+        wave.extend([[x, 34.0], [x, 18.0], [x + 5.0, 18.0], [x + 5.0, 34.0]]);
+    }
+    wave.push([126.0, 34.0]);
+    let until = 68.0 + 58.0 * time;
+    wave.retain(|p| p[0] <= until);
+    let level = wave.last().map_or(34.0, |p| p[1]);
+    wave.push([until, level]);
+    s.line(&wave, 1.6, theme::TRACES[0].on(theme::GROUND));
+    for (i, (name, part)) in [("Processor", 0.8), ("Lamp", 0.3), ("Regulator", 0.12)].into_iter().enumerate() {
+        let y = 52.0 + 16.0 * i as f32;
+        s.words([14.0, y - 4.0], name, 8.0, theme::QUIET);
+        let long = (62.0 * part * gone).max(0.5);
+        s.line(&[[64.0, y], [64.0 + long, y]], 3.0, if i == 0 { theme::WARNING } else { theme::QUIET });
+    }
+}
+
 fn plots(s: &mut Stage) {
     // A wire with a resistor in it, and below what goes in and what comes out.
     s.line(&[[12.0, 24.0], [46.0, 24.0]], 1.6, good());
@@ -1218,6 +1249,26 @@ fn plots(s: &mut Stage) {
         }
     }
     s.hand(&[(0.1, [64.0, 58.0]), (0.6, [28.0, 25.0]), (1.4, [28.0, 25.0]), (2.0, [104.0, 25.0])], &[0.8, 2.1]);
+}
+
+/// The simulated curve lies there, the measured one comes and slides over it, and where they differ words come.
+fn measured(s: &mut Stage) {
+    s.line(&[[12.0, 12.0], [12.0, 88.0], [128.0, 88.0]], 0.8, theme::CONTROL);
+    let curve = |slow: f32, by: f32| -> Vec<At> {
+        (0..=110).map(|i| {
+            let turn = (i as f32 / 44.0).fract() * 44.0;
+            let up = if turn < 24.0 { 1.0 - (-turn / slow).exp() } else { (-(turn - 24.0) / 0.8).exp() };
+            [14.0 + i as f32 + by, 78.0 - 46.0 * up]
+        }).collect()
+    };
+    s.line(&curve(1.5, 0.0), 1.6, good());
+    let there = s.since(0.6, 0.4);
+    if there > 0.0 {
+        let by = 26.0 * (1.0 - s.since(1.3, 0.9));
+        let real: Vec<At> = curve(6.0, by).into_iter().filter(|p| p[0] < 126.0).collect();
+        s.line(&real, 1.8, theme::TEXT.fade(there));
+    }
+    s.words([70.0, 18.0], "220 pF more", 10.0, theme::TEXT.fade(s.since(2.6, 0.3)));
 }
 
 fn analyzer(s: &mut Stage) {
@@ -1501,6 +1552,20 @@ fn circuit(s: &mut Stage, [x, y]: At) {
     s.part([x + 20.0, y + 10.0], 0.0, true);
     s.line(&[[x + 38.0, y + 10.0], [x + 46.0, y + 10.0], [x + 46.0, y + 16.0]], WIRE + 0.4, good());
     s.ground([x + 46.0, y + 16.0]);
+}
+
+fn loops(s: &mut Stage) {
+    s.line(&[[8.0, 30.0], [122.0, 30.0]], 0.6, theme::TEXT.fade(0.25));
+    s.line(&[[8.0, 72.0], [122.0, 72.0]], 0.6, theme::TEXT.fade(0.25));
+    // The load jumps at the left. The first swings on, the second comes back at once.
+    let wave = |zero: f32, slow: f32, dies: f32, to: f32| -> Vec<[f32; 2]> {
+        let end = (100.0 * to) as usize;
+        (0..=end).map(|i| i as f32).map(|x| [14.0 + x, zero + 15.0 * (x / slow).sin() * (-x / dies).exp()]).collect()
+    };
+    s.line(&wave(30.0, 3.4, 160.0, (s.t / 1.8).min(1.0)), WIRE + 0.4, theme::ERROR);
+    if s.t > 2.2 {
+        s.line(&wave(72.0, 9.0, 12.0, ((s.t - 2.2) / 1.6).min(1.0)), WIRE + 0.4, good());
+    }
 }
 
 fn supplies(s: &mut Stage) {

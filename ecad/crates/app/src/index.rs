@@ -3,6 +3,7 @@
 use ecad_geom::{Pt, Rect, Vec2, pt};
 use ecad_scene::{Bar, Scene, Sheet, Surface};
 use rayon::prelude::*;
+use std::sync::Arc;
 
 /// Boxes under one parent.
 const FAN: usize = 8;
@@ -16,7 +17,8 @@ struct Tree {
 
 #[derive(Default)]
 pub struct Index {
-    trees: Vec<(Surface, Tree)>,
+    /// Shared with the index made after the next change, where a sheet stays the same.
+    trees: Vec<(Surface, Arc<Tree>)>,
     /// The box around each item, over all layers.
     pub boxes: Vec<Rect>,
 }
@@ -31,37 +33,23 @@ pub struct Hit {
 
 impl Index {
     pub fn new(scene: &Scene) -> Index {
-        Index::again(scene, &[], Index::default())
+        Index::again(scene, &[], &Index::default())
     }
 
     /// Like [`Index::new`], but keeps what still fits of the index made for `sheets`.
-    pub fn again(scene: &Scene, sheets: &[Sheet], mut before: Index) -> Index {
-        let same: Vec<bool> = scene
-            .sheets
-            .par_iter()
-            .map(|s| sheets.iter().any(|o| o.surface == s.surface && same_shapes(o, s)))
-            .collect();
-        let mut kept = |on: Surface| {
-            let at = before.trees.iter().position(|(s, _)| *s == on)?;
-            Some(before.trees.swap_remove(at).1)
+    pub fn again(scene: &Scene, sheets: &[Sheet], before: &Index) -> Index {
+        let kept = |s: &Sheet| {
+            let old = sheets.iter().find(|o| o.surface == s.surface)?;
+            let (_, tree) = before.trees.iter().find(|(on, _)| *on == s.surface)?;
+            same_shapes(old, s).then(|| tree.clone())
         };
-        let kept: Vec<Option<Tree>> = scene
-            .sheets
-            .iter()
-            .zip(same)
-            .map(|(s, same)| if same { kept(s.surface) } else { None })
-            .collect();
-        let trees = scene
-            .sheets
-            .par_iter()
-            .zip(kept)
-            .map(|(s, tree)| (s.surface, tree.unwrap_or_else(|| Tree::new(s))))
-            .collect();
+        let tree = |s: &Sheet| (s.surface, kept(s).unwrap_or_else(|| Arc::new(Tree::new(s))));
+        let trees = scene.sheets.par_iter().with_max_len(1).map(tree).collect();
         Index { trees, boxes: item_boxes(scene) }
     }
 
     fn tree(&self, surface: Surface) -> Option<&Tree> {
-        self.trees.iter().find(|(s, _)| *s == surface).map(|(_, t)| t)
+        self.trees.iter().find(|(s, _)| *s == surface).map(|(_, t)| &**t)
     }
 
     /// Calls `found` with the shapes of a layer that are at most `reach` away from `at`.

@@ -11,6 +11,7 @@
 
 mod board;
 mod filter;
+mod fronts;
 mod limits;
 #[cfg(test)]
 mod measured;
@@ -18,6 +19,7 @@ mod sender;
 mod words;
 
 pub use filter::{Coil, Filter, Group, Holds, Steady, Tried};
+pub use fronts::{Front, Switcher};
 pub use words::{Bought, NO_LAB, Spot, against, hertz};
 pub use limits::{Limit, Rule, Setup, decibels};
 pub use sender::{Flow, Sender};
@@ -40,6 +42,24 @@ const NEAR: f64 = 3.0;
 /// The part of it that gets so many millimetres far. The field of a small loop falls with the third power of the way.
 fn past(mm: f64) -> f64 {
     (NEAR / mm.max(NEAR)).powi(3)
+}
+
+/// How far away from some converters their field is `room` decibels below the limit, in millimetres, for copper at the plug.
+fn needed(senders: &[Sender], rule: Rule, room: f64) -> f64 {
+    let setup = rule.bench();
+    let needs = |sender: &Sender| {
+        let tones = sender.tones().into_iter().filter_map(|tone| {
+            let s = turning(tone.hertz);
+            let wire = setup.ohms(s);
+            let cable = wire + wire + s * setup.cable[0].into();
+            let field = s * BESIDE.into() * wire / cable;
+            let level = decibels(tone.amps * setup.hears(s).magnitude() * field.magnitude());
+            Some(level - (rule.at(tone.hertz)?.mean - room))
+        });
+        tones.fold(0.0, f64::max)
+    };
+    let over = senders.iter().map(needs).fold(0.0, f64::max);
+    if over > 0.0 { NEAR * 10_f64.powf(over / 60.0) } else { 0.0 }
 }
 
 /// A converter whose field goes past the filter that is on the board.
@@ -197,20 +217,7 @@ impl Entry {
     /// How far from the converters the copper in front of a filter has to stay, in millimetres, so that their field
     /// doesn't go past it: what does is then `room` decibels below the limit.
     pub fn away(&self, rule: Rule, room: f64) -> f64 {
-        let setup = rule.bench();
-        let needs = |sender: &Sender| {
-            let tones = sender.tones().into_iter().filter_map(|tone| {
-                let s = turning(tone.hertz);
-                let wire = setup.ohms(s);
-                let cable = wire + wire + s * setup.cable[0].into();
-                let field = s * BESIDE.into() * wire / cable;
-                let level = decibels(tone.amps * setup.hears(s).magnitude() * field.magnitude());
-                Some(level - (rule.at(tone.hertz)?.mean - room))
-            });
-            tones.fold(0.0, f64::max)
-        };
-        let over = self.senders.iter().map(needs).fold(0.0, f64::max);
-        if over > 0.0 { NEAR * 10_f64.powf(over / 60.0) } else { 0.0 }
+        needed(&self.senders, rule, room)
     }
 
     /// Whether something lies between the plug and its converters already.

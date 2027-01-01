@@ -399,15 +399,18 @@ impl App {
             (self.differs.open, Command::Differs),
             (self.power.open, Command::Simulate),
             (self.live.open, Command::Live),
+            (self.measured.open, Command::Measured),
             (self.switch_on.open, Command::FirstOn),
             (self.remarks.open, Command::Remarks),
             (self.broken.open, Command::Broken),
             (self.encased.open, Command::Encase),
             (self.ages.open, Command::Ages),
+            (self.battery.open, Command::Battery),
             (self.analyzer.open, Command::Analyzer),
             (self.signals.open, Command::Signals),
             (self.shocks.open, Command::Shocks),
             (self.conducted.open, Command::Conducted),
+            (self.loops.open, Command::Loops),
             (self.aide.open, Command::Aide),
             (self.returns.open, Command::Returns),
             (self.pairs.open, Command::Pairs),
@@ -432,6 +435,9 @@ impl App {
         if self.broken.open && keep != Command::Broken {
             self.broken_or_not();
         }
+        if self.battery.open && keep != Command::Battery {
+            self.battery_or_not();
+        }
         if self.ages.open && keep != Command::Ages {
             self.ages_or_not();
         }
@@ -450,6 +456,7 @@ impl App {
         }
         self.shocks.open &= keep == Command::Shocks;
         self.conducted.open &= keep == Command::Conducted;
+        self.loops.open &= keep == Command::Loops;
         if self.signals.open && keep != Command::Signals {
             self.signals_or_not();
         }

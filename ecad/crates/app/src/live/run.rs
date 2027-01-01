@@ -12,6 +12,8 @@ use ecad_bench::{
     Adjust, Bench, Feel, Hand, Live, Loose, Mark, Processor, Screen, Settings, Tap, Told, Touch, Turning, Wifi, Work,
     all_pins, filled, programs_near, Lack, Program, Python, Worn, program_changed, together,
 };
+use ecad_bench::measured::{Laid, Recorder};
+use ecad_measured::Measured;
 use ecad_player::Player;
 use ecad_board::{Board, NetId};
 use ecad_compute::Compute;
@@ -41,6 +43,9 @@ const PACED: f64 = 0.5;
 const LOOKS: f64 = 1.0;
 /// So many bytes of what a processor said are kept.
 const SAID: usize = 4000;
+/// Beside a measurement a board runs so long before, and it may take so long at the wall.
+const SETTLES: f64 = 0.1;
+const MEASURING: Duration = Duration::from_secs(60);
 
 /// What the window wants.
 pub(crate) enum Order {
@@ -303,6 +308,21 @@ struct Source {
     path: PathBuf,
     /// When the file was written that was tried last.
     written: Option<SystemTime>,
+}
+
+/// Runs the board beside the window as it was set by hand, for as long as something was measured, and lays that over
+/// it. `told` are channels with their nets, `progress` hears how much is done and says whether to go on.
+pub(crate) fn beside(start: Start, measured: &Measured, told: &[(String, String)], progress: &(dyn Fn(f64) -> bool + Sync)) -> Result<Laid, String> {
+    let board = filled(Board::clone(&start.board))?;
+    let pins = all_pins(&board, start.design.as_ref());
+    let roles = Roles::with_pins(&board, &Drawn::default(), &pins);
+    let named = ecad_bench::measured::named(&board, measured, told)?;
+    let mut runner = Runner::new(start)?;
+    let nets: Vec<NetId> = named.iter().map(|n| n.1).collect();
+    let mut recorder = Recorder::new(&mut runner.live, &roles, &nets, named.len() == measured.channels.len());
+    let until = Instant::now() + MEASURING;
+    recorder.run(&mut runner.live, SETTLES, until, &mut |part| progress(0.2 * part))?;
+    recorder.compare(&mut runner.live, &board, &roles, measured, &named, MEASURING, &mut |part| progress(0.2 + 0.8 * part))
 }
 
 struct Runner {

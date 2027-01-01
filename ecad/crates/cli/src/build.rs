@@ -23,7 +23,7 @@ pub fn run(file: &str, words: &[&str]) -> Outcome {
     ecad_connect::settle_nets(&mut board);
     let plan = ecad_hand::Plan::new(&board, &name, &ecad_fab::Stamp::now().time[..10]);
     let page = ecad_hand::write(&plan);
-    std::fs::write(&out, &page)?;
+    ecad_save::write(&out, &page)?;
     let [put_on, left_out] = plan.count();
     let parts = |n: usize| if n == 1 { "1 part".to_owned() } else { format!("{n} parts") };
     println!("wrote {}: {} to put on, {:.1} MB", out.display(), parts(put_on), page.len() as f64 / 1e6);

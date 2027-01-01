@@ -587,7 +587,7 @@ impl InCase {
         let size = [area.w, area.h].map(|v| (v * scale).round().max(1.0) as u32);
         let mut encoder = stage.device().create_command_encoder(&Default::default());
         let more = renderer.draw(&mut encoder, &self.camera, (size[0], size[1]), &show);
-        stage.queue().submit([encoder.finish()]);
+        stage.give(encoder);
         self.waits = !rests;
         Some((renderer.picture()?.clone(), more))
     }

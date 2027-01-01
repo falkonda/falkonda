@@ -4,6 +4,7 @@ use crate::textures::{GpuTile, Textures};
 use crate::{Only, Paint, View, is_outer};
 use bytemuck::{Pod, Zeroable};
 use ecad_scene::{Item, Scene, Source, Surface};
+use rayon::prelude::*;
 use std::fmt;
 use std::mem::{offset_of, size_of};
 use std::ops::Range;
@@ -474,7 +475,7 @@ impl Renderer {
             self.textures.get(&self.device, &self.queue, layout, &self.sampler, &t.picture)
         };
         Model {
-            sheets: scene.sheets.iter().map(|s| (s.surface, sheet(s))).collect(),
+            sheets: scene.sheets.par_iter().with_max_len(1).map(|s| (s.surface, sheet(s))).collect(),
             tiles: buffer("tiles", bytemuck::cast_slice(&tiles), wgpu::BufferUsages::VERTEX),
             pictures: scene.tiles.iter().map(|t| (t.surface, picture(t))).collect(),
         }

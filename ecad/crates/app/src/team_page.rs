@@ -32,7 +32,7 @@ enum Field {
 }
 
 impl Field {
-    fn name(self) -> Said {
+    fn name(self) -> &'static str {
         match self {
             Field::Address => code("team address"),
             Field::Name => code("team name"),

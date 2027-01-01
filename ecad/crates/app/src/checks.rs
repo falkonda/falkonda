@@ -740,9 +740,10 @@ impl App {
             Some(Err(TryRecvError::Empty)) => return,
             Some(Err(TryRecvError::Disconnected)) => (list.running, list.found) = (None, None),
             Some(Ok(new)) => {
-                (list.running, list.found, list.shown) = (None, Some(new.found), None);
+                crate::coming::let_go(list.found.replace(new.found));
+                (list.running, list.shown) = (None, None);
                 (list.fine, list.hidden, list.trouble) = (new.fine, new.hidden, new.trouble);
-                list.oven = new.oven;
+                crate::coming::let_go(std::mem::replace(&mut list.oven, new.oven));
                 checks.wanted = new.wanted.or(checks.wanted.take());
                 self.guide.is_checked = true;
             }

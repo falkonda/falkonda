@@ -12,6 +12,7 @@ rust-version = "1.95"
 ecad-diptrace = { path = "crates/diptrace" }
 ecad-cadstar = { path = "crates/cadstar" }
 ecad-pcad = { path = "crates/pcad" }
+ecad-ltspice = { path = "crates/ltspice" }
 ecad-sexpr = { path = "crates/sexpr" }
 ecad-geom = { path = "crates/geom" }
 ecad-gerber = { path = "crates/gerber" }
@@ -102,6 +103,7 @@ ecad-guide = { path = "crates/guide" }
 ecad-sim = { path = "crates/sim" }
 ecad-simulate = { path = "crates/simulate" }
 ecad-library = { path = "crates/library" }
+ecad-measured = { path = "crates/measured" }
 ecad-merge = { path = "crates/merge" }
 ecad-mate = { path = "crates/mate" }
 ecad-mend = { path = "crates/mend" }

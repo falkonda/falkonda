@@ -15,7 +15,7 @@ mod usb;
 
 use super::sio::Sio;
 use super::{TICKS, period_of};
-use crate::meter::{Meter, Need};
+use crate::meter::{Meter, Need, Phase};
 use crate::{Pin, Stop};
 use adc::Adc;
 use clocks::Clocks;
@@ -858,13 +858,13 @@ impl Parts {
     /// What it needs with its clocks and parts as they are, from section 5.6 of its data sheet.
     pub fn need(&self) -> Need {
         if self.clocks.is_dormant {
-            return Need::flat(0.18e-3);
+            return Need::flat(0.18e-3, Phase::Sleeps);
         }
         let mega = self.hz() / 1e6;
         let usb = if self.clocks.hz[clocks::USB] > 0.0 { 1.4e-3 } else { 0.0 };
         let adc = if self.adc.is_on() { 0.15e-3 } else { 0.0 };
         let base = 0.4e-3 + usb + adc;
-        Need { works: base + mega * 0.19e-3, waits: base + mega * 0.14e-3 }
+        Need::awake(base + mega * 0.19e-3, base + mega * 0.14e-3)
     }
 }
 

@@ -1,7 +1,7 @@
 //! The rules of a board, changed by a person.
 
 use ecad_board::{BLANK, Board};
-use ecad_finish::{ALL_NETS, FACTORIES, Limit, Size, Sizes, Verdict, keep, too_large};
+use ecad_finish::{ALL_NETS, FACTORIES, Limit, Size, Sizes, Verdict, keep, read_color, too_large};
 use ecad_roles::Roles;
 use ecad_rules::Rules;
 use ecad_shape::Places;
@@ -62,6 +62,18 @@ fn a_change_holds_at_once_and_can_be_undone_even_after_saving() {
     assert_eq!(now["board"]["design_settings"]["defaults"]["x"], 1);
     assert_eq!(now["board"]["design_settings"]["rules"]["min_copper_edge_clearance"], 0.3);
     assert_eq!(now["net_settings"]["classes"][0]["pcb_color"], "red");
+    let mut sizes = Sizes::of(&board);
+    sizes.add_class("Motor").unwrap();
+    let color = |s: &Sizes| s.classes().into_iter().find(|c| c.name == "Motor").unwrap().color;
+    assert_eq!(color(&sizes), None);
+    sizes.set_color("Motor", Some([255, 136, 0])).unwrap();
+    assert_eq!(color(&sizes), Some([255, 136, 0]));
+    sizes.set_color("Motor", None).unwrap();
+    assert_eq!(color(&sizes), None);
+    assert!(sizes.set_color("Pump", None).is_err());
+    assert_eq!(read_color("#ff8800"), Some([255, 136, 0]));
+    assert_eq!(read_color("rgba(1, 2, 3, 0.5)"), Some([1, 2, 3]));
+    assert_eq!(read_color("rgba(1, 2, 3, 0.000)"), None);
     assert_eq!(
         now["net_settings"]["netclass_patterns"][0],
         json!({ "netclass": "Power", "pattern": "+5V" })

@@ -175,7 +175,7 @@ fn files_are_made_anew_without_a_question_unless_someone_changed_them() {
     p.wait(0.3);
     assert!(!place.exists());
     p.presses(Key::Enter);
-    while !place.exists() {
+    while p.app.is_writing_files() || !place.exists() {
         std::thread::sleep(Duration::from_millis(1));
         p.wait(0.01);
     }

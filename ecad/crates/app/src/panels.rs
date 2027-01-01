@@ -145,11 +145,13 @@ impl App {
             self.show_checks(rooms.checks);
             self.show_power(rooms.checks);
             self.show_plots(rooms.plots);
+            self.show_measured(rooms.plots);
             self.show_switch_on(rooms.checks);
             self.show_remarks(rooms.checks);
             self.show_broken(rooms.checks);
             self.show_encased(rooms.checks);
             self.show_ages(rooms.checks);
+            self.show_battery(rooms.checks);
             self.show_live(rooms.checks);
             self.show_analyzer(rooms.checks);
             self.show_signals(rooms.checks);
@@ -157,6 +159,7 @@ impl App {
             self.show_pairs(rooms.checks);
             self.show_shocks(rooms.checks);
             self.show_conducted(rooms.checks);
+            self.show_loops(rooms.checks);
             self.show_wanted(rooms.checks);
             self.show_aide(rooms.checks);
             self.show_ruled(rooms.checks);

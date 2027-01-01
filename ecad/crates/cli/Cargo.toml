@@ -100,6 +100,7 @@ ecad-space.workspace = true
 ecad-step.workspace = true
 ecad-u3d.workspace = true
 ecad-library = { workspace = true, features = ["net"] }
+ecad-measured.workspace = true
 ecad-merge.workspace = true
 ecad-mend.workspace = true
 ecad-migrate.workspace = true

@@ -217,6 +217,8 @@ pub struct NetClass {
     pub sizes: [Option<f64>; 8],
     /// Names of nets, or patterns with `*`.
     pub nets: Vec<String>,
+    /// Of its wires in the schematic and its missing connections on the board: red, green, blue.
+    pub color: Option<[u8; 3]>,
     /// The app made it by itself, for fast signals or for a wide gap to the mains.
     pub is_made: bool,
 }
@@ -335,6 +337,7 @@ impl Sizes {
             NetClass {
                 sizes: Size::ALL.map(|s| c[s.key()].as_f64()),
                 nets: nets(&name),
+                color: ["pcb_color", "schematic_color"].into_iter().find_map(|k| read_color(c[k].as_str()?)),
                 is_made,
                 name,
             }
@@ -551,9 +554,33 @@ impl Sizes {
         Ok(())
     }
 
+    /// The colour of a class, for the board and the schematic. `None` is that of all others.
+    pub fn set_color(&mut self, class: &str, color: Option<[u8; 3]>) -> Result<(), String> {
+        let class = self.class_mut(class)?;
+        // As KiCad writes it. What is seen through entirely is no colour.
+        let text = color.map_or("rgba(0, 0, 0, 0.000)".to_owned(), |[r, g, b]| format!("rgb({r}, {g}, {b})"));
+        for key in ["pcb_color", "schematic_color"] {
+            class[key] = text.clone().into();
+        }
+        Ok(())
+    }
+
     pub fn remove_nets(&mut self, class: &str, pattern: &str) {
         self.patterns().retain(|p| p["netclass"] != class || p["pattern"] != pattern);
     }
+}
+
+/// Reads `rgb(10, 20, 30)`, `rgba(10, 20, 30, 0.5)` and `#0a141e`. `None` for one that can't be seen.
+pub fn read_color(text: &str) -> Option<[u8; 3]> {
+    if let Some(hex) = text.trim().strip_prefix('#') {
+        let all = u32::from_str_radix(hex, 16).ok().filter(|_| hex.len() == 6)?;
+        let [_, r, g, b] = all.to_be_bytes();
+        return Some([r, g, b]);
+    }
+    let inside = text.trim().strip_prefix("rgb")?.trim_start_matches('a').strip_prefix('(')?.strip_suffix(')')?;
+    let parts: Vec<f64> = inside.split(',').map(|p| p.trim().parse().ok()).collect::<Option<_>>()?;
+    let [r, g, b, more @ ..] = parts.as_slice() else { return None };
+    (more.first() != Some(&0.0)).then(|| [*r, *g, *b].map(|v| v.clamp(0.0, 255.0) as u8))
 }
 
 fn check_name(name: &str) -> Result<(), Said> {

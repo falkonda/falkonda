@@ -138,11 +138,12 @@ pub fn too_tall(board: &Board) -> Vec<Broken> {
     out
 }
 
-/// What is not as a person wants it: places of parts, and their heights. And what keeps a module out of its
+/// What is not as a person wants it: places of parts, how far they are from others, and their heights. And what keeps a module out of its
 /// rows of pins.
 pub fn broken(board: &Board) -> Vec<Broken> {
     let mut out = crate::wish::misplaced(board);
     out.extend(too_tall(board));
+    out.extend(crate::distance::too_near(board));
     out.extend(crate::plugged::misfits(board).into_iter().map(|m| Broken { node: m.node, text: m.text }));
     out
 }

@@ -3,6 +3,7 @@
 use ecad_say::{Said, say, word};
 use super::Ready;
 use super::chips::Way;
+use super::pair::pairs;
 use super::supply::{Figures, Supply, Worked, work_out, work_out_with};
 
 /// What counts most. Without a word about it, a bit of everything.
@@ -19,8 +20,8 @@ pub enum Wish {
 /// One of the answers.
 #[derive(Clone, Debug)]
 pub struct Offer {
-    /// The name of the chip.
-    pub chip: &'static str,
+    /// The name of the chip, or of both, as `SGM61137A + SGM2212`.
+    pub chip: String,
     /// How it works, in a word or two.
     pub kind: &'static str,
     /// What it is better at than the others here: `quietest`, `coolest`, `smallest`, `cheapest`.
@@ -34,7 +35,9 @@ const MOST: usize = 3;
 
 /// The best supplies for this, the one to take first. The error says in words what does not fit.
 pub fn offers(ask: Supply, wish: Wish) -> Result<Vec<Offer>, Said> {
-    let mut all = work_out(&ask)?;
+    let alone = work_out(&ask);
+    let mut all = if wish == Wish::Quiet { pairs(&ask) } else { Vec::new() };
+    all.extend(alone?);
     let least = |of: fn(&Figures) -> f64| all.iter().map(|w| of(&w.figures)).fold(f64::MAX, f64::min).max(1e-9);
     let (loss, area) = (least(|f| f.loss), least(|f| f.area));
     let gives = ask.output * ask.current;
@@ -86,12 +89,13 @@ pub fn offer_with(ask: Supply, chip: &str) -> Result<Offer, Said> {
     work_out_with(&ask, chip).map(|w| told(vec![w]).remove(0))
 }
 
-fn kind(way: Way) -> &'static str {
+pub(super) fn kind(way: Way) -> &'static str {
     match way {
         Way::Linear => word!("Linear"),
         Way::Down => word!("Switched, down"),
         Way::DownWithDiode => word!("Switched, diode"),
         Way::Up => word!("Switched, up"),
+        Way::Both => word!("Up and down"),
     }
 }
 
@@ -104,10 +108,16 @@ fn told(all: Vec<Worked>) -> Vec<Offer> {
         ways.iter().filter(|w| wins(w.1)).map(|w| w.0).collect()
     };
     let bests: Vec<Vec<&'static str>> = (0..figures.len()).map(best).collect();
-    all.into_iter().zip(bests).map(|(w, best)| Offer { chip: w.chip.name, kind: kind(w.chip.way), best, figures: w.figures, ready: w.ready }).collect()
+    all.into_iter().zip(bests).map(|(w, best)| Offer { chip: w.name, kind: w.kind, best, figures: w.figures, ready: w.ready }).collect()
 }
 
 impl Figures {
+    /// How efficient it is, such as `89 to 92%`.
+    pub fn percent(&self) -> Said {
+        let (a, b) = (100.0 * self.efficiency.0.min(self.efficiency.1), 100.0 * self.efficiency.0.max(self.efficiency.1));
+        if a.round() == b.round() { Said::measure(format!("{a:.0}%")) } else { say!("{a:.0} to {b:.0}%") }
+    }
+
     /// `low`, `medium` or `high`.
     pub fn price_class(&self) -> &'static str {
         [word!("low"), word!("medium"), word!("high")][usize::from(self.price.clamp(1, 3)) - 1]
@@ -117,19 +127,19 @@ impl Figures {
 /// What to compare them by, line by line: its name, and what each of them has there.
 pub fn table(all: &[Offer]) -> Vec<(&'static str, Vec<Said>)> {
     let row = |name, of: fn(&Figures) -> Said| (name, all.iter().map(|o| of(&o.figures)).collect());
-    let milli = |v: f64| if v > 0.0 { Said::measure(format!("{:.1} mV", 1e3 * v)) } else { say!("None") };
+    let milli = |v: f64| if v > 0.0 { Said::measure(format!("{:.*} mV", if v < 1e-3 { 2 } else { 1 }, 1e3 * v)) } else { say!("None") };
+    let dips = |v: f64| if v > 0.0 { say!("about {:.0} mV", 1e3 * v) } else { say!("Not known") };
     let quiet: Vec<Said> = all.iter().map(|o| milli(o.figures.ripple)).collect();
     let before: Vec<Said> = all.iter().map(|o| milli(o.figures.input_ripple)).collect();
     vec![
         (word!("How it works"), all.iter().map(|o| Said::known(o.kind)).collect()),
-        row(word!("Efficiency"), |f| {
-            let (a, b) = (100.0 * f.efficiency.0.min(f.efficiency.1), 100.0 * f.efficiency.0.max(f.efficiency.1));
-            if a.round() == b.round() { Said::measure(format!("{a:.0}%")) } else { say!("{a:.0} to {b:.0}%") }
-        }),
+        row(word!("Efficiency"), Figures::percent),
         row(word!("Heat"), |f| Said::measure(format!("{:.2} W", f.loss))),
         row(word!("Chip gets"), |f| Said::measure(format!("{:.0} °C", f.hot))),
         (word!("Output ripple"), quiet),
         (word!("Input ripple"), before),
+        (word!("Phase margin"), all.iter().map(|o| o.figures.steady.words()).collect()),
+        (word!("Dips if load jumps"), all.iter().map(|o| dips(o.figures.dips)).collect()),
         row(word!("Room on the board"), |f| Said::measure(format!("{:.0} mm²", f.area))),
         row(word!("Parts"), |f| Said::measure(f.parts.to_string())),
         row(word!("Price"), |f| Said::known(f.price_class())),

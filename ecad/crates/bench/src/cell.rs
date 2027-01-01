@@ -45,44 +45,49 @@ impl Bench<'_> {
         const STEP: f64 = 0.02;
         let mut out = Vec::new();
         for (i, input) in self.inputs.iter().enumerate().filter(|(_, input)| input.cells > 0) {
-            let cells = input.cells as f64;
-            // The battery itself gets lower, which is no fault.
-            let mut watched: Vec<_> = self.supplies(most);
-            watched.retain(|s| {
-                let is_good = s.wanted.is_some_and(|w| w.abs() > 0.5 && s.volts / w >= LEAST);
-                is_good && !s.from.is_empty() && self.is_made(s)
-            });
-            let low = |state: &State| {
-                let mut found = watched.iter().filter_map(|s| {
-                    let part = state.volts[s.net.0 as usize] / s.wanted?;
-                    (part < LEAST).then_some((s.net, part))
-                });
-                let first = found.next()?;
-                Some(found.fold(first, |a, b| if b.1 < a.1 { b } else { a }).0)
-            };
-            let at = |volts: f64| {
-                let own = |input: usize| (input == i).then_some(volts * cells);
-                self.run_changed(Work::Most, &self.fed_with(own), Some(most))
-            };
-            let Some(mut net) = low(&at(EMPTY)?) else { continue };
-            let (mut bad, mut good) = (EMPTY, (input.volts / cells).max(USUAL));
-            if low(&at(good)?).is_some() {
-                continue;
-            }
-            let mut volts = 0.0;
-            while good - bad > STEP {
-                let middle = (bad + good) / 2.0;
-                let state = at(middle)?;
-                match low(&state) {
-                    Some(found) => {
-                        (bad, net, volts) = (middle, found, state.volts[found.0 as usize])
-                    }
-                    None => good = middle,
-                }
-            }
-            out.push(Fades { input: i, net, below: good * cells, volts });
+            let cells = f64::from(input.cells);
+            let ends = [EMPTY * cells, input.volts.max(USUAL * cells)];
+            out.extend(self.fade(most, i, ends, STEP * cells)?);
         }
         Ok(out)
+    }
+
+    /// The first supply that gets too low while the battery at an input goes down from `usual` to `empty` volts, found to
+    /// a `step`.
+    pub(crate) fn fade(&self, most: &State, i: usize, [empty, usual]: [f64; 2], step: f64) -> Result<Option<Fades>, String> {
+        // The battery itself gets lower, which is no fault.
+        let mut watched: Vec<_> = self.supplies(most);
+        watched.retain(|s| {
+            let is_good = s.wanted.is_some_and(|w| w.abs() > 0.5 && s.volts / w >= LEAST);
+            is_good && !s.from.is_empty() && self.is_made(s)
+        });
+        let low = |state: &State| {
+            let mut found = watched.iter().filter_map(|s| {
+                let part = state.volts[s.net.0 as usize] / s.wanted?;
+                (part < LEAST).then_some((s.net, part))
+            });
+            let first = found.next()?;
+            Some(found.fold(first, |a, b| if b.1 < a.1 { b } else { a }).0)
+        };
+        let at = |volts: f64| {
+            let own = |input: usize| (input == i).then_some(volts);
+            self.run_changed(Work::Most, &self.fed_with(own), Some(most))
+        };
+        let Some(mut net) = low(&at(empty)?) else { return Ok(None) };
+        let (mut bad, mut good) = (empty, usual);
+        if low(&at(good)?).is_some() {
+            return Ok(None);
+        }
+        let mut volts = 0.0;
+        while good - bad > step {
+            let middle = (bad + good) / 2.0;
+            let state = at(middle)?;
+            match low(&state) {
+                Some(found) => (bad, net, volts) = (middle, found, state.volts[found.0 as usize]),
+                None => good = middle,
+            }
+        }
+        Ok(Some(Fades { input: i, net, below: good, volts }))
     }
 
     /// Whether a regulator holds a supply, so that it should not follow the battery.

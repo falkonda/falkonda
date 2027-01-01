@@ -9,5 +9,9 @@ rust-version.workspace = true
 [dependencies]
 rayon.workspace = true
 
+# So that heavy work gives way to the window.
+[target.'cfg(target_os = "linux")'.dependencies]
+rustix = { version = "1.1", features = ["process"] }
+
 [lints]
 workspace = true

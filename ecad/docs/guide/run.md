@@ -88,6 +88,9 @@ You want to know if a filter filters, long before you place a single part.
 | **Frequencies** | What does the filter let through? |
 | **Sweep** | From which input voltage on does it work? |
 
+**Want to look closer?** The wheel zooms along the axis. **Scale** above a plot sets from where to where it goes, and whether by powers of ten.
+**Powers of ten along the axis** does the same for time and frequencies. *After 0.8.0*
+
 **Which value is best?** **Values** tries several values of a part at once and draws all curves. **Tolerances** shows how far real parts move the result, and
 which one matters. So you pay for one good resistor, and not for ten.
 
@@ -125,6 +128,32 @@ part of yours really takes, you can tell it: [Power and heat](power-and-heat.md)
 first boards have, a wrong pin, a missing resistor, a supply that is too weak, all show here.
 
 What else can be tried: [how warm it gets](power-and-heat.md), and [what happens when something breaks](what-can-go-wrong.md).
+
+## Compare with a measurement
+
+*Comes after 0.8.0.*
+
+Save what your oscilloscope or logic analyser shows as a file, and drop it onto the board or the schematic. The measured curves
+lie over the simulated ones. Which channel was where, and when, is found by itself.
+
+![What an oscilloscope measured lies over the running board](../pictures/measured.webp)
+
+- White is measured, green is simulated. What differs is marked, with the likely reason, such as "rises slower: 158 pF more
+  than thought at R5".
+- In a schematic it also tries other values of the parts, and names those that would explain it.
+- I²C, SPI and serial ports are read out as text, and it says whether the simulated board says the same.
+- **Show it** goes to the place where both are furthest apart.
+- Was the tip somewhere else? Click the net on the board, then the button beside the channel.
+- The board runs as you set it: its program, its buttons and what its sensors feel. Set it like the real one was.
+
+It takes CSV files of Rigol, Siglent, Tektronix, Keysight, Rohde & Schwarz, LeCroy, PicoScope, Digilent, Saleae, Hantek, GW Instek
+and sigrok, most other tables with times, sessions of sigrok (`.sr`), VCD and WAV. A file without times needs to be told how
+far its samples are apart: `ecad measured file.csv --sampled 1us`.
+
+As a command: `ecad live board.kicad_pcb --measured scope.csv`, or `ecad simulate circuit.kicad_sch --measured scope.csv`. Where a tip
+was is told with `--as CH1=/SCL`. `ecad measured scope.csv` only reads a file, without a board.
+
+A likely reason is a guess from the shape of the curve. The tip and the cable of the instrument add some 10 pF themselves.
 
 ## As a command
 

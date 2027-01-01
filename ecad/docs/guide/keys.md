@@ -55,6 +55,7 @@ Falkonda's own.
 | `Shift F12` | return current path |
 | `Shift F5` | check in enclosure |
 | `Alt A` | lifetime: what ages, and when |
+| `Alt B` | battery life: how many days, after 0.8.0 |
 | `Alt F12` | failure analysis: break each part once |
 | `Ctrl M` | fabrication files (Gerber) |
 | `Ctrl P` | print, or make a PDF |
@@ -108,6 +109,8 @@ Falkonda's own.
 ## Your own keys
 
 *Comes after 0.8.0.*
+
+![The slot gets the keys Y and S, and they work at once](../pictures/own-keys.webp)
 
 1. Open **Keyboard shortcuts** with `Ctrl K` and "keys". It shows the keys of every tool.
 2. Click on them and press others: one, or up to three one after the other, such as `P` and then `W`.

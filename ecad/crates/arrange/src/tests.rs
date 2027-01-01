@@ -1301,7 +1301,7 @@ fn a_review_tells_good_places_from_bad_ones() {
     board.edit("Place", |e| best.apply(e)).unwrap();
     let good = review(&board, Roles::of(&board));
     // Ten parts on 40 x 30 mm: how empty the board is does not count here.
-    let placed = review::Review { checks: good.checks.iter().filter(|c| c.habit != Habit::Size).cloned().collect() };
+    let placed = review::Review { checks: good.checks.iter().filter(|c| c.habit != Habit::Size).cloned().collect(), ..Default::default() };
     assert!(placed.points() > 9.0, "{good:#?}");
     // A capacitor far away from its pin, at the edge.
     let c1 = node(&board, "C1");
@@ -1880,4 +1880,50 @@ fn a_board_much_larger_than_its_parts_loses_points() {
     let (small, large) = (size(16, 18).unwrap(), size(16, 60).unwrap());
     assert!(small.0 > 0.4 && large == (0.0, 1), "{small:?} {large:?}");
     assert!(size(4, 60).is_none());
+}
+
+/// A converter with its coil beside a compass, and a part with a field.
+fn beside_a_coil(field: &str) -> Board {
+    let part = |lib: &str, name: &str, value: &str, half: f64, more: &str, pads: &[(&str, f64, f64, &str, &str)]| {
+        let pads: String = pads.iter().map(|(n, x, y, net, pin)| format!(r#"(pad "{n}" smd rect (at {x} {y}) (size 0.8 0.6) (layers "F.Cu") (net "{net}") (pinfunction "{pin}"))"#)).collect();
+        format!(r#"(footprint "{lib}" (layer "F.Cu") (at -20 5) (property "Reference" "{name}" (at 0 0) (layer "F.Fab")) (property "Value" "{value}" (at 0 0) (layer "F.Fab")) {more}
+            (fp_rect (start -{half} -{half}) (end {half} {half}) (stroke (width 0.05) (type solid)) (fill no) (layer "F.CrtYd")) {pads})"#)
+    };
+    let all = part("Package_TO_SOT_SMD:SOT-23-6", "U2", "TPS54331", 1.8, "", &[
+        ("1", -1.1, -1.0, "GND", "GND"), ("2", -1.1, 0.0, "SW", "SW"), ("3", -1.1, 1.0, "+5V", "VIN"), ("4", 1.1, 1.0, "+3V3", "FB"),
+    ]) + &part("Inductor_SMD:L_4x4", "L1", "4.7uH", 2.2, "", &[("1", -1.6, 0.0, "SW", "1"), ("2", 1.6, 0.0, "+3V3", "2")])
+        + &part("Package_LGA:LGA-16", "U3", "QMC5883L", 1.6, "", &[("1", -1.1, 0.0, "+3V3", "VDD"), ("2", 1.1, 0.0, "GND", "GND")])
+        + &part("Resistor_SMD:R_0603", "R9", "10k", 0.8, field, &[("1", -0.8, 0.0, "+3V3", "1"), ("2", 0.8, 0.0, "GND", "2")]);
+    let text = board().doc.write(Default::default());
+    let end = text.rfind(')').unwrap();
+    Board::parse(format!("{}{all})", &text[..end])).unwrap()
+}
+
+#[test]
+fn parts_stay_far_from_what_disturbs_them() {
+    let field = r#"(property "Far from" "L1 14 mm, U3" (at 0 0) (layer "F.Fab"))"#;
+    let (board, _) = placed(beside_a_coil(field));
+    let all = distances(&board, Roles::of(&board));
+    let of = |a: &str, b: &str| all.iter().find(|k| k.names == [a, b]).unwrap_or_else(|| panic!("{a} and {b}: {all:?}"));
+    let compass = of("U3", "L1");
+    assert!(matches!(compass.why, Why::Magnet { .. }) && compass.needs == 10.0 && compass.is_kept(), "{compass:?}");
+    assert!(of("R9", "L1").is >= 14.0 && of("R9", "U3").is >= distance::USUAL, "{all:?}");
+    assert!(tall::broken(&board).is_empty(), "{:?}", tall::broken(&board));
+    // Nobody thinks that a coil disturbs its own converter.
+    assert!(all.iter().all(|k| k.names != ["U2", "L1"]));
+}
+
+#[test]
+fn says_what_a_part_loses_that_is_too_near() {
+    let field = r#"(property "Far from" "L1, U77" (at 0 0) (layer "F.Fab"))"#;
+    // All of them lie on one heap.
+    let board = beside_a_coil(field);
+    let told: Vec<String> = tall::broken(&board).into_iter().map(|b| b.text.into()).filter(|t: &String| t.contains("R9")).collect();
+    assert_eq!(told, [
+        "R9 is only 0.0 mm from L1, and its field Far from wants 10",
+        "R9 is to stay far from U77, but there is no such part",
+    ]);
+    let all = distances(&board, Roles::of(&board));
+    let compass = all.iter().find(|k| k.names == ["U3", "L1"]).unwrap();
+    assert!(!compass.is_kept() && compass.says().contains("compass"), "{}", compass.says().english());
 }

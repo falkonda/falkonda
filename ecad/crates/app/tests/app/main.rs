@@ -1,6 +1,7 @@
 //! Uses the app as a person would, without a window.
 
 mod ages;
+mod battery;
 mod aide;
 mod add_parts;
 mod analyzer;
@@ -32,6 +33,7 @@ mod even;
 mod fanout;
 mod stroke;
 mod supplies;
+mod steady;
 mod filling;
 mod film;
 mod fit_case;
@@ -41,6 +43,8 @@ mod hand;
 mod inside;
 mod jobs;
 mod keep;
+mod large;
+mod large_board;
 mod lay;
 mod lengths;
 mod live;
@@ -50,6 +54,7 @@ mod loose;
 mod make;
 mod many;
 mod make_part;
+mod measured;
 mod newer;
 mod noise;
 mod number;

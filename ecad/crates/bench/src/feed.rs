@@ -116,7 +116,11 @@ pub(crate) fn outputs(v: &View, rails: &Rails, part: u32) -> Vec<Output> {
         }
     };
     let bonds = v.roles.bonds.iter();
-    let coils = bonds.filter(|b| b.kind == BondKind::Switching && b.to.part == part);
+    // A small coil that keeps noise from a supply pin, or fits an antenna, isn't one that a regulator switches.
+    let is_radio = matches!(v.processor(part), Some(ecad_mcu::Chip::Esp(_)));
+    let takes_power = |r: PadRef| ["VDD", "VCC", "AVDD", "AVCC"].iter().any(|w| v.pin(r).starts_with(w));
+    let is_coil = |b: &&ecad_roles::Bond| b.kind == BondKind::Switching && b.to.part == part && !is_radio && !takes_power(b.to);
+    let coils = bonds.filter(is_coil);
     let mut steps_up = false;
     for bond in coils {
         let Some(far) = v.roles.other_side(bond.from) else { continue };
