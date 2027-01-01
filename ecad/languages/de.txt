@@ -1040,6 +1040,21 @@ The board gave it up.
 
 # ---- copper
 
+Lines
+~ Linien
+
+Tracks
+~ Leiterbahnen
+
+Filled rectangles
+~ Gefüllte Rechtecke
+
+Filled shapes
+~ Gefüllte Formen
+
+Dashed outlines
+~ Gestrichelte Umrisse
+
 Cavities in the board for embedded parts, which KiCad boards can not have
 ~ Aussparungen für eingebettete Bauteile, die es in KiCad-Leiterplatten nicht gibt
 
@@ -1082,7 +1097,13 @@ Parts of the file are damaged and could not be read
 Nets without a name got one
 ~ Netze ohne Namen haben einen bekommen
 
+{1} on layers the board does not have
+~ {1} auf Lagen, die die Leiterplatte nicht hat
+
 # ---- pads
+
+Pads
+~ Pads
 
 Square holes became round ones of the same width, as KiCad boards have no square ones
 ~ Eckige Bohrungen wurden zu runden derselben Breite, da KiCad-Leiterplatten keine eckigen haben
@@ -1116,6 +1137,9 @@ Differential pairs that are not seen as such here, as their nets do not differ i
 ~ Differenzialpaare, die hier nicht als solche erkannt werden, da sich ihre Netze nicht durch + und - oder P und N unterscheiden
 
 # ---- texts
+
+Texts
+~ Texte
 
 Barcodes without a size
 ~ Barcodes ohne Größe
@@ -2586,6 +2610,9 @@ the next layer is too close for a drill to stop in between
 {holes} from {1} to {2}, {3} mm wide
 ~ {holes} von {1} nach {2}, {3} mm breit
 
+HOW FAST THE SIGNALS ARE
+~ WIE SCHNELL DIE SIGNALE SIND
+
 A board does not say it. Set the speed that yours have
 ~ Die Leiterplatte sagt das nicht. Stellen Sie die Geschwindigkeit Ihrer Signale ein
 
@@ -2686,6 +2713,9 @@ Fine as it is
 
 A lot, as a ground should have
 ~ Viel, wie es bei Masse sein soll
+
+LAYERS THAT GET DOTS
+~ LAGEN, DIE PUNKTE BEKOMMEN
 
 by itself
 ~ von selbst
@@ -4385,9 +4415,6 @@ Size
 
 Copper layers
 ~ Kupferlagen
-
-Tracks
-~ Leiterbahnen
 
 Vias
 ~ Vias
@@ -6598,9 +6625,6 @@ yes
 
 Locked
 ~ Gesperrt
-
-Pads
-~ Pads
 
 Still to connect
 ~ Noch zu verbinden
@@ -9042,6 +9066,9 @@ Trombone
 Sawtooth
 ~ Sägezahn
 
+{1} pair
+~ {1} Paar
+
 {1} ps
 ~ {1} ps
 
@@ -10049,6 +10076,9 @@ Load all, {1}
 Works offline
 ~ Funktioniert offline
 
+Address of a pack: https://…
+~ Adresse eines Pakets: https://…
+
 A pack that came as a file is dropped here. Of one with an address, a part is loaded when you take it. Load all of it to work without a network.
 ~ Ein Paket, das als Datei kam, wird hierher gezogen. Von einem mit Adresse wird ein Bauteil geladen, wenn Sie es nehmen. Laden Sie es ganz, um ohne Netzwerk zu arbeiten.
 
@@ -10147,6 +10177,9 @@ Save the file…
 
 Make the pack
 ~ Paket erstellen
+
+Type the address of the pack first. It begins with https://
+~ Geben Sie zuerst die Adresse des Pakets ein. Sie beginnt mit https://
 
 {name} is ready to be sent
 ~ {name} ist bereit zum Senden
@@ -10481,6 +10514,9 @@ A choice is written into the board, for the factory too. Undo takes it back. Los
 Drop a design to open it, parts to add them, a drawing for the board's edge, or a whole folder
 ~ Ziehen Sie einen Entwurf hierher, um ihn zu öffnen, Bauteile, um sie hinzuzufügen, eine Zeichnung für den Rand der Leiterplatte oder einen ganzen Ordner
 
+edited
+~ geändert
+
 Ctrl K
 ~ Strg K
 
@@ -10734,14 +10770,23 @@ as nets that have tracks stay where they are
 {1} instead of {2}
 ~ {1} statt {2}
 
+THESE MOVE
+~ DIESE WECHSELN
+
 {1}: {2} instead of {3}
 ~ {1}: {2} statt {3}
+
+THESE STAY, UNLESS YOU SAY ANY PIN WILL DO
+~ DIESE BLEIBEN, AUSSER SIE ERLAUBEN JEDEN PIN
 
 {1} on {2}
 ~ {1} auf {2}
 
 Also nets with tracks, which are then laid again
 ~ Auch Netze mit Leiterbahnen, die dann neu verlegt werden
+
+THESE STAY
+~ DIESE BLEIBEN
 
 # ---- plain
 
@@ -12688,9 +12733,6 @@ Names of parts
 Footprints and fields
 ~ Footprints und Felder
 
-Texts
-~ Texte
-
 The schematic was closed meanwhile
 ~ Der Schaltplan wurde inzwischen geschlossen
 
@@ -13141,6 +13183,9 @@ costs more
 
 Its page says nothing about such boards.
 ~ Auf seiner Seite steht nichts über solche Leiterplatten.
+
+chosen
+~ gewählt
 
 Take limits
 ~ Grenzen übernehmen
@@ -14002,6 +14047,9 @@ Solder mask
 Its case
 ~ Gehäuse dazu
 
+{1}. {2}.
+~ {1}. {2}.
+
 The graphics card cannot show this board in 3D
 ~ Die Grafikkarte kann diese Leiterplatte nicht in 3D zeigen
 
@@ -14382,6 +14430,9 @@ Only {a} with {b}, which you selected
 The {1} pads you selected on {part} do the same
 ~ Die {1} ausgewählten Pads von {part} tun dasselbe
 
+THESE MAY CHANGE
+~ DIESE DÜRFEN WECHSELN
+
 # ---- switch_on
 
 Plus
@@ -14461,9 +14512,6 @@ Not as it should be
 
 Switch off. Probably one of these, the likeliest first:
 ~ Schalten Sie aus. Wahrscheinlich eines davon, das Wahrscheinlichste zuerst:
-
-{1}. {2}.
-~ {1}. {2}.
 
 {1} more would fit too
 ~ {1} weitere würden auch passen
@@ -14634,8 +14682,8 @@ Take in newer parts
 {n} part is as in the shared library now. {undo} takes it back|{n} parts are as in the shared library now. {undo} takes it back
 ~ {n} Bauteil ist jetzt wie in der gemeinsamen Bibliothek. {undo} nimmt es zurück|{n} Bauteile sind jetzt wie in der gemeinsamen Bibliothek. {undo} nimmt es zurück
 
-They could not be taken in: {e}
-~ Sie konnten nicht übernommen werden: {e}
+They could not be taken in: {1}
+~ Sie konnten nicht übernommen werden: {1}
 
 Newer in the shared library
 ~ Neuer in der gemeinsamen Bibliothek
@@ -14667,8 +14715,8 @@ Take in {1} parts
 . It is among your own parts now
 ~ . Es ist jetzt bei Ihren eigenen Bauteilen
 
-{id} could not be saved in {1}: {why}{more}
-~ {id} konnte nicht in {1} gespeichert werden: {why}{more}
+{id} could not be saved in {1}: {2}{more}
+~ {id} konnte nicht in {1} gespeichert werden: {2}{more}
 
 {1}, {c} times
 ~ {1}, {c}-mal
@@ -16231,6 +16279,9 @@ No library has the footprint named for
 and others
 ~ und andere
 
+.
+~ . 
+
 {gap}{what} {1}{more}
 ~ {gap}{what} {1}{more}
 
@@ -16400,6 +16451,9 @@ Build it as {1}
 At most
 ~ Höchstens
 
+any
+~ egal
+
 Anywhere on the board
 ~ Überall auf der Leiterplatte
 
@@ -16486,6 +16540,15 @@ The whole board
 
 Most tracks of a layer run
 ~ Die meisten Leiterbahnen einer Lage verlaufen
+
+down
+~ nach unten
+
+across
+~ waagerecht
+
+freely
+~ frei
 
 A via is worth
 ~ Ein Via ist so viel wert
@@ -17310,6 +17373,17 @@ The wishes cost nothing
 
 The wishes cost something: {1}
 ~ Die Wünsche kosten etwas: {1}
+
+# ---- lib
+
+{what} of {1}
+~ {what} von {1}
+
+pad {1} of {2}
+~ Pad {1} von {2}
+
+copper
+~ Kupfer
 
 # ---- dots
 
@@ -18801,8 +18875,8 @@ its program uses what is missing: {1}
 a motor got lost
 ~ ein Motor ging verloren
 
-the program uses what is missing: {misses}
-~ das Programm benutzt, was fehlt: {misses}
+the program uses what is missing: {1}
+~ das Programm verwendet, was fehlt: {1}
 
 has no diodes in it against the kick of a motor, and there are none at its outputs. Without two at each it breaks sooner or later
 ~ hat keine Dioden gegen die Spannungsspitze eines Motors, und an seinen Ausgängen sind auch keine. Ohne zwei an jedem geht es früher oder später kaputt
@@ -20606,6 +20680,11 @@ this item cannot be on a net
 this item cannot be filled
 ~ dieses Element lässt sich nicht füllen
 
+# ---- motion
+
+pictures cannot be put on the other side yet
+~ Bilder lassen sich noch nicht auf die andere Seite legen
+
 # ---- place
 
 a footprint that was made larger or smaller
@@ -20615,6 +20694,21 @@ a footprint that was made larger or smaller
 
 a variant needs a name
 ~ eine Variante braucht einen Namen
+
+only the schematic can leave a part off the board
+~ nur der Schaltplan kann ein Bauteil von der Leiterplatte weglassen
+
+this file cannot say what is left out of simulations
+~ diese Datei kann nicht angeben, was in Simulationen ausgelassen wird
+
+parts have one name in all variants
+~ Bauteile haben in allen Varianten einen Namen
+
+this needs a file of KiCad 8 or newer: save it there once
+~ dafür ist eine Datei von KiCad 8 oder neuer nötig: Speichern Sie sie dort einmal
+
+this file has delays in an old form: save it with KiCad 10 once
+~ diese Datei hat Laufzeiten in einer alten Form: Speichern Sie sie einmal mit KiCad 10
 
 # ---- layers
 
@@ -20634,6 +20728,20 @@ Pads without a connection had no copper on this layer. KiCad does this on all in
 
 Pads whose padstack is missing in the file
 ~ Pads, deren Padstack in der Datei fehlt
+
+# ---- mod
+
+Tracks or vias lie in areas that forbid them, so these areas now allow them
+~ Leiterbahnen oder Vias liegen in Bereichen, die sie verbieten, deshalb erlauben diese Bereiche sie jetzt
+
+Tracks without a width
+~ Leiterbahnen ohne Breite
+
+Vias whose padstack is missing in the file
+~ Vias, deren Padstack in der Datei fehlt
+
+Vias without a hole are pads now
+~ Vias ohne Bohrung sind jetzt Pads
 
 # ---- models
 
@@ -20880,6 +20988,9 @@ This archive of CADSTAR has nothing in it. Export it again: File, Export, with C
 
 This archive of CADSTAR is damaged, or ends too early. Export it again: File, Export, with CADSTAR PCB Archive or CADSTAR Schematic Archive as the format
 ~ Dieses Archiv von CADSTAR ist beschädigt oder endet zu früh. Exportieren Sie es noch einmal: File, Export, mit CADSTAR PCB Archive oder CADSTAR Schematic Archive als Format
+
+CADSTAR does not measure silkscreen against pads, other silkscreen and the board edge, so those checks of KiCad are off
+~ CADSTAR misst den Abstand des Bestückungsdrucks zu Pads, anderem Bestückungsdruck und dem Platinenrand nicht, deshalb sind diese Prüfungen von KiCad aus
 
 # ---- library
 
@@ -21987,6 +22098,9 @@ This is an XML export of DipTrace. Open the file that DipTrace itself saves (.di
 
 This file of DipTrace is damaged, or its version ({version}) is one that cannot be read yet. Saving it with another version of DipTrace can help
 ~ Diese Datei von DipTrace ist beschädigt, oder ihre Version ({version}) kann noch nicht gelesen werden. Es kann helfen, sie mit einer anderen Version von DipTrace zu speichern
+
+DipTrace does not measure silkscreen against pads, other silkscreen and the board edge, so those checks of KiCad are off
+~ DipTrace misst den Abstand des Bestückungsdrucks zu Pads, anderem Bestückungsdruck und dem Platinenrand nicht, deshalb sind diese Prüfungen von KiCad aus
 
 # ---- library
 
@@ -23450,10 +23564,19 @@ Copper areas that are set to have no copper stay empty until they are filled
 Copper areas of nets without pads only keep other copper away. They are now areas where no copper is poured
 ~ Kupferflächen von Netzen ohne Pads halten nur anderes Kupfer fern. Sie sind jetzt Bereiche, in die kein Kupfer gefüllt wird
 
-# ---- library
+# ---- lib
 
 Files that could not be read
 ~ Dateien, die nicht lesbar waren
+
+The footprints of the parts are not in the file, only their names. Each part has the name in its field "Package"
+~ Die Footprints der Bauteile sind nicht in der Datei, nur ihre Namen. Jedes Bauteil hat den Namen in seinem Feld "Package"
+
+EasyEDA does not tell pins that give power from those that take it, so the check for power inputs without a supply is off
+~ EasyEDA unterscheidet nicht zwischen Pins, die Strom liefern, und solchen, die ihn aufnehmen, deshalb ist die Prüfung auf Versorgungseingänge ohne Versorgung aus
+
+EasyEDA does not check the silkscreen, nor how near holes and copper are to each other and to the board's edge. These checks are off, and can be turned on in the board setup
+~ EasyEDA prüft weder den Bestückungsdruck noch, wie nah Bohrungen und Kupfer einander und dem Platinenrand sind. Diese Prüfungen sind aus und lassen sich in den Einstellungen der Leiterplatte einschalten
 
 # ---- draw
 
@@ -23523,10 +23646,21 @@ Things inside of symbols that have no place here
 Symbols for nets, ports and page frames are left out, because we have our own
 ~ Symbole für Netze, Ports und Zeichnungsrahmen sind weggelassen, weil es hier eigene gibt
 
+# ---- mod
+
+Parts of EasyEDA often call all their pins inputs, and do not tell those that give power, so the checks for inputs without a source are off
+~ Bauteile von EasyEDA bezeichnen oft alle ihre Pins als Eingänge und geben nicht an, welche Strom liefern, deshalb sind die Prüfungen auf Eingänge ohne Quelle aus
+
+EasyEDA does not check the silkscreen. These checks are off, and can be turned on in the board setup
+~ EasyEDA prüft den Bestückungsdruck nicht. Diese Prüfungen sind aus und lassen sich in den Einstellungen der Leiterplatte einschalten
+
 # ---- sheet
 
 Units of parts that are on no sheet, in the original too
 ~ Einheiten von Bauteilen, die auf keinem Blatt sind, auch im Original nicht
+
+Power symbols without a name
+~ Versorgungssymbole ohne Namen
 
 Ports without a name, in the original too
 ~ Ports ohne Namen, auch im Original
@@ -23718,9 +23852,6 @@ bare steel
 
 brass
 ~ Messing
-
-copper
-~ Kupfer
 
 glass
 ~ Glas
@@ -23969,9 +24100,6 @@ to the left
 
 up
 ~ nach oben
-
-down
-~ nach unten
 
 The opening is large enough: move it {by}.
 ~ Die Öffnung ist groß genug: {by} verschieben.
@@ -25306,9 +25434,6 @@ a via of {n}
 a hole of {1}
 ~ eine Bohrung von {1}
 
-pad {1} of {2}
-~ Pad {1} von {2}
-
 {what} is {text}
 ~ {what} ist {text}
 
@@ -25368,6 +25493,14 @@ The film has a sharp corner on the inside of its outline, where it tears. Round 
 
 The film has sharp corners on the inside of its outline, where it tears. Round them with 1.5 mm or more
 ~ Die Folie hat innen im Umriss scharfe Ecken, und dort reißt sie. Mit 1,5 mm oder mehr abrunden
+
+# ---- flex
+
+Bend {1}
+~ Biegung {1}
+
+Stiffener {1}
+~ Versteifung {1}
 
 # ---- names
 
@@ -26681,6 +26814,30 @@ diode
 crystal
 ~ Quarz
 
+# ---- buffer
+
+this model only listens
+~ dieses Modell empfängt nur
+
+this model has no currents in the file
+~ dieses Modell hat keine Ströme in der Datei
+
+this model does not say how quick it is
+~ dieses Modell gibt nicht an, wie schnell es ist
+
+# ---- meet
+
+the network can't be worked out
+~ das Netzwerk lässt sich nicht berechnen
+
+the pins find no voltage that suits all of them
+~ die Pins finden keine Spannung, die zu allen passt
+
+# ---- open
+
+this is too large for an IBIS file
+~ das ist zu groß für eine IBIS-Datei
+
 # ---- builder
 
 Net labels that touch no wire, in the original too
@@ -27240,6 +27397,93 @@ its list has a form that we don't know, so nothing was changed
 its list cannot be written: {e}
 ~ seine Liste lässt sich nicht schreiben: {e}
 
+# ---- commands
+
+Files with models that are not beside the schematic. The commands for them are switched off with a * in front
+~ Dateien mit Modellen, die nicht neben dem Schaltplan liegen. Die Befehle dafür sind mit einem * davor ausgeschaltet
+
+Values that change step by step (.step) stay as a text, and the simulation takes the first one. Several values for a part are set in the panel there, or with --step
+~ Werte, die sich schrittweise ändern (.step), bleiben als Text stehen, und die Simulation nimmt den ersten. Mehrere Werte für ein Bauteil stellt man dort in der Seitenleiste ein oder mit --step
+
+Commands that only LTspice has. They are switched off with a * in front
+~ Befehle, die nur LTspice hat. Sie sind mit einem * davor ausgeschaltet
+
+Ways of LTspice to begin or end a run (startup, steady, nodiscard, step) that have no place here
+~ Arten von LTspice, einen Lauf zu beginnen oder zu beenden (startup, steady, nodiscard, step), die es hier nicht gibt
+
+# ---- library
+
+Models that LTspice keeps encrypted, so only LTspice can use them
+~ Modelle, die LTspice verschlüsselt hält, sodass nur LTspice sie verwenden kann
+
+# ---- model
+
+Parts without a model for the simulation, as nobody knows here which of their pins is which
+~ Bauteile ohne Modell für die Simulation, weil hier nicht bekannt ist, welcher ihrer Pins welcher ist
+
+Sources with a formula of Laplace, which the simulation does not know here. A run stops there and says so
+~ Quellen mit einer Laplace-Formel, die die Simulation hier nicht kennt. Ein Lauf hält dort an und sagt es
+
+Coils in a loop without any resistance. They have a milliohm for the simulation, as LTspice gives to each
+~ Spulen in einer Schleife ohne jeden Widerstand. Für die Simulation haben sie ein Milliohm, wie LTspice es jeder gibt
+
+Parts without a value, in LTspice too
+~ Bauteile ohne Wert, auch in LTspice
+
+Sources that play a sound file, which the simulation can't do here
+~ Quellen, die eine Audiodatei abspielen, was die Simulation hier nicht kann
+
+Coils with a core that saturates by the model of Chan, which the simulation does not know here
+~ Spulen mit einem Kern, der nach dem Modell von Chan sättigt, das die Simulation hier nicht kennt
+
+Parts whose model comes with LTspice, which is not on this computer. The simulation takes a usual model for each of them
+~ Bauteile, deren Modell mit LTspice kommt, das auf diesem Computer fehlt. Die Simulation nimmt für jedes davon ein übliches Modell
+
+Parts that LTspice has its own models for. Here they have models that do the same, written anew, in a file beside the schematic
+~ Bauteile, für die LTspice eigene Modelle hat. Hier haben sie neu geschriebene Modelle, die dasselbe tun, in einer Datei neben dem Schaltplan
+
+Parts whose model is in no file here
+~ Bauteile, deren Modell hier in keiner Datei ist
+
+Parts whose file with the model is not beside the schematic
+~ Bauteile, deren Datei mit dem Modell nicht neben dem Schaltplan liegt
+
+Chips whose model comes with LTspice. Amplifiers and other usual parts get a usual model in the simulation, others none
+~ Chips, deren Modell mit LTspice kommt. Verstärker und andere übliche Bauteile bekommen in der Simulation ein übliches Modell, andere keines
+
+Logic of LTspice that has no model here, so the simulation leaves it out
+~ Logik von LTspice, die hier kein Modell hat, sodass die Simulation sie auslässt
+
+Logic of LTspice. It has models that do the same here, written anew, in a file beside the schematic
+~ Logik von LTspice. Sie hat hier neu geschriebene Modelle, die dasselbe tun, in einer Datei neben dem Schaltplan
+
+# ---- parts
+
+Symbols whose model is in a file of its own. Put the file into the folder of the project and it simulates
+~ Symbole, deren Modell in einer eigenen Datei ist. Legen Sie die Datei in den Ordner des Projekts, dann wird es simuliert
+
+Symbols without pins, in LTspice too
+~ Symbole ohne Pins, auch in LTspice
+
+LTspice knows no footprints, so choose one for each part that goes on a board
+~ LTspice kennt keine Footprints. Wählen Sie also einen für jedes Bauteil, das auf eine Leiterplatte kommt
+
+# ---- sheet
+
+LTspice knows no footprints, so parts have none yet. Sources are not for the board
+~ LTspice kennt keine Footprints, deshalb haben Bauteile noch keine. Quellen gehören nicht auf die Leiterplatte
+
+Places that show a voltage or a current of the last run. The simulation here shows voltages on the page by itself
+~ Stellen, die eine Spannung oder einen Strom des letzten Laufs zeigen. Die Simulation hier zeigt Spannungen von selbst auf der Seite
+
+# ---- shelf
+
+Symbols that are neither beside the file nor known here. They are boxes with pins where wires end, so check them. With LTspice on this computer, or the .asy file beside the schematic, they come in as they are
+~ Symbole, die weder neben der Datei liegen noch hier bekannt sind. Sie sind Kästen mit Pins dort, wo Leitungen enden. Prüfen Sie sie also. Mit LTspice auf diesem Computer oder der .asy-Datei neben dem Schaltplan kommen sie so herein, wie sie sind
+
+LTspice is not on this computer, so its own symbols are drawn as they are here, with their pins in the same places
+~ LTspice ist nicht auf diesem Computer, deshalb sind seine eigenen Symbole so gezeichnet wie hier, mit ihren Pins an denselben Stellen
+
 # ---- board
 
 {name} has no board yet, so the plugs don't lie where they meet. Begin again once it has one, or place them by hand
@@ -27319,6 +27563,335 @@ The library has no counterpart of {1}. Choose its footprint in the schematic
 
 Nothing tells what kind of plug {1} is, so the new board got the same one and a cable
 ~ Nichts sagt, was für ein Stecker {1} ist, deshalb hat die neue Leiterplatte den gleichen bekommen, und ein Kabel
+
+# ---- mod
+
+the camera port
+~ der Kameraanschluss
+
+CAN
+~ CAN
+
+the fast I²C
+~ das schnelle I²C
+
+the converter from numbers to voltages (DAC)
+~ der Wandler von Zahlen in Spannungen (DAC)
+
+the port for memory cards (SDIO)
+~ der Anschluss für Speicherkarten (SDIO)
+
+the port for sound (SAI)
+~ der Anschluss für Ton (SAI)
+
+the display controller
+~ die Anzeigesteuerung
+
+memory outside (FMC)
+~ externer Speicher (FMC)
+
+memory outside (QUADSPI)
+~ externer Speicher (QUADSPI)
+
+the fast USB port
+~ der schnelle USB-Anschluss
+
+sound over I²S
+~ Ton über I²S
+
+converters that work together
+~ Wandler, die zusammenarbeiten
+
+There is no instruction
+~ Es gibt keinen Befehl
+
+Nothing is at the address {to}, asked for
+~ An der Adresse {to} ist nichts, angefragt
+
+The address {to} is no multiple of four, used
+~ Die Adresse {to} ist kein Vielfaches von vier, verwendet
+
+Division by zero
+~ Division durch null
+
+Numbers with a point, but their unit (FPU) is off
+~ Gleitkommazahlen, aber ihre Einheit (FPU) ist aus
+
+A breakpoint
+~ Ein Haltepunkt
+
+A jump to a place without code
+~ Ein Sprung an eine Stelle ohne Code
+
+A wrong end of an interrupt
+~ Ein falsches Ende eines Interrupts
+
+the radio
+~ der Funk
+
+NFC
+~ NFC
+
+the ciphers of the radio
+~ die Verschlüsselung des Funks
+
+the counter for turning knobs
+~ der Zähler für Drehgeber
+
+the comparator
+~ der Komparator
+
+digital microphones
+~ digitale Mikrofone
+
+I²S
+~ I²S
+
+a flash at QSPI
+~ ein Flash an QSPI
+
+the block for ciphers
+~ der Block für Verschlüsselung
+
+SPI and I²C where another one gives the clock
+~ SPI und I²C, bei denen ein anderer den Takt vorgibt
+
+Bluetooth, for which Nordic's own library (SoftDevice) would have to be there
+~ Bluetooth, wofür die eigene Bibliothek von Nordic (SoftDevice) da sein müsste
+
+a list in the flash for a part that only reaches the memory, so it got zeros
+~ eine Liste im Flash für eine Einheit, die nur den Arbeitsspeicher erreicht, deshalb bekam sie Nullen
+
+P0.09 and P0.10 as pins, as they are for NFC until the program turns that off
+~ P0.09 und P0.10 als Pins, denn sie sind für NFC, bis das Programm das ausschaltet
+
+the window watchdog
+~ der Window-Watchdog
+
+USB
+~ USB
+
+the clock with a battery
+~ die Uhr mit Batterie
+
+# ---- chip
+
+This program is for another kind of processor than {name}.
+~ Dieses Programm ist für eine andere Art Prozessor als {name}.
+
+The program has {length} bytes, and {name} only holds {size}.
+~ Das Programm hat {length} Bytes, und {name} fasst nur {size}.
+
+This file is no program.
+~ Diese Datei ist kein Programm.
+
+The program begins at {begins}, behind a bootloader that isn't here.
+~ Das Programm beginnt bei {begins}, hinter einem Bootloader, der hier fehlt.
+
+There is no instruction at {at}
+~ Bei {at} ist kein Befehl
+
+{1} at {at}
+~ {1} bei {at}
+
+# ---- image
+
+an ESP32
+~ einen ESP32
+
+an ESP32-S2
+~ einen ESP32-S2
+
+an ESP32-C3
+~ einen ESP32-C3
+
+an ESP32-S3
+~ einen ESP32-S3
+
+an ESP32-C2
+~ einen ESP32-C2
+
+an ESP32-C6
+~ einen ESP32-C6
+
+an ESP32-H2
+~ einen ESP32-H2
+
+an ESP32-P4
+~ einen ESP32-P4
+
+an ESP32-C61
+~ einen ESP32-C61
+
+an ESP32-C5
+~ einen ESP32-C5
+
+another chip
+~ einen anderen Chip
+
+This program is for an ESP32 of the newer kind (RISC-V).
+~ Dieses Programm ist für einen ESP32 der neueren Art (RISC-V).
+
+This program is for an ESP32 of the older kind (Xtensa).
+~ Dieses Programm ist für einen ESP32 der älteren Art (Xtensa).
+
+This program is for another kind of processor.
+~ Dieses Programm ist für eine andere Art Prozessor.
+
+This file is no program for a chip of Espressif.
+~ Diese Datei ist kein Programm für einen Chip von Espressif.
+
+This program is for {1}, and here is {2}.
+~ Dieses Programm ist für {1}, und hier ist {2}.
+
+The program needs {1} bytes of flash, and there are {size}.
+~ Das Programm braucht {1} Bytes Flash, und es gibt {size}.
+
+This program is for another chip than {1}: it has something at {at}.
+~ Dieses Programm ist für einen anderen Chip als {1}: Es hat etwas bei {at}.
+
+# ---- missing
+
+microphones over I2S
+~ Mikrofone über I2S
+
+the CAN bus
+~ der CAN-Bus
+
+sleep that keeps the radio in step
+~ Schlaf, bei dem der Funk im Takt bleibt
+
+the small processor that runs on in sleep
+~ der kleine Prozessor, der im Schlaf weiterläuft
+
+the wide port (PARLIO)
+~ der breite Anschluss (PARLIO)
+
+events that go from part to part without the processor
+~ Ereignisse, die ohne den Prozessor von Einheit zu Einheit gehen
+
+SPI as the one that is asked
+~ SPI als Teilnehmer, der abgefragt wird
+
+I2C as the one that is asked
+~ I2C als Teilnehmer, der abgefragt wird
+
+outputs with sigma-delta
+~ Ausgänge mit Sigma-Delta
+
+filters for glitches
+~ Filter gegen Störimpulse
+
+signatures with a hidden key
+~ Signaturen mit einem verborgenen Schlüssel
+
+I2C and the serial port of the small processor
+~ I2C und der serielle Anschluss des kleinen Prozessors
+
+Bluetooth
+~ Bluetooth
+
+sound as quick pulses (PDM)
+~ Ton als schnelle Impulse (PDM)
+
+sound over I2S by the clock of another chip
+~ Ton über I2S nach dem Takt eines anderen Chips
+
+instructions for many numbers at once
+~ Befehle für viele Zahlen auf einmal
+
+the port for cameras
+~ der Anschluss für Kameras
+
+the port for displays with many wires
+~ der Anschluss für Anzeigen mit vielen Leitungen
+
+cards over SDMMC (over SPI they work)
+~ Karten über SDMMC (über SPI gehen sie)
+
+pads that feel a finger
+~ Pads, die einen Finger spüren
+
+USB as the one that others are plugged into
+~ USB als Gerät, an das andere angeschlossen werden
+
+a network with a cable (Ethernet)
+~ ein Netzwerk mit Kabel (Ethernet)
+
+the sensor for magnets
+~ der Sensor für Magnete
+
+sound that goes to the pins for voltages
+~ Ton, der an die Pins für Spannungen geht
+
+fast readings of voltages that go to memory by themselves
+~ schnelle Messungen von Spannungen, die von selbst in den Speicher gehen
+
+SDIO as the one that is asked
+~ SDIO als Teilnehmer, der abgefragt wird
+
+the wave that the pins for voltages make by themselves
+~ die Welle, die die Pins für Spannungen selbst erzeugen
+
+Bluetooth in ways other than showing itself, looking for others and talking to them
+~ Bluetooth auf andere Weise, als sich zu zeigen, andere zu suchen und mit ihnen zu sprechen
+
+# ---- load
+
+The file is empty.
+~ Die Datei ist leer.
+
+Block {1} of the file is damaged.
+~ Block {1} der Datei ist beschädigt.
+
+The file is cut off.
+~ Die Datei ist abgeschnitten.
+
+Line {1} is not Intel HEX.
+~ Zeile {1} ist kein Intel HEX.
+
+Line {1} is cut off.
+~ Zeile {1} ist abgeschnitten.
+
+Line {1} has a wrong sum, so the file is damaged.
+~ Zeile {1} hat eine falsche Prüfsumme, also ist die Datei beschädigt.
+
+The file has no end, so a part of it is missing.
+~ Die Datei hat kein Ende, also fehlt ein Teil von ihr.
+
+This program is for a computer, not for a processor on a board.
+~ Dieses Programm ist für einen Computer, nicht für einen Prozessor auf einer Leiterplatte.
+
+There is no program in the file.
+~ In der Datei ist kein Programm.
+
+# ---- cpu
+
+The address {to} doesn't fit the size of what is there, used
+~ Die Adresse {to} passt nicht zur Größe dessen, was dort ist, verwendet
+
+# ---- mod
+
+This program runs from memory, not from the flash. Build it for the flash.
+~ Dieses Programm läuft aus dem Arbeitsspeicher, nicht aus dem Flash. Bauen Sie es für den Flash.
+
+A part of this program belongs somewhere else than in the flash of an RP2040.
+~ Ein Teil dieses Programms gehört an eine andere Stelle als in den Flash eines RP2040.
+
+This program is for another kind of processor than RP2040, or lacks its beginning (boot2).
+~ Dieses Programm ist für eine andere Art Prozessor als RP2040, oder ihm fehlt der Anfang (boot2).
+
+SPI as the one who listens
+~ SPI als Teilnehmer, der zuhört
+
+I²C as the one who listens
+~ I²C als Teilnehmer, der zuhört
+
+USB as the computer
+~ USB als Computer
+
+A clock above 2 MHz at a pin
+~ Ein Takt über 2 MHz an einem Pin
 
 # ---- beside
 
@@ -28276,6 +28849,19 @@ The pin '{1}' has no number
 Pin {n} is there twice, as '{other}' and as '{name}'
 ~ Pin {n} ist zweimal da, als „{other}“ und als „{name}“
 
+# ---- drawings
+
+drawings of the kind {other}
+~ Zeichnungen der Art {other}
+
+lines of the kind {code}
+~ Linien der Art {code}
+
+# ---- layers
+
+layers with a mark that is not known, perhaps planes shown as negatives
+~ Lagen mit einem unbekannten Kennzeichen, vielleicht als Negativ gezeigte Masseflächen
+
 # ---- mod
 
 This board of PADS Layout is damaged or not complete. In PADS Layout, File > Export saves it as text (.asc), which can be read
@@ -28284,6 +28870,38 @@ This board of PADS Layout is damaged or not complete. In PADS Layout, File > Exp
 This board of PADS Layout is of version {version}, and only 2021 to 2027 can be read so far. In PADS Layout, File > Export saves it as text (.asc), which can be read
 ~ Diese Leiterplatte von PADS Layout hat die Version {version}, und bisher sind nur 2021 bis 2027 lesbar. In PADS Layout speichert File > Export sie als Text (.asc), der gelesen werden kann
 
+# ---- parts
+
+pads of the shape {code}
+~ Pads der Form {code}
+
+lists of pins that always have the same net
+~ Listen von Pins, die immer dasselbe Netz haben
+
+# ---- pours
+
+areas of the kind {other}
+~ Flächen der Art {other}
+
+# ---- rules
+
+which nets are in a net class
+~ welche Netze in einer Netzklasse sind
+
+rules of a kind that is not known
+~ Regeln einer unbekannten Art
+
+differential pairs of pins
+~ Differenzialpaare aus Pins
+
+differential pairs that are not of two nets
+~ Differenzialpaare, die nicht aus zwei Netzen bestehen
+
+# ---- tracks
+
+tracks without a net
+~ Leiterbahnen ohne Netz
+
 # ---- layers
 
 Drawings that none of the films for the factory shows are on layers of their own, or on the fabrication layer
@@ -28291,6 +28909,35 @@ Drawings that none of the films for the factory shows are on layers of their own
 
 Not on films
 ~ Nicht auf Filmen
+
+# ---- mod
+
+Openings in the solder mask that differ between front and back. KiCad has one distance for both sides, so the smaller one is used
+~ Öffnungen in der Lötstoppmaske, die vorn und hinten verschieden sind. KiCad hat einen Abstand für beide Seiten, deshalb gilt der kleinere
+
+Things in the file that are not known, so they are missing
+~ Unbekanntes in der Datei, das deshalb fehlt
+
+{what} ({n})
+~ {what} ({n})
+
+Wire bridges, of which only the vias at their ends are there
+~ Drahtbrücken, von denen nur die Vias an ihren Enden da sind
+
+Vias of a kind that the file does not describe
+~ Vias einer Art, die die Datei nicht beschreibt
+
+Tracks on layers without copper are drawings now
+~ Leiterbahnen auf Lagen ohne Kupfer sind jetzt Zeichnungen
+
+Test points of a kind that the file does not describe
+~ Testpunkte einer Art, die die Datei nicht beschreibt
+
+KiCad does not mark vias and pins as places to test, so these are only known from this list
+~ KiCad kennzeichnet Vias und Pins nicht als Prüfstellen, deshalb stehen sie nur in dieser Liste
+
+Copper with nets that no part has
+~ Kupfer mit Netzen, die kein Bauteil hat
 
 # ---- pads
 
@@ -28345,6 +28992,14 @@ Areas that limit the height of parts. They only have their names now
 Areas that forbid test points
 ~ Bereiche, die Testpunkte verbieten
 
+# ---- lib
+
+Attributes (maker, description and the like) cannot be read from the files of PADS Layout itself yet. File > Export in PADS Layout saves the board as text (.asc), which brings them along
+~ Attribute (Hersteller, Beschreibung und Ähnliches) lassen sich aus den eigenen Dateien von PADS Layout noch nicht lesen. File > Export in PADS Layout speichert die Leiterplatte als Text (.asc), der sie mitbringt
+
+PADS does not measure silkscreen against pads, other silkscreen and the board edge, so those checks of KiCad are off
+~ PADS misst den Abstand des Bestückungsdrucks zu Pads, anderem Bestückungsdruck und dem Platinenrand nicht, deshalb sind diese Prüfungen von KiCad aus
+
 # ---- mod
 
 Things in the file that could not be read
@@ -28391,10 +29046,37 @@ This schematic of PADS Logic is damaged or not complete. In PADS Logic, File > E
 This schematic of PADS Logic is of file version {v}, and only {known} can be read so far. In PADS Logic, File > Export saves it as text (.txt), which can be read
 ~ Dieser Schaltplan von PADS Logic hat die Dateiversion {v}, und bisher ist nur {known} lesbar. In PADS Logic speichert File > Export ihn als Text (.txt), der gelesen werden kann
 
+sheets
+~ Blätter
+
+details beside wires
+~ Angaben neben Leitungen
+
+lines of a kind that is not known
+~ Linien einer unbekannten Art
+
+drawings of symbols
+~ Zeichnungen von Symbolen
+
+parts
+~ Bauteile
+
+buses
+~ Busse
+
+signs of nets
+~ Zeichen von Netzen
+
+pictures
+~ Bilder
+
 # ---- convert
 
 PADS does not tell pins that give power from those that take it, so the check for power inputs without a supply is off
 ~ PADS unterscheidet nicht zwischen Pins, die Strom liefern, und solchen, die ihn aufnehmen, deshalb ist die Prüfung auf Versorgungseingänge ohne Versorgung aus
+
+{what} ({count})
+~ {what} ({count})
 
 Things of other programs in the drawing, such as pictures, without a preview that can be read
 ~ Dinge anderer Programme in der Zeichnung, etwa Bilder, ohne lesbare Vorschau
@@ -28406,6 +29088,30 @@ Parts whose type is not in the file
 
 Wires that lead to pins that are not in the file
 ~ Leitungen, die zu Pins führen, die nicht in der Datei sind
+
+# ---- text
+
+drawings
+~ Zeichnungen
+
+types of parts
+~ Bauteiltypen
+
+dots on wires
+~ Punkte auf Leitungen
+
+names of nets
+~ Namen von Netzen
+
+# ---- parts
+
+pads of the shape {name}
+~ Pads der Form {name}
+
+# ---- tree
+
+rules of the kind {other}
+~ Regeln der Art {other}
 
 # ---- along
 
@@ -28765,6 +29471,9 @@ This file is from P-CAD for DOS. Later versions of P-CAD open it and save it as 
 This file of P-CAD is not a text. Open it in P-CAD and save it as one: File, Save As, with ASCII Files as the type. Libraries: Library Manager, Library, Save As, ASCII
 ~ Diese Datei von P-CAD ist kein Text. Öffnen Sie sie in P-CAD und speichern Sie sie als Text: File, Save As, mit ASCII Files als Typ. Bibliotheken: Library Manager, Library, Save As, ASCII
 
+This board has no rule for silkscreen, so those checks of KiCad are off
+~ Diese Leiterplatte hat keine Regel für den Bestückungsdruck, deshalb sind diese Prüfungen von KiCad aus
+
 # ---- library
 
 Parts whose symbol is in another library
@@ -28910,6 +29619,20 @@ tells the program at once, which only two pins do
 
 one of many lines to {reference}
 ~ eine von vielen Leitungen zu {reference}
+
+# ---- out
+
+no sound server is running
+~ es läuft kein Soundserver
+
+its sound server refused ({why})
+~ der Soundserver hat abgelehnt ({why})
+
+no loudspeaker was found
+~ kein Lautsprecher gefunden
+
+sound as {1} isn't known here
+~ Ton als {1} ist hier unbekannt
 
 # ---- add
 
@@ -29515,6 +30238,116 @@ This is no colour file: {e}
 This file holds no colours of KiCad
 ~ Diese Datei enthält keine Farben von KiCad
 
+# ---- place
+
+Another window is just fetching a new version. Try again in a moment
+~ Ein anderes Fenster holt gerade eine neue Version. Versuchen Sie es gleich noch einmal
+
+this file has no name
+~ diese Datei hat keinen Namen
+
+The new version could not be unpacked: {e}
+~ Die neue Version ließ sich nicht entpacken: {e}
+
+The new version lacks its program
+~ In der neuen Version fehlt das Programm
+
+The new version is not here any more. Look for it again
+~ Die neue Version ist nicht mehr hier. Suchen Sie noch einmal danach
+
+The new version is not here any more
+~ Die neue Version ist nicht mehr hier
+
+Version {new} does not run here, so {now} stays: {e}
+~ Version {new} läuft hier nicht, deshalb bleibt {now}: {e}
+
+it said nothing
+~ es hat nichts gemeldet
+
+{said} ({1})
+~ {said} ({1})
+
+# ---- release
+
+This account on GitHub may not see the versions, or there is none yet
+~ Dieses GitHub-Konto darf die Versionen nicht sehen, oder es gibt noch keine
+
+There is no version that everybody may fetch. For others, sign in with `gh auth login`
+~ Es gibt keine Version, die alle holen dürfen. Für andere melden Sie sich mit `gh auth login` an
+
+There is no version to fetch
+~ Es gibt keine Version zum Holen
+
+GitHub refuses the sign-in of this computer
+~ GitHub lehnt die Anmeldung dieses Computers ab
+
+GitHub was asked too often from this network. Try again in an hour
+~ GitHub wurde aus diesem Netzwerk zu oft angefragt. Versuchen Sie es in einer Stunde noch einmal
+
+GitHub refuses it (code {code})
+~ GitHub lehnt es ab (Code {code})
+
+The connection to GitHub cannot be trusted ({e})
+~ Der Verbindung zu GitHub ist nicht zu trauen ({e})
+
+GitHub cannot be reached. Are you online?
+~ GitHub ist nicht erreichbar. Sind Sie online?
+
+GitHub gave a strange answer
+~ GitHub hat eine unverständliche Antwort gegeben
+
+“{tag}” is no version
+~ „{tag}“ ist keine Version
+
+Version {version} has no file for this computer yet
+~ Version {version} hat noch keine Datei für diesen Computer
+
+Version {version} has no checksum, so it cannot be trusted
+~ Version {version} hat keine Prüfsumme, deshalb ist ihr nicht zu trauen
+
+This file is far too large
+~ Diese Datei ist viel zu groß
+
+Version {1} is not signed by Falkonda, so it is not used
+~ Version {1} ist nicht von Falkonda signiert, deshalb wird sie nicht verwendet
+
+The connection broke off while the new version was on its way
+~ Die Verbindung ist abgebrochen, während die neue Version unterwegs war
+
+What arrived is not what was published, so it was thrown away
+~ Was ankam, ist nicht das, was veröffentlicht wurde, deshalb wurde es verworfen
+
+# ---- renewal
+
+There is no new version yet
+~ Es gibt noch keine neue Version
+
+Version {failed} did not open here, so {now} is back
+~ Version {failed} hat sich hier nicht geöffnet, deshalb ist {now} wieder da
+
+Version {new} could not be put in place, so this is still {now}
+~ Version {new} ließ sich nicht einrichten, deshalb ist dies weiterhin {now}
+
+This is version {now} now
+~ Das ist jetzt Version {now}
+
+# ---- signed
+
+a file without a name
+~ eine Datei ohne Namen
+
+{name} cannot stand in a list
+~ {name} kann nicht in einer Liste stehen
+
+The signature of version {version} is not Falkonda's, so it is not used
+~ Die Signatur von Version {version} ist nicht die von Falkonda, deshalb wird sie nicht verwendet
+
+The signature is not for version {version}, so it is not used
+~ Die Signatur ist nicht für Version {version}, deshalb wird sie nicht verwendet
+
+The signature of version {version} leaves out {file}, so it is not used
+~ In der Signatur von Version {version} fehlt {file}, deshalb wird sie nicht verwendet
+
 # ---- lay
 
 a part of this board cannot be read by itself
@@ -29893,14 +30726,20 @@ a design with several top sheets has their order in its project
 
 # ---- variants
 
+there is a variant of this name already
+~ es gibt bereits eine Variante mit diesem Namen
+
 there is no part of this name
 ~ es gibt kein Bauteil mit diesem Namen
 
 this is not on that sheet
 ~ das ist nicht auf diesem Blatt
 
-parts have one name in all variants
-~ Bauteile haben in allen Varianten einen Namen
+files cannot say this about a sheet in a variant
+~ Dateien können das über ein Blatt in einer Variante nicht angeben
+
+variants need a file of KiCad 8 or newer: save it there once
+~ Varianten brauchen eine Datei von KiCad 8 oder neuer: Speichern Sie sie dort einmal
 
 # ---- ask
 
@@ -30879,10 +31718,93 @@ The file says that the board is {1} mm thick, which makes it worse. Is that righ
 {1} has a via with an open hole of {2} mm in it, pad {3} has none. Solder runs into the hole, and the other end pulls the part up. Move the via beside the pad, or have the factory fill and cap it, which costs more.
 ~ {1} hat ein Via mit einer offenen Bohrung von {2} mm darin, Pad {3} hat keines. Lot läuft in die Bohrung, und das andere Ende zieht das Bauteil hoch. Verschieben Sie das Via neben das Pad, oder lassen Sie es vom Hersteller füllen und verschließen, was mehr kostet.
 
+Green
+~ Grün
+
+Light Green
+~ Hellgrün
+
+Saturated Green
+~ Kräftiges Grün
+
+Red
+~ Rot
+
+Light Red
+~ Hellrot
+
+Blue
+~ Blau
+
+Light Blue 1
+~ Hellblau 1
+
+Light Blue 2
+~ Hellblau 2
+
+Black
+~ Schwarz
+
+White
+~ Weiß
+
+Purple
+~ Violett
+
+Light Purple
+~ Hellviolett
+
+Yellow
+~ Gelb
+
+User defined
+~ Eigene Farbe
+
+PTFE natural
+~ PTFE natur
+
+Phenolic natural
+~ Phenolharz natur
+
+Aluminum
+~ Aluminium
+
 # ---- loose
 
 there is no body in it
 ~ es ist kein Körper darin
+
+# ---- touch
+
+the board
+~ die Leiterplatte
+
+on the way, {1} % folded
+~ unterwegs, zu {1} % gefaltet
+
+when folded
+~ im gefalteten Zustand
+
+The board is in its own way {when}, {1} mm deep
+~ Die Leiterplatte ist sich {when} selbst im Weg, {1} mm tief
+
+{a} and {b} are in the same place {when}, {1} mm deep
+~ {a} und {b} sind {when} an derselben Stelle, {1} mm tief
+
+, or give {one} a larger radius
+~ , oder geben Sie {one} einen größeren Radius
+
+, or give one of {1} a larger radius
+~ , oder geben Sie einer von {1} einen größeren Radius
+
+Move the part, or take a lower one
+~ Verschieben Sie das Bauteil, oder nehmen Sie ein niedrigeres
+
+. Its height is an estimate: the field Height on the part makes it sure
+~ . Seine Höhe ist geschätzt: Das Feld Height am Bauteil macht sie sicher
+
+{first}{wider}{guess}
+~ {first}{wider}{guess}
 
 # ---- board
 
@@ -31043,6 +31965,26 @@ Vias between layers {1} and vias between layers {2} can't be on one board: the l
 The laser vias between layers {1} are {2} mm deep but only {3} mm wide. A laser hole can't be deeper than wide: take a stack with less between these layers
 ~ Die Laservias zwischen den Lagen {1} sind {2} mm tief, aber nur {3} mm breit. Eine Laserbohrung darf nicht tiefer als breit sein: einen Lagenaufbau mit weniger zwischen diesen Lagen nehmen
 
+# ---- lib
+
+The board's edge is not closed, so a box stands in for it
+~ Der Rand der Leiterplatte ist nicht geschlossen, deshalb steht ein Kasten dafür
+
+Without a body: {1}
+~ Ohne Körper: {1}
+
+Height is an estimate: {1}
+~ Höhe geschätzt: {1}
+
+Folded at {1} bend. The largest rigid part lies flat, and zero is measured on it|Folded at {1} bends. The largest rigid part lies flat, and zero is measured on it
+~ An {1} Biegung gefaltet. Der größte starre Teil liegt flach, und null ist auf ihm gemessen|An {1} Biegungen gefaltet. Der größte starre Teil liegt flach, und null ist auf ihm gemessen
+
+Zero is the board's drill origin, half way through the board
+~ Null ist der Bohrnullpunkt der Leiterplatte, in der Mitte ihrer Dicke
+
+Zero is the middle of the board, half way through it
+~ Null ist die Mitte der Leiterplatte, auch in ihrer Dicke
+
 # ---- find
 
 you keep it
@@ -31131,6 +32073,101 @@ A part needs a value
 {name} comes without its footprint: {e}
 ~ {name} kommt ohne seinen Footprint: {e}
 
+{from} cannot be read
+~ {from} ist nicht lesbar
+
+there is no free name for {from}
+~ für {from} gibt es keinen freien Namen
+
+{1} was changed since you looked at it
+~ {1} wurde geändert, seit Sie es angesehen haben
+
+there is no part {1}
+~ es gibt kein Bauteil {1}
+
+{1} has no version {change}
+~ {1} hat keine Version {change}
+
+{1} is like this already
+~ {1} ist bereits so
+
+there is nothing to decide about {1}
+~ zu {1} gibt es nichts zu entscheiden
+
+the other one is not known any more
+~ die andere ist nicht mehr bekannt
+
+{1} cannot be saved like this
+~ {1} lässt sich so nicht speichern
+
+this version is not on this computer
+~ diese Version ist nicht auf diesem Computer
+
+this library was only opened to be read
+~ diese Bibliothek wurde nur zum Lesen geöffnet
+
+# ---- git
+
+git is not installed on this computer
+~ git ist auf diesem Computer nicht installiert
+
+the server does not answer
+~ der Server antwortet nicht
+
+git says: {1}
+~ git meldet: {1}
+
+its clone on this computer is gone. Leave the library and join it again
+~ ihr Klon auf diesem Computer ist weg. Verlassen Sie die Bibliothek und treten Sie ihr wieder bei
+
+# ---- join
+
+say the folder or the git address that all of you can reach
+~ geben Sie den Ordner oder die git-Adresse an, die Sie alle erreichen
+
+you have already joined {1}
+~ Sie sind {1} bereits beigetreten
+
+the library cannot be reached
+~ die Bibliothek ist nicht erreichbar
+
+{n} change of yours never reached the others and would be lost|{n} changes of yours never reached the others and would be lost
+~ {n} Änderung von Ihnen hat die anderen nie erreicht und ginge verloren|{n} Änderungen von Ihnen haben die anderen nie erreicht und gingen verloren
+
+the folder {1} is not there
+~ den Ordner {1} gibt es nicht
+
+# ---- ledger
+
+two changes put together
+~ zwei Änderungen zusammengeführt
+
+new, from another program
+~ neu, aus einem anderen Programm
+
+changed with another program
+~ mit einem anderen Programm geändert
+
+an older version again
+~ wieder eine ältere Version
+
+a newer Falkonda has made it. Renew this one
+~ ein neueres Falkonda hat sie erstellt. Aktualisieren Sie dieses
+
+# ---- lib
+
+there is no shared library {name}
+~ es gibt keine gemeinsame Bibliothek {name}
+
+{1} is no shared library
+~ {1} ist keine gemeinsame Bibliothek
+
+{1} has no part {name}
+~ {1} hat kein Bauteil {name}
+
+there are {1} and {2}: say which
+~ es gibt {1} und {2}: Geben Sie an, welche
+
 # ---- newer
 
 pad {n} is not there any more
@@ -31142,10 +32179,28 @@ pin {1} is not there any more
 pin {1} is at another place, so its wire has to follow
 ~ Pin {1} ist an einer anderen Stelle, deshalb muss seine Leitung folgen
 
+{id} has fewer units now than this design uses, so nothing was changed
+~ {id} hat jetzt weniger Einheiten, als dieser Entwurf verwendet, deshalb wurde nichts geändert
+
 # ---- sync
+
+it is not there
+~ es ist nicht da
+
+the folder {1} is there, but no library is in it
+~ den Ordner {1} gibt es, aber darin ist keine Bibliothek
+
+{1} does not answer
+~ {1} antwortet nicht
 
 Your changes wait here, as they could not be sent: {why}
 ~ Ihre Änderungen warten hier, da sie nicht gesendet werden konnten: {why}
+
+others change it all the time just now
+~ andere ändern sie gerade ständig
+
+another library is at {1} now, so nothing was changed there
+~ bei {1} ist jetzt eine andere Bibliothek, deshalb wurde dort nichts geändert
 
 You may read this library but not change it, so your changes stay on this computer
 ~ Sie dürfen diese Bibliothek lesen, aber nicht ändern, deshalb bleiben Ihre Änderungen auf diesem Computer
@@ -31159,11 +32214,34 @@ You may read this library but not change it, so your changes stay on this comput
 {1} had an older version in the shared folder, so the newest one was put back
 ~ {1} war im gemeinsamen Ordner älter, deshalb wurde die neueste Version zurückgelegt
 
+the part
+~ das Bauteil
+
+there twice now
+~ jetzt zweimal da
+
+one of them has to go
+~ eines davon muss weg
+
 {1} and {other} differ only in capitals, so only the second one can be used. Take one of them out
 ~ {1} und {other} unterscheiden sich nur in Groß- und Kleinschreibung, deshalb lässt sich nur das zweite verwenden. Eines davon entfernen
 
 {part} cannot have this name on this computer: {e}
 ~ {part} kann auf diesem Computer nicht so heißen: {e}
+
+one of them
+~ eines davon
+
+two parts of one name
+~ zwei Bauteile mit demselben Namen
+
+# ---- switch
+
+this board is from KiCad 7 or older, whose files cannot say what wants teardrops. Save it once in a newer KiCad
+~ diese Leiterplatte ist von KiCad 7 oder älter, dessen Dateien nicht angeben können, was Teardrops bekommt. Speichern Sie sie einmal in einem neueren KiCad
+
+the teardrops of this board were made by an older program. Switch them on for the whole board first, then new ones take their place
+~ die Teardrops dieser Leiterplatte hat ein älteres Programm gemacht. Schalten Sie sie zuerst für die ganze Leiterplatte ein, dann nehmen neue ihren Platz ein
 
 # ---- lib
 

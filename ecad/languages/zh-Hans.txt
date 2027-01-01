@@ -1040,6 +1040,21 @@ The board gave it up.
 
 # ---- copper
 
+Lines
+?
+
+Tracks
+~ 走线
+
+Filled rectangles
+?
+
+Filled shapes
+?
+
+Dashed outlines
+?
+
 Cavities in the board for embedded parts, which KiCad boards can not have
 ~ 用于埋入元件的电路板空腔，KiCad 电路板不支持
 
@@ -1082,7 +1097,13 @@ Parts of the file are damaged and could not be read
 Nets without a name got one
 ~ 没有名称的网络已获得名称
 
+{1} on layers the board does not have
+?
+
 # ---- pads
+
+Pads
+~ 焊盘
 
 Square holes became round ones of the same width, as KiCad boards have no square ones
 ~ 方孔改成了同宽的圆孔，因为 KiCad 电路板没有方孔
@@ -1116,6 +1137,9 @@ Differential pairs that are not seen as such here, as their nets do not differ i
 ~ 在这里不被识别为差分对的线，因为它们的网络名称末尾不是 + 和 - 或 P 和 N
 
 # ---- texts
+
+Texts
+~ 文本
 
 Barcodes without a size
 ~ 没有尺寸的条码
@@ -2586,6 +2610,9 @@ the next layer is too close for a drill to stop in between
 {holes} from {1} to {2}, {3} mm wide
 ~ {holes}，从 {1} 到 {2}，直径 {3} mm
 
+HOW FAST THE SIGNALS ARE
+?
+
 A board does not say it. Set the speed that yours have
 ~ 从电路板上看不出速度。请设置你的信号速度
 
@@ -2686,6 +2713,9 @@ Fine as it is
 
 A lot, as a ground should have
 ~ 很多，接地层就应如此
+
+LAYERS THAT GET DOTS
+?
 
 by itself
 ~ 自动
@@ -4385,9 +4415,6 @@ Size
 
 Copper layers
 ~ 铜层
-
-Tracks
-~ 走线
 
 Vias
 ~ 过孔
@@ -6598,9 +6625,6 @@ yes
 
 Locked
 ~ 已锁定
-
-Pads
-~ 焊盘
 
 Still to connect
 ~ 尚待连接
@@ -9042,6 +9066,9 @@ Trombone
 Sawtooth
 ~ 锯齿形
 
+{1} pair
+?
+
 {1} ps
 ~ {1} ps
 
@@ -10049,6 +10076,9 @@ Load all, {1}
 Works offline
 ~ 可离线使用
 
+Address of a pack: https://…
+?
+
 A pack that came as a file is dropped here. Of one with an address, a part is loaded when you take it. Load all of it to work without a network.
 ~ 以文件形式得到的库包，拖到这里即可。有网址的库包，在你使用某个元件时才加载它。要离线使用，请全部加载。
 
@@ -10147,6 +10177,9 @@ Save the file…
 
 Make the pack
 ~ 制作库包
+
+Type the address of the pack first. It begins with https://
+?
 
 {name} is ready to be sent
 ~ {name} 可以发送了
@@ -10481,6 +10514,9 @@ A choice is written into the board, for the factory too. Undo takes it back. Los
 Drop a design to open it, parts to add them, a drawing for the board's edge, or a whole folder
 ~ 拖入设计即可打开，拖入元件即可添加，也可以拖入板框图形或整个文件夹
 
+edited
+?
+
 Ctrl K
 ~ Ctrl K
 
@@ -10734,14 +10770,23 @@ as nets that have tracks stay where they are
 {1} instead of {2}
 ~ {1}，原为 {2}
 
+THESE MOVE
+?
+
 {1}: {2} instead of {3}
 ~ {1}：{2}，原为 {3}
+
+THESE STAY, UNLESS YOU SAY ANY PIN WILL DO
+?
 
 {1} on {2}
 ~ {1}，在 {2}
 
 Also nets with tracks, which are then laid again
 ~ 也包括已有走线的网络，之后会重新布线
+
+THESE STAY
+?
 
 # ---- plain
 
@@ -12688,9 +12733,6 @@ Names of parts
 Footprints and fields
 ~ 封装和字段
 
-Texts
-~ 文本
-
 The schematic was closed meanwhile
 ~ 原理图在此期间被关闭了
 
@@ -13142,6 +13184,9 @@ costs more
 
 Its page says nothing about such boards.
 ~ 它的网页没有提到这类电路板。
+
+chosen
+?
 
 Take limits
 ~ 采用限值
@@ -14003,6 +14048,9 @@ Solder mask
 Its case
 ~ 外壳
 
+{1}. {2}.
+~ {1}. {2}。
+
 The graphics card cannot show this board in 3D
 ~ 显卡无法以 3D 显示这块电路板
 
@@ -14383,6 +14431,9 @@ Only {a} with {b}, which you selected
 The {1} pads you selected on {part} do the same
 ~ 你在 {part} 上选中的 {1} 个焊盘作用相同
 
+THESE MAY CHANGE
+?
+
 # ---- switch_on
 
 Plus
@@ -14462,9 +14513,6 @@ Not as it should be
 
 Switch off. Probably one of these, the likeliest first:
 ~ 请关闭电源。很可能是以下之一，最有可能的在前：
-
-{1}. {2}.
-~ {1}. {2}。
 
 {1} more would fit too
 ~ 还有 {1} 种也符合
@@ -14635,8 +14683,8 @@ Take in newer parts
 {n} part is as in the shared library now. {undo} takes it back|{n} parts are as in the shared library now. {undo} takes it back
 ~ {n} 个元件现在与共享库一致。{undo} 撤消
 
-They could not be taken in: {e}
-~ 无法采用它们：{e}
+They could not be taken in: {1}
+?
 
 Newer in the shared library
 ~ 共享库中更新的元件
@@ -14668,8 +14716,8 @@ Take in {1} parts
 . It is among your own parts now
 ~ 。现在它在你自己的元件中
 
-{id} could not be saved in {1}: {why}{more}
-~ 无法把 {id} 保存到 {1}：{why}{more}
+{id} could not be saved in {1}: {2}{more}
+?
 
 {1}, {c} times
 ~ {1}，{c} 次
@@ -16210,6 +16258,9 @@ No library has the footprint named for
 and others
 ~ 等
 
+.
+?
+
 {gap}{what} {1}{more}
 ~ {gap}{what}{1}{more}
 
@@ -16379,6 +16430,9 @@ Build it as {1}
 At most
 ~ 最多
 
+any
+?
+
 Anywhere on the board
 ~ 电路板上任何位置
 
@@ -16465,6 +16519,15 @@ The whole board
 
 Most tracks of a layer run
 ~ 每层大多数走线的方向
+
+down
+?
+
+across
+?
+
+freely
+?
 
 A via is worth
 ~ 一个过孔相当于
@@ -17289,6 +17352,17 @@ The wishes cost nothing
 
 The wishes cost something: {1}
 ~ 这些要求有代价：{1}
+
+# ---- lib
+
+{what} of {1}
+?
+
+pad {1} of {2}
+?
+
+copper
+~ 铜
 
 # ---- dots
 
@@ -18780,8 +18854,8 @@ its program uses what is missing: {1}
 a motor got lost
 ~ 丢失了一台电机
 
-the program uses what is missing: {misses}
-~ 程序用到了缺少的部分：{misses}
+the program uses what is missing: {1}
+?
 
 has no diodes in it against the kick of a motor, and there are none at its outputs. Without two at each it breaks sooner or later
 ~ 内部没有用于吸收电机反冲电压的二极管，输出端也没有。如果每个输出端不加两个二极管，它迟早会损坏
@@ -20585,6 +20659,11 @@ this item cannot be on a net
 this item cannot be filled
 ~ 这个对象不能填充
 
+# ---- motion
+
+pictures cannot be put on the other side yet
+?
+
 # ---- place
 
 a footprint that was made larger or smaller
@@ -20594,6 +20673,21 @@ a footprint that was made larger or smaller
 
 a variant needs a name
 ~ 变体需要一个名称
+
+only the schematic can leave a part off the board
+?
+
+this file cannot say what is left out of simulations
+?
+
+parts have one name in all variants
+?
+
+this needs a file of KiCad 8 or newer: save it there once
+?
+
+this file has delays in an old form: save it with KiCad 10 once
+?
 
 # ---- layers
 
@@ -20613,6 +20707,20 @@ Pads without a connection had no copper on this layer. KiCad does this on all in
 
 Pads whose padstack is missing in the file
 ~ 文件中缺少 padstack 的焊盘
+
+# ---- mod
+
+Tracks or vias lie in areas that forbid them, so these areas now allow them
+?
+
+Tracks without a width
+?
+
+Vias whose padstack is missing in the file
+?
+
+Vias without a hole are pads now
+?
 
 # ---- models
 
@@ -20859,6 +20967,9 @@ This archive of CADSTAR has nothing in it. Export it again: File, Export, with C
 
 This archive of CADSTAR is damaged, or ends too early. Export it again: File, Export, with CADSTAR PCB Archive or CADSTAR Schematic Archive as the format
 ~ 这个 CADSTAR 归档已损坏，或者过早结束。请重新导出：File, Export，格式选择 CADSTAR PCB Archive 或 CADSTAR Schematic Archive
+
+CADSTAR does not measure silkscreen against pads, other silkscreen and the board edge, so those checks of KiCad are off
+?
 
 # ---- library
 
@@ -21966,6 +22077,9 @@ This is an XML export of DipTrace. Open the file that DipTrace itself saves (.di
 
 This file of DipTrace is damaged, or its version ({version}) is one that cannot be read yet. Saving it with another version of DipTrace can help
 ~ 这个 DipTrace 文件已损坏，或者它的版本 ({version}) 目前还无法读取。用另一个版本的 DipTrace 保存可能会有帮助
+
+DipTrace does not measure silkscreen against pads, other silkscreen and the board edge, so those checks of KiCad are off
+?
 
 # ---- library
 
@@ -23429,10 +23543,19 @@ Copper areas that are set to have no copper stay empty until they are filled
 Copper areas of nets without pads only keep other copper away. They are now areas where no copper is poured
 ~ 网络没有焊盘的覆铜区只用来使其他铜保持距离。它们现在是不填充铜的区域
 
-# ---- library
+# ---- lib
 
 Files that could not be read
 ~ 无法读取的文件
+
+The footprints of the parts are not in the file, only their names. Each part has the name in its field "Package"
+?
+
+EasyEDA does not tell pins that give power from those that take it, so the check for power inputs without a supply is off
+?
+
+EasyEDA does not check the silkscreen, nor how near holes and copper are to each other and to the board's edge. These checks are off, and can be turned on in the board setup
+?
 
 # ---- draw
 
@@ -23502,10 +23625,21 @@ Things inside of symbols that have no place here
 Symbols for nets, ports and page frames are left out, because we have our own
 ~ 网络、端口和图框的符号没有带入，因为我们有自己的
 
+# ---- mod
+
+Parts of EasyEDA often call all their pins inputs, and do not tell those that give power, so the checks for inputs without a source are off
+?
+
+EasyEDA does not check the silkscreen. These checks are off, and can be turned on in the board setup
+?
+
 # ---- sheet
 
 Units of parts that are on no sheet, in the original too
 ~ 不在任何图纸上的元件单元，原文件中也是如此
+
+Power symbols without a name
+?
 
 Ports without a name, in the original too
 ~ 没有名称的端口，原文件中也是如此
@@ -23697,9 +23831,6 @@ bare steel
 
 brass
 ~ 黄铜
-
-copper
-~ 铜
 
 glass
 ~ 玻璃
@@ -23947,9 +24078,6 @@ to the left
 ?
 
 up
-?
-
-down
 ?
 
 The opening is large enough: move it {by}.
@@ -25285,9 +25413,6 @@ a via of {n}
 a hole of {1}
 ?
 
-pad {1} of {2}
-?
-
 {what} is {text}
 ?
 
@@ -25346,6 +25471,14 @@ The film has a sharp corner on the inside of its outline, where it tears. Round 
 ?
 
 The film has sharp corners on the inside of its outline, where it tears. Round them with 1.5 mm or more
+?
+
+# ---- flex
+
+Bend {1}
+?
+
+Stiffener {1}
 ?
 
 # ---- names
@@ -26660,6 +26793,30 @@ diode
 crystal
 ?
 
+# ---- buffer
+
+this model only listens
+?
+
+this model has no currents in the file
+?
+
+this model does not say how quick it is
+?
+
+# ---- meet
+
+the network can't be worked out
+?
+
+the pins find no voltage that suits all of them
+?
+
+# ---- open
+
+this is too large for an IBIS file
+?
+
 # ---- builder
 
 Net labels that touch no wire, in the original too
@@ -27219,6 +27376,93 @@ its list has a form that we don't know, so nothing was changed
 its list cannot be written: {e}
 ?
 
+# ---- commands
+
+Files with models that are not beside the schematic. The commands for them are switched off with a * in front
+?
+
+Values that change step by step (.step) stay as a text, and the simulation takes the first one. Several values for a part are set in the panel there, or with --step
+?
+
+Commands that only LTspice has. They are switched off with a * in front
+?
+
+Ways of LTspice to begin or end a run (startup, steady, nodiscard, step) that have no place here
+?
+
+# ---- library
+
+Models that LTspice keeps encrypted, so only LTspice can use them
+?
+
+# ---- model
+
+Parts without a model for the simulation, as nobody knows here which of their pins is which
+?
+
+Sources with a formula of Laplace, which the simulation does not know here. A run stops there and says so
+?
+
+Coils in a loop without any resistance. They have a milliohm for the simulation, as LTspice gives to each
+?
+
+Parts without a value, in LTspice too
+?
+
+Sources that play a sound file, which the simulation can't do here
+?
+
+Coils with a core that saturates by the model of Chan, which the simulation does not know here
+?
+
+Parts whose model comes with LTspice, which is not on this computer. The simulation takes a usual model for each of them
+?
+
+Parts that LTspice has its own models for. Here they have models that do the same, written anew, in a file beside the schematic
+?
+
+Parts whose model is in no file here
+?
+
+Parts whose file with the model is not beside the schematic
+?
+
+Chips whose model comes with LTspice. Amplifiers and other usual parts get a usual model in the simulation, others none
+?
+
+Logic of LTspice that has no model here, so the simulation leaves it out
+?
+
+Logic of LTspice. It has models that do the same here, written anew, in a file beside the schematic
+?
+
+# ---- parts
+
+Symbols whose model is in a file of its own. Put the file into the folder of the project and it simulates
+?
+
+Symbols without pins, in LTspice too
+?
+
+LTspice knows no footprints, so choose one for each part that goes on a board
+?
+
+# ---- sheet
+
+LTspice knows no footprints, so parts have none yet. Sources are not for the board
+?
+
+Places that show a voltage or a current of the last run. The simulation here shows voltages on the page by itself
+?
+
+# ---- shelf
+
+Symbols that are neither beside the file nor known here. They are boxes with pins where wires end, so check them. With LTspice on this computer, or the .asy file beside the schematic, they come in as they are
+?
+
+LTspice is not on this computer, so its own symbols are drawn as they are here, with their pins in the same places
+?
+
 # ---- board
 
 {name} has no board yet, so the plugs don't lie where they meet. Begin again once it has one, or place them by hand
@@ -27297,6 +27541,335 @@ The library has no counterpart of {1}. Choose its footprint in the schematic
 ?
 
 Nothing tells what kind of plug {1} is, so the new board got the same one and a cable
+?
+
+# ---- mod
+
+the camera port
+?
+
+CAN
+?
+
+the fast I²C
+?
+
+the converter from numbers to voltages (DAC)
+?
+
+the port for memory cards (SDIO)
+?
+
+the port for sound (SAI)
+?
+
+the display controller
+?
+
+memory outside (FMC)
+?
+
+memory outside (QUADSPI)
+?
+
+the fast USB port
+?
+
+sound over I²S
+?
+
+converters that work together
+?
+
+There is no instruction
+?
+
+Nothing is at the address {to}, asked for
+?
+
+The address {to} is no multiple of four, used
+?
+
+Division by zero
+?
+
+Numbers with a point, but their unit (FPU) is off
+?
+
+A breakpoint
+?
+
+A jump to a place without code
+?
+
+A wrong end of an interrupt
+?
+
+the radio
+?
+
+NFC
+?
+
+the ciphers of the radio
+?
+
+the counter for turning knobs
+?
+
+the comparator
+?
+
+digital microphones
+?
+
+I²S
+?
+
+a flash at QSPI
+?
+
+the block for ciphers
+?
+
+SPI and I²C where another one gives the clock
+?
+
+Bluetooth, for which Nordic's own library (SoftDevice) would have to be there
+?
+
+a list in the flash for a part that only reaches the memory, so it got zeros
+?
+
+P0.09 and P0.10 as pins, as they are for NFC until the program turns that off
+?
+
+the window watchdog
+?
+
+USB
+?
+
+the clock with a battery
+?
+
+# ---- chip
+
+This program is for another kind of processor than {name}.
+?
+
+The program has {length} bytes, and {name} only holds {size}.
+?
+
+This file is no program.
+?
+
+The program begins at {begins}, behind a bootloader that isn't here.
+?
+
+There is no instruction at {at}
+?
+
+{1} at {at}
+?
+
+# ---- image
+
+an ESP32
+?
+
+an ESP32-S2
+?
+
+an ESP32-C3
+?
+
+an ESP32-S3
+?
+
+an ESP32-C2
+?
+
+an ESP32-C6
+?
+
+an ESP32-H2
+?
+
+an ESP32-P4
+?
+
+an ESP32-C61
+?
+
+an ESP32-C5
+?
+
+another chip
+?
+
+This program is for an ESP32 of the newer kind (RISC-V).
+?
+
+This program is for an ESP32 of the older kind (Xtensa).
+?
+
+This program is for another kind of processor.
+?
+
+This file is no program for a chip of Espressif.
+?
+
+This program is for {1}, and here is {2}.
+?
+
+The program needs {1} bytes of flash, and there are {size}.
+?
+
+This program is for another chip than {1}: it has something at {at}.
+?
+
+# ---- missing
+
+microphones over I2S
+?
+
+the CAN bus
+?
+
+sleep that keeps the radio in step
+?
+
+the small processor that runs on in sleep
+?
+
+the wide port (PARLIO)
+?
+
+events that go from part to part without the processor
+?
+
+SPI as the one that is asked
+?
+
+I2C as the one that is asked
+?
+
+outputs with sigma-delta
+?
+
+filters for glitches
+?
+
+signatures with a hidden key
+?
+
+I2C and the serial port of the small processor
+?
+
+Bluetooth
+?
+
+sound as quick pulses (PDM)
+?
+
+sound over I2S by the clock of another chip
+?
+
+instructions for many numbers at once
+?
+
+the port for cameras
+?
+
+the port for displays with many wires
+?
+
+cards over SDMMC (over SPI they work)
+?
+
+pads that feel a finger
+?
+
+USB as the one that others are plugged into
+?
+
+a network with a cable (Ethernet)
+?
+
+the sensor for magnets
+?
+
+sound that goes to the pins for voltages
+?
+
+fast readings of voltages that go to memory by themselves
+?
+
+SDIO as the one that is asked
+?
+
+the wave that the pins for voltages make by themselves
+?
+
+Bluetooth in ways other than showing itself, looking for others and talking to them
+?
+
+# ---- load
+
+The file is empty.
+?
+
+Block {1} of the file is damaged.
+?
+
+The file is cut off.
+?
+
+Line {1} is not Intel HEX.
+?
+
+Line {1} is cut off.
+?
+
+Line {1} has a wrong sum, so the file is damaged.
+?
+
+The file has no end, so a part of it is missing.
+?
+
+This program is for a computer, not for a processor on a board.
+?
+
+There is no program in the file.
+?
+
+# ---- cpu
+
+The address {to} doesn't fit the size of what is there, used
+?
+
+# ---- mod
+
+This program runs from memory, not from the flash. Build it for the flash.
+?
+
+A part of this program belongs somewhere else than in the flash of an RP2040.
+?
+
+This program is for another kind of processor than RP2040, or lacks its beginning (boot2).
+?
+
+SPI as the one who listens
+?
+
+I²C as the one who listens
+?
+
+USB as the computer
+?
+
+A clock above 2 MHz at a pin
 ?
 
 # ---- beside
@@ -28255,6 +28828,19 @@ The pin '{1}' has no number
 Pin {n} is there twice, as '{other}' and as '{name}'
 ?
 
+# ---- drawings
+
+drawings of the kind {other}
+?
+
+lines of the kind {code}
+?
+
+# ---- layers
+
+layers with a mark that is not known, perhaps planes shown as negatives
+?
+
 # ---- mod
 
 This board of PADS Layout is damaged or not complete. In PADS Layout, File > Export saves it as text (.asc), which can be read
@@ -28263,12 +28849,73 @@ This board of PADS Layout is damaged or not complete. In PADS Layout, File > Exp
 This board of PADS Layout is of version {version}, and only 2021 to 2027 can be read so far. In PADS Layout, File > Export saves it as text (.asc), which can be read
 ?
 
+# ---- parts
+
+pads of the shape {code}
+?
+
+lists of pins that always have the same net
+?
+
+# ---- pours
+
+areas of the kind {other}
+?
+
+# ---- rules
+
+which nets are in a net class
+?
+
+rules of a kind that is not known
+?
+
+differential pairs of pins
+?
+
+differential pairs that are not of two nets
+?
+
+# ---- tracks
+
+tracks without a net
+?
+
 # ---- layers
 
 Drawings that none of the films for the factory shows are on layers of their own, or on the fabrication layer
 ?
 
 Not on films
+?
+
+# ---- mod
+
+Openings in the solder mask that differ between front and back. KiCad has one distance for both sides, so the smaller one is used
+?
+
+Things in the file that are not known, so they are missing
+?
+
+{what} ({n})
+?
+
+Wire bridges, of which only the vias at their ends are there
+?
+
+Vias of a kind that the file does not describe
+?
+
+Tracks on layers without copper are drawings now
+?
+
+Test points of a kind that the file does not describe
+?
+
+KiCad does not mark vias and pins as places to test, so these are only known from this list
+?
+
+Copper with nets that no part has
 ?
 
 # ---- pads
@@ -28324,6 +28971,14 @@ Areas that limit the height of parts. They only have their names now
 Areas that forbid test points
 ?
 
+# ---- lib
+
+Attributes (maker, description and the like) cannot be read from the files of PADS Layout itself yet. File > Export in PADS Layout saves the board as text (.asc), which brings them along
+?
+
+PADS does not measure silkscreen against pads, other silkscreen and the board edge, so those checks of KiCad are off
+?
+
 # ---- mod
 
 Things in the file that could not be read
@@ -28370,9 +29025,36 @@ This schematic of PADS Logic is damaged or not complete. In PADS Logic, File > E
 This schematic of PADS Logic is of file version {v}, and only {known} can be read so far. In PADS Logic, File > Export saves it as text (.txt), which can be read
 ?
 
+sheets
+?
+
+details beside wires
+?
+
+lines of a kind that is not known
+?
+
+drawings of symbols
+?
+
+parts
+?
+
+buses
+?
+
+signs of nets
+?
+
+pictures
+?
+
 # ---- convert
 
 PADS does not tell pins that give power from those that take it, so the check for power inputs without a supply is off
+?
+
+{what} ({count})
 ?
 
 Things of other programs in the drawing, such as pictures, without a preview that can be read
@@ -28384,6 +29066,30 @@ Parts whose type is not in the file
 # ---- nets
 
 Wires that lead to pins that are not in the file
+?
+
+# ---- text
+
+drawings
+?
+
+types of parts
+?
+
+dots on wires
+?
+
+names of nets
+?
+
+# ---- parts
+
+pads of the shape {name}
+?
+
+# ---- tree
+
+rules of the kind {other}
 ?
 
 # ---- along
@@ -28744,6 +29450,9 @@ This file is from P-CAD for DOS. Later versions of P-CAD open it and save it as 
 This file of P-CAD is not a text. Open it in P-CAD and save it as one: File, Save As, with ASCII Files as the type. Libraries: Library Manager, Library, Save As, ASCII
 ?
 
+This board has no rule for silkscreen, so those checks of KiCad are off
+?
+
 # ---- library
 
 Parts whose symbol is in another library
@@ -28888,6 +29597,20 @@ tells the program at once, which only two pins do
 ?
 
 one of many lines to {reference}
+?
+
+# ---- out
+
+no sound server is running
+?
+
+its sound server refused ({why})
+?
+
+no loudspeaker was found
+?
+
+sound as {1} isn't known here
 ?
 
 # ---- add
@@ -29494,6 +30217,116 @@ This is no colour file: {e}
 This file holds no colours of KiCad
 ?
 
+# ---- place
+
+Another window is just fetching a new version. Try again in a moment
+?
+
+this file has no name
+?
+
+The new version could not be unpacked: {e}
+?
+
+The new version lacks its program
+?
+
+The new version is not here any more. Look for it again
+?
+
+The new version is not here any more
+?
+
+Version {new} does not run here, so {now} stays: {e}
+?
+
+it said nothing
+?
+
+{said} ({1})
+?
+
+# ---- release
+
+This account on GitHub may not see the versions, or there is none yet
+?
+
+There is no version that everybody may fetch. For others, sign in with `gh auth login`
+?
+
+There is no version to fetch
+?
+
+GitHub refuses the sign-in of this computer
+?
+
+GitHub was asked too often from this network. Try again in an hour
+?
+
+GitHub refuses it (code {code})
+?
+
+The connection to GitHub cannot be trusted ({e})
+?
+
+GitHub cannot be reached. Are you online?
+?
+
+GitHub gave a strange answer
+?
+
+“{tag}” is no version
+?
+
+Version {version} has no file for this computer yet
+?
+
+Version {version} has no checksum, so it cannot be trusted
+?
+
+This file is far too large
+?
+
+Version {1} is not signed by Falkonda, so it is not used
+?
+
+The connection broke off while the new version was on its way
+?
+
+What arrived is not what was published, so it was thrown away
+?
+
+# ---- renewal
+
+There is no new version yet
+?
+
+Version {failed} did not open here, so {now} is back
+?
+
+Version {new} could not be put in place, so this is still {now}
+?
+
+This is version {now} now
+?
+
+# ---- signed
+
+a file without a name
+?
+
+{name} cannot stand in a list
+?
+
+The signature of version {version} is not Falkonda's, so it is not used
+?
+
+The signature is not for version {version}, so it is not used
+?
+
+The signature of version {version} leaves out {file}, so it is not used
+?
+
 # ---- lay
 
 a part of this board cannot be read by itself
@@ -29872,13 +30705,19 @@ a design with several top sheets has their order in its project
 
 # ---- variants
 
+there is a variant of this name already
+?
+
 there is no part of this name
 ?
 
 this is not on that sheet
 ?
 
-parts have one name in all variants
+files cannot say this about a sheet in a variant
+?
+
+variants need a file of KiCad 8 or newer: save it there once
 ?
 
 # ---- ask
@@ -30858,9 +31697,92 @@ The file says that the board is {1} mm thick, which makes it worse. Is that righ
 {1} has a via with an open hole of {2} mm in it, pad {3} has none. Solder runs into the hole, and the other end pulls the part up. Move the via beside the pad, or have the factory fill and cap it, which costs more.
 ?
 
+Green
+?
+
+Light Green
+?
+
+Saturated Green
+?
+
+Red
+?
+
+Light Red
+?
+
+Blue
+?
+
+Light Blue 1
+?
+
+Light Blue 2
+?
+
+Black
+?
+
+White
+?
+
+Purple
+?
+
+Light Purple
+?
+
+Yellow
+?
+
+User defined
+?
+
+PTFE natural
+?
+
+Phenolic natural
+?
+
+Aluminum
+?
+
 # ---- loose
 
 there is no body in it
+?
+
+# ---- touch
+
+the board
+?
+
+on the way, {1} % folded
+?
+
+when folded
+?
+
+The board is in its own way {when}, {1} mm deep
+?
+
+{a} and {b} are in the same place {when}, {1} mm deep
+?
+
+, or give {one} a larger radius
+?
+
+, or give one of {1} a larger radius
+?
+
+Move the part, or take a lower one
+?
+
+. Its height is an estimate: the field Height on the part makes it sure
+?
+
+{first}{wider}{guess}
 ?
 
 # ---- board
@@ -31022,6 +31944,26 @@ Vias between layers {1} and vias between layers {2} can't be on one board: the l
 The laser vias between layers {1} are {2} mm deep but only {3} mm wide. A laser hole can't be deeper than wide: take a stack with less between these layers
 ?
 
+# ---- lib
+
+The board's edge is not closed, so a box stands in for it
+?
+
+Without a body: {1}
+?
+
+Height is an estimate: {1}
+?
+
+Folded at {1} bend. The largest rigid part lies flat, and zero is measured on it|Folded at {1} bends. The largest rigid part lies flat, and zero is measured on it
+?
+
+Zero is the board's drill origin, half way through the board
+?
+
+Zero is the middle of the board, half way through it
+?
+
 # ---- find
 
 you keep it
@@ -31110,6 +32052,101 @@ A part needs a value
 {name} comes without its footprint: {e}
 ?
 
+{from} cannot be read
+?
+
+there is no free name for {from}
+?
+
+{1} was changed since you looked at it
+?
+
+there is no part {1}
+?
+
+{1} has no version {change}
+?
+
+{1} is like this already
+?
+
+there is nothing to decide about {1}
+?
+
+the other one is not known any more
+?
+
+{1} cannot be saved like this
+?
+
+this version is not on this computer
+?
+
+this library was only opened to be read
+?
+
+# ---- git
+
+git is not installed on this computer
+?
+
+the server does not answer
+?
+
+git says: {1}
+?
+
+its clone on this computer is gone. Leave the library and join it again
+?
+
+# ---- join
+
+say the folder or the git address that all of you can reach
+?
+
+you have already joined {1}
+?
+
+the library cannot be reached
+?
+
+{n} change of yours never reached the others and would be lost|{n} changes of yours never reached the others and would be lost
+?
+
+the folder {1} is not there
+?
+
+# ---- ledger
+
+two changes put together
+?
+
+new, from another program
+?
+
+changed with another program
+?
+
+an older version again
+?
+
+a newer Falkonda has made it. Renew this one
+?
+
+# ---- lib
+
+there is no shared library {name}
+?
+
+{1} is no shared library
+?
+
+{1} has no part {name}
+?
+
+there are {1} and {2}: say which
+?
+
 # ---- newer
 
 pad {n} is not there any more
@@ -31121,9 +32158,27 @@ pin {1} is not there any more
 pin {1} is at another place, so its wire has to follow
 ?
 
+{id} has fewer units now than this design uses, so nothing was changed
+?
+
 # ---- sync
 
+it is not there
+?
+
+the folder {1} is there, but no library is in it
+?
+
+{1} does not answer
+?
+
 Your changes wait here, as they could not be sent: {why}
+?
+
+others change it all the time just now
+?
+
+another library is at {1} now, so nothing was changed there
 ?
 
 You may read this library but not change it, so your changes stay on this computer
@@ -31138,10 +32193,33 @@ You may read this library but not change it, so your changes stay on this comput
 {1} had an older version in the shared folder, so the newest one was put back
 ?
 
+the part
+?
+
+there twice now
+?
+
+one of them has to go
+?
+
 {1} and {other} differ only in capitals, so only the second one can be used. Take one of them out
 ?
 
 {part} cannot have this name on this computer: {e}
+?
+
+one of them
+?
+
+two parts of one name
+?
+
+# ---- switch
+
+this board is from KiCad 7 or older, whose files cannot say what wants teardrops. Save it once in a newer KiCad
+?
+
+the teardrops of this board were made by an older program. Switch them on for the whole board first, then new ones take their place
 ?
 
 # ---- lib
