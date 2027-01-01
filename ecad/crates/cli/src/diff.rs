@@ -36,6 +36,11 @@ pub fn run(file: &str, words: &[&str]) -> crate::Outcome {
         }
     }
     let path = Path::new(file);
+    if let (Some(new), None, None, false) = (other, commit, back, does)
+        && [path, Path::new(new)].iter().any(|p| crate::factory::is_one(p))
+    {
+        return crate::factory::diff(path, Path::new(new), all, json);
+    }
     let (old, new, since) = match (other, commit, back) {
         (Some(new), None, None) => (State::open(path)?, State::open(Path::new(new))?, None),
         (Some(_), ..) => return Err("two files need neither --git nor --back".into()),

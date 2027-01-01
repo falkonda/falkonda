@@ -24,6 +24,8 @@ pub enum How {
     Fits,
     /// In the middle of the room, on something that it can lie on. This is a guess.
     Middle,
+    /// The boards that it is plugged to hold it there.
+    Plugged,
 }
 
 impl How {
@@ -35,6 +37,7 @@ impl How {
             How::Holes(a, b) => format!("by its screw holes: {a} of {b} are over posts of the case"),
             How::Origin => "by the zero point, which case and board share".to_owned(),
             How::Fits => "in the middle between walls that are close to it, on what it lies on".to_owned(),
+            How::Plugged => "by the boards that it is plugged to".to_owned(),
             How::Middle => "a guess: in the middle of the room, as no post fits its screw holes".to_owned(),
         }
     }
@@ -54,7 +57,7 @@ pub struct Found {
 
 /// A circle on a flat place of the case: a post, or the hole in it.
 #[derive(Clone, Copy, Debug)]
-struct Ring {
+pub(crate) struct Ring {
     axis: usize,
     /// Which way the flat place looks.
     is_up: bool,
@@ -87,7 +90,7 @@ fn axis_of(d: P) -> (usize, bool) {
     (k, d[k] > 0.0)
 }
 
-fn rings(case: &Case) -> Vec<Ring> {
+pub(crate) fn rings(case: &Case) -> Vec<Ring> {
     let of_piece = |solid: &ecad_solid::Solid| {
         // Flat places by the way they look and their height, as edges that only one triangle has.
         type Key = [i64; 3];
@@ -162,7 +165,7 @@ fn floors(case: &Case) -> Vec<(usize, bool, f64, f64)> {
 }
 
 /// What the places are judged by.
-struct Judge<'a> {
+pub(crate) struct Judge<'a> {
     case: &'a Case,
     fitted: &'a Fitted<'a>,
     wants: Vec<&'a Want>,
@@ -171,7 +174,7 @@ struct Judge<'a> {
 }
 
 impl<'a> Judge<'a> {
-    fn new(case: &'a Case, fitted: &'a Fitted, wants: &'a [Want]) -> Judge<'a> {
+    pub(crate) fn new(case: &'a Case, fitted: &'a Fitted, wants: &'a [Want]) -> Judge<'a> {
         const SIDE: usize = 14;
         let mut plate = Vec::new();
         let ([a, b], wide) = (fitted.plate, size(fitted.plate));
@@ -200,7 +203,7 @@ impl<'a> Judge<'a> {
         Judge { case, fitted, wants: wants.iter().filter(is_seen).collect(), plate, parts }
     }
 
-    fn points(&self, seat: &Seat, own: &[usize]) -> f64 {
+    pub(crate) fn points(&self, seat: &Seat, own: &[usize]) -> f64 {
         let is_in = |p: &&P| self.case.at(seat.point(**p)).any(|i| !own.contains(&i));
         let part = |all: &[P]| all.iter().filter(is_in).count() as f64 / all.len().max(1) as f64;
         let room = seat.room(self.fitted.room());
@@ -224,26 +227,24 @@ impl<'a> Judge<'a> {
 
 /// The best places for a board, the best first. There is always one.
 pub fn seats(case: &Case, fitted: &Fitted, wants: &[Want]) -> Vec<Found> {
+    places(case, fitted, wants, 8, false)
+}
+
+/// The best `most` places. For one of several boards those beside the middle count as well.
+pub(crate) fn places(case: &Case, fitted: &Fitted, wants: &[Want], most: usize, is_one_of_many: bool) -> Vec<Found> {
     let mut all: Vec<(Seat, How, Vec<usize>)> = Vec::new();
     drawn(case, fitted, &mut all);
     let was_drawn = !all.is_empty();
     if !was_drawn {
         same_origin(fitted, &mut all);
         over_posts(case, fitted, &mut all);
-        in_the_middle(case, fitted, &mut all);
+        in_the_middle(case, fitted, is_one_of_many, &mut all);
     }
     let judge = Judge::new(case, fitted, wants);
     let mut out: Vec<Found> = all
         .into_par_iter()
         .map(|(seat, how, own)| {
-            let extra = match how {
-                How::Drawn(i) => 40.0 + 20.0 * holes_drawn(case, fitted, &seat, i),
-                // Two that fit by chance are rare, three never happen.
-                How::Holes(n, all) => 45.0 * n as f64 / all as f64 + if n >= 3 { 10.0 } else { 0.0 },
-                How::Origin => 6.0,
-                How::Fits => 4.0,
-                _ => 0.0,
-            };
+            let extra = extra(case, fitted, &seat, how);
             Found { points: judge.points(&seat, &own) + extra, seat, how, own, is_sure: false }
         })
         .collect();
@@ -255,7 +256,7 @@ pub fn seats(case: &Case, fitted: &Fitted, wants: &[Want]) -> Vec<Found> {
         if !kept.iter().any(is_same) {
             kept.push(f);
         }
-        if kept.len() == 8 {
+        if kept.len() == most {
             break;
         }
     }
@@ -267,6 +268,41 @@ pub fn seats(case: &Case, fitted: &Fitted, wants: &[Want]) -> Vec<Found> {
     let second = kept[1..].iter().find(|f| f.how != How::Middle).map_or(f64::NEG_INFINITY, |f| f.points);
     kept[0].is_sure = kept[0].how != How::Middle && kept[0].points > second + 4.0;
     kept
+}
+
+/// What the way in which a place was found is worth.
+pub(crate) fn extra(case: &Case, fitted: &Fitted, seat: &Seat, how: How) -> f64 {
+    match how {
+        How::Drawn(i) => 40.0 + 20.0 * holes_drawn(case, fitted, seat, i),
+        // Two that fit by chance are rare, three never happen.
+        How::Holes(n, all) => 45.0 * n as f64 / all as f64 + if n >= 3 { 10.0 } else { 0.0 },
+        How::Origin => 6.0,
+        How::Fits => 4.0,
+        _ => 0.0,
+    }
+}
+
+/// How many screw holes of a board in this place are over posts, and how far these are below it on average. Below zero
+/// they are too high. Only posts at one height count.
+pub(crate) fn posts(rings: &[Ring], fitted: &Fitted, seat: &Seat) -> Option<(usize, f64)> {
+    const NEAR: f64 = 6.0;
+    let holes = fitted.screws();
+    let (axis, is_up) = axis_of(seat.axes[2]);
+    let one = |lies: bool| {
+        let face = if lies { -fitted.half } else { fitted.half };
+        let far = |h: &crate::fitted::ScrewHole| {
+            let at = seat.point([h.middle[0], h.middle[1], face]);
+            let own = rings.iter().filter(|r| r.axis == axis && r.is_up == (is_up == lies)).map(|r| sub(r.middle, at));
+            // Away from the board, on the side that it lies with.
+            let deep = |d: P| if is_up == lies { -d[axis] } else { d[axis] };
+            let beside = |d: &P| (0..3).filter(|k| *k != axis).map(|k| d[k] * d[k]).sum::<f64>().sqrt() < OVER;
+            own.filter(beside).map(deep).filter(|d| d.abs() < NEAR).min_by(|a, b| a.abs().total_cmp(&b.abs()))
+        };
+        let all: Vec<f64> = holes.iter().filter_map(far).collect();
+        let best = all.iter().map(|a| all.iter().copied().filter(|b| (a - b).abs() < 0.1).collect::<Vec<_>>()).max_by_key(Vec::len)?;
+        (best.len() >= holes.len().min(2)).then(|| (best.len(), best.iter().sum::<f64>() / best.len() as f64))
+    };
+    [one(true), one(false)].into_iter().flatten().max_by(|a, b| a.0.cmp(&b.0).then(b.1.abs().total_cmp(&a.1.abs())))
 }
 
 /// Which pieces are the board and its parts, once it is known where the board is.
@@ -392,7 +428,7 @@ fn over_posts(case: &Case, fitted: &Fitted, out: &mut Vec<(Seat, How, Vec<usize>
 }
 
 /// Places in the middle of the room, on flat places of the case.
-fn in_the_middle(case: &Case, fitted: &Fitted, out: &mut Vec<(Seat, How, Vec<usize>)>) {
+fn in_the_middle(case: &Case, fitted: &Fitted, is_one_of_many: bool, out: &mut Vec<(Seat, How, Vec<usize>)>) {
     let floors = floors(case);
     let outer = size(case.room);
     for axes in turns() {
@@ -404,8 +440,16 @@ fn in_the_middle(case: &Case, fitted: &Fitted, out: &mut Vec<(Seat, How, Vec<usi
         }
         let heights = floors.iter().filter(|f| f.0 == axis && f.1 == is_up).take(14).map(|f| f.2 + if is_up { fitted.half } else { -fitted.half });
         let lying = heights.map(|h| (h, true)).chain([(middle(case.room)[axis], false)]);
-        for (high, mut fits) in lying {
+        let beside: &[f64] = if is_one_of_many { &[0.5, 0.2, 0.8] } else { &[0.5] };
+        let starts = beside.iter().flat_map(|a| beside.iter().map(move |b| [*a, *b]));
+        let all = lying.enumerate().flat_map(|(n, l)| starts.clone().map(move |s| (n, l, s)));
+        for (n, (high, mut fits), start) in all {
+            let is_middle = start == [0.5; 2];
             let mut center = middle(case.room);
+            if !is_middle {
+                let [a, b] = [(axis + 1) % 3, (axis + 2) % 3];
+                (center[a], center[b]) = (case.room[0][a] + start[0] * outer[a], case.room[0][b] + start[1] * outer[b]);
+            }
             center[axis] = high;
             for k in (0..3).filter(|k| *k != axis) {
                 // The narrowest place across the board is what holds it.
@@ -425,13 +469,24 @@ fn in_the_middle(case: &Case, fitted: &Fitted, out: &mut Vec<(Seat, How, Vec<usi
                         free[0] = free[0].max(from[k] - f);
                     }
                 }
-                fits &= (-0.1..SNUG).contains(&(free[1] - free[0] - wide[k]));
+                let is_snug = (-0.1..SNUG).contains(&(free[1] - free[0] - wide[k]));
+                fits &= is_snug;
                 if free.iter().all(|f| f.is_finite()) {
-                    center[k] = (free[0] + free[1]) / 2.0;
+                    let half = (free[0] + free[1]) / 2.0;
+                    let slack = ((free[1] - free[0] - wide[k]) / 2.0 - 0.5).max(0.0);
+                    center[k] = if is_middle || is_snug { half } else { center[k].clamp(half - slack, half + slack) };
                 }
             }
             let seat = Seat { axes, origin: sub(center, turned.direction(middle(fitted.plate))) };
-            fits = fits && lies(case, fitted, &seat);
+            // Beside the middle a board has to fit, or to lie on one of the largest floors.
+            if !is_middle && !(fits || n < 4) {
+                continue;
+            }
+            let lies = (fits || !is_middle) && lies(case, fitted, &seat);
+            fits &= lies;
+            if !is_middle && !lies {
+                continue;
+            }
             out.push((seat, if fits { How::Fits } else { How::Middle }, Vec::new()));
         }
     }

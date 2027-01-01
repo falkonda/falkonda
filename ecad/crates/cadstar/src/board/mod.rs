@@ -247,6 +247,7 @@ impl<'a> Converter<'a> {
             bottom,
             micro: false,
             net,
+            joined: Default::default(),
             locked: v.has("FIX"),
             tented: (Some(covered(0)), Some(covered(1))),
             filled: false,

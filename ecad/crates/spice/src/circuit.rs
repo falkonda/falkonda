@@ -1,6 +1,6 @@
 //! A netlist with its subcircuits expanded and all values known.
 
-use crate::{Error, Formula, Place};
+use crate::{Error, Formula, Part, Place};
 use std::collections::HashMap;
 
 /// All elements of a netlist, those inside subcircuits included.
@@ -59,12 +59,36 @@ pub enum Kind {
         inductors: [usize; 2],
         factor: f64,
     },
+    /// A magnetic core with its windings, by their place among the elements. Their values are turns.
+    Core {
+        windings: Vec<usize>,
+        factor: f64,
+    },
     VoltageSource(Source),
     CurrentSource(Source),
     /// A voltage that follows from other quantities (B).
     VoltageFormula(Formula),
     /// A current that follows from other quantities (B).
     CurrentFormula(Formula),
+    /// A voltage at its only node: an integral over time. It is `start` at rest, and whenever `reset`
+    /// is above one half.
+    Integral {
+        input: Formula,
+        start: f64,
+        reset: Option<Formula>,
+    },
+    /// A voltage at its only node: the input as it was `by` seconds ago.
+    Delay {
+        input: Formula,
+        by: Formula,
+    },
+    /// A voltage at its only node: the input times a ratio of polynomials of `s`. The factors begin
+    /// with that of `s^0`.
+    Transfer {
+        input: Formula,
+        above: Vec<f64>,
+        below: Vec<f64>,
+    },
     /// Gains between two pairs of nodes (E and G).
     VoltageByVoltage {
         gain: f64,
@@ -99,6 +123,15 @@ pub enum Kind {
     Line,
     /// A line with loss (O).
     LossyLine,
+    /// The copper of a net on a board. The first node takes back what goes in at the others, between which
+    /// these are the resistances and coils, row by row. Above `quickest`, in hertz, a coil only resists.
+    Copper {
+        ohms: Vec<f64>,
+        henries: Vec<f64>,
+        quickest: f64,
+    },
+    /// A digital part.
+    Logic(Part),
 }
 
 /// An independent source.

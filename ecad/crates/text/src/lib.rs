@@ -118,8 +118,12 @@ fn starts<'a>(text: &'a str, at: Pt, style: &Style) -> Vec<(&'a str, Pt)> {
     lines.into_iter().enumerate().map(place).collect()
 }
 
+/// Nobody can read more in one text, and the strokes of a damaged one would fill the memory.
+const MOST_LETTERS: usize = 100_000;
+
 /// Calls `stroke` with each pen stroke of `text`. A stroke of one point is a dot.
 pub fn layout(text: &str, at: Pt, style: &Style, mut stroke: impl FnMut(&[Vec2])) {
+    let text = text.char_indices().nth(MOST_LETTERS).map_or(text, |(end, _)| &text[..end]);
     let mut buffer = Vec::new();
     let mut place = |points: &mut dyn Iterator<Item = Vec2>| {
         buffer.clear();
@@ -227,7 +231,13 @@ fn run(line: &str, start: Pt, size: Pt, italic: bool, mut place: Option<Place>, 
                                 let w = size.x as f64;
                                 round(cursor.x as f64 + w * column as f64 + w * font.space)
                             };
-                            while size.x > 0 && stop(column) <= pen.x && column < i32::MAX - 8 {
+                            // Far to the right this would be a long way in single steps.
+                            if size.x > 0 {
+                                let ahead = (f64::from(pen.x) - f64::from(cursor.x)) / size.x as f64;
+                                let steps = (ahead - font.space - f64::from(column)) / f64::from(TAB_COLUMNS);
+                                column += (steps as i32 - 2).max(0).saturating_mul(TAB_COLUMNS);
+                            }
+                            while size.x > 0 && pen.x < i32::MAX && stop(column) <= pen.x && column < i32::MAX - 8 {
                                 column += TAB_COLUMNS;
                             }
                             pen.x = stop(column);

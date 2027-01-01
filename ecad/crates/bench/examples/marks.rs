@@ -16,6 +16,8 @@ struct Chip {
     library: String,
     how: How,
     says: String,
+    /// What it was compared with.
+    with: String,
     /// Its pins with their nets.
     pins: String,
 }
@@ -61,9 +63,11 @@ fn chips(file: &str) -> Result<Vec<Chip>, String> {
         let library = f.lib_id.clone();
         let pin = |p: &ecad_roles::Pad| format!("{}={}:{}", p.number, p.function, board.nets.get(p.net.0 as usize).map_or("", |n| n));
         let pins = role.pads.iter().map(pin).collect::<Vec<_>>().join(" ");
+        let part = mark.partly.as_ref().map(|c| format!("in part: {}", c.with));
+        let with = mark.sheet.clone().or(part).unwrap_or_else(|| "not checked".to_owned());
         // Some boards only show parts, such as those for stencils.
         let is_wired = role.pads.iter().any(|p| p.net != ecad_board::NetId::NONE);
-        (role.kind.is_chip() && is_wired).then(|| Chip { name: name.trim().to_owned(), library, how, says: mark.says.clone(), pins })
+        (role.kind.is_chip() && is_wired).then(|| Chip { name: name.trim().to_owned(), library, how, says: mark.says.clone(), with, pins })
     };
     Ok(roles.parts.iter().enumerate().filter_map(of).collect())
 }
@@ -77,6 +81,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let all: Vec<_> = files.par_iter().map(|f| (f, chips(f))).collect();
     let mut sums: BTreeMap<How, usize> = BTreeMap::new();
     let mut unknown: BTreeMap<String, (usize, BTreeSet<&str>)> = BTreeMap::new();
+    let mut with = [0; 3];
     let mut boards = 0;
     for (file, own) in &all {
         let own = match own {
@@ -89,8 +94,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         boards += 1;
         for chip in own {
             *sums.entry(chip.how).or_default() += 1;
+            if chip.how < How::Not {
+                with[usize::from(chip.with.starts_with("in part")) + 2 * usize::from(chip.with == "not checked")] += 1;
+            }
             if is_each {
-                println!("{:?}\t{}\t{}\t{}\t{file}\t{}", chip.how, chip.name, chip.library, chip.says, chip.pins);
+                println!("{:?}\t{}\t{}\t{}\t{file}\t{}\t{}", chip.how, chip.name, chip.library, chip.says, chip.pins, chip.with);
             }
             if chip.how >= How::Guess {
                 let entry = unknown.entry(chip.name.to_uppercase()).or_default();
@@ -109,6 +117,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let sum: usize = sums.values().sum();
     println!("{boards} boards, {sum} chips: {sums:?}");
     let known: usize = sums.iter().filter(|s| *s.0 < How::Guess).map(|s| s.1).sum();
+    println!("Of those that do something {} were compared with a sheet, {} in part with something else, {} with nothing", with[0], with[1], with[2]);
     println!("{:.1} % do their work", 100.0 * known as f64 / sum.max(1) as f64);
     Ok(())
 }
