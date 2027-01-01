@@ -55,7 +55,7 @@ lens(85)
 - **Surfaces:** raw, blasted, brushed or polished aluminium; black, blue, orange or natural anodised; steel, blackened steel, zinc-plated steel, cast iron; brass, copper, bronze, titanium, gold, chrome; rubber, glass, frosted glass, oak, walnut, carbon fibre; matte, glossy, printed or clear plastic, glossy paint, powder coat, leather, fabric. Plastic, paint, leather and fabric take a colour: white, grey, black, red, orange, yellow, green or blue.
 - If no `look` names it, a body is blasted aluminium, and what is called a screw, bolt, nut, washer, pin, bearing, spring or shaft is steel.
 - **Logos:** `label(housing,"logo.png","top",wide=30)` puts a picture on a body. The file lies in the folder of the script, and in the window in the folder of the project. The sides are top, bottom, front, back, left and right; without `at=[x,y,z]` it stands in the middle. `turn=` turns it, `finish="glossy"` or `"foil"` makes it shine.
-- **Music:** `music("song.mp3",loud=60)` puts your own MP3 under the film. It lies in the same folder, and it fades out at the end.
+- **Music:** `music("song.mp3",loud=60)` puts your own MP3, WAV or M4A under the film. It lies in the same folder, and it fades out at the end.
 - **Light:** `"studio"`, `"box"`, `"window"`, `"evening"`, or lamps of your own: `"one lamp"`, `"three lamps"`, `"edges"`, `"above"`. `power=` is the brightness in percent.
 - **Lamps:** `light("own",turn=-140,up=48)` puts one lamp, and each `lamp(30,25,power=80)` after it adds another: how far around the part, how high, both in degrees, and how strong against the first. `wide=` makes the shadows softer, `tall=5` makes the lamp a strip, `warm=3400` is warm light, `color="magenta"` a coloured one. `fill=` in `light` is the light from everywhere.
 - **Ground:** `"white"`, `"grey"`, `"dark"`, `"none"`, or a colour such as `"sand"`, `"teal"` or `"#c25a30"`. `shine=60` lets it mirror the part, from 0 to 100.
@@ -91,9 +91,35 @@ film([housing,lid,screws],"lamp.mp4")
 | `start=` | `"cut"`, `"mix"`, `"fade"` or `"on"` |
 | `blur=` | how soft it gets behind, 0 to 1, or `[beginning,end]` |
 | `even=True` | the camera moves evenly instead of starting gently |
+| `come=` | how the words come: `"fade"`, `"words"`, `"type"`, `"slide"` or `"grow"` |
+| `place=` | where they stand: `"below"`, `"middle"`, `"above"` or `"subtitle"` |
 
 `animate(body,...)` belongs to the scene before it. `x=`, `y=` and `z=` move by so many mm, `deg=` turns around `axis=` through `at=`, and
 `start=` and `end=` are seconds of that scene. The body stays there afterwards. `hide(body)` leaves something out of that scene.
+
+## Your own clips and a voice
+
+```python
+scene(3,view="near",title="The hinge",come="type")
+voice("hello.wav")
+clip("workshop.mp4",at=2,long=5,loud=40,start="mix")
+clip("logo.png",long=3,whole=True)
+film([housing,lid],"lamp.mp4")
+```
+
+`clip` is a scene too: a film or a picture of yours instead of the part. `voice` is spoken in the scene before it. If that scene has no length of its own, it gets as long as the voice. The files lie in the folder of the script.
+
+| In `clip(...)` | |
+|---|---|
+| `at=` | where in the film it begins, in seconds |
+| `long=` | how many seconds it shows. Without it, to its end; a picture 4 seconds |
+| `speed=` | `2` is twice as fast. Its sound is heard only at `1` |
+| `whole=True` | all of it is seen, with a border if it must be |
+| `near=` | how near it is, or `[beginning,end]`, such as `[1,1.15]` |
+| `loud=` | its sound, in percent |
+| `title=`, `say=`, `come=`, `place=`, `start=` | as in `scene` |
+
+`voice("hello.wav",start=0.5,loud=100)` begins half a second into the scene.
 
 ## Joints that move
 
@@ -127,10 +153,25 @@ film([base,pin,arm],"arm.mp4")
 - `drive(hinge,30)` puts it somewhere else for every picture and video after it.
 - `animate(hinge,to=60,start=0,end=1)` moves it in a scene. It stays there afterwards.
 - `couple(sun,planet,-0.5)` lets the second joint follow the first: here half as far, the other way round.
+- `couple(sun,planet)` without a number reads it off the bodies: it counts teeth, measures wheels and follows the outline of a cam. Say which one you mean with `"gears"`, `"belt"`, `"rack"` or `"cam"`, such as `couple(small,large,"belt")`. Both start as they were built, so draw gears with their teeth in the gaps.
 - `hold(base)` says what never moves. Without it, it is what stays in the first joint.
 - A video with `style=`, or without scenes, shows by itself how the joints move between their two ends.
 
 `clearance(hinge,to=90)` goes the whole way and lists what comes nearest, and what runs into what. With `gap=0.5` the script stops with a mistake when anything comes nearer than half a millimetre. `what=[...]` says which bodies to look at.
+
+`cable(plug,[20,-10,12.6],socket,[-15,5,27],kind="bundle",wires=3)` leads a cable from a place on one body to a place on another. It says how long it has to be so that every joint can go to both its ends, and the script stops with a mistake if the cable is too short, caught or bent too sharply on the way.
+
+| In `cable(...)` | |
+|---|---|
+| `kind=` | `"cable"`, `"bundle"`, `"hose"` or `"pipe"` |
+| `d=`, `wires=`, `wall=` | how thick it is, how many wires are in it, the wall of a hose or pipe |
+| `out=Z`, `back=Z` | the way out of the plug at its beginning and at its end, if it is not straight out of the face there |
+| `by=[[x,y,z],...]` | places on the way that hold it. They stay with the first body |
+| `bend=`, `gap=` | the smallest radius, and the air to everything else |
+| `long=` | a length that you have already |
+| `what=[...]` | more bodies that are in its way. All that joints hold are looked at anyway |
+
+It is not in the pictures and videos of the script. It is in the project that `assembly` writes, and in the pictures and videos you make there.
 
 `assembly([base,pin,arm],"arm.cad")` writes a project. Open it in Falkonda to drag its parts, change joints and see the parts list, see [Put parts together](assemblies.md).
 

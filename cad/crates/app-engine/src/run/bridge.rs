@@ -124,6 +124,12 @@ pub fn ends(b: &Body, edge: usize) -> Option<[Vec3; 2]> {
     (e[0].dist(e[1]) > 1e-6).then_some(e)
 }
 
+/// Which way an edge goes at one of its ends.
+pub(super) fn course(b: &Body, edge: usize, at: Vec3) -> Option<Vec3> {
+    let s = piece(b, edge)?;
+    [tip(&s, false)?, tip(&s, true)?].into_iter().find(|t| t.p.dist(at) < 1e-6).map(|t| t.out)
+}
+
 /// The lines of a sketch that run into this one one after the other, up to where they part, and this one last.
 fn leading(lines: &[(u32, Piece)], to: Piece) -> Vec<Piece> {
     let near = |p: Point2, q: Point2| p.dist(q) < 1e-6;
@@ -164,7 +170,7 @@ impl Run<'_> {
     }
 
     /// The place a point holds on to.
-    pub(super) fn tied(&self, t: &Tip) -> Option<Vec3> { self.tip(t, "first").ok().map(|t| t.0.p) }
+    pub(super) fn tied(&self, t: &Tip) -> Option<Vec3> { if t.edge.is_none() && let Some(p) = self.dots.get(&t.of) { return Some(*p); } self.tip(t, "first").ok().map(|t| t.0.p) }
 
     pub(super) fn bridge(&mut self, s: &Step, q: &Bridge) -> Do<()> {
         let ((a, mut from, up), (b, to, more)) = (self.tip(&q.a, "first")?, self.tip(&q.b, "second")?);

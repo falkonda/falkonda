@@ -4,14 +4,18 @@ use super::running::Kinds;
 use crate::app::App;
 use crate::kit::*;
 use crate::num::{How, Info, N};
-use app_doc::app_joint::{CompId, JointId, Kind as Joins, Place, Unit};
+use super::linking::rescale;
+use app_doc::app_joint::{CompId, How as Way, JointId, Kind as Joins, LinkId, Place, Unit};
 use app_doc::steps::Kind;
 use app_ui::el::{Cursor, Drag, Phase, draw, row};
 use app_ui::geom::rect;
 
 /// Which number of an assembly, by the number of its joint, component or pose.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum ANum { Now(u32, u8), Lo(u32, u8), Hi(u32, u8), Offset(u32), Start(u32), Pitch(u32), /** Along x, y or z. */ At(u32, u8), Secs(usize), /** One turn of a motor of the board, what brakes it, and where a servo stands at 0. */ RunPer(u16), RunRubs(u16), RunZero(u16), /** Between which places a joint presses something. */ RunFrom(u16), RunTill(u16), /** How well parts grip each other, and how they jump back. */ RunGrip, RunBounce }
+pub enum ANum { Now(u32, u8), Lo(u32, u8), Hi(u32, u8), Offset(u32), Start(u32), Pitch(u32), /** Of a motion link: teeth or diameters, or its way or ratio. */ LinkA(u32), LinkB(u32), LinkShift(u32), /** Along x, y or z. */ At(u32, u8), Secs(usize), /** One turn of a motor of the board, what brakes it, and where a servo stands at 0. */ RunPer(u16), RunRubs(u16), RunZero(u16), /** Between which places a joint presses something. */ RunFrom(u16), RunTill(u16), /** How well parts grip each other, and how they jump back. */ RunGrip, RunBounce, Cable(u32, CNum) }
+/// Which number of a cable.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum CNum { D, Wall, Bend, Gap, Long, Spare, /** Of a wire, by its place. */ Mm2(u16), /** Where a point is, seen from what it is on. */ X(u32), Y(u32), Z(u32) }
 
 pub fn n(q: ANum) -> N { N::Asm(q) }
 
@@ -38,12 +42,31 @@ impl App {
             ANum::Offset(j) => one(d.mech.joint(JointId::new(j))?.offset, Kind::Length, -FAR, FAR, "Distance"),
             ANum::Start(j) => one(d.mech.joint(JointId::new(j))?.start, Kind::Angle, -360.0, 360.0, "Turned by"),
             ANum::Pitch(j) => if let Joins::Screw { pitch } = d.mech.joint(JointId::new(j))?.kind { one(pitch, Kind::Length, -1000.0, 1000.0, "Rise of one turn") } else { None },
+            ANum::LinkA(l) => { let q = d.mech.link_of(LinkId::new(l))?; match q.how { Way::Gears { a, teeth, .. } | Way::Belt { a, teeth, .. } => one(a, if teeth { Kind::Plain } else { Kind::Length }, 0.0, FAR, if teeth { "Teeth" } else { "Diameter" }), Way::Rack { turn } => one(turn, Kind::Length, 0.0, FAR, "Way for one turn"), Way::Plain => one(q.ratio, Kind::Plain, -FAR, FAR, "Ratio"), Way::Cam(_) => None } }
+            ANum::LinkB(l) => match d.mech.link_of(LinkId::new(l))?.how { Way::Gears { b, teeth, .. } | Way::Belt { b, teeth, .. } => one(b, if teeth { Kind::Plain } else { Kind::Length }, 0.0, FAR, if teeth { "Teeth" } else { "Diameter" }), _ => None },
+            ANum::LinkShift(l) => { let q = d.mech.link_of(LinkId::new(l))?; one(q.offset, d.kind_of((q.to.joint.number(), q.to.k.into())), -FAR, FAR, "Shift") }
             ANum::At(c, i) => { let p = d.mech.component(CompId::new(c))?.place.at; one([p.x, p.y, p.z][i as usize % 3], Kind::Length, -FAR, FAR, ["X", "Y", "Z"][i as usize % 3]) }
             ANum::Secs(i) => one(d.poses.get(i)?.secs, Kind::Length, 0.05, 600.0, "Seconds to get there"),
             ANum::RunPer(i) => one(d.runs.leads.get(i as usize)?.per, d.kind_of(d.runs.leads[i as usize].joint), -FAR, FAR, "One turn moves it"),
             ANum::RunRubs(i) => one(d.runs.leads.get(i as usize)?.rubs, Kind::Plain, 0.0, FAR, "Friction"),
             ANum::RunZero(i) => one(d.runs.leads.get(i as usize)?.zero?, d.kind_of(d.runs.leads[i as usize].joint), -FAR, FAR, "Where it stands at 0"),
             ANum::RunFrom(i) => one(d.runs.feels.get(i as usize)?.from, d.kind_of(d.runs.feels[i as usize].joint), -FAR, FAR, "From"),
+            ANum::Cable(k, q) => {
+                let c = d.cables.get(&k)?;
+                let len = |v: f64, lo: f64, name: &str| one(v, Kind::Length, lo, FAR, name);
+                match q {
+                    CNum::D => len(app_cable::plan::across(c), 0.1, "Thickness"),
+                    CNum::Wall => len(c.wall, 0.01, "Wall"),
+                    CNum::Bend => len(c.bend.unwrap_or_default(), 0.0, "Smallest bend"),
+                    CNum::Gap => len(c.gap, 0.0, "Distance to parts"),
+                    CNum::Long => len(c.long?, 1.0, "Length"),
+                    CNum::Spare => len(c.spare, 0.0, "More for the plugs"),
+                    CNum::Mm2(i) => one(c.wires.get(i as usize)?.mm2, Kind::Plain, 0.005, 400.0, "Copper in mm²"),
+                    CNum::X(s) => len(c.stop(s)?.at[0], -FAR, "X"),
+                    CNum::Y(s) => len(c.stop(s)?.at[1], -FAR, "Y"),
+                    CNum::Z(s) => len(c.stop(s)?.at[2], -FAR, "Z"),
+                }
+            }
             ANum::RunGrip => one(d.runs.grip, Kind::Plain, 0.0, 10.0, "Friction coefficient"),
             ANum::RunBounce => one(d.runs.bounce, Kind::Plain, 0.0, 1.0, "Bounce"),
             ANum::RunTill(i) => one(d.runs.feels.get(i as usize)?.till, d.kind_of(d.runs.feels[i as usize].joint), -FAR, FAR, "To"),
@@ -65,6 +88,9 @@ impl App {
                 ANum::Offset(j) => { d.mech.edit(JointId::new(j), |q| q.offset = v).map_err(why)?; holds(d) }
                 ANum::Start(j) => { d.mech.edit(JointId::new(j), |q| q.start = v).map_err(why)?; holds(d) }
                 ANum::Pitch(j) => { d.mech.edit(JointId::new(j), |q| q.kind = Joins::Screw { pitch: v }).map_err(why)?; holds(d) }
+                ANum::LinkA(l) => super::linking::set(d, l, |c| match c.how.clone() { Way::Gears { b, teeth, inside, .. } => rescale(c, Way::Gears { a: v, b, teeth, inside }), Way::Belt { b, teeth, crossed, .. } => rescale(c, Way::Belt { a: v, b, teeth, crossed }), Way::Rack { .. } => rescale(c, Way::Rack { turn: v }), _ => { let k = v / c.ratio; (c.ratio, c.offset) = (v, None); for w in &mut c.with { w.1 *= k; } Ok(()) } }),
+                ANum::LinkB(l) => super::linking::set(d, l, |c| match c.how.clone() { Way::Gears { a, teeth, inside, .. } => rescale(c, Way::Gears { a, b: v, teeth, inside }), Way::Belt { a, teeth, crossed, .. } => rescale(c, Way::Belt { a, b: v, teeth, crossed }), _ => Ok(()) }),
+                ANum::LinkShift(l) => { let own = d.drives.get(&l).is_some_and(|q| q.own); let r = super::linking::set(d, l, |c| { c.offset = Some(v); Ok(()) }); if let Some(q) = d.drives.get_mut(&l) { q.own = own; } r }
                 ANum::At(c, i) => {
                     let id = CompId::new(c);
                     let mut p = d.mech.component(id).ok_or("This part is not there any more")?.place;
@@ -78,12 +104,30 @@ impl App {
                 ANum::RunRubs(i) => { if let Some(l) = d.runs.leads.get_mut(i as usize) { l.rubs = v; } Ok(()) }
                 ANum::RunZero(i) => { if let Some(l) = d.runs.leads.get_mut(i as usize) { l.zero = Some(v); } Ok(()) }
                 ANum::RunFrom(i) => { if let Some(f) = d.runs.feels.get_mut(i as usize) { f.from = v; } Ok(()) }
+                ANum::Cable(k, q) => {
+                    let c = d.cables.get_mut(&k).ok_or("This cable is not there any more")?;
+                    // a place that is typed holds there, on no face
+                    let mut to = |s: u32, i: usize| { if let Some(s) = c.stop_mut(s) { s.at[i] = v; s.grip = Default::default(); } };
+                    match q {
+                        CNum::D => c.d = Some(v),
+                        CNum::Wall => { if v * 2.0 >= app_cable::plan::across(c) { return Err("The wall is thicker than there is room for".into()); } c.wall = v; }
+                        CNum::Bend => c.bend = Some(v),
+                        CNum::Gap => c.gap = v,
+                        CNum::Long => c.long = Some(v),
+                        CNum::Spare => c.spare = v,
+                        CNum::Mm2(i) => { if let Some(w) = c.wires.get_mut(i as usize) { w.mm2 = v; } }
+                        CNum::X(s) => to(s, 0),
+                        CNum::Y(s) => to(s, 1),
+                        CNum::Z(s) => to(s, 2),
+                    }
+                    Ok(())
+                }
                 ANum::RunGrip => { d.runs.grip = v; Ok(()) }
                 ANum::RunBounce => { d.runs.bounce = v; Ok(()) }
                 ANum::RunTill(i) => { if let Some(f) = d.runs.feels.get_mut(i as usize) { f.till = v; } Ok(()) }
             }
         });
-        if matches!(r, Ok(())) { self.dirty = true; }
+        if matches!(r, Ok(())) { self.dirty = true; if let ANum::Cable(k, CNum::D) = q { self.cable_thick(k); } }
         r
     }
     /// A line to pull a joint along, as far as it may go.

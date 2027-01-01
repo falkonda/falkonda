@@ -2,7 +2,7 @@
 use kern_math::{Aabb3, Frame, Point3, Transform, Vec3};
 use kern_script::kernel::{BoolOp, By, Chamfer, Ctx, EdgeInfo, FaceInfo, Format, Join, KResult, Kernel, Law, Mass, Part, Path, Profile, Rail, Seam, Strip};
 use kern_script::{Options, Recorder, Runner, Solid};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 /// Remembers every shape that is pulled up. Everything else is left to the stand-in kernel of the language.
 #[derive(Default)]
@@ -30,6 +30,7 @@ impl Kernel for Pencil {
     fn offset(&self, cx: &Ctx, b: &Solid, d: f64) -> KResult<Solid> { self.hand.offset(cx, b, d) }
     fn split(&self, cx: &Ctx, b: &Solid, by: &By<'_, Solid>) -> KResult<[Vec<Solid>; 2]> { self.hand.split(cx, b, by) }
     fn extend(&self, cx: &Ctx, b: &Solid, e: &[usize], d: f64) -> KResult<Solid> { self.hand.extend(cx, b, e, d) }
+    fn form(&self, cx: &Ctx, c: &kern_form::Cage) -> KResult<Vec<Solid>> { self.hand.form(cx, c) }
     fn patch(&self, cx: &Ctx, e: &[(&Solid, &[usize], Join)], l: &[Path], inner: &[Path], full: f64) -> KResult<Vec<Solid>> { self.hand.patch(cx, e, l, inner, full) }
     fn net(&self, cx: &Ctx, across: &[Rail<'_, Solid>], along: &[Rail<'_, Solid>]) -> KResult<Solid> { self.hand.net(cx, across, along) }
     fn fit(&self, cx: &Ctx, b: &Solid, e: &[usize], to: &Rail<'_, Solid>, reach: f64) -> KResult<Solid> { self.hand.fit(cx, b, e, to, reach) }
@@ -55,6 +56,7 @@ impl Kernel for Pencil {
     fn faces(&self, b: &Solid) -> KResult<Vec<FaceInfo>> { self.hand.faces(b) }
     fn edges(&self, b: &Solid) -> KResult<Vec<EdgeInfo>> { self.hand.edges(b) }
     fn mass(&self, b: &Solid) -> KResult<Mass> { self.hand.mass(b) }
+    fn squares(&self, b: &Solid) -> KResult<[f64; 6]> { self.hand.squares(b) }
     fn bounds(&self, b: &Solid) -> KResult<Aabb3> { self.hand.bounds(b) }
     fn distance(&self, cx: &Ctx, a: &Solid, b: &Solid) -> KResult<f64> { self.hand.distance(cx, a, b) }
     fn contains(&self, b: &Solid, p: Point3) -> KResult<bool> { self.hand.contains(b, p) }
@@ -75,6 +77,14 @@ pub fn shapes(before: &str, words: &str) -> Result<Vec<Profile>, String> {
     let at = |p: &Profile| { let o = p.outer.first().map(|s| match s { kern_script::kernel::Seg2::Line { a, .. } | kern_script::kernel::Seg2::Arc { a, .. } | kern_script::kernel::Seg2::EllipseArc { a, .. } => *a, kern_script::kernel::Seg2::Nurbs(c) => c.poles[0], kern_script::kernel::Seg2::Circle { center, .. } | kern_script::kernel::Seg2::Ellipse { center, .. } => *center, kern_script::kernel::Seg2::Spline(p) => p[0] }).unwrap_or(kern_math::Vec2::new(0.0, 0.0)); p.frame.to_world(Vec3::new(o.x, o.y, 0.0)) };
     l.sort_by(|a, b| { let (a, b) = (at(a), at(b)); a.x.total_cmp(&b.x).then(a.y.total_cmp(&b.y)).then(a.z.total_cmp(&b.z)) });
     Ok(l)
+}
+
+/// The cage of a soft form in the words of the language.
+pub fn cage(before: &str, words: &str) -> Result<Arc<kern_form::Cage>, String> {
+    let mut run = Runner::new(Pencil::default());
+    let r = run.run(&format!("{before}\nform__=({words})\n"), &Options::default());
+    if let Some(e) = r.errors.first() { return Err(super::sentence(&e.msg, e.fix.as_deref())); }
+    r.forms.iter().find(|f| f.0 == "form__").map(|f| f.1.clone()).ok_or_else(|| format!("{words} is no soft form"))
 }
 
 #[cfg(test)]

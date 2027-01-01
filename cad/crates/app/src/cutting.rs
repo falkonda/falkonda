@@ -12,10 +12,88 @@ pub struct Cutting { pub open: bool, pub axis: usize, pub at: f64, pub flip: boo
 
 /// What was found where the plane goes through.
 #[derive(Clone, Debug, Default)]
-pub struct Sliced { pub area: f64, pub thin: Option<Wall> }
+pub struct Sliced { pub area: f64, pub thin: Option<Wall>, sums: Sums }
 /// The shortest way straight through the material, from one side to the other.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Wall { pub t: f64, pub a: Vec3, pub b: Vec3 }
+
+/// Sums over the material in the plane, by the places of the part itself: the area, and the first and second powers of how far it is out.
+#[derive(Clone, Copy, Debug, Default)]
+struct Sums { a: f64, x: Vec3, xx: Vec3, /** y·z, z·x and x·y. */ xy: Vec3, lo: Option<Vec3>, hi: Vec3 }
+/// How stiff a cut is against bending and twisting, as if a beam had it all along. By the two directions of the plane, `u` and `v`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Stiff {
+    /// Which axes the plane runs along: 0 to 2 for X to Z.
+    pub u: usize, pub v: usize,
+    pub center: Vec3,
+    /// Around the axis `u` and around `v`, through the centre, mm⁴, and both together for a mixed bend.
+    pub iu: f64, pub iv: f64, pub iuv: f64,
+    /// The largest and the smallest around any axis, and how far the axis of the largest is turned from `u` to `v`, in degrees.
+    pub most: f64, pub least: f64, pub turn: f64,
+    /// The same divided by how far the material reaches: mm³. Bending moment divided by it is the stress at the border.
+    pub wu: f64, pub wv: f64,
+}
+impl Stiff { /** Around the line that stands square on the cut. Only for round shapes this is what twisting asks for. */ pub fn polar(&self) -> f64 { self.iu + self.iv } }
+impl Sums {
+    /// Adds a stretch of the border from `a` to `b` that bends through `q`; `n` stands on the plane.
+    fn piece(&mut self, a: Vec3, q: Vec3, b: Vec3, n: Vec3) {
+        // four places are exact for the seventh power, which is what this comes to
+        const AT: [(f64, f64); 4] = [(0.069_431_844_202_973_71, 0.173_927_422_568_726_93), (0.330_009_478_207_571_87, 0.326_072_577_431_273_07), (0.669_990_521_792_428_1, 0.326_072_577_431_273_07), (0.930_568_155_797_026_3, 0.173_927_422_568_726_93)];
+        let c = q * 2.0 - (a + b) * 0.5;
+        let (u, v) = plane(n);
+        let up = [Vec3::X, Vec3::Y, Vec3::Z][u].cross([Vec3::X, Vec3::Y, Vec3::Z][v]).dot(n);
+        let get = |p: Vec3, i: usize| [p.x, p.y, p.z][i];
+        let (mut su, mut sv, mut uu, mut vv, mut uv) = (0.0, 0.0, 0.0, 0.0, 0.0);
+        for (t, w) in AT {
+            let p = a * ((1.0 - t) * (1.0 - t)) + c * (2.0 * t * (1.0 - t)) + b * (t * t);
+            let d = (c - a) * (2.0 * (1.0 - t)) + (b - c) * (2.0 * t);
+            let (x, y, dx, dy) = (get(p, u), get(p, v), get(d, u) * w * up, get(d, v) * w * up);
+            self.a += 0.5 * (x * dy - y * dx);
+            su += 0.5 * x * x * dy;
+            sv -= 0.5 * y * y * dx;
+            uu += x * x * x / 3.0 * dy;
+            vv -= y * y * y / 3.0 * dx;
+            uv += 0.5 * x * x * y * dy;
+        }
+        let both = |i: usize, x: f64, y: f64| if i == u { x } else if i == v { y } else { 0.0 };
+        self.x += Vec3::new(both(0, su, sv), both(1, su, sv), both(2, su, sv));
+        self.xx += Vec3::new(both(0, uu, vv), both(1, uu, vv), both(2, uu, vv));
+        let w = 3 - u - v;
+        self.xy += [Vec3::X, Vec3::Y, Vec3::Z][w] * uv;
+        for p in [a, q, b] { (self.lo, self.hi) = match self.lo { Some(l) => (Some(l.min(p)), self.hi.max(p)), None => (Some(p), p) }; }
+    }
+    fn add(&mut self, o: &Sums) {
+        self.a += o.a; self.x += o.x; self.xx += o.xx; self.xy += o.xy;
+        if let Some(l) = o.lo { (self.lo, self.hi) = match self.lo { Some(k) => (Some(k.min(l)), self.hi.max(o.hi)), None => (Some(l), o.hi) }; }
+    }
+}
+/// The two axes a plane runs along, if it stands square on the third.
+fn plane(n: Vec3) -> (usize, usize) { if n.x.abs() > 0.9 { (1, 2) } else if n.y.abs() > 0.9 { (0, 2) } else { (0, 1) } }
+impl Sliced {
+    /// Adds what another body has in the same plane.
+    fn add(&mut self, one: &Sliced) {
+        self.area += one.area;
+        self.sums.add(&one.sums);
+        self.thin = self.thin.into_iter().chain(one.thin).min_by(|a, b| a.t.total_cmp(&b.t));
+    }
+    /// How stiff the cut is. Nothing in an assembly, where bodies are turned and do not hold together.
+    pub fn stiff(&self, n: Vec3) -> Option<Stiff> {
+        let s = &self.sums;
+        let lo = s.lo.filter(|_| s.a > 1e-6)?;
+        let (u, v) = plane(n);
+        let get = |p: Vec3, i: usize| [p.x, p.y, p.z][i];
+        let c = s.x / s.a;
+        let (cu, cv) = (get(c, u), get(c, v));
+        let (iv, iu) = (get(s.xx, u) - s.a * cu * cu, get(s.xx, v) - s.a * cv * cv);
+        let iuv = get(s.xy, 3 - u - v) - s.a * cu * cv;
+        let (mid, half) = ((iu + iv) / 2.0, ((iu - iv) / 2.0).hypot(iuv));
+        let turn = if half < 1e-9 * mid { 0.0 } else { (-2.0 * iuv).atan2(iu - iv).to_degrees() / 2.0 };
+        let far = |i: usize, c: f64| (get(s.hi, i) - c).max(c - get(lo, i)).max(1e-12);
+        let mut center = lo;
+        for i in [u, v] { match i { 0 => center.x = c.x, 1 => center.y = c.y, _ => center.z = c.z } }
+        Some(Stiff { u, v, center, iu, iv, iuv, most: mid + half, least: mid - half, turn, wu: iu / far(v, cv), wv: iv / far(u, cu) })
+    }
+}
 
 impl Cutting {
     pub fn dir(&self) -> Vec3 { [Vec3::X, Vec3::Y, Vec3::Z][self.axis] }
@@ -106,6 +184,7 @@ pub fn measure(mesh: &Mesh, faces: &[ShownFace], cut: Cut, rings: &[Ring]) -> Sl
     let k = Plan { n: cut.n, mesh, faces };
     let size = mesh.bounds.size().norm().max(1e-9);
     let mut area = 0.0;
+    let mut sums = Sums::default();
     let mut tries: Vec<Try> = vec![];
     for r in rings {
         let (n, pieces) = (r.pts.len(), r.pieces());
@@ -124,6 +203,7 @@ pub fn measure(mesh: &Mesh, faces: &[ShownFace], cut: Cut, rings: &[Ring]) -> Sl
             let m = (a + b) * 0.5;
             let q = k.settle(m, r.face[i], r.face[i], a.dist(b) * 0.5);
             area -= (b - a).cross(q - m).dot(k.n) * 2.0 / 3.0;
+            sums.piece(a, q, b, k.n);
         }
         // stretches along one face, and how far each piece is from their ends
         let first = if r.open { 0 } else { (0..n).find(|i| r.face[*i] != r.face[(*i + n - 1) % n]).unwrap_or(0) };
@@ -165,7 +245,7 @@ pub fn measure(mesh: &Mesh, faces: &[ShownFace], cut: Cut, rings: &[Ring]) -> Sl
         if best.len() < 12 || best.last().is_some_and(|b| w.0 < b.0) { let j = best.partition_point(|b| b.0 <= w.0); best.insert(j, w); best.truncate(12); }
     }
     let thin = best.iter().map(|(t, i, g, q)| exact(&k, &tries[*i], *g, *q).unwrap_or(Wall { t: *t, a: tries[*i].p, b: *q })).min_by(|a, b| a.t.total_cmp(&b.t));
-    Sliced { area, thin }
+    Sliced { area, thin, sums }
 }
 
 /// The shortest way straight across near one that was found over the triangles: the place moves along its face until none
@@ -235,8 +315,7 @@ impl Work {
             if s.solid.body.sheet { continue; }
             full = true;
             let one = measure(&s.seen.mesh, &s.seen.faces, cut, &rings);
-            all.area += one.area;
-            all.thin = all.thin.into_iter().chain(one.thin).min_by(|a, b| a.t.total_cmp(&b.t));
+            all.add(&one);
         }
         // the other sizes beside it are cut at the same place
         for (i, by) in self.table.items.iter().zip(&self.scene.items[self.shown.len()..]).filter_map(|(k, i)| Some((i, self.table.beside.iter().find(|b| b.0 == *k)?.1))) {
@@ -277,6 +356,49 @@ mod tests {
         let s = Seen::new(b, Fine { chord: 0.05, turn: 0.15, small: 0.0 }).unwrap();
         let c = Cut { n, d };
         measure(&s.mesh, &s.faces, c, &s.mesh.slice(c))
+    }
+    /// Against the formulas for a rectangle, a tube, an angle that is not even, and two of them that lie beside each other.
+    #[test]
+    fn a_cut_says_how_stiff_it_is() {
+        let (k, cx) = (kern_occt::Occt, Ctx::new(1, Default::default()));
+        let near = |a: f64, b: f64, e: f64| assert!((a / b - 1.0).abs() < e, "{a} instead of {b}");
+        let bar = k.cuboid(&cx, &at(30.0, -7.0, 5.0), Vec3::new(60.0, 40.0, 12.0)).unwrap();
+        let lo = Seen::new(&bar, Fine { chord: 0.05, turn: 0.15, small: 0.0 }).unwrap().mesh.bounds.min;
+        for n in [Vec3::X, -Vec3::X] {
+            let d = n.x * (lo.x + 21.0);
+            let s = cut(&bar, n, d).stiff(n).unwrap();
+            assert_eq!((s.u, s.v), (1, 2));
+            near(s.iu, 40.0 * 12f64.powi(3) / 12.0, 1e-9);
+            near(s.iv, 12.0 * 40f64.powi(3) / 12.0, 1e-9);
+            near(s.wu, 40.0 * 144.0 / 6.0, 1e-6);
+            near(s.wv, 12.0 * 1600.0 / 6.0, 1e-6);
+            assert!(s.iuv.abs() < 1e-4 && (s.center - Vec3::new(s.center.x, lo.y + 20.0, lo.z + 6.0)).norm() < 1e-6 && (s.turn.abs() - 90.0).abs() < 1e-6, "{s:?}");
+        }
+        let tube = k.boolean(&cx, BoolOp::Difference, &[&k.cylinder(&cx, &at(100.0, 50.0, 0.0), 20.0, 30.0).unwrap()], &[&k.cylinder(&cx, &at(100.0, 50.0, -1.0), 16.0, 40.0).unwrap()]).unwrap().remove(0);
+        let s = cut(&tube, Vec3::Z, 10.0).stiff(Vec3::Z).unwrap();
+        let want = std::f64::consts::PI / 4.0 * (20f64.powi(4) - 16f64.powi(4));
+        near(s.iu, want, 1e-6);
+        near(s.polar(), 2.0 * want, 1e-6);
+        near(s.wv, want / 20.0, 1e-4);
+        // an angle of 80 x 50 x 10: worked out from its two legs
+        let b = |x: f64, y: f64, w: f64, h: f64| k.cuboid(&cx, &at(x, y, 0.0), Vec3::new(w, h, 20.0)).unwrap();
+        let l = k.boolean(&cx, BoolOp::Union, &[&b(0.0, 0.0, 80.0, 10.0)], &[&b(0.0, 10.0, 10.0, 40.0)]).unwrap().remove(0);
+        let m = Seen::new(&l, Fine { chord: 0.05, turn: 0.15, small: 0.0 }).unwrap().mesh.bounds;
+        let s = cut(&l, Vec3::Z, (m.min.z + m.max.z) / 2.0).stiff(Vec3::Z).unwrap();
+        let legs = [(80.0, 10.0, 40.0, 5.0), (10.0, 40.0, 5.0, 30.0f64)];
+        let a: f64 = legs.iter().map(|l| l.0 * l.1).sum();
+        let (cx_, cy) = (legs.iter().map(|l| l.0 * l.1 * l.2).sum::<f64>() / a, legs.iter().map(|l| l.0 * l.1 * l.3).sum::<f64>() / a);
+        let ix: f64 = legs.iter().map(|l: &(f64, f64, f64, f64)| l.0 * l.1.powi(3) / 12.0 + l.0 * l.1 * (l.3 - cy).powi(2)).sum();
+        let iy: f64 = legs.iter().map(|l: &(f64, f64, f64, f64)| l.1 * l.0.powi(3) / 12.0 + l.0 * l.1 * (l.2 - cx_).powi(2)).sum();
+        let ixy: f64 = legs.iter().map(|l| l.0 * l.1 * (l.2 - cx_) * (l.3 - cy)).sum();
+        near(s.iu, ix, 1e-6);
+        near(s.iv, iy, 1e-6);
+        near(s.iuv, ixy, 1e-6);
+        near(s.most + s.least, ix + iy, 1e-9);
+        near(s.most * s.least, ix * iy - ixy * ixy, 1e-6);
+        // around the axis that is turned by that angle it really is the largest
+        let q = s.turn.to_radians();
+        near(ix * q.cos().powi(2) + iy * q.sin().powi(2) - 2.0 * ixy * q.sin() * q.cos(), s.most, 1e-6);
     }
     fn at(x: f64, y: f64, z: f64) -> Frame { Frame::new(Vec3::new(x, y, z), Vec3::Z, Vec3::X).unwrap() }
 

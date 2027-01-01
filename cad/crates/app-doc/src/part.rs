@@ -224,9 +224,13 @@ impl Part {
                 Does::Sheet(q) => { q.faces.retain(|f| !gone.contains(&f.step)); if gone.contains(&q.of) { q.of = 0; } q.of != 0 || !q.faces.is_empty() }
                 Does::Thicken(Thicken { bodies, .. }) | Does::Sew(Sew { bodies, .. }) => { bodies.retain(|b| !gone.contains(&b.step)); !bodies.is_empty() }
                 Does::Ruled(q) => { q.edges.retain(left); q.bodies.retain(|b| !gone.contains(&b.step)); !q.edges.is_empty() || !q.bodies.is_empty() }
-                Does::Patch(q) => { q.edges.retain(left); q.bodies.retain(|b| !gone.contains(&b.step)); !q.edges.is_empty() || !q.bodies.is_empty() }
+                Does::Span(q) => { let keep = |r: &mut Rail| { r.edges.retain(left); if gone.contains(&r.of) { r.of = 0; } !r.is_empty() }; q.along.retain_mut(keep); let (a, b) = (keep(&mut q.a), keep(&mut q.b)); a && b }
+                Does::Net(q) => { let keep = |r: &mut Rail| { r.edges.retain(left); if gone.contains(&r.of) { r.of = 0; } !r.is_empty() }; q.a.retain_mut(keep); q.b.retain_mut(keep); q.a.len() > 1 || q.b.len() > 1 }
+                Does::Match(q) => { q.edges.retain(left); q.to.edges.retain(left); !q.edges.is_empty() && !q.to.is_empty() }
+                Does::Untrim(q) => { q.edges.retain(left); q.bodies.retain(|b| !gone.contains(&b.step)); !q.edges.is_empty() || !q.bodies.is_empty() }
+                Does::Patch(q) => { q.odd.retain(|o| left(&o.0)); q.through.retain(|w| !gone.contains(w)); q.edges.retain(left); q.bodies.retain(|b| !gone.contains(&b.step)); !q.edges.is_empty() || !q.bodies.is_empty() }
                 Does::Extend(q) => { q.edges.retain(left); q.bodies.retain(|b| !gone.contains(&b.step)); !q.edges.is_empty() || !q.bodies.is_empty() }
-                Does::Loft(q) => { q.through.retain(|w| !gone.contains(w)); q.through.len() > 1 }
+                Does::Loft(q) => { q.through.retain(|w| !gone.contains(w)); q.a.edges.retain(left); q.b.edges.retain(left); q.through.len() + usize::from(!q.a.is_empty()) + usize::from(!q.b.is_empty()) > 1 }
                 _ => false,
             } && s.uses().is_disjoint(&gone);
             if !stays { gone.insert(s.id); }
