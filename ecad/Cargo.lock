@@ -982,6 +982,7 @@ dependencies = [
  "ecad-collection",
  "ecad-compute",
  "ecad-connect",
+ "ecad-count",
  "ecad-datasheet",
  "ecad-diff",
  "ecad-draft",
@@ -1522,6 +1523,15 @@ dependencies = [
  "ecad-signal",
  "ecad-sim",
  "rayon",
+]
+
+[[package]]
+name = "ecad-count"
+version = "0.2.0"
+dependencies = [
+ "ecad-save",
+ "serde_json",
+ "ureq",
 ]
 
 [[package]]

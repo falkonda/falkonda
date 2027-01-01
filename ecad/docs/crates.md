@@ -57,6 +57,7 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `exchange` | The whole board in one file for a factory: IPC-2581 and ODB++ |
 | `even` | Lines parts up and spreads them evenly. The router takes their tracks along |
 | `tell` | What a person tells us about the program: the ready-filled form on GitHub, with everything private taken out |
+| `count` | Usage numbers of those who switch them on: counted on the computer, one short message for each day. The server that adds them up is `counter/` of the repository |
 | `team` | Parts that several people share through a folder or git: history, approvals, changes put together, what is newer |
 | `table` | The parts of a schematic as a table, to change many at once, and as CSV |
 | `replace` | Finds words in a schematic and on a board, puts others there, and tells which nets that would join |

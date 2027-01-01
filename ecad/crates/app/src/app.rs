@@ -1106,6 +1106,8 @@ impl App {
     }
 
     pub fn run(&mut self, command: Command) {
+        // Does nothing unless the person switched usage numbers on.
+        ecad_count::tool(command.name());
         // Its key does the like on a page.
         let is_mirrored = command == Command::Flip && self.on_schematic();
         let command = if is_mirrored { Command::MirrorDown } else { command };
