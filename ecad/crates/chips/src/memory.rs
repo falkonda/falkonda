@@ -1,6 +1,7 @@
 //! Memories that keep what they hold without power: EEPROMs on I²C and flash on SPI.
 
 use crate::slave::{Slave, on};
+use crate::wide::{Wide, is_quad, is_wide};
 use crate::{Act, Bus, Change, Drive, Model, PLAIN, Swaps, Talk, Talks, number_behind};
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -21,10 +22,10 @@ pub const MODELS: &[Model] = &[
         pins: &["CS|S|CE|SS", "CLK|SCK|C|SCLK", "DI|SI|IO0|DQ0|D|SDI", "DO|SO|IO1|DQ1|Q|SDO", "WP|IO2|DQ2|W",
             "HOLD|RESET|IO3|DQ3"],
         numbers: &[(8, &[1, 6, 5, 2, 3, 7]), (9, &[1, 6, 5, 2, 3, 7]), (16, &[7, 16, 15, 8, 9, 1])],
-        listens: &[0, 1, 2, 4, 5],
+        listens: &[0, 1],
         least: 1.65,
         ohms: 35.0,
-        lacks: "commands with two or four lines at once are missing",
+        lacks: "writing over four lines at once is missing",
         ..with(|name| Box::new(Flash::new(name)))
     },
 ];
@@ -264,8 +265,12 @@ const SETS: f64 = 10e-3;
 struct Flash {
     own: Memory,
     bus: Bus,
+    wide: Wide,
     is_held: bool,
 }
+
+/// Its lines where there are more than one.
+const LINES: [usize; 4] = [IN, OUT, PROTECTS, HOLDS];
 
 #[derive(Clone, Debug)]
 struct Memory {
@@ -391,11 +396,13 @@ fn who(name: &str) -> (u32, [u8; 3]) {
 impl Flash {
     fn new(name: &str) -> Flash {
         let (size, id) = who(name);
+        // Those of Winbond that end with Q come with four lines switched on.
+        let is_told = id[0] == 0xEF && name.to_uppercase().split(|c: char| !c.is_ascii_alphanumeric()).any(|w| w.starts_with("W25Q") && w.ends_with("IQ"));
         let own = Memory {
             cells: Cells::default(),
             size,
             id,
-            state: [0, 0, 0x60],
+            state: [0, if is_told { 2 } else { 0 }, 0x60],
             can_write: false,
             is_free: true,
             sleeps: false,
@@ -409,11 +416,24 @@ impl Flash {
             misses: None,
             worn: Worn::default(),
         };
-        Flash { own, bus: Bus::default(), is_held: false }
+        Flash { own, bus: Bus::default(), wide: Wide::default(), is_held: false }
     }
 }
 
 impl Memory {
+    fn is_micron(&self) -> bool {
+        self.id[0] == 0x20
+    }
+
+    /// Whether the pins for write protection and hold are lines for data.
+    fn has_four(&self) -> bool {
+        match self.id[0] {
+            0x20 => true,
+            0xC2 | 0x9D => self.state[0] & 0x40 != 0,
+            _ => self.state[1] & 2 != 0,
+        }
+    }
+
     fn is_busy(&self, now: f64) -> bool {
         now < self.busy_until
     }
@@ -475,8 +495,12 @@ impl Swaps for Memory {
             let is_deaf = self.is_busy(now) && !matches!(byte, 0x05 | 0x35 | 0x15)
                 || self.sleeps && byte != 0xAB;
             self.command = Some(if is_deaf { 0 } else { byte });
-            if matches!(byte, 0x3B | 0xBB | 0x6B | 0xEB | 0x32 | 0x92 | 0x94 | 0x38) && !is_deaf {
-                self.misses = Some("commands with two or four lines at once");
+            if matches!(byte, 0x32 | 0x92 | 0x94 | 0x38) && !is_deaf {
+                self.misses = Some("commands that write over four lines at once");
+            }
+            if is_quad(byte) && !self.has_four() {
+                self.command = Some(0);
+                self.misses = Some("four lines at once before the bit in its state that switches them on is set");
             }
             let first = self.before(byte) == Some(0) && !is_deaf;
             return first.then(|| self.reads(now, byte, 0));
@@ -578,6 +602,7 @@ impl Act for Flash {
     fn power(&mut self, _now: f64, _is_on: bool, out: &mut Vec<Change>) {
         out.push(Change { pin: OUT, to: Drive::Off, after: 0.0 });
         self.bus = Bus::default();
+        self.wide.rest();
         self.is_held = false;
         let own = &mut self.own;
         (own.can_write, own.sleeps, own.busy_until) = (false, false, 0.0);
@@ -585,19 +610,40 @@ impl Act for Flash {
     }
 
     fn edge(&mut self, now: f64, pin: usize, is_high: bool, out: &mut Vec<Change>) {
+        if let Some(k) = LINES.iter().position(|l| *l == pin) {
+            self.wide.line(k, is_high);
+        }
         match pin {
-            CS => self.bus.select(now, !is_high, Some(OUT), &mut self.own, out),
+            CS => {
+                self.wide.end(LINES, out);
+                let was_on = self.bus.is_selected();
+                self.bus.select(now, !is_high, Some(OUT), &mut self.own, out);
+                if let Some(command) = self.wide.stays().filter(|_| !is_high && !was_on) {
+                    self.own.command = Some(command);
+                    self.wide.begin(command, self.own.wide(), self.own.is_micron());
+                }
+            }
             IN => self.bus.data(is_high),
-            CLOCK if !self.is_held => self.bus.clock(now, is_high, Some(OUT), &mut self.own, out),
+            CLOCK if self.wide.is_on() => {
+                self.wide.clock(is_high, &self.own.cells, self.own.size, LINES, out);
+                self.bus.passes(is_high);
+            }
+            CLOCK if !self.is_held => {
+                self.wide.clock(is_high, &self.own.cells, self.own.size, LINES, out);
+                self.bus.clock(now, is_high, Some(OUT), &mut self.own, out);
+                if let Some(command) = self.own.command.filter(|c| self.own.count == 0 && is_high && is_wide(*c)) {
+                    self.wide.begin(command, self.own.wide(), self.own.is_micron());
+                }
+            }
             PROTECTS => self.own.is_free = is_high,
             // With the bit for four lines set, this pin is one of them.
-            HOLDS => self.is_held = !is_high && self.own.state[1] & 2 == 0 && self.bus.is_selected(),
+            HOLDS => self.is_held = !is_high && !self.own.has_four() && !self.wide.is_on() && self.bus.is_selected(),
             _ => {}
         }
     }
 
     fn talk(&self, clock: usize, data: usize) -> Talk {
-        if self.is_held || (clock, data) != (CLOCK, IN) {
+        if self.is_held || self.wide.is_on() || (clock, data) != (CLOCK, IN) {
             return Talk::Edges;
         }
         self.bus.talk(true)
@@ -676,6 +722,87 @@ mod tests {
         assert_eq!(swap(&mut chip, &mut now, &[0x03, 0, 0, 0, 0])[4], 0xFF);
         // Only clearing wears it out: one sector, once.
         assert_eq!(chip.worn(), Some((1, 1)));
+    }
+
+    /// A talk over several lines: the command over one, then so many lines and edges for each group of bits.
+    fn read_wide(chip: &mut Flash, now: &mut f64, begin: &[u8], into: usize, rest: &[u8], skips: u32, lines: usize, is_double: bool) -> Vec<u8> {
+        let mut out = Vec::new();
+        let mut seen = [true; 4];
+        let mut clock = false;
+        let mut tick = |chip: &mut Flash, now: &mut f64, seen: &mut [bool; 4]| {
+            *now += 1e-8;
+            clock = !clock;
+            chip.edge(*now, CLOCK, clock, &mut out);
+            for c in out.drain(..).filter(|c| c.to != Drive::Off) {
+                seen[LINES.iter().position(|l| *l == c.pin).expect("a line")] = c.to == Drive::High;
+            }
+        };
+        chip.edge(*now, CS, false, &mut Vec::new());
+        for byte in begin {
+            for k in (0..8).rev() {
+                chip.edge(*now, IN, byte >> k & 1 != 0, &mut Vec::new());
+                tick(chip, now, &mut seen);
+                tick(chip, now, &mut seen);
+            }
+        }
+        for byte in rest {
+            for k in (0..8 / into).rev() {
+                (0..into).for_each(|l| chip.edge(*now, LINES[l], byte >> (k * into + l) & 1 != 0, &mut Vec::new()));
+                tick(chip, now, &mut seen);
+                if !is_double {
+                    tick(chip, now, &mut seen);
+                }
+            }
+        }
+        (0..2 * skips).for_each(|_| tick(chip, now, &mut seen));
+        let mut all = Vec::new();
+        for _ in 0..3 {
+            let mut byte = 0;
+            for _ in 0..8 / lines {
+                byte = (0..lines).rev().fold(byte, |b, l| b << 1 | u8::from(seen[l]));
+                tick(chip, now, &mut seen);
+                if !is_double {
+                    tick(chip, now, &mut seen);
+                }
+            }
+            all.push(byte);
+        }
+        chip.edge(*now, CS, true, &mut Vec::new());
+        *now += 1e-7;
+        all
+    }
+
+    #[test]
+    fn flash_is_read_over_two_and_four_lines() {
+        let mut chip = Flash::new("W25Q128JVSIQ");
+        let mut now = 0.0;
+        chip.power(0.0, true, &mut Vec::new());
+        for pin in [CS, PROTECTS, HOLDS] {
+            chip.edge(0.0, pin, true, &mut Vec::new());
+        }
+        let text: Vec<u8> = (0..=255).map(|k: u8| k.wrapping_mul(37) ^ 0x5A).collect();
+        assert!(chip.fill(&text));
+        let want = &text[0x21..0x24];
+        assert_eq!(read_wide(&mut chip, &mut now, &[0x3B, 0, 0, 0x21, 0], 1, &[], 0, 2, false), want);
+        assert_eq!(read_wide(&mut chip, &mut now, &[0x6B, 0, 0, 0x21, 0], 1, &[], 0, 4, false), want);
+        assert_eq!(read_wide(&mut chip, &mut now, &[0xBB], 2, &[0, 0, 0x21, 0xFF], 0, 2, false), want);
+        assert_eq!(read_wide(&mut chip, &mut now, &[0xEB], 4, &[0, 0, 0x21, 0xA5], 4, 4, false), want);
+        // It was told to go on without the command, and now no longer.
+        assert_eq!(read_wide(&mut chip, &mut now, &[], 4, &[0, 0, 0x22, 0xFF], 4, 4, false), &text[0x22..0x25]);
+        assert_eq!(read_wide(&mut chip, &mut now, &[0xBD], 2, &[0, 0, 0x21, 0xFF], 4, 2, true), want);
+        assert_eq!(read_wide(&mut chip, &mut now, &[0xED], 4, &[0, 0, 0x21, 0xFF], 7, 4, true), want);
+        assert_eq!(swap(&mut chip, &mut now, &[0x9F, 0, 0, 0])[1..], [0xEF, 0x40, 0x18]);
+        // Another one has to be told first that it has four lines.
+        let mut chip = Flash::new("W25Q128JVSIM");
+        chip.power(0.0, true, &mut Vec::new());
+        chip.edge(0.0, CS, true, &mut Vec::new());
+        assert!(chip.fill(&text));
+        assert_eq!(read_wide(&mut chip, &mut now, &[0xEB], 4, &[0, 0, 0x21, 0xFF], 4, 4, false), [0xFF; 3]);
+        assert!(chip.misses().is_some());
+        swap(&mut chip, &mut now, &[0x06]);
+        swap(&mut chip, &mut now, &[0x31, 2]);
+        now += 1.0;
+        assert_eq!(read_wide(&mut chip, &mut now, &[0xEB], 4, &[0, 0, 0x21, 0xFF], 4, 4, false), want);
     }
 
     #[test]

@@ -23,6 +23,7 @@ mod bus;
 mod clock;
 mod dacs;
 mod memory;
+mod wide;
 mod split;
 mod stores;
 mod meters;

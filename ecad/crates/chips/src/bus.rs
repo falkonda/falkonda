@@ -3,7 +3,7 @@
 use crate::{Change, Drive, Talk};
 
 /// How long after the clock such a chip changes its data, in seconds.
-const LATE: f64 = 8e-9;
+pub const LATE: f64 = 8e-9;
 
 /// What a chip does with the bytes that it gets.
 pub trait Swaps {
@@ -84,6 +84,11 @@ impl Bus {
     /// The first byte of a talk, whose first bit went out as the chip was selected.
     pub fn waits(&mut self, byte: u8) {
         (self.whole, self.gives) = (Some(byte), Some(byte << 1));
+    }
+
+    /// The clock went on while somebody else looked at it.
+    pub fn passes(&mut self, is_high: bool) {
+        self.clock = is_high;
     }
 
     pub fn is_selected(&self) -> bool {
