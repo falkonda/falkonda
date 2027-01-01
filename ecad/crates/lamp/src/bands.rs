@@ -61,7 +61,7 @@ pub struct Shared {
     pub areas: Vec<(u32, Ring)>,
     /// What is still to be shared out.
     pub left: PolySet,
-    /// The middle of a round lamp, where its drivers are.
+    /// Where the drivers are: the middle of a round lamp, or what is beside the lights.
     pub core: PolySet,
 }
 
@@ -134,7 +134,8 @@ impl Bands {
         }
         let b = area.bounds();
         let bounds = [mm(b.min), mm(b.max)];
-        let far = (bounds[1] - bounds[0]).length();
+        // Of the whole page, as the board can lie anywhere on it.
+        let far = bounds[0].length() + bounds[1].length();
         let middle = |r: &[([f64; 2], f64, f64)]| r.iter().map(|c| c.0[0]).sum::<f64>() / r.len() as f64;
         let first = match way {
             Way::Round(_) => {
@@ -158,6 +159,11 @@ impl Bands {
             from = to;
         }
         Some(Bands { way, bands, far, bounds })
+    }
+
+    /// Whether these are rings, not rows.
+    pub fn is_round(&self) -> bool {
+        matches!(self.way, Way::Round(_))
     }
 
     /// Gives each place of the bands to the net whose `sites` are there.
@@ -232,6 +238,10 @@ impl Bands {
             out.core.push(self.slot(&core, 0.0, TAU));
         }
         out.left.simplify();
+        if !is_round {
+            // Here the drivers stand beside the lights, and what is left is all theirs.
+            out.core = std::mem::take(&mut out.left);
+        }
         out
     }
 

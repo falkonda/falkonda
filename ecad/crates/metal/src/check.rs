@@ -88,7 +88,8 @@ pub fn check(board: &Board) -> Vec<Fault> {
     looked_at.beside = Beside { rules: Some(format!("(version 1)\n{}", rules()).into()), ..Beside::default() };
     let found = ecad_drc::check_with(looked_at, None, &Decisions::default(), false);
     for (words, one, many, right) in [
-        ("edge", "piece of copper is", "pieces of copper are", "too close to the edge, where the aluminium lies bare. Keep 0.5 mm"),
+        ("edge", "piece of copper is", "pieces of copper are", "too close to the edge, where the aluminium lies bare. Keep 0.8 mm"),
+        ("screw", "piece of copper is", "pieces of copper are", "where the head of a screw presses. A scratch in the mask would short it to the aluminium. Keep 1.9 mm around a hole for M3"),
         ("from holes", "piece of copper is", "pieces of copper are", "too close to a hole, where the aluminium lies bare. Keep 0.5 mm"),
         ("drilled", "hole is", "holes are", "smaller than what can be drilled into aluminium. PCBWay drills from 0.8 mm, JLCPCB from 0.65 mm"),
     ] {

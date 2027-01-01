@@ -10,10 +10,15 @@ use std::path::Path;
 
 /// The name of the area over the back. KiCad shows it with what it finds there.
 pub const AREA: &str = "Aluminium: no copper and no vias here";
-/// So far copper stays from the edge and from holes, in nanometres, as the metal lies bare there. Factories ask for
-/// less: 0.3 mm at a milled edge, 0.5 at a cut one and 0.2 at holes (leiton.de/technology-alu-printed-circuits.html,
-/// read in December 2026). But a burr or a drop of solder has to have no way over.
+/// So far copper stays from holes, in nanometres, as the metal lies bare there. Factories ask for less: 0.3 mm at a
+/// milled edge, 0.5 at a cut one and 0.2 at holes (leiton.de/technology-alu-printed-circuits.html, read in December
+/// 2026). But a burr or a drop of solder has to have no way over.
 pub const METAL_GAP: Nm = 500_000;
+/// And so far from the edge, where a case or a screwed ring may touch it. Lamps that are sold keep 0.8 to 1.6 mm.
+pub const EDGE_GAP: Nm = 800_000;
+/// A screw presses its head on the mask, which is thin and gets scratched. So a hole of at least the first size, in
+/// millimetres, gets so much room around it: for M2.5, M3 and M4 with a washer (DIN 125).
+pub const HEADS: [(f64, f64); 3] = [(2.6, 1.7), (3.1, 1.9), (4.2, 2.4)];
 /// The smallest hole of PCBWay, 0.8 mm; JLCPCB drills from 0.65.
 pub const HOLE: Nm = 800_000;
 
@@ -27,13 +32,20 @@ fn mm(v: Nm) -> f64 {
 }
 
 pub(crate) fn rules() -> String {
+    let heads = HEADS.map(|(hole, room)| {
+        let is = format!("A.Pad_Type == 'NPTH, mechanical' && A.Hole_Size_X >= {hole}mm");
+        format!("(rule \"{OWN}room for the head of a screw from {hole} mm\"\n  (condition \"{is}\")\n  (constraint hole_clearance (min {room}mm)))\n")
+    });
     format!(
         "# The metal lies bare in every hole and at the edge\n\
          (rule \"{OWN}no legs and no plated holes\"\n  (condition \"A.Pad_Type == 'Through-hole'\")\n  (constraint disallow pad))\n\
-         (rule \"{OWN}copper away from the edge\"\n  (constraint edge_clearance (min {gap}mm)))\n\
+         (rule \"{OWN}copper away from the edge\"\n  (constraint edge_clearance (min {edge}mm)))\n\
          (rule \"{OWN}copper away from holes\"\n  (constraint hole_clearance (min {gap}mm)))\n\
+         {heads}\
          (rule \"{OWN}holes that can be drilled\"\n  (constraint hole_size (min {hole}mm)))\n",
         gap = mm(METAL_GAP),
+        edge = mm(EDGE_GAP),
+        heads = heads.concat(),
         hole = mm(HOLE),
     )
 }
