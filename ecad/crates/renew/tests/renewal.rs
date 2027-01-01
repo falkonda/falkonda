@@ -10,7 +10,7 @@ use std::io::{BufRead, BufReader, Write};
 use std::net::TcpListener;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -23,6 +23,10 @@ struct Server {
     asked: Arc<Mutex<Vec<String>>>,
     /// Only who shows a key sees anything.
     private: Arc<AtomicBool>,
+    /// After so many bytes of a file it hangs up. With 0 it does not.
+    breaks: Arc<AtomicUsize>,
+    /// Whether it can give only the rest of a file.
+    rests: Arc<AtomicBool>,
 }
 
 impl Server {
@@ -32,6 +36,8 @@ impl Server {
         let (pages, asked) = (Pages::default(), Arc::new(Mutex::new(Vec::new())));
         let private = Arc::new(AtomicBool::new(false));
         let closed = private.clone();
+        let (breaks, rests) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicBool::new(true)));
+        let (most, can) = (breaks.clone(), rests.clone());
         let (from, note) = (pages.clone(), asked.clone());
         std::thread::spawn(move || {
             for call in listener.incoming() {
@@ -46,15 +52,23 @@ impl Server {
                 note.lock().unwrap().push(format!("{path} {}", key.cloned().unwrap_or_default()));
                 let hidden = key.is_none() && closed.load(Ordering::Relaxed);
                 let found = from.lock().unwrap().get(&path).cloned().filter(|_| !hidden);
-                let (code, body) = found.unwrap_or((404, Vec::new()));
+                let (mut code, mut body) = found.unwrap_or((404, Vec::new()));
+                let rest = lines.iter().find_map(|l| l.to_lowercase().strip_prefix("range: bytes=")?.strip_suffix('-')?.parse().ok());
+                if let Some(from) = rest.filter(|_| can.load(Ordering::Relaxed)) {
+                    (code, body) = (206, body.split_off(from));
+                }
                 let head = format!(
                     "HTTP/1.1 {code} X\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
                     body.len()
                 );
+                let most = most.load(Ordering::Relaxed);
+                if most > 0 && path.contains("/assets/") {
+                    body.truncate(most);
+                }
                 let _ = call.write_all(head.as_bytes()).and_then(|()| call.write_all(&body));
             }
         });
-        Server { address, pages, asked, private }
+        Server { address, pages, asked, private, breaks, rests }
     }
 
     fn put(&self, path: &str, body: impl Into<Vec<u8>>) {
@@ -264,6 +278,34 @@ fn nothing_wrong_is_ever_installed() {
         server.publish(version, &good, &good);
         assert_eq!(renew(&server.source(), &p, |_| {}).unwrap(), None);
     }
+    std::fs::remove_dir_all(&p.home).unwrap();
+}
+
+#[test]
+fn a_bad_line_gets_it_in_pieces() {
+    let (server, p) = (Server::new(), installed("pieces"));
+    let file = new_version(&p, "0.2.0");
+    server.publish("0.2.0", &file, &file);
+    server.breaks.store(file.len() / 3 + 1, Ordering::Relaxed);
+    assert!(renew(&server.source(), &p, |_| {}).unwrap().is_some());
+    assert_eq!(state(&p), both("0.2.0"));
+    assert_eq!(server.asked.lock().unwrap().iter().filter(|a| a.contains("/assets/")).count(), 3);
+    // where only the whole file can be had, it begins anew, and gives up some time
+    let p = installed("pieces");
+    server.rests.store(false, Ordering::Relaxed);
+    let why = renew(&server.source(), &p, |_| {}).unwrap_err().to_string();
+    assert!(why.contains("broke off"), "{why}");
+    assert_eq!(state(&p), both("0.1.0"));
+    std::fs::remove_dir_all(&p.home).unwrap();
+}
+
+#[test]
+fn a_setup_that_came_to_nothing_is_told_once() {
+    let p = installed("nothing");
+    Memory::change(&p.home, |m| m.proving = Version::parse("0.2.0")).unwrap();
+    let r = Renewal::new(Server::new().source(), p.clone(), false, Arc::new(|| {}));
+    assert!(r.greeting().unwrap().contains("0.2.0 could not be put in place"));
+    assert_eq!(r.greeting(), None);
     std::fs::remove_dir_all(&p.home).unwrap();
 }
 
