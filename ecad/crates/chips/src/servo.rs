@@ -157,6 +157,10 @@ impl Act for Servo {
         if is_moving { self.pace() * (self.to - self.from).signum() } else { 0.0 }
     }
 
+    fn asked(&self) -> Option<f64> {
+        self.is_sure().then_some(self.to)
+    }
+
     fn strength(&self) -> f64 {
         self.most
     }
