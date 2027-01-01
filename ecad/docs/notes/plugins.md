@@ -20,7 +20,7 @@ Nothing was copied from any of them; some have licences that would not allow it.
 | 2097 | [KiKit](https://github.com/yaqwsx/KiKit) | Panels, and files for factories | Have | Panelize, `ecad panel` ([panels](panels.md)). Its stencils to print in 3D are missing |
 | 1836 | [easyeda2kicad](https://github.com/uPesy/easyeda2kicad.py), [JLC2KiCad_lib](https://github.com/TousstNicolas/JLC2KiCad_lib) (498) | A part by its LCSC number | Half | Files of EasyEDA are read when dropped. Fetching by number is left out: nobody has shown that LCSC allows it |
 | 1770 | [SKiDL](https://github.com/devbisme/skidl) | Circuits as a program | Have | Script console (F9), `ecad script` |
-| 1465 | [PcbDraw](https://github.com/yaqwsx/PcbDraw) | Picture of the board | New | Render picture, `ecad photo`. Labels with arrows to the pins are missing |
+| 1465 | [PcbDraw](https://github.com/yaqwsx/PcbDraw) | Picture of the board | New | Render picture, `ecad photo`; labels at the pins with Pinout picture, `ecad pinout` |
 | 1194 | [KiCanvas](https://github.com/theacodes/kicanvas) | Design in a browser | New | Share as web page, `ecad web` |
 | 999 | [KiCadRoutingTools](https://github.com/drandyhaas/KiCadRoutingTools) | Autorouter, fanout | Have | Autoroute, Fanout |
 | 956 | [altium2kicad](https://github.com/thesourcerer8/altium2kicad) | Reads Altium | Have | Open, Import folder, `ecad import` |
@@ -54,7 +54,7 @@ Nothing was copied from any of them; some have licences that would not allow it.
 | 65 | [KiVar](https://github.com/markh-de/KiVar) | Variants | Have | Assembly variants, `ecad variants` |
 | 63 | [gerber_to_order](https://github.com/asukiaaa/gerber_to_order), [gerberzipper](https://github.com/g200kg/kicad-gerberzipper) (62) | Gerbers in a zip | Have | `…-gerber.zip` of Fabrication files |
 | 54 | [PlaceFootprints](https://github.com/MitjaNemec/PlaceFootprints) | Parts in a circle or grid | New | Circular or grid array, `ecad array` |
-| 49 | [pinout-generator](https://github.com/CGrassin/kicad-pinout-generator) | Table of the pins of a plug | Have | Fabrication drawings, view *pins of a plug*; `ecad pins` writes them as code |
+| 49 | [pinout-generator](https://github.com/CGrassin/kicad-pinout-generator) | Table of the pins of a plug | New | Pinout picture, `ecad pinout`; Fabrication drawings, view *pins of a plug*; `ecad pins` writes them as code |
 | 36 | [SparkFun Panelizer](https://github.com/sparkfun/SparkFun_KiCad_Panelizer) | Panels | Have | Panelize |
 | 0 | [kicad2gcode](https://github.com/andresarmento/kicad2gcode), and programs of their own: FlatCAM, pcb2gcode, CopperCAM | Milling at home | New | Mill at home, `ecad mill` |
 

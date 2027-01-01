@@ -8,7 +8,7 @@ use std::fmt::Write;
 pub fn svg(d: &Drawing, seen: &Seen, title: &str) -> Result<String, png::EncodingError> {
     let escape = |t: &str| t.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
     let ([w, h], [x, y], [bw, bh]) = (d.size, d.board, seen.size);
-    let mut out = format!("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {w} {h}\" width=\"{w}\" height=\"{h}\" role=\"img\">\n");
+    let mut out = format!("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {w} {h}\" width=\"{w}\" height=\"{h}\" role=\"img\">\n{}\n", crate::MARK);
     let _ = writeln!(out, "<title>{}</title>\n<desc>{}</desc>", escape(title), escape(&d.words.join("; ")));
     let picture = ecad_paper::base64(&file(seen.rgba, seen.size)?);
     let _ = writeln!(out, "<image x=\"{x}\" y=\"{y}\" width=\"{bw}\" height=\"{bh}\" href=\"data:image/png;base64,{picture}\"/>");

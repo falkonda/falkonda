@@ -3,6 +3,7 @@
 //! pictures, for Blender, or with its schematic as a page to look around in.
 
 use crate::app::{App, Request};
+use crate::document::Target;
 use ecad_board::Board;
 use ecad_compute::Compute;
 use ecad_library::Places;
@@ -19,6 +20,8 @@ pub(crate) enum As {
     Gltf,
     /// Three pictures: from the front, from the back and at an angle.
     Photo,
+    /// From above, with a label at each pin of the plugs.
+    Pinout,
     /// Parts, pins and nets, for whoever repairs it.
     Repair,
     /// For any browser, with the schematic.
@@ -34,6 +37,7 @@ impl As {
             As::Page => [" soldering", "html"],
             As::Gltf => ["", "glb"],
             As::Photo => [" picture", "png"],
+            As::Pinout => [" pinout", "png"],
             As::Repair => ["", "brd"],
             As::Share => [" design", "html"],
         }
@@ -46,7 +50,7 @@ impl As {
             As::Pdf => b"/NM(Falkonda model)",
             As::Page => ecad_hand::MARK.as_bytes(),
             As::Gltf => b"\"generator\":\"Falkonda\"",
-            As::Photo => b"Software\0Falkonda",
+            As::Photo | As::Pinout => b"Software\0Falkonda",
             As::Repair => ecad_fab::VIEW_MARK.as_bytes(),
             As::Share => ecad_show::MARK.as_bytes(),
         }
@@ -92,7 +96,7 @@ fn save_page(board: &Board, path: &Path) -> std::io::Result<Written> {
     Ok(Written { file, parts, says, has_outline: true })
 }
 
-fn save(board: &Board, path: &Path, kind: As, folder: Option<PathBuf>, compute: Compute) -> std::io::Result<Written> {
+fn save(board: &Board, path: &Path, kind: As, chosen: &[String], folder: Option<PathBuf>, compute: Compute) -> std::io::Result<Written> {
     if kind == As::Page {
         return save_page(board, path);
     }
@@ -150,6 +154,20 @@ fn save(board: &Board, path: &Path, kind: As, folder: Option<PathBuf>, compute: 
             says.push("Two more show it straight from the front and from the back".to_owned());
             Ok(Written { file, parts: w.parts, says, has_outline: w.has_outline })
         }
+        As::Pinout => {
+            let labels = ecad_pinout::labels(board, chosen).map_err(std::io::Error::other)?;
+            let mut w = ecad_u3d::Written::default();
+            let model = ecad_u3d::model(board, &space, &shelf, ecad_u3d::Options { fold: 0.0, ..Default::default() }, &mut w);
+            let flat = ecad_u3d::Flat::new(&model, 1600, false);
+            let seen = ecad_pinout::Seen { rgba: &flat.rgba, size: flat.size, at: &|p| flat.at(&space, p) };
+            let drawing = ecad_pinout::draw(&labels, &seen);
+            ecad_save::write(&file, ecad_pinout::png(&drawing, &seen, None).map_err(std::io::Error::other)?)?;
+            ecad_save::write(&named(path, " pinout", "svg", ecad_pinout::MARK.as_bytes()), ecad_pinout::svg(&drawing, &seen, &format!("{name}: pins")).map_err(std::io::Error::other)?)?;
+            let mut says = w.says();
+            let some = if chosen.len() > 6 { format!("{} and {} more", chosen[..5].join(", "), chosen.len() - 5) } else { chosen.join(", ") };
+            says.push(format!("Labels at {} pins of {some}. The SVG file beside it stays sharp at any size", labels.len()));
+            Ok(Written { file, parts: w.parts, says, has_outline: w.has_outline })
+        }
         As::Page | As::Repair | As::Share => unreachable!("it needs no bodies"),
     }
 }
@@ -203,11 +221,23 @@ impl App {
             return;
         }
         let (board, path) = (doc.board.clone(), doc.path.clone());
+        // The selected parts, or else all plugs.
+        let mut chosen = Vec::new();
+        if kind == As::Pinout {
+            let is_part = |t: &Target| if let Target::Part(p) = t { Some(doc.board.footprints[*p as usize].reference().to_owned()) } else { None };
+            chosen.extend(doc.selection.iter().filter_map(is_part));
+            if chosen.is_empty() {
+                chosen = ecad_pinout::plugs(&doc.board);
+            }
+            if chosen.is_empty() {
+                return self.tell("There is no plug on this board. Select the parts whose pins get labels".to_owned(), true);
+            }
+        }
         let (folder, compute, wake) = (self.depth.folder.clone(), self.compute.clone(), self.wake.clone());
         let (send, saving) = channel();
         // It waits for work on the shared threads, so it has to be on one of its own.
         std::thread::spawn(move || {
-            let done = save(&board, &path, kind, folder, compute);
+            let done = save(&board, &path, kind, &chosen, folder, compute);
             drop(board);
             if send.send(done).is_ok() {
                 wake();

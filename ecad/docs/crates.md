@@ -57,6 +57,7 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `winding` | Coils of tracks as footprints, with their inductance and resistance, and the coil for a wanted inductance |
 | `switches` | Puts the switches of a keyboard, each with its diode, where its layout says |
 | `mill` | A board from a small milling machine: gaps around the copper, holes, and the board cut out, as G-code |
+| `pinout` | A picture of a board with a label at each pin of its plugs |
 | `show` | A design as one page for any browser, to look at, search and follow |
 | `paper` | Writes scenes as PDF and SVG, with lines that stay lines |
 | `drawing` | Drawings of a board for the board house and for assembly, as a PDF, with what a person changes on them |

@@ -263,6 +263,7 @@ Words in capitals are yours to fill in. What says *After 0.8.0* comes with the v
 | `ecad pdf3d BOARD OUT.pdf` | the board as a PDF that can be turned in Adobe Acrobat Reader. |
 | `ecad glb BOARD OUT.glb` | the same for Blender and web pages (glTF). *After 0.8.0* |
 | `ecad photo BOARD OUT.png` | a picture of the finished board, clear all around it. *After 0.8.0* |
+| `ecad pinout BOARD OUT.png` | the board with a label at each pin of its plugs; `OUT.svg` stays sharp. *After 0.8.0* |
 | `ecad web FILE` | the whole design as one page for any browser. *After 0.8.0* |
 | `ecad board-view BOARD OUT.brd` | parts, pins and nets for OpenBoardView, for whoever repairs it. *After 0.8.0* |
 | `ecad print FILE OUT.pdf` | all pages of a schematic, or all layers of a board in true size |

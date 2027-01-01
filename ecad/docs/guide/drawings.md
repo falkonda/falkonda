@@ -94,6 +94,17 @@ People without a program for boards can turn it, come closer and hide parts.
 For a shop, a guide or a page of your project: click **Make** at the top and then **Render picture**. Three files lie next to your board: at an angle, from the front and from
 the back. Around the board they are clear, so they fit on any ground.
 
+## Which pin is which: a pinout picture
+
+*Comes after 0.8.0.*
+
+![Each pin of the plugs has a label: its name, and the pin of the processor](../pictures/pinout.webp)
+
+For the page of your board, so that nobody has to open the schematic to join a wire: click **Make** at the top and then **Pinout picture**. Each pin of each plug gets its
+number, the name of its net, and the pin of the processor that it reaches. Supplies are red, ground is dark, and what goes nowhere is grey.
+
+To label other parts, select them first. `NAME pinout.png` and `NAME pinout.svg` lie next to your board.
+
 ## To show the whole design: a web page
 
 *Comes after 0.8.0.*

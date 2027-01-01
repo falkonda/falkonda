@@ -149,3 +149,30 @@ fn a_board_is_saved_for_blender_as_pictures_and_as_a_page() {
     assert!(std::fs::read_to_string(dir.join("a design.html")).unwrap().contains(ecad_show::MARK));
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn a_pinout_shows_what_each_pin_is_called() {
+    let dir = std::env::temp_dir().join(format!("ecad-pinout-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("a.kicad_pcb");
+    std::fs::write(&path, board()).unwrap();
+    let mut p = Person::at(Document::open(&path).unwrap());
+    p.app.run(Command::Pinout);
+    assert!(p.app.notice.as_ref().unwrap().text.contains("no plug on this board"));
+    let pad = |n: usize, net: &str| format!("(pad \"{n}\" thru_hole circle (at 0 {n}) (size 0.8 0.8) (drill 0.5) (layers \"*.Cu\") (net \"{net}\"))");
+    let plug = format!(
+        "(footprint \"Connector:Header\" (layer \"F.Cu\") (at 5 5) (property \"Reference\" \"J1\" (at 0 0) (layer \"F.Cu\")) {} {})",
+        pad(1, "GND"),
+        pad(2, "+5V")
+    );
+    let board = "(kicad_pcb (version 20250901) (generator \"t\") (layers (0 \"F.Cu\" signal) (2 \"B.Cu\" signal) (25 \"Edge.Cuts\" user)) (gr_rect (start 0 0) (end 20 20) (stroke (width 0.1)) (layer \"Edge.Cuts\")) PLUG)";
+    std::fs::write(&path, board.replace("PLUG", &plug)).unwrap();
+    std::fs::write(dir.join("a pinout.svg"), "of somebody else").unwrap();
+    let mut p = Person::at(Document::open(&path).unwrap());
+    assert_eq!(saved(&mut p, Command::Pinout), Some(dir.join("a pinout.png")));
+    assert!(p.app.notice.as_ref().unwrap().text.contains("2 pins of J1"));
+    assert_eq!(std::fs::read(dir.join("a pinout.svg")).unwrap(), b"of somebody else");
+    let drawing = std::fs::read_to_string(dir.join("a pinout 2.svg")).unwrap();
+    assert!(drawing.contains("J1; 1: GND; 2: +5V"));
+    std::fs::remove_dir_all(dir).unwrap();
+}

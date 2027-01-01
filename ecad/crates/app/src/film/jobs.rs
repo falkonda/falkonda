@@ -102,6 +102,7 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::BoardView => (4.0, "Hold a probe to a pin, and the file says its net and where else it is.", first_on),
         Command::Mill => (4.0, "The bit goes around each track, and what is left are the tracks.", mill),
         Command::Photo => (4.0, "Three pictures, with nothing behind the board.", space),
+        Command::Pinout => (3.5, "Each pin gets a label with what it is called.", pinout),
         Command::Share => (4.4, "Send the file, or put it on a website. A click finds a net on the sheets and on the board.", signal),
         Command::Print => (3.4, "On paper, or as a PDF.", print),
         Command::Variants => (4.2, "One board, once with all parts and once with fewer.", variants),
@@ -734,6 +735,18 @@ fn square_ends(s: &mut Stage) {
     s.field([end - half, 48.0 - half], [end, 48.0 + half], 0.0, front().fade(near));
     s.line(&[[end, 20.0], [end, 76.0]], THIN, theme::TEXT.fade(0.6));
     s.ring(&pulled(BOARD[0], BOARD[1]), 1.6, layer(Layer::EDGE));
+}
+
+fn pinout(s: &mut Stage) {
+    s.field([10.0, 12.0], [66.0, 84.0], 0.0, laminate());
+    let colors = [0xB92B27, 0x3A3F46, 0x1F62A6, 0x1F62A6].map(Color::hex);
+    for (i, color) in colors.into_iter().enumerate() {
+        let y = 24.0 + 16.0 * i as f32;
+        let there = s.since(0.6 + 0.35 * i as f32, 0.4);
+        s.dot([56.0, y], 3.4, front());
+        s.line(&[[56.0, y], [56.0 + 24.0 * there, y]], THIN, theme::TEXT.fade(there));
+        s.field([80.0, y - 5.0], [80.0 + 26.0 * there, y + 5.0], 3.0, color.fade(there));
+    }
 }
 
 fn bare_tracks(s: &mut Stage) {

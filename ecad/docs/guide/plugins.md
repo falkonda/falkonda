@@ -20,6 +20,7 @@ Nothing has to be installed, nothing breaks with the next version, and each of t
 | SKiDL, kicad-python | **Script console** | [Commands and scripts](commands.md#4-write-a-script) |
 | KiBot | **Fabrication files (Gerber)** | [Check each change by itself](commands.md#3-check-each-change-by-itself) |
 | PcbDraw | **Render picture** | [A picture of the finished board](drawings.md#a-picture-of-the-finished-board). *After 0.8.0* |
+| PinOut Generator | **Pinout picture** | [Which pin is which](drawings.md#which-pin-is-which-a-pinout-picture). *After 0.8.0* |
 | KiCanvas | **Share as web page** | [A web page](drawings.md#to-show-the-whole-design-a-web-page). *After 0.8.0* |
 | pcb2blender | **Export 3D for Blender** | [For Blender](drawings.md#for-blender-and-for-web-pages-gltf). *After 0.8.0* |
 | kicadStepUp | **Export STEP** | [A board and its case](../../../docs/guide/board-and-case.md) |
@@ -27,6 +28,7 @@ Nothing has to be installed, nothing breaks with the next version, and each of t
 | Ultra Librarian, SnapEDA, Import-LIB | **Import parts** | [Find and buy parts](parts.md) |
 | Round Tracks | **Fillet tracks** | [Lay tracks yourself](by-hand.md) |
 | ViaStitching, Via Fence Generator, RF-tools | **Via stitching** | [Lay tracks yourself](by-hand.md) |
+| Mask Expander of RF-tools | **Open solder mask over tracks** | [Bare copper over tracks](by-hand.md#bare-copper-over-tracks). *After 0.8.0* |
 | ReplicateLayout, HierarchicalPcb | **Replicate layout** | [Use a finished layout again](place-and-route.md#use-a-finished-layout-again) |
 | SaveRestoreLayout | **Design blocks** | [Bigger schematics](bigger-schematics.md#use-a-circuit-again) |
 | PlaceFootprints | **Circular or grid array** | [Parts in a ring or in rows](patterns.md#parts-in-a-ring-or-in-rows). *After 0.8.0* |

@@ -11,6 +11,9 @@ mod spread;
 pub use labels::{Kind, Label, labels, plugs};
 pub use paint::{png, svg};
 
+/// What is in every such drawing, so that one of ours can be told from other files.
+pub const MARK: &str = "<!-- Falkonda pinout -->";
+
 use ecad_geom::Pt;
 use ecad_text::{Align, Style};
 use spread::spread;

@@ -204,6 +204,7 @@ pub enum Icon {
     BoardView,
     Mill,
     Photo,
+    Pinout,
     Share,
     Meter,
     Tools,
@@ -320,6 +321,7 @@ impl Icon {
             Icon::BoardView => "M3 4 L17 4 L17 18 L3 18 Z M6 8 L11 8 L11 13 L6 13 Z M14 8 L14 9 M14 12 L14 13 M21 21 L13.5 13.5 M21 21 L21 18 M21 21 L18 21",
             Icon::Mill => "M9 3 L15 3 L15 9 L9 9 Z M10.5 9 L10.5 14 L12 17 L13.5 14 L13.5 9 M3 20 L8 20 M16 20 L21 20 M8 20 L8 17 M16 20 L16 17",
             Icon::Photo => "M3.5 7.5 L8 7.5 L9.5 5 L14.5 5 L16 7.5 L20.5 7.5 L20.5 19 L3.5 19 Z M15.6 13 C15.6 15 14 16.6 12 16.6 C10 16.6 8.4 15 8.4 13 C8.4 11 10 9.4 12 9.4 C14 9.4 15.6 11 15.6 13 Z",
+            Icon::Pinout => "M3.5 4 L11 4 L11 20 L3.5 20 Z M8 8 L14 8 M8 12 L14 12 M8 16 L14 16 M14 6.5 L21 6.5 L21 9.5 L14 9.5 Z M14 10.5 L21 10.5 L21 13.5 L14 13.5 Z M14 14.5 L21 14.5 L21 17.5 L14 17.5 Z",
             Icon::Share => "M3.5 5 L20.5 5 L20.5 19 L3.5 19 Z M3.5 8.7 L20.5 8.7 M6 6.9 L6 7 M8.3 6.9 L8.3 7 M8 14 L10.5 11.5 M8 14 L10.5 16.5 M16 14 L13.5 11.5 M16 14 L13.5 16.5",
             Icon::Meter => "M6 3.5 L18 3.5 L18 20.5 L6 20.5 Z M8.8 6.5 L15.2 6.5 L15.2 10.5 L8.8 10.5 Z M15 15.5 C15 17.2 13.7 18 12 18 C10.3 18 9 17.2 9 15.5 C9 13.9 10.3 13 12 13 C13.7 13 15 13.9 15 15.5 Z M12 15.5 L13.6 14.2",
             Icon::Tools => "M4 4 L9 4 L9 9 L4 9 Z M15 4 L20 4 L20 9 L15 9 Z M4 15 L9 15 L9 20 L4 20 Z M15 15 L20 15 L20 20 L15 20 Z",
@@ -557,7 +559,7 @@ mod tests {
             Repair, Returns, Pairs, Radio, Encase, Product, Remark, Review, Differs, SwitchOn,
             Plots, Heat, Spark, Broken, Hourglass, Analyzer, ZoomTo, Closer, Further, Front,
             Back, AllCopper, OnFront, OnBack, Switch, OpenSheet, SheetAbove, NextSheet, PreviousSheet, Signal,
-            Factory, Buy, Soldering, Drawing, Print, Panel, Probes, Balance, Backdrill, StepFile, Turning, Gltf, BoardView, Mill, Photo, Share,
+            Factory, Buy, Soldering, Drawing, Print, Panel, Probes, Balance, Backdrill, StepFile, Turning, Gltf, BoardView, Mill, Photo, Pinout, Share,
             Meter, Tools, Slot, KeepDrawings, Model3d, Logo, BoxedLabel, Barcode, NumberPages, PushAside, Array, KeyLayout, Winding, NetTie, DefinePair, LabelPins, SquareEnds, BareTracks, TurnView, Magnet, Keyboard,
         ] {
             assert!(zeno::validate_svg(icon.path()).is_ok(), "{icon:?}");

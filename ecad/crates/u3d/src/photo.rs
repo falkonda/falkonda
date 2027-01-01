@@ -52,7 +52,7 @@ pub struct Flat {
 impl Flat {
     pub fn new(model: &Model, width: usize, is_back: bool) -> Flat {
         let (points, room) = points(model);
-        let (view, wide) = View::through(&points, room, 0.0, if is_back { -90.0 } else { 90.0 }, 3.0);
+        let (view, wide) = View::through(&points, room, 0.0, if is_back { -90.0 } else { 90.0 }, 0.8);
         let size = [width, ((width as f32 / wide) as usize).max(16)];
         Flat { rgba: draw_clear(model, &view, size[0], size[1]), size, view }
     }
@@ -60,7 +60,7 @@ impl Flat {
     /// Where a place on the board lies in the picture, from the left upper corner. From so far away it does not matter
     /// whether it is in front or at the back.
     pub fn at(&self, space: &Space, p: Pt) -> [f32; 2] {
-        let from = (p - space.body.middle()).vec();
+        let from = (p - space.origin).vec();
         on_picture(&self.view, self.size, [(from.x / 1e6) as f32, (-from.y / 1e6) as f32, 0.0])
     }
 }
