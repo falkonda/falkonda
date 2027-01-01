@@ -1,5 +1,3 @@
-(p.sides.is_some()
-                || p.package == package && (has_metal(&p.pins) || !has_metal(&pins)))
 //! Puts together what the table of pins and the drawing of the part say, pin by pin, and keeps
 //! where they differ. A pin is only sure when both say the same.
 
@@ -442,7 +440,8 @@ pub fn parts(lists: &[PinList], told: &[Told], drawings: &[Pinout]) -> Vec<Part>
                     && (plain(&a.name) == plain(&b.name)
                         || p.sides.is_none() && is_like(&a.name, &b.name))
             };
-            (p.sides.is_some() || p.package == package)
+            (p.sides.is_some()
+                || p.package == package && (has_metal(&p.pins) || !has_metal(&pins)))
                 && p.pins
                     .iter()
                     .filter(|a| a.0.number != "EP")
