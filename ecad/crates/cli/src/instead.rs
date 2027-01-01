@@ -1,7 +1,7 @@
 //! Parts that can stand in for another one.
 
 use crate::Outcome;
-use ecad_instead::{Note, Shelf, StandIn, put};
+use ecad_instead::{Shelf, StandIn, put};
 use ecad_library::Libraries;
 use ecad_shops::need;
 use std::path::Path;
@@ -80,9 +80,6 @@ pub fn instead(words: &[&str]) -> Outcome {
 fn show(s: &StandIn) {
     println!("{}\t{}", s.name, s.description);
     for note in &s.notes {
-        match note {
-            Note::Less(t) => println!("    worse: {t}"),
-            Note::Other(t) => println!("    other: {t}"),
-        }
+        println!("    {}: {}", if note.is_less { "worse" } else { "other" }, note.text);
     }
 }

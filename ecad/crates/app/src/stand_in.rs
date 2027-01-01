@@ -2,7 +2,7 @@
 
 use crate::theme;
 use crate::ui::{Area, Side, Ui, text};
-use ecad_instead::{Note, Original, Shelf, StandIn, Unknown};
+use ecad_instead::{Original, Shelf, StandIn, Unknown};
 use ecad_library::{Libraries, Symbol};
 use ecad_schematic::Design;
 use std::sync::Arc;
@@ -153,7 +153,7 @@ impl Stands {
                 let notes = 16.0 * new.notes.len() as f32;
                 let mut row = rest.cut_top(theme::ROW + 4.0 + notes);
                 for note in new.notes.iter().rev() {
-                    let color = if matches!(note, Note::Less(_)) { theme::WARNING } else { theme::QUIET };
+                    let color = if note.is_less { theme::WARNING } else { theme::QUIET };
                     let low = row.cut_bottom(16.0);
                     ui.text(low.inset(16.0, 0.0), Side::Left, note.text(), text(theme::SMALL, color));
                 }
