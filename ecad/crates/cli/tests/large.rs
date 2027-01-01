@@ -7,8 +7,8 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-const COMMANDS: [&str; 14] =
-    ["drc", "advice", "names", "judge", "live", "shocks", "probes", "balance", "ages", "first", "simulate", "heights", "fill", "roles"];
+const COMMANDS: [&str; 15] =
+    ["drc", "advice", "names", "judge", "live", "shocks", "probes", "balance", "ages", "first", "simulate", "heights", "fill", "roles", "misuse"];
 /// Four times the parts, and some more for what grows a little faster. Looking at all parts for each part would be 16.
 const MOST: f64 = 8.0;
 

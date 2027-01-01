@@ -40,6 +40,9 @@ struct Running {
     /// How many tries are done, and of how many.
     done: Arc<[AtomicUsize; 2]>,
     stop: Arc<AtomicBool>,
+    /// The board that it is about, and the names of its parts.
+    board: Weak<Board>,
+    parts: Vec<String>,
 }
 
 impl Drop for Running {
@@ -53,9 +56,11 @@ pub struct Misuse {
     pub open: bool,
     found: Option<Misuses>,
     trouble: Option<Said>,
-    /// The board that this is about, and the names of its parts, as the list can be older than the board on the screen.
-    board: Weak<Board>,
+    /// The board that the list is about, and the names of its parts, as the list can be older than the board on the screen.
+    about: Weak<Board>,
     parts: Vec<String>,
+    /// The board that was worked out last, or is.
+    board: Weak<Board>,
     given: Option<Given>,
     is_old: bool,
     running: Option<Running>,
@@ -87,8 +92,9 @@ impl Misuse {
         self.running.is_some()
     }
 
-    fn take(&mut self, answer: Result<Misuses, Said>) {
+    fn take(&mut self, answer: Result<Misuses, Said>, mut from: Running) {
         let was = self.picked.and_then(|i| Some(self.found.as_ref()?.plugs.get(i)?.part));
+        (self.about, self.parts) = (from.board.clone(), std::mem::take(&mut from.parts));
         (self.found, self.trouble) = match answer {
             Ok(found) => (Some(found), None),
             Err(trouble) => (None, Some(trouble)),
@@ -145,8 +151,10 @@ impl App {
         match of.running.as_ref().map(|r| r.answer.try_recv()) {
             Some(Err(TryRecvError::Empty)) | None => {}
             Some(answer) => {
-                of.running = None;
-                of.take(answer.unwrap_or_else(|_| Err(say!("the simulation stopped because of a fault in this program"))));
+                let answer = answer.unwrap_or_else(|_| Err(say!("the simulation stopped because of a fault in this program")));
+                if let Some(from) = of.running.take() {
+                    of.take(answer, from);
+                }
             }
         }
         let settings: Settings = self.power.settings(doc);
@@ -162,10 +170,10 @@ impl App {
         let (send, answer) = channel();
         let wake = self.wake.clone();
         let (done, stop): (Arc<[AtomicUsize; 2]>, Arc<AtomicBool>) = Default::default();
-        let running = Running { answer, done: done.clone(), stop: stop.clone() };
+        let parts = board.footprints.iter().map(|f| f.reference().to_owned()).collect();
+        let running = Running { answer, done: done.clone(), stop: stop.clone(), board: Arc::downgrade(&board), parts };
         let ask = Tries { gives: given.gives, ..Tries::default() };
         let of = &mut self.misuse;
-        of.parts = board.footprints.iter().map(|f| f.reference().to_owned()).collect();
         (of.board, of.given, of.running, of.is_old) = (Arc::downgrade(&board), Some(given), Some(running), false);
         self.compute.pool.spawn(move || {
             let own = Board::clone(&board);
@@ -213,7 +221,9 @@ impl App {
     fn go_to_misuse(&mut self) {
         let of = &self.misuse;
         let now = of.picked.map(|p| (p, of.line));
-        if of.shown == now || of.is_old || self.in_space() {
+        // While a changed board is worked out again, the list is still that of the old one, with parts that may be gone.
+        let is_other = !self.doc.as_ref().is_some_and(|d| std::ptr::eq(of.about.as_ptr(), Arc::as_ptr(&d.board)));
+        if of.shown == now || is_other || self.in_space() {
             return;
         }
         let Some(found) = &of.found else { return };

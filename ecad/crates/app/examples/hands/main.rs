@@ -252,7 +252,9 @@ fn child_in(row: &Row, folder: &Path) -> Result<End, Failure> {
         let words = at.map_or(&said[said.len().saturating_sub(5)..], |i| &said[i..(i + 3).min(said.len())]);
         let place = at.map_or("", |i| said[i].split("panicked at ").nth(1).unwrap_or(&said[i]));
         end.kind = format!("crash: {status} {}", place.trim_end_matches(':'));
-        end.words = words.join("\n");
+        // With RUST_BACKTRACE=1 also the way there, as far as it goes through our own code.
+        let way = said.iter().skip(at.unwrap_or(said.len())).filter(|l| l.contains(" at ") && l.contains("crates/")).take(12);
+        end.words = words.iter().chain(way).cloned().collect::<Vec<_>>().join("\n");
     }
     Ok(end)
 }
