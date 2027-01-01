@@ -51,6 +51,9 @@ fn read(input: TokenStream) -> Result<TokenStream, Fault> {
             [] => {}
             [TokenTree::Ident(a), word] if a.to_string() == "as" => {
                 sense = literal(word).ok_or((word.span(), "as wants a word in quotes".to_owned()))?;
+                if sense.contains(char::is_whitespace) {
+                    return Err((word.span(), "as wants a single word, as the files of languages end a key with it".to_owned()));
+                }
             }
             [TokenTree::Ident(name), equals, value @ ..]
                 if is(equals, '=') && !matches!(value.first(), Some(t) if is(t, '=')) =>

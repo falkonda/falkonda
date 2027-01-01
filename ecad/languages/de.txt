@@ -128,7 +128,7 @@ The net class {name} wants {from} to {to} Ω.
 ~ {1} verlangt {from} bis {to} Ω.
 
 On {layer}, tracks {1} wide with {2} between them have it.
-~ Auf {layer} haben sie Leiterbahnen mit {1} Breite und {2} Abstand.
+~ Auf {layer} erreichen das Leiterbahnen mit {1} Breite und {2} Abstand.
 
 On {layer}, a track {1} wide has it.
 ~ Auf {layer} hat sie eine Leiterbahn mit {1} Breite.
@@ -596,13 +596,13 @@ The output capacitor is too far from {chip}
 # ---- turned
 
 Its lines have to go around it. Turned round, they would be about {saves} mm shorter in all.
-~ Die Leitungen müssen außen herum. Umgedreht wären sie zusammen etwa {saves} mm kürzer.
+~ Die Leitungen müssen außen herum. Wird das Bauteil umgedreht, sind sie zusammen etwa {saves} mm kürzer.
 
 Turn {name} round
 ~ {name} umdrehen
 
 Its lines have to go around it. Turned by a quarter, they would be about {saves} mm shorter in all.
-~ Die Leitungen müssen außen herum. Um eine Vierteldrehung gedreht wären sie zusammen etwa {saves} mm kürzer.
+~ Die Leitungen müssen außen herum. Wird das Bauteil um eine Vierteldrehung gedreht, sind sie zusammen etwa {saves} mm kürzer.
 
 Turn {name} by a quarter
 ~ {name} um eine Vierteldrehung drehen
@@ -1327,7 +1327,7 @@ Take that
 ~ Übernehmen
 
 Switch the board on with F11 and let it run for a while. Then its count is offered here.
-~ Schalten Sie die Leiterplatte mit F11 ein und lassen Sie sie eine Weile laufen. Dann wird ihre Zahl hier angeboten.
+~ Schalten Sie die Leiterplatte mit F11 ein und lassen Sie sie eine Weile laufen. Dann wird hier angeboten, wie oft sie das Bauteil benutzt hat.
 
 such as {example}
 ~ zum Beispiel {example}
@@ -2836,7 +2836,7 @@ You have a {title} already. Again to replace it
 ~ Sie haben {title} schon. Noch einmal, um ihn zu ersetzen
 
 The same page once more. Its parts have numbers of their own
-~ Dieselbe Seite noch einmal. Ihre Bauteile haben eigene Nummern
+~ Dieselbe Seite noch einmal. Die Bauteile darauf haben eigene Nummern
 
 The same page once more
 ~ Dieselbe Seite noch einmal
@@ -3649,7 +3649,7 @@ Give one of them another name.
 ~ Geben Sie einem davon einen anderen Namen.
 
 It joins all wires below it. Move it onto one of them if that is not meant.
-~ Er verbindet alle Leitungen unter sich. Verschieben Sie ihn auf eine davon, wenn das nicht gemeint ist.
+~ Er verbindet alle Leitungen, auf denen er liegt. Verschieben Sie ihn auf eine davon, wenn das nicht gemeint ist.
 
 These are two nets with one name. Make both the same kind, or rename one.
 ~ Das sind zwei Netze mit einem Namen. Machen Sie beide gleichartig, oder benennen Sie eines um.
@@ -4415,10 +4415,10 @@ Plugged in
 ~ Eingesteckt
 
 Stays within 1 % when all chips take their most.
-~ Bleibt innerhalb von 1 %, wenn alle Chips das meiste nehmen.
+~ Bleibt innerhalb von 1 %, wenn alle Chips ihren Höchststrom ziehen.
 
 All chips take their most
-~ Alle Chips nehmen das meiste
+~ Alle Chips ziehen ihren Höchststrom
 
 # ---- create
 
@@ -4434,7 +4434,7 @@ Metal inside
 ~ Innen metallisiert
 
 Select a track first. Its ends get square where nothing goes on
-~ Wählen Sie zuerst eine Leiterbahn aus. Ihre Enden werden dort eckig, wo nichts weitergeht
+~ Wählen Sie zuerst eine Leiterbahn aus. Die Enden werden dort eckig, wo nichts weitergeht
 
 These tracks go on at both ends: into another track, a via or a wider pad
 ~ Diese Leiterbahnen gehen an beiden Enden weiter: in eine andere Leiterbahn, ein Via oder ein breiteres Pad
@@ -5829,19 +5829,19 @@ Front of the board
 ~ Vorderseite der Leiterplatte
 
 Its back
-~ Ihre Rückseite
+~ Rückseite
 
 Its top edge
-~ Ihre obere Kante
+~ Obere Kante
 
 Its lower edge
-~ Ihre untere Kante
+~ Untere Kante
 
 Its left edge
-~ Ihre linke Kante
+~ Linke Kante
 
 Its right edge
-~ Ihre rechte Kante
+~ Rechte Kante
 
 See the heat on the board
 ~ Wärme auf der Leiterplatte ansehen
@@ -8198,7 +8198,7 @@ Takes {1}
 ~ {why}. Das Programm hat vielleicht einen Fehler, ist beschädigt oder für einen anderen Prozessor gemacht.
 
 Its pin BOOT0 is high, so it waits for a new program over its serial port and doesn't run this one. Set the jumper at BOOT0 to low, then press reset.
-~ Sein Pin BOOT0 ist High, deshalb wartet er an seiner seriellen Schnittstelle auf ein neues Programm und führt dieses nicht aus. Stellen Sie den Jumper an BOOT0 auf Low und drücken Sie dann Reset.
+~ Sein Pin BOOT0 ist High, deshalb führt er sein Programm nicht aus, sondern wartet an seiner seriellen Schnittstelle auf ein neues. Stellen Sie den Jumper an BOOT0 auf Low und drücken Sie dann Reset.
 
 Its pin {pin} was low when it started, so it waits for a new program over a cable. Let go of the button {button}, then press reset.
 ~ Sein Pin {pin} war beim Start Low, deshalb wartet er auf ein neues Programm über ein Kabel. Lassen Sie die Taste {button} los und drücken Sie dann Reset.
@@ -8501,7 +8501,7 @@ No supply carries enough current for its copper to matter, or no copper joins it
 ~ Keine Versorgung führt so viel Strom, dass es auf ihr Kupfer ankommt, oder noch verbindet kein Kupfer ihre Bauteile.
 
 Lost on the way, all at their most
-~ Unterwegs verloren, wenn alle das meiste nehmen
+~ Unterwegs verloren, wenn alle ihren Höchststrom ziehen
 
 At {1} the ground is {2} above that of {3}, where its current goes back to. Mostly by {place}.
 ~ Bei {1} liegt die Masse um {2} über der von {3}, wohin der Strom zurückfließt. Vor allem durch {place}.
@@ -9508,7 +9508,7 @@ Put {ohms} ohms into the line right at {1}. Then {left} % are left.
 ~ Setzen Sie {ohms} Ohm direkt bei {1} in die Leitung. Dann bleiben {left} %.
 
 No resistor alone calms it: its branches are too long. Lead the track from chip to chip instead.
-~ Kein Widerstand allein beruhigt sie: Ihre Abzweige sind zu lang. Führen Sie die Leiterbahn stattdessen von Chip zu Chip.
+~ Kein Widerstand allein beruhigt sie, denn ihre Abzweige sind zu lang. Führen Sie die Leiterbahn stattdessen von Chip zu Chip.
 
 Decibels, and the limit in red
 ~ Dezibel, und der Grenzwert in Rot
@@ -11062,7 +11062,7 @@ To look at
 ~ Zum Ansehen
 
 Warmest inside, all at their most
-~ Innen am wärmsten, wenn alle das meiste nehmen
+~ Innen am wärmsten, wenn alle ihren Höchststrom ziehen
 
 What else ages, and when
 ~ Was sonst altert, und wann
@@ -11665,10 +11665,10 @@ Everything that was looked at fits
 ~ Alles, was geprüft wurde, passt
 
 One thing does not fit, gets too warm, or is not sure
-~ Eine Sache passt nicht, wird zu warm oder ist nicht sicher
+~ Eine Sache passt nicht, wird zu warm oder ist ungewiss
 
 {n} things do not fit, get too warm, or are not sure
-~ {n} Dinge passen nicht, werden zu warm oder sind nicht sicher
+~ {n} Dinge passen nicht, werden zu warm oder sind ungewiss
 
 See it
 ~ Ansehen
@@ -11707,10 +11707,10 @@ It is where you put it
 ~ Sie ist dort, wo Sie sie hingelegt haben
 
 Its place is {how}. Drag the board to where it belongs
-~ Ihr Platz ist {how}. Ziehen Sie die Leiterplatte dorthin, wo sie hingehört
+~ Die Lage der Leiterplatte ist {how}. Ziehen Sie sie dorthin, wo sie hingehört
 
 Its place was found {how}. Drag the board to put it elsewhere
-~ Ihr Platz wurde gefunden: {how}. Ziehen Sie die Leiterplatte, um sie woanders hinzulegen
+~ Der Platz der Leiterplatte wurde gefunden: {how}. Ziehen Sie sie, um sie woanders hinzulegen
 
 To the right
 ~ Nach rechts
@@ -11919,7 +11919,7 @@ Just around the plugs
 ~ Nur um die Stecker herum
 
 Its plugs lie where they meet the other ones, so nothing has to be measured
-~ Ihre Stecker liegen dort, wo sie auf die anderen treffen, es muss also nichts gemessen werden
+~ Die Stecker liegen dort, wo sie auf die anderen treffen, es muss also nichts gemessen werden
 
 It gets the same plug with the same nets, and a cable joins the two
 ~ Sie bekommt denselben Stecker mit denselben Netzen, und ein Kabel verbindet die beiden
@@ -11952,7 +11952,7 @@ It stays where it was put
 ~ Sie bleibt, wo sie hingelegt wurde
 
 Its place was found by itself. Drag the board to put it elsewhere
-~ Ihr Platz wurde von selbst gefunden. Ziehen Sie die Leiterplatte, um sie woanders hinzulegen
+~ Der Platz der Leiterplatte wurde von selbst gefunden. Ziehen Sie sie, um sie woanders hinzulegen
 
 It stands on its edge, as its plug wants it. Move the board that it is plugged to
 ~ Sie steht auf ihrer Kante, wie ihr Stecker es will. Verschieben Sie die Leiterplatte, auf die sie gesteckt ist
@@ -13738,7 +13738,7 @@ Solder mask
 ~ Lötstoppmaske
 
 Its case
-~ Ihr Gehäuse
+~ Gehäuse dazu
 
 The graphics card cannot show this board in 3D
 ~ Die Grafikkarte kann diese Leiterplatte nicht in 3D zeigen
@@ -14785,7 +14785,7 @@ Text on the board
 ~ Text auf der Leiterplatte + beschriften
 
 Its name, a version, what a plug is for
-~ Ihr Name, eine Version, wofür ein Stecker ist
+~ Name, Version, wofür ein Stecker ist
 
 Sizes with arrows, for whoever makes the board or its case. Also all at once
 ~ Maße mit Pfeilen für alle, die die Leiterplatte oder ihr Gehäuse fertigen. Auch alle auf einmal
@@ -14989,7 +14989,7 @@ Align left
 ~ Links ausrichten
 
 Their left edges on one line
-~ Ihre linken Kanten auf einer Linie
+~ Linke Kanten auf einer Linie
 
 Align in a column
 ~ In einer Spalte ausrichten
@@ -15001,13 +15001,13 @@ Align right
 ~ Rechts ausrichten
 
 Their right edges on one line
-~ Ihre rechten Kanten auf einer Linie
+~ Rechte Kanten auf einer Linie
 
 Align top
 ~ Oben ausrichten
 
 Their upper edges on one line
-~ Ihre Oberkanten auf einer Linie
+~ Oberkanten auf einer Linie
 
 Align in a row
 ~ In einer Reihe ausrichten
@@ -15019,7 +15019,7 @@ Align bottom
 ~ Unten ausrichten
 
 Their lower edges on one line
-~ Ihre Unterkanten auf einer Linie
+~ Unterkanten auf einer Linie
 
 Distribute horizontally
 ~ Horizontal verteilen
@@ -15968,13 +15968,13 @@ The board does not know {name} yet. {keys} updates it
 ~ Die Leiterplatte kennt {name} noch nicht. {keys} aktualisiert sie
 
 What you change about a part now is only for it
-~ Was Sie jetzt an einem Bauteil ändern, gilt nur dafür
+~ Was Sie jetzt an einem Bauteil ändern, gilt nur in dieser Variante
 
 {1} is shown. {words}
 ~ {1} wird gezeigt. {words}
 
 {name} is shown. What you change about a part now is only for it
-~ {name} wird gezeigt. Was Sie jetzt an einem Bauteil ändern, gilt nur dafür
+~ {name} wird gezeigt. Was Sie jetzt an einem Bauteil ändern, gilt nur in dieser Variante
 
 Type its new name first
 ~ Tippen Sie zuerst den neuen Namen
@@ -16430,7 +16430,7 @@ the antenna hears about {decibels} dB more of the noise of that coil
 ~ die Antenne empfängt etwa {decibels} dB mehr Störungen von dieser Spule
 
 up to {1} µT of its {amps} A reach the compass, and the earth has only 25 to 65
-~ bis zu {1} µT von ihren {amps} A erreichen den Kompass, und die Erde hat nur 25 bis 65
+~ bis zu {1} µT von den {amps} A des anderen Bauteils erreichen den Kompass, und die Erde hat nur 25 bis 65
 
 the compass gets about {decibels} dB more of the field of that coil
 ~ der Kompass bekommt etwa {decibels} dB mehr vom Feld dieser Spule
@@ -17630,7 +17630,7 @@ data sheet: {1}
 ~ {name}: {what}.
 
 {name}: {what} when all chips take their most.
-~ {name}: {what}, wenn alle Chips ihr Höchstes aufnehmen.
+~ {name}: {what}, wenn alle Chips ihren Höchststrom ziehen.
 
 {name} is worn out after about {1}, if the board is always on. {2}
 ~ {name} ist nach etwa {1} verschlissen, wenn die Leiterplatte immer an ist. {2}
@@ -17661,7 +17661,7 @@ an hour
 # ---- cell
 
 {net} gets too low once {battery} is below about {1} V when all chips take their most, so the board stops before the battery is empty.
-~ {net} wird zu niedrig, sobald {battery} unter etwa {1} V ist, wenn alle Chips ihr Höchstes aufnehmen. Die Leiterplatte fällt also aus, bevor die Batterie leer ist.
+~ {net} wird zu niedrig, sobald {battery} unter etwa {1} V ist, wenn alle Chips ihren Höchststrom ziehen. Die Leiterplatte fällt also aus, bevor die Batterie leer ist.
 
 # ---- board
 
@@ -17787,7 +17787,7 @@ The coil loses {1} V at {2}.
 ~ Die Spule verliert {1} V bei {2}.
 
 The supply keeps still, with short and long cables and with capacitors new, old and cold: its ohms are {1} times below what the converters stand for, and {2} times are needed.
-~ Die Versorgung bleibt ruhig, mit kurzen und langen Kabeln und mit neuen, alten und kalten Kondensatoren: Ihr Widerstand liegt um den Faktor {1} unter dem der Wandler, nötig ist der Faktor {2}.
+~ Die Versorgung bleibt ruhig, mit kurzen und langen Kabeln und mit neuen, alten und kalten Kondensatoren: Der Widerstand der Versorgung liegt um den Faktor {1} unter dem der Wandler, nötig ist der Faktor {2}.
 
 more than 50
 ~ mehr als 50
@@ -17928,7 +17928,7 @@ It sleeps, and nothing on the board woke it while it was watched.
 ~ Sie schläft, und während der Beobachtung hat sie nichts auf der Leiterplatte geweckt.
 
 Its program didn't sleep once in the {1} that were watched.
-~ Ihr Programm hat in den beobachteten {1} kein einziges Mal geschlafen.
+~ Das Programm hat in den beobachteten {1} kein einziges Mal geschlafen.
 
 {takes}, {lasts}. {how}
 ~ {takes}, {lasts}. {how}
@@ -18178,7 +18178,7 @@ This board is made for the mains, which can kill. Don't plug it in yourself unle
 ~ Diese Leiterplatte ist für Netzspannung gebaut, und die kann töten. Stecken Sie sie nicht selbst ein, wenn Sie dafür nicht ausgebildet sind. Diese Hilfe endet davor: Lassen Sie den Rest von einer Elektrofachkraft mit einem Trenntransformator machen.
 
 There are up to {1} V on it. More than {TOUCH} V can hurt or kill: touch nothing while it has power, and keep one hand away. Its capacitors stay full after it is switched off.
-~ Es liegen bis zu {1} V darauf. Mehr als {TOUCH} V können verletzen oder töten: Berühren Sie nichts, solange sie unter Spannung steht, und halten Sie eine Hand fern. Ihre Kondensatoren bleiben nach dem Ausschalten geladen.
+~ Es liegen bis zu {1} V darauf. Mehr als {TOUCH} V können verletzen oder töten: Berühren Sie nichts, solange sie unter Spannung steht, und halten Sie eine Hand fern. Die Kondensatoren bleiben nach dem Ausschalten geladen.
 
 A lithium battery gives as much current as a short takes, and can burn. Leave it off ({1}) until all steps are done, and feed the board from a supply that limits the current in its place. Check which way round the plug of your battery is: makers differ.
 ~ Ein Lithium-Akku liefert so viel Strom, wie ein Kurzschluss aufnimmt, und kann brennen. Lassen Sie ihn ab ({1}), bis alle Schritte erledigt sind, und speisen Sie die Leiterplatte stattdessen aus einem Netzteil mit Strombegrenzung. Prüfen Sie, wie herum der Stecker Ihres Akkus gepolt ist: Das ist je nach Hersteller verschieden.
@@ -18307,7 +18307,7 @@ Let it run for five minutes. No part should get more than warm: you can keep a f
 ~ Lassen Sie sie fünf Minuten laufen. Kein Bauteil sollte mehr als warm werden: Bei 50 °C können Sie einen Finger einige Sekunden darauf halten.
 
 Let it run for five minutes. With all at their most, these may get warm inside: {1}. Hold your hand a bit above first, or use a thermal camera.
-~ Lassen Sie sie fünf Minuten laufen. Wenn alle ihr Höchstes aufnehmen, können diese innen warm werden: {1}. Halten Sie Ihre Hand zuerst etwas darüber, oder nehmen Sie eine Wärmebildkamera.
+~ Lassen Sie sie fünf Minuten laufen. Wenn alle ihren Höchststrom ziehen, können diese innen warm werden: {1}. Halten Sie Ihre Hand zuerst etwas darüber, oder nehmen Sie eine Wärmebildkamera.
 
 See what gets warm
 ~ Sehen, was warm wird
@@ -18368,10 +18368,10 @@ a load of {1}, as told
 ~ {name} wird bei üblichem Gebrauch {1} warm und ist für {made_for} gebaut. Er trocknet bald aus.
 
 {name} gets {1} warm when all chips take their most, and is made for {made_for}. It dries out soon if that goes on.
-~ {name} wird {1} warm, wenn alle Chips ihr Höchstes aufnehmen, und ist für {made_for} gebaut. Er trocknet bald aus, wenn das so weitergeht.
+~ {name} wird {1} warm, wenn alle Chips ihren Höchststrom ziehen, und ist für {made_for} gebaut. Er trocknet bald aus, wenn das so weitergeht.
 
 {name} is worn out after about {1} without pause: it gets {2} warm, and is made for {3} hours at {made_for}. A cooler place or one made for more hours helps.
-~ {name} ist nach etwa {1} ohne Pause verschlissen: Er wird {2} warm und ist für {3} Stunden bei {made_for} gebaut. Ein kühlerer Platz oder einer, der für mehr Stunden gebaut ist, hilft.
+~ {name} ist nach etwa {1} ohne Pause verschlissen: Er wird {2} warm und ist für {3} Stunden bei {made_for} gebaut. Ein kühlerer Platz oder ein Kondensator, der für mehr Stunden gebaut ist, hilft.
 
 # ---- build
 
@@ -18438,7 +18438,7 @@ waits for its program
 ~ wartet auf sein Programm
 
 what its maker put in, as BOOT0 is high, isn't known
-~ was sein Hersteller hineingeschrieben hat, weil BOOT0 auf high liegt, ist nicht bekannt
+~ führt aus, was sein Hersteller eingebaut hat, weil BOOT0 auf high liegt, und das ist nicht bekannt
 
 waits for a new program, as {pin} was low
 ~ wartet auf ein neues Programm, weil {pin} auf low lag
@@ -18633,7 +18633,7 @@ Look in the data sheet of {1} whether it bears that
 ~ {name} läuft nicht an, nachdem die Leiterplatte eingesteckt wurde.
 
 {name} falls to {1} V when all chips start to take their most at once
-~ {name} fällt auf {1} V, wenn alle Chips gleichzeitig beginnen, ihr Höchstes aufzunehmen
+~ {name} fällt auf {1} V, wenn alle Chips gleichzeitig beginnen, ihren Höchststrom zu ziehen
 
 {falls}. Its cable loses the rest, so use a short and thick one.
 ~ {falls}. Den Rest verliert das Kabel, nehmen Sie also ein kurzes und dickes.
@@ -18657,10 +18657,10 @@ Only {1} V of the {2} V of {3} arrive at {4}. The rest is lost in the copper, mo
 ~ Von den {2} V von {3} kommen nur {1} V bei {4} an. Der Rest geht im Kupfer verloren, das meiste in {place}.
 
 The board itself gets {warm} warm when all chips take their most without pause. {name} is the warmest, from {takes}.
-~ Die Leiterplatte selbst wird {warm} warm, wenn alle Chips ohne Pause ihr Höchstes aufnehmen. {name} ist am wärmsten, durch {takes}.
+~ Die Leiterplatte selbst wird {warm} warm, wenn alle Chips ohne Pause ihren Höchststrom ziehen. {name} ist am wärmsten, durch {takes}.
 
 The board itself gets {warm} warm when all chips take their most without pause, without moving air or a heat sink. {name} is the warmest, from {takes}.
-~ Die Leiterplatte selbst wird {warm} warm, wenn alle Chips ohne Pause ihr Höchstes aufnehmen, ohne bewegte Luft oder Kühlkörper. {name} ist am wärmsten, durch {takes}.
+~ Die Leiterplatte selbst wird {warm} warm, wenn alle Chips ohne Pause ihren Höchststrom ziehen, ohne bewegte Luft oder Kühlkörper. {name} ist am wärmsten, durch {takes}.
 
 {part} feeds {net}, but its resistors set {made} V. Taken as {named} V here.
 ~ {part} speist {net}, aber seine Widerstände stellen {made} V ein. Hier mit {named} V angenommen.
@@ -18675,7 +18675,7 @@ The board itself gets {warm} warm when all chips take their most without pause, 
 ~ {text}.
 
 {text} when all chips take their most.
-~ {text}, wenn alle Chips ihr Höchstes aufnehmen.
+~ {text}, wenn alle Chips ihren Höchststrom ziehen.
 
 {name} has only {1} V instead of {2} V
 ~ {name} hat nur {1} V statt {2} V
@@ -18846,6 +18846,9 @@ pin {1} ({2}), the weakest of these {count}
 Behind {of} is nothing that a spark breaks, as far as is known.
 ~ Hinter {of} ist nichts, was ein Funke zerstört, soweit bekannt.
 
+{1} times @factor
+~ das {1}-Fache von
+
 {1} % of
 ~ {1} % von
 
@@ -18979,7 +18982,7 @@ They push {switch} to {1} V, and it is {made}. It breaks through and turns {2} m
 ~ {goes} {breaks} {alone}
 
 Turn it round: its line, the cathode, belongs to the side of the supply.
-~ Drehen Sie sie um: Ihr Strich, die Kathode, gehört zur Seite der Versorgung.
+~ Drehen Sie sie um: Der Strich, die Kathode, gehört zur Seite der Versorgung.
 
 Put a {1} right beside {own}: its line, the cathode, at {2}, the other end at {3}. {switch} then gets {4} V.
 ~ Setzen Sie eine {1} direkt neben {own}: ihren Strich, die Kathode, an {2}, das andere Ende an {3}. {switch} bekommt dann {4} V.
@@ -20101,10 +20104,10 @@ Its control loop is NOT calm: it crosses at {crosses} with a margin of {degrees}
 ~ Der Regelkreis ist NICHT stabil: Durchtritt bei {crosses} mit einer Phasenreserve von {degrees}°, im schlimmsten Fall {least}°, mit kalten, heißen und gealterten Bauteilen, bei jedem Eingang und jeder Last. Gegenüber sieben gemessenen Regelkreisen lag dies im Mittel um 6° und höchstens um 11° daneben.
 
 Its control loop is in the chip. By its datasheet it crosses at about {1}, but the margin to swinging is not said, so nobody knows it. It rests on staying near the coil and capacitors of the datasheet.
-~ Der Regelkreis ist im Chip. Laut Datenblatt liegt der Durchtritt bei etwa {1}, aber der Abstand zum Schwingen ist nicht genannt, also kennt ihn niemand. Verlass ist darauf nur nahe an der Spule und den Kondensatoren aus dem Datenblatt.
+~ Der Regelkreis ist im Chip. Laut Datenblatt liegt der Durchtritt bei etwa {1}, aber der Abstand zum Schwingen ist nicht genannt, also kennt ihn niemand. Verlass ist darauf nur, solange Spule und Kondensatoren nahe an den Werten aus dem Datenblatt bleiben.
 
 Its control loop is in the chip, and its datasheet does not say how far it is from swinging, so its margin is not known. It rests on staying near the coil and capacitors of the datasheet.
-~ Der Regelkreis ist im Chip, und das Datenblatt sagt nicht, wie weit er vom Schwingen entfernt ist, deshalb ist seine Phasenreserve nicht bekannt. Verlass ist darauf nur nahe an der Spule und den Kondensatoren aus dem Datenblatt.
+~ Der Regelkreis ist im Chip, und das Datenblatt sagt nicht, wie weit er vom Schwingen entfernt ist, deshalb ist seine Phasenreserve nicht bekannt. Verlass ist darauf nur, solange Spule und Kondensatoren nahe an den Werten aus dem Datenblatt bleiben.
 
 Ripple: {1}
 ~ Ripple: {1}
@@ -20360,7 +20363,7 @@ Areas without a net that made no copper
 # ---- convert
 
 Files or folders that blocks stand for are not there. Their blocks lead to empty sheets. Put the files next to this one and open it again
-~ Dateien oder Ordner, für die Blöcke stehen, sind nicht da. Ihre Blöcke führen zu leeren Blättern. Legen Sie die Dateien neben diese und öffnen Sie sie noch einmal
+~ Dateien oder Ordner, für die Blöcke stehen, sind nicht da. Ihre Blöcke führen zu leeren Blättern. Legen Sie die fehlenden Dateien neben diese Datei und öffnen Sie diese noch einmal
 
 Blocks with nothing below them, in the original too. They lead to empty sheets
 ~ Blöcke, unter denen nichts liegt, auch im Original nicht. Sie führen zu leeren Blättern
@@ -20429,7 +20432,7 @@ This file is from a version of the program that is newer than all we know. Pleas
 ~ Diese Datei ist aus einer neueren Version des Programms als alle hier bekannten. Vergleichen Sie sie mit dem Original
 
 Allegro does not measure silkscreen against pads, other silkscreen and the board edge, so those checks of KiCad are off
-~ Allegro misst Bestückungsdruck nicht gegen Pads, anderen Bestückungsdruck und den Rand der Leiterplatte, deshalb sind diese Prüfungen von KiCad aus
+~ Allegro misst Bestückungsdruck nicht gegen Pads, anderen Bestückungsdruck und den Rand der Leiterplatte, deshalb sind diese KiCad-Prüfungen ausgeschaltet
 
 # ---- copper
 
@@ -23496,7 +23499,7 @@ Move the opening {1}, or the button.
 ~ Die Öffnung {1} verschieben, oder den Taster.
 
 {what} is pressed through a wall of {thick} mm, {1} mm above it
-~ {what} wird durch eine Wand von {thick} mm gedrückt, die {1} mm darüber liegt
+~ {what} lässt sich nur durch eine Wand von {thick} mm hindurch drücken, die {1} mm darüber liegt
 
 Works if this place of the wall gives way, as a tongue with a slot around it does.
 ~ Das geht, wenn die Wand an dieser Stelle nachgibt, etwa als Zunge mit einem Schlitz ringsum.
@@ -23657,7 +23660,7 @@ No posts of the case fit its screw holes. Say where it is, or draw the boards in
 ~ {name} passt auch anders hinein: Dieser Platz wurde so gefunden: {how}
 
 The posts for {name} end {gap} mm below it: its plugs hold it higher
-~ Die Stützen für {name} enden {gap} mm darunter: Die Stecker halten sie höher
+~ Die Stützen für {name} enden {gap} mm darunter: Die Stecker halten die Leiterplatte höher
 
 The posts for {name} end {gap} mm below it
 ~ Die Stützen für {name} enden {gap} mm darunter
@@ -23683,7 +23686,7 @@ A finger doesn't get to the mains
 ~ Ein Finger kommt nicht an die Netzspannung
 
 Only a finger 12 mm thick and 80 mm long was tried. Wires, tools, small fingers and the thickness of walls were not: somebody qualified has to check a device on the mains
-~ Geprüft wurde nur ein Finger von 12 mm Dicke und 80 mm Länge. Drähte, Werkzeuge, kleine Finger und die Dicke von Wänden nicht: Ein Gerät an Netzspannung muss eine Fachkraft prüfen
+~ Geprüft wurde nur ein Finger von 12 mm Dicke und 80 mm Länge. Drähte, Werkzeuge, kleine Finger und die Dicke von Wänden nicht: Ein Gerät an Netzspannung muss von einer Fachkraft geprüft werden
 
 The mains lies open: {1} has no case over it
 ~ Die Netzspannung liegt offen: Über {1} ist kein Gehäuse
@@ -26026,7 +26029,7 @@ switches the chip on by itself; an open enable pin is undefined
 ~ schaltet den Chip von selbst ein; ein offener Enable-Pin ist undefiniert
 
 keeps the chip off until something switches it on
-~ hält den Chip aus, bis ihn etwas einschaltet
+~ lässt den Chip ausgeschaltet, bis ihn etwas einschaltet
 
 feeds the driver of the upper switch
 ~ versorgt den Treiber des oberen Schalters
@@ -26743,7 +26746,7 @@ say which plug the new board goes to
 ~ angeben, an welchen Stecker die neue Leiterplatte kommt
 
 The plugs come within {gap} mm of its edge as on {board}, so that is what its rules allow
-~ Die Stecker sind wie auf {board} bis auf {gap} mm am Rand, deshalb erlauben die Regeln genau das
+~ Die Stecker reichen wie auf {board} bis auf {gap} mm an den Rand heran, deshalb erlauben die Regeln genau diesen Abstand
 
 # ---- page
 
@@ -27927,7 +27930,7 @@ the minus line arrives {1} late
 ~ die Minusleitung kommt {1} zu spät an
 
 good, up to {1} behind but not for long
-~ gut, bis zu {1} zurück, aber nicht lange
+~ gut, eine Leitung liegt bis zu {1} zurück, aber nicht lange
 
 good, side by side all the way
 ~ gut, auf dem ganzen Weg gleichauf
@@ -29271,10 +29274,10 @@ all ways between the pads are taken on {layers}
 ~ {n} Pad bleibt offen, da alle Wege zwischen den Pads auf {layers} belegt sind|{n} Pads bleiben offen, da alle Wege zwischen den Pads auf {layers} belegt sind
 
 other ways were tried too, and none leads out more. Tracks near these pads would have to go first
-~ andere Wege wurden auch versucht, und keiner führt mehr heraus. Zuerst müssten Leiterbahnen nahe an diesen Pads weg
+~ andere Wege wurden auch versucht, und mit keinem kommen mehr Pads heraus. Zuerst müssten Leiterbahnen nahe an diesen Pads weg
 
 other ways were tried too, and none leads out more. More layers or smaller gaps in the rules would help
-~ andere Wege wurden auch versucht, und keiner führt mehr heraus. Mehr Lagen oder kleinere Abstände in den Regeln würden helfen
+~ andere Wege wurden auch versucht, und mit keinem kommen mehr Pads heraus. Mehr Lagen oder kleinere Abstände in den Regeln würden helfen
 
 with vias in the pads all pads get out, but the factory has to fill and cap them, which costs more
 ~ mit Vias in den Pads kommen alle Pads heraus, aber der Hersteller muss sie füllen und verschließen, was mehr kostet
@@ -30562,7 +30565,7 @@ You may read this library but not change it, so your changes stay on this comput
 ~ Sie dürfen diese Bibliothek lesen, aber nicht ändern, deshalb bleiben Ihre Änderungen auf diesem Computer
 
 {other} is left out: only libraries that are folders can be shared. `ecad parts add` takes it into your own parts
-~ {other} ist ausgelassen: Nur Bibliotheken, die Ordner sind, lassen sich teilen. `ecad parts add` nimmt sie in Ihre eigenen Bauteile auf
+~ {other} ist ausgelassen: Nur Bibliotheken, die Ordner sind, lassen sich teilen. `ecad parts add` nimmt die ausgelassene in Ihre eigenen Bauteile auf
 
 {part} cannot be read, so it is left as it is
 ~ {part} lässt sich nicht lesen und bleibt deshalb, wie es ist
