@@ -36,6 +36,7 @@ mod earlier;
 mod even;
 mod fanout;
 mod stroke;
+mod coils;
 mod supplies;
 mod steady;
 mod filling;

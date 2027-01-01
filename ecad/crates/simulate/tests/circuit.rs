@@ -511,3 +511,35 @@ fn pins_of_makers_files_drive_a_line() {
     let bits: Vec<bool> = (0..8).map(|i| at("bits", (i as f64 + 0.8) * 10e-9) > full / 2.0).collect();
     assert_eq!(bits, [false, false, false, false, false, false, true, false]);
 }
+
+/// The drawing says 1 mH, but the coil on the board is another one, and that counts.
+#[test]
+fn a_coil_of_tracks_is_what_is_drawn() {
+    use ecad_winding::{Coil, Form, Work, Wound};
+    let folder = Folder::new("coil");
+    let source = [("Sim.Device", "V"), ("Sim.Type", "DC"), ("Sim.Params", "dc=1 ac=1")];
+    let parts: [Part; 3] = [
+        ("V1", &source, &["IN", "GND"]),
+        ("R1", &[("Value", "50")], &["IN", "MID"]),
+        ("L1", &[("Value", "1m")], &["MID", "GND"]),
+    ];
+    let mut circuit = circuit(&folder.0, &page(&parts, ""));
+    let text = r#"(kicad_pcb (version 20240108) (generator "ecad") (general (thickness 1.6)) (layers (0 "F.Cu" signal) (31 "B.Cu" signal)) (net 0 ""))"#;
+    let mut board = ecad_board::Board::parse(text).unwrap();
+    let place = ecad_winding::Place::of(&board);
+    let coil = Coil { form: Form::rectangle([20.0, 20.0]), turns: 10, width: 0.3, gap: 0.3, layers: vec![vec![0], vec![1]], bridge: None, inside: false, reach: 0.0, turned: false, hole: place.hole, stack: place.stack, sheet: None };
+    let nets = ["MID", "GND"].map(str::to_owned);
+    board.edit("Coil", |e| ecad_winding::put(e, &Wound::Coil(&coil), "", "L1", Default::default(), &nets)).unwrap();
+    let rules = ecad_rules::Rules::load(&board, &ecad_shape::Places::new(&board));
+    let laid = ecad_simulate::Laid::of(&board, &ecad_advice::Advisor::new(&board, &rules), circuit.pins());
+    circuit.lay(&laid, false);
+    let of = coil.values(Work { hertz: 1e5, ..Work::default() }).unwrap();
+    let rest = last(&circuit, &folder.0, ".op", &["V(MID)/I(L1)"]);
+    assert!((rest[0].0 / (of.ohms * 1.01965) - 1.0).abs() < 1e-3, "{rest:?} {of:?}");
+    // Far below its resonance, then at it, where it nearly lets nothing through.
+    let way = last(&circuit, &folder.0, ".ac lin 1 100k 100k", &["V(MID)/I(R1)"])[0].0;
+    let wanted = (std::f64::consts::TAU * 1e5 * of.henries).hypot(of.ohms);
+    assert!((way / wanted - 1.0).abs() < 0.01, "{way} {wanted}");
+    let at = last(&circuit, &folder.0, &format!(".ac lin 1 {0} {0}", of.resonance), &["V(MID)"])[0].0;
+    assert!(at > 0.95, "{at}");
+}

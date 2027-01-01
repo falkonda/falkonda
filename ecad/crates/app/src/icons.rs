@@ -130,6 +130,8 @@ pub enum Icon {
     Around,
     /// A coil, for supplies.
     Coil,
+    /// A coil made of tracks.
+    Spiral,
     Block,
     Repeat,
     /// Equal parts in a ring.
@@ -346,6 +348,7 @@ impl Icon {
                 "M3 13 L5 13 C5 7.5 9.7 7.5 9.7 13 C9.7 7.5 14.3 7.5 14.3 13 C14.3 7.5 19 7.5 19 13 L21 13 \
                  M5 17.5 L19 17.5"
             }
+            Icon::Spiral => "M4 20.5 L4 4 L20 4 L20 20 L8 20 L8 8 L16 8 L16 16 L12 16 L12 12",
             Icon::Plug => {
                 "M9 3.5 L9 8 M15 3.5 L15 8 M6.5 8 L17.5 8 L17.5 11.5 C17.5 14.5 15 17 12 17 \
                  C9 17 6.5 14.5 6.5 11.5 Z M12 17 L12 20.5"

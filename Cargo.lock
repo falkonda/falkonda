@@ -1629,6 +1629,7 @@ dependencies = [
  "ecad-update",
  "ecad-vna",
  "ecad-wave",
+ "ecad-winding",
  "pollster 0.4.0",
  "rayon",
  "rfd",
@@ -1772,6 +1773,7 @@ dependencies = [
  "ecad-signal",
  "ecad-sim",
  "ecad-spice",
+ "ecad-winding",
  "rayon",
 ]
 
@@ -1999,6 +2001,7 @@ dependencies = [
  "ecad-update",
  "ecad-vna",
  "ecad-wave",
+ "ecad-winding",
  "png",
  "rayon",
  "serde_json",
@@ -3304,6 +3307,7 @@ dependencies = [
  "ecad-sim",
  "ecad-spice",
  "ecad-text",
+ "ecad-winding",
  "rayon",
  "serde_json",
 ]
@@ -3618,6 +3622,22 @@ dependencies = [
  "ecad-geom",
  "ecad-roles",
  "ecad-shape",
+]
+
+[[package]]
+name = "ecad-winding"
+version = "0.2.0"
+dependencies = [
+ "ecad-board",
+ "ecad-fields",
+ "ecad-geom",
+ "ecad-poly",
+ "ecad-rules",
+ "ecad-sexpr",
+ "ecad-shape",
+ "ecad-signal",
+ "ecad-sim",
+ "rayon",
 ]
 
 [[package]]

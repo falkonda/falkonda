@@ -166,6 +166,7 @@ Words in capitals are yours to fill in. What says *After 0.8.1* comes with the v
 | `ecad push-aside BOARD PART` | parts that lie in the way of this one make room, with their tracks. *After 0.8.1* |
 | `ecad body BOARD FILE X,Y` | a 3D model that belongs to no part, such as a screw; `--rise`, `--turn`, `--angle`, `--back`. *After 0.8.1* |
 | `ecad pattern BOARD D1-D12 rings 8 4` | spreads LEDs or other equal parts evenly, and says how even that is. *After 0.8.1* |
+| `ecad coil "10 uH, 1 A, at most 20 mm wide" BOARD` | coils and flat transformers made of tracks; `--put 1` puts the first one on the board. *After 0.8.1* |
 | `ecad aluminium BOARD on` | one layer on aluminium: rules, files and heat; alone it checks what would touch the metal. *After 0.8.1* |
 | `ecad repeat BOARD U1` | lays equal circuits out like the finished one that `U1` is in |
 | `ecad judge BOARD` | points for the places of the parts, and what could be better |

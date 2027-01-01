@@ -56,6 +56,8 @@ impl Document {
             Command::Width => has(&|s| *s == Setting::Width),
             Command::Edit => has(&|s| matches!(s, Setting::Reference | Setting::Words | Setting::SheetName)),
             Command::Footprint => has(&|s| *s == Setting::Value),
+            // Only an inductor or a transformer can be one of tracks.
+            Command::Coils => matches!(&self.selection[..], [t] if crate::coils::is_coil(self, t).is_some()),
             _ => true,
         }
     }

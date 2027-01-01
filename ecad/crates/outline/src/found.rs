@@ -209,14 +209,14 @@ fn drawn(r: Rect, parts: &[&Shape]) -> Rect {
 
 /// Round sizes as they are in the drawings, as those from an area are a little off.
 fn exact(form: Form, parts: &[&Shape]) -> Form {
-    let is_near = |a: Nm, b: Nm| (a - b).abs() <= MM / 10;
+    let is_near = |a: Nm, b: Nm| a.abs_diff(b) <= MM.unsigned_abs() / 10;
     let radii = parts.iter().filter_map(|s| match &s.geometry {
         Geometry::Circle { radius, .. } | Geometry::Rect { radius, .. } => Some(*radius),
         Geometry::Arc(a) => a.circle().map(|c| tidy(c.radius / f64::from(MM))),
         _ => None,
     });
     let radii: Vec<Nm> = radii.collect();
-    let twice = |d: Nm| radii.iter().map(|r| 2 * r).find(|r| is_near(*r, d)).unwrap_or(d);
+    let twice = |d: Nm| radii.iter().map(|r| r.saturating_mul(2)).find(|r| is_near(*r, d)).unwrap_or(d);
     let once = |r: Nm| radii.iter().copied().find(|o| is_near(*o, r)).unwrap_or(r);
     let exact = match form {
         Form::Circle { diameter } => Form::Circle { diameter: twice(diameter) },

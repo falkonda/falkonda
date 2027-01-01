@@ -38,6 +38,7 @@ What you put on the page or on the board. In the schematic a part is a symbol, o
 | **Keepout from drawings** |  | Lines and shapes that are drawn or selected become areas without copper. *After 0.8.1* |
 | **Slot** |  | A long hole through the board, for a tab, a strap or air between voltages. *After 0.8.1* |
 | **Insert 3D model** |  | A screw, a heat sink or a display that belongs to no part. *After 0.8.1* |
+| **Coil designer** |  | Coils, NFC antennas, charging pads and flat transformers made of tracks. *After 0.8.1* |
 
 ## Change
 

@@ -99,6 +99,7 @@ mod fanout;
 mod pattern;
 mod rows;
 mod stroke;
+mod coils;
 mod supplies;
 mod sure;
 mod filling;

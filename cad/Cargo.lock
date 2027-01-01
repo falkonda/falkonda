@@ -1727,6 +1727,7 @@ dependencies = [
  "ecad-signal",
  "ecad-sim",
  "ecad-spice",
+ "ecad-winding",
  "rayon",
 ]
 
@@ -1948,6 +1949,14 @@ dependencies = [
  "rayon",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "ecad-fields"
+version = "0.2.0"
+dependencies = [
+ "ecad-sim",
+ "rayon",
 ]
 
 [[package]]
@@ -2583,6 +2592,22 @@ dependencies = [
  "ecad-geom",
  "ecad-roles",
  "ecad-shape",
+]
+
+[[package]]
+name = "ecad-winding"
+version = "0.2.0"
+dependencies = [
+ "ecad-board",
+ "ecad-fields",
+ "ecad-geom",
+ "ecad-poly",
+ "ecad-rules",
+ "ecad-sexpr",
+ "ecad-shape",
+ "ecad-signal",
+ "ecad-sim",
+ "rayon",
 ]
 
 [[package]]

@@ -130,6 +130,7 @@ mod vias;
 mod shape;
 mod why;
 mod widths;
+mod wind;
 
 use std::process::ExitCode;
 
@@ -265,6 +266,15 @@ ecad: tools for KiCad boards and schematics
       --board eye               which board --place, --find, --move, --turn, --flip and --at mean
       --outside eye  --inside eye   a board that is not in this case; one that is after all
       --pad main.U1  --load main.U1=2W   parts are named with their board
+  ecad coil WORDS [BOARD]       coils and flat transformers made of tracks, two or three that do what the words say:
+                                '10 uH, 1 A, at most 20 mm wide', 'nfc tag along the edge', 'charging 5 W over 5 mm',
+                                'metal sensor 18 mm', 'transformer 24 V to 5 V 3 A 300 kHz'
+      --put 1                   puts the first one on the board, clear of other copper
+      --as L1                   in the place of this part, which keeps its nets; or the name of a new one
+      --nets SW,+5V  --at X,Y   for a new one: the nets of its pads, and where its middle goes, in mm
+      --into FILE.kicad_mod     writes it as a footprint
+  ecad coil BOARD               the coils of tracks on a board, with what they do
+  ecad coil BOARD L1 --size 25x20  --turns 12  --track 0.3  --gap 0.2   changes one: before and after side by side
   ecad conducted BOARD          noise that switching converters send back into the supply cable, from 150 kHz to
                                 30 MHz, against the limits of CISPR 32 and 25, and the smallest EMI filter that
                                 brings it below without making the supply unstable. An estimate, never a pass
@@ -1080,6 +1090,7 @@ pub fn run() -> ExitCode {
         ["ages", board, options @ ..] => ages::run(board, options),
         ["battery", board, options @ ..] => battery::run(board, options),
         ["cracks", board, options @ ..] => cracks::run(board, options),
+        ["coil", words @ ..] if !words.is_empty() => wind::run(words),
         ["conducted", board, options @ ..] => conducted::run(board, options),
         ["shocks", board, options @ ..] => shocks::run(board, options),
         ["broken", board, options @ ..] => broken::run(board, options),

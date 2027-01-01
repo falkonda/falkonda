@@ -143,6 +143,41 @@ one to the other gets longer.
 It goes into the drill files, so the factory can't overlook it.
 
 
+## Coils and transformers made of tracks
+
+*Comes after 0.8.1.*
+
+*Place → Coil designer* makes coils out of copper, also a flat transformer in a core that you buy. Type what it must do:
+
+| Type | You get |
+| --- | --- |
+| `10 uH, 1 A, at most 20 mm wide` | a coil with that value: round, square or long, on one or several layers |
+| `nfc tag 40 x 25 mm`, `nfc tag along the edge` | the antenna of a tag, with the capacitor that tunes it |
+| `charging 5 W over 5 mm` | two equal coils that carry power without a wire, and how much of it arrives |
+| `metal sensor 18 mm` | a coil that feels metal, and how much its value changes with the distance |
+| `transformer 24 V to 5 V 3 A 300 kHz` | both windings around a flat ferrite core, with their turns and losses |
+
+![The coil designer: three coils for a charger side by side, and the chosen one with sides to pull](../pictures/coil-designer.webp)
+
+1. Up to three stand side by side, with inductance, resistance, own resonance, quality and how much warmer they get. Click one.
+2. Pull a side of the drawing, or change turns, track and gap. The values follow at once.
+3. **Put it on the board** hangs it on the pointer. If an inductor was selected, the coil takes its place and keeps its nets.
+
+Select a coil and open the designer again to change it. Copper areas stay away from it, because copper under a coil takes its
+value. The checks tell you if a track crosses it. The simulation takes the coil as it is drawn.
+
+```text
+ecad coil "10 uH, 1 A, at most 20 mm wide" my-board.kicad_pcb
+ecad coil "10 uH, 1 A, at most 20 mm wide" my-board.kicad_pcb --as L1
+ecad coil my-board.kicad_pcb L1 --size 25x20
+```
+
+The first line shows the coils, the second puts the best one in the place of L1, the third makes it larger.
+
+All values are worked out from the copper, not measured. Against 42 coils that others built and measured, 33 are within 5 % in
+inductance. Resistance is less certain, as copper of a real board is often thinner than ordered. The film between the two windings
+of a flat transformer is no protection against mains: leave that to a qualified person.
+
 ## Teardrops
 
 ![Tracks get wider where they meet pads and vias](../pictures/teardrops.webp)

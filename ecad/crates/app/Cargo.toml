@@ -29,6 +29,7 @@ ecad-noise.workspace = true
 ecad-returns.workspace = true
 ecad-pairs.workspace = true
 ecad-wave.workspace = true
+ecad-winding.workspace = true
 ecad-bench.workspace = true
 ecad-debug.workspace = true
 ecad-blocks.workspace = true

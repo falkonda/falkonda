@@ -502,6 +502,11 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
         &[],
         &["Bode plot", "Phase margin", "Gain margin", "Control loop", "Compensation", "Load transient", "Stability", "Oscillation", "Ringing supply", "Regulator swings", "COMP pin"],
     ),
+    (
+        Command::Coils,
+        &[],
+        &["PCB coil", "Planar inductor", "Spiral inductor", "Printed inductor", "Planar transformer", "NFC antenna", "RFID antenna", "Wireless charging", "Qi", "Inductive sensor", "Metal detector", "Coil calculator", "Winding", "Make a coil"],
+    ),
     (Command::Variants, &[KiCad], &["Design variants", "Do not populate", "DNP"]),
     (Command::Variants, &[Altium], &["Project variants", "Not fitted"]),
     (Command::Variants, &[], &["Assembly", "Version", "Bill of materials", "Not mounted"]),

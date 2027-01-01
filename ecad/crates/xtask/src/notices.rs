@@ -107,6 +107,11 @@ const PIECES: [Piece; 13] = [
         of: &["jig/data/"],
     },
     Piece {
+        name: "Flat cores and ferrites, after OpenMagnetics",
+        texts: &["winding/NOTICE.md", "mcu/data/LICENSE-APACHE"],
+        of: &["winding/NOTICE.md"],
+    },
+    Piece {
         name: "What the helper learnt from open designs",
         texts: &["helper/data/README.md"],
         of: &["helper/data/"],

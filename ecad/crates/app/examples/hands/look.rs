@@ -70,6 +70,11 @@ impl Watch {
     /// Looks at what has changed since the last look. `whole` also takes everything back.
     pub fn look(&mut self, app: &App, whole: bool) -> Option<Wrong> {
         self.knows(app);
+        if whole {
+            // A design that was opened again, and changed by the same step, was never seen without a change.
+            let again = halves(app).filter(|d| d.pages.is_none()).filter_map(|d| Document::open(&d.path).ok());
+            self.files.extend(again.map(|d| number(&text(&d.board))));
+        }
         if app.faults > 0 {
             return Some(("work in the background crashed".to_owned(), said(app)));
         }

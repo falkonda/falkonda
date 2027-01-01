@@ -512,6 +512,9 @@ pub struct App {
     pub(crate) listed: Option<crate::listed::Listed>,
     /// A project from a list that shall become a finished board as soon as it is open.
     pub(crate) goes_on: Option<PathBuf>,
+    pub(crate) coils: Option<crate::coils::Coils>,
+    /// Alive while coils are looked for, also for a designer that was closed since.
+    pub(crate) coil_search: std::sync::Weak<()>,
     pub(crate) variants: Option<Variants>,
     pub(crate) followed: Option<Box<Followed>>,
     pub(crate) shelves: Shelves,
@@ -741,6 +744,8 @@ impl App {
             supplies: None,
             listed: None,
             goes_on: None,
+            coils: None,
+            coil_search: std::sync::Weak::new(),
             variants: None,
             followed: None,
             shelves: Shelves::default(),
@@ -1391,6 +1396,7 @@ impl App {
             Command::Blocks => self.open_blocks(),
             Command::Supplies => self.open_supplies("", None),
             Command::Listed => self.open_listed(),
+            Command::Coils => self.open_coils(),
             Command::Variants => self.open_variants(),
             Command::Usual => self.usual_footprints(),
             Command::Check => {
@@ -1922,7 +1928,7 @@ impl App {
         self.windows().iter().filter(|w| w.1).map(|w| w.0).collect()
     }
 
-    fn windows(&self) -> [(&'static str, bool); 49] {
+    fn windows(&self) -> [(&'static str, bool); 50] {
         [
             ("palette", self.palette.is_some()),
             ("question", self.question.is_some()),
@@ -1971,6 +1977,7 @@ impl App {
             ("listed", self.listed.is_some()),
             ("keying", self.keying.is_some()),
             ("tying", self.tying.is_some()),
+            ("coils", self.coils.is_some()),
             ("variants", self.variants.is_some()),
             ("chooser", self.chooser.is_some()),
         ]
@@ -1983,6 +1990,7 @@ impl App {
             || self.blocks.is_some()
             || self.supplies.is_some()
             || self.listed.is_some()
+            || self.coils.is_some()
             || self.variants.is_some()
             || self.typing.is_some()
             || self.menu.as_ref().is_some_and(|m| m.is_long())
@@ -2032,6 +2040,7 @@ impl App {
         let query = query.or(self.blocks.as_mut().map(|b| b.query_mut()));
         let query = query.or(self.supplies.as_mut().map(|s| s.line()));
         let query = query.or(self.listed.as_mut().map(|l| l.line()));
+        let query = query.or(self.coils.as_mut().map(|c| c.line()));
         let query = query.or(self.variants.as_mut().map(|v| v.query_mut()));
         let query = query.or(self.new_part.line());
         let query = query.or(self.naming.as_mut().map(|n| n.line()));
@@ -2194,6 +2203,7 @@ impl App {
             || self.blocks.is_some()
             || self.supplies.is_some()
             || self.listed.is_some()
+            || self.coils.is_some()
             || self.variants.is_some()
             || self.new_part.open
             || self.naming.is_some()

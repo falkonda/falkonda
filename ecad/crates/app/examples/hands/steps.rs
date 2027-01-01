@@ -16,6 +16,11 @@ const WORDS: [&str; 24] = [
     "r1", "10k", "0", "1", "-1", "0.25", "1e99", "-1e-99", "99999999999999999999", "NaN", "inf", "ä€😀𝕏", "\"", "\\",
     "(", ")))", "${VALUE}", "a\nb", "  ", "/", "../../x", "~{RESET}", "{SDA SCL}", "0,5 mm",
 ];
+/// Words that the coil designer understands, for when it is tried.
+const COILS: [&str; 8] = [
+    "10 uH, 1 A, at most 20 mm wide", "2 uH round 1 layer", "1 mH 3 A", "nfc tag along the edge", "nfc tag 30 x 20 mm", "charging 5 W over 5 mm", "metal sensor 12 mm",
+    "transformer 24 V to 5 V 3 A 300 kHz",
+];
 
 #[derive(Clone, Debug)]
 pub enum What {
@@ -116,6 +121,9 @@ impl Dice {
     }
 
     fn words(&mut self) -> String {
+        if often().contains(&Command::Coils) && self.below(2) == 0 {
+            return COILS[self.below(COILS.len())].to_owned();
+        }
         match self.below(30) {
             0 => "x".repeat(5000),
             n => WORDS[(n - 1) % WORDS.len()].to_owned(),

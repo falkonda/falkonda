@@ -79,7 +79,7 @@ mod lists {
         Run(AddParts), Run(Packs), Run(Team), Run(NewerParts), Run(Give), Run(Wire), Run(Label), Run(Unused), Run(Signal),
     ];
     pub const PLACE: &[Does] = &[
-        PlaceAll, PlaceSome, Run(Whole), Run(Update), Run(Outline), Run(Compare), Run(Flex), Run(Keep), Run(Usual), Run(Pins), Run(SwapGates),
+        PlaceAll, PlaceSome, Run(Whole), Run(Update), Run(Outline), Run(Compare), Run(Flex), Run(Coils), Run(Keep), Run(Usual), Run(Pins), Run(SwapGates),
         Run(Repeat), Run(Pattern), Run(NewerParts),
     ];
     pub const ROUTE: &[Does] = &[
