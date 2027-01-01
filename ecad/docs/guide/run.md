@@ -244,6 +244,27 @@ a lamp, such as `2 A motor`, as they wear it faster.
 
 As a command: `ecad ages board.kicad_pcb --often K1=20/day --on 8`. `--run 10` lets the board run for ten seconds and counts.
 
+## Which solder joints crack
+
+**Solder joint fatigue** (`Alt J`, or in the list of *Simulate*) tells which joints break first where the board is used, and what
+helps. This comes with the version after 0.8.0.
+
+![Which solder joints crack: where the board is used, what goes first, and what helps](../pictures/solder-cracks.webp)
+
+- **Where is it used?** Pick it in words: in a pocket, on a machine, in a car under the bonnet. Each line already says how long all
+  goes well there. With *your own numbers* you type how warm it gets, how it is shaken and from where it falls.
+- A click on a part shows it on the board and tries what helps: another place, turned round, a smaller one, a thicker board, one more
+  screw. `2 ×` means twice as long.
+- **May break when the board is bent** lists large ceramic capacitors near a screw or an edge. They crack inside and can burn later.
+- **Without a number** names the parts that it can't judge, and why: plugs, modules, very large ones.
+
+The times are for 1 of 100 boards; *half* is when half of them have a crack. Held against 66 published tests, 51 came out within a
+factor of two and 4 too long. So it is good for finding the weak spot, and no promise. Shake and drop a real one before you sell it.
+
+The board counts as held at its screw holes. Without two of them it is taken as held at its shorter sides.
+
+As a command: `ecad cracks board.kicad_pcb --use 'in a pocket'`. Without `--use` it shows one line for each use.
+
 ## Antennas
 
 The **network analyzer** (`F12`) measures antennas made of copper, coils for NFC and fast lines, and finds the small
