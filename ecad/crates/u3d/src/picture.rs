@@ -40,6 +40,15 @@ pub fn draw_clear(model: &Model, view: &View, width: usize, height: usize) -> Ve
     black.iter().zip(&white).flat_map(point).collect()
 }
 
+/// Where a point lies in a picture of this size.
+pub fn on_picture(view: &View, [width, height]: [usize; 2], p: V) -> [f32; 2] {
+    let [left, up, ahead] = view.axes();
+    let far = height.min(width) as f32 / 2.0 / (view.angle.to_radians() / 2.0).tan();
+    let d = sub(p, view.eye());
+    let z = dot(d, ahead).max(1e-3);
+    [width as f32 / 2.0 - dot(d, left) / z * far, height as f32 / 2.0 - dot(d, up) / z * far]
+}
+
 fn shown(light: f32) -> u8 {
     (light.clamp(0.0, 1.0).powf(1.0 / 2.2) * 255.0).round() as u8
 }

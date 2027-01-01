@@ -112,6 +112,7 @@ ecad-shape.workspace = true
 ecad-signal.workspace = true
 ecad-space.workspace = true
 ecad-step.workspace = true
+ecad-pinout.workspace = true
 ecad-u3d.workspace = true
 ecad-solid.workspace = true
 ecad-together.workspace = true

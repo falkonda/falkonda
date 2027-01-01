@@ -29,7 +29,11 @@ impl View {
     /// From any side, close to what is there: turned to the left by `turn` degrees, from `tilt` degrees above it. 90 is
     /// straight from above and -90 from below. Also says how wide the picture should be for a height of 1.
     pub fn from(points: &[V], room: [V; 2], turn: f32, tilt: f32) -> (View, f32) {
-        const ANGLE: f32 = 25.0;
+        View::through(points, room, turn, tilt, 25.0)
+    }
+
+    /// The same through a lens that sees so many degrees. Few of them look from far away, so that all is seen flat.
+    pub fn through(points: &[V], room: [V; 2], turn: f32, tilt: f32, lens: f32) -> (View, f32) {
         let (sin, cos) = turn.to_radians().sin_cos();
         let (down, level) = tilt.clamp(-90.0, 90.0).to_radians().sin_cos();
         let level = if level < 1e-4 { 0.0 } else { level };
@@ -38,9 +42,9 @@ impl View {
         let up = if level == 0.0 { [sin, cos, 0.0] } else { [0.0, 0.0, 1.0] };
         let middle: V = std::array::from_fn(|i| (room[0][i] + room[1][i]) / 2.0);
         let size = dot(sub(room[1], room[0]), sub(room[1], room[0])).sqrt().max(1.0);
-        let mut v = View { name: String::new(), middle, ahead, up, distance: size * 3.0, angle: ANGLE };
+        let mut v = View { name: String::new(), middle, ahead, up, distance: size * 3.0, angle: lens };
         let axes = v.axes();
-        let reach = (ANGLE.to_radians() / 2.0).tan();
+        let reach = (lens.to_radians() / 2.0).tan();
         let mut wide = 1.0;
         // What is near looks larger, so the middle of what is seen is found step by step.
         for _ in 0..6 {

@@ -87,7 +87,7 @@ pub fn run(to: To, file: &str, out: &str, words: &[&str]) -> crate::Outcome {
 }
 
 /// A colour as `white`, `black` or `#RRGGBB`.
-fn ground(word: Option<&str>) -> Result<[f32; 3], String> {
+pub fn ground(word: Option<&str>) -> Result<[f32; 3], String> {
     let six = match word.unwrap_or("") {
         "white" => "ffffff",
         "black" => "000000",
