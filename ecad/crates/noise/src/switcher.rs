@@ -205,5 +205,5 @@ fn charged(area: f64, height: f64, permittivity: f64, at: Pt, is_front: bool, vo
 }
 
 fn middle(r: Rect) -> Pt {
-    Pt { x: (r.min.x + r.max.x) / 2, y: (r.min.y + r.max.y) / 2 }
+    Pt { x: r.min.x.midpoint(r.max.x), y: r.min.y.midpoint(r.max.y) }
 }

@@ -10,6 +10,7 @@ mod files;
 mod fine;
 mod ground;
 mod holes;
+mod jumpers;
 mod layers;
 mod layouts;
 mod making;
@@ -20,6 +21,7 @@ mod share;
 mod sizes;
 mod smaller;
 mod spokes;
+mod spread;
 mod suits;
 mod trim;
 
@@ -30,6 +32,7 @@ pub use factories::{FACTORIES, Factory, Film, Sort, Verdict};
 pub use facts::{Facts, Warmth};
 pub use files::{Output, archive, files, panel_files};
 pub use ground::add_ground;
+pub use jumpers::{Lifted, after_routes, bridge, jumpers, told_of_jumpers};
 pub use layers::stacks;
 pub use making::extra_for_back;
 pub use layouts::{Aim, Allowed, Ask, Layout, aims, layouts};
@@ -37,6 +40,7 @@ pub use fine::{keep_sizes, sizes_beside};
 pub use pools::{add_supply_areas, told_supply_areas};
 pub use quiet::add_emi_filter;
 pub use ready::{Ready, is_open, marked, ready, titled, with_open_edge};
+pub use spread::{HEAT, add_heat_areas};
 pub use sizes::{ALL_NETS, Limit, NetClass, Size, Sizes, amps, too_large, why, why_limit};
 pub use smaller::Swap;
 pub use suits::{Point, Suits, suits};
@@ -62,6 +66,7 @@ pub fn keep(board: &mut ecad_board::Board, path: &std::path::Path) -> std::io::R
     bring(&from, path)?;
     // The last of these is done with what the board tried on.
     fine::keep_sizes(board, path)?;
+    ecad_metal::keep(board, path)?;
     ecad_isolation::keep(board, path)?;
     ecad_classes::keep(board, path)
 }

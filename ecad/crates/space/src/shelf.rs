@@ -1,7 +1,7 @@
 //! Reads models in the background and keeps them, also on the disk for the next time.
 
 use crate::made::Plan;
-use crate::{Source, Space};
+use crate::{Source, Space, fit};
 use ecad_board::Board;
 use ecad_compute::Compute;
 use ecad_solid::{Error, Fineness, Material, Piece, Solid};
@@ -12,7 +12,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::SystemTime;
 
 /// Goes up whenever the same file would give other triangles.
-const VERSION: u32 = 4;
+const VERSION: u32 = 5;
 /// The most that is kept on the disk.
 const MOST: u64 = 1 << 30;
 
@@ -30,6 +30,8 @@ pub struct Shelf {
     /// Locked only so that a shelf can be looked at from several threads.
     done: Mutex<Receiver<(Source, Result<Solid, Error>)>>,
     wake: Arc<dyn Fn() + Send + Sync>,
+    /// Wait for the model that they are put on.
+    dresses: Vec<(Source, Plan)>,
     waiting: usize,
     /// Models that could not be read, or not entirely, and why.
     pub problems: Vec<(Source, String)>,
@@ -55,6 +57,7 @@ impl Shelf {
             sender,
             done: Mutex::new(done),
             wake: Arc::new(wake),
+            dresses: Vec::new(),
             waiting: 0,
             problems: Vec::new(),
         }
@@ -81,12 +84,25 @@ impl Shelf {
                 });
                 continue;
             }
+            if let Source::Dress(model, footprint, _) = source {
+                let f = board.footprints.get(*footprint as usize);
+                match f.and_then(|f| Plan::new(f, space.body.thickness)) {
+                    // It stands before what is put on it, so it is on its way.
+                    Some(plan) if self.models.contains_key(&**model) => self.dresses.push((source.clone(), plan)),
+                    _ => {
+                        self.waiting -= 1;
+                        self.models.insert(source.clone(), Some(None));
+                    }
+                }
+                continue;
+            }
             let bytes = match source {
                 Source::Embedded(name, sum) => ecad_project::embedded_model(&board.doc, name, sum),
                 _ => None,
             };
             self.queue.push_back((source.clone(), bytes));
         }
+        self.dress();
         self.go_on();
     }
 
@@ -94,7 +110,7 @@ impl Shelf {
     /// threads must not have to wait for all of them.
     fn go_on(&mut self) {
         let most = 4 * self.compute.pool.current_num_threads();
-        while self.waiting - self.queue.len() < most {
+        while self.waiting - self.queue.len() - self.dresses.len() < most {
             let Some((source, bytes)) = self.queue.pop_front() else { return };
             let sender = self.sender.clone();
             let (folder, wake) = (self.folder.clone(), self.wake.clone());
@@ -141,7 +157,32 @@ impl Shelf {
                 None
             }
         };
+        let is_model = !matches!(source, Source::Dress(..));
         self.models.insert(source, Some(solid));
+        if is_model {
+            self.dress();
+        }
+    }
+
+    /// Puts solder and marking on the models that are there.
+    fn dress(&mut self) {
+        for (source, plan) in std::mem::take(&mut self.dresses) {
+            let Source::Dress(model, ..) = &source else { continue };
+            match self.models.get(&**model) {
+                Some(Some(Some(solid))) => {
+                    let (solid, sender, wake) = (solid.clone(), self.sender.clone(), self.wake.clone());
+                    self.compute.pool.spawn(move || {
+                        let _ = sender.send((source, guarded(|| Ok(plan.dress(&solid)))));
+                        wake();
+                    });
+                }
+                Some(None) => self.dresses.push((source, plan)),
+                _ => {
+                    self.waiting -= 1;
+                    self.models.insert(source, Some(None));
+                }
+            }
+        }
     }
 
     /// How many models are still being read.
@@ -173,7 +214,9 @@ pub(crate) fn read(source: &Source, bytes: Option<Vec<u8>>, folder: Option<&Path
         }
         Source::Embedded(name, sum) => (name.clone(), sum.clone()),
         // Quickly read, so there is nothing to keep.
-        Source::Made(..) => return Err(Error::Empty),
+        Source::Made(..) | Source::Dress(..) => return Err(Error::Empty),
+        Source::Own(model) => return ecad_models::own().read(*model).map_err(damaged),
+        Source::Fits(model, turns, shift) => return ecad_models::own().read(*model).map(|s| fit::place(s, *turns, *shift)).map_err(damaged),
         Source::BuiltIn(model) => return ecad_models::built_in().read(*model).map_err(damaged),
     };
     // Without a check sum nothing tells whether the content is the same.
@@ -188,7 +231,10 @@ pub(crate) fn read(source: &Source, bytes: Option<Vec<u8>>, folder: Option<&Path
         (None, Source::File(path)) => std::fs::read(path).map_err(damaged)?,
         (None, _) => return Err(Error::Damaged("it is not in the board".to_owned())),
     };
-    let solid = ecad_solid::read(&name, &bytes, Fineness::default())?;
+    // Our own models are made to be looked at from close by.
+    let is_own = bytes.windows(12).any(|w| w == b", roughness ");
+    let fineness = if is_own { Fineness { distance: 0.005, angle: 0.5 } } else { Fineness::default() };
+    let solid = ecad_solid::read(&name, &bytes, fineness)?;
     if let Some(path) = kept {
         // Another window may write the same file, so it only appears once it is whole.
         let new = path.with_extension(format!("new{}", std::process::id()));
