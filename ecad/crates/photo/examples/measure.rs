@@ -23,6 +23,7 @@ struct Truth {
     edge: Rect,
     layers: Vec<ecad_gerber::nets::Islands>,
     holes: Vec<ecad_geom::Pt>,
+    sizes: Vec<i32>,
 }
 
 fn truth(board: &Board) -> (Vec<Pad>, Truth) {
@@ -61,7 +62,8 @@ fn truth(board: &Board) -> (Vec<Pad>, Truth) {
         }
     }
     let holes = joints.iter().map(|j| j.at).collect();
-    (all.into_values().collect(), Truth { edge, layers: bare.iter().map(|l| ecad_gerber::nets::Islands::new(l)).collect(), holes })
+    let sizes = joints.iter().map(|j| j.size).collect();
+    (all.into_values().collect(), Truth { edge, layers: bare.iter().map(|l| ecad_gerber::nets::Islands::new(l)).collect(), holes, sizes })
 }
 
 /// The shortest way through copper between two pads, told by the holes it takes and its narrowest places.
@@ -243,7 +245,83 @@ fn score(w: &Whole, t: &Truth, pads: &[Pad], place: &dyn Fn((f64, f64)) -> (f64,
 }
 
 /// How many of the real parts were found with all their pads, and how many of their pins have the right number.
-fn parts(board: &Board, edge: Rect, w: &Whole, shapes: &[ecad_photo::parts::Shape], scale: (f64, f64), tell: bool) {
+/// The same as [`score`] for the board file that was made: what its copper really joins.
+fn made(path: &str, folder: &str, w: Whole, pads: &[Pad], scale: (f64, f64)) {
+    let name = Path::new(path).file_stem().unwrap_or_default().to_string_lossy().into_owned();
+    let time = std::time::Instant::now();
+    let found = ecad_photo::design::made(&name, w);
+    let written = found.import.write();
+    let folder = Path::new(folder).join(&name);
+    std::fs::create_dir_all(&folder).expect("a folder");
+    written.save(&folder).expect("files");
+    let board = Board::open(&folder.join(format!("{name}.kicad_pcb"))).expect("our own board");
+    let (_, real) = truth(&board);
+    // What is seen and not in the file is purple, what is only in the file is cyan.
+    let size = (f64::from(real.edge.max.x - real.edge.min.x), f64::from(real.edge.max.y - real.edge.min.y));
+    for (side, s) in found.whole.sides.iter().enumerate() {
+        let (ww, hh) = (found.whole.w, found.whole.h);
+        let px: Vec<[f32; 3]> = (0..ww * hh).map(|i| {
+            let (x, y) = ((i % ww) as f64 + 0.5, (i / ww) as f64 + 0.5);
+            let q = ecad_geom::pt(real.edge.min.x + (x / ww as f64 * size.0) as i32, real.edge.min.y + (y / hh as f64 * size.1) as i32);
+            let n = real.layers[side].at(q);
+            let hole = found.whole.joints.iter().any(|j| (j.x - x).hypot(j.y - y) < j.r + 1.5);
+            match (s.seen.copper.v[i] > 0.5, n) {
+                _ if hole => [0.0, 0.0, 0.0],
+                (true, None) => [1.0, 0.0, 1.0],
+                (false, Some(_)) => [0.0, 1.0, 1.0],
+                (true, Some(n)) => { let h = (n * 7919 % 255) as f32 / 255.0; [0.25 + h * 0.4, 0.3 + (h * 3.0).fract() * 0.4, 0.2 + (h * 7.0).fract() * 0.3] }
+                _ => [0.05, 0.05, 0.05],
+            }
+        }).collect();
+        std::fs::write(folder.join(format!("{side}.png")), Pic { w: ww, h: hh, px }.png()).expect("a file");
+    }
+    let mut of: BTreeMap<&str, BTreeMap<String, usize>> = BTreeMap::new();
+    let mut back: BTreeMap<usize, BTreeSet<&str>> = BTreeMap::new();
+    let mut off = 0;
+    // Islands of both sides, as one where a hole joins them.
+    let first = real.layers[0].all.polygons.len();
+    let mut root: Vec<usize> = (0..first + real.layers[1].all.polygons.len()).collect();
+    fn top(root: &[usize], mut i: usize) -> usize {
+        while root[i] != i {
+            i = root[i];
+        }
+        i
+    }
+    for (at, size) in real.holes.iter().zip(&real.sizes) {
+        if let (Some(a), Some(b)) = (real.layers[0].around(*at, *size), real.layers[1].around(*at, *size)) {
+            let (a, b) = (top(&root, a), top(&root, b + first));
+            root[a] = b;
+        }
+    }
+    let mut told: BTreeMap<(&str, usize), Vec<String>> = BTreeMap::new();
+    for p in pads {
+        let at = ecad_geom::pt(real.edge.min.x + (p.at.0 * scale.0 * 1e6) as i32, real.edge.min.y + (p.at.1 * scale.1 * 1e6) as i32);
+        // Beside the hole, if there is one.
+        let net = [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)].iter().flat_map(|d| [0, 300_000, 600_000].map(|r| at + ecad_geom::pt(d.0 * r, d.1 * r)))
+            .find_map(|q| (0..2).filter(|s| p.sides[*s]).find_map(|s| real.layers[s].at(q).map(|n| top(&root, n + s * first))));
+        let key = match net {
+            Some(n) => {
+                back.entry(n).or_default().insert(&p.net);
+                told.entry((&p.net, n)).or_default().push(format!("{} ({:.1}, {:.1})", p.name, p.at.0, p.at.1));
+                n.to_string()
+            }
+            None => {
+                off += 1;
+                format!("none {}", p.name)
+            }
+        };
+        *of.entry(&p.net).or_default().entry(key).or_default() += 1;
+    }
+    let links: usize = of.values().map(|v| v.values().sum::<usize>() - 1).sum();
+    let missed: usize = of.values().map(|v| v.len() - 1).sum();
+    let wrong: usize = back.values().map(|v| v.len() - 1).sum();
+    for (net, v) in of.iter().filter(|(_, v)| v.len() > 1 && std::env::var("GAPS").is_ok()) {
+        println!("    apart: {net}: {}", v.keys().filter_map(|k| told.get(&(*net, k.parse().ok()?))).map(|v| v[..v.len().min(3)].join(" ")).collect::<Vec<_>>().join(" | "));
+    }
+    println!("  in the board file: {} of {links} connections right ({:.1} %), {wrong} too many, {off} pads without copper ({:.1?})", links - missed, 100.0 * (links - missed) as f64 / links.max(1) as f64, time.elapsed());
+}
+
+fn parts(board: &Board, truth: &[Pad], w: &Whole, shapes: &[ecad_photo::parts::Shape], scale: (f64, f64), tell: bool) {
     let time = std::time::Instant::now();
     let pieces = ecad_photo::pieces::find(w);
     let first = time.elapsed();
@@ -253,13 +331,20 @@ fn parts(board: &Board, edge: Rect, w: &Whole, shapes: &[ecad_photo::parts::Shap
     for (n, p) in found.iter().enumerate() {
         p.pads.iter().for_each(|(i, name)| _ = of.insert(*i, (n, name)));
     }
+    // The board's own places against those from the corner.
+    let edge = board.footprints.iter().flat_map(|f| f.pads.iter().map(move |p| (f, p))).find_map(|(f, p)| {
+        let same = truth.iter().filter(|t| t.name == format!("{}.{}", f.reference(), p.number)).collect::<Vec<_>>();
+        (same.len() == 1).then(|| (f64::from(p.position.x) / 1e6 - same[0].at.0, f64::from(p.position.y) / 1e6 - same[0].at.1))
+    }).unwrap_or_default();
     let (mut all, mut whole, mut pins, mut right, mut same) = (0, 0, 0, 0, 0);
+    if std::env::var("PADS").is_ok() { println!("edge {edge:?} scale {scale:?}; first pads {:?}", pieces.pads.iter().take(4).map(|p| p.at).collect::<Vec<_>>()); }
     for f in &board.footprints {
         let Some(shape) = ecad_photo::parts::Shape::of(&f.lib_id, f) else { continue };
         let mut hits: BTreeMap<Option<usize>, Vec<(&str, &str)>> = BTreeMap::new();
         for p in &shape.pads {
-            let at = ((p.at.0 - f64::from(edge.min.x) / 1e6) * scale.0, (p.at.1 - f64::from(edge.min.y) / 1e6) * scale.1);
+            let at = ((p.at.0 - edge.0) * scale.0, (p.at.1 - edge.1) * scale.1);
             if std::env::var("PADS").is_ok_and(|v| v == f.reference()) {
+                println!("      {} at {at:.2?}", p.number);
                 for q in pieces.pads.iter().filter(|q| (q.at.0 - at.0).hypot(q.at.1 - at.1) < 0.5) {
                     println!("      {} real ({:.2}, {:.2}) {:.2} x {:.2} at {:.0}° hole {:.2?}: seen ({:.2}, {:.2}) {:.2} x {:.2} at {:.0}° {:?} hole {:.2?} {:?}", p.number, at.0, at.1, p.size.0, p.size.1, p.angle, p.hole, q.at.0, q.at.1, q.size.0, q.size.1, q.angle, q.form, q.hole, q.sides);
                 }
@@ -371,12 +456,15 @@ fn main() {
                 real.iter().zip(&w.corners[b]).map(|(r, f)| format!("{:.2}", (r.0 - f.0).hypot(r.1 - f.1) / scale)).collect::<Vec<_>>().join(" ")
             }).collect();
             println!("  corners off by {} | {} mm", off[0], off[1]);
-            let (sx, sy) = (w.w as f64 / wide, w.h as f64 / high);
+            let (sx, sy, per_mm) = (w.w as f64 / wide, w.h as f64 / high, w.per_mm);
             if has("parts") {
-                parts(&board, edge, &w, &shapes, (sx / w.per_mm, sy / w.per_mm), has("tellparts"));
+                parts(&board, &pads, &w, &shapes, (sx / w.per_mm, sy / w.per_mm), has("tellparts"));
             }
             let s = score(&w, &real, &pads, &|p| (p.0 * sx, p.1 * sy), tell);
             println!("  {wide:.1} x {high:.1} mm, {} ({:.1} s)", line(&s), time.elapsed().as_secs_f64());
+            if let Some(folder) = value("made=") {
+                made(path, &folder, w, &pads, (sx / per_mm, sy / per_mm));
+            }
             for (a, b) in [(&mut sum.links, s.links), (&mut sum.right, s.right), (&mut sum.wrong, s.wrong), (&mut sum.doubts, s.doubts), (&mut sum.pads, s.pads), (&mut sum.lost, s.lost)] {
                 *a += b;
             }

@@ -2344,7 +2344,10 @@ dependencies = [
  "ecad-geom",
  "ecad-gerber",
  "ecad-import",
+ "ecad-library",
  "ecad-poly",
+ "ecad-scene",
+ "ecad-sexpr",
  "image",
  "rayon",
 ]

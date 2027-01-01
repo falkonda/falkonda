@@ -2,7 +2,7 @@
 //! around them says which one it is and where its first pin is.
 
 use crate::nets::Nets;
-use crate::pieces::{P, Pieces};
+use crate::pieces::{Form, P, Pieces};
 use ecad_board::{Footprint, Layer, PadKind, PadShape};
 use ecad_scene::path as line_path;
 use rayon::prelude::*;
@@ -32,6 +32,8 @@ pub struct ShapePad {
     pub size: P,
     pub angle: f64,
     pub round: bool,
+    /// Whether it has corners, and is not round or oval.
+    pub corners: bool,
     pub hole: Option<f64>,
 }
 
@@ -51,6 +53,8 @@ pub struct Part {
     pub print: Option<f64>,
     /// Whether it could stand the other way round just as well.
     pub turns: bool,
+    /// Its pads are not quite those of the footprint, or no library has it.
+    pub loose: bool,
 }
 
 pub fn turned(p: P, degrees: f64) -> P {
@@ -65,12 +69,13 @@ fn mm(p: ecad_geom::Pt) -> P {
 impl Shape {
     pub fn of(id: &str, f: &Footprint) -> Option<Shape> {
         let mut pads: Vec<ShapePad> = Vec::new();
+        let (side, silk) = if f.side == Layer::B_CU { (Layer::B_CU, Layer::B_SILK) } else { (Layer::F_CU, Layer::F_SILK) };
         for p in &f.pads {
             let holed = p.kind == PadKind::ThroughHole;
-            if p.kind == PadKind::Mechanical || !holed && !p.layers.contains(Layer::F_CU) || holed && !p.layers.contains(Layer::F_MASK) && !p.layers.contains(Layer::B_MASK) {
+            if p.kind == PadKind::Mechanical || !holed && !p.layers.contains(side) || holed && !p.layers.contains(Layer::F_MASK) && !p.layers.contains(Layer::B_MASK) {
                 continue;
             }
-            let c = p.stack.on(Layer::F_CU);
+            let c = p.stack.on(side);
             let angle = p.angle.0;
             let at = (mm(p.position), turned(mm(c.offset), angle));
             let mut size = mm(c.size);
@@ -94,6 +99,7 @@ impl Shape {
                 size,
                 angle,
                 round: matches!(c.shape, PadShape::Circle),
+                corners: !matches!(c.shape, PadShape::Circle | PadShape::Oval),
                 hole: p.drill.map(|d| (d.size.x.min(d.size.y)) as f64 / MM),
             });
         }
@@ -110,7 +116,7 @@ impl Shape {
             return None;
         }
         let mut print = Vec::new();
-        for s in f.shapes.iter().filter(|s| s.layers.contains(Layer::F_SILK)) {
+        for s in f.shapes.iter().filter(|s| s.layers.contains(silk)) {
             let (line, closed) = line_path(&s.geometry);
             let mut points: Vec<P> = line.iter().map(|q| mm(*q)).collect();
             if closed && points.first() != points.last() {
@@ -134,7 +140,7 @@ fn rare(id: &str) -> f64 {
     let (library, name) = id.split_once(':').unwrap_or(("", id));
     let usual = ["Resistor_SMD", "Capacitor_SMD", "Package_SO", "Package_TO_SOT_SMD", "Package_DIP", "Package_QFP", "Package_DFN_QFN", "Connector_PinHeader_2.54mm", "Diode_SMD", "LED_SMD", "Resistor_THT", "Capacitor_THT", "Diode_THT", "LED_THT", "Package_TO_SOT_THT"];
     let seldom = ["Sheet_Packages", "Symbol", "Calibration_Scale", "Fiducial", "Panelization", "Heatsink", "Valve", "RF_Shielding", "NetTie", "TestPoint", "MountingHole", "Mounting_Wuerth"];
-    let base = if usual.contains(&library) { 0.0 } else if seldom.contains(&library) { 0.6 } else if library.starts_with("Connector_Pin") { 0.1 } else if ["Oscillator", "RF_", "Opto", "Audio", "Filter", "Converter", "Sensor", "Display", "Transformer"].iter().any(|s| library.starts_with(s)) { 0.7 } else { 0.35 };
+    let base = if usual.contains(&library) { 0.0 } else if seldom.contains(&library) { 0.6 } else if library.starts_with("Connector_Pin") { 0.1 } else if library == "Crystal" { 0.7 } else if ["Oscillator", "RF_", "Opto", "Audio", "Filter", "Converter", "Sensor", "Display", "Transformer"].iter().any(|s| library.starts_with(s)) { 1.1 } else { 0.35 };
     let special = ["HandSolder", "ThermalVias", "Socket", "LongPads", "Clearance", "Array", "_Pad"];
     let words = special.iter().filter(|s| name.contains(*s)).count();
     base + 0.05 * words as f64 + 0.0005 * name.len() as f64
@@ -187,6 +193,7 @@ struct Seen {
     size: Vec<P>,
     angle: Vec<f64>,
     hole: Vec<Option<f64>>,
+    corners: Vec<bool>,
     net: Vec<u32>,
     cells: HashMap<(i32, i32), Vec<usize>>,
     print: Print,
@@ -261,6 +268,11 @@ impl Seen {
             size: pads().map(|p| p.size).collect(),
             angle: pads().map(|p| if back { -p.angle } else { p.angle }).collect(),
             hole: pads().map(|p| p.hole).collect(),
+            corners: pads().map(|p| match p.form {
+                Form::Rect => true,
+                Form::RoundRect(r) => r < 0.35,
+                _ => false,
+            }).collect(),
             net: pads().map(|p| p.net).collect(),
             at,
             of,
@@ -311,7 +323,8 @@ struct Fit {
     print: Option<f64>,
 }
 
-fn lay(seen: &Seen, shape: &Shape, number: usize, out: &mut Vec<Fit>) {
+/// `loose` is 1 for footprints as they are, more for those that were drawn a little differently.
+fn lay(seen: &Seen, shape: &Shape, number: usize, loose: f64, taken: &[bool], out: &mut Vec<Fit>) {
     let pads = &shape.pads;
     let n = pads.len();
     if n > seen.at.len() {
@@ -324,14 +337,14 @@ fn lay(seen: &Seen, shape: &Shape, number: usize, out: &mut Vec<Fit>) {
     let b = (0..n).max_by(|i, j| away(a, *i).total_cmp(&away(a, *j))).expect("has pads");
     let most_gone = (n + 2) / 10;
     // Pads that grew together in the picture.
-    let most_joined = n / 4;
-    let slack = |i: usize, j: usize| 0.18 + away(i, j) * 0.004;
-    for s in 0..seen.at.len() {
+    let most_joined = if n < 6 { 0 } else { n / 4 };
+    let slack = |i: usize, j: usize| (0.18 + away(i, j) * 0.004) * loose.sqrt();
+    for s in (0..seen.at.len()).filter(|s| !taken[seen.of[*s]]) {
         let long = (pads[a].size.0 - pads[a].size.1).abs() > 0.1;
         let base = if long { seen.angle[s] - pads[a].angle } else { 0.0 };
         for k in 0..8 {
             let turn = (base + 45.0 * f64::from(k)).rem_euclid(360.0);
-            if long && k % 2 == 1 || seen.unlike(s, &pads[a], turn) > 1.0 {
+            if long && k % 2 == 1 || seen.unlike(s, &pads[a], turn) > loose {
                 continue;
             }
             let turn = if (turn / 45.0 - (turn / 45.0).round()).abs() < 0.07 { ((turn / 45.0).round() * 45.0).rem_euclid(360.0) } else { turn };
@@ -341,7 +354,7 @@ fn lay(seen: &Seen, shape: &Shape, number: usize, out: &mut Vec<Fit>) {
             };
             let find = |i: usize| {
                 let p = place(i);
-                seen.near(p, slack(a, i)).filter(|m| seen.unlike(*m, &pads[i], turn) < 1.3).min_by(|x, y| {
+                seen.near(p, slack(a, i)).filter(|m| !taken[seen.of[*m]] && seen.unlike(*m, &pads[i], turn) < 1.3 * loose).min_by(|x, y| {
                     let d = |m: usize| (seen.at[m].0 - p.0).hypot(seen.at[m].1 - p.1);
                     d(*x).total_cmp(&d(*y))
                 })
@@ -388,6 +401,7 @@ fn lay(seen: &Seen, shape: &Shape, number: usize, out: &mut Vec<Fit>) {
                 off += ((seen.at[*m].0 - at.0 - q.0).hypot(seen.at[*m].1 - at.1 - q.1) / 0.1).powi(2) / c;
                 size += seen.unlike(*m, &pads[*i], turn).powi(2) / c;
             }
+            let (off, size) = (off / loose, size / loose.powi(2));
             if off > 2.5 || size > 1.0 {
                 continue;
             }
@@ -412,7 +426,15 @@ fn lay(seen: &Seen, shape: &Shape, number: usize, out: &mut Vec<Fit>) {
                 (is - seen.print.share) / (1.0 - seen.print.share).max(0.1)
             });
             let same_net = n == 2 && found.len() == 2 && seen.net[found[0].0] == seen.net[found[1].0] && seen.net[found[0].0] != Nets::NONE;
-            let gain = found.len() as f64 - 0.6 - shape.rare
+            // Four pads on two nets are rather two parts side by side.
+            let pairs = n == 4 && found.len() == 4 && found.iter().all(|f| seen.hole[f.0].is_none() && seen.net[f.0] != Nets::NONE) && {
+                let mut nets: Vec<u32> = found.iter().map(|f| seen.net[f.0]).collect();
+                nets.sort_unstable();
+                nets[0] == nets[1] && nets[2] == nets[3]
+            };
+            // The first pin of parts with wires is often the only square one.
+            let forms = if found.iter().all(|f| pads[f.1].hole.is_some()) { found.iter().filter(|(m, i)| seen.corners[*m] != pads[*i].corners).count() } else { 0 };
+            let gain = found.len() as f64 - (forms as f64 * 0.15).min(0.6) - (loose - 1.0) * 0.4 - if pairs { 1.4 } else { 0.6 } - shape.rare
                 - gone as f64
                 + joined as f64 * 0.5
                 - (off * 0.25 + size * 0.5)
@@ -421,7 +443,7 @@ fn lay(seen: &Seen, shape: &Shape, number: usize, out: &mut Vec<Fit>) {
                 + print.map_or(-0.1, |p| {
                     // Each millimetre of print that is not there says more than one that is.
                     let long = shape.print.len() as f64 * 0.1;
-                    (long * (p.max(0.0) * 0.3 - (1.0 - p.max(0.0)) * 0.8)).clamp(-1.5, 1.2)
+                    (long * (p.max(0.0) * 0.3 - (1.0 - p.max(0.0)) * 0.8)).clamp(-(0.4 * n as f64).max(1.0), 1.2)
                 });
             if gain > 0.0 {
                 out.push(Fit { shape: number, turn: turn.rem_euclid(360.0), at, pads: found, gain, print });
@@ -434,15 +456,96 @@ fn lay(seen: &Seen, shape: &Shape, number: usize, out: &mut Vec<Fit>) {
 pub fn find(pieces: &Pieces, shapes: &[Shape]) -> Vec<Part> {
     let mut out = Vec::new();
     let mut taken = vec![false; pieces.pads.len()];
-    let mut all: Vec<(bool, Fit)> = Vec::new();
     let sides = [Seen::of(pieces, false), Seen::of(pieces, true)];
+    // What is sure first. Two pads alone say little, so they wait for what else could have them.
+    pass(pieces, shapes, &sides, 1.0, 1.0, &mut taken, &mut out);
+    pass(pieces, shapes, &sides, 2.8, 0.7, &mut taken, &mut out);
+    plain(pieces, &sides, true, &mut taken, &mut out);
+    pass(pieces, shapes, &sides, 1.0, 0.0, &mut taken, &mut out);
+    plain(pieces, &sides, false, &mut taken, &mut out);
+    out
+}
+
+/// Parts that no library has: two equal pads beside each other, and rows of equal pads.
+fn plain(pieces: &Pieces, sides: &[Seen; 2], rows: bool, taken: &mut [bool], out: &mut Vec<Part>) {
     for (side, seen) in sides.iter().enumerate() {
-        let fits: Vec<Fit> = shapes.par_iter().enumerate().flat_map_iter(|(n, s)| {
+        let free = |taken: &[bool]| (0..seen.at.len()).filter(|n| !taken[seen.of[*n]]).collect::<Vec<_>>();
+        let like = |a: usize, b: usize| {
+            let gap = |a: f64, b: f64| (a - b).abs() < 0.12 + 0.1 * a.max(b);
+            let off = (seen.angle[a] - seen.angle[b]).rem_euclid(180.0);
+            (off < 5.0 || off > 175.0) && gap(seen.size[a].0, seen.size[b].0) && gap(seen.size[a].1, seen.size[b].1) && seen.hole[a].is_some() == seen.hole[b].is_some()
+        };
+        let mut add = |pads: Vec<usize>, taken: &mut [bool], rare: f64| {
+            pads.iter().for_each(|m| taken[seen.of[*m]] = true);
+            let n = pads.len() as f64;
+            let at = pads.iter().fold((0.0, 0.0), |s, m| (s.0 + pieces.pads[seen.of[*m]].at.0 / n, s.1 + pieces.pads[seen.of[*m]].at.1 / n));
+            out.push(Part {
+                id: String::new(), alike: Vec::new(), back: side == 1, at, angle: 0.0,
+                pads: pads.iter().enumerate().map(|(k, m)| (seen.of[*m], (k + 1).to_string())).collect(),
+                gain: rare, print: None, turns: true, loose: true,
+            });
+        };
+        // Rows: from each pad along its nearest equal neighbour, as far as the steps stay the same.
+        while rows {
+            let all = free(taken);
+            let mut best: Vec<usize> = Vec::new();
+            for &a in &all {
+                for &b in all.iter().filter(|b| **b != a && like(a, **b)) {
+                    let step = (seen.at[b].0 - seen.at[a].0, seen.at[b].1 - seen.at[a].1);
+                    let long = step.0.hypot(step.1);
+                    if long > 6.0 || long < 0.25 {
+                        continue;
+                    }
+                    let mut row = vec![a, b];
+                    while let Some(next) = {
+                        let last = seen.at[row[row.len() - 1]];
+                        let p = (last.0 + step.0, last.1 + step.1);
+                        seen.near(p, 0.12 + long * 0.04).find(|m| !taken[seen.of[*m]] && !row.contains(m) && like(a, *m))
+                    } {
+                        row.push(next);
+                    }
+                    if row.len() > best.len() {
+                        best = row;
+                    }
+                }
+            }
+            if best.len() < 3 {
+                break;
+            }
+            // The first pin of parts with wires is the square one.
+            let square = |m: usize| matches!(pieces.pads[seen.of[m]].form, Form::Rect | Form::RoundRect(_));
+            if !square(best[0]) && square(best[best.len() - 1]) {
+                best.reverse();
+            }
+            add(best, taken, 0.2);
+        }
+        if rows {
+            continue;
+        }
+        // Pairs: each is the nearest equal one of the other.
+        let all = free(taken);
+        let near = |a: usize| all.iter().copied().filter(|b| *b != a && like(a, *b)).map(|b| (b, (seen.at[a].0 - seen.at[b].0).hypot(seen.at[a].1 - seen.at[b].1))).min_by(|x, y| x.1.total_cmp(&y.1));
+        let pairs: Vec<(usize, usize)> = all.iter().filter_map(|a| {
+            let (b, d) = near(*a)?;
+            let big = seen.size[*a].0.max(seen.size[*a].1);
+            let differ = seen.net[*a] == Nets::NONE || seen.net[*a] != seen.net[b];
+            (b > *a && d < (big * 5.0).min(25.0) && differ && near(b)?.0 == *a).then_some((*a, b))
+        }).collect();
+        for (a, b) in pairs {
+            add(vec![a, b], taken, 0.1);
+        }
+    }
+}
+
+fn pass(pieces: &Pieces, shapes: &[Shape], sides: &[Seen; 2], loose: f64, least: f64, taken: &mut [bool], out: &mut Vec<Part>) {
+    let mut all: Vec<(bool, Fit)> = Vec::new();
+    for (side, seen) in sides.iter().enumerate() {
+        let fits: Vec<Fit> = shapes.par_iter().enumerate().filter(|(_, s)| loose == 1.0 || s.pads.len() > 2).flat_map_iter(|(n, s)| {
             let mut out = Vec::new();
-            lay(seen, s, n, &mut out);
+            lay(seen, s, n, loose, taken, &mut out);
             out
         }).collect();
-        all.extend(fits.into_iter().map(|f| (side == 1, f)));
+        all.extend(fits.into_iter().filter(|f| f.pads.len() > 2 || f.gain > least).map(|f| (side == 1, f)));
     }
     all.sort_by(|a, b| b.1.gain.total_cmp(&a.1.gain).then_with(|| shapes[a.1.shape].id.cmp(&shapes[b.1.shape].id)));
     // For each pad all that could stand on it, so that several small parts can beat a large one.
@@ -483,14 +586,14 @@ pub fn find(pieces: &Pieces, shapes: &[Shape]) -> Vec<Part> {
         // What lies partly outside takes the chance from others there.
         let small: Vec<(Vec<usize>, f64)> = small.into_iter().map(|k| (of(&all[k].1), all[k].1.gain)).filter(|(own, _)| !own.iter().any(|m| taken[seen.of[*m]]))
             .map(|(own, gain)| { let share = own.iter().filter(|m| whole.contains(m)).count() as f64 / own.len() as f64; (own, gain * share) }).collect();
-        best(&whole, &small, &mut Vec::new(), &mut 400) > f.gain + if whole.len() > 4 { 0.3 } else { 0.0 }
+        best(&whole, &small, &mut Vec::new(), &mut 400) > f.gain + if whole.len() > 4 { 0.3 } else if shapes[f.shape].id.starts_with("Crystal") || shapes[f.shape].id.starts_with("Oscill") { -0.4 } else { 0.0 }
     };
     for (n, (back, f)) in all.iter().enumerate() {
         let seen = &sides[usize::from(*back)];
         if f.pads.iter().any(|(m, _)| taken[seen.of[*m]]) {
             continue;
         }
-        if several(n, &taken) {
+        if several(n, taken) {
             continue;
         }
         f.pads.iter().for_each(|(m, _)| taken[seen.of[*m]] = true);
@@ -516,7 +619,7 @@ pub fn find(pieces: &Pieces, shapes: &[Shape]) -> Vec<Part> {
             gain: f.gain,
             print: f.print,
             turns,
+            loose: loose > 1.0,
         });
     }
-    out
 }

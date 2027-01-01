@@ -381,9 +381,21 @@ pub fn find(w: &Whole) -> Pieces {
     // ---- Tracks, and areas for all that is neither
     for (side, s) in w.sides.iter().enumerate() {
         let back = side == 1;
-        let strips = joined(&s.seen.strips, &out.pads, &out.vias, side, per_mm);
         let mut left = Mask { w: w.w, h: w.h, v: s.seen.copper.v.par_iter().map(|v| *v > 0.5).collect() };
         let copper = left.clone();
+        // Through a hole goes what is around it.
+        let mut filled = copper.clone();
+        for j in &w.joints {
+            disc(&mut filled, j.x, j.y, j.r + 2.0, |_| true);
+        }
+        let ground = Ground { copper: &filled, nets: w.nets.roots(side) };
+        let strips: Vec<Strip> = s.seen.strips.par_iter().filter(|s| s.long() > s.wide * 0.4).map(|s| ground.tuned(s)).collect();
+        let strips = joined(&strips, &out.pads, &out.vias, side, per_mm, &|p| net_at(w, &layers, side, p.0, p.1));
+        // One that lies over what is no copper, or over another net, was understood wrongly.
+        let strips: Vec<(P, P, f64)> = strips.into_par_iter().filter_map(|(new, old)| {
+            let narrow = |l: (P, P, f64), t: f64| (l.0, l.1, l.2 * t);
+            [new, narrow(new, 0.88), (new.0, old.1, old.2), (old.0, new.1, old.2), old, narrow(old, 0.88), narrow(old, 0.75)].into_iter().find(|l| ground.holds(l.0, l.1, l.2))
+        }).collect();
         let more = 1.6;
         for t in &strips {
             line(&mut left, t.0, t.1, t.2 / 2.0 + more);
@@ -404,6 +416,13 @@ pub fn find(w: &Whole) -> Pieces {
         // What is left reaches a little below its neighbours, so that they hang together.
         let rest = left.opened(1.2).cleaned(((per_mm * 0.15).powi(2)) as usize);
         let rest = rest.grown(4.0).with(&copper, |a, b| a && b);
+        // Small pieces that were left out, but hold others together.
+        let mut drawn = Mask { w: w.w, h: w.h, v: vec![true; w.w * w.h] };
+        strips.iter().for_each(|t| line(&mut drawn, t.0, t.1, t.2 / 2.0));
+        out.pads.iter().filter(|p| p.sides[side]).for_each(|p| body(&mut drawn, p, 0.0));
+        out.vias.iter().for_each(|v| disc_off(&mut drawn, v.at, v.size / 2.0));
+        drawn.v.par_iter_mut().zip(&rest.v).for_each(|(d, r)| *d = !*d || *r);
+        let rest = rest.with(&between(&copper, &drawn), |a, b| a || b);
         out.areas.extend(outlines(&rest, 0.7).into_iter().map(|(outline, holes)| {
             let size = area(&outline) - holes.iter().map(|h| area(h)).sum::<f64>();
             let at = inner(&rest, &outline);
@@ -513,22 +532,26 @@ pub fn to_line(p: P, a: P, b: P) -> (f64, f64) {
 }
 
 /// The strips with their ends where they belong: in the middle of pads and vias, and on each other.
-fn joined(strips: &[Strip], pads: &[Pad], vias: &[Via], side: usize, per_mm: f64) -> Vec<(P, P, f64)> {
-    let places: Vec<(P, f64)> = pads
+fn joined(strips: &[Strip], pads: &[Pad], vias: &[Via], side: usize, per_mm: f64, net: &(dyn Fn(P) -> u32 + Sync)) -> Vec<((P, P, f64), (P, P, f64))> {
+    // Where it is, how far it reaches, its net, half its size and its angle.
+    let places: Vec<(P, f64, u32, P, f64)> = pads
         .iter()
         .filter(|p| p.sides[side])
-        .map(|p| (p.at, p.size.0.max(p.size.1) / 2.0))
-        .chain(vias.iter().map(|v| (v.at, v.size / 2.0)))
+        .map(|p| (p.at, p.size.0.hypot(p.size.1) / 2.0, p.net, (p.size.0 / 2.0, p.size.1 / 2.0), p.angle))
+        .chain(vias.iter().map(|v| (v.at, v.size / 2.0, v.net, (v.size * 0.45, v.size * 0.45), 0.0)))
         .collect();
     let cell = per_mm * 3.0;
     let key = |p: P| ((p.0 / cell).floor() as i32, (p.1 / cell).floor() as i32);
     let mut near: std::collections::HashMap<(i32, i32), Vec<usize>> = std::collections::HashMap::new();
-    for (n, (at, r)) in places.iter().enumerate() {
+    for (n, (at, r, ..)) in places.iter().enumerate() {
         let (lo, hi) = (key((at.0 - r, at.1 - r)), key((at.0 + r, at.1 + r)));
         (lo.0..=hi.0).flat_map(|x| (lo.1..=hi.1).map(move |y| (x, y))).for_each(|k| near.entry(k).or_default().push(n));
     }
-    let mut lines: Vec<(P, P, f64)> = strips.iter().filter(|s| s.long() > s.wide * 0.4).map(|s| (s.a, s.b, s.wide)).collect();
+    let mut lines: Vec<(P, P, f64)> = strips.iter().map(|s| (s.a, s.b, s.wide)).collect();
     let fixed = lines.clone();
+    let own: Vec<u32> = fixed.par_iter().map(|(a, b, _)| {
+        [0.5, 0.3, 0.7, 0.1, 0.9].iter().map(|t| net((a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t))).find(|n| *n != Nets::NONE).unwrap_or(Nets::NONE)
+    }).collect();
     let mut by_cell: std::collections::HashMap<(i32, i32), Vec<usize>> = std::collections::HashMap::new();
     for (n, (a, b, _)) in fixed.iter().enumerate() {
         let long = (b.0 - a.0).hypot(b.1 - a.1);
@@ -555,20 +578,32 @@ fn joined(strips: &[Strip], pads: &[Pad], vias: &[Via], side: usize, per_mm: f64
         let long = (b.0 - a.0).hypot(b.1 - a.1).max(1e-9);
         for (is_b, end, (dx, dy)) in [(false, a, ((a.0 - b.0) / long, (a.1 - b.1) / long)), (true, b, ((b.0 - a.0) / long, (b.1 - a.1) / long))] {
             // A pad or a via ahead takes the end into its middle, if the line goes there.
-            let place = around(&near, end).into_iter().map(|n| places[n]).filter_map(|(at, r)| {
-                let (rx, ry) = (at.0 - end.0, at.1 - end.1);
-                let ahead = rx * dx + ry * dy;
-                let off = (rx * dy - ry * dx).abs();
-                (off < r * 0.8 + wide * 0.3 && ahead > -r && ahead < r + wide + per_mm * 0.25 && rx.hypot(ry) < r * 1.2 + wide + per_mm * 0.25).then_some((rx.hypot(ry), at, r, off, ahead))
-            }).min_by(|a, b| a.0.total_cmp(&b.0));
-            if let Some((_, at, r, off, ahead)) = place {
+            let place = around(&near, end).into_iter().map(|n| places[n]).filter(|p| p.2 == own[n]).filter_map(|(at, _, _, half, angle)| {
+                let (sin, cos) = (-angle.to_radians()).sin_cos();
+                let inside = |q: P| {
+                    let (x, y) = (q.0 - at.0, q.1 - at.1);
+                    (x * cos + y * sin).abs() < half.0 - 2.0 && (-x * sin + y * cos).abs() < half.1 - 2.0
+                };
+                let along = |t: f64| (end.0 + dx * t, end.1 + dy * t);
+                // From a little before the end up to where it still seems to lead there.
+                let first = (0..).map(|k| f64::from(k) - wide).take_while(|t| *t < wide + per_mm * 0.3).find(|t| inside(along(*t)))?;
+                let ahead = (at.0 - end.0) * dx + (at.1 - end.1) * dy;
+                let off = ((at.0 - end.0) * dy - (at.1 - end.1) * dx).abs();
                 // Long pads are often met away from their middle.
-                let to = if off < (wide * 0.25).min(r * 0.3).max(1.5) { at } else if ahead > 0.0 { (end.0 + dx * ahead, end.1 + dy * ahead) } else { end };
+                let to = if off < (wide * 0.25).min(half.0.min(half.1) * 0.3).max(1.5) && ahead > first - 1.0 {
+                    at
+                } else {
+                    let last = (1..).map(|k| first + f64::from(k)).find(|t| !inside(along(*t))).unwrap_or(first);
+                    along((first + (half.0.min(half.1) * 0.7).min((last - first) * 0.5)).max(0.0))
+                };
+                Some((first, to))
+            }).min_by(|a, b| a.0.total_cmp(&b.0));
+            if let Some((_, to)) = place {
                 if is_b { l.1 = to } else { l.0 = to }
                 continue;
             }
             // Another strip: both go to where they meet.
-            let best = around(&by_cell, end).into_iter().filter(|m| *m != n).filter_map(|m| {
+            let best = around(&by_cell, end).into_iter().filter(|m| *m != n && own[*m] == own[n]).filter_map(|m| {
                 let (c, d, other) = fixed[m];
                 let (ex, ey) = (d.0 - c.0, d.1 - c.1);
                 let much = ex.hypot(ey).max(1e-9);
@@ -594,8 +629,95 @@ fn joined(strips: &[Strip], pads: &[Pad], vias: &[Via], side: usize, per_mm: f64
             }
         }
     });
-    lines.retain(|(a, b, _)| (a.0 - b.0).hypot(a.1 - b.1) > per_mm * 0.05);
-    lines
+    lines.into_iter().zip(fixed).filter(|(l, _)| (l.0.0 - l.1.0).hypot(l.0.1 - l.1.1) > per_mm * 0.05).collect()
+}
+
+/// Pieces of copper that touch two or more of the things drawn, which do not touch each other.
+fn between(copper: &Mask, drawn: &Mask) -> Mask {
+    let of = drawn.spots(false);
+    let left = copper.with(drawn, |c, d| c && !d);
+    let pieces = left.spots(true);
+    let w = copper.w;
+    let mut meets: Vec<[u32; 2]> = vec![[0; 2]; pieces.all.len() + 1];
+    for (i, n) in pieces.of.iter().enumerate().filter(|(_, n)| **n != 0) {
+        for dy in -2isize..=2 {
+            for dx in -2isize..=2 {
+                let (x, y) = ((i % w) as isize + dx, (i / w) as isize + dy);
+                if x < 0 || y < 0 || x as usize >= w || y as usize >= copper.h {
+                    continue;
+                }
+                let d = of.of[y as usize * w + x as usize];
+                let m = &mut meets[*n as usize];
+                if d != 0 && m[0] == 0 {
+                    m[0] = d;
+                } else if d != 0 && m[0] != d {
+                    m[1] = d;
+                }
+            }
+        }
+    }
+    let wanted = Mask { w, h: copper.h, v: pieces.of.iter().map(|n| *n != 0 && meets[*n as usize][1] != 0).collect() };
+    wanted.grown(5.0).with(copper, |a, b| a && b)
+}
+
+/// What the figures have to lie on.
+struct Ground<'a> {
+    copper: &'a Mask,
+    nets: &'a [u32],
+}
+
+impl Ground<'_> {
+    /// Moved into the middle of its copper, and as wide as that.
+    fn tuned(&self, s: &Strip) -> Strip {
+        let (long, (dx, dy)) = (s.long(), s.way());
+        let n = (long / 2.0).clamp(3.0, 200.0) as usize;
+        let far = s.wide * 1.5 + 3.0;
+        let mut cuts: Vec<(f64, f64)> = (0..n).filter_map(|k| {
+            let t = long * (0.1 + 0.8 * (k as f64 + 0.5) / n as f64);
+            let (x, y) = (s.a.0 + dx * t, s.a.1 + dy * t);
+            let reach = |side: f64| {
+                let mut r = 0.0;
+                while r < far && self.copper.is((x - dy * r * side).floor() as isize, (y + dx * r * side).floor() as isize) {
+                    r += 0.5;
+                }
+                r
+            };
+            let (left, right) = (reach(1.0), reach(-1.0));
+            (left > 0.0 && left < far && right < far).then_some((left + right - 0.5, (left - right) / 2.0))
+        }).collect();
+        if cuts.len() * 3 < n {
+            return s.clone();
+        }
+        cuts.sort_by(|a, b| a.0.total_cmp(&b.0));
+        // Things that join make it seem wider, never narrower.
+        let wide = cuts[cuts.len() * 2 / 5].0;
+        let mut off: Vec<f64> = cuts[..cuts.len() * 3 / 5 + 1].iter().map(|c| c.1).collect();
+        off.sort_by(f64::total_cmp);
+        let off = off[off.len() / 2];
+        if wide > s.wide * 1.5 || wide < s.wide * 0.5 || off.abs() > s.wide * 0.4 {
+            return s.clone();
+        }
+        let moved = |p: P| (p.0 - dy * off, p.1 + dx * off);
+        Strip { a: moved(s.a), b: moved(s.b), wide, ..s.clone() }
+    }
+
+    /// Whether there is copper below all of it, and of one net only.
+    fn holds(&self, a: P, b: P, wide: f64) -> bool {
+        let r = wide / 2.0;
+        let (mut all, mut copper) = (0, 0);
+        let mut of: std::collections::HashMap<u32, usize> = std::collections::HashMap::new();
+        for (i, p) in each(self.copper, (a.0.min(b.0) - r, a.1.min(b.1) - r), (a.0.max(b.0) + r, a.1.max(b.1) + r)) {
+            if to_line(p, a, b).0 <= r {
+                all += 1;
+                if self.copper.v[i] {
+                    copper += 1;
+                    if self.nets[i] == Nets::NONE { copper -= 1; all -= 1 } else { *of.entry(self.nets[i]).or_default() += 1 }
+                }
+            }
+        }
+        let most = of.values().copied().max().unwrap_or(0);
+        copper * 100 >= all * 88 && (copper - most) * 200 <= all
+    }
 }
 
 #[cfg(test)]
