@@ -112,6 +112,10 @@ impl Homes {
             return Self { config: base.join(folder), data: var("LOCALAPPDATA").unwrap_or(base).join(folder) };
         }
         let home = var("HOME").unwrap_or_else(std::env::temp_dir);
+        if cfg!(target_os = "macos") {
+            let base = home.join("Library/Application Support").join(folder);
+            return Self { data: base.join("data"), config: base };
+        }
         Self { config: var("XDG_CONFIG_HOME").unwrap_or_else(|| home.join(".config")).join(folder), data: var("XDG_DATA_HOME").unwrap_or_else(|| home.join(".local/share")).join(folder) }
     }
 }

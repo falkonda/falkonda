@@ -42,5 +42,11 @@ xkbcommon-dl = { version = "0.4", features = ["x11"] }
 [target.'cfg(windows)'.dependencies]
 rfd = { version = "0.18", default-features = false }
 
+[target.'cfg(target_os = "macos")'.dependencies]
+rfd = { version = "0.18", default-features = false }
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSAccessibility", "NSApplication", "NSButton", "NSControl", "NSEvent", "NSMenu", "NSMenuItem", "NSResponder", "NSView", "NSWindow", "NSWorkspace"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSEnumerator", "NSGeometry", "NSString", "NSURL", "NSUserDefaults"] }
+
 [lints]
 workspace = true

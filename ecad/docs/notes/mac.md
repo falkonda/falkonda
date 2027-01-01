@@ -6,8 +6,6 @@
   built before; building it takes most of the time. What opens with it stands in `crates/xtask/src/mac.rs`, a test compares it with Linux.
 - The workflow `mac` tests everything, builds the image and uses it (`crates/falkonda/mac/try.sh`), with pictures. It runs by hand, and on main when
   its file changes, never for a pull request: GitHub has few Macs, and a job that gets none in about 15 minutes is given up. Then ask again.
-- **`crates/falkonda/mac/cad.patch`** is what the CAD app needs for a Mac. `cad/` is an exact copy, so it lies beside it and the workflow puts it on.
-  Once `cargo xtask cad` brings the change in, delete the file.
 - **To see quickly whether code fits a Mac, on Linux:** `rustup target add aarch64-apple-darwin`, zig and `cargo-zigbuild`, then
   `cargo-zigbuild check -p falkonda --all-targets --target aarch64-apple-darwin`. It cannot link there: Apple's libraries are missing.
 - **Names of keys:** the code writes them as on a PC, `Ctrl Shift Z`. `ecad-keys` turns that into `Cmd Shift Z` where words are drawn, in both apps.
@@ -25,7 +23,7 @@
 
 ## What was tried
 
-On GitHub's Mac with macOS 15.8, 31 December 2026, with the patch:
+On GitHub's Mac with macOS 15.8, 31 December 2026, with what the CAD app has of its own now:
 
 | | |
 | --- | --- |
