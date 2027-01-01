@@ -5,9 +5,8 @@ is the most that somebody who knows better could gain there. In short: **the rou
 estimate counted missing room too much and crossings too little. Two better numbers do that, used in turns with the old ones; a trained judge adds next to nothing.
 
 ## The router
-- `src/hints.rs` holds what somebody knows about nets and places. It counts only while all nets look for room (`forget_hints`), so bad hints cost copper and never a rule.
-  Nothing sets it but the example `chances`.
-- `chances run LIST SITES SEEDS BOARDS` makes the choices, `table` adds up. The control is `luck`: layers dearer by up to 0.2 %, which nobody can know. A choice is only worth
+- As it found nothing, what made the choices is not in the program. It is in commit 8e25f121 (`crates/autoroute/src/hints.rs` and the example `chances`): hints for nets and places count only while all nets look for
+  room, so bad ones cost copper and never a rule. `chances run LIST SITES SEEDS BOARDS` makes the choices, `table` adds up. The control is `luck`: layers dearer by up to 0.2 %, which nobody can know. A choice is only worth
   learning if its best run beats the best of as many runs with luck.
 - 28 of the middle boards, 12 runs each, one core, against the router as it is (0 open, 100 vias, 10.3 m of track). Copper is track times the price of its layer and 12 mm for each via.
 

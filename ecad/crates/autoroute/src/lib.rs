@@ -31,7 +31,6 @@ mod trade;
 pub mod cuts;
 pub mod exits;
 pub mod guide;
-pub mod hints;
 pub mod joined;
 pub mod layers;
 pub mod own;

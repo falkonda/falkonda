@@ -9,7 +9,6 @@ use crate::joined::{ByNode, Joined};
 use crate::own::Own;
 use crate::leads::{self, Both, Lead, Leads};
 use crate::pairs::{Gate, GateId};
-use crate::hints::Hints;
 use crate::price::Prices;
 use crate::search::{Costs, OwnVia, Planes, Port, Query, SHORT_VIA, SHORT_VIA_IF_FULL, Scratch, Way, Window};
 use crate::task::{NOT_NICE, Task};
@@ -123,8 +122,6 @@ pub struct Router<'a> {
     bias: Vec<f32>,
     /// All have a way, and only get better ones now.
     is_settled: bool,
-    /// Only while all look for room.
-    hints: Option<Arc<Hints>>,
     /// How far around a connection to look for ways, in steps.
     margin: usize,
     workers: Vec<Mutex<Worker>>,
@@ -299,7 +296,7 @@ impl<'a> Router<'a> {
             const OTHER_WAY: f32 = 1.2;
             wished_way(task, l).unwrap_or_else(|| by_way(task.prices[l], OTHER_WAY, l % 2 == 0))
         });
-        let mut costs = Costs { via: (task.via_price * MM / step) as f32, layers: layers.collect(), conflict: 0.5, near: Vec::new(), far: (0.0, 0.0), short: f32::INFINITY, stacks: task.stacks(), least: 1.0 };
+        let costs = Costs { via: (task.via_price * MM / step) as f32, layers: layers.collect(), conflict: 0.5, near: Vec::new(), far: (0.0, 0.0), short: f32::INFINITY, stacks: task.stacks(), least: 1.0 };
         let threads = rayon::current_num_threads() + 1;
         let mut maps = maps;
         let mut sheets = sheets(task, &maps);
@@ -310,16 +307,10 @@ impl<'a> Router<'a> {
             maps.history[i] = 0.7;
         }
         crate::quiet::learn(task, &mut maps);
-        let (bias, hints) = (maps.history.clone(), task.plan.hints.clone());
-        if let Some(h) = &hints {
-            maps.heed(h);
-            costs.via *= h.least_via();
-        }
         Router {
             task,
             sheets,
-            bias,
-            hints,
+            bias: maps.history.clone(),
             is_settled: false,
             prices: Prices::new(&maps),
             maps,
@@ -842,15 +833,12 @@ impl<'a> Router<'a> {
         const FAST_VIA: f32 = 2.0;
         let alone = self.task.nets[net as usize].alone;
         let times = |l: usize| dear.get(l).copied().unwrap_or(if alone >> l & 1 == 1 { ALONE } else { 1.0 });
-        let hints = self.hints.as_ref().map(|h| (h, self.task.on_board(net)));
-        let times = |l: usize| times(l) * hints.map_or(1.0, |(h, net)| h.layer_of(net, l));
         let layers = self.costs.layers.iter().enumerate().map(|(l, costs)| costs.map(|c| c * times(l))).collect();
         let goes_down = self.task.nets[net as usize].goes_down.is_on(!self.task.shorts.is_empty());
         // Each ball has its place to go down once all have a way, and vias that are not needed for that are as bad as elsewhere.
         let via = if goes_down && !self.is_settled { self.costs.via.min((crate::balls::PRICE * MM / self.maps.grid.step) as f32) } else { self.costs.via };
         let is_fast = (!goes_down || self.is_settled) && (self.task.nets[net as usize].edge.is_some() || self.task.nets[net as usize].partner.is_some());
         let via = if is_fast { via * FAST_VIA } else { via };
-        let (via, conflict) = hints.map_or((via, self.costs.conflict), |(h, net)| (via * h.via_of(net) / h.least_via(), self.costs.conflict * h.yields_of(net)));
         // What goes down below a chip has to come up at its other end, but nowhere in between.
         let steps = |mm: f64| (mm * MM / self.maps.grid.step) as f32;
         // Nets with more pads are supplies, whose vias lead to a plane.
@@ -862,7 +850,7 @@ impl<'a> Router<'a> {
         } else {
             (Vec::new(), (0.0, 0.0))
         };
-        (hints.is_some() || is_fast || !dear.is_empty() || alone != 0 || goes_down).then(|| Costs { via, conflict, layers, near, far, ..self.costs })
+        (is_fast || !dear.is_empty() || alone != 0 || goes_down).then(|| Costs { via, layers, near, far, ..self.costs })
     }
 
     /// Finds what the wires cost with the current costs.
@@ -1002,7 +990,7 @@ impl<'a> Router<'a> {
             let old = self.routes.clone();
             let mut best = (before, None);
             self.margin = 40 * (i + 1);
-            let mut queue: VecDeque<u32> = self.open_ones(nets).into();
+            let mut queue: VecDeque<u32> = nets.iter().copied().filter(|&n| self.is_open(n)).collect();
             let mut in_vain = 0;
             let mut last: VecDeque<u32> = VecDeque::new();
             while !queue.is_empty() {
@@ -1085,7 +1073,8 @@ impl<'a> Router<'a> {
         let (old, all) = (self.routes.clone(), lacking(self));
         self.margin = 40;
         for price in PRICES {
-            for net in self.open_ones(nets) {
+            let open: Vec<u32> = nets.iter().copied().filter(|&n| self.is_open(n)).collect();
+            for net in open {
                 let before = lacking(self);
                 let mut changed: HashMap<u32, NetRoute> = HashMap::new();
                 let mut queue = VecDeque::from([net]);
@@ -1126,16 +1115,6 @@ impl<'a> Router<'a> {
             self.restore(old);
         }
         self.maps.set_history(&self.bias);
-    }
-
-    /// The nets that have no way, in the order in which room is made for them.
-    fn open_ones(&self, nets: &[u32]) -> Vec<u32> {
-        let mut open: Vec<u32> = nets.iter().copied().filter(|&n| self.is_open(n)).collect();
-        if let Some(h) = self.task.plan.hints.as_ref().filter(|h| !h.rescue.is_empty()) {
-            let turn = |&n: &u32| h.rescue.get(self.task.on_board(n) as usize).copied().unwrap_or(0.0);
-            open.sort_by(|a, b| turn(b).total_cmp(&turn(a)));
-        }
-        open
     }
 
     /// The nets that look for a way next. On large boards some go at the same time, as each search takes long there. How many must
@@ -1739,10 +1718,6 @@ impl<'a> Router<'a> {
         let mut queue: Vec<Job> = nets.iter().map(|(net, kept)| self.job(*net, kept.clone())).collect();
         // Those that take about as long go together, so that no core has to wait.
         queue.sort_by_key(|j| Reverse(self.work[j.net as usize]));
-        if let Some(h) = self.hints.as_ref().filter(|h| !h.turn.is_empty()) {
-            let turn = |j: &Job| h.turn.get(self.task.on_board(j.net) as usize).copied().unwrap_or(0.0);
-            queue.sort_by(|a, b| turn(b).total_cmp(&turn(a)));
-        }
         while !queue.is_empty() {
             let mut batch: Vec<Job> = Vec::new();
             let mut rest = VecDeque::new();
@@ -2337,13 +2312,6 @@ impl<'a> Router<'a> {
         }
     }
 
-    /// From now on the usual costs count for all nets.
-    fn forget_hints(&mut self) {
-        if let Some(h) = self.hints.take() {
-            self.costs.via /= h.least_via();
-        }
-    }
-
     /// Takes away wires until nothing is in conflict, and looks for ways that are free. For these there is one try for each net,
     /// also if there is no time for more.
     fn settle_fights(&mut self, nets: &[u32]) {
@@ -2361,7 +2329,6 @@ impl<'a> Router<'a> {
         if self.log && open.len() < 60 {
             open.iter().for_each(|&n| self.say(|| format!("  no free way: net {n}")));
         }
-        self.forget_hints();
         self.costs.conflict = f32::INFINITY;
         self.learned.clone_from(&self.maps.history);
         // From now on, nets that are routed at the same time may not take the same place either.

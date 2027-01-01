@@ -509,14 +509,6 @@ impl Maps {
         (layer * self.grid.square_rows + i / self.history_columns / EACH) * self.grid.square_columns + i % self.history_columns / EACH
     }
 
-    /// Adds what is known of places before anything is routed.
-    pub(crate) fn heed(&mut self, hints: &crate::hints::Hints) {
-        if let Some(field) = &hints.places {
-            field.add_to(&mut self.history, &self.grid, HISTORY_BLOCK);
-            self.changed.all = true;
-        }
-    }
-
     /// Makes a place more expensive.
     pub fn learn(&mut self, i: usize, by: f32) {
         self.history[i] += by;

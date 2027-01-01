@@ -476,7 +476,6 @@ impl Wishes {
             no_ground_vias: self.no_ground_vias || !self.only.is_empty() || !self.parts.is_empty() || self.area.is_some(),
             is_tight: false,
             shorts,
-            hints: None,
         };
         let is_wanted = |n: &u32| whole.nets.as_ref().is_none_or(|all| all.contains(n));
         let mut plans = Vec::new();
@@ -518,8 +517,6 @@ pub struct Plan {
     pub is_tight: bool,
     /// Vias that need not go through the whole board.
     pub shorts: Allowed,
-    /// What is known about its nets before. A person wishes nothing with it.
-    pub hints: Option<std::sync::Arc<crate::hints::Hints>>,
 }
 
 impl Plan {
