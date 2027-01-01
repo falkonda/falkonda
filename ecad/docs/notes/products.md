@@ -103,6 +103,8 @@ written in the test by hand. `HARNESS_TO=folder cargo test -p ecad-product --tes
 - Of the 22 files that come with WireViz we read 19. In the other three (ex08, ex11, ex12) no wire has a plug at both ends. **Open ends are not known yet**:
   name the end, as `F: {style: simple}`, and it is a plug of one place.
 - The lines of 100 mm on the pages, measured in the printed PDF at 254 dpi: 100.1 mm on A4 and 100.2 mm on A3, with the pen. No printer was at hand.
+- 6,000 damaged tables and WireViz files break nothing (`damaged_files_break_nothing`). Before, a shield at a splice that is none was a
+  crash, and a branch of 190 m took forever: over 60 m there is no board in 1:1, and it is said.
 - Nobody has built one of these harnesses yet.
 
 ## Next

@@ -316,3 +316,63 @@ fn all_files_are_made() {
         made.all.iter().for_each(|(name, bytes)| std::fs::write(folder.join(name), bytes).unwrap());
     }
 }
+
+/// Files that somebody damaged: an answer or a remark, but never a crash, and never a harness that takes forever.
+/// `HARNESS_OFTEN=1000` does more of them, and `HARNESS_LAST=folder` keeps those it is at.
+#[test]
+fn damaged_files_break_nothing() {
+    let often: usize = std::env::var("HARNESS_OFTEN").ok().and_then(|n| n.parse().ok()).unwrap_or(40);
+    const ODD: [&str; 14] = ["-1", "0", "1e308", "NaN", "99999999999", "", "[", "1-999999999", "9-1", "~", "-->", "\u{1F600}", "\"", "-0.5 m"];
+    let damaged = move |k: &Known, mut seed: u64| {
+        let mut read_well = 0;
+        let mut dice = |n: usize| {
+            seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+            (seed >> 33) as usize % n.max(1)
+        };
+        let csv = wires_csv(&[read(k)]);
+        for (text, is_table) in [(k.file, false), (&*csv, true)] {
+            for round in 0..often {
+                let mut lines: Vec<String> = text.lines().map(str::to_owned).collect();
+                for _ in 0..1 + dice(3) {
+                    let (at, other) = (dice(lines.len()), dice(lines.len()));
+                    match dice(6) {
+                        0 => drop(lines.remove(at)),
+                        1 => lines.swap(at, other),
+                        2 => lines.insert(other, lines[at].clone()),
+                        3 => lines[at] = lines[at].chars().skip(dice(6)).collect(),
+                        // One word becomes another one, or nonsense.
+                        _ => {
+                            let apart = |c: char| " ,:[]{}".contains(c);
+                            let words: Vec<&str> = lines[at].split(apart).filter(|w| !w.is_empty()).collect();
+                            let all: Vec<&str> = text.split(|c: char| apart(c) || c == '\n').filter(|w| !w.is_empty()).collect();
+                            let Some(word) = words.get(dice(words.len())).copied() else { continue };
+                            let new = if dice(2) == 0 { ODD[dice(ODD.len())] } else { all[dice(all.len())] };
+                            lines[at] = lines[at].replacen(word, new, 1);
+                        }
+                    }
+                    if lines.is_empty() {
+                        break;
+                    }
+                }
+                let text = lines.join("\n");
+                if let Some(to) = std::env::var_os("HARNESS_LAST") {
+                    std::fs::write(std::path::Path::new(&to).join(k.name), &text).unwrap();
+                }
+                let begin = std::time::Instant::now();
+                let what = std::panic::catch_unwind(|| {
+                    let made = if is_table { table::read(&text, "x") } else { wireviz::read(&text, "x") }?;
+                    Ok::<usize, String>(workshop::files("x", &made, "2027-01-01").all.len())
+                });
+                let Ok(what) = what else { panic!("{} {round} breaks it:\n{text}", k.name) };
+                read_well += usize::from(what.is_ok());
+                assert!(begin.elapsed().as_secs() < 10, "{} {round} takes {:?}:\n{text}", k.name, begin.elapsed());
+            }
+        }
+        read_well
+    };
+    let read_well: usize = std::thread::scope(|s| {
+        let all: Vec<_> = ALL.iter().zip(1..).map(|(k, seed)| s.spawn(move || damaged(k, seed * 77))).collect();
+        all.into_iter().map(|t| t.join().expect("it broke")).sum()
+    });
+    println!("{read_well} of {} were read", 20 * often);
+}

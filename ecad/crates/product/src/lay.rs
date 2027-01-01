@@ -30,6 +30,8 @@ pub const OVERLAP: f64 = 10.0;
 pub const RULER: f64 = 100.0;
 /// More pages than this nobody glues together.
 const MOST: usize = 400;
+/// Nobody ties more than this on one board, in millimetres of all ways together.
+const LONGEST: f64 = 60_000.0;
 
 fn add(a: P2, d: P2, by: f64) -> P2 {
     [a[0] + d[0] * by, a[1] + d[1] * by]
@@ -222,6 +224,10 @@ pub fn lay(h: &Harness, wide: f64) -> Result<Laid, String> {
     }
     if let Some(w) = h.tree.ways.iter().find(|w| !(w.length_mm > 0.0 && w.length_mm.is_finite())) {
         return Err(format!("Nobody has said how long {} is, so it can't be laid in its size", w.title()));
+    }
+    let all: f64 = h.tree.ways.iter().map(|w| w.length_mm).sum();
+    if all > LONGEST {
+        return Err(format!("{} is {:.0} m long with all its branches. That is too much for a board in its size: make it in pieces", h.name, all / 1000.0));
     }
     // From one end of the longest way through the tree to the other.
     let nodes = h.tree.nodes();

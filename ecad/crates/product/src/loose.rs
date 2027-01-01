@@ -209,7 +209,9 @@ impl Loose {
             let own: Vec<usize> = (0..wires.len()).filter(|i| wires[*i].inside.as_ref() == Some(n)).collect();
             let mut shield: Option<Vec<Foot>> = None;
             for s in self.shields.iter().filter(|s| s.inside == *n) {
-                shield.get_or_insert_default().extend(s.tips.iter().map(foot));
+                // A splice that no wire has is none.
+                let is_there = |t: &&Tip| matches!(t, Tip::Pin(..)) || matches!(t, Tip::Splice(n) if splices.iter().any(|s| s.name == *n));
+                shield.get_or_insert_default().extend(s.tips.iter().filter(is_there).map(foot));
             }
             Jacket {
                 name: n.clone(),

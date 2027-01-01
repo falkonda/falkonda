@@ -117,7 +117,12 @@ pub fn read(text: &str, name: &str) -> Result<Vec<Harness>, String> {
     let mut rows = rows.into_iter().enumerate();
     let (_, head) = rows.next().ok_or("the table is empty")?;
     let (mut side, mut pins, mut nets) = (0, 0, 0);
-    let columns: Vec<Option<Column>> = head.iter().map(|h| column(h, &mut side, &mut pins, &mut nets)).collect();
+    let mut columns: Vec<Option<Column>> = head.iter().map(|h| column(h, &mut side, &mut pins, &mut nets)).collect();
+    // With pins in one column only, it belongs to the plug before it.
+    if pins == 1 && let Some(i) = columns.iter().position(|c| matches!(c, Some(Column::Pin(_)))) {
+        let before = columns[..i].iter().rev().find_map(|c| if let Some(Column::End(k)) = c { Some(*k) } else { None });
+        columns[i] = Some(Column::Pin(before.unwrap_or(0)));
+    }
     for (wanted, what) in [(Column::End(0), "From"), (Column::End(1), "To")] {
         if !columns.contains(&Some(wanted)) {
             return Err(format!("the table has no column “{what}” for the plug at that end of a wire. Its heads are: {}", head.join(", ")));
@@ -213,6 +218,8 @@ mod tests {
         // Both in one cell.
         let all = read("from,to,colour\nJ1:3,J2:4,BU\n", "x").unwrap();
         assert_eq!(all[0].runs[0].feet[0], Foot::Pin(End::new("", "J1"), "3".into()));
+        let all = read("from,to,pin\nJ1:3,J2,4\n", "x").unwrap();
+        assert_eq!(all[0].runs[0].feet, [Foot::Pin(End::new("", "J1"), "3".into()), Foot::Pin(End::new("", "J2"), "4".into())]);
     }
 
     #[test]

@@ -2,7 +2,7 @@
 
 use ecad_board::Board;
 use ecad_compute::{Choice, Compute};
-use ecad_product::{By, Cable, End, Finding, Link, Member, Product, Spot, Whole};
+use ecad_product::{By, Cable, End, Finding, Link, Member, Product, Shield, Spot, Whole};
 use ecad_space::Place;
 use ecad_together::{Body, Stood, cables, clashes, stand};
 use std::sync::Arc;
