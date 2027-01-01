@@ -28,7 +28,7 @@ struct Piece {
     of: &'static [&'static str],
 }
 
-const PIECES: [Piece; 13] = [
+const PIECES: [Piece; 15] = [
     Piece { name: "KiCad", texts: &["xtask/notices/kicad.txt"], of: &[] },
     Piece {
         name: "Curves, triangles and points in areas after KiCad",

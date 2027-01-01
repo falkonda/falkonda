@@ -166,9 +166,7 @@ impl View<'_> {
     /// What the model of a regulator needs and its sheet doesn't say, so that usual figures stand in.
     pub fn untold(&self, part: u32) -> Vec<&'static str> {
         let Some(facts) = self.facts(part) else { return Vec::new() };
-        let has = |key        // What a sheet calls just so can be the small switch of another pin, such as that which says that all is well.
-        let any = any.filter(|r| low.or(high).is_none_or(|own| *r < 20.0 * own));
-s: &[&str]| keys.iter().any(|k| facts.usual(k).is_some());
+        let has = |keys: &[&str]| keys.iter().any(|k| facts.usual(k).is_some());
         let has_enable = self.pads(part).any(|r| is_called(&self.pin(r), &["EN", "ENABLE", "RUN"]));
         let is_linear = facts.way.as_deref() == Some("linear");
         let mut out = Vec::new();
@@ -254,6 +252,8 @@ struct Switches {
 impl Switches {
     fn of(facts: &Facts) -> Switches {
         let [high, low, any] = ["ron_high", "ron_low", "ron"].map(|key| facts.usual(key));
+        // What a sheet calls just so can be the small switch of another pin, such as that which says that all is well.
+        let any = any.filter(|r| low.or(high).is_none_or(|own| *r < 20.0 * own));
         let most = facts.usual("duty_max").filter(|d| (0.1..=1.0).contains(d)).unwrap_or(USUAL.most);
         Switches { high, low, any, hertz: facts.usual("fsw"), idle: facts.usual("iq").unwrap_or(0.0), most }
     }
