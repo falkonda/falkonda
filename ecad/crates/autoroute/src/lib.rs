@@ -34,7 +34,6 @@ pub mod fanout;
 pub mod guide;
 pub mod joined;
 pub mod layers;
-pub mod overview;
 pub mod own;
 mod laid;
 pub mod leads;
@@ -207,20 +206,19 @@ fn route_plans(board: &Board, rules: &Rules, wishes: &Wishes, compute: &Compute,
     })
 }
 
-/// A board and its task with the [first vias](stitch::first_ways_down) of pads that need several, and these.
+/// A board and its task with the [first vias](stitch::first_ways_down) of pads that need several and the
+/// [ways out](fanout::lead_out) of the balls of large chips, and these.
 pub fn with_first_ways(board: &Board, task: &Task, rules: &Rules) -> Option<(Board, Task, Copper)> {
     let mut first = stitch::first_ways_down(board, task, rules);
     let mut with = board.clone();
     first.add_to(&mut with).ok()?;
     let mut now = (!first.vias.is_empty()).then(|| Task::planned(&with, rules, &Places::new(&with), task.plan.clone()));
-    if std::env::var("FAN").is_ok() {
-        let more = fanout::lead_out(now.as_ref().unwrap_or(task));
-        if !more.vias.is_empty() {
-            more.add_to(&mut with).ok()?;
-            now = Some(Task::planned(&with, rules, &Places::new(&with), task.plan.clone()));
-            first.tracks.extend(more.tracks);
-            first.vias.extend(more.vias);
-        }
+    let more = fanout::lead_out(now.as_ref().unwrap_or(task));
+    if !more.tracks.is_empty() {
+        more.add_to(&mut with).ok()?;
+        now = Some(Task::planned(&with, rules, &Places::new(&with), task.plan.clone()));
+        first.tracks.extend(more.tracks);
+        first.vias.extend(more.vias);
     }
     Some((with, now?, first))
 }

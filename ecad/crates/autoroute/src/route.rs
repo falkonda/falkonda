@@ -172,8 +172,6 @@ pub struct Router<'a> {
     closed: HashMap<u32, (Vec<crate::grid::Span>, Vec<u8>)>,
     pub log: bool,
     started: Instant,
-    /// A rough plan of the whole board, on large ones.
-    overview: Option<Arc<crate::overview::Overview>>,
 }
 
 /// How many points of the grid were looked at for a board.
@@ -282,7 +280,6 @@ impl<'a> Router<'a> {
         let mut new = Router::with_maps(task, Maps::new(task, old.maps.grid.step, Some(&old.maps)), watch);
         new.log = old.log;
         new.effort = old.effort.clone();
-        new.overview = old.overview.clone();
         new.costs.short = old.costs.short;
         let count = new.maps.narrow.len().min(old.maps.narrow.len());
         (0..count).filter(|&n| old.maps.narrow[n] == THIN).for_each(|n| new.maps.narrow[n] = THIN);
@@ -346,7 +343,6 @@ impl<'a> Router<'a> {
             awkward: BTreeSet::new(),
             no_help: Vec::new(),
             closed: HashMap::new(),
-            overview: None,
             log: false,
             started: Instant::now(),
         }
@@ -511,20 +507,8 @@ impl<'a> Router<'a> {
         let nets = self.nets();
         self.wanted = nets.iter().map(|&n| self.connections(n)).sum();
         self.watch.set(0, self.wanted);
-        self.look_over(&nets);
         self.route(&nets.iter().map(|&n| (n, Vec::new())).collect::<Vec<_>>());
         links.iter().copied().filter(|&n| self.routes[n as usize].hopeless() > 0).collect()
-    }
-
-    /// Shares out the layers and lanes of a large board before the exact ways are searched.
-    fn look_over(&mut self, nets: &[u32]) {
-        if self.task.is_huge() && std::env::var_os("PLAN").is_some() {
-            let costs = |n: u32| self.own_costs(n).unwrap_or_else(|| self.costs.clone());
-            self.overview = Some(Arc::new(crate::overview::plan(self.task, &self.maps, nets, costs, |what| self.say(|| what.clone()))));
-            if std::env::var_os("ONLY_OVERVIEW").is_some() { std::process::exit(0) }
-            // Who goes where is settled, so now they keep out of each other's way from the start.
-            if let Ok(c) = std::env::var("CONFLICT") { self.costs.conflict = c.parse().unwrap(); }
-        }
     }
 
     /// Moves the ways of a plan until none are in the way of others.
@@ -1371,7 +1355,7 @@ impl<'a> Router<'a> {
             }
             self.say(|| format!("round {round}: {} nets, {fights} wires in conflict, {} missing, {:.0} mm, {:.0} s of searches", again.len(), self.missing(), self.length(), self.searching));
             self.say_what_it_holds();
-            if self.log && (self.task.is_huge() && round % 4 == 1 || std::env::var_os("WAYSALL").is_some()) {
+            if self.log && (self.task.is_huge() && round % 4 == 1) {
                 self.say_where_all_fight(nets);
             }
             self.watch.set(self.wanted.saturating_sub(self.missing() + fights as u32), self.wanted);
@@ -1633,27 +1617,6 @@ impl<'a> Router<'a> {
     fn say_where_all_fight(&self, nets: &[u32]) {
         let sheet = self.maps.grid.sheet;
         // By layer (the last one for vias), class, and square.
-        let mut dump = std::env::var("WAYS").ok().map(|p| std::io::BufWriter::new(std::fs::File::create(p).unwrap()));
-        if let Some(out) = &mut dump {
-            use std::io::Write;
-            for (net, r) in self.routes.iter().enumerate() {
-                let (wide, neck) = self.maps.of_net[net];
-                let n = &self.task.nets[net];
-                for w in &r.wires {
-                    for (s, &thin) in w.nodes.windows(2).zip(&w.thin) {
-                        let [a, b] = [s[0], s[1]].map(|n| self.layer(n));
-                        let [p, q] = [s[0], s[1]].map(|n| self.maps.grid.point(n as usize % sheet));
-                        let (bad, size) = if a != b {
-                            let class = &self.task.classes[n.class];
-                            (self.maps.of_via(self.maps.via_of[n.class][thin as usize] as usize).uses(s[0] as usize % sheet) > 1, if thin == 0 { class.via.width } else { class.small_via.map_or(300_000.0, |v| v.width) })
-                        } else {
-                            (s.iter().any(|&n| self.maps.uses(if thin > 0 { neck } else { wide } as usize, n as usize) > 1), if thin > 0 { n.neck[a] } else { n.width[a] })
-                        };
-                        writeln!(out, "{net} {a} {b} {:.4} {:.4} {:.4} {:.4} {:.4} {} {thin}", p.x / MM, p.y / MM, q.x / MM, q.y / MM, size / MM, u8::from(bad)).unwrap();
-                    }
-                }
-            }
-        }
         let [mut layers, mut classes, mut squares] = [(); 3].map(|_| std::collections::BTreeMap::<String, f64>::new());
         for &net in nets {
             let (wide, neck) = self.maps.of_net[net as usize];
@@ -1957,9 +1920,6 @@ impl<'a> Router<'a> {
         let pins = &task.nets[net as usize].pins;
         let class = task.nets[net as usize].class;
         let own_costs = self.own_costs(net);
-        // Later, they have to find places that the rough plan does not know of.
-        let is_new = self.round < std::env::var("FREE").map_or(usize::MAX, |v| v.parse().unwrap());
-        let corridor = self.overview.as_ref().filter(|_| is_new).and_then(|o| o.corridor(net));
         let grid = &self.maps.grid;
         let sheet = grid.sheet;
         self.trim(pins, &mut wires, islands);
@@ -2080,17 +2040,11 @@ impl<'a> Router<'a> {
                 barred: task.nets[net as usize].barred,
                 no_vias: task.nets[net as usize].no_vias,
                 closed: None,
-                corridor: corridor.as_ref(),
             };
             let own_query = islands.map(|islands| Query { ends: &own_ends, planes: Some(Planes { islands, starts: &start_islands, ends: &own_islands }), ..query });
             // What lost its way so that a pad gets one has to wait until it has it.
             let query = if is_urgent && !query.is_pair { own_query.unwrap_or(Query { ends: &own_ends, ..query }) } else { query };
-            let (mut way, mut saw_all) = self.look(query, own_query, [from.1, to.1], scratch);
-            if way.is_none() && query.corridor.is_some_and(|c| c.is_strict) {
-                // The rough plan may have missed something.
-                (way, saw_all) = self.look(Query { corridor: None, ..query }, own_query.map(|q| Query { corridor: None, ..q }), [from.1, to.1], scratch);
-                self.say(|| format!("  round {}: net {net} leaves the plan: {}", self.round, way.is_some()));
-            }
+            let (way, saw_all) = self.look(query, own_query, [from.1, to.1], scratch);
             let give_up = |lost: &mut Vec<(usize, usize)>| {
                 // Every part has a pin or a piece of a plane, and they come first.
                 lost.push((part_of[from.0], part_of[to.0]));
@@ -2556,6 +2510,27 @@ impl<'a> Router<'a> {
             self.stay.insert(net);
         }
         self.say(|| format!("the planes of net {net} have no copper at {count} points where it was expected"));
+    }
+
+    /// For looking at it: what it knows of a net around a place.
+    pub fn told_of(&self, net: u32, at: Vec2) -> String {
+        let sheet = self.maps.grid.sheet;
+        let mut out = String::new();
+        for n in self.nets().into_iter().filter(|&n| self.task.on_board(n) == net) {
+            let route = &self.routes[n as usize];
+            out += &format!("\n    net {n}: missing {}, regions {:?}, {} wires", route.missing, route.regions, route.wires.len());
+            for &p in &self.task.nets[n as usize].pins {
+                let q = &self.task.pins[p as usize];
+                out += &format!("\n      pin {p} at ({:.3}, {:.3}) pad {} group {} layers {:b}", q.center.x / 1e6, q.center.y / 1e6, q.is_pad, q.group, q.layers());
+            }
+            for w in &route.wires {
+                let point = |k: u32| (self.maps.grid.point(k as usize % sheet), k as usize / sheet);
+                let (a, b) = (point(w.nodes[0]), point(w.nodes[w.nodes.len() - 1]));
+                let near = w.nodes.iter().map(|&k| (point(k).0 - at).length()).fold(f64::MAX, f64::min);
+                out += &format!("\n      wire of {} from ({:.3}, {:.3}) on {} to ({:.3}, {:.3}) on {}, pins {:?}, {:.3} away", w.nodes.len(), a.0.x / 1e6, a.0.y / 1e6, a.1, b.0.x / 1e6, b.0.y / 1e6, b.1, w.pins.each_ref().map(|p| p.as_ref().map(|p| p.0)), near / 1e6);
+            }
+        }
+        out
     }
 
     /// Takes away a wire, and what leads nowhere without it.

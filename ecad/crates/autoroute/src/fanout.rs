@@ -143,13 +143,40 @@ fn share(balls: &[Ball], count: usize) -> Vec<Option<usize>> {
 /// Short tracks and vias for the balls of all chips that have [places](Site) for them.
 pub fn lead_out(task: &Task) -> Copper {
     let mut copper = Copper::default();
-    let chips = task.sites.last().map_or(0, |s| s.chip + 1);
+    if task.sites.is_empty() {
+        return copper;
+    }
     let mut fan = Fan { task, world: World::new(task) };
     fan.world.may_touch_own = true;
-    let rows: Option<usize> = std::env::var("FAN").ok().and_then(|f| f.parse().ok());
-    for chip in 0..chips {
+    for chip in 0..task.sites.last().map_or(0, |s| s.chip + 1) {
         let sites: Vec<&Site> = task.sites.iter().filter(|s| s.chip == chip).collect();
-        let (pitch, layers) = (sites[0].pitch, sites[0].balls);
+        if let Some(chip) = Chip::new(task, sites) {
+            fan.lead(&chip, &mut copper);
+        }
+    }
+    copper
+}
+
+/// The balls of a chip and the places between them.
+struct Chip<'a> {
+    task: &'a Task,
+    sites: Vec<&'a Site>,
+    pitch: f64,
+    /// Those of the balls.
+    layers: u32,
+    /// Each with the places around it.
+    balls: Vec<(u32, Vec<usize>)>,
+    middle: Vec2,
+    /// Along the rows of balls.
+    along: Vec2,
+    /// From the middle to the rim.
+    far: Vec2,
+}
+
+impl<'a> Chip<'a> {
+    fn new(task: &'a Task, sites: Vec<&'a Site>) -> Option<Chip<'a>> {
+        let (pitch, layers) = (sites.first()?.pitch, sites[0].balls);
+        let along = sites.iter().map(|s| s.at - sites[0].at).find(|d| (0.95..1.05).contains(&(d.length() / pitch)))?;
         let key = |v: Vec2| ((v.x / pitch).floor() as i64, (v.y / pitch).floor() as i64);
         let mut near: HashMap<(i64, i64), Vec<usize>> = HashMap::new();
         sites.iter().enumerate().for_each(|(i, s)| near.entry(key(s.at)).or_default().push(i));
@@ -159,113 +186,108 @@ pub fn lead_out(task: &Task) -> Copper {
             let all = cells.filter_map(|c| near.get(&c)).flatten().copied();
             all.filter(|&s| (0.65..0.76).contains(&((sites[s].at - v).length() / pitch))).collect::<Vec<_>>()
         };
-        let pins: Vec<(u32, Vec<usize>)> = (0..task.pins.len() as u32).filter_map(|i| {
-            let pin = &task.pins[i as usize];
-            let is_ball = pin.is_pad && pin.layers().count_ones() == 1 && pin.layers() & layers != 0;
-            is_ball.then(|| (i, around(pin.center))).filter(|p| !p.1.is_empty())
-        }).collect();
-        let at = |p: u32| task.pins[p as usize].center;
-        let sum = pins.iter().fold(Vec2::default(), |sum, p| sum + at(p.0));
-        let middle = sum.scaled(1.0 / pins.len().max(1) as f64);
-        // Along the rows of balls.
-        let Some(u) = sites.iter().map(|s| s.at - sites[0].at).find(|d| (0.95..1.05).contains(&(d.length() / pitch))) else { continue };
-        let u = u.scaled(1.0 / u.length());
-        let turned = |v: Vec2| Vec2::new(v.x * u.x + v.y * u.y, v.y * u.x - v.x * u.y);
-        let far = pins.iter().map(|p| turned(at(p.0) - middle)).fold(Vec2::default(), |m, v| Vec2::new(m.x.max(v.x.abs()), m.y.max(v.y.abs())));
-        let row_of = |at: Vec2| {
-            let from = turned(at - middle);
-            (((far.x - from.x.abs()).min(far.y - from.y.abs())) / pitch).round() as usize
-        };
-        let is_beside_rim = |pin: &Pin| {
-            let others = task.nets[pin.net as usize].pins.iter().map(|&p| &task.pins[p as usize]);
-            others.filter(|p| p.is_pad && p.layers() == pin.layers()).any(|p| (0.95..1.05).contains(&((p.center - pin.center).length() / pitch)) && row_of(p.center) == 0)
-        };
-        // Those at the rim get out without a via.
-        let mut led: Vec<(u32, Vec2)> = pins.iter().map(|p| &task.pins[p.0 as usize]).filter(|p| row_of(p.center) == 0).map(|p| (p.net, p.center)).collect();
-        let pair_of: HashMap<u32, u32> = task.pairs.iter().flat_map(|p| [(p.nets[0], p.nets[1]), (p.nets[1], p.nets[0])]).collect();
+        let is_ball = |p: &Pin| p.is_pad && p.layers().count_ones() == 1 && p.layers() & layers != 0;
+        let all = (0..).zip(&task.pins).filter(|p| is_ball(p.1)).map(|(i, p)| (i, around(p.center)));
+        let balls: Vec<(u32, Vec<usize>)> = all.filter(|b| !b.1.is_empty()).collect();
+        let at = || balls.iter().map(|b| task.pins[b.0 as usize].center);
+        let middle = at().fold(Vec2::default(), |sum, p| sum + p).scaled(1.0 / balls.len().max(1) as f64);
+        let mut chip = Chip { task, pitch, layers, middle, along: along.scaled(1.0 / along.length()), far: Vec2::default(), balls: Vec::new(), sites };
+        chip.far = at().map(|p| chip.turned(p - middle)).fold(Vec2::default(), |m, v| Vec2::new(m.x.max(v.x.abs()), m.y.max(v.y.abs())));
+        chip.balls = balls;
+        Some(chip)
+    }
+
+    /// As if the chip stood straight.
+    fn turned(&self, v: Vec2) -> Vec2 {
+        let u = self.along;
+        Vec2::new(v.x * u.x + v.y * u.y, v.y * u.x - v.x * u.y)
+    }
+
+    /// Counts the rows from the rim.
+    fn row(&self, at: Vec2) -> usize {
+        let from = self.turned(at - self.middle);
+        (((self.far.x - from.x.abs()).min(self.far.y - from.y.abs())) / self.pitch).round() as usize
+    }
+
+    fn is_beside(&self, a: &Pin, b: &Pin) -> bool {
+        (0.95..1.05).contains(&((a.center - b.center).length() / self.pitch))
+    }
+
+    /// Whether a ball of the same net beside it is at the rim.
+    fn is_beside_rim(&self, pin: &Pin) -> bool {
+        let others = self.task.nets[pin.net as usize].pins.iter().map(|&p| &self.task.pins[p as usize]);
+        others.filter(|p| p.is_pad && p.layers() == pin.layers()).any(|p| self.is_beside(p, pin) && self.row(p.center) == 0)
+    }
+
+    /// How bad it is to lead a ball to a place: best goes outwards, and in the middle all to the same side.
+    fn price(&self, pin: &Pin, site: usize) -> i64 {
+        let (from, to) = (self.turned(pin.center - self.middle), self.turned(self.sites[site].at - pin.center));
+        [(from.x, to.x), (from.y, to.y)].into_iter().filter(|(from, to)| (*from >= 0.0) != (*to >= 0.0)).count() as i64 * 10
+    }
+}
+
+impl Fan<'_> {
+    /// Leads the balls of a chip out, except for those at its rim: they get away on their own layer.
+    fn lead(&mut self, chip: &Chip<'_>, copper: &mut Copper) {
+        /// How bad it is to have no via, but only a place where its track can pass.
+        const PASSES: i64 = 15;
+        let task = self.task;
         let mut balls = Vec::new();
-        for (i, around) in &pins {
+        let mut led: Vec<(u32, Vec2)> = Vec::new();
+        for (i, around) in &chip.balls {
             let pin = &task.pins[*i as usize];
             let net = &task.nets[pin.net as usize];
-            if pin.net == 0 || net.pins.iter().all(|&p| task.pins[p as usize].group == pin.group) {
+            let row = chip.row(pin.center);
+            if row == 0 {
+                led.push((pin.net, pin.center));
                 continue;
             }
-            let from = turned(pin.center - middle);
-            let row = row_of(pin.center);
-            let layer = layers.trailing_zeros() as usize;
-            let gap = task.gap_at([net.class; 2], layers, pin.center).track;
-            let passing = lanes(pitch - pin.width, net.neck[layer], gap);
-            let on_top = rows.unwrap_or(1 + passing);
-            // Lines of a pair stay together: both leave on top, or both go down.
-            let mate = pair_of.get(&pin.net).and_then(|&other| {
-                let near = pins.iter().map(|p| &task.pins[p.0 as usize]).filter(|p| p.net == other);
-                near.map(|p| ((p.center - pin.center).length(), row_of(p.center))).filter(|m| m.0 < 2.5 * pitch).min_by(|a, b| a.0.total_cmp(&b.0)).map(|m| m.1)
-            });
-            let is_on_top = match mate {
-                Some(other) if std::env::var_os("BOTH").is_some() => row.max(other) == 0,
-                _ => row == 0 || row < on_top && net.planes.is_empty(),
-            };
-            if is_on_top {
-                continue;
-            }
-            let others = || net.pins.iter().map(|&p| &task.pins[p as usize]).filter(|p| p.layers().count_ones() > 1);
-            if others().any(|p| p.group == pin.group) {
+            let is_joined = || net.pins.iter().all(|&p| task.pins[p as usize].group == pin.group);
+            let mut vias = net.pins.iter().map(|&p| &task.pins[p as usize]).filter(|p| p.layers().count_ones() > 1);
+            if pin.net == 0 || is_joined() || vias.clone().any(|p| p.group == pin.group) {
                 continue;
             }
             // A via that is there already.
-            let is_there = |p: &&Pin| (p.center - pin.center).length() < 0.8 * pitch;
-            let there = others().find(is_there);
-            if let Some(track) = there.and_then(|p| fan.track(pin, p.center, layers)) {
-                fan.world.add(track);
-                copper.add(&track, task);
+            let there = vias.find(|p| (p.center - pin.center).length() < 0.8 * chip.pitch);
+            if let Some(track) = there.and_then(|p| self.track(pin, p.center, chip.layers)) {
+                self.put(track, copper);
                 continue;
             }
-            let is_signal = net.planes.is_empty() && row <= passing;
-            let ways = around.iter().filter(|&&s| fan.way(pin, sites[s]).is_some() || is_signal && fan.track(pin, sites[s].at, layers).is_some()).map(|&s| {
-                let to = turned(sites[s].at - pin.center);
-                // Outwards, those in the middle all to the same side.
-                let is_out = |from: f64, to: f64| (from >= 0.0) == (to >= 0.0);
-                // Where no via fits, a signal near the rim can pass.
-                let passes = 15 * i64::from(fan.way(pin, sites[s]).is_none());
-                (s, passes + 10 * i64::from(!is_out(from.x, to.x)) + 10 * i64::from(!is_out(from.y, to.y)))
-            });
-            let ways: Vec<_> = ways.collect();
-            let is_free = !net.planes.is_empty();
-            balls.push(Ball { pin: *i, net: pin.net, turn: (if row < on_top { 2 } else if is_free { 1 } else { 0 }, -(row as i64)), ways, is_joined: is_beside_rim(pin) });
+            let gap = task.gap_at([net.class; 2], chip.layers, pin.center).track;
+            let can_pass = net.planes.is_empty() && row <= lanes(chip.pitch - pin.width, net.neck[chip.layers.trailing_zeros() as usize], gap);
+            let way = |&s: &usize| {
+                if self.way(pin, chip.sites[s]).is_some() {
+                    Some((s, chip.price(pin, s)))
+                } else {
+                    (can_pass && self.track(pin, chip.sites[s].at, chip.layers).is_some()).then(|| (s, PASSES + chip.price(pin, s)))
+                }
+            };
+            let ways = around.iter().filter_map(way).collect();
+            balls.push(Ball { pin: *i, net: pin.net, turn: (usize::from(!net.planes.is_empty()), -(row as i64)), ways, is_joined: chip.is_beside_rim(pin) });
         }
         balls.sort_by_key(|b| (b.turn, b.pin));
-        let alone = balls.iter().filter(|b| b.ways.is_empty()).count();
-        let has = share(&balls, sites.len());
-        let mut count = 0;
-        let mut taken: HashSet<Option<usize>> = HashSet::new();
+        let has = share(&balls, chip.sites.len());
+        let mut taken: HashSet<usize> = HashSet::new();
         for (ball, place) in balls.iter().zip(&has) {
             let pin = &task.pins[ball.pin as usize];
-            let Some(way) = place.and_then(|p| fan.way(pin, sites[p])) else { continue };
-            let is_new = taken.insert(*place);
-            for piece in [Some(way.track), Some(way.via).filter(|_| is_new)].into_iter().flatten() {
-                fan.world.add(piece);
-                copper.add(&piece, task);
+            let Some((place, way)) = place.and_then(|p| Some((p, self.way(pin, chip.sites[p])?))) else { continue };
+            self.put(way.track, copper);
+            if taken.insert(place) {
+                self.put(way.via, copper);
             }
-            count += usize::from(is_new);
+            led.extend([(pin.net, pin.center), (pin.net, chip.sites[place].at)]);
         }
-        eprintln!("chip {chip}: {} balls, {} need a via, {count} have one, {alone} never could", pins.len(), balls.len());
         // Those without one go over to a via or a ball beside them that has one.
-        for (ball, place) in balls.iter().zip(&has).filter(|b| b.1.is_some()) {
-            let pin = &task.pins[ball.pin as usize];
-            if taken.contains(place) {
-                led.extend([(pin.net, pin.center), (pin.net, sites[place.unwrap()].at)]);
-            }
-        }
         let mut left: Vec<&Ball> = balls.iter().zip(&has).filter(|b| b.1.is_none()).map(|b| b.0).collect();
         loop {
             let before = left.len();
             left.retain(|ball| {
                 let pin = &task.pins[ball.pin as usize];
-                let mut ends: Vec<Vec2> = led.iter().filter(|l| l.0 == pin.net && (l.1 - pin.center).length() < 1.5 * pitch).map(|l| l.1).collect();
-                ends.sort_by(|a, b| (*a - pin.center).length().total_cmp(&(*b - pin.center).length()));
-                let Some(track) = ends.iter().find_map(|&end| fan.track(pin, end, layers)) else { return true };
-                fan.world.add(track);
-                copper.add(&track, task);
+                let away = |l: &(u32, Vec2)| (l.1 - pin.center).length();
+                let mut ends: Vec<&(u32, Vec2)> = led.iter().filter(|l| l.0 == pin.net && away(l) < 1.5 * chip.pitch).collect();
+                ends.sort_by(|a, b| away(a).total_cmp(&away(b)));
+                let Some(track) = ends.iter().find_map(|end| self.track(pin, end.1, chip.layers)) else { return true };
+                self.put(track, copper);
                 led.push((pin.net, pin.center));
                 false
             });
@@ -273,24 +295,88 @@ pub fn lead_out(task: &Task) -> Copper {
                 break;
             }
         }
-        for ball in left {
-            let at = task.pins[ball.pin as usize].center;
-            eprintln!("  without: net {} at {:.2} {:.2}, turn {:?}, {} ways", task.pins[ball.pin as usize].net, at.x / 1e6, at.y / 1e6, ball.turn, ball.ways.len());
-            let pin = &task.pins[ball.pin as usize];
-            for s in around(at) {
-                let net = &task.nets[pin.net as usize];
-                let via = task.classes[net.class].small_via.unwrap_or(task.classes[net.class].via);
-                let via = Piece { net: pin.net, layers: (1u32 << task.layers.len()) - 1, a: sites[s].at, b: sites[s].at, half: via.width / 2.0, drill: via.drill };
-                eprintln!("      {:+.2} {:+.2}: {}", (sites[s].at.x - at.x) / 1e6, (sites[s].at.y - at.y) / 1e6, fan.world.say_beside(&via, None));
-            }
+    }
 
+    fn put(&mut self, piece: Piece, copper: &mut Copper) {
+        self.world.add(piece);
+        copper.add(&piece, self.task);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ecad_board::Board;
+    use ecad_rules::Rules;
+    use ecad_shape::Places;
+
+    /// A chip with ten rows of ten balls on a board with four layers. `net` names the net of a ball, and each net has another pad
+    /// far away from the chip.
+    fn led(turn: f64, net: impl Fn(i32, i32) -> String) -> (Task, Copper) {
+        let at = |i: i32, k: i32| (i as f64 * 0.8 - 3.6, k as f64 * 0.8 - 3.6);
+        let mut balls = String::new();
+        let mut pads = String::new();
+        for (i, k) in (0..100).map(|n| (n % 10, n / 10)) {
+            let ((x, y), net) = (at(i, k), net(i, k));
+            balls += &format!(r#"(pad "{i}.{k}" smd circle (at {x} {y} {turn}) (size 0.4 0.4) (layers "F.Cu") (net "{net}") (uuid "b{i}.{k}"))"#);
+            pads += &format!(r#"(pad "{i}.{k}" smd rect (at {i} {k}) (size 0.3 0.3) (layers "F.Cu") (net "{net}") (uuid "p{i}.{k}"))"#);
+        }
+        let text = format!(
+            r#"(kicad_pcb (version 20260710) (generator "x") (layers (0 "F.Cu" signal) (4 "In1.Cu" signal) (6 "In2.Cu" signal) (2 "B.Cu" signal) (25 "Edge.Cuts" user))
+            (gr_rect (start 0 0) (end 40 20) (stroke (width 0.1) (type solid)) (fill no) (layer "Edge.Cuts") (uuid "r"))
+            (footprint "BGA" (layer "F.Cu") (uuid "U") (at 10 10 {turn}) (property "Reference" "U1" (at 0 0) (layer "F.SilkS")) {balls})
+            (footprint "P" (layer "F.Cu") (uuid "J") (at 25 5) (property "Reference" "J1" (at 0 0) (layer "F.SilkS")) {pads}))"#
+        );
+        let mut board = Board::parse(text).unwrap();
+        let settings = serde_json::json!({
+            "board": {"design_settings": {"rules": {"min_track_width": 0.1, "min_clearance": 0.1}}},
+            "net_settings": {"classes": [{"name": "Default", "clearance": 0.1, "track_width": 0.1, "via_diameter": 0.45, "via_drill": 0.2}], "meta": {"version": 3}}
+        });
+        board.beside.settings = Some(settings.to_string().into());
+        let places = Places::new(&board);
+        let task = Task::new(&board, &Rules::load(&board, &places), &places);
+        let copper = lead_out(&task);
+        (task, copper)
+    }
+
+    /// The balls of the chip that a net has, by how far they are from its middle.
+    fn ball(task: &Task, net: u32) -> Vec2 {
+        let pins = task.pins.iter().filter(|p| task.on_board(p.net) == net);
+        pins.map(|p| p.center).min_by(|a, b| a.x.total_cmp(&b.x)).unwrap() - Vec2::new(1e7, 1e7)
+    }
+
+    /// Each ball but those at the rim gets a via of its own, outwards, and a chip that is turned gets the same.
+    #[test]
+    fn balls_are_led_out() {
+        for turn in [0.0, 30.0] {
+            let (task, copper) = led(turn, |i, k| format!("N{i}.{k}"));
+            assert_eq!((copper.vias.len(), copper.tracks.len()), (64, 64), "turned by {turn}");
+            for v in &copper.vias {
+                let (from, to) = (ball(&task, v.net.0), v.at.vec() - Vec2::new(1e7, 1e7));
+                assert!(to.length() > from.length(), "{from:?} to {to:?}");
+            }
+            let at: HashSet<(i32, i32)> = copper.vias.iter().map(|v| (v.at.x, v.at.y)).collect();
+            assert_eq!(at.len(), 64);
         }
     }
-    if let Ok(f) = std::env::var("FANOUT") {
-        let vias = copper.vias.iter().map(|v| format!("v {} {} {} {}\n", v.net.0, v.at.x, v.at.y, v.width));
-        let tracks = copper.tracks.iter().map(|t| format!("t {} {} {} {} {} {}\n", t.net.0, t.a.x, t.a.y, t.b.x, t.b.y, t.width));
-        let pins = task.pins.iter().map(|p| format!("p {} {} {} {} {}\n", p.net, p.center.x, p.center.y, p.width, p.layers()));
-        std::fs::write(f, vias.chain(tracks).chain(pins).collect::<String>()).unwrap();
+
+    /// What one ball has no place for, one beside it of the same net shares. At the rim they need none.
+    #[test]
+    fn balls_of_a_net_share_vias() {
+        let (_, copper) = led(0.0, |i, k| if (i, k) == (1, 1) || (i, k) == (0, 1) { "A".into() } else { format!("N{i}.{k}") });
+        assert!(copper.vias.len() >= 63);
+        assert!(copper.tracks.len() >= 63);
     }
-    copper
+
+    /// Ways to places: as many balls as possible get one, at the lowest price.
+    #[test]
+    fn places_go_to_who_needs_them() {
+        let ball = |net, ways: &[(usize, i64)]| Ball { pin: 0, net, turn: (0, 0), ways: ways.to_vec(), is_joined: false };
+        // The first one has to make room for the second one.
+        assert_eq!(share(&[ball(1, &[(0, 0), (1, 10)]), ball(2, &[(0, 0)])], 2), [Some(1), Some(0)]);
+        // There is no room for the third one.
+        assert_eq!(share(&[ball(1, &[(0, 0), (1, 10)]), ball(2, &[(0, 0)]), ball(3, &[(0, 0), (1, 0)])], 2).iter().flatten().count(), 2);
+        // Two of a net share a place where a third net needs the other one.
+        assert_eq!(share(&[ball(1, &[(0, 0), (1, 0)]), ball(1, &[(0, 0), (1, 0)]), ball(2, &[(1, 0)])], 2), [Some(0), Some(0), Some(1)]);
+    }
 }

@@ -106,7 +106,6 @@ impl Router<'_> {
                 barred: of.barred,
                 no_vias: of.no_vias,
                 closed: Some(&closed),
-                corridor: None,
             };
             let at = ends.map(|p| task.pins[p as usize].center);
             let Some(way) = self.look(query, None, at, scratch).0.filter(|w| w.nodes.len() > 1) else {
