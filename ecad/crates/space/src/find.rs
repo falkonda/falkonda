@@ -86,7 +86,11 @@ impl Finder {
         {
             return Some(Source::Own(i));
         }
-        self.file(name).map(Source::File).or_else(|| built_in(name).map(Source::BuiltIn))
+        self.file(name).map(Source::File).or_else(|| {
+            let i = built_in(name)?;
+            // By an old name, or from a folder that is not here.
+            Some(ecad_models::built_in().names().nth(i).and_then(ours).map_or(Source::BuiltIn(i), Source::Own))
+        })
     }
 
     fn file(&mut self, name: &str) -> Option<PathBuf> {
