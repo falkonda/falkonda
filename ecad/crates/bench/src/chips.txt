@@ -212,6 +212,7 @@ CS42 chip 20 60
 CS43 chip 15 40
 AK4 chip 20 60
 MAX983 chip 4 600 0.85
+PAM8302 chip 4 600 0.85
 PAM8 chip 5 1500 0.85
 TPA chip 8 800 0.6
 LM386 chip 5 200 0.5

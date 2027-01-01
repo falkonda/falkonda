@@ -310,4 +310,11 @@ fn thin_insulation_between_layers_is_told() {
     assert!(near.iter().any(|t| t.contains("mm of insulation between /LIVE (mains) on F.Cu and +5V on In1.Cu")), "{near:?}");
     assert_eq!(four("+5V", "B.Cu"), [""; 0]);
     assert_eq!(four("/LIVE", "In1.Cu"), [""; 0]);
+    // A slot right beside the track is no copper.
+    let mut all = supply(90);
+    all.push(track("/LIVE", (30.0, 0.0), (40.0, 0.0)));
+    all.push(r#"(footprint "x:slot" (layer "F.Cu") (at 35 1.2) (property "Reference" "H1" (at 0 0) (layer "F.SilkS")) (pad "" np_thru_hole circle (at 0 0) (size 1 1) (drill 1) (layers "*.Cu" "*.Mask")))"#.to_owned());
+    let text = board(&all).doc.write(Default::default());
+    let text = text.replacen("(2 \"B.Cu\" signal)", "(4 \"In1.Cu\" signal) (6 \"In2.Cu\" signal) (2 \"B.Cu\" signal)", 1);
+    assert_eq!(texts(&Board::parse(text).unwrap()), [""; 0]);
 }

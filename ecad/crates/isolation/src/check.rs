@@ -1,7 +1,7 @@
 //! Where a board lacks the gaps that the mains and isolated circuits need.
 
 use crate::{Carries, Circuit, Circuits, Gap, SOURCE, circuits, gaps, rules::OWN};
-use ecad_board::{Board, Footprint, Layer, NetId};
+use ecad_board::{Board, Footprint, Layer, NetId, PadKind};
 use ecad_drc::Kind;
 use ecad_geom::{MM, Nm, Pt};
 use ecad_roles::{Kind as PartKind, Roles};
@@ -173,6 +173,8 @@ fn through(board: &Board, circuits: &Circuits) -> Option<Lack> {
             let (node, net) = match i {
                 Item::Track(t) => (t.node, t.net),
                 Item::Via(v) => (v.node, v.net),
+                // A hole without copper, such as a slot between pins.
+                Item::Pad(_, p) if p.kind == PadKind::Mechanical => return None,
                 Item::Pad(_, p) => (p.node, p.net),
                 _ => return None,
             };
