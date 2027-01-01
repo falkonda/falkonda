@@ -38,7 +38,8 @@ impl Line {
         let with = if self.duty == Duty::Command { "clock" } else { "strobe" };
         let way = if self.is_read { "read from" } else { "to" };
         let chip = name(if self.is_read { self.from } else { self.to });
-        format!("{what}, {way} {chip}, {side} the {with}")
+        let only = if self.is_extra { ", which counts only if parity is switched on" } else { "" };
+        format!("{what}, {way} {chip}, {side} the {with}{only}")
     }
 
     /// The whole sum in one line.
@@ -63,6 +64,20 @@ impl Bus {
             format!(" with {name} {value}")
         });
         format!("{memory} {value}{with}: {} at {:.0} Mbit/s, {:.2} V", self.kind_name(), self.speed.rate, self.volts)
+    }
+
+    /// Whether all is well, in one line.
+    pub fn verdict(&self) -> String {
+        if self.numbers.is_none() {
+            return "no verdict".to_owned();
+        }
+        let bad = self.bad().count();
+        let all = self.lines.len();
+        match self.lines.iter().find(|l| !l.is_extra).map(Line::spare) {
+            Some(least) if bad == 0 => format!("All {all} ways have time to spare, {least:.0} ps at least"),
+            Some(_) => format!("{bad} of {all} ways have too little time"),
+            None => "None of its lines goes all the way to the controller yet".to_owned(),
+        }
     }
 
     /// Where the numbers come from, and what is taken for granted.

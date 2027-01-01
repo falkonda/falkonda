@@ -52,6 +52,7 @@ fn tell(board: &Board, bus: &Bus, nets: &[&str], all: bool) {
     let is_named = |l: &&Line| nets.is_empty() || l.nets.iter().any(|&n| nets.iter().any(|t| name(board, n).contains(t)));
     let lines: Vec<&Line> = bus.lines.iter().filter(is_named).collect();
     let bad = lines.iter().filter(|l| !l.is_good()).count();
+    println!("  {}", bus.verdict());
     let shown = if all || !nets.is_empty() { lines.len() } else { bad.max(FEW).min(lines.len()) };
     for l in &lines[..shown] {
         println!("  {:>6.0} ps  {:22} {}", l.spare(), name(board, l.nets[0]), l.head(|p| part(p).reference().to_owned()));

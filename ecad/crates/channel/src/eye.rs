@@ -871,7 +871,16 @@ fn side_by_side(advisor: &Advisor, signals: &[Signal], layer: usize, a: &Strip, 
     if advisor.is_filled(layer, here) {
         return Vec::new();
     }
-    let place = Place { beside: None, ..one.place };
+    let mut place = Place { beside: None, ..one.place };
+    if place.front.or(place.back).is_none() {
+        // Without any plane each would carry the current of the other one back, all of it. In truth it goes around the gap
+        // in the plane, which is about as if the plane lay one layer further away.
+        let layers = advisor.layers();
+        let far = |step: usize| (layers.len() > step).then_some(step);
+        let step = far(2).or(far(1)).unwrap_or(0);
+        place.front = layer.checked_sub(step).filter(|_| step > 0).map(|l| layers[l]);
+        place.back = layers.get(layer + step).copied().filter(|_| step > 0);
+    }
     // Seen from the other side it is the same cut, which has to be worked out only once.
     let is_turned = sizes.iter().rev().lt(sizes.iter());
     if is_turned {

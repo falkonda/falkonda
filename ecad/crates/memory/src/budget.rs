@@ -64,6 +64,8 @@ pub struct Line {
     pub loudest: Option<(NetId, f64)>,
     /// How much of its way could not be worked out, in millimetres.
     pub unknown: f64,
+    /// The memory looks at it only if it is told to, as at the parity of the commands.
+    pub is_extra: bool,
 }
 
 impl Line {
@@ -107,7 +109,12 @@ pub struct Bus {
 
 impl Bus {
     pub fn is_good(&self) -> bool {
-        self.lines.iter().all(Line::is_good) && self.open.is_empty()
+        self.numbers.is_some() && self.bad().next().is_none() && self.open.is_empty()
+    }
+
+    /// Lines without enough time, without those that the memory does not look at by itself.
+    pub fn bad(&self) -> impl Iterator<Item = &Line> {
+        self.lines.iter().filter(|l| !l.is_good() && !l.is_extra)
     }
 
     /// How long a bit of data lasts, in picoseconds.
@@ -219,7 +226,14 @@ pub fn check(advisor: &Advisor, board: &Board, options: &Options, models: Option
     let pin = |p: &MemoryPin, part: u32| advisor.roles.parts[part as usize].pads[p.pad as usize].function.to_uppercase();
     // A memory never sends its masks.
     let is_mask = |p: &MemoryPin, part: u32| pin(p, part).split('/').any(|n| n.contains("DM") || n.contains("DQM"));
-    plans.iter().map(|plan| plan.bus(&find, &|p| is_mask(p, plan.memory.part))).collect()
+    let what = |p: &MemoryPin, part: u32| Pin { is_mask: is_mask(p, part), is_extra: pin(p, part).split('/').any(|n| n.starts_with("PAR")) };
+    plans.iter().map(|plan| plan.bus(&find, &|p| what(p, plan.memory.part))).collect()
+}
+
+/// What the name of a pin says beside its duty.
+struct Pin {
+    is_mask: bool,
+    is_extra: bool,
 }
 
 /// How inexact a sender is before and after the middle of the bit, and what the reader asks for.
@@ -240,7 +254,7 @@ struct Found {
 }
 
 impl Plan<'_> {
-    fn bus<'s>(&self, find: &impl Fn(NetId, u32, u32) -> Option<&'s Sight>, is_mask: &dyn Fn(&MemoryPin) -> bool) -> Bus {
+    fn bus<'s>(&self, find: &impl Fn(NetId, u32, u32) -> Option<&'s Sight>, pin: &dyn Fn(&MemoryPin) -> Pin) -> Bus {
         let memory = self.memory;
         let numbers = numbers(memory.kind, self.speed.rate, self.volts);
         let mut bus = Bus {
@@ -273,7 +287,7 @@ impl Plan<'_> {
                 let (from, to, chips) = if is_read { (memory.part, controller, &reads) } else { (controller, memory.part, &writes) };
                 let Some(strobe) = strobe.and_then(|s| find(s.net, from, to)) else { continue };
                 let mut all = Vec::new();
-                for p in memory.of_lane(lane).filter(|p| p.duty == Duty::Data && !(is_read && is_mask(p))) {
+                for p in memory.of_lane(lane).filter(|p| p.duty == Duty::Data && !(is_read && pin(p).is_mask)) {
                     match find(p.net, from, to) {
                         Some(s) => all.push((s, chips.line(s, strobe, true))),
                         None => bus.open.push(p.net),
@@ -291,7 +305,8 @@ impl Plan<'_> {
                 match find(p.net, controller, memory.part) {
                     Some(s) => {
                         let found = takes.line(s, c, false);
-                        bus.lines.push(found.told(s, Duty::Command, None, channel, false, 0.0));
+                        let line = found.told(s, Duty::Command, None, channel, false, 0.0);
+                        bus.lines.push(Line { is_extra: pin(p).is_extra, ..line });
                     }
                     None => bus.open.push(p.net),
                 }
@@ -406,6 +421,7 @@ impl Found {
             is_shut: self.is_shut,
             loudest: s.noises.first().copied(),
             unknown: s.unknown,
+            is_extra: false,
         }
     }
 }
