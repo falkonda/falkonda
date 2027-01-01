@@ -10,6 +10,8 @@ use hayro_syntax::Pdf;
 use kurbo::{Affine, BezPath, PathEl, Point, Rect, Shape};
 use std::collections::HashMap;
 use std::fmt;
+use std::sync::mpsc::channel;
+use std::time::Duration;
 
 /// Letters that belong together. Places are in points from the top left corner, down.
 #[derive(Clone, PartialEq, Debug)]
@@ -104,12 +106,26 @@ fn is_endless(data: &[u8]) -> bool {
     steps > MOST_STEPS
 }
 
+/// Opens a file, unless that takes longer than any real one. In a damaged file the library looks for the parts at each
+/// place anew, and it can't be stopped: what it does then ends by itself some time later, and nobody waits for it.
+fn open(data: Vec<u8>) -> Result<Pdf, NotAPdf> {
+    const LONGEST: Duration = Duration::from_secs(10);
+    let (done, opened) = channel();
+    let thread = std::thread::Builder::new().name("pdf".to_owned()).stack_size(8 << 20);
+    let thread = thread.spawn(move || _ = done.send(Pdf::new(data)));
+    thread.map_err(|e| NotAPdf(e.to_string()))?;
+    match opened.recv_timeout(LONGEST) {
+        Ok(pdf) => pdf.map_err(|e| NotAPdf(format!("{e:?}"))),
+        Err(_) => Err(NotAPdf("it is damaged".to_owned())),
+    }
+}
+
 /// Reads all pages.
 pub fn read(data: Vec<u8>) -> Result<Vec<Page>, NotAPdf> {
     if is_endless(&data) {
         return Err(NotAPdf("it is damaged".to_owned()));
     }
-    let pdf = Pdf::new(data).map_err(|e| NotAPdf(format!("{e:?}")))?;
+    let pdf = open(data)?;
     let cache = InterpreterCache::new();
     let mut out = Vec::new();
     for page in pdf.pages().iter() {

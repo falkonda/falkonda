@@ -93,35 +93,26 @@ fn conflicts(r: &mut Report, pins: &[OnNet]) {
     if !r.wants(Kind::PinToPin) {
         return;
     }
-    let mut left: Vec<(usize, usize, Severity)> = Vec::new();
-    let mut involved = vec![false; pins.len()];
-    for (i, a) in pins.iter().enumerate() {
-        for (j, b) in pins.iter().enumerate().skip(i + 1) {
-            let bad = r.settings.between(a.pin.place.kind, b.pin.place.kind);
-            if bad != Severity::Ignore && !is_stacked(a, b) {
-                left.push((i, j, bad));
-                involved[i] = true;
-                involved[j] = true;
-            }
-        }
-    }
     // Every pin is reported once, together with the nearest one that it does not go with.
-    let mut order: Vec<usize> = (0..pins.len()).filter(|&i| involved[i]).collect();
+    let mut order: Vec<usize> = (0..pins.len()).collect();
     order.sort_by_key(|&i| -weight(pins[i].pin.place.kind));
+    let mut is_done = vec![false; pins.len()];
     for i in order {
         let own = pins[i];
+        is_done[i] = true;
         let mut nearest: Option<(usize, Severity)> = None;
         let mut distance: Option<f64> = None;
-        left.retain(|&(a, b, bad)| {
-            if a != i && b != i {
-                return true;
+        for other in (0..pins.len()).filter(|&o| !is_done[o]) {
+            let (a, b) = (&pins[i.min(other)], &pins[i.max(other)]);
+            let bad = r.settings.between(a.pin.place.kind, b.pin.place.kind);
+            if bad == Severity::Ignore || is_stacked(a, b) {
+                continue;
             }
-            let other = if a == i { b } else { a };
             if pins[other].sheet != own.sheet {
                 if distance.is_none() {
                     nearest = Some((other, bad));
                 }
-                return false;
+                continue;
             }
             let (p, q) = (own.fact.at, pins[other].fact.at);
             let d = ((p.x - q.x) as f64).hypot((p.y - q.y) as f64);
@@ -129,8 +120,7 @@ fn conflicts(r: &mut Report, pins: &[OnNet]) {
                 distance = Some(d);
                 nearest = Some((other, bad));
             }
-            false
-        });
+        }
         let Some((other, bad)) = nearest else { continue };
         let other = &pins[other];
         let message = format!(

@@ -113,6 +113,41 @@ fn a_data_sheet_of_remarks() {
     reads("data-sheet", "pdf", format!("%PDF-1.7\n{}", "<% 0 %bj] 25 ".repeat(80_000)));
 }
 
+/// A part with thousands of gates, all with one name, and each with a pin for the supply.
+#[test]
+fn a_part_of_many_gates() {
+    let gates = "<gate name=\"A\" symbol=\"S\" x=\"0\" y=\"0\"/>".repeat(3000);
+    reads("eagle", "sch", many_gates(&gates));
+    let gates: String = (0..3000).map(|i| format!("<gate name=\"{i}\" symbol=\"S\" x=\"0\" y=\"0\"/>")).collect();
+    reads("eagle", "sch", many_gates(&gates));
+}
+
+#[test]
+fn a_gate_in_many_places() {
+    let pins: String = (0..40).map(|i| format!("<pin name=\"{i}\" x=\"0\" y=\"{i}\" direction=\"out\"/>")).collect();
+    let file = many_gates("<gate name=\"Z\" symbol=\"S\" x=\"0\" y=\"0\"/>").replace("</symbol>", &format!("{pins}</symbol>"));
+    let instance = "<instance part=\"U1\" gate=\"Z\" x=\"0\" y=\"0\"/>";
+    reads("eagle", "sch", file.replace(instance, &instance.repeat(3000)));
+}
+
+fn many_gates(gates: &str) -> String {
+    format!(
+        "<?xml version=\"1.0\" encoding=\"utf-8\"?><!DOCTYPE eagle SYSTEM \"eagle.dtd\"><eagle version=\"9.6.2\"><drawing><schematic>\
+        <libraries><library name=\"L\"><packages><package name=\"P\"/></packages><symbols><symbol name=\"S\">\
+        <pin name=\"V\" x=\"0\" y=\"0\" direction=\"pwr\"/><pin name=\"O\" x=\"0\" y=\"5.08\" direction=\"out\"/></symbol></symbols>\
+        <devicesets><deviceset name=\"D\"><gates>{gates}</gates><devices><device name=\"\"><technologies><technology name=\"\"/></technologies>\
+        </device></devices></deviceset></devicesets></library></libraries><parts><part name=\"U1\" library=\"L\" deviceset=\"D\" device=\"\"/></parts>\
+        <sheets><sheet><instances><instance part=\"U1\" gate=\"Z\" x=\"0\" y=\"0\"/></instances><nets><net name=\"N\"><segment>\
+        <pinref part=\"U1\" gate=\"A\" pin=\"V\"/></segment></net></nets></sheet></sheets></schematic></drawing></eagle>"
+    )
+}
+
+/// Each remark made the reader look for an end through the whole rest.
+#[test]
+fn a_gerber_file_of_remarks() {
+    reads("gerber", "gbr", format!("%FSLAX46Y46*%%MOMM*%{}M02*", "G04 a*".repeat(150_000)));
+}
+
 /// An ellipse that goes around a billion times.
 #[test]
 fn round_and_round() {
