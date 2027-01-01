@@ -491,8 +491,6 @@ fn glyphs(pale: &Mask, per_mm: f64) -> Mask {
 /// lie right on copper without a gap around them.
 fn metal(pale: &Mask, lacquer: &Mask, over: &Gray, red: &Gray, blue: &Gray, per_mm: f64) -> Mask {
     let (w, h) = (pale.w, pale.h);
-    let depth = pale.depth();
-    // What is this thin is surely print, and shows its colour.
     // Holes belong to their pads, or a ring would look like a stroke.
     let filled = {
         let gaps = pale.not().spots(false);
@@ -501,14 +499,16 @@ fn metal(pale: &Mask, lacquer: &Mask, over: &Gray, red: &Gray, blue: &Gray, per_
         let is_hole: Vec<bool> = gaps.all.iter().zip(&coated).map(|(g, c)| (g.size as f64) < (per_mm * 6.5).powi(2) && c * 2 < g.size && g.x.0 > 0 && g.y.0 > 0 && g.x.1 + 1 < w && g.y.1 + 1 < h).collect();
         Mask { w, h, v: (0..w * h).into_par_iter().map(|i| pale.v[i] || gaps.of[i] != 0 && is_hole[gaps.of[i] as usize - 1]).collect() }
     };
+    let depth = filled.depth();
     let glyphs = glyphs(&filled, per_mm);
+    // What is this thin is surely print, and shows its colour.
     let thick = pale.opened(per_mm * 0.085).grown(1.0);
     let ink: Vec<usize> = (0..w * h).step_by(3).filter(|i| pale.v[*i] && !thick.v[*i] && depth.v[*i] > (per_mm * 0.035).max(1.5) as f32).collect();
     let has_ink = ink.len() > 200;
     let of_ink = |g: &Gray| median(ink.iter().map(|i| g.v[*i]).collect());
     let (ink_over, ink_red, ink_blue) = (of_ink(over), of_ink(red), of_ink(blue));
     // Strokes may run into pads: what is thicker than a stroke is looked at apart from it.
-    let core = filled.opened(per_mm * 0.105).grown(per_mm * 0.03 + 1.0).with(pale, |a, b| a && b);
+    let core = filled.opened(per_mm * 0.105).grown(per_mm * 0.03 + 1.0).with(&filled, |a, b| a && b);
     let parts = {
         let mut a = core.spots(true);
         let b = pale.with(&core, |a, b| a && !b).closed(per_mm * 0.03).with(&core, |a, b| a && !b).spots(true);
