@@ -113,6 +113,7 @@ fn work(board: &Board, parts: &HashSet<NodeId>, asked: &Receiver<Asked>, tell: &
         let told = match ask {
             Asked::Show(pattern) => Told::Shown(show(board, parts, &pattern).map(Box::new)),
             Asked::Put(found) => {
+                let found = Spreading::clone(&found).with_drivers(board).map_or(found, Box::new);
                 let mut new = board.clone();
                 let is_put = found.in_way.is_empty() || new.edit(LABEL, |e| found.apply(e)).is_ok();
                 let way = if found.in_way.is_empty() || !is_put { None } else { make_way(&new, &found.in_way) };
@@ -579,6 +580,7 @@ impl App {
             all.join(", ")
         };
         let in_way = names(&found.in_way);
+        let drivers = names(&found.drivers.iter().map(|d| d.0).collect::<Vec<_>>());
         let mut words = format!("{} parts in place: {}", found.moves.len(), found.spreads[0].pattern);
         let nodes: Vec<NodeId> = found.moves.iter().map(|m| m.0).collect();
         let mut is_done = false;
@@ -599,6 +601,9 @@ impl App {
             words += &format!(". {in_way} made way");
         } else if !in_way.is_empty() {
             words += &format!(". No other place was found for {in_way}, which lie under it now");
+        }
+        if !drivers.is_empty() {
+            words += &format!(". {drivers} moved along with them");
         }
         if gone > 0 {
             words += &format!(". Their old tracks are gone, {} lays new ones", self.keys_for(Command::Route));

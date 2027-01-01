@@ -258,6 +258,9 @@ pub fn complete(
 ) -> Result<(Board, Option<Doubt>), EditError> {
     let mut placed = Cow::Borrowed(placed);
     if board.footprints.iter().any(|f| !f.pads.is_empty()) {
+        // Nothing happens here if the search for places has laid them already.
+        let roles = Roles::of(&board);
+        ecad_lamp::lay_lights(&mut board, &roles)?;
         watch.begin("laying what is still open");
         let mut has_areas = board.zones.iter().any(|z| z.keepout.is_none());
         let rules = Rules::load(&board, &Places::new(&board));

@@ -44,14 +44,17 @@ pub fn run(file: &str, words: &[&str]) -> Outcome {
         tell(&board, &all, beam, wall, is_json);
         return Ok(ExitCode::SUCCESS);
     }
-    let found = spread_anew(&board, (!parts.is_empty()).then_some(&parts), pattern.as_ref())?;
+    let found = spread_anew(&board, (!parts.is_empty()).then_some(&parts), pattern.as_ref())?.with_drivers(&board)?;
     if let Some(n) = pattern.as_ref().and_then(Pattern::places).filter(|n| *n != found.moves.len() && !is_json) {
         println!("this pattern is counted for {n} parts and there are {}: spread as {}", found.moves.len(), found.spreads[0].pattern);
     }
     let before = board.clone();
     let old = found.old_tracks(&board);
     board.edit("Pattern", |e| found.apply(e))?;
-    let mut moved: HashSet<NodeId> = found.moves.iter().map(|m| m.0).collect();
+    let mut moved: HashSet<NodeId> = found.moves.iter().chain(&found.drivers).map(|m| m.0).collect();
+    if !is_json && !found.drivers.is_empty() {
+        println!("moved along with them: {}", names(&board, &found.drivers.iter().map(|m| m.0).collect::<Vec<_>>()));
+    }
     if !is_json && !old.is_empty() {
         println!("{} old tracks, vias and heat areas of these parts are gone{}", old.len(), if routes { "" } else { "; --route lays new ones" });
     }

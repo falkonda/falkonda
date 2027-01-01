@@ -10,9 +10,9 @@ use ecad_geom::{Angle, MM, Pt, Rect, Vec2};
 use ecad_pattern::{Ask, Even, Group, Kind as How, Pattern, Spot, groups, lay, size};
 use ecad_poly::PolySet;
 use ecad_roles::{Kind, Roles};
-use ecad_shape::closed::courtyard;
+use ecad_shape::closed::{board_area, courtyard};
 use ecad_sexpr::NodeId;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// Equal parts that got their places together.
 #[derive(Clone, Debug)]
@@ -252,6 +252,38 @@ fn companions(board: &Board, w: &Wanted, places: &HashMap<usize, Wish>, parts: &
     found.into_iter().map(|(i, (at, turned))| {
         let to = at - corner;
         (i, Wish { spot: Some(At::At(fine(to.x, 1000.0), fine(to.y, 1000.0))), side: None, turned: Some(fine(turned, 100.0)) })
+    }).collect()
+}
+
+/// New places for what drives the lights of a board that is there, once these have theirs. Nothing if it is no simple
+/// lamp. Plugs stay where they are unless they are `in_way`, as a case or a cable may wait for them there.
+pub(crate) fn drivers(board: &Board, lights: &HashSet<NodeId>, in_way: &[NodeId]) -> Vec<(NodeId, Pt, Angle)> {
+    let roles = Roles::of(board);
+    let all = groups(board, &roles, &|f| !lights.contains(&f.node));
+    let ([group], area) = (&all[..], board_area(board, 10_000)) else { return Vec::new() };
+    let is_lamp = group.parts.iter().all(|&i| roles.parts[i].kind == Kind::Led && board.footprints[i].side == Layer::F_CU);
+    if !is_lamp || !area.is_good {
+        return Vec::new();
+    }
+    let pose = |i: &usize| {
+        let t = &board.footprints[*i].transform;
+        (t.translate.vec().scaled(1.0 / f64::from(MM)), t.rotate.0)
+    };
+    let poses: Vec<_> = group.parts.iter().map(pose).collect();
+    let others = (0..board.footprints.len()).filter(|i| !group.parts.contains(i) && !board.footprints[*i].pads.is_empty());
+    let (fixed, free): (Vec<usize>, Vec<usize>) = others.partition(|&i| {
+        let (f, kind) = (&board.footprints[i], roles.parts[i].kind);
+        let stays = kind == Kind::MountingHole || kind == Kind::Connector && !in_way.contains(&f.node);
+        stays || f.locked || has_place(f) || f.side != Layer::F_CU
+    });
+    let plugs = fixed.iter().chain(&free).filter(|i| roles.parts[**i].kind == Kind::Connector);
+    let plugs: Vec<(usize, Option<u8>)> = plugs.map(|&i| (i, crate::edge::facing(&board.footprints[i], Kind::Connector).map(|f| f.quarter))).collect();
+    let own = group.own.unwrap_or(0.0);
+    let ask = ecad_lamp::Companions {
+        board, roles: &roles, lights: &group.parts, poses: &poses, strings: &group.strings, own, area: &area.area, free: &free, fixed: &fixed, holes: 0, plugs: &plugs,
+    };
+    ecad_lamp::companions(&ask).unwrap_or_default().into_iter().map(|(i, (at, turned))| {
+        (board.footprints[i].node, at.scaled(f64::from(MM)).round(), Angle(fine(turned, 100.0)))
     }).collect()
 }
 

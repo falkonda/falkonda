@@ -171,7 +171,8 @@ pub fn companions(ask: &Companions) -> Option<Vec<(usize, Pose)>> {
     let clusters = clusters(ask, &bodies)?;
     // Of rows one in the middle, as those at the ends have screws beside them.
     let lead = if frame == Frame::Flat { ask.strings.len() / 2 } else { 0 };
-    let motions = motions(ask, lead)?;
+    // Strings that do not lie alike each get their own places.
+    let motions = motions(ask, lead).unwrap_or_default();
     let rule = Rule::of(ask.board);
     let mut inner = ask.area.clone();
     inner.inflate(-(rule.edge * f64::from(MM)) as i32, ecad_poly::Corners::RoundAll, 10_000);
@@ -321,13 +322,16 @@ impl Plan<'_> {
         for (&i, pose) in ask.lights.iter().zip(ask.poses) {
             self.learn(&mut known, i, *pose);
         }
+        ask.fixed.iter().for_each(|&i| self.learn(&mut known, i, Body::pose(ask.board, i)));
         let mut rest: Vec<usize> = ask.free.iter().copied().filter(|i| !self.clusters.iter().any(|c| c.contains(i))).collect();
         rest.sort_by(|a, b| self.bodies[*b].size().total_cmp(&self.bodies[*a].size()));
         // The largest of the others, mostly a plug, stands in the middle of a round lamp, and all strings are as far from it.
         let starts: Vec<Vec<(usize, Pose)>> = match (self.frame, rest.first()) {
             (Frame::Round(middle), Some(&i)) => {
                 let all = [0.0, 90.0, 180.0, 270.0].map(|a| (i, self.bodies[i].around(middle, a)));
-                all.into_iter().filter(|(i, p)| self.is_free(*i, *p, &[])).map(|p| vec![p]).collect()
+                let all: Vec<_> = all.into_iter().filter(|(i, p)| self.is_free(*i, *p, &[])).map(|p| vec![p]).collect();
+                // The plug is there already on a board that somebody made.
+                if all.is_empty() { vec![Vec::new()] } else { all }
             }
             _ => vec![Vec::new()],
         };
@@ -407,28 +411,48 @@ impl Plan<'_> {
     fn with_clusters(&self, start: &[(usize, Pose)], known: &Known) -> Vec<Vec<(usize, Pose)>> {
         let Some(first) = self.clusters.get(self.lead).filter(|c| !c.is_empty()) else { return vec![start.to_vec()] };
         // The one with the most pads leads.
-        let mut order = first.clone();
-        order.sort_by_key(|i| std::cmp::Reverse(self.bodies[*i].pins.len()));
-        let ends: Vec<Vec2> = self.bodies[order[0]].pins.iter().filter(|p| self.ask.roles.kind(NetId(p.net)) == NetKind::Signal)
-            .filter_map(|p| known.get(&p.net)?.first().copied()).collect();
-        let around = ends.first().copied().unwrap_or(self.ask.poses[(self.lead + 1) * self.ask.strings[0] - 1].0);
-        let places = self.places(around, 18.0);
-        let is_round = matches!(self.frame, Frame::Round(_));
+        let sorted = |own: &[usize]| {
+            let mut order = own.to_vec();
+            order.sort_by_key(|i| std::cmp::Reverse(self.bodies[*i].pins.len()));
+            order
+        };
+        let order = sorted(first);
+        let near = |i: usize| {
+            let mut ends = self.bodies[i].pins.iter().filter(|p| self.ask.roles.kind(NetId(p.net)) == NetKind::Signal);
+            let at = ends.find_map(|p| known.get(&p.net)?.first().copied());
+            match self.frame {
+                // From an outer ring it is far to the middle.
+                Frame::Round(middle) if self.motions.is_empty() => self.places(middle, self.core.max(18.0)),
+                _ => self.places(at.unwrap_or(self.ask.poses[0].0), 18.0),
+            }
+        };
+        let places = near(order[0]);
+        let is_round = matches!(self.frame, Frame::Round(_)) && !self.motions.is_empty();
         let spread = |own: &[(usize, Pose)]| -> Vec<(usize, Pose)> {
             let copies = (0..self.clusters.len()).filter(|k| is_round && *k != self.lead).flat_map(|k| self.copy(own, k, Vec2::default()));
             start.iter().copied().chain(own.iter().copied()).chain(copies).collect()
         };
         let leaders = self.best(order[0], &places, known, start, is_round, TRIED);
 
-        let one = |lead: Pose| {
-            let mut own = vec![(order[0], lead)];
-            let mut known = known.clone();
-            self.learn(&mut known, order[0], lead);
+        // All of a string around the place of the one that leads.
+        let rest = |known: &mut Known, own: &mut Vec<(usize, Pose)>, order: &[usize], lead: Pose| {
+            self.learn(known, order[0], lead);
+            own.push((order[0], lead));
             for &i in &order[1..] {
                 let near = self.places(lead.0, self.bodies[order[0]].longest() + 2.0 * self.bodies[i].longest() + 3.0);
-                let pose = *self.best(i, &near, &known, &spread(&own), is_round, 1).first()?;
-                self.learn(&mut known, i, pose);
+                let pose = *self.best(i, &near, known, &spread(own), is_round, 1).first()?;
+                self.learn(known, i, pose);
                 own.push((i, pose));
+            }
+            Some(())
+        };
+        let one = |lead: Pose| {
+            let (mut own, mut known) = (Vec::new(), known.clone());
+            rest(&mut known, &mut own, &order, lead)?;
+            for k in (0..self.clusters.len()).filter(|k| self.motions.is_empty() && *k != self.lead) {
+                let order = sorted(&self.clusters[k]);
+                let lead = *self.best(order[0], &near(order[0]), &known, &spread(&own), false, 1).first()?;
+                rest(&mut known, &mut own, &order, lead)?;
             }
             Some(spread(&own))
         };
@@ -446,13 +470,19 @@ impl Plan<'_> {
     /// The drivers of all rows beside what is there already. Each moves on a little if something is in its way, such as the
     /// plug or a screw in the corner. Those nearest to the plug go first, so that they can push on the others.
     fn with_copies(&self, mut all: Vec<(usize, Pose)>, own: &[(usize, Pose)]) -> Option<Vec<(usize, Pose)>> {
-        let place = |k: usize| self.copy(own, k, Vec2::default()).first().map_or(Vec2::default(), |c| c.1.0);
-        let plug = all.first().map(|p| p.1.0);
+        let place = |k: usize| if self.motions.is_empty() { Vec2::default() } else { self.copy(own, k, Vec2::default()).first().map_or(Vec2::default(), |c| c.1.0) };
+        let there = self.ask.plugs.iter().find(|p| self.ask.fixed.contains(&p.0)).map(|p| Body::pose(self.ask.board, p.0));
+        let plug = all.first().map(|p| p.1).or(there).map(|p| p.0);
         let mut order: Vec<usize> = (0..self.clusters.len()).collect();
         order.sort_by(|a, b| {
             let far = |k: usize| plug.map_or(0.0, |p| (place(k) - p).length());
             far(*a).total_cmp(&far(*b))
         });
+        if self.motions.is_empty() {
+            let is_good = own.iter().all(|(i, p)| self.is_free(*i, *p, &all));
+            all.extend(own);
+            return is_good.then_some(all);
+        }
         for k in order {
             let ways = (0..=AWAY).flat_map(|n| WAYS.map(|w| Vec2::new(w[0], w[1]).scaled(f64::from(n) * STEP)));
             let found = ways.map(|by| self.copy(own, k, by)).find(|c| c.iter().all(|(i, p)| self.is_free(*i, *p, &all)))?;
@@ -465,9 +495,11 @@ impl Plan<'_> {
     fn with_rest(&self, mut own: Vec<(usize, Pose)>, rest: &[usize]) -> Option<Vec<(usize, Pose)>> {
         let mut known = Known::new();
         own.iter().for_each(|(i, p)| self.learn(&mut known, *i, *p));
+        self.ask.fixed.iter().for_each(|&i| self.learn(&mut known, i, Body::pose(self.ask.board, i)));
         // Around the plug, whatever else there is.
-        let plug = self.ask.plugs.first().and_then(|p| own.iter().find(|o| o.0 == p.0));
-        let start = plug.or(own.first().filter(|o| Some(&o.0) == rest.first())).map(|o| o.1.0);
+        let there = |i: usize| self.ask.fixed.contains(&i).then(|| (i, Body::pose(self.ask.board, i)));
+        let plug = self.ask.plugs.first().and_then(|p| own.iter().find(|o| o.0 == p.0).copied().or(there(p.0)));
+        let start = plug.or(own.first().filter(|o| Some(&o.0) == rest.first()).copied()).map(|o| o.1.0);
         for &i in rest {
             if own.iter().any(|o| o.0 == i) {
                 continue;

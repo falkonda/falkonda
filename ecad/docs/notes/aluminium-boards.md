@@ -9,8 +9,10 @@ aluminium" where the copper layers are chosen in the window.
 - What must not be there is held back in ways that KiCad knows as well: an area over the back without copper and vias (`AREA`), and rules
   for edges and holes in `.kicad_dru` between two marks (`rules.rs`). Rules of a person outside the marks stay. The window writes and removes them
   when it saves (`ecad_metal::keep`).
-- `check` finds all of it by itself: vias, legs and plated holes, copper or parts on the back, copper too close to the bare edge or a hole
-  (0.5 mm), holes too small (0.8 mm). Each has a test in `metal/tests/forbidden.rs`.
+- `check` finds all of it by itself: vias, legs and plated holes, copper or parts on the back, copper too close to the bare edge (0.8 mm) or a hole
+  (0.5 mm), copper under the head of a screw, holes too small (0.8 mm). Each has a test in `metal/tests/forbidden.rs`.
+- The head of a screw presses on the mask, and a scratch there shorts copper to the metal. So unplated holes keep 1.7 mm (from 2.6 mm on), 1.9 mm (3.1) or
+  2.4 mm (4.2): M2.5, M3 and M4 with a washer of DIN 125. The numbers stand once, in `board/src/stackup.rs` (`METAL_HOLE`, `METAL_EDGE`, `METAL_HEADS`).
 - Files for the factory have no layers of the back, and say the material, thickness, insulation, W/mK and colour (job file, IPC-2581, ODB++, drawing).
 
 ## Mains
@@ -27,11 +29,11 @@ value of its material and no test of the finished board; and that somebody quali
 
 ## Heat
 `heat/tests/warmth.rs`: within 10 % of the published values in Cree's "Optimizing PCB thermal performance", within 3 % of an own sum for a disc. The round lamp at
-3.75 W: LEDs at 88 to 89 °C on aluminium, 124 to 132 °C on two layers of FR4. Not measured on a real board.
+3.75 W of the first version: LEDs at 88 to 89 °C on aluminium, 124 to 132 °C on two layers of FR4. Lamps of today: [patterns](patterns.md). Not measured on a real board.
 
 ## Factories, read on 2026-12-31
 JLCPCB: one layer, 0.8 to 1.6 mm, 35 µm, 1 W/mK, drills from 0.65 mm, white or black. PCBWay: 1 to 3 W/mK, drills from 0.8 mm, price of two layers on asking. Copper to the
-edge 0.3 mm milled and 0.5 mm scored at LeitOn; we take 0.5. The others in `ecad factory` don't make them or say nothing.
+edge 0.3 mm milled and 0.5 mm scored at LeitOn; we take 0.8, as lamps that are sold do (0.8 to 1.6 mm). The others in `ecad factory` don't make them or say nothing.
 
 ## Next
 - Price in "What it costs", two layers on metal as a kind of its own, copper cores.

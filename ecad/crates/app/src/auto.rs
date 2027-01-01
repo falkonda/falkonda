@@ -10,7 +10,7 @@ use ecad_compute::Compute;
 use ecad_compute::Watch;
 use ecad_finish::{marked, ready};
 use ecad_geom::Rect;
-use ecad_roles::Drawn;
+use ecad_roles::{Drawn, Roles};
 use ecad_rules::Rules;
 use ecad_schematic::Design;
 use ecad_shape::Places;
@@ -212,14 +212,21 @@ fn work(
     } else {
         Vec::new()
     };
+    // The lights of a lamp in rings or rows, before anything else.
+    let roles = Roles::of(&bare);
+    let lamp = is_whole && !wishes.shape_tracks() && ecad_lamp::lay_lights(&mut bare, &roles)?.tracks > 0;
     let rules = Rules::load(&bare, &Places::new(&bare));
     let strong_note = (!strong.is_empty()).then(|| format!("The areas of copper join {} well, for much current or heat", strong.join(", ")));
     let mut found = route_as_wished(&bare, &rules, &wishes, compute, watch);
     let mut lengths = (0, 0);
-    board.edit(LABEL, |e| {
-        e.delete(&old)?;
-        found.copper.store(e, &bare.nets)
-    })?;
+    board.edit(LABEL, |e| e.delete(&old))?;
+    if lamp {
+        was.get_or_insert_with(|| plain.clone());
+        let roles = Roles::of(&board);
+        ecad_lamp::lay_lights(&mut board, &roles)?;
+    }
+    let fixed = board.tracks.iter().map(|t| t.node).collect();
+    board.edit(LABEL, |e| found.copper.store(e, &bare.nets))?;
     ecad_flex::lay_new(&mut board, &found.copper.nets())?;
     if !wishes.no_lengths && !watch.is_stopped() {
         watch.begin("matching the lengths of fast signals");
@@ -228,7 +235,7 @@ fn work(
     let mut bridges = None;
     if is_whole {
         let mut done = board.clone();
-        let fixed = bare.tracks.iter().map(|t| t.node).collect();
+
         let (is_changed, said) = ecad_finish::after_routes(&mut done, &mut found.open, &fixed, is_bare, &lifted, compute, watch)?;
         bridges = said;
         if is_changed {

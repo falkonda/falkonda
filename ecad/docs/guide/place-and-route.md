@@ -34,12 +34,13 @@ stay on top. *Top only* hides it.
 
 ![The tool Pattern on a round lamp](../pictures/pattern.webp)
 
-A board with many LEDs is taken for a lamp: they are spread evenly by themselves, one string after the other, and all other parts
-find their place around them. To change it, or for buttons and sensors:
+A board with many LEDs is taken for a lamp, and comes out the way lamp makers build them: each string has its own part of the board, the LEDs stand
+evenly, plug and drivers stand together in the middle or at the side, and copper covers the whole front to carry the heat away. To
+change it, or for buttons and sensors:
 
 1. Choose the parts, or none for the LEDs of a lamp, and take **Pattern** in the step *Place*.
 2. Pick rings, grid, row, along the edge or even, and set the numbers, or pull at one of the parts. The picture follows.
-3. **Put them there** moves them. One undo takes it back. Lay the tracks again with **Autoroute**.
+3. **Put them there** moves them, and the drivers of a lamp along with them. That takes a few seconds, and one undo takes it back. Lay the tracks again with **Autoroute**.
 
 It says how far it is from one to the next, and from which distance a wall shows no single lights. The pattern is kept: with other numbers
 later, all of them move. How many there are comes from the schematic: draw four more there, press `F8`, and all of them move closer

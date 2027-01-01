@@ -22,6 +22,8 @@ pub struct Spreading {
     pub moves: Vec<(NodeId, Pt, Angle)>,
     /// Parts outside the patterns that would lie under one of theirs.
     pub in_way: Vec<NodeId>,
+    /// What drives the lights of a lamp, with the places that fit theirs. Empty before [`Spreading::with_drivers`].
+    pub drivers: Vec<(NodeId, Pt, Angle)>,
     /// What stands in the field of its parts afterwards, if somebody chose the parts or the pattern.
     words: Option<String>,
 }
@@ -62,7 +64,7 @@ pub fn spread_anew(board: &Board, parts: Option<&HashSet<NodeId>>, pattern: Opti
         }
         all[0].pattern = p.clone();
     }
-    let mut out = Spreading { spreads: Vec::new(), moves: Vec::new(), in_way: Vec::new(), words: None };
+    let mut out = Spreading { spreads: Vec::new(), moves: Vec::new(), in_way: Vec::new(), drivers: Vec::new(), words: None };
     let mut covered = PolySet::new();
     let members: HashSet<usize> = all.iter().flat_map(|g| g.parts.iter().copied()).collect();
     for g in all {
@@ -142,6 +144,17 @@ fn yard(f: &Footprint) -> PolySet {
 }
 
 impl Spreading {
+    /// Gives the drivers of a lamp new places too, as those they have belong to the old pattern. This searches for a while.
+    pub fn with_drivers(mut self, board: &Board) -> Result<Spreading, EditError> {
+        if self.is_change(board) {
+            let mut new = board.clone();
+            new.edit("Pattern", |e| self.apply(e))?;
+            self.drivers = crate::pattern::drivers(&new, &self.moves.iter().map(|m| m.0).collect(), &self.in_way);
+            self.in_way.retain(|n| !self.drivers.iter().any(|d| d.0 == *n));
+        }
+        Ok(self)
+    }
+
     /// How the light of the parts falls on a wall so many millimetres away: the darkest place compared with the brightest.
     pub fn light(&self, beam: Beam, away: f64) -> f64 {
         let all: Vec<_> = self.spreads.iter().flat_map(|s| s.spots.iter().map(|s| s.at)).collect();
@@ -155,7 +168,7 @@ impl Spreading {
 
     /// The tracks and vias that hang on parts which move. They have to be laid anew.
     pub fn old_tracks(&self, board: &Board) -> Vec<NodeId> {
-        let moved: HashSet<NodeId> = self.moves.iter().filter(|m| is_change(board, m)).map(|m| m.0).collect();
+        let moved: HashSet<NodeId> = self.moves.iter().chain(&self.drivers).filter(|m| is_change(board, m)).map(|m| m.0).collect();
         let nets: HashSet<_> = board.footprints.iter().filter(|f| moved.contains(&f.node)).flat_map(|f| f.pads.iter().map(|p| p.net)).collect();
         let tracks = board.tracks.iter().filter(|t| nets.contains(&t.net)).map(|t| t.node);
         let heat = board.zones.iter().filter(|z| z.keepout.is_none() && z.name == HEAT).map(|z| z.node);
@@ -167,8 +180,8 @@ impl Spreading {
     pub fn apply(&self, e: &mut Edit) -> Result<(), EditError> {
         let old = self.old_tracks(e.board());
         e.delete(&old)?;
-        for m @ (node, to, angle) in &self.moves {
-            if let Some(words) = &self.words {
+        for (m @ (node, to, angle), is_driver) in self.moves.iter().map(|m| (m, false)).chain(self.drivers.iter().map(|m| (m, true))) {
+            if let Some(words) = self.words.as_ref().filter(|_| !is_driver) {
                 e.set_field(*node, ecad_pattern::FIELD, words)?;
             }
             let Some(f) = e.board().footprints.iter().find(|f| f.node == *node) else { continue };

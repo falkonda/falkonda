@@ -17,6 +17,7 @@ path = "src/main.rs"
 ecad-save.workspace = true
 ecad-sexpr.workspace = true
 ecad-advice.workspace = true
+ecad-lamp.workspace = true
 ecad-pattern.workspace = true
 ecad-arrange.workspace = true
 ecad-autoroute.workspace = true

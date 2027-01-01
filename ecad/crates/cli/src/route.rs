@@ -3,6 +3,7 @@ use ecad_autoroute::{Open, route_as_wished, strip};
 use ecad_board::Board;
 use ecad_compute::{Choice, Compute, Watch};
 use ecad_geom::{Pt, Rect};
+use ecad_roles::Roles;
 use ecad_rules::Rules;
 use ecad_shape::Places;
 use std::io::{IsTerminal, Write};
@@ -175,6 +176,9 @@ pub fn run(words: &[&str]) -> crate::Outcome {
     if again {
         wishes.before = strip(&mut board)?;
     }
+    // The lights of a lamp in rings or rows, before anything else.
+    let roles = Roles::of(&board);
+    let lamp = if is_whole && !wishes.shape_tracks() { ecad_lamp::lay_lights(&mut board, &roles)? } else { Default::default() };
     rules = Rules::load(&board, &Places::new(&board));
     let fixed = board.tracks.iter().map(|t| t.node).collect();
     let (mut found, is_stopped) = follow(seconds, |watch| route_as_wished(&board, &rules, &wishes, &compute, watch));
@@ -199,6 +203,9 @@ pub fn run(words: &[&str]) -> crate::Outcome {
     crate::files::save(&board, out)?;
 
     notes.iter().chain(&found.notes).for_each(|n| println!("note: {n}"));
+    if lamp.tracks > 0 {
+        println!("{} tracks for the lights, in rings or rows, and what belongs to them", lamp.tracks);
+    }
     if !strong.is_empty() {
         println!("joined well to their areas of copper, for much current or heat: {}", strong.join(", "));
     }

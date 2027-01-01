@@ -96,3 +96,17 @@ fn a_panel_has_straight_rows_and_its_plug_at_the_side() {
     let areas = board.zones.iter().filter(|z| z.name == ecad_finish::HEAT).count();
     assert!(areas >= 24, "{areas}");
 }
+
+#[test]
+fn drivers_and_copper_follow_lights_that_are_laid_anew() {
+    let (folder, was) = made("anew", &script(3, 6, "JST_PH_B2B-PH-SM4-TB_1x02-1MP_P2.00mm_Vertical", 0), "circle 60");
+    let said = ecad(&["pattern", "lamp/lamp.kicad_pcb", "rings", "12", "6", "across", "46", "--route"], &folder.0);
+    assert!(said.contains("moved along with them: C1, R1, R2, R3, U1, U2, U3"), "{said}");
+    let board = Board::open(&folder.0.join("lamp/lamp.kicad_pcb")).unwrap();
+    assert!(board.vias.is_empty() && board.footprints.iter().all(|f| !f.reference().starts_with("JP")), "no bridges");
+    assert_eq!(ecad_metal::check(&board), []);
+    assert_eq!(place(&was, "J1"), place(&board, "J1"), "a plug stays where it is");
+    // Every step from light to light, the supply and the way back are areas of copper.
+    let areas = board.zones.iter().filter(|z| z.name == ecad_finish::HEAT).count();
+    assert!(areas >= 18, "{areas}");
+}
