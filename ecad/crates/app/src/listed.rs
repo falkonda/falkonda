@@ -9,6 +9,7 @@ use crate::theme::{self, Color};
 use crate::ui::{Area, Side, id, text};
 use ecad_blocks::list::{CHOICES, Choice, Group, List, Plan, Planner, read};
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 const WIDE: f32 = 900.0;
 /// What comes of it, on the right.
@@ -21,6 +22,9 @@ const LINE: f32 = 18.0;
 const EXAMPLE: &str = "ESP32, USB-C, battery with charger, temperature, small display, two buttons";
 /// What batteries of such boards usually hold, in mAh.
 const CELLS: [f64; 9] = [100.0, 250.0, 400.0, 500.0, 1000.0, 1500.0, 2000.0, 3000.0, 5000.0];
+
+/// Designs that open in a tab of their own, where another app goes on to the finished board.
+static ELSEWHERE: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
 
 pub(crate) struct Listed {
     asked: Line,
@@ -119,6 +123,11 @@ impl App {
     /// Goes on to the finished board as soon as the new project is open.
     pub(crate) fn follow_listed(&mut self) {
         let is_open = |p: &PathBuf| self.doc.as_ref().is_some_and(|d| d.path.with_extension("") == p.with_extension(""));
+        if let (Ok(mut all), None) = (ELSEWHERE.lock(), &self.goes_on)
+            && let Some(i) = all.iter().position(is_open)
+        {
+            self.goes_on = Some(all.swap_remove(i));
+        }
         if self.goes_on.as_ref().is_some_and(is_open) && !self.is_loading() && !self.is_loading_other() && !self.is_at_start() {
             self.goes_on = None;
             self.run(Command::Whole);
@@ -266,10 +275,13 @@ impl App {
         match ecad_finish::create_from(place, list, true) {
             Ok(made) => {
                 self.at_start = false;
-                if whole {
-                    self.goes_on = Some(made.schematic.clone());
+                let beside = self.goes_beside(&made.schematic);
+                match (whole, beside, ELSEWHERE.lock()) {
+                    (true, true, Ok(mut all)) => all.push(made.schematic.clone()),
+                    (true, ..) => self.goes_on = Some(made.schematic.clone()),
+                    _ => {}
                 }
-                if self.goes_beside(&made.schematic) {
+                if beside {
                     let design = crate::desk::Beside { path: made.schematic, is_new: true };
                     self.requests.push(crate::app::Request::Beside(design));
                 } else {
