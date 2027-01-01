@@ -108,6 +108,8 @@ pub struct Language {
     pub plural: Plural,
     pub decimal: Option<char>,
     pub is_right_to_left: bool,
+    /// What its keyboards and sentences call what the program joins itself: `Ctrl`, `Shift`, `and`.
+    small: HashMap<String, String>,
     texts: HashMap<String, Vec<Entry>>,
     /// Everyday words by which one looks for something.
     usual: HashMap<String, Vec<String>>,
@@ -130,6 +132,7 @@ impl Language {
     /// name: Deutsch
     /// plural: one
     /// decimal: ,
+    /// small: and = und, Ctrl = Strg, Page Up = Bild auf
     ///
     /// # A remark.
     /// Autoroute
@@ -166,6 +169,10 @@ impl Language {
                 },
                 What::Head("decimal", value) => self.decimal = value.chars().next().filter(|c| *c != '.'),
                 What::Head("direction", value) => self.is_right_to_left = value == "right to left",
+                What::Head("small", value) => {
+                    let all = value.split(',').filter_map(|p| p.split_once('='));
+                    self.small.extend(all.map(|(a, b)| (a.trim().to_owned(), b.trim().to_owned())));
+                }
                 What::Head(..) | What::Remark | What::Key(..) | What::Missing => {}
                 What::Lost => fault("this belongs to no English text above it".to_owned()),
                 What::Usual(key, words) => {
@@ -202,19 +209,48 @@ impl Language {
     }
 
     pub fn entry(&self, key: &str, sense: &str) -> Option<&Entry> {
-        let all = self.texts.get(key)?;
+        let all = self.texts.get(key.trim())?;
         all.iter().find(|e| e.sense == sense).or_else(|| all.iter().find(|e| e.sense.is_empty()))
     }
 
     /// Everyday words for a tool, by its English name.
     pub fn usual(&self, key: &str) -> &[String] {
-        self.usual.get(key).map_or(&[], Vec::as_slice)
+        self.usual.get(key.trim()).map_or(&[], Vec::as_slice)
     }
 
     /// Every character it needs, for the letters that come with the program.
     pub fn characters(&self) -> std::collections::BTreeSet<char> {
         let texts = self.texts.values().flatten().flat_map(|e| e.text.chars());
         texts.chain(self.name.chars()).chain(self.usual.values().flatten().flat_map(|w| w.chars())).collect()
+    }
+
+    /// What stands between the members of a list: " and " is "und" in German, and needs no room around it in Chinese.
+    pub(crate) fn between<'a>(&self, text: &'a str) -> Cow<'a, str> {
+        let word = text.trim_matches([' ', ',']);
+        let Some(own) = self.small.get(word) else { return Cow::Borrowed(text) };
+        let is_wide = own.chars().all(|c| c >= '\u{3000}');
+        Cow::Owned(if is_wide { own.clone() } else { text.replace(word, own) })
+    }
+
+    /// Keys such as `Ctrl Shift F8` as the keyboards of the language name them.
+    pub(crate) fn keys(&self, text: &str) -> Option<String> {
+        if self.small.is_empty() || !is_keys(text) {
+            return None;
+        }
+        let whole = |t: &str| self.small.get(t).cloned();
+        Some(whole(text).unwrap_or_else(|| {
+            let text = ["Page Up", "Page Down"].iter().fold(text.to_owned(), |t, k| t.replace(k, &whole(k).unwrap_or_else(|| (*k).to_owned())));
+            text.split(' ').map(|k| whole(k).unwrap_or_else(|| k.to_owned())).collect::<Vec<_>>().join(" ")
+        }))
+    }
+
+    /// A text that nobody said anything about: a size and keys are told by how they look.
+    pub(crate) fn bare<'a>(&self, text: &'a str) -> Cow<'a, str> {
+        match self.keys(text) {
+            Some(keys) => Cow::Owned(keys),
+            None if is_measure(text) => self.number(text),
+            None => Cow::Borrowed(text),
+        }
     }
 
     pub(crate) fn number<'a>(&self, text: &'a str) -> Cow<'a, str> {
@@ -230,7 +266,7 @@ impl Language {
             return Cow::Owned(format!("⟦{}⟧", longer(english)));
         }
         match self.entry(key, sense).and_then(|e| e.forms.first()).map(Vec::as_slice) {
-            Some([Piece::Words(text)]) => Cow::Borrowed(text),
+            Some([Piece::Words(text)]) => around(key, Cow::Borrowed(text)),
             _ => Cow::Borrowed(english),
         }
     }
@@ -254,8 +290,28 @@ impl Language {
                 Piece::Value(name, _) => text.push_str(&values.iter().find(|v| v.0 == name)?.1.shown(self)),
             }
         }
-        Some(if self.is_trial { format!("⟦{text}⟧") } else { text })
+        Some(if self.is_trial { format!("⟦{text}⟧") } else { around(key, Cow::Owned(text)).into_owned() })
     }
+}
+
+/// The room before and behind the English text, which a file does not show.
+fn around<'a>(key: &str, text: Cow<'a, str>) -> Cow<'a, str> {
+    let front = &key[..key.len() - key.trim_start().len()];
+    let back = &key[key.trim_end().len()..];
+    if front.is_empty() && back.is_empty() { text } else { Cow::Owned(format!("{front}{text}{back}")) }
+}
+
+/// Whether a text is one or more keys: `Ctrl Z`, `Shift F8`, `Del`. Words that also name other things, such as Home, need one
+/// of the keys that are held before them.
+fn is_keys(text: &str) -> bool {
+    let first = text.split(' ').next().unwrap_or("");
+    if !["Ctrl", "Shift", "Alt"].contains(&first) {
+        return ["Del", "Esc", "Enter", "Page Up", "Page Down", "Backspace"].contains(&text);
+    }
+    text.split(' ').all(|k| {
+        let named = ["Ctrl", "Shift", "Alt", "Del", "Esc", "Enter", "Page", "Up", "Down", "Left", "Right", "Home", "End", "Space", "Tab", "Backspace", "Insert"];
+        k.chars().count() == 1 || named.contains(&k) || k.strip_prefix('F').is_some_and(|n| n.parse::<u8>().is_ok())
+    })
 }
 
 /// Every vowel twice.
@@ -345,7 +401,7 @@ pub(crate) fn lines(file: &str) -> impl Iterator<Item = Line<'_>> {
                 None => What::Lost,
             },
             _ => match line.split_once(':') {
-                Some((name, value)) if in_head && ["name", "plural", "decimal", "direction"].contains(&name) => {
+                Some((name, value)) if in_head && ["name", "plural", "decimal", "direction", "small"].contains(&name) => {
                     What::Head(name, value.trim())
                 }
                 _ => {
@@ -362,6 +418,7 @@ pub(crate) fn lines(file: &str) -> impl Iterator<Item = Line<'_>> {
 
 /// The key in a line of a file, and its meaning.
 fn split(line: &str) -> Key {
+    let line = line.trim_start();
     let line = line.strip_prefix('\\').unwrap_or(line);
     let (key, sense) = match line.rsplit_once(" @") {
         Some((key, sense)) if !sense.is_empty() && !sense.contains(' ') => (key, sense),
