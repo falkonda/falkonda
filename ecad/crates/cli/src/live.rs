@@ -681,6 +681,7 @@ pub fn run(file: &str, words: &[&str]) -> crate::Outcome {
         let does = match p.does {
             Doing::Nothing => "has no program. Name one with --program FILE".to_owned(),
             Doing::Held => "is held in reset, or has too little supply".to_owned(),
+            Doing::Loads => "reads its design from the flash".to_owned(),
             Doing::Learns(done) => format!("gets its Python files, {done} % are there"),
             Doing::Runs => format!("runs its program at {}", hertz(p.hertz)),
             Doing::Sleeps => "sleeps until something wakes it".to_owned(),

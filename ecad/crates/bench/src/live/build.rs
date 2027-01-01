@@ -294,6 +294,11 @@ impl<'a> Plan<'a> {
     fn find_quiet(&mut self, parts: &[u32], wakers: &[PadRef]) {
         let v = self.view;
         let count = self.bench.board.nets.len();
+        // Several resistors in one case.
+        let is_pack = |part: u32| {
+            let mut own = self.bench.elements.iter().filter(|e| e.part == part).peekable();
+            own.peek().is_some() && own.all(|e| matches!(e.does, Does::Resistor { .. }))
+        };
         let mut is_quiet: Vec<bool> = (0..count as u32)
             .map(|n| {
                 let net = NetId(n);
@@ -302,7 +307,8 @@ impl<'a> Plan<'a> {
                     _ if self.is_steady(*r) || sounder::of(&v, r.part).is_some() => false,
                     Kind::Chip => self.is_digital(r.part) && !self.is_reset(*r),
                     Kind::Led => ecad_chips::find(&v.names(r.part)).is_some(),
-                    Kind::Resistor => v.by_number(r.part).len() == 2,
+                    Kind::Resistor => v.by_number(r.part).len() == 2 || is_pack(r.part),
+                    Kind::Jumper => true,
                     Kind::Capacitor | Kind::Protection | Kind::Connector | Kind::TestPoint => true,
                     _ => false,
                 };
@@ -328,7 +334,7 @@ impl<'a> Plan<'a> {
                             quiet(&is_quiet, *end) || kind != Some(NetKind::Signal)
                         };
                         // A chip that was taken as holding something is asked again later.
-                        v.part_kind(e.part) != Kind::Resistor || e.ends.iter().all(is_steady)
+                        !matches!(v.part_kind(e.part), Kind::Resistor | Kind::Jumper) || e.ends.iter().all(is_steady)
                     }
                     Does::Capacitor { .. } => true,
                     _ => false,
@@ -363,7 +369,7 @@ impl<'a> Plan<'a> {
             }
             self.without.insert(i);
             match (e.does, v.part_kind(e.part)) {
-                (Does::Resistor { ohms }, Kind::Resistor) => {
+                (Does::Resistor { ohms }, Kind::Resistor | Kind::Jumper) => {
                     let [a, b] = [0, 1].map(|k| self.node(e.ends[k]));
                     self.links.push((a, b, ohms));
                 }
@@ -1530,6 +1536,10 @@ impl<'a> Plan<'a> {
         };
         for &pad in &pads {
             let Some(leg) = leg(pad) else { continue };
+            if let (Leg::Pin(pin), Some(hertz)) = (leg, beat(&v, chip, pad)) {
+                brain.beats.push((pin, hertz));
+                continue;
+            }
             let is_lit = |own: &ready::Ready| own.glows.into_iter().chain(own.lamps.iter().map(|l| l.pin)).any(|p| Leg::Pin(p) == leg);
             let has_lamp = ready.is_some_and(is_lit);
             let is_used = self.is_moved(part, v.net(pad)) || wakers.contains(&pad) || has_lamp;
@@ -1543,7 +1553,6 @@ impl<'a> Plan<'a> {
             let high = self.nodes.at(&power.high);
             let sense = |node| Sense { scale: Scale::Of(high), ..sense(node) };
             match leg {
-                Leg::Pin(pin) if let Some(hertz) = beat(&v, chip, pad) => brain.beats.push((pin, hertz)),
                 Leg::Reset => {
                     let k = self.outputs.len() + self.brains.len();
                     let _ = writeln!(self.text, "Rr{part}x{k} {} {node} {:e}", power.high, facts.reset);

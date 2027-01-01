@@ -61,6 +61,14 @@ fn contains(text: &str, words: &[&str]) -> bool {
     words.iter().any(|w| text.contains(w))
 }
 
+/// Whether a value in capitals is that of a bead, which is in ohms: `600`, `120R`, `600 OHM`, `600@100MHZ`.
+fn is_bead(value: &str) -> bool {
+    let digits = value.bytes().take_while(u8::is_ascii_digit).count();
+    let unit = value[digits..].trim_start();
+    let is_ohms = (["R", "Ω", "OHM", "OHMS"].contains(&unit)) || unit.starts_with('@') || unit.starts_with("R@");
+    digits >= 2 && is_ohms || value == "600"
+}
+
 /// Whether a name says how many rows and pins there are and how far apart, as those of connectors do.
 fn has_rows(name: &str) -> bool {
     let is_number = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
@@ -190,7 +198,7 @@ pub(crate) fn kind_of(f: &Footprint, has_names: bool) -> Kind {
     let from_group = match group {
         _ if group.starts_with("RESISTOR") => Some(Kind::Resistor),
         _ if group.starts_with("CAPACITOR") => Some(Kind::Capacitor),
-        _ if group.starts_with("INDUCTOR") => Some(if letters == "FB" { Kind::Ferrite } else { Kind::Inductor }),
+        _ if group.starts_with("INDUCTOR") => Some(if letters == "FB" || is_bead(&value) { Kind::Ferrite } else { Kind::Inductor }),
         _ if group.starts_with("LED") => Some(Kind::Led),
         _ if group.starts_with("DIODE") => Some(Kind::Diode),
         _ if group.starts_with("CRYSTAL") => Some(Kind::Crystal),
@@ -211,7 +219,7 @@ pub(crate) fn kind_of(f: &Footprint, has_names: bool) -> Kind {
         "Y" | "X" | "XT" | "XTAL" | "Q" | "U" if crystal && (2..=8).contains(&pins) => Kind::Crystal,
         "R" | "RV" | "RN" | "RP" | "RA" | "RT" | "TH" | "NTC" | "POT" | "VR" if pins <= 20 => Kind::Resistor,
         "C" | "CP" | "CA" | "CN" | "CE" | "CV" if pins <= 3 || contains(name, &["CAP", "C_"]) => Kind::Capacitor,
-        "L" if pins <= 4 => Kind::Inductor,
+        "L" if pins <= 4 => if is_bead(&value) { Kind::Ferrite } else { Kind::Inductor },
         "FB" | "FL" | "FER" | "BLM" | "EMI" => Kind::Ferrite,
         "LED" => Kind::Led,
         "D" | "CR" | "DZ" | "ZD" if contains(name, &["LED"]) || contains(&value, &["LED"]) => Kind::Led,

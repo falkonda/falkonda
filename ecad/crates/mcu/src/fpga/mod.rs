@@ -91,6 +91,8 @@ struct State {
     /// When its pins changed last, as others see it.
     changed: f64,
     sends: Option<Sends>,
+    /// Nothing moves until then, so that the select is there before the clock and stays behind it.
+    rests: f64,
     /// Where in the flash it reads, and with which clock.
     from: u32,
     scan: Scan,
@@ -207,6 +209,7 @@ impl Fpga {
             now: 0.0,
             changed: 0.0,
             sends: None,
+            rests: 0.0,
             from: 0,
             scan: Scan::default(),
             speed: 0,
@@ -274,7 +277,7 @@ impl Fpga {
     fn begin(&mut self, from: u32) {
         let own = &mut self.state;
         (own.from, own.scan, own.speed, own.bits) = (from, Scan::default(), 0, 0);
-        (own.phase, own.sends) = (Phase::Wakes, None);
+        (own.phase, own.sends, own.rests) = (Phase::Wakes, None, 0.0);
         self.read.clear();
         self.made = None;
         own.pins.fill(Pin::Up);
@@ -352,7 +355,8 @@ impl Fpga {
         let mut own = [0; 5];
         let count = bytes.len();
         own[..count.min(5)].copy_from_slice(&bytes[..count.min(5)]);
-        let began = self.state.now;
+        let began = self.state.now + self.bit();
+        self.state.rests = began;
         self.state.sends = Some(Sends { bytes: own, count, bit: 0, is_low: false, came: 0, was_asked: false, began });
     }
 
@@ -363,6 +367,12 @@ impl Fpga {
 
     /// One step on the way to its design.
     fn load(&mut self, until: f64) -> Option<Stop> {
+        if self.state.rests > self.state.now {
+            if self.state.rests > until {
+                return self.pass(until);
+            }
+            self.state.now = self.state.rests;
+        }
         if self.state.sends.is_some() {
             return self.clock_out(until);
         }
@@ -496,6 +506,9 @@ impl Fpga {
         }
         sends.is_low = !sends.is_low;
         self.state.sends = Some(sends).filter(|s| s.bit < s.count * 8);
+        if self.state.sends.is_none() && !sends.is_low {
+            self.state.rests = next + half;
+        }
         self.pins()
     }
 

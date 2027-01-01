@@ -106,6 +106,7 @@ impl Live {
         let state = match &w.is.does {
             Doing::Nothing => say!("No program"),
             Doing::Held => say!("Held in reset"),
+            Doing::Loads => say!("Reads its design from the flash"),
             Doing::Learns(done) => say!("Gets its files, {done} %"),
             Doing::Runs => say!("Runs at {}", hertz(w.is.hertz)),
             Doing::Sleeps => say!("Sleeps"),

@@ -24,6 +24,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let own = live.processors();
     let own = own.first().ok_or("no processor")?;
     println!("{} at {} MHz", own.name, own.hertz / 1e6);
+    let show = std::env::var("NETS").unwrap_or_default();
     live.load(own.part, &open(Path::new(design))?)?;
     let name = |part: u32| roles.parts[part as usize].reference.clone();
     let mut hands = Vec::new();
@@ -48,6 +49,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         live.run(step)?;
         let lights: Vec<String> = live.lights().iter().map(|l| format!("{} {:.2}", name(l.part), l.amps * 1e3)).collect();
+        for net in show.split(',').filter(|n| !n.is_empty()) {
+            let at = board.nets.iter().position(|n| n == net).ok_or("no such net")?;
+            print!("{net} {:?} ", live.volts(ecad_board::NetId(at as u32)));
+        }
         let said = live.said(own.part);
         let said = if said.is_empty() { String::new() } else { format!("  says {:?}", String::from_utf8_lossy(&said)) };
         println!("{:7.1} ms  {:?}  mA: {}{said}", live.time() * 1e3, live.processors()[0].does, lights.join(", "));

@@ -543,7 +543,8 @@ impl Brain {
 
     /// The cycles that it makes in a second.
     pub fn hz(&self) -> f64 {
-        let clock = || self.quartz.unwrap_or(self.chip.facts().inner);
+        let beat = self.beats.first().map(|b| b.1);
+        let clock = || self.quartz.or(beat).unwrap_or(self.chip.facts().inner);
         self.core.as_ref().map_or_else(clock, Core::hz)
     }
 }

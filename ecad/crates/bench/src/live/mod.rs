@@ -163,6 +163,8 @@ pub enum Doing {
     /// It has too little supply, is held in reset, or just came out of it.
     Held,
     Runs,
+    /// An FPGA reads its design from the flash.
+    Loads,
     /// Files in Python are put onto it now, and so much of them is there, in percent.
     Learns(u8),
     Sleeps,
@@ -226,6 +228,7 @@ impl Trace {
 fn webs(
     plan: &Plan,
     first: usize,
+    nodes: &[usize],
     node: &dyn Fn(&str) -> Option<usize>,
 ) -> Result<(Vec<Web>, Vec<(usize, usize)>), String> {
     let count = plan.quiet.len();
@@ -239,6 +242,15 @@ fn webs(
         links.push((a - first, b, *ohms));
         if let Some(b) = b.checked_sub(first) {
             let (old, new) = (group[b], group[a - first]);
+            group.iter_mut().filter(|g| **g == old).for_each(|g| *g = new);
+        }
+    }
+    // Contacts can join two of them as well.
+    for output in &plan.outputs {
+        let Place::Web { spot, high, low } = output.place else { continue };
+        let Some(a) = nodes[spot].checked_sub(first) else { continue };
+        for b in [high, low].into_iter().flatten().filter_map(|s| nodes[s.0].checked_sub(first)) {
+            let (old, new) = (group[b], group[a]);
             group.iter_mut().filter(|g| **g == old).for_each(|g| *g = new);
         }
     }
@@ -332,7 +344,7 @@ impl Live {
             None => circuit.node(n),
         };
         let nodes = find(&plan.nodes.all, &node_of)?;
-        let (webs, spots) = webs(&plan, own, &node_of)?;
+        let (webs, spots) = webs(&plan, own, &nodes, &node_of)?;
         let elements = find(&plan.elements.all, &|n| circuit.element(n))?;
         let place = |s: &mut Sense| {
             s.node = nodes[s.node];
@@ -609,6 +621,7 @@ impl Live {
                 Some(why) => Doing::Lost(why),
                 None if b.is_other() => Doing::Other,
                 None if b.is_held() => Doing::Held,
+                None if b.is_loading() => Doing::Loads,
                 None if b.waits() => Doing::Waits(b.chip.button()),
                 None if self.learnt(b.part).is_some() => Doing::Learns(self.learnt(b.part).unwrap_or(0)),
                 None if b.sleeps() => Doing::Sleeps,
