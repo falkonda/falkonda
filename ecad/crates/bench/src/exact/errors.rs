@@ -20,6 +20,8 @@ const CHARGE: f64 = 1.602e-19;
 /// What is usual for resistors on the surface that nothing is told of: how much they change for a degree, and in
 /// their first 1,000 hours.
 const PPM: f64 = 100e-6;
+/// Those of 0.1 % and better are made of thin film, which changes a quarter as much.
+const THIN: f64 = 25e-6;
 const AGES: f64 = 5e-4;
 /// The same of supplies and references without figures.
 const HELD: f64 = 0.05;
@@ -146,13 +148,14 @@ impl Teller<'_, '_> {
                     let about = view.about(part);
                     let warm = ppm(&about).or_else(|| self.figures(part).number("tc"));
                     let off = told.unwrap_or(usual);
+                    let warm = warm.unwrap_or(if off < 1.5e-3 { THIN } else { PPM });
                     out.push(Push {
                         part: Some(part),
                         why: Why::Resistor,
-                        told: format!("±{}, {:.0} ppm/K", percent(off), warm.unwrap_or(PPM) * 1e6),
+                        told: format!("±{}, {:.0} ppm/K", percent(off), warm * 1e6),
                         is_usual: told.is_none(),
                         new: one * off,
-                        warm: one * warm.unwrap_or(PPM) * self.degrees(Some(part)),
+                        warm: one * warm * self.degrees(Some(part)),
                         // Exact ones also stay as they are for longer.
                         aged: one * AGES.min(off / 10.0) * self.ages(),
                         is_own: false,
@@ -267,10 +270,13 @@ impl Teller<'_, '_> {
             let in_steps = |key: &str| figures.most(key).map(|(v, _)| (v, v / steps));
             let parts = ["off", "gerr", "inl", "offv"].iter().filter(|k| figures.most(k).is_some()).count();
             let bend = in_steps("inl");
-            if let Some((v, part)) = in_steps("total").filter(|_| parts < 2) {
+            let range = own.ranges.get(self.ask.range.unwrap_or(own.usual)).copied().unwrap_or(full);
+            let altogether = figures.at("totalv", "r", range).map(|t| (format!("off by up to {} altogether", volts(t.0)), t.0 / full));
+            let altogether = altogether.or_else(|| in_steps("total").filter(|_| parts < 2).map(|(v, part)| (format!("off by up to {v} steps altogether"), part)));
+            if let Some((told, part)) = altogether {
                 // Sheets count half a step into that. Its line stays bent after the program was set right.
                 let left = bend.map_or(part / 2.0, |b| b.1) + 0.5 / steps;
-                add(Why::Converter, format!("off by up to {v} steps altogether"), part, 0.0, Some(left));
+                add(Why::Converter, told, part, 0.0, Some(left));
             } else {
                 if let Some((v, part)) = in_steps("off") {
                     add(Why::ConverterOffset, format!("zero off by up to {v} steps"), part, 0.0, None);
@@ -501,13 +507,26 @@ impl Teller<'_, '_> {
             if self.meter.eye.steps.is_none() {
                 add(own.part, Lacks::Bits);
             }
-            if ["total", "inl", "off", "offv", "gerr"].iter().all(|k| figures.most(k).is_none()) {
+            if ["total", "totalv", "inl", "off", "offv", "gerr"].iter().all(|k| figures.most(k).is_none()) {
                 add(own.part, Lacks::Total);
             }
-            if own.against == Against::Own && figures.most("gerr").is_none() && figures.most("total").is_none() {
+            if own.against == Against::Own && ["gerr", "total", "totalv"].iter().all(|k| figures.most(k).is_none()) {
                 add(own.part, Lacks::Reference);
             }
         }
+        out
+    }
+
+    /// Parts whose figures are only remembered.
+    pub fn remembered(&self) -> Vec<u32> {
+        let parts = self.meter.path.stands.iter().filter_map(|s| match *s {
+            Stands::Amplifier(p) | Stands::Chip(p) => Some(p),
+            Stands::Held(_, Some(e)) => Some(self.bench.elements[e].part).filter(|p| (*p as usize) < self.bench.roles.parts.len()),
+            _ => None,
+        });
+        let mut out: Vec<u32> = parts.chain(self.own.map(|o| o.part)).filter(|p| self.figures(*p).is_remembered()).collect();
+        out.sort_unstable();
+        out.dedup();
         out
     }
 

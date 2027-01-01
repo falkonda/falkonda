@@ -224,6 +224,8 @@ pub struct Exact {
     /// One step of the converter, in the unit of what is measured.
     pub step: Option<f64>,
     pub lacks: Vec<(u32, Lacks)>,
+    /// Parts whose figures, or their limits, nobody has compared with a data sheet yet.
+    pub remembered: Vec<u32>,
     /// Parts at the way whose work isn't followed.
     pub unread: Vec<u32>,
     /// What is measured for some numbers in the program, from one end to the other.
@@ -480,6 +482,7 @@ impl Bench<'_> {
             hiss,
             step: meter.eye.steps.map(|s| 1.0 / s / slope.abs()),
             lacks: teller.lacks(),
+            remembered: teller.remembered(),
             unread: meter.path.unread.clone(),
             codes,
             curve: curve.collect(),

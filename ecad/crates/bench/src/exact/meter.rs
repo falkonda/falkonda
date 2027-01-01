@@ -217,7 +217,7 @@ impl Meter {
         // The input of an amplifier whose output comes back there takes a current.
         let takes_current = path.mesh.items.iter().any(|i| matches!(i, Item::Amplifier { ends: [_, minus, _], .. } if *minus == node));
         // What is held against a resistor that carries the same current.
-        let is_ratio = eye.looks.against.is_some_and(|[a, b]| a != 0 && !held(&path, a) && b != a);
+        let is_ratio = eye.looks.against.is_some_and(|[a, b]| a != 0 && !held(&path, a) && b != a && (b != 0 || !leads(&path, &|n| n == a).is_empty()));
         let guess = || {
             if is_ratio {
                 Sensor::Ohms

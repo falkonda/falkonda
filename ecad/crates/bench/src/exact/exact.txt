@@ -9,10 +9,84 @@
 #   from peak to peak, nd noise above in V/√Hz.
 # Converters: bits, total the sum of all errors in steps, inl how far its line bends in steps, off zero in steps, offv
 #   and offdrift zero in V and V/K, gerr and gdrift gain with its own reference, noise rms in V `@r=` for a range,
-#   nlsb noise rms in steps, rate samples a second, zin resistance of an input, leak current into it in A, cs and ts
+#   totalv the sum of all errors in V `@r=`, nlsb noise rms in steps, rate samples a second, zin resistance of an input, leak current into it in A, cs and ts
 #   capacitor and time to sample with, iref what it takes at its reference, band in Hz.
 # Sensors: total off by so much in the unit of what they feel, gerr part of it.
 
-ATMEGA328|ATMEGA168|ATMEGA88|ATMEGA48 sheet=by_heart way=adc bits=10 total=2 inl=0.5 cs=1.4e-11 ts=1.2e-5
-MAX31865 sheet=by_heart way=adc bits=15 off=3 gerr=0.00003 inl=1 rate=50
-MCP3208|MCP3204|MCP3202 sheet=by_heart way=adc bits=12 off=3 gerr=0.00122 inl=1 cs=2e-11 ts=1.5e-6
+# Amplifiers
+LM358|LM2904|LM258|LM158 sheet=LCSC_C7950,_most_by_heart way=opamp vos=-~2e-3~7e-3 drift=7e-6 ib=-~4.5e-8~2.5e-7 ios=-~5e-9~5e-8 en=4e-8
+LM324|LM2902|LM224 sheet=LCSC_C7943,_most_by_heart way=opamp vos=-~3e-3~7e-3 drift=7e-6 ib=-~2e-8~2.5e-7 ios=-~2e-9~5e-8 en=3.5e-8
+TL072|TL071|TL074|TL082|TL081|TL084 sheet=LCSC_C6961,_most_by_heart way=opamp vos=-~3e-3~1e-2 drift=1e-5 ib=-~2e-11~2e-10 ios=-~5e-12~1e-10 en=1.5e-8 in=1e-14
+NE5532|NE5534|SA5532 sheet=LCSC_C7426,_most_by_heart way=opamp vos=-~5e-4~4e-3 drift=5e-6 ib=-~2e-7~8e-7 ios=-~1e-8~1.5e-7 en=5e-9 in=7e-13
+RC4558|NJM4558|JRC4558 sheet=LCSC_C7598,_most_by_heart way=opamp vos=-~5e-4~6e-3 ib=-~5e-8~5e-7 ios=-~5e-9~2e-7
+MCP6001|MCP6002|MCP6004 sheet=LCSC_C7377 way=opamp vos=-~-~4.5e-3 drift=2e-6 ib=1e-12 ios=1e-12 en=2.8e-8
+LMV321|LMV358 sheet=LCSC_C7972 way=opamp vos=-~1.7e-3~7e-3 drift=5e-6 ib=-~1.1e-8~2.5e-7 ios=-~5e-9~5e-8 en=4.6e-8
+LMV324 sheet=LCSC_C7974 way=opamp vos=-~1.7e-3~7e-3 drift=5e-6 ib=-~1.1e-8~2.5e-7 ios=-~5e-9~5e-8 en=4.6e-8
+OPA333|OPA2333|OPA4333 sheet=LCSC_C30878,_most_by_heart way=opamp vos=-~2e-6~1e-5 drift=-~2e-8~5e-8 ib=-~7e-11~2e-10 ios=-~1.4e-10~4e-10 en=5.5e-8 in=1e-13
+TS321 sheet=LCSC_C38380 way=opamp vos=-~-~4e-3 ib=-~-~2e-7 ios=-~-~3e-8 en=4e-8
+TLV9062|TLV9061|TLV9064 sheet=LCSC_C398355 way=opamp vos=-~3e-4~1.6e-3 drift=5.3e-7 ib=5e-13 ios=5e-14 en=1e-8
+TLV2252 sheet=LCSC_C353016 way=opamp vos=-~-~1.5e-3 drift=5e-7 ib=1e-12 ios=5e-13 en=1.9e-8
+OPA2192|OPA192|OPA4192 sheet=LCSC_C110074,_most_by_heart way=opamp vos=-~5e-6~2.5e-5 drift=-~1e-7~2e-7 ib=5e-12 ios=2e-12 en=5.5e-9
+LMP7731 sheet=LCSC_C202252 way=opamp vos=6e-6 drift=5e-7 ib=1.5e-9 ios=1e-9 en=2.9e-9
+LT1012 sheet=LCSC_C661954 way=opamp vos=-~-~5e-5 drift=6e-7 ib=-~-~1.5e-10 ios=-~-~1.5e-10 en=1.4e-8 corner=2.5
+LTC2054|LTC2055 sheet=LCSC_C580502,_most_by_heart way=opamp vos=-~5e-7~3e-6 drift=3e-8 ib=-~1e-12~1.5e-10 ios=2e-12 en=8.5e-8
+LTC6244 sheet=LCSC_C689013 way=opamp vos=-~5e-5~1e-4 drift=7e-7 ib=1e-12 ios=5e-13 en=8e-9
+LT1360 sheet=LCSC_C663509 way=opamp vos=-~-~1e-3 drift=1.2e-5 ib=-~-~1e-6 ios=-~-~2.5e-7 en=9e-9
+ADA4817 sheet=biorxiv_781260 way=opamp vos=-~4e-4~2e-3 drift=7e-6 ib=2e-12 en=4e-9 in=2.5e-15 cin=1.4e-12
+OPA1612|OPA1611 sheet=engrxiv_3552 way=opamp en=1.1e-9 in=1.7e-12
+ADA4898 sheet=arXiv_2205.06609 way=opamp en=9e-10 in=2.4e-12
+OPA277|OPA2277|OPA4277 sheet=by_heart way=opamp vos=-~1e-5~5e-5 drift=1e-7 ib=-~5e-10~2.8e-9 ios=-~5e-10~2.8e-9 en=8e-9
+OP07|OP07C sheet=by_heart way=opamp vos=-~6e-5~1.5e-4 drift=5e-7 ib=-~1.8e-9~7e-9 ios=-~8e-10~6e-9 en=1e-8
+AD8605|AD8606|AD8608 sheet=by_heart way=opamp vos=-~2e-5~3e-4 drift=1e-6 ib=2e-13 en=8e-9
+AD8628|AD8629|AD8630 sheet=by_heart way=opamp vos=-~1e-6~5e-6 drift=2e-8 ib=-~3e-11~1e-10 en=2.2e-8
+MCP6V01|MCP6V26|MCP6V27 sheet=by_heart way=opamp vos=-~-~2e-6 drift=5e-8 ib=1e-12 en=5e-8
+TLV9002|TLV9001|TLV9004 sheet=by_heart way=opamp vos=-~4e-4~1.6e-3 drift=6e-7 ib=5e-12 en=3e-8
+
+# Amplifiers for currents
+INA180|INA2180|INA4180 sheet=by_heart way=amp vos=-~1e-4~5e-4 drift=2e-7 gerr=-~1e-3~1e-2 gdrift=-~1.5e-6~2e-5 en=4e-8
+INA181 sheet=by_heart way=amp vos=-~1e-4~5e-4 drift=2e-7 gerr=-~1e-3~1e-2 gdrift=-~1.5e-6~2e-5 en=4e-8
+INA199 sheet=by_heart way=amp vos=-~5e-6~1.5e-4 drift=1e-7 gerr=-~3e-4~1.5e-2 gdrift=-~3e-6~1e-5 en=2.5e-8
+INA240 sheet=by_heart way=amp vos=-~5e-6~2.5e-5 drift=5e-8 gerr=-~5e-4~2e-3 gdrift=-~5e-7~2.5e-6 en=4e-8
+INA138|INA139|INA168|INA169 sheet=by_heart way=amp vos=-~2e-4~1e-3 drift=1e-6 gerr=-~-~2e-2
+INA128|INA129 sheet=by_heart way=amp vos=-~-~1e-4 drift=5e-7 gerr=-~-~2e-3 ib=-~-~5e-9 en=8e-9
+AD620|AD623 sheet=by_heart way=amp vos=-~-~1.25e-4 drift=1e-6 gerr=-~-~3e-3 ib=-~-~2e-9 en=9e-9
+
+# References
+LTC6655 sheet=LCSC_C107984 way=reference tol=-~-~5e-4 tc=-~2e-6~5e-6 npp=3.1e-7
+MCP1541|MCP1525 sheet=LCSC_C7375 way=reference tol=-~-~1e-2 tc=-~2.7e-5~5e-5 npp=1.45e-4
+REF3012|REF3020|REF3025|REF3030|REF3033|REF3040 sheet=LCSC_C34674 way=reference tol=-~-~2e-3 tc=-~2e-5~7.5e-5 npp=1.4e-5 nd=4.2e-7 age=2.4e-5
+REF5050|REF5045|REF5040|REF5030|REF5025|REF5020 sheet=LCSC_C27804 way=reference tol=-~-~1e-3 tc=-~3e-6~8e-6 npp=1.5e-5 age=9e-5
+LM4040 sheet=by_heart way=reference tol=-~-~5e-3 tc=-~1.5e-5~1e-4 age=1.2e-4 nd=3.5e-7
+TL431|TLV431 sheet=by_heart way=reference tol=-~-~2e-2 tc=-~-~9e-5
+ADR4525|ADR4520|ADR4530|ADR4533|ADR4540|ADR4550 sheet=by_heart way=reference tol=-~-~2e-4 tc=-~-~2e-6 npp=1.25e-6 age=2.5e-5
+REF3225|REF3212|REF3220|REF3230|REF3233|REF3240 sheet=by_heart way=reference tol=-~-~2e-3 tc=-~4e-6~7e-6 npp=2.8e-5 age=5.5e-5
+
+# Converters. Those that measure against their own reference have its error in gerr.
+ADS1115|ADS1114|ADS1113 sheet=LCSC_C37593,_most_by_heart way=adc bits=16 offv=-~-~5.6e-4@r=4.096;-~-~1e-4@r=0.256 gerr=-~1e-4~1.5e-3 gdrift=-~5e-6~4e-5 inl=-~-~1 noise=6.25e-5@r=4.096;7.8e-6@r=0.256 rate=128 zin=6e6
+INA219 sheet=LCSC_C87469,_most_by_heart way=adc bits=12 offv=-~1e-5~1e-4 offdrift=1e-7 gerr=-~2e-3~5e-3 gdrift=1e-5 rate=1880
+INA226 sheet=LCSC_C49851,_most_by_heart way=adc bits=15 offv=-~2.5e-6~1e-5 offdrift=-~2e-8~1e-7 gerr=-~2e-4~1e-3 gdrift=-~1e-5~5e-5 rate=910
+MAX31865 sheet=by_heart way=adc bits=15 off=-~-~3 gerr=-~-~0.00003 inl=-~-~1 rate=50
+HX711 sheet=newscrewdriver.com_2023/07/13 way=adc bits=23 inl=-~-~84 noise=5e-8 rate=10
+MCP3208|MCP3204|MCP3202|MCP3201 sheet=by_heart way=adc bits=12 off=-~1.25~3 gerr=-~-~0.00122 inl=-~0.75~1 cs=2e-11 ts=1.5e-6
+MCP3008|MCP3004|MCP3002|MCP3001 sheet=by_heart way=adc bits=10 off=-~-~1.5 gerr=-~-~0.00098 inl=-~0.5~1 cs=2e-11 ts=1.5e-6
+MCP3421|MCP3422|MCP3423|MCP3424 sheet=by_heart way=adc bits=17 offv=-~1.5e-5~4e-5 gerr=-~5e-4~3.5e-3 gdrift=1.5e-5 inl=-~1.3~4.6 noise=1.5e-6 rate=3.75 zin=2.25e6
+NAU7802 sheet=by_heart way=adc bits=23 inl=-~-~84 noise=5e-8 rate=10
+
+# Processors
+ATMEGA328|ATMEGA168|ATMEGA88|ATMEGA48 sheet=by_heart way=adc bits=10 total=-~-~2 inl=-~-~0.5 cs=1.4e-11 ts=1.2e-5
+ATMEGA2560|ATMEGA1280|ATMEGA640|ATMEGA32U4|ATMEGA16U4 sheet=by_heart way=adc bits=10 total=-~-~2.5 inl=-~-~0.6 cs=1.4e-11 ts=1.2e-5
+STM32F103|STM32F101|STM32F100 sheet=by_heart way=adc bits=12 total=-~2~5 inl=-~0.8~2 cs=8e-12 ts=1.7e-5 leak=-~-~1e-6
+RP2040 sheet=Pico_data_sheet_4.3_and_pico-adc.markomo.me way=adc bits=12 inl=-~-~7.85 nlsb=0.97 iref=1.5e-4
+ESP32-C6 sheet=ESP32-C6_data_sheet_1.6,_table_5-6 way=adc bits=12 totalv=-~-~0.04@r=3.3;-~-~0.023@r=1.9;-~-~0.012@r=1.3;-~-~0.012@r=1 inl=-~-~10
+ESP32-C3 sheet=ESP32-C3_data_sheet,_table_5-6 way=adc bits=12 totalv=-~-~0.035@r=2.5;-~-~0.01@r=1.3;-~-~0.01@r=1;-~-~0.01@r=0.75 inl=-~-~12
+ESP32-S3 sheet=ESP32-S3_data_sheet,_table_5-6 way=adc bits=12 totalv=-~-~0.05@r=2.9;-~-~0.01@r=1.6;-~-~0.006@r=1.1;-~-~0.005@r=0.85 inl=-~-~8
+ESP32|ESP-WROOM-32 sheet=ESP32_data_sheet_5.3,_table_4-4 way=adc bits=12 totalv=-~-~0.06@r=2.45;-~-~0.04@r=1.75;-~-~0.03@r=1.25;-~-~0.023@r=0.95 inl=-~-~12
+
+# Sensors
+LMT70 sheet=LCSC_C2862351 way=temp total=-~-~0.13
+LM35|LM35D sheet=by_heart way=temp total=-~0.6~1.5
+TMP36|TMP35|TMP37 sheet=by_heart way=temp total=-~1~2
+MCP9700|MCP9701 sheet=by_heart way=temp total=-~1~4
+LMT84|LMT85|LMT86|LMT87 sheet=by_heart way=temp total=-~0.4~2.7
+ACS712 sheet=by_heart way=hall gerr=-~-~0.015 gdrift=3e-4
+ACS723|ACS724|ACS725 sheet=by_heart way=hall gerr=-~-~0.02 gdrift=2e-4

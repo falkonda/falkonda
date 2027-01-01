@@ -94,6 +94,11 @@ impl Figures {
         Some((best.value()?, s.clone()))
     }
 
+    /// Whether its figures, or their limits, were written down without looking at a data sheet.
+    pub fn is_remembered(&self) -> bool {
+        matches!(self.all.first(), Some((Source::Sheet(s), _)) if s.contains("by_heart") || s.contains("by heart"))
+    }
+
     pub fn way(&self) -> Option<&str> {
         self.all.iter().find_map(|(_, f)| f.way.as_deref())
     }
@@ -121,9 +126,9 @@ mod tests {
         }
     }
 
-    const KEYS: [&str; 38] = [
+    const KEYS: [&str; 39] = [
         "vos", "drift", "ib", "ios", "en", "corner", "in", "gbw", "cin", "gerr", "gdrift", "tol", "tc", "age", "npp", "nd", "psrr",
-        "bits", "total", "off", "offv", "offdrift", "inl", "noise", "nlsb", "rate", "zin", "leak", "band", "cs", "ts", "iref",
+        "bits", "total", "off", "offv", "offdrift", "inl", "noise", "nlsb", "rate", "zin", "leak", "band", "cs", "ts", "iref", "totalv",
         "vout", "gain", "drive", "span", "two", "iq",
     ];
 }

@@ -92,6 +92,13 @@ fn near(what: &str, is: f64, measured: f64) {
     assert!((is / measured - 1.0).abs() < 0.3, "{what}: {is} instead of {measured}");
 }
 
+fn say(own: &Exact) {
+    println!("at {:.4} in {:?} by {:?}, step {:?}, lacks {:?}", own.at, own.range, own.way, own.step, own.lacks);
+    for c in &own.causes {
+        println!("  {:?} {:?} {} new {:.3e} set {:.3e} warm {:.3e}", c.why, c.part, c.told, c.new, c.set, c.warm);
+    }
+}
+
 fn band(from: f64, to: f64) -> Asked {
     Asked { band: Some((from, to)), ..Asked::default() }
 }
@@ -194,21 +201,24 @@ fn a_thermistor_is_as_exact_as_measured() {
         exact("R2", "31.6k", "+2V5", "FB"),
         exact("R3", "10k", "OUT", "FB"),
         exact("R4", "7.15k", "FB", "GND"),
-        one("OPA2277", "U1", "way=opamp vos=-5e-5~1e-5~5e-5 drift=1e-7 en=8e-9", ["TH", "FB", "OUT"], ["GND", "+5V"]),
-        converter("MCP3208", "U2", "OUT", "+2V5"),
+        one("OPA2277", "U1", "way=opamp vos=-5e-5~1e-5~5e-5 drift=1e-7 en=8e-9", ["TH", "FB", "OUT"], ["VEE", "VCC"]),
+        known(converter("MCP3208", "U2", "OUT", "+2V5"), "way=adc bits=12 inl=-~-~0.5 off=0 gerr=0"),
+        supplies("5V"),
     ]);
-    let volts = [("+5V", 5.0), ("+2V5", 2.5)];
+    let volts = [("VEE", -5.0), ("VCC", 5.0), ("+5V", 5.0), ("+2V5", 2.5)];
     let sensor = Sensor::Ntc { ohms: 1e4, b: 3950.0, off: 0.005, off_b: 0.005 };
     let at = |x: f64| {
         let ask = Asked { at: Some(x), sensors: vec![(desk.part("TH1"), sensor)], ..Asked::default() };
         let own = desk.tell(&volts, &ask);
         assert_eq!((own.unit, own.from), (Unit::Celsius, Some(desk.part("TH1"))));
+        say(&own);
         assert!(own.range.0 < 6.0 && own.range.1 > 44.0, "{:?}", own.range);
         assert!(own.causes.iter().all(|c| c.why != Why::Supply || c.new < 1e-3), "the reference cancels: {:?}", own.causes);
-        own.causes.iter().map(|c| c.new * c.new).sum::<f64>().sqrt()
+        own.likely(When::New)
     };
     let all: Vec<f64> = (0..=8).map(|k| at(5.0 + 5.0 * f64::from(k))).collect();
-    near("Thermistor with OPA277, °C", all.iter().sum::<f64>() / 9.0, 0.26);
+    near("Thermistor, average, °C", all.iter().sum::<f64>() / 9.0, 0.26);
+    near("Thermistor, most, °C", all.iter().copied().fold(0.0, f64::max), 0.36);
 }
 
 fn converter(value: &str, name: &str, input: &str, reference: &str) -> String {
@@ -235,6 +245,7 @@ fn the_converter_of_an_uno_is_as_exact_as_measured() {
     let own = desk.tell(&[("+5V", 5.0)], &Asked::default());
     assert_eq!(own.unit, Unit::Volts);
     let of = |when: fn(&ecad_bench::Wrong) -> f64| own.causes.iter().filter(|c| c.why != Why::Supply).map(when).sum::<f64>();
+    say(&own);
     near("Uno, V", of(|c| c.new), (11.69e-3 + 11.62e-3 + 12.53e-3) / 3.0);
     near("Uno after setting it right, V", of(|c| c.set), (3.74e-3 + 4.87e-3 + 4.12e-3) / 3.0);
 }
@@ -258,14 +269,28 @@ fn a_platinum_thermometer_is_as_exact_as_measured() {
     let own = desk.tell(&[("+3.3V", 3.3)], &ask);
     assert_eq!(own.unit, Unit::Celsius);
     near("SenseTemp, step in °C", own.step.unwrap(), 0.034);
+    say(&own);
     // Nothing of the sensors, which were all at the same block: only what the boards add. Sixteen of them lie in
     // between 3.53 times their usual error.
     let usual = own.causes.iter().filter(|c| c.why != Why::Sensor && c.why != Why::Steps).map(|c| c.new * c.new / 3.0).sum::<f64>().sqrt();
     near("SenseTemp, 16 channels, °C", 3.53 * usual, 0.36);
 }
 
-/// Raspberry Pi Pico: 200 Ω in front of the reference and 150 µA into it make 30 mV, as its data sheet says.
+/// Raspberry Pi Pico: 200 Ω in front of the reference and 150 µA into it make about 30 mV, its data sheet says in 4.3.
 #[test]
 fn current_into_a_reference_is_seen() {
-    let _ = When::New;
+    let desk = Desk::new(&[
+        table::plug("3.3V"),
+        two("Connector_PinSocket:PinSocket_1x02", "J2", "A0", "A0", "GND"),
+        resistor("R7", "200 1%", "+3.3V", "VREF"),
+        capacitor("C7", "2.2uF", "VREF"),
+        part("Package_DFN_QFN:QFN-56", "U1", "RP2040", &[
+            ("1", "+3.3V", "IOVDD", "power_in"), ("57", "GND", "GND", "power_in"), ("43", "VREF", "ADC_AVDD", "power_in"), ("38", "A0", "GPIO26/ADC0", "bidirectional"),
+            ("2", "D0", "GPIO0", "bidirectional"), ("3", "D1", "GPIO1", "bidirectional"), ("4", "D2", "GPIO2", "bidirectional"), ("5", "D3", "GPIO3", "bidirectional"),
+        ]),
+    ]);
+    let own = desk.tell(&[("+3.3V", 3.3)], &Asked { at: Some(3.2), ..Asked::default() });
+    say(&own);
+    let load = own.causes.iter().find(|c| c.why == Why::Load).expect("its reference is loaded");
+    near("Pico, V", load.new, 0.03);
 }
