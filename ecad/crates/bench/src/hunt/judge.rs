@@ -46,6 +46,8 @@ pub(super) struct Expect {
     sigma: f32,
     /// How likely it is something else altogether.
     vague: f32,
+    /// Half of all is here, if it is told.
+    most: f32,
 }
 
 fn bell(x: f64) -> f64 {
@@ -65,7 +67,12 @@ fn below(x: f64) -> f64 {
 
 impl Expect {
     pub fn between(low: f64, high: f64, sigma: f64, vague: f64) -> Expect {
-        Expect { low: low.min(high) as f32, high: high.max(low) as f32, sigma: sigma.max(1e-3) as f32, vague: vague.clamp(0.0, 1.0) as f32 }
+        Expect { low: low.min(high) as f32, high: high.max(low) as f32, sigma: sigma.max(1e-3) as f32, vague: vague.clamp(0.0, 1.0) as f32, most: f32::NAN }
+    }
+
+    /// Half of all readings are around this one.
+    pub fn mostly(self, x: f64) -> Expect {
+        if self.high - self.low > 4.0 * self.sigma { Expect { most: x as f32, ..self } } else { self }
     }
 
     pub fn ohms((low, high): (f64, f64)) -> Expect {
@@ -85,7 +92,8 @@ impl Expect {
             return below((x - (low + high) / 2.0) / sigma);
         }
         let (a, b) = ((x - low) / sigma, (x - high) / sigma);
-        (sigma * (a * below(a) + bell(a) - b * below(b) - bell(b)) / (high - low)).clamp(0.0, 1.0)
+        let even = (sigma * (a * below(a) + bell(a) - b * below(b) - bell(b)) / (high - low)).clamp(0.0, 1.0);
+        if self.most.is_nan() { even } else { 0.5 * (even + below((x - f64::from(self.most)) / sigma)) }
     }
 
     /// How dense readings are at `x`.
@@ -98,7 +106,8 @@ impl Expect {
         let own = if self.is_narrow() {
             bell((x - (low + high) / 2.0) / sigma) / sigma
         } else {
-            (below((x - low) / sigma) - below((x - high) / sigma)) / (high - low)
+            let even = (below((x - low) / sigma) - below((x - high) / sigma)) / (high - low);
+            if self.most.is_nan() { even } else { 0.5 * (even + bell((x - f64::from(self.most)) / sigma) / sigma) }
         };
         let vague = f64::from(self.vague);
         own * (1.0 - vague) + vague / (axis.high - axis.low)
@@ -273,7 +282,8 @@ impl Hunt {
             if times > 1 || skips.contains(&place) {
                 return 0.0;
             }
-            let gain = self.tells(place, &fits, &shares);
+            // The same again tells only whether the first was a slip.
+            let gain = if times == 1 { self.slipped(seen, place, read, &fits) } else { self.tells(place, &fits, &shares) };
             // Legs are hard to touch, and the power isn't switched for nothing.
             let ease = if matches!(take, Take::Joint(_)) { 0.9 } else { 1.0 };
             let stays = if has_power.is_none_or(|p| p == take.has_power()) { 1.0 } else { 0.95 };
@@ -282,6 +292,22 @@ impl Hunt {
         let best = (0..self.places.len()).into_par_iter().map(|p| (score(p), p)).max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1)));
         let is_found = suspects.first().is_some_and(|s| s.share > SURE);
         Outcome { suspects, next: best.filter(|b| b.0 > LITTLE).map(|b| b.1), doubted, is_found }
+    }
+
+    /// What is told by reading the same once more, in bits: whether the first one was a slip.
+    fn slipped(&self, seen: &[Seen], place: usize, read: &[(usize, f64)], fits: &[f64]) -> f64 {
+        let p = &self.places[place];
+        let Some(x) = read.iter().find(|r| r.0 == place).map(|r| p.axis.of(r.1)) else { return 0.0 };
+        let even = SLIPS / (p.axis.high - p.axis.low);
+        let of = |e: &Expect| even / (even + (1.0 - SLIPS) * e.density(x, &p.axis));
+        let good = of(&p.good);
+        let share: f64 = good + self.changed[place].iter().map(|(g, e)| fits[*g as usize] * (of(e) - good)).sum::<f64>();
+        let share = share.clamp(1e-9, 1.0 - 1e-9);
+        // What would be thought then, and how far that is from now.
+        let others: Vec<(usize, f64)> = read.iter().filter(|r| r.0 != place).copied().collect();
+        let (now, then) = (self.shares(fits), self.shares(&self.fits(seen, &others)));
+        let far: f64 = now.iter().zip(&then).map(|(a, b)| (a - b).abs()).sum::<f64>() / 2.0;
+        far * -(share * share.log2() + (1.0 - share) * (1.0 - share).log2())
     }
 
     fn doubted(&self, read: &[(usize, f64)], fits: &[f64], best: Option<&Suspect>) -> Vec<usize> {

@@ -6,7 +6,7 @@
 //! percent. Only the way in which a fault changes a circuit is the same, as there is no other to be had.
 
 use super::cold::{Bend, Cold};
-use super::faults::Found;
+use super::faults::{DRIVES, Found};
 use super::clamps::Clamps;
 use super::{Hunt, Lit, OFF, Outcome, Seen, Spot, Take, Wrong};
 use crate::element::{Curve, Does, Element, End};
@@ -122,16 +122,13 @@ impl Bench<'_> {
         let hangs = |net: NetId, ohms: f64, to: End| Element { part: NOBODY, does: Does::Resistor { ohms }, ends: vec![End::Net(net), to] };
         let driven = self.driven();
         for net in (1..self.board.nets.len() as u32).map(NetId).filter(|n| view.roles.kind(*n) == NetKind::Signal) {
-            let Some(chip) = view.on(net).iter().map(|r| r.part).find(|p| view.part_kind(*p).is_chip() && !view.is_absent(*p)) else { continue };
-            let own = view.pads(chip).filter(|r| view.kind(*r) == NetKind::Supply).map(|r| view.net(r));
-            let high = own.filter(|n| volts[n.0 as usize] > 1.0).min_by(|a, b| volts[a.0 as usize].total_cmp(&volts[b.0 as usize]));
-            let high = high.map_or(End::Ground, End::Net);
+            let Some(high) = self.high_of(net, volts) else { continue };
             let leaks = 3e6 / dice.part().max(0.01);
             out.push(hangs(net, leaks, if dice.part() < 0.5 { high } else { End::Ground }));
             if driven.contains(&net) {
                 match dice.below(3) {
-                    0 => out.push(hangs(net, 60.0, End::Ground)),
-                    1 => out.push(hangs(net, 60.0, high)),
+                    0 => out.push(hangs(net, DRIVES, End::Ground)),
+                    1 => out.push(hangs(net, DRIVES, high)),
                     _ => {}
                 }
             }

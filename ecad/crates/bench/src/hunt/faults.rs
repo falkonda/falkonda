@@ -20,6 +20,9 @@ const SHORT: f64 = 0.05;
 const REACHES: f64 = 0.35;
 const PINS: f64 = 0.9;
 
+/// What the pin of a chip resists that drives a net, in ohms.
+pub(super) const DRIVES: f64 = 60.0;
+
 /// How much of all that goes wrong is of each kind. In counts of boards from ovens, joints that are open come first,
 /// then solder where there should be none.
 const OPENS: f64 = 0.35;
@@ -362,6 +365,29 @@ impl Bench<'_> {
         let view = self.view();
         let own = (0..self.board.nets.len() as u32).map(NetId).filter(|n| view.roles.kind(*n) == NetKind::Ground);
         own.max_by_key(|n| (view.on(*n).len(), std::cmp::Reverse(n.0))).unwrap_or(NetId::NONE)
+    }
+
+    /// The supply of a chip on this net, which pulls it up where the chip does. Ground if there is none.
+    pub(super) fn high_of(&self, net: NetId, volts: &[f64]) -> Option<End> {
+        let view = self.view();
+        let chip = view.on(net).iter().map(|r| r.part).find(|p| view.part_kind(*p).is_chip() && !view.is_absent(*p))?;
+        let own = view.pads(chip).filter(|r| view.kind(*r) == NetKind::Supply).map(|r| view.net(r));
+        let high = own.filter(|n| volts[n.0 as usize] > 1.0).min_by(|a, b| volts[a.0 as usize].total_cmp(&volts[b.0 as usize]));
+        Some(high.map_or(End::Ground, End::Net))
+    }
+
+    /// Nets whose volts a program has in its hands: those that it drives, and what hangs on them.
+    pub(super) fn in_hands(&self, goods: &super::Goods) -> BTreeSet<NetId> {
+        let volts = &goods.right[0].volts;
+        let mut out = self.driven();
+        let hangs = |net: NetId, to: End| Element { part: NOBODY, does: Does::Resistor { ohms: DRIVES }, ends: vec![End::Net(net), to] };
+        for is_high in [false, true] {
+            let to = |n: NetId| if is_high { self.high_of(n, volts).unwrap_or(End::Ground) } else { End::Ground };
+            let more = out.iter().map(|n| hangs(*n, to(*n))).filter(|e| e.ends[0] != e.ends[1]).collect();
+            let Some((now, _)) = self.volts_with(goods, &Change { more, ..Change::default() }, 0) else { continue };
+            out.extend((1..now.len()).filter(|n| (now[*n] - volts[*n]).abs() > 0.1).map(|n| NetId(n as u32)));
+        }
+        out
     }
 
     /// Nets that a program or a chip drives in a way that isn't simulated.

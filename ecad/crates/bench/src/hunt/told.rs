@@ -89,6 +89,15 @@ impl Bench<'_> {
         let loads = runs.iter().filter(|r| !is_light(*r.0));
         let (count, off) = loads.fold((0, 0), |(a, b), r| (a + 1, b + usize::from(!r.1)));
         let mut parts: BTreeMap<u32, f64> = runs.iter().filter(|r| !r.1 && can.contains(r.0)).map(|r| (*r.0, 1.0)).collect();
+        // What is plugged in where a supply is gone.
+        if let Some(now) = now {
+            for &p in can.iter().filter(|p| view.part_kind(**p) == Kind::Connector) {
+                let is_off = |n: NetId| good.volts[n.0 as usize].abs() > 0.5 && !(0.88..1.2).contains(&(now[n.0 as usize] / good.volts[n.0 as usize]));
+                if view.pads(p).any(|r| view.kind(r) == NetKind::Supply && is_off(view.net(r))) {
+                    parts.insert(p, 0.5);
+                }
+            }
+        }
         // Who hangs on the signals that have to do with it.
         let mut nets: Vec<NetId> = match wrong {
             Wrong::Joint(r) => vec![view.net(r)],

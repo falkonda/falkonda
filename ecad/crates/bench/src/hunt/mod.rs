@@ -315,7 +315,7 @@ impl Bench<'_> {
         let reach = Reach::new(view);
         let ground = self.main_ground();
         let mut places: Vec<Place> = Vec::new();
-        let driven = self.driven();
+        let driven = if is_cold { BTreeSet::new() } else { self.in_hands(&goods) };
         let spreads = if is_cold { None } else { self.spreads(&goods.right[0], 120).ok() };
         let high = goods.right[0].volts.iter().copied().fold(0.0, f64::max).max(1.0);
         let low = goods.right[0].volts.iter().copied().fold(-high, f64::min);
@@ -328,11 +328,13 @@ impl Bench<'_> {
             let vague = if driven.contains(&net) { vague.max(0.5) } else { vague };
             Expect::between(lows, highs, sigma, vague)
         };
+
         let volts_at = |net: NetId, all: &[&Vec<f64>], vague: f64| {
             let own = || all.iter().map(|v| v[net.0 as usize]);
             let (a, b) = (own().fold(f64::MAX, f64::min), own().fold(f64::MIN, f64::max));
             let right = goods.right[0].volts[net.0 as usize];
-            usual(net, a, b, ((a + b) / 2.0 - right).abs(), vague)
+            // A net that nothing holds is mostly where the meter pulls it.
+            usual(net, a, b, ((a + b) / 2.0 - right).abs(), vague).mostly(all[0][net.0 as usize])
         };
         let goods_volts = [&goods.right[0].volts, &goods.right[1].volts];
         let nets: Vec<NetId> = (1..self.board.nets.len() as u32).map(NetId).filter(|n| view.roles.kind(*n) != NetKind::Ground && view.on(*n).len() > 1).collect();
@@ -479,28 +481,28 @@ impl Bench<'_> {
                 own.iter().for_each(|(g, _)| is_seen[ways[*g as usize].0.entry] = true);
             }
         }
-        let mut sums = [0.0; 7];
-        for (f, _) in found.iter().zip(&is_seen).filter(|f| *f.1) {
-            sums[faults::share(&f.wrong).0] += f.weight;
-        }
-        let total: f64 = found.iter().zip(&is_seen).filter(|f| *f.1).map(|f| faults::share(&f.0.wrong)).collect::<BTreeMap<usize, f64>>().values().sum();
+        // What neither a meter nor anybody else could see is left out, such as one of ten capacitors that is missing.
         let can_fail = self.can_fail();
-        let mut guesses: Vec<Guess> = ways.iter().map(|(w, [weight, _], volts)| {
-            let f = &found[w.entry];
-            let (kind, share) = faults::share(&f.wrong);
-            let weight = if is_seen[w.entry] { weight / sums[kind].max(1e-9) * share / total.max(1e-9) } else { 0.0 };
-            Guess { entry: w.entry as u32, weight, stops: self.stops(f.wrong, &goods.right[0], volts.first().map(|v| &v[..]), &can_fail) }
-        }).collect();
-        /// A board at which a meter finds nothing, though it does nothing.
-        const NOTHING_SEEN: f64 = 0.02;
-        /// And the joints that only show themselves, all together.
-        const UNSEEN: f64 = 0.05;
-        let unseen = ways.iter().filter(|w| !is_seen[w.0.entry] && w.0.joint.is_some()).count().max(1);
-        for (g, w) in guesses.iter_mut().zip(&ways) {
-            if !is_seen[w.0.entry] && w.0.joint.is_some() {
-                g.weight = UNSEEN / unseen as f64;
-            }
+        let stops: Vec<Stops> = ways.iter().map(|(w, _, volts)| self.stops(found[w.entry].wrong, &goods.right[0], volts.first().map(|v| &v[..]), &can_fail)).collect();
+        let mut counts = is_seen.clone();
+        for ((w, ..), stops) in ways.iter().zip(&stops) {
+            counts[w.entry] |= !stops.parts.is_empty() || stops.all > 0.0;
         }
+        let mut sums = [0.0; 7];
+        let mut shares = [0.0; 7];
+        for (f, _) in found.iter().zip(&counts).filter(|f| *f.1) {
+            let (kind, share) = faults::share(&f.wrong);
+            sums[kind] += f.weight;
+            shares[kind] = share;
+        }
+        let total: f64 = shares.iter().sum();
+        let mut guesses: Vec<Guess> = ways.iter().zip(stops).map(|((w, [weight, _], _), stops)| {
+            let (kind, share) = faults::share(&found[w.entry].wrong);
+            let weight = if counts[w.entry] { weight / sums[kind].max(1e-9) * share / total.max(1e-9) } else { 0.0 };
+            Guess { entry: w.entry as u32, weight, stops }
+        }).collect();
+        /// A board at which all of this is right, though it does nothing.
+        const NOTHING_SEEN: f64 = 0.02;
         let mut entries: Vec<Entry> = found.iter().zip(&is_seen).map(|(f, seen)| self.worded(f.wrong, &f.spots, !seen)).collect();
         entries.push(self.worded(Wrong::Nothing, &[], false));
         guesses.push(Guess { entry: entries.len() as u32 - 1, weight: NOTHING_SEEN, stops: Stops::default() });
