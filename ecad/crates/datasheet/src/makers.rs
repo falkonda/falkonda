@@ -271,3 +271,18 @@ fn a_heading_does_not_shorten_a_name() {
     assert!(!tells_better("XYZ61021A/B", "XYZ61021A (TOP VIEW)"));
     assert!(!tells_better("PIN NAME", "XYZ4041 (TOP VIEW)"));
 }
+
+/// One drawing for two parts, and only one of them has all the pins.
+#[test]
+fn a_pin_of_the_other_part_is_not_connected() {
+    let mut p = page();
+    write(&mut p, 60.0, 40.0, 14.0, "XYZ8051/8053");
+    let pins = ["NC", "-IN", "+IN", "-VS", "NC", "OUT", "+VS", "DISABLE (XYZ8053 ONLY)"];
+    drawing(&mut p, "XYZ8051/8053 (TOP VIEW) SOIC-8", &pins);
+    let all = ready(&[p], Density::default());
+    let last = |name: &str| {
+        let part = all.iter().find(|r| r.name == name).unwrap_or_else(|| panic!("no {name}"));
+        part.pins.iter().find(|p| p.number == "8").map(|p| p.name.clone())
+    };
+    assert_eq!([last("XYZ8051"), last("XYZ8053")], ["NC", "DISABLE"].map(|n| Some(n.to_owned())));
+}

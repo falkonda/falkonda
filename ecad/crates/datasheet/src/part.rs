@@ -35,9 +35,25 @@ pub struct Part {
     pub metal: Option<String>,
     /// The transistor or diode it is, for a symbol that shows it.
     pub inside: Option<Inside>,
+    /// Pins that only some of the parts in the drawing have: `DISABLE (SGM8053 ONLY)`.
+    pub only: Vec<(String, Vec<String>)>,
 }
 
 impl Part {
+    /// The part for one product: what only the others have is not connected.
+    pub fn of_product(&self, name: &str) -> Part {
+        let mut own = self.clone();
+        for (number, all) in &self.only {
+            if all.iter().any(|n| name.starts_with(n.as_str())) {
+                continue;
+            }
+            for (pin, _) in own.pins.iter_mut().filter(|p| p.0.number == *number) {
+                *pin = Pin::with_kind(number, "NC", Some(Kind::NoConnect));
+            }
+        }
+        own
+    }
+
     /// Whether the table and the drawing agree on each pin. Drawings often leave out the metal
     /// area below the part.
     pub fn is_sure(&self) -> bool {
@@ -379,15 +395,15 @@ pub fn parts(lists: &[PinList], told: &[Told], drawings: &[Pinout]) -> Vec<Part>
         }
         let mut title = d.title.clone();
         // `MAX488/MAX490` above the numbers in the table tells it better than the top of the page.
-        if let Some(l) = list {
-            if tells_better(&l.heading, &title) {
-                title = format!("{} {package}", l.heading);
-            }
+        if let Some(l) = list
+            && tells_better(&l.heading, &title)
+        {
+            title = format!("{} {package}", l.heading);
         }
         // A grid of balls has none at the sides.
         let sides = (d.sides != [0; 4]).then_some(d.sides);
         let part =
-            Part { package, title, pins, sides, pages: vec![d.page], metal: None, inside: None };
+            Part { package, title, pins, sides, pages: vec![d.page], metal: None, inside: None, only: Vec::new() };
         // The same part is often drawn again.
         let products = |p: &Part| crate::make::names_in(&p.title);
         let is_again = |p: &&mut Part| {
@@ -460,6 +476,7 @@ pub fn parts(lists: &[PinList], told: &[Told], drawings: &[Pinout]) -> Vec<Part>
             pages: l.pages.clone(),
             metal: None,
             inside: None,
+            only: Vec::new(),
         });
     }
     out
@@ -491,13 +508,18 @@ pub fn read(pages: &[crate::Page]) -> Vec<Part> {
     let truth = crate::truth::read(pages);
     out.iter_mut().for_each(|p| confirm(p, &truth, pages, &drawings));
     out.iter_mut().for_each(ports);
-    for (pin, _) in out.iter_mut().flat_map(|p| &mut p.pins) {
-        pin.name = tidy(&pin.name);
-        for name in &mut pin.alternates {
-            *name = tidy(name);
-        }
-        if let Some(name) = without_words(&pin.name) {
-            pin.name = name.to_owned();
+    for p in &mut out {
+        for (pin, _) in &mut p.pins {
+            if let Some((_, note)) = pin.name.split_once(" (").filter(|n| is_only(n.1)) {
+                p.only.push((pin.number.clone(), crate::make::names_in(note)));
+            }
+            pin.name = tidy(&pin.name);
+            for name in &mut pin.alternates {
+                *name = tidy(name);
+            }
+            if let Some(name) = without_words(&pin.name) {
+                pin.name = name.to_owned();
+            }
         }
     }
     out.iter_mut().for_each(kinds);
@@ -518,6 +540,11 @@ fn without_words(name: &str) -> Option<&str> {
     (words.split(' ').all(is_word) && is_name).then_some(last)
 }
 
+/// `SGM8933 ONLY)`, with a part that it names.
+fn is_only(note: &str) -> bool {
+    note.to_uppercase().ends_with(" ONLY)") && !crate::make::names_in(note).is_empty()
+}
+
 /// The name as it is written elsewhere: cells of tables break names anywhere, and a line over a
 /// name has many forms.
 fn tidy(name: &str) -> String {
@@ -527,7 +554,7 @@ fn tidy(name: &str) -> String {
     }
     // `DISABLE (SGM8933 ONLY)`: the drawing is for two parts.
     if let Some((first, note)) = name.split_once(" (")
-        && note.to_uppercase().ends_with(" ONLY)")
+        && is_only(note)
     {
         name = first.to_owned();
     }

@@ -896,6 +896,7 @@ pub fn parts_sold(pages: &[Page], density: Density, list: &[Sold]) -> Vec<Ready>
                     part::with_metal(part, &[own, part::metal_text(rest.map(|p| p.1))])
                 });
                 let part = known.as_ref().unwrap_or(part);
+                let part = &part.of_product(name);
                 let Some(mut r) = ready(name, &symbol, part, o, density, own) else { return };
                 // No other product of the sheet comes in this package.
                 let comes = |n: &&String| {

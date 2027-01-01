@@ -96,6 +96,8 @@ pub fn read(data: Vec<u8>) -> Result<Vec<Page>, NotAPdf> {
     let cache = InterpreterCache::new();
     let mut out = Vec::new();
     let mut shapes = Shapes::new();
+    // Letters are told apart by what never changes in them.
+    #[allow(clippy::mutable_key_type)]
     let mut seen = HashSet::new();
     // Pages with letters that have no names wait for what the shapes on the others are.
     let mut waiting = Vec::new();
