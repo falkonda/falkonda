@@ -131,6 +131,21 @@ pub fn import(name: &str, data: &[u8], path: Option<&Path>) -> Option<(Import, H
     file::is_one(data).then(|| convert(name, data, path))
 }
 
+/// The files of the pages below.
+fn sources<'a>(notes: impl Iterator<Item = &'a Note>) -> Vec<String> {
+    let all = notes.filter_map(Note::pair).filter(|p| p.0 == "source");
+    all.flat_map(|p| p.1.split(',').map(|f| f.trim().to_owned())).filter(|f| !f.is_empty()).collect()
+}
+
+/// Those that count if the part itself names none.
+fn symbol_sources(p: &file::Part, places: &Places) -> Vec<String> {
+    let of = |all: &[Object]| sources(all.iter().filter_map(|o| if let Thing::Text(n) = &o.thing { Some(n) } else { None }));
+    match &p.inside {
+        Some(all) => of(all),
+        None => places.symbol(&p.name).map(|(data, _)| of(&file::read(&data).objects)).unwrap_or_default(),
+    }
+}
+
 /// The pages and all that they stand on.
 fn pages(name: &str, own: &str, data: &[u8], places: &Places, report: &mut Report) -> Vec<Leaf> {
     let mut titles = PageNames::default();
@@ -162,13 +177,16 @@ fn pages(name: &str, own: &str, data: &[u8], places: &Places, report: &mut Repor
     let mut out: Vec<Leaf> = tops.into_iter().map(|(name, sheet)| leaf(sheet, &name, "")).collect();
     let mut depth = vec![0; out.len()];
     let mut i = 0;
+    // The pages below that symbols name by themselves.
+    let mut said: HashMap<String, Vec<String>> = HashMap::new();
     while i < out.len() {
         for k in 0..out[i].sheet.objects.len() {
             let o = &out[i].sheet.objects[k];
-            if !matches!(o.thing, Thing::Part(_)) {
-                continue;
+            let Thing::Part(p) = &o.thing else { continue };
+            let mut files = sources(notes_of(o));
+            if files.is_empty() {
+                files = said.entry(p.name.clone()).or_insert_with(|| symbol_sources(p, places)).clone();
             }
-            let files: Vec<String> = notes_of(o).filter_map(Note::pair).filter(|p| p.0 == "source").flat_map(|p| p.1.split(',').map(|f| f.trim().to_owned())).filter(|f| !f.is_empty()).collect();
             if files.is_empty() {
                 continue;
             }

@@ -4,6 +4,9 @@
 pub mod pcb;
 pub mod sch;
 
+#[cfg(test)]
+mod tests;
+
 use ecad_import::pair::{Names, add_board};
 use ecad_import::{Import, Library};
 use std::path::Path;
