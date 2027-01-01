@@ -71,6 +71,7 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::Differs => (3.8, "Both versions run, and it says what is different.", versions),
         Command::FirstOn => (4.4, "Measure where it says. If it is wrong, it names the part.", first_on),
         Command::Encase => (4.2, "An opening that is off, and what is too tall for the lid, get a mark.", encase),
+        Command::Cycle => (4.8, "Plugged in, it jumps. Unplugged for a moment, it doesn't get low enough to start anew.", cycling),
         Command::Shocks => (4.8, "A spark breaks the chip, unless a diode at the plug leads it away.", shocks),
         Command::Conducted => (4.8, "The noise on the cable goes below the red line once a filter is at the plug.", conducted),
         Command::Broken => (4.6, "One part after the other breaks, and the list says what happens then.", broken),
@@ -1228,6 +1229,26 @@ fn battery(s: &mut Stage) {
         s.words([14.0, y - 4.0], name, 8.0, theme::QUIET);
         let long = (62.0 * part * gone).max(0.5);
         s.line(&[[64.0, y], [64.0 + long, y]], 3.0, if i == 0 { theme::WARNING } else { theme::QUIET });
+    }
+}
+
+/// The supply of a board: it jumps at the plug, falls slowly, and comes back before it is low.
+fn cycling(s: &mut Stage) {
+    let wide = 112.0 * s.since(0.3, 3.8);
+    // What the chip bears, and below what it starts anew.
+    s.line(&[[14.0, 26.0], [126.0, 26.0]], 0.8, theme::ERROR.fade(0.7));
+    s.line(&[[14.0, 72.0], [126.0, 72.0]], 0.8, theme::TEXT.fade(0.3));
+    s.words([98.0, 75.0], "Reset", 7.0, theme::QUIET);
+    let high = |x: f32| match x {
+        x if x < 8.0 => 84.0,
+        x if x < 50.0 => 38.0 - 24.0 * (-(x - 8.0) / 7.0).exp() * ((x - 8.0) / 2.2).cos().abs(),
+        x if x < 82.0 => 64.0 - 26.0 * (-(x - 50.0) / 10.0).exp(),
+        _ => 38.0,
+    };
+    let all: Vec<[f32; 2]> = (0..=wide as usize).map(|x| [14.0 + x as f32, high(x as f32)]).collect();
+    s.line(&all, WIRE + 0.4, good());
+    if wide > 78.0 {
+        s.line(&[[80.0, 64.0], [80.0, 71.0]], 1.2, theme::WARNING);
     }
 }
 

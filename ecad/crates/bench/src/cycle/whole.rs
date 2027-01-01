@@ -34,9 +34,11 @@ impl Cycles {
         let story = bench.story(&rest, &most).ok();
         // A board that can't be run has all the rest.
         if let Ok(mut live) = bench.live(&rest, &most, story.as_ref()) {
-            let named = give(&mut live, &roles, programs);
-            if !named.is_empty() {
-                cycles.assumes.extend(named);
+            let (named, without) = give(&mut live, &roles, programs);
+            let is_any = without.len() < live.processors().len();
+            cycles.assumes.extend(named);
+            cycles.without = without;
+            if is_any {
                 if let Err(why) = bench.programs_after(&mut live, &mut cycles) {
                     cycles.assumes.push(format!("The program could not be run through the breaks: {why}."));
                 }
@@ -46,8 +48,8 @@ impl Cycles {
     }
 }
 
-/// Puts the programs into the processors. Gives a sentence for each that runs, or why it doesn't.
-fn give(live: &mut Live, roles: &Roles, programs: &Programs) -> Vec<String> {
+/// Puts the programs into the processors. Gives a sentence for each that runs, or why it doesn't, and the processors without one.
+fn give(live: &mut Live, roles: &Roles, programs: &Programs) -> (Vec<String>, Vec<String>) {
     let all: Vec<(u32, &'static str)> = live.processors().iter().map(|p| (p.part, p.name)).collect();
     let name = |part: u32| &roles.parts[part as usize].reference;
     let mut begin = |(part, chip): (u32, &str), path: &Path| {
@@ -58,13 +60,23 @@ fn give(live: &mut Live, roles: &Roles, programs: &Programs) -> Vec<String> {
         live.begin(part, &program)?;
         Ok::<String, String>(format!("{} runs {}.", name(part), path.file_name().unwrap_or_default().to_string_lossy()))
     };
-    let mut out = Vec::new();
+    let (mut out, mut runs) = (Vec::new(), Vec::new());
     for (part, path) in &programs.chosen {
         let Some(own) = all.iter().find(|p| part.as_ref().is_none_or(|n| name(p.0) == n)) else { continue };
-        out.push(begin(*own, path).unwrap_or_else(|why| format!("{} does not run its program: {why}.", name(own.0))));
+        out.push(match begin(*own, path) {
+            Ok(words) => {
+                runs.push(own.0);
+                words
+            }
+            Err(why) => format!("{} does not run its program: {why}.", name(own.0)),
+        });
     }
     if let (true, [own], Some(folder)) = (programs.chosen.is_empty(), &all[..], &programs.folder) {
-        out.extend(programs_near(folder).iter().find_map(|path| begin(*own, path).ok()));
+        if let Some(words) = programs_near(folder).iter().find_map(|path| begin(*own, path).ok()) {
+            runs.push(own.0);
+            out.push(words);
+        }
     }
-    out
+    let without = all.iter().filter(|p| !runs.contains(&p.0)).map(|p| name(p.0).clone()).collect();
+    (out, without)
 }

@@ -389,6 +389,7 @@ impl Bench<'_> {
             scenes: if case.is_unplugged { vec![Scene::Off] } else { Vec::new() },
             part: Some(worst.part),
             net: Some(view.net(worst.pad)),
+            beside: None,
             text,
             cure,
             source: "",

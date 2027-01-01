@@ -93,6 +93,8 @@ pub enum Event {
     SaveAges(PathBuf),
     /// Where the list of what empties the battery goes.
     SaveBattery(PathBuf),
+    /// Where the curves of a board that is switched on and off go.
+    SaveCycles(PathBuf),
     /// The graphics cards of this computer.
     Cards(Vec<crate::prefs::Card>),
     LostFocus,

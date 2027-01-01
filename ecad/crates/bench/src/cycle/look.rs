@@ -255,6 +255,7 @@ impl Bench<'_> {
                 scenes: over.iter().map(|x| x.0).collect(),
                 part: Some(part),
                 net: Some(s.net),
+                beside: None,
                 text: format!(
                     "{name} jumps to {} V, and {} is made for {} V.{}",
                     three(worst), view.name(part), three(limit),
@@ -302,6 +303,7 @@ impl Bench<'_> {
                     scenes: vec![Scene::Quick],
                     part: input.part,
                     net: Some(input.net),
+                    beside: None,
                     text: format!(
                         "{called} takes {} in the first moment, as much as {} µF. USB allows 10 µF, and a weak port lets its other devices drop out.",
                         amps(peak), three(farads * 1e6)
@@ -323,7 +325,7 @@ impl Bench<'_> {
         let mut out: Vec<Find> = Vec::new();
         for s in self.supplies(rest).iter().filter(|s| s.volts > 0.5) {
             let name = view.net_name(s.net);
-            let mut never = Vec::new();
+            let (mut never, mut late) = (Vec::new(), 0);
             let mut again: Vec<(Scene, usize)> = Vec::new();
             for p in played.iter().filter(|p| !matches!(p.scene, Scene::Off)) {
                 // In a break it may fall, but has to come back.
@@ -349,6 +351,7 @@ impl Bench<'_> {
                 let before = p.part(s.net, 0.85 * end, 0.9 * end).map(|x| x.1).fold(0.0, f64::max);
                 // What still rises at the end only needs longer than was looked.
                 if last > before + 0.01 * s.volts && last < 0.8 * s.volts {
+                    late += 1;
                     continue;
                 }
                 if last < 0.8 * s.volts {
@@ -358,10 +361,10 @@ impl Bench<'_> {
                 }
             }
             let mut add = |weight, scenes: Vec<Scene>, text: String, cure: &str| {
-                out.push(Find { weight, about: About::Supply, scenes, part: None, net: Some(s.net), text, cure: cure.into(), source: "" });
+                out.push(Find { weight, about: About::Supply, scenes, part: None, net: Some(s.net), beside: None, text, cure: cure.into(), source: "" });
             };
             // What doesn't come at all is no matter of how it is switched on.
-            if !never.is_empty() && never.len() < played.len().saturating_sub(1) {
+            if !never.is_empty() && never.len() + late < played.len().saturating_sub(1) {
                 add(Weight::Bad, never, format!("{name} doesn't come up."), "Let its regulator start only once its input is there, with a divider at its enable pin.");
             }
             if let Some(most) = again.iter().map(|a| a.1).max() {
@@ -397,6 +400,7 @@ impl Bench<'_> {
                         scenes: wrong.iter().map(|w| w.0).collect(),
                         part: Some(a.part),
                         net: Some(a.supply),
+                        beside: None,
                         text: format!(
                             "{} takes {} to rise to {} V, and {who} asks for {} at most. Its own reset doesn't work then.",
                             name(a.supply), time(worst.1), three(works), time(rise.most)
@@ -423,6 +427,7 @@ impl Bench<'_> {
                         scenes: wrong,
                         part: Some(a.part),
                         net: Some(second),
+                        beside: Some(first),
                         text: format!("{} comes before {}, and {who} needs them the other way round.", name(second), name(first)),
                         cure: format!("Switch the regulator of {} on by {}, or by its power-good pin.", name(second), name(first)),
                         source: a.rule.source,
@@ -443,6 +448,7 @@ impl Bench<'_> {
                         scenes: wrong.iter().map(|w| w.0).collect(),
                         part: Some(a.part),
                         net: Some(high),
+                        beside: Some(low),
                         text: format!("{} is up to {} V below {}, and {who} never allows that.", name(high), three(worst.1), name(low)),
                         cure: format!("Let {} come first and go last: more capacitors at it, and the regulator of {} switched on by it.", name(high), name(low)),
                         source: a.rule.source,
@@ -491,6 +497,7 @@ impl Bench<'_> {
                 scenes: wrong.iter().map(|w| w.0).collect(),
                 part: Some(a.part),
                 net: Some(net),
+                beside: (net != a.supply).then_some(a.supply),
                 text,
                 cure: match is_slow && weight == Weight::Look && wrong.iter().any(|w| w.0 == Scene::Slow) {
                     true => format!("If its supply can come slowly, as from the sun or an empty battery: a reset chip for some {} V at {pin}.", three(works)),
@@ -560,6 +567,7 @@ impl Bench<'_> {
                 scenes,
                 part: Some(a.part),
                 net: Some(net),
+                beside: (net != a.supply).then_some(a.supply),
                 text,
                 cure: cure.trim_end().to_owned(),
                 source: a.rule.source,

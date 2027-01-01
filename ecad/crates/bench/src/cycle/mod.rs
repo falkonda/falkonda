@@ -106,6 +106,8 @@ pub struct Find {
     pub scenes: Vec<Scene>,
     pub part: Option<u32>,
     pub net: Option<NetId>,
+    /// What the voltage of that net has to be seen beside, as the supply beside a reset.
+    pub beside: Option<NetId>,
     pub text: String,
     /// What helps.
     pub cure: String,
@@ -160,6 +162,8 @@ pub struct Cycles {
     pub names: Vec<String>,
     /// The plugs that move, and what they are called.
     pub plugs: Vec<(usize, String)>,
+    /// Processors without a program, so that nobody knows what they do after a break.
+    pub without: Vec<String>,
     /// How long it stayed unplugged in the last scene, in seconds.
     pub gap: f64,
 }
@@ -248,6 +252,7 @@ impl Bench<'_> {
             unknown: self.not_asked(),
             names: self.board.nets.iter().map(|n| n.to_string()).collect(),
             plugs: plugs.iter().map(|i| (*i, called(*i))).collect(),
+            without: Vec::new(),
             gap,
         })
     }

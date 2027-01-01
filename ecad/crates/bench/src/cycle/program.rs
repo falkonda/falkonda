@@ -105,6 +105,7 @@ impl Bench<'_> {
                     scenes: vec![scene],
                     part: Some(*part),
                     net: None,
+                    beside: None,
                     text: format!("{} after a break of {}, {who} doesn't do what it did before: {what}.", time(STARTS), time(gap)),
                     cure: "Look at what the program waits for at its start. A watchdog starts it again if it hangs.".into(),
                     source: "",
