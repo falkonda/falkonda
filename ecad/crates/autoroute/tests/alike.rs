@@ -2,7 +2,7 @@
 
 use ecad_autoroute::alike::{Alike, of_routed, told};
 use ecad_autoroute::wishes::Wishes;
-use ecad_autoroute::{Outcome, route_as_wished};
+use ecad_autoroute::{NewTrack, Outcome, route_as_wished};
 use ecad_board::Board;
 use ecad_compute::{Compute, Watch};
 use ecad_rules::Rules;
@@ -33,12 +33,19 @@ impl Stand {
 /// Channels with a chip, two resistors and a capacitor each, on sheets of their own. The resistors are crossed, so that not
 /// all can stay on one layer.
 fn board(channels: &[Stand], more: &str) -> Board {
+    board_with(channels, more, None)
+}
+
+/// Also with a net that only the channel `with_e` has: the pads for it are free in all others.
+fn board_with(channels: &[Stand], more: &str, with_e: Option<usize>) -> Board {
     type Pads<'a> = &'a [(f64, f64, &'a str)];
     let mut text = String::new();
     for (i, c) in channels.iter().enumerate() {
         let n = i + 1;
         let own = |name: &str| format!("/CH{n}/{name}");
         let (a, b, d, input) = (own("A"), own("B"), own("D"), format!("IN{n}"));
+        let free = |pad: &str| if with_e == Some(n) { own("E") } else { format!("unconnected-({pad}{n}-Pad)") };
+        let (e, f) = (free("U"), free("C"));
         let layer = if c.is_back { "B" } else { "F" };
         let mut part = |k: usize, name: &str, kind: &str, at: (f64, f64), pads: Pads| {
             let ((x, y), turn) = (c.place(at), c.turn);
@@ -52,10 +59,11 @@ fn board(channels: &[Stand], more: &str) -> Board {
                 (property "Value" "{kind}" (at 0 0 {turn}) (layer "{layer}.Fab")) {pads})"#
             );
         };
-        part(1, "U", "Chip", (0.0, 0.0), &[(-2.0, -1.0, &a), (2.0, -1.0, &b), (-2.0, 1.0, &d), (2.0, 1.0, "GND")]);
+        let count = |all: usize| if with_e.is_some() { all + 1 } else { all };
+        part(1, "U", "Chip", (0.0, 0.0), &[(-2.0, -1.0, &a[..]), (2.0, -1.0, &b), (-2.0, 1.0, &d), (2.0, 1.0, "GND"), (0.0, -1.0, &e)][..count(4)]);
         part(2, "R", "R", (-6.0, 1.0), &[(-1.0, 0.0, &input), (1.0, 0.0, &a)]);
         part(3, "Q", "R", (-6.0, -1.0), &[(-1.0, 0.0, "GND"), (1.0, 0.0, &d)]);
-        part(4, "C", "C", (6.0, 0.0), &[(-1.0, 0.0, &b), (1.0, 0.0, "GND")]);
+        part(4, "C", "C", (6.0, 0.0), &[(-1.0, 0.0, &b[..]), (1.0, 0.0, "GND"), (-1.0, -3.0, &f)][..count(2)]);
     }
     let last = channels.len() + 1;
     let inputs: String = (1..last).map(|n| format!(r#"(pad "{n}" smd rect (at {} 0) (size 1 1) (layers "F.Cu") (net "IN{n}"))"#, 3 * n)).collect();
@@ -159,6 +167,26 @@ fn a_copy_without_room_goes_another_way_and_says_why() {
     let copy = &found.alike[0].copies[0];
     let is_same = laid(&after, "/CH1/B") == laid(&after, "/CH2/B");
     assert!(is_same || copy.why.iter().any(|w| w.contains("/B")), "{copy:?}");
+}
+
+#[test]
+fn what_only_a_copy_has_stays_as_it_was() {
+    let b = board_with(&FOUR[..2], "", Some(2));
+    let mut found = routed(&b, &Wishes { no_alike: true, ..Wishes::default() });
+    // A way around that no router takes, as it must not be laid anew.
+    let net = ecad_board::NetId(b.nets.iter().position(|n| n == "/CH2/E").unwrap() as u32);
+    let of_net = found.copper.tracks.iter().find(|t| t.net == net).unwrap().clone();
+    found.copper.tracks.retain(|t| t.net != net);
+    found.copper.vias.retain(|v| v.net != net);
+    let at = |x, y| { let (x, y) = FOUR[1].place((x, y)); ecad_geom::Pt { x: (x * 1e6) as i32, y: (y * 1e6) as i32 } };
+    let way = [at(0.0, -1.0), at(0.6, -1.6), at(0.6, -3.0), at(5.0, -3.0)];
+    found.copper.tracks.extend(way.windows(2).map(|w| NewTrack { a: w[0], b: w[1], layer: ecad_board::Layer::F_CU, ..of_net.clone() }));
+    let mut after = with(&b, &found);
+    assert_eq!(faults(&after), 0);
+    let all = of_routed(&mut after, &HashSet::new(), &Compute::new(Default::default()), &Watch::default()).unwrap();
+    assert_eq!((all.len(), &all[0].name[..], faults(&after)), (1, "CH1", 0));
+    assert!(is_alike(&after, 1, 2));
+    assert_eq!(laid(&after, "/CH2/E"), (6_649, 0));
 }
 
 #[test]

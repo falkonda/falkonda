@@ -382,13 +382,27 @@ fn lay_alike(board: &Board, task: &Task, fixed: &World, group: usize, twins: &Tw
     let network = Network::new(&outlines);
     let look = Look::new(&network, state);
     let own: Vec<_> = twins.iter().map(|t| look.layout(t.all().collect())).collect();
+    let mut pads_on: HashMap<NetId, usize> = HashMap::new();
+    board.footprints.iter().flat_map(|f| &f.pads).filter(|p| p.net != NetId::NONE).for_each(|p| *pads_on.entry(p.net).or_default() += 1);
+    // What leads only to pads that are free in the circuit `j`, or not there, is `i`'s own. So is what it keeps for the sake of others.
+    let is_own = |i: usize, j: usize, r: &ecad_repeat::Run| {
+        let leads_on = |part: usize, pad: &ecad_board::Pad| board.footprints[part].pads.iter().any(|q| q.number == pad.number && pads_on.get(&q.net).is_some_and(|n| *n > 1));
+        let there = |part: usize| twins[i].parts.iter().position(|p| *p == Some(part)).and_then(|s| twins[j].parts[s]);
+        let is_there = |p: &(usize, usize)| there(own[i].parts[p.0]).is_some_and(|q| leads_on(q, &board.footprints[own[i].parts[p.0]].pads[p.1]));
+        banned.contains_key(&(group, i, r.net)) || !r.pads.iter().any(is_there)
+    };
     // Their own copper goes, or makes way.
-    let of_these: HashSet<NodeId> = own.iter().flat_map(|l| l.nodes()).collect();
+    let is_always_own = |i: usize, r: &ecad_repeat::Run| (0..twins.len()).all(|j| j == i || is_own(i, j, r));
+    let keeps = own.iter().enumerate().flat_map(|(i, l)| l.runs.iter().map(move |r| (i, r))).filter(|(i, r)| is_always_own(*i, r));
+    let keeps: HashSet<NodeId> = keeps.flat_map(|(_, r)| r.copper.iter().map(|c| c.node)).collect();
+    let of_these: HashSet<NodeId> = own.iter().flat_map(|l| l.nodes()).filter(|n| !keeps.contains(n)).collect();
     let mut world = fixed.clone();
     let place = |map: &HashMap<NodeId, usize>| of_these.iter().filter_map(|n| map.get(n).copied()).collect::<HashSet<usize>>();
     let (of_tracks, of_vias) = (place(&look.tracks), place(&look.vias));
-    let tracks = state.tracks.iter().enumerate().filter(|(i, t)| t.of.is_some() && !of_tracks.contains(i)).filter_map(|(_, t)| piece_of_track(task, &t.is));
-    let vias = state.vias.iter().enumerate().filter(|(i, v)| v.of.is_some() && !of_vias.contains(i)).filter_map(|(_, v)| piece_of_via(task, &v.is));
+    // Pairs and fast signals of others don't make way: they found the best place while all was free.
+    let stays = |of: Option<Of>, net: NetId| of.is_some() || task.nets[net.0 as usize].partner.is_some() || task.nets[net.0 as usize].edge.is_some();
+    let tracks = state.tracks.iter().enumerate().filter(|(i, t)| stays(t.of, t.is.net) && !of_tracks.contains(i)).filter_map(|(_, t)| piece_of_track(task, &t.is));
+    let vias = state.vias.iter().enumerate().filter(|(i, v)| stays(v.of, v.is.net) && !of_vias.contains(i)).filter_map(|(_, v)| piece_of_via(task, &v.is));
     tracks.chain(vias).for_each(|p| _ = world.add(p));
     // The best ones by themselves, and of these the one that is best everywhere.
     let runs: Vec<Vec<Run>> = own.iter().map(|l| look.runs(state, l, &Way::NONE)).collect();
@@ -418,7 +432,7 @@ fn lay_alike(board: &Board, task: &Task, fixed: &World, group: usize, twins: &Tw
         // What it had until now goes, but where it needs a way of its own.
         for run in own[j].runs.iter() {
             let parts = &own[j].parts;
-            if run.pads.iter().any(|p| take.left.contains(&(parts[p.0], p.1))) {
+            if run.pads.iter().any(|p| take.left.contains(&(parts[p.0], p.1))) || is_own(j, best, run) {
                 continue;
             }
             for c in &run.copper {
@@ -462,8 +476,8 @@ fn lay_alike(board: &Board, task: &Task, fixed: &World, group: usize, twins: &Tw
     Some(((best, told), most > 0))
 }
 
-/// Takes away what is too close to tracks that are alike now, and what hangs loose then.
-fn clear(board: &Board, task: &Task, fixed: &World, state: &mut State) -> usize {
+/// Takes away what is too close to tracks that are alike now. What hangs loose then is often of use for the way around.
+fn clear(task: &Task, fixed: &World, state: &mut State) -> usize {
     let mut world = fixed.clone();
     let tracks = state.tracks.iter().filter(|t| t.of.is_some()).filter_map(|t| piece_of_track(task, &t.is));
     tracks.chain(state.vias.iter().filter(|v| v.of.is_some()).filter_map(|v| piece_of_via(task, &v.is))).for_each(|p| _ = world.add(p));
@@ -475,7 +489,6 @@ fn clear(board: &Board, task: &Task, fixed: &World, state: &mut State) -> usize 
     let pairs: BTreeSet<u32> = gone.iter().filter_map(partner).flat_map(|(a, b)| [a, b]).collect();
     state.tracks.retain(|t| t.of.is_some() || !pairs.contains(&t.is.net.0) && !is_in_the_way(piece_of_track(task, &t.is)));
     state.vias.retain(|v| v.of.is_some() || !pairs.contains(&v.is.net.0) && !is_in_the_way(piece_of_via(task, &v.is)));
-    trim(board, task, state, &[], true);
     gone.len()
 }
 
@@ -623,6 +636,16 @@ fn harmed(task: &Task, old: &Copper, new: &Copper) -> Vec<NetId> {
     long.chain(apart(task, old).into_iter().zip(apart(task, new)).filter(|(a, b)| b.1 > a.1 + MORE).map(|n| n.0.0)).collect()
 }
 
+/// Why a net of a circuit does not get the tracks of the best one, if that is for this `net`.
+fn why_own(board: &Board, task: &Task, own: NetId, net: NetId, harmed: &[NetId]) -> String {
+    let name = |n: NetId| &board.nets[n.0 as usize];
+    match own == net {
+        true if harmed.contains(&net) && task.nets[net.0 as usize].partner.is_some() => format!("{} lies beside its partner on a way of its own", name(own)),
+        true => format!("{} is shorter on a way of its own", name(own)),
+        false => format!("{} makes room for {}", name(own), name(net)),
+    }
+}
+
 /// The same for these nets, and for those that got longer or have more vias now, the worst first, until the board is as good as before.
 fn ban_dear(board: &Board, task: &Task, state: &State, harmed: &[NetId], [old, new]: [&Copper; 2], banned: &mut Banned) -> usize {
     /// Tracks this close are in each other's way, in nanometres.
@@ -654,12 +677,7 @@ fn ban_dear(board: &Board, task: &Task, state: &State, harmed: &[NetId], [old, n
         nets.extend(alike.iter().filter(|(_, p)| p.net != net.0 && before.iter().any(|q| is_close(p, q))).map(|(of, p)| (of.group, of.circuit, NetId(p.net))));
         let count = banned.len();
         for (group, circuit, own) in nets {
-            let name = |n: NetId| &board.nets[n.0 as usize];
-            let why = match own == net {
-                true if harmed.contains(&net) && task.nets[net.0 as usize].partner.is_some() => format!("{} lies beside its partner on a way of its own", name(own)),
-                true => format!("{} is shorter on a way of its own", name(own)),
-                false => format!("{} makes room for {}", name(own), name(net)),
-            };
+            let why = why_own(board, task, own, net, harmed);
             if let Some(other) = &task.nets[own.0 as usize].partner {
                 banned.entry((group, circuit, NetId(task.on_board(other.net)))).or_insert(why.clone());
             }
@@ -667,6 +685,20 @@ fn ban_dear(board: &Board, task: &Task, state: &State, harmed: &[NetId], [old, n
         }
         if banned.len() > count {
             too_much -= more;
+        }
+    }
+    banned.len() - count
+}
+
+/// All circuits that these nets lead to keep what they had.
+fn ban_all(board: &Board, task: &Task, groups: &[Twins], harmed: &[NetId], banned: &mut Banned) -> usize {
+    let count = banned.len();
+    for (group, twins) in groups.iter().enumerate() {
+        let nets = |t: &Twin| t.all().flat_map(|p| &board.footprints[p].pads).map(|p| p.net).filter(|n| *n != NetId::NONE).collect::<BTreeSet<NetId>>();
+        let all: Vec<BTreeSet<NetId>> = twins.iter().map(nets).collect();
+        let Some(net) = harmed.iter().find(|n| all.iter().any(|a| a.contains(n))) else { continue };
+        for (circuit, own) in all.iter().enumerate().flat_map(|(i, a)| a.iter().map(move |n| (i, *n))) {
+            banned.entry((group, circuit, own)).or_insert_with(|| why_own(board, task, own, *net, harmed));
         }
     }
     banned.len() - count
@@ -687,7 +719,8 @@ pub(crate) fn only_alike(board: &Board, task: &Task, out: &Outcome) -> Option<(B
     }
     state.tracks.retain(|t| t.of.is_some());
     state.vias.retain(|v| v.of.is_some());
-    clear(board, task, &fixed, &mut state);
+    clear(task, &fixed, &mut state);
+    trim(board, task, &mut state, &[], true);
     let (copper, _) = state.copper();
     let mut with = board.clone();
     let long = |c: &Copper| c.tracks.iter().map(|t| t.a.distance(t.b)).sum::<f64>();
@@ -728,18 +761,22 @@ pub fn make(board: &Board, rules: &Rules, plan: &Arc<Plan>, watch: &Watch, steps
                 kept.push(twins);
             }
         }
-        let gone = clear(board, &task, &fixed, &mut state);
+        let gone = clear(&task, &fixed, &mut state);
         say(format!("{} groups are alike, {gone} pieces are in the way", kept.len()));
         let own = Race::new((steps / PART).max(LEAST)).part(&watch.quiet_part());
         let new = finished(board, rules, &task, plan, &own, &state, out);
         if let Some(new) = &new {
             let now = (new.open.len(), cost(&task, &new.copper));
             let harmed = harmed(&task, &out.copper, &new.copper);
-            say(format!("open {} and {}, cost {:.0} and {:.0}, vias {} and {}, {} harmed, {} steps of {steps}", before.0, now.0, before.1, now.1, out.copper.vias.len(), new.copper.vias.len(), harmed.len(), own.steps()));
+            say(format!("open {} and {}, cost {:.0} and {:.0}, vias {} and {}, harmed: [{}], {} steps of {steps}", before.0, now.0, before.1, now.1, out.copper.vias.len(), new.copper.vias.len(), harmed.iter().map(|n| &board.nets[n.0 as usize][..]).collect::<Vec<_>>().join(", "), own.steps()));
             if now.0 <= before.0 {
                 // Who laid one by hand has a reason for longer ways.
                 let is_worth_it = by_hand || now.1 <= before.1 * WORTH_IT && harmed.is_empty();
-                if !(is_worth_it && harmed.is_empty()) && cheaper.next().is_some() && ban_dear(board, &task, &state, &harmed, [&out.copper, &new.copper], &mut banned) > 0 && !watch.is_late() {
+                let mut give_way = |round: usize| {
+                    let all = if round > 0 { ban_all(board, &task, &groups, &harmed, &mut banned) } else { 0 };
+                    all + ban_dear(board, &task, &state, &harmed, [&out.copper, &new.copper], &mut banned)
+                };
+                if !(is_worth_it && harmed.is_empty()) && !watch.is_late() && cheaper.next().is_some_and(|round| give_way(round) > 0) {
                     say(format!("{} nets of circuits have ways of their own", banned.len()));
                     continue;
                 }
