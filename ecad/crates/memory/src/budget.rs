@@ -18,6 +18,8 @@ const PICO: f64 = 1e-12;
 pub struct Options {
     /// Of data lines, in millions of bits per second, for those who know better.
     pub speed: Option<f64>,
+    /// Of the supply of the lines, in volts.
+    pub volts: Option<f64>,
 }
 
 /// What takes some of the time of a line, or gives some to it.
@@ -108,6 +110,8 @@ pub struct Bus {
     pub feeds: [Option<Feed>; 2],
     /// The worst first.
     pub lines: Vec<Line>,
+    /// By how much the strobe of each byte comes later to the memory than the clock, in picoseconds.
+    pub strobes: Vec<(Lane, f64)>,
     /// Lines without copper all the way.
     pub open: Vec<NetId>,
 }
@@ -120,6 +124,14 @@ impl Bus {
     /// Lines without enough time, without those that the memory does not look at by itself.
     pub fn bad(&self) -> impl Iterator<Item = &Line> {
         self.lines.iter().filter(|l| !l.is_good() && !l.is_extra)
+    }
+
+    /// The byte whose strobe is the furthest from the clock, in picoseconds, if the memory can't take that by itself:
+    /// the controller then has to shift it, which is called write levelling.
+    pub fn to_level(&self) -> Option<(Lane, f64)> {
+        let most = 2.0 * self.bit() * self.numbers.as_ref()?.strobe?;
+        let worst = self.strobes.iter().copied().max_by(|a, b| a.1.abs().total_cmp(&b.1.abs()))?;
+        (worst.1.abs() > most).then_some(worst)
     }
 
     /// How long a bit of data lasts, in picoseconds.
@@ -146,7 +158,7 @@ fn plans<'a>(advisor: &'a Advisor, board: &Board, options: &Options) -> Vec<Plan
         let name = controller.map(value);
         let known = name.and_then(Controller::named);
         let speed = speed(memory.kind, value(memory.part), name, options.speed);
-        Plan { memory, controller, volts: volts(advisor, board, memory), speed, known, feeds: [None; 2] }
+        Plan { memory, controller, volts: options.volts.unwrap_or_else(|| volts(advisor, board, memory)), speed, known, feeds: [None; 2] }
     });
     each.collect()
 }
@@ -284,6 +296,7 @@ impl Plan<'_> {
             known: self.known,
             feeds: self.feeds,
             lines: Vec::new(),
+            strobes: Vec::new(),
             open: Vec::new(),
         };
         let (Some(controller), Some(n)) = (self.controller, numbers) else { return bus };
@@ -303,6 +316,16 @@ impl Plan<'_> {
         let takes = Chips { sender: commands, reader: &n.commands, reference: n.reference, dip: out, half: bit };
 
         for lane in memory.lanes() {
+            let way = |duty: Duty| {
+                let mut pins: Box<dyn Iterator<Item = &MemoryPin>> = match duty {
+                    Duty::Clock => Box::new(memory.commands(lane.channel)),
+                    _ => Box::new(memory.of_lane(lane)),
+                };
+                find(pins.find(|p| p.duty == duty && p.is_positive != Some(false))?.net, controller, memory.part)
+            };
+            if let (Some(s), Some(c)) = (way(Duty::Strobe), way(Duty::Clock)) {
+                bus.strobes.push((lane, (s.eye.edge - c.eye.edge) / PICO));
+            }
             let strobe = memory.of_lane(lane).find(|p| p.duty == Duty::Strobe && p.is_positive != Some(false));
             for is_read in [false, true] {
                 let (from, to, chips) = if is_read { (memory.part, controller, &reads) } else { (controller, memory.part, &writes) };

@@ -20,6 +20,10 @@ pub fn run(path: &str, words: &[&str]) -> crate::Outcome {
                 let value = words.next().and_then(|v| v.parse::<f64>().ok()).filter(|v| (100.0..20_000.0).contains(v));
                 options.speed = Some(value.ok_or("--speed needs the Mbit/s of each data line, such as 1600")?);
             }
+            "--volts" => {
+                let value = words.next().and_then(|v| v.parse::<f64>().ok()).filter(|v| (0.3..2.0).contains(v));
+                options.volts = Some(value.ok_or("--volts needs the supply of the lines, such as 1.35")?);
+            }
             w if w.starts_with("--") => return Err(format!("unknown option {w}").into()),
             net => nets.push(net),
         }

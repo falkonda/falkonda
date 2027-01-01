@@ -105,6 +105,10 @@ impl Bus {
             };
             out.push(format!("The supply gives way at the memory by {}, at the controller by {}", tell(self.feeds[1]), tell(self.feeds[0])));
         }
+        if let Some((lane, late)) = self.to_level() {
+            let side = if late > 0.0 { "after" } else { "before" };
+            out.push(format!("The strobe of {lane} comes {:.0} ps {side} the clock, so switch on write levelling in the controller", late.abs()));
+        }
         if self.controller.is_some() && self.known.is_none_or(|k| k.own.is_none()) {
             out.push("No numbers of its controller are known here, so it is taken to be as exact as the memory".to_owned());
         }

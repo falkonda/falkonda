@@ -7,7 +7,7 @@
 use ecad_advice::Advisor;
 use ecad_board::{Board, NetId};
 use ecad_intent::Memory;
-use ecad_roles::{NetKind, value};
+use ecad_roles::{Kind, NetKind, value};
 use std::collections::BTreeMap;
 use std::f64::consts::TAU;
 
@@ -43,7 +43,7 @@ pub fn supply(advisor: &Advisor, memory: &Memory) -> Option<NetId> {
 /// What holds the supply of a chip that drives so many lines with so many volts.
 pub fn feed(advisor: &Advisor, board: &Board, part: u32, net: NetId, lines: usize, volts: f64, is_memory: bool) -> Option<Feed> {
     let each = advisor.feeds(board, part, net).into_iter().filter_map(|(pad, nano)| {
-        let farads = value::farads(board.footprints[pad.part as usize].value())?;
+        let farads = value::of(Kind::Capacitor, board.footprints[pad.part as usize].value())?;
         // Small ones have more of it.
         let ohms = (0.008 / (farads * 1e6).sqrt()).clamp(0.003, 0.1);
         (farads > 1e-9).then_some((ohms, nano * 1e-9, farads))
