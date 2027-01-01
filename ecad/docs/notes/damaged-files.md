@@ -1,6 +1,6 @@
 # Damaged files and power cuts
 
-- State 2027-01-01: the runner kept 54 files that broke a reader, some by the same fault. 52 are mended, and 2 come to an end but take 8 to 11 seconds with the slow build of
+- State 2027-01-01: the runner kept 68 files that broke a reader, some by the same fault. 66 are mended, and 2 come to an end but take 8 to 11 seconds with the slow build of
   the runner (an Eagle library, a KiCad board with one huge copper area). 4 more faults came from zip files made by hand. All files of a design are saved so that the power can go off at any point.
 - **Nothing here is a proof.** The runner says how long it looked, not that nothing is left.
 
@@ -31,7 +31,7 @@ ecad-harm shrink [--reader NAME] FILE [OUT]                    # the same fault 
 | Kind | Where |
 | --- | --- |
 | Lists in lists, down to the end of the stack | KiCad files, Eagle, SPICE (expressions, circuits in circuits), STEP, sheets of Altium and imported schematics |
-| Time that grows with the square, or without end | marks in texts, names in groups, `.kicad_dru` conditions, tangled outlines, holes in many pads, wild numbers in STEP, corners of VRML, tracks and board edges of PADS |
+| Time that grows with the square, or without end | marks in texts, names in groups, `.kicad_dru` conditions, tangled outlines, holes in many pads, wild numbers in STEP, corners of VRML, tracks, board edges and slots of PADS, remarks of Gerber, gates of Eagle, layers of P-CAD, pins and names in the schematic checks |
 | Memory | pages and sheets that hold each other, units and aliases of old parts, drawings that share all corners, reports with millions of findings, networks with 2^63 ports, `${...}` that fills itself in, zips |
 | Panics | compound files shorter than their header, lists in the place of a word, columns of data sheets that are no numbers, short records of PADS |
 
@@ -44,6 +44,8 @@ Traps:
 - A loop over all pairs is fine on every real board and takes hours on a damaged one. Give it a number of steps, and leave the thing as it was when they are used up.
 - `i_overlay` with its usual precision takes half a minute for a hundred lines that cross a lot. Drawing uses a coarser start (64 nm), a thousand times faster.
 - An import leaves copper areas empty, and says so, where thousands of them lie on each other (`is_heaped`).
+- `PolySet::simplify` joins thousands of areas that lie on each other a few at a time (`is_heap`). On usual boards nothing changes.
+- The PDF library can't be stopped either. `open` in `ecad-datasheet` waits 10 seconds for it and then says that the file is damaged; its thread runs on until it is done.
 - STEP with numbers over 10^7 or lists deeper than 50 goes to the plain cutter (`is_wild`), as the kernel works on them for ever and can't be stopped.
 
 ## Saving
