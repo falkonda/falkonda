@@ -93,6 +93,13 @@ pub enum Came {
     Aside(PathBuf),
 }
 
+/// Where the programs of a processor go: the folder `firmware` beside its schematic, or one in it for each processor if
+/// there are several. `all` are those from [`crate::brains`].
+pub fn folder(schematic: &Path, all: &[String], reference: &str) -> PathBuf {
+    let whole = schematic.with_file_name("firmware");
+    if all.len() > 1 { whole.join(tidy(reference)) } else { whole }
+}
+
 /// A name that all the tools take for a folder: `my_board`.
 pub fn tidy(name: &str) -> String {
     let all: String = name.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '_' }).collect();

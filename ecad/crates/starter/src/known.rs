@@ -46,6 +46,7 @@ pub struct Part {
 static PARTS: LazyLock<Vec<Part>> = LazyLock::new(|| read(include_str!("parts.txt")).expect("the table of parts can be read"));
 
 /// All parts of the table.
+#[cfg(test)]
 pub fn all() -> &'static [Part] {
     &PARTS
 }

@@ -1426,6 +1426,7 @@ dependencies = [
  "ecad-solid",
  "ecad-space",
  "ecad-stackup",
+ "ecad-starter",
  "ecad-step",
  "ecad-swap",
  "ecad-table",
