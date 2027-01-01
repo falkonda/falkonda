@@ -110,7 +110,6 @@ ecad-pads = { path = "crates/pads" }
 ecad-parts = { path = "crates/parts" }
 ecad-roles = { path = "crates/roles" }
 ecad-keys = { path = "crates/keys" }
-ecad-access = { path = "crates/access" }
 ecad-say = { path = "crates/say" }
 ecad-say-macro = { path = "crates/say-macro" }
 ecad-arrange = { path = "crates/arrange" }
