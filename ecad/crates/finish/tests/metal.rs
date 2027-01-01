@@ -35,7 +35,7 @@ fn cut_in_two(line: [f64; 4]) -> (Board, Vec<Open>) {
 
 #[test]
 fn one_bridge_leads_over_a_track_straight_or_aslant() {
-    for line in [[20.0, 0.7, 20.0, 39.3], [10.0, 0.7, 30.0, 39.3], [0.8, 0.8, 39.2, 39.2]] {
+    for line in [[20.0, 1.0, 20.0, 39.0], [10.0, 1.0, 30.0, 39.0], [1.0, 1.0, 39.0, 39.0]] {
         let (mut board, open) = cut_in_two(line);
         let fixed = board.tracks.iter().map(|t| t.node).collect();
         let left = bridge(&mut board, &open, &fixed, &Compute::new(Default::default()), &Watch::default()).unwrap();
@@ -53,7 +53,7 @@ fn one_bridge_leads_over_a_track_straight_or_aslant() {
 /// What Route in the window and as a command does once the router is through.
 #[test]
 fn a_router_that_leaves_something_open_gets_bridges() {
-    let (mut board, mut open) = cut_in_two([20.0, 0.7, 20.0, 39.3]);
+    let (mut board, mut open) = cut_in_two([20.0, 1.0, 20.0, 39.0]);
     let fixed = board.tracks.iter().map(|t| t.node).collect();
     let mut after = |board: &mut Board| after_routes(board, &mut open, &fixed, false, &Default::default(), &Compute::new(Default::default()), &Watch::default()).unwrap();
     let (is_changed, said) = after(&mut board);
@@ -67,7 +67,7 @@ fn a_router_that_leaves_something_open_gets_bridges() {
 #[test]
 fn a_track_that_shuts_a_pad_in_moves_and_needs_no_bridge() {
     // The same with a short piece that nobody locked: it goes, as nothing hangs on it.
-    let (board, open) = cut_in_two([20.0, 0.7, 20.0, 39.3]);
+    let (board, open) = cut_in_two([20.0, 1.0, 20.0, 39.0]);
     let mut board = Board::parse(board.doc.write(Default::default()).replace("(locked yes)", "")).unwrap();
     bridge(&mut board, &open, &Default::default(), &Compute::new(Default::default()), &Watch::default()).unwrap();
     let count = jumpers(&board).len();

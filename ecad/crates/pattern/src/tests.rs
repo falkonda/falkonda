@@ -25,17 +25,23 @@ fn ratio(l: &Laid) -> f64 {
 }
 
 #[test]
-fn a_bulb_gets_two_rings_with_whole_strings_and_room_in_the_middle() {
+fn each_string_of_a_bulb_gets_the_same_sector_of_all_rings() {
     let area = disc(60.0);
     let laid = lay(&read(""), &ask(&area, &[6, 6, 6], 130.0)).unwrap();
     assert_eq!(laid.pattern.to_string(), "rings 12 6");
     assert_eq!(crossings(&laid.spots, &[6, 6, 6]), 0);
     assert!(laid.even.next[0] > 10.0 && ratio(&laid) < 1.15, "{:?}", laid.even);
-    // Two strings on one ring begin side by side.
-    let first = |i: usize| laid.spots[i].at;
-    assert!((first(0) - first(11)).length() < 1.05 * laid.even.next[1] || (first(5) - first(11)).length() < 1.05 * laid.even.next[1]);
-    // The strings on the ring run through the parts, so each step goes the way that its part lies.
-    for w in laid.spots[..6].windows(2) {
+    // A third of a turn makes one string of the other.
+    let middle = Vec2::new(100.0, 100.0);
+    for (a, b) in laid.spots[..6].iter().zip(&laid.spots[6..]) {
+        let turned = middle + (a.at - middle).rotated(ecad_geom::Angle(120.0));
+        assert!((turned - b.at).length() < 1e-6 && (b.way - a.way - 120.0).rem_euclid(360.0) < 1e-6, "{a:?} {b:?}");
+    }
+    // Strings of seven can't have that on rings of 14 and 7.
+    let seven = lay(&read(""), &ask(&area, &[7; 3], 130.0)).unwrap();
+    assert!(["rings 15 6", "rings 12 9"].contains(&seven.pattern.to_string().as_str()), "{}", seven.pattern);
+    // They run through the parts, so each step on a ring goes the way that its part lies.
+    for w in laid.spots[..4].windows(2) {
         let step = w[1].at - w[0].at;
         let along = Vec2::new(1.0, 0.0).rotated(ecad_geom::Angle(w[0].way));
         assert!(step.dot(along) > 0.9 * step.length(), "{w:?}");
@@ -70,6 +76,11 @@ fn a_panel_gets_rows_that_all_begin_at_one_side() {
     let long = lay(&read(""), &ask(&area, &[8, 8], 0.0)).unwrap();
     assert!((0..2).all(|s| long.spots[8 * s].at.x == 10.0 && long.spots[8 * s + 7].at.x == 10.0));
     assert_eq!(crossings(&long.spots, &[8, 8]), 0);
+    // What drives the strings stands where they end, and there is no less room between the rows for that.
+    let driven = lay(&read(""), &ask(&area, &[7; 4], 100.0)).unwrap();
+    assert_eq!(driven.pattern.to_string(), "grid 7 x 4");
+    let last = driven.spots.iter().map(|s| s.at.x).fold(0.0, f64::max);
+    assert!(80.0 - last - 1.5 >= 9.0 - 1e-6 && (driven.spots[7].at.y - driven.spots[0].at.y - 20.0).abs() < 1e-6, "{last}");
     let staggered = lay(&read("staggered grid 4 x 4"), &ask(&area, &[4; 4], 0.0)).unwrap();
     assert!(staggered.even.next[0] >= 20.0);
 }

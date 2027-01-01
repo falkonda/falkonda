@@ -64,6 +64,9 @@ fn copper_at_bare_metal_and_small_holes_are_found() {
     );
     assert!(text(&hole(3.0, 22.0)).contains("hole"), "{}", text(&hole(3.0, 22.0)));
     assert_eq!(text(&hole(3.0, 24.0)), "");
+    // The head of a screw is larger than its hole, and presses on the mask.
+    assert!(text(&hole(3.2, 23.5)).contains("screw"), "{}", text(&hole(3.2, 23.5)));
+    assert_eq!(text(&hole(3.2, 23.8)), "");
     assert!(text(&hole(0.4, 25.0)).contains("smaller"), "{}", text(&hole(0.4, 25.0)));
 }
 

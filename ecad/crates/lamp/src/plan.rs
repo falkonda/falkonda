@@ -443,9 +443,6 @@ impl Plan<'_> {
         let size = ask.area.area().abs() / f64::from(MM).powi(2);
         let step = COARSE.max((size / 200_000.0).sqrt());
         let (open, cost) = task(&items, ask.area, self.frame, self.rule, ask.roles, is_on_metal(&ask.board.doc), step).solve().rank();
-        if std::env::var_os("LAMP").is_some() {
-            eprintln!("open {open} cost {cost:.1} core {:.1} {:?}", self.core, own.iter().map(|(i, p)| format!("{} {:.1} {:.1} {:.0}", ask.board.footprints[*i].reference(), p.0.x, p.0.y, p.1)).collect::<Vec<_>>());
-        }
         (open, cost)
     }
 }
