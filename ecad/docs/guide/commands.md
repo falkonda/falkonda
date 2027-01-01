@@ -36,7 +36,7 @@ Everything the window does is also a command. `ecad help` lists all of them. The
 | `ecad case BOARD CASE.step` | whether plugs, buttons and lamps meet their openings, what is in the way, and how warm it gets in the case |
 | `ecad case PRODUCT CASE.step` | all boards of a product in one case: what is in the way, which cable is too short, and how they warm each other. Comes with the version after 0.8.0 |
 | `ecad ages BOARD` | what wears out first and when: relays, fans, batteries, lamps, memories, plugs; `--often K1=20/day`, `--on 8` hours a day |
-| `ecad battery BOARD` | how many days a battery lasts with the real program, what empties it and what would help; `--battery "LiPo 1200 mAh"`, `--program FILE`. Comes with the version after 0.8.0 |
+| `ecad battery BOARD` | how many days a battery lasts with the real program, what empties it and what would help; `--battery "LiPo 1200 mAh"`, `--program FILE`. Comes with the version after 0.8.1 |
 | `ecad conducted BOARD` | noise that switching supplies send back into the cable, and the smallest filter against it; `--draw` puts it into the schematic |
 | `ecad shocks BOARD` | what sparks from hands and coils that are switched off break, and what protects it |
 | `ecad broken BOARD` | what happens when each part breaks, and whether your test finds it; `--table` for a spreadsheet |

@@ -109,14 +109,14 @@ As a command: `ecad simulate board.kicad_pcb --lost +5V`, with `--picture loss.p
 **Asleep** in the same list adds up what the board takes while its programs sleep: chips at rest, regulators without a load, lamps and resistors
 that nobody can turn off. You need no program for it, so you see early that a power lamp takes more than all chips together. *A guess* stands
 where nobody wrote the current of a chip down. Give the part a field `Sleep` with `5uA` from its data sheet, and it counts. With your program
-in it, [Battery life](#how-long-the-battery-lasts) is more exact. This comes with the version after 0.8.0.
+in it, [Battery life](#how-long-the-battery-lasts) is more exact. This comes with the version after 0.8.1.
 
 ### How far off is this?
 
 Below the numbers stands how far off they usually are, for instance "usually 30 % off, at worst 5.5 times". It comes from 45 boards that others built, measured and
 published, each compared with what Falkonda says of the same board. All of them, with their sources and what is weak, are
 in [one table](https://github.com/falkonda/falkonda/blob/main/ecad/docs/notes/measured-boards.md). Where nobody published a measurement, it says that
-it was never compared. This comes with the version after 0.8.0.
+it was never compared. This comes with the version after 0.8.1.
 
 ### How long capacitors last
 
@@ -240,7 +240,7 @@ As a command: `ecad broken board.kicad_pcb --test +3V3,+5V --table faults.csv`. 
 ## How long the battery lasts
 
 **Battery life** (`Alt B`, or in the list of *Simulate*) runs your real program from the battery until it has slept and woken a few
-times, and says how many days that gives. This comes with the version after 0.8.0.
+times, and says how many days that gives. This comes with the version after 0.8.1.
 
 ![Battery life: days, what would help and what empties the battery](../pictures/battery-life.webp)
 
