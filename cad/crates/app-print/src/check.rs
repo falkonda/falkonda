@@ -95,7 +95,7 @@ pub fn checks(p: &Print, on: &Printer, of: &Filament, also: &Also) -> Vec<Check>
     let hangs: Vec<(f64, usize, bool, [f64; 3])> = p.notes.iter().filter_map(|n| if let Note::Hangs { by, layers, low, at } = n { Some((*by, *layers, *low, *at)) } else { None }).collect();
     let foot = |h: &(f64, usize, bool, [f64; 3])| h.2 && also.round;
     let help = (!o.support).then_some(Fix::Support);
-    for h in hangs.iter().filter(|h| foot(h)) { add(Warn, format!("The round at the bottom starts almost flat. Its first {} layers hang over and look rough", h.1.max(2)), vec![h.3], Some(Fix::Chamfer)); }
+    for h in hangs.iter().filter(|h| foot(h)) { add(Warn, format!("The fillet at the bottom starts almost flat. Its first {} layers hang over and look rough", h.1.max(2)), vec![h.3], Some(Fix::Chamfer)); }
     let more: Vec<_> = hangs.iter().filter(|h| !foot(h)).collect();
     match more[..] {
         [] => {}

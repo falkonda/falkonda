@@ -18,6 +18,8 @@ pub mod files;
 mod find;
 mod foreign;
 pub mod front;
+mod blank;
+mod frames;
 mod gcode;
 mod going;
 pub mod guest;
@@ -39,15 +41,20 @@ mod trial;
 mod uses;
 mod plate;
 mod play;
+mod bench;
+mod mill;
 mod print;
 mod script;
 mod send;
 pub mod set;
 pub mod renew;
+pub mod lens;
 pub mod shot;
 mod sight;
 mod sleeper;
 mod letter;
+#[cfg(target_os = "macos")]
+mod mac;
 mod sketch;
 mod table;
 pub mod theme;
@@ -117,6 +124,10 @@ mod walk_text;
 #[cfg(test)]
 mod walk_uses;
 #[cfg(test)]
+mod walk_wild;
+#[cfg(test)]
+mod walk_heavy;
+#[cfg(test)]
 mod walk_trial;
 #[cfg(test)]
 mod walk_asm;
@@ -130,6 +141,10 @@ mod walk_metal;
 mod walk_fasten;
 #[cfg(test)]
 mod walk_print;
+#[cfg(test)]
+mod walk_mill;
+#[cfg(test)]
+mod walk_run;
 mod wear;
 mod window;
 mod words;
@@ -158,12 +173,17 @@ const HELP: &str = "Opens a project (.cad), a STEP file, or a part or assembly o
 Pictures and videos from a PartScript, without a window (film --help says more):
   cad-app film part.kern
 
+A product with a circuit board in it, its program and its motors, without a window (run --help says more):
+  cad-app run product.cad press SW1 wait 3
+
 Without a window, for checking:
   --do \"commands\"    click x y, click words, key Ctrl K, type text, drag x y dx dy, shot name.png, words, time
   --shot name.png    one picture of what is open
   --test             whether the part holds and how warm it gets, for the holds, loads and heat saved in the file
   --print            how long it prints, on which side, what will go wrong; with --printer mk4s --filament petg
   --gcode part.gcode the steps for the printer as a file, or part.3mf as it lies on the plate
+  --mill             how it is milled, how long that takes, what will go wrong; with --machine router --stuff alu
+                     and --gcode part.nc for the G-code with its setup sheet. Try it with care: no real machine has run it yet
   --size 1600x940    --scale 1.5    --dark    --thrifty (the card that uses less power)    --sample
 
 With a window:
@@ -178,7 +198,7 @@ pub fn main(me: Who, maker: Option<Box<dyn guest::Maker>>) {
     let Err(e) = run(me, maker, std::env::args().skip(1).collect()) else { return };
     eprintln!("{e}");
     // started from a menu nobody sees that line
-    if std::env::args().nth(1).is_none_or(|a| a != "film") && std::env::args().all(|a| a != "--do" && a != "--shot" && a != "--test" && a != "--print" && a != "--gcode") { desktop::message(&format!("{} could not go on", who().name), &e); }
+    if std::env::args().nth(1).is_none_or(|a| a != "film" && a != "run") && std::env::args().all(|a| a != "--do" && a != "--shot" && a != "--test" && a != "--print" && a != "--mill" && a != "--gcode") { desktop::message(&format!("{} could not go on", who().name), &e); }
     std::process::exit(1);
 }
 /// The same with other words after the command, for a program that says itself what went wrong.
@@ -186,6 +206,9 @@ pub fn run(me: Who, maker: Option<Box<dyn guest::Maker>>, words: Vec<String>) ->
     let _ = WHO.set(me);
     // an older file may be called just like that
     if words.first().is_some_and(|w| w == "film") && (words.len() > 1 || !std::path::Path::new("film").exists()) { return if app_film::command::command(words.into_iter().skip(1))? { Ok(()) } else { Err("Nothing was made".into()) }; }
+    if words.first().is_some_and(|w| w == "run") && words.len() > 1 { return asm::running::command(&words[1..]); }
+    // the order of these doesn't matter to whoever types them
+    let mut mill = words.iter().any(|w| w == "--mill" || w == "--machine");
     let mut it = words.into_iter();
     let (mut file, mut script, mut size, mut scale, mut dark, mut power, mut sample) = (None, None::<String>, app_draw::Size { w: 1600, h: 940 }, 1.0, false, None, false);
     while let Some(a) = it.next() {
@@ -197,7 +220,10 @@ pub fn run(me: Who, maker: Option<Box<dyn guest::Maker>>, words: Vec<String>) ->
             "--shot" => { let s = want()?; script = Some(script.map_or(String::new(), |q| q + ";") + "shot " + &s); }
             "--test" => { script = Some(script.map_or(String::new(), |q| q + ";") + "stands"); }
             "--print" => { script = Some(script.map_or(String::new(), |q| q + ";") + "print; printed"); }
-            "--printer" | "--filament" | "--gcode" => { let s = format!("{} {}", match &a[2..] { "gcode" => "print", k => k }, want()?); script = Some(script.map_or(String::new(), |q| q + ";") + &s); }
+            "--mill" => { mill = true; script = Some(script.map_or(String::new(), |q| q + ";") + "mill; milled"); }
+            // --gcode is for the machine that is spoken of
+            "--gcode" => { let s = format!("{} {}", if mill { "mill" } else { "print" }, want()?); script = Some(script.map_or(String::new(), |q| q + ";") + &s); }
+            "--printer" | "--filament" | "--machine" | "--stuff" => { let s = format!("{} {}", &a[2..], want()?); script = Some(script.map_or(String::new(), |q| q + ";") + &s); }
             "--size" => size = shot::size_of(&want()?).ok_or("--size wants 1600x940")?,
             "--scale" => scale = want()?.parse().map_err(|_| "--scale wants a number")?,
             "--times" => { let _ = BEGAN.set(std::time::Instant::now()); }

@@ -244,7 +244,7 @@ fn answer_card(v: &V<'_>, p: &Page, tr: &Trial) -> El {
             let list = stronger(q, ans);
             for (m, r, g) in &list { let id = m.id; e = e.kid(row().id(("better", id)).min_h(40.0).margin(0.0, -8.0, 0.0, -8.0).pad(8.0, 3.0).gap(10.0).round(R2).cursor(Cursor::Hand).hover(t.hover).press(t.press).click(act(move |a| a.set_material(&[], id))).kid(row().size(13.0, 13.0).shrink(0.0).round(6.5).fill(swatch(id))).kid(col().grow(1.0).kid(line(m.name, mid(), t.ink)).kid(line(format!("{} × as strong as needed, {}", fmt(*r, 1), grams(*g)), small(), t.ink3)))); }
             if tr.both && !tr.warms.is_empty() { e = e.kid(little(t, "Let it grow: a face that slides instead of being fixed takes the push away.").margin(0.0, 0.0, 6.0, 0.0)); }
-            e = e.kid(little(t, if matches!(ans.strain.as_ref().map(|s| s.peak.trust), Some(app_trial::Trust::Sharp)) { "Round the sharp corner at the weakest spot, that costs almost nothing. Then make it thicker there." } else { "Make it thicker at the weakest spot, or hold it closer to the load." }));
+            e = e.kid(little(t, if matches!(ans.strain.as_ref().map(|s| s.peak.trust), Some(app_trial::Trust::Sharp)) { "Fillet the sharp corner at the weakest spot, that costs almost nothing. Then make it thicker there." } else { "Make it thicker at the weakest spot, or hold it closer to the load." }));
         }
         l.push(e);
     }

@@ -32,7 +32,7 @@ pub fn stage(v: &mut V<'_>) -> (El, Vec<El>) {
         .kid(under)
         .kid(row().cover().id("stage").cursor(cursor(a)).raw(|r, _| Some(act(move |a| a.on_stage(r)))));
     // numbers first take the place of the view tools into account
-    let cube = rect(room.right() - 116.0, room.y, 116.0, 272.0);
+    let cube = rect(room.right() - 116.0, room.y, 116.0, 124.0 + 31.0 * beside_cube(a, w).iter().filter(|b| **b).count() as f32);
     let mut plate = Plate::new(room, &[cube]);
     if page {
     } else if w.asm.is_some() && w.tool.is_none() {
@@ -44,6 +44,8 @@ pub fn stage(v: &mut V<'_>) -> (El, Vec<El>) {
         super::metal::over(v, &mut plate);
     } else if a.prints().is_some() {
         super::print::over(v, &mut plate);
+    } else if a.mills().is_some() {
+        super::mill::over(v, &mut plate);
     } else if w.sketch.is_some() {
         over.extend(crate::sketch::view::overlay(v, &mut plate));
     } else {
@@ -61,7 +63,7 @@ pub fn stage(v: &mut V<'_>) -> (El, Vec<El>) {
         if test { super::trial::over(v, &mut plate); } else if !bare && let Some(m) = pick_menu(v, &plate) { over.push(m); }
     }
     e = e.kid(plate.strokes(t)).kids(std::mem::take(&mut plate.els));
-    if w.asm.is_some() { e = e.maybe(crate::asm::stage::bars(v)); } else if a.laid().is_some() { e = e.maybe(super::metal::bar(v)); } else if a.prints().is_some() { e = e.maybe(super::layers::scale(v)).maybe(super::print::busy(v)); } else if w.part.steps.is_empty() && w.tool.is_none() && w.sketch.is_none() { e = e.maybe(begin(v)); }
+    if w.asm.is_some() { e = e.maybe(crate::asm::stage::bars(v)); } else if a.laid().is_some() { e = e.maybe(super::metal::bar(v)); } else if a.prints().is_some() { e = e.maybe(super::layers::scale(v)).maybe(super::print::busy(v)); } else if a.mills().is_some() { e = e.maybe(super::mill::scale(v)).maybe(super::mill::busy(v)); } else if w.part.steps.is_empty() && w.tool.is_none() && w.sketch.is_none() { e = e.maybe(begin(v)); }
     e = e.kid(cube_box(v)).maybe((!page).then(|| view_tools(v)));
     if a.worker.building() && a.clock - w.touched > 400.0 && !w.quick { e = e.maybe(building(v)); }
     if w.asm.as_ref().is_some_and(|q| q.list) { e = e.kid(crate::asm::list::page(v)); }
@@ -80,6 +82,7 @@ fn cursor(a: &App) -> Cursor {
     if let Some(p) = a.page() { return if p.hand.is_some() { Cursor::Cross } else if w.hot.is_some() { Cursor::Hand } else { Cursor::Arrow }; }
     if let Some(p) = a.test().filter(|_| w.tool.is_none()) { return if p.hand.is_some() { Cursor::Cross } else if w.hot.is_some() { Cursor::Hand } else { Cursor::Arrow }; }
     if let Some(p) = a.prints() { return if p.points() { Cursor::Hand } else { Cursor::Arrow }; }
+    if a.mills().is_some() { return Cursor::Arrow; }
     if let Some(p) = a.laid() { return if p.hand { Cursor::Cross } else if p.on_bend() { Cursor::Hand } else { Cursor::Arrow }; }
     if let Some(q) = w.asm.as_ref().filter(|_| w.tool.is_none()) { return if q.pull.as_ref().is_some_and(|p| p.moved) { Cursor::Grabbing } else if q.joining.is_some() || a.norms_aims() || a.fasten_on() { Cursor::Cross } else if q.hot.is_some() { Cursor::Hand } else { Cursor::Arrow }; }
     if let Some(k) = w.tool.as_ref().filter(|t| t.id == "image" && t.slot.is_none()) { return if a.at.is_some_and(|p| w.base_grabs(p)) { Cursor::Grab } else if k.base.setting { Cursor::Cross } else { Cursor::Arrow }; }
@@ -260,7 +263,9 @@ pub fn tag(v: &mut V<'_>, plate: &mut Plate, p: Pt, s: &str) {
     let t = v.t;
     let k = v.wide(s, small()) + 16.0;
     let r = plate.room;
-    let (x, y) = (p.x.min(r.right() - k - 8.0).max(r.x + 8.0), p.y.min(r.bottom() - 34.0).max(r.y + 8.0));
+    let inside = |p: Pt| (p.x.min(r.right() - k - 8.0).max(r.x + 8.0), p.y.min(r.bottom() - 34.0).max(r.y + 8.0));
+    // buttons lie above it, so where one is it goes to the other side of the pointer
+    let (x, y) = [p, pt(p.x - k - 40.0, p.y), pt(p.x, p.y - 74.0), pt(p.x - k - 40.0, p.y - 74.0)].map(inside).into_iter().find(|q| plate.free(rect(q.0, q.1, k, 26.0))).unwrap_or(inside(p));
     plate.els.push(row().abs(Some(x - r.x), Some(y - r.y), None, None).h(26.0).pad(8.0, 0.0).round(R2).fill(t.main).through().kid(text(s, small().even()).ink(t.main_ink)));
 }
 
@@ -360,7 +365,7 @@ fn measure(v: &mut V<'_>, plate: &mut Plate) {
 fn opened(v: &mut V<'_>, plate: &mut Plate) {
     let t = v.t;
     let Some(w) = v.a.work() else { return };
-    if !w.cut.open || w.tool.as_ref().is_none_or(|t| t.id != "section") { return; }
+    if !w.cut.open || w.bounds().is_empty() || w.tool.as_ref().is_none_or(|t| t.id != "section") { return; }
     let (c, _) = w.cut_frame();
     plate.line([c[0], c[1], c[2], c[3], c[0]].map(|p| w.seen_at(p)).to_vec(), 1.25, t.blue, true);
     if let Some(thin) = w.sliced.as_ref().and_then(|s| s.thin) { plate.marks(v, vec![Mark::Told { a: thin.a, b: thin.b, words: fmt(thin.t, 2) }]); }
@@ -504,22 +509,32 @@ impl App {
     }
 }
 
+/// Which of the view tools are there: whole part, looks, section, drawing, unfold, strength, 3D print, milling, picture.
+fn beside_cube(a: &App, w: &Work) -> [bool; 9] {
+    if a.prints().is_some() || a.mills().is_some() { return [true, false, false, false, false, false, false, false, false]; }
+    let (idle, some) = (w.tool.is_none() && w.sketch.is_none(), !w.shown.is_empty());
+    let (part, any) = (idle && w.asm.is_none() && some, idle && (some || w.asm.as_ref().is_some_and(|a| !a.pieces.is_empty())));
+    [true, true, true, any, w.metal() && w.asm.is_none() && w.sketch.is_none() && some, part, part && w.massive(), part && w.massive(), any]
+}
+
 /// Whole part, looks, section: below the cube.
 fn view_tools(v: &mut V<'_>) -> El {
     let (a, t) = (v.a, v.t);
     let Some(w) = a.work() else { return row() };
     let b = |ic: &'static str, on: bool, does: Act| ib_of(t, ic, 32.0, 19.0, on, does).h(31.0);
-    if a.prints().is_some() { return col().abs(None, Some(110.0), Some(39.0), None).pad(3.0, 3.0).round(9.0).fill(t.float.fade(0.78)).ring(0.5, t.line).solid().kid(b("fit", false, act(|a| a.see_all())).tip("Fit to window", "F6", "")); }
+    if a.prints().is_some() || a.mills().is_some() { return col().abs(None, Some(110.0), Some(39.0), None).pad(3.0, 3.0).round(9.0).fill(t.float.fade(0.78)).ring(0.5, t.line).solid().kid(b("fit", false, act(|a| a.see_all())).tip("Fit to window", "F6", "")); }
+    let [_, _, _, drawing, flat, load, print, mill, image] = beside_cube(a, w);
     let odd = w.scene.mode != Mode::Normal || !w.scene.edges || !w.scene.floor;
     let tools = col().abs(None, Some(110.0), Some(39.0), None).pad(3.0, 3.0).round(9.0).fill(t.float.fade(0.78)).ring(0.5, t.line).solid()
         .kid(b("fit", false, act(|a| a.see_all())).tip("Fit to window", "F6", ""))
         .kid(b("look", odd, act(|a| a.looks_menu(app_ui::el::key("looks")))).id("looks").tip("How it looks", "", "See through, stripes, edges, shadow"))
         .kid(b("section", w.cut.open, act(|a| a.start("section"))).tip("Section", "X", "Cut the view open"))
-        .maybe((w.tool.is_none() && w.sketch.is_none() && !(w.shown.is_empty() && w.asm.as_ref().is_none_or(|a| a.pieces.is_empty()))).then(|| b("drawing", false, act(|a| a.open_paper())).id("view-drawing").tip("Drawing", "", "On paper for a workshop, with sizes and tolerances")))
-        .maybe((w.metal() && w.asm.is_none() && w.sketch.is_none() && !w.shown.is_empty()).then(|| b("flat", a.laid().is_some(), act(|a| a.start("flat"))).id("view-flat").tip("Unfold", "", "The flat blank for laser or shears, with its bend lines")))
-        .maybe((w.tool.is_none() && w.sketch.is_none() && w.asm.is_none() && !w.shown.is_empty()).then(|| b("load", a.test().is_some(), act(|a| if a.test().is_some() { a.close_trial(); } else { a.open_trial(None); })).id("view-trial").tip("Strength and heat", "", "Does it hold, how far does it bend, how hot does it get?")))
-        .maybe((w.tool.is_none() && w.sketch.is_none() && w.asm.is_none() && !w.shown.is_empty()).then(|| b("printer", false, act(|a| a.open_print())).id("view-print").tip("3D print", "", "The best side down, support, layers and time, ready for the printer")))
-        .maybe((w.tool.is_none() && w.sketch.is_none() && (!w.shown.is_empty() || w.asm.as_ref().is_some_and(|a| !a.pieces.is_empty()))).then(|| b("image", false, act(|a| a.open_picture())).id("view-picture").tip("Picture", "", "A real picture or a turning video, for a page or a shop")));
+        .maybe(drawing.then(|| b("drawing", false, act(|a| a.open_paper())).id("view-drawing").tip("Drawing", "", "On paper for a workshop, with sizes and tolerances")))
+        .maybe(flat.then(|| b("flat", a.laid().is_some(), act(|a| a.start("flat"))).id("view-flat").tip("Flat pattern", "", "The flat blank for laser or shears, with its bend lines")))
+        .maybe(load.then(|| b("load", a.test().is_some(), act(|a| if a.test().is_some() { a.close_trial(); } else { a.open_trial(None); })).id("view-trial").tip("Strength and heat", "", "Does it hold, how far does it bend, how hot does it get?")))
+        .maybe(print.then(|| b("printer", false, act(|a| a.open_print())).id("view-print").tip("3D print", "", "The best side down, support, layers and time, ready for the printer")))
+        .maybe(mill.then(|| b("mill", false, act(|a| a.open_mill())).id("view-mill").tip("Milling", "", "Block, tools and every way of them, up to the G-code for the machine")))
+        .maybe(image.then(|| b("image", false, act(|a| a.open_picture())).id("view-picture").tip("Picture", "", "A real picture or a turning video, for a page or a shop")));
     if !w.can_go_back() { return tools; }
     // the list has brought the view here: the way back stands beside "Fit to window"
     let back = col().abs(None, Some(110.0), Some(81.0), None).pad(3.0, 3.0).round(9.0).fill(t.float.fade(0.78)).ring(0.5, t.line).solid().kid(b("left", false, act(|a| a.sight_back())).id("view-back").tip("Back to the view before", "Esc", ""));

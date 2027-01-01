@@ -56,6 +56,12 @@ pub struct Linked { pub files: HashMap<String, Vec<u8>>, /** The one that the ot
 pub fn is_linked(bytes: &[u8]) -> bool {
     ZipArchive::new(Cursor::new(bytes)).is_ok_and(|z| z.index_for_name("Manifest.dat").is_none() && z.file_names().any(|n| n.is_ok_and(|n| n.to_ascii_lowercase().ends_with(".f3d"))))
 }
+/// What is broken in the archive, if something is.
+pub fn hurt(bytes: &[u8]) -> Option<String> {
+    let mut z = match ZipArchive::new(Cursor::new(bytes.to_vec())) { Ok(z) => z, Err(e) => return Some(e.to_string()) };
+    let names: Vec<(String, u64)> = (0..z.len()).filter_map(|i| { let e = z.by_index_raw(i).ok()?; (e.is_file() && !e.encrypted()).then(|| Some((e.name().ok()?.into_owned(), e.size())))? }).collect();
+    names.iter().filter(|n| n.1 <= MOST).find_map(|(n, _)| unpack(&mut z, n).err().map(|e| if e.0.starts_with(n.as_str()) { e.0 } else { format!("{n}: {e}") }))
+}
 /// How many bytes the solids of a design take, with those of earlier steps.
 pub fn solid_bytes(bytes: &[u8]) -> u64 {
     let Ok(mut z) = ZipArchive::new(Cursor::new(bytes)) else { return 0 };

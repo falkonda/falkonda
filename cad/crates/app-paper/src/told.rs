@@ -9,25 +9,48 @@ use crate::refs::{Found, GONE, Part, Ref, Spot};
 use crate::sheet::Sheet;
 use crate::size::{Along, Measure, Size, Tolerance};
 use crate::solid::Sits;
-use crate::solids::Solids;
+use crate::solids::{Lay, Solids};
 use crate::stand::{Stand, Trouble};
 use crate::trace::{Trace, polar};
+use crate::units::Style;
 use crate::words::num;
 use kern_math::{Vec2, Vec3};
 use std::f64::consts::{PI, TAU};
 
-/// `+0.021`, `−0.007` or `0`
-pub(crate) fn signed(v: f64) -> String { let t = num(v.abs(), 3); if t == "0" { t } else { format!("{}{t}", if v < 0.0 { "−" } else { "+" }) } }
+/// The words of a size in one row, for tables and lists.
+pub(crate) fn say(rows: &[Vec<Bit>]) -> String {
+    let one = |b: &Bit| match b { Bit::Text(t) | Bit::Finish { text: t, .. } => t.clone(), Bit::Exact(t) => format!("[{t}]"), Bit::Stack(a, b) => format!("{a} / {b}"), Bit::Range(a, b) => format!("{b} to {a}"), Bit::Cells(l) => l.join(" "), Bit::Change(_) => String::new() };
+    rows.iter().flatten().map(one).filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" ").replace(" , ", ", ")
+}
 
 /// The number of a size with everything around it.
-fn number(q: &Size, count: usize, sign: &str, v: f64, unit: &str) -> Vec<Bit> {
+fn number(q: &Size, count: usize, sign: &str, v: f64, unit: &str, sty: &Style) -> Vec<Bit> {
     let many = if count > 1 { format!("{count}× ") } else { String::new() };
-    let show = |v: f64| format!("{sign}{}{unit}", num(v, if unit.is_empty() { 3 } else { 2 }));
+    // degrees are the same everywhere
+    let turn = Style::default();
+    let (sty, long) = if unit.is_empty() { (sty, true) } else { (&turn, false) };
+    let n = if long { sty.digits(&q.tolerance, v) } else { 0 };
+    let show = |v: f64| format!("{sign}{}{unit}", if long { sty.put(v, n) } else { num(v, 2) });
+    let signed = |v: f64| sty.signed(v, n);
     let (pre, plain) = (format!("{many}{}", q.before), show(v));
+    // the same in the other unit, in brackets behind it; what is no number stands only once
+    if long && let Some(o) = sty.other() {
+        let bare = |t: Tolerance, before: &str| Size { tolerance: t, before: before.into(), after: String::new(), ..q.clone() };
+        let mut out = number(&bare(q.tolerance.clone(), &q.before), count, sign, v, unit, &Style { both: false, ..*sty });
+        let t = match &q.tolerance { Tolerance::Fit { limits: true, .. } => q.tolerance.limits(v).ok().flatten().map_or(Tolerance::None, |(up, lo)| Tolerance::Limits { up, lo }), Tolerance::Fit { .. } | Tolerance::Info | Tolerance::Exact => Tolerance::None, t => t.clone() };
+        let more = number(&bare(t, ""), 1, if sign == "−" { sign } else { "" }, v, unit, &o);
+        match (&mut out[..], &more[..]) {
+            ([.., Bit::Text(a)], [Bit::Text(b)]) => a.push_str(&format!(" [{b}]")),
+            (_, [Bit::Text(b)]) => out.push(Bit::Text(format!("[{b}]"))),
+            _ => { out.push(Bit::Text("[".into())); out.extend(more); out.push(Bit::Text("]".into())); }
+        }
+        if !q.after.is_empty() { match out.last_mut() { Some(Bit::Text(t)) => t.push_str(&q.after), _ => out.push(Bit::Text(q.after.clone())) } }
+        return out;
+    }
     let mut out = match &q.tolerance {
         Tolerance::None => vec![Bit::Text(format!("{pre}{plain}{}", q.after))],
         Tolerance::Info => vec![Bit::Text(format!("{pre}({plain}){}", q.after))],
-        Tolerance::Both(t) => vec![Bit::Text(format!("{pre}{plain} ±{}{unit}{}", num(t.abs(), 3), q.after))],
+        Tolerance::Both(t) => vec![Bit::Text(format!("{pre}{plain} ±{}{unit}{}", sty.off(*t, n), q.after))],
         Tolerance::Fit { code, limits } => {
             let mut l = vec![Bit::Text(format!("{pre}{plain} {code}{}", q.after))];
             if *limits && let Ok(Some((up, lo))) = q.tolerance.limits(v) { l.push(Bit::Stack(signed(up), signed(lo))); }
@@ -35,7 +58,7 @@ fn number(q: &Size, count: usize, sign: &str, v: f64, unit: &str) -> Vec<Bit> {
         }
         Tolerance::Limits { up, lo } => {
             let (up, lo) = (up.max(*lo), up.min(*lo));
-            if (up + lo).abs() < 1e-9 { vec![Bit::Text(format!("{pre}{plain} ±{}{unit}{}", num(up, 3), q.after))] } else { vec![Bit::Text(format!("{pre}{plain}{}", q.after)), Bit::Stack(signed(up), signed(lo))] }
+            if (up + lo).abs() < 1e-9 { vec![Bit::Text(format!("{pre}{plain} ±{}{unit}{}", sty.off(up, n), q.after))] } else { vec![Bit::Text(format!("{pre}{plain}{}", q.after)), Bit::Stack(signed(up), signed(lo))] }
         }
         Tolerance::Range { up, lo } => { let r = Bit::Range(show(v + up.max(*lo)), show(v + up.min(*lo))); if pre.is_empty() { vec![r] } else { vec![Bit::Text(pre.trim_end().into()), r] } }
         Tolerance::Exact => { let b = Bit::Exact(plain); if pre.is_empty() { vec![b] } else { vec![Bit::Text(pre.trim_end().into()), b] } }
@@ -45,12 +68,12 @@ fn number(q: &Size, count: usize, sign: &str, v: f64, unit: &str) -> Vec<Bit> {
 }
 
 /// What is told of a hole: `6× ⌀5 ↧ 10`, and a row for every wider part.
-fn hole_rows(f: &Features, h: &Hole, count: usize, q: &Size) -> Vec<Vec<Bit>> {
+pub(crate) fn hole_rows(f: &Features, h: &Hole, count: usize, q: &Size, sty: &Style) -> Vec<Vec<Bit>> {
     let Some(core) = f.core(h) else { return vec![] };
     let cylinder = |s: &Step| matches!(f.walls[s.wall].sits, Sits::Cylinder { .. });
     // the drill's tip does not count, a rounded floor does
     let depth = h.steps.iter().filter(|s| s.e > SAME).map(|s| s.to).fold(core.to, f64::max);
-    let deep = |d: f64| format!(" ↧ {}", num(d, 3));
+    let deep = |d: f64| format!(" ↧ {}", sty.told(d));
     let end = if h.through { ", through".to_string() } else { deep(depth) };
     let mut rows = vec![];
     match &h.thread {
@@ -59,10 +82,10 @@ fn hole_rows(f: &Features, h: &Hole, count: usize, q: &Size) -> Vec<Vec<Bit>> {
             let own = t.depth.filter(|d| !h.through || *d < depth - SAME);
             rows.push(vec![Bit::Text(format!("{many}{}{}{}{}", q.before, t.name, own.map_or(end.clone(), deep), q.after))]);
             // where the thread is shorter than its hole, the hole is told as well
-            if own.is_some_and(|d| d < depth - SAME) && (core.d - t.d).abs() > SAME { rows.push(vec![Bit::Text(format!("⌀{}{end}", num(core.d, 3)))]); }
+            if own.is_some_and(|d| d < depth - SAME) && (core.d - t.d).abs() > SAME { rows.push(vec![Bit::Text(format!("⌀{}{end}", sty.told(core.d)))]); }
         }
         None => {
-            let mut row = number(q, count, "⌀", core.d, "");
+            let mut row = number(q, count, "⌀", core.d, "", sty);
             match row.last_mut() { Some(Bit::Text(t)) => t.push_str(&end), _ => row.push(Bit::Text(end.trim_start_matches(", ").trim_start().into())) }
             rows.push(row);
         }
@@ -71,9 +94,9 @@ fn hole_rows(f: &Features, h: &Hole, count: usize, q: &Size) -> Vec<Vec<Bit>> {
     for (i, s) in h.steps.iter().enumerate() {
         if i == at || s.d.max(s.e) <= core.d + SAME { continue; }
         let behind = if i > at { ", from behind" } else { "" };
-        if cylinder(s) { let own = if i < at { s.to } else { h.steps[h.steps.len() - 1].to - s.from }; rows.push(vec![Bit::Text(format!("⌴ ⌀{}{}{behind}", num(s.d, 3), deep(own)))]); }
-        else if let Sits::Cone { half, .. } = f.walls[s.wall].sits && s.e > SAME { rows.push(vec![Bit::Text(format!("⌵ ⌀{} × {}°{behind}", num(s.d.max(s.e), 3), num(2.0 * half.to_degrees(), 2)))]); }
-        else if let Sits::Torus { minor, .. } = f.walls[s.wall].sits && !f.walls[s.wall].hollow { rows.push(vec![Bit::Text(format!("R{} at the edge{behind}", num(minor, 3)))]); }
+        if cylinder(s) { let own = if i < at { s.to } else { h.steps[h.steps.len() - 1].to - s.from }; rows.push(vec![Bit::Text(format!("⌴ ⌀{}{}{behind}", sty.told(s.d), deep(own)))]); }
+        else if let Sits::Cone { half, .. } = f.walls[s.wall].sits && s.e > SAME { rows.push(vec![Bit::Text(format!("⌵ ⌀{} × {}°{behind}", sty.told(s.d.max(s.e)), num(2.0 * half.to_degrees(), 2)))]); }
+        else if let Sits::Torus { minor, .. } = f.walls[s.wall].sits && !f.walls[s.wall].hollow { rows.push(vec![Bit::Text(format!("R{} at the edge{behind}", sty.told(minor)))]); }
     }
     rows
 }
@@ -111,21 +134,23 @@ impl Stand {
     }
 }
 
-type Told = (Shape, Vec<Vec<Bit>>, f64, Tie);
+pub(crate) type Told = (Shape, Vec<Vec<Bit>>, f64, Tie);
 
 impl Sheet {
     /// A size with its words and what it holds on to, or why it cannot be drawn.
     pub(crate) fn ready(&self, all: &Solids, s: &Stand, marks: &[Mark], q: &Size) -> Result<Ready, String> {
         let k = self.k();
-        let all = all.at(s.apart);
-        if s.apart && let [a, b] = q.what.refs()[..] && a.body != b.body { return Err("These are two parts that are pulled apart here. Measure them in a view where they are together.".into()); }
-        let (shape, rows, value, tie) = self.told(all, s, marks, q)?;
+        let all = all.at(s.lay);
+        if s.lay == Lay::Apart && let [a, b] = q.what.refs()[..] && a.body != b.body { return Err("These are two parts that are pulled apart here. Measure them in a view where they are together.".into()); }
+        let (shape, mut rows, value, tie) = self.told(all, s, marks, q)?;
+        if let Some(c) = &q.changed && self.changes.last().is_some_and(|l| l.letter == *c) && let Some(r) = rows.first_mut() { r.insert(0, Bit::Change(c.clone())); }
         let words = Block::new(&rows, self.letters());
         Ok(Ready { id: q.id, view: q.view, shape, words, under: Block::default(), datum: Block::default(), tie, value, k })
     }
 
-    fn told(&self, all: &Solids, s: &Stand, marks: &[Mark], q: &Size) -> Result<Told, String> {
-        let l = &s.look;
+    pub(crate) fn told(&self, all: &Solids, s: &Stand, marks: &[Mark], q: &Size) -> Result<Told, String> {
+        let (l, sty) = (&s.look, &self.style_of(q));
+        let number = |q: &Size, count: usize, sign: &str, v: f64, unit: &str| number(q, count, sign, v, unit, sty);
         let find = |r: &Ref| all.find(r).ok_or_else(|| GONE.to_string());
         let along = |d: Vec3| d.cross(l.to).norm() < 1e-6;
         let across = |d: Vec3| d.dot(l.to).abs() < 1e-6;
@@ -218,7 +243,7 @@ impl Sheet {
                 let f = all.features(b);
                 let h = &f.holes[i];
                 let same: Vec<usize> = (0..f.holes.len()).filter(|j| *j == i || (q.all && f.alike(i, *j))).collect();
-                let rows = hole_rows(f, h, same.len(), q);
+                let rows = hole_rows(f, h, same.len(), q, sty);
                 let value = f.core(h).map_or(0.0, |c| c.d);
                 let order = std::iter::once(i).chain(same.iter().copied().filter(|j| *j != i));
                 let shape = if along(h.axis) {
@@ -256,12 +281,12 @@ impl Sheet {
             }
             Measure::Frame { of, form, value, round, most, to } => {
                 let (at, dot) = self.spots(all, s, find(of)?);
-                let mut cells = vec![form.sign().to_string(), format!("{}{}{}", if *round { "⌀" } else { "" }, num(*value, 4), if *most { " Ⓜ" } else { "" })];
+                let mut cells = vec![form.sign().to_string(), format!("{}{}{}", if *round { "⌀" } else { "" }, sty.zone(*value), if *most { " Ⓜ" } else { "" })];
                 cells.extend(to.iter().map(|c| c.to_string()));
                 (Shape::Spots { at, dot }, vec![vec![Bit::Cells(cells)]], *value, Tie::Frame)
             }
             Measure::Datum { of, letter } => { let (at, dot) = self.spots(all, s, find(of)?); (Shape::Spots { at, dot }, vec![vec![Bit::Cells(vec![letter.to_string()])]], 0.0, Tie::Datum) }
-            Measure::Finish { of, ra, machined } => { let (at, dot) = self.spots(all, s, find(of)?); (Shape::Spots { at, dot }, vec![vec![Bit::Finish { text: format!("Ra {}", num(*ra, 3)), machined: *machined }]], *ra, Tie::Sign) }
+            Measure::Finish { of, ra, machined } => { let (at, dot) = self.spots(all, s, find(of)?); (Shape::Spots { at, dot }, vec![vec![Bit::Finish { text: if self.unit == crate::units::Unit::Inch { sty.rough(*ra) } else { format!("Ra {}", sty.rough(*ra)) }, machined: *machined }]], *ra, Tie::Sign) }
             Measure::Note { of: Some(r), text: t } => { let (at, dot) = self.spots(all, s, find(r)?); (Shape::Spots { at, dot }, text(t), 0.0, Tie::Shelf) }
             Measure::Note { of: None, text: t } => { let h = self.size().y; (Shape::Free(Vec2::new(26.0, h - 16.0)), text(t), 0.0, Tie::Shelf) }
         })
@@ -281,7 +306,7 @@ impl Sheet {
     /// The circles a ring shows when it is seen from the side.
     fn profiles(&self, s: &Stand, o: Vec3, axis: Vec3, sits: Sits) -> Result<Vec<Rim>, String> {
         let Sits::Torus { major, minor, .. } = sits else { return Ok(vec![]) };
-        if axis.dot(s.look.to).abs() > 1e-6 { return Err("Its round is only seen from the side.".into()); }
+        if axis.dot(s.look.to).abs() > 1e-6 { return Err("Its fillet is only seen from the side.".into()); }
         let d = axis.cross(s.look.to);
         Ok([d, -d].map(|d| s.rim(s.look.at(o + d * major), minor)).to_vec())
     }
@@ -399,25 +424,25 @@ impl Sheet {
     pub(crate) fn readies(&self, all: &Solids, stands: &[Stand], marks: &[Vec<Mark>]) -> (Vec<Ready>, Vec<Trouble>) {
         let (mut out, mut lost): (Vec<Ready>, Vec<Trouble>) = (vec![], vec![]);
         // what two sizes have in common: the hole, else the round wall, else the face
-        let key = |r: &Ref| { let f = all.find(r)?; Some(match (hole_of(all, f), wall_of(all, f), f) { (Some((b, h)), _, _) => (0, b, h), (_, Some((b, w)), _) => (1, b, w), (_, _, Found::Face(b, f)) => (2, b, f), (_, _, Found::Edge(b, e)) => (3, b, e), _ => return None }) };
+        let key = |q: &Size, r: &Ref| { let all = all.at(self.lay(q.view)); let f = all.find(r)?; Some(match (hole_of(all, f), wall_of(all, f), f) { (Some((b, h)), _, _) => (0, b, h), (_, Some((b, w)), _) => (1, b, w), (_, _, Found::Face(b, f)) => (2, b, f), (_, _, Found::Edge(b, e)) => (3, b, e), _ => return None }) };
         let mut hosts: Vec<(crate::sheet::ViewId, (i32, usize, usize), usize)> = vec![];
         for q in self.sizes.iter().filter(|q| !matches!(q.what, Measure::Frame { .. } | Measure::Datum { .. })) {
             let Some(i) = stands.iter().position(|s| s.id == q.view) else { continue };
             match self.ready(all, &stands[i], &marks[i], q) {
-                Ok(r) => { if let Measure::Hole { of } | Measure::Diameter { of } = &q.what && let Some(x) = key(of) { hosts.push((q.view, x, out.len())); } out.push(r); }
-                Err(why) => lost.push(Trouble { view: Some(q.view), size: Some(q.id), why }),
+                Ok(r) => { if let Measure::Hole { of } | Measure::Diameter { of } = &q.what && let Some(x) = key(q, of) { hosts.push((q.view, x, out.len())); } out.push(r); }
+                Err(why) => lost.push(Trouble { view: Some(q.view), size: Some(q.id), table: None, why }),
             }
         }
         for q in self.sizes.iter().filter(|q| matches!(q.what, Measure::Frame { .. } | Measure::Datum { .. })) {
             let Some(i) = stands.iter().position(|s| s.id == q.view) else { continue };
-            let of = match &q.what { Measure::Frame { of, .. } | Measure::Datum { of, .. } => key(of), _ => None };
+            let of = match &q.what { Measure::Frame { of, .. } | Measure::Datum { of, .. } => key(q, of), _ => None };
             match self.ready(all, &stands[i], &marks[i], q) {
                 Ok(r) => match of.filter(|_| !q.held).and_then(|x| hosts.iter().find(|h| h.0 == q.view && h.1 == x)) {
                     Some(h) if r.tie == Tie::Datum => out[h.2].datum = r.words,
                     Some(h) => { let host = &mut out[h.2]; host.under = if host.under.is_empty() { r.words } else { stack(&host.under, &r.words) }; }
                     None => out.push(r),
                 },
-                Err(why) => lost.push(Trouble { view: Some(q.view), size: Some(q.id), why }),
+                Err(why) => lost.push(Trouble { view: Some(q.view), size: Some(q.id), table: None, why }),
             }
         }
         (out, lost)
