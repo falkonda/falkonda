@@ -268,5 +268,6 @@ fn a_heading_does_not_shorten_a_name() {
     assert!(tells_better("XYZ488 SO", "XYZ490"));
     assert!(!tells_better("XYZ4041 XYZ4041 SOT-23", "XYZ4041B/C-ADJ (TOP VIEW)"));
     assert!(!tells_better("XYZ4041 SOT-23", "XYZ4041 (TOP VIEW)"));
+    assert!(!tells_better("XYZ61021A/B", "XYZ61021A (TOP VIEW)"));
     assert!(!tells_better("PIN NAME", "XYZ4041 (TOP VIEW)"));
 }

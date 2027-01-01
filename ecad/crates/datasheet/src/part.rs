@@ -799,12 +799,14 @@ pub(crate) fn metal_text<'a>(pages: impl IntoIterator<Item = &'a crate::Page>) -
 }
 
 /// Whether the heading of a table names other parts than the title of a drawing. `SGM4041` above a
-/// column for the `SGM4041B/C-ADJ` leaves out what the two kinds are told apart by.
+/// column for the `SGM4041B/C-ADJ` leaves out what the two kinds are told apart by,
+/// and the drawing of an `SGM61021A` tells more than `SGM61021A/B`.
 pub(crate) fn tells_better(heading: &str, title: &str) -> bool {
     let (own, said) = (crate::make::names_in(heading), crate::make::names_in(title));
-    let is_longer = |n: &String| said.iter().any(|s| s.starts_with(n.as_str()));
-    let is_told = |s: &String| own.iter().any(|n| s.starts_with(n.as_str()));
-    !own.is_empty() && !(own.iter().all(is_longer) && said.iter().all(is_told))
+    let is_kin = |a: &String, b: &String| a.starts_with(b.as_str()) || b.starts_with(a.as_str());
+    let is_same = own.iter().all(|n| said.iter().any(|s| is_kin(n, s)))
+        && said.iter().all(|s| own.iter().any(|n| is_kin(n, s)));
+    !own.is_empty() && !is_same
 }
 
 /// The part with its metal area connected as one of these texts says, the first that says it.

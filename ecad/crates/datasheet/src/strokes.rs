@@ -15,6 +15,10 @@ const HIGH: f64 = 21.0;
 const STEP: f64 = 0.05;
 /// A letter that is further off than this is none.
 const OFF: f64 = 0.115;
+/// No letter has as many points. Curves of diagrams and hostile files do, and comparing those takes long.
+const MOST: usize = 400;
+/// So many lines in one small place are a shaded area and no text.
+const DENSE: usize = 400;
 /// A sign that no letter fits.
 const UNKNOWN: char = '\u{fffd}';
 
@@ -104,7 +108,7 @@ fn shapes(strokes: &[Stroke]) -> Vec<Shape> {
     const CELL: f64 = 6.0;
     let lines: Vec<(&[Point], Rect)> = strokes
         .iter()
-        .filter(|s| !s.is_filled)
+        .filter(|s| !s.is_filled && s.points.len() < MOST)
         .map(|s| (s.points.as_slice(), room(&s.points)))
         .collect();
     let mut first: Vec<usize> = (0..lines.len()).collect();
@@ -116,12 +120,17 @@ fn shapes(strokes: &[Stroke]) -> Vec<Shape> {
         i
     }
     let mut cells: HashMap<(i32, i32), Vec<usize>> = HashMap::new();
+    let mut is_shaded = vec![false; lines.len()];
     for (i, (line, area)) in lines.iter().enumerate() {
         let area = area.inflate(0.12, 0.12);
         let cell = |v: f64| (v / CELL).floor() as i32;
         for x in cell(area.x0)..=cell(area.x1) {
             for y in cell(area.y0)..=cell(area.y1) {
                 let there = cells.entry((x, y)).or_default();
+                if there.len() > DENSE {
+                    is_shaded[i] = true;
+                    continue;
+                }
                 for &o in there.iter() {
                     let (a, b) = (root(&mut first, i), root(&mut first, o));
                     if a != b && area.overlaps(lines[o].1.inflate(0.12, 0.12)) && touch(line, lines[o].0) {
@@ -133,7 +142,7 @@ fn shapes(strokes: &[Stroke]) -> Vec<Shape> {
         }
     }
     let mut all: HashMap<usize, Shape> = HashMap::new();
-    for (i, (line, area)) in lines.iter().enumerate() {
+    for (i, (line, area)) in lines.iter().enumerate().filter(|l| !is_shaded[l.0]) {
         let shape = all
             .entry(root(&mut first, i))
             .or_insert_with(|| Shape { lines: Vec::new(), room: *area });
@@ -166,8 +175,11 @@ fn apart(a: &[Point], b: &[Point], limit: f64) -> f64 {
 
 /// The letter that fits best, and how far it is off. `points` are one capital letter high.
 fn best(points: &[Point]) -> (char, f64) {
-    let area = room(points);
     let mut out = (UNKNOWN, OFF);
+    if points.len() > MOST {
+        return out;
+    }
+    let area = room(points);
     for l in letters() {
         let off = (l.room.y0 - area.y0).abs().max((l.room.y1 - area.y1).abs());
         if off > 0.16 {
@@ -486,6 +498,22 @@ mod tests {
         draw(&mut page, "12", Point::new(100.0, 100.0), 6.0, 1.0);
         assert!(!is_text(&words(&page)));
         assert!(words(&Page::default()).is_empty());
+    }
+
+    /// A file can hold anything, and it must not take minutes.
+    #[test]
+    fn a_page_full_of_lines_is_done_soon() {
+        let mut page = Page { size: (612.0, 792.0), ..Page::default() };
+        let line = |x: f64, y: f64| Stroke {
+            points: vec![Point::new(x, y), Point::new(x + 2.0, y + 3.0)],
+            is_filled: false,
+        };
+        page.strokes.extend((0..40_000).map(|i| line(100.0 + 1e-4 * f64::from(i), 100.0)));
+        let curve = (0..50_000).map(|i| Point::new(200.0 + f64::from(i % 7), 200.0 + f64::from(i % 5)));
+        page.strokes.push(Stroke { points: curve.collect(), is_filled: false });
+        let start = std::time::Instant::now();
+        assert!(text(&page).is_none());
+        assert!(start.elapsed().as_secs() < 20, "{:?}", start.elapsed());
     }
 
     #[test]
