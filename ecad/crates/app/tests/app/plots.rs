@@ -191,6 +191,58 @@ fn a_circuit_that_nothing_feeds_gets_a_voltage() {
     std::fs::remove_dir_all(dir).unwrap();
 }
 
+/// The divider on the sheet `Divider`, fed from the top page.
+fn divider_on_a_sheet(name: &str) -> (Person, PathBuf) {
+    let dir = std::env::temp_dir().join(format!("ecad-plots-{name}-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let parts = [("R1", "10k", ["IN", "MID"]), DIVIDER[1]].map(|(n, v, [a, b])| (n, v, [a, b]));
+    let global = |t: String| t.replace("(label \"", "(global_label \"");
+    let child = global(page(&parts)).replace("(uuid \"a\")", "(uuid \"b\")").replace("(path \"/a\"", "(path \"/a/s1\"");
+    std::fs::write(dir.join("child.kicad_sch"), child).unwrap();
+    let top = global(page(&[("R9", "10k", ["MID", "GND"])]));
+    let sheet = r#"(sheet (at 100 100) (size 20 20) (uuid "s1") (property "Sheetname" "Divider" (at 100 99 0))
+        (property "Sheetfile" "child.kicad_sch" (at 100 121 0))
+        (instances (project "t" (path "/a" (page "2"))))) (sheet_instances"#;
+    let path = dir.join("t.kicad_sch");
+    std::fs::write(&path, top.replace("(sheet_instances", sheet)).unwrap();
+    let design = Design::load(&path).unwrap();
+    (Person::at(Document::schematic(path, design)), dir)
+}
+
+#[test]
+fn one_sheet_is_simulated_alone() {
+    let (mut p, dir) = divider_on_a_sheet("sheet");
+    p.opens_plots();
+    assert!(p.app.place_of_button("simulate this sheet").is_none(), "the first page is everything");
+    p.app.show_sheet(1);
+    p.wait(0.2);
+    p.clicks_button("simulate this sheet");
+    p.waits_for_plots();
+    // `IN` is nowhere else.
+    assert_eq!(p.found().open, ["MID"]);
+    // What it gets from elsewhere is given by clicks.
+    p.clicks(37.0, 45.0);
+    p.wait(0.1);
+    p.clicks_button("feed picked");
+    p.waits_for_plots();
+    assert_eq!(p.volts_at_rest("MID"), 2.5);
+    p.clicks(67.0, 45.0);
+    p.wait(0.1);
+    p.clicks_button("load picked");
+    p.waits_for_plots();
+    p.fills_plot("Load(0)", "5k");
+    // 10k above, 10k and 5k below.
+    assert!((p.volts_at_rest("MID") - 1.25).abs() < 1e-6);
+    p.clicks_button("no load 0");
+    p.waits_for_plots();
+    assert_eq!(p.volts_at_rest("MID"), 2.5);
+    // With the other sheets there is 10k more below.
+    p.clicks_button("simulate all sheets");
+    p.waits_for_plots();
+    assert!(p.found().open.is_empty() && (p.volts_at_rest("MID") - 5.0 / 3.0).abs() < 1e-6);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
 #[test]
 fn other_values_and_tolerances_are_tried() {
     let (mut p, dir) = open("cases", &DIVIDER);

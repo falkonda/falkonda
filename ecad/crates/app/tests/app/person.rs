@@ -110,6 +110,15 @@ impl Person {
         self.does(Event::Release(Button::Left));
     }
 
+    /// Clicks what is named like this, such as a row of a list.
+    pub fn clicks_thing(&mut self, name: impl std::hash::Hash) {
+        self.wait(0.05);
+        let place = self.app.ui.place(ecad_app::ui::id(name)).expect("it is on the screen");
+        self.does(Event::Pointer([place.x + 20.0, place.y + 8.0].map(f64::from)));
+        self.does(Event::Press(Button::Left));
+        self.does(Event::Release(Button::Left));
+    }
+
     /// Ctrl and a letter.
     pub fn command(&mut self, letter: char) {
         self.does(Event::Mods(Mods { command: true, ..Mods::default() }));
