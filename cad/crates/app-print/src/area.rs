@@ -258,13 +258,14 @@ fn tidy(p: &[Pt], tol: f64) -> Option<Ring> {
     let mut keep: Ring = Vec::with_capacity(p.len());
     for q in p {
         while keep.len() >= 2 && straight(keep[keep.len() - 2], keep[keep.len() - 1], *q, tol) { keep.pop(); }
-        keep.push(*q);
+        // a way there and back leaves its foot twice: an edge without a length has no side, and a move would tear the outline open there
+        if keep.last() != Some(q) { keep.push(*q); }
     }
     // the same at the joint
     let mut s = 0;
     while keep.len() - s >= 3 {
         let k = keep.len();
-        if straight(keep[k - 2], keep[k - 1], keep[s], tol) { keep.pop(); } else if straight(keep[k - 1], keep[s], keep[s + 1], tol) { s += 1; } else { break; }
+        if keep[k - 1] == keep[s] || straight(keep[k - 2], keep[k - 1], keep[s], tol) { keep.pop(); } else if straight(keep[k - 1], keep[s], keep[s + 1], tol) { s += 1; } else { break; }
     }
     if keep.len() - s < 3 { return None; }
     keep.drain(..s);
@@ -333,7 +334,11 @@ fn shift(l: &[Ring], d: f64, tol: f64, corner: Corner) -> Area {
     let mut n: Vec<([f64; 2], f64)> = vec![];
     let mut hard: Vec<bool> = vec![];
     let mut out: Ring = vec![];
+    let mut once: Ring = vec![];
     for r in l {
+        once.clear();
+        once.extend((0..r.len()).filter(|i| r[*i] != r[(i + 1) % r.len()]).map(|i| r[i]));
+        let r = &once;
         let k = r.len();
         if k < 3 || closes(r, d) { continue; }
         n.clear();
@@ -416,6 +421,23 @@ mod tests {
         e.iter().enumerate().any(|(i, a)| e[i + 1..].iter().any(|b| { let s = |x: i64| x.signum(); s(side(a.0, a.1, b.0)) * s(side(a.0, a.1, b.1)) < 0 && s(side(b.0, b.1, a.0)) * s(side(b.0, b.1, a.1)) < 0 }))
     }
 
+    /// A splinter that hangs on a corner, as rounding makes them, doesn't open the outline when it moves.
+    #[test]
+    fn splinters() {
+        let plate = mm(&[(0.0, 0.0), (17.0, 0.0), (17.6, 0.4), (17.6, 60.0), (0.0, 60.0)]);
+        let hung = vec![plate.clone(), vec![[176000, 4000], [175990, 3990], [176000, 4001]]];
+        let twice = vec![vec![plate[0], plate[1], plate[2], plate[2], plate[3], plate[4], plate[0]]];
+        let spike = vec![vec![plate[0], plate[1], plate[2], [180000, 4500], plate[2], plate[3], plate[4]]];
+        for l in [clean(&hung), twice.clone(), clean(&twice), clean(&spike)] {
+            assert!(l.iter().all(|r| (0..r.len()).all(|i| r[i] != r[(i + 1) % r.len()])) || l == twice, "{l:?}");
+            for d in [0.2, 3.2, 6.2] { for tol in [20.0, 200.0] {
+                let g = offset(&l, d * U, tol);
+                assert_eq!(g.len(), 1, "{d}: {g:?}");
+                assert!((total(&g) - total(&offset(&[plate.clone()], d * U, tol))).abs() < 0.01 * U * U);
+                assert!(total(&sub(&l, &g)).abs() < 1.0);
+            } }
+        }
+    }
     #[test]
     fn squares() {
         let (a, b) = (vec![mm(&[(0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0)])], vec![mm(&[(5.0, 5.0), (15.0, 5.0), (15.0, 15.0), (5.0, 15.0)])]);

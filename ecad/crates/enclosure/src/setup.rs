@@ -32,13 +32,17 @@ pub struct Setup {
     pub pads: Vec<String>,
     /// How many watts of heat parts make, where that is not what the simulation finds.
     pub heat: Vec<(String, f64)>,
+    /// Of a product: where boards are, by their names. Boards that are plugged to one of them go with it.
+    pub boards: Vec<(String, Seat)>,
+    /// Boards of a product that are not in this case.
+    pub outside: Vec<String>,
     rest: Map<String, Value>,
 }
 
 impl Default for Setup {
     fn default() -> Setup {
         let u = Use::default();
-        Setup { file: String::new(), seat: None, made_of: Vec::new(), up: u.up, on_table: u.on_table, fan: u.fan, screws: u.screws, pads: Vec::new(), heat: Vec::new(), rest: Map::new() }
+        Setup { file: String::new(), seat: None, made_of: Vec::new(), up: u.up, on_table: u.on_table, fan: u.fan, screws: u.screws, pads: Vec::new(), heat: Vec::new(), boards: Vec::new(), outside: Vec::new(), rest: Map::new() }
     }
 }
 
@@ -59,8 +63,11 @@ fn seat_of(v: &Value) -> Option<Seat> {
 }
 
 impl Setup {
-    /// Beside the board.
+    /// Beside the board, or beside the file of a product. A product often has the name of its first board.
     pub fn path(board: &Path) -> PathBuf {
+        if ecad_product::is_product(board) {
+            return board.with_extension(format!("{}.{ENDING}", ecad_product::ENDING));
+        }
         board.with_extension(ENDING)
     }
 
@@ -98,6 +105,8 @@ impl Setup {
         take("pads", &mut |v| Some(out.pads = v.as_array()?.iter().filter_map(|p| Some(p.as_str()?.to_owned())).collect()));
         take("heat", &mut |v| Some(out.heat = v.as_object()?.iter().filter_map(|(k, w)| Some((k.clone(), w.as_f64().filter(|w| *w >= 0.0)?))).collect()));
         take("made_of", &mut |v| Some(out.made_of = v.as_object()?.iter().filter_map(|(k, m)| Some((k.clone(), m.as_str()?.to_owned()))).collect()));
+        take("boards", &mut |v| Some(out.boards = v.as_object()?.iter().map(|(k, s)| Some((k.clone(), seat_of(s)?))).collect::<Option<_>>()?));
+        take("outside", &mut |v| Some(out.outside = v.as_array()?.iter().filter_map(|p| Some(p.as_str()?.to_owned())).collect()));
         out.rest = all;
         Ok(out)
     }
@@ -107,10 +116,13 @@ impl Setup {
         let usual = Setup::default();
         all.insert(MARK.to_owned(), json!(VERSION));
         all.insert("case".to_owned(), json!(self.file));
-        if let Some(s) = self.seat {
+        let seat = |s: &Seat| {
             // Hundredths of a micrometre are enough for anybody.
             let short = |p: P| p.map(|v| (v * 1e5).round() / 1e5 + 0.0);
-            all.insert("board".to_owned(), json!({ "at": short(s.origin), "x": short(s.axes[0]), "z": short(s.axes[2]) }));
+            json!({ "at": short(s.origin), "x": short(s.axes[0]), "z": short(s.axes[2]) })
+        };
+        if let Some(s) = &self.seat {
+            all.insert("board".to_owned(), seat(s));
         }
         let mut put = |key: &str, is_said: bool, v: Value| {
             if is_said {
@@ -124,6 +136,8 @@ impl Setup {
         put("screws", self.screws != usual.screws, json!(self.screws));
         put("pads", !self.pads.is_empty(), json!(self.pads));
         put("heat", !self.heat.is_empty(), Value::Object(self.heat.iter().map(|(k, w)| (k.clone(), json!(w))).collect()));
+        put("boards", !self.boards.is_empty(), Value::Object(self.boards.iter().map(|(k, s)| (k.clone(), seat(s))).collect()));
+        put("outside", !self.outside.is_empty(), json!(self.outside));
         for (k, v) in &self.rest {
             all.entry(k.clone()).or_insert_with(|| v.clone());
         }
@@ -132,13 +146,21 @@ impl Setup {
         text
     }
 
+    /// A board of the product has another name now.
+    pub fn rename(&mut self, old: &str, new: &str) {
+        let own = |name: &mut String| {
+            if let Some(part) = name.strip_prefix(old).and_then(|n| n.strip_prefix('.')) {
+                *name = format!("{new}.{part}");
+            }
+        };
+        self.pads.iter_mut().chain(self.heat.iter_mut().map(|h| &mut h.0)).for_each(own);
+        self.boards.iter_mut().map(|b| &mut b.0).chain(&mut self.outside).filter(|n| *n == old).for_each(|n| new.clone_into(n));
+    }
+
     /// Writes it beside the board, all or nothing.
     pub fn save(&self, board: &Path) -> Result<(), String> {
         let path = Setup::path(board);
-        let new = path.with_extension(format!("{ENDING}.new"));
-        let said = |e: std::io::Error| format!("{}: {e}", path.display());
-        std::fs::write(&new, self.write()).map_err(said)?;
-        std::fs::rename(&new, &path).map_err(said)
+        ecad_save::write(&path, self.write()).map_err(|e| format!("{}: {e}", path.display()))
     }
 
     /// The file of the case, for a board in this place.
@@ -151,6 +173,7 @@ impl Setup {
         let file = name_from(board, case);
         if file != self.file {
             (self.file, self.seat) = (file, None);
+            self.boards.clear();
             self.made_of.retain(|m| m.0.is_empty());
         }
     }

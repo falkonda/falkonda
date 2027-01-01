@@ -1,6 +1,7 @@
 //! What a board does when it is powered up: how warm it gets, drawn on the board itself, and a
 //! list of what needs a look, the warmest parts and the supplies. It follows each change.
 
+use ecad_say::Said;
 use crate::app::{App, Command};
 use crate::course;
 use crate::document::{Document, Target};
@@ -406,6 +407,7 @@ impl App {
             (self.analyzer.open, Command::Analyzer),
             (self.signals.open, Command::Signals),
             (self.shocks.open, Command::Shocks),
+            (self.conducted.open, Command::Conducted),
             (self.aide.open, Command::Aide),
             (self.returns.open, Command::Returns),
             (self.pairs.open, Command::Pairs),
@@ -447,6 +449,7 @@ impl App {
             self.analyzer_or_not();
         }
         self.shocks.open &= keep == Command::Shocks;
+        self.conducted.open &= keep == Command::Conducted;
         if self.signals.open && keep != Command::Signals {
             self.signals_or_not();
         }
@@ -746,7 +749,7 @@ impl Power {
         let mut rest = area;
         let top = rest.cut_top(theme::HEAD_ROW);
         let note = if self.is_busy() { "Working…" } else { "" };
-        if ui.closable(top, "Power and heat", note, "close power") {
+        if ui.closable(top, crate::app::Command::Simulate.name(), note, "close power") {
             self.open = false;
         }
         rest.cut_top(8.0);
@@ -1103,8 +1106,8 @@ impl Power {
         let mut lines = ui.wrapped(&note.text, at.w - 44.0, 12, body);
         if !is_picked && lines.len() > SHORT {
             // The last line ends in dots.
-            let rest = lines.split_off(SHORT - 1).join(" ");
-            lines.push(rest);
+            let rest = lines.split_off(SHORT - 1);
+            lines.push(Said::join(rest, " "));
         }
         let h = lines.len() as f32 * STEP + GAP;
         let (inner, clicked) = row(ui, at, y, h, ("power note", i));

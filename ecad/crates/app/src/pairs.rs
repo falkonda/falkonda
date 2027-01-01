@@ -1,6 +1,7 @@
 //! Pairs of lines, side by side: where along its way one of them falls behind, what the glass in the board adds to
 //! that, and buttons that put it right at that very place.
 
+use ecad_say::{Said, Say, say, word};
 use crate::app::{App, Command};
 use crate::icons::Icon;
 use crate::noise::{head, says, short};
@@ -47,9 +48,9 @@ struct One {
 /// What the board is made of, in words.
 #[derive(Clone, Default)]
 struct Made {
-    laminate: String,
-    cloth: String,
-    foil: String,
+    laminate: Said,
+    cloth: Said,
+    foil: Said,
     is_guess: bool,
     turn: f64,
 }
@@ -63,7 +64,7 @@ enum News {
 /// A change that takes a while.
 struct Work {
     board: Weak<Board>,
-    words: &'static str,
+    words: Said,
     done: Arc<AtomicUsize>,
     all: usize,
     /// The board, if anything was changed.
@@ -71,7 +72,7 @@ struct Work {
 }
 
 struct Done {
-    says: String,
+    says: Said,
     /// The pairs as they are now, so that nobody waits for the copper to be filled to see them.
     now: Vec<(String, Along)>,
     has_changed: bool,
@@ -99,7 +100,7 @@ pub(crate) struct Pairs {
     has_glass: bool,
     running: Option<Receiver<News>>,
     work: Option<Work>,
-    said: Option<(String, bool)>,
+    said: Option<(Said, bool)>,
     /// How the shown pair was before it was mended.
     before: Option<(String, Vec<[f64; 2]>)>,
     list: Option<List>,
@@ -127,20 +128,20 @@ fn advisor(board: &Board, older: Option<Arc<Advisor>>) -> Advisor {
     }
 }
 
-fn joined<'a>(all: impl Iterator<Item = &'a str>, none: &str) -> String {
+fn joined<'a>(all: impl Iterator<Item = &'a str>, none: Said) -> Said {
     let mut all: Vec<&str> = all.collect();
     all.sort_unstable();
     all.dedup();
-    if all.is_empty() { none.to_owned() } else { all.join(", ") }
+    if all.is_empty() { none } else { Said::name(all.join(", ")) }
 }
 
 fn made(advisor: &Advisor, board: &Board, glass: Option<&Glass>) -> Made {
     let sheets = || advisor.lines.stack.between.iter().flat_map(|b| &b.sheets).map(|s| s.made);
     let used = glass.iter().flat_map(|g| board.layers.iter().flat_map(|l| g.cloths(l.layer)));
     Made {
-        laminate: joined(sheets().filter_map(|m| m.laminate).map(|l| l.name), "FR4, as nothing else is said"),
-        cloth: joined(used.map(|c| c.name), ""),
-        foil: joined(sheets().filter_map(|m| m.foil).map(|f| f.words), "what is usual for it"),
+        laminate: joined(sheets().filter_map(|m| m.laminate).map(|l| l.name), say!("FR4, as nothing else is said")),
+        cloth: joined(used.map(|c| c.name), Said::default()).into(),
+        foil: joined(sheets().filter_map(|m| m.foil).map(|f| f.words), say!("what is usual for it")),
         is_guess: glass.is_some_and(|g| g.known == Known::Guess),
         turn: turned(board).map_or(0.0, |t| t.0),
     }
@@ -197,15 +198,15 @@ fn sentence(words: &str) -> String {
 }
 
 /// What mending did, as a whole.
-fn mended_says(nets: &[String], all: &[Option<Mended>]) -> (String, bool) {
+fn mended_says(nets: &[String], all: &[Option<Mended>]) -> (Said, bool) {
     let is_ruled = all.iter().flatten().any(|m| m.but == Some(RULED));
     if let ([net], [Some(m)]) = (nets, all) {
         let words = match (m.has_changed(), m.but) {
-            (false, None) => format!("{} was good already", short(net)),
-            (false, Some(but)) => format!("{} stays as it was, as {but}", short(net)),
+            (false, None) => say!("{} was good already", short(net)),
+            (false, Some(but)) => say!("{} stays as it was, as {but}", short(net)),
             (true, but) => {
-                let more = but.map_or(String::new(), |b| format!(". Not all of it, as {b}"));
-                format!("{}: {}. Before: {}{more}", short(net), m.after.head(), m.before.head())
+                let more = but.map_or(Said::default(), |b| say!(". Not all of it, as {b}"));
+                say!("{}: {}. Before: {}{more}", short(net), m.after.head(), m.before.head())
             }
         };
         return (words, is_ruled);
@@ -214,13 +215,13 @@ fn mended_says(nets: &[String], all: &[Option<Mended>]) -> (String, bool) {
     let good = known().filter(|m| m.after.is_good()).count();
     let better = known().filter(|m| m.has_changed() && !m.after.is_good()).count();
     let left = known().count() - good - better;
-    let mut words = format!("{good} of {} pairs are good now", known().count());
+    let mut words = say!("{good} of {} pairs are good now", known().count());
     if better > 0 {
-        words += &format!(", {better} are better");
+        words += say!(", {better} are better");
     }
     if left > 0 {
-        let why = known().filter(|m| !m.has_changed()).find_map(|m| m.but).unwrap_or("there was no room");
-        words += &format!(", {left} stay as they were. One of them because {why}");
+        let why = known().filter(|m| !m.has_changed()).find_map(|m| m.but).map_or(say!("there was no room"), Said::known);
+        words += say!(", {left} stay as they were. One of them because {why}");
     }
     (words, is_ruled)
 }
@@ -325,7 +326,7 @@ impl App {
     }
 
     /// Changes tracks on a copy of the board, as that takes a while.
-    fn work_on_pairs(&mut self, words: &'static str, all: usize, work: impl FnOnce(&mut Board, &AtomicUsize) -> Result<Done, String> + Send + 'static) {
+    fn work_on_pairs(&mut self, words: Said, all: usize, work: impl FnOnce(&mut Board, &AtomicUsize) -> Result<Done, String> + Send + 'static) {
         if self.refuses() || self.pairs.work.is_some() {
             return;
         }
@@ -350,11 +351,11 @@ impl App {
         let Some(work) = &self.pairs.work else { return };
         let is_same = self.doc.as_ref().is_some_and(|d| std::ptr::eq(work.board.as_ptr(), Arc::as_ptr(&d.board)));
         let outcome = match work.result.try_recv() {
-            _ if !is_same => Err("The board was changed meanwhile, so its pairs were left as they are".to_owned()),
+            _ if !is_same => Err(say!("The board was changed meanwhile, so its pairs were left as they are")),
             Err(TryRecvError::Empty) => return,
-            Ok(_) if self.has_hands_full() => Err("You were moving something, so the pairs were left as they are".to_owned()),
-            Err(TryRecvError::Disconnected) => Err("This program has a fault there, so nothing was changed".to_owned()),
-            Ok(done) => done.map_err(|e| format!("That did not work: {e}")),
+            Ok(_) if self.has_hands_full() => Err(say!("You were moving something, so the pairs were left as they are")),
+            Err(TryRecvError::Disconnected) => Err(say!("This program has a fault there, so nothing was changed")),
+            Ok(done) => done.map_err(|e| say!("That did not work: {e}")),
         };
         self.pairs.work = None;
         let (words, is_ruled) = match outcome {
@@ -383,10 +384,10 @@ impl App {
         let wanted = |a: &&One| if all { !a.along.as_ref().is_none_or(Along::is_good) } else { Some(&a.net) == shown.as_ref() };
         let names: Vec<String> = self.pairs.all.iter().filter(wanted).map(|a| a.net.clone()).collect();
         let how = How { speed: self.pairs.speed, is_free };
-        self.work_on_pairs("Laying teeth where a line falls behind", names.len(), move |board, done| {
+        self.work_on_pairs(say!("Laying teeth where a line falls behind"), names.len(), move |board, done| {
             let nets = names.iter().filter_map(|n| board.nets.iter().position(|b| **b == **n)).map(|i| NetId(i as u32));
             let nets: Vec<NetId> = nets.collect();
-            let all = mend(board, &nets, how, "Mend pairs", false, |n| done.store(n, Relaxed)).map_err(|e| e.to_string())?;
+            let all = mend(board, &nets, how, word!("Mend pairs"), false, |n| done.store(n, Relaxed)).map_err(|e| e.to_string())?;
             let (says, is_ruled) = mended_says(&names, &all);
             let now = names.into_iter().zip(&all).filter_map(|(n, m)| Some((n, m.as_ref()?.after.clone()))).collect();
             Ok(Done { says, now, is_ruled, has_changed: all.iter().flatten().any(Mended::has_changed) })
@@ -395,16 +396,16 @@ impl App {
 
     fn zigzag_pair(&mut self) {
         let Some(net) = self.pairs.net.clone() else { return };
-        self.work_on_pairs("Leading it in a slight zigzag", 1, move |board, _| {
-            let id = board.nets.iter().position(|b| **b == *net).ok_or("it is gone")?;
-            let done = weave(board, NetId(id as u32), None, "Zigzag over the glass", false).map_err(|e| e.to_string())?;
+        self.work_on_pairs(say!("Leading it in a slight zigzag"), 1, move |board, _| {
+            let id = board.nets.iter().position(|b| **b == *net).ok_or(say!("it is gone"))?;
+            let done = weave(board, NetId(id as u32), None, word!("Zigzag over the glass"), false).map_err(|e| e.to_string())?;
             let name = short(&net);
             Ok(match done {
-                None => Done { says: format!("{name} is not connected all the way yet"), now: Vec::new(), has_changed: false, is_ruled: false },
+                None => Done { says: say!("{name} is not connected all the way yet"), now: Vec::new(), has_changed: false, is_ruled: false },
                 Some(w) => {
                     let says = match w.but {
-                        Some(but) => format!("{name} stays as it was, as {but}"),
-                        None => format!(
+                        Some(but) => say!("{name} stays as it was, as {but}"),
+                        None => say!(
                             "{name}: {:.0} mm go in a zigzag now. The glass adds {} instead of {}, and both lines are {:.2} mm longer",
                             w.length, ps(w.after.usual), ps(w.before.usual), w.longer
                         ),
@@ -418,11 +419,11 @@ impl App {
     fn make_board_of(&mut self, new: Material) {
         let Some(doc) = &self.doc else { return };
         let Some((stack, thickness)) = with_material(&doc.board, &new) else {
-            self.pairs.said = Some(("Say first how the board is built, as no usual stack is known for so many layers".to_owned(), false));
+            self.pairs.said = Some((say!("Say first how the board is built, as no usual stack is known for so many layers"), false));
             return;
         };
-        self.change("Material of the board", |e| e.set_stackup(&stack, thickness).map(|()| None));
-        let words = "Set. Fast tracks may need another width now, which Signals and radio noise and the rules tell".to_owned();
+        self.change(word!("Material of the board"), |e| e.set_stackup(&stack, thickness).map(|()| None));
+        let words = say!("Set. Fast tracks may need another width now, which Signals and radio noise and the rules tell");
         self.pairs.said = Some((words, false));
     }
 
@@ -495,10 +496,10 @@ impl App {
             Some(Pressed::Zigzag) => self.zigzag_pair(),
             Some(Pressed::Turn) => {
                 let angle = if self.pairs.made.turn > 0.0 { 0.0 } else { ANGLE };
-                self.change("Turn the board against the glass", |e| turn(e, angle).map(|()| None));
+                self.change(word!("Turn the board against the glass"), |e| turn(e, angle).map(|()| None));
                 let words = match angle {
-                    0.0 => "The board lies along the glass again",
-                    _ => "A remark beside the board and in the drawing asks for it. Say it in your order too, as some factories want more money for it",
+                    0.0 => say!("The board lies along the glass again"),
+                    _ => say!("A remark beside the board and in the drawing asks for it. Say it in your order too, as some factories want more money for it"),
                 };
                 self.pairs.said = Some((words.to_owned(), false));
             }
@@ -510,20 +511,22 @@ impl App {
     /// what the glass adds to that once it is known.
     pub fn pair_shown(&self) -> Option<(&str, f64, f64, Option<f64>)> {
         let is_idle = self.pairs.work.is_none() && (self.pairs.has_glass || self.pairs.running.is_none());
-        let one = self.pairs.shown().filter(|_| is_idle)?;
+        // What stands there while the areas are still poured belongs to the board as it was.
+        let is_now = self.doc.as_ref().is_some_and(|d| std::ptr::eq(self.pairs.board.as_ptr(), Arc::as_ptr(&d.board)));
+        let one = self.pairs.shown().filter(|_| is_idle && is_now)?;
         let along = one.along.as_ref()?;
         Some((&one.net, along.worst().0, along.end, one.weave.as_ref().map(|w| w.usual)))
     }
 
     /// What was said about the last change of a pair.
     pub fn pairs_said(&self) -> Option<&str> {
-        self.pairs.said.as_ref().map(|s| s.0.as_str())
+        self.pairs.said.as_ref().map(|s| s.0.english())
     }
 }
 
 /// A row with a value that opens a list below it.
-fn opens(ui: &mut Ui, at: Area, y: &mut f32, words: &str, value: &str, is_open: bool) -> bool {
-    let (mut inner, clicked) = row(ui, at, y, theme::ROW, ("pair material", words));
+fn opens(ui: &mut Ui, at: Area, y: &mut f32, words: Said, value: impl Say, is_open: bool) -> bool {
+    let (mut inner, clicked) = row(ui, at, y, theme::ROW, ("pair material", &words));
     let icon = if is_open { Icon::Below } else { Icon::After };
     ui.icon(inner.cut_left(16.0), icon, 14.0, theme::QUIET);
     let used = ui.text(inner, Side::Left, words, text(theme::BODY, theme::QUIET));
@@ -533,7 +536,7 @@ fn opens(ui: &mut Ui, at: Area, y: &mut f32, words: &str, value: &str, is_open: 
 }
 
 /// A line of such a list.
-fn choice(ui: &mut Ui, at: Area, y: &mut f32, name: &str, value: &str, is_now: bool) -> bool {
+fn choice(ui: &mut Ui, at: Area, y: &mut f32, name: &str, value: impl Say, is_now: bool) -> bool {
     let (mut inner, clicked) = row(ui, at, y, theme::ROW, ("pair choice", name));
     inner.cut_left(16.0);
     let used = ui.text(inner, Side::Right, value, text(theme::SMALL, theme::QUIET));
@@ -558,7 +561,7 @@ impl Pairs {
         let mut pressed = None;
         let mut rest = area;
         let is_busy = self.running.is_some() || self.work.is_some();
-        if ui.closable(rest.cut_top(theme::HEAD_ROW), "Pairs, side by side", if is_busy { "Working…" } else { "" }, "close pairs") {
+        if ui.closable(rest.cut_top(theme::HEAD_ROW), crate::app::Command::Pairs.name(), if is_busy { say!("Working…") } else { Said::default() }, "close pairs") {
             pressed = Some(Pressed::Close);
         }
         rest.cut_top(8.0);
@@ -566,8 +569,8 @@ impl Pairs {
             let mut y = at.y;
             if self.all.is_empty() {
                 let words = match self.running.is_some() || self.board.ptr_eq(&Weak::new()) {
-                    true => "Following each pair from chip to chip…",
-                    false => "No pair on this board has tracks yet. Two nets are a pair if their names end in + and −, P and N or DP and DM.",
+                    true => say!("Following each pair from chip to chip…"),
+                    false => say!("No pair on this board has tracks yet. Two nets are a pair if their names end in + and −, P and N or DP and DM."),
                 };
                 says(ui, at, &mut y, words, theme::QUIET);
                 return y - at.y;
@@ -588,12 +591,12 @@ impl Pairs {
         let mut pressed = None;
         let mut name = Area::new(at.x, *y, at.w, theme::ROW).inset(14.0, 0.0);
         *y += theme::ROW + 2.0;
-        let far = one.along.as_ref().map_or(String::new(), |a| format!("{} to {}, {:.0} mm", one.from, one.to, a.length[0]));
+        let far = one.along.as_ref().map_or(Said::default(), |a| say!("{} to {}, {:.0} mm", one.from, one.to, a.length[0]));
         let used = ui.text(name, Side::Right, &far, text(theme::SMALL, theme::QUIET));
         name.cut_right(used + 8.0);
         ui.text(name, Side::Left, short(&one.net), text(theme::TITLE, theme::TEXT).semibold());
         let Some(along) = &one.along else {
-            says(ui, at, y, "Its lines don't lead from one part to the same other one yet. Connect both first.", theme::WARNING);
+            says(ui, at, y, say!("Its lines don't lead from one part to the same other one yet. Connect both first."), theme::WARNING);
             return None;
         };
         let is_good = along.is_good();
@@ -605,11 +608,11 @@ impl Pairs {
         says(ui, at, y, &why, theme::QUIET);
         let place = Area::new(at.x, *y, at.w, theme::ROW).inset(14.0, 0.0);
         *y += theme::ROW;
-        ui.text(place, Side::Left, "How fast it is, in Gbit/s", text(theme::SMALL, theme::QUIET));
+        ui.text(place, Side::Left, say!("How fast it is, in Gbit/s"), text(theme::SMALL, theme::QUIET));
         let place = Area::new(at.x, *y, at.w, 28.0).inset(14.0, 0.0);
         *y += 38.0;
-        let usual = [("Usual".to_owned(), None)].into_iter();
-        let choices: Vec<_> = usual.chain(SPEEDS.map(|s| (format!("{s:.0}"), Some(s * 1e9)))).collect();
+        let usual = [(say!("Usual"), None)].into_iter();
+        let choices: Vec<_> = usual.chain(SPEEDS.map(|s| (Said::name(format!("{s:.0}")), Some(s * 1e9)))).collect();
         if let Some(speed) = ui.one_of("pair speed", place, &choices, self.speed) {
             pressed = Some(Pressed::Speed(speed));
         }
@@ -620,29 +623,29 @@ impl Pairs {
             place
         };
         if let Some(work) = &self.work {
-            let count = if work.all > 1 { format!(", {} of {}", work.done.load(Relaxed), work.all) } else { String::new() };
-            says(ui, at, y, &format!("{}{count}…", work.words), theme::TEXT);
+            let count = if work.all > 1 { say!(", {} of {}", work.done.load(Relaxed), work.all) } else { Said::default() };
+            says(ui, at, y, &say!("{}{count}…", work.words), theme::TEXT);
         } else {
-            if !is_good && ui.main_button("Mend it where it happens", button(y)) {
+            if !is_good && ui.main_button(say!("Mend it where it happens"), button(y)) {
                 pressed = Some(Pressed::Mend { all: false, is_free: false });
             }
             if let Some((words, is_ruled)) = &self.said {
-                says(ui, at, y, &format!("{words}."), theme::TEXT);
+                says(ui, at, y, &say!("{words}."), theme::TEXT);
                 if *is_ruled && !is_good {
-                    if ui.side_button("mend free", button(y), "Mend it against that rule") {
+                    if ui.side_button("mend free", button(y), say!("Mend it against that rule")) {
                         pressed = Some(Pressed::Mend { all: false, is_free: true });
                     }
-                    says(ui, at, y, "Being behind all the way mostly does more harm than teeth that are a little longer. The check will name the rule.", theme::QUIET);
+                    says(ui, at, y, say!("Being behind all the way mostly does more harm than teeth that are a little longer. The check will name the rule."), theme::QUIET);
                 }
             }
         }
 
         let places = one.places();
         if !places.is_empty() {
-            head(ui, at, y, "Where a line falls behind", "click to look there");
+            head(ui, at, y, say!("Where a line falls behind"), say!("click to look there"));
             for (i, j) in places.iter().enumerate() {
                 let (inner, clicked) = row(ui, at, y, theme::ROW, ("pair place", i));
-                let value = format!("{} by {}", behind(j.lag), ps(j.lag));
+                let value = say!("{} by {}", behind(j.lag), ps(j.lag));
                 let used = ui.text(inner, Side::Right, &value, text(theme::BODY, theme::TEXT));
                 let name = Area { w: inner.w - used - 8.0, ..inner };
                 ui.text(name, Side::Left, &sentence(j.cause.words()), text(theme::BODY, theme::QUIET));
@@ -652,20 +655,20 @@ impl Pairs {
             }
         }
 
-        let cloth = if self.made.cloth.is_empty() { "" } else { self.made.cloth.as_str() };
-        head(ui, at, y, "The glass in the board", cloth);
+        let cloth = &self.made.cloth;
+        head(ui, at, y, say!("The glass in the board"), cloth);
         match &one.weave {
-            None => says(ui, at, y, "Laying it over 400 boards…", theme::QUIET),
+            None => says(ui, at, y, say!("Laying it over 400 boards…"), theme::QUIET),
             Some(w) => {
                 let color = if w.is_good(along.needs.bit) { theme::QUIET } else { theme::WARNING };
                 says(ui, at, y, &w.words(along.needs.bit, |l| doc.layer_name(l)), color);
-                if self.work.is_none() && ui.side_button("pair zigzag", button(y), "Lead it in a slight zigzag") {
+                if self.work.is_none() && ui.side_button("pair zigzag", button(y), say!("Lead it in a slight zigzag")) {
                     pressed = Some(Pressed::Zigzag);
                 }
                 let tick = Area::new(at.x, *y, at.w, theme::ROW).inset(14.0, 0.0);
                 *y += theme::ROW + 4.0;
                 let angle = if self.made.turn > 0.0 { self.made.turn } else { ANGLE };
-                if ui.check("turn board", tick, &format!("The factory turns the board by {angle:.0}°"), self.made.turn > 0.0) {
+                if ui.check("turn board", tick, &say!("The factory turns the board by {angle:.0}°"), self.made.turn > 0.0) {
                     pressed = Some(Pressed::Turn);
                 }
             }
@@ -690,7 +693,7 @@ impl Pairs {
         }
         let limit = if along.is_good() { theme::CONTROL } else { theme::ERROR };
         let plot = Plot {
-            words: if before.is_some() { "Minus line behind, green before" } else { "How far the minus line is behind" },
+            words: if before.is_some() { say!("Minus line behind, green before") } else { say!("How far the minus line is behind") },
             trace,
             more: before.map(|b| (b.clone(), theme::surface(Surface::Ink(Ink::Wire, None)).on_panel())).into_iter().collect(),
             band: None,
@@ -706,21 +709,21 @@ impl Pairs {
             dot: None,
         };
         plot.show(ui, at.inset(14.0, 0.0), y, |t, v| match v.abs() < ecad_pairs::EXACT {
-            true => format!("{t:.0} mm: together"),
-            false => format!("{t:.0} mm: {} {}", behind(v), ps(v)),
+            true => say!("{t:.0} mm: together"),
+            false => say!("{t:.0} mm: {} {}", behind(v), ps(v)),
         })
     }
 
     fn show_list(&mut self, ui: &mut Ui, at: Area, y: &mut f32) -> Option<Pressed> {
         let mut pressed = None;
         let bad = self.all.iter().filter(|a| !a.is_good()).count();
-        let count = if bad == 0 { format!("all {} fine", self.all.len()) } else { format!("{bad} of {} not fine", self.all.len()) };
-        head(ui, at, y, "All pairs, the worst first", &count);
+        let count = if bad == 0 { say!("all {} fine", self.all.len()) } else { say!("{bad} of {} not fine", self.all.len()) };
+        head(ui, at, y, say!("All pairs, the worst first"), &count);
         let late = self.all.iter().filter(|a| a.along.as_ref().is_some_and(|a| !a.is_good())).count();
         if late > 1 && self.work.is_none() {
             let place = Area::new(at.x, *y, at.w, 26.0).inset(14.0, 0.0);
             *y += 34.0;
-            if ui.side_button("mend all pairs", place, &format!("Mend all {late} that are behind")) {
+            if ui.side_button("mend all pairs", place, &say!("Mend all {late} that are behind")) {
                 pressed = Some(Pressed::Mend { all: true, is_free: false });
             }
         }
@@ -729,11 +732,11 @@ impl Pairs {
             let is_now = self.net.as_ref() == Some(&a.net);
             let (inner, clicked) = row(ui, at, y, theme::ROW, ("pair", &a.net));
             let (value, color) = match (&a.along, &a.weave) {
-                (None, _) => ("not connected".to_owned(), theme::QUIET),
-                (Some(l), _) if !l.is_even() => (format!("{} at the end", ps(l.end)), theme::WARNING),
-                (Some(l), _) if !l.is_good() => (format!("{} on the way", ps(l.worst().0)), theme::WARNING),
-                (_, Some(w)) if !a.is_good() => (format!("{} by glass", ps(w.usual)), theme::WARNING),
-                _ => ("fine".to_owned(), theme::QUIET),
+                (None, _) => (say!("not connected"), theme::QUIET),
+                (Some(l), _) if !l.is_even() => (say!("{} at the end", ps(l.end)), theme::WARNING),
+                (Some(l), _) if !l.is_good() => (say!("{} on the way", ps(l.worst().0)), theme::WARNING),
+                (_, Some(w)) if !a.is_good() => (say!("{} by glass", ps(w.usual)), theme::WARNING),
+                _ => (say!("fine"), theme::QUIET),
             };
             let style = text(theme::BODY, theme::TEXT);
             let used = ui.text(inner, Side::Right, &value, text(theme::BODY, color));
@@ -745,7 +748,7 @@ impl Pairs {
         }
         if few < self.all.len() {
             let (inner, clicked) = row(ui, at, y, theme::ROW, "more pairs");
-            ui.text(inner, Side::Left, &format!("{} more", self.all.len() - few), text(theme::SMALL, theme::QUIET));
+            ui.text(inner, Side::Left, &say!("{} more", self.all.len() - few), text(theme::SMALL, theme::QUIET));
             self.is_whole |= clicked;
         }
         pressed
@@ -754,12 +757,12 @@ impl Pairs {
     /// What the board is made of.
     fn show_made(&mut self, ui: &mut Ui, at: Area, y: &mut f32) -> Option<Pressed> {
         let mut pressed = None;
-        head(ui, at, y, "What the board is made of", "");
-        let cloth = if self.made.is_guess { format!("{}, a guess", self.made.cloth) } else { self.made.cloth.clone() };
+        head(ui, at, y, say!("What the board is made of"), "");
+        let cloth = if self.made.is_guess { say!("{}, a guess", self.made.cloth) } else { self.made.cloth.clone().into() };
         let rows = [
-            (List::Laminate, "Material", self.made.laminate.clone()),
-            (List::Cloth, "Glass", cloth),
-            (List::Foil, "Copper", self.made.foil.clone()),
+            (List::Laminate, say!("Material"), self.made.laminate.clone()),
+            (List::Cloth, say!("Glass"), cloth),
+            (List::Foil, say!("Copper"), self.made.foil.clone()),
         ];
         for (list, words, value) in rows {
             let is_open = self.list == Some(list);
@@ -774,7 +777,7 @@ impl Pairs {
                 List::Laminate => {
                     for l in Laminate::all() {
                         let p = l.at(HERTZ);
-                        let value = format!("loss {:.4}, εr {:.2}", p.loss, p.permittivity);
+                        let value = say!("loss {:.4}, εr {:.2}", p.loss, p.permittivity);
                         if choice(ui, at, y, l.name, &value, made.laminate == l.name) {
                             pressed = Some(Pressed::Made(Material { laminate: Some(l), ..Material::default() }));
                         }
@@ -782,7 +785,7 @@ impl Pairs {
                 }
                 List::Cloth => {
                     for c in Cloth::all() {
-                        let value = format!("threads {:.2} mm apart", c.warp.pitch.max(c.fill.pitch));
+                        let value = say!("threads {:.2} mm apart", c.warp.pitch.max(c.fill.pitch));
                         if choice(ui, at, y, c.name, &value, !made.is_guess && made.cloth == c.name) {
                             pressed = Some(Pressed::Made(Material { cloth: Some(c), ..Material::default() }));
                         }
@@ -790,7 +793,7 @@ impl Pairs {
                 }
                 List::Foil => {
                     for f in &FOILS {
-                        let value = format!("{} µm rough", f.roughness);
+                        let value = say!("{} µm rough", f.roughness);
                         if choice(ui, at, y, f.words, &value, made.foil == f.words) {
                             pressed = Some(Pressed::Made(Material { foil: Some(f), ..Material::default() }));
                         }
@@ -799,7 +802,7 @@ impl Pairs {
             }
         }
         if self.list.is_some() {
-            says(ui, at, y, "A choice is written into the board, for the factory too. Undo takes it back. Loss and εr are for 10 GHz.", theme::QUIET);
+            says(ui, at, y, say!("A choice is written into the board, for the factory too. Undo takes it back. Loss and εr are for 10 GHz."), theme::QUIET);
         }
         pressed
     }

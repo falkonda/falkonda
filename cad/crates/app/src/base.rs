@@ -177,7 +177,7 @@ impl App {
                 let r = unpack(&d).map(|p| Arc::new(print(p)));
                 move |a: &mut App| match r {
                     Ok(p) => if let Some(w) = a.works.iter_mut().find(|w| w.id == id) { for q in w.prints.iter_mut().filter(|q| Arc::ptr_eq(&q.0, &d)) { q.1 = Some(p.clone()); } w.moved = true; },
-                    Err(e) => a.tell(&format!("A base picture cannot be shown: {e}"), None),
+                    Err(e) => a.tell(&format!("A canvas cannot be shown: {e}"), None),
                 }
             });
         }

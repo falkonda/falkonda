@@ -19,6 +19,7 @@ use crate::text::BASIC;
 use crate::tree::{Node, Tree};
 use ecad_geom::Vec2;
 use file::{File, Record, list};
+use std::cell::Cell;
 
 const DEGREE: f64 = 1_800_000.0;
 
@@ -53,6 +54,7 @@ pub fn read(data: &[u8]) -> Option<Design> {
             job: setup.text(132, 64),
             ..Design::default()
         },
+        left: 100_000 + 4 * (file.count(list::PIECES) + file.count(list::CORNERS)),
         file,
     };
     r.settings(setup);
@@ -65,7 +67,9 @@ pub fn read(data: &[u8]) -> Option<Design> {
     r.nets();
     r.tracks();
     r.pours();
-    let nodes = r.nodes(None, 0);
+    // Each word is in one place only, or a damaged tree would grow without an end.
+    let left = Cell::new(r.file.count(list::TREE));
+    let nodes = r.nodes(None, 0, &left);
     Tree { design: &mut r.design, unit: BASIC }.read(&nodes);
     r.clusters();
     r.rules();
@@ -79,6 +83,9 @@ struct Reader<'a> {
     /// Where the user put the corner of the board's coordinates.
     origin: Vec2,
     design: Design,
+    /// How many corners and pieces of drawings may still be read. In a damaged file thousands of drawings can say that
+    /// all corners are theirs.
+    left: usize,
 }
 
 fn length(n: i32) -> f64 {
@@ -125,18 +132,18 @@ impl Reader<'_> {
     }
 
     /// The words below one of the tree, or those at its foot.
-    fn nodes(&self, parent: Option<usize>, depth: usize) -> Vec<Node> {
+    fn nodes(&self, parent: Option<usize>, depth: usize, left: &Cell<usize>) -> Vec<Node> {
         const NONE: usize = 0xffff;
         let short = |r: Record, at: usize| {
             usize::from(u16::from_le_bytes([r.byte(at), r.byte(at + 1)]))
         };
-        let count = self.file.count(list::TREE);
         let mut out = Vec::new();
         let mut at = match parent {
             Some(p) => self.file.get(list::TREE, p).map_or(NONE, |r| short(r, 10)),
             None => 0,
         };
-        while at != NONE && out.len() <= count {
+        while at != NONE && left.get() > 0 {
+            left.set(left.get() - 1);
             let Some(r) = self.file.get(list::TREE, at) else { break };
             let (from, long) = (r.index(0).unwrap_or(usize::MAX), short(r, 4));
             let key = self.file.text(list::WORDS, from, long);
@@ -149,7 +156,7 @@ impl Reader<'_> {
             let children = match short(r, 10) {
                 NONE => Vec::new(),
                 _ if depth >= DEEPEST => Vec::new(),
-                _ => self.nodes(Some(at), depth + 1),
+                _ => self.nodes(Some(at), depth + 1, left),
             };
             out.push(Node { key, value: value.trim().to_owned(), children });
             at = short(r, 8);

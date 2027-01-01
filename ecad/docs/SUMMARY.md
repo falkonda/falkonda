@@ -7,6 +7,7 @@
 - [Install and update](../../docs/guide/install.md)
 - [Your first board](guide/first-board.md)
 - [Your first part](../../cad/docs/guide/first-part.md)
+- [How to build anything](../../cad/docs/guide/workflow.md)
 
 # Circuit boards
 
@@ -29,8 +30,14 @@
 
 # 3D parts
 
-- [Sketches](../../cad/docs/guide/sketches.md)
-- [Tools for parts](../../cad/docs/guide/tools.md)
+- [Draw anything in a sketch](../../cad/docs/guide/sketches.md)
+- [Make it solid](../../cad/docs/guide/solids.md)
+- [Edges, walls and faces](../../cad/docs/guide/edges.md)
+- [Repeat, mirror, split and move](../../cad/docs/guide/copies.md)
+- [Curves in space](../../cad/docs/guide/curves.md)
+- [Surfaces](../../cad/docs/guide/surfaces.md)
+- [Check it, choose the material](../../cad/docs/guide/look-and-check.md)
+- [All tools for parts](../../cad/docs/guide/tools.md)
 - [Numbers and variants](../../cad/docs/guide/numbers-and-variants.md)
 - [PartScript](../../cad/docs/guide/partscript.md)
 - [Sheet metal](../../cad/docs/guide/sheet-metal.md)
@@ -40,6 +47,7 @@
 - [Pictures and product videos](../../cad/docs/guide/pictures-and-videos.md)
 - [Pictures from a script](../../cad/docs/guide/videos-from-a-script.md)
 - [3D printing](../../cad/docs/guide/printing.md)
+- [Milling](../../cad/docs/guide/milling.md)
 - [Files, printing and saving](../../cad/docs/guide/files.md)
 
 # Look up
@@ -47,7 +55,7 @@
 - [What works on boards](what-works.md)
 - [Work with an AI](guide/work-with-an-ai.md)
 - [Commands and scripts](guide/commands.md)
-- [Keys for circuit boards](guide/keys.md)
+- [Keys and names for circuit boards](guide/keys.md)
 - [Keys for parts](../../cad/docs/guide/keys.md)
 - [Settings](../../cad/docs/guide/settings.md)
 - [The command alone](guide/install.md)

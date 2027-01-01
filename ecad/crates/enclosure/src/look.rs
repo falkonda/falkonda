@@ -25,6 +25,10 @@ pub enum About {
     /// Antennas in metal.
     Radio,
     Heat,
+    /// Two boards and what is between them.
+    Boards,
+    /// A cable between two boards.
+    Cable,
 }
 
 #[derive(Clone, PartialEq, Debug)]
@@ -61,12 +65,7 @@ pub struct Look {
 impl Look {
     pub fn new(mut case: Case, fitted: &Fitted, setup: &Setup) -> Result<Look, String> {
         let mut findings = Vec::new();
-        for (piece, name) in setup.made_of.iter().filter(|m| !m.0.is_empty()).chain(setup.made_of.iter().filter(|m| m.0.is_empty())) {
-            let matter = Matter::named(name).ok_or_else(|| format!("\"{name}\" is no material that is known here. There are: {}", Matter::names()))?;
-            if !case.made_of((!piece.is_empty()).then_some(piece), matter) && !piece.is_empty() {
-                return Err(format!("No piece of the case has \"{piece}\" in its name. There are: {}", names(&case)));
-            }
-        }
+        materials(&mut case, setup)?;
         let wants = wants(fitted);
         let mut others = seats(&case, fitted, &wants);
         let found = match setup.seat {
@@ -92,16 +91,9 @@ impl Look {
                 "Look whether it stands the right way round. If not, take the next place or turn it".to_owned(),
             ));
         }
-        let is_case = |i: &usize| !found.own.contains(i);
-        let unknown = (0..case.pieces.len()).filter(is_case).filter(|&i| case.pieces[i].is_guess && !case.pieces[i].is_clear).count();
-        if unknown > 0 {
-            let title = "The file doesn't say what the case is made of: taken as plastic".to_owned();
-            findings.push(place(Level::Note, title, "Choose the material if it is another. Metal leads warmth away, best if it is painted, and keeps radio in".to_owned()));
-        }
-        if !ecad_flex::Flex::of(fitted.board).bends.is_empty() {
-            let title = "The bends of this board are not in the check: it is taken as flat".to_owned();
-            findings.push(place(Level::Doubt, title, "What lies beyond a bend is somewhere else in the real case".to_owned()));
-        }
+        let unknown = (0..case.pieces.len()).filter(|i| !found.own.contains(i)).any(|i| is_unknown(&case.pieces[i]));
+        findings.extend(of_matter_if(unknown, seat.origin));
+        findings.extend(bends(fitted, seat.origin));
 
         let meetings = meetings(&case, &seat, &wants, &found.own);
         let shift = shift(&meetings);
@@ -152,11 +144,47 @@ impl Look {
     }
 }
 
+/// Says what the case is made of, by the words of a person.
+pub(crate) fn materials(case: &mut Case, setup: &Setup) -> Result<(), String> {
+    for (piece, name) in setup.made_of.iter().filter(|m| !m.0.is_empty()).chain(setup.made_of.iter().filter(|m| m.0.is_empty())) {
+        let matter = Matter::named(name).ok_or_else(|| format!("\"{name}\" is no material that is known here. There are: {}", Matter::names()))?;
+        if !case.made_of((!piece.is_empty()).then_some(piece), matter) && !piece.is_empty() {
+            return Err(format!("No piece of the case has \"{piece}\" in its name. There are: {}", names(case)));
+        }
+    }
+    Ok(())
+}
+
+fn of_place(level: Level, title: &str, help: &str, at: P) -> Finding {
+    Finding { about: About::Place, level, title: title.to_owned(), help: help.to_owned(), footprint: None, at, meeting: None }
+}
+
+fn is_unknown(piece: &crate::case::Piece) -> bool {
+    piece.is_guess && !piece.is_clear
+}
+
+/// Tells if nothing says what the case is made of. The case has no boards in it here.
+pub(crate) fn of_matter(case: &Case, at: P) -> Option<Finding> {
+    of_matter_if(case.pieces.iter().any(is_unknown), at)
+}
+
+fn of_matter_if(is_unknown: bool, at: P) -> Option<Finding> {
+    let help = "Choose the material if it is another. Metal leads warmth away, best if it is painted, and keeps radio in";
+    is_unknown.then(|| of_place(Level::Note, "The file doesn't say what the case is made of: taken as plastic", help, at))
+}
+
+/// Tells that bends of a board are not in the check.
+pub(crate) fn bends(fitted: &Fitted, at: P) -> Option<Finding> {
+    let is_flat = ecad_flex::Flex::of(fitted.board).bends.is_empty();
+    let help = "What lies beyond a bend is somewhere else in the real case";
+    (!is_flat).then(|| of_place(Level::Doubt, "The bends of this board are not in the check: it is taken as flat", help, at))
+}
+
 fn names(case: &Case) -> String {
     case.pieces.iter().map(|p| p.name.as_str()).collect::<Vec<_>>().join(", ")
 }
 
-fn of_clash(case: &Case, c: Clash) -> Finding {
+pub(crate) fn of_clash(case: &Case, c: Clash) -> Finding {
     let piece = case.pieces.get(c.piece).map_or("the case", |p| &p.name);
     let title = format!("{} is {} deep in the case ({piece})", c.name, mm(c.deep));
     let (level, help) = match c.is_guess {

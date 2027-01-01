@@ -27,6 +27,7 @@ mod capacitor;
 mod cell;
 mod checked;
 mod cure;
+pub mod conducted;
 mod copper;
 mod drive;
 mod element;
@@ -37,12 +38,14 @@ mod first;
 mod guard;
 mod heat;
 mod input;
-mod known;
+pub mod known;
 mod life;
 mod live;
+/// What logic chips do.
+pub use live::logic;
 mod lost;
 mod made;
-mod module;
+pub mod module;
 mod noise;
 mod web;
 mod note;
@@ -77,14 +80,14 @@ pub use ecad_mcu::{Firmware, open as open_firmware, read as read_firmware};
 pub use live::{
     Heard, RATE, together,
     Doing, Drive, Edge, Feel, Hand, Light, Likeness, Live, Loose, Mark, Processor, Screen, Sort, Told, Touch, Trace, Turning, Worn,
-    work_of, Joins, Own, Visit, Wifi, Wireless,
+    work_of, Burden, Shaft, Joins, Own, Address, Adjust, Beside, BlueKind, Nearby, Phone, Service, Stage, Tap, Value, typed, Visit, Wifi, Wireless,
     is_program, programs_near, Lack, Program, Python, Script, is_python, program_changed,
 };
 pub use cure::{Change, Cure};
 pub use noise::{ABOVE, Held, Hum, Noise, Quiet, Ripple};
 pub use shock::{Bare, Catcher, Fails, Flash, Hit, Jump, Kick, KickFault, Kicks, Load, MOST, NO_LAB, Near, Pins, Reach, Says, Shield, Spark, Sparks, USUAL, standard};
 pub use web::Cause;
-pub use note::{During, Note, degrees, watts};
+pub use note::{During, HOT, HOT_BOARD, Note, degrees, watts};
 pub use pins::{drawn_beside, pins};
 pub use report::{Fed, Hot, Rail, Report, Runs, all_pins, filled};
 pub use made::By;
@@ -210,6 +213,8 @@ pub struct Bench<'a> {
     pub off: Vec<(u32, NetId)>,
     /// Supplies that chips turn on, which are taken as on.
     pub switched: Vec<Switched>,
+    /// Motors whose shafts move something outside of the board, which [`Live::burden`] tells of.
+    pub joined: Vec<u32>,
     /// Parts whose heat is told, with their watts normally and at most.
     pub heat: Vec<(u32, f64, f64)>,
     sets: Vec<spread::Set>,
@@ -343,6 +348,7 @@ impl<'a> Bench<'a> {
             conflicts,
             off,
             switched,
+            joined: Vec::new(),
             heat,
             sets,
             gated,
@@ -376,7 +382,7 @@ impl<'a> Bench<'a> {
         let is_one = |part: &u32| {
             self.parts[*part as usize].grade == Grade::Known
                 && matches!(view.part_kind(*part), Kind::Chip | Kind::Regulator)
-                && checked::checked(&view.names(*part)).is_none()
+                && checked::checked(&view.names(*part)).is_none_or(|c| c.open.is_some())
                 && view.facts(*part).is_none()
         };
         (0..self.parts.len() as u32).filter(is_one).collect()

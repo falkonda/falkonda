@@ -1,6 +1,7 @@
 //! Better pins for the processor: shows which nets could start nearer to where they go, changes the schematic and
 //! the board, and writes the pins down for the program.
 
+use ecad_say::{Said, say, word};
 use crate::app::{App, Command, Request};
 use crate::input::Key;
 use crate::mini::Mini;
@@ -57,10 +58,10 @@ impl App {
         }
         let has = |pages: bool| self.halves().any(|d| d.is_schematic() == pages);
         if !has(true) || !has(false) {
-            return self.tell("This needs the board and its schematic side by side".to_owned(), false);
+            return self.tell(say!("This needs the board and its schematic side by side"), false);
         }
         if self.halves().any(|d| !d.is_schematic() && ecad_update::wait(&d.board)) {
-            let words = "Place the parts first. Where they are decides which pins are best";
+            let words = say!("Place the parts first. Where they are decides which pins are best");
             return self.tell(words.to_owned(), false);
         }
         self.palette = None;
@@ -92,9 +93,9 @@ impl App {
         self.compute.pool.spawn(move || {
             let look = || {
                 let all = processors(&design, &Nets::new(&design));
-                let known = "It knows STM32, RP2040, RP2350, ESP32, nRF52 and ATmega328";
+                let known = say!("It knows STM32, RP2040, RP2350, ESP32, nRF52 and ATmega328");
                 let chip = chip.or(all.first().cloned());
-                let chip = chip.ok_or(format!("There is no processor here whose pins the app knows. {known}"))?;
+                let chip = chip.ok_or(say!("There is no processor here whose pins the app knows. {known}"))?;
                 let plan = plan(&design, &board, &chip, &wish).map_err(|e| e.replacen("there is", "There is", 1))?;
                 let mini = Mini::detailed(&board, STROKES);
                 Ok(Box::new(Found { all, plan, mini }))
@@ -109,16 +110,16 @@ impl App {
     /// Changes the schematic, and the board after it.
     fn change_pins(&mut self, plan: &Plan) -> Result<(), String> {
         let gone = self.halves().find(|d| !d.is_schematic()).map_or(Vec::new(), |d| plan.old_tracks(&d.board));
-        let docs = || "The project was closed meanwhile".to_owned();
+        let docs = || say!("The project was closed meanwhile");
         let old = self.halves().find_map(|d| d.pages.as_ref()).ok_or_else(docs)?;
         let mut design = old.design.clone();
-        plan.apply(&mut design).map_err(|e| format!("The schematic was not changed: {e}"))?;
+        plan.apply(&mut design).map_err(|e| say!("The schematic was not changed: {e}"))?;
         let pages: Vec<usize> = (0..design.pages.len()).collect();
         let (board, schematic) = self.board_and_schematic().ok_or_else(docs)?;
         schematic.take_design(design, &pages);
         if !gone.is_empty() {
-            let done = board.change("Remove tracks to old pins", |e| e.delete(&gone).map(|()| None));
-            done.map_err(|e| format!("The old tracks could not be removed: {e}"))?;
+            let done = board.change(word!("Remove tracks to old pins"), |e| e.delete(&gone).map(|()| None));
+            done.map_err(|e| say!("The old tracks could not be removed: {e}"))?;
         }
         self.behind = true;
         self.after_change();
@@ -136,7 +137,7 @@ impl App {
         let folder = board.and_then(|d| d.path.parent()).map_or(PathBuf::new(), |p| p.join(FOLDER));
         let write = || {
             std::fs::create_dir_all(&folder)?;
-            code(plan).iter().try_for_each(|f| std::fs::write(folder.join(f.name), &f.text))
+            code(plan).iter().try_for_each(|f| ecad_save::write(folder.join(f.name), &f.text))
         };
         write().map_err(|e: std::io::Error| crate::unread::unwritten(&e))?;
         Ok(folder)
@@ -147,7 +148,7 @@ impl App {
         match pins.looking.as_ref().map(Receiver::try_recv) {
             Some(Ok(found)) => (pins.found, pins.looking) = (Some(found), None),
             Some(Err(TryRecvError::Disconnected)) => {
-                return self.tell("The pins could not be compared".to_owned(), true);
+                return self.tell(say!("The pins could not be compared"), true);
             }
             _ => {}
         }
@@ -167,8 +168,8 @@ impl App {
         let mut rest = area.inset(24.0, 18.0);
         let head = text(theme::TITLE, theme::TEXT).semibold();
         let quiet = text(theme::BODY, theme::QUIET);
-        self.ui.text(rest.cut_top(22.0), Side::Left, "Better pins for the processor", head);
-        let words = "Most jobs can be done by many pins. From the right ones, tracks are short and don't cross";
+        self.ui.text(rest.cut_top(22.0), Side::Left, crate::app::Command::Pins.name(), head);
+        let words = say!("Most jobs can be done by many pins. From the right ones, tracks are short and don't cross");
         self.ui.text(rest.cut_top(22.0), Side::Left, words, quiet);
         rest.cut_top(12.0);
         let mut foot = rest.cut_bottom(34.0);
@@ -183,7 +184,7 @@ impl App {
             Some(Ok(found)) => {
                 let mut place = rest.inset(12.0, 12.0);
                 if !found.plan.moves.is_empty() {
-                    let ways = [("Now".to_owned(), false), ("With better pins".to_owned(), true)];
+                    let ways = [(say!("Now"), false), (say!("With better pins"), true)];
                     let mut row = place.cut_top(32.0);
                     if let Some(then) = self.ui.one_of("when", row.cut_left(260.0), &ways, pins.then) {
                         pins.then = then;
@@ -228,7 +229,7 @@ impl App {
                 self.ui.paragraph(side, why, STEP, text(theme::BODY, theme::TEXT));
             }
             None => {
-                self.ui.text(rest, Side::Center, "Looking for better pins…", quiet);
+                self.ui.text(rest, Side::Center, say!("Looking for better pins…"), quiet);
             }
         }
 
@@ -236,7 +237,7 @@ impl App {
         if let Some(Ok(found)) = &ready {
             let count = found.plan.moves.len();
             if count > 0 {
-                let label = if count == 1 { "Change this pin".to_owned() } else { format!("Change these {count} pins") };
+                let label = if count == 1 { say!("Change this pin") } else { say!("Change these {count} pins") };
                 if self.ui.main_button(&label, foot.cut_right(180.0)) || go {
                     match self.change_pins(&found.plan) {
                         Ok(()) => {
@@ -248,32 +249,32 @@ impl App {
                     }
                 }
             } else if let Some(folder) = &pins.written {
-                close |= self.ui.main_button("Done", foot.cut_right(90.0)) || go;
+                close |= self.ui.main_button(say!("Done"), foot.cut_right(90.0)) || go;
                 foot.cut_right(8.0);
-                if self.ui.side_button("Show the folder", foot.cut_right(120.0), "Show the folder") {
+                if self.ui.side_button("Show the folder", foot.cut_right(120.0), say!("Show the folder")) {
                     self.requests.push(Request::Show(folder.clone()));
                 }
-            } else if self.ui.main_button("Write them for the program", foot.cut_right(220.0)) || go {
+            } else if self.ui.main_button(say!("Write them for the program"), foot.cut_right(220.0)) || go {
                 match self.write_pins(&found.plan) {
                     Ok(folder) => pins.written = Some(folder),
-                    Err(e) => return self.tell(format!("The pins could not be written: {e}"), true),
+                    Err(e) => return self.tell(say!("The pins could not be written: {e}"), true),
                 }
             }
             foot.cut_right(8.0);
             let words = match (&pins.written, count) {
-                (Some(_), 0) => format!("pins.h and pins.py are in the folder “{FOLDER}” next to the board"),
-                (_, 0) if pins.changed => "Changed in the schematic and on the board. The program has to know them too".to_owned(),
-                (_, 0) => String::new(),
-                _ => "Changes the schematic and the board. Undo takes it back, in each of them".to_owned(),
+                (Some(_), 0) => say!("pins.h and pins.py are in the folder “{FOLDER}” next to the board"),
+                (_, 0) if pins.changed => say!("Changed in the schematic and on the board. The program has to know them too"),
+                (_, 0) => Said::default(),
+                _ => say!("Changes the schematic and the board. Undo takes it back, in each of them"),
             };
             if pins.written.is_none() {
-                let label = if pins.changed || count == 0 { "Close" } else { "Cancel" };
+                let label = if pins.changed || count == 0 { say!("Close") } else { say!("Cancel") };
                 close |= self.ui.side_button("Cancel", foot.cut_right(90.0), label);
                 foot.cut_right(12.0);
             }
             self.ui.text(foot, Side::Left, &words, text(theme::SMALL, theme::QUIET));
         } else {
-            close |= self.ui.side_button("Cancel", foot.cut_right(90.0), "Cancel");
+            close |= self.ui.side_button("Cancel", foot.cut_right(90.0), say!("Cancel"));
         }
         if ready.is_some() {
             pins.found = ready;
@@ -294,21 +295,21 @@ fn choose(ui: &mut Ui, area: Area, chips: &[(String, String)], now: &str) -> Opt
 }
 
 /// What it brings, in two lines.
-fn sums(plan: &Plan) -> Vec<String> {
+fn sums(plan: &Plan) -> Vec<Said> {
     let own = &plan.processor;
     let say = |r: Reach| {
-        let crossings = if r.crossings == 1 { "1 crossing".to_owned() } else { format!("{} crossings", r.crossings) };
-        format!("{:.0} mm and {crossings}", r.length as f64 / 1e6)
+        let crossings = if r.crossings == 1 { say!("1 crossing") } else { say!("{} crossings", r.crossings) };
+        say!("{:.0} mm and {crossings}", r.length as f64 / 1e6)
     };
     match plan.moves.len() {
         0 if plan.stays.iter().any(|s| s.why == ROUTED) => vec![
-            format!("{} ({}): nothing to gain", own.reference, own.name),
-            "as nets that have tracks stay where they are".to_owned(),
+            say!("{} ({}): nothing to gain", own.reference, own.name),
+            say!("as nets that have tracks stay where they are"),
         ],
-        0 => vec![format!("{} ({}) is on good pins: nothing to gain", own.reference, own.name)],
+        0 => vec![say!("{} ({}) is on good pins: nothing to gain", own.reference, own.name)],
         _ => vec![
-            format!("{} ({}), in straight lines:", own.reference, own.name),
-            format!("{} instead of {}", say(plan.after), say(plan.before)),
+            say!("{} ({}), in straight lines:", own.reference, own.name),
+            say!("{} instead of {}", say(plan.after), say(plan.before)),
         ],
     }
 }
@@ -331,7 +332,7 @@ fn list(ui: &mut Ui, area: Area, plan: &Plan, wish: &Wish) -> Option<Press> {
             head(ui, &mut inside, "THESE MOVE");
         }
         for m in &plan.moves {
-            let label = format!("{}: {} instead of {}", m.net, m.to.1, m.from.1);
+            let label = say!("{}: {} instead of {}", m.net, m.to.1, m.from.1);
             if ui.check(&format!("move {}", m.from.0), inside.cut_top(22.0), &label, true) {
                 press = Some(Press::Move(m.from.0.clone(), false));
             }
@@ -344,7 +345,7 @@ fn list(ui: &mut Ui, area: Area, plan: &Plan, wish: &Wish) -> Option<Press> {
             head(ui, &mut inside, "THESE STAY, UNLESS YOU SAY ANY PIN WILL DO");
         }
         for s in open {
-            let label = format!("{} on {}", s.net, s.pin.1);
+            let label = say!("{} on {}", s.net, s.pin.1);
             if ui.check(&format!("stay {}", s.pin.0), inside.cut_top(22.0), &label, false) {
                 press = Some(Press::Move(s.pin.0.clone(), true));
             }
@@ -355,7 +356,7 @@ fn list(ui: &mut Ui, area: Area, plan: &Plan, wish: &Wish) -> Option<Press> {
         let has_tracks = wish.routed_too || sure.iter().any(|s| s.why == ROUTED);
         if has_tracks {
             inside.cut_top(10.0);
-            let label = "Also nets with tracks, which are then laid again";
+            let label = say!("Also nets with tracks, which are then laid again");
             if ui.check("routed too", inside.cut_top(24.0), label, wish.routed_too) {
                 press = Some(Press::RoutedToo);
             }
@@ -364,7 +365,7 @@ fn list(ui: &mut Ui, area: Area, plan: &Plan, wish: &Wish) -> Option<Press> {
             head(ui, &mut inside, "THESE STAY");
         }
         for s in sure {
-            ui.text(inside.cut_top(20.0), Side::Left, &format!("{} on {}", s.net, s.pin.1), body);
+            ui.text(inside.cut_top(20.0), Side::Left, &say!("{} on {}", s.net, s.pin.1), body);
             for line in ui.wrapped(&s.why, inside.w, 3, small) {
                 ui.text(inside.cut_top(16.0), Side::Left, &line, small);
             }

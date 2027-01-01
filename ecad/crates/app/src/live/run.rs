@@ -1,12 +1,15 @@
 //! The running board on a thread of its own: it keeps up with the clock at the wall, takes what
 //! hands do, and tells what is seen some sixty times a second.
 
+use ecad_say::{Said, say};
 use super::glass::Felt;
 use super::scope::{SPAN, Seen, Track};
+use super::phone::Phone;
+use super::sensor::Sensor;
 use super::wifi::Radio;
 use crate::app::Wake;
 use ecad_bench::{
-    Bench, Feel, Hand, Live, Loose, Mark, Processor, Screen, Settings, Told, Touch, Turning, Wifi, Work,
+    Adjust, Bench, Feel, Hand, Live, Loose, Mark, Processor, Screen, Settings, Tap, Told, Touch, Turning, Wifi, Work,
     all_pins, filled, programs_near, Lack, Program, Python, Worn, program_changed, together,
 };
 use ecad_player::Player;
@@ -59,6 +62,10 @@ pub(crate) enum Order {
     Wifi(Wifi),
     /// Lets this computer join the network that a chip opens.
     Visit(u32),
+    /// Does something with the phone beside a chip.
+    Tap(u32, Tap),
+    /// Changes the sensor beside a chip.
+    Adjust(u32, Adjust),
     /// How loud the board is played, from 0 to 1.
     Volume(f32),
     /// Seconds on the board for each second at the wall. 0 stops it.
@@ -111,7 +118,7 @@ pub struct Worker {
     /// The name of the file that its program is from.
     pub file: Option<String>,
     /// Why the last file was no good.
-    pub trouble: Option<String>,
+    pub trouble: Option<Said>,
     /// MicroPython can be loaded for it, because its program needs it or it has none.
     pub python: Option<&'static Python>,
     pub is_loading: bool,
@@ -170,8 +177,12 @@ pub struct Shown {
     pub worn: Vec<Worn>,
     /// What is on the air, if a chip uses Wi-Fi.
     pub radio: Option<Radio>,
+    /// The phones beside the chips that use Bluetooth.
+    pub phones: Vec<Phone>,
+    /// The sensors beside the chips that look for others over Bluetooth.
+    pub sensors: Vec<Sensor>,
     /// Why it stopped.
-    pub trouble: Option<String>,
+    pub trouble: Option<Said>,
 }
 
 impl Shown {
@@ -196,6 +207,8 @@ impl Shown {
             && self.warnings == other.warnings
             && self.worn == other.worn
             && self.radio == other.radio
+            && self.phones == other.phones
+            && self.sensors == other.sensors
             && self.workers == other.workers
             && self.trouble == other.trouble
             && self
@@ -224,7 +237,7 @@ impl Table {
             let out = Out { last: own, wake };
             match pool.install(|| Runner::new(start)) {
                 Ok(mut runner) => runner.go_on(pace, &heard, &out),
-                Err(trouble) => out.tell(Shown { trouble: Some(trouble), ..Shown::default() }),
+                Err(trouble) => out.tell(Shown { trouble: Some(trouble.into()), ..Shown::default() }),
             }
         });
         Table { orders, last, thread }
@@ -271,6 +284,12 @@ impl Shown {
     }
 }
 
+fn phones(live: &Live) -> Vec<Phone> {
+    let joined = live.joined_chips();
+    let by = |part: u32| joined.iter().find(|j| j.1 == part).map(|j| j.0);
+    live.phones().map(|p| Phone::of(p, by(p.part))).collect()
+}
+
 impl Out {
     fn tell(&self, shown: Shown) {
         *self.last.lock().unwrap_or_else(PoisonError::into_inner) = Some(shown);
@@ -303,7 +322,7 @@ struct Runner {
     /// When buttons were pressed, and which are let go again since.
     pressed: Vec<(usize, Instant, bool)>,
     /// MicroPython on its way, for a processor.
-    loading: Vec<(u32, JoinHandle<Result<(), String>>)>,
+    loading: Vec<(u32, JoinHandle<Result<(), Said>>)>,
     sounds: Vec<Sounding>,
     /// Comes with the first sound.
     player: Option<Player>,
@@ -446,7 +465,7 @@ impl Runner {
                 speed = if paced.1 > 0.0 { (paced.2 / paced.1).min(1.0) } else { 1.0 };
                 paced = (0.0, 0.0, 0.0);
             }
-            let shown = Shown { speed, trouble: result.err(), ..self.shown(pace) };
+            let shown = Shown { speed, trouble: result.err().map(Said::from), ..self.shown(pace) };
             let is_over = shown.trouble.is_some();
             let is_new = told.as_ref().is_none_or(|(when, last)| {
                 !shown.looks_like(last) || pace > 0.0 && when.elapsed().as_secs_f64() > CLOCK
@@ -492,6 +511,8 @@ impl Runner {
             Order::Say(part, text) => self.live.say(part, text.as_bytes()),
             Order::Wifi(settings) => self.live.set_wifi(settings),
             Order::Visit(part) => drop(self.live.visit(Some(part))),
+            Order::Tap(part, tap) => drop(self.live.tap(part, tap)),
+            Order::Adjust(part, change) => drop(self.live.change_sensor(part, change)),
             Order::Volume(volume) => {
                 self.volume = volume;
                 if let Some(player) = &self.player {
@@ -530,10 +551,10 @@ impl Runner {
             let w = &mut self.workers[at];
             (w.trouble, w.python) = match result {
                 Ok(()) => (None, None),
-                Err(Lack::Other(why)) => (Some(why), None),
+                Err(Lack::Other(why)) => (Some(Said::from(why)), None),
                 Err(Lack::Python(python)) => {
-                    let name = name.as_deref().unwrap_or("The program");
-                    (Some(format!("{name} is written in Python, and that needs MicroPython.")), Some(python))
+                    let name = name.as_deref().map_or(say!("The program"), |n| Said::name(n.to_owned()));
+                    (Some(say!("{name} is written in Python, and that needs MicroPython.")), Some(python))
                 }
             };
             if is_good {
@@ -550,7 +571,7 @@ impl Runner {
         let Some(w) = self.workers.iter_mut().find(|w| w.is.part == part) else { return };
         let Some(python) = w.python.filter(|_| !w.is_loading) else { return };
         w.is_loading = true;
-        let load = || python.fetch().map(drop).map_err(|e| e.to_string());
+        let load = || python.fetch().map(drop).map_err(|e| Said::from(e.to_string()));
         self.loading.push((part, std::thread::spawn(load)));
     }
 
@@ -560,7 +581,7 @@ impl Runner {
         for (part, done) in self.loading.extract_if(.., is_there).collect::<Vec<_>>() {
             let Some(at) = self.workers.iter().position(|w| w.is.part == part) else { continue };
             self.workers[at].is_loading = false;
-            let result = done.join().unwrap_or_else(|_| Err("MicroPython can't be loaded.".into()));
+            let result = done.join().unwrap_or_else(|_| Err(say!("MicroPython can't be loaded.")));
             if let Err(why) = result {
                 self.workers[at].trouble = Some(why);
                 continue;
@@ -737,6 +758,8 @@ impl Runner {
                 networks: live.networks(),
                 wants: live.wanted().to_vec(),
             }),
+            phones: phones(live),
+            sensors: live.sensors().iter().map(Sensor::of).collect(),
             trouble: None,
         }
     }

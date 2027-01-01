@@ -122,7 +122,7 @@ impl Expr {
     /// Reads an expression. An empty one is true.
     pub fn parse(text: &str, units: Units) -> Result<Expr, ExprError> {
         let tokens = Lexer { chars: text.chars().collect(), at: 0, units }.run()?;
-        let mut parser = Parser { tokens, at: 0, depth: 0 };
+        let mut parser = Parser { tokens, at: 0, depth: 0, operators: 0 };
         if parser.tokens.len() == 1 {
             return Ok(Expr::Number(1.0, None));
         }
@@ -247,12 +247,14 @@ impl Expr {
         }
     }
 
-    /// Whether it only depends on where the items are, and on nothing else about them.
+    /// Whether it only depends on where the items are and whether they are tracks, pads or vias of some kind.
     pub(crate) fn is_about_places(&self) -> bool {
+        use Function::*;
         match self {
             Expr::Number(..) | Expr::Text { .. } | Expr::Null | Expr::Layer => true,
-            Expr::Field(..) | Expr::Item(_) | Expr::Named(_) => false,
-            Expr::Call(place, f, args) => place.up == 0 && matches!(f, Function::IntersectsArea | Function::EnclosedByArea) && args.iter().all(Expr::is_about_places),
+            Expr::Field(place, field) => place.up == 0 && matches!(field, Field::Type),
+            Expr::Item(_) | Expr::Named(_) => false,
+            Expr::Call(place, f, args) => place.up == 0 && matches!(f, IntersectsArea | EnclosedByArea | IsMicroVia | IsBlindVia | IsBuriedVia | IsBlindBuriedVia) && args.iter().all(Expr::is_about_places),
             Expr::Not(x) => x.is_about_places(),
             Expr::Binary(_, sides) => sides.0.is_about_places() && sides.1.is_about_places(),
         }
@@ -583,9 +585,12 @@ struct Parser {
     tokens: Vec<(Token, usize)>,
     at: usize,
     depth: u32,
+    operators: u32,
 }
 
 const MAX_DEPTH: u32 = 200;
+/// Those in a row lie in each other, too.
+const MOST_OPERATORS: u32 = 1000;
 const NOT: u8 = 5;
 const SUM: u8 = 6;
 const DOT: u8 = 8;
@@ -631,6 +636,10 @@ impl Parser {
         let mut left = self.operand()?;
         while let Some(level) = binding(self.peek()).filter(|&b| b >= at_least) {
             let (token, position) = self.take();
+            self.operators += 1;
+            if self.operators > MOST_OPERATORS {
+                return Err(ExprError { position, message: "Too long".to_owned() });
+            }
             let sides = Box::new((left, self.expression(level + 1)?));
             left = match token {
                 Token::Comma => Tree::List(sides, position),

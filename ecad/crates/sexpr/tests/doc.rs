@@ -69,13 +69,16 @@ fn removing_every_child_leaves_an_empty_list() {
 
 #[test]
 fn deep_nesting_does_not_overflow_the_stack() {
-    let n = 200_000;
-    let d = doc(&("(".repeat(n) + &")".repeat(n)));
-    assert_eq!(d.node_count(), n);
+    let deep = |n: usize| "(".repeat(n) + &")".repeat(n);
+    let d = doc(&deep(200));
+    assert_eq!(d.node_count(), 200);
     let mut e = doc("(x)");
     let copy = e.import(&d, d.root());
     assert_eq!(e.kind(copy), Kind::List);
     assert!(d.same_tokens(&d.clone()));
+    // Others go down one call for each list, so more is refused at once.
+    let error = Doc::parse(deep(100_000)).unwrap_err();
+    assert_eq!(error.kind, ErrorKind::TooDeep);
 }
 
 #[test]

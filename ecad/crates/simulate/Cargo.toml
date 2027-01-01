@@ -10,10 +10,18 @@ rust-version.workspace = true
 workspace = true
 
 [dependencies]
+ecad-advice.workspace = true
+ecad-bench.workspace = true
+ecad-board.workspace = true
+ecad-channel.workspace = true
+ecad-copper.workspace = true
+ecad-geom.workspace = true
+ecad-ibis.workspace = true
 ecad-library.workspace = true
 ecad-project.workspace = true
 ecad-roles.workspace = true
 ecad-schematic.workspace = true
+ecad-sexpr.workspace = true
 ecad-sim.workspace = true
 ecad-spice.workspace = true
 ecad-text.workspace = true
@@ -22,3 +30,6 @@ serde_json = "1"
 
 [dev-dependencies]
 dunce.workspace = true
+ecad-intent.workspace = true
+ecad-rules.workspace = true
+ecad-shape.workspace = true

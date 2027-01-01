@@ -269,7 +269,7 @@ impl App {
             file.as_mut_os_string().push(".csv");
         }
         let name = file.file_name().unwrap_or_default().to_string_lossy().into_owned();
-        match std::fs::write(&file, ages.csv(&self.ages.habits)) {
+        match ecad_save::write(&file, ages.csv(&self.ages.habits)) {
             Ok(()) => self.tell(format!("{name} is written"), false),
             Err(e) => self.tell(format!("{name} could not be written: {}", unwritten(&e)), true),
         }
@@ -304,7 +304,7 @@ impl Page {
         let mut pressed = self.keys(ui);
         let mut rest = area;
         let note = if self.is_busy() { "Working…" } else { "" };
-        if ui.closable(rest.cut_top(theme::HEAD_ROW), "What ages, and when", note, "close what ages") {
+        if ui.closable(rest.cut_top(theme::HEAD_ROW), crate::app::Command::Ages.name(), note, "close what ages") {
             pressed = Some(Pressed::Close);
         }
         let ages = self.ages.take();

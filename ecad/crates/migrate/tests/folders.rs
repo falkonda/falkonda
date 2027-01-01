@@ -135,7 +135,7 @@ fn every_design_is_there_once() {
     f.has("clock.sch", eagle("schematic"));
     f.has("own.sch", "EESchema Schematic File Version 4");
     f.has(".hidden/x.brd", eagle("board"));
-    f.has("Radio.dip", "?");
+    f.has("Radio.pdsprj", "?");
     f.has("Empty.PrjPcb", project(&["Gone.SchDoc"]));
     let plan = f.look();
     assert_eq!(
@@ -148,7 +148,7 @@ fn every_design_is_there_once() {
         ]
     );
     assert_eq!((plan.own.len(), plan.unreadable.len()), (1, 1));
-    assert_eq!(plan.others["DipTrace"], [Path::new("Radio.dip")]);
+    assert_eq!(plan.others["Proteus"], [Path::new("Radio.pdsprj")]);
 
     let done = f.run();
     assert_eq!(done.projects().count(), 4, "{done}");
@@ -158,7 +158,7 @@ fn every_design_is_there_once() {
     }
     assert!(f.there("Loose/Main/Main.kicad_sch") && f.there("clock/clock.kicad_pcb"));
     let notes = plain(fs::read_to_string(f.0.join("new/import-notes.txt")).unwrap());
-    assert!(notes.contains("Files of DipTrace, which cannot be brought over yet: Radio.dip"));
+    assert!(notes.contains("Files of Proteus, which cannot be brought over yet: Radio.pdsprj"));
     assert!(notes.contains("Lamp/Lamp.kicad_pro, from Lamp/Lamp.PrjPcb (Altium Designer)"));
     assert!(notes.contains("names is there: Empty.PrjPcb"), "{notes}");
 }
@@ -370,4 +370,34 @@ fn it_can_be_stopped() {
     assert_eq!(stopped.kind(), std::io::ErrorKind::Interrupted);
     let stopped = f.look().run(&f.0.join("new"), None, &|_| false).unwrap_err();
     assert_eq!(stopped.kind(), std::io::ErrorKind::Interrupted);
+}
+
+const LAYER: &str = "%FSLAX46Y46*%\n%MOMM*%\n%ADD10R,1X1*%\nD10*\nX1000000Y1000000D03*\nX9000000Y1000000D03*\nM02*\n";
+const HOLES: &str = "M48\nMETRIC,TZ\nT1C0.800\n%\nT1\nX1.0Y1.0\nX9.0Y1.0\nM30\n";
+
+/// Which files and folders are boards for a factory, and which only belong to a design.
+#[test]
+fn files_for_a_factory_are_one_board_for_each_folder() {
+    let f = Folder::new("factory");
+    // Layers and holes in two folders beside each other are one board.
+    f.has("clock/gerber/clock.gtl", LAYER);
+    f.has("clock/gerber/clock.gbl", LAYER);
+    f.has("clock/gerber/readme.txt", "Please make ten of them");
+    f.has("clock/drill/clock.drl", HOLES);
+    f.has("radio.zip", zip(&[("radio.gtl", LAYER.as_bytes()), ("radio.drl", HOLES.as_bytes())]));
+    // The design itself knows more.
+    f.has("lamp/lamp.PcbDoc", board("Q1", ""));
+    f.has("lamp/made/lamp.gtl", LAYER);
+    f.has("lamp/made/lamp.drl", HOLES);
+    let plan = f.look();
+    let all: Vec<String> = plan.designs.iter().map(|d| plain(&d.shown)).collect();
+    assert_eq!(all, ["lamp/lamp.PcbDoc", "clock/drill", "radio.zip"]);
+    assert!(plan.libraries.is_empty(), "{:?}", plan.libraries);
+    assert_eq!(plan.unreadable.len(), 1);
+    assert_eq!(plain(&plan.unreadable[0].0), "lamp/made");
+    let done = f.run();
+    assert!(done.designs.iter().all(|d| d.1.is_ok()), "{done}");
+    let clock = done.designs[1].1.as_ref().unwrap();
+    let text = fs::read_to_string(clock.project.with_extension("kicad_pcb")).unwrap();
+    assert_eq!(text.matches("(drill 0.8)").count(), 2, "{text}");
 }

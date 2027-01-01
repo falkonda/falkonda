@@ -13,6 +13,7 @@ mod bends;
 mod changes;
 pub mod edit;
 mod facts;
+mod mark;
 mod model;
 mod parts;
 mod pen;
@@ -26,6 +27,8 @@ pub use added::{around_part, from_corner, measured, new_table, new_view, usual_s
 pub use anchor::{Anchor, near_round};
 pub use changes::{Added, Changes, ENDING, How, Own, SheetChange, Thing};
 pub use facts::About;
+pub use mark::{Mark, letters, mark};
+pub use parts::{Body, body};
 pub use pen::{Pen, around};
 pub use plate::{Facts, Outline, View};
 pub use sheet::{Area, P2, PAPERS, Piece, Scale, Sheet, Sort, paper_of, room};

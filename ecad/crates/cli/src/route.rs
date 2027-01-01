@@ -1,5 +1,5 @@
 use ecad_autoroute::wishes::{Sum, VARIABLES, Wishes};
-use ecad_autoroute::{Open, Why, route_as_wished, strip};
+use ecad_autoroute::{Open, route_as_wished, strip};
 use ecad_board::Board;
 use ecad_compute::{Choice, Compute, Watch};
 use ecad_geom::{Pt, Rect};
@@ -217,20 +217,21 @@ pub fn run(words: &[&str]) -> crate::Outcome {
         println!("{right} of {all} fast connections are as long as they should be");
     }
     let at = |p: Pt| format!("{:.2}, {:.2}", p.x as f64 / 1e6, p.y as f64 / 1e6);
-    for &Open { net, from, to, why } in &found.open {
-        let why = match why {
-            Why::NoRoom => "no way through what is there",
-            Why::Apart(gap) => &format!("no way keeps the {} mm to other nets that the rules ask for", gap as f64 / 1e6),
-            Why::Forbidden => "a rule or a wish allows no tracks or vias where it would need them",
-            Why::Crowded if is_stopped => "not found in the time",
-            Why::Crowded => "no way found next to the other nets",
-        };
-        println!("  open: {} from {} to {}: {why}", board.nets[net.0 as usize], at(from), at(to));
+    let reasons = ecad_autoroute::reasons::of(&board, &rules, &found.open, is_stopped);
+    for (&Open { net, from, to, .. }, why) in found.open.iter().zip(reasons) {
+        println!("  open: {} from {} to {}. {why}.", board.nets[net.0 as usize], at(from), at(to));
     }
     let pads = board.footprints.iter().flat_map(|f| f.pads.iter().map(move |p| (p.node, format!("{}.{}", f.reference(), p.number))));
     let pads: Vec<String> = pads.filter(|p| found.copper.vias.iter().any(|v| v.in_pad == Some(p.0))).map(|p| p.1).collect();
     if !pads.is_empty() {
         println!("vias in pads, which the factory has to fill and cap: {}", pads.join(", "));
+    }
+    if is_whole && open == 0 {
+        let quality = ecad_quality::Quality::when_filled(board.clone());
+        if !quality.faults.is_empty() {
+            println!("all is joined, but this is not good for its currents and signals:");
+            crate::quality::tell(&quality, false);
+        }
     }
     println!("wrote {out}");
     if wishes.shape_tracks() && !is_stopped && !costs && start.elapsed() > QUICK {

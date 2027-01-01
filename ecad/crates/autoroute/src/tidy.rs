@@ -2,6 +2,7 @@
 //! with the exact clearance to everything else.
 
 use crate::current::Planes;
+use crate::grid::Span;
 use crate::quiet;
 use crate::real::Seen;
 use crate::route::{NetRoute, Router, Wire};
@@ -38,6 +39,7 @@ pub struct PlacedVia {
     pub(crate) handle: Option<Handle>,
 }
 
+#[derive(Clone)]
 pub struct Tidy<'a> {
     pub(crate) task: &'a Task,
     pub world: World<'a>,
@@ -119,24 +121,39 @@ pub fn finish<'a>(router: &mut Router<'a>, look: impl Fn(&mut Router<'a>, &Tidy<
     const TRIES: usize = 6;
     /// The same if there is hardly any time left.
     const LAST: usize = 2;
+    /// So often single nets are repaired before everything is done again.
+    const SINGLY: usize = 4;
     router.finishes = true;
     let expected = router.routes.iter().map(|r| r.missing as usize).sum();
     let mut best: Option<(Seen, Vec<NetRoute>, Tidy<'a>)> = None;
     for i in 0..TRIES {
-        let tidy = finished(router);
-        if router.is_stopped() {
-            match best {
-                None => return (tidy, None),
-                Some(_) => break,
+        let mut tidy = finished(router);
+        let mut repaired: BTreeSet<u32> = BTreeSet::new();
+        for times in 0.. {
+            if router.is_stopped() {
+                break;
             }
+            let seen = look(router, &tidy);
+            let open = seen.gaps.len();
+            router.say(|| format!("{open} connections are really open, {expected} were expected"));
+            let on_board: BTreeSet<u32> = seen.gaps.iter().map(|g| g.net.0).collect();
+            if best.as_ref().is_none_or(|b| open < b.0.gaps.len()) {
+                best = Some((seen, router.routes.clone(), tidy.clone()));
+            }
+            if open <= expected || times >= SINGLY || router.is_late() {
+                break;
+            }
+            let nets: Vec<u32> = router.nets().into_iter().filter(|&n| on_board.contains(&router.task.on_board(n))).collect();
+            // Where the router sees nothing wrong, it goes wrong when tracks are drawn.
+            let unseen = nets.iter().filter(|&&n| repaired.contains(&n) && !router.is_open(n) && open_of(router, n) == 0);
+            router.stay.extend(unseen.copied().collect::<Vec<_>>());
+            if !repair(router, &mut tidy, &nets, open) {
+                break;
+            }
+            repaired.extend(nets);
         }
-        let seen = look(router, &tidy);
-        let open = seen.gaps.len();
-        router.say(|| format!("{open} connections are really open, {expected} were expected"));
-        if best.as_ref().is_none_or(|b| open < b.0.gaps.len()) {
-            best = Some((seen, router.routes.clone(), tidy));
-        }
-        if open <= expected || router.is_late() && i + 1 >= LAST {
+        let Some((seen, ..)) = &best else { return (tidy, None) };
+        if seen.gaps.len() <= expected || router.is_stopped() || router.is_late() && i + 1 >= LAST {
             break;
         }
         // Some ways did not fit after all. Now that it knows where, others may be better.
@@ -187,12 +204,11 @@ pub(crate) fn draw<'a>(router: &mut Router<'a>, tidy: &mut Tidy<'a>, nets: &[u32
     let board = router.task.bounds.grown(1_000_000);
     let with_planes: Vec<u32> = router.nets().into_iter().filter(|&n| router.has_planes(n) && !nets.contains(&n)).collect();
     tidy.mend();
-    let open = count_open(router);
     // What had no way before these nets moved seldom has one after that. A long search each time would cost
     // minutes on large boards, and others look for it later.
-    let before: BTreeMap<u32, usize> = with_planes.iter().map(|&n| (n, open_of(router, n))).collect();
-    let has_lost = move |router: &mut Router, n: u32| open_of(router, n) > before[&n];
-    tidy.shorten_nets(router, nets, &with_planes, open, &has_lost);
+    let before = opens(router);
+    let has_lost = |router: &Router, n: u32| open_of(router, n) > before.get(&n).copied().unwrap_or(0);
+    tidy.shorten_nets(router, nets, &with_planes, &before, &has_lost);
     // What lost its way gets another one while there still is room. So do pins of planes that were
     // cut in two.
     for _ in 0..5 {
@@ -208,8 +224,8 @@ pub(crate) fn draw<'a>(router: &mut Router<'a>, tidy: &mut Tidy<'a>, nets: &[u32
         lost.iter().filter(|n| nets.contains(n)).for_each(|&n| tidy.tell(router, n));
     }
     guard(router, tidy);
-    let open = count_open(router);
-    tidy.change(router, nets, open, board, "polished", &|t, nets, area| t.polish(nets, area));
+    let open = opens(router);
+    tidy.change(router, nets, &open, board, "polished", &|t, nets, area| t.polish(nets, area));
 }
 
 pub(crate) fn finished<'a>(router: &mut Router<'a>) -> Tidy<'a> {
@@ -217,8 +233,8 @@ pub(crate) fn finished<'a>(router: &mut Router<'a>) -> Tidy<'a> {
     tidy.mend();
     let nets: Vec<u32> = router.nets().into_iter().filter(|n| !router.stay.contains(n)).collect();
     let (with_planes, others): (Vec<u32>, Vec<u32>) = nets.iter().partition(|&&n| router.has_planes(n));
-    let open = count_open(router);
-    tidy.shorten_nets(router, &others, &with_planes, open, &|_, _| true);
+    let open = opens(router);
+    tidy.shorten_nets(router, &others, &with_planes, &open, &|_, _| true);
     let mut open = count_open(router);
     for &net in &with_planes {
         tidy.run(|n| n == net);
@@ -244,33 +260,90 @@ pub(crate) fn finished<'a>(router: &mut Router<'a>) -> Tidy<'a> {
         lost.iter().for_each(|&n| tidy.tell(router, n));
     }
     guard(router, &mut tidy);
-    let open = count_open(router);
+    refine(router, &mut tidy, nets);
+    tidy
+}
+
+/// Gives a few nets that are really open other ways and draws them again, while all others stay as they are now. Says whether
+/// that may leave less open than the `most` before.
+fn repair<'a>(router: &mut Router<'a>, tidy: &mut Tidy<'a>, nets: &[u32], most: usize) -> bool {
+    let allowed = router.missing();
+    let with_planes = router.nets().into_iter().filter(|&n| router.has_planes(n));
+    let mut before: BTreeMap<u32, usize> = with_planes.map(|n| (n, if nets.contains(&n) { 0 } else { open_of(router, n) })).collect();
+    let mut all: BTreeSet<u32> = BTreeSet::new();
+    let mut lost = nets.to_vec();
+    for _ in 0..5 {
+        let moved = router.find_ways(&lost, allowed);
+        moved.iter().for_each(|&n| tidy.renew(router, n));
+        tidy.mend();
+        tidy.run(|n| moved.contains(&n) && !router.stay.contains(&n));
+        moved.iter().for_each(|&n| tidy.tell(router, n));
+        lost = guard(router, tidy);
+        all.extend(moved.iter().chain(&lost));
+        // One that found no way won't find one the next time.
+        for (&n, before) in &mut before {
+            let now = open_of(router, n);
+            if now > *before && !moved.contains(&n) {
+                lost.push(n);
+            }
+            *before = now;
+        }
+        if lost.is_empty() || router.is_stopped() {
+            break;
+        }
+    }
+    guard(router, tidy);
+    let left = count_open(router);
+    router.say(|| format!("{} nets drawn again for {} that were open, {left} left", all.len(), nets.len()));
+    if left < most {
+        refine(router, tidy, all.into_iter().filter(|n| !router.stay.contains(n)).collect());
+    }
+    left < most
+}
+
+/// The last steps for some nets: fewer corners, and width where currents need it.
+fn refine<'a>(router: &mut Router<'a>, tidy: &mut Tidy<'a>, nets: Vec<u32>) {
+    let open = opens(router);
     let board = router.task.bounds.grown(1_000_000);
     let (awkward, easy): (Vec<u32>, Vec<u32>) = nets.iter().partition(|n| router.awkward.contains(n));
     for some in [easy, awkward].into_iter().filter(|s| !s.is_empty()) {
-        tidy.change(router, &some, open, board, "polished", &|t, nets, area| t.polish(nets, area));
+        tidy.change(router, &some, &open, board, "polished", &|t, nets, area| t.polish(nets, area));
     }
     let of_task = &router.task.nets;
     let wide: Vec<u32> = nets.iter().copied().filter(|&n| of_task[n as usize].power.is_some() || of_task[n as usize].wished.is_some()).collect();
     let power: Vec<u32> = nets.into_iter().filter(|&n| of_task[n as usize].power.is_some()).collect();
-    let open = count_open(router);
+    let open = opens(router);
     let planes = Planes::new(router, &power);
-    tidy.change(router, &wide, open, board, "widened", &|t, nets, area| t.widen(&planes, nets, area));
-    let open = count_open(router);
-    tidy.change(router, &power, open, board, "given more vias", &|t, nets, area| t.strengthen(&planes, nets, area));
-    tidy
+    tidy.change(router, &wide, &open, board, "widened", &|t, nets, area| t.widen(&planes, nets, area));
+    let open = opens(router);
+    tidy.change(router, &power, &open, board, "given more vias", &|t, nets, area| t.strengthen(&planes, nets, area));
 }
 
 /// The connections of a net with planes that are open where the copper is now, but could be made.
-fn open_of(router: &mut Router, net: u32) -> usize {
+fn open_of(router: &Router, net: u32) -> usize {
     router.open(net).iter().filter(|o| !o.is_impossible).count()
 }
 
-/// The connections that are open where the copper is now.
-fn count_open(router: &mut Router) -> usize {
-    let (with_planes, others): (Vec<u32>, Vec<u32>) = router.nets().into_iter().partition(|&n| router.has_planes(n));
-    let open = with_planes.iter().map(|&n| open_of(router, n)).sum::<usize>();
-    open + others.iter().map(|&n| router.missing_of(n) as usize).sum::<usize>()
+/// The nets with connections that are open where the copper is now, and how many of each.
+type Opens = BTreeMap<u32, usize>;
+
+fn opens(router: &Router) -> Opens {
+    let of = |n: u32| if router.has_planes(n) { open_of(router, n) } else { router.missing_of(n) as usize };
+    router.nets().into_par_iter().map(|n| (n, of(n))).filter(|o| o.1 > 0).collect()
+}
+
+/// How many there are in all.
+fn count_open(router: &Router) -> usize {
+    opens(router).values().sum()
+}
+
+/// The nets that cut others off since their copper was where `spans` says.
+fn cutters(router: &Router, spans: &BTreeMap<u32, &[Span]>, before: &Opens, now: &Opens) -> BTreeSet<u32> {
+    let more: Vec<u32> = now.iter().filter(|(n, open)| **open > before.get(n).copied().unwrap_or(0) && router.has_planes(**n)).map(|o| *o.0).collect();
+    more.into_par_iter().map(|n| router.cut_by(n, spans)).reduce(BTreeSet::new, |mut a, b| {
+        a.extend(b);
+        a
+    })
 }
 
 /// Makes sure that nothing is too close to anything else: thins tracks that still are, or else
@@ -534,11 +607,54 @@ impl<'a> Tidy<'a> {
 
     /// Pulls nets tight, but leaves out those that would cut planes in two that way. Of the nets with planes,
     /// those that `is_worth` agrees to look for new ways.
-    fn shorten_nets(&mut self, router: &mut Router<'a>, nets: &[u32], with_planes: &[u32], allowed: usize, is_worth: &dyn Fn(&mut Router, u32) -> bool) {
+    fn shorten_nets(&mut self, router: &mut Router<'a>, nets: &[u32], with_planes: &[u32], before: &Opens, is_worth: &dyn Fn(&Router, u32) -> bool) {
         let old = router.routes.clone();
+        let allowed: usize = before.values().sum();
         self.run(|n| nets.contains(&n));
         nets.iter().for_each(|&n| self.tell(router, n));
-        // Tracks that moved may have cut planes in other places than before.
+        let mut back: BTreeSet<u32> = BTreeSet::new();
+        loop {
+            self.find_planes(router, with_planes, allowed, is_worth);
+            let now = opens(router);
+            let open: usize = now.values().sum();
+            router.say(|| format!("{} nets pulled tight: {open} open, {allowed} before", nets.len() - back.len()));
+            if open <= allowed {
+                return;
+            }
+            let spans = nets.iter().filter(|n| !back.contains(n)).map(|&n| (n, &old[n as usize].spans[..])).collect();
+            let mut again = cutters(router, &spans, before, &now);
+            if again.is_empty() || back.len() + again.len() > nets.len() / 2 {
+                break;
+            }
+            // Their new ways may be where the others go back to.
+            for &n in with_planes {
+                router.put_back(n, old[n as usize].clone());
+                self.renew(router, n);
+            }
+            while !again.is_empty() {
+                for &n in &again {
+                    router.put_back(n, old[n as usize].clone());
+                    self.renew(router, n);
+                }
+                back.append(&mut again);
+                let faults = self.mend();
+                again = faults.iter().map(|f| f.piece.net).filter(|n| nets.contains(n) && !back.contains(n)).collect();
+            }
+        }
+        router.restore(old);
+        nets.iter().chain(with_planes).for_each(|&n| self.renew(router, n));
+        self.mend();
+        // Out of time, single nets are not worth it any more.
+        let least = if router.is_late() { router.nets().len() / 8 } else { 0 };
+        if nets.len() > least.max(1) {
+            let (a, b) = nets.split_at(nets.len() / 2);
+            self.shorten_nets(router, a, with_planes, before, is_worth);
+            self.shorten_nets(router, b, with_planes, before, is_worth);
+        }
+    }
+
+    /// Looks for ways for nets with planes, as tracks that moved may have cut these in other places than before.
+    fn find_planes(&mut self, router: &mut Router<'a>, with_planes: &[u32], allowed: usize, is_worth: &dyn Fn(&Router, u32) -> bool) {
         let mut open = usize::MAX;
         for _ in 0..5 {
             let again: Vec<u32> = with_planes.iter().copied().filter(|&n| is_worth(router, n)).collect();
@@ -552,54 +668,65 @@ impl<'a> Tidy<'a> {
         with_planes.iter().for_each(|&n| self.renew(router, n));
         self.mend();
         with_planes.iter().for_each(|&n| self.tell(router, n));
-        let open = count_open(router);
-        router.say(|| format!("{} nets pulled tight: {open} open, {allowed} before", nets.len()));
-        if open <= allowed {
-            return;
-        }
-        router.restore(old);
-        nets.iter().chain(with_planes).for_each(|&n| self.renew(router, n));
-        self.mend();
-        // Out of time, single nets are not worth it any more.
-        let least = if router.is_late() { router.nets().len() / 8 } else { 0 };
-        if nets.len() > least.max(1) {
-            let (a, b) = nets.split_at(nets.len() / 2);
-            self.shorten_nets(router, a, with_planes, allowed, is_worth);
-            self.shorten_nets(router, b, with_planes, allowed, is_worth);
-        }
     }
 
     /// Changes the tracks of nets inside of an area, but not those that would cut planes in two that
     /// way.
-    fn change(&mut self, router: &mut Router<'a>, nets: &[u32], allowed: usize, area: Rect, how: &str, what: &dyn Fn(&mut Self, &BTreeSet<u32>, Rect)) {
+    fn change(&mut self, router: &mut Router<'a>, nets: &[u32], before: &Opens, area: Rect, how: &str, what: &dyn Fn(&mut Self, &BTreeSet<u32>, Rect)) {
         const SMALL: i64 = 1_000_000;
+        /// If more have to go back, they are tried in halves, else one by one.
+        const FEW: usize = 16;
         if router.is_late() {
             return;
         }
         let set: BTreeSet<u32> = nets.iter().copied().collect();
         let strands: Vec<Strand> = self.strands.iter().filter(|s| set.contains(&s.net)).cloned().collect();
         let vias: Vec<PlacedVia> = self.vias.iter().filter(|v| set.contains(&v.net)).cloned().collect();
+        let spans: BTreeMap<u32, Vec<Span>> = nets.iter().map(|&n| (n, router.routes[n as usize].spans.clone())).collect();
+        let allowed: usize = before.values().sum();
         what(self, &set, area);
         nets.iter().for_each(|&n| self.tell(router, n));
-        let open = count_open(router);
-        router.say(|| format!("{} nets {how}: {open} open, {allowed} before", nets.len()));
-        if open <= allowed {
-            return;
+        let mut back: BTreeSet<u32> = BTreeSet::new();
+        loop {
+            let now = opens(router);
+            let open: usize = now.values().sum();
+            router.say(|| format!("{} nets {how}: {open} open, {allowed} before", nets.len() - back.len()));
+            if open <= allowed {
+                // Alone, or in a part of the board, they may do no harm.
+                let back: Vec<u32> = back.into_iter().collect();
+                let size = match back.len() {
+                    0..=FEW => 1,
+                    // All together once more would end the same way, and never.
+                    all if all == nets.len() => all.div_ceil(2),
+                    all => all,
+                };
+                for some in back.chunks(size) {
+                    self.change(router, some, before, area, how, what);
+                }
+                return;
+            }
+            if nets.len() == 1 {
+                break;
+            }
+            let moved = spans.iter().filter(|s| !back.contains(s.0)).map(|s| (*s.0, &s.1[..])).collect();
+            let mut again = cutters(router, &moved, before, &now);
+            if again.is_empty() || back.len() + again.len() > nets.len() / 2 {
+                break;
+            }
+            while !again.is_empty() {
+                self.put_old(&again, &strands, &vias);
+                again.iter().for_each(|&n| self.tell(router, n));
+                back.append(&mut again);
+                // Others may have moved to where these were.
+                again = self.faults().iter().map(|f| f.piece.net).filter(|n| set.contains(n) && !back.contains(n)).collect();
+            }
         }
-        self.take_off(|n| set.contains(&n));
-        for mut s in strands {
-            s.handles = add_pieces(&mut self.world, &s);
-            self.strands.push(s);
-        }
-        for mut v in vias {
-            v.handle = Some(self.world.add(via_piece(self.task, &v)));
-            self.vias.push(v);
-        }
+        self.put_old(&set, &strands, &vias);
         nets.iter().for_each(|&n| self.tell(router, n));
         if nets.len() > 1 {
             let (a, b) = nets.split_at(nets.len() / 2);
-            self.change(router, a, allowed, area, how, what);
-            self.change(router, b, allowed, area, how, what);
+            self.change(router, a, before, area, how, what);
+            self.change(router, b, before, area, how, what);
             return;
         }
         router.awkward.insert(nets[0]);
@@ -614,8 +741,21 @@ impl<'a> Tidy<'a> {
             } else {
                 (Pt { y: half(min.y, max.y), ..max }, Pt { y: half(min.y, max.y) + 1, ..min })
             };
-            self.change(router, nets, allowed, Rect { min, max: end }, how, what);
-            self.change(router, nets, allowed, Rect { min: start, max }, how, what);
+            self.change(router, nets, before, Rect { min, max: end }, how, what);
+            self.change(router, nets, before, Rect { min: start, max }, how, what);
+        }
+    }
+
+    /// Puts the tracks and vias of some nets where they were.
+    fn put_old(&mut self, nets: &BTreeSet<u32>, strands: &[Strand], vias: &[PlacedVia]) {
+        self.take_off(|n| nets.contains(&n));
+        for s in strands.iter().filter(|s| nets.contains(&s.net)) {
+            let handles = add_pieces(&mut self.world, s);
+            self.strands.push(Strand { handles, ..s.clone() });
+        }
+        for v in vias.iter().filter(|v| nets.contains(&v.net)) {
+            let handle = Some(self.world.add(via_piece(self.task, v)));
+            self.vias.push(PlacedVia { handle, ..v.clone() });
         }
     }
 
@@ -804,7 +944,7 @@ impl<'a> Tidy<'a> {
             self.vias[i].handle.take().into_iter().for_each(|h| self.world.remove(h));
         }
         let old: Vec<Strand> = strands.iter().map(|&i| self.strands[i].clone()).collect();
-        let pads = if vias.is_empty() { Vec::new() } else { self.pads_with_via(net, at) };
+        let pads = self.pads_with_via(net, &vias);
         let mut done = false;
         'found: for more in [1.05, 1.5, 2.5] {
             for turn in 0..16 {
@@ -882,7 +1022,8 @@ impl<'a> Tidy<'a> {
 
     /// What a part of a track costs.
     fn full_cost(&self, s: &Strand, points: &[Vec2]) -> f64 {
-        cost(points, s.half) + quiet::price(self.task, s.net, s.layer, points)
+        let plain = cost(points, s.half) + quiet::price(self.task, s.net, s.layer, points);
+        plain - crate::buses::saved(self, s, points)
     }
 
     /// Replaces parts of a track by ones with one corner.

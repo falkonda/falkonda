@@ -12,7 +12,7 @@ use crate::refs::Ref;
 use crate::sheet::{Sheet, SizeId, ViewId};
 use crate::size::{Along, Measure};
 use crate::solid::{Bend, Curve, Sits};
-use crate::solids::Solids;
+use crate::solids::{Lay, Solids};
 use crate::space::Look;
 use crate::stand::Stand;
 use crate::told::hole_of;
@@ -107,18 +107,19 @@ impl Sheet {
     pub fn missing_beside(&self, all: &Solids, others: &[&Sheet]) -> Vec<Lack> {
         if self.list > 0 { return vec![]; }
         let stands = self.stands(all);
-        let eyes: Vec<Eye> = stands.iter().filter(|s| s.round.is_none() && !s.apart).map(|s| Eye::new(all, s)).collect();
+        let eyes: Vec<Eye> = stands.iter().filter(|s| s.round.is_none() && s.lay == Lay::Whole).map(|s| Eye::new(all, s)).collect();
         let marks = vec![vec![]; stands.len()];
         let (ready, _) = self.readies(all, &stands, &marks);
         // sizes along a direction, from one place to another
         let mut spans: Vec<(Vec3, f64, f64, usize)> = vec![];
+        let mut flat: Vec<(Vec3, f64, f64, usize)> = vec![];
         for r in &ready {
             let (Shape::Straight { d, a, b }, Some(s), Some(q)) = (&r.shape, stands.iter().find(|s| s.id == r.view), self.get(r.id)) else { continue };
             if !matches!(q.what, Measure::Distance { .. }) { continue; }
             let v = Vec2::new(d.x, -d.y);
             let x = |e: &crate::figure::End| s.fold.back(*d * e.x + d.perp() * e.lo).dot(v);
             let times = q.before.trim().trim_end_matches('×').trim().parse().unwrap_or(1);
-            spans.push((s.look.right * v.x + s.look.up * v.y, x(a), x(b), times));
+            (if s.lay == Lay::Flat { &mut flat } else { &mut spans }).push((s.look.right * v.x + s.look.up * v.y, x(a), x(b), times));
         }
         for q in &self.sizes {
             if let Measure::Coordinate { of, zero, along } = &q.what && let (Some(s), Some(f), Some(z)) = (stands.iter().find(|s| s.id == q.view), all.find(of), all.find(zero)) {
@@ -126,12 +127,17 @@ impl Sheet {
                 spans.push((e, all.middle(f).dot(e), all.middle(z).dot(e), 1));
             }
         }
+        let (told, more) = self.table_tells(all, &stands);
+        spans.extend(more);
         let mut out = vec![];
-        if all.len() == 1 { self.of_part(all, &eyes, &spans, &mut out); } else {
+        // a sheet with nothing but the blank tells how large that is; the part stands on another one
+        let bare = !stands.is_empty() && stands.iter().all(|s| s.lay == Lay::Flat);
+        if bare {} else if all.len() == 1 { self.of_part(all, &eyes, &spans, &told, &mut out); } else {
             // where everything is pulled apart nobody looks for the size of the whole
             if !eyes.is_empty() || self.views.is_empty() { self.of_whole(all, &eyes, &spans, &mut out); }
             self.unseen(all, &stands, others, &mut out);
         }
+        if let Some(l) = self.of_blank(all, &stands, &flat) { out.extend(l); }
         out
     }
 
@@ -143,7 +149,7 @@ impl Sheet {
         Some(id)
     }
 
-    fn of_part(&self, all: &Solids, eyes: &[Eye], spans: &[(Vec3, f64, f64, usize)], out: &mut Vec<Lack>) {
+    fn of_part(&self, all: &Solids, eyes: &[Eye], spans: &[(Vec3, f64, f64, usize)], listed: &[(usize, usize)], out: &mut Vec<Lack>) {
         let (s, f) = (&all.all[0], all.features(0));
         if s.bounds.is_empty() { return; }
         let size = s.bounds.size().norm();
@@ -156,7 +162,7 @@ impl Sheet {
             along(all, eyes, spans, e, i, even[i], out);
         }
         out.extend(later);
-        self.of_shapes(all, eyes, out);
+        self.of_shapes(all, eyes, listed, out);
     }
 
     /// Holes of a turned part that do not lie on its axis are told from the axis.
@@ -175,7 +181,7 @@ impl Sheet {
     }
 
     /// Diameters, notes at holes, circles of holes, rounds and edges that were cut off.
-    fn of_shapes(&self, all: &Solids, eyes: &[Eye], out: &mut Vec<Lack>) {
+    fn of_shapes(&self, all: &Solids, eyes: &[Eye], listed: &[(usize, usize)], out: &mut Vec<Lack>) {
         let (s, f) = (&all.all[0], all.features(0));
         let find = |r: &Ref| all.find(r);
         let wall = |r: &Ref| match find(r)? { crate::refs::Found::Face(_, i) => f.of.get(i).copied().filter(|w| *w != NONE), crate::refs::Found::Edge(_, e) => s.edges[e].faces.iter().find_map(|i| f.of.get(*i as usize).copied().filter(|w| *w != NONE)), _ => None }.map(|w| w as usize);
@@ -189,7 +195,7 @@ impl Sheet {
         let wide: Vec<f64> = self.sizes.iter().filter_map(|q| if let Measure::Diameter { of } = &q.what { all.round(find(of)?).map(|r| r.2) } else { None }).collect();
         let mut done: Vec<usize> = vec![];
         for (h, hole) in f.holes.iter().enumerate() {
-            if told.contains(&h) || done.iter().any(|j| f.alike(*j, h)) { continue; }
+            if told.contains(&h) || listed.contains(&(0, h)) || done.iter().any(|j| f.alike(*j, h)) { continue; }
             // a plain one that goes through is told by its diameter alone
             if hole.through && hole.steps.len() == 1 && wide.iter().any(|r| (2.0 * r - hole.steps[0].d).abs() < SAME) { continue; }
             done.push(h);
@@ -199,6 +205,8 @@ impl Sheet {
             lack(if ring { "The bolt holes have no size" } else { "A hole has no size" }, "Number and size are open", face(w), v.map(|v| (v.id, Measure::Hole { of: face(w) })));
         }
         for r in &f.rings {
+            // a table that tells where each of them is says all about their circle
+            if self.tables.iter().any(|t| matches!(t.what, crate::tables::Lists::Holes { each: true, .. })) && r.holes.iter().all(|h| listed.contains(&(0, *h))) { continue; }
             let on = |m: &Measure, turn: bool| match m { Measure::Circle { of } if !turn => Some(*of), Measure::Turn { of } if turn => Some(*of), _ => None }.and_then(|of| hole_of(all, find(&of)?)).is_some_and(|(_, h)| r.holes.contains(&h));
             let w = f.core(&f.holes[r.holes[0]]).map_or(f.holes[r.holes[0]].steps[0].wall, |c| c.wall);
             let v = best(w, &|v| v.along(r.axis));
@@ -263,7 +271,7 @@ impl Sheet {
             // of equal ones the first that can be seen as an arc speaks for all
             if v.is_none() && f.rounds.iter().any(|o| (o.r - r.r).abs() < SAME && o.hollow == r.hollow && best(o.wall, &|v| if matches!(f.walls[o.wall].sits, Sits::Torus { .. }) { v.across(f.walls[o.wall].axis) } else { v.along(f.walls[o.wall].axis) }).is_some()) { continue; }
             had.push((r.r, r.hollow));
-            lack("The radius of a rounded edge is missing", "It decides which cutter is used", face(r.wall), v.map(|v| (v.id, Measure::Radius { of: face(r.wall) })));
+            lack("The radius of a fillet is missing", "It decides which cutter is used", face(r.wall), v.map(|v| (v.id, Measure::Radius { of: face(r.wall) })));
         }
         let cut: Vec<(f64, f64)> = self.sizes.iter().filter_map(|q| if let Measure::Chamfer { of } = &q.what { let i = match find(of)? { crate::refs::Found::Face(_, i) => vec![i as u32], crate::refs::Found::Edge(_, e) => s.edges[e].faces.to_vec(), _ => vec![] }; f.bevels.iter().find(|b| i.iter().any(|i| *i == b.face || (f.of.get(*i as usize).is_some_and(|w| *w != NONE && f.of.get(b.face as usize) == Some(w))))).map(|b| (b.size, b.angle)) } else { None }).collect();
         let mut had = cut;
@@ -280,6 +288,18 @@ impl Sheet {
 }
 
 impl Sheet {
+    /// How large the flat sheet is, where a view shows it.
+    pub(crate) fn of_blank(&self, all: &Solids, stands: &[Stand], spans: &[(Vec3, f64, f64, usize)]) -> Option<Vec<Lack>> {
+        let own = all.at(Lay::Flat);
+        let eyes: Vec<Eye> = stands.iter().filter(|s| s.lay == Lay::Flat && s.round.is_none() && s.plan.is_none() && s.thick.is_some()).map(|s| Eye::new(own, s)).collect();
+        if eyes.is_empty() { return None; }
+        let mut out = vec![];
+        self.of_whole(own, &eyes, spans, &mut out);
+        // how thick it is stands above it
+        out.retain(|l| l.fix.is_some());
+        for l in &mut out { l.name = l.name.replace(" is missing", " of the flat pattern is missing"); l.why = "Nobody can tell how large the sheet has to be".into(); }
+        Some(out)
+    }
     /// Of several bodies together only how large all of it is.
     fn of_whole(&self, all: &Solids, eyes: &[Eye], spans: &[(Vec3, f64, f64, usize)], out: &mut Vec<Lack>) {
         let b = all.bounds();
@@ -303,7 +323,9 @@ impl Sheet {
             }
             let at = |x: f64| all.all.iter().find_map(|s| s.faces.iter().find(|f| matches!(f.sits, Sits::Plane { n, o } if n.cross(e).norm() < 1e-6 && (o.dot(e) - x).abs() <= tol)).map(|f| Ref::face(s.id, f.id, f.mid)))
                 // or the outermost place of something round
-                .or_else(|| all.all.iter().find_map(|s| s.faces.iter().find(|f| f.sits.reach(e).is_some_and(|r| (r - x).abs() <= tol) || f.sits.reach(-e).is_some_and(|r| (r + x).abs() <= tol)).map(|f| Ref::rim(s.id, f.id, f.mid))));
+                .or_else(|| all.all.iter().find_map(|s| s.faces.iter().find(|f| f.sits.reach(e).is_some_and(|r| (r - x).abs() <= tol) || f.sits.reach(-e).is_some_and(|r| (r + x).abs() <= tol)).map(|f| Ref::rim(s.id, f.id, f.mid))))
+                // or a corner
+                .or_else(|| all.all.iter().find_map(|s| s.edges.iter().find_map(|k| [0.0, 1.0].map(|t| k.space.at(t)).into_iter().find(|p| !k.bounds.is_empty() && (p.dot(e) - x).abs() <= tol).map(|p| Ref::end(s.id, k.id, p)))));
             let (Some(a), Some(z)) = (at(lo), at(hi)) else {
                 out.push(Lack { name: format!("{} is missing", ["Length", "Width", "Height"][i]), why: "Nobody can tell how much room it needs. Take Size and click its two ends.".into(), on: vec![], fix: None });
                 continue;

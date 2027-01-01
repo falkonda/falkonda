@@ -514,6 +514,11 @@ impl Parts {
         let whole = if both { 2 * count(false) * count(true) } else { count(is_second) };
         self.volts.step = (step + 1) % whole;
         let table = VOLTS + if is_second { 0x28 } else { 0x18 };
+        if self.model() == Model::S2 {
+            // Here each has two bits more, for how many it wants.
+            let row = self.own(table + k / 4 * 4) >> (24 - k % 4 * 8) & 0xFF;
+            return ((row >> 4) as u8, (row & 3) as u8);
+        }
         let row = self.own(table + k / 4 * 4) >> (18 - k % 4 * 6) & 63;
         ((row >> 2 & 15) as u8, (row & 3) as u8)
     }

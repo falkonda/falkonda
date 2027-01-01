@@ -12,6 +12,9 @@ fn every_footprint_is_whole() {
             let id = format!("{}:{name}", library.name);
             assert!(names.insert(name.to_lowercase()), "{id} is there twice");
             let draft = FootprintDraft::read(text).unwrap_or_else(|e| panic!("{id}: {e:?}"));
+            // At the top, and as the value that is drawn.
+            let named = text.matches(&format!("\"{name}\"")).count();
+            assert!(named >= 2, "{id} has another name in it");
             // Pads of a net tie touch, that is what it is for.
             let found: Vec<_> = draft.mistakes().into_iter().filter(|m| m.is_bad).collect();
             assert!(found.is_empty() || library.name == "NetTie", "{id}: {found:?}");
@@ -73,4 +76,28 @@ fn the_pack_is_up_to_date() {
             );
         }
     }
+}
+
+/// A footprint that names a 3D file would have no body if the program lacked that one.
+#[test]
+fn every_named_body_is_there() {
+    let models: HashSet<&str> = ecad_models::built_in().names().collect();
+    let (mut count, mut missing) = (0, Vec::new());
+    let libraries = ecad_standard::libraries();
+    let all = libraries.iter().flat_map(|l| l.footprints.iter().map(move |f| (l.name, f)));
+    for (library, (name, text)) in all {
+        let Some((_, model)) = text.split_once("${KICAD10_3DMODEL_DIR}/") else {
+            if models.contains(format!("{library}.3dshapes/{name}").as_str()) {
+                missing.push(format!("{name} could name its own"));
+            }
+            continue;
+        };
+        let (model, _) = model.split_once(".step").unwrap();
+        if !models.contains(model) {
+            missing.push(format!("{name}: {model}"));
+        }
+        count += 1;
+    }
+    assert!(missing.is_empty(), "{}", missing.join("\n"));
+    assert!(count >= 240);
 }

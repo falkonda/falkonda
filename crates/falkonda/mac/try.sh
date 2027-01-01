@@ -25,7 +25,8 @@ sleep 25; alive "first start"; shot 1-first-start
 osascript -e 'tell application "System Events" to tell process "Falkonda" to get name of every menu bar item of menu bar 1' || true
 osascript -e 'tell application "System Events" to tell process "Falkonda" to get name of every menu item of menu 1 of menu bar item "File" of menu bar 1' || true
 # both, Next, and then Start of the page after it. The places are those of a screen of 1024 x 768
-click() { osascript -e "tell application \"System Events\" to click at {$1, $2}" > /dev/null || echo "no click at $1 $2"; }
+# A hand: moves, presses, lets go. What System Events calls a click only reaches the buttons of Apple
+click() { osascript -l JavaScript -e "ObjC.import('CoreGraphics'); for (const kind of [5, 1, 2]) { \$.CGEventPost(0, \$.CGEventCreateMouseEvent(null, kind, {x: $1, y: $2}, 0)); delay(0.2); }" > /dev/null || echo "no click at $1 $2"; }
 click 800 402; sleep 1; click 662 672; sleep 2; shot 2-after-next
 osascript -e 'tell application "System Events" to key code 36'; sleep 3; shot 3-start
 

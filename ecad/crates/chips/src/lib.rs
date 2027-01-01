@@ -281,6 +281,24 @@ pub trait Act: Debug + Send + Sync {
         None
     }
 
+    /// How fast it turns now, in degrees a second.
+    fn turns_at(&self, _now: f64) -> f64 {
+        0.0
+    }
+
+    /// The most that it can move, in Nm, for what turns.
+    fn strength(&self) -> f64 {
+        0.0
+    }
+
+    fn strengthen(&mut self, _now: f64, _most: f64) {}
+
+    /// From now on this hangs on its shaft: what turns it on or back and what brakes it, in Nm, and
+    /// whether it gets no further back or on. Gives whether it has a shaft.
+    fn burden(&mut self, _now: f64, _torque: f64, _friction: f64, _ends: [bool; 2]) -> bool {
+        false
+    }
+
     /// The light that it gives, with 255 for the most of each colour.
     fn light(&self) -> Option<[u8; 3]> {
         None
@@ -408,6 +426,9 @@ fn fits(word: &str, name: &str) -> bool {
         && word.bytes().zip(name.bytes()).all(|(w, n)| n == w || n == b'#' && w.is_ascii_digit())
 }
 
+/// Those whose names begin like others here, with registers of their own.
+const OTHERS: &[&str] = &["LSM6DSV", "LSM6DSO16", "LSM6DSO32", "LSM6DS0"];
+
 /// The chip that a value or type stands for. The longest name counts. All in capitals.
 pub fn find(names: &str) -> Option<&'static Model> {
     all_of(names).into_iter().next()
@@ -420,6 +441,9 @@ pub fn all_of(names: &str) -> Vec<&'static Model> {
     let is_edge = |c: char| c.is_whitespace() || matches!(c, '_' | '/' | '(' | ')' | ',');
     for word in names.split(is_edge) {
         let bare = word.strip_prefix("SN").unwrap_or(word);
+        if OTHERS.iter().any(|n| fits(word, n)) {
+            continue;
+        }
         let long = |m: &Model| {
             let own = m.names.iter().filter(|n| fits(word, n) || fits(bare, n));
             own.map(|n| n.len()).max().unwrap_or(0)
@@ -462,6 +486,8 @@ mod tests {
         assert_eq!(first("SSD1306 OLED 0.96"), Some("SSD1306"));
         assert_eq!(first("LM7805"), None);
         assert_eq!(first("LM75BD"), Some("LM75"));
+        assert_eq!(first("LSM6DSOTR"), Some("LSM6DS"));
+        assert_eq!(first("LSM6DSV16XTR"), None);
         assert_eq!(first("74HC595"), None);
         let pins = |name: &str, pin: &str| find(name).unwrap().pin(pin);
         assert_eq!(pins("W25Q32", "DO/IO1"), Some(3));

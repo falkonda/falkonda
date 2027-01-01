@@ -36,6 +36,7 @@ impl Piece {
 
 pub type Handle = u32;
 
+#[derive(Clone)]
 pub struct World<'a> {
     task: &'a Task,
     things: Tree,
@@ -122,6 +123,32 @@ impl<'a> World<'a> {
             }
         }
         self.unused.push(handle);
+    }
+
+    /// How much of a track has a track of some other net on its layer that is at most so far away, from middle to middle.
+    pub fn beside(&self, p: &Piece, reach: f64, is_mate: impl Fn(u32) -> bool) -> f64 {
+        const STEP: f64 = 200_000.0;
+        let (xs, ys) = self.squares_of(&p.bounds(), reach);
+        let cells = ys.flat_map(|y| xs.clone().map(move |x| (x, y)));
+        let mut near: Vec<Handle> = cells.flat_map(|(x, y)| &self.squares[y * self.columns + x]).copied().collect();
+        near.sort_unstable();
+        near.dedup();
+        let near = near.into_iter().filter_map(|h| self.pieces[h as usize].as_ref());
+        let mates: Vec<&Piece> = near.filter(|q| q.drill == 0.0 && q.layers & p.layers != 0 && q.net != p.net && is_mate(q.net)).collect();
+        if mates.is_empty() {
+            return 0.0;
+        }
+        let long = (p.b - p.a).length();
+        let count = (long / STEP).ceil().max(1.0);
+        let is_near = |i: &usize| {
+            let at = p.a + (p.b - p.a).scaled((*i as f64 + 0.5) / count);
+            mates.iter().any(|q| {
+                let way = q.b - q.a;
+                let part = ((at - q.a).dot(way) / way.dot(way).max(1.0)).clamp(0.0, 1.0);
+                (q.a + way.scaled(part) - at).length() <= reach
+            })
+        };
+        (0..count as usize).filter(is_near).count() as f64 / count * long
     }
 
     pub fn fits(&self, p: &Piece) -> bool {
@@ -285,24 +312,30 @@ impl<'a> World<'a> {
                 all || worst <= SLACK
             });
         }
-        let own_areas = task.areas_of(p);
+        // Only asked for where something is near.
+        let mut known_areas = None;
+        let mate = task.nets[p.net as usize].partner.as_ref().map(|m| m.net);
         let (xs, ys) = self.squares_of(&near, p.half + self.reach);
         for y in ys {
             for x in xs.clone() {
                 for &h in self.squares[y * self.columns + x].iter().filter(|&&h| Some(h) != own) {
                     let Some(o) = &self.pieces[h as usize] else { continue };
-                    let gap = self.gap_to(class, p, own_areas, o, h);
+                    let far = side_to_side(p.a, p.b, o.a, o.b);
+                    // Without `all`, only what is too close matters, and nothing has to be further away than this.
+                    if !all && far > p.half + o.half + self.reach && Some(o.net) != mate {
+                        continue;
+                    }
+                    let mut gap = Gap::NONE;
                     let need = if o.net == p.net {
-                        if !is_via || o.drill == 0.0 {
-                            continue;
-                        }
-                        if p.layers & o.layers == 0 {
+                        if !is_via || o.drill == 0.0 || p.layers & o.layers == 0 {
                             continue;
                         }
                         (p.drill + o.drill) / 2.0 + task.hole_gap
                     } else if !self.meet(p, o) {
                         continue;
                     } else {
+                        let own_areas = *known_areas.get_or_insert_with(|| task.areas_of(p));
+                        gap = self.gap_to(class, p, own_areas, o, h);
                         let mut need = p.half + o.half + if is_via && o.drill > 0.0 { gap.vias } else if is_via || o.drill > 0.0 { gap.via } else { self.partly_to(p, o, gap.track, own_areas | self.in_areas[h as usize]) };
                         if is_via {
                             need = need.max(p.drill / 2.0 + task.hole_to_copper + o.half);
@@ -316,7 +349,6 @@ impl<'a> World<'a> {
                         need
                     };
                     if need > 0.0 {
-                        let far = side_to_side(p.a, p.b, o.a, o.b);
                         if need - far > SLACK.max(worst) && self.are_behind_slot(p, o, far, need, gap) {
                             continue;
                         }

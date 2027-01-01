@@ -41,8 +41,8 @@ Base: hierarchical blocks, plus views on top. Order: tidy-up, one signal through
 - Not there: taking a block apart (only undo).
 
 ## Ready blocks (PR 120, `ecad_blocks::ready`)
-- `usb_c`, `supply`, then `add`. `ecad block SCHEMATIC ready usb-c|supply ...`. Chip numbers are in `ready/chips.rs`, all from datasheets (AP2112K; AP63200/203/205). A new chip is a new entry there.
-- Unconfirmed: USB's 10 uF limit on VBUS (the specification could not be read here); the page says so. Not built or measured in real life. No step-up converters.
+- `usb_c`, `supply`, then `add`. `ecad block SCHEMATIC ready usb-c|supply ...`. Supplies have a note of their own: [supplies](supplies.md).
+- Unconfirmed: USB's 10 uF limit on VBUS (the specification could not be read here); the page says so. Not built or measured in real life.
 
 ## Rules that came out of testing
 - A tidy-up must never change a connection. Our own netlist is not enough as a check: wires of two nets that overlap count as apart for us, but KiCad joins them on opening. `touch.rs` checks that; also compare netlists exported by KiCad 11 before and after.

@@ -53,7 +53,10 @@ fn ended(end: Result<(), ecad_app::window::Error>, all: &[OsString]) -> Result<(
 /// Words after the command that end without a window.
 const NO_WINDOW: [&str; 6] = ["--do", "--shot", "--test", "--help", "-h", "--version"];
 /// Whoever calls it so reads what it prints. A message on the screen would wait for a click that never comes.
-fn is_quiet() -> bool { std::env::args_os().skip(1).any(|a| a.to_str().is_some_and(|a| NO_WINDOW.contains(&a))) }
+fn is_quiet() -> bool {
+    let words: Vec<_> = std::env::args_os().skip(1).collect();
+    words.first().is_some_and(|w| w == "run" || w == "film") || words.iter().any(|w| w.to_str().is_some_and(|w| NO_WINDOW.contains(&w)))
+}
 fn put(open: bool) -> Result<(), String> {
     let p = install::install()?;
     println!("Falkonda is in the menu now. `ecad help` shows the commands for circuit boards.");

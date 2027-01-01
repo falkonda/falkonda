@@ -84,7 +84,7 @@ fn keep(folder: &Path, file: &Path, bytes: &[u8]) -> std::io::Result<()> {
     std::fs::create_dir_all(folder)?;
     // Two windows may write at once.
     let beside = file.with_extension(std::process::id().to_string());
-    std::fs::write(&beside, bytes)?;
+    ecad_save::write(&beside, bytes)?;
     std::fs::rename(&beside, file)?;
     let mut all: Vec<_> = std::fs::read_dir(folder)?
         .flatten()

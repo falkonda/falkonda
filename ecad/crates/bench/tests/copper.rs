@@ -125,6 +125,29 @@ fn tracks_take_their_part() {
 }
 
 #[test]
+fn a_short_is_shown_and_not_an_error() {
+    // Both resistors that choose an address are fitted, as on boards of other people.
+    let short = part("Resistor_SMD:R_0805", "R1", "0R", &[("1", "+5V", "", "passive"), ("2", "GND", "", "passive")]);
+    let mut all = tracks(0.1);
+    all.extend([
+        short.replace("(at 10 10)", "(at 20 0)"),
+        track("+5V", (20.0, 0.0), (20.0, -3.0), 0.1),
+        track("GND", (21.0, 0.0), (21.0, 4.0), 0.1),
+    ]);
+    let board = line(&all);
+    bench(&board, 0.4, |b| {
+        let (state, losses) = b.run_in_copper(&mut b.copper(), Work::Normal).unwrap();
+        let left = state.volts[net(&board, "+5V").0 as usize];
+        // At the end of the tracks both sides of the short meet: together they take all there is, and not more.
+        let lost = |name: &str| {
+            let way = losses.ways.iter().find(|w| w.net == net(&board, name)).unwrap();
+            way.to.iter().find(|t| t.part as usize == board.footprints.len() - 1).unwrap().volts.abs()
+        };
+        near(lost("+5V") + lost("GND"), left, 0.05);
+    });
+}
+
+#[test]
 fn thin_tracks_starve_a_part() {
     // The regulator needs 1.1 V more than it makes.
     let board = line(&tracks(0.1));

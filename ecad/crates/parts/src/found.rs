@@ -201,12 +201,14 @@ impl Found {
                 self.texts.extend(old::texts(&text()));
                 self.say_texts();
             }
-            "lib" | "cir" | "mod" | "ckt" | "sub" if !bytes.starts_with(b"PCBNEW") => {
+            "lib" | "cir" | "mod" | "ckt" | "sub"
+                if !bytes.starts_with(b"PCBNEW") && !ecad_formats::is_library(bytes) =>
+            {
                 self.leave(file, "Holds no part. It may be a model for simulation");
             }
             "mod" => self.leave(file, "A footprint in the format of KiCad before version 4"),
             "schlib" | "pcblib" | "intlib" | "lbr" | "asc" | "dra" | "psm" | "olb" | "pad"
-            | "elibz" | "elibz2" | "epro" | "epro2" | "esym" | "efoo" => {
+            | "elibz" | "elibz2" | "epro" | "epro2" | "esym" | "efoo" | "eli" | "lia" | "lib" => {
                 match ecad_formats::read_library(plain, bytes) {
                     Some(library) => {
                         self.foreign.push((file.to_owned(), library));
@@ -312,6 +314,9 @@ impl Found {
             return;
         }
         for i in 0..zip.len() {
+            if self.size > MOST_IN_ALL {
+                return self.leave(file, TOO_LARGE);
+            }
             let mut content = Vec::new();
             let entry = zip.by_index(i).and_then(|f| Ok((f.name()?.into_owned(), f)));
             let (name, read) = match entry {
@@ -536,6 +541,8 @@ fn is_of_use(name: &str) -> bool {
         "esym",
         "efoo",
         "dra",
+        "eli",
+        "lia",
     ];
     !is_shadow && KNOWN.iter().chain(&ecad_formats::PIECES).any(|e| *e == ending)
 }

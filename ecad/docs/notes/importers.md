@@ -6,6 +6,10 @@ Goal: every format, one click, nothing to clean up afterwards, better than other
 - Allegro and OrCAD's board program, from version 16 on: boards with their rules, groups and dimensions, and footprints (`.dra`), crate `cadence`. Its format: `allegro-format.md`.
 - PADS: boards and schematics, as text (`.asc`, `.txt`, also those of Pulsonix and EasyEDA) and as PADS saves them (`.pcb`, `.sch`), and libraries (`.p .d .c .l`, `.pt9 .pd9 .ld9 .ln9`), crate `pads`. Its format, and where KiCad reads it wrong: `pads-format.md`.
 - OrCAD Capture: schematics (`.DSN`, `.OPJ`), joined with the Allegro board that has the same parts and nets, variants, and symbol libraries (`.OLB`), also in `cadence`. Its format: `capture-format.md`.
+- DipTrace: boards and schematics (`.dip`, `.dch`), alone or as a pair, and libraries (`.lib`, `.eli`), crate `diptrace`. Its format and the numbers: `diptrace-format.md`.
+- CADSTAR: archives of boards and schematics (`.cpa`, `.csa`), alone or as a pair, and libraries (`.cpa`, `.csa`, `.lib`), crate `cadstar`. Its format and the numbers: `cadstar-format.md`.
+- Gerber files, drill files and ODB++, crate `gerber`: `gerber-files.md`.
+- P-CAD: boards, schematics (`.pcb`, `.sch`, as ASCII), alone or as a pair, and libraries (`.lia`), crate `pcad`. Its format and the numbers: `pcad-format.md`.
 - Whole folders and zips (PR 151): crate `migrate` (`Plan::look`, `Plan::run`), command `ecad import FOLDER`, in the window by dropping a folder or "Bring over a folder" (`app/src/bring.rs`).
 - Crates `import` (model, project writer, report, `join` of schematic and board), `altium`, `eagle`, `easyeda`, `formats` (knows files by content; `kind(path)` says what a file is and which others it brings along, also for formats we cannot read yet). Command `ecad import FILE [FOLDER]`; the window opens the files directly and shows the notes, which also stay in `import-notes.txt`. Libraries: `ecad_formats::read_library(name, bytes) -> Option<Library>`, used by `ecad-parts`.
 
@@ -13,7 +17,7 @@ Goal: every format, one click, nothing to clean up afterwards, better than other
 A crate that gives `ecad_import::Import` (and a `Library`), a line each in `formats/src/lib.rs` `read`, `ENDINGS`, `kind.rs` and `library.rs`, and in `parts/src/found.rs` and `app/src/add_parts.rs` for libraries.
 
 ## Next
-1. DipTrace, CADSTAR, P-CAD, LTspice, Sprint-Layout, gEDA, Easy-PC, Target 3001. KiCad 11 reads some of them: good for comparing, but write no code from its source.
+1. LTspice, Sprint-Layout, gEDA, Easy-PC, Target 3001. KiCad 11 reads some of them: good for comparing, but write no code from its source.
 2. DXF board outlines in, STEP out (look first at what `space`, `solid` and `fab` have).
 Left over for Allegro: files before version 16, thermal settings of areas, the title. On KiCad's largest test board (VCU118) its design check still finds many small distances between vias and poured copper (0.1016 mm where a rule says 0.127) and pair gaps; whether the original has them too is not known.
 Left over for Capture: no real `.OLB`, no design with variants and no real pair of schematic and board was there to try.

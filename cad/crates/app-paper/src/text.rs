@@ -2,14 +2,18 @@
 
 use crate::fits::General;
 use crate::refs::{Part, Ref};
-use crate::sheet::{Break, Cutting, Half, Paper, Pass, Sheet, SizeId, Title, View, ViewId, What};
+use crate::sheet::{Break, Cutting, Half, Paper, Pass, Sheet, SizeId, TableId, Title, View, ViewId, What};
 use crate::size::{Along, Form, Machined, Measure, Size, Tolerance};
 use crate::space::Look;
+use crate::tables::{Change, Lists, Table};
+use crate::template::{Logo, Page, Template, Word};
+use crate::trace::{Rect, Trace};
+use crate::units::Unit;
 use kern_math::{Vec2, Vec3};
 use std::fmt::Write;
 
 /// Counts up when a text of today could no longer be read the way it is meant.
-const VERSION: u32 = 1;
+const VERSION: u32 = 2;
 /// No sheet gives out so many numbers.
 const LAST: u32 = 1 << 31;
 /// Nothing on a sheet or in a part gets this large.
@@ -43,14 +47,18 @@ impl Sheet {
     }
 
     fn write(&self, out: &mut String) -> std::fmt::Result {
-        writeln!(out, "paper {VERSION} last {}", self.last)?;
+        writeln!(out, "paper {} last {}", self.version(), self.last)?;
         write!(out, "sheet {} scale {} pen {} general {}", self.paper.name(), exact(self.scale), exact(self.pen), self.general.letter())?;
         for (on, w) in [(self.upright, " upright"), (self.third, " third"), (self.parts, " parts"), (self.fits, " fits")] { if on { out.push_str(w); } }
         if self.list > 0 { write!(out, " list {}", self.list)?; }
+        for (on, w) in [(self.unit == Unit::Inch, " inch"), (self.both, " both")] { if on { out.push_str(w); } }
+        if let Some(n) = self.places { write!(out, " places {n}")?; }
         out.push('\n');
         let (t, plain) = (&self.title, Title::default());
         for ((name, v), (_, was)) in fields(t).into_iter().zip(fields(&plain)) { if v != was { writeln!(out, "title {name} {}", quote(v))?; } }
         if (t.page, t.pages) != (1, 1) { writeln!(out, "title page {} {}", t.page, t.pages)?; }
+        for (n, v) in &t.more { writeln!(out, "title field {} {}", quote(n), quote(v))?; }
+        if let Some(t) = &self.template { t.write(out, "look ")?; }
         for v in &self.views {
             write!(out, "{} ", v.id)?;
             match &v.what {
@@ -62,7 +70,7 @@ impl Sheet {
             if !v.name.is_empty() { write!(out, " name {}", quote(&v.name))?; }
             write!(out, " at {} {}", exact(v.at.x), exact(v.at.y))?;
             if let Some(s) = v.scale { write!(out, " scale {}", exact(s))?; }
-            for (on, w) in [(v.hidden, " hidden"), (v.smooth, " smooth"), (v.marks, " marks"), (v.shade, " shade"), (v.numbers, " numbers"), (v.apart, " apart"), (v.loose, " loose")] { if on { out.push_str(w); } }
+            for (on, w) in [(v.hidden, " hidden"), (v.smooth, " smooth"), (v.marks, " marks"), (v.shade, " shade"), (v.numbers, " numbers"), (v.apart, " apart"), (v.flat, " flat"), (v.loose, " loose")] { if on { out.push_str(w); } }
             for b in &v.breaks { write!(out, " break {}{} {}", if b.up { "up " } else { "" }, exact(b.from), exact(b.to))?; }
             for b in &v.turned { write!(out, " turned {b}")?; }
             if let What::Section { cut, .. } = &v.what {
@@ -110,10 +118,34 @@ impl Sheet {
             if s.all { out.push_str(" all"); }
             if let Some(p) = s.at { write!(out, " at {} {}", exact(p.x), exact(p.y))?; }
             if s.held { out.push_str(" held"); }
+            if let Some(c) = &s.changed { write!(out, " changed {}", quote(c))?; }
+            if let Some(n) = s.places { write!(out, " places {n}")?; }
             out.push('\n');
         }
+        for t in &self.tables {
+            write!(out, "{} ", t.id)?;
+            match &t.what {
+                Lists::Holes { view, zero, each } => { write!(out, "holes {view}")?; if *each { out.push_str(" each"); } for r in zero { out.push_str(" zero"); thing(out, r)?; } }
+                Lists::Bends { view } => write!(out, "bends {view}")?,
+                Lists::Changes => out.push_str("changes"),
+                Lists::Own(n) => write!(out, "own {}", quote(n))?,
+            }
+            if let Some(p) = t.at { write!(out, " at {} {}", exact(p.x), exact(p.y))?; }
+            if t.across > 0 { write!(out, " across {}", t.across)?; }
+            if t.held { out.push_str(" held"); }
+            out.push('\n');
+        }
+        for c in &self.changes { writeln!(out, "change {} {} {} {}", quote(&c.letter), quote(&c.what), quote(&c.date), quote(&c.by))?; }
+        for (id, t) in &self.known { writeln!(out, "known {id} {}", quote(t))?; }
         out.push_str("end\n");
         Ok(())
+    }
+
+    /// The oldest version that can read this sheet.
+    pub fn version(&self) -> u32 {
+        let lists = self.tables.is_empty() && self.changes.is_empty() && self.known.is_empty();
+        let units = self.unit == Unit::Mm && !self.both && self.places.is_none() && self.title.tolerances.is_empty() && self.title.more.is_empty() && self.template.is_none() && !self.paper.american();
+        if lists && units && !self.views.iter().any(|v| v.flat) && self.sizes.iter().all(|s| s.changed.is_none() && s.places.is_none()) { 1 } else { VERSION }
     }
 
     /// Reads what [`Sheet::to_text`] wrote. A damaged text is refused, with the line and what is wrong with it.
@@ -139,6 +171,7 @@ impl Sheet {
             let (mut now, mut n) = (Some(of), 0);
             while let Some(id) = now { let Some(p) = s.view(id) else { return Err(format!("This sheet is damaged: {} is made from {id}, which is not there.", v.id)) }; n += 1; if n > s.views.len() { return Err(format!("This sheet is damaged: {} is made from itself.", v.id)); } now = p.what.of(); }
         }
+        for t in &s.tables { if let Some(view) = t.what.view() && s.view(view).is_none() { return Err(format!("This sheet is damaged: the table {} is about {view}, which is not there.", t.id)); } }
         for q in &s.sizes { if s.view(q.view).is_none() { return Err(format!("This sheet is damaged: {} stands in {}, which is not there.", q.id, q.view)); } }
         Ok(s)
     }
@@ -150,7 +183,7 @@ impl Sheet {
             "end" => { l.done()?; return Ok(true); }
             "sheet" => {
                 let w = l.word()?;
-                self.paper = Paper::ALL.into_iter().find(|p| p.name() == w).ok_or_else(|| format!("{} is no paper", cite(w)))?;
+                self.paper = Paper::ISO.into_iter().chain(Paper::ANSI).find(|p| p.name() == w).ok_or_else(|| format!("{} is no paper", cite(w)))?;
                 l.expect("scale")?;
                 self.scale = l.size()?;
                 l.expect("pen")?;
@@ -160,13 +193,36 @@ impl Sheet {
                 self.general = w.chars().next().filter(|_| w.len() == 1).and_then(General::from_letter).ok_or_else(|| strange(w))?;
                 (self.upright, self.third, self.parts, self.fits) = (l.flag("upright"), l.flag("third"), l.flag("parts"), l.flag("fits"));
                 if l.flag("list") { self.list = l.count()?; }
+                self.unit = if l.flag("inch") { Unit::Inch } else { Unit::Mm };
+                self.both = l.flag("both");
+                self.places = l.places()?;
             }
             "title" => {
                 let w = l.word()?;
-                if w == "page" { (self.title.page, self.title.pages) = (l.count()?, l.count()?); } else {
+                if w == "page" { (self.title.page, self.title.pages) = (l.count()?, l.count()?); } else if w == "field" { let n = l.quoted()?; self.title.more.push((n, l.quoted()?)); } else {
                     let t = l.quoted()?;
                     *field(&mut self.title, w).ok_or_else(|| strange(w))? = t;
                 }
+            }
+            "look" => std::sync::Arc::make_mut(self.template.get_or_insert_default()).read(&mut l)?,
+            "change" => { let mut q = || l.quoted(); let c = Change { letter: q()?, what: q()?, date: q()?, by: q()? }; self.changes.push(c); }
+            "known" => { let id = l.count()?; self.number(id, 0)?; self.known.push((id, l.quoted()?)); }
+            w if id(w, 't').is_some() => {
+                let n = id(w, 't').unwrap_or(0);
+                self.number(n, self.tables.last().map_or(0, |t| t.id.0))?;
+                if self.view(ViewId(n)).is_some() || self.get(SizeId(n)).is_some() { return Err(format!("the number {n} is used twice")); }
+                let what = match l.word()? {
+                    "holes" => { let view = l.view()?; let each = l.flag("each"); let mut zero = vec![]; while l.flag("zero") { zero.push(l.thing()?); } Lists::Holes { view, zero, each } }
+                    "bends" => Lists::Bends { view: l.view()? },
+                    "changes" => Lists::Changes,
+                    "own" => Lists::Own(l.quoted()?),
+                    w => return Err(strange(w)),
+                };
+                let at = if l.flag("at") { Some(Vec2::new(l.number()?, l.number()?)) } else { None };
+                let across = if l.flag("across") { l.count()? } else { 0 };
+                let held = l.flag("held");
+                if held && at.is_none() { return Err("a table that is held needs a place".into()); }
+                self.tables.push(Table { id: TableId(n), what, at, across, held });
             }
             w => match (id(w, 'v'), id(w, 's')) {
                 (Some(n), _) => { self.number(n, self.views.last().map_or(0, |v| v.id.0))?; let v = self.read_view(ViewId(n), &mut l)?; self.views.push(v); }
@@ -205,7 +261,7 @@ impl Sheet {
         l.expect("at")?;
         let at = Vec2::new(l.number()?, l.number()?);
         let scale = if l.flag("scale") { Some(l.size()?) } else { None };
-        let [hidden, smooth, marks, shade, numbers, apart, loose] = ["hidden", "smooth", "marks", "shade", "numbers", "apart", "loose"].map(|w| l.flag(w));
+        let [hidden, smooth, marks, shade, numbers, apart, flat, loose] = ["hidden", "smooth", "marks", "shade", "numbers", "apart", "flat", "loose"].map(|w| l.flag(w));
         let mut breaks = vec![];
         while l.flag("break") { let up = l.flag("up"); breaks.push(Break { up, from: l.number()?, to: l.number()? }); }
         let mut turned = vec![];
@@ -214,7 +270,7 @@ impl Sheet {
             if l.flag("half") { cut.half = Some(match l.word()? { "low" => Half::Low, "high" => Half::High, w => return Err(strange(w)) }); }
             while l.flag("through") { let at = l.thing()?; cut.through.push(Pass { at, until: if l.flag("until") { Some(l.thing()?) } else { None } }); }
         }
-        Ok(View { id, what, at, scale, name, hidden, smooth, marks, shade, numbers, apart, loose, breaks, turned })
+        Ok(View { id, what, at, scale, name, hidden, smooth, marks, shade, numbers, apart, flat, loose, breaks, turned })
     }
 }
 
@@ -255,14 +311,16 @@ fn read_size(id: SizeId, l: &mut Line) -> Result<Size, String> {
     let at = if l.flag("at") { Some(Vec2::new(l.number()?, l.number()?)) } else { None };
     let held = l.flag("held");
     if held && at.is_none() { return Err("a size that is held needs a place".into()); }
-    Ok(Size { id, view, what, tolerance, before, after, all, at, held })
+    let changed = if l.flag("changed") { Some(l.quoted()?) } else { None };
+    let places = l.places()?;
+    Ok(Size { id, view, what, tolerance, before, after, all, at, held, changed, places })
 }
 
-fn fields(t: &Title) -> [(&'static str, &str); 9] {
-    [("title", &t.title), ("number", &t.number), ("revision", &t.revision), ("material", &t.material), ("mass", &t.mass), ("by", &t.by), ("date", &t.date), ("surfaces", &t.surfaces), ("edges", &t.edges)]
+fn fields(t: &Title) -> [(&'static str, &str); 10] {
+    [("title", &t.title), ("number", &t.number), ("revision", &t.revision), ("material", &t.material), ("mass", &t.mass), ("by", &t.by), ("date", &t.date), ("surfaces", &t.surfaces), ("edges", &t.edges), ("tolerances", &t.tolerances)]
 }
 fn field<'a>(t: &'a mut Title, name: &str) -> Option<&'a mut String> {
-    Some(match name { "title" => &mut t.title, "number" => &mut t.number, "revision" => &mut t.revision, "material" => &mut t.material, "mass" => &mut t.mass, "by" => &mut t.by, "date" => &mut t.date, "surfaces" => &mut t.surfaces, "edges" => &mut t.edges, _ => return None })
+    Some(match name { "title" => &mut t.title, "number" => &mut t.number, "revision" => &mut t.revision, "material" => &mut t.material, "mass" => &mut t.mass, "by" => &mut t.by, "date" => &mut t.date, "surfaces" => &mut t.surfaces, "edges" => &mut t.edges, "tolerances" => &mut t.tolerances, _ => return None })
 }
 
 fn point(out: &mut String, p: Vec3) -> std::fmt::Result { write!(out, " {} {} {}", exact(p.x), exact(p.y), exact(p.z)) }
@@ -284,6 +342,79 @@ fn quote(t: &str) -> String {
     for c in t.chars() { match c { '\n' => out.push_str("\\n"), '\r' => out.push_str("\\r"), '"' | '\\' => out.extend(['\\', c]), c => out.push(c) } }
     out.push('"');
     out
+}
+
+impl Template {
+    /// For a file of its own. [`Template::from_text`] gives the same one back.
+    pub fn to_text(&self) -> String { let mut out = String::from("template 1\n"); let _ = self.write(&mut out, ""); out.push_str("end\n"); out }
+    pub fn from_text(text: &str) -> Result<Self, String> {
+        let mut lines = text.lines().zip(1..).filter(|l| !l.0.trim().is_empty());
+        let mut t = Self::default();
+        let Some((head, _)) = lines.next() else { return Err("This template is empty.".into()) };
+        match head.trim_end().strip_prefix("template ").map(str::parse::<u32>) { Some(Ok(1)) => {} Some(Ok(_)) => return Err("This template was saved by a newer version.".into()), _ => return Err("This is no template for drawings.".into()) }
+        let mut end = false;
+        for (l, i) in lines {
+            if end { return Err(format!("Line {i} of this template is damaged: nothing may follow after the end.")); }
+            if l.trim_end() == "end" { end = true; continue; }
+            t.read(&mut Line { rest: l.trim_end() }).map_err(|e| format!("Line {i} of this template is damaged: {e}."))?;
+        }
+        if end { Ok(t) } else { Err("The end of this template is missing.".into()) }
+    }
+
+    fn write(&self, out: &mut String, pre: &str) -> std::fmt::Result {
+        let row = |out: &mut String, l: &[f64]| -> std::fmt::Result { for v in l { write!(out, " {}", exact(*v))?; } out.push('\n'); Ok(()) };
+        let points = |l: &[Vec2]| l.iter().flat_map(|p| [p.x, p.y]).collect::<Vec<_>>();
+        writeln!(out, "{pre}name {}", quote(&self.name))?;
+        if !self.company.is_empty() { writeln!(out, "{pre}company {}", quote(&self.company))?; }
+        if let Some(g) = &self.logo { writeln!(out, "{pre}logo {}", exact(g.wide))?; for e in &g.edges { write!(out, "{pre}edge")?; row(out, &points(e))?; } }
+        for (n, v) in &self.more { writeln!(out, "{pre}field {} {}", quote(n), quote(v))?; }
+        for p in &self.pages {
+            write!(out, "{pre}page")?;
+            row(out, &[p.size.x, p.size.y, p.inner.min.x, p.inner.min.y, p.inner.max.x, p.inner.max.y])?;
+            for k in &p.keep { write!(out, "{pre}keep")?; row(out, &[k.min.x, k.min.y, k.max.x, k.max.y])?; }
+            for (t, pen) in &p.lines {
+                let (n, l) = match t { Trace::Line { a, b } => ("line", vec![a.x, a.y, b.x, b.y]), Trace::Arc { c, r, from, sweep } => ("arc", vec![c.x, c.y, *r, *from, *sweep]), Trace::Ellipse { c, p, q, from, sweep } => ("oval", vec![c.x, c.y, p.x, p.y, q.x, q.y, *from, *sweep]), Trace::Run(l) => ("run", points(l)) };
+                write!(out, "{pre}{n} {}", exact(*pen))?;
+                row(out, &l)?;
+            }
+            for w in &p.words { writeln!(out, "{pre}word {} {} {} {} {} {} {}", exact(w.at.x), exact(w.at.y), exact(w.h), exact(w.turn), exact(w.side), exact(w.room), quote(&w.text))?; }
+        }
+        Ok(())
+    }
+    /// Reads one line.
+    fn read(&mut self, l: &mut Line) -> Result<(), String> {
+        fn numbers<const N: usize>(l: &mut Line) -> Result<[f64; N], String> { let mut v = [0.0; N]; for v in &mut v { *v = l.number()?; } Ok(v) }
+        fn points(l: &mut Line) -> Result<Vec<Vec2>, String> { let mut v = vec![]; while !l.rest.trim().is_empty() { v.push(Vec2::new(l.number()?, l.number()?)); } if v.len() < 2 { return Err("a line needs two ends".into()); } Ok(v) }
+        let rect = |[a, b, c, d]: [f64; 4]| if a <= c && b <= d { Ok(Rect { min: Vec2::new(a, b), max: Vec2::new(c, d) }) } else { Err(String::from("a box is turned inside out")) };
+        let w = l.word()?;
+        match w {
+            "name" => self.name = l.quoted()?,
+            "company" => self.company = l.quoted()?,
+            "logo" => self.logo = Some(Logo { wide: l.size()?, edges: vec![] }),
+            "edge" => { let p = points(l)?; self.logo.as_mut().ok_or("there is no logo yet")?.edges.push(p); }
+            "field" => { let n = l.quoted()?; self.more.push((n, l.quoted()?)); }
+            "page" => { let size = Vec2::new(l.size()?, l.size()?); self.pages.push(Page { size, lines: vec![], words: vec![], inner: rect(numbers(l)?)?, keep: vec![] }); }
+            w => {
+                let p = self.pages.last_mut().ok_or_else(|| strange(w))?;
+                match w {
+                    "keep" => p.keep.push(rect(numbers(l)?)?),
+                    "word" => { let [x, y, h, turn, side, room] = numbers(l)?; if h <= 0.0 { return Err("letters need a height".into()); } p.words.push(Word { at: Vec2::new(x, y), text: l.quoted()?, h, turn, side, room }); }
+                    "line" | "arc" | "oval" | "run" => {
+                        let pen = l.number()?;
+                        let v = Vec2::new;
+                        p.lines.push((match w {
+                            "line" => { let [a, b, c, d] = numbers(l)?; Trace::line(v(a, b), v(c, d)) }
+                            "arc" => { let [x, y, r, from, sweep] = numbers(l)?; if r <= 0.0 { return Err("a circle needs a radius".into()); } Trace::Arc { c: v(x, y), r, from, sweep } }
+                            "oval" => { let [x, y, a, b, c, d, from, sweep] = numbers(l)?; Trace::Ellipse { c: v(x, y), p: v(a, b), q: v(c, d), from, sweep } }
+                            _ => Trace::Run(points(l)?),
+                        }, pen));
+                    }
+                    w => return Err(strange(w)),
+                }
+            }
+        }
+        l.done()
+    }
 }
 
 /// A word of the text in a sentence, cut short if it is long.
@@ -323,6 +454,8 @@ impl<'a> Line<'a> {
         is
     }
     fn done(&mut self) -> Result<(), String> { self.next().map_or(Ok(()), |w| Err(strange(w))) }
+    /// `places 3`, if it is there.
+    fn places(&mut self) -> Result<Option<u8>, String> { if !self.flag("places") { return Ok(None); } let n = self.count()?; u8::try_from(n).ok().filter(|n| *n <= 6).map(Some).ok_or_else(|| format!("nobody writes {n} decimals")) }
     fn view(&mut self) -> Result<ViewId, String> { let w = self.word()?; id(w, 'v').map(ViewId).ok_or_else(|| format!("{} is no view", cite(w))) }
     fn point(&mut self) -> Result<Vec3, String> { Ok(Vec3::new(self.number()?, self.number()?, self.number()?)) }
     fn thing(&mut self) -> Result<Ref, String> {

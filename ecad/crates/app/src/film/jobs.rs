@@ -64,6 +64,7 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::FirstOn => (4.4, "Measure where it says. If it is wrong, it names the part.", first_on),
         Command::Encase => (4.2, "An opening that is off, and what is too tall for the lid, get a mark.", encase),
         Command::Shocks => (4.8, "A spark breaks the chip, unless a diode at the plug leads it away.", shocks),
+        Command::Conducted => (4.8, "The noise on the cable goes below the red line once a filter is at the plug.", conducted),
         Command::Broken => (4.6, "One part after the other breaks, and the list says what happens then.", broken),
         Command::Ages => (4.4, "The shortest line goes first. It says what would help.", ages),
         Command::Plots => (3.8, "Click a wire to see its voltage.", plots),
@@ -89,6 +90,7 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::Blocks => {
             (4.4, "Select a circuit, keep it as a block, and place it again.", blocks)
         }
+        Command::Supplies => (4.2, "Say what goes in and out, choose one, and it is on the page.", supplies),
         Command::Number => (2.8, "Every part gets a number of its own.", number),
         Command::Tidy => (3.0, "The same circuit, easier to read.", tidy),
         Command::Signal => (3.6, "Lights the way of a signal, through all it passes.", signal),
@@ -96,9 +98,12 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::DrawSymbol => (3.8, "Pins, box and lines, drawn by hand.", draw_symbol),
         Command::DrawFootprint => (3.8, "Pads, holes and print, drawn by hand.", draw_footprint),
         Command::AddParts => (3.6, "Choose the files, or drop them on the window.", add_parts),
+        Command::Soldering => (4.4, "Click a value, and all its places light up. Tick what is done.", soldering),
         Command::Buy => (4.2, "Each part with its price, from the shop that has it.", buy),
         Command::Give => (3.8, "Your part goes into the collection, and all can find it.", packs),
         Command::Packs => (3.8, "A pack holds many parts in one file.", packs),
+        Command::Team => (4.4, "One puts a part into the folder, and the others have it.", team),
+        Command::NewerParts => (3.8, "The library has a newer one, and the design takes it in.", newer_part),
         _ => return None,
     })
 }
@@ -951,6 +956,28 @@ fn first_on(s: &mut Stage) {
     s.dot(PLACES[0].0, 11.0, theme::ERROR.fade(0.55 * found));
 }
 
+/// A spectrum on a cable, the limit above which it is too loud, and a coil that brings it below.
+fn conducted(s: &mut Stage) {
+    s.field([10.0, 8.0], [126.0, 64.0], 2.0, theme::GROUND);
+    let quiet = s.since(2.6, 0.7);
+    s.line(&[[10.0, 30.0], [44.0, 40.0], [78.0, 40.0], [78.0, 36.0], [126.0, 36.0]], 1.8, theme::ERROR);
+    let heights = [44.0, 38.0, 33.0, 24.0, 20.0, 23.0, 16.0, 12.0, 14.0, 9.0];
+    for (i, high) in heights.into_iter().enumerate() {
+        let x = 18.0 + 11.0 * i as f32;
+        let up = s.since(0.3 + 0.08 * i as f32, 0.3);
+        let high = high * up * (1.0 - quiet * (0.35 + 0.045 * i as f32));
+        s.line(&[[x, 64.0], [x, 64.0 - high]], 2.2, if quiet > 0.5 { good() } else { theme::TEXT });
+    }
+    // The plug at the left, the converter at the right, and the filter between them.
+    s.line(&[[18.0, 84.0], [112.0, 84.0]], 2.0, front());
+    s.field([8.0, 74.0], [20.0, 94.0], 2.0, theme::CONTROL);
+    chip(s, [114.0, 84.0]);
+    let there = s.since(2.0, 0.4);
+    s.field([54.0, 77.0], [72.0, 91.0], 2.0, Color::hex(0x44506B).fade(there));
+    s.line(&[[40.0, 84.0], [40.0, 94.0]], 2.0, front().fade(there));
+    s.dot([40.0, 88.0], 4.0, good().fade(there));
+}
+
 fn shocks(s: &mut Stage) {
     // Twice the same spark: once into the chip, once past it through a diode to ground.
     board(s, [[14.0, 8.0], [128.0, 88.0]]);
@@ -1306,6 +1333,29 @@ fn circuit(s: &mut Stage, [x, y]: At) {
     s.ground([x + 46.0, y + 16.0]);
 }
 
+fn supplies(s: &mut Stage) {
+    let said = "12 V to 5 V, 3 A";
+    let letters = ((s.t / 0.07) as usize).min(said.len());
+    s.words([10.0, 14.0], &said[..letters], 9.0, theme::TEXT);
+    // Three answers, as long bars where more is lost.
+    for (i, lost) in [16.0, 26.0, 34.0].into_iter().enumerate() {
+        let near = s.since(1.3 + 0.15 * i as f32, 0.4);
+        if near > 0.0 {
+            let (x, is_it) = (10.0 + 42.0 * i as f32, i == 0 && s.t > 2.3);
+            s.field([x, 28.0], [x + 36.0, 52.0], 2.0, theme::TEXT.fade(if is_it { 0.25 } else { 0.08 } * near));
+            s.line(&[[x + 4.0, 44.0], [x + 4.0 + lost * 0.8 * near, 44.0]], WIRE + 1.0, theme::TEXT.fade(near));
+        }
+    }
+    let there = s.since(2.8, 0.5);
+    if there > 0.0 {
+        let body = ink(Ink::Body).fade(there);
+        let (a, b) = ([48.0, 62.0], [92.0, 88.0]);
+        s.line(&[a, [b[0], a[1]], b, [a[0], b[1]], a], 1.6, body);
+        s.line(&[[30.0, 74.0], [48.0, 74.0]], WIRE + 0.4, good().fade(there));
+        s.line(&[[92.0, 74.0], [110.0, 74.0]], WIRE + 0.4, good().fade(there));
+    }
+}
+
 fn blocks(s: &mut Stage) {
     let (a, b) = ([6.0, 8.0], [64.0, 48.0]);
     let way = [(0.1, [50.0, 80.0]), (0.6, a), (0.8, a), (1.5, b), (2.1, b), (3.2, [104.0, 74.0])];
@@ -1452,6 +1502,26 @@ fn add_parts(s: &mut Stage) {
 }
 
 /// Parts go from a list into two parcels, each to the shop that has them.
+/// A line of the list is picked, its places light up, and each turns green once it is done.
+fn soldering(s: &mut Stage) {
+    for i in 0..3usize {
+        let y = 22.0 + 20.0 * i as f32;
+        if i == 1 && s.t > 0.8 {
+            s.field([8.0, y - 7.0], [48.0, y + 7.0], 1.5, front().fade(0.3));
+        }
+        s.line(&[[12.0, y], [32.0 - 6.0 * (i % 2) as f32, y]], 2.4, theme::QUIET);
+    }
+    tick(s, [39.0, 42.0], s.since(3.3, 0.3));
+    board(s, [[54.0, 10.0], [128.0, 76.0]]);
+    let lit = s.since(0.8, 0.3);
+    for (i, [x, y]) in [[66.0, 22.0], [90.0, 22.0], [114.0, 34.0], [70.0, 60.0], [94.0, 62.0], [112.0, 60.0]].into_iter().enumerate() {
+        let is_one = i % 2 == 0;
+        let done = s.since(1.6 + 0.3 * i as f32, 0.3);
+        let color = if is_one { theme::QUIET.mix(front(), lit).mix(good(), done) } else { theme::QUIET };
+        s.field([x - 5.0, y - 3.0], [x + 5.0, y + 3.0], 0.5, color);
+    }
+}
+
 fn buy(s: &mut Stage) {
     for i in 0..4usize {
         let y = 20.0 + 17.0 * i as f32;
@@ -1476,6 +1546,55 @@ fn buy(s: &mut Stage) {
         s.line(&[[113.0, y - 13.0], [113.0, y + 13.0]], 3.0, side.mix(Color::hex(0), 0.25));
         let is_full = s.since(3.5, 0.3);
         tick(s, [113.0, y], is_full);
+    }
+}
+
+/// A folder between two people, each with a part.
+fn team(s: &mut Stage) {
+    let side = Color::hex(0xB08A55);
+    let c = front();
+    let chip = |s: &mut Stage, [x, y]: At| {
+        s.field([x - 7.0, y - 6.0], [x + 7.0, y + 6.0], 1.0, theme::CONTROL);
+        for d in [-4.0, 0.0, 4.0] {
+            s.field([x - 10.0, y + d - 1.0], [x - 7.0, y + d + 1.0], 0.0, c);
+            s.field([x + 7.0, y + d - 1.0], [x + 10.0, y + d + 1.0], 0.0, c);
+        }
+    };
+    for x in [8.0, 96.0] {
+        s.field([x, 14.0], [x + 32.0, 38.0], 1.5, theme::PANEL);
+        s.line(&[[x + 16.0, 38.0], [x + 16.0, 43.0]], 2.0, theme::CONTROL);
+        s.line(&[[x + 8.0, 43.0], [x + 24.0, 43.0]], 2.0, theme::CONTROL);
+    }
+    chip(s, [24.0, 26.0]);
+    let there = s.since(0.8, 0.8);
+    let back = s.since(2.2, 0.8);
+    if there > 0.0 {
+        chip(s, mix([24.0, 26.0], [68.0, 70.0], there));
+    }
+    if back > 0.0 {
+        chip(s, mix([68.0, 70.0], [112.0, 26.0], back));
+    }
+    // The folder hides what is in it.
+    s.field([50.0, 58.0], [66.0, 64.0], 1.0, side.mix(Color::hex(0), 0.2));
+    s.field([50.0, 62.0], [86.0, 86.0], 1.5, side);
+}
+
+/// Two pads become larger, as in the library beside them.
+fn newer_part(s: &mut Stage) {
+    let c = front();
+    let done = s.since(1.8, 0.6);
+    let resistor = |s: &mut Stage, [x, y]: At, w: f32| {
+        s.field([x - 10.0 - w, y - 7.0], [x - 5.0, y + 7.0], 0.5, c);
+        s.field([x + 5.0, y - 7.0], [x + 10.0 + w, y + 7.0], 0.5, c);
+    };
+    s.field([8.0, 26.0], [52.0, 70.0], 1.5, theme::PANEL);
+    resistor(s, [30.0, 48.0], 6.0);
+    for y in [24.0, 48.0, 72.0] {
+        resistor(s, [104.0, y], 6.0 * done);
+    }
+    let going = s.since(1.0, 0.8);
+    if going > 0.0 && going < 1.0 {
+        s.line(&[mix([54.0, 48.0], [80.0, 48.0], going), [54.0, 48.0]], 2.0, theme::TEXT);
     }
 }
 

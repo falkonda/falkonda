@@ -1,6 +1,6 @@
 ---
 name: ecad
-description: Use when somebody wants a circuit board (PCB) or a schematic designed, changed, placed, routed, checked, simulated or made ready for a factory (Gerber), or asks about a KiCad file (.kicad_sch, .kicad_pcb, .kicad_pro) or a design from Altium, Eagle, OrCAD, Allegro, PADS or EasyEDA. Works without a window through the command `ecad` of Falkonda.
+description: Use when somebody wants a circuit board (PCB) or a schematic designed, changed, placed, routed, checked, simulated or made ready for a factory (Gerber), or asks about a KiCad file (.kicad_sch, .kicad_pcb, .kicad_pro) or a design from Altium, Eagle, OrCAD, Allegro, PADS or EasyEDA, or has Gerber files or ODB++ to look at, compare or turn back into a board. Works without a window through the command `ecad` of Falkonda.
 ---
 
 # Boards without a window
@@ -198,10 +198,10 @@ What a part takes is guessed by its size where nobody knows it. Its field `Load`
 heat, on a connector `+5V=2A` is what hangs on it.
 
 `live` shows the lights at the **last** moment only, so for something that blinks look at the table. An
-ATmega328P, STM32F103, STM32F4, nRF52, RP2040, ESP32, ESP32-S3, C3, C6 or H2 runs its real program: `--program FILE.hex` (or
+ATmega328P, STM32F103, STM32F4, nRF52, RP2040, ESP32, ESP32-S2, S3, C3, C6 or H2 runs its real program: `--program FILE.hex` (or
 `.elf`, `.bin`, `.uf2`; on an RP2040, nRF52 or ESP32 but the H2 also `.py`, for which MicroPython is loaded once from its site).
 
-Wi-Fi of an ESP32, ESP32-S3, C3 or C6 works without setup: a simulated router takes the name and password that the program has.
+Wi-Fi of an ESP32, ESP32-S2, S3, C3 or C6 works without setup: a simulated router takes the name and password that the program has.
 `ecad live X.kicad_pcb serve 60` lets the board run for a minute and prints where its web page is. `join serve 60`
 does so for a program that opens a network of its own. The program reaches the internet only with `--internet`:
 ask the user first.

@@ -4,7 +4,7 @@ use crate::app::{App, Command};
 use crate::theme::{self, Color};
 use crate::ui::{Area, Side, id, text};
 use ecad_autoroute::wishes::{ShortVias, Sum, Wishes};
-use ecad_autoroute::{Open, Why, loose_copper, route_as_wished, strip};
+use ecad_autoroute::{Open, loose_copper, route_as_wished, strip};
 use ecad_board::{Board, EditError, NetId};
 use ecad_compute::Compute;
 use ecad_compute::Watch;
@@ -22,6 +22,8 @@ use std::time::{Duration, Instant};
 /// Room around a connection that is shown, in nanometres.
 const AROUND: i32 = 3_000_000;
 const STEP: f32 = 19.0;
+/// No reason why a connection is open is longer.
+const MOST_LINES: usize = 10;
 /// What the change is called.
 const LABEL: &str = "Route all";
 const NORMAL: &str = "Normal vias";
@@ -45,6 +47,8 @@ struct Found {
     wishes: Wishes,
     sum: Sum,
     open: Vec<Open>,
+    /// Why each of them is open, in words.
+    reasons: Vec<String>,
     wanted: usize,
     notes: Vec<String>,
     /// Which pads areas join well, if any.
@@ -62,6 +66,8 @@ struct Found {
     /// Vias in small pads, which the factory has to fill.
     in_pads: usize,
     ground_vias: usize,
+    /// What is not good for its currents and signals although all is joined.
+    faults: Vec<String>,
     took: Duration,
 }
 
@@ -89,6 +95,8 @@ pub struct Outcome {
     /// Shown until the board changes.
     version: usize,
     pub open: Vec<Open>,
+    /// Why each of them is open, in words.
+    pub reasons: Vec<String>,
     pub wanted: usize,
     sum: Sum,
     took: Duration,
@@ -97,6 +105,8 @@ pub struct Outcome {
     ground_vias: usize,
     has_ground: bool,
     lengths: (usize, usize),
+    /// What is not good for its currents and signals although all is joined.
+    pub faults: Vec<String>,
     /// What is wrong with a wish.
     pub notes: Vec<String>,
     /// Which pads areas join well, if any.
@@ -230,8 +240,14 @@ fn work(
     if is_normal {
         board = board.in_place_of(Arc::unwrap_or_clone(own), NORMAL);
     }
+    let mut faults = Vec::new();
+    if is_whole && found.wanted > 0 && found.open.is_empty() && !watch.is_stopped() {
+        watch.begin("looking at currents and signals");
+        faults = ecad_quality::Quality::when_filled(board.clone()).faults.into_iter().map(|f| f.1).collect();
+    }
     let short_vias = ecad_autoroute::short::told(&board, &found.short_vias);
     let short_vias = short_vias.map(|says| Short { says, start: first, again, wishes: wished });
+    let reasons = ecad_autoroute::reasons::of(&board, &rules, &found.open, watch.is_stopped());
     Ok(Found {
         board,
         before: bare,
@@ -247,7 +263,9 @@ fn work(
         areas,
         has_ground,
         lengths,
+        faults,
         open: found.open,
+        reasons,
         wanted: found.wanted as usize,
         took: start.elapsed(),
     })
@@ -322,7 +340,7 @@ impl App {
         if self.auto.is_busy() {
             // A second click is impatience, and no reason to leave the board half done.
             self.panels = true;
-            self.tell("The tracks are being laid already. The panel at the right can stop it".into(), false);
+            self.tell("The tracks are being laid already. The panel at the right can stop it", false);
         } else if self.layouts.route_later() {
             let text = "The tracks come as soon as the parts have their places";
             self.tell(text.to_owned(), false);
@@ -443,6 +461,7 @@ impl App {
         self.auto.outcome = Some(Outcome {
             version,
             open: found.open,
+            reasons: found.reasons,
             wanted: found.wanted,
             sum: found.sum,
             took: found.took,
@@ -451,6 +470,7 @@ impl App {
             ground_vias: found.ground_vias,
             has_ground: found.has_ground,
             lengths: found.lengths,
+            faults: found.faults,
             notes: found.notes,
             strong: found.strong,
             short_vias: found.short_vias,
@@ -593,15 +613,30 @@ impl App {
         rest.cut_top(12.0);
 
         let mut go = None;
+        if o.open.is_empty() && !o.faults.is_empty() {
+            self.ui.text(rest.cut_top(22.0), Side::Left, "Not good for currents and signals yet:", quiet);
+            let list = Area { x: area.x, w: area.w, ..rest };
+            self.ui.scrolled("faults of the tracks", list, |ui, at| {
+                let mut row = Area { h: 200.0, ..at }.inset(theme::PADDING, 0.0);
+                for says in &o.faults {
+                    let used = ui.paragraph(row, &format!("{says}."), 18.0, text(theme::SMALL, theme::WARNING));
+                    row.y += used + 6.0;
+                }
+                row.y - at.y
+            });
+        }
         if !o.open.is_empty() {
             let head = "Still open. A click goes there.";
             self.ui.text(rest.cut_top(22.0), Side::Left, head, quiet);
             let list = Area { x: area.x, w: area.w, ..rest };
             let doc = self.doc.as_ref();
             self.ui.scrolled("open connections", list, |ui, at| {
-                for (i, open) in o.open.iter().enumerate() {
-                    let h = 2.0 * STEP + 10.0;
-                    let area = Area::new(at.x, at.y + i as f32 * h, at.w, h);
+                let mut used = 0.0;
+                for (i, (open, why)) in o.open.iter().zip(&o.reasons).enumerate() {
+                    let why = ui.wrapped(why, at.w - 2.0 * theme::PADDING, MOST_LINES, quiet);
+                    let h = (1 + why.len()) as f32 * STEP + 10.0;
+                    let area = Area::new(at.x, at.y + used, at.w, h);
+                    used += h;
                     if area.bottom() < list.y || area.y > list.bottom() {
                         continue;
                     }
@@ -617,16 +652,11 @@ impl App {
                     let mut inner = area.inset(theme::PADDING, 5.0);
                     let name = doc.map_or(String::new(), |d| d.net_shown(open.net));
                     ui.text(inner.cut_top(STEP), Side::Left, &name, body);
-                    let why = match open.why {
-                        Why::NoRoom => "No room between parts and edges",
-                        Why::Apart(_) => "The wide gap that the rules ask for leaves no way",
-                        Why::Forbidden => "A rule or a wish forbids tracks or vias there",
-                        Why::Crowded if o.stopped => "Not reached before the stop",
-                        Why::Crowded => "No way found past the other tracks",
-                    };
-                    ui.text(inner, Side::Left, why, quiet);
+                    for line in &why {
+                        ui.text(inner.cut_top(STEP), Side::Left, line, quiet);
+                    }
                 }
-                o.open.len() as f32 * (2.0 * STEP + 10.0)
+                used
             });
         }
         if again {

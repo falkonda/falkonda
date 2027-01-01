@@ -7,7 +7,7 @@ those who want control.
 
 ## Change a size
 
-1. Open the board and choose *Route → Rules of this board* (`Shift I`).
+1. Open the board and choose *Route → Design rules* (`Shift I`).
 2. Under **Sizes**, click a number, type a new one and press `Enter`.
 3. Read the top line. It says at once if a factory can't make it, or wants more money.
 4. Press **Route all** for the connections that are missing, or **Start over** to lay all tracks again.

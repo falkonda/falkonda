@@ -48,9 +48,9 @@ MC78 linear - 2
 UA78 linear - 2
 KA78 linear - 2
 LM340 linear - 2
-LM79 linear - 2
-L79 linear - 2
-MC79 linear - 2
+LM79 linear - 1.3
+L79 linear - 1.3
+MC79 linear - 1.3
 7905 linear - 2
 7912 linear - 2
 7915 linear - 2
@@ -65,6 +65,7 @@ MIC5504 linear - 0.16@0.3
 MIC293 linear 1.24 0.4
 SPX3819 linear 1.235 0.4
 ADP3336 linear 1.178 0.2
+ADP1755 linear 0.5 0.105@1.2
 ADP7118 linear 1.2 0.2
 ADP7142 linear 1.2 0.2
 LT1129 linear 3.75 0.4
@@ -74,7 +75,7 @@ LT1763 linear 1.22 0.3
 LT1764 linear 1.21 0.35
 LT1963 linear 1.21 0.35
 TPS7A47 linear 1.4 0.3
-TPS7A49 linear 1.185 0.3
+TPS7A49 linear 1.194 0.3
 TPS73601 linear 1.204 0.1
 TPS748 linear 0.8 0.1
 TPS7 linear - 0.25
@@ -125,6 +126,7 @@ LT8614 switching 0.97 -
 LT8640 switching 0.97 -
 TPS5430 switching 1.221 -
 TPS5450 switching 1.221 -
+TPS54531 switching 0.8 -
 TPS54331 switching 0.8 -
 TPS54360 switching 0.8 -
 TPS54560 switching 0.8 -
@@ -166,6 +168,9 @@ AP3441 switching 0.6 -
 AP62200 switching 0.8 -
 AP62300 switching 0.8 -
 AP63200 switching 0.8 -
+SGM61137 switching 0.6015 -
+SGM61630 switching 0.75 -
+SGM66051 switching 0.495 -
 AP63300 switching 0.8 -
 AOZ1280 switching 0.8 -
 AOZ1282 switching 0.8 -
@@ -186,6 +191,7 @@ AP217 switch - -
 AP218 switch - -
 AP219 switch - -
 STMPS2 switch - -
+TPS25947 switch - 0.0283@1
 TPS20 switch - -
 TPS21 switch - -
 TPS22 switch - -
@@ -261,6 +267,7 @@ LD1086 adjust 1.25 1.3
 LD1085 adjust 1.25 1.3
 LD0186 linear - 1.3
 LD29150 linear 1.23 0.4@1.5
+LD39100 linear 0.8 0.2@1
 LD39015 linear - 0.08@0.15
 LD39150 linear - 0.2@1.5
 LD3985 linear - 0.06@0.15

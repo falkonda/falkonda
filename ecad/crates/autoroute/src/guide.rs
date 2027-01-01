@@ -54,7 +54,7 @@ struct Goal {
 
 impl Goal {
     fn new(q: &Query<'_>, columns: usize, rows: usize, starts: &[(u32, f32)]) -> Goal {
-        let least = |axis: usize| q.costs.layers.iter().map(|l| l[axis]).fold(f32::INFINITY, f32::min) * SQUARE as f32;
+        let least = |axis: usize| q.costs.layers.iter().map(|l| l[axis]).fold(f32::INFINITY, f32::min) * q.costs.least * SQUARE as f32;
         let (across, down) = (least(0), least(1));
         let costs = [across, down, (least(2) * std::f32::consts::SQRT_2).min(across + down)];
         let has_planes = q.planes.as_ref().is_some_and(|p| p.starts.contains(&true));
@@ -130,7 +130,7 @@ impl Guide {
     #[inline]
     fn reach(&mut self, look: &Look<'_>, i: usize, cost: f32) {
         let s = &mut self.squares[i];
-        if s.round > self.round || s.round == self.round && s.left <= cost || look.steps(look.whole(i))[0] == f32::INFINITY {
+        if s.round > self.round || s.round == self.round && s.left <= cost || look.steps(i / (self.columns * self.rows), look.whole(i))[0] == f32::INFINITY {
             return;
         }
         *s = Square { round: self.round, left: cost };
@@ -240,7 +240,7 @@ impl Guide {
                     enough = enough.min(cost + MORE);
                 }
             }
-            let own = look.steps(all);
+            let own = look.steps(layer, all);
             let steps = if q.barred >> layer & 1 == 1 { &[][..] } else { &STEPS[..] };
             for (d, (dx, dy)) in steps.iter().enumerate() {
                 let (nx, ny) = (x as i32 + dx, y as i32 + dy);
@@ -252,7 +252,7 @@ impl Guide {
                 if s.round > self.round || s.round == self.round && s.left <= cost {
                     continue;
                 }
-                let there = look.steps((all as i64 + *dy as i64 * grid.square_columns as i64 + *dx as i64) as usize);
+                let there = look.steps(layer, (all as i64 + *dy as i64 * grid.square_columns as i64 + *dx as i64) as usize);
                 if there[0] == f32::INFINITY {
                     continue;
                 }
@@ -295,7 +295,8 @@ struct Look<'q> {
     top: usize,
     columns: usize,
     rows: usize,
-    steps: &'q [Steps],
+    /// For each layer.
+    steps: Vec<&'q [Steps]>,
     vias: &'q [f32],
     groups: &'q [Group],
     /// So many of them may be used now.
@@ -321,10 +322,10 @@ impl<'q> Look<'q> {
     }
 
     #[inline]
-    fn steps(&self, i: usize) -> Steps {
+    fn steps(&self, layer: usize, i: usize) -> Steps {
         let Query { own, maps, .. } = self.q;
         if !own.is_special(false, i) {
-            return self.steps[i];
+            return self.steps[layer][i - layer * maps.grid.squares()];
         }
         let (wide, neck) = maps.of_net[self.q.net as usize];
         let rough = |slot: usize, map: u16| own.in_square(slot, i, || maps.rough_of(map as usize, i));

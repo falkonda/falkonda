@@ -6,6 +6,7 @@ use crate::touchstone::Touchstone;
 use ecad_sim::Complex;
 use ecad_sim::matrix::{Entries, Entry, Factors, Pattern};
 use rayon::prelude::*;
+use std::fmt::Write;
 use std::f64::consts::TAU;
 use std::sync::Arc;
 
@@ -54,6 +55,9 @@ impl Branch {
         Complex::new(ohms.max(1e-6), omega * self.henries - back)
     }
 }
+
+/// Seconds.
+const SHORT: f64 = 8e-12;
 
 #[derive(Clone, Debug)]
 enum Part {
@@ -145,6 +149,53 @@ impl Network {
         assert!(at.len() == part.ports(), "a point for each port");
         let points = at.iter().copied().chain([ground]).collect();
         self.parts.push((Part::Measured(part), points));
+    }
+
+    /// The same with lines that lose nothing and are at every frequency what they are at `hertz`, as other programs have
+    /// them. `None` if tracks run side by side in it, or a part was measured.
+    pub fn without_loss(&self, hertz: f64) -> Option<Network> {
+        let one = |(part, points): &(Part, Vec<Node>)| {
+            let part = match part {
+                Part::Line { line, metres } if self.lines[*line].tracks() == 1 => {
+                    let (ohms, along) = self.lines[*line].at(hertz).single();
+                    Part::Ideal(ohms.re, metres * along.im / (TAU * hertz))
+                }
+                Part::Line { .. } | Part::Measured(_) => return None,
+                other => other.clone(),
+            };
+            Some((part, points.clone()))
+        };
+        let parts = self.parts.iter().map(one).collect::<Option<_>>()?;
+        Some(Network { points: self.points, lines: Vec::new(), parts })
+    }
+
+    /// Lines of a SPICE circuit with a node `n1` for the first point. Only for a network [without loss](Self::without_loss).
+    pub fn spice(&self) -> Option<String> {
+        let node = |n: Node| if n == GROUND { "0".to_owned() } else { format!("n{n}") };
+        let mut out = String::new();
+        for (i, (part, points)) in self.parts.iter().enumerate() {
+            let (a, b) = (node(points[0]), node(points[1]));
+            let _ = match part {
+                // Other programs go by steps as short as their shortest line. A coil and two capacitors do for these.
+                Part::Ideal(ohms, seconds) if *seconds < SHORT => {
+                    let (coil, half) = (ohms * seconds, seconds / ohms / 2.0);
+                    writeln!(out, "L{i} {a} {b} {coil:.6e}\nC{i}a {a} 0 {half:.6e}\nC{i}b {b} 0 {half:.6e}")
+                }
+                Part::Ideal(ohms, seconds) => writeln!(out, "T{i} {a} 0 {b} 0 Z0={ohms:.6e} TD={seconds:.6e}"),
+                Part::Branch(p) => {
+                    let coil = p.henries.max(1e-15);
+                    let ohms = p.ohms.max(1e-6);
+                    match p.farads {
+                        Some(c) if p.henries == 0.0 && p.ohms == 0.0 => writeln!(out, "C{i} {a} {b} {c:.6e}"),
+                        Some(c) => writeln!(out, "R{i} {a} x{i} {ohms:.6e}\nL{i} x{i} y{i} {coil:.6e}\nC{i} y{i} {b} {c:.6e}"),
+                        None if p.henries == 0.0 => writeln!(out, "R{i} {a} {b} {ohms:.6e}"),
+                        None => writeln!(out, "R{i} {a} x{i} {ohms:.6e}\nL{i} x{i} {b} {coil:.6e}"),
+                    }
+                }
+                Part::Line { .. } | Part::Measured(_) => return None,
+            };
+        }
+        Some(out)
     }
 
     /// The network with something at its ports, ready to be solved at any frequency.

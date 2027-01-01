@@ -7,6 +7,7 @@
 //! nodes have the cosine and the sine of its angle, as seen from its coils.
 
 use super::Feel;
+use super::shaft::Grip;
 use super::wired::{Catch, Fit, Output};
 use ecad_chips::steps::{RESET, SLEEP, Stepping};
 use crate::element::{Curve, Does, End};
@@ -123,6 +124,8 @@ pub(crate) struct Motor {
     pub open: Vec<u32>,
     /// Diodes against that, by what is at both ends.
     catches: Vec<[End; 2]>,
+    /// Its shaft moves something outside of the board.
+    pub is_joined: bool,
 }
 
 /// A plug that may be for a servo.
@@ -502,7 +505,7 @@ pub(crate) fn find(
         }
         let mut motor = Motor {
             part, sort, made, coils, tacho, pace,
-            says: String::new(), open: Vec::new(), catches: Vec::new(),
+            says: String::new(), open: Vec::new(), catches: Vec::new(), is_joined: false,
         };
         for (pad, side) in &own {
             motor.catch(view, elements, *pad, side);
@@ -574,7 +577,7 @@ impl Motor {
     }
 
     /// Whether where its rotor points to matters.
-    fn has_angle(&self) -> bool {
+    pub(super) fn has_angle(&self) -> bool {
         matches!(self.sort, Sort::Stepper | Sort::Phases) || self.tacho.is_some()
     }
 
@@ -622,10 +625,14 @@ impl Motor {
             Sort::Stepper => 16.0 / MAKES * self.made.volts,
             _ => STANDS * self.made.volts,
         };
+        let holds = match self.is_joined {
+            true => String::new(),
+            false => format!("Bmo{m}f mo{m}w 0 I=v(mo{m}f)*tanh(v(mo{m}w)/{still:e})\n"),
+        };
         let _ = writeln!(
             out,
             "Bmo{m}t 0 mo{m}w I={}\nCmo{m}w mo{m}w 0 {:e} IC=0\nRmo{m}w mo{m}w 0 {:e}\n\
-             Imo{m}f 0 mo{m}f 1\nRmo{m}f mo{m}f 0 {:e}\nBmo{m}f mo{m}w 0 I=v(mo{m}f)*tanh(v(mo{m}w)/{still:e})\n\
+             Imo{m}f 0 mo{m}f 1\nRmo{m}f mo{m}f 0 {:e}\n{holds}\
              Imo{m}q 0 mo{m}q 1\nRmo{m}q mo{m}q 0 {:e}",
             torque.join("+"),
             figures.farads,
@@ -633,6 +640,9 @@ impl Motor {
             figures.brakes,
             figures.turn
         );
+        if self.is_joined {
+            self.write_burden(out);
+        }
         if self.sort == Sort::Fan {
             // Air takes the square of the speed.
             let Made { volts, amps, .. } = self.made;
@@ -679,7 +689,7 @@ impl Motor {
         }
     }
 
-    fn figures(&self, is_in: bool) -> Figures {
+    pub(super) fn figures(&self, is_in: bool) -> Figures {
         let Made { volts, amps, speed, load } = self.made;
         let load = load / 100.0;
         let ohms = volts / amps;
@@ -709,7 +719,7 @@ impl Motor {
     }
 
     /// Electrical turns for one of its axis.
-    fn pairs(&self) -> f64 {
+    pub(super) fn pairs(&self) -> f64 {
         match self.sort {
             Sort::Stepper => self.made.speed / 4.0,
             Sort::Phases => PAIRS,
@@ -743,13 +753,13 @@ impl Motor {
 
 /// What stands for it in the circuit.
 #[derive(Clone, Copy, Debug)]
-struct Figures {
+pub(super) struct Figures {
     ohms: f64,
     henries: f64,
-    farads: f64,
+    pub farads: f64,
     brakes: f64,
     /// Electrical radians a second for each volt that it makes.
-    turn: f64,
+    pub turn: f64,
     damps: f64,
 }
 
@@ -779,6 +789,8 @@ pub(crate) struct Spin {
     before: (f64, f64),
     since: (f64, f64),
     squares: Vec<f64>,
+    /// What hangs on its shaft.
+    pub grip: Option<Grip>,
 }
 
 impl Spin {
@@ -809,6 +821,7 @@ impl Spin {
             before: (0.0, 0.0),
             since: (0.0, 0.0),
             squares: vec![0.0; motor.coils.len()],
+            grip: Grip::new(&motor, circuit),
             motor,
         })
     }
@@ -819,11 +832,27 @@ impl Spin {
         self.ohms.iter().for_each(|e| circuit.set(*e, f.ohms));
         self.iron.iter().for_each(|e| circuit.set(*e, (IRON * f.ohms).min(OUT)));
         self.henries.iter().for_each(|e| circuit.resize(*e, f.henries));
-        circuit.resize(self.farads, f.farads);
+        let (farads, _) = self.grip.as_ref().map_or((0.0, 0.0), |g| g.adds(&self.motor));
+        circuit.resize(self.farads, f.farads + farads);
         circuit.set(self.damps, f.damps);
-        circuit.set(self.brakes, f.brakes);
+        self.brake(circuit);
         circuit.set(self.turn, f.turn);
         self.turn_now = f.turn;
+    }
+
+    /// Tells the circuit what brakes it.
+    pub fn brake(&self, circuit: &mut ecad_sim::Live) {
+        let (_, amps) = self.grip.as_ref().map_or((0.0, 0.0), |g| g.adds(&self.motor));
+        circuit.nudge(self.brakes, self.motor.figures(self.is_in).brakes + amps);
+    }
+
+    /// The node whose voltage stands for its speed, and the electrical radians since the start.
+    pub fn speed_node(&self) -> usize {
+        self.speed
+    }
+
+    pub fn gone(&self) -> f64 {
+        self.gone
     }
 
     /// Its coils and its speed needn't be as exact as signals: a thousandth is still less than one sees.

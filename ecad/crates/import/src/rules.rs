@@ -1,4 +1,4 @@
-use crate::board::{Board, Copper, Pad, PadKind, Stack};
+use crate::board::{Via, Board, Copper, Pad, PadKind, Stack};
 use ecad_board::{Layer, LayerSet};
 use ecad_geom::Nm;
 use std::collections::{BTreeMap, HashMap};
@@ -43,11 +43,16 @@ impl Minimum {
         let pads = || board.footprints.iter().flat_map(|f| &f.pads);
         let ring = |pad: &Pad| {
             let hole = pad.hole.filter(|_| pad.kind == PadKind::ThroughHole)?.size;
-            let Stack::Same(Copper { size, .. }) = &pad.copper else { return None };
-            Some((size.x - hole.x).min(size.y - hole.y) / 2)
+            let least = |c: &Copper| (c.size.x - hole.x).min(c.size.y - hole.y) / 2;
+            match &pad.copper {
+                Stack::Same(c) => Some(least(c)),
+                Stack::FrontInnerBack { front, inner, back } => [front, inner, back].map(least).into_iter().min(),
+                Stack::Custom(all) => all.iter().map(|(_, c)| least(c)).min(),
+            }
         };
         let vias = &board.vias;
-        let rings = vias.iter().map(|v| (v.size - v.hole) / 2).chain(pads().filter_map(ring));
+        let least = |v: &Via| v.sizes.iter().map(|s| s.1).chain([v.size]).min().unwrap_or(v.size);
+        let rings = vias.iter().map(|v| (least(v) - v.hole) / 2).chain(pads().filter_map(ring));
         let holes = pads().filter_map(|p| p.hole).map(|h| h.size.x.min(h.size.y));
         let holes = holes.chain(vias.iter().map(|v| v.hole));
         let lower = |limit: &mut Option<Nm>, usual: Nm, least: Option<Nm>| {
@@ -57,7 +62,7 @@ impl Minimum {
         };
         lower(&mut self.annular_ring, 100_000, rings.min());
         lower(&mut self.hole, 300_000, holes.min());
-        lower(&mut self.via_diameter, 500_000, vias.iter().map(|v| v.size).min());
+        lower(&mut self.via_diameter, 500_000, vias.iter().map(least).min());
     }
 }
 
@@ -252,7 +257,7 @@ mod tests {
     fn classes_get_the_vias_of_their_nets() {
         use crate::board::{Unconnected, Via};
         use ecad_geom::Pt;
-        let via = |net, size, micro| Via { net, size, hole: size / 2, top: Layer::F_CU, bottom: if micro { Layer::F_CU } else { Layer::B_CU }, micro, position: Pt::default(), sizes: Vec::new(), locked: false, tented: (None, None), filled: false, capped: false, unconnected: Unconnected::Keep, group: None };
+        let via = |net, size, micro| Via { net, size, hole: size / 2, joined: Default::default(), top: Layer::F_CU, bottom: if micro { Layer::F_CU } else { Layer::B_CU }, micro, position: Pt::default(), sizes: Vec::new(), locked: false, tented: (None, None), filled: false, capped: false, unconnected: Unconnected::Keep, group: None };
         let vias = vec![via(0, 500, false), via(0, 500, false), via(0, 700, false), via(1, 400, false), via(2, 500, false), via(0, 300, true)];
         let board = Board { nets: ["A", "B", "C"].map(String::from).to_vec(), vias, ..Board::default() };
         let class = |net: &str| NetClass { nets: vec![net.into()], ..NetClass::default() };

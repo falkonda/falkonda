@@ -1,6 +1,7 @@
 //! "Rules of this board": sizes of tracks, gaps and vias, net classes, and the limits of the check. Good values are
 //! filled in, each says why it is so, and the page says at once which board house can make them.
 
+use ecad_say::{Said, say, word};
 use crate::app::{App, Command};
 use crate::document::Document;
 use crate::facts::Unit;
@@ -27,7 +28,7 @@ const GAP: f32 = 7.0;
 const FIELD: f32 = 84.0;
 const NAME: f32 = 150.0;
 /// The name of the change in the list of what can be undone.
-const CHANGE: &str = "Change the rules";
+const CHANGE: &str = word!("Change the rules");
 
 /// The parts of the page, so that each fits on a screen.
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
@@ -38,8 +39,8 @@ enum Tab {
     Limits,
 }
 
-const TABS: [(Tab, &str); 3] =
-    [(Tab::Sizes, "Sizes"), (Tab::Classes, "Net classes"), (Tab::Limits, "Limits")];
+const TABS: [(Tab, Said); 3] =
+    [(Tab::Sizes, say!("Sizes")), (Tab::Classes, say!("Net classes")), (Tab::Limits, say!("Limits"))];
 
 /// What can be typed over.
 #[derive(Clone, PartialEq, Debug)]
@@ -91,8 +92,8 @@ impl Known {
 enum Pressed {
     Close,
     /// With words that say what else changed.
-    Set(Sizes, Option<String>),
-    Wrong(String),
+    Set(Sizes, Option<Said>),
+    Wrong(Said),
     Route {
         again: bool,
     },
@@ -123,7 +124,7 @@ impl App {
     }
 
     /// Lets the board go by other rules, as a change that can be undone.
-    fn go_by(&mut self, sizes: &Sizes, note: Option<String>) {
+    fn go_by(&mut self, sizes: &Sizes, note: Option<Said>) {
         if self.refuses() {
             return;
         }
@@ -166,7 +167,7 @@ impl Document {
 }
 
 /// Who can make a board with these sizes, in one line, and whether that is bad news.
-fn makers(sizes: &Sizes, sort: Sort) -> (String, bool) {
+fn makers(sizes: &Sizes, sort: Sort) -> (Said, bool) {
     let mut names: [Vec<&str>; 3] = Default::default();
     for f in FACTORIES {
         let i = match f.judge(sizes, sort) {
@@ -178,9 +179,9 @@ fn makers(sizes: &Sizes, sort: Sort) -> (String, bool) {
         names[i].push(f.name);
     }
     let [can, dearer, not] = &names;
-    let words = [("Can be made by", can), ("Costs more at", dearer), ("Too fine for", not)];
+    let words = [(say!("Can be made by"), can), (say!("Costs more at"), dearer), (say!("Too fine for"), not)];
     let words = words.iter().filter(|w| !w.1.is_empty());
-    let line = words.map(|(w, all)| format!("{w} {}.", all.join(", "))).collect::<Vec<_>>().join(" ");
+    let line = Said::join(words.map(|(w, all)| say!("{w} {}.", all.join(", "))), " ");
     (line, can.is_empty())
 }
 
@@ -195,19 +196,19 @@ impl Ruled {
         let words = line.text().trim().to_owned();
         let mut new = sizes.clone();
         let length = || {
-            let nm = measure::length(&words, unit).ok_or(format!("{words} is no length"));
+            let nm = measure::length(&words, unit).ok_or(say!("{words} is no length"));
             nm.map(|nm| f64::from(nm) / 1e6)
         };
         let done = match &what {
             What::Size(class, size) => {
                 let value = if words.is_empty() { Ok(None) } else { length().map(Some) };
-                value.and_then(|v| new.set(class, *size, v))
+                value.and_then(|v| new.set(class, *size, v).map_err(Said::from))
             }
             What::Limit(of) => {
                 let value = if words.is_empty() { Ok(of.usual()) } else { length() };
-                value.and_then(|v| new.set_limit(*of, v)).map(|()| None)
+                value.and_then(|v| new.set_limit(*of, v).map_err(Said::from)).map(|()| None)
             }
-            What::Name(old) => new.rename_class(old, &words).map(|()| {
+            What::Name(old) => new.rename_class(old, &words).map_err(Said::from).map(|()| {
                 if self.class.as_ref() == Some(old) {
                     self.class = Some(words.clone());
                 }
@@ -219,13 +220,13 @@ impl Ruled {
                     .map(|n| n.trim().to_owned())
                     .filter(|n| !n.is_empty())
                     .collect();
-                new.add_nets(class, &nets).map(|()| None)
+                new.add_nets(class, &nets).map(|()| None).map_err(Said::from)
             }
         };
         match done {
             Err(words) => Some(Pressed::Wrong(words)),
             Ok(_) if new == *sizes => None,
-            Ok(note) => Some(Pressed::Set(new, note)),
+            Ok(note) => Some(Pressed::Set(new, note.map(Said::from))),
         }
     }
 
@@ -258,7 +259,7 @@ impl Ruled {
         ui: &mut Ui,
         field: Area,
         what: What,
-        shown: &str,
+        shown: &Said,
         is_own: bool,
         sizes: &Sizes,
         unit: Unit,
@@ -296,8 +297,8 @@ impl Ruled {
             let out = self.settle(sizes, unit);
             let bare = match (&what, is_length) {
                 (What::Nets(_), _) => "",
-                (_, true) => shown.trim_end_matches(unit.name()).trim_end(),
-                _ => shown,
+                (_, true) => shown.english().trim_end_matches(unit.name()).trim_end(),
+                _ => shown.english(),
             };
             self.typing = Some((what, Line::new(bare.to_owned())));
             return out;
@@ -323,7 +324,7 @@ impl Ruled {
         let warning = text(theme::SMALL, theme::WARNING);
         let mut rest = area;
         let mut pressed = None;
-        if ui.closable(rest.cut_top(theme::HEAD_ROW), "Rules of this board", "", "close rules") {
+        if ui.closable(rest.cut_top(theme::HEAD_ROW), crate::app::Command::Rules.name(), "", "close rules") {
             pressed = Some(Pressed::Close);
         }
         rest.cut_top(8.0);
@@ -333,17 +334,17 @@ impl Ruled {
         let main = foot.cut_top(theme::BUTTON);
         foot.cut_top(GAP);
         let half = Area { w: (foot.w - GAP) / 2.0, h: theme::BUTTON, ..foot };
-        if ui.side_button("rules to wishes", half, "What I want") {
+        if ui.side_button("rules to wishes", half, say!("What I want")) {
             pressed = Some(Pressed::Wishes);
         }
         if busy {
-            ui.text(main, Side::Left, "Laying the tracks", small);
+            ui.text(main, Side::Left, say!("Laying the tracks"), small);
         } else {
-            if ui.main_button("Route all", main) {
+            if ui.main_button(say!("Route all"), main) {
                 pressed = Some(Pressed::Route { again: false });
             }
             let other = Area { x: half.right() + GAP, ..half };
-            if ui.side_button("rules again", other, "Start over") {
+            if ui.side_button("rules again", other, say!("Start over")) {
                 pressed = Some(Pressed::Route { again: true });
             }
         }
@@ -352,7 +353,7 @@ impl Ruled {
         tabs = tabs.inset(2.0, 2.0);
         let wide = tabs.w / TABS.len() as f32;
         for (tab, label) in TABS {
-            if ui.button(&format!("rules {label}"), tabs.cut_left(wide), label, self.tab == tab) {
+            if ui.button(&format!("rules {}", label.english()), tabs.cut_left(wide), label, self.tab == tab) {
                 pressed = self.settle(&sizes, unit).or(pressed);
                 self.tab = tab;
             }
@@ -373,22 +374,22 @@ impl Ruled {
         ui.scrolled(&format!("rules {tab:?}"), rest, |ui, at| {
             let mut y = at.y;
             let inner = |y: f32| Area::new(at.x + 14.0, y, at.w - 28.0, 1e4);
-            let says = |ui: &mut Ui, y: &mut f32, words: &str, style| {
+            let says = |ui: &mut Ui, y: &mut f32, words: Said, style| {
                 *y += ui.paragraph(inner(*y), words, STEP, style) + GAP;
             };
-            let head = |ui: &mut Ui, y: &mut f32, words: &str| {
+            let head = |ui: &mut Ui, y: &mut f32, words: Said| {
                 *y += GAP;
                 ui.text(Area { h: 22.0, ..inner(*y) }, Side::Left, words, body.semibold());
                 *y += 26.0;
             };
             for words in &known.tight {
-                says(ui, &mut y, words, warning);
+                says(ui, &mut y, words.clone().into(), warning);
             }
 
             if tab == Tab::Sizes {
-            says(ui, &mut y, "Good values are filled in. The router, your own tracks, the check and KiCad go by them.", small);
+            says(ui, &mut y, say!("Good values are filled in. The router, your own tracks, the check and KiCad go by them."), small);
             if !board.tracks.is_empty() {
-                says(ui, &mut y, "Tracks that lie already stay as they are. Start over lays them anew.", small);
+                says(ui, &mut y, say!("Tracks that lie already stay as they are. Start over lays them anew."), small);
             }
             for size in Size::ALL.into_iter().filter(|s| shows(s.is_laser())) {
                 let mut row = Area { h: theme::BUTTON, ..inner(y) };
@@ -397,30 +398,30 @@ impl Ruled {
                 ui.text(row, Side::Left, size.name(), body);
                 let what = What::Size(ALL_NETS.to_owned(), size);
                 let shown = length(sizes.get(ALL_NETS, size));
-                pressed = self.field(ui, field, what, &shown, true, &sizes, unit).or(pressed.take());
-                says(ui, &mut y, &why(&sizes, ALL_NETS, size), small);
+                pressed = self.field(ui, field, what, &Said::name(shown), true, &sizes, unit).or(pressed.take());
+                says(ui, &mut y, why(&sizes, ALL_NETS, size).clone().into(), small);
             }
 
-            head(ui, &mut y, "Who can make it");
+            head(ui, &mut y, say!("Who can make it"));
             for f in FACTORIES {
                 let is_chosen = f.is_chosen(&sizes, sort);
                 let verdict = f.judge(&sizes, sort);
                 let (word, more, style) = match &verdict {
-                    Verdict::Fine => ("yes", "", small),
-                    Verdict::Limits(w) => ("yes, with its limits", w.as_str(), small),
-                    Verdict::Dearer(w) => ("costs more", w.as_str(), warning),
-                    Verdict::No(w) => ("no", w.as_str(), warning),
-                    Verdict::Unknown => ("not known", "Its page says nothing about such boards.", small),
+                    Verdict::Fine => (say!("yes"), Said::default(), small),
+                    Verdict::Limits(w) => (say!("yes, with its limits"), Said::known(w.clone()), small),
+                    Verdict::Dearer(w) => (say!("costs more"), Said::known(w.clone()), warning),
+                    Verdict::No(w) => (say!("no"), Said::known(w.clone()), warning),
+                    Verdict::Unknown => (say!("not known"), say!("Its page says nothing about such boards."), small),
                 };
                 let mut row = Area { h: theme::BUTTON, ..inner(y) };
                 y += theme::BUTTON + 2.0;
                 let button = row.cut_right(FIELD);
                 if is_chosen {
                     ui.text(button, Side::Right, "chosen", body.semibold());
-                } else if verdict != Verdict::Unknown && ui.side_button(&format!("factory {}", f.name), button, "Take limits") {
+                } else if verdict != Verdict::Unknown && ui.side_button(&format!("factory {}", f.name), button, say!("Take limits")) {
                     let mut new = sizes.clone();
                     if f.apply(&mut new, sort).is_some() {
-                        let note = format!("The limits are those of {} now. What it can't make has grown", f.name);
+                        let note = say!("The limits are those of {} now. What it can't make has grown", f.name);
                         pressed = Some(Pressed::Set(new, Some(note)));
                     }
                 }
@@ -432,11 +433,11 @@ impl Ruled {
                 }
             }
             let read = FACTORIES[0].read;
-            says(ui, &mut y, &format!("From their own pages, read on {read}. Prices and limits change, so look there before you order."), small);
+            says(ui, &mut y, say!("From their own pages, read on {read}. Prices and limits change, so look there before you order."), small);
 
             }
             if tab == Tab::Classes {
-            says(ui, &mut y, "Other sizes for some nets, such as wide tracks for a motor. The upper class goes before the lower one.", small);
+            says(ui, &mut y, say!("Other sizes for some nets, such as wide tracks for a motor. The upper class goes before the lower one."), small);
             for class in sizes.classes() {
                 let done = self.class(ui, at, &mut y, &class, &known, &sizes, &picked, unit, shows(true));
                 pressed = done.or(pressed.take());
@@ -444,7 +445,7 @@ impl Ruled {
             y += GAP;
             let row = Area { h: theme::BUTTON, ..inner(y) };
             y += theme::BUTTON + GAP;
-            let label = if picked.is_empty() { "New net class".to_owned() } else { format!("New class for {}", said(&picked)) };
+            let label = if picked.is_empty() { say!("New net class") } else { say!("New class for {}", said(&picked)) };
             if ui.side_button("new class", row, &label) {
                 let mut new = sizes.clone();
                 if let Ok(name) = new.add_class(&sizes.free_name())
@@ -456,20 +457,20 @@ impl Ruled {
                 }
             }
             if picked.is_empty() {
-                says(ui, &mut y, "Select tracks or pads first, and it is for their nets.", small);
+                says(ui, &mut y, say!("Select tracks or pads first, and it is for their nets."), small);
             }
 
             }
             if tab == Tab::Limits {
-            says(ui, &mut y, "The check calls anything beyond these a mistake, and the router keeps to them.", small);
+            says(ui, &mut y, say!("The check calls anything beyond these a mistake, and the router keeps to them."), small);
             for of in Limit::ALL.into_iter().filter(|l| shows(l.is_laser())) {
                 let mut row = Area { h: theme::BUTTON, ..inner(y) };
                 y += theme::BUTTON + 2.0;
                 let field = row.cut_right(FIELD);
                 ui.text(row, Side::Left, of.name(), body);
                 let shown = length(sizes.limit(of).max(0.0));
-                pressed = self.field(ui, field, What::Limit(of), &shown, true, &sizes, unit).or(pressed.take());
-                says(ui, &mut y, why_limit(of), small);
+                pressed = self.field(ui, field, What::Limit(of), &Said::name(shown), true, &sizes, unit).or(pressed.take());
+                says(ui, &mut y, why_limit(of).to_owned().into(), small);
             }
             }
             y - at.y
@@ -507,7 +508,7 @@ impl Ruled {
         }
         row = row.inset(14.0, 0.0);
         let count = known.nets.get(&class.name).copied().unwrap_or(0);
-        let note = if count == 1 { "1 net".to_owned() } else { format!("{count} nets") };
+        let note = if count == 1 { say!("1 net") } else { say!("{count} nets") };
         let note_room = row.cut_right(ui.width(&note, small) + 8.0);
         ui.text(note_room, Side::Right, &note, small);
         ui.text(row, Side::Left, &class.name, if is_open { body.semibold() } else { body });
@@ -521,17 +522,17 @@ impl Ruled {
                 .zip(class.sizes)
                 .filter_map(|(s, v)| Some(format!("{} {}", s.name(), unit.length(v? * 1e6))));
             let own = own.collect::<Vec<_>>().join(", ");
-            let words = "The app worked this out by itself, from the layers and the parts. A class of your own goes before it.";
-            let words = if own.is_empty() { words.to_owned() } else { format!("{own}. {words}") };
+            let words = say!("The app worked this out by itself, from the layers and the parts. A class of your own goes before it.");
+            let words = if own.is_empty() { words } else { say!("{own}. {words}") };
             *y += ui.paragraph(inner(*y), &words, STEP, small) + GAP;
             return None;
         }
         let mut row = Area { h: theme::BUTTON, ..inner(*y) };
         *y += theme::BUTTON + GAP;
         let field = row.cut_right(NAME);
-        ui.text(row, Side::Left, "Name", body);
+        ui.text(row, Side::Left, say!("Name"), body);
         pressed = self
-            .field(ui, field, What::Name(class.name.clone()), &class.name, true, sizes, unit)
+            .field(ui, field, What::Name(class.name.clone()), &Said::name(class.name.clone()), true, sizes, unit)
             .or(pressed);
         for (size, own) in
             Size::ALL.into_iter().zip(class.sizes).filter(|(s, _)| has_lasers || !s.is_laser())
@@ -542,9 +543,9 @@ impl Ruled {
             ui.text(row, Side::Left, size.name(), body);
             let shown = unit.length(sizes.get(&class.name, size) * 1e6);
             let what = What::Size(class.name.clone(), size);
-            pressed = self.field(ui, field, what, &shown, own.is_some(), sizes, unit).or(pressed);
+            pressed = self.field(ui, field, what, &Said::name(shown), own.is_some(), sizes, unit).or(pressed);
         }
-        let words = "What is grey is as for all nets. Empty a field to go back to that.";
+        let words = say!("What is grey is as for all nets. Empty a field to go back to that.");
         *y += ui.paragraph(inner(*y), words, STEP, small) + GAP;
         for (i, pattern) in class.nets.iter().enumerate() {
             let mut row = Area { h: theme::ROW, ..inner(*y) };
@@ -560,25 +561,25 @@ impl Ruled {
         let mut row = Area { h: theme::BUTTON, ..inner(*y) };
         *y += theme::BUTTON + GAP;
         let field = row.cut_right(NAME);
-        ui.text(row, Side::Left, "Add nets", body);
+        ui.text(row, Side::Left, say!("Add nets"), body);
         pressed = self
-            .field(ui, field, What::Nets(class.name.clone()), "names, or USB_*", false, sizes, unit)
+            .field(ui, field, What::Nets(class.name.clone()), &say!("names, or USB_*"), false, sizes, unit)
             .or(pressed);
         let new: Vec<String> = picked.iter().filter(|n| !class.nets.contains(n)).cloned().collect();
         if !new.is_empty() {
             let row = Area { h: theme::BUTTON, ..inner(*y) };
             *y += theme::BUTTON + GAP;
-            if ui.side_button("picked into class", row, &format!("Add {}", said(&new))) {
+            if ui.side_button("picked into class", row, &say!("Add {}", said(&new))) {
                 let mut all = sizes.clone();
                 pressed = match all.add_nets(&class.name, &new) {
                     Ok(()) => Some(Pressed::Set(all, None)),
-                    Err(words) => Some(Pressed::Wrong(words)),
+                    Err(words) => Some(Pressed::Wrong(words.into())),
                 };
             }
         }
         let row = Area { h: theme::BUTTON, ..inner(*y) };
         *y += theme::BUTTON + 2.0 * GAP;
-        if ui.side_button("remove class", row, "Remove this class") {
+        if ui.side_button("remove class", row, say!("Remove this class")) {
             let mut new = sizes.clone();
             new.remove_class(&class.name);
             self.class = None;

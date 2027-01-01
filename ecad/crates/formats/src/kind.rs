@@ -2,7 +2,7 @@
 
 use crate::library::PIECES;
 use crate::partner::{copies, partner};
-use crate::{find, is_piece, orcad, read_library, twin};
+use crate::{find, is_library, is_piece, orcad, read_library, twin};
 use std::fs::{self, File};
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
@@ -17,7 +17,16 @@ pub enum Kind {
     Own,
     /// A file of a program that we cannot read, by the name of the program.
     Other(&'static str),
+    /// A file for a factory, such as a Gerber file. All in a folder are one board.
+    Factory(ecad_gerber::open::Kind),
 }
+
+/// Endings of large or common files that no factory gets, so that they are not even opened.
+const NEVER: &[&str] = &[
+    "step", "stp", "wrl", "stl", "pdf", "png", "jpg", "jpeg", "gif", "svg", "bmp", "exe", "dll", "so", "o", "a",
+    "rlib", "json", "html", "js", "ts", "rs", "cpp", "h", "hpp", "py", "docx", "xlsx", "pptx", "mp3", "mp4", "mov",
+    "avi", "mkv", "iso", "kicad_sym", "kicad_mod", "kicad_pro",
+];
 
 /// Which files belong to a design besides the one that was asked for.
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
@@ -30,18 +39,14 @@ pub struct Files {
 
 /// The endings of parts libraries.
 const LIBRARIES: &[&str] =
-    &["schlib", "pcblib", "intlib", "lbr", "olb", "elibz", "elibz2", "esym", "efoo", "dra"];
+    &["schlib", "pcblib", "intlib", "lbr", "olb", "elibz", "elibz2", "esym", "efoo", "dra", "eli", "lia"];
 
 /// Endings that only one program has, or that say something else in the files we know.
 const OTHERS: &[(&str, &str)] = &[
     ("brd", "Allegro"),
     ("mcm", "Allegro"),
     ("max", "OrCAD Layout"),
-    ("dip", "DipTrace"),
-    ("dch", "DipTrace"),
     ("ddb", "Protel 99"),
-    ("cpa", "CADSTAR"),
-    ("csa", "CADSTAR"),
     ("t3001", "TARGET 3001!"),
     ("lay", "Sprint-Layout"),
     ("lay6", "Sprint-Layout"),
@@ -57,8 +62,8 @@ const STARTS: &[(&[u8], &str)] = &[
     (b"!PADS-", "PADS"),
     (b"*PADS", "PADS"),
     (b"\0\xfe", "PADS"),
-    (b"ACCEL_ASCII", "P-CAD"),
-    (b"Personal CAD Systems", "P-CAD"),
+
+
     (b"v 19", "gEDA"),
     (b"v 20", "gEDA"),
     (b"PCB FILE", "Protel Autotrax"),
@@ -68,6 +73,15 @@ const HEAD: u64 = 1 << 16;
 
 /// Looks at a file. `None` if it has nothing to do with boards, as far as we know.
 pub fn kind(path: &Path) -> io::Result<Option<Kind>> {
+    let by_program = of_a_program(path)?;
+    let ending = path.extension().unwrap_or_default().to_string_lossy().to_lowercase();
+    if by_program.is_some() || NEVER.contains(&ending.as_str()) {
+        return Ok(by_program);
+    }
+    Ok(ecad_gerber::open::kind(path)?.map(Kind::Factory))
+}
+
+fn of_a_program(path: &Path) -> io::Result<Option<Kind>> {
     let ending = path.extension().unwrap_or_default().to_string_lossy().to_lowercase();
     let head = || {
         let mut head = Vec::new();
@@ -91,6 +105,8 @@ pub fn kind(path: &Path) -> io::Result<Option<Kind>> {
                 Kind::Design(Files { with: with.into_iter().collect(), order: 2 })
             } else if ecad_pads::is_one(&head) {
                 pads(path, &fs::read(path)?)
+            } else if ecad_pcad::is_one(&head) {
+                pcad(path, 2)?
             } else if ecad_eagle::is_one(&head) {
                 let twin = path.with_extension("sch");
                 let twin = twin.file_name().filter(|_| is_board).unwrap_or_default();
@@ -103,6 +119,28 @@ pub fn kind(path: &Path) -> io::Result<Option<Kind>> {
             }
         }
         "kicad_sch" | "kicad_pcb" => Kind::Own,
+        "dip" | "dch" if ecad_diptrace::is_one(&head()?) => {
+            let with = partner(path, &fs::read(path)?).map(|p| p.0);
+            Kind::Design(Files { with: with.into_iter().collect(), order: if ending == "dip" { 1 } else { 2 } })
+        }
+        "lib" => {
+            let head = head()?;
+            if !is_library(&head) && !is_piece(&path.to_string_lossy(), &head) {
+                return Ok(None);
+            }
+            Kind::Library
+        }
+        "cpa" | "csa" => {
+            let data = fs::read(path)?;
+            if is_piece(&path.to_string_lossy(), &data) {
+                Kind::Library
+            } else if ecad_cadstar::is_one(&data) {
+                let with = partner(path, &data).map(|p| p.0);
+                Kind::Design(Files { with: with.into_iter().collect(), order: if ending == "cpa" { 1 } else { 2 } })
+            } else {
+                Kind::Other("another program")
+            }
+        }
         "epro" | "epro2" | "epcb" | "esch" => Kind::Design(Files::default()),
         "json" => {
             // Many programs write such files, and some are large.
@@ -145,6 +183,7 @@ pub fn kind(path: &Path) -> io::Result<Option<Kind>> {
             }
         }
         "pcb" if ecad_pads::is_one(&head()?) => pads(path, &fs::read(path)?),
+        "pcb" if ecad_pcad::is_one(&head()?) => pcad(path, 1)?,
         "pcb" | "asc" | "txt" => match other(&ending, &head()?) {
             Some(program) => Kind::Other(program),
             None if ending == "pcb" => Kind::Other("another program"),
@@ -170,6 +209,12 @@ fn pads(path: &Path, data: &[u8]) -> Kind {
     Kind::Design(Files { with, order: if is_text { 1 } else { 2 } })
 }
 
+/// A design of P-CAD, whose board and schematic do not name each other.
+fn pcad(path: &Path, order: u8) -> io::Result<Kind> {
+    let with = partner(path, &fs::read(path)?).map(|p| p.0);
+    Ok(Kind::Design(Files { with: with.into_iter().collect(), order }))
+}
+
 /// Of files that can hold designs or parts.
 fn both(path: &Path) -> io::Result<Option<Kind>> {
     let data = fs::read(path)?;
@@ -184,5 +229,6 @@ fn both(path: &Path) -> io::Result<Option<Kind>> {
 fn other(ending: &str, head: &[u8]) -> Option<&'static str> {
     let start = STARTS.iter().find(|(s, _)| head.starts_with(s)).map(|(_, program)| *program);
     let by_ending = || OTHERS.iter().find(|(e, _)| *e == ending).map(|(_, program)| *program);
-    start.or_else(by_ending)
+    // Most of its files are not texts.
+    start.or_else(|| ecad_pcad::trouble(head).map(|_| ecad_pcad::PROGRAM)).or_else(by_ending)
 }

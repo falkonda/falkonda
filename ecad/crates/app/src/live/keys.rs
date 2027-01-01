@@ -1,6 +1,7 @@
 //! Keys of the keyboard that work the buttons of a running board, for as long as they are held.
 //! Each button gets one by itself, by its name, and a person can choose another one.
 
+use ecad_say::{Said, say};
 use super::{Live, name_of};
 use crate::app::App;
 use crate::document::Document;
@@ -73,16 +74,16 @@ impl Keys {
 }
 
 /// What is written on a key.
-pub(super) fn cap(key: Key) -> String {
+pub(super) fn cap(key: Key) -> Said {
     match key {
-        Key::Letter(c) => c.to_uppercase().collect(),
-        Key::Up => "↑".to_owned(),
-        Key::Down => "↓".to_owned(),
-        Key::Left => "←".to_owned(),
-        Key::Right => "→".to_owned(),
-        Key::PageUp => "Page up".to_owned(),
-        Key::PageDown => "Page down".to_owned(),
-        other => format!("{other:?}"),
+        Key::Letter(c) => Said::name(c.to_uppercase().collect::<String>()),
+        Key::Up => say!("↑"),
+        Key::Down => say!("↓"),
+        Key::Left => say!("←"),
+        Key::Right => say!("→"),
+        Key::PageUp => say!("Page up"),
+        Key::PageDown => say!("Page down"),
+        other => say!("{other:?}"),
     }
 }
 
@@ -211,14 +212,14 @@ impl Live {
     pub(super) fn show_key(&mut self, ui: &mut Ui, doc: &Document, area: Area, hand: usize) -> f32 {
         let asks = self.keys.asks == Some(hand);
         let words = match self.keys.of(hand) {
-            _ if asks => "Press a key".to_owned(),
-            Some(key) => cap(key),
-            None => "Key".to_owned(),
+            _ if asks => say!("Press a key"),
+            Some(key) => cap(key).into(),
+            None => say!("Key"),
         };
         let style = text(theme::SMALL, if asks { theme::INK } else { theme::TEXT }).medium();
         let w = (ui.width(&words, style) + 2.0 * ROOM).max(CAP);
         let place = Area { x: area.right() - w, w, ..area }.inset(0.0, 2.0);
-        self.mark(ui, format!("key {}", name_of(doc, &self.shown.hands[hand])), place);
+        self.mark(ui, say!("key {}", name_of(doc, &self.shown.hands[hand])), place);
         let r = ui.sense(id(("live key", hand)), place);
         let fill = if asks { theme::TEXT } else { theme::FIELD };
         let edge = if r.hovered { theme::TEXT } else { theme::CONTROL };
@@ -261,7 +262,7 @@ mod tests {
     fn keys(names: &[&str]) -> String {
         let words: Vec<_> = names.iter().map(|n| words_of(n)).collect();
         let given = give(&words, &vec![None; names.len()]);
-        given.into_iter().map(|k| k.map_or("-".to_owned(), cap)).collect::<Vec<_>>().join(" ")
+        given.into_iter().map(|k| k.map_or("-".to_owned(), |k| cap(k).into())).collect::<Vec<_>>().join(" ")
     }
 
     #[test]

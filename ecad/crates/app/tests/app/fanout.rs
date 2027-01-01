@@ -58,10 +58,10 @@ fn shown(p: &Person) -> usize {
 fn a_chip_is_led_out_and_taken_back() {
     let mut p = person(1.0);
     p.presses(Key::Letter('x'));
-    assert!(p.app.fan_note().contains("Click on a chip"), "{}", p.app.fan_note());
+    assert!(p.app.fan_note().english().contains("Click on a chip"), "{}", p.app.fan_note().english());
     // Nothing is there.
     p.clicks(35.0, 5.0);
-    assert!(p.app.fan_note().contains("Click on a chip"));
+    assert!(p.app.fan_note().english().contains("Click on a chip"));
     p.clicks(20.0, 10.0);
     p.waits_for_the_router();
     // It is only shown yet.
@@ -72,7 +72,7 @@ fn a_chip_is_led_out_and_taken_back() {
     p.presses(Key::Enter);
     let (tracks, vias) = counts(&p);
     assert!(tracks >= 36 && vias >= 4, "{tracks} {vias}");
-    assert_eq!(p.app.fan_note(), "");
+    assert_eq!(p.app.fan_note().english(), "");
     let words = p.app.notice.as_ref().unwrap().text.clone();
     assert!(words.starts_with("U1: all 36 pads are led out"), "{words}");
     p.command('z');
