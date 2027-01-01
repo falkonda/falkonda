@@ -2,6 +2,7 @@
 
 use crate::numbers::{Level, Numbers, Takes, numbers};
 use crate::speed::{Controller, Own, Speed, speed};
+use crate::supply::{Feed, feed, supply};
 use ecad_advice::Advisor;
 use ecad_board::{Board, NetId};
 use ecad_channel::{Eyes, Models, Sight, Traffic, usual};
@@ -38,6 +39,8 @@ pub enum Share {
     Neighbours,
     /// The voltage that it is compared with is not exact.
     Reference,
+    /// The supply gives way when many lines switch at once.
+    Supply,
 }
 
 /// One line, one way.
@@ -101,6 +104,8 @@ pub struct Bus {
     pub numbers: Option<Numbers>,
     /// What is known of the controller.
     pub known: Option<&'static Controller>,
+    /// How the supply of the lines holds at the controller and at the memory.
+    pub feeds: [Option<Feed>; 2],
     /// The worst first.
     pub lines: Vec<Line>,
     /// Lines without copper all the way.
@@ -130,6 +135,7 @@ struct Plan<'a> {
     volts: f64,
     speed: Speed,
     known: Option<&'static Controller>,
+    feeds: [Option<Feed>; 2],
 }
 
 fn plans<'a>(advisor: &'a Advisor, board: &Board, options: &Options) -> Vec<Plan<'a>> {
@@ -140,7 +146,7 @@ fn plans<'a>(advisor: &'a Advisor, board: &Board, options: &Options) -> Vec<Plan
         let name = controller.map(value);
         let known = name.and_then(Controller::named);
         let speed = speed(memory.kind, value(memory.part), name, options.speed);
-        Plan { memory, controller, volts: volts(advisor, board, memory), speed, known }
+        Plan { memory, controller, volts: volts(advisor, board, memory), speed, known, feeds: [None; 2] }
     });
     each.collect()
 }
@@ -205,9 +211,18 @@ pub fn traffic<'a>(advisor: &'a Advisor, board: &Board, options: &Options) -> im
 
 /// What is left over for each line of each memory on a board.
 pub fn check(advisor: &Advisor, board: &Board, options: &Options, models: Option<&Models>) -> Vec<Bus> {
-    let plans = plans(advisor, board, options);
+    let mut plans = plans(advisor, board, options);
     if plans.is_empty() {
         return Vec::new();
+    }
+    for plan in &mut plans {
+        let Some(net) = supply(advisor, plan.memory) else { continue };
+        let lines = plan.memory.pins.iter().filter(|p| matches!(p.duty, Duty::Data | Duty::Strobe)).count();
+        let of = |part: u32, lines: usize, is_memory: bool| feed(advisor, board, part, net, lines, plan.volts, is_memory);
+        // The controller drives the data of all memories at once.
+        let all = advisor.intent.memories.iter().filter(|m| supply(advisor, m) == Some(net));
+        let all = all.flat_map(|m| &m.pins).filter(|p| matches!(p.duty, Duty::Data | Duty::Strobe)).count();
+        plan.feeds = [plan.controller.and_then(|c| of(c, all, false)), of(plan.memory.part, lines, true)];
     }
     let eyes = Eyes::told(advisor, board, traffic(advisor, board, options), models);
     let line_of = |n: NetId| advisor.intent.net(n).line;
@@ -242,6 +257,8 @@ struct Chips<'a> {
     reader: &'a Takes,
     /// For how much of a bit the reader looks later than the middle of what it is read with.
     reference: f64,
+    /// By how many volts less is sent when the supply gives way.
+    dip: f64,
     half: f64,
 }
 
@@ -265,6 +282,7 @@ impl Plan<'_> {
             speed: self.speed.clone(),
             numbers: None,
             known: self.known,
+            feeds: self.feeds,
             lines: Vec::new(),
             open: Vec::new(),
         };
@@ -277,9 +295,12 @@ impl Plan<'_> {
         // A controller that says nothing is taken to be as exact as the memory itself.
         let data = own.map_or(n.sends, |o| (o.data)(bit));
         let commands = own.map_or([COMMANDS * clock; 2], |o| (o.commands)(clock));
-        let writes = Chips { sender: data, reader: &n.data, reference: n.reference, half: bit / 2.0 };
-        let reads = Chips { sender: n.sends, reader: hears.as_ref().unwrap_or(&n.data), reference: n.reference, half: bit / 2.0 };
-        let takes = Chips { sender: commands, reader: &n.commands, reference: n.reference, half: bit };
+        // The sender has less to send, and the middle that the reader ends its lines at moves by half.
+        let [there, here] = self.feeds.map(|f| f.map_or(0.0, |f| f.dip));
+        let (out, back) = (there + here / 2.0, here + there / 2.0);
+        let writes = Chips { sender: data, reader: &n.data, reference: n.reference, dip: out, half: bit / 2.0 };
+        let reads = Chips { sender: n.sends, reader: hears.as_ref().unwrap_or(&n.data), reference: n.reference, dip: back, half: bit / 2.0 };
+        let takes = Chips { sender: commands, reader: &n.commands, reference: n.reference, dip: out, half: bit };
 
         for lane in memory.lanes() {
             let strobe = memory.of_lane(lane).find(|p| p.duty == Duty::Strobe && p.is_positive != Some(false));
@@ -368,12 +389,13 @@ impl Chips<'_> {
                 let time = |volts: f64, is_calm: bool| own.times(2.0 * volts, is_calm).map(|t| ps(t[k]));
                 let calm = time(l.volts, true);
                 let exact = time(l.volts + self.reference, true);
-                let loud = time(l.volts + self.reference, false);
+                let less = time(l.volts + self.reference + self.dip, true);
+                let loud = time(l.volts + self.reference + self.dip, false);
                 let bound = arrives + k as f64 * 2.0 * self.half;
                 // What never gets there is lost for the whole time.
                 let lost = bound + sign * 2.0 * self.half;
                 is_shut |= loud.is_none();
-                let (calm, exact, loud) = (calm.unwrap_or(lost), exact.unwrap_or(lost), loud.unwrap_or(lost));
+                let [calm, exact, less, loud] = [calm, exact, less, loud].map(|t| t.unwrap_or(lost));
                 let shares = vec![
                     (Share::Half, self.half),
                     (Share::Reader, -l.ps),
@@ -381,7 +403,8 @@ impl Chips<'_> {
                     (Share::Length, sign * (middle - arrives)),
                     (Share::Echoes, -sign * (calm - bound) - apart[k]),
                     (Share::Reference, -sign * (exact - calm)),
-                    (Share::Neighbours, -sign * (loud - exact) - jitter),
+                    (Share::Supply, -sign * (less - exact)),
+                    (Share::Neighbours, -sign * (loud - less) - jitter),
                 ];
                 (shares.iter().map(|s| s.1).sum::<f64>(), shares)
             });

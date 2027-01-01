@@ -2,6 +2,7 @@
 
 use crate::budget::{Bus, Line, Share};
 use crate::speed::Because;
+use crate::supply::Feed;
 use ecad_intent::{Duty, MemoryKind};
 
 impl Share {
@@ -16,6 +17,7 @@ impl Share {
             Share::Echoes => "echoes",
             Share::Neighbours => "neighbours",
             Share::Reference => "reference",
+            Share::Supply => "supply",
         }
     }
 }
@@ -23,7 +25,7 @@ impl Share {
 impl Line {
     /// The share of the board that takes the most.
     pub fn worst(&self) -> Option<(Share, f64)> {
-        let of_board = |s: &&(Share, f64)| matches!(s.0, Share::Length | Share::Echoes | Share::Neighbours | Share::Reference);
+        let of_board = |s: &&(Share, f64)| matches!(s.0, Share::Length | Share::Echoes | Share::Neighbours | Share::Reference | Share::Supply);
         self.shares.iter().filter(of_board).copied().min_by(|a, b| a.1.total_cmp(&b.1))
     }
 
@@ -95,6 +97,13 @@ impl Bus {
         match &self.numbers {
             Some(n) => out.push(format!("What the memory asks for: {}, for {:.0} Mbit/s", n.from, n.column)),
             None => out.push("No public numbers are known here for that, so there is no verdict".to_owned()),
+        }
+        if self.numbers.is_some() {
+            let tell = |feed: Option<Feed>| match feed {
+                Some(f) => format!("{:.0} mV with {} capacitors", f.dip * 1e3, f.capacitors),
+                None => "unknown, as no capacitor is on it".to_owned(),
+            };
+            out.push(format!("The supply gives way at the memory by {}, at the controller by {}", tell(self.feeds[1]), tell(self.feeds[0])));
         }
         if self.controller.is_some() && self.known.is_none_or(|k| k.own.is_none()) {
             out.push("No numbers of its controller are known here, so it is taken to be as exact as the memory".to_owned());

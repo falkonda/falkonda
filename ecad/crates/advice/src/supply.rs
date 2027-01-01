@@ -369,6 +369,21 @@ impl Loop {
 }
 
 impl Advisor {
+    /// Every capacitor between a supply of a chip and ground, by its pad on the supply, with the least inductance, in
+    /// nanohenries, that its loop from the nearest pin of the chip can have. `board` is the one that this was made for.
+    pub fn feeds(&self, board: &Board, part: u32, supply: NetId) -> Vec<(PadRef, f64)> {
+        let at = |r: PadRef| board.footprints[r.part as usize].pads[r.pad as usize].position;
+        let pads = &self.roles.nets[supply.0 as usize].pads;
+        let pins: Vec<PadRef> = pads.iter().copied().filter(|r| r.part == part).collect();
+        let all = pads.iter().filter_map(|&r| Some((r, self.other_pad(r)?)));
+        let capacitors = all.filter(|c| self.roles.kind(self.net_of(c.1)) == NetKind::Ground && self.room.is_inside(at(c.0)));
+        let feed = |(r, ground): (PadRef, PadRef)| {
+            let pin = pins.iter().min_by(|a, b| mm(at(**a), at(r)).total_cmp(&mm(at(**b), at(r))))?;
+            Some((r, self.loop_through(supply, [at(*pin), at(r)], mm(at(ground), at(r)))))
+        };
+        capacitors.filter_map(feed).collect()
+    }
+
     /// The loops of all supply pins that have a capacitor. `board` is the one that this was made for.
     pub fn loops(&self, board: &Board) -> Vec<Loop> {
         let at = |r: PadRef| board.footprints[r.part as usize].pads[r.pad as usize].position;
