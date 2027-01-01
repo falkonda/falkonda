@@ -76,7 +76,7 @@ impl Font {
             // What is below is turned over from top to bottom, which is its mirror and half a turn.
             angle: Angle((if is_below { 180.0 - turn * 90.0 } else { turn * 90.0 }).rem_euclid(360.0)),
             size: pt(high, high),
-            thickness: Some(size(pen.max(MIL)).clamp(10_000, high / 4)),
+            thickness: Some(size(pen.max(MIL)).clamp(2_500, (high / 4).max(2_500))),
             mirror: is_below,
             h_align: HAlign::Left,
             v_align: VAlign::Top,

@@ -56,6 +56,7 @@ const OTHERS: &[(&str, &str)] = &[
     ("pdsbak", "Proteus"),
     ("ewprj", "Ultiboard"),
     ("ms14", "Multisim"),
+    ("lht", "pcb-rnd"),
 ];
 
 /// What is known by how a file begins, for endings that many programs use.
@@ -63,8 +64,6 @@ const STARTS: &[(&[u8], &str)] = &[
     (b"!PADS-", "PADS"),
     (b"*PADS", "PADS"),
     (b"\0\xfe", "PADS"),
-
-
     (b"v 19", "gEDA"),
     (b"v 20", "gEDA"),
     (b"PCB FILE", "Protel Autotrax"),

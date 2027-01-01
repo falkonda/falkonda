@@ -69,6 +69,8 @@ pub struct Sheet {
     pub objects: Vec<Object>,
     /// What could not be read, with how often.
     pub unknown: std::collections::BTreeMap<String, usize>,
+    /// How many lines are damaged or missing.
+    pub damaged: usize,
 }
 
 impl Note {
@@ -174,7 +176,7 @@ pub fn read(data: &[u8]) -> Sheet {
     while r.lines.peek().is_some() {
         // One bracket too many ends nothing.
         objects.extend(r.objects(0));
-        r.lines.next();
+        r.out.damaged += usize::from(r.lines.next().is_some());
     }
     old_pins(&mut objects);
     Sheet { objects, ..r.out }
@@ -202,6 +204,16 @@ impl Reader<'_> {
                 break;
             }
             self.lines.next();
+            let numbers = match kind {
+                "L" | "B" | "N" | "U" | "P" | "T" | "G" | "C" => 5,
+                "V" => 4,
+                "A" => 6,
+                _ => 0,
+            };
+            if words.len() <= numbers || words[1..=numbers].iter().any(|w| w.parse::<f64>().is_err()) {
+                self.out.damaged += 1;
+                continue;
+            }
             let thing = match kind {
                 "L" => Thing::Line(at(1), at(3), look(6, 0)),
                 "B" => Thing::Box(at(1), pt(n(1) + n(3), -(n(2) + n(4))), look(6, 11)),
@@ -221,6 +233,7 @@ impl Reader<'_> {
                 "H" => {
                     let count = whole(words.get(13)).clamp(0, 1_000_000);
                     let lines: Vec<&str> = (0..count).map_while(|_| self.lines.next()).collect();
+                    self.out.damaged += usize::from(lines.len() < count as usize);
                     let (corners, is_whole) = path(&lines.join("\n"));
                     if !is_whole {
                         *self.out.unknown.entry("curve".to_owned()).or_default() += 1;
@@ -243,7 +256,7 @@ impl Reader<'_> {
                 }
                 "{" | "[" => {
                     let own = if depth < 8 { self.objects(depth + 1) } else { Vec::new() };
-                    self.lines.next();
+                    self.out.damaged += usize::from(self.lines.next().is_none());
                     match (kind, out.last_mut()) {
                         ("{", Some(o)) => o.notes.extend(own.into_iter().filter_map(|o| if let Thing::Text(n) = o.thing { Some(n) } else { None })),
                         ("[", Some(Object { thing: Thing::Part(p), .. })) => {
@@ -271,6 +284,7 @@ impl Reader<'_> {
         let n = |i: usize| whole(words.get(i));
         let count = if words.len() > 9 { n(9).clamp(1, 1_000_000) } else { 1 };
         let lines: Vec<&str> = (0..count).map_while(|_| self.lines.next()).collect();
+        self.out.damaged += usize::from(lines.len() < count as usize);
         let align = if words.len() > 8 && self.release >= 2000_0220 { n(8).clamp(0, 8) } else { 0 };
         Note { at: pt(n(1), -n(2)), size: n(4).clamp(1, 1000), visible: n(5) == 1, show: n(6), angle: n(7).rem_euclid(360) / 90 * 90, align, text: lines.join("\n") }
     }

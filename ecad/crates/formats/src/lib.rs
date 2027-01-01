@@ -31,7 +31,7 @@ pub struct Imported {
 pub const ENDINGS: &[&str] = &[
     "PrjPcb", "PcbDoc", "CMPcbDoc", "CSPcbDoc", "SWPcbDoc", "SchDoc", "brd", "sch", "json", "zip",
     "epro", "epro2", "epcb", "esch", "dsn", "opj", "asc", "pcb", "txt", "dip",
-    "dch", "cpa", "csa",
+    "dch", "cpa", "csa", "lay6", "lay",
     "gbr", "gtl", "gbl", "drl", "xln", "gbrjob", "tgz", "gz", "tar",
 ];
 
@@ -99,7 +99,8 @@ pub fn read(path: &Path) -> io::Result<Option<Import>> {
         .or_else(|| ecad_diptrace::trouble(&data))
         .or_else(|| ecad_cadstar::trouble(&data))
         .or_else(|| ecad_pcad::trouble(&data))
-        .or_else(|| ecad_sprint::trouble(&file, &data));
+        .or_else(|| ecad_sprint::trouble(&file, &data))
+        .or_else(|| ecad_geda::trouble(&data));
     if let Some(why) = trouble {
         return Err(io::Error::other(why));
     }

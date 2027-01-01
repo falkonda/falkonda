@@ -64,3 +64,15 @@ pub fn is_one(head: &[u8]) -> bool {
 pub fn is_part(head: &[u8]) -> bool {
     pcb::is_footprint(head) || sch::is_one(head)
 }
+
+/// Why a file of these programs can't be read, in words for its owner. `None` if it can, or if it
+/// is from another program.
+pub fn trouble(data: &[u8]) -> Option<String> {
+    let head = letters(&data[..data.len().min(200)]);
+    let start = head.lines().find(|l| !l.trim().is_empty() && !l.starts_with('#')).unwrap_or_default().trim_start();
+    if start.starts_with("ha:pcb-rnd") || start.starts_with("li:pcb-rnd") || start.starts_with("ha:coraleda") {
+        return Some("This file is in pcb-rnd's own form. Save it there in the form of gEDA PCB, which can be read here: File, Save as, and choose the format".to_owned());
+    }
+    let is_damaged = (pcb::is_board(data) || pcb::is_footprint(data)) && !pcb::is_whole(data);
+    is_damaged.then(|| "This file of gEDA PCB is damaged, or ends too early. Open it in gEDA PCB or pcb-rnd and save it again".to_owned())
+}

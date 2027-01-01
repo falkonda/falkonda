@@ -43,6 +43,11 @@ pub fn is_footprint(head: &[u8]) -> bool {
     begins(&start(head), "Element")
 }
 
+/// Whether all brackets of a file close.
+pub fn is_whole(data: &[u8]) -> bool {
+    tree::read(data).is_some()
+}
+
 /// The distance and widths that a board asks for.
 #[derive(Clone, Copy, Default)]
 struct Asked {

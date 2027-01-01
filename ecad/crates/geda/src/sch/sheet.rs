@@ -88,6 +88,8 @@ pub fn names(data: &[u8]) -> ecad_import::pair::Names {
     ecad_import::pair::Names::new(false, parts.iter().map(String::as_str), nets.iter().map(String::as_str))
 }
 
+const DAMAGED: &str = "The file is damaged or ends too early, so these lines are missing";
+
 /// A symbol as a library of one part.
 pub fn library(name: &str, data: &[u8]) -> ecad_import::Library {
     let sheet = file::read(data);
@@ -95,6 +97,9 @@ pub fn library(name: &str, data: &[u8]) -> ecad_import::Library {
     let own = name.rsplit(['/', '\\']).next().unwrap_or(name);
     let own = own.strip_suffix(".sym").unwrap_or(own).to_owned();
     let mut out = ecad_import::Library { source: PROGRAM.to_owned(), ..ecad_import::Library::default() };
+    if sheet.damaged > 0 {
+        out.report.item(Level::Lost, DAMAGED, format!("{} lines", sheet.damaged));
+    }
     for (kind, count) in sheet.unknown {
         out.report.item(Level::Lost, "Things of a kind that is not known here", format!("{kind} ({count})"));
     }
@@ -205,6 +210,7 @@ fn add(to: &mut Sheet, mut other: Sheet) {
         other.objects.iter_mut().for_each(|o| shift(o, by));
     }
     to.objects.extend(other.objects);
+    to.damaged += other.damaged;
     other.unknown.into_iter().for_each(|(k, n)| *to.unknown.entry(k).or_default() += n);
 }
 
@@ -518,6 +524,9 @@ fn convert(name: &str, data: &[u8], path: Option<&Path>) -> (Import, HashMap<Str
 
 fn untold(leaves: &[Leaf], design: &Design, places: &Places, report: &mut Report) {
     for l in leaves {
+        if l.sheet.damaged > 0 {
+            report.item(Level::Lost, DAMAGED, format!("{} on {}", l.sheet.damaged, l.title));
+        }
         for (kind, count) in &l.sheet.unknown {
             report.item(Level::Lost, "Things of a kind that is not known here", format!("{kind} ({count}) on {}", l.title));
         }
@@ -786,6 +795,8 @@ impl<'a, 'b> Drawer<'a, 'b> {
                     self.has_frame |= usual::is_title(&kind.name);
                     self.plain(o, p, kind);
                 }
+                // Beside buses that are only drawn, an entry would connect wires.
+                Role::Ripper if is_drawn => self.plain(o, p, kind),
                 Role::Ripper => {
                     let (from, ends) = (kind.drawing.pins.first().map(|p| p.at), file::bounds(&kind.drawing.objects));
                     let (Some(from), Some((a, b))) = (from, ends) else { continue };
