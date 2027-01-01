@@ -164,11 +164,11 @@ impl Thing {
         if self.id == id { Some(self) } else { self.kids.iter().find_map(|k| k.find(id)) }
     }
 
-    /// Moves it with all that is inside, for a window that shows another one in a part of itself.
-    pub fn moved(mut self, x: f32, y: f32) -> Self {
-        self.place[0] += x;
-        self.place[1] += y;
-        self.kids = self.kids.into_iter().map(|k| k.moved(x, y)).collect();
+    /// Moves it with all that is inside and makes it so many times as large, for a window that shows another one in a part of itself.
+    pub fn moved(mut self, x: f32, y: f32, times: f32) -> Self {
+        let [a, b, w, h] = self.place;
+        self.place = [x + a * times, y + b * times, w * times, h * times];
+        self.kids = self.kids.into_iter().map(|k| k.moved(x, y, times)).collect();
         self
     }
 
@@ -195,6 +195,6 @@ mod tests {
         all.kids = vec![Thing { can: press, ..Thing::new(2, Is::Button, "Save") }, Thing { can: press, ..Thing::new(3, Is::Button, " ") }, Thing::new(4, Is::Words, "")];
         assert_eq!(all.nameless().iter().map(|t| t.id).collect::<Vec<_>>(), [3]);
         assert_eq!(all.find(4).map(|t| t.is), Some(Is::Words));
-        assert_eq!(all.moved(5.0, 7.0).kids[0].place, [5.0, 7.0, 0.0, 0.0]);
+        assert_eq!(all.moved(5.0, 7.0, 1.0).kids[0].place, [5.0, 7.0, 0.0, 0.0]);
     }
 }
