@@ -255,7 +255,7 @@ from the reference".
 ![How exactly it measures: a battery voltage, and which part makes most of the error](../pictures/measurement-accuracy.webp)
 
 - It finds them by itself, from the converter back to the plug or the sensor.
-- A click on a line opens it: how good it is when new, what is left if your program is **set right at two points**, its noise, and
+- A click on a line opens it: how good it is when new, what is left if your program is set right at two points, its noise, and
   each part with its share of the error, the largest first. Below is what a better part brings, and the line for your program.
 - **Around it**, **For** and **Mean of** are the warmth around the board, its years, and how many samples your program takes the mean of.
 - What hangs at a plug can't be seen on a board. Type it at **Sensor**, such as `ntc 10k 3950 1%`, `pt1000`, `bridge 2mV/V 5kg` or

@@ -82,37 +82,53 @@ impl Sensor {
         let lower = text.to_lowercase().replace(',', " ");
         let mut words = lower.split_whitespace();
         let kind = words.next()?;
-        let rest: Vec<&str> = words.collect();
-        let part = |w: &&str| w.trim_start_matches(['±', '+', '-']).strip_suffix('%')?.parse::<f64>().ok().map(|p| p / 100.0);
-        let parts: Vec<f64> = rest.iter().filter_map(part).collect();
-        let plain: Vec<f64> = rest.iter().filter(|w| !w.contains(['%', '/']) && !w.ends_with("kg") && !w.ends_with('n')).filter_map(|w| number(w.trim_start_matches("b="))).collect();
+        let (mut parts, mut plain, mut millivolts, mut full, mut class) = (Vec::new(), Vec::new(), None, None, None);
+        // A word that says nothing here is a mistake. To leave it out silently would give a wrong number.
+        for w in words {
+            let size = |text: &str| text.parse::<f64>().ok().filter(|v| (1e-6..1e9).contains(v));
+            if let Some(own) = w.strip_suffix('%') {
+                parts.push(own.trim_start_matches(['±', '+', '-']).parse::<f64>().ok().filter(|p| (0.0..=50.0).contains(p))? / 100.0);
+            } else if let Some(own) = w.strip_suffix("mv/v") {
+                millivolts = Some(size(own)?);
+            } else if let Some(own) = w.strip_suffix("kg") {
+                full = Some((size(own)?, Unit::Kilogram));
+            } else if let Some(own) = w.strip_suffix('n') {
+                full = Some((size(own)?, Unit::Newton));
+            } else if let Some(own) = w.strip_suffix('g') {
+                full = Some((size(own)? / 1e3, Unit::Kilogram));
+            } else if let Some(off) = [("aa", 0.1), ("a", 0.15), ("b", 0.3)].iter().find(|c| c.0 == w) {
+                class = Some(off.1);
+            } else {
+                plain.push(number(w.trim_start_matches("b=").trim_start_matches('b')).filter(|v| (1.0..1e9).contains(v))?);
+            }
+        }
+        let is_bridge = millivolts.is_some() || full.is_some();
         match kind {
-            "volts" | "volt" | "v" => Some(Sensor::Volts),
-            "amps" | "amperes" | "current" | "a" => Some(Sensor::Amps),
-            "ohms" | "ohm" | "resistance" => Some(Sensor::Ohms),
-            "ntc" | "thermistor" => {
-                let b = plain.iter().copied().skip(1).find(|b| (1500.0..6000.0).contains(b));
+            _ if parts.len() > 2 || plain.len() > 2 => None,
+            "ntc" | "thermistor" if !is_bridge && class.is_none() => {
+                let b = match plain.get(1) {
+                    // Some write it with a K for Kelvin, which looks like a thousand.
+                    Some(&b) => Some([b, b / 1e3].into_iter().find(|b| (1500.0..6000.0).contains(b))?),
+                    None => None,
+                };
                 let ohms = plain.first().copied().unwrap_or(1e4);
                 let off = parts.first().copied().unwrap_or(0.01);
                 Some(Sensor::Ntc { ohms, b: b.unwrap_or(USUAL_B), off, off_b: parts.get(1).copied().unwrap_or(0.01) })
             }
-            "pt100" | "pt500" | "pt1000" | "rtd" => {
-                let ohms = kind.strip_prefix("pt").and_then(|t| t.parse().ok()).or(plain.first().copied()).unwrap_or(100.0);
-                let class = if rest.contains(&"aa") { 0.1 } else if rest.contains(&"a") { 0.15 } else { 0.3 };
-                Some(Sensor::Platinum { ohms, off: class })
-            }
-            "bridge" | "loadcell" | "scale" => {
-                let millivolts = rest.iter().find_map(|w| w.strip_suffix("mv/v")?.parse().ok()).unwrap_or(2.0);
-                let weight = |w: &&str| match w.strip_suffix("kg") {
-                    Some(own) => Some((own.parse().ok()?, Unit::Kilogram)),
-                    None => match w.strip_suffix('n') {
-                        Some(own) => Some((own.parse().ok()?, Unit::Newton)),
-                        None => Some((w.strip_suffix('g')?.parse::<f64>().ok()? / 1e3, Unit::Kilogram)),
-                    },
+            "pt100" | "pt500" | "pt1000" | "rtd" if !is_bridge && parts.is_empty() => {
+                let ohms = match kind.strip_prefix("pt") {
+                    Some(own) => own.parse().ok().filter(|_| plain.is_empty())?,
+                    None => plain.first().copied().unwrap_or(100.0),
                 };
-                let ohms = plain.iter().copied().find(|o| *o >= 50.0).unwrap_or(1000.0);
-                Some(Sensor::Bridge { ohms, millivolts, full: rest.iter().find_map(weight) })
+                Some(Sensor::Platinum { ohms, off: class.unwrap_or(0.3) })
             }
+            "bridge" | "loadcell" | "scale" if parts.is_empty() && class.is_none() && plain.len() < 2 => {
+                Some(Sensor::Bridge { ohms: plain.first().copied().unwrap_or(1000.0), millivolts: millivolts.unwrap_or(2.0), full })
+            }
+            _ if is_bridge || class.is_some() || !parts.is_empty() || !plain.is_empty() => None,
+            "volts" | "volt" | "v" => Some(Sensor::Volts),
+            "amps" | "amperes" | "current" | "a" => Some(Sensor::Amps),
+            "ohms" | "ohm" | "resistance" => Some(Sensor::Ohms),
             _ => None,
         }
     }
@@ -203,6 +219,11 @@ mod tests {
         assert_eq!(Sensor::read("PT1000 A"), Some(Sensor::Platinum { ohms: 1000.0, off: 0.15 }));
         assert_eq!(Sensor::read("bridge 2mV/V 5kg"), Some(Sensor::Bridge { ohms: 1000.0, millivolts: 2.0, full: Some((5.0, Unit::Kilogram)) }));
         assert_eq!(Sensor::read("banana"), None);
+        assert_eq!(Sensor::read("NTC 10k 0.5% B3950"), Some(Sensor::Ntc { ohms: 1e4, b: 3950.0, off: 0.005, off_b: 0.01 }));
+        assert_eq!(Sensor::read("ntc 47k B=4150K"), Some(Sensor::Ntc { ohms: 4.7e4, b: 4150.0, off: 0.01, off_b: 0.01 }));
+        for wrong in ["ntc 0k", "ntc 10k nan", "ntc -5k 3950", "ntc 10k 12", "ntc 10k 3950 900%", "ntc 10k 3950 1% 1% 1%", "ntc 10k 5kg", "pt1000 500%", "pt1000 banana", "bridge 2mV/V -5kg", "bridge infmV/V", "amps 5", "volts 1%"] {
+            assert_eq!(Sensor::read(wrong), None, "{wrong}");
+        }
         let pt = Sensor::read("pt100").unwrap();
         // From the table of IEC 60751.
         assert!((pt.ohms(100.0) - 138.51).abs() < 0.01 && (pt.ohms(-100.0) - 60.26).abs() < 0.01);

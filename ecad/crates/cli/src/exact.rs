@@ -53,7 +53,7 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
                 more
             }
             ["--at", text, more @ ..] => {
-                ask.at = Some(text.parse().or_else(|_| number(text))?);
+                ask.at = Some(text.parse().or_else(|_| number(text)).ok().filter(|v: &f64| v.is_finite()).ok_or_else(|| format!("`{text}` is no number"))?);
                 more
             }
             ["--gain", text, more @ ..] => {
