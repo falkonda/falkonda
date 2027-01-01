@@ -31,6 +31,7 @@ pub enum Call {
     SaveTable(PathBuf),
     SaveFaults(PathBuf),
     SaveAges(PathBuf),
+    SaveExact(PathBuf),
     Cards(Vec<Card>),
 }
 
@@ -253,6 +254,10 @@ impl Desk {
                 self.choosing = false;
                 self.events.push(Event::SaveAges(path));
             }
+            Call::SaveExact(path) => {
+                self.choosing = false;
+                self.events.push(Event::SaveExact(path));
+            }
             Call::Cards(cards) => self.events.push(Event::Cards(cards)),
         }
     }
@@ -422,6 +427,11 @@ impl Desk {
                     let dialog = rfd::AsyncFileDialog::new().set_title("Save what ages, and when");
                     let dialog = dialog.set_file_name(format!("{name}-ageing.csv"));
                     self.ask(dialog.add_filter("Tables", &["csv"]), Some(Call::SaveAges));
+                }
+                Request::NameExact(name) => {
+                    let dialog = rfd::AsyncFileDialog::new().set_title("Save how exactly it measures");
+                    let dialog = dialog.set_file_name(format!("{name}.csv"));
+                    self.ask(dialog.add_filter("Tables", &["csv"]), Some(Call::SaveExact));
                 }
                 Request::KeepScripts => self.app.scripts.keep(),
                 Request::NameProject => self.name_project(),

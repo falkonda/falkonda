@@ -5,6 +5,7 @@
 //! small circuit. Each part on it may be off by what its data sheet or the drawing tells, and each makes noise
 //! (`errors.rs`). What isn't known is said, and never guessed.
 
+mod all;
 mod converter;
 mod errors;
 mod figures;
@@ -15,6 +16,7 @@ mod path;
 mod sensor;
 mod tell;
 
+pub use all::{Exacts, Reading};
 pub use sensor::{Sensor, Unit};
 
 use crate::noise::Noise;

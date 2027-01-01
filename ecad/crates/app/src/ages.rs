@@ -13,6 +13,7 @@ use crate::ui::{Area, Side, Ui, id, text};
 use crate::unread::unwritten;
 use ecad_bench::{Age, Ages, By, Habits, Often, Settings, Until, Wears, rate};
 use ecad_board::Board;
+use ecad_say::Say;
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::sync::{Arc, Weak};
@@ -276,12 +277,12 @@ impl App {
     }
 }
 
-fn capital(words: &str) -> String {
+pub(crate) fn capital(words: &str) -> String {
     let mut letters = words.chars();
     letters.next().into_iter().flat_map(char::to_uppercase).chain(letters).collect()
 }
 
-fn says(ui: &mut Ui, at: Area, y: &mut f32, words: &str, color: Color) {
+pub(crate) fn says(ui: &mut Ui, at: Area, y: &mut f32, words: impl Say, color: Color) {
     *y += ui.paragraph(Area::new(at.x, *y, at.w, 1e4), words, STEP, text(theme::BODY, color)) + GAP;
 }
 

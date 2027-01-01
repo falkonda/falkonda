@@ -360,6 +360,7 @@ fn about(command: Command) -> Option<&'static str> {
         Arrange | Keep | Repeat => "placement",
         Check => "checks",
         Simulate | Encase | Ages => "heat",
+        Exact => "accuracy",
         Live | FirstOn | Broken | Shocks | Conducted => "current",
         Make => "files",
         BoardText => "silkscreen",

@@ -1,7 +1,7 @@
 //! What a board does when it is powered up: how warm it gets, drawn on the board itself, and a
 //! list of what needs a look, the warmest parts and the supplies. It follows each change.
 
-use ecad_say::Said;
+use ecad_say::{Said, Say};
 use crate::app::{App, Command};
 use crate::course;
 use crate::document::{Document, Target};
@@ -404,6 +404,7 @@ impl App {
             (self.broken.open, Command::Broken),
             (self.encased.open, Command::Encase),
             (self.ages.open, Command::Ages),
+            (self.exact.open, Command::Exact),
             (self.analyzer.open, Command::Analyzer),
             (self.signals.open, Command::Signals),
             (self.shocks.open, Command::Shocks),
@@ -434,6 +435,9 @@ impl App {
         }
         if self.ages.open && keep != Command::Ages {
             self.ages_or_not();
+        }
+        if self.exact.open && keep != Command::Exact {
+            self.exact_or_not();
         }
         if self.differs.open && keep != Command::Differs {
             self.differs = Default::default();
@@ -699,7 +703,7 @@ impl App {
 }
 
 /// The head of a part of the list, with how many there are.
-pub(crate) fn head(ui: &mut Ui, at: Area, y: &mut f32, words: &str, count: Option<usize>) {
+pub(crate) fn head(ui: &mut Ui, at: Area, y: &mut f32, words: impl Say, count: Option<usize>) {
     *y += GAP;
     let row = Area::new(at.x, *y, at.w, theme::ROW).inset(14.0, 0.0);
     *y += theme::ROW;

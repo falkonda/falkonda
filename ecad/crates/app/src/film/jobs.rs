@@ -67,6 +67,7 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::Conducted => (4.8, "The noise on the cable goes below the red line once a filter is at the plug.", conducted),
         Command::Broken => (4.6, "One part after the other breaks, and the list says what happens then.", broken),
         Command::Ages => (4.4, "The shortest line goes first. It says what would help.", ages),
+        Command::Exact => (4.4, "How far off the number can be, and how much less with a better part.", exact),
         Command::Plots => (3.8, "Click a wire to see its voltage.", plots),
         Command::Analyzer => (3.8, "How well an antenna takes its frequency.", analyzer),
         Command::Make => (3.8, "One file for each layer, all in one folder.", make),
@@ -1074,6 +1075,26 @@ fn ages(s: &mut Stage) {
         if is_gone {
             s.words([88.0, y - 6.0], words, 9.0, if i == 0 { theme::ERROR } else { theme::TEXT });
         }
+    }
+}
+
+fn exact(s: &mut Stage) {
+    // A scale with the number, and around it how far off it can be. Then the part with the longest line is replaced.
+    let wide = s.since(0.3, 0.9) * (1.0 - 0.72 * s.since(2.4, 0.9));
+    s.line(&[[14.0, 30.0], [126.0, 30.0]], 1.0, theme::CONTROL);
+    for i in 0..=8 {
+        let x = 14.0 + 14.0 * i as f32;
+        s.line(&[[x, 30.0], [x, if i % 4 == 0 { 22.0 } else { 26.0 }]], 1.0, theme::QUIET);
+    }
+    if wide > 0.0 {
+        s.line(&[[70.0 - 44.0 * wide, 30.0], [70.0 + 44.0 * wide, 30.0]], 4.0, good());
+    }
+    s.line(&[[70.0, 18.0], [70.0, 36.0]], 1.6, theme::TEXT);
+    for (i, (name, part, after)) in [("Reference", 1.0, 0.1), ("Resistor", 0.3, 0.3), ("Amplifier", 0.16, 0.16)].into_iter().enumerate() {
+        let y = 54.0 + 20.0 * i as f32;
+        s.words([14.0, y - 4.0], name, 9.0, theme::QUIET);
+        let now = (part + (after - part) * s.since(2.4, 0.9)) * s.since(0.5 + 0.2 * i as f32, 0.7);
+        s.line(&[[68.0, y], [68.0 + 58.0 * now.max(0.01), y]], 3.0, if i == 0 && s.since(2.4, 0.9) < 1.0 { theme::WARNING } else { good() });
     }
 }
 

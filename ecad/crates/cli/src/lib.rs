@@ -273,7 +273,7 @@ ecad: tools for KiCad boards and schematics
   ecad exact BOARD [PIN...]     how exactly it measures a voltage, a current, a temperature or a weight: what it is
                                 off by over warmth and age, which part is to blame, and what a better one brings.
                                 Without a pin all that the board measures; else as U1.PA0, a net, or U3.1-U3.7
-      --sensor J3="ntc 10k 3950 1%"   what hangs at a plug; also pt100, "bridge 2mV/V 5kg", volts, amps, ohms.
+      --sensor J3=\"ntc 10k 3950 1%\"   what hangs at a plug; also pt100, \"bridge 2mV/V 5kg\", volts, amps, ohms.
                                 It can stand in the field Sensor of the part
       --from J3                 where it comes in, if there are several ways
       --warm -20..60 --years 5  how cold and warm it gets, and how old; else 0..50 °C and 10 years

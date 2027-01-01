@@ -85,6 +85,8 @@ pub enum Event {
     SaveFaults(PathBuf),
     /// Where the list of what ages goes.
     SaveAges(PathBuf),
+    /// Where all about one measurement goes.
+    SaveExact(PathBuf),
     /// The graphics cards of this computer.
     Cards(Vec<crate::prefs::Card>),
     LostFocus,
