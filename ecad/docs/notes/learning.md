@@ -80,7 +80,9 @@ estimate counted missing room too much and crossings too little. Two better numb
   to nothing against those, and no board pays for the others.
   What is left on the first two kinds are parts without room within the edge, whose pads lie on others: 0193, 0219, 0286 and 0325 of the middle ones, 0449 and 0488 of the large ones. They had faults before too. On
   KiCad's boards nearly all shorts are on issue22475, the same number with both (152 in the file as KiCad ships it), and most other findings are about solder mask, print and libraries.
-  New boards without an edge: being measured.
+- **New boards without an edge**, 14 of the middle ones, at most 60 s each: there the rounds make the board smaller, and they take turns too. Before and in turns: no fault in KiCad 11 on 13 and 13, area 194.4 and 192.5 cm²
+  (-1.1 % on average), copper -6.9 %, vias 140 and 147, time 308 and 268 s. What was before is not among the tries here: 5 boards are smaller (up to 11 %), 4 the same, 5 larger (up to 12 %, the smallest one of 3 cm²). By the
+  program's measure, area and tracks together, it is 4.6 % better, worse on 4.
 
 ## Boards
 - Public boards with a free licence, the list is in [autorouter-contest](autorouter-contest.md). They are not in this repository. Learned from every fourth of the 112 middle ones
