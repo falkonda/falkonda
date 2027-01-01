@@ -1,6 +1,7 @@
 //! Symbols and footprints of a library. Their pins and pads are known by their numbers and their drawings by how they
 //! look, as programs give new ids to the same things.
 
+use ecad_say::{Said, say};
 use crate::tree::{NO_MATTER, is_plain, key, parts, same, shown, title};
 use ecad_sexpr::{Doc, Kind, NodeId};
 use std::collections::HashMap;
@@ -107,7 +108,7 @@ pub(crate) fn match_up(base: (&Doc, &[(String, NodeId)]), side: (&Doc, &mut [(St
 }
 
 /// What a person would call something of a part. Empty for the part itself.
-pub(crate) fn own_title(doc: &Doc, node: NodeId) -> Option<String> {
+pub(crate) fn own_title(doc: &Doc, node: NodeId) -> Option<Said> {
     let head = doc.head(node).unwrap_or_default();
     let word = |n: NodeId| doc.arg(n, 0).map(|a| doc.text(a).into_owned());
     Some(match head {
@@ -115,23 +116,23 @@ pub(crate) fn own_title(doc: &Doc, node: NodeId) -> Option<String> {
             let name = word(node).unwrap_or_default();
             // `LM358_2_1` is the second half. 0 is what all have, and a chip of one piece has only a first.
             let unit = name.rsplit('_').nth(1).filter(|_| doc.find(node, "property").is_none());
-            unit.and_then(|u| u.parse::<u32>().ok()).filter(|u| *u > 1).map_or(String::new(), |u| format!("unit {u}"))
+            unit.and_then(|u| u.parse::<u32>().ok()).filter(|u| *u > 1).map_or(Said::default(), |u| say!("unit {u}"))
         }
-        "pin" => format!("pin {}", doc.find(node, "number").or(Some(node)).and_then(word).unwrap_or_default()),
-        "footprint" | "module" => String::new(),
-        "descr" => "description".to_owned(),
-        "tags" => "keywords".to_owned(),
-        "model" | "embedded_files" => "3D model".to_owned(),
-        h if is_figure(h) => "drawing".to_owned(),
+        "pin" => say!("pin {}", doc.find(node, "number").or(Some(node)).and_then(word).unwrap_or_default()),
+        "footprint" | "module" => Said::default(),
+        "descr" => say!("description"),
+        "tags" => say!("keywords"),
+        "model" | "embedded_files" => say!("3D model"),
+        h if is_figure(h) => say!("drawing"),
         _ => return None,
     })
 }
 
 /// Says in short sentences what is different in a symbol or a footprint, and nothing about its looks as a file.
-pub fn told(old: &Doc, new: &Doc) -> Vec<String> {
+pub fn told(old: &Doc, new: &Doc) -> Vec<Said> {
     let mut out = Vec::new();
-    list(old, old.root(), new, new.root(), "", &mut out);
-    let mut all: Vec<String> = Vec::new();
+    list(old, old.root(), new, new.root(), &Said::default(), &mut out);
+    let mut all: Vec<Said> = Vec::new();
     for line in out {
         if !all.contains(&line) {
             all.push(line);
@@ -140,12 +141,12 @@ pub fn told(old: &Doc, new: &Doc) -> Vec<String> {
     if all.len() > MOST {
         let more = all.len() - MOST + 1;
         all.truncate(MOST - 1);
-        all.push(format!("and {more} more changes"));
+        all.push(say!("and {more} more changes"));
     }
     all
 }
 
-fn list(old: &Doc, b: NodeId, new: &Doc, m: NodeId, above: &str, out: &mut Vec<String>) {
+fn list(old: &Doc, b: NodeId, new: &Doc, m: NodeId, above: &Said, out: &mut Vec<Said>) {
     let (base_words, base) = parts(old, b, true);
     let (own_words, mut own) = parts(new, m, true);
     match_up((old, &base), (new, &mut own));
@@ -156,8 +157,8 @@ fn list(old: &Doc, b: NodeId, new: &Doc, m: NodeId, above: &str, out: &mut Vec<S
     let (x, y) = (text(old, &base_words), text(new, &own_words));
     match (is_hidden(old, b), is_hidden(new, m)) {
         _ if above.is_empty() => {}
-        (false, true) => out.push(format!("{above}: hidden now")),
-        (true, false) => out.push(format!("{above}: shown now")),
+        (false, true) => out.push(say!("{above}: hidden now")),
+        (true, false) => out.push(say!("{above}: shown now")),
         _ => {}
     }
     if x != y && !(above.is_empty() && x.len() == 1) {
@@ -182,10 +183,10 @@ fn list(old: &Doc, b: NodeId, new: &Doc, m: NodeId, above: &str, out: &mut Vec<S
                 continue;
             }
             out.push(match (is_figure(head) || what.ends_with("3D model"), head) {
-                (true, _) => format!("{what} changed"),
-                (_, "pin") => format!("{what} is new, {}", name_of(new, *n)),
-                (_, "property") => format!("{what} is new: {}", shown(new, *n).unwrap_or_default()),
-                _ => format!("{what} is new"),
+                (true, _) => say!("{what} changed"),
+                (_, "pin") => say!("{what} is new, {}", name_of(new, *n)),
+                (_, "property") => say!("{what} is new: {}", shown(new, *n).unwrap_or_default()),
+                _ => say!("{what} is new"),
             });
             continue;
         };
@@ -197,11 +198,11 @@ fn list(old: &Doc, b: NodeId, new: &Doc, m: NodeId, above: &str, out: &mut Vec<S
         }
         let is_field = head == "property";
         if head == "at" {
-            out.push(if above.is_empty() { what } else { above.to_owned() } + " moved");
+            out.push(say!("{} moved", if above.is_empty() { what } else { above.clone() }));
         } else if is_figure(head) || ["effects", "model", "embedded_files"].contains(&head) {
             out.push(match head {
-                "effects" => format!("{above}: looks of its text changed"),
-                _ => format!("{what} changed"),
+                "effects" => say!("{above}: looks of its text changed"),
+                _ => say!("{what} changed"),
             });
         } else if is_plain(new, *n) && is_plain(old, o) || is_field && !is_alike(shown(old, o), shown(new, *n)) {
             let (a, b) = (shown(old, o), shown(new, *n));
@@ -215,7 +216,7 @@ fn list(old: &Doc, b: NodeId, new: &Doc, m: NodeId, above: &str, out: &mut Vec<S
     for (_, n) in base.iter().filter(|(k, n)| !has.contains_key(k.as_str()) && is_told_alone(old, *n)) {
         let what = title(old, *n, above, true);
         let is_drawing = is_figure(old.head(*n).unwrap_or_default());
-        out.push(if is_drawing { format!("{what} changed") } else { format!("{what} is gone") });
+        out.push(if is_drawing { say!("{what} changed") } else { say!("{what} is gone") });
     }
 }
 
@@ -258,12 +259,12 @@ fn name_of(doc: &Doc, pin: NodeId) -> String {
     name.unwrap_or_default()
 }
 
-fn instead(what: &str, old: &str, new: &str) -> String {
+fn instead(what: &Said, old: &str, new: &str) -> Said {
     match (old.is_empty(), new.is_empty()) {
-        (true, true) => format!("{what} changed"),
-        (true, false) => format!("{what}: {new}"),
-        (false, true) => format!("{what}: empty instead of {old}"),
-        _ => format!("{what}: {new} instead of {old}"),
+        (true, true) => say!("{what} changed"),
+        (true, false) => say!("{what}: {new}"),
+        (false, true) => say!("{what}: empty instead of {old}"),
+        _ => say!("{what}: {new} instead of {old}"),
     }
 }
 

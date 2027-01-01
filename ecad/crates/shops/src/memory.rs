@@ -1,6 +1,7 @@
 //! What shops said, kept for a while, so that nobody is asked twice on one day and the prices are there
 //! without a network. What is too old is thrown away: the shops ask for that.
 
+use ecad_say::{Said, say};
 use crate::offer::{Offer, Shop};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -19,12 +20,12 @@ pub fn now() -> u64 {
 }
 
 /// Reads a file of ours. One that is not there is empty.
-pub(crate) fn load<T: DeserializeOwned + Default>(folder: Option<&Path>, name: &str) -> Result<T, String> {
+pub(crate) fn load<T: DeserializeOwned + Default>(folder: Option<&Path>, name: &str) -> Result<T, Said> {
     let Some(path) = folder.map(|f| f.join(name)) else { return Ok(T::default()) };
     match fs::read(&path) {
-        Ok(bytes) => serde_json::from_slice(&bytes).map_err(|e| format!("{} can't be read: {e}", path.display())),
+        Ok(bytes) => serde_json::from_slice(&bytes).map_err(|e| say!("{} can't be read: {e}", path.display().to_string())),
         Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(T::default()),
-        Err(e) => Err(format!("{} can't be read: {e}", path.display())),
+        Err(e) => Err(say!("{} can't be read: {e}", path.display().to_string())),
     }
 }
 
@@ -138,9 +139,9 @@ impl Memory {
 }
 
 /// How old a price is, if that has to be said.
-pub fn age(offer: &Offer, now: u64) -> Option<String> {
+pub fn age(offer: &Offer, now: u64) -> Option<Said> {
     let old = now.saturating_sub(offer.seen);
-    (old > OLD).then(|| format!("price is {} days old", old / DAY))
+    (old > OLD).then(|| say!("price is {} day old|price is {} days old", old / DAY))
 }
 
 #[cfg(test)]

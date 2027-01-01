@@ -10,7 +10,7 @@ pub fn run(file: &str, folder: &str, words: &[&str]) -> crate::Outcome {
     let (variant, words) = crate::variants::taken(words)?;
     let path = Path::new(file);
     // What was chosen in the window holds here too, unless something else is asked for.
-    let kept = List::read(path)?;
+    let kept = List::read(path).map_err(String::from)?;
     let is_kept = words.is_empty() && kept != List::default();
     let mut list = if is_kept { kept } else { List::default() };
     let mut words = words.into_iter();
@@ -32,7 +32,7 @@ pub fn run(file: &str, folder: &str, words: &[&str]) -> crate::Outcome {
                 if !Path::new(other).is_file() {
                     return Err(format!("there is no board {other}").into());
                 }
-                list.add(path, other.as_ref()).map_err(|e| format!("{other}: {e}"))?;
+                list.add(path, other.as_ref()).map_err(|e| format!("{other}: {}", e.english()))?;
             }
             // These are about the board that was named last.
             "--count" => {
@@ -52,7 +52,7 @@ pub fn run(file: &str, folder: &str, words: &[&str]) -> crate::Outcome {
     boards.par_iter_mut().for_each(ecad_connect::settle_nets);
     let boards: Vec<&Board> = boards.iter().collect();
     let names = list.names(path);
-    let panel = list.lay(&boards, &names)?;
+    let panel = list.lay(&boards, &names).map_err(String::from)?;
     let name = path.file_stem().unwrap_or_default().to_string_lossy();
     let folder = Path::new(folder);
     std::fs::create_dir_all(folder)?;
@@ -64,6 +64,6 @@ pub fn run(file: &str, folder: &str, words: &[&str]) -> crate::Outcome {
     if is_kept {
         println!("  As chosen in {}. Options here would take its place", List::file(path).display());
     }
-    panel.says.iter().for_each(|l| println!("  {l}"));
+    panel.says.iter().for_each(|l| println!("  {}", l.english()));
     Ok(ExitCode::SUCCESS)
 }

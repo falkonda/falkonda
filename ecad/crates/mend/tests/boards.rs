@@ -57,7 +57,7 @@ fn broken_boards_are_whole_again() {
             start.elapsed().as_secs_f32()
         );
         for d in &done {
-            println!("    {:?}: {}", d.finding.kind, d.words);
+            println!("    {:?}: {}", d.finding.kind, d.words.english());
         }
         for (f, why) in left {
             println!("    LEFT {:?} {why:?} {} {:?}", f.kind, f.message.english().to_owned(), f.at);

@@ -312,7 +312,7 @@ impl Differs {
     fn unsettled(&self) -> Vec<&Clash> {
         let Some(note) = &self.note else { return Vec::new() };
         let is_settled = |c: &&Clash| {
-            let name = c.what.split(": ").next().unwrap_or_default();
+            let name = c.what.english().split(": ").next().unwrap_or_default();
             note.listed.contains(name) && self.found.as_ref().is_some_and(|all| all.iter().all(|f| f.name != name))
         };
         note.clashes.iter().filter(|c| !is_settled(c)).collect()
@@ -984,8 +984,7 @@ impl App {
 }
 
 fn clash(c: &Clash) -> Said {
-    let known = |words: &str| Said::known(words.to_owned());
-    say!("{what}: yours {mine}, theirs {theirs}", what = Said::name(c.what.clone()), mine = known(&c.mine), theirs = known(&c.theirs))
+    say!("{}: yours {}, theirs {}", c.what, c.mine, c.theirs)
 }
 
 /// What it is painted like. What is only filled lets through what is drawn on it.

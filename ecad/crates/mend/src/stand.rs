@@ -1,6 +1,7 @@
 //! Small parts that would stand up in the oven: the pad that warms up last gets less copper, so
 //! that both ends melt together.
 
+use ecad_say::{Said, say};
 use crate::change::Change;
 use crate::tally::{Tally, key, matters};
 use crate::{LABEL, Mend, Mender, Refusal};
@@ -74,7 +75,7 @@ const WAYS: &[&[Step]] = &[
 #[derive(Clone, Debug)]
 pub struct Settled {
     pub fault: Fault,
-    pub words: String,
+    pub words: Said,
 }
 
 /// A part that is being helped.
@@ -83,10 +84,10 @@ struct Case<'a> {
     /// The place of the way that is tried now.
     way: usize,
     /// What was tried, as other ways can come to the same.
-    known: BTreeSet<Vec<String>>,
+    known: BTreeSet<Vec<Said>>,
     /// What this way does, and how it turned out.
-    words: Vec<String>,
-    then: String,
+    words: Vec<Said>,
+    then: Said,
     is_good: bool,
     /// Something helped, but made another mistake.
     is_other: bool,
@@ -139,7 +140,7 @@ impl Mender {
             way: 0,
             known: BTreeSet::new(),
             words: Vec::new(),
-            then: String::new(),
+            then: Said::default(),
             is_good: false,
             is_other: false,
             is_stopped: false,
@@ -181,7 +182,7 @@ impl Mender {
         let left = cases.iter().filter(|c| !c.is_good).map(|c| (c.fault.clone(), c.refusal())).collect();
         let done = cases.iter().filter(|c| c.is_good).map(|c| Settled {
             fault: c.fault.clone(),
-            words: format!("{} {}", c.words.join(" "), c.then).trim_end().to_owned(),
+            words: Said::join(c.words.iter().cloned().chain((!c.then.is_empty()).then(|| c.then.clone())), " "),
         });
         let done = done.collect();
         (after.unwrap_or(self), done, left)
@@ -229,13 +230,13 @@ impl Mender {
                 (Wrong::Stands, Some(bed)) => {
                     let seen = Seen::new(*small, ends(bed, small, oven), oven);
                     let (now, then) = (seen.ends.apart(), c.fault.apart);
-                    c.then = format!("The ends are then {now:.1} °C apart instead of {then:.1}.");
+                    c.then = say!("The ends are then {now:.1} °C apart instead of {then:.1}.");
                     !seen.is_over(oven)
                 }
                 (Wrong::Paste, _) => {
                     let [now, before] = [board, &self.board].map(|b| small.pastes(b));
                     let own = c.fault.pad;
-                    c.then = format!(
+                    c.then = say!(
                         "It is then {:.2} mm² instead of {:.2}, as much as on the other pad.",
                         now[own], before[own]
                     );
@@ -297,7 +298,7 @@ impl Work<'_> {
     }
 
     /// What was done, in words. `None` if something can't be done.
-    fn take(&mut self, fault: &Fault, way: &[Step]) -> Option<Vec<String>> {
+    fn take(&mut self, fault: &Fault, way: &[Step]) -> Option<Vec<Said>> {
         let mut words = Vec::new();
         for step in way {
             words.extend(match *step {
@@ -311,7 +312,7 @@ impl Work<'_> {
         Some(words)
     }
 
-    fn bridges(&mut self, fault: &Fault, wide: Nm, gap: Nm) -> Option<Option<String>> {
+    fn bridges(&mut self, fault: &Fault, wide: Nm, gap: Nm) -> Option<Option<Said>> {
         let (f, pad) = pad_of(self.base, fault);
         let hangs = Hangs::of(&Outlines::without_rules(self.base, FINE), f, pad);
         let is_solid = hangs.area >= Hangs::SOLID;
@@ -339,14 +340,14 @@ impl Work<'_> {
         })?;
         let (number, wide, gap) = (&pad.number, mm(wide), mm(gap));
         Some(Some(match is_solid {
-            true => format!(
+            true => say!(
                 "Joins pad {number} to the copper area by bridges, {wide} mm wide and {gap} mm long, instead of solidly."
             ),
-            false => format!("Makes the bridges from pad {number} to the copper area {wide} mm wide and {gap} mm long."),
+            false => say!("Makes the bridges from pad {number} to the copper area {wide} mm wide and {gap} mm long."),
         }))
     }
 
-    fn one(&mut self, fault: &Fault, wide: Nm, gap: Nm) -> Option<Option<String>> {
+    fn one(&mut self, fault: &Fault, wide: Nm, gap: Nm) -> Option<Option<Said>> {
         let (f, pad) = pad_of(self.base, fault);
         let hangs = Hangs::of(&Outlines::without_rules(self.base, FINE), f, pad);
         if hangs.area < Hangs::SOLID && hangs.spokes.len() < 2 {
@@ -373,7 +374,7 @@ impl Work<'_> {
             let new = e.add(&format!("(segment (start {a}) (end {b}) (width {wide}) (layer {layer:?}))"))?;
             e.set_net(new, &net)
         })?;
-        Some(Some(format!(
+        Some(Some(say!(
             "Joins pad {} to the copper area by a single bridge of {} mm. That is enough for {:.1} A.",
             pad.number,
             mm(wide),
@@ -381,7 +382,7 @@ impl Work<'_> {
         )))
     }
 
-    fn neck(&mut self, fault: &Fault, part: f64) -> Option<Option<String>> {
+    fn neck(&mut self, fault: &Fault, part: f64) -> Option<Option<Said>> {
         let (f, pad) = pad_of(self.base, fault);
         let least = Settings::of(self.base).setup.track_width.max(LEAST);
         // Another part may have changed the same track already.
@@ -392,7 +393,7 @@ impl Work<'_> {
         });
         let Some(widest) = necks.iter().max_by_key(|n| n.before) else { return Some(None) };
         self.edit(|e| necks.iter().try_for_each(|n| n.make(e)))?;
-        Some(Some(format!(
+        Some(Some(say!(
             "Makes the track narrower for the first millimetre at pad {}: {} mm instead of {} mm. That is enough for \
              {:.1} A.",
             pad.number,
@@ -402,7 +403,7 @@ impl Work<'_> {
         )))
     }
 
-    fn wide(&mut self, fault: &Fault, part: f64) -> Option<Option<String>> {
+    fn wide(&mut self, fault: &Fault, part: f64) -> Option<Option<Said>> {
         let other = Fault { pad: 1 - fault.pad, ..fault.clone() };
         let (f, pad) = pad_of(self.base, &other);
         let size = pad.stack.on(f.side).size;
@@ -410,7 +411,7 @@ impl Work<'_> {
         let necks = necks(&self.board, f, pad, |before| (f64::from(now) > 1.3 * f64::from(before)).then_some(now));
         let Some(least) = necks.iter().map(|n| n.before).min() else { return Some(None) };
         self.edit(|e| necks.iter().try_for_each(|n| n.make(e)))?;
-        Some(Some(format!(
+        Some(Some(say!(
             "Makes the track wider for the first millimetre at pad {}, so that it warms up later: {} mm instead of {} mm.",
             pad.number,
             mm(now),
@@ -418,7 +419,7 @@ impl Work<'_> {
         )))
     }
 
-    fn paste(&mut self, fault: &Fault) -> Option<Option<String>> {
+    fn paste(&mut self, fault: &Fault) -> Option<Option<Said>> {
         let (f, pad) = pad_of(self.base, fault);
         // Openings that are pads of their own belong to the footprint.
         if !pad.layers.iter().any(|l| l == Layer::F_PASTE || l == Layer::B_PASTE) {
@@ -440,7 +441,7 @@ impl Work<'_> {
                 set_value(doc, node, "solder_paste_margin_ratio", "0")
             })?
         })?;
-        Some(Some(format!("Makes the opening for solder paste on pad {} smaller.", pad.number)))
+        Some(Some(say!("Makes the opening for solder paste on pad {} smaller.", pad.number)))
     }
 }
 

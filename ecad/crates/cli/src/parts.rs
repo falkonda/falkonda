@@ -259,7 +259,7 @@ fn give(words: &[&str]) -> Outcome {
     }
     let found = gift.check(&store, &Libraries::with(&Places { built_in: true, ..Places::default() }))?;
     for f in &found {
-        println!("{}: {}", if f.is_bad { "wrong" } else { "look at" }, f.text);
+        println!("{}: {}", if f.is_bad { "wrong" } else { "look at" }, f.text.english());
     }
     if found.iter().any(|f| f.is_bad) {
         return Err("repair this first".into());

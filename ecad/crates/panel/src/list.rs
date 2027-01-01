@@ -1,5 +1,6 @@
 //! What is on the sheet of a board, in a small file beside it, so that the window, the command and the next day know it.
 
+use ecad_say::{Said, say};
 use crate::{Cut, Design, Panel, Wish, mixed};
 use ecad_board::Board;
 use serde_json::{Map, Value, json};
@@ -53,18 +54,18 @@ impl List {
     }
 
     /// Nothing chosen if there is no file yet.
-    pub fn read(board: &Path) -> Result<List, String> {
+    pub fn read(board: &Path) -> Result<List, Said> {
         let file = List::file(board);
         let text = match std::fs::read_to_string(&file) {
             Ok(text) => text,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(List::default()),
-            Err(e) => return Err(format!("{}: {e}", file.display())),
+            Err(e) => return Err(say!("{}: {e}", file.display().to_string())),
         };
-        let odd = |why: String| format!("{} can't be read: {why}", file.display());
-        let all: Value = serde_json::from_str(&text).map_err(|e| odd(e.to_string()))?;
-        let Value::Object(mut all) = all else { return Err(odd("it says nothing".to_owned())) };
+        let odd = |why: Said| say!("{} can't be read: {why}", file.display().to_string());
+        let all: Value = serde_json::from_str(&text).map_err(|e| odd(Said::name(e.to_string())))?;
+        let Value::Object(mut all) = all else { return Err(odd(say!("it says nothing"))) };
         if all.remove(ENDING).and_then(|v| v.as_u64()).is_none_or(|v| v > VERSION) {
-            return Err(odd("a newer Falkonda wrote it".to_owned()));
+            return Err(odd(say!("a newer Falkonda wrote it")));
         }
         let count = |v: Option<Value>| v.and_then(|v| v.as_u64()).filter(|n| *n > 0).map(|n| n as usize);
         let flag = |v: Option<Value>| v.and_then(|v| v.as_bool());
@@ -134,12 +135,12 @@ impl List {
     }
 
     /// Puts another board on the sheet, unless it is there already. `board` is the one that the list is about.
-    pub fn add(&mut self, board: &Path, other: &Path) -> Result<(), String> {
+    pub fn add(&mut self, board: &Path, other: &Path) -> Result<(), Said> {
         let folder = board.parent().unwrap_or(Path::new(""));
         let file = seen_from(folder, other);
         let is_same = |p: &Path| p.canonicalize().ok().zip(other.canonicalize().ok()).is_some_and(|(a, b)| a == b);
         if is_same(board) || self.others.iter().any(|o| o.file == file) {
-            return Err("It is on the sheet already. Change how many there are".to_owned());
+            return Err(say!("It is on the sheet already. Change how many there are"));
         }
         self.others.push(Other { file, ..Other::default() });
         Ok(())
@@ -163,7 +164,7 @@ impl List {
     }
 
     /// Lays all of it out. The boards are this one and then the others, in their order.
-    pub fn lay(&self, boards: &[&Board], names: &[String]) -> Result<Panel, String> {
+    pub fn lay(&self, boards: &[&Board], names: &[String]) -> Result<Panel, Said> {
         mixed(&self.designs(boards, names), &self.wish)
     }
 

@@ -216,7 +216,7 @@ impl Gift {
         if notes.iter().any(|n| n.contains("3D file")) {
             result.retain(|f| f.is_bad || !f.text.contains("no 3D file"));
         }
-        Ok(result.into_iter().chain(notes.into_iter().map(|n| note(n.into()))).collect())
+        Ok(result.into_iter().chain(notes.into_iter().map(note)).collect())
     }
 
     /// Keeps in the own library what was said, and gives the zip for the others.

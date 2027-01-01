@@ -1,5 +1,6 @@
 //! Where the copies lie, and what holds them together.
 
+use ecad_say::{Said, say, word};
 use crate::piece::{Piece, Side};
 use crate::{Cut, MOST, Wish, short};
 use ecad_geom::{MM, Nm, Pt, Rect, pt};
@@ -25,7 +26,7 @@ pub(crate) const FROM_MILL: Nm = MM / 5;
 /// Thinner boards can't have grooves.
 const THIN: Nm = MM * 6 / 10;
 /// For sheets that nobody cuts.
-pub(crate) const SAW: &str = "Nothing is cut, so for the board house it is one board. You saw them apart along the printed lines";
+pub(crate) const SAW: &str = word!("Nothing is cut, so for the board house it is one board. You saw them apart along the printed lines");
 /// The smallest and largest sheet with grooves.
 pub(crate) const SCORED: [Nm; 2] = [70 * MM, 475 * MM];
 /// Sheets up to this size are the usual small ones, and up to the second, machines place parts on them everywhere.
@@ -150,16 +151,16 @@ impl Room {
 }
 
 /// Why a board can't have grooves, if it can't.
-pub(crate) fn no_score(piece: &Piece) -> Option<String> {
+pub(crate) fn no_score(piece: &Piece) -> Option<Said> {
     let copper = Side::ALL.map(|s| piece.copper_to(s)).into_iter().min().unwrap_or(0);
     if !piece.is_box() {
-        Some("the board is not a plain rectangle".to_owned())
+        Some(say!("the board is not a plain rectangle"))
     } else if piece.over.iter().any(|o| *o > 0) {
-        Some("a part stands out over the edge".to_owned())
+        Some(say!("a part stands out over the edge"))
     } else if piece.thickness < THIN {
-        Some(format!("a board of {} mm is too thin for grooves", short(piece.thickness)))
+        Some(say!("a board of {} mm is too thin for grooves", short(piece.thickness)))
     } else if copper < FROM_SCORE {
-        Some(format!("copper lies {} mm from the edge, and grooves need {} mm", short(copper), short(FROM_SCORE)))
+        Some(say!("copper lies {} mm from the edge, and grooves need {} mm", short(copper), short(FROM_SCORE)))
     } else {
         None
     }
@@ -194,10 +195,10 @@ fn best_count(piece: &Piece, room: Room, wish: &Wish, most: Nm) -> Option<[usize
     best.map(|b| b.0)
 }
 
-pub(crate) fn plan(piece: &Piece, wish: &Wish) -> Result<(Plan, Vec<String>), String> {
+pub(crate) fn plan(piece: &Piece, wish: &Wish) -> Result<(Plan, Vec<Said>), Said> {
     let asked = wish.across.unwrap_or(1).saturating_mul(wish.down.unwrap_or(1));
     if asked == 0 || asked > MOST {
-        return Err(format!("A panel holds 1 to {MOST} boards"));
+        return Err(say!("A panel holds 1 to {MOST} boards"));
     }
     let rails = wish.rails.unwrap_or(wish.cut != Some(Cut::Uncut));
     let not_scored = no_score(piece);
@@ -221,46 +222,45 @@ pub(crate) fn plan(piece: &Piece, wish: &Wish) -> Result<(Plan, Vec<String>), St
             is_asked.then(|| (Room::new(piece, *cuts.last().unwrap_or(&Cut::Tabs), rails), count))
         })
         .ok_or_else(|| {
-            format!("Two of these boards are longer than {} mm together. If you want a panel all the same, say how many boards it holds", short(LARGE))
+            say!("Two of these boards are longer than {} mm together. If you want a panel all the same, say how many boards it holds", short(LARGE))
         })?;
     let mut says = Vec::new();
     let plan = lay(piece, room, count, &mut says)?;
     let size = plan.size();
-    let boards = if plan.count() == 1 { "1 board".to_owned() } else { format!("{} boards", plan.count()) };
-    let mut all = vec![format!("{boards} on one sheet of {} × {} mm", short(size.x), short(size.y))];
+    let mut all = vec![say!("{} board on one sheet of {} × {} mm|{} boards on one sheet of {} × {} mm", plan.count(), short(size.x), short(size.y))];
     let is_mixed = wish.cut.is_none();
     all.push(match (plan.cut, &not_scored) {
-        (Cut::Score, None) => "They break apart along straight grooves (V-cut), as the board is a rectangle and nothing lies close to its edge".to_owned(),
-        (Cut::Score, Some(why)) => format!("Careful with the grooves (V-cut): {why}"),
-        (Cut::Tabs, Some(why)) if is_mixed => format!("Small bridges with holes hold them, as {why}"),
-        (Cut::Tabs, None) if is_mixed => format!(
+        (Cut::Score, None) => say!("They break apart along straight grooves (V-cut), as the board is a rectangle and nothing lies close to its edge"),
+        (Cut::Score, Some(why)) => say!("Careful with the grooves (V-cut): {why}"),
+        (Cut::Tabs, Some(why)) if is_mixed => say!("Small bridges with holes hold them, as {why}"),
+        (Cut::Tabs, None) if is_mixed => say!(
             "Small bridges with holes hold them, as a sheet with grooves needs {} to {} mm on both sides",
             short(SCORED[0]), short(SCORED[1])
         ),
-        (Cut::Tabs, _) => "Small bridges with holes hold them".to_owned(),
-        (Cut::Uncut, _) => SAW.to_owned(),
+        (Cut::Tabs, _) => say!("Small bridges with holes hold them"),
+        (Cut::Uncut, _) => Said::known(SAW),
     });
     all.append(&mut says);
     if rails {
-        all.push(format!("The strips of {} mm at the edges are for the machine that puts the parts on, with three marks and four holes", short(RAIL)));
+        all.push(say!("The strips of {} mm at the edges are for the machine that puts the parts on, with three marks and four holes", short(RAIL)));
     }
     let (small, large) = (size.x.min(size.y), size.x.max(size.y));
     if plan.cut == Cut::Score {
         if small < SCORED[0] || large > SCORED[1] {
-            all.push(format!("Careful: a sheet with grooves needs {} to {} mm on both sides", short(SCORED[0]), short(SCORED[1])));
+            all.push(say!("Careful: a sheet with grooves needs {} to {} mm on both sides", short(SCORED[0]), short(SCORED[1])));
         }
         if piece.size().x.min(piece.size().y) < NARROW {
-            all.push(format!("Grooves cost extra at JLCPCB for boards narrower than {} mm", short(NARROW)));
+            all.push(say!("Grooves cost extra at JLCPCB for boards narrower than {} mm", short(NARROW)));
         }
         if rails {
-            all.push("At JLCPCB, sheets with grooves need the standard assembly, not the economic one".to_owned());
+            all.push(say!("At JLCPCB, sheets with grooves need the standard assembly, not the economic one"));
         }
     }
     if large > LARGE {
-        all.push(format!("Careful: sheets over {} mm are too large for some machines that put parts on", short(LARGE)));
+        all.push(say!("Careful: sheets over {} mm are too large for some machines that put parts on", short(LARGE)));
     }
     if plan.cut != Cut::Uncut {
-        all.push("When you order, say that you bring the panel yourself, with one design in it. The number to order is then that of the sheets".to_owned());
+        all.push(say!("When you order, say that you bring the panel yourself, with one design in it. The number to order is then that of the sheets"));
     }
     Ok((plan, all))
 }
@@ -274,8 +274,8 @@ pub(crate) fn rect(a: Pt, b: Pt) -> Ring {
     vec![r.min, pt(r.max.x, r.min.y), r.max, pt(r.min.x, r.max.y)]
 }
 
-fn lay(piece: &Piece, room: Room, [across, down]: [usize; 2], says: &mut Vec<String>) -> Result<Plan, String> {
-    let too_large = || "Such a panel is far too large".to_owned();
+fn lay(piece: &Piece, room: Room, [across, down]: [usize; 2], says: &mut Vec<Said>) -> Result<Plan, Said> {
+    let too_large = || say!("Such a panel is far too large");
     let size = piece.size();
     let inner = room.inner(size, [across, down]).ok_or_else(too_large)?;
     let first = piece.bounds.min;
@@ -353,22 +353,22 @@ fn lay(piece: &Piece, room: Room, [across, down]: [usize; 2], says: &mut Vec<Str
             sheet.simplify();
             plan.tabs = tabs.into_iter().map(|t| t.0).collect();
             if plan.tabs.len() < least || sheet.polygons.len() > 1 {
-                return Err("There is no place for bridges that would hold the boards: parts, copper or curves are along the edges. Leave 5 mm free in two places of each side".to_owned());
+                return Err(say!("There is no place for bridges that would hold the boards: parts, copper or curves are along the edges. Leave 5 mm free in two places of each side"));
             }
             plan.sheet = sheet;
             let wide = room.between.iter().zip([across, down]).filter(|(_, n)| *n > 1).map(|(g, _)| *g);
             if let Some(gap) = wide.chain(room.around).max().filter(|g| *g > GAP) {
-                says.push(format!("Parts stand out over the edge, so there are up to {} mm between the boards", short(gap)));
+                says.push(say!("Parts stand out over the edge, so there are up to {} mm between the boards", short(gap)));
             }
             if into <= 0 && !plan.tabs.is_empty() {
                 let rest = short(HOLE / 2 - into);
-                says.push(format!("Copper lies close to the edge, so the holes sit {rest} mm further out than usual. File the edges smooth after breaking"));
+                says.push(say!("Copper lies close to the edge, so the holes sit {rest} mm further out than usual. File the edges smooth after breaking"));
             }
         }
     }
     let copper = Side::ALL.map(|s| piece.copper_to(s)).into_iter().min().unwrap_or(0);
     if copper < FROM_MILL {
-        says.push(format!("Careful: copper lies {} mm from the edge of the board, and the mill needs {} mm", short(copper), short(FROM_MILL)));
+        says.push(say!("Careful: copper lies {} mm from the edge of the board, and the mill needs {} mm", short(copper), short(FROM_MILL)));
     }
     if room.rails {
         plan.mark(rails[2] == 0);

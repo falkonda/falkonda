@@ -1462,6 +1462,7 @@ dependencies = [
  "ecad-library",
  "ecad-parts",
  "ecad-save",
+ "ecad-say",
  "ecad-schematic",
  "ecad-sexpr",
  "sha2 0.10.9",
@@ -2188,6 +2189,7 @@ dependencies = [
  "ecad-geom",
  "ecad-poly",
  "ecad-rules",
+ "ecad-say",
  "ecad-sexpr",
  "ecad-shape",
  "ecad-signal",
@@ -2199,6 +2201,7 @@ dependencies = [
 name = "ecad-merge"
 version = "0.2.0"
 dependencies = [
+ "ecad-say",
  "ecad-sexpr",
  "serde_json",
 ]
@@ -2213,6 +2216,7 @@ dependencies = [
  "ecad-gerber",
  "ecad-library",
  "ecad-parts",
+ "ecad-say",
  "ecad-sexpr",
  "rayon",
  "zip",
@@ -2325,6 +2329,7 @@ dependencies = [
  "ecad-geom",
  "ecad-poly",
  "ecad-save",
+ "ecad-say",
  "ecad-sexpr",
  "ecad-shape",
  "serde_json",
@@ -2724,6 +2729,7 @@ dependencies = [
  "calamine",
  "ecad-board",
  "ecad-library",
+ "ecad-say",
  "ecad-schematic",
  "ecad-sexpr",
  "serde",

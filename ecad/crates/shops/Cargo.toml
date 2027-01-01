@@ -11,6 +11,7 @@ rust-version.workspace = true
 net = ["dep:ureq"]
 
 [dependencies]
+ecad-say.workspace = true
 calamine = "0.41"
 ecad-board.workspace = true
 ecad-library.workspace = true

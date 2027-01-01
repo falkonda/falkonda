@@ -35,8 +35,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let found = Collection::at(folder)?.check(&known)?;
     let mut kinds: BTreeMap<(bool, String), Vec<String>> = BTreeMap::new();
     for f in found {
-        let kind: String = f.text.split_whitespace().take(4).collect::<Vec<_>>().join(" ");
-        kinds.entry((!f.is_bad, kind)).or_default().push(format!("{}: {}", f.file, f.text));
+        let kind: String = f.text.english().split_whitespace().take(4).collect::<Vec<_>>().join(" ");
+        kinds.entry((!f.is_bad, kind)).or_default().push(format!("{}: {}", f.file, f.text.english()));
     }
     for ((is_good, kind), all) in kinds {
         println!("{} {:5} {kind}\n        {}", if is_good { "look" } else { "BAD " }, all.len(), all[0]);

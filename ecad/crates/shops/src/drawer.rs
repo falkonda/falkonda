@@ -1,5 +1,6 @@
 //! The parts that a person has at home. They are used up before anything is bought.
 
+use ecad_say::Said;
 use crate::need::Need;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -17,7 +18,7 @@ pub struct Drawer {
 
 impl Drawer {
     /// The one in this folder. If its file can't be read it is told, as writing would lose it.
-    pub fn open(folder: Option<PathBuf>) -> Result<Drawer, String> {
+    pub fn open(folder: Option<PathBuf>) -> Result<Drawer, Said> {
         let mut drawer: Drawer = crate::memory::load(folder.as_deref(), FILE)?;
         drawer.folder = folder;
         Ok(drawer)

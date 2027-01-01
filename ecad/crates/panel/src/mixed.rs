@@ -2,6 +2,7 @@
 //!
 //! With bridges, the mill goes round each board, and what is left between the boards stays as a web that they hang on.
 
+use ecad_say::{Said, say};
 use crate::pack::{Item, Packed, pack};
 use crate::piece::{Piece, Side};
 use crate::plan::{
@@ -121,17 +122,17 @@ fn packed(kinds: &[Kind], turns: &[Option<bool>], counts: &[usize], way: Way, mo
     pack(&items, [most; 2], rank).map(|p| (p, which))
 }
 
-pub(crate) fn plan(kinds: &[Kind], designs: &[Design], wish: &Wish) -> Result<(Plan, Vec<String>), String> {
+pub(crate) fn plan(kinds: &[Kind], designs: &[Design], wish: &Wish) -> Result<(Plan, Vec<Said>), Said> {
     let turns: Vec<Option<bool>> = designs.iter().map(|d| d.turned).collect();
     let is_asked = designs.iter().any(|d| d.count.is_some());
     let once: Vec<usize> = designs.iter().map(|d| d.count.unwrap_or(1)).collect();
     let all: usize = once.iter().fold(0, |a, b| a.saturating_add(*b));
     if all == 0 || all > MOST {
-        return Err(format!("A panel holds 1 to {MOST} boards"));
+        return Err(say!("A panel holds 1 to {MOST} boards"));
     }
     let not_scored = kinds.iter().find_map(|k| {
         let why = no_score(&k.pieces[0])?;
-        Some(if kinds.len() == 1 { why } else { format!("{} can't have grooves: {why}", k.name) })
+        Some(if kinds.len() == 1 { why } else { say!("{} can't have grooves: {why}", k.name) })
     });
     let cuts = match wish.cut {
         Some(cut) => vec![cut],
@@ -156,12 +157,12 @@ pub(crate) fn plan(kinds: &[Kind], designs: &[Design], wish: &Wish) -> Result<(P
     }
     let Some((p, which, counts, cut, most)) = found else {
         return Err(match (cuts.as_slice(), &not_scored) {
-            (_, Some(why)) if cuts == [Cut::Score] => format!("Grooves don't work here, as {why}. Bridges hold any boards"),
-            ([Cut::Score], None) => format!(
+            (_, Some(why)) if cuts == [Cut::Score] => say!("Grooves don't work here, as {why}. Bridges hold any boards"),
+            ([Cut::Score], None) => say!(
                 "Grooves go from edge to edge of the sheet, and these boards can't be laid so that none goes through a board, on a sheet of {} to {} mm. Bridges hold any boards",
                 short(SCORED[0]), short(SCORED[1])
             ),
-            _ => "Such a panel is far too large".to_owned(),
+            _ => say!("Such a panel is far too large"),
         });
     };
 
@@ -181,7 +182,7 @@ pub(crate) fn plan(kinds: &[Kind], designs: &[Design], wish: &Wish) -> Result<(P
 }
 
 /// Puts the boards where they were packed, and cuts the sheet.
-fn laid(kinds: &[Kind], counts: &[usize], p: &Packed, which: &[[bool; 2]], way: Way, says: &mut Vec<String>) -> Result<Plan, String> {
+fn laid(kinds: &[Kind], counts: &[usize], p: &Packed, which: &[[bool; 2]], way: Way, says: &mut Vec<Said>) -> Result<Plan, Said> {
     let of: Vec<usize> = counts.iter().enumerate().flat_map(|(k, n)| std::iter::repeat_n(k, *n)).collect();
     let mut laid: Vec<Laid> = Vec::new();
     for ((spot, design), ways) in p.spots.iter().zip(of).zip(which) {
@@ -196,7 +197,7 @@ fn laid(kinds: &[Kind], counts: &[usize], p: &Packed, which: &[[bool; 2]], way: 
     build(kinds, &laid, inner, way, grooves(p).unwrap_or_default(), says)
 }
 
-fn build(kinds: &[Kind], laid: &[Laid], inner: Pt, way: Way, grooves: [Vec<i64>; 2], says: &mut Vec<String>) -> Result<Plan, String> {
+fn build(kinds: &[Kind], laid: &[Laid], inner: Pt, way: Way, grooves: [Vec<i64>; 2], says: &mut Vec<Said>) -> Result<Plan, Said> {
     let Way { cut, rails, .. } = way;
     let is_upright = inner.y > inner.x;
     let g = GAP / 2;
@@ -284,17 +285,17 @@ fn build(kinds: &[Kind], laid: &[Laid], inner: Pt, way: Way, grooves: [Vec<i64>;
             holds.iter().for_each(|h| sheet.push(h.ring.clone()));
             sheet.simplify();
             if (least < 2 && (laid.len() > 2 || rails)) || sheet.polygons.len() != 1 {
-                let more = if rails { "" } else { ". Strips around the boards help, as boards of different sizes can hang on them" };
-                return Err(format!(
-                    "There is no place for bridges that would hold {}: parts, copper or curves are along its edges. Leave 5 mm free in two places of each side{more}",
+                let no = say!(
+                    "There is no place for bridges that would hold {}: parts, copper or curves are along its edges. Leave 5 mm free in two places of each side",
                     kinds[worst].name
-                ));
+                );
+                return Err(if rails { no } else { say!("{no}. Strips around the boards help, as boards of different sizes can hang on them") });
             }
             plan.sheet = sheet;
             plan.tabs = holds.into_iter().map(|h| h.tab).collect();
             if into <= 0 {
                 let rest = short(crate::plan::HOLE / 2 - into);
-                says.push(format!("Copper lies close to the edge, so the holes sit {rest} mm further out than usual. File the edges smooth after breaking"));
+                says.push(say!("Copper lies close to the edge, so the holes sit {rest} mm further out than usual. File the edges smooth after breaking"));
             }
         }
     }
@@ -447,28 +448,27 @@ fn hold(laid: &[Laid], web: &PolySet, i: usize, side: Side, at: Nm, into: Nm) ->
 }
 
 /// Why it is as it is, for people.
-fn words(kinds: &[Kind], counts: &[usize], plan: &Plan, wish: &Wish, not_scored: Option<String>, mut says: Vec<String>) -> Vec<String> {
+fn words(kinds: &[Kind], counts: &[usize], plan: &Plan, wish: &Wish, not_scored: Option<Said>, mut says: Vec<Said>) -> Vec<Said> {
     let size = plan.size();
-    let boards = if plan.count() == 1 { "1 board".to_owned() } else { format!("{} boards", plan.count()) };
-    let mut all = vec![format!("{boards} on one sheet of {} × {} mm", short(size.x), short(size.y))];
+    let mut all = vec![say!("{} board on one sheet of {} × {} mm|{} boards on one sheet of {} × {} mm", plan.count(), short(size.x), short(size.y))];
     if kinds.len() > 1 {
         let each: Vec<String> = kinds.iter().zip(counts).map(|(k, n)| format!("{n} × {}", k.name)).collect();
-        all.push(each.join(", "));
+        all.push(Said::name(each.join(", ")));
     }
     let is_chosen = wish.cut.is_none();
     all.push(match (plan.cut, not_scored) {
-        (Cut::Score, None) => "They break apart along straight grooves (V-cut), which go from edge to edge of the sheet".to_owned(),
-        (Cut::Score, Some(why)) => format!("Careful with the grooves (V-cut): {why}"),
-        (Cut::Tabs, Some(why)) if is_chosen => format!("Small bridges with holes hold them, as {why}"),
+        (Cut::Score, None) => say!("They break apart along straight grooves (V-cut), which go from edge to edge of the sheet"),
+        (Cut::Score, Some(why)) => say!("Careful with the grooves (V-cut): {why}"),
+        (Cut::Tabs, Some(why)) if is_chosen => say!("Small bridges with holes hold them, as {why}"),
         (Cut::Tabs, None) if is_chosen => {
-            "Small bridges with holes hold them: grooves go from edge to edge, and would go through some of the boards or leave the sheet too small".to_owned()
+            say!("Small bridges with holes hold them: grooves go from edge to edge, and would go through some of the boards or leave the sheet too small")
         }
-        (Cut::Tabs, _) => "Small bridges with holes hold them".to_owned(),
-        (Cut::Uncut, _) => crate::plan::SAW.to_owned(),
+        (Cut::Tabs, _) => say!("Small bridges with holes hold them"),
+        (Cut::Uncut, _) => Said::known(crate::plan::SAW),
     });
     all.append(&mut says);
     if plan.has_rails {
-        all.push(format!("The strips of {} mm at the edges are for the machine that puts the parts on, with three marks and four holes", short(RAIL)));
+        all.push(say!("The strips of {} mm at the edges are for the machine that puts the parts on, with three marks and four holes", short(RAIL)));
     }
     let names = |which: &dyn Fn(&Piece) -> bool| -> Option<String> {
         let all: Vec<&str> = kinds.iter().filter(|k| which(&k.pieces[0])).map(|k| k.name.as_str()).collect();
@@ -477,25 +477,25 @@ fn words(kinds: &[Kind], counts: &[usize], plan: &Plan, wish: &Wish, not_scored:
     if plan.cut != Cut::Score
         && let Some(names) = names(&|p| Side::ALL.iter().any(|&s| p.copper_to(s) < FROM_MILL))
     {
-        all.push(format!("Careful: copper lies less than {} mm from the edge of {names}, too near for the mill", short(FROM_MILL)));
+        all.push(say!("Careful: copper lies less than {} mm from the edge of {names}, too near for the mill", short(FROM_MILL)));
     }
     if plan.cut == Cut::Score && names(&|p| p.size().x.min(p.size().y) < NARROW).is_some() {
-        all.push(format!("Grooves cost extra at JLCPCB for boards narrower than {} mm", short(NARROW)));
+        all.push(say!("Grooves cost extra at JLCPCB for boards narrower than {} mm", short(NARROW)));
     }
     if size.x.max(size.y) > LARGE {
-        all.push(format!("Careful: sheets over {} mm are too large for some machines that put parts on", short(LARGE)));
+        all.push(say!("Careful: sheets over {} mm are too large for some machines that put parts on", short(LARGE)));
     }
     if kinds.len() > 1 && plan.cut != Cut::Uncut {
         let n = kinds.len();
-        all.push(format!("When you order, say that you bring the panel yourself, with {n} designs in it. Board houses charge extra for each. Uncut, with printed lines to saw along, some count it as one"));
+        all.push(say!("When you order, say that you bring the panel yourself, with {n} designs in it. Board houses charge extra for each. Uncut, with printed lines to saw along, some count it as one"));
     } else if plan.cut != Cut::Uncut {
-        all.push("When you order, say that you bring the panel yourself, with one design in it. The number to order is then that of the sheets".to_owned());
+        all.push(say!("When you order, say that you bring the panel yourself, with one design in it. The number to order is then that of the sheets"));
     }
     all
 }
 
 /// Whether two boards could be made in one go. Says what gets lost where they differ.
-pub(crate) fn differences(designs: &[Design], base: usize) -> Vec<String> {
+pub(crate) fn differences(designs: &[Design], base: usize) -> Vec<Said> {
     use ecad_board::{Layer, stack_word};
     let mut out = Vec::new();
     let copper = |d: &Design| d.board.layers.iter().filter(|l| l.layer.is_copper()).count();
@@ -503,19 +503,23 @@ pub(crate) fn differences(designs: &[Design], base: usize) -> Vec<String> {
     for (_, d) in designs.iter().enumerate().filter(|(i, _)| *i != base) {
         let (here, there) = (copper(d), copper(main));
         if here != there {
-            out.push(format!("Careful: {} has {here} copper layers and is made with {there} here, as {} needs them", d.name, main.name));
+            out.push(say!("Careful: {} has {here} copper layers and is made with {there} here, as {} needs them", d.name, main.name));
         }
         let [a, b] = [d.board.thickness, main.board.thickness].map(short);
         if a != b {
-            out.push(format!("Careful: {} is {a} mm thick by itself, and {b} mm on this sheet. A sheet has one thickness", d.name));
+            out.push(say!("Careful: {} is {a} mm thick by itself, and {b} mm on this sheet. A sheet has one thickness", d.name));
         }
-        let told = [("solder mask", Some(Layer::F_MASK), "color"), ("print", Some(Layer::F_SILK), "color"), ("surface", None, "copper_finish")];
-        for (what, layer, name) in told {
+        let told = [(Some(Layer::F_MASK), "color"), (Some(Layer::F_SILK), "color"), (None, "copper_finish")];
+        for (layer, name) in told {
             let [a, b] = [d.board, main.board].map(|b| stack_word(&b.doc, layer, name).filter(|w| w != "None"));
             if let (Some(a), Some(b)) = (a, b)
                 && a != b
             {
-                out.push(format!("Careful: the {what} of {} is {a} by itself, and {b} on this sheet", d.name));
+                out.push(match layer {
+                    Some(Layer::F_MASK) => say!("Careful: the solder mask of {} is {a} by itself, and {b} on this sheet", d.name),
+                    Some(_) => say!("Careful: the print of {} is {a} by itself, and {b} on this sheet", d.name),
+                    None => say!("Careful: the surface of {} is {a} by itself, and {b} on this sheet", d.name),
+                });
             }
         }
     }

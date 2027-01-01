@@ -40,7 +40,7 @@ struct Found {
     open: Vec<Said>,
 }
 
-type Answer = Result<Box<Found>, String>;
+type Answer = Result<Box<Found>, Said>;
 
 /// The page.
 pub struct Many {
@@ -113,7 +113,7 @@ impl App {
     /// The sheet that the page shows, or why there is none.
     pub fn sheet_of_many(&self) -> Option<Result<&Panel, &str>> {
         let many = self.many.as_ref().filter(|m| m.looking.is_none())?;
-        many.found.as_ref().map(|f| f.as_ref().map(|f| &f.panel).map_err(String::as_str))
+        many.found.as_ref().map(|f| f.as_ref().map(|f| &f.panel).map_err(Said::english))
     }
 
     /// Whether its files are on the disk.
@@ -247,10 +247,10 @@ impl App {
                     says.push((say!("The board itself is not finished: {first}{more}"), true));
                 }
                 // Its size stands below the drawing already.
-                let is_careful = |s: &String| s.starts_with("Careful");
-                says.extend(found.panel.says.iter().skip(1).map(|s| (s.clone().into(), is_careful(s))));
+                let is_careful = |s: &Said| s.starts_with("Careful");
+                says.extend(found.panel.says.iter().skip(1).map(|s| (s.clone(), is_careful(s))));
             }
-            Some(Err(why)) => says.push((why.clone().into(), true)),
+            Some(Err(why)) => says.push((why.clone(), true)),
             None => {}
         }
         self.ui.scrolled("many says", side, |ui, mut inside| {
@@ -308,8 +308,8 @@ impl App {
 fn draw(ui: &mut Ui, mut area: Area, found: &Found) {
     let plan = &found.panel.plan;
     let size = plan.size();
-    let words = found.panel.says.first().map_or("", String::as_str);
-    ui.text(area.cut_bottom(20.0), Side::Center, words, text(theme::SMALL, theme::QUIET));
+    let words = found.panel.says.first().cloned().unwrap_or_default();
+    ui.text(area.cut_bottom(20.0), Side::Center, &words, text(theme::SMALL, theme::QUIET));
     area.cut_bottom(6.0);
     let Some(mini) = &found.mini else { return };
     mini.draw(ui, area);

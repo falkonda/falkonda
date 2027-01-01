@@ -27,7 +27,7 @@ pub fn run(words: &[&str]) -> crate::Outcome {
     let read = |f: &str| std::fs::read_to_string(f).map_err(|e| format!("{f}: {e}"));
     let is_git = name.is_some();
     let name = name.unwrap_or(mine);
-    let mut done = merge(name, &read(before)?, &read(mine)?, &read(theirs)?, winner)?;
+    let mut done = merge(name, &read(before)?, &read(mine)?, &read(theirs)?, winner).map_err(String::from)?;
     let out = out.unwrap_or(mine);
     if done.is_mixed && name.ends_with(".kicad_pcb") {
         refill(&mut done, Path::new(name))?;
@@ -39,7 +39,7 @@ pub fn run(words: &[&str]) -> crate::Outcome {
     ecad_save::write(out, &done.text).map_err(|e| format!("{out}: {e}"))?;
     let kept = if winner == Winner::Mine { "yours" } else { "theirs" };
     for c in &done.clashes {
-        eprintln!("{name}: {}: yours {}, theirs {}. It has {kept}", c.what, c.mine, c.theirs);
+        eprintln!("{name}: {}: yours {}, theirs {}. It has {kept}", c.what.english(), c.mine.english(), c.theirs.english());
     }
     for t in &done.twice {
         eprintln!("{name}: there are two parts called {t} now. Number them again: ecad number FILE");

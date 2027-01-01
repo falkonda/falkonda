@@ -1,10 +1,11 @@
 //! Project files, which are JSON.
 
+use ecad_say::{Said, say};
 use crate::{Clash, Merged, Winner};
 use serde_json::{Map, Value};
 
-pub(crate) fn merge(base: &str, mine: &str, theirs: &str, winner: Winner) -> Result<Merged, String> {
-    let read = |text: &str| serde_json::from_str::<Value>(text).map_err(|e| format!("the project cannot be read: {e}"));
+pub(crate) fn merge(base: &str, mine: &str, theirs: &str, winner: Winner) -> Result<Merged, Said> {
+    let read = |text: &str| serde_json::from_str::<Value>(text).map_err(|e| say!("the project cannot be read: {e}"));
     let (mine, theirs) = (read(mine)?, read(theirs)?);
     let base = if base.trim().is_empty() { Value::Object(Map::new()) } else { read(base)? };
     let mut clashes = Vec::new();
@@ -61,13 +62,13 @@ fn value(
         return Some(Value::Array(all.collect()));
     }
     let say = |v: Option<&Value>| match v {
-        None => "taken out".to_owned(),
-        Some(Value::String(s)) => s.clone(),
+        None => say!("taken out"),
+        Some(Value::String(s)) => Said::name(s.clone()),
         Some(v) => {
             let text = v.to_string();
-            if text.chars().count() > 60 { "changed".to_owned() } else { text }
+            if text.chars().count() > 60 { say!("changed") } else { Said::name(text) }
         }
     };
-    clashes.push(Clash { what: path.to_owned(), mine: say(mine), theirs: say(theirs) });
+    clashes.push(Clash { what: Said::name(path.to_owned()), mine: say(mine), theirs: say(theirs) });
     if winner == Winner::Mine { mine.cloned() } else { theirs.cloned() }
 }

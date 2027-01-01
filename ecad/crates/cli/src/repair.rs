@@ -27,7 +27,7 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
     let compute = Compute::new(Choice::default());
     let ((mender, done, left), is_stopped) = crate::route::follow(seconds, |watch| mender.mend_all(true, &compute, watch));
     for d in &done {
-        println!("{}: {}", d.finding.message.english(), d.words);
+        println!("{}: {}", d.finding.message.english(), d.words.english());
     }
     if !left.is_empty() {
         println!("\nNot repaired:");

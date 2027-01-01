@@ -1,5 +1,6 @@
 //! Boards, schematics and libraries, which are lists in lists.
 
+use ecad_say::{Said, say};
 use crate::{Clash, Merged, Winner};
 use crate::part::{IDS, is_of_library, match_up, numbers, own_key, own_title, says};
 use ecad_sexpr::{Doc, Kind, NodeId, Style};
@@ -21,10 +22,10 @@ struct Work {
     clashes: Vec<Clash>,
 }
 
-pub(crate) fn merge(base: Option<Doc>, mine: Doc, mut theirs: Doc, winner: Winner) -> Result<Merged, String> {
+pub(crate) fn merge(base: Option<Doc>, mine: Doc, mut theirs: Doc, winner: Winner) -> Result<Merged, Said> {
     let head = |d: &Doc| d.head(d.root()).unwrap_or_default().to_owned();
     if head(&mine) != head(&theirs) {
-        return Err("these are two kinds of files".to_owned());
+        return Err(say!("these are two kinds of files"));
     }
     let (of_library, is_new) = (is_of_library(&mine), base.is_none());
     let mut base = match base {
@@ -33,7 +34,7 @@ pub(crate) fn merge(base: Option<Doc>, mine: Doc, mut theirs: Doc, winner: Winne
     };
     let has_numbers = |d: &Doc| net_numbers(d).next().is_some();
     if has_numbers(&mine) != has_numbers(&theirs) || !is_new && has_numbers(&base) != has_numbers(&mine) {
-        return Err("they are from different versions of the format. Open and save each with the same version first".to_owned());
+        return Err(say!("they are from different versions of the format. Open and save each with the same version first"));
     }
     if has_numbers(&mine) {
         let mut numbers: HashMap<String, u32> = net_numbers(&mine).map(|(n, name)| (name, n)).collect();
@@ -46,7 +47,7 @@ pub(crate) fn merge(base: Option<Doc>, mine: Doc, mut theirs: Doc, winner: Winne
     let before = [names(&mine), names(&theirs)];
     let mut w = Work { of_library, base, mine, theirs, winner, clashes: Vec::new() };
     let (b, m, t) = (w.base.root(), w.mine.root(), w.theirs.root());
-    w.list(b, m, t, "");
+    w.list(b, m, t, &Said::default());
     let mut twice: Vec<String> = Vec::new();
     for (name, n) in names(&w.mine) {
         if n > 1 && before.iter().all(|b| b.get(&name).is_none_or(|b| *b < n)) {
@@ -180,38 +181,46 @@ pub(crate) fn key(doc: &Doc, node: NodeId, of_library: bool) -> String {
 }
 
 /// What a person would call it.
-pub(crate) fn title(doc: &Doc, node: NodeId, above: &str, of_library: bool) -> String {
+pub(crate) fn title(doc: &Doc, node: NodeId, above: &Said, of_library: bool) -> Said {
     let head = doc.head(node).unwrap_or_default();
     let arg = |n: NodeId| doc.arg(n, 0).map(|a| doc.text(a).into_owned());
     let part = if of_library { own_title(doc, node) } else { None };
     let own = match head {
         _ if part.is_some() => part.unwrap_or_default(),
-        "footprint" | "symbol" => reference(doc, node).or_else(|| arg(node)).unwrap_or_else(|| "a part".to_owned()),
-        "property" => arg(node).unwrap_or_default(),
-        "pad" => format!("pad {}", arg(node).unwrap_or_default()),
-        "sheet" => property(doc, node, "Sheetname").map_or("a sheet".to_owned(), |s| format!("sheet {s}")),
-        "at" => "place".to_owned(),
+        "footprint" | "symbol" => match reference(doc, node).or_else(|| arg(node)) {
+            Some(name) => Said::name(name),
+            None => say!("a part"),
+        },
+        "property" => Said::name(arg(node).unwrap_or_default()),
+        "pad" => say!("pad {}", arg(node).unwrap_or_default()),
+        "sheet" => property(doc, node, "Sheetname").map_or(say!("a sheet"), |s| say!("sheet {s}")),
+        "at" => say!("place"),
         "segment" | "arc" | "via" => {
             let net = doc.find(node, "net").and_then(|n| doc.children(n).last()).map(|n| doc.text(n).into_owned());
-            let what = if head == "via" { "a via" } else { "a track" };
-            net.map_or(what.to_owned(), |n| format!("{what} of {n}"))
+            match (head == "via", net) {
+                (true, None) => say!("a via"),
+                (true, Some(n)) => say!("a via of {n}"),
+                (false, None) => say!("a track"),
+                (false, Some(n)) => say!("a track of {n}"),
+            }
         }
-        "wire" => "a wire".to_owned(),
+        "wire" => say!("a wire"),
         "zone" => {
             let name = doc.find(node, "name").and_then(arg).or_else(|| doc.children(doc.find(node, "net")?).last().map(|n| doc.text(n).into_owned()));
-            name.map_or("a copper area".to_owned(), |n| format!("copper area {n}"))
+            name.map_or(say!("a copper area"), |n| say!("copper area {n}"))
         }
-        "label" | "global_label" | "hierarchical_label" => format!("label {}", arg(node).unwrap_or_default()),
-        "fp_text" if arg(node).as_deref() == Some("reference") => "Reference".to_owned(),
-        "fp_text" if arg(node).as_deref() == Some("value") => "Value".to_owned(),
-        "gr_text" | "fp_text" | "text" => format!("text “{}”", arg(node).unwrap_or_default()),
-        "pts" => "shape".to_owned(),
-        _ => head.replace('_', " "),
+        "label" | "global_label" | "hierarchical_label" => say!("label {}", arg(node).unwrap_or_default()),
+        "fp_text" if arg(node).as_deref() == Some("reference") => say!("Reference"),
+        "fp_text" if arg(node).as_deref() == Some("value") => say!("Value"),
+        "gr_text" | "fp_text" | "text" => say!("text “{}”", arg(node).unwrap_or_default()),
+        "pts" => say!("shape"),
+        // The words of the file.
+        _ => Said::name(head.replace('_', " ")),
     };
     if own.is_empty() {
-        return above.to_owned();
+        return above.clone();
     }
-    if above.is_empty() { own } else { format!("{above}: {own}") }
+    if above.is_empty() { own } else { say!("{above}: {own}") }
 }
 
 /// The words of a short list, or none.
@@ -234,14 +243,14 @@ impl Work {
         same(&self.mine, x, &self.theirs, y) || self.of_library && says(&self.mine, x) == says(&self.theirs, y)
     }
 
-    fn clash(&mut self, what: String, mine: Option<NodeId>, theirs: Option<NodeId>) {
+    fn clash(&mut self, what: Said, mine: Option<NodeId>, theirs: Option<NodeId>) {
         let say = |doc: &Doc, n: Option<NodeId>| match n {
-            None => "taken out".to_owned(),
-            Some(n) => shown(doc, n).unwrap_or_else(|| "changed".to_owned()),
+            None => say!("taken out"),
+            Some(n) => shown(doc, n).map_or(say!("changed"), Said::name),
         };
         let mut words = (say(&self.mine, mine), say(&self.theirs, theirs));
         if words.0 == words.1 {
-            words = ("changed".to_owned(), "changed otherwise".to_owned());
+            words = (say!("changed"), say!("changed otherwise"));
         }
         self.clashes.push(Clash { what, mine: words.0, theirs: words.1 });
     }
@@ -267,7 +276,7 @@ impl Work {
     }
 
     /// Merges what is in a list that all three have.
-    fn list(&mut self, b: NodeId, m: NodeId, t: NodeId, above: &str) {
+    fn list(&mut self, b: NodeId, m: NodeId, t: NodeId, above: &Said) {
         let (base_words, base) = parts(&self.base, b, self.of_library);
         let (my_words, mut mine) = parts(&self.mine, m, self.of_library);
         let (their_words, mut theirs) = parts(&self.theirs, t, self.of_library);
@@ -335,14 +344,14 @@ impl Work {
     }
 
     /// The words of a list that are no lists themselves, one by one if there are equally many.
-    fn words(&mut self, base: &[NodeId], mine: &[NodeId], theirs: &[NodeId], at: (NodeId, NodeId), above: &str) {
+    fn words(&mut self, base: &[NodeId], mine: &[NodeId], theirs: &[NodeId], at: (NodeId, NodeId), above: &Said) {
         let text = |doc: &Doc, all: &[NodeId]| -> Vec<(Kind, String)> { all.iter().map(|&n| (doc.kind(n), doc.raw(n).to_owned())).collect() };
         let (b, m, t) = (text(&self.base, base), text(&self.mine, mine), text(&self.theirs, theirs));
         if m == t || b == t {
             return;
         }
         if m.len() != t.len() || b.len() != m.len() && b != m {
-            self.clash(above.to_owned(), Some(at.0), Some(at.1));
+            self.clash(above.clone(), Some(at.0), Some(at.1));
             return;
         }
         for i in 0..m.len() {
@@ -350,11 +359,11 @@ impl Work {
                 continue;
             }
             if b.get(i) != Some(&m[i]) {
-                let what = if above.is_empty() { "the file".to_owned() } else { above.to_owned() };
+                let what = if above.is_empty() { say!("the file") } else { above.clone() };
                 self.clashes.push(Clash {
                     what,
-                    mine: self.mine.text(mine[i]).into_owned(),
-                    theirs: self.theirs.text(theirs[i]).into_owned(),
+                    mine: Said::name(self.mine.text(mine[i]).into_owned()),
+                    theirs: Said::name(self.theirs.text(theirs[i]).into_owned()),
                 });
                 if !self.takes_theirs() {
                     continue;
@@ -370,7 +379,7 @@ impl Work {
     }
 
     /// Something that all three have, and that is not the same in mine and theirs.
-    fn both(&mut self, o: NodeId, x: NodeId, y: NodeId, above: &str) {
+    fn both(&mut self, o: NodeId, x: NodeId, y: NodeId, above: &Said) {
         if same(&self.base, o, &self.theirs, y) {
             return;
         }
@@ -402,7 +411,7 @@ impl Work {
     }
 
     /// Both have it in another way, and it cannot be taken apart.
-    fn settle(&mut self, x: NodeId, y: NodeId, what: String) {
+    fn settle(&mut self, x: NodeId, y: NodeId, what: Said) {
         self.clash(what, Some(x), Some(y));
         if self.takes_theirs() {
             self.replace(x, y);

@@ -2,6 +2,7 @@
 //! free licence for programs on their own computer, for personal use, with the line [`CREDIT`] beside
 //! the prices. Read at developers.tme.eu (terms of 1 July 2026) on 28 December 2026.
 
+use ecad_say::{Said, say};
 use crate::offer::{Offer, Shop, State, Step, escaped};
 use serde_json::Value;
 
@@ -30,26 +31,29 @@ pub fn prices_address(symbols: &[&str], country: &str, currency: &str) -> String
     )
 }
 
-fn elements(json: &str) -> Result<Vec<Value>, String> {
-    let all: Value = serde_json::from_str(json).map_err(|e| format!("TME's answer can't be read: {e}"))?;
+fn elements(json: &str) -> Result<Vec<Value>, Said> {
+    let all: Value = serde_json::from_str(json).map_err(|e| say!("TME's answer can't be read: {e}"))?;
     match all.pointer("/data/elements").and_then(Value::as_array) {
         Some(e) => Ok(e.clone()),
         None => {
             let why = ["message", "ErrorMessage", "error_description"].iter().find_map(|n| all[*n].as_str());
-            Err(format!("TME says: {}", why.unwrap_or("nothing that can be read")))
+            Err(match why {
+                Some(why) => say!("TME says: {why}"),
+                None => say!("TME says: nothing that can be read"),
+            })
         }
     }
 }
 
 /// The word that opens the rest, from the answer to signing in.
-pub fn read_pass(json: &str) -> Result<String, String> {
-    let all: Value = serde_json::from_str(json).map_err(|e| format!("TME's answer can't be read: {e}"))?;
+pub fn read_pass(json: &str) -> Result<String, Said> {
+    let all: Value = serde_json::from_str(json).map_err(|e| say!("TME's answer can't be read: {e}"))?;
     let pass = all["access_token"].as_str().map(str::to_owned);
-    pass.ok_or_else(|| "TME did not let you in. Look at the token and the secret".to_owned())
+    pass.ok_or_else(|| say!("TME did not let you in. Look at the token and the secret"))
 }
 
 /// The parts, still without prices.
-pub fn read_parts(json: &str, now: u64) -> Result<Vec<Offer>, String> {
+pub fn read_parts(json: &str, now: u64) -> Result<Vec<Offer>, Said> {
     let part = |p: &Value| {
         let text = |v: &Value| v.as_str().unwrap_or_default().trim().to_owned();
         let count = |v: &Value| v.as_f64().filter(|n| *n >= 1.0).unwrap_or(1.0) as u64;
@@ -73,7 +77,7 @@ pub fn read_parts(json: &str, now: u64) -> Result<Vec<Offer>, String> {
 }
 
 /// Puts the prices and the stock to the parts.
-pub fn add_prices(offers: &mut [Offer], json: &str) -> Result<(), String> {
+pub fn add_prices(offers: &mut [Offer], json: &str) -> Result<(), Said> {
     for p in elements(json)? {
         let Some(o) = offers.iter_mut().find(|o| p["symbol"].as_str() == Some(&*o.order)) else { continue };
         o.stock = p["stock_quantity"].as_f64().map(|n| n.max(0.0) as u64);

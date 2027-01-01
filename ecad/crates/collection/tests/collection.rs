@@ -53,7 +53,7 @@ fn wrong(symbol: &str, footprint: &str) -> String {
     collection.take(&found(symbol, footprint), "Flux Works").unwrap();
     let all = collection.check(&known()).unwrap();
     std::fs::remove_dir_all(dir).unwrap();
-    all.into_iter().filter(|f| f.is_bad).map(|f| f.text).collect::<Vec<_>>().join("; ")
+    all.into_iter().filter(|f| f.is_bad).map(|f| f.text.into()).collect::<Vec<String>>().join("; ")
 }
 
 #[test]

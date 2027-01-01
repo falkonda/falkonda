@@ -31,7 +31,7 @@ fn flat(m: &Merged) -> String {
 }
 
 fn words(old: &str, new: &str) -> Vec<String> {
-    told(&Doc::parse(old).unwrap(), &Doc::parse(new).unwrap())
+    told(&Doc::parse(old).unwrap(), &Doc::parse(new).unwrap()).into_iter().map(String::from).collect()
 }
 
 #[test]
@@ -83,7 +83,7 @@ fn a_program_that_gave_new_ids_changed_nothing() {
 #[test]
 fn what_both_changed_is_told_by_name() {
     let m = both(SYMBOL, &SYMBOL.replace("\"IN\"", "\"VIN\""), &SYMBOL.replace("\"IN\"", "\"VCC\""));
-    let all: Vec<_> = m.clashes.iter().map(|c| format!("{}: {} or {}", c.what, c.mine, c.theirs)).collect();
+    let all: Vec<_> = m.clashes.iter().map(|c| format!("{}: {} or {}", c.what.english(), c.mine.english(), c.theirs.english())).collect();
     assert_eq!(all, ["pin 1: name: VIN or VCC"]);
     // Two new pins of one number: one of them stays, and that is told.
     let pin = |name: &str| SYMBOL.replace("(symbol \"REG_1_1\"\n", &format!("(symbol \"REG_1_1\"\n(pin input line (at -7 0 0) (length 2) (name \"{name}\") (number \"4\"))\n"));

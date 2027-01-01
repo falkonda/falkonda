@@ -111,7 +111,7 @@ fn repair(board: &Board, faults: &[Fault], name: &dyn Fn(&Fault) -> String, oven
     }
     let (mender, done, left) = Mender::new(board.clone()).level_all(faults, oven, &Watch::default());
     for d in &done {
-        println!("{}: {}", name(&d.fault), d.words);
+        println!("{}: {}", name(&d.fault), d.words.english());
     }
     for (f, why) in &left {
         println!("{} stays as it is. {}", name(f), why.words());

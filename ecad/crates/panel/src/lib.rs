@@ -17,6 +17,7 @@ pub use list::{ENDING, List, Other};
 pub use plan::{Copy, Plan, Tab};
 pub use settings::settings;
 
+use ecad_say::{Said, say};
 use ecad_board::Board;
 use ecad_geom::{MM, Nm};
 
@@ -48,7 +49,7 @@ pub struct Panel {
     pub board: Board,
     pub plan: Plan,
     /// Why it is as it is, and what to know when one orders it. Whole sentences.
-    pub says: Vec<String>,
+    pub says: Vec<Said>,
 }
 
 /// More copies than this are refused, as nobody could look through them.
@@ -83,28 +84,28 @@ impl<'a> Design<'a> {
 
 /// Lays different boards on one sheet, or one that has a number or is turned. Rows and columns of the wish count only for a
 /// single board that is left as it is. Says in words why it can't.
-pub fn mixed(designs: &[Design], wish: &Wish) -> Result<Panel, String> {
+pub fn mixed(designs: &[Design], wish: &Wish) -> Result<Panel, Said> {
     let one = match designs {
-        [] => return Err("A panel needs a board".to_owned()),
+        [] => return Err(say!("A panel needs a board")),
         [one] if one.count.is_none() && one.turned != Some(true) => return panel(one.board, wish),
         _ => designs,
     };
     let kinds = one.iter().map(|d| {
-        let piece = piece::Piece::of(d.board).map_err(|e| if one.len() == 1 { e } else { format!("{}: {e}", d.name) })?;
+        let piece = piece::Piece::of(d.board).map_err(|e| if one.len() == 1 { e } else { say!("{}: {e}", d.name) })?;
         Ok(mixed::Kind { name: d.name.to_owned(), pieces: [piece.clone(), piece.turned()] })
     });
-    let kinds: Vec<mixed::Kind> = kinds.collect::<Result<_, String>>()?;
+    let kinds: Vec<mixed::Kind> = kinds.collect::<Result<_, Said>>()?;
     let (plan, mut says) = mixed::plan(&kinds, designs, wish)?;
     let base = copies::base(designs);
     says.extend(mixed::differences(designs, base));
-    let board = copies::lay(designs, base, &plan).map_err(|e| format!("The copies could not be made: {e}"))?;
+    let board = copies::lay(designs, base, &plan).map_err(|e| say!("The copies could not be made: {e}"))?;
     Ok(Panel { board, plan, says })
 }
 
 /// Lays out copies of a board. Says in words why it can't.
-pub fn panel(board: &Board, wish: &Wish) -> Result<Panel, String> {
+pub fn panel(board: &Board, wish: &Wish) -> Result<Panel, Said> {
     let piece = piece::Piece::of(board)?;
     let (plan, says) = plan::plan(&piece, wish)?;
-    let board = copies::lay(&[Design::new(board, "")], 0, &plan).map_err(|e| format!("The copies could not be made: {e}"))?;
+    let board = copies::lay(&[Design::new(board, "")], 0, &plan).map_err(|e| say!("The copies could not be made: {e}"))?;
     Ok(Panel { board, plan, says })
 }
