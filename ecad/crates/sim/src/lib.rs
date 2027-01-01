@@ -3,6 +3,8 @@
 //! The device equations and the numerical methods follow ngspice 42, so results agree with it.
 //! [`Simulation`] runs the analyses.
 
+use ecad_say::{Said, say};
+
 mod devices;
 mod dual;
 mod engine;
@@ -44,34 +46,43 @@ pub enum Failure {
     Stopped,
 }
 
+impl Failure {
+    /// The same as it is written, for every language.
+    pub fn said(&self) -> Said {
+        match self {
+            Failure::NoSolution(name) => {
+                say!("nothing sets {name}: a node may have no path to ground, or sources may be in a loop")
+            }
+            Failure::NotSettled(name) if name.is_empty() => say!("no state at rest was found"),
+            Failure::NotSettled(name) => say!("no state at rest was found, as {name} doesn't settle"),
+            Failure::StepTooShort(time) => {
+                say!("no solution was found after {} s, even with the shortest step", format!("{time:.6e}"))
+            }
+            Failure::Stopped => say!("stopped"),
+        }
+    }
+}
+
+impl Error {
+    /// The same as it is written, for every language. What is wrong with a netlist stays as it is.
+    pub fn said(&self) -> Said {
+        match self {
+            Error::Netlist(error) => Said::from(error.to_string()),
+            Error::NoSuchSource(name) => say!("`{name}` cannot be swept: it is no source, resistor or `temp`"),
+            Error::Failed(failure) | Error::Partly(failure, _) => failure.said(),
+        }
+    }
+}
+
 impl std::fmt::Display for Failure {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-        match self {
-            Failure::NoSolution(name) => write!(
-                f,
-                "nothing sets {name}: a node may have no path to ground, or sources may be in a loop"
-            ),
-            Failure::NotSettled(name) if name.is_empty() => write!(f, "no state at rest was found"),
-            Failure::NotSettled(name) => {
-                write!(f, "no state at rest was found, as {name} doesn't settle")
-            }
-            Failure::StepTooShort(time) => {
-                write!(f, "no solution was found after {time:.6e} s, even with the shortest step")
-            }
-            Failure::Stopped => write!(f, "stopped"),
-        }
+        f.write_str(self.said().english())
     }
 }
 
 impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-        match self {
-            Error::Netlist(error) => error.fmt(f),
-            Error::NoSuchSource(name) => {
-                write!(f, "`{name}` cannot be swept: it is no source, resistor or `temp`")
-            }
-            Error::Failed(failure) | Error::Partly(failure, _) => failure.fmt(f),
-        }
+        f.write_str(self.said().english())
     }
 }
 

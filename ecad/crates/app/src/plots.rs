@@ -2,7 +2,7 @@
 //! with one value swept. It follows each change of the schematic. What is asked and what is found is in
 //! `ecad_simulate::Found`, the panel in `plots_view.rs`.
 
-use ecad_say::{Said, say, word};
+use ecad_say::{Said, say};
 use crate::app::{App, Command};
 use crate::chart::Along;
 use crate::document::{Document, Target};
@@ -59,8 +59,8 @@ struct Running {
 
 /// What the background says: first what the circuit does, then the same with the copper of its board.
 enum News {
-    Found(Box<Result<Found, String>>),
-    Laid(Arc<Laid>, Box<Result<OnBoard, String>>),
+    Found(Box<Result<Found, Said>>),
+    Laid(Arc<Laid>, Box<Result<OnBoard, Said>>),
 }
 
 /// The board that belongs to the schematic, for the circuit.
@@ -140,7 +140,7 @@ impl Plots {
     }
 
     pub fn trouble(&self) -> Option<Said> {
-        let own = || self.found.as_ref().and_then(|f| f.trouble.clone()).map(Said::from);
+        let own = || self.found.as_ref().and_then(|f| f.trouble.clone());
         self.trouble.clone().or_else(own)
     }
 
@@ -281,11 +281,11 @@ impl Plots {
         }
         // One that is not on the scale any more says nothing.
         if spot == Spot::Values && Case::values(&self.values).is_err() {
-            self.trouble = Case::values(&self.values).err().map(Said::from);
+            self.trouble = Case::values(&self.values).err();
         }
     }
 
-    fn take_board(&mut self, laid: Arc<Laid>, on_board: Result<OnBoard, String>) {
+    fn take_board(&mut self, laid: Arc<Laid>, on_board: Result<OnBoard, Said>) {
         self.running = None;
         self.laid = Some(laid);
         if let Some(f) = &mut self.found {
@@ -410,7 +410,7 @@ impl App {
                     Some(r) => (r.is_half, _) = (true, r.done.store(0, Ordering::Relaxed)),
                     None => self.plots.running = None,
                 }
-                self.plots.take(answer.map_err(Said::from));
+                self.plots.take(*answer);
                 if let Some(News::Laid(laid, on_board)) = next {
                     self.plots.take_board(laid, *on_board);
                 }
@@ -464,7 +464,7 @@ impl App {
             let mut found = Some(found);
             // The copper takes a while. Without it, both answers come at once.
             if laid.is_none() || half.is_none() {
-                if send.send(News::Found(Box::new(found.take().unwrap_or(Err(String::new()))))).is_err() {
+                if send.send(News::Found(Box::new(found.take().unwrap_or(Err(Said::default()))))).is_err() {
                     return;
                 }
                 wake();
@@ -484,7 +484,7 @@ impl App {
             // At rest all of them are in the lists.
             let wanted = if half.view == View::Rest { half.all.clone() } else { wanted };
             half.lay(&design, &laid, &wanted, &progress);
-            let on_board = half.on_board.take().unwrap_or_else(|| Err(word!("nothing was found").to_owned()));
+            let on_board = half.on_board.take().unwrap_or_else(|| Err(say!("nothing was found")));
             if found.is_none_or(|f| send.send(News::Found(Box::new(f))).is_ok()) && send.send(News::Laid(laid, Box::new(on_board))).is_ok() {
                 wake();
             }

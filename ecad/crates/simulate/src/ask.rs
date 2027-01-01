@@ -1,8 +1,9 @@
 //! What somebody wants to know about a circuit, in a few choices, and the whole answer to it. All that is
 //! not said is chosen so that it fits the circuit.
 
+use ecad_say::{Said, say};
 use crate::apart::OnBoard;
-use crate::circuit::{Circuit, Drive};
+use crate::circuit::{Circuit, Drive, Problem};
 use crate::laid::{Foot, Laid};
 use crate::run::{Curve, Record, Study};
 use crate::sources::Sources;
@@ -93,9 +94,9 @@ pub struct Found {
     pub has: Vec<String>,
     pub parts: Vec<Vary>,
     /// What is not in the circuit, and why.
-    pub left_out: Vec<String>,
-    /// Parts without a model of their own that got a usual one, such as `D1: a common silicon diode`.
-    pub usual: Vec<String>,
+    pub left_out: Vec<(String, Said)>,
+    /// Parts without a model of their own that got a usual one, such as `D1` and `a common silicon diode`.
+    pub usual: Vec<(String, Said)>,
     /// Supplies that got their voltage by their name.
     pub fed: Vec<(String, f64)>,
     /// Some nets had no path to ground, so that each got one of 1 TΩ.
@@ -107,9 +108,9 @@ pub struct Found {
     pub bands: Vec<Vec<(f64, f64)>>,
     pub ranges: Vec<Vec<Range>>,
     /// Why there is no result.
-    pub trouble: Option<String>,
+    pub trouble: Option<Said>,
     /// The same with the copper of the board, once [`Found::lay`] was asked for it.
-    pub on_board: Option<Result<OnBoard, String>>,
+    pub on_board: Option<Result<OnBoard, Said>>,
     circuit: Circuit,
     /// The source that a small signal comes in by.
     driven: Option<String>,
@@ -157,14 +158,16 @@ impl Found {
         wanted: &[String],
         volts: impl Fn(&str) -> Option<f64>,
         progress: &(dyn Fn(f64) -> bool + Sync),
-    ) -> Result<Found, String> {
+    ) -> Result<Found, Said> {
         let sources = Sources::of(design);
         let mut circuit = Circuit::with_usual(design, nets, &sources);
         circuit.leave_out_wrong(&sources);
-        let left_out = circuit.problems.iter().filter(|p| p.is_left_out).map(|p| p.text.clone()).collect();
-        let stand_ins = circuit.usual.iter().map(|(i, says)| format!("{}: {says}", design.parts[*i].reference)).collect();
+        let reference = |i: usize| design.parts[i].reference.clone();
+        let of = |p: &Problem| (p.part.map(reference).unwrap_or_default(), p.why.clone());
+        let left_out = circuit.problems.iter().filter(|p| p.is_left_out).map(of).collect();
+        let stand_ins = circuit.usual.iter().map(|(i, says)| (reference(*i), says.clone())).collect();
         if circuit.items.is_empty() {
-            return Err("no part on these pages can be simulated".to_owned());
+            return Err(say!("no part on these pages can be simulated"));
         }
         ask.supplies.iter().for_each(|(net, volts)| circuit.supply(net, *volts));
         let fed = circuit.feed(nets, volts);
@@ -226,7 +229,7 @@ impl Found {
                     Analysis::Transient { stop, .. } => found.long = stop,
                     Analysis::SmallSignal { start, stop, .. } => found.hertz = [start, stop],
                     Analysis::Sweep(all) => {
-                        let Some(s) = all.first() else { return Err("the sweep has no values".to_owned()) };
+                        let Some(s) = all.first() else { return Err(say!("the sweep has no values")) };
                         let part = found.parts.iter().find(|p| p.element.eq_ignore_ascii_case(&s.name));
                         found.sweep = Some(part.map_or(s.name.clone(), |p| p.name.clone()));
                         found.ends = [s.start, s.stop];
@@ -249,28 +252,28 @@ impl Found {
             }
             (None, View::Sweep) => {
                 let usual = found.parts.iter().filter(sweeps).min_by_key(|p| p.unit == Unit::OHM).map(|p| p.name.clone());
-                let name = ask.sweep.clone().or(usual).ok_or("nothing here has a value that can be swept")?;
+                let name = ask.sweep.clone().or(usual).ok_or(say!("nothing here has a value that can be swept"))?;
                 let is_heat = name.eq_ignore_ascii_case("temp");
                 let part = found.parts.iter().find(|p| p.name.eq_ignore_ascii_case(&name));
                 let (element, usual) = match part {
                     _ if is_heat => ("temp".to_owned(), [-40.0, 85.0]),
-                    Some(p) if !sweeps(&p) => return Err(format!("{name} can't be swept. Sources, resistors and temp can")),
+                    Some(p) if !sweeps(&p) => return Err(say!("{name} can't be swept. Sources, resistors and temp can")),
                     // A resistor of nothing is a short.
                     Some(p) if p.unit == Unit::OHM => (p.element.clone(), [0.1 * p.value, 2.0 * p.value]),
                     Some(p) => (p.element.clone(), [0.0, 2.0 * p.value]),
-                    None => return Err(format!("{name} has no value that can be swept")),
+                    None => return Err(say!("{name} has no value that can be swept")),
                 };
                 found.sweep = Some(if is_heat { "temp".to_owned() } else { name });
                 found.ends = ask.ends.unwrap_or(usual);
                 let [a, b] = found.ends;
                 if a == b {
-                    return Err("the sweep ends where it starts".to_owned());
+                    return Err(say!("the sweep ends where it starts"));
                 }
                 format!(".dc {element} {a:e} {b:e} {:e}", (b - a) / SWEEP)
             }
         };
         let study = Study::new(&circuit, &sources, Some(&found.command))?;
-        let command = study.commands.first().cloned().ok_or("no analysis is given")?;
+        let command = study.commands.first().cloned().ok_or(say!("no analysis is given"))?;
         found.all = study.signals(&command)?;
         let mut is_chosen = false;
         if ask.signals.is_none() {
@@ -300,7 +303,7 @@ impl Found {
                 Some(study.driven_by(name)?)
             }
             (View::Frequencies, None, None) if !is_set => {
-                let first = found.inputs.first().ok_or("nothing drives this circuit. Put a signal in at a net")?;
+                let first = found.inputs.first().ok_or(say!("nothing drives this circuit. Put a signal in at a net"))?;
                 (found.input, found.driven) = (Some(first.clone()), Some(first.clone()));
                 Some(study.driven_by(first)?)
             }

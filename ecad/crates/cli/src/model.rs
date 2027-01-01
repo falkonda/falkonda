@@ -32,7 +32,7 @@ pub fn run(top: &str, part: &str, words: &[&str]) -> Outcome {
         println!("{part} has the usual model for its kind again");
         return Ok(ExitCode::SUCCESS);
     };
-    let all = offers(Path::new(file), &design, at)?;
+    let all = offers(Path::new(file), &design, at).map_err(String::from)?;
     let mut offer = match name {
         [] => all[0].clone(),
         [name, ..] => {
@@ -42,7 +42,7 @@ pub fn run(top: &str, part: &str, words: &[&str]) -> Outcome {
     };
     for pair in pins.iter().flat_map(|p| p.split([',', ' '])).filter(|p| !p.is_empty()) {
         let (number, joint) = pair.split_once('=').ok_or_else(|| format!("'{pair}' is no pair such as 3=inp"))?;
-        offer.join(joint, number)?;
+        offer.join(joint, number).map_err(String::from)?;
     }
     if name.is_empty() && all.len() > 1 {
         println!("{} of {} models: {}", offer.name, all.len(), names(&all));

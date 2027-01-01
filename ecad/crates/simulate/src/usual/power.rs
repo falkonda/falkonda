@@ -4,6 +4,7 @@
 //! The library of each has a name such as `power/buck/pins=in.sw.gnd.fb/v=0.8/hz=500000`, from which its lines
 //! are written.
 
+use ecad_say::{Said, say};
 use super::{About, StandIn, made};
 use ecad_bench::known::{self, Holds, Way};
 use ecad_bench::module::{Number, numbers, supplies};
@@ -102,14 +103,15 @@ impl Pins {
         (told.join(" "), nodes.join("."))
     }
 
-    fn left_out(&self) -> String {
+    /// Ends what is said of a part with what is not simulated of it.
+    fn left_out(&self, says: Said) -> Said {
         if self.others.is_empty() {
-            return String::new();
+            return says;
         }
         let mut names: Vec<&str> = self.others.iter().map(|o| o.1.as_str()).collect();
         names.sort();
         names.dedup();
-        format!(". What its pins {} do is left out", names.join(", "))
+        say!("{says}. What its pins {} do is left out", names.join(", "))
     }
 }
 
@@ -134,8 +136,8 @@ fn reference(about: &About, own: &[&LibPin]) -> Option<StandIn> {
         _ => "fixed",
     };
     let says = match name {
-        "fixed" => format!("a reference that holds {volts} V"),
-        _ => format!("a reference that holds {volts} V at its third pin"),
+        "fixed" => say!("a reference that holds {volts} V"),
+        _ => say!("a reference that holds {volts} V at its third pin"),
     };
     Some(made(&format!("power/shunt/kind={name}/v={volts}/least={}", known.drop), pins, says))
 }
@@ -163,13 +165,12 @@ fn isolated(about: &About, own: &[&LibPin]) -> Option<StandIn> {
         let _ = write!(text, "{}{}.{}.{volts}", if text.is_empty() { "" } else { "+" }, node(out), node(low));
     }
     let usual = told.takes.usual();
-    let volts: Vec<String> = outs.iter().map(|o| format!("{} V", o.2)).collect();
-    let says = format!(
-        "a module that makes {} of up to {} A out of {usual} V, apart from its input{}",
-        volts.join(" and "),
-        three(told.amps),
-        if told.is_loose { ", without regulation" } else { "" }
-    );
+    let volts = outs.iter().map(|o| Said::measure(format!("{} V", o.2)));
+    let volts = volts.reduce(|a, b| say!("{a} and {b}")).unwrap_or_default();
+    let mut says = say!("a module that makes {volts} of up to {} A out of {usual} V, apart from its input", three(told.amps));
+    if told.is_loose {
+        says = say!("{says}, without regulation");
+    }
     let loose = u8::from(told.is_loose);
     let name = format!("power/apart/outs={text}/amps={}/from={usual}/part={efficiency}/loose={loose}", told.amps);
     Some(made(&name, said.join(" "), says))
@@ -295,9 +296,9 @@ fn is_adjustable(about: &About) -> bool {
 const ON: [(Role, &str); 3] = [(Role::On(true), "on"), (Role::On(false), "off"), (Role::Good, "good")];
 
 /// Ends what is said of a part that can be switched off.
-fn switched(pins: &Pins) -> &'static str {
+fn switched(pins: &Pins, says: Said) -> Said {
     let is_on = pins.has(Role::On(true)) || pins.has(Role::On(false));
-    if is_on { ", switched on and off by its own pin" } else { "" }
+    if is_on { say!("{says}, switched on and off by its own pin") } else { says }
 }
 
 fn linear(about: &About, pins: &Pins, known: Option<known::Regulator>) -> Option<StandIn> {
@@ -325,28 +326,31 @@ fn linear(about: &About, pins: &Pins, known: Option<known::Regulator>) -> Option
     let (kind, volts, says) = match way {
         Some(Way::Set) if pins.has(Role::Set) => {
             let amps = known?.feedback?;
-            ("set", amps, format!("a regulator that makes what {} µA drop at its resistor", three(amps * 1e6)))
+            ("set", amps, say!("a regulator that makes what {} µA drop at its resistor", three(amps * 1e6)))
         }
         _ if pins.has(Role::Feedback) && (is_adjustable(about) || !has_ground) => {
             // Without a ground of its own it holds the voltage between its output and that pin.
             let volts = known.and_then(|k| k.feedback).or((!has_ground).then_some(1.25)).or_else(|| least(about))?;
             let kind = if has_ground { "feedback" } else { "adjust" };
-            (kind, volts, format!("a regulator that holds {volts} V at the pin that sets its voltage"))
+            (kind, volts, say!("a regulator that holds {volts} V at the pin that sets its voltage"))
         }
         _ if has_ground => {
             let volts = own.map(|o| o.volts).or_else(|| fixed(about));
             match (volts, known.and_then(|k| k.feedback)) {
-                (Some(volts), _) => ("fixed", volts, format!("a common regulator that makes {}{volts} V", if is_below { "-" } else { "" })),
+                (Some(volts), _) => ("fixed", volts, say!("a common regulator that makes {} V", if is_below { -volts } else { volts })),
                 (_, Some(volts)) if pins.has(Role::Feedback) => {
-                    ("feedback", volts, format!("a regulator that holds {volts} V at the pin that sets its voltage"))
+                    ("feedback", volts, say!("a regulator that holds {volts} V at the pin that sets its voltage"))
                 }
                 _ => return None,
             }
         }
         _ => return None,
     };
-    let needs = if ohms > 0.0 { format!("resists {} Ω", three(ohms)) } else { format!("needs {loses} V more") };
-    let says = format!("{says} and {needs}, for {} A{}{}", three(amps), switched(pins), pins.left_out());
+    let says = match ohms > 0.0 {
+        true => say!("{says} and resists {} Ω, for {} A", three(ohms), three(amps)),
+        false => say!("{says} and needs {loses} V more, for {} A", three(amps)),
+    };
+    let says = pins.left_out(switched(pins, says));
     let names = [(Role::In, "in"), (Role::Out, "out"), (Role::Ground, "gnd"), (Role::Feedback, "fb"), (Role::Set, "set")];
     let (told, nodes) = pins.told(&[&names[..], &ON].concat());
     let takes = if is_low || is_reference { 1e-4 } else { 5e-3 };
@@ -397,20 +401,22 @@ fn switching(about: &About, pins: &Pins, is_up: bool) -> Option<StandIn> {
     // Those whose low side is a diode of their own say nothing of being synchronous.
     let is_double = about.all.contains("SYNCHRONOUS") && !has(&about.all, &["NONSYNCHRONOUS", "NON-SYNCHRONOUS", "ASYNCHRONOUS"]);
     let start = known::limits(&about.value).start.unwrap_or(1e-3).clamp(1e-4, 5e-3);
-    let what = if is_up { "step-up" } else { "step-down" };
-    let mut says = format!(
-        "a common {what} converter that {} {volts} V at {}, switches at {} kHz{} and gives {} A{}",
-        if is_whole { "makes" } else { "holds" },
-        if is_whole { "its output" } else { "its feedback pin" },
-        three(hertz / 1e3),
-        if is_guess { ", which is a guess," } else { "" },
-        three(amps),
-        switched(pins),
-    );
+    let says = match (is_up, is_whole) {
+        (true, true) => say!("a common step-up converter that makes {volts} V at its output"),
+        (true, false) => say!("a common step-up converter that holds {volts} V at its feedback pin"),
+        (false, true) => say!("a common step-down converter that makes {volts} V at its output"),
+        (false, false) => say!("a common step-down converter that holds {volts} V at its feedback pin"),
+    };
+    let (often, most) = (three(hertz / 1e3), three(amps));
+    let says = match is_guess {
+        true => say!("{says}, switches at {often} kHz, which is a guess, and gives {most} A"),
+        false => say!("{says}, switches at {often} kHz and gives {most} A"),
+    };
+    let mut says = switched(pins, says);
     if is_up {
-        says.push_str(". It starts from zero, so it needs a transient analysis");
+        says = say!("{says}. It starts from zero, so it needs a transient analysis");
     }
-    says.push_str(&pins.left_out());
+    let says = pins.left_out(says);
     let names = [(Role::In, "in"), (Role::Coil, "sw"), (Role::Ground, "gnd"), (Role::Feedback, "fb"), (Role::Out, "out")];
     let (told, nodes) = pins.told(&[&names[..], &ON].concat());
     let kind = if is_up { "up" } else { "down" };
@@ -429,14 +435,12 @@ fn inside(about: &About, pins: &Pins, feedback: Option<f64>) -> Option<StandIn> 
         return None;
     }
     let amps = most_amps(about).unwrap_or(1.0);
-    let says = format!(
-        "a converter that {} {volts} V{} of up to {} A, without the ripple of its switching{}{}",
-        if is_whole { "makes" } else { "holds" },
-        if is_whole { "" } else { " at its feedback pin," },
-        three(amps),
-        switched(pins),
-        pins.left_out()
-    );
+    let most = three(amps);
+    let says = match is_whole {
+        true => say!("a converter that makes {volts} V of up to {most} A, without the ripple of its switching"),
+        false => say!("a converter that holds {volts} V at its feedback pin, of up to {most} A, without the ripple of its switching"),
+    };
+    let says = pins.left_out(switched(pins, says));
     let names = [(Role::In, "in"), (Role::Out, "out"), (Role::Ground, "gnd"), (Role::Feedback, "fb")];
     let (told, nodes) = pins.told(&[&names[..], &ON].concat());
     let kind = if is_whole { "fixed" } else { "feedback" };

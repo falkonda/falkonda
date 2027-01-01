@@ -26,9 +26,9 @@ fn main() {
     let start = Instant::now();
     let mut found = Found::of(&design, &nets, &ask, &[], ecad_intent::volts, &|_| true).unwrap();
     println!("{} in {:.2?}; {} parts left out", found.command, start.elapsed(), found.left_out.len());
-    found.left_out.iter().for_each(|l| println!("  {l}"));
+    found.left_out.iter().for_each(|l| println!("  {}: {}", l.0, l.1.english()));
     if let Some(why) = &found.trouble {
-        println!("trouble: {why}");
+        println!("trouble: {}", why.english());
     }
     let start = Instant::now();
     let board = Board::open(&std::env::var_os("BOARD").map_or(Path::new(&args[0]).with_extension("kicad_pcb"), Into::into)).unwrap();
@@ -47,17 +47,17 @@ fn main() {
     let axis = (found.runs.base.axis.len() > 1).then_some(found.runs.base.unit);
     match found.on_board.as_ref() {
         Some(Ok(b)) => {
-            b.problems.iter().chain(&b.record.problems).for_each(|p| println!("  problem: {p}"));
+            b.problems.iter().chain(&b.record.problems).for_each(|p| println!("  problem: {}", p.english()));
             println!("  {} points, {} on the board", found.runs.base.axis.len(), b.record.axis.len());
             if let Some(why) = &b.record.stopped {
-                println!("  stopped: {why}");
+                println!("  stopped: {}", why.english());
             }
             for a in b.apart.iter().filter(|a| a.signal.starts_with("V(")) {
                 let top = found.curve(&a.signal).map_or(0.0, |c| c.top());
-                println!("{:<20} {}  {}", a.signal, if a.is_nothing(top) { "same".into() } else { a.says(axis) }, a.why().unwrap_or_default());
+                println!("{:<20} {}  {}", a.signal, if a.is_nothing(top) { "same".to_owned() } else { a.says(axis, ecad_simulate::Unit::write).into() }, a.why(ecad_simulate::Unit::write).unwrap_or_default().english());
             }
         }
-        Some(Err(why)) => println!("on the board: {why}"),
+        Some(Err(why)) => println!("on the board: {}", why.english()),
         None => println!("nothing"),
     }
 }

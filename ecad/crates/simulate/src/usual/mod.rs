@@ -5,6 +5,7 @@ mod logic;
 mod package;
 mod power;
 
+use ecad_say::{Said, say};
 use crate::fields::{DEVICE, LIBRARY, NAME, PARAMS, PINS, SUBTYPE, UNITS};
 use ecad_roles::amps::{self, Amplifier};
 use ecad_roles::names::{ZENER, has, is_schottky, light, zener_volts};
@@ -14,7 +15,7 @@ use ecad_schematic::{Design, LibPin, LibSymbol, PinKind};
 /// A model for a part, and what it is in words.
 pub(crate) struct StandIn {
     pub fields: Vec<(&'static str, String)>,
-    pub says: String,
+    pub says: Said,
 }
 
 /// The libraries that are made here have names that start with this.
@@ -123,7 +124,7 @@ fn of_symbol(
 #[derive(Clone, Debug)]
 pub struct Usual {
     /// What it is, in words.
-    pub says: String,
+    pub says: Said,
     /// The subcircuit if it is one, which has its own lines.
     pub subcircuit: Option<String>,
     /// Its pins, as `number=name of the pin in the model`.
@@ -140,7 +141,7 @@ pub fn usual(id: &str, lib: &LibSymbol) -> Option<Usual> {
     Some(Usual { subcircuit: made.and_then(library), says: own.says, pins })
 }
 
-fn device(device: &str, subtype: &str, pins: String, params: String, says: String) -> StandIn {
+fn device(device: &str, subtype: &str, pins: String, params: String, says: Said) -> StandIn {
     let mut fields = vec![(DEVICE, device.to_owned()), (PINS, pins), (PARAMS, params)];
     if !subtype.is_empty() {
         fields.push((SUBTYPE, subtype.to_owned()));
@@ -162,14 +163,14 @@ fn diode(about: &About, pins: &[&LibPin]) -> Option<StandIn> {
         let (volts, _) = light(&format!("{} {}", about.name, about.all));
         // Two times the voltage of heat, and 5 ohms.
         let start = 0.01 / ((volts - 0.05) / 0.0517).exp();
-        (format!("is={start:e} n=2 rs=5"), format!("a common LED of {volts} V"))
+        (format!("is={start:e} n=2 rs=5"), say!("a common LED of {volts} V"))
     } else if has(&about.name, &ZENER) || about.all.contains("ZENER") {
         let volts = zener_volts(&about.value).or_else(|| zener_volts(&about.all))?;
-        (format!("is=4n n=1.8 rs=1 bv={volts} ibv=5m"), format!("a common diode that holds {volts} V"))
+        (format!("is=4n n=1.8 rs=1 bv={volts} ibv=5m"), say!("a common diode that holds {volts} V"))
     } else if is_schottky(&about.name) || about.all.contains("SCHOTTKY") {
-        (SCHOTTKY.to_owned(), "a common Schottky diode".to_owned())
+        (SCHOTTKY.to_owned(), say!("a common Schottky diode"))
     } else {
-        (SILICON.to_owned(), "a common silicon diode".to_owned())
+        (SILICON.to_owned(), say!("a common silicon diode"))
     };
     Some(device("D", "", told(&[("A", &anode), ("K", &cathode)]), params, says))
 }
@@ -179,7 +180,7 @@ fn called(name: &str) -> String {
     name.replace(|c: char| !c.is_ascii_alphanumeric(), "_")
 }
 
-fn made(name: &str, pins: String, says: String) -> StandIn {
+fn made(name: &str, pins: String, says: Said) -> StandIn {
     let fields = vec![(LIBRARY, format!("{MADE}{name}")), (NAME, called(name)), (PINS, pins)];
     StandIn { fields, says }
 }
@@ -207,14 +208,14 @@ fn amplifier(about: &About, pins: &[&LibPin], is_whole: bool) -> Option<StandIn>
     let pins = told(&there);
     let mut out = match (is_comparator, known) {
         (true, _) if is_open || has(&about.name, &["LM393", "LM339", "LM311", "LM2903", "LM2901"]) => {
-            made("comparator/open", pins, "a common comparator with an open output".to_owned())
+            made("comparator/open", pins, say!("a common comparator with an open output"))
         }
-        (true, _) => made("comparator/driven", pins, "a common comparator".to_owned()),
+        (true, _) => made("comparator/driven", pins, say!("a common comparator")),
         (_, Some((name, own))) => {
-            let says = format!("an operational amplifier of {} MHz, as the data sheet of {name} says", own.speed / 1e6);
+            let says = say!("an operational amplifier of {} MHz, as the data sheet of {name} says", own.speed / 1e6);
             made(&format!("amplifier/{name}"), pins, says)
         }
-        _ => made("amplifier/usual", pins, "a common operational amplifier of 1 MHz".to_owned()),
+        _ => made("amplifier/usual", pins, say!("a common operational amplifier of 1 MHz")),
     };
     if !is_whole {
         out.fields.push((UNITS, "mode=repeat shared=high,low".to_owned()));
@@ -229,26 +230,26 @@ fn two_pins(about: &About, pins: &[&LibPin]) -> Option<StandIn> {
         let plus = number_of(pins, &["+"]).unwrap_or(a.number.clone());
         let minus = if plus == a.number { &b.number } else { &a.number };
         let (volts, ohms) = battery(&about.value)?;
-        let says = format!("a battery of {volts} V with {ohms} Ω inside");
+        let says = say!("a battery of {volts} V with {ohms} Ω inside");
         return Some(made(&format!("battery/{volts}/{ohms}"), told(&[("plus", &plus), ("minus", minus)]), says));
     }
-    let resistor = |ohms: f64, says: String| {
+    let resistor = |ohms: f64, says: Said| {
         device("R", "", told(&[("+", &a.number), ("-", &b.number)]), format!("r={ohms}"), says)
     };
     if about.is_called(&["FUSE", "POLYFUSE"]) {
-        return Some(resistor(0.05, "a fuse that is whole, of 50 mΩ".to_owned()));
+        return Some(resistor(0.05, say!("a fuse that is whole, of 50 mΩ")));
     }
     if has(&about.all, &["FERRITE BEAD", "FERRITEBEAD"]) {
-        return Some(resistor(0.1, "a ferrite bead of 0.1 Ω, without what it does to noise".to_owned()));
+        return Some(resistor(0.1, say!("a ferrite bead of 0.1 Ω, without what it does to noise")));
     }
     if about.is_called(&["THERMISTOR", "NTC", "PTC"]) {
         let ohms = value::number(&about.value).filter(|v| *v > 0.0)?;
-        return Some(resistor(ohms, format!("a resistor of {ohms} Ω, as it is at 25 °C")));
+        return Some(resistor(ohms, say!("a resistor of {ohms} Ω, as it is at 25 °C")));
     }
     let by_light = BY_LIGHT.iter().find(|l| about.value.strip_prefix("GL").is_some_and(|v| v.starts_with(l.0)));
     if by_light.is_some() || about.is_called(&["LDR", "PHOTORESISTOR"]) || about.all.contains("LIGHT DEPENDENT") {
         let ohms = by_light.map(|l| l.1).or(value::number(&about.value).filter(|v| *v > 0.0)).unwrap_or(15e3);
-        return Some(resistor(ohms, format!("a resistor of {} kΩ, as it is in dim light of ten lux", ohms / 1e3)));
+        return Some(resistor(ohms, say!("a resistor of {} kΩ, as it is in dim light of ten lux", ohms / 1e3)));
     }
     None
 }
@@ -297,7 +298,7 @@ fn potentiometer(about: &About, pins: &[&LibPin]) -> Option<StandIn> {
     let mut ends = pins.iter().filter(|p| p.number != wiper.number);
     let (a, b) = (ends.next()?, ends.next()?);
     let pins = told(&[("a", &a.number), ("wiper", &wiper.number), ("b", &b.number)]);
-    Some(made(&format!("potentiometer/{ohms}"), pins, format!("{} set to the middle", about.value)))
+    Some(made(&format!("potentiometer/{ohms}"), pins, say!("{} set to the middle", about.value)))
 }
 
 /// A library that is made here, by its name behind [`MADE`].

@@ -1,6 +1,7 @@
 //! Gates, flip-flops, counters and other logic chips, made of digital parts of PSpice. What each chip does and
 //! how its family sees and drives its pins is what the simulation of boards has.
 
+use ecad_say::say;
 use super::{About, StandIn, made};
 use ecad_bench::logic::{Does, Family, Out, Pin, Unit, chip};
 use ecad_schematic::{LibSymbol, PinKind};
@@ -40,12 +41,12 @@ pub(super) fn logic(about: &About, lib: &LibSymbol, is_drawn: &dyn Fn(&str) -> b
         return None;
     }
     let mut pins: Vec<String> = used.iter().map(|n| format!("{n}=p{n}")).collect();
-    let mut says = format!("the logic chip {name} with the levels and delays that its family usually has");
+    let mut says = say!("the logic chip {name} with the levels and delays that its family usually has");
     let ends = if is_drawn(high) && is_drawn(low) {
         pins.push(format!("{high}=vcc {low}=vss"));
         "drawn"
     } else {
-        let _ = write!(says, ", on {OWN_SUPPLY} V of its own because its supply isn't drawn");
+        says = say!("{says}, on {OWN_SUPPLY} V of its own because its supply isn't drawn");
         "own"
     };
     Some(made(&format!("logic/{name}/{ends}"), pins.join(" "), says))

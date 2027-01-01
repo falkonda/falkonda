@@ -1,6 +1,7 @@
 // Made from KiCad's source and changed, 2026. Copyright The KiCad Developers, GPL-3.0-or-later; see NOTICES.txt.
 //! The circuit of a schematic. Port of KiCad's `NETLIST_EXPORTER_SPICE`.
 
+use ecad_say::{Said, say};
 use crate::fields::{
     DEVICE, Fields, LIBRARY, NAME, NODES, PARAMS, PINS, SUBTYPE, UNITS, pins as read_pins,
 };
@@ -56,7 +57,10 @@ pub struct Drive {
 pub struct Problem {
     /// Index into [`Design::parts`].
     pub part: Option<usize>,
-    pub text: String,
+    /// With the part in front, `R1: it has no simulation model`.
+    pub text: Said,
+    /// The same without the part.
+    pub why: Said,
     /// The part is not in the circuit.
     pub is_left_out: bool,
 }
@@ -71,9 +75,15 @@ pub struct Circuit {
     pub directives: Vec<String>,
     pub problems: Vec<Problem>,
     /// The parts that got a usual model as they had none, and what it is in words.
-    pub usual: Vec<(usize, String)>,
+    pub usual: Vec<(usize, Said)>,
     /// Libraries inside the schematic, which nobody else could open.
     embedded: Vec<(PathBuf, String)>,
+}
+
+impl Problem {
+    fn of(part: usize, reference: &str, why: Said, is_left_out: bool) -> Problem {
+        Problem { part: Some(part), text: say!("{reference}: {why}"), why, is_left_out }
+    }
 }
 
 impl Circuit {
@@ -155,22 +165,18 @@ impl Circuit {
     pub fn leave_out_wrong(&mut self, sources: &Sources) {
         while let Err(why) = Study::new(self, sources, Some(".op")).and_then(|s| s.simulation().map(|_| ())) {
             // `d1: there is no model`, and for something inside of a part `x1.r5: ...`.
-            let Some((name, text)) = why.split_once(": ") else { return };
+            let Some((name, text)) = why.english().split_once(": ") else { return };
             let name = name.split(['.', '#']).next().unwrap_or_default();
             let Some(i) = self.items.iter().position(|i| i.name.eq_ignore_ascii_case(name)) else { return };
             let item = self.items.remove(i);
             // A part number where a value should be looks like the name of a parameter to SPICE.
             let named = text.strip_prefix("there is no parameter `").and_then(|t| t.strip_suffix('`'));
             let text = match named {
-                Some(name) => format!("it has no simulation model, and `{}` is no value", name.to_uppercase()),
-                None => text.to_owned(),
+                Some(name) => say!("it has no simulation model, and `{}` is no value", name.to_uppercase()),
+                None => Said::from(text.to_owned()),
             };
             self.usual.retain(|u| u.0 != item.part);
-            self.problems.push(Problem {
-                part: Some(item.part),
-                text: format!("{}: {text}", item.reference),
-                is_left_out: true,
-            });
+            self.problems.push(Problem::of(item.part, &item.reference, text, true));
         }
     }
 
@@ -252,7 +258,7 @@ struct Reader<'a> {
     /// Parts without a model get a usual one.
     adds_usual: bool,
     /// What the usual models of the parts are, in words.
-    says: HashMap<usize, String>,
+    says: HashMap<usize, Said>,
     out: Circuit,
 }
 
@@ -329,11 +335,7 @@ impl<'a> Reader<'a> {
                         self.out.usual.extend(self.says.remove(&i).map(|says| (i, says)));
                         self.out.items.push(item);
                     }
-                    Err(text) => self.out.problems.push(Problem {
-                        part: Some(i),
-                        text: format!("{}: {text}", part.reference),
-                        is_left_out: true,
-                    }),
+                    Err(why) => self.out.problems.push(Problem::of(i, &part.reference, why, true)),
                 }
             }
         }
@@ -349,9 +351,8 @@ impl<'a> Reader<'a> {
         }
     }
 
-    fn warn(&mut self, part: usize, text: &str) {
-        let text = format!("{}: {text}", self.design.parts[part].reference);
-        self.out.problems.push(Problem { part: Some(part), text, is_left_out: false });
+    fn warn(&mut self, part: usize, why: Said) {
+        self.out.problems.push(Problem::of(part, &self.design.parts[part].reference, why, false));
     }
 
     /// The other parts with the same reference, which are its units, and the part itself first.
@@ -411,28 +412,28 @@ impl<'a> Reader<'a> {
         fields
     }
 
-    fn library(&mut self, name: &str) -> Result<&Library, String> {
-        let path = self.sources.find(name, None).ok_or_else(|| format!("no file `{name}`"))?;
+    fn library(&mut self, name: &str) -> Result<&Library, Said> {
+        let path = self.sources.find(name, None).ok_or_else(|| say!("no file `{name}`"))?;
         if pin::is_file(&path) {
-            return Err(format!("`{name}` describes the pins of chips (IBIS), so the part has to be of that type"));
+            return Err(say!("`{name}` describes the pins of chips (IBIS), so the part has to be of that type"));
         }
         if !self.libraries.contains_key(&path) {
             let text = self.sources.read(&path).map(ecad_spice::decode);
             if text.is_ok_and(|t| is_locked(&t)) {
-                return Err(format!("`{name}` is locked by its maker, so that only one program can read it"));
+                return Err(say!("`{name}` is locked by its maker, so that only one program can read it"));
             }
             let library = Library::read(&path, self.sources);
-            let library = library.map_err(|e| format!("can't read `{name}`: {e}"))?;
+            let library = library.map_err(|e| say!("can't read `{name}`: {e}"))?;
             for text in &library.warnings {
                 let text = text.clone();
-                self.out.problems.push(Problem { part: None, text, is_left_out: false });
+                self.out.problems.push(Problem { part: None, why: text.clone(), text, is_left_out: false });
             }
             self.libraries.insert(path.clone(), library);
         }
         Ok(&self.libraries[&path])
     }
 
-    fn item(&mut self, index: usize, free: &mut usize) -> Result<Item, String> {
+    fn item(&mut self, index: usize, free: &mut usize) -> Result<Item, Said> {
         let reference = self.design.parts[index].reference.clone();
         let is_package = self.unit_count(index) > 1;
         let mut fields = self.fields(index);
@@ -467,14 +468,14 @@ impl<'a> Reader<'a> {
         };
         if is_pin {
             let (made, says) = pin::of_maker(&fields, self.sources)?;
-            says.iter().for_each(|text| self.warn(index, text));
+            says.into_iter().for_each(|text| self.warn(index, text));
             model = made.model;
             model.pair_pins(&self.numbers(index));
             model.read_pins(fields.get(PINS))?;
             (model_name, definition) = (made.name, made.definition);
         } else if let Some(shared) = shared {
             if model.kind.family != Family::Subcircuit || base_name.is_empty() {
-                return Err("only a subcircuit can be there once for each unit".to_owned());
+                return Err(say!("only a subcircuit can be there once for each unit"));
             }
             let wrapper = wrap(&model, &base_name, &self.pins_of_units(&units)?, &shared)?;
             model = wrapper.model;
@@ -493,7 +494,7 @@ impl<'a> Reader<'a> {
         if model.kind.family == Family::Text && !model.get("lib").is_empty() {
             match self.sources.find(model.get("lib"), None) {
                 Some(path) => _ = self.more.insert(path),
-                None => self.warn(index, &format!("no file `{}`", model.get("lib"))),
+                None => self.warn(index, say!("no file `{}`", model.get("lib"))),
             }
         }
         let mut nodes: Vec<(String, String)> = Vec::new();
@@ -518,7 +519,7 @@ impl<'a> Reader<'a> {
         let name = format!("{start}{reference}").replace(char::is_whitespace, "_");
         let unique = self.new_name(&name, "_");
         if unique != name {
-            self.warn(index, "another part has this reference too");
+            self.warn(index, say!("another part has this reference too"));
         }
         Ok(Item {
             part: index,
@@ -547,7 +548,7 @@ impl<'a> Reader<'a> {
     fn pins_of_units(
         &self,
         units: &[(usize, Fields)],
-    ) -> Result<Vec<Vec<(String, String)>>, String> {
+    ) -> Result<Vec<Vec<(String, String)>>, Said> {
         let mut all = BTreeMap::new();
         for (i, fields) in units {
             let pins = read_pins(fields.get(PINS))?;
@@ -560,7 +561,7 @@ impl<'a> Reader<'a> {
     }
 
     /// The name of its model in a library, and the model. Port of `SIM_LIB_MGR::CreateModel`.
-    fn model(&mut self, index: usize, fields: &mut Fields) -> Result<(String, Model), String> {
+    fn model(&mut self, index: usize, fields: &mut Fields) -> Result<(String, Model), Said> {
         let part = &self.design.parts[index];
         let mut own: Vec<String> = self.design.pins(part).map(|p| p.pin.number.clone()).collect();
         own.sort();
@@ -577,15 +578,15 @@ impl<'a> Reader<'a> {
         if !library.is_empty() {
             let found = self.library(library)?.find(&base_name).cloned();
             let missing = || match base_name.is_empty() {
-                true => format!("the field `{NAME}` does not say which model of `{library}`"),
-                false => format!("`{library}` has no model `{base_name}`"),
+                true => say!("the field `{NAME}` does not say which model of `{library}`"),
+                false => say!("`{library}` has no model `{base_name}`"),
             };
             let mut model = Model::based_on(found.ok_or_else(missing)?);
             model.pair_pins(&numbers);
             let result = model.read_pins(fields.get(PINS));
             let read_params = |()| model.read_params(fields.get(PARAMS), fields.get("Value"));
             if let Err(text) = result.and_then(read_params) {
-                self.warn(index, &text);
+                self.warn(index, text);
             }
             return Ok((base_name, model));
         }
@@ -603,8 +604,8 @@ impl<'a> Reader<'a> {
         }
         match model.kind.family {
             Family::Unknown => match fields.get(DEVICE) {
-                "" => Err("it has no simulation model".to_owned()),
-                device => Err(format!("unknown model `{device} {}`", fields.get(SUBTYPE))),
+                "" => Err(say!("it has no simulation model")),
+                device => Err(say!("unknown model `{device} {}`", fields.get(SUBTYPE))),
             },
             _ => Ok((base_name, model)),
         }

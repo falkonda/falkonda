@@ -30,7 +30,7 @@ mod vary;
 mod workbook;
 mod write;
 
-pub use apart::{Apart, OnBoard};
+pub use apart::{Apart, OnBoard, Writes};
 pub use ask::{Also, Ask, Found, View};
 pub use circuit::{Circuit, Drive, Item, Problem};
 pub use ecad_sim::{Complex, Samples};

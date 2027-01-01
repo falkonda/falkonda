@@ -1,5 +1,6 @@
 //! The numbers that say most about a curve: how high it gets, and up to which frequency it goes.
 
+use ecad_say::{Said, say, word};
 use crate::run::{Curve, Record};
 use crate::unit::Unit;
 use crate::vary::{Matter, Runs, Vary, level};
@@ -34,20 +35,20 @@ pub fn numbers(record: &Record, curve: &Curve) -> Vec<Number> {
     let of = |words, value, unit| Number { words, value, unit };
     match &curve.samples {
         Samples::Real(v) if v.is_empty() => Vec::new(),
-        Samples::Real(v) if axis.len() < 2 => vec![of("at rest", v[0], curve.unit)],
+        Samples::Real(v) if axis.len() < 2 => vec![of(word!("at rest"), v[0], curve.unit)],
         Samples::Real(v) => {
             let least = v.iter().copied().fold(f64::INFINITY, f64::min);
             let most = v.iter().copied().fold(f64::NEG_INFINITY, f64::max);
             // Next to large values, what is left of small ones is no signal.
             let noise = 1e-9 * least.abs().max(most.abs());
             let plain = |v: f64| if v.abs() < noise { 0.0 } else { v };
-            let mut out = vec![of("least", plain(least), curve.unit), of("most", plain(most), curve.unit)];
+            let mut out = vec![of(word!("least"), plain(least), curve.unit), of(word!("most"), plain(most), curve.unit)];
             if record.unit == Unit::SECOND {
                 let steps = axis.windows(2).zip(v.windows(2));
                 let area: f64 = steps.map(|(x, y)| 0.5 * (x[1] - x[0]) * (y[0] + y[1])).sum();
                 let average = area / (axis[axis.len() - 1] - axis[0]);
-                out.push(of("average", plain(average), curve.unit));
-                out.push(of("at the end", plain(v[v.len() - 1]), curve.unit));
+                out.push(of(word!("average"), plain(average), curve.unit));
+                out.push(of(word!("at the end"), plain(v[v.len() - 1]), curve.unit));
             }
             out
         }
@@ -55,7 +56,7 @@ pub fn numbers(record: &Record, curve: &Curve) -> Vec<Number> {
             let sizes: Vec<f64> = v.iter().map(|v| v.magnitude()).collect();
             let top = (0..sizes.len()).rev().max_by(|&a, &b| sizes[a].total_cmp(&sizes[b]));
             let Some(top) = top.filter(|&top| sizes[top] > 0.0) else { return Vec::new() };
-            let mut out = vec![of("highest", level(&curve.samples, top), Unit::Decibel), of("at", axis[top], record.unit)];
+            let mut out = vec![of(word!("highest"), level(&curve.samples, top), Unit::Decibel), of(word!("at"), axis[top], record.unit)];
             let limit = sizes[top] / std::f64::consts::SQRT_2;
             // Between two points, frequencies and sizes are both taken as logarithms.
             let cut = |a: usize, b: usize| {
@@ -63,10 +64,10 @@ pub fn numbers(record: &Record, curve: &Curve) -> Vec<Number> {
                 axis[a] * (axis[b] / axis[a]).powf(part)
             };
             if let Some(low) = (0..top).rev().find(|&i| sizes[i] < limit) {
-                out.push(of("from", cut(low, low + 1), record.unit));
+                out.push(of(word!("from"), cut(low, low + 1), record.unit));
             }
             if let Some(high) = (top..sizes.len()).find(|&i| sizes[i] < limit) {
-                out.push(of("up to", cut(high - 1, high), record.unit));
+                out.push(of(word!("up to"), cut(high - 1, high), record.unit));
             }
             out
         }
@@ -110,8 +111,8 @@ impl Runs {
 
 impl Range {
     /// `4.1 to 4.4 V`
-    pub fn write(&self) -> String {
+    pub fn write(&self) -> Said {
         let [a, b] = [self.least, self.most].map(|v| self.unit.write(v));
-        if a == b { a } else { format!("{a} to {b}") }
+        if a == b { Said::measure(a) } else { say!("{a} to {b}") }
     }
 }

@@ -1,5 +1,6 @@
 //! Runs the analyses of a schematic.
 
+use ecad_say::{Said, say};
 use crate::circuit::Circuit;
 use crate::measure::Measure;
 use crate::signal::{Axis, Finder};
@@ -34,9 +35,9 @@ pub struct Record {
     pub outer: Vec<f64>,
     pub curves: Vec<Curve>,
     /// Signals that could not be found, and what looks wrong in the circuit.
-    pub problems: Vec<String>,
+    pub problems: Vec<Said>,
     /// Why the analysis ended early.
-    pub stopped: Option<String>,
+    pub stopped: Option<Said>,
 }
 
 /// The values of one signal.
@@ -61,7 +62,7 @@ impl<'a> Study<'a> {
         circuit: &'a Circuit,
         sources: &Sources,
         commands: Option<&str>,
-    ) -> Result<Study<'a>, String> {
+    ) -> Result<Study<'a>, Said> {
         let mut text = circuit.to_spice();
         if let Some(commands) = commands {
             text.truncate(text.rfind(".end").unwrap_or(text.len()));
@@ -76,7 +77,7 @@ impl<'a> Study<'a> {
         let mut study = Study { circuit, netlist, commands: Vec::new(), measures: Vec::new() };
         for (_, line) in statements(&own, 0, dialect) {
             if line.to_lowercase().starts_with(".meas") {
-                study.measures.push(Measure::parse(&line).map_err(|e| format!("`{line}`: {e}"))?);
+                study.measures.push(Measure::parse(&line).map_err(|e| say!("`{line}`: {e}"))?);
             }
         }
         for (_, line) in statements(commands.unwrap_or(&own), 0, dialect) {
@@ -88,7 +89,7 @@ impl<'a> Study<'a> {
     }
 
     /// The signals that the parts and nets of the schematic have in an analysis.
-    pub fn signals(&self, command: &str) -> Result<Vec<String>, String> {
+    pub fn signals(&self, command: &str) -> Result<Vec<String>, Said> {
         let analysis = self.analysis(command)?;
         let simulation = self.simulation()?;
         Ok(Finder::new(self.circuit, simulation.circuit(), &analysis).all())
@@ -101,7 +102,7 @@ impl<'a> Study<'a> {
         command: &str,
         signals: &[String],
         progress: Progress,
-    ) -> Result<Record, String> {
+    ) -> Result<Record, Said> {
         self.run_as(&self.simulation()?, command, signals, progress)
     }
 
@@ -112,11 +113,11 @@ impl<'a> Study<'a> {
         command: &str,
         signals: &[String],
         progress: Progress,
-    ) -> Result<Record, String> {
+    ) -> Result<Record, Said> {
         let plain = self.simulation()?;
         match case {
             Some(case) => {
-                let changed = plain.changed(case.changes()).map_err(|e| e.to_string())?;
+                let changed = plain.changed(case.changes()).map_err(|e| e.said())?;
                 self.run_as(&changed, command, signals, progress)
             }
             None => self.run_as(&plain, command, signals, progress),
@@ -130,7 +131,7 @@ impl<'a> Study<'a> {
         command: &str,
         signals: &[String],
         progress: Progress,
-    ) -> Result<Record, String> {
+    ) -> Result<Record, Said> {
         let analysis = self.analysis(command)?;
         let mut record = Record { unit: self.unit(&analysis), ..Record::default() };
         let mut finder = Finder::new(self.circuit, simulation.circuit(), &analysis);
@@ -138,18 +139,18 @@ impl<'a> Study<'a> {
         for name in signals {
             match finder.read(name) {
                 Ok(signal) => found.push((name, signal)),
-                Err(error) => record.problems.push(format!("`{name}`: {error}")),
+                Err(error) => record.problems.push(say!("`{name}`: {error}")),
             }
         }
         let probes: Vec<Probe> = finder.probes;
         let results = match simulation.run(&analysis, &probes, progress) {
             Ok(results) => results,
             Err(ecad_sim::Error::Partly(failure, results)) => {
-                record.stopped = Some(failure.to_string());
+                record.stopped = Some(failure.said());
                 *results
             }
             Err(ecad_sim::Error::Netlist(error)) => return Err(explain(&error)),
-            Err(error) => return Err(error.to_string()),
+            Err(error) => return Err(error.said()),
         };
         let Results { axis, outer, samples, warnings, .. } = results;
         record.problems.extend(warnings.iter().map(explain));
@@ -160,7 +161,7 @@ impl<'a> Study<'a> {
                 Ok((samples, unit)) => {
                     record.curves.push(Curve { name: name.clone(), unit, samples });
                 }
-                Err(error) => record.problems.push(format!("`{name}`: {error}")),
+                Err(error) => record.problems.push(say!("`{name}`: {error}")),
             }
         }
         record.axis = axis;
@@ -172,17 +173,17 @@ impl<'a> Study<'a> {
         self.circuit
     }
 
-    pub(crate) fn simulation(&self) -> Result<Simulation<'_>, String> {
+    pub(crate) fn simulation(&self) -> Result<Simulation<'_>, Said> {
         Simulation::new(&self.netlist).map_err(|error| match &error {
             ecad_sim::Error::Netlist(error) => explain(error),
-            error => error.to_string(),
+            error => error.said(),
         })
     }
 
     /// Reads the line of an analysis.
-    pub fn analysis(&self, command: &str) -> Result<Analysis, String> {
+    pub fn analysis(&self, command: &str) -> Result<Analysis, Said> {
         let analysis = self.netlist.analysis(command)?;
-        analysis.ok_or_else(|| format!("`{command}` is not an analysis that is known"))
+        analysis.ok_or_else(|| say!("`{command}` is not an analysis that is known"))
     }
 
     /// What the axis counts.
@@ -204,9 +205,9 @@ impl<'a> Study<'a> {
 
 /// Lines of the netlist mean nothing to a person who only sees the schematic, unlike those of a
 /// library.
-fn explain(error: &ecad_spice::Error) -> String {
-    match &*error.place.file {
+fn explain(error: &ecad_spice::Error) -> Said {
+    Said::from(match &*error.place.file {
         NETLIST => error.message.clone(),
         _ => error.to_string(),
-    }
+    })
 }

@@ -1,6 +1,7 @@
 //! The same analysis many times: with other values of a part, with all parts somewhere within their
 //! tolerance, and with each at the end that is worst.
 
+use ecad_say::{Said, say, word};
 use crate::circuit::Circuit;
 use crate::run::{Curve, Record, Study};
 use crate::unit::Unit;
@@ -38,7 +39,7 @@ pub struct Vary {
 #[derive(Clone, PartialEq, Debug, Default)]
 pub struct Case {
     /// `R1 = 2k`
-    pub words: String,
+    pub words: Said,
     changes: Vec<Change>,
     /// How far each part is off, from -1 to 1 for its whole tolerance.
     off: Vec<f64>,
@@ -52,7 +53,7 @@ pub struct Runs {
     pub cases: Vec<(Case, Record)>,
     /// Cases without a result, with the reason of the first.
     pub failed: usize,
-    pub reason: Option<String>,
+    pub reason: Option<Said>,
 }
 
 /// How much a part has to do with the spread of a signal.
@@ -119,7 +120,7 @@ fn name_of(circuit: &Circuit, element: &str) -> Option<String> {
 impl Study<'_> {
     /// The parts that can have another value, in the order of their names. `told` has tolerances that are
     /// known, by names in capitals.
-    pub fn parts(&self, told: &HashMap<String, f64>) -> Result<Vec<Vary>, String> {
+    pub fn parts(&self, told: &HashMap<String, f64>) -> Result<Vec<Vary>, Said> {
         let simulation = self.simulation()?;
         let of = |(place, e): (usize, &ecad_spice::Element)| {
             let (value, unit) = match &e.kind {
@@ -140,7 +141,7 @@ impl Study<'_> {
     }
 
     /// The sources that a signal can come in by, and whether one of them is meant to be for small signals.
-    pub fn inputs(&self) -> Result<(Vec<String>, bool), String> {
+    pub fn inputs(&self) -> Result<(Vec<String>, bool), Said> {
         let simulation = self.simulation()?;
         let (mut names, mut is_set) = (Vec::new(), false);
         for e in &simulation.circuit().elements {
@@ -158,7 +159,7 @@ impl Study<'_> {
     }
 
     /// The shortest and the longest time after which a source begins anew, if any does.
-    pub fn pace(&self) -> Result<Option<(f64, f64)>, String> {
+    pub fn pace(&self) -> Result<Option<(f64, f64)>, Said> {
         let simulation = self.simulation()?;
         let turn = |e: &ecad_spice::Element| {
             let (Kind::VoltageSource(s) | Kind::CurrentSource(s)) = &e.kind else { return None };
@@ -179,9 +180,9 @@ impl Study<'_> {
     }
 
     /// A signal of one volt or ampere comes in by this source and by no other. For frequencies.
-    pub fn driven_by(&self, source: &str) -> Result<Case, String> {
+    pub fn driven_by(&self, source: &str) -> Result<Case, Said> {
         let simulation = self.simulation()?;
-        let mut case = Case { words: format!("in at {source}"), ..Case::default() };
+        let mut case = Case { words: say!("in at {source}"), ..Case::default() };
         let mut is_there = false;
         for (place, e) in simulation.circuit().elements.iter().enumerate() {
             if matches!(e.kind, Kind::VoltageSource(_) | Kind::CurrentSource(_)) {
@@ -190,7 +191,7 @@ impl Study<'_> {
                 case.changes.push(Change::Small(place, f64::from(u8::from(is_it))));
             }
         }
-        if is_there { Ok(case) } else { Err(format!("there is no source {source}")) }
+        if is_there { Ok(case) } else { Err(say!("there is no source {source}")) }
     }
 
     /// Runs an analysis in all of these cases, on all cores of the pool that this is called in. `with` holds in
@@ -202,10 +203,10 @@ impl Study<'_> {
         with: Option<&Case>,
         cases: Vec<Case>,
         progress: &(dyn Fn(f64) -> bool + Sync),
-    ) -> Result<Runs, String> {
+    ) -> Result<Runs, Said> {
         let plain = self.simulation()?;
         let plain = match with {
-            Some(case) => plain.changed(&case.changes).map_err(|e| e.to_string())?,
+            Some(case) => plain.changed(&case.changes).map_err(|e| e.said())?,
             None => plain,
         };
         let count = (cases.len() + 1) as f64;
@@ -213,7 +214,7 @@ impl Study<'_> {
         let done = AtomicUsize::new(1);
         let run = |case: Case| {
             let go_on = || progress(done.load(Ordering::Relaxed) as f64 / count);
-            let other: Result<Simulation, String> = plain.changed(&case.changes).map_err(|e| e.to_string());
+            let other: Result<Simulation, Said> = plain.changed(&case.changes).map_err(|e| e.said());
             let found = other.and_then(|s| self.run_as(&s, command, signals, &mut |_| go_on()));
             done.fetch_add(1, Ordering::Relaxed);
             (case, found)
@@ -231,7 +232,7 @@ impl Study<'_> {
             }
         }
         if !progress(1.0) {
-            return Err("stopped".to_owned());
+            return Err(say!("stopped"));
         }
         Ok(runs)
     }
@@ -243,15 +244,15 @@ impl Case {
     }
 
     /// Cases with other values of one part, or `temp`, in degrees Celsius.
-    pub fn steps(parts: &[Vary], name: &str, values: &[f64]) -> Result<Vec<Case>, String> {
+    pub fn steps(parts: &[Vary], name: &str, values: &[f64]) -> Result<Vec<Case>, Said> {
         if name.eq_ignore_ascii_case("temp") {
-            let of = |v: &f64| Case { words: format!("{v} °C"), changes: vec![Change::Celsius(*v)], off: Vec::new() };
+            let of = |v: &f64| Case { words: say!("{v} °C"), changes: vec![Change::Celsius(*v)], off: Vec::new() };
             return Ok(values.iter().map(of).collect());
         }
         let part = parts.iter().find(|p| p.name.eq_ignore_ascii_case(name));
-        let part = part.ok_or_else(|| format!("{name} has no value that can be changed"))?;
+        let part = part.ok_or_else(|| say!("{name} has no value that can be changed"))?;
         let of = |v: &f64| Case {
-            words: format!("{} = {}", part.name, short(*v)),
+            words: say!("{} = {}", part.name, short(*v)),
             changes: vec![Change::Value(part.place, *v)],
             off: Vec::new(),
         };
@@ -260,18 +261,18 @@ impl Case {
 
     /// Reads values as `1k,2k,5k`, or from the first to the last with so many steps: `1k..10k*5`. Those that go
     /// over more than a factor of ten are spread evenly on a scale of tens.
-    pub fn values(text: &str) -> Result<Vec<f64>, String> {
-        let read = |t: &str| value(t.trim()).ok_or_else(|| format!("`{}` is no value", t.trim()));
+    pub fn values(text: &str) -> Result<Vec<f64>, Said> {
+        let read = |t: &str| value(t.trim()).ok_or_else(|| say!("`{}` is no value", t.trim()));
         if let Some((from, rest)) = text.split_once("..") {
             let (to, count) = rest.split_once('*').unwrap_or((rest, "5"));
             let (a, b) = (read(from)?, read(to)?);
-            let count: usize = count.trim().parse().ok().filter(|n| (2..=200).contains(n)).ok_or("say 2 to 200 steps")?;
+            let count: usize = count.trim().parse().ok().filter(|n| (2..=200).contains(n)).ok_or(say!("say 2 to 200 steps"))?;
             let is_wide = a > 0.0 && b > 0.0 && (b / a).max(a / b) > 10.0;
             let part = |i: usize| i as f64 / (count - 1) as f64;
             return Ok((0..count).map(|i| if is_wide { a * (b / a).powf(part(i)) } else { a + (b - a) * part(i) }).collect());
         }
         let all = text.split([',', ';', ' ']).filter(|t| !t.trim().is_empty()).map(read).collect::<Result<Vec<_>, _>>()?;
-        if all.is_empty() { Err("say some values, such as 1k,2k,5k".to_owned()) } else { Ok(all) }
+        if all.is_empty() { Err(say!("say some values, such as 1k,2k,5k")) } else { Ok(all) }
     }
 
     /// Cases in which each part is anywhere within its tolerance. They are the same each time.
@@ -285,12 +286,12 @@ impl Case {
         };
         let of = |i: usize| {
             let off: Vec<f64> = parts.iter().map(|_| next()).collect();
-            Case::off(parts, format!("case {}", i + 1), off)
+            Case::off(parts, say!("case {}", i + 1), off)
         };
         (0..count).map(of).collect()
     }
 
-    fn off(parts: &[Vary], words: String, off: Vec<f64>) -> Case {
+    fn off(parts: &[Vary], words: Said, off: Vec<f64>) -> Case {
         let changed = parts.iter().zip(&off).filter(|(p, _)| p.tolerance > 0.0);
         let changes = changed.map(|(p, off)| Change::Value(p.place, p.value * (1.0 + p.tolerance * off))).collect();
         Case { words, changes, off }
@@ -298,9 +299,9 @@ impl Case {
 
     /// The two cases in which each part is at the end of its tolerance that makes the signal least, and most.
     pub fn worst(parts: &[Vary], matters: &[Matter]) -> [Case; 2] {
-        [("least", -1.0), ("most", 1.0)].map(|(words, way)| {
+        [(word!("least"), -1.0), (word!("most"), 1.0)].map(|(words, way)| {
             let of = |p: &Vary| matters.iter().find(|m| m.name == p.name).map_or(0.0, |m| way * m.by.signum());
-            Case::off(parts, words.to_owned(), parts.iter().map(of).collect())
+            Case::off(parts, Said::known(words), parts.iter().map(of).collect())
         })
     }
 }
