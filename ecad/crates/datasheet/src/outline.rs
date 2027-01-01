@@ -1,6 +1,7 @@
 //! Reads the sizes of packages out of the tables beside their drawings, where each size has a
 //! letter that most makers use alike (JEDEC): `D` and `E` for the body, `b` for a lead.
 
+use ecad_say::{Said, say};
 use crate::page::Page;
 use crate::table::{Table, text_of};
 use ecad_package::{Form, Size};
@@ -22,7 +23,7 @@ pub struct Outline {
     /// By the keys that [`Form::fields`] asks for.
     pub sizes: BTreeMap<&'static str, Vec<Size>>,
     /// What does not fit together. Empty if all is well.
-    pub doubts: Vec<String>,
+    pub doubts: Vec<Said>,
     /// Counted from 1.
     pub page: usize,
 }
@@ -361,14 +362,14 @@ pub fn meaning(
     form: Form,
     pins: u32,
     all: &BTreeMap<String, Size>,
-) -> Option<(BTreeMap<&'static str, Vec<Size>>, Vec<String>)> {
+) -> Option<(BTreeMap<&'static str, Vec<Size>>, Vec<Said>)> {
     let get = |names: &[&str]| names.iter().find_map(|n| all.get(*n)).copied();
     let mut doubts = Vec::new();
     let mut out: BTreeMap<&'static str, Vec<Size>> = BTreeMap::new();
     let pitch = get(&["e", "[e]", "P"])?;
     let width = get(&["b", "bp", "B"])?;
     if pitch.max - pitch.min > 0.2 * pitch.nominal {
-        doubts.push("the pitch has wide limits".to_owned());
+        doubts.push(say!("the pitch has wide limits"));
     }
     out.insert("pitch", vec![Size::exact(pitch.nominal)]);
     let square = Size::exact(1.0);
@@ -401,7 +402,7 @@ pub fn meaning(
             let Some(edge) = edge else { continue };
             let steps = (body.nominal - 2.0 * edge.nominal) / pitch.nominal;
             if (steps - steps.round()).abs() > 0.15 {
-                doubts.push(format!("no whole number of balls fits along {}", body.nominal));
+                doubts.push(say!("no whole number of balls fits along {}", body.nominal));
             }
         }
         return Some((out, doubts));
@@ -439,13 +440,13 @@ pub fn meaning(
                 along_span = None;
             }
             if span.nominal <= body.nominal {
-                doubts.push(format!(
+                doubts.push(say!(
                     "leads end at {} but the body is {}",
                     span.nominal, body.nominal
                 ));
             }
             if span.nominal - body.nominal < 2.0 * length.min {
-                doubts.push("the leads are longer than there is room beside the body".to_owned());
+                doubts.push(say!("the leads are longer than there is room beside the body"));
             }
             if form == Form::TwoSides {
                 let known: Vec<_> =
@@ -455,7 +456,7 @@ pub fn meaning(
                         && (span.min - 0.3..span.max + 0.3).contains(s)
                 });
                 if !known.is_empty() && !is_known {
-                    doubts.push(format!("no usual {family} is {} wide", body.nominal));
+                    doubts.push(say!("no usual {family} is {} wide", body.nominal));
                 }
             }
             out.insert("body", vec![body, along]);
@@ -491,10 +492,10 @@ pub fn meaning(
             }
             if let Some(p) = &pad {
                 if touches(p, across) {
-                    doubts.push("the metal area touches the contacts".to_owned());
+                    doubts.push(say!("the metal area touches the contacts"));
                 }
             } else {
-                doubts.push("no size of a metal area below".to_owned());
+                doubts.push(say!("no size of a metal area below"));
             }
             out.insert("body", vec![across, along]);
             out.insert("lead", vec![length]);
@@ -513,20 +514,20 @@ pub fn meaning(
         out.insert("width", vec![width]);
         let share = width.nominal / pitch.nominal;
         if !(0.2..0.75).contains(&share) {
-            doubts.push(format!("a lead of {} at a pitch of {}", width.nominal, pitch.nominal));
+            doubts.push(say!("a lead of {} at a pitch of {}", width.nominal, pitch.nominal));
         }
     }
     if row + width.nominal > along.max + 0.05 {
-        doubts.push(format!("{in_row} pins don't fit along {}", along.nominal));
+        doubts.push(say!("{in_row} pins don't fit along {}", along.nominal));
     }
     // An end is seldom longer than two steps.
     if along.nominal - row > 4.5 * pitch.nominal + 1.0 {
-        doubts.push(format!("{in_row} pins need much less than {}", along.nominal));
+        doubts.push(say!("{in_row} pins need much less than {}", along.nominal));
     }
     if let Some(h) = out.get("height")
         && !(0.3..if form == Form::Through { 7.0 } else { 6.0 }).contains(&h[0].max)
     {
-        doubts.push(format!("a height of {}", h[0].max));
+        doubts.push(say!("a height of {}", h[0].max));
     }
     Some((out, doubts))
 }

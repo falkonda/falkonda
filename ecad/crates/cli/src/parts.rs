@@ -597,7 +597,7 @@ fn about(part: &Ready) -> String {
         text += ": checked twice";
     }
     for open in &part.open {
-        text += &format!("\n    look at this: {open}");
+        text += &format!("\n    look at this: {}", open.english());
     }
     text
 }

@@ -2,6 +2,7 @@
 //! `P-SOP14-3.95x8.65-1.27` above, and a column of letters with their sizes at the right.
 //! Several of them share a page. The code repeats the main sizes, so it checks the letters.
 
+use ecad_say::say;
 use crate::outline::{self, Limit, Outline};
 use crate::page::{Page, Word};
 use ecad_package::{Form, Size};
@@ -306,7 +307,7 @@ pub fn read(page: &Page, number: usize) -> Vec<Outline> {
             doubts.retain(|d| !d.contains("the pitch has"));
         }
         if !fits || code.pitch.is_some_and(|p| !is_near(&sizes["pitch"][0], p)) {
-            doubts.push(format!("the sizes are not those in its code {}", title.text));
+            doubts.push(say!("the sizes are not those in its code {}", title.text));
         }
         let own = own.filter(|(w, c)| (w.base - title.base).abs() < 20.0 && c.pins == code.pins);
         out.push(Outline {

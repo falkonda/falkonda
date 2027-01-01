@@ -165,10 +165,10 @@ fn add(store: &Store, found: &Found) -> Result<Outcome, Said> {
 
 /// Makes the parts that a data sheet is about, or only those that an order number means. Gives
 /// what a person has to look at.
-fn read_sheet(file: &Path, order: Option<&str>, found: &mut Found) -> Result<Vec<String>, Said> {
+fn read_sheet(file: &Path, order: Option<&str>, found: &mut Found) -> Result<Vec<Said>, Said> {
     let name = file.file_name().unwrap_or_default().to_string_lossy().into_owned();
     let bytes = std::fs::read(file).map_err(|e| format!("{name}: {e}"))?;
-    let pages = ecad_datasheet::read(bytes).map_err(|e| format!("{name}: {e}"))?;
+    let pages = ecad_datasheet::read(bytes).map_err(|e| say!("{name}: {}", e.said()))?;
     let mut parts = ecad_datasheet::make::parts(&pages, ecad_package::Density::default());
     if let Some(order) = order.filter(|_| !parts.is_empty()) {
         parts = ecad_datasheet::make::ordered(&pages, order, parts);
@@ -184,7 +184,7 @@ fn read_sheet(file: &Path, order: Option<&str>, found: &mut Found) -> Result<Vec
     for part in &parts {
         part.files().iter().for_each(|(name, text)| found.add(name, text.as_bytes()));
     }
-    let open = parts.iter().flat_map(|p| p.open.iter().map(|o| format!("{}: {o}", p.symbol.name)));
+    let open = parts.iter().flat_map(|p| p.open.iter().map(|o| say!("{}: {o}", p.symbol.name)));
     Ok(open.collect())
 }
 
@@ -275,7 +275,7 @@ impl Adding {
             for f in &files {
                 match f.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf")) {
                     true => match read_sheet(f, order.as_deref(), &mut found) {
-                        Ok(notes) => said.extend(notes.into_iter().map(Said::from)),
+                        Ok(notes) => said.extend(notes),
                         // One bad sheet does not hold up the others.
                         Err(why) if files.len() > 1 => said.push(why),
                         Err(why) => return Err(why),

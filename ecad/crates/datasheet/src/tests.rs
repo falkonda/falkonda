@@ -772,7 +772,7 @@ fn two_pin_orders_of_a_package_are_told_apart() {
     let names: Vec<&str> = all.iter().map(|r| r.symbol.name.as_str()).collect();
     assert_eq!(names, ["XYZ1234_SOIC-8_pinout1", "XYZ1234_SOIC-8_pinout2"]);
     let note = &all[0].open[0];
-    assert!(note.contains("with USB pin, page 2, pin 8 is DM and not PD1"), "{note}");
+    assert!(note.contains("with USB pin, page 2, pin 8 is DM and not PD1"), "{note:?}");
     assert!(all[1].open[0].contains(" without USB pin,"));
 }
 

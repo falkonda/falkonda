@@ -1,6 +1,7 @@
 //! Packages by the maker's code. The same code always means the same package, so what many data
 //! sheets say about one can be compared, and used where a sheet has only a picture of it.
 
+use ecad_say::say;
 use crate::jeita::{Code, own_code};
 use crate::outline::{Outline, family};
 use ecad_package::Size;
@@ -81,7 +82,7 @@ fn read(line: &str) -> Option<Outline> {
     let doubts = if sheets > 1 {
         Vec::new()
     } else {
-        vec![format!("the sizes of {code} are from one other data sheet")]
+        vec![say!("the sizes of {code} are from one other data sheet")]
     };
     Some(Outline {
         family: kind.family.to_owned(),
@@ -120,7 +121,7 @@ pub fn check(o: &mut Outline) {
         let Some(mine) = o.sizes.get(key) else { continue };
         if !mine.iter().zip(all).all(|(a, b)| near(a, b)) {
             let (a, b) = (o.answer(key), known.answer(key));
-            o.doubts.push(format!("{key} is {a}, but {b} in other data sheets of {}", o.code));
+            o.doubts.push(say!("{key} is {a}, but {b} in other data sheets of {}", o.code));
         }
     }
 }

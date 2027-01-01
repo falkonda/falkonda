@@ -3,6 +3,7 @@
 //! is, and they share nothing with the table of sizes. So a package whose contacts are not all
 //! alike, or that has two metal areas, can't pass for a plain one.
 
+use ecad_say::{Said, say};
 use crate::outline::Outline;
 use crate::page::Page;
 use ecad_package::{Density, Form};
@@ -78,7 +79,7 @@ pub fn drawn(page: &Page) -> Option<Vec<Rect>> {
 
 /// Compares the drawing with the footprint made from the sizes. `None` if there is no drawing to
 /// compare with, `Some(None)` if they are alike, or else what differs.
-pub fn differs(o: &Outline, page: &Page) -> Option<Option<String>> {
+pub fn differs(o: &Outline, page: &Page) -> Option<Option<Said>> {
     let is_turned = o.sizes.contains_key("turned");
     if !matches!(o.form, Form::TwoSides | Form::FourSides | Form::NoLeadTwo | Form::NoLeadFour)
         || is_turned
@@ -112,12 +113,12 @@ pub fn differs(o: &Outline, page: &Page) -> Option<Option<String>> {
         let rest = drawn.split_off(ours.len());
         let around = hull(&drawn).inflate(4.0, 4.0);
         if rest.iter().any(|r| r.intersect(around).area() > 0.0) {
-            return Some(Some(format!("{} pads are drawn", drawn.len() + rest.len())));
+            return Some(Some(say!("{} pads are drawn", drawn.len() + rest.len())));
         }
     }
     let is_whole = drawn.len() == ours.len();
     if !is_whole && (!is_metal(o) || drawn.len() * 5 < ours.len() * 3) {
-        return Some(Some(format!("only {} pads are drawn", drawn.len())));
+        return Some(Some(say!("only {} pads are drawn", drawn.len())));
     }
     // The nearest two pads are one step apart.
     let step = |all: &[Rect]| {
@@ -172,5 +173,5 @@ pub fn differs(o: &Outline, page: &Page) -> Option<Option<String>> {
     };
     let least = (0..4).map(far).fold((f64::MAX, 0.0), |a, b| if b.0 < a.0 { b } else { a });
     let is_far = least.0 > 1.0;
-    Some(is_far.then(|| format!("a pad is {:.2} mm away from where it is drawn", least.1)))
+    Some(is_far.then(|| say!("a pad is {:.2} mm away from where it is drawn", least.1)))
 }

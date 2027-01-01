@@ -12,7 +12,7 @@ fn main() {
             let says = match ecad_datasheet::copper::differs(&o, page) {
                 None => "no drawing".to_owned(),
                 Some(None) => "same".to_owned(),
-                Some(Some(why)) => why,
+                Some(Some(why)) => why.into(),
             };
             println!("{name} page {} {} {} pins: {found} pads, {says}", o.page, o.title, o.pins);
             if std::env::var_os("ALL").is_some() {

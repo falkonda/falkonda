@@ -20,7 +20,7 @@ fn main() {
             let letters: Vec<String> =
                 o.letters.iter().map(|(l, s)| format!("{l} {}", s.nominal)).collect();
             println!("    LETTERS {}", letters.join(", "));
-            o.doubts.iter().for_each(|d| println!("    DOUBT {d}"));
+            o.doubts.iter().for_each(|d| println!("    DOUBT {}", d.english()));
         }
     }
 }

@@ -1,6 +1,7 @@
 //! Packages of transistors and diodes. Their drawings have the sizes beside lines and no table, so
 //! they were read by eye once, and the program looks whether the sheet says the same.
 
+use ecad_say::say;
 use crate::book::sizes_of;
 use crate::outline::{Outline, family};
 use crate::page::Page;
@@ -56,8 +57,10 @@ pub fn find(code: &str, pages: &[Page]) -> Option<Outline> {
     let l = all().find(|l| l.codes != l.family && l.codes.split(',').any(|c| c == code))?;
     let mut out = outline(&l, code)?;
     if let Some(key) = lacks(&l) {
-        let what = if key == "tab" { "the length of the tab" } else { "the length of the leads" };
-        out.doubts.push(format!("{what} is not in the drawing, so that of JEDEC was taken"));
+        out.doubts.push(match key {
+            "tab" => say!("the length of the tab is not in the drawing, so that of JEDEC was taken"),
+            _ => say!("the length of the leads is not in the drawing, so that of JEDEC was taken"),
+        });
     }
     prove(&mut out, lacks(&l), pages);
     Some(out)
@@ -67,7 +70,7 @@ pub fn find(code: &str, pages: &[Page]) -> Option<Outline> {
 pub fn usual(family: &str, pins: u32) -> Option<Outline> {
     let l = all().find(|l| l.codes == l.family && l.family == family && l.pins == pins)?;
     let mut out = outline(&l, family)?;
-    let why = format!("the sheet has no sizes, so those of the standard JEDEC {family} were taken");
+    let why = say!("the sheet has no sizes, so those of the standard JEDEC {family} were taken");
     out.doubts.push(why);
     Some(out)
 }
@@ -113,9 +116,9 @@ fn prove(o: &mut Outline, lacks: Option<&str>, pages: &[Page]) {
     // The whole length is often left out, because its parts stand there.
     let is_sum = lone.iter().all(|k| *k == "span");
     if read * 2 < wanted.len() {
-        o.doubts.push(format!("the drawing of {} is a picture, read by eye only", o.code));
+        o.doubts.push(say!("the drawing of {} is a picture, read by eye only", o.code));
     } else if !is_sum {
-        o.doubts.push(format!("{} not found in the sheet for {}", lone.join(", "), o.code));
+        o.doubts.push(say!("{} not found in the sheet for {}", lone.join(", "), o.code));
     }
 }
 

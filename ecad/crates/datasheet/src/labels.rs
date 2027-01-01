@@ -2,6 +2,7 @@
 //! means follows from the view it is in, from how many times it is there (`10X 0.25`), and from
 //! what fits together at all.
 
+use ecad_say::{Said, say};
 use crate::page::{Page, Word};
 use crate::pinout::phrases;
 use ecad_package::{Form, Size};
@@ -190,7 +191,7 @@ fn is_near(a: f64, b: f64) -> bool {
 type Sizes = BTreeMap<&'static str, Vec<Size>>;
 
 /// The sizes of a part without leads.
-fn no_lead(all: &[Label], pins: u32, four: bool) -> Option<(Sizes, Vec<String>)> {
+fn no_lead(all: &[Label], pins: u32, four: bool) -> Option<(Sizes, Vec<Said>)> {
     let mut doubts = Vec::new();
     let of = |view: View| all.iter().filter(move |l| l.view == Some(view));
     let in_row = if four { pins / 4 } else { pins / 2 };
@@ -216,7 +217,7 @@ fn no_lead(all: &[Label], pins: u32, four: bool) -> Option<(Sizes, Vec<String>)>
         })?;
     let p = pitch.size.nominal;
     if !has_row(p) {
-        doubts.push("the pitch was found only once".to_owned());
+        doubts.push(say!("the pitch was found only once"));
     }
     let is_free = |l: &&&Label| {
         l.at != pitch.at && !(in_row > 2 && is_near(l.size.nominal, steps * p) && !l.has_limits)
@@ -239,7 +240,7 @@ fn no_lead(all: &[Label], pins: u32, four: bool) -> Option<(Sizes, Vec<String>)>
     let width = each.iter().find(|l| (0.25 * p..0.72 * p).contains(&l.size.nominal))?;
     let length = each.iter().find(|l| l.at != width.at && l.size.nominal > 0.15)?;
     if each.len() > 2 {
-        doubts.push("more numbers than contacts have sizes".to_owned());
+        doubts.push(say!("more numbers than contacts have sizes"));
     }
     // The metal area is what is left.
     let most = sides[0].max.max(sides[1].max);
@@ -279,14 +280,14 @@ fn no_lead(all: &[Label], pins: u32, four: bool) -> Option<(Sizes, Vec<String>)>
         }
     }
     if good.len() > 1 {
-        doubts.push("the sizes fit in more ways than one".to_owned());
+        doubts.push(say!("the sizes fit in more ways than one"));
     }
     let (body, pad) = *good.first()?;
     let mut out = Sizes::new();
     out.insert("body", body.to_vec());
     match pad {
         Some(m) => drop(out.insert("pad", m.to_vec())),
-        None => doubts.push("no size of a metal area below".to_owned()),
+        None => doubts.push(say!("no size of a metal area below")),
     }
     out.insert("pitch", vec![Size::exact(p)]);
     out.insert("width", vec![width.size]);
@@ -303,7 +304,7 @@ fn no_lead(all: &[Label], pins: u32, four: bool) -> Option<(Sizes, Vec<String>)>
     if !land.is_empty() {
         let is_there = |v: f64| land.iter().any(|l| (l - v).abs() < 0.06);
         if !is_there(p) || pad.is_some_and(|m| !m.iter().all(|m| is_there(m.nominal))) {
-            doubts.push("the pads that the maker shows have other sizes".to_owned());
+            doubts.push(say!("the pads that the maker shows have other sizes"));
         }
     }
     Some((out, doubts))
@@ -392,7 +393,7 @@ const USUAL: [Usual; 10] = [
 
 /// The sizes of a part with leads at two sides. These drawings tell less by their views, so only
 /// what is near a well known package is read.
-fn two_sides(all: &[Label], family: &str, pins: u32) -> Option<(Sizes, Vec<String>)> {
+fn two_sides(all: &[Label], family: &str, pins: u32) -> Option<(Sizes, Vec<Said>)> {
     let mut doubts = Vec::new();
     let own: Vec<&Label> =
         all.iter().filter(|l| l.view != Some(View::Land) && !l.is_only_told).collect();
@@ -424,13 +425,13 @@ fn two_sides(all: &[Label], family: &str, pins: u32) -> Option<(Sizes, Vec<Strin
         // MSOP: as long as it is wide, and given once.
         along.push(own.iter().find(|l| l.at == body.at)?);
         if family != "MSOP" {
-            doubts.push("the length was not found, only the width".to_owned());
+            doubts.push(say!("the length was not found, only the width"));
         }
     }
     along.sort_by_key(|l| !l.has_limits);
     let length = along.first()?;
     if along.iter().filter(|l| l.has_limits == length.has_limits).count() > 1 {
-        doubts.push("more than one number can be the length".to_owned());
+        doubts.push(say!("more than one number can be the length"));
     }
     let limited: Vec<&&Label> =
         own.iter().filter(|l| l.has_limits && !is_used(l) && l.at != length.at).collect();
@@ -482,7 +483,7 @@ fn two_sides(all: &[Label], family: &str, pins: u32) -> Option<(Sizes, Vec<Strin
         [] if !family.starts_with('H') => {}
         // So small ones have none.
         _ if u.body < 2.0 => {}
-        _ => doubts.push("the size of the metal area below was not found".to_owned()),
+        _ => doubts.push(say!("the size of the metal area below was not found")),
     }
     thick.map(|t| out.insert("thick", vec![t.size]));
     gap.map(|g| out.insert("gap", vec![g.size]));
@@ -490,7 +491,7 @@ fn two_sides(all: &[Label], family: &str, pins: u32) -> Option<(Sizes, Vec<Strin
 }
 
 /// The sizes at the arrows of a page, and what does not fit.
-pub fn read(page: &Page, family: &str, form: Form, pins: u32) -> Option<(Sizes, Vec<String>)> {
+pub fn read(page: &Page, family: &str, form: Form, pins: u32) -> Option<(Sizes, Vec<Said>)> {
     let all = labels(page);
     match form {
         Form::NoLeadTwo => no_lead(&all, pins, false),

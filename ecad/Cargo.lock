@@ -1543,6 +1543,7 @@ dependencies = [
  "ecad-casing",
  "ecad-library",
  "ecad-package",
+ "ecad-say",
  "hayro-cmap",
  "hayro-interpret",
  "hayro-syntax",

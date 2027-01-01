@@ -14,7 +14,7 @@ fn main() {
             checked += usize::from(r.open.is_empty());
             let footprint = r.footprint.as_ref().map_or("-", |f| &f.name);
             println!("  {} {} {footprint} pages {:?}", r.name, r.package, r.pages);
-            r.open.iter().take(6).for_each(|o| println!("      {o}"));
+            r.open.iter().take(6).for_each(|o| println!("      {}", o.english()));
         }
     }
     println!("{all} parts, {whole} with a footprint, {checked} with nothing open");
