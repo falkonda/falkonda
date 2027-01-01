@@ -6,6 +6,7 @@ pub mod board;
 #[cfg(unix)]
 mod esp;
 mod loader;
+mod plug;
 pub mod probe;
 mod tap;
 mod wire;
@@ -14,4 +15,5 @@ pub use board::{Board, Faults};
 #[cfg(unix)]
 pub use esp::StandInEsp;
 pub use loader::{End, StandInPort};
+pub use plug::{StandInJtag, StandInPlug};
 pub use probe::{Shared, StandInProbe, lock};

@@ -34,6 +34,8 @@ pub enum Trouble {
     Stopped { is_half: bool },
     /// It didn't get ready in time.
     Slow(&'static str),
+    /// It begins anew as another device, which has to be found first.
+    Again,
     /// Anything else, as the library says it.
     Said(String),
 }
@@ -105,6 +107,7 @@ impl fmt::Display for Trouble {
                 f.write_str("Stopped in the middle. Only a part of the program is on the chip now. Write once more.")
             }
             Slow(what) => write!(f, "{what} takes too long. Take the power off the board, connect it again and try once more."),
+            Again => f.write_str("The chip is open and empty now. It comes back in a moment: then click once more."),
             Said(what) => write!(f, "It didn't work: {}.", what.trim_end_matches('.')),
         }
     }

@@ -11,9 +11,11 @@ mod probe;
 pub mod serial;
 pub mod stand;
 mod trouble;
+pub mod usb;
 
 pub use link::{Found, Link, Look, Piece, Step, Tell};
 pub use load::{Load, kept, save};
 pub use probe::Arm;
 pub use serial::{Esp, Line, Port, Real, Stk, Stm, ports};
+pub use usb::{Dfu, Drive, Pico, Plug, Risc};
 pub use trouble::{Done, Trouble};
