@@ -90,6 +90,7 @@ mod battery;
 mod broken;
 mod impedance;
 mod live;
+mod stops;
 mod shift;
 mod signals;
 mod shocks;
@@ -286,6 +287,9 @@ ecad: tools for KiCad boards and schematics
       pull J1  plug J1          a cable or battery
       say \"text\\n\"           type something to the serial port of the processor
       wait 0.2                  so many seconds between the steps
+      stop \"LED falls\"          from then on the board stands still when that happens, and tells the line of the
+                                program that ran. Also \"LED rises\", \"+3V3 < 3\", \"+3V3 > 3.4\",
+                                main.c:42, or the name of a function
       serve                     let it run at its real pace until Ctrl+C, so that a browser can open
                                 its web page; serve 60 for a minute
       join                      join the Wi-Fi network that the board opens itself
@@ -302,6 +306,7 @@ ecad: tools for KiCad boards and schematics
                                 nRF52, RP2040, ESP32, S2, S3, C3, C6, H2), also .elf, .bin, .uf2
                                 or, for nRF52, RP2040 and ESP32 but the H2, main.py.
                                 Without it, the newest one near the board is taken
+      --gdb [PORT]              let debuggers of this computer join the program: gdb, VS Code. Port 3333
       --watch A,B               only these nets; --table FILE.csv: save what they do
       --netlist                 write the netlist for SPICE
   ecad erc SCHEMATIC            find electrical mistakes

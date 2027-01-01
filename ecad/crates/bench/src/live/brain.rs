@@ -166,7 +166,7 @@ impl Brain {
         }
         core.watch(watched);
         if let Some(old) = &self.core {
-            core.probe_mut().is_on = old.probe().is_on;
+            core.probe_mut().stop_like(old.probe());
         }
         let waits = if self.is_awake() { now + self.wait(true) } else { f64::INFINITY };
         let waits = Some(waits);

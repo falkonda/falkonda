@@ -5,10 +5,13 @@
 //! something. [`Lines`] tells which line of a program an instruction belongs to.
 
 mod eyes;
+mod inlined;
 mod lines;
 mod server;
 mod session;
+mod stops;
 
-pub use eyes::{Eyes, Wanted};
+pub use eyes::{Eyes, Wanted, read};
 pub use lines::{Lines, Place};
 pub use server::{Debugger, FIRST, Port};
+pub use stops::{Stops, Was, Why};

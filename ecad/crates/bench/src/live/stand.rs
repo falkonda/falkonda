@@ -90,10 +90,10 @@ impl Live {
     pub fn debug(&mut self, part: u32, is_on: bool) {
         if let Some(core) = self.core(part) {
             let probe = core.probe_mut();
-            probe.is_on = is_on;
-            if !is_on {
-                probe.stop_at(Vec::new());
-                probe.run();
+            if is_on {
+                probe.is_on = true;
+            } else {
+                probe.release();
                 core.watch_memory(Vec::new());
             }
         }
@@ -177,7 +177,7 @@ impl Live {
         for b in &mut self.host.world.brains {
             let part = b.part;
             let moved = node.and_then(|n| b.moved_by(n));
-            let Some(core) = b.here(now).filter(|c| c.probe().is_on) else { continue };
+            let Some(core) = b.here(now).filter(|c| c.probe().is_on && c.family().1) else { continue };
             if let Some(at) = moved {
                 first.push(Ran { part, core: core.probe().last(), at });
                 continue;

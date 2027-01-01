@@ -1,6 +1,8 @@
 //! Which line of a program an instruction belongs to. Compilers write that into the ELF file with its debug information
-//! (DWARF, the section `.debug_line`), and the names of functions into its table of symbols. Only these two are read.
+//! (DWARF, the section `.debug_line`), and the names of functions into its table of symbols. What was put into other
+//! functions is in [`crate::inlined`].
 
+use crate::inlined::{self, Call, Calls, Sections};
 use std::collections::HashMap;
 use std::fmt;
 use std::io::Read;
@@ -32,6 +34,7 @@ pub struct Lines {
     /// By their addresses.
     rows: Vec<Row>,
     functions: Vec<Symbol>,
+    calls: Calls,
 }
 
 /// Where an instruction is in the source.
@@ -76,11 +79,23 @@ impl Lines {
         let mut out = Lines::default();
         if let Some(own) = find(".debug_line") {
             let texts = [find(".debug_line_str").unwrap_or(&[]), find(".debug_str").unwrap_or(&[])];
-            let mut units = Units { files: HashMap::new(), out: &mut out };
+            let mut units = Units { files: HashMap::new(), tables: HashMap::new(), out: &mut out };
             let mut rest = own;
-            while let Some(after) = units.unit(rest, texts) {
+            while let Some(after) = units.unit(rest, own.len() - rest.len(), texts) {
                 rest = after;
             }
+            let own = |name: &str| find(name).unwrap_or(&[]);
+            let sections = Sections {
+                info: own(".debug_info"),
+                shapes: own(".debug_abbrev"),
+                ranges: own(".debug_ranges"),
+                lists: own(".debug_rnglists"),
+                addresses: own(".debug_addr"),
+                texts: own(".debug_str"),
+                line_texts: own(".debug_line_str"),
+            };
+            let tables = units.tables;
+            out.calls = inlined::read(&sections, &tables);
         }
         // The end of one piece may be the begin of the next one.
         out.rows.sort_by_key(|r| (r.at, !r.is_end));
@@ -111,20 +126,117 @@ impl Lines {
         (own.size == 0 || at - own.at < own.size).then_some(own.name.as_str())
     }
 
-    /// The line that an instruction belongs to. One of the library that the compiler put into a function is that before
-    /// it, which is most often the one that asks for it.
+    /// The line that an instruction belongs to. If the compiler put a function of a library there, it is the line that
+    /// calls it.
     pub fn place(&self, at: u32) -> Option<Place> {
+        let (calls, (file, line)) = self.stand(at);
+        self.named(at, &calls, file, line)
+    }
+
+    fn named(&self, at: u32, calls: &[Call], file: u32, line: u32) -> Option<Place> {
+        let file = self.files.get(file as usize).filter(|_| line > 0)?.clone();
+        let inner = calls.last().map(|c| self.calls.names[c.name as usize].as_str());
+        Some(Place { file, line, function: inner.or(self.function(at)).map(str::to_owned) })
+    }
+
+    /// The same, and then the line that called that function, if the compiler made one of both, and so on.
+    pub fn places(&self, at: u32) -> Vec<Place> {
+        let (calls, (file, line)) = self.stand(at);
+        let mut out = Vec::from_iter(self.named(at, &calls, file, line));
+        for k in (0..calls.len()).rev() {
+            let Call { file, line, .. } = calls[k];
+            if self.is_own(file, line) {
+                out.extend(self.named(at, &calls[..k], file, line));
+            }
+        }
+        out
+    }
+
+    /// The line that comes next. A call that begins with this instruction has not been made yet.
+    pub fn next(&self, at: u32) -> Option<Place> {
+        let mut calls = self.stand(at).0;
+        calls.truncate(calls.iter().position(|c| c.from == at).unwrap_or(calls.len()));
+        let frame: Vec<u32> = calls.iter().map(|c| c.id).collect();
+        let (file, line) = self.line_in(at, &frame)?;
+        if self.is_own(file, line) { self.named(at, &calls, file, line) } else { self.place(at) }
+    }
+
+    fn row(&self, at: u32) -> Option<&Row> {
         let k = self.rows.partition_point(|r| r.at <= at).checked_sub(1)?;
-        let is_own = |r: &Row| self.files.get(r.file as usize).is_some_and(|f| r.line > 0 && !is_library(f));
-        let begin = self.functions.partition_point(|s| s.at <= at).checked_sub(1).map_or(at, |k| self.functions[k].at);
-        let before = self.rows[..k].iter().rev().take_while(|r| r.at >= begin && !r.is_end);
-        let row = match self.rows[k] {
-            row if row.is_end || is_own(&row) => row,
-            row => before.copied().find(is_own).unwrap_or(row),
+        Some(&self.rows[k]).filter(|r| !r.is_end)
+    }
+
+    /// Whether somebody who wrote the program knows this line.
+    fn is_own(&self, file: u32, line: u32) -> bool {
+        line > 0 && self.files.get(file as usize).is_some_and(|f| !is_library(f))
+    }
+
+    /// The innermost function that isn't one of a library, as the calls that lead to it, and the line there. Line 0 is
+    /// what the compiler made by itself, or nothing is known.
+    fn stand(&self, at: u32) -> (Vec<Call>, (u32, u32)) {
+        let mut calls = self.calls.around(at);
+        let Some(row) = self.row(at) else { return (calls, (u32::MAX, 0)) };
+        if self.is_own(row.file, row.line) {
+            return (calls, (row.file, row.line));
+        }
+        if !self.calls.is_known {
+            // The one before is most often the one that asks for it.
+            let begin = self.functions.partition_point(|s| s.at <= at).checked_sub(1).map_or(at, |k| self.functions[k].at);
+            let k = self.rows.partition_point(|r| r.at <= at);
+            let mut before = self.rows[..k].iter().rev().take_while(|r| r.at >= begin && !r.is_end);
+            let own = before.find(|r| self.is_own(r.file, r.line)).unwrap_or(row);
+            return (calls, (own.file, own.line));
+        }
+        let all = calls.clone();
+        while let Some(last) = calls.pop() {
+            if self.is_own(last.file, last.line) {
+                return (calls, (last.file, last.line));
+            }
+        }
+        (all, (row.file, row.line))
+    }
+
+    /// The calls that lead to the function that [`Lines::next`] tells, of those that the compiler made one with others.
+    pub(crate) fn frame(&self, at: u32) -> Vec<u32> {
+        self.stand(at).0.iter().take_while(|c| c.from != at).map(|c| c.id).collect()
+    }
+
+    /// The line of an instruction as that function sees it: that of the call if it lies in another one. None if it isn't
+    /// in that function at all.
+    pub(crate) fn line_in(&self, at: u32, frame: &[u32]) -> Option<(u32, u32)> {
+        let calls = self.calls.around(at);
+        if calls.len() < frame.len() || calls.iter().zip(frame).any(|(c, id)| c.id != *id) {
+            return None;
+        }
+        if let Some(call) = calls.get(frame.len()) {
+            return Some((call.file, call.line));
+        }
+        Some(self.row(at).map_or((u32::MAX, 0), |r| (r.file, r.line)))
+    }
+
+    /// Whether an instruction is the first one of a line, or of a call.
+    pub(crate) fn is_start(&self, at: u32) -> bool {
+        let k = self.rows.partition_point(|r| r.at < at);
+        let is_row = self.rows[k..].iter().take_while(|r| r.at == at).any(|r| r.is_start && !r.is_end && r.line > 0);
+        is_row || self.calls.is_start(at)
+    }
+
+    /// Whether an instruction is the first one of a function.
+    pub(crate) fn is_entry(&self, at: u32) -> bool {
+        self.functions.binary_search_by_key(&at, |s| s.at).is_ok()
+    }
+
+    /// The instructions from one on that belong to the same line of that function. All of the function if no line is
+    /// known.
+    pub(crate) fn range(&self, at: u32, frame: &[u32]) -> (u32, u32) {
+        let Some(own) = self.line_in(at, frame).filter(|l| l.1 > 0) else {
+            let k = self.functions.partition_point(|s| s.at <= at).checked_sub(1);
+            let own = k.map(|k| &self.functions[k]).filter(|s| at - s.at < s.size && self.row(at).is_none());
+            return own.map_or((at, at), |s| (s.at, s.at + s.size));
         };
-        // Line 0 is what the compiler made by itself.
-        let file = self.files.get(row.file as usize).filter(|_| !row.is_end && row.line > 0)?;
-        Some(Place { file: file.clone(), line: row.line, function: self.function(at).map(str::to_owned) })
+        let k = self.rows.partition_point(|r| r.at <= at);
+        let is_other = |r: &&Row| r.is_end || self.line_in(r.at, frame) != Some(own);
+        (at, self.rows[k..].iter().find(is_other).map_or(at, |r| r.at))
     }
 
     /// An instruction in words: its line, else its function, else its address.
@@ -140,6 +252,9 @@ impl Lines {
     /// Or an address: `0x08000044`.
     pub fn find(&self, text: &str) -> Result<Vec<u32>, String> {
         let text = text.trim();
+        if self.is_empty() {
+            return Err("The file of the program has no names and lines. Take the .elf that was built with it.".to_owned());
+        }
         if let Some(at) = text.strip_prefix("0x").and_then(|h| u32::from_str_radix(h, 16).ok()) {
             return Ok(vec![at]);
         }
@@ -186,7 +301,7 @@ fn is_library(file: &str) -> bool {
     ["/rustc/", "/library/core/", "/library/alloc/"].iter().any(|w| file.contains(w)) || file.starts_with("rust/")
 }
 
-fn word(bytes: &[u8], at: usize) -> Option<u32> {
+pub(crate) fn word(bytes: &[u8], at: usize) -> Option<u32> {
     Some(u32::from_le_bytes(bytes.get(at..at + 4)?.try_into().ok()?))
 }
 
@@ -194,7 +309,7 @@ fn half(bytes: &[u8], at: usize) -> Option<u16> {
     Some(u16::from_le_bytes(bytes.get(at..at + 2)?.try_into().ok()?))
 }
 
-fn text(bytes: &[u8], at: usize) -> Option<&str> {
+pub(crate) fn text(bytes: &[u8], at: usize) -> Option<&str> {
     let own = bytes.get(at..)?;
     std::str::from_utf8(&own[..own.iter().position(|b| *b == 0)?]).ok()
 }
@@ -226,7 +341,9 @@ fn sections(bytes: &[u8]) -> Option<Vec<Section>> {
     let mut out = Vec::new();
     for h in (0..count).filter_map(head) {
         let name = text(names, word(h, 0)? as usize).unwrap_or("").to_owned();
-        if !(name.starts_with(".debug_line") || [".debug_str", ".symtab", ".strtab"].contains(&&*name)) {
+        const MORE: [&str; 8] =
+            [".debug_info", ".debug_abbrev", ".debug_ranges", ".debug_rnglists", ".debug_addr", ".debug_str", ".symtab", ".strtab"];
+        if !(name.starts_with(".debug_line") || MORE.contains(&&*name)) {
             continue;
         }
         let Some(own) = own(h) else { continue };
@@ -247,29 +364,29 @@ fn sections(bytes: &[u8]) -> Option<Vec<Section>> {
 }
 
 /// Takes bytes from the front.
-struct Reader<'a>(&'a [u8]);
+pub(crate) struct Reader<'a>(pub &'a [u8]);
 
 impl<'a> Reader<'a> {
-    fn take(&mut self, count: usize) -> Option<&'a [u8]> {
+    pub fn take(&mut self, count: usize) -> Option<&'a [u8]> {
         let (own, rest) = self.0.split_at_checked(count)?;
         self.0 = rest;
         Some(own)
     }
 
-    fn byte(&mut self) -> Option<u8> {
+    pub fn byte(&mut self) -> Option<u8> {
         self.take(1).map(|b| b[0])
     }
 
-    fn half(&mut self) -> Option<u16> {
+    pub fn half(&mut self) -> Option<u16> {
         half(self.take(2)?, 0)
     }
 
-    fn word(&mut self) -> Option<u32> {
+    pub fn word(&mut self) -> Option<u32> {
         word(self.take(4)?, 0)
     }
 
     /// A number in pieces of seven bits.
-    fn number(&mut self) -> Option<u64> {
+    pub fn number(&mut self) -> Option<u64> {
         let (mut out, mut shift) = (0u64, 0);
         loop {
             let b = self.byte()?;
@@ -281,7 +398,7 @@ impl<'a> Reader<'a> {
         }
     }
 
-    fn signed(&mut self) -> Option<i64> {
+    pub fn signed(&mut self) -> Option<i64> {
         let (mut out, mut shift) = (0i64, 0);
         loop {
             let b = self.byte()?;
@@ -294,7 +411,7 @@ impl<'a> Reader<'a> {
         }
     }
 
-    fn text(&mut self) -> Option<&'a str> {
+    pub fn text(&mut self) -> Option<&'a str> {
         let end = self.0.iter().position(|b| *b == 0)?;
         let own = self.take(end + 1)?;
         Some(std::str::from_utf8(&own[..end]).unwrap_or("?"))
@@ -304,6 +421,8 @@ impl<'a> Reader<'a> {
 struct Units<'a> {
     /// The place of each file in `out`.
     files: HashMap<String, u32>,
+    /// The files of each table, by where that begins.
+    tables: HashMap<usize, Vec<u32>>,
     out: &'a mut Lines,
 }
 
@@ -318,16 +437,16 @@ impl Units<'_> {
     }
 
     /// Reads one piece of the table, and gives what is behind it.
-    fn unit<'b>(&mut self, bytes: &'b [u8], texts: [&[u8]; 2]) -> Option<&'b [u8]> {
+    fn unit<'b>(&mut self, bytes: &'b [u8], at: usize, texts: [&[u8]; 2]) -> Option<&'b [u8]> {
         let mut all = Reader(bytes);
         let length = all.word()? as usize;
         let mut own = Reader(all.take(length)?);
         // What can't be read here may be followed by something that can.
-        let _ = self.table(&mut own, texts);
+        let _ = self.table(&mut own, at, texts);
         Some(all.0)
     }
 
-    fn table(&mut self, r: &mut Reader, texts: [&[u8]; 2]) -> Option<()> {
+    fn table(&mut self, r: &mut Reader, place: usize, texts: [&[u8]; 2]) -> Option<()> {
         let version = r.half()?;
         if !(2..=5).contains(&version) {
             return None;
@@ -375,6 +494,7 @@ impl Units<'_> {
                 files.push(self.file(joined(folders.get(folder).map_or("", |f| f), name)));
             }
         }
+        self.tables.insert(place, files.clone());
         let begin = (0u32, 1u64, 1i64, starts);
         let (mut at, mut file, mut line, mut is_start) = begin;
         while !r.0.is_empty() {

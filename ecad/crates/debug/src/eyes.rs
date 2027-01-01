@@ -99,7 +99,7 @@ pub fn read(text: &str) -> Result<(&str, When), String> {
         let volts = number.parse::<f64>().map_err(|_| format!("{rest:?} is no voltage."))? * scale;
         return Ok((name, if is_below { When::Below(volts) } else { When::Above(volts) }));
     }
-    Err("Say for example: LED falls, LED rises, +3V3 < 3 V, or +3V3 > 3.4 V.".to_owned())
+    Err("Say for example: LED falls, LED rises, +3V3 < 3 V, main.c:42, or the name of a function.".to_owned())
 }
 
 /// A net by its name, as on the board, without its first line, or without the name of its sheet.

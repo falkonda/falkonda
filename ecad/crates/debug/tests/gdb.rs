@@ -7,7 +7,7 @@ mod swing;
 #[path = "../../bench/tests/common/table.rs"]
 mod table;
 
-use ecad_debug::{Debugger, Eyes, Lines};
+use ecad_debug::{Debugger, Eyes, Lines, Stops};
 use std::process::{Command, Stdio};
 use std::time::Duration;
 use swing::{left, swing};
@@ -127,8 +127,63 @@ fn a_pin_that_falls_tells_its_line() {
         }
         assert_eq!(t.live.stands(), [ecad_bench::Stopped::Eye(out.id)]);
         let ran = t.live.ran(Some(out.net));
-        let place = lines.place(ran[0].at).unwrap();
-        println!("{place}");
-        assert_eq!(place.line as usize, line(if is_risc { "put(PORT + if is_high { 8 }" } else { "put(PORT + 0x10" }));
+        let places = lines.places(ran[0].at);
+        // All three are one function for the compiler.
+        let wanted = [
+            ("put", "write_volatile(at as *mut u32, value)"),
+            ("drive", if is_risc { "put(PORT + if is_high { 8 }" } else { "put(PORT + 0x10" }),
+            (if is_risc { "main" } else { "begin" }, "chip::drive(goes_up);"),
+        ];
+        let said: Vec<String> = places.iter().map(|p| p.to_string()).collect();
+        assert_eq!(said, wanted.map(|(name, text)| format!("main.rs:{} in {name}", line(text))));
+    }
+}
+
+/// The next line without a debugger is the one that gdb finds.
+#[test]
+fn the_next_line_is_that_of_gdb() {
+    const LINES: usize = 14;
+    for is_risc in [false, true] {
+        let mut t = swing(is_risc);
+        let part = t.live.processors()[0].part;
+        let mut stops = Stops::new(t.nets.clone());
+        stops.program(&mut t.live, part, PROGRAMS[usize::from(is_risc)].as_ref());
+        assert_eq!(stops.add(&mut t.live, "add").unwrap(), "add");
+        let mut own = Vec::new();
+        while own.len() <= LINES + 1 {
+            while !stops.run(&mut t.live, FRAME).unwrap() {}
+            own.push(t.live.core(part).unwrap().place(0));
+            let was = stops.why(&mut t.live);
+            assert_eq!(was[0].wish.as_deref(), (own.len() == 1).then_some("add"));
+            stops.take_away(&mut t.live, "add");
+            assert!(stops.wishes().is_empty());
+            stops.next_line(&mut t.live).unwrap();
+        }
+        // gdb begins behind what each function does first.
+        own.remove(0);
+        let lines = stops.lines(part).unwrap();
+        let said: Vec<String> = own.iter().map(|at| format!("{at:#x} {}", lines.says(*at))).collect();
+        println!("{}", said.join("\n"));
+
+        let mut t = swing(is_risc);
+        let mut commands = vec!["break add", "continue", "delete", "printf \"at %x\\n\", $pc"];
+        (0..LINES).for_each(|_| commands.extend(["next", "printf \"at %x\\n\", $pc"]));
+        commands.push("detach");
+        let Some(said) = gdb(&mut t, is_risc, 0, &commands) else { return };
+        let of_gdb = said.lines().filter_map(|l| l.strip_prefix("at ")).map(|h| u32::from_str_radix(h, 16).unwrap());
+        assert_eq!(own, of_gdb.collect::<Vec<_>>());
+    }
+}
+
+/// gdb writes the program into the chip, as `load` does on a real board, and it begins anew.
+#[test]
+fn gdb_loads_a_program() {
+    {
+        let is_risc = false;
+        let mut t = swing(is_risc);
+        t.run(FRAME);
+        let commands = ["load", "print/x $pc", "break add", "continue", "print seen.count", "monitor reset", "continue", "print seen.count", "detach"];
+        let Some(said) = gdb(&mut t, is_risc, 0, &commands) else { return };
+        assert_eq!(said.matches(" = 0\n").count(), 2, "{said}");
     }
 }

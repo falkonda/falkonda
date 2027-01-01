@@ -40,6 +40,8 @@ pub struct Probe {
     is_passing: bool,
     /// Addresses of instructions, in ascending order.
     stops: Arc<[u32]>,
+    /// The same, asked for by somebody else, so that two don't undo each other's.
+    own: Arc<[u32]>,
     /// Addresses and how many bytes from there, and what was in them.
     watched: Arc<[(u32, u32)]>,
     seen: Vec<u8>,
@@ -75,6 +77,30 @@ impl Probe {
 
     pub fn stops(&self) -> &[u32] {
         &self.stops
+    }
+
+    /// Stops before these instructions as well. For the window or the command, beside a debugger.
+    pub fn stop_also_at(&mut self, mut places: Vec<u32>) {
+        places.sort_unstable();
+        places.dedup();
+        self.own = places.into();
+    }
+
+    /// What [`Probe::stop_also_at`] was told.
+    pub fn own(&self) -> &[u32] {
+        &self.own
+    }
+
+    /// Takes over what another one was asked to stop at.
+    pub fn stop_like(&mut self, old: &Probe) {
+        (self.is_on, self.stops, self.own) = (old.is_on, old.stops.clone(), old.own.clone());
+    }
+
+    /// A debugger is gone. What the window asked for stays.
+    pub fn release(&mut self) {
+        self.stops = Arc::default();
+        self.is_on = !self.own.is_empty();
+        self.run();
     }
 
     /// Stops when one of these pieces of memory has changed. `seen` is what is in all of them now.
@@ -123,7 +149,7 @@ impl Probe {
 
     /// Whether it would stop at an address. The one where it is now isn't meant.
     pub(crate) fn is_stop(&self, pc: u32) -> bool {
-        self.stops.binary_search(&pc).is_ok()
+        self.stops.binary_search(&pc).is_ok() || self.own.binary_search(&pc).is_ok()
     }
 
     /// Whether what is watched has to be compared now.
