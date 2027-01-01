@@ -152,11 +152,13 @@ impl Use {
         Use { key: "own", says: "with these numbers", warmth, shake: None, fall: None, from: "what was told" }
     }
 
-    /// `60=2/day`: 60 °C colder and warmer, two times a day.
+    /// `60=2/day` or `60 °C, 2 a day`: 60 °C colder and warmer, two times a day.
     pub fn warm(&mut self, text: &str) -> Result<(), String> {
         let wrong = || format!("`{text}` should look like 60=2/day: how many °C colder and warmer it gets, and how often");
-        let (degrees, often) = text.split_once('=').ok_or_else(wrong)?;
-        let degrees = number(degrees.trim_end_matches(['C', '°', ' '])).filter(|d| (0.1..=300.0).contains(d)).ok_or_else(wrong)?;
+        let end = text.find(|c: char| !(c.is_ascii_digit() || matches!(c, '.' | ' '))).ok_or_else(wrong)?;
+        let (degrees, often) = text.split_at(end);
+        let often = often.trim_start_matches(|c: char| !c.is_ascii_digit());
+        let degrees = number(degrees).filter(|d| (0.1..=300.0).contains(d)).ok_or_else(wrong)?;
         let a_year = crate::often(often).ok_or_else(wrong)?.a_day(24.0) * 365.25;
         // Half of what is left of a turn it stays warm, a minute at least.
         let stays = (365.25 * 1440.0 / a_year / 4.0).clamp(1.0, 480.0);
@@ -164,29 +166,32 @@ impl Use {
         Ok(())
     }
 
-    /// `3@120=20`: 3 g at 120 Hz for 20 hours a year, or `10:0.015,40:0.015,500:0.00015=30`: g²/Hz at each Hz.
+    /// `3@120=20` or `3 g, 120 Hz, 20 hours`: for so many hours a year. Or `10:0.015,40:0.015,500:0.00015=30`: g²/Hz at each Hz.
     pub fn shaken(&mut self, text: &str) -> Result<(), String> {
         let wrong = || format!("`{text}` should look like 3@120=20 (3 g at 120 Hz, 20 hours a year) or 10:0.015,40:0.015,500:0.00015=30 (g²/Hz at each Hz)");
+        let own: Vec<f64> = text.split(|c: char| !(c.is_ascii_digit() || matches!(c, '.' | '-'))).filter(|w| !w.is_empty()).filter_map(number).collect();
+        if let ([g, hertz, hours], false) = (&own[..], text.contains(':')) {
+            if !(*g > 0.0 && *hertz > 0.0 && (0.0..=8766.0).contains(hours)) {
+                return Err(wrong());
+            }
+            self.shake = (*hours > 0.0).then_some((Shake::Sine { hertz: *hertz, g: *g }, *hours));
+            return Ok(());
+        }
         let (how, hours) = text.split_once('=').ok_or_else(wrong)?;
         let hours = number(hours).filter(|h| (0.0..=8766.0).contains(h)).ok_or_else(wrong)?;
         let pair = |text: &str, between: char| {
             let (a, b) = text.split_once(between)?;
             Some((number(a)?, number(b)?)).filter(|p| p.0 > 0.0 && p.1 > 0.0)
         };
-        let shake = match pair(how, '@') {
-            Some((g, hertz)) => Shake::Sine { hertz, g },
-            None => {
-                let all: Option<Vec<(f64, f64)>> = how.split(',').map(|p| pair(p, ':')).collect();
-                Shake::Random(all.filter(|a| a.len() >= 2 && a.windows(2).all(|w| w[0].0 < w[1].0)).ok_or_else(wrong)?)
-            }
-        };
+        let all: Option<Vec<(f64, f64)>> = how.split(',').map(|p| pair(p, ':')).collect();
+        let shake = Shake::Random(all.filter(|a| a.len() >= 2 && a.windows(2).all(|w| w[0].0 < w[1].0)).ok_or_else(wrong)?);
         self.shake = (hours > 0.0).then_some((shake, hours));
         Ok(())
     }
 
     /// From so many metres, 0 for never.
     pub fn falls(&mut self, text: &str) -> Result<(), String> {
-        let metres = number(text.trim_end_matches('m')).filter(|m| (0.0..=20.0).contains(m));
+        let metres = number(text.trim().trim_end_matches('m')).filter(|m| (0.0..=20.0).contains(m));
         let metres = metres.ok_or_else(|| format!("`{text}` should be the metres that it falls, such as 1.5"))?;
         self.fall = (metres > 0.0).then_some(metres);
         Ok(())

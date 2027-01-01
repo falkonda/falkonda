@@ -141,7 +141,7 @@ fn show(joints: &Joints, rows: &[Row], how: &Use, solder: Solder, is_all: bool) 
         let all = joints.helps(r, cause, how, solder);
         for h in all.iter().take(5) {
             let gain = h.gain.map_or(String::new(), |g| if g > 20.0 { ", more than 20 times as long".into() } else { format!(", {g:.1} times as long") });
-            println!("    {}{}", h.says, if cause == Cause::Bent { gain.replace("as long", "as safe") } else { gain });
+            println!("    {}{}", h.what.says(), if cause == Cause::Bent { gain.replace("as long", "as safe") } else { gain });
         }
         if all.is_empty() {
             println!("    nothing that was tried");
@@ -203,7 +203,7 @@ fn unknown(joints: &Joints, is_all: bool) {
     }
     println!("\nWithout a number");
     for (why, parts) in &joints.unknown {
-        println!("  {}: {why}.", names(joints, parts, is_all));
+        println!("  {}: {}.", names(joints, parts, is_all), why.says());
     }
 }
 

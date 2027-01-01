@@ -13,12 +13,16 @@ pub mod shake;
 pub mod uses;
 
 use crate::report::Runs;
-use crate::{Bench, State};
-use ecad_board::{Layer, PadKind};
+use crate::{Bench, Settings, State, all_pins, filled};
+use ecad_board::{Board, Layer, PadKind};
 use ecad_geom::{Geometry, Pt};
 use ecad_heat::Body;
 use ecad_roles::Kind;
-use joints::{Hung, Joint};
+use ecad_intent::Intent;
+use ecad_roles::{Drawn, Roles};
+use ecad_rules::{NoShapes, Rules};
+use ecad_schematic::Design;
+pub use joints::{Hung, Joint, Why};
 use plate::{Hold, Plate, Stuff, Weight};
 use rayon::prelude::*;
 use rules::{FIRST_SHAKEN, FIRST_WARM, Solder};
@@ -81,10 +85,71 @@ impl Row {
     }
 }
 
+/// A way on the board, seen from its front.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Way {
+    Right,
+    Down,
+    Left,
+    Up,
+}
+
+/// What can be done for a joint.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum What {
+    /// A quarter turn.
+    Turn,
+    /// So many millimetres.
+    Move(f64, Way),
+    /// At this place, in mm.
+    Screw([f64; 2]),
+    /// Screws at the corners of a board that has none.
+    Corners,
+    /// From so many millimetres to so many.
+    Thicker(f64, f64),
+    /// A chip of this size.
+    Smaller(&'static str),
+    /// Its own warmth, from so many degrees to so many.
+    Cooler(f64, f64),
+    /// A package with leads.
+    Leads,
+    /// Instead of aluminium.
+    Fr4,
+    /// A capacitor with ends that give.
+    Soft,
+    Glue,
+}
+
+impl What {
+    pub fn says(self) -> String {
+        match self {
+            What::Turn => "turn it by 90°".into(),
+            What::Move(far, way) => {
+                let way = match way {
+                    Way::Right => "to the right",
+                    Way::Down => "down",
+                    Way::Left => "to the left",
+                    Way::Up => "up",
+                };
+                format!("move it {far:.0} mm {way}, if there is room")
+            }
+            What::Screw([x, y]) => format!("one more screw beside it, at {x:.0}, {y:.0} mm"),
+            What::Corners => "screws at the corners of the board".into(),
+            What::Thicker(from, to) => format!("a board of {to} mm instead of {from:.1} mm"),
+            What::Smaller(name) => format!("a smaller one, {name}, or several of them"),
+            What::Cooler(from, to) => format!("keep it cooler: {to:.0} °C of warmth of its own instead of {from:.0} °C"),
+            What::Leads => "the same in a package with leads, which give a little".into(),
+            What::Fr4 => "a board out of FR4 instead of aluminium, if it stays as cool".into(),
+            What::Soft => "one with ends that give (\"soft termination\"): in the tests they hardly ever broke".into(),
+            What::Glue => "glue below it (underfill) or at its corners. It helps against all of it, but by how much depends on the glue: no number here".into(),
+        }
+    }
+}
+
 /// What makes a joint last longer.
-#[derive(Clone, PartialEq, Debug)]
+#[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Help {
-    pub says: String,
+    pub what: What,
     /// How many times as long it then lasts. `None` where no source gives a number.
     pub gain: Option<f64>,
 }
@@ -134,7 +199,7 @@ pub struct Joints {
     /// Why the warmth that parts make by themselves isn't counted, if it isn't.
     pub is_cold: Option<String>,
     /// Parts without a number, by why.
-    pub unknown: Vec<(&'static str, Vec<u32>)>,
+    pub unknown: Vec<(Why, Vec<u32>)>,
     /// The name and the value of each part of the board.
     pub parts: Vec<(String, String)>,
     pub held: Held,
@@ -246,7 +311,7 @@ impl Bench<'_> {
         }).collect();
         let shape = Shape { from, to, across, there };
         let (mut all, mut own) = (Vec::new(), Vec::new());
-        let mut unknown: Vec<(&'static str, Vec<u32>)> = Vec::new();
+        let mut unknown: Vec<(Why, Vec<u32>)> = Vec::new();
         let mut weights = Vec::new();
         for part in 0..self.parts.len() as u32 {
             let Some(found) = joints::joint(&view, part) else { continue };
@@ -292,6 +357,17 @@ struct Bears {
 }
 
 impl Joints {
+    /// Works them out for a board, with the warmth of its parts. `design` is its schematic, if there is one.
+    pub fn of(board: Board, design: Option<&Design>, know: &Settings) -> Result<Joints, String> {
+        let board = filled(board)?;
+        let roles = Roles::with_pins(&board, &Drawn::default(), &all_pins(&board, design));
+        let intent = Intent::of(&board, &roles, &Rules::load(&board, &NoShapes));
+        let bench = Bench::new(&board, &roles, &intent, know);
+        let body = bench.warm_body().ok_or("this board has no outline yet")?;
+        let runs = bench.run_all(&body);
+        bench.joints(&body, runs.as_ref().map_err(|e| e.to_string()))
+    }
+
     pub fn name(&self, part: u32) -> &str {
         self.parts.get(part as usize).map_or("", |p| &p.0)
     }
@@ -440,21 +516,21 @@ impl Joints {
         let mut out: Vec<Help> = Vec::new();
         // Less than this isn't worth a word. What a capacitor is bent by isn't a life, so there less counts more.
         let least = if cause == Cause::Bent { 1.25 } else { 1.5 };
-        let mut add = |says: String, then: f64| {
+        let mut add = |what: What, then: f64| {
             let gain = then / now;
             if gain >= least && gain.is_finite() {
-                out.push(Help { says, gain: Some(gain) });
+                out.push(Help { what, gain: Some(gain) });
             }
         };
         let is_moving = cause != Cause::Warmth;
         if is_moving {
             if j.hung == Hung::Chip {
-                add("turn it by 90°".into(), here(&Joint { along: j.along + std::f64::consts::FRAC_PI_2, ..j.clone() }, own));
+                add(What::Turn, here(&Joint { along: j.along + std::f64::consts::FRAC_PI_2, ..j.clone() }, own));
             }
             let [a, b] = j.half();
             let fits = |at: [f64; 2]| [[-a, -b], [a, -b], [-a, b], [a, b], [0.0, 0.0]].iter().all(|o| self.shape.has([at[0] + o[0], at[1] + o[1]]));
-            let ways = [("to the right", [1.0, 0.0]), ("down", [0.0, 1.0]), ("to the left", [-1.0, 0.0]), ("up", [0.0, -1.0])];
-            let tries: Vec<(f64, f64, &str, [f64; 2])> = [5.0, 10.0, 15.0, 20.0, 30.0].into_iter().flat_map(|far| ways.map(|(way, d)| (far, way, d))).filter_map(|(far, way, d)| {
+            let ways = [(Way::Right, [1.0, 0.0]), (Way::Down, [0.0, 1.0]), (Way::Left, [-1.0, 0.0]), (Way::Up, [0.0, -1.0])];
+            let tries: Vec<(f64, f64, Way, [f64; 2])> = [5.0, 10.0, 15.0, 20.0, 30.0].into_iter().flat_map(|far| ways.map(|(way, d)| (far, way, d))).filter_map(|(far, way, d)| {
                 let at = [j.at[0] + far * d[0], j.at[1] + far * d[1]];
                 fits(at).then(|| (here(&Joint { at, ..j.clone() }, own), far, way, at))
             }).collect();
@@ -467,7 +543,7 @@ impl Joints {
                 weights.iter_mut().filter(|w| w.at == j.at).for_each(|w| w.at = *at);
                 if let Some(plate) = self.other(self.stuff, &self.holds, &weights) {
                     let moved = self.moved(&plate, how);
-                    add(format!("move it {far:.0} mm {way}, if there is room"), of(&plate, moved.as_deref(), &Joint { at: *at, ..j.clone() }, own));
+                    add(What::Move(*far, *way), of(&plate, moved.as_deref(), &Joint { at: *at, ..j.clone() }, own));
                 }
             }
             let near = 4.0 + a.max(b);
@@ -488,16 +564,16 @@ impl Joints {
                 let holds: Vec<Hold> = four.into_iter().filter(|p| self.shape.has(*p)).map(|at| Hold::Screw { at, radius: 2.9 }).collect();
                 if let Some(plate) = Some(holds).filter(|h| h.len() >= 3).and_then(|h| self.other(self.stuff, &h, &self.weights)) {
                     let moved = self.moved(&plate, how);
-                    add("screws at the corners of the board".into(), of(&plate, moved.as_deref(), j, own));
+                    add(What::Corners, of(&plate, moved.as_deref(), j, own));
                 }
             }
             if let Some((then, at)) = with_screw.filter(|_| cause != Cause::Bent) {
-                add(format!("one more screw beside it, at {:.0}, {:.0} mm", at[0], at[1]), then);
+                add(What::Screw(at), then);
             }
             let thick = [1.6, 2.0, 2.4, 3.2].into_iter().find(|t| *t > self.stuff.thick * 1.15);
             if let Some((thick, plate)) = thick.and_then(|t| Some((t, self.other(Stuff { thick: t, ..self.stuff }, &self.holds, &self.weights)?))) {
                 let moved = self.moved(&plate, how);
-                add(format!("a board of {thick} mm instead of {:.1} mm", self.stuff.thick), of(&plate, moved.as_deref(), j, own));
+                add(What::Thicker(self.stuff.thick, thick), of(&plate, moved.as_deref(), j, own));
             }
         }
         if j.hung == Hung::Chip {
@@ -505,26 +581,26 @@ impl Joints {
             let next = [(3.2, "1206"), (2.0, "0805"), (1.6, "0603"), (1.0, "0402")].into_iter().find(|s| s.0 < j.size[0] * 0.8);
             if let Some((long, name)) = next {
                 let small = Joint { size: [long, j.size[1].min(long)], far: long / 2.0, ..j.clone() };
-                add(format!("a smaller one, {name}, or several of them"), here(&small, own));
+                add(What::Smaller(name), here(&small, own));
             }
         }
         if cause == Cause::Warmth && own > 10.0 && how.warmth.air + own > how.warmth.whole {
-            add(format!("keep it cooler: {:.0} °C of warmth of its own instead of {own:.0} °C", own / 2.0), here(j, own / 2.0));
+            add(What::Cooler(own, own / 2.0), here(j, own / 2.0));
         }
         if cause == Cause::Warmth && matches!(j.hung, Hung::Flat | Hung::Case | Hung::Bare(_)) {
             let leads = Joint { hung: Hung::Leads, ..j.clone() };
-            add("the same in a package with leads, which give a little".into(), here(&leads, own));
+            add(What::Leads, here(&leads, own));
         }
         if cause == Cause::Warmth && self.grows > 20.0 {
             let on_fr4 = Joints::warmth_on(rules::FR4_GROWS, j, own, how, solder).0;
-            add("a board out of FR4 instead of aluminium, if it stays as cool".into(), on_fr4.unwrap_or(f64::INFINITY));
+            add(What::Fr4, on_fr4.unwrap_or(f64::INFINITY));
         }
         out.sort_by(|a, b| b.gain.partial_cmp(&a.gain).unwrap_or(std::cmp::Ordering::Equal));
         if cause == Cause::Bent || cause == Cause::Fall && j.is_brittle {
-            out.push(Help { says: "one with ends that give (\"soft termination\"): in the tests they hardly ever broke".into(), gain: None });
+            out.push(Help { what: What::Soft, gain: None });
         }
         if matches!(j.hung, Hung::Balls(_) | Hung::Bare(_)) {
-            out.push(Help { says: "glue below it (underfill) or at its corners. It helps against all of it, but by how much depends on the glue: no number here".into(), gain: None });
+            out.push(Help { what: What::Glue, gain: None });
         }
         out
     }
@@ -587,7 +663,7 @@ impl Joints {
         }
         for (why, parts) in &self.unknown {
             for p in parts {
-                out += &format!("{},{},{},,,,,,,,,,\n", quoted(self.name(*p)), quoted(self.value(*p)), quoted(&format!("not known: {why}")));
+                out += &format!("{},{},{},,,,,,,,,,\n", quoted(self.name(*p)), quoted(self.value(*p)), quoted(&format!("not known: {}", why.says())));
             }
         }
         out

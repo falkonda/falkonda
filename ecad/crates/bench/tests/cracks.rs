@@ -4,7 +4,7 @@ mod common;
 
 use common::board;
 use ecad_bench::cracks::rules::{WITH_LEAD, WITHOUT_LEAD};
-use ecad_bench::cracks::{Cause, Held, Help, Joints, Row, Use};
+use ecad_bench::cracks::{Cause, Held, Help, Joints, Row, Use, Way, What};
 use ecad_bench::{Bench, Settings};
 use ecad_intent::Intent;
 use ecad_roles::Roles;
@@ -110,7 +110,7 @@ fn a_ceramic_capacitor_beside_a_screw_is_found_and_helped() {
     let near = bent("C1").unwrap();
     assert!(near[0] > 0.1 && near[1] > near[0] && bent("C2").is_none() && bent("R1").is_none(), "{near:?}");
     let helps = j.helps(row(&j, &rows, "C1"), Cause::Bent, &how, WITHOUT_LEAD);
-    let of = |what: &str| helps.iter().find(|h| h.says.contains(what)).unwrap_or_else(|| panic!("no {what} in {helps:?}"));
+    let of = |what: &str| helps.iter().find(|h| h.what.says().contains(what)).unwrap_or_else(|| panic!("no {what} in {helps:?}"));
     assert!(of("smaller").gain.unwrap() > 1.25 && of("ends that give").gain.is_none());
     // Moved as told, it is as safe as told.
     let mut moved = usual();
@@ -131,17 +131,17 @@ fn what_helps_keeps_what_it_promises() {
     let shaking = |j: &Joints| row(j, &j.under(&truck, WITHOUT_LEAD), "U1").shaking.unwrap();
     let falls = |j: &Joints| row(j, &j.under(&pocket, WITHOUT_LEAD), "U1").falls.unwrap()[1];
     let helps = |how: &Use, cause| j.helps(row(&j, &j.under(how, WITHOUT_LEAD), "U1"), cause, how, WITHOUT_LEAD);
-    let of = |helps: &[Help], what: &str| helps.iter().find(|h| h.says.contains(what)).unwrap_or_else(|| panic!("no {what} in {helps:?}")).clone();
+    let of = |helps: &[Help], what: &str| *helps.iter().find(|h| h.what.says().contains(what)).unwrap_or_else(|| panic!("no {what} in {helps:?}"));
 
     let told = helps(&truck, Cause::Shaking);
-    assert!(told.iter().any(|h| h.says.contains("underfill") && h.gain.is_none()));
+    assert!(told.iter().any(|h| h.what == What::Glue && h.gain.is_none()));
     // A thicker board, made as told.
     let thick = joints(&usual(), "(general (thickness 2))").unwrap();
     let (got, gain) = (shaking(&thick) / shaking(&j), of(&told, "a board of 2 mm").gain.unwrap());
     assert!((got / gain - 1.0).abs() < 0.02, "{got} instead of {gain}");
     // One more screw, put where it is told.
     let screw = of(&told, "one more screw");
-    let at: Vec<f64> = screw.says.split_once(" at ").unwrap().1.trim_end_matches(" mm").split(", ").map(|n| n.parse().unwrap()).collect();
+    let What::Screw(at) = screw.what else { panic!("{screw:?}") };
     let mut more = usual();
     more.push(hole("H5", at[0], at[1]));
     let held = joints(&more, THICK).unwrap();
@@ -150,10 +150,9 @@ fn what_helps_keeps_what_it_promises() {
     assert!(got > screw.gain.unwrap() / 2.0 && got > 1.5, "{got} instead of {screw:?}");
     // In a fall a thicker board doesn't help one as soft as this, and that isn't told. Another place does.
     let told = helps(&pocket, Cause::Fall);
-    assert!(told.iter().all(|h| !h.says.contains("a board of")), "{told:?}");
+    assert!(told.iter().all(|h| !matches!(h.what, What::Thicker(..))), "{told:?}");
     let place = of(&told, "move it");
-    let far: f64 = place.says.split(' ').nth(2).unwrap().parse().unwrap();
-    assert!(place.says.contains("to the right"), "{place:?}");
+    let What::Move(far, Way::Right) = place.what else { panic!("{place:?}") };
     let mut other = usual();
     other[4] = balls("U1", 50.0 + far, 40.0);
     let got = falls(&joints(&other, THICK).unwrap()) / falls(&j);
@@ -199,7 +198,13 @@ fn a_use_in_words_or_numbers() {
     assert!(Use::named("car").unwrap().key == "car" && Use::named("boat").is_none() && Use::named("").is_none());
     let mut own = Use::nothing();
     own.warm("60=2/day").unwrap();
+    let told = own.clone();
+    own.warm("60 °C, 2 a day").unwrap();
+    assert_eq!(own, told);
     own.shaken("3@120=20").unwrap();
+    let told = own.clone();
+    own.shaken("3 g, 120 Hz, 20 hours").unwrap();
+    assert_eq!(own, told);
     own.falls("1.5m").unwrap();
     assert_eq!((own.warmth.air, own.warmth.a_year.round(), own.fall), (60.0, 731.0, Some(1.5)));
     assert!(own.sums_up().contains("3 g at 120 Hz for 20 hours"), "{}", own.sums_up());

@@ -71,6 +71,26 @@ impl Hung {
     }
 }
 
+/// Why a part has no number.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Why {
+    Holes,
+    Hands,
+    Module,
+    Large,
+}
+
+impl Why {
+    pub fn says(self) -> &'static str {
+        match self {
+            Why::Holes => "stands in holes that are filled with solder, which lasts longer than all joints on the surface. If it is heavy and stands on thin wires, glue it",
+            Why::Hands => "what hands, plugs and cables do to it isn't worked out",
+            Why::Module => "is a board on the board, of which no test was found",
+            Why::Large => "is much larger than anything that was tested",
+        }
+    }
+}
+
 /// A part on its solder.
 #[derive(Clone, PartialEq, Debug)]
 pub struct Joint {
@@ -152,7 +172,7 @@ const MODULES: [&str; 11] = ["WROOM", "WROVER", "RF_MODULE", "ESP-12", "ESP32-",
 const ENDS_THAT_GIVE: [&str; 5] = ["FLEXITERM", "SOFT TERM", "FLEX TERM", "FLEXIBLE TERM", "OPEN MODE"];
 
 /// What a part hangs on, or why nothing is told for it. `None` for what is no part.
-pub(crate) fn joint(view: &View, part: u32) -> Option<Result<Joint, &'static str>> {
+pub(crate) fn joint(view: &View, part: u32) -> Option<Result<Joint, Why>> {
     let kind = view.part_kind(part);
     if kind.is_mechanical() || matches!(kind, Kind::TestPoint | Kind::NetTie | Kind::Jumper) || view.is_absent(part) {
         return None;
@@ -163,15 +183,15 @@ pub(crate) fn joint(view: &View, part: u32) -> Option<Result<Joint, &'static str
         return None;
     }
     if pads.iter().any(|p| p.kind == PadKind::ThroughHole && p.stack.on(f.side).size.x > ecad_geom::MM * 9 / 10) {
-        return Some(Err("stands in holes that are filled with solder, which lasts longer than all joints on the surface. If it is heavy and stands on thin wires, glue it"));
+        return Some(Err(Why::Holes));
     }
     if matches!(kind, Kind::Connector | Kind::Switch | Kind::Battery | Kind::Relay | Kind::Shield) {
-        return Some(Err("what hands, plugs and cables do to it isn't worked out"));
+        return Some(Err(Why::Hands));
     }
     let name = f.lib_id.to_uppercase();
     let all = body(f);
     if is_module(&name, all) {
-        return Some(Err("is a board on the board, of which no test was found"));
+        return Some(Err(Why::Module));
     }
     let (w, h) = all.size();
     let (w, h) = (mm(w as f64), mm(h as f64));
@@ -220,7 +240,7 @@ pub(crate) fn joint(view: &View, part: u32) -> Option<Result<Joint, &'static str
         () => Hung::Flat,
     };
     if size[0] > 3.0 * hung.tested() {
-        return Some(Err("is much larger than anything that was tested"));
+        return Some(Err(Why::Large));
     }
     let is_brittle = kind == Kind::Capacitor && hung == Hung::Chip && {
         let about = view.about(part);
