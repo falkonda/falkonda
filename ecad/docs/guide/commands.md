@@ -48,6 +48,7 @@ Everything the window does is also a command. `ecad help` lists all of them. The
 | `ecad backdrill BOARD` | which holes have ends that harm fast signals, and drilling those away from outside |
 | `ecad probes BOARD` | which nets needles reach to test the finished board, new spots for the others, and a list for the test house |
 | `ecad pins BOARD` | better pins for the processor, so that tracks get short, and a file with them for the program |
+| `ecad program SCHEMATIC rust` | the first program for the board, with its pins and addresses: `arduino`, `micropython`, `rust`, `zephyr` or `all`; without one it only shows the pins (with the version after 0.8.0) |
 | `ecad swap BOARD` | swaps gates, lines of a buffer, resistors in one case and pins of an FPGA, so that tracks get short; `U3A U3C` for just these two |
 | `ecad line-up BOARD left R1 R2` | brings parts to one line, or spreads them evenly, with their tracks. Works for schematics too |
 | `ecad repeat BOARD U1` | lays all equal circuits out like the finished one that `U1` is in, with their tracks |

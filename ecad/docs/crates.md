@@ -52,6 +52,7 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `space` | The board as a body in space, folded if it bends, where the models of its parts stand, and what is in the way |
 | `step` | Writes the board with its parts as a STEP file |
 | `u3d` | The board with its parts as a 3D PDF that can be turned in Adobe Acrobat Reader |
+| `starter` | Writes the first program for a board from its schematic, in Rust, Arduino, MicroPython and for Zephyr, with the right pins and addresses |
 | `hand` | A page for the browser for whoever solders the board by hand: where each part goes, which way round, and what is done |
 | `drawing` | Drawings of a board for the board house and for assembly, as a PDF, with what a person changes on them |
 | `exchange` | The whole board in one file for a factory: IPC-2581 and ODB++ |

@@ -152,7 +152,7 @@ impl App {
                 let turn = if turn == 1 { 1 } else { can.len().saturating_sub(1) };
                 page.language = can.get((now + turn) % can.len().max(1)).copied().unwrap_or(page.language);
             }
-            let mut side = rest.cut_right(SIDE.min(rest.w * 0.55));
+            let mut side = rest.cut_right(SIDE.min(rest.w * 0.5));
             rest.cut_right(24.0);
             pins(&mut self.ui, rest, plan);
             if let Some(l) = languages(&mut self.ui, &mut side, plan, page.language) {
@@ -226,9 +226,10 @@ fn pins(ui: &mut Ui, area: Area, plan: &Plan) {
             }
             rest.cut_top(10.0);
         }
+        let name = NAME.min(rest.w * 0.34);
         for u in &plan.uses {
             let mut row = rest;
-            ui.text(Area { h: LINE, ..row.cut_left(NAME) }, Side::Left, Said::name(u.name.clone()), body.medium());
+            ui.text(Area { h: LINE, ..row.cut_left(name) }, Side::Left, Said::name(u.name.clone()), body.medium());
             ui.text(Area { h: LINE, ..row.cut_left(PIN) }, Side::Left, Said::name(plan.brain.call(u.pin)), body);
             let used = ui.paragraph(Area { h: 2.0 * LINE, ..row }, Said::known(u.to.clone()), LINE, text(theme::BODY, theme::QUIET));
             rest.cut_top(used.max(LINE) + 4.0);

@@ -27,6 +27,26 @@ If nothing else brings power, their own USB cable does. Pull it out and plug it 
 
 Programs of other processors do not run yet. Those chips only draw their current.
 
+## The first program
+
+Your schematic knows already what each pin does. **Generate code** (in the list of *Make*, or a right click on the processor) writes a
+program from it: each pin with the name of its net, lamps, buttons and voltages set up, the chips on the buses with their addresses, and a
+loop that tries every part once and says what it finds.
+
+![The pins of the board, and the program in MicroPython](../pictures/first-program.webp)
+
+- **Arduino**, **MicroPython** or **Rust** (`embedded-hal`), and for **Zephyr** an overlay with the pins and parts. Below stands step by step how it gets
+  onto the board.
+- The program is yours. When the schematic changes, call it again: only the file with the pins is made anew. If you wrote
+  into that one too, yours is kept beside it.
+- A pin that can't do what its net asks for, such as `SDA` on a pin without I²C, is told and left out. Better now than on the finished board.
+- The program in MicroPython runs on the simulated board at once: **Try it on the simulated board**. The others do once they are built.
+
+It knows STM32, RP2040, RP2350, ESP32 (also S2, S3, C2, C3, C6 and H2), nRF52832, nRF52840 and ATmega328, and how to talk to about 160 usual sensors and
+displays. Of other chips it tells the address. It comes with the version after 0.8.0.
+
+As a command: `ecad program board.kicad_sch` shows the pins, `ecad program board.kicad_sch rust` writes the files into the folder `firmware`.
+
 ## Without a window
 
 Steps run one after the other:
