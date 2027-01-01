@@ -24069,2871 +24069,2871 @@ Move it {1}. This goes by the middle of the whole screen. If what lights up is n
 ~ {what} 有开口
 
 Make holes of 1 mm or more over it.
-?
+~ 请在它上方开 1 mm 或更大的孔。
 
 to the right
-?
+~ 向右
 
 to the left
-?
+~ 向左
 
 up
-?
+~ 向上
 
 The opening is large enough: move it {by}.
-?
+~ 开口已经够大：请移动它，{by}。
 
 Make the opening larger: {1}.
-?
+~ 请加大开口：{1}。
 
 # ---- packed
 
 {1} is not in this case, as you said
-?
+~ 按你的说明，{1} 不在这个外壳里
 
 {1} has no board yet, so it is not in the check
-?
+~ {1} 还没有电路板，所以不在检查范围内
 
 Lay out its board, or say that it is not in this case
-?
+~ 请为它设计电路板，或者指明它不在这个外壳里
 
 No board of this product is in the case
-?
+~ 这个产品没有任何电路板在外壳里
 
 This file holds only the boards, and no case around them
-?
+~ 这个文件只有电路板，没有包围它们的外壳
 
 Where {name} belongs in the case, with {others} is a guess
-?
+~ {name} 与 {others} 在外壳中的位置是猜测值
 
 Where {name} belongs in the case is a guess
-?
+~ {name} 在外壳中的位置是猜测值
 
 No posts of the case fit its screw holes. Say where it is, or draw the boards into the case and save all as STEP
-?
+~ 外壳上没有与它的螺丝孔对应的支柱。请指定它的位置，或者把各块电路板绘制到外壳中，并一起保存为 STEP
 
 {name}, with {others} also fits another way: this place was found {how}
-?
+~ {name} 与 {others} 也可以用另一种方式放入：这个位置的依据是：{how}
 
 {name} also fits another way: this place was found {how}
-?
+~ {name} 也可以用另一种方式放入：这个位置的依据是：{how}
 
 The posts for {name} end {gap} mm below it: its plugs hold it higher
-?
+~ {name} 的支柱顶端在它下方 {gap} mm 处：插头把它撑得更高
 
 The posts for {name} end {gap} mm below it
-?
+~ {name} 的支柱顶端在它下方 {gap} mm 处
 
 Screws would bend the board or pull the plugs out. Make the posts {gap} mm higher, or take plugs of another height
-?
+~ 螺丝会使电路板弯曲或把插头拉出。请把支柱加高 {gap} mm，或者换用另一种高度的插头
 
 another board
-?
+~ 另一块电路板
 
 {who} is in the way of {1} ({2})
-?
+~ {who} 挡住了 {1}（{2}）
 
 {1}. Move one of the two boards, or put the part somewhere else
-?
+~ {1}。请移动其中一块电路板，或者把该元件放到别处
 
 # ---- risks
 
 {1} pad {2}
-?
+~ {1} 焊盘 {2}
 
 A finger doesn't get to the mains
-?
+~ 手指碰不到市电
 
 Only a finger 12 mm thick and 80 mm long was tried. Wires, tools, small fingers and the thickness of walls were not: somebody qualified has to check a device on the mains
-?
+~ 只试过粗 12 mm、长 80 mm 的手指。没有试过导线、工具、儿童的手指和壁厚：接市电的设备必须由有资质的人检查
 
 The mains lies open: {1} has no case over it
-?
+~ 市电外露：{1} 上方没有外壳
 
 A finger gets to the mains: {1}
-?
+~ 手指能碰到市电：{1}
 
 Make openings near it narrower than 12 mm, put a wall between, or move it further in. Within reach: {names}
-?
+~ 请把附近的开口改到 12 mm 以内，在中间加隔板，或者把它往里移。能碰到的有：{names}
 
 Make openings near it narrower than 12 mm, put a wall between, or move it further in. Within reach: {names} and {more} more
-?
+~ 请把附近的开口改到 12 mm 以内，在中间加隔板，或者把它往里移。能碰到的有：{names}，还有 {more} 个
 
 {name} has its antenna inside of metal: {percent} % of the directions are shut
-?
+~ {name} 的天线在金属内部：{percent} % 的方向被挡住
 
 Radio hardly gets out of metal, and small openings don't help. Make the part over the antenna of plastic, or take a module with a socket and an antenna outside
-?
+~ 无线电波很难穿出金属，小开口也无济于事。请把天线上方的部件改为塑料，或者换用带天线插座的模块，把天线放在外面
 
 {name} has metal {1} from its antenna
-?
+~ {name} 的天线旁 {1} 处有金属
 
 Metal shuts {percent} % of the directions of the antenna of {name}
-?
+~ 金属挡住了 {name} 的天线 {percent} % 的方向
 
 Metal near an antenna detunes it and takes reach. Keep it 10 mm away or more, or make that piece of plastic
-?
+~ 天线附近的金属会使它失谐，缩短通信距离。请保持 10 mm 或更远，或者把那个部件改为塑料
 
 # ---- seat
 
 where the case has a board drawn, {1}
-?
+~ 外壳中画有电路板的地方，{1}
 
 by its {a} screw holes, which are over posts of the case
-?
+~ 它的 {a} 个螺丝孔，正好在外壳的支柱上方
 
 by its screw holes: {a} of {b} are over posts of the case
-?
+~ 它的螺丝孔：{b} 个中有 {a} 个在外壳的支柱上方
 
 by the zero point, which case and board share
-?
+~ 外壳与电路板共用的零点
 
 in the middle between walls that are close to it, on what it lies on
-?
+~ 位于靠近它的壁之间的正中，放在承托它的面上
 
 by the boards that it is plugged to
-?
+~ 与它插接的电路板
 
 a guess: in the middle of the room, as no post fits its screw holes
-?
+~ 猜测：放在空间正中，因为没有支柱对应它的螺丝孔
 
 # ---- setup
 
 this is no file of a case
-?
+~ 这不是外壳文件
 
 # ---- shared
 
 nothing was found that feeds these boards
-?
+~ 没有找到为这些电路板供电的来源
 
 {name} itself gets {warm} warm, most of all at {1}. Plain boards are made for 105 to 130 °C
-?
+~ {name} 本身会升温到 {warm}，{1} 处最热。普通电路板的耐温为 105 至 130 °C
 
 {name} itself gets {warm} warm. Plain boards are made for 105 to 130 °C
-?
+~ {name} 本身会升温到 {warm}。普通电路板的耐温为 105 至 130 °C
 
 {1} of {name} gets {2} warm
-?
+~ {name} 的 {1} 会升温到 {2}
 
 In the open air it gets {was} as well, so it has to make less heat, or needs more copper
-?
+~ 在开放空气中也会达到 {was}，所以必须减少它的发热，或者增加铜面积
 
 In the open air it gets {was}. Openings below and above, a case of metal or a pad to the case help
-?
+~ 在开放空气中会达到 {was}。上下开孔、金属外壳或贴到外壳的导热垫会有帮助
 
 Which {name}? Say the board as well, such as {first}.{name}
-?
+~ 哪一个 {name}？请同时写明电路板，例如 {first}.{name}
 
 The product has no board {1}
-?
+~ 产品中没有电路板 {1}
 
 {1} is not in the case
-?
+~ {1} 不在外壳里
 
 {1} has no part {2}
-?
+~ {1} 没有元件 {2}
 
 this board is not in the case
-?
+~ 这块电路板不在外壳里
 
 # ---- want
 
 USB-C
-?
+~ USB-C
 
 Micro USB
-?
+~ Micro USB
 
 Mini USB
-?
+~ Mini USB
 
 USB-A
-?
+~ USB-A
 
 USB-B
-?
+~ USB-B
 
 Micro HDMI
-?
+~ Micro HDMI
 
 Mini HDMI
-?
+~ Mini HDMI
 
 HDMI
-?
+~ HDMI
 
 DisplayPort
-?
+~ DisplayPort
 
 round power plug
-?
+~ 圆形电源插头
 
 large audio plug
-?
+~ 大音频插头
 
 audio plug
-?
+~ 音频插头
 
 network plug
-?
+~ 网线插头
 
 memory card
-?
+~ 存储卡
 
 antenna plug
-?
+~ 天线插头
 
 BNC plug
-?
+~ BNC 插头
 
 D-Sub plug
-?
+~ D-Sub 插头
 
 wires
-?
+~ 线芯
 
 # ---- warm
 
 nothing was found that feeds this board
-?
+~ 没有找到为这块电路板供电的来源
 
 the case has no size
-?
+~ 外壳没有尺寸
 
 {1} litres of air a minute go through openings of {2} cm², and take {3} of the warmth. The walls take {4}.
-?
+~ 每分钟有 {1} 升空气流过 {2} cm² 的开口，带走 {3} 的热量。外壳壁带走 {4}。
 
 Air hardly goes through its openings of {1} cm², as they are all at one height. Some below and some above let it through.
-?
+~ 空气几乎不流过它 {1} cm² 的开口，因为开口都在同一高度。上下各开一些，空气才能流通。
 
 All warmth goes through the walls, as there are no openings for air.
-?
+~ 所有热量都通过外壳壁散出，因为没有通风开口。
 
 # ---- connections
 
 Both {1} and {2} are attached to the same items; {3} will be used in the netlist
-?
+~ {1} 和 {2} 连接到相同的对象；网表中将使用 {3}
 
 Unconnected wire endpoint
-?
+~ 导线端点未连接
 
 Unconnected wire to bus entry
-?
+~ 接到总线入口的导线未连接
 
 Bus vector and bus group are graphically connected
-?
+~ 总线向量与总线组在图形上相连
 
 Net {1} is graphically connected to bus {2} but is not a member of that bus
-?
+~ 网络 {1} 在图形上连接到总线 {2}，但不是该总线的成员
 
 Pin with 'no connection' type is connected
-?
+~ 类型为“无连接”的引脚已连接
 
 Four items connected at {1}
-?
+~ 在 {1} 处有四个对象相连
 
 Label connects more than one wire at {1}
-?
+~ 标签在 {1} 处连接了多根导线
 
 # ---- hierarchy
 
 Hierarchical label '{shown}' in root sheet cannot be connected to non-existent parent sheet
-?
+~ 根图纸中的层次标签“{shown}”无法连接到不存在的上级图纸
 
 Hierarchical label {shown} has no matching sheet pin in the parent sheet
-?
+~ 层次标签 {shown} 在上级图纸中没有对应的图纸引脚
 
 Sheet pin {shown} has no matching hierarchical label inside the sheet
-?
+~ 图纸引脚 {shown} 在该图纸内没有对应的层次标签
 
 # ---- kind
 
 Duplicate sheet names within a given sheet
-?
+~ 同一张图纸内的子图纸名称重复
 
 Symbol pin or wire end off connection grid
-?
+~ 符号引脚或导线端点不在连接网格上
 
 Pin not connected
-?
+~ 引脚未连接
 
 Input pin not driven by any Output pins
-?
+~ 输入引脚没有任何输出引脚驱动
 
 Input Power pin not driven by any Output Power pins
-?
+~ 电源输入引脚没有任何电源输出引脚驱动
 
 Duplicate pins with different nets
-?
+~ 重复的引脚属于不同网络
 
 Wired hidden power input pin also connects globally by name
-?
+~ 已接线的隐藏电源输入引脚还会按名称全局连接
 
 Conflict problem between pins
-?
+~ 引脚之间有冲突
 
 Mismatch between hierarchical labels and sheet pins
-?
+~ 层次标签与图纸引脚不匹配
 
 Four connection points are joined together
-?
+~ 四个连接点连在一起
 
 Label connects more than one wire
-?
+~ 标签连接了多根导线
 
 A pin with a "no connection" flag is connected
-?
+~ 带“非连接”标志的引脚已连接
 
 Unconnected "no connection" flag
-?
+~ “非连接”标志未连接
 
 Label not connected
-?
+~ 标签未连接
 
 Label connected to only one pin
-?
+~ 标签只连接到一个引脚
 
 Labels are similar
-?
+~ 标签相似
 
 Power pins are similar
-?
+~ 电源引脚相似
 
 Power pin and label are similar
-?
+~ 电源引脚与标签相似
 
 Global label only appears once in the schematic
-?
+~ 全局标签在原理图中只出现一次
 
 Local and global labels have same name
-?
+~ 局部标签与全局标签同名
 
 Local and global power symbols have same name
-?
+~ 局部电源符号与全局电源符号同名
 
 Different footprint assigned in another unit of the symbol
-?
+~ 该符号的另一个单元指定了不同的封装
 
 Different net assigned to a shared pin in another unit of the symbol
-?
+~ 该符号另一个单元中的共用引脚指定了不同的网络
 
 Conflict between bus alias definitions across schematic sheets
-?
+~ 各张原理图图纸的总线别名定义互相冲突
 
 More than one name given to this bus or net
-?
+~ 这条总线或网络有多个名称
 
 Net is graphically connected to a bus but not a bus member
-?
+~ 网络在图形上连接到总线，但不是总线成员
 
 Buses are graphically connected but share no bus members
-?
+~ 总线在图形上相连，但没有共同的总线成员
 
 Invalid connection between bus and net items
-?
+~ 总线与网络对象之间的连接无效
 
 Ground pin not connected to ground net
-?
+~ 接地引脚未连接到接地网络
 
 Pin name resembles stacked pin
-?
+~ 引脚名称像是堆叠引脚
 
 Field name has leading or trailing whitespace
-?
+~ 字段名称的开头或结尾有空格
 
 Label has an empty name
-?
+~ 标签的名称为空
 
 Power symbol has an empty value
-?
+~ 电源符号的值为空
 
 Reused sheets have the same reference suffix
-?
+~ 重复使用的图纸有相同的位号后缀
 
 Reference does not match its reused sheet
-?
+~ 位号与其重复使用的图纸不匹配
 
 Pin map references a pad that does not exist on the footprint
-?
+~ 引脚映射指向封装上不存在的焊盘
 
 Connected pin is not mapped to any footprint pad
-?
+~ 已连接的引脚没有映射到任何封装焊盘
 
 Two symbol pins are mapped to the same footprint pad
-?
+~ 两个符号引脚映射到同一个封装焊盘
 
 Pin map references a pin number that no longer exists on the symbol
-?
+~ 引脚映射指向符号上已不存在的引脚编号
 
 Undefined netclass
-?
+~ 未定义的网络类
 
 SPICE model issue
-?
+~ SPICE 模型有问题
 
 Wires not connected to anything
-?
+~ 导线没有连接到任何对象
 
 Library symbol issue
-?
+~ 库符号有问题
 
 Symbol doesn't match copy in library
-?
+~ 符号与库中的副本不一致
 
 Team library part is not released
-?
+~ 团队库中的元件尚未发布
 
 Footprint link issue
-?
+~ 封装链接有问题
 
 Assigned footprint doesn't match footprint filters
-?
+~ 所选封装与封装筛选条件不匹配
 
 Symbol is not annotated
-?
+~ 符号没有标注位号
 
 Symbol has more units than are defined
-?
+~ 符号的单元数多于已定义的单元数
 
 Symbol has units that are not placed
-?
+~ 符号有未放置的单元
 
 Symbol has input pins that are not placed
-?
+~ 符号有未放置的输入引脚
 
 Symbol has bidirectional pins that are not placed
-?
+~ 符号有未放置的双向引脚
 
 Symbol has power input pins that are not placed
-?
+~ 符号有未放置的电源输入引脚
 
 Units of same symbol have different values
-?
+~ 同一符号的各单元的值不同
 
 Duplicate reference designators
-?
+~ 位号重复
 
 Bus Entry needed
-?
+~ 需要总线入口
 
 Variant symbol not found in libraries
-?
+~ 库中找不到变体符号
 
 Variant symbol is not pin-compatible
-?
+~ 变体符号的引脚不兼容
 
 # ---- labels
 
 Netclass {name} is not defined
-?
+~ 网络类 {name} 未定义
 
 # ---- libraries
 
 '{id}' is not a valid footprint identifier
-?
+~ “{id}”不是有效的封装标识符
 
 The current configuration does not include the symbol library '{library}'
-?
+~ 当前配置不包含符号库“{library}”
 
 The symbol library '{library}' was not found at '{path}'
-?
+~ 在“{path}”找不到符号库“{library}”
 
 Symbol '{shown}' not found in symbol library '{library}'
-?
+~ 在符号库“{library}”中找不到符号“{shown}”
 
 Symbol '{shown}' doesn't match copy in library '{library}'
-?
+~ 符号“{shown}”与库“{library}”中的副本不一致
 
 # ---- parts
 
 Item not annotated: {1}? (unit {2})
-?
+~ 未标注位号：{1}?（单元 {2}）
 
 Item not annotated: {1}?
-?
+~ 未标注位号：{1}?
 
 Error: symbol {1}{2} (unit {3}) exceeds units defined ({4})
-?
+~ 错误：符号 {1}{2}（单元 {3}）超出已定义的单元数（{4}）
 
 Duplicate items {1}{unit}
-?
+~ 重复的对象 {1}{unit}
 
 Differing unit counts for item {1}{one} and {2}{other}
-?
+~ {1}{one} 与 {2}{other} 的单元数不同
 
 Different values for {1}{2} ({3}) and {4}{5} ({6})
-?
+~ {1}{2}（{3}）与 {4}{5}（{6}）的值不同
 
 Symbol {reference} has input power pins in units [ {names} ] that are not placed
-?
+~ 符号 {reference} 的单元 [ {names} ] 中有未放置的电源输入引脚
 
 Symbol {reference} has input pins in units [ {names} ] that are not placed
-?
+~ 符号 {reference} 的单元 [ {names} ] 中有未放置的输入引脚
 
 Symbol {reference} has bidirectional pins in units [ {names} ] that are not placed
-?
+~ 符号 {reference} 的单元 [ {names} ] 中有未放置的双向引脚
 
 Symbol {reference} has unplaced units [ {names} ]
-?
+~ 符号 {reference} 有未放置的单元 [ {names} ]
 
 Different footprints assigned to {1} and {2}
-?
+~ {1} 与 {2} 指定了不同的封装
 
 Assigned footprint ({name}) doesn't match footprint filters ({1})
-?
+~ 所选封装（{name}）与封装筛选条件（{1}）不匹配
 
 Pin map '{1}' refers to pin {pin}, which the symbol does not have
-?
+~ 引脚映射“{1}”指向引脚 {pin}，而符号没有这个引脚
 
 Pin map '{1}' connects pins {other} and {pin} to the same pad {pad}
-?
+~ 引脚映射“{1}”把引脚 {other} 和 {pin} 连接到同一个焊盘 {pad}
 
 # ---- pins
 
 Pins of type {1} and {2} are connected
-?
+~ 类型为 {1} 和 {2} 的引脚相连
 
 Pin {name} not connected to ground net
-?
+~ 引脚 {name} 未连接到接地网络
 
 Pin {number} is connected to both {net} and {first_net}
-?
+~ 引脚 {number} 同时连接到 {net} 和 {first_net}
 
 Pin {number} on symbol '{1}' is connected to different nets: {2} and {3}
-?
+~ 符号“{1}”的引脚 {number} 连接到不同的网络：{2} 和 {3}
 
 # ---- texts
 
 Field name has leading or trailing whitespace: '{1}'
-?
+~ 字段名称的开头或结尾有空格：“{1}”
 
 # ---- variants
 
 Variant '{name}': symbol '{id}' not found in libraries
-?
+~ 变体“{name}”：库中找不到符号“{id}”
 
 Variant '{name}', alternate '{id}': {issue}
-?
+~ 变体“{name}”，替代符号“{id}”：{issue}
 
 Candidate has {have} unit(s), base requires {need}
-?
+~ 候选符号有 {have} 个单元，基础符号需要 {need} 个
 
 Candidate has {have} body style(s), base requires {need}
-?
+~ 候选符号有 {have} 种主体样式，基础符号需要 {need} 种
 
 Unit {1}, body style {2}: pin '{3}'
-?
+~ 单元 {1}，主体样式 {2}：引脚“{3}”
 
 {place} not found in candidate
-?
+~ 候选符号中找不到 {place}
 
 {place} position mismatch {a} vs {b}
-?
+~ {place} 的位置不匹配：{a} 与 {b}
 
 {place} type mismatch ('{a}' vs '{b}')
-?
+~ {place} 的类型不匹配（“{a}”与“{b}”）
 
 Unit {unit}, body style {body}: candidate has extra pin '{1}'
-?
+~ 单元 {unit}，主体样式 {body}：候选符号有多余的引脚“{1}”
 
 # ---- lib
 
 Spread evenly
-?
+~ 均匀分布
 
 Line up
-?
+~ 对齐
 
 there are too few things
-?
+~ 对象太少
 
 locked parts leave no room for the others
-?
+~ 锁定的元件没有给其他元件留出空间
 
 all of them are locked
-?
+~ 它们全部已锁定
 
 # ---- ipc2581
 
 Keep the thickness and material of all insulation
-?
+~ 保持所有绝缘层的厚度和材料
 
 Glued on. The thickness is that of the plate without its glue
-?
+~ 粘贴上去。厚度为不含胶的板材厚度
 
 # ---- odb
 
 Manufacturer Part Number
-?
+~ 制造商料号
 
 # ---- build
 
 Print names
-?
+~ 印上名称
 
 {1} could not keep the finished layout, as connections would stay open
-?
+~ {1} 无法沿用完成的布局，因为会留下未连接的地方
 
 No smaller board got a place for everything and all connections
-?
+~ 没有更小的电路板能放下所有元件和所有连接
 
 finding out what would fit
-?
+~ 正在查找合适的方案
 
 checking the board
-?
+~ 正在检查电路板
 
 laying what is still open
-?
+~ 正在布通剩余的连接
 
 matching the lengths
-?
+~ 正在匹配长度
 
 filling the copper areas
-?
+~ 正在填充覆铜区
 
 There is no free place to print {1}, so it lies where the schematic left it
-?
+~ 没有空位可以印上 {1}，所以它留在原理图放置的地方
 
 The names of {n} small parts are not printed, as they stand too close together. The drawing for assembly has them all
-?
+~ {n} 个小元件的名称没有印上，因为它们靠得太近。装配图上有全部名称
 
 Print words at connectors
-?
+~ 在连接器旁印上文字
 
 {n} part of the schematic is not on the board: {names}|{n} parts of the schematic are not on the board: {names}
-?
+~ 原理图中有 {n} 个元件不在电路板上：{names}
 
 # ---- create
 
 it has no name
-?
+~ 它没有名称
 
 {1} is already there
-?
+~ {1} 已经存在
 
 # ---- distances
 
 and {more} more part is nearer to others than it should be; `ecad distances` lists them|and {more} more parts are nearer to others than they should be; `ecad distances` lists them
-?
+~ 还有 {more} 个元件离其他元件过近；用 `ecad distances` 列出它们
 
 less than the insulation takes, so don't plug it in
-?
+~ 小于绝缘所需的距离，所以不要插电
 
 {a} is {is} mm from {b}, and needs {needs}: {reason}
-?
+~ {a} 与 {b} 相距 {is} mm，需要 {needs}：{reason}
 
 # ---- doubts
 
 {text} at {part}
-?
+~ {part} 处的 {text}
 
 Left out {1}, as there is no free place where people could not take it for another pin
-?
+~ 没有印上 {1}，因为找不到不会被误认为另一个引脚的空位
 
 The board's outline is not closed
-?
+~ 电路板的板框没有闭合
 
 Lines of the board's outline cross each other
-?
+~ 电路板板框的线条互相交叉
 
 The board has no outline yet
-?
+~ 电路板还没有板框
 
 The file with the rules has a mistake, so none of its rules are used
-?
+~ 规则文件有错误，所以其中的规则都没有使用
 
 {broken} place breaks the rules of this board|{broken} places break the rules of this board
-?
+~ 有 {broken} 处违反这块电路板的规则
 
 {what}: {some} and others
-?
+~ {what}：{some} 等
 
 {what}: {some}
-?
+~ {what}：{some}
 
 {n} connection is missing|{n} connections are missing
-?
+~ 缺少 {n} 条连接
 
 The copper areas may be older than the last changes
-?
+~ 覆铜区可能没有反映最近的更改
 
 {n} copper area is not filled, so that copper will be missing|{n} copper areas are not filled, so that copper will be missing
-?
+~ {n} 个覆铜区没有填充，所以这些铜会缺失
 
 Copper areas touch another net in {n} place|Copper areas touch another net in {n} places
-?
+~ 覆铜区有 {n} 处碰到另一个网络
 
 # ---- factories
 
 It makes boards of film, but none that are flexible in some parts only
-?
+~ 它能做薄膜电路板，但不能做只有部分区域为柔性的电路板
 
 {1} {2} mm, not {3}
-?
+~ {1} {2} mm，而不是 {3}
 
 tracks
-?
+~ 走线
 
 gaps
-?
+~ 间距
 
 holes
-?
+~ 孔
 
 rings around holes
-?
+~ 孔环
 
 Needs at least: {no}
-?
+~ 最低需要：{no}
 
 copper to the edge
-?
+~ 铜到板边
 
 hole to hole
-?
+~ 孔到孔
 
 hole to copper
-?
+~ 孔到铜
 
 vias {via} mm, not {1}, with holes under {hole} mm
-?
+~ 过孔 {via} mm，而不是 {1}，孔小于 {hole} mm
 
 Without extra cost: {more}
-?
+~ 不加价：{more}
 
 Its limits are wider: {limits}
-?
+~ 它的限值更宽：{limits}
 
 # ---- files
 
 The board itself. Upload this one to a board house
-?
+~ 电路板本身。把这个文件上传到 PCB 制造商
 
 Where the holes are, and how many of each size
-?
+~ 孔的位置，以及每种尺寸的数量
 
 Sizes, layers and notes for the factory, and where each part goes
-?
+~ 给工厂的尺寸、层和备注，以及每个元件的位置
 
 The whole board in one file, for factories that ask for IPC-2581
-?
+~ 整块电路板合为一个文件，用于要求 IPC-2581 的工厂
 
 The whole board in one file, for factories that ask for ODB++
-?
+~ 整块电路板合为一个文件，用于要求 ODB++ 的工厂
 
 Where to touch each net, for the electrical test
-?
+~ 每个网络的接触点，用于电气测试
 
 Where the machine puts the parts
-?
+~ 机器放置元件的位置
 
 {first}, {second} and {1} more
-?
+~ {first}、{second} 和另外 {1} 个
 
 Parts to put on, for JLCPCB
-?
+~ 要贴装的元件，用于 JLCPCB
 
 Parts to put on, for JLCPCB. No LCSC number: {1}
-?
+~ 要贴装的元件，用于 JLCPCB。没有 LCSC 编号：{1}
 
 Where they go, for JLCPCB
-?
+~ 元件的位置，用于 JLCPCB
 
 Where they go, for JLCPCB. Look in its preview how these lie: {1}
-?
+~ 元件的位置，用于 JLCPCB。请在它的预览中核对这些元件的方向：{1}
 
 The panel itself, to look at or to change
-?
+~ 拼板本身，用于查看或更改
 
 Its rules
-?
+~ 它的规则
 
 # ---- fine
 
 tracks and gaps of {track} mm and vias of {via} mm with holes of {hole} mm
-?
+~ {track} mm 的走线和间距，以及孔为 {hole} mm 的 {via} mm 过孔
 
 the pins of {name} are only {pitch} mm apart
-?
+~ {name} 的引脚间距只有 {pitch} mm
 
 The project's sizes are too large to lead all pins of {name} out, as {close}. It would take {sizes}
-?
+~ {close}，工程的尺寸太大，无法引出 {name} 的所有引脚。需要 {sizes}
 
 The board has {sizes}, as {close}
-?
+~ {close}，所以电路板使用 {sizes}
 
 The board has {sizes}, the finest that usual factories make. Some inner pins of {name} may still need vias in their pads, as {close}
-?
+~ {close}，所以电路板使用 {sizes}，这是普通工厂能做的最细尺寸。{name} 的一些内侧引脚可能仍需要盘中孔
 
 # ---- layers
 
 {layers} copper layers, because {why}
-?
+~ {layers} 个铜层，因为{why}
 
 {layers} copper layers, as you wished; {best} would be best
-?
+~ 按你的要求用 {layers} 个铜层；最好用 {best} 个
 
 {layers} copper layers, as you wished; {best} are enough
-?
+~ 按你的要求用 {layers} 个铜层；{best} 个就够了
 
 {order}. Order it from {1} as {2}
-?
+~ {order}。请向 {1} 订购 {2}
 
 # ---- layouts
 
 the parts as close as everything still gets connected
-?
+~ 在仍能全部连通的前提下，元件尽量靠近
 
 parts on both sides
-?
+~ 两面都有元件
 
 vias in pads
-?
+~ 盘中孔
 
 vias that end inside the board
-?
+~ 止于电路板内部的过孔
 
 2 copper layers
-?
+~ 2 个铜层
 
 more room, and hot parts away from each other
-?
+~ 更宽松，发热元件彼此远离
 
 resistors and capacitors in smaller packages
-?
+~ 电阻和电容使用更小的封装
 
 tracks of 0.12 mm and vias of 0.45 mm
-?
+~ 0.12 mm 走线和 0.45 mm 过孔
 
 two copper layers more
-?
+~ 增加两个铜层
 
 # ---- making
 
 parts on both sides: about {more} dollars more to set up an order
-?
+~ 两面都有元件：每个订单的开机费约多 {more} 美元
 
 {1} copper layers instead of 2
-?
+~ {1} 个铜层，而不是 2 个
 
 holes of {1} mm, smaller than 0.3 mm
-?
+~ {1} mm 的孔，小于 0.3 mm
 
 {n} via is in a pad, so the factory has to fill and cap it. Order that, or the solder runs into the holes|{n} vias are in pads, so the factory has to fill and cap them. Order that, or the solder runs into the holes
-?
+~ 有 {n} 个过孔在焊盘中，所以工厂必须塞孔并电镀封盖。请在订单中注明，否则焊锡会流入孔中
 
 longer than {SPECIAL} mm, so without the special price for small boards
-?
+~ 长度超过 {SPECIAL} mm，所以没有小板特价
 
 # ---- pools
 
 {all} has areas of copper on the outer layers, which carry more current and stay cooler than tracks
-?
+~ {all} 在外层有覆铜区，比走线承载更大的电流，温度也更低
 
 {all} have areas of copper on the outer layers, which carry more current and stay cooler than tracks
-?
+~ {all} 在外层有覆铜区，比走线承载更大的电流，温度也更低
 
 # ---- ready
 
 Take the areas off
-?
+~ 移除覆铜区
 
 Leave the edge open
-?
+~ 板边保持开放
 
 # ---- sizes
 
 Gap to other nets
-?
+~ 到其他网络的间距
 
 Hole of a via
-?
+~ 过孔的孔径
 
 Tracks of a pair
-?
+~ 差分对走线
 
 Gap in a pair
-?
+~ 差分对内间距
 
 Laser via
-?
+~ 激光孔
 
 Hole of a laser via
-?
+~ 激光孔的孔径
 
 Copper to the edge
-?
+~ 铜到板边
 
 Thinnest track
-?
+~ 最细走线
 
 Smallest gap
-?
+~ 最小间距
 
 Smallest via
-?
+~ 最小过孔
 
 Smallest hole
-?
+~ 最小孔径
 
 Ring around a hole
-?
+~ 孔环宽度
 
 Hole to hole
-?
+~ 孔到孔
 
 Hole to copper
-?
+~ 孔到铜
 
 Smallest laser via
-?
+~ 最小激光孔
 
 Smallest laser hole
-?
+~ 最小激光孔径
 
 There is no net class {name}
-?
+~ 没有网络类 {name}
 
 A via of {v} has no copper around a hole of {h}. Make the via wider or the hole smaller
-?
+~ {v} 的过孔在 {h} 的孔周围没有铜。请加大过孔或减小孔径
 
 A via of {v} has no copper around a hole of {h} in {name}. Make the via wider or the hole smaller
-?
+~ {name} 中，{v} 的过孔在 {h} 的孔周围没有铜。请加大过孔或减小孔径
 
 {1} is now {2}
-?
+~ {1} 现在是 {2}
 
 The limit went down with it: {1}
-?
+~ 限值也随之降低：{1}
 
 There is a net class {name} already
-?
+~ 网络类 {name} 已经存在
 
 The project has no list of net classes
-?
+~ 工程没有网络类列表
 
 There is a net class {new} already
-?
+~ 网络类 {new} 已经存在
 
 A net class needs a name
-?
+~ 网络类需要名称
 
 The name of a net class can't have commas or quotes
-?
+~ 网络类的名称不能含有逗号或引号
 
 {name} is a name that the app gives to classes of its own
-?
+~ {name} 是应用为自己的网络类保留的名称
 
 {1}: this has to be from {least} to {MOST} mm
-?
+~ {1}：必须在 {least} 到 {MOST} mm 之间
 
 Carries about {amps} A. Wider for more current, thinner for less room.
-?
+~ 可承载约 {amps} A。加宽可承载更大电流，变细则更省空间。
 
 Every factory can make this. Smaller helps on tight boards.
-?
+~ 每家工厂都能做。在拥挤的电路板上，小一些更好。
 
 Smaller helps on tight boards, larger is easier to make.
-?
+~ 在拥挤的电路板上小一些更好，大一些更容易制造。
 
 Leaves a ring of {1} around the hole. In tight places the router may go down to the limits.
-?
+~ 在孔周围留下 {1} 的孔环。在狭窄处，布线器可以降到限值。
 
 Under 0.2 mm some factories want more money.
-?
+~ 小于 0.2 mm 时，有些工厂会加价。
 
 Left like this, the router works out what USB and others need.
-?
+~ 保持这样，布线器会计算出 USB 等所需的尺寸。
 
 The same: worked out from the layers of the board.
-?
+~ 同上：根据电路板的各层计算得出。
 
 Set by hand, so the router takes just this.
-?
+~ 手动设置，所以布线器就用这个值。
 
 Measured between the two tracks of a pair.
-?
+~ 在差分对的两条走线之间测量。
 
 Goes only from one layer to the next. Costs more, and the router doesn't use them yet.
-?
+~ 只从一层通到相邻的一层。成本更高，布线器还不使用它们。
 
 0.1 mm is what most lasers drill.
-?
+~ 大多数激光能钻 0.1 mm。
 
 0.5 mm is safe with any way of cutting. Milled boards need 0.2 to 0.4.
-?
+~ 0.5 mm 对任何切割方式都安全。铣边的电路板需要 0.2 到 0.4。
 
 No track gets thinner than this, whatever its class says.
-?
+~ 无论网络类怎么设置，走线都不会比这更细。
 
 No gap gets smaller than this. 0 leaves it to the classes.
-?
+~ 间距不会比这更小。填 0 则由网络类决定。
 
 Anything smaller is a mistake in the check.
-?
+~ 任何更小的尺寸都会在检查中报错。
 
 Drills are never quite in the middle, so some copper has to be left.
-?
+~ 钻孔总会稍有偏心，所以必须留有一些铜。
 
 A drill can break if holes are closer.
-?
+~ 孔离得更近时，钻头可能折断。
 
 For copper of other nets, on all layers.
-?
+~ 针对其他网络的铜，适用于所有层。
 
 For vias that go only from one layer to the next.
-?
+~ 适用于只通到相邻一层的过孔。
 
 It would take tracks and gaps of {t} mm, and vias of {v} mm with holes of {h} mm.
-?
+~ 需要 {t} mm 的走线和间距，以及孔为 {h} mm 的 {v} mm 过孔。
 
 Its inner pins need vias in their pads.
-?
+~ 它的内侧引脚需要盘中孔。
 
 Too large for the pins of {1}, which are {2} apart.
-?
+~ 对 {1} 的引脚来说太大，它们相距 {2}。
 
 Two pads of {name} are only {1} apart, less than the gap of {2}. The check will call that a mistake.
-?
+~ {name} 的两个焊盘只相距 {1}，小于 {2} 的间距。检查会把它报为错误。
 
 # ---- suits
 
 outside its limits
-?
+~ 超出其限值
 
 can make it
-?
+~ 能够制造
 
 {n} track of {size}|{n} tracks of {size}
-?
+~ {n} 条 {size} 的走线
 
 {n} gap of {size} between copper|{n} gaps of {size} between copper
-?
+~ 铜之间有 {n} 处 {size} 的间距
 
 {n} hole of {size}|{n} holes of {size}
-?
+~ {n} 个 {size} 的孔
 
 {n} hole with only {size} of copper around it|{n} holes with only {size} of copper around them
-?
+~ {n} 个孔周围只有 {size} 的铜
 
 {n} piece of copper {size} from the edge|{n} pieces of copper {size} from the edge
-?
+~ {n} 处铜离板边 {size}
 
 {n} gap of {size} between holes|{n} gaps of {size} between holes
-?
+~ 孔之间有 {n} 处 {size} 的间距
 
 {n} gap of {size} between a hole and copper|{n} gaps of {size} between holes and copper
-?
+~ 孔与铜之间有 {n} 处 {size} 的间距
 
 down to {size} mm
-?
+~ 最小 {size} mm
 
 It costs nothing extra from {1} mm
-?
+~ 从 {1} mm 起不加价
 
 Its limit is {1} mm
-?
+~ 它的限值是 {1} mm
 
 {1} can't be had. It glues on no plates
-?
+~ 没有 {1} 可供。它不粘贴补强板
 
 {1} is of aluminium. It has polyimide, FR4 and steel
-?
+~ {1} 是铝制的。它有聚酰亚胺、FR4 和钢
 
 {1} is {2} mm thick. Of {3} it has {4} mm
-?
+~ {1} 厚 {2} mm。{3} 它有 {4} mm 的
 
 The board is {a} × {b} mm. The largest is {long} × {wide} mm
-?
+~ 电路板为 {a} × {b} mm。最大为 {long} × {wide} mm
 
 {n} via ends inside the board|{n} vias end inside the board
-?
+~ {n} 个过孔止于电路板内部
 
 {what}. It makes only vias that go through
-?
+~ {what}。它只做通孔
 
 {what}, so it is pressed {n} times. Vias that go through cost nothing extra
-?
+~ {what}，所以要压合 {n} 次。通孔不加价
 
 {what}. Vias that go through cost nothing extra
-?
+~ {what}。通孔不加价
 
 {what}. Its page doesn't say whether it makes them
-?
+~ {what}。它的页面没有说明是否能做
 
 {n} via is narrower than {via} mm with a hole under {hole} mm.|{n} vias are narrower than {via} mm with a hole under {hole} mm.
-?
+~ {n} 个过孔小于 {via} mm，且孔小于 {hole} mm。
 
 A via of {via} mm or a hole of {hole} mm costs nothing extra
-?
+~ {via} mm 的过孔或 {hole} mm 的孔不加价
 
 {n} part is soldered on the front, the rest on the other side.|{n} parts are soldered on the front, the rest on the other side.
-?
+~ {n} 个元件焊在正面，其余在另一面。
 
 {n} part is soldered on the back, the rest on the other side.|{n} parts are soldered on the back, the rest on the other side.
-?
+~ {n} 个元件焊在背面，其余在另一面。
 
 If the factory puts the parts on, the second side costs about {1} dollars
-?
+~ 如果由工厂贴装元件，第二面约需 {1} 美元
 
 If the factory puts the parts on, the second side costs extra
-?
+~ 如果由工厂贴装元件，第二面要加价
 
 It tells the price of a board with flexible parts only when asked, in 1 or 2 days
-?
+~ 带柔性区的电路板需要询价，1 到 2 天后答复
 
 The board is {a} mm long. Up to about {SPECIAL} mm there is a special price
-?
+~ 电路板长 {a} mm。约 {SPECIAL} mm 以内有特价
 
 # ---- change
 
 Name two corners across from each other, or all of them
-?
+~ 请给出两个对角，或者所有的角
 
 A board with two layers is flexible all over or not at all. Make all of it flexible and put stiffeners where it has to be rigid, or give it four layers
-?
+~ 两层电路板要么全部为柔性，要么全部不是。请把它全部设为柔性，并在需要刚性的地方加补强板，或者改为四层
 
 At least one copper layer has to go on
-?
+~ 至少要有一个铜层延续过去
 
 The board needs a closed outline first
-?
+~ 电路板需要先有闭合的板框
 
 Nothing of the board is there
-?
+~ 那里没有电路板
 
 {1} is there already
-?
+~ {1} 已经存在
 
 Flexible area
-?
+~ 柔性区
 
 The whole board is flexible, with all its layers
-?
+~ 整块电路板连同所有层都是柔性的
 
 At least one copper layer has to end there, or the board stays as thick as it is
-?
+~ 至少要有一个铜层在那里终止，否则电路板保持原来的厚度
 
 Layers of a flexible part
-?
+~ 柔性区的层
 
 The whole board is flexible. Choose crossed lines for its bends, or for the copper area itself
-?
+~ 整块电路板都是柔性的。请为它的折弯或覆铜区本身选择网格铺铜
 
 Solid copper
-?
+~ 实心铜
 
 Flexible board
-?
+~ 柔性电路板
 
 Nothing of this board is flexible yet
-?
+~ 这块电路板还没有柔性部分
 
 A bend needs a line across the flexible part
-?
+~ 折弯需要一条横穿柔性区的线
 
 The board is not flexible there
-?
+~ 电路板在那里不是柔性的
 
 Change a bend
-?
+~ 更改折弯
 
 A stiffener has to be thicker than nothing
-?
+~ 补强板的厚度必须大于零
 
 Change a stiffener
-?
+~ 更改补强板
 
 There is no such part
-?
+~ 没有这个元件
 
 {1} has no pads
-?
+~ {1} 没有焊盘
 
 # ---- check
 
 Flexible part is out of date
-?
+~ 柔性区不是最新的
 
 Flexible part without layers
-?
+~ 柔性区没有层
 
 Rigid material where the board bends
-?
+~ 电路板折弯处有刚性材料
 
 Copper where its layer ends
-?
+~ 铜所在的层已终止
 
 Bend in a rigid part
-?
+~ 折弯位于刚性区
 
 Bend does not go all the way across
-?
+~ 折弯没有横贯整个宽度
 
 Bends that do not fit together
-?
+~ 各折弯互相不匹配
 
 Bends overlap
-?
+~ 折弯重叠
 
 Bend is too sharp
-?
+~ 折弯太急
 
 Too many layers to bend often
-?
+~ 层数太多，不宜经常弯折
 
 Hole near a bend
-?
+~ 孔靠近折弯
 
 Hole near a flexible part
-?
+~ 孔靠近柔性区
 
 Track at a slant over a bend
-?
+~ 走线斜穿折弯
 
 Tracks above each other in a bend
-?
+~ 折弯处的走线上下重叠
 
 Solid copper in a bend that moves
-?
+~ 活动的折弯处有实心铜
 
 Part without a stiffener
-?
+~ 元件没有补强板
 
 Stiffener in the wrong place
-?
+~ 补强板的位置不对
 
 Sharp inside corner in film
-?
+~ 薄膜有尖锐的内角
 
 Bring up to date
-?
+~ 更新
 
 Use film there
-?
+~ 在那里使用薄膜
 
 Bend it wider
-?
+~ 加大折弯半径
 
 Make it reach across
-?
+~ 延伸到整个宽度
 
 Hatch the copper there
-?
+~ 那里改用网格铺铜
 
 Lay these tracks well
-?
+~ 妥善布好这些走线
 
 Add stiffeners
-?
+~ 添加补强板
 
 It is not there any more
-?
+~ 它已经不在那里了
 
 Film between layers
-?
+~ 层间的薄膜
 
 A rigid part is in the way there. Draw the bend again
-?
+~ 那里有刚性区挡住。请重新绘制折弯
 
 The board has no closed outline yet, so nobody can tell how it bends
-?
+~ 电路板还没有闭合的板框，所以无法判断它如何折弯
 
 The free strips around the flexible parts or the widths of the bends don't fit any more to what was drawn
-?
+~ 柔性区周围的空隙或折弯的宽度，已与原来绘制的不一致
 
 {name} lies beside the board
-?
+~ {name} 在电路板旁边
 
 No copper layer goes on through {name}
-?
+~ 没有铜层穿过 {name} 延续
 
 The layers that go on through {name} are not next to each other. A factory can't make that
-?
+~ 穿过 {name} 延续的各层并不相邻。工厂无法制造
 
 {1} mm of {2} lie between the layers that go on through {name}, by the list of materials. Film is a tenth of a millimetre or less, so the part bends more easily than is said here
-?
+~ 按材料清单，穿过 {name} 延续的各层之间有 {1} mm 的 {2}。薄膜只有十分之一毫米或更薄，所以该区域比这里显示的更容易弯折
 
 Between the layers that go on through {name} lies nothing that bends, by the list of materials. It has to be film
-?
+~ 按材料清单，穿过 {name} 延续的各层之间没有可弯折的材料。必须是薄膜
 
 Between the layers that go on through {name} lies {1}, by the list of materials. It has to be film
-?
+~ 按材料清单，穿过 {name} 延续的各层之间是 {1}。必须是薄膜
 
 {k} via|{k} vias
-?
+~ {k} 个过孔
 
 the flexible part
-?
+~ 柔性区
 
 {what} is on layers that end where {name} begins
-?
+~ {what} 所在的层在 {name} 开始处终止
 
 {what} are on layers that end where {name} begins
-?
+~ {what} 所在的层在 {name} 开始处终止
 
 {name} is where the board can't bend
-?
+~ {name} 位于电路板不能折弯的地方
 
 {name} takes {1} mm of the board across its line and reaches {2} mm into what is not flexible
-?
+~ {name} 沿其折线的横向需要 {1} mm 的电路板，并伸入非柔性部分 {2} mm
 
 {layers} copper layer and {1} mm in all|{layers} copper layers and {1} mm in all
-?
+~ 共 {layers} 个铜层，{1} mm 厚
 
 {name} is too sharp: its radius is {own} mm. With {sheet} the copper cracks below {least} mm, and {good} mm or more is good for a bend
-?
+~ {name} 太急：半径为 {own} mm。使用 {sheet} 时，低于 {least} mm 铜会开裂，{good} mm 或更大才适合折弯
 
 {name} is too sharp: its radius is {own} mm. With {sheet} the copper cracks below {least} mm, and {good} mm or more is good for a bend that moves again and again
-?
+~ {name} 太急：半径为 {own} mm。使用 {sheet} 时，低于 {least} mm 铜会开裂，{good} mm 或更大才适合反复活动的折弯
 
 {name} has a radius of {own} mm. With {sheet} a bend should have {good} mm or more
-?
+~ {name} 的半径为 {own} mm。使用 {sheet} 时，折弯应为 {good} mm 或更大
 
 {name} has a radius of {own} mm. With {sheet} a bend that moves again and again should have {good} mm or more
-?
+~ {name} 的半径为 {own} mm。使用 {sheet} 时，反复活动的折弯应为 {good} mm 或更大
 
 {name} moves again and again, but has {layers} copper layers. Such a part should have one or two
-?
+~ {name} 会反复活动，但有 {layers} 个铜层。这样的区域应只有一两层
 
 {name} and {1} overlap
-?
+~ {name} 与 {1} 重叠
 
 {name} doesn't go all the way across, so the board holds together beside it and can't bend there
-?
+~ {name} 没有横贯整个宽度，所以电路板在它旁边仍连在一起，无法在那里折弯
 
 The board has a hole with bends on more than one side, and they lead to different places. {name} is one of them
-?
+~ 电路板有一个孔，不止一侧有折弯，而它们通向不同的位置。{name} 是其中之一
 
 a via of {n}
-?
+~ {n} 的一个过孔
 
 a hole of {1}
-?
+~ {1} 的一个孔
 
 {what} is {text}
-?
+~ {what} {text}
 
 {what} are {text}
-?
+~ {what} {text}
 
 less than {1} mm from {2}, where holes crack
-?
+~ 离 {2} 不到 {1} mm，那里的孔会开裂
 
 less than {1} mm from where {2} begins, where the plating of holes cracks
-?
+~ 离 {2} 开始处不到 {1} mm，那里的孔壁镀层会开裂
 
 Tracks go over {1} at a slant or turn in it. They last longer if they go straight across
-?
+~ 走线斜穿 {1} 或在其中转弯。垂直穿过会更耐用
 
 Tracks of {1} go over {2} at a slant or turn in it. They last longer if they go straight across
-?
+~ {1} 的走线斜穿 {2} 或在其中转弯。垂直穿过会更耐用
 
 Tracks on {1} and {2} lie right above each other in {3}, which moves. Beside each other they last longer
-?
+~ {1} 与 {2} 上的走线在 {3} 中正好上下重叠，而它会活动。左右错开会更耐用
 
 The copper area is solid over {1}, which moves. Crossed lines of copper bend better and don't crack
-?
+~ 覆铜区在 {1} 上方是实心的，而它会活动。网格铺铜更易弯折，不会开裂
 
 The copper area of {n} is solid over {1}, which moves. Crossed lines of copper bend better and don't crack
-?
+~ {n} 的覆铜区在 {1} 上方是实心的，而它会活动。网格铺铜更易弯折，不会开裂
 
 {all} is pushed into a socket and needs a stiffener behind, so that it is thick enough
-?
+~ {all} 要插入插座，背面需要补强板，使厚度足够
 
 {all} are pushed into a socket and need a stiffener behind, so that it is thick enough
-?
+~ {all} 要插入插座，背面需要补强板，使厚度足够
 
 {all} is on film without a stiffener. The joints crack when it bends
-?
+~ {all} 在没有补强板的薄膜上。折弯时焊点会开裂
 
 {all} are on film without a stiffener. The joints crack when it bends
-?
+~ {all} 在没有补强板的薄膜上。折弯时焊点会开裂
 
 {name} is on the rigid part, where it does nothing
-?
+~ {name} 在刚性区上，不起作用
 
 {name} covers pads of {1} on the back
-?
+~ {name} 盖住了 {1} 在背面的焊盘
 
 {name} covers pads of {1} on the front
-?
+~ {name} 盖住了 {1} 在正面的焊盘
 
 {name} lies on {1}, which can't bend with it
-?
+~ {name} 位于 {1} 上，后者无法带着它折弯
 
 {name} is less than {1} mm from {2}, so the board bends sharply at its edge
-?
+~ {name} 离 {2} 不到 {1} mm，所以电路板会在它的边缘急剧折弯
 
 The film has a sharp corner on the inside of its outline, where it tears. Round it with 1.5 mm or more
-?
+~ 薄膜的轮廓有一个尖锐的内角，会从那里撕裂。请倒圆角，半径 1.5 mm 或更大
 
 The film has sharp corners on the inside of its outline, where it tears. Round them with 1.5 mm or more
-?
+~ 薄膜的轮廓有尖锐的内角，会从那里撕裂。请倒圆角，半径 1.5 mm 或更大
 
 # ---- flex
 
 Bend {1}
-?
+~ 折弯 {1}
 
 Stiffener {1}
-?
+~ 补强板 {1}
 
 # ---- names
 
 Polyimide
-?
+~ 聚酰亚胺
 
 Steel
-?
+~ 钢
 
 Aluminium
-?
+~ 铝
 
 polyimide
-?
+~ 聚酰亚胺
 
 steel
-?
+~ 钢
 
 aluminium
-?
+~ 铝
 
 Flexible part {number}
-?
+~ 柔性区 {number}
 
 Only film and the copper layers that go on are here, so the board bends. The layers named here end at its edge.
-?
+~ 这里只有薄膜和延续过来的铜层，所以电路板可以弯折。这里列出的各层在它的边缘终止。
 
 The board is folded here. Tracks go straight over it, and holes and parts stay away.
-?
+~ 电路板在这里折弯。走线垂直穿过，孔和元件避开此处。
 
 Stiffener {number}: {1} {2} mm
-?
+~ 补强板 {number}：{1} {2} mm
 
 A plate that is glued to the film, so that it does not bend where parts are soldered.
-?
+~ 粘贴在薄膜上的板材，使焊接元件的地方不会弯折。
 
 Edge of a flexible part
-?
+~ 柔性区的边缘
 
 Holes this near to where the rigid board ends crack when it is bent.
-?
+~ 离刚性区终止处这么近的孔，在折弯时会开裂。
 
 The layers that end here have to keep their copper back a little.
-?
+~ 在这里终止的各层，铜必须向内退一点。
 
 Flexible part
-?
+~ 柔性区
 
 Bend of the board
-?
+~ 电路板的折弯
 
 Plate on the film
-?
+~ 薄膜上的板材
 
 Kept up to date by the program
-?
+~ 由程序保持最新
 
 # ---- stacks
 
 The layers that go on have to be next to each other
-?
+~ 延续的各层必须相邻
 
 The rigid part has to be thicker: about {least} mm or more for {1} layers
-?
+~ 刚性区必须更厚：{1} 层约需 {least} mm 或更厚
 
 # ---- tracks
 
 The tracks are locked, or part of a group, so they stay as they are
-?
+~ 走线已锁定或属于组合，所以保持原样
 
 The tracks of {of} are locked, or part of a group, so they stay as they are
-?
+~ {of} 的走线已锁定或属于组合，所以保持原样
 
 The tracks are joined to something in the bend, so they stay as they are
-?
+~ 走线在折弯中与其他对象相连，所以保持原样
 
 The tracks of {of} are joined to something in the bend, so they stay as they are
-?
+~ {of} 的走线在折弯中与其他对象相连，所以保持原样
 
 The tracks are turned round in the bend, so they stay as they are
-?
+~ 走线在折弯中掉头，所以保持原样
 
 The tracks of {of} are turned round in the bend, so they stay as they are
-?
+~ {of} 的走线在折弯中掉头，所以保持原样
 
 There is no room in {1} to lay the tracks of all layers beside each other
-?
+~ {1} 中没有空间让所有层的走线左右错开
 
 There is no room to lay the tracks on {1} straight over {2}
-?
+~ 没有空间让 {1} 上的走线垂直穿过 {2}
 
 {what}, as there are too many for its width
-?
+~ {what}，因为走线对它的宽度来说太多
 
 {what}, as something is joined to them right beside it
-?
+~ {what}，因为紧邻处有对象与它们相连
 
 In the way: {says}
-?
+~ 被阻挡：{says}
 
 No tracks are there that could be moved
-?
+~ 那里没有可以移动的走线
 
 The tracks there are laid well already
-?
+~ 那里的走线已经布得很好
 
 Tracks where the board bends
-?
+~ 电路板折弯处的走线
 
 # ---- kind
 
 another program
-?
+~ 另一个程序
 
 # ---- lib
 
 {file} was brought along, because it has the same parts and nets
-?
+~ 已一并带入 {file}，因为它的元件和网络相同
 
 {file} belongs to the project {1}, so all of it was brought over
-?
+~ {file} 属于工程 {1}，所以已带入整个工程
 
 The file has several designs. The others are projects of their own, with their own notes, in folders of this one
-?
+~ 文件包含多个设计。其他设计各自成为工程，有各自的备注，放在本工程的子文件夹中
 
 Thousands of copper areas lie on top of each other, or the board's edge has tens of thousands of lines, so the areas have no copper yet. Filling them can take hours. Fill zones in the window does it
-?
+~ 有数千个覆铜区互相重叠，或者板边有数万条线，所以覆铜区还没有铜。填充可能需要数小时。可以在窗口中用“填充覆铜区”完成
 
 Designators that end in a letter count as unfinished here. They stay as they are, and the check of them is told so
-?
+~ 以字母结尾的位号在这里视为未完成。它们保持原样，并已告知位号检查
 
 {one} and others like it
-?
+~ {one} 以及类似的位号
 
 This file is in pcb-rnd's own form. Save it there in the form of gEDA PCB, which can be read here: File, Save as, and choose the format
-?
+~ 这个文件是 pcb-rnd 自己的格式。请在那里保存为 gEDA PCB 格式，这里可以读取：File，Save as，然后选择格式
 
 This file of gEDA PCB is damaged, or ends too early. Open it in gEDA PCB or pcb-rnd and save it again
-?
+~ 这个 gEDA PCB 文件已损坏，或者过早结束。请在 gEDA PCB 或 pcb-rnd 中打开并重新保存
 
 # ---- mod
 
 Things on layers that are not known
-?
+~ 位于未知层上的对象
 
 Arcs that are no part of a circle are made of straight pieces
-?
+~ 不属于圆的圆弧已由直线段组成
 
 The lines on the outline layer enclose nothing, so the board is as large as its drawing. The lines are on the layer for comments
-?
+~ 板框层上的线条没有围成区域，所以电路板与图纸一样大。这些线条已放到注释层
 
 The board has no layer for its outline, so it is as large as its drawing, as gEDA makes it
-?
+~ 电路板没有板框层，所以与图纸一样大，与 gEDA 的做法相同
 
 gEDA has no rules for the distance of silkscreen, so those checks of KiCad are off
-?
+~ gEDA 没有丝印间距规则，所以 KiCad 的这些检查已关闭
 
 {1} {2} mm instead of {3} mm
-?
+~ {1}：{2} mm，而不是 {3} mm
 
 distance of copper
-?
+~ 铜间距
 
 width of tracks
-?
+~ 走线宽度
 
 copper around holes
-?
+~ 孔周围的铜
 
 The board has less than its own rules ask for. The rules allow now what is there
-?
+~ 电路板小于它自己规则的要求。现在规则已允许实际的尺寸
 
 Copper reaches the edge of the board, in gEDA too, so the check of it only warns
-?
+~ 铜延伸到板边，在 gEDA 中也是如此，所以相应检查只给出警告
 
 Copper reaches holes without copper in them, in gEDA too, so the check of it only warns
-?
+~ 铜碰到非电镀孔，在 gEDA 中也是如此，所以相应检查只给出警告
 
 # ---- nets
 
 The list of nets of the file names no pin of the board, so it can't be used
-?
+~ 文件的网络列表没有包含电路板上的任何引脚，所以无法使用
 
 The file has no list of nets. What copper joins is one net now, with a name like Net-(R1-Pad1)
-?
+~ 文件没有网络列表。由铜相连的部分现在是一个网络，名称类似 Net-(R1-Pad1)
 
 {found} nets
-?
+~ {found} 个网络
 
 Pins in the list of nets that are not on the board
-?
+~ 网络列表中有、电路板上没有的引脚
 
 Nets that copper joins on the board, in the original too. The copper has the name of the first
-?
+~ 在电路板上由铜相连的多个网络，原文件中也是如此。铜使用第一个网络的名称
 
 # ---- parts
 
 Pins of a form that only pcb-rnd has are round
-?
+~ 只有 pcb-rnd 才有的引脚形状已改为圆形
 
 # ---- sheet
 
 The file is damaged or ends too early, so these lines are missing
-?
+~ 文件已损坏或过早结束，所以缺少这些行
 
 {1} lines
-?
+~ {1} 行
 
 Pages that are not beside the file
-?
+~ 不在文件旁边的图纸
 
 Several pages that are behind one symbol are side by side on one page now
-?
+~ 同一个符号对应的多张图纸，现在并排放在一张图纸上
 
 {PROGRAM} does not tell pins that give power from those that take it, so the check for power inputs without a supply is off
-?
+~ {PROGRAM} 不区分供电引脚和用电引脚，所以对没有供电的电源输入的检查已关闭
 
 {kind} ({count}) on {1}
-?
+~ {1} 上的{kind}（{count}）
 
 Shapes with a pattern of lines inside have only their outline now
-?
+~ 内部有线条图案的形状现在只有轮廓
 
 {hatched} on {1}
-?
+~ {1} 上的 {hatched}
 
 Names of nets on pages below are those of their page only, as the files of the design say nothing else. Ground and supplies are the same on all pages
-?
+~ 下级图纸上的网络名称只在各自图纸内有效，因为设计文件没有其他说明。接地和电源在所有图纸上都相同
 
 Several parts had the same name, which gEDA takes for one part. All but the first have a name of their own now
-?
+~ 多个元件同名，gEDA 会把它们视为一个元件。除第一个外，现在都有各自的名称
 
 Parts on pages below that have another name now, because a name can be there only once here
-?
+~ 下级图纸上现在改了名称的元件，因为这里每个名称只能出现一次
 
 Pictures that are not beside the file
-?
+~ 不在文件旁边的图片
 
 Buses that wires run into without an entry. They connect nothing in gEDA, so they are thick lines now
-?
+~ 导线不经入口直接接入的总线。它们在 gEDA 中不起连接作用，所以现在是粗线
 
 Supply pins that {PROGRAM} connects without showing them are now below the drawing, each with the name of its net
-?
+~ {PROGRAM} 中已连接但不显示的电源引脚，现在位于图的下方，并各自标有网络名称
 
 Things that are said about wires and do not show
-?
+~ 关于导线的说明，但不会显示
 
 Pins of a box that nothing on the page behind it has
-?
+~ 方框的引脚，在其对应的图纸上没有任何对象
 
 {1} of {name}
-?
+~ {name} 的 {1}
 
 Ports of a page that its box has no pin for
-?
+~ 图纸的端口，在其方框上没有引脚
 
 # ---- shelf
 
 Frames of pages that are not beside the file. With {PROGRAM} on this computer, or the .sym file beside the schematic, they come in too
-?
+~ 不在文件旁边的图框。如果这台电脑上有 {PROGRAM}，或者原理图旁边有 .sym 文件，也会带入
 
 Symbols that are neither in the file, beside it nor known here. They are boxes with pins where wires end, so check them. With {PROGRAM} or Lepton EDA on this computer, or the .sym file beside the schematic, they come in as they are
-?
+~ 既不在文件中，也不在文件旁边，这里也不认识的符号。它们显示为方框，在导线端点处有引脚，所以请检查。如果这台电脑上有 {PROGRAM} 或 Lepton EDA，或者原理图旁边有 .sym 文件，就会按原样带入
 
 Common symbols of {PROGRAM} that are neither beside the file nor on this computer. They are drawn as they are known here, with their pins in the same places
-?
+~ {PROGRAM} 的常用符号，既不在文件旁边，也不在这台电脑上。它们按这里已知的样子绘制，引脚位置相同
 
 # ---- build
 
 {file} is copper, front
-?
+~ {file} 是铜层，正面
 
 {file} is copper, back
-?
+~ {file} 是铜层，背面
 
 {file} is copper, inside
-?
+~ {file} 是铜层，内层
 
 {file} is solder mask, front
-?
+~ {file} 是阻焊，正面
 
 {file} is solder mask, back
-?
+~ {file} 是阻焊，背面
 
 {file} is solder paste, front
-?
+~ {file} 是锡膏，正面
 
 {file} is solder paste, back
-?
+~ {file} 是锡膏，背面
 
 {file} is silkscreen, front
-?
+~ {file} 是丝印，正面
 
 {file} is silkscreen, back
-?
+~ {file} 是丝印，背面
 
 Which layer each file is
-?
+~ 每个文件对应的层
 
 Nothing says what these files show, so each is on a layer of its own
-?
+~ 没有说明这些文件显示什么，所以每个文件各占一层
 
 These files can't be read
-?
+~ 无法读取这些文件
 
 Something in these files is not understood
-?
+~ 这些文件中有无法识别的内容
 
 The names of the inner layers don't say their order, so it is a guess. Check it
-?
+~ 内层的名称没有说明顺序，所以顺序为猜测。请核对
 
 The numbers in these drill files are not what they say, as the holes missed all pads. They are read so that they fit
-?
+~ 这些钻孔文件中的数字与其声明不符，因为孔没有落在任何焊盘上。已按能对上的方式读取
 
 These files start at another place than the copper. They were moved to where the pads are
-?
+~ 这些文件的起点与铜层不同。已把它们移到焊盘所在的位置
 
 The holes in these files don't fit to the pads
-?
+~ 这些文件中的孔与焊盘对不上
 
 The board itself is among these files. Unpacked and opened, it has more to say than files for a factory
-?
+~ 电路板本身就在这些文件中。解压并打开它，比给工厂的文件包含更多信息
 
 These files are no part of a board
-?
+~ 这些文件不属于电路板
 
 Something in the drill files is not understood
-?
+~ 钻孔文件中有无法识别的内容
 
 {1}: {f}
-?
+~ {1}：{f}
 
 There is no drill file, so the board has no holes and nothing joins its layers
-?
+~ 没有钻孔文件，所以电路板没有孔，各层之间也没有连接
 
 The drill files don't say which holes are plated. Holes in a larger pad are taken for plated ones
-?
+~ 钻孔文件没有说明哪些孔是电镀孔。在较大焊盘中的孔视为电镀孔
 
 No file has the outline of the board, so it is a rectangle around all copper
-?
+~ 没有文件包含电路板的板框，所以板框为包围所有铜的矩形
 
 Where the outline of the board is from
-?
+~ 电路板板框的来源
 
 The files don't know the parts, so each pad stands for itself
-?
+~ 文件不包含元件信息，所以每个焊盘都是独立的
 
 The files don't name all nets. They were found by the copper that touches and have names such as N1
-?
+~ 文件没有给出所有网络的名称。网络由相接触的铜得出，名称类似 N1
 
 The copper of these nets touches
-?
+~ 这些网络的铜互相接触
 
 Copper areas are as in the files. Pouring them again changes them, as nobody knows the distances they were made with
-?
+~ 覆铜区与文件中一致。重新铺铜会改变它们，因为不知道当初使用的间距
 
 Files for a factory have no schematic, and no rules for distances and widths
-?
+~ 给工厂的文件没有原理图，也没有间距和宽度的规则
 
 # ---- drill
 
 it is no text, so it is no drill file or it is damaged
-?
+~ 它不是文本，所以不是钻孔文件，或者已损坏
 
 it asks for more holes than any board has, so it is damaged
-?
+~ 它要求的孔比任何电路板都多，所以已损坏
 
 the end of the drill file is missing, so there may be more holes
-?
+~ 钻孔文件缺少结尾，所以可能还有更多的孔
 
 some characters in the drill file are damaged
-?
+~ 钻孔文件中有些字符已损坏
 
 “{start}” is not understood
-?
+~ 无法识别“{start}”
 
 a pattern is repeated without end
-?
+~ 有一个图案无限重复
 
 some numbers in the drill file are damaged
-?
+~ 钻孔文件中有些数字已损坏
 
 the size of tool {t} is missing, so its holes are
-?
+~ 缺少刀具 {t} 的尺寸，所以也缺少它的孔
 
 holes come before any tool
-?
+~ 在选择刀具之前就出现了孔
 
 # ---- macros
 
 a macro has “{1}”, which is no shape
-?
+~ 有一个宏包含“{1}”，它不是形状
 
 a macro has a shape of the unknown kind {n}
-?
+~ 有一个宏包含未知类型 {n} 的形状
 
 a macro has a shape without all of its numbers
-?
+~ 有一个宏包含的形状缺少部分数字
 
 a macro has an outline without all of its corners
-?
+~ 有一个宏包含的轮廓缺少部分角点
 
 # ---- model
 
 {n} things lie almost a metre away or more, which no board does, so they are left out
-?
+~ 有 {n} 个对象在近一米或更远处，任何电路板都不会这样，所以没有带入
 
 # ---- odb
 
 {bad} features could not be read
-?
+~ 无法读取 {bad} 个图形要素
 
 {file}: {x}
-?
+~ {file}：{x}
 
 nobody described the shape {n}, so it is missing
-?
+~ 形状 {n} 没有定义，所以缺失
 
 # ---- open
 
 The files are for a factory, but nothing is drawn in them
-?
+~ 文件是给工厂的，但里面没有绘制任何内容
 
 # ---- pack
 
 more than {MOST_FILES} files are packed in it
-?
+~ 其中打包了超过 {MOST_FILES} 个文件
 
 it is too large once it is unpacked
-?
+~ 解压后太大
 
 {name} cannot be unpacked: {e}
-?
+~ 无法解压 {name}：{e}
 
 {own} in {name} cannot be unpacked: {e}
-?
+~ 无法解压 {name} 中的 {own}：{e}
 
 {name} cannot be unpacked: it is damaged
-?
+~ 无法解压 {name}：它已损坏
 
 it is too large
-?
+~ 它太大
 
 # ---- plot
 
 it is no text, so it is no Gerber file or it is damaged
-?
+~ 它不是文本，所以不是 Gerber 文件，或者已损坏
 
 the file ends in the middle of a command
-?
+~ 文件在一条命令的中间结束
 
 the end of the file is missing, so there may be more to it
-?
+~ 文件缺少结尾，所以可能还有更多内容
 
 a block of shapes has no end
-?
+~ 有一个形状块没有结尾
 
 “{c}” is no command
-?
+~ “{c}”不是命令
 
 “{other}” is no unit
-?
+~ “{other}”不是单位
 
 a turn without its angle
-?
+~ 有旋转但没有角度
 
 a scale without its number
-?
+~ 有缩放但没有数值
 
 a picture that is stretched in one direction only is shown as it was before
-?
+~ 只在一个方向拉伸的图按拉伸前显示
 
 a part of the picture is in another file, “{1}”
-?
+~ 图的一部分在另一个文件“{1}”中
 
 the command “{name}” is not known
-?
+~ 命令“{name}”未知
 
 the number of digits is missing in the head
-?
+~ 文件头中缺少数字位数
 
 an aperture without a number, “{text}”
-?
+~ 有一个没有编号的光圈，“{text}”
 
 the shape “{name}” is not described
-?
+~ 形状“{name}”没有定义
 
 it asks for more shapes than any board has, so it is damaged
-?
+~ 它要求的形状比任何电路板都多，所以已损坏
 
 it has blocks inside blocks without an end, so it is damaged
-?
+~ 它包含无限嵌套的块，所以已损坏
 
 a block of shapes ends that never began
-?
+~ 有一个形状块只有结尾，没有开头
 
 some characters are damaged
-?
+~ 有些字符已损坏
 
 “D{value}” is no command
-?
+~ “D{value}”不是命令
 
 the command “G{n}” is not known
-?
+~ 命令“G{n}”未知
 
 nothing says how many digits the numbers have, so 2 before and 4 after the point were taken
-?
+~ 没有说明数字有几位，所以按小数点前 2 位、后 4 位处理
 
 some numbers are too long or damaged
-?
+~ 有些数字太长或已损坏
 
 some arcs do not end on their circle
-?
+~ 有些圆弧的终点不在圆上
 
 a line comes before any aperture
-?
+~ 在选择光圈之前就出现了线条
 
 the aperture D{t} is not described
-?
+~ 光圈 D{t} 没有定义
 
 a line cannot be drawn with a block of shapes
-?
+~ 不能用形状块绘制线条
 
 a shape comes before any aperture
-?
+~ 在选择光圈之前就出现了形状
 
 # ---- set
 
 {1}: {fault}
-?
+~ {1}：{fault}
 
 # ---- on_board
 
 The manufacturer cuts along the drawing on Edge.Cuts, so it has to go all the way around. Drag the ends together where it is open.
-?
+~ 制造商沿 Edge.Cuts 上的图形切割，所以它必须完整围成一圈。请在断开处把端点拖到一起。
 
 The board's edge is not closed
-?
+~ 板边没有闭合
 
 The drawing on Edge.Cuts is where the manufacturer cuts the board. Any closed shape will do.
-?
+~ Edge.Cuts 上的图形就是制造商切割电路板的位置。任何闭合的形状都可以。
 
 Draw an edge, {1} × {2} mm
-?
+~ 绘制板边，{1} × {2} mm
 
 The board has no edge yet
-?
+~ 电路板还没有板边
 
 It lies outside the edge. Drag it onto the board, close to the parts it is connected to.
-?
+~ 它在板边之外。请把它拖到电路板上，靠近与它相连的元件。
 
 {1} parts are not on the board yet
-?
+~ 还有 {1} 个元件不在电路板上
 
 They lie outside the edge. Drag them onto the board. Start with those that must be at one place, such as connectors.
-?
+~ 它们在板边之外。请把它们拖到电路板上。先放必须在固定位置的元件，例如连接器。
 
 {1} is not on the board yet
-?
+~ {1} 还不在电路板上
 
 {1} and {2} overlap
-?
+~ {1} 与 {2} 重叠
 
 Each part has a courtyard, the room that it and the soldering need. These two share some of it, so they may not fit next to each other.
-?
+~ 每个元件都有元件外框，即元件本身和焊接所需的空间。这两个元件共用了一部分，所以可能无法并排放下。
 
 {1} parts stand closer than their courtyards
-?
+~ {1} 个元件之间的距离小于元件外框
 
 A courtyard is the room that a part and the soldering need. On dense boards parts often share it. Ask who puts the parts on whether that is fine.
-?
+~ 元件外框是元件本身和焊接所需的空间。在密集的电路板上，元件常常共用它。请询问负责贴装的厂家是否可行。
 
 # ---- on_page
 
 The motor goes here, and nothing is connected yet. One click draws a plug for each motor, and one for the wires that steer them.
-?
+~ 电机接在这里，目前还没有连接任何东西。点击一次即可为每个电机绘制一个插座，并为控制电机的导线绘制一个插座。
 
 One click draws a plug for each motor, and one for the wires that steer them.
-?
+~ 点击一次即可为每个电机绘制一个插座，并为控制电机的导线绘制一个插座。
 
 The chip makes the voltage at this pin itself. It wants a capacitor here and nothing else.
-?
+~ 这个引脚上的电压由芯片自己产生。这里只需要一个电容，不需要其他元件。
 
 The current of the motor goes on to ground here, and nothing is connected to it.
-?
+~ 电机的电流从这里流向接地，但这里没有连接任何东西。
 
 The chip takes its power there, and nothing is connected to it.
-?
+~ 芯片从这里取电，但这里没有连接任何东西。
 
 The chip takes its power there. {why}.
-?
+~ 芯片从这里取电。{why}。
 
 The chip looks at this pin when it starts, so nothing else should pull at it. Take another pin for a wire, and mark this one as unused.
-?
+~ 芯片启动时会读取这个引脚，所以不应有其他元件拉动它。请用另一个引脚接线，并把这个引脚标记为不使用。
 
 {1} has nowhere to keep its program
-?
+~ {1} 没有地方存放程序
 
 This processor has no memory of its own for it. It starts from a flash chip on its QSPI pins, and there is none yet.
-?
+~ 这款处理器没有自带程序存储器。它从 QSPI 引脚上的闪存芯片启动，而现在还没有这颗芯片。
 
 No program can get into {1}
-?
+~ 程序无法写入 {1}
 
 It comes in through {pins}, and nothing is connected there. A small plug is enough, for {tool}.
-?
+~ 程序通过 {pins} 写入，但那里没有连接任何东西。一个小插座就够了，用于 {tool}。
 
 {pins} and {last}
-?
+~ {pins} 和 {last}
 
 It needs none
-?
+~ 不需要电阻
 
 {1} never wakes up
-?
+~ {1} 永远不会唤醒
 
 Its pin {1} has to be high, or no motor ever turns. Join it to the supply of the logic, or to a pin that steers it.
-?
+~ 它的引脚 {1} 必须为高电平，否则电机不会转动。请把它连接到逻辑电源，或者连接到控制它的引脚。
 
 {1} at pin {2} can stop {3} from starting
-?
+~ 引脚 {2} 上的 {1} 可能使 {3} 无法启动
 
 {1} looks at this pin when it starts. If {2} or a resistor pulls at it then, no program gets in. Any other free pin does the same job.
-?
+~ {1} 启动时会读取这个引脚。如果此时 {2} 或某个电阻拉动它，就无法写入程序。任何其他空闲引脚都能完成同样的工作。
 
 Mark all {1} of {2}
-?
+~ 标记 {2} 的全部 {1}
 
 Pin {1} of {2} is open
-?
+~ {2} 的引脚 {1} 未连接
 
 Nothing is connected to it. Draw a wire to it, or mark it as unused if that is what you want.
-?
+~ 它没有连接任何东西。请绘制一根导线连接它；如果本来就不用，请标记为不使用。
 
 Mark as unused
-?
+~ 标记为不使用
 
 Two outputs meet on {1}
-?
+~ {1} 上有两个输出相接
 
 {1} and {2} both drive this net. When one says high and the other low, a large current flows between them.
-?
+~ {1} 和 {2} 都驱动这个网络。当一个输出高电平、另一个输出低电平时，它们之间会流过很大的电流。
 
 Current goes back through ground to where it came from, but no connector, battery or regulator is on {name}.
-?
+~ 电流经接地流回它的来源，但 {name} 上没有连接器、电池或稳压器。
 
 {name} reaches no connector
-?
+~ {name} 没有连到任何连接器
 
 {1} takes power from {name}, but no connector, battery or regulator is on this net.
-?
+~ {1} 从 {name} 取电，但这个网络上没有连接器、电池或稳压器。
 
 Nothing feeds {name}
-?
+~ {name} 没有供电来源
 
 {1} needs {2}
-?
+~ {1} 需要 {2}
 
 Nothing runs from {1}
-?
+~ 没有元件使用 {1} 供电
 
 It makes {1} V, but {other}. Take a regulator that makes that, or connect a chip for {2} V to this one.
-?
+~ 它产生 {1} V，但 {other}。请选用能产生该电压的稳压器，或者把 {2} V 的芯片连接到它。
 
 It makes {1} V, but no chip is connected to its output. Connect the ones that run from that.
-?
+~ 它产生 {1} V，但没有芯片连接到它的输出。请把使用该电压的芯片连接上去。
 
 {reference} has no power pins on the page
-?
+~ {reference} 在图纸上没有电源引脚
 
 They are a symbol of their own, which is still missing. Without it the chip gets no power.
-?
+~ 它们是一个单独的符号，现在还缺少它。没有它，芯片就得不到供电。
 
 Add its power pins
-?
+~ 添加它的电源引脚
 
 {1} is bridged
-?
+~ {1} 被短接
 
 Both of its pins are on the same net, so no current goes through it. Look for a wire that touches another one.
-?
+~ 它的两个引脚在同一个网络上，所以没有电流流过它。请查找是否有导线碰到了另一根导线。
 
 {1} has no number yet
-?
+~ {1} 还没有编号
 
 The board finds each part by its name, such as R1.
-?
+~ 电路板按位号查找每个元件，例如 R1。
 
 Two parts are called {1}
-?
+~ 有两个元件都叫 {1}
 
 Each part needs a name of its own. Rename one with E.
-?
+~ 每个元件都需要自己的位号。按 E 重命名其中一个。
 
 Select it and press V to type one, such as {example}.
-?
+~ 选择它并按 V 输入，例如 {example}。
 
 {1} has no value yet
-?
+~ {1} 还没有值
 
 A resistor is counted in ohms, such as 330 or 10k. Values with u, n or p belong to a capacitor or a coil.
-?
+~ 电阻的单位是欧姆，例如 330 或 10k。带 u、n 或 p 的值属于电容或电感。
 
 {name} is a resistor, and {value} is no value for one
-?
+~ {name} 是电阻，而 {value} 不是电阻的值
 
 A capacitor is counted in farads, such as 100n or 10u. Values with k or M belong to a resistor.
-?
+~ 电容的单位是法拉，例如 100n 或 10u。带 k 或 M 的值属于电阻。
 
 {name} is a capacitor, and {value} is no value for one
-?
+~ {name} 是电容，而 {value} 不是电容的值
 
 Capacitors are tiny, so a letter says how small: {value}p, {value}n or {value}u. Without one it is read as {value}p.
-?
+~ 电容值很小，所以要用字母表示数量级：{value}p、{value}n 或 {value}u。不写字母则按 {value}p 读取。
 
 {name} has {value} without a letter behind it
-?
+~ {name} 的值是 {value}，后面没有字母
 
 The footprint is the copper and outline that the part gets on the board. Select the part and press Shift P to choose one.
-?
+~ 封装是元件在电路板上的铜和轮廓。选择该元件并按 Shift P 选择封装。
 
 {1} has no footprint
-?
+~ {1} 没有封装
 
 # ---- path
 
 {left} to look at
-?
+~ {left}待查看
 
 1 tip
-?
+~ 1 条提示
 
 {n} tips
-?
+~ {n} 条提示
 
 complete
-?
+~ 完整
 
 all on the board
-?
+~ 全部在电路板上
 
 all in place
-?
+~ 全部就位
 
 all connected
-?
+~ 全部已连接
 
 nothing found
-?
+~ 没有发现问题
 
 files ready
-?
+~ 文件已就绪
 
 1 pin open
-?
+~ 1 个引脚未连接
 
 {n} pins open
-?
+~ {n} 个引脚未连接
 
 1 value missing
-?
+~ 缺少 1 个值
 
 {n} values missing
-?
+~ 缺少 {n} 个值
 
 {left} to connect
-?
+~ {left}待连接
 
 {left} to go
-?
+~ 剩余 {left}
 
 1 problem
-?
+~ 1 个问题
 
 {n} problems
-?
+~ {n} 个问题
 
 not run yet
-?
+~ 尚未运行
 
 Place the first part
-?
+~ 放置第一个元件
 
 A schematic says which parts there are and what is connected to what. Search for a part, such as LED or USB, and click where it should go.
-?
+~ 原理图说明有哪些元件，以及它们如何互相连接。搜索一个元件，例如 LED 或 USB，然后点击要放置的位置。
 
 Connect the pads with tracks
-?
+~ 用走线连接焊盘
 
 Thin lines show which pads still belong together. Copper has to join them, on the front, on the back, or on both with vias in between.
-?
+~ 细线显示哪些焊盘还需要连接。必须用铜把它们连起来：在正面、在背面，或者两面都用并以过孔相连。
 
 Check the whole board
-?
+~ 检查整块电路板
 
 This looks for everything that a manufacturer would send back, such as copper that is too close to other copper.
-?
+~ 这会查找制造商会退回的所有问题，例如铜离其他铜太近。
 
 Get the files for the manufacturer
-?
+~ 获取给制造商的文件
 
 One folder with everything that a board house asks for: copper, holes, mask, silkscreen and where the parts go.
-?
+~ 一个文件夹，包含 PCB 制造商需要的全部内容：铜、孔、阻焊、丝印以及元件的位置。
 
 Updating the board puts it at its side, with its connections. It also takes over every other change from the schematic.
-?
+~ 更新电路板会把它放在电路板旁边，并带上它的连接。同时还会带入原理图中的所有其他更改。
 
 Updating the board puts them at its side, with their connections. It also takes over every other change from the schematic.
-?
+~ 更新电路板会把它们放在电路板旁边，并带上它们的连接。同时还会带入原理图中的所有其他更改。
 
 Bring the parts to the board
-?
+~ 把元件带到电路板上
 
 {one} is on the board, but no longer in the schematic
-?
+~ {one} 在电路板上，但已不在原理图中
 
 {a} and {b} are on the board, but no longer in the schematic
-?
+~ {a} 和 {b} 在电路板上，但已不在原理图中
 
 {a} and {n} others are on the board, but no longer in the schematic
-?
+~ {a} 和另外 {n} 个在电路板上，但已不在原理图中
 
 The factory would still fit it. Updating takes it off.
-?
+~ 工厂仍会装配它。更新会把它移除。
 
 The factory would still fit them. Updating takes them off.
-?
+~ 工厂仍会装配它们。更新会把它们移除。
 
 The board is behind the schematic
-?
+~ 电路板落后于原理图
 
 {r} has the footprint {new} in the schematic, but still {old} on the board
-?
+~ {r} 在原理图中的封装是 {new}，但在电路板上仍是 {old}
 
 {1} and {2} have other footprints in the schematic
-?
+~ {1} 和 {2} 在原理图中的封装不同
 
 {1} and {2} others have other footprints in the schematic
-?
+~ {1} 和另外 {2} 个在原理图中的封装不同
 
 Updating brings it over.
-?
+~ 更新会把它带过来。
 
 {r} is {new} in the schematic, but still {old} on the board
-?
+~ {r} 在原理图中是 {new}，但在电路板上仍是 {old}
 
 {1} and {2} have other values in the schematic
-?
+~ {1} 和 {2} 在原理图中的值不同
 
 {1} and {2} others have other values in the schematic
-?
+~ {1} 和另外 {2} 个在原理图中的值不同
 
 The list of parts to buy goes by the board. Updating brings it over.
-?
+~ 采购清单以电路板为准。更新会把它带过来。
 
 {one} is connected in another way in the schematic
-?
+~ {one} 在原理图中的连接不同
 
 {a} and {b} are connected in another way in the schematic
-?
+~ {a} 和 {b} 在原理图中的连接不同
 
 {a} and {n} others are connected in another way in the schematic
-?
+~ {a} 和另外 {n} 个在原理图中的连接不同
 
 # ---- room
 
 Ceramic capacitors of size {size_name} end at about {holds} for {volts}.
-?
+~ {size_name} 尺寸的陶瓷电容在 {volts} 下最大约为 {holds}。
 
 Ceramic capacitors of size {size_name} end at about {holds}.
-?
+~ {size_name} 尺寸的陶瓷电容最大约为 {holds}。
 
 Take one in a can, "Capacitor +", and mind its + side.
-?
+~ 请改用铝壳电容“Capacitor +”，并注意它的 + 极。
 
 Its footprint is for a can {wide} mm wide. Common ones hold up to {holds} at {volts}.
-?
+~ 它的封装用于宽 {wide} mm 的铝壳电容。在 {volts} 下，常见的最大为 {holds}。
 
 Its footprint is for a can {wide} mm wide. Common ones hold up to {holds}.
-?
+~ 它的封装用于宽 {wide} mm 的铝壳电容。常见的最大为 {holds}。
 
 Resistors of size {name} take {usual} W, special ones up to {most} W. Above that they burn.
-?
+~ {name} 尺寸的电阻可承受 {usual} W，特殊型号最高 {most} W。超过就会烧毁。
 
 {1} is too small for {2}
-?
+~ {1} 对 {2} 来说太小
 
 Take {1}
-?
+~ 改用 {1}
 
 # ---- advice
 
 a store of charge for the whole supply
-?
+~ 为整路电源储存电荷
 
 feeds the short bursts of current that the chip takes; put it right at the pin
-?
+~ 提供芯片短时所需的脉冲电流；请紧靠引脚放置
 
 keeps the line high while nothing drives it
-?
+~ 在没有驱动时使该线保持高电平
 
 keeps the line low while nothing drives it, or sets a current
-?
+~ 在没有驱动时使该线保持低电平，或设定电流
 
 limits the current or softens the edges of the signal
-?
+~ 限制电流，或使信号边沿变缓
 
 takes noise off the pin
-?
+~ 滤除引脚上的噪声
 
 lets changes pass and keeps steady voltages apart
-?
+~ 让变化的信号通过，隔离直流电压
 
 stores energy or keeps noise back
-?
+~ 储存能量或阻挡噪声
 
 protects the pin or gives the current a way
-?
+~ 保护引脚，或为电流提供通路
 
 shows the state of the pin
-?
+~ 显示引脚的状态
 
 the clock of the chip
-?
+~ 芯片的时钟
 
 {of} open design|{of} open designs
-?
+~ {of} 个开源设计
 
 {with} of {designs} with this chip have it
-?
+~ 在采用这款芯片的 {designs}中，有 {with} 个使用它
 
 {with} of {designs} with a chip of this family have it
-?
+~ 在采用同系列芯片的 {designs}中，有 {with} 个使用它
 
 {with} of {designs} with a pin of this name have it
-?
+~ 在有同名引脚的 {designs}中，有 {with} 个使用它
 
 usual for such pins, but no open design with this one was counted
-?
+~ 这类引脚通常如此，但没有统计到采用这款芯片的开源设计
 
 # ---- before
 
 {plug} isn't in the schematic with these pins. Bring the board and the schematic together first
-?
+~ 原理图中没有带这些引脚的 {plug}。请先使电路板与原理图一致
 
 the pins of {plug} are on more than one page
-?
+~ {plug} 的引脚分布在多张图纸上
 
 the pins of {plug} aren't connected in the schematic
-?
+~ {plug} 的引脚在原理图中没有连接
 
 the pins of {plug} are connected in another way in the schematic than on the board
-?
+~ {plug} 的引脚在原理图中的连接与电路板上不同
 
 another part sits right on a pin of {plug}. Draw a wire between them first
-?
+~ 另一个元件直接接在 {plug} 的引脚上。请先在它们之间绘制一根导线
 
 the net at {plug} has no name on this page. Put a label on it first
-?
+~ {plug} 处的网络在这张图纸上没有名称。请先为它放置标签
 
 there is no room for it on the page. Take a larger page, or move something
-?
+~ 图纸上没有空间放它。请换用更大的图纸，或者移动一些对象
 
 Add an EMI filter
-?
+~ 添加 EMI 滤波器
 
 # ---- feed
 
 {chip} can run from {1} ({2} V), but there is no room to draw that. Move them apart, or draw a wire
-?
+~ {chip} 可以由 {1}（{2} V）供电，但没有空间绘制。请把它们移开，或者绘制一根导线
 
 Connect to ground
-?
+~ 连接到接地
 
 there is no room for ground beside the pin
-?
+~ 引脚旁没有空间放置接地
 
 ground has to reach the place where the power comes in
-?
+~ 接地必须连到供电进入的地方
 
 there is no room on the page
-?
+~ 图纸上没有空间
 
 Add a connector for the power
-?
+~ 添加供电连接器
 
 # ---- battery
 
 The battery of {own} also fits into {1}, which has the same plug
-?
+~ {own} 的电池也能插入 {1}，两者的插头相同
 
 A battery with plus and minus swapped at {own} reaches {1} with nothing in between
-?
+~ 在 {own} 接入正负极接反的电池时，会直接连到 {1}，中间没有任何保护
 
 # ---- mod
 
 each of the two needs a pin of its own that selects it
-?
+~ 两者各需要一个自己的选择引脚
 
 {1} runs on {v} V and {2} on {w} V: check that both can take the other's level, or shift it
-?
+~ {1} 使用 {v} V，{2} 使用 {w} V：请检查两者是否都能承受对方的电平，否则请加电平转换
 
 {1} was picked to select {2} because it is free and near; any other free pin works too
-?
+~ 选用 {1} 来选择 {2}，因为它空闲且距离近；任何其他空闲引脚也可以
 
 {1} still needs a pin that selects it
-?
+~ {1} 还需要一个用于选择它的引脚
 
 no free pin for {1}
-?
+~ 没有空闲引脚给 {1}
 
 TX goes to RX. If {1} names its pins from this board's side, they must not cross
-?
+~ TX 接 RX。如果 {1} 的引脚名称是从这块电路板的角度命名的，则不能交叉
 
 # ---- slips
 
 Lines of an interface are swapped
-?
+~ 接口的线接反了
 
 I2C line without a pull-up resistor
-?
+~ I2C 线没有上拉电阻
 
 Signal with a higher voltage than the chip runs on
-?
+~ 信号电压高于芯片的供电电压
 
 The battery fits into another socket
-?
+~ 电池也能插入另一个插座
 
 A battery the wrong way round is not stopped
-?
+~ 电池接反时没有保护
 
 Exchange the two wires at one of the chips.
-?
+~ 请在其中一颗芯片处对调这两根导线。
 
 Chips only pull these lines down. Put one resistor from each line to the supply, 4.7k is usual.
-?
+~ 芯片只能把这些线拉低。请在每根线与电源之间各放一个电阻，通常为 4.7k。
 
 Look up in the datasheet whether the pin takes this voltage. If not, put a level shifter or a divider in between.
-?
+~ 请查阅数据手册，确认该引脚能否承受这个电压。如果不能，请在中间加电平转换器或分压电路。
 
 Take another kind of connector for one of them, or one with more pins.
-?
+~ 请为其中一个换用另一种连接器，或者换用引脚更多的连接器。
 
 Plugs with batteries are sold with both orders of the wires. Put a fuse behind the plug, and a circuit that is made to block a swapped battery. Where a charger is on the same line, a single transistor is not enough.
-?
+~ 市售电池插头的两种线序都有。请在插座后面放置保险丝，以及专门用于阻断反接电池的电路。如果同一路上有充电器，单个晶体管是不够的。
 
 {a} of {of_a} is connected to {b} of {of_b}. They look swapped for {bus}
-?
+~ {of_a} 的 {a} 连接到 {of_b} 的 {b}。对于 {bus}，看起来接反了
 
 {a} of {of_a}, which can only be {own}, is connected to {b} of {of_b}. They look swapped for {bus}
-?
+~ {of_a} 的 {a} 只能是 {own}，它连接到 {of_b} 的 {b}。对于 {bus}，看起来接反了
 
 {a} of {of_a} is connected to {b} of {of_b}, which can only be {other}. They look swapped for {bus}
-?
+~ {of_a} 的 {a} 连接到 {of_b} 的 {b}，后者只能是 {other}。对于 {bus}，看起来接反了
 
 {a} of {of_a}, which can only be {own}, is connected to {b} of {of_b}, which can only be {other}. They look swapped for {bus}
-?
+~ {of_a} 的 {a} 只能是 {own}，它连接到 {of_b} 的 {b}，后者只能是 {other}。对于 {bus}，看起来接反了
 
 {1} of {2} sends {v} V to {3} of {4}, which runs on {w} V
-?
+~ {2} 的 {1} 向 {4} 的 {3} 输出 {v} V，而后者使用 {w} V
 
 Nothing pulls the I2C line {what} up
-?
+~ 没有元件上拉 I2C 线 {what}
 
 {1} of {2} is pulled up to {v} V, but the chip runs on {w} V
-?
+~ {2} 的 {1} 上拉到 {v} V，而芯片使用 {w} V
 
 # ---- memory
 
 Add the memory for the program
-?
+~ 添加程序存储器
 
 Add a memory
-?
+~ 添加存储器
 
 Connect the memory
-?
+~ 连接存储器
 
 # ---- pair
 
 There is no net {net}
-?
+~ 没有网络 {net}
 
 Both are the same net. A pair needs two
-?
+~ 两者是同一个网络。差分对需要两个网络
 
 The name of a pair is one word, such as USB
-?
+~ 差分对的名称是一个单词，例如 USB
 
 There are nets {n}_P or {n}_N already. Take another name
-?
+~ 网络 {n}_P 或 {n}_N 已经存在。请换一个名称
 
 The names {1} and {2} would join other nets here
-?
+~ 名称 {1} 和 {2} 会在这里与其他网络相连
 
 {shown} is a bus. Choose two single nets
-?
+~ {shown} 是总线。请选择两个单独的网络
 
 {shown} is a supply and can't be half of a pair
-?
+~ {shown} 是电源，不能作为差分对的一半
 
 {shown} is part of a bus, which gives it its name
-?
+~ {shown} 属于总线，它的名称由总线决定
 
 # ---- place
 
 the pin is not on the page
-?
+~ 该引脚不在图纸上
 
 it depends on what the signal goes to
-?
+~ 取决于信号连接到什么
 
 it goes with the other half of the divider
-?
+~ 它与分压电路的另一半配套
 
 it is not clear which supply it goes to
-?
+~ 不清楚它属于哪路电源
 
 the other pin is not on the page
-?
+~ 另一个引脚不在图纸上
 
 Add parts around a chip
-?
+~ 添加芯片周边元件
 
 this would join other nets
-?
+~ 这会与其他网络相连
 
 # ---- plugs
 
 Bring pins out to plugs
-?
+~ 把引脚引到插座
 
 Draw the plug for the program
-?
+~ 绘制程序下载插座
 
 # ---- ports
 
 Connect the supplies
-?
+~ 连接电源
 
 # ---- rail
 
 {last} runs from {1} ({2} V)
-?
+~ {last} 由 {1}（{2} V）供电
 
 {1} and {last} run from {2} ({3} V)
-?
+~ {1} 和 {last} 由 {2}（{3} V）供电
 
 {what}, though {other} ({volts} V) fits too
-?
+~ {what}，不过 {other}（{volts} V）也合适
 
 # ---- rules
 
 keeps the chip out of reset; without it, it may not start
-?
+~ 使芯片脱离复位；没有它，芯片可能无法启动
 
 lets the supply settle before the chip starts
-?
+~ 让电源在芯片启动前稳定下来
 
 keeps the chip out of reset while nothing pulls this pin down
-?
+~ 在没有元件拉低这个引脚时，使芯片脱离复位
 
 holds reset for a moment at power-up and swallows spikes
-?
+~ 上电时短暂保持复位，并吸收尖峰
 
 switches the chip on by itself; an open enable pin is undefined
-?
+~ 使芯片自动开启；使能引脚悬空时状态不确定
 
 keeps the chip off until something switches it on
-?
+~ 在有元件开启芯片之前使它保持关闭
 
 feeds the driver of the upper switch
-?
+~ 为上管的驱动器供电
 
 makes the chip start its own program and not the loader
-?
+~ 使芯片启动自己的程序，而不是下载程序
 
 I2C parts only pull down, so each line needs one pull-up
-?
+~ I2C 元件只能拉低，所以每根线都需要一个上拉电阻
 
 this output only pulls down, so something has to pull it up
-?
+~ 这个输出只能拉低，所以必须有元件把它拉高
 
 tells a USB-C source to switch its 5 V on; each CC pin needs its own
-?
+~ 告诉 USB-C 电源开启 5 V；每个 CC 引脚都需要自己的电阻
 
 ends the bus, only on the two outermost boards
-?
+~ 总线终端电阻，只用在最两端的两块电路板上
 
 carries charge from one pin to the other
-?
+~ 在两个引脚之间搬运电荷
 
 the clock that keeps the time
-?
+~ 用于计时的时钟
 
 the main clock; the datasheet names the frequency
-?
+~ 主时钟；频率见数据手册
 
 loads the crystal: twice its load capacitance less the few pF of the tracks
-?
+~ 晶振的负载电容：为其标称负载电容的两倍，减去走线的几 pF
 
 keeps the reference quiet
-?
+~ 使基准电压保持安静
 
 the regulator inside the chip needs it to be stable
-?
+~ 芯片内部的稳压器需要它才能稳定
 
 holds the voltage for the upper switches, above that of the motor
-?
+~ 保持上管所需的电压，它高于电机的电压
 
 this line is only ever pulled down, so it needs one pull-up
-?
+~ 这根线只会被拉低，所以需要一个上拉电阻
 
 takes noise out of the reference inside the chip
-?
+~ 滤除芯片内部基准电压的噪声
 
 sets how slowly the output comes up
-?
+~ 设定输出上升的快慢
 
 keeps the control loop from swinging
-?
+~ 防止控制环路振荡
 
 the lower half of the divider that sets the output voltage
-?
+~ 设定输出电压的分压电路的下半部分
 
 the upper half of the divider that sets the output voltage
-?
+~ 设定输出电压的分压电路的上半部分
 
 the coil of the converter; its size follows from voltages, current and frequency
-?
+~ 转换器的电感；大小由电压、电流和频率决定
 
 carries the coil's current while the switch is off, if the chip has no lower switch
-?
+~ 如果芯片没有下管，在开关断开时承载电感的电流
 
 sets a current, limit or frequency; the datasheet has the formula
-?
+~ 设定电流、限值或频率；公式见数据手册
 
 keeps the chip off the bus until the controller has started
-?
+~ 在控制器启动之前，使芯片不占用总线
 
 an open hold or write-protect pin can stop the memory
-?
+~ 保持引脚或写保护引脚悬空时，可能使存储器停止工作
 
 the lines of an SD card must not float while no card is in
-?
+~ 没有插卡时，SD 卡的各线不能悬空
 
 keeps noise on the supply from shifting the timer's thresholds
-?
+~ 防止电源上的噪声使定时器的阈值偏移
 
 gives noise on the network cable a way to ground
-?
+~ 为网线上的噪声提供到接地的通路
 
 matches the driver to the cable; many chips have it inside
-?
+~ 使驱动器与电缆匹配；许多芯片内部已有
 
 slows the edge of the gate so that it does not ring
-?
+~ 减缓栅极的边沿，避免振铃
 
 drains charge from the shield
-?
+~ 释放屏蔽层上的电荷
 
 lets fast noise pass from the shield to ground
-?
+~ 让快速噪声从屏蔽层流到接地
 
 feeds the output back, which sets the gain
-?
+~ 把输出反馈回来，由此设定增益
 
 sets the gain together with the feedback
-?
+~ 与反馈一起设定增益
 
 # ---- star
 
 There is no net {name}
-?
+~ 没有网络 {name}
 
 {name} needs a name on this page first: put a label on it
-?
+~ {name} 需要先在这张图纸上有名称：请为它放置标签
 
 {name} is there twice
-?
+~ {name} 出现了两次
 
 Name two nets at least
-?
+~ 请至少给出两个网络
 
 The library has no net ties
-?
+~ 库中没有网络结点
 
 There is no room on this page
-?
+~ 这张图纸上没有空间
 
 There is no room to draw it here without touching other wires
-?
+~ 这里没有空间绘制它而不碰到其他导线
 
 # ---- view
 
 resistor
-?
+~ 电阻
 
 capacitor
-?
+~ 电容
 
 coil
-?
+~ 电感
 
 ferrite bead
-?
+~ 磁珠
 
 diode
-?
+~ 二极管
 
 crystal
-?
+~ 晶振
 
 # ---- buffer
 
 this model only listens
-?
+~ 这个模型只有输入
 
 this model has no currents in the file
-?
+~ 这个模型的文件中没有电流数据
 
 this model does not say how quick it is
-?
+~ 这个模型没有说明它的速度
 
 # ---- meet
 
 the network can't be worked out
-?
+~ 无法计算该网络
 
 the pins find no voltage that suits all of them
-?
+~ 各引脚找不到都合适的电压
 
 # ---- open
 
 this is too large for an IBIS file
-?
+~ 对 IBIS 文件来说太大
 
 # ---- builder
 
 Net labels that touch no wire, in the original too
-?
+~ 没有碰到导线的网络标签，原文件中也是如此
 
 Marks for open pins are left out where something is connected, or nothing is
-?
+~ 已有连接或没有连接对象的地方，没有带入未连接引脚的标记
 
 Pictures that were turned are upright now
-?
+~ 旋转过的图片现在是正的
 
 Pictures in formats that schematics can't show here
-?
+~ 原理图在这里无法显示其格式的图片
 
 # ---- check
 
 Pins that are open here
-?
+~ 这里未连接的引脚
 
 Checked: all {1} nets with their {count} pins are the same as in the original
-?
+~ 已核对：全部 {1} 个网络及其 {count} 个引脚与原文件一致
 
 # ---- edge
 
 Slots that were drawn as wide lines are now cut-outs with their outline
-?
+~ 以宽线绘制的槽，现在是带轮廓的开槽
 
 Small gaps in the board's outline were closed
-?
+~ 已闭合板框中的小缺口
 
 Lines on the board's edge that enclose nothing moved to the layer for drawings
-?
+~ 板边上没有围成区域的线条已移到绘图层
 
 The board has no closed outline. Draw one on the layer Edge.Cuts
-?
+~ 电路板没有闭合的板框。请在 Edge.Cuts 层上绘制
 
 # ---- finish
 
 Designators that several parts have, in the original too
-?
+~ 多个元件共用的位号，原文件中也是如此
 
 # ---- join
 
 Parts on the board that are not in the schematic, in the original too
-?
+~ 在电路板上但不在原理图中的元件，原文件中也是如此
 
 Parts that have another designator on the board than in the schematic, in the original too
-?
+~ 在电路板上与原理图中位号不同的元件，原文件中也是如此
 
 Parts of the schematic that are not on the board, in the original too
-?
+~ 在原理图中但不在电路板上的元件，原文件中也是如此
 
 Pins on a net whose part on the board has no pad for them, in the original too
-?
+~ 网络上的引脚，其元件在电路板上没有对应的焊盘，原文件中也是如此
 
 Checked: the schematic and the board agree on all {nets} nets of the {matching} parts they share
-?
+~ 已核对：原理图与电路板共有 {matching} 个元件，它们的全部 {nets} 个网络一致
 
 Unused pins whose part on the board has no pad for them, in the original too
-?
+~ 未使用的引脚，其元件在电路板上没有对应的焊盘，原文件中也是如此
 
 Pads whose net on the board is not that of the schematic, in the original too. Updating the board from the schematic would change them
-?
+~ 电路板上的网络与原理图不同的焊盘，原文件中也是如此。用原理图更新电路板会改变它们
 
 # ---- library
 
 Several footprints have the same name, so some got another one
-?
+~ 多个封装同名，所以其中一些改了名称
 
 # ---- report
 
 {1}: {2} and more ({3} in all)
-?
+~ {1}：{2} 等（共 {3} 个）
 
 Missing
-?
+~ 缺少
 
 Changed
-?
+~ 已更改
 
 # ---- lib
 
 resistance when on
-?
+~ 导通电阻
 
 made for low voltages
-?
+~ 为低电压设计
 
 the first family
-?
+~ 第一代系列
 
 family {f}
-?
+~ {f} 系列
 
 {1} instead of {2}: supply, levels and speed differ
-?
+~ {1}，而不是 {2}：供电、电平和速度不同
 
 Holds {1} instead of {2}
-?
+~ 容量为 {1}，而不是 {2}
 
 nobody says if it bears {1}
-?
+~ 没有资料说明它能否承受 {1}
 
 {1} {2} instead of {3}
-?
+~ {1} {2}，而不是 {3}
 
 gives
-?
+~ 输出电流
 
 loses
-?
+~ 压差
 
 offset
-?
+~ 失调电压
 
 bandwidth
-?
+~ 带宽
 
 resistance of the upper switch
 ?
