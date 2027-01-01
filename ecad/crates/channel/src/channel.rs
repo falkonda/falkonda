@@ -20,7 +20,7 @@ const BRIM: f64 = 1.0;
 /// How far the current of a hole goes if there is no ground hole near, in millimetres.
 const NO_WAY_BACK: f64 = 10.0;
 /// The impedance and speed of the way inside of a package, in ohms and picoseconds per millimetre.
-const INSIDE: (f64, f64) = (50.0, 7.0);
+pub const INSIDE: (f64, f64) = (50.0, 7.0);
 
 /// A track without a plane, in ohms and seconds per millimetre.
 pub(crate) const NO_PLANE: (f64, f64) = (90.0, 5e-12);

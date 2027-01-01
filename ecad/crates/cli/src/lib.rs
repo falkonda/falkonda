@@ -505,6 +505,8 @@ ecad: tools for KiCad boards and schematics
       --speed MBIT              other than the speed that was found, in Mbit/s of each data line
       --volts V                 other than the supply that was found
       --repair                  give the red ones the length that they lack time for
+      --case TABLE              take the lengths inside of the processor's case from its maker's list (ps, mm or mil
+                                for each ball) and write them to its pads
       -o FILE                   write there instead
   ecad impedance BOARD [NET|PART...]
                                 whether each chip gets its current without its supply shaking: the

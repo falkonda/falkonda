@@ -233,7 +233,10 @@ fn is_asked_line(nets: &[NetId], only: &[NetId]) -> bool {
 /// Why another length does not help a line.
 fn why(l: &Line, board: &Board) -> String {
     if l.left[0] + l.left[1] >= 0.0 {
-        return "there is no room for another length".to_owned();
+        return match l.is_late() {
+            true => format!("it comes {:.0} ps too late, and no shorter way is free. Take it off and route it before the lines around it", -l.spare()),
+            false => format!("it comes {:.0} ps too early, and there is no room for teeth beside it", -l.spare()),
+        };
     }
     let worst = [Share::Echoes, Share::Neighbours].into_iter().min_by(|a, b| l.share(*a).total_cmp(&l.share(*b)));
     let name = |n: NetId| board.nets[n.0 as usize].trim_start_matches('/');

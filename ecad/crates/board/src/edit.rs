@@ -584,6 +584,15 @@ impl Edit<'_> {
         if locked { set_value(doc, node, "locked", "yes") } else { Ok(()) }
     }
 
+    /// How long the way is from a pad to the chip inside of its case, in millimetres.
+    pub fn set_die_length(&mut self, pad: NodeId, millimetres: f64) -> Result<(), EditError> {
+        self.touch(pad)?;
+        if self.board.doc.head(pad) != Some("pad") {
+            return Err(EditError::Unsupported(pad, "only a pad leads to a chip"));
+        }
+        set_value(&mut self.board.doc, pad, "die_length", &format!("{}", (millimetres * 1e6).round() / 1e6))
+    }
+
     /// The words of a text, a text box, or a field of a footprint.
     pub fn set_text(&mut self, node: NodeId, text: &str) -> Result<(), EditError> {
         self.touch(node)?;

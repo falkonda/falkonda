@@ -101,6 +101,32 @@ ecad pairs board.kicad_pcb --material "Megtron 6 1078" --foil hvlp
 
 What the glass does is an estimate: nobody knows where its threads will lie under your pair.
 
+## Memory timing
+
+*This comes with the version after 0.8.0.*
+
+A DDR memory looks at its lines at one moment. Each line has to be there a little before it, and stay a little after it. The
+chips take most of that time. Your board gets the rest, and this tool says what is left over for each line.
+
+1. Open *Check → Memory timing (DDR)* (`Alt F9`). Chip, processor and speed are found by themselves. The worst line stands first.
+2. Green lines are in time. Red ones come too late or too early, and the list says by how much.
+3. Click a line to see it on the board, and what takes its time: length, echoes, lines beside it, the reference voltage and the supply.
+4. Click **Repair the red lines**. Only these get another length. Undo takes it back in one step. What another length can’t
+   repair stays red, and the panel says what would help.
+
+Is the speed wrong, because you run the memory slower? Choose yours at the end of the panel.
+
+```sh
+ecad memory board.kicad_pcb                 # the worst lines, and all that are red
+ecad memory board.kicad_pcb DQ5             # one line, and where its time goes
+ecad memory board.kicad_pcb --speed 1066    # at another speed, in Mbit/s
+ecad memory board.kicad_pcb --repair        # give the red ones another length
+```
+
+It works for DDR3, DDR3L, DDR4 and LPDDR4, with numbers from public data sheets. Few makers of processors publish theirs. Then the
+processor is taken to be as exact as the memory, and the panel says so. It is a calculation, not a measurement: test the memory on
+your first boards.
+
 ## Fast signals and radio noise
 
 *Check → Signal integrity and EMC* (`Shift F7`) says whether clocks ring, whether fast data arrives, and how loud the

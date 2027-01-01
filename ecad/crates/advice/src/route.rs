@@ -20,14 +20,17 @@ pub struct End {
     pub inside: f64,
 }
 
+/// How long a signal takes for a millimetre inside of a case, in picoseconds, where the footprint tells only the time.
+const INSIDE: f64 = 7.0;
+
 /// The pads of each net.
 pub fn ends(board: &Board, roles: &Roles) -> Vec<Vec<End>> {
     let doc = &board.doc;
     let one = |r: &ecad_roles::PadRef| {
         let p = &board.footprints[r.part as usize].pads[r.pad as usize];
         let size = p.stack.on(ecad_board::Layer::F_CU).size;
-        let inside = doc.find(p.node, "die_length").and_then(|n| doc.arg(n, 0));
-        let inside = inside.and_then(|a| doc.text(a).parse().ok()).unwrap_or(0.0);
+        let told = |what| doc.find(p.node, what).and_then(|n| doc.arg(n, 0)).and_then(|a| doc.text(a).parse().ok());
+        let inside = told("die_length").filter(|l| *l > 0.0).or_else(|| Some(told("die_delay")? / INSIDE)).unwrap_or(0.0);
         End {
             part: r.part,
             at: p.position,

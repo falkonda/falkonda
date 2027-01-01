@@ -109,6 +109,9 @@ impl Bus {
             let side = if late > 0.0 { "after" } else { "before" };
             out.push(format!("The strobe of {lane} comes {:.0} ps {side} the clock, so switch on write levelling in the controller", late.abs()));
         }
+        if self.controller.is_some() && !self.has_case {
+            out.push("The board does not say how long the ways inside of the controller’s case are. If its maker lists them, give that list with --case".to_owned());
+        }
         if self.controller.is_some() && self.known.is_none_or(|k| k.own.is_none()) {
             out.push("No numbers of its controller are known here, so it is taken to be as exact as the memory".to_owned());
         }

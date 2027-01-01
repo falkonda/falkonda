@@ -54,6 +54,26 @@ fn a_late_line_is_red_until_it_is_repaired() {
 }
 
 #[test]
+fn a_pasted_list_tells_the_ways_inside_of_the_processor() {
+    let mut p = at(&[]);
+    p.asks_for_timing();
+    assert_eq!(p.sees_timing().0, 0);
+    p.clicks_button("paste case");
+    let list: String = (0..38).map(|i| format!("{i}\t{}\n", if i == 7 { 165 } else { 35 })).collect();
+    p.does(Event::Paste(format!("Ball\tDelay (ps)\n{list}")));
+    p.wait(0.2);
+    assert_eq!(p.app.timing_said(), Some("38 pads of U1 tell their way to the chip now"));
+    let (bad, _, net, _) = p.sees_timing();
+    assert_eq!((bad, net.as_str()), (1, "/DQ5"));
+    p.command('z');
+    p.wait(0.2);
+    assert_eq!(p.sees_timing().0, 0);
+    // What is pasted later is no list.
+    p.does(Event::Paste("A1 5 mm".to_owned()));
+    assert_eq!(p.app.timing_said(), Some("38 pads of U1 tell their way to the chip now"));
+}
+
+#[test]
 fn another_speed_gives_another_answer() {
     let mut p = at(&[]);
     p.asks_for_timing();

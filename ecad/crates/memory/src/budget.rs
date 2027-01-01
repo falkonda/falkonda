@@ -110,6 +110,8 @@ pub struct Bus {
     pub numbers: Option<Numbers>,
     /// What is known of the controller.
     pub known: Option<&'static Controller>,
+    /// The board says how long the ways inside of the controller's case are. Those of the memory are in its numbers.
+    pub has_case: bool,
     /// How the supply of the lines holds at the controller and at the memory.
     pub feeds: [Option<Feed>; 2],
     /// The worst first.
@@ -244,7 +246,7 @@ pub fn aims(advisor: &Advisor, board: &Board) -> HashMap<u32, Aim> {
     let of = |plan: Plan| {
         let n = numbers(plan.memory.kind, plan.speed.rate, plan.volts)?;
         let chips = plan.chips(&n);
-        let least = |c: &Chips| PART * c.left().into_iter().fold(f64::INFINITY, f64::min);
+        let least = |c: &Chips| (PART * c.left().into_iter().fold(f64::INFINITY, f64::min)).floor();
         let aim = Aim { data: least(&chips.writes).min(least(&chips.reads)).clamp(2.0, 20.0), commands: least(&chips.takes).clamp(3.0, 40.0) };
         Some((plan.memory.part, aim))
     };
@@ -293,7 +295,8 @@ pub fn check(advisor: &Advisor, board: &Board, options: &Options, models: Option
     let is_mask = |p: &MemoryPin, part: u32| pin(p, part).split('/').any(|n| n.contains("DM") || n.contains("DQM"));
     let what = |p: &MemoryPin, part: u32| Pin { is_mask: is_mask(p, part), is_extra: pin(p, part).split('/').any(|n| n.starts_with("PAR")) };
     let is_asked = |with: NetId| options.only.as_ref().is_none_or(|only| only.contains(&with));
-    plans.iter().map(|plan| plan.bus(&find, &|p| what(p, plan.memory.part), &is_asked)).collect()
+    let has_case = |plan: &Plan| plan.memory.pins.iter().any(|p| plan.controller.is_some_and(|c| advisor.knows_case(p.net, c)));
+    plans.iter().map(|plan| Bus { has_case: has_case(plan), ..plan.bus(&find, &|p| what(p, plan.memory.part), &is_asked) }).collect()
 }
 
 /// What the name of a pin says beside its duty.
@@ -358,6 +361,7 @@ impl Plan<'_> {
             speed: self.speed.clone(),
             numbers: None,
             known: self.known,
+            has_case: false,
             feeds: self.feeds,
             lines: Vec::new(),
             strobes: Vec::new(),

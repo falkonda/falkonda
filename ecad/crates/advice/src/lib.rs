@@ -115,6 +115,11 @@ impl Advisor {
         }
     }
 
+    /// Whether the board says how long the way of a net is inside of a part's case.
+    pub fn knows_case(&self, net: NetId, part: u32) -> bool {
+        self.ends.get(net.0 as usize).is_some_and(|all| all.iter().any(|e| e.part == part && e.inside > 0.0))
+    }
+
     /// Tips for all tracks. `board` is the one that this was made for. Uses the threads of the pool
     /// it is called in.
     pub fn tracks(&self, board: &Board) -> Vec<Tip> {

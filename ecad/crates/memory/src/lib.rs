@@ -8,6 +8,7 @@
 //! The sum is the one that Micron shows in TN-41-13, table 6, and nothing in it has to be typed in.
 
 mod budget;
+mod case;
 mod numbers;
 mod repair;
 mod speed;
@@ -15,6 +16,7 @@ mod supply;
 mod words;
 
 pub use budget::{Aim, Bus, Line, Options, Share, aims, check, traffic};
+pub use case::{Given, give, lengths};
 pub use numbers::{Level, Numbers, Takes, numbers};
 pub use repair::{Repaired, repair};
 pub use speed::{Because, Controller, Own, Speed, grade, speed};

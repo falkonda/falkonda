@@ -32,6 +32,7 @@ Everything the window does is also a command. `ecad help` lists all of them. The
 | `ecad returns BOARD [NET]` | where the current of fast signals comes back, and which gaps send it around |
 | `ecad quality BOARD [OTHER]` | whether the tracks are good for currents and signals, and not only allowed; two boards side by side |
 | `ecad pairs BOARD [NET]` | where one line of a pair falls behind, `--mend` puts it right there; `--zigzag` or `--turn 10` against the glass in the board, `--material` for another one |
+| `ecad memory BOARD [NET]` | how much time each line of a DDR3, DDR4 or LPDDR4 memory has to spare, the worst first; `--repair` gives the red ones another length (after 0.8.0) |
 | `ecad first BOARD` | where to measure on the real board, and what is broken |
 | `ecad case BOARD CASE.step` | whether plugs, buttons and lamps meet their openings, what is in the way, and how warm it gets in the case |
 | `ecad case PRODUCT CASE.step` | all boards of a product in one case: what is in the way, which cable is too short, and how they warm each other |

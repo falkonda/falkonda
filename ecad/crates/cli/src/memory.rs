@@ -1,7 +1,7 @@
 use ecad_advice::Advisor;
 use ecad_board::{Board, NetId};
 use crate::track::save;
-use ecad_memory::{Bus, Line, Options, Repaired, check, repair};
+use ecad_memory::{Bus, Line, Options, Repaired, check, give, repair};
 use ecad_rules::Rules;
 use ecad_shape::Places;
 use std::path::Path;
@@ -13,12 +13,13 @@ const FEW: usize = 5;
 /// `ecad memory BOARD [NET...] [options]`
 pub fn run(path: &str, words: &[&str]) -> crate::Outcome {
     let (mut nets, mut options, mut all) = (Vec::new(), Options::default(), false);
-    let (mut mends, mut out) = (false, None);
+    let (mut mends, mut out, mut case) = (false, None, None);
     let mut words = words.iter();
     while let Some(&word) = words.next() {
         match word {
             "--all" => all = true,
             "--repair" => mends = true,
+            "--case" => case = Some(*words.next().ok_or("expected a table after --case")?),
             "-o" => out = Some(*words.next().ok_or("expected something after -o")?),
             "--speed" => {
                 let value = words.next().and_then(|v| v.parse::<f64>().ok()).filter(|v| (100.0..20_000.0).contains(v));
@@ -33,18 +34,27 @@ pub fn run(path: &str, words: &[&str]) -> crate::Outcome {
         }
     }
     let mut board = Board::open(Path::new(path)).map_err(|e| format!("{path}: {e}"))?;
-    let advisor = Advisor::new(&board, &Rules::load(&board, &Places::new(&board)));
+    let mut advisor = Advisor::new(&board, &Rules::load(&board, &Places::new(&board)));
     crate::widths::about_stack(&advisor.lines.stack);
+    if let Some(file) = case {
+        let table = std::fs::read(file).map_err(|e| format!("{file}: {e}"))?;
+        let given = give(&mut board, &advisor, &String::from_utf8_lossy(&table)).map_err(|e| format!("{file}: {e}"))?;
+        println!("{} pads of {} have a length to the die now", given.pads, board.footprints[given.part as usize].reference());
+        advisor = Advisor::new(&board, &Rules::load(&board, &Places::new(&board)));
+        if !mends {
+            let _ = save(&mut board, out.unwrap_or(path))?;
+        }
+    }
     let models = crate::ibis::models(&advisor, &board, Path::new(path));
     if mends {
         let is_named = |n: &NetId| nets.iter().any(|t| board.nets[n.0 as usize].contains(t));
         let named: Vec<NetId> = (0..board.nets.len() as u32).map(NetId).filter(is_named).collect();
-        let done = repair(&mut board, &options, &named, Some(&models), false, |_| {})?;
+        let done = repair(&mut board, &options, &named, Some(&models), case.is_some(), |_| {})?;
         tell_repaired(&board, &done);
         for bus in &done.after {
             tell(&board, bus, &nets, all);
         }
-        if done.has_changed() {
+        if done.has_changed() || case.is_some() {
             println!();
             let _ = save(&mut board, out.unwrap_or(path))?;
         }

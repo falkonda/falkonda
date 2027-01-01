@@ -1655,7 +1655,7 @@ impl App {
                 self.opened_by = (!before && self.takes_text()).then_some(key);
             }
             Event::Paste(t) => {
-                if self.paste_in_table(&t) {
+                if self.take_case_list(&t) || self.paste_in_table(&t) {
                 } else if self.takes_text() {
                     self.ui.input.text.push_str(&t);
                 } else {

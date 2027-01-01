@@ -1,7 +1,7 @@
 //! The time that each line of a memory has to spare, the worst first, and a button that gives it to those that lack it.
 
 use ecad_say::{Said, say};
-use crate::app::{App, Command};
+use crate::app::{App, Command, Request};
 use crate::document::Target;
 use crate::icons::Icon;
 use crate::noise::{better, head, says, short};
@@ -11,13 +11,14 @@ use crate::ui::{Area, Side, Ui, text};
 use ecad_advice::Advisor;
 use ecad_board::{Board, NetId};
 use ecad_intent::{Duty, MemoryKind};
-use ecad_memory::{Because, Bus, Line, Options, Repaired, Share, check, repair};
+use ecad_memory::{Because, Bus, Line, Options, Repaired, Share, check, give, repair};
 use ecad_rules::Rules;
 use ecad_shape::Places;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::sync::{Arc, Weak};
+use std::time::{Duration, Instant};
 
 /// Rows of the list, as long as nobody asks for more.
 const FEW: usize = 12;
@@ -53,6 +54,8 @@ pub(crate) struct Timing {
     work: Option<Work>,
     said: Option<Said>,
     is_whole: bool,
+    /// When the list of the ways inside of the processor was asked for. What is pasted right after that is the list.
+    asked: Option<Instant>,
 }
 
 enum Pressed {
@@ -61,6 +64,7 @@ enum Pressed {
     Net(String),
     Speed(Option<f64>),
     Repair,
+    Case,
 }
 
 fn look(board: &Board, older: Option<Arc<Advisor>>, path: Option<&std::path::Path>, options: &Options) -> Found {
@@ -310,7 +314,32 @@ impl App {
                 }
             }
             Some(Pressed::Repair) => self.repair_timing(),
+            Some(Pressed::Case) => {
+                self.timing.asked = Some(Instant::now());
+                self.requests.push(Request::Paste);
+            }
         }
+    }
+
+    /// Takes the list of the ways inside of the processor's case, if that is what was asked for.
+    pub(crate) fn take_case_list(&mut self, table: &str) -> bool {
+        let is_asked = self.timing.asked.take().is_some_and(|t| t.elapsed() < Duration::from_secs(5));
+        if !is_asked || !self.shows_timing() || self.timing.work.is_some() || self.refuses() {
+            return false;
+        }
+        let Some(doc) = &mut self.doc else { return false };
+        let mut board = Board::clone(&doc.board);
+        let advisor = Advisor::new(&board, &Rules::load(&board, &Places::new(&board)));
+        self.timing.said = Some(match give(&mut board, &advisor, table) {
+            Ok(given) => {
+                let name = board.footprints[given.part as usize].reference().to_owned();
+                doc.take_board(board);
+                self.after_change();
+                say!("{} pads of {name} tell their way to the chip now", given.pads)
+            }
+            Err(e) => say!("{e}"),
+        });
+        true
     }
 
     /// Of the shown memory: how many of its lines have too little time, how many there are, and the worst one with its
@@ -520,6 +549,22 @@ impl Timing {
             says(ui, at, y, say!("What the memory asks for: {}.", n.from), theme::QUIET);
             if bus.known.is_none_or(|k| k.own.is_none()) {
                 says(ui, at, y, say!("The maker of the processor tells no numbers that are known here, so it is taken to be as exact as the memory."), theme::QUIET);
+            }
+        }
+        if bus.controller.is_some() {
+            *y += 6.0;
+            head(ui, at, y, say!("Ways inside the processor’s case"), "");
+            match bus.has_case {
+                true => says(ui, at, y, say!("Its pads tell how long they are, so they are in the sum."), theme::QUIET),
+                false => {
+                    let words = say!("The board does not tell them, so they are not in the sum. Some makers list them. Copy that table, with a row for each ball and ps, mm or mil in its head.");
+                    says(ui, at, y, words, theme::QUIET);
+                    let place = Area::new(at.x, *y, at.w, 28.0).inset(14.0, 0.0);
+                    *y += 36.0;
+                    if self.work.is_none() && ui.button("paste case", place, say!("Paste the maker’s list"), false) {
+                        pressed = Some(Pressed::Case);
+                    }
+                }
             }
         }
         if let Some((lane, late)) = bus.to_level() {

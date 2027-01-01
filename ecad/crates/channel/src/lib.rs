@@ -12,7 +12,7 @@ mod step;
 mod traffic;
 mod why;
 
-pub use channel::{Channel, End, Held, Without, branch, is_small};
+pub use channel::{Channel, End, Held, INSIDE, Without, branch, is_small};
 pub use choices::{Choices, ENDING as CHOICES_ENDING, Takes, corner_of, word_of};
 pub use eye::{Circuit, Eyes, Sight, usual};
 pub use flow::{Flow, Mode, Talk};

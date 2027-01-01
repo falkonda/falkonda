@@ -103,6 +103,7 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `quality` | How good the tracks of a board are for its currents and signals, measured alike for people and programs |
 | `returns` | Where the current of a fast signal comes back in the copper below, which gaps it has to go round, and what helps |
 | `pairs` | Where along its way one line of a pair falls behind, teeth that put it right there, and what the glass in the board adds |
+| `memory` | The time that each line of a DDR3, DDR4 or LPDDR4 memory has to spare: what both chips ask for by their data sheets, and what length, echoes, neighbours, reference and supply take. Gives lines that lack it another length, and tells `classes` how far apart they may be |
 | `solder` | Which small parts would stand up or sit askew in the oven, because one pad warms up slower or has more paste, and how fast the oven may be. `ecad solder` and in the list of mistakes. An estimate, never a promise |
 | `noise` | What a board sends out by accident: which signal or regulator, by which cable, and how that stands to the FCC and CE limits. An estimate, never a pass |
 | `channel` | Fast signals of a finished board as such networks: what each receiver sees, whether that is enough, why, and what would make it better |
