@@ -257,6 +257,8 @@ impl Shelf {
             }
             symbol.map(|s| legs(&s, &|_| (None, false))).filter(|legs| !legs.is_empty()).ok_or_else(missing)
         };
+        // Reading a drawing takes time, so what differs for sure goes before that.
+        nature.may_do_the_same(&theirs)?;
         // Only the pins tell for sure whether resistors set its voltage.
         let mut early = if nature.is_supply() && theirs.is_supply() { Some(read()?) } else { None };
         if let Some(legs) = &mut early {

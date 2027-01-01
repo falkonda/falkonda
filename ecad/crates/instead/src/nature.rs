@@ -247,6 +247,18 @@ impl Nature {
         self.supply().is_some()
     }
 
+    /// Refuses what no pin of another part could change any more.
+    pub fn may_do_the_same(&self, other: &Nature) -> Result<(), Refused> {
+        let plain = |n: &Nature| Nature { jobs: n.jobs.iter().copied().filter(|j| !matches!(*j, "adjustable" | "unknown voltage")).collect(), ..n.clone() };
+        plain(self).same_job(&plain(other))?;
+        match (self.gives, other.gives) {
+            (Some(a), Some(b)) if (b / a - 1.0).abs() > 0.011 && other.orders.is_empty() => {
+                Err(Refused::new(Reason::Value, format!("it gives {} instead of {}", written(b, Unit::Volt), written(a, Unit::Volt))))
+            }
+            _ => Ok(()),
+        }
+    }
+
     /// Whether another part does the same.
     pub fn same_job(&self, other: &Nature) -> Result<(), Refused> {
         let refuse = |text: String| Err(Refused::new(Reason::Job, text));
@@ -406,7 +418,9 @@ pub fn compare(ours: &Nature, theirs: &Nature) -> Result<(Vec<Note>, f64), Refus
         }
     }
     for a in &ours.figures {
-        if a.unit == Unit::Bits || Some(a.most) == ours.gives && a.unit == Unit::Volt {
+        // What it can make is no supply that it needs.
+        let makes = |f: &Figure| f.unit == Unit::Volt && f.of.contains(" output ");
+        if a.unit == Unit::Bits || makes(a) || Some(a.most) == ours.gives && a.unit == Unit::Volt {
             continue;
         }
         let name = name_of(a);
@@ -418,7 +432,7 @@ pub fn compare(ours: &Nature, theirs: &Nature) -> Result<(Vec<Note>, f64), Refus
             (Unit::Amp, _) => Topic::Gives,
             _ => Topic::Other,
         };
-        let same = |b: &&Figure| b.unit == a.unit && name_of(b) == name && !(b.unit == Unit::Volt && Some(b.most) == theirs.gives);
+        let same = |b: &&Figure| b.unit == a.unit && !makes(b) && name_of(b) == name && !(b.unit == Unit::Volt && Some(b.most) == theirs.gives);
         let only = |n: &Nature| n.figures.iter().filter(|f| f.unit == a.unit).count() == 1;
         // Chips for 5 V and for 3.3 V, where only one says that it is the supply.
         let is_supply = |f: &Figure| f.unit == Unit::Volt && f.least.is_none() && f.most < 6.0 && matches!(name_of(f), None | Some("supply"));

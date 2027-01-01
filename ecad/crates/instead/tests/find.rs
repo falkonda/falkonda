@@ -24,7 +24,8 @@ fn less(all: &[StandIn], name: &str) -> Option<Vec<String>> {
 #[test]
 fn a_regulator_keeps_its_voltage() {
     let all = find("AMS1117-3.3");
-    assert!(all[0].is_good());
+    // What a maker names comes first, then what is as good on paper.
+    assert!(all[0].named_by.is_some() && all.iter().any(StandIn::is_good));
     assert_eq!(less(&all, "NCP1117-3.3_SOT223").unwrap(), [""; 0]);
     assert_eq!(less(&all, "TLV1117-33").unwrap(), ["800 mA instead of 1 A"]);
     assert!(all.iter().all(|s| !s.description.contains("5V fixed") && !s.name.contains("ADJ")));
@@ -64,7 +65,7 @@ fn it_takes_the_place_of_the_old_part() {
     let node = page.edit("Place", |e| e.add_symbol(&old.doc, "Regulator_Linear:AMS1117-3.3", pt(0, 0), 1)).unwrap();
     page.edit("Number", |e| e.set_field(node, "MPN", "AMS1117-3.3")).unwrap();
     let all = find("AMS1117-3.3");
-    let new = &all[0];
+    let new = all.iter().find(|s| s.name == "NCP1117-3.3_SOT223").unwrap();
     let source = shelf().symbol(&new.id).unwrap();
     page.edit("Exchange", |e| put(e, node, new, &source.doc, &["MPN".to_owned()])).unwrap();
     let s = &page.symbols[0];
