@@ -4,6 +4,7 @@
 pub mod design;
 pub mod ecp5;
 pub mod ice40;
+pub mod part;
 pub mod run;
 pub mod simplify;
 pub mod words;

@@ -1,5 +1,7 @@
 //! The bitstream of an iCE40, as the chip itself reads it.
 
+use crate::part::Found;
+
 /// One of the chips, by what is in its bitstream. Those with other names have one of these inside.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Die {
@@ -135,16 +137,6 @@ pub struct Scan {
     rows: usize,
     /// As [`Bits::speed`], once that has come.
     pub speed: u8,
-}
-
-/// What [`Scan::go_on`] has found.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Found {
-    More,
-    /// The chip has heard enough, so that [`read`] tells more.
-    Enough,
-    /// Nothing that begins like a bitstream.
-    Nothing,
 }
 
 /// So many bytes may stand before [`BEGIN`].

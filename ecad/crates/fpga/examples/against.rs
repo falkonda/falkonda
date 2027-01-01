@@ -32,6 +32,7 @@ fn load(file: &str, package: &str, names: &str, clock: &str) -> (Design, Vec<Pin
             (ice40::build(chip, &bits), places.collect())
         }
         None => {
+            let all_pads = std::env::var("PADS").is_ok();
             let bits = match ecp5::bits::read(&bytes) {
                 ecp5::bits::Read::Done(bits) => bits,
                 other => panic!("{file} is no bitstream: {other:?}"),
@@ -40,6 +41,8 @@ fn load(file: &str, package: &str, names: &str, clock: &str) -> (Design, Vec<Pin
             let begin = std::time::Instant::now();
             let design = ecp5::build(chip, &bits);
             println!("// built in {:.1?}, lacks {:?}", begin.elapsed(), design.lacks);
+            design.clocks.iter().for_each(|c| println!("// {c:?}"));
+            design.pads.iter().filter(|p| all_pads && p.drives != LOW).for_each(|p| println!("// {p:?}"));
             let places = &chip.package(package).expect("a package").1;
             (design, places.iter().map(|(n, s)| (n.as_str(), *s)).collect())
         }

@@ -1,6 +1,7 @@
 //! What the chips are called, and which pin of a package is what.
 
 use super::{Chip, Die, pad};
+use crate::part::{Loads, Use};
 
 /// One of the iCE40, as somebody can buy it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -9,26 +10,6 @@ pub struct Part {
     pub die: Die,
     /// As IceStorm calls it. None if the name doesn't tell.
     package: Option<&'static str>,
-}
-
-/// What a pin is for.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Use {
-    /// For the design, by its place among [`Part::pins`].
-    Pin(usize),
-    /// Holds the chip in reset while it is low.
-    Reset,
-    /// Low until the chip has its design. The same count goes on with it.
-    Done,
-}
-
-/// The pins over which a chip reads its design, by their places among [`Part::pins`].
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub struct Loads {
-    pub out: usize,
-    pub into: usize,
-    pub clock: usize,
-    pub select: usize,
 }
 
 /// How names go on behind `ICE40`, and the chip that is inside. The iCE40UL have one that nobody has described.

@@ -8,7 +8,7 @@ use crate::{
     FpgaPart, Ask, Arm, ArmKept, Avr, Esp, EspKept, EspKind, EspModel, Firmware, Frame, Message, Model, Pico, PicoKept, Pin, Place, Stm32, Stop, Told, Tones,
     Worn,
 };
-use ecad_fpga::ice40::Use;
+use ecad_fpga::part::Use;
 use std::sync::Arc;
 
 /// A processor that can run its program here.
@@ -184,6 +184,10 @@ const ICE40: Facts = Facts {
     grows: None,
 };
 
+/// For the ECP5 from memory: the thresholds of its inputs at 3.3 V, 8 mA with at most 0.4 V lost, a weak resistor of
+/// about 40 kΩ, and the supply of its core, 1.1 V.
+const ECP5: Facts = Facts { least: (0.9, 0.85), pull: 40e3, reset: 40e3, usual: 2.5e7, ..ICE40 };
+
 /// How an ELF file names each kind.
 const IS_AVR: u16 = 83;
 const IS_ARM: u16 = 40;
@@ -212,7 +216,7 @@ impl Chip {
             Chip::Nrf(c) => c.name,
             Chip::Esp(c) => c.name,
             Chip::Pico => "RP2040",
-            Chip::Fpga(part) => part.name,
+            Chip::Fpga(part) => part.name(),
         }
     }
 
@@ -233,7 +237,8 @@ impl Chip {
             Chip::Nrf(_) => &NRF52,
             Chip::Esp(_) => &ESP32C6,
             Chip::Pico => &RP2040,
-            Chip::Fpga(_) => &ICE40,
+            Chip::Fpga(FpgaPart::Ice40(_)) => &ICE40,
+            Chip::Fpga(FpgaPart::Ecp5(_)) => &ECP5,
         }
     }
 
@@ -353,7 +358,7 @@ impl Chip {
             Chip::Nrf(_) => if is_power { 1e-3 } else { 100e-6 },
             // Its own circuits for that. What is burnt in takes its time by itself.
             Chip::Pico => 100e-6,
-            Chip::Fpga(part) => Fpga::wait(*part),
+            Chip::Fpga(part) => part.wait(),
         }
     }
 

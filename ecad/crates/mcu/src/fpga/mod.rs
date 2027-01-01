@@ -6,8 +6,7 @@ mod line;
 
 use crate::{Firmware, Message, Pin, Stop, Worn};
 use ecad_fpga::design::Net;
-use ecad_fpga::ice40::bits::{self, Found, Read, Scan};
-use ecad_fpga::ice40::{self, Loads, Part};
+use ecad_fpga::part::{Found, Loads, Part, Read, Scan, is_design};
 use ecad_fpga::run::{self, Machine, SECOND};
 use ecad_fpga::simplify::simplify;
 use ecad_fpga::words::Plan;
@@ -21,16 +20,11 @@ use std::sync::Arc;
 const PIECE: usize = 64;
 /// What it says to the flash: wake up, read, and sleep.
 const WAKE: u8 = 0xAB;
-const FETCH: u8 = 0x0B;
 const SLEEP: u8 = 0xB9;
 /// So long the flash gets to wake up, in seconds.
 const WAKES: f64 = 10e-6;
 /// Clocks behind the design until its pins do what it says.
 const LAST: u32 = 49;
-/// The clock with which it reads, by what the design asks for, in hertz: for the iCE40 UltraPlus and its like the
-/// typical ones of their data sheet, table 4.24, and for the older ones from memory.
-const SPEEDS: [[f64; 3]; 2] = [[7.5e6, 24e6, 40e6], [12e6, 33e6, 53e6]];
-
 /// A design that is ready to run, and where its pins are.
 #[derive(Debug)]
 struct Made {
@@ -153,33 +147,16 @@ pub struct Fpga {
     worn: Worn,
 }
 
-/// Whether plain bytes are a design for an FPGA, by their beginning.
-pub fn is_design(bytes: &[u8]) -> bool {
-    bits::begin(&bytes[..bytes.len().min(1 << 12)]).is_some()
-}
-
-/// The chips as a design names them.
-fn usual(die: ice40::Die) -> &'static str {
-    match die {
-        ice40::Die::D384 => "iCE40LP384",
-        ice40::Die::D1k => "iCE40HX1K or LP1K",
-        ice40::Die::D8k => "iCE40HX8K, LP8K, HX4K or LP4K",
-        ice40::Die::D5k => "iCE40UP5K",
-        ice40::Die::U4k => "iCE5LP4K",
-        ice40::Die::Lm4k => "iCE5LM4K",
-    }
-}
-
 fn build(part: Part, design: &[u8]) -> Result<Arc<Made>, &'static str> {
-    let bits = match bits::read(design) {
+    let bits = match part.read(design) {
         Read::Done(bits) => bits,
         Read::Bad(why) => return Err(why),
         _ => return Err("its design has no end"),
     };
-    if bits.die != part.die {
+    if !part.takes(&bits) {
         return Err("the design in its flash is for another chip");
     }
-    let design = ice40::build(ice40::Chip::of(bits.die), &bits);
+    let design = bits.build();
     let keep: Vec<Net> = design.pads.iter().flat_map(|p| [p.out, p.drives]).collect();
     let lacks = design.lacks.clone();
     let plan = Arc::new(Plan::new(simplify(design, &keep)));
@@ -199,7 +176,7 @@ fn build(part: Part, design: &[u8]) -> Result<Arc<Made>, &'static str> {
 
 impl Fpga {
     pub fn start(firmware: &Firmware, part: Part) -> Result<Fpga, String> {
-        let name = part.name;
+        let name = part.name();
         if firmware.machine.is_some() {
             return Err(format!("This is a program for a processor, and {name} needs the bitstream of a design."));
         }
@@ -211,12 +188,13 @@ impl Fpga {
             }
             file[*at as usize..end].copy_from_slice(bytes);
         }
-        match bits::read(&file) {
+        match part.read(&file) {
             _ if !is_design(&file) => return Err(format!("This file is no bitstream for {name}.")),
-            Read::Done(bits) if bits.die != part.die => {
-                return Err(format!("This bitstream is for {}, and the board has {name}.", usual(bits.die)));
+            Read::Done(bits) if !part.takes(&bits) => {
+                return Err(format!("This bitstream is for {}, and the board has {name}.", bits.usual()));
             }
             Read::Bad(why) => return Err(format!("The bitstream can't be used: {why}.")),
+            Read::More if !part.scan().is_begun(&file) => return Err(format!("This bitstream is not for {name}.")),
             Read::More => return Err("The bitstream has no end, so a part of the file is missing.".to_owned()),
             _ => {}
         }
@@ -228,7 +206,7 @@ impl Fpga {
             sends: None,
             rests: 0.0,
             from: 0,
-            scan: Scan::default(),
+            scan: part.scan(),
             speed: 0,
             born: 0.0,
             which: 0,
@@ -301,7 +279,7 @@ impl Fpga {
     /// Reads a design from a place on.
     fn begin(&mut self, from: u32) {
         let own = &mut self.state;
-        (own.from, own.scan, own.speed, own.bits) = (from, Scan::default(), 0, 0);
+        (own.from, own.scan, own.speed, own.bits) = (from, self.part.scan(), 0, 0);
         (own.phase, own.sends, own.rests) = (Phase::Wakes, None, 0.0);
         self.read.clear();
         self.made = None;
@@ -326,31 +304,8 @@ impl Fpga {
         self.state.changed
     }
 
-    /// From a clock at a pin to the change at another one, in seconds: the sum of what IceStorm's tables give for the
-    /// usual way, in the middle between quick and slow chips.
-    fn delay(&self) -> f64 {
-        match self.part.die {
-            ice40::Die::D5k | ice40::Die::U4k => 10e-9,
-            _ if self.part.name.contains("LP") => 8e-9,
-            _ => 6.5e-9,
-        }
-    }
-
-    /// Seconds from power or reset until it looks for its design.
-    pub fn wait(part: Part) -> f64 {
-        match part.die {
-            ice40::Die::D384 | ice40::Die::D1k => 800e-6,
-            _ => 1200e-6,
-        }
-    }
-
     fn bit(&self) -> f64 {
-        1.0 / self.speed(self.state.speed)
-    }
-
-    fn speed(&self, asked: u8) -> f64 {
-        let is_new = matches!(self.part.die, ice40::Die::D5k | ice40::Die::U4k | ice40::Die::Lm4k);
-        SPEEDS[usize::from(is_new)][usize::from(asked.min(2))]
+        1.0 / self.part.speed(self.state.speed)
     }
 
     fn put(&mut self, pin: usize, to: Pin) {
@@ -411,7 +366,8 @@ impl Fpga {
             };
         };
         match self.state.phase {
-            Phase::Begins if !self.is_high(loads.select) => self.state.phase = Phase::Listens,
+            Phase::Begins if self.part.listens() && !self.is_high(loads.select) => self.state.phase = Phase::Listens,
+            Phase::Begins if !self.part.wakes_flash() => self.state.phase = Phase::Asks,
             Phase::Begins => self.state.phase = Phase::Wakes,
             Phase::Wakes => {
                 self.put(loads.select, Pin::Low);
@@ -433,14 +389,14 @@ impl Fpga {
             }
             Phase::Asks => {
                 self.put(loads.select, Pin::Low);
-                let [_, a, b, c] = self.state.from.to_be_bytes();
-                self.send(&[FETCH, a, b, c, 0]);
+                let asks = self.part.asks(self.state.from);
+                self.send(&asks);
                 self.state.phase = Phase::Reads;
                 return self.pins();
             }
             Phase::Reads => match self.state.scan.go_on(&self.read) {
                 Found::More => {
-                    self.state.speed = self.state.scan.speed;
+                    self.state.speed = self.state.scan.speed();
                     let began = self.state.now;
                     let bytes = [0xFF; 5];
                     self.state.sends = Some(Sends { bytes, count: PIECE, bit: 0, is_low: false, came: 0, was_asked: false, began });
@@ -452,13 +408,13 @@ impl Fpga {
                 }
                 Found::Enough => {
                     self.put(loads.select, Pin::High);
-                    match bits::read(&self.read) {
+                    match self.part.read(&self.read) {
                         Read::Goes(from) => {
                             self.read.clear();
-                            (self.state.from, self.state.scan) = (from, Scan::default());
+                            (self.state.from, self.state.scan) = (from, self.part.scan());
                             self.state.phase = Phase::Asks;
                         }
-                        Read::Done(bits) if bits.keeps_flash_awake => self.state.phase = Phase::Ends,
+                        Read::Done(bits) if bits.keeps_flash_awake() => self.state.phase = Phase::Ends,
                         Read::Done(_) => self.state.phase = Phase::Sleeps,
                         Read::Bad(why) => self.state.phase = Phase::Lost(why),
                         Read::More => self.state.phase = Phase::Lost("its design has no end"),
@@ -490,13 +446,13 @@ impl Fpga {
     /// The design goes in without a flash, in the time that a programmer takes at least.
     fn straight(&mut self) -> Option<Stop> {
         let from = (self.state.from as usize).min(self.file.len());
-        let mut scan = Scan::default();
-        let (found, read) = (scan.go_on(&self.file[from..]), bits::read(&self.file[from..]));
+        let mut scan = self.part.scan();
+        let (found, read) = (scan.go_on(&self.file[from..]), self.part.read(&self.file[from..]));
         match (found, read) {
             (Found::Enough, Read::Goes(next)) if next != self.state.from => self.state.from = next,
             (Found::Enough, Read::Done(bits)) => {
-                let end = self.state.now + (bits.length * 8) as f64 / self.speed(bits.speed);
-                self.read = self.file[from..from + bits.length].to_vec();
+                let end = self.state.now + (bits.length() * 8) as f64 / self.part.speed(bits.speed());
+                self.read = self.file[from..from + bits.length()].to_vec();
                 // Nobody else can change anything until then.
                 self.state.now = end;
                 return self.wake_up();
@@ -658,7 +614,7 @@ impl Fpga {
             }
         }
         if is_news {
-            self.state.changed = now + self.delay();
+            self.state.changed = now + self.part.delay();
         }
         is_news
     }
@@ -682,7 +638,7 @@ impl Fpga {
             return Some(Stop::Pins);
         }
         if has_changed && self.look_at_pins() {
-            self.state.changed = self.state.now + self.delay();
+            self.state.changed = self.state.now + self.part.delay();
             return Some(Stop::Pins);
         }
         if has_changed {
