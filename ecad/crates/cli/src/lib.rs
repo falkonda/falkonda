@@ -86,6 +86,7 @@ mod script;
 pub mod serve;
 mod bench;
 mod ages;
+mod cracks;
 mod broken;
 mod impedance;
 mod live;
@@ -929,6 +930,7 @@ pub fn run() -> ExitCode {
         ["netlist", schematic] => netlist::run(schematic),
         ["first", board, options @ ..] => first::run(board, options),
         ["ages", board, options @ ..] => ages::run(board, options),
+        ["cracks", board, options @ ..] => cracks::run(board, options),
         ["conducted", board, options @ ..] => conducted::run(board, options),
         ["shocks", board, options @ ..] => shocks::run(board, options),
         ["broken", board, options @ ..] => broken::run(board, options),
