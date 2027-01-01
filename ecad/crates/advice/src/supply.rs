@@ -5,9 +5,10 @@
 //! than a distance looked up: with planes some centimetres do no harm, and with two layers one
 //! centimetre does.
 
+use ecad_say::say;
 use crate::Advisor;
 use crate::mm;
-use crate::text::{count, number};
+use crate::text::number;
 use ecad_board::{Board, NetId};
 use ecad_geom::{MM, Nm, Pt, pt};
 use ecad_guide::{Basis, Fix, Level, Mark, Tip};
@@ -98,16 +99,17 @@ impl Advisor {
         let first = rails.first()?;
         let (part, pad) = (self.roles.part(first.pin), self.roles.pad(first.pin));
         let supply = self.name(first.net);
-        let mut says = format!(
+        let mut says = say!(
             "Chips take current in quick bursts, and the supply itself is too far away for them. Put 100 nF between {supply} and ground, right at pin {}.",
             pad.number
         );
         let mut nodes: Vec<NodeId> = rails.iter().map(|r| self.roles.part(r.pin).node).collect();
         nodes.dedup();
         if nodes.len() > 1 {
-            says += &format!(" The same goes for {}.", count(nodes.len() - 1, "more chip"));
+            let n = nodes.len() - 1;
+            says = says.then(say!("The same goes for {n} more chip.|The same goes for {n} more chips."), " ");
         }
-        let title = format!("{} has no capacitor on {supply}", part.reference);
+        let title = say!("{} has no capacitor on {supply}", part.reference);
         let tip = Tip::new("no-capacitor", Level::Advice, title).says(says).about(nodes);
         Some(tip.basis(Basis::RuleOfThumb).lesson("decoupling"))
     }
@@ -118,20 +120,21 @@ impl Advisor {
         let capacitor = &self.roles.part(near.pad).reference;
         let supply = self.name(rail.net);
         let why = match rail.is_switching {
-            true => "The current of this regulator jumps on and off through it",
-            false => "Chips take current in quick bursts, which have to come from there",
+            true => say!("The current of this regulator jumps on and off through it."),
+            false => say!("Chips take current in quick bursts, which have to come from there."),
         };
-        let mut says = format!(
-            "{capacitor}, the nearest on {supply}, is {} mm away: about {} nH in the way. {why}.",
+        let mut says = say!(
+            "{capacitor}, the nearest on {supply}, is {} mm away: about {} nH in the way.",
             number(near.away, 0),
             number(near.inductance, 0),
         );
+        says = says.then(why, " ");
         if others > 0 {
-            says += &format!(" The same goes for {}.", count(others, "more supply pin"));
+            says = says.then(say!("The same goes for {others} more supply pin.|The same goes for {others} more supply pins."), " ");
         }
         let title = match self.roles.part(rail.pin).kind {
-            Kind::Diode => format!("The output capacitor is too far from {chip}"),
-            _ => format!("{chip} needs a capacitor closer to its supply pin"),
+            Kind::Diode => say!("The output capacitor is too far from {chip}"),
+            _ => say!("{chip} needs a capacitor closer to its supply pin"),
         };
         Tip::new("far-capacitor", Level::Advice, title)
             .says(says)
@@ -329,13 +332,13 @@ impl Advisor {
         if better.excess(rail.is_switching) > 0.8 {
             return None;
         }
-        let label = format!(
+        let label = say!(
             "Move {} to {}",
             self.roles.part(capacitor).reference,
             self.roles.part(rail.pin).reference
         );
         let change = move |e: &mut ecad_board::Edit| shift.apply(e);
-        Some(Fix::board(&label, change).with_ghost(vec![Mark::point(moved)]))
+        Some(Fix::board(label, change).with_ghost(vec![Mark::point(moved)]))
     }
 }
 

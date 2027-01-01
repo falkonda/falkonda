@@ -12,6 +12,7 @@ use ecad_geom::Rect;
 use ecad_library::Libraries;
 use ecad_schematic::{Component, Terminal, Variant};
 use ecad_sexpr::{Doc, NodeId};
+use ecad_say::{Said, word};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::PathBuf;
 
@@ -20,10 +21,10 @@ const OLD_PROPERTIES: u32 = 20230620;
 
 /// Attributes of a footprint that follow the symbol, with what they are called.
 const ATTRIBUTES: [(&str, &str); 4] = [
-    ("exclude_from_bom", "left out of the parts list"),
-    ("exclude_from_sim", "left out of simulations"),
-    ("dnp", "do not populate"),
-    ("exclude_from_pos_files", "left out of position files"),
+    ("exclude_from_bom", word!("left out of the parts list")),
+    ("exclude_from_sim", word!("left out of simulations")),
+    ("dnp", word!("do not populate")),
+    ("exclude_from_pos_files", word!("left out of position files")),
 ];
 
 /// The nets of the pads after the update.
@@ -92,7 +93,7 @@ pub(crate) struct Run<'a, 'b> {
     pub options: &'a Options,
     pub report: Report,
     nets: Nets,
-    sources: HashMap<String, Result<Source, String>>,
+    sources: HashMap<String, Result<Source, Said>>,
     /// The new footprints with their sheet and size.
     added: Vec<(NodeId, usize, Rect)>,
     /// The component at hand.
@@ -298,12 +299,12 @@ impl Run<'_, '_> {
     }
 
     /// Reads a footprint from its library, once.
-    fn source(&mut self, id: &str) -> Result<&Source, String> {
+    fn source(&mut self, id: &str) -> Result<&Source, Said> {
         let (libraries, here) = (self.libraries, &*self.e);
         let read = |id: &str| {
             let f = libraries.footprint(id);
             // The board may have the same one already.
-            let f = f.or_else(|why| lent(here.board(), id).ok_or(why)).map_err(|e| e.to_string())?;
+            let f = f.or_else(|why| lent(here.board(), id).ok_or(why)).map_err(|e| e.said())?;
             let board = f.path.extension().is_some_and(|e| e == "kicad_pcb").then_some(f.path);
             Ok(Source { extent: extent(&Footprint::of_library(&f.doc)), doc: f.doc, board })
         };

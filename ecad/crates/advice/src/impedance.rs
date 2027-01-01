@@ -1,11 +1,12 @@
 //! What tracks should measure: compares the impedance along fast signals with the wanted one, and
 //! says how wide a track should be before it is drawn.
 
+use ecad_say::{Said, Word, say};
 use crate::Advisor;
 use crate::around;
 use crate::picture::Piece;
 use crate::signal::{DELAY, FLAW, Net, Path};
-use crate::text::{capital, number, size};
+use crate::text::{number, size};
 use ecad_board::{Layer, NetId};
 use ecad_geom::{MM, Nm, Rect};
 use ecad_guide::{Basis, Fix, Level, Mark, Tip};
@@ -63,10 +64,12 @@ impl Fit {
     }
 
     /// For people, such as "0.121 mm with 0.125 mm between the lines".
-    pub fn size(&self) -> String {
+    pub fn size(&self) -> Said {
         let mm = |nm: Nm| f64::from(nm) / 1e6;
-        let gap = self.gap.map(|g| format!(" with {:.3} mm between the lines", mm(g)));
-        format!("{:.3} mm{}", mm(self.width), gap.unwrap_or_default())
+        match self.gap {
+            Some(gap) => say!("{:.3} mm with {:.3} mm between the lines", mm(self.width), mm(gap)),
+            None => Said::measure(format!("{:.3} mm", mm(self.width))),
+        }
     }
 }
 
@@ -87,19 +90,21 @@ pub enum Reason {
 
 impl Reason {
     /// In a few words. `name` gives the names of layers.
-    pub fn says(&self, name: impl Fn(Layer) -> String) -> String {
+    pub fn says(&self, name: impl Fn(Layer) -> String) -> Said {
         match self {
-            Reason::Class => "From the net class".to_owned(),
-            Reason::Profile => "From the impedance table of the board".to_owned(),
-            Reason::Rule(name) => format!("From the rule {name}"),
+            Reason::Class => say!("From the net class"),
+            Reason::Profile => say!("From the impedance table of the board"),
+            Reason::Rule(name) => say!("From the rule {name}"),
             Reason::Ohms { ohms, bus, over } => {
-                let over = over.map_or(String::new(), |l| format!(" over {}", name(l)));
-                match *bus {
-                    "signal" => format!("{ohms} Ω{over}"),
-                    bus => format!("{ohms} Ω for {bus}{over}"),
+                let bus = Word(bus);
+                match over.map(name) {
+                    None if bus.0 == "signal" => Said::measure(format!("{ohms} Ω")),
+                    Some(over) if bus.0 == "signal" => say!("{ohms} Ω over {over}"),
+                    None => say!("{ohms} Ω for {bus}"),
+                    Some(over) => say!("{ohms} Ω for {bus} over {over}"),
                 }
             }
-            Reason::Amps { amps, degrees } => format!("{amps} A warm it by {degrees} °C"),
+            Reason::Amps { amps, degrees } => say!("{amps} A warm it by {degrees} °C"),
         }
     }
 }
@@ -332,12 +337,11 @@ impl Advisor {
         if worst.part <= FLAW.max(allowed * 1.1) {
             return None;
         }
-        let whose = match &wanted.source {
-            Source::Class(name) => format!("The net class {name}"),
-            Source::Bus(bus) => capital(bus.needs().name),
+        let (from, to) = (number(ohms.from, 0), number(ohms.to, 0));
+        let mut says = match &wanted.source {
+            Source::Class(name) => say!("The net class {name} wants {from} to {to} Ω."),
+            Source::Bus(bus) => say!("{} wants {from} to {to} Ω.", Said::known(bus.needs().name).large()),
         };
-        let mut says =
-            format!("{whose} wants {} to {} Ω.", number(ohms.from, 0), number(ohms.to, 0));
         let better = self.better(net, paths, &steps, wanted, worst.at);
         let sizes = better.as_ref().map(|b| (b.width, b.gap)).or_else(|| {
             let s = self.sizes(net.net, paths[steps[worst.at].path].run.layer);
@@ -345,21 +349,18 @@ impl Advisor {
         });
         if let Some((width, gap)) = sizes {
             let layer = paths[steps[worst.at].path].run.layer.name();
-            says += &match gap {
-                Some(gap) => format!(
-                    " On {layer}, tracks {} wide with {} between them have it.",
-                    size(width),
-                    size(gap)
-                ),
-                None => format!(" On {layer}, a track {} wide has it.", size(width)),
+            let right = match gap {
+                Some(gap) => say!("On {layer}, tracks {} wide with {} between them have it.", size(width), size(gap)),
+                None => say!("On {layer}, a track {} wide has it.", size(width)),
             };
+            says = says.then(right, " ");
         }
-        let who = match net.partner {
-            Some(p) => format!("{} and {} have", self.name(net.net), self.name(p.net)),
-            None => format!("{} has", self.name(net.net)),
-        };
         let [is, wanted] = [worst.ohms, ohms.ohms].map(|v| number(v, 0));
-        let title = format!("{who} {is} Ω instead of {wanted} Ω");
+        let own = self.name(net.net);
+        let title = match net.partner {
+            Some(p) => say!("{own} and {} have {is} Ω instead of {wanted} Ω", self.name(p.net)),
+            None => say!("{own} has {is} Ω instead of {wanted} Ω"),
+        };
         let run = &paths[steps[worst.at].path].run;
         let tip = Tip::new("impedance", Level::Advice, title).says(says).basis(Basis::Calculated);
         let tip = tip.lesson(if net.partner.is_some() { "pairs" } else { "impedance" });
@@ -425,9 +426,11 @@ impl Advisor {
         }
         let fits = |p: &Piece| self.room.takes_width(p, first.run.layer, width, &nets);
         if width < first.run.width || pieces.iter().all(fits) {
-            let label =
-                format!("Make {} {} wide", if gap.is_some() { "both" } else { "it" }, size(width));
-            better.fix = Some(Fix::board(&label, move |e| {
+            let label = match gap {
+                Some(_) => say!("Make both {} wide", size(width)),
+                None => say!("Make it {} wide", size(width)),
+            };
+            better.fix = Some(Fix::board(label, move |e| {
                 nodes.iter().try_for_each(|&n| e.set_width(n, width))
             }));
         }

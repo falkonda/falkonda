@@ -108,7 +108,7 @@ impl Line {
         let room = self.room.map(|r| format!("; leave {:.2} mm beside them", f64::from(r) / f64::from(MM)));
         let is_off = (fit.ohms / wanted.ohms - 1.0).abs() > OFF;
         let off = if is_off { ", the best that thin lines can do here" } else { "" };
-        format!("{} gives {:.1} Ω{}{off}{}", fit.size(), fit.ohms, over.unwrap_or_default(), room.unwrap_or_default())
+        format!("{} gives {:.1} Ω{}{off}{}", fit.size().english(), fit.ohms, over.unwrap_or_default(), room.unwrap_or_default())
     }
 }
 

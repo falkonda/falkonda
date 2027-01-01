@@ -25,7 +25,7 @@ fn folder(name: &str) -> PathBuf {
 impl Person {
     fn said(&self) -> Vec<String> {
         let all = self.app.differences().unwrap_or_default();
-        all.iter().map(|c| format!("{}: {}", c.name, c.words)).collect()
+        all.iter().map(|c| format!("{}: {}", c.name, c.words.english())).collect()
     }
 }
 
@@ -221,7 +221,7 @@ fn what_a_board_does_differently_stands_above_the_list() {
     p.waits_until("it is powered up", |p| p.app.behaves().is_some());
     // 3.3 V at 33 and at 66 ohms.
     let does = |p: &Person| -> Vec<String> {
-        p.app.behaves().unwrap().iter().map(|s| format!("{}: {}", s.name, s.words())).collect()
+        p.app.behaves().unwrap().iter().map(|s| format!("{}: {}", s.name, s.words().english())).collect()
     };
     let half = "+3V3: gives 50 mA less: 50 mA in normal use, was 100 mA; 50 mA at most, was 100 mA";
     assert!(does(&p).iter().any(|s| s == half), "{:#?}", does(&p));

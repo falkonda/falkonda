@@ -67,7 +67,7 @@ fn fixed(board: &Board, tip: &Tip) -> Board {
     let mut board = board.clone();
     let fix = tip.fix.clone().expect("a fix");
     let Change::Board(change) = fix.change else { panic!("not of a board") };
-    board.edit(&fix.label, |e| change(e)).unwrap();
+    board.edit(fix.label.clone(), |e| change(e)).unwrap();
     board
 }
 
@@ -82,11 +82,11 @@ fn a_thin_supply_gets_as_wide_as_it_has_to_be() {
     let tips = tips(&board);
     assert_eq!(tips.len(), 1, "{tips:#?}");
     let tip = &tips[0];
-    assert_eq!((tip.key, &*tip.title), ("thin-supply", "+5V is too thin for 3 A"));
+    assert_eq!((tip.key, tip.title.english()), ("thin-supply", "+5V is too thin for 3 A"));
     let bar = Bar { width: 0.5, thickness: 0.035, is_inner: false };
     let warmer =
         format!("0.5 mm wide then gets about {:.0} °C warmer", bar.neck_warming(3.0, 67.0));
-    assert!(tip.says.contains(&warmer), "{}, not {warmer}", tip.says);
+    assert!(tip.says.contains(&warmer), "{}, not {warmer}", tip.says.english());
     // The second chip takes an unknown part of it, so nothing is said about the way to there.
     assert_eq!(tip.nodes.len(), 1);
     assert_eq!(tip.fix.as_ref().unwrap().label, "Make it 1.9 mm wide");
@@ -143,7 +143,7 @@ fn counts_what_is_lost_on_the_way() {
     assert!(
         tips[0].says.contains("Of 0.9 V, 0.06 V are then lost on the way to U3"),
         "{}",
-        tips[0].says
+        tips[0].says.english()
     );
     assert!(self::tips(&fixed(&board, &tips[0])).is_empty());
 }

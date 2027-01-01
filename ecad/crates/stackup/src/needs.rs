@@ -1,5 +1,6 @@
 //! How many layers the parts of a board ask for, and why.
 
+use ecad_say::{Said, say};
 use crate::fields::{Field, fields};
 use crate::room::Room;
 use ecad_board::{Board, NetId};
@@ -28,7 +29,7 @@ pub struct Need {
     /// Those of them that have tracks.
     pub tracks: usize,
     /// The end of a sentence that starts with "because".
-    pub why: String,
+    pub why: Said,
 }
 
 /// So many supplies can share a layer, and still each of them reaches all its pins below a chip.
@@ -67,7 +68,7 @@ impl Needs {
         let memory = buses.iter().find(|b| is_ddr(b));
         if let Some(memory) = memory {
             let name = memory.needs().name;
-            need(6, 3, format!("{name} needs ground beside its tracks and a layer between two planes"));
+            need(6, 3, say!("{name} needs ground beside its tracks and a layer between two planes"));
         }
         let is_quick = |b: &&Bus| {
             let needs = b.needs();
@@ -75,15 +76,15 @@ impl Needs {
                 || needs.edge <= FAST_LINE && needs.single.is_some()
         };
         if let Some(bus) = buses.iter().find(|b| !is_ddr(b) && is_quick(b)) {
-            need(4, 2, format!("{} needs ground right beside its tracks", bus.needs().name));
+            need(4, 2, say!("{} needs ground right beside its tracks", bus.needs().name));
         }
         let fields = fields(board, roles);
         if let Some(f) = fields.first().filter(|f| f.layers > 1) {
-            let why = format!("the {} pins below {} need {} layers of tracks to get out", f.pads, f.reference, f.layers);
+            let why = say!("the {} pins below {} need {} layers of tracks to get out", f.pads, f.reference, f.layers);
             need(2 * f.layers, f.layers, why);
         }
         if let Some(f) = fields.iter().max_by_key(|f| f.pads).filter(|f| f.pads >= MANY) {
-            need(4, 2, format!("{} has {} pins that only whole layers can supply", f.reference, f.pads));
+            need(4, 2, say!("{} has {} pins that only whole layers can supply", f.reference, f.pads));
         }
         let is_fast = buses.iter().any(|b| b.is_fast());
         let room = Room::of(board, roles, &rules, |net| intent.nets[net].bus.is_fast());
@@ -91,7 +92,7 @@ impl Needs {
         if full > 2 {
             let n = room.signals + room.supplies;
             let (area, less) = (room.area / 100.0, full - 2);
-            need(full, Room::tracks(full), format!("{n} connections on {area:.0} cm² are too many for {less} layers"));
+            need(full, Room::tracks(full), say!("{n} connections on {area:.0} cm² are too many for {less} layers"));
         }
         all.sort_by_key(|n| std::cmp::Reverse((n.layers, n.tracks)));
 
@@ -101,7 +102,7 @@ impl Needs {
         let below: HashSet<NetId> = fields.iter().flat_map(|f| f.supplies.iter().copied()).collect();
         let is_crowded = below.len() > ONE_LAYER;
         if is_crowded {
-            let why = format!("the {} supplies below its chips need two layers of their own", below.len());
+            let why = say!("the {} supplies below its chips need two layers of their own", below.len());
             all.push(Need { layers: 10, tracks: 4, why });
             all.sort_by_key(|n| std::cmp::Reverse((n.layers, n.tracks)));
         }

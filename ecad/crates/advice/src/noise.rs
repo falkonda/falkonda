@@ -5,6 +5,7 @@
 //! its place. That matters for signals that nothing drives strongly: those of crystals, and those
 //! by which a regulator sees what it gives.
 
+use ecad_say::say;
 use crate::Advisor;
 use crate::around::{Around, at_place};
 use crate::impedance::snap;
@@ -158,24 +159,25 @@ impl Advisor {
         }
         let [weak, from] = [net, worst.from].map(|n| self.name(n));
         let why = match self.intent.net(net).bus {
-            Bus::Crystal => "The signal of a crystal is weak",
-            _ => "A regulator goes by this voltage",
+            Bus::Crystal => say!("The signal of a crystal is weak."),
+            _ => say!("A regulator goes by this voltage."),
         };
         let advice = match self.gap_for(&worst, 0.8 * NOISE / noise) {
-            Some(gap) => format!("Keep {} between them, or ground.", size(gap)),
-            None => "Put ground between them, or lead one of them another way.".to_owned(),
+            Some(gap) => say!("Keep {} between them, or ground.", size(gap)),
+            None => say!("Put ground between them, or lead one of them another way."),
         };
-        let says = format!(
-            "They are side by side for {} mm, so each time {from} jumps, {weak} jumps by about {} V. {why}. {advice}",
+        let says = say!(
+            "They are side by side for {} mm, so each time {from} jumps, {weak} jumps by about {} V.",
             number(worst.length, 0),
             number(noise, 2),
         );
+        let says = says.then(why, " ").then(advice, " ");
         let layers = runs(tracks);
         let marks = worst.marks.into_iter().filter_map(|(number, points)| {
             let (a, b) = (*points.first()?, *points.last()?);
             Some(Mark::line(vec![a, b]).on(layers.get(number)?.layer))
         });
-        let tip = Tip::new("noise", Level::Advice, format!("{weak} runs beside {from}"));
+        let tip = Tip::new("noise", Level::Advice, say!("{weak} runs beside {from}"));
         Some(tip.says(says).basis(Basis::Calculated).lesson("noise").marks(marks.collect()))
     }
 

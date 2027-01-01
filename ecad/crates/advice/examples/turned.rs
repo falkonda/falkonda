@@ -27,7 +27,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let tips = Advisor::new(&board, &Rules::load(&board, &NoShapes)).places(&board);
         let tips: Vec<_> = tips.iter().filter(|t| t.key == "turned-chip").collect();
         println!("{} told, {} were turned, of {} parts: {path}", tips.len(), chips.len(), board.footprints.len());
-        tips.iter().for_each(|t| println!("    {}. {}", t.title, t.says));
+        tips.iter().for_each(|t| println!("    {}. {}", t.title.english(), t.says.english()));
     }
     Ok(())
 }

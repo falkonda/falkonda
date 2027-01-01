@@ -15,6 +15,7 @@ use crate::run::{Run, lay, length, points, runs};
 use crate::sheet::{between, distance_to_line};
 use crate::signal::{Net, Path};
 use crate::text::{number, size};
+use ecad_say::{Said, say};
 use crate::{Advisor, mm};
 use ecad_board::{Board, Layer, NetId, Track, Via};
 use ecad_geom::{MM, Nm, Pt, pt};
@@ -45,7 +46,7 @@ pub enum Verdict {
 pub struct Because {
     pub verdict: Verdict,
     /// One or two short sentences.
-    pub says: String,
+    pub says: Said,
     /// What it is about, besides the track itself.
     pub marks: Vec<Mark>,
     pub fix: Option<Fix>,
@@ -155,7 +156,7 @@ enum OtherWay {
     /// Something is in the way there.
     Closed(Because),
     /// This part is on the one layer only.
-    Bound(String),
+    Bound(Said),
     Unknown,
 }
 
@@ -169,38 +170,39 @@ struct Cut {
     is_loose: bool,
 }
 
-pub(crate) fn fact(says: impl Into<String>) -> Because {
-    Because { verdict: Verdict::Fact, says: says.into(), marks: Vec::new(), fix: None }
+pub(crate) fn fact(says: Said) -> Because {
+    Because { verdict: Verdict::Fact, says, marks: Vec::new(), fix: None }
 }
 
-pub(crate) fn good(says: impl Into<String>) -> Because {
+pub(crate) fn good(says: Said) -> Because {
     Because { verdict: Verdict::Good, ..fact(says) }
 }
 
-pub(crate) fn flaw(says: impl Into<String>) -> Because {
+pub(crate) fn flaw(says: Said) -> Because {
     Because { verdict: Verdict::Flaw, ..fact(says) }
 }
 
-pub(crate) fn unknown(says: impl Into<String>) -> Because {
+pub(crate) fn unknown(says: Said) -> Because {
     Because { verdict: Verdict::Unknown, ..fact(says) }
 }
 
 /// `R1, C2 and C3`, or `R1, C2, C3 and 4 more`.
-pub(crate) fn list(names: &[String]) -> String {
+pub(crate) fn list(names: &[Said]) -> Said {
+    let all = |names: &[Said]| Said::join(names.iter().cloned(), ", ");
     match names {
-        [] => String::new(),
+        [] => Said::default(),
         [one] => one.clone(),
-        [all @ .., last] if names.len() <= NAMED => format!("{} and {last}", all.join(", ")),
-        _ => format!("{} and {} more", names[..NAMED].join(", "), names.len() - NAMED),
+        [first @ .., last] if names.len() <= NAMED => say!("{} and {last}", all(first)),
+        _ => say!("{} and {} more", all(&names[..NAMED]), names.len() - NAMED),
     }
 }
 
-fn amount(amps: f64) -> String {
-    match amps {
+fn amount(amps: f64) -> Said {
+    Said::measure(match amps {
         a if a < 0.095 => format!("{} mA", number(a * 1000.0, 0)),
         a if a < 1.0 => format!("{} A", number(a, 2)),
         a => format!("{} A", number(a, 1)),
-    }
+    })
 }
 
 /// The two shortest ways with corners of 45 degrees: the slanted part first, or last.
@@ -279,12 +281,12 @@ impl Advisor {
     }
 
     /// `pin 5 of U4`, or only `R3` for parts with pins that are all the same.
-    pub(crate) fn pin(&self, r: PadRef) -> String {
+    pub(crate) fn pin(&self, r: PadRef) -> Said {
         let (part, pad) = (self.roles.part(r), self.roles.pad(r));
         if part.kind.is_passive() || part.pads.len() < 3 || pad.number.is_empty() {
-            return part.reference.clone();
+            return Said::name(part.reference.clone());
         }
-        format!("pin {} of {}", pad.number, part.reference)
+        say!("pin {} of {}", pad.number, part.reference)
     }
 
     /// Whether power comes into a net at a pad.
@@ -294,8 +296,8 @@ impl Advisor {
         is_out || self.intent.net(pad.net).feeds.iter().any(|f| f.pads.contains(&r))
     }
 
-    pub(crate) fn pins(&self, all: &[PadRef]) -> String {
-        let mut names: Vec<String> = Vec::new();
+    pub(crate) fn pins(&self, all: &[PadRef]) -> Said {
+        let mut names: Vec<Said> = Vec::new();
         for name in all.iter().map(|&r| self.pin(r)) {
             if !names.contains(&name) {
                 names.push(name);
@@ -305,31 +307,31 @@ impl Advisor {
     }
 
     /// A net as people would call it. Names made up from a pin say little.
-    pub(crate) fn called(&self, net: NetId) -> String {
+    pub(crate) fn called(&self, net: NetId) -> Said {
         let name = self.name(net);
         let is_own = !name.starts_with("Net-(") && !name.starts_with("unconnected-(");
         let first = || self.roles.nets.get(net.0 as usize)?.pads.first();
         match first() {
-            Some(&pad) if !is_own => format!("the track of {}", self.pin(pad)),
-            _ => name,
+            Some(&pad) if !is_own => say!("the track of {}", self.pin(pad)),
+            _ => Said::name(name),
         }
     }
 
     /// What a way would run into, in words.
-    fn in_way(&self, way: &[Pt], layer: Layer, width: Nm, nets: &[NetId]) -> Vec<String> {
-        let mut names: Vec<String> = Vec::new();
+    fn in_way(&self, way: &[Pt], layer: Layer, width: Nm, nets: &[NetId]) -> Vec<Said> {
+        let mut names: Vec<Said> = Vec::new();
         let mut last = Vec::new();
         for block in self.room.blocks(way, layer, width, nets) {
             use crate::room::Block;
             let (name, is_last) = match block {
                 Block::Part(p) if self.roles.parts[p as usize].reference.is_empty() => {
-                    ("a part without a name".to_owned(), true)
+                    (say!("a part without a name"), true)
                 }
-                Block::Part(p) => (self.roles.parts[p as usize].reference.clone(), false),
-                Block::Net(n) if n == NetId::NONE => ("copper without a net".to_owned(), true),
+                Block::Part(p) => (Said::name(self.roles.parts[p as usize].reference.clone()), false),
+                Block::Net(n) if n == NetId::NONE => (say!("copper without a net"), true),
                 Block::Net(n) => (self.called(n), false),
-                Block::Edge => ("the edge of the board".to_owned(), true),
-                Block::KeepOut => ("a keep-out area".to_owned(), true),
+                Block::Edge => (say!("the edge of the board"), true),
+                Block::KeepOut => (say!("a keep-out area"), true),
             };
             let to = if is_last { &mut last } else { &mut names };
             if !to.contains(&name) {
@@ -441,7 +443,7 @@ impl About<'_> {
                 Because { fix: self.removal(&[node]), ..self.joins(cut) }
             },
             Some(cut) => self.joins(cut),
-            None => unknown(format!(
+            None => unknown(say!(
                 "An area of {} is not filled, so what this joins can't be told.",
                 self.advisor.called(self.net)
             )),
@@ -484,12 +486,12 @@ impl About<'_> {
         let here: Vec<&Run> = self.runs.iter().filter(|r| ends_at(r, hole.at)).collect();
         match self.cut(&gone, STUB) {
             Some(_) if self.touches(&gone) < 2 => {
-                let says = "It leads nowhere: it joins copper on one layer only. It can go.";
+                let says = say!("It leads nowhere: it joins copper on one layer only. It can go.");
                 all.push(Because { fix: self.removal(&[via.node]), ..flaw(says) });
                 return all;
             }
             Some(cut) if cut.sides.len() + cut.areas < 2 && self.is_dead_end(&gone) => {
-                let says = "It leads nowhere: no pin is joined beyond it. It can go.";
+                let says = say!("It leads nowhere: no pin is joined beyond it. It can go.");
                 all.push(Because { fix: self.removal(&[via.node]), ..flaw(says) });
                 return all;
             }
@@ -574,34 +576,34 @@ impl About<'_> {
         let net = a.called(self.net);
         let kind = a.roles.kind(self.net);
         if cut.is_loose {
-            return flaw("It leads nowhere: nothing is joined to its end. It can go.");
+            return flaw(say!("It leads nowhere: nothing is joined to its end. It can go."));
         }
         let (Some(near), sides) = (cut.sides.first(), cut.sides.len() + cut.areas) else {
-            return fact("It joins no pins.");
+            return fact(say!("It joins no pins."));
         };
         if sides < 2 {
             return fact(match kind {
-                NetKind::Signal => "All it joins is joined another way too, so it makes a ring.",
-                _ => "All it joins is joined another way too, so the two share the current.",
+                NetKind::Signal => say!("All it joins is joined another way too, so it makes a ring."),
+                _ => say!("All it joins is joined another way too, so the two share the current."),
             });
         }
         let rest: Vec<PadRef> = cut.sides[1..].iter().flatten().copied().collect();
         let gives = |r: &PadRef| a.gives_power(*r);
         fact(match kind {
             NetKind::Ground => {
-                format!("It takes the current of {} back to {net}.", a.pins(near))
+                say!("It takes the current of {} back to {net}.", a.pins(near))
             }
             NetKind::Supply => {
                 let (from, to) = if near.iter().any(gives) { (near, &rest) } else { (&rest, near) };
                 let from: Vec<PadRef> = from.iter().copied().filter(gives).collect();
                 match (from.is_empty(), to.is_empty()) {
-                    (_, true) => format!("It joins {} to an area of {net}.", a.pins(near)),
-                    (true, _) => format!("It brings {net} to {}.", a.pins(to)),
-                    _ => format!("It brings {net} from {} to {}.", a.pins(&from), a.pins(to)),
+                    (_, true) => say!("It joins {} to an area of {net}.", a.pins(near)),
+                    (true, _) => say!("It brings {net} to {}.", a.pins(to)),
+                    _ => say!("It brings {net} from {} to {}.", a.pins(&from), a.pins(to)),
                 }
             }
-            _ if rest.is_empty() => format!("It joins {} to an area of {net}.", a.pins(near)),
-            _ => format!("It joins {} with {}.", a.pins(near), a.pins(&rest)),
+            _ if rest.is_empty() => say!("It joins {} to an area of {net}.", a.pins(near)),
+            _ => say!("It joins {} with {}.", a.pins(near), a.pins(&rest)),
         })
     }
 
@@ -630,9 +632,9 @@ impl About<'_> {
         let extra = way.length - least;
         let long = number(way.length, if way.length < 10.0 { 1 } else { 0 });
         if extra <= (DETOUR.0 * least).max(DETOUR.1) {
-            return Some(good(format!("It goes the short way: {long} mm from pin to pin.")));
+            return Some(good(say!("It goes the short way: {long} mm from pin to pin.")));
         }
-        let extra = format!("{} mm longer than the shortest way", number(extra, 1));
+        let extra = number(extra, 1);
         if let Some(partner) = a.intent.net(self.net).partner {
             let own = (a.picture.tracks[i].as_slice(), a.ends[i].as_slice());
             let j = partner.0 as usize;
@@ -641,7 +643,7 @@ impl About<'_> {
             return (off < 1.0).then(|| {
                 let partner = a.called(partner);
                 let off = number(off, 2);
-                good(format!("It is as long as {partner}, up to {off} mm, so both arrive together."))
+                good(say!("It is as long as {partner}, up to {off} mm, so both arrive together."))
             });
         }
         let on_both = |l: Layer| {
@@ -656,12 +658,16 @@ impl About<'_> {
         let (blocks, short) = ways.into_iter().min_by_key(|w| w.0.len())?;
         let mark = Mark::line(short).on(on);
         if blocks.is_empty() {
-            let says = format!("It is {extra}, which is free on {}.", name(on));
+            let says = say!("It is {extra} mm longer than the shortest way, which is free on {}.", name(on));
             let fix = self.straightened(track, layer?, &mark);
             return Some(Because { marks: vec![mark], fix, ..flaw(says) });
         }
-        let verb = if blocks.len() == 1 && !blocks[0].contains(" and ") { "is" } else { "are" };
-        let says = format!("It is {extra}: {} {verb} in between.", list(&blocks));
+        let is_one = blocks.len() == 1 && !blocks[0].contains(" and ");
+        let what = list(&blocks);
+        let says = match is_one {
+            true => say!("It is {extra} mm longer than the shortest way: {what} is in between."),
+            false => say!("It is {extra} mm longer than the shortest way: {what} are in between."),
+        };
         Some(Because { marks: vec![mark], ..fact(says) })
     }
 
@@ -679,8 +685,8 @@ impl About<'_> {
         if let Some(ruled) = a.ruled.get(&(self.net, track.layer)) {
             let rule = &ruled.name;
             return Some(match ruled.width.clamp(track.width) == track.width {
-                true => good(format!("The rule {rule} asks for this width.")),
-                false => flaw(format!("The rule {rule} asks for another width.")),
+                true => good(say!("The rule {rule} asks for this width.")),
+                false => flaw(say!("The rule {rule} asks for another width.")),
             });
         }
         if it.kind != NetKind::Signal {
@@ -701,17 +707,19 @@ impl About<'_> {
             let has_room = a.room.takes_width(&piece, track.layer, class, &[self.net]);
             let class = size(class);
             return Some(match has_room {
-                false => good(format!("It is thinner than the usual {class}: no room for more here.")),
-                true => fact(format!("It is thinner than the usual {class}, but {wide} bears {bears}.")),
+                false => good(say!("It is thinner than the usual {class}: no room for more here.")),
+                true => fact(say!("It is thinner than the usual {class}, but {wide} bears {bears}.")),
             });
         }
         let is_class = (track.width - class).abs() <= SAME;
-        let from = if is_class { ", the usual width of this board" } else { "" };
-        Some(good(format!("{wide}{from}, bears {bears}. A signal needs far less.")))
+        Some(good(match is_class {
+            true => say!("{wide}, the usual width of this board, bears {bears}. A signal needs far less."),
+            false => say!("{wide}, bears {bears}. A signal needs far less."),
+        }))
     }
 
     /// The width of a supply or of ground.
-    fn for_current(&self, track: &Track, bar: &Bar, bears: &str) -> Because {
+    fn for_current(&self, track: &Track, bar: &Bar, bears: &Said) -> Because {
         let a = self.advisor;
         let net = a.called(self.net);
         let own = || {
@@ -723,15 +731,15 @@ impl About<'_> {
             let warming = bar.warming(amps);
             let least = (bar.width_for(amps, WARMING) * 20.0).ceil() / 20.0;
             let says = match amps {
-                a if a < NOTHING => format!("Hardly any current flows here, and it bears {bears}."),
-                _ => format!("About {} flow here at most, and it bears {bears}.", amount(amps)),
+                a if a < NOTHING => say!("Hardly any current flows here, and it bears {bears}."),
+                _ => say!("About {} flow here at most, and it bears {bears}.", amount(amps)),
             };
             return match warming {
                 w if w <= WARMING => good(says),
                 w => {
                     let warm = number(w, 0);
                     let least = size((least * f64::from(MM)) as Nm);
-                    let says = format!(
+                    let says = say!(
                         "About {} flow here at most, which warms it by {warm} °C. {least} is right.",
                         amount(amps)
                     );
@@ -739,7 +747,7 @@ impl About<'_> {
                 }
             };
         }
-        let bears = format!("{} bears {bears}, {} °C warmer then", size(track.width), WARMING);
+        let bears = say!("{} bears {bears}, {} °C warmer then.", size(track.width), WARMING);
         // The current here, and what gives it.
         let mut most: Option<(f64, f64, &AmpsFrom)> = None;
         for (from, amps) in &self.loads {
@@ -752,23 +760,27 @@ impl About<'_> {
             }
         }
         let Some((amps, warming, from)) = most.filter(|m| m.0 > 1e-3) else {
-            let who = if a.roles.kind(self.net) == NetKind::Ground { "comes back" } else { "flows" };
-            return unknown(format!("{bears}. How much {who} here, the board doesn't tell."));
-        };
-        let who = match from {
-            AmpsFrom::Fuse(f) => format!("{} lets up to {} through", a.part(*f), amount(amps)),
-            AmpsFrom::Regulator(r) => format!("{} passes up to {}", a.part(*r), amount(amps)),
-            AmpsFrom::Resistor(r) => format!("{} lets up to {} through", a.part(*r), amount(amps)),
-            AmpsFrom::Told => format!("{net} carries up to {}", amount(amps)),
+            let ask = match a.roles.kind(self.net) == NetKind::Ground {
+                true => say!("How much comes back here, the board doesn't tell."),
+                false => say!("How much flows here, the board doesn't tell."),
+            };
+            return unknown(bears.then(ask, " "));
         };
         let least = (bar.width_for(amps, WARMING) * 20.0).ceil() / 20.0;
         let least = size((least * f64::from(MM)) as Nm);
         let warm = number(warming, if warming < 1.0 { 1 } else { 0 });
-        let says = format!("{who}, which warms {} by {warm} °C.", size(track.width));
+        let (wide, amps) = (size(track.width), amount(amps));
+        let says = match from {
+            AmpsFrom::Fuse(p) | AmpsFrom::Resistor(p) => {
+                say!("{} lets up to {amps} through, which warms {wide} by {warm} °C.", a.part(*p))
+            }
+            AmpsFrom::Regulator(r) => say!("{} passes up to {amps}, which warms {wide} by {warm} °C.", a.part(*r)),
+            AmpsFrom::Told => say!("{net} carries up to {amps}, which warms {wide} by {warm} °C."),
+        };
         match warming {
-            w if w <= WARMING => good(format!("{says} {least} would do.")),
-            w if w <= HOT => fact(format!("{says} That is bearable, {least} is better.")),
-            _ => flaw(format!("{says} It should be {least}.")),
+            w if w <= WARMING => good(says.then(say!("{least} would do."), " ")),
+            w if w <= HOT => fact(says.then(say!("That is bearable, {least} is better."), " ")),
+            _ => flaw(says.then(say!("It should be {least}."), " ")),
         }
     }
 
@@ -782,10 +794,10 @@ impl About<'_> {
     ) -> Option<Because> {
         let a = self.advisor;
         let bus = a.needs(self.net).name;
-        let wants = format!("{} wants {} Ω", crate::text::capital(bus), number(wanted.ohms, 0));
+        let (bus, wants) = (Said::known(bus).large(), number(wanted.ohms, 0));
         if a.guesses_stack() {
-            return Some(unknown(format!(
-                "{wants}, which comes from width and layers. Fill in the layer stack to check it."
+            return Some(unknown(say!(
+                "{bus} wants {wants} Ω, which comes from width and layers. Fill in the layer stack to check it."
             )));
         }
         let tracks = &a.picture.tracks[self.net.0 as usize];
@@ -797,26 +809,30 @@ impl About<'_> {
         let steps = a.steps(&net, std::slice::from_ref(&path), wanted.ohms)?;
         let whole: f64 = steps.iter().map(|s| s.length).sum();
         let ohms = steps.iter().map(|s| s.length * s.ohms).sum::<f64>() / whole.max(1e-9);
-        let over = over.map_or(String::new(), |(layer, height)| {
-            format!(" and {} mm to {layer}", number(height, 2))
-        });
-        let has = format!("{wants}. {} wide{over} gives {}", size(track.width), number(ohms, 0));
+        let (wide, gives) = (size(track.width), number(ohms, 0));
+        let has = match over {
+            Some((layer, height)) => say!(
+                "{bus} wants {wants} Ω. {wide} wide and {} mm to {layer} gives {gives}.",
+                number(height, 2)
+            ),
+            None => say!("{bus} wants {wants} Ω. {wide} wide gives {gives}."),
+        };
         if (wanted.from..=wanted.to).contains(&ohms) {
-            return Some(good(format!("{has}.")));
+            return Some(good(has));
         }
         let right = a.sizes(self.net, track.layer);
         let right = match (&right.reason, right.gap) {
             (Reason::Ohms { .. }, Some(gap)) => {
-                format!(". {} wide, {} apart is right.", size(right.width), size(gap))
+                Some(say!("{} wide, {} apart is right.", size(right.width), size(gap)))
             }
-            (Reason::Ohms { .. }, None) => format!(". {} is right.", size(right.width)),
-            _ => ".".to_owned(),
+            (Reason::Ohms { .. }, None) => Some(say!("{} is right.", size(right.width))),
+            _ => None,
         };
         // Short stretches at pins hardly count.
         let is_short = whole < a.needs(self.net).edge / (2.0 * crate::signal::DELAY) / 5.0;
         Some(match is_short {
-            true => fact(format!("{has}. That hardly counts on {} mm.", number(whole, 1))),
-            false => flaw(format!("{has}{right}")),
+            true => fact(has.then(say!("That hardly counts on {} mm.", number(whole, 1)), " ")),
+            false => flaw(right.into_iter().fold(has, |has, right| has.then(right, " "))),
         })
     }
 
@@ -830,7 +846,7 @@ impl About<'_> {
         let plane = around.main().filter(|p| p.gaps.is_empty())?;
         let net = a.picture.sheets[plane.layer].net_at(run?.points[0])?;
         let (net, layer) = (a.called(net), name(a.picture.layers[plane.layer]));
-        Some(good(format!(
+        Some(good(say!(
             "It is fast, and {net} on {layer} lies along all of it, so its current comes back close by."
         )))
     }
@@ -880,15 +896,15 @@ impl About<'_> {
             })
         });
         if let Some((_, part)) = under {
-            return good(format!(
+            return good(say!(
                 "It leads current and warmth of {} down to {net} on other layers.",
                 part.reference
             ));
         }
         if cut.sides.len() + cut.areas >= 2 {
-            return good(format!("It joins two areas of {net} that would be apart without it."));
+            return good(say!("It joins two areas of {net} that would be apart without it."));
         }
-        good(format!("It joins the areas of {net}, so that currents change layers close by."))
+        good(say!("It joins the areas of {net}, so that currents change layers close by."))
     }
 
     /// Why a signal changes its layer at a hole.
@@ -911,7 +927,7 @@ impl About<'_> {
             let (layer, _) = into.next()?;
             let net = a.called(self.net);
             let to = name(*layer);
-            return Some(good(format!("It goes down to the area of {net} on {to}, the short way.")));
+            return Some(good(say!("It goes down to the area of {net} on {to}, the short way.")));
         };
         let (one, two) = (self.other_way(hole, run, main, &on, name), {
             let back = on.iter().find(|r| r.0 == main)?.1;
@@ -922,13 +938,13 @@ impl About<'_> {
             (OtherWay::Closed(b), _) | (_, OtherWay::Closed(b)) => b,
             (OtherWay::Bound(a), OtherWay::Bound(b)) => {
                 let (from, to) = (name(main), name(other));
-                good(format!("It leads from {b} on {from} to {a} on {to}."))
+                good(say!("It leads from {b} on {from} to {a} on {to}."))
             }
             (OtherWay::Bound(part), _) => {
-                good(format!("It changes to {}, because {part} is there.", name(other)))
+                good(say!("It changes to {}, because {part} is there.", name(other)))
             }
             (_, OtherWay::Bound(part)) => {
-                good(format!("It changes to {}, because {part} is there.", name(main)))
+                good(say!("It changes to {}, because {part} is there.", name(main)))
             }
             _ => return None,
         })
@@ -955,15 +971,18 @@ impl About<'_> {
         let pads = &a.ends[self.net.0 as usize];
         let is_bound = |e: &&End| is_near(e.at, e.reach + run.width / 2) && !e.layers.contains(to);
         if let Some(pad) = pads.iter().find(is_bound) {
-            return OtherWay::Bound(a.roles.parts[pad.part as usize].reference.clone());
+            return OtherWay::Bound(Said::name(a.roles.parts[pad.part as usize].reference.clone()));
         }
         let marks = vec![Mark::line(run.points.clone()).on(from)];
         let blocks = a.in_way(&run.points, to, run.width, &[self.net]);
         let (here, there) = (name(from), name(to));
         if !blocks.is_empty() {
-            let verb = if blocks.len() == 1 { "is" } else { "are" };
+            let is_one = blocks.len() == 1;
             let blocks = list(&blocks);
-            let says = format!("It changes to {here}, as {blocks} {verb} in the way on {there}.");
+            let says = match is_one {
+                true => say!("It changes to {here}, as {blocks} is in the way on {there}."),
+                false => say!("It changes to {here}, as {blocks} are in the way on {there}."),
+            };
             return OtherWay::Closed(Because { marks, ..good(says) });
         }
         let (Some(place), Some(own)) = (a.picture.place(to), a.picture.place(from)) else {
@@ -974,7 +993,7 @@ impl About<'_> {
         if let Some(cut) = areas.find(|&n| n != self.net) {
             let cut = a.called(cut);
             let says =
-                format!("It changes to {here}, so it does not cut the area of {cut} on {there}.");
+                say!("It changes to {here}, so it does not cut the area of {cut} on {there}.");
             return OtherWay::Closed(Because { marks, ..good(says) });
         }
         // Areas and other tracks may need the via too.
@@ -1003,10 +1022,10 @@ impl About<'_> {
             return OtherWay::Unknown;
         }
         let long = number(run.length, 1);
-        let says = format!("The {long} mm on {here} would fit on {there} too, without this via.");
+        let says = say!("The {long} mm on {here} would fit on {there} too, without this via.");
         let mut fix = self.moved(run, to, [hole.at, far]);
         if let Some(fix) = &mut fix {
-            fix.label = format!("Move it to {there}");
+            fix.label = say!("Move it to {there}");
             fix.ghost = vec![Mark::line(run.points.clone()).on(to)];
         }
         OtherWay::Free(Because { marks, fix, ..flaw(says) })
@@ -1059,7 +1078,7 @@ impl About<'_> {
             gone.push(left.swap_remove(i));
         }
         let nodes: Vec<NodeId> = gone.into_iter().map(|p| p.0).collect();
-        (!self.is_locked(&nodes)).then(|| Fix::board("Take it away", move |e| e.delete(&nodes)))
+        (!self.is_locked(&nodes)).then(|| Fix::board(say!("Take it away"), move |e| e.delete(&nodes)))
     }
 
     /// Lays the only connection of a net along the line that is marked.
@@ -1083,7 +1102,7 @@ impl About<'_> {
             }
             Ok(())
         };
-        Some(Fix::board("Lay it the short way", change).with_ghost(vec![way.clone()]))
+        Some(Fix::board(say!("Lay it the short way"), change).with_ghost(vec![way.clone()]))
     }
 
     /// Takes a run to another layer, without the vias at its ends that are of no use then.
@@ -1111,7 +1130,7 @@ impl About<'_> {
         if gone.is_empty() || self.is_locked(&gone) || self.is_locked(&tracks) {
             return None;
         }
-        Some(Fix::board("", move |e| {
+        Some(Fix::board(Said::default(), move |e| {
             tracks.iter().try_for_each(|&t| e.set_layer(t, to))?;
             e.delete(&gone)
         }))
@@ -1132,14 +1151,14 @@ impl About<'_> {
             let own = copper.vias.iter().filter(|v| v.0 == hole.at).map(|v| flow[v.2]);
             let amps = own.fold(0.0, f64::max);
             let says = match amps {
-                a if a < NOTHING => format!("Hardly any current flows here, and it bears {bears}."),
-                _ => format!("About {} flow here at most, and it bears {bears}.", amount(amps)),
+                a if a < NOTHING => say!("Hardly any current flows here, and it bears {bears}."),
+                _ => say!("About {} flow here at most, and it bears {bears}.", amount(amps)),
             };
             let is_fine = amps <= barrel.amps_for(HOT);
             return Some(if is_fine { good(says) } else { flaw(says) });
         }
         let plating = number(PLATING * 1000.0, 0);
-        Some(fact(format!("It bears {bears} with the usual {plating} µm of copper on its wall.")))
+        Some(fact(say!("It bears {bears} with the usual {plating} µm of copper on its wall.")))
     }
 }
 
@@ -1149,5 +1168,5 @@ fn ends_at(run: &Run, at: Pt) -> bool {
 }
 
 fn tell(tip: &Tip) -> Because {
-    Because { marks: tip.marks.clone(), fix: tip.fix.clone(), ..flaw(format!("{}.", tip.title)) }
+    Because { marks: tip.marks.clone(), fix: tip.fix.clone(), ..flaw(say!("{}.", tip.title)) }
 }

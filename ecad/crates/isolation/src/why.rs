@@ -1,5 +1,6 @@
 //! Why there is so much room around a net or a part.
 
+use ecad_say::{Said, say};
 use crate::circuits::apart;
 use crate::pins::has_slot;
 use crate::{Barrier, Carries, Circuits, Kind, Lack, Need, SOURCE, circuits, lacks};
@@ -10,13 +11,13 @@ use ecad_roles::Roles;
 use ecad_sexpr::NodeId;
 use std::collections::BTreeSet;
 
-fn because(verdict: Verdict, says: String) -> Because {
+fn because(verdict: Verdict, says: Said) -> Because {
     Because { verdict, says, marks: Vec::new(), fix: None }
 }
 
-fn mm(nm: Nm) -> String {
+fn mm(nm: Nm) -> Said {
     let hundredths = (f64::from(nm) / f64::from(MM) * 100.0).floor() / 100.0;
-    format!("{hundredths} mm")
+    Said::measure(format!("{hundredths} mm"))
 }
 
 /// What is known about the mains and the isolated circuits of a board, for answers about its copper and parts.
@@ -42,15 +43,19 @@ impl Reasons {
         let name = |n: NetId| board.nets[n.0 as usize].as_str();
         let says = match self.circuits.of(net).map(|c| c.carries) {
             Some(Carries::Mains { volts, is_sure }) => {
-                let is = if is_sure { "It carries the mains" } else { "It may carry the mains, as it only goes to a plug that is switched" };
+
                 let of = |k: Kind| needs.iter().find(|n| n.0.kind == k).map(|n| mm(n.0.creepage));
                 let mut gaps = Vec::new();
-                gaps.extend(of(Kind::Reinforced).map(|g| format!("{g} to all that people can touch")));
-                gaps.extend(of(Kind::Lines).map(|g| format!("{g} to the other wire")));
-                gaps.extend(of(Kind::Basic).map(|g| format!("{g} to protective earth")));
-                format!("{is}, taken as {volts} V, so it keeps {}, by {SOURCE}.", gaps.join(", "))
+                gaps.extend(of(Kind::Reinforced).map(|g| say!("{g} to all that people can touch")));
+                gaps.extend(of(Kind::Lines).map(|g| say!("{g} to the other wire")));
+                gaps.extend(of(Kind::Basic).map(|g| say!("{g} to protective earth")));
+                let gaps = Said::join(gaps, ", ");
+                match is_sure {
+                    true => say!("It carries the mains, taken as {volts} V, so it keeps {gaps}, by {SOURCE}."),
+                    false => say!("It may carry the mains, as it only goes to a plug that is switched, taken as {volts} V, so it keeps {gaps}, by {SOURCE}."),
+                }
             }
-            _ => format!("It keeps {} to {}, by {SOURCE}: {}.", mm(widest.creepage), name(other), widest.why().split(", ").next().unwrap_or_default()),
+            _ => say!("It keeps {} to {}, by {SOURCE}: {}.", mm(widest.creepage), name(other), widest.short()),
         };
         let mut out = vec![because(Verdict::Fact, says)];
         out.extend(self.lacks_of(&[node]));
@@ -67,12 +72,12 @@ impl Reasons {
         {
             let [a, c] = b.nets.map(|n| board.nets[n.0 as usize].as_str());
             let own = apart(f, &b.sides);
-            let says = format!("It keeps {a} and {c} apart. That takes {} along the surface: {}.", mm(need.creepage), need.why());
+            let says = say!("It keeps {a} and {c} apart. That takes {} along the surface: {}.", mm(need.creepage), need.why());
             out.push(because(Verdict::Fact, says));
             if own >= need.creepage {
-                out.push(because(Verdict::Good, format!("Its two sides are {} apart, and no track or copper area runs between them.", mm(own))));
+                out.push(because(Verdict::Good, say!("Its two sides are {} apart, and no track or copper area runs between them.", mm(own))));
             } else if has_slot(f) {
-                let says = format!("Its two sides are only {} apart, so there is a slot between them, and the way along the surface goes around it.", mm(own));
+                let says = say!("Its two sides are only {} apart, so there is a slot between them, and the way along the surface goes around it.", mm(own));
                 out.push(because(Verdict::Fact, says));
             }
         }
@@ -84,6 +89,6 @@ impl Reasons {
 
     fn lacks_of(&self, nodes: &[NodeId]) -> Vec<Because> {
         let here = self.lacks.iter().filter(|l| l.nodes.iter().any(|n| nodes.contains(n)));
-        here.map(|l| because(Verdict::Flaw, format!("{}.", l.text))).collect()
+        here.map(|l| because(Verdict::Flaw, say!("{}.", l.text))).collect()
     }
 }

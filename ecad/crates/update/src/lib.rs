@@ -94,7 +94,7 @@ pub fn apply(
     options: &Options,
 ) -> Result<Report, EditError> {
     let old = follow::Joined::new(board);
-    board.edit("Update from schematic", |e| {
+    board.edit(ecad_say::word!("Update from schematic"), |e| {
         run::run(e, &old, components, variants, libraries, options)
     })
 }

@@ -4,6 +4,7 @@
 //! Turned round, all of its lines have to go about it. Nothing is wrong on paper then, so no other
 //! check says a word.
 
+use ecad_say::say;
 use crate::shift::Shift;
 use crate::text::number;
 use crate::{Advisor, mm};
@@ -84,19 +85,25 @@ impl Advisor {
 
     fn turn_tip(&self, board: &Board, chip: u32, turn: Turn) -> Tip {
         let name = &self.roles.parts[chip as usize].reference;
-        let way = if turn.by == 180.0 { "round" } else { "by a quarter" };
-        let says = format!(
-            "Its lines have to go around it. Turned {way}, they would be about {} mm shorter in all.",
-            number(turn.saves, 0)
-        );
+        let saves = number(turn.saves, 0);
+        let (says, label) = match turn.by == 180.0 {
+            true => (
+                say!("Its lines have to go around it. Turned round, they would be about {saves} mm shorter in all."),
+                say!("Turn {name} round"),
+            ),
+            false => (
+                say!("Its lines have to go around it. Turned by a quarter, they would be about {saves} mm shorter in all."),
+                say!("Turn {name} by a quarter"),
+            ),
+        };
         let part = &board.footprints[chip as usize];
         let shift = Shift::turned(part, turn.about, Angle(turn.by));
         let marks = turn.lines.iter().map(|&(a, b)| Mark::line(vec![a, b])).collect();
-        Tip::new("turned-chip", Level::Advice, format!("{name} stands the wrong way round"))
+        Tip::new("turned-chip", Level::Advice, say!("{name} stands the wrong way round"))
             .says(says)
             .basis(Basis::Calculated)
             .about([part.node])
             .marks(marks)
-            .fix(Fix::board(&format!("Turn {name} {way}"), move |e| shift.apply(e)))
+            .fix(Fix::board(label, move |e| shift.apply(e)))
     }
 }

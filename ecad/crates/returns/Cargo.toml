@@ -14,6 +14,7 @@ ecad-copper.workspace = true
 ecad-geom.workspace = true
 ecad-poly.workspace = true
 ecad-roles.workspace = true
+ecad-say.workspace = true
 ecad-shape.workspace = true
 ecad-signal.workspace = true
 rayon.workspace = true

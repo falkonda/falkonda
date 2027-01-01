@@ -6,6 +6,7 @@
 //! Taken are pollution degree 2 (inside of homes and offices), material group III (what FR-4 is without
 //! proof of more), equipment that is plugged in (overvoltage category II), and up to 2000 m above the sea.
 
+use ecad_say::{Said, say};
 use ecad_geom::{MM, Nm};
 
 /// Impulse in volts, then the clearance in millimetres for basic and for reinforced insulation.
@@ -64,15 +65,25 @@ impl Need {
     }
 
     /// The reason in a few words.
-    pub fn why(&self) -> String {
+    pub fn why(&self) -> Said {
         let volts = self.volts;
         match self.kind {
-            Kind::Reinforced => format!("reinforced insulation between {volts} V and what people can touch, {SOURCE}"),
-            Kind::Basic => format!("basic insulation between {volts} V and protective earth, {SOURCE}"),
-            Kind::Lines => format!("{volts} V between the wires of the mains, {SOURCE}"),
-            Kind::Unknown => format!("isolated circuits, taken as {volts} V, as nobody told the voltage between them; \
-                 if it is less, say so with the text variable ISOLATION_VOLTS of the project; {SOURCE}"),
-            Kind::Told => format!("isolated circuits with {volts} V between them, {SOURCE}"),
+            Kind::Unknown => say!(
+                "isolated circuits, taken as {volts} V, as nobody told the voltage between them; if it is less, say so with the text variable ISOLATION_VOLTS of the project; {SOURCE}"
+            ),
+            _ => say!("{}, {SOURCE}", self.short()),
+        }
+    }
+
+    /// The same without the standard that says so.
+    pub fn short(&self) -> Said {
+        let volts = self.volts;
+        match self.kind {
+            Kind::Reinforced => say!("reinforced insulation between {volts} V and what people can touch"),
+            Kind::Basic => say!("basic insulation between {volts} V and protective earth"),
+            Kind::Lines => say!("{volts} V between the wires of the mains"),
+            Kind::Unknown => say!("isolated circuits"),
+            Kind::Told => say!("isolated circuits with {volts} V between them"),
         }
     }
 }

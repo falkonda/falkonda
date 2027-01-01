@@ -1,5 +1,6 @@
 //! Evens a pair right where one of its lines falls behind, and leads pairs in a zigzag over the glass.
 
+use ecad_say::word;
 use crate::along::{Along, Cause};
 use crate::glass::{Glass, Weave};
 use ecad_advice::Advisor;
@@ -173,7 +174,7 @@ pub struct How {
 }
 
 /// Why nothing or not all was done: a rule about lines without each other is in the way, so [`How::is_free`] helps.
-pub const RULED: &str = "its lines may not run without each other for longer, by the rules of the board";
+pub const RULED: &str = word!("its lines may not run without each other for longer, by the rules of the board");
 
 /// Evens pairs where one of their lines falls behind. Teeth that are there already go first, as they often are at the
 /// other end of the board. A pair stays as it was if it gets no better. It is one step to undo, or a part of the last one
@@ -208,7 +209,7 @@ pub fn mend(
         now = advisor(board, Some(&now));
     }
     for m in all.iter_mut().flatten().filter(|m| m.shapes.iter().any(|s| gone.contains(s))) {
-        m.but = Some("some teeth would have cut a copper area apart");
+        m.but = Some(word!("some teeth would have cut a copper area apart"));
         let net = m.before.net;
         if let Some(now) = Along::of(&now, board, net, how.speed) {
             m.after = now;
@@ -305,18 +306,18 @@ fn mend_one(board: &mut Board, first: &Advisor, net: NetId, how: How, label: &st
     let Some((after, put, shapes, taken_off, tried)) = best.filter(|b| harm(&b.0) < 0.9 * harm(&told.before)) else {
         told.but = Some(match is_ruled {
             true => RULED,
-            false => "there is no room for teeth where they would help",
+            false => word!("there is no room for teeth where they would help"),
         });
         return Ok(Some(told));
     };
     if wrong(&tried) > wrong(&original) {
-        told.but = Some("the rules of the board for lengths don't allow it");
+        told.but = Some(word!("the rules of the board for lengths don't allow it"));
         return Ok(Some(told));
     }
     *board = tried;
     told.but = (!after.is_good()).then_some(match is_ruled {
         true => RULED,
-        false => "there was not enough room for all of it",
+        false => word!("there was not enough room for all of it"),
     });
     Ok(Some(Mended { after, put, shapes, taken_off, ..told }))
 }
@@ -341,7 +342,7 @@ pub fn weave(board: &mut Board, net: NetId, glass: Option<&'static Cloth>, label
     let original = board.clone();
     let done = ecad_tune::weave(board, &old.nets, |l| zigzag(&threads, l), label, along)?;
     if done.is_empty() {
-        told.but = Some("there is no room beside its straight stretches");
+        told.but = Some(word!("there is no room beside its straight stretches"));
         return Ok(Some(told));
     }
     let now = advisor(board, Some(&first));
@@ -352,11 +353,11 @@ pub fn weave(board: &mut Board, net: NetId, glass: Option<&'static Cloth>, label
         return Ok(None);
     };
     told.but = if after.usual > 0.9 * told.before.usual {
-        Some("it would not help")
+        Some(word!("it would not help"))
     } else if !old.is_good() || new.is_good() {
-        (wrong(board) > wrong(&original)).then_some("the rules of the board for lengths don't allow it")
+        (wrong(board) > wrong(&original)).then_some(word!("the rules of the board for lengths don't allow it"))
     } else {
-        Some("its lines would not be equally long any more")
+        Some(word!("its lines would not be equally long any more"))
     };
     if told.but.is_some() {
         *board = original;

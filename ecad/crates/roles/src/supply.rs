@@ -2,6 +2,7 @@
 //! data sheets of the makers, for the families that are used most. What is not known here is `None`, and
 //! nobody may guess it.
 
+use ecad_say::{Said, say, word};
 use ecad_schematic::{Design, Item, Nets, Node, PinKind, Power, stacked_numbers};
 use ecad_sexpr::markup::level;
 use std::collections::{BTreeSet, HashMap};
@@ -12,7 +13,7 @@ use std::sync::LazyLock;
 pub struct Range {
     pub least: f64,
     pub most: f64,
-    /// Said behind the numbers, such as ` with its 16 MHz crystal`.
+    /// Said behind the numbers, such as `with its 16 MHz crystal`.
     pub when: &'static str,
 }
 
@@ -22,8 +23,9 @@ impl Range {
     }
 
     /// `3 to 3.6 V`.
-    pub fn words(&self) -> String {
-        format!("{} to {} V{}", self.least, self.most, self.when)
+    pub fn words(&self) -> Said {
+        let volts = say!("{least} to {most} V", least = self.least, most = self.most);
+        volts.then(Said::known(self.when), " ")
     }
 }
 
@@ -75,15 +77,13 @@ impl Source {
 
     /// Why a chip does not run from the regulators that are there, without a full stop. Nothing if it can, or if
     /// there is none.
-    pub fn why_not(&self, reference: &str) -> Option<String> {
-        let list = |all: &[Rail]| {
-            let each: Vec<String> = all.iter().map(|r| format!("{} makes {} V", r.reference, r.volts)).collect();
-            each.join(" and ")
-        };
+    pub fn why_not(&self, reference: &str) -> Option<Said> {
+        let one = |r: &Rail| say!("{regulator} makes {volts} V", regulator = r.reference.clone(), volts = r.volts);
+        let list = |all: &[Rail]| all.iter().map(one).reduce(|a, b| say!("{a} and {b}")).unwrap_or_default();
         match self {
-            Source::Unfit(range, all) => Some(format!("{reference} needs {}, but {}", range.words(), list(all))),
+            Source::Unfit(range, all) => Some(say!("{reference} needs {volts}, but {others}", volts = range.words(), others = list(all))),
             Source::Unknown(all) => {
-                Some(format!("{}. The datasheet of {reference} says whether it can run from that", list(all)))
+                Some(say!("{}. The datasheet of {reference} says whether it can run from that", list(all)))
             }
             Source::From(..) | Source::None => None,
         }
@@ -217,12 +217,12 @@ const TAKES: [(&str, f64, f64, &str); 39] = [
     ("NRF24L01", 1.9, 3.6, ""),
     ("RP2040", 3.14, 3.46, ""),
     // Up to 10 MHz at 2.7 V and 20 MHz at 4.5 V, evenly between them, and the usual crystal has 16 MHz.
-    ("ATMEGA48", 3.8, 5.5, " with a 16 MHz crystal"),
-    ("ATMEGA88", 3.8, 5.5, " with a 16 MHz crystal"),
-    ("ATMEGA168", 3.8, 5.5, " with a 16 MHz crystal"),
-    ("ATMEGA328", 3.8, 5.5, " with a 16 MHz crystal"),
-    ("ATMEGA32U4", 4.5, 5.5, " with a 16 MHz crystal"),
-    ("ATMEGA2560", 4.5, 5.5, " with a 16 MHz crystal"),
+    ("ATMEGA48", 3.8, 5.5, word!("with a 16 MHz crystal")),
+    ("ATMEGA88", 3.8, 5.5, word!("with a 16 MHz crystal")),
+    ("ATMEGA168", 3.8, 5.5, word!("with a 16 MHz crystal")),
+    ("ATMEGA328", 3.8, 5.5, word!("with a 16 MHz crystal")),
+    ("ATMEGA32U4", 4.5, 5.5, word!("with a 16 MHz crystal")),
+    ("ATMEGA2560", 4.5, 5.5, word!("with a 16 MHz crystal")),
     ("ATTINY25", 2.7, 5.5, ""),
     ("ATTINY45", 2.7, 5.5, ""),
     ("ATTINY85", 2.7, 5.5, ""),

@@ -1,11 +1,12 @@
 //! Fast signals: gaps in their planes, changes of layer, and pairs of unequal length. What their
 //! tracks should measure is in [`crate::impedance`].
 
+use ecad_say::{Said, Word, say};
 use crate::around::{self, Around, Loss, Way};
 use crate::picture::{Hole, Piece};
 use crate::run::{Run, runs};
 use crate::sheet::between;
-use crate::text::{count, number};
+use crate::text::number;
 use crate::{Advisor, mm, route};
 use ecad_board::{Layer, NetId, Track};
 use ecad_geom::{MM, Pt, format_mm};
@@ -56,10 +57,10 @@ pub struct Trouble {
     pub part: f64,
     pub bearable: f64,
     pub at: Pt,
-    pub title: String,
-    pub says: String,
+    pub title: Said,
+    pub says: Said,
     /// What makes the gap and what to do about that, where it is known.
-    pub cause: Option<String>,
+    pub cause: Option<Said>,
     /// How far aside the current has to go, in millimetres, if there is a way at all.
     pub aside: Option<f64>,
     /// The stretch of the track without copper below.
@@ -115,8 +116,8 @@ impl Advisor {
     }
 
     /// The net with what it carries, such as `D+ (USB 2.0)`.
-    pub(crate) fn full_name(&self, net: NetId) -> String {
-        format!("{} ({})", self.name(net), self.needs(net).name)
+    pub(crate) fn full_name(&self, net: NetId) -> Said {
+        say!("{} ({})", self.name(net), Word(self.needs(net).name))
     }
 
     pub(crate) fn needs(&self, net: NetId) -> Needs {
@@ -159,26 +160,18 @@ impl Advisor {
         let far = number(aside, 0);
         let (title, says) = if exit.net == entry.net {
             let way = match loss.detour {
-                Way::None => "finds no way across here".to_owned(),
-                _ => format!("has to go {far} mm around here"),
+                Way::None => say!("The return current of {name} finds no way across here, which makes noise."),
+                _ => say!("The return current of {name} has to go {far} mm around here, which makes noise."),
             };
-            (
-                format!("{own} crosses a gap in {before}"),
-                format!(
-                    "The return current of {name} {way}, which makes noise. Cross where {before} is whole, or close the gap."
-                ),
-            )
+            let help = say!("Cross where {before} is whole, or close the gap.");
+            (say!("{own} crosses a gap in {before}"), way.then(help, " "))
         } else {
             let way = match loss.detour {
-                Way::None => "finds no way".to_owned(),
-                _ => format!("has to go {far} mm aside"),
+                Way::None => say!("The return current of {name} finds no way from {before} to {after} here."),
+                _ => say!("The return current of {name} has to go {far} mm aside from {before} to {after} here."),
             };
-            (
-                format!("{own} crosses between two planes"),
-                format!(
-                    "The return current of {name} {way} from {before} to {after} here. Stay over one of them, or put a capacitor between them beside the track."
-                ),
-            )
+            let help = say!("Stay over one of them, or put a capacitor between them beside the track.");
+            (say!("{own} crosses between two planes"), way.then(help, " "))
         };
         let is_way = !matches!(loss.detour, Way::None);
         Some(Trouble {
@@ -223,7 +216,7 @@ impl Advisor {
     }
 
     /// What makes a gap, as far as one can see it, and what to do about that.
-    fn cause(&self, loss: &Loss, exit: Pt, entry: Pt) -> Option<String> {
+    fn cause(&self, loss: &Loss, exit: Pt, entry: Pt) -> Option<Said> {
         /// How far copper of others keeps an area away, at most, in nanometres.
         const NEAR: f64 = 600_000.0;
         let net = loss.gap.exit.as_ref()?.net;
@@ -246,8 +239,10 @@ impl Advisor {
         if let Some(&(first, _)) = nets.first() {
             let (first, others) = (self.name(first), nets.len() - 1);
             return Some(match others {
-                0 => format!("The track of {first} cuts it open on {layer}. Lay that one on another layer there."),
-                n => format!("Tracks of {first} and {} cut it open on {layer}. Lay those on another layer there.", count(n, "other net")),
+                0 => say!("The track of {first} cuts it open on {layer}. Lay that one on another layer there."),
+                n => say!(
+                    "Tracks of {first} and {n} other net cut it open on {layer}. Lay those on another layer there.|Tracks of {first} and {n} other nets cut it open on {layer}. Lay those on another layer there."
+                ),
             });
         }
         let is_near = |h: &Hole| {
@@ -255,7 +250,7 @@ impl Advisor {
             h.joins(loss.layer, loss.layer) && h.net != net && gap.iter().any(|&g| mm(h.at, g) < reach)
         };
         self.picture.holes.all.iter().any(is_near).then(|| {
-            format!("Holes that stand close together cut it open on {layer}. Leave room for copper between them.")
+            say!("Holes that stand close together cut it open on {layer}. Leave room for copper between them.")
         })
     }
 
@@ -319,18 +314,15 @@ impl Advisor {
         }
         let worst = worst.filter(|w| w.part >= bearable)?;
         let (name, [m, n]) = (self.full_name(net.net), worst.nets.map(|n| self.name(n)));
-        let far = match worst.away {
-            Some(d) => {
-                format!("the nearest way for its return current is {} mm away", number(d, 0))
-            }
-            None => "its return current finds no way along".to_owned(),
-        };
+        let far = worst.away.map(|d| number(d, 0));
         let near = number(worst.enough, 1);
         if worst.nets[0] != worst.nets[1] {
-            let says = format!(
-                "{name} changes from over {m} to over {n} here, and {far}. Put a capacitor between {m} and {n} within {near} mm, or stay near one of them."
-            );
-            let title = format!("The return current of {} cannot follow", self.name(net.net));
+            let what = match far {
+                Some(far) => say!("{name} changes from over {m} to over {n} here, and the nearest way for its return current is {far} mm away."),
+                None => say!("{name} changes from over {m} to over {n} here, and its return current finds no way along."),
+            };
+            let says = what.then(say!("Put a capacitor between {m} and {n} within {near} mm, or stay near one of them."), " ");
+            let title = say!("The return current of {} cannot follow", self.name(net.net));
             return Some(Trouble {
                 key: "return-via",
                 part: worst.part,
@@ -345,15 +337,17 @@ impl Advisor {
                 fix: None,
             });
         }
-        let says = format!(
-            "{name} changes layers here, but {far}. A {m} via within {near} mm lets it follow."
-        );
+        let what = match far {
+            Some(far) => say!("{name} changes layers here, but the nearest way for its return current is {far} mm away."),
+            None => say!("{name} changes layers here, but its return current finds no way along."),
+        };
+        let says = what.then(say!("A {m} via within {near} mm lets it follow."), " ");
         let fits = |p: Pt| {
             worst.layers.iter().all(|&l| self.picture.sheets[l].net_at(p) == Some(worst.nets[0]))
         };
         let place = self.room.for_via(worst.nets[0], via.at, worst.enough.min(3.0), fits);
         let fix = place.map(|at| self.add_via(worst.nets[0], at));
-        let title = format!("{} needs a {m} via beside it", self.name(net.net));
+        let title = say!("{} needs a {m} via beside it", self.name(net.net));
         Some(Trouble {
             key: "return-via",
             part: worst.part,
@@ -382,7 +376,7 @@ impl Advisor {
             let via = e.add(&text)?;
             e.set_net(via, &name)
         };
-        Fix::board(&format!("Add a {} via", self.name(net)), add).with_ghost(vec![Mark::point(at)])
+        Fix::board(say!("Add a {} via", self.name(net)), add).with_ghost(vec![Mark::point(at)])
     }
 
     /// Whether one line of a pair is longer than the other, over all nets that carry the signal.
@@ -407,18 +401,18 @@ impl Advisor {
             return None;
         }
         let (longer, shorter) = if total > 0.0 { (p, n) } else { (n, p) };
-        let says = format!(
-            "{} is {} mm longer than {}, so it arrives {} ps later. {} takes {} ps, which is {} mm. Add a small detour to the shorter one.",
-            self.name(longer),
-            number(total.abs(), 1),
-            self.name(shorter),
-            number(late, 0),
-            needs.name,
-            number(needs.skew, 0),
-            number(needs.skew / DELAY, 1),
+        let says = say!(
+            "{longer} is {far} mm longer than {shorter}, so it arrives {late} ps later. {bus} takes {skew} ps, which is {long} mm. Add a small detour to the shorter one.",
+            longer = self.name(longer),
+            far = number(total.abs(), 1),
+            shorter = self.name(shorter),
+            late = number(late, 0),
+            bus = Word(needs.name),
+            skew = number(needs.skew, 0),
+            long = number(needs.skew / DELAY, 1),
         );
         let nodes = |net: NetId| of(net).0.iter().map(|t| t.node);
-        let title = format!("{} and {} are not equally long", self.name(p), self.name(n));
+        let title = say!("{} and {} are not equally long", self.name(p), self.name(n));
         let tip = Tip::new("pair-skew", Level::Advice, title).says(says).basis(Basis::Calculated);
         Some(tip.lesson("pairs").about(nodes(shorter).chain(nodes(longer))))
     }
@@ -439,11 +433,11 @@ fn together(key: &'static str, lesson: &'static str, all: Vec<Trouble>) -> Optio
     let others = all.len().saturating_sub(1);
     let marks = all.iter().flat_map(|t| t.marks.clone()).collect();
     let worst = all.into_iter().max_by(|a, b| a.part.total_cmp(&b.part))?;
-    let more = match others {
-        0 => String::new(),
-        n => format!(" The same net has {}.", count(n, "more such place")),
+    let says = match others {
+        0 => worst.says,
+        n => worst.says.then(say!("The same net has {n} more such place.|The same net has {n} more such places."), " "),
     };
-    let tip = Tip::new(key, Level::Advice, worst.title).says(worst.says + &more).at(worst.at);
+    let tip = Tip::new(key, Level::Advice, worst.title).says(says).at(worst.at);
     let tip = tip.basis(Basis::Calculated).lesson(lesson).marks(marks);
     Some(Tip { fix: worst.fix, ..tip })
 }

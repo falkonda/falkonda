@@ -4,6 +4,7 @@
 //! and sends some out. No formula says how much is too much. Makers of chips ask for a few
 //! millimetres.
 
+use ecad_say::{Said, say};
 use crate::text::number;
 use crate::{Advisor, mm};
 use ecad_board::Board;
@@ -45,24 +46,24 @@ impl Advisor {
             return None;
         }
         let [name, chip] = [own, pin].map(|r| &*self.roles.part(r).reference);
-        let says = format!(
+        let says = say!(
             "The {} mm between them pick up noise and send some out, because the signal of a crystal is weak. It works best within {} mm.",
             number(far, 0),
             number(NEAR, 0)
         );
-        let tip = Tip::new("far-crystal", Level::Advice, format!("{name} is far from {chip}"));
+        let tip = Tip::new("far-crystal", Level::Advice, say!("{name} is far from {chip}"));
         let tip = tip
             .says(says)
             .basis(Basis::RuleOfThumb)
             .lesson("crystal")
             .about([own, pin].map(|r| self.roles.part(r).node))
             .marks(vec![Mark::line(vec![at(own), at(pin)])]);
-        let fix = self.bring_crystal(board, own, at(pin), &format!("Move {name} to {chip}"));
+        let fix = self.bring_crystal(board, own, at(pin), say!("Move {name} to {chip}"));
         Some(Tip { fix, ..tip })
     }
 
     /// Moves a crystal, and the capacitors that belong to it along with it.
-    fn bring_crystal(&self, board: &Board, crystal: PadRef, to: Pt, label: &str) -> Option<Fix> {
+    fn bring_crystal(&self, board: &Board, crystal: PadRef, to: Pt, label: Said) -> Option<Fix> {
         let loads = self.roles.bonds.iter();
         let loads: Vec<(PadRef, PadRef)> = loads
             .filter(|b| b.kind == BondKind::ClockLoad && b.to.part == crystal.part)
@@ -80,11 +81,11 @@ impl Advisor {
         }
         let mut shifts = vec![first];
         let mut trial = board.clone();
-        trial.edit(label, |e| first.apply(e)).ok()?;
+        trial.edit(label.clone(), |e| first.apply(e)).ok()?;
         for (load, pad) in loads {
             let target = first.moved(own(pad));
             let shift = self.bring(&trial, load, target)?;
-            trial.edit(label, |e| shift.apply(e)).ok()?;
+            trial.edit(label.clone(), |e| shift.apply(e)).ok()?;
             shifts.push(shift);
         }
         let change = move |e: &mut ecad_board::Edit| shifts.iter().try_for_each(|s| s.apply(e));

@@ -5,6 +5,7 @@
 //! the least of what flows there while any one of them takes everything. That is all of the current
 //! where the supply starts, and less or nothing behind a branch.
 
+use ecad_say::{Said, say};
 use crate::copper::{Copper, Stretch};
 use crate::impedance::WARMING;
 use crate::run::{lay, part};
@@ -103,12 +104,12 @@ impl Advisor {
             return None;
         }
         let supply = self.name(net);
-        let amps = format!("{} A", number(feed.amps, if feed.amps < 1.0 { 2 } else { 1 }));
+        let amps = Said::measure(format!("{} A", number(feed.amps, if feed.amps < 1.0 { 2 } else { 1 })));
         let who = match feed.from {
-            AmpsFrom::Fuse(f) => format!("{} lets {amps} through.", self.part(f)),
-            AmpsFrom::Regulator(r) => format!("{} passes up to {amps}.", self.part(r)),
-            AmpsFrom::Resistor(r) => format!("{} lets {amps} through.", self.part(r)),
-            AmpsFrom::Told => format!("It carries up to {amps}."),
+            AmpsFrom::Fuse(f) => say!("{} lets {amps} through.", self.part(f)),
+            AmpsFrom::Regulator(r) => say!("{} passes up to {amps}.", self.part(r)),
+            AmpsFrom::Resistor(r) => say!("{} lets {amps} through.", self.part(r)),
+            AmpsFrom::Told => say!("It carries up to {amps}."),
         };
         // What all of the current goes through is where wider tracks help.
         let main: Vec<(&Stretch, f64)> = match hot {
@@ -123,37 +124,38 @@ impl Advisor {
         // Twice as wide loses half as much.
         let for_loss = f64::from(width) * (lost * 1.25).max(1.0);
         let needed = self.needed(&main).max(round_up(for_loss));
-        let mut says = who;
+        let mut says: Said = who;
         if warm >= lost {
-            says += &format!(
-                " A track {} wide then gets about {} °C warmer than the board.",
+            says = says.then(say!(
+                "A track {} wide then gets about {} °C warmer than the board.",
                 size(width),
                 number(warm * HOT, 0)
-            );
+            ), " ");
         } else {
             let (loss, volts) = (load.loss.0, volts.unwrap_or(f64::MAX));
-            says += &format!(
-                " Of {} V, {} V are then lost on the way to {}.",
+            says = says.then(say!(
+                "Of {} V, {} V are then lost on the way to {}.",
                 number(volts, 2),
                 number(loss, 2),
                 self.part(load.loss.1.part)
-            );
+            ), " ");
         }
         let least = round_up(f64::from(width) * lost);
         let wide = self.widen(net, &main, needed, least);
-        says += &match &wide {
-            Some((width, _)) if *width == needed => format!(" {} is right for this.", size(needed)),
-            Some((width, _)) => format!(" There is room for {}, which is enough.", size(*width)),
+        let help = match &wide {
+            Some((width, _)) if *width == needed => say!("{} is right for this.", size(needed)),
+            Some((width, _)) => say!("There is room for {}, which is enough.", size(*width)),
             None if needed > 2 * MM => {
-                format!(" It needs {}, so better pour an area of copper.", size(needed))
+                say!("It needs {}, so better pour an area of copper.", size(needed))
             }
-            None => format!(" It needs {}, and there is no room for that here.", size(needed)),
+            None => say!("It needs {}, and there is no room for that here.", size(needed)),
         };
+        let says = says.then(help, " ");
         let mut nodes: Vec<NodeId> = main.iter().map(|s| s.0.track).collect();
         nodes.dedup();
         let marks = main.iter().map(|s| Mark::line(s.0.points.clone()).on(s.0.layer));
         let tip =
-            Tip::new("thin-supply", Level::Advice, format!("{supply} is too thin for {amps}"));
+            Tip::new("thin-supply", Level::Advice, say!("{supply} is too thin for {amps}"));
         let tip = tip.says(says).basis(Basis::Calculated).lesson("current").about(nodes);
         Some((warm.max(lost), Tip { fix: wide.map(|w| w.1), ..tip.marks(marks.collect()) }))
     }
@@ -203,7 +205,7 @@ impl Advisor {
             let wide: Option<Vec<Widened>> =
                 tracks.iter().map(|t| self.widened(t.0, t.1, width)).collect();
             let Some(wide) = wide else { continue };
-            let label = format!("Make it {} wide", size(width));
+            let label = say!("Make it {} wide", size(width));
             let net = self.names[net.0 as usize].clone();
             let change = move |e: &mut ecad_board::Edit| {
                 for t in &wide {
@@ -221,7 +223,7 @@ impl Advisor {
                 }
                 Ok(())
             };
-            return Some((width, Fix::board(&label, change)));
+            return Some((width, Fix::board(label, change)));
         }
         None
     }

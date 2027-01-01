@@ -26,7 +26,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let mut board = filled(board)?;
         let before = tips(&board);
         println!("{path}: {}", before.len());
-        before.iter().for_each(|t| println!("  {}. {}", t.title, t.says));
+        before.iter().for_each(|t| println!("  {}. {}", t.title.english(), t.says.english()));
         for fix in before.iter().filter_map(|t| t.fix.as_ref()).filter(|_| fixes) {
             let Change::Board(change) = &fix.change else { continue };
             board.edit("Bridges", |e| change(e))?;

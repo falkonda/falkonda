@@ -31,6 +31,7 @@ pub use skim::skim;
 pub use symbols::{Symbol, SymbolInfo, SymbolLibrary, converted};
 pub use table::{Library, OWN_LIBRARY, Scope};
 
+use ecad_say::{Said, say};
 use std::collections::HashMap;
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -125,27 +126,31 @@ pub enum LibraryError {
     WrongFile(PathBuf),
 }
 
+impl LibraryError {
+    /// For the window, in every language.
+    pub fn said(&self) -> Said {
+        let name = |text: &str| Said::name(text.to_owned());
+        let file = |path: &Path| Said::name(path.display().to_string());
+        let trouble = |path: &Path, e: String| file(path).then(Said::from(e), ": ");
+        match self {
+            LibraryError::NoLibrary(id) => say!("'{id}' does not say which library it is from", id = name(id)),
+            LibraryError::UnknownLibrary(l) => say!("there is no library '{library}' in the library tables", library = name(l)),
+            LibraryError::Disabled(l) => say!("the library '{library}' is turned off", library = name(l)),
+            LibraryError::Unsupported { library, kind } => {
+                say!("the library '{library}' is of type {kind}, which cannot be read yet", library = name(library), kind = name(kind))
+            }
+            LibraryError::NotFound { library, name: own } => say!("the library '{library}' has no '{part}'", library = name(library), part = name(own)),
+            LibraryError::File(path, e) => trouble(path, e.to_string()),
+            LibraryError::Syntax(path, e) => trouble(path, e.to_string()),
+            LibraryError::Old(path, e) => trouble(path, e.to_string()),
+            LibraryError::WrongFile(path) => say!("{file} is not a library file", file = file(path)),
+        }
+    }
+}
+
 impl fmt::Display for LibraryError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            LibraryError::NoLibrary(id) => {
-                write!(f, "'{id}' does not say which library it is from")
-            }
-            LibraryError::UnknownLibrary(l) => {
-                write!(f, "there is no library '{l}' in the library tables")
-            }
-            LibraryError::Disabled(l) => write!(f, "the library '{l}' is turned off"),
-            LibraryError::Unsupported { library, kind } => {
-                write!(f, "the library '{library}' is of type {kind}, which cannot be read yet")
-            }
-            LibraryError::NotFound { library, name } => {
-                write!(f, "the library '{library}' has no '{name}'")
-            }
-            LibraryError::File(path, e) => write!(f, "{}: {e}", path.display()),
-            LibraryError::Syntax(path, e) => write!(f, "{}: {e}", path.display()),
-            LibraryError::Old(path, e) => write!(f, "{}: {e}", path.display()),
-            LibraryError::WrongFile(path) => write!(f, "{} is not a library file", path.display()),
-        }
+        f.write_str(self.said().english())
     }
 }
 

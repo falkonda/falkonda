@@ -906,6 +906,7 @@ dependencies = [
  "ecad-poly",
  "ecad-roles",
  "ecad-rules",
+ "ecad-say",
  "ecad-schematic",
  "ecad-sexpr",
  "ecad-shape",
@@ -949,6 +950,7 @@ dependencies = [
  "ecad-poly",
  "ecad-roles",
  "ecad-rules",
+ "ecad-say",
  "ecad-shape",
  "ecad-signal",
  "ecad-sim",
@@ -1920,6 +1922,7 @@ dependencies = [
  "ecad-geom",
  "ecad-poly",
  "ecad-roles",
+ "ecad-say",
  "ecad-schematic",
  "ecad-sexpr",
  "ecad-shape",
@@ -2059,6 +2062,7 @@ dependencies = [
  "ecad-geom",
  "ecad-roles",
  "ecad-rules",
+ "ecad-say",
  "ecad-schematic",
  "ecad-sexpr",
 ]
@@ -2081,6 +2085,7 @@ dependencies = [
  "ecad-roles",
  "ecad-rules",
  "ecad-save",
+ "ecad-say",
  "ecad-sexpr",
  "ecad-shape",
  "ecad-signal",
@@ -2106,6 +2111,7 @@ version = "0.2.0"
 dependencies = [
  "ecad-legacy",
  "ecad-project",
+ "ecad-say",
  "ecad-sexpr",
  "rayon",
  "ruzstd",
@@ -2239,6 +2245,7 @@ dependencies = [
  "ecad-poly",
  "ecad-roles",
  "ecad-rules",
+ "ecad-say",
  "ecad-shape",
  "ecad-signal",
  "ecad-sim",
@@ -2293,6 +2300,7 @@ dependencies = [
  "ecad-roles",
  "ecad-route",
  "ecad-rules",
+ "ecad-say",
  "ecad-sexpr",
  "ecad-shape",
  "ecad-signal",
@@ -2452,6 +2460,7 @@ dependencies = [
  "ecad-geom",
  "ecad-roles",
  "ecad-rules",
+ "ecad-say",
  "ecad-shape",
  "ecad-tune",
 ]
@@ -2560,6 +2569,7 @@ dependencies = [
  "ecad-poly",
  "ecad-roles",
  "ecad-rules",
+ "ecad-say",
  "ecad-shape",
  "ecad-signal",
  "rayon",
@@ -2571,6 +2581,7 @@ version = "0.2.0"
 dependencies = [
  "ecad-board",
  "ecad-geom",
+ "ecad-say",
  "ecad-schematic",
  "ecad-sexpr",
 ]
@@ -2717,6 +2728,7 @@ version = "0.2.0"
 dependencies = [
  "ecad-board",
  "ecad-geom",
+ "ecad-say",
  "ecad-sexpr",
 ]
 
@@ -2820,6 +2832,7 @@ dependencies = [
  "ecad-intent",
  "ecad-roles",
  "ecad-rules",
+ "ecad-say",
  "ecad-sexpr",
  "ecad-shape",
  "ecad-signal",
@@ -3000,6 +3013,7 @@ dependencies = [
  "ecad-library",
  "ecad-project",
  "ecad-rules",
+ "ecad-say",
  "ecad-schematic",
  "ecad-sexpr",
  "ecad-shape",

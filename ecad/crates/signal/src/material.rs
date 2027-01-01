@@ -4,6 +4,7 @@
 //! permittivity falls around it, as nothing may have an effect before its cause. So the fall comes from the loss
 //! here, and the makers' own values for it, which they measure in different ways, are only what it is checked with.
 
+use ecad_say::word;
 use std::f64::consts::TAU;
 use std::sync::LazyLock;
 
@@ -27,10 +28,10 @@ pub struct Foil {
 
 /// From the roughest to the smoothest. A peak to valley of 5.2, 3.8, 2.4 and 1.4 µm, over 2√3.
 pub const FOILS: [Foil; 4] = [
-    Foil { name: "std", words: "usual foil", roughness: 1.5 },
-    Foil { name: "rtf", words: "foil with its rough side treated", roughness: 1.1 },
-    Foil { name: "vlp", words: "smooth foil", roughness: 0.7 },
-    Foil { name: "hvlp", words: "very smooth foil", roughness: 0.4 },
+    Foil { name: "std", words: word!("usual foil"), roughness: 1.5 },
+    Foil { name: "rtf", words: word!("foil with its rough side treated"), roughness: 1.1 },
+    Foil { name: "vlp", words: word!("smooth foil"), roughness: 0.7 },
+    Foil { name: "hvlp", words: word!("very smooth foil"), roughness: 0.4 },
 ];
 
 impl Foil {

@@ -1,5 +1,7 @@
 //! How a program gets into a processor. Without one of these ways a board with it never does anything.
 
+use ecad_say::word;
+
 /// A family of processors.
 pub struct Family {
     starts: &'static [&'static str],
@@ -11,12 +13,12 @@ pub struct Family {
     pub tool: &'static str,
 }
 
-const SERIAL: &str = "a small USB adapter for serial lines, set to 3.3 V";
+const SERIAL: &str = word!("a small USB adapter for serial lines, set to 3.3 V");
 const TX: &str = "TXD0|U0TXD|TXD";
 const RX: &str = "RXD0|U0RXD|RXD";
 const V33: &str = "3V3|VDD|VDD3P3";
 const EN: &str = "EN|CHIP_EN|CHIP_PU";
-const ISP: &str = "an ISP programmer, such as a USBasp";
+const ISP: &str = word!("an ISP programmer, such as a USBasp");
 
 /// The first that fits counts.
 const ALL: [Family; 16] = [
@@ -26,16 +28,16 @@ const ALL: [Family; 16] = [
     Family { starts: &["ESP32-S2", "ESP32-S3"], ways: &[&[TX, RX], &["USB_D-|IO19", "USB_D+|IO20"]], plug: &[V33, TX, RX, EN, "IO0|GPIO0"], tool: SERIAL },
     Family { starts: &["ESP32"], ways: &[&[TX, RX]], plug: &[V33, TX, RX, EN, "IO0|GPIO0"], tool: SERIAL },
     Family { starts: &["ESP8266", "ESP-"], ways: &[&[TX, RX]], plug: &["VCC|VDD|3V3|VDDA", TX, RX, "RST|EXT_RSTB", "GPIO0|IO0"], tool: SERIAL },
-    Family { starts: &["STM32", "GD32", "AT32", "APM32"], ways: &[&["PA13", "PA14"], &["PA11", "PA12"]], plug: &["VDD", "PA13", "PA14", "NRST"], tool: "an ST-Link" },
-    Family { starts: &["RP2040", "RP2350", "RP2354"], ways: &[&["USB_DP", "USB_DM"], &["SWD|SWDIO", "SWCLK"]], plug: &["SWD|SWDIO", "SWCLK"], tool: "a Raspberry Pi debug probe" },
-    Family { starts: &["NRF5"], ways: &[&["SWDIO", "SWDCLK|SWCLK"]], plug: &["VDD", "SWDIO", "SWDCLK|SWCLK"], tool: "a J-Link or another SWD probe" },
-    Family { starts: &["ATSAMD"], ways: &[&["PA30", "PA31"], &["PA24", "PA25"]], plug: &["VDDIN|VDDIO|VDDANA", "PA31", "PA30", "RESET|RESETN"], tool: "a J-Link or another SWD probe" },
+    Family { starts: &["STM32", "GD32", "AT32", "APM32"], ways: &[&["PA13", "PA14"], &["PA11", "PA12"]], plug: &["VDD", "PA13", "PA14", "NRST"], tool: word!("an ST-Link") },
+    Family { starts: &["RP2040", "RP2350", "RP2354"], ways: &[&["USB_DP", "USB_DM"], &["SWD|SWDIO", "SWCLK"]], plug: &["SWD|SWDIO", "SWCLK"], tool: word!("a Raspberry Pi debug probe") },
+    Family { starts: &["NRF5"], ways: &[&["SWDIO", "SWDCLK|SWCLK"]], plug: &["VDD", "SWDIO", "SWDCLK|SWCLK"], tool: word!("a J-Link or another SWD probe") },
+    Family { starts: &["ATSAMD"], ways: &[&["PA30", "PA31"], &["PA24", "PA25"]], plug: &["VDDIN|VDDIO|VDDANA", "PA31", "PA30", "RESET|RESETN"], tool: word!("a J-Link or another SWD probe") },
     Family { starts: &["ATMEGA48", "ATMEGA88", "ATMEGA168", "ATMEGA328"], ways: &[&["PB3", "PB4", "PB5"], &["PD0", "PD1"]], plug: &["VCC", "PB3", "PB4", "PB5", "RESET|PC6"], tool: ISP },
     Family { starts: &["ATMEGA16U", "ATMEGA32U"], ways: &[&["D+|DP", "D-|DM"], &["PB1", "PB2", "PB3"]], plug: &["VCC", "PB2", "PB3", "PB1", "RESET"], tool: ISP },
     Family { starts: &["ATMEGA640", "ATMEGA1280", "ATMEGA2560", "ATMEGA1281", "ATMEGA2561"], ways: &[&["PB1", "PB2", "PB3"], &["PE0", "PE1"]], plug: &["VCC", "PB2", "PB3", "PB1", "RESET"], tool: ISP },
     Family { starts: &["ATTINY25", "ATTINY45", "ATTINY85", "ATTINY13"], ways: &[&["PB0", "PB1", "PB2"]], plug: &["VCC", "PB0", "PB1", "PB2", "RESET|PB5"], tool: ISP },
     Family { starts: &["ATTINY24", "ATTINY44", "ATTINY84"], ways: &[&["PA4", "PA5", "PA6"]], plug: &["VCC", "PA6", "PA5", "PA4", "RESET|PB3"], tool: ISP },
-    Family { starts: &["CH32V003"], ways: &[&["PD1"]], plug: &["VDD", "PD1"], tool: "a WCH-LinkE" },
+    Family { starts: &["CH32V003"], ways: &[&["PD1"]], plug: &["VDD", "PD1"], tool: word!("a WCH-LinkE") },
 ];
 
 /// Pins that a processor of Espressif looks at when it starts, by their numbers. A resistor or another chip there can

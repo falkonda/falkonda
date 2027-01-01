@@ -1,5 +1,6 @@
 //! How far a project is on its way from an idea to files for the manufacturer.
 
+use ecad_say::{Said, say, word};
 use crate::on_board::{joined, placement};
 use crate::on_page::{open_points, without_footprint};
 use crate::tip::{Level, Tip};
@@ -31,12 +32,12 @@ impl Stage {
 
     pub fn name(self) -> &'static str {
         match self {
-            Stage::Schematic => "Schematic",
-            Stage::Parts => "Parts",
-            Stage::Placement => "Place",
-            Stage::Tracks => "Route",
-            Stage::Check => "Check",
-            Stage::Make => "Make",
+            Stage::Schematic => word!("Schematic"),
+            Stage::Parts => word!("Parts"),
+            Stage::Placement => word!("Place"),
+            Stage::Tracks => word!("Route"),
+            Stage::Check => word!("Check"),
+            Stage::Make => word!("Make"),
         }
     }
 
@@ -105,41 +106,53 @@ impl Step {
     }
 
     /// The state in a few words, such as `4 pins open`.
-    pub fn note(&self) -> String {
+    pub fn note(&self) -> Said {
         let left = self.total - self.done;
-        let of = |n: usize, one: &str, many: &str| match n {
-            1 => format!("1 {one}"),
-            n => format!("{n} {many}"),
-        };
         match (self.state, self.stage) {
-            (State::Ahead | State::Done, Stage::Check) if left > 0 => format!("{left} to look at"),
-            (State::Missing | State::Ahead, _) => String::new(),
+            (State::Ahead | State::Done, Stage::Check) if left > 0 => say!("{left} to look at"),
+            (State::Missing | State::Ahead, _) => Said::default(),
             // It holds nothing up, but there is something to read.
-            (State::Done, _) if !self.tips.is_empty() => of(self.tips.len(), "tip", "tips"),
-            (State::Done, Stage::Schematic) => "complete".to_owned(),
-            (State::Done, Stage::Parts) => "all on the board".to_owned(),
-            (State::Done, Stage::Placement) => "all in place".to_owned(),
-            (State::Done, Stage::Tracks) => "all connected".to_owned(),
-            (State::Done, Stage::Check) => "nothing found".to_owned(),
-            (State::Done, Stage::Make) => "files ready".to_owned(),
-            (State::Open, Stage::Schematic) if self.total == 0 => "empty".to_owned(),
-            (State::Open, Stage::Schematic) if left > 0 => of(left, "pin open", "pins open"),
+            (State::Done, _) if !self.tips.is_empty() => match self.tips.len() {
+                1 => say!("1 tip"),
+                n => say!("{n} tips"),
+            },
+            (State::Done, Stage::Schematic) => say!("complete"),
+            (State::Done, Stage::Parts) => say!("all on the board"),
+            (State::Done, Stage::Placement) => say!("all in place"),
+            (State::Done, Stage::Tracks) => say!("all connected"),
+            (State::Done, Stage::Check) => say!("nothing found"),
+            (State::Done, Stage::Make) => say!("files ready"),
+            (State::Open, Stage::Schematic) if self.total == 0 => say!("empty"),
+            (State::Open, Stage::Schematic) if left > 0 => match left {
+                1 => say!("1 pin open"),
+                n => say!("{n} pins open"),
+            },
             (State::Open, Stage::Schematic) if self.lacks_only_values() => {
-                of(self.problems(), "value missing", "values missing")
+                match self.problems() {
+                    1 => say!("1 value missing"),
+                    n => say!("{n} values missing"),
+                }
             }
-            (State::Open, Stage::Tracks) => format!("{left} to connect"),
+            (State::Open, Stage::Tracks) => say!("{left} to connect"),
             (State::Open, Stage::Parts | Stage::Placement) if left > 0 => {
-                format!("{left} to go")
+                say!("{left} to go")
             }
-            (State::Open, Stage::Check) if left > 0 => of(left, "mistake", "mistakes"),
+            (State::Open, Stage::Check) if left > 0 => mistakes(left),
             (State::Open, Stage::Schematic) if self.problems() > 0 => {
-                of(self.problems(), "mistake", "mistakes")
+                mistakes(self.problems())
             }
-            (State::Open, _) if self.problems() > 0 => of(self.problems(), "problem", "problems"),
-            (State::Open, Stage::Check) => "not run yet".to_owned(),
-            (State::Open, _) => String::new(),
+            (State::Open, _) if self.problems() > 0 => match self.problems() {
+                1 => say!("1 problem"),
+                n => say!("{n} problems"),
+            },
+            (State::Open, Stage::Check) => say!("not run yet"),
+            (State::Open, _) => Said::default(),
         }
     }
+}
+
+fn mistakes(n: usize) -> Said {
+    if n == 1 { say!("1 mistake") } else { say!("{n} mistakes") }
 }
 
 /// What a person would do next.
@@ -158,8 +171,8 @@ pub enum Act {
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Next {
     pub stage: Stage,
-    pub title: String,
-    pub says: String,
+    pub title: Said,
+    pub says: Said,
     pub lesson: Option<&'static str>,
     pub act: Act,
 }
@@ -271,8 +284,7 @@ impl Path {
     /// What comes next in this step, if it is open.
     pub fn next_in(&self, stage: Stage) -> Option<Next> {
         let step = Some(self.step(stage)).filter(|s| s.state == State::Open)?;
-        let next = |title: &str, says: &str, act| {
-            let (title, says) = (title.to_owned(), says.to_owned());
+        let next = |title: Said, says: Said, act| {
             Some(Next { stage, title, says, lesson: Some(stage.lesson()), act })
         };
         let first = step.tips.iter().position(|t| t.level == Level::Problem);
@@ -288,27 +300,27 @@ impl Path {
         }
         match stage {
             Stage::Schematic => next(
-                "Place the first part",
-                "A schematic says which parts there are and what is connected to what. Search for \
-                 a part, such as LED or USB, and click where it should go.",
+                say!("Place the first part"),
+                say!("A schematic says which parts there are and what is connected to what. Search for \
+                 a part, such as LED or USB, and click where it should go."),
                 Act::PlacePart,
             ),
             Stage::Tracks => next(
-                "Connect the pads with tracks",
-                "Thin lines show which pads still belong together. Copper has to join them, on the \
-                 front, on the back, or on both with vias in between.",
+                say!("Connect the pads with tracks"),
+                say!("Thin lines show which pads still belong together. Copper has to join them, on the \
+                 front, on the back, or on both with vias in between."),
                 Act::RouteAll,
             ),
             Stage::Check => next(
-                "Check the whole board",
-                "This looks for everything that a manufacturer would send back, such as copper \
-                 that is too close to other copper.",
+                say!("Check the whole board"),
+                say!("This looks for everything that a manufacturer would send back, such as copper \
+                 that is too close to other copper."),
                 Act::Check,
             ),
             Stage::Make => next(
-                "Get the files for the manufacturer",
-                "One folder with everything that a board house asks for: copper, holes, mask, \
-                 silkscreen and where the parts go.",
+                say!("Get the files for the manufacturer"),
+                say!("One folder with everything that a board house asks for: copper, holes, mask, \
+                 silkscreen and where the parts go."),
                 Act::Make,
             ),
             Stage::Parts | Stage::Placement => None,
@@ -344,16 +356,16 @@ fn parts(design: &Design, components: &[Component], board: Option<&Board>) -> St
     step.tips.extend(crate::room::tips(design, components));
     let ready: Vec<&Component> =
         missing.iter().map(|&i| &components[i]).filter(|c| !c.footprint.is_empty()).collect();
-    let them = if ready.len() == 1 { "it at its side, with its" } else { "them at its side, with their" };
-    let says = format!(
-        "Updating the board puts {them} connections. It also takes over every other change from the \
-         schematic."
-    );
+    let says = if ready.len() == 1 {
+        say!("Updating the board puts it at its side, with its connections. It also takes over every other change from the schematic.")
+    } else {
+        say!("Updating the board puts them at its side, with their connections. It also takes over every other change from the schematic.")
+    };
     if !ready.is_empty() {
         let title = match ready.as_slice() {
-            [one] => format!("{} is not on the board yet", one.reference),
-            all if all.len() == components.len() => "Bring the parts to the board".to_owned(),
-            all => format!("{} parts are not on the board yet", all.len()),
+            [one] => say!("{} is not on the board yet", one.reference),
+            all if all.len() == components.len() => say!("Bring the parts to the board"),
+            all => say!("{} parts are not on the board yet", all.len()),
         };
         let tip = Tip::new("not-on-board", Level::Problem, title).says(says).lesson("update");
         step.tips.push(tip);
@@ -382,17 +394,15 @@ fn gone(design: &Design, board: &Board, links: &[ecad_update::Link]) -> Option<T
     };
     let mut names: Vec<&str> = board.footprints.iter().filter(is_gone).map(|f| f.reference()).collect();
     names.sort_by(|a, b| natural_order(a, b));
-    let (who, them) = match names.as_slice() {
+    let says = match names.as_slice() {
         [] => return None,
-        [one] => (format!("{one} is"), "it"),
-        [a, b] => (format!("{a} and {b} are"), "them"),
-        [a, rest @ ..] => (format!("{a} and {} others are", rest.len()), "them"),
+        [one] => say!("{one} is on the board, but no longer in the schematic. The factory would still fit it. Updating takes it off."),
+        [a, b] => say!("{a} and {b} are on the board, but no longer in the schematic. The factory would still fit them. Updating takes them off."),
+        [a, rest @ ..] => {
+            say!("{a} and {n} others are on the board, but no longer in the schematic. The factory would still fit them. Updating takes them off.", n = rest.len())
+        }
     };
-    let says = format!(
-        "{who} on the board, but no longer in the schematic. The factory would still fit {them}. \
-         Updating takes {them} off."
-    );
-    let tip = Tip::new("behind", Level::Problem, "The board is behind the schematic");
+    let tip = Tip::new("behind", Level::Problem, say!("The board is behind the schematic"));
     Some(tip.says(says).lesson("update"))
 }
 
@@ -420,16 +430,16 @@ fn other_footprints(
     }
     wrong.sort_by(|a, b| natural_order(a.0, b.0));
     wrong.dedup();
-    let who = match wrong.as_slice() {
+    let says = match wrong.as_slice() {
         [] => return None,
-        [(r, new, old)] => format!("{r} has the footprint {new} in the schematic, but still {old} on the board"),
-        [a, b] => format!("{} and {} have other footprints in the schematic", a.0, b.0),
+        [(r, new, old)] => say!("{r} has the footprint {new} in the schematic, but still {old} on the board"),
+        [a, b] => say!("{} and {} have other footprints in the schematic", a.0, b.0),
         [a, rest @ ..] => {
-            format!("{} and {} others have other footprints in the schematic", a.0, rest.len())
+            say!("{} and {} others have other footprints in the schematic", a.0, rest.len())
         }
     };
-    let tip = Tip::new("behind", Level::Problem, "The board is behind the schematic");
-    Some(tip.says(format!("{who}. Updating brings it over.")).lesson("update"))
+    let tip = Tip::new("behind", Level::Problem, say!("The board is behind the schematic"));
+    Some(tip.says(says.then(say!("Updating brings it over."), ". ")).lesson("update"))
 }
 
 /// Values that were changed since the board was updated. The list of parts to buy goes by the board, so
@@ -454,16 +464,16 @@ fn other_values(
     }
     wrong.sort_by(|a, b| natural_order(a.0, b.0));
     wrong.dedup();
-    let who = match wrong.as_slice() {
+    let says = match wrong.as_slice() {
         [] => return None,
-        [(r, new, old)] => format!("{r} is {new} in the schematic, but still {old} on the board"),
-        [a, b] => format!("{} and {} have other values in the schematic", a.0, b.0),
+        [(r, new, old)] => say!("{r} is {new} in the schematic, but still {old} on the board"),
+        [a, b] => say!("{} and {} have other values in the schematic", a.0, b.0),
         [a, rest @ ..] => {
-            format!("{} and {} others have other values in the schematic", a.0, rest.len())
+            say!("{} and {} others have other values in the schematic", a.0, rest.len())
         }
     };
-    let says = format!("{who}. The list of parts to buy goes by the board. Updating brings it over.");
-    let tip = Tip::new("behind", Level::Problem, "The board is behind the schematic");
+    let says = says.then(say!("The list of parts to buy goes by the board. Updating brings it over."), ". ");
+    let tip = Tip::new("behind", Level::Problem, say!("The board is behind the schematic"));
     Some(tip.says(says).lesson("update"))
 }
 
@@ -493,13 +503,12 @@ fn behind(board: &Board, components: &[Component], links: &[ecad_update::Link]) 
     }
     wrong.sort_by(|a, b| natural_order(a, b));
     wrong.dedup();
-    let who = match wrong.as_slice() {
+    let says = match wrong.as_slice() {
         [] => return None,
-        [one] => format!("{one} is"),
-        [a, b] => format!("{a} and {b} are"),
-        [a, rest @ ..] => format!("{a} and {} others are", rest.len()),
+        [one] => say!("{one} is connected in another way in the schematic. Updating brings it over."),
+        [a, b] => say!("{a} and {b} are connected in another way in the schematic. Updating brings it over."),
+        [a, rest @ ..] => say!("{a} and {n} others are connected in another way in the schematic. Updating brings it over.", n = rest.len()),
     };
-    let says = format!("{who} connected in another way in the schematic. Updating brings it over.");
-    let tip = Tip::new("behind", Level::Problem, "The board is behind the schematic");
+    let tip = Tip::new("behind", Level::Problem, say!("The board is behind the schematic"));
     Some(tip.says(says).lesson("update"))
 }

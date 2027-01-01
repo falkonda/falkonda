@@ -129,7 +129,7 @@ fn pins_that_a_chip_does_not_need_are_marked_in_one_go() {
     let Change::Page(page, change) = all[0].1.change.clone() else { panic!() };
     d.edit(page, "Mark", |e| change(e)).unwrap();
     let left = path(&d, None).step(Stage::Schematic).tips.clone();
-    assert_eq!(left.iter().map(|t| &t.title[..]).collect::<Vec<_>>(), ["Pin 1 (VCC) of U1 is open"]);
+    assert_eq!(left.iter().map(|t| t.title.english()).collect::<Vec<_>>(), ["Pin 1 (VCC) of U1 is open"]);
 }
 
 #[test]
@@ -356,7 +356,7 @@ fn the_board_is_behind_once_a_footprint_changes() {
     all.extend(wires());
     let p = path(&design(&all), Some(&b));
     let tip = &p.step(Stage::Parts).tips[0];
-    assert!(tip.says.starts_with("R1 has the footprint wide in the schematic, but still t on the board."), "{}", tip.says);
+    assert!(tip.says.starts_with("R1 has the footprint wide in the schematic, but still t on the board."), "{}", tip.says.english());
     assert_eq!(p.next().unwrap().act, Act::UpdateBoard);
     // A library by another name is no other footprint.
     all[1] = part("Device:R", "R1", "470", (60.0, 50.0), "mine:t");
@@ -375,7 +375,7 @@ fn the_board_is_behind_once_a_value_changes() {
     all.extend(wires());
     let p = path(&design(&all), Some(&b));
     let tip = &p.step(Stage::Parts).tips[0];
-    assert!(tip.says.starts_with("R1 is 1k in the schematic, but still 330 on the board."), "{}", tip.says);
+    assert!(tip.says.starts_with("R1 is 1k in the schematic, but still 330 on the board."), "{}", tip.says.english());
     assert_eq!(p.next().unwrap().act, Act::UpdateBoard);
 }
 
@@ -397,7 +397,7 @@ fn a_regulator_that_nothing_runs_from_is_told_and_what_it_can_feed() {
     let regulator = part("Regulator_Linear:AMS1117-3.3", "U1", "AMS1117-3.3", (60.0, 50.0), "");
     let told = |d: &Design, key: &str| {
         let all = path(d, None).steps.into_iter().flat_map(|s| s.tips);
-        all.filter(|t| t.key == key).map(|t| format!("{}. {}", t.title, t.says)).collect::<Vec<_>>()
+        all.filter(|t| t.key == key).map(|t| format!("{}. {}", t.title.english(), t.says.english())).collect::<Vec<_>>()
     };
     let is_fed_by_a_click = |d: &Design, at: (f64, f64)| {
         let pins = ecad_guide::unfed_pins(d, &Nets::new(d));

@@ -1,4 +1,5 @@
 // Made from KiCad's source and changed, 2026. Copyright The KiCad Developers, GPL-3.0-or-later; see NOTICES.txt.
+use ecad_say::{Said, say};
 use ecad_sexpr::NodeId;
 use std::fmt;
 
@@ -117,72 +118,67 @@ pub enum What {
     },
 }
 
-impl fmt::Display for Change {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let r = &self.reference;
-        let shown = |s: &str| ecad_sexpr::markup::unescape(s);
+impl Change {
+    pub fn said(&self) -> Said {
+        self.said_of(name(&self.reference))
+    }
+
+    /// The same for the parts `r`, of which all this is true.
+    pub fn said_of(&self, r: Said) -> Said {
         match &self.what {
-            What::Added { footprint } => write!(f, "Add {r} ({footprint})"),
-            What::Replaced { from, to } => {
-                write!(f, "Change the footprint of {r} from {from} to {to}")
+            What::Added { footprint } => say!("Add {r} ({footprint})", footprint = name(footprint)),
+            What::Replaced { from, to } => say!("Change the footprint of {r} from {from} to {to}", from = name(from), to = name(to)),
+            What::Removed => say!("Remove {r}, which is not in the schematic"),
+            What::RemovedVariant { footprint } => say!("Remove {r} ({footprint}), which no variant uses", footprint = name(footprint)),
+            What::Variant { name: variant } => say!("Note the variant {variant}", variant = name(variant)),
+            What::VariantGone { name: variant } => say!("Forget the variant {variant}", variant = name(variant)),
+            What::VariantAttribute { variant, name: mark, on: true } => say!("In {variant}, {r} is marked: {mark}", variant = name(variant), mark = Said::known(*mark)),
+            What::VariantAttribute { variant, name: mark, .. } => say!("In {variant}, {r} is not marked: {mark}", variant = name(variant), mark = Said::known(*mark)),
+            What::VariantSame { variant } => say!("In {variant}, {r} is as usual", variant = name(variant)),
+            What::VariantField { variant, name: field, to } => {
+                say!("In {variant}, the field {field} of {r} is '{to}'", variant = name(variant), field = name(field), to = name(to))
             }
-            What::Removed => write!(f, "Remove {r}, which is not in the schematic"),
-            What::RemovedVariant { footprint } => {
-                write!(f, "Remove {r} ({footprint}), which no variant uses")
+            What::Reference { from } => say!("Rename {from} to {r}", from = name(from)),
+            What::Value { from, to } => say!("Change the value of {r} from '{from}' to '{to}'", from = name(from), to = name(to)),
+            What::Link { to } if to.is_empty() => say!("Unlink {r} from its old symbol"),
+            What::Link { .. } => say!("Link {r} to its symbol"),
+            What::Field { name: field, from: None, to } => {
+                say!("Add the field {field} to {r}: '{to}'", field = name(field), to = name(to.as_deref().unwrap_or("")))
             }
-            What::Variant { name } => write!(f, "Note the variant {name}"),
-            What::VariantGone { name } => write!(f, "Forget the variant {name}"),
-            What::VariantAttribute { variant, name, on } => {
-                write!(
-                    f,
-                    "In {variant}, {r} is {}: {name}",
-                    if *on { "marked" } else { "not marked" }
-                )
+            What::Field { name: field, to: None, .. } => say!("Remove the field {field} from {r}", field = name(field)),
+            What::Field { name: field, from: Some(from), to: Some(to) } => {
+                say!("Change the field {field} of {r} from '{from}' to '{to}'", field = name(field), from = name(from), to = name(to))
             }
-            What::VariantSame { variant } => write!(f, "In {variant}, {r} is as usual"),
-            What::VariantField { variant, name, to } => {
-                write!(f, "In {variant}, the field {name} of {r} is '{to}'")
-            }
-            What::Reference { from } => write!(f, "Rename {from} to {r}"),
-            What::Value { from, to } => {
-                write!(f, "Change the value of {r} from '{from}' to '{to}'")
-            }
-            What::Link { to } if to.is_empty() => write!(f, "Unlink {r} from its old symbol"),
-            What::Link { .. } => write!(f, "Link {r} to its symbol"),
-            What::Field { name, from: None, to } => {
-                write!(f, "Add the field {name} to {r}: '{}'", to.as_deref().unwrap_or(""))
-            }
-            What::Field { name, to: None, .. } => write!(f, "Remove the field {name} from {r}"),
-            What::Field { name, from: Some(from), to: Some(to) } => {
-                write!(f, "Change the field {name} of {r} from '{from}' to '{to}'")
-            }
-            What::Sheet { to, .. } => write!(f, "Move {r} to the sheet {to}"),
-            What::SheetFile { to } => write!(f, "Note that {r} is in the file {to}"),
-            What::Filters { .. } => write!(f, "Update which footprints fit {r}"),
-            What::Attribute { name, on: true } => write!(f, "Mark {r} as {name}"),
-            What::Attribute { name, on: false } => write!(f, "{r} is no longer {name}"),
-            What::Jumpers => write!(f, "Update which pads of {r} are joined inside"),
-            What::Units => write!(f, "Update the units of {r}"),
-            What::Classes { to, .. } if to.is_empty() => {
-                write!(f, "{r} is no longer in a component class")
-            }
-            What::Classes { to, .. } => {
-                write!(f, "Put {r} into the component class {}", to.join(", "))
-            }
-            What::Net { pad, from, to } if to.is_empty() => {
-                write!(f, "Disconnect {r} pad {pad} from {}", shown(from))
-            }
-            What::Net { pad, from, to } if from.is_empty() => {
-                write!(f, "Connect {r} pad {pad} to {}", shown(to))
-            }
-            What::Net { pad, from, to } => {
-                write!(f, "Reconnect {r} pad {pad} from {} to {}", shown(from), shown(to))
-            }
-            What::Rewired { item, from, to } => {
-                write!(f, "Reconnect a {item} from {} to {}", shown(from), shown(to))
-            }
+            What::Sheet { to, .. } => say!("Move {r} to the sheet {to}", to = name(to)),
+            What::SheetFile { to } => say!("Note that {r} is in the file {to}", to = name(to)),
+            What::Filters { .. } => say!("Update which footprints fit {r}"),
+            What::Attribute { name: mark, on: true } => say!("Mark {r} as {mark}", mark = Said::known(*mark)),
+            What::Attribute { name: mark, on: false } => say!("{r} is no longer {mark}", mark = Said::known(*mark)),
+            What::Jumpers => say!("Update which pads of {r} are joined inside"),
+            What::Units => say!("Update the units of {r}"),
+            What::Classes { to, .. } if to.is_empty() => say!("{r} is no longer in a component class"),
+            What::Classes { to, .. } => say!("Put {r} into the component class {to}", to = name(&to.join(", "))),
+            What::Net { pad, from, to } if to.is_empty() => say!("Disconnect {r} pad {pad} from {from}", pad = name(pad), from = net(from)),
+            What::Net { pad, from, to } if from.is_empty() => say!("Connect {r} pad {pad} to {to}", pad = name(pad), to = net(to)),
+            What::Net { pad, from, to } => say!("Reconnect {r} pad {pad} from {from} to {to}", pad = name(pad), from = net(from), to = net(to)),
+            What::Rewired { item, from, to } => say!("Reconnect a {item} from {from} to {to}", item = Said::known(*item), from = net(from), to = net(to)),
         }
     }
+}
+
+impl fmt::Display for Change {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.said().english())
+    }
+}
+
+/// What a person called something, which no language changes.
+fn name(text: &str) -> Said {
+    Said::name(text.to_owned())
+}
+
+fn net(text: &str) -> Said {
+    Said::name(ecad_sexpr::markup::unescape(text))
 }
 
 #[derive(Clone, PartialEq, Debug)]
@@ -198,7 +194,7 @@ pub enum NoteKind {
     NoFootprint,
     FootprintNotFound {
         footprint: String,
-        why: String,
+        why: Said,
     },
     /// No library has the footprint, but this board does.
     FromBoard {
@@ -239,38 +235,35 @@ impl NoteKind {
     }
 }
 
-impl fmt::Display for Note {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let r = &self.reference;
+impl Note {
+    pub fn said(&self) -> Said {
+        self.said_of(name(&self.reference))
+    }
+
+    /// The same for the parts `r`, of which all this is true.
+    pub fn said_of(&self, r: Said) -> Said {
         match &self.kind {
-            NoteKind::NoFootprint => write!(f, "{r} has no footprint"),
-            NoteKind::FootprintNotFound { footprint, why } => {
-                write!(f, "The footprint {footprint} of {r} cannot be used: {why}")
-            }
+            NoteKind::NoFootprint => say!("{r} has no footprint"),
+            NoteKind::FootprintNotFound { footprint, why } => say!("The footprint {footprint} of {r} cannot be used: {why}", footprint = name(footprint), why = why.clone()),
             NoteKind::FromBoard { footprint, board } => {
-                write!(f, "No library has the footprint {footprint} of {r}, so it is copied from {board}")
+                say!("No library has the footprint {footprint} of {r}, so it is copied from {board}", footprint = name(footprint), board = name(board))
             }
-            NoteKind::Locked => write!(f, "{r} is locked and stays as it is"),
-            NoteKind::NoLibrary { footprint } => {
-                write!(f, "The footprint {footprint} of {r} does not say which library it is from")
-            }
-            NoteKind::PadWithoutPin { pad } => {
-                write!(f, "The symbol of {r} has no pin for pad {pad}")
-            }
-            NoteKind::PinWithoutPad { pin, footprint } => {
-                write!(f, "The footprint {footprint} of {r} has no pad for pin {pin}")
-            }
-            NoteKind::PinWithoutNumber => write!(f, "The symbol of {r} has pins without a number"),
-            NoteKind::NoVariants => write!(
-                f,
+            NoteKind::Locked => say!("{r} is locked and stays as it is"),
+            NoteKind::NoLibrary { footprint } => say!("The footprint {footprint} of {r} does not say which library it is from", footprint = name(footprint)),
+            NoteKind::PadWithoutPin { pad } => say!("The symbol of {r} has no pin for pad {pad}", pad = name(pad)),
+            NoteKind::PinWithoutPad { pin, footprint } => say!("The footprint {footprint} of {r} has no pad for pin {pin}", footprint = name(footprint), pin = name(pin)),
+            NoteKind::PinWithoutNumber => say!("The symbol of {r} has pins without a number"),
+            NoteKind::NoVariants => say!(
                 "The variants stay in the schematic: the board file is from before KiCad 8 and \
                  cannot hold them until it is saved once by a newer version"
             ),
-            NoteKind::UnknownNet { item, net } => write!(
-                f,
-                "A {item} is on the net {}, which the schematic does not have",
-                ecad_sexpr::markup::unescape(net)
-            ),
+            NoteKind::UnknownNet { item, net: on } => say!("A {item} is on the net {net}, which the schematic does not have", item = Said::known(*item), net = net(on)),
         }
+    }
+}
+
+impl fmt::Display for Note {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.said().english())
     }
 }

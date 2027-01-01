@@ -1,6 +1,7 @@
 //! How tips write numbers.
 
 use ecad_geom::{MM, Nm};
+use ecad_say::{Said, say};
 
 /// A number with at most so many digits behind the point, and none that say nothing.
 pub fn number(value: f64, digits: usize) -> String {
@@ -12,28 +13,24 @@ pub fn number(value: f64, digits: usize) -> String {
 }
 
 /// A length on the board, such as `0.35 mm`.
-pub fn size(length: Nm) -> String {
-    format!("{} mm", number(f64::from(length) / f64::from(MM), 3))
-}
-
-/// With a large first letter, for the start of a sentence.
-pub fn capital(words: &str) -> String {
-    let mut all = words.chars();
-    all.next().map_or(String::new(), |c| c.to_uppercase().chain(all).collect())
-}
-
-/// Such as `1 track` or `3 tracks`.
-pub fn count(count: usize, what: &str) -> String {
-    format!("{count} {what}{}", if count == 1 { "" } else { "s" })
+pub fn size(length: Nm) -> Said {
+    Said::measure(format!("{} mm", number(f64::from(length) / f64::from(MM), 3)))
 }
 
 /// Such as `C1, C2 and 5 more`.
-pub fn list(all: &[&str]) -> String {
+pub fn list(all: &[&str]) -> Said {
+    listed(all.iter().map(|n| Said::name((*n).to_owned())).collect())
+}
+
+/// The same for things that have words.
+pub fn listed(mut all: Vec<Said>) -> Said {
     const MOST: usize = 8;
-    match all.len() {
-        n if n > MOST => format!("{} and {} more", all[..MOST - 1].join(", "), n + 1 - MOST),
-        _ => all.join(", "),
+    let more = all.len() + 1 - MOST.min(all.len());
+    if all.len() <= MOST {
+        return Said::join(all, ", ");
     }
+    all.truncate(MOST - 1);
+    say!("{} and {more} more", Said::join(all, ", "))
 }
 
 /// The name of a net without the sheets it is on. A net that is named after a pin, such as
@@ -72,8 +69,7 @@ mod tests {
         assert_eq!(number(0.0, 0), "0");
         assert_eq!(
             (size(350_000), size(127_000), size(2_000_000)),
-            ("0.35 mm".into(), "0.127 mm".into(), "2 mm".into())
+            (Said::measure("0.35 mm"), Said::measure("0.127 mm"), Said::measure("2 mm"))
         );
-        assert_eq!((count(1, "place"), count(2, "place")), ("1 place".into(), "2 places".into()));
     }
 }

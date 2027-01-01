@@ -1,5 +1,6 @@
 //! The layer stacks that a board could have, and what speaks for and against each.
 
+use ecad_say::{Said, Word, say};
 use crate::builds::{Build, is_soft};
 use crate::needs::{FAST_LINE, Needs};
 use crate::order::{Goal, Purpose, best, planned};
@@ -32,9 +33,9 @@ pub struct Choice {
     pub order: Vec<Purpose>,
     pub build: Build,
     /// Why it is right or not, in one line.
-    pub why: String,
+    pub why: Said,
     /// What gets worse than with the best one. Empty if nothing does.
-    pub loses: Vec<String>,
+    pub loses: Vec<Said>,
     /// Tracks have an impedance to meet, so the maker has to keep to the heights.
     pub is_controlled: bool,
 }
@@ -122,7 +123,7 @@ pub fn usual(board: &Board) -> Option<Choice> {
     let order: Vec<Purpose> = planned(board).into_iter().map(|p| p.1).collect();
     let builds = Build::with(order.len(), f64::from(board.thickness) / f64::from(MM));
     let build = builds.into_iter().find(|b| b.is_usual)?;
-    let why = format!("{} builds {} layers as {} if nobody asks", build.maker, order.len(), build.name);
+    let why = say!("{} builds {} layers as {} if nobody asks", build.maker, order.len(), build.name);
     Some(Choice { order, build, why, loses: Vec::new(), is_controlled: true })
 }
 
@@ -142,7 +143,7 @@ pub fn for_lasers(board: &Board) -> Option<Choice> {
     let order_of = |b: &Build| height(b).map(|h| (h, !b.is_usual));
     let build = builds.into_iter().filter(|b| height(b).is_some());
     let build = build.min_by(|a, b| order_of(a).partial_cmp(&order_of(b)).unwrap_or(Ordering::Equal))?;
-    let why = format!("{} builds it as {}, with thin sheets outside that a laser gets through", build.maker, build.name);
+    let why = say!("{} builds it as {}, with thin sheets outside that a laser gets through", build.maker, build.name);
     Some(Choice { order, build, why, loses: Vec::new(), is_controlled: true })
 }
 
@@ -165,8 +166,10 @@ fn judged(needs: &Needs, mut choice: Choice, ideal: &Choice) -> Choice {
         Ordering::Greater => brings(needs, &choice, ideal),
         Ordering::Less => {
             choice.loses = loses(needs, &choice, ideal);
-            let end = if choice.loses.is_empty() { "and about as good" } else { "but some things get worse" };
-            format!("cheaper, {end}")
+            match choice.loses.is_empty() {
+                true => say!("cheaper, and about as good"),
+                false => say!("cheaper, but some things get worse"),
+            }
         }
     };
     choice
@@ -186,7 +189,7 @@ fn choose(needs: &Needs, layers: usize, thickness: f64) -> Option<Choice> {
         let Some((order, cost)) = best(&build, &goal) else { continue };
         let cost = cost + if build.is_usual { 0.0 } else { UNUSUAL };
         if found.as_ref().is_none_or(|f| cost < f.1) {
-            let (why, loses, is_controlled) = (String::new(), Vec::new(), needs.has_ohms());
+            let (why, loses, is_controlled) = (Said::default(), Vec::new(), needs.has_ohms());
             found = Some((Choice { order, build, why, loses, is_controlled }, cost));
         }
     }
@@ -194,46 +197,41 @@ fn choose(needs: &Needs, layers: usize, thickness: f64) -> Option<Choice> {
 }
 
 /// What gets better with more layers than the best has.
-fn brings(needs: &Needs, choice: &Choice, ideal: &Choice) -> String {
+fn brings(needs: &Needs, choice: &Choice, ideal: &Choice) -> Said {
     let (height, near) = (ideal.height(), choice.height());
     let first = if height > 2.0 * near {
         let times = height / near;
-        format!(
-            "it brings ground {near:.2} mm below the tracks instead of {height:.1}, so they radiate \
-             about {times:.0} times less"
-        )
+        say!("costs more; it brings ground {near:.2} mm below the tracks instead of {height:.1}, so they radiate about {times:.0} times less")
     } else {
-        "nothing on this board needs it".to_owned()
+        say!("costs more; nothing on this board needs it")
     };
     let full = [ideal, choice].map(|c| 100.0 * needs.room.filled(c.layers()));
-    let room = if full[0] < 1.5 * full[1].max(4.0) {
-        String::new()
-    } else {
-        format!("; tracks fill {:.0} % of their room instead of {:.0} %", full[1], full[0])
-    };
-    format!("costs more; {first}{room}")
+    if full[0] < 1.5 * full[1].max(4.0) {
+        return first;
+    }
+    say!("{first}; tracks fill {:.0} % of their room instead of {:.0} %", full[1], full[0])
 }
 
-fn reason(needs: &Needs, layers: usize) -> String {
-    let mut all: Vec<&str> =
-        needs.all.iter().filter(|n| n.layers >= layers).map(|n| n.why.as_str()).collect();
-    all.truncate(2);
-    if !all.is_empty() {
-        return all.join(", and ");
+fn reason(needs: &Needs, layers: usize) -> Said {
+    let mut all = needs.all.iter().filter(|n| n.layers >= layers).map(|n| &n.why);
+    match (all.next(), all.next()) {
+        (Some(one), None) => return one.clone(),
+        (Some(one), Some(other)) => return say!("{one}, and {other}"),
+        _ => {}
     }
     if needs.room.signals + needs.room.supplies == 0 {
-        return "there is nothing to connect yet".to_owned();
+        return say!("there is nothing to connect yet");
     }
     // Without how many: others count what the ground joins too, and two numbers look like a mistake.
-    "every connection fits, and nothing on this board needs more".to_owned()
+    say!("every connection fits, and nothing on this board needs more")
 }
 
 /// What gets worse with fewer layers than the best has.
-fn loses(needs: &Needs, choice: &Choice, ideal: &Choice) -> Vec<String> {
+fn loses(needs: &Needs, choice: &Choice, ideal: &Choice) -> Vec<Said> {
     let mut out = Vec::new();
     let (height, near) = (choice.height(), ideal.height());
     if needs.is_fast && height > 2.0 * near {
-        out.push(format!(
+        out.push(say!(
             "Tracks radiate about {:.0} times as much, with ground {height:.1} mm below them instead of {near:.2}",
             height / near
         ));
@@ -252,12 +250,12 @@ fn loses(needs: &Needs, choice: &Choice, ideal: &Choice) -> Vec<String> {
     let fast = needs.buses.iter().filter(|b| b.needs().edge <= FAST_LINE);
     let example = fast.copied().find_map(|bus| {
         let (here, there) = (width(choice, &lines, bus)?, width(ideal, &ideal_lines, bus)??);
-        let name = bus.needs().name;
+        let name = Word(bus.needs().name);
         let there = there as f64 * 1e-6;
         match here.map(|h| h as f64 * 1e-6) {
             Some(here) if here < 1.8 * there => None,
-            Some(here) => Some(format!("Tracks of {name} have to be {here:.2} mm wide instead of {there:.2}")),
-            None => Some(format!("Tracks of {name} can't get the impedance they need")),
+            Some(here) => Some(say!("Tracks of {name} have to be {here:.2} mm wide instead of {there:.2}")),
+            None => Some(say!("Tracks of {name} can't get the impedance they need")),
         }
     });
     out.extend(example);
@@ -267,21 +265,21 @@ fn loses(needs: &Needs, choice: &Choice, ideal: &Choice) -> Vec<String> {
     if !room.is_enough(choice.layers()) {
         let [least, now] = [room.least_area(choice.layers()), room.area].map(|a| a / 100.0);
         out.push(if room.is_drawn {
-            format!("Some connections will stay open, unless the board becomes about {least:.0} instead of {now:.0} cm²")
+            say!("Some connections will stay open, unless the board becomes about {least:.0} instead of {now:.0} cm²")
         } else {
-            format!("The board has to become about {least:.0} instead of {now:.0} cm²")
+            say!("The board has to become about {least:.0} instead of {now:.0} cm²")
         });
     } else if let Some(need) = is_open.max_by_key(|n| n.tracks) {
-        out.push(format!("Some connections may stay open: {tracks} layers have tracks, but it takes {}", need.tracks));
+        out.push(say!("Some connections may stay open: {tracks} layers have tracks, but it takes {}", need.tracks));
     }
     if needs.is_fast && choice.is_crowded() && !ideal.is_crowded() {
-        out.push("Two layers with tracks lie on each other with no plane between, so signals disturb each other".to_owned());
+        out.push(say!("Two layers with tracks lie on each other with no plane between, so signals disturb each other"));
     }
     let has_supply = |c: &Choice| c.order.contains(&Purpose::Supply);
     if needs.is_hungry && !has_supply(choice) {
-        out.push("Large chips get their supply through thin tracks instead of whole layers".to_owned());
+        out.push(say!("Large chips get their supply through thin tracks instead of whole layers"));
     } else if has_supply(ideal) && !has_supply(choice) {
-        out.push("The supplies share the layers of the tracks".to_owned());
+        out.push(say!("The supplies share the layers of the tracks"));
     }
     out
 }

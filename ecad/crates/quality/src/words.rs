@@ -1,38 +1,39 @@
 //! What is wrong, in sentences for people, and all numbers with their names for tables.
 
+use ecad_say::{Said, say};
 use crate::{Fault, Quality, SHORT, TOGETHER};
 use ecad_advice::Advisor;
 use ecad_board::{Board, NetId};
 
 impl Quality {
-    pub(crate) fn find_faults(&self, board: &Board, advisor: &Advisor) -> Vec<(Fault, String)> {
+    pub(crate) fn find_faults(&self, board: &Board, advisor: &Advisor) -> Vec<(Fault, Said)> {
         let name = |n: NetId| board.nets[n.0 as usize].trim_start_matches('/');
         let part = |i: u32| board.footprints[i as usize].reference();
         let mut out = Vec::new();
         for s in &self.supplies {
             if s.is_too_warm() {
-                out.push((Fault::TooWarm, format!("{} has tracks that get {:.0} °C warmer than the board with {:.2} A", name(s.net), s.warmer, s.amps)));
+                out.push((Fault::TooWarm, say!("{} has tracks that get {:.0} °C warmer than the board with {:.2} A", name(s.net), s.warmer, s.amps)));
             }
             if let Some(v) = s.volts.filter(|_| s.loses_too_much()) {
-                out.push((Fault::LosesVolts, format!("{} loses {:.2} V of {v} V on the way with {:.2} A", name(s.net), s.lost, s.amps)));
+                out.push((Fault::LosesVolts, say!("{} loses {:.2} V of {v} V on the way with {:.2} A", name(s.net), s.lost, s.amps)));
             }
         }
         for &(net, harm) in self.fast.iter().filter(|f| f.1 >= 1.0) {
-            let says = advisor.troubles(net).into_iter().next().map_or(String::new(), |t| t.title.trim_end_matches('.').to_owned());
-            out.push((Fault::WayBack, format!("{}: {says} ({harm:.1} times what it bears)", name(net))));
+            let says = advisor.troubles(net).into_iter().next().map(|t| t.title).unwrap_or_default();
+            out.push((Fault::WayBack, say!("{}: {says} ({harm:.1} times what it bears)", name(net))));
         }
         for &net in &self.wrong {
-            out.push((Fault::Length, format!("{} is not as long as it should be", name(net))));
+            out.push((Fault::Length, say!("{} is not as long as it should be", name(net))));
         }
         for l in self.loops.iter().filter(|l| l.is_spoiled()) {
             let (chip, capacitor) = (part(l.pin.part), part(l.capacitor.part));
             let (way, ground) = (l.way.unwrap_or(0.0), l.to_ground.unwrap_or(0.0));
-            let says = format!("the current of {chip} goes {way:.1} mm to {capacitor} and {ground:.1} mm on to ground, the nearest capacitor is {:.1} mm away", l.straight);
+            let says = say!("the current of {chip} goes {way:.1} mm to {capacitor} and {ground:.1} mm on to ground, the nearest capacitor is {:.1} mm away", l.straight);
             out.push((Fault::Capacitor, says));
         }
         out.extend(self.noisy.iter().map(|n| (Fault::Noise, n.clone())));
         for p in self.pairs.iter().filter(|p| p.is_fast && p.length >= SHORT && p.together < TOGETHER * p.length) {
-            out.push((Fault::PairApart, format!("{} and {} lie side by side for {:.0} % of their way", name(p.nets[0]), name(p.nets[1]), 100.0 * p.together / p.length)));
+            out.push((Fault::PairApart, say!("{} and {} lie side by side for {:.0} % of their way", name(p.nets[0]), name(p.nets[1]), 100.0 * p.together / p.length)));
         }
         out
     }

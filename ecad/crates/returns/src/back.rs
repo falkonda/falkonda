@@ -1,5 +1,6 @@
 //! From a net of a board to the currents in its ground.
 
+use ecad_say::{Said, say};
 use crate::field::{Wire, between_upright};
 use crate::paths::{Dot, paths};
 use crate::sheet::{Grid, Sheet};
@@ -104,13 +105,19 @@ pub enum Fault {
     Apart,
 }
 
+impl Fault {
+    pub fn said(self) -> Said {
+        match self {
+            Fault::NoWay => say!("no tracks lead from one part to another on this net"),
+            Fault::NoCopper => say!("there is no filled area of ground or supply near this signal"),
+            Fault::Apart => say!("the ground at one end is not joined to the ground at the other end"),
+        }
+    }
+}
+
 impl std::fmt::Display for Fault {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-        f.write_str(match self {
-            Fault::NoWay => "no tracks lead from one part to another on this net",
-            Fault::NoCopper => "there is no filled area of ground or supply near this signal",
-            Fault::Apart => "the ground at one end is not joined to the ground at the other end",
-        })
+        f.write_str(self.said().english())
     }
 }
 

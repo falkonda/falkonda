@@ -1,5 +1,6 @@
 //! Fast signals with no ground near them.
 
+use ecad_say::{Said, say};
 use crate::around::{at_place, has_ground, thrown_back};
 use crate::picture::Piece;
 use crate::run::runs;
@@ -44,8 +45,8 @@ struct Bare {
     marks: Vec<Mark>,
 }
 
-fn bare_tip(title: String, length: f64, marks: Vec<Mark>) -> Tip {
-    let says = format!(
+fn bare_tip(title: Said, length: f64, marks: Vec<Mark>) -> Tip {
+    let says = say!(
         "For {} mm there is neither ground nor supply below or beside. The current has to come back a long way around there, and that loop works like an antenna. Stay over ground.",
         number(length, 0),
     );
@@ -82,11 +83,11 @@ impl Advisor {
         all.sort_by(|a, b| b.part.total_cmp(&a.part).then(a.net.0.cmp(&b.net.0)));
         let first = self.name(all.first()?.net);
         let title = match all.as_slice() {
-            [_] => format!("{first} has no ground under it"),
+            [_] => say!("{first} has no ground under it"),
             [_, second] => {
-                format!("{first} and {} have no ground under them", self.name(second.net))
+                say!("{first} and {} have no ground under them", self.name(second.net))
             }
-            _ => format!("{first} and {} other fast signals have no ground", all.len() - 1),
+            _ => say!("{first} and {} other fast signals have no ground", all.len() - 1),
         };
         let length = all[0].length;
         let marks: Vec<Mark> = all.into_iter().flat_map(|b| b.marks).collect();
@@ -95,7 +96,7 @@ impl Advisor {
         if self.picture.sheets.iter().any(|s| s.area() > few) {
             return Some(bare_tip(title, length, marks));
         }
-        let says = "The current of a fast signal comes back right below its track, if there is ground. Without it, the way back is long, and that loop works like an antenna.";
+        let says = say!("The current of a fast signal comes back right below its track, if there is ground. Without it, the way back is long, and that loop works like an antenna.");
         let fix = self.cover(board, edge.bounds(), &marks);
         let tip = Tip::new("no-ground", Level::Advice, title).says(says).marks(marks);
         let tip = tip.basis(Basis::RuleOfThumb).lesson("ground-plane");
@@ -108,7 +109,7 @@ impl Advisor {
             return None;
         }
         let bare = self.lacks_ground(net, tracks, &self.ground_wires())?;
-        let title = format!("{} has no ground under it", self.name(net));
+        let title = say!("{} has no ground under it", self.name(net));
         Some(bare_tip(title, bare.length, bare.marks))
     }
 
@@ -127,8 +128,8 @@ impl Advisor {
             part: bare.part,
             bearable: self.bearable(net),
             at: *over.get(over.len() / 2)?,
-            title: format!("{} has no ground under it", self.name(net)),
-            says: bare_tip(String::new(), bare.length, Vec::new()).says,
+            title: say!("{} has no ground under it", self.name(net)),
+            says: bare_tip(Said::default(), bare.length, Vec::new()).says,
             cause: None,
             aside: None,
             over,
@@ -236,7 +237,7 @@ impl Advisor {
             corners.iter().map(corner).collect::<String>(),
         );
         let net = self.names[ground.0 as usize].clone();
-        let label = format!("Cover {} with {}", layer.name(), self.name(ground));
+        let label = say!("Cover {} with {}", layer.name(), self.name(ground));
         Some(Fix::board(&label, move |e| {
             let node = e.add(&zone)?;
             e.set_layer(node, layer)?;

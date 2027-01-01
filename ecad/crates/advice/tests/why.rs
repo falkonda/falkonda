@@ -64,7 +64,7 @@ fn why(board: &Board, x: f64, y: f64) -> Vec<Because> {
 }
 
 fn told(board: &Board, x: f64, y: f64) -> Vec<(Verdict, String)> {
-    why(board, x, y).into_iter().map(|b| (b.verdict, b.says)).collect()
+    why(board, x, y).into_iter().map(|b| (b.verdict, b.says.into())).collect()
 }
 
 /// Makes the change that is offered.
@@ -116,7 +116,7 @@ fn a_loose_end_goes_with_all_that_leads_to_it() {
     let last = board.tracks.iter().find(|t| t.layer == Layer::B_CU).unwrap();
     let advisor = Advisor::new(&board, &Rules::load(&board, &NoShapes));
     let all = advisor.reasons(&board, None, &[Laid::Track(last)], &|l| l.name()).remove(0).1;
-    assert!(all[0].says.starts_with("It leads nowhere"), "{}", all[0].says);
+    assert!(all[0].says.starts_with("It leads nowhere"), "{}", all[0].says.english());
     let Some(Change::Board(change)) = all[0].fix.clone().map(|f| f.change) else { panic!() };
     let mut new = board.clone();
     new.edit("fix", |e| change(e)).unwrap();

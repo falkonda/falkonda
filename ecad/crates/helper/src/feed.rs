@@ -143,7 +143,7 @@ fn feed_on(design: &mut Design, sheet: usize, pins: &[(usize, Pt)]) -> Result<Fe
         let net = t.group.or(t.net);
         for c in &drawer.view.chips {
             let own = c.pins.iter().filter(|p| net.is_some() && p.net == net);
-            notes.extend(own.map(|p| source(design, &nets, c.part, &p.name)).find_map(|s| s.why_not(&c.reference)));
+            notes.extend(own.map(|p| source(design, &nets, c.part, &p.name)).find_map(|s| s.why_not(&c.reference)).map(String::from));
         }
     }
     let near = takers.first().map(|first| {

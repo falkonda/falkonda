@@ -94,12 +94,12 @@ fn a_crystal_goes_to_its_chip_with_its_capacitors() {
     let tips = far(&board);
     assert_eq!(tips.len(), 1, "{tips:#?}");
     assert_eq!(tips[0].title, "Y1 is far from U1");
-    assert!(tips[0].says.starts_with("The 37 mm between them"), "{}", tips[0].says);
+    assert!(tips[0].says.starts_with("The 37 mm between them"), "{}", tips[0].says.english());
     let fix = tips[0].fix.clone().unwrap();
     assert_eq!(fix.label, "Move Y1 to U1");
     let Change::Board(change) = fix.change else { panic!("not of a board") };
     let mut better = board.clone();
-    better.edit(&fix.label, |e| change(e)).unwrap();
+    better.edit(fix.label.clone(), |e| change(e)).unwrap();
     assert!(far(&better).is_empty());
     let at = |name: &str, pad: usize| better.footprint(name).unwrap().pads[pad].position;
     let away = |a, b| at(a, 0).distance(at(b, 0)) / 1e6;
@@ -143,9 +143,9 @@ fn a_clock_disturbs_a_crystal_beside_it() {
     let tips = noise(&clocked(43.0, &clock(28.65)));
     assert_eq!(tips.len(), 1, "{tips:#?}");
     assert_eq!(tips[0].title, "XIN runs beside CLK");
-    assert!(tips[0].says.starts_with("They are side by side for 20 mm"), "{}", tips[0].says);
+    assert!(tips[0].says.starts_with("They are side by side for 20 mm"), "{}", tips[0].says.english());
     // With the gap that it asks for all is well.
-    assert!(tips[0].says.ends_with("Keep 2 mm between them, or ground."), "{}", tips[0].says);
+    assert!(tips[0].says.ends_with("Keep 2 mm between them, or ground."), "{}", tips[0].says.english());
     assert!(noise(&clocked(43.0, &clock(26.8))).is_empty());
 
     // The same while the clock is still being drawn.

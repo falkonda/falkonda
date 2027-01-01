@@ -1,10 +1,11 @@
 //! Commands of memories that branch off instead of going from chip to chip.
 
+use ecad_say::say;
 use crate::Advisor;
 use crate::mm;
 use crate::route::{End, Web};
 use crate::signal::DELAY;
-use crate::text::{count, list, number};
+use crate::text::{list, number};
 use ecad_board::{NetId, Track};
 use ecad_geom::Pt;
 use ecad_guide::{Basis, Level, Mark, Tip};
@@ -82,22 +83,26 @@ impl Advisor {
         let example = chains.iter().find(|c| c.net == worst.net)?;
         let mut way: Vec<&str> = example.pads().map(part).collect();
         way.dedup();
-        let says = format!(
-            "{} of {} {} a side way of more than {} mm, whose echoes reach all chips. The longest: {} to {}, {} mm. Go {} in one line. Makers of chips ask for side ways of up to {SIDE_WAY} mm.",
-            found.len(),
-            count(chains.len(), "line"),
-            if found.len() == 1 { "has" } else { "have" },
-            number(self.longest(example), 0),
-            self.name(worst.net),
-            self.roles.parts[worst.to as usize].reference,
-            number(worst.length, 1),
-            way.join(", "),
+        let (n, all, least) = (found.len(), chains.len(), number(self.longest(example), 0));
+        let many = match all {
+            1 => say!("1 of 1 line has a side way of more than {least} mm, whose echoes reach all chips."),
+            _ => say!(
+                "{n} of {all} lines has a side way of more than {least} mm, whose echoes reach all chips.|{n} of {all} lines have a side way of more than {least} mm, whose echoes reach all chips."
+            ),
+        };
+        let longest = say!(
+            "The longest: {net} to {part}, {long} mm. Go {way} in one line. Makers of chips ask for side ways of up to {SIDE_WAY} mm.",
+            net = self.name(worst.net),
+            part = self.roles.parts[worst.to as usize].reference,
+            long = number(worst.length, 1),
+            way = way.join(", "),
         );
+        let says = many.then(longest, " ");
         let mut chips: Vec<&str> = example.memories.iter().map(|&r| part(r)).collect();
         chips.sort_unstable();
         let title = match chips.len() {
-            1..=4 => format!("Commands of {} branch off", list(&chips)),
-            n => format!("Commands of {n} memories branch off"),
+            1..=4 => say!("Commands of {} branch off", list(&chips)),
+            n => say!("Commands of {n} memories branch off"),
         };
         let marks = found.iter().map(|b| Mark::line(b.way.clone())).collect();
         let tip = Tip::new("memory-branch", Level::Advice, title).says(says).basis(Basis::Calculated);

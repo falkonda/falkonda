@@ -43,6 +43,7 @@ pub use power::Carried;
 pub use supply::Loop;
 pub use why::{About, Because, Currents, Flaw, Judgement, Laid, Verdict};
 
+use ecad_say::say;
 use ecad_board::{Board, Layer, NetId, Track, Via};
 use ecad_geom::{MM, Nm, Pt};
 use ecad_guide::{Basis, Fix, Level, Tip};
@@ -199,19 +200,19 @@ impl Advisor {
         let usual = ecad_stackup::usual(board);
         let from = match &usual {
             Some(choice) => choice.why.clone(),
-            None => "Enter in the board setup what your board maker gives".to_owned(),
+            None => say!("Enter in the board setup what your board maker gives"),
         };
-        let says = format!(
-            "The right width of {} depends on how far the layers are apart. {from}.",
-            text::count(count, "fast track"),
+        let says = say!(
+            "The right width of {count} fast track depends on how far the layers are apart.|The right width of {count} fast tracks depends on how far the layers are apart."
         );
-        let tip = Tip::new("layer-stack", Level::Advice, "The layer stack is not filled in");
+        let says = says.then(from.sentence(), " ");
+        let tip = Tip::new("layer-stack", Level::Advice, say!("The layer stack is not filled in"));
         let tip = tip.says(says).basis(Basis::Fact).lesson("impedance");
         Some(match usual {
             Some(choice) => {
                 let (stackup, thickness) = ecad_stackup::stackup(&board.doc, &choice);
-                let label = format!("Take that of {}", choice.build.maker);
-                tip.fix(Fix::board(&label, move |e| e.set_stackup(&stackup, thickness)))
+                let label = say!("Take that of {}", choice.build.maker);
+                tip.fix(Fix::board(label, move |e| e.set_stackup(&stackup, thickness)))
             }
             None => tip,
         })

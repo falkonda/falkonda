@@ -8,7 +8,8 @@ use crate::crystal;
 use crate::sheet::{between, distance_to_line};
 use crate::shift::Shift;
 use crate::supply::{FAR, FAR_FOR_SWITCHING, Nearest, Rail};
-use crate::text::{capital, count, number};
+use crate::text::number;
+use ecad_say::{Said, say};
 use crate::why::{Because, fact, flaw, good, list, unknown};
 use crate::{Advisor, mm};
 use ecad_arrange::edge::{direction, facing};
@@ -75,8 +76,8 @@ fn at(board: &Board, r: PadRef) -> Pt {
 }
 
 /// `0.8 mm`, or `23 mm`.
-fn long(away: f64) -> String {
-    format!("{} mm", number(away, if away < 9.95 { 1 } else { 0 }))
+fn long(away: f64) -> Said {
+    Said::measure(format!("{} mm", number(away, if away < 9.95 { 1 } else { 0 })))
 }
 
 impl Parts<'_> {
@@ -104,11 +105,11 @@ impl Parts<'_> {
             return Vec::new();
         }
         if self.outline.rings().next().is_none() {
-            return vec![unknown("The board has no edge yet, so no place on it can be judged.")];
+            return vec![unknown(say!("The board has no edge yet, so no place on it can be judged."))];
         }
         let mut pads = self.board.footprints[part as usize].pads.iter();
         if !pads.any(|p| self.advisor.room.is_inside(p.position)) {
-            return vec![unknown("It is not on the board yet, so its place has no reason.")];
+            return vec![unknown(say!("It is not on the board yet, so its place has no reason."))];
         }
         let mut all: Vec<Because> = self.edge(part).into_iter().collect();
         all.extend(self.steadies(part));
@@ -121,7 +122,7 @@ impl Parts<'_> {
         all.extend(self.turned(part));
         all.extend(self.helpers(part));
         if all.is_empty() {
-            all.push(unknown("Nothing on the board tells why it is just here."));
+            all.push(unknown(say!("Nothing on the board tells why it is just here.")));
         }
         all
     }
@@ -136,7 +137,7 @@ impl Parts<'_> {
         }
         let Some(front) = facing(f, kind) else {
             let far = f.pads.iter().map(|p| self.beside_edge(p.position)).min_by(f64::total_cmp)?;
-            let says = format!("{} from the edge, so it can be reached.", capital(&long(far)));
+            let says = say!("{} from the edge, so it can be reached.", long(far));
             return (!is_radio && far <= REACHED).then(|| good(says));
         };
         let d = direction(front.quarter);
@@ -154,14 +155,14 @@ impl Parts<'_> {
         let far = self.to_edge(from, ahead)?;
         let is_there = (-OUTSIDE..=INSIDE).contains(&far);
         Some(match (is_radio, is_there) {
-            (false, true) => good("At the edge, with its opening outwards, so it can be reached."),
-            (true, true) => good("At the edge, with its antenna away from the copper."),
-            (false, false) if far > 0.0 => unknown(format!(
+            (false, true) => good(say!("At the edge, with its opening outwards, so it can be reached.")),
+            (true, true) => good(say!("At the edge, with its antenna away from the copper.")),
+            (false, false) if far > 0.0 => unknown(say!(
                 "Its opening is {} from the edge it points to. The board doesn't tell whether a \
                  plug still gets there.",
                 long(far)
             )),
-            (true, false) if far > 0.0 => unknown(format!(
+            (true, false) if far > 0.0 => unknown(say!(
                 "Its antenna is {} from the edge it points to. It reaches farthest with nothing \
                  but air in front.",
                 long(far)
@@ -230,24 +231,24 @@ impl Parts<'_> {
         let near = chips.min_by(|x, y| self.away(pad, *x).total_cmp(&self.away(pad, *y)));
         let is_large = own.value.is_some_and(|v| v >= LARGE);
         let Some(pin) = near else {
-            let says = format!("It holds energy for {supply}. No chip here takes power from it.");
+            let says = say!("It holds energy for {supply}. No chip here takes power from it.");
             return if is_large { vec![fact(says)] } else { Vec::new() };
         };
         let (away, to) = (self.away(pad, pin), a.pin(pin));
         let nano = a.loop_through(net, [self.at(pin), self.at(pad)], self.away(pad, ground));
         let one = if is_large {
-            good(format!(
+            good(say!(
                 "It holds energy for {supply}. That works from anywhere on it, here {} from {to}.",
                 long(away)
             ))
         } else if nano <= FAR {
-            good(format!(
+            good(say!(
                 "{} from {to}, it helps to steady {supply} there: {}.",
-                capital(&long(away)),
+                long(away),
                 in_the_way(nano, FAR)
             ))
         } else {
-            unknown(format!(
+            unknown(say!(
                 "The nearest chip on {supply} is {} away, too far for its quick bursts. The board \
                  doesn't tell what else it is for.",
                 long(away)
@@ -259,16 +260,11 @@ impl Parts<'_> {
     /// A capacitor that is near enough to a supply pin.
     fn close(&self, rail: &Rail, near: &Nearest, supply: &str) -> Because {
         let limit = if rail.is_switching { FAR_FOR_SWITCHING } else { FAR };
-        let what = match rail.is_switching {
-            true => "The current of this regulator jumps through it, so it has to be close",
-            false => "The quick bursts of current come from it, so it has to be close",
+        let (away, pin, way) = (long(near.away), self.advisor.pin(rail.pin), in_the_way(near.inductance, limit));
+        let says = match rail.is_switching {
+            true => say!("{away} from {pin} on {supply}. The current of this regulator jumps through it, so it has to be close: {way}."),
+            false => say!("{away} from {pin} on {supply}. The quick bursts of current come from it, so it has to be close: {way}."),
         };
-        let says = format!(
-            "{} from {} on {supply}. {what}: {}.",
-            capital(&long(near.away)),
-            self.advisor.pin(rail.pin),
-            in_the_way(near.inductance, limit)
-        );
         Because { marks: self.line(rail.pin, near.pad), ..good(says) }
     }
 
@@ -277,17 +273,15 @@ impl Parts<'_> {
         let limit = if rail.is_switching { FAR_FOR_SWITCHING } else { FAR };
         let pin = self.advisor.pin(rail.pin);
         let supply = self.advisor.name(rail.net);
-        let who = match is_own {
-            true => format!("Nothing on {supply} is closer to {pin} than this"),
-            false => format!("The nearest capacitor on {supply} is {}", self.name(near.pad.part)),
+        let (away, limit) = (long(near.away), number(limit, 0));
+        let nano = number(near.inductance, if near.inductance < 9.95 { 1 } else { 0 });
+        let says = match is_own {
+            true => say!("Nothing on {supply} is closer to {pin} than this, but {away} are too far for its quick bursts: {nano} nH in the way, and up to {limit} are fine."),
+            false => say!(
+                "The nearest capacitor on {supply} is {part}, but {away} are too far for its quick bursts: {nano} nH in the way, and up to {limit} are fine.",
+                part = self.name(near.pad.part)
+            ),
         };
-        let says = format!(
-            "{who}, but {} are too far for its quick bursts: {} nH in the way, and up to {} are \
-             fine.",
-            long(near.away),
-            number(near.inductance, if near.inductance < 9.95 { 1 } else { 0 }),
-            number(limit, 0)
-        );
         let fix = self.advisor.move_nearer(self.board, rail, &|r| self.at(r));
         Because { marks: self.line(rail.pin, near.pad), fix, ..flaw(says) }
     }
@@ -316,46 +310,44 @@ impl Parts<'_> {
         let is_under = self.board.footprints[b.from.part as usize].side
             != self.board.footprints[b.to.part as usize].side;
         let place = match is_under && away < 5.0 {
-            true => format!("Under {}, on the other side", a.pin(b.to)),
-            false => format!("{} from {}", capital(&long(away)), a.pin(b.to)),
+            true => say!("Under {}, on the other side", a.pin(b.to)),
+            false => say!("{} from {}", long(away), a.pin(b.to)),
         };
         let (what, limit) = match b.kind {
-            BondKind::Decoupling | BondKind::Bulk => ("It steadies the supply there", CLOSE),
+            BondKind::Decoupling | BondKind::Bulk => (say!("It steadies the supply there."), CLOSE),
             BondKind::HotLoop => {
-                ("Switched current jumps through it, and a small loop radiates less", CLOSE)
+                (say!("Switched current jumps through it, and a small loop radiates less."), CLOSE)
             }
             BondKind::Switching => {
-                ("The voltage between them jumps all the time, so the way has to be short", CLOSE)
+                (say!("The voltage between them jumps all the time, so the way has to be short."), CLOSE)
             }
-            BondKind::Bridge => ("It works between two pins of that part", CLOSE),
+            BondKind::Bridge => (say!("It works between two pins of that part."), CLOSE),
             BondKind::Clock => {
                 if a.roles.part(b.from).kind == Kind::Crystal {
                     return Some(self.crystal(b, &place));
                 }
-                ("It gives the beat, and a short way radiates less", crystal::FAR)
+                (say!("It gives the beat, and a short way radiates less."), crystal::FAR)
             }
-            BondKind::ClockLoad => ("It belongs to the clock and makes it swing right", CLOSE),
+            BondKind::ClockLoad => (say!("It belongs to the clock and makes it swing right."), CLOSE),
             BondKind::Sensitive => {
-                ("The signal there is weak, and a short way picks up little noise", WEAK)
+                (say!("The signal there is weak, and a short way picks up little noise."), WEAK)
             }
             BondKind::Filter => return Some(self.smooths(b)),
             BondKind::Protection => return self.protects(b, &place),
-            BondKind::Series => ("It takes the echo of the signal, which works only where that starts", CLOSE),
-            BondKind::Entry => ("The power of that plug passes through it, so little of the board is on the way", CLOSE),
+            BondKind::Series => (say!("It takes the echo of the signal, which works only where that starts."), CLOSE),
+            BondKind::Entry => (say!("The power of that plug passes through it, so little of the board is on the way."), CLOSE),
         };
         Some(self.close_or_not(b, &place, what, limit))
     }
 
-    fn close_or_not(&self, b: &Bond, place: &str, what: &str, limit: f64) -> Because {
+    fn close_or_not(&self, b: &Bond, place: &Said, what: Said, limit: f64) -> Because {
         // Not for less than one can read.
         if self.away(b.from, b.to) < limit + 0.5 {
-            let says = format!("{place}. {what}.");
+            let says = say!("{place}.").then(what, " ");
             return Because { marks: self.line(b.from, b.to), ..good(says) };
         }
-        let says = format!(
-            "{place}. {what}. On most boards it is at most {} away.",
-            long(limit)
-        );
+        let most = say!("On most boards it is at most {} away.", long(limit));
+        let says = say!("{place}.").then(what, " ").then(most, " ");
         let fix = self.nearer(b, limit);
         Because { marks: self.line(b.from, b.to), fix, ..flaw(says) }
     }
@@ -367,15 +359,15 @@ impl Parts<'_> {
         let ends = on.iter().copied().filter(|r| !a.roles.part(*r).kind.is_passive());
         let away = |r: &PadRef| self.away(b.from, *r);
         let to = ends.min_by(|x, y| away(x).total_cmp(&away(y))).unwrap_or(b.to);
-        let place = format!("{} from {}", capital(&long(away(&to))), a.pin(to));
-        self.close_or_not(&Bond { to, ..*b }, &place, "It keeps noise away from there", CLOSE)
+        let place = say!("{} from {}", long(away(&to)), a.pin(to));
+        self.close_or_not(&Bond { to, ..*b }, &place, say!("It keeps noise away from there."), CLOSE)
     }
 
-    fn crystal(&self, b: &Bond, place: &str) -> Because {
+    fn crystal(&self, b: &Bond, place: &Said) -> Because {
         if let Some(tip) = self.advisor.crystal(self.board, b.from.part) {
             return Because { marks: tip.marks, fix: tip.fix, ..flaw(tip.says) };
         }
-        let says = format!(
+        let says = say!(
             "{place}. Its signal is weak, so the way has to be short: up to {} works well.",
             long(crystal::NEAR)
         );
@@ -384,7 +376,7 @@ impl Parts<'_> {
     }
 
     /// Whether a surge gets to a protection before it gets to what is protected.
-    fn protects(&self, b: &Bond, place: &str) -> Option<Because> {
+    fn protects(&self, b: &Bond, place: &Said) -> Option<Because> {
         let a = self.advisor;
         let net = a.roles.pad(b.from).net;
         let on = a.roles.nets.get(net.0 as usize)?.pads.iter().copied();
@@ -396,28 +388,28 @@ impl Parts<'_> {
         // The bond names one connector, but the nearest is where it comes in.
         let door = nearest(b.from, &|k| k == Kind::Connector).unwrap_or(b.to);
         let place = match door == b.to {
-            true => place.to_owned(),
-            false => format!("{} from {}", capital(&long(self.away(b.from, door))), a.pin(door)),
+            true => place.clone(),
+            false => say!("{} from {}", long(self.away(b.from, door)), a.pin(door)),
         };
         let own = self.away(b.from, door);
         let marks = self.line(b.from, door);
         let one = match nearest(door, &|k| k.is_chip()) {
             Some(chip) if self.away(chip, door) < own - AHEAD => {
-                let says = format!(
+                let says = say!(
                     "{} is closer to {} than this, {} instead of {}. A surge gets there first.",
                     a.pin(chip),
                     a.pin(door),
                     long(self.away(chip, door)),
                     long(own)
                 );
-                Because { fix: self.nearer(&Bond { to: door, ..*b }, own * 0.5), ..flaw(capital(&says)) }
+                Because { fix: self.nearer(&Bond { to: door, ..*b }, own * 0.5), ..flaw(says.large()) }
             }
-            Some(chip) => good(format!(
+            Some(chip) => good(say!(
                 "{place}, where surges come in, and before {}, which is {} away from there.",
                 a.pin(chip),
                 long(self.away(chip, door))
             )),
-            None => good(format!("{place}, where surges come in.")),
+            None => good(say!("{place}, where surges come in.")),
         };
         Some(Because { marks, ..one })
     }
@@ -432,8 +424,8 @@ impl Parts<'_> {
         if mm(there, self.at(b.to)) > limit {
             return None;
         }
-        let label = format!("Move {} to {}", self.name(b.from.part), self.name(b.to.part));
-        Some(Fix::board(&label, move |e| shift.apply(e)).with_ghost(vec![Mark::point(there)]))
+        let label = say!("Move {} to {}", self.name(b.from.part), self.name(b.to.part));
+        Some(Fix::board(label, move |e| shift.apply(e)).with_ghost(vec![Mark::point(there)]))
     }
 
     /// Whether a chip has what it needs for its supplies near it.
@@ -445,7 +437,7 @@ impl Parts<'_> {
         for rail in &own {
             let Some(near) = &rail.nearest else {
                 let supply = self.advisor.name(rail.net);
-                all.push(flaw(format!(
+                all.push(flaw(say!(
                     "It has no capacitor on {supply}. Its quick bursts of current need one right \
                      at {}, such as 100 nF to ground.",
                     self.advisor.pin(rail.pin)
@@ -470,8 +462,8 @@ impl Parts<'_> {
             let way = in_the_way(near.inductance, limit);
             let away = long(near.away);
             let says = match fine {
-                1 => format!("{name} steadies {supply} for it from {away} away: {way}."),
-                _ => format!(
+                1 => say!("{name} steadies {supply} for it from {away} away: {way}."),
+                _ => say!(
                     "{fine} supplies have a capacitor near enough. The farthest is {name} on \
                      {supply}, {away} away: {way}.",
                 ),
@@ -498,32 +490,29 @@ impl Parts<'_> {
         let (i, watts, _) = *all.iter().max_by(|a, b| a.2.total_cmp(&b.2))?;
         let degrees: f64 = all.iter().map(|a| a.2).sum();
         let (limit, cost) = match kind {
-            _ if minds >= 1.0 => (WRONG, Some("It would measure that warmth")),
-            Kind::Capacitor => (WARM, Some("Each 10 °C more halve its life")),
+            _ if minds >= 1.0 => (WRONG, Some(say!("It would measure that warmth."))),
+            Kind::Capacitor => (WARM, Some(say!("Each 10 °C more halve its life."))),
             // It gets a little less exact, which only its data sheet can call too much.
             _ => (WARM, None),
         };
         let name = self.name(i as u32);
-        let from = format!(
-            "{name} makes up to {} W, {} away",
-            number(watts, if watts < 1.0 { 2 } else { 1 }),
-            long(mm(middle(i), own))
-        );
+        let (watts, away) = (number(watts, if watts < 1.0 { 2 } else { 1 }), long(mm(middle(i), own)));
         let marks = vec![Mark::line(vec![middle(i), own])];
-        let others = if all.len() > 1 { "With all others, this" } else { "This" };
+        let warmer = number(degrees, 0);
         if degrees >= limit {
-            let says = format!("{from}. {others} gets about {} °C warmer.", number(degrees, 0));
+            let says = match all.len() > 1 {
+                true => say!("{name} makes up to {watts} W, {away} away. With all others, this gets about {warmer} °C warmer."),
+                false => say!("{name} makes up to {watts} W, {away} away. This gets about {warmer} °C warmer."),
+            };
             let one = match cost {
-                Some(cost) => flaw(format!("{says} {cost}.")),
-                None => fact(format!("{says} That makes it a little less exact.")),
+                Some(cost) => flaw(says.then(cost, " ")),
+                None => fact(says.then(say!("That makes it a little less exact."), " ")),
             };
             return Some(Because { marks, ..one });
         }
         let says = match degrees < COOL {
-            true => format!("Away from the heat: {from}, doesn't warm it."),
-            false => {
-                format!("Away from the heat: {from}, warms it by only {} °C.", number(degrees, 0))
-            }
+            true => say!("Away from the heat: {name} makes up to {watts} W, {away} away, doesn't warm it."),
+            false => say!("Away from the heat: {name} makes up to {watts} W, {away} away, warms it by only {warmer} °C."),
         };
         (degrees >= 0.1).then(|| Because { marks, ..good(says) })
     }
@@ -555,17 +544,13 @@ impl Parts<'_> {
         let Some((other, (n, away, from, to))) = best else {
             let is_supplied = own.pads.iter().any(|p| p.net != NetId::NONE);
             return (!is_supplied).then(|| {
-                unknown("Nothing is connected to it, so the board doesn't tell why it is here.")
+                unknown(say!("Nothing is connected to it, so the board doesn't tell why it is here."))
             });
         };
         let name = self.name(other);
         let says = match n {
-            1 => format!("It is connected to {name}, {} away.", long(away)),
-            _ => format!(
-                "It has {} to {name}. The longest goes over {}.",
-                count(n, "connection"),
-                long(away)
-            ),
+            1 => say!("It is connected to {name}, {} away.", long(away)),
+            _ => say!("It has {n} connections to {name}. The longest goes over {}.", long(away)),
         };
         Some(Because { marks: self.line(from, to), ..fact(says) })
     }
@@ -613,9 +598,9 @@ impl Parts<'_> {
         }
         let about = between(places[0], places[1], 0.5);
         let shift = Shift::half_turn(&self.board.footprints[part as usize], about);
-        let label = format!("Turn {} round", own.reference);
-        let fix = Fix::board(&label, move |e| shift.apply(e));
-        let says = format!("Turned round, its connections would be {} shorter.", long(saves));
+        let label = say!("Turn {} round", own.reference);
+        let fix = Fix::board(label, move |e| shift.apply(e));
+        let says = say!("Turned round, its connections would be {} shorter.", long(saves));
         Some(Because { fix: Some(fix), ..flaw(says) })
     }
 
@@ -626,23 +611,26 @@ impl Parts<'_> {
         }
         let bonds = self.advisor.roles.bonds.iter().filter(|b| b.to.part == part);
         let near = bonds.filter(|b| self.away(b.from, b.to) <= CLOSE);
-        let mut names: Vec<String> = Vec::new();
+        let mut names: Vec<Said> = Vec::new();
         for name in near.map(|b| self.name(b.from.part)) {
             if !names.iter().any(|n| n == name) {
-                names.push(name.to_owned());
+                names.push(Said::name(name.to_owned()));
             }
         }
-        let verb = if names.len() == 1 { "is" } else { "are" };
-        (!names.is_empty()).then(|| fact(format!("{} {verb} close by to serve it.", list(&names))))
+        let all = list(&names);
+        match names.len() {
+            0 => None,
+            1 => Some(fact(say!("{all} is close by to serve it."))),
+            _ => Some(fact(say!("{all} are close by to serve it."))),
+        }
     }
-
 }
 
 /// How much inductance is between a capacitor and its chip. A little more than the limit can be the
 /// error of the estimate.
-fn in_the_way(nano: f64, limit: f64) -> String {
+fn in_the_way(nano: f64, limit: f64) -> Said {
     if nano > limit {
-        return format!("about {} nH in the way, the most that is fine", number(limit, 0));
+        return say!("about {} nH in the way, the most that is fine", number(limit, 0));
     }
-    format!("{} nH in the way, and up to {} are fine", number(nano, 1), number(limit, 0))
+    say!("{} nH in the way, and up to {} are fine", number(nano, 1), number(limit, 0))
 }
