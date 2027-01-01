@@ -159,6 +159,7 @@ impl App {
             self.show_pairs(rooms.checks);
             self.show_shocks(rooms.checks);
             self.show_conducted(rooms.checks);
+            self.show_loops(rooms.checks);
             self.show_wanted(rooms.checks);
             self.show_aide(rooms.checks);
             self.show_ruled(rooms.checks);

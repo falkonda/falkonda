@@ -69,7 +69,7 @@ impl Bench<'_> {
     }
 
     /// The nets that a supply reaches without a regulator in between.
-    fn reached(&self, most: &State, from: NetId) -> HashSet<NetId> {
+    pub(super) fn reached(&self, most: &State, from: NetId) -> HashSet<NetId> {
         let view = self.view();
         let coils: HashSet<NetId> = self.elements.iter().filter_map(|e| self.switched(e)).collect();
         let mut own = HashSet::from([from]);
@@ -95,7 +95,7 @@ impl Bench<'_> {
     }
 
     /// The ends of something that lets power through as it is.
-    fn sides(&self, e: &Element) -> Option<(End, End)> {
+    pub(super) fn sides(&self, e: &Element) -> Option<(End, End)> {
         match e.does {
             // What only trickles isn't a way for power.
             Does::Resistor { ohms } if ohms > 200.0 => None,
@@ -123,9 +123,7 @@ impl Bench<'_> {
         let own = |end: End| end.net(&view).filter(|n| nets.contains(n));
         let is_low = |end: End| end.net(&view).is_none_or(|n| view.roles.kind(n) == NetKind::Ground);
         let mut web = Web::default();
-        // Behind a filter the supply is known by the net that the converters hang on, not by that of the plug.
-        let mut touched = view.footprint(part).pads.iter().map(|p| p.net);
-        let on_plug = if touched.clone().any(|n| n == input.net) { input.net } else { touched.find(|n| nets.contains(n))? };
+        let on_plug = self.on_plug(input, part, &nets)?;
         let plug = web.place(part, on_plug);
         let mut senders: Vec<(Sender, usize)> = Vec::new();
         let mut silent: Vec<(u32, usize)> = Vec::new();
@@ -204,6 +202,7 @@ impl Bench<'_> {
         let all: Vec<(u32, usize)> = senders.iter().map(|(s, place)| (s.part, *place)).chain(silent).collect();
         let places: Vec<usize> = [plug].into_iter().chain(all.iter().map(|a| a.1)).collect();
         let mut ports = Ports::of(&web, &places);
+        let front = self.in_front(most, on_plug, &nets);
         // A converter behind a filter that is on the board already passes its field on in front of the filter.
         let doors = all.iter().map(|&(_, place)| {
             let net = web.places[place].1;
@@ -213,7 +212,7 @@ impl Bench<'_> {
         });
         let doors: Vec<Vec<usize>> = doors.collect();
         if doors.iter().any(|d| !d.is_empty()) {
-            let near = all.iter().map(|a| self.near(&web, a.1, on_plug)).collect();
+            let near = all.iter().map(|a| self.near(web.places[a.1], &front)).collect();
             ports.beside = Beside { hands: ports.handed(&web, plug, &doors), near };
         }
         // On a board whose tracks aren't laid yet, nothing leads from the plug to a converter.
@@ -246,7 +245,7 @@ impl Bench<'_> {
     }
 
     /// The current that a converter draws, and what its coil sees.
-    fn flows(&self, i: usize, e: &Element, most: &State) -> Option<Sender> {
+    pub(super) fn flows(&self, i: usize, e: &Element, most: &State) -> Option<Sender> {
         let told = self.view().switches(e.part);
         let hertz = told.unwrap_or(SWITCHES);
         let [takes, makes] = [0, 3].map(|k| self.volts_of(most, e.ends[k]).abs());
@@ -268,14 +267,17 @@ impl Bench<'_> {
         Some(Sender::new(e.part, told, SWITCHES, flow, jumps, duty))
     }
 
-    /// How near to a converter the copper between the plug and a filter on the board comes, in millimetres.
-    fn near(&self, web: &Web, converter: usize, on_plug: NetId) -> f64 {
+    /// How near to a converter the copper between the plug and a filter on the board comes, in millimetres. Areas are
+    /// left out.
+    fn near(&self, (part, net): (u32, NetId), front: &HashSet<NetId>) -> f64 {
         let view = self.view();
-        let (part, net) = web.places[converter];
         let spots = |part: u32, net: NetId| view.footprint(part).pads.iter().filter(move |p| p.net == net).map(|p| p.position);
-        let front = web.places.iter().filter(|p| p.1 == on_plug && p.0 != part && self.board.footprints.get(p.0 as usize).is_some());
-        let front: Vec<_> = front.flat_map(|p| spots(p.0, on_plug)).collect();
-        let apart = |a: Pt| front.iter().map(|b| a.distance(*b) / f64::from(MM)).fold(f64::MAX, f64::min);
+        let pads: Vec<Pt> = self.copper_on(front, part).into_iter().flat_map(|(p, n)| spots(p, n)).collect();
+        let tracks: Vec<_> = self.board.tracks.iter().filter(|t| front.contains(&t.net)).collect();
+        let apart = |a: Pt| {
+            let pads = pads.iter().map(|b| a.distance(*b)).fold(f64::MAX, f64::min);
+            tracks.iter().map(|t| from_line(a, t.start, t.end)).fold(pads, f64::min) / f64::from(MM)
+        };
         spots(part, net).map(apart).fold(f64::MAX, f64::min)
     }
 
@@ -309,6 +311,13 @@ impl Bench<'_> {
         let over = 2.0 / PI * AIR * area / (board / PI).sqrt() * 2.0;
         if has_plane { over.min(alone) } else { alone }
     }
+}
+
+fn from_line(p: Pt, a: Pt, b: Pt) -> f64 {
+    let (dx, dy) = (f64::from(b.x) - f64::from(a.x), f64::from(b.y) - f64::from(a.y));
+    let (px, py) = (f64::from(p.x) - f64::from(a.x), f64::from(p.y) - f64::from(a.y));
+    let along = ((px * dx + py * dy) / (dx * dx + dy * dy).max(1.0)).clamp(0.0, 1.0);
+    (px - along * dx).hypot(py - along * dy)
 }
 
 impl Ports {

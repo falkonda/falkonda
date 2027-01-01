@@ -2,6 +2,7 @@
 
 use super::Ready;
 use super::chips::Way;
+use super::pair::pairs;
 use super::supply::{Figures, Supply, Worked, work_out, work_out_with};
 
 /// What counts most. Without a word about it, a bit of everything.
@@ -18,8 +19,8 @@ pub enum Wish {
 /// One of the answers.
 #[derive(Clone, Debug)]
 pub struct Offer {
-    /// The name of the chip.
-    pub chip: &'static str,
+    /// The name of the chip, or of both, as `SGM61137A + SGM2212`.
+    pub chip: String,
     /// How it works, in a word or two.
     pub kind: &'static str,
     /// What it is better at than the others here: `quietest`, `coolest`, `smallest`, `cheapest`.
@@ -33,7 +34,9 @@ const MOST: usize = 3;
 
 /// The best supplies for this, the one to take first. The error says in words what does not fit.
 pub fn offers(ask: Supply, wish: Wish) -> Result<Vec<Offer>, String> {
-    let mut all = work_out(&ask)?;
+    let alone = work_out(&ask);
+    let mut all = if wish == Wish::Quiet { pairs(&ask) } else { Vec::new() };
+    all.extend(alone?);
     let least = |of: fn(&Figures) -> f64| all.iter().map(|w| of(&w.figures)).fold(f64::MAX, f64::min).max(1e-9);
     let (loss, area) = (least(|f| f.loss), least(|f| f.area));
     let gives = ask.output * ask.current;
@@ -85,12 +88,13 @@ pub fn offer_with(ask: Supply, chip: &str) -> Result<Offer, String> {
     work_out_with(&ask, chip).map(|w| told(vec![w]).remove(0))
 }
 
-fn kind(way: Way) -> &'static str {
+pub(super) fn kind(way: Way) -> &'static str {
     match way {
         Way::Linear => "Linear",
         Way::Down => "Switched, down",
         Way::DownWithDiode => "Switched, diode",
         Way::Up => "Switched, up",
+        Way::Both => "Up and down",
     }
 }
 
@@ -103,10 +107,16 @@ fn told(all: Vec<Worked>) -> Vec<Offer> {
         ways.iter().filter(|w| wins(w.1)).map(|w| w.0).collect()
     };
     let bests: Vec<Vec<&'static str>> = (0..figures.len()).map(best).collect();
-    all.into_iter().zip(bests).map(|(w, best)| Offer { chip: w.chip.name, kind: kind(w.chip.way), best, figures: w.figures, ready: w.ready }).collect()
+    all.into_iter().zip(bests).map(|(w, best)| Offer { chip: w.name, kind: w.kind, best, figures: w.figures, ready: w.ready }).collect()
 }
 
 impl Figures {
+    /// How efficient it is, such as `89 to 92%`.
+    pub fn percent(&self) -> String {
+        let (a, b) = (100.0 * self.efficiency.0.min(self.efficiency.1), 100.0 * self.efficiency.0.max(self.efficiency.1));
+        if a.round() == b.round() { format!("{a:.0}%") } else { format!("{a:.0} to {b:.0}%") }
+    }
+
     /// `low`, `medium` or `high`.
     pub fn price_class(&self) -> &'static str {
         ["low", "medium", "high"][usize::from(self.price.clamp(1, 3)) - 1]
@@ -116,19 +126,19 @@ impl Figures {
 /// What to compare them by, line by line: its name, and what each of them has there.
 pub fn table(all: &[Offer]) -> Vec<(&'static str, Vec<String>)> {
     let row = |name, of: fn(&Figures) -> String| (name, all.iter().map(|o| of(&o.figures)).collect());
-    let milli = |v: f64| if v > 0.0 { format!("{:.1} mV", 1e3 * v) } else { "None".to_owned() };
+    let milli = |v: f64| if v > 0.0 { format!("{:.*} mV", if v < 1e-3 { 2 } else { 1 }, 1e3 * v) } else { "None".to_owned() };
+    let dips = |v: f64| if v > 0.0 { format!("about {:.0} mV", 1e3 * v) } else { "Not known".to_owned() };
     let quiet: Vec<String> = all.iter().map(|o| milli(o.figures.ripple)).collect();
     let before: Vec<String> = all.iter().map(|o| milli(o.figures.input_ripple)).collect();
     vec![
         ("How it works", all.iter().map(|o| o.kind.to_owned()).collect()),
-        row("Efficiency", |f| {
-            let (a, b) = (100.0 * f.efficiency.0.min(f.efficiency.1), 100.0 * f.efficiency.0.max(f.efficiency.1));
-            if a.round() == b.round() { format!("{a:.0}%") } else { format!("{a:.0} to {b:.0}%") }
-        }),
+        row("Efficiency", Figures::percent),
         row("Heat", |f| format!("{:.2} W", f.loss)),
         row("Chip gets", |f| format!("{:.0} °C", f.hot)),
         ("Output ripple", quiet),
         ("Input ripple", before),
+        ("Phase margin", all.iter().map(|o| o.figures.steady.words()).collect()),
+        ("Dips if load jumps", all.iter().map(|o| dips(o.figures.dips)).collect()),
         row("Room on the board", |f| format!("{:.0} mm²", f.area)),
         row("Parts", |f| f.parts.to_string()),
         row("Price", |f| f.price_class().to_owned()),

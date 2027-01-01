@@ -3,9 +3,10 @@
 //! And behind a chip with a field of pins, parts belong behind those that need no via of their own.
 //! Beside that, the room that weak signals need around the coils of converters.
 
-use crate::problem::{Part, PinShape, Problem, Pull};
+use crate::distance::{Distance, WEAK, gap as between};
+use crate::problem::{Part, PinShape, Problem, Pull, shifted};
 use ecad_congest::Layout;
-use ecad_geom::{MM, Nm, Pt, Rect};
+use ecad_geom::{Nm, Pt, Rect};
 use ecad_roles::{BondKind, Kind};
 
 /// What it costs, in millimetres of track, if two pads of a net cover each other.
@@ -20,7 +21,7 @@ const FIELD: usize = 40;
 /// What it costs if a part with a weak signal touches the coil of a converter that is not its own. It falls to
 /// nothing over so many millimetres, on both sides of the board, as the field goes through it.
 const LOUD: f64 = 48.0;
-const QUIET: f64 = 5.5;
+const QUIET: f64 = WEAK;
 
 /// Two parts that can be on different sides, and pads of theirs that keep vias from having room.
 #[derive(Clone, Debug)]
@@ -37,6 +38,15 @@ pub enum Way {
     Field(Vec<u32>),
     /// The first part carries a weak signal, and the second one is a coil that is switched.
     Quiet,
+    /// They have to stand apart for another reason, as a place in [`Problem::distances`].
+    Far(u32),
+}
+
+/// Distances that the search keeps to by themselves. The weak signals have their own costs already.
+pub(crate) fn far(distances: &[Distance], parts: &[Part]) -> Vec<Through> {
+    let is_free = |d: &Distance| d.parts.iter().any(|&p| !parts[p as usize].is_fixed);
+    let all = (0u32..).zip(distances).filter(|(_, d)| d.is_searched() && is_free(d));
+    all.map(|(i, d)| Through { parts: d.parts, kind: Way::Far(i) }).collect()
 }
 
 /// Parts with weak signals and the coils that do not belong to them. A regulator listens beside its own coil,
@@ -129,10 +139,12 @@ impl Through {
         let (by, via) = (at[0].at - at[1].at, f64::from(problem.via_size));
         match &self.kind {
             Way::Quiet => {
-                let far = |a_min: Nm, a_max: Nm, b_min: Nm, b_max: Nm| f64::from((b_min - a_max).max(a_min - b_max).max(0)) / f64::from(MM);
-                let (p, q) = (a.copper, b.copper);
-                let gap = far(p.min.x + by.x, p.max.x + by.x, q.min.x, q.max.x).hypot(far(p.min.y + by.y, p.max.y + by.y, q.min.y, q.max.y));
+                let gap = between(&shifted(&a.copper, by), &b.copper);
                 LOUD * (1.0 - gap / QUIET).max(0.0)
+            }
+            Way::Far(i) => {
+                let d = &problem.distances[*i as usize];
+                d.cost(d.away(problem, at))
             }
             Way::Pair([p, q]) => {
                 let gap = gap(&a.pins[*p as usize], &b.pins[*q as usize], by);

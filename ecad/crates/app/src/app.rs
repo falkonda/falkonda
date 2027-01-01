@@ -471,6 +471,7 @@ pub struct App {
     pub(crate) pairs: Pairs,
     pub shocks: crate::shocks::Shocks,
     pub conducted: crate::conducted::Conducted,
+    pub loops: crate::steady::Loops,
     pub(crate) wanted: Wanted,
     pub(crate) ruled: Ruled,
     pub(crate) bends: Bends,
@@ -690,6 +691,7 @@ impl App {
             pairs: Pairs::default(),
             shocks: Default::default(),
             conducted: Default::default(),
+            loops: Default::default(),
             wanted: Wanted::default(),
             ruled: Ruled::default(),
             bends: Bends::default(),
@@ -940,6 +942,7 @@ impl App {
         self.forget_pairs();
         self.forget_shocks();
         self.forget_conducted();
+        self.forget_loops();
         self.forget_wanted();
         self.forget_ruled();
         self.forget_differs();
@@ -1372,6 +1375,7 @@ impl App {
             Command::Pairs => self.pairs_or_not(),
             Command::Shocks => self.shocks_or_not(),
             Command::Conducted => self.conducted_or_not(),
+            Command::Loops => self.loops_or_not(),
             Command::Wanted => self.wanted_or_not(),
             Command::Rules => self.ruled_or_not(),
             Command::Flex => self.bends_or_not(),
@@ -1658,6 +1662,7 @@ impl App {
         self.look_at_pairs();
         self.look_at_shocks();
         self.look_at_conducted();
+        self.look_at_loops();
         self.look_at_live();
         self.look_at_new_parts();
         self.look_at_team();
@@ -1916,6 +1921,7 @@ impl App {
             || self.ages.is_typing()
             || self.battery.is_typing()
             || self.plots.is_typing()
+            || self.loops.is_typing()
             || self.switch_on.is_typing()
             || self.remarks.is_typing()
             || self.analyzer.is_typing()
@@ -2090,6 +2096,7 @@ impl App {
             || self.types_length()
             || self.types_size()
             || self.plots.is_typing()
+            || self.loops.is_typing()
             || self.analyzer.is_typing()
             || self.wanted.is_typing()
             || self.ruled.is_typing()

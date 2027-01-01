@@ -4,6 +4,7 @@ mod advice;
 mod along;
 mod around;
 mod block;
+mod supply;
 mod buy;
 mod case;
 mod cases;
@@ -20,6 +21,7 @@ mod build;
 mod drawing;
 mod exchange;
 mod diff;
+mod distances;
 mod draw;
 mod earlier;
 mod drc;
@@ -128,6 +130,12 @@ ecad: tools for KiCad boards and schematics
 
   ecad roundtrip [-v] PATH...   read and write files, and check that nothing changes
   ecad new FOLDER/NAME          a new project: an empty schematic, and an empty board beside it
+  ecad new FOLDER/NAME --with 'ESP32, battery with charger, temperature, small display, two buttons'
+                                a new project with a schematic of finished blocks that is right and joined, and a first
+                                program for the board; `ecad new --blocks` lists what there is
+      --make                    also the board with its tracks, and the files for the factory
+      --cell 2000               what the battery holds, in mAh, else 1000: it sets how fast it is charged
+      --no-program              without the first program (main.py, for MicroPython)
   ecad info PATH...             what is on a board, or what we cannot read on many. Of Gerber files or ODB++:
                                 which file is which layer, and what a board of them would have
   ecad speed BOARD              how fast the window is on this board: opening, moving, dragging a part with live
@@ -135,7 +143,7 @@ ecad: tools for KiCad boards and schematics
                                 without a graphics card. Nothing is changed
   ecad import FILE [FOLDER]     make a project of a design from another program: Altium, Eagle,
                                 Allegro, OrCAD, PADS, DipTrace, CADSTAR (.cpa, .csa), P-CAD
-                                (.pcb and .sch as ASCII), or EasyEDA
+                                (.pcb and .sch as ASCII), LTspice (.asc), or EasyEDA
                                 (.epro, .epro2, or the .json files that EasyEDA Standard exports,
                                 or a zip of them).
                                 Also Gerber files with their drill files, or ODB++: one of them, their folder,
@@ -372,6 +380,15 @@ ecad: tools for KiCad boards and schematics
       --chip NAME               take this one of them
       or --in LOW[-HIGH] --out VOLTS --current AMPS [--air DEGREES]
          [--wish quiet|cool|small|cheap]   the same in numbers
+  ecad supply SCHEMATIC [CHIP]
+                            whether its switched supplies stay calm: the margin of their control loops, and
+                            how far they dip if the load jumps
+      --calm                change the parts at the amplifier so that it is calm
+      --in LOW[-HIGH]  --current AMPS   where the page does not say it
+      --curve               gain and phase over frequency
+      --gm 1160u --power-gm 17 --limit 14.5 --frequency 500k --feedback 0.6
+                            from the data sheet of a chip that is not known here: the transconductance of
+                            its amplifier and from COMP to the current, its peak current limit
   ecad trace SCHEMATIC NET PAGE.kicad_sch
                             draw one signal through all sheets on a page of its own
   ecad place SCHEMATIC LIBRARY:NAME [X Y]
@@ -379,7 +396,7 @@ ecad: tools for KiCad boards and schematics
   ecad parts find WORDS...      look for a part in all libraries, also those inside the program
       --footprints  --project FOLDER
   ecad parts add FILE...        add parts from zips of part sites, and libraries of KiCad, Altium,
-                                Eagle, EasyEDA, PADS, DipTrace, CADSTAR and P-CAD
+                                Eagle, EasyEDA, PADS, DipTrace, CADSTAR, P-CAD and LTspice
       --replace                 instead of parts with the same name
       --to FOLDER               and not to the library of your own
   ecad parts read SHEET.pdf...  make parts from data sheets alone: symbol, footprint, 3D body
@@ -490,6 +507,7 @@ ecad: tools for KiCad boards and schematics
                                 left, right, top or bottom edge, with the millimetres from its end if
                                 you like; middle; at X Y; front, back; turned ANGLE; or free
                                 (X Y from the upper left corner, y down, to the origin of the footprint).
+                                Or far from U1 20: so many millimetres at least between the two
                                 For two rows of pins that hold one module: 25.4 from U1A, or alone
   ecad heights FILE [front MM] [back MM]
                                 how tall parts may be on a side, and how tall they are. A rule area
@@ -730,6 +748,9 @@ ecad: tools for KiCad boards and schematics
   ecad judge BOARD [OTHER...]   points for the places of the parts, as an engineer would give them who looks
                                 over the board, and what could be better; who placed them does not matter
       --all                     every remark, not only the worst
+      --json                    for other programs
+  ecad distances BOARD          what has to stand away from what, how far and why, such as a filter from its
+                                converter or a coil from an antenna, and what it costs if it is too near
       --json                    for other programs
   ecad mask BOARD COLOR [-o FILE]
                                 the colour of the solder mask: green, red, yellow, blue, white,
@@ -981,7 +1002,7 @@ pub fn run() -> ExitCode {
         ["info", paths @ ..] if !paths.is_empty() => info::run(paths),
         ["import", words @ ..] if !words.is_empty() => import::run(words),
         ["convert", files @ ..] if !files.is_empty() => convert::run(files),
-        ["new", path] => new::run(path),
+        ["new", path, options @ ..] => new::run(path, options),
         ["netlist", schematic] => netlist::run(schematic),
         ["first", board, options @ ..] => first::run(board, options),
         ["ages", board, options @ ..] => ages::run(board, options),
@@ -1049,6 +1070,7 @@ pub fn run() -> ExitCode {
         ["why", board, places @ ..] => why::run(board, places),
         ["arrange", board, options @ ..] => arrange::run(board, options),
         ["judge", options @ ..] => judge::run(options),
+        ["distances", board, options @ ..] => distances::run(board, options),
         ["mask", board, color, options @ ..] => mask::run(board, color, options),
         ["repair", board, options @ ..] => repair::run(board, options),
         ["case", board, options @ ..] => case::run(board, options),
@@ -1103,6 +1125,7 @@ pub fn run() -> ExitCode {
         ["pair", schematic, plus, minus, name] => pair::run(schematic, plus, minus, Some(name)),
         ["join", schematic, a, b, words @ ..] => join::run(schematic, a, b, words),
         ["block", words @ ..] => block::run(words),
+        ["supply", words @ ..] => supply::run(words),
         ["repeat", file, options @ ..] => repeat::run(file, options),
         ["mistakes", schematic] => mistakes::run(schematic),
         ["trace", schematic, net, page] => trace::run(schematic, net, page),

@@ -103,6 +103,7 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::Blocks => {
             (4.4, "Select a circuit, keep it as a block, and place it again.", blocks)
         }
+        Command::Loops => (4.6, "One that swings, and the same with other parts at its amplifier.", loops),
         Command::Supplies => (4.2, "Say what goes in and out, choose one, and it is on the page.", supplies),
         Command::Number => (2.8, "Every part gets a number of its own.", number),
         Command::Tidy => (3.0, "The same circuit, easier to read.", tidy),
@@ -1550,6 +1551,20 @@ fn circuit(s: &mut Stage, [x, y]: At) {
     s.part([x + 20.0, y + 10.0], 0.0, true);
     s.line(&[[x + 38.0, y + 10.0], [x + 46.0, y + 10.0], [x + 46.0, y + 16.0]], WIRE + 0.4, good());
     s.ground([x + 46.0, y + 16.0]);
+}
+
+fn loops(s: &mut Stage) {
+    s.line(&[[8.0, 30.0], [122.0, 30.0]], 0.6, theme::TEXT.fade(0.25));
+    s.line(&[[8.0, 72.0], [122.0, 72.0]], 0.6, theme::TEXT.fade(0.25));
+    // The load jumps at the left. The first swings on, the second comes back at once.
+    let wave = |zero: f32, slow: f32, dies: f32, to: f32| -> Vec<[f32; 2]> {
+        let end = (100.0 * to) as usize;
+        (0..=end).map(|i| i as f32).map(|x| [14.0 + x, zero + 15.0 * (x / slow).sin() * (-x / dies).exp()]).collect()
+    };
+    s.line(&wave(30.0, 3.4, 160.0, (s.t / 1.8).min(1.0)), WIRE + 0.4, theme::ERROR);
+    if s.t > 2.2 {
+        s.line(&wave(72.0, 9.0, 12.0, ((s.t - 2.2) / 1.6).min(1.0)), WIRE + 0.4, good());
+    }
 }
 
 fn supplies(s: &mut Stage) {

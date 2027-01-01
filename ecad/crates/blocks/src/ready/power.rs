@@ -8,7 +8,13 @@ pub const DIODE: f64 = 0.45;
 /// How much more a switch resists for each degree that it is warmer.
 const WARMER: f64 = 0.004;
 /// Ohms and henries of a ceramic capacitor with its way to the ground, for one of them.
-const ESR: f64 = 0.004;
+pub const ESR: f64 = 0.004;
+pub const ESL: f64 = 0.5e-9;
+/// What a ceramic capacitor has for a few millivolts, of what it has at the volt with which makers measure it. From two sheets that say
+/// what is left of theirs: 126.8 of 188 µF at 1.8 V (SGM61184), and 148 of 235 µF at 1.2 V (SGM61060).
+pub const FEW_MILLIVOLTS: f64 = 0.68;
+/// Seconds in which a current jumps from one switch to the next, as the plots of the makers show it.
+pub const EDGE: f64 = 70e-9;
 
 /// What a supply does at one input and its full current.
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
@@ -25,6 +31,8 @@ pub struct Point {
     pub on: f64,
     /// How many of its turns it needs. Below 1 the current in the coil falls to zero in between.
     pub busy: f64,
+    /// Whether it steps up here.
+    pub up: bool,
 }
 
 impl Point {
@@ -33,10 +41,17 @@ impl Point {
     }
 }
 
+/// Whether one of this kind steps up from this input.
+pub fn steps_up(way: Way, input: f64, output: f64) -> bool {
+    way == Way::Up || way == Way::Both && input < output
+}
+
 /// `ohms`: what the coil resists. `ambient` in °C.
 pub fn point(chip: &Chip, input: f64, output: f64, current: f64, (henries, ohms): (f64, f64), ambient: f64) -> Point {
     let gives = output * current;
+    let is_up = steps_up(chip.way, input, output);
     let done = |chip: f64, beside: f64, coil, swing, on, busy| Point {
+        up: is_up,
         efficiency: gives / (gives + chip + beside),
         chip,
         beside,
@@ -48,10 +63,9 @@ pub fn point(chip: &Chip, input: f64, output: f64, current: f64, (henries, ohms)
     let Some(s) = &chip.switches else {
         return done((input - output) * current + input * chip.idle, 0.0, 0.0, 0.0, 1.0, 1.0);
     };
-    let is_up = chip.way == Way::Up;
     let has_diode = chip.way == Way::DownWithDiode;
     // Without losses first: they make the switch stay on a little longer.
-    let ideal = if is_up { 1.0 - input / output } else { output / input };
+    let ideal = if is_up { 1.0 - input / output } else { (output / input).min(1.0) };
     let (mut heat, mut out) = (0.0, Point::default());
     for _ in 0..30 {
         let more = if out.efficiency > 0.0 { 1.0 / out.efficiency } else { 1.0 };
@@ -66,7 +80,7 @@ pub fn point(chip: &Chip, input: f64, output: f64, current: f64, (henries, ohms)
         let square = if busy < 1.0 { 2.0 / 3.0 * coil * swing } else { coil * coil + swing * swing / 12.0 };
         let warm = 1.0 + WARMER * (ambient + heat * chip.thermal - 25.0).clamp(-65.0, 150.0);
         let (main, other) = if is_up { (s.lower, s.upper) } else { (s.upper, s.lower) };
-        let resists = square * warm * (on * main + (1.0 - on) * other);
+        let resists = square * warm * (on * main + (1.0 - on) * other + s.through);
         heat = resists + busy * turning(s, input.max(output), coil.max(swing / 2.0)) + input * chip.idle;
         let diode = if has_diode { (1.0 - on) * coil * DIODE } else { 0.0 };
         out = done(heat, square * ohms + diode, coil, swing, on, busy);
@@ -95,25 +109,47 @@ pub fn left(farads: f64, room: f64, volts: f64) -> f64 {
     farads * (0.05 + 0.95 / (1.0 + (volts / half).powi(2)))
 }
 
-/// Volts from the lowest to the highest at the output, which has `count` capacitors with `farads` left altogether.
+/// Volts from the lowest to the highest at the output with the spikes of its switches, as a scope for up to 20 MHz shows it. It has `count`
+/// equal capacitors with `farads` left altogether for a wave as small as this.
 pub fn ripple(chip: &Chip, p: &Point, current: f64, farads: f64, count: usize) -> f64 {
     let Some(s) = &chip.switches else { return 0.0 };
-    let esr = ESR / count.max(1) as f64;
-    match chip.way {
-        // The coil lets go of the output while it is filled.
-        Way::Up => current * p.on / (farads * s.hertz) + p.peak() * esr,
-        // Both are not at their peak at the same time.
-        _ => (0.5 * p.swing * (1.0 - 0.5 * p.busy).powi(2) / (farads * s.hertz)).hypot(p.swing * esr),
+    if p.swing <= 0.0 {
+        return 0.0;
     }
+    let n = count.max(1) as f64;
+    let (esr, esl) = (ESR / n, ESL / n);
+    let period = 1.0 / s.hertz;
+    const STEPS: usize = 500;
+    let step = period / STEPS as f64;
+    // The coil is filled, emptied, and at a small load it rests after that.
+    let (fills, ends) = (p.on * p.busy, p.busy);
+    let lowest = if p.busy < 1.0 { 0.0 } else { p.coil - p.swing / 2.0 };
+    let (rise, fall) = (p.swing / (fills * period), p.swing / ((ends - fills).max(1e-3) * period));
+    let (mut charge, mut low, mut high) = (0.0, f64::MAX, f64::MIN);
+    for i in 0..STEPS {
+        let part = (i as f64 + 0.5) / STEPS as f64;
+        let (coil, slope) = match part {
+            t if t < fills => (lowest + rise * t * period, rise),
+            t if t < ends => (lowest + p.swing - fall * (t - fills) * period, -fall),
+            _ => (0.0, 0.0),
+        };
+        // One that steps up lets go of the output while it fills its coil.
+        let (into, slope) = if p.up && part < fills { (0.0, 0.0) } else { (coil, slope) };
+        charge += (into - current) * step;
+        let volts = charge / farads + (into - current) * esr + slope * esl;
+        (low, high) = (low.min(volts), high.max(volts));
+    }
+    let spike = if p.up { p.peak() * esl / EDGE } else { 0.0 };
+    high - low + spike
 }
 
 /// The same at the input, if nothing but these capacitors feeds the switches.
 pub fn input_ripple(chip: &Chip, p: &Point, current: f64, farads: f64, count: usize) -> f64 {
     let Some(s) = &chip.switches else { return 0.0 };
     let esr = ESR / count.max(1) as f64;
-    match chip.way {
-        Way::Up => p.swing / (8.0 * farads * s.hertz) + p.swing * esr,
-        _ => current * p.on * (1.0 - p.on) / (farads * s.hertz) + p.peak() * esr,
+    match p.up {
+        true => p.swing / (8.0 * farads * s.hertz) + p.swing * esr,
+        false => current * p.on * (1.0 - p.on) / (farads * s.hertz) + p.peak() * esr,
     }
 }
 
@@ -211,6 +247,30 @@ mod tests {
         ("SGM66051-ADJ", 4.2, 5.0, 0.2, 97.2, (2.2, 20.0), true),
         ("SGM66051-ADJ", 3.6, 5.0, 0.2, 96.3, (2.2, 20.0), false),
         ("SGM66051-ADJ", 3.6, 5.0, 1.0, 93.0, (2.2, 20.0), false),
+        // The sheet names the 5.5 milliohms of this coil.
+        ("SGM61060", 5.0, 1.2, 1.0, 91.5, (1.0, 5.5), true),
+        ("SGM61060", 5.0, 1.2, 6.0, 87.8, (1.0, 5.5), true),
+        ("SGM61060", 5.0, 1.2, 3.0, 91.9, (1.0, 5.5), false),
+        ("SGM61060", 3.0, 1.2, 1.0, 93.6, (1.0, 5.5), false),
+        ("SGM61060", 3.0, 1.2, 3.0, 92.1, (1.0, 5.5), false),
+        ("SGM61060", 3.0, 1.2, 6.0, 87.3, (1.0, 5.5), false),
+        ("SGM61060", 6.0, 1.2, 1.0, 90.5, (1.0, 5.5), false),
+        ("SGM61060", 6.0, 1.2, 6.0, 87.5, (1.0, 5.5), false),
+        // Read from a curve that goes from 0 to 100 %, so to about a point. And the coil is named with 14.9 milliohms.
+        ("SGM61162", 18.0, 3.3, 1.0, 92.5, (3.3, 14.9), true),
+        ("SGM61162", 18.0, 3.3, 3.0, 93.5, (3.3, 14.9), true),
+        ("SGM61162", 12.0, 3.3, 1.0, 94.2, (3.3, 14.9), false),
+        ("SGM61162", 12.0, 3.3, 3.0, 94.5, (3.3, 14.9), false),
+        ("SGM61162", 12.0, 3.3, 6.0, 91.0, (3.3, 14.9), false),
+        ("SGM61162", 5.0, 3.3, 3.0, 95.5, (3.3, 14.9), false),
+        ("SGM62112-ADJ", 4.2, 3.3, 0.5, 94.4, (2.2, 60.0), true),
+        ("SGM62112-ADJ", 3.0, 3.3, 0.5, 92.5, (2.2, 60.0), true),
+        ("SGM62112-ADJ", 5.0, 3.3, 0.5, 93.8, (2.2, 60.0), false),
+        ("SGM62112-ADJ", 2.6, 3.3, 0.5, 89.6, (2.2, 60.0), false),
+        ("SGM62112-ADJ", 4.2, 3.3, 1.0, 90.0, (2.2, 60.0), false),
+        ("SGM62112-ADJ", 3.6, 5.0, 0.5, 92.3, (2.2, 60.0), false),
+        ("SGM62112-ADJ", 3.0, 5.0, 0.5, 88.9, (2.2, 60.0), false),
+        ("SGM62112-ADJ", 4.2, 5.0, 0.5, 94.8, (2.2, 60.0), false),
     ];
 
     /// The sheet says 25 °C around the chip. Its board is made to be cool, not the one for the figure of its package.
@@ -235,6 +295,40 @@ mod tests {
         assert!(sum / count < 1.0);
     }
 
+    /// Read by a program from the plots in the data sheets, on a print of 400 dots an inch: the chip, volts in and out, amperes, the capacitors
+    /// of the maker with their micro and the room inside, micro of the coil, and millivolts from the lowest to the highest with spikes.
+    type Plot = (&'static str, [f64; 3], (usize, f64, f64), f64, f64);
+    const PLOTS: &[Plot] = &[
+        ("SGM61137A", [12.0, 3.3, 3.0], (2, 22.0, 3.1), 1.5, 7.6),
+        ("SGM61032A", [5.0, 1.8, 3.0], (1, 22.0, 3.1), 1.0, 5.8),
+        ("SGM61430", [12.0, 5.0, 3.0], (2, 47.0, 8.2), 10.0, 6.2),
+        ("SGM61630A", [12.0, 5.0, 3.0], (2, 47.0, 8.2), 10.0, 11.6),
+        ("SGM61060", [3.0, 1.2, 6.0], (5, 47.0, 8.2), 1.0, 3.9),
+        ("SGM61060", [6.0, 1.2, 6.0], (5, 47.0, 8.2), 1.0, 4.5),
+        ("SGM61162", [12.0, 3.3, 6.0], (2, 22.0, 3.1), 3.3, 27.2),
+        ("SGM62112-ADJ", [4.2, 3.3, 0.5], (2, 10.0, 1.02), 2.2, 4.5),
+        ("SGM62112-ADJ", [2.4, 3.3, 0.5], (2, 10.0, 1.02), 2.2, 25.2),
+        ("SGM66051-ADJ", [3.6, 5.0, 0.5], (1, 22.0, 3.1), 2.2, 31.5),
+        ("SGM6603-ADJ", [1.2, 3.3, 0.1], (1, 10.0, 3.1), 4.7, 14.0),
+        ("SGM6603-ADJ", [3.6, 5.0, 0.2], (1, 10.0, 3.1), 4.7, 14.2),
+    ];
+
+    #[test]
+    fn ripple_is_that_of_the_plots() {
+        let mut is_off = false;
+        for &(name, [input, output, amps], (count, micro, room), coil, told) in PLOTS {
+            let chip = CHIPS.iter().find(|c| c.name == name).unwrap();
+            let p = point(chip, input, output, amps, (coil * 1e-6, Coil::usual_ohms(coil * 1e-6)), 25.0);
+            let farads = count as f64 * FEW_MILLIVOLTS * left(micro * 1e-6, room, output);
+            let got = 1e3 * ripple(chip, &p, amps, farads, count);
+            let off = got / told - 1.0;
+            println!("{name:<13} {input:>4} V to {output:>3} V {amps:>4} A: plot {told:>4.1} mV, here {got:>4.1} ({:+.0}%)", 100.0 * off);
+            let says_why = !chip.switches.as_ref().unwrap().plot.is_empty();
+            is_off |= off.abs() > 0.3 && !says_why;
+        }
+        assert!(!is_off);
+    }
+
     /// Finds the two numbers for each chip. `cargo test -p ecad-blocks --lib find_turning -- --ignored --nocapture`
     #[test]
     #[ignore = "finds numbers for the table"]
@@ -244,7 +338,7 @@ mod tests {
             let Some(s) = own.switches.as_ref().filter(|_| !points.is_empty()) else { continue };
             let mut best = (f64::MAX, 0.0, 0.0);
             for turns in (0..=40).map(|n| f64::from(n) * 1e-9) {
-                for farads in (0..=100).map(|n| f64::from(n) * 10e-12) {
+                for farads in (0..=800).map(|n| f64::from(n) * 10e-12) {
                     let chip = Chip { switches: Some(Switches { turns, farads, ..*s }), ..*own };
                     let off = |c: &&(&str, f64, f64, f64, f64, (f64, f64), bool)| (efficiency(&chip, (c.1, c.2, c.3), c.5) - c.4).powi(2);
                     let off: f64 = points.iter().map(|c| off(c)).sum();

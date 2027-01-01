@@ -13,6 +13,7 @@ use crate::ui::{Area, Side, Ui, id, text};
 use crate::unread::unwritten;
 use ecad_bench::{BATTERY, Battery, Drain, Drained, Drains, Settings, Taker, amps, three};
 use ecad_board::Board;
+use ecad_say::say;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
@@ -291,9 +292,9 @@ impl App {
             file.as_mut_os_string().push(".csv");
         }
         let name = file.file_name().unwrap_or_default().to_string_lossy().into_owned();
-        match std::fs::write(&file, drain.csv()) {
-            Ok(()) => self.tell(format!("{name} is written"), false),
-            Err(e) => self.tell(format!("{name} could not be written: {}", unwritten(&e)), true),
+        match ecad_save::write(&file, drain.csv()) {
+            Ok(()) => self.tell(say!("{name} is written"), false),
+            Err(e) => self.tell(say!("{name} could not be written: {}", unwritten(&e)), true),
         }
     }
 }
