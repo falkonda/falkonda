@@ -81,12 +81,12 @@ fn a_fault_opens_and_shows_its_part() {
     let (_, was, now) = open.nets[0];
     assert!(open.level == Level::Wrong && (was - 2.5).abs() < 0.01 && (now - 5.0).abs() < 0.01, "{open:#?}");
     let row = (open.part, open.what.clone());
-    clicks(&mut p, ("broken", row.0, row.1.as_str()));
+    clicks(&mut p, ("broken", row.0, row.1.english()));
     p.wait(1.0);
     assert_eq!(p.app.broken.picked().map(|t| (t.part, t.how)), Some((r2, How::Open)));
     assert_eq!(p.doc().selection, [Target::Part(r2)]);
     // Once more closes it.
-    clicks(&mut p, ("broken", row.0, row.1.as_str()));
+    clicks(&mut p, ("broken", row.0, row.1.english()));
     p.wait(0.5);
     assert!(p.app.broken.picked().is_none());
 }
@@ -133,7 +133,7 @@ fn a_changed_board_is_tried_again_when_one_asks() {
     let mut p = person();
     let r2 = p.app.broken.trials().unwrap().parts.iter().position(|n| n == "R2").unwrap() as u32;
     let what = p.app.broken.trials().unwrap().all.iter().find(|t| t.part == r2 && t.how == How::Open).unwrap().what.clone();
-    clicks(&mut p, ("broken", r2, what.as_str()));
+    clicks(&mut p, ("broken", r2, what.english()));
     let r1 = p.doc().board.footprints.iter().position(|f| f.reference() == "R1").unwrap() as u32;
     p.app.select(vec![Target::Part(r1)]);
     p.app.run(Command::Delete);
