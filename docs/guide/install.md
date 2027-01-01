@@ -37,6 +37,7 @@ you build it yourself, on a Mac with an Apple chip (M1 or newer) and macOS 12 or
 2. In a terminal:
    ```sh
    git clone https://github.com/falkonda/falkonda && cd falkonda
+   if [ -f crates/falkonda/mac/cad.patch ]; then git apply crates/falkonda/mac/cad.patch; fi
    ./cad/kernel/setup.sh
    cargo xtask mac
    ```

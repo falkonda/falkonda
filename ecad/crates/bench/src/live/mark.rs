@@ -4,7 +4,7 @@ use super::brain::Brain;
 use super::build::Plan;
 use super::Doing;
 use crate::Grade;
-use crate::checked::checked;
+use crate::checked::{Checked, checked};
 use crate::known::{self, ChipKind, Way};
 use crate::relay;
 use crate::sounder;
@@ -19,7 +19,7 @@ pub enum Likeness {
     Program,
     /// Does what its data sheet says, and its figures were compared with it.
     Sheet,
-    /// The same, but with typical figures that nobody has compared with the sheet yet.
+    /// The same, but with typical figures that nobody has compared with the sheet yet, or not all of them.
     Typical,
     /// Does its work in a simpler way than the real one, or with usual figures.
     Near,
@@ -39,6 +39,8 @@ pub struct Mark {
     pub says: String,
     /// The data sheet that its figures were compared with, if they were.
     pub sheet: Option<String>,
+    /// If nobody read its sheet, what else a part of it was compared with.
+    pub partly: Option<Checked>,
 }
 
 /// The marks of all parts that do more than resist and keep, but for processors.
@@ -131,9 +133,11 @@ pub(super) fn marks(plan: &Plan) -> Vec<Mark> {
         };
         // Until somebody compares them, figures are only typical ones.
         let told = view.facts(part).map(|f| f.sheet.clone().unwrap_or_else(|| BY_HAND.to_owned()));
-        let sheet = told.or_else(|| checked(&names).map(|c| c.sheet.to_owned()));
+        let own = checked(&names).filter(|_| like != Likeness::Not);
+        let sheet = told.or_else(|| own.filter(|c| c.open.is_none()).map(|c| c.with.to_owned()));
+        let partly = own.filter(|_| sheet.is_none());
         let like = if like == Likeness::Sheet && (sheet.is_none() || !untold.is_empty()) { Likeness::Typical } else { like };
-        Some(Mark { part, like, says, sheet })
+        Some(Mark { part, like, says, sheet, partly })
     };
     present.filter_map(of).collect()
 }
@@ -151,5 +155,5 @@ pub(super) fn mark(brain: &Brain, does: &Doing) -> Mark {
         _ if misses.is_empty() => (Likeness::Program, String::new()),
         _ => (Likeness::Near, format!("its program uses what is missing: {}", misses.join(", "))),
     };
-    Mark { part: brain.part, like, says, sheet: None }
+    Mark { part: brain.part, like, says, sheet: None, partly: None }
 }

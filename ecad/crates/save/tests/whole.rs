@@ -1,6 +1,6 @@
 //! A file is there whole, the old one or the new one.
 
-use ecad_sexpr::{save, save_all};
+use ecad_save::{write as save, write_all as save_all};
 use std::fs;
 use std::path::PathBuf;
 
@@ -31,8 +31,8 @@ fn nothing_else_is_left_in_the_folder() {
 #[test]
 fn of_files_that_belong_together_all_change_or_none() {
     let at = folder("all");
-    save_all([(at.join("copper"), "1"), (at.join("holes"), "1")]).unwrap();
-    assert!(save_all([(at.join("copper"), "2"), (at.join("gone/holes"), "2")]).is_err());
+    save_all(&[(at.join("copper"), "1"), (at.join("holes"), "1")]).unwrap();
+    assert!(save_all(&[(at.join("copper"), "2"), (at.join("gone/holes"), "2")]).is_err());
     assert_eq!(fs::read_to_string(at.join("copper")).unwrap(), "1");
     assert_eq!(names(&at), ["copper", "holes"]);
     fs::remove_dir_all(at).unwrap();

@@ -118,8 +118,37 @@ fn seen(x: &[f64], [from, to]: [f64; 2]) -> std::ops::Range<usize> {
     a..(x.partition_point(|v| *v <= to) + 1).min(x.len())
 }
 
+/// How high all of these go in what is seen, with a little room above and below.
+pub(crate) fn heights(unit: Unit, along: &Along, traces: &[Trace]) -> [f64; 2] {
+    let ends = along.seen.map(|p| along.value(p));
+    let (mut low, mut high) = (f64::INFINITY, f64::NEG_INFINITY);
+    for t in traces {
+        let part = seen(t.x, ends);
+        let bands = t.band.get(part.clone()).unwrap_or_default().iter().flat_map(|b| [b.0, b.1]);
+        for v in t.y[part].iter().copied().chain(bands).filter(|v| v.is_finite()) {
+            (low, high) = (low.min(v), high.max(v));
+        }
+    }
+    if low > high {
+        (low, high) = (0.0, 1.0);
+    }
+    if unit == Unit::Decibel {
+        // Far below everything is only noise of the numbers.
+        low = low.max(high - 160.0);
+    }
+    let least = if unit == Unit::Decibel { 1.0 } else { (1e-6 * high.abs().max(low.abs())).max(1e-12) };
+    if high - low < least {
+        // What stands still is a line in the middle, and not a picture of rounding.
+        let far = (0.1 * high.abs()).max(least);
+        (low, high) = (low - far, high + far);
+    }
+    let spare = 0.06 * (high - low);
+    [low - spare, high + spare]
+}
+
 /// Draws it. Gives the value of the axis under the pointer. `here` is where the pointer reads another plot
-/// that has the same axis.
+/// that has the same axis. Plots beside each other share their `heights`.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn chart(
     ui: &mut Ui,
     area: Area,
@@ -128,6 +157,7 @@ pub(crate) fn chart(
     along: &mut Along,
     traces: &[Trace],
     here: Option<f64>,
+    heights: Option<[f64; 2]>,
 ) -> Option<f64> {
     let mut rest = area;
     let (small, faint) = (text(theme::SMALL, theme::QUIET), text(theme::SMALL, theme::FAINT));
@@ -155,30 +185,7 @@ pub(crate) fn chart(
     let across = |p: f64| screen.x + screen.w * ((p - from) / (to - from)) as f32;
     let ends = [along.value(from), along.value(to)];
 
-    // How high it goes in what is seen.
-    let (mut low, mut high) = (f64::INFINITY, f64::NEG_INFINITY);
-    for t in traces {
-        let part = seen(t.x, ends);
-        let bands = t.band.get(part.clone()).unwrap_or_default().iter().flat_map(|b| [b.0, b.1]);
-        for v in t.y[part].iter().copied().chain(bands).filter(|v| v.is_finite()) {
-            (low, high) = (low.min(v), high.max(v));
-        }
-    }
-    if low > high {
-        (low, high) = (0.0, 1.0);
-    }
-    if unit == Unit::Decibel {
-        // Far below everything is only noise of the numbers.
-        low = low.max(high - 160.0);
-    }
-    let least = if unit == Unit::Decibel { 1.0 } else { (1e-6 * high.abs().max(low.abs())).max(1e-12) };
-    if high - low < least {
-        // What stands still is a line in the middle, and not a picture of rounding.
-        let far = (0.1 * high.abs()).max(least);
-        (low, high) = (low - far, high + far);
-    }
-    let spare = 0.06 * (high - low);
-    let (low, high) = (low - spare, high + spare);
+    let [low, high] = heights.unwrap_or_else(|| self::heights(unit, along, traces));
     let down = |v: f64| screen.bottom() - screen.h * ((v - low) / (high - low)) as f32;
 
     for (p, words) in along.ticks(screen.w) {

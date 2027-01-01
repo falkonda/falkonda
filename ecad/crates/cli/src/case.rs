@@ -10,7 +10,7 @@ use std::path::Path;
 use std::process::ExitCode;
 use std::sync::Arc;
 
-const ABOUT: &str = "\
+pub(crate) const ABOUT: &str = "\
 How sure this is: openings are measured in the STEP file, to a tenth of a millimetre. How far a plug goes in and how thick
 its grip is, is usual for its kind, and cables differ. The warmth was compared with sums by hand and with what a maker of
 cases tells its customers: mostly within 10 %, up to 22 % off for a few watts. That holds for a case, not for each part.";
@@ -34,7 +34,7 @@ fn solids(file: &str, board: &Board) -> Solids {
 }
 
 /// What was said about the case of a board before, or a new one for a STEP file.
-fn setup(file: &str, case: Option<&str>) -> Result<Setup, String> {
+pub(crate) fn setup(file: &str, case: Option<&str>) -> Result<Setup, String> {
     let board = Path::new(file);
     let mut setup = match Setup::load(board) {
         Some(s) => s?,
@@ -61,72 +61,118 @@ pub fn into(settings: &mut Settings, file: &str, case: Option<&str>, board: &Boa
     Ok(())
 }
 
-/// `ecad case BOARD [CASE.step] [options]`
-pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
-    let (variant, options) = crate::variants::taken(options)?;
-    let mut options = options.into_iter().peekable();
-    let case = options.next_if(|o| !o.starts_with('-'));
-    let mut setup = setup(file, case)?;
-    let (mut turn, mut flip, mut by, mut place) = (0.0, false, [0.0; 3], None);
-    let (mut keep, mut as_json, mut all, mut warm, mut rest) = (false, false, false, true, Vec::new());
-    while let Some(o) = options.next() {
-        match o {
-            "--at" => {
-                let origin = point(options.next(), "--at")?;
-                let axes = setup.seat.map_or([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]], |s| s.axes);
-                setup.seat = Some(Seat { axes, origin });
-            }
-            "--move" => by = point(options.next(), "--move")?,
-            "--turn" => {
-                turn = options.next().and_then(|t| t.parse().ok()).filter(|t: &f64| t.is_finite()).ok_or("--turn wants degrees to the left, such as 90")?;
-            }
-            "--flip" => flip = true,
-            "--place" => {
-                place = Some(options.next().and_then(|n| n.parse::<usize>().ok()).filter(|n| *n > 0).ok_or("--place wants the number of a place, such as 2")?);
-                setup.seat = None;
-            }
-            "--find" => setup.seat = None,
-            "--made-of" => {
-                let text = options.next().ok_or_else(|| format!("--made-of wants a material: {}", Matter::names()))?;
-                let (piece, matter) = text.split_once('=').unwrap_or(("", text));
-                if Matter::named(matter).is_none() {
-                    return Err(format!("\"{matter}\" is no material that is known here. There are: {}", Matter::names()).into());
+/// What a person says on the command line about a case and how a board, or several, stand in it.
+#[derive(Default)]
+pub(crate) struct Said<'a> {
+    /// Which board of a product the next ones are about.
+    pub board: Option<&'a str>,
+    pub at: Option<P>,
+    pub by: P,
+    pub turn: f64,
+    pub flip: bool,
+    pub place: Option<usize>,
+    pub find: bool,
+    /// Boards of a product that are not in the case, and those that are in it again.
+    pub outside: Vec<&'a str>,
+    pub inside: Vec<&'a str>,
+    pub keep: bool,
+    pub as_json: bool,
+    pub all: bool,
+    pub cold: bool,
+    /// All else is for the simulation.
+    pub rest: Vec<&'a str>,
+}
+
+impl<'a> Said<'a> {
+    /// What is about the case itself goes right into `setup`.
+    pub fn read(options: Vec<&'a str>, setup: &mut Setup) -> Result<Said<'a>, String> {
+        let mut options = options.into_iter().peekable();
+        let mut out = Said::default();
+        while let Some(o) = options.next() {
+            match o {
+                "--board" => out.board = Some(options.next().ok_or("--board wants the name of a board of the product")?),
+                "--outside" => out.outside.push(options.next().ok_or("--outside wants the name of a board that is not in this case")?),
+                "--inside" => out.inside.push(options.next().ok_or("--inside wants the name of a board that is in this case after all")?),
+                "--at" => out.at = Some(point(options.next(), "--at")?),
+                "--move" => out.by = point(options.next(), "--move")?,
+                "--turn" => {
+                    out.turn = options.next().and_then(|t| t.parse().ok()).filter(|t: &f64| t.is_finite()).ok_or("--turn wants degrees to the left, such as 90")?;
                 }
-                setup.say_made_of(piece, matter);
-            }
-            "--pad" => {
-                let mut any = false;
-                while let Some(part) = options.next_if(|o| !o.starts_with('-')) {
-                    if !setup.pads.iter().any(|p| p == part) {
-                        setup.pads.push(part.to_owned());
+                "--flip" => out.flip = true,
+                "--place" => out.place = Some(options.next().and_then(|n| n.parse::<usize>().ok()).filter(|n| *n > 0).ok_or("--place wants the number of a place, such as 2")?),
+                "--find" => out.find = true,
+                "--made-of" => {
+                    let text = options.next().ok_or_else(|| format!("--made-of wants a material: {}", Matter::names()))?;
+                    let (piece, matter) = text.split_once('=').unwrap_or(("", text));
+                    if Matter::named(matter).is_none() {
+                        return Err(format!("\"{matter}\" is no material that is known here. There are: {}", Matter::names()));
                     }
-                    any = true;
+                    setup.say_made_of(piece, matter);
                 }
-                if !any {
-                    return Err("--pad wants the names of parts that a pad joins to the case, such as U1".into());
+                "--pad" => {
+                    let mut any = false;
+                    while let Some(part) = options.next_if(|o| !o.starts_with('-')) {
+                        if !setup.pads.iter().any(|p| p == part) {
+                            setup.pads.push(part.to_owned());
+                        }
+                        any = true;
+                    }
+                    if !any {
+                        return Err("--pad wants the names of parts that a pad joins to the case, such as U1".to_owned());
+                    }
                 }
-            }
-            "--no-pads" => setup.pads.clear(),
-            "--fan" => {
-                setup.fan = options.next().and_then(|n| n.parse().ok()).filter(|f| (0.0..1e4).contains(f)).ok_or("--fan wants cubic metres an hour, such as 10")?;
-            }
-            "--up" => setup.up = options.next().and_then(way).ok_or("--up wants an axis of the case: x, -x, y, -y, z or -z")?,
-            "--hangs" => setup.on_table = false,
-            "--stands" => setup.on_table = true,
-            "--no-screws" => setup.screws = false,
-            "--no-warmth" => warm = false,
-            "--keep" => keep = true,
-            "--json" => as_json = true,
-            "--all" => all = true,
-            _ => {
-                rest.push(o);
-                rest.extend(options.next_if(|n| !n.starts_with('-')));
+                "--no-pads" => setup.pads.clear(),
+                "--fan" => {
+                    setup.fan = options.next().and_then(|n| n.parse().ok()).filter(|f| (0.0..1e4).contains(f)).ok_or("--fan wants cubic metres an hour, such as 10")?;
+                }
+                "--up" => setup.up = options.next().and_then(way).ok_or("--up wants an axis of the case: x, -x, y, -y, z or -z")?,
+                "--hangs" => setup.on_table = false,
+                "--stands" => setup.on_table = true,
+                "--no-screws" => setup.screws = false,
+                "--no-warmth" => out.cold = true,
+                "--keep" => out.keep = true,
+                "--json" => out.as_json = true,
+                "--all" => out.all = true,
+                _ => {
+                    out.rest.push(o);
+                    out.rest.extend(options.next_if(|n| !n.starts_with('-')));
+                }
             }
         }
+        Ok(out)
     }
-    let simulated = Options::read(&rest)?;
+
+    /// Whether a board goes somewhere else than where it was found.
+    pub fn is_moved(&self) -> bool {
+        self.place.is_some() || self.flip || self.turn != 0.0 || self.by != [0.0; 3]
+    }
+}
+
+/// `ecad case BOARD [CASE.step] [options]`
+pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
+    if ecad_product::is_product(Path::new(file)) {
+        return crate::packed::run(file, options);
+    }
+    let (variant, mut options) = crate::variants::taken(options)?;
+    let case = options.first().copied().filter(|o| !o.starts_with('-'));
+    if case.is_some() {
+        options.remove(0);
+    }
+    let mut setup = setup(file, case)?;
+    let said = Said::read(options, &mut setup)?;
+    if said.board.is_some() || !said.outside.is_empty() || !said.inside.is_empty() {
+        return Err(format!("{file} is one board alone. --board, --outside and --inside are for a product with several").into());
+    }
+    if let Some(origin) = said.at {
+        let axes = setup.seat.map_or([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]], |s| s.axes);
+        setup.seat = Some(Seat { axes, origin });
+    }
+    if said.find || said.place.is_some() {
+        setup.seat = None;
+    }
+    let simulated = Options::read(&said.rest)?;
     let mut board = crate::variants::board(Path::new(file), variant)?;
-    if warm {
+    if !said.cold {
         board = ecad_bench::filled(board)?;
     }
     let (roles, intent) = known(file, &board);
@@ -134,38 +180,37 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
     let fitted = solids.fitted(&board, &roles);
     let case = Case::open(&setup.case_path(Path::new(file)))?;
     let mut look = Look::new(case.clone(), &fitted, &setup)?;
-    let is_moved = place.is_some() || flip || turn != 0.0 || by != [0.0; 3];
-    if is_moved {
-        let seat = match place {
+    if said.is_moved() {
+        let seat = match said.place {
             Some(1) | None => look.found.seat,
             Some(n) => look.others.get(n - 2).ok_or_else(|| format!("there are only {} places", look.others.len() + 1))?.seat,
         };
         let middle = ecad_enclosure::middle(fitted.plate);
-        setup.seat = Some(turned(&seat, middle, turn, flip).moved(by));
+        setup.seat = Some(turned(&seat, middle, said.turn, said.flip).moved(said.by));
         look = Look::new(case, &fitted, &setup)?;
     }
     let mut findings = look.findings.clone();
-    let heat = warm.then(|| Ok(Warm::of(&look, &fitted, &setup, &intent, simulated.settings(fitted.board, fitted.roles)?)?));
+    let heat = (!said.cold).then(|| Ok(Warm::of(&look, &fitted, &setup, &intent, simulated.settings(fitted.board, fitted.roles)?)?));
     if let Some(Ok(heat)) = &heat {
         findings.extend(heat.findings());
     }
     findings.sort_by(|a, b| b.level.cmp(&a.level));
     let is_wrong = findings.iter().any(|f| f.level == Level::Wrong);
-    if as_json {
+    if said.as_json {
         println!("{}", serde_json::to_string_pretty(&told(&look, &fitted, &setup, &findings, &heat))?);
     } else {
-        print(file, &look, &fitted, &setup, &findings, &heat, all);
+        print(file, &look, &fitted, &setup, &findings, &heat, said.all);
     }
-    if keep {
+    if said.keep {
         setup.save(Path::new(file))?;
-        if !as_json {
+        if !said.as_json {
             println!("\nKept in {}. From now on `ecad case {file}` is enough.", Setup::path(Path::new(file)).display());
         }
     }
     Ok(if is_wrong { ExitCode::FAILURE } else { ExitCode::SUCCESS })
 }
 
-fn mark(level: Level) -> &'static str {
+pub(crate) fn mark(level: Level) -> &'static str {
     match level {
         Level::Good => "fits",
         Level::Note => "note",
@@ -210,26 +255,41 @@ fn print(file: &str, look: &Look, fitted: &Fitted, setup: &Setup, findings: &[Fi
     match heat {
         None => {}
         Some(Err(why)) => println!("\nHow warm it gets can't be told: {why}. Say what gets warm, such as --load U1=2W"),
-        Some(Ok(h)) => warmth(h, fitted, setup, all),
+        Some(Ok(h)) => warmth(h, fitted, &setup.pads, all),
     }
     println!("\n{ABOUT}");
 }
 
-fn warmth(h: &Warm, fitted: &Fitted, setup: &Setup, all: bool) {
-    let (around, watts) = (&h.around, h.watts);
-    let of = if h.is_told { "as you said" } else { "at most" };
-    println!("\nWarmth with {} W, {of}", three(watts));
+pub(crate) fn warmth(h: &Warm, fitted: &Fitted, pads: &[String], all: bool) {
+    println!("\nWarmth with {} W, {}", three(h.watts), of(h));
+    let around = &h.around;
+    let more = vec![
+        vec!["the air inside".to_owned(), String::new(), degrees(around.air)],
+        vec!["the outside of the case, at its warmest place".to_owned(), String::new(), degrees(around.touch)],
+    ];
+    parts(h, fitted, more, all);
+    println!("  {}", h.says());
+    padded(h, fitted, pads);
+}
+
+pub(crate) fn of(h: &Warm) -> &'static str {
+    if h.is_told { "as you said" } else { "at most" }
+}
+
+/// How warm the parts of a board get, and what is told below them.
+pub(crate) fn parts(h: &Warm, fitted: &Fitted, more: Vec<Vec<String>>, all: bool) {
     let mut rows = vec![vec![String::new(), "in the open".to_owned(), "in the case".to_owned()]];
     for &(part, open, inside) in h.parts.iter().take(if all { h.parts.len() } else { 8 }) {
         let f = &fitted.board.footprints[part as usize];
         rows.push(vec![format!("{} ({})", f.reference(), f.value()), degrees(open), degrees(inside)]);
     }
     rows.push(vec!["the board, at its warmest place".to_owned(), degrees(h.board[0]), degrees(h.board[1])]);
-    rows.push(vec!["the air inside".to_owned(), String::new(), degrees(around.air)]);
-    rows.push(vec!["the outside of the case, at its warmest place".to_owned(), String::new(), degrees(around.touch)]);
+    rows.extend(more);
     table(&rows);
-    println!("  {}", h.says());
-    for name in &setup.pads {
+}
+
+pub(crate) fn padded(h: &Warm, fitted: &Fitted, pads: &[String]) {
+    for name in pads {
         let of = fitted.board.footprints.iter().position(|f| f.reference() == name);
         match of.and_then(|i| h.about.pad_thick(i)) {
             Some(thick) => println!("  The pad on {name} has to be {} thick.", ecad_enclosure::mm(thick)),
@@ -238,37 +298,57 @@ fn warmth(h: &Warm, fitted: &Fitted, setup: &Setup, all: bool) {
     }
 }
 
+/// A finding for other programs.
+pub(crate) fn as_json<'a>(f: &Finding, meeting: Option<&ecad_enclosure::Meeting>, name: impl Fn(usize) -> &'a str) -> Value {
+    let short = |v: f64| (v * 1000.0).round() / 1000.0;
+    let about = match f.about {
+        About::Place => "place",
+        About::Opening => "opening",
+        About::Clash => "clash",
+        About::Finger => "finger",
+        About::Radio => "radio",
+        About::Heat => "warmth",
+        About::Boards => "boards",
+        About::Cable => "cable",
+    };
+    let level = match f.level {
+        Level::Good => "good",
+        Level::Note => "note",
+        Level::Doubt => "doubt",
+        Level::Wrong => "wrong",
+    };
+    let mut out = json!({ "about": about, "level": level, "title": f.title, "help": f.help, "at": f.at.map(short) });
+    if let Some(i) = f.footprint {
+        out["part"] = json!(name(i));
+    }
+    if let Some(m) = meeting {
+        out["kind"] = json!(m.what);
+        out["gaps"] = json!(m.gaps.map(|g| g.map(|v| if v.is_finite() { Some(short(v)) } else { None })));
+        out["off"] = json!(m.off.map(|o| o.map(short)));
+        out["behind"] = json!(m.behind.map(short));
+    }
+    out
+}
+
+pub(crate) fn warm_json<'a>(h: &Warm, name: impl Fn(usize) -> &'a str) -> Value {
+    let short = |v: f64| (v * 1000.0).round() / 1000.0;
+    let around = &h.around;
+    let parts = h.parts.iter().map(|&(p, a, b)| json!({ "part": name(p as usize), "open": short(a), "in_case": short(b) }));
+    json!({
+        "watts": short(h.watts),
+        "air": short(around.air),
+        "outside": short(around.touch),
+        "litres_a_minute": short(around.flow),
+        "board": h.board.map(short),
+        "parts": parts.collect::<Vec<_>>(),
+    })
+}
+
 /// The same for other programs.
 fn told(look: &Look, fitted: &Fitted, setup: &Setup, findings: &[Finding], heat: &Option<Result<Warm, String>>) -> Value {
     let name = |i: usize| fitted.board.footprints[i].reference();
     let short = |v: f64| (v * 1000.0).round() / 1000.0;
-    let all = findings.iter().map(|f| {
-        let about = match f.about {
-            About::Place => "place",
-            About::Opening => "opening",
-            About::Clash => "clash",
-            About::Finger => "finger",
-            About::Radio => "radio",
-            About::Heat => "warmth",
-        };
-        let level = match f.level {
-            Level::Good => "good",
-            Level::Note => "note",
-            Level::Doubt => "doubt",
-            Level::Wrong => "wrong",
-        };
-        let mut out = json!({ "about": about, "level": level, "title": f.title, "help": f.help, "at": f.at.map(short) });
-        if let Some(i) = f.footprint {
-            out["part"] = json!(name(i));
-        }
-        if let Some(m) = f.meeting.map(|i| &look.meetings[i]) {
-            out["kind"] = json!(m.what);
-            out["gaps"] = json!(m.gaps.map(|g| g.map(|v| if v.is_finite() { Some(short(v)) } else { None })));
-            out["off"] = json!(m.off.map(|o| o.map(short)));
-            out["behind"] = json!(m.behind.map(short));
-        }
-        out
-    });
+    let all = findings.iter().map(|f| as_json(f, f.meeting.map(|i| &look.meetings[i]), name));
     let seat = look.found.seat;
     let mut out = json!({
         "case": setup.file,
@@ -279,18 +359,7 @@ fn told(look: &Look, fitted: &Fitted, setup: &Setup, findings: &[Finding], heat:
     match heat {
         None => {}
         Some(Err(why)) => out["warmth"] = json!({ "unknown": why }),
-        Some(Ok(h)) => {
-            let around = &h.around;
-            let parts = h.parts.iter().map(|&(p, a, b)| json!({ "part": name(p as usize), "open": short(a), "in_case": short(b) }));
-            out["warmth"] = json!({
-                "watts": short(h.watts),
-                "air": short(around.air),
-                "outside": short(around.touch),
-                "litres_a_minute": short(around.flow),
-                "board": h.board.map(short),
-                "parts": parts.collect::<Vec<_>>(),
-            });
-        }
+        Some(Ok(h)) => out["warmth"] = warm_json(h, name),
     }
     out
 }

@@ -38,7 +38,7 @@ pub fn run(board: &str, folder: &str, options: &[&str]) -> Outcome {
     }
     let drawings = ecad_drawing::drawings(&board, &name, stamp.time.split('T').next().unwrap_or(""));
     all.push((format!("{name}-drawing.pdf"), ecad_drawing::as_pdf(&drawings), ""));
-    ecad_sexpr::save_all(all.iter().map(|f| (Path::new(folder).join(&f.0), &f.1)))?;
+    ecad_save::write_all(&all.iter().map(|f| (Path::new(folder).join(&f.0), &f.1)).collect::<Vec<_>>())?;
     all.iter().for_each(|f| println!("{}{}", f.0, f.2));
     if let Some(says) = ecad_stackup::Pressing::of(&board).says_with_price() {
         println!("{says}");

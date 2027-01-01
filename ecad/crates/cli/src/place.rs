@@ -38,7 +38,7 @@ pub fn run(schematic: &str, id: &str, place: &[&str]) -> crate::Outcome {
     })?;
     crate::files::keep_pages(&design);
     let (path, page) = &design.pages[page];
-    ecad_sexpr::save(path, page.doc.write(Default::default()))?;
+    ecad_save::write(path, page.doc.write(Default::default()))?;
     eprintln!("{} symbols placed", symbols.len());
     Ok(ExitCode::SUCCESS)
 }

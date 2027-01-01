@@ -68,7 +68,7 @@ pub fn run(path: &str, words: &[&str]) -> Outcome {
         std::fs::create_dir_all(&folder)?;
         for file in code {
             let path = folder.join(file.name);
-            ecad_sexpr::save(&path, file.text)?;
+            ecad_save::write(&path, file.text)?;
             println!("wrote {}", path.display());
         }
     }

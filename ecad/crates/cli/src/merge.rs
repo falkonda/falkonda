@@ -36,7 +36,7 @@ pub fn run(words: &[&str]) -> crate::Outcome {
     if !is_git && Path::new(out).exists() && read(out)? != done.text {
         crate::files::keep(Path::new(out), &[PathBuf::from(out)]);
     }
-    ecad_sexpr::save(out, &done.text).map_err(|e| format!("{out}: {e}"))?;
+    ecad_save::write(out, &done.text).map_err(|e| format!("{out}: {e}"))?;
     let kept = if winner == Winner::Mine { "yours" } else { "theirs" };
     for c in &done.clashes {
         eprintln!("{name}: {}: yours {}, theirs {}. It has {kept}", c.what, c.mine, c.theirs);
@@ -92,7 +92,7 @@ fn teach_git() -> crate::Outcome {
         }
     }
     if added > 0 {
-        ecad_sexpr::save(&file, text)?;
+        ecad_save::write(&file, text)?;
         println!("wrote {}. Commit it, so that it is there for everybody", file.display());
     }
     ecad_remarks::teach_git(&file)?;

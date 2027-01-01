@@ -15,6 +15,19 @@ const APART: f32 = 25.0;
 /// Pins may be this far beside each other and still go in, in millimetres.
 const LOOSE: f32 = 0.35;
 
+impl Stood {
+    /// The same boards somewhere else, such as in their case. A board without a place there is left out.
+    pub fn placed(&self, whole: &Whole, places: Vec<Option<Place>>) -> Stood {
+        let end = |mouth: &Mouth, board: usize| Some(mouth.moved(&places[board]?.after(&self.places[board]?.back()?)));
+        let both = |(link, mouths): (usize, &Option<[Mouth; 2]>)| {
+            let ([a, b], [x, y]) = (mouths.as_ref()?, whole.links[link].ends?);
+            Some([end(a, x.0)?, end(b, y.0)?])
+        };
+        let mouths = self.mouths.iter().enumerate().map(both).collect();
+        Stood { mouths, places, ..self.clone() }
+    }
+}
+
 /// How one plug sits in the other.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Joint {

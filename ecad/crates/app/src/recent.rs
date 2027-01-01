@@ -36,7 +36,7 @@ pub fn save(paths: &[PathBuf]) {
     if let Some(dir) = file.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
-    let _ = ecad_sexpr::save(file, lines.join("\n"));
+    let _ = ecad_save::write(file, lines.join("\n"));
 }
 
 /// Each file once. One named from the folder one is in is the same file.
@@ -59,7 +59,7 @@ pub fn forget(path: &std::path::Path) {
     let rest: Vec<String> =
         load().iter().filter(|p| **p != path).filter_map(|p| p.to_str().map(str::to_owned)).collect();
     if let Some(file) = file() {
-        let _ = ecad_sexpr::save(file, rest.join("\n"));
+        let _ = ecad_save::write(file, rest.join("\n"));
     }
 }
 

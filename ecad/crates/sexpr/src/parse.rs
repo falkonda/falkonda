@@ -9,8 +9,8 @@ pub enum ErrorKind {
     ExpectedList,
     UnterminatedString,
     UnclosedList,
-    TrailingText,
     TooDeep,
+    TrailingText,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -29,18 +29,14 @@ impl fmt::Display for Error {
             ErrorKind::ExpectedList => "expected '('",
             ErrorKind::UnterminatedString => "this quoted text never ends",
             ErrorKind::UnclosedList => "this '(' is never closed",
+            ErrorKind::TooDeep => "there are more brackets inside of brackets here than any real file has",
             ErrorKind::TrailingText => "there is text after the end of the file's list",
-            ErrorKind::TooDeep => "more than 1000 brackets are open here",
         };
         write!(f, "line {}, column {}: {what}", self.line, self.column)
     }
 }
 
 impl std::error::Error for Error {}
-
-/// Real files have some twenty. Each level is written one step further in, so that a file of 2 MB would need
-/// gigabytes.
-const DEEPEST: usize = 1000;
 
 fn error(kind: ErrorKind, src: &[u8], at: usize) -> Error {
     let before = &src[..at.min(src.len())];
@@ -51,6 +47,9 @@ fn error(kind: ErrorKind, src: &[u8], at: usize) -> Error {
         column: before.len() - line_start + 1,
     }
 }
+
+/// Real files go about 15 deep. What walks through a file calls itself for each level, and the stack has an end.
+const DEEPEST: usize = 200;
 
 /// 1 where an unquoted token ends.
 static ENDS_ATOM: [bool; 256] = {
@@ -118,10 +117,6 @@ pub(crate) fn parse(text: String, many: bool) -> Result<(Doc, Vec<NodeId>), Erro
             continue;
         }
 
-        if open.len() >= DEEPEST {
-            return Err(error(ErrorKind::TooDeep, src, i));
-        }
-
         let id = nodes.len() as u32;
         match open.last_mut() {
             Some((list, last)) => {
@@ -148,6 +143,9 @@ pub(crate) fn parse(text: String, many: bool) -> Result<(Doc, Vec<NodeId>), Erro
             }
             b'(' => {
                 (start, end, kind) = (i, i, Kind::List);
+                if open.len() >= DEEPEST {
+                    return Err(error(ErrorKind::TooDeep, src, i));
+                }
                 open.push((id, NONE));
                 i += 1;
             }

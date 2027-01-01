@@ -74,7 +74,7 @@ impl Book {
         let there = read(&file).ok().filter(|t| *t != self.text && *t != self.saved);
         let there = there.filter(|_| self.file.as_ref() == Some(&file));
         let place = dunce::canonicalize(&file).unwrap_or_else(|_| file.clone());
-        crate::change::write(&place, self.text.as_bytes())?;
+        ecad_save::write(&place, &self.text)?;
         let is_other = there.is_some();
         there.into_iter().for_each(|t| self.put_aside(t));
         self.saved = self.text.clone();
@@ -170,7 +170,7 @@ impl Store {
             let _ = std::fs::create_dir_all(dir);
         }
         // Not being able to is no reason to bother anyone.
-        if crate::change::write(file, text.as_bytes()).is_ok() {
+        if ecad_save::write(file, &text).is_ok() {
             self.there = text;
         }
     }

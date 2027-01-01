@@ -1,6 +1,7 @@
 //! The sign in the bar that a new version of the app is ready, and what hangs from it. It says so once, and a person decides.
 //! All there is to know about new versions is on their page, `newer.rs`.
 
+use ecad_say::Said;
 use crate::app::{App, Command};
 use crate::icons::Icon;
 use crate::input::Key;
@@ -135,7 +136,7 @@ impl App {
         let quiet = text(theme::BODY, theme::QUIET);
         let w = WIDE.min(window.w - 12.0);
         let room = w - 32.0;
-        let news: Vec<Vec<String>> = self.ready.news.clone().iter().map(|l| {
+        let news: Vec<Vec<Said>> = self.ready.news.clone().iter().map(|l| {
             let words = l.trim_start_matches('•').trim();
             self.ui.wrapped(words, room - 14.0, 3, body)
         }).collect();

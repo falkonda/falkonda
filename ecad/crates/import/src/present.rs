@@ -46,8 +46,11 @@ fn spots(f: &Footprint, is_front_and_back_only: bool, holes: bool) -> Vec<Spot> 
     out
 }
 
-/// The distance of two areas if it is less than `least`.
-fn closer(a: &Spot, b: &Spot, least: f64) -> Option<f64> {
+/// So many pairs of sides are measured for one rule.
+const MOST_PAIRS: usize = 100_000_000;
+
+/// The distance of two areas if it is less than `least`, as long as there are pairs of sides `left` to measure.
+fn closer(a: &Spot, b: &Spot, least: f64, left: &mut usize) -> Option<f64> {
     let gap = |a: (Nm, Nm), b: (Nm, Nm)| f64::from((b.0 - a.1).max(a.0 - b.1).max(0));
     let (p, q) = (&a.bounds, &b.bounds);
     let far = gap((p.min.x, p.max.x), (q.min.x, q.max.x))
@@ -55,6 +58,8 @@ fn closer(a: &Spot, b: &Spot, least: f64) -> Option<f64> {
     if far >= least {
         return None;
     }
+    let count = |s: &Spot| s.area.rings().map(|r| r.len()).sum::<usize>();
+    *left = left.checked_sub(count(a) * count(b))?;
     let sides = b.area.rings().flat_map(|r| edges(r));
     let near = sides.map(|s| a.area.distance_sq(&s)).min()?;
     Some((near as f64).sqrt()).filter(|d| *d < least)
@@ -78,12 +83,14 @@ impl Board {
         of: impl Fn(&Footprint) -> (Vec<Spot>, Option<Vec<Spot>>),
     ) -> Option<Nm> {
         let mut least = f64::from(below);
+        // Thousands of pads in one place are a damaged part, and no rule helps it.
+        let mut left = MOST_PAIRS;
         for f in &self.footprints {
             let (mut own, others) = of(f);
             if let Some(holes) = others {
                 for h in &holes {
                     for p in &own {
-                        least = closer(h, p, least).filter(|d| *d > 0.0).unwrap_or(least);
+                        least = closer(h, p, least, &mut left).filter(|d| *d > 0.0).unwrap_or(least);
                     }
                 }
                 continue;
@@ -95,7 +102,7 @@ impl Board {
                         break;
                     }
                     if a.layer == b.layer && (a.net != b.net || a.net == 0) {
-                        least = closer(a, b, least).filter(|d| *d > 0.0).unwrap_or(least);
+                        least = closer(a, b, least, &mut left).filter(|d| *d > 0.0).unwrap_or(least);
                     }
                 }
             }

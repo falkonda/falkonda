@@ -152,7 +152,7 @@ pub fn save(prefs: &Prefs) {
     if let Some(dir) = file.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
-    let _ = ecad_sexpr::save(file, prefs.write());
+    let _ = ecad_save::write(file, prefs.write());
 }
 
 impl App {
@@ -317,7 +317,7 @@ impl App {
         &mut self,
         name: &str,
         area: Area,
-        choices: &[(String, T)],
+        choices: &[(impl ecad_say::Say, T)],
         now: T,
     ) -> Option<T> {
         self.ui.one_of(name, area, choices, now)

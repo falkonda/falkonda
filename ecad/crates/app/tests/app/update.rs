@@ -566,7 +566,7 @@ fn a_smaller_board_takes_its_rules_and_packages_along() {
     p.wait(1.0);
     p.points(at(edge.min.x), at(edge.min.y) + 3.0);
     p.presses(Key::Letter('?'));
-    let says = p.app.asked().unwrap().says.join(" ");
+    let says = String::from(ecad_say::Said::join(p.app.asked().unwrap().says.iter().cloned(), " "));
     let (w, h) = (at(edge.max.x - edge.min.x), at(edge.max.y - edge.min.y));
     assert!(says.contains(&format!("{w} × {h} mm, {:.1} cm² in all", w * h / 100.0)), "{says}");
     p.presses(Key::Escape);
