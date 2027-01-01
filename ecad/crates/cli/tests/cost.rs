@@ -41,7 +41,7 @@ fn a_copy_gets_the_change_and_the_board_stays() {
     assert!(out.contains("1 value is on two lines of the parts list  (about 1.53 dollars an order)"), "{out}");
     assert!(out.contains("R2: 4k7 becomes 4.7k, as R1, R3"), "{out}");
     let (_, out) = cost(&file, &["--price", "kind=3", "--price", "currency=euros"]);
-    assert!(out.contains("about 3 euros"), "{out}");
+    assert!(out.contains("about 3.00 euros"), "{out}");
     let (_, out) = cost(&file, &["--change", "names", "--keep", "R2", "-o", &copy]);
     assert!(out.contains("nothing was changed") && !std::path::Path::new(&copy).exists(), "{out}");
     let (code, out) = cost(&file, &["--change", "all", "-o", &copy]);
