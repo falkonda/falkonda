@@ -9,7 +9,7 @@
 //! Loops and oscillators are left out on both sides: their outputs are the clock.
 
 use ecad_fpga::design::*;
-use ecad_fpga::ice40::{self, Chip};
+use ecad_fpga::{ecp5, ice40};
 use ecad_fpga::run::{Machine, SECOND};
 use std::collections::BTreeMap;
 use std::io::{BufRead, Write};
@@ -22,18 +22,32 @@ struct Pin {
 /// The pins that the design uses, by the names of its author, and the design without its loops.
 fn load(file: &str, package: &str, names: &str, clock: &str) -> (Design, Vec<Pin>, Net) {
     let bytes = std::fs::read(file).expect("a bitstream");
-    let ice40::bits::Read::Done(bits) = ice40::bits::read(&bytes) else { panic!("{file} is no bitstream") };
-    let chip = Chip::of(bits.die);
-    let mut design = ice40::build(chip, &bits);
-    let places: BTreeMap<&str, usize> = chip
-        .list(&format!("pins {package}"))
-        .iter()
-        .map(|r| (r[0].as_str(), ice40::pad(chip, r[1].parse().unwrap(), r[2].parse().unwrap(), r[3].parse().unwrap())))
-        .collect();
+    let (mut design, places): (Design, BTreeMap<&str, usize>) = match ice40::bits::begin(&bytes) {
+        Some(_) => {
+            let ice40::bits::Read::Done(bits) = ice40::bits::read(&bytes) else { panic!("{file} is no bitstream") };
+            let chip = ice40::Chip::of(bits.die);
+            let places = chip.list(&format!("pins {package}"));
+            let number = |r: &[String], k: usize| r[k].parse().unwrap();
+            let places = places.iter().map(|r| (r[0].as_str(), ice40::pad(chip, number(r, 1), number(r, 2), number(r, 3))));
+            (ice40::build(chip, &bits), places.collect())
+        }
+        None => {
+            let bits = match ecp5::bits::read(&bytes) {
+                ecp5::bits::Read::Done(bits) => bits,
+                other => panic!("{file} is no bitstream: {other:?}"),
+            };
+            let chip = ecp5::Chip::of(bits.die);
+            let begin = std::time::Instant::now();
+            let design = ecp5::build(chip, &bits);
+            println!("// built in {:.1?}, lacks {:?}", begin.elapsed(), design.lacks);
+            let places = &chip.package(package).expect("a package").1;
+            (design, places.iter().map(|(n, s)| (n.as_str(), *s)).collect())
+        }
+    };
     let mut pins = Vec::new();
     for line in std::fs::read_to_string(names).expect("names of pins").lines() {
-        let words: Vec<&str> = line.split('#').next().unwrap().split_whitespace().filter(|w| !w.starts_with('-')).collect();
-        if let ["set_io", name, pin] = words[..] {
+        let words: Vec<&str> = line.split('#').next().unwrap().split([' ', '\t', '"', ';']).filter(|w| !w.is_empty() && !w.starts_with('-')).collect();
+        if let ["set_io", name, pin] | ["LOCATE", "COMP", name, "SITE", pin] = words[..] {
             let at = *places.get(pin).unwrap_or_else(|| panic!("no pin {pin}"));
             let pad = design.pads.iter().find(|p| p.pad == at).expect("a pad").clone();
             if pad.level.is_some() || pad.drives != LOW {

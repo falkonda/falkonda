@@ -1880,6 +1880,7 @@ name = "ecad-fpga"
 version = "0.2.0"
 dependencies = [
  "flate2",
+ "serde_json",
 ]
 
 [[package]]
