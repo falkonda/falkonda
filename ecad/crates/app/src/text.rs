@@ -2,12 +2,13 @@
 
 use crate::icons::Icon;
 use cosmic_text::{
-    Attrs, Buffer, CacheKey, Family, FeatureTag, FontFeatures, FontSystem, LayoutGlyph, Metrics,
-    Shaping, SwashCache, Weight, fontdb,
+    Attrs, Buffer, CacheKey, Fallback, Family, FeatureTag, FontFeatures, FontSystem, LayoutGlyph, Metrics,
+    PlatformFallback, Shaping, SwashCache, Weight, fontdb,
 };
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
+use unicode_script::Script;
 
 pub const ATLAS: u32 = 2048;
 /// Laid out texts that are kept from one frame to the next.
@@ -78,6 +79,8 @@ pub struct Letters {
     swash: SwashCache,
     /// The computer's own fonts, for letters ours lack. Finding them takes a while.
     others: Option<Receiver<fontdb::Database>>,
+    /// Fonts for the characters that China and Japan share but draw differently, the best first.
+    wide: [&'static str; 2],
     runs: HashMap<(String, u32, Boldness), Arc<Run>>,
     cells: HashMap<Key, Option<Cell>>,
     /// Next free place on the current shelf, and the shelf's height.
@@ -90,6 +93,7 @@ pub struct Letters {
 impl Letters {
     /// `wake` is called when more fonts have been found.
     pub fn new(wake: impl Fn() + Send + 'static) -> Letters {
+        let wide = ecad_letters::families("en");
         let mut db = fontdb::Database::new();
         load_ours(&mut db);
         let (send, others) = channel();
@@ -102,9 +106,10 @@ impl Letters {
             }
         });
         Letters {
-            system: FontSystem::new_with_locale_and_db("en-US".to_owned(), db),
+            system: system(db, wide),
             swash: SwashCache::new(),
             others: Some(others),
+            wide,
             runs: HashMap::new(),
             cells: HashMap::new(),
             pen: [0, 0],
@@ -114,20 +119,26 @@ impl Letters {
         }
     }
 
-    /// Call before each frame. Gives `true` if letters drawn earlier are gone.
-    pub fn begin(&mut self) {
+    /// Call before each frame, with the language of the window.
+    pub fn begin(&mut self, language: &str) {
+        let mut more = None;
         if let Some(others) = &self.others {
             match others.try_recv() {
                 Ok(db) => {
-                    self.system = FontSystem::new_with_locale_and_db("en-US".to_owned(), db);
-                    self.swash = SwashCache::new();
-                    self.runs.clear();
-                    self.full = true;
+                    more = Some(db);
                     self.others = None;
                 }
                 Err(TryRecvError::Disconnected) => self.others = None,
                 Err(TryRecvError::Empty) => {}
             }
+        }
+        let wide = ecad_letters::families(language);
+        if more.is_some() || wide != self.wide {
+            self.wide = wide;
+            self.system = system(more.unwrap_or_else(|| self.system.db().clone()), wide);
+            self.swash = SwashCache::new();
+            self.runs.clear();
+            self.full = true;
         }
         if self.runs.len() > KEPT_RUNS {
             self.runs.clear();
@@ -246,8 +257,38 @@ impl Letters {
 }
 
 fn load_ours(db: &mut fontdb::Database) {
-    for font in FONTS {
-        db.load_font_data(font.to_vec());
+    for font in FONTS.into_iter().chain(ecad_letters::CHINESE).chain(ecad_letters::JAPANESE) {
+        db.load_font_source(fontdb::Source::Binary(Arc::new(font)));
+    }
+}
+
+fn system(db: fontdb::Database, wide: [&'static str; 2]) -> FontSystem {
+    let usual = PlatformFallback;
+    let common = ["Inter"].into_iter().chain(wide).chain(usual.common_fallback().iter().copied()).collect();
+    FontSystem::new_with_locale_and_db_and_fallback("en-US".to_owned(), db, Ours { wide, common })
+}
+
+/// Which font is asked for a letter that Plex lacks: ours first, so that the window looks alike on every computer.
+struct Ours {
+    wide: [&'static str; 2],
+    common: Vec<&'static str>,
+}
+
+impl Fallback for Ours {
+    fn common_fallback(&self) -> &[&'static str] {
+        &self.common
+    }
+
+    fn forbidden_fallback(&self) -> &[&'static str] {
+        PlatformFallback.forbidden_fallback()
+    }
+
+    fn script_fallback(&self, script: Script, locale: &str) -> &[&'static str] {
+        match script {
+            Script::Han => &self.wide,
+            Script::Hiragana | Script::Katakana => &["Noto Sans JP"],
+            _ => PlatformFallback.script_fallback(script, locale),
+        }
     }
 }
 
@@ -284,7 +325,37 @@ mod tests {
             l.icon(Icon::Eye, size);
         }
         assert!(l.is_full());
-        l.begin();
+        l.begin("en");
         assert!(l.icon(Icon::Eye, 1000).is_some());
+    }
+
+    fn fonts(l: &mut Letters, text: &str) -> Vec<String> {
+        let run = l.run(text, FONT);
+        let name = |g: &LayoutGlyph| l.system.db().face(g.font_id).map(|f| f.families[0].0.clone());
+        run.glyphs.iter().map(|g| name(g).filter(|_| g.glyph_id != 0).unwrap_or_else(|| "none".to_owned())).collect()
+    }
+
+    #[test]
+    fn a_character_looks_as_in_the_language_of_the_window() {
+        let mut l = Letters::new(|| {});
+        l.others = None;
+        l.begin("zh-Hans");
+        assert_eq!(fonts(&mut l, "A直。"), ["IBM Plex Sans", "Noto Sans SC", "Noto Sans SC"]);
+        l.begin("ja");
+        assert_eq!(fonts(&mut l, "A直。カ"), ["IBM Plex Sans", "Noto Sans JP", "Noto Sans JP", "Noto Sans JP"]);
+        l.begin("de");
+        assert_eq!(fonts(&mut l, "ß直"), ["IBM Plex Sans", "Noto Sans SC"]);
+    }
+
+    #[test]
+    fn every_language_has_all_its_letters_without_the_computer() {
+        let mut l = Letters::new(|| {});
+        l.others = None;
+        for (id, text) in crate::tongue::SHIPPED {
+            l.begin(id);
+            let all: std::collections::BTreeSet<char> = text.chars().filter(|c| !c.is_whitespace()).collect();
+            let missing: String = all.into_iter().filter(|c| fonts(&mut l, &c.to_string()).iter().any(|f| f == "none")).collect();
+            assert_eq!(missing, "", "{id}");
+        }
     }
 }

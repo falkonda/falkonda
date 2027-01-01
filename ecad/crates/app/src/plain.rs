@@ -320,8 +320,8 @@ mod tests {
     #[test]
     fn the_net_of_an_item_is_found() {
         let net = |name| net_in(name);
-        assert_eq!(net("Track [/D[0]] on F.Cu, length 3.2 mm").as_deref(), Some("D[0]"));
-        assert_eq!(net("Pad 2 [GND] of U1 on F.Cu").as_deref(), Some("GND"));
+        assert_eq!(net("Track [/D[0]] on F.Cu, length 3.2 mm").map(|n| n.english().to_owned()).as_deref(), Some("D[0]"));
+        assert_eq!(net("Pad 2 [GND] of U1 on F.Cu").map(|n| n.english().to_owned()).as_deref(), Some("GND"));
         assert_eq!(net("Pad 2 [<no net>] of U1 on F.Cu"), None);
         assert_eq!(net("Footprint R1"), None);
     }

@@ -2402,7 +2402,7 @@ impl App {
         let k = self.ui.scale;
         let [w, h] = self.camera.size().map(|v| v as f32 / k);
         let window = Area::new(0.0, 0.0, w, h);
-        self.ui.letters.begin();
+        self.ui.letters.begin(&self.ui.language.id);
         self.ui.begin(window, dt);
         self.begin_reporting();
         if self.in_space() {

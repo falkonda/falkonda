@@ -157,6 +157,6 @@ impl Person {
 
     /// What is selected, in words.
     pub fn has(&self) -> Vec<String> {
-        self.doc().selection.iter().map(|t| self.doc().brief(*t)).collect()
+        self.doc().selection.iter().map(|t| self.doc().brief(*t).english().to_owned()).collect()
     }
 }

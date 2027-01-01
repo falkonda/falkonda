@@ -157,7 +157,7 @@ fn there_and_back() {
         let (mut lost, mut other) = (Vec::new(), Vec::new());
         for &t in &all {
             p.app.select(vec![t]);
-            let name = p.doc().brief(t);
+            let name = p.doc().brief(t).english().to_owned();
             p.presses(Key::Tab);
             let there = p.doc().selection.clone();
             if there.is_empty() {

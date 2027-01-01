@@ -59,6 +59,11 @@ const PIECES: [Piece; 12] = [
         ],
         of: &["app/fonts/"],
     },
+    Piece {
+        name: "Chinese and Japanese letters: Noto Sans SC and Noto Sans JP, cut to the usual characters",
+        texts: &["letters/fonts/NotoSans-OFL.txt"],
+        of: &["letters/fonts/"],
+    },
     Piece { name: "Simulation after ngspice", texts: &["sim/NOTICE"], of: &["sim/NOTICE"] },
     Piece {
         name: "Barcodes after Zint",
