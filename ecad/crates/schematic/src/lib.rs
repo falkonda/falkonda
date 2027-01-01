@@ -53,6 +53,7 @@ pub use ecad_sexpr::markup::{escape_net_name, unescape};
 pub use model::*;
 pub use netlist::natural_order;
 pub use nets::{Net, Nets, Node};
+pub use place::NewPin;
 pub use number::{Renamed, Renumber};
 pub use ecad_project::{BusAlias, NetClass, NumberOrder, NumberRange, NumberRules, Project};
 pub use ecad_project::{Setting, Variant, Vary};

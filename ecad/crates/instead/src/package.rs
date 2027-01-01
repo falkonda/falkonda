@@ -56,6 +56,12 @@ fn count(family: &str) -> Option<u32> {
     family.rsplit('-').next()?.parse().ok()
 }
 
+/// How many leads a footprint has by its name, with the pad below.
+pub fn leads(id: &str) -> Option<usize> {
+    let package = read(id);
+    Some(count(&package.family)? as usize + usize::from(package.has_pad_below))
+}
+
 /// `SOT-23` and `SOT-23-3`, `TSOT-23-5` and `SOT-23-5` have the same pads.
 fn small(family: &str) -> Option<String> {
     let name = family.strip_prefix("TSOT").map_or(family.to_owned(), |rest| format!("SOT{rest}"));

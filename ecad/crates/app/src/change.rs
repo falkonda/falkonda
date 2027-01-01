@@ -74,6 +74,11 @@ impl Versions {
         self.marks.get(self.now.checked_sub(1)?).copied()
     }
 
+    /// The change that redo would make again.
+    pub fn next_mark(&self) -> Option<Mark> {
+        self.marks.get(self.now).copied()
+    }
+
     fn done(&self) -> &[Mark] {
         &self.marks[..self.now.min(self.marks.len())]
     }

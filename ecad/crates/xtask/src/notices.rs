@@ -116,6 +116,11 @@ const PIECES: [Piece; 13] = [
         texts: &["helper/data/README.md"],
         of: &["helper/data/"],
     },
+    Piece {
+        name: "Which parts stand in for others, as their makers say",
+        texts: &["instead/data/README.md"],
+        of: &["instead/data/"],
+    },
 ];
 
 struct Package {

@@ -1,0 +1,32 @@
+# The voltage that a regulator compares its output with, where the collected facts of the library don't say it.
+# Read in the data sheets on sg-micro.com, 1 January 2027: the usual figure of "Reference Voltage" or
+# "Feedback Regulation Voltage", or the one that the text and the equation for the output give.
+SGM2207 1.235
+SGM61010A 0.6
+SGM61010B 0.6
+SGM61101 0.8
+SGM61111 0.8
+SGM61131B 0.762
+SGM61134 0.8
+SGM61223 0.597
+SGM61606A 0.762
+SGM66099C 1.0
+SGM61021 0.6
+SGM61024 0.6
+SGM61034 0.6
+SGM61044 0.6
+SGM61114 0.8
+SGM61122 0.604
+SGM61131A 0.762
+SGM61132B 0.798
+SGM61137 0.6015
+SGM61138 0.604
+SGM61162 0.604
+SGM61200 0.8
+SGM61223C 0.598
+SGM61234 0.8
+SGM61606B 0.762
+SGM6627 1.238
+SGM66025 1.2
+SGM66025A 1.2
+SGM2033 1.2

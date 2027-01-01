@@ -3,7 +3,7 @@
 use crate::app::{App, Changed, Command};
 use crate::aside::Aside;
 use crate::camera::Point;
-use crate::change::{Editable, middle, nearest};
+use crate::change::{Editable, Mark, middle, nearest};
 use crate::clashes::{Clashes, Load, Stand};
 use crate::coming::{Coming, Ready, Then};
 use crate::document::{Document, Target};
@@ -18,6 +18,7 @@ use crate::trial::{Attempt, Trial};
 use ecad_board::{Board, Dimension, Edit, EditError};
 use ecad_draft::Dragged;
 use ecad_geom::{Angle, Pt, Rect, pt};
+use ecad_say::say;
 use ecad_scene::{Scene, Source, Surface};
 use ecad_schematic::EditAll;
 use ecad_sexpr::NodeId;
@@ -881,14 +882,16 @@ impl App {
         }
         let before = doc.pages.as_ref().map(|p| p.path().to_owned());
         let unsure = doc.filling.is_old() || doc.filling.is_busy();
+        let mark = if back { doc.versions.mark() } else { doc.versions.next_mark() };
         let done = if back { doc.undo() } else { doc.redo() };
-        self.stepped(back, done, before, unsure);
+        self.stepped(back, done, mark, before, unsure);
     }
 
     /// The step was made in the background, or has to be made now if that failed.
     pub(crate) fn step_with(&mut self, back: bool, label: String, ready: Option<Box<Ready>>) {
         let Some(doc) = &mut self.doc else { return };
         let unsure = doc.filling.is_old() || doc.filling.is_busy();
+        let mark = if back { doc.versions.mark() } else { doc.versions.next_mark() };
         let done = match ready {
             Some(ready) => {
                 doc.take_ready(ready);
@@ -898,30 +901,46 @@ impl App {
             None if back => doc.undo(),
             None => doc.redo(),
         };
-        self.stepped(back, done, None, unsure);
+        self.stepped(back, done, mark, None, unsure);
     }
 
     /// Says what was taken back or made again. `before` is the sheet that was shown.
-    fn stepped(&mut self, back: bool, done: Option<String>, before: Option<String>, unsure: bool) {
+    fn stepped(&mut self, back: bool, done: Option<String>, mark: Option<Mark>, before: Option<String>, unsure: bool) {
         let word = if back { "Undone" } else { "Done again" };
+        let twin = if done.is_some() { self.twin_goes_along(mark, back) } else { None };
         match done {
             Some(label) => {
                 // The change may have been on another sheet.
                 if let Some(before) = before {
                     self.look_at_sheet(&before);
                 }
-                self.behind |= self.on_schematic();
+                self.behind |= self.on_schematic() && twin != Some(true);
                 self.go_along(&label, back);
                 self.places_go_along(&label, back);
                 self.after_change();
                 self.copper_is_back(unsure);
-                self.tell(format!("{word}: {label}"), false);
+                match twin {
+                    Some(true) => self.tell(say!("{word}: {label}, in the schematic and on the board"), false),
+                    Some(false) if self.on_schematic() => self.tell(say!("{word}: {label}. The board was changed since, so look there too"), true),
+                    Some(false) => self.tell(say!("{word}: {label}. The schematic was changed since, so look there too"), true),
+                    None => self.tell(format!("{word}: {label}"), false),
+                }
             }
             None => {
                 let none = if back { "Nothing to undo" } else { "Nothing to redo" };
                 self.tell(none.to_owned(), false);
             }
         }
+    }
+
+    /// The same change on the other half, if it has one: whether it could go along.
+    fn twin_goes_along(&mut self, mark: Option<Mark>, back: bool) -> Option<bool> {
+        let mark = mark?;
+        let on_page = self.on_schematic();
+        let of = self.twins.iter().find(|t| t[usize::from(!on_page)] == mark)?[usize::from(on_page)];
+        let doc = self.half_mut(!on_page)?;
+        let next = if back { doc.versions.mark() } else { doc.versions.next_mark() };
+        Some(next == Some(of) && if back { doc.undo() } else { doc.redo() }.is_some())
     }
 
     /// How far things have moved so far.

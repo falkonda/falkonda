@@ -27,6 +27,8 @@ pub use stand::Settled;
 use tally::{Tally, key, matters};
 
 /// What a repair is called where one can take it back.
+pub use strand::strand;
+
 pub const LABEL: &str = "Repair";
 /// How much longer one line of a pair may get if it is mended alone, in millimetres and as a factor.
 const PAIR: (f64, f64) = (1.0, 1.1);

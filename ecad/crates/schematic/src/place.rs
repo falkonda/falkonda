@@ -1,10 +1,10 @@
 //! Puts symbols from a library on a page.
 
 use crate::convert::{
-    self, BODY_STYLES, DESCRIPTION, DNP, EXCLUDE_FROM_SIM, POSITION_FILES, TILDE_IS_TEXT,
+    self, BODY_STYLES, DESCRIPTION, DNP, EXCLUDE_FROM_SIM, PLAIN_FLAGS, POSITION_FILES, TILDE_IS_TEXT,
 };
 use crate::edit::{Edit, field_name};
-use crate::model::{LibPin, LibSymbol};
+use crate::model::{LibPin, LibSymbol, PinKind};
 use crate::read::read_lib_symbol;
 use ecad_edit::values::{children, point, quoted, set_point, yes};
 use ecad_edit::{EditError, new_id};
@@ -74,6 +74,58 @@ impl Edit<'_> {
         let (_, lib_name) = self.define(source, lib_id)?;
         self.lead_to(node, lib_id, lib_name.as_deref())?;
         Ok(true)
+    }
+
+    /// Gives a symbol of the page other pins, though its drawing and its wires stay: for another part that does the
+    /// same with its pins in another order, or with more of them. The page gets a drawing of its own for it. Its
+    /// fields stay as they are.
+    pub fn exchange_pins(&mut self, node: NodeId, lib_id: &str, pins: &[NewPin]) -> Result<(), EditError> {
+        let known = self.page.symbols.iter().find(|s| s.node == node);
+        let old = known.and_then(|s| self.page.lib(s)).cloned().ok_or(EditError::NotAnItem(node))?;
+        let mut source = Doc::parse(format!("(kicad_symbol_lib (version {}))", self.page.version))?;
+        let root = source.root();
+        let symbol = source.import(&self.page.doc, old.node);
+        source.append(root, symbol);
+        // All of them first, as a new pin can have the number of an old one.
+        let found: Vec<_> = old.pins.iter().filter_map(|pin| Some((pin, find_pin(&source, symbol, pin)?))).collect();
+        for (pin, (part, own)) in found {
+            let numbers = crate::stacked_numbers(&pin.number);
+            let here = pins.iter().filter(|p| p.at.as_ref().is_some_and(|at| numbers.contains(at)));
+            let mut last = own;
+            for (i, new) in here.enumerate() {
+                let copy = source.copy(own);
+                // What lies on top of another one is hidden, and then a supply pin would join a net by its name.
+                write_pin(&mut source, copy, new, if i > 0 { PinKind::Passive } else { new.kind });
+                if i > 0 && !pin.hidden {
+                    let hide = if self.page.version >= PLAIN_FLAGS { source.new_from_text("(hide yes)")? } else { source.new_atom("hide") };
+                    source.append(copy, hide);
+                }
+                source.insert_after(last, copy);
+                last = copy;
+            }
+            source.remove(part, own);
+        }
+        let of_unit = |doc: &Doc, n: NodeId| doc.arg(n, 0).is_some_and(|a| part_end(&doc.text(a)).ends_with("_1") && !part_end(&doc.text(a)).starts_with("_0"));
+        let part = source.find_all(symbol, "symbol").find(|n| of_unit(&source, *n)).or_else(|| source.find(symbol, "symbol"));
+        let Some(part) = part else { return Err(EditError::NotAnItem(node)) };
+        // Inside of the drawing, where no wire goes.
+        let free = (0..).map(|i| pt(0, i * 1_270_000)).filter(|at| old.pins.iter().all(|p| p.at != *at));
+        for (new, at) in pins.iter().filter(|p| p.at.is_none()).zip(free) {
+            let size = "(effects (font (size 1.27 1.27)))";
+            let text = format!(
+                "(pin no_connect line (at 0 {} 0) (length 0) {} (name {} {size}) (number {} {size}))",
+                format_mm(-at.y), hide(self.page.version), quoted(&new.name), quoted(&new.number),
+            );
+            let pin = source.new_from_text(&text)?;
+            source.append(part, pin);
+        }
+        let Some((new, _)) = read_lib_symbol(&source) else { return Err(EditError::NotAnItem(node)) };
+        let (_, lib_name) = self.define(&source, lib_id)?;
+        self.lead_to(node, lib_id, lib_name.as_deref())?;
+        if self.page.version >= PIN_IDS {
+            self.match_pins(node, &new)?;
+        }
+        Ok(())
     }
 
     /// Gives symbols of the page a newer form of the one that they have, as the library `source` has it now. Pins may be
@@ -335,6 +387,41 @@ impl Edit<'_> {
             }
         }
     }
+}
+
+/// A pin of a part that takes the place of another one.
+#[derive(Clone, PartialEq, Debug)]
+pub struct NewPin {
+    pub number: String,
+    pub name: String,
+    pub kind: PinKind,
+    /// The number of the old pin whose place and wires it takes, or nothing if it stays open.
+    pub at: Option<String>,
+}
+
+/// The pin of a definition in another document, with the part of the symbol that it is in.
+fn find_pin(doc: &Doc, symbol: NodeId, pin: &LibPin) -> Option<(NodeId, NodeId)> {
+    let end = format!("_{}_{}", pin.unit, pin.body);
+    let text = |n: NodeId| doc.find(n, "number").and_then(|n| doc.arg(n, 0)).map(|a| doc.text(a));
+    let parts = doc.find_all(symbol, "symbol").filter(|p| doc.arg(*p, 0).is_some_and(|a| part_end(&doc.text(a)) == end));
+    parts.flat_map(|part| doc.find_all(part, "pin").map(move |p| (part, p))).find(|(_, p)| text(*p).is_some_and(|t| t == pin.number))
+}
+
+/// How a page of this version says that something is hidden.
+fn hide(version: u32) -> &'static str {
+    if version >= PLAIN_FLAGS { "(hide yes)" } else { "hide" }
+}
+
+fn write_pin(doc: &mut Doc, pin: NodeId, new: &NewPin, kind: PinKind) {
+    for (list, value) in [("name", &new.name), ("number", &new.number)] {
+        if let Some(a) = doc.find(pin, list).and_then(|n| doc.arg(n, 0)) {
+            doc.set_str(a, value);
+        }
+    }
+    if let Some(own) = doc.arg(pin, 0) {
+        doc.set_atom(own, kind.name());
+    }
+    doc.remove_where(pin, |doc, c| doc.head(c) == Some("alternate"));
 }
 
 fn name_and_value(doc: &Doc, field: NodeId) -> Option<(NodeId, NodeId)> {

@@ -107,6 +107,7 @@ pub use spread::{Spread, Spreads};
 pub use strain::{Choice, Strain, What};
 pub use trial::{Ask, Found, GoesOn, How, Level, Row, Tell, Tested, Trial, Trials};
 pub use time::{Course, Plugged, Story};
+pub use view::is_called;
 
 pub use ecad_copper::memory::Memory;
 

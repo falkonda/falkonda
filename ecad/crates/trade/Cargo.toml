@@ -1,0 +1,37 @@
+[package]
+name = "ecad-trade"
+description = "Puts another part in the place of one that can't be had: judged on this board, powered up, its tracks laid anew"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+ecad-autoroute.workspace = true
+ecad-bench.workspace = true
+ecad-board.workspace = true
+ecad-compute.workspace = true
+ecad-connect.workspace = true
+ecad-drc.workspace = true
+ecad-edit.workspace = true
+ecad-erc.workspace = true
+ecad-fill.workspace = true
+ecad-geom.workspace = true
+ecad-instead.workspace = true
+ecad-intent.workspace = true
+ecad-library.workspace = true
+ecad-mend.workspace = true
+ecad-roles.workspace = true
+ecad-rules.workspace = true
+ecad-schematic.workspace = true
+ecad-sexpr.workspace = true
+ecad-shape.workspace = true
+ecad-shops.workspace = true
+ecad-update.workspace = true
+rayon.workspace = true
+
+[dev-dependencies]
+ecad-script.workspace = true
+
+[lints]
+workspace = true

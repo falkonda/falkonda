@@ -1077,6 +1077,7 @@ dependencies = [
  "ecad-thrift",
  "ecad-together",
  "ecad-trace",
+ "ecad-trade",
  "ecad-tune",
  "ecad-u3d",
  "ecad-update",
@@ -1465,6 +1466,7 @@ dependencies = [
  "ecad-thrift",
  "ecad-together",
  "ecad-trace",
+ "ecad-trade",
  "ecad-tune",
  "ecad-u3d",
  "ecad-update",
@@ -3134,6 +3136,35 @@ dependencies = [
  "ecad-roles",
  "ecad-schematic",
  "ecad-sexpr",
+ "rayon",
+]
+
+[[package]]
+name = "ecad-trade"
+version = "0.2.0"
+dependencies = [
+ "ecad-autoroute",
+ "ecad-bench",
+ "ecad-board",
+ "ecad-compute",
+ "ecad-connect",
+ "ecad-drc",
+ "ecad-edit",
+ "ecad-erc",
+ "ecad-fill",
+ "ecad-geom",
+ "ecad-instead",
+ "ecad-intent",
+ "ecad-library",
+ "ecad-mend",
+ "ecad-roles",
+ "ecad-rules",
+ "ecad-schematic",
+ "ecad-script",
+ "ecad-sexpr",
+ "ecad-shape",
+ "ecad-shops",
+ "ecad-update",
  "rayon",
 ]
 

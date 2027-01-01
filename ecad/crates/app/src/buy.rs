@@ -7,16 +7,18 @@ use crate::app::{App, Request};
 use crate::document::Document;
 use crate::input::Key;
 use crate::line::Line;
-use crate::stand_in::{Go, Stands, Wanted};
+use crate::stand_in::{Done, Go, Project, Stands, Wanted};
 use crate::theme::{self, Color};
 use crate::ui::{Area, Side, TextStyle, Ui, id, text};
 use crate::unread::unwritten;
 use ecad_edit::values::set_value;
-use ecad_instead::StandIn;
+use ecad_board::Board;
+use ecad_say::say;
 use ecad_schematic::{EditError, Edit};
 use ecad_shops::need::{self, Place};
 use ecad_shops::accounts::{self, Farnell, Tme};
 use ecad_shops::offer::money;
+use ecad_trade::Offer as Stand;
 use ecad_shops::{
     Accounts, Choice, Drawer, Memory, Need, Offer, Picks, Plan, Shop, Way, memory, order, plan, table, tme,
 };
@@ -28,6 +30,8 @@ const LINE: f32 = 18.0;
 const GAP: f32 = 8.0;
 /// The part that is chosen, with its offers.
 const DETAIL: f32 = 178.0;
+/// While other parts are listed there, which takes more lines each.
+const DETAIL_OPEN: f32 = 400.0;
 /// The columns: how many, at home, price, sum, stock and shop.
 const COLUMNS: [(Said, f32); 6] =
     [(say!("Needed"), 62.0), (say!("At home"), 72.0), (say!("In stock"), 88.0), (say!("Each"), 100.0), (say!("Together"), 100.0), (say!("Shop"), 92.0)];
@@ -96,6 +100,8 @@ pub(crate) struct Buying {
     /// How high the page of the shops was.
     tall: f32,
     stands: Stands,
+    /// In which state the schematic and the board are.
+    state: Vec<usize>,
 }
 
 enum Pressed {
@@ -109,7 +115,8 @@ enum Pressed {
     /// Look for parts that can stand in, or look at the shops again.
     Instead(bool),
     /// Take one of them.
-    Exchange(StandIn),
+    Exchange(Box<Stand>),
+    Refused(bool),
     /// Take the number that Falkonda knows, for the chosen part or for all.
     Take,
     Fill,
@@ -442,9 +449,10 @@ impl Buying {
         }
         rest.cut_top(4.0);
         if self.stands.is_open {
-            let go = self.stands.show(ui, rest.inset(4.0, 0.0), &wanted(&need), can_change);
+            let go = self.stands.show(ui, rest.inset(4.0, 0.0), &wanted(&need, &self.state), can_change, &self.memory);
             *pressed = match go {
-                Some(Go::Take(new)) => Some(Pressed::Exchange(new)),
+                Some(Go::Take(new)) => Some(Pressed::Exchange(Box::new(new))),
+                Some(Go::Refused(on)) => Some(Pressed::Refused(on)),
                 Some(Go::Sheet(page)) => Some(Pressed::Page(page)),
                 None => return,
             };
@@ -639,9 +647,9 @@ impl Buying {
 }
 
 /// What to look for so that something can stand in for this.
-fn wanted(need: &Need) -> Wanted {
+fn wanted(need: &Need, state: &[usize]) -> Wanted {
     let (value, package) = (need.value.clone(), need.package.clone());
-    Wanted { reference: need.references[0].clone(), value, package }
+    Wanted { references: need.references.clone(), value, package, state: state.to_vec() }
 }
 
 fn needs_of(doc: &Document) -> Vec<Need> {
@@ -694,6 +702,7 @@ impl App {
             trouble,
             tall: 420.0,
             stands: Stands::default(),
+            state: Vec::new(),
         };
         buying.reckon();
         self.buying = Some(buying);
@@ -735,15 +744,89 @@ impl App {
     /// Looks for what can stand in for the chosen part, while that is open.
     fn look_for_stand_ins(&mut self) {
         let Some(mut b) = self.buying.take() else { return };
-        b.stands.hear();
-        if let Some(need) = b.needs.get(b.chosen).filter(|_| b.stands.is_open) {
-            let design = self.says_what_to_buy().and_then(|d| d.pages.as_ref()).map(|p| &p.design);
+        let done = b.stands.hear();
+        b.state = self.halves().map(|d| d.versions.now()).collect();
+        if let Some(need) = b.needs.get(b.chosen).filter(|_| b.stands.is_open && done.is_none()) {
             let folder = self.says_what_to_buy().and_then(|d| d.path.parent()).unwrap_or(Path::new("")).to_owned();
             let (own, wake) = (self.own_parts.clone(), self.wake.clone());
             let libraries = move || crate::shelf::libraries(&folder, own.as_deref());
-            b.stands.want(wanted(need), design, libraries, |work| self.compute.pool.spawn(work), move || wake());
+            let project = || {
+                let design = self.says_what_to_buy()?.pages.as_ref()?.design.clone();
+                let board = self.halves().find(|d| !d.is_schematic());
+                let settings = board.map(|d| self.power.settings(d)).unwrap_or_default();
+                Some(Project { design, board: board.map(|d| d.board.clone()), settings })
+            };
+            b.stands.want(wanted(need, &b.state), project, libraries, |work| self.compute.pool.spawn(work), move || wake());
         }
         self.buying = Some(b);
+        match done {
+            Some(Ok(done)) => self.put_stand_in(done),
+            Some(Err(why)) => self.tell(say!("The part was not exchanged: {why}"), true),
+            None => {}
+        }
+    }
+
+    /// Goes on with the schematic and the board that have the new part.
+    fn put_stand_in(&mut self, done: Done) {
+        let state: Vec<usize> = self.halves().map(|d| d.versions.now()).collect();
+        if self.refuses() {
+            return;
+        }
+        if state != done.of.state {
+            return self.tell(say!("The design was changed meanwhile, so the part was not exchanged. Take it again"), true);
+        }
+        let Done { offer, taken, of } = done;
+        let pages: Vec<usize> = (0..taken.design.pages.len()).collect();
+        for doc in self.doc.iter_mut().chain(self.other.iter_mut().map(|o| &mut o.doc)) {
+            if doc.is_schematic() {
+                doc.take_design(taken.design.clone(), &pages);
+            } else if let Some(board) = &taken.board {
+                let old = Board::clone(&doc.board);
+                doc.take_moved(board.clone().in_place_of(old, ecad_trade::LABEL), ecad_trade::LABEL);
+            }
+        }
+        self.behind = taken.board.is_none();
+        let marks = [true, false].map(|on_page| self.half(on_page).and_then(|d| d.versions.mark()));
+        if let ([Some(page), Some(board)], true) = (marks, taken.board.is_some()) {
+            self.twins.push([page, board]);
+        }
+        self.after_change();
+        self.needs_again();
+        let (names, name) = (some(&of.references), offer.part.name);
+        let mut words = say!("{names} is {name} now. Undo brings the old part back");
+        let open = taken.laid.open;
+        if open > 0 {
+            words = words.then(say!("{open} connection found no way: lay it by hand|{open} connections found no way: lay them by hand"), ". ");
+        }
+        let wrong: Vec<&String> = taken.harms.iter().chain(&taken.mistakes).chain(&taken.laid.mistakes).collect();
+        if let Some(first) = wrong.first() {
+            words = words.then(say!("Look at this: {first}"), ". ");
+        } else if open == 0 && taken.board.is_some() {
+            words = words.then(say!("The checks and the simulation find nothing new"), ". ");
+        }
+        let moved = &taken.laid.moved;
+        if !moved.is_empty() {
+            let moved = some(moved);
+            words = words.then(say!("{moved} made room for it"), ". ");
+        }
+        let is_open = open > 0 || !wrong.is_empty();
+        if let Some(b) = &mut self.buying {
+            b.stands.tell(&of, words.clone(), is_open);
+        }
+        self.tell(words, is_open);
+    }
+
+    /// Looks at what is to buy again, after parts of the schematic were changed.
+    fn needs_again(&mut self) {
+        let needs = self.says_what_to_buy().map(needs_of).unwrap_or_default();
+        if let Some(b) = &mut self.buying {
+            let was = b.needs.get(b.chosen).map(|n| n.references[0].clone());
+            b.needs = needs;
+            // It can stand elsewhere now, together with others that are the same.
+            let at = was.and_then(|r| b.needs.iter().position(|n| n.references.contains(&r)));
+            b.chosen = at.unwrap_or(b.chosen);
+            b.reckon();
+        }
     }
 
     /// Whether a shop is being asked.
@@ -874,15 +957,7 @@ impl App {
             }
             Err(e) => self.tell(say!("The schematic could not be changed: {e}"), true),
         }
-        let needs = self.says_what_to_buy().map(needs_of).unwrap_or_default();
-        if let Some(b) = &mut self.buying {
-            let was = b.needs.get(b.chosen).map(|n| n.references[0].clone());
-            b.needs = needs;
-            // It can stand elsewhere now, together with others that are the same.
-            let at = was.and_then(|r| b.needs.iter().position(|n| n.references.contains(&r)));
-            b.chosen = at.unwrap_or(b.chosen);
-            b.reckon();
-        }
+        self.needs_again();
         is_done
     }
 
@@ -939,7 +1014,8 @@ impl App {
         // The head, the wishes and the names of the columns, and the foot with the sums.
         let (head, foot) = (28.0 + 8.0, 44.0);
         let fixed = 36.0 + head + warn + foot;
-        let inside = if b.at_shops { b.tall } else { 34.0 + intro + 24.0 + list + DETAIL };
+        let detail = if b.stands.is_open { DETAIL_OPEN } else { DETAIL };
+        let inside = if b.at_shops { b.tall } else { 34.0 + intro + 24.0 + list + detail };
         let h = (fixed + inside).min(most);
         let area = Area::new((window.w - w) / 2.0, ((window.h - h) * 0.4).max(8.0), w, h);
         ui.panel(area);
@@ -989,9 +1065,9 @@ impl App {
                 let (cell, side) = if i == 5 { (cell.inset(12.0, 0.0), Side::Left) } else { (cell, Side::Right) };
                 ui.text(cell, side, name, quiet());
             }
-            ui.text(names.cut_left(118.0), Side::Left, say!("Parts"), quiet());
-            ui.text(names, Side::Left, say!("Order number or value"), quiet());
-            let detail = rest.cut_bottom(DETAIL.min(rest.h * 0.6));
+            ui.text(names.cut_left(118.0), Side::Left, "Parts", quiet());
+            ui.text(names, Side::Left, "Order number or value", quiet());
+            let detail = rest.cut_bottom(detail.min(rest.h * if b.stands.is_open { 0.7 } else { 0.6 }));
             let before = b.chosen;
             ui.scrolled("parts to buy", rest, |ui, at| b.list(ui, at, &mut pressed));
             b.detail(ui, detail, can_change, &mut pressed);
@@ -1100,21 +1176,10 @@ impl App {
                 self.ui.moving = true;
             }
             Pressed::Exchange(new) => {
-                let Some(need) = b.needs.get(b.chosen) else { return };
-                let references = need.references.clone();
-                let source = match b.stands.symbol(&new) {
-                    Ok(symbol) => symbol,
-                    Err(why) => return self.tell(say!("{} could not be read: {why}", new.name), true),
-                };
-                let is = if references.len() == 1 { "is" } else { "are" };
-                let words = say!("{} {is} {} now. Undo brings the old part back", some(&references), new.name);
-                let all = [(references, String::new(), String::new())];
-                if self.change_parts(say!("Take another part"), &all, |page, place, _, _| {
-                    ecad_instead::put(page, place.symbol, &new, &source.doc, &place.of_buying)
-                }) {
-                    self.tell(words, false);
-                }
+                let wake = self.wake.clone();
+                b.stands.take(*new, &self.compute, move || wake());
             }
+            Pressed::Refused(on) => b.stands.show_refused(on),
             Pressed::LeaveOut => {
                 let Some(need) = b.needs.get(b.chosen) else { return };
                 let references = need.references.clone();

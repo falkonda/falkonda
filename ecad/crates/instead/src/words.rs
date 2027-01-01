@@ -199,6 +199,10 @@ pub fn figures(text: &str) -> Vec<Figure> {
         let number: String = chars[from..i].iter().collect();
         let Ok(number) = number.trim_end_matches('.').parse::<f64>() else { continue };
         let mut at = i;
+        // `200-mA`, but not `2.7-3.6V`.
+        if chars.get(at) == Some(&'-') && chars.get(at + 1).is_some_and(|c| c.is_alphabetic()) {
+            at += 1;
+        }
         while chars.get(at) == Some(&' ') {
             at += 1;
         }
