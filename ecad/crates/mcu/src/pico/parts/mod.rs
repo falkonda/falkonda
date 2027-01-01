@@ -585,6 +585,16 @@ impl Parts {
         .inspect(|_| self.is_new |= !self.is_quiet)
     }
 
+    /// The memory of the USB port, byte by byte, as the chip's own program for copying goes through it.
+    pub fn usb_byte(&self, at: u32) -> u8 {
+        self.usb.read_memory(at & 0xFFC).to_le_bytes()[at as usize & 3]
+    }
+
+    /// Packets come this way, never what steers the port, so nobody has to be woken.
+    pub fn set_usb_byte(&mut self, at: u32, byte: u8) {
+        self.usb.write_memory(at & 0xFFF, &[byte], 0);
+    }
+
     pub fn write(&mut self, at: u32, size: u32, value: u32, which: usize, now: u64) -> bool {
         self.is_new = true;
         let place = at >> 14;

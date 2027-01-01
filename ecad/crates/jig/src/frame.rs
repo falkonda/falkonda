@@ -476,6 +476,17 @@ impl Frame {
         [&self.base, &self.plate, &self.lid, &self.gauge]
     }
 
+    /// The board, as it lies in the frame.
+    pub fn outline(&self) -> &PolySet {
+        &self.board
+    }
+
+    /// Of the frame: where the lines between its rods cross.
+    pub fn middle(&self) -> Pt {
+        let r = self.plate.slabs[0].area.bounds();
+        pt((r.min.x + r.max.x) / 2, (r.min.y + r.max.y) / 2)
+    }
+
     /// Parts that are in the way of the frame, or nearer to it than this many millimetres, and where it touches
     /// the board though it should not.
     pub fn touches(&self, board: &Board, near: f64) -> Vec<String> {

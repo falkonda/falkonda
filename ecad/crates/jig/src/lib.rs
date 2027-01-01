@@ -5,7 +5,11 @@
 
 mod bumps;
 mod frame;
+#[allow(dead_code)]
+mod judge;
 mod stack;
+mod tester;
 
 pub use frame::{Ask, Frame, Held, Needle, Needles, Stands};
 pub use stack::{Printed, Slab};
+pub use tester::{Channel, Divider, Seen, Tester, Wants, reference};
