@@ -20,7 +20,7 @@ pub fn shorter(report: &str) -> String {
             if let (true, Some(last)) = (is_ours && calls > 0, out.last_mut()) {
                 last.push_str(&format!(" at {place}"));
             }
-        } else if !line.trim().is_empty() {
+        } else if !line.trim().is_empty() && !line.contains("`RUST_BACKTRACE=") {
             out.push(line.trim_end().to_owned());
         }
     }

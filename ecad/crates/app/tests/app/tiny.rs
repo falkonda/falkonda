@@ -239,7 +239,7 @@ fn a_problem_can_be_told() {
     let mut p = at_board(&file);
     p.app.run(Command::About);
     p.wait(0.1);
-    p.clicks_button("Report a problem");
+    p.clicks_button("problem");
     let page = p.app.requests.iter().find_map(|r| match r {
         Request::Show(page) => Some(page.to_string_lossy().into_owned()),
         _ => None,

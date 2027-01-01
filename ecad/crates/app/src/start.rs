@@ -227,7 +227,10 @@ fn asks(problem: &str, letter: &Letter) -> String {
          everybody can read it then.\n"
     );
     for (name, value) in letter.along() {
-        let _ = write!(text, "\n{name}: {value}");
+        let _ = match value.contains('\n') {
+            true => write!(text, "\n\n{name}:\n{value}"),
+            false => write!(text, "\n{name}: {value}"),
+        };
     }
     text
 }
