@@ -142,7 +142,7 @@ ecad: tools for KiCad boards and schematics
                                 without a graphics card. Nothing is changed
   ecad import FILE [FOLDER]     make a project of a design from another program: Altium, Eagle,
                                 Allegro, OrCAD, PADS, DipTrace, CADSTAR (.cpa, .csa), P-CAD
-                                (.pcb and .sch as ASCII), or EasyEDA
+                                (.pcb and .sch as ASCII), LTspice (.asc), or EasyEDA
                                 (.epro, .epro2, or the .json files that EasyEDA Standard exports,
                                 or a zip of them).
                                 Also Gerber files with their drill files, or ODB++: one of them, their folder,
@@ -383,7 +383,7 @@ ecad: tools for KiCad boards and schematics
   ecad parts find WORDS...      look for a part in all libraries, also those inside the program
       --footprints  --project FOLDER
   ecad parts add FILE...        add parts from zips of part sites, and libraries of KiCad, Altium,
-                                Eagle, EasyEDA, PADS, DipTrace, CADSTAR and P-CAD
+                                Eagle, EasyEDA, PADS, DipTrace, CADSTAR, P-CAD and LTspice
       --replace                 instead of parts with the same name
       --to FOLDER               and not to the library of your own
   ecad parts read SHEET.pdf...  make parts from data sheets alone: symbol, footprint, 3D body

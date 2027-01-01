@@ -518,7 +518,11 @@ impl<'a> Flattener<'a> {
         let words = Words::new(&card.items);
         let kind = card.name.as_bytes()[0];
         match kind {
-            b'r' | b'c' | b'l' => self.passive(frame, card, &words, kind),
+            b'r' => self.passive(frame, card, &words, kind),
+            b'c' | b'l' => {
+                let element = self.passive(frame, card, &words, kind)?;
+                self.real(frame, &words, element)
+            }
             b'k' => self.coupling(frame, card, &words),
             b'i' if matches!(words.text(2), "tbl" | "table") => {
                 // A current that depends on its own voltage, in LTspice.
@@ -537,11 +541,8 @@ impl<'a> Flattener<'a> {
                     b'v' => Kind::VoltageSource(source),
                     _ => Kind::CurrentSource(source),
                 };
-                let mut element = self.finish(frame, card, &words, kind, &nodes, None)?;
-                if matches!(element.kind, Kind::VoltageSource(_)) {
-                    self.losses(&mut element);
-                }
-                Ok(element)
+                let element = self.finish(frame, card, &words, kind, &nodes, None)?;
+                self.real(frame, &words, element)
             }
             b'b' => {
                 let nodes = words.nodes(2)?;
@@ -769,51 +770,84 @@ impl<'a> Flattener<'a> {
         for flag in flags {
             element.settings.0.insert(flag.to_string(), Setting::Flag);
         }
-        self.losses(&mut element);
         Ok(element)
     }
 
-    /// The losses that LTspice writes at a capacitor, a coil or a source (`Rser`, `Lser`, `Rpar`, `Cpar`,
-    /// `RLshunt`) become parts of their own.
-    fn losses(&mut self, element: &mut Element) {
-        let settings = element.settings.clone();
-        let given = |name: &str| settings.get(name).filter(|&value| value != 0.0);
-        let (own, a, b) = (element.name.clone(), element.nodes[0], element.nodes[1]);
-        let place = element.place.clone();
-        let mut add = |name: &str, kind: Kind, setting: &str, value: f64, nodes: [usize; 2]| {
-            let mut settings = Settings::default();
-            settings.set(setting, value);
-            self.extra.push(Element {
-                name: format!("{own}#{name}"),
-                kind,
-                nodes: nodes.to_vec(),
-                model: None,
-                settings,
-                place: place.clone(),
-            });
+    /// What a real part has beside its value: LTspice takes it from the line of the part, as in
+    /// `C1 out 0 10u Rser=5m`. In series are `Rser` and `Lser`, around it all `Cpar` and at a coil
+    /// `Rpar`. At a capacitor `Rpar` is what leaks through it, so it is behind the two in series.
+    fn real(&mut self, frame: usize, words: &Words, mut element: Element) -> Result<Element, String> {
+        if !self.scopes.dialect.ltspice {
+            return Ok(element);
+        }
+        let mut of = |name: &str| -> Result<Option<f64>, String> {
+            let Some(value) = words.named(name) else { return Ok(None) };
+            element.settings.0.remove(name);
+            Ok(Some(self.number(frame, value)?).filter(|v| *v != 0.0))
         };
-        if let Some(value) = given("cpar") {
-            add("cpar", Kind::Capacitor, "c", value, [a, b]);
-        }
-        let is_coil = matches!(element.kind, Kind::Inductor);
-        let mut end = b;
-        for name in ["rser", "lser"] {
-            let Some(value) = given(name) else { continue };
-            let inner = self.names.node(0, &format!("{own}#{name}"));
-            let (kind, setting) = match name {
-                "rser" => (Kind::Resistor, "r"),
-                _ => (Kind::Inductor, "l"),
+        let [rser, lser, shunt, rpar, cpar] = [of("rser")?, of("lser")?, of("rlshunt")?, of("rpar")?, of("cpar")?];
+        let count = element.settings.or("m", 1.0);
+        let whole = [element.nodes[0], element.nodes[1]];
+        let outside = |t: &(usize, usize), at: usize| *t == (at, 0);
+        let (at, name, place) = (self.elements.len(), element.name.clone(), element.place.clone());
+        let mut add = |what: &str, nodes: [usize; 2], value: f64| {
+            let (kind, key, value) = match what.as_bytes()[0] {
+                b'r' => (Kind::Resistor, "r", value / count),
+                b'l' => (Kind::Inductor, "l", value / count),
+                _ => (Kind::Capacitor, "c", value * count),
             };
-            add(name, kind, setting, value, [inner, end]);
-            if let Some(shunt) = given("rlshunt").filter(|_| name == "lser") {
-                add("rlshunt", Kind::Resistor, "r", shunt, [inner, end]);
+            let mut settings = Settings::default();
+            settings.set(key, value);
+            let name = format!("{name}#{what}");
+            self.extra.push(Element { name, kind, nodes: nodes.to_vec(), model: None, settings, place: place.clone() });
+            self.cards.len() + self.extra.len() - 1
+        };
+        let mut chain: Vec<usize> = Vec::new();
+        let mut from = whole[0];
+        for (what, value) in [("rser", rser), ("lser", lser)] {
+            let Some(value) = value else { continue };
+            self.names.nodes.push(format!("{name}#{what}"));
+            let to = self.names.nodes.len() - 1;
+            chain.push(add(what, [from, to], value));
+            if let Some(shunt) = shunt.filter(|_| what == "lser") {
+                let beside = add("rlshunt", [from, to], shunt);
+                if chain.len() == 1 {
+                    chain.push(beside);
+                }
             }
-            end = inner;
+            from = to;
         }
-        if let Some(value) = given("rpar") {
-            add("rpar", Kind::Resistor, "r", value, [a, if is_coil { b } else { end }]);
+        element.nodes[0] = from;
+        let leaks = matches!(element.kind, Kind::Capacitor) && !chain.is_empty();
+        let mut around = Vec::new();
+        let mut inside = Vec::new();
+        if let Some(value) = rpar {
+            if leaks {
+                inside.push(add("rpar", [from, whole[1]], value));
+            } else {
+                around.push(add("rpar", whole, value));
+            }
         }
-        element.nodes[1] = end;
+        around.extend(cpar.map(|value| add("cpar", whole, value)));
+        // The current into a pin of a subcircuit goes through what is outside now.
+        for port in &mut self.names.ports {
+            if chain.is_empty() && around.is_empty() && inside.is_empty() {
+                break;
+            }
+            let ends = [port.terminals.iter().any(|t| outside(t, at)), port.terminals.contains(&(at, 1))];
+            if ends[0] && !chain.is_empty() {
+                port.terminals.retain(|t| !outside(t, at));
+                let first = if rser.is_some() { &chain[..1] } else { &chain[..] };
+                port.terminals.extend(first.iter().map(|i| (*i, 0)));
+            }
+            for (end, _) in ends.iter().enumerate().filter(|(_, is_there)| **is_there) {
+                port.terminals.extend(around.iter().map(|i| (*i, end)));
+            }
+            if ends[1] {
+                port.terminals.extend(inside.iter().map(|i| (*i, 1)));
+            }
+        }
+        Ok(element)
     }
 
     /// A resistor, capacitor or inductor whose value depends on the circuit.

@@ -2212,6 +2212,7 @@ dependencies = [
  "ecad-geom",
  "ecad-gerber",
  "ecad-import",
+ "ecad-ltspice",
  "ecad-pads",
  "ecad-pcad",
  "ecad-save",
@@ -2410,6 +2411,14 @@ dependencies = [
  "ecad-save",
  "serde_json",
  "uuid",
+]
+
+[[package]]
+name = "ecad-ltspice"
+version = "0.2.0"
+dependencies = [
+ "ecad-geom",
+ "ecad-import",
 ]
 
 [[package]]
