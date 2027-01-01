@@ -16,7 +16,7 @@ fn main() {
         player.push(&(made..until).map(|i| [of(i); 2]).collect::<Vec<_>>(), 1.0);
         made = until;
         if let Some(why) = player.trouble() {
-            return eprintln!("No sound: {why}");
+            return eprintln!("No sound: {}", why.english());
         }
     }
 }

@@ -1727,6 +1727,7 @@ name = "ecad-mcu"
 version = "0.2.0"
 dependencies = [
  "aes",
+ "ecad-say",
  "flate2",
  "md-5",
  "num-bigint",
@@ -1991,6 +1992,7 @@ dependencies = [
  "ecad-geom",
  "ecad-poly",
  "ecad-rules",
+ "ecad-say",
  "ecad-sexpr",
  "ecad-shape",
  "rayon",

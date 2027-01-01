@@ -57,7 +57,7 @@ pub enum Fault {
 }
 
 impl Fault {
-    pub(super) fn said(self) -> Said {
+    pub fn said(self) -> Said {
         match self {
             Fault::Instruction => say!("There is no instruction"),
             Fault::Address(to) => say!("Nothing is at the address {to:#x}, asked for"),

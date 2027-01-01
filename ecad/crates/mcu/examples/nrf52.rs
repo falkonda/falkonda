@@ -14,7 +14,7 @@ fn main() {
     let firmware = open(file.as_ref()).unwrap_or_else(|e| panic!("{e}"));
     let name = std::env::var("CHIP").unwrap_or("nRF52840".to_owned()).to_uppercase();
     let chip = Chip::of(&name).expect("a chip");
-    let mut core = chip.start(&firmware, Some(32e6)).unwrap_or_else(|e| panic!("{e}"));
+    let mut core = chip.start(&firmware, Some(32e6)).unwrap_or_else(|e| panic!("{}", e.english()));
     let shows = std::env::var("PINS").is_ok();
     core.watch(if shows { (1 << 48) - 1 } else { 0 });
     // Places at which it tells of the first registers: `AT=1a9c0,1a990`.

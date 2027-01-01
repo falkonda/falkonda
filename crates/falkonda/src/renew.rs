@@ -80,7 +80,7 @@ impl Renewal for Renews {
             engine::Step::Found(_) => Step::Found(v()), engine::Step::Coming(_, s) => Step::Coming(v(), *s), engine::Step::Ready(_) => Step::Ready(v()),
             // a version for testers is ahead of the first one that is out: nothing is wrong then
             engine::Step::Failed { why, .. } if why.starts_with(NONE) => Step::Newest,
-            engine::Step::Failed { why, .. } => Step::Failed(why.clone()),
+            engine::Step::Failed { why, .. } => Step::Failed(why.english().to_owned()),
         };
         let place = &self.it.place;
         let t = Tidings { step: shown, size: new.as_ref().map_or(0, |r| (r.bytes / 1_000_000).max(1)), looked: self.it.looked(), before: place.before().map(|v| v.to_string()), left: self.it.left().map(|v| v.to_string()), notes: new.or_else(|| place.news()).as_ref().map(notes) };
@@ -102,7 +102,7 @@ impl Renewal for Renews {
         if let Err(e) = self.it.place.open(&file) { ecad_app::start::report(&format!("The other version could not be opened: {e}")); }
     }
     fn shown(&mut self) { self.it.shown(); }
-    fn greeting(&mut self) -> Option<String> { self.it.greeting() }
+    fn greeting(&mut self) -> Option<String> { self.it.greeting().map(String::from) }
     fn page(&self) -> &'static str { PAGE }
 }
 
