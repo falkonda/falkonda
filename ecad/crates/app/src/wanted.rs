@@ -430,7 +430,7 @@ impl Wanted {
         let w = row.w / 2.0;
         for (never, label) in [(false, say!("Where they help")), (true, say!("Never"))] {
             let place = row.cut_left(w).inset(2.0, 0.0);
-            if ui.button(&say!("short vias {label}"), place, label, now.never == never) && now.never != never {
+            if ui.button(&ecad_say::plain!("short vias {}", label.english()), place, label, now.never == never) && now.never != never {
                 set(ShortVias { never, ..now.clone() });
             }
         }

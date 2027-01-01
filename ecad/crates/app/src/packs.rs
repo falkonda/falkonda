@@ -65,14 +65,14 @@ enum Field {
 }
 
 impl Field {
-    fn name(self) -> Said {
+    fn name(self) -> String {
         match self {
-            Field::Address => say!("pack address"),
-            Field::Name => say!("pack name"),
-            Field::By => say!("pack by"),
-            Field::Maker => say!("part maker"),
-            Field::Sheet => say!("part sheet"),
-            Field::What => say!("part is"),
+            Field::Address => "pack address".to_owned(),
+            Field::Name => "pack name".to_owned(),
+            Field::By => "pack by".to_owned(),
+            Field::Maker => "part maker".to_owned(),
+            Field::Sheet => "part sheet".to_owned(),
+            Field::What => "part is".to_owned(),
         }
     }
 }

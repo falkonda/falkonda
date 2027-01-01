@@ -8050,2338 +8050,2338 @@ On the board
 ~ Auf der Leiterplatte
 
 Power symbol
-?
+~ Versorgungssymbol
 
 Open this sheet
-?
+~ Dieses Blatt öffnen
 
 page {1}
-?
+~ Seite {1}
 
 Page
-?
+~ Seite
 
 Sheet
-?
+~ Blatt
 
 Goes to
-?
+~ Führt zu
 
 Power symbols
-?
+~ Versorgungssymbole
 
 Sheets
-?
+~ Blätter
 
 Nets in it
-?
+~ Netze darin
 
 Bus
-?
+~ Bus
 
 Belongs to
-?
+~ Gehört zu
 
 Bus line
-?
+~ Buslinie
 
 Wire
-?
+~ Leitung
 
 Way into a bus
-?
+~ Weg in einen Bus
 
 Junction
-?
+~ Verbindungspunkt
 
 Stays unconnected
-?
+~ Bleibt unverbunden
 
 Sheet pin
-?
+~ Blatt-Pin
 
 Inside the sheet
-?
+~ Im Blatt
 
 Rule area
-?
+~ Regelbereich
 
 input
-?
+~ Eingang
 
 output
-?
+~ Ausgang
 
 both ways
-?
+~ bidirektional
 
 three states
-?
+~ Tri-State
 
 passive
-?
+~ passiv
 
 free
-?
+~ frei
 
 not specified
-?
+~ nicht angegeben
 
 power input
-?
+~ Versorgungseingang
 
 power output
-?
+~ Versorgungsausgang
 
 open collector
-?
+~ offener Kollektor
 
 open emitter
-?
+~ offener Emitter
 
 not connected inside
-?
+~ innen nicht verbunden
 
 # ---- pairs
 
 FR4, as nothing else is said
-?
+~ FR4, da nichts anderes angegeben ist
 
 what is usual for it
-?
+~ was dafür üblich ist
 
 {1} was good already
-?
+~ {1} war schon gut
 
 {1} stays as it was, as {but}
-?
+~ {1} bleibt, wie es war. Grund: {but}
 
 . Not all of it, as {b}
-?
+~ . Nicht ganz, Grund: {b}
 
 {1}: {2}. Before: {3}{more}
-?
+~ {1}: {2}. Vorher: {3}{more}
 
 {good} of {1} pairs are good now
-?
+~ {good} von {1} Paaren sind jetzt gut
 
 , {better} are better
-?
+~ , {better} sind besser
 
 there was no room
-?
+~ es war kein Platz
 
 , {left} stay as they were. One of them because {why}
-?
+~ , {left} bleiben, wie sie waren. Bei einem davon der Grund: {why}
 
 The board was changed meanwhile, so its pairs were left as they are
-?
+~ Die Leiterplatte wurde inzwischen geändert, deshalb wurden ihre Paare gelassen, wie sie waren
 
 You were moving something, so the pairs were left as they are
-?
+~ Sie waren gerade dabei, etwas zu verschieben, deshalb wurden die Paare gelassen, wie sie waren
 
 This program has a fault there, so nothing was changed
-?
+~ Dieses Programm hat dort einen Fehler, deshalb wurde nichts geändert
 
 That did not work: {e}
-?
+~ Das hat nicht geklappt: {e}
 
 Laying teeth where a line falls behind
-?
+~ Zähne werden gelegt, wo eine Leitung zurückbleibt
 
 Mend pairs
-?
+~ Paare verbessern
 
 Leading it in a slight zigzag
-?
+~ Es wird in leichtem Zickzack geführt
 
 it is gone
-?
+~ Es ist weg
 
 Zigzag over the glass
-?
+~ Zickzack über das Glas
 
 {name} is not connected all the way yet
-?
+~ {name} ist noch nicht ganz verbunden
 
 {name} stays as it was, as {but}
-?
+~ {name} bleibt, wie es war. Grund: {but}
 
 {name}: {1} mm go in a zigzag now. The glass adds {2} instead of {3}, and both lines are {4} mm longer
-?
+~ {name}: {1} mm verlaufen jetzt im Zickzack. Das Glas macht {2} statt {3} aus, und beide Leitungen sind {4} mm länger
 
 Say first how the board is built, as no usual stack is known for so many layers
-?
+~ Geben Sie zuerst an, wie die Leiterplatte aufgebaut ist, denn für so viele Lagen ist kein üblicher Lagenaufbau bekannt
 
 Material of the board
-?
+~ Material der Leiterplatte
 
 Set. Fast tracks may need another width now, which Signals and radio noise and the rules tell
-?
+~ Eingestellt. Schnelle Leiterbahnen brauchen jetzt vielleicht eine andere Breite. „Signale und Funkstörungen“ und die Regeln sagen es
 
 Turn the board against the glass
-?
+~ Leiterplatte gegen das Glas drehen
 
 The board lies along the glass again
-?
+~ Die Leiterplatte liegt wieder am Glas entlang
 
 A remark beside the board and in the drawing asks for it. Say it in your order too, as some factories want more money for it
-?
+~ Ein Hinweis neben der Leiterplatte und in der Zeichnung verlangt es. Geben Sie es auch in der Bestellung an, denn manche Hersteller verlangen dafür mehr Geld
 
 Following each pair from chip to chip…
-?
+~ Jedes Paar wird von Chip zu Chip verfolgt …
 
 No pair on this board has tracks yet. Two nets are a pair if their names end in + and −, P and N or DP and DM.
-?
+~ Auf dieser Leiterplatte hat noch kein Paar Leiterbahnen. Zwei Netze sind ein Paar, wenn ihre Namen auf + und −, P und N oder DP und DM enden.
 
 {1} to {2}, {3} mm
-?
+~ {1} bis {2}, {3} mm
 
 Its lines don't lead from one part to the same other one yet. Connect both first.
-?
+~ Seine Leitungen führen noch nicht von einem Bauteil zum selben anderen. Verbinden Sie zuerst beide.
 
 How fast it is, in Gbit/s
-?
+~ Wie schnell es ist, in Gbit/s
 
 , {1} of {2}
-?
+~ , {1} von {2}
 
 {1}{count}…
-?
+~ {1}{count} …
 
 Mend it where it happens
-?
+~ Dort verbessern, wo es entsteht
 
 Mend it against that rule
-?
+~ Gegen diese Regel verbessern
 
 Being behind all the way mostly does more harm than teeth that are a little longer. The check will name the rule.
-?
+~ Den ganzen Weg zurückzuliegen schadet meist mehr als etwas längere Zähne. Die Prüfung wird die Regel nennen.
 
 Where a line falls behind
-?
+~ Wo eine Leitung zurückbleibt
 
 click to look there
-?
+~ Klick führt hin
 
 {1} by {2}
-?
+~ {1}, um {2}
 
 The glass in the board
-?
+~ Das Glas in der Leiterplatte
 
 Laying it over 400 boards…
-?
+~ Es wird auf 400 Leiterplatten gelegt …
 
 Lead it in a slight zigzag
-?
+~ In leichtem Zickzack führen
 
 The factory turns the board by {angle}°
-?
+~ Der Hersteller dreht die Leiterplatte um {angle}°
 
 Minus line behind, green before
-?
+~ Minusleitung zurück, grün vorher
 
 How far the minus line is behind
-?
+~ Wie weit die Minusleitung zurückliegt
 
 {t} mm: together
-?
+~ {t} mm: gleichauf
 
 {t} mm: {1} {2}
-?
+~ {t} mm: {1} {2}
 
 all {1} fine
-?
+~ alle {1} gut
 
 {bad} of {1} not fine
-?
+~ {bad} von {1} nicht gut
 
 All pairs, the worst first
-?
+~ Alle Paare, die schlechtesten zuerst
 
 Mend all {late} that are behind
-?
+~ Alle {late} zurückliegenden verbessern
 
 {1} at the end
-?
+~ {1} am Ende
 
 {1} on the way
-?
+~ {1} unterwegs
 
 {1} by glass
-?
+~ {1} durch das Glas
 
 fine
-?
+~ gut
 
 What the board is made of
-?
+~ Woraus die Leiterplatte besteht
 
 Material
-?
+~ Material
 
 Glass
-?
+~ Glas
 
 loss {1}, εr {2}
-?
+~ Verlust {1}, εr {2}
 
 threads {1} mm apart
-?
+~ Fäden {1} mm auseinander
 
 {1} µm rough
-?
+~ {1} µm rau
 
 A choice is written into the board, for the factory too. Undo takes it back. Loss and εr are for 10 GHz.
-?
+~ Eine Auswahl wird in die Leiterplatte geschrieben, auch für den Hersteller. Rückgängig nimmt sie zurück. Verlust und εr gelten für 10 GHz.
 
 # ---- panels
 
 Drop a design to open it, parts to add them, a drawing for the board's edge, or a whole folder
-?
+~ Ziehen Sie einen Entwurf hierher, um ihn zu öffnen, Bauteile, um sie hinzuzufügen, eine Zeichnung für den Rand der Leiterplatte oder einen ganzen Ordner
 
 Ctrl K
-?
+~ Strg K
 
 Part, net or command
-?
+~ Bauteil, Netz oder Befehl
 
 Search
-?
+~ Suchen
 
 Board
-?
+~ Leiterplatte
 
 To connect
-?
+~ Zu verbinden
 
 Board so far
-?
+~ Leiterplatte bisher
 
 It is still being made.
-?
+~ Sie wird noch erstellt.
 
 Begin with a part from the list on the left.
-?
+~ Beginnen Sie mit einem Bauteil aus der Liste links.
 
 The parts come from the schematic.
-?
+~ Die Bauteile kommen aus dem Schaltplan.
 
 Click anything to see and change it.
-?
+~ Klicken Sie etwas an, um es zu sehen und zu ändern.
 
 {done} of {count} done
-?
+~ {done} von {count} erledigt
 
 Grid {1}
-?
+~ Raster {1}
 
 {n} to connect
-?
+~ {n} zu verbinden
 
 Opening {name}
-?
+~ {name} wird geöffnet
 
 Find a part, value, net or command
-?
+~ Bauteil, Wert, Netz oder Befehl suchen
 
 Nothing found.
-?
+~ Nichts gefunden.
 
 Try a part like R1, a net like GND, or a word like wire.
-?
+~ Versuchen Sie ein Bauteil wie R1, ein Netz wie GND oder ein Wort wie Leitung.
 
 # ---- parts
 
 {what}, unit {1} of {reference}
-?
+~ {what}, Einheit {1} von {reference}
 
 {reference}  {what}
-?
+~ {reference}  {what}
 
 Pin {shown} has no pad in this footprint. Choose another footprint.
-?
+~ Pin {shown} hat in diesem Footprint kein Pad. Wählen Sie einen anderen Footprint.
 
 {n} pins have no pad in this footprint: {shown}. Choose another one.
-?
+~ {n} Pins haben in diesem Footprint kein Pad: {shown}. Wählen Sie einen anderen.
 
 {n} pins have no pad in this footprint: {shown} and more. Choose another one.
-?
+~ {n} Pins haben in diesem Footprint kein Pad: {shown} und weitere. Wählen Sie einen anderen.
 
 This part cannot be used: {e}
-?
+~ Dieses Bauteil lässt sich nicht verwenden: {e}
 
 Place {1}
-?
+~ {1} platzieren
 
 {title}   Click to place it   {turn} turns, {flip} mirrors, Esc ends
-?
+~ {title}   Klick platziert es   {turn} dreht, {flip} spiegelt, Esc beendet
 
 Find a part or a block, such as LM358, 10k 0603 or 12V to 3.3V 1A
-?
+~ Bauteil oder Block suchen, z. B. LM358, 10k 0603 oder 12V to 3.3V 1A
 
 Find a power symbol, such as GND or +3V3
-?
+~ Versorgungssymbol suchen, zum Beispiel GND oder +3V3
 
 Find a footprint, such as 0603 or SOIC-8
-?
+~ Footprint suchen, zum Beispiel 0603 oder SOIC-8
 
 Make by hand
-?
+~ Selbst erstellen
 
 Add from file
-?
+~ Aus Datei hinzufügen
 
 From file
-?
+~ Aus Datei
 
 Waiting for the datasheet of {coming}
-?
+~ Warten auf das Datenblatt von {coming}
 
 Find its datasheet
-?
+~ Datenblatt suchen
 
 Not here? Drop its file on the window
-?
+~ Nicht dabei? Ziehen Sie die Datei auf das Fenster
 
 This is an address
-?
+~ Das ist eine Adresse
 
 Reading the libraries
-?
+~ Die Bibliotheken werden gelesen
 
 No libraries on this computer
-?
+~ Keine Bibliotheken auf diesem Computer
 
 If a pack of parts is there, all its parts can be found here. Only those that you take are loaded.
-?
+~ Liegt dort ein Bauteilpaket, sind alle seine Bauteile hier zu finden. Nur die, die Sie nehmen, werden geladen.
 
 Add the pack
-?
+~ Paket hinzufügen
 
 Drop a file with it on the window: a part, its datasheet or a pack of parts. Or paste the address of a pack above.
-?
+~ Ziehen Sie eine Datei damit auf das Fenster: ein Bauteil, sein Datenblatt oder ein Bauteilpaket. Oder fügen Sie oben die Adresse eines Pakets ein.
 
 Its datasheet is enough. Save the PDF, and the part is made from it: symbol, footprint and 3D body.
-?
+~ Sein Datenblatt genügt. Speichern Sie das PDF, und das Bauteil wird daraus erstellt: Symbol, Footprint und 3D-Körper.
 
 Ready circuit
-?
+~ Fertige Schaltung
 
 Block
-?
+~ Block
 
 {n} in this design
-?
+~ {n} in diesem Entwurf
 
 This part cannot be loaded: {e}
-?
+~ Dieses Bauteil lässt sich nicht laden: {e}
 
 Looking for the pack
-?
+~ Das Paket wird gesucht
 
 Loading, then it is yours
-?
+~ Wird geladen, dann gehört es Ihnen
 
 Loading
-?
+~ Wird geladen
 
 {n} in {units} units, placed one after the other
-?
+~ {n} in {units} Einheiten, nacheinander platziert
 
 Library
-?
+~ Bibliothek
 
 Source
-?
+~ Quelle
 
 Checked
-?
+~ Geprüft
 
 Every pin has a pad
-?
+~ Jeder Pin hat ein Pad
 
 Order as
-?
+~ Bestellen als
 
 KiCad's libraries were not found on this computer, so only the ones that this design has are listed.
-?
+~ Die KiCad-Bibliotheken wurden auf diesem Computer nicht gefunden, deshalb stehen hier nur die dieses Entwurfs.
 
 # ---- pins
 
 This needs the board and its schematic side by side
-?
+~ Dafür müssen Leiterplatte und Schaltplan nebeneinanderliegen
 
 Place the parts first. Where they are decides which pins are best
-?
+~ Platzieren Sie zuerst die Bauteile. Wo sie sind, entscheidet, welche Pins die besten sind
 
 It knows STM32, RP2040, RP2350, ESP32, nRF52 and ATmega328
-?
+~ Es kennt STM32, RP2040, RP2350, ESP32, nRF52 und ATmega328
 
 There is no processor here whose pins the app knows. {known}
-?
+~ Hier ist kein Prozessor, dessen Pins das Programm kennt. {known}
 
 The project was closed meanwhile
-?
+~ Das Projekt wurde inzwischen geschlossen
 
 The schematic was not changed: {e}
-?
+~ Der Schaltplan wurde nicht geändert: {e}
 
 Remove tracks to old pins
-?
+~ Leiterbahnen zu alten Pins entfernen
 
 The old tracks could not be removed: {e}
-?
+~ Die alten Leiterbahnen konnten nicht entfernt werden: {e}
 
 The pins could not be compared
-?
+~ Die Pins konnten nicht verglichen werden
 
 Most jobs can be done by many pins. From the right ones, tracks are short and don't cross
-?
+~ Die meisten Aufgaben können viele Pins übernehmen. Von den richtigen aus sind die Leiterbahnen kurz und kreuzen sich nicht
 
 With better pins
-?
+~ Mit besseren Pins
 
 Looking for better pins…
-?
+~ Bessere Pins werden gesucht …
 
 Change this pin
-?
+~ Diesen Pin ändern
 
 Change these {count} pins
-?
+~ Diese {count} Pins ändern
 
 Write them for the program
-?
+~ Für das Programm schreiben
 
 The pins could not be written: {e}
-?
+~ Die Pins konnten nicht geschrieben werden: {e}
 
 pins.h and pins.py are in the folder “{FOLDER}” next to the board
-?
+~ pins.h und pins.py liegen im Ordner „{FOLDER}“ neben der Leiterplatte
 
 Changed in the schematic and on the board. The program has to know them too
-?
+~ Im Schaltplan und auf der Leiterplatte geändert. Auch das Programm muss sie kennen
 
 Changes the schematic and the board. Undo takes it back, in each of them
-?
+~ Ändert Schaltplan und Leiterplatte. Rückgängig nimmt es zurück, in jedem einzeln
 
 1 crossing
-?
+~ 1 Kreuzung
 
 {1} crossings
-?
+~ {1} Kreuzungen
 
 {1} mm and {crossings}
-?
+~ {1} mm und {crossings}
 
 {1} ({2}): nothing to gain
-?
+~ {1} ({2}): nichts zu gewinnen
 
 as nets that have tracks stay where they are
-?
+~ denn Netze mit Leiterbahnen bleiben, wo sie sind
 
 {1} ({2}) is on good pins: nothing to gain
-?
+~ {1} ({2}) liegt auf guten Pins: nichts zu gewinnen
 
 {1} ({2}), in straight lines:
-?
+~ {1} ({2}), in geraden Linien:
 
 {1} instead of {2}
-?
+~ {1} statt {2}
 
 {1}: {2} instead of {3}
-?
+~ {1}: {2} statt {3}
 
 {1} on {2}
-?
+~ {1} auf {2}
 
 Also nets with tracks, which are then laid again
-?
+~ Auch Netze mit Leiterbahnen, die dann neu verlegt werden
 
 # ---- plain
 
 Two sheets have the same name
-?
+~ Zwei Blätter haben denselben Namen
 
 Pin or wire beside the grid
-?
+~ Pin oder Leitung neben dem Raster
 
 Pin or label is not connected
-?
+~ Pin oder Netzbezeichner ist nicht verbunden
 
 Input gets no signal
-?
+~ Eingang bekommt kein Signal
 
 Nothing says where this supply comes from
-?
+~ Nichts sagt, woher diese Versorgung kommt
 
 Two pins with one number are on different nets
-?
+~ Zwei Pins mit derselben Nummer liegen an verschiedenen Netzen
 
 Hidden supply pin is joined twice, by a wire and by its name
-?
+~ Verborgener Versorgungspin ist doppelt verbunden, durch eine Leitung und durch seinen Namen
 
 Two pins work against each other
-?
+~ Zwei Pins arbeiten gegeneinander
 
 Sheet and page don't have the same connections
-?
+~ Blatt und Seite haben nicht dieselben Verbindungen
 
 Four wires meet in one point
-?
+~ Vier Leitungen treffen sich in einem Punkt
 
 Label lies on more than one wire
-?
+~ Netzbezeichner liegt auf mehr als einer Leitung
 
 Pin is marked as unused, but connected
-?
+~ Pin ist als unbenutzt markiert, aber verbunden
 
 “Not used” mark without a pin
-?
+~ Markierung „Nicht benutzt“ ohne Pin
 
 Label is not on a wire
-?
+~ Netzbezeichner liegt nicht auf einer Leitung
 
 Nothing else has the name of this label
-?
+~ Nichts anderes hat den Namen dieses Netzbezeichners
 
 Two names differ only in capital letters
-?
+~ Zwei Namen unterscheiden sich nur in Großbuchstaben
 
 Two supplies differ only in capital letters
-?
+~ Zwei Versorgungen unterscheiden sich nur in Großbuchstaben
 
 Label and supply differ only in capital letters
-?
+~ Netzbezeichner und Versorgung unterscheiden sich nur in Großbuchstaben
 
 Label for all sheets is there only once
-?
+~ Netzbezeichner für alle Blätter kommt nur einmal vor
 
 One name for this sheet and for all sheets
-?
+~ Derselbe Name für dieses Blatt und für alle Blätter
 
 One supply name for this sheet and for all sheets
-?
+~ Derselbe Versorgungsname für dieses Blatt und für alle Blätter
 
 Halves of one part have different footprints
-?
+~ Teile eines Bauteils haben verschiedene Footprints
 
 Halves of one part put a shared pin on different nets
-?
+~ Teile eines Bauteils legen einen gemeinsamen Pin an verschiedene Netze
 
 A bus has different lines on different sheets
-?
+~ Ein Bus hat auf verschiedenen Blättern verschiedene Leitungen
 
 One net has several names
-?
+~ Ein Netz hat mehrere Namen
 
 Net doesn't belong to the bus it is drawn on
-?
+~ Netz gehört nicht zu dem Bus, an dem es gezeichnet ist
 
 Two buses are joined that have no line in common
-?
+~ Zwei verbundene Busse haben keine gemeinsame Leitung
 
 A bus is joined to a single wire
-?
+~ Ein Bus ist mit einer einzelnen Leitung verbunden
 
 Ground pin is not on ground
-?
+~ Massepin liegt nicht an Masse
 
 Name of a pin looks like a list of pins
-?
+~ Name eines Pins sieht aus wie eine Liste von Pins
 
 Name of a field begins or ends with a space
-?
+~ Name eines Felds beginnt oder endet mit einem Leerzeichen
 
 Label without a name
-?
+~ Netzbezeichner ohne Namen
 
 Power symbol without a name
-?
+~ Versorgungssymbol ohne Namen
 
 Copies of a sheet give their parts the same names
-?
+~ Kopien eines Blatts geben ihren Bauteilen dieselben Namen
 
 Name of a part doesn't fit its sheet
-?
+~ Name eines Bauteils passt nicht zu seinem Blatt
 
 Pin leads to a pad that the footprint doesn't have
-?
+~ Pin führt zu einem Pad, das der Footprint nicht hat
 
 Connected pin has no pad on the footprint
-?
+~ Verbundener Pin hat kein Pad im Footprint
 
 Two pins lead to one pad
-?
+~ Zwei Pins führen zu einem Pad
 
 A pad is meant for a pin that is gone
-?
+~ Ein Pad gehört zu einem Pin, den es nicht mehr gibt
 
 Text with a variable that nobody knows
-?
+~ Text mit einer unbekannten Variablen
 
 Net class doesn't exist
-?
+~ Netzklasse gibt es nicht
 
 Model for the simulation has a fault
-?
+~ Modell für die Simulation hat einen Fehler
 
 Wire leads nowhere
-?
+~ Leitung führt nirgendwohin
 
 Symbol is not in the libraries
-?
+~ Symbol ist nicht in den Bibliotheken
 
 Symbol differs from the one in the library
-?
+~ Symbol weicht von dem in der Bibliothek ab
 
 Part of the team library is not released
-?
+~ Bauteil der Teambibliothek ist nicht freigegeben
 
 Footprint is not in the libraries
-?
+~ Footprint ist nicht in den Bibliotheken
 
 Footprint is none of those that the symbol wants
-?
+~ Footprint ist keiner von denen, die das Symbol verlangt
 
 Part has no number yet
-?
+~ Bauteil hat noch keine Nummer
 
 Part has more units than its symbol
-?
+~ Bauteil hat mehr Einheiten als sein Symbol
 
 A unit of this part is on no page
-?
+~ Eine Einheit dieses Bauteils ist auf keiner Seite
 
 Inputs of this part are on no page
-?
+~ Eingänge dieses Bauteils sind auf keiner Seite
 
 Pins of this part are on no page
-?
+~ Pins dieses Bauteils sind auf keiner Seite
 
 Supply pins of this part are on no page
-?
+~ Versorgungspins dieses Bauteils sind auf keiner Seite
 
 Halves of one part have different values
-?
+~ Teile eines Bauteils haben verschiedene Werte
 
 Two parts have the same name
-?
+~ Zwei Bauteile haben denselben Namen
 
 Wire and bus need a slanted entry between them
-?
+~ Leitung und Bus brauchen einen schrägen Anschluss dazwischen
 
 One end of a wire hangs free
-?
+~ Ein Ende einer Leitung hängt frei
 
 Symbol of a variant is not in the libraries
-?
+~ Symbol einer Variante ist nicht in den Bibliotheken
 
 Symbol of a variant has other pins
-?
+~ Symbol einer Variante hat andere Pins
 
 Power symbol {own}
-?
+~ Versorgungssymbol {own}
 
 {part}, hidden pin {number}{own}
-?
+~ {part}, verborgener Pin {number}{own}
 
 {part}, pin {number}{own}
-?
+~ {part}, Pin {number}{own}
 
 {part}, pin{own}
-?
+~ {part}, Pin{own}
 
 Label {label}
-?
+~ Netzbezeichner {label}
 
 Sheet pin {pin}
-?
+~ Blatt-Pin {pin}
 
 Sheet {sheet}
-?
+~ Blatt {sheet}
 
 Name of {rest}
-?
+~ Name von {rest}
 
 a pad
-?
+~ ein Pad
 
 pad {number}
-?
+~ Pad {number}
 
 {part}, {pad}
-?
+~ {part}, {pad}
 
 {part}, {pad}, {net}
-?
+~ {part}, {pad}, {net}
 
 Hole of {1}
-?
+~ Bohrung von {1}
 
 Text box {1}
-?
+~ Textfeld {1}
 
 Text {1}
-?
+~ Text {1}
 
 Text of {1}
-?
+~ Text von {1}
 
 Keep-out area {1}
-?
+~ Sperrfläche {1}
 
 The board
-?
+~ Die Leiterplatte
 
 Picture
-?
+~ Bild
 
 Area
-?
+~ Fläche
 
 Rectangle
-?
+~ Rechteck
 
 Polygon
-?
+~ Polygon
 
 Curve
-?
+~ Kurve
 
 Dimension
-?
+~ Bemaßung
 
 {what} without a net
-?
+~ {what} ohne Netz
 
 inner {n}
-?
+~ Innenlage {n}
 
 the front
-?
+~ der Vorderseite
 
 the back
-?
+~ der Rückseite
 
 the front print
-?
+~ dem vorderen Bestückungsdruck
 
 the back print
-?
+~ dem hinteren Bestückungsdruck
 
 the front mask
-?
+~ der vorderen Maske
 
 the back mask
-?
+~ der hinteren Maske
 
 the front paste
-?
+~ der vorderen Lötpaste
 
 the back paste
-?
+~ der hinteren Lötpaste
 
 the front glue
-?
+~ dem vorderen Kleber
 
 the back glue
-?
+~ dem hinteren Kleber
 
 the front room
-?
+~ der vorderen Abstandsfläche
 
 the back room
-?
+~ der hinteren Abstandsfläche
 
 the front assembly
-?
+~ dem vorderen Bestückungsplan
 
 the back assembly
-?
+~ dem hinteren Bestückungsplan
 
 the board edge
-?
+~ dem Platinenrand
 
 on {1}
-?
+~ auf {1}
 
 of {part} {on}
-?
+~ von {part} {on}
 
 # ---- plans
 
 {name}, I think
-?
+~ {name}, vermutlich
 
 Closed a small gap. 
-?
+~ Eine kleine Lücke geschlossen.
 
 Closed {n} small gaps. 
-?
+~ {n} kleine Lücken geschlossen.
 
 1 line closes nothing and is left out.
-?
+~ 1 Linie schließt nichts und wird weggelassen.
 
 {n} lines close nothing and are left out.
-?
+~ {n} Linien schließen nichts und werden weggelassen.
 
 Open the board first, then the drawing for its edge
-?
+~ Öffnen Sie zuerst die Leiterplatte, dann die Zeichnung für ihren Rand
 
 Click on the line that is the board, or on a hole to leave it out
-?
+~ Klicken Sie auf die Linie, die die Leiterplatte ist, oder auf ein Loch, um es wegzulassen
 
 This is the board
-?
+~ Das ist die Leiterplatte
 
 Click to take this line as the board
-?
+~ Klick nimmt diese Linie als Leiterplatte
 
 Click to leave this hole out
-?
+~ Klick lässt dieses Loch weg
 
 Click to cut this out
-?
+~ Klick schneidet das aus
 
 # ---- plots
 
 Current in {part}, pin {pin}
-?
+~ Strom in {part}, Pin {pin}
 
 Current in {part}
-?
+~ Strom in {part}
 
 Power of {part}
-?
+~ Leistung von {part}
 
 nothing was found
-?
+~ nichts gefunden
 
 # ---- plots_view
 
 At rest
-?
+~ In Ruhe
 
 Over time
-?
+~ Über die Zeit
 
 Frequencies
-?
+~ Frequenzen
 
 Sweep
-?
+~ Durchlauf
 
 {1}: {why}
-?
+~ {1}: {why}
 
 {1} and {more} more: {why}
-?
+~ {1} und {more} weitere: {why}
 
 The copper of the board…
-?
+~ Das Kupfer der Leiterplatte …
 
 {1} cases without a result
-?
+~ {1} Fälle ohne Ergebnis
 
 {1} cases
-?
+~ {1} Fälle
 
 Once all has settled. Click a line in the lists to find it on the page.
-?
+~ Wenn sich alles beruhigt hat. Klicken Sie eine Zeile der Listen an, um sie auf der Seite zu finden.
 
 How long
-?
+~ Wie lange
 
 From
-?
+~ Von
 
 To
-?
+~ Bis
 
 Goes in at
-?
+~ Geht hinein bei
 
 What changes
-?
+~ Was sich ändert
 
 Use {name}, which is selected
-?
+~ {name} nehmen, das ausgewählt ist
 
 Signal into {1}
-?
+~ Signal in {1}
 
 Up to
-?
+~ Bis zu
 
 Put a signal in at {1}
-?
+~ Signal bei {1} einspeisen
 
 Supplies, by their names
-?
+~ Versorgungen, nach ihren Namen
 
 Some nets have no path to ground, so each gets one of 1 TΩ.
-?
+~ Einige Netze haben keinen Weg nach Masse, deshalb bekommt jedes einen mit 1 TΩ.
 
 Usual models, as these have none
-?
+~ Übliche Modelle, da diese keines haben
 
 Nothing feeds this circuit. Click a wire on the page to give it a voltage.
-?
+~ Nichts speist diese Schaltung. Klicken Sie auf der Seite eine Leitung an, um ihr eine Spannung zu geben.
 
 Feeds {1}
-?
+~ Speist {1}
 
 Feed {1} with a voltage
-?
+~ {1} mit einer Spannung speisen
 
 As drawn
-?
+~ Wie gezeichnet
 
 Values
-?
+~ Werte
 
 Tolerances
-?
+~ Toleranzen
 
 no part here has a value that can be changed
-?
+~ kein Bauteil hier hat einen Wert, der sich ändern lässt
 
 Use {1}, which is selected
-?
+~ {1} nehmen, das ausgewählt ist
 
 Its values
-?
+~ Seine Werte
 
 Each part somewhere within its tolerance: resistors 1 %, capacitors 10 %, coils 20 %, or what its value or field Tolerance says.
-?
+~ Jedes Bauteil irgendwo in seiner Toleranz: Widerstände 1 %, Kondensatoren 10 %, Spulen 20 %, oder was sein Wert oder Feld Tolerance sagt.
 
 Beside the board, once there is one
-?
+~ Neben der Leiterplatte, sobald es eine gibt
 
 Beside the board, once it has tracks
-?
+~ Neben der Leiterplatte, sobald sie Leiterbahnen hat
 
 Beside the board, for values as drawn
-?
+~ Neben der Leiterplatte, für Werte wie gezeichnet
 
 Beside the same on its board
-?
+~ Neben demselben auf der Leiterplatte
 
 the same
-?
+~ dasselbe
 
 Shown
-?
+~ Gezeigt
 
 Selected on the page
-?
+~ Auf der Seite ausgewählt
 
 Click a wire or a part on the page to see it here.
-?
+~ Klicken Sie auf der Seite eine Leitung oder ein Bauteil an, um sie hier zu sehen.
 
 {a} to {b}
-?
+~ {a} bis {b}
 
 from {a}
-?
+~ ab {a}
 
 up to {b}
-?
+~ bis {b}
 
 Simulating. This follows each change of the schematic.
-?
+~ Wird simuliert. Das folgt jeder Änderung des Schaltplans.
 
 Click a wire on the page to see its voltage, or a part to see its current.
-?
+~ Klicken Sie auf der Seite eine Leitung an, um ihre Spannung zu sehen, oder ein Bauteil für seinen Strom.
 
 Gain
-?
+~ Verstärkung
 
 Phase
-?
+~ Phase
 
 Voltage
-?
+~ Spannung
 
 Power
-?
+~ Leistung
 
 {words}, on the board. Faint: without its copper
-?
+~ {words}, auf der Leiterplatte. Blass: ohne ihr Kupfer
 
 {words}, in the circuit
-?
+~ {words}, in der Schaltung
 
 {words}, on the board
-?
+~ {words}, auf der Leiterplatte
 
 On the board: {why}
-?
+~ Auf der Leiterplatte: {why}
 
 Working out the copper of the board. This takes a moment, once for each board.
-?
+~ Das Kupfer der Leiterplatte wird berechnet. Das dauert einen Moment, einmal je Leiterplatte.
 
 Show all
-?
+~ Alle zeigen
 
 {name} at {1}
-?
+~ {name} bei {1}
 
 {owner}, pin {pin}
-?
+~ {owner}, Pin {pin}
 
 Circuit
-?
+~ Schaltung
 
 {1}: {a} to {b}, from {2}
-?
+~ {1}: {a} bis {b}, von {2}
 
 # ---- power
 
 {name} is {new} now
-?
+~ {name} ist jetzt {new}
 
 Warmth
-?
+~ Wärme
 
 Lost voltage
-?
+~ Verlorene Spannung
 
 In its case, {1}
-?
+~ Im Gehäuse, {1}
 
 Powering the board up. Large boards take some seconds.
-?
+~ Die Leiterplatte wird eingeschaltet. Große Leiterplatten dauern einige Sekunden.
 
 Grey ones can't be simulated yet, so nobody knows how warm they get.
-?
+~ Graue lassen sich noch nicht simulieren, deshalb ist nicht bekannt, wie warm sie werden.
 
 Grey ones take nothing from this supply.
-?
+~ Graue nehmen nichts aus dieser Versorgung.
 
 Each part has the colour of its inside.
-?
+~ Jedes Bauteil hat die Farbe seines Inneren.
 
 Each part has the colour of what it is short of.
-?
+~ Jedes Bauteil hat die Farbe dessen, was ihm fehlt.
 
 See it in 3D
-?
+~ In 3D ansehen
 
 To look at
-?
+~ Zum Ansehen
 
 Warmest inside, all at their most
-?
+~ Innen am wärmsten, wenn alle das meiste nehmen
 
 What else ages, and when
-?
+~ Was sonst altert, und wann
 
 Power comes from
-?
+~ Strom kommt aus
 
 Supplies, at most
-?
+~ Versorgungen, höchstens
 
 Up after {1}
-?
+~ Da nach {1}
 
 Doesn't come up
-?
+~ Kommt nicht hoch
 
 Not quiet enough for {1}
-?
+~ Nicht ruhig genug für {1}
 
 {1} less at {2}
-?
+~ {1} weniger bei {2}
 
 Show where its voltage is lost
-?
+~ Zeigen, wo ihre Spannung verloren geht
 
 Takes up to {1} at first.
-?
+~ Nimmt anfangs bis zu {1} auf.
 
 Around the board
-?
+~ Um die Leiterplatte herum
 
 Air
-?
+~ Luft
 
 Wind from a fan
-?
+~ Wind von einem Lüfter
 
 {shown} at {part}
-?
+~ {shown} bei {part}
 
 {most} at most. The voltage is a guess
-?
+~ höchstens {most}. Die Spannung ist geschätzt
 
 {most} at most. The mains, 120 V in some countries
-?
+~ höchstens {most}. Das Stromnetz, in einigen Ländern 120 V
 
 {most} at most
-?
+~ höchstens {most}
 
 Steps of the current of {name}
-?
+~ Stromsprünge von {name}
 
 May shake by
-?
+~ Darf schwanken um
 
 How long capacitors last, always on
-?
+~ Wie lange Kondensatoren halten, immer eingeschaltet
 
 too hot
-?
+~ zu heiß
 
 In normal use, by the rule of Nippon Chemi-Con: twice as long for each 10 °C less, and never more than 15 years.
-?
+~ Bei üblichem Gebrauch, nach der Regel von Nippon Chemi-Con: je 10 °C weniger doppelt so lange, und nie mehr als 15 Jahre.
 
 Where it is not known, nothing tells the hours that the part is made for. Write them into a field Life of the part, such as 2000 h at 105 °C.
-?
+~ Wo es nicht bekannt ist, steht nirgends, für wie viele Stunden das Bauteil ausgelegt ist. Schreiben Sie sie in ein Feld Life des Bauteils, zum Beispiel 2000 h at 105 °C.
 
 Closest to what they are made for
-?
+~ Am nächsten an ihrem Grenzwert
 
 None of the {1} limits that are known is used by more than half.
-?
+~ Keiner der {1} bekannten Grenzwerte wird zu mehr als der Hälfte genutzt.
 
 Buy capacitors for this voltage or more
-?
+~ Kaufen Sie Kondensatoren für diese Spannung oder mehr
 
 {names} and {1} more
-?
+~ {names} und {1} weitere
 
 How far off they can be, as parts differ
-?
+~ Wie weit sie abweichen können, weil Bauteile verschieden sind
 
 {1} to {2} V
-?
+~ {1} bis {2} V
 
 what comes in
-?
+~ was hereinkommt
 
 Turn {1} to set it
-?
+~ Drehen Sie {1}, um es einzustellen
 
 Because of {1}
-?
+~ Wegen {1}
 
 {words}; at worst {1}
-?
+~ {words}; schlimmstenfalls {1}
 
 997 of 1,000 boards stay within this. {1} part doesn't say its tolerance, so a usual one is taken. Write it into the value, such as 10k 1%.|997 of 1,000 boards stay within this. {1} parts don't say their tolerance, so a usual one is taken. Write it into the value, such as 10k 1%.
-?
+~ 997 von 1000 Leiterplatten bleiben darin. {1} Bauteil nennt seine Toleranz nicht, deshalb gilt eine übliche. Schreiben Sie sie in den Wert, zum Beispiel 10k 1%.|997 von 1000 Leiterplatten bleiben darin. {1} Bauteile nennen ihre Toleranz nicht, deshalb gilt eine übliche. Schreiben Sie sie in den Wert, zum Beispiel 10k 1%.
 
 Take a guessed current
-?
+~ Nehmen einen geschätzten Strom auf
 
 Have typical values that nobody has checked against their data sheet
-?
+~ Haben typische Werte, die noch niemand mit ihrem Datenblatt verglichen hat
 
 Left out
-?
+~ Ausgelassen
 
 Run a program, which is not simulated
-?
+~ Führen ein Programm aus, das nicht simuliert wird
 
 {words}: {1}
-?
+~ {words}: {1}
 
 # ---- prefs
 
 Preferences
-?
+~ Einstellungen
 
 Language
-?
+~ Sprache
 
 Size of the interface
-?
+~ Größe der Oberfläche
 
 Pictures at the tools
-?
+~ Bilder bei den Werkzeugen
 
 Choose your own…
-?
+~ Eigenes wählen …
 
 Keys as in
-?
+~ Tasten wie in
 
 Projects
-?
+~ Projekte
 
 Keep the parts in the project, so that it opens on any computer
-?
+~ Bauteile im Projekt behalten, damit es sich auf jedem Computer öffnet
 
 Find new parts in the public collection by itself
-?
+~ Neue Bauteile in der öffentlichen Sammlung von selbst finden
 
 Work in the background
-?
+~ Arbeit im Hintergrund
 
 {used} of {all}
-?
+~ {used} von {all}
 
 Processor cores
-?
+~ Prozessorkerne
 
 Automatic: all but one, so that the window stays quick
-?
+~ Automatisch: alle bis auf einen, damit das Fenster schnell bleibt
 
 Graphics cards
-?
+~ Grafikkarten
 
 Looking for them…
-?
+~ Werden gesucht …
 
 None found
-?
+~ Keine gefunden
 
 draws the window, without a real card
-?
+~ zeichnet das Fenster, ohne echte Karte
 
 draws the window
-?
+~ zeichnet das Fenster
 
 not a real card
-?
+~ keine echte Karte
 
 Get them automatically. You decide when to restart
-?
+~ Automatisch holen. Sie entscheiden, wann neu gestartet wird
 
 # ---- print
 
 This could not be written: {e}
-?
+~ Das konnte nicht geschrieben werden: {e}
 
 This could not be drawn
-?
+~ Das konnte nicht gezeichnet werden
 
 Print the board
-?
+~ Leiterplatte drucken
 
 Print the schematic
-?
+~ Schaltplan drucken
 
 Pages
-?
+~ Seiten
 
 As I see it now
-?
+~ So, wie ich es jetzt sehe
 
 One for each layer
-?
+~ Eine für jede Lage
 
 True size
-?
+~ Wahre Größe
 
 Fill the page
-?
+~ Seite füllen
 
 This sheet
-?
+~ Dieses Blatt
 
 All sheets
-?
+~ Alle Blätter
 
 SVG picture
-?
+~ SVG-Bild
 
 Black only
-?
+~ Nur Schwarz
 
 Open it when it is ready
-?
+~ Öffnen, wenn es fertig ist
 
 It is written to “{name}” next to the design
-?
+~ Es wird als „{name}“ neben den Entwurf geschrieben
 
 Make the SVG
-?
+~ SVG erstellen
 
 Make the PDF
-?
+~ PDF erstellen
 
 There is nothing to print
-?
+~ Es gibt nichts zu drucken
 
 “{1}” is written next to the design
-?
+~ „{1}“ liegt jetzt neben dem Entwurf
 
 “{1}” and {2} more are written next to the design
-?
+~ „{1}“ und {2} weitere liegen jetzt neben dem Entwurf
 
 # ---- printed
 
 Choose the printed names
-?
+~ Gedruckte Namen wählen
 
 Printed name
-?
+~ Gedruckter Name
 
 always
-?
+~ immer
 
 never
-?
+~ nie
 
 automatic
-?
+~ automatisch
 
 automatic: printed
-?
+~ automatisch: gedruckt
 
 automatic: left out
-?
+~ automatisch: ausgelassen
 
 All names, but where small resistors and capacitors stand too close together, theirs are left out.
-?
+~ Alle Namen, aber wo kleine Widerstände und Kondensatoren zu dicht stehen, werden ihre ausgelassen.
 
 Every name that has room beside its part.
-?
+~ Jeder Name, der neben seinem Bauteil Platz hat.
 
 Plugs, switches and chips, but no small resistors, capacitors or coils.
-?
+~ Stecker, Schalter und Chips, aber keine kleinen Widerstände, Kondensatoren oder Spulen.
 
 Only names that you set to “always”. Marks such as pin 1 stay.
-?
+~ Nur Namen, die Sie auf „immer“ stellen. Zeichen wie die für Pin 1 bleiben.
 
 Looking for places…
-?
+~ Plätze werden gesucht …
 
 {1} printed
-?
+~ {1} gedruckt
 
 , {1} left out
-?
+~ , {1} ausgelassen
 
 , {1} without a free place
-?
+~ , {1} ohne freien Platz
 
 the name {one}
-?
+~ den Namen {one}
 
 {1} of these names
-?
+~ {1} dieser Namen
 
 Drag it to a better one
-?
+~ Ziehen Sie ihn an einen besseren
 
 Choose “always” to print it anyway
-?
+~ Wählen Sie „immer“, um ihn trotzdem zu drucken
 
 There is no free place for {name}. {then}
-?
+~ Für {name} gibt es keinen freien Platz. {then}
 
 This is for the board. Tab goes there
-?
+~ Das ist für die Leiterplatte. Tab führt dorthin
 
 The project could not keep this choice: {e}
-?
+~ Das Projekt konnte diese Auswahl nicht speichern: {e}
 
 {1} names are printed. Ctrl Z takes it back
-?
+~ {1} Namen werden gedruckt. Strg Z nimmt es zurück
 
 The names are like that already
-?
+~ Die Namen sind schon so
 
 Automatic
-?
+~ Automatisch
 
 No small parts
-?
+~ Keine kleinen Bauteile
 
 The drawing for assembly has all names in any case. For one part alone, select it and choose under “Printed name”.
-?
+~ Der Bestückungsplan enthält immer alle Namen. Für ein einzelnes Bauteil wählen Sie es aus und stellen es unter „Gedruckter Name“ ein.
 
 Print these
-?
+~ Diese drucken
 
 # ---- probes
 
 A spot is at least so wide
-?
+~ Eine Stelle ist mindestens so breit
 
 A new spot is so wide
-?
+~ Eine neue Stelle ist so breit
 
 From needle to needle
-?
+~ Von Nadel zu Nadel
 
 From a needle to a part
-?
+~ Von einer Nadel zu einem Bauteil
 
 From a needle to the edge
-?
+~ Von einer Nadel zum Rand
 
 Longest new track
-?
+~ Längste neue Leiterbahn
 
 Finish the tracks first. Where needles can touch depends on them
-?
+~ Stellen Sie zuerst die Leiterbahnen fertig. Davon hängt ab, wo Nadeln berühren können
 
 The places could not be found
-?
+~ Die Stellen konnten nicht gefunden werden
 
 A factory tests finished boards with needles. Each net that one can touch can be tested
-?
+~ Ein Hersteller prüft fertige Leiterplatten mit Prüfnadeln. Jedes Netz, das eine berühren kann, lässt sich prüfen
 
 Looking where needles can touch…
-?
+~ Es wird gesucht, wo Nadeln berühren können …
 
 Add {count} new spot|Add {count} new spots
-?
+~ {count} neue Stelle hinzufügen|{count} neue Stellen hinzufügen
 
 Added, with their tracks and vias. Undo takes them back
-?
+~ Hinzugefügt, mit Leiterbahnen und Vias. Rückgängig nimmt sie zurück
 
 Save the list
-?
+~ Liste speichern
 
 New spots are bare copper, with a track or via where one is needed
-?
+~ Neue Stellen sind blankes Kupfer, mit einer Leiterbahn oder einem Via, wo es nötig ist
 
 The spots could not be added: {e}
-?
+~ Die Stellen konnten nicht hinzugefügt werden: {e}
 
 The list is in {name}, beside the board
-?
+~ Die Liste liegt in {name} neben der Leiterplatte
 
 A frame of needles
-?
+~ Ein Nadeladapter
 
 Flying needles
-?
+~ Fliegende Nadeln
 
 Touches all at once. Takes seconds, but the frame is made for this board
-?
+~ Berührt alles gleichzeitig. Dauert Sekunden, aber der Adapter wird für diese Leiterplatte gebaut
 
 Touch a few at a time. Takes minutes for each board, and needs no frame
-?
+~ Berühren wenige gleichzeitig. Dauert Minuten je Leiterplatte und braucht keinen Adapter
 
 The back
-?
+~ Die Rückseite
 
 The front
-?
+~ Die Vorderseite
 
 Both
-?
+~ Beide
 
 Make new spots for nets that nothing reaches
-?
+~ Neue Stellen für Netze anlegen, die nichts erreicht
 
 Leave out {1}, which you selected
-?
+~ {1} auslassen, das Sie ausgewählt haben
 
 Leave out the {1} nets you selected
-?
+~ Die {1} ausgewählten Netze auslassen
 
 Distances as my test house wants them
-?
+~ Abstände, wie mein Prüfhaus sie will
 
 touches what is there
-?
+~ berührt Vorhandenes
 
 new spot
-?
+~ neue Stelle
 
 not reached
-?
+~ nicht erreicht
 
 {1} touches what is there|{1} touch what is there
-?
+~ {1} berührt Vorhandenes|{1} berühren Vorhandenes
 
 {new} needs a new spot|{new} need a new spot
-?
+~ {new} braucht eine neue Stelle|{new} brauchen eine neue Stelle
 
 {1} not reached: {2}
-?
+~ {1} nicht erreicht: {2}
 
 {1} ({has} of {wants})
-?
+~ {1} ({has} von {wants})
 
 Too few needles for the current they carry
-?
+~ Zu wenige Nadeln für ihren Strom
 
 Thick ones last longer and cost less. They need more room between them
-?
+~ Dicke halten länger und kosten weniger. Sie brauchen mehr Platz zwischen sich
 
 Needles: {1}
-?
+~ Nadeln: {1}
 
 {p} ({mm} mm)
-?
+~ {p} ({mm} mm)
 
 Tall parts, for which the frame is milled out
-?
+~ Hohe Bauteile, für die der Adapter ausgefräst wird
 
 The frame holds the board by two holes of 3 mm without copper, in opposite corners
-?
+~ Der Adapter hält die Leiterplatte an zwei Bohrungen von 3 mm ohne Kupfer, in gegenüberliegenden Ecken
 
 The board has no hole for the frame
-?
+~ Die Leiterplatte hat keine Bohrung für den Adapter
 
 The board has only one hole for the frame
-?
+~ Die Leiterplatte hat nur eine Bohrung für den Adapter
 
 # ---- cable
 
 This wire is {1} ({2}). Choose another colour
-?
+~ Diese Ader ist {1} ({2}). Andere Farbe wählen
 
 Take the usual one
-?
+~ Die übliche nehmen
 
 It is one cable with {one}, called {1}
-?
+~ Es ist ein Kabel mit {one}, genannt {1}
 
 It is one cable with {1} others, called {2}
-?
+~ Es ist ein Kabel mit {1} anderen, genannt {2}
 
 Its own wires are {1} long. With Shift the steps are small
-?
+~ Seine eigenen Adern sind {1} lang. Mit Umschalt sind die Schritte klein
 
 With a sleeve around the wires
-?
+~ Mit einem Schlauch um die Adern
 
 One cable for several boards
-?
+~ Ein Kabel für mehrere Leiterplatten
 
 It can branch and go to one more board, or run in one bundle with other cables
-?
+~ Es kann sich verzweigen und zu einer weiteren Leiterplatte gehen, oder mit anderen Kabeln in einem Bündel laufen
 
 Branch from {e}…
-?
+~ Abzweig von {e} …
 
 Tie together with {title}
-?
+~ Mit {title} zusammenbinden
 
 Tie all together
-?
+~ Alle zusammenbinden
 
 Take it out of the bundle
-?
+~ Aus dem Bündel nehmen
 
 Untie all
-?
+~ Alle lösen
 
 For the workshop
-?
+~ Für die Werkstatt
 
 One sheet with pins, colours, cut lengths and what to order. All files have it, too
-?
+~ Ein Blatt mit Pins, Farben, Schnittlängen und Bestellliste. „Alle Dateien“ enthält es auch
 
 Save its drawing
-?
+~ Zeichnung speichern
 
 Cable {1}, {2} wires
-?
+~ Kabel {1}, {2} Adern
 
 The drawing of {1} is written next to the product
-?
+~ Die Zeichnung von {1} liegt jetzt neben dem Produkt
 
 The drawing could not be written: {1}
-?
+~ Die Zeichnung konnte nicht geschrieben werden: {1}
 
 Where else does the cable at {end} go?
-?
+~ Wohin geht das Kabel an {end} noch?
 
 Each pin goes where the net has the same name. A supply, its ground and a bus go to both
-?
+~ Jeder Pin geht dorthin, wo das Netz denselben Namen hat. Eine Versorgung, ihre Masse und ein Bus gehen zu beiden
 
 The other boards have no free plug
-?
+~ Die anderen Leiterplatten haben keinen freien Stecker
 
 {1} of {2} named pins agree
-?
+~ {1} von {2} benannten Pins stimmen überein
 
 # ---- fits
 
 Does it all fit into its case?
-?
+~ Passt alles in sein Gehäuse?
 
 Openings for plugs and lamps, parts in the way, room for the cables, and how warm all boards get together
-?
+~ Öffnungen für Stecker und Lampen, Bauteile im Weg, Platz für die Kabel, und wie warm alle Leiterplatten zusammen werden
 
 Take {o}
-?
+~ {o} nehmen
 
 A STEP file, which every mechanical program can save. No case yet? “Save as STEP” below gives you all boards to draw one around
-?
+~ Eine STEP-Datei, die jedes CAD-Programm speichern kann. Noch kein Gehäuse? „Als STEP speichern“ unten gibt Ihnen alle Leiterplatten, um eines darum zu zeichnen
 
 In its case
-?
+~ Im Gehäuse
 
 Take it away
-?
+~ Entfernen
 
 Reading the case, and looking for the place of each board…
-?
+~ Das Gehäuse wird gelesen und der Platz jeder Leiterplatte gesucht …
 
 Make it {1} long
-?
+~ {1} lang machen
 
 Show less
-?
+~ Weniger zeigen
 
 {1} more that fit
-?
+~ {1} weitere, die passen
 
 Where each board is
-?
+~ Wo jede Leiterplatte ist
 
 not in it
-?
+~ nicht darin
 
 where you put it
-?
+~ wo Sie sie hingelegt haben
 
 over its posts
-?
+~ über ihren Abstandshaltern
 
 in its plug
-?
+~ in ihrem Stecker
 
 where it is drawn
-?
+~ wo sie gezeichnet ist
 
 a guess
-?
+~ geschätzt
 
 found
-?
+~ gefunden
 
 What the case is like
-?
+~ Wie das Gehäuse ist
 
 Its pieces are of several materials
-?
+~ Seine Teile sind aus verschiedenen Materialien
 
 Which side is up, as it is in the picture
-?
+~ Welche Seite oben ist, so wie im Bild
 
 Underside
-?
+~ Unterseite
 
 Front
-?
+~ Vorderseite
 
 How sure is this? Openings are measured in the file. How boards stand on their plugs, and how far the plug of a cable sticks out, is usual for their kinds. Warmth is a few degrees off, as real cases are. Click a board to say where it is
-?
+~ Wie sicher ist das? Öffnungen werden in der Datei gemessen. Wie Leiterplatten auf ihren Steckern stehen und wie weit ein Kabelstecker herausragt, ist das Übliche ihrer Art. Die Wärme weicht um einige Grad ab, wie bei echten Gehäusen auch. Klicken Sie eine Leiterplatte an, um anzugeben, wo sie ist
 
 Openings, parts in the way, room for the cables, and how warm all boards get together
-?
+~ Öffnungen, Bauteile im Weg, Platz für die Kabel, und wie warm alle Leiterplatten zusammen werden
 
 It is being looked at…
-?
+~ Wird geprüft …
 
 Everything that was looked at fits
-?
+~ Alles, was geprüft wurde, passt
 
 One thing does not fit, gets too warm, or is not sure
-?
+~ Eine Sache passt nicht, wird zu warm oder ist nicht sicher
 
 {n} things do not fit, get too warm, or are not sure
-?
+~ {n} Dinge passen nicht, werden zu warm oder sind nicht sicher
 
 See it
-?
+~ Ansehen
 
 Check them in their case
-?
+~ Im Gehäuse prüfen
 
 It is not known yet
-?
+~ Noch nicht bekannt
 
 It can’t be told: {why}. Click a part to say how much heat it makes
-?
+~ Das lässt sich nicht sagen: {why}. Klicken Sie ein Bauteil an, um anzugeben, wie viel Wärme es erzeugt
 
 With {1} W from all boards at most, and {2} °C around it. {3}
-?
+~ Mit höchstens {1} W aus allen Leiterplatten und {2} °C ringsum. {3}
 
 {1} gives {2} {3} V and {4} on {5}
-?
+~ {1} gibt {2} {3} V und {4} an {5}
 
 Nothing feeds {1}, as far as is known, so it only takes on the warmth of the others
-?
+~ Soweit bekannt, speist nichts {1}, deshalb nimmt sie nur die Wärme der anderen an
 
 It is not in this case, as you said
-?
+~ Sie ist nicht in diesem Gehäuse, wie Sie gesagt haben
 
 It has no board yet, so it is not in the check
-?
+~ Sie hat noch keine Leiterplatte, deshalb wird sie nicht mitgeprüft
 
 It is in this case
-?
+~ Sie ist in diesem Gehäuse
 
 Plugged to {1}, so they move together
-?
+~ Auf {1} gesteckt, deshalb bewegen sie sich zusammen
 
 It is where you put it
-?
+~ Sie ist dort, wo Sie sie hingelegt haben
 
 Its place is {how}. Drag the board to where it belongs
-?
+~ Ihr Platz ist {how}. Ziehen Sie die Leiterplatte dorthin, wo sie hingehört
 
 Its place was found {how}. Drag the board to put it elsewhere
-?
+~ Ihr Platz wurde gefunden: {how}. Ziehen Sie die Leiterplatte, um sie woanders hinzulegen
 
 To the right
-?
+~ Nach rechts
 
 With Shift the steps are small
-?
+~ Mit Umschalt sind die Schritte klein
 
 It is not in this case
-?
+~ Sie ist nicht in diesem Gehäuse
 
 How warm it gets here
-?
+~ Wie warm es hier wird
 
 It can’t be told: {why}
-?
+~ Das lässt sich nicht sagen: {why}
 
 {1} in the open, {2} in the case
-?
+~ {1} im Freien, {2} im Gehäuse
 
 The pad on {pad} has to be {1} thick
-?
+~ Das Wärmeleitpad auf {pad} muss {1} dick sein
 
 A pad on {pad} reaches nothing: no case is within 12 mm over it
-?
+~ Ein Wärmeleitpad auf {pad} erreicht nichts: Innerhalb von 12 mm darüber ist kein Gehäuse
 
 Click a part of the board to lead its heat to the case with a pad, or to say how much it makes
-?
+~ Klicken Sie ein Bauteil der Leiterplatte an, um seine Wärme mit einem Wärmeleitpad ans Gehäuse zu führen oder anzugeben, wie viel es erzeugt
 
 What was found on it
-?
+~ Was daran gefunden wurde
 
 # ---- product
 
 Could not open {1}
-?
+~ {1} konnte nicht geöffnet werden
 
 The boards could not be read: {FAULT}
-?
+~ Die Leiterplatten konnten nicht gelesen werden: {FAULT}
 
 The new board could not begin: {why}
-?
+~ Die neue Leiterplatte konnte nicht begonnen werden: {why}
 
 “{name}” is written next to the product, with {parts} parts
-?
+~ „{name}“ liegt jetzt neben dem Produkt, mit {parts} Bauteilen
 
 The STEP file could not be written: {1}
-?
+~ Die STEP-Datei konnte nicht geschrieben werden: {1}
 
 Plugs
-?
+~ Stecker
 
 In 3D
-?
+~ In 3D
 
 {end} is picked. Click the plug it goes to
-?
+~ {end} ist gewählt. Klicken Sie den Stecker an, zu dem er geht
 
 In their case. What does not fit has a mark, and is told at the right
-?
+~ In ihrem Gehäuse. Was nicht passt, hat eine Marke und steht rechts
 
 As they stand in their case. What is in the way of something else is told at the right
-?
+~ Wie sie in ihrem Gehäuse stehen. Was im Weg ist, steht rechts
 
 Click a plug, then the one it goes to. Each board stays a project of its own
-?
+~ Klicken Sie einen Stecker an, dann den, zu dem er geht. Jede Leiterplatte bleibt ein eigenes Projekt
 
 Make all files
-?
+~ Alle Dateien erstellen
 
 Save as STEP
-?
+~ Als STEP speichern
 
 Saving…
-?
+~ Wird gespeichert …
 
 Undo
-?
+~ Rückgängig
 
 Writing the files of all boards…
-?
+~ Die Dateien aller Leiterplatten werden geschrieben …
 
 {1} files. Not finished: {first}, and {2} more
-?
+~ {1} Dateien. Nicht fertig: {first} und {2} weitere
 
 {1} files. Not finished: {first}
-?
+~ {1} Dateien. Nicht fertig: {first}
 
 {1} files: each board, one parts list, and the cables
-?
+~ {1} Dateien: jede Leiterplatte, eine Stückliste und die Kabel
 
 Each change is in “{name}” at once
-?
+~ Jede Änderung steht sofort in „{name}“
 
 {1} go together, so they are joined
-?
+~ {1} gehören zusammen, deshalb sind sie verbunden
 
 {1} pairs of plugs go together, so they are joined
-?
+~ {1} Steckerpaare gehören zusammen, deshalb sind sie verbunden
 
 Reading…
-?
+~ Wird gelesen …
 
 No plugs on it yet
-?
+~ Noch keine Stecker darauf
 
 plugged
-?
+~ gesteckt
 
 {mm} mm
-?
+~ {mm} mm
 
 {1} has begun
-?
+~ {1} ist begonnen
 
 Open {1}
-?
+~ {1} öffnen
 
 Good
-?
+~ Gut
 
 These seem to belong together
-?
+~ Diese scheinen zusammenzugehören
 
 Pairs that seem to belong together
-?
+~ Paare, die zusammenzugehören scheinen
 
 Join all {1}
-?
+~ Alle {1} verbinden
 
 Between the boards
-?
+~ Zwischen den Leiterplatten
 
 Nothing wrong was found: supplies, grounds, signals, and what the wires carry
-?
+~ Es wurde nichts Falsches gefunden: Versorgungen, Masse, Signale und die Belastung der Adern
 
 What is joined
-?
+~ Was verbunden ist
 
 Said to be fine
-?
+~ Als in Ordnung markiert
 
 Not fine after all
-?
+~ Doch nicht in Ordnung
 
 Add the other boards
-?
+~ Die anderen Leiterplatten hinzufügen
 
 Add a board
-?
+~ Leiterplatte hinzufügen
 
 No other project is beside this one
-?
+~ Neben diesem liegt kein anderes Projekt
 
 Choose a file…
-?
+~ Datei wählen …
 
 Join
-?
+~ Verbinden
 
 With a cable that crosses the wires
-?
+~ Mit einem Kabel, das die Adern kreuzt
 
 With a cable
-?
+~ Mit einem Kabel
 
 Plugged together
-?
+~ Zusammengesteckt
 
 {way}. {a} of {n} named pins agree
-?
+~ {way}. {a} von {n} benannten Pins stimmen überein
 
 Where does {end} go?
-?
+~ Wohin geht {end}?
 
 Add the other board first
-?
+~ Fügen Sie zuerst die andere Leiterplatte hinzu
 
 {1} more plugs fit less well. Click one on its board to take it
-?
+~ {1} weitere Stecker passen weniger gut. Klicken Sie einen auf seiner Leiterplatte an, um ihn zu nehmen
 
 No board for it yet? A new one gets the plug that fits, with the same nets
-?
+~ Noch keine Leiterplatte dafür? Eine neue bekommt den passenden Stecker, mit denselben Netzen
 
 Begin a new board…
-?
+~ Neue Leiterplatte beginnen …
 
 A new board for {1}.{2}
-?
+~ Eine neue Leiterplatte für {1}.{2}
 
 It goes to these plugs at once
-?
+~ Sie geht zugleich zu diesen Steckern
 
 Fitting
-?
+~ Passend
 
 Same size
-?
+~ Gleiche Größe
 
 As large as the other board if the plugs reach over most of it, or else just around them
-?
+~ So groß wie die andere Leiterplatte, wenn die Stecker über das meiste davon reichen, sonst nur um sie herum
 
 With the edge and the screw holes of the other board
-?
+~ Mit dem Rand und den Schraubenlöchern der anderen Leiterplatte
 
 Just around the plugs
-?
+~ Nur um die Stecker herum
 
 Its plugs lie where they meet the other ones, so nothing has to be measured
-?
+~ Ihre Stecker liegen dort, wo sie auf die anderen treffen, es muss also nichts gemessen werden
 
 It gets the same plug with the same nets, and a cable joins the two
-?
+~ Sie bekommt denselben Stecker mit denselben Netzen, und ein Kabel verbindet die beiden
 
 Making the new board…
-?
+~ Die neue Leiterplatte wird erstellt …
 
 Begin the board
-?
+~ Leiterplatte beginnen
 
 {pins} pin: {nets}{more}|{pins} pins: {nets}{more}
-?
+~ {pins} Pin: {nets}{more}|{pins} Pins: {nets}{more}
 
 {kind}, {pins} pin: {nets}{more}|{kind}, {pins} pins: {nets}{more}
-?
+~ {kind}, {pins} Pin: {nets}{more}|{kind}, {pins} Pins: {nets}{more}
 
 Cross the wires
-?
+~ Adern kreuzen
 
 Take {w} mm²
-?
+~ {w} mm² nehmen
 
 Show in {name}
-?
+~ In {name} zeigen
 
 Back to all
-?
+~ Zurück zu allen
 
 It stays where it was put
-?
+~ Sie bleibt, wo sie hingelegt wurde
 
 Its place was found by itself. Drag the board to put it elsewhere
-?
+~ Ihr Platz wurde von selbst gefunden. Ziehen Sie die Leiterplatte, um sie woanders hinzulegen
 
 It stands on its edge, as its plug wants it. Move the board that it is plugged to
-?
+~ Sie steht auf ihrer Kante, wie ihr Stecker es will. Verschieben Sie die Leiterplatte, auf die sie gesteckt ist
 
 Turned
-?
+~ Gedreht
 
 Cable
-?
+~ Kabel
 
 Up to {1} A
-?
+~ Bis {1} A
 
 Wires of {wire}
-?
+~ Adern mit {wire}
 
 Wires of {wire}, enough for what flows
-?
+~ Adern mit {wire}, genug für den Strom
 
 Wires of {wire}, the usual ones
-?
+~ Adern mit {wire}, die üblichen
 
 Up to {1} A, {2} V are lost
-?
+~ Bis {1} A, {2} V gehen verloren
 
 {gap} mm
-?
+~ {gap} mm
 
 This was set by hand
-?
+~ Das wurde von Hand eingestellt
 
 The usual height of such plugs. Look it up in their datasheets
-?
+~ Die übliche Höhe solcher Stecker. Sehen Sie in ihren Datenblättern nach
 
 From the 3D models of the plugs
-?
+~ Aus den 3D-Modellen der Stecker
 
 What each pin meets
-?
+~ Worauf jeder Pin trifft
 
 open @joined to nothing
-?
+~ offen
 
 Join pins by their names
-?
+~ Pins nach Namen verbinden
 
 Join pins by their numbers
-?
+~ Pins nach Nummern verbinden
 
 Take apart
-?
+~ Trennen
 
 # ---- project
 
 There is no board next to this schematic
-?
+~ Neben diesem Schaltplan liegt keine Leiterplatte
 
 {first} is not in the schematic
-?
+~ {first} ist nicht im Schaltplan
 
 {first} is not on the board
-?
+~ {first} ist nicht auf der Leiterplatte
 
 {n} of these are not in the schematic
-?
+~ {n} davon sind nicht im Schaltplan
 
 {n} of these are not on the board
-?
+~ {n} davon sind nicht auf der Leiterplatte
 
 # ---- properties
 
 Parts and labels
-?
+~ Bauteile und Netzbezeichner
 
 Wires and others
-?
+~ Leitungen und anderes
 
 Tracks and others
-?
+~ Leiterbahnen und anderes
 
 Nets
-?
+~ Netze
 
 different
-?
+~ verschieden
 
 {1} selected
-?
+~ {1} ausgewählt
 
 There is nothing to type here
-?
+~ Hier gibt es nichts einzugeben
 
 Another part is called {1} too
-?
+~ Ein anderes Bauteil heißt auch {1}
 
 The schematic says so too now
-?
+~ Das steht jetzt auch im Schaltplan
 
 Shift Enter starts a new line
-?
+~ Umschalt Eingabe beginnt eine neue Zeile
 
 Name of the field
-?
+~ Name des Felds
 
 Add a field
-?
+~ Feld hinzufügen
 
 Shape and size
-?
+~ Form und Größe
 
 Other parts that fit
-?
+~ Andere passende Bauteile
 
 Change its symbol
-?
+~ Symbol ändern
 
 Change its pads
-?
+~ Pads ändern
 
 usually none
-?
+~ üblicherweise keiner
 
 usually {1}
-?
+~ üblicherweise {1}
 
 Type to find one
-?
+~ Zum Suchen tippen
 
 # ---- question
 
 Saved, but the version from before could not be kept
-?
+~ Gespeichert, aber die Version davor konnte nicht aufbewahrt werden
 
 {words}: {e}
-?
+~ {words}: {e}
 
 Your changes are still here, so save again once that is solved
-?
+~ Ihre Änderungen sind noch da, speichern Sie also erneut, wenn das gelöst ist
 
 Could not save: {why}. {next}
-?
+~ Speichern nicht möglich: {why}. {next}
 
 Save the changes to {name}?
-?
+~ Änderungen an {name} speichern?
 
 Without saving they are lost.
-?
+~ Ohne Speichern gehen sie verloren.
 
 Save
-?
+~ Speichern
 
 Don't save
-?
+~ Nicht speichern
 
 {name} was changed by another program
-?
+~ {name} wurde von einem anderen Programm geändert
 
 Saving replaces what that program wrote. It stays under Earlier versions.
 ?
 
 Save anyway
-?
+~ Trotzdem speichern
 
 You have changes that are not saved. Undo brings them back.
-?
+~ Sie haben nicht gespeicherte Änderungen. Rückgängig bringt sie zurück.
 
 Show the new one
-?
+~ Die neue zeigen
 
 Keep mine
-?
+~ Meine behalten
 
 The program stopped {1}, before you saved. The design is in {2}
-?
+~ Das Programm wurde {1} beendet, bevor Sie gespeichert hatten. Der Entwurf liegt in {2}
 
 Bring back your changes to {1}?
-?
+~ Ihre Änderungen an {1} zurückholen?
 
 Bring them back
-?
+~ Zurückholen
 
 Throw away
-?
+~ Verwerfen
 
 Later
-?
+~ Später
 
 # ---- ready
 
 Your board is still being made. A restart ends that.
-?
+~ Ihre Leiterplatte wird noch erstellt. Ein Neustart beendet das.
 
 The autorouter is still at work. A restart ends that.
-?
+~ Der Autorouter arbeitet noch. Ein Neustart beendet das.
 
 Layouts are still being searched. A restart ends that.
-?
+~ Layouts werden noch gesucht. Ein Neustart beendet das.
 
 New version {version}
-?
+~ Neue Version {version}
 
 {1} {version} is ready
-?
+~ {1} {version} ist bereit
 
 Your design opens again. You are asked first about what is not saved.
-?
+~ Ihr Entwurf öffnet sich wieder. Zu Ungespeichertem werden Sie vorher gefragt.
 
 Falkonda opens again in a moment.
-?
+~ Falkonda öffnet sich gleich wieder.
 
 All that is new
-?
+~ Alles, was neu ist
 
 What is new
-?
+~ Was neu ist
 
 Restart and update
-?
+~ Neu starten und aktualisieren
 
 # ---- remarks
 
 Jan
-?
+~ Jan.
 
 Feb
-?
+~ Feb.
 
 Mar
-?
+~ März
 
 Apr
-?
+~ Apr.
 
 May
-?
+~ Mai
 
 Jun
-?
+~ Juni
 
 Jul
-?
+~ Juli
 
 Aug
-?
+~ Aug.
 
 Sep
-?
+~ Sep.
 
 Oct
-?
+~ Okt.
 
 Nov
-?
+~ Nov.
 
 Dec
-?
+~ Dez.
 
 {day} {month}
-?
+~ {day}. {month}
 
 about everything
-?
+~ zu allem
 
 at {part}
-?
+~ bei {part}
 
 {1} is gone
-?
+~ {1} ist weg
 
 Save the design first, as remarks go into a file beside it
-?
+~ Speichern Sie zuerst den Entwurf, denn Kommentare kommen in eine Datei daneben
 
 It is on the {what}, which is not here
 ?
 
 The page of this remark is not in the schematic any more
-?
+~ Die Seite dieses Kommentars ist nicht mehr im Schaltplan
 
 {n} remark is still open. Check, then Remarks shows it|{n} remarks are still open. Check, then Remarks shows them
-?
+~ {n} Kommentar ist noch offen. „Prüfen“, dann „Kommentare“ zeigt ihn|{n} Kommentare sind noch offen. „Prüfen“, dann „Kommentare“ zeigt sie
 
 {n} point of the review is wrong. Check, then Review shows it|{n} points of the review are wrong. Check, then Review shows them
-?
+~ {n} Punkt des Design-Reviews stimmt nicht. „Prüfen“, dann „Design-Review“ zeigt ihn|{n} Punkte des Design-Reviews stimmen nicht. „Prüfen“, dann „Design-Review“ zeigt sie
 
 drop remark
 ?
 
 Remarks
-?
+~ Kommentare
 
 {open} open
-?
+~ {open} offen
 
 Review
-?
+~ Design-Review
 
 Change
-?
+~ Ändern
 
 You write as {1}
-?
+~ Sie schreiben als {1}
 
 At this place
-?
+~ An dieser Stelle
 
 About everything
-?
+~ Zu allem
 
 Keep it
-?
+~ Behalten
 
 Click what it is about on the {1}.
 ?
@@ -10390,37 +10390,37 @@ stop placing
 ?
 
 New remark
-?
+~ Neuer Kommentar
 
 remark about everything
 ?
 
 Say something about a place: a question, a wish, a mistake. Others see it there, answer, and tick it off. It is kept in a file beside the project, and the design itself stays as it is.
-?
+~ Sagen Sie etwas zu einer Stelle: eine Frage, einen Wunsch, einen Fehler. Andere sehen es dort, antworten und haken es ab. Es liegt in einer Datei neben dem Projekt, und der Entwurf selbst bleibt, wie er ist.
 
 {done} done
-?
+~ {done} erledigt
 
 {1}, {2} {3}
-?
+~ {1}, {2} {3}
 
 , {1} answer|, {1} answers
-?
+~ , {1} Antwort|, {1} Antworten
 
 {1} {2}
-?
+~ {1} {2}
 
 Done, {by} {1}
-?
+~ Erledigt, {by} {1}
 
 Answer
-?
+~ Antworten
 
 remark done
 ?
 
 Open again
-?
+~ Wieder öffnen
 
 answer remark
 ?
@@ -10429,46 +10429,46 @@ remove remark
 ?
 
 Remove
-?
+~ Entfernen
 
 What no program can see for you. Go through it before the board is made, best with somebody who didn't draw it.
-?
+~ Was kein Programm für Sie sehen kann. Gehen Sie es durch, bevor die Leiterplatte gefertigt wird, am besten mit jemandem, der sie nicht gezeichnet hat.
 
 All points are settled.
-?
+~ Alle Punkte sind geklärt.
 
 The design has changed. Look again at {old} of them.
-?
+~ Der Entwurf hat sich geändert. Sehen Sie sich {old} davon noch einmal an.
 
 Add it
-?
+~ Hinzufügen
 
 add point
 ?
 
 Add a point of my own
-?
+~ Eigenen Punkt hinzufügen
 
 Wrong: {1}
-?
+~ Falsch: {1}
 
 Was right, but the design has changed
-?
+~ War richtig, aber der Entwurf hat sich geändert
 
 Doesn't apply
-?
+~ Trifft nicht zu
 
 {what}. {1} {2}
-?
+~ {what}. {1} {2}
 
 What is wrong?
-?
+~ Was ist falsch?
 
 There is no board yet.
-?
+~ Es gibt noch keine Leiterplatte.
 
 There is no schematic beside this board.
-?
+~ Neben dieser Leiterplatte liegt kein Schaltplan.
 
 point right
 ?
@@ -10477,7 +10477,7 @@ point wrong
 ?
 
 Wrong…
-?
+~ Falsch …
 
 point skipped
 ?
@@ -10486,13 +10486,13 @@ point open
 ?
 
 Clear
-?
+~ Löschen
 
 point to place
 ?
 
 Show where
-?
+~ Zeigen, wo
 
 point away
 ?
@@ -10500,1912 +10500,1912 @@ point away
 # ---- repair
 
 This repair could not be worked out, as this program has a fault there.
-?
+~ Diese Reparatur ließ sich nicht berechnen, weil dieses Programm dort einen Fehler hat.
 
 Repairing has stopped, as the board was changed
-?
+~ Die Reparatur wurde beendet, weil die Leiterplatte geändert wurde
 
 The board could not be repaired, as this program has a fault there
-?
+~ Die Leiterplatte ließ sich nicht reparieren, weil dieses Programm dort einen Fehler hat
 
 There are no mistakes to repair
-?
+~ Es gibt keine Fehler zu reparieren
 
 No repair was found. Each mistake says why
-?
+~ Es wurde keine Reparatur gefunden. Bei jedem Fehler steht, warum
 
 1 mistake is repaired
-?
+~ 1 Fehler ist repariert
 
 {n} mistakes are repaired
-?
+~ {n} Fehler sind repariert
 
 Only mistakes on a board can be repaired so far
-?
+~ Bisher lassen sich nur Fehler auf einer Leiterplatte reparieren
 
 # ---- repeats
 
 Lay out alike
-?
+~ Gleich anordnen
 
 the circuit of {1}
-?
+~ die Schaltung um {1}
 
 Lay out {n} {1} like {2}
-?
+~ {n} {1} wie {2} anordnen
 
 This is for the board: select a part of a finished circuit there
-?
+~ Das ist für die Leiterplatte: Wählen Sie dort ein Bauteil einer fertigen Schaltung aus
 
 Select a part of the circuit that is finished first
-?
+~ Wählen Sie zuerst ein Bauteil der fertigen Schaltung aus
 
 Nothing else on the board is wired like {name}
-?
+~ Nichts anderes auf der Leiterplatte ist wie {name} verdrahtet
 
 The others were not laid out: {e}
-?
+~ Die anderen wurden nicht angeordnet: {e}
 
 The others were not laid out, as something went wrong
-?
+~ Die anderen wurden nicht angeordnet, weil etwas schiefging
 
 {1} stays as it is: {why}
-?
+~ {1} bleibt, wie es ist: {why}
 
 {1} {2} laid out like {like}
-?
+~ {1} {2} wie {like} angeordnet
 
 , beside the board where there is no room
-?
+~ , neben der Leiterplatte, wo kein Platz ist
 
 . {why}
-?
+~ . {why}
 
 Tracks that were in the way are gone
-?
+~ Leiterbahnen, die im Weg waren, sind entfernt
 
 Some tracks are left out, as there is not enough room
-?
+~ Einige Leiterbahnen fehlen, weil der Platz nicht reicht
 
 . {what}: {1} lays them anew
-?
+~ . {what}: {1} verlegt sie neu
 
 {words}. {undo} takes it back
-?
+~ {words}. {undo} nimmt es zurück
 
 # ---- replace
 
 Names of parts
-?
+~ Namen von Bauteilen
 
 Footprints and fields
-?
+~ Footprints und Felder
 
 Texts
-?
+~ Texte
 
 The schematic was closed meanwhile
-?
+~ Der Schaltplan wurde inzwischen geschlossen
 
 Replaced in {1}. Ctrl Z takes it back
-?
+~ In {1} ersetzt. Strg Z nimmt es zurück
 
 , in the schematic and on the board each
-?
+~ , jeweils im Schaltplan und auf der Leiterplatte
 
 {words}. The net class {class} still goes by the old name {net}{more}: change it in the rules of the board
-?
+~ {words}. Die Netzklasse {class} nennt noch den alten Namen {net}{more}: Ändern Sie das in den Regeln der Leiterplatte
 
 Find and replace
-?
+~ Suchen und ersetzen
 
 Find
-?
+~ Suchen
 
 Replace with
-?
+~ Ersetzen durch
 
 Capital letters count
-?
+~ Groß- und Kleinschreibung beachten
 
 Only if nothing stands beside it
-?
+~ Nur ganze Wörter
 
 {1} ({count})
-?
+~ {1} ({count})
 
 Type what you look for. All sheets and the board are searched
-?
+~ Tippen Sie, was Sie suchen. Alle Blätter und die Leiterplatte werden durchsucht
 
 Both words are the same
-?
+~ Beide Wörter sind gleich
 
 “{1}” is nowhere on the sheets or the board
-?
+~ „{1}“ steht nirgends auf den Blättern oder der Leiterplatte
 
 Show
-?
+~ Anzeigen
 
 Not ticked, as {1}
-?
+~ Ohne Haken: {1}
 
 Stays, as {1}
-?
+~ Bleibt: {1}
 
 and {more} more
-?
+~ und {more} weitere
 
 Take out
-?
+~ Entfernen
 
 Replace
-?
+~ Ersetzen
 
 Found in {1}
-?
+~ Gefunden in {1}
 
 # ---- rescue
 
 less than a minute ago
-?
+~ vor weniger als einer Minute
 
 {m} minute ago|{m} minutes ago
-?
+~ vor {m} Minute|vor {m} Minuten
 
 Unsaved work cannot be kept safe: {e}. Save often
-?
+~ Nicht gespeicherte Arbeit kann nicht gesichert werden: {e}. Speichern Sie oft
 
 # ---- returns
 
 No fast signal is known on this board. Click on any track to see where its current comes back.
-?
+~ Auf dieser Leiterplatte ist kein schnelles Signal bekannt. Klicken Sie eine beliebige Leiterbahn an, um zu sehen, wo ihr Strom zurückfließt.
 
 {name}: {e}.
-?
+~ {name}: {e}.
 
 Click on another track to see its current.
-?
+~ Klicken Sie eine andere Leiterbahn an, um ihren Strom zu sehen.
 
 {n} of {1} not fine
-?
+~ {n} von {1} nicht in Ordnung
 
 Fast signals, the worst first
-?
+~ Schnelle Signale, die schlechtesten zuerst
 
 signal back
 ?
 
 {far} mm aside
-?
+~ {far} mm daneben
 
 no way across
-?
+~ kein Weg hinüber
 
 pair, fine
-?
+~ Paar, in Ordnung
 
 Click on any track to see its current. Worked out from the copper as it is filled. What it can't know is how the current goes on inside of the chips.
-?
+~ Klicken Sie eine beliebige Leiterbahn an, um ihren Strom zu sehen. Berechnet aus dem Kupfer, wie es gefüllt ist. Was sich nicht wissen lässt: wie der Strom im Inneren der Chips weiterfließt.
 
 As it is, fast
-?
+~ Wie es ist, schnell
 
 If it were slow
-?
+~ Wenn es langsam wäre
 
 Where it leaves its way
-?
+~ Wo er seinen Weg verlässt
 
 trouble back
 ?
 
 Change of layer
-?
+~ Lagenwechsel
 
 No copper below
-?
+~ Kein Kupfer darunter
 
 Gap
-?
+~ Lücke
 
 {a} mm aside
-?
+~ {a} mm daneben
 
 {far}, harmless
-?
+~ {far}, harmlos
 
 Its loop
-?
+~ Seine Schleife
 
 Within {1} mm of the track
-?
+~ Innerhalb von {1} mm um die Leiterbahn
 
 Area between way and way back
-?
+~ Fläche zwischen Hin- und Rückweg
 
 At best it could be
-?
+~ Bestenfalls wären es
 
 Through capacitors
-?
+~ Durch Kondensatoren
 
 Drawn on the board
-?
+~ Auf der Leiterplatte gezeichnet
 
 {1} layers
-?
+~ {1} Lagen
 
 The signal
-?
+~ Das Signal
 
 Back in {1}
-?
+~ Zurück in {1}
 
 # ---- routing
 
 Tracks go on copper layers. Choose one first
-?
+~ Leiterbahnen liegen auf Kupferlagen. Wählen Sie zuerst eine
 
 This hole has no copper to connect to
-?
+~ Diese Bohrung hat kein Kupfer zum Anschließen
 
 No tracks are allowed in this area
-?
+~ In diesem Bereich sind keine Leiterbahnen erlaubt
 
 No tracks are allowed in the area {name}
-?
+~ Im Bereich {name} sind keine Leiterbahnen erlaubt
 
 Tracks cannot start at a text
-?
+~ Leiterbahnen können nicht an einem Text beginnen
 
 Too close to something else to start here
-?
+~ Zu nah an etwas anderem, um hier zu beginnen
 
 Start at one half of a pair: nets with the same name but for + and -, or P and N, at the end
-?
+~ Beginnen Sie an einer Hälfte eines Paars: Netze mit demselben Namen, bis auf + und − oder P und N am Ende
 
 The other net of the pair has nothing to connect here
-?
+~ Das andere Netz des Paars hat hier nichts anzuschließen
 
 Nothing beside it goes to the same part
-?
+~ Nichts daneben geht zum selben Bauteil
 
 These tracks start on different layers. Take only those of one
-?
+~ Diese Leiterbahnen beginnen auf verschiedenen Lagen. Nehmen Sie nur die einer Lage
 
 Nothing goes to this pad in the schematic, so {track} cannot
-?
+~ Im Schaltplan geht nichts zu diesem Pad, also darf {track} das auch nicht
 
 This pad is {1}, the track is {track}. Joined, they would be a short circuit
-?
+~ Dieses Pad ist {1}, die Leiterbahn ist {track}. Verbunden wären sie ein Kurzschluss
 
 The router stopped unexpectedly
-?
+~ Der Router wurde unerwartet beendet
 
 Drag a track
-?
+~ Leiterbahn ziehen
 
 Lay several tracks
-?
+~ Mehrere Leiterbahnen verlegen
 
 Lay a track
-?
+~ Leiterbahn verlegen
 
 Others move aside   
-?
+~ Andere weichen aus   
 
 Goes around others   
-?
+~ Geht um andere herum   
 
 {name}Too close here, it would go back   Esc cancels
-?
+~ {name}Hier zu eng, sie würde zurücklaufen   Esc bricht ab
 
 B one line   
-?
+~ B eine Leiterbahn   
 
 B both lines   
-?
+~ B beide Leiterbahnen   
 
 {name}{others}{lines}Esc cancels
-?
+~ {name}{others}{lines}Esc bricht ab
 
 the via
-?
+~ das Via
 
 both vias
-?
+~ beide Vias
 
 {count} vias
-?
+~ {count} Vias
 
 {name}No room for {what} here, point somewhere else   V none
-?
+~ {name}Kein Platz für {what}, zeigen Sie woandershin   V keines
 
 {name}No room for all {count} here   Shift W narrower   V vias   G only one
-?
+~ {name}Kein Platz für alle {count}   Umschalt W schmaler   V Vias   G nur eine
 
 {name}No room for both lines here   Shift W narrower   B one line
-?
+~ {name}Kein Platz für beide Leiterbahnen   Umschalt W schmaler   B eine
 
 {name}Click puts the vias down, V takes them away
-?
+~ {name}Klick setzt die Vias, V nimmt sie weg
 
 {name}Click puts the via down, V takes it away
-?
+~ {name}Klick setzt das Via, V nimmt es weg
 
 {name}Click sets a corner, double click ends   V vias   F other bend   B one line
-?
+~ {name}Klick setzt eine Ecke, Doppelklick beendet   V Vias   F anderer Knick   B eine Leiterbahn
 
 {name}Click sets a corner, double click ends   V vias   W wider   G only one
-?
+~ {name}Klick setzt eine Ecke, Doppelklick beendet   V Vias   W breiter   G nur eine
 
 {name}Click sets a corner, double click ends   V via   F other bend   W wider
-?
+~ {name}Klick setzt eine Ecke, Doppelklick beendet   V Via   F anderer Knick   W breiter
 
 {count} tracks   Click lays them side by side, Shift click takes one more or less   On {layer}
-?
+~ {count} Leiterbahnen   Klick verlegt sie nebeneinander, Umschalt Klick nimmt eine mehr oder weniger   Auf {layer}
 
 Track   Click starts it, G takes all {1} that go the same way   On {layer}
-?
+~ Leiterbahn   Klick beginnt sie, G nimmt alle {1}, die denselben Weg gehen   Auf {layer}
 
 Pair   Click lays both lines   On {layer}
-?
+~ Paar   Klick verlegt beide Leiterbahnen   Auf {layer}
 
 Pair   Click lays both lines, B only one   On {layer}
-?
+~ Paar   Klick verlegt beide Leiterbahnen, B nur eine   Auf {layer}
 
 Pair   Click on one of its pads to start   On {layer}
-?
+~ Paar   Zum Beginnen eines seiner Pads anklicken   Auf {layer}
 
 Track   Click on a pad or track to start   On {layer}
-?
+~ Leiterbahn   Zum Beginnen ein Pad oder eine Leiterbahn anklicken   Auf {layer}
 
 New pair
-?
+~ Neues Paar
 
 New tracks
-?
+~ Neue Leiterbahnen
 
 New track
-?
+~ Neue Leiterbahn
 
 by the rules
-?
+~ nach den Regeln
 
 {1} / {2}
-?
+~ {1} / {2}
 
 Pair
-?
+~ Paar
 
 {count} tracks side by side
-?
+~ {count} Leiterbahnen nebeneinander
 
 At a pair of nets, such as USB
-?
+~ Bei einem Netzpaar, zum Beispiel USB
 
 Lay both lines
-?
+~ Beide verlegen
 
 Lay one line
-?
+~ Eine verlegen
 
 Beside it, to the same part
-?
+~ Daneben, zum selben Bauteil
 
 Lay all {alike}
-?
+~ Alle {alike} verlegen
 
 Lay only one
-?
+~ Nur eine verlegen
 
 Vias go
-?
+~ Vias gehen
 
 Through the board
-?
+~ Durch die Leiterplatte
 
 To the next layer
-?
+~ Zur nächsten Lage
 
 V goes to the next layer for tracks, a click on a layer to that one. The board costs more.
-?
+~ V geht zur nächsten Lage für Leiterbahnen, ein Klick auf eine Lage zu dieser. Die Leiterplatte kostet mehr.
 
 At pads smaller than the track
-?
+~ An Pads, die kleiner als die Leiterbahn sind
 
 Get narrower
-?
+~ Schmaler werden
 
 Keep the width
-?
+~ Breite behalten
 
 What is in the way
-?
+~ Was im Weg ist
 
 Push
-?
+~ Wegschieben
 
 Go around
-?
+~ Umgehen
 
 Ignore
-?
+~ Ignorieren
 
 {first} and {1} more
-?
+~ {first} und {1} weitere
 
 # ---- rows
 
 Via stitching
-?
+~ Via-Stitching
 
 Vias need a net, such as ground, and this board has none yet
-?
+~ Vias brauchen ein Netz, zum Beispiel Masse, und diese Leiterplatte hat noch keines
 
 Draw the board's outline first, with O
-?
+~ Zeichnen Sie zuerst mit O den Umriss der Leiterplatte
 
 The search for places stopped unexpectedly
-?
+~ Die Suche nach Plätzen wurde unerwartet beendet
 
 Still looking for places
-?
+~ Plätze werden noch gesucht
 
 Row of vias
-?
+~ Via-Reihe
 
 Rows of vias   Click a track, or along a line. Pull an area open. Enter goes round the board
-?
+~ Via-Reihen   Klicken Sie eine Leiterbahn an oder entlang einer Linie. Ziehen Sie eine Fläche auf. Eingabe geht um die Leiterplatte
 
 Click somewhere else   Esc puts the tool away
-?
+~ Klicken Sie woanders   Esc legt das Werkzeug weg
 
 Enter puts them on the board   Esc leaves it as it was
-?
+~ Eingabe setzt sie auf die Leiterplatte   Esc lässt alles, wie es war
 
 Where?
-?
+~ Wo?
 
 Beside {1}
-?
+~ Neben {1}
 
 Beside the tracks
-?
+~ Neben den Leiterbahnen
 
 Along the line
-?
+~ Entlang der Linie
 
 All over the area
-?
+~ Über die ganze Fläche
 
 At the board's edge
-?
+~ Am Rand der Leiterplatte
 
 Click a track for a wall on both sides of it, which keeps its waves in. Click along a line, or pull an area open to fill it. They join the ground of all layers.
-?
+~ Klicken Sie eine Leiterbahn an, um beidseits davon eine Wand zu setzen, die ihre Wellen innen hält. Klicken Sie entlang einer Linie, oder ziehen Sie eine Fläche auf, um sie zu füllen. Sie verbinden die Masse aller Lagen.
 
 All around the board's edge
-?
+~ Rings um den Rand der Leiterplatte
 
 Put them on the board
-?
+~ Auf die Leiterplatte setzen
 
 So close together they are a wall for waves up to about {1} GHz.
-?
+~ So dicht beieinander sind sie eine Wand für Wellen bis etwa {1} GHz.
 
 They are on
-?
+~ Sie sind gesetzt
 
 # ---- ruled
 
 Change the rules
-?
+~ Regeln ändern
 
 Sizes
-?
+~ Größen
 
 Net classes
-?
+~ Netzklassen
 
 Limits
-?
+~ Grenzen
 
 Can be made by
-?
+~ Lässt sich fertigen von
 
 Costs more at
-?
+~ Kostet mehr bei
 
 Too fine for
-?
+~ Zu fein für
 
 {w} {1}.
-?
+~ {w} {1}.
 
 Laying the tracks
-?
+~ Leiterbahnen werden verlegt
 
 Start over
-?
+~ Neu beginnen
 
 Good values are filled in. The router, your own tracks, the check and KiCad go by them.
-?
+~ Gute Werte sind eingetragen. Der Router, Ihre eigenen Leiterbahnen, die Prüfung und KiCad richten sich danach.
 
 Tracks that lie already stay as they are. Start over lays them anew.
-?
+~ Vorhandene Leiterbahnen bleiben, wie sie sind. „Neu beginnen“ verlegt sie neu.
 
 Who can make it
-?
+~ Wer sie fertigen kann
 
 yes, with its limits
-?
+~ ja, mit seinen Grenzen
 
 costs more
-?
+~ kostet mehr
 
 Its page says nothing about such boards.
-?
+~ Auf seiner Seite steht nichts über solche Leiterplatten.
 
 Take limits
-?
+~ Grenzen übernehmen
 
 The limits are those of {1} now. What it can't make has grown
-?
+~ Es gelten jetzt die Grenzen von {1}. Was dort nicht gefertigt werden kann, ist gewachsen
 
 From their own pages, read on {read}. Prices and limits change, so look there before you order.
-?
+~ Von ihren eigenen Seiten, gelesen am {read}. Preise und Grenzen ändern sich, sehen Sie also vor dem Bestellen dort nach.
 
 Other sizes for some nets, such as wide tracks for a motor. The upper class goes before the lower one.
-?
+~ Andere Größen für einige Netze, zum Beispiel breite Leiterbahnen für einen Motor. Die obere Klasse geht vor der unteren.
 
 New net class
-?
+~ Neue Netzklasse
 
 New class for {1}
-?
+~ Neue Klasse für {1}
 
 Select tracks or pads first, and it is for their nets.
-?
+~ Wählen Sie zuerst Leiterbahnen oder Pads aus, dann gilt sie für deren Netze.
 
 The check calls anything beyond these a mistake, and the router keeps to them.
-?
+~ Die Prüfung meldet alles jenseits davon als Fehler, und der Router hält sich daran.
 
 {count} nets
-?
+~ {count} Netze
 
 The app worked this out by itself, from the layers and the parts. A class of your own goes before it.
-?
+~ Das hat das Programm selbst aus den Lagen und den Bauteilen berechnet. Eine eigene Klasse geht davor.
 
 {own}. {words}
-?
+~ {own}. {words}
 
 What is grey is as for all nets. Empty a field to go back to that.
-?
+~ Was grau ist, ist wie bei allen Netzen. Leeren Sie ein Feld, um dazu zurückzukehren.
 
 Add nets
-?
+~ Netze hinzufügen
 
 names, or USB_*
-?
+~ Namen, oder USB_*
 
 Add {1}
-?
+~ {1} hinzufügen
 
 Remove this class
-?
+~ Diese Klasse entfernen
 
 # ---- search
 
 In the schematic
-?
+~ Im Schaltplan
 
 Command
-?
+~ Befehl
 
 Learn
-?
+~ Lernen
 
 1 pad
-?
+~ 1 Pad
 
 {n} pads
-?
+~ {n} Pads
 
 {n} nets
-?
+~ {n} Netze
 
 1 pin
-?
+~ 1 Pin
 
 {n} pins
-?
+~ {n} Pins
 
 # ---- settings
 
 No tracks
-?
+~ Keine Leiterbahnen
 
 No vias
-?
+~ Keine Vias
 
 No copper areas
-?
+~ Keine Kupferflächen
 
 No pads
-?
+~ Keine Pads
 
 No parts
-?
+~ Keine Bauteile
 
 Change the name
-?
+~ Namen ändern
 
 Change the value
-?
+~ Wert ändern
 
 Change the field {name}
-?
+~ Feld {name} ändern
 
 Change the text
-?
+~ Text ändern
 
 Change the name of the sheet
-?
+~ Namen des Blatts ändern
 
 Change the page number
-?
+~ Seitenzahl ändern
 
 Change the position
-?
+~ Position ändern
 
 Change the rotation
-?
+~ Drehung ändern
 
 Change the height
-?
+~ Höhe ändern
 
 Change the width
-?
+~ Breite ändern
 
 Change the size
-?
+~ Größe ändern
 
 Change the diameter
-?
+~ Durchmesser ändern
 
 Change the hole
-?
+~ Bohrung ändern
 
 Change the net
-?
+~ Netz ändern
 
 Change the priority
-?
+~ Priorität ändern
 
 Change the clearance
-?
+~ Abstand ändern
 
 Change the thinnest part
-?
+~ Dünnste Stelle ändern
 
 Change the layer
-?
+~ Lage ändern
 
 Change the shape
-?
+~ Form ändern
 
 Change what it is used for
-?
+~ Verwendung ändern
 
 Change the place
-?
+~ Platz ändern
 
 Change the teardrops
-?
+~ Teardrops ändern
 
 Change the ends of the track
-?
+~ Enden der Leiterbahn ändern
 
 Change the printed name
-?
+~ Gedruckten Namen ändern
 
 Change the name of the area
-?
+~ Namen der Fläche ändern
 
 Change the layers
-?
+~ Lagen ändern
 
 Change the keep-out
-?
+~ Sperrfläche ändern
 
 Change the units
-?
+~ Einheiten ändern
 
 Change the digits
-?
+~ Stellen ändern
 
 no net
-?
+~ kein Netz
 
 Parts need a number first. Shift N numbers all of them
-?
+~ Bauteile brauchen zuerst eine Nummer. Umschalt N nummeriert alle
 
 It has to be on one layer at least. Del deletes it
-?
+~ Es muss auf mindestens einer Lage sein. Entf löscht es
 
 This has to be larger than zero
-?
+~ Das muss größer als null sein
 
 “{1}” is not a length
-?
+~ „{1}“ ist keine Länge
 
 This needs a name
-?
+~ Das braucht einen Namen
 
 There is no such unit
-?
+~ Diese Einheit gibt es nicht
 
 This is a number from 0 to 5
-?
+~ Das ist eine Zahl von 0 bis 5
 
 This needs some text. Press Del to delete it
-?
+~ Das braucht einen Text. Drücken Sie Entf, um es zu löschen
 
 The hole has to be smaller than the via
-?
+~ Die Bohrung muss kleiner als das Via sein
 
 “{1}” is not an angle
-?
+~ „{1}“ ist kein Winkel
 
 The number of the page is 2 or more, as the top sheet is page 1
-?
+~ Die Seitenzahl ist 2 oder mehr, denn das oberste Blatt ist Seite 1
 
 The priority is a whole number
-?
+~ Die Priorität ist eine ganze Zahl
 
 There is no layer {text}
-?
+~ Die Lage {text} gibt es nicht
 
 There is no net {text}
-?
+~ Das Netz {text} gibt es nicht
 
 There is no such shape
-?
+~ Diese Form gibt es nicht
 
 # ---- shapes
 
 Draw the board's outline
-?
+~ Umriss der Leiterplatte zeichnen
 
 Change the shape of the board
-?
+~ Form der Leiterplatte ändern
 
 Corner radius
-?
+~ Eckenradius
 
 Cut out
-?
+~ Ausgeschnitten
 
 It is {size}, {has} in all. The parts need about {needs} of that.
-?
+~ Sie ist {size}, insgesamt {has}. Die Bauteile brauchen davon etwa {needs}.
 
 It is {size}, {has} in all.
-?
+~ Sie ist {size}, insgesamt {has}.
 
 Gap to the line
-?
+~ Abstand zur Linie
 
 Diameter {1}
-?
+~ Durchmesser {1}
 
 “{words}” is not a height, such as 5 mm
-?
+~ „{words}“ ist keine Höhe, zum Beispiel 5 mm
 
 Parts may be as tall as they are
-?
+~ Bauteile dürfen so hoch sein, wie sie sind
 
 All parts are low enough. New places keep to that too
-?
+~ Alle Bauteile sind niedrig genug. Auch neue Plätze halten sich daran
 
 1 part is too tall where it is. {keys} places all anew
-?
+~ 1 Bauteil ist zu hoch für seinen Platz. {keys} platziert alle neu
 
 {n} parts are too tall where they are. {keys} places all anew
-?
+~ {n} Bauteile sind zu hoch für ihren Platz. {keys} platziert alle neu
 
 A hole that is not in the new shape is gone
-?
+~ Eine Bohrung, die nicht in der neuen Form liegt, ist entfernt
 
 {n} holes that are not in the new shape are gone
-?
+~ {n} Bohrungen, die nicht in der neuen Form liegen, sind entfernt
 
 1 part is outside now. {keys} places all anew
-?
+~ 1 Bauteil ist jetzt außerhalb. {keys} platziert alle neu
 
 {n} parts are outside now. {keys} places all anew
-?
+~ {n} Bauteile sind jetzt außerhalb. {keys} platziert alle neu
 
 A shape of its own
-?
+~ Eine eigene Form
 
 From a drawing (DXF)
-?
+~ Aus einer Zeichnung (DXF)
 
 Drawn in
-?
+~ Gezeichnet in
 
 At the
-?
+~ An der
 
 Height on the front
-?
+~ Höhe auf der Vorderseite
 
 Height on the back
-?
+~ Höhe auf der Rückseite
 
 {own}. The parts need about {need}.
-?
+~ {own}. Die Bauteile brauchen etwa {need}.
 
 {own}, but the parts need about {need}.
-?
+~ {own}, aber die Bauteile brauchen etwa {need}.
 
 Make room for the parts
-?
+~ Platz für die Bauteile schaffen
 
 Make the board again
-?
+~ Leiterplatte neu erstellen
 
 Take this shape
-?
+~ Diese Form nehmen
 
 Draw it
-?
+~ Zeichnen
 
 # ---- sheets
 
 Detail
-?
+~ Ausschnitt
 
 Drag what lies on the sheet to move it. Click it to change it
-?
+~ Ziehen Sie, was auf dem Blatt liegt, um es zu verschieben. Klicken Sie es an, um es zu ändern
 
 Click a corner, a hole or a pad to measure from
-?
+~ Klicken Sie eine Ecke, eine Bohrung oder ein Pad an, von dem aus gemessen wird
 
 Click the place to measure to
-?
+~ Klicken Sie die Stelle an, bis zu der gemessen wird
 
 Click a hole, or a round piece of the edge
-?
+~ Klicken Sie eine Bohrung oder ein rundes Stück des Rands an
 
 Click where its diameter is written
-?
+~ Klicken Sie dorthin, wo der Durchmesser stehen soll
 
 Click a place on the first side
-?
+~ Klicken Sie eine Stelle auf der ersten Seite an
 
 Click the corner between both sides
-?
+~ Klicken Sie die Ecke zwischen beiden Seiten an
 
 Click a place on the other side
-?
+~ Klicken Sie eine Stelle auf der anderen Seite an
 
 Click where the size goes
-?
+~ Klicken Sie dorthin, wo das Maß stehen soll
 
 Click what the note is about, or an empty place for one without an arrow
-?
+~ Klicken Sie an, worum es in der Notiz geht, oder eine leere Stelle für eine ohne Pfeil
 
 Click where the note goes
-?
+~ Klicken Sie dorthin, wo die Notiz stehen soll
 
 Drag a box around what you want to see larger
-?
+~ Ziehen Sie einen Rahmen um das, was Sie größer sehen wollen
 
 Another program changed the drawings meanwhile. Undo shows what it did
-?
+~ Ein anderes Programm hat die Zeichnungen inzwischen geändert. Rückgängig zeigt, was es getan hat
 
 The drawings could not be saved: {1}
-?
+~ Die Zeichnungen konnten nicht gespeichert werden: {1}
 
 There is no hole and no round edge here
-?
+~ Hier ist keine Bohrung und kein runder Rand
 
 There is no corner, hole or pad here to measure from
-?
+~ Hier ist keine Ecke, keine Bohrung und kein Pad, von dem aus sich messen lässt
 
 There is no corner, hole or pad of the same view here
-?
+~ Hier ist keine Ecke, keine Bohrung und kein Pad derselben Ansicht
 
 This is the same place again
-?
+~ Das ist noch einmal dieselbe Stelle
 
 Begin the box on a view of the board
-?
+~ Beginnen Sie den Rahmen auf einer Ansicht der Leiterplatte
 
 {words} is no scale. Write 2:1 or 1:5
-?
+~ {words} ist kein Maßstab. Schreiben Sie 2:1 oder 1:5
 
 {words} is no number
-?
+~ {words} ist keine Zahl
 
 Bring back
-?
+~ Zurückholen
 
 New sheet
-?
+~ Neues Blatt
 
 On this sheet
-?
+~ Auf diesem Blatt
 
 Nothing yet. Add a view on the right
-?
+~ Noch nichts. Fügen Sie rechts eine Ansicht hinzu
 
 Take them off
-?
+~ Entfernen
 
 Scale
-?
+~ Maßstab
 
 <> is what is measured
-?
+~ <> ist, was gemessen wird
 
 What one has to know
-?
+~ Was man wissen muss
 
 Title
-?
+~ Titel
 
 As it is now
-?
+~ Wie es jetzt ist
 
 Write 2 × <> for “2 × 5”. Without a text it is the number alone
-?
+~ Schreiben Sie 2 × <> für „2 × 5“. Ohne Text steht dort nur die Zahl
 
 Shift Enter begins a new line
-?
+~ Umschalt Eingabe beginnt eine neue Zeile
 
 May be off
-?
+~ Darf abweichen
 
 \+ more
-?
+~ \+ mehr
 
 − less
-?
+~ − weniger
 
 Radius
-?
+~ Radius
 
 Straight
-?
+~ Gerade
 
 Across
-?
+~ Waagerecht
 
 Upright
-?
+~ Senkrecht
 
 As it was by itself
-?
+~ Wie es von selbst war
 
 Take it off the sheet
-?
+~ Vom Blatt nehmen
 
 It measures again whenever the board changes.
-?
+~ Es misst neu, sobald sich die Leiterplatte ändert.
 
 It follows the board.
-?
+~ Es folgt der Leiterplatte.
 
 The sheet
-?
+~ Das Blatt
 
 What it shows
-?
+~ Was es zeigt
 
 Delete the sheet
-?
+~ Blatt löschen
 
 Leave it out
-?
+~ Auslassen
 
 As by itself
-?
+~ Wie von selbst
 
 Add a view
-?
+~ Ansicht hinzufügen
 
 Parts on the front
-?
+~ Bauteile auf der Vorderseite
 
 The board from its lower edge
-?
+~ Die Leiterplatte von ihrer Unterkante
 
 The board from its right edge
-?
+~ Die Leiterplatte von ihrer rechten Kante
 
 One layer…
-?
+~ Eine Lage …
 
 Add a table
-?
+~ Tabelle hinzufügen
 
 Holes
-?
+~ Bohrungen
 
 Holes for screws, with their places
-?
+~ Schraubenlöcher mit ihren Positionen
 
 All parts
-?
+~ Alle Bauteile
 
 Pins of
-?
+~ Pins von
 
 Such as J1, then Enter
-?
+~ Zum Beispiel J1, dann Eingabe
 
 The drawings can't be read: {e}
-?
+~ Die Zeichnungen sind nicht lesbar: {e}
 
 “{name}” is written next to the board
-?
+~ „{name}“ liegt jetzt neben der Leiterplatte
 
 The PDF could not be written: {1}
-?
+~ Die PDF-Datei konnte nicht geschrieben werden: {1}
 
 Drawings
-?
+~ Zeichnungen
 
 On paper, for the board house, for assembly and for the case. What you change is kept, and follows the board
-?
+~ Auf Papier, für den Leiterplattenhersteller, für die Bestückung und für das Gehäuse. Was Sie ändern, bleibt erhalten und folgt der Leiterplatte
 
 Drawing the sheets…
-?
+~ Blätter werden gezeichnet …
 
 Writing the PDF…
-?
+~ PDF wird geschrieben …
 
 Kept as you go. The files for the board house have these drawings too
-?
+~ Wird laufend gespeichert. Die Dateien für den Leiterplattenhersteller enthalten diese Zeichnungen auch
 
 # ---- shelf
 
 The libraries can't be read, as this program has a fault there
-?
+~ Die Bibliotheken sind nicht lesbar, weil dieses Programm dort einen Fehler hat
 
 This project
-?
+~ Dieses Projekt
 
 Added by you
-?
+~ Von Ihnen hinzugefügt
 
 Your libraries
-?
+~ Ihre Bibliotheken
 
 Made from its datasheet, built in
-?
+~ Nach seinem Datenblatt gebaut, eingebaut
 
 KiCad's library, built in
-?
+~ Bibliothek von KiCad, eingebaut
 
 From a pack that you added
-?
+~ Aus einem Paket, das Sie hinzugefügt haben
 
 no library has it
-?
+~ keine Bibliothek hat es
 
 it is no longer on its page
-?
+~ es steht nicht mehr auf seiner Seite
 
 # ---- shocks
 
 {1} kV
-?
+~ {1} kV
 
 {1}, too far
-?
+~ {1}, zu weit weg
 
 {words}, other side
-?
+~ {words}, andere Seite
 
 Nothing breaks
-?
+~ Nichts geht kaputt
 
 {n} to cure
-?
+~ {n} zu beheben
 
 Sending a spark into every pin that a hand or a cable reaches, and switching every coil off.
-?
+~ In jeden Pin, den eine Hand oder ein Kabel erreicht, wird ein Funke geschickt, und jede Spule wird ausgeschaltet.
 
 Strength
-?
+~ Stärke
 
 Less than devices have to bear.
-?
+~ Weniger, als Geräte aushalten müssen.
 
 What devices for homes and offices have to bear at metal.
-?
+~ Was Geräte für Haushalt und Büro an Metall aushalten müssen.
 
 For machines, cars and dry rooms.
-?
+~ Für Maschinen, Autos und trockene Räume.
 
 There is no plug, no button and no coil on this board that a spark or a kick could come from.
-?
+~ Auf dieser Leiterplatte gibt es keinen Stecker, keinen Taster und keine Spule, von denen ein Funke oder ein Spannungsstoß kommen könnte.
 
 Breaks
-?
+~ Geht kaputt
 
 Breaks if a hand or a coil gets there
-?
+~ Geht kaputt, wenn eine Hand oder eine Spule dorthin kommt
 
 Bears it
-?
+~ Hält es aus
 
 Not looked at
-?
+~ Nicht geprüft
 
 What helps
-?
+~ Was hilft
 
 The spark, below zero
-?
+~ Der Funke, unter null
 
 The spark
-?
+~ Der Funke
 
 Green: as the standard draws it.
-?
+~ Grün: wie die Norm ihn zeichnet.
 
 Into the chip
-?
+~ In den Chip
 
 Voltage at the chip
-?
+~ Spannung am Chip
 
 bears
-?
+~ hält aus
 
 Across the switch
-?
+~ Über dem Schalter
 
 made for {1}
-?
+~ gebaut für {1}
 
 Through the coil
-?
+~ Durch die Spule
 
 # ---- signal
 
 Only on {1}
-?
+~ Nur auf {1}
 
 , through {1}
-?
+~ , durch {1}
 
 , on {1} sheets
-?
+~ , auf {1} Blättern
 
 Select a wire, a pin or a label to follow its signal
-?
+~ Wählen Sie eine Leitung, einen Pin oder einen Netzbezeichner aus, um dem Signal zu folgen
 
 {name} goes nearly everywhere. Select a signal to follow
-?
+~ {name} geht fast überallhin. Wählen Sie ein Signal aus, dem Sie folgen wollen
 
 Click a part to go to it. The wheel zooms, dragging moves
-?
+~ Klicken Sie ein Bauteil an, um dorthin zu gehen. Das Mausrad zoomt, Ziehen verschiebt
 
 {1}  {2}
-?
+~ {1}  {2}
 
   on sheet {1}
-?
+~   auf Blatt {1}
 
 # ---- sketch
 
 Draw an arc
-?
+~ Bogen zeichnen
 
 Draw a rectangle
-?
+~ Rechteck zeichnen
 
 Draw a circle
-?
+~ Kreis zeichnen
 
 Draw a filled shape
-?
+~ Gefüllte Form zeichnen
 
 Fill an area with copper
-?
+~ Fläche mit Kupfer füllen
 
 Allow short vias here
-?
+~ Hier kurze Vias erlauben
 
 Write a text
-?
+~ Text schreiben
 
 Write a size
-?
+~ Maß eintragen
 
 Write a note
-?
+~ Notiz schreiben
 
 Keep an area free
-?
+~ Bereich frei halten
 
 Cut a slot
-?
+~ Schlitz fräsen
 
 Draw a line
-?
+~ Linie zeichnen
 
 Radius {1}
-?
+~ Radius {1}
 
 The size of the board is written already
-?
+~ Die Größe der Leiterplatte ist schon eingetragen
 
 Line   Click where it starts
-?
+~ Linie   Klicken Sie dorthin, wo sie beginnt
 
 Click for a corner, double click ends, Shift keeps it straight
-?
+~ Klick setzt eine Ecke, Doppelklick beendet, Umschalt hält sie gerade
 
 Arc   Click where it starts
-?
+~ Bogen   Klicken Sie dorthin, wo er beginnt
 
 Click where it goes through
-?
+~ Klicken Sie dorthin, wo er hindurchgeht
 
 Rectangle   Click on a corner
-?
+~ Rechteck   Klicken Sie eine Ecke an
 
 Where vias may end inside the board   Click on a corner of the area
-?
+~ Wo Vias in der Leiterplatte enden dürfen   Klicken Sie eine Ecke der Fläche an
 
 Circle   Click on the middle
-?
+~ Kreis   Klicken Sie die Mitte an
 
 Click on its edge
-?
+~ Klicken Sie seinen Rand an
 
 Filled shape   Click on the first corner
-?
+~ Gefüllte Form   Klicken Sie die erste Ecke an
 
 Board edge   Type its size, or pull it open
-?
+~ Rand der Leiterplatte   Tippen Sie die Größe, oder ziehen Sie ihn auf
 
 Click on the corner across, Shift for a square
-?
+~ Klicken Sie die Ecke gegenüber an, Umschalt für ein Quadrat
 
 Text   Click where it goes
-?
+~ Text   Klicken Sie dorthin, wo er stehen soll
 
 Enter puts the text down, Shift Enter starts a new line
-?
+~ Eingabe setzt den Text, Umschalt Eingabe beginnt eine neue Zeile
 
 Size   Click two places, or a circle. Enter writes the size of the whole board
-?
+~ Maß   Klicken Sie zwei Stellen oder einen Kreis an. Eingabe trägt die Größe der ganzen Leiterplatte ein
 
 Click where the number goes
-?
+~ Klicken Sie dorthin, wo die Zahl stehen soll
 
 Click where the line goes: beside, above or below them
-?
+~ Klicken Sie dorthin, wo die Linie verlaufen soll: neben, über oder unter ihnen
 
 Note   Click what it is about
-?
+~ Notiz   Klicken Sie an, worum es geht
 
 Click where the words go
-?
+~ Klicken Sie dorthin, wo die Worte stehen sollen
 
 Enter puts the note down
-?
+~ Eingabe setzt die Notiz
 
 Keep free   Pull the area open or click its corners
-?
+~ Frei halten   Ziehen Sie die Fläche auf, oder klicken Sie ihre Ecken an
 
 Slot   Click where the mill goes in
-?
+~ Schlitz   Klicken Sie dorthin, wo der Fräser eintritt
 
 Click where it comes out, Shift keeps it straight. Its width is at the right after that
-?
+~ Klicken Sie dorthin, wo er austritt, Umschalt hält ihn gerade. Die Breite steht danach rechts
 
 Copper area   Pull it open or click its corners, Enter covers the whole board
-?
+~ Kupferfläche   Ziehen Sie sie auf, oder klicken Sie ihre Ecken an, Eingabe füllt die ganze Leiterplatte
 
 On {layer} for no net
-?
+~ Auf {layer}, ohne Netz
 
 On {layer} for {1}
-?
+~ Auf {layer}, für {1}
 
 On {layer}
-?
+~ Auf {layer}
 
 # ---- space
 
 Solder mask
-?
+~ Lötstoppmaske
 
 Its case
-?
+~ Ihr Gehäuse
 
 The graphics card cannot show this board in 3D
-?
+~ Die Grafikkarte kann diese Leiterplatte nicht in 3D zeigen
 
 Colour of the solder mask
-?
+~ Farbe der Lötstoppmaske
 
 View in 3D
-?
+~ In 3D ansehen
 
 Angled
-?
+~ Schräg
 
 Parts that are not fitted
-?
+~ Nicht bestückte Bauteile
 
 Boxes for missing models
-?
+~ Quader für fehlende Modelle
 
 Silkscreen
-?
+~ Bestückungsdruck
 
 Solder paste
-?
+~ Lötpaste
 
 Own colour
-?
+~ Eigene Farbe
 
 Reading 1 model…
-?
+~ 1 Modell wird gelesen …
 
 Reading {waiting} models…
-?
+~ {waiting} Modelle werden gelesen …
 
 1 body is an estimate
-?
+~ 1 Körper ist geschätzt
 
 {n} bodies are estimates
-?
+~ {n} Körper sind geschätzt
 
 Select
-?
+~ Auswählen
 
 # ---- stack
 
 click to work on one
-?
+~ zum Bearbeiten anklicken
 
 # ---- stand_in
 
 Any part with the same value and size will do, if it bears the voltage and power.
-?
+~ Jedes Bauteil mit demselben Wert und derselben Größe geht, wenn es die Spannung und die Leistung aushält.
 
 The libraries don’t know this part, so nothing can be compared.
-?
+~ Die Bibliotheken kennen dieses Bauteil nicht, deshalb lässt sich nichts vergleichen.
 
 No library says what this part does, so nothing can be compared.
-?
+~ Keine Bibliothek sagt, was dieses Bauteil tut, deshalb lässt sich nichts vergleichen.
 
 No library says its voltage or size, so nothing can be compared.
-?
+~ Keine Bibliothek nennt seine Spannung oder Größe, deshalb lässt sich nichts vergleichen.
 
 Give this part a footprint first. Only parts of the same size fit.
-?
+~ Geben Sie diesem Bauteil zuerst einen Footprint. Nur Bauteile derselben Größe passen.
 
 The search stopped. Try it with another part.
-?
+~ Die Suche wurde beendet. Versuchen Sie es mit einem anderen Bauteil.
 
 the libraries are not read yet
-?
+~ die Bibliotheken sind noch nicht gelesen
 
 Looking through the libraries…
-?
+~ Die Bibliotheken werden durchsucht …
 
 The libraries have no other part with the same pins, size and function.
-?
+~ Die Bibliotheken haben kein anderes Bauteil mit denselben Pins, derselben Größe und derselben Funktion.
 
 Compare in the data sheets: {1}.
-?
+~ Vergleichen Sie in den Datenblättern: {1}.
 
 Take
-?
+~ Nehmen
 
 # ---- stroke
 
 Sketch route
-?
+~ Skizziert verlegen
 
 Start the line on a chip or a pad
-?
+~ Beginnen Sie die Linie auf einem Chip oder einem Pad
 
 End the line on another part, or start it on one pad
-?
+~ Beenden Sie die Linie auf einem anderen Bauteil, oder beginnen Sie sie auf einem einzelnen Pad
 
 End the line on another part
-?
+~ Beenden Sie die Linie auf einem anderen Bauteil
 
 This pad is connected to nothing in the schematic
-?
+~ Dieses Pad ist im Schaltplan mit nichts verbunden
 
 Nothing connects these two in the schematic
-?
+~ Im Schaltplan verbindet nichts diese beiden
 
 No track has a way along this line
-?
+~ Keine Leiterbahn findet einen Weg entlang dieser Linie
 
 {laid} track laid along your line|{laid} tracks laid along your line
-?
+~ {laid} Leiterbahn entlang Ihrer Linie verlegt|{laid} Leiterbahnen entlang Ihrer Linie verlegt
 
 {laid} of {all} tracks laid along your line
-?
+~ {laid} von {all} Leiterbahnen entlang Ihrer Linie verlegt
 
 {n} with a way of its own through other layers|{n} with ways of their own through other layers
-?
+~ {n} auf einem eigenen Weg durch andere Lagen|{n} auf eigenen Wegen durch andere Lagen
 
 Still laying the last tracks
-?
+~ Die letzten Leiterbahnen werden noch verlegt
 
 Laying the tracks along your line…
-?
+~ Leiterbahnen werden entlang Ihrer Linie verlegt …
 
 Tracks along a line   Hold the button and draw from one part to another   Esc puts the tool away
-?
+~ Leiterbahnen entlang einer Linie   Halten Sie die Maustaste und zeichnen Sie von einem Bauteil zu einem anderen   Esc legt das Werkzeug weg
 
 {1} track if you end it here|{1} tracks if you end it here
-?
+~ {1} Leiterbahn, wenn Sie hier enden|{1} Leiterbahnen, wenn Sie hier enden
 
 Lead it to another part
-?
+~ Führen Sie sie zu einem anderen Bauteil
 
 V goes on on the other side, letting go lays them
-?
+~ V geht auf der anderen Seite weiter, Loslassen verlegt sie
 
 V goes on on the other side, click for a corner
-?
+~ V geht auf der anderen Seite weiter, Klick setzt eine Ecke
 
 a free end
-?
+~ ein freies Ende
 
 {1} track along your line|{1} tracks along your line
-?
+~ {1} Leiterbahn entlang Ihrer Linie|{1} Leiterbahnen entlang Ihrer Linie
 
 Laying the tracks…
-?
+~ Leiterbahnen werden verlegt …
 
 Hold the mouse button and draw from one part to another. Everything that connects the two gets tracks along your line, side by side.
-?
+~ Halten Sie die Maustaste und zeichnen Sie von einem Bauteil zu einem anderen. Alles, was die beiden verbindet, bekommt Leiterbahnen entlang Ihrer Linie, nebeneinander.
 
 To lay only one, zoom in and start on its pad.
-?
+~ Um nur eine zu verlegen, zoomen Sie hinein und beginnen Sie auf ihrem Pad.
 
 {all} and {more} more
-?
+~ {all} und {more} weitere
 
 No room was left along the line for {1}.
-?
+~ Für {1} war entlang der Linie kein Platz mehr.
 
 {nets} belongs to a copper area, so no track is laid.
-?
+~ {nets} gehört zu einer Kupferfläche, deshalb wird keine Leiterbahn verlegt.
 
 {nets} belong to copper areas, so no track is laid.
-?
+~ {nets} gehören zu Kupferflächen, deshalb wird keine Leiterbahn verlegt.
 
 Lay all {all}, {width} wide
-?
+~ Alle {all} verlegen, {width} breit
 
 Lay {1} of {all}, {width} wide
-?
+~ {1} von {all} verlegen, {width} breit
 
 Only from this pad
-?
+~ Nur von diesem Pad
 
 All between them
-?
+~ Alle zwischen ihnen
 
 What it connects
-?
+~ Was sie verbindet
 
 Take other layers
-?
+~ Andere Lagen nehmen
 
 Leave it open
-?
+~ Offen lassen
 
 A track without a way on this layer
-?
+~ Eine Leiterbahn ohne Weg auf dieser Lage
 
 # ---- supplies
 
 12 V battery, 5 V at 3 A, quiet
-?
+~ 12-V-Batterie, 5 V bei 3 A, leise
 
 Power supply designer
-?
+~ Netzteil-Entwurf
 
 Best all round
-?
+~ Insgesamt am besten
 
 Another way
-?
+~ Ein anderer Weg
 
 Put it on the page
-?
+~ Auf die Seite setzen
 
 Worked out from the makers’ data sheets, not measured
-?
+~ Aus den Datenblättern der Hersteller berechnet, nicht gemessen
 
 # ---- swap
 
 Place the parts first. Where they are decides which swaps help
-?
+~ Platzieren Sie zuerst die Bauteile. Davon hängt ab, welche Tausche helfen
 
 The swaps could not be compared
-?
+~ Die Tausche ließen sich nicht vergleichen
 
 It makes no difference to the circuit, but tracks get short and cross less
-?
+~ Für die Schaltung macht es keinen Unterschied, aber Leiterbahnen werden kurz und kreuzen sich weniger
 
 Swapped
-?
+~ Getauscht
 
 Looking for swaps that help…
-?
+~ Tausche, die helfen, werden gesucht …
 
 Swap
-?
+~ Tauschen
 
 Make these {count} swaps
-?
+~ Diese {count} Tausche ausführen
 
 Changed in the schematic and on the board. Lay the tracks next
-?
+~ Im Schaltplan und auf der Leiterplatte geändert. Verlegen Sie als Nächstes die Leiterbahnen
 
 Changed. The new pins are in {1} in the folder “{FOLDER}”, for the program
-?
+~ Geändert. Die neuen Pins stehen für das Programm in {1} im Ordner „{FOLDER}“
 
 Nothing to gain, as nets that have
-?
+~ Nichts zu gewinnen, denn Netze mit
 
 tracks stay where they are
-?
+~ Leiterbahnen bleiben, wo sie sind
 
 No two things here surely do the same
-?
+~ Hier tun keine zwei Dinge sicher dasselbe
 
 Nothing to gain: all are in good places
-?
+~ Nichts zu gewinnen: Alle sind an guten Stellen
 
 In straight lines:
-?
+~ In geraden Linien:
 
 Only {a} with {b}, which you selected
-?
+~ Nur {a} mit {b}, die Sie ausgewählt haben
 
 The {1} pads you selected on {part} do the same
-?
+~ Die {1} ausgewählten Pads von {part} tun dasselbe
 
 # ---- switch_on
 
 Plus
-?
+~ Plus
 
 Minus
-?
+~ Minus
 
 Red tip
-?
+~ Rote Spitze
 
 Black tip
-?
+~ Schwarze Spitze
 
 {1} to {2} {unit}
-?
+~ {1} bis {2} {unit}
 
 More than {1} {unit}
-?
+~ Mehr als {1} {unit}
 
 Working out what to measure, and what each broken part would do. Large boards take up to a minute.
-?
+~ Es wird berechnet, was zu messen ist und was jedes defekte Bauteil bewirken würde. Bei großen Leiterplatten dauert das bis zu einer Minute.
 
 Your real board is here. Go through this once before you use it: it takes some minutes, a meter, and best a supply that limits its current.
-?
+~ Ihre echte Leiterplatte ist da. Gehen Sie das einmal durch, bevor Sie sie benutzen: Es braucht einige Minuten, ein Messgerät und am besten ein Netzteil, das seinen Strom begrenzt.
 
 , on the back
-?
+~ , auf der Rückseite
 
 {words} on {1} pin {2}{side}
-?
+~ {words} an {1} Pin {2}{side}
 
 Your meter shows
-?
+~ Ihr Messgerät zeigt
 
 Finish
-?
+~ Fertigstellen
 
 Next step
-?
+~ Nächster Schritt
 
 Repaired, go on
-?
+~ Repariert, weiter
 
 Type what you read and press Enter.
-?
+~ Tippen Sie, was Sie ablesen, und drücken Sie Eingabe.
 
 It does
-?
+~ Ja
 
 It shows less
-?
+~ Es zeigt weniger
 
 It has power
-?
+~ Sie hat Strom
 
 It goes to its limit
-?
+~ Es geht an seine Grenze
 
 Nothing gets hot
-?
+~ Nichts wird heiß
 
 Something gets hot
-?
+~ Etwas wird heiß
 
 All is right
-?
+~ Alles ist richtig
 
 Something is wrong
-?
+~ Etwas stimmt nicht
 
 As it should be
-?
+~ Wie es sein soll
 
 Not as it should be
-?
+~ Nicht, wie es sein soll
 
 Switch off. Probably one of these, the likeliest first:
-?
+~ Schalten Sie aus. Wahrscheinlich eines davon, das Wahrscheinlichste zuerst:
 
 {1}. {2}.
-?
+~ {1}. {2}.
 
 {1} more would fit too
-?
+~ {1} weitere würden auch passen
 
 Measure {1} next
-?
+~ Messen Sie als Nächstes {1}
 
 That tells them apart.
-?
+~ Das unterscheidet sie.
 
 Measure {1}
-?
+~ Messen Sie {1}
 
 Switch on again, with little current, and measure here. The meter stays on direct volts.
-?
+~ Schalten Sie mit wenig Strom wieder ein und messen Sie hier. Das Messgerät bleibt auf Gleichspannung.
 
 On a good board
-?
+~ Auf einer guten Leiterplatte
 
 This help ends here, as the rest is work on the mains. Leave that to somebody who is trained.
-?
+~ Diese Hilfe endet hier, denn der Rest ist Arbeit an Netzspannung. Überlassen Sie das jemandem, der dafür ausgebildet ist.
 
 # ---- table
 
 {n} parts
-?
+~ {n} Bauteile
 
 The table is for a schematic. This board has none
-?
+~ Die Tabelle ist für einen Schaltplan. Diese Leiterplatte hat keinen
 
 This design is only open to look at
-?
+~ Dieser Entwurf ist nur zum Ansehen geöffnet
 
 Nothing was changed. {names}: asked for two different texts, or the same part on a sheet that is used several times
-?
+~ Es wurde nichts geändert. {names}: Zwei verschiedene Texte verlangt, oder dasselbe Bauteil auf einem Blatt, das mehrmals verwendet wird
 
 . Not in this schematic: {1}
-?
+~ . Nicht in diesem Schaltplan: {1}
 
 {from} says what is here already{unknown}
-?
+~ In {from} steht, was hier schon steht{unknown}
 
 Changed {1}{unknown}. Ctrl Z takes it back
-?
+~ {1} geändert{unknown}. Strg Z nimmt es zurück
 
 {words}. “{1}” has no library in front, as in Resistor_SMD:R_0402_1005Metric
-?
+~ {words}. „{1}“ hat keine Bibliothek davor, wie in Resistor_SMD:R_0402_1005Metric
 
 {name} is written. Change it in a spreadsheet, then open it here
-?
+~ {name} ist geschrieben. Ändern Sie die Datei in einer Tabellenkalkulation, dann öffnen Sie sie hier
 
 {name} could not be written: {e}
-?
+~ {name} konnte nicht geschrieben werden: {e}
 
 {name} cannot be used: {why}
-?
+~ {name} lässt sich nicht verwenden: {why}
 
 There is a column {words} already
-?
+~ Es gibt schon eine Spalte {words}
 
 {words} is kept once a part has something there
-?
+~ {words} bleibt erhalten, sobald ein Bauteil dort etwas hat
 
 The last change is taken back
-?
+~ Die letzte Änderung ist zurückgenommen
 
 The clipboard
-?
+~ Die Zwischenablage
 
 table filter
 ?
 
 Filter, such as 0402 100n
-?
+~ Filter, zum Beispiel 0402 100n
 
 table column
 ?
 
 New column…
-?
+~ Neue Spalte …
 
 One line for all that are alike
-?
+~ Eine Zeile für alle gleichen
 
 This schematic has no numbered parts yet
-?
+~ Dieser Schaltplan hat noch keine nummerierten Bauteile
 
 No part has these words
-?
+~ Kein Bauteil enthält diese Wörter
 
 Click a cell and type. Drag to choose several, which change together
-?
+~ Klicken Sie eine Zelle an und tippen Sie. Ziehen wählt mehrere, die sich zusammen ändern
 
 {1} without a number: number them first to see them here
-?
+~ {1} ohne Nummer: Nummerieren Sie sie zuerst, um sie hier zu sehen
 
 Save as CSV…
-?
+~ Als CSV speichern …
 
 Open a CSV…
-?
+~ CSV öffnen …
 
 # ---- team
 
 by {who}, {ago}
-?
+~ von {who}, {ago}
 
 Another library of yours is called {name}, too. That one is used, and not the shared one
-?
+~ Noch eine Ihrer Bibliotheken heißt {name}. Jene wird verwendet, nicht die gemeinsame
 
 {n} change|{n} changes
-?
+~ {n} Änderung|{n} Änderungen
 
 . {1} of yours will go there later
-?
+~ . {1} von Ihnen kommen später dorthin
 
 {name} is away just now. Your copy goes on working{more}
-?
+~ {name} ist gerade nicht erreichbar. Ihre Kopie funktioniert weiter{more}
 
 Two people changed the same thing in {1}. Look at it in the list
-?
+~ Zwei Personen haben dasselbe in {1} geändert. Sehen Sie es sich in der Liste an
 
 {name} is the same everywhere
-?
+~ {name} ist überall gleich
 
 {1} came from the others
-?
+~ {1} kamen von den anderen
 
 {1} went to the others
-?
+~ {1} gingen zu den anderen
 
 {1} came from the others, and {2} went to them
-?
+~ {1} kamen von den anderen, und {2} gingen zu ihnen
 
 drawn anew
-?
+~ neu gezeichnet
 
 {w}, and {1} more
-?
+~ {w}, und {1} weitere
 
 Newer: {name}
-?
+~ Neuer: {name}
 
 Changed in the shared library {1}: {what}. 
-?
+~ In der gemeinsamen Bibliothek {1} geändert: {what}. 
 
 {1} parts are newer in the shared library
-?
+~ {1} Bauteile sind in der gemeinsamen Bibliothek neuer
 
 {1}. 
-?
+~ {1}. 
 
 Take it in
-?
+~ Übernehmen
 
 Take them in
-?
+~ Übernehmen
 
 Take in {e}
-?
+~ {e} übernehmen
 
 {undo} takes it back.
-?
+~ {undo} nimmt es zurück.
 
 It needs a look first, as something would end in the open.
-?
+~ Sehen Sie es sich zuerst an, denn etwas würde im Leeren enden.
 
 {n} of them need a look first.
-?
+~ {n} davon sollten Sie sich zuerst ansehen.
 
 See what is new
-?
+~ Neues ansehen
 
 Take in newer parts
-?
+~ Neuere Bauteile übernehmen
 
 {n} part is as in the shared library now. {undo} takes it back|{n} parts are as in the shared library now. {undo} takes it back
-?
+~ {n} Bauteil ist jetzt wie in der gemeinsamen Bibliothek. {undo} nimmt es zurück|{n} Bauteile sind jetzt wie in der gemeinsamen Bibliothek. {undo} nimmt es zurück
 
 They could not be taken in: {e}
-?
+~ Sie konnten nicht übernommen werden: {e}
 
 Newer in the shared library
-?
+~ Neuer in der gemeinsamen Bibliothek
 
 Comparing the parts of this design with the library…
-?
+~ Die Bauteile dieses Entwurfs werden mit der Bibliothek verglichen …
 
 Nothing. All parts of this design that come from a shared library are as they are there.
-?
+~ Nichts. Alle Bauteile dieses Entwurfs aus einer gemeinsamen Bibliothek sind so, wie sie dort sind.
 
 You share no library yet. With one, a team has the same parts, and each design says when one of its parts was changed.
-?
+~ Sie teilen noch keine Bibliothek. Mit einer hat ein Team dieselben Bauteile, und jeder Entwurf sagt, wann eines davon geändert wurde.
 
 Share parts with a team
-?
+~ Bauteile mit einem Team teilen
 
 Take in 1 part
-?
+~ 1 Bauteil übernehmen
 
 Take in {1} parts
-?
+~ {1} Bauteile übernehmen
 
 {words}. {1} is away, so the others get it later
-?
+~ {words}. {1} ist nicht erreichbar, deshalb bekommen es die anderen später
 
 {words} for all who share {1}
-?
+~ {words} für alle, die {1} teilen
 
 . It is among your own parts now
-?
+~ . Es ist jetzt bei Ihren eigenen Bauteilen
 
 {id} could not be saved in {1}: {why}{more}
-?
+~ {id} konnte nicht in {1} gespeichert werden: {why}{more}
 
 {1}, {c} times
-?
+~ {1}, {c}-mal
 
 , the footprint
-?
+~ , der Footprint
 
 {1}{kind}
-?
+~ {1}{kind}
 
 , approved
-?
+~ , freigegeben
 
 Changed {1}{good}
-?
+~ {1} geändert{good}
 
 It was changed in this design. Taking it in takes that away
-?
+~ Es wurde in diesem Entwurf geändert. Beim Übernehmen geht das verloren
 
 Taken out of the library {1}. It stays in this design
-?
+~ Aus der Bibliothek {1} entfernt. In diesem Entwurf bleibt es
 
 # ---- team_page
 
@@ -12425,1547 +12425,1547 @@ team note
 ?
 
 Everybody in it has the same parts, sees who changed what, and can say that a part is good. It needs no account and no server: only a folder that all of you can open, or a git repository.
-?
+~ Alle darin haben dieselben Bauteile, sehen, wer was geändert hat, und können ein Bauteil freigeben. Es braucht kein Konto und keinen Server: nur einen Ordner, den Sie alle öffnen können, oder ein Git-Repository.
 
 Where it is
-?
+~ Wo sie liegt
 
 Choose folder…
-?
+~ Ordner wählen …
 
 A folder, or the address of a repository
-?
+~ Ein Ordner oder die Adresse eines Repositorys
 
 Such as Lab. Only for a new one
-?
+~ Zum Beispiel Labor. Nur für eine neue
 
 Your name
-?
+~ Ihr Name
 
 The others read it beside your changes
-?
+~ Die anderen lesen ihn neben Ihren Änderungen
 
 If there are no shared parts at this place yet, a new library begins there. You get a copy of all of it, so you can go on while the place is away. KiCad 11 opens it, too.
-?
+~ Gibt es an diesem Ort noch keine gemeinsamen Bauteile, beginnt dort eine neue Bibliothek. Sie bekommen eine Kopie von allem und können weiterarbeiten, wenn der Ort nicht erreichbar ist. KiCad 11 öffnet sie auch.
 
 Bring together
-?
+~ Abgleichen
 
 Add your parts…
-?
+~ Eigene Bauteile hinzufügen …
 
 {symbols} symbol|{symbols} symbols
-?
+~ {symbols} Symbol|{symbols} Symbole
 
 {footprints} footprint|{footprints} footprints
-?
+~ {footprints} Footprint|{footprints} Footprints
 
 {good} approved
-?
+~ {good} freigegeben
 
 . Brought together {1}
-?
+~ . Abgeglichen {1}
 
 . {1} change of yours not at the others yet|. {1} changes of yours not at the others yet
-?
+~ . {1} Ihrer Änderungen ist noch nicht bei den anderen|. {1} Ihrer Änderungen sind noch nicht bei den anderen
 
 Away just now, and your copy goes on working. {1}
-?
+~ Gerade nicht erreichbar, Ihre Kopie funktioniert weiter. {1}
 
 No parts yet. Add some of yours, and the others have them a minute later.
-?
+~ Noch keine Bauteile. Fügen Sie eigene hinzu, und die anderen haben sie eine Minute später.
 
 Find a part, or who changed it
-?
+~ Bauteil suchen, oder wer es geändert hat
 
 , footprint
-?
+~ , Footprint
 
 It was taken out of the library in the meantime.
-?
+~ Es wurde inzwischen aus der Bibliothek entfernt.
 
 Two people changed the same thing
-?
+~ Zwei Personen haben dasselbe geändert
 
 {1}: it is {2} now, and the other one made it {3}
-?
+~ {1}: Jetzt steht dort {2}, die andere Person schrieb {3}
 
 Keep it as it is
-?
+~ So lassen
 
 Take the other one
-?
+~ Das andere nehmen
 
 Take that back
-?
+~ Das zurücknehmen
 
 Approved {1}{note}
-?
+~ {1} freigegeben{note}
 
 Approve it
-?
+~ Freigeben
 
 What you checked, such as: pins by the data sheet
-?
+~ Was Sie geprüft haben, zum Beispiel: Pins nach Datenblatt
 
 This holds until somebody changes the part.
-?
+~ Das gilt, bis jemand das Bauteil ändert.
 
 It was approved, and changed since.
-?
+~ Es war freigegeben und wurde seitdem geändert.
 
 Then everybody sees that you looked at it. It holds until the part is changed.
-?
+~ Dann sehen alle, dass Sie es geprüft haben. Es gilt, bis das Bauteil geändert wird.
 
 What was done to it
-?
+~ Was daran getan wurde
 
 Take this again
-?
+~ Dieses wieder nehmen
 
 {1}: {2} stayed, and not {3}
-?
+~ {1}: {2} blieb, nicht {3}
 
 {1} went to the others. These are there already, and are not like yours:
-?
+~ {1} gingen zu den anderen. Diese sind dort schon vorhanden und anders als Ihre:
 
 {1}, changed {2}
-?
+~ {1}, geändert {2}
 
 With yours it would get:
-?
+~ Mit Ihrem bekäme es:
 
 They go with their footprints and 3D bodies, and without any path of this computer. Yours stay where they are.
-?
+~ Sie gehen mit ihren Footprints und 3D-Körpern und ohne jeden Pfad dieses Computers. Ihre bleiben, wo sie sind.
 
 Reading your parts…
-?
+~ Ihre Bauteile werden gelesen …
 
 You have no parts of your own yet. Make one from a data sheet, draw one, or add files.
-?
+~ Sie haben noch keine eigenen Bauteile. Erstellen Sie eines aus einem Datenblatt, zeichnen Sie eines, oder fügen Sie Dateien hinzu.
 
 Find one of yours
-?
+~ Eigenes suchen
 
 {1} {2}{what}{more}
-?
+~ {1} {2}{what}{more}
 
 Look at it
-?
+~ Ansehen
 
 Approved
-?
+~ Freigegeben
 
 Approved by {1}
-?
+~ Freigegeben von {1}
 
 Changed since approved
-?
+~ Seit der Freigabe geändert
 
 {1}, shared with your team
-?
+~ {1}, mit Ihrem Team geteilt
 
 {1}{2}
-?
+~ {1}{2}
 
 Add your parts to {1}
-?
+~ Ihre Bauteile zu {1} hinzufügen
 
 Fetching…
-?
+~ Wird geholt …
 
 Take part
-?
+~ Teilnehmen
 
 Say where it is
-?
+~ Geben Sie an, wo sie liegt
 
 Share another…
-?
+~ Weitere teilen …
 
 Leave all the same
-?
+~ Trotzdem verlassen
 
 Mine for everybody
-?
+~ Meines für alle
 
 Keep both
-?
+~ Beide behalten
 
 Add 1 part
-?
+~ 1 Bauteil hinzufügen
 
 Add {ticked} parts
-?
+~ {ticked} Bauteile hinzufügen
 
 The folder where your team has its parts
-?
+~ Der Ordner, in dem Ihr Team seine Bauteile hat
 
 You take part in {1} now
-?
+~ Sie nehmen jetzt an {1} teil
 
 {n} change of yours is not at the others yet, and would be lost|{n} changes of yours are not at the others yet, and would be lost
-?
+~ {n} Ihrer Änderungen ist noch nicht bei den anderen und ginge verloren|{n} Ihrer Änderungen sind noch nicht bei den anderen und gingen verloren
 
 You left {1}. Its parts stay at {2}
-?
+~ Sie haben {1} verlassen. Die Bauteile bleiben in {2}
 
 {n} part is in {1} now|{n} parts are in {1} now
-?
+~ {n} Bauteil ist jetzt in {1}|{n} Bauteile sind jetzt in {1}
 
 None yet. Several people can use the same parts, through a folder or git
-?
+~ Noch keine. Mehrere Personen können dieselben Bauteile nutzen, über einen Ordner oder Git
 
 {1}, {2} part|{1}, {2} parts
-?
+~ {1}, {2} Bauteil|{1}, {2} Bauteile
 
 # ---- tie
 
 Grounds of power, signals and the case often have to meet, but only at one place. A net tie is that place: a small part made of copper. Everywhere else the nets stay apart, and the check watches over it.
-?
+~ Die Massen von Versorgung, Signalen und Gehäuse müssen sich oft treffen, aber nur an einer Stelle. Ein Netzverbinder ist diese Stelle: ein kleines Bauteil aus Kupfer. Überall sonst bleiben die Netze getrennt, und die Prüfung wacht darüber.
 
 No net of this page has a name yet. Put labels on those that should meet.
-?
+~ Noch kein Netz dieser Seite hat einen Namen. Setzen Sie Netzbezeichner auf die, die sich treffen sollen.
 
 all meet here
-?
+~ alle treffen sich hier
 
 Its copper
-?
+~ Sein Kupfer
 
 For amperes
-?
+~ Für Ampere
 
 Pads of 0.5 mm in one piece. Enough for signals and quiet grounds
-?
+~ Pads von 0,5 mm aus einem Stück. Genug für Signale und ruhige Massen
 
 Pads of 2 mm in one piece, for currents of several amperes
-?
+~ Pads von 2 mm aus einem Stück, für Ströme von mehreren Ampere
 
 Small holes, which join the nets on both sides of the board
-?
+~ Kleine Bohrungen, die die Netze auf beiden Seiten der Leiterplatte verbinden
 
 Drew {1}. The nets meet there and nowhere else. Ctrl Z takes it back
-?
+~ {1} gezeichnet. Die Netze treffen sich dort und nirgends sonst. Strg Z nimmt es zurück
 
 # ---- tongue
 
 Translated by a machine
-?
+~ Von einer Maschine übersetzt
 
 Read by people who speak it
-?
+~ Gelesen von Menschen, die die Sprache sprechen
 
 {1} % done, the rest is English
-?
+~ {1} % fertig, der Rest ist Englisch
 
 From your own file
-?
+~ Aus Ihrer eigenen Datei
 
 Falkonda in this language?
-?
+~ Falkonda auf Deutsch?
 
 A word is wrong, or could be better? Mend it in the file of the language on GitHub, or tell it with a click.
-?
+~ Ein Wort ist falsch oder könnte besser sein? Verbessern Sie es in der Datei der Sprache auf GitHub, oder melden Sie es mit einem Klick.
 
 Report a wrong word
-?
+~ Falsches Wort melden
 
 A page opens in the browser. Nothing is sent before you do it there
-?
+~ Eine Seite öffnet sich im Browser. Gesendet wird nichts, bevor Sie es dort tun
 
 Go to the wrong word, hold Alt and click it
-?
+~ Gehen Sie zum falschen Wort, halten Sie Alt und klicken Sie es an
 
 # ---- tools
 
 Draw and place
-?
+~ Zeichnen und platzieren
 
 Repeat and reuse
-?
+~ Wiederholen und wiederverwenden
 
 Look
-?
+~ Ansehen
 
 Help and settings
-?
+~ Hilfe und Einstellungen
 
 Place part
-?
+~ Bauteil platzieren + einfügen, setzen
 
 Search for LED, USB or anything else, and click where it goes
-?
+~ Suchen Sie LED, USB oder anderes, und klicken Sie dorthin, wo es stehen soll
 
 Application circuit
-?
+~ Anwendungsschaltung + Applikationsschaltung, Beschaltung
 
 What a chip needs around it: its capacitors and resistors, with their wires
-?
+~ Was ein Chip um sich braucht: seine Kondensatoren und Widerstände, mit ihren Leitungen
 
 Place power symbol
-?
+~ Versorgungssymbol platzieren + Masse, GND, VCC
 
 Ground, 3V3 and other supplies
-?
+~ Masse, 3V3 und andere Versorgungen
 
 Power connector
-?
+~ Versorgungsstecker + Stromanschluss, Netzbuchse
 
 For each supply that nothing feeds yet
-?
+~ Für jede Versorgung, die noch nichts speist
 
 Say what goes in and what comes out, and choose among finished supplies
-?
+~ Geben Sie an, was hineingeht und was herauskommt, und wählen Sie aus fertigen Netzteilen
 
 A title, or what somebody has to know
-?
+~ Ein Titel, oder was jemand wissen muss
 
 Auto-place parts
-?
+~ Bauteile automatisch platzieren + Autoplacer, anordnen
 
 Finds the best place for each one, or for the selected ones. Lays no tracks
-?
+~ Findet den besten Platz für jedes, oder nur für die ausgewählten. Verlegt keine Leiterbahnen
 
 Auto-place and autoroute
-?
+~ Automatisch platzieren und routen + Autorouter, verlegen
 
 Places the parts, lays the tracks and checks the board, all in one go
-?
+~ Platziert die Bauteile, verlegt die Leiterbahnen und prüft die Leiterplatte, alles in einem
 
 Update board from schematic
-?
+~ Leiterplatte aus Schaltplan aktualisieren + übertragen, Netzliste
 
 Brings over what changed. New parts wait beside the board
-?
+~ Überträgt, was sich geändert hat. Neue Bauteile warten neben der Leiterplatte
 
 Board outline
-?
+~ Platinenumriss + Kontur, Form, Rand
 
 Its shape and size, typed, drawn or taken from a drawing of the case
-?
+~ Form und Größe: getippt, gezeichnet oder aus einer Zeichnung des Gehäuses
 
 Compare layouts
-?
+~ Layouts vergleichen + Varianten
 
 Makes smaller, cheaper and cooler boards and shows them side by side
-?
+~ Erstellt kleinere, günstigere und kühlere Leiterplatten und zeigt sie nebeneinander
 
 Rigid boards joined by film that bends, or a board that is film all over
-?
+~ Starre Leiterplatten, verbunden durch biegsame Folie, oder eine Leiterplatte ganz aus Folie
 
 On any layer: print, edge or copper
-?
+~ Auf jeder Lage: Druck, Rand oder Kupfer
 
 Through three points
-?
+~ Durch drei Punkte
 
 From one corner to the other
-?
+~ Von einer Ecke zur anderen
 
 From its middle to its edge
-?
+~ Von der Mitte zum Rand
 
 A filled shape with as many corners as you like
-?
+~ Eine gefüllte Form mit beliebig vielen Ecken
 
 Text on the board
-?
+~ Text auf der Leiterplatte + beschriften
 
 Its name, a version, what a plug is for
-?
+~ Ihr Name, eine Version, wofür ein Stecker ist
 
 Sizes with arrows, for whoever makes the board or its case. Also all at once
-?
+~ Maße mit Pfeilen für alle, die die Leiterplatte oder ihr Gehäuse fertigen. Auch alle auf einmal
 
 Leader
-?
+~ Hinweislinie + Notiz, Pfeil
 
 A note with an arrow: what somebody has to know about one place
-?
+~ Eine Notiz mit Pfeil: was jemand über eine Stelle wissen muss
 
 Keepout area
-?
+~ Sperrfläche + Keepout, freihalten
 
 No tracks, vias or copper there. Around antennas, or below something high
-?
+~ Dort keine Leiterbahnen, Vias oder Kupfer. Um Antennen oder unter etwas Hohem
 
 Keepout from drawings
-?
+~ Sperrfläche aus Zeichnung + Keepout
 
 Lines and shapes that are drawn or selected become areas without copper
-?
+~ Gezeichnete oder ausgewählte Linien und Formen werden Flächen ohne Kupfer
 
 A long hole through the board, for a tab, a strap or air between voltages
-?
+~ Eine lange Öffnung durch die Leiterplatte, für eine Lasche, ein Band oder Luft zwischen Spannungen
 
 Insert 3D model
-?
+~ 3D-Modell einfügen + STEP
 
 A screw, a heat sink or a display that belongs to no part
-?
+~ Eine Schraube, ein Kühlkörper oder eine Anzeige, die zu keinem Bauteil gehört
 
 Select and move
-?
+~ Auswählen und verschieben
 
 Click a thing, or pull a box around several
-?
+~ Klicken Sie etwas an, oder ziehen Sie einen Rahmen um mehreres
 
 Takes back the last step
-?
+~ Nimmt den letzten Schritt zurück
 
 Redo
-?
+~ Wiederherstellen + wiederholen
 
 Does again what was taken back
-?
+~ Führt wieder aus, was zurückgenommen wurde
 
 It hangs on the pointer until you click
-?
+~ Es hängt am Mauszeiger, bis Sie klicken
 
 A quarter turn, also while it moves
-?
+~ Eine Vierteldrehung, auch beim Verschieben
 
 Rotate back
-?
+~ Zurückdrehen
 
 A quarter turn back
-?
+~ Eine Vierteldrehung zurück
 
 Flip to the other side
-?
+~ Auf die andere Seite legen + umdrehen, Rückseite
 
 From the front of the board to its back
-?
+~ Von der Vorderseite der Leiterplatte auf die Rückseite
 
 Mirror vertically
-?
+~ Vertikal spiegeln
 
 Its upper side goes down
-?
+~ Oben wird unten
 
 Takes away what is selected
-?
+~ Entfernt, was ausgewählt ist
 
 Edit name or text
-?
+~ Name oder Text ändern + umbenennen, bearbeiten
 
 R1 becomes R5, or other words
-?
+~ Aus R1 wird R5, oder andere Worte
 
 Edit value
-?
+~ Wert ändern + bearbeiten
 
 10k becomes 4k7
-?
+~ Aus 10k wird 4k7
 
 A track that carries more current has to be wider
-?
+~ Eine Leiterbahn, die mehr Strom trägt, muss breiter sein
 
 Change footprint
-?
+~ Footprint ändern + Bauform, Gehäuse
 
 Another size or package of the same part
-?
+~ Eine andere Größe oder ein anderes Gehäuse desselben Bauteils
 
 Copy
-?
+~ Kopieren
 
 Also into another design
-?
+~ Auch in einen anderen Entwurf
 
 Takes it away, to paste it somewhere else
-?
+~ Nimmt es weg, um es woanders einzufügen
 
 What was copied, at the pointer
-?
+~ Was kopiert wurde, am Mauszeiger
 
 Lock or unlock
-?
+~ Sperren oder entsperren + fixieren
 
 Nothing moves it by accident
-?
+~ Nichts verschiebt es aus Versehen
 
 Fix in place
-?
+~ Platz festhalten + fixieren
 
 The part stays here and all others go around it. Once more lets it go
-?
+~ Das Bauteil bleibt hier, und alle anderen gehen darum herum. Noch einmal gibt es frei
 
 Drag tracks along
-?
+~ Leiterbahnen mitziehen
 
 They stay joined to a part when it moves. Once more leaves them behind
-?
+~ Sie bleiben am Bauteil, wenn es sich bewegt. Noch einmal lässt sie zurück
 
 Select all
-?
+~ Alles auswählen + markieren
 
 All that can be seen
-?
+~ Alles, was zu sehen ist
 
 Select net
-?
+~ Netz auswählen + markieren
 
 Everything that is joined to it
-?
+~ Alles, was damit verbunden ist
 
 Select similar
-?
+~ Ähnliche auswählen + gleiche, markieren
 
 The same value, width or kind, to change them at once
-?
+~ Derselbe Wert, dieselbe Breite oder Art, um sie auf einmal zu ändern
 
 Names, values and texts, all at once
-?
+~ Namen, Werte und Texte, alle auf einmal
 
 Symbol fields table
-?
+~ Tabelle der Symbolfelder + Bauteiltabelle, Felder
 
 All parts in one table, to change many values, footprints or fields at once
-?
+~ Alle Bauteile in einer Tabelle, um viele Werte, Footprints oder Felder auf einmal zu ändern
 
 Annotate
-?
+~ Bauteile nummerieren + annotieren
 
 Numbers the parts: R? becomes R1, R2 and so on
-?
+~ Nummeriert die Bauteile: Aus R? wird R1, R2 und so weiter
 
 Renumber sheets
-?
+~ Blätter neu nummerieren
 
 Page 1, 2, 3 as in the list on the left, where you can drag them
-?
+~ Seite 1, 2, 3 wie in der Liste links, wo Sie sie ziehen können
 
 Tidy up page
-?
+~ Seite aufräumen + ordnen
 
 Parts and wires in good order
-?
+~ Bauteile und Leitungen in guter Ordnung
 
 Autoplace fields
-?
+~ Felder automatisch platzieren
 
 Puts name and value beside the part, where they are easy to read
-?
+~ Setzt Name und Wert so neben das Bauteil, dass sie gut lesbar sind
 
 Assign usual footprints
-?
+~ Übliche Footprints zuweisen + Bauform, zuordnen
 
 For all parts that have none yet
-?
+~ Für alle Bauteile, die noch keinen haben
 
 Pin planner
-?
+~ Pin-Planer + Pinbelegung
 
 Better pins for the processor, so that tracks get short
-?
+~ Bessere Pins für den Prozessor, damit Leiterbahnen kurz werden
 
 Pin and gate swap
-?
+~ Pin- und Gattertausch + swap, tauschen
 
 Gates and pins that do the same change places, so that tracks get short
-?
+~ Gatter und Pins, die dasselbe tun, tauschen die Plätze, damit Leiterbahnen kurz werden
 
 Silkscreen names
-?
+~ Namen im Bestückungsdruck + Silkscreen, Beschriftung
 
 All names of parts, or without those of small ones where it is tight
-?
+~ Alle Namen der Bauteile, oder ohne die der kleinen, wo es eng ist
 
 Align left
-?
+~ Links ausrichten
 
 Their left edges on one line
-?
+~ Ihre linken Kanten auf einer Linie
 
 Align in a column
-?
+~ In einer Spalte ausrichten
 
 One below the other, by their middles
-?
+~ Untereinander, nach ihren Mitten
 
 Align right
-?
+~ Rechts ausrichten
 
 Their right edges on one line
-?
+~ Ihre rechten Kanten auf einer Linie
 
 Align top
-?
+~ Oben ausrichten
 
 Their upper edges on one line
-?
+~ Ihre Oberkanten auf einer Linie
 
 Align in a row
-?
+~ In einer Reihe ausrichten
 
 Side by side, by their middles
-?
+~ Nebeneinander, nach ihren Mitten
 
 Align bottom
-?
+~ Unten ausrichten
 
 Their lower edges on one line
-?
+~ Ihre Unterkanten auf einer Linie
 
 Distribute horizontally
-?
+~ Horizontal verteilen
 
 The same gaps from left to right. The first and the last one stay
-?
+~ Gleiche Abstände von links nach rechts. Das erste und das letzte bleiben
 
 Distribute vertically
-?
+~ Vertikal verteilen
 
 The same gaps from top to bottom. The first and the last one stay
-?
+~ Gleiche Abstände von oben nach unten. Das erste und das letzte bleiben
 
 Align to grid
-?
+~ Am Raster ausrichten + Gitter
 
 Each selected part goes to the next point of the grid
-?
+~ Jedes ausgewählte Bauteil geht zum nächsten Punkt des Rasters
 
 Parts that lie in the way of the selected ones make room, with their tracks
-?
+~ Bauteile, die den ausgewählten im Weg liegen, machen Platz, mit ihren Leiterbahnen
 
 One more of it, on the pointer
-?
+~ Noch eines davon, am Mauszeiger
 
 Replicate layout
-?
+~ Layout wiederholen + replizieren
 
 Select a part of the finished circuit. Equal ones get the same layout
-?
+~ Wählen Sie ein Bauteil der fertigen Schaltung aus. Gleiche bekommen dasselbe Layout
 
 Design blocks
-?
+~ Designblöcke + Schaltungsblöcke
 
 A circuit to use again, such as a USB plug with all it needs
-?
+~ Eine Schaltung zum Wiederverwenden, zum Beispiel ein USB-Stecker mit allem, was er braucht
 
 Assembly variants
-?
+~ Bestückungsvarianten
 
 The same board with other parts on it
-?
+~ Dieselbe Leiterplatte mit anderen Bauteilen darauf
 
 Part from datasheet
-?
+~ Bauteil aus Datenblatt + PDF
 
 Reads pins and size from the PDF
-?
+~ Liest Pins und Größe aus der PDF-Datei
 
 Symbol editor
-?
+~ Symboleditor
 
 Draw or change one: of the chosen part, of one of yours, or a new one
-?
+~ Zeichnen oder ändern: das des gewählten Bauteils, ein eigenes oder ein neues
 
 Footprint editor
-?
+~ Footprint-Editor + Bauform
 
 Its pads, holes and print, or a new one
-?
+~ Seine Pads, Bohrungen und sein Druck, oder ein neuer
 
 Import parts
-?
+~ Bauteile importieren
 
 Files from a maker or a library site
-?
+~ Dateien eines Herstellers oder einer Bibliotheksseite
 
 Part libraries
-?
+~ Bauteilbibliotheken
 
 What you added, packs from others, and sharing your own
-?
+~ Was Sie hinzugefügt haben, Pakete von anderen, und eigene teilen
 
 Team library
-?
+~ Teambibliothek
 
 The same parts for all of you, through a folder or git. Who changed what
-?
+~ Dieselben Bauteile für Sie alle, über einen Ordner oder Git. Wer was geändert hat
 
 Update from library
-?
+~ Aus Bibliothek aktualisieren
 
 What was changed in your team’s library since you took a part from it
-?
+~ Was sich in der Bibliothek Ihres Teams geändert hat, seit Sie ein Bauteil daraus genommen haben
 
 Share a part
-?
+~ Bauteil teilen
 
 It goes into Falkonda’s collection for everyone, once it was checked
-?
+~ Es kommt nach einer Prüfung in die Sammlung von Falkonda für alle
 
 Click on one pin, then on the other
-?
+~ Klicken Sie einen Pin an, dann den anderen
 
 Net label
-?
+~ Netzbezeichner + Label
 
 Names a net. Wires with the same name belong together
-?
+~ Benennt ein Netz. Leitungen mit demselben Namen gehören zusammen
 
 One thick line for many wires
-?
+~ Eine dicke Linie für viele Leitungen
 
 No connect
-?
+~ Nicht verbunden + No Connect, offen
 
 A pin that stays open on purpose
-?
+~ Ein Pin, der absichtlich offen bleibt
 
 Define differential pair
-?
+~ Differenzialpaar festlegen + differentiell
 
 Names two nets alike, NAME_P and NAME_N, so that they are routed side by side
-?
+~ Benennt zwei Netze gleich, NAME_P und NAME_N, damit sie nebeneinander verlegt werden
 
 Grounds or other nets that have to meet, but only at one place
-?
+~ Massen oder andere Netze, die sich treffen müssen, aber nur an einer Stelle
 
 Autoroute
-?
+~ Autorouting + entflechten, automatisch verlegen
 
 Lays the tracks that are missing. Moves no part
-?
+~ Verlegt die Leiterbahnen, die fehlen. Verschiebt kein Bauteil
 
 Autorouter settings
-?
+~ Autorouter-Einstellungen
 
 Layers, order, nets to leave alone. Nothing has to be set
-?
+~ Lagen, Reihenfolge, Netze, die unberührt bleiben. Nichts muss eingestellt werden
 
 Design rules
-?
+~ Designregeln
 
 Track widths, gaps, vias, net classes, and who can make it
-?
+~ Leiterbahnbreiten, Abstände, Vias, Netzklassen, und wer sie fertigen kann
 
 Route track
-?
+~ Leiterbahn verlegen + routen, entflechten
 
 By hand: click on a pad and lead the track to the other one
-?
+~ Von Hand: Klicken Sie ein Pad an und führen Sie die Leiterbahn zum anderen
 
 Route differential pair
-?
+~ Differenzialpaar routen + verlegen, USB
 
 By hand: two lines side by side, as USB needs them
-?
+~ Von Hand: zwei Leiterbahnen nebeneinander, wie USB sie braucht
 
 Copper zone
-?
+~ Kupferfläche + Zone, Massefläche
 
 Fills an area with copper, mostly for ground
-?
+~ Füllt eine Fläche mit Kupfer, meist für Masse
 
 Draw one line from part to part. All tracks that connect them go along it
-?
+~ Zeichnen Sie eine Linie von Bauteil zu Bauteil. Alle Leiterbahnen, die sie verbinden, gehen daran entlang
 
 Leads all pads of a chip out. For chips with rows of pads below them
-?
+~ Führt alle Pads eines Chips heraus. Für Chips mit Reihen von Pads darunter
 
 A wall beside a fast track or at the board's edge, or all over an area
-?
+~ Eine Wand neben einer schnellen Leiterbahn oder am Rand der Leiterplatte, oder über eine ganze Fläche
 
 Tune length
-?
+~ Länge abstimmen + angleichen, Mäander
 
 For signals that have to arrive together
-?
+~ Für Signale, die gleichzeitig ankommen müssen
 
 Refill all zones
-?
+~ Alle Kupferflächen neu füllen + Zonen
 
 After tracks or parts have moved
-?
+~ Nachdem Leiterbahnen oder Bauteile verschoben wurden
 
 Refill selected zones
-?
+~ Ausgewählte Kupferflächen neu füllen + Zonen
 
 The others keep their copper. Quicker on large boards
-?
+~ Die anderen behalten ihr Kupfer. Schneller auf großen Leiterplatten
 
 Tracks get wider at pads and vias, so they don’t tear off there
-?
+~ Leiterbahnen werden an Pads und Vias breiter, damit sie dort nicht abreißen
 
 Fillet tracks
-?
+~ Leiterbahnen verrunden
 
 Makes the corners round: of the selected tracks, or of all
-?
+~ Rundet die Ecken: der ausgewählten Leiterbahnen, oder aller
 
 Remove track fillets
-?
+~ Verrundungen entfernen
 
 Makes round corners sharp again: of the selected tracks, or of all
-?
+~ Macht runde Ecken wieder spitz: der ausgewählten Leiterbahnen, oder aller
 
 For wide tracks that carry current or radio. Once more makes them round
-?
+~ Für breite Leiterbahnen mit viel Strom oder Funk. Noch einmal macht sie rund
 
 Design rule check (DRC)
-?
+~ Designregelprüfung (DRC) + prüfen, Fehler
 
 Distances, holes, connections and solder, with a way to put them right
-?
+~ Abstände, Bohrungen, Verbindungen und Lot, mit einem Weg zur Behebung
 
 Fix errors
-?
+~ Fehler beheben + reparieren
 
 All that the app can put right by itself
-?
+~ Alles, was das Programm selbst richten kann
 
 Inspect: what is this, and why?
-?
+~ Untersuchen: Was ist das, und warum?
 
 For the part, track or place under the pointer
-?
+~ Für das Bauteil, die Leiterbahn oder die Stelle unter dem Mauszeiger
 
 Return current path
-?
+~ Rückstrompfad + Masse
 
 Where the current of a signal flows back, and whether a gap is in its way
-?
+~ Wo der Strom eines Signals zurückfließt, und ob eine Lücke im Weg ist
 
 Differential pair check
-?
+~ Differenzialpaar-Prüfung
 
 Where one line of a pair falls behind, and buttons that mend it
-?
+~ Wo eine Leiterbahn eines Paars zurückbleibt, mit Schaltflächen zum Beheben
 
 Signal integrity and EMC
-?
+~ Signalintegrität und EMV + Funkstörungen, EMC
 
 Do clocks ring, does fast data arrive, and how loud is it for FCC and CE
-?
+~ Schwingen Takte über, kommen schnelle Daten an, und wie laut ist es für FCC und CE
 
 Check in enclosure
-?
+~ Im Gehäuse prüfen
 
 Do plugs meet their openings, is a part in the way, how warm does it get
-?
+~ Treffen Stecker ihre Öffnungen, ist ein Bauteil im Weg, wie warm wird es
 
 Multi-board assembly
-?
+~ Mehrere Leiterplatten verbinden + Produkt, Kabel
 
 Which plug goes to which, the cables, and whether all boards fit into one case
-?
+~ Welcher Stecker wohin geht, die Kabel, und ob alle Leiterplatten in ein Gehäuse passen
 
 Comments
-?
+~ Kommentare
 
 Say something about a place. Others answer there, and tick it off
-?
+~ Sagen Sie etwas zu einer Stelle. Andere antworten dort und haken es ab
 
 Design review
-?
+~ Design-Review + Entwurfsprüfung, Checkliste
 
 The list to go through before the board is made: what no program can see
-?
+~ Die Liste zum Durchgehen vor der Fertigung: was kein Programm sehen kann
 
 Compare versions
-?
+~ Versionen vergleichen + Unterschiede
 
 What has changed against an earlier version or another file
-?
+~ Was sich gegenüber einer früheren Version oder einer anderen Datei geändert hat
 
 Live simulation
-?
+~ Live-Simulation
 
 Switch the board on and try it out: buttons, lights, voltages
-?
+~ Schalten Sie die Leiterplatte ein und probieren Sie sie aus: Taster, Lampen, Spannungen
 
 SPICE simulation
-?
+~ SPICE-Simulation
 
 The circuit in plots: voltages and currents over time and frequency
-?
+~ Die Schaltung in Kurven: Spannungen und Ströme über Zeit und Frequenz
 
 Assign SPICE model…
-?
+~ SPICE-Modell zuweisen …
 
 The file that the maker of a chip offers, for the selected part
-?
+~ Die Datei, die der Hersteller eines Chips anbietet, für das ausgewählte Bauteil
 
 Power and thermal analysis
-?
+~ Strom- und Wärmeanalyse + Temperatur, Spannungsabfall
 
 How warm it gets, and where voltage is lost
-?
+~ Wie warm es wird, und wo Spannung verloren geht
 
 ESD and surge
-?
+~ ESD und Überspannung + elektrostatische Entladung
 
 What a static spark or a coil that is switched off breaks, and the cure
-?
+~ Was ein elektrostatischer Funke oder eine ausgeschaltete Spule zerstört, und die Abhilfe
 
 Conducted emissions
-?
+~ Leitungsgebundene Störaussendung + EMV
 
 Noise on the supply cable against CISPR and FCC, and the filter for it
-?
+~ Störungen auf dem Versorgungskabel gegenüber CISPR und FCC, und der Filter dagegen
 
 Failure analysis
-?
+~ Ausfallanalyse + FMEA
 
 Breaks each part once: what dies, and whether your test finds it
-?
+~ Macht jedes Bauteil einmal kaputt: was ausfällt, und ob Ihr Test es findet
 
 Lifetime
-?
+~ Lebensdauer + Alterung, Verschleiß
 
 What ages, and when: relays, fans, batteries, lamps, memories
-?
+~ Was altert, und wann: Relais, Lüfter, Batterien, Lampen, Speicher
 
 Measures antennas, coils and fast lines
-?
+~ Misst Antennen, Spulen und schnelle Leitungen
 
 3D view
-?
+~ 3D-Ansicht
 
 As it will look when it is made. Once more for the flat one
-?
+~ Wie sie gefertigt aussehen wird. Noch einmal zeigt sie wieder flach
 
 Zoom to fit
-?
+~ In Fenster einpassen + alles zeigen, zoomen
 
 All of it in the window
-?
+~ Alles davon im Fenster
 
 Zoom to selection
-?
+~ Auf Auswahl zoomen
 
 Close to what is selected
-?
+~ Nah an das, was ausgewählt ist
 
 Zoom in
-?
+~ Vergrößern + zoomen
 
 Also with the wheel of the mouse
-?
+~ Auch mit dem Mausrad
 
 Zoom out
-?
+~ Verkleinern + zoomen
 
 Flip board view
-?
+~ Ansicht umdrehen + Rückseite, spiegeln
 
 Look at its back as if you held it
-?
+~ Die Rückseite ansehen, als hielten Sie die Leiterplatte in der Hand
 
 Rotate view
-?
+~ Ansicht drehen
 
 You see it a quarter further round. The board itself stays as it is
-?
+~ Sie sehen sie um eine Vierteldrehung weiter. Die Leiterplatte selbst bleibt, wie sie ist
 
 How wide the grid is, and what the pointer goes to by itself
-?
+~ Wie weit das Raster ist, und woran der Mauszeiger von selbst einrastet
 
 Switch to schematic
-?
+~ Zum Schaltplan wechseln
 
 The other half of the project
-?
+~ Die andere Hälfte des Projekts
 
 Trace signal
-?
+~ Signal verfolgen
 
 Follow it through all sheets, from its source to its end
-?
+~ Folgen Sie ihm durch alle Blätter, von der Quelle bis zum Ende
 
 Next unrouted connection
-?
+~ Nächste offene Verbindung + Luftlinie, ungeroutet
 
 What is not joined yet
-?
+~ Was noch nicht verbunden ist
 
 Ratsnest
-?
+~ Luftlinien + Netzlinien, Ratsnest
 
 Hides or shows the thin lines from pad to pad that are not joined yet
-?
+~ Zeigt oder verbirgt die dünnen Linien von Pad zu Pad, die noch nicht verbunden sind
 
 Show front layers
-?
+~ Vordere Lagen zeigen + oben
 
 Without the back
-?
+~ Ohne die Rückseite
 
 Show back layers
-?
+~ Hintere Lagen zeigen + unten
 
 Without the front
-?
+~ Ohne die Vorderseite
 
 Show all copper layers
-?
+~ Alle Kupferlagen zeigen
 
 Every copper layer and nothing else
-?
+~ Jede Kupferlage und sonst nichts
 
 Show default layers
-?
+~ Standardlagen zeigen
 
 As it was when it was opened
-?
+~ Wie beim Öffnen
 
 Front as active layer
-?
+~ Vorderseite als aktive Lage
 
 New tracks and lines go there
-?
+~ Neue Leiterbahnen und Linien kommen dorthin
 
 Back as active layer
-?
+~ Rückseite als aktive Lage
 
 Enter sheet
-?
+~ Blatt öffnen
 
 What is inside of it
-?
+~ Was darin ist
 
 Leave sheet
-?
+~ Blatt verlassen
 
 To the one above, where this one is used
-?
+~ Zum Blatt darüber, auf dem dieses verwendet wird
 
 Next sheet
-?
+~ Nächstes Blatt
 
 By the page numbers
-?
+~ Nach den Seitenzahlen
 
 Previous sheet
-?
+~ Vorheriges Blatt
 
 Hide or show panels
-?
+~ Seitenleisten zeigen oder verbergen
 
 The whole window for the design
-?
+~ Das ganze Fenster für den Entwurf
 
 Fabrication files (Gerber)
-?
+~ Fertigungsdaten (Gerber) + Bohrdaten, Hersteller
 
 Copper, holes, mask and part places in one folder
-?
+~ Kupfer, Bohrungen, Maske und Bauteilpositionen in einem Ordner
 
 Bill of materials (BOM)
-?
+~ Stückliste (BOM) + bestellen, kaufen, Preis
 
 Parts to buy: what they cost, who has them, and lists to order by
-?
+~ Bauteile zum Kaufen: was sie kosten, wer sie hat, und Listen zum Bestellen
 
 Interactive BOM
-?
+~ Interaktive Stückliste + BOM, löten
 
 For soldering by hand: a page that shows where each part goes
-?
+~ Zum Löten von Hand: eine Seite, die zeigt, wo jedes Bauteil hingehört
 
 Fabrication drawings
-?
+~ Fertigungszeichnungen + Maße
 
 For the board house and assembly: sizes, holes, layers and parts on paper
-?
+~ Für Leiterplattenhersteller und Bestückung: Größen, Bohrungen, Lagen und Bauteile auf Papier
 
 Print or export a PDF
-?
+~ Drucken oder als PDF exportieren
 
 The schematic, or layers of the board
-?
+~ Der Schaltplan, oder Lagen der Leiterplatte
 
 Panelize
-?
+~ Nutzen erstellen + Panel
 
 Several boards on one sheet, the same or different ones, to break apart later
-?
+~ Mehrere Leiterplatten auf einer Tafel, gleiche oder verschiedene, zum späteren Trennen
 
 Copper balancing
-?
+~ Kupferausgleich
 
 Dots where a layer has too little copper, so that the board stays flat
-?
+~ Punkte, wo eine Lage zu wenig Kupfer hat, damit die Leiterplatte flach bleibt
 
 Backdrilling
-?
+~ Backdrilling + Rückbohren
 
 Finds holes whose unused ends harm fast signals, and has those drilled away
-?
+~ Findet Bohrungen, deren ungenutzte Enden schnellen Signalen schaden, und lässt diese wegbohren
 
 Test points
-?
+~ Testpunkte + Prüfpunkte
 
 What the needles of a factory reach, and new spots for the rest
-?
+~ Was die Nadeln eines Herstellers erreichen, und neue Stellen für den Rest
 
 Export STEP
-?
+~ STEP exportieren + 3D, CAD
 
 The board with all parts, for whoever draws its case
-?
+~ Die Leiterplatte mit allen Bauteilen, für alle, die ihr Gehäuse zeichnen
 
 Export 3D PDF
-?
+~ 3D-PDF exportieren
 
 For somebody without a program for boards: they turn it in Acrobat
-?
+~ Für jemanden ohne Programm für Leiterplatten: In Acrobat lässt sie sich drehen
 
 Board bring-up
-?
+~ Inbetriebnahme
 
 Your real board is here: where to measure, and what is broken
-?
+~ Ihre echte Leiterplatte ist da: wo zu messen ist, und was defekt ist
 
 New project…
-?
+~ Neues Projekt …
 
 An empty schematic and its board
-?
+~ Ein leerer Schaltplan und seine Leiterplatte
 
 A design of this app, KiCad, Altium, Eagle and others
-?
+~ Ein Entwurf dieses Programms, von KiCad, Altium, Eagle und anderen
 
 What was there before is kept as an earlier version
-?
+~ Was vorher da war, bleibt als frühere Version erhalten
 
 Start screen
-?
+~ Startbildschirm
 
 All designs you worked on, and the courses
-?
+~ Alle Entwürfe, an denen Sie gearbeitet haben, und die Kurse
 
 New window
-?
+~ Neues Fenster
 
 Two designs side by side
-?
+~ Zwei Entwürfe nebeneinander
 
 Version history
-?
+~ Versionsverlauf + frühere Version, Sicherung
 
 Go back to an earlier one. Each save keeps the one before
-?
+~ Zurück zu einer früheren. Bei jedem Speichern bleibt die vorherige erhalten
 
 Reload file
-?
+~ Datei neu laden
 
 After another program has changed it
-?
+~ Nachdem ein anderes Programm sie geändert hat
 
 Import folder…
-?
+~ Ordner importieren …
 
 All designs and libraries of another program in it at once
-?
+~ Alle Entwürfe und Bibliotheken eines anderen Programms darin auf einmal
 
 Any tool, part, net or layer, by the word you know for it
-?
+~ Jedes Werkzeug, Bauteil, Netz oder jede Lage, mit dem Wort, das Sie dafür kennen
 
 What is still to do on the way to the finished board. Once more hides it
-?
+~ Was bis zur fertigen Leiterplatte noch zu tun ist. Noch einmal verbirgt es
 
 It works on this design, and you watch
-?
+~ Sie arbeitet an diesem Entwurf, und Sie sehen zu
 
 Script console
-?
+~ Skriptkonsole
 
 What has to be done many times, in a few lines
-?
+~ Was oft zu tun ist, in wenigen Zeilen
 
 Read-only
-?
+~ Schreibgeschützt + nur lesen
 
 You only look, so that nothing changes by accident. Once more allows changes
-?
+~ Sie sehen nur, damit sich nichts aus Versehen ändert. Noch einmal erlaubt Änderungen
 
 Millimetres, mils or inches
-?
+~ Millimeter, Mil oder Zoll
 
 Of the window and the design, light or dark
-?
+~ Des Fensters und des Entwurfs, hell oder dunkel
 
 Keys of the program you know, size, processor cores
-?
+~ Tasten des Programms, das Sie kennen, Größe, Prozessorkerne
 
 Your own keys and mouse buttons for any tool, and for your scripts
-?
+~ Eigene Tasten und Maustasten für jedes Werkzeug und für Ihre Skripte
 
 Check for updates
-?
+~ Nach Updates suchen + Aktualisierung
 
 And what is new in it
-?
+~ Und was darin neu ist
 
 About Falkonda
-?
+~ Über Falkonda
 
 Its version, and whose work is in it
-?
+~ Die Version, und wessen Arbeit darin steckt
 
 Switch to board
-?
+~ Zur Leiterplatte wechseln
 
 Electrical rule check (ERC)
-?
+~ Elektrische Regelprüfung (ERC) + prüfen, Fehler
 
 Mirror horizontally
-?
+~ Horizontal spiegeln
 
 Drag wires along
-?
+~ Leitungen mitziehen
 
 Its left side goes to the right
-?
+~ Links wird rechts
 
 Looks for pins and wires that are open, joined wrongly or without a name
-?
+~ Sucht Pins und Leitungen, die offen, falsch verbunden oder ohne Namen sind
 
 Click a part or wire, or pull a box around several
-?
+~ Klicken Sie ein Bauteil oder eine Leitung an, oder ziehen Sie einen Rahmen um mehrere
 
 # ---- unread
 
 it is not there any more
-?
+~ sie ist nicht mehr da
 
 you may not read it
-?
+~ Sie dürfen sie nicht lesen
 
 the file is empty
-?
+~ die Datei ist leer
 
 it is not a board or schematic that {1} can read
-?
+~ es ist keine Leiterplatte und kein Schaltplan, den {1} lesen kann
 
 its end is missing, as if it was not copied or saved completely
-?
+~ das Ende fehlt, als wäre sie nicht vollständig kopiert oder gespeichert
 
 there is no board in it
-?
+~ es ist keine Leiterplatte darin
 
 there is no schematic in it
-?
+~ es ist kein Schaltplan darin
 
 trouble with its page {page}: {why}
-?
+~ Problem mit der Seite {page}: {why}
 
 its folder is not there any more
-?
+~ ihr Ordner ist nicht mehr da
 
 you may not write in this folder
-?
+~ Sie dürfen in diesen Ordner nicht schreiben
 
 this disk can only be read
-?
+~ dieser Datenträger ist schreibgeschützt
 
 the disk is full
-?
+~ der Datenträger ist voll
 
 # ---- update
 
 Another footprint for {parts}
-?
+~ Ein anderer Footprint für {parts}
 
 {new} instead of {old}
-?
+~ {new} statt {old}
 
 No longer {name}: {parts}
-?
+~ Nicht mehr {name}: {parts}
 
 New names for unconnected pads of {parts}
-?
+~ Neue Namen für nicht verbundene Pads von {parts}
 
 {r} pad {pad}
-?
+~ {r} Pad {pad}
 
 a {item}
-?
+~ {item}
 
 Bring fields and links to symbols up to date: {parts}
-?
+~ Felder und Verweise auf Symbole aktualisieren: {parts}
 
 No footprint is chosen for {parts}
-?
+~ Für {parts} ist kein Footprint gewählt
 
 {footprint}: {why}
-?
+~ {footprint}: {why}
 
 No footprint for {parts}
-?
+~ Kein Footprint für {parts}
 
 Connect to {1}
-?
+~ Mit {1} verbinden
 
 Disconnect from {1}
-?
+~ Von {1} trennen
 
 Move from {1} to {2}
-?
+~ Von {1} zu {2} verschieben
 
 The board cannot be updated: {e}
-?
+~ Die Leiterplatte lässt sich nicht aktualisieren: {e}
 
 Place parts in the schematic first
-?
+~ Platzieren Sie zuerst Bauteile im Schaltplan
 
 The board matches the schematic
-?
+~ Die Leiterplatte stimmt mit dem Schaltplan überein
 
 The board was not updated: {e}
-?
+~ Die Leiterplatte wurde nicht aktualisiert: {e}
 
 The board is up to date
-?
+~ Die Leiterplatte ist aktuell
 
 {1}. {undo} takes it back
-?
+~ {1}. {undo} nimmt es zurück
 
 1 change came over. {undo} takes it back
-?
+~ 1 Änderung übertragen. {undo} nimmt sie zurück
 
 {1} changes came over. {undo} takes them back
-?
+~ {1} Änderungen übertragen. {undo} nimmt sie zurück
 
 other new
-?
+~ andere neue
 
 {first}The {new} part is selected. {arrange} finds a place for it, M picks it up
-?
+~ {first}Das {new} Bauteil ist ausgewählt. {arrange} sucht einen Platz dafür, M nimmt es auf
 
 The {n} new parts are selected. {arrange} finds places for them
-?
+~ Die {n} neuen Bauteile sind ausgewählt. {arrange} sucht Plätze dafür
 
 {first}The other {n} new parts are selected. {arrange} finds places for them
-?
+~ {first}Die {n} anderen neuen Bauteile sind ausgewählt. {arrange} sucht Plätze dafür
 
 Nothing to change
-?
+~ Nichts zu ändern
 
 {1}, {2} to look at
-?
+~ {1}, {2} zum Ansehen
 
 Change footprints where the schematic names another one
-?
+~ Footprints ändern, wo der Schaltplan einen anderen nennt
 
 Remove parts that were deleted from the schematic
-?
+~ Bauteile entfernen, die im Schaltplan gelöscht wurden
 
 Also remove parts that were never in the schematic
-?
+~ Auch Bauteile entfernen, die nie im Schaltplan waren
 
 Also change locked parts
-?
+~ Auch gesperrte Bauteile ändern
 
 Lay new circuits out like finished ones
-?
+~ Neue Schaltungen wie fertige anordnen
 
 Then place the parts
-?
+~ Danach die Bauteile platzieren
 
 Then place the new parts and lay all tracks
-?
+~ Danach die neuen Bauteile platzieren und alle Leiterbahnen verlegen
 
 Choose footprints for me
-?
+~ Footprints für mich wählen
 
 Place the parts
-?
+~ Bauteile platzieren
 
 Lay the tracks
-?
+~ Leiterbahnen verlegen
 
 Place and route
-?
+~ Platzieren und routen
 
 # ---- usual
 
 Capacitor +
-?
+~ Kondensator +
 
 Button
-?
+~ Taster
 
 Connector 2
-?
+~ Stecker 2
 
 Connector 4
-?
+~ Stecker 4
 
 Ground
-?
+~ Masse
 
 {count} pins in a row
-?
+~ {count} Pins in einer Reihe
 
 Connector {n}
-?
+~ Stecker {n}
 
 Usual parts
-?
+~ Übliche Bauteile
 
 All parts  {1}
-?
+~ Alle Bauteile  {1}
 
 Choose footprints
-?
+~ Footprints wählen
 
 1 part has
-?
+~ 1 Bauteil hat
 
 {n} parts have
-?
+~ {n} Bauteile haben
 
 Every part has a footprint already
-?
+~ Jedes Bauteil hat schon einen Footprint
 
 {1} a footprint now. Ctrl Z takes it back
-?
+~ {1} jetzt einen Footprint. Strg Z nimmt es zurück
 
 Choose one yourself for
-?
+~ Wählen Sie selbst einen für
 
 No library has the footprint named for
-?
+~ Keine Bibliothek hat den genannten Footprint für
 
  and others
-?
+~  und andere
 
 {gap}{what} {1}{more}
-?
+~ {gap}{what} {1}{more}
 
 # ---- variants
 
 Standard
-?
+~ Standard
 
 All parts as they are drawn
-?
+~ Alle Bauteile, wie sie gezeichnet sind
 
 No part differs yet
-?
+~ Noch ist kein Bauteil anders
 
 {one} differs
-?
+~ {one} ist anders
 
 {1} parts differ: {2}
-?
+~ {1} Bauteile sind anders: {2}
 
 {1} parts differ: {2}…
-?
+~ {1} Bauteile sind anders: {2} …
 
 Make “{1}”
-?
+~ „{1}“ erstellen
 
 Starts like the standard. Then change its parts
-?
+~ Beginnt wie der Standard. Ändern Sie dann ihre Bauteile
 
 Make “{1}” out of “{other}”
-?
+~ „{1}“ aus „{other}“ erstellen
 
 Starts with all that is different in {other}
-?
+~ Beginnt mit allem, was in {other} anders ist
 
 Type its new name
-?
+~ Tippen Sie den neuen Namen
 
 Rename “{old}” to “{new}”
-?
+~ „{old}“ in „{new}“ umbenennen
 
 Its parts stay as they are
-?
+~ Die Bauteile bleiben, wie sie sind
 
 fitted
-?
+~ bestückt
 
 not fitted
-?
+~ nicht bestückt
 
 nothing
-?
+~ nichts
 
 {name} {new} instead of {old}
-?
+~ {name} {new} statt {old}
 
 in the parts list
-?
+~ in der Stückliste
 
 not in the parts list
-?
+~ nicht in der Stückliste
 
 not on the board
-?
+~ nicht auf der Leiterplatte
 
 Another symbol
-?
+~ Ein anderes Symbol
 
 None of its parts are fitted
-?
+~ Keines der Bauteile ist bestückt
 
 variants need a file of KiCad 8 or newer. Save it there once
-?
+~ Varianten brauchen eine Datei von KiCad 8 oder neuer. Speichern Sie sie dort einmal
 
 Make a variant
-?
+~ Variante erstellen
 
 Delete a variant
-?
+~ Variante löschen
 
 The board does not know {name} yet. {keys} updates it
-?
+~ Die Leiterplatte kennt {name} noch nicht. {keys} aktualisiert sie
 
 What you change about a part now is only for it
-?
+~ Was Sie jetzt an einem Bauteil ändern, gilt nur dafür
 
 {1} is shown. {words}
-?
+~ {1} wird gezeigt. {words}
 
 {name} is shown. What you change about a part now is only for it
-?
+~ {name} wird gezeigt. Was Sie jetzt an einem Bauteil ändern, gilt nur dafür
 
 Type its new name first
-?
+~ Tippen Sie zuerst den neuen Namen
 
 {old} is called {name} now
-?
+~ {old} heißt jetzt {name}
 
 {name} is deleted{back}
-?
+~ {name} ist gelöscht{back}
 
 and {n} more
-?
+~ und {n} weitere
 
 A variant is the same board with other parts on it, such as one without the radio. Type a name to make one, then change parts as usual.
-?
+~ Eine Variante ist dieselbe Leiterplatte mit anderen Bauteilen darauf, zum Beispiel eine ohne Funk. Tippen Sie einen Namen, um eine zu erstellen, und ändern Sie dann Bauteile wie gewohnt.
 
 New name of the variant
-?
+~ Neuer Name der Variante
 
 Find a variant, or type a name for a new one
-?
+~ Variante suchen, oder Namen für eine neue tippen
 
 Find a variant
-?
+~ Variante suchen
 
 # ---- wanted
 
 no limit
-?
+~ ohne Grenze
 
 1 min
-?
+~ 1 min
 
 5 min
-?
+~ 5 min
 
 15 min
-?
+~ 15 min
 
 wished via price
 ?
@@ -13977,745 +13977,745 @@ wished width
 ?
 
 This could not be kept in the project: {e}
-?
+~ Das konnte nicht im Projekt gespeichert werden: {e}
 
 The board is now built as {1} by {2}. Widths for fast signals may change
-?
+~ Die Leiterplatte wird jetzt als {1} von {2} aufgebaut. Breiten für schnelle Signale können sich ändern
 
 Layer stack
-?
+~ Lagenaufbau
 
 usual
-?
+~ üblich
 
 {v} mm
-?
+~ {v} mm
 
 Vias that end inside the board
-?
+~ Vias, die in der Leiterplatte enden
 
 Where they help
-?
+~ Wo sie helfen
 
 Never
-?
+~ Nie
 
 All vias go through the whole board. That is the cheapest way to build it.
-?
+~ Alle Vias gehen durch die ganze Leiterplatte. So lässt sie sich am günstigsten fertigen.
 
 Blind, buried and laser vias leave room on the other layers. They make the board dearer, so they are only used for a clear gain, and you are told.
-?
+~ Blind Vias, Buried Vias und Laser-Vias lassen Platz auf den anderen Lagen. Sie machen die Leiterplatte teurer, deshalb werden sie nur bei klarem Gewinn verwendet, und Sie erfahren es.
 
 The sheets outside are too thick for a laser, so there are none on this board yet.
-?
+~ Die äußeren Schichten sind zu dick für einen Laser, deshalb gibt es auf dieser Leiterplatte noch keine.
 
 Build it as {1}
-?
+~ Als {1} aufbauen
 
 At most
-?
+~ Höchstens
 
 Anywhere on the board
-?
+~ Überall auf der Leiterplatte
 
 Only here
-?
+~ Nur hier
 
 At {part}
-?
+~ Bei {part}
 
 Area of {1} × {2} mm
-?
+~ Fläche von {1} × {2} mm
 
 Draw an area
-?
+~ Fläche zeichnen
 
 or select chips
-?
+~ oder Chips auswählen
 
 Only at {1}
-?
+~ Nur bei {1}
 
 Only in view
-?
+~ Nur im Sichtbaren
 
 Nothing has to be set. What you ask for is kept with the project, and you are told what it costs.
-?
+~ Nichts muss eingestellt werden. Was Sie verlangen, bleibt im Projekt, und Sie erfahren, was es kostet.
 
 Widths, gaps, vias, net classes
-?
+~ Breiten, Abstände, Vias, Netzklassen
 
 Some nets
-?
+~ Einige Netze
 
 Click a track, a pad or a part, several with Shift. Then say here what you want of it.
-?
+~ Klicken Sie eine Leiterbahn, ein Pad oder ein Bauteil an, mehrere mit Umschalt. Geben Sie dann hier an, was Sie davon wollen.
 
 Lay them before all others
-?
+~ Vor allen anderen verlegen
 
 Never change the layer
-?
+~ Nie die Lage wechseln
 
 Leave them to me
-?
+~ Mir überlassen
 
 Need not lie side by side
-?
+~ Müssen nicht nebeneinander liegen
 
 Width of their tracks
-?
+~ Breite ihrer Leiterbahnen
 
 Rather on these layers than others
-?
+~ Lieber auf diesen Lagen als auf anderen
 
 Lay only these now
-?
+~ Jetzt nur diese verlegen
 
 First: 
-?
+~ Zuerst: 
 
 Never change the layer: 
-?
+~ Nie die Lage wechseln: 
 
 Left to me: 
-?
+~ Mir überlassen: 
 
 Not side by side: 
-?
+~ Nicht nebeneinander: 
 
 {label}{1}
-?
+~ {label}{1}
 
 On {1}: {2}
-?
+~ Auf {1}: {2}
 
 {width} mm wide: {1}
-?
+~ {width} mm breit: {1}
 
 Asked for
-?
+~ Verlangt
 
 The whole board
-?
+~ Die ganze Leiterplatte
 
 Most tracks of a layer run
-?
+~ Die meisten Leiterbahnen einer Lage verlaufen
 
 A via is worth
-?
+~ Ein Via ist so viel wert
 
 So much longer a track gets to save one. More means fewer vias.
-?
+~ So viel länger wird eine Leiterbahn, um eines zu sparen. Mehr bedeutet weniger Vias.
 
 Gaps through the board
-?
+~ Abstände durch die Leiterplatte
 
 Rules that ask for this gap or more are there for safety, such as at mains. They hold between layers, too.
-?
+~ Regeln, die diesen Abstand oder mehr verlangen, dienen der Sicherheit, zum Beispiel bei Netzspannung. Sie gelten auch zwischen den Lagen.
 
 Vias in pads
-?
+~ Vias in Pads
 
 Saves room on tight boards. The factory has to fill them, which costs more.
-?
+~ Spart Platz auf engen Leiterplatten. Der Hersteller muss sie füllen, das kostet mehr.
 
 Vias between ground areas
-?
+~ Vias zwischen Masseflächen
 
 They join the ground of all layers, which makes the board quieter and cooler.
-?
+~ Sie verbinden die Masse aller Lagen. Das macht die Leiterplatte leiser und kühler.
 
 Areas of copper for supplies
-?
+~ Kupferflächen für Versorgungen
 
 On the outer layers, around their pads and tracks. They carry more current and stay cooler.
-?
+~ Auf den äußeren Lagen, um ihre Pads und Leiterbahnen. Sie tragen mehr Strom und bleiben kühler.
 
 Equal lengths of fast signals
-?
+~ Gleiche Längen für schnelle Signale
 
 Small waves make the lines of a pair or a memory equally long, so that all arrives together.
-?
+~ Kleine Wellen machen die Leiterbahnen eines Paars oder eines Speichers gleich lang, damit alles gleichzeitig ankommt.
 
 Stop after
-?
+~ Beenden nach
 
 It ends with the best it has by then. Preferences say how many processor cores it uses.
-?
+~ Er endet mit dem Besten, das er bis dahin hat. In den Einstellungen steht, wie viele Prozessorkerne er nutzt.
 
 Forget all of it
-?
+~ Alles davon vergessen
 
 # ---- welcome
 
 Circuit boards
-?
+~ Leiterplatten
 
 New board
-?
+~ Neue Leiterplatte
 
 Ctrl N
-?
+~ Strg N
 
 Open a file
-?
+~ Datei öffnen
 
 Ctrl O
-?
+~ Strg O
 
 Bring over a folder
-?
+~ Ordner übernehmen
 
 Or drop files or folders here, from KiCad, Altium, Eagle, EasyEDA, OrCAD, PADS, DipTrace, CADSTAR or P-CAD, or Gerber files
-?
+~ Oder ziehen Sie Dateien oder Ordner hierher, von KiCad, Altium, Eagle, EasyEDA, OrCAD, PADS, DipTrace, CADSTAR oder P-CAD, oder Gerber-Dateien
 
 Back to {name}
-?
+~ Zurück zu {name}
 
 About
-?
+~ Über
 
 Keys and names as in
-?
+~ Tasten und Namen wie in
 
 Ctrl ,
-?
+~ Strg ,
 
 Go on with
-?
+~ Weiterarbeiten an
 
 Build your first board
-?
+~ Bauen Sie Ihre erste Leiterplatte
 
 Learn by building a board
-?
+~ Lernen, indem Sie eine Leiterplatte bauen
 
 No experience needed. You end with files that you can order.
-?
+~ Keine Erfahrung nötig. Am Ende haben Sie Dateien, die Sie bestellen können.
 
 Nothing on it yet
-?
+~ Noch nichts darauf
 
 This file can't be read
-?
+~ Diese Datei ist nicht lesbar
 
 Drawing it…
-?
+~ Wird gezeichnet …
 
 forget {1}
 ?
 
 {name} is off this list. Its files are still there.
-?
+~ {name} steht nicht mehr in dieser Liste. Die Dateien sind noch da.
 
 About {1} minutes
-?
+~ Etwa {1} Minuten
 
 There is no folder for new projects
-?
+~ Es gibt keinen Ordner für neue Projekte
 
 # ---- whole
 
 {copper} copper layer|{copper} copper layers
-?
+~ {copper} Kupferlage|{copper} Kupferlagen
 
 Round, {1}
-?
+~ Rund, {1}
 
 A ring of {1}
-?
+~ Ein Ring von {1}
 
 An L of {1}
-?
+~ Ein L von {1}
 
 {size}, {layers}
-?
+~ {size}, {layers}
 
 There are no parts yet. {keys} places one
-?
+~ Es gibt noch keine Bauteile. {keys} platziert eines
 
 The board is being made. Stop that first to change it
-?
+~ Die Leiterplatte wird gerade erstellt. Beenden Sie das zuerst, um sie zu ändern
 
 Stopped. The board is as it was
-?
+~ Beendet. Die Leiterplatte ist, wie sie war
 
 Making the board has stopped, as the board was changed
-?
+~ Das Erstellen der Leiterplatte wurde beendet, weil sie geändert wurde
 
 The board could not be made: {e}
-?
+~ Die Leiterplatte konnte nicht erstellt werden: {e}
 
 The board is ready. {keys} shows it
-?
+~ Die Leiterplatte ist fertig. {keys} zeigt sie
 
 , and more
-?
+~ , und mehr
 
 The board is made, but not finished. {text}{more}
-?
+~ Die Leiterplatte ist erstellt, aber nicht fertig. {text}{more}
 
 Choosing the usual footprints
-?
+~ Übliche Footprints werden gewählt
 
 Reading the libraries.
-?
+~ Die Bibliotheken werden gelesen.
 
 Trying thousands of places for each of them.
-?
+~ Für jedes davon werden Tausende Plätze probiert.
 
 Making the board smaller
-?
+~ Die Leiterplatte wird verkleinert
 
 As long as everything still gets connected.
-?
+~ Solange sich noch alles verbinden lässt.
 
 The layout with the best tracks is taken.
-?
+~ Das Layout mit den besten Leiterbahnen wird genommen.
 
 Joining what is still open.
-?
+~ Was noch offen ist, wird verbunden.
 
 Filling the copper areas
-?
+~ Die Kupferflächen werden gefüllt
 
 Copper flows around tracks and pads.
-?
+~ Kupfer fließt um Leiterbahnen und Pads.
 
 Checking the board
-?
+~ Die Leiterplatte wird geprüft
 
 Every distance, hole and connection.
-?
+~ Jeder Abstand, jede Bohrung und jede Verbindung.
 
 Bringing the parts to the board
-?
+~ Die Bauteile kommen auf die Leiterplatte
 
 With their connections.
-?
+~ Mit ihren Verbindungen.
 
 trying a smaller board
-?
+~ eine kleinere Leiterplatte wird probiert
 
 looking for the smallest board
-?
+~ die kleinste Leiterplatte wird gesucht
 
 laying tracks
-?
+~ Leiterbahnen werden verlegt
 
 Try {1} of at most {2}. {says}
-?
+~ Versuch {1} von höchstens {2}. {says}
 
 Stop and keep this
-?
+~ Beenden und das behalten
 
 {first}, and {1} more
-?
+~ {first}, und {1} weitere
 
 # ---- why
 
 There is nothing on it yet.
-?
+~ Es ist noch nichts darauf.
 
 1 thing is fine, and none could be better.|{fine} parts, tracks and vias are fine, and none could be better.
-?
+~ 1 Ding ist gut, und keines könnte besser sein.|{fine} Bauteile, Leiterbahnen und Vias sind gut, und nichts könnte besser sein.
 
 1 thing is fine, {flawed} could be better.|{fine} parts, tracks and vias are fine, {flawed} could be better.
-?
+~ 1 Ding ist gut, {flawed} könnten besser sein.|{fine} Bauteile, Leiterbahnen und Vias sind gut, {flawed} könnten besser sein.
 
  {1} can't be judged from the board alone.
-?
+~  {1} lassen sich allein anhand der Leiterplatte nicht beurteilen.
 
 # ---- mod
 
 capacitor, dries out
-?
+~ Kondensator, trocknet aus
 
 contacts of a relay
-?
+~ Kontakte eines Relais
 
 bearings of a fan
-?
+~ Lager eines Lüfters
 
 motor
-?
+~ Motor
 
 lamp, its wire burns through
-?
+~ Lampe, ihr Draht brennt durch
 
 LED, gets darker
-?
+~ LED, wird dunkler
 
 battery, holds less and less
-?
+~ Akku, speichert immer weniger
 
 battery, gets empty
-?
+~ Batterie, wird leer
 
 memory, can be written so often
-?
+~ Speicher, lässt sich nur so oft beschreiben
 
 plug
-?
+~ Stecker
 
 button or switch
-?
+~ Taster oder Schalter
 
 knob
-?
+~ Drehknopf
 
 as its field Life says
-?
+~ wie in seinem Feld Life steht
 
 switched on
-?
+~ eingeschaltet
 
 charged
-?
+~ geladen
 
 written at the same place
-?
+~ an derselben Stelle beschrieben
 
 plugged in
-?
+~ eingesteckt
 
 pressed
-?
+~ gedrückt
 
 turned
-?
+~ gedreht
 
 used
-?
+~ benutzt
 
 {1} or more
-?
+~ {1} oder mehr
 
 {1} times
-?
+~ {1}-mal
 
 a day
-?
+~ am Tag
 
 a week
-?
+~ in der Woche
 
 a month
-?
+~ im Monat
 
 a year
-?
+~ im Jahr
 
 once {unit}
-?
+~ einmal {unit}
 
 {1} times {unit}
-?
+~ {1}-mal {unit}
 
 no number for a battery at {1}
-?
+~ keine Zahl für einen Akku bei {1}
 
 this board has no outline yet
-?
+~ diese Leiterplatte hat noch keinen Umriss
 
 Of {n} more part nothing is known.|Of {n} more parts nothing is known.
-?
+~ Über {n} weiteres Bauteil ist nichts bekannt.|Über {n} weitere Bauteile ist nichts bekannt.
 
 Nothing on this board is known to wear out.
-?
+~ Auf dieser Leiterplatte ist nichts bekannt, das verschleißt.
 
 Nothing tells how long the {hidden} parts last that wear out.
-?
+~ Nirgends steht, wie lange die {hidden} Bauteile halten, die verschleißen.
 
 {1} goes first: {what}.
-?
+~ Zuerst fällt {1} aus: {what}.
 
 All that is known lasts {1} or more, {2} among them.
-?
+~ Alles Bekannte hält {1} oder länger, darunter {2}.
 
 {1} goes first, after about {2}.
-?
+~ Zuerst fällt {1} aus, nach etwa {2}.
 
 {name} can be used least often, {uses}, which is {1} for ten years.
-?
+~ {name} lässt sich am seltensten benutzen, {uses}, das ist {1} über zehn Jahre.
 
 {name} can be used least often, {uses}.
-?
+~ {name} lässt sich am seltensten benutzen, {uses}.
 
 only by the name of its footprint: {1}
-?
+~ nur nach dem Namen seines Footprints: {1}
 
 its field Life says "{text}", which can't be read as in {1}
-?
+~ in seinem Feld Life steht „{text}“, das ist nicht lesbar wie in {1}
 
 its field Life
-?
+~ sein Feld Life
 
 as drawn
-?
+~ wie gezeichnet
 
 its data sheet is not for programs to read. Write it into a field, as {1}
-?
+~ sein Datenblatt ist nicht für Programme zugänglich. Schreiben Sie es in ein Feld, wie {1}
 
 nothing tells how long it lasts. Write it into a field, as {1}
-?
+~ nirgends steht, wie lange es hält. Schreiben Sie es in ein Feld, wie {1}
 
 it gets {1} warm, and is made for {2} °C
-?
+~ es wird {1} warm und ist für {2} °C gebaut
 
 1.7 times or twice
-?
+~ 1,7-mal oder doppelt
 
 twice
-?
+~ doppelt
 
 {1} hours at {2} °C, {3}
-?
+~ {1} Stunden bei {2} °C, {3}
 
 by its order number
-?
+~ nach seiner Bestellnummer
 
 10 °C less make it last {base} as long. So does one made for more hours.
-?
+~ Mit 10 °C weniger hält es {base} so lange. Ebenso eines, das für mehr Stunden gebaut ist.
 
 what is told of it lacks something. It should be as in {1}
-?
+~ in der Angabe dazu fehlt etwas. Sie sollte sein wie in {1}
 
 it switches {v} V of direct current. Above {CALM} V sparks last longer, and its figure is not for that. Write what its data sheet says for it into a field, as Life = 100000 at 0.3 A {v} V DC
-?
+~ es schaltet {v} V Gleichspannung. Über {CALM} V brennen Funken länger, und dafür gilt seine Zahl nicht. Schreiben Sie in ein Feld, was sein Datenblatt dafür angibt, als Life = 100000 at 0.3 A {v} V DC
 
 its field Switches says "{text}", which can't be read as 3 A, 2 A motor or 0.5 A lamp
-?
+~ in seinem Feld Switches steht „{text}“, das ist nicht lesbar als 3 A, 2 A motor oder 0.5 A lamp
 
 switches {bears_so}
-?
+~ schaltet {bears_so}
 
 switches {bears_so} of a motor or coil
-?
+~ schaltet {bears_so} eines Motors oder einer Spule
 
 switches {bears_so} of a lamp
-?
+~ schaltet {bears_so} einer Lampe
 
 as its field Switches says
-?
+~ wie in seinem Feld Switches steht
 
 as simulated
-?
+~ wie simuliert
 
 the most it is made for, as nothing tells what hangs on it. A field Switches = 3 A does
-?
+~ das Höchste, wofür es gebaut ist, denn nirgends steht, was daran hängt. Ein Feld Switches = 3 A sagt es
 
 Counted for neither a motor nor a lamp, which wear them faster: say so with Switches = 2 A motor
-?
+~ Weder für einen Motor noch für eine Lampe gerechnet, die es schneller verschleißen: Geben Sie das an mit Switches = 2 A motor
 
 its contacts switch {1}, and are made for {rated} A
-?
+~ seine Kontakte schalten {1} und sind für {rated} A gebaut
 
 With half the current they last {gain} times as long. A switch without contacts, such as a solid state relay, doesn't wear out.
-?
+~ Mit dem halben Strom halten sie {gain}-mal so lange. Ein Schalter ohne Kontakte, zum Beispiel ein Halbleiterrelais, verschleißt nicht.
 
 Switch it less often, or take one without contacts, such as a solid state relay.
-?
+~ Schalten Sie seltener, oder nehmen Sie einen Schalter ohne Kontakte, zum Beispiel ein Halbleiterrelais.
 
 {1} times at {a} A
-?
+~ {1}-mal bei {a} A
 
 its air of {1} is warmer than fans are made for
-?
+~ seine Luft von {1} ist wärmer, als wofür Lüfter gebaut sind
 
 {1} hours at {c} °C
-?
+~ {1} Stunden bei {c} °C
 
 Cooler air, and letting it stand still or turn slowly while nothing is warm.
-?
+~ Kühlere Luft, und stillstehen oder langsam drehen lassen, solange nichts warm ist.
 
 in air of {warm}
-?
+~ in Luft von {warm}
 
 it gets {1} warm, more than its hours are told for
-?
+~ es wird {1} warm, mehr, als wofür seine Stunden angegeben sind
 
 on a board of {warm}
-?
+~ auf einer Leiterplatte von {warm}
 
 More copper under it, or less current.
-?
+~ Mehr Kupfer darunter, oder weniger Strom.
 
 it gets {1} V, and is made for {2} V
-?
+~ es bekommt {1} V und ist für {2} V gebaut
 
 at {volts_is} V
-?
+~ bei {volts_is} V
 
 at {volts_is} V, its own voltage, as the simulation doesn't tell what it gets
-?
+~ bei {volts_is} V, seiner eigenen Spannung, denn die Simulation sagt nicht, was es bekommt
 
 5 % less voltage makes it last almost twice as long. An LED lasts far longer.
-?
+~ Mit 5 % weniger Spannung hält sie fast doppelt so lange. Eine LED hält weit länger.
 
 {1} hours at {2} V
-?
+~ {1} Stunden bei {2} V
 
 nothing tells how much is in it. Write it into a field, as {1}
-?
+~ nirgends steht, wie viel darin ist. Schreiben Sie es in ein Feld, wie {1}
 
 gives nothing in the simulation, so only its age counts
-?
+~ gibt in der Simulation nichts ab, deshalb zählt nur das Alter
 
 gives {1} while the board is awake
-?
+~ gibt {1} ab, während die Leiterplatte wach ist
 
 nothing tells how often it can be charged. Write it into a field, as {1}
-?
+~ nirgends steht, wie oft er sich laden lässt. Schreiben Sie es in ein Feld, wie {1}
 
 {1} mAh
-?
+~ {1} mAh
 
 {1} mAh, {2} charges until 80 % are left
-?
+~ {1} mAh, {2} Ladungen, bis noch 80 % übrig sind
 
 Let the board sleep more, or take a larger one.
-?
+~ Lassen Sie die Leiterplatte mehr schlafen, oder nehmen Sie eine größere.
 
 Keep it cool and don't leave it full all the time. A larger one is charged less often.
-?
+~ Halten Sie ihn kühl, und lassen Sie ihn nicht ständig voll. Ein größerer wird seltener geladen.
 
 {gives}, at {warm}
-?
+~ {gives}, bei {warm}
 
 {1} hours
-?
+~ {1} Stunden
 
 turns all the time that the board is on
-?
+~ dreht sich, solange die Leiterplatte an ist
 
 Let it turn only while it has to. One without brushes lasts longer.
-?
+~ Lassen Sie ihn nur drehen, solange er muss. Einer ohne Bürsten hält länger.
 
 counted for the place that is written most, at {warm}
-?
+~ gerechnet für die Stelle, die am häufigsten beschrieben wird, bei {warm}
 
 Write to ten places by turns, and it lasts ten times as long. Collect what is new, and write less often.
-?
+~ Schreiben Sie abwechselnd an zehn Stellen, dann hält er zehnmal so lange. Sammeln Sie Neues und schreiben Sie seltener.
 
 A short cable that stays in it takes the wear.
-?
+~ Ein kurzes Kabel, das darin bleibt, nimmt den Verschleiß auf.
 
 One that is made for more.
-?
+~ Einer, der für mehr gebaut ist.
 
 {1} times, and remembers for {years} years
-?
+~ {1}-mal, und behält die Daten {years} Jahre
 
 taken as it is told, whatever it has to bear
-?
+~ übernommen wie angegeben, was immer es aushalten muss
 
 data sheet: {1}
-?
+~ Datenblatt: {1}
 
 {promises} ({by})
-?
+~ {promises} ({by})
 
 {name}: {what}.
-?
+~ {name}: {what}.
 
 {name}: {what} when all chips take their most.
-?
+~ {name}: {what}, wenn alle Chips ihr Höchstes aufnehmen.
 
 {name} is worn out after about {1}, if the board is always on. {2}
-?
+~ {name} ist nach etwa {1} verschlissen, wenn die Leiterplatte immer an ist. {2}
 
 its data sheet is not for programs to read
-?
+~ sein Datenblatt ist nicht für Programme zugänglich
 
 nothing tells how long it lasts
-?
+~ nirgends steht, wie lange es hält
 
 nothing tells how much is in it
-?
+~ nirgends steht, wie viel darin ist
 
 nothing tells how often it can be charged
-?
+~ nirgends steht, wie oft er sich laden lässt
 
 # ---- read
 
 {1} while it is on
-?
+~ {1}, während es an ist
 
 a minute
-?
+~ in der Minute
 
 an hour
-?
+~ in der Stunde
 
 # ---- cell
 
 {net} gets too low once {battery} is below about {1} V when all chips take their most, so the board stops before the battery is empty.
-?
+~ {net} wird zu niedrig, sobald {battery} unter etwa {1} V ist, wenn alle Chips ihr Höchstes aufnehmen. Die Leiterplatte fällt also aus, bevor die Batterie leer ist.
 
 # ---- board
 
 brings the mains. What goes back into them depends on the transformer and on the filter in front of it, which aren't calculated yet
-?
+~ bringt die Netzspannung. Was dorthin zurückgeht, hängt vom Transformator und vom Filter davor ab, die noch nicht berechnet werden
 
 switches, but no plug was found that its power comes in through, or a part in between isn't understood, such as a choke. So its noise isn't counted
-?
+~ schaltet, aber es wurde kein Stecker gefunden, durch den seine Versorgung hereinkommt, oder ein Bauteil dazwischen ist nicht verstanden, zum Beispiel eine Drossel. Seine Störungen sind deshalb nicht mitgerechnet
 
 switches, but makes hardly any voltage, so its noise isn't counted
-?
+~ schaltet, erzeugt aber kaum Spannung, deshalb sind seine Störungen nicht mitgerechnet
 
 has its coil inside, or the coil wasn't found, so a usual one was taken
-?
+~ hat seine Spule innen, oder sie wurde nicht gefunden, deshalb wurde eine übliche angenommen
 
 isn't joined to {plug} by copper yet. Lay the tracks first, then its noise can be worked out
-?
+~ ist noch nicht durch Kupfer mit {plug} verbunden. Verlegen Sie zuerst die Leiterbahnen, dann lassen sich seine Störungen berechnen
 
 # ---- limits
 
 CISPR 32 class B
-?
+~ CISPR 32 Klasse B
 
 CISPR 32 class A
-?
+~ CISPR 32 Klasse A
 
 CISPR 25 class {class}
-?
+~ CISPR 25 Klasse {class}
 
 for homes, the same as FCC part 15 class B
-?
+~ für Wohnungen, wie FCC Teil 15 Klasse B
 
 for offices and factories, not for homes
-?
+~ für Büros und Fabriken, nicht für Wohnungen
 
 for cars, the strictest
-?
+~ für Autos, am strengsten
 
 for cars
-?
+~ für Autos
 
 # ---- words
 
 This is an estimate and never a pass: only a laboratory can tell. Against three published measurements it was 3 to 11 dB off in the mean, and up to 24 dB at single tones. It knows nothing of edges that ring, of transformers and mains inputs, of drivers for motors and lights, and of heat sinks. A device with an adapter for the wall is measured at the wall, behind the adapter.
-?
+~ Das ist eine Schätzung und nie eine bestandene Prüfung: Das kann nur ein Labor sagen. Gegenüber drei veröffentlichten Messungen lag sie im Mittel 3 bis 11 dB daneben, bei einzelnen Tönen bis 24 dB. Sie weiß nichts von überschwingenden Flanken, von Transformatoren und Netzeingängen, von Treibern für Motoren und Lampen und von Kühlkörpern. Ein Gerät mit Steckernetzteil wird an der Steckdose gemessen, vor dem Netzteil.
 
 {times}{micro} µF in a can
-?
+~ {times}{micro} µF im Becher
 
 {times}{micro} µF ceramic
-?
+~ {times}{micro} µF Keramik
 
 {times}{micro} µF ceramic with {1} Ω
-?
+~ {times}{micro} µF Keramik mit {1} Ω
 
 choke of {1} µH in both wires
-?
+~ Drossel von {1} µH in beiden Leitungen
 
 {o} dB over the limit
-?
+~ {o} dB über dem Grenzwert
 
 right at the limit
-?
+~ genau am Grenzwert
 
 {1} dB under the limit
 ?

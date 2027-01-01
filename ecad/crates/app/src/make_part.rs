@@ -691,7 +691,7 @@ impl App {
                     let w = row.w / 5.0;
                     for &kind in some {
                         let place = row.cut_left(w).inset(1.0, 1.0);
-                        let name = ecad_say::plain!("kind {}", kind_name(kind));
+                        let name = ecad_say::plain!("kind {}", kind_name(kind).english());
                         if ui.button(&name, place, kind_name(kind), kind == pin.kind) {
                             said = Some((pin.number.clone(), kind));
                         }

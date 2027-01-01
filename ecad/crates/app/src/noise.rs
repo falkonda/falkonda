@@ -268,15 +268,16 @@ fn loud(board: &Board, s: &ecad_noise::Loud) -> Loud {
     };
     let unit = if is_clock { say!("MHz") } else { say!("Mbit/s") };
     let w = &s.worst;
-    let side = if w.over() > 0.0 { "over" } else { "under" };
     let with = match &w.setup {
         Setup::Alone => say!("by itself"),
         Setup::Cable(p) => say!("with a cable at {}", part(*p)),
         Setup::All => say!("with all cables"),
     };
     let by = w.over().abs();
-    let mut says =
-        vec![say!("{by:.0} dB {side} the limit at {:.0} MHz, {with}.", w.hertz / 1e6)];
+    let mut says = vec![match w.over() > 0.0 {
+        true => say!("{by:.0} dB over the limit at {:.0} MHz, {with}.", w.hertz / 1e6),
+        false => say!("{by:.0} dB under the limit at {:.0} MHz, {with}.", w.hertz / 1e6),
+    }];
     let known = match s.source.known {
         Known::Told => Said::default(),
         Known::Named => say!(", as its name or part says"),
@@ -916,10 +917,12 @@ impl Signals {
                             o if o > -UNSURE => theme::WARNING,
                             _ => theme::QUIET,
                         };
-                        let side = if s.over > 0.0 { "over" } else { "under" };
-                        let value = format!("{:.0} dB {side}", s.over.abs());
+                        let value = match s.over > 0.0 {
+                            true => say!("{:.0} dB over", s.over),
+                            false => say!("{:.0} dB under", -s.over),
+                        };
                         let row = (List::Loud, s.net.as_str(), is_open);
-                        if line(ui, at, &mut y, row, (&Said::from(value.to_owned()), color)) {
+                        if line(ui, at, &mut y, row, (&value, color)) {
                             pressed = self.press(List::Loud, &s.net, is_open);
                         }
                         if is_open {

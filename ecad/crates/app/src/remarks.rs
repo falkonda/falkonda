@@ -335,8 +335,11 @@ impl App {
         let on_schematic = place.half() == Half::Schematic;
         if on_schematic != self.on_schematic() {
             if self.other.is_none() && self.loading_other.is_none() {
-                let what = if on_schematic { "schematic" } else { "board" };
-                return self.tell(say!("It is on the {what}, which is not here"), true);
+                let words = match on_schematic {
+                    true => say!("It is on the schematic, which is not here"),
+                    false => say!("It is on the board, which is not here"),
+                };
+                return self.tell(words, true);
             }
             if self.loading_other.is_none() {
                 self.select(Vec::new());
@@ -525,7 +528,7 @@ impl Panel {
             return self.finished();
         }
         row.cut_left(6.0);
-        if chip(ui, &mut row, say!("drop remark"), say!("Leave it")) {
+        if chip(ui, &mut row, "drop remark", say!("Leave it")) {
             self.writing = None;
         }
         None
@@ -596,11 +599,14 @@ impl Panel {
             *y += STEP + 4.0;
             *kept = self.field(ui, inner, y, say!("Keep it"));
         } else if self.placing {
-            let words = say!("Click what it is about on the {}.", if on_schematic { "page" } else { "board" });
+            let words = match on_schematic {
+                true => say!("Click what it is about on the page."),
+                false => say!("Click what it is about on the board."),
+            };
             *y += ui.paragraph(Area::new(inner.x, *y, inner.w, 1e4), &words, STEP, body.medium()) + 6.0;
             let mut row = Area::new(inner.x, *y, inner.w, theme::BUTTON);
             *y += theme::BUTTON + GAP;
-            if chip(ui, &mut row, say!("stop placing"), say!("Leave it")) {
+            if chip(ui, &mut row, "stop placing", say!("Leave it")) {
                 *pressed = Some(Pressed::Place);
             }
         } else {
@@ -612,7 +618,7 @@ impl Panel {
                 *pressed = Some(Pressed::Place);
             }
             row.cut_left(6.0);
-            if chip(ui, &mut row, say!("remark about everything"), say!("About everything")) {
+            if chip(ui, &mut row, "remark about everything", say!("About everything")) {
                 *pressed = Some(Pressed::Write(Words::Remark(None)));
             }
         }
@@ -686,13 +692,13 @@ impl Panel {
         let mut row = Area { y: *y, h: theme::BUTTON, ..inner };
         *y += theme::BUTTON + GAP;
         let is_done = r.done.is_some();
-        if chip(ui, &mut row, say!("remark done"), if is_done { say!("Open again") } else { say!("Done") }) {
+        if chip(ui, &mut row, "remark done", if is_done { say!("Open again") } else { say!("Done") }) {
             *pressed = Some(Pressed::Tell(What::Done { to: r.id.clone(), is_done: !is_done }));
         }
-        if chip(ui, &mut row, say!("answer remark"), say!("Answer")) {
+        if chip(ui, &mut row, "answer remark", say!("Answer")) {
             *pressed = Some(Pressed::Write(Words::Answer(r.id.clone())));
         }
-        if chip(ui, &mut row, say!("remove remark"), say!("Remove")) {
+        if chip(ui, &mut row, "remove remark", say!("Remove")) {
             *pressed = Some(Pressed::Tell(What::Away { to: r.id.clone(), is_away: true }));
         }
     }
@@ -730,7 +736,7 @@ impl Panel {
         } else {
             let mut row = Area::new(inner.x, *y, inner.w, theme::BUTTON);
             *y += theme::BUTTON + GAP;
-            if chip(ui, &mut row, say!("add point"), say!("Add a point of my own")) {
+            if chip(ui, &mut row, "add point", say!("Add a point of my own")) {
                 *pressed = Some(Pressed::Write(Words::Point));
             }
         }
@@ -794,10 +800,10 @@ impl Panel {
         };
         let mut row = Area { y: *y, h: theme::BUTTON, ..inner };
         *y += theme::BUTTON + 6.0;
-        if chip(ui, &mut row, say!("point right"), say!("Right")) {
+        if chip(ui, &mut row, "point right", say!("Right")) {
             *pressed = Some(Pressed::Tell(What::Tick { to: p.id.clone(), how: How::Good, seen: seen.clone(), text: String::new() }));
         }
-        if chip(ui, &mut row, say!("point wrong"), say!("Wrong…")) {
+        if chip(ui, &mut row, "point wrong", say!("Wrong…")) {
             *pressed = Some(Pressed::Write(Words::Wrong(p.id.clone())));
         }
         self.beside_ticks(ui, inner, y, p, pressed, seen);
@@ -811,16 +817,16 @@ impl Panel {
         let mut tick = |how: How| {
             *pressed = Some(Pressed::Tell(What::Tick { to: p.id.clone(), how, seen: seen.clone(), text: String::new() }));
         };
-        if how != Some(How::Skip) && chip(ui, &mut row, say!("point skipped"), say!("Doesn't apply")) {
+        if how != Some(How::Skip) && chip(ui, &mut row, "point skipped", say!("Doesn't apply")) {
             tick(How::Skip);
         }
-        if how.is_some() && how != Some(How::Wrong) && chip(ui, &mut row, say!("point open"), say!("Clear")) {
+        if how.is_some() && how != Some(How::Wrong) && chip(ui, &mut row, "point open", say!("Clear")) {
             tick(How::Open);
         }
-        if how == Some(How::Wrong) && chip(ui, &mut row, say!("point to place"), say!("Show where")) {
+        if how == Some(How::Wrong) && chip(ui, &mut row, "point to place", say!("Show where")) {
             let why = p.tick.as_ref().map_or(String::new(), |t| t.text.clone());
             *pressed = Some(Pressed::About(why));
-        } else if p.is_own && chip(ui, &mut row, say!("point away"), say!("Remove")) {
+        } else if p.is_own && chip(ui, &mut row, "point away", say!("Remove")) {
             *pressed = Some(Pressed::Tell(What::Away { to: p.id.clone(), is_away: true }));
         }
     }
