@@ -40,7 +40,7 @@ pub use layouts::{Aim, Allowed, Ask, Layout, aims, layouts};
 pub use fine::{keep_sizes, sizes_beside};
 pub use pools::{add_supply_areas, told_supply_areas};
 pub use quiet::add_emi_filter;
-pub use ready::{Ready, is_open, marked, ready, titled, with_open_edge};
+pub use ready::{Ready, is_open, marked, ready, ready_with, titled, with_open_edge};
 pub use sizes::{ALL_NETS, Limit, NetClass, Size, Sizes, amps, read_color, too_large, why, why_limit};
 pub use smaller::Swap;
 pub use suits::{Point, Suits, suits};

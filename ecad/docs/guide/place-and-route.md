@@ -86,6 +86,10 @@ part…* and type `far from U1 20`. That counts more. As a command: `ecad fix my
 Your board stays until you pick another. When the search is *Finished*, one line says what the best new one has over yours, such as *8 % smaller, but 3
 more vias*, or that yours is still the best.
 
+**For very small boards:** some have vias in the pads of parts, which the factory fills, and vias made by laser that end inside the board. Both cost more.
+Falkonda only shows such a board if it is clearly smaller, says what to order, and puts the *smallest with usual vias* beside it. *No vias in pads* and
+*All vias right through* leave them out. *After 0.8.0*
+
 **When it is worth it:** when you order more than ten, or when it has to fit into something. For a single board, the first one is fine.
 
 ## You changed the schematic afterwards

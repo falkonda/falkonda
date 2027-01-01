@@ -6,6 +6,7 @@
 - Only below chips with a field of pins (`ecad_stackup::fields`), and only for supplies with at least two pins there. Before, one supply took the whole layer and the others were left to tracks.
 - The area is a raster. Each supply gets a way from pin to pin, beginning with the one with the most pins, that keeps off the pins of all others, also of those still to come. Then all grow at the same speed until they meet. What stays free goes to the supply that had the layer.
 - A supply that finds no way on one layer is tried on the next.
+- Laid anew once the parts have places (`Ready::laid`). Trap: on boards with a given outline the areas were worked out while the parts still waited beside the board, so none of them lay below its chip.
 - `thin` takes the gap and the thinnest copper from the distance of the pins (0.1 to 0.25 mm). With KiCad's usual 0.25 mm nothing gets through between vias 1 mm apart.
 - Checked on an oscilloscope of 1,200 parts with a 676-pin FPGA and four memories: 15 areas in 0.5 s, each of 398 supply pins finds its copper; KiCad 11 finds no short.
 - See it alone: `cargo run --release -p ecad-finish --example areas BOARD OUT`.

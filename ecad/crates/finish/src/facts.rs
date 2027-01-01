@@ -3,7 +3,7 @@
 use crate::doubts::CURVES;
 use ecad_advice::Advisor;
 use ecad_bench::{Bench, Settings, Work};
-use ecad_board::{Board, Layer, PadKind};
+use ecad_board::{Board, Layer, PadKind, Via, ViaKind};
 use ecad_drc::{Kind, Severity};
 use ecad_geom::{MM, Nm};
 use ecad_guide::Level;
@@ -13,6 +13,7 @@ use ecad_roles::Roles;
 use ecad_rules::{NoShapes, Rules};
 use ecad_shape::Places;
 use ecad_shape::closed::board_area;
+use ecad_stackup::Pressing;
 
 #[derive(Clone, PartialEq, Debug, Default)]
 pub struct Facts {
@@ -27,6 +28,11 @@ pub struct Facts {
     /// Tracks in millimetres.
     pub length: f64,
     pub vias: usize,
+    /// How many of them are in pads, where the factory has to fill and cap them, and how many end inside the board.
+    pub in_pads: usize,
+    pub short: usize,
+    /// What the latter ask of the factory.
+    pub pressing: Option<String>,
     /// The smallest hole of a via, and the thinnest track.
     pub hole: Option<Nm>,
     pub thinnest: Option<Nm>,
@@ -46,6 +52,12 @@ pub struct Warmth {
     pub name: String,
     /// The warmest place of the board itself.
     pub board: f64,
+}
+
+/// Whether its hole is filled and has copper over it, so that solder does not run into it.
+fn is_capped(board: &Board, via: &Via) -> bool {
+    let word = board.doc.find(via.node, "capping").and_then(|n| board.doc.arg(n, 0));
+    word.is_some_and(|w| board.doc.text(w) == "yes")
 }
 
 impl Facts {
@@ -71,7 +83,10 @@ impl Facts {
             on_back: board.footprints.iter().filter(is_soldered).count(),
             length: board.tracks.iter().map(|t| t.start.distance(t.end)).sum::<f64>() / mm,
             vias: board.vias.len(),
-            hole: board.vias.iter().map(|v| v.drill).min(),
+            hole: board.vias.iter().filter(|v| v.kind != ViaKind::Micro).map(|v| v.drill).min(),
+            in_pads: board.vias.iter().filter(|v| v.kind == ViaKind::Through && is_capped(board, v)).count(),
+            short: board.vias.iter().filter(|v| v.kind != ViaKind::Through).count(),
+            pressing: Pressing::of(board).says_with_price(),
             thinnest: board.tracks.iter().map(|t| t.width).min(),
             open,
             faults: told().count() - open + ecad_arrange::broken(board).len(),

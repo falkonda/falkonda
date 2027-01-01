@@ -117,9 +117,12 @@ const LAST: usize = 2;
 const STAYS: usize = 2;
 /// And so often a smaller board is tried.
 const SMALLER_ROUNDS: u64 = 8;
-/// With more parts than this, a layout and its tracks take minutes. Chance evens out over so many
-/// parts, so that one layout is about as good as the best of several.
+/// With more parts than this, a layout and its tracks take minutes, so only one gets tracks.
 const MANY: usize = 400;
+/// The best of so many. How well it can be routed depends a lot on where the search began: of four layouts of a board with 1,507
+/// parts, two had 6 and 7 wires in conflict after 30 rounds of the router, and two others 21 and more than 80.
+/// The best estimate is the best guess.
+const STARTS: usize = 3;
 
 /// Boards of up to so many parts are made smaller while everything still gets connected.
 const SHRINKS: usize = 200;
@@ -209,10 +212,14 @@ fn search_on(
     for round in 0..rounds {
         tried += 1;
         watch.begin_try(tried, most_tries);
-        let count = if count > MANY { 1 } else { options.count };
+        let count = if count > MANY { STARTS } else { options.count };
         let options = Options { seed: options.seed.wrapping_add(round), count, room, area: less.or(options.area), spills, aspect: aspects[shape % aspects.len()], ..options.clone() };
         watch.begin(if less.is_some() { "trying a smaller board" } else { "placing the parts" });
-        let search = || arrange(board, roles.clone(), &options, &|_| !watch.is_stopped());
+        let search = || {
+            let mut all = arrange(board, roles.clone(), &options, &|_| !watch.is_stopped());
+            all.truncate(if board.footprints.len() > MANY { 1 } else { usize::MAX });
+            all
+        };
         let mut layouts = if first.is_empty() { compute.pool.install(search) } else { std::mem::take(&mut first) };
         if layouts.is_empty() {
             break;
@@ -312,11 +319,13 @@ const EFFORT: f64 = 0.5;
 /// So much larger the next board is if the first one is too small, and so often that is tried.
 const LARGER: f64 = 1.3;
 const FIRST_TRIES: usize = 6;
+/// How often a size below another board is tried from other starts before no smaller one is believed possible.
+const CHANCES: usize = 3;
 
 /// The smallest new board on which everything gets a place and all connections. The first one is
 /// [`Options::room`] times as large as the parts. Then boards are made smaller until one fails, and those
 /// between are tried. With `below`, only boards smaller than so many square millimetres count, and there
-/// is nothing if the first of them fails.
+/// is nothing if the first size fails [`CHANCES`] times.
 pub fn smallest(
     board: &Board, roles: &Roles, options: &Options, below: Option<f64>, compute: &Compute, watch: &Watch, prepare: Prepare,
 ) -> Result<Option<Trial>, EditError> {
@@ -325,6 +334,7 @@ pub fn smallest(
     let (mut short, mut next) = (0.0, below.map(|b| 0.96 * b));
     // What was tried last and came out too large, as sides are rounded up.
     let mut rounded = f64::INFINITY;
+    let mut missed = 0;
     const ROUNDS: u64 = 12;
     for round in 0..ROUNDS {
         watch.begin_try(round as u32 + 1, ROUNDS as u32);
@@ -360,7 +370,13 @@ pub fn smallest(
         found.sort_by(|a, b| area(&a.proposal).total_cmp(&area(&b.proposal)));
         match found.into_iter().next() {
             Some(t) => best = Some(t),
-            None if below.is_some() && best.is_none() => break,
+            None if below.is_some() && best.is_none() => {
+                missed += 1;
+                if missed == CHANCES {
+                    break;
+                }
+                continue;
+            }
             None => short = next.unwrap_or(tried).max(short),
         }
         next = match best.as_ref().map(|b| area(&b.proposal)) {

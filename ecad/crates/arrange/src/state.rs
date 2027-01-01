@@ -424,7 +424,7 @@ impl<'a> State<'a> {
     /// The same with one part at another place.
     fn through_with(&self, t: &Through, moved: (usize, Place)) -> f64 {
         let place = |part: usize| if part == moved.0 { moved.1 } else { self.places[part] };
-        t.cost(self.problem, t.parts.map(|p| place(p as usize)))
+        t.cost(self.problem, |p| place(p as usize))
     }
 
     /// What it costs that one part warms another.

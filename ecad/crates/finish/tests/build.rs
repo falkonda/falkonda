@@ -242,3 +242,16 @@ fn a_new_board_keeps_the_mains_apart() {
     assert!(built.doubts.iter().all(|d| d.about != About::Isolation), "{:?}", built.doubts);
     assert!(built.board.beside.rules.as_ref().is_some_and(|r| r.contains("isolation mains to others")));
 }
+
+#[test]
+fn the_best_board_with_usual_vias_is_named_beside_one_with_dear_ones() {
+    use ecad_finish::{Facts, aims};
+    let board = |area: f64, in_pads: usize, short: usize| Facts { area, in_pads, short, ..Facts::default() };
+    let all = [board(900.0, 0, 0), board(700.0, 0, 0), board(600.0, 12, 0), board(500.0, 3, 8)];
+    let found = aims(&all.iter().collect::<Vec<_>>());
+    assert_eq!(found[1], [Aim::Plain]);
+    assert_eq!(found[3], [Aim::Smallest]);
+    // Without such vias on the smallest one there is nothing to say.
+    let found = aims(&all[..2].iter().collect::<Vec<_>>());
+    assert!(found.iter().flatten().all(|a| *a != Aim::Plain) && found[1].contains(&Aim::Smallest));
+}

@@ -16,6 +16,8 @@ const HOLE: Nm = 300_000;
 /// The maker gives no single number for these. They only put the boards in an order.
 const LAYERS: f64 = 10.0;
 const HOLES: f64 = 10.0;
+const FILLED: f64 = 10.0;
+const SHORT: f64 = 40.0;
 const LARGE: f64 = 15.0;
 const AREA: f64 = 0.002;
 
@@ -25,6 +27,8 @@ pub(crate) fn dearness(f: &Facts) -> f64 {
     SETUP[usize::from(f.on_back > 0)]
         + LAYERS * (f.layers.saturating_sub(2) as f64)
         + is(f.hole.is_some_and(|h| h < HOLE), HOLES)
+        + is(f.in_pads > 0, FILLED)
+        + is(f.short > 0, SHORT)
         + is(f.size[0].max(f.size[1]) > SPECIAL, LARGE)
         + AREA * f.area
 }
@@ -46,6 +50,13 @@ pub(crate) fn extras(f: &Facts) -> Vec<String> {
     }
     if let Some(hole) = f.hole.filter(|&h| h < HOLE) {
         out.push(format!("holes of {} mm, smaller than 0.3 mm", f64::from(hole) / f64::from(MM)));
+    }
+    if f.in_pads > 0 {
+        let (vias, them) = if f.in_pads == 1 { ("1 via is in a pad".to_owned(), "it") } else { (format!("{} vias are in pads", f.in_pads), "them") };
+        out.push(format!("{vias}, so the factory has to fill and cap {them}. Order that, or the solder runs into the holes"));
+    }
+    if f.short > 0 {
+        out.extend(f.pressing.clone());
     }
     if f.size[0].max(f.size[1]) > SPECIAL {
         out.push(format!("longer than {SPECIAL:.0} mm, so without the special price for small boards"));
