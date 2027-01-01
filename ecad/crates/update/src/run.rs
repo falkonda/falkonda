@@ -618,7 +618,10 @@ impl Run<'_, '_> {
                 .or_insert(t);
         }
         let mut pads = parts::pads(&self.e.board().doc, f);
-        pads.sort_by(|a, b| a.id.cmp(&b.id));
+        // The ids of a new footprint are made by chance, and the same schematic is to give the same board each time.
+        if !is_new {
+            pads.sort_by(|a, b| a.id.cmp(&b.id));
+        }
         let mut numbers: HashSet<&str> = HashSet::new();
         let mut names = HashSet::new();
         for p in &pads {

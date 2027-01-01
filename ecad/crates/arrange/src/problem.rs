@@ -948,14 +948,19 @@ impl Problem {
         self.parts[part].ride.map_or(places[part], |r| r.place(places[r.on as usize]))
     }
 
+    /// Where a part may be on one side of the board.
+    pub fn region_of(&self, part: usize, pose: u8, side: usize) -> &Region {
+        let part = &self.parts[part];
+        let own = part.side ^ usize::from(pose & 4 != 0);
+        match part.over[usize::from(side != own)] {
+            0 => &self.region,
+            n => &self.low[usize::from(n) - 1],
+        }
+    }
+
     /// How many cells of a box that belongs to a part are off the board, or where the part may not be.
     pub fn outside(&self, part: usize, place: Place, side: usize, r: &Rect) -> i64 {
-        let part = &self.parts[part];
-        let own = part.side ^ usize::from(place.pose & 4 != 0);
-        match part.over[usize::from(side != own)] {
-            0 => self.region.outside(side, r),
-            n => self.low[usize::from(n) - 1].outside(side, r),
-        }
+        self.region_of(part, place.pose, side).outside(side, r)
     }
 
     pub fn shape(&self, part: usize, place: Place) -> &Shape {

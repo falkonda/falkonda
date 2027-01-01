@@ -215,7 +215,10 @@ pub fn only_parts(board: &Board, sheet: &str) -> Result<Option<Board>, EditError
     let mut cut = board.clone();
     cut.edit("Cut out", |e| own.iter().try_for_each(|&part| from_sheet(e, part, &path(board, part)[sheet.len()..])))?;
     let cannot = |_| EditError::Unsupported(board.doc.root(), "a part of this board cannot be read by itself");
-    Board::parse(cut.excerpt(&own)).map(Some).map_err(cannot)
+    let mut out = Board::parse(cut.excerpt(&own)).map_err(cannot)?;
+    // Its tracks are to follow the same rules.
+    (out.path, out.beside) = (board.path.clone(), board.beside.clone());
+    Ok(Some(out))
 }
 
 fn from_sheet(e: &mut Edit, part: NodeId, way: &str) -> Result<(), EditError> {

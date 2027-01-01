@@ -2,6 +2,7 @@
 
 use crate::alike::along;
 use crate::problem::{Place, Problem, Shape, shifted};
+use crate::region::Raster;
 use crate::state::{SLACK, State};
 use ecad_geom::{Nm, Pt, Rect, pt};
 
@@ -60,12 +61,37 @@ impl Taken {
         ((y - self.from.y).div_euclid(self.cell)).clamp(0, self.rows as Nm) as usize
     }
 
+    /// The same as [`Taken::hits`] for a box at many places, moved by `xs` and `ys`.
+    fn raster(&self, side: usize, r: &Rect, xs: &[Nm], ys: &[Nm]) -> Hits<'_> {
+        let r = r.grown(-SLACK);
+        let wide = self.columns + 1;
+        let xs = xs.iter().map(|&x| (self.column(r.min.x + x), self.column(r.max.x + x + self.cell - 1))).collect();
+        let ys = ys.iter().map(|&y| (self.row(r.min.y + y) * wide, self.row(r.max.y + y + self.cell - 1) * wide)).collect();
+        Hits { sums: &self.sums[side], xs, ys }
+    }
+
     /// Whether a box surely shares area with a part.
     fn hits(&self, side: usize, r: &Rect) -> bool {
         let r = r.grown(-SLACK);
         let (x0, y0) = (self.column(r.min.x), self.row(r.min.y));
         let (x1, y1) = (self.column(r.max.x + self.cell - 1), self.row(r.max.y + self.cell - 1));
         let at = |x: usize, y: usize| self.sums[side][y * (self.columns + 1) + x];
+        x0 < x1 && y0 < y1 && at(x1, y1) + at(x0, y0) > at(x0, y1) + at(x1, y0)
+    }
+}
+
+/// A box at many places over what is [`Taken`].
+struct Hits<'a> {
+    sums: &'a [u32],
+    xs: Vec<(usize, usize)>,
+    ys: Vec<(usize, usize)>,
+}
+
+impl Hits<'_> {
+    #[inline]
+    fn at(&self, x: usize, y: usize) -> bool {
+        let ((x0, x1), (y0, y1)) = (self.xs[x], self.ys[y]);
+        let at = |x: usize, y: usize| self.sums[y + x];
         x0 < x1 && y0 < y1 && at(x1, y1) + at(x0, y0) > at(x0, y1) + at(x1, y0)
     }
 }
@@ -85,11 +111,20 @@ fn free_places(state: &mut State, i: usize, mates: &[(u32, u8)], poses: &[u8], r
     let round = |v: Nm| v.div_euclid(step) * step;
     let from = pt(round(bounds.min.x), round(bounds.min.y));
     let taken = Taken::new(state, &all, from, step, (w as Nm / step) as usize + 2, (h as Nm / step) as usize + 2);
+    let xs: Vec<Nm> = (from.x..=bounds.max.x).step_by(step as usize).collect();
+    let ys: Vec<Nm> = (from.y..=bounds.max.y).step_by(step as usize).collect();
     for &pose in poses {
         // Copies have the same drawing.
         let shapes: Vec<&Shape> = all.iter().map(|&(_, q)| &problem.parts[i].shapes[usize::from((pose & 4) | ((pose + q) & 3))]).collect();
-        for y in (from.y..=bounds.max.y).step_by(step as usize) {
-            for x in (from.x..=bounds.max.x).step_by(step as usize) {
+        // The part itself, which most places are wrong for.
+        let inside: Vec<Raster> = shapes[0].inside.iter().map(|(side, r)| problem.region_of(i, pose, *side as usize).raster(*side as usize, r, &xs, &ys)).collect();
+        let boxes = (0..2).flat_map(|side| shapes[0].boxes[side].iter().map(move |r| (side, r)));
+        let hits: Vec<Hits> = boxes.map(|(side, r)| taken.raster(side, r, &xs, &ys)).collect();
+        for (row, &y) in ys.iter().enumerate() {
+            for (column, &x) in xs.iter().enumerate() {
+                if !inside.iter().all(|r| r.is_inside(column, row)) || hits.iter().any(|h| h.at(column, row)) {
+                    continue;
+                }
                 let place = Place { at: pt(x, y), pose };
                 let is_inside = |k: usize, at: Pt| {
                     shapes[k].inside.iter().all(|(side, r)| problem.outside(all[k].0, place, *side as usize, &shifted(r, at)) == 0)
@@ -99,7 +134,7 @@ fn free_places(state: &mut State, i: usize, mates: &[(u32, u8)], poses: &[u8], r
                 };
                 let by = place.at - own;
                 let there = |k: usize| along(start[k], by, pose, all[k].1);
-                let is_good = (0..all.len()).all(|k| is_inside(k, there(k).at) && !is_taken(shapes[k], there(k).at));
+                let is_good = (1..all.len()).all(|k| is_inside(k, there(k).at) && !is_taken(shapes[k], there(k).at));
                 if !is_good || !(0..all.len()).all(|k| state.is_free(all[k].0, there(k))) {
                     continue;
                 }

@@ -157,6 +157,23 @@ impl Region {
         all - (at(x1, y1) + at(x0, y0) - at(x0, y1) - at(x1, y0))
     }
 
+    /// The same question for a box at many places that form a raster: `xs` and `ys` are how far it is moved. All divisions are
+    /// done here, as a search asks about every place.
+    pub fn raster(&self, side: usize, r: &Rect, xs: &[Nm], ys: &[Nm]) -> Raster<'_> {
+        let cell = i64::from(self.cell);
+        let span = |min: Nm, max: Nm, from: Nm, count: i32| {
+            let low = (i64::from(min) - i64::from(from)).div_euclid(cell);
+            let high = (i64::from(max) - i64::from(from) + cell - 1).div_euclid(cell);
+            let inside = |v: i64| v.clamp(0, i64::from(count)) as usize;
+            (inside(low), inside(high), high - low)
+        };
+        let wide = self.columns as usize + 1;
+        let xs = xs.iter().map(|&x| span(r.min.x + x, r.max.x + x, self.bounds.min.x, self.columns)).collect();
+        let row = |(from, to, all): (usize, usize, i64)| (from * wide, to * wide, all);
+        let ys = ys.iter().map(|&y| row(span(r.min.y + y, r.max.y + y, self.bounds.min.y, self.rows))).collect();
+        Raster { free: &self.free[side], xs, ys }
+    }
+
     /// How far a point has to go in a direction to be on the board's edge with the board behind it, in
     /// millimetres. The direction is in quarter turns counterclockwise from the right. Less than 0 if
     /// it has to go back. Cutouts do not count.
@@ -207,6 +224,25 @@ impl Region {
     /// The free area on one side in square millimetres.
     pub fn free_area(&self, side: usize) -> f64 {
         f64::from(*self.free[side].last().unwrap_or(&0)) * self.cell_area
+    }
+}
+
+/// A box at many places over a [`Region`].
+pub struct Raster<'a> {
+    free: &'a [u32],
+    /// Its first and last column at each place, and how many it covers, also beside the board.
+    xs: Vec<(usize, usize, i64)>,
+    /// The same with where the rows begin.
+    ys: Vec<(usize, usize, i64)>,
+}
+
+impl Raster<'_> {
+    /// Whether all cells that the box touches are free at the place with these numbers.
+    #[inline]
+    pub fn is_inside(&self, x: usize, y: usize) -> bool {
+        let ((x0, x1, w), (y0, y1, h)) = (self.xs[x], self.ys[y]);
+        let at = |x: usize, y: usize| i64::from(self.free[y + x]);
+        w * h == at(x1, y1) + at(x0, y0) - at(x0, y1) - at(x1, y0)
     }
 }
 
