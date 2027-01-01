@@ -167,13 +167,8 @@ pub fn see(pic: &Pic, board: &Mask, per_mm: f64) -> Seen {
     };
     let pale = other(&|over, tint| if is_colored { over > 0.1 || tint < 0.3 && over > -0.35 } else { over > 0.3 });
     let dark = other(&|over, _| over < -0.35);
-    // Strokes of print are thin, pads are not.
-    let thick = pale.closed(per_mm * 0.05).opened(per_mm * 0.105).grown(1.0).with(&pale, |a, b| a && b);
-    let spots = pale.spots(true);
-    let mut of_thick = vec![0usize; spots.all.len() + 1];
-    spots.of.iter().zip(&thick.v).filter(|(_, t)| **t).for_each(|(n, _)| of_thick[*n as usize] += 1);
-    let metal = Mask { w, h, v: (0..w * h).into_par_iter().map(|i| thick.v[i] || pale.v[i] && of_thick[spots.of[i] as usize] * 10 > spots.all[(spots.of[i] as usize).max(1) - 1].size * 7).collect() };
-    let metal = metal.cleaned(((per_mm * 0.15).powi(2) as usize).max(4));
+    let over = Gray { w, h, v: soft.v.par_iter().zip(&level.v).map(|(a, b)| a - b).collect() };
+    let metal = metal(&pale, &over, &red, &blue, per_mm);
     let print = pale.with(&metal, |a, b| a && !b);
 
     // ---- Copper below the lacquer
@@ -217,9 +212,7 @@ pub fn see(pic: &Pic, board: &Mask, per_mm: f64) -> Seen {
     };
 
     // ---- Which of the two is copper: pads mostly stand in bare board
-    let apart = metal.not().depth();
     let pads = metal.spots(true);
-    let _ = &apart;
     let near = metal.grown(per_mm * 0.22).with(&metal.grown(per_mm * 0.08), |a, b| a && !b).with(&own, |a, b| a && b);
     let ring: Vec<f32> = (0..w * h).step_by(3).filter(|i| near.v[*i]).map(|i| value.v[i]).collect();
     let share = ring.iter().filter(|v| **v > 0.5).count() as f64 / ring.len().max(1) as f64;
@@ -270,4 +263,71 @@ pub fn picture(s: &Seen) -> Pic {
         })
         .collect();
     Pic { w: s.copper.w, h: s.copper.h, px }
+}
+
+/// What of all that is pale is metal. The rest is print: strokes that are thin, all of one colour, or that
+/// lie right on copper without a gap around them.
+fn metal(pale: &Mask, over: &Gray, red: &Gray, blue: &Gray, per_mm: f64) -> Mask {
+    let (w, h) = (pale.w, pale.h);
+    let depth = pale.depth();
+    // What is this thin is surely print, and shows its colour.
+    let thick = pale.opened(per_mm * 0.085).grown(1.0);
+    let ink: Vec<usize> = (0..w * h).step_by(3).filter(|i| pale.v[*i] && !thick.v[*i] && depth.v[*i] > (per_mm * 0.035).max(1.5) as f32).collect();
+    let has_ink = ink.len() > 200;
+    let of_ink = |g: &Gray| median(ink.iter().map(|i| g.v[*i]).collect());
+    let (ink_over, ink_red, ink_blue) = (of_ink(over), of_ink(red), of_ink(blue));
+    let parts = pale.closed(per_mm * 0.03).spots(true);
+    // For each spot: points, deepest, sums of its values and of their squares.
+    #[derive(Clone, Default)]
+    struct Of {
+        count: f64,
+        deep: f32,
+        over: f64,
+        over2: f64,
+        red: f64,
+        blue: f64,
+    }
+    let mut of = vec![Of::default(); parts.all.len() + 1];
+    for i in (0..w * h).filter(|i| parts.of[*i] != 0 && pale.v[*i]) {
+        let o = &mut of[parts.of[i] as usize];
+        o.deep = o.deep.max(depth.v[i]);
+        if depth.v[i] > 1.5 {
+            let v = f64::from(over.v[i]);
+            o.count += 1.0;
+            o.over += v;
+            o.over2 += v * v;
+            o.red += f64::from(red.v[i]);
+            o.blue += f64::from(blue.v[i]);
+        }
+    }
+    let is_metal: Vec<bool> = of
+        .iter()
+        .enumerate()
+        .map(|(n, o)| {
+            if n == 0 || o.count < 4.0 {
+                return false;
+            }
+            let s = &parts.all[n - 1];
+            let deep = f64::from(o.deep) / per_mm;
+            if deep < 0.07 {
+                return false;
+            }
+            let mean = o.over / o.count;
+            let wavy = (o.over2 / o.count - mean * mean).max(0.0).sqrt();
+            // How many squares as wide as the stroke would cover it.
+            let long = s.size as f64 / per_mm / per_mm / (4.0 * deep * deep);
+            let mut print = 0.0;
+            if has_ink {
+                let apart = (mean - f64::from(ink_over)).abs() / 0.12
+                    + ((o.red / o.count - f64::from(ink_red)).hypot(o.blue / o.count - f64::from(ink_blue))) / 0.10;
+                print += (1.6 - apart).clamp(-2.0, 1.6);
+                print += if wavy < 0.06 { 0.4 } else { -0.4 };
+            }
+            print += ((long - 4.0) / 4.0).clamp(-0.6, 2.5);
+            print += ((0.13 - deep) / 0.04).clamp(-2.0, 1.0);
+            print < 0.5
+        })
+        .collect();
+    let out = Mask { w, h, v: (0..w * h).into_par_iter().map(|i| is_metal[parts.of[i] as usize] && (pale.v[i])).collect() };
+    out.cleaned(((per_mm * 0.15).powi(2) as usize).max(4))
 }

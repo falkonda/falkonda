@@ -1,0 +1,217 @@
+//! How much of known boards comes back from photos of them.
+//!
+//! `measure [scan] [blue|...] [gold] [turns=N] [keep=FOLDER] BOARD...` draws the photos first.
+//! `measure real BOARD FRONT BACK [WIDTH]` takes real ones.
+use ecad_board::Board;
+use ecad_geom::Rect;
+use ecad_photo::pic::Pic;
+use ecad_photo::plane::Plane;
+use ecad_photo::studio::{Dye, Metal, Shot, photo, subject};
+use ecad_photo::whole::{Said, Whole, read};
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
+
+/// A pad of the real board: its net, where it is in millimetres from the corner, and on which sides.
+struct Pad {
+    net: String,
+    name: String,
+    at: (f64, f64),
+    sides: [bool; 2],
+}
+
+fn truth(board: &Board) -> (Vec<Pad>, Rect) {
+    use ecad_gerber::model::What;
+    use ecad_gerber::names::{Level, Role};
+    let set = ecad_gerber::compare::of_board(board, "board");
+    let edge = ecad_gerber::edge::find(&set, None).area.bounds();
+    let mut all: BTreeMap<(String, i32, i32), Pad> = BTreeMap::new();
+    for s in &set.sheets {
+        let side = match s.role {
+            Some(Role::Copper(Level::Front)) => 0,
+            Some(Role::Copper(Level::Back)) => 1,
+            _ => continue,
+        };
+        for o in &s.plot.objects {
+            let (What::Flash(at, _), Some((part, pad)), Some(net)) = (&o.what, &o.tag.pad, &o.tag.net) else { continue };
+            if net.is_empty() {
+                continue;
+            }
+            let mm = |v: i32, from: i32| f64::from(v - from) / 1e6;
+            let p = all.entry((format!("{part}.{pad}"), at.x, at.y)).or_insert_with(|| Pad {
+                net: net.to_string(),
+                name: format!("{part}.{pad}"),
+                at: (mm(at.x, edge.min.x), mm(at.y, edge.min.y)),
+                sides: [false; 2],
+            });
+            p.sides[side] = true;
+        }
+    }
+    (all.into_values().collect(), edge)
+}
+
+#[derive(Default, Clone, Copy, Debug)]
+struct Score {
+    links: usize,
+    right: usize,
+    wrong: usize,
+    doubts: usize,
+    /// Links that are missing or wrong where a question is asked.
+    pads: usize,
+    lost: usize,
+}
+
+/// Each net with n pads is n - 1 links. Nets that came back in k pieces miss k - 1 of them, and each piece that
+/// holds pads of k nets has k - 1 links too many.
+fn score(w: &Whole, pads: &[Pad], place: &dyn Fn((f64, f64)) -> (f64, f64), tell: bool) -> Score {
+    let layers = w.copper();
+    let found = |p: &Pad| {
+        let (x, y) = place(p.at);
+        (0..layers.len()).filter(|s| p.sides[*s]).find_map(|s| w.nets.at(&layers, s, x, y, w.per_mm * 0.25))
+    };
+    let mut of: BTreeMap<&str, Vec<(Option<u32>, &Pad)>> = BTreeMap::new();
+    let mut back: BTreeMap<u32, BTreeMap<&str, Vec<&Pad>>> = BTreeMap::new();
+    let mut out = Score { doubts: w.nets.doubts.len(), pads: pads.len(), ..Score::default() };
+    for p in pads {
+        let n = found(p);
+        out.lost += usize::from(n.is_none());
+        of.entry(&p.net).or_default().push((n, p));
+        if let Some(n) = n {
+            back.entry(n).or_default().entry(&p.net).or_default().push(p);
+        }
+    }
+    for (net, all) in &of {
+        let pieces = all.iter().filter_map(|p| p.0).collect::<BTreeSet<_>>().len() + all.iter().filter(|p| p.0.is_none()).count();
+        out.links += all.len() - 1;
+        out.right += all.len() - pieces;
+        if tell && pieces > 1 {
+            let mut groups: BTreeMap<Option<u32>, Vec<String>> = BTreeMap::new();
+            all.iter().for_each(|(n, p)| groups.entry(*n).or_default().push(format!("{} ({:.1}, {:.1})", p.name, p.at.0, p.at.1)));
+            let mut g: Vec<_> = groups.into_values().collect();
+            g.sort_by_key(|g| std::cmp::Reverse(g.len()));
+            println!("    {net} in {pieces} pieces: {}", g[1..].iter().take(6).map(|g| g[..g.len().min(4)].join(" ")).collect::<Vec<_>>().join(" | "));
+        }
+    }
+    for nets in back.values() {
+        out.wrong += nets.len() - 1;
+        if tell && nets.len() > 1 {
+            println!("    one piece: {}", nets.iter().take(8).map(|(n, p)| format!("{n} {} ({:.1}, {:.1})", p[0].name, p[0].at.0, p[0].at.1)).collect::<Vec<_>>().join(" | "));
+        }
+    }
+    out
+}
+
+fn main() {
+    let all: Vec<String> = std::env::args().skip(1).collect();
+    let has = |w: &str| all.iter().any(|a| a == w);
+    let value = |w: &str| all.iter().find_map(|a| a.strip_prefix(w).map(str::to_owned));
+    let tell = has("tell");
+    let keep = value("keep=");
+    if has("real") {
+        let files: Vec<&String> = all.iter().filter(|a| !["real", "tell"].contains(&a.as_str()) && !a.contains('=')).collect();
+        let board = Board::open(Path::new(files[0])).expect("a board");
+        let (pads, edge) = truth(&board);
+        let pic = |p: &str| Pic::read(&std::fs::read(p).expect("a file")).expect("a picture");
+        let (front, back) = (pic(files[1]), pic(files[2]));
+        let wide = (edge.max.x - edge.min.x) as f64 / 1e6;
+        let high = (edge.max.y - edge.min.y) as f64 / 1e6;
+        let w = read(&front, Some(&back), &Said { width: (!has("nosize")).then_some(wide), ..Said::default() }).expect("a board");
+        report(files[0], &w, keep.as_deref());
+        let (sx, sy) = (w.w as f64 / wide, w.h as f64 / high);
+        // The photo can lie with any side up.
+        let best = [0.0, 180.0].map(|t| {
+            let m = Plane::moved(-wide / 2.0, -high / 2.0).then(&Plane::turned(t)).then(&Plane::moved(wide / 2.0, high / 2.0)).then(&Plane::scaled(sx, sy));
+            (score(&w, &pads, &|p| m.at(p), false), m)
+        });
+        let (s, m) = best.into_iter().max_by_key(|(s, _)| s.right as i64 - s.wrong as i64).expect("two");
+        score(&w, &pads, &|p| m.at(p), tell);
+        println!("  {}", line(&s));
+        return;
+    }
+    let mut shot = if has("scan") { Shot::scan() } else { Shot::default() };
+    for (name, dye) in [("blue", Dye::Blue), ("red", Dye::Red), ("black", Dye::Black), ("white", Dye::White), ("purple", Dye::Purple)] {
+        if has(name) {
+            shot.dye = dye;
+        }
+    }
+    if has("gold") {
+        shot.metal = Metal::Gold;
+    }
+    let turns: u64 = value("turns=").and_then(|v| v.parse().ok()).unwrap_or(1);
+    let mut sum = Score::default();
+    for path in all.iter().filter(|a| a.ends_with(".kicad_pcb")) {
+        let board = Board::open(Path::new(path)).expect("a board");
+        let set = ecad_gerber::compare::of_board(&board, "board");
+        let (pads, edge) = truth(&board);
+        let (wide, high) = ((edge.max.x - edge.min.x) as f64 / 1e6, (edge.max.y - edge.min.y) as f64 / 1e6);
+        let fine = (shot.size as f64 / wide.max(high)).clamp(15.0, 50.0);
+        for t in 0..turns {
+            let own = [shot.varied(t * 2 + 11), shot.varied(t * 2 + 12)];
+            let pics = [false, true].map(|b| {
+                let s = &own[usize::from(b)];
+                // As a file has it.
+                Pic::read(&photo(&subject(&set, b, fine, s), s).0.jpeg(s.quality)).expect("a picture")
+            });
+            let time = std::time::Instant::now();
+            let w = match read(&pics[0], Some(&pics[1]), &Said { width: (!has("nosize")).then_some(wide), ..Said::default() }) {
+                Ok(w) => w,
+                Err(e) => {
+                    println!("{path}: {e}");
+                    continue;
+                }
+            };
+            report(path, &w, keep.as_deref());
+            let (sx, sy) = (w.w as f64 / wide, w.h as f64 / high);
+            let s = score(&w, &pads, &|p| (p.0 * sx, p.1 * sy), tell);
+            println!("  {wide:.1} x {high:.1} mm, {} ({:.1} s)", line(&s), time.elapsed().as_secs_f64());
+            for (a, b) in [(&mut sum.links, s.links), (&mut sum.right, s.right), (&mut sum.wrong, s.wrong), (&mut sum.doubts, s.doubts), (&mut sum.pads, s.pads), (&mut sum.lost, s.lost)] {
+                *a += b;
+            }
+        }
+    }
+    println!("all: {}", line(&sum));
+}
+
+fn line(s: &Score) -> String {
+    format!(
+        "{} pads, {} not found; {} of {} connections right ({:.1} %), {} too many, {} asked about",
+        s.pads,
+        s.lost,
+        s.right,
+        s.links,
+        100.0 * s.right as f64 / s.links.max(1) as f64,
+        s.wrong,
+        s.doubts
+    )
+}
+
+fn report(path: &str, w: &Whole, keep: Option<&str>) {
+    let name = Path::new(path).file_stem().unwrap_or_default().to_string_lossy();
+    println!(
+        "{name}: {} x {} points, {:.1} per mm, size {:?}, dots {:?}, {} holes, contrast {:.1?}, laid {:?}",
+        w.w,
+        w.h,
+        w.per_mm,
+        w.size_from,
+        w.sides.iter().map(|s| s.dots.len()).collect::<Vec<_>>(),
+        w.joints.len(),
+        w.sides.iter().map(|s| (s.seen.contrast, s.seen.is_dark)).collect::<Vec<_>>(),
+        w.laid.as_ref().map(|m| (m.pairs.len(), (m.share * 100.0).round(), (m.off / w.per_mm * 1000.0).round(), m.quarters)),
+    );
+    if let Some(folder) = keep {
+        std::fs::create_dir_all(folder).expect("a folder");
+        for (i, s) in w.sides.iter().enumerate() {
+            let mut p = ecad_photo::see::picture(&s.seen);
+            for j in &w.joints {
+                for k in 0..200 {
+                    let (sin, cos) = (f64::from(k) * 0.0314).sin_cos();
+                    let (x, y) = ((j.x + j.r * cos) as usize, (j.y + j.r * sin) as usize);
+                    if x < p.w && y < p.h {
+                        p.px[y * p.w + x] = [0.0, 1.0, 0.3];
+                    }
+                }
+            }
+            std::fs::write(Path::new(folder).join(format!("{name}-{i}.png")), p.png()).expect("a file");
+            std::fs::write(Path::new(folder).join(format!("{name}-{i}.jpg")), s.pic.jpeg(85)).expect("a file");
+        }
+    }
+}
