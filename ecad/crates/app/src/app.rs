@@ -1396,6 +1396,7 @@ impl App {
             Command::Array => self.design_array(),
             Command::KeyLayout => self.choose_keyboard(),
             Command::Winding => self.design_coil(),
+            Command::Etch => self.print_to_etch(),
             Command::Mill => self.mill_at_home(),
             Command::Blocks => self.open_blocks(),
             Command::Supplies => self.open_supplies("", None),

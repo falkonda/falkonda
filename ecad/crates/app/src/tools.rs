@@ -321,6 +321,7 @@ commands! {
     Turning "Export 3D PDF" "" Make Turning Board Parts "For somebody without a program for boards: they turn it in Acrobat",
     Gltf "Export 3D for Blender" "" Make Gltf Board Parts "A glTF file, also for web pages: the board with all parts, each with its name",
     BoardView "Export board view" "" Make BoardView Board Parts "For OpenBoardView: a repairer sees each pin and its net, not the design",
+    Etch "Etch at home" "" Make Etch Board Board "Copper to print on film or for toner: mirrored, with a point for the drill",
     Mill "Mill at home" "" Make Mill Board Board "G-code for a small milling machine: around the copper, holes, outline",
     Photo "Render picture" "" Make Photo Board Parts "The finished board from the front, the back and at an angle",
     Pinout "Pinout picture" "" Make Pinout Board Parts "The board with a label at each pin of its plugs, for a page or a guide",

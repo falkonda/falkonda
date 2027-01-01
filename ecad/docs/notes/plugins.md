@@ -77,6 +77,7 @@ should know".
 | RenumberPads | Numbers of pads | Have | Footprint editor, `ecad parts pads` |
 | AddWireStubsSch | Short wires with labels at all pins | New | Label open pins, `ecad label-pins` |
 | pcb-gcode, mill-outlines | Milling | New | Mill at home |
+| drill-aid | White points in pads, for the drill | New | Etch at home, `ecad etch`: the copper on film or for toner. Nobody has etched one from it yet |
 | bom, mountsmd, teardrops, renumber-sheet, change-text | As they say | Have | BOM, positions, Teardrops, Annotate, Find and replace |
 | import-bmp | Pictures | New | Image or logo |
 | zoom-unrouted, length-freq-ri | Open ends, lengths | Have | Next unrouted connection (`J`), Tune length |

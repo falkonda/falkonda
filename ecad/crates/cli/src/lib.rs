@@ -75,6 +75,7 @@ mod number;
 mod parts;
 mod keyboard;
 mod line_up;
+mod etch;
 mod mill;
 mod phone;
 mod pins;
@@ -223,6 +224,9 @@ ecad: tools for KiCad boards and schematics
   ecad coil BOARD [PART]       a coil of tracks on the board, or in the place of a part: --value 4.7uH finds the turns,
                                 or say --turns N. Also --size MM  --width MM  --gap MM  --square  --both (sides)
                                 --at-frequency 13.56M  --at X Y  --try. With OUT.kicad_mod instead it is a footprint
+  ecad etch BOARD OUT.pdf      the copper to print for etching at home, by toner or light: true size, mirrored where it
+      or OUT.svg                has to be, a white point in each hole for the drill, crosses and a line to measure
+      --negative  --drill MM    for film that gets hard in light; how wide the point is (0.3); --real-holes: without
   ecad mill BOARD [FOLDER]     G-code to mill the board at home: gaps around the copper, holes and outline, one file a tool.
                                 Says which tracks are too close for the bit. --cut MM or --bit DEGREES TIP, --depth MM,
                                 --clear MM (copper taken away around tracks), --edge MM (cutter of the outline), --step MM,
@@ -1126,6 +1130,7 @@ pub fn run() -> ExitCode {
         ["ses", file, words @ ..] => specctra::back(file, words),
         ["glb", file, out, options @ ..] => pdf3d::run(pdf3d::To::Gltf, file, out, options),
         ["board-view", file, out] => view::run(file, out),
+        ["etch", file, out, options @ ..] => etch::run(file, out, options),
         ["mill", file, options @ ..] => mill::run(file, options),
         ["coil", file, options @ ..] => winding::run(file, options),
         ["make", schematic, options @ ..] => make::run(schematic, options),

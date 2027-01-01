@@ -237,6 +237,7 @@ From the finished board to the parcel. How to use them: [Files for the factory](
 | **Solder paste stencil** |  | To print in 3D: a plate with the openings, and a wall that holds it on the board. *After 0.8.0* |
 | **Share as web page** |  | For somebody without a program for boards: all sheets and the board in any browser. *After 0.8.0* |
 | **Export board view** |  | For OpenBoardView: whoever repairs the board sees each pin and its net. *After 0.8.0* |
+| **Etch at home** |  | The copper to print on film or for toner. *After 0.8.0* |
 | **Mill at home** |  | For a small milling machine: gaps around the copper, holes and the outline. *After 0.8.0* |
 | **Board bring-up** | `Shift F10` | Your real board is here: where to measure, and what is broken |
 

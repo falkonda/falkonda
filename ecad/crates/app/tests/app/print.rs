@@ -221,3 +221,34 @@ fn another_router_gets_the_board_and_gives_its_tracks_back() {
     assert!(p.app.notice.as_ref().unwrap().text.contains("no tracks in it"));
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn the_copper_is_printed_for_etching() {
+    let dir = std::env::temp_dir().join(format!("ecad-etch-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("a.kicad_pcb");
+    let layers = |inner: &str| format!("(kicad_pcb (version 20250901) (generator \"t\") (layers (0 \"F.Cu\" signal) {inner} (2 \"B.Cu\" signal) (25 \"Edge.Cuts\" user)) (net 0 \"\") (net 1 \"A\") (gr_rect (start 10 10) (end 50 40) (stroke (width 0.1)) (layer \"Edge.Cuts\")) (segment (start 20 20) (end 40 20) (width 1) (layer \"F.Cu\") (net 1)) (via (at 40 20) (size 2) (drill 1) (layers \"F.Cu\" \"B.Cu\") (net 1)))");
+    std::fs::write(&path, layers("")).unwrap();
+    let mut p = Person::at(Document::open(&path).unwrap());
+    p.app.run(Command::Etch);
+    p.wait(0.3);
+    assert!(p.app.place_of_button("Black only").is_none(), "what lies on the copper is black anyway");
+    p.clicks_button("Ink Around them, for film");
+    p.wait(0.1);
+    p.clicks_button("Make the PDF");
+    let file = dir.join("a etching.pdf");
+    for _ in 0..200 {
+        p.wait(0.05);
+        if p.app.notice.is_some() {
+            break;
+        }
+    }
+    let bytes = std::fs::read(&file).unwrap();
+    assert!(bytes.starts_with(b"%PDF"));
+    // Inner layers can't be done at home, and it says so.
+    std::fs::write(&path, layers("(4 \"In1.Cu\" signal) (6 \"In2.Cu\" signal)")).unwrap();
+    let mut p = Person::at(Document::open(&path).unwrap());
+    p.app.run(Command::Etch);
+    assert!(p.app.notice.as_ref().unwrap().text.contains("2 inner layers"));
+    std::fs::remove_dir_all(dir).unwrap();
+}

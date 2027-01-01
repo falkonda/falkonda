@@ -35,6 +35,7 @@ experience.
 | Order it | [Files for the factory](guide/make.md) |
 | Put the parts on myself | [Solder it by hand](guide/solder-by-hand.md) |
 | Make the board on my own machine | [Mill it at home](guide/mill-at-home.md) |
+| Make the board with a printer and a bath | [Etch it at home](guide/etch-at-home.md) |
 | Order many at once | [Several boards on one sheet](guide/panels.md) |
 | Print it, or give it to a workshop | [Drawings, prints and 3D files](guide/drawings.md) |
 | Make it cheaper to build and test | [Better for the factory](guide/better-for-the-factory.md) |

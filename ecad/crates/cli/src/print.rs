@@ -60,7 +60,7 @@ pub fn run(file: &str, out: &str, words: &[&str]) -> crate::Outcome {
     write(out, if o.is_bare { pages } else { pages::framed(&board, pages, style.is_black) })
 }
 
-fn write(out: &str, pages: Vec<Page>) -> crate::Outcome {
+pub(crate) fn write(out: &str, pages: Vec<Page>) -> crate::Outcome {
     if pages.is_empty() {
         return Err("there is nothing to print".into());
     }

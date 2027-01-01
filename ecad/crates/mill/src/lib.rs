@@ -7,6 +7,7 @@ mod gcode;
 mod holes;
 
 pub use cut::{Side, isolate, left};
+pub use holes::wires;
 
 use ecad_board::Board;
 use ecad_geom::{Nm, Pt, Rect, pt};

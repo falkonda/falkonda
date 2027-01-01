@@ -141,6 +141,7 @@ As a command: `ecad cost board.kicad_pcb`. `--change all --write` does everythin
 | boards that stay flat, and that can be tested | [Better for the factory](better-for-the-factory.md) |
 | to put the parts on yourself | [Solder it by hand](solder-by-hand.md) |
 | to have the board today, from your own machine | [Mill it at home](mill-at-home.md) |
+| to have it today without a machine | [Etch it at home](etch-at-home.md) |
 | the parts | [Find and buy parts](parts.md#buy-the-parts) |
 
 ## As a command

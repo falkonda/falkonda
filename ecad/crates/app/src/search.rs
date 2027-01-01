@@ -280,7 +280,7 @@ fn other_word(query: &str, command: Command, origin: Origin) -> Option<(i32, Str
             false if w.is_common() => 60,
             false => 250,
         };
-        Some((score(query, w.word)? - less, w))
+        Some((score(query, w.word).or_else(|| joined(query, w.word))? - less, w))
     });
     scored.max_by_key(|s| s.0).map(|(score, w)| (score, w.told(origin)))
 }
@@ -374,6 +374,14 @@ fn score(query: &str, text: &str) -> Option<i32> {
     })
 }
 
+/// The same for names that people write with and without hyphens: Multi-board, multiboard, multi board.
+fn joined(query: &str, text: &str) -> Option<i32> {
+    let bare = |t: &str| t.chars().filter(|c| c.is_alphanumeric()).collect::<String>();
+    let query = bare(query);
+    // Two words that only together make a part of another are a chance hit.
+    (query.chars().count() > 4).then(|| score(&query, &bare(text)).filter(|s| *s > 600).map(|s| s - 20)).flatten()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -384,5 +392,14 @@ mod tests {
         assert!(s("R1") > s("R10") && s("R10") > s("R100"));
         assert!(s("R100") > s("NET R1") && s("NET R1") > s("AR1"));
         assert_eq!(s("C1"), None);
+    }
+
+    #[test]
+    fn hyphens_do_not_matter() {
+        for asked in ["multiboard", "multi board", "multi-board"] {
+            assert!(joined(asked, "Multi-board").is_some());
+        }
+        assert!(joined("kicad parasitics", "KiCad-Parasitics").is_some());
+        assert_eq!(joined("board", "Keyboard-Layout"), None);
     }
 }

@@ -3,6 +3,7 @@
 
 mod color;
 mod drill;
+mod etch;
 pub mod pages;
 mod pdf;
 pub mod shapes;
@@ -11,6 +12,7 @@ mod turning;
 
 pub use color::color;
 pub use drill::drill_map;
+pub use etch::{Etching, etching, etching_page};
 pub use pdf::pdf;
 pub use pdf::pdf_to_turn;
 pub use svg::{base64, svg};

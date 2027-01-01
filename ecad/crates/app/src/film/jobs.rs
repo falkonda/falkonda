@@ -105,6 +105,7 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::Turning => (4.0, "They click the picture and turn the board, with nothing to install but a PDF reader.", space),
         Command::Gltf => (4.0, "Blender opens it, and each part can be moved.", space),
         Command::BoardView => (4.0, "Hold a probe to a pin, and the file says its net and where else it is.", first_on),
+        Command::Etch => (3.8, "Ink covers the tracks, and the bath takes the rest of the copper away.", etch),
         Command::Mill => (4.0, "The bit goes around each track, and what is left are the tracks.", mill),
         Command::Photo => (4.0, "Three pictures, with nothing behind the board.", space),
         Command::Pinout => (3.5, "Each pin gets a label with what it is called.", pinout),
@@ -1626,6 +1627,24 @@ fn array(s: &mut Stage) {
         let to = [68.0 + 27.0 * turn.sin(), 48.0 - 27.0 * turn.cos()];
         let [x, y] = mix([20.0 + 13.7 * i as f32, 76.0], to, near);
         s.field([x - 4.5, y - 4.5], [x + 4.5, y + 4.5], 1.5, front());
+    }
+}
+
+/// A plate of copper with ink on it goes into the bath, and only what the ink covers stays.
+fn etch(s: &mut Stage) {
+    board(s, BOARD);
+    let gone = s.since(1.4, 1.6);
+    s.field([14.0, 14.0], [122.0, 82.0], 1.0, front().fade(0.9 * (1.0 - gone)));
+    let inked = s.since(0.3, 0.7);
+    let way = [[30.0, 30.0], [62.0, 30.0], [84.0, 52.0], [106.0, 52.0]];
+    let other = [[30.0, 66.0], [64.0, 66.0], [106.0, 66.0]];
+    let paint = if gone < 1.0 { PRINT.fade(inked) } else { front() };
+    for line in [&way[..], &other[..]] {
+        s.line(line, 4.0, paint);
+        for end in [line[0], line[line.len() - 1]] {
+            s.dot(end, 6.0, paint);
+            s.dot(end, 1.2, if gone < 1.0 { PAPER.fade(inked) } else { laminate() });
+        }
     }
 }
 

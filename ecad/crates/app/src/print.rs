@@ -8,7 +8,7 @@ use crate::theme::{self, Color};
 use crate::ui::{Area, Side, text};
 use ecad_board::{Board, Layer};
 use ecad_paper::pages::{self, Style};
-use ecad_paper::{Page, pdf, svg};
+use ecad_paper::{Etching, Page, etching, etching_page, pdf, svg};
 use ecad_schematic::{Classes, Design, Nets};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -24,11 +24,13 @@ pub(crate) struct Wishes {
     /// A board fills the page.
     large: bool,
     open: bool,
+    /// For a board that is etched at home.
+    etching: Etching,
 }
 
 impl Default for Wishes {
     fn default() -> Wishes {
-        Wishes { all: true, svg: false, black: false, large: false, open: true }
+        Wishes { all: true, svg: false, black: false, large: false, open: true, etching: Etching::default() }
     }
 }
 
@@ -38,6 +40,8 @@ enum Subject {
     /// With the layers on one page, the last on top, and whether it is seen from the back. Without
     /// layers each gets a page.
     Board(Arc<Board>, Option<Vec<Layer>>, bool),
+    /// Its copper, to be etched at home.
+    Copper(Arc<Board>),
 }
 
 type Written = Result<Vec<PathBuf>, Said>;
@@ -95,6 +99,10 @@ impl Subject {
                 let all = if w.large { all } else { pages::framed(board, all, w.black) };
                 write(file, &all, w.svg)
             }
+            Subject::Copper(board) => {
+                let sides = etching(board, w.etching);
+                write(file, &sides.iter().map(|s| etching_page(s, w.etching)).collect::<Vec<_>>(), w.svg)
+            }
         }
     }
 }
@@ -125,6 +133,8 @@ pub(crate) struct Printing {
     /// Without its ending.
     file: PathBuf,
     sheets: usize,
+    /// For a board that is etched at home, and how many vias need a wire then.
+    etch: Option<usize>,
     writing: Option<Receiver<Written>>,
 }
 
@@ -139,16 +149,32 @@ impl App {
         let half = if doc.is_schematic() { "schematic" } else { "board" };
         let file = doc.path.with_file_name(format!("{name} {half}"));
         self.palette = None;
-        self.printing = Some(Printing { file, sheets, writing: None });
+        self.printing = Some(Printing { file, sheets, etch: None, writing: None });
     }
 
-    fn write_print(&self, file: &Path) -> Option<Receiver<Written>> {
+    /// The copper on paper or film, for somebody who etches the board at home.
+    pub(crate) fn print_to_etch(&mut self) {
+        let Some(doc) = self.doc.as_ref().filter(|d| !d.is_schematic()) else { return };
+        let inner = doc.board.layers.iter().filter(|l| l.layer.is_copper()).count().saturating_sub(2);
+        if inner > 0 {
+            return self.tell(say!("This board has {inner} inner layers of copper, and those can't be etched at home"), true);
+        }
+        let (name, wires) = (doc.path.file_stem().unwrap_or_default().to_string_lossy(), ecad_mill::wires(&doc.board));
+        let file = doc.path.with_file_name(format!("{name} etching"));
+        self.print();
+        if let Some(p) = &mut self.printing {
+            (p.file, p.etch) = (file, Some(wires));
+        }
+    }
+
+    fn write_print(&self, file: &Path, etch: bool) -> Option<Receiver<Written>> {
         let (doc, w) = (self.doc.as_ref()?, self.wishes);
         let subject = match &doc.pages {
             Some(p) if w.all => {
                 Subject::Sheets(Box::new(p.design.clone()), (0..p.design.sheets.len()).collect())
             }
             Some(p) => Subject::Sheets(Box::new(p.design.clone()), vec![p.sheet]),
+            None if etch => Subject::Copper(doc.board.clone()),
             None => {
                 let flipped = self.camera.flipped();
                 let set = (!w.all).then(|| doc.seen(flipped));
@@ -190,15 +216,17 @@ impl App {
         const NAMES: f32 = 90.0;
         let is_board = printing.sheets == 0;
         let has_choice = printing.sheets != 1;
+        let etch = printing.etch;
         let rows = 1 + has_choice as usize + is_board as usize;
         let mut w = self.wishes;
         let wide = 480.0f32.min(window.w - 24.0);
-        let h = 36.0 + 22.0 + 14.0 + rows as f32 * 40.0 + 2.0 * 28.0 + 10.0 + 20.0 + 20.0 + 34.0;
+        let h = 36.0 + 22.0 + 14.0 + rows as f32 * 40.0 + (1 + etch.is_none() as usize) as f32 * 28.0 + 10.0 + 20.0 + 20.0 + 34.0
+            + etch.map_or(0.0, |wires| if wires > 0 { 54.0 } else { 34.0 });
         let area = Area::new((window.w - wide) / 2.0, ((window.h - h) * 0.4).max(8.0), wide, h);
         self.ui.panel(area);
         let mut rest = area.inset(24.0, 18.0);
         let title = text(theme::TITLE, theme::TEXT).semibold();
-        let head = if is_board { say!("Print the board") } else { say!("Print the schematic") };
+        let head = if etch.is_some() { say!("Print it for etching") } else if is_board { say!("Print the board") } else { say!("Print the schematic") };
         self.ui.text(rest.cut_top(22.0), Side::Left, head, title);
         rest.cut_top(14.0);
         let quiet = text(theme::BODY, theme::QUIET);
@@ -208,15 +236,21 @@ impl App {
             let [a, b] = choices;
             app.one_of(name.english(), row, &[(a, false), (b, true)], now).unwrap_or(now)
         };
-        if is_board {
+        if etch.is_some() {
+            let e = &mut w.etching;
+            e.is_negative = choose(self, say!("Ink"), [say!("On the tracks"), say!("Around them, for film")], e.is_negative);
+            let marked = choose(self, say!("Holes"), [say!("As they are"), say!("A point for the drill")], e.mark.is_some());
+            e.mark = marked.then(|| e.mark.or(Etching::default().mark)).flatten();
+        } else if is_board {
             w.all = choose(self, say!("Pages"), [say!("As I see it now"), say!("One for each layer")], w.all);
             w.large = choose(self, say!("Size"), [say!("True size"), say!("Fill the page")], w.large);
         } else if has_choice {
             w.all = choose(self, say!("Pages"), [say!("This sheet"), say!("All sheets")], w.all);
         }
         w.svg = choose(self, say!("File"), [Said::same("PDF"), say!("SVG picture")], w.svg);
-        for (label, on) in [(say!("Black only"), &mut w.black), (say!("Open it when it is ready"), &mut w.open)]
-        {
+        // What lies on the copper is black anyway.
+        let black = etch.is_none().then_some((say!("Black only"), &mut w.black));
+        for (label, on) in black.into_iter().chain([(say!("Open it when it is ready"), &mut w.open)]) {
             if self.ui.check(&label, rest.cut_top(28.0), &label, *on) {
                 *on = !*on;
             }
@@ -226,6 +260,14 @@ impl App {
         let file = printing.file.with_extension(if w.svg { "svg" } else { "pdf" });
         rest.cut_top(10.0);
         let small = text(theme::SMALL, theme::QUIET);
+        if let Some(wires) = etch {
+            let print = say!("Print it at 100 % and measure the line of 50 mm. The ink goes onto the copper, so the front is mirrored");
+            self.ui.paragraph(rest.cut_top(34.0), &print, 16.0, small);
+            if wires > 0 {
+                let words = say!("Nothing plates the holes: {wires} vias need a wire, soldered on both sides");
+                self.ui.text(rest.cut_top(20.0), Side::Left, &words, small);
+            }
+        }
         let name = file.file_name().unwrap_or_default().to_string_lossy();
         let words = match &printing.writing {
             Some(_) => say!("Drawing…"),
@@ -239,7 +281,7 @@ impl App {
             go |= self.ui.main_button(label, row.cut_right(140.0));
             row.cut_right(8.0);
             if go {
-                printing.writing = self.write_print(&file);
+                printing.writing = self.write_print(&file, etch.is_some());
             }
         }
         close |= self.ui.side_button("Cancel", row.cut_right(90.0), say!("Cancel"));

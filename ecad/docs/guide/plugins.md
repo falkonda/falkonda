@@ -64,6 +64,7 @@ Nothing has to be installed, nothing breaks with the next version, and each of t
 | You used | It is here | How |
 | --- | --- | --- |
 | pcb-gcode.ulp, mill-outlines.ulp | **Mill at home** | [Mill it at home](mill-at-home.md). *After 0.8.0* |
+| drill-aid.ulp | **Etch at home** | [Etch it at home](etch-at-home.md). *After 0.8.0* |
 | bom.ulp | **Bill of materials (BOM)** | [Buy the parts](parts.md#buy-the-parts) |
 | import-bmp.ulp | **Image or logo** | [Your logo](patterns.md#your-logo). *After 0.8.0* |
 | mountsmd.ulp | **Fabrication files (Gerber)** | [Files for the factory](make.md) |

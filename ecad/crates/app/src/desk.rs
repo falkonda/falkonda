@@ -2,6 +2,7 @@
 //! dialogs and the clipboard, and draws its frames. The app's own window (`window.rs`) uses it, and
 //! so does a program that shows a board in one of its tabs.
 
+use ecad_say::say;
 use crate::app::{App, Request, Wake};
 use crate::film;
 use crate::gpu::Stage;
@@ -288,8 +289,9 @@ impl Desk {
                 Request::Prefs => prefs::save(&self.app.prefs),
                 Request::FindCards => self.find_cards(),
                 Request::Show(folder) => {
-                    if let Err(e) = show(&folder) {
-                        self.app.tell(format!("This cannot be shown: {e}"), true);
+                    if show(&folder).is_err() {
+                        // It is there all the same, so it says where.
+                        self.app.tell(say!("No program of this computer opens it. It lies here: {}", folder.display()), true);
                     }
                 }
                 Request::Keep => self.app.kept.save(),

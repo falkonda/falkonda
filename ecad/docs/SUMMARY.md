@@ -43,6 +43,7 @@
 
 - [Files for the factory](guide/make.md)
 - [Solder it by hand](guide/solder-by-hand.md)
+- [Etch it at home](guide/etch-at-home.md)
 - [Mill it at home](guide/mill-at-home.md)
 - [Several boards on one sheet](guide/panels.md)
 - [Drawings, prints and 3D files](guide/drawings.md)
