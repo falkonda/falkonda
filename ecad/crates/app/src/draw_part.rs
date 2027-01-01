@@ -25,6 +25,8 @@ const FACTS: f32 = 268.0;
 const NAMES: f32 = 78.0;
 /// Pins stand on this grid, so that wires meet them. Shapes may stand between.
 const GRID: i32 = 1_270_000;
+/// Half a metre: beyond it lengths would no longer fit into a number, and nobody draws there.
+const FAR: i32 = 500_000_000;
 const FINE: i32 = GRID / 5;
 /// How near the pointer has to be, in points.
 const NEAR: f32 = 7.0;
@@ -365,14 +367,15 @@ impl Open {
     /// Where a pin goes that is put near a place: outside at the next edge of the box, or just there if
     /// there is no box near. Gives where a wire meets it, its side and its length.
     fn new_pin(&self, at: Pt) -> (Pt, Beside, i32) {
-        let long = self.seen_pins().last().map_or(2 * GRID, |p| p.length);
+        // Nobody draws a pin of a metre, but it can be typed.
+        let long = self.seen_pins().last().map_or(2 * GRID, |p| p.length).clamp(0, FAR);
         let boxes = self.seen_marks().filter(|m| m.what == "rectangle");
         let size = |m: &&Mark| {
             let d = m.points[1] - m.points[0];
             i64::from(d.x).abs() * i64::from(d.y).abs()
         };
         let Some(b) = boxes.max_by_key(size) else { return (at, Beside::Left, long) };
-        let (p, q) = (b.points[0], b.points[1]);
+        let [at, p, q] = [at, b.points[0], b.points[1]].map(|p| pt(p.x.clamp(-FAR, FAR), p.y.clamp(-FAR, FAR)));
         let (left, right, top, bottom) = (p.x.min(q.x), p.x.max(q.x), p.y.min(q.y), p.y.max(q.y));
         let edges = [
             (Beside::Left, at.x - left),
@@ -1403,7 +1406,7 @@ impl App {
         let added = match added {
             Ok(added) => added.into_iter().next(),
             Err(e) => {
-                desk.why = Some(format!("It could not be saved: {}", crate::unread::unwritten(&e)));
+                desk.why = Some(format!("It could not be saved: {}", crate::unread::unwritten(&e).english()));
                 return;
             }
         };
@@ -1495,6 +1498,18 @@ impl Desk {
             // Only the view changes, which needs no new look at the symbol.
             return self.open.as_mut().and_then(|o| o.point(ui).ok().flatten());
         }
-        self.change(|o| o.point(ui)).flatten()
+        let open = self.open.as_mut()?;
+        let before = open.draft.draft.depth();
+        match open.point(ui) {
+            // Something was only chosen or begun, or it was pressed beside the symbol, such as on "Close without saving".
+            Ok(next) if open.draft.draft.depth() == before => {
+                open.look();
+                if ui.input.pressed.is_some() && ui.hovers(open.area) {
+                    (self.why, self.is_warned) = (None, false);
+                }
+                next
+            }
+            result => self.change(|_| result).flatten(),
+        }
     }
 }

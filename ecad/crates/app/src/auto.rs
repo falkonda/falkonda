@@ -1,5 +1,6 @@
 //! Lays all the tracks that a board still needs, in the background.
 
+use ecad_say::{Said, say, word};
 use crate::app::{App, Command};
 use crate::theme::{self, Color};
 use crate::ui::{Area, Side, id, text};
@@ -25,8 +26,8 @@ const STEP: f32 = 19.0;
 /// No reason why a connection is open is longer.
 const MOST_LINES: usize = 10;
 /// What the change is called.
-const LABEL: &str = "Route all";
-const NORMAL: &str = "Normal vias";
+const LABEL: &str = word!("Route all");
+const NORMAL: Said = say!("Normal vias");
 
 /// Vias that end inside the board.
 pub struct Short {
@@ -52,7 +53,7 @@ struct Found {
     wanted: usize,
     notes: Vec<String>,
     /// Which pads areas join well, if any.
-    strong: Option<String>,
+    strong: Option<Said>,
     /// Why vias end inside the board, if any do.
     short_vias: Option<Short>,
     /// It took the place of a board with such vias.
@@ -66,6 +67,8 @@ struct Found {
     /// Vias in small pads, which the factory has to fill.
     in_pads: usize,
     ground_vias: usize,
+    /// What is not good for its currents and signals although all is joined.
+    faults: Vec<String>,
     took: Duration,
 }
 
@@ -103,10 +106,12 @@ pub struct Outcome {
     ground_vias: usize,
     has_ground: bool,
     lengths: (usize, usize),
+    /// What is not good for its currents and signals although all is joined.
+    pub faults: Vec<String>,
     /// What is wrong with a wish.
     pub notes: Vec<String>,
     /// Which pads areas join well, if any.
-    pub strong: Option<String>,
+    pub strong: Option<Said>,
     /// Why vias end inside the board, if any do.
     pub short_vias: Option<Short>,
     is_normal: bool,
@@ -202,7 +207,7 @@ fn work(
         wishes.before = strip(&mut bare)?;
     }
     let rules = Rules::load(&bare, &Places::new(&bare));
-    let strong_note = (!strong.is_empty()).then(|| format!("The areas of copper join {} well, for much current or heat", strong.join(", ")));
+    let strong_note = (!strong.is_empty()).then(|| say!("The areas of copper join {} well, for much current or heat", strong.join(", ")));
     let found = route_as_wished(&bare, &rules, &wishes, compute, watch);
     let mut lengths = (0, 0);
     board.edit(LABEL, |e| {
@@ -211,13 +216,13 @@ fn work(
     })?;
     ecad_flex::lay_new(&mut board, &found.copper.nets())?;
     if !wishes.no_lengths && !watch.is_stopped() {
-        watch.begin("matching the lengths of fast signals");
+        watch.begin(word!("matching the lengths of fast signals"));
         lengths = ecad_tune::tune_new(&mut board, found.copper.nets())?;
     }
     let is_whole = wishes.only.is_empty() && wishes.parts.is_empty() && wishes.area.is_none();
     let mut areas = None;
     if is_whole && !wishes.no_supply_areas && !watch.is_stopped() {
-        watch.begin("laying areas of copper for supplies");
+        watch.begin(word!("laying areas of copper for supplies"));
         let mut filled = board.clone();
         let poured = ecad_fill::refill(filled.clone());
         filled.edit(LABEL, |e| poured.store(e))?;
@@ -235,6 +240,11 @@ fn work(
     let is_normal = other.is_some();
     if is_normal {
         board = board.in_place_of(Arc::unwrap_or_clone(own), NORMAL);
+    }
+    let mut faults = Vec::new();
+    if is_whole && found.wanted > 0 && found.open.is_empty() && !watch.is_stopped() {
+        watch.begin("looking at currents and signals");
+        faults = ecad_quality::Quality::when_filled(board.clone()).faults.into_iter().map(|f| f.1).collect();
     }
     let short_vias = ecad_autoroute::short::told(&board, &found.short_vias);
     let short_vias = short_vias.map(|says| Short { says, start: first, again, wishes: wished });
@@ -254,6 +264,7 @@ fn work(
         areas,
         has_ground,
         lengths,
+        faults,
         open: found.open,
         reasons,
         wanted: found.wanted as usize,
@@ -283,38 +294,38 @@ fn compare(
 pub(crate) const MOVES: f64 = 0.04;
 
 /// Which try of a search it is and what that does, and when the search ends. `then` is what comes after it.
-pub(crate) fn words_of_search(watch: &Watch, then: Option<&str>) -> [String; 2] {
+pub(crate) fn words_of_search(watch: &Watch, then: Option<Said>) -> [Said; 2] {
     let does = match watch.stage() {
-        "placing the parts" => "placing the parts",
-        "trying a smaller board" => "a smaller board",
-        "looking for the smallest board" => "the smallest board",
-        "finishing the best ones" => "finishing the best ones",
-        _ => "laying the tracks",
+        "placing the parts" => say!("placing the parts"),
+        "trying a smaller board" => say!("a smaller board"),
+        "looking for the smallest board" => say!("the smallest board"),
+        "finishing the best ones" => say!("finishing the best ones"),
+        _ => say!("laying the tracks"),
     };
     let tries = watch.tries().filter(|t| t.most > 1);
     let what = match tries {
-        Some(t) => format!("Try {} of at most {}: {does}", t.now, t.most),
-        None => format!("{}{}", does[..1].to_uppercase(), &does[1..]),
+        Some(t) => say!("Try {} of at most {}: {does}", t.now, t.most),
+        None => does.large(),
     };
     let ends = match (then, tries.and_then(|t| t.left())) {
-        (Some(then), _) => then.to_owned(),
-        (None, Some(left)) => format!("Ends by itself, probably within {}", about(left)),
-        (None, None) => "Ends by itself".to_owned(),
+        (Some(then), _) => then,
+        (None, Some(left)) => say!("Ends by itself, probably within {}", about(left)),
+        (None, None) => say!("Ends by itself"),
     };
     [what, ends]
 }
 
 /// A time that is only guessed, never too short.
-fn about(d: Duration) -> String {
+fn about(d: Duration) -> Said {
     match d.as_secs() {
-        s @ 0..50 => format!("{} s", (s / 10 + 1) * 10),
-        s => format!("{} min", s / 60 + 1),
+        s @ 0..50 => say!("{} s", (s / 10 + 1) * 10),
+        s => say!("{} min", s / 60 + 1),
     }
 }
 
-pub(crate) fn time(d: Duration) -> String {
+pub(crate) fn time(d: Duration) -> Said {
     let s = d.as_secs();
-    if s < 60 { format!("{s} s") } else { format!("{}:{:02} min", s / 60, s % 60) }
+    if s < 60 { say!("{s} s") } else { say!("{}:{:02} min", s / 60, s % 60) }
 }
 
 impl App {
@@ -330,9 +341,9 @@ impl App {
         if self.auto.is_busy() {
             // A second click is impatience, and no reason to leave the board half done.
             self.panels = true;
-            self.tell("The tracks are being laid already. The panel at the right can stop it".into(), false);
+            self.tell(say!("The tracks are being laid already. The panel at the right can stop it"), false);
         } else if self.layouts.route_later() {
-            let text = "The tracks come as soon as the parts have their places";
+            let text = say!("The tracks come as soon as the parts have their places");
             self.tell(text.to_owned(), false);
         } else if self.wanted.is_changed || !self.take_known_tracks() {
             self.begin_routing(false, None);
@@ -410,7 +421,7 @@ impl App {
             self.auto.running = None;
             let keys = self.keys_for(Command::Route);
             let text =
-                format!("Routing has stopped, as the board was changed. {keys} begins again");
+                say!("Routing has stopped, as the board was changed. {keys} begins again");
             return self.tell(text, false);
         }
         let most = self.prefs.route_minutes.map(|m| Duration::from_secs(60 * u64::from(m)));
@@ -423,13 +434,13 @@ impl App {
         }
         let found = match running.result.try_recv() {
             Err(TryRecvError::Empty) => return,
-            Err(TryRecvError::Disconnected) => Err("this program has a fault there".to_owned()),
-            Ok(found) => found.map_err(|e| e.to_string()),
+            Err(TryRecvError::Disconnected) => Err(say!("this program has a fault there")),
+            Ok(found) => found.map_err(|e| e.to_string()).map_err(Said::from),
         };
         let Some(running) = self.auto.running.take() else { return };
         let found = match found {
             Ok(found) => found,
-            Err(e) => return self.tell(format!("The board could not be routed: {e}"), true),
+            Err(e) => return self.tell(say!("The board could not be routed: {e}"), true),
         };
         let stopped = running.watch.is_stopped();
         drop(running);
@@ -460,6 +471,7 @@ impl App {
             ground_vias: found.ground_vias,
             has_ground: found.has_ground,
             lengths: found.lengths,
+            faults: found.faults,
             notes: found.notes,
             strong: found.strong,
             short_vias: found.short_vias,
@@ -483,11 +495,11 @@ impl App {
         if self.auto.is_busy() {
             let running = self.auto.running.as_ref();
             let (done, total) = running.map_or((0, 0), |r| r.watch.progress());
-            self.ui.text(rest.cut_top(26.0), Side::Left, "Routing", title);
+            self.ui.text(rest.cut_top(26.0), Side::Left, say!("Routing"), title);
             let words = match total {
-                0 => "Looking at the board…".to_owned(),
-                n if done >= n => format!("All {n} have a way. Making it shorter"),
-                n => format!("{done} of {n} connections"),
+                0 => say!("Looking at the board…"),
+                n if done >= n => say!("All {n} have a way. Making it shorter"),
+                n => say!("{done} of {n} connections"),
             };
             let mut row = rest.cut_top(22.0);
             let since = running.map_or(Duration::ZERO, |r| r.since.elapsed());
@@ -502,7 +514,7 @@ impl App {
             }
             rest.cut_top(14.0);
             let stopping = running.is_some_and(|r| r.watch.is_stopped());
-            let label = if stopping { "Stopping…" } else { "Stop and keep these" };
+            let label = if stopping { say!("Stopping…") } else { say!("Stop and keep these") };
             if self.ui.side_button("stop routing", rest.cut_top(theme::BUTTON), label) {
                 self.stop_routing();
             }
@@ -510,81 +522,81 @@ impl App {
         }
         let Some(o) = &self.auto.outcome else { return };
         let words = match (o.wanted, o.open.len()) {
-            (0, _) => "Nothing to route".to_owned(),
-            (_, 0) => "All connected".to_owned(),
-            (n, open) => format!("{} of {n} connected", n.saturating_sub(open)),
+            (0, _) => say!("Nothing to route"),
+            (_, 0) => say!("All connected"),
+            (n, open) => say!("{} of {n} connected", n.saturating_sub(open)),
         };
         self.ui.text(rest.cut_top(26.0), Side::Left, &words, title);
         let facts = match o.wanted {
             0 if !self.doc.as_ref().is_some_and(|d| has_nets(&d.board)) => {
-                "No pads belong together yet.".to_owned()
+                say!("No pads belong together yet.")
             }
-            0 => "Every pad has its connection already.".to_owned(),
+            0 => say!("Every pad has its connection already."),
             _ => {
                 let (length, vias) = (o.sum.length.abs(), o.sum.vias);
-                format!("{length:.0} mm of track, {vias} vias, {}", time(o.took))
+                say!("{length:.0} mm of track, {vias} vias, {}", time(o.took))
             }
         };
         self.ui.text(rest.cut_top(22.0), Side::Left, &facts, quiet);
-        let mut more: Vec<(String, Color)> =
-            o.notes.iter().map(|n| (format!("{n}."), theme::WARNING)).collect();
-        more.extend(o.strong.iter().map(|n| (format!("{n}."), theme::QUIET)));
+        let mut more: Vec<(Said, Color)> =
+            o.notes.iter().map(|n| (Said::from(format!("{n}.")), theme::WARNING)).collect();
+        more.extend(o.strong.iter().map(|n| (n.clone().sentence(), theme::QUIET)));
         if o.is_normal {
             let keys = self.keys_for(Command::Undo);
-            more.push((format!("All vias go through the whole board. {keys} brings the others back."), theme::TEXT));
+            more.push((say!("All vias go through the whole board. {keys} brings the others back."), theme::TEXT));
         }
-        more.extend(o.areas.iter().map(|n| (format!("{n}."), theme::QUIET)));
+        more.extend(o.areas.iter().map(|n| (Said::from(format!("{n}.")), theme::QUIET)));
         if o.wanted == 0 && !self.doc.as_ref().is_some_and(|d| has_nets(&d.board)) {
-            more.push(("Wires in the schematic say which do.".to_owned(), theme::QUIET));
+            more.push((say!("Wires in the schematic say which do."), theme::QUIET));
         }
         if o.has_ground {
-            let words = "Ground copper fills the free room, as short ways back make a quiet board.";
+            let words = say!("Ground copper fills the free room, as short ways back make a quiet board.");
             more.push((words.to_owned(), theme::QUIET));
         }
         match o.lengths {
             (_, 0) => {}
             (right, all) if right == all => {
-                more.push(("The lines of fast signals are equally long.".into(), theme::TEXT))
+                more.push((say!("The lines of fast signals are equally long."), theme::TEXT))
             }
             (right, all) => more.push((
-                format!("{right} of {all} fast connections are as long as they should be."),
+                say!("{right} of {all} fast connections are as long as they should be."),
                 theme::WARNING,
             )),
         }
         match o.ground_vias {
             0 => {}
             1 => {
-                more.push(("One via joins areas of copper on several layers.".into(), theme::QUIET))
+                more.push((say!("One via joins areas of copper on several layers."), theme::QUIET))
             }
             n => more.push((
-                format!("{n} of the vias join areas of copper on several layers, mostly ground."),
+                say!("{n} of the vias join areas of copper on several layers, mostly ground."),
                 theme::QUIET,
             )),
         }
         match o.in_pads {
             0 => {}
             1 => {
-                more.push(("One via is in a pad: the factory has to fill it.".into(), theme::TEXT))
+                more.push((say!("One via is in a pad: the factory has to fill it."), theme::TEXT))
             }
             n => more.push((
-                format!("{n} vias are in pads: the factory has to fill them."),
+                say!("{n} vias are in pads: the factory has to fill them."),
                 theme::TEXT,
             )),
         }
         match &o.cost {
             Cost::None => {}
             Cost::Asked(_) => {
-                let words = "Finding out what your wishes cost…";
+                let words = say!("Finding out what your wishes cost…");
                 more.push((words.to_owned(), theme::QUIET));
             }
-            Cost::Known(words) => more.push((format!("{words}."), theme::TEXT)),
+            Cost::Known(words) => more.push((say!("{words}."), theme::TEXT)),
         }
         let mut normal = false;
         if let Some(short) = &o.short_vias {
             let words = format!("{}.", short.says);
             let used = self.ui.paragraph(rest, &words, 18.0, text(theme::SMALL, theme::TEXT));
             rest.cut_top(used + 6.0);
-            normal = self.ui.side_button("normal vias", rest.cut_top(theme::BUTTON), "The same with normal vias");
+            normal = self.ui.side_button("normal vias", rest.cut_top(theme::BUTTON), say!("The same with normal vias"));
             rest.cut_top(10.0);
         }
         for (words, color) in more {
@@ -593,17 +605,29 @@ impl App {
         }
         rest.cut_top(10.0);
         let mut row = rest.cut_top(theme::BUTTON);
-        let done = self.ui.main_button("Done", row.cut_left(80.0));
+        let done = self.ui.main_button(say!("Done"), row.cut_left(80.0));
         row.cut_left(8.0);
-        let wish = self.ui.side_button("route wishes", row, "What I want");
+        let wish = self.ui.side_button("route wishes", row, say!("What I want"));
         rest.cut_top(8.0);
         let row = rest.cut_top(theme::BUTTON);
-        let again = self.ui.side_button("route again", row, "Start over, all new");
+        let again = self.ui.side_button("route again", row, say!("Start over, all new"));
         rest.cut_top(12.0);
 
         let mut go = None;
+        if o.open.is_empty() && !o.faults.is_empty() {
+            self.ui.text(rest.cut_top(22.0), Side::Left, "Not good for currents and signals yet:", quiet);
+            let list = Area { x: area.x, w: area.w, ..rest };
+            self.ui.scrolled("faults of the tracks", list, |ui, at| {
+                let mut row = Area { h: 200.0, ..at }.inset(theme::PADDING, 0.0);
+                for says in &o.faults {
+                    let used = ui.paragraph(row, &format!("{says}."), 18.0, text(theme::SMALL, theme::WARNING));
+                    row.y += used + 6.0;
+                }
+                row.y - at.y
+            });
+        }
         if !o.open.is_empty() {
-            let head = "Still open. A click goes there.";
+            let head = say!("Still open. A click goes there.");
             self.ui.text(rest.cut_top(22.0), Side::Left, head, quiet);
             let list = Area { x: area.x, w: area.w, ..rest };
             let doc = self.doc.as_ref();

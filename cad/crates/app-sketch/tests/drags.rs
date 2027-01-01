@@ -7,11 +7,11 @@ use std::f64::consts::{FRAC_1_SQRT_2, PI, TAU};
 /// How far each arc runs.
 fn turns(s: &Sketch) -> impl Iterator<Item = f64> { s.entities().iter().filter_map(|e| s.piece(e.id)).filter(|g| !g.is_line() && !g.is_full()).map(|g| g.sweep()) }
 
-/// Every point and every thing, along a wild path and back.
-#[test]
-fn long_drags() {
+/// Every point and every thing, along a wild path and back. `wide` changes the path a little: 1 is the path as it is.
+/// Gives the drags, the frames and the biggest jump in steps of the hand.
+fn long_drag(wide: f64) -> (u32, u32, f64) {
     let mut r = Rnd(1108348784);
-    let (mut drags, mut frames, mut most, mut back) = (0, 0, 0.0_f64, 0.0_f64);
+    let (mut drags, mut frames, mut most) = (0, 0, 0.0_f64);
     for (what, s0, steps, reach) in loose_shapes() {
         let free = s0.state().free;
         let pts = s0.used().into_iter().filter(|&p| p != PointId::ORIGIN).map(|p| (Drag::point(p), pt(&s0, p)));
@@ -24,9 +24,11 @@ fn long_drags() {
             let sides: Vec<Option<i8>> = s0.constraints().iter().map(|c| c.side).collect();
             let f = [r.between(0.5, 2.0), r.between(0.5, 2.0), r.between(0.0, 6.0)];
             let (mut s, mut jump, mut step, mut prev) = (s0.clone(), 0.0_f64, 0.0_f64, from);
+            // a chain that was pulled straight may fold to either side after that
+            let mut straight = false;
             for i in 1..=steps {
                 let u = i as f64 / steps as f64;
-                let w = reach * (PI * u).sin();
+                let w = wide * reach * (PI * u).sin();
                 let to = if i == steps { from } else { from + at(w * (f[0] * 9.0 * u).sin(), w * (f[1] * 9.0 * u + f[2]).sin() - w * f[2].sin() * (1.0 - u)) };
                 step = step.max(prev.dist(to));
                 prev = to;
@@ -35,19 +37,33 @@ fn long_drags() {
                 assert!(q.ok && s.off() < 1e-6, "{what}, step {i}: {q:?} off {}", s.off());
                 assert!(s.entities().iter().all(|e| s.radius(e.id).is_none_or(|r| r > 0.0)) && turns(&s).all(|w| w > 1e-3 && w < TAU - 1e-3), "{what}: a circle or an arc vanished");
                 assert!((moved(&s, &last) - q.moved).abs() < 1e-9 || s.points() == last.points() || q.moved > moved(&s, &last));
+                if what == "three bars" {
+                    let p: Vec<Point2> = in_order(&s).into_iter().map(|p| pt(&s, p)).collect();
+                    straight |= p.windows(3).any(|p| p[0].dist(p[2]) > 83.9);
+                }
                 jump = jump.max(moved(&s, &last));
                 frames += 1;
             }
             assert!(s.constraints().iter().map(|c| c.side).eq(sides), "{what}: changed sides");
             if free == 0 { assert!(moved(&s, &s0) < 1e-6, "{what}: moved though nothing is loose"); }
+            assert!(straight || moved(&s, &s0) < 0.05, "{what}: home within {:.4} mm", moved(&s, &s0));
             most = most.max(jump / step);
-            back = back.max(moved(&s, &s0));
             drags += 1;
         }
     }
-    println!("{drags} drags, {frames} frames, biggest jump {most:.1} steps of the hand, back home within {back:.4} mm");
-    assert_eq!((drags, frames, r.0), (98, 9880, 33290823));
-    assert!(back < 0.05 && most < 5.0);
+    assert_eq!(r.0, 33290823);
+    (drags, frames, most)
+}
+
+/// The last digits of the hand's path must not decide anything: they are others on each kind of processor.
+#[test]
+fn long_drags() {
+    let small = (0..30).map(|i| 1.0 + 2.3e-16 * i as f64).chain([1.0 - 1e-12, 1.0 + 1e-9, 1.0 - 1e-6, 1.0 + 1e-4, 0.999, 1.002, 1.01]);
+    for wide in small {
+        let (drags, frames, most) = long_drag(wide);
+        assert_eq!((drags, frames), (98, 9880));
+        assert!(most < 4.0, "path times {wide}: a jump of {most:.1} steps of the hand");
+    }
 }
 
 /// Pulls something a very small way first and then further.

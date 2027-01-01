@@ -19,10 +19,12 @@ impl Sheet {
     fn why_not(&self, all: &Solids, view: ViewId, what: &Measure) -> Result<(), String> {
         let stands = self.stands(all);
         let s = stands.iter().find(|s| s.id == view).ok_or("This view is gone.")?;
-        let q = Size { id: crate::sheet::SizeId(0), view, what: what.clone(), tolerance: Tolerance::None, before: String::new(), after: String::new(), all: true, at: None, held: false };
+        let q = Size { id: crate::sheet::SizeId(0), view, what: what.clone(), tolerance: Tolerance::None, before: String::new(), after: String::new(), all: true, at: None, held: false, changed: None, places: None };
         self.ready(all, s, &[], &q).map(|_| ())
     }
 
+    /// The hole a place of a view lies in, so that nobody has to hit its line.
+    pub fn hole_at(&self, all: &Solids, view: ViewId, at: Vec2) -> Option<Ref> { let s = self.stands(all).into_iter().find(|s| s.id == view)?; hole_around(all.at(s.lay), &s.look, at) }
     /// The size that one line asks for: everything about a hole, the diameter of a circle, the radius of an arc, the length of an edge.
     pub fn guess(&self, all: &Solids, view: ViewId, of: &Ref) -> Result<Measure, String> {
         let (of, all) = (*of, self.solids_of(all, view));
@@ -73,6 +75,21 @@ impl Sheet {
         (id, room)
     }
 
+    /// Adds the sheet that a bent part is cut from: laid flat, with its bending lines, its size, and a table of the bends.
+    pub fn put_flat(&mut self, all: &Solids) -> Result<(ViewId, bool), String> {
+        if !all.unfolds() { return Err("This part is not bent from one sheet, so there is nothing to lay flat.".into()); }
+        if self.views.iter().any(|v| v.flat) { return Err("The flat pattern is on this sheet already.".into()); }
+        let id = self.add(What::From(Look::ABOVE), self.inner().mid());
+        if let Some(v) = self.view_mut(id) { (v.flat, v.hidden, v.smooth, v.name) = (true, false, false, "Flat pattern".into()); }
+        let mut room = self.seat(all, id);
+        let stands = self.stands(all);
+        let own: Vec<_> = stands.into_iter().filter(|s| s.id == id).collect();
+        for l in self.of_blank(all, &own, &[]).unwrap_or_default() { self.cure(&l); }
+        self.arrange(all, Arrange::New);
+        if let Ok((_, r)) = self.bend_table(all, id) { room &= r; }
+        Ok((id, room))
+    }
+
     /// Adds something that needs room, on the next larger paper if this one is full. The answer has that paper, and whether there was
     /// enough room in the end.
     pub fn roomy<T>(&mut self, all: &Solids, add: impl Fn(&mut Sheet) -> Result<(T, bool), String>) -> Result<(T, Option<Paper>, bool), String> {
@@ -83,7 +100,7 @@ impl Sheet {
         let (done, room) = add(&mut here)?;
         let room = room && tight(&here) <= was;
         if !room {
-            for (paper, upright) in Paper::ALL.into_iter().filter(|p| *p > self.paper).take(2).flat_map(|p| [(p, false), (p, true)]) {
+            for (paper, upright) in self.paper.kind().into_iter().filter(|p| *p > self.paper).take(2).flat_map(|p| [(p, false), (p, true)]) {
                 let mut s = self.clone();
                 s.onto(all, paper, upright, None, self.third);
                 if let Ok((done, true)) = add(&mut s) && tight(&s) <= was { *self = s; return Ok((done, Some(paper), true)); }
@@ -109,7 +126,8 @@ impl Sheet {
         // sizes stand around the views, so there is some air around each
         let air = 14.0 * self.k();
         let others: Vec<Rect> = stands.iter().filter(|s| s.id != id && !s.on.is_empty()).map(|s| with(s).grown(air)).collect();
-        let keep: Vec<Rect> = self.frame(all, &[], &mut vec![]);
+        let mut keep: Vec<Rect> = self.frame(all, &[], &mut vec![]);
+        keep.extend(self.lay_tables(all, &stands, &keep, None, &mut vec![]).into_iter().filter(|l| self.table(l.id).is_some_and(|t| t.at.is_some())).map(|l| l.on));
         let inner = self.inner();
         let cost = |at: Vec2| {
             let r = own.moved(at);
@@ -138,7 +156,7 @@ impl Sheet {
     pub fn cut_at(&mut self, all: &Solids, of: ViewId, at: Vec2, hole: Option<Ref>) -> Result<(ViewId, bool), String> {
         let stands = self.stands(all);
         let Some(s) = stands.iter().find(|s| s.id == of) else { return Err("This view is gone.".into()) };
-        let own = all.at(s.apart);
+        let own = all.at(s.lay);
         let near = own.bounds().center().dot(s.look.to);
         let hole = hole.filter(|r| own.find(r).and_then(|f| hole_of(own, f)).is_some());
         let hole = hole.or_else(|| hole_around(own, &s.look, at));
@@ -166,22 +184,30 @@ impl Sheet {
     /// The same sheet with another paper, scale or angle. A sheet nobody has worked on is laid out anew; on any other everything keeps
     /// its place as well as it can.
     pub fn change(&mut self, all: &Solids, paper: Paper, upright: bool, scale: Option<f64>, third: bool) {
-        if self.list > 0 { (self.paper, self.upright, self.third) = (paper, upright, third); return; }
-        let bare = |s: &Sheet| (s.views.clone(), s.sizes.clone());
-        let was = self.again(all, &Wish { paper: Some(self.paper), upright: Some(self.upright), scale: Some(self.scale), third: self.third, flat: false });
-        let own = self.again(all, &Wish { third: self.third, ..Wish::default() });
+        self.over(all, self.template.clone(), (paper, upright), scale, third);
+    }
+    /// The same, and with this template from then on.
+    pub(crate) fn over(&mut self, all: &Solids, look: Option<std::sync::Arc<crate::template::Template>>, (paper, upright): (Paper, bool), scale: Option<f64>, third: bool) {
+        if self.list > 0 { (self.paper, self.upright, self.third, self.template) = (paper, upright, third, look); return; }
+        let bare = |s: &Sheet| (s.views.clone(), s.sizes.clone(), s.tables.clone(), s.changes.clone());
+        let was = self.again(all, &Wish { paper: Some(self.paper), upright: Some(self.upright), scale: Some(self.scale), third: self.third, flat: false, unit: self.unit, template: self.template.clone() });
+        let own = self.again(all, &Wish { third: self.third, unit: self.unit, template: self.template.clone(), ..Wish::default() });
         let mut plain = self.clone();
         plain.follow(all);
         if [&was, &own].iter().any(|w| { let mut w = (*w).clone(); w.follow(all); w.scale == plain.scale && bare(&w) == bare(&plain) }) {
-            let new = self.again(all, &Wish { paper: Some(paper), upright: Some(upright), scale, third, flat: false });
+            let new = self.again(all, &Wish { paper: Some(paper), upright: Some(upright), scale, third, flat: false, unit: self.unit, template: look.clone() });
+            self.template = look;
             (self.paper, self.upright, self.scale, self.third, self.views, self.sizes, self.last) = (new.paper, new.upright, new.scale, new.third, new.views, new.sizes, new.last);
             return;
         }
-        self.onto(all, paper, upright, scale, third);
+        let was = self.inner();
+        self.template = look;
+        self.onto_from(all, was, paper, upright, scale, third);
     }
+    fn onto(&mut self, all: &Solids, paper: Paper, upright: bool, scale: Option<f64>, third: bool) { let was = self.inner(); self.onto_from(all, was, paper, upright, scale, third); }
     /// Everything as it is on another sheet, around the same middle.
-    fn onto(&mut self, all: &Solids, paper: Paper, upright: bool, scale: Option<f64>, third: bool) {
-        let mid = self.inner().mid();
+    fn onto_from(&mut self, all: &Solids, was: Rect, paper: Paper, upright: bool, scale: Option<f64>, third: bool) {
+        let mid = was.mid();
         if third != self.third {
             // the views at the sides change places
             let at: Vec<(ViewId, Vec2)> = self.views.iter().filter_map(|v| if let What::Beside { of, .. } | What::Section { of, .. } = &v.what { let p = self.view(*of)?; (!v.loose).then_some((v.id, p.at * 2.0 - v.at)) } else { None }).collect();
@@ -193,6 +219,9 @@ impl Sheet {
         if let Some(s) = scale { self.scale = s; }
         let to = self.inner().mid();
         for v in &mut self.views { v.at = to + (v.at - mid) * if k.is_finite() { k } else { 1.0 }; }
+        // a table that was put somewhere keeps its way to the nearest corner of the frame, as nothing makes it larger
+        let (old, new) = (Rect::new(was.min.x, was.min.y, was.w(), was.h()), self.inner());
+        for t in &mut self.tables { if let Some(p) = &mut t.at { let one = |v: f64, a: (f64, f64), b: (f64, f64)| if v - a.0 <= a.1 - v { b.0 + v - a.0 } else { b.1 - (a.1 - v) }; *p = Vec2::new(one(p.x, (old.min.x, old.max.x), (new.min.x, new.max.x)), one(p.y, (old.min.y, old.max.y), (new.min.y, new.max.y))); } }
         self.arrange(all, Arrange::All);
     }
 }

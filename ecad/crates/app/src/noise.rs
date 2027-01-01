@@ -1,7 +1,9 @@
 //! What fast signals do on the board: whether clocks ring, whether receivers see enough, and how
 //! loud all of it is for a radio 3 m away. It takes some seconds, so it is worked out when one asks.
 
+use ecad_say::{Said, Say, say};
 use crate::app::{App, Command};
+use crate::chip_models::{self, who};
 use crate::document::Target;
 use crate::icons::Icon;
 use crate::input::Key;
@@ -13,7 +15,7 @@ use crate::ui::{Area, Side, Ui, id, text};
 use ecad_advice::Advisor;
 use ecad_bench::three;
 use ecad_board::{Board, NetId};
-use ecad_channel::{Drive, Eyes, Shape, Step, calming, steps};
+use ecad_channel::{Drive, Eyes, Models, Shape, Step, calming_with, steps, steps_with};
 use ecad_intent::Bus;
 use ecad_noise::{Beat, Change, Known, Noise, Setup, What, limits};
 use ecad_rules::Rules;
@@ -49,6 +51,10 @@ struct Edge {
     trace: Vec<[f64; 2]>,
     /// The resistor that calms it, how far it still goes too far, and how it looks then.
     calm: Option<(f64, f64, Vec<[f64; 2]>)>,
+    /// Who tells how both chips behave.
+    who: Said,
+    /// Volts at rest and at most, if a maker tells.
+    volts: Option<[[f64; 2]; 2]>,
 }
 
 /// What a receiver sees of a pair or of a line of a memory.
@@ -57,21 +63,22 @@ struct Way {
     to: String,
     /// What there is of what it needs, if that is known.
     part: Option<f64>,
-    says: String,
-    helps: Vec<String>,
+    says: Said,
+    helps: Vec<Said>,
+    who: Said,
 }
 
 struct Loud {
     net: String,
     over: f64,
-    says: Vec<String>,
-    helps: Vec<String>,
+    says: Vec<Said>,
+    helps: Vec<Said>,
     /// Hertz and decibels.
     levels: Vec<[f64; 2]>,
     is_clock: bool,
     /// Millions in a second.
     speed: f64,
-    unit: &'static str,
+    unit: Said,
 }
 
 struct Heard {
@@ -82,11 +89,12 @@ struct Heard {
 }
 
 enum News {
+    Chips(chip_models::Found),
     Edges(Vec<Edge>),
     Ways(Vec<Way>),
     /// How much of the noise is done.
     Part(f64),
-    Heard(Result<Heard, String>),
+    Heard(Result<Heard, Said>),
 }
 
 struct Running {
@@ -119,7 +127,7 @@ pub(crate) struct Signals {
     part: f64,
     edges: Option<Vec<Edge>>,
     ways: Option<Vec<Way>>,
-    heard: Option<Result<Heard, String>>,
+    heard: Option<Result<Heard, Said>>,
     /// The row that is shown whole. None at first: then it is the worst one.
     picked: Option<(List, String)>,
     whole: Vec<List>,
@@ -128,12 +136,14 @@ pub(crate) struct Signals {
     typing: Option<(String, Line)>,
     /// Where the speed of a signal can be typed, in pixels.
     fields: Vec<(String, [f64; 2])>,
+    pub models: chip_models::Page,
 }
 
 enum Pressed {
     Close,
     Again,
     Net(String),
+    Model(chip_models::Pressed),
 }
 
 /// Plain logic, which has no eye but edges.
@@ -155,7 +165,7 @@ fn worst(all: &[Step], from: u32) -> Option<&Step> {
     all.iter().filter(|s| s.from == from).max_by(|a, b| how(a).total_cmp(&how(b)))
 }
 
-fn edges(advisor: &Advisor, board: &Board, stop: &AtomicBool) -> Vec<Edge> {
+fn edges(advisor: &Advisor, board: &Board, models: Option<&Models>, stop: &AtomicBool) -> Vec<Edge> {
     // Each line once, also if resistors cut it into several nets.
     let mut lines: BTreeMap<u32, NetId> = BTreeMap::new();
     for net in (0..board.nets.len() as u32).map(NetId) {
@@ -170,7 +180,7 @@ fn edges(advisor: &Advisor, board: &Board, stop: &AtomicBool) -> Vec<Edge> {
             break;
         }
         let drive = Drive::usual(advisor, net);
-        let all = steps(advisor, board, net, Some(drive));
+        let all = steps_with(advisor, board, net, Some(drive), models, None);
         let mut senders: Vec<u32> = all.iter().map(|s| s.from).collect();
         senders.sort_unstable();
         senders.dedup();
@@ -181,15 +191,14 @@ fn edges(advisor: &Advisor, board: &Board, stop: &AtomicBool) -> Vec<Edge> {
         };
         let shape = step.shape();
         let to = (1.6 * shape.calm).max(6.0 * drive.edge);
-        let calm = shape.is_wild().then(|| calming(advisor, board, net, step.from, drive));
+        let calm = shape.is_wild().then(|| calming_with(advisor, board, net, step.from, drive, models));
         let calm = calm.flatten().and_then(|(ohms, left)| {
-            let drive = Drive { ohms: drive.ohms + ohms, ..drive };
-            let all = steps(advisor, board, net, Some(drive));
+            let all = steps_with(advisor, board, net, Some(drive), models, Some((step.from, ohms)));
             let same = all.iter().find(|s| (s.from, s.to) == (step.from, step.to))?;
             Some((ohms, left.over, drawn(same, to)))
         });
         let strong = Drive { ohms: STRONG.0, edge: STRONG.1, ..drive };
-        let is_touchy = !shape.is_wild()
+        let is_touchy = !shape.is_wild() && step.models[0].is_none()
             && steps(advisor, board, net, Some(strong)).iter().any(|s| s.shape().is_wild());
         out.push(Edge {
             is_touchy,
@@ -199,6 +208,8 @@ fn edges(advisor: &Advisor, board: &Board, stop: &AtomicBool) -> Vec<Edge> {
             shape,
             is_wild: shape.is_wild(),
             trace: drawn(step, to),
+            who: who(&step.models),
+            volts: step.real.map(|r| [r.rests, r.peaks]),
             calm,
         });
     }
@@ -206,8 +217,8 @@ fn edges(advisor: &Advisor, board: &Board, stop: &AtomicBool) -> Vec<Edge> {
     out
 }
 
-fn ways(advisor: &Advisor, board: &Board, stop: &AtomicBool) -> Vec<Way> {
-    let eyes = Eyes::new(advisor, board, |_| None);
+fn ways(advisor: &Advisor, board: &Board, models: Option<&Models>, stop: &AtomicBool) -> Vec<Way> {
+    let eyes = Eyes::with(advisor, board, |_| None, models);
     let mut sights = eyes.sights(|_| !stop.load(Ordering::Relaxed));
     let part = |s: &ecad_channel::Sight| s.traffic.limit.map(|l| s.height() / l.volts);
     let sorted = |s: &ecad_channel::Sight| part(s).unwrap_or(f64::INFINITY);
@@ -219,14 +230,22 @@ fn ways(advisor: &Advisor, board: &Board, stop: &AtomicBool) -> Vec<Way> {
         }
         let height = 1e3 * s.height();
         let says = match s.traffic.limit {
-            Some(l) => format!("{height:.0} mV arrive, {:.0} mV are needed.", 1e3 * l.volts),
-            None => format!("{height:.0} mV arrive. How much it needs is not known."),
+            _ if s.wants.is_some() && s.spare().is_some() => {
+                let ([low, high], [zero, one]) = (s.wants.unwrap_or_default(), s.spare().unwrap_or_default());
+                let least = 1e3 * zero.min(one);
+                match least < 0.0 {
+                    true => say!("{height:.0} mV arrive. A zero is below {low:.2} V and a one above {high:.2} V, and {:.0} mV are missing.", -least),
+                    false => say!("{height:.0} mV arrive. A zero is below {low:.2} V and a one above {high:.2} V, and {least:.0} mV are to spare."),
+                }
+            }
+            Some(l) => say!("{height:.0} mV arrive, {:.0} mV are needed.", 1e3 * l.volts),
+            None => say!("{height:.0} mV arrive. How much it needs is not known."),
         };
         let mut helps = Vec::new();
         if s.is_open() == Some(false) && out.len() < LOOKED_INTO {
             for c in eyes.changes(board, s) {
-                let then = if c.is_open { ", which is enough" } else { "" };
-                helps.push(format!("{}: {:.0} mV{then}.", c.what, 1e3 * c.height));
+                let then = if c.is_open { say!(", which is enough") } else { Said::default() };
+                helps.push(say!("{}: {:.0} mV{then}.", c.what, 1e3 * c.height));
             }
         }
         out.push(Way {
@@ -235,6 +254,7 @@ fn ways(advisor: &Advisor, board: &Board, stop: &AtomicBool) -> Vec<Way> {
             part: part(s),
             says,
             helps,
+            who: who(&s.models),
         });
     }
     out
@@ -246,40 +266,40 @@ fn loud(board: &Board, s: &ecad_noise::Loud) -> Loud {
         Beat::Clock(f) => (true, f / 1e6),
         Beat::Data(f) => (false, f / 1e6),
     };
-    let unit = if is_clock { "MHz" } else { "Mbit/s" };
+    let unit = if is_clock { say!("MHz") } else { say!("Mbit/s") };
     let w = &s.worst;
     let side = if w.over() > 0.0 { "over" } else { "under" };
     let with = match &w.setup {
-        Setup::Alone => "by itself".to_owned(),
-        Setup::Cable(p) => format!("with a cable at {}", part(*p)),
-        Setup::All => "with all cables".to_owned(),
+        Setup::Alone => say!("by itself"),
+        Setup::Cable(p) => say!("with a cable at {}", part(*p)),
+        Setup::All => say!("with all cables"),
     };
     let by = w.over().abs();
     let mut says =
-        vec![format!("{by:.0} dB {side} the limit at {:.0} MHz, {with}.", w.hertz / 1e6)];
+        vec![say!("{by:.0} dB {side} the limit at {:.0} MHz, {with}.", w.hertz / 1e6)];
     let known = match s.source.known {
-        Known::Told => "",
-        Known::Named => ", as its name or part says",
-        Known::Usual => ", the most that such a line does",
-        Known::Guessed => ", which is a guess",
+        Known::Told => Said::default(),
+        Known::Named => say!(", as its name or part says"),
+        Known::Usual => say!(", the most that such a line does"),
+        Known::Guessed => say!(", which is a guess"),
     };
-    let speed_words = format!("{} {unit}{known}", three(speed));
+    let speed_words = say!("{} {unit}{known}", three(speed));
     let mut helps = Vec::new();
     let is_regulator = matches!(s.what, What::Regulator { .. });
     match &s.what {
         What::Signal { bare, .. } => {
-            says.push(format!("Sent by {} at {speed_words}.", part(s.from)));
+            says.push(say!("Sent by {} at {speed_words}.", part(s.from)));
             if *bare > 0.5 {
-                helps.push(format!(
+                helps.push(say!(
                     "{bare:.1} mm of it have no ground plane below. Close that gap first."
                 ));
             }
         }
         What::Regulator { with, around, .. } => {
-            says.push(format!("The regulator {} switches at {speed_words}.", part(s.from)));
+            says.push(say!("The regulator {} switches at {speed_words}.", part(s.from)));
             if let Some(c) = with {
                 let c = part(*c);
-                helps.push(format!(
+                helps.push(say!(
                     "Its loop with {c} is {around:.0} mm around. Closer is quieter."
                 ));
             }
@@ -288,14 +308,14 @@ fn loud(board: &Board, s: &ecad_noise::Loud) -> Loud {
     for c in &s.changes {
         helps.push(match c {
             Change::Slower(by) if is_regulator => {
-                format!("{by:.0} dB less with a resistor of a few ohms at its boot capacitor.")
+                say!("{by:.0} dB less with a resistor of a few ohms at its boot capacitor.")
             }
             Change::Slower(by) => {
-                format!(
+                say!(
                     "{by:.0} dB less with a slower setting of the pin, or a resistor right at it."
                 )
             }
-            Change::Ferrite(by) => format!("{by:.0} dB less with a ferrite around the cable."),
+            Change::Ferrite(by) => say!("{by:.0} dB less with a ferrite around the cable."),
         });
     }
     Loud {
@@ -313,6 +333,7 @@ fn loud(board: &Board, s: &ecad_noise::Loud) -> Loud {
 /// Works all of it out, the quick things first.
 fn work(
     board: &Board,
+    file: Option<&std::path::Path>,
     older: Option<Arc<Advisor>>,
     told: &[(String, f64)],
     stop: &AtomicBool,
@@ -323,11 +344,15 @@ fn work(
         Some(a) => a.again(board, &rules),
         None => Advisor::new(board, &rules),
     };
-    send(News::Edges(edges(&advisor, board, stop)));
+    let models = file.map(|f| chip_models::models(&advisor, board, f));
+    let models = models.as_ref();
+    let none = Models::default();
+    send(News::Chips(chip_models::found(models.unwrap_or(&none), &advisor, board)));
+    send(News::Edges(edges(&advisor, board, models, stop)));
     if stop.load(Ordering::Relaxed) {
         return;
     }
-    send(News::Ways(ways(&advisor, board, stop)));
+    send(News::Ways(ways(&advisor, board, models, stop)));
     let speed = |n: NetId| {
         let name = &*board.nets[n.0 as usize];
         told.iter().find(|t| t.0 == name).map(|t| 1e6 * t.1)
@@ -344,7 +369,7 @@ fn work(
     if stop.load(Ordering::Relaxed) {
         return;
     }
-    send(News::Heard(heard.map_err(|e| e.to_string()).map(|n| Heard {
+    send(News::Heard(heard.map_err(|e| Said::from(e.to_string())).map(|n| Heard {
         signals: n.signals.iter().map(|s| loud(board, s)).collect(),
         up_to: n.up_to,
         unknown: n.unknown.iter().map(|n| board.nets[n.0 as usize].to_string()).collect(),
@@ -380,17 +405,19 @@ impl App {
         if !self.shows_signals() || self.moving.is_some() {
             return;
         }
+        self.look_for_models();
         let Some(doc) = &self.doc else { return };
         let of = &mut self.signals;
         while let Some(running) = &of.running {
             match running.news.try_recv() {
+                Ok(News::Chips(all)) => of.models.found = Some(all),
                 Ok(News::Edges(all)) => of.edges = Some(all),
                 Ok(News::Ways(all)) => of.ways = Some(all),
                 Ok(News::Part(part)) => of.part = part,
                 Ok(News::Heard(all)) => (of.heard, of.running) = (Some(all), None),
                 Err(TryRecvError::Empty) => break,
                 Err(TryRecvError::Disconnected) => {
-                    of.heard = Some(Err("this program has a fault there".to_owned()));
+                    of.heard = Some(Err(say!("this program has a fault there")));
                     of.running = None;
                 }
             }
@@ -408,6 +435,7 @@ impl App {
         let stop = Arc::new(AtomicBool::new(false));
         (of.board, of.part, of.is_old) = (Arc::downgrade(&board), 0.0, false);
         (of.edges, of.ways, of.heard) = (None, None, None);
+        let file = Some(doc.path.clone()).filter(|p| p.is_file());
         of.running = Some(Running { stop: stop.clone(), news });
         let (compute, wake, told) = (self.compute.clone(), self.wake.clone(), of.told.clone());
         std::thread::spawn(move || {
@@ -421,7 +449,7 @@ impl App {
                     wake();
                 }
             };
-            compute.pool.install(|| work(&own, older, &told, &stop, &send));
+            compute.pool.install(|| work(&own, file.as_deref(), older, &told, &stop, &send));
         });
     }
 
@@ -439,6 +467,7 @@ impl App {
             Some(Pressed::Again) => {
                 (self.signals.board, self.signals.running) = (Weak::new(), None);
             }
+            Some(Pressed::Model(pressed)) => self.model_pressed(pressed),
             Some(Pressed::Net(name)) => {
                 let net = self.doc.as_ref().and_then(|d| d.net_named(&name));
                 self.select(net.map(Target::Net).into_iter().collect());
@@ -457,7 +486,7 @@ impl App {
     pub fn noise_found(&self) -> Option<Result<Vec<(&str, f64)>, &str>> {
         Some(match self.signals.heard.as_ref()? {
             Ok(h) => Ok(h.signals.iter().map(|s| (s.net.as_str(), s.over)).collect()),
-            Err(e) => Err(e),
+            Err(e) => Err(e.english()),
         })
     }
 
@@ -478,11 +507,11 @@ pub(crate) fn short(net: &str) -> &str {
 }
 
 /// The green of what carries current, for what a change would make of it.
-fn better() -> Color {
+pub(crate) fn better() -> Color {
     theme::surface(Surface::Ink(Ink::Wire, None)).on_panel()
 }
 
-pub(crate) fn head(ui: &mut Ui, at: Area, y: &mut f32, words: &str, count: &str) {
+pub(crate) fn head(ui: &mut Ui, at: Area, y: &mut f32, words: impl Say, count: impl Say) {
     *y += GAP;
     let row = Area::new(at.x, *y, at.w, theme::ROW).inset(14.0, 0.0);
     *y += theme::ROW;
@@ -490,7 +519,7 @@ pub(crate) fn head(ui: &mut Ui, at: Area, y: &mut f32, words: &str, count: &str)
     ui.text(row, Side::Right, count, text(theme::SMALL, theme::QUIET));
 }
 
-pub(crate) fn says(ui: &mut Ui, at: Area, y: &mut f32, words: &str, color: Color) {
+pub(crate) fn says(ui: &mut Ui, at: Area, y: &mut f32, words: impl Say, color: Color) {
     let place = Area::new(at.x + 14.0, *y, at.w - 28.0, 1e4);
     *y += ui.paragraph(place, words, STEP, text(theme::SMALL, color)) + GAP;
 }
@@ -501,7 +530,7 @@ fn line(
     at: Area,
     y: &mut f32,
     (list, name, is_open): (List, &str, bool),
-    (value, color): (&str, Color),
+    (value, color): (&Said, Color),
 ) -> bool {
     let (mut inner, clicked) = row(ui, at, y, theme::ROW, ("signal", list, name));
     let icon = if is_open { Icon::Below } else { Icon::After };
@@ -517,11 +546,11 @@ fn needles(levels: &[[f64; 2]], low: f64) -> Vec<[f64; 2]> {
     levels.iter().flat_map(|&[f, v]| [[f, low], [f, v.max(low)], [f, low]]).collect()
 }
 
-fn mega(hertz: f64) -> String {
+fn mega(hertz: f64) -> Said {
     if hertz >= 0.9995e9 {
-        format!("{} GHz", three(hertz / 1e9))
+        say!("{} GHz", three(hertz / 1e9))
     } else {
-        format!("{} MHz", three(hertz / 1e6))
+        say!("{} MHz", three(hertz / 1e6))
     }
 }
 
@@ -531,7 +560,7 @@ impl Edge {
         let all = self.trace.iter().chain(self.calm.iter().flat_map(|c| &c.2));
         let (low, high) = all.fold((0.0f64, 1.0f64), |m, p| (m.0.min(p[1]), m.1.max(p[1])));
         let plot = Plot {
-            words: &format!("The edge at {}", self.to),
+            words: say!("The edge at {}", self.to),
             trace: self.trace.clone(),
             more: self.calm.iter().map(|c| (c.2.clone(), better())).collect(),
             band: None,
@@ -545,19 +574,24 @@ impl Edge {
             dot: None,
         };
         plot.show(ui, at.inset(14.0, 0.0), y, |t, v| {
-            format!("{}: {:.0} %", plot::seconds(t), 100.0 * v)
+            say!("{}: {:.0} %", plot::seconds(t), 100.0 * v)
         });
+        if let Some([rests, peaks]) = self.volts {
+            let words = say!("From {:.2} to {:.2} V, and between {:.2} and {:.2} V on the way.", rests[0], rests[1], peaks[0], peaks[1]);
+            says(ui, at, y, &words, theme::TEXT);
+        }
+        says(ui, at, y, &self.who, theme::QUIET);
         if !self.is_wild {
             let words = match self.shape.calm < 1e-12 {
-                true => format!("It gets there from {} without ringing.", self.from),
+                true => say!("It gets there from {} without ringing.", self.from),
                 false => {
                     let calm = plot::seconds(self.shape.calm);
-                    format!("It is calm {calm} after it left {}.", self.from)
+                    say!("It is calm {calm} after it left {}.", self.from)
                 }
             };
             says(ui, at, y, &words, theme::QUIET);
             if self.is_touchy {
-                let words = format!(
+                let words = say!(
                     "With the pin of {} at its strongest setting it would ring. Leave it at a lower one.",
                     self.from
                 );
@@ -566,28 +600,28 @@ impl Edge {
             return;
         }
         let mut words = if self.shape.over >= self.shape.back {
-            format!(
+            say!(
                 "The voltage shoots {:.0} % past where it should stop.",
                 100.0 * self.shape.over
             )
         } else {
-            format!("The voltage falls {:.0} % back after it arrived.", 100.0 * self.shape.back)
+            say!("The voltage falls {:.0} % back after it arrived.", 100.0 * self.shape.back)
         };
         if self.shape.is_twice {
-            words += &format!(" {} may count it twice.", self.to);
+            words += say!(" {} may count it twice.", self.to);
         }
         says(ui, at, y, &words, theme::TEXT);
         match &self.calm {
             Some((ohms, left, _)) => {
                 let left = 100.0 * left;
-                let words = format!(
+                let words = say!(
                     "Put {ohms:.0} ohms into the line right at {}. Then {left:.0} % are left.",
                     self.from
                 );
                 says(ui, at, y, &words, better());
             }
             None => {
-                let words = "No resistor alone calms it: its branches are too long. Lead the track from chip to chip instead.";
+                let words = say!("No resistor alone calms it: its branches are too long. Lead the track from chip to chip instead.");
                 says(ui, at, y, words, theme::QUIET);
             }
         }
@@ -611,7 +645,7 @@ impl Loud {
             (f.log10(), words)
         });
         let plot = Plot {
-            words: "Decibels, and the limit in red",
+            words: say!("Decibels, and the limit in red"),
             trace: if self.is_clock { needles(&own, 0.0) } else { own },
             more: vec![(limit, theme::ERROR)],
             band: None,
@@ -632,7 +666,7 @@ impl Loud {
             self.levels.iter().min_by(|a, b| far(a).total_cmp(&far(b)))
         };
         plot.show(ui, at.inset(14.0, 0.0), y, |x, _| {
-            nearest(x).map_or(String::new(), |&[f, v]| format!("{}: {v:.0} dB", mega(f)))
+            nearest(x).map_or(Said::default(), |&[f, v]| say!("{}: {v:.0} dB", mega(f)))
         });
         for words in &self.says {
             says(ui, at, y, words, theme::TEXT);
@@ -644,6 +678,11 @@ impl Loud {
 }
 
 impl Signals {
+    /// Works all of it out anew.
+    pub(crate) fn again(&mut self) {
+        (self.board, self.running) = (Weak::new(), None);
+    }
+
     pub(crate) fn is_typing(&self) -> bool {
         self.open && self.typing.is_some()
     }
@@ -685,7 +724,7 @@ impl Signals {
     }
 
     /// How quick a signal is, which can be typed over.
-    fn field(&mut self, ui: &mut Ui, area: Area, net: &str, value: Option<(f64, &str)>) {
+    fn field(&mut self, ui: &mut Ui, area: Area, net: &str, value: Option<(f64, Said)>) {
         let middle = [area.x + area.w / 2.0, area.y + area.h / 2.0];
         self.fields.push((net.to_owned(), middle.map(|v| f64::from(v * ui.scale))));
         let r = ui.sense(id(("speed field", net)), area);
@@ -702,13 +741,13 @@ impl Signals {
             }
             return;
         }
-        match value {
-            Some((v, unit)) => ui.text(inner, Side::Right, &format!("{} {unit}", three(v)), style),
-            None => ui.text(inner, Side::Right, "? MHz", text(theme::BODY, theme::QUIET)),
+        match &value {
+            Some((v, unit)) => ui.text(inner, Side::Right, say!("{} {unit}", three(*v)), style),
+            None => ui.text(inner, Side::Right, say!("? MHz"), text(theme::BODY, theme::QUIET)),
         };
         if r.clicked {
             self.settle();
-            let known = value.map(|v| three(v.0)).unwrap_or_default();
+            let known = value.as_ref().map(|v| three(v.0)).unwrap_or_default();
             self.typing = Some((net.to_owned(), Line::new(known)));
         }
     }
@@ -724,7 +763,7 @@ impl Signals {
         if all <= FEW + 1 || self.whole.contains(&list) { all } else { FEW }
     }
 
-    fn rest(&mut self, ui: &mut Ui, at: Area, y: &mut f32, list: List, words: &str) {
+    fn rest(&mut self, ui: &mut Ui, at: Area, y: &mut f32, list: List, words: impl Say) {
         let (inner, clicked) = row(ui, at, y, theme::ROW, ("more signals", list));
         ui.text(inner, Side::Left, words, text(theme::SMALL, theme::QUIET));
         if clicked {
@@ -744,7 +783,7 @@ impl Signals {
         let mut pressed = None;
         let mut rest = area;
         let top = rest.cut_top(theme::HEAD_ROW);
-        if ui.closable(top, crate::app::Command::Signals.name(), "", "close signals") {
+        if ui.closable(top, ecad_say::Word(crate::app::Command::Signals.name()), "", "close signals") {
             pressed = Some(Pressed::Close);
         }
         rest.cut_top(8.0);
@@ -752,10 +791,10 @@ impl Signals {
         self.fields.clear();
         if self.is_old && self.running.is_none() {
             let mut row = rest.cut_top(theme::BUTTON + 10.0).inset(14.0, 5.0);
-            if ui.side_button("signals again", row.cut_right(100.0), "Look again") {
+            if ui.side_button("signals again", row.cut_right(100.0), say!("Look again")) {
                 pressed = Some(Pressed::Again);
             }
-            ui.text(row, Side::Left, "The board has changed", text(theme::SMALL, theme::WARNING));
+            ui.text(row, Side::Left, say!("The board has changed"), text(theme::SMALL, theme::WARNING));
         }
         let (edges, ways, heard) = (self.edges.take(), self.ways.take(), self.heard.take());
         let is_wild = edges.as_ref().is_some_and(|e| e.iter().any(|e| e.is_wild));
@@ -763,25 +802,25 @@ impl Signals {
         let has_shut = ways.as_ref().is_some_and(|w| w.iter().any(is_shut));
         ui.scrolled("signals", rest, |ui, at| {
             let mut y = at.y;
-            let waits = "Working…";
+            let waits = say!("Working…");
 
             let count = edges.as_ref().map_or(waits.to_owned(), |all| {
                 let wild = all.iter().filter(|e| e.is_wild).count();
                 match (all.len(), wild) {
-                    (0, _) => "none".to_owned(),
-                    (_, 0) => "all calm".to_owned(),
-                    (n, wild) => format!("{wild} of {n} ring"),
+                    (0, _) => say!("none"),
+                    (_, 0) => say!("all calm"),
+                    (n, wild) => say!("{wild} of {n} ring"),
                 }
             });
-            head(ui, at, &mut y, "Clocks and plain logic", &count);
+            head(ui, at, &mut y, say!("Clocks and plain logic"), &count);
             if let Some(all) = &edges {
                 let wild = all.iter().filter(|e| e.is_wild).count();
                 let shown = if self.whole.contains(&List::Edges) { all.len() } else { wild.min(FEW) };
                 for (i, e) in all[..shown].iter().enumerate() {
                     let is_open = self.is_open(List::Edges, &e.net, i == 0 && e.is_wild);
                     let value = match e.is_wild {
-                        true => (format!("{:.0} %", 100.0 * e.shape.over.max(e.shape.back)), theme::WARNING),
-                        false => ("Calm".to_owned(), theme::QUIET),
+                        true => (say!("{:.0} %", 100.0 * e.shape.over.max(e.shape.back)), theme::WARNING),
+                        false => (say!("Calm"), theme::QUIET),
                     };
                     let row = (List::Edges, e.net.as_str(), is_open);
                     if line(ui, at, &mut y, row, (&value.0, value.1)) {
@@ -794,8 +833,8 @@ impl Signals {
                 if shown < all.len() {
                     let left = all.len() - shown;
                     let words = match shown {
-                        0 => format!("Show the {left}"),
-                        _ => format!("{left} more"),
+                        0 => say!("Show the {left}"),
+                        _ => say!("{left} more"),
                     };
                     self.rest(ui, at, &mut y, List::Edges, &words);
                 }
@@ -805,38 +844,39 @@ impl Signals {
                 let known = all.iter().filter(|w| w.part.is_some()).count();
                 let shut = all.iter().filter(|w| is_shut(w)).count();
                 match (all.len(), known, shut) {
-                    (0, ..) => "none".to_owned(),
-                    (_, 0, _) => "no limit known".to_owned(),
-                    (_, _, 0) => "all arrive".to_owned(),
-                    (_, n, shut) => format!("{shut} of {n} too weak"),
+                    (0, ..) => say!("none"),
+                    (_, 0, _) => say!("no limit known"),
+                    (_, _, 0) => say!("all arrive"),
+                    (_, n, shut) => say!("{shut} of {n} too weak"),
                 }
             });
-            head(ui, at, &mut y, "Fast pairs and memory", &count);
+            head(ui, at, &mut y, say!("Fast pairs and memory"), &count);
             if let Some(all) = &ways {
                 let shut = all.iter().filter(|w| is_shut(w)).count();
                 let shown = if self.whole.contains(&List::Ways) { all.len() } else { shut.min(FEW) };
                 if shown > 0 {
-                    let words = "What arrives, against what the receiver needs. Below 100 % is too little.";
+                    let words = say!("What arrives, against what the receiver needs. Below 100 % is too little.");
                     says(ui, at, &mut y, words, theme::QUIET);
                 }
                 for (i, w) in all[..shown].iter().enumerate() {
                     // A pair may lead to several chips.
-                    let name = format!("{} at {}", w.net, w.to);
+                    let name = say!("{} at {}", w.net, w.to);
                     let is_first = i == 0 && has_shut && !is_wild;
-                    let is_open = self.is_open(List::Ways, &name, is_first);
+                    let is_open = self.is_open(List::Ways, name.english(), is_first);
                     let value = match w.part {
                         Some(p) => (format!("{:.0} %", 100.0 * p), p < 1.0),
                         None => ("?".to_owned(), false),
                     };
                     let color = if value.1 { theme::WARNING } else { theme::QUIET };
-                    if line(ui, at, &mut y, (List::Ways, &name, is_open), (&value.0, color)) {
-                        pressed = self.press(List::Ways, &name, is_open);
+                    if line(ui, at, &mut y, (List::Ways, name.english(), is_open), (&Said::from(value.0.to_owned()), color)) {
+                        pressed = self.press(List::Ways, name.english(), is_open);
                         if let Some(Pressed::Net(net)) = &mut pressed {
                             net.clone_from(&w.net);
                         }
                     }
                     if is_open {
                         says(ui, at, &mut y, &w.says, theme::TEXT);
+                        says(ui, at, &mut y, &w.who, theme::QUIET);
                         for words in &w.helps {
                             says(ui, at, &mut y, words, better());
                         }
@@ -844,7 +884,7 @@ impl Signals {
                 }
                 if shown < all.len() {
                     let left = all.len() - shown;
-                    let words = if shown == 0 { format!("Show the {left}") } else { format!("{left} more") };
+                    let words = if shown == 0 { say!("Show the {left}") } else { say!("{left} more") };
                     self.rest(ui, at, &mut y, List::Ways, &words);
                 }
             }
@@ -855,16 +895,16 @@ impl Signals {
                 Some(Ok(h)) if h.signals.is_empty() => "none".to_owned(),
                 Some(_) => "estimated".to_owned(),
             };
-            head(ui, at, &mut y, "Radio noise, against FCC and CE", &count);
+            head(ui, at, &mut y, say!("Radio noise, against FCC and CE"), &count);
             match &heard {
-                None => says(ui, at, &mut y, "This takes 10 to 30 seconds.", theme::QUIET),
+                None => says(ui, at, &mut y, say!("This takes 10 to 30 seconds."), theme::QUIET),
                 Some(Err(e)) => {
-                    let words = format!("Not known: {e}.");
+                    let words = say!("Not known: {e}.");
                     says(ui, at, &mut y, &words, theme::WARNING);
                 }
                 Some(Ok(h)) => {
                     if !h.signals.is_empty() {
-                        let words = "Up to 10 dB off either way, so this is never a pass. It says where to look first.";
+                        let words = say!("Up to 10 dB off either way, so this is never a pass. It says where to look first.");
                         says(ui, at, &mut y, words, theme::QUIET);
                     }
                     let shown = self.shown(List::Loud, h.signals.len());
@@ -879,30 +919,30 @@ impl Signals {
                         let side = if s.over > 0.0 { "over" } else { "under" };
                         let value = format!("{:.0} dB {side}", s.over.abs());
                         let row = (List::Loud, s.net.as_str(), is_open);
-                        if line(ui, at, &mut y, row, (&value, color)) {
+                        if line(ui, at, &mut y, row, (&Said::from(value.to_owned()), color)) {
                             pressed = self.press(List::Loud, &s.net, is_open);
                         }
                         if is_open {
                             s.show(ui, at, &mut y, h.up_to);
                             let mut row = Area::new(at.x, y, at.w, theme::BUTTON).inset(14.0, 2.0);
                             y += theme::BUTTON + GAP;
-                            self.field(ui, row.cut_right(FIELD + 16.0), &s.net, Some((s.speed, s.unit)));
-                            ui.text(row, Side::Left, "Its real speed", text(theme::BODY, theme::TEXT));
+                            self.field(ui, row.cut_right(FIELD + 16.0), &s.net, Some((s.speed, s.unit.to_owned().into())));
+                            ui.text(row, Side::Left, say!("Its real speed"), text(theme::BODY, theme::TEXT));
                         }
                     }
                     if shown < h.signals.len() {
-                        let words = format!("{} more", h.signals.len() - shown);
+                        let words = say!("{} more", h.signals.len() - shown);
                         self.rest(ui, at, &mut y, List::Loud, &words);
                     }
                     if !h.unknown.is_empty() {
-                        head(ui, at, &mut y, "How fast are these?", &h.unknown.len().to_string());
-                        let words = "Nothing says it, so they are left out. Type the speed of those that are fast.";
+                        head(ui, at, &mut y, say!("How fast are these?"), &h.unknown.len().to_string());
+                        let words = say!("Nothing says it, so they are left out. Type the speed of those that are fast.");
                         says(ui, at, &mut y, words, theme::QUIET);
                         let shown = self.shown(List::Unknown, h.unknown.len());
                         for net in &h.unknown[..shown] {
                             let mut row = Area::new(at.x, y, at.w, theme::BUTTON).inset(14.0, 2.0);
                             y += theme::BUTTON;
-                            let told = self.told.iter().find(|t| t.0 == *net).map(|t| (t.1, "MHz"));
+                            let told = self.told.iter().find(|t| t.0 == *net).map(|t| (t.1, say!("MHz")));
                             self.field(ui, row.cut_right(FIELD), net, told);
                             row.cut_right(8.0);
                             let r = ui.sense(id(("unknown signal", net)), row);
@@ -912,11 +952,14 @@ impl Signals {
                             ui.text(row, Side::Left, short(net), text(theme::BODY, theme::TEXT));
                         }
                         if shown < h.unknown.len() {
-                            let words = format!("{} more", h.unknown.len() - shown);
+                            let words = say!("{} more", h.unknown.len() - shown);
                             self.rest(ui, at, &mut y, List::Unknown, &words);
                         }
                     }
                 }
+            }
+            if let Some(p) = self.models.show(ui, at, &mut y) {
+                pressed = Some(Pressed::Model(p));
             }
             self.sure(ui, at, &mut y);
             y + GAP - at.y
@@ -928,10 +971,10 @@ impl Signals {
     fn sure(&mut self, ui: &mut Ui, at: Area, y: &mut f32) {
         *y += GAP;
         let is_open = self.whole.contains(&List::Sure);
-        let (mut inner, clicked) = row(ui, at, y, theme::ROW, "how sure of signals");
+        let (mut inner, clicked) = row(ui, at, y, theme::ROW, say!("how sure of signals"));
         let icon = if is_open { Icon::Below } else { Icon::After };
         ui.icon(inner.cut_left(16.0), icon, 14.0, theme::QUIET);
-        ui.text(inner, Side::Left, "How sure this is", text(theme::SMALL, theme::QUIET));
+        ui.text(inner, Side::Left, say!("How sure this is"), text(theme::SMALL, theme::QUIET));
         if clicked {
             match is_open {
                 true => self.whole.retain(|l| *l != List::Sure),
@@ -942,10 +985,10 @@ impl Signals {
             return;
         }
         for words in [
-            "Noise: a board that a university measured came out 1.6 dB too high on average, and 9 dB at worst. On yours the speed and the edges of most signals are only what is usual. Only a test house can say that a device passes.",
-            "Not in it: supply planes that ring, cables that carry signals themselves, and what goes back into the supply.",
-            "Edges: how strong and steep a chip is depends on its settings. Pins at their quickest setting ring more, so leave them at a slower one.",
-            "Fast pairs: the worst case of all bits, without the jitter and noise of the chips.",
+            say!("Noise: a board that a university measured came out 1.6 dB too high on average, and 9 dB at worst. On yours the speed and the edges of most signals are only what is usual, also where a maker tells more. Only a test house can say that a device passes."),
+            say!("Not in it: supply planes that ring, cables that carry signals themselves, and what goes back into the supply."),
+            say!("Edges: how strong and steep a chip is depends on its settings. With the file of its maker they are mostly within 2 % of what the maker measured, else only usual. Pins at their quickest setting ring more, so leave them at a slower one."),
+            say!("Fast pairs: the worst case of all bits, without the jitter and noise of the chips."),
         ] {
             says(ui, at, y, words, theme::QUIET);
         }

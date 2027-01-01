@@ -160,3 +160,20 @@ fn beside_an_assembly_it_is_kept() {
     assert_eq!(d.app().works.iter().find(|w| w.asm.is_none()).unwrap().part.trial, was);
     assert_eq!(d.app().works.iter().find_map(|w| w.asm.as_ref()).unwrap().doc.mech.to_text(), mech);
 }
+
+/// A hole and its mirror image are two steps, and are alike all the same.
+#[test]
+fn a_mirrored_hole_is_like_the_first() {
+    let mut d = Desk::block("trial-mirror", 60.0, 60.0, 10.0);
+    d.go("key H").hit(20.0, 0.0, 10.0).go("key Enter; step Screw hole; key Shift M; key Enter; key Esc; wait 300");
+    d.go("click Strength and heat; wait 100; click Add a hold");
+    let top = d.on(-20.0, -20.0, 10.0);
+    d.go(&format!("click {} {}; wait 60", top.x, top.y));
+    assert!(!d.says("alike"), "nothing is like the top");
+    // the wall of the first hole in its place
+    let id = d.trial().holds[0].id;
+    let wall = { let w = d.app().work().unwrap(); let s = &w.shown[0]; let i = s.seen.faces.iter().position(|q| q.hollow).expect("a bore"); s.solid.faces[i] };
+    d.s.f.app.trial_set(|t| if let Some(l) = t.faces_mut(id) { *l = vec![wall]; });
+    d.go("wait 60; click Take all 2 alike; wait 60");
+    assert_eq!(d.trial().holds[0].faces.len(), 2, "{}", d.told());
+}

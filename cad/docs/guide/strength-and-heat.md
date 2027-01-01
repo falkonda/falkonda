@@ -5,28 +5,34 @@ no other program and no mesh.
 
 **It is an estimate.** It never replaces a test of the real part. Where people depend on a part, test it.
 
+**When?** Before you print or order, and each time you make something thinner. Also the other way round: a part that holds ten times what it
+has to can lose weight.
+
+**How it is thought.** Three things decide: what holds the part, what pulls on it, and what it is made of. Take them from the real thing. A
+shelf bracket is held by its screws, not by the whole wall behind it.
+
 ## Does it hold?
+
+![The wall holds, a force pushes the shelf down, and the colours show where it hurts](images/strength/hold.webp)
 
 1. Open your part. With nothing picked, choose **Strength and heat** on the right.
 2. Press **Hold** at the top and click what holds the part, such as a screw hole. **Take all** adds the other holes of the same kind.
 3. Press **Force** and click the face that is pulled or pushed. Type how much: 10 N is about the weight of 1 kg.
 4. Drag the round knob on the arrow to turn the force.
 5. Read the answer on the right. A first one comes at once, the fine one a few seconds later.
-6. Press **Show the weakest spot**. That is where more material or a larger round helps most.
-
-![The page Strength and heat](images/strength.png)
+6. Press **Show the weakest spot**. That is where more material or a larger fillet helps most.
 
 **Holds** means that it stands the load as many times over as you want. That number is **You want at least**, and 2 is a good start. Take more
 for loads that hit or that come and go. **Does not hold** means that it bends for good or breaks, and **What helps** says what to do.
 
 ## How hot does it get?
 
+![Five watts go in on one face](images/strength/heat.webp)
+
 1. On the same page, choose **Heat**.
 2. Press **Heat source** and click the face where the heat goes in: under a chip, a motor or a heater. Type how many watts.
 3. Under **The air around it**, say how warm the air is, and whether it is **Still**, a **Draught** or a **Fan**.
 4. Read on the right how warm it gets and how long that takes.
-
-![The same page with heat](images/heat.png)
 
 ## Which hold is the right one?
 
@@ -56,7 +62,7 @@ The page says it for each answer under **How far to trust it**. In short:
 
 - **Bending** is the surest number, if you hold the part as it is held in reality. A wrong hold is the most common mistake.
 - **Stress:** the program looks closer at the hardest place by itself and says how much that still changed.
-- **Sharp inside corners:** they have no true highest stress. Such a corner is taken as rounded by 0.5 mm, and the page says so. A real round there is better.
+- **Sharp inside corners:** they have no true highest stress. Such a corner is taken as rounded by 0.5 mm, and the page says so. A real fillet there is better.
 - **Right beside a hold:** nothing counts there. Check the screws yourself.
 - **Heat:** the warmth above the air can be a fifth more or less, because air is hard to foresee.
 - **Printed parts:** they are weaker between their layers. Keep more in reserve.

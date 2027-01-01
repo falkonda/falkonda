@@ -2,6 +2,7 @@
 //! list makes them out of what is selected, uses them once more, and keeps them for other
 //! projects.
 
+use ecad_say::Said;
 use crate::app::App;
 use crate::around::first_large;
 use crate::document::Target;
@@ -11,7 +12,7 @@ use crate::line::Line;
 use crate::pages::{Owner, Pages};
 use crate::theme::{self, Color};
 use crate::ui::{Area, Side, id, text};
-use ecad_blocks::ready::{self, Ready, Supply, UsbC};
+use ecad_blocks::ready::{self, HINT, Ready, UsbC};
 use ecad_blocks::{Kept, Put, Refusal, Shelf};
 use ecad_geom::{Pt, pt};
 use ecad_schematic::Design;
@@ -41,6 +42,8 @@ pub(crate) enum Deed {
     Ready(Box<Ready>),
     /// A supply for which something is missing or wrong, in words.
     Unready(String),
+    /// The designer, with these words and so many supplies side by side.
+    Compare(String, usize),
 }
 
 pub(crate) struct Blocks {
@@ -87,7 +90,10 @@ impl Blocks {
 /// The blocks that can be put on the page and go with what is typed.
 pub(crate) fn to_use(pages: &Pages, mine: &[Kept], typed: &str) -> Vec<Deed> {
     let typed = typed.trim().to_lowercase();
-    let fits = |name: &str| name.to_lowercase().contains(&typed);
+    // "usb c" means "USB-C input".
+    let plain = |t: &str| t.to_lowercase().replace(['-', '_', ' '], "");
+    let wanted = plain(&typed);
+    let fits = |name: &str| plain(name).contains(&wanted);
     let mut out = Vec::new();
     let mut again: Vec<(usize, String, usize)> = Vec::new();
     for (i, s) in pages.design.sheets.iter().enumerate().skip(1) {
@@ -107,9 +113,17 @@ pub(crate) fn to_use(pages: &Pages, mine: &[Kept], typed: &str) -> Vec<Deed> {
             out.push(Deed::Ready(Box::new(ready)));
         }
     }
-    match supply(&typed) {
-        Some(Ok(ready)) => out.push(Deed::Ready(Box::new(ready))),
-        Some(Err(why)) => out.push(Deed::Unready(why)),
+    match ready::read(&typed) {
+        Some(asked) => match asked.and_then(|(ask, wish)| ready::offers(ask, wish)) {
+            Ok(all) => {
+                let count = all.len();
+                out.extend(all.into_iter().next().map(|o| Deed::Ready(Box::new(o.ready))));
+                if count > 1 {
+                    out.push(Deed::Compare(typed, count));
+                }
+            }
+            Err(why) => out.push(Deed::Unready(first_large(&why))),
+        },
         None if SUPPLY.contains(&*typed) => out.push(Deed::Unready(HINT.to_owned())),
         None => {}
     }
@@ -118,38 +132,6 @@ pub(crate) fn to_use(pages: &Pages, mine: &[Kept], typed: &str) -> Vec<Deed> {
 
 /// What a search for a supply can say.
 const SUPPLY: &str = "supply power supply regulator ldo buck converter";
-const HINT: &str = "Type its voltages and current, such as 12V to 3.3V 1A";
-/// How warm the air around the board is, if nobody says so.
-const AMBIENT: f64 = 40.0;
-const CURRENT: f64 = 0.5;
-
-/// Works out a supply for words such as `12V to 3.3V 1A` or `9-15V 1.8V 500mA`. `None` if they are
-/// about something else.
-fn supply(typed: &str) -> Option<Result<Ready, String>> {
-    let (mut volts, mut current) = (Vec::new(), None);
-    let mut rest = typed;
-    while let Some(start) = rest.find(|c: char| c.is_ascii_digit()) {
-        let number = &rest[start..];
-        let end = number.find(|c: char| !c.is_ascii_digit() && c != '.').unwrap_or(number.len());
-        let value: f64 = number[..end].trim_end_matches('.').parse().ok()?;
-        rest = &number[end..];
-        match rest.trim_start() {
-            r if r.starts_with("ma") => current = Some(value / 1000.0),
-            r if r.starts_with('a') => current = Some(value),
-            r if r.starts_with(['v', '-', '–']) || r.starts_with("to ") => volts.push(value),
-            _ => return None,
-        }
-    }
-    let (input, output) = match volts[..] {
-        [] => return None,
-        [_] => return Some(Err(HINT.to_owned())),
-        [input, output] => ((input, input), output),
-        [low, high, output] => ((low, high), output),
-        _ => return Some(Err(HINT.to_owned())),
-    };
-    let ask = Supply { input, output, current: current.unwrap_or(CURRENT), ambient: AMBIENT };
-    Some(ready::supply(ask).map_err(|why| format!("This does not work: {why}")))
-}
 
 fn count(n: usize, one: &str) -> String {
     if n == 1 { format!("1 {one}") } else { format!("{n} {one}s") }
@@ -221,6 +203,18 @@ impl App {
         b.found.iter().map(|d| b.words(d).0).collect()
     }
 
+    /// Draws a supply that makes one voltage out of another, for a usual current.
+    pub(crate) fn draw_supply(&mut self, from: f64, to: f64) {
+        let typed = format!("{from}V to {to}V");
+        let asked = ready::read(&typed).unwrap_or(Err(HINT.to_owned()));
+        let deed = match asked.and_then(|(ask, wish)| ready::offers(ask, wish)).map(|all| all.into_iter().next()) {
+            Ok(Some(best)) => Deed::Ready(Box::new(best.ready)),
+            Ok(None) => return,
+            Err(why) => Deed::Unready(why),
+        };
+        self.use_block(&deed, &typed, None);
+    }
+
     /// Does one of them. Gives the list back if that did not work, and says why.
     fn do_with_block(&mut self, mut b: Blocks, deed: &Deed) {
         let Some(pages) = self.doc.as_ref().and_then(|d| d.pages.as_ref()) else { return };
@@ -277,13 +271,10 @@ impl App {
                 let put = ready::add(&mut design, sheet, ready, b.near);
                 put.map(|(p, _)| placed(&ready.title, p))
             }
+            Deed::Compare(asked, _) => return self.open_supplies(asked, b.near),
             Deed::Unready(_) => {
-                b.query = Line::default();
-                b.query.insert("12V to 3.3V 1A");
-                b.found = b.deeds(pages);
-                b.chosen = 0;
-                self.blocks = Some(b);
-                return;
+                let asked = if ready::read(&name).is_some() { &name[..] } else { "" };
+                return self.open_supplies(asked, b.near);
             }
         };
         match done {
@@ -353,13 +344,13 @@ impl App {
         let new = doc.nodes_on_page(symbol.as_slice());
         let bounds = doc.bounds_of(&new);
         self.select(new);
-        if !bounds.is_empty() && !self.sees(bounds) {
+        if !bounds.is_empty() && !self.sees_whole(bounds) {
             self.zoom_to_selection();
         }
     }
 
     /// The parts of a ready block and why they are there, in lines with a name each.
-    pub(crate) fn block_details(&mut self, deed: Option<&Deed>, w: f32) -> Vec<(String, String)> {
+    pub(crate) fn block_details(&mut self, deed: Option<&Deed>, w: f32) -> Vec<(Said, Said)> {
         let Some(Deed::Ready(ready)) = deed else { return Vec::new() };
         let mut out = Vec::new();
         let style = text(theme::SMALL, theme::TEXT);
@@ -372,7 +363,7 @@ impl App {
         let checks = ready.check.iter().enumerate().map(|(i, c)| (if i == 0 { "Check" } else { "" }, c.clone()));
         for (name, words) in parts.chain(checks) {
             for (i, line) in self.ui.wrapped(&words, w - NAMES, 3, style).into_iter().enumerate() {
-                out.push((if i == 0 { name.to_owned() } else { String::new() }, line));
+                out.push((if i == 0 { name.into() } else { Said::default() }, line));
             }
         }
         out
@@ -417,7 +408,7 @@ impl App {
         field.cut_right(16.0);
         if b.query.text().is_empty() {
             let hint = match b.parts {
-                0 => "Find a block, or type a supply such as 12V to 3.3V 1A",
+                0 => "Find a block, or type a supply such as 12V battery, 5V at 3A, quiet",
                 _ => "Name of the block, such as Power supply",
             };
             self.ui.text(field, Side::Left, hint, text(16.0, theme::FAINT));
@@ -487,7 +478,9 @@ impl App {
 
 fn placed(name: &str, put: Put) -> (Vec<usize>, Option<NodeId>, String) {
     let parts = count(put.parts.len(), "part");
-    (put.changed, Some(put.symbol), format!("Placed {name} with {parts}. Ctrl Z takes it back"))
+    let runs = ecad_helper::rail::words(&put.runs);
+    let runs = if runs.is_empty() { runs } else { format!("{runs}. ") };
+    (put.changed, Some(put.symbol), format!("Placed {name} with {parts}. {runs}Ctrl Z takes it back"))
 }
 
 impl Deed {
@@ -500,7 +493,7 @@ impl Deed {
             Deed::Mine(kept) => begins(&kept.name),
             // Such as 12V to 3.3V 1A.
             Deed::Ready(_) => typed.starts_with(|c: char| c.is_ascii_digit()),
-            Deed::Make | Deed::Keep(_) | Deed::Unready(_) => false,
+            Deed::Make | Deed::Keep(_) | Deed::Unready(_) | Deed::Compare(..) => false,
         }
     }
 
@@ -525,6 +518,10 @@ impl Deed {
                 (r.title.clone(), own.unwrap_or(&r.summary).to_owned())
             }
             Deed::Unready(why) => ("Supply".to_owned(), why.clone()),
+            Deed::Compare(_, count) => (
+                format!("Compare {count} supplies for this"),
+                "Side by side: heat, ripple, size and price".to_owned(),
+            ),
         }
     }
 }

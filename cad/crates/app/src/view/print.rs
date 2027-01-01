@@ -141,7 +141,7 @@ impl App {
     pub fn print_body_menu(&mut self, k: u64) {
         let Some(w) = self.work() else { return };
         let now = crate::print::body_of(w);
-        let l = w.shown.iter().enumerate().filter(|(_, s)| !s.solid.body.sheet && !w.part.look(s.solid.id).hide).map(|(i, s)| { let id = s.solid.id; entry(Some("body"), w.body_name(id), act(move |a| a.print_put(|p| { p.body = Some(id); p.lay = vec![]; p.turn = 0.0; }))).on(Some(i) == now) }).collect();
+        let l = w.shown.iter().enumerate().filter(|(_, s)| !s.solid.body.sheet && !w.part.look(s.solid.id).hide).map(|(i, s)| { let id = s.solid.id; entry(None, w.body_name(id), act(move |a| a.print_put(|p| { p.body = Some(id); p.lay = vec![]; p.turn = 0.0; }))).on(Some(i) == now) }).collect();
         self.open_menu(To::Key(k), At::Below, l);
     }
 }

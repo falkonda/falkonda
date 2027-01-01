@@ -20,7 +20,7 @@ impl Person {
         let is_so = |p: &Person| p.app.analyzed().is_some_and(|a| a.0 == title);
         self.waits_until(title, is_so);
         let (_, head, fixes) = self.app.analyzed().unwrap();
-        (head, fixes)
+        (head.into(), fixes.into_iter().map(String::from).collect())
     }
 }
 
@@ -113,7 +113,7 @@ fn a_copper_antenna_is_kept_until_asked_again() {
     p.wait(1.0);
     assert!(p.app.is_analysis_old());
     assert_eq!(p.app.analyzed().unwrap().1, head);
-    assert!(head.contains("% of the power gets into it"), "{head}");
+    assert!(head.english().contains("% of the power gets into it"), "{head:?}");
 }
 
 /// Four turns of track between two pads of a chip.
@@ -160,7 +160,7 @@ fn a_coil_is_tuned_to_its_chip() {
         p.wait(0.1);
         p.types(typed);
         p.presses(Key::Enter);
-        let is_so = |p: &Person| p.app.analyzed().is_some_and(|a| a.1.contains(wanted));
+        let is_so = |p: &Person| p.app.analyzed().is_some_and(|a| a.1.english().contains(wanted));
         p.waits_until(wanted, is_so);
     }
 }

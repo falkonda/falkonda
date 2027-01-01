@@ -53,7 +53,8 @@ fn turned(t: &mut Topology) {
     for (i, f) in t.faces.iter().enumerate() {
         let Some(SurfaceGeometry::Procedural { construction, cache: None }) = t.surfaces.iter().find(|s| s.id == f.surface).map(|s| &s.geometry) else { continue };
         let Some(Rule::AxisRevolution(q)) = t.procedural_surfaces.iter().find(|p| p.id == *construction).map(|p| p.definition()) else { continue };
-        let Some(SolvedCurveGeometry::Circle(k)) = t.curves.iter().find(|c| c.id == *q.directrix()).and_then(|c| c.geometry.solved()) else { continue };
+        let Some(own) = t.curves.iter().find(|c| c.id == *q.directrix()) else { continue };
+        let Some(SolvedCurveGeometry::Circle(k)) = own.geometry.solved() else { continue };
         let (o, d, c, n, x, r) = (point3(q.axis_origin()), vec3(q.axis_direction().as_raw()), point3(k.center()), vec3(k.frame().axis().as_raw()), vec3(k.frame().reference().as_raw()), k.radius().get());
         // The circle lies in one plane with the axis.
         if n.dot(d).abs() > 1e-9 || (o - c).dot(n).abs() > 1e-6 { continue; }
@@ -70,7 +71,9 @@ fn turned(t: &mut Topology) {
             else { (c - foot).normalized().filter(|_| foot.dist(c) > r + 1e-6).and_then(|side| TorusSurface::try_new(pos(foot), dir(d), dir(side), foot.dist(c), r).ok()).map(SolvedSurfaceGeometry::Torus) };
         // The turned curve looks to where its turn and its own direction say, the ball always outwards.
         let y = n.cross(x);
-        let Some((p, along)) = [(x, y), (y, -x), (x + y, y - x)].into_iter().find(|(w, _)| d.cross(c + w.normalized().unwrap_or(*w) * r - o).norm() > 1e-3 * r) else { continue };
+        // (in the middle of the part that is turned, if the file says which that is)
+        let part = own.parameter_range.map(|r| { let [a, b] = r.endpoints(); let (s, c) = (0.5 * (a + b)).sin_cos(); (x * c + y * s, y * c - x * s) });
+        let Some((p, along)) = part.into_iter().chain([(x, y), (y, -x), (x + y, y - x)]).find(|(w, _)| d.cross(c + w.normalized().unwrap_or(*w) * r - o).norm() > 1e-3 * r) else { continue };
         let p = p.normalized().unwrap_or(p);
         let out = d.cross(c + p * r - o).cross(along).dot(p) > 0.0;
         // The face lies to the left of its border, looked at from the side it shows.
@@ -519,7 +522,10 @@ pub fn arcs(t: &mut Topology) {
             let l = t.loops.iter().find(|l| l.id == c.owner_loop)?;
             let f = t.faces.iter().find(|f| f.id == l.face)?;
             across(t.surfaces.iter().find(|s| s.id == f.surface)?.geometry.solved()?, a, b)
-        });
+        }).or_else(|| t.coedges.iter().filter(|c| c.edge == e.id).find_map(|c| {
+            let l = t.loops.iter().find(|l| l.id == c.owner_loop)?;
+            ball(t, &t.faces.iter().find(|f| f.id == l.face)?.surface, a, b)
+        }));
         found.extend(arc.map(|a| (i, a)));
     }
     for (i, (circle, angle)) in found {
@@ -567,7 +573,29 @@ pub fn sided(ir: &mut CadIr) {
     }
 }
 /// How far a way goes around an axis.
-fn turns(way: &[Vec3], o: Vec3, z: Vec3) -> f64 { way.windows(2).map(|w| { let [a, b] = [w[0], w[1]].map(|p| p - o - z * (p - o).dot(z)); a.cross(b).dot(z).atan2(a.dot(b)) }).sum() }
+pub fn turns(way: &[Vec3], o: Vec3, z: Vec3) -> f64 { way.windows(2).map(|w| { let [a, b] = [w[0], w[1]].map(|p| p - o - z * (p - o).dot(z)); a.cross(b).dot(z).atan2(a.dot(b)) }).sum() }
+/// The arc across a round that is made by a ball which rolls along two faces: the ball touches a face that is known at one end
+/// of the arc, and the other end is on it as well.
+fn ball(t: &Topology, s: &cadmpeg_ir::ids::SurfaceId, a: Vec3, b: Vec3) -> Option<(CircleCurve, f64)> {
+    let of = |s: &cadmpeg_ir::ids::SurfaceId| t.surfaces.iter().find(|x| x.id == *s).map(|x| &x.geometry);
+    let SurfaceGeometry::Procedural { construction, cache: None } = of(s)? else { return None };
+    let Rule::Blend(l) = t.procedural_surfaces.iter().find(|p| p.id == *construction)?.definition() else { return None };
+    let (BlendRadiusLaw::Constant { signed_radius }, BlendCrossSection::Circular) = (l.radius(), l.cross_section()) else { return None };
+    let r = signed_radius.get().abs();
+    l.supports().iter().flatten().filter_map(|s| of(&s.surface)?.solved()).find_map(|s| {
+        let mut side = crate::meet::Side::of(s);
+        [(a, b), (b, a)].into_iter().find_map(|(p, q)| {
+            let (at, n) = side.near(p)?;
+            if at.dist(p) > LOOSE { return None; }
+            let o = [p + n * r, p - n * r].into_iter().find(|o| (o.dist(q) - r).abs() < 1e-3)?;
+            let (u, v) = (a - o, b - o);
+            let z = u.cross(v);
+            let angle = z.norm().atan2(u.dot(v));
+            if !(1e-3..3.0).contains(&angle) { return None; }
+            Some((CircleCurve::try_new(pos(o), dir(z.normalized()?), dir(u.normalized()?), r).ok()?, angle))
+        })
+    })
+}
 /// The arc from one place to another around the tube of a ring, or around a cylinder, and how far it turns: less than half way.
 fn across(s: &SolvedSurfaceGeometry, a: Vec3, b: Vec3) -> Option<(CircleCurve, f64)> {
     let (o, r) = match s {
@@ -674,7 +702,7 @@ pub fn run(t: &Topology, e: &Edge) -> Option<Vec<Vec3>> {
     (0..=n).map(|i| on(&c, &k, lo + (hi - lo) * i as f64 / n as f64)).collect()
 }
 /// The point of a curve at `t`.
-fn on(c: &NurbsCurve, k: &[f64], t: f64) -> Option<Vec3> {
+pub fn on(c: &NurbsCurve, k: &[f64], t: f64) -> Option<Vec3> {
     let p = c.degree() as usize;
     let poles = c.pole_rows();
     let weights = c.weights();
@@ -700,14 +728,14 @@ fn even(l: &[Vec3], n: usize) -> Vec<Vec3> {
     }).collect()
 }
 /// The knots of a cubic curve through `n` points at equal steps from 0 to 1.
-fn knots(n: usize) -> Vec<f64> {
+pub fn knots(n: usize) -> Vec<f64> {
     let mut k = vec![0.0; 4];
     k.extend((2..n - 2).map(|i| i as f64 / (n - 1) as f64));
     k.extend([1.0; 4]);
     k
 }
 /// The poles of the cubic curve that goes through these points at equal steps.
-fn through(k: &[f64], mut p: Vec<Vec3>) -> Option<Vec<Vec3>> {
+pub fn through(k: &[f64], mut p: Vec<Vec3>) -> Option<Vec<Vec3>> {
     let n = p.len();
     let mut m: Vec<Vec<f64>> = (0..n).map(|i| {
         let t = i as f64 / (n - 1) as f64;

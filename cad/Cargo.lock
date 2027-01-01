@@ -94,9 +94,11 @@ dependencies = [
  "app-engine",
  "app-film",
  "app-mesh",
+ "app-mill",
  "app-paper",
  "app-picture",
  "app-print",
+ "app-run",
  "app-sketch",
  "app-stage",
  "app-trial",
@@ -107,12 +109,16 @@ dependencies = [
  "kern-occt",
  "kern-script",
  "miniz_oxide 0.8.9",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-foundation 0.3.2",
  "png",
  "rayon",
  "rfd",
  "smithay-clipboard",
  "wgpu",
  "winit",
+ "xkbcommon-dl",
  "zbus",
 ]
 
@@ -121,13 +127,18 @@ name = "app-board"
 version = "0.0.1"
 dependencies = [
  "app-doc",
+ "app-run",
  "app-stage",
+ "ecad-bench",
  "ecad-board",
  "ecad-compute",
  "ecad-geom",
+ "ecad-intent",
  "ecad-isolation",
  "ecad-library",
  "ecad-roles",
+ "ecad-rules",
+ "ecad-sexpr",
  "ecad-space",
  "kern-math",
 ]
@@ -247,6 +258,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "app-mill"
+version = "0.0.1"
+dependencies = [
+ "app-print",
+ "rayon",
+]
+
+[[package]]
 name = "app-paper"
 version = "0.0.1"
 dependencies = [
@@ -276,6 +295,13 @@ version = "0.0.1"
 dependencies = [
  "rayon",
  "spade",
+]
+
+[[package]]
+name = "app-run"
+version = "0.0.1"
+dependencies = [
+ "app-joint",
 ]
 
 [[package]]
@@ -314,6 +340,7 @@ dependencies = [
 name = "app-ui"
 version = "0.0.1"
 dependencies = [
+ "ecad-keys",
  "fontdb",
  "harfrust",
  "skrifa",
@@ -1302,6 +1329,7 @@ dependencies = [
  "ecad-shape",
  "ecad-signal",
  "ecad-stackup",
+ "ecad-ways",
  "rayon",
 ]
 
@@ -1360,6 +1388,7 @@ dependencies = [
  "ecad-shape",
  "ecad-signal",
  "ecad-stackup",
+ "ecad-ways",
  "rayon",
  "serde_json",
 ]
@@ -1433,6 +1462,7 @@ dependencies = [
  "ecad-project",
  "ecad-roles",
  "ecad-rules",
+ "ecad-save",
  "ecad-sexpr",
  "ecad-shape",
  "ecad-signal",
@@ -1636,11 +1666,16 @@ dependencies = [
  "ecad-project",
  "ecad-roles",
  "ecad-rules",
+ "ecad-save",
  "ecad-sexpr",
  "ecad-shape",
  "ecad-signal",
  "serde_json",
 ]
+
+[[package]]
+name = "ecad-keys"
+version = "0.2.0"
 
 [[package]]
 name = "ecad-legacy"
@@ -1705,6 +1740,7 @@ version = "0.2.0"
 dependencies = [
  "dunce",
  "ecad-geom",
+ "ecad-save",
  "ecad-sexpr",
  "image",
  "jiff",
@@ -1768,6 +1804,10 @@ dependencies = [
  "fancy-regex",
  "serde_json",
 ]
+
+[[package]]
+name = "ecad-save"
+version = "0.2.0"
 
 [[package]]
 name = "ecad-scene"
@@ -1859,6 +1899,7 @@ dependencies = [
  "ecad-board",
  "ecad-casing",
  "ecad-compute",
+ "ecad-edit",
  "ecad-flex",
  "ecad-geom",
  "ecad-library",
@@ -1944,6 +1985,16 @@ dependencies = [
  "ecad-rules",
  "ecad-schematic",
  "ecad-sexpr",
+ "ecad-shape",
+]
+
+[[package]]
+name = "ecad-ways"
+version = "0.2.0"
+dependencies = [
+ "ecad-board",
+ "ecad-geom",
+ "ecad-roles",
  "ecad-shape",
 ]
 
@@ -2595,12 +2646,12 @@ dependencies = [
 [[package]]
 name = "kern-math"
 version = "0.4.0"
-source = "git+https://github.com/falkonda/PartScript?rev=4566b4fb8e7d0933d0daad9079dbaa5f1463e7eb#4566b4fb8e7d0933d0daad9079dbaa5f1463e7eb"
+source = "git+https://github.com/falkonda/PartScript?rev=39e0f6e9823b7f8cf522da7854563b898f0ee5bb#39e0f6e9823b7f8cf522da7854563b898f0ee5bb"
 
 [[package]]
 name = "kern-occt"
 version = "0.4.0"
-source = "git+https://github.com/falkonda/PartScript?rev=4566b4fb8e7d0933d0daad9079dbaa5f1463e7eb#4566b4fb8e7d0933d0daad9079dbaa5f1463e7eb"
+source = "git+https://github.com/falkonda/PartScript?rev=39e0f6e9823b7f8cf522da7854563b898f0ee5bb#39e0f6e9823b7f8cf522da7854563b898f0ee5bb"
 dependencies = [
  "kern-math",
  "kern-script",
@@ -2615,6 +2666,7 @@ dependencies = [
  "occt-fillet",
  "occt-geom",
  "occt-gp",
+ "occt-inttools",
  "occt-io",
  "occt-mesh",
  "occt-offset",
@@ -2628,7 +2680,7 @@ dependencies = [
 [[package]]
 name = "kern-script"
 version = "0.4.0"
-source = "git+https://github.com/falkonda/PartScript?rev=4566b4fb8e7d0933d0daad9079dbaa5f1463e7eb#4566b4fb8e7d0933d0daad9079dbaa5f1463e7eb"
+source = "git+https://github.com/falkonda/PartScript?rev=39e0f6e9823b7f8cf522da7854563b898f0ee5bb#39e0f6e9823b7f8cf522da7854563b898f0ee5bb"
 dependencies = [
  "kern-math",
  "rayon",

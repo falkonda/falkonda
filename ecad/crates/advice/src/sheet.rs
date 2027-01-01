@@ -110,7 +110,7 @@ impl Sheet {
     }
 
     /// The polygons that a point lies in. It is more than one only where areas of a net overlap.
-    fn polygons_at(&self, p: Pt) -> Vec<u32> {
+    pub fn polygons_at(&self, p: Pt) -> Vec<u32> {
         let mut odd: Vec<u32> = Vec::new();
         self.tree.visit(&Rect { min: p, max: pt(Nm::MAX, p.y) }, |i| {
             let [a, b] = self.ends(self.sides[i]);

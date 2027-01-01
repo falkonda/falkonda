@@ -652,7 +652,8 @@ fn put_together(segments: &mut [Segment], p: NetId, n: NetId) {
         }
     }
     // A cut that one of the two needs is one for the other as well.
-    for i in 0..segments.len() {
+    let own: Vec<usize> = (0..segments.len()).filter(|&i| [p, n].contains(&segments[i].net)).collect();
+    for i in own {
         for c in 0..segments[i].coupled.len() {
             let (from, to, j, a, b) = segments[i].coupled[c];
             let cuts: Vec<f64> = segments[i].cuts.iter().copied().filter(|&c| c > from && c < to).collect();

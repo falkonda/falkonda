@@ -182,6 +182,9 @@ pub(crate) fn is_open(case: &Case, seat: &Seat, want: &Want, own: &[usize]) -> f
 
 /// Whether a piece is a wall or a lid, and nothing small in it.
 fn is_shell(case: &Case, piece: usize) -> bool {
+    if case.pieces[piece].guest.is_some() {
+        return true;
+    }
     let (own, all) = (size(case.pieces[piece].room), size(case.room));
     (0..3).filter(|&k| own[k] > 0.55 * all[k]).count() >= 2
 }
@@ -246,9 +249,19 @@ fn beside(sight: &Sight, least: [f64; 2], others: &[[f64; 2]]) -> Option<Beside>
 
 /// Looks at everything that wants something of the case. `own` are pieces of the file that are no case.
 pub fn meetings(case: &Case, seat: &Seat, wants: &[Want], own: &[usize]) -> Vec<Meeting> {
-    let mut out: Vec<Meeting> = wants.par_iter().enumerate().map(|(i, w)| meeting(case, seat, wants, i, w, own)).collect();
-    out.sort_by(|a, b| b.level.cmp(&a.level).then_with(|| a.name.cmp(&b.name)));
+    let mut out = in_order(case, seat, wants, own);
+    by_weight(&mut out);
     out
+}
+
+/// The worst first.
+pub(crate) fn by_weight(all: &mut [Meeting]) {
+    all.sort_by(|a, b| b.level.cmp(&a.level).then_with(|| a.name.cmp(&b.name)));
+}
+
+/// The same, one for each want and in their order.
+pub(crate) fn in_order(case: &Case, seat: &Seat, wants: &[Want], own: &[usize]) -> Vec<Meeting> {
+    wants.par_iter().enumerate().map(|(i, w)| meeting(case, seat, wants, i, w, own)).collect()
 }
 
 fn meeting(case: &Case, seat: &Seat, all: &[Want], index: usize, want: &Want, own: &[usize]) -> Meeting {

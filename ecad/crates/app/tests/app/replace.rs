@@ -68,7 +68,7 @@ fn a_name_that_is_taken_is_not_ticked() {
 fn all_alike_are_selected_and_changed_at_once() {
     let mut p = Person::new();
     p.clicks(10.0, 10.0);
-    let ways: Vec<String> = p.doc().alike().into_iter().map(|w| w.0).collect();
+    let ways: Vec<String> = p.doc().alike().into_iter().map(|w| w.0.into()).collect();
     // The letters give the same two, which is said once.
     assert_eq!(ways, ["Same footprint: 2"]);
     p.does(Event::Mods(Mods { command: true, shift: true, ..Mods::default() }));

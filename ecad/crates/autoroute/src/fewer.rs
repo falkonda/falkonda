@@ -1,0 +1,60 @@
+//! Fewer vias on boards with room. The price that is best while everything looks for a place is too low once there is one for
+//! all: on small boards a person goes around another track where the plan went below it. So such a board is routed once more
+//! with vias that are much dearer, and the better one of the two is taken.
+
+use crate::task::Task;
+use crate::{Outcome, Trial, laid};
+use ecad_compute::{Race, Watch};
+use std::collections::BTreeMap;
+
+/// What a via costs the second time, in millimetres of track.
+const PRICE: f64 = 24.0;
+/// So many millimetres of track are as bad as a via when the two are compared.
+const WORTH: f64 = 12.0;
+/// Fast signals and pairs may get so many times longer, and a millimetre.
+const FAST: f64 = 1.05;
+/// The second time may take so many times more steps than the first.
+const TIMES: u64 = 8;
+/// Where the first time took more steps, the board has little room, or would take minutes more.
+const MOST: u64 = 40_000_000;
+
+/// The copper that a person would have to pay for, in millimetres of track. Tracks on layers with planes cut them.
+fn cost(out: &Outcome, task: &Task) -> f64 {
+    let price = |l| task.layers.iter().position(|o| *o == l).map_or(1.0, |i| task.prices[i] as f64);
+    let tracks = out.copper.tracks.iter().map(|t| t.a.distance(t.b) / 1e6 * price(t.layer));
+    tracks.sum::<f64>() + WORTH * out.copper.vias.len() as f64
+}
+
+/// How long the tracks of fast signals and of pairs are, by the number of the net on the board.
+fn fast_ones(out: &Outcome, task: &Task) -> BTreeMap<u32, f64> {
+    let pairs = task.pairs.iter().flat_map(|p| p.nets);
+    let fast = (0..task.nets.len() as u32).filter(|&n| task.nets[n as usize].edge.is_some());
+    let mut long: BTreeMap<u32, f64> = fast.chain(pairs).map(|n| (task.on_board(n), 0.0)).collect();
+    for t in &out.copper.tracks {
+        long.entry(t.net.0).and_modify(|l| *l += t.a.distance(t.b) / 1e6);
+    }
+    long
+}
+
+impl Trial<'_> {
+    /// Takes a board that is connected and tries it with dearer vias. The first time took so many `steps`.
+    pub(crate) fn with_fewer_vias(self, first: Outcome, steps: u64, watch: &Watch) -> Outcome {
+        let is_easy = first.open.is_empty() && first.wanted <= laid::LARGE && steps <= MOST;
+        // Who says what a via costs gets that. Trials of a placement want an answer soon.
+        let is_free = self.task.plan.via_price.is_none() && !watch.is_in_race() && !watch.is_late();
+        if !is_easy || !is_free || first.copper.vias.is_empty() {
+            return first;
+        }
+        let own = Race::new(TIMES * steps).part(&watch.quiet_part());
+        let (second, _) = self.run_at(PRICE, false, false, &own, &Default::default());
+        // Fast signals and pairs keep the short way, whatever that takes.
+        let longer = |old: f64| FAST * old + 1.0;
+        let is_as_fast = fast_ones(&first, self.task).into_iter().zip(fast_ones(&second, self.task)).all(|(a, b)| b.1 <= longer(a.1));
+        let is_better = is_as_fast && !own.is_late() && second.rank() <= first.rank() && cost(&second, self.task) < cost(&first, self.task);
+        if self.log {
+            let (vias, dear) = ([&first, &second].map(|o| o.copper.vias.len()), [&first, &second].map(|o| cost(o, self.task)));
+            eprintln!("dearer vias: {steps} steps and {}, vias {vias:?}, cost {dear:.0?}, {} open, as fast: {is_as_fast}, taken: {is_better}", own.steps(), second.open.len());
+        }
+        if is_better { second } else { first }
+    }
+}

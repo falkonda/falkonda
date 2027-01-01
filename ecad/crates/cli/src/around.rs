@@ -84,11 +84,9 @@ pub fn texts(design: &Design) -> Vec<String> {
 /// Writes the pages that are not as they were.
 pub fn save(design: &Design, old: &[String]) -> std::io::Result<()> {
     crate::files::keep_pages(design);
-    for (((path, _), old), new) in design.pages.iter().zip(old).zip(texts(design)) {
-        if new != *old {
-            ecad_sexpr::save(path, new)?;
-            eprintln!("saved {}", path.display());
-        }
-    }
+    let now = design.pages.iter().zip(old).zip(texts(design));
+    let new: Vec<_> = now.filter(|((_, old), new)| new != *old).map(|(((path, _), _), new)| (path, new)).collect();
+    ecad_save::write_all(&new)?;
+    new.iter().for_each(|(path, _)| eprintln!("saved {}", path.display()));
     Ok(())
 }

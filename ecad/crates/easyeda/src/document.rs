@@ -7,8 +7,10 @@ use serde_json::{Map, Value};
 use std::collections::HashSet;
 use std::io::{Cursor, Read};
 
-/// Larger files are not read out of an archive.
-const LARGEST: u64 = 512 << 20;
+/// More is not read out of an archive.
+const LARGEST: u64 = 256 << 20;
+/// Longer texts are none of EasyEDA. What serde makes of a text can take sixteen times its room.
+pub const LONGEST: usize = 64 << 20;
 
 /// How deep documents are looked for in others.
 const DEPTH: u32 = 4;
@@ -43,6 +45,8 @@ pub struct File {
     pub documents: Vec<Document>,
     /// Names of files in an archive that could not be read.
     pub broken: Vec<String>,
+    /// The size of all that came out of archives, also of those in archives.
+    unpacked: u64,
 }
 
 impl File {
@@ -71,6 +75,9 @@ impl File {
         if !matches!(first, Some(b'{' | b'[')) {
             return;
         }
+        if data.len() > LONGEST {
+            return self.broken.push(name.to_owned());
+        }
         match serde_json::from_slice::<Value>(data) {
             Ok(value) => {
                 *groups += 1;
@@ -97,7 +104,9 @@ impl File {
                 continue;
             };
             let mut content = Vec::new();
-            if entry.take(LARGEST).read_to_end(&mut content).is_err() {
+            let read = entry.take(LARGEST.saturating_sub(self.unpacked)).read_to_end(&mut content);
+            self.unpacked += content.len() as u64;
+            if read.is_err() || self.unpacked >= LARGEST {
                 self.broken.push(name);
                 continue;
             }

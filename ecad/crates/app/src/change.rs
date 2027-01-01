@@ -286,6 +286,16 @@ impl Document {
         self.take_board(new);
     }
 
+    /// The same if the last change became more, and is still one.
+    pub(crate) fn take_pushed(&mut self, mut new: Board, label: &str) {
+        take_along(&Follow::new(&self.board), &mut new, label);
+        let kept = self.kept();
+        self.board = Arc::new(new);
+        self.versions.became_another();
+        self.redraw();
+        self.selection = self.found(&kept);
+    }
+
     /// Goes on with a copy of the board that has one more change.
     pub(crate) fn take_board(&mut self, new: Board) {
         let kept = self.kept();
@@ -376,7 +386,7 @@ impl Document {
         }
         // A link stays a link: what it leads to is written.
         let path = dunce::canonicalize(&self.path).unwrap_or_else(|_| self.path.clone());
-        write(&path, self.board.doc.write(Style::Normal).as_bytes())?;
+        ecad_save::write(&path, self.board.doc.write(Style::Normal))?;
         // The net classes of fast signals that came with a board made here go to its project, and
         // the finer rules of a smaller one.
         if self.board.beside.settings.is_some() {
@@ -577,7 +587,4 @@ fn node_of(b: &Board, s: Source) -> NodeId {
     }
 }
 
-/// Replaces a file in one step, so that a failure half way leaves the old one.
-pub(crate) fn write(path: &Path, text: &[u8]) -> std::io::Result<()> {
-    ecad_sexpr::save(path, text)
-}
+

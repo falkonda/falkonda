@@ -1,23 +1,24 @@
 //! What the app is called, which version it is, and whose work is in it.
 
+use ecad_say::{Said, say};
 use crate::app::App;
 use crate::input::Key;
 use crate::notices::Notices;
 use crate::theme::{self, Color};
 use crate::ui::{Area, Side, id, text};
 
-const SAYS: [(&str, &str); 3] = [
-    ("", "From a schematic to a board that is ready for the factory."),
+const SAYS: [(Said, Said); 3] = [
+    (Said::same(""), say!("From a schematic to a board that is ready for the factory.")),
     (
-        "Free software",
-        "Anyone may use, study, share and change it, under the GNU General Public License, version 3 \
-         or later. It comes without any warranty.",
+        say!("Free software"),
+        say!("Anyone may use, study, share and change it, under the GNU General Public License, version 3 \
+         or later. It comes without any warranty."),
     ),
     (
-        "Built on the work of KiCad and others",
-        "Falkonda began as a port of KiCad. Large parts are made from the source of the KiCad Developers, \
+        say!("Built on the work of KiCad and others"),
+        say!("Falkonda began as a port of KiCad. Large parts are made from the source of the KiCad Developers, \
          and the part libraries inside are by the KiCad library team (CC-BY-SA 4.0). It is a project of \
-         its own now: not connected with the KiCad project, nor endorsed by it.",
+         its own now: not connected with the KiCad project, nor endorsed by it."),
     ),
 ];
 
@@ -61,7 +62,7 @@ impl App {
         head.cut_left(mark);
         self.ui.text(head, Side::Left, crate::NAME, name);
         let small = text(theme::SMALL, theme::QUIET);
-        let version = format!("Version {}", crate::version());
+        let version = say!("Version {}", crate::version());
         self.ui.text(rest.cut_top(20.0), Side::Left, &version, small);
         rest.cut_top(10.0);
         for (head, says) in SAYS {
@@ -73,10 +74,10 @@ impl App {
                 rest.cut_top(used + 12.0);
             }
         }
-        if self.ui.side_button("notices", foot.cut_left(150.0), "Notices of others") {
+        if self.ui.side_button("notices", foot.cut_left(150.0), say!("Notices of others")) {
             self.notices = Some(Notices::default());
         }
-        close |= self.ui.main_button("Done", foot.cut_right(90.0));
+        close |= self.ui.main_button(say!("Done"), foot.cut_right(90.0));
         self.about_open = !close;
     }
 }

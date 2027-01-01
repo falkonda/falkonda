@@ -20,7 +20,7 @@ fn write(file: &str, out: &str, words: &[&str], made: impl Fn(&ecad_fab::Job) ->
     ecad_connect::settle_nets(&mut board);
     let name = Path::new(file).file_stem().unwrap_or_default().to_string_lossy();
     let job = ecad_fab::Job { board: &board, name: &name, stamp: &ecad_fab::Stamp::now() };
-    ecad_sexpr::save(out, made(&job))?;
+    ecad_save::write(out, made(&job))?;
     println!("wrote {out}");
     Ok(ExitCode::SUCCESS)
 }

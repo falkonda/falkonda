@@ -35,8 +35,10 @@ fn text(b: &Board) -> String {
 
 pub fn texts(d: &Design) -> String {
     // A page that was added and taken back stays in memory, as it may come again.
-    let used = d.pages.iter().enumerate().filter(|(i, _)| d.is_used(*i));
-    used.map(|(_, (p, page))| format!("{}\n{}", p.display(), page.doc.write(Style::Normal))).collect()
+    let mut used: Vec<_> = d.pages.iter().enumerate().filter(|(i, _)| d.is_used(*i)).collect();
+    // New pages come last here, and where they stand in the file.
+    used.sort_by_key(|(_, (p, _))| p);
+    used.into_iter().map(|(_, (p, page))| format!("{}\n{}", p.display(), page.doc.write(Style::Normal))).collect()
 }
 
 pub fn halves(app: &App) -> impl Iterator<Item = &Document> {

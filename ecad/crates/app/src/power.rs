@@ -1,6 +1,7 @@
 //! What a board does when it is powered up: how warm it gets, drawn on the board itself, and a
 //! list of what needs a look, the warmest parts and the supplies. It follows each change.
 
+use ecad_say::Said;
 use crate::app::{App, Command};
 use crate::course;
 use crate::document::{Document, Target};
@@ -608,7 +609,8 @@ impl App {
     }
 
     /// A ring around a place on the board, with words beside it.
-    pub(crate) fn ring(&mut self, Pt { x, y }: Pt, words: &str) {
+    pub(crate) fn ring(&mut self, Pt { x, y }: Pt, words: impl ecad_say::Say) {
+        let words = &words;
         let k = self.ui.scale;
         let [x, y] = self.camera.to_screen([f64::from(x), f64::from(y)]).map(|v| v as f32 / k);
         for (r, color) in [(9.0, theme::GROUND), (7.5, theme::TEXT)] {
@@ -636,7 +638,10 @@ impl App {
             (_, View::Warmth) => self.warmth_here().map(|c| (Some(c), format!("{} here", degrees(c)))),
             (_, View::Lost) => {
                 let lost = self.shown_loss();
-                self.loss_here().zip(lost).map(|(volts, lost)| crate::lost::said(lost, volts))
+                self.loss_here().zip(lost).map(|(volts, lost)| {
+                let (at, words) = crate::lost::said(lost, volts);
+                (at, words.into())
+            })
             }
         };
         let before = (self.power.view, self.power.lost.clone(), self.power.layer);
@@ -698,7 +703,7 @@ impl App {
 }
 
 /// The head of a part of the list, with how many there are.
-pub(crate) fn head(ui: &mut Ui, at: Area, y: &mut f32, words: &str, count: Option<usize>) {
+pub(crate) fn head(ui: &mut Ui, at: Area, y: &mut f32, words: impl ecad_say::Say, count: Option<usize>) {
     *y += GAP;
     let row = Area::new(at.x, *y, at.w, theme::ROW).inset(14.0, 0.0);
     *y += theme::ROW;
@@ -748,7 +753,7 @@ impl Power {
         let mut rest = area;
         let top = rest.cut_top(theme::HEAD_ROW);
         let note = if self.is_busy() { "Working…" } else { "" };
-        if ui.closable(top, crate::app::Command::Simulate.name(), note, "close power") {
+        if ui.closable(top, ecad_say::Word(crate::app::Command::Simulate.name()), note, "close power") {
             self.open = false;
         }
         rest.cut_top(8.0);
@@ -1106,8 +1111,8 @@ impl Power {
         let mut lines = ui.wrapped(&note.text, at.w - 44.0, 12, body);
         if !is_picked && lines.len() > SHORT {
             // The last line ends in dots.
-            let rest = lines.split_off(SHORT - 1).join(" ");
-            lines.push(rest);
+            let rest = lines.split_off(SHORT - 1);
+            lines.push(Said::join(rest, " "));
         }
         let h = lines.len() as f32 * STEP + GAP;
         let (inner, clicked) = row(ui, at, y, h, ("power note", i));

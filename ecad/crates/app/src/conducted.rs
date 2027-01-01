@@ -1,6 +1,7 @@
 //! "Conducted emissions": what switching converters send back into the supply cable, against the limits, and filters
 //! that bring it below. A click draws one into the schematic.
 
+use ecad_say::{Said, say};
 use crate::app::{App, Command};
 use crate::around::Outcome;
 use crate::document::{Document, Target};
@@ -99,7 +100,7 @@ pub struct Conducted {
     pub open: bool,
     pub rule: Rule,
     found: Option<Found>,
-    trouble: Option<String>,
+    trouble: Option<Said>,
     seen: Weak<Board>,
     running: Option<Receiver<Result<Found, String>>>,
     /// The plug that is open, by its place in the list.
@@ -127,7 +128,7 @@ impl Conducted {
         self.running.is_some()
     }
 
-    fn take(&mut self, answer: Result<Found, String>) {
+    fn take(&mut self, answer: Result<Found, Said>) {
         let was = self.picked.and_then(|i| self.found.as_ref()?.items.get(i)).map(|i| (i.entry.part, i.entry.net));
         (self.found, self.trouble) = match answer {
             Ok(found) => (Some(found), None),
@@ -172,11 +173,11 @@ impl App {
             Some(Err(TryRecvError::Empty)) => return,
             Some(Err(TryRecvError::Disconnected)) => {
                 self.conducted.running = None;
-                self.conducted.take(Err("the calculation stopped because of a fault in this program".to_owned()));
+                self.conducted.take(Err(say!("the calculation stopped because of a fault in this program")));
             }
             Some(Ok(answer)) => {
                 self.conducted.running = None;
-                self.conducted.take(answer);
+                self.conducted.take(answer.map_err(Said::from));
             }
             None => {}
         }
@@ -234,22 +235,22 @@ impl App {
         self.draw_with(move |design| {
             let roles = Roles::of(&board);
             let own = entry.senders.first().map(|s| roles.parts[s.part as usize].reference.as_str()).filter(|_| away >= 5.0);
-            let far = own.map_or(String::new(), |own| format!(", {away:.0} mm or more from {own}"));
+            let far = own.map_or(Said::default(), |own| say!(", {away:.0} mm or more from {own}"));
             let plug = roles.parts[entry.part as usize].reference.clone();
             let page = design.parts.iter().find(|p| p.reference == plug).map(|p| design.sheets[p.sheet].page);
             let put = ecad_finish::add_emi_filter(design, &board, &roles, &entry, &filter)?;
             Ok(match (put.left, page) {
                 (None, Some(page)) => Outcome {
                     pages: vec![page],
-                    words: format!(
+                    words: say!(
                         "Drew {} behind {plug}. \"Update the board\" brings them there: place them at {plug}{far}. Ctrl Z takes it back",
                         put.parts.join(", ")
                     ),
                     parts: put.parts,
                 },
                 (why, _) => {
-                    let why = why.unwrap_or_else(|| format!("{plug} isn't in the schematic"));
-                    Outcome { pages: Vec::new(), words: format!("The filter wasn't drawn: {why}"), parts: Vec::new() }
+                    let why = why.map(Said::from).unwrap_or_else(|| say!("{plug} isn't in the schematic"));
+                    Outcome { pages: Vec::new(), words: say!("The filter wasn't drawn: {why}"), parts: Vec::new() }
                 }
             })
         });
@@ -266,13 +267,13 @@ impl Conducted {
         let mut rest = area;
         let worst = self.found.as_ref().and_then(|f| f.items.first()?.over);
         let note = match worst {
-            _ if self.is_busy() => String::new(),
-            Some(over) if over >= 0.5 => format!("{over:.0} dB over"),
-            Some(over) => format!("{:.0} dB under", -over),
-            None => String::new(),
+            _ if self.is_busy() => Said::default(),
+            Some(over) if over >= 0.5 => say!("{over:.0} dB over"),
+            Some(over) => say!("{:.0} dB under", -over),
+            None => Said::default(),
         };
         let mut asked = None;
-        if ui.closable(rest.cut_top(theme::HEAD_ROW), Command::Conducted.name(), &note, "close conducted emissions") {
+        if ui.closable(rest.cut_top(theme::HEAD_ROW), ecad_say::Word(Command::Conducted.name()), &note, "close conducted emissions") {
             asked = Some(Asked::Close);
         }
         let found = self.found.take();
@@ -280,7 +281,7 @@ impl Conducted {
             let inner = at.inset(14.0, 0.0);
             let mut y = at.y + GAP;
             let small = text(theme::SMALL, theme::QUIET);
-            let words = "Noise that switching converters send back into the supply cable.";
+            let words = say!("Noise that switching converters send back into the supply cable.");
             y += ui.paragraph(Area::new(inner.x, y, inner.w, 1e4), words, STEP, small) + GAP;
             self.rules(ui, inner, &mut y);
             match &found {
@@ -290,8 +291,8 @@ impl Conducted {
                 }
                 _ => {
                     let words = match &self.trouble {
-                        Some(trouble) if !self.is_busy() => format!("{}.", capital(trouble.trim_end_matches('.'))),
-                        _ => "Listening on the cable, and trying filters…".to_owned(),
+                        Some(trouble) if !self.is_busy() => trouble.clone().sentence(),
+                        _ => say!("Listening on the cable, and trying filters…"),
                     };
                     y += ui.paragraph(Area::new(inner.x, y, inner.w, 1e4), &words, STEP, small) + GAP;
                 }
@@ -311,7 +312,7 @@ impl Conducted {
             Rule::Office => 1,
             Rule::Car(_) => 2,
         };
-        let choices = [("Homes", 0), ("Offices", 1), ("Cars", 2)].map(|(n, k)| (n.to_owned(), k));
+        let choices = [(say!("Homes"), 0), (say!("Offices"), 1), (say!("Cars"), 2)].map(|(n, k)| (n.to_owned(), k));
         let row = Area::new(at.x, *y, at.w, theme::BUTTON + 6.0);
         *y += row.h + 4.0;
         if let Some(own) = ui.one_of("limits for", row, &choices, kind(self.rule)) {
@@ -335,7 +336,7 @@ impl Conducted {
         let inner = at.inset(14.0, 0.0);
         let (small, body) = (text(theme::SMALL, theme::QUIET), text(theme::BODY, theme::TEXT));
         if found.items.is_empty() {
-            let words = "No switching converter that hangs on a cable was found on this board, so nothing goes back into one.";
+            let words = say!("No switching converter that hangs on a cable was found on this board, so nothing goes back into one.");
             *y += ui.paragraph(Area::new(inner.x, *y, inner.w, 1e4), words, STEP, body) + GAP;
         }
         let mut asked = None;
@@ -343,7 +344,7 @@ impl Conducted {
             asked = self.line(ui, at, y, (i, item, found.rule), has_schematic).or(asked);
         }
         if !found.left_out.is_empty() {
-            ui.head(Area::new(at.x, *y, at.w, theme::HEAD_ROW), "Not in it", "");
+            ui.head(Area::new(at.x, *y, at.w, theme::HEAD_ROW), say!("Not in it"), "");
             *y += theme::HEAD_ROW + 4.0;
             for words in &found.left_out {
                 *y += ui.paragraph(Area::new(inner.x, *y, inner.w, 1e4), &format!("{words}."), STEP, small) + 4.0;
@@ -372,24 +373,24 @@ impl Conducted {
             return None;
         }
         let inner = at.inset(14.0, 0.0);
-        let says = |ui: &mut Ui, y: &mut f32, words: &str, style| {
+        let says = |ui: &mut Ui, y: &mut f32, words: &Said, style| {
             *y += ui.paragraph(Area::new(inner.x, *y, inner.w, 1e4), words, STEP, style) + GAP;
         };
         *y += 4.0;
         let chosen = item.offers.get(self.filter).or(item.offers.first());
         spectrum(ui, inner, y, item, chosen, rule);
-        says(ui, y, &item.says.what, body);
+        says(ui, y, &Said::from(item.says.what.to_owned()), body);
         if let Some(restless) = &item.restless {
-            says(ui, y, &format!("{}.", restless.head), body.medium());
-            says(ui, y, &format!("{} What helps: {}.", restless.what, restless.cure), body);
+            says(ui, y, &say!("{}.", restless.head), body.medium());
+            says(ui, y, &say!("{} What helps: {}.", restless.what, restless.cure), body);
         }
         if let Some(why) = &item.none {
-            says(ui, y, why, body);
+            says(ui, y, &Said::from(why.to_owned()), body);
         }
         if item.offers.is_empty() {
             return None;
         }
-        ui.head(Area::new(at.x, *y, at.w, theme::HEAD_ROW), "EMI filters, the smallest first", "");
+        ui.head(Area::new(at.x, *y, at.w, theme::HEAD_ROW), say!("EMI filters, the smallest first"), "");
         *y += theme::HEAD_ROW;
         let mut asked = None;
         for (n, offer) in item.offers.iter().enumerate() {
@@ -411,7 +412,7 @@ impl Conducted {
             for b in &offer.bought {
                 let row = Area::new(inner.x, *y, inner.w, STEP);
                 let used = ui.text(row, Side::Left, &b.value, small);
-                let name = b.footprint.rsplit(':').next().filter(|n| !n.is_empty()).unwrap_or("footprint by its data sheet");
+                let name = b.footprint.rsplit(':').next().filter(|n| !n.is_empty()).map_or(say!("footprint by its data sheet"), |n| Said::name(n.to_owned()));
                 let mut rest = row;
                 rest.cut_left(used + 10.0);
                 ui.text(rest, Side::Right, name, small);
@@ -421,15 +422,15 @@ impl Conducted {
             if has_schematic {
                 let place = Area::new(inner.x, *y, inner.w, theme::BUTTON);
                 *y += theme::BUTTON + GAP;
-                if ui.side_button("draw emi filter", place, "Draw it into the schematic") {
+                if ui.side_button("draw emi filter", place, say!("Draw it into the schematic")) {
                     asked = Some(Asked::Draw(Box::new((item.entry.clone(), offer.filter))));
                 }
             } else {
-                says(ui, y, "There is no schematic beside this board that it could be drawn into.", small);
+                says(ui, y, &say!("There is no schematic beside this board that it could be drawn into."), small);
             }
-            says(ui, y, &offer.says.what, small);
+            says(ui, y, &Said::from(offer.says.what.to_owned()), small);
             if !offer.says.cure.is_empty() {
-                says(ui, y, &offer.says.cure, small);
+                says(ui, y, &Said::from(offer.says.cure.to_owned()), small);
             }
         }
         *y += GAP;
@@ -472,7 +473,7 @@ fn spectrum(ui: &mut Ui, at: Area, y: &mut f32, item: &Item, offer: Option<&Offe
     let up = [(lowest / 20.0).floor() * 20.0, ((highest + 4.0) / 20.0).ceil() * 20.0];
     let levels = (0..).map(|i| up[1] - 20.0 * f64::from(i)).skip(1).take_while(|v| *v > up[0] + 1.0);
     let levels: Vec<(f64, String, Color)> = levels.map(|v| (v, format!("{v:.0}"), theme::PANEL_EDGE)).collect();
-    let words = if offer.is_some() { "dBµV on the cable, green: with the filter" } else { "dBµV on the cable" };
+    let words = if offer.is_some() { say!("dBµV on the cable, green: with the filter") } else { say!("dBµV on the cable") };
     let ticks = [(150e3, "150 k"), (1e6, "1 M"), (5e6, "5 M"), (30e6, "30 MHz")];
     Plot {
         words,
@@ -486,12 +487,7 @@ fn spectrum(ui: &mut Ui, at: Area, y: &mut f32, item: &Item, offer: Option<&Offe
         limit: None,
         dot: None,
     }
-    .show(ui, at, y, |h, v| format!("{} dBµV at {}", three(v.round()), hertz(10f64.powf(h))));
-    let words = if is_over { "Red: the limit for the mean." } else { "Grey: the limit for the mean." };
+    .show(ui, at, y, |h, v| say!("{} dBµV at {}", three(v.round()), hertz(10f64.powf(h))));
+    let words = if is_over { say!("Red: the limit for the mean.") } else { say!("Grey: the limit for the mean.") };
     *y += ui.paragraph(Area::new(at.x, *y - 4.0, at.w, 1e4), words, STEP, text(theme::SMALL, theme::QUIET)) + 4.0;
-}
-
-fn capital(words: &str) -> String {
-    let mut letters = words.chars();
-    letters.next().into_iter().flat_map(char::to_uppercase).chain(letters).collect()
 }

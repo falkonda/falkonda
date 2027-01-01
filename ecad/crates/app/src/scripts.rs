@@ -1,6 +1,7 @@
 //! The panel to write scripts in and run them. A script works on a copy in the background; what
 //! comes of it is taken over as one change, so it can be taken back like any other.
 
+use ecad_say::Said;
 use crate::app::{App, Request};
 use crate::book::{Book, Store, plain, read};
 use crate::document::Target;
@@ -129,7 +130,7 @@ struct Slot {
 }
 
 struct Row {
-    text: String,
+    text: Said,
     look: Look,
     h: f32,
 }
@@ -547,7 +548,7 @@ impl App {
                     "Another program had changed it: that text is in the list under Not saved";
                 self.tell(format!("Saved {name}. {text}"), false);
             }
-            Err(e) => self.tell(format!("The script cannot be saved: {}", unwritten(&e)), true),
+            Err(e) => self.tell(format!("The script cannot be saved: {}", unwritten(&e).english()), true),
         }
     }
 
@@ -570,7 +571,7 @@ impl App {
     }
 
     /// Where to look for scripts first: next to the last one, or in the project.
-    fn script_folder(&self) -> Option<PathBuf> {
+    pub(crate) fn script_folder(&self) -> Option<PathBuf> {
         let book = &self.scripts.slots[self.scripts.shown].book;
         let last = book.file.as_ref().or(book.files.first()).and_then(|f| f.parent());
         let own = || self.doc.as_ref()?.path.parent();
@@ -595,7 +596,7 @@ impl App {
         self.scripts.focused = true;
     }
 
-    fn run_script(&mut self) {
+    pub(crate) fn run_script(&mut self) {
         if self.scripts.running.is_some() || self.refuses() {
             return;
         }
@@ -1037,7 +1038,7 @@ fn pages(ui: &mut Ui, area: Area, slot: &mut Slot, shown: usize, guide: &str) {
             (_, Some(answer)) => answer_rows(ui, answer, width),
             _ => {
                 let hint = "What the script says shows up here".to_owned();
-                vec![Row { text: hint, look: Look::Plain(theme::FAINT), h: STEP }]
+                vec![Row { text: hint.into(), look: Look::Plain(theme::FAINT), h: STEP }]
             }
         };
     }
@@ -1054,7 +1055,7 @@ fn pages(ui: &mut Ui, area: Area, slot: &mut Slot, shown: usize, guide: &str) {
             if y + row.h >= area.y && y <= area.bottom() {
                 let middle = y + STEP / 2.0;
                 match row.look {
-                    Look::Code => code(ui, area.x, middle, &row.text),
+                    Look::Code => code(ui, area.x, middle, row.text.english()),
                     Look::Plain(color) => {
                         ui.plain(area.x, middle, &row.text, TextStyle { color, ..LETTERS });
                     }
@@ -1092,7 +1093,7 @@ fn answer_rows(ui: &mut Ui, answer: &Answer, width: f32) -> Vec<Row> {
             _ if is_note => theme::WARNING,
             _ => theme::TEXT,
         };
-        let row = |text| Row { text, look: Look::Plain(color), h: STEP };
+        let row = |text: String| Row { text: text.into(), look: Look::Plain(color), h: STEP };
         rows.extend(cut(line, columns).into_iter().map(row));
     }
     let end = match (answer.ok, answer.changed) {
@@ -1100,7 +1101,7 @@ fn answer_rows(ui: &mut Ui, answer: &Answer, width: f32) -> Vec<Row> {
         (true, false) => "Done. Nothing changed.",
         (false, _) => "Nothing changed.",
     };
-    rows.push(Row { text: end.to_owned(), look: Look::Prose, h: STEP + 4.0 });
+    rows.push(Row { text: end.into(), look: Look::Prose, h: STEP + 4.0 });
     rows
 }
 
@@ -1110,7 +1111,7 @@ fn guide_rows(ui: &mut Ui, guide: &str, width: f32) -> Vec<Row> {
     for (i, part) in guide.split("```").enumerate() {
         if i % 2 == 1 {
             let lines = part.lines().skip(1).flat_map(|l| cut(l, columns));
-            rows.extend(lines.map(|text| Row { text, look: Look::Code, h: STEP }));
+            rows.extend(lines.map(|text| Row { text: Said::name(text), look: Look::Code, h: STEP }));
         } else {
             for block in part.split("\n\n").filter(|b| !b.trim().is_empty()) {
                 let words = block.replace("**", "").replace('`', "");

@@ -37,14 +37,75 @@ that chip with all its lines and parts.
 
 **Mark all** says of all other open pins of a chip that they stay unused.
 
+## Power supply designer
+
+*Schematic → Power supply designer* works out a supply from what you type:
+
+1. Type what goes in and what shall come out: `12 V battery, 5 V at 3 A, quiet`, `usb to 3.3V 500mA` or
+   `9-15V to 1.8V 1A small`. Words that count: quiet, cool, small, cheap.
+2. Two or three finished supplies stand side by side, with their efficiency, heat, ripple, size and price class. Click one, or
+   go through them with the arrow keys. Below is why each part has its value, and what you have to check.
+3. **Put it on the page** adds it as a block with a page of its own. Connect its pins VIN and VOUT.
+
+When you update the board (`F8`), its parts come with a finished layout: the capacitor at the switch and the chip
+closest to each other, wide copper where much current flows, and vias down to the ground.
+This comes with the version after 0.7.0.
+
+All numbers are worked out from the makers' data sheets. The coil is taken as a usual one of its size, so compare the
+one you buy with the two limits that stand there. What can't be done says why, and never offers a chip whose data
+sheet was not read. Input voltages that can be above and below the output are not possible yet.
+
+```text
+ecad block my-board.kicad_sch ready supply "12 V battery, 5 V at 3 A, quiet" --try
+```
+
+shows the same table, and without `--try` it puts the first one on the page (`--chip NAME` takes another).
+
 ## Order
 
 - **Tidy up page** (`Shift T`) puts parts and wires in good order. What is connected stays the same.
 - **Blocks** (`Shift B`) are circuits to use again, also in other projects and
-  [with their finished layout](place-and-route.md#use-a-finished-layout-again). A USB-C input and supplies are ready-made.
+  [with their finished layout](place-and-route.md#use-a-finished-layout-again). A USB-C input and [supplies](#power-supply-designer) are ready-made.
 - **Trace signal** (`S`) shows its way through all sheets.
 - **Open the file of any sheet** and the whole design opens, at that sheet.
 - **Variants** (`Shift V`) are the same board with other parts on it.
+
+## Numbers of parts and order of pages
+
+*Comes with the version after 0.7.0.*
+
+**Annotate** (`Shift N`) also writes the numbers your way: `R001` with leading zeros, `R201` or `R2.1` for the first
+one on sheet 2. New parts go on in the style that a design has. As a command: `ecad number FILE --digits 3`, `--dotted`.
+
+Drag a sheet up or down in the list on the left to change the order of pages. Click a sheet and type under **Page** to
+give one page any name. **Renumber sheets** makes them 1, 2, 3 again. As a
+command: `ecad sheets FILE`, `ecad sheets FILE in-order`, `ecad sheets FILE Power 2`.
+
+## Two nets as a pair
+
+*Comes with the version after 0.7.0.*
+
+USB, CAN, Ethernet and other fast signals run over two lines that belong together. Click a wire of the first net, click
+one of the second while you hold Shift, then choose **Define differential pair** in the list of **Schematic** or with
+a right click. Falkonda names them alike, such as `USB_P` and `USB_N`, and changes every label that has the old name. By these names the
+autorouter lays them side by side, and KiCad knows the pair too. As a command, the positive one first:
+`ecad pair my-board.kicad_sch CANH CANL CAN`.
+
+## Grounds that meet at one place
+
+*Comes with the version after 0.7.0.*
+
+Choose **Net tie** in the list of **Schematic**. Tick the nets, such as `GND`, `AGND` and the shield, and press **Draw it**.
+Falkonda draws a small part made of copper. The nets touch in it and nowhere else, and the check of the board
+finds every other place where they would. For currents of several amperes choose **For amperes**. As a command:
+`ecad tie my-board.kicad_sch GND AGND PGND`.
+
+## Names of buses
+
+*Comes with the version after 0.7.0.*
+
+`D[0..7]` stands for eight nets. Falkonda knows shorter names than KiCad: `D[0..3]_P`, `L[0..3]{+ -}` for four pairs, or
+`M[0..1]_[0..3]`. While you type you see which nets they are, and in the file they are written out, so KiCad reads them.
 
 ## Find and replace
 

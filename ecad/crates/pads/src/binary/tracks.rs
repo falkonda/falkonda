@@ -24,6 +24,10 @@ const WHOLE: f64 = 648_000_000.0;
 const KIND: u8 = 7;
 const PIN: u8 = 1;
 const VIA: u8 = 2;
+/// Ends in one joint, and joints in one place. A damaged list can go in a circle.
+const MOST_ENDS: usize = 200;
+/// So many pairs of ends are tried for one track.
+const MOST_PAIRS: usize = 100_000;
 
 impl Reader<'_> {
     /// A pin of a part by its number, as it is called in lists of nets.
@@ -101,13 +105,16 @@ impl Reader<'_> {
             };
             let mut ends = Vec::new();
             let mut next = r.int(2);
-            while let Some(i) = numbers.get(&next).filter(|_| ends.len() <= places.len()) {
+            while let Some(i) = numbers.get(&next).filter(|_| ends.len() < MOST_ENDS) {
                 let Some(e) = self.file.get(list::ENDS, *i) else { break };
                 let far = numbers.get(&e.int(1)).copied();
                 ends.push(End { number: *i, far, layer: layers.get(&next).copied() });
                 next = e.int(0);
             }
-            joints.entry((r.int(0), r.int(1))).or_default().push(Joint { net, ends });
+            let here = joints.entry((r.int(0), r.int(1))).or_default();
+            if here.len() < MOST_ENDS {
+                here.push(Joint { net, ends });
+            }
             if let (VIA, Some(net)) = (kind, net) {
                 let (_, decal) = target(r.int(6));
                 let via = self.file.get(list::DECALS, decal).map(|d| d.text(0, 40));
@@ -142,6 +149,7 @@ impl Reader<'_> {
                     .flat_map(|(a, b)| {
                         a.ends.iter().flat_map(move |e| b.ends.iter().map(move |f| (a, b, e, f)))
                     })
+                    .take(MOST_PAIRS)
                     .filter(|(_, _, e, f)| {
                         e.number != f.number && e.layer.is_some() && e.layer == f.layer && e.meets(f)
                     })

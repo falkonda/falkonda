@@ -1,6 +1,7 @@
 //! Circuits that are on the board several times: lays the others out like the one that is finished, and says what
 //! an update from the schematic laid out by itself.
 
+use ecad_say::{Said, Say, say, word};
 use crate::app::{App, Command};
 use crate::document::Document;
 use crate::ui::Area;
@@ -12,7 +13,7 @@ use std::cmp::Reverse;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, TryRecvError, channel};
 use std::time::Duration;
 
-const LABEL: &str = "Lay out alike";
+const LABEL: &str = word!("Lay out alike");
 
 /// How long one frame waits for the words of the button. Usual boards need less, the largest half a second.
 const PATIENCE: Duration = Duration::from_millis(8);
@@ -22,14 +23,14 @@ pub(crate) struct Offer {
     version: usize,
     parts: Vec<usize>,
     /// The words of the button, if this one has tracks and there are others that differ from it.
-    words: Option<String>,
+    words: Option<Said>,
     /// Where they come from, as long as they are not there.
-    from: Option<Receiver<Option<String>>>,
+    from: Option<Receiver<Option<Said>>>,
 }
 
 impl Offer {
     /// The words, if they are there by now.
-    fn look(&mut self, patience: Duration) -> Option<String> {
+    fn look(&mut self, patience: Duration) -> Option<Said> {
         match self.from.as_ref().map(|f| f.recv_timeout(patience)) {
             None | Some(Err(RecvTimeoutError::Timeout)) => {}
             Some(words) => (self.words, self.from) = (words.unwrap_or_default(), None),
@@ -40,20 +41,20 @@ impl Offer {
 
 /// The others are being laid out.
 pub(crate) struct Repeating {
-    from: Receiver<Result<(Done, String, Vec<Circuit>), Trouble>>,
+    from: Receiver<Result<(Done, Said, Vec<Circuit>), Trouble>>,
     /// If anything else was changed meanwhile, it counts no more.
     version: usize,
 }
 
 enum Trouble {
     /// Nothing else is wired like it. With what was looked for.
-    Alone(String),
+    Alone(Said),
     Edit(EditError),
 }
 
 /// `CH1`, or `the circuit of U3`.
-fn called(c: &Circuit) -> String {
-    if c.is_sheet { c.name.clone() } else { format!("the circuit of {}", c.name) }
+fn called(c: &Circuit) -> Said {
+    if c.is_sheet { c.name.clone().into() } else { say!("the circuit of {}", c.name) }
 }
 
 fn chosen(doc: &Document) -> Vec<usize> {
@@ -78,7 +79,7 @@ fn others(wiring: &Wiring, parts: &[usize]) -> (Circuit, Vec<Circuit>) {
     (Circuit { parts: set.into_iter().map(Some).collect(), ..source }, found)
 }
 
-fn repeat(board: &Board, parts: &[usize]) -> Result<(Done, String, Vec<Circuit>), Trouble> {
+fn repeat(board: &Board, parts: &[usize]) -> Result<(Done, Said, Vec<Circuit>), Trouble> {
     let roles = Roles::of(board);
     let wiring = Wiring::new(board, &roles);
     let (source, others) = others(&wiring, parts);
@@ -91,7 +92,7 @@ fn repeat(board: &Board, parts: &[usize]) -> Result<(Done, String, Vec<Circuit>)
 }
 
 /// `Lay out 3 others like CH1`, if these parts belong to a circuit with tracks and others are not like it yet.
-fn offer(board: &Board, parts: &[usize]) -> Option<String> {
+fn offer(board: &Board, parts: &[usize]) -> Option<Said> {
     let roles = Roles::of(board);
     let wiring = Wiring::new(board, &roles);
     let all = circuits(&wiring);
@@ -100,12 +101,12 @@ fn offer(board: &Board, parts: &[usize]) -> Option<String> {
     let is_finished = is_begun(board, &source.all().collect::<Vec<_>>());
     let others: Vec<&Circuit> = all[g].iter().enumerate().filter(|(k, _)| *k != c).map(|o| o.1).collect();
     let n = others.len();
-    (is_finished && !are_done(&wiring, source, &others)).then(|| format!("Lay out {n} {} like {}", if n == 1 { "other" } else { "others" }, called(source)))
+    (is_finished && !are_done(&wiring, source, &others)).then(|| say!("Lay out {n} {} like {}", if n == 1 { "other" } else { "others" }, called(source)))
 }
 
 impl App {
     /// What the button under a part says whose circuit is there several times: `Lay out 3 others like CH1`.
-    pub(crate) fn offers_repeat(&mut self) -> Option<String> {
+    pub(crate) fn offers_repeat(&mut self) -> Option<Said> {
         let doc = self.doc.as_ref().filter(|d| !d.is_schematic())?;
         let (parts, version) = (chosen(doc), doc.versions.now());
         if parts.is_empty() {
@@ -139,11 +140,11 @@ impl App {
         }
         self.settle();
         let Some(doc) = self.doc.as_ref().filter(|d| !d.is_schematic()) else {
-            return self.tell("This is for the board: select a part of a finished circuit there".to_owned(), false);
+            return self.tell(say!("This is for the board: select a part of a finished circuit there"), false);
         };
         let parts = chosen(doc);
         if parts.is_empty() {
-            return self.tell("Select a part of the circuit that is finished first".to_owned(), false);
+            return self.tell(say!("Select a part of the circuit that is finished first"), false);
         }
         let (board, version) = (doc.board.clone(), doc.versions.now());
         let (send, from) = channel();
@@ -170,10 +171,10 @@ impl App {
         let (done, like, others) = match done {
             Ok(Ok(done)) => done,
             Ok(Err(Trouble::Alone(name))) => {
-                return self.tell(format!("Nothing else on the board is wired like {name}"), false);
+                return self.tell(say!("Nothing else on the board is wired like {name}"), false);
             }
-            Ok(Err(Trouble::Edit(e))) => return self.tell(format!("The others were not laid out: {e}"), true),
-            Err(_) => return self.tell("The others were not laid out, as something went wrong".to_owned(), true),
+            Ok(Err(Trouble::Edit(e))) => return self.tell(say!("The others were not laid out: {e}"), true),
+            Err(_) => return self.tell(say!("The others were not laid out, as something went wrong"), true),
         };
         let mut nodes: Vec<NodeId> = Vec::new();
         let (mut names, mut why_not, mut is_beside, mut open) = (Vec::new(), Vec::new(), false, 0);
@@ -185,11 +186,11 @@ impl App {
                     is_beside |= spot.place == Place::Beside;
                     open += laid.other_wiring.len() + laid.blocked.len();
                 }
-                Err(why) => why_not.push(format!("{} stays as it is: {why}", copy.name)),
+                Err(why) => why_not.push(say!("{} stays as it is: {why}", copy.name)),
             }
         }
         if names.is_empty() {
-            return self.tell(why_not.join(". "), true);
+            return self.tell(Said::join(why_not, ". "), true);
         }
         doc.take_moved(done.board, LABEL);
         self.after_change();
@@ -197,23 +198,23 @@ impl App {
             let new = doc.with_nodes(&nodes);
             self.select(new);
         }
-        let mut words = format!("{} {} laid out like {like}", listed(&names), is_or_are(names.len()));
+        let mut words = say!("{} {} laid out like {like}", listed(&names), is_or_are(names.len()));
         if is_beside {
-            words += ", beside the board where there is no room";
+            words += say!(", beside the board where there is no room");
         }
-        for why in &why_not {
-            words += &format!(". {why}");
+        for why in why_not.clone() {
+            words += say!(". {why}");
         }
         if done.removed > 0 || open > 0 {
-            let what = if done.removed > 0 { "Tracks that were in the way are gone" } else { "Some tracks are left out, as there is not enough room" };
-            words += &format!(". {what}: {} lays them anew", self.keys_for(Command::Route));
+            let what = if done.removed > 0 { say!("Tracks that were in the way are gone") } else { say!("Some tracks are left out, as there is not enough room") };
+            words += say!(". {what}: {} lays them anew", self.keys_for(Command::Route));
         }
         let undo = self.keys_for(Command::Undo);
-        self.tell(format!("{words}. {undo} takes it back"), !why_not.is_empty());
+        self.tell(say!("{words}. {undo} takes it back"), !why_not.is_empty());
     }
 
     /// The button for it.
-    pub(crate) fn offer_repeat(&mut self, row: Area, words: &str) {
+    pub(crate) fn offer_repeat(&mut self, row: Area, words: impl Say) {
         if self.ui.side_button("lay out others", row, words) {
             self.run(Command::Repeat);
         }

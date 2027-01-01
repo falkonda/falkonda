@@ -26,9 +26,10 @@
 - Neighbours against four lines solved at once: between planes within 2 % at the near end and 0.8 % of the signal at the far end. On outer layers 3 to 5 % at gaps from two widths on, 9 to 13 % at one width.
 - vme-wren: of 132 ways of its DDR4, all 122 with a known limit are open. Its PCI Express is open with either the plug or the SFP cage fitted, and shut with both, as both hang on one line. StickHub: 16 of 16 USB ways open.
 - No eye was compared with a measured one yet.
+- With the files of chip makers in place of usual values: [chip-signal-models](chip-signal-models.md).
 
 ## Not in it
-Jitter and noise of the chips, equalizers in receivers, holes beside holes, and tracks on the next signal layer without a plane between. Where a track has no plane at all, it is taken for one of 90 Ω, and the length of that is told.
+Jitter and noise of the chips (also with a model of the maker), equalizers in receivers, holes beside holes, and tracks on the next signal layer without a plane between. Where a track has no plane at all, it is taken for one of 90 Ω, and the length of that is told.
 
 ## Good to know
 - What materials lose at each frequency, and what rough copper adds, is in [exact-pairs](exact-pairs.md) with its measurements.

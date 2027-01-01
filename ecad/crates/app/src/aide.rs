@@ -474,7 +474,7 @@ impl App {
         };
         // It is tried once for each design, not with every picture.
         self.aide.is_for = Some(is_for);
-        self.aide.trouble = done.err().map(|e| crate::unread::unwritten(&e));
+        self.aide.trouble = done.err().map(|e| crate::unread::unwritten(&e).into());
     }
 
     pub(crate) fn look_at_aide(&mut self) {

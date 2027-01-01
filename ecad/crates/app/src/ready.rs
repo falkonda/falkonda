@@ -1,6 +1,7 @@
 //! The sign in the bar that a new version of the app is ready, and what hangs from it. It says so once, and a person decides.
 //! All there is to know about new versions is on their page, `newer.rs`.
 
+use ecad_say::{Said, say};
 use crate::app::{App, Command};
 use crate::icons::Icon;
 use crate::input::Key;
@@ -51,13 +52,13 @@ impl App {
     }
 
     /// What is under way, if a restart would end it.
-    pub fn at_work(&self) -> Option<&'static str> {
+    pub fn at_work(&self) -> Option<Said> {
         if self.is_making_whole() {
-            Some("Your board is still being made. A restart ends that.")
+            Some(say!("Your board is still being made. A restart ends that."))
         } else if self.auto.is_busy() || self.is_routing() {
-            Some("The autorouter is still at work. A restart ends that.")
+            Some(say!("The autorouter is still at work. A restart ends that."))
         } else if self.is_searching_layouts() {
-            Some("Layouts are still being searched. A restart ends that.")
+            Some(say!("Layouts are still being searched. A restart ends that."))
         } else {
             None
         }
@@ -68,7 +69,7 @@ impl App {
     pub(crate) fn ready_sign(&mut self, row: &mut Area, is_enough: impl Fn(&mut App, f32) -> bool) {
         self.ready.place = Area::default();
         let Some(version) = self.ready.shown else { return };
-        let words = format!("New version {version}");
+        let words = say!("New version {version}");
         let style = text(theme::BODY, theme::TEXT).medium();
         let full = 26.0 + self.ui.width(&words, style) + 10.0;
         if !self.ready.is_held {
@@ -104,7 +105,7 @@ impl App {
         if self.ui.side_button("ready", place, "") {
             self.ready.is_open = true;
         }
-        let words = format!("New version {version}");
+        let words = say!("New version {version}");
         let style = text(theme::BODY, theme::TEXT).medium();
         let w = 24.0 + self.ui.width(&words, style);
         let mut inner = Area { x: place.x + ((place.w - w) / 2.0).round(), w, ..place };
@@ -114,9 +115,9 @@ impl App {
     }
 
     /// The words of the hint below the sign, which has a command, but says more than its name.
-    pub(crate) fn ready_words(&self, under: Area) -> Option<String> {
+    pub(crate) fn ready_words(&self, under: Area) -> Option<Said> {
         let version = self.ready.shown.filter(|_| under == self.ready.place)?;
-        Some(format!("{} {version} is ready", crate::NAME))
+        Some(say!("{} {version} is ready", crate::NAME))
     }
 
     /// What hangs from the sign while it is open.
@@ -135,18 +136,19 @@ impl App {
         let quiet = text(theme::BODY, theme::QUIET);
         let w = WIDE.min(window.w - 12.0);
         let room = w - 32.0;
-        let news: Vec<Vec<String>> = self.ready.news.clone().iter().map(|l| {
+        let news: Vec<Vec<Said>> = self.ready.news.clone().iter().map(|l| {
             let words = l.trim_start_matches('•').trim();
             self.ui.wrapped(words, room - 14.0, 3, body)
         }).collect();
         let lines: usize = news.iter().map(Vec::len).sum();
         let busy = self.at_work();
+        let is_busy = busy.is_some();
         let calm = match self.doc {
-            Some(_) => "Your design opens again. You are asked first about what is not saved.",
-            None => "Falkonda opens again in a moment.",
+            Some(_) => say!("Your design opens again. You are asked first about what is not saved."),
+            None => say!("Falkonda opens again in a moment."),
         };
         // As high for both, so that the buttons stay under the pointer when the work ends.
-        let most = self.ui.wrapped(calm, room, 3, quiet).len();
+        let most = self.ui.wrapped(&calm, room, 3, quiet).len();
         let fate = self.ui.wrapped(busy.unwrap_or(calm), room, 3, quiet);
         let most = most.max(fate.len());
         let list = if lines == 0 { 0.0 } else { lines as f32 * LINE + (news.len() - 1) as f32 * 4.0 + 10.0 };
@@ -162,7 +164,7 @@ impl App {
         let mut rest = area.inset(16.0, 0.0);
         rest.cut_top(14.0);
         let title = text(theme::TITLE, theme::TEXT).semibold();
-        self.ui.text(rest.cut_top(24.0), Side::Left, &format!("{} {version} is ready", crate::NAME), title);
+        self.ui.text(rest.cut_top(24.0), Side::Left, &say!("{} {version} is ready", crate::NAME), title);
         rest.cut_top(6.0);
         let mut foot = rest;
         foot.cut_bottom(16.0);
@@ -181,24 +183,24 @@ impl App {
         if lines > 0 {
             rest.cut_top(10.0);
         }
-        let label = if lines > 0 { "All that is new" } else { "What is new" };
-        let wide = self.ui.width(label, body.medium());
+        let label = if lines > 0 { say!("All that is new") } else { say!("What is new") };
+        let wide = self.ui.width(&label, body.medium());
         let place = Area { w: wide + 30.0, x: rest.x - 8.0, ..rest.cut_top(26.0) };
         let all = self.ui.button("all that is new", place, "", false);
         let mut inner = place.inset(8.0, 0.0);
         self.ui.text(inner.cut_left(wide + 2.0), Side::Left, label, body.medium());
         self.ui.icon(inner.cut_left(12.0), Icon::After, 11.0, theme::TEXT);
         rest.cut_top(8.0);
-        let style = if busy.is_some() { text(theme::BODY, theme::WARNING) } else { quiet };
+        let style = if is_busy { text(theme::BODY, theme::WARNING) } else { quiet };
         for line in &fate {
             self.ui.text(rest.cut_top(LINE), Side::Left, line, style);
         }
 
-        let label = "Restart and update";
-        let wide = self.ui.width(label, body.semibold()) + 32.0;
+        let label = say!("Restart and update");
+        let wide = self.ui.width(&label, body.semibold()) + 32.0;
         let restart = self.ui.main_button(label, foot.cut_right(wide)) || go;
         foot.cut_right(8.0);
-        let later = self.ui.side_button("later", foot.cut_right(72.0), "Later");
+        let later = self.ui.side_button("later", foot.cut_right(72.0), say!("Later"));
         if later {
             self.ready.later = Some(version);
         }

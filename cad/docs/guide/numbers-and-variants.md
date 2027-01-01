@@ -13,6 +13,8 @@ If the same number counts in several places, name it once.
 3. Type its value and press `Enter`.
 4. In a step click a number and type `wall`, or `wall*2+1`.
 
+![A number gets a name, and everything that uses it follows](images/numbers/parameter.webp)
+
 Quicker: click a number with the right button and choose **Make it a parameter**.
 
 Change `wall`, and everything that uses it follows. Point at a parameter to see what uses it.

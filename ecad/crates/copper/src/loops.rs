@@ -247,6 +247,13 @@ impl Picture<'_> {
         })
     }
 
+    /// What the areas of a net hold over ground, in farads.
+    pub fn farads(&self, grounds: &Grounds, net: NetId) -> f64 {
+        let Some(plan) = self.plan(net) else { return 0.0 };
+        let layers = self.joints(&plan, Fine::Side(SIDE)).layers;
+        plates::plates(&self.stack, grounds, &layers, 1).iter().map(|p| p.0.farads).sum()
+    }
+
     fn solve_loops(
         &self,
         grounds: &Grounds,

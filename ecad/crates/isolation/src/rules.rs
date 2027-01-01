@@ -281,5 +281,5 @@ pub fn keep(board: &Board, path: &Path) -> io::Result<()> {
     }
     ecad_project::change_file(path, |json| ecad_classes::set_classes(json, &is_ours, classes, patterns))?;
     let new = ecad_classes::set_block(old.as_deref(), MARKS, rules).filter(|new| Some(new) != old.as_ref());
-    new.map_or(Ok(()), |new| ecad_sexpr::save(file, new))
+    new.map_or(Ok(()), |new| ecad_save::write(file, new))
 }

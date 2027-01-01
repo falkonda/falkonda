@@ -7,7 +7,7 @@ use super::junction::{
 use super::{Device, Setup};
 use crate::matrix::Complex;
 use crate::state::{Goal, Phase, Sim, SmallSignal, State};
-use ecad_spice::Element;
+use ecad_spice::{Element, Settings};
 
 const DRAIN: usize = 0;
 const GATE: usize = 1;
@@ -25,16 +25,32 @@ const CHARGE_BODY: usize = 6;
 /// A junction between the body and the drain or the source.
 struct Side {
     saturation: f64,
-    critical: f64,
     bottom: Depletion,
     wall: Depletion,
 }
 
+/// The inner nodes of a MOSFET, and how their voltages move from one iteration to the next.
+pub struct Ports {
+    /// Nodes behind the resistances.
+    pub drain: usize,
+    pub source: usize,
+    /// Three states for the voltages of gate, drain and body from the source.
+    pub state: State,
+    pub off: bool,
+    /// Voltages of drain, gate and body for the start.
+    pub start: [Option<f64>; 3],
+    /// Voltages of gate, drain and body for the first iteration.
+    pub guess: [f64; 3],
+    /// The threshold at the last voltages.
+    pub threshold: f64,
+    pub vt: f64,
+    /// Of the junctions at source and drain.
+    pub critical: [f64; 2],
+}
+
 pub struct Mosfet {
     block: Block,
-    /// Nodes behind the resistances.
-    drain: usize,
-    source: usize,
+    ports: Ports,
     channel: Channel,
     vt: f64,
     /// At the source, then at the drain.
@@ -44,14 +60,9 @@ pub struct Mosfet {
     /// Capacitances from the gate to source, drain and body that never change.
     overlap: [f64; 3],
     oxide: f64,
-    /// The threshold at the last voltages.
-    threshold: f64,
     state: State,
     /// Charges of the gate to source, drain and body.
     charges: [State; 3],
-    off: bool,
-    /// Voltages of drain, gate and body for the start.
-    start: [Option<f64>; 3],
     small: Small,
 }
 
@@ -72,7 +83,8 @@ impl Mosfet {
         let sign = if kind == "pmos" { -1.0 } else { 1.0 };
         let warmth = Warmth::new(setup.temperature_of(settings), setup.nominal_temperature(model));
         let options = setup.options;
-        let sizes = [settings.or("l", options.mos_length), settings.or("w", options.mos_width)];
+        let size = |name, usual| settings.or(name, model.or(name, usual));
+        let sizes = [size("l", options.mos_length), size("w", options.mos_width)];
 
         let potential = model.or("pb", 0.8);
         let bulk = warmth.potential(potential);
@@ -100,7 +112,6 @@ impl Mosfet {
             let default_wall = if level == 1 { 0.5 } else { 0.33 };
             Side {
                 saturation,
-                critical: critical_voltage(warmth.vt, count * saturation),
                 bottom: layer(bottom, model.or("mj", 0.5)),
                 wall: layer(wall, model.or("mjsw", default_wall)),
             }
@@ -133,8 +144,18 @@ impl Mosfet {
         let state = setup.states(CHARGE_BODY + 4);
         Ok(Mosfet {
             block,
-            drain,
-            source,
+            ports: Ports {
+                drain,
+                source,
+                state,
+                off: settings.flag("off"),
+                start: Ports::start(settings),
+                guess: [channel.threshold, 0.0, -1.0],
+                threshold: 0.0,
+                vt: warmth.vt,
+                critical: [0, 1]
+                    .map(|at: usize| critical_voltage(warmth.vt, count * sides[at].saturation)),
+            },
             vt: warmth.vt,
             sides,
             series,
@@ -145,25 +166,51 @@ impl Mosfet {
             ],
             oxide: channel.oxide * channel.length * channel.width,
             channel,
-            threshold: 0.0,
             state,
             charges: [setup.charge(), setup.charge(), setup.charge()],
-            off: settings.flag("off"),
-            start: [
-                initial(settings, 0, "icvds"),
-                initial(settings, 1, "icvgs"),
-                initial(settings, 2, "icvbs"),
-            ],
             small: Small::default(),
         })
     }
 
+    /// The channel's current from drain to source, seen from where the voltage is lower.
+    fn channel(&self, [gs, ds, bs]: [f64; 3]) -> (Flow, [usize; 2], [f64; 3]) {
+        if ds >= 0.0 {
+            (self.channel.at(gs, ds, bs), [self.ports.drain, self.ports.source], [gs, ds, bs])
+        } else {
+            let turned = [gs - ds, -ds, bs - ds];
+            let flow = self.channel.at(turned[0], turned[1], turned[2]);
+            (flow, [self.ports.source, self.ports.drain], turned)
+        }
+    }
+
+    /// Half of the gate's capacitances to source, drain and body that change with the voltages.
+    fn halves(&self, flow: &Flow, [gate, across, _]: [f64; 3], is_turned: bool) -> [f64; 3] {
+        let [near, far, body] = meyer(
+            gate - flow.threshold,
+            across,
+            flow.saturation,
+            self.channel.potential,
+            self.oxide,
+        );
+        if is_turned { [far, near, body] } else { [near, far, body] }
+    }
+}
+
+impl Ports {
+    /// The voltages from `ic=`.
+    pub fn start(settings: &Settings) -> [Option<f64>; 3] {
+        [
+            initial(settings, 0, "icvds"),
+            initial(settings, 1, "icvgs"),
+            initial(settings, 2, "icvbs"),
+        ]
+    }
+
     /// The voltages of gate, drain and body from the source.
-    fn voltages(&self, sim: &mut Sim) -> [f64; 3] {
+    pub fn voltages(&self, block: &Block, sim: &mut Sim) -> [f64; 3] {
         let state = self.state;
-        let solved = |sim: &Sim| {
-            [GATE, self.drain, BODY].map(|node| self.block.voltage(sim, node, self.source))
-        };
+        let solved =
+            |sim: &Sim| [GATE, self.drain, BODY].map(|node| block.voltage(sim, node, self.source));
         match sim.phase {
             Phase::SmallSignal => solved(sim),
             Phase::First => [GS, DS, BS].map(|at| sim.last(state + at)),
@@ -172,15 +219,12 @@ impl Mosfet {
                 sim.unsettled = true;
                 let is_initial = sim.use_initial && sim.goal == Goal::Start;
                 let given = |place: usize, node: usize| match self.start[place] {
-                    Some(voltage) => self.block.sign * voltage,
-                    None if is_initial => self.block.voltage(sim, node, SOURCE),
+                    Some(voltage) => block.sign * voltage,
+                    None if is_initial => block.voltage(sim, node, SOURCE),
                     None => 0.0,
                 };
                 let voltages = [given(1, GATE), given(0, DRAIN), given(2, BODY)];
-                if voltages == [0.0; 3] && !is_initial {
-                    return [self.channel.threshold, 0.0, -1.0];
-                }
-                voltages
+                if voltages == [0.0; 3] && !is_initial { self.guess } else { voltages }
             }
             phase => {
                 let new = if phase == Phase::Predict {
@@ -202,36 +246,19 @@ impl Mosfet {
         let [old_gs, old_ds, old_bs] = [GS, DS, BS].map(|at| sim.states[0][self.state + at]);
         let bd = bs - ds;
         let [gs, ds] = limit(gs, ds, old_gs, old_ds, self.threshold);
-        let [at_source, at_drain] = &self.sides;
+        let [at_source, at_drain] = self.critical;
         if ds >= 0.0 {
-            [gs, ds, sim.limit_junction(bs, old_bs, self.vt, at_source.critical)]
+            [gs, ds, sim.limit_junction(bs, old_bs, self.vt, at_source)]
         } else {
-            let bd = sim.limit_junction(bd, old_bs - old_ds, self.vt, at_drain.critical);
-            [gs, ds, bd + ds]
+            [gs, ds, sim.limit_junction(bd, old_bs - old_ds, self.vt, at_drain) + ds]
         }
     }
 
-    /// The channel's current from drain to source, seen from where the voltage is lower.
-    fn channel(&self, [gs, ds, bs]: [f64; 3]) -> (Flow, [usize; 2], [f64; 3]) {
-        if ds >= 0.0 {
-            (self.channel.at(gs, ds, bs), [self.drain, self.source], [gs, ds, bs])
-        } else {
-            let turned = [gs - ds, -ds, bs - ds];
-            let flow = self.channel.at(turned[0], turned[1], turned[2]);
-            (flow, [self.source, self.drain], turned)
+    /// Remembers the voltages for the next iteration.
+    pub fn keep(&self, sim: &mut Sim, voltages: [f64; 3]) {
+        for (at, voltage) in [GS, DS, BS].into_iter().zip(voltages) {
+            *sim.now(self.state + at) = voltage;
         }
-    }
-
-    /// Half of the gate's capacitances to source, drain and body that change with the voltages.
-    fn halves(&self, flow: &Flow, [gate, across, _]: [f64; 3], is_turned: bool) -> [f64; 3] {
-        let [near, far, body] = meyer(
-            gate - flow.threshold,
-            across,
-            flow.saturation,
-            self.channel.potential,
-            self.oxide,
-        );
-        if is_turned { [far, near, body] } else { [near, far, body] }
     }
 }
 
@@ -271,10 +298,11 @@ fn meyer(over: f64, across: f64, saturation: f64, potential: f64, oxide: f64) ->
 
 impl Device for Mosfet {
     fn load(&mut self, sim: &mut Sim) {
-        let voltages = self.voltages(sim);
+        let voltages = self.ports.voltages(&self.block, sim);
+        let (drain, source) = (self.ports.drain, self.ports.source);
         let [gs, ds, bs] = voltages;
         let (flow, path, seen) = self.channel(voltages);
-        self.threshold = flow.threshold;
+        self.ports.threshold = flow.threshold;
         let is_turned = ds < 0.0;
         let state = self.state;
         self.block.clear();
@@ -290,7 +318,7 @@ impl Device for Mosfet {
             ],
         );
 
-        let ends = [(self.source, bs), (self.drain, bs - ds)];
+        let ends = [(source, bs), (drain, bs - ds)];
         for (place, (node, voltage)) in ends.into_iter().enumerate() {
             let side = &self.sides[place];
             let (mut current, mut slope) = conduction(voltage, self.vt, side.saturation);
@@ -318,7 +346,7 @@ impl Device for Mosfet {
         let [last_gs, last_ds, last_bs] = [GS, DS, BS].map(|at| sim.last(state + at));
         let gate = [gs, gs - ds, gs - bs];
         let last = [last_gs, last_gs - last_ds, last_gs - last_bs];
-        for (at, node) in [self.source, self.drain, BODY].into_iter().enumerate() {
+        for (at, node) in [source, drain, BODY].into_iter().enumerate() {
             let before = match sim.goal {
                 Goal::Transient => sim.last(state + HALF + at),
                 _ => halves[at],
@@ -329,14 +357,12 @@ impl Device for Mosfet {
             self.block.flow([GATE, node], current, &[([GATE, node], slope, gate[at])]);
             *sim.now(state + HALF + at) = halves[at];
         }
-        for (at, voltage) in [(GS, gs), (DS, ds), (BS, bs)] {
-            *sim.now(state + at) = voltage;
+        self.ports.keep(sim, voltages);
+        if drain != DRAIN {
+            self.block.conduct(DRAIN, drain, self.series[0]);
         }
-        if self.drain != DRAIN {
-            self.block.conduct(DRAIN, self.drain, self.series[0]);
-        }
-        if self.source != SOURCE {
-            self.block.conduct(SOURCE, self.source, self.series[1]);
+        if source != SOURCE {
+            self.block.conduct(SOURCE, source, self.series[1]);
         }
         self.block.load(sim);
     }
@@ -370,7 +396,7 @@ impl Device for Mosfet {
 impl Mosfet {
     /// The currents for small signals.
     fn flows(&self, sim: &Sim, mut add: impl FnMut([usize; 2], [usize; 2], f64, f64)) {
-        let (drain, source) = (self.drain, self.source);
+        let (drain, source) = (self.ports.drain, self.ports.source);
         let is_turned = self.block.voltage(sim, drain, source) < 0.0;
         let path = if is_turned { [source, drain] } else { [drain, source] };
         let [gate_on, drain_on, body_on] = self.small.channel;

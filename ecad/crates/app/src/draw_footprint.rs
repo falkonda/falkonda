@@ -842,7 +842,7 @@ impl PadDesk {
             (m[0] + off(corner[0], a.x, a.w, width)).round() as i32,
             (m[1] + off(corner[1], a.y, a.h, height)).round() as i32,
         );
-        let view = View { center, scale: k, flipped: false, width, height, thinnest: 1.0 };
+        let view = View { center, scale: k, flipped: false, turns: 0, width, height, thinnest: 1.0 };
         let paints = seen.doc.paints(false);
         let paints = paints.iter().map(|p| Paint { color: theme::paint(p.surface), ..*p }).collect();
         Some(gpu::Sample { view, corner, paints })
@@ -1983,7 +1983,7 @@ impl App {
         let added = match store.add(&found, same) {
             Ok(added) => added.into_iter().next(),
             Err(e) => {
-                desk.why = Some(format!("It could not be saved: {}", crate::unread::unwritten(&e)));
+                desk.why = Some(format!("It could not be saved: {}", crate::unread::unwritten(&e).english()));
                 return;
             }
         };

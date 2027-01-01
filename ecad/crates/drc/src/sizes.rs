@@ -187,6 +187,8 @@ fn ring<'a>(
     });
 }
 
+const MOST_NEAR: usize = 100;
+
 /// The narrowest part of the copper around a pad's hole. `others` are the pads with the same
 /// number, which can add copper or take it away with their holes.
 fn pad_ring(site: &Site, item: Item, p: &Pad, others: &[Item], limit: &Limit, layer: Layer) -> Nm {
@@ -213,7 +215,10 @@ fn pad_ring(site: &Site, item: Item, p: &Pad, others: &[Item], limit: &Limit, la
     let bounds = |i: Item| site.outlines.shape_with(i, layer, true).bounds();
     let own = bounds(item);
     let is_near = |i: &&Item| i.layers(site.board).contains(layer) && own.touches(&bounds(**i));
-    let near: Vec<Item> = others.iter().filter(is_near).copied().collect();
+    let mut near: Vec<Item> = others.iter().filter(is_near).copied().collect();
+    // Only pads that touch can change anything. A damaged file can have thousands in one place.
+    near.truncate(MOST_NEAR);
+    let others = if others.len() > MOST_NEAR { &near } else { others };
     let covers = |i: &Item| {
         let r = bounds(*i);
         r.contains(own.min) && r.contains(own.max)

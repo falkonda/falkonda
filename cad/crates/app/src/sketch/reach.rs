@@ -65,7 +65,7 @@ impl Reach {
     }
 }
 /// Says that sizes went which made no sense any more.
-fn lost(a: &mut App, n: usize) { if n > 0 { a.tell(&if n == 1 { "One rule or size of the old end is gone".to_string() } else { format!("{n} rules and sizes of the old end are gone") }, App::undo_act()); } }
+fn lost(a: &mut App, n: usize) { if n > 0 { a.tell(&if n == 1 { "One constraint or dimension of the old end is gone".to_string() } else { format!("{n} constraints and dimensions of the old end are gone") }, App::undo_act()); } }
 
 impl Halve {
     pub fn away(&mut self, a: &mut App) { self.at = None; if let Some(s) = a.session_mut() { (s.hot, s.word) = (None, None); } }
