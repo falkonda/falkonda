@@ -132,7 +132,7 @@ ecad ibis board.kicad_pcb --chips slow             # then `ecad eye` and `ecad e
 
 Falkonda never runs programs that come with such files (AMI). It reads the rest and says so.
 
-This comes with the version after 0.8.0.
+This comes with the version after 0.8.1.
 
 ## Remarks
 

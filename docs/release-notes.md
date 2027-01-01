@@ -9,7 +9,11 @@ Circuit boards and the parts around them are in one window now: draw a schematic
 
 An older version finds this one by itself.
 
-## New since 0.7.0
+## New since 0.8.0
+
+- **Shared part libraries of a team open on Windows.** In 0.8.0 they ended in "Access is denied". On Linux they always worked.
+
+## New in 0.8.0
 
 - **The whole product runs before it exists:** the real program on the board turns its motors, and the parts of the assembly move, push each other and fall. Press "Simulate" in an assembly.
 - **Milling:** press "Mill it" beside a part. Falkonda proposes tools and steps, writes the G-code, and shows in a simulation what would go wrong.

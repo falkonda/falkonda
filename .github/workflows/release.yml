@@ -16,6 +16,9 @@ env:
   CARGO_BUILD_JOBS: 2
 
 jobs:
+  boards:
+    uses: ./.github/workflows/boards.yml
+
   linux:
     runs-on: ubuntu-24.04
     timeout-minutes: 350
@@ -145,7 +148,7 @@ jobs:
           if (Test-Path "$env:LOCALAPPDATA\Programs\Falkonda") { Get-ChildItem -Recurse "$env:LOCALAPPDATA\Programs\Falkonda"; exit 1 }
 
   draft:
-    needs: [linux, try]
+    needs: [boards, linux, try]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
