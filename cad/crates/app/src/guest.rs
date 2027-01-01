@@ -288,7 +288,7 @@ fn size_of(r: Rect, k: f32) -> Size { Size { w: (r.w * k).round().max(1.0) as u3
 
 /// Hands and keys on their way to a guest.
 impl Front {
-    fn guest_open(&self) -> bool { self.app.guests.here.is_some() && !self.app.guest_covered() }
+    pub fn guest_open(&self) -> bool { self.app.guests.here.is_some() && !self.app.guest_covered() }
     /// Gives it to the guest in front.
     pub fn guest(&mut self, i: Input) { if let Some(s) = self.app.guests.here_mut() { s.guest.input(i); self.stale = true; } }
     /// The pointer moved. What lies in the room of a guest is its own, and so is a drag that began there.

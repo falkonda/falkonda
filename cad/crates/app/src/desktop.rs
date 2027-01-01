@@ -52,7 +52,9 @@ pub fn listen(on: impl Fn(Asks) + Send + 'static) {
     };
     let _ = std::thread::Builder::new().name("desktop".into()).spawn(run);
 }
-#[cfg(not(target_os = "linux"))]
+#[cfg(target_os = "macos")]
+pub fn listen(on: impl Fn(Asks) + Send + 'static) { on(crate::mac::asks()); }
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
 pub fn listen(_: impl Fn(Asks) + Send + 'static) {}
 
 /// A message of the desktop, for when there is no window that could say it.
@@ -62,9 +64,9 @@ pub fn message(title: &str, text: &str) {
     use zbus::zvariant::Value;
     let _ = zbus::blocking::Connection::session().and_then(|c| c.call_method(Some("org.freedesktop.Notifications"), "/org/freedesktop/Notifications", Some("org.freedesktop.Notifications"), "Notify", &(crate::who().name, 0u32, crate::who().id, title, text, Vec::<&str>::new(), HashMap::<&str, Value<'_>>::new(), -1i32)).map(|_| ()));
 }
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 pub fn message(title: &str, text: &str) { rfd::MessageDialog::new().set_level(rfd::MessageLevel::Error).set_title(title).set_description(text).show(); }
-#[cfg(not(any(target_os = "linux", windows)))]
+#[cfg(not(any(target_os = "linux", windows, target_os = "macos")))]
 pub fn message(_: &str, _: &str) {}
 
 #[cfg(test)]

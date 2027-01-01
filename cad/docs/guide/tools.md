@@ -120,7 +120,7 @@ Material, weight, colours and **Checks** are on the [same page](look-and-check.m
 
 ## Names in the version before
 
-These guides show the version that comes next. Some tools have another name in 0.7.0, and some are not there yet. The work is the same, and `Ctrl K` finds
+These guides go by version 0.8.0. Some tools have another name in 0.7.0, and some are not there. The work is the same, and `Ctrl K` finds
 them by both names.
 
 | Here | In 0.7.0 |
@@ -132,6 +132,6 @@ them by both names.
 | Stitch, Ruled surface | Sew, Strip |
 | Box, Sphere, Torus | Block, Ball, Ring |
 | Construction line and Dimension in a sketch | Helper line, Size |
-| Offset face, Split face, Bridge curve, Intersection curve | not there yet |
-| Simulate in an assembly, and milling | not there yet |
-| Go on along smooth edges | not there yet |
+| Offset face, Split face, Bridge curve, Intersection curve | not there |
+| Simulate in an assembly, and milling | not there |
+| Go on along smooth edges | not there |
