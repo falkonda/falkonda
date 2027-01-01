@@ -154,7 +154,7 @@ impl App {
         if let (Some(folder), false) = (folder, code.is_empty()) {
             let write = || {
                 std::fs::create_dir_all(&folder)?;
-                code.iter().try_for_each(|f| ecad_save::write(folder.join(&f.name), &f.text))
+                ecad_save::write_all(&code.iter().map(|f| (folder.join(&f.name), &f.text)).collect::<Vec<_>>())
             };
             write().map_err(|e: std::io::Error| crate::unread::unwritten(&e))?;
         }

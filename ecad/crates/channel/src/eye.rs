@@ -801,9 +801,9 @@ fn side_by_side(advisor: &Advisor, signals: &[Signal], layer: usize, a: &Strip, 
     if length < 1000.0 || other < 1000.0 {
         return Vec::new();
     }
-    let (x, y) = (f64::from(to.x - from.x) / length, f64::from(to.y - from.y) / length);
+    let (x, y) = ((f64::from(to.x) - f64::from(from.x)) / length, (f64::from(to.y) - f64::from(from.y)) / length);
     let place = |p: Pt| {
-        let (dx, dy) = (f64::from(p.x - from.x), f64::from(p.y - from.y));
+        let (dx, dy) = ((f64::from(p.x) - f64::from(from.x)), (f64::from(p.y) - f64::from(from.y)));
         (dx * x + dy * y, dx * y - dy * x)
     };
     let (start, end) = (place(there), place(back));

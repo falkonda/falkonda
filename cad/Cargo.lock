@@ -1658,6 +1658,8 @@ dependencies = [
  "ecad-edit",
  "ecad-geom",
  "ecad-intent",
+ "ecad-lamp",
+ "ecad-pattern",
  "ecad-poly",
  "ecad-project",
  "ecad-repeat",
@@ -1991,9 +1993,12 @@ dependencies = [
  "ecad-heat",
  "ecad-intent",
  "ecad-isolation",
+ "ecad-lamp",
  "ecad-library",
+ "ecad-metal",
  "ecad-panel",
  "ecad-paper",
+ "ecad-pattern",
  "ecad-poly",
  "ecad-project",
  "ecad-repeat",
@@ -2118,6 +2123,21 @@ name = "ecad-keys"
 version = "0.2.0"
 
 [[package]]
+name = "ecad-lamp"
+version = "0.2.0"
+dependencies = [
+ "ecad-board",
+ "ecad-geom",
+ "ecad-pattern",
+ "ecad-poly",
+ "ecad-roles",
+ "ecad-rules",
+ "ecad-sexpr",
+ "ecad-shape",
+ "rayon",
+]
+
+[[package]]
 name = "ecad-legacy"
 version = "0.2.0"
 dependencies = [
@@ -2149,6 +2169,22 @@ dependencies = [
  "num-bigint",
  "sha1",
  "sha2 0.10.9",
+]
+
+[[package]]
+name = "ecad-metal"
+version = "0.2.0"
+dependencies = [
+ "ecad-board",
+ "ecad-classes",
+ "ecad-draft",
+ "ecad-drc",
+ "ecad-geom",
+ "ecad-isolation",
+ "ecad-roles",
+ "ecad-rules",
+ "ecad-sexpr",
+ "ecad-shape",
 ]
 
 [[package]]
@@ -2203,6 +2239,16 @@ dependencies = [
  "ecad-scene",
  "ecad-schematic",
  "flate2",
+]
+
+[[package]]
+name = "ecad-pattern"
+version = "0.2.0"
+dependencies = [
+ "ecad-board",
+ "ecad-geom",
+ "ecad-poly",
+ "ecad-roles",
 ]
 
 [[package]]

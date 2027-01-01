@@ -1463,3 +1463,12 @@ nor $T'3~2,^$T'-2~-3>VOUT|OUT|OUTPUT
 = LM134 LM234 LM334
 ~ how its current grows with the temperature
 flow V+ R min(max(20*(0.0677-([R]-[V-])),0),0.01)*min(max([V+]-[V-],0),1)
+
+# Sends a current through lights that a resistor sets, 50 mA with 12 kOhm. See `sinks.txt`.
+= BCR430
+~ what it takes itself, and that it gives less when it gets hot
+on VS 4
+rail v VS GND
+stage 0.5 0 5 100
+gives REXT|RS 0.5
+flow OUT GND min(1200*i[REXT|RS],0.1)*min(max(([OUT]-[GND])/(0.001+3240*i[REXT|RS]),0),1)

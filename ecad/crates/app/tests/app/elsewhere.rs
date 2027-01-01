@@ -148,3 +148,23 @@ fn who_sees_all_goes_on_to_see_all_while_it_grows() {
     assert_eq!(format!("{before:?}"), format!("{:?}", p.app.camera.view()));
     std::fs::remove_dir_all(file.parent().unwrap().parent().unwrap()).unwrap();
 }
+
+#[test]
+fn a_design_whose_file_was_destroyed_can_be_saved() {
+    for kind in ["kicad_sch", "kicad_pcb"] {
+        let file = project(&format!("destroyed-{kind}")).with_extension(kind);
+        let mut p = Person::at(Document::open(&file).unwrap());
+        let whole = std::fs::read_to_string(&file).unwrap();
+        std::fs::write(&file, &whole[..whole.len() / 2]).unwrap();
+        p.waits_until("one is told", |p| p.app.notice.as_ref().is_some_and(|n| n.error));
+        // Only the window has it now.
+        assert!(p.doc().is_unsaved());
+        p.command('s');
+        p.waits_until("one is asked", |p| p.app.question.is_some());
+        p.clicks_button("Save anyway");
+        p.waits_until("it is saved", |p| !p.doc().is_unsaved());
+        let words = |text: &str| text.split_whitespace().collect::<String>();
+        assert_eq!(words(&std::fs::read_to_string(&file).unwrap()), words(&whole));
+        std::fs::remove_dir_all(file.parent().unwrap().parent().unwrap()).unwrap();
+    }
+}
