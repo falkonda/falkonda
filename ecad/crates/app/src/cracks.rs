@@ -453,7 +453,7 @@ fn sums_up(joints: &Joints, how: &Use, rows: &[Row]) -> Said {
         let (name, early_says, half) = (name(first), full(early), full(half));
         out.push(match early >= MOST_FALLS {
             true => say!("Falls from {metres} m crack nothing."),
-            false => say!("When it falls from {metres} m, {name} cracks first: on 1 of 100 boards after {early_says}, on half of them after {half}."),
+            false => say!("When it falls flat on a hard floor from {metres} m, {name} cracks first: on 1 of 100 boards after {early_says}, on half of them after {half}."),
         });
     }
     if out.is_empty() {
@@ -684,7 +684,7 @@ impl Page {
             says(ui, inner, y, say!("It gets {degrees:.0} °C warmer and colder {a_year:.0} times a year, and parts that make warmth more than that."), theme::QUIET);
         }
         if how.fall.is_some() {
-            says(ui, inner, y, say!("It falls flat on a hard floor, with nothing soft around it: the hardest case. Right beside a screw the number is on the short side."), theme::QUIET);
+            says(ui, inner, y, say!("A fall is taken as the hardest one: flat on a hard floor, held stiffly at its screws, with nothing soft around it. In a case it bears more."), theme::QUIET);
         }
         let beyond = joints.beyond();
         if !beyond.is_empty() {

@@ -43,9 +43,9 @@ Within a factor of two: **51 of 66**. 11 are too short, 4 too long. The tests fa
 
 Where one may be off, it is rather too short. What to know:
 
-- **Right beside a screw** the number for a fall is on the short side: the plate is clamped rigidly there, a real screw gives a
-  little. From 5 to 7 mm the stress falls by a quarter here and by more than 30 % in Dhiman's calculation (ECTC 2009). Nothing
-  was found for nearer than 3 mm.
+- **Beside a screw** the board is stretched nearly as much as Fan and Ranouta calculated and measured: 4,500 millionths instead of
+  5,000, and in the middle 2,500 instead of 3,100. The life there is still on the short side, as a fall first presses these
+  joints together and pulls only when the board swings back. Nothing was found for nearer than 3 mm.
 - A board without two screw holes is taken as held at its two shorter sides, and the page says so. Clips, rails and a case that
   holds it at its edge are not known.
 - A case, foam or a fall on an edge make a fall softer. Not counted.
