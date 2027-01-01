@@ -1537,6 +1537,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-debug"
+version = "0.2.0"
+dependencies = [
+ "ecad-bench",
+ "ecad-board",
+ "ecad-intent",
+ "ecad-roles",
+ "ecad-rules",
+ "flate2",
+]
+
+[[package]]
 name = "ecad-diff"
 version = "0.2.0"
 dependencies = [

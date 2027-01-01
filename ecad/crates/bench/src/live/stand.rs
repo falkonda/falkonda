@@ -126,6 +126,12 @@ impl Live {
         Ok(())
     }
 
+    /// Where a debugger may write a program to: the begin of its flash, and how many bytes. None if the file of the
+    /// program is needed for that.
+    pub fn flash(&self, part: u32) -> Option<(u32, u32)> {
+        self.host.world.brains.iter().find(|b| b.part == part)?.chip.flash()
+    }
+
     fn brain(&mut self, part: u32) -> Option<&mut Brain> {
         self.host.world.brains.iter_mut().find(|b| b.part == part)
     }

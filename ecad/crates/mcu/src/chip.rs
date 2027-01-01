@@ -191,6 +191,18 @@ impl Chip {
         }
     }
 
+    /// The begin of the flash that a program is written to, and how many bytes it has. None if more belongs to a
+    /// program than what lies there.
+    pub fn flash(&self) -> Option<(u32, u32)> {
+        match self {
+            Chip::Avr(m) => Some((0, m.flash as u32)),
+            Chip::Stm32(c) => Some((FLASH, c.flash as u32)),
+            Chip::Nrf(c) => Some((0, c.flash as u32)),
+            Chip::Pico => Some((0x1000_0000, 0x0100_0000)),
+            Chip::Esp(_) => None,
+        }
+    }
+
     /// The pin that keeps it from its program while it is low at the start.
     pub fn button(&self) -> &'static str {
         match self {

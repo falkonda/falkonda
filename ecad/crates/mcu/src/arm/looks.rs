@@ -66,6 +66,7 @@ impl Arm {
 
     /// What is in the memory, if there is something. To look changes nothing.
     pub fn peek(&mut self, at: u32, count: u32) -> Option<Vec<u8>> {
+        let end = at.checked_add(count)?;
         let inside = |from: u32, size: usize| (at.wrapping_sub(from) as usize).checked_add(count as usize).is_some_and(|e| e <= size);
         if inside(super::memory::RAM, self.shape.ram) {
             let k = at.wrapping_sub(super::memory::RAM) as usize;
@@ -79,8 +80,8 @@ impl Arm {
         let kept = self.keep();
         let (fault, mut out) = (self.core.fault.take(), Vec::new());
         let mut from = at;
-        while from < at + count {
-            let (size, step) = if from & 3 == 0 && at + count - from >= 4 { (Size::Word, 4) } else { (Size::Byte, 1) };
+        while from < end {
+            let (size, step) = if from & 3 == 0 && end - from >= 4 { (Size::Word, 4) } else { (Size::Byte, 1) };
             let value = self.load(from, size);
             if self.core.fault.is_some() {
                 break;
@@ -104,7 +105,7 @@ impl Arm {
         let mut k = 0;
         while k < count {
             let rest = &bytes[k as usize..];
-            let to = at + k;
+            let to = at.wrapping_add(k);
             let (size, step) = match rest {
                 [_, _, _, _, ..] if to & 3 == 0 => (Size::Word, 4),
                 [_, _, ..] if to & 1 == 0 => (Size::Half, 2),
