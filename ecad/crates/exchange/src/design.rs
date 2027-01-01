@@ -223,8 +223,11 @@ impl<'a> Design<'a> {
             def.and_then(|d| d.user_name.clone()).unwrap_or_else(|| l.name())
         };
         let mut copper: Vec<Layer> = board.layers.iter().map(|l| l.layer).filter(|l| l.is_copper()).collect();
+        let is_metal = ecad_board::is_on_metal(&board.doc);
+        let is_missing = |l: &Layer| is_metal && ecad_board::BEHIND_METAL.contains(l);
+        copper.retain(|l| !is_missing(l));
         copper.sort_by_key(|l| l.copper_depth());
-        let has = |l: &Layer| board.layers.iter().any(|d| d.layer == *l);
+        let has = |l: &Layer| !is_missing(l) && board.layers.iter().any(|d| d.layer == *l);
         let front = [L::F_SILK, L::F_PASTE, L::F_MASK].into_iter().filter(has);
         let back = [L::B_MASK, L::B_PASTE, L::B_SILK].into_iter().filter(has);
         let order: Vec<Layer> = front.chain(copper).chain(back).chain([L::EDGE]).collect();

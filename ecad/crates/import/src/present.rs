@@ -125,7 +125,7 @@ impl Board {
         let (mut count, mut least) = (0, f64::from(below));
         for (i, a) in all.iter().enumerate() {
             let reach = f64::from(a.1) + f64::from(widest) + f64::from(below);
-            for b in all[i + 1..].iter().take_while(|b| f64::from(b.0.x - a.0.x) < reach) {
+            for b in all[i + 1..].iter().take_while(|b| (f64::from(b.0.x) - f64::from(a.0.x)) < reach) {
                 let gap = a.0.distance(b.0) - f64::from(a.1) - f64::from(b.1);
                 if a.0 != b.0 && gap + SLACK < f64::from(below) {
                     count += 1;

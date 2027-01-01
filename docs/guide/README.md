@@ -5,7 +5,7 @@ You can read these inside of Falkonda too: press `F1`, or click the book at the 
 <!-- window -->
 
 <!-- web -->
-> The guides for 3D parts show the version that comes next. In 0.7.0 some tools have another name:
+> Do you know Falkonda from 0.7.0 or before? Some tools for 3D parts have another name now:
 > [which is which](../../cad/docs/guide/tools.md#names-in-the-version-before).
 <!-- window -->
 

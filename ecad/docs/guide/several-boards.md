@@ -78,7 +78,7 @@ lie over each other as far apart as their plugs hold them, and cables go from pl
 
 ## Do all boards fit into one case?
 
-This comes with the version after 0.7.0.
+This comes with the version after 0.8.0.
 
 Below the plugs, choose **Check them in their case**, then the case as a STEP file. If you checked one of the boards in its
 case before, that file is offered.

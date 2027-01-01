@@ -878,7 +878,7 @@ impl<'a> Drawer<'a> {
         self.begin(f.node);
         let area = self.field_box(f, &text, place);
         let vertical = f.vertical != place.tips_text();
-        let middle = pt((area.min.x + area.max.x) / 2, (area.min.y + area.max.y) / 2);
+        let middle = pt(area.min.x.midpoint(area.max.x), area.min.y.midpoint(area.max.y));
         let mut line = self.styled(&text, middle, vertical, &f.style);
         (line.h_align, line.v_align) = (HAlign::Center, VAlign::Center);
         let s = colored(i, f.style.color);
@@ -1007,7 +1007,7 @@ impl<'a> Drawer<'a> {
             spacing: 1.0,
         };
         let gap = round(24.0 * self.rules.text_offset) * MIL + PIN_TEXT_GAP + pen;
-        let middle = pt((root.x + p.at.x) / 2, (root.y + p.at.y) / 2);
+        let middle = pt(root.x.midpoint(p.at.x), root.y.midpoint(p.at.y));
         let aside = |d: Nm| middle + if vertical { pt(d, 0) } else { pt(0, d) };
         let inside = lib.name_offset != 0;
         if has_name {

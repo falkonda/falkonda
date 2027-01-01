@@ -79,7 +79,7 @@ fn size(s: &Drawn) -> Pt {
 fn middle(s: &Drawn) -> Pt {
     let (a, b) = s.frame();
     let round = |v: i32| (v + GRID / 2).div_euclid(GRID) * GRID;
-    pt(round((a.x + b.x) / 2), round((a.y + b.y) / 2))
+    pt(round(a.x.midpoint(b.x)), round(a.y.midpoint(b.y)))
 }
 
 /// The unit of a part, whatever its body style.
@@ -315,7 +315,7 @@ impl<'a> Shelf<'a> {
                 }
             }
             let (a, b) = s.frame();
-            way = Way::of(pt((a.x + b.x) / 2, (a.y + b.y) / 2) - tip);
+            way = Way::of(pt(a.x.midpoint(b.x), a.y.midpoint(b.y)) - tip);
             if let Some(shown) = s.shown.iter().find(|x| x.is_visible() && x.name == "Name") {
                 let (at, vertical, style) =
                     beside(settings, shown, Pt::default() - tip, look::PROPERTY);
