@@ -1,7 +1,8 @@
 //! From two pictures to a design.
 
 use crate::board;
-use crate::names::{self, Kind};
+use crate::letters::{self, Word};
+use crate::names::{self, Kind, Label};
 use crate::parts::{self, Part, Shape};
 use crate::pic::Pic;
 use crate::pieces::{self, Pieces};
@@ -16,6 +17,9 @@ pub struct Found {
     pub pieces: Pieces,
     pub parts: Vec<Part>,
     pub kinds: Vec<Kind>,
+    pub words: Vec<Word>,
+    /// What is printed beside which part.
+    pub labels: HashMap<usize, Label>,
     pub names: board::Names,
     pub import: Import,
 }
@@ -35,11 +39,18 @@ pub fn design(name: &str, front: &Pic, back: Option<&Pic>, said: &Said) -> Resul
 pub fn made(name: &str, whole: Whole) -> Found {
     let pieces = pieces::find(&whole);
     let parts = parts::find(&pieces, library());
-    let (names, kinds, ground) = names::give(&pieces, &parts, &HashMap::new());
+    let words: Vec<Word> = whole.sides.iter().enumerate().flat_map(|(n, s)| {
+        let ink = letters::sharp(&s.pic, &s.seen.print, &s.seen.lacquer, whole.per_mm);
+        letters::read(&ink, &s.seen.metal, n == 1, whole.per_mm)
+    }).collect();
+    let labels = names::labels(&pieces, &parts, &words);
+    let (names, kinds, ground) = names::give(&pieces, &parts, &labels);
     let mut board = board::make(&whole, &pieces, &parts, &names);
     let mut report = Report::default();
     let known = parts.iter().filter(|p| !p.id.is_empty() && !p.loose).count();
     report.add(Level::Info, format!("{} parts were found by their pads, {known} of them fit a footprint of the libraries", parts.len()));
+    let sure = labels.values().filter(|l| l.is_sure).count();
+    report.add(Level::Info, format!("{} names of parts were read, {sure} of them for sure", labels.len()));
     if ground.is_some() {
         report.add(Level::Info, "The net with the largest copper area was named GND. That is a guess: check it");
     }
@@ -53,5 +64,5 @@ pub fn made(name: &str, whole: Whole) -> Found {
     import.severities.extend(board::QUIET.map(|(kind, how)| (kind.to_owned(), how)));
     import.board = Some(board);
     import.report = report;
-    Found { whole, pieces, parts, kinds, names, import }
+    Found { whole, pieces, parts, kinds, words, labels, names, import }
 }

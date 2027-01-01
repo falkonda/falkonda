@@ -7,6 +7,7 @@ pub mod find;
 pub mod fit;
 pub mod flat;
 pub mod holes;
+pub mod letters;
 pub mod names;
 pub mod nets;
 pub mod parts;

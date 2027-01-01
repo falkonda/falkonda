@@ -2,7 +2,7 @@
 //! Lays out text in KiCad's stroke font, down to the same rounding, so that text lands where
 //! KiCad puts it.
 
-mod font;
+pub mod font;
 pub mod markup;
 mod wrap;
 

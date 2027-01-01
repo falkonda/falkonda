@@ -20,6 +20,8 @@ pub struct Shape {
     pub pads: Vec<ShapePad>,
     /// Points along the print, one each tenth of a millimetre.
     pub print: Vec<P>,
+    /// Where its name is printed, if nobody moves it.
+    pub label: Option<P>,
     /// How seldom it is used: 0 is a usual one.
     pub rare: f64,
 }
@@ -51,6 +53,8 @@ pub struct Part {
     pub gain: f64,
     /// Share of its print that was found on the board, from -1 up to 1. `None` if it has none.
     pub print: Option<f64>,
+    /// Where its name would be printed, seen from the front, either way round.
+    pub label: Vec<P>,
     /// Whether it could stand the other way round just as well.
     pub turns: bool,
     /// Its pads are not quite those of the footprint, or no library has it.
@@ -131,7 +135,8 @@ impl Shape {
                 }));
             }
         }
-        Some(Shape { id: id.to_owned(), alike: Vec::new(), rare: rare(id), pads, print })
+        let label = f.texts.iter().find(|t| t.field.as_deref() == Some("Reference") && t.layer == silk).map(|t| mm(t.position));
+        Some(Shape { id: id.to_owned(), alike: Vec::new(), rare: rare(id), pads, print, label })
     }
 }
 
@@ -482,7 +487,7 @@ fn plain(pieces: &Pieces, sides: &[Seen; 2], rows: bool, taken: &mut [bool], out
             out.push(Part {
                 id: String::new(), alike: Vec::new(), back: side == 1, at, angle: 0.0,
                 pads: pads.iter().enumerate().map(|(k, m)| (seen.of[*m], (k + 1).to_string())).collect(),
-                gain: rare, print: None, turns: true, loose: true,
+                gain: rare, print: None, label: Vec::new(), turns: true, loose: true,
             });
         };
         // Rows: from each pad along its nearest equal neighbour, as far as the steps stay the same.
@@ -618,6 +623,16 @@ fn pass(pieces: &Pieces, shapes: &[Shape], sides: &[Seen; 2], loose: f64, least:
             pads: f.pads.iter().map(|(m, i)| (seen.of[*m], shape.pads[*i].number.clone())).collect(),
             gain: f.gain,
             print: f.print,
+            label: shape.label.iter().flat_map(|l| {
+                let n = shape.pads.len() as f64;
+                let middle = shape.pads.iter().fold((0.0, 0.0), |s, p| (s.0 + p.at.0 / n, s.1 + p.at.1 / n));
+                [0.0, 180.0].into_iter().take(1 + usize::from(turns)).map(move |t| {
+                    let d = turned((l.0 - middle.0, l.1 - middle.1), f.turn + t);
+                    let m = turned(middle, f.turn);
+                    let at = (f.at.0 + m.0 + d.0, f.at.1 + m.1 + d.1);
+                    if *back { (pieces.wide - at.0, at.1) } else { at }
+                })
+            }).collect(),
             turns,
             loose: loose > 1.0,
         });

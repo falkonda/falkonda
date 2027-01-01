@@ -246,7 +246,7 @@ fn score(w: &Whole, t: &Truth, pads: &[Pad], place: &dyn Fn((f64, f64)) -> (f64,
 
 /// How many of the real parts were found with all their pads, and how many of their pins have the right number.
 /// The same as [`score`] for the board file that was made: what its copper really joins.
-fn made(path: &str, folder: &str, w: Whole, pads: &[Pad], scale: (f64, f64)) {
+fn made(path: &str, folder: &str, w: Whole, pads: &[Pad], scale: (f64, f64), true_board: &Board) {
     let name = Path::new(path).file_stem().unwrap_or_default().to_string_lossy().into_owned();
     let time = std::time::Instant::now();
     let found = ecad_photo::design::made(&name, w);
@@ -318,7 +318,64 @@ fn made(path: &str, folder: &str, w: Whole, pads: &[Pad], scale: (f64, f64)) {
     for (net, v) in of.iter().filter(|(_, v)| v.len() > 1 && std::env::var("GAPS").is_ok()) {
         println!("    apart: {net}: {}", v.keys().filter_map(|k| told.get(&(*net, k.parse().ok()?))).map(|v| v[..v.len().min(3)].join(" ")).collect::<Vec<_>>().join(" | "));
     }
+    // The name of the part on whose pads most pads of the real one lie.
+    let (mut right, mut sure, mut bad, mut asked, mut none) = (0, 0, Vec::new(), Vec::new(), 0);
+    for f in &true_board.footprints {
+        let Some(t) = f.texts.iter().find(|t| t.visible && t.field.as_deref() == Some("Reference") && t.layer.name().ends_with("SilkS")) else { continue };
+        let mut hits: BTreeMap<usize, usize> = BTreeMap::new();
+        for p in pads.iter().filter(|p| p.name.rsplit_once('.').is_some_and(|n| n.0 == f.reference())) {
+            let at = (p.at.0 * scale.0, p.at.1 * scale.1);
+            let near = (0..found.pieces.pads.len()).map(|n| (n, (found.pieces.pads[n].at.0 - at.0).hypot(found.pieces.pads[n].at.1 - at.1))).min_by(|a, b| a.1.total_cmp(&b.1));
+            if let Some((n, _)) = near.filter(|n| n.1 < 0.5)
+                && let Some(k) = found.parts.iter().position(|q| q.pads.iter().any(|(i, _)| *i == n))
+            {
+                *hits.entry(k).or_default() += 1;
+            }
+        }
+        match hits.iter().max_by_key(|h| h.1).map(|(k, _)| found.labels.get(k)) {
+            Some(Some(l)) if l.text == t.text => { right += 1; sure += usize::from(l.is_sure); }
+            Some(Some(l)) if l.is_sure => bad.push(format!("{} as {}", t.text, l.text)),
+            Some(Some(l)) => asked.push(format!("{} as {}", t.text, l.text)),
+            _ => none += 1,
+        }
+    }
+    println!("  parts: names {right} right ({sure} sure), {} wrong and sure, {} wrong and unsure, {none} none | {} | {}", bad.len(), asked.len(), bad.join(", "), asked.join(", "));
     println!("  in the board file: {} of {links} connections right ({:.1} %), {wrong} too many, {off} pads without copper ({:.1?})", links - missed, 100.0 * (links - missed) as f64 / links.max(1) as f64, time.elapsed());
+}
+
+/// How many of the printed names of parts are read right.
+fn letters(board: &Board, edge: Rect, w: &Whole, scale: (f64, f64)) {
+    let time = std::time::Instant::now();
+    let inks: Vec<_> = w.sides.iter().map(|s| ecad_photo::letters::sharp(&s.pic, &s.seen.print, &s.seen.lacquer, w.per_mm)).collect();
+    let words: Vec<_> = inks.iter().enumerate().flat_map(|(n, s)| ecad_photo::letters::read(s, &w.sides[n].seen.metal, n == 1, w.per_mm)).collect();
+    let took = time.elapsed();
+    if let Ok(folder) = std::env::var("PRINT") {
+        for (n, s) in inks.iter().enumerate() {
+            let m = if n == 1 { Pic { w: w.w, h: w.h, px: s.v.iter().map(|v| [f32::from(u8::from(*v)); 3]).collect() }.mirrored() } else { Pic { w: w.w, h: w.h, px: s.v.iter().map(|v| [f32::from(u8::from(*v)); 3]).collect() } };
+            std::fs::write(format!("{folder}/print{n}.png"), m.png()).expect("a file");
+        }
+    }
+    let (mut right, mut sure, mut wrong, mut asked, mut none) = (0, 0, 0, 0, Vec::new());
+    let mut told = Vec::new();
+    for f in &board.footprints {
+        for t in f.texts.iter().filter(|t| t.visible && t.field.as_deref() == Some("Reference") && (t.layer.name() == "F.SilkS" || t.layer.name() == "B.SilkS")) {
+            let at = (f64::from(t.position.x - edge.min.x) / 1e6 * scale.0, f64::from(t.position.y - edge.min.y) / 1e6 * scale.1);
+            let back = t.layer.name() == "B.SilkS";
+            let near = words.iter().filter(|o| o.back == back).map(|o| ((o.at.0 - at.0).hypot(o.at.1 - at.1), o)).filter(|o| o.0 < 1.0).min_by(|a, b| a.0.total_cmp(&b.0));
+            match near {
+                Some((_, o)) if o.text == t.text => { right += 1; sure += usize::from(o.is_sure()) }
+                Some((_, o)) => {
+                    if o.is_sure() { wrong += 1 } else { asked += 1 }
+                    told.push(format!("{}{} read {}/{} off {:.3} ahead {:.3} {:.0}° at ({:.1}, {:.1})", if o.is_sure() { "SURE " } else { "" }, t.text, o.text, o.plain, o.off, o.ahead, o.turn, at.0, at.1));
+                }
+                None => none.push(format!("{} ({:.1}, {:.1}) {:.1}", t.text, at.0, at.1, f64::from(t.size.y) / 1e6)),
+            }
+        }
+    }
+    println!("  names: {right} right ({sure} of them sure), {wrong} wrong, {asked} unsure and wrong, {} not read, {} words ({took:.1?})", none.len(), words.len());
+    println!("    names wrong: {}", told.join("; "));
+    println!("    names not read: {}", none.join(", "));
+    if std::env::var("WORDS").is_ok() { println!("    words: {}", words.iter().map(|o| format!("{}/{} {:.3} ({:.1}, {:.1}){}", o.text, o.plain, o.off, o.at.0, o.at.1, if o.back { " back" } else { "" })).collect::<Vec<_>>().join(", ")) }
 }
 
 fn parts(board: &Board, truth: &[Pad], w: &Whole, shapes: &[ecad_photo::parts::Shape], scale: (f64, f64), tell: bool) {
@@ -460,10 +517,13 @@ fn main() {
             if has("parts") {
                 parts(&board, &pads, &w, &shapes, (sx / w.per_mm, sy / w.per_mm), has("tellparts"));
             }
+            if has("letters") {
+                letters(&board, edge, &w, (sx / w.per_mm, sy / w.per_mm));
+            }
             let s = score(&w, &real, &pads, &|p| (p.0 * sx, p.1 * sy), tell);
             println!("  {wide:.1} x {high:.1} mm, {} ({:.1} s)", line(&s), time.elapsed().as_secs_f64());
             if let Some(folder) = value("made=") {
-                made(path, &folder, w, &pads, (sx / per_mm, sy / per_mm));
+                made(path, &folder, w, &pads, (sx / per_mm, sy / per_mm), &board);
             }
             for (a, b) in [(&mut sum.links, s.links), (&mut sum.right, s.right), (&mut sum.wrong, s.wrong), (&mut sum.doubts, s.doubts), (&mut sum.pads, s.pads), (&mut sum.lost, s.lost)] {
                 *a += b;

@@ -2348,6 +2348,7 @@ dependencies = [
  "ecad-poly",
  "ecad-scene",
  "ecad-sexpr",
+ "ecad-text",
  "image",
  "rayon",
 ]
