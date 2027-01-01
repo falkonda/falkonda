@@ -255,6 +255,7 @@ fn harness(whole: &Whole, colors: &[Vec<Option<Color>>], name: String, links: Ve
     }
     let (mut runs, splices) = cut(whole, &tree, &strands, colors);
     let jackets = jackets(whole, &links, &mut runs);
+    let doubts = links.iter().flat_map(|l| bare_ends(whole, *l)).map(|e| format!("The shield at {e} has no ground to go to, so it ends open there.")).collect();
     let mut plugs: Vec<Plug> = Vec::new();
     for (l, k) in links.iter().flat_map(|l| [(l, 0), (l, 1)]) {
         let end = &product.links[*l].ends[k];
@@ -279,9 +280,8 @@ fn harness(whole: &Whole, colors: &[Vec<Option<Color>>], name: String, links: Ve
         });
     }
     let trunks = trunks(&tree, &runs, &jackets);
-    Some(Harness { name, links, tree, runs, splices, plugs, trunks, jackets, doubts: Vec::new() })
+    Some(Harness { name, links, tree, runs, splices, plugs, trunks, jackets, doubts })
 }
-
 
 /// Cuts the strands where several share a pin: one wire goes to that pin, and where their ways part it is joined with the
 /// others.
@@ -436,6 +436,20 @@ fn twist(whole: &Whole, runs: &mut [Run]) {
     }
 }
 
+/// The pin with ground that the braid of a link goes to at one of its ends.
+fn ground(whole: &Whole, link: usize, end: usize) -> Option<String> {
+    let seen = &whole.links[link];
+    let is_ground = |w: &&Wire| whole.nets_of(seen, w)[end].and_then(|n| whole.net(n)).is_some_and(|n| n.kind == NetKind::Ground);
+    seen.wires.iter().find(is_ground).map(|w| w.numbers[end].clone())
+}
+
+/// Ends where a braid should go to the ground, and there is none in the plug.
+pub(crate) fn bare_ends(whole: &Whole, link: usize) -> Vec<End> {
+    let own = &whole.product.links[link];
+    let Some(cable) = own.cable().filter(|_| whole.links[link].ends.is_some()) else { return Vec::new() };
+    (0..2).filter(|k| cable.shield.is_at(*k) && ground(whole, link, *k).is_none()).map(|k| own.ends[k].clone()).collect()
+}
+
 /// The cables with a braid: each link that is to have one. Its wires go into a cable of their own.
 fn jackets(whole: &Whole, links: &[usize], runs: &mut [Run]) -> Vec<Jacket> {
     let mut out = Vec::new();
@@ -445,13 +459,7 @@ fn jackets(whole: &Whole, links: &[usize], runs: &mut [Run]) -> Vec<Jacket> {
         let own: Vec<&mut Run> = runs.iter_mut().filter(|r| r.links == [l]).collect();
         // A wire that is shared with other cables runs outside of it.
         let length_mm = own.iter().map(|r| r.length_mm).fold(0.0, f64::max);
-        let feet = (0..2).filter(|k| cable.shield.is_at(*k)).filter_map(|k| {
-            let ground = whole.links[l].wires.iter().find(|w| {
-                let net = whole.nets_of(&whole.links[l], w)[k].and_then(|n| whole.net(n));
-                net.is_some_and(|n| n.kind == NetKind::Ground)
-            })?;
-            Some(Foot::Pin(link.ends[k].clone(), ground.numbers[k].clone()))
-        });
+        let feet = (0..2).filter(|k| cable.shield.is_at(*k)).filter_map(|k| Some(Foot::Pin(link.ends[k].clone(), ground(whole, l, k)?)));
         let feet = feet.collect();
         let numbers = own.into_iter().map(|r| {
             // It is cut with the cable. The maker has made room for the twist.

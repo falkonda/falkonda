@@ -165,6 +165,8 @@ pub enum Request {
     NameOrder(String),
     /// Wants a table of parts, as `Event::File`.
     ChooseTable,
+    /// Wants a table of wires or a file of WireViz for a product, as `Event::File`. Starts in this folder.
+    ChooseCables(Option<PathBuf>),
     /// Wants another board or schematic to compare with, as `Event::File`.
     ChooseOther,
     /// Wants a file for the table of parts, as `Event::SaveTable`. With a name to start with.
@@ -1702,7 +1704,7 @@ impl App {
             Event::FileOver(over) => self.file_over = over,
             Event::File(path) => {
                 self.file_over = false;
-                if self.take_panel_board(&path) || self.take_table(&path) || self.take_other(&path) || self.take_shop_list(&path) {
+                if self.take_cables(&path) || self.take_panel_board(&path) || self.take_table(&path) || self.take_other(&path) || self.take_shop_list(&path) {
                     return;
                 }
                 if self.take_model(&path) || self.take_board(&path) {

@@ -75,6 +75,7 @@ mod backdrill;
 mod balance;
 mod probes;
 mod cable;
+mod harness;
 mod product;
 mod replace;
 mod table;
@@ -601,6 +602,12 @@ ecad: tools for KiCad boards and schematics
       length PLUG MM            how long a cable is
       colour PLUG PIN CODE      the colour of a wire: RD, WHBK for white with a black stripe, or auto
       drawing OUT.pdf|.svg [PLUG|NAME...]    all cables, or only some, drawn for whoever makes them
+      wire PLUG MM2|auto        the copper of its wires. auto goes by current, length and heat
+      warmth AROUND MOST        °C around the cables and the most in their copper: 50 70 if nobody says it
+      shield PLUG none|here|there|both    a braid around the cable, and at which end it goes to the ground
+      twist PLUG 1+2,3+4|none|auto    which wires are twisted with each other, by the pins of this plug
+      plug PLUG [--housing N] [--contact N] [--seal N] [--blank N]    what to order for a plug of a cable
+      take FILE                 cables from a table (.csv) or a file of WireViz (.yml), also one changed elsewhere
       follow NET                where a net goes on over all boards
       fix [N...]                puts right what a cable can, all or by the numbers of the findings
       accept N...               says that findings are fine; --not that they are not after all
@@ -608,8 +615,15 @@ ecad: tools for KiCad boards and schematics
       step OUT.step             all boards as they stand, with their parts and cables, for whoever draws the case
       gap Main.J3 MM|usual      how far apart two boards are that are plugged together
       put BOARD X,Y,Z [--turn DEGREES] [--over]    puts a board somewhere, or with free where its plugs want it
-      make FOLDER               files for the factory of each board, one parts list, tables and drawings of the cables
+      make FOLDER               files for the factory of each board, one parts list, and all for who makes the cables
       --json                    for programs
+  ecad harness FILE             the cables of a product, of a table of wires (.csv), or of a file of WireViz
+                                (.yml): plugs, wires and what to order
+      make FOLDER               everything a workshop needs: drawings, tables, parts, boards, tests, WireViz
+      drawing OUT.pdf|.svg      plugs seen from their wires, lengths, colours, and all tables
+      board OUT.pdf [--paper A4] [--wide MM]    a board to lay the cable on, in 1:1 over several pages
+      table|parts|test OUT.csv  each wire as it is cut, what to order, or what a cable tester checks; - for here
+      wireviz OUT.yml           the same as a file of WireViz
   ecad line-up BOARD|SCHEMATIC HOW PART...
                                 lines parts up or spreads them evenly, with their tracks or wires. HOW is left,
                                 right, top, bottom, column (middles one below the other), row (beside each
@@ -960,6 +974,7 @@ pub fn run() -> ExitCode {
         ["ipc2581", file, out, options @ ..] => exchange::ipc2581(file, out, options),
         ["panel", file, folder, options @ ..] => panel::run(file, folder, options),
         ["product", file, words @ ..] => product::run(file, words),
+        ["harness", file, words @ ..] => harness::run(file, words),
         ["line-up", file, options @ ..] => line_up::run(file, options),
         ["replace", file, options @ ..] => replace::run(file, options),
         ["table", file, options @ ..] => table::run(file, options),

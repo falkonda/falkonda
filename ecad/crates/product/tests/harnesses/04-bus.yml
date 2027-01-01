@@ -1,0 +1,17 @@
+# Three sensors one after the other on a bus. Each plug in the middle has two wires in each contact.
+templates:
+  - &plug {type: JST PH, pinlabels: [GND, VCC, SDA, SCL]}
+  - &wire {category: bundle, gauge: 24 AWG, colors: [BK, RD, GN, YE]}
+connectors:
+  HOST: {<<: *plug}
+  S1: {<<: *plug}
+  S2: {<<: *plug}
+  S3: {<<: *plug}
+cables:
+  A: {<<: *wire, length: 0.1}
+  B: {<<: *wire, length: 0.12}
+  C: {<<: *wire, length: 0.3}
+connections:
+  - [HOST: [1-4], A: [1-4], S1: [1-4]]
+  - [S1: [1-4], B: [1-4], S2: [1-4]]
+  - [S2: [1-4], C: [1-4], S3: [1-4]]

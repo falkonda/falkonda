@@ -25,6 +25,7 @@ pub mod table;
 pub mod trial;
 pub mod warm;
 pub mod wires;
+pub mod workshop;
 pub mod wireviz;
 
 pub use branch::branch;

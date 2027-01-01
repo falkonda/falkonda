@@ -70,6 +70,10 @@ pub struct Joined {
     branching: Option<End>,
     /// The wire that somebody chooses a colour for.
     dyeing: Option<usize>,
+    /// What to order for a plug, while it is typed.
+    ordering: Option<cable::Typed>,
+    /// All for the workshop, while it is written.
+    sewing: Option<Receiver<cable::Sewn>>,
     making: Option<Receiver<Result<Folder, String>>>,
     made: Option<Folder>,
     trouble: Option<String>,
@@ -151,7 +155,7 @@ impl Joined {
     }
 
     pub(crate) fn is_typing(&self) -> bool {
-        self.start.is_some() && self.starting.is_none()
+        self.start.is_some() && self.starting.is_none() || self.ordering.is_some()
     }
 
     /// What a new board for the plug that is picked would be.
@@ -281,6 +285,8 @@ impl App {
             picked: None,
             branching: None,
             dyeing: None,
+            ordering: None,
+            sewing: None,
             making: None,
             made: None,
             trouble: None,
@@ -482,6 +488,7 @@ impl App {
                 Err(e) => page.trouble = Some(format!("The files could not be written: {e}")),
             }
         }
+        self.take_sewn(&mut page);
         self.ui.covered = true;
         self.ui.fill(window, 0.0, Color::hex(0).fade(0.45));
         let (mut close, mut undo) = (false, false);
@@ -489,16 +496,19 @@ impl App {
         let typed = std::mem::take(&mut self.ui.input.text);
         let is_typing = page.is_typing();
         let mut begins = false;
-        if let Some(start) = page.start.as_mut().filter(|_| is_typing && !typed.is_empty()) {
-            start.name.insert(&typed);
+        let mut ordered = false;
+        if let Some(field) = page.ordering.as_mut().map(|o| &mut o.line).or(page.start.as_mut().map(|s| &mut s.name)).filter(|_| is_typing && !typed.is_empty()) {
+            field.insert(&typed);
         }
         for key in std::mem::take(&mut self.ui.input.keys) {
             match key {
+                Key::Escape if page.ordering.is_some() => page.ordering = None,
+                Key::Enter if page.ordering.is_some() => ordered = true,
                 Key::Escape if page.start.is_some() => page.start = page.start.take().filter(|_| !is_typing),
                 Key::Enter if is_typing => begins = true,
                 key if is_typing => {
-                    if let Some(start) = &mut page.start {
-                        start.name.key(key, mods);
+                    if let Some(field) = page.ordering.as_mut().map(|o| &mut o.line).or(page.start.as_mut().map(|s| &mut s.name)) {
+                        field.key(key, mods);
                     }
                 }
                 // Back to where one was, step by step.
@@ -549,6 +559,9 @@ impl App {
         let side = rest.cut_right(SIDE.min(rest.w * 0.5));
         rest.cut_right(16.0);
         let mut deeds: Vec<Deed> = if begins { vec![Deed::Begin] } else { Vec::new() };
+        if ordered {
+            deeds.push(Deed::Cable(cable::Do::Ordered));
+        }
         cable::below(&mut self.ui, &mut rest, &page);
         self.ui.frame(rest, theme::SMALL_RADIUS, theme::GROUND, theme::PANEL_EDGE);
         if page.case.is_open {
@@ -582,7 +595,12 @@ impl App {
                     new_board(ui, at, &mut y, &mut start, page.starting.is_some(), &mut deeds);
                     page.start = Some(start);
                 }
-                None => what_there_is(ui, at, &mut y, &page, &mut deeds),
+                None => {
+                    // What is typed there has to be changed while it is drawn.
+                    let mut ordering = page.ordering.take();
+                    what_there_is(ui, at, &mut y, &page, &mut ordering, &mut deeds);
+                    page.ordering = ordering;
+                }
             }
             y - inside.y
         });
@@ -633,7 +651,7 @@ impl App {
             if page.case.around.setup != setup {
                 page.trouble = page.case.around.say(&page.file, setup).err();
             }
-            (page.picked, page.begun, page.start) = (None, None, None);
+            (page.picked, page.begun, page.start, page.ordering) = (None, None, None, None);
             page.keep();
         }
         // What is made just now begins with the product as it is.
@@ -690,11 +708,11 @@ impl App {
                 page.change(|p| drop(p.links.remove(i)));
             }
             Deed::Choose(link) => {
-                (page.chosen, page.picked, page.dyeing) = (link, None, None);
+                (page.chosen, page.picked, page.dyeing, page.ordering) = (link, None, None, None);
                 self.ui.scroll_by("product side", -1e9);
             }
             Deed::Pick(end) => {
-                (page.picked, page.chosen, page.start, page.begun, page.branching) = (end, None, None, None, None);
+                (page.picked, page.chosen, page.start, page.begun, page.branching, page.ordering) = (end, None, None, None, None, None);
                 page.follow();
                 self.ui.scroll_by("product side", -1e9);
             }
@@ -713,7 +731,7 @@ impl App {
             }),
             Deed::Gap(i, gap) => page.change(|p| p.links[i].gap_mm = gap),
             Deed::ChooseBoard(board) => {
-                (page.board, page.chosen) = (board, None);
+                (page.board, page.chosen, page.ordering) = (board, None, None);
                 self.ui.scroll_by("product side", -1e9);
             }
             Deed::Put(all) => page.change(|p| {
@@ -1082,12 +1100,12 @@ fn buttons(ui: &mut Ui, at: Area, y: &mut f32, all: &[(String, String)]) -> Opti
 }
 
 /// The column at the right.
-fn what_there_is(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, deeds: &mut Vec<Deed>) {
+fn what_there_is(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, ordering: &mut Option<cable::Typed>, deeds: &mut Vec<Deed>) {
     if page.picked.is_some() {
         return goes_to(ui, at, y, page, deeds);
     }
     if let Some(i) = page.chosen {
-        return about_link(ui, at, y, page, i, deeds);
+        return about_link(ui, at, y, page, i, ordering, deeds);
     }
     if let (Some(b), true) = (page.board, page.case.is_open) {
         return about_board(ui, at, y, page, b, deeds);
@@ -1145,6 +1163,9 @@ fn what_there_is(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, deeds: &mut 
                 deeds.push(Deed::Choose(Some(i)));
             }
         }
+    }
+    if page.product.boards.len() > 1 {
+        cable::all_of_them(ui, at, y, page, deeds);
     }
     if !page.case.is_open && page.product.boards.len() > 1 {
         fits::leads_there(ui, at, y, page, deeds);
@@ -1406,7 +1427,7 @@ fn about_board(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, board: usize, 
 }
 
 /// One connection: how, and what each pin meets.
-fn about_link(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, i: usize, deeds: &mut Vec<Deed>) {
+fn about_link(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, i: usize, ordering: &mut Option<cable::Typed>, deeds: &mut Vec<Deed>) {
     let link = &page.product.links[i];
     let Some(seen) = page.now.links.get(i) else { return };
     if buttons(ui, at, y, &[("all links".to_owned(), "Back to all".to_owned())]).is_some() {
@@ -1452,6 +1473,10 @@ fn about_link(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, i: usize, deeds
             }
             if !words.is_empty() {
                 says(ui, at, y, &words, theme::QUIET);
+            }
+            if let (Some(wire), true) = (used.wire, used.amps > 0.0) {
+                let warm = used.warmth.warms(used.each(), wire, used.crowd);
+                says(ui, at, y, &format!("The copper gets about {warm:.0} °C, and may have {:.0} °C", used.warmth.most), theme::QUIET);
             }
         }
     }
@@ -1512,6 +1537,6 @@ fn about_link(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, i: usize, deeds
         deeds.push(all.swap_remove(k).2);
     }
     if is_cable {
-        cable::more(ui, at, y, page, i, deeds);
+        cable::more(ui, at, y, page, i, ordering, deeds);
     }
 }

@@ -44,15 +44,17 @@ const YELLOW: u8 = 2;
 pub struct Color {
     base: u8,
     stripe: Option<u8>,
+    /// Bought cables with more than 44 wires have a second one. Nobody gets such a wire here.
+    second: Option<u8>,
 }
 
 impl Color {
     /// For a wire whose colour nobody has said.
-    pub const ANY: Color = Color { base: ALL.len() as u8 - 1, stripe: None };
+    pub const ANY: Color = Color { base: ALL.len() as u8 - 1, stripe: None, second: None };
 
     /// The plain ones.
     pub fn all() -> impl Iterator<Item = Color> {
-        (0..PLAIN).map(|base| Color { base, stripe: None })
+        (0..PLAIN).map(|base| Color { base, stripe: None, second: None })
     }
 
     /// `RD`, `WHBK` for white with a black stripe, or the name in words.
@@ -60,23 +62,28 @@ impl Color {
         let text = text.trim();
         let one = |t: &str| ALL[..ALL.len() - 1].iter().position(|c| c.0.eq_ignore_ascii_case(t) || c.1.eq_ignore_ascii_case(t)).map(|i| i as u8);
         if let Some(base) = one(text) {
-            return Some(Color { base, stripe: None });
+            return Some(Color { base, stripe: None, second: None });
+        }
+        if text.len() == 6 && text.is_ascii() {
+            let [base, a, b] = [one(&text[..2])?, one(&text[2..4])?, one(&text[4..])?];
+            return Some(Color { base, stripe: Some(a), second: Some(b) });
         }
         let halves = text.split_once(['/', '-', '+']).or_else(|| (text.len() == 4).then(|| text.split_at_checked(2)).flatten());
         let (a, b) = halves?;
         let (base, stripe) = (one(a.trim())?, one(b.trim())?);
-        Some(Color { base, stripe: (base != stripe).then_some(stripe) })
+        Some(Color { base, stripe: (base != stripe).then_some(stripe), second: None })
     }
 
     pub fn code(self) -> String {
         let of = |i: u8| ALL[i as usize].0;
-        format!("{}{}", of(self.base), self.stripe.map_or("", of))
+        [Some(self.base), self.stripe, self.second].into_iter().flatten().map(of).collect()
     }
 
     /// `white with black`.
     pub fn name(self) -> String {
         let of = |i: u8| ALL[i as usize].1;
-        self.stripe.map_or(of(self.base).to_owned(), |s| format!("{} with {}", of(self.base), of(s)))
+        let more: Vec<&str> = [self.stripe, self.second].into_iter().flatten().map(of).collect();
+        if more.is_empty() { of(self.base).to_owned() } else { format!("{} with {}", of(self.base), more.join(" and ")) }
     }
 
     /// How it looks, and its stripe.
@@ -100,17 +107,17 @@ fn is_earth(net: &Net) -> bool {
 
 /// The first of these colours that is free, then those with stripes.
 fn next(bases: &[u8], stripes: &[u8], used: &[Color]) -> Color {
-    let plain = bases.iter().map(|b| Color { base: *b, stripe: None });
+    let plain = bases.iter().map(|b| Color { base: *b, stripe: None, second: None });
     // Green with yellow would be taken for protective earth.
     let is_fine = |c: &Color| c.stripe != Some(c.base) && ![(GREEN, Some(YELLOW)), (YELLOW, Some(GREEN))].contains(&(c.base, c.stripe));
-    let striped = stripes.iter().flat_map(|s| bases.iter().map(|b| Color { base: *b, stripe: Some(*s) })).filter(is_fine);
-    plain.chain(striped).find(|c| !used.contains(c)).unwrap_or(Color { base: bases[0], stripe: None })
+    let striped = stripes.iter().flat_map(|s| bases.iter().map(|b| Color { base: *b, stripe: Some(*s), second: None })).filter(is_fine);
+    plain.chain(striped).find(|c| !used.contains(c)).unwrap_or(Color { base: bases[0], stripe: None, second: None })
 }
 
 /// Another colour for a wire that is like this net, that none of these has.
 pub(crate) fn fitting(net: Option<&Net>, used: &[Color]) -> Color {
     match net.map(|n| n.kind) {
-        _ if net.is_some_and(is_earth) => Color { base: GREEN, stripe: Some(YELLOW) },
+        _ if net.is_some_and(is_earth) => Color { base: GREEN, stripe: Some(YELLOW), second: None },
         Some(NetKind::Ground) => next(&[BLACK], &[5, 4, 8, 9], used),
         Some(NetKind::Supply) => next(&[RED, 6], &[BLACK, 5, 4], used),
         _ => next(&[2, 3, 4, 5, 7, 8, 9, 10, 11, 6], &[BLACK, RED, 4, 5], used),
@@ -123,7 +130,7 @@ mod tests {
 
     #[test]
     fn reads_and_writes_the_usual_letters() {
-        for (text, code, name) in [("rd", "RD", "red"), ("white", "WH", "white"), ("WHBK", "WHBK", "white with black"), ("green/yellow", "GNYE", "green with yellow"), ("BKBK", "BK", "black")] {
+        for (text, code, name) in [("rd", "RD", "red"), ("white", "WH", "white"), ("WHBK", "WHBK", "white with black"), ("green/yellow", "GNYE", "green with yellow"), ("BKBK", "BK", "black"), ("WHBNBK", "WHBNBK", "white with brown and black")] {
             let c = Color::parse(text).unwrap_or_else(|| panic!("{text}"));
             assert_eq!((c.code().as_str(), c.name().as_str()), (code, name));
             assert_eq!(Color::parse(&c.code()), Some(c));

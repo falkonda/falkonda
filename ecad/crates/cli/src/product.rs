@@ -60,7 +60,7 @@ pub fn run(file: &str, words: &[&str]) -> Outcome {
             let link = cable::link(&product, plug)?;
             println!("took out {}", product.cut(link).title());
         }
-        [what @ ("branch" | "bundle" | "unbundle" | "way" | "length" | "colour" | "color"), ref rest @ ..] => {
+        [what @ ("branch" | "bundle" | "unbundle" | "way" | "length" | "colour" | "color" | "wire" | "warmth" | "shield" | "twist" | "plug" | "take"), ref rest @ ..] => {
             let boards = boards(&product);
             cable::change(&mut product, boards, what, rest)?;
         }

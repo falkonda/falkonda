@@ -3,7 +3,7 @@
 use crate::Outcome;
 use crate::product::{end, joined, line};
 use ecad_product::cables::{Foot, Harness, harnesses};
-use ecad_product::{Color, End, Member, Node, Product, Way, Whole, branch, judge, plan};
+use ecad_product::{By, Cable, Color, End, Member, Node, Product, Shield, Warmth, Way, Whole, branch, family, judge, plan, wires, workshop};
 use std::path::Path;
 use std::process::ExitCode;
 use std::sync::Arc;
@@ -172,9 +172,121 @@ pub fn change(product: &mut Product, boards: Boards, what: &str, words: &[&str])
                 }
             }
         }
+        ("wire", [plug, mm2]) => {
+            let at = link(product, plug)?;
+            let chosen = match *mm2 {
+                "auto" => None,
+                w => Some(w.parse().ok().filter(|w: &f64| *w > 0.0 && *w <= 100.0).ok_or(format!("{w} is no copper of a wire in mm²"))?),
+            };
+            cable_of(product, at)?.wire_mm2 = chosen;
+            about(&Whole::new(product, boards), at);
+        }
+        ("warmth", [around, most]) => {
+            let number = |t: &str| t.parse().ok().filter(|v: &f64| v.is_finite()).ok_or(format!("{t} is no number of °C"));
+            let asked = Warmth { around: number(around)?, most: number(most)? };
+            product.warmth = asked.tidy();
+            if product.warmth != asked {
+                return Err(format!("the copper has to be at least a little warmer than the air, and both between −40 and 200 °C: {} and {} would do", product.warmth.around, product.warmth.most));
+            }
+            let whole = Whole::new(product, boards);
+            (0..product.links.len()).filter(|l| product.links[*l].cable().is_some()).for_each(|l| about(&whole, l));
+        }
+        ("shield", [plug, to]) => {
+            let at = link(product, plug)?;
+            let is_second = product.links[at].ends[1] == end(plug)?;
+            let shield = match (*to, is_second) {
+                ("none", _) => Shield::None,
+                ("both", _) => Shield::Both,
+                ("here", false) | ("there", true) => Shield::First,
+                ("here", true) | ("there", false) => Shield::Second,
+                _ => return Err(format!("a shield goes to the ground here, there, or at both ends, not {to}")),
+            };
+            cable_of(product, at)?.shield = shield;
+            let whole = Whole::new(product, boards);
+            judge(&whole).iter().filter(|f| f.link == Some(at)).for_each(|f| println!("{}", line(f)));
+        }
+        ("twist", [plug, pairs]) => {
+            let at = link(product, plug)?;
+            let k = usize::from(product.links[at].ends[1] == end(plug)?);
+            let twists = match *pairs {
+                "auto" => None,
+                "none" => Some(Vec::new()),
+                text => {
+                    let whole = Whole::new(product, boards);
+                    let first = |pin: &str| {
+                        let wire = whole.links[at].wires.iter().find(|w| w.numbers[k] == pin.trim());
+                        wire.map(|w| w.numbers[0].clone()).ok_or(format!("the cable has no wire at pin {pin} of {plug}"))
+                    };
+                    let mut all: Vec<[String; 2]> = Vec::new();
+                    for p in text.split(',') {
+                        let (a, b) = p.split_once('+').ok_or(format!("{p} is no pair such as 1+2"))?;
+                        let pair = [first(a)?, first(b)?];
+                        if pair[0] == pair[1] || all.iter().flatten().any(|p| pair.contains(p)) {
+                            return Err(format!("{p}: a wire is twisted with one other wire"));
+                        }
+                        all.push(pair);
+                    }
+                    Some(all)
+                }
+            };
+            cable_of(product, at)?;
+            product.links[at].twists = twists;
+        }
+        ("plug", [plug, options @ ..]) => {
+            let end = end(plug)?;
+            if !product.links.iter().any(|l| l.has(&end) && l.cable().is_some()) {
+                return Err(format!("no cable goes to {plug}"));
+            }
+            let own = product.plugs.entry(end.clone()).or_default();
+            for pair in options.chunks(2) {
+                let [option, value] = pair else { return Err(format!("{} needs an order number, or none", pair[0])) };
+                let to = match *option {
+                    "--housing" => &mut own.housing,
+                    "--contact" => &mut own.contact,
+                    "--seal" => &mut own.seal,
+                    "--blank" => &mut own.blank,
+                    _ => return Err(format!("unknown option {option}")),
+                };
+                *to = if *value == "none" { String::new() } else { value.trim().to_owned() };
+            }
+            product.plugs.retain(|_, m| !m.is_empty());
+            let whole = Whole::new(product, boards);
+            if let Some(p) = harnesses(&whole).iter().find_map(|h| h.plug(&end)) {
+                let [housing, contact] = p.order.clone().unwrap_or_default();
+                let all = [("housing", &housing), ("contact", &contact), ("seal", &p.seal), ("blank", &p.blank)];
+                println!("{end}  {}", all.iter().filter(|t| !t.1.is_empty()).map(|(k, t)| format!("{k} {t}")).collect::<Vec<_>>().join(", "));
+            }
+        }
+        ("take", [file]) => {
+            let made = workshop::open(Path::new(file))?;
+            let (at, doubts) = product.take(&boards, &made)?;
+            at.iter().for_each(|i| joined(std::slice::from_ref(&product.links[*i])));
+            let whole = Whole::new(product, boards);
+            bundles(&whole);
+            doubts.iter().for_each(|d| println!("look: {d}"));
+            judge(&whole).iter().filter(|f| f.link.is_some_and(|l| at.contains(&l))).for_each(|f| println!("{}", line(f)));
+        }
         _ => return Err(format!("ecad product can't do: {what} {}. See ecad help", words.join(" "))),
     }
     Ok(())
+}
+
+fn cable_of(product: &mut Product, link: usize) -> Result<&mut Cable, String> {
+    let title = product.links[link].title();
+    match &mut product.links[link].by {
+        By::Cable(c) => Ok(c),
+        By::Plugged => Err(format!("{title} is no cable")),
+    }
+}
+
+/// The size of the wires of a cable, and why.
+fn about(whole: &Whole, link: usize) {
+    let title = whole.product.links[link].title();
+    let Some(used) = wires::used(whole, link) else { return };
+    let long = whole.product.links[link].cable().map_or(0.0, |c| c.length_mm);
+    let size = used.wire.map(family::wire_name).unwrap_or_default();
+    let why = used.why(long, used.each());
+    println!("{title}  wires of {size}{}", if why.is_empty() { String::new() } else { format!(": {why}") });
 }
 
 /// What there is of bundles, with their ways.
@@ -200,23 +312,27 @@ pub fn wires(h: &Harness) {
 
 /// Draws all cables, or those at some plugs, as one PDF or as a picture for each sheet.
 pub fn drawing(whole: &Whole, out: &Path, which: &[&str]) -> Outcome {
-    let all = harnesses(whole);
+    draw(&whole.product.name, &harnesses(whole), out, which)
+}
+
+/// The same for cables that are in no product.
+pub fn draw(name: &str, all: &[Harness], out: &Path, which: &[&str]) -> Outcome {
     let mut wanted: Vec<&Harness> = Vec::new();
     for w in which {
-        let plug = End::parse(w);
-        let is_it = |h: &&Harness| h.name.eq_ignore_ascii_case(w) || plug.as_ref().is_some_and(|p| h.plug(p).is_some());
+        let plug = ecad_product::table::plug(w);
+        let is_it = |h: &&Harness| h.name.eq_ignore_ascii_case(w) || h.plug(&plug).is_some();
         let Some(found) = all.iter().find(is_it) else { return Err(format!("there is no cable at {w}").into()) };
         if !wanted.iter().any(|h| h.name == found.name) {
             wanted.push(found);
         }
     }
     if which.is_empty() {
-        wanted.extend(&all);
+        wanted.extend(all);
     }
     if wanted.is_empty() {
         return Err("no cable joins these boards".into());
     }
-    let sheets: Vec<_> = wanted.iter().flat_map(|h| plan::sheets(&whole.product.name, h, &plan::today())).collect();
+    let sheets: Vec<_> = wanted.iter().flat_map(|h| plan::sheets(name, h, &plan::today())).collect();
     let is = |e: &str| out.extension().is_some_and(|x| x.eq_ignore_ascii_case(e));
     if is("pdf") {
         ecad_save::write(out, ecad_drawing::as_pdf(&sheets))?;

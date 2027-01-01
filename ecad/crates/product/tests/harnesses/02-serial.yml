@@ -1,0 +1,14 @@
+# A shielded cable that crosses what two devices send. The braid is joined at one end only.
+connectors:
+  PC: {type: D-Sub, subtype: female, pinlabels: [DCD, RX, TX, DTR, GND, DSR, RTS, CTS, RI]}
+  CNC: {type: D-Sub, subtype: female, pinlabels: [DCD, RX, TX, DTR, GND, DSR, RTS, CTS, RI]}
+cables:
+  W1: {gauge: 0.25, length: 1.5 m, color_code: DIN, wirecount: 5, shield: true}
+connections:
+  -
+    - PC: [RX, TX, GND, RTS, CTS]
+    - W1: [1-5]
+    - CNC: [TX, RX, GND, CTS, RTS]
+  -
+    - PC: GND
+    - W1: s

@@ -231,8 +231,36 @@ fn a_cable_branches_and_is_drawn() {
     clicks(&mut p, "draw the cable");
     let name = folder.file_name().unwrap().to_string_lossy().into_owned();
     assert!(std::fs::read(folder.join(format!("{name} cable H1.pdf"))).unwrap().starts_with(b"%PDF"));
+    // A braid, two wires that are twisted, a hotter place, and what to order: all of it is in the file.
+    clicks(&mut p, "shield Both");
+    clicks(&mut p, "more Around them");
+    p.app.ui.scroll_by("product side", 1e9);
+    let end = p.app.shown_product().unwrap().0.links[1].ends[0].to_string();
+    clicks(&mut p, &format!("order {end} Seal for a wire"));
+    "SEAL-1".chars().for_each(|c| p.does(Event::Text(c.to_string())));
+    p.does(Event::Key(Key::Enter));
+    p.wait(0.2);
+    let product = p.app.shown_product().unwrap().0;
+    assert_eq!(product.links[1].cable().unwrap().shield, ecad_product::Shield::Both);
+    assert_eq!((product.warmth.around, product.plugs.values().next().map(|m| m.seal.as_str())), (55.0, Some("SEAL-1")));
+    p.app.ui.scroll_by("product side", -1e9);
+    clicks(&mut p, "colour of wire 1 2");
+    clicks(&mut p, "twist with 4");
+    assert_eq!(p.app.shown_product().unwrap().0.links[1].twists.as_ref().map(Vec::len), Some(1));
+    p.app.ui.scroll_by("product side", 1e9);
+    p.wait(0.2);
+    clicks(&mut p, "sew all");
+    let sewn = folder.join(format!("{name} cables"));
+    waits(&mut p, |_| sewn.join("cable-board-A3.pdf").exists() && sewn.join("cables.yml").exists());
+    // And the table of it can be taken back in.
+    let wires = p.app.shown_product().unwrap().0.links.clone();
+    p.does(Event::File(sewn.join("cables.csv")));
+    p.wait(0.5);
+    let product = p.app.shown_product().unwrap().0;
+    assert_eq!(product.links.len(), wires.len());
+    assert!(product.links.iter().all(|l| l.cable().is_some()));
     // Taken back step by step, the first cable is alone again.
-    for _ in 0..3 {
+    for _ in 0..8 {
         clicks(&mut p, "Undo in the product");
     }
     let product = p.app.shown_product().unwrap().0;

@@ -63,6 +63,47 @@ Click a cable, or its line at the right. Below the boards you see it with each w
 
 Falkonda also tells if the pin that feeds several cables carries less than all of them take together.
 
+## Cables for a workshop
+
+This comes with the version after 0.8.1.
+
+**Save everything** below **Cables for the workshop** writes one folder next to the product, for whoever makes the cables:
+
+| File | What it is |
+| --- | --- |
+| `cables.pdf` | each cable with its plugs as you see them from the side of the wires: the colour in every place, all lengths, twists, shields, and what each wire carries |
+| `cables.csv` | every wire: from, to, colour, copper, length, how long to cut it, what it is twisted with |
+| `cable-parts.csv` | housings, contacts, seals, splices, sleeves and metres of each wire |
+| `cable-board-A4.pdf`, `cable-board-A3.pdf` | a board to lay each cable on, in its real size over several pages |
+| `cable-tests.csv` | what to measure once it is made, for a cable tester or a multimeter |
+| `cables.yml` | the same cables for [WireViz](https://github.com/wireviz/WireViz) |
+
+Print the board in 1:1, without "fit to page". Two lines on each page are 100 mm long: measure them first. Then lay the pages
+over each other until the crosses meet.
+
+Click a cable to change what is in there:
+
+- **Shield** puts a braid around the cable and says at which end it goes to the ground.
+- Click the colour of a wire to twist it with another one. Pairs such as CANH and CANL are twisted by themselves. A twisted wire
+  is cut longer, as its way is longer.
+- **How warm the cables get**: how warm it is around them, and how warm their copper may get. The size of each wire goes by that,
+  by its current, and by how much gets lost over its length. Without other words it is 50 °C around and 70 °C in the copper.
+- **What to order for its plugs** has the numbers that are known. Click one to type your own, also for seals.
+
+The current of a wire goes by published tables for single wires in air and for wires in bundles. They are named beside it. A
+closed case without air, or wires coiled up, get warmer than that.
+
+**Take cables from a file…** is the other way: a table of wires (.csv), or a file of WireViz. Each plug in it has the name
+of its board, such as `Main.J3`. So you can change the table in a spreadsheet and take it back.
+
+You have only such a file, and no boards? The command draws it all the same:
+
+```sh
+ecad harness cable.yml                        # plugs, wires, and what to order
+ecad harness cable.csv make workshop          # all files from above
+ecad harness cable.yml board board.pdf --paper A3
+```
+
 ## Look at it in 3D
 
 Choose **In 3D** at the top of the page. All boards stand there as they will in the case: those that are plugged together
@@ -96,7 +137,7 @@ How high plugs hold two boards apart is usual for their kind, not read in their 
 
 **Make all files** writes one folder for the whole product: the files for the factory of each board, `parts.csv` with the
 parts of all boards in one list, `cables.csv` with each wire of each cable, and `cable-parts.csv` with the housings,
-contacts and wire to order. `cables.pdf` has the drawing of every cable.
+contacts and wire to order. `cables.pdf` has the drawing of every cable. The other files for a workshop are there, too.
 
 ## As a command
 
@@ -111,6 +152,12 @@ ecad product robot.ecad_product bundle main.J3 main.J4     # two cables become o
 ecad product robot.ecad_product way main.J3 A 150          # millimetres from a plug to the branch A
 ecad product robot.ecad_product colour main.J3 2 OG        # orange
 ecad product robot.ecad_product drawing cables.pdf         # for whoever makes them
+ecad product robot.ecad_product shield main.J3 here        # a braid, on the ground at this plug
+ecad product robot.ecad_product twist main.J3 3+4
+ecad product robot.ecad_product warmth 60 90               # °C around the cables, and the most in their copper
+ecad product robot.ecad_product plug main.J3 --housing PHR-4 --seal 7158-3030-50
+ecad product robot.ecad_product take cables.csv            # the table, changed in a spreadsheet
+ecad harness robot.ecad_product make workshop              # everything for the cables alone
 ecad product robot.ecad_product begin hat main.J1 main.J2   # a new board that sits on both
 ecad product robot.ecad_product together              # where each board stands, and what is in the way
 ecad product robot.ecad_product gap main.J5 11        # millimetres between two boards that are plugged together

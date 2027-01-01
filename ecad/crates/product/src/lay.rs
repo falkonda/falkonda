@@ -50,7 +50,7 @@ pub fn long(line: &[P2]) -> f64 {
 }
 
 /// The part of a line from so far to so far along it.
-fn part(line: &[P2], from: f64, to: f64) -> Vec<P2> {
+pub fn part(line: &[P2], from: f64, to: f64) -> Vec<P2> {
     let mut out: Vec<P2> = Vec::new();
     let mut gone = 0.0;
     for w in line.windows(2) {

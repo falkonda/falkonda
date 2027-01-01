@@ -408,6 +408,11 @@ impl Desk {
                     let dialog = rfd::AsyncFileDialog::new().set_title("A table of parts");
                     self.ask(dialog.add_filter("Tables", &["csv", "tsv", "CSV", "TSV"]), None);
                 }
+                Request::ChooseCables(folder) => {
+                    let dialog = rfd::AsyncFileDialog::new().set_title("A table of wires, or a file of WireViz");
+                    let dialog = folder.into_iter().fold(dialog, |d, f| d.set_directory(f));
+                    self.ask(dialog.add_filter("Cables", &["csv", "tsv", "yml", "yaml", "CSV", "YML"]), None);
+                }
                 Request::ChooseOther => {
                     let dialog = rfd::AsyncFileDialog::new().set_title("The design to compare with");
                     let dialog = dialog.add_filter("Boards and schematics", &["kicad_pcb", "kicad_sch"]);

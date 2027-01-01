@@ -51,6 +51,24 @@ Crate `ecad-together`, page `crates/app/src/in_case.rs`, words `together`, `step
 - Thickness: insulated wire is taken as copper times 1.12 plus 0.8 mm, a bundle as 1.2 times the root of the sum of squares. Both are usual
   values, not read in data sheets, and the drawing says so.
 
+## For a workshop
+`workshop::files` makes all of it, for the command `ecad harness`, `make`, and the window.
+- `warm.rs`: how much a wire carries. IEWC's table for one wire in air of 30 °C, scaled by the root of the allowed rise, times the factors
+  of NEC 2020 310.15(C)(1) for wires in a bundle, and never more than the old limit of about 10 A/mm². Only wires with current count as
+  a crowd. Default 50 °C around and 70 °C in the copper (`warmth` in the file). NASA's curves could not be fetched, so nothing goes by them.
+- A harness needs no boards: `loose.rs` makes one of plugs, wires and lengths, for `table.rs` and `wireviz.rs`. An `End` without a board is
+  written as its plug alone. Where several wires go to one plug, the ways part shortly before it, and no length changes. A ring is
+  possible in such files but not in a tree: its wires get a remark.
+- `wireviz.rs` was written from the format's description (`docs/syntax.md`), as its program is GPL-3.0 only. None of its examples may be
+  copied here. Twists have no word there, so they stand in `notes` as `twisted: 1+2`. Our names have dots, so we write another `template_separator`.
+- `face.rs`: places of a plug from the pads, mirrored to what one sees from the wires. Without a footprint only the order is known, and the drawing says so.
+- `lay.rs`: the longest way runs straight, or to and fro if it is longer than the board; branches go where there is room. `crossed`
+  counts those that found none. Ways keep their length exactly, also in bends.
+- `trial.rs`: first each contact from the first of its group, then each group against all later ones.
+- `Product::take` puts read cables in the place of what was at the same plugs. Wires of one link have one size, so the thickest counts.
+- Twisted wires are cut longer: one turn in 20 mm, by the helix. In a bought cable with a skin they are not.
+- A braid goes to the first pin with ground at its end. If there is none, `judge` says it (`bare-shield`).
+
 ## A new board from a plug
 Crate `ecad-mate`, word `begin`, and `new_board` on the page.
 - `plug.rs` finds the counterpart in the libraries, those of the other project too. `page.rs` draws the schematic, `board.rs` lays the
@@ -67,6 +85,8 @@ Crate `ecad-mate`, word `begin`, and `new_board` on the page.
 catalogues (2026-12-30), and 2 A for PH. The other amperes, all of GH, Micro-Fit, Mini-Fit and the board-to-board plugs are from
 common knowledge and only find what is clearly too thin.
 
+JST JWPF (sealed) was read in the maker's data sheet (2027-01-01). Seals are only known where somebody types them.
+
 ## How it is checked
 `crates/product/tests/boards.rs` has one mistake each and some boards with none. The command and the window have a test
 from two boards to the files, and to 3D.
@@ -78,5 +98,5 @@ Tried with KiCad's demos: the four-pin I2C plugs of RoyalBlue54L and CM5 Minima 
 No public product with several finished KiCad boards was at hand, so false alarms on real pairs are not counted yet.
 
 ## Next
-Bundles that branch in 3D (each cable still hangs by itself there), cables with a shield,
-the simulation of all boards at once.
+Bundles that branch in 3D (each cable still hangs by itself there), seals and blanks of more plugs, plugs in their real outline on the
+board to lay cables on, the simulation of all boards at once.

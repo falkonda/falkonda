@@ -59,11 +59,14 @@ pub struct Loose {
     pub doubts: Vec<String>,
 }
 
+/// Which splices sit beside each other, by the one that gives the place its name.
+type Beside = BTreeMap<String, String>;
+
 impl Tip {
-    fn node(&self) -> Node {
+    fn node(&self, beside: &Beside) -> Node {
         match self {
             Tip::Pin(end, _) => Node::Plug(end.clone()),
-            Tip::Splice(name) => Node::Knot(name.clone()),
+            Tip::Splice(name) => Node::Knot(beside.get(name).unwrap_or(name).clone()),
         }
     }
 }
@@ -74,12 +77,40 @@ fn tail(shortest: f64) -> f64 {
 }
 
 impl Loose {
+    /// A supply and its ground part at the same place, though each has a splice of its own: two splices that have wires as
+    /// long as each other to at least two same places are beside each other.
+    fn beside(&self) -> Beside {
+        let mut out: Beside = self.wires.iter().flat_map(|w| &w.tips).filter_map(|t| if let Tip::Splice(n) = t { Some((n.clone(), n.clone())) } else { None }).collect();
+        loop {
+            let mut near: BTreeMap<String, BTreeMap<Node, f64>> = BTreeMap::new();
+            for w in &self.wires {
+                let nodes = [0, 1].map(|k| w.tips[k].node(&out));
+                for k in 0..2 {
+                    if let (Node::Knot(n), true) = (&nodes[k], nodes[0] != nodes[1]) {
+                        near.entry(n.clone()).or_default().insert(nodes[1 - k].clone(), w.length_mm);
+                    }
+                }
+            }
+            let is_like = |a: &BTreeMap<Node, f64>, b: &BTreeMap<Node, f64>| {
+                let same = a.iter().filter_map(|(n, x)| Some((x - b.get(n)?).abs() < 0.5));
+                let (fit, other): (Vec<bool>, Vec<bool>) = same.partition(|s| *s);
+                fit.len() > 1 && other.is_empty()
+            };
+            let all: Vec<(&String, &BTreeMap<Node, f64>)> = near.iter().collect();
+            let pair = (0..all.len()).flat_map(|i| (0..i).map(move |j| (j, i))).find(|(j, i)| is_like(all[*j].1, all[*i].1));
+            let Some((j, i)) = pair else { return out };
+            let (kept, gone) = (all[j].0.clone(), all[i].0.clone());
+            out.values_mut().filter(|n| **n == gone).for_each(|n| n.clone_from(&kept));
+        }
+    }
+
     /// What hangs together is one harness. Those after the first get a number behind their name.
     pub fn harnesses(&self) -> Vec<Harness> {
+        let beside = &self.beside();
         // The pieces by where they go. Of several beside each other the longest counts, as the others lie along it.
         let mut pieces: BTreeMap<[Node; 2], f64> = BTreeMap::new();
         for w in &self.wires {
-            let mut ends = [w.tips[0].node(), w.tips[1].node()];
+            let mut ends = [w.tips[0].node(beside), w.tips[1].node(beside)];
             ends.sort();
             if ends[0] != ends[1] {
                 let long = pieces.entry(ends).or_insert(0.0);
@@ -87,25 +118,25 @@ impl Loose {
             }
         }
         let mut group: BTreeMap<Node, usize> = BTreeMap::new();
-        for n in self.wires.iter().flat_map(|w| &w.tips).map(Tip::node) {
+        for n in self.wires.iter().flat_map(|w| &w.tips).map(|t| t.node(beside)) {
             let next = group.len();
             group.entry(n).or_insert(next);
         }
         // In the order of the wires, and not that of the names, so that what was said first also comes first.
         let mut ways: Vec<Way> = Vec::new();
         for w in &self.wires {
-            let mut ends = [w.tips[0].node(), w.tips[1].node()];
+            let mut ends = [w.tips[0].node(beside), w.tips[1].node(beside)];
             ends.sort();
             let Some(length) = pieces.remove(&ends) else { continue };
             let [a, b] = [&ends[0], &ends[1]].map(|n| group[n]);
             // One that would close a ring lies along the others.
             if a != b {
                 group.values_mut().filter(|g| **g == b).for_each(|g| *g = a);
-                ways.push(Way::new(w.tips[0].node(), w.tips[1].node(), length));
+                ways.push(Way::new(w.tips[0].node(beside), w.tips[1].node(beside), length));
             }
         }
         let mut order: Vec<usize> = Vec::new();
-        for n in self.wires.iter().map(|w| group[&w.tips[0].node()]) {
+        for n in self.wires.iter().map(|w| group[&w.tips[0].node(beside)]) {
             if !order.contains(&n) {
                 order.push(n);
             }
@@ -113,14 +144,14 @@ impl Loose {
         let many = order.len() > 1;
         let one = |(i, g): (usize, &usize)| {
             let name = if many { format!("{} {}", self.name, i + 1) } else { self.name.clone() };
-            let own: Vec<&LooseWire> = self.wires.iter().filter(|w| group[&w.tips[0].node()] == *g).collect();
+            let own: Vec<&LooseWire> = self.wires.iter().filter(|w| group[&w.tips[0].node(beside)] == *g).collect();
             let ways = ways.iter().filter(|w| group[&w.ends[0]] == *g).cloned().collect();
-            self.harness(name, &own, ways)
+            self.harness(name, &own, ways, beside)
         };
         order.iter().enumerate().map(one).collect()
     }
 
-    fn harness(&self, name: String, wires: &[&LooseWire], ways: Vec<Way>) -> Harness {
+    fn harness(&self, name: String, wires: &[&LooseWire], ways: Vec<Way>, beside: &Beside) -> Harness {
         let mut doubts = self.doubts.clone();
         let mut tree = Bundle { name: name.clone(), ways, is_bare: true, ..Bundle::default() };
         part(&mut tree);
@@ -129,7 +160,7 @@ impl Loose {
             if let Tip::Splice(n) = t
                 && !splices.iter().any(|s| s.name == *n)
             {
-                splices.push(Splice { name: n.clone(), at: Node::Knot(n.clone()) });
+                splices.push(Splice { name: n.clone(), at: t.node(beside) });
             }
         }
         let foot = |t: &Tip| match t {
@@ -144,7 +175,7 @@ impl Loose {
         let number = |i: usize| wires[i].number.filter(|_| has_own).unwrap_or(i + 1);
         let mut runs: Vec<Run> = Vec::new();
         for (i, w) in wires.iter().enumerate() {
-            let ways = tree.path(&w.tips[0].node(), &w.tips[1].node()).unwrap_or_default();
+            let ways = tree.path(&w.tips[0].node(beside), &w.tips[1].node(beside)).unwrap_or_default();
             let along: f64 = ways.iter().map(|w| tree.ways[*w].length_mm).sum();
             if (along - w.length_mm).abs() > 0.5 && w.length_mm > 0.0 {
                 let words = format!("The wire from {} to {} is {} mm long, and its way in the drawing {along} mm.", said(&w.tips[0]), said(&w.tips[1]), w.length_mm);

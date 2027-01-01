@@ -1,0 +1,22 @@
+# A plain cable of four wires from a board to a fan.
+connectors:
+  CTRL:
+    type: Molex KK 254
+    subtype: female
+    pinlabels: [GND, VCC, RPM, PWM]
+  FAN:
+    type: Molex KK 254
+    subtype: female
+    pinlabels: [GND, VCC, RPM, PWM]
+cables:
+  C1:
+    category: bundle
+    wirecount: 4
+    length: 0.25
+    gauge: 0.25 mm2
+    colors: [BK, RD, YE, BU]
+connections:
+  -
+    - CTRL: [1-4]
+    - C1: [1-4]
+    - FAN: [1-4]

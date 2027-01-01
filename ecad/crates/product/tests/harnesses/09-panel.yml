@@ -1,0 +1,8 @@
+# Twenty-five wires between two panels, with the pins of one side counted backwards.
+connectors:
+  X1: {type: D-Sub, subtype: male, pincount: 25}
+  X2: {type: D-Sub, subtype: female, pincount: 25}
+cables:
+  K: {length: 4.5, gauge: 0.14 mm2, color_code: DIN, wirecount: 25}
+connections:
+  - [X1: [1-25], K: [1-25], X2: [25-1]]

@@ -1,0 +1,13 @@
+# A motor with its encoder: two cables that end in one plug.
+connectors:
+  DRIVE: {type: Molex Micro-Fit, pins: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], additional_components: [{type: Crimp, mpn: 43030-0001, qty_multiplier: populated}]}
+  M: {type: Molex Mini-Fit, pinlabels: [U, V, W, PE]}
+  E: {type: JST PH, pinlabels: [5V, GND, A, B, Z]}
+cables:
+  Power: {length: 800 mm, gauge: 1 mm2, colors: [BN, BK, GY, GNYE], shield: true}
+  Signal: {length: 850 mm, gauge: 0.14 mm2, color_code: DIN, wirecount: 5, shield: true, notes: "twisted: 1+2, 3+4"}
+connections:
+  - [DRIVE: [1, 2, 3, 4], Power: [1-4], M: [U, V, W, PE]]
+  - [DRIVE: 4, Power: s]
+  - [DRIVE: [7, 8, 9, 10, 12], Signal: [1-5], E: [1-5]]
+  - [DRIVE: 8, Signal: s]

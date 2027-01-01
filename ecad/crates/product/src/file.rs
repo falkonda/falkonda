@@ -183,6 +183,11 @@ impl Link {
         Link { ends: [a, b], by, pins: None, gap_mm: None, colors: BTreeMap::new(), twists: None, rest: Rest::new() }
     }
 
+    /// What a newer version wrote about a link between the same plugs stays.
+    pub(crate) fn keep(&mut self, old: &Link) {
+        self.rest.clone_from(&old.rest);
+    }
+
     pub fn cable(&self) -> Option<&Cable> {
         match &self.by {
             By::Cable(c) => Some(c),

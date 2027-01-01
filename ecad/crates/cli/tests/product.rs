@@ -136,3 +136,43 @@ fn one_cable_goes_to_two_boards() {
     assert!(!kept.contains("bundles") && kept.contains("\"PK\""), "{kept}");
     std::fs::remove_dir_all(&folder).unwrap();
 }
+
+#[test]
+fn a_workshop_gets_all_it_needs() {
+    let folder = folder("workshop");
+    let at = |name: &str| folder.join(name).to_string_lossy().into_owned();
+    board(&folder.join("main.kicad_pcb"), ["GND", "+3V3", "SDA", "SCL"]);
+    board(&folder.join("eye.kicad_pcb"), ["GND", "+3V3", "SDA", "SCL"]);
+    let file = at("robot.ecad_product");
+    assert!(ecad(&[&file, "new", &at("main.kicad_pro"), &at("eye.kicad_pro")]).0);
+    assert!(ecad(&[&file, "wire", "main.J1", "0.22"]).0 && !ecad(&[&file, "wire", "main.J1", "thick"]).0);
+    assert!(ecad(&[&file, "shield", "eye.J1", "there"]).0 && !ecad(&[&file, "shield", "eye.J1", "up"]).0);
+    assert!(ecad(&[&file, "twist", "main.J1", "3+4"]).0 && !ecad(&[&file, "twist", "main.J1", "3+9"]).0 && !ecad(&[&file, "twist", "main.J1", "3+3"]).0);
+    assert!(ecad(&[&file, "warmth", "60", "90"]).0 && !ecad(&[&file, "warmth", "90", "60"]).0);
+    let (is_fine, says) = ecad(&[&file, "plug", "main.J1", "--seal", "SEAL-1"]);
+    assert!(is_fine && says.contains("PHR-4") && says.contains("SEAL-1"), "{says}");
+    let harness = |words: &[&str]| {
+        let out = Command::new(env!("CARGO_BIN_EXE_ecad")).arg("harness").args(words).output().unwrap();
+        (out.status.success(), String::from_utf8_lossy(&out.stdout).into_owned() + &String::from_utf8_lossy(&out.stderr))
+    };
+    let (is_fine, says) = harness(&[&file]);
+    assert!(is_fine && says.contains("shield to main.J1 pin 1") && says.contains("twisted with"), "{says}");
+    let (is_fine, says) = harness(&[&file, "make", &at("out")]);
+    assert!(is_fine, "{says}");
+    for made in ["cables.pdf", "cables.csv", "cable-parts.csv", "cable-tests.csv", "cables.yml", "cable-board-A4.pdf", "cable-board-A3.pdf"] {
+        assert!(folder.join("out").join(made).exists(), "{made}: {says}");
+    }
+    // The table and the file of WireViz say the same.
+    for read in ["out/cables.csv", "out/cables.yml"] {
+        let (is_fine, says) = harness(&[&at(read), "test", "-"]);
+        assert!(is_fine && says == harness(&[&file, "test", "-"]).1.replace("W1,", if read.ends_with("csv") { "W1," } else { "cables," }), "{says}");
+        assert!(harness(&[&at(read), "board", &at("b.pdf"), "--paper", "a3", "--wide", "500"]).0);
+        let (is_fine, says) = ecad(&[&file, "take", &at(read)]);
+        assert!(is_fine && says.contains("joined main.J1 – eye.J1"), "{says}");
+        assert!(ecad(&[&file]).0);
+    }
+    let kept = std::fs::read_to_string(&file).unwrap();
+    assert!(kept.contains("\"shield\": \"from\"") && kept.contains("SEAL-1"), "{kept}");
+    assert!(!harness(&[&at("main.kicad_pcb")]).0 && !harness(&[&file, "board", &at("b.pdf"), "--paper", "B9"]).0);
+    std::fs::remove_dir_all(&folder).unwrap();
+}

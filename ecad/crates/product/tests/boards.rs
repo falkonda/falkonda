@@ -341,3 +341,74 @@ fn pairs_are_twisted() {
     assert_eq!(twisted, [Some(2), Some(1), Some(4), Some(3), None, None]);
     assert_eq!((all[0].name.as_str(), all[0].trunks[0].sleeve), ("W1", None));
 }
+
+/// What goes where over all cables, by the nets that become one.
+fn meets(p: &Product, boards: &[Option<Arc<Member>>]) -> Vec<Vec<String>> {
+    let whole = Whole::new(p, boards.to_vec());
+    let mut all: Vec<Vec<String>> = whole.nets.iter().map(|n| n.iter().map(|a| whole.says(*a)).collect::<Vec<_>>()).collect();
+    all.iter_mut().for_each(|n| n.sort());
+    all.sort();
+    all
+}
+
+#[test]
+fn a_table_goes_back_into_the_product() {
+    let (mut p, boards) = bus();
+    p.links[0].colors.insert("3".to_owned(), Color::parse("PK").unwrap());
+    p.links[0].twists = Some(vec![["3".to_owned(), "4".to_owned()]]);
+    if let By::Cable(c) = &mut p.links[1].by {
+        (c.shield, c.wire_mm2) = (Shield::First, Some(0.34));
+    }
+    let made = cables::harnesses(&Whole::new(&p, boards.clone()));
+    for text in [cables::wires_csv(&made), wireviz::write(&made)] {
+        let read = if text.starts_with('#') { wireviz::read(&text, "H1") } else { table::read(&text, "H1") }.unwrap_or_else(|e| panic!("{e}\n{text}"));
+        let mut other = p.clone();
+        other.links.clear();
+        other.settle();
+        let (at, doubts) = other.take(&boards, &read).unwrap();
+        assert_eq!(at.len(), 2, "{doubts:?}\n{text}");
+        assert_eq!(meets(&other, &boards), meets(&p, &boards), "{text}");
+        assert_eq!(other.bundles[0].ways.iter().map(|w| w.length_mm).sum::<f64>(), p.bundles[0].ways.iter().map(|w| w.length_mm).sum::<f64>());
+        let again = cables::harnesses(&Whole::new(&other, boards.clone()));
+        let cut = |h: &cables::Harness| h.runs.iter().map(|r| r.cut_mm).sum::<f64>();
+        assert!((cut(&again[0]) - cut(&made[0])).abs() < 0.5, "{}{}{text}", cables::wires_csv(&again), cables::wires_csv(&made));
+        assert_eq!(again[0].at(&End::new("Main", "J1"))[2].1.color.code(), "PK");
+        let right = other.links.iter().find(|l| l.ends[1].board == "Right").unwrap();
+        assert_eq!(right.cable().unwrap().shield, Shield::First, "{text}");
+        // What is there already is not there twice.
+        other.take(&boards, &read).unwrap();
+        assert_eq!((other.links.len(), other.bundles.len()), (2, 1));
+    }
+    // A plug that no board has changes nothing.
+    let before = p.clone();
+    for (from, says) in [("Main.J7", "J7"), ("J1", "several boards"), ("J9", "no board")] {
+        let read = table::read(&format!("From,Pin,To,Pin,Length mm\n{from},1,Left.J1,1,100\n"), "x").unwrap();
+        let why = p.take(&boards, &read).unwrap_err();
+        assert!(why.contains(says), "{why}");
+    }
+    assert!(p.take(&boards, &table::read("From,Pin,To,Pin\nMain.J1,7,Left.J1,1\n", "x").unwrap()).unwrap_err().contains("no pin 7"));
+    assert_eq!(p, before);
+}
+
+#[test]
+fn a_shield_needs_a_ground_to_go_to() {
+    let nets = ["+5V", "CANH", "CANL", "SIG"];
+    let mut p = product(&["Main", "Motor"], vec![cable("Main.J1", "Motor.J1")]);
+    let boards = || vec![Some(Arc::new(Make::default().plug("J1", PH4, &["GND", "CANH", "CANL", "SIG"]).0)), Some(Arc::new(Make::default().plug("J1", PH4, &nets).0))];
+    if let By::Cable(c) = &mut p.links[0].by {
+        c.shield = Shield::First;
+    }
+    let has = |p: &Product| judge(&Whole::new(p, boards())).iter().any(|f| f.kind == "bare-shield");
+    assert!(!has(&p));
+    let h = &cables::harnesses(&Whole::new(&p, boards()))[0];
+    assert_eq!(h.jackets[0].shield, Some(vec![cables::Foot::Pin(End::new("Main", "J1"), "1".to_owned())]));
+    if let By::Cable(c) = &mut p.links[0].by {
+        c.shield = Shield::Both;
+    }
+    assert!(has(&p));
+    // All of it is kept in the file.
+    p.warmth = Warmth { around: 60.0, most: 90.0 };
+    p.plugs.insert(End::new("Main", "J1"), Made { seal: "7158".into(), ..Made::default() });
+    p.links[0].twists = Some(Vec::new());
+    assert_eq!(Product::parse(&p.write()).unwrap(), p);
+}

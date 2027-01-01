@@ -1,0 +1,22 @@
+# Everything at once: a star with two splices in a row, a bridge at one plug, and pins that stay empty.
+connectors:
+  X1: {type: Deutsch DT, pincount: 6, mpn: DT06-6S, additional_components: [{type: Contact, mpn: 0462-201-16141, qty_multiplier: populated}, {type: Seal plug, subtype: empty cavity, mpn: "114017", qty_multiplier: unpopulated}]}
+  X2: {type: Deutsch DT, pincount: 2, mpn: DT06-2S}
+  X3: {type: Deutsch DT, pincount: 3, mpn: DT06-3S}
+  X4: {type: Deutsch DT, pincount: 4, mpn: DT06-4S}
+  A: {type: Splice, style: simple}
+  B: {type: Splice, style: simple}
+cables:
+  T: {category: bundle, length: 1.2, gauge: 2.5 mm2, colors: [BK]}
+  U: {category: bundle, length: 0.4, gauge: 1.5 mm2, colors: [BK]}
+  G: {category: bundle, length: 0.3, gauge: 1 mm2, colors: [BK, BK, BK]}
+  S: {category: bundle, length: 1.5, gauge: 0.5 mm2, colors: [WHGN, WHRD]}
+  V: {category: bundle, length: 1.9, gauge: 0.5 mm2, colors: [VT]}
+connections:
+  - [X1: 1, T: 1, A]
+  - [A, U: 1, B]
+  - [A, G: 1, X2: 2]
+  - [B, G: 2, X3: 3]
+  - [B, G: 3, X4: 4]
+  - [X1: [2, 3], S: [1, 2], X2: [1, 1]]
+  - [X1: 6, V: 1, X3: 1]

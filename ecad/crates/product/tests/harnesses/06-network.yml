@@ -1,0 +1,10 @@
+# A network cable: four twisted pairs in one skin with a braid at both ends.
+connectors:
+  A: &jack {type: RJ45, subtype: plug, pincount: 8, pins: [1, 2, 3, 4, 5, 6, 7, 8]}
+  B: {<<: *jack}
+cables:
+  N: {type: CAT5e, length: 2, gauge: 24 AWG, color_code: T568B, wirecount: 8, shield: SN, notes: "twisted: 1+2, 3+6, 4+5, 7+8"}
+connections:
+  - [A: [1-8], N: [1-8], B: [1-8]]
+  - [A: 8, N: s]
+  - [N: s, B: 8]

@@ -1,6 +1,7 @@
 //! Reads and writes the files of WireViz, an open format for harnesses in YAML. Written from the description of the format
 //! (`docs/syntax.md` of WireViz 0.4), with nothing of its program.
 
+use crate::bundle::Node;
 use crate::cables::{Foot, Harness};
 use crate::color::Color;
 use crate::file::End;
@@ -11,7 +12,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 
 /// The usual colours of the wires in bought cables.
-const DIN: &str = "WH BN GN YE GY PK BU RD BK VT GYPK RDBU WHGN BNGN WHYE YEBN WHGY GYBN WHPK PKBN WHBU BNBU WHRD BNRD WHBK BNBK GYGN YEGY PKGN YEPK GNBU YEBU GNRD YERD GNBK YEBK GYBU PKBU GYRD PKRD GYBK PKBK BUBK RDBK";
+const DIN: &str = "WH BN GN YE GY PK BU RD BK VT GYPK RDBU WHGN BNGN WHYE YEBN WHGY GYBN WHPK PKBN WHBU BNBU WHRD BNRD WHBK BNBK GYGN YEGY PKGN YEPK GNBU YEBU GNRD YERD GNBK YEBK GYBU PKBU GYRD PKRD GYBK PKBK BUBK RDBK WHBNBK YEGNBK GYPKBK RDBUBK WHGNBK BNGNBK WHYEBK YEBNBK WHGYBK GYBNBK WHPKBK PKBNBK WHBUBK BNBUBK WHRDBK BNRDBK";
 const IEC: &str = "BN RD OG YE GN BU VT GY WH BK";
 const TEL: &str = "BUWH WHBU OGWH WHOG GNWH WHGN BNWH WHBN SLWH WHSL BURD RDBU OGRD RDOG GNRD RDGN BNRD RDBN SLRD RDSL BUBK BKBU OGBK BKOG GNBK BKGN BNBK BKBN SLBK BKSL BUYE YEBU OGYE YEOG GNYE YEGN BNYE YEBN SLYE YESL BUVT VTBU OGVT VTOG GNVT VTGN BNVT VTBN SLVT VTSL";
 const TELALT: &str = "WHBU BU WHOG OG WHGN GN WHBN BN WHSL SL RDBU BURD RDOG OGRD RDGN GNRD RDBN BNRD RDSL SLRD BKBU BUBK BKOG OGBK BKGN GNBK BKBN BNBK BKSL SLBK YEBU BUYE YEOG OGYE YEGN GNYE YEBN BNYE YESL SLYE VTBU BUVT VTOG OGVT VTGN GNVT VTBN BNVT VTSL SLVT";
@@ -512,7 +513,11 @@ pub fn write(all: &[Harness]) -> String {
     for h in all {
         // Those in one cable, and then those beside each other that are alike.
         let mut groups: Vec<(String, Vec<usize>, Option<&crate::cables::Jacket>)> = h.jackets.iter().map(|j| (j.name.clone(), (0..h.runs.len()).filter(|r| j.runs.contains(&h.runs[*r].number)).collect(), Some(j))).collect();
-        let node = |f: &Foot| if let Foot::Pin(e, _) = f { Ok(e.clone()) } else { Err(f.clone()) };
+        // Splices that are beside each other are one place.
+        let node = |f: &Foot| match f {
+            Foot::Pin(e, _) => Node::Plug(e.clone()),
+            Foot::Splice(s) => h.splices[*s].at.clone(),
+        };
         let mut count = 0;
         for (i, r) in h.runs.iter().enumerate().filter(|(_, r)| !h.jackets.iter().any(|j| j.runs.contains(&r.number))) {
             let is_like = |o: &crate::cables::Run| o.feet.iter().map(node).eq(r.feet.iter().map(node)) && o.wire_mm2 == r.wire_mm2 && o.length_mm == r.length_mm;

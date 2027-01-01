@@ -1,0 +1,25 @@
+# One supply for three loads: the wires are joined in two splices.
+templates:
+  - &end {type: Ferrule, style: simple, pincount: 2, pinlabels: ["+", "-"]}
+connectors:
+  PSU: {type: Screw terminal, pinlabels: ["+", "-"]}
+  LAMP: {type: JST VH, pinlabels: ["+", "-"]}
+  PUMP: {type: JST VH, pinlabels: ["+", "-"]}
+  FAN: {type: JST VH, pinlabels: ["-", "+"]}
+  SP: {type: Splice, style: simple}
+  SN: {type: Splice, style: simple}
+cables:
+  MP: {category: bundle, length: 600 mm, gauge: 1.5 mm2, colors: [RD]}
+  MN: {category: bundle, length: 600 mm, gauge: 1.5 mm2, colors: [BK]}
+  L: {category: bundle, length: 200 mm, gauge: 0.5 mm2, colors: [RD, BK]}
+  P: {category: bundle, length: 350 mm, gauge: 0.75 mm2, colors: [RD, BK]}
+  F: {category: bundle, length: 150 mm, gauge: 0.25 mm2, colors: [RD, BK]}
+connections:
+  - [PSU: ["+"], MP: [1], SP]
+  - [PSU: ["-"], MN: [1], SN]
+  - [SP, L: [1], LAMP: ["+"]]
+  - [SN, L: [2], LAMP: ["-"]]
+  - [SP, P: [1], PUMP: ["+"]]
+  - [SN, P: [2], PUMP: ["-"]]
+  - [SP, F: [1], FAN: ["+"]]
+  - [SN, F: [2], FAN: ["-"]]

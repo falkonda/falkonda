@@ -663,6 +663,10 @@ impl<'a> Judge<'a, '_> {
     fn wires(&mut self) {
         let whole = self.whole;
         for (i, link) in whole.product.links.iter().enumerate() {
+            for end in crate::cables::bare_ends(whole, i) {
+                let says = format!("The shield of the cable {} has no ground to go to at {end}.", link.title());
+                self.add(Level::Doubt, "bare-shield", Some(i), says, "Join a pin with ground at both plugs, or let the shield go to the other end only.");
+            }
             let Some(used) = wires::used(whole, i) else { continue };
             let Used { amps, plug_amps, pins, .. } = used;
             if let Some(limit) = plug_amps
