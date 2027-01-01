@@ -230,7 +230,7 @@ fn work(
     ecad_flex::lay_new(&mut board, &found.copper.nets())?;
     if !wishes.no_lengths && !watch.is_stopped() {
         watch.begin("matching the lengths of fast signals");
-        lengths = ecad_tune::tune_new(&mut board, found.copper.nets())?;
+        lengths = ecad_tune::tune_new_while(&mut board, found.copper.nets(), watch)?;
     }
     let mut bridges = None;
     if is_whole {

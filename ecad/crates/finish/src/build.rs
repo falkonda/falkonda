@@ -305,7 +305,7 @@ pub fn complete(
         }
         if !laid.is_empty() && !watch.is_given_up() && !Wishes::of(&board).0.no_lengths {
             watch.begin("matching the lengths");
-            ecad_tune::tune_new(&mut board, laid)?;
+            ecad_tune::tune_new_while(&mut board, laid, watch)?;
         }
         if gets_ground {
             let roles = Roles::of(&board);

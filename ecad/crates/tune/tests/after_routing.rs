@@ -1,7 +1,7 @@
 //! Lengths of nets that were just routed.
 
 use ecad_board::{Board, NetId};
-use ecad_tune::tune_new;
+use ecad_tune::{tune_new, tune_new_while};
 use std::path::Path;
 
 const RULES: &str = r#"(version 1)
@@ -119,4 +119,21 @@ fn a_tiny_miss_needs_no_shape() {
     assert_eq!(tuned(&mut b), (1, 1));
     assert!((2.47..3.47).contains(&long(&b, "A")));
     assert_eq!(ecad_route::SavedShape::all(&b).len(), 0);
+}
+
+#[test]
+fn once_stopped_no_track_gets_another_way() {
+    let stopped = ecad_compute::Watch::default();
+    stopped.stop();
+    let tracks = |b: &Board| b.tracks.iter().map(|t| (t.start, t.end)).collect::<Vec<_>>();
+    // The others reach past both ends, so that no shape fits there either.
+    let tight = || single("stopped", [5.0, 35.0], 40.0, &[[4.0, 9.6, 36.0, 9.6], [4.0, 10.4, 36.0, 10.4]]);
+    let mut b = tight();
+    let (net, before) = (NetId(b.nets.iter().position(|m| &**m == "A").unwrap() as u32), tracks(&b));
+    assert_eq!(tune_new_while(&mut b, [net].into(), &stopped).unwrap(), (0, 1));
+    assert_eq!(tracks(&b), before);
+    assert_eq!(tuned(&mut tight()), (1, 1));
+    // Shapes where there is room are quick, and still come.
+    let mut b = single("stopped_with_room", [5.0, 35.0], 40.0, &[]);
+    assert_eq!(tune_new_while(&mut b, [net].into(), &stopped).unwrap(), (1, 1));
 }

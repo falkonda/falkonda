@@ -31,11 +31,11 @@ fn too_short(done: &Done, may_move: &HashSet<NetId>) -> HashSet<NetId> {
 }
 
 /// Tries to get right what is not right yet: all at once first, then each one alone if they are few. The board only changes if
-/// more is right afterwards.
-pub fn look(board: &mut Board, mut done: Done, may_move: &HashSet<NetId>, options: &Options) -> Result<Done, EditError> {
+/// more is right afterwards. It ends when `watch` is stopped.
+pub fn look(board: &mut Board, mut done: Done, may_move: &HashSet<NetId>, options: &Options, watch: &Watch) -> Result<Done, EditError> {
     for room in ROOMS {
         let nets = too_short(&done, may_move);
-        done = lay_and_tune(board, done, nets, room, options)?;
+        done = lay_and_tune(board, done, nets, room, options, watch)?;
     }
     let mut left: Vec<NetId> = too_short(&done, may_move).into_iter().collect();
     if left.len() > FEW {
@@ -45,7 +45,7 @@ pub fn look(board: &mut Board, mut done: Done, may_move: &HashSet<NetId>, option
     for net in left {
         for room in ROOMS {
             if too_short(&done, may_move).contains(&net) {
-                done = lay_and_tune(board, done, HashSet::from([net]), room, options)?;
+                done = lay_and_tune(board, done, HashSet::from([net]), room, options, watch)?;
             }
         }
     }
@@ -53,10 +53,10 @@ pub fn look(board: &mut Board, mut done: Done, may_move: &HashSet<NetId>, option
 }
 
 /// One such try. Those that find no way with the others stay as they are.
-fn lay_and_tune(board: &mut Board, done: Done, mut nets: HashSet<NetId>, room: f64, options: &Options) -> Result<Done, EditError> {
-    while !nets.is_empty() {
+fn lay_and_tune(board: &mut Board, done: Done, mut nets: HashSet<NetId>, room: f64, options: &Options, watch: &Watch) -> Result<Done, EditError> {
+    while !nets.is_empty() && !watch.is_stopped() {
         let mut next = board.clone();
-        let open = lay_anew(&mut next, &nets, room)?;
+        let open = lay_anew(&mut next, &nets, room, watch)?;
         if open.is_empty() {
             let now = tune(&mut next, &Ask::Rules, options)?;
             if count_bad(&now) < count_bad(&done) {
@@ -76,7 +76,7 @@ fn lay_and_tune(board: &mut Board, done: Done, mut nets: HashSet<NetId>, room: f
 }
 
 /// Lays the tracks of some nets anew with so much room beside them. Gives those that are not connected again.
-fn lay_anew(board: &mut Board, nets: &HashSet<NetId>, room: f64) -> Result<HashSet<NetId>, EditError> {
+fn lay_anew(board: &mut Board, nets: &HashSet<NetId>, room: f64, watch: &Watch) -> Result<HashSet<NetId>, EditError> {
     let is_own = |b: &Board, t: usize| nets.contains(&b.tracks[t].net);
     let shapes: Vec<SavedShape> = SavedShape::all(board).into_iter().filter(|s| s.tracks.iter().any(|&t| is_own(board, t))).collect();
     board.edit_along(LABEL, |e| {
@@ -96,7 +96,7 @@ fn lay_anew(board: &mut Board, nets: &HashSet<NetId>, room: f64) -> Result<HashS
     wishes.only = names;
     (wishes.no_ground_vias, wishes.no_supply_areas) = (true, true);
     let rules = Rules::load(board, &Places::new(board));
-    let found = route_as_wished(board, &rules, &wishes, &Compute::new(Choice::default()), &Watch::default());
+    let found = route_as_wished(board, &rules, &wishes, &Compute::new(Choice::default()), &watch.quiet_part());
     if !found.open.is_empty() {
         return Ok(found.open.iter().map(|o| o.net).collect());
     }

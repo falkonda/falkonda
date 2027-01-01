@@ -22,6 +22,7 @@ pub use spots::{Laid, Spot, alone, lay_at, stay_whole, take_teeth_off, weave};
 pub use wants::{Ask, Want, wants};
 
 use ecad_board::{Board, Edit, EditError, Layer, NetId, Track};
+use ecad_compute::Watch;
 use ecad_connect::{settle_nets, track_delay};
 use ecad_intent::Intent;
 use ecad_poly::Segment;
@@ -254,9 +255,15 @@ pub fn tune(board: &mut Board, ask: &Ask, options: &Options) -> Result<Done, Edi
 /// are right now and how many there are. Those without room for shapes are laid anew where there is some. Everything else
 /// stays. It is a part of the last step to undo.
 pub fn tune_new(board: &mut Board, new: HashSet<NetId>) -> Result<(usize, usize), EditError> {
+    tune_new_while(board, new, &Watch::default())
+}
+
+/// The same, but no track is laid anew any more once `watch` is stopped. On a board with thousands of connections each such try
+/// takes minutes, and there are many.
+pub fn tune_new_while(board: &mut Board, new: HashSet<NetId>, watch: &Watch) -> Result<(usize, usize), EditError> {
     let options = Options { only: Some(new.clone()), along: true, ..Options::default() };
     let done = tune(board, &Ask::Rules, &options)?;
-    let done = room::look(board, done, &new, &options)?;
+    let done = room::look(board, done, &new, &options, watch)?;
     let all = || done.all.iter().filter(|t| !t.want.is_open);
     Ok((all().filter(|t| t.is_good()).count(), all().count()))
 }
