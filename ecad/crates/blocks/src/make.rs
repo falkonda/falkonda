@@ -2,7 +2,7 @@
 
 use crate::cut::{Cutter, End, Plan, STEP, Sign, Tip};
 use crate::draw::{Layout, Port, label, label_box};
-use crate::{Refusal, file_name};
+use crate::{NO_ROOM, Refusal, file_name};
 use ecad_edit::values::quoted;
 use ecad_edit::{EditError, new_id};
 use ecad_geom::{MM, Nm, Pt, Rect, pt};
@@ -292,7 +292,7 @@ impl Work<'_> {
         let sheet = find(design, &sheet_path).ok_or(EditError::Stopped)?;
         let names = (self.title, self.file);
         let layout = Layout::find(design, sheet, plan.area, names, &ports).ok_or_else(|| {
-            stop("there is no room for the block on this page; a larger paper would help")
+            stop(NO_ROOM)
         })?;
         let uuid = self.uuid;
         let mut numbers: HashSet<String> = design.sheets.iter().map(|s| s.number.clone()).collect();

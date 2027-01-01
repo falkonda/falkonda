@@ -223,7 +223,7 @@ fn whole() -> Option<ExitCode> {
 fn chance() -> Option<ExitCode> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     args.iter().find(|a| *a == "--chance")?;
-    let mut options = chance::Options { from: 1, count: 20, at_once: 2, limit: std::time::Duration::from_secs(900), keep: false };
+    let mut options = chance::Options { from: 1, count: 20, at_once: 2, limit: std::time::Duration::from_secs(900), keep: false, is_drawn_only: false };
     let (mut folder, mut is_sum) = (None, false);
     let mut args = args.iter();
     while let Some(a) = args.next() {
@@ -232,6 +232,7 @@ fn chance() -> Option<ExitCode> {
             "--chance" => {}
             "--sum" => is_sum = true,
             "--keep" => options.keep = true,
+            "--draw" => options.is_drawn_only = true,
             "--from" => options.from = number(1),
             "--count" => options.count = number(20),
             "--at-once" => options.at_once = number(2).max(1) as usize,

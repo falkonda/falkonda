@@ -400,9 +400,7 @@ fn mix(design: &mut Design, luck: &mut Luck) -> Result<String, Refusal> {
     // A bus leads out, too, or a single chip would hang on nothing.
     outside.extend(shared.iter().map(|n| ((*n).to_owned(), Wants::Bus)));
     pieces.extend(rows(outside, &rails, luck, &legs)?);
-    let boxes = pieces.len();
     carry_out(design, pieces, &[], &legs)?;
-    paper(design, boxes)?;
     Ok(format!("{source_says}, small parts {}: {what}", size.0))
 }
 
@@ -425,22 +423,6 @@ fn pull_ups(up: To, legs: &Legs) -> Result<Ready, Refusal> {
     }
     let below = p.below();
     Ok(Ready::new("Pull-ups".into(), "Hold the lines of I2C up".into(), Vec::new(), p.d, below))
-}
-
-/// A page that is large enough for so many boxes.
-fn paper(design: &mut Design, boxes: usize) -> Result<(), Refusal> {
-    let size = match boxes {
-        0..=7 => return Ok(()),
-        8..=16 => "A2",
-        17..=28 => "A1",
-        _ => "A0",
-    };
-    let top = design.sheets[0].page;
-    design.edit_all("Take a larger paper", |all| {
-        all.page(top).set_paper(size);
-        Ok(())
-    })?;
-    Ok(())
 }
 
 /// One to four supplies out of one source, each with a terminal.
@@ -471,8 +453,6 @@ fn supplies(design: &mut Design, luck: &mut Luck) -> Result<String, Refusal> {
     if made == 0 {
         return supplies(design, luck);
     }
-    let boxes = pieces.len();
     carry_out(design, pieces, &[], &legs)?;
-    paper(design, boxes)?;
     Ok(says)
 }

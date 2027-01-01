@@ -1,6 +1,6 @@
 //! Uses the page of a block once more.
 
-use crate::Refusal;
+use crate::{NO_ROOM, Refusal};
 use crate::draw::{Layout, Port};
 use crate::make::{joined, wanted};
 use ecad_edit::{EditError, new_id};
@@ -115,7 +115,7 @@ fn carry_out(
     let near = near.unwrap_or(middle);
     let near = Rect { min: near, max: near };
     let layout = Layout::find(design, sheet, near, (title, file), &ports).ok_or_else(|| {
-        stop("there is no room for the block on this page; a larger paper would help")
+        stop(NO_ROOM)
     })?;
     // What is not connected yet has only its pins.
     let layout = Layout { wires: Vec::new(), labels: Vec::new(), ..layout };

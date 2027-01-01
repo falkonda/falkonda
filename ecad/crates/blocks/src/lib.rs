@@ -28,6 +28,9 @@ use ecad_edit::EditError;
 use std::fmt;
 use std::path::PathBuf;
 
+/// Said where a box has no room on its page.
+pub(crate) const NO_ROOM: &str = "there is no room for the block on this page; a larger paper would help";
+
 #[derive(Debug)]
 pub enum Refusal {
     /// Why it cannot be done, in words for people.

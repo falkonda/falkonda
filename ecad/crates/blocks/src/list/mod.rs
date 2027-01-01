@@ -17,7 +17,7 @@ pub use choices::{CHOICES, Choice, Group};
 pub use program::program;
 pub use read::{CELLS, read};
 
-use crate::Refusal;
+use crate::{NO_ROOM, Refusal};
 use crate::draw::label;
 use crate::ready::{self, Note, Offer, Ready, Supply, UsbC, Wish};
 use brain::{BRAINS, Brain};
@@ -365,17 +365,29 @@ fn mm(v: f64) -> Nm {
     (v * f64::from(MM)) as Nm / 1_270_000 * 1_270_000
 }
 
+/// The papers that are taken, each with how far down boxes go, in mm.
+const PAPERS: [(&str, f64); 5] = [("A4", 160.0), ("A3", 235.0), ("A2", 350.0), ("A1", 520.0), ("A0", 760.0)];
+
 pub(crate) fn carry_out(design: &mut Design, pieces: Vec<Piece>, given: &[Given], legs: &Legs) -> Result<Vec<Placed>, Refusal> {
     let top = design.sheets[0].page;
     let rest = pieces.iter().filter(|p| p.column == Column::Rest).count();
     let powers = pieces.iter().filter(|p| p.column == Column::Power).count();
     let is_large = rest > 5 || powers > 4;
-    let deep = if is_large { 235.0 } else { 160.0 };
-    if is_large {
+    let mut large = match rest.max(powers) {
+        _ if !is_large => 0,
+        0..=12 => 1,
+        13..=20 => 2,
+        21..=40 => 3,
+        _ => 4,
+    };
+    let take = |design: &mut Design, large: usize| {
         design.edit_all("Take a larger paper", |all| {
-            all.page(top).set_paper("A3");
+            all.page(top).set_paper(PAPERS[large].0);
             Ok(())
-        })?;
+        })
+    };
+    if large > 0 {
+        take(design, large)?;
     }
     // Columns from left to right, each filled from above.
     let mut ends: BTreeMap<u8, (f64, f64)> = BTreeMap::from([(0, (38.0, 25.0)), (1, (120.0, 25.0)), (2, (202.0, 25.0))]);
@@ -383,7 +395,15 @@ pub(crate) fn carry_out(design: &mut Design, pieces: Vec<Piece>, given: &[Given]
     for piece in pieces {
         let (x, y) = ends.get_mut(&(piece.column as u8)).expect("all three are there");
         let near = pt(mm(*x), mm(*y));
-        let (put, notes) = ready::add(design, 0, &piece.ready, Some(near))?;
+        let (put, notes) = loop {
+            match ready::add(design, 0, &piece.ready, Some(near)) {
+                Err(Refusal::No(NO_ROOM)) if large + 1 < PAPERS.len() => {
+                    large += 1;
+                    take(design, large)?;
+                }
+                other => break other?,
+            }
+        };
         let symbol = design.page(0).sheets.iter().find(|s| s.node == put.symbol).ok_or(Refusal::No("the box of a block is gone"))?;
         let bottom = (symbol.at.y + symbol.size.y) as f64 / f64::from(MM);
         let pins: Vec<(String, Pt, Pt)> = symbol
@@ -392,7 +412,7 @@ pub(crate) fn carry_out(design: &mut Design, pieces: Vec<Piece>, given: &[Given]
             .map(|p| (p.name.clone(), p.at, if p.at.x <= symbol.at.x { pt(-1, 0) } else { pt(1, 0) }))
             .collect();
         *y = bottom + 17.0;
-        if *y > deep {
+        if *y > PAPERS[large].1 {
             (*x, *y) = (*x + 82.0, 25.0);
         }
         let joins = piece.joins;

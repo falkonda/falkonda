@@ -1,11 +1,11 @@
 //! Sends designs that chance drew all the way to the factory files, and counts what goes wrong.
 //!
-//! `ecad-compare --chance FOLDER [--from SEED] [--count N] [--at-once N] [--limit SECONDS] [--keep]`. `ECAD` names the program,
+//! `ecad-compare --chance FOLDER [--from SEED] [--count N] [--at-once N] [--limit SECONDS] [--keep] [--draw]`. `ECAD` names the program,
 //! `ecad` beside this one by default. With `KICAD_CLI` KiCad looks at each finished board, too.
 //! `ecad-compare --chance FOLDER --sum` only tells again what stands in `FOLDER/results.tsv`.
 //!
 //! What is there already is not done again, so a run that was stopped goes on where it was. Each design that had a fault
-//! keeps its folder, named by its seed; of the others only the line in the table stays, unless `--keep` is given.
+//! keeps its folder, named by its seed; of the others only the line in the table stays, unless `--keep` is given. `--draw` stops at the schematic.
 
 use crate::probe::Failure;
 use crate::whole::{each, watch};
@@ -27,13 +27,15 @@ pub struct Options {
     pub at_once: usize,
     pub limit: Duration,
     pub keep: bool,
+    /// Stops once the schematics are drawn and checked, to try the circuits themselves.
+    pub is_drawn_only: bool,
 }
 
 /// A design that takes longer than this until it is finished is one that people would complain about.
 const LONG: f64 = 300.0;
 
-/// Chips and boards may get this warm while all work as usual, in °C, with 25 °C around them.
-const WARM: f64 = 105.0;
+/// What nearly all chips bear inside, in °C. They are looked at with all parts at their most at once, in still air of 25 °C.
+const WARM: f64 = 125.0;
 
 const HEAD: &str = "seed\tkind\tparts\tlayers\tseconds\tMB\tfaults\twhat";
 
@@ -100,7 +102,7 @@ pub fn run(folder: &Path, options: &Options) -> Result<ExitCode, Failure> {
     each(&seeds, options.at_once, |_, &seed| {
         let own = folder.join(seed.to_string());
         let _ = fs::remove_dir_all(&own);
-        let line = one(seed, &own, &program, options.limit).unwrap_or_else(|e| Line { seed, faults: vec![format!("runner: {e}")], ..Line::default() });
+        let line = one(seed, &own, &program, options).unwrap_or_else(|e| Line { seed, faults: vec![format!("runner: {e}")], ..Line::default() });
         println!("{seed:>6} {:<8} {:>4} parts {:>5.0} s  {}", line.kind, line.parts, line.seconds, if line.faults.is_empty() { "good".into() } else { line.faults.join("; ") });
         let mut file = file.lock().unwrap_or_else(|e| e.into_inner());
         if let Err(e) = writeln!(file, "{}", line.write()) {
@@ -208,7 +210,7 @@ fn write(own: &Path, seed: u64) -> Result<chance::Told, String> {
     Ok(told)
 }
 
-fn one(seed: u64, own: &Path, program: &Path, limit: Duration) -> Result<Line, Failure> {
+fn one(seed: u64, own: &Path, program: &Path, options: &Options) -> Result<Line, Failure> {
     fs::create_dir_all(own)?;
     let mut line = Line { seed, kind: chance::kind(seed).name().to_owned(), ..Line::default() };
     let told = match std::panic::catch_unwind(|| write(own, seed)) {
@@ -249,9 +251,12 @@ fn one(seed: u64, own: &Path, program: &Path, limit: Duration) -> Result<Line, F
         line.faults.extend(kinds.into_iter().map(|(kind, n)| format!("schematic {kind}: {n}")));
     }
 
+    if options.is_drawn_only {
+        return Ok(line);
+    }
     let mut args = words(&["make", &page]);
     args.extend(told.options);
-    let made = ask("make", args, limit, &mut line.faults)?;
+    let made = ask("make", args, options.limit, &mut line.faults)?;
     line.seconds = made.seconds;
     if made.seconds > LONG && made.how != "never ended" {
         line.faults.push(format!("slow: {:.0} s", made.seconds));
