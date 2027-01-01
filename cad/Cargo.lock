@@ -1459,6 +1459,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-channel"
+version = "0.2.0"
+dependencies = [
+ "ecad-advice",
+ "ecad-board",
+ "ecad-geom",
+ "ecad-ibis",
+ "ecad-intent",
+ "ecad-roles",
+ "ecad-schematic",
+ "ecad-shape",
+ "ecad-signal",
+ "ecad-wave",
+ "rayon",
+ "serde_json",
+]
+
+[[package]]
 name = "ecad-chips"
 version = "0.2.0"
 
@@ -1470,6 +1488,7 @@ dependencies = [
  "ecad-board",
  "ecad-geom",
  "ecad-intent",
+ "ecad-memory",
  "ecad-project",
  "ecad-roles",
  "ecad-rules",
@@ -1642,6 +1661,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-ibis"
+version = "0.2.0"
+dependencies = [
+ "ecad-sim",
+ "ecad-wave",
+ "zip",
+]
+
+[[package]]
 name = "ecad-intent"
 version = "0.2.0"
 dependencies = [
@@ -1728,6 +1756,21 @@ dependencies = [
  "num-bigint",
  "sha1",
  "sha2 0.10.9",
+]
+
+[[package]]
+name = "ecad-memory"
+version = "0.2.0"
+dependencies = [
+ "ecad-advice",
+ "ecad-board",
+ "ecad-channel",
+ "ecad-connect",
+ "ecad-intent",
+ "ecad-roles",
+ "ecad-rules",
+ "ecad-shape",
+ "ecad-tune",
 ]
 
 [[package]]
@@ -2014,6 +2057,16 @@ dependencies = [
  "ecad-schematic",
  "ecad-sexpr",
  "ecad-shape",
+]
+
+[[package]]
+name = "ecad-wave"
+version = "0.2.0"
+dependencies = [
+ "ecad-geom",
+ "ecad-signal",
+ "ecad-sim",
+ "rayon",
 ]
 
 [[package]]

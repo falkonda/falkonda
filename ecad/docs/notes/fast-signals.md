@@ -43,6 +43,8 @@ Crate `ecad-classes`. It finds the fast signals of a board, works out how wide t
 | LPDDR4 | 42 | 82 | 10 ps | 10 ps |
 | LPDDR5 | 40 | 75 | 10 ps | 10 ps |
 
+**Lengths of DDR3, DDR4 and LPDDR4 come from the time that both chips leave at the speed of the board** (`ecad_memory::aims`, see [memory-timing](memory-timing.md)), mostly more than here. The table holds where no numbers of the chips are known, so for DDR5, LPDDR5 and speeds beyond the data sheets.
+
 Impedances lie between those that AMD (UG863), TI (SPRAD06C), NXP (AN5097) and Intel ask for, and inside of the range that each of them allows. The lengths of DDR4 are TI's, the strictest. The controllers of the others align each byte by themselves; 10 ps is our choice, their makers allow more.
 
 ## Sizes
