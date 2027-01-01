@@ -180,6 +180,11 @@ impl Around {
         self.has_case() && self.seen.is_none() && self.trouble.is_none()
     }
 
+    /// What is known is about another state of the boards than this one.
+    pub(crate) fn is_behind(&self, shown: Option<&Arc<Shown>>) -> bool {
+        self.trouble.is_none() && shown.is_some_and(|s| !std::ptr::eq(self.about.as_ptr(), Arc::as_ptr(s)))
+    }
+
     /// Goes by other words about the case, and keeps them beside the product. An error if that didn't work.
     pub(crate) fn say(&mut self, file: &Path, setup: Option<Setup>) -> Result<(), String> {
         let is_other = setup.as_ref().map(|s| &s.file) != self.setup.as_ref().map(|s| &s.file);

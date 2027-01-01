@@ -19,6 +19,7 @@ pub fn run(schematic: &str, options: &[&str]) -> crate::Outcome {
     let (mut path, mut folder, mut seconds) = (schematic.with_extension("kicad_pcb"), None, None);
     let (mut anyway, mut is_plain, mut layers, mut shape) = (false, false, None, None);
     let mut taken = crate::shape::Taken::default();
+    let (mut metal, mut on_metal) = (crate::metal::Taken::default(), false);
     let mut options = options.iter();
     while let Some(o) = options.next() {
         let mut next = || options.next().ok_or(format!("expected something after {o}"));
@@ -26,11 +27,15 @@ pub fn run(schematic: &str, options: &[&str]) -> crate::Outcome {
             "-o" => path = PathBuf::from(next()?),
             "--to" => folder = Some(PathBuf::from(next()?)),
             "--seconds" => seconds = Some(Duration::from_secs(next()?.parse()?)),
-            "--layers" => layers = Some(crate::layers::number(next()?)?),
+            "--layers" => match next()? {
+                word if crate::metal::is_word(word) => on_metal = true,
+                word => layers = Some(crate::layers::number(word)?),
+            },
             "--shape" => shape = Some(next()?),
             "--anyway" => anyway = true,
             "--no-layouts" => is_plain = true,
             name @ ("--line" | "--gap" | "--unit") => drop(taken.option(name, next()?)?),
+            name if name.starts_with("--") && metal.option(name, options.clone().next().unwrap_or(&""))? => drop(options.next()),
             _ => return Err(format!("unknown option {o}").into()),
         }
     }
@@ -53,6 +58,9 @@ pub fn run(schematic: &str, options: &[&str]) -> crate::Outcome {
     // It goes by the net classes and rules of the schematic's project, too.
     ecad_finish::bring(schematic, &path)?;
     let mut board = if is_new { Board::open_as(&path, BLANK)? } else { Board::open(&path)? };
+    if on_metal || metal.is_said() {
+        board = metal.make(&board)?;
+    }
     if let Some(form) = &shape {
         crate::shape::draw(&mut board, form)?;
     }
@@ -97,7 +105,9 @@ pub fn run(schematic: &str, options: &[&str]) -> crate::Outcome {
     }
     let name = path.file_stem().unwrap_or_default().to_string_lossy();
     std::fs::create_dir_all(&folder)?;
-    for f in ecad_finish::files(board, &name) {
+    let files = ecad_finish::files(board, &name);
+    ecad_save::write_all(&files.iter().map(|f| (folder.join(&f.name), &f.bytes)).collect::<Vec<_>>())?;
+    for f in files {
         let file = folder.join(&f.name);
         ecad_save::write(&file, &f.bytes)?;
         println!("wrote {}: {}", file.display(), f.about);
