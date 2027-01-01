@@ -43,6 +43,7 @@ mod files;
 mod fill;
 mod first;
 mod flex;
+mod frame;
 mod fix;
 mod ibis;
 pub use ibis::shared as shared_models;
@@ -707,6 +708,16 @@ ecad: tools for KiCad boards and schematics
       --none-new                only what is there; or --track MM for the longest new track
       --pad --new --apart --to-part --to-edge MM   other distances, as the test house wants them
       --without NET,NET         nets that need no needle
+  ecad frame BOARD [FOLDER]     a frame to print at home that tests finished boards: plate for the needles, lid, wiring
+                                list, and the program for a Raspberry Pi Pico that says good or bad
+      --front                   needles at the front instead of the back
+      --needles short|long      cheap ones with 2.65 mm of way, or longer ones for boards with tall pins
+      --wider MM                holes for the sleeves so much wider, as printers make them too narrow (0.2)
+      --without NET,NET         nets that get no needle
+      --programmed              the chips have their programs already, so their pins are told and not judged
+      --supply NET=V            what somebody feeds the board with
+      --settles SECONDS         how long a board needs after switching on (0.5)
+      --all                     all faults that it does not find
   ecad backdrill BOARD [NET...] ends of plated holes that harm fast signals, and drilling them out with a wider
                                 drill from outside; or those of these nets
       --write  -o FILE          put it on the board, instead of what was there; into another file
@@ -1031,6 +1042,7 @@ pub fn run() -> ExitCode {
         ["table", file, options @ ..] => table::run(file, options),
         ["pins", file, options @ ..] => pins::run(file, options),
         ["probes", file, options @ ..] => probes::run(file, options),
+        ["frame", file, options @ ..] => frame::run(file, options),
         ["backdrill", file, options @ ..] => backdrill::run(file, options),
         ["balance", file, options @ ..] => balance::run(file, options),
         ["swap", file, options @ ..] => swap::run(file, options),

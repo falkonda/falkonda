@@ -10,20 +10,21 @@ rust-version.workspace = true
 earcut = "0.4"
 ecad-bench.workspace = true
 ecad-board.workspace = true
+ecad-compute.workspace = true
 ecad-geom.workspace = true
 ecad-poly.workspace = true
+ecad-library.workspace = true
 ecad-probes.workspace = true
 ecad-roles.workspace = true
+ecad-save.workspace = true
 ecad-schematic.workspace = true
 ecad-shape.workspace = true
 ecad-solid.workspace = true
 ecad-space.workspace = true
+ecad-step.workspace = true
 
 [lints]
 workspace = true
 
 [dev-dependencies]
-ecad-compute.workspace = true
-ecad-library.workspace = true
 ecad-mcu.workspace = true
-ecad-step.workspace = true

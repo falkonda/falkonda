@@ -9,7 +9,9 @@ mod frame;
 mod judge;
 mod stack;
 mod tester;
+mod whole;
 
 pub use frame::{Ask, Frame, Held, Needle, Needles, Stands};
 pub use stack::{Printed, Slab};
 pub use tester::{Channel, Divider, Seen, Tester, Wants, reference};
+pub use whole::{Made, make};
