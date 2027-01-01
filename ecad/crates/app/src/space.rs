@@ -6,7 +6,7 @@ use crate::document::Target;
 use crate::dye::Dyed;
 use crate::folding::{Fold, Folding};
 use crate::gpu::Stage;
-use crate::input::{Button, Cursor};
+use crate::input::{Button, Cursor, Fly, Side as Seen};
 use crate::live::shine::{Face, Shining};
 use crate::power::View;
 use crate::theme::{self, Color};
@@ -280,7 +280,7 @@ fn facing(camera: Camera, face: Vec3) -> Camera {
     }
     let aside = (away - face * away.dot(face)).normalize_or(face.any_orthonormal_vector());
     let to = (face + 0.6 * aside).normalize();
-    Camera { turn: to.x.atan2(-to.y).rem_euclid(2.0 * PI), tilt: to.z.clamp(-1.0, 1.0).acos(), ..camera }
+    Camera { turn: to.x.atan2(-to.y).rem_euclid(2.0 * PI), tilt: to.z.clamp(-1.0, 1.0).acos(), roll: 0.0, ..camera }
 }
 
 fn angled(is_behind: bool) -> Camera {
@@ -453,7 +453,8 @@ impl App {
     }
 
     pub(crate) fn fit_space(&mut self) {
-        self.fly_whole(self.depth.goal());
+        // Whoever leaned over gets the level ground back.
+        self.fly_whole(Camera { roll: 0.0, ..self.depth.goal() });
     }
 
     pub(crate) fn flip_space(&mut self) {
@@ -543,6 +544,59 @@ impl App {
         } else {
             self.depth.camera.orbit(by / self.ui.scale);
         }
+    }
+
+    /// Moves the board or the schematic for a 3D mouse or for fingers on a screen.
+    pub(crate) fn fly_by(&mut self, by: Fly) {
+        let numbers = [by.go[0], by.go[1], by.zoom, by.turn[0], by.turn[1], by.turn[2]];
+        if !numbers.iter().all(|v| v.is_finite()) || by.zoom <= 0.0 || self.in_window() {
+            return;
+        }
+        // Fingers over a panel scroll it. A 3D mouse does not care where the pointer is.
+        if by.at.is_some() && self.over_ui() {
+            self.ui.input.scroll += by.go[1] as f32 / self.ui.scale;
+            return;
+        }
+        let size = self.camera.size();
+        let at = by.at.unwrap_or([size[0] / 2.0, size[1] / 2.0]);
+        if !self.in_space() {
+            self.camera.pan(by.go);
+            let at = [at[0] + by.go[0], at[1] + by.go[1]];
+            if by.zoom != 1.0 {
+                self.camera.zoom_now(by.zoom, at);
+            }
+            return;
+        }
+        self.hold_space();
+        let size = self.window_size();
+        let camera = &mut self.depth.camera;
+        let turn = by.turn.map(|v| v as f32);
+        if turn != [0.0; 3] {
+            if by.is_free { camera.lean(turn) } else { camera.lean_upright(turn) }
+        }
+        let go = vec2(by.go[0] as f32, by.go[1] as f32);
+        camera.pan(go, size);
+        if by.zoom != 1.0 {
+            camera.zoom((1.0 / by.zoom) as f32, vec2(at[0] as f32, at[1] as f32) + go, size);
+        }
+    }
+
+    /// The view that stands on a button of a 3D mouse.
+    pub(crate) fn look_from_side(&mut self, side: Seen) {
+        if self.in_window() {
+            return;
+        }
+        if side == Seen::All || !self.in_space() {
+            return self.run(Command::Fit);
+        }
+        let level = |turn: f32| Camera { turn: turn.rem_euclid(2.0 * PI), tilt: PI / 2.0, ..Camera::default() };
+        self.fly_whole(match side {
+            Seen::All | Seen::Top => straight(false),
+            Seen::Corner => angled(false),
+            Seen::Front => level(0.0),
+            Seen::Left => level(-PI / 2.0),
+            Seen::Right => level(PI / 2.0),
+        });
     }
 
     /// The pointer takes over from whatever moves.
