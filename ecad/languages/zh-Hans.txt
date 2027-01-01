@@ -1040,6 +1040,21 @@ The board gave it up.
 
 # ---- copper
 
+Lines
+?
+
+Tracks
+~ 走线
+
+Filled rectangles
+?
+
+Filled shapes
+?
+
+Dashed outlines
+?
+
 Cavities in the board for embedded parts, which KiCad boards can not have
 ~ 用于埋入元件的电路板空腔，KiCad 电路板不支持
 
@@ -1082,7 +1097,13 @@ Parts of the file are damaged and could not be read
 Nets without a name got one
 ~ 没有名称的网络已获得名称
 
+{1} on layers the board does not have
+?
+
 # ---- pads
+
+Pads
+~ 焊盘
 
 Square holes became round ones of the same width, as KiCad boards have no square ones
 ~ 方孔改成了同宽的圆孔，因为 KiCad 电路板没有方孔
@@ -1116,6 +1137,9 @@ Differential pairs that are not seen as such here, as their nets do not differ i
 ~ 在这里不被识别为差分对的线，因为它们的网络名称末尾不是 + 和 - 或 P 和 N
 
 # ---- texts
+
+Texts
+~ 文本
 
 Barcodes without a size
 ~ 没有尺寸的条码
@@ -2586,6 +2610,9 @@ the next layer is too close for a drill to stop in between
 {holes} from {1} to {2}, {3} mm wide
 ~ {holes}，从 {1} 到 {2}，直径 {3} mm
 
+HOW FAST THE SIGNALS ARE
+?
+
 A board does not say it. Set the speed that yours have
 ~ 从电路板上看不出速度。请设置你的信号速度
 
@@ -2686,6 +2713,9 @@ Fine as it is
 
 A lot, as a ground should have
 ~ 很多，接地层就应如此
+
+LAYERS THAT GET DOTS
+?
 
 by itself
 ~ 自动
@@ -4385,9 +4415,6 @@ Size
 
 Copper layers
 ~ 铜层
-
-Tracks
-~ 走线
 
 Vias
 ~ 过孔
@@ -6598,9 +6625,6 @@ yes
 
 Locked
 ~ 已锁定
-
-Pads
-~ 焊盘
 
 Still to connect
 ~ 尚待连接
@@ -9042,6 +9066,9 @@ Trombone
 Sawtooth
 ~ 锯齿形
 
+{1} pair
+?
+
 {1} ps
 ~ {1} ps
 
@@ -10049,6 +10076,9 @@ Load all, {1}
 Works offline
 ~ 可离线使用
 
+Address of a pack: https://…
+?
+
 A pack that came as a file is dropped here. Of one with an address, a part is loaded when you take it. Load all of it to work without a network.
 ~ 以文件形式得到的库包，拖到这里即可。有网址的库包，在你使用某个元件时才加载它。要离线使用，请全部加载。
 
@@ -10147,6 +10177,9 @@ Save the file…
 
 Make the pack
 ~ 制作库包
+
+Type the address of the pack first. It begins with https://
+?
 
 {name} is ready to be sent
 ~ {name} 可以发送了
@@ -10481,6 +10514,9 @@ A choice is written into the board, for the factory too. Undo takes it back. Los
 Drop a design to open it, parts to add them, a drawing for the board's edge, or a whole folder
 ~ 拖入设计即可打开，拖入元件即可添加，也可以拖入板框图形或整个文件夹
 
+edited
+?
+
 Ctrl K
 ~ Ctrl K
 
@@ -10734,14 +10770,23 @@ as nets that have tracks stay where they are
 {1} instead of {2}
 ~ {1}，原为 {2}
 
+THESE MOVE
+?
+
 {1}: {2} instead of {3}
 ~ {1}：{2}，原为 {3}
+
+THESE STAY, UNLESS YOU SAY ANY PIN WILL DO
+?
 
 {1} on {2}
 ~ {1}，在 {2}
 
 Also nets with tracks, which are then laid again
 ~ 也包括已有走线的网络，之后会重新布线
+
+THESE STAY
+?
 
 # ---- plain
 
@@ -12688,9 +12733,6 @@ Names of parts
 Footprints and fields
 ~ 封装和字段
 
-Texts
-~ 文本
-
 The schematic was closed meanwhile
 ~ 原理图在此期间被关闭了
 
@@ -13142,6 +13184,9 @@ costs more
 
 Its page says nothing about such boards.
 ~ 它的网页没有提到这类电路板。
+
+chosen
+?
 
 Take limits
 ~ 采用限值
@@ -14003,6 +14048,9 @@ Solder mask
 Its case
 ~ 外壳
 
+{1}. {2}.
+~ {1}. {2}。
+
 The graphics card cannot show this board in 3D
 ~ 显卡无法以 3D 显示这块电路板
 
@@ -14383,6 +14431,9 @@ Only {a} with {b}, which you selected
 The {1} pads you selected on {part} do the same
 ~ 你在 {part} 上选中的 {1} 个焊盘作用相同
 
+THESE MAY CHANGE
+?
+
 # ---- switch_on
 
 Plus
@@ -14462,9 +14513,6 @@ Not as it should be
 
 Switch off. Probably one of these, the likeliest first:
 ~ 请关闭电源。很可能是以下之一，最有可能的在前：
-
-{1}. {2}.
-~ {1}. {2}。
 
 {1} more would fit too
 ~ 还有 {1} 种也符合
@@ -14635,8 +14683,8 @@ Take in newer parts
 {n} part is as in the shared library now. {undo} takes it back|{n} parts are as in the shared library now. {undo} takes it back
 ~ {n} 个元件现在与共享库一致。{undo} 撤消
 
-They could not be taken in: {e}
-~ 无法采用它们：{e}
+They could not be taken in: {1}
+?
 
 Newer in the shared library
 ~ 共享库中更新的元件
@@ -14668,8 +14716,8 @@ Take in {1} parts
 . It is among your own parts now
 ~ 。现在它在你自己的元件中
 
-{id} could not be saved in {1}: {why}{more}
-~ 无法把 {id} 保存到 {1}：{why}{more}
+{id} could not be saved in {1}: {2}{more}
+?
 
 {1}, {c} times
 ~ {1}，{c} 次
@@ -16210,6 +16258,9 @@ No library has the footprint named for
 and others
 ~ 等
 
+.
+?
+
 {gap}{what} {1}{more}
 ~ {gap}{what}{1}{more}
 
@@ -16379,6 +16430,9 @@ Build it as {1}
 At most
 ~ 最多
 
+any
+?
+
 Anywhere on the board
 ~ 电路板上任何位置
 
@@ -16465,6 +16519,15 @@ The whole board
 
 Most tracks of a layer run
 ~ 每层大多数走线的方向
+
+down
+?
+
+across
+?
+
+freely
+?
 
 A via is worth
 ~ 一个过孔相当于
@@ -17289,6 +17352,17 @@ The wishes cost nothing
 
 The wishes cost something: {1}
 ~ 这些要求有代价：{1}
+
+# ---- lib
+
+{what} of {1}
+?
+
+pad {1} of {2}
+?
+
+copper
+~ 铜
 
 # ---- dots
 
@@ -18780,8 +18854,8 @@ its program uses what is missing: {1}
 a motor got lost
 ~ 丢失了一台电机
 
-the program uses what is missing: {misses}
-~ 程序用到了缺少的部分：{misses}
+the program uses what is missing: {1}
+?
 
 has no diodes in it against the kick of a motor, and there are none at its outputs. Without two at each it breaks sooner or later
 ~ 内部没有用于吸收电机反冲电压的二极管，输出端也没有。如果每个输出端不加两个二极管，它迟早会损坏
@@ -20585,6 +20659,11 @@ this item cannot be on a net
 this item cannot be filled
 ~ 这个对象不能填充
 
+# ---- motion
+
+pictures cannot be put on the other side yet
+?
+
 # ---- place
 
 a footprint that was made larger or smaller
@@ -20594,6 +20673,21 @@ a footprint that was made larger or smaller
 
 a variant needs a name
 ~ 变体需要一个名称
+
+only the schematic can leave a part off the board
+?
+
+this file cannot say what is left out of simulations
+?
+
+parts have one name in all variants
+?
+
+this needs a file of KiCad 8 or newer: save it there once
+?
+
+this file has delays in an old form: save it with KiCad 10 once
+?
 
 # ---- layers
 
@@ -20613,6 +20707,20 @@ Pads without a connection had no copper on this layer. KiCad does this on all in
 
 Pads whose padstack is missing in the file
 ~ 文件中缺少 padstack 的焊盘
+
+# ---- mod
+
+Tracks or vias lie in areas that forbid them, so these areas now allow them
+?
+
+Tracks without a width
+?
+
+Vias whose padstack is missing in the file
+?
+
+Vias without a hole are pads now
+?
 
 # ---- models
 
@@ -20860,6 +20968,9 @@ This archive of CADSTAR has nothing in it. Export it again: File, Export, with C
 This archive of CADSTAR is damaged, or ends too early. Export it again: File, Export, with CADSTAR PCB Archive or CADSTAR Schematic Archive as the format
 ~ 这个 CADSTAR 归档已损坏，或者过早结束。请重新导出：File, Export，格式选择 CADSTAR PCB Archive 或 CADSTAR Schematic Archive
 
+CADSTAR does not measure silkscreen against pads, other silkscreen and the board edge, so those checks of KiCad are off
+?
+
 # ---- library
 
 Simulation models of parts are not taken over
@@ -21100,2842 +21211,2862 @@ its usual errors and noise, and its alarms and its queue are missing
 ~ 它的常见误差和噪声，没有它的报警和队列
 
 its usual errors and noise, and most of its alarms are missing
-?
+~ 它的常见误差和噪声，没有它的大部分报警
 
 Turned from north
-?
+~ 偏离北方的角度
 
 it works out its position at once and without drift, and its alarms are missing
-?
+~ 它立即算出位置，没有漂移，也没有它的报警
 
 its usual errors and noise, and its resistance to gas is what is set and not told by a gas
-?
+~ 它的常见误差和噪声，气体电阻取设定值，而不是由气体决定
 
 its usual error, and its alarm is missing
-?
+~ 它的常见误差，没有它的报警
 
 its usual errors, and it answers at once instead of after its measurement
-?
+~ 它的常见误差，而且立即应答，而不是在测量之后
 
 its pins that tell the angle as a voltage or by pulses are missing
-?
+~ 没有以电压或脉冲表示角度的引脚
 
 its pin that tells the angle as a voltage is missing
-?
+~ 没有以电压表示角度的引脚
 
 Resistance to gas
-?
+~ 气体电阻
 
 # ---- sound
 
 more than two places in a frame (TDM) are missing
-?
+~ 没有一帧中多于两个位置的方式 (TDM)
 
 what its outputs give is played as it is, and isn't seen by a probe or by what follows
-?
+~ 它的输出直接播放，探头和后级电路都看不到
 
 gets other than 32, 48 or 64 clocks for each frame of its sound, so it stays silent
-?
+~ 它得到的每帧时钟数不是 32、48 或 64，所以没有声音
 
 gets sound at a rate that its data sheet doesn't promise (8, 16, 32, 44.1, 48, 88.2 and 96 kHz)
-?
+~ 它得到的采样率不在数据手册保证的范围内（8、16、32、44.1、48、88.2 和 96 kHz）
 
 # ---- split
 
 it pulls lines down itself instead of joining them
-?
+~ 它自己把线路拉低，而不是把它们相连
 
 it pulls lines down itself instead of joining them, and its alarms are missing
-?
+~ 它自己把线路拉低，而不是把它们相连，也没有它的报警
 
 # ---- steps
 
 current limit
-?
+~ 电流限值
 
 is held in reset, as nothing is joined to its pin for that. Join it to the one for sleep, or to its logic supply
-?
+~ 保持在复位状态，因为复位引脚没有连接。请把它连接到睡眠引脚，或者连接到逻辑电源
 
 sleeps, as nothing is joined to its pin for that. Join it to its logic supply
-?
+~ 处于睡眠状态，因为睡眠引脚没有连接。请把它连接到逻辑电源
 
 gets pulses that are shorter than its data sheet allows, so it may miss steps
-?
+~ 它得到的脉冲比数据手册允许的短，所以可能会丢步
 
 # ---- stores
 
 its own number can't be asked for
-?
+~ 无法查询它自身的编号
 
 writing all of it at once is missing
-?
+~ 没有一次写入全部内容的功能
 
 # ---- waves
 
 the clock from outside
-?
+~ 外部时钟
 
 # ---- check
 
 the name of a library has only letters, digits, - and _
-?
+~ 库名称只能包含字母、数字、- 和 _
 
 Falkonda has a library of this name already, so nobody would see this one
-?
+~ Falkonda 已有同名的库，所以没有人会看到这个库
 
 this 3D file has more than 5 MB. Leave out what nobody sees
-?
+~ 这个 3D 文件超过 5 MB。请去掉看不见的部分
 
 {other} has the same name
-?
+~ {other} 的名称相同
 
 Falkonda has {other} already. Is this one better?
-?
+~ Falkonda 已有 {other}。这个更好吗？
 
 this file belongs to no part
-?
+~ 这个文件不属于任何元件
 
 no footprint uses this 3D file
-?
+~ 没有封装使用这个 3D 文件
 
 this file can't be read: {e}
-?
+~ 无法读取这个文件：{e}
 
 {what} names a file of somebody's computer
-?
+~ {what} 指向某人计算机上的文件
 
 this names a file of somebody's computer
-?
+~ 这里指向某人计算机上的文件
 
 a file has one symbol
-?
+~ 一个文件只有一个符号
 
 the symbol is called {1}, but its file {stem}
-?
+~ 符号名为 {1}，而它的文件名为 {stem}
 
 this symbol is only a variation of another one. Each part has to be complete
-?
+~ 这个符号只是另一个符号的变形。每个元件都必须完整
 
 Reference has to be letters such as U, Q or J
-?
+~ Reference 必须是字母，例如 U、Q 或 J
 
 Value has to be the name of the part
-?
+~ Value 必须是元件的名称
 
 Description has to say what the part is, or nobody finds it
-?
+~ Description 必须说明这是什么元件，否则没有人能找到它
 
 Datasheet has to be the address of its data sheet, at the maker if possible
-?
+~ Datasheet 必须是它的数据手册的网址，最好来自制造商
 
 Manufacturer is missing
-?
+~ 缺少 Manufacturer
 
 this symbol has no pins
-?
+~ 这个符号没有引脚
 
 the pin {1} has no number
-?
+~ 引脚 {1} 没有编号
 
 there is more than one pin with the number {1}
-?
+~ 编号为 {1} 的引脚不止一个
 
 wires can't meet the pins {1}: they are off the grid of 1.27 mm
-?
+~ 导线无法连接到引脚 {1}：它们偏离 1.27 mm 网格
 
 the pins {1} and {2} lie on each other, so a wire would join them
-?
+~ 引脚 {1} 和 {2} 重叠，所以一根导线会把它们连在一起
 
 nobody said what kind of pin {1} is, so mistakes there aren't found
-?
+~ 没有说明引脚 {1} 的类型，所以发现不了那里的错误
 
 no pin takes a supply. Is that right for a chip?
-?
+~ 没有用于供电的引脚。对芯片来说这样对吗？
 
 Footprint is missing
-?
+~ 缺少 Footprint
 
 there is no footprint {id}
-?
+~ 没有封装 {id}
 
 {id} has no pad for the pins {1}
-?
+~ {id} 没有对应引脚 {1} 的焊盘
 
 no pin has the pads {1} of {id}
-?
+~ 没有引脚对应 {id} 的焊盘 {1}
 
 these pads touch each other, but their pins are not the same signal: {1}
-?
+~ 这些焊盘相互接触，但它们的引脚不是同一信号：{1}
 
 this is not a footprint of KiCad 6 or newer
-?
+~ 这不是 KiCad 6 或更新版本的封装
 
 the footprint has another name than its file {stem}
-?
+~ 封装的名称与它的文件 {stem} 不同
 
 the pad {1} has no place or size
-?
+~ 焊盘 {1} 没有位置或尺寸
 
 the hole of the pad {1} is as large as the pad, so no copper is left
-?
+~ 焊盘 {1} 的孔与焊盘一样大，所以没有铜剩下
 
 this footprint has no pads
-?
+~ 这个封装没有焊盘
 
 these pads touch each other: {1}. Is that meant?
-?
+~ 这些焊盘相互接触：{1}。这是有意的吗？
 
 the courtyard is missing, which keeps other parts away
-?
+~ 缺少使其他元件保持距离的元件外框
 
 nothing is printed around the part
-?
+~ 元件周围没有丝印
 
 nothing says if this part is soldered on the surface or through holes
-?
+~ 没有说明这个元件是贴片焊接还是通孔焊接
 
 the 3D file {own} is missing
-?
+~ 缺少 3D 文件 {own}
 
 a 3D file has to be named like {FOLDER_VARIABLE}/Maker.3dshapes/part.step
-?
+~ 3D 文件的名称必须类似 {FOLDER_VARIABLE}/Maker.3dshapes/part.step
 
 this part has no 3D file. Falkonda makes a plain body for it
-?
+~ 这个元件没有 3D 文件。Falkonda 会为它生成简单的实体
 
 # ---- lib
 
 the name of the maker is missing
-?
+~ 缺少制造商的名称
 
 Say who makes the part
-?
+~ 请说明元件由谁制造
 
 # ---- book
 
 the sizes of {code} are from one other data sheet
-?
+~ {code} 的尺寸来自另外一份数据手册
 
 {key} is {a}, but {b} in other data sheets of {1}
-?
+~ {key} 为 {a}，而在 {1} 的其他数据手册中为 {b}
 
 # ---- copper
 
 {1} pads are drawn
-?
+~ 画出了 {1} 个焊盘
 
 only {1} pads are drawn
-?
+~ 只画出了 {1} 个焊盘
 
 a pad is {1} mm away from where it is drawn
-?
+~ 有一个焊盘距图中位置 {1} mm
 
 # ---- ecad
 
 {d} and {e} pins at the sides are not {pins}
-?
+~ 两侧的 {d} 和 {e} 个引脚合计不是 {pins}
 
 the pitch is {d} at one side and {e} at the other
-?
+~ 一侧的引脚间距为 {d}，另一侧为 {e}
 
 # ---- jeita
 
 the sizes are not those in its code {1}
-?
+~ 尺寸与代码 {1} 中的不同
 
 # ---- labels
 
 the pitch was found only once
-?
+~ 引脚间距只找到一次
 
 more numbers than contacts have sizes
-?
+~ 有尺寸的编号多于触点
 
 the sizes fit in more ways than one
-?
+~ 这些尺寸有多种匹配方式
 
 no size of a metal area below
-?
+~ 没有底部金属焊盘的尺寸
 
 the pads that the maker shows have other sizes
-?
+~ 制造商给出的焊盘尺寸不同
 
 the length was not found, only the width
-?
+~ 没有找到长度，只有宽度
 
 more than one number can be the length
-?
+~ 可能是长度的数字不止一个
 
 the size of the metal area below was not found
-?
+~ 没有找到底部金属焊盘的尺寸
 
 # ---- make
 
 {n} of {all} pins were only found in the drawing of the pins
-?
+~ {all} 个引脚中有 {n} 个只在引脚图中找到
 
 {n} of {all} pins were only found in the table of pins
-?
+~ {all} 个引脚中有 {n} 个只在引脚表中找到
 
 pin {1} is {2} in the drawing and {other} in the table
-?
+~ 引脚 {1} 在图中是 {2}，在表中是 {other}
 
 no name for {1}
-?
+~ {1} 没有名称
 
 {1} is an odd name for pin {2}
-?
+~ {1} 作为引脚 {2} 的名称很少见
 
 pins {1} and {2} have the same name {3}
-?
+~ 引脚 {1} 和 {2} 的名称相同：{3}
 
 {package}: {d}
-?
+~ {package}：{d}
 
 {package}: no size of a metal area below
-?
+~ {package}：没有底部金属焊盘的尺寸
 
 what the metal area below connects to was not found
-?
+~ 没有找到底部金属焊盘连接到哪里
 
 pads without a pin: {a}; pins without a pad: {b}
-?
+~ 没有引脚的焊盘：{a}；没有焊盘的引脚：{b}
 
 {package}: {1}
-?
+~ {package}：{1}
 
 the sizes of its package were not found
-?
+~ 没有找到它的封装尺寸
 
 the drawing does not say which of {1} it is
-?
+~ 图中没有说明它是 {1} 中的哪一个
 
 pin {n} is {1} and not {2}
-?
+~ 引脚 {n} 是 {1}，而不是 {2}
 
 pin orders of this package: {w}, page {page}, {apart}
-?
+~ 这种封装的引脚排列：{w}，第 {page} 页，{apart}
 
 pin orders of this package: page {page}, {apart}
-?
+~ 这种封装的引脚排列：第 {page} 页，{apart}
 
 two drawings of this package have different pins
-?
+~ 这种封装的两张图中引脚不同
 
 # ---- outline
 
 the pitch has wide limits
-?
+~ 引脚间距的公差很大
 
 no whole number of balls fits along {1}
-?
+~ 沿 {1} 无法排列整数个焊球
 
 leads end at {1} but the body is {2}
-?
+~ 引脚末端在 {1}，而本体为 {2}
 
 the leads are longer than there is room beside the body
-?
+~ 引脚比本体旁边的空间更长
 
 no usual {family} is {1} wide
-?
+~ 没有宽度为 {1} 的常见 {family}
 
 the metal area touches the contacts
-?
+~ 金属焊盘接触到触点
 
 a lead of {1} at a pitch of {2}
-?
+~ 引脚为 {1}，间距为 {2}
 
 {in_row} pins don't fit along {1}
-?
+~ {in_row} 个引脚沿 {1} 排不下
 
 {in_row} pins need much less than {1}
-?
+~ {in_row} 个引脚所需的远小于 {1}
 
 a height of {1}
-?
+~ 高度 {1}
 
 # ---- page
 
 this PDF cannot be read: {1}
-?
+~ 无法读取这个 PDF：{1}
 
 # ---- power
 
 the length of the tab is not in the drawing, so that of JEDEC was taken
-?
+~ 图中没有金属片的长度，所以采用 JEDEC 的值
 
 the length of the leads is not in the drawing, so that of JEDEC was taken
-?
+~ 图中没有引脚的长度，所以采用 JEDEC 的值
 
 the sheet has no sizes, so those of the standard JEDEC {family} were taken
-?
+~ 数据手册没有尺寸，所以采用标准 JEDEC {family} 的尺寸
 
 the drawing of {1} is a picture, read by eye only
-?
+~ {1} 的图是图片，仅凭目视读取
 
 {1} not found in the sheet for {2}
-?
+~ 在 {2} 的数据手册中没有找到 {1}
 
 # ---- sgmicro
 
 the body is not that in the name {title}
-?
+~ 本体与名称 {title} 中的不同
 
 the drawing of the copper couldn't be compared
-?
+~ 无法比较铜的图形
 
 the pitch {pitch} is not in the drawing of the copper
-?
+~ 铜的图形中没有间距 {pitch}
 
 no copper is drawn for leads that go over {tips}
-?
+~ 没有为末端到 {tips} 的引脚画出铜
 
 the tab is odd
-?
+~ 金属片不寻常
 
 # ---- sold
 
 the maker's list says {1} x {2} mm for {3}, not {short} x {long}
-?
+~ 制造商的列表中 {3} 为 {1} x {2} mm，而不是 {short} x {long}
 
 the maker's list says a pitch of {1} mm, not {pitch}
-?
+~ 制造商的列表中间距为 {1} mm，而不是 {pitch}
 
 # ---- standard
 
 the sheet has no sizes, so those of the standard JEDEC {1} were taken
-?
+~ 数据手册没有尺寸，所以采用标准 JEDEC {1} 的尺寸
 
 # ---- board
 
 Was called {was}
-?
+~ 原名 {was}
 
 On the back now
-?
+~ 现在在背面
 
 On the front now
-?
+~ 现在在正面
 
 Moved by {far}
-?
+~ 移动了 {far}
 
 Turned by {angle}
-?
+~ 旋转了 {angle}
 
 Turned by {angle} clockwise
-?
+~ 顺时针旋转了 {angle}
 
 Turned by {angle} counter-clockwise
-?
+~ 逆时针旋转了 {angle}
 
 Locked now
-?
+~ 现在已锁定
 
 Not locked any more
-?
+~ 不再锁定
 
 Is fitted now
-?
+~ 现在装配
 
 Is not fitted any more
-?
+~ 现在不作装配
 
 Its pads are different
-?
+~ 它的焊盘不同
 
 Its drawing is different
-?
+~ 它的图形不同
 
 Its printed name is at another place
-?
+~ 它的丝印位号在另一个位置
 
 Tracks without a net
-?
+~ 没有网络的走线
 
 {length} of track
-?
+~ {length} 走线
 
 {length} of track, 1 via
-?
+~ {length} 走线，1 个过孔
 
 {length} of track, {n} vias
-?
+~ {length} 走线，{n} 个过孔
 
 1 via
-?
+~ 1 个过孔
 
 {n} vias
-?
+~ {n} 个过孔
 
 Had {copper}
-?
+~ 原有 {copper}
 
 Width {from} → {to} mm
-?
+~ 宽度 {from} → {to} mm
 
 Partly taken out, {from} → {to}
-?
+~ 部分移除，{from} → {to}
 
 Goes on, {from} → {to}
-?
+~ 延长，{from} → {to}
 
 Another way, {from} → {to}
-?
+~ 路径不同，{from} → {to}
 
 Another way, still {length}
-?
+~ 路径不同，仍为 {length}
 
 {had} → {has} vias
-?
+~ {had} → {has} 个过孔
 
 Other vias
-?
+~ 过孔不同
 
 Forbidden area
-?
+~ 禁布区
 
 Area without a net
-?
+~ 没有网络的区域
 
 {what} on {n} layers
-?
+~ {what}，在 {n} 个层上
 
 {what} on {layers}
-?
+~ {what}，在 {layers}
 
 On other layers
-?
+~ 在其他层上
 
 Another outline
-?
+~ 轮廓不同
 
 Rank {had} → {has}
-?
+~ 优先级 {had} → {has}
 
 Gap {from} → {to} mm
-?
+~ 间隙 {from} → {to} mm
 
 Other settings
-?
+~ 设置不同
 
 {b}, had none
-?
+~ {b}，原来没有
 
 {a} taken out
-?
+~ 已移除 {a}
 
 Revision
-?
+~ 修订版本
 
 Date
-?
+~ 日期
 
 Company
-?
+~ 公司
 
 Build of the layers
-?
+~ 叠层
 
 Other sheets, thicknesses or colours
-?
+~ 介质、厚度或颜色不同
 
 Mask, paste and origins
-?
+~ 阻焊、锡膏和原点
 
 Other settings of the board
-?
+~ 电路板的其他设置
 
 Another shape, still {x}
-?
+~ 形状不同，仍为 {x}
 
 {x} → {y}
-?
+~ {x} → {y}
 
 {y}, had none
-?
+~ {y}，原来没有
 
 Taken off
-?
+~ 已移除
 
 Was {was}
-?
+~ 原为 {was}
 
 At another place or in another size
-?
+~ 位置或大小不同
 
 {n} new
-?
+~ 新增 {n}
 
 {n} gone
-?
+~ 移除 {n}
 
 {f} new, {g} gone
-?
+~ 新增 {f}，移除 {g}
 
 Drawings on {layer}
-?
+~ {layer} 上的图形
 
 # ---- factory
 
 Only the files have this layer
-?
+~ 只有文件中有这个层
 
 There is no file for this layer
-?
+~ 这个层没有文件
 
 The files don't have this hole
-?
+~ 文件中没有这个孔
 
 Only the files have this hole
-?
+~ 只有文件中有这个孔
 
 Another size or place in the files
-?
+~ 在文件中尺寸或位置不同
 
 {area} only on yours
-?
+~ {area} 只在你的设计中
 
 {area} only in the files
-?
+~ {area} 只在文件中
 
 {layer} at {place} mm
-?
+~ {layer}，在 {place} mm
 
 {layer}: {n} smaller places
-?
+~ {layer}：{n} 处较小的差异
 
 # ---- lib
 
 Connections
-?
+~ 连接
 
 Layers and build
-?
+~ 层和叠层
 
 Rules
-?
+~ 规则
 
 Texts and drawings
-?
+~ 文字和图形
 
 {first} to {last}
-?
+~ {first} 到 {last}
 
 No difference
-?
+~ 没有差异
 
 1 sheet
-?
+~ 1 张图纸
 
 {n} sheets
-?
+~ {n} 张图纸
 
 1 connection
-?
+~ 1 条连接
 
 {n} connections
-?
+~ {n} 条连接
 
 1 net with other tracks
-?
+~ 1 个网络的走线不同
 
 {n} nets with other tracks
-?
+~ {n} 个网络的走线不同
 
 1 copper area
-?
+~ 1 个覆铜区
 
 {n} copper areas
-?
+~ {n} 个覆铜区
 
 the build
-?
+~ 叠层
 
 1 rule
-?
+~ 1 条规则
 
 {n} rules
-?
+~ {n} 条规则
 
 1 drawing
-?
+~ 1 个图形
 
 {n} drawings
-?
+~ {n} 个图形
 
 {what} {new}, had none
-?
+~ {what} {new}，原来没有
 
 {what} {old} taken out
-?
+~ 已移除 {what} {old}
 
 {what} {old} → {new}
-?
+~ {what} {old} → {new}
 
 # ---- links
 
 a net without a name
-?
+~ 一个没有名称的网络
 
 Joined with other pins than before
-?
+~ 所连接的引脚与之前不同
 
 On {new} now, was on {old}
-?
+~ 现在在 {new} 上，原来在 {old} 上
 
 On {new} now, was open
-?
+~ 现在在 {new} 上，原来未连接
 
 Open now, was on {old}
-?
+~ 现在未连接，原来在 {old} 上
 
 # ---- pages
 
 First sheet
-?
+~ 第一张图纸
 
 With 1 part
-?
+~ 有 1 个元件
 
 With {n} parts
-?
+~ 有 {n} 个元件
 
 Is not on the board any more
-?
+~ 不再在电路板上
 
 Is on the board now
-?
+~ 现在在电路板上
 
 Is not in the parts list any more
-?
+~ 不再在物料清单中
 
 Is in the parts list now
-?
+~ 现在在物料清单中
 
 Is left out of the simulation
-?
+~ 已从仿真中排除
 
 Is in the simulation now
-?
+~ 现在参与仿真
 
 Another unit of the part: {had} → {has}
-?
+~ 元件的另一个单元：{had} → {has}
 
 Pins with other functions
-?
+~ 引脚功能不同
 
 Its symbol is drawn or numbered otherwise
-?
+~ 它的符号图形或编号不同
 
 On the sheet {sheet} now
-?
+~ 现在在图纸 {sheet} 上
 
 At another place
-?
+~ 在另一个位置
 
 {new} new and {gone} gone of the wires, labels and lines
-?
+~ 导线、标签和线：新增 {new}，移除 {gone}
 
 # ---- rules
 
 Via size
-?
+~ 过孔尺寸
 
 Via hole
-?
+~ 过孔孔径
 
 Laser via size
-?
+~ 激光孔尺寸
 
 Laser via hole
-?
+~ 激光孔孔径
 
 Pair width
-?
+~ 差分对宽度
 
 Pair gap
-?
+~ 差分对间隙
 
 Gap between the vias of a pair
-?
+~ 差分对过孔之间的间隙
 
 Least gap
-?
+~ 最小间距
 
 Least track width
-?
+~ 最小走线宽度
 
 Least via size
-?
+~ 最小过孔尺寸
 
 Least hole
-?
+~ 最小孔径
 
 Least gap to the edge
-?
+~ 到板边的最小间距
 
 Least gap to holes
-?
+~ 到孔的最小间距
 
 Least gap between holes
-?
+~ 孔之间的最小间距
 
 Least copper around holes
-?
+~ 孔周围的最小铜宽
 
 Net class {name}
-?
+~ 网络类 {name}
 
 Nets of the classes
-?
+~ 各类中的网络
 
 Other nets are in them
-?
+~ 其中的网络不同
 
 Limits of the board
-?
+~ 电路板的限值
 
 # ---- state
 
 it was not there yet
-?
+~ 当时还不存在
 
 {file} in {commit}: {e}
-?
+~ {commit} 中的 {file}：{e}
 
 {commit} is no commit
-?
+~ {commit} 不是提交
 
 this is no file
-?
+~ 这不是文件
 
 a board and a schematic cannot be compared: take two boards or two schematics
-?
+~ 电路板和原理图不能相互比较：请选择两块电路板或两张原理图
 
 git cannot be started: {e}
-?
+~ 无法启动 git：{e}
 
 git says: {words}
-?
+~ git 提示：{words}
 
 # ---- marks
 
 Texts beside parts of a kind that is not known. The designators stand there instead
-?
+~ 元件旁边类型未知的文字。那里改为显示位号
 
 # ---- mod
 
 Wire bridges. They are not tracks, so their ends are open here
-?
+~ 飞线跳接。它们不是走线，所以其末端在这里是断开的
 
 Tracks on a layer that is not there
-?
+~ 在不存在的层上的走线
 
 Pictures on the board
-?
+~ 电路板上的图片
 
 Lines around nothing that say where no track may be
-?
+~ 说明哪里不允许走线、但没有围住任何内容的线
 
 Dimensions of a radius and pointers with a note
-?
+~ 半径尺寸和带说明的引线
 
 # ---- parts
 
 This version of DipTrace writes the angles of parts and the round corners of pads in a way that is not known. Parts that are not turned by 90 degrees stand wrong
-?
+~ 这个版本的 DipTrace 以未知的方式写入元件角度和焊盘圆角。不是按 90 度旋转的元件，其方向会不对
 
 # ---- rules
 
 DipTrace routes with a larger distance than it checks for. The one that it checks is the rule here
-?
+~ DipTrace 布线时所用的距离大于它检查的距离。在这里，它检查的距离作为规则
 
 # ---- zones
 
 Copper areas on a layer that is not there
-?
+~ 在不存在的层上的覆铜区
 
 Copper areas of lines in one direction. Poured again they have crossed ones
-?
+~ 由单向线条组成的覆铜区。重新填充后为交叉线条
 
 # ---- lib
 
 This is an XML export of DipTrace. Open the file that DipTrace itself saves (.dip, .dch, .eli or .lib) instead
-?
+~ 这是 DipTrace 的 XML 导出文件。请打开 DipTrace 自己保存的文件（.dip、.dch、.eli 或 .lib）
 
 This file of DipTrace is damaged, or its version ({version}) is one that cannot be read yet. Saving it with another version of DipTrace can help
+~ 这个 DipTrace 文件已损坏，或者它的版本 ({version}) 目前还无法读取。用另一个版本的 DipTrace 保存可能会有帮助
+
+DipTrace does not measure silkscreen against pads, other silkscreen and the board edge, so those checks of KiCad are off
 ?
 
 # ---- library
 
 Several footprints have the same name and are not the same, so some got another one
-?
+~ 有几个封装名称相同但内容不同，所以其中一些得到了另一个名称
 
 Footprints with nothing in them are left out
-?
+~ 没有内容的封装没有带入
 
 Signs of pins that we don't have, such as the one for hysteresis, are left out
-?
+~ 我们没有的引脚标志没有带入，例如迟滞标志
 
 Models for the simulation in DipTrace are left out
-?
+~ DipTrace 中用于仿真的模型没有带入
 
 # ---- pattern
 
 Dimensions inside of patterns
-?
+~ 封装中的尺寸
 
 3D models, which DipTrace keeps in folders of its own
-?
+~ 3D 模型，DipTrace 把它们保存在单独的文件夹中
 
 Pictures, which DipTrace keeps in files of their own
-?
+~ 图片，DipTrace 把它们保存在单独的文件中
 
 # ---- mod
 
 DipTrace does not tell pins that give power from those that take it, so the check for power inputs without a supply is off
-?
+~ DipTrace 不区分供电引脚和用电引脚，所以对没有供电的电源输入的检查已关闭
 
 Blocks that stand for a sheet are parts here, and are not joined with their sheet
-?
+~ 代表图纸的图块在这里是元件，没有与其图纸连接
 
 Pictures, which the file only names
-?
+~ 文件中只提到名称的图片
 
 # ---- nets
 
 Parts that are on no sheet
-?
+~ 不在任何图纸上的元件
 
 Nets whose signs all show another name have that name now
-?
+~ 标志都显示另一个名称的网络，现在使用那个名称
 
 # ---- footprint
 
 There is no footprint in this file
-?
+~ 这个文件中没有封装
 
 The footprint needs a name
-?
+~ 封装需要一个名称
 
 Rename
-?
+~ 重命名
 
 Change a text
-?
+~ 更改文本
 
 Change the 3D model
-?
+~ 更改 3D 模型
 
 Change how it is put on
-?
+~ 更改安装方式
 
 Add a pad
-?
+~ 添加焊盘
 
 A line needs two places
-?
+~ 线需要两个点
 
 A box needs width and height
-?
+~ 矩形需要宽度和高度
 
 A circle needs a size
-?
+~ 圆需要尺寸
 
 An arc needs three places
-?
+~ 圆弧需要三个点
 
 An area needs three corners
-?
+~ 区域需要三个角
 
 A line can't be thinner than nothing
-?
+~ 线宽不能小于零
 
 Change a drawing
-?
+~ 更改图形
 
 This is no text
-?
+~ 这不是文字
 
 Letters need a height
-?
+~ 文字需要高度
 
 Show or hide words
-?
+~ 显示或隐藏文字
 
 This drawing is gone
-?
+~ 这个图形已不存在
 
 This drawing has no such point
-?
+~ 这个图形没有这样的点
 
 Every footprint has a name and a value on it. Hide the text instead
-?
+~ 每个封装上都有位号和值。请改为隐藏文字
 
 It can be copied up to 2000 times
-?
+~ 最多可以复制 2000 次
 
 The copies would lie too far away
-?
+~ 副本会离得太远
 
 Choose what to copy
-?
+~ 请选择要复制的内容
 
 The first number has to end with a digit, such as 1 or A1
-?
+~ 第一个编号必须以数字结尾，例如 1 或 A1
 
 Count the pads
-?
+~ 为焊盘编号
 
 Choose two pads
-?
+~ 请选择两个焊盘
 
 Swap two pads
-?
+~ 交换两个焊盘
 
 The room can't be smaller than the part
-?
+~ 元件外框不能小于元件
 
 Draw pads or the body first
-?
+~ 请先绘制焊盘或本体
 
 Draw the free room
-?
+~ 绘制元件外框
 
 There are no pads yet
-?
+~ 还没有焊盘
 
 Move the origin
-?
+~ 移动原点
 
 Choose one pad and the drawings to join with it
-?
+~ 请选择一个焊盘以及要与它合并的图形
 
 Choose a drawing too, to join with the pad
-?
+~ 还要选择一个与焊盘合并的图形
 
 Texts and areas can't be a part of a pad
-?
+~ 文字和区域不能成为焊盘的一部分
 
 The pad can't be changed
-?
+~ 无法更改这个焊盘
 
 The hole of {name} is as large as the pad, so no copper is left around it
-?
+~ {name} 的孔与焊盘一样大，所以周围没有铜剩下
 
 The hole of {name} breaks out of the pad, so no copper is left around it
-?
+~ {name} 的孔超出焊盘，所以周围没有铜剩下
 
 {name} has no hole
-?
+~ {name} 没有孔
 
 {name} is on no layer
-?
+~ {name} 不在任何层上
 
 The mask covers {name}, so it can't be soldered
-?
+~ 阻焊盖住了 {name}，所以无法焊接
 
 The pads {1} and {2} touch
-?
+~ 焊盘 {1} 和 {2} 相互接触
 
 Nothing says how much room the part needs
-?
+~ 没有说明元件需要多大空间
 
 The line around the free room has a gap
-?
+~ 元件外框的线有缺口
 
 It says that the part is soldered on the surface, but its pads go through
-?
+~ 它说明元件为贴片焊接，但它的焊盘是贯通的
 
 It says that the part goes through the board, but no pad does
-?
+~ 它说明元件为通孔焊接，但没有贯通的焊盘
 
 a hole
-?
+~ 一个孔
 
 a pad without a number
-?
+~ 一个没有编号的焊盘
 
 pad {1}
-?
+~ 焊盘 {1}
 
 A pad needs a width and a height
-?
+~ 焊盘需要宽度和高度
 
 A hole needs a size
-?
+~ 孔需要尺寸
 
 Only pads that go through the board have a hole
-?
+~ 只有贯穿电路板的焊盘才有孔
 
 Corners take from 0 to 50 % of the shorter side
-?
+~ 圆角取短边的 0 到 50 %
 
 {shape} is no form of a pad. There are {1}
-?
+~ {shape} 不是焊盘形状。可用的有 {1}
 
 For a pad of its own form, draw it on copper and join it with the pad
-?
+~ 要制作自定义形状的焊盘，请在铜层上绘制，然后与焊盘合并
 
 # ---- picture
 
 This footprint can't be drawn: {e}
-?
+~ 无法绘制这个封装：{e}
 
 This footprint can't be drawn: some of its parts are not known
-?
+~ 无法绘制这个封装：其中有未知的部分
 
 # ---- slot
 
 Plated slot
-?
+~ 金属化槽
 
 # ---- symbol
 
 {kind} is no kind of pin. There are {1}
-?
+~ {kind} 不是引脚类型。可用的有 {1}
 
 There is no symbol in this file
-?
+~ 这个文件中没有符号
 
 This symbol only refers to another one. Copy it into your parts first
-?
+~ 这个符号只引用另一个符号。请先把它复制到你的元件中
 
 The part needs a name
-?
+~ 元件需要一个名称
 
 Change a pin
-?
+~ 更改引脚
 
 Each pin has its own number
-?
+~ 每个引脚都有自己的编号
 
 A pin needs a number
-?
+~ 引脚需要编号
 
 Pin {number} is there already, as {1}
-?
+~ 已经有引脚 {number}，即 {1}
 
 {look} is no form of a pin. There are {1}
-?
+~ {look} 不是引脚形状。可用的有 {1}
 
 A pin can't be shorter than nothing
-?
+~ 引脚长度不能小于零
 
 Grow
-?
+~ 放大
 
 Move a pin
-?
+~ 移动引脚
 
 This pin has no place
-?
+~ 这个引脚没有位置
 
 Add a pin
-?
+~ 添加引脚
 
 Pin {number} is there already
-?
+~ 已经有引脚 {number}
 
 This box has no size
-?
+~ 这个矩形没有大小
 
 This circle has no size
-?
+~ 这个圆没有大小
 
 A line has two ends
-?
+~ 线有两个端点
 
 There is no text
-?
+~ 没有文字
 
 This shape is gone
-?
+~ 这个形状已不存在
 
 This shape has no such point
-?
+~ 这个形状没有这样的点
 
 Change a shape
-?
+~ 更改形状
 
 Choose two pins
-?
+~ 请选择两个引脚
 
 Swap two pins
-?
+~ 交换两个引脚
 
 Arrange
-?
+~ 排列
 
 This symbol can be drawn in two ways. Arrange it by hand
-?
+~ 这个符号有两种画法。请手动排列
 
 There is no symbol
-?
+~ 没有符号
 
 There are no pins yet
-?
+~ 还没有引脚
 
 The pin {1} has no number
-?
+~ 引脚 {1} 没有编号
 
 Two pins have the number {1}
-?
+~ 有两个引脚的编号都是 {1}
 
 Wires can't meet pin {1}: it is off the grid
-?
+~ 导线无法连接到引脚 {1}：它偏离网格
 
 The pins {1} and {2} lie on each other, so a wire joins them
-?
+~ 引脚 {1} 和 {2} 重叠，所以一根导线会把它们连在一起
 
 Nobody said what kind of pin {1} is
-?
+~ 没有说明引脚 {1} 的类型
 
 without a name
-?
+~ 没有名称
 
 # ---- added
 
 {1}: this board has no {of}
-?
+~ {1}：这块电路板没有{of}
 
 there is no table {other}: say layers, holes, screws, parts or pins J1
-?
+~ 没有表格 {other}：请使用 layers、holes、screws、parts 或 pins J1
 
 there is no part {name} on the board
-?
+~ 电路板上没有元件 {name}
 
 this board has nothing for a table of {of}
-?
+~ 这块电路板没有可用于{of}表格的内容
 
 a size of the kind {1} needs {2} places
-?
+~ {1} 类型的尺寸需要 {2} 个点
 
 {t} is not on the board any more
-?
+~ {t} 已不在电路板上
 
 there is no round hole or edge at {1}
-?
+~ {1} 处没有圆孔或圆弧边
 
 the view it was on is gone
-?
+~ 它所在的视图已不存在
 
 the view it points at is gone
-?
+~ 它所指的视图已不存在
 
 {to} is not on the board any more
-?
+~ {to} 已不在电路板上
 
 a view can show board, front, back, side, "right side" or a layer, not {of}
-?
+~ 视图可以显示 board、front、back、side、"right side" 或一个层，不能是 {of}
 
 # ---- anchor
 
 {other} is no place of the outline: say left, right, top or bottom
-?
+~ {other} 不是板框上的位置：请使用 left、right、top 或 bottom
 
 a place is missing
-?
+~ 缺少一个位置
 
 # ---- bends
 
 Flexible parts, seen from the front
-?
+~ 柔性区，从正面看
 
 Bends, from the lower left corner
-?
+~ 折弯，从左下角量起
 
 Stiffeners, from the lower left corner
-?
+~ 补强板，从左下角量起
 
 # ---- facts
 
 Layers, from the front
-?
+~ 各层，从正面起
 
 # ---- lib
 
 What you changed on the drawings can't be read: {why}
-?
+~ 无法读取你对图纸的更改：{why}
 
 Drawing “{1}”: {why}
-?
+~ 图纸“{1}”：{why}
 
 # ---- parts
 
 Parts on the back, seen from the back
-?
+~ 背面元件，从背面看
 
 # ---- plate
 
 Mounting holes and pins, from the lower left corner
-?
+~ 安装孔和定位销，从左下角量起
 
 Board, seen from the front
-?
+~ 电路板，从正面看
 
 Width of the board
-?
+~ 电路板宽度
 
 Height of the board
-?
+~ 电路板高度
 
 # ---- views
 
 Seen from its lower edge
-?
+~ 从下边缘看
 
 Seen from its right edge
-?
+~ 从右边缘看
 
 # ---- alike
 
 Footprint types differ
-?
+~ 封装类型不同
 
 'Allow bridged solder mask apertures between pads' settings differ
-?
+~ 'Allow bridged solder mask apertures between pads' 的设置不同
 
 Footprint stackup differs
-?
+~ 封装叠层不同
 
 Net tie pad groups differ
-?
+~ 网络结点的焊盘分组不同
 
 A barcode
-?
+~ 条形码
 
 A rule area
-?
+~ 规则区域
 
 3D model differs.
-?
+~ 3D 模型不同。
 
 {words} ({n} times).
-?
+~ {words}（{n} 次）。
 
 {what} count differs: {a} on the board, {b} in the library
-?
+~ {what}的数量不同：电路板上 {a}，库中 {b}
 
 Graphic item
-?
+~ 图形对象
 
 {1} differs
-?
+~ {1} 不同
 
 Pad {1} is not in the library
-?
+~ 焊盘 {1} 不在库中
 
 Pad {1} of the library is missing
-?
+~ 缺少库中的焊盘 {1}
 
 Pad {1} {words}
-?
+~ 焊盘 {1} {words}
 
 pad to die length differs
-?
+~ 焊盘到晶片的长度不同
 
 position differs
-?
+~ 位置不同
 
 layers differ
-?
+~ 层不同
 
 pad type differs
-?
+~ 焊盘类型不同
 
 fabrication property differs
-?
+~ 制造属性不同
 
 orientation differs
-?
+~ 方向不同
 
 {words} on layer {1}
-?
+~ {words}，在 {1} 层
 
 pad shape type differs
-?
+~ 焊盘形状类型不同
 
 size differs
-?
+~ 大小不同
 
 shape offset from hole differs
-?
+~ 形状相对于孔的偏移不同
 
 trapezoid delta differs
-?
+~ 梯形增量不同
 
 rounded corners differ
-?
+~ 圆角不同
 
 chamfered corner sizes differ
-?
+~ 倒角尺寸不同
 
 chamfered corners differ
-?
+~ 倒角不同
 
 shape primitives differ
-?
+~ 形状图元不同
 
 drill shape differs
-?
+~ 孔形状不同
 
 drill size differs
-?
+~ 孔径不同
 
 {name} {words}
-?
+~ {name} {words}
 
 Multiple rule areas differ
-?
+~ 多规则区域不同
 
 corner smoothing differs
-?
+~ 拐角平滑方式不同
 
 name differs
-?
+~ 名称不同
 
 priority differs
-?
+~ 优先级不同
 
 keep-out settings differ
-?
+~ 禁布区设置不同
 
 placement area settings differ
-?
+~ 放置区域设置不同
 
 pad connection property differs
-?
+~ 焊盘连接方式不同
 
 local clearance differs
-?
+~ 局部间距不同
 
 thermal relief gap differs
-?
+~ 花焊盘间隙不同
 
 thermal relief spoke width differs
-?
+~ 花焊盘辐条宽度不同
 
 min thickness differs
-?
+~ 最小厚度不同
 
 remove islands setting differs
-?
+~ 移除孤岛的设置不同
 
 fill type differs
-?
+~ 填充类型不同
 
 corners differ
-?
+~ 拐角不同
 
 # ---- bridges
 
 Rear solder mask aperture bridges items with different nets
-?
+~ 背面阻焊开窗连通了不同网络的对象
 
 Front solder mask aperture bridges items with different nets
-?
+~ 正面阻焊开窗连通了不同网络的对象
 
 # ---- chains
 
 Net chain {chain} nets have multiple tuning profiles assigned
-?
+~ 网络链 {chain} 的网络指定了多个调节配置
 
 Stub length ({v}) out of range for net chain '{chain}' on net '{net}'.
-?
+~ 网络 '{net}' 上网络链 '{chain}' 的残桩长度 ({v}) 超出范围。
 
 Stub length ({v}) out of range for net chain '{chain}'.
-?
+~ 网络链 '{chain}' 的残桩长度 ({v}) 超出范围。
 
 Net chain '{name}' has no copper return path on reference layer '{layer}'.
-?
+~ 网络链 '{name}' 在参考层 '{layer}' 上没有铜回流路径。
 
 (net '{net}')
-?
+~ （网络 '{net}'）
 
 # ---- clearance
 
 <no net>
-?
+~ <无网络>
 
 (nets {1} and {2})
-?
+~ （网络 {1} 和 {2}）
 
 # ---- courtyards
 
 (not a closed shape)
-?
+~ （不是闭合形状）
 
 (self-intersecting)
-?
+~ （自相交）
 
 (multiple board outlines not supported)
-?
+~ （不支持多个板框）
 
 # ---- decisions
 
 the board was never saved
-?
+~ 电路板从未保存过
 
 Someone decided that {then} is fine here. It is worse now
-?
+~ 有人认定 {then} 在这里可以接受。现在情况更差
 
 # ---- given
 
 (layer {1})
-?
+~ （{1} 层）
 
 (Net Class: {name}, Tuning Profile: {profile})
-?
+~ （网络类：{name}，调节配置：{profile}）
 
 Net class '{name}' cannot be used in rules; its clearance and width are not checked
-?
+~ 网络类 '{name}' 不能用于规则；没有检查它的间距和宽度
 
 # ---- kind
 
 Missing connection between items
-?
+~ 对象之间缺少连接
 
 Items shorting two nets
-?
+~ 有对象使两个网络短路
 
 Items not allowed
-?
+~ 不允许的对象
 
 Text or graphic on Edge.Cuts layer
-?
+~ Edge.Cuts 层上的文字或图形
 
 Clearance violation
-?
+~ 违反间距
 
 Creepage violation
-?
+~ 违反爬电距离
 
 Tracks crossing
-?
+~ 走线交叉
 
 Board edge clearance violation
-?
+~ 违反板边间距
 
 Isolated copper fill
-?
+~ 孤立的铜填充
 
 Thermal relief connection to zone incomplete
-?
+~ 花焊盘与覆铜区的连接不完整
 
 Via is not connected or connected on only one layer
-?
+~ 过孔未连接或只在一个层上连接
 
 Track has unconnected end
-?
+~ 走线有未连接的末端
 
 Drilled hole too close to other hole
-?
+~ 钻孔离其他孔太近
 
 Drilled holes co-located
-?
+~ 钻孔位于同一位置
 
 Hole clearance violation
-?
+~ 违反孔间距
 
 Track angle
-?
+~ 走线角度
 
 Track segment length
-?
+~ 走线段长度
 
 Annular width
-?
+~ 孔环宽度
 
 Copper connection too narrow
-?
+~ 铜连接太窄
 
 Hole size out of range
-?
+~ 孔径超出范围
 
 Via diameter
-?
+~ 过孔直径
 
 Padstack is questionable
-?
+~ 焊盘叠层存疑
 
 Padstack is not valid
-?
+~ 焊盘叠层无效
 
 Microvia hole size out of range
-?
+~ 微孔孔径超出范围
 
 Microvia stack has malformed span
-?
+~ 微孔叠孔的跨层有错误
 
 Microvia under microvia not filled
-?
+~ 微孔下方的微孔没有填充
 
 Microvia stack too deep
-?
+~ 微孔叠孔层数太多
 
 Hole too deep for its diameter
-?
+~ 孔的深度相对于直径太大
 
 Microvia crosses core material
-?
+~ 微孔穿过芯板
 
 Microvia spans more than one dielectric
-?
+~ 微孔跨越多层介质
 
 Courtyards overlap
-?
+~ 元件外框重叠
 
 Footprint has no courtyard defined
-?
+~ 封装没有定义元件外框
 
 Footprint has malformed courtyard
-?
+~ 封装的元件外框有错误
 
 PTH inside courtyard
-?
+~ 元件外框内有金属化孔 (PTH)
 
 NPTH inside courtyard
-?
+~ 元件外框内有非金属化孔 (NPTH)
 
 Item on a disabled copper layer
-?
+~ 对象位于已停用的铜层
 
 Board has malformed outline
-?
+~ 板框有错误
 
 Missing footprint
-?
+~ 缺少封装
 
 Duplicate footprints
-?
+~ 重复的封装
 
 Extra footprint
-?
+~ 多余的封装
 
 Pad net doesn't match schematic
-?
+~ 焊盘网络与原理图不符
 
 Footprint attributes don't match symbol
-?
+~ 封装属性与符号不符
 
 Footprint doesn't match symbol's footprint filters
-?
+~ 封装与符号的封装筛选条件不符
 
 Footprint component type doesn't match footprint pads
-?
+~ 封装的元件类型与其焊盘不符
 
 Footprint not found in libraries
-?
+~ 在库中没有找到封装
 
 Footprint doesn't match copy in library
-?
+~ 封装与库中的副本不符
 
 Through hole pad has no hole
-?
+~ 通孔焊盘没有孔
 
 Footprint is not valid
-?
+~ 封装无效
 
 Footprint with pads is scaled (physical part size unchanged)
-?
+~ 带焊盘的封装被缩放（实物尺寸不变）
 
 Unresolved text variable
-?
+~ 无法解析的文字变量
 
 Assertion failure
-?
+~ 断言不成立
 
 Warning
-?
+~ 警告
 
 Error
-?
+~ 错误
 
 Copper sliver
-?
+~ 铜细条
 
 Solder mask aperture bridges items with different nets
-?
+~ 阻焊开窗连通了不同网络的对象
 
 Silkscreen clipped by solder mask
-?
+~ 丝印被阻焊截断
 
 Silkscreen clipped by board edge
-?
+~ 丝印被板边截断
 
 Silkscreen clearance
-?
+~ 丝印间距
 
 Text height out of range
-?
+~ 文字高度超出范围
 
 Line width out of range
-?
+~ 线宽超出范围
 
 Track length out of range
-?
+~ 走线长度超出范围
 
 Net chain stub length out of range
-?
+~ 网络链残桩长度超出范围
 
 Net chain routed without continuous copper on the required reference layer
-?
+~ 网络链的布线在要求的参考层上没有连续的铜
 
 Net chain nets do not have consistent tuning profile assignment
-?
+~ 网络链中各网络的调节配置不一致
 
 Skew between tracks out of range
-?
+~ 走线之间的时延差超出范围
 
 Too many or too few vias on a connection
-?
+~ 连接上的过孔过多或过少
 
 Differential pair gap out of range
-?
+~ 差分对间隙超出范围
 
 Differential uncoupled length too long
-?
+~ 差分对未耦合长度过长
 
 Mirrored text on front layer
-?
+~ 正面层上有镜像文字
 
 Non-Mirrored text on back layer
-?
+~ 背面层上有未镜像文字
 
 Missing tuning profile
-?
+~ 缺少调节配置
 
 Tuning profile track geometries
-?
+~ 调节配置的走线尺寸
 
 Track connected to post-machined or backdrilled layer
-?
+~ 走线连接到经过后加工或背钻的层
 
 Track endpoint not centered on via
-?
+~ 走线端点不在过孔中心
 
 Footprint field does not match symbol field
-?
+~ 封装字段与符号字段不符
 
 Via-stitching zones overlap for same net
-?
+~ 同一网络的缝合过孔区域重叠
 
 Copper outside board outline
-?
+~ 板框外有铜
 
 # ---- lengths
 
 Too many vias on a connection ({1} max count {wanted}; actual {count})
-?
+~ 连接上的过孔过多（{1} 最大数量 {wanted}；实际 {count}）
 
 Too few vias on a connection ({1} min count {wanted}; actual {count})
-?
+~ 连接上的过孔过少（{1} 最小数量 {wanted}；实际 {count}）
 
 # ---- library
 
 Footprint '{name}' does not match copy in library '{library}'
-?
+~ 封装 '{name}' 与库 '{library}' 中的副本不符
 
 The current configuration does not include the footprint library '{library}'
-?
+~ 当前配置不包含封装库 '{library}'
 
 The footprint library '{library}' is not enabled in the current configuration
-?
+~ 封装库 '{library}' 在当前配置中没有启用
 
 Footprint '{name}' not found in library '{library}'
-?
+~ 在库 '{library}' 中没有找到封装 '{name}'
 
 The footprint library '{library}' was not found at '{1}'
-?
+~ 在 '{1}' 没有找到封装库 '{library}'
 
 Footprint '{name}' of library '{library}' cannot be read: {e}
-?
+~ 无法读取库 '{library}' 中的封装 '{name}'：{e}
 
 # ---- microvias
 
 The stackup gives the dielectric between {top} and {bottom} as core
-?
+~ 叠层把 {top} 和 {bottom} 之间的介质定为芯板
 
 The stackup gives {count} dielectrics between {top} and {bottom}
-?
+~ 叠层在 {top} 和 {bottom} 之间有 {count} 层介质
 
 Stack is {count} hops deep, limit is {most}
-?
+~ 叠孔为 {count} 级，限值为 {most}
 
 Aspect ratio {ratio} exceeds the {most} limit
-?
+~ 纵横比 {ratio} 超过限值 {most}
 
 # ---- outline
 
 (no edges found on Edge.Cuts layer)
-?
+~ （在 Edge.Cuts 层上没有找到板边）
 
 rectangle has null or very small size
-?
+~ 矩形没有大小或非常小
 
 circle has null or very small radius
-?
+~ 圆的半径为零或非常小
 
 segment has null or very small length
-?
+~ 线段长度为零或非常短
 
 arc has null or very small size
-?
+~ 圆弧没有大小或非常小
 
 (ellipse has null or very small radii: major={major} nm, minor={minor} nm)
-?
+~ （椭圆的半径为零或非常小：长轴={major} nm，短轴={minor} nm）
 
 ({what}: {size} nm)
-?
+~ （{what}：{size} nm）
 
 (gap {1})
-?
+~ （缺口 {1}）
 
 # ---- pads
 
 Through hole
-?
+~ 通孔
 
 (expected '{looks}'; actual '{is}')
-?
+~ （应为 '{looks}'；实际为 '{is}'）
 
 (net-tie pad group contains unknown pad number {number})
-?
+~ （网络结点焊盘组包含未知的焊盘编号 {number}）
 
 (pad {number} appears in more than one net-tie pad group)
-?
+~ （焊盘 {number} 出现在多个网络结点焊盘组中）
 
 ({words})
-?
+~ （{words}）
 
 Pad must have a positive size
-?
+~ 焊盘尺寸必须大于零
 
 negative local clearance values have no effect
-?
+~ 局部间距为负值时不起作用
 
 negative solder mask clearance is larger than some shape primitives; results may be surprising
-?
+~ 阻焊间距的负值大于某些形状图元；结果可能出乎意料
 
 negative solder mask clearance is larger than pad; no solder mask will be generated
-?
+~ 阻焊间距的负值大于焊盘；不会生成阻焊开窗
 
 negative solder paste margin is larger than pad; no solder paste mask will be generated
-?
+~ 锡膏边距的负值大于焊盘；不会生成锡膏开窗
 
 negative corner radius is not allowed
-?
+~ 圆角半径不允许为负值
 
 negative corner chamfer is not allowed
-?
+~ 倒角不允许为负值
 
 trapezoid delta is too large
-?
+~ 梯形增量太大
 
 custom pad shape must resolve to a single polygon
-?
+~ 自定义焊盘形状必须能合并为一个多边形
 
 PTH pad hole size must be larger than 0.000004 mm
-?
+~ PTH 焊盘的孔径必须大于 0.000004 mm
 
 pad hole not inside pad shape
-?
+~ 焊盘的孔不在焊盘形状内
 
 PTH pad hole leaves no copper
-?
+~ PTH 焊盘的孔没有留下铜
 
 'fiducial' pads are normally plated
-?
+~ 'fiducial' 焊盘通常为金属化
 
 'testpoint' pads are normally plated
-?
+~ 'testpoint' 焊盘通常为金属化
 
 'heatsink' pads are normally plated
-?
+~ 'heatsink' 焊盘通常为金属化
 
 'castellated' pads are normally PTH
-?
+~ 'castellated' 焊盘通常为 PTH
 
 'BGA' property is for SMD pads
-?
+~ 'BGA' 属性用于 SMD 焊盘
 
 'mechanical' pads are normally PTH
-?
+~ 'mechanical' 焊盘通常为 PTH
 
 'press-fit' pads are normally PTH with round holes
-?
+~ 'press-fit' 焊盘通常为带圆孔的 PTH
 
 Non-component
-?
+~ 非元件
 
 connector pads normally have no solder paste; use a SMD pad instead
-?
+~ 连接器焊盘通常没有锡膏；请改用 SMD 焊盘
 
 {name} pad has no copper layers
-?
+~ {name} 焊盘没有铜层
 
 {name} pad has more than one copper layer
-?
+~ {name} 焊盘有多个铜层
 
 {name} pad has no outer layers
-?
+~ {name} 焊盘没有外层
 
 {name} pad on an inner layer cannot have mask or paste layers
-?
+~ 内层上的 {name} 焊盘不能有阻焊层或锡膏层
 
 mask
-?
+~ 阻焊
 
 paste
-?
+~ 锡膏
 
 {name} pad has copper and {what} layers on different sides of the board
-?
+~ {name} 焊盘的铜层和{what}层在电路板的不同面上
 
 {name} pad on inner layers requires a custom footprint stackup
-?
+~ 内层上的 {name} 焊盘需要自定义的封装叠层
 
 # ---- parity
 
 Missing footprint {1} ({2})
-?
+~ 缺少封装 {1}（{2}）
 
 Value ({value}) doesn't match symbol value ({1})
-?
+~ 值 ({value}) 与符号的值 ({1}) 不符
 
 {name} doesn't match footprint given by symbol ({wanted})
-?
+~ {name} 与符号指定的封装 ({wanted}) 不符
 
 {name} doesn't match symbol's footprint filters ({filters})
-?
+~ {name} 与符号的封装筛选条件 ({filters}) 不符
 
 Do not populate
-?
+~ 不作装配
 
 Exclude from bill of materials
-?
+~ 从物料清单中排除
 
 Exclude from simulation
-?
+~ 从仿真中排除
 
 : '{title}' settings differ
-?
+~ ：'{title}' 的设置不同
 
 Missing symbol field '{name}' in footprint
-?
+~ 封装中缺少符号字段 '{name}'
 
 Field '{name}' differs (PCB: '{own}', Schematic: '{value}')
-?
+~ 字段 '{name}' 不同（PCB：'{own}'，原理图：'{value}'）
 
 No corresponding pin found in schematic
-?
+~ 在原理图中没有找到对应的引脚
 
 Pad missing net given by schematic ({wanted})
-?
+~ 焊盘缺少原理图指定的网络 ({wanted})
 
 Pad net ({net}) doesn't match net given by schematic ({wanted})
-?
+~ 焊盘网络 ({net}) 与原理图指定的网络 ({wanted}) 不符
 
 No pad found for pin {pin} in schematic
-?
+~ 没有找到与原理图中引脚 {pin} 对应的焊盘
 
 # ---- physical
 
 Internal clearance violation ({source} clearance {to_have}; actual {is})
-?
+~ 违反内部间距（{source} 间距 {to_have}；实际 {is}）
 
 # ---- texts
 
 (TrueType font characters with insufficient stroke weight)
-?
+~ （TrueType 字体的字符笔画太细）
 
 # ---- thermal
 
 (layer {on}; {dead_ends} spokes connected to isolated island)
-?
+~ （{on} 层；{dead_ends} 条辐条连接到孤岛）
 
 (layer {on}; {source} {name} spoke count {wanted}; actual {spokes})
-?
+~ （{on} 层；{source} {name} 辐条数量 {wanted}；实际 {spokes}）
 
 # ---- variables
 
 (in drawing sheet)
-?
+~ （在图框中）
 
 # ---- words
 
 Connection is missing
-?
+~ 缺少连接
 
 Two nets touch
-?
+~ 两个网络相互接触
 
 Something lies where a rule forbids it
-?
+~ 有对象位于规则禁止的地方
 
 Text on the layer of the board's edge
-?
+~ 板边层上有文字
 
 Copper too close to other copper
-?
+~ 铜离其他铜太近
 
 Way along the surface is too short
-?
+~ 沿表面的距离太短
 
 Tracks of two nets cross
-?
+~ 两个网络的走线交叉
 
 Copper too close to the edge of the board
-?
+~ 铜离板边太近
 
 Piece of copper that is joined to nothing
-?
+~ 有一块铜没有连接到任何对象
 
 Pad is joined weakly to the copper around it
-?
+~ 焊盘与周围的铜连接太弱
 
 Via joins nothing on one side
-?
+~ 过孔在一侧没有连接任何对象
 
 Track ends nowhere
-?
+~ 走线没有通到任何地方
 
 Holes too close to each other
-?
+~ 孔彼此离得太近
 
 Two holes in the same place
-?
+~ 同一位置有两个孔
 
 Copper too close to a hole
-?
+~ 铜离孔太近
 
 Track is too narrow or too wide
-?
+~ 走线太窄或太宽
 
 Track bends too sharply
-?
+~ 走线弯折太急
 
 Piece of a track is too short or too long
-?
+~ 有一段走线太短或太长
 
 Ring of copper around a hole is too thin
-?
+~ 孔周围的铜环太薄
 
 Copper gets too narrow
-?
+~ 铜变得太窄
 
 Hole is too small or too large
-?
+~ 孔太小或太大
 
 Via is too small or too large
-?
+~ 过孔太小或太大
 
 Pad is made in an odd way
-?
+~ 焊盘的结构不寻常
 
 Pad can't be made like this
-?
+~ 焊盘这样无法制造
 
 Hole of a microvia is too small or too large
-?
+~ 微孔的孔太小或太大
 
 Stacked microvias don't meet
-?
+~ 叠置的微孔没有对接
 
 Microvia on a microvia that is not filled
-?
+~ 微孔叠在未填充的微孔上
 
 Too many microvias on each other
-?
+~ 叠置的微孔太多
 
 Hole is too deep for its width
-?
+~ 孔的深度相对于宽度太大
 
 Microvia goes through the core
-?
+~ 微孔穿过芯板
 
 Microvia goes through more than one layer
-?
+~ 微孔穿过多层介质
 
 Parts stand in each other's way
-?
+~ 元件相互妨碍
 
 Footprint doesn't say how much room it needs
-?
+~ 封装没有说明它需要多大空间
 
 The room that a footprint needs is not a closed shape
-?
+~ 封装所需的空间不是闭合形状
 
 Hole under another part
-?
+~ 另一个元件下方有孔
 
 Screw hole under another part
-?
+~ 另一个元件下方有螺丝孔
 
 Something lies on a layer that the board doesn't have
-?
+~ 有对象位于电路板没有的层上
 
 Edge of the board is not closed
-?
+~ 板框没有闭合
 
 Part of the schematic is not on the board
-?
+~ 原理图中的元件不在电路板上
 
 Part is not in the schematic
-?
+~ 元件不在原理图中
 
 Pad is connected in another way than in the schematic
-?
+~ 焊盘的连接与原理图不同
 
 Part differs from the schematic
-?
+~ 元件与原理图不同
 
 Pads don't fit the way the part is soldered
-?
+~ 焊盘与元件的焊接方式不符
 
 Footprint differs from the one in the library
-?
+~ 封装与库中的不同
 
 Pad for a wire has no hole
-?
+~ 用于插入引线的焊盘没有孔
 
 Footprint has a fault
-?
+~ 封装有错误
 
 Footprint was made larger or smaller, the real part is not
-?
+~ 封装被放大或缩小，而实物元件没有变
 
 Thin sliver of copper that can come off
-?
+~ 可能脱落的铜细条
 
 No mask between two nets
-?
+~ 两个网络之间没有阻焊
 
 Print is cut off at a pad
-?
+~ 丝印在焊盘处被截断
 
 Print is cut off at the edge of the board
-?
+~ 丝印在板边被截断
 
 Print lies on other print
-?
+~ 丝印压在其他丝印上
 
 Text is too small or too large
-?
+~ 文字太小或太大
 
 Line of a text is too thin or too thick
-?
+~ 文字的线条太细或太粗
 
 Track is too short or too long
-?
+~ 走线太短或太长
 
 Branch of a signal is too short or too long
-?
+~ 信号的分支太短或太长
 
 Signal has no whole copper area beside it
-?
+~ 信号旁边没有完整的覆铜区
 
 Pieces of one signal are tuned in different ways
-?
+~ 同一信号的各段采用了不同的调节方式
 
 # ---- board
 
 Nets that are not completely routed, in the original too
-?
+~ 没有完全布通的网络，原文件中也是如此
 
 Vias with a shape of their own became round
-?
+~ 特殊形状的过孔已变为圆形
 
 Parts whose package is not in the file
-?
+~ 文件中没有封装的元件
 
 Names of values written next to parts became texts of the board
-?
+~ 写在元件旁边的数值名称已变为电路板上的文字
 
 The 3D models are not in the file, only links to Autodesk's servers
-?
+~ 3D 模型不在文件中，只有指向 Autodesk 服务器的链接
 
 # ---- layers
 
 Drawings on layers beyond the 45 that KiCad has for them
-?
+~ 超出 KiCad 45 个图形层的层上的图形
 
 # ---- lib
 
 The end of the file is missing, and with it a part of the design
-?
+~ 文件缺少结尾，因此设计的一部分也缺失
 
 Texts name values the design does not have. They can be set in the project's text variables
-?
+~ 有文字引用了设计中没有的数值。可以在工程的文字变量中设置它们
 
 Eagle does not tell pins that give power from those that take it, so the check for power inputs without a supply is off
-?
+~ Eagle 不区分供电引脚和用电引脚，所以对没有供电的电源输入的检查已关闭
 
 Eagle does not check the silkscreen, so the checks of it are off. They can be turned on in the board setup
-?
+~ Eagle 不检查丝印，所以丝印检查已关闭。可以在电路板设置中开启
 
 # ---- library
 
 The end of the file is missing, and with it some of the parts
-?
+~ 文件缺少结尾，因此部分元件也缺失
 
 Drawings of symbols that no device uses are left out
-?
+~ 没有元件使用的符号图形没有带入
 
 # ---- package
 
 Dimensions inside packages
-?
+~ 封装中的尺寸
 
 Lines on restrict layers, which enclose nothing
-?
+~ 限制层上没有围住任何内容的线
 
 # ---- check
 
 The nets could not be compared with those of the file
-?
+~ 无法把网络与文件中的网络比较
 
 Nets that do not connect the same pins as in the original. Please compare them
-?
+~ 所连接的引脚与原文件不同的网络。请比较它们
 
 Pins that are open in the original are connected here. Please compare the nets
-?
+~ 原文件中开路的引脚在这里已连接。请比较网络
 
 Checked: all {nets} nets of the schematic connect the same {known} pins as in the original
-?
+~ 已检查：原理图的全部 {nets} 个网络连接的 {known} 个引脚与原文件相同
 
 # ---- mod
 
 Drawings on layers that are switched off in the original are left out
-?
+~ 原文件中已关闭的层上的图形没有带入
 
 Modules that are not in the file
-?
+~ 文件中没有的模块
 
 Modules with several sheets have them side by side on one page
-?
+~ 有多张图纸的模块，其图纸并排放在同一页上
 
 # ---- page
 
 Parts on a sheet that are not in the list of parts, or have no drawing in the file
-?
+~ 图纸上不在元件列表中、或者在文件中没有图形的元件
 
 Gates that are not in the library of the file
-?
+~ 文件的库中没有的门电路
 
 Gates with supply pins that were on no sheet are now below the drawing, connected by the names of their pins
-?
+~ 带有电源引脚、但原来不在任何图纸上的门电路，现在位于图纸下方，按引脚名称连接
 
 Supply pins without a wire, which Eagle connects by their names, now have a label that says so
-?
+~ 没有导线、由 Eagle 按名称连接的电源引脚，现在有标签说明
 
 Dimensions on sheets
-?
+~ 图纸上的尺寸
 
 Names of nets that Eagle does not show now have a label, so that they stay the same
-?
+~ Eagle 没有显示的网络名称现在有标签，使名称保持不变
 
 Pins that are open in the original, too, have a mark that says so
-?
+~ 原文件中也开路的引脚，现在有标志说明
 
 # ---- scope
 
 Parts whose library entry is not in the file
-?
+~ 文件中没有其库条目的元件
 
 Supply symbols on a net with another name show the name of the net now
-?
+~ 位于另一名称网络上的电源符号，现在显示网络名称
 
 Simulation models of parts are not carried over
-?
+~ 元件的仿真模型没有带入
 
 # ---- lib
 
 Before: {labels}
-?
+~ 之前：{labels}
 
 Before: {labels}, and {more} more
-?
+~ 之前：{labels}，以及另外 {more} 项
 
 Less than a minute ago
-?
+~ 不到一分钟前
 
 1 minute ago
-?
+~ 1 分钟前
 
 {m} minutes ago
-?
+~ {m} 分钟前
 
 1 hour ago
-?
+~ 1 小时前
 
 {hours} hours ago
-?
+~ {hours} 小时前
 
 {days} days ago
-?
+~ {days} 天前
 
 # ---- draw
 
 Lines that lie more than a metre away from the board
-?
+~ 距电路板超过一米的线
 
 Dimensions became lines, which do not follow what they measure
-?
+~ 尺寸已变为线，不再跟随所测量的对象
 
 Areas that are cut out of drawings
-?
+~ 从图形中切除的区域
 
 # ---- mod
 
 The 3D models are only on EasyEDA's servers, not in the file. Simple bodies with the right outlines stand in for them, some with a guessed height
-?
+~ 3D 模型只在 EasyEDA 的服务器上，不在文件中。用轮廓正确的简单实体代替，其中一些的高度是猜测的
 
 The 3D models are only on EasyEDA's servers, not in the file. Simple bodies with the right outlines and heights stand in for them
-?
+~ 3D 模型只在 EasyEDA 的服务器上，不在文件中。用轮廓和高度正确的简单实体代替
 
 Texts in other fonts now have the usual letters, at the same places and as large as before
-?
+~ 其他字体的文字现在采用常用字体，位置和大小与之前相同
 
 Things on layers that have no place here
-?
+~ 在这里没有对应位置的层上的内容
 
 # ---- parts
 
 Copper areas inside of parts
-?
+~ 元件内部的覆铜区
 
 Pads without a size
-?
+~ 没有尺寸的焊盘
 
 Pads without a shape
-?
+~ 没有形状的焊盘
 
 Holes in pads that are only on one side
-?
+~ 只在一面的焊盘孔
 
 # ---- rules
 
 Design rules that name no nets. They are here as net classes, which nets can be put into
-?
+~ 没有指明网络的设计规则。它们在这里是网络类，可以把网络放进去
 
 # ---- zones
 
 Copper areas that are set to have no copper stay empty until they are filled
-?
+~ 设为没有铜的覆铜区，在填充之前保持空白
 
 Copper areas of nets without pads only keep other copper away. They are now areas where no copper is poured
-?
+~ 网络没有焊盘的覆铜区只用来使其他铜保持距离。它们现在是不填充铜的区域
 
-# ---- library
+# ---- lib
 
 Files that could not be read
+~ 无法读取的文件
+
+The footprints of the parts are not in the file, only their names. Each part has the name in its field "Package"
+?
+
+EasyEDA does not tell pins that give power from those that take it, so the check for power inputs without a supply is off
+?
+
+EasyEDA does not check the silkscreen, nor how near holes and copper are to each other and to the board's edge. These checks are off, and can be turned on in the board setup
 ?
 
 # ---- draw
 
 Pictures that nothing here reads
-?
+~ 这里没有程序能读取的图片
 
 Texts in other fonts are drawings now, so that they look the same on every computer
-?
+~ 其他字体的文字现在是图形，使其在每台计算机上看起来都一样
 
 Dimensions of a kind that is not known here
-?
+~ 在这里类型未知的尺寸
 
 Dimensions of angles and circles became lines, which do not follow what they measure
-?
+~ 角度和圆的尺寸已变为线，不再跟随所测量的对象
 
 # ---- layers
 
 Layers that have no place here
-?
+~ 在这里没有对应位置的层
 
 # ---- mod
 
 Texts in other fonts now have the usual letters, at the same places
-?
+~ 其他字体的文字现在采用常用字体，位置相同
 
 Pictures and files that were put into the drawing
-?
+~ 放入图形中的图片和文件
 
 Copper that joins several nets on purpose. The design check will report it as a short circuit
-?
+~ 有意连接多个网络的铜。设计检查会把它报告为短路
 
 Vias that only join some layers and now go through the whole board, as the file does not say which layers
-?
+~ 只连接部分层的过孔，现在贯穿整块电路板，因为文件没有说明是哪些层
 
 # ---- parts
 
 Pads without a size or a shape
-?
+~ 没有尺寸或形状的焊盘
 
 Pads that have another shape on some layers now have one on all
-?
+~ 在某些层上形状不同的焊盘，现在所有层上形状相同
 
 Parts whose footprints are not in the file
-?
+~ 文件中没有封装的元件
 
 # ---- rules
 
 Copper areas that join pads with holes otherwise than others do it one way now
-?
+~ 连接带孔焊盘的方式与其他不同的覆铜区，现在采用同一种方式
 
 The lengths that nets may have are 0.1 mm more or less than they were, because KiCad measures the ends of tracks in pads in another way
-?
+~ 网络允许的长度增减了 0.1 mm，因为 KiCad 以另一种方式测量焊盘内的走线末端
 
 # ---- zones
 
 Copper areas with a grid are poured solid when they are filled anew
-?
+~ 网格覆铜区在重新填充时变为实心
 
 What regions forbid and KiCad has no word for
-?
+~ 区域所禁止、而 KiCad 没有对应设置的内容
 
 # ---- library
 
 Things inside of symbols that have no place here
-?
+~ 符号中在这里没有对应位置的内容
 
 Symbols for nets, ports and page frames are left out, because we have our own
+~ 网络、端口和图框的符号没有带入，因为我们有自己的
+
+# ---- mod
+
+Parts of EasyEDA often call all their pins inputs, and do not tell those that give power, so the checks for inputs without a source are off
+?
+
+EasyEDA does not check the silkscreen. These checks are off, and can be turned on in the board setup
 ?
 
 # ---- sheet
 
 Units of parts that are on no sheet, in the original too
+~ 不在任何图纸上的元件单元，原文件中也是如此
+
+Power symbols without a name
 ?
 
 Ports without a name, in the original too
-?
+~ 没有名称的端口，原文件中也是如此
 
 Pictures that are not in the file
-?
+~ 文件中没有的图片
 
 # ---- mod
 
 Voltage probes of the simulation are left out
-?
+~ 仿真的电压探头没有带入
 
 # ---- page
 
 Pictures that are only on the web, not in the file
-?
+~ 只在网络上、不在文件中的图片
 
 # ---- lib
 
 this is not an item that can be changed
-?
+~ 这不是可以更改的对象
 
 only the whole item that this belongs to can do this
-?
+~ 只有它所属的整个对象才能这样做
 
 the change was called off
-?
+~ 更改已取消
 
 # ---- cable
 
 The cable {title} was not checked: only one of its plugs is in the case
-?
+~ 电缆 {title} 没有检查：只有一个插头在外壳中
 
 The plug of the cable has no room at {end}: {1} are free before it, and it sticks out by about {2}
-?
+~ 电缆插头在 {end} 处没有空间：前方有 {1}，而它伸出约 {2}
 
 Turn the plug to the side, move it, or make more room there
-?
+~ 把插头转向侧面，移动它，或者在那里留出更多空间
 
 The cable has to bend hard at {end}: {1} are free before the plug, and it wants {2}
-?
+~ 电缆在 {end} 处必须急弯：插头前方有 {1}，而它需要 {2}
 
 Its bundle is about {1} thick. Take a plug that opens to the side, or make more room before it
-?
+~ 它的线束粗约 {1}。请选用向侧面出线的插头，或者在前方留出更多空间
 
 There is no way through the case for the cable {1}
-?
+~ 电缆 {1} 在外壳中没有通路
 
 Not even one wire of {1} gets from one plug to the other. Make an opening in what is between them
-?
+~ {1} 的线芯一根也无法从一个插头到达另一个。请在阻隔处开口
 
 The cable {1} is too thick for the narrowest place on its way: about {2}, and there are {3}
-?
+~ 电缆 {1} 对途中最窄处来说太粗：约 {2}，而那里只有 {3}
 
 Its wires have to lie beside each other there. Leave them loose, or make more room
-?
+~ 在那里线芯必须并排放置。请让它们松散，或者留出更多空间
 
 The cable {1} is too short: it has {2}, and its shortest way through the case is {3}
-?
+~ 电缆 {1} 太短：长 {2}，而在外壳中的最短路径为 {3}
 
 Make it {1} long, or bring the plugs closer together
-?
+~ 把它做成 {1} 长，或者使插头靠近一些
 
 The cable {1} is pulled tight: it has {2}, and its shortest way is {3}
-?
+~ 电缆 {1} 绷得很紧：长 {2}，而最短路径为 {3}
 
 Make it {1} long, so that the plugs can be put in before the case is closed
-?
+~ 把它做成 {1} 长，以便在合上外壳之前插好插头
 
 The cable {1} has room: its way is {2} long, and it has {3}
-?
+~ 电缆 {1} 有足够空间：路径长 {2}，而它长 {3}
 
 The cables fill {1} % of the free air in the case
-?
+~ 电缆占外壳内空余空间的 {1} %
 
 Make them shorter, or take thinner wires
-?
+~ 缩短电缆，或者选用更细的线芯
 
 # ---- case
 
 piece {1}
-?
+~ 部件 {1}
 
 # ---- look
 
 Where the board belongs in the case is a guess
-?
+~ 电路板在外壳中的位置是猜测的
 
 No posts of the case fit the screw holes of the board. Say where it is, or draw the board into the case and save both as STEP
-?
+~ 外壳上没有与电路板螺丝孔对应的支柱。请指定它的位置，或者把电路板绘制到外壳中，并一起保存为 STEP
 
 The board also fits another way: this place was found {1}
-?
+~ 电路板还有另一种放法：这个位置是{1}找到的
 
 Look whether it stands the right way round. If not, take the next place or turn it
-?
+~ 请查看方向是否正确。如果不对，采用下一个位置或旋转它
 
 All openings are off the same way: the board may lie {1} from where it was put here
-?
+~ 所有开口的偏差都相同：电路板可能距这里放置的位置 {1}
 
 Move the board there, or look whether the case was drawn for an older version of it
-?
+~ 把电路板移到那里，或者查看外壳是否按旧版本绘制
 
 There is no part {name} for a pad to the case
-?
+~ 没有可以用导热垫连接到外壳的元件 {name}
 
 "{name}" is no material that is known here. There are: {1}
-?
+~ "{name}" 不是这里已知的材料。可用的有：{1}
 
 No piece of the case has "{piece}" in its name. There are: {1}
-?
+~ 外壳没有名称包含 "{piece}" 的部件。有：{1}
 
 Choose the material if it is another. Metal leads warmth away, best if it is painted, and keeps radio in
-?
+~ 如果是其他材料，请选择。金属可以导走热量，喷漆后效果最好，但会屏蔽无线信号
 
 The file doesn't say what the case is made of: taken as plastic
-?
+~ 文件没有说明外壳的材料：按塑料处理
 
 What lies beyond a bend is somewhere else in the real case
-?
+~ 折弯之后的部分在实际外壳中位于别处
 
 The bends of this board are not in the check: it is taken as flat
-?
+~ 这块电路板的折弯没有参与检查：按平板处理
 
 It is {1} deep in the case
-?
+~ 它侵入外壳 {1}
 
 the case
-?
+~ 外壳
 
 {1} is {2} deep in the case ({piece})
-?
+~ {1} 侵入外壳 {2}（{piece}）
 
 The board is {1} deep in the case ({piece})
-?
+~ 电路板侵入外壳 {1}（{piece}）
 
 Its size is a guess, as it has no 3D model: look at it
-?
+~ 它的大小是猜测的，因为没有 3D 模型：请查看
 
 Make more room for the board, or cut it out there
-?
+~ 为电路板留出更多空间，或者在那里切除外壳
 
 Move the part, take a lower one, or make room in the case
-?
+~ 移动元件，选用更矮的元件，或者在外壳中留出空间
 
 it burns whoever touches it
-?
+~ 触碰会烫伤
 
 too warm to touch for some seconds
-?
+~ 太热，触碰不能超过几秒
 
 too warm to hold in the hand for long
-?
+~ 太热，不能长时间拿在手中
 
 The underside of the case gets {1} °C at its warmest place, {words}
-?
+~ 外壳底面最热处达到 {1} °C，{words}
 
 The outside of the case gets {1} °C at its warmest place, {words}
-?
+~ 外壳外表面最热处达到 {1} °C，{words}
 
 At {outside} °C around it. Openings below and above, more distance to the warm part, or a case of metal spread the warmth
-?
+~ 周围温度为 {outside} °C。在上下开口、与发热元件拉开距离，或者使用金属外壳，都可以散热
 
 # ---- matter
 
 circuit board
-?
+~ 电路板材料
 
 plastic
-?
+~ 塑料
 
 painted aluminium
-?
+~ 喷漆铝
 
 anodised aluminium
-?
+~ 阳极氧化铝
 
 bare aluminium
-?
+~ 裸铝
 
 painted steel
-?
+~ 喷漆钢
 
 stainless steel
-?
+~ 不锈钢
 
 bare steel
-?
+~ 裸钢
 
 brass
-?
-
-copper
-?
+~ 黄铜
 
 glass
-?
+~ 玻璃
 
 wood
-?
+~ 木材
 
 thermal pad
-?
+~ 导热垫
 
 rubber
-?
+~ 橡胶
 
 foam
-?
+~ 泡棉
 
 # ---- meet
 
 {1} mm to the left
-?
+~ 向左 {1} mm
 
 {1} mm to the right
-?
+~ 向右 {1} mm
 
 {1} mm down
-?
+~ 向下 {1} mm
 
 {1} mm up
-?
+~ 向上 {1} mm
 
 at the left
-?
+~ 左侧
 
 at the right
-?
+~ 右侧
 
 below
-?
+~ 下方
 
 above
-?
+~ 上方
 
 {gap} mm at the left
-?
+~ 左侧 {gap} mm
 
 {gap} mm at the right
-?
+~ 右侧 {gap} mm
 
 {gap} mm below
-?
+~ 下方 {gap} mm
 
 {gap} mm above
-?
+~ 上方 {gap} mm
 
 button
-?
+~ 按键
 
 lamp
-?
+~ 灯
 
 screen
-?
+~ 屏幕
 
 sound or air
-?
+~ 声音或空气
 
 There is no 3D model of this part, so its place is an estimate.
-?
+~ 这个元件没有 3D 模型，所以它的位置是估计值。
 
 The opening for {what} is {1} too far {2}
-?
+~ {what} 的开口{2}偏差 {1}
 
 Move the opening {1}, or the part the other way. Room now: {2}.
-?
+~ 把开口{1}，或者把元件向相反方向移动。现在的空间：{2}。
 
 The opening for {what} is {1}, so no plug goes in
-?
+~ {what} 的开口{1}，所以插头插不进去
 
 Move the opening {1}, or the part.
-?
+~ 把开口{1}，或者移动元件。
 
 The case is closed in front of {what}
-?
+~ 外壳在 {what} 前方是封闭的
 
 Make an opening of at least {1} there.
-?
+~ 在那里开一个至少 {1} 的开口。
 
 Fine if what goes there stays inside, or the cable leaves the case somewhere else.
-?
+~ 如果插在那里的东西留在内部，或者电缆从别处引出外壳，就没有问题。
 
 Nothing is in the way of {what}
-?
+~ {what} 没有被挡住
 
 The plug for {what} doesn't go in: {1} mm are missing {2}
-?
+~ {what} 的插头插不进去：{2}缺少 {1} mm
 
 The plug is {1}. {2}
-?
+~ 插头为 {1}。{2}
 
 Make the opening at least {1} there
-?
+~ 把那里的开口至少做成 {1}
 
 The opening is large enough: move it {by}
-?
+~ 开口足够大：把它{by}
 
 The plug for {what} stops {short} mm before it is in: its grip is too large for the opening, by {1} mm {2}
-?
+~ {what} 的插头在离插到底 {short} mm 处被挡住：它的握持部分对开口来说太大，{2}超出 {1} mm
 
 The socket lies {behind} mm behind the outside of the case. {cure}, or bring the socket closer. Grips differ from cable to cable.
-?
+~ 插座位于外壳外表面以内 {behind} mm。{cure}，或者使插座更靠外。不同电缆的握持部分大小不同。
 
 The opening for {what} is tight: {1} mm of room {2}
-?
+~ {what} 的开口很紧：{2}只有 {1} mm
 
 Printed cases come out up to 0.2 mm smaller. Make it a little larger.
-?
+~ 打印的外壳最多会缩小 0.2 mm。请把它做大一点。
 
 The plug for {what} goes in, with {1} of room
-?
+~ {what} 的插头插得进去，余量为 {1}
 
 {1} (button)
-?
+~ {1}（按键）
 
 The opening for {what} is {1}, so the case covers it
-?
+~ {what} 的开口{1}，所以外壳盖住了它
 
 Move the opening {1}, or the button.
-?
+~ 把开口{1}，或者移动按键。
 
 {what} is pressed through a wall of {thick} mm, {1} mm above it
-?
+~ {what} 隔着 {thick} mm 的壁按下，壁在它上方 {1} mm
 
 Works if this place of the wall gives way, as a tongue with a slot around it does.
-?
+~ 如果壁在这个位置能变形就可行，例如周围开槽的舌片。
 
 The case is closed over {what}, so nobody can press it
-?
+~ 外壳在 {what} 上方是封闭的，所以按不到它
 
 Make an opening, or a button in the case. Fine if it is only for the workbench.
-?
+~ 开一个开口，或者在外壳上做一个按键。如果只在工作台上使用，就没有问题。
 
 Nothing is over {what}
-?
+~ {what} 上方没有任何东西
 
 The opening for {what} is smaller than the button, by {1} mm {2}
-?
+~ {what} 的开口比按键小，{2}差 {1} mm
 
 The button may rub on the case or get stuck. Give it 0.3 mm of room.
-?
+~ 按键可能会摩擦外壳或卡住。请留出 0.3 mm 的余量。
 
 Only a pin reaches it. Fine for a reset.
-?
+~ 只有用针才能按到它。对于复位键没有问题。
 
 Make the opening wider, the button longer, or put a cap into the case.
-?
+~ 加大开口，选用更长的按键，或者在外壳中放一个键帽。
 
 A finger doesn't reach {what}: it lies {behind} mm deep in an opening of {1} mm
-?
+~ 手指够不到 {what}：它在 {1} mm 的开口中深 {behind} mm
 
 A finger reaches {what}
-?
+~ 手指能按到 {what}
 
 The button of the case ({name}) always presses {what}: it reaches {1} mm too far
-?
+~ 外壳的按键 ({name}) 始终压住 {what}：它长出 {1} mm
 
 Make it shorter, so that 0.2 mm of air stay between them.
-?
+~ 把它缩短，使两者之间保留 0.2 mm 的空隙。
 
 The button of the case ({name}) is {1} too far {2} for {what}
-?
+~ 外壳的按键 ({name}) 相对于 {what} {2}偏差 {1}
 
 Move it {1}.
-?
+~ 把它{1}。
 
 The button of the case ({name}) has {gap} mm of air before it reaches {what}
-?
+~ 外壳的按键 ({name}) 在碰到 {what} 之前有 {gap} mm 的空隙
 
 Buttons on boards move by about 0.3 mm. Make it longer, so that 0.2 mm stay.
-?
+~ 电路板上的按键行程约为 0.3 mm。请把它加长，使空隙保留 0.2 mm。
 
 The button of the case ({name}) presses {what}, with {gap} mm of air between
-?
+~ 外壳的按键 ({name}) 能按下 {what}，中间有 {gap} mm 的空隙
 
 {1} (knob)
-?
+~ {1}（旋钮）
 
 The case is closed over {what}
-?
+~ 外壳在 {what} 上方是封闭的
 
 Make an opening for it. Fine if it is only for the workbench.
-?
+~ 为它开一个开口。如果只在工作台上使用，就没有问题。
 
 {what} ends {behind} mm behind the outside of the case
-?
+~ {what} 的末端在外壳外表面以内 {behind} mm
 
 Take one with a longer shaft, or a thinner wall there.
-?
+~ 选用轴更长的型号，或者把那里的壁做薄。
 
 {what} sticks out of its opening
-?
+~ {what} 从开口中伸出
 
 {1} (lamp)
-?
+~ {1}（灯）
 
 Move the opening {1}, or the lamp.
-?
+~ 把开口{1}，或者移动灯。
 
 {what} can't be seen from outside
-?
+~ 从外面看不到 {what}
 
 Fine if it is only for the workbench. White plastic of up to 1 mm lets some light through.
-?
+~ 如果只在工作台上使用，就没有问题。最厚 1 mm 的白色塑料可以透过一些光。
 
 {what} is seen from outside
-?
+~ 从外面看得到 {what}
 
 {1} (screen)
-?
+~ {1}（屏幕）
 
 Make a window. The screen is {1} with its edges.
-?
+~ 开一个窗口。屏幕连同边缘为 {1}。
 
 The window for {what} is {1} too far {2}
-?
+~ {what} 的窗口{2}偏差 {1}
 
 Move it {1}. This goes by the middle of the whole screen. If what lights up is not in its middle, compare with the drawing of its maker.
-?
+~ 把它{1}。这是按整个屏幕的中心计算的。如果发光部分不在中心，请与制造商的图纸比较。
 
 {what} is seen through its window
-?
+~ {what} 可以透过窗口看到
 
 {1} (sound or air)
-?
+~ {1}（声音或空气）
 
 {what} has an opening
-?
+~ {what} 有开口
 
 Make holes of 1 mm or more over it.
 ?
@@ -23947,9 +24078,6 @@ to the left
 ?
 
 up
-?
-
-down
 ?
 
 The opening is large enough: move it {by}.
@@ -25285,9 +25413,6 @@ a via of {n}
 a hole of {1}
 ?
 
-pad {1} of {2}
-?
-
 {what} is {text}
 ?
 
@@ -25346,6 +25471,14 @@ The film has a sharp corner on the inside of its outline, where it tears. Round 
 ?
 
 The film has sharp corners on the inside of its outline, where it tears. Round them with 1.5 mm or more
+?
+
+# ---- flex
+
+Bend {1}
+?
+
+Stiffener {1}
 ?
 
 # ---- names
@@ -26660,6 +26793,30 @@ diode
 crystal
 ?
 
+# ---- buffer
+
+this model only listens
+?
+
+this model has no currents in the file
+?
+
+this model does not say how quick it is
+?
+
+# ---- meet
+
+the network can't be worked out
+?
+
+the pins find no voltage that suits all of them
+?
+
+# ---- open
+
+this is too large for an IBIS file
+?
+
 # ---- builder
 
 Net labels that touch no wire, in the original too
@@ -27219,6 +27376,93 @@ its list has a form that we don't know, so nothing was changed
 its list cannot be written: {e}
 ?
 
+# ---- commands
+
+Files with models that are not beside the schematic. The commands for them are switched off with a * in front
+?
+
+Values that change step by step (.step) stay as a text, and the simulation takes the first one. Several values for a part are set in the panel there, or with --step
+?
+
+Commands that only LTspice has. They are switched off with a * in front
+?
+
+Ways of LTspice to begin or end a run (startup, steady, nodiscard, step) that have no place here
+?
+
+# ---- library
+
+Models that LTspice keeps encrypted, so only LTspice can use them
+?
+
+# ---- model
+
+Parts without a model for the simulation, as nobody knows here which of their pins is which
+?
+
+Sources with a formula of Laplace, which the simulation does not know here. A run stops there and says so
+?
+
+Coils in a loop without any resistance. They have a milliohm for the simulation, as LTspice gives to each
+?
+
+Parts without a value, in LTspice too
+?
+
+Sources that play a sound file, which the simulation can't do here
+?
+
+Coils with a core that saturates by the model of Chan, which the simulation does not know here
+?
+
+Parts whose model comes with LTspice, which is not on this computer. The simulation takes a usual model for each of them
+?
+
+Parts that LTspice has its own models for. Here they have models that do the same, written anew, in a file beside the schematic
+?
+
+Parts whose model is in no file here
+?
+
+Parts whose file with the model is not beside the schematic
+?
+
+Chips whose model comes with LTspice. Amplifiers and other usual parts get a usual model in the simulation, others none
+?
+
+Logic of LTspice that has no model here, so the simulation leaves it out
+?
+
+Logic of LTspice. It has models that do the same here, written anew, in a file beside the schematic
+?
+
+# ---- parts
+
+Symbols whose model is in a file of its own. Put the file into the folder of the project and it simulates
+?
+
+Symbols without pins, in LTspice too
+?
+
+LTspice knows no footprints, so choose one for each part that goes on a board
+?
+
+# ---- sheet
+
+LTspice knows no footprints, so parts have none yet. Sources are not for the board
+?
+
+Places that show a voltage or a current of the last run. The simulation here shows voltages on the page by itself
+?
+
+# ---- shelf
+
+Symbols that are neither beside the file nor known here. They are boxes with pins where wires end, so check them. With LTspice on this computer, or the .asy file beside the schematic, they come in as they are
+?
+
+LTspice is not on this computer, so its own symbols are drawn as they are here, with their pins in the same places
+?
+
 # ---- board
 
 {name} has no board yet, so the plugs don't lie where they meet. Begin again once it has one, or place them by hand
@@ -27297,6 +27541,335 @@ The library has no counterpart of {1}. Choose its footprint in the schematic
 ?
 
 Nothing tells what kind of plug {1} is, so the new board got the same one and a cable
+?
+
+# ---- mod
+
+the camera port
+?
+
+CAN
+?
+
+the fast I²C
+?
+
+the converter from numbers to voltages (DAC)
+?
+
+the port for memory cards (SDIO)
+?
+
+the port for sound (SAI)
+?
+
+the display controller
+?
+
+memory outside (FMC)
+?
+
+memory outside (QUADSPI)
+?
+
+the fast USB port
+?
+
+sound over I²S
+?
+
+converters that work together
+?
+
+There is no instruction
+?
+
+Nothing is at the address {to}, asked for
+?
+
+The address {to} is no multiple of four, used
+?
+
+Division by zero
+?
+
+Numbers with a point, but their unit (FPU) is off
+?
+
+A breakpoint
+?
+
+A jump to a place without code
+?
+
+A wrong end of an interrupt
+?
+
+the radio
+?
+
+NFC
+?
+
+the ciphers of the radio
+?
+
+the counter for turning knobs
+?
+
+the comparator
+?
+
+digital microphones
+?
+
+I²S
+?
+
+a flash at QSPI
+?
+
+the block for ciphers
+?
+
+SPI and I²C where another one gives the clock
+?
+
+Bluetooth, for which Nordic's own library (SoftDevice) would have to be there
+?
+
+a list in the flash for a part that only reaches the memory, so it got zeros
+?
+
+P0.09 and P0.10 as pins, as they are for NFC until the program turns that off
+?
+
+the window watchdog
+?
+
+USB
+?
+
+the clock with a battery
+?
+
+# ---- chip
+
+This program is for another kind of processor than {name}.
+?
+
+The program has {length} bytes, and {name} only holds {size}.
+?
+
+This file is no program.
+?
+
+The program begins at {begins}, behind a bootloader that isn't here.
+?
+
+There is no instruction at {at}
+?
+
+{1} at {at}
+?
+
+# ---- image
+
+an ESP32
+?
+
+an ESP32-S2
+?
+
+an ESP32-C3
+?
+
+an ESP32-S3
+?
+
+an ESP32-C2
+?
+
+an ESP32-C6
+?
+
+an ESP32-H2
+?
+
+an ESP32-P4
+?
+
+an ESP32-C61
+?
+
+an ESP32-C5
+?
+
+another chip
+?
+
+This program is for an ESP32 of the newer kind (RISC-V).
+?
+
+This program is for an ESP32 of the older kind (Xtensa).
+?
+
+This program is for another kind of processor.
+?
+
+This file is no program for a chip of Espressif.
+?
+
+This program is for {1}, and here is {2}.
+?
+
+The program needs {1} bytes of flash, and there are {size}.
+?
+
+This program is for another chip than {1}: it has something at {at}.
+?
+
+# ---- missing
+
+microphones over I2S
+?
+
+the CAN bus
+?
+
+sleep that keeps the radio in step
+?
+
+the small processor that runs on in sleep
+?
+
+the wide port (PARLIO)
+?
+
+events that go from part to part without the processor
+?
+
+SPI as the one that is asked
+?
+
+I2C as the one that is asked
+?
+
+outputs with sigma-delta
+?
+
+filters for glitches
+?
+
+signatures with a hidden key
+?
+
+I2C and the serial port of the small processor
+?
+
+Bluetooth
+?
+
+sound as quick pulses (PDM)
+?
+
+sound over I2S by the clock of another chip
+?
+
+instructions for many numbers at once
+?
+
+the port for cameras
+?
+
+the port for displays with many wires
+?
+
+cards over SDMMC (over SPI they work)
+?
+
+pads that feel a finger
+?
+
+USB as the one that others are plugged into
+?
+
+a network with a cable (Ethernet)
+?
+
+the sensor for magnets
+?
+
+sound that goes to the pins for voltages
+?
+
+fast readings of voltages that go to memory by themselves
+?
+
+SDIO as the one that is asked
+?
+
+the wave that the pins for voltages make by themselves
+?
+
+Bluetooth in ways other than showing itself, looking for others and talking to them
+?
+
+# ---- load
+
+The file is empty.
+?
+
+Block {1} of the file is damaged.
+?
+
+The file is cut off.
+?
+
+Line {1} is not Intel HEX.
+?
+
+Line {1} is cut off.
+?
+
+Line {1} has a wrong sum, so the file is damaged.
+?
+
+The file has no end, so a part of it is missing.
+?
+
+This program is for a computer, not for a processor on a board.
+?
+
+There is no program in the file.
+?
+
+# ---- cpu
+
+The address {to} doesn't fit the size of what is there, used
+?
+
+# ---- mod
+
+This program runs from memory, not from the flash. Build it for the flash.
+?
+
+A part of this program belongs somewhere else than in the flash of an RP2040.
+?
+
+This program is for another kind of processor than RP2040, or lacks its beginning (boot2).
+?
+
+SPI as the one who listens
+?
+
+I²C as the one who listens
+?
+
+USB as the computer
+?
+
+A clock above 2 MHz at a pin
 ?
 
 # ---- beside
@@ -28255,6 +28828,19 @@ The pin '{1}' has no number
 Pin {n} is there twice, as '{other}' and as '{name}'
 ?
 
+# ---- drawings
+
+drawings of the kind {other}
+?
+
+lines of the kind {code}
+?
+
+# ---- layers
+
+layers with a mark that is not known, perhaps planes shown as negatives
+?
+
 # ---- mod
 
 This board of PADS Layout is damaged or not complete. In PADS Layout, File > Export saves it as text (.asc), which can be read
@@ -28263,12 +28849,73 @@ This board of PADS Layout is damaged or not complete. In PADS Layout, File > Exp
 This board of PADS Layout is of version {version}, and only 2021 to 2027 can be read so far. In PADS Layout, File > Export saves it as text (.asc), which can be read
 ?
 
+# ---- parts
+
+pads of the shape {code}
+?
+
+lists of pins that always have the same net
+?
+
+# ---- pours
+
+areas of the kind {other}
+?
+
+# ---- rules
+
+which nets are in a net class
+?
+
+rules of a kind that is not known
+?
+
+differential pairs of pins
+?
+
+differential pairs that are not of two nets
+?
+
+# ---- tracks
+
+tracks without a net
+?
+
 # ---- layers
 
 Drawings that none of the films for the factory shows are on layers of their own, or on the fabrication layer
 ?
 
 Not on films
+?
+
+# ---- mod
+
+Openings in the solder mask that differ between front and back. KiCad has one distance for both sides, so the smaller one is used
+?
+
+Things in the file that are not known, so they are missing
+?
+
+{what} ({n})
+?
+
+Wire bridges, of which only the vias at their ends are there
+?
+
+Vias of a kind that the file does not describe
+?
+
+Tracks on layers without copper are drawings now
+?
+
+Test points of a kind that the file does not describe
+?
+
+KiCad does not mark vias and pins as places to test, so these are only known from this list
+?
+
+Copper with nets that no part has
 ?
 
 # ---- pads
@@ -28324,6 +28971,14 @@ Areas that limit the height of parts. They only have their names now
 Areas that forbid test points
 ?
 
+# ---- lib
+
+Attributes (maker, description and the like) cannot be read from the files of PADS Layout itself yet. File > Export in PADS Layout saves the board as text (.asc), which brings them along
+?
+
+PADS does not measure silkscreen against pads, other silkscreen and the board edge, so those checks of KiCad are off
+?
+
 # ---- mod
 
 Things in the file that could not be read
@@ -28370,9 +29025,36 @@ This schematic of PADS Logic is damaged or not complete. In PADS Logic, File > E
 This schematic of PADS Logic is of file version {v}, and only {known} can be read so far. In PADS Logic, File > Export saves it as text (.txt), which can be read
 ?
 
+sheets
+?
+
+details beside wires
+?
+
+lines of a kind that is not known
+?
+
+drawings of symbols
+?
+
+parts
+?
+
+buses
+?
+
+signs of nets
+?
+
+pictures
+?
+
 # ---- convert
 
 PADS does not tell pins that give power from those that take it, so the check for power inputs without a supply is off
+?
+
+{what} ({count})
 ?
 
 Things of other programs in the drawing, such as pictures, without a preview that can be read
@@ -28384,6 +29066,30 @@ Parts whose type is not in the file
 # ---- nets
 
 Wires that lead to pins that are not in the file
+?
+
+# ---- text
+
+drawings
+?
+
+types of parts
+?
+
+dots on wires
+?
+
+names of nets
+?
+
+# ---- parts
+
+pads of the shape {name}
+?
+
+# ---- tree
+
+rules of the kind {other}
 ?
 
 # ---- along
@@ -28744,6 +29450,9 @@ This file is from P-CAD for DOS. Later versions of P-CAD open it and save it as 
 This file of P-CAD is not a text. Open it in P-CAD and save it as one: File, Save As, with ASCII Files as the type. Libraries: Library Manager, Library, Save As, ASCII
 ?
 
+This board has no rule for silkscreen, so those checks of KiCad are off
+?
+
 # ---- library
 
 Parts whose symbol is in another library
@@ -28888,6 +29597,20 @@ tells the program at once, which only two pins do
 ?
 
 one of many lines to {reference}
+?
+
+# ---- out
+
+no sound server is running
+?
+
+its sound server refused ({why})
+?
+
+no loudspeaker was found
+?
+
+sound as {1} isn't known here
 ?
 
 # ---- add
@@ -29494,6 +30217,116 @@ This is no colour file: {e}
 This file holds no colours of KiCad
 ?
 
+# ---- place
+
+Another window is just fetching a new version. Try again in a moment
+?
+
+this file has no name
+?
+
+The new version could not be unpacked: {e}
+?
+
+The new version lacks its program
+?
+
+The new version is not here any more. Look for it again
+?
+
+The new version is not here any more
+?
+
+Version {new} does not run here, so {now} stays: {e}
+?
+
+it said nothing
+?
+
+{said} ({1})
+?
+
+# ---- release
+
+This account on GitHub may not see the versions, or there is none yet
+?
+
+There is no version that everybody may fetch. For others, sign in with `gh auth login`
+?
+
+There is no version to fetch
+?
+
+GitHub refuses the sign-in of this computer
+?
+
+GitHub was asked too often from this network. Try again in an hour
+?
+
+GitHub refuses it (code {code})
+?
+
+The connection to GitHub cannot be trusted ({e})
+?
+
+GitHub cannot be reached. Are you online?
+?
+
+GitHub gave a strange answer
+?
+
+“{tag}” is no version
+?
+
+Version {version} has no file for this computer yet
+?
+
+Version {version} has no checksum, so it cannot be trusted
+?
+
+This file is far too large
+?
+
+Version {1} is not signed by Falkonda, so it is not used
+?
+
+The connection broke off while the new version was on its way
+?
+
+What arrived is not what was published, so it was thrown away
+?
+
+# ---- renewal
+
+There is no new version yet
+?
+
+Version {failed} did not open here, so {now} is back
+?
+
+Version {new} could not be put in place, so this is still {now}
+?
+
+This is version {now} now
+?
+
+# ---- signed
+
+a file without a name
+?
+
+{name} cannot stand in a list
+?
+
+The signature of version {version} is not Falkonda's, so it is not used
+?
+
+The signature is not for version {version}, so it is not used
+?
+
+The signature of version {version} leaves out {file}, so it is not used
+?
+
 # ---- lay
 
 a part of this board cannot be read by itself
@@ -29872,13 +30705,19 @@ a design with several top sheets has their order in its project
 
 # ---- variants
 
+there is a variant of this name already
+?
+
 there is no part of this name
 ?
 
 this is not on that sheet
 ?
 
-parts have one name in all variants
+files cannot say this about a sheet in a variant
+?
+
+variants need a file of KiCad 8 or newer: save it there once
 ?
 
 # ---- ask
@@ -30858,9 +31697,92 @@ The file says that the board is {1} mm thick, which makes it worse. Is that righ
 {1} has a via with an open hole of {2} mm in it, pad {3} has none. Solder runs into the hole, and the other end pulls the part up. Move the via beside the pad, or have the factory fill and cap it, which costs more.
 ?
 
+Green
+?
+
+Light Green
+?
+
+Saturated Green
+?
+
+Red
+?
+
+Light Red
+?
+
+Blue
+?
+
+Light Blue 1
+?
+
+Light Blue 2
+?
+
+Black
+?
+
+White
+?
+
+Purple
+?
+
+Light Purple
+?
+
+Yellow
+?
+
+User defined
+?
+
+PTFE natural
+?
+
+Phenolic natural
+?
+
+Aluminum
+?
+
 # ---- loose
 
 there is no body in it
+?
+
+# ---- touch
+
+the board
+?
+
+on the way, {1} % folded
+?
+
+when folded
+?
+
+The board is in its own way {when}, {1} mm deep
+?
+
+{a} and {b} are in the same place {when}, {1} mm deep
+?
+
+, or give {one} a larger radius
+?
+
+, or give one of {1} a larger radius
+?
+
+Move the part, or take a lower one
+?
+
+. Its height is an estimate: the field Height on the part makes it sure
+?
+
+{first}{wider}{guess}
 ?
 
 # ---- board
@@ -31022,6 +31944,26 @@ Vias between layers {1} and vias between layers {2} can't be on one board: the l
 The laser vias between layers {1} are {2} mm deep but only {3} mm wide. A laser hole can't be deeper than wide: take a stack with less between these layers
 ?
 
+# ---- lib
+
+The board's edge is not closed, so a box stands in for it
+?
+
+Without a body: {1}
+?
+
+Height is an estimate: {1}
+?
+
+Folded at {1} bend. The largest rigid part lies flat, and zero is measured on it|Folded at {1} bends. The largest rigid part lies flat, and zero is measured on it
+?
+
+Zero is the board's drill origin, half way through the board
+?
+
+Zero is the middle of the board, half way through it
+?
+
 # ---- find
 
 you keep it
@@ -31110,6 +32052,101 @@ A part needs a value
 {name} comes without its footprint: {e}
 ?
 
+{from} cannot be read
+?
+
+there is no free name for {from}
+?
+
+{1} was changed since you looked at it
+?
+
+there is no part {1}
+?
+
+{1} has no version {change}
+?
+
+{1} is like this already
+?
+
+there is nothing to decide about {1}
+?
+
+the other one is not known any more
+?
+
+{1} cannot be saved like this
+?
+
+this version is not on this computer
+?
+
+this library was only opened to be read
+?
+
+# ---- git
+
+git is not installed on this computer
+?
+
+the server does not answer
+?
+
+git says: {1}
+?
+
+its clone on this computer is gone. Leave the library and join it again
+?
+
+# ---- join
+
+say the folder or the git address that all of you can reach
+?
+
+you have already joined {1}
+?
+
+the library cannot be reached
+?
+
+{n} change of yours never reached the others and would be lost|{n} changes of yours never reached the others and would be lost
+?
+
+the folder {1} is not there
+?
+
+# ---- ledger
+
+two changes put together
+?
+
+new, from another program
+?
+
+changed with another program
+?
+
+an older version again
+?
+
+a newer Falkonda has made it. Renew this one
+?
+
+# ---- lib
+
+there is no shared library {name}
+?
+
+{1} is no shared library
+?
+
+{1} has no part {name}
+?
+
+there are {1} and {2}: say which
+?
+
 # ---- newer
 
 pad {n} is not there any more
@@ -31121,9 +32158,27 @@ pin {1} is not there any more
 pin {1} is at another place, so its wire has to follow
 ?
 
+{id} has fewer units now than this design uses, so nothing was changed
+?
+
 # ---- sync
 
+it is not there
+?
+
+the folder {1} is there, but no library is in it
+?
+
+{1} does not answer
+?
+
 Your changes wait here, as they could not be sent: {why}
+?
+
+others change it all the time just now
+?
+
+another library is at {1} now, so nothing was changed there
 ?
 
 You may read this library but not change it, so your changes stay on this computer
@@ -31138,10 +32193,33 @@ You may read this library but not change it, so your changes stay on this comput
 {1} had an older version in the shared folder, so the newest one was put back
 ?
 
+the part
+?
+
+there twice now
+?
+
+one of them has to go
+?
+
 {1} and {other} differ only in capitals, so only the second one can be used. Take one of them out
 ?
 
 {part} cannot have this name on this computer: {e}
+?
+
+one of them
+?
+
+two parts of one name
+?
+
+# ---- switch
+
+this board is from KiCad 7 or older, whose files cannot say what wants teardrops. Save it once in a newer KiCad
+?
+
+the teardrops of this board were made by an older program. Switch them on for the whole board first, then new ones take their place
 ?
 
 # ---- lib
