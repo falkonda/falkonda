@@ -72,3 +72,21 @@ fn the_way_to_a_capacitor_is_measured_along_the_copper() {
     let middle = Quality::of(&board(&(middle + &ground)));
     assert!((of_u1(&middle).way.unwrap() - 6.0).abs() < 1e-6);
 }
+
+#[test]
+fn a_pair_as_far_apart_as_the_board_asks_for_is_together() {
+    let text = |gap: f64| {
+        let line = |net: &str, y: f64| format!("(footprint \"x:{net}\" (layer \"F.Cu\") (at 10 {y}) (pad \"1\" smd rect (at 0 0) (size 0.2 0.2) (layers \"F.Cu\") (net \"{net}\")) (pad \"2\" smd rect (at 20 0) (size 0.2 0.2) (layers \"F.Cu\") (net \"{net}\")))(segment
+ (start 10 {y}) (end 30 {y}) (width 0.1) (layer \"F.Cu\") (net \"{net}\"))");
+        format!("(kicad_pcb (version 20260710) (generator \"test\") (layers (0 \"F.Cu\" signal) (2 \"B.Cu\" signal) (25 \"Edge.Cuts\" user)){}{})", line("USB_P", 10.0), line("USB_N", 10.1 + gap))
+    };
+    let part = |gap: f64, rules: Option<&str>| {
+        let mut board = Board::parse(text(gap)).unwrap();
+        board.beside.rules = rules.map(Into::into);
+        let q = Quality::of(&board);
+        assert_eq!(q.pairs.len(), 1);
+        (100.0 * q.pairs[0].together / q.pairs[0].length).round()
+    };
+    let wide = "(version 1)(rule wide (constraint diff_pair_gap (min 0.1mm) (opt 0.305mm)))";
+    assert_eq!((part(0.305, None), part(0.305, Some(wide)), part(0.5, Some(wide))), (0.0, 100.0, 0.0));
+}

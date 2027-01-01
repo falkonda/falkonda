@@ -1480,14 +1480,34 @@ impl<'a> Router<'a> {
     }
 
     fn gate_fights(&self, net: u32, w: &Wire) -> u32 {
-        self.gate_ids(w).map(|id| self.users(id)).sum::<u32>() + self.on_leads(net, w.leads.iter().flat_map(|l| l.lines.iter())).filter(|u| u.0 > 0).count() as u32
+        if w.leads.is_empty() {
+            return self.gate_ids(w).map(|id| self.users(id)).sum();
+        }
+        let same = self.same_lines(net);
+        self.gate_ids(w).map(|id| self.users(id)).sum::<u32>() + self.on_leads(net, &same, w.leads.iter().flat_map(|l| l.lines.iter())).filter(|u| u.0 > 0).count() as u32
+    }
+
+    /// Where a pair goes on to a third place, its links start at the same pads. What the others of a link put there for the same
+    /// line is not in its way: the line, and what it covers.
+    fn same_lines(&self, net: u32) -> Vec<(u32, Vec<Span>)> {
+        let Some(pair) = self.task.nets[net as usize].of_pair else { return Vec::new() };
+        // The links of pairs come after all other nets.
+        let others = self.task.nets.iter().enumerate().rev().take_while(|(_, n)| n.of_pair.is_some()).filter(|(i, n)| *i as u32 != net && n.of_pair == Some(pair));
+        let leads = others.flat_map(|(i, _)| &self.routes[i].wires).flat_map(|w| &w.leads).flat_map(|l| l.lines.iter());
+        leads.map(|l| {
+            let mut spans = Vec::new();
+            self.cover_lead(l, &mut spans);
+            Maps::settle(&mut spans);
+            (l.net, spans)
+
+        }).collect()
     }
 
     /// For the end of a step of a line on its way to a gate of a net, how many others are in the way, and
     /// where its history is.
-    fn on_lead(&self, net: u32, line: u32, node: u32, is_via: bool) -> (u32, usize) {
+    fn on_lead(&self, net: u32, same: &[(u32, Vec<Span>)], line: u32, node: u32, is_via: bool) -> (u32, usize) {
         let maps = &self.maps;
-        let own = &self.routes[net as usize].spans;
+        let own = &self.routes[net as usize].spans[..];
         let ((x, y), layer) = (self.place(node), self.layer(node));
         let (all, map, layer) = if is_via {
             let via = maps.via_of[self.task.nets[line as usize].class][1] as usize;
@@ -1496,16 +1516,17 @@ impl<'a> Router<'a> {
             let track = maps.of_net[line as usize].1 as usize;
             (maps.uses(track, node as usize), maps.number_of(track, layer), layer)
         };
-        let is_own = || {
-            let i = own.partition_point(|o| (o.map as usize, o.row as usize, o.from as usize) <= (map, y, x));
-            i.checked_sub(1).map(|i| &own[i]).is_some_and(|o| (o.map as usize, o.row as usize) == (map, y) && x < o.to as usize)
+        let is_in = |spans: &[Span]| {
+            let i = spans.partition_point(|o| (o.map as usize, o.row as usize, o.from as usize) <= (map, y, x));
+            i.checked_sub(1).map(|i| &spans[i]).is_some_and(|o| (o.map as usize, o.row as usize) == (map, y) && x < o.to as usize)
         };
-        (if all > 0 && is_own() { all - 1 } else { all }, maps.history_at(layer, x, y))
+        let own = if all > 0 { is_in(own) as u32 + same.iter().filter(|s| s.0 == line && is_in(&s.1)).count() as u32 } else { 0 };
+        (all.saturating_sub(own), maps.history_at(layer, x, y))
     }
 
     /// The same for all steps.
-    fn on_leads<'b>(&'b self, net: u32, leads: impl Iterator<Item = &'b Lead> + 'b) -> impl Iterator<Item = (u32, usize)> + 'b {
-        leads.flat_map(move |l| l.nodes.windows(2).map(move |s| self.on_lead(net, l.net, s[1], self.layer(s[0]) != self.layer(s[1]))))
+    fn on_leads<'b>(&'b self, net: u32, same: &'b [(u32, Vec<Span>)], leads: impl Iterator<Item = &'b Lead> + 'b) -> impl Iterator<Item = (u32, usize)> + 'b {
+        leads.flat_map(move |l| l.nodes.windows(2).map(move |s| self.on_lead(net, same, l.net, s[1], self.layer(s[0]) != self.layer(s[1]))))
     }
 
     /// What others and their history make a step dearer, in steps. Infinite if they cannot give way.
@@ -1521,20 +1542,21 @@ impl<'a> Router<'a> {
         /// So many are worth looking for other ways.
         const MOST: usize = 3;
         let gates = &self.task.pins[pin as usize].gates;
+        let same = self.same_lines(net);
         let mut out: Vec<(Option<Both>, f32)> = (0..gates.len()).map(|i| {
             let leads = self.leads.get(&(pin, i as u32));
-            let price = leads.map_or(0.0, |l| self.on_leads(net, l.lines.iter()).map(|at| self.price_on(at)).sum());
+            let price = leads.map_or(0.0, |l| self.on_leads(net, &same, l.lines.iter()).map(|at| self.price_on(at)).sum());
             (leads.cloned(), price)
         }).collect();
-        let is_taken = |b: &Both| self.on_leads(net, b.lines.iter()).any(|at| at.0 > 0);
+        let is_taken = |b: &Both| self.on_leads(net, &same, b.lines.iter()).any(|at| at.0 > 0);
         let mut dear: Vec<usize> = (0..gates.len()).filter(|&i| out[i].0.as_ref().is_some_and(is_taken)).collect();
         dear.sort_by(|&a, &b| gates[a].cost().total_cmp(&gates[b].cost()));
         for i in dear.into_iter().take(MOST) {
-            let price = |line: u32, node: u32, is_via: bool| self.price_on(self.on_lead(net, line, node, is_via));
+            let price = |line: u32, node: u32, is_via: bool| self.price_on(self.on_lead(net, &same, line, node, is_via));
             let Some(new) = leads::both(self.task, &self.maps, &gates[i], pin, &price, FEW, None) else { continue };
             // What is longer than usual counts as well.
             let more = out[i].0.as_ref().map_or(0.0, |old| new.long - old.long).max(0.0) / self.maps.grid.step;
-            let price = self.on_leads(net, new.lines.iter()).map(|at| self.price_on(at)).sum::<f32>() + more as f32;
+            let price = self.on_leads(net, &same, new.lines.iter()).map(|at| self.price_on(at)).sum::<f32>() + more as f32;
             if price < out[i].1 {
                 out[i] = (Some(new), price);
             }
@@ -1544,14 +1566,16 @@ impl<'a> Router<'a> {
 
     /// Where the lines to the gates of a wire are.
     fn cover_leads(&self, w: &Wire, spans: &mut Vec<Span>) {
-        for lead in w.leads.iter().flat_map(|l| l.lines.iter()) {
-            let class = self.task.nets[lead.net as usize].class;
-            for p in self.pieces_of(lead) {
-                if p.drill > 0.0 {
-                    self.maps.cover_via(self.task, self.maps.via_of[class][1] as usize, class, p.a, spans);
-                } else {
-                    self.maps.cover_line(self.task, class, p.half, p.layers.trailing_zeros() as usize, p.a, p.b, spans);
-                }
+        w.leads.iter().flat_map(|l| l.lines.iter()).for_each(|lead| self.cover_lead(lead, spans));
+    }
+
+    fn cover_lead(&self, lead: &Lead, spans: &mut Vec<Span>) {
+        let class = self.task.nets[lead.net as usize].class;
+        for p in self.pieces_of(lead) {
+            if p.drill > 0.0 {
+                self.maps.cover_via(self.task, self.maps.via_of[class][1] as usize, class, p.a, spans);
+            } else {
+                self.maps.cover_line(self.task, class, p.half, p.layers.trailing_zeros() as usize, p.a, p.b, spans);
             }
         }
     }
@@ -1616,6 +1640,22 @@ impl<'a> Router<'a> {
                     out += &format!(" {}{} ({:.2}, {:.2})", if is_via { format!("via {}-", a + 1) } else { "layer ".to_string() }, b + 1, p.x / MM, p.y / MM);
                 }
                 last = bad.then_some((is_via, a));
+            }
+            for id in self.gate_ids(w) {
+                let g = &self.task.pins[id.0 as usize].gates[id.1 as usize];
+                let of = |n: u32| self.task.nets[n as usize].of_pair.map_or_else(|| n.to_string(), |p| format!("{:?}", self.task.pairs[p].nets));
+                out += &format!(" {} gate {} ({:.2}, {:.2}){}", of(net), g.layer + 1, g.at.x / MM, g.at.y / MM, if g.is_open() { " open" } else { "" });
+                for (n, other) in self.rivals.get(&id).into_iter().flatten().filter(|(n, other)| self.routes[*n as usize].wires.iter().any(|w| self.gate_ids(w).any(|i| i == *other))) {
+                    out += &format!(" against {} {other:?}", of(*n));
+                }
+            }
+            let same = self.same_lines(net);
+            for l in w.leads.iter().flat_map(|l| l.lines.iter()) {
+                let bad: Vec<u32> = l.nodes.windows(2).filter(|s| self.on_lead(net, &same, l.net, s[1], self.layer(s[0]) != self.layer(s[1])).0 > 0).map(|s| s[1]).collect();
+                if let Some(&n) = bad.first() {
+                    let p = self.maps.grid.point(n as usize % sheet);
+                    out += &format!(" lead {} at {} places, {} ({:.2}, {:.2})", l.net, bad.len(), self.layer(n) + 1, p.x / MM, p.y / MM);
+                }
             }
         }
         out
@@ -1697,7 +1737,9 @@ impl<'a> Router<'a> {
             }
         }
         let leads = self.routes[net as usize].wires.iter().flat_map(|w| &w.leads).flat_map(|l| l.lines.iter());
-        let mut places: Vec<usize> = self.on_leads(net, leads).filter(|u| u.0 > 0).map(|u| u.1).collect();
+        let same = self.same_lines(net);
+        let mut places: Vec<usize> = self.on_leads(net, &same, leads)
+.filter(|u| u.0 > 0).map(|u| u.1).collect();
         places.sort_unstable();
         places.dedup();
         places.into_iter().for_each(|p| self.maps.learn(p, by));

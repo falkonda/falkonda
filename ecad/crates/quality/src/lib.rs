@@ -13,7 +13,7 @@ use ecad_advice::{Advisor, Carried, Loop};
 use ecad_board::{Board, Layer, NetId, Track};
 use ecad_geom::Pt;
 use ecad_roles::NetKind;
-use ecad_rules::Rules;
+use ecad_rules::{Item, Kind, Rules};
 use ecad_shape::Places;
 use std::collections::BTreeMap;
 
@@ -70,7 +70,8 @@ impl Fault {
 
 /// So much of a fast pair should lie side by side.
 const TOGETHER: f64 = 0.6;
-/// The lines of a pair are side by side if there is at most this between their edges, in millimetres.
+/// The lines of a pair are side by side if there is at most this between their edges, in millimetres, or what the rules of the
+/// board ask for, if that is more.
 const BESIDE: f64 = 0.3;
 /// Shorter pairs have no room to lie together, in millimetres.
 const SHORT: f64 = 5.0;
@@ -127,16 +128,25 @@ pub(crate) fn from_line(p: Pt, t: &Track) -> f64 {
     off.x.hypot(off.y)
 }
 
-fn pairs(board: &Board, advisor: &Advisor) -> Vec<Pair> {
+fn pairs(board: &Board, rules: &Rules, advisor: &Advisor) -> Vec<Pair> {
+    /// Lines are drawn on a grid, so that they can be a little further apart than asked for.
+    const ROUNDED: f64 = 1.05;
+    let places = Places::new(board);
+    let checker = rules.on(board, &places);
     let mut of: BTreeMap<(NetId, Layer), Vec<&Track>> = BTreeMap::new();
     board.tracks.iter().for_each(|t| of.entry((t.net, t.layer)).or_default().push(t));
     let one = |(p, n): (NetId, NetId)| {
         let own = board.tracks.iter().filter(|t| t.net == p);
         let mut pair = Pair { nets: [p, n], length: 0.0, together: 0.0, is_fast: advisor.intent.net(p).bus.is_fast() };
+        let mut asked: BTreeMap<Layer, f64> = BTreeMap::new();
         for t in own {
             pair.length += mm(t);
             let Some(others) = of.get(&(n, t.layer)) else { continue };
-            let is_near = |at: Pt| others.iter().any(|o| from_line(at, o) - f64::from(t.width + o.width) / 2.0 < BESIDE * 1e6);
+            let gap = *asked.entry(t.layer).or_insert_with(|| {
+                let gap = checker.eval(Kind::PairGap, Item::Track(t), Some(Item::Track(others[0])), Some(t.layer)).and_then(|l| l.range.opt);
+                gap.map_or(0.0, |g| g as f64 * ROUNDED).max(BESIDE * 1e6)
+            });
+            let is_near = |at: Pt| others.iter().any(|o| from_line(at, o) - f64::from(t.width + o.width) / 2.0 < gap);
             pair.together += along(t).filter(|(at, _)| is_near(*at)).map(|a| a.1).sum::<f64>();
         }
         (pair.length > 0.0 && board.tracks.iter().any(|t| t.net == n)).then_some(pair)
@@ -160,7 +170,8 @@ impl Quality {
             supplies: advisor.carried(board),
             fast_vias: board.vias.iter().filter(|v| fast.contains(&v.net)).count(),
             fast: fast.iter().map(harm).collect(),
-            pairs: pairs(board, &advisor),
+            pairs: pairs(board, &rules, &advisor),
+
             lengths: wants.len(),
             wrong: wants.iter().filter(|w| !w.is_good()).map(|w| w.nets[0]).collect(),
             groups: groups::of(board, &advisor),
