@@ -224,9 +224,11 @@ impl Doc {
         id
     }
 
-    /// Makes a detached unquoted token. Panics if `s` could not be read back as one token.
+    /// Makes a detached unquoted token, or a quoted one if `s` could not be read back as one token.
     pub fn new_atom(&mut self, s: &str) -> NodeId {
-        assert!(string::is_atom(s), "{s:?} is not a valid unquoted token");
+        if !string::is_atom(s) {
+            return self.new_str(s);
+        }
         let (a, b) = self.push_text(s);
         self.push_node(a, b, Kind::Atom)
     }
@@ -317,20 +319,21 @@ impl Doc {
         self.change(prev).next = next.0;
     }
 
-    /// Replaces a token's value in place. The node keeps its place in the tree.
+    /// Replaces a token's value in place. The node keeps its place in the tree. A list, which only a
+    /// damaged file has in such a place, goes with all that is in it.
     pub fn set_atom(&mut self, id: NodeId, s: &str) {
-        assert!(string::is_atom(s), "{s:?} is not a valid unquoted token");
-        assert!(self.kind(id) != Kind::List, "cannot turn a list into a token");
+        if !string::is_atom(s) {
+            return self.set_str(id, s);
+        }
         let (a, b) = self.push_text(s);
         let n = self.change(id);
-        (n.start, n.end, n.kind) = (a, b, Kind::Atom);
+        (n.start, n.end, n.kind, n.first) = (a, b, Kind::Atom, NONE);
     }
 
     pub fn set_str(&mut self, id: NodeId, value: &str) {
-        assert!(self.kind(id) != Kind::List, "cannot turn a list into a token");
         let (a, b) = self.push_text(&escape(value));
         let n = self.change(id);
-        (n.start, n.end, n.kind) = (a, b, Kind::Str);
+        (n.start, n.end, n.kind, n.first) = (a, b, Kind::Str, NONE);
     }
 
     pub fn append(&mut self, list: NodeId, child: NodeId) {

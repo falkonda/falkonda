@@ -64,10 +64,13 @@ fn tokens(text: &str) -> Result<Vec<Token>, RuleError> {
             continue;
         }
         let mut rest = line;
+        let (mut column, mut counted) = (1, 0);
         loop {
             let word = rest.trim_start_matches(is_space);
             space.push_str(&rest[..rest.len() - word.len()]);
-            let column = line[..line.len() - word.len()].chars().count() + 1;
+            let at = line.len() - word.len();
+            column += line[counted..at].chars().count();
+            counted = at;
             let end = word.find(|c| is_space(c) || matches!(c, '(' | ')')).unwrap_or(word.len());
             let (what, length) = match word.chars().next() {
                 None => break,

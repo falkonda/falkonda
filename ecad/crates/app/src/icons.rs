@@ -173,6 +173,7 @@ pub enum Icon {
     Signal,
     Factory,
     Buy,
+    Soldering,
     Drawing,
     Print,
     Panel,
@@ -290,6 +291,7 @@ impl Icon {
             Icon::Balance => "M4 4 L20 4 L20 20 L4 20 Z M8 8 L8 8.1 M12 8 L12 8.1 M16 8 L16 8.1 M8 12 L8 12.1 M12 12 L12 12.1 M16 12 L16 12.1 M8 16 L8 16.1 M12 16 L12 16.1 M16 16 L16 16.1",
             Icon::Backdrill => "M9 3.5 L15 3.5 L15 13.5 L12 17 L9 13.5 Z M9 7 L15 9.5 M9 11 L15 13.5 M4 20.5 L20 20.5",
             Icon::StepFile => "M5 3.5 L14 3.5 L19 8.5 L19 20.5 L5 20.5 Z M12 9.5 L15.5 11.3 L15.5 15 L12 16.8 L8.5 15 L8.5 11.3 Z M8.5 11.3 L12 13 L15.5 11.3 M12 13 L12 16.8",
+            Icon::Soldering => "M20.5 3.5 L14 10 M12.2 8.2 L15.8 11.8 L12.5 15 L9 11.5 Z M10.7 13.3 L6 18 M3.5 20.5 L13 20.5",
             Icon::Turning => "M12 4 L16.5 6.4 L16.5 11.3 L12 13.7 L7.5 11.3 L7.5 6.4 Z M4 14 C5 18 8.5 19.8 12 19.8 C15.5 19.8 18.5 18.2 19.8 15 M17 15.8 L20 14.3 L21 17.5",
             Icon::Meter => "M6 3.5 L18 3.5 L18 20.5 L6 20.5 Z M8.8 6.5 L15.2 6.5 L15.2 10.5 L8.8 10.5 Z M15 15.5 C15 17.2 13.7 18 12 18 C10.3 18 9 17.2 9 15.5 C9 13.9 10.3 13 12 13 C13.7 13 15 13.9 15 15.5 Z M12 15.5 L13.6 14.2",
             Icon::Tools => "M4 4 L9 4 L9 9 L4 9 Z M15 4 L20 4 L20 9 L15 9 Z M4 15 L9 15 L9 20 L4 20 Z M15 15 L20 15 L20 20 L15 20 Z",
@@ -508,7 +510,7 @@ mod tests {
             Repair, Returns, Pairs, Radio, Encase, Product, Remark, Review, Differs, SwitchOn,
             Plots, Heat, Spark, Broken, Hourglass, Analyzer, ZoomTo, Closer, Further, Front,
             Back, AllCopper, OnFront, OnBack, Switch, OpenSheet, SheetAbove, NextSheet, PreviousSheet, Signal,
-            Factory, Buy, Drawing, Print, Panel, Probes, Balance, Backdrill, StepFile, Turning,
+            Factory, Buy, Soldering, Drawing, Print, Panel, Probes, Balance, Backdrill, StepFile, Turning,
             Meter, Tools, Letter,
         ] {
             assert!(zeno::validate_svg(icon.path()).is_ok(), "{icon:?}");

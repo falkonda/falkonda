@@ -291,10 +291,8 @@ fn close(a: Pt, b: Pt, near: Nm) -> bool {
 }
 
 fn same_pad(p: &Pad, q: &Pad, near: Nm) -> bool {
-    let (c, d) = (p.copper.front(), q.copper.front());
     let hole = |p: &Pad| p.hole.map_or((Pt::default(), false), |h| (h.size, h.slot));
     let ((hole_p, slot_p), (hole_q, slot_q)) = (hole(p), hole(q));
-    let round = c.shape == PadShape::Circle;
     if p.number != q.number
         || p.layers != q.layers
         || p.kind != q.kind
@@ -302,10 +300,23 @@ fn same_pad(p: &Pad, q: &Pad, near: Nm) -> bool {
         || !close(hole_p, hole_q, near)
         || p.mask_margin != q.mask_margin
         || p.paste_margin != q.paste_margin
-        || std::mem::discriminant(&c.shape) != std::mem::discriminant(&d.shape)
     {
         return false;
     }
+    if let (Stack::Same(c), Stack::Same(d)) = (&p.copper, &q.copper) {
+        return same_copper((p, c), (q, d), near);
+    }
+    // Pads can look alike from outside and differ on the layers in between.
+    let on = |x: &Pad, l: Layer| x.copper_on(l).unwrap_or(x.copper.front()).clone();
+    same_copper((p, p.copper.front()), (q, q.copper.front()), near)
+        && p.layers.iter().filter(|l| l.is_copper()).all(|l| same_copper((p, &on(p, l)), (q, &on(q, l)), near))
+}
+
+fn same_copper((p, c): (&Pad, &Copper), (q, d): (&Pad, &Copper), near: Nm) -> bool {
+    if std::mem::discriminant(&c.shape) != std::mem::discriminant(&d.shape) {
+        return false;
+    }
+    let round = c.shape == PadShape::Circle;
     if let PadShape::Custom { .. } = c.shape {
         // The same shape can be made in many ways.
         let (a, b) = (c.area(p.position, p.angle), d.area(q.position, q.angle));

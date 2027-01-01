@@ -35,13 +35,23 @@ pub fn units(v: f64) -> i64 {
 impl Shapes {
     /// `min` is the corner of the page.
     pub fn of(sheet: &Sheet, min: [i32; 2]) -> Shapes {
+        Shapes::part_of(&sheet.bars, &sheet.indices, sheet, min)
+    }
+
+    /// The outlines of one item, without its bars.
+    pub fn areas_of(sheet: &Sheet, item: u32, min: [i32; 2]) -> Vec<Vec<At>> {
+        let triangles = sheet.triangles_of(item);
+        Shapes::part_of(&[], &sheet.indices[triangles.start * 3..triangles.end * 3], sheet, min).areas
+    }
+
+    fn part_of(bars: &[Bar], indices: &[u32], sheet: &Sheet, min: [i32; 2]) -> Shapes {
         let mut all = Shapes::default();
         let at = |x: f64, y: f64| [units(x - f64::from(min[0])), units(y - f64::from(min[1]))];
-        for b in &sheet.bars {
+        for b in bars {
             all.bar(b, &at);
         }
         let corner = |i: u32| sheet.vertices[i as usize].at;
-        let (triangles, _) = sheet.indices.as_chunks::<3>();
+        let (triangles, _) = indices.as_chunks::<3>();
         let item = |t: &[u32; 3]| sheet.vertices[t[0] as usize].item;
         for one in triangles.chunk_by(|a, b| item(a) == item(b)) {
             for ring in rings(one, &corner) {

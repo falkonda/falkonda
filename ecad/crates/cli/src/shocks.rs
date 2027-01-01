@@ -207,7 +207,7 @@ fn write_table<const N: usize>(file: &str, head: &str, rows: impl Iterator<Item 
         let row: Vec<String> = row.iter().map(|v| format!("{v:.6}")).collect();
         let _ = writeln!(text, "{}", row.join(","));
     }
-    std::fs::write(file, text)?;
+    ecad_save::write(file, text)?;
     println!("Saved {file}\n");
     Ok(())
 }

@@ -58,7 +58,7 @@ pub fn run(file: &str, folder: &str, words: &[&str]) -> crate::Outcome {
     std::fs::create_dir_all(folder)?;
     let files = ecad_finish::panel_files(&list.designs(&boards, &names), &panel, &name);
     for f in &files {
-        std::fs::write(folder.join(&f.name), &f.bytes)?;
+        ecad_save::write(folder.join(&f.name), &f.bytes)?;
     }
     println!("wrote {} files to {}", files.len(), folder.display());
     if is_kept {
