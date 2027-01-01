@@ -359,7 +359,7 @@ fn about(command: Command) -> Option<&'static str> {
         Flex => "flexible",
         Arrange | Keep | Repeat => "placement",
         Check => "checks",
-        Simulate | Encase | Ages => "heat",
+        Simulate | Encase | Ages | Cracks => "heat",
         Live | FirstOn | Broken | Shocks | Conducted => "current",
         Make => "files",
         BoardText => "silkscreen",

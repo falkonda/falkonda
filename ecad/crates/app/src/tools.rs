@@ -254,6 +254,7 @@ commands! {
     Conducted "Conducted emissions" "Alt F10" Simulate Quiet Board Parts "Noise on the supply cable against CISPR and FCC, and the filter for it",
     Broken "Failure analysis" "Alt F12" Simulate Broken Board Parts "Breaks each part once: what dies, and whether your test finds it",
     Ages "Lifetime" "Alt A" Simulate Hourglass Board Parts "What ages, and when: relays, fans, batteries, lamps, memories",
+    Cracks "Solder joint fatigue" "Alt J" Simulate Crack Board Parts "Which joints crack first from warmth, shaking and falls, and what helps",
     Analyzer "Network analyzer" "F12" Simulate Analyzer Board Parts "Measures antennas, coils and fast lines",
 
     // Look

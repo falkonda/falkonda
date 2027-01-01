@@ -173,6 +173,8 @@ pub enum Request {
     NameFaults(String),
     /// Wants a file for the list of what ages, as `Event::SaveAges`. With a name to start with.
     NameAges(String),
+    /// Wants a file for the list of joints that crack, as `Event::SaveCracks`. With a name to start with.
+    NameCracks(String),
     /// `App::scripts` is to be written down.
     KeepScripts,
     /// `App::kept` is another now.
@@ -205,7 +207,7 @@ impl Command {
                 || matches!(self, ZoomToSelection | Closer | Further | OnFront | OnBack | Returns | Pairs)
                 || matches!(self, What | AddParts | Bring | MakePart | Guide | Script | Aide | Check)
                 || matches!(self, Route | Compare | Arrange | Look | Signal | Print | ForCase | Turning | Soldering | Many | Drawings | Product | Pins | SwapGates | Probes | Simulate)
-                || matches!(self, Balance | Backdrill | Live | FirstOn | Broken | Encase | Ages | Shocks | Conducted | Remarks | Review | Analyzer | Signals | Plots);
+                || matches!(self, Balance | Backdrill | Live | FirstOn | Broken | Encase | Ages | Cracks | Shocks | Conducted | Remarks | Review | Analyzer | Signals | Plots);
         !looks
     }
 
@@ -225,7 +227,7 @@ impl Command {
             || matches!(self, ZoomToSelection | Closer | Further | OnFront | OnBack | Returns | Pairs | Panels)
             || matches!(self, OpenSheet | SheetAbove | NextSheet | PreviousSheet | SelectNet | SelectAll)
             || matches!(self, Loose | NextLoose | Check | Guide | Units | Pointer | Simulate)
-            || matches!(self, Live | FirstOn | Broken | Encase | Ages | Shocks | Conducted | Remarks | Review | Analyzer | Signals | Plots);
+            || matches!(self, Live | FirstOn | Broken | Encase | Ages | Cracks | Shocks | Conducted | Remarks | Review | Analyzer | Signals | Plots);
         views
             || matches!(self, New | Open | Window | Start | Search | Save | Copy | Reload | Aide)
             || matches!(
@@ -455,6 +457,7 @@ pub struct App {
     pub broken: Broken,
     pub(crate) encased: Encased,
     pub ages: crate::ages::Page,
+    pub cracks: crate::cracks::Page,
     pub(crate) analyzer: Analyzer,
     pub(crate) signals: Signals,
     pub(crate) returns: Returns,
@@ -655,6 +658,7 @@ impl App {
             broken: Broken::default(),
             encased: Encased::default(),
             ages: Default::default(),
+            cracks: Default::default(),
             analyzer: Analyzer::default(),
             signals: Signals::default(),
             returns: Returns::default(),
@@ -893,6 +897,7 @@ impl App {
         self.forget_broken();
         self.forget_encased();
         self.forget_ages();
+        self.forget_cracks();
         self.forget_analyzer();
         self.forget_signals();
         self.forget_returns();
@@ -1311,6 +1316,7 @@ impl App {
             Command::Broken => self.broken_or_not(),
             Command::Encase => self.encase_or_not(),
             Command::Ages => self.ages_or_not(),
+            Command::Cracks => self.cracks_or_not(),
             Command::Live => self.plug_in_or_not(),
             Command::Plots => self.plots_or_not(),
             Command::Model => self.choose_model(),
@@ -1385,7 +1391,7 @@ impl App {
     /// Jobs that belong to the board can be asked for in the schematic, too.
     fn run_on_board(&mut self, command: Command) {
         use Command::*;
-        let is_job = matches!(command, Make | Route | Fill | Simulate | Live | FirstOn | Broken | Encase | Ages | Shocks | Conducted | Analyzer | Signals)
+        let is_job = matches!(command, Make | Route | Fill | Simulate | Live | FirstOn | Broken | Encase | Ages | Cracks | Shocks | Conducted | Analyzer | Signals)
             || matches!(command, Repair | Many | Drawings | Names | ForCase | Turning | Soldering);
         if !is_job {
             return self.tell_where_it_works(command);
@@ -1431,7 +1437,7 @@ impl App {
             self.tell(format!("There are no parts yet. {} places one", self.keys_for(Part)), false);
             return true;
         }
-        if !matches!(command, Route | Arrange | Fill | Make | Space | Simulate | Live | FirstOn | Broken | Encase | Ages | Shocks | Conducted | Analyzer | Signals) || self.in_space() {
+        if !matches!(command, Route | Arrange | Fill | Make | Space | Simulate | Live | FirstOn | Broken | Encase | Ages | Cracks | Shocks | Conducted | Analyzer | Signals) || self.in_space() {
             return false;
         }
         let Some(board) = self.halves().find(|d| !d.is_schematic()) else { return false };
@@ -1576,6 +1582,7 @@ impl App {
         self.look_at_remarks();
         self.look_at_broken();
         self.look_at_ages();
+        self.look_at_cracks();
         self.look_at_analyzer();
         self.look_at_signals();
         self.look_at_returns();
@@ -1687,6 +1694,7 @@ impl App {
             Event::SaveTable(file) => self.save_table(file),
             Event::SaveFaults(file) => self.save_faults(file),
             Event::SaveAges(file) => self.save_ages(file),
+            Event::SaveCracks(file) => self.save_cracks(file),
             Event::Cards(cards) => self.cards = Some(cards),
             Event::FileOver(over) => self.file_over = over,
             Event::File(path) => {
@@ -1814,6 +1822,7 @@ impl App {
             || self.scripts.has_focus()
             || self.power.is_typing()
             || self.ages.is_typing()
+            || self.cracks.is_typing()
             || self.plots.is_typing()
             || self.switch_on.is_typing()
             || self.remarks.is_typing()
@@ -1974,7 +1983,7 @@ impl App {
             self.ui.input.keys.push(key);
             return;
         }
-        let types = self.power.is_typing() || self.ages.is_typing() || self.switch_on.is_typing() || self.live.is_typing() || self.remarks.is_typing();
+        let types = self.power.is_typing() || self.ages.is_typing() || self.cracks.is_typing() || self.switch_on.is_typing() || self.live.is_typing() || self.remarks.is_typing();
         let types = types
             || self.types_length()
             || self.types_size()
@@ -2173,6 +2182,7 @@ impl App {
             (_, Key::F(12)) => Command::Analyzer,
             (_, Key::Tab) => Command::Switch,
             (_, Key::Letter('h')) => Command::Panels,
+            (_, Key::Letter('j')) if mods.alt => Command::Cracks,
             (_, Key::Letter('j')) => Command::NextLoose,
             (_, Key::Letter('k')) if mods.shift && !self.on_schematic() => Command::Keep,
             (_, Key::Letter('k')) => Command::Loose,
@@ -2207,8 +2217,8 @@ impl App {
             _ => return,
         };
         // What a finished board does is asked for from its pages, too.
-        use Command::{Ages, Analyzer, Broken, Conducted, Encase, FirstOn, Live, Pairs, Returns, Shocks, Signals, Simulate};
-        if self.on_schematic() && matches!(command, Simulate | Live | FirstOn | Broken | Encase | Ages | Shocks | Conducted | Analyzer | Signals | Returns | Pairs) {
+        use Command::{Ages, Analyzer, Broken, Conducted, Cracks, Encase, FirstOn, Live, Pairs, Returns, Shocks, Signals, Simulate};
+        if self.on_schematic() && matches!(command, Simulate | Live | FirstOn | Broken | Encase | Ages | Cracks | Shocks | Conducted | Analyzer | Signals | Returns | Pairs) {
             if self.lacks_something(command) {
                 return;
             }
