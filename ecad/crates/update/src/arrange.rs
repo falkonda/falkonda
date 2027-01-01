@@ -49,7 +49,7 @@ impl Yard {
         }
         let middle = (around.min.x / 2) + (around.max.x / 2);
         let bottom = around.max.y.max(pads.max.y);
-        Yard { top: pt(middle, bottom + BELOW), width: around.max.x - around.min.x }
+        Yard { top: pt(middle, bottom + BELOW), width: around.max.x.saturating_sub(around.min.x) }
     }
 
     /// The places for parts with these extents, each on a sheet given by number.

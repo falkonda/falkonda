@@ -41,6 +41,8 @@ pub struct Proposal {
     pub report: Report,
     /// Parts for which there was no room, so that they are in the way of others or off the board.
     pub no_room: Vec<NodeId>,
+    /// Equal parts that were spread evenly.
+    pub spreads: Vec<crate::pattern::Spread>,
     /// Parts that went to a place that a person named, though others are there.
     pub on_others: Vec<NodeId>,
     /// What parts say from now on about distances that nobody settled.
@@ -80,7 +82,8 @@ impl Proposal {
         let is_free = |i: &usize| !problem.parts[*i].is_fixed;
         let is_settled = |i: &usize| problem.parts[*i].is_fixed && problem.parts[*i].home != problem.parts[*i].start;
         let on_others = (0..problem.parts.len()).filter(is_settled).filter(|i| is_bad(i));
-        let on_others = on_others.map(|i| problem.parts[i].node).collect();
+        let is_spread = |i: &usize| problem.spreads.iter().any(|s| s.parts.contains(&problem.parts[*i].node));
+        let on_others = on_others.filter(|i| !is_spread(i)).map(|i| problem.parts[i].node).collect();
         let bad = (0..problem.parts.len()).filter(is_free).filter(|i| is_bad(i));
         let no_room: Vec<NodeId> = bad.map(|i| problem.parts[i].node).collect();
         let outline = problem.new_outline().map(|o| if no_room.is_empty() { problem.cut_back(&mut places, o) } else { o });
@@ -115,7 +118,7 @@ impl Proposal {
             let angle = Angle(90.0 * f64::from(place.pose & 3));
             p.notch.map(|n| n.map(|p| over(p).rotated(angle) + place.at))
         });
-        Proposal { moves, outline, notches: notches.filter(is_on_edge).collect(), report, no_room, on_others, guesses: problem.guesses.clone(), wholes: crate::whole::carried(problem) }
+        Proposal { moves, outline, notches: notches.filter(is_on_edge).collect(), report, no_room, spreads: problem.spreads.clone(), on_others, guesses: problem.guesses.clone(), wholes: crate::whole::carried(problem) }
     }
 
     /// Moves the parts of the board that this was made from, puts their names where they can be read,
@@ -201,6 +204,9 @@ impl Proposal {
 /// Why a part is at its place, in words.
 fn reason(problem: &Problem, state: &State, i: usize) -> String {
     let own = &problem.parts[i];
+    if let Some(s) = problem.spreads.iter().find(|s| s.parts.contains(&own.node)) {
+        return s.reason();
+    }
     let sides = ["front", "back"];
     let side = own.side ^ usize::from(state.places[i].pose >> 2);
     if let Some(wish) = own.wish {

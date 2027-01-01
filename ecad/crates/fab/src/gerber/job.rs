@@ -314,7 +314,7 @@ fn materials(board: &Board, stackup: &Stackup) -> Vec<Material> {
                     _ => (format!(" ({i}/{count})"), format!(" - {i}/{count}")),
                 };
                 let from = copper.get(above.saturating_sub(1)).map_or("", String::as_str);
-                let to = copper.get(above).map_or("", String::as_str);
+                let to = copper.get(above).map_or("metal", String::as_str);
                 m.name = format!("{from}/{to}{part}");
                 m.notes =
                     Some(format!("Type: dielectric layer {above}{note} (from {from} to {to})"));

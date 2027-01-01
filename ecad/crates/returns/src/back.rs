@@ -258,8 +258,8 @@ impl Ground<'_> {
             let pad = |pad: u32| self.begins(PadRef { part: i as u32, pad });
             if let (Some((one, far)), Some((other, also))) = (pad(0), pad(1)) {
                 let at = mm(ecad_geom::pt(
-                    (f.pads[0].position.x + f.pads[1].position.x) / 2,
-                    (f.pads[0].position.y + f.pads[1].position.y) / 2,
+                    f.pads[0].position.x.midpoint(f.pads[1].position.x),
+                    f.pads[0].position.y.midpoint(f.pads[1].position.y),
                 ));
                 let coil = CAP.0 + CAP.1 * (far + also);
                 out.push((Joint { ends: [one, other], at, deep: None, coil }, Some(i as u32)));

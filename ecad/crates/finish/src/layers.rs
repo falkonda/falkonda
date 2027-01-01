@@ -3,6 +3,7 @@
 use crate::build::missing_parts;
 use ecad_board::{Board, EditError, Layer};
 use ecad_library::Libraries;
+use ecad_metal::Metal;
 use ecad_roles::{Drawn, Roles};
 use ecad_schematic::{Audience, Design, Nets};
 use ecad_stackup::{Choice, Offer, Purpose, offer, planned};
@@ -31,6 +32,14 @@ pub(crate) fn told(offer: &Offer, taken: &Choice) -> String {
         Ordering::Greater => format!("{layers} copper layers, as you wished; {best} are enough"),
     };
     if build.is_usual { order } else { format!("{order}. Order it from {} as {}", build.maker, build.name) }
+}
+
+/// The same for a board on a sheet of aluminium.
+pub(crate) fn told_of_metal(m: &Metal) -> String {
+    format!(
+        "1 copper layer of {} mm on aluminium, {} mm in all, with {} mm of insulation that passes {} W/mK on. All holes are without copper",
+        m.copper, m.thickness, m.insulation, m.conducts,
+    )
 }
 
 /// The same board with the layers for planes marked as such, so that no tracks go there. Only for

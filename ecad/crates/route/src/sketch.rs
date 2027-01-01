@@ -499,7 +499,7 @@ impl Router<'_> {
 fn in_a_row(ties: &[Tie]) -> Vec<Tie> {
     let mut out = ties.to_vec();
     let area = Rect::of(ties.iter().map(|t| t.from.at));
-    let is_level = area.max.x - area.min.x > area.max.y - area.min.y;
+    let is_level = area.max.x.saturating_sub(area.min.x) > area.max.y.saturating_sub(area.min.y);
     out.sort_by_key(|t| if is_level { (t.from.at.x, t.from.at.y) } else { (t.from.at.y, t.from.at.x) });
     out
 }

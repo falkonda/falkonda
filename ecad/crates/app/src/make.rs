@@ -235,7 +235,7 @@ impl App {
         self.compute.pool.spawn(move || {
             let write = || {
                 std::fs::create_dir_all(&folder)?;
-                files.iter().try_for_each(|f| ecad_save::write(folder.join(&f.name), &f.bytes))
+                ecad_save::write_all(&files.iter().map(|f| (folder.join(&f.name), &f.bytes)).collect::<Vec<_>>())
             };
             if send.send(write().map_err(|e: std::io::Error| crate::unread::unwritten(&e))).is_ok() {
                 wake();
@@ -354,7 +354,9 @@ impl App {
         let mut press = None;
         let light = self.ui.light;
         self.ui.scrolled("making", rest.cut_top(shown), |ui, inside| {
-            let mut rest = Area { h: lists, ..inside };
+            // Beside the bar that shows how far down one is.
+            let bar = if lists > shown { 10.0 } else { 0.0 };
+            let mut rest = Area { h: lists, w: inside.w - bar, ..inside };
             for (i, (d, told)) in doubts.iter().zip(&told).enumerate() {
                 let color = if d.about == About::Isolation { theme::ERROR } else { theme::WARNING };
                 let mut row = told.draw(ui, rest.cut_top(told.height), color);
