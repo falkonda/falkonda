@@ -301,13 +301,15 @@ pub fn draw(coil: &Coil) -> Option<Drawing> {
         Form::Sides(_) => Shape::Sides(coil.sides()?),
     };
     // What one step along the turns is: an angle, or millimetres.
-    let step = match &shape {
+    let step_at = |beyond: f64| match &shape {
         Shape::Ring(r) => 2.0 * (0.5 * apart / (r - all - beyond).max(0.5 * apart)).min(1.0).asin(),
         Shape::Sides(_) => apart,
     };
+    let mut step = step_at(beyond);
     if let Shape::Ring(_) = shape {
         // A round turn has come a little closer where the next hole stands.
-        beyond += step * (m / 2 + 1) as f64 / (2.0 * PI) * pitch + 0.01;
+        beyond += step * (m / 2 + 1) as f64 / (2.0 * PI) * pitch;
+        step = step_at(beyond) * 1.01;
     }
     // Even places lie where the coil begins, odd ones at the other edge of the turns.
     let odd = m % 2 == 1;
