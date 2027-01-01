@@ -1,0 +1,25 @@
+[package]
+name = "ecad-access"
+description = "What a window tells screen readers, and colours that everybody can tell apart"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[features]
+# Everything that talks to the computer. Without it there are only the plain lists and sums, as the parts that
+# draw the window need them.
+window = ["dep:accesskit_winit", "dep:winit", "tree"]
+# The list as a tree of AccessKit.
+tree = ["dep:accesskit"]
+
+[dependencies]
+accesskit = { version = "0.25.2", optional = true }
+accesskit_winit = { version = "0.34.3", default-features = false, features = ["accesskit_unix", "async-io", "rwh_06"], optional = true }
+winit = { version = "0.30.13", default-features = false, features = ["rwh_06", "x11"], optional = true }
+
+[dev-dependencies]
+accesskit_consumer = "0.39.3"
+
+[lints]
+workspace = true

@@ -4,6 +4,19 @@ On falkonda main since 2026-12-25: `ecad-solid` (PR 19), `ecad-space` (PR 22), `
 - `solid`: reads STEP (kernel OCCT-Rust, as in PartScript, git dependency, about 220 MB to download, plus an own parser and a simple mesher as fallback) and VRML 1 and 2 into coloured triangles.
 - `space`: the board as a body, holes, where models stand; `Shelf` reads models in the background (on the app's shared threads, a few at a time) and keeps them on disk. Raise `VERSION` in `shelf.rs` whenever `ecad-solid` gives other triangles, or old ones stay in the cache.
 - `casing` (from 2026-12-26): bodies drawn from the dimensions of the data sheet: bent leads, seam, mark of the first pin, laser printing, solder on the pads. Kinds: leads at the sides, QFN, balls, resistor, capacitor, DIP, pin header, and in `power.rs` packages with a tab (TO-252, SOT-223) and upright ones (TO-220, TO-247, TO-92). The dimensions are one line of text in the field `Body` of the footprint, and `ecad_casing::footprint` writes it when the height is known. `Marking` (or else `Value`) is printed on the part, `\n` starts a new line. Leads through the board count from the first pin, all others from the middle. Not drawn yet: diodes, coils, TO-220, SOT-223, connectors with a box, modules with pins and boards such as XIAO; those keep the plain estimate of `space/src/made.rs`.
+- **Our own models** (from 2027-01-01): `crates/models/data/own.pack`, 7,845 parts drawn with every detail by scripts in falkonda/parts, folder
+  `bodies` (read its README). `Finder::own` takes one for each footprint of a library by the footprint's name, unless the footprint names an
+  unusual model; `Finder::look` takes ours for a path into KiCad's library too. Then files, then KiCad's pack. A material's name in the STEP file
+  says whether it is metal and how rough (`solid/src/step/style.rs`). `casing/src/dress.rs` adds solder and the printed marking to any model.
+  The pack keeps equal bodies once, and what repeats inside a body (openings of a socket), which took it from 30.7 to 14 MB. Large parts are cut
+  into coarser triangles (`read_models` in `xtask`). Compare with KiCad's sizes: ignored test `sizes_against_kicad`.
+  **For footprints with names of their own** (`space/src/fit.rs`) the letters before the part's number, the pads and what the names hint at tell which of
+  ours it is: `space/data/pads.pack` (72 KB) has the pads that each model stands on. Write it again with `xtask own-pads` after every `own-models`.
+  Which parts of a board get what: example `fits` of `ecad-space`. On five boards of strangers it was 386 of 413 parts (BeagleBone Black), 240 of 300,
+  547 of 696, 230 of 302 and 726 of 860; most of the others are test pads, connectors and large BGAs that we have no model of. Plugs need the same body
+  too, as many have the same pads. Such a part counts as an estimate, as its height is that of the usual one.
+  Exports (STEP, 3D PDF) and the case use ours as well; `step/src/shell.rs` makes flat faces of their triangles and takes out those without an area.
+  Heights of most connectors (JST, Molex, Samtec) are not read from data sheets yet; those of Phoenix Contact MKDS and SPT are.
 - Parts without a model and without a `Body` (from 2026-12-26): `ecad_casing::recognize` (`known.rs`) finds the body by the names and by the places of the pads. It knows radio modules, pin headers and sockets, and moulded packages with a usual name (SOIC, TSSOP, QFN, LQFP and others) in sizes for which KiCad has no model. A footprint of an own library works too: a module is also found by its size alone, and if its drawing is wrong, the pads tell where it stands. A field `Height` or `Body` always counts more.
 - Radio modules (`radio.rs`): own thin board, shield, printed or ceramic antenna, socket, cut contacts where the pads reach over the edge, name and QR code of the marking. No logos and no approval numbers, as those belong to others. Height and size of the Espressif modules are from its list of modules and its data sheets; its terms forbid scraping, so look things up one by one and don't fetch in bulk. Not in any source, so by rule or by eye: the size of the shield, the line of the antenna, the place of the socket on the small modules. For other makers only the size of the footprint is certain (`is_sure` is false, and the window counts them as estimates).
 - Modules of Espressif use our body instead of the built-in model of KiCad, which lacks marking and antenna. A model file that the person has still comes first.
@@ -63,3 +76,7 @@ On falkonda main since 2026-12-25: `ecad-solid` (PR 19), `ecad-space` (PR 22), `
 
 ## Not done
 Backdrills and countersinks, taking the board apart by layers, models renamed in newer KiCad libraries (DSUB). Runs on a real graphics card (RTX 3050, Vulkan, Wayland).
+
+- 3D mice and fingers (from 2027-01-01): `Event::Fly` turns, moves and zooms in one step, `Event::Look` shows one side. The program around
+  the board (`crates/falkonda`) sends them; the window of the board app alone does not read a 3D mouse. `Camera::lean` turns freely and
+  then also rolls, `lean_upright` keeps the ground level. Every chosen view levels again. No real 3D mouse was ever tried.

@@ -47,6 +47,33 @@ pub struct Mods {
     pub alt: bool,
 }
 
+/// How far the view goes at once.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Fly {
+    /// Around what it grows, in pixels. Nothing for a 3D mouse, which goes around the middle.
+    pub at: Option<[f64; 2]>,
+    /// What is seen turns around the right of the picture, its up and the way to the eye,
+    /// right-handed and in radians. Only in 3D.
+    pub turn: [f64; 3],
+    /// And moves by these pixels.
+    pub go: [f64; 2],
+    /// And gets so many times larger.
+    pub zoom: f64,
+    /// It may lean to the side and go past the top.
+    pub is_free: bool,
+}
+
+/// The sides to look from.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Side {
+    All,
+    Top,
+    Front,
+    Left,
+    Right,
+    Corner,
+}
+
 #[derive(Clone, PartialEq, Debug)]
 pub enum Event {
     /// In pixels.
@@ -60,6 +87,10 @@ pub enum Event {
     Scroll([f64; 2]),
     /// Fingers moving apart, as a factor.
     Pinch(f64),
+    /// A 3D mouse, or fingers on a screen.
+    Fly(Fly),
+    /// The view from one side, from a button of a 3D mouse.
+    Look(Side),
     Key(Key),
     KeyUp(Key),
     Text(String),

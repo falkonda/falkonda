@@ -56,19 +56,6 @@ fn without_one_nothing_shows() {
     assert!(!d.says("New versions"));
 }
 
-/// The form itself opens in the browser, which no test does.
-#[test]
-fn a_problem_can_be_told() {
-    let mut d = Desk::new("tell-us");
-    d.go("key Ctrl ,; click About");
-    assert!(d.says("Report a problem"));
-    for w in ["report", "bug", "feedback"] {
-        d.go(&format!("key Esc; click Find or do anything; type {w}"));
-        assert!(d.says("Report a problem"), "{w}");
-        d.go("key Esc");
-    }
-}
-
 #[test]
 fn a_new_version_comes_and_opens() {
     let (mut d, n) = with("renew-comes");

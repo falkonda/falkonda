@@ -66,13 +66,14 @@ impl App {
         let Some(w) = self.work_mut() else { return };
         if let Some(a) = &mut w.asm {
             let m = &a.doc.mech;
-            a.sel.retain(|s| match s { On::Comp(c) => m.component(*c).is_some(), On::Joint(j) => m.joint(*j).is_some() });
+            a.sel.retain(|s| match s { On::Comp(c) => m.component(*c).is_some(), On::Joint(j) => m.joint(*j).is_some(), On::Link(l) => m.link_of(*l).is_some(), On::Cable(k) => a.doc.cables.contains_key(k) });
             a.hot = None;
             if a.apart > 0.0 { a.plan_apart(); }
         }
         w.stand();
         w.paint_asm(t, at_once);
         self.check_soon();
+        self.cables_soon();
         self.dirty = true;
     }
 
@@ -147,7 +148,7 @@ impl App {
             a.missing = missing;
             if !same { a.pieces = pieces; a.check.forget(); a.fast.again(); }
             // a part that changed takes its joints along
-            if news.iter().any(|(w, no)| a.seen.get(w).is_some_and(|n| n != no)) { a.regrip(); a.fast.shaped = true; }
+            if news.iter().any(|(w, no)| a.seen.get(w).is_some_and(|n| n != no)) { a.regrip(); a.recount |= !a.doc.drives.is_empty(); a.fast.shaped = true; }
             a.seen = news.into_iter().collect();
         }
         self.stand_beside(id);
@@ -160,6 +161,7 @@ impl App {
     // ---- time ----
     pub fn asm_tick(&mut self, ms: f64) -> bool {
         self.shapes_tick();
+        if self.asm().is_some_and(|a| a.recount) && self.shapes_ready() { self.link_again(); }
         let (clock, t) = (self.clock, self.t);
         let Some(w) = self.work_mut() else { return false };
         w.clock = clock;
@@ -182,7 +184,9 @@ impl App {
         if busy { w.stand(); if near { w.paint_asm(t, false); } self.dirty = true; self.check_soon(); }
         if over { self.asm_played(); }
         self.check_tick();
+        self.cables_tick();
         self.run_tick();
+        let busy = self.howto_tick(ms) || busy;
         busy
     }
     /// The movement has come to its end.
@@ -291,6 +295,21 @@ impl App {
             Raw::Move(p, m) => { self.at = Some(*p); self.asm_hover(*p, *m); true }
             Raw::Leave => { let t = self.t; self.norms_leave(); self.fasten_leave(); self.at = None; if let Some(w) = self.work_mut() { if let Some(a) = &mut w.asm { a.hot = None; if let Some(j) = &mut a.joining { j.hot = None; } } w.paint_asm(t, false); } true }
             Raw::Down(d) if d.button == 0 => { self.menu = None; self.live = None; self.asm_take(d.at) }
+            Raw::Drag(d) if self.cable_holds() => {
+                if !d.moved { return true; }
+                if let Some(g) = &mut self.grab { g.moved = true; }
+                self.at = Some(d.at);
+                let free = self.mods.alt;
+                self.cable_pull(d.at, free);
+                true
+            }
+            Raw::Up(d) if self.cable_holds() => {
+                self.grab = None;
+                let moved = self.asm().and_then(|a| a.cables.hand).is_some_and(|h| h.moved);
+                self.cable_let_go(d.phase == Phase::Stop);
+                if !moved && d.phase != Phase::Stop { self.asm_click(d.at, d.mods); }
+                true
+            }
             Raw::Drag(d) if self.run_holds() => { if let Some(g) = &mut self.grab { g.moved |= d.moved; } self.at = Some(d.at); self.run_pull(d.at); true }
             Raw::Up(_) if self.run_holds() => { self.grab = None; self.run_let_go(); true }
             Raw::Drag(d) if self.asm().is_some_and(|a| a.pull.is_some()) => {
@@ -305,7 +324,7 @@ impl App {
                 let Some(p) = self.asm_mut().and_then(|a| a.pull.take()) else { return true };
                 self.dirty = true;
                 if d.phase == Phase::Stop { self.asm_back(); }
-                else if p.moved { self.settle(); self.check_soon(); }
+                else if p.moved { self.settle(); self.check_soon(); self.cables_soon(); }
                 else if d.double { self.asm_double(d.at); } else { self.asm_click(d.at, d.mods); }
                 true
             }
@@ -327,9 +346,9 @@ impl App {
         let free = m.alt;
         self.still = true;
         let t = self.t;
-        if self.joining_hover(p) || self.norms_hover(p) || self.fasten_hover(p, free) { self.still = false; return; }
+        if self.joining_hover(p) || self.norms_hover(p) || self.fasten_hover(p, free) || self.cable_hover(p, free) { self.still = false; return; }
         let Some(w) = self.work_mut() else { return };
-        if w.flight.is_some() { return; }
+        if w.flight.is_some() || w.asm.as_ref().is_some_and(|a| a.howto.is_some()) { return; }
         let hot = w.comp_under(p).and_then(|(c, ..)| Some(On::Comp(w.asm.as_ref()?.shown_as(c))));
         let Some(a) = &mut w.asm else { return };
         if a.hot == hot { return; }
@@ -343,7 +362,11 @@ impl App {
         let Some(w) = self.work() else { return false };
         let Some(a) = &w.asm else { return false };
         if a.runs() { let is = self.run_take(p); if is { self.grab = Some(Grab { turn: Turn::Orbit, pivot: Vec3::ZERO, moved: false, tool: true }); self.still = true; } return is; }
-        if a.joining.is_some() || a.apart > 0.0 || a.play.is_some() { return false; }
+        if self.howto().is_some() { return false; }
+        if self.cable_take(p) { return true; }
+        let Some(a) = self.asm() else { return false };
+        if a.joining.is_some() || a.cables.making.is_some() || a.apart > 0.0 || a.play.is_some() { return false; }
+        let Some(w) = self.work() else { return false };
         let Some((c, at, _)) = w.comp_under(p) else { return false };
         let loose = a.doc.mech.state().loose.iter().any(|l| l.0 == c);
         if !loose { return false; }
@@ -391,7 +414,8 @@ impl App {
         self.dirty = true;
     }
     fn asm_click(&mut self, p: Pt, m: Mods) {
-        if self.joining_click(p) || self.norms_click(p) || self.fasten_click(p, m.alt) { return; }
+        if self.howto().is_some() { if let Some(i) = self.work().and_then(|w| w.comp_under(p)).map(|u| u.2) { self.howto_click(i); } return; }
+        if self.joining_click(p) || self.norms_click(p) || self.fasten_click(p, m.alt) || self.cable_click(p, m.alt) { return; }
         let under = self.work().and_then(|w| w.comp_under(p)).map(|u| u.0);
         if let (Some(c), false, Some(a)) = (under, m.shift || m.ctrl, self.asm_mut()) { a.step_into(c); }
         let hit = self.work().and_then(|w| w.comp_under(p)).and_then(|(c, ..)| Some(On::Comp(self.asm()?.shown_as(c))));
@@ -401,27 +425,35 @@ impl App {
     /// Only from here, or the list would move under a click on one of its own rows.
     fn asm_pick_on_stage(&mut self, what: Option<On>, add: bool) {
         self.asm_pick(what, add);
+        if let Some(On::Cable(k)) = self.asm().and_then(|a| a.sel.last()) { self.reveal = Some(app_ui::el::key(("cable", *k))); }
         if let Some(On::Comp(c)) = self.asm().and_then(|a| a.sel.last()) { self.reveal = Some(app_ui::el::key(("comp", c.number()))); }
     }
     fn asm_double(&mut self, p: Pt) {
-        if self.norms_aims() || self.fasten_on() { return; }
+        if self.howto().is_some() || self.norms_aims() || self.fasten_on() || self.cable_making() { return; }
         // a standard part is not opened, it gets another size
         if let Some((c, ..)) = self.work().and_then(|w| w.comp_under(p)) { if self.norm_of(c).is_some() { self.norms_edit(c); } else { self.open_comp(c); } }
     }
     fn asm_right(&mut self, p: Pt) {
+        if self.howto().is_some() { return; }
+        if self.cable_making() { self.asm_escape(); return; }
+        if let Some(k) = self.work().and_then(|w| w.cable_under(p)) { self.cable_menu(k); return; }
         let hit = self.work().and_then(|w| w.comp_under(p)).and_then(|(c, ..)| Some(On::Comp(self.asm()?.shown_as(c))));
         match hit { Some(On::Comp(c)) => { if !self.asm().is_some_and(|a| a.sel.contains(&On::Comp(c))) { self.asm_pick_on_stage(Some(On::Comp(c)), false); } self.comp_menu(c); } _ => { self.asm_pick(None, false); let l = self.asm_menu(); self.menu_at(p, l); } }
     }
     pub fn asm_pick(&mut self, what: Option<On>, add: bool) {
+        // in the instructions a part of the list leads to its step
+        if self.howto().is_some() { if let Some(On::Comp(c)) = what && let Some(i) = self.asm().and_then(|a| a.pieces.iter().position(|p| a.doc.mech.is_in(p.comp, c))) { self.howto_click(i); } return; }
         let t = self.t;
         self.stop_typing();
         let Some(w) = self.work_mut() else { return };
         let Some(a) = &mut w.asm else { return };
+        let was = a.sel.clone();
         match what {
             None => if !add { a.sel.clear(); },
             Some(s) if add && matches!(s, On::Comp(_)) => { a.sel.retain(|q| matches!(q, On::Comp(_))); if let Some(i) = a.sel.iter().position(|q| *q == s) { a.sel.remove(i); } else { a.sel.push(s); } }
             Some(s) => a.sel = vec![s],
         }
+        if a.sel[..] != was[..] { a.cables.point = None; a.cables.hot = None; }
         w.paint_asm(t, false);
         self.dirty = true;
     }
@@ -432,16 +464,23 @@ impl App {
     /// Where the numbers of an assembly are is one press of a key away, as with a part.
     pub fn asm_key(&mut self, k: &str) -> Option<bool> {
         self.asm()?;
+        // the order is looked at, not the parts
+        if self.howto().is_some() && !matches!(k, "Space" | "Right" | "Down" | "PageDown" | "Left" | "Up" | "PageUp" | "N" | "X" | "F6" | "Home" | "Tab" | "Shift A" | "?" | "F1") { return Some(false); }
         let (c, j) = self.asm().map(|a| (a.comps(), a.joint()))?;
         Some(match k {
             "J" => { self.join_start(); true }
+            "C" => { if self.cable_making() { self.asm_escape(); } else { self.cable_start(app_doc::cables::Sort::Cable); } true }
+            "L" => { self.link_start(); true }
             "F" => { if !self.close_fasten() { self.open_fasten(); } true }
             "I" | "Shift I" => { let at = self.at.unwrap_or(self.stage().mid()); self.insert_menu(app_ui::el::To::Box(app_ui::geom::rect(at.x, at.y, 0.0, 0.0)), app_ui::el::Side::Below); true }
             "Del" | "Backspace" => { self.asm_delete(); true }
-            "F2" => { match (&c[..], j) { ([c], _) => self.rename(crate::app::Named::Comp(c.number())), (_, Some(j)) => self.rename(crate::app::Named::Joint(j.number())), _ => self.rename(crate::app::Named::Part) } true }
-            "V" => { for c in c { self.show_comp(c); } true }
+            "F2" => { match (&c[..], j) { _ if self.asm().is_some_and(|a| a.cable().is_some()) => { if let Some(k) = self.asm().and_then(Asm::cable) { self.rename(crate::app::Named::Cable(k)); } } ([c], _) => self.rename(crate::app::Named::Comp(c.number())), (_, Some(j)) => self.rename(crate::app::Named::Joint(j.number())), _ if self.asm().is_some_and(|a| a.link().is_some()) => { let l = self.asm().and_then(super::Asm::link).map_or(0, app_doc::app_joint::LinkId::number); self.rename(crate::app::Named::Link(l)); } _ => self.rename(crate::app::Named::Part) } true }
+            "V" => { if let Some(k) = self.asm().and_then(Asm::cable) { self.cable_edit(k, |c| c.hide = !c.hide); } for c in c { self.show_comp(c); } true }
             "G" => { self.group(); true }
-            "Enter" => { if let [c] = c[..] { self.open_comp(c); } else if let Some(j) = j { self.show_joint(j); } true }
+            "Enter" => { if let [c] = c[..] { self.open_comp(c); } else if let Some(j) = j { self.show_joint(j); } else if let Some(l) = self.asm().and_then(super::Asm::link) { self.show_link(l); } true }
+            "Space" if self.howto().is_some() => { self.howto_play(true); true }
+            "Right" | "Down" | "PageDown" if self.howto().is_some() => { self.howto_next(1); true }
+            "Left" | "Up" | "PageUp" if self.howto().is_some() => { self.howto_next(-1); true }
             "Space" => { if self.asm().is_some_and(super::Asm::runs) { self.run_pause(); } else if self.asm().is_some_and(|a| a.run.is_some()) { self.run_start(); } else { self.play_poses(); } true }
             "N" => { self.look_along(Vec3::Z); true }
             "X" => { self.start("section"); true }
@@ -456,8 +495,12 @@ impl App {
         let t = self.t;
         let Some(w) = self.work_mut() else { return false };
         let Some(a) = &mut w.asm else { return false };
+        if a.howto.is_some() { return self.howto_escape(); }
         if a.run.take().is_some() { return true; }
+        if a.cables.making.take().is_some() { w.paint_asm(t, false); self.dirty = true; return true; }
+        if a.cables.point.take().is_some() { self.dirty = true; return true; }
         if a.joining.take().is_some() { w.paint_asm(t, false); return true; }
+        if a.cables.page.take().is_some() { self.dirty = true; return true; }
         if a.list { a.list = false; return true; }
         if a.explode { (a.explode, a.apart, a.apart_to) = (false, 0.0, 0.0); w.stand(); self.check_soon(); return true; }
         if !a.sel.is_empty() { self.asm_pick(None, false); return true; }
@@ -490,8 +533,10 @@ impl App {
         if let Some(n) = self.asm_edit(|d| d.copy(c, by).ok_or_else(|| "It cannot be copied".to_string())) { self.asm_pick(Some(On::Comp(n)), false); }
     }
     pub fn asm_delete(&mut self) {
+        if self.cable_delete() { return; }
         let Some(a) = self.asm() else { return };
         if let Some(j) = a.joint() { let n = a.joint_name(j); self.asm_edit(|d| { d.remove_joint(j); Ok(()) }); self.tell_done(&format!("Deleted: {n}")); return; }
+        if let Some(l) = a.link() { let n = a.link_name(l); self.asm_edit(|d| { d.mech.remove_link(l); Ok(()) }); self.tell_done(&format!("Deleted: {n}")); return; }
         let ids = a.comps();
         if ids.is_empty() { return; }
         let what = if let [c] = ids[..] { a.name(c) } else { count(ids.len(), "component", "components") };
@@ -523,6 +568,7 @@ impl App {
     }
     pub fn nest_comp(&mut self, c: CompId, to: Option<CompId>) { self.asm_edit(|d| d.mech.nest(c, to).map_err(|e| e.why)); }
     pub fn explode(&mut self) {
+        self.close_howto();
         self.asm_halt();
         let (calm, t) = (self.calm(), self.t);
         let Some(w) = self.work_mut() else { return };

@@ -3,7 +3,7 @@
 use crate::person::Person;
 use ecad_app::app::Command;
 use ecad_app::document::{Document, Target};
-use ecad_app::input::{Button, Event, Key, Mods};
+use ecad_app::input::{Button, Event, Fly, Key, Mods, Side};
 use ecad_board::Board;
 use ecad_guide::Stage;
 use ecad_render3d::glam::{Vec2, vec3};
@@ -183,4 +183,60 @@ fn the_mask_gets_another_colour_and_one_undo_takes_it_back() {
     assert!(p.app.in_space());
     p.command('z');
     assert_eq!(text(&p), before);
+}
+
+/// A movement as a 3D mouse or fingers on a screen ask for it.
+fn fly(at: Option<[f64; 2]>, turn: [f64; 3], go: [f64; 2], zoom: f64, is_free: bool) -> Event {
+    Event::Fly(Fly { at, turn, go, zoom, is_free })
+}
+
+#[test]
+fn a_3d_mouse_and_fingers_move_the_view() {
+    let mut p = person();
+    // The flat board moves and grows. There is nothing to turn.
+    let before = p.app.camera.view();
+    p.does(fly(None, [0.3, 0.3, 0.3], [0.0, 0.0], 1.0, false));
+    assert_eq!((p.app.camera.view().center, p.app.camera.view().scale), (before.center, before.scale));
+    let at = [500.0, 400.0];
+    let under = p.app.camera.to_board(at);
+    p.does(fly(Some(at), [0.0; 3], [30.0, -20.0], 1.5, false));
+    let now = p.app.camera.to_screen(under);
+    assert!((now[0] - 530.0).abs() < 1e-6 && (now[1] - 380.0).abs() < 1e-6, "{now:?}");
+    assert!((p.app.camera.view().scale / before.scale - 1.5).abs() < 1e-9);
+
+    alt_3(&mut p);
+    let before = p.app.depth.camera;
+    p.does(fly(None, [0.1, 0.2, 0.4], [0.0, 0.0], 1.0, false));
+    let now = p.app.depth.camera;
+    assert!((now.tilt - (before.tilt - 0.1)).abs() < 1e-4 && now.roll == 0.0);
+    assert!((now.turn - (before.turn - 0.2)).abs() < 1e-4);
+    p.does(fly(None, [0.0, 0.0, 0.4], [0.0, 0.0], 1.0, true));
+    assert!((p.app.depth.camera.roll.abs() - 0.4).abs() < 1e-3);
+    p.does(fly(None, [0.0; 3], [0.0, 0.0], 2.0, true));
+    assert!((p.app.depth.camera.distance / now.distance - 0.5).abs() < 0.05);
+    // All of it, and level again.
+    p.does(Event::Look(Side::All));
+    p.wait(1.0);
+    assert_eq!(p.app.depth.camera.roll, 0.0);
+    for (side, turn, tilt) in [(Side::Top, 0.0, 0.0), (Side::Front, 0.0, 0.25), (Side::Right, 0.25, 0.25), (Side::Left, 0.75, 0.25)] {
+        p.does(Event::Look(side));
+        p.wait(1.0);
+        let c = p.app.depth.camera;
+        let round = std::f32::consts::TAU;
+        assert!((c.turn - turn * round).abs() < 1e-3 && (c.tilt - tilt * round).abs() < 1e-3, "{side:?} {c:?}");
+    }
+    // Round and round, then nonsense: it always comes back.
+    for i in 0..500 {
+        let v = f64::from(i);
+        p.does(fly(None, [v.sin() * 0.2, v.cos() * 0.2, 0.1], [v.cos() * 9.0, 3.0], 1.0 + v.sin() * 0.1, true));
+    }
+    for v in [f64::NAN, f64::INFINITY, -1.0, 0.0] {
+        p.does(fly(None, [v; 3], [v, v], v, true));
+    }
+    p.does(Event::Look(Side::Corner));
+    p.wait(1.0);
+    let c = p.app.depth.camera;
+    assert!(c.distance.is_finite() && c.target.is_finite() && c.roll == 0.0, "{c:?}");
+    alt_3(&mut p);
+    assert!(!p.app.in_space());
 }

@@ -35,6 +35,8 @@ const EDGE: f64 = 6.0;
 const LATE: f64 = 60.0;
 /// Milliseconds without a hand on the mouse before small pictures are made.
 const REST: f64 = 2500.0;
+/// The same before the card is made ready for more than what is shown. Each piece can take a tenth of a second.
+const CALM: f64 = 150.0;
 
 /// What Linux has to bring for the keyboard. Without it winit would only panic, with the name of a file that says nothing to most people.
 #[cfg(target_os = "linux")]
@@ -86,6 +88,8 @@ struct Win {
     seen: bool,
     /// The first picture has been shown.
     shown: bool,
+    /// The card has everything ready for 3D pictures.
+    warm: bool,
     /// On a Mac a click with Control held is one with the right button, until it is let go.
     control: bool, right: bool,
 }
@@ -200,29 +204,28 @@ impl Win {
         let window = Arc::new(l.create_window(a).map_err(|e| format!("no window: {e}"))?);
         crate::done("window");
         #[cfg(target_os = "macos")] crate::mac::menu();
-        let instance = Gpu::instance_for(Box::new(l.owned_display_handle()));
-        let surface = instance.create_surface(window.clone()).map_err(|e| format!("nothing can be drawn in the window: {e}"))?;
         let (power, picked, size, paced) = (b.power, b.set.card, window.inner_size(), on_wayland(&*window));
+        let way = Gpu::way(&window);
         // the graphics card and the letters are made ready at the same time
-        let (draw, front) = std::thread::scope(|s| {
-            let card = s.spawn(|| -> Result<(Draw, wgpu::SurfaceConfiguration, bool), String> {
-                let gpu = Gpu::new(&instance, Some(&surface), power)?;
+        let (drawn, front) = std::thread::scope(|s| {
+            let card = s.spawn(|| -> Result<_, String> {
+                let (instance, surface, gpu) = Gpu::for_window(way, &window, power)?;
                 crate::done(&format!("graphics card found: {}", gpu.card.name));
                 let (config, clear) = configure(&gpu, &surface, size, paced);
                 let d = Draw::new(gpu, config.format);
                 crate::done("graphics card ready");
-                Ok((d, config, clear))
+                Ok((instance, surface, d, config, clear))
             });
             let mut f = Front::new(b.set, b.homes, Box::new(Clip::new(l)));
             crate::done("letters ready");
             if let Ok(f) = &mut f { if let Some(d) = asks { f.app.desktop_asks(d); } let ring = mail.clone(); f.app.guests_ring(Arc::new(move || { let _ = ring.send_event(News::Ready); })); f.app.worker.on_ready(move || { let _ = mail.send_event(News::Ready); }); }
             (card.join().map_err(|_| "the graphics card gave up".to_string()).and_then(|r| r), f)
         });
-        let ((draw, config, clear), mut front) = (draw?, front?);
+        let ((instance, surface, draw, config, clear), mut front) = (drawn?, front?);
         (front.app.card, front.app.card_sleeps) = (card_name(&draw), crate::sleeper::sleeps());
         front.app.pace = Some(Default::default());
         let front = (b.ready)(front, Some((&window, &instance)));
-        let mut w = Self { window, instance, surface, config, draw, power, picked, front, clear, at: PhysicalPosition::new(-1.0, -1.0), edge: None, icon: CursorIcon::Default, title: String::new(), ime: false, spot: None, touched: 0.0, falls: vec![], asked: None, busy: false, seen: true, shown: false, control: false, right: false };
+        let mut w = Self { window, instance, surface, config, draw, power, picked, front, clear, at: PhysicalPosition::new(-1.0, -1.0), edge: None, icon: CursorIcon::Default, title: String::new(), ime: false, spot: None, touched: 0.0, falls: vec![], asked: None, busy: false, seen: true, shown: false, warm: false, control: false, right: false };
         w.sized(size);
         w.after(l);
         Ok(w)
@@ -329,6 +332,7 @@ impl Win {
                 Want::Carry => { let _ = self.window.drag_window(); let _ = self.front.ui.stop(); }
                 Want::Offer => { let (p, k) = (self.front.ui.at, self.front.ui.scale); self.window.show_window_menu(PhysicalPosition::new(p.x * k, p.y * k)); }
                 Want::Again => self.again(),
+                Want::Snap(p) => { let s = Size { w: self.config.width, h: self.config.height }; let px = self.front.picture(&mut self.draw, s); self.front.app.worker.later(move |_| { let r = px.and_then(|px| png(&px, s.w, s.h).ok_or("it cannot be packed".to_string())).and_then(|b| app_doc::file::replace(&p, &b)); move |a: &mut crate::app::App| a.snapped(&p, r) }) }
                 Want::Picture(p) => { match self.front.stage_picture(&mut self.draw) { Ok((s, px)) => self.front.app.worker.later(move |_| { let r = png(&px, s.w, s.h).ok_or("it cannot be packed".to_string()).and_then(|b| app_doc::file::replace(&p, &b)); move |a: &mut crate::app::App| a.exported(&p, r) }), Err(e) => self.front.app.exported(&p, Err(e)) } }
             }
         }
@@ -354,6 +358,12 @@ impl Win {
             if self.front.now() >= t { self.front.portrait(&mut self.draw); let _ = self.front.tick(); } else { wake = Some(wake.map_or(t, |w| w.min(t))); }
         }
         if (self.front.stale || busy) && self.seen { self.ask(); }
+        // what the first 3D picture needs of the card is made while nobody waits, piece by piece
+        else if self.shown && !self.warm {
+            let t = self.touched + CALM;
+            if self.front.now() >= t { self.warm = !self.draw.warm(); }
+            if !self.warm { let t = t.max(self.front.now()); wake = Some(wake.map_or(t, |w| w.min(t))); }
+        }
         l.set_control_flow(match wake { Some(t) => ControlFlow::WaitUntil(Instant::now() + Duration::from_secs_f64(((t - self.front.now()) / 1e3).max(0.001))), None => ControlFlow::Wait });
     }
 
@@ -378,6 +388,7 @@ impl Win {
         };
         let start = Instant::now();
         self.front.draw(&mut self.draw, &t.texture.create_view(&Default::default()), Size { w: self.config.width, h: self.config.height });
+        self.front.record(&mut self.draw, Size { w: self.config.width, h: self.config.height });
         if self.front.app.paced() {
             // the graphics card counts too
             let _ = self.draw.gpu.device.poll(wgpu::PollType::Wait { submission_index: None, timeout: None });
@@ -416,7 +427,7 @@ impl Win {
             Ok(g) => {
                 self.power = power;
                 let (c, clear) = configure(&g, &self.surface, PhysicalSize::new(self.config.width, self.config.height), on_wayland(&*self.window));
-                self.draw = Draw::new(g, c.format);
+                (self.draw, self.warm) = (Draw::new(g, c.format), false);
                 (self.config, self.clear) = (c, clear);
                 self.front.fresh_card();
                 let name = if self.draw.gpu.card.kind == "Cpu" { PROCESSOR.into() } else { self.draw.gpu.card.name.clone() };
@@ -434,9 +445,7 @@ impl Win {
         // only one driver at a time may hold the window: a fresh surface lets go of all that the old one had there
         self.surface = self.instance.create_surface(self.window.clone()).map_err(|e| e.to_string())?;
         let new = || {
-            let i = Gpu::instance_for(Box::new(self.window.clone()));
-            let s = i.create_surface(self.window.clone()).map_err(|e| e.to_string())?;
-            let g = Gpu::new(&i, Some(&s), power)?;
+            let (i, s, g) = Gpu::for_window(Gpu::way(&self.window), &self.window, power)?;
             if g.card.name == self.draw.gpu.card.name { return Err("the computer does not offer it".to_string()); }
             Ok((i, s, g))
         };

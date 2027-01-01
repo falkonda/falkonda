@@ -13,6 +13,7 @@ workspace = true
 app-paper = { path = "../app-paper" }
 app-sketch = { path = "../app-sketch" }
 app-joint = { path = "../app-joint" }
+kern-form.workspace = true
 
 [dev-dependencies]
 kern-math.workspace = true

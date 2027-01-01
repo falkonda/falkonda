@@ -16,6 +16,7 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `rules` | Net classes and design rules, and what they mean for actual items |
 | `text` | KiCad's stroke font |
 | `scene`, `render` | Turns boards and schematic pages into shapes and draws them, on the graphics card or on the processor |
+| `access` | What the window tells screen readers and what they ask of it, and how colours look to people who see them another way; for the board app and the CAD app |
 | `say`, `say-macro` | The words of the window in every language, with numbers and plurals, and the tool that finds words written straight into the code |
 | `app` | The desktop window: look around boards and schematics, search them, change and save them, lay tracks, and go from one to the other |
 | `poly` | Joins, cuts and grows polygons, with the same points as KiCad |
@@ -57,11 +58,15 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `exchange` | The whole board in one file for a factory: IPC-2581 and ODB++ |
 | `even` | Lines parts up and spreads them evenly. The router takes their tracks along |
 | `tell` | What a person tells us about the program: the ready-filled form on GitHub, with everything private taken out |
+| `count` | Usage numbers of those who switch them on: counted on the computer, one short message for each day. The server that adds them up is `counter/` of the repository |
 | `team` | Parts that several people share through a folder or git: history, approvals, changes put together, what is newer |
 | `table` | The parts of a schematic as a table, to change many at once, and as CSV |
 | `replace` | Finds words in a schematic and on a board, puts others there, and tells which nets that would join |
 | `pins` | Chooses the pins of a processor so that its tracks get short, changes the schematic, and writes the pins for the program |
 | `swap` | Swaps gates, lines of a buffer, resistors in one case and pins of an FPGA that do the same, so that tracks get short, and tells the schematic |
+| `pattern` | Spreads equal parts evenly, such as the LEDs of a lamp or buttons: rings, grid, row, along the edge; says how even that is, and how even the light on a wall |
+| `lamp` | Boards full of lights: places for plug and drivers, and tracks as true arcs and straight lines that keep the supply out from between the lights |
+| `metal` | Boards on a sheet of aluminium: their material, the rules that keep copper, vias and legs off the metal, and a check |
 | `panel` | Several boards on one sheet, the same or different ones: grooves or bridges, strips, marks and holes for the machine |
 | `probes` | Where needles touch a finished board to test it, how many nets they reach, and new spots for the rest |
 | `balance` | How evenly the copper lies on each layer, and dots of copper where it is missing |

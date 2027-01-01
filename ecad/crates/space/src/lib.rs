@@ -6,6 +6,7 @@
 
 mod body;
 mod find;
+mod fit;
 mod folded;
 mod heights;
 mod look;
@@ -19,6 +20,8 @@ pub mod vector;
 
 pub use body::{Body, Face, Hole, Mesh};
 pub use find::Finder;
+#[doc(hidden)]
+pub use fit::written;
 pub use folded::{Folded, How, Plate, Stand};
 pub use heights::{Height, heights};
 pub use look::{Look, usual_masks};

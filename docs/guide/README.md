@@ -5,7 +5,7 @@ You can read these inside of Falkonda too: press `F1`, or click the book at the 
 <!-- window -->
 
 <!-- web -->
-> The guides for 3D parts show the version that comes next. In 0.7.0 some tools have another name:
+> Do you know Falkonda from 0.7.0 or before? Some tools for 3D parts have another name now:
 > [which is which](../../cad/docs/guide/tools.md#names-in-the-version-before).
 <!-- window -->
 
@@ -65,12 +65,15 @@ After that, take what you need: [several parts that move](../../cad/docs/guide/a
 | Round an edge, hollow it out, move a face | [Edges, walls and faces](../../cad/docs/guide/edges.md) |
 | Do something many times, or cut a part in two | [Repeat, mirror, split and move](../../cad/docs/guide/copies.md) |
 | Bend a wire or a tube | [Curves in space](../../cad/docs/guide/curves.md) |
+| Shape something soft, like a mouse or a handle | [Forms](../../cad/docs/guide/forms.md) |
 | Build a shape with no flat side | [Surfaces](../../cad/docs/guide/surfaces.md) |
 | Measure it, weigh it, look inside | [Check it, choose the material](../../cad/docs/guide/look-and-check.md) |
 | Look up a tool | [All tools for parts](../../cad/docs/guide/tools.md) |
 | Have one part in several sizes | [Numbers and variants](../../cad/docs/guide/numbers-and-variants.md) |
 | Write a part as text | [PartScript](../../cad/docs/guide/partscript.md) |
 | Bend a part from sheet metal | [Sheet metal](../../cad/docs/guide/sheet-metal.md) |
+| Cut many flat parts out of sheets | [Cut parts out of sheets](../../cad/docs/guide/cutting-sheets.md) |
+| See if a part can be printed, milled, bent or moulded | [Can it be made?](../../cad/docs/guide/can-it-be-made.md) |
 | Put parts together and move them | [Assemblies](../../cad/docs/guide/assemblies.md) |
 | Know if it holds and how hot it gets | [Strength and heat](../../cad/docs/guide/strength-and-heat.md) |
 | Give it to a workshop | [Workshop drawings](../../cad/docs/guide/drawings.md) |

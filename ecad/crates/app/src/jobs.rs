@@ -79,7 +79,7 @@ mod lists {
     ];
     pub const PLACE: &[Does] = &[
         PlaceAll, PlaceSome, Run(Whole), Run(Update), Run(Outline), Run(Compare), Run(Flex), Run(Keep), Run(Usual), Run(Pins), Run(SwapGates),
-        Run(Repeat), Run(NewerParts),
+        Run(Repeat), Run(Pattern), Run(NewerParts),
     ];
     pub const ROUTE: &[Does] = &[
         Run(Route), Run(Wanted), Run(Rules), Run(Track), Run(Pair), Run(Zone), Run(Stroke), Run(Fanout), Run(Lengths), Run(Rows), Run(Fill),

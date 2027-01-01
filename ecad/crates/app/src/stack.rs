@@ -45,7 +45,9 @@ impl App {
     pub(crate) fn stack(&mut self, area: Area) {
         let mut rest = area;
         // On top, so that they stay where they are when layers come and go.
-        if let Some(h) = self.layers_height() {
+        // In a small window the layers go before the question how many there should be.
+        let room = area.h - theme::HEAD_ROW - TABS - 1.3 * ROW;
+        if let Some(h) = self.layers_height().filter(|h| *h <= room) {
             let numbers = rest.cut_top(h);
             self.layer_numbers(numbers);
         }

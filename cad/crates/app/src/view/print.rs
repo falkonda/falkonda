@@ -20,7 +20,7 @@ fn own(k: &'static str) -> N { N::Own(k) }
 fn little(t: T, s: impl Into<String>) -> El { para(s, size(14.0), t.ink3) }
 fn field(v: &V<'_>, name: &str, k: &'static str, unit: &str) -> El { line_with(v.t, name, row().gap(5.0).kid(v.a.num(own(k), "panel", How::Plain)).maybe((!unit.is_empty()).then(|| text(unit, body()).ink(v.t.ink3)))) }
 fn line_with(t: T, name: &str, e: El) -> El { row().min_h(34.0).gap(10.0).justify(Put::Between).kid(line(name, body(), t.ink2)).kid(e) }
-fn rgb(c: [f32; 3]) -> Color { Color([c[0], c[1], c[2], 1.0]) }
+pub fn rgb(c: [f32; 3]) -> Color { Color([c[0], c[1], c[2], 1.0]) }
 
 /// What the large button does, and more about it.
 fn main_of(a: &App) -> (&'static str, &'static str) {
@@ -36,8 +36,8 @@ pub fn strip(v: &V<'_>, r: El, tool: &dyn Fn(&'static str, String, bool, Act) ->
     let (Some(p), Some(d)) = (a.prints(), a.print_doc()) else { return r };
     let (none, support, brim, holes) = (p.layers() == 0, d.support, d.brim, d.holes);
     let (main, say) = main_of(a);
-    r.kid(tool("left", "Back".into(), false, act(|a| a.close_print())).id("print-back").tip("Back to the part", "Esc", "")).kid(rule())
-        .kid(off(tool("layup", "Side down".into(), p.compare.is_some(), act(|a| { let on = a.prints().is_some_and(|p| p.compare.is_none()); a.print_compare(on); })).id("print-sides").tip("Side down", "O", "All sides that make sense, next to each other on the plate"), p.form.is_none()))
+    r.kid(tool("left", if a.size.x < 1100.0 { "Back" } else { "Back to the part" }.into(), false, act(|a| a.close_print())).id("print-back").tip("Back to the part", "Esc", "")).kid(rule())
+        .kid(off(tool("layup", "Orientation".into(), p.compare.is_some(), act(|a| { let on = a.prints().is_some_and(|p| p.compare.is_none()); a.print_compare(on); })).id("print-sides").tip("Orientation", "O", "All sides that make sense, next to each other on the plate"), p.form.is_none()))
         .kid(off(tool("turn", "Turn".into(), p.ring, act(|a| a.print_ring())).id("print-turn").tip("Turn", "R", "Turns the part on the plate"), p.form.is_none())).kid(rule())
         .kid(off(tool(if p.play.is_some() { "pause" } else { "play" }, if p.play.is_some() { "Stop" } else { "Build up" }.into(), p.play.is_some(), act(|a| a.print_play())).id("print-play").tip("Build up", "Space", "Watch how it grows, strand after strand"), none))
         .kid(off(tool("layers", "Layers".into(), !p.plain && p.compare.is_none(), act(|a| a.print_plain())).id("print-layers").tip("Layers", "L", "The strands as the nozzle lays them, or the plain part"), none)).kid(rule())
@@ -75,7 +75,7 @@ pub fn left(v: &mut V<'_>) -> El {
     let layer = d.layer;
     let near = |x: f64| (layer - x).abs() < 1e-6;
     let q = [("Draft", 0.28), ("Normal", 0.2), ("Fine", 0.12)].map(|(n, h)| (None, n.to_string(), near(h), act(move |a: &mut App| a.print_put(|p| p.layer = h)))).to_vec();
-    e = e.kid(section(t, false).kid(head(t, "Quality")).kid(seg_words(t, "quality", q)).kid(field(v, "Layer height", "print layer", "mm").margin(6.0, 0.0, 0.0, 0.0)).kid(field(v, "Strand width", "print width", "mm")));
+    e = e.kid(section(t, false).kid(head(t, "Quality")).kid(seg_words(t, "quality", q)).kid(field(v, "Layer height", "print layer", "mm").margin(6.0, 0.0, 0.0, 0.0)).kid(field(v, "Line width", "print width", "mm")));
     let (inside, some) = (d.inside, d.infill > 0.0);
     let h = d.layer;
     let wall = f64::from(d.walls) * (d.width - h * 0.215) + h * 0.215;
@@ -83,11 +83,11 @@ pub fn left(v: &mut V<'_>) -> El {
     let mut kinds = seg_words(t, "inside", kinds);
     for k in &mut kinds.kids { k.on.tip = None; }
     e = e.kid(section(t, false).kid(head(t, "Strength")).kid(line_with(t, "Walls", row().gap(8.0).kid(text(format!("{} mm", fmt(wall, 1)), small().even()).ink(t.ink3)).kid(a.num(own("print walls"), "panel", How::Plain))).tip("Walls", "", "How many strands lie next to each other around the outside. More walls help more than more filling"))
-        .kid(field(v, "Filling", "print infill", "")).maybe(some.then(|| kinds.margin(4.0, 0.0, 6.0, 0.0)))
-        .kid(field(v, "Layers on top", "print top", "")).kid(field(v, "Layers below", "print bottom", "")));
+        .kid(field(v, "Infill", "print infill", "")).maybe(some.then(|| kinds.margin(4.0, 0.0, 6.0, 0.0)))
+        .kid(field(v, "Top layers", "print top", "")).kid(field(v, "Bottom layers", "print bottom", "")));
     let support = d.support;
     let mut s = section(t, false).kid(head(t, "Hold")).kid(switch(t, "Support", support, act(move |a| a.print_put(|p| p.support = !support))).tip("Support", "", "Pillars under what would hang in the air. They break off afterwards"));
-    if support { s = s.kid(field(v, "Where it leans over", "print angle", "").tip("Where it leans over", "", "What leans out further than this from upright gets a pillar")); }
+    if support { s = s.kid(field(v, "Overhang angle", "print angle", "").tip("Overhang angle", "", "What leans out further than this from upright gets a pillar")); }
     e = e.kid(s.kid(line_with(t, "Brim", row().gap(5.0).kid(a.num_as(own("print brim"), "panel", How::Plain, Some(&|x| if x <= 0.0 { "none".into() } else { format!("{} mm", fmt(x, 1)) }), t.ink))).tip("Brim", "", "A thin edge around the first layer, so that the part stays on the plate")));
     let holes = d.holes;
     let mut s = section(t, false).kid(head(t, "Fit")).kid(switch(t, "Correct holes", holes, act(move |a| a.print_put(|p| p.holes = !holes)))).kid(little(t, "Plastic pulls inwards as it cools, so every hole is made this much wider before slicing."));

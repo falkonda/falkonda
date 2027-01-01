@@ -211,7 +211,7 @@ impl App {
 
     pub fn open_print(&mut self) {
         if self.prints().is_some() { self.close_print(); return; }
-        if self.work().is_some_and(|w| w.sketch.is_some()) { self.leave_sketch(true); }
+        self.leave_open();
         if self.tool().is_some() { self.leave_tool(true); }
         (self.menu, self.ring, self.find, self.sheet, self.export) = (None, None, None, None, None);
         self.dirty = true;
@@ -221,12 +221,14 @@ impl App {
         self.close_picture();
         self.close_paper();
         self.close_trial();
+        self.close_make();
         self.close_flat();
         self.close_norms();
         self.close_wear();
         self.close_stock();
         self.close_print();
         self.close_mill();
+        self.close_nest();
         let clock = self.clock;
         let Some(w) = self.work_mut() else { return };
         w.film = None;
@@ -577,8 +579,8 @@ impl App {
         let q = self.print_doc()?;
         let i = |value: f64, kind, min, max, name: &str| Some(Info { value, sign: "", kind, min, max, sum: None, drives: None, name: name.into() });
         match k {
-            "print layer" => i(q.layer, Is::Length, 0.06, 0.36, "Layer height"), "print width" => i(q.width, Is::Length, 0.32, 0.8, "Strand width"),
-            "print walls" => i(f64::from(q.walls), Is::Count, 1.0, 12.0, "Walls"), "print infill" => i(q.infill, Is::Percent, 0.0, 100.0, "Filling"),
+            "print layer" => i(q.layer, Is::Length, 0.06, 0.36, "Layer height"), "print width" => i(q.width, Is::Length, 0.32, 0.8, "Line width"),
+            "print walls" => i(f64::from(q.walls), Is::Count, 1.0, 12.0, "Walls"), "print infill" => i(q.infill, Is::Percent, 0.0, 100.0, "Infill"),
             "print top" => i(f64::from(q.top), Is::Count, 0.0, 20.0, "Closed layers on top"), "print bottom" => i(f64::from(q.bottom), Is::Count, 0.0, 20.0, "Closed layers below"),
             "print angle" => i(q.angle, Is::Angle, 10.0, 80.0, "Support from this lean"), "print brim" => i(q.brim, Is::Length, 0.0, 20.0, "Brim"),
             "print grow" => i(widen(q, self.printer()), Is::Length, 0.0, 1.0, "Holes wider by"), "print turn" => i(q.turn, Is::Angle, -180.0, 180.0, "Turned by"),

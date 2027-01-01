@@ -258,7 +258,7 @@ fn bounds(outlines: &Outlines, item: Item<'_>) -> Rect {
         Item::Track(t) => {
             let shape = outlines.shape(item, t.layer);
             // KiCad counts the width of an arc twice.
-            let more = if matches!(shape, Shape::Arc(_)) { (t.width + 1) / 2 } else { 0 };
+            let more = if matches!(shape, Shape::Arc(_)) { t.width.saturating_add(1) / 2 } else { 0 };
             let r = shape.bounds().grown(more);
             Rect { max: r.max + pt(1, 1), ..r }
         }

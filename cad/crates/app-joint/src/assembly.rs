@@ -210,7 +210,7 @@ impl Assembly {
         let Some(i) = self.joint_index(id) else { return false };
         self.touch();
         self.joints.remove(i);
-        self.links.retain(|l| l.from.joint != id && l.to.joint != id);
+        self.links.retain(|l| l.vals().all(|v| v.joint != id));
         true
     }
     /// Changes a joint without solving: call [`Assembly::solve`] after it. Its number stays, and whatever makes no sense is refused.
@@ -225,7 +225,7 @@ impl Assembly {
         let used = j.kind.free();
         j.values[used..].fill(Value::default());
         self.touch();
-        self.links.retain(|l| [l.from, l.to].iter().all(|v| v.joint != id || (v.k as usize) < used));
+        self.links.retain(|l| l.vals().all(|v| v.joint != id || (v.k as usize) < used));
         let read = j.kind != self.joints[i].kind;
         self.joints[i] = j;
         if read { self.read_values(id); }
@@ -249,17 +249,55 @@ impl Assembly {
 
     /// Ties two numbers together: `to = ratio · from + offset`. Without an offset both stay where they are now.
     pub fn link(&mut self, from: impl Into<Val>, to: impl Into<Val>, ratio: f64, offset: Option<f64>) -> Result<LinkId, Refusal> {
-        let (from, to) = (from.into(), to.into());
-        let find = |v: Val| self.value(v).map(|v| v.drive.unwrap_or(v.now)).ok_or_else(|| say(if self.joint(v.joint).is_some() { NO_VALUE } else { JOINT_GONE }));
-        let (a, b) = (find(from)?, find(to)?);
-        if from == to { return Err(say("A number cannot be linked to itself.")); }
-        if !ratio.is_finite() || offset.is_some_and(|o| !o.is_finite()) { return Err(say(NO_NUMBER)); }
-        if !(1e-6..=1e6).contains(&ratio.abs()) { return Err(say("This ratio is too large or too small.")); }
-        let offset = offset.unwrap_or(b - ratio * a);
-        if offset.abs() > 1e3 * FAR { return Err(say(TOO_FAR)); }
+        self.couple(Couple { offset, ..Couple::new(from, to, ratio) })
+    }
+    /// Ties numbers together the way gears, belts, racks and cams do. Nothing moves by it: [`Assembly::follow`] brings the driven side along.
+    pub fn couple(&mut self, c: Couple) -> Result<LinkId, Refusal> {
+        let l = self.linked(LinkId(0), c)?;
         let id = LinkId(self.new_number());
-        self.links.push(Link { id, name: String::new(), from, to, ratio, offset, on: true });
+        self.links.push(Link { id, ..l });
         Ok(id)
+    }
+    /// Changes a link without solving. Its number stays, and whatever makes no sense is refused. `None` as offset leaves everything where it is.
+    pub fn edit_link(&mut self, id: LinkId, f: impl FnOnce(&mut Couple)) -> Result<(), Refusal> {
+        let i = self.link_index(id).ok_or_else(|| say(LINK_GONE))?;
+        let l = self.links[i].clone();
+        let mut c = Couple { from: l.from, to: l.to, ratio: l.ratio, offset: Some(l.offset), how: l.how, with: l.with, name: l.name };
+        f(&mut c);
+        let new = self.linked(id, c)?;
+        self.touch();
+        self.links[i] = Link { on: l.on, ..new };
+        Ok(())
+    }
+    /// A link as it would be, or why it cannot be.
+    pub(crate) fn linked(&self, id: LinkId, c: Couple) -> Result<Link, Refusal> {
+        let find = |v: Val| self.value(v).map(|v| v.drive.unwrap_or(v.now)).ok_or_else(|| say(if self.joint(v.joint).is_some() { NO_VALUE } else { JOINT_GONE }));
+        for v in [c.from, c.to].into_iter().chain(c.with.iter().map(|w| w.0)) { find(v)?; }
+        if c.from == c.to { return Err(say("A number cannot be linked to itself.")); }
+        if c.with.iter().enumerate().any(|(i, (v, _))| *v == c.from || *v == c.to || c.with[..i].iter().any(|w| w.0 == *v)) { return Err(say("The same number takes part twice.")); }
+        let ratios = || std::iter::once(c.ratio).chain(c.with.iter().map(|w| w.1));
+        if ratios().any(|r| !r.is_finite()) || c.offset.is_some_and(|o| !o.is_finite()) { return Err(say(NO_NUMBER)); }
+        if ratios().any(|r| !(1e-6..=1e6).contains(&r.abs())) { return Err(say("This ratio is too large or too small.")); }
+        let sizes = match c.how { How::Gears { a, b, .. } | How::Belt { a, b, .. } => [a, b], How::Rack { turn } => [turn, turn], _ => [1.0, 1.0] };
+        if sizes.iter().any(|s| !(*s > 0.0 && *s <= FAR)) { return Err(say("Teeth, diameters and ways need a number above zero.")); }
+        let l = Link { id, name: c.name, from: c.from, to: c.to, ratio: c.ratio, offset: 0.0, on: true, how: c.how, with: c.with };
+        // a ball has no numbers of its own that a sum of them could hold on to
+        if !l.is_plain() && l.vals().any(|v| self.joint(v.joint).is_some_and(|j| j.kind == Kind::Ball)) { return Err(say("A ball joint cannot be driven like this.")); }
+        if matches!(l.how, How::Cam(_)) && self.joint(l.from.joint).is_none_or(|j| j.kind.values()[l.from.k as usize].0 != Unit::Degrees) { return Err(say("A cam has to turn.")); }
+        let offset = match c.offset { Some(o) => o, None => find(l.to)? - l.wants(|v| find(v).unwrap_or(0.0)) };
+        if offset.abs() > 1e3 * FAR { return Err(say(TOO_FAR)); }
+        Ok(Link { offset, ..l })
+    }
+    /// Solves so that the driven side of a link goes along and what drives it stays. Where that cannot be, whatever moves least moves.
+    pub fn follow(&mut self, id: LinkId) -> crate::solve::Solved {
+        let Some(l) = self.link_of(id).cloned() else { return self.solve() };
+        let mut a = self.clone();
+        for v in l.vals().filter(|v| *v != l.to) { if let Some(x) = a.joint_index(v.joint).and_then(|i| a.joints[i].values.get_mut(v.k as usize)) { x.drive = x.drive.or(Some(x.now)); } }
+        let s = a.solve();
+        if !s.ok { return self.solve(); }
+        for (j, was) in a.joints.iter_mut().zip(&self.joints) { for (v, w) in j.values.iter_mut().zip(&was.values) { v.drive = w.drive; } }
+        *self = a;
+        s
     }
     pub fn remove_link(&mut self, id: LinkId) -> bool {
         let Some(i) = self.link_index(id) else { return false };

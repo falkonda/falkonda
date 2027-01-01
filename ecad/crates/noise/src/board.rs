@@ -157,7 +157,7 @@ pub fn sheet(advisor: &Advisor, board: &Board, cells: f64) -> Result<Sheet, Faul
     if around.max.x <= around.min.x || around.max.y <= around.min.y {
         return Err(Fault::NoOutline);
     }
-    let size = [around.max.x - around.min.x, around.max.y - around.min.y].map(f64::from);
+    let size = [around.size().0 as f64, around.size().1 as f64];
     let step = (size[0] * size[1] / cells).sqrt();
     let count = size.map(|s| (s / step).round().max(3.0) as usize);
     let cell = [size[0] / count[0] as f64, size[1] / count[1] as f64];
@@ -242,7 +242,7 @@ fn plugs(advisor: &Advisor, board: &Board) -> Vec<(u32, [f64; 2], [f64; 2])> {
             continue;
         }
         let pads = Rect::of(f.pads.iter().map(|p| p.position));
-        let (x, y) = ((pads.min.x + pads.max.x) / 2, (pads.min.y + pads.max.y) / 2);
+        let (x, y) = (pads.min.x.midpoint(pads.max.x), pads.min.y.midpoint(pads.max.y));
         let sides = [
             (pads.min.x - around.min.x, [-1.0, 0.0]),
             (around.max.x - pads.max.x, [1.0, 0.0]),

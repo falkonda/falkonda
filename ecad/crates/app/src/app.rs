@@ -187,6 +187,10 @@ pub enum Request {
     Shade(theme::Shade),
     /// Opens a design in a tab of its own. Only an app inside another program asks for it.
     Beside(Beside),
+    /// Opens the page where one tells us something, in the program that this app is inside of.
+    Problem,
+    /// Lets the program that this app is inside of say that something went wrong, and offer to report it.
+    Fault,
     /// Shows what there is to say about new versions of the program that this app is inside of.
     Newer,
     /// Closes, and opens the version that was just put in place, with this file.
@@ -271,6 +275,7 @@ impl Command {
             Command::Lengths => Tool::Lengths,
             Command::Fanout => Tool::Fanout,
             Command::Rows => Tool::Rows,
+            Command::Pattern => Tool::Pattern,
             Command::Stroke => Tool::Stroke,
             Command::Outline => Tool::Outline,
             Command::Zone => Tool::Zone,
@@ -935,7 +940,9 @@ impl App {
     fn hear_of_faults(&mut self) {
         let new = self.compute.take_faults();
         self.faults += new;
-        if new > 0 && self.notice.as_ref().is_none_or(|n| !n.error) {
+        if new > 0 && self.inside {
+            self.requests.push(Request::Fault);
+        } else if new > 0 && self.notice.as_ref().is_none_or(|n| !n.error) {
             let text = "This program has a fault, and something could not be worked out. Your work is still here.";
             self.tell(text.to_owned(), true);
         }
@@ -1108,6 +1115,8 @@ impl App {
     }
 
     pub fn run(&mut self, command: Command) {
+        // Does nothing unless the person switched usage numbers on.
+        ecad_count::tool(command.name());
         // Its key does the like on a page.
         let is_mirrored = command == Command::Flip && self.on_schematic();
         let command = if is_mirrored { Command::MirrorDown } else { command };
@@ -1214,7 +1223,7 @@ impl App {
             Command::Label | Command::Unused | Command::Text => {}
             Command::Outline | Command::Zone | Command::Line | Command::Arc => {}
             Command::Track | Command::Pair | Command::Lengths | Command::Fanout => {}
-            Command::Rows => {}
+            Command::Rows | Command::Pattern => {}
             Command::RoundOff => self.turn_corners(true),
             Command::SquareOff => self.turn_corners(false),
             Command::Stroke => {}
@@ -1258,6 +1267,7 @@ impl App {
             Command::Colors => self.open_colors(),
             Command::Preferences => self.open_prefs(),
             Command::About => self.open_about(),
+            Command::Problem if self.inside => self.requests.push(Request::Problem),
             Command::Problem => {
                 let link = crate::start::blank_letter().link();
                 self.requests.push(Request::Show(link.into()));
@@ -1556,6 +1566,7 @@ impl App {
         self.hear_matcher();
         self.hear_fanout();
         self.hear_rows();
+        self.hear_pattern();
         self.hear_stroke();
         self.hear_corners();
         self.look_for_advice();
@@ -1651,6 +1662,8 @@ impl App {
                     }
                 }
             }
+            Event::Fly(by) => self.fly_by(by),
+            Event::Look(side) => self.look_from_side(side),
             Event::Key(key) => {
                 let before = self.takes_text();
                 self.key(key);
@@ -1754,55 +1767,66 @@ impl App {
         }
     }
 
-    pub(crate) fn over_ui(&self) -> bool {
+    pub fn over_ui(&self) -> bool {
         self.ui.covered || self.in_window()
     }
 
     /// Whether something lies over the design and wants an answer first.
     pub fn in_window(&self) -> bool {
-        self.palette.is_some()
-            || self.question.is_some()
-            || self.menu.is_some()
-            || self.offers.is_some()
-            || self.jobs.open.is_some()
-            || self.review.is_some()
-            || self.making.is_some()
-            || self.many.is_some()
-            || self.joined.is_some()
-            || self.pins.is_some()
-            || self.swaps.is_some()
-            || self.probes.is_some()
-            || self.balance.is_some()
-            || self.backdrill.is_some()
-            || self.cost.is_some()
-            || self.printing.is_some()
-            || self.arrival.is_some()
-            || self.bringing.is_some()
-            || self.adding.is_open()
-            || self.new_part.open
-            || self.numbering.is_some()
-            || self.printed.is_some()
-            || self.dropping.is_some()
-            || self.naming.is_some()
-            || self.replace.is_some()
-            || self.table.is_some()
-            || self.prefs_open
-            || self.about_open
-            || self.newer.is_some()
-            || self.ready.is_open
-            || self.earlier.is_some()
-            || self.colors.is_some()
-            || self.packs.is_some()
-            || self.has_team_window()
-            || self.buying.is_some()
-            || self.desk.is_some()
-            || self.pad_desk.is_some()
-            || self.sheets.is_some()
-            || self.followed.is_some()
-            || self.blocks.is_some()
-            || self.supplies.is_some()
-            || self.variants.is_some()
-            || self.chooser.is_some()
+        self.windows().iter().any(|w| w.1)
+    }
+
+    /// Which of all windows is open, for whoever looks for a fault.
+    pub fn open_windows(&self) -> Vec<&'static str> {
+        self.windows().iter().filter(|w| w.1).map(|w| w.0).collect()
+    }
+
+    fn windows(&self) -> [(&'static str, bool); 43] {
+        [
+            ("palette", self.palette.is_some()),
+            ("question", self.question.is_some()),
+            ("menu", self.menu.is_some()),
+            ("offers", self.offers.is_some()),
+            ("jobs", self.jobs.open.is_some()),
+            ("review", self.review.is_some()),
+            ("making", self.making.is_some()),
+            ("many", self.many.is_some()),
+            ("joined", self.joined.is_some()),
+            ("pins", self.pins.is_some()),
+            ("swaps", self.swaps.is_some()),
+            ("probes", self.probes.is_some()),
+            ("balance", self.balance.is_some()),
+            ("backdrill", self.backdrill.is_some()),
+            ("cost", self.cost.is_some()),
+            ("printing", self.printing.is_some()),
+            ("arrival", self.arrival.is_some()),
+            ("bringing", self.bringing.is_some()),
+            ("adding", self.adding.is_open()),
+            ("new part", self.new_part.open),
+            ("numbering", self.numbering.is_some()),
+            ("printed", self.printed.is_some()),
+            ("dropping", self.dropping.is_some()),
+            ("naming", self.naming.is_some()),
+            ("replace", self.replace.is_some()),
+            ("table", self.table.is_some()),
+            ("prefs", self.prefs_open),
+            ("about", self.about_open),
+            ("newer", self.newer.is_some()),
+            ("ready", self.ready.is_open),
+            ("earlier", self.earlier.is_some()),
+            ("colors", self.colors.is_some()),
+            ("packs", self.packs.is_some()),
+            ("team window", self.has_team_window()),
+            ("buying", self.buying.is_some()),
+            ("desk", self.desk.is_some()),
+            ("pad desk", self.pad_desk.is_some()),
+            ("sheets", self.sheets.is_some()),
+            ("followed", self.followed.is_some()),
+            ("blocks", self.blocks.is_some()),
+            ("supplies", self.supplies.is_some()),
+            ("variants", self.variants.is_some()),
+            ("chooser", self.chooser.is_some()),
+        ]
     }
 
     /// Whether letters are typed into something, and are not commands.
@@ -1835,6 +1859,7 @@ impl App {
             || self.sheets.as_ref().is_some_and(|s| s.is_typing())
             || self.live.is_typing()
             || self.types_length()
+            || self.types_pattern()
             || self.types_size()
             || self.new_part.open
             || self.naming.is_some()
@@ -1984,6 +2009,7 @@ impl App {
         let types = self.power.is_typing() || self.ages.is_typing() || self.switch_on.is_typing() || self.live.is_typing() || self.remarks.is_typing();
         let types = types
             || self.types_length()
+            || self.types_pattern()
             || self.types_size()
             || self.plots.is_typing()
             || self.analyzer.is_typing()

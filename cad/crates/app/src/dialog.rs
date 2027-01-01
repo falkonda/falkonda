@@ -57,6 +57,17 @@ pub fn base(a: &mut App, then: impl FnOnce(&mut App, PathBuf) + Send + 'static) 
     ask(a, Ask { title: "Choose a picture".into(), name: None, kinds: vec![("Pictures".into(), crate::base::ENDS.map(String::from).to_vec())], folder: (!folder.is_empty()).then(|| folder.into()) }, then);
 }
 
+/// Asks for a film or a picture that becomes a scene.
+pub fn clip(a: &mut App, then: impl FnOnce(&mut App, PathBuf) + Send + 'static) {
+    let folder = a.set.folder.clone();
+    ask(a, Ask { title: "Choose a video or a picture".into(), name: None, kinds: vec![("Videos and pictures".into(), app_picture::clip::ENDS.map(String::from).to_vec())], folder: (!folder.is_empty()).then(|| folder.into()) }, then);
+}
+const SOUNDS: [&str; 4] = ["mp3", "wav", "m4a", "aac"];
+/// Asks for a recording.
+pub fn voice(a: &mut App, then: impl FnOnce(&mut App, PathBuf) + Send + 'static) {
+    let folder = a.set.folder.clone();
+    ask(a, Ask { title: "Choose a recording".into(), name: None, kinds: vec![("Sound, or a video with it".into(), SOUNDS.iter().chain(&["mp4", "mov"]).map(|s| (*s).to_string()).collect())], folder: (!folder.is_empty()).then(|| folder.into()) }, then);
+}
 /// Asks for the sign of a company.
 pub fn logo(a: &mut App, then: impl FnOnce(&mut App, PathBuf) + Send + 'static) {
     let folder = a.set.folder.clone();
@@ -66,7 +77,7 @@ pub fn logo(a: &mut App, then: impl FnOnce(&mut App, PathBuf) + Send + 'static) 
 /// Asks for music.
 pub fn music(a: &mut App, then: impl FnOnce(&mut App, PathBuf) + Send + 'static) {
     let folder = a.set.folder.clone();
-    ask(a, Ask { title: "Choose your music".into(), name: None, kinds: vec![("Music".into(), vec!["mp3".into()])], folder: (!folder.is_empty()).then(|| folder.into()) }, then);
+    ask(a, Ask { title: "Choose your music".into(), name: None, kinds: vec![("Music".into(), SOUNDS.map(String::from).to_vec())], folder: (!folder.is_empty()).then(|| folder.into()) }, then);
 }
 
 fn home() -> PathBuf {

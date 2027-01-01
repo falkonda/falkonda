@@ -15,6 +15,8 @@ pub struct Camera {
     pub tilt: f32,
     /// Without perspective.
     pub is_flat: bool,
+    /// The picture leans over to the right, around the way it looks. 0 is upright.
+    pub roll: f32,
 }
 
 /// A straight line that starts at `from`.
@@ -26,14 +28,15 @@ pub struct Ray {
 
 impl Default for Camera {
     fn default() -> Camera {
-        Camera { target: Vec3::ZERO, distance: 100.0, turn: 0.0, tilt: 0.0, is_flat: false }
+        Camera { target: Vec3::ZERO, distance: 100.0, turn: 0.0, tilt: 0.0, is_flat: false, roll: 0.0 }
     }
 }
 
 impl Camera {
     /// Its right, its up, and the way from the target to it.
     pub fn axes(&self) -> Mat3 {
-        Mat3::from_rotation_z(self.turn) * Mat3::from_rotation_x(self.tilt)
+        let upright = Mat3::from_rotation_z(self.turn) * Mat3::from_rotation_x(self.tilt);
+        if self.roll == 0.0 { upright } else { upright * Mat3::from_rotation_z(self.roll) }
     }
 
     /// Where it stands. Without perspective it is far away.
@@ -89,8 +92,39 @@ impl Camera {
 
     /// By the way of the pointer, in pixels.
     pub fn orbit(&mut self, by: Vec2) {
+        if self.roll != 0.0 {
+            return self.lean([by.y * 0.007, by.x * 0.007, 0.0]);
+        }
         self.turn = (self.turn - by.x * 0.007).rem_euclid(2.0 * PI);
         self.tilt = (self.tilt - by.y * 0.007).clamp(0.0, PI);
+    }
+
+    /// Turns what is seen around the right of the picture, its up and the way to the eye,
+    /// right-handed and in radians. It can lean over and go past the top.
+    pub fn lean(&mut self, by: [f32; 3]) {
+        let axes = self.axes();
+        let around = axes * Vec3::from_array(by);
+        let angle = around.length();
+        if angle < 1e-9 || !angle.is_finite() {
+            return;
+        }
+        // What is seen turns one way, so the eye goes the other way.
+        let axes = Mat3::from_axis_angle(around / angle, -angle) * axes;
+        let away = axes.z_axis;
+        self.tilt = away.z.clamp(-1.0, 1.0).acos();
+        // Straight from above every way around looks the same, so it keeps the one it had.
+        if away.x.hypot(away.y) > 1e-4 {
+            self.turn = away.x.atan2(-away.y).rem_euclid(2.0 * PI);
+        }
+        let upright = Camera { roll: 0.0, ..*self }.axes();
+        let right = axes.x_axis;
+        self.roll = right.dot(upright.y_axis).atan2(right.dot(upright.x_axis));
+    }
+
+    /// The same, but it stays upright and never goes past the top.
+    pub fn lean_upright(&mut self, by: [f32; 3]) {
+        self.roll = 0.0;
+        self.orbit(Vec2::new(by[1], by[0]) / 0.007);
     }
 
     pub fn pan(&mut self, by: Vec2, size: Vec2) {
@@ -165,7 +199,7 @@ impl Camera {
     /// The same from the other side, with left and right swapped.
     pub fn flipped(&self) -> Camera {
         let mut out =
-            Camera { turn: (PI - self.turn).rem_euclid(2.0 * PI), tilt: PI - self.tilt, ..*self };
+            Camera { turn: (PI - self.turn).rem_euclid(2.0 * PI), tilt: PI - self.tilt, roll: 0.0, ..*self };
         out.target.z = -self.target.z;
         out
     }
@@ -174,13 +208,16 @@ impl Camera {
     pub fn towards(&self, to: &Camera, part: f32) -> Camera {
         let mix = |a: f32, b: f32| a + (b - a) * part;
         // The shorter way around.
-        let turn = (to.turn - self.turn + PI).rem_euclid(2.0 * PI) - PI;
+        let shorter = |by: f32| (by + PI).rem_euclid(2.0 * PI) - PI;
+        let turn = shorter(to.turn - self.turn);
+        let roll = if part >= 1.0 || self.roll == to.roll { to.roll } else { self.roll + shorter(to.roll - self.roll) * part };
         Camera {
             target: self.target.lerp(to.target, part),
             distance: mix(self.distance.ln(), to.distance.ln()).exp(),
             turn: (self.turn + turn * part).rem_euclid(2.0 * PI),
             tilt: mix(self.tilt, to.tilt),
             is_flat: to.is_flat,
+            roll,
         }
     }
 }
@@ -209,6 +246,7 @@ mod tests {
             turn: 0.7,
             tilt: 0.9,
             is_flat: false,
+            roll: 0.0,
         };
         [c, Camera { is_flat: true, ..c }, Camera { tilt: 2.4, ..c }]
     }
@@ -245,6 +283,38 @@ mod tests {
             let p = c.target;
             c.pan(vec2(30.0, -20.0), SIZE);
             assert!(seen(&c, p).abs_diff_eq(SIZE / 2.0 + vec2(30.0, -20.0), 0.1));
+        }
+    }
+
+    #[test]
+    fn leans_over_and_comes_back() {
+        for c in some() {
+            // Upright, both ways of turning are one.
+            let (mut a, mut b) = (c, c);
+            a.orbit(vec2(10.0, 4.0));
+            b.lean_upright([4.0 * 0.007, 10.0 * 0.007, 0.5]);
+            assert!((a.turn - b.turn).abs() < 1e-5 && (a.tilt - b.tilt).abs() < 1e-5 && b.roll == 0.0);
+            // A little to the front and to the side is the same with and without leaning.
+            let mut b = c;
+            b.lean([0.02, 0.0, 0.0]);
+            assert!((b.tilt - (c.tilt - 0.02)).abs() < 1e-4 && b.roll.abs() < 1e-3);
+            // A lean to the left is a picture turned to the left: what was at the right is at the top.
+            let (mut b, out) = (c, c.target + c.axes().x_axis);
+            b.lean([0.0, 0.0, PI / 2.0]);
+            let at = seen(&b, out) - SIZE / 2.0;
+            assert!(at.x.abs() < 0.1 && at.y < -1.0, "{at}");
+            // Round and round, over the top, and all the way back.
+            let mut b = c;
+            let steps: Vec<[f32; 3]> = (0..400).map(|i| [(i as f32).sin() * 0.1, (i as f32 * 1.7).cos() * 0.1, (i as f32 * 0.3).sin() * 0.1]).collect();
+            for s in &steps {
+                b.lean(*s);
+                assert!((b.axes().determinant() - 1.0).abs() < 1e-4 && (0.0..=PI).contains(&b.tilt));
+            }
+            for s in steps.iter().rev() {
+                b.lean(s.map(|v| -v));
+            }
+            assert!(b.axes().abs_diff_eq(c.axes(), 2e-2), "{b:?} {c:?}");
+            assert_eq!(b.towards(&c, 1.0).roll, 0.0);
         }
     }
 
