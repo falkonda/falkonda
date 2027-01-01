@@ -69,8 +69,12 @@ impl Plan {
                     deep[s] = side(h, node, w, &mut sides[s], &mut knots[s]);
                 }
                 let Some(first) = sides[0].first() else { continue };
-                let is_one = sides[0].iter().all(|e| e.board == first.board) && sides[1].iter().all(|e| e.board != first.board);
-                let is_first = h.plugs.first().is_some_and(|p| p.end.board == first.board);
+                // Without boards each plug stands for itself.
+                fn board(e: &End) -> &str {
+                    if e.board.is_empty() { &e.plug } else { &e.board }
+                }
+                let is_one = sides[0].iter().all(|e| board(e) == board(first)) && sides[1].iter().all(|e| board(e) != board(first));
+                let is_first = h.plugs.first().is_some_and(|p| board(&p.end) == board(first));
                 let worth = (is_one, if is_one { sides[0].len() } else { 0 }, is_first, h.trunks[w].wires);
                 if best.as_ref().is_some_and(|b| b.0 >= worth) {
                     continue;
@@ -147,7 +151,7 @@ fn pins(h: &Harness, end: &End) -> Table {
         vec![pin.to_owned(), short(&r.nets[k]), r.color.code(), r.number.to_string(), short(&to)]
     });
     let plug = h.plug(end);
-    let kind = plug.map(|p| p.order.as_ref().map_or(p.kind.clone(), |o| format!("{}, {}", p.kind, o[0]))).unwrap_or_default();
+    let kind = plug.map(|p| p.order.as_ref().filter(|o| !o[0].is_empty()).map_or(p.kind.clone(), |o| format!("{}, {}", p.kind, o[0]))).unwrap_or_default();
     let title = if kind.is_empty() { end.to_string() } else { format!("{end}: {kind}") };
     Table { title, head: words(&["Pin", "Signal", "Colour", "Wire", "Goes to"]), rows: rows.collect() }
 }
@@ -209,8 +213,8 @@ fn tests(h: &Harness) -> Table {
 }
 
 fn parts(h: &Harness) -> Table {
-    let rows = orders(std::slice::from_ref(h)).into_iter().map(|o| vec![o.what, o.number, format!("{} {}", o.count, o.unit)]);
-    Table { title: "What it is made of".to_owned(), head: words(&["Part", "Number", "Count"]), rows: rows.collect() }
+    let rows = orders(std::slice::from_ref(h)).into_iter().map(|o| vec![o.what, o.number, format!("{} {}", o.count, o.unit), o.exact.map(|m| format!("{m:.2} m")).unwrap_or_default()]);
+    Table { title: "What it is made of".to_owned(), head: words(&["Part", "Number", "Order", "In it"]), rows: rows.collect() }
 }
 
 fn notes(h: &Harness) -> Notes {
@@ -223,13 +227,15 @@ fn notes(h: &Harness) -> Notes {
     if h.runs.iter().any(|r| r.twisted.is_some()) {
         out.push("Twist the two wires of a pair with each other over their whole length.".to_owned());
     }
-    if !h.splices.is_empty() {
-        out.push("S1 and so on are splices: they join wires at the branch where they stand. Each needs a sleeve of its own.".to_owned());
+    match &h.splices[..] {
+        [] => {}
+        [one] => out.push(format!("{} is a splice: it joins wires at the branch where it stands. It needs a sleeve of its own.", one.name)),
+        [first, ..] => out.push(format!("{} and so on are splices: they join wires at the branch where they stand. Each needs a sleeve of its own.", first.name)),
     }
     if h.trunks.iter().any(|t| t.sleeve.is_some()) {
         out.push("The thickness is worked out from usual wires with insulation for 300 V. Measure yours first.".to_owned());
     }
-    if h.plugs.iter().any(|p| p.order.is_none()) {
+    if h.plugs.iter().any(|p| p.order.as_ref().is_none_or(|o| o[0].is_empty())) {
         out.push("Falkonda doesn’t know the housing of every plug here: choose it by its data sheet.".to_owned());
     }
     if h.runs.iter().any(|r| !r.why.is_empty()) {
@@ -306,13 +312,17 @@ impl Looks<'_> {
             let middle = [corner[0] + 1.5 + PLACE / 2.0 + p[0] * k, corner[1] + 1.5 + PLACE / 2.0 + p[1] * k];
             let half = PLACE / 2.0 - 0.4;
             let square = |s: f64| [[middle[0] - s, middle[1] - s], [middle[0] + s, middle[1] - s], [middle[0] + s, middle[1] + s], [middle[0] - s, middle[1] + s]];
-            let wire = at.iter().find(|a| a.0 == pin);
+            // Two wires of one colour in a place are told by the table, two colours by both.
+            let mut codes: Vec<String> = at.iter().filter(|a| a.0 == pin).map(|a| a.1.color.code()).collect();
+            codes.dedup();
+            let code = codes.join("+");
             c.ring(&square(half), if i == 0 { 0.5 } else { THIN });
             let fit = |t: &str, height: f64| height * ((2.0 * half - 0.6) / Pen::width(t, height)).min(1.0);
             c.text(pin, [middle[0], middle[1] - 1.3], Stand::middle(fit(pin, 1.9)).bold());
-            match wire.map(|w| w.1.color.code()) {
-                Some(code) => c.text(&code, [middle[0], middle[1] + 1.4], Stand::middle(fit(&code, 1.7))),
-                None => c.line(&[[middle[0] - 0.9, middle[1] + 1.4], [middle[0] + 0.9, middle[1] + 1.4]], HAIR),
+            if code.is_empty() {
+                c.line(&[[middle[0] - 0.9, middle[1] + 1.4], [middle[0] + 0.9, middle[1] + 1.4]], HAIR);
+            } else {
+                c.text(&code, [middle[0], middle[1] + 1.4], Stand::middle(fit(&code, 1.7)));
             }
         }
     }
@@ -383,8 +393,9 @@ fn picture(sheet: &mut Sheet, h: &Harness, plan: &Plan, stacks: &[Vec<Stack>; 2]
         let p = on(*p);
         sheet.canvas.area(&ecad_drawing::around(p, 1.6, 24));
         sheet.canvas.text(name, [p[0] + 3.0, p[1] - 4.2], Stand::left(3.5).bold());
+        // In a file that was read, the place has the name of its first splice.
         let own: Vec<usize> = (0..h.splices.len()).filter(|s| h.splices[*s].at == *node).collect();
-        if !own.is_empty() {
+        if !own.is_empty() && !(own.len() == 1 && h.splices[own[0]].name == *name) {
             let names = in_a_row(h, &own);
             sheet.canvas.text(&names, [p[0] - 3.0 - Pen::width(&names, LETTER), p[1] - 4.2], Stand::left(LETTER));
         }
@@ -394,6 +405,7 @@ fn picture(sheet: &mut Sheet, h: &Harness, plan: &Plan, stacks: &[Vec<Stack>; 2]
 /// Names of splices as somebody would write them: `S1 to S4, S7`.
 fn in_a_row(h: &Harness, all: &[usize]) -> String {
     let rows = all.chunk_by(|a, b| a + 1 == *b).map(|row| match row {
+        [a, b] => format!("{}, {}", h.splices[*a].name, h.splices[*b].name),
         [first, .., last] => format!("{} to {}", h.splices[*first].name, h.splices[*last].name),
         _ => h.splices[row[0]].name.clone(),
     });

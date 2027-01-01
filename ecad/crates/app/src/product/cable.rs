@@ -232,6 +232,14 @@ pub(super) fn more(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, link: usiz
             deeds.push(super::Deed::Cable(all.swap_remove(k).2));
         }
     }
+    section(ui, at, y, "For the workshop");
+    says(ui, at, y, "Plugs seen from their wires, colours, cut lengths and what to order", theme::QUIET);
+    let all = [("draw the cable".to_owned(), "Save its drawing".to_owned()), ("sew all".to_owned(), "Save everything, for all cables".to_owned())];
+    match buttons(ui, at, y, &all) {
+        Some(0) => deeds.push(super::Deed::Cable(Do::Draw(link))),
+        Some(_) => deeds.push(super::Deed::Cable(Do::Sew)),
+        None => {}
+    }
     section(ui, at, y, "Shield");
     says(ui, at, y, "A braid around the wires keeps noise in and out. Where does it go to the ground?", theme::QUIET);
     let now = own.cable().map(|c| c.shield).unwrap_or_default();
@@ -275,14 +283,6 @@ pub(super) fn more(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, link: usiz
         }
     }
     says(ui, at, y, "Click one to type another order number. An empty one goes back to what is known", theme::FAINT);
-    section(ui, at, y, "For the workshop");
-    says(ui, at, y, "Plugs seen from their wires, colours, cut lengths and what to order", theme::QUIET);
-    let all = [("draw the cable".to_owned(), "Save its drawing".to_owned()), ("sew all".to_owned(), "Save everything, for all cables".to_owned())];
-    match buttons(ui, at, y, &all) {
-        Some(0) => deeds.push(super::Deed::Cable(Do::Draw(link))),
-        Some(_) => deeds.push(super::Deed::Cable(Do::Sew)),
-        None => {}
-    }
 }
 
 /// What can be done with all cables at once.

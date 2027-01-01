@@ -194,6 +194,20 @@ fn a_new_board_begins_at_a_plug() {
     std::fs::remove_dir_all(&folder).unwrap();
 }
 
+/// Scrolls the column at the side until a button shows, and clicks it.
+fn finds(p: &mut Person, name: &str) {
+    p.app.ui.scroll_by("product side", -1e9);
+    p.wait(0.1);
+    for _ in 0..30 {
+        if p.app.place_of_button(name).is_some() {
+            return clicks(p, name);
+        }
+        p.app.ui.scroll_by("product side", 150.0);
+        p.wait(0.1);
+    }
+    panic!("nowhere in the column: {name}");
+}
+
 #[test]
 fn a_cable_branches_and_is_drawn() {
     let folder = folder("cable");
@@ -225,31 +239,24 @@ fn a_cable_branches_and_is_drawn() {
     clicks(&mut p, "colour pink");
     let product = p.app.shown_product().unwrap().0;
     assert_eq!(product.links[1].colors.values().map(|c| c.code()).collect::<Vec<_>>(), ["PK"]);
-    // It stands at the foot of the page.
-    p.app.ui.scroll_by("product side", 1e9);
-    p.wait(0.2);
-    clicks(&mut p, "draw the cable");
+    finds(&mut p, "draw the cable");
     let name = folder.file_name().unwrap().to_string_lossy().into_owned();
     assert!(std::fs::read(folder.join(format!("{name} cable H1.pdf"))).unwrap().starts_with(b"%PDF"));
     // A braid, two wires that are twisted, a hotter place, and what to order: all of it is in the file.
-    clicks(&mut p, "shield Both");
-    clicks(&mut p, "more Around them");
-    p.app.ui.scroll_by("product side", 1e9);
+    finds(&mut p, "shield Both");
+    finds(&mut p, "more Around them");
     let end = p.app.shown_product().unwrap().0.links[1].ends[0].to_string();
-    clicks(&mut p, &format!("order {end} Seal for a wire"));
+    finds(&mut p, &format!("order {end} Seal for a wire"));
     "SEAL-1".chars().for_each(|c| p.does(Event::Text(c.to_string())));
     p.does(Event::Key(Key::Enter));
     p.wait(0.2);
     let product = p.app.shown_product().unwrap().0;
     assert_eq!(product.links[1].cable().unwrap().shield, ecad_product::Shield::Both);
     assert_eq!((product.warmth.around, product.plugs.values().next().map(|m| m.seal.as_str())), (55.0, Some("SEAL-1")));
-    p.app.ui.scroll_by("product side", -1e9);
-    clicks(&mut p, "colour of wire 1 2");
-    clicks(&mut p, "twist with 4");
+    finds(&mut p, "colour of wire 1 2");
+    finds(&mut p, "twist with 4");
     assert_eq!(p.app.shown_product().unwrap().0.links[1].twists.as_ref().map(Vec::len), Some(1));
-    p.app.ui.scroll_by("product side", 1e9);
-    p.wait(0.2);
-    clicks(&mut p, "sew all");
+    finds(&mut p, "sew all");
     let sewn = folder.join(format!("{name} cables"));
     waits(&mut p, |_| sewn.join("cable-board-A3.pdf").exists() && sewn.join("cables.yml").exists());
     // And the table of it can be taken back in.

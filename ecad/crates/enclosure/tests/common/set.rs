@@ -2,7 +2,7 @@
 
 use super::*;
 use ecad_board::Board;
-use ecad_product::{By, Cable, End, Link, Product};
+use ecad_product::{By, Cable, End, Link, Product, Shield};
 
 pub const LOW: f64 = FLOOR + POST;
 /// Between the main board and the one in its plug: the bodies of a usual header and its socket.

@@ -303,3 +303,16 @@ fn what_cant_be_laid_says_why() {
     assert!(made.all.iter().any(|f| f.0 == "cables.pdf") && !made.all.iter().any(|f| f.0.contains("board")));
     assert_eq!(made.doubts.len(), 1, "{:?}", made.doubts);
 }
+
+/// To look at them: `HARNESS_TO=folder cargo test -p ecad-product --test harness all_files`.
+#[test]
+fn all_files_are_made() {
+    for k in &ALL {
+        let made = workshop::files(k.name, &[read(k)], "2027-01-01");
+        assert_eq!((made.all.len(), made.doubts.len()), (7, 0), "{}: {:?}", k.name, made.doubts);
+        let Some(folder) = std::env::var_os("HARNESS_TO") else { continue };
+        let folder = std::path::Path::new(&folder).join(k.name);
+        std::fs::create_dir_all(&folder).unwrap();
+        made.all.iter().for_each(|(name, bytes)| std::fs::write(folder.join(name), bytes).unwrap());
+    }
+}

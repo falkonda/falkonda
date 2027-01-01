@@ -126,7 +126,8 @@ fn one_cable_goes_to_two_boards() {
     // The drawing has it all.
     assert!(ecad(&[&file, "drawing", &at("tail.pdf"), "eye.J1"]).0 && ecad(&[&file, "drawing", &at("tail.svg")]).0);
     assert!(std::fs::read(folder.join("tail.pdf")).unwrap().starts_with(b"%PDF"));
-    assert!(std::fs::read_to_string(folder.join("tail.svg")).unwrap().contains("Cable Tail"));
+    let first = ["tail.svg", "tail-1.svg"].iter().find_map(|f| std::fs::read_to_string(folder.join(f)).ok());
+    assert!(first.unwrap().contains("Cable Tail"));
     assert!(!ecad(&[&file, "drawing", &at("tail.png")]).0 && !ecad(&[&file, "drawing", &at("x.pdf"), "main.J7"]).0);
     // Which of the two is to go has to be said.
     let (is_fine, says) = ecad(&[&file, "cut", "main.J1"]);

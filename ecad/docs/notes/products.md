@@ -97,6 +97,14 @@ together3d` draws a product without the window. `cargo run -p ecad-product --exa
 Tried with KiCad's demos: the four-pin I2C plugs of RoyalBlue54L and CM5 Minima have another order, which is found.
 No public product with several finished KiCad boards was at hand, so false alarms on real pairs are not counted yet.
 
+Harnesses (2027-01-01): `crates/product/tests/harness.rs` reads ten made after public examples. Wires, nets and metres of each are
+written in the test by hand. `HARNESS_TO=folder cargo test -p ecad-product --test harness all_files` writes all their files, to look at them.
+- WireViz 0.4.1 reads our files of all ten and finds the same wires.
+- Of the 22 files that come with WireViz we read 19. In the other three (ex08, ex11, ex12) no wire has a plug at both ends. **Open ends are not known yet**:
+  name the end, as `F: {style: simple}`, and it is a plug of one place.
+- The lines of 100 mm on the pages, measured in the printed PDF at 254 dpi: 100.1 mm on A4 and 100.2 mm on A3, with the pen. No printer was at hand.
+- Nobody has built one of these harnesses yet.
+
 ## Next
-Bundles that branch in 3D (each cable still hangs by itself there), seals and blanks of more plugs, plugs in their real outline on the
+Wires with an open end, bundles that branch in 3D (each cable still hangs by itself there), seals and blanks of more plugs, plugs in their real outline on the
 board to lay cables on, the simulation of all boards at once.
