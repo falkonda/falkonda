@@ -6,6 +6,7 @@ use crate::state::{Goal, Phase, Sim, SmallSignal, State};
 use ecad_spice::{Element, Formula, Input, Moment, Work};
 
 /// A formula with the unknowns it depends on.
+#[derive(Clone)]
 pub(super) struct Follower {
     formula: Formula,
     pub inputs: Vec<usize>,
@@ -134,6 +135,7 @@ impl Follower {
     }
 }
 
+#[derive(Clone)]
 pub struct VoltageFormula {
     branch: Branch,
     follower: Follower,
@@ -177,6 +179,7 @@ impl Device for VoltageFormula {
     }
 }
 
+#[derive(Clone)]
 pub struct CurrentFormula {
     pair: [usize; 2],
     follower: Follower,

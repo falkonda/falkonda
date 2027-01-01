@@ -1,0 +1,20 @@
+[package]
+name = "ecad-debug"
+description = "Lets gdb, VS Code and others join a program on the running board, and says which line of it ran"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+ecad-bench.workspace = true
+ecad-board.workspace = true
+flate2 = "1"
+
+[dev-dependencies]
+ecad-intent.workspace = true
+ecad-roles.workspace = true
+ecad-rules.workspace = true
+
+[lints]
+workspace = true

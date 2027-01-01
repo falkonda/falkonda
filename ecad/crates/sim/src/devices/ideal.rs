@@ -15,6 +15,7 @@ pub fn is_ideal(model: &Settings) -> bool {
 }
 
 /// A knee: from a voltage on it conducts, in a curve over some volts, up to a limit.
+#[derive(Clone)]
 struct Knee {
     volts: f64,
     conductance: f64,
@@ -51,6 +52,7 @@ pub fn limited(current: f64, slope: f64, limit: Option<f64>) -> (f64, f64) {
     }
 }
 
+#[derive(Clone)]
 pub struct Ideal {
     pair: Pair,
     off: f64,

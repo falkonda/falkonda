@@ -6,7 +6,7 @@
 
 use super::ports::{Drive, Sense};
 use super::world::{Giver, Load};
-use ecad_mcu::{Ask, Chip, Core, Firmware, Frame, Kept, Message, Pin, Reference, Source, Stop, Told, Tones};
+use ecad_mcu::{Ask, Chip, Core, Firmware, Frame, Halt, Kept, Message, Pin, Reference, Source, Spent, Stop, Told, Tones};
 use std::sync::Arc;
 
 /// A pin where something is simulated.
@@ -73,6 +73,8 @@ pub(crate) struct Brain {
     pub is_sudden: bool,
     /// One of its pins gives another voltage from now on.
     pub gives_anew: bool,
+    /// It stands still for a debugger from now on: which of its processors, and why.
+    pub stands: Option<(usize, Halt)>,
 }
 
 /// Its current is looked at so many seconds after the last time, unless it changes much.
@@ -113,13 +115,16 @@ pub(crate) struct Run {
     is_other: bool,
     /// What its pins did when it was asked last, by the joints.
     did: Vec<Option<Pin>>,
+    /// The instruction that ran when that changed last, if somebody wants to know.
+    by: Vec<u32>,
 }
 
 impl Run {
     /// Brings the processor to where the others are.
     fn go_back(&mut self, core: &mut Core, now: f64) {
         let Some(kept) = &self.kept else { return };
-        if self.waits.is_none() && self.next.take().is_some() {
+        // It may be there just now, and somebody may have changed something in it since.
+        if self.waits.is_none() && self.next.take_if(|n| n.0 > now).is_some() {
             core.go_back(kept);
             let stop = core.run(now - self.begun);
             // The instruction in which the input changes may have changed a pin as well.
@@ -160,6 +165,9 @@ impl Brain {
             core.set_level(*pin, *is_high);
         }
         core.watch(watched);
+        if let Some(old) = &self.core {
+            core.probe_mut().stop_like(old.probe());
+        }
         let waits = if self.is_awake() { now + self.wait(true) } else { f64::INFINITY };
         let waits = Some(waits);
         self.run = Some(Run {
@@ -170,6 +178,7 @@ impl Brain {
             lost_power: true,
             is_other: false,
             did: vec![None; self.joints.len()],
+            by: vec![0; self.joints.len()],
         });
         self.core = Some(core);
         self.meal = Meal { due: now, until: now, begun: now, ..Meal::default() };
@@ -258,6 +267,51 @@ impl Brain {
         let Meal { charge, until, begun, most, .. } = self.meal;
         let charge = charge + load.amps * (now - until).max(0.0);
         super::Takes { now: load.amps, most, charge, seconds: now - begun }
+    }
+
+    /// Whether it sleeps in a way that a battery notices.
+    pub fn is_quiet(&mut self) -> bool {
+        const LITTLE: f64 = 1e-3;
+        let is_on = self.run.as_ref().is_some_and(|r| r.waits.is_none());
+        is_on && self.core.as_mut().is_some_and(|c| c.sleeps() && c.charge().1 < LITTLE)
+    }
+
+    /// All that it took so far by what it was at, if its supply always had these volts.
+    pub fn spent(&mut self, volts: f64) -> Option<Spent> {
+        let usual = self.chip.facts().grows;
+        let mut spent = self.core.as_mut().filter(|_| self.run.is_some())?.spent();
+        let grows = usual.map_or(1.0, |usual| volts.max(0.0) / usual);
+        spent.charge.iter_mut().for_each(|c| *c *= grows);
+        Some(spent)
+    }
+
+    /// How long it would go on sleeping, up to a limit. None if it is at something else.
+    pub fn rests(&mut self, most: f64) -> Option<f64> {
+        let run = self.run.as_ref()?;
+        if run.waits.is_some() || run.next.is_some() || !self.is_quiet() {
+            return None;
+        }
+        let core = self.core.as_mut()?;
+        let kept = core.keep();
+        let from = core.now();
+        core.run(from + most);
+        let rests = core.now() - from;
+        core.go_back(&kept);
+        Some(rests)
+    }
+
+    /// It sleeps so many seconds that the board never sees.
+    pub fn leap(&mut self, seconds: f64) {
+        let (Some(run), Some(core)) = (&mut self.run, &mut self.core) else { return };
+        let to = core.now() + seconds;
+        core.run(to);
+        run.begun -= seconds;
+        run.kept = None;
+        if let Some(load) = &self.load {
+            self.meal.charge += load.amps * seconds;
+        }
+        self.meal.begun -= seconds;
+        self.meal.seen = None;
     }
 
     /// The bytes that it is about to send, if it could do so without the edges.
@@ -393,12 +447,17 @@ impl Brain {
             }
             // The world has replied already, or it makes the edges.
             Stop::Bytes | Stop::Tones | Stop::Power => Vec::new(),
+            Stop::Halt => {
+                self.stands = core.probe().why;
+                Vec::new()
+            }
             Stop::Pins => {
                 let mut out = Vec::new();
                 for (k, (j, did)) in self.joints.iter().zip(&mut run.did).enumerate() {
                     let new = Some(core.pin(j.pin));
                     if new != *did {
                         *did = new;
+                        run.by[k] = core.probe().ran(core.probe().last());
                         out.extend(j.does(core.pin(j.pin)));
                         if let Some((_, giver)) = self.givers.iter_mut().find(|g| g.0 == k) {
                             giver.share = match core.pin(j.pin) {
@@ -412,6 +471,43 @@ impl Brain {
                 out
             }
         }
+    }
+
+    /// The processor as it is at this moment, for a debugger. None without a program.
+    pub fn here(&mut self, now: f64) -> Option<&mut Core> {
+        let (Some(run), Some(core)) = (&mut self.run, &mut self.core) else { return None };
+        run.go_back(core, now);
+        Some(core)
+    }
+
+    /// The instruction that switched a pin last, if it drives this node now.
+    pub fn moved_by(&self, node: usize) -> Option<u32> {
+        let run = self.run.as_ref()?;
+        let mut own = (0..self.joints.len()).filter(|k| self.joints[*k].sense.node == node);
+        own.find(|k| matches!(run.did[*k], Some(Pin::High | Pin::Low))).map(|k| run.by[k])
+    }
+
+    /// Begins again at once, as if its reset pin had been low. Gives what its pins do then.
+    pub fn restart(&mut self, now: f64) -> Result<Vec<(usize, Drive)>, String> {
+        let is_awake = self.is_awake();
+        let (Some(run), Some(core)) = (&mut self.run, &mut self.core) else {
+            return Err("It has no program.".to_owned());
+        };
+        if !is_awake {
+            return Err("It has no supply, or its reset pin is low.".to_owned());
+        }
+        if run.is_other {
+            return Err("A pin makes it run something else than the program.".to_owned());
+        }
+        run.go_back(core, now);
+        core.reset(run.lost_power);
+        (run.begun, run.next, run.waits, run.lost_power) = (now - core.now(), None, None, false);
+        self.stands = None;
+        run.did.fill(None);
+        self.givers.iter_mut().for_each(|g| g.1.share = None);
+        self.gives_anew = true;
+        self.meal.due = now;
+        Ok(self.joints.iter().flat_map(|j| j.does(Pin::Free)).collect())
     }
 
     /// Takes what it said over its serial port.

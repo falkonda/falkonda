@@ -147,6 +147,7 @@ impl App {
             self.show_broken(rooms.checks);
             self.show_encased(rooms.checks);
             self.show_ages(rooms.checks);
+            self.show_battery(rooms.checks);
             self.show_live(rooms.checks);
             self.show_analyzer(rooms.checks);
             self.show_signals(rooms.checks);

@@ -1,6 +1,7 @@
 //! Uses the app as a person would, without a window.
 
 mod ages;
+mod battery;
 mod aide;
 mod add_parts;
 mod analyzer;
@@ -44,6 +45,7 @@ mod keep;
 mod lay;
 mod lengths;
 mod live;
+mod stands;
 mod looking;
 mod loose;
 mod make;

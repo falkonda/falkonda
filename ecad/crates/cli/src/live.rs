@@ -1,6 +1,7 @@
 //! Runs a board as if it lay on the table, and does by the command line what hands would do.
 
 use crate::bench::{hertz, known, seconds, table, volts};
+use crate::stops::Stops;
 use ecad_bench::{
     Bench, Doing, Drive, Heard, Joins, Likeness, Live, Loose, Mark, Processor, Screen, Settings, Sort, State, Told, Touch, Trace,
     Turning, Visit, Wifi, Wireless, Work, typed, amps, programs_near, Lack, Program, RATE, three, together,
@@ -9,7 +10,7 @@ use ecad_board::{Board, NetId};
 use ecad_roles::Roles;
 use std::collections::HashMap;
 use std::io::Write;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
@@ -22,19 +23,19 @@ const BUSY: usize = 20_000;
 /// How long the network of a board may take to come, in seconds.
 const PATIENCE: f64 = 15.0;
 
-struct Names<'a> {
-    board: &'a Board,
-    roles: &'a Roles,
+pub struct Names<'a> {
+    pub board: &'a Board,
+    pub roles: &'a Roles,
 }
 
 impl Names<'_> {
-    fn net(&self, name: &str) -> Result<NetId, String> {
+    pub fn net(&self, name: &str) -> Result<NetId, String> {
         let is_it = |n: &String| n == name || n.rsplit('/').next() == Some(name);
         let found = self.board.nets.iter().position(is_it);
         found.map(|i| NetId(i as u32)).ok_or_else(|| format!("there is no net {name}"))
     }
 
-    fn part(&self, part: u32) -> String {
+    pub fn part(&self, part: u32) -> String {
         let value = self.board.footprints[part as usize].value();
         format!("{} ({value})", self.roles.parts[part as usize].reference)
     }
@@ -250,7 +251,7 @@ fn wireless(names: &Names, live: &Live, w: &Wireless) -> Vec<String> {
 
 /// Runs the board at its real pace, for so many seconds or until it is stopped, and tells what happens. So a
 /// browser can open its web page.
-fn serve(live: &mut Live, names: &Names, time: Option<f64>) -> Result<(), String> {
+fn serve(live: &mut Live, names: &Names, stops: &mut Stops, time: Option<f64>) -> Result<(), String> {
     /// One look, in seconds.
     const LOOK: f64 = 0.01;
     let (begun, from) = (Instant::now(), live.time());
@@ -258,7 +259,7 @@ fn serve(live: &mut Live, names: &Names, time: Option<f64>) -> Result<(), String
     let mut known: Vec<String> = Vec::new();
     let mut late = 0.0;
     while time.is_none_or(|t| live.time() - from < t) {
-        live.run(LOOK)?;
+        stops.run(live, names, LOOK)?;
         // Nobody hears it here.
         drop(live.heard());
         for p in live.processors() {
@@ -286,7 +287,7 @@ fn serve(live: &mut Live, names: &Names, time: Option<f64>) -> Result<(), String
 }
 
 /// Does one thing after the other.
-fn act(live: &mut Live, names: &Names, steps: &[&str]) -> Result<(), String> {
+fn act(live: &mut Live, names: &Names, stops: &mut Stops, steps: &[&str]) -> Result<(), String> {
     let mut steps = steps;
     loop {
         steps = match steps {
@@ -309,7 +310,11 @@ fn act(live: &mut Live, names: &Names, steps: &[&str]) -> Result<(), String> {
             }
             ["wait", time, rest @ ..] => {
                 let time = ecad_roles::value::number(time).ok_or("wait for how many seconds?")?;
-                live.run(time)?;
+                stops.run(live, names, time)?;
+                rest
+            }
+            ["stop", what, rest @ ..] => {
+                stops.add(live, what)?;
                 rest
             }
             ["join", rest @ ..] => {
@@ -322,7 +327,7 @@ fn act(live: &mut Live, names: &Names, steps: &[&str]) -> Result<(), String> {
                     if live.time() - from > PATIENCE {
                         return Err("the board opens no Wi-Fi network that one could join".into());
                     }
-                    live.run(LOOKS)?;
+                    stops.run(live, names, LOOKS)?;
                 };
                 live.visit(Some(part));
                 rest
@@ -337,7 +342,7 @@ fn act(live: &mut Live, names: &Names, steps: &[&str]) -> Result<(), String> {
             }
             ["serve", rest @ ..] => {
                 let time = rest.first().and_then(|t| ecad_roles::value::number(t));
-                serve(live, names, time)?;
+                serve(live, names, stops, time)?;
                 if time.is_some() { &rest[1..] } else { rest }
             }
             ["set", what, rest @ ..] => {
@@ -382,7 +387,9 @@ fn opened(path: &Path, chip: &str) -> Result<Program, String> {
 }
 
 /// Gives the processors their programs: those that were named, or the newest one near the board.
-fn load(live: &mut Live, names: &Names, file: &str, named: &[&str]) -> Result<(), String> {
+/// Says which file each of them runs.
+pub fn load(live: &mut Live, names: &Names, file: &str, named: &[&str]) -> Result<Vec<(u32, PathBuf)>, String> {
+    let mut out = Vec::new();
     let all = live.processors();
     let from = |p: &Processor, path: &Path, live: &mut Live| {
         let result = opened(path, p.name).and_then(|f| live.begin(p.part, &f));
@@ -401,17 +408,20 @@ fn load(live: &mut Live, names: &Names, file: &str, named: &[&str]) -> Result<()
         };
         let p = all.iter().find(is_it);
         let none = "there is no processor on the board whose program can be run here";
-        from(p.ok_or(none)?, Path::new(path), live)?;
+        let p = p.ok_or(none)?;
+        from(p, Path::new(path), live)?;
+        out.push((p.part, PathBuf::from(path)));
     }
     if let ([], [p]) = (named, &all[..]) {
         let folder = Path::new(file).parent().unwrap_or(Path::new(""));
         for path in programs_near(folder) {
             if from(p, &path, live).is_ok() {
+                out.push((p.part, path));
                 break;
             }
         }
     }
-    Ok(())
+    Ok(out)
 }
 
 /// A row for a motor.
@@ -501,6 +511,7 @@ pub fn run(file: &str, words: &[&str]) -> crate::Outcome {
     let mut steps: Vec<&str> = Vec::new();
     let (mut watched, mut out, mut only_netlist) = (Vec::new(), None, false);
     let mut programs = Vec::new();
+    let mut gdb: Option<Option<u16>> = None;
     let mut sound = None;
     let mut wifi = Wifi::default();
     let mut words = &words[..];
@@ -534,6 +545,11 @@ pub fn run(file: &str, words: &[&str]) -> crate::Outcome {
                 sound = Some(*file);
                 rest
             }
+            ["--gdb", rest @ ..] => {
+                let port = rest.first().and_then(|p| p.parse::<u16>().ok());
+                gdb = Some(port);
+                if port.is_some() { &rest[1..] } else { rest }
+            }
             ["--netlist", rest @ ..] => {
                 only_netlist = true;
                 rest
@@ -557,14 +573,22 @@ pub fn run(file: &str, words: &[&str]) -> crate::Outcome {
     let names = Names { board: &board, roles: &roles };
     let mut live = bench.live(&rest, &most, story.as_ref())?;
     live.set_wifi(wifi);
-    load(&mut live, &names, file, &programs)?;
+    let files = load(&mut live, &names, file, &programs)?;
+    let mut stops = Stops::new(&mut live, &names, files);
+    if let Some(port) = gdb {
+        stops.listen(&live, &names, port)?;
+        // Without more to do it waits for somebody.
+        if !steps.contains(&"serve") {
+            steps.push("serve");
+        }
+    }
     let start = Instant::now();
     live.run(SETTLES)?;
     let nets = watched.iter().map(|n| names.net(n)).collect::<Result<Vec<_>, _>>()?;
     if !nets.is_empty() {
         live.watch(&nets);
     }
-    act(&mut live, &names, &steps)?;
+    act(&mut live, &names, &mut stops, &steps)?;
     // What a table holds starts with the first step.
     let mut seen = live.seen();
     // What only one pad has leads nowhere.
@@ -573,14 +597,14 @@ pub fn run(file: &str, words: &[&str]) -> crate::Outcome {
     let all: Vec<NetId> = all.filter(|&n| leads(n) && live.volts(n).is_some()).collect();
     let shown = if nets.is_empty() { &all } else { &nets };
     live.watch(shown);
-    live.run(GLANCE)?;
+    stops.run(&mut live, &names, GLANCE)?;
     let mut last = live.seen();
     let is_busy = nets.is_empty() && last.times.len() > BUSY;
     if is_busy {
         // A fast bus shows all of itself in a moment, and following each edge of it takes long.
         live.watch(&[]);
     }
-    live.run(LOOKS - GLANCE)?;
+    stops.run(&mut live, &names, LOOKS - GLANCE)?;
     if !is_busy {
         let more = live.seen();
         last.times.extend(more.times);
@@ -590,6 +614,7 @@ pub fn run(file: &str, words: &[&str]) -> crate::Outcome {
     let heard = live.heard();
 
     let supplies = bench.supplies(&rest);
+    stops.sum();
     println!("After {}", seconds(live.time()));
     let mut rows = Vec::new();
     for (net, v) in shown.iter().zip(&last.volts) {

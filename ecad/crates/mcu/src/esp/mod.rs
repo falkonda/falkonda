@@ -8,6 +8,7 @@ mod core;
 mod cores;
 pub mod image;
 mod legs;
+mod looks;
 pub(crate) mod memory;
 pub mod model;
 mod ops;
@@ -16,6 +17,7 @@ mod space;
 pub mod xtensa;
 
 use cores::{Codes, Cores};
+use crate::meter::{Phase, Spent};
 use crate::{Ask, Told, Firmware, Message, Pin, Stop, Tones};
 pub use legs::{Pad, first_channel, numbered, pad_of};
 pub(crate) use memory::Memory;
@@ -63,7 +65,7 @@ impl EspKind {
         };
         let is = |w: &str| rest.contains(w);
         // Those with the flash in their case.
-        let own = || (model == Model::First && (is("U4WD") || is("PICO"))).then_some(if is("V3-02") { 8 } else { 4 });
+        let own = || (model == Model::First && (is("U4WD") || is("PICO"))).then_some(if is("V3-02") || is("MINI-02") { 8 } else { 4 });
         let flash = rest.split(['-', '_']).find_map(size).or_else(own).map(|n: usize| n << 20);
         // `N16R8`, `R2` or `FH4R2`, with the megabytes behind the R.
         let beside = |w: &str| {
@@ -105,6 +107,7 @@ pub struct EspKept {
     parts: Parts,
     table: Table,
     page: u32,
+    probe: crate::Probe,
 }
 
 /// A processor with its program and its parts.
@@ -116,6 +119,8 @@ pub struct Esp {
     parts: Parts,
     /// The frequency of its quartz. Everything runs faster or slower with it.
     quartz: f64,
+    /// What a debugger has asked for.
+    pub probe: crate::Probe,
 }
 
 impl Esp {
@@ -130,6 +135,7 @@ impl Esp {
             space: Space::new(map, burnt.rom.clone(), memory),
             parts: Parts::new(burnt.resets.clone(), burnt.front),
             quartz,
+            probe: crate::Probe::default(),
         };
         if model == Model::First {
             // Its table is for the memory beside it, too, which has smaller pages.
@@ -169,6 +175,7 @@ impl Esp {
             parts: self.parts.light(),
             table: self.space.table,
             page: self.space.page,
+            probe: self.probe.clone(),
         }
     }
 
@@ -181,6 +188,7 @@ impl Esp {
         self.space.other_table |= self.space.table != kept.table || self.space.page != kept.page;
         self.space.table = kept.table;
         self.space.page = kept.page;
+        self.probe.clone_from(&kept.probe);
     }
 
     /// Nobody goes back to before this moment any more.
@@ -279,12 +287,15 @@ impl Esp {
             if self.parts.rest.sleep == Sleep::Soon {
                 if self.parts.fall_asleep() {
                     self.reset_for_sleep();
+                } else {
+                    self.parts.see_pins(self.cores.now());
                 }
                 self.parts.hunger.is_new = true;
                 continue;
             }
             if self.parts.is_asleep() {
                 if self.parts.wakes_up() {
+                    self.parts.see_pins(self.cores.now());
                     self.parts.hunger.is_new = true;
                     continue;
                 }
@@ -304,7 +315,9 @@ impl Esp {
             if self.cores.now() >= last {
                 return Stop::Time;
             }
-            self.cores.go(&mut self.codes, &mut self.space, &mut self.parts, last);
+            if self.cores.go(&mut self.codes, &mut self.space, &mut self.parts, &mut self.probe, last) {
+                return Stop::Halt;
+            }
         }
     }
 
@@ -325,6 +338,18 @@ impl Esp {
         let need = self.parts.hunger.meter.need;
         let amps = if self.cores.sleeps() { need.waits } else { need.works };
         (self.parts.hunger.meter.charge(self.now(), self.waited()), amps)
+    }
+
+    /// The same by what it was at.
+    pub fn spent(&mut self) -> Spent {
+        self.weigh();
+        self.parts.hunger.meter.spent(self.now(), self.waited())
+    }
+
+    pub fn phase(&mut self) -> Phase {
+        self.weigh();
+        let sleeps = self.cores.sleeps();
+        self.parts.hunger.meter.phase(sleeps)
     }
 
     /// Whether nearly all of it is off until something wakes it.

@@ -6,6 +6,7 @@ use super::model::{Model, Processors};
 use super::parts::{HZ, Parts};
 use super::space::Space;
 use super::xtensa;
+use crate::Probe;
 
 /// Ticks that one of two may be ahead of the other.
 const AHEAD: u64 = HZ / 1_000_000;
@@ -76,8 +77,9 @@ impl Cores {
         }
     }
 
-    /// Goes on by a piece of the program, or to where something else happens, but not beyond `last`.
-    pub fn go(&mut self, codes: &mut Codes, space: &mut Space, parts: &mut Parts, last: u64) {
+    /// Goes on by a piece of the program, or to where something else happens, but not beyond `last`. True if a debugger
+    /// lets it stand still. The older kind isn't asked for that yet.
+    pub fn go(&mut self, codes: &mut Codes, space: &mut Space, parts: &mut Parts, probe: &mut Probe, last: u64) -> bool {
         match self {
             Cores::Risc(cpu) => {
                 cpu.set_step(parts.step);
@@ -87,20 +89,29 @@ impl Cores {
                 if cpu.takes_interrupts()
                     && let Some(line) = parts.line()
                 {
+                    if probe.is_on {
+                        probe.interrupted(cpu.at());
+                    }
                     cpu.sleeps = false;
                     cpu.trap(1 << 31 | line, 0);
-                    return;
+                    return false;
                 }
                 let limit = parts.next.min(last);
                 if cpu.sleeps {
                     parts.hunger.waited += limit.saturating_sub(cpu.now);
                     cpu.now = limit.max(cpu.now);
                 } else {
-                    cpu.piece(&mut codes.risc, space, parts, limit);
+                    if probe.is_on
+                        && let Some(stands) = cpu.stands(space, probe)
+                    {
+                        return stands;
+                    }
+                    cpu.piece(&mut codes.risc, space, parts, probe, limit);
                 }
             }
             Cores::Old(pair) => pair.go(&mut codes.old, space, parts, last),
         }
+        false
     }
 
     /// The registers, to look for mistakes.

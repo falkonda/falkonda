@@ -87,9 +87,11 @@ mod script;
 pub mod serve;
 mod bench;
 mod ages;
+mod battery;
 mod broken;
 mod impedance;
 mod live;
+mod stops;
 mod shift;
 mod signals;
 mod shocks;
@@ -271,6 +273,14 @@ ecad: tools for KiCad boards and schematics
       --supply VIN=12           and --load, --around, --wind and --variant, as for `ecad simulate`
       --case [CASE.step]        in its case, where it gets warmer and lasts less long
       --all  --table FILE.csv   all of them; save the list
+  ecad battery BOARD            how long a battery lasts while the board runs its program: what it takes awake, asleep
+                                and while it sends, which part eats the most, and what would help most
+      --battery 'LiPo 1200 mAh' what feeds it, also CR2032 or 3xAA; else its field Capacity
+      --from J2                 the battery, the plug for it, or a net; else the one found
+      --program FILE.elf        if it isn't beside the board; --wifi, --password and --internet, as for `ecad live`
+      --run 60                  watch it for so many seconds at least; else 10, and three rounds of sleep
+      --supply VIN=12           and --load, --around and --variant, as for `ecad simulate`
+      --all  --table FILE.csv   all of them; save the list
   ecad live BOARD STEP...       run the board as if it lay on the table: which lights shine, what swings
       press SW1  release SW1    a button; on SW2 and off SW2 for a switch
       set RV1=0.3               a knob, from 0 to 1
@@ -279,6 +289,9 @@ ecad: tools for KiCad boards and schematics
       pull J1  plug J1          a cable or battery
       say \"text\\n\"           type something to the serial port of the processor
       wait 0.2                  so many seconds between the steps
+      stop \"LED falls\"          from then on the board stands still when that happens, and tells the line of the
+                                program that ran. Also \"LED rises\", \"+3V3 < 3\", \"+3V3 > 3.4\",
+                                main.c:42, or the name of a function
       serve                     let it run at its real pace until Ctrl+C, so that a browser can open
                                 its web page; serve 60 for a minute
       join                      join the Wi-Fi network that the board opens itself
@@ -295,6 +308,7 @@ ecad: tools for KiCad boards and schematics
                                 nRF52, RP2040, ESP32, S2, S3, C3, C6, H2), also .elf, .bin, .uf2
                                 or, for nRF52, RP2040 and ESP32 but the H2, main.py.
                                 Without it, the newest one near the board is taken
+      --gdb [PORT]              let debuggers of this computer join the program: gdb, VS Code. Port 3333
       --watch A,B               only these nets; --table FILE.csv: save what they do
       --netlist                 write the netlist for SPICE
   ecad erc SCHEMATIC            find electrical mistakes
@@ -942,6 +956,7 @@ pub fn run() -> ExitCode {
         ["netlist", schematic] => netlist::run(schematic),
         ["first", board, options @ ..] => first::run(board, options),
         ["ages", board, options @ ..] => ages::run(board, options),
+        ["battery", board, options @ ..] => battery::run(board, options),
         ["conducted", board, options @ ..] => conducted::run(board, options),
         ["shocks", board, options @ ..] => shocks::run(board, options),
         ["broken", board, options @ ..] => broken::run(board, options),

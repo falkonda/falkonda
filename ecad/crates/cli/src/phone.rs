@@ -19,6 +19,8 @@ fn until<T>(live: &mut Live, what: impl Fn(&Live) -> Option<T>, no: &str) -> Res
             return Err(no.into());
         }
         live.run(LOOK)?;
+        // That is for the steps beside it.
+        live.go_on();
     }
 }
 

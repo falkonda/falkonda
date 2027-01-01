@@ -35,6 +35,7 @@ const TRUST: f64 = 1.0;
 /// assert!((live.volts(out) - 5.0).abs() < 1e-3);
 /// # Ok::<(), ecad_sim::Error>(())
 /// ```
+#[derive(Clone)]
 pub struct Live {
     engine: Engine,
     circuit: Circuit,
@@ -72,6 +73,15 @@ impl Live {
     pub fn element(&self, name: &str) -> Option<usize> {
         let name = name.to_ascii_lowercase();
         self.circuit.elements.iter().position(|e| e.name == name)
+    }
+
+    /// How many elements there are, and the name of each.
+    pub fn count(&self) -> usize {
+        self.circuit.elements.len()
+    }
+
+    pub fn name(&self, element: usize) -> &str {
+        &self.circuit.elements[element].name
     }
 
     /// The nodes that an element is between.

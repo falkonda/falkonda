@@ -13,6 +13,7 @@ const VACUUM: f64 = 8.854214871e-12;
 const OXIDE: f64 = 3.9 * VACUUM;
 const SILICON: f64 = 11.7 * VACUUM;
 
+#[derive(Clone)]
 pub struct Flow {
     pub current: Number,
     /// The voltage at the gate from which on it conducts.
@@ -22,6 +23,7 @@ pub struct Flow {
 }
 
 /// A transistor with its sizes, at its temperature. The source is at the lower voltage.
+#[derive(Clone)]
 pub struct Channel {
     pub length: f64,
     pub width: f64,
@@ -37,6 +39,7 @@ pub struct Channel {
     level: Level,
 }
 
+#[derive(Clone)]
 enum Level {
     One { lambda: f64 },
     Two(Two),
@@ -44,6 +47,7 @@ enum Level {
 }
 
 /// What only level 2 has.
+#[derive(Clone)]
 struct Two {
     lambda: f64,
     mobility: f64,
@@ -63,6 +67,7 @@ struct Two {
 }
 
 /// What only level 3 has.
+#[derive(Clone)]
 struct Three {
     mobility: f64,
     alpha: f64,

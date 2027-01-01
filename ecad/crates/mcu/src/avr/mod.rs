@@ -5,12 +5,13 @@
 //! It is small and quick to copy, so that whoever runs it can go back if an input changes meanwhile.
 
 mod io;
+mod looks;
 mod model;
 mod ops;
 mod serial;
 mod timer;
 
-use crate::meter::{Meter, Need};
+use crate::meter::{Meter, Need, Phase, Spent};
 use io::{Eeprom, Sampler, Watchdog};
 pub use model::{Model, Place};
 use ops::{Op, decode, is_long};
@@ -90,6 +91,8 @@ pub enum Stop {
     Tones,
     /// It takes much more current from now on, or much less.
     Power,
+    /// It stands still for a debugger: [`crate::Probe::why`]. It goes on when it runs again.
+    Halt,
 }
 
 /// Some frames of sound, each a number for each side, over a clock, a wire for the side and one for
@@ -199,6 +202,8 @@ pub struct Avr {
     stop: Option<Stop>,
     /// Something that isn't known here, at an address in bytes.
     pub trouble: Option<u32>,
+    /// What a debugger has asked for. Addresses are in bytes there.
+    pub probe: crate::Probe,
 }
 
 impl Avr {
@@ -244,6 +249,7 @@ impl Avr {
             watched: 0,
             stop: None,
             trouble: None,
+            probe: crate::Probe::default(),
         };
         avr.reset(1);
         avr
@@ -343,16 +349,23 @@ impl Avr {
                     self.wake();
                 }
                 if !self.is_held && !self.sleeps {
+                    if self.probe.is_on {
+                        self.probe.interrupted(self.at());
+                    }
                     self.interrupt(waits.trailing_zeros() as u8);
                     continue;
                 }
             }
-            self.is_held = false;
+            let was_held = std::mem::take(&mut self.is_held);
             if self.sleeps {
                 let next = self.next.min(until).max(self.now);
                 self.waited += next - self.now;
                 self.now = next;
                 continue;
+            }
+            if self.probe.is_on && self.stands() {
+                self.is_held = was_held;
+                return Stop::Halt;
             }
             self.step();
         }
@@ -376,9 +389,14 @@ impl Avr {
             let is_guarded = !has(0x55, 0x40);
             // On standby the quartz swings on.
             let swings = if self.sleep_kind() >= 6 { 0.2e-3 } else { 0.0 };
-            return Need::flat(rest + swings + if is_guarded { GUARD } else { 0.0 });
+            return Need::flat(rest + swings + if is_guarded { GUARD } else { 0.0 }, Phase::Sleeps);
         }
-        Need { works: rest + GUARD + WORKS * hz, waits: rest + GUARD + WAITS * hz }
+        // Boards that were measured take more at 16 MHz than the sheet has for its square wave from outside: 15 to
+        // 16 mA at 5 V (Nick Gammon) and 14 mA (SparkFun), also while they wait, but 3.7 mA at 8 MHz and 3.3 V as the
+        // sheet. The first of them sets this, the others agree with it.
+        const FAST: f64 = 0.55e-9;
+        let more = rest + GUARD + FAST * (hz - 8e6).max(0.0);
+        Need::awake(more + WORKS * hz, more + WAITS * hz)
     }
 
     fn weigh(&mut self) -> bool {
@@ -392,6 +410,17 @@ impl Avr {
         let need = self.meter.need;
         let charge = self.meter.charge(self.now as f64 / self.hz, self.waited as f64 / self.hz);
         (charge, if self.sleeps { need.waits } else { need.works })
+    }
+
+    /// The same by what it was at.
+    pub fn spent(&mut self) -> Spent {
+        self.weigh();
+        self.meter.spent(self.now as f64 / self.hz, self.waited as f64 / self.hz)
+    }
+
+    pub fn phase(&mut self) -> Phase {
+        self.weigh();
+        self.meter.phase(self.sleeps)
     }
 
     fn interrupt(&mut self, reason: u8) {

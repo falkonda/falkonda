@@ -15,6 +15,7 @@ fn temperature_factor(setup: &Setup, element: &Settings, model: &Settings) -> f6
     }
 }
 
+#[derive(Clone)]
 pub struct Resistor {
     pair: Pair,
     /// The conductance for a resistance of one.
@@ -74,6 +75,7 @@ impl Device for Resistor {
     }
 }
 
+#[derive(Clone)]
 pub struct Capacitor {
     pair: Pair,
     capacitance: f64,
@@ -150,6 +152,7 @@ impl Device for Capacitor {
     }
 }
 
+#[derive(Clone)]
 pub struct Inductor {
     branch: Branch,
     own: Entry,
@@ -253,6 +256,7 @@ impl Device for Inductor {
 }
 
 /// The inductors take care of their couplings.
+#[derive(Clone)]
 pub struct Coupling;
 
 impl Device for Coupling {

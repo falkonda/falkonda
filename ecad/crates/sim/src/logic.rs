@@ -15,7 +15,7 @@ const OPEN: f64 = 20e3;
 /// How many events may follow each other without a delay.
 const MOST: usize = 100_000;
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct World {
     nets: Vec<Net>,
     gates: Vec<State>,
@@ -30,7 +30,7 @@ pub struct World {
     pub circles: Option<f64>,
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Net {
     level: Level,
     drivers: Vec<Signal>,
@@ -66,6 +66,7 @@ impl Ord for Event {
     }
 }
 
+#[derive(Clone)]
 struct State {
     gate: Gate,
     inputs: Vec<usize>,
@@ -84,6 +85,7 @@ struct State {
     plays: (usize, f64),
 }
 
+#[derive(Clone)]
 struct Output {
     /// None where nobody listens.
     net: Option<(usize, usize)>,
@@ -533,6 +535,7 @@ impl World {
     }
 }
 
+#[derive(Clone)]
 struct View<'a> {
     levels: Vec<Level>,
     changes: &'a [[f64; 2]],

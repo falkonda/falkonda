@@ -1,5 +1,6 @@
 //! Random numbers that are the same in each run.
 
+#[derive(Clone)]
 pub struct Random(u64);
 
 impl Random {

@@ -10,6 +10,7 @@ mod programs;
 mod run;
 mod scope;
 pub(crate) mod shine;
+mod stand;
 mod sound;
 mod turns;
 mod phone;
@@ -18,6 +19,7 @@ mod wifi;
 
 pub use run::{Shine, Shown, Worker};
 pub use scope::Seen;
+pub use stand::{Halted, Reason, Stood};
 pub use wifi::Radio;
 
 use ecad_say::{Said, Say, say};
@@ -78,6 +80,8 @@ enum Typed {
     Write(u32, usize, usize),
     /// Something of the sensor beside a chip.
     Sensor(u32, sensor::Own),
+    /// At what the board stands still.
+    Stop,
 }
 
 /// A knob that is being turned.
@@ -109,6 +113,10 @@ pub struct Live {
     felt: Vec<glass::Felt>,
     /// What is felt alike and yet set for each sensor.
     apart: Option<&'static str>,
+    /// At what the board stands still, in words.
+    wishes: Vec<String>,
+    /// Debuggers may join.
+    may_join: bool,
     /// Programs that were chosen, by the processors that get them.
     programs: Vec<(Option<String>, PathBuf)>,
     /// The processor for which a file is being chosen.
@@ -161,6 +169,8 @@ impl Default for Live {
             pins: Vec::new(),
             felt: Vec::new(),
             apart: None,
+            wishes: Vec::new(),
+            may_join: false,
             programs: Vec::new(),
             asks: None,
             wants_file: false,
@@ -220,6 +230,10 @@ impl Live {
             }
         }
         self.turned = self.shown.motors.iter().map(|m| (m.part, m.turns)).collect();
+        if !shown.volts.is_empty() {
+            // For when the board changes. What was no good isn't among them.
+            self.wishes.clone_from(&shown.halted.wishes);
+        }
         self.shown = shown;
     }
 
@@ -486,9 +500,9 @@ impl App {
         let old = std::mem::take(&mut self.live);
         let new = Live { open: old.open, project: path, ..Live::default() };
         self.live = if old.project == new.project {
-            let Live { pace, before, probes, hands, pins, felt, programs, mut keys, .. } = old;
+            let Live { pace, before, probes, hands, pins, felt, programs, wishes, may_join, mut keys, .. } = old;
             keys.clear();
-            Live { pace, before, probes, hands, pins, felt, programs, keys, ..new }
+            Live { pace, before, probes, hands, pins, felt, programs, wishes, may_join, keys, ..new }
         } else {
             new
         };
@@ -544,6 +558,8 @@ impl App {
             felt: live.felt.clone(),
             folder: doc.path.parent().map(|p| p.to_owned()),
             programs: live.programs.clone(),
+            wishes: live.wishes.clone(),
+            may_join: live.may_join,
             wifi: live.wifi.clone(),
             volume: live.volume,
         };

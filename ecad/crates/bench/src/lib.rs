@@ -29,6 +29,7 @@ mod checked;
 mod cure;
 pub mod conducted;
 mod copper;
+mod drain;
 mod drive;
 mod element;
 mod fault;
@@ -61,6 +62,7 @@ mod state;
 mod strain;
 mod time;
 mod told;
+pub use told::reads_load;
 mod trial;
 mod triangle;
 mod view;
@@ -69,6 +71,7 @@ mod warm;
 pub use ages::{Age, Ages, Fate, Habits, Known, Load as Switches, Often, Store, Until, Wears, count, often, rate};
 pub use cell::Fades;
 pub use copper::{Copper, Losses, Mostly, Reached, Way};
+pub use drain::{Asks as Drains, FIELD as BATTERY, Told as Drained, Battery, Cells, Drain, Eater, Help, Looks, Rhythm, Seen, Taker, Stage as Times, Way as Rests};
 pub use drive::Switched;
 pub use element::{Curve, Does, Element, End};
 pub use fault::{Case, Cases, Fault, Suspect, Verdict};
@@ -76,11 +79,11 @@ pub use first::{Act, First, Step, Tips};
 pub use input::Input;
 pub use life::{Aging, Endures, LONGEST, Lasts, Life, hours, years};
 pub use lost::{Along, Lost, color as color_of_loss, marks};
-pub use ecad_mcu::{Firmware, open as open_firmware, read as read_firmware};
+pub use ecad_mcu::{Core, Family, Firmware, Halt, Probe, Register, open as open_firmware, read as read_firmware};
 pub use live::{
     Heard, RATE, together,
     Doing, Drive, Edge, Feel, Hand, Light, Likeness, Live, Loose, Mark, Processor, Screen, Sort, Told, Touch, Trace, Turning, Worn,
-    work_of, Burden, Shaft, Joins, Own, Address, Adjust, Beside, BlueKind, Nearby, Phone, Service, Stage, Tap, Value, typed, Visit, Wifi, Wireless,
+    work_of, Burden, Shaft, Joins, Own, Ran, Stopped, When, Address, Adjust, Beside, BlueKind, Nearby, Phone, Service, Stage, Tap, Value, typed, Visit, Wifi, Wireless,
     is_program, programs_near, Lack, Program, Python, Script, is_python, program_changed,
 };
 pub use cure::{Change, Cure};
@@ -217,6 +220,9 @@ pub struct Bench<'a> {
     pub joined: Vec<u32>,
     /// Parts whose heat is told, with their watts normally and at most.
     pub heat: Vec<(u32, f64, f64)>,
+    /// Nets of resistors at digital pins are worked out in the circuit too when the board runs, for whoever wants to
+    /// know each current.
+    is_exact: bool,
     sets: Vec<spread::Set>,
     gated: Vec<drive::Gated>,
     rails: Rails,
@@ -347,6 +353,7 @@ impl<'a> Bench<'a> {
             elements,
             parts,
             inputs,
+            is_exact: false,
             conflicts,
             off,
             switched,
