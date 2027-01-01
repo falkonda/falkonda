@@ -50,6 +50,9 @@ struct Told {
     parts: Vec<String>,
 }
 
+/// What is known of the board beside it, and the programs of its processors that were chosen by hand.
+type Given = (Settings, Vec<(Option<String>, PathBuf)>);
+
 /// Work in the background. Ends when it is let go.
 struct Running {
     answer: Receiver<Result<Told, String>>,
@@ -71,7 +74,7 @@ pub struct Page {
     trouble: Option<Said>,
     /// What this was worked out for.
     board: Weak<Board>,
-    given: Option<(Settings, Vec<(Option<String>, PathBuf)>)>,
+    given: Option<Given>,
     running: Option<Running>,
     /// Something has changed, and other work has to end first.
     is_waiting: bool,
@@ -294,6 +297,7 @@ fn piece(played: &Played, curves: &[&Vec<f64>]) -> [f64; 2] {
     [(start - 0.08 * wide).max(times.first().copied().unwrap_or(0.0)), (start + wide).min(last)]
 }
 
+#[allow(clippy::too_many_arguments)]
 fn drawn(ui: &mut Ui, at: Area, y: &mut f32, played: &Played, words: Said, own: &Vec<f64>, beside: Option<&Vec<f64>>, unit: fn(f64) -> String) {
     let along = piece(played, &[Some(own), beside].into_iter().flatten().collect::<Vec<_>>());
     if along[1] <= along[0] {

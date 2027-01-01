@@ -34,8 +34,8 @@ Each is a board rebuilt in `crates/bench/tests/cycles.rs`, with the cure, which 
 ## Boards of strangers
 
 The 100 public boards of [strangers-boards](strangers-boards.md): 90 give a result, 9 have no supply that is found, 1 takes more than a
-minute. Most take 0.05 to 2 s. 6 boards have something to repair, some 24 something to look at. These were checked by hand
-against the nets and the data sheets:
+minute. Most take 0.05 to 2 s. 6 boards have something to repair, 24 something to look at. All six and the main find of eight
+others were checked by hand against the nets and the data sheets; the rest of what is only to look at was not, one by one:
 
 | Board | What it says | By hand |
 | --- | --- | --- |
@@ -51,8 +51,8 @@ against the nets and the data sheets:
 | why-2025 badge | 22.7 µF at VBUS, USB allows 10 | right to the capacitor |
 | rgb-lightnode | 33.6 µF behind a switch at VBUS | the capacitors are right. Its switch may open slowly enough, which isn't known here |
 | liquid-level-sensor | 22.4 µF at VBUS | right, half of it behind an ideal diode |
-| thermo-brain | 285 µF for a moment at the plug | right: 2 x 470 µF behind a resistance |
-| lora-motion-sensor | ATmega328P fed through RX, 9.96 mA | right, as in the Pololu forum |
+| thermo-brain | 285 µF for a moment at the plug | right: 2 x 470 µF behind a resistance. The jump of 3V3_LOG to 5.84 V below it is doubtful: its regulator is known only roughly, and the find says so |
+| lora-motion-sensor | ATmega328P fed through RX, 17 mA | right, as in the Pololu forum |
 
 About twelve kinds of false alarms went away on the way: capacitors that aren't fitted, pins that are called RX but are Ethernet or
 USB 3, sensing dividers, isolators, CAN transceivers, parts between boards, rails without a capacitor, jumps of less than 2 µJ.

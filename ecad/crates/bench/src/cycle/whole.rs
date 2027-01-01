@@ -38,10 +38,8 @@ impl Cycles {
             let is_any = without.len() < live.processors().len();
             cycles.assumes.extend(named);
             cycles.without = without;
-            if is_any {
-                if let Err(why) = bench.programs_after(&mut live, &mut cycles) {
-                    cycles.assumes.push(format!("The program could not be run through the breaks: {why}."));
-                }
+            if is_any && let Err(why) = bench.programs_after(&mut live, &mut cycles) {
+                cycles.assumes.push(format!("The program could not be run through the breaks: {why}."));
             }
         }
         goes_on(all, all).then_some(cycles).ok_or_else(|| "stopped".into())
@@ -71,11 +69,11 @@ fn give(live: &mut Live, roles: &Roles, programs: &Programs) -> (Vec<String>, Ve
             Err(why) => format!("{} does not run its program: {why}.", name(own.0)),
         });
     }
-    if let (true, [own], Some(folder)) = (programs.chosen.is_empty(), &all[..], &programs.folder) {
-        if let Some(words) = programs_near(folder).iter().find_map(|path| begin(*own, path).ok()) {
-            runs.push(own.0);
-            out.push(words);
-        }
+    if let (true, [own], Some(folder)) = (programs.chosen.is_empty(), &all[..], &programs.folder)
+        && let Some(words) = programs_near(folder).iter().find_map(|path| begin(*own, path).ok())
+    {
+        runs.push(own.0);
+        out.push(words);
     }
     let without = all.iter().filter(|p| !runs.contains(&p.0)).map(|p| name(p.0).clone()).collect();
     (out, without)
