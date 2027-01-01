@@ -147,7 +147,7 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
         let old = crate::around::texts(&design);
         let put = ecad_finish::add_emi_filter(&mut design, &board, &roles, entry, &tried.filter)?;
         if let Some(why) = put.left {
-            return Err(format!("not drawn: {why}").into());
+            return Err(format!("not drawn: {}", why.english()).into());
         }
         crate::around::save(&design, &old)?;
         println!("\nDrawn before what {} feeds: {}. Its supply pin is on the net {} now.", name(entry.part), put.parts.join(", "), put.name);

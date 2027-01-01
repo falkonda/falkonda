@@ -1,5 +1,6 @@
 //! The parts that are missing around chips, in words that a person can act on.
 
+use ecad_say::{Said, say, word};
 use crate::around::Far;
 use crate::rules::{FEEDBACKS, OUTPUTS, SWITCHES, clock_mate, is_connector, is_regulator};
 use crate::suggest::{Proof, Same, Suggestion, Weights, is_large};
@@ -374,21 +375,21 @@ fn end(view: &View, s: &Suggestion) -> End {
 /// Why a part is there, where no rule about the name of the pin says more.
 fn reason(kind: Kind, far: &Far, on_supply: bool, large: bool) -> &'static str {
     match (kind, far) {
-        (Kind::Capacitor, _) if on_supply && large => "a store of charge for the whole supply",
+        (Kind::Capacitor, _) if on_supply && large => word!("a store of charge for the whole supply"),
         (Kind::Capacitor, _) if on_supply => {
-            "feeds the short bursts of current that the chip takes; put it right at the pin"
+            word!("feeds the short bursts of current that the chip takes; put it right at the pin")
         }
-        (Kind::Resistor, Far::Supply) => "keeps the line high while nothing drives it",
+        (Kind::Resistor, Far::Supply) => word!("keeps the line high while nothing drives it"),
         (Kind::Resistor, Far::Ground) => {
-            "keeps the line low while nothing drives it, or sets a current"
+            word!("keeps the line low while nothing drives it, or sets a current")
         }
-        (Kind::Resistor, _) => "limits the current or softens the edges of the signal",
-        (Kind::Capacitor, Far::Ground) => "takes noise off the pin",
-        (Kind::Capacitor, _) => "lets changes pass and keeps steady voltages apart",
-        (Kind::Inductor | Kind::Ferrite, _) => "stores energy or keeps noise back",
-        (Kind::Diode, _) => "protects the pin or gives the current a way",
-        (Kind::Led, _) => "shows the state of the pin",
-        (Kind::Crystal, _) => "the clock of the chip",
+        (Kind::Resistor, _) => word!("limits the current or softens the edges of the signal"),
+        (Kind::Capacitor, Far::Ground) => word!("takes noise off the pin"),
+        (Kind::Capacitor, _) => word!("lets changes pass and keeps steady voltages apart"),
+        (Kind::Inductor | Kind::Ferrite, _) => word!("stores energy or keeps noise back"),
+        (Kind::Diode, _) => word!("protects the pin or gives the current a way"),
+        (Kind::Led, _) => word!("shows the state of the pin"),
+        (Kind::Crystal, _) => word!("the clock of the chip"),
     }
 }
 
@@ -425,18 +426,14 @@ impl Advice {
     }
 
     /// Where this comes from, for people.
-    pub fn source(&self) -> String {
+    pub fn source(&self) -> Said {
         let Proof { with, of, on } = self.proof;
-        let designs = if of == 1 { "design" } else { "designs" };
+        let designs = say!("{of} open design|{of} open designs");
         match on {
-            Same::Chip => format!("{with} of {of} open {designs} with this chip have it"),
-            Same::Family => {
-                format!("{with} of {of} open {designs} with a chip of this family have it")
-            }
-            Same::Pin => format!("{with} of {of} open {designs} with a pin of this name have it"),
-            Same::Nothing => {
-                "usual for such pins, but no open design with this one was counted".to_owned()
-            }
+            Same::Chip => say!("{with} of {designs} with this chip have it"),
+            Same::Family => say!("{with} of {designs} with a chip of this family have it"),
+            Same::Pin => say!("{with} of {designs} with a pin of this name have it"),
+            Same::Nothing => say!("usual for such pins, but no open design with this one was counted"),
         }
     }
 }

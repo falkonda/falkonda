@@ -146,5 +146,5 @@ fn the_plug_for_the_program_is_not_what_others_run_from() {
     ecad_helper::plugs::program_plug(&mut d, chip_at).unwrap();
     chip(&mut d, "Sensor_Temperature:DS18B20", 200);
     let said = words(&fed(&mut d).runs);
-    assert!(!said.contains("from J"), "{said}");
+    assert!(!said.contains("from J"), "{}", said.english());
 }

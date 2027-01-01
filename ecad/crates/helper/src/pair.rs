@@ -1,6 +1,7 @@
 //! Makes a differential pair of two nets by naming them alike: `USB_P` and `USB_N`. The names are all that a board
 //! and other programs go by.
 
+use ecad_say::{Said, say, word};
 use ecad_edit::EditError;
 use ecad_geom::{Pt, format_mm};
 use ecad_schematic::{Design, Item, LabelKind, Net, Nets, escape_net_name, unescape};
@@ -22,17 +23,17 @@ pub struct Paired {
 
 /// Names two nets as a pair. Without `name` it is found by what the nets and their pins are called. `in_order` says that the
 /// first one is the positive one, else that is found the same way.
-pub fn pair(design: &mut Design, sheet: usize, of: [&str; 2], name: Option<&str>, in_order: bool) -> Result<Result<Paired, String>, EditError> {
+pub fn pair(design: &mut Design, sheet: usize, of: [&str; 2], name: Option<&str>, in_order: bool) -> Result<Result<Paired, Said>, EditError> {
     let nets = Nets::new(design);
     let mut two = [0; 2];
     for (at, net) in two.iter_mut().zip(of) {
         match nets.all.iter().position(|n| n.name == net || unescape(&n.name) == net) {
             Some(n) => *at = n,
-            None => return Ok(Err(format!("There is no net {net}"))),
+            None => return Ok(Err(say!("There is no net {net}"))),
         }
     }
     if two[0] == two[1] {
-        return Ok(Err("Both are the same net. A pair needs two".to_owned()));
+        return Ok(Err(say!("Both are the same net. A pair needs two")));
     }
     for n in two {
         if let Some(why) = refuses(design, &nets, n) {
@@ -54,10 +55,10 @@ pub fn pair(design: &mut Design, sheet: usize, of: [&str; 2], name: Option<&str>
         Some(n) => {
             let n = n.trim_end_matches('_');
             if n.is_empty() || n.contains(char::is_whitespace) {
-                return Ok(Err("The name of a pair is one word, such as USB".to_owned()));
+                return Ok(Err(say!("The name of a pair is one word, such as USB")));
             }
             if !is_free(n) {
-                return Ok(Err(format!("There are nets {n}_P or {n}_N already. Take another name")));
+                return Ok(Err(say!("There are nets {n}_P or {n}_N already. Take another name")));
             }
             n.to_owned()
         }
@@ -73,7 +74,7 @@ pub fn pair(design: &mut Design, sheet: usize, of: [&str; 2], name: Option<&str>
     let mut pages = BTreeSet::new();
     let before = members(&nets);
     let copy = design.clone();
-    design.edit_all("Define differential pair", |all| {
+    design.edit_all(word!("Define differential pair"), |all| {
         for (n, name) in two.iter().zip(&names) {
             let words = escape_net_name(name);
             let own = labels(&copy, &nets.all[*n]);
@@ -99,21 +100,21 @@ pub fn pair(design: &mut Design, sheet: usize, of: [&str; 2], name: Option<&str>
     let is_named = |n: &str| after.all.iter().any(|a| short(a) == n);
     if members(&after) != before || !names.iter().all(|n| is_named(n)) {
         *design = copy;
-        return Ok(Err(format!("The names {} and {} would join other nets here", names[0], names[1])));
+        return Ok(Err(say!("The names {} and {} would join other nets here", names[0], names[1])));
     }
     Ok(Ok(Paired { names, pages: pages.into_iter().collect() }))
 }
 
-fn refuses(design: &Design, nets: &Nets, n: usize) -> Option<String> {
+fn refuses(design: &Design, nets: &Nets, n: usize) -> Option<Said> {
     let net = &nets.all[n];
     let shown = unescape(&net.name);
     if !net.members.is_empty() {
-        return Some(format!("{shown} is a bus. Choose two single nets"));
+        return Some(say!("{shown} is a bus. Choose two single nets"));
     }
     if crate::place::power_name(design, nets, n).is_some() {
-        return Some(format!("{shown} is a supply and can't be half of a pair"));
+        return Some(say!("{shown} is a supply and can't be half of a pair"));
     }
-    nets.all.iter().any(|b| b.members.contains(&net.name)).then(|| format!("{shown} is part of a bus, which gives it its name"))
+    nets.all.iter().any(|b| b.members.contains(&net.name)).then(|| say!("{shown} is part of a bus, which gives it its name"))
 }
 
 /// The last part of the name, without the sheets.

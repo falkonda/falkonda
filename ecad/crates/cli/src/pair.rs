@@ -24,7 +24,7 @@ pub fn run(top: &str, plus: &str, minus: &str, name: Option<&str>) -> crate::Out
     };
     let (plus, minus) = (full(plus)?, full(minus)?);
     let old = texts(&design);
-    let done = pair(&mut design, 0, [&plus, &minus], name, true)??;
+    let done = pair(&mut design, 0, [&plus, &minus], name, true)?.map_err(String::from)?;
     let [p, n] = &done.names;
     if done.pages.is_empty() {
         println!("{p} and {n} are a pair already");

@@ -1,6 +1,7 @@
 //! Draws the parts that were chosen next to their chip and connects them, in one step that can be
 //! undone.
 
+use ecad_say::word;
 use crate::advice::{Advice, End, text_of};
 use crate::room::{Room, STEP, Shape, on};
 use crate::rail::Runs;
@@ -732,13 +733,13 @@ impl Drawer<'_> {
         let chips: BTreeSet<usize> = advice.iter().map(|a| a.part).collect();
         for (i, a) in advice.iter().enumerate() {
             let Some(pin) = self.pin(a, &a.pin) else {
-                left.push((i, "the pin is not on the page"));
+                left.push((i, word!("the pin is not on the page")));
                 continue;
             };
             let sheet = self.design.parts[pin.part].sheet;
             self.rooms.entry(sheet).or_insert_with(|| Room::new(self.design, sheet));
             if matches!(a.kind, Kind::Diode | Kind::Led) || a.end == End::Signal {
-                left.push((i, "it depends on what the signal goes to"));
+                left.push((i, word!("it depends on what the signal goes to")));
             } else if pin.group.is_some_and(|n| self.view.kinds[n] == NetKind::Supply) {
                 supplies.entry(pin.group.unwrap_or(0)).or_default().push(i);
             } else if a.end == End::Ground
@@ -748,14 +749,14 @@ impl Drawer<'_> {
                         && b.kind == a.kind
                 })
             {
-                left.push((i, "it goes with the other half of the divider"));
+                left.push((i, word!("it goes with the other half of the divider")));
             } else if a.end == End::Supply(None) {
-                left.push((i, "it is not clear which supply it goes to"));
+                left.push((i, word!("it is not clear which supply it goes to")));
             } else if let End::Pin(other) = &a.end {
                 match self.pin(a, other) {
                     Some(o) if a.kind == Kind::Crystal => crystals.push((i, [pin, o])),
                     Some(o) => pairs.push((i, [pin, o])),
-                    None => left.push((i, "the other pin is not on the page")),
+                    None => left.push((i, word!("the other pin is not on the page"))),
                 }
             } else {
                 hangs.push((i, pin));
@@ -775,7 +776,7 @@ impl Drawer<'_> {
             }
         }
 
-        const FULL: &str = "there is no room on the page";
+        const FULL: &str = word!("there is no room on the page");
         for (i, ends) in pairs {
             let a = &advice[i];
             // Pins with a crystal get labels, which are in the way.
@@ -843,7 +844,7 @@ impl Drawer<'_> {
                 End::Supply(Some(number)) => match self.pin(a, number) {
                     Some(at) => self.tip(at),
                     None => {
-                        left.push((i, "it is not clear which supply it goes to"));
+                        left.push((i, word!("it is not clear which supply it goes to")));
                         continue;
                     }
                 },
@@ -966,7 +967,7 @@ pub fn add(design: &mut Design, advice: &[Advice]) -> Result<Added, EditError> {
     drop(whole);
     for (sheet, all) in sheets {
         let Some(sheet) = sheet else {
-            left.extend(all.into_iter().map(|i| (i, "the pin is not on the page")));
+            left.extend(all.into_iter().map(|i| (i, word!("the pin is not on the page"))));
             continue;
         };
         let own: Vec<Advice> = all.iter().map(|i| advice[*i].clone()).collect();
@@ -980,7 +981,7 @@ pub fn add(design: &mut Design, advice: &[Advice]) -> Result<Added, EditError> {
     if plans.is_empty() {
         return Ok(Added { left, ..Added::default() });
     }
-    let parts = carry_out(design, "Add parts around a chip", &nets, &plans)?;
+    let parts = carry_out(design, word!("Add parts around a chip"), &nets, &plans)?;
     Ok(Added { parts, left, runs })
 }
 
@@ -1037,7 +1038,7 @@ pub(crate) fn carry_out(
         if joined(&nets, now, &old) != before {
             return Err(EditError::Unsupported(
                 now.pages[pages[0]].1.doc.root(),
-                "this would join other nets",
+                word!("this would join other nets"),
             ));
         }
         let own = now.parts.iter().filter(|p| new.contains(&(p.sheet, now.symbol(p).node)));

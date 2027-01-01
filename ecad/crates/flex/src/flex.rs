@@ -1,5 +1,6 @@
 //! What a board says about its flexible parts.
 
+use ecad_say::{Said, say};
 use crate::limits::{Limits, limits};
 use crate::names::{Free, Material, Meaning, Way, read, write};
 use crate::sheets::{Layup, Sheet, is_all_film, sheets};
@@ -30,8 +31,8 @@ pub struct Area {
 }
 
 impl Area {
-    pub fn name(&self) -> String {
-        if self.node.is_none() { "The board".to_owned() } else { write(self.number, &Meaning::Area(false)) }
+    pub fn name(&self) -> Said {
+        if self.node.is_none() { say!("The board") } else { Said::name(write(self.number, &Meaning::Area(false))) }
     }
 
     /// How sharp it may be bent. `None` if nobody knows how thick it is.

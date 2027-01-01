@@ -1,5 +1,6 @@
 //! A schematic as seen from its chips: what is on which pin.
 
+use ecad_say::word;
 use ecad_roles::{NetKind, driver, value};
 use ecad_schematic::{Design, Item, Nets, PinKind, Power};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -110,13 +111,13 @@ impl Kind {
 
     pub fn word(self) -> &'static str {
         match self {
-            Kind::Resistor => "resistor",
-            Kind::Capacitor => "capacitor",
-            Kind::Inductor => "coil",
-            Kind::Ferrite => "ferrite bead",
-            Kind::Diode => "diode",
+            Kind::Resistor => word!("resistor"),
+            Kind::Capacitor => word!("capacitor"),
+            Kind::Inductor => word!("coil"),
+            Kind::Ferrite => word!("ferrite bead"),
+            Kind::Diode => word!("diode"),
             Kind::Led => "LED",
-            Kind::Crystal => "crystal",
+            Kind::Crystal => word!("crystal"),
         }
     }
 }

@@ -99,7 +99,7 @@ pub fn run(file: &str, words: &[&str]) -> Outcome {
         }
         ["area", ref corners @ ..] => {
             let layers = if options.layers.is_empty() { ecad_flex::usual_layers(&board) } else { options.layers.clone() };
-            let plan = ecad_flex::add_area(&board, &spots(corners)?, &layers)?;
+            let plan = ecad_flex::add_area(&board, &spots(corners)?, &layers).map_err(String::from)?;
             if options.is_hatched == Some(true) { plan.hatched() } else { plan }
         }
         ["bend", ref line @ ..] => {
@@ -110,15 +110,15 @@ pub fn run(file: &str, words: &[&str]) -> Outcome {
                 _ => return Err("a bend needs a point on the flexible part, or two on its line".into()),
             };
             let line = found.ok_or("the board is not flexible there from one edge to the other")?;
-            ecad_flex::add_bend(&board, line, way)?
+            ecad_flex::add_bend(&board, line, way).map_err(String::from)?
         }
         ["stiffener", ref rest @ ..] => {
             let under = |name: &str| board.footprints.iter().position(|f| f.reference().eq_ignore_ascii_case(name));
             match rest {
-                [name] if under(name).is_some() => ecad_flex::stiffen(&board, under(name).unwrap_or_default())?,
+                [name] if under(name).is_some() => ecad_flex::stiffen(&board, under(name).unwrap_or_default()).map_err(String::from)?,
                 corners => {
                     let (side, material) = (options.side.unwrap_or(Layer::B_CU), options.material.unwrap_or_default());
-                    ecad_flex::add_stiffener(&board, &spots(corners)?, side, material, options.thickness.unwrap_or(STIFF))?
+                    ecad_flex::add_stiffener(&board, &spots(corners)?, side, material, options.thickness.unwrap_or(STIFF)).map_err(String::from)?
                 }
             }
         }
@@ -131,7 +131,7 @@ pub fn run(file: &str, words: &[&str]) -> Outcome {
         ["fix", ref numbers @ ..] => return fix(&mut board, numbers, options.out.unwrap_or(file)),
         _ => return Err(format!("ecad flex can't do: {}. See ecad help", words.join(" ")).into()),
     };
-    plan.notes.iter().for_each(|n| println!("{n}"));
+    plan.notes.iter().for_each(|n| println!("{}", n.english()));
     board.edit(plan.label, |e| plan.apply(e))?;
     let _ = save(&mut board, options.out.unwrap_or(file))?;
     show(&board, false).map(|_| ExitCode::SUCCESS)
@@ -167,7 +167,7 @@ fn names_in(words: &[&str]) -> Vec<String> {
 
 fn named<'a>(flex: &'a Flex, name: &str) -> Result<Item<'a>, String> {
     let is_it = |n: String| n.eq_ignore_ascii_case(name.trim());
-    let area = flex.areas.iter().find(|a| is_it(a.name())).and_then(|a| Some(Item::Area(a, a.node?)));
+    let area = flex.areas.iter().find(|a| is_it(a.name().into())).and_then(|a| Some(Item::Area(a, a.node?)));
     let bend = || flex.bends.iter().find(|b| is_it(b.name())).map(Item::Bend);
     let plate = || flex.stiffeners.iter().find(|s| is_it(s.name())).map(Item::Stiffener);
     area.or_else(bend).or_else(plate).ok_or(format!("there is no {name} on this board"))
@@ -175,11 +175,11 @@ fn named<'a>(flex: &'a Flex, name: &str) -> Result<Item<'a>, String> {
 
 fn change(board: &Board, flex: &Flex, name: &str, o: &Options) -> Result<Plan, String> {
     match named(flex, name)? {
-        Item::Area(area, _) if let (true, Some(is_hatched)) = (o.layers.is_empty(), o.is_hatched) => ecad_flex::hatch_area(area, is_hatched),
+        Item::Area(area, _) if let (true, Some(is_hatched)) = (o.layers.is_empty(), o.is_hatched) => ecad_flex::hatch_area(area, is_hatched).map_err(String::from),
         Item::Area(..) if o.layers.is_empty() => {
             Err(format!("say which layers go on through {name}, as in --layers In1.Cu,In2.Cu, or how its copper is, --hatched or --solid"))
         }
-        Item::Area(area, _) => ecad_flex::set_area(board, flex, area, &o.layers),
+        Item::Area(area, _) => ecad_flex::set_area(board, flex, area, &o.layers).map_err(String::from),
         Item::Bend(b) => Ok(ecad_flex::set_bend(flex, b, o.way(b.way))),
         Item::Stiffener(s) => {
             let (material, thickness) = (o.material.unwrap_or(s.material), o.thickness.unwrap_or(s.thickness));
@@ -195,7 +195,7 @@ fn tracks(board: &Board, flex: &Flex, names: &[&str]) -> Result<Plan, String> {
     let areas: Vec<usize> = flex.areas.iter().enumerate().filter(|(_, a)| a.node.is_some_and(is_meant)).map(|(i, _)| i).collect();
     let is_in = |b: &Bend| is_meant(b.node) || b.area.is_some_and(|a| areas.contains(&a));
     let bends: Vec<usize> = flex.bends.iter().enumerate().filter(|(_, b)| is_in(b)).map(|(i, _)| i).collect();
-    ecad_flex::lay_tracks(board, &bends, &areas)
+    ecad_flex::lay_tracks(board, &bends, &areas).map_err(String::from)
 }
 
 /// Puts right what can be put right without asking, or only what has these numbers in the list.
@@ -211,7 +211,7 @@ fn fix(board: &mut Board, numbers: &[&str], out: &str) -> Outcome {
     for f in all {
         let Some(r) = &f.repair else {
             if !wanted.is_empty() {
-                println!("only you can put this right: {}", f.text);
+                println!("only you can put this right: {}", f.text.english());
             }
             continue;
         };
@@ -222,13 +222,13 @@ fn fix(board: &mut Board, numbers: &[&str], out: &str) -> Outcome {
         let plan = match repair(board, r) {
             Ok(plan) => plan,
             Err(why) => {
-                println!("{} is not possible: {why}", r.title());
+                println!("{} is not possible: {}", r.title(), why.english());
                 continue;
             }
         };
-        plan.notes.iter().for_each(|n| println!("{n}"));
+        plan.notes.iter().for_each(|n| println!("{}", n.english()));
         board.edit(plan.label, |e| plan.apply(e))?;
-        println!("{}: {}", r.title(), f.text);
+        println!("{}: {}", r.title(), f.text.english());
         count += 1;
     }
     if count == 0 {
@@ -292,7 +292,7 @@ fn show(board: &Board, as_json: bool) -> Outcome {
         let layers: Vec<String> = a.kept.iter().map(|l| l.name()).collect();
         let thick = a.layup.as_ref().map_or(String::new(), |l| format!(", {} mm thick", format_mm(l.thickness / 1_000 * 1_000)));
         let good = a.limits(false).map_or(String::new(), |l| format!(", good for bends of {} mm and more", length(l.round())));
-        println!("{}\t{} {}{thick}{good}", a.name(), layers.join(" "), if layers.len() == 1 { "goes on" } else { "go on" });
+        println!("{}\t{} {}{thick}{good}", a.name().english(), layers.join(" "), if layers.len() == 1 { "goes on" } else { "go on" });
     }
     for b in &flex.bends {
         println!("{}\t{}, takes {} mm of the board", b.name(), full(b), length(b.width));
@@ -314,7 +314,7 @@ fn full(b: &Bend) -> Way {
 pub fn tell(found: &[Fault]) {
     for (i, f) in found.iter().enumerate() {
         let repair = if f.repair.is_some() { ". `fix` puts it right" } else { "" };
-        println!("{} {}: {}{repair}", i + 1, f.severity.name(), f.text);
+        println!("{} {}: {}{repair}", i + 1, f.severity.name(), f.text.english());
     }
 }
 
@@ -322,7 +322,7 @@ pub fn fault_json(f: &Fault) -> Value {
     json!({
         "kind": f.kind.key(),
         "severity": f.severity.name(),
-        "message": f.text,
+        "message": f.text.english(),
         "at": { "x": f64::from(f.at.x) * 1e-6, "y": f64::from(f.at.y) * 1e-6 },
         "repair": f.repair.as_ref().map(|r| r.title()),
     })
@@ -335,7 +335,7 @@ fn to_json(flex: &Flex, found: &[Fault], touching: &[(Severity, String, Pt)]) ->
     json!({
         "is_flexible_all_over": flex.is_whole,
         "areas": flex.areas.iter().map(|a| json!({
-            "name": a.name(),
+            "name": a.name().english(),
             "layers": a.kept.iter().map(|l| l.name()).collect::<Vec<_>>(),
             "thickness": a.layup.as_ref().map(|l| mm(l.thickness)),
             "good_radius": a.limits(false).map(|l| mm(l.round())),

@@ -1,5 +1,6 @@
 //! A chip beside a regulator runs from it, if the voltage fits: its supply pins get the name of the output.
 
+use ecad_say::{Said, say};
 use crate::place::{At, Drawer, Thing, Tip, UP, power_name, steps, symbol, tip_box};
 use crate::room::{Room, STEP, Shape, on};
 use crate::view::{Kind, Pin};
@@ -21,8 +22,8 @@ pub struct Runs {
 }
 
 /// `U2 runs from U1 (3.3 V)`, or nothing.
-pub fn words(runs: &[Runs]) -> String {
-    let mut out = String::new();
+pub fn words(runs: &[Runs]) -> Said {
+    let mut out = Vec::new();
     let mut said: Vec<&str> = Vec::new();
     for r in runs {
         if said.contains(&r.from.as_str()) {
@@ -35,15 +36,17 @@ pub fn words(runs: &[Runs]) -> String {
                 chips.push(&c.chip);
             }
         }
-        let gap = if out.is_empty() { "" } else { ". " };
         let (last, first) = chips.split_last().map_or(("", &[][..]), |(l, f)| (*l, f));
-        let all = if first.is_empty() { format!("{last} runs") } else { format!("{} and {last} run", first.join(", ")) };
-        out += &format!("{gap}{all} from {} ({} V)", r.from, r.volts);
-        if let Some((other, volts)) = r.or.first() {
-            out += &format!(", though {other} ({volts} V) fits too");
-        }
+        let what = match first {
+            [] => say!("{last} runs from {} ({} V)", r.from, r.volts),
+            _ => say!("{} and {last} run from {} ({} V)", first.join(", "), r.from, r.volts),
+        };
+        out.push(match r.or.first() {
+            Some((other, volts)) => say!("{what}, though {other} ({volts} V) fits too"),
+            None => what,
+        });
     }
-    out
+    Said::join(out, ". ")
 }
 
 /// What is planned so far, to go back to.

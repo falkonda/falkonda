@@ -479,7 +479,7 @@ impl App {
 fn placed(name: &str, put: Put) -> (Vec<usize>, Option<NodeId>, Said) {
     let count = put.parts.len();
     let placed = say!("Placed {name} with {count} part|Placed {name} with {count} parts");
-    let runs = Said::known(ecad_helper::rail::words(&put.runs));
+    let runs = ecad_helper::rail::words(&put.runs);
     let back = say!("Ctrl Z takes it back");
     (put.changed, Some(put.symbol), Said::join([placed, runs, back], ". "))
 }

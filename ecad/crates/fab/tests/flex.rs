@@ -11,7 +11,7 @@ fn mm(x: i32, y: i32) -> Pt {
     pt(x * 1_000_000, y * 1_000_000)
 }
 
-fn take(board: &mut Board, plan: Result<Plan, String>) {
+fn take(board: &mut Board, plan: Result<Plan, impl std::fmt::Debug>) {
     let plan = plan.unwrap();
     board.edit(plan.label, |e| plan.apply(e)).unwrap();
 }
