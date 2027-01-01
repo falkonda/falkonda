@@ -9,12 +9,14 @@ on:
   pull_request:
     paths: *paths
   workflow_dispatch:
+  # before a release is made, with the tests on Windows that a pull request leaves out
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: boards-${{ github.ref }}
+  group: boards-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
