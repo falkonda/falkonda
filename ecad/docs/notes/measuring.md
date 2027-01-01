@@ -47,7 +47,7 @@ is a calculation of its maker and no measurement.
 
 ## Tried on 100 boards of others
 
-The list of `strangers-boards.md`, 1 January 2027: no crash, the slowest took 5 seconds. On 16 of them something is measured, 58 inputs in all: 4 are not understood, one always
+The list of `strangers-boards.md`, 1 January 2027: no crash, the slowest took 6 seconds. On 11 of them something is measured, 59 inputs in all. 4 more are not understood, one always
 reads the same number. Nobody measured these boards, so that only shows that the answers make sense.
 
 ## Traps
