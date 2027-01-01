@@ -48,10 +48,49 @@ impl Finder {
         found
     }
 
+    /// Our own model of a footprint such as `Package_SO:SOIC-8_3.9x4.9mm_P1.27mm`, which fits it exactly, metal below included.
+    /// `models` are those that it names. If somebody chose another part than its library did, there is none.
+    pub(crate) fn own(&mut self, lib_id: &str, models: &[&str]) -> Option<Source> {
+        let (library, name) = lib_id.split_once(':')?;
+        // Holes below the part and larger pads change nothing about it.
+        let name = ["_ThermalVias", "_Pad", "_HandSold", "_Handsold"].iter().fold(name, |n, end| n.split(end).next().unwrap_or(n)).replace("_LongPads", "");
+        let first = |n: &str| n.split('_').next().unwrap_or(n).replace("-1EP", "").to_lowercase();
+        let is_usual = |m: &&str| {
+            let m = m.replace('\\', "/");
+            let (folder, own) = m.rsplit_once('/').unwrap_or(("", &m));
+            (folder.contains("3DMODEL_DIR") || folder.contains("KISYS3DMOD")) && first(own.rsplit_once('.').map_or(own, |n| n.0)) == first(&name)
+        };
+        if models.len() > 1 || !models.iter().all(is_usual) {
+            return None;
+        }
+        if let Some(i) = ours(&format!("{library}.3dshapes/{name}")) {
+            return Some(Source::Own(i));
+        }
+        let path = format!("${{KICAD10_3DMODEL_DIR}}/{library}.3dshapes/{name}.step");
+        if let Some(found) = self.known.get(&path) {
+            return found.clone();
+        }
+        let found = self.places.path(&path).filter(|p| p.is_file()).map(Source::File);
+        self.known.insert(path, found.clone());
+        found
+    }
+
     /// Files come first, as they may be newer or changed. The program's own models are there when
     /// KiCad's are not.
     fn look(&mut self, name: &str) -> Option<Source> {
-        self.file(name).map(Source::File).or_else(|| built_in(name).map(Source::BuiltIn))
+        // From KiCad's library: ours are better than the files there.
+        if ["3DMODEL_DIR}/", "KISYS3DMOD}/"].iter().any(|k| name.contains(k))
+            && let Some((own, _)) = name.rsplit_once('.')
+            && let Some((_, own)) = own.split_once("}/")
+            && let Some(i) = ours(own)
+        {
+            return Some(Source::Own(i));
+        }
+        self.file(name).map(Source::File).or_else(|| {
+            let i = built_in(name)?;
+            // By an old name, or from a folder that is not here.
+            Some(ecad_models::built_in().names().nth(i).and_then(ours).map_or(Source::BuiltIn(i), Source::Own))
+        })
     }
 
     fn file(&mut self, name: &str) -> Option<PathBuf> {
@@ -121,6 +160,12 @@ impl Finder {
     }
 }
 
+/// The model that our scripts drew under this name, such as `Package_SO.3dshapes/SOIC-8_3.9x4.9mm_P1.27mm`.
+fn ours(name: &str) -> Option<usize> {
+    static KNOWN: OnceLock<HashMap<&str, usize>> = OnceLock::new();
+    KNOWN.get_or_init(|| ecad_models::own().names().enumerate().map(|(i, n)| (n, i)).collect()).get(name).copied()
+}
+
 /// The program's own model of this name, also if it has moved to another library.
 fn built_in(name: &str) -> Option<usize> {
     static KNOWN: OnceLock<HashMap<String, Vec<(&str, usize)>>> = OnceLock::new();
@@ -157,7 +202,8 @@ mod tests {
         let board = Board::parse("(kicad_pcb (version 20240108))").unwrap();
         let mut finder = Finder::default();
         let mut find = |name: &str| match finder.find(&board, board.doc.root(), name) {
-            Some(Source::BuiltIn(i)) => ecad_models::built_in().names().nth(i),
+            // Ours go before KiCad's.
+            Some(Source::Own(i)) => ecad_models::own().names().nth(i),
             _ => None,
         };
         let r = Some("Resistor_SMD.3dshapes/R_0603_1608Metric");
@@ -167,6 +213,23 @@ mod tests {
         assert_eq!(find("/home/me/R_0603_1608Metric.step"), None);
         assert_eq!(find("${KICAD10_3DMODEL_DIR}/Resistor_SMD.3dshapes/R_0604.step"), None);
         assert_eq!(find(""), None);
+    }
+
+    #[test]
+    fn ours_belong_to_their_footprints() {
+        let mut finder = Finder::default();
+        let mut own = |id: &str, models: &[&str]| match finder.own(id, models) {
+            Some(Source::Own(i)) => ecad_models::own().names().nth(i),
+            _ => None,
+        };
+        let qfn = own("Package_DFN_QFN:QFN-16-1EP_3x3mm_P0.5mm_EP1.7x1.7mm_ThermalVias", &[]);
+        assert_eq!(qfn, Some("Package_DFN_QFN.3dshapes/QFN-16-1EP_3x3mm_P0.5mm_EP1.7x1.7mm"));
+        let r = Some("Resistor_SMD.3dshapes/R_0603_1608Metric");
+        assert_eq!(own("Resistor_SMD:R_0603_1608Metric_Pad0.98x0.95mm_HandSolder", &[]), r);
+        assert_eq!(own("Resistor_SMD:R_0603_1608Metric", &["${KICAD9_3DMODEL_DIR}/Resistor_SMD.3dshapes/R_0603_1608Metric.wrl"]), r);
+        // Somebody chose another one.
+        assert_eq!(own("Resistor_SMD:R_0603_1608Metric", &["${KIPRJMOD}/special.step"]), None);
+        assert_eq!(own("Mine:R_0603_1608Metric", &[]), None);
     }
 
     #[test]

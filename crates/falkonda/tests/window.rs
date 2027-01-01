@@ -77,8 +77,6 @@ fn the_first_page_leads_to_the_lessons_and_to_old_folders() {
     let out = h.go("home; words; click Build your first board; words");
     assert!(says(&out, "Build your first board") && says(&out, "Bring over a folder"), "{out}");
     assert!(says(&out, "Circuit boards"), "{out}");
-    let out = h.go("home; click Board from a list; wait 300; words");
-    assert!(out.contains("What shall it have") || says(&out, "Make the board"), "{out}");
 }
 
 // Windows shows a box as well, which waits for a click.

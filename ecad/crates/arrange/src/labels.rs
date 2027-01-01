@@ -94,9 +94,9 @@ pub fn letters(text: &str) -> Option<&str> {
 
 /// How far apart two boxes are, in millimetres. Nothing if they touch.
 pub fn gap(a: &Rect, b: &Rect) -> f64 {
-    let out = |lies: i32| f64::from(lies.max(0)) / f64::from(MM);
-    let x = out(a.min.x - b.max.x).max(out(b.min.x - a.max.x));
-    let y = out(a.min.y - b.max.y).max(out(b.min.y - a.max.y));
+    let out = |from: Nm, to: Nm| (f64::from(from) - f64::from(to)).max(0.0) / f64::from(MM);
+    let x = out(a.min.x, b.max.x).max(out(b.min.x, a.max.x));
+    let y = out(a.min.y, b.max.y).max(out(b.min.y, a.max.y));
     x.hypot(y)
 }
 

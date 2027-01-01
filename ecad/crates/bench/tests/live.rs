@@ -3,7 +3,7 @@
 mod common;
 
 use common::{part, two};
-use ecad_bench::{Doing, Drive, Likeness, Told, Touch, read_firmware};
+use ecad_bench::{Doing, Drive, Likeness, Told, Knob, Touch, read_firmware};
 
 #[path = "common/table.rs"]
 mod table;
@@ -1135,7 +1135,8 @@ fn a_dial_turns_in_steps_both_ways() {
         resistor("R3", "10k", "+5V", "/PRESS"),
     ]);
     t.run(0.01);
-    let (dial, button) = (t.hand(Touch::Dial), t.hand(Touch::Button));
+    let (dial, button) = (t.hand(Touch::Knob), t.hand(Touch::Button));
+    assert!(t.live.hands()[dial].knob == Knob::Dial);
     assert!(t.volts("/A") > 4.9 && t.volts("/B") > 4.9);
     // Three steps to the right, then one to the left.
     for (value, steps, first) in [(0.65, 3, true), (0.6, 1, false)] {
@@ -1165,7 +1166,8 @@ fn light_falls_on_a_photoresistor() {
         two("OptoDevice:R_LDR_5.0x4.1mm_P3mm_Vertical", "R1", "GL5528", "+5V", "/L"),
         resistor("R2", "10k", "/L", "GND"),
     ]);
-    let light = t.hand(Touch::Light);
+    let light = t.hand(Touch::Knob);
+    assert!(t.live.hands()[light].knob == Knob::Light);
     t.run(0.01);
     close(t.volts("/L"), 5.0 * 10.0 / 15.0, 0.02);
     t.live.set(light, 0.0);

@@ -50,6 +50,7 @@ impl Tool {
                 | Lengths
                 | Fanout
                 | Rows
+                | Pattern
                 | Stroke
                 | Line
                 | Arc

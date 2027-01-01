@@ -29,7 +29,7 @@ use crate::icons::Icon;
 use crate::line::Line;
 use crate::theme::{self, Color};
 use crate::ui::{Area, Side, Ui, id, text};
-use ecad_bench::{Hand, Loose, Told, Touch, Wifi, Worn};
+use ecad_bench::{Hand, Knob, Loose, Told, Touch, Wifi, Worn};
 use ecad_board::{Board, Layer, NetId};
 use ecad_geom::{Pt, Rect, pt};
 use run::{Kept, Order, Start, Table};
@@ -381,7 +381,7 @@ fn draw_hand(ui: &mut Ui, area: Area, hand: &Hand, key: Option<&Said>, is_near: 
             let to = if is_on { area.right() - half } else { area.x + half };
             ui.fill(Area::new(to - r, y - r, 2.0 * r, 2.0 * r), r, own);
         }
-        Touch::Knob | Touch::Dial | Touch::Light => {
+        Touch::Knob => {
             ui.frame(area, r, back, edge);
             // From half past seven to half past four.
             let turn = (hand.value as f32 * 270.0 - 135.0).to_radians();
@@ -409,8 +409,8 @@ fn says(doc: &Document, hand: &Hand, key: Option<&Said>) -> Said {
         Touch::Switch if is_on => say!("Open {name}"),
         Touch::Switch => say!("Close {name}"),
         Touch::Choice => say!("Switch {name}"),
-        Touch::Knob | Touch::Dial => say!("Turn {name}: {:.0} %", hand.value * 100.0),
-        Touch::Light => say!("Light on {name}: {:.0} %", hand.value * 100.0),
+        Touch::Knob if hand.knob == Knob::Light => say!("Light on {name}: {:.0} %", hand.value * 100.0),
+        Touch::Knob => say!("Turn {name}: {:.0} %", hand.value * 100.0),
         Touch::Plug if is_on => say!("Pull out {name}"),
         Touch::Plug => say!("Plug in {name}"),
     }
@@ -638,7 +638,7 @@ impl App {
             }
             match hand.touch {
                 Touch::Button => live.hold(&doc, i, r.held, r.clicked),
-                Touch::Knob | Touch::Dial | Touch::Light => {
+                Touch::Knob => {
                     if r.hovered {
                         live.knob = Some(i);
                     }

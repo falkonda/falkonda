@@ -18,7 +18,7 @@ empties.
 
 You say what the board shall do, and Falkonda makes all of it. You need not draw anything.
 
-1. Click **Board from a list** on the first page, or *File → New board from a list*.
+1. Click **Board from a list** on the first page for circuit boards, or *File → New board from a list*.
 2. Tick what you want: a processor, a battery, sensors, a display, buttons, motors. Or type it:
    `ESP32, USB-C, battery with charger, temperature, small display, two buttons`. On the right stands what comes along by
    itself, and what you have to know.

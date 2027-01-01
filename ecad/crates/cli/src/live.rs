@@ -2,7 +2,7 @@
 
 use crate::bench::{hertz, known, seconds, table, volts};
 use ecad_bench::{
-    Bench, Doing, Drive, Hand, Heard, Joins, Likeness, Live, Loose, Mark, Processor, STEPS, Screen, Settings, Sort, State, Told, Touch, Trace,
+    Bench, Doing, Drive, Hand, Heard, Joins, Knob, Likeness, Live, Loose, Mark, Processor, STEPS, Screen, Settings, Sort, State, Told, Touch, Trace,
     Turning, Visit, Wifi, Wireless, Work, typed, amps, programs_near, Lack, Program, RATE, three, together,
 };
 use ecad_board::{Board, NetId};
@@ -54,7 +54,7 @@ impl Names<'_> {
             }
             None => h.net.is_some_and(|n| self.board.nets[n.0 as usize] == *name),
         };
-        let fits = |h: &Hand| is_it(h) && matches!(h.touch, Touch::Knob | Touch::Dial | Touch::Light) == turns;
+        let fits = |h: &Hand| is_it(h) && (h.touch == Touch::Knob) == turns;
         let found = hands.iter().position(fits).or_else(|| hands.iter().position(is_it));
         found.ok_or_else(|| format!("{name} is nothing to press, switch, turn or plug in"))
     }
@@ -652,9 +652,9 @@ pub fn run(file: &str, words: &[&str]) -> crate::Outcome {
             (Touch::Switch, false) => "open".to_owned(),
             (Touch::Choice, true) => "on the second side".to_owned(),
             (Touch::Choice, false) => "on the first side".to_owned(),
+            (Touch::Knob, _) if h.knob == Knob::Dial => format!("at step {:.0} of {STEPS}", h.value * STEPS),
+            (Touch::Knob, _) if h.knob == Knob::Light => format!("in light of {} %, from dark to sun", three(100.0 * h.value)),
             (Touch::Knob, _) => format!("turned to {} %", three(100.0 * h.value)),
-            (Touch::Dial, _) => format!("at step {:.0} of {STEPS}", h.value * STEPS),
-            (Touch::Light, _) => format!("in light of {} %, from dark to sun", three(100.0 * h.value)),
             (Touch::Plug, true) => "plugged in".to_owned(),
             (Touch::Plug, false) => "pulled out".to_owned(),
         };

@@ -14,14 +14,22 @@ pub enum Touch {
     Switch,
     /// Joins its middle to one side (0) or to the other (1).
     Choice,
-    /// Turns from 0 to 1, clockwise.
+    /// Goes from 0 to 1, clockwise if it turns. [`Knob`] says what it is.
     Knob,
-    /// Turns without an end, in steps: `STEPS` of them from 0 to 1, clockwise.
+    /// A cable or battery. 1 is plugged in.
+    Plug,
+}
+
+/// What goes from 0 to 1.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Knob {
+    /// A potentiometer.
+    #[default]
+    Turns,
+    /// Turns without an end, in steps: [`STEPS`] of them from 0 to 1.
     Dial,
     /// How much light falls on it, from the dark (0) to the sun (1).
     Light,
-    /// A cable or battery. 1 is plugged in.
-    Plug,
 }
 
 /// Steps of a dial in one turn. In each, both of its contacts close and open once.

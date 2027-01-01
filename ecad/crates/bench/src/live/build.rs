@@ -250,7 +250,7 @@ impl<'a> Plan<'a> {
             _ if h.part.is_some_and(|p| view.part_kind(p) == Kind::Jumper) => 4,
             Touch::Button => 0,
             Touch::Switch | Touch::Choice => 1,
-            Touch::Knob | Touch::Dial | Touch::Light => 2,
+            Touch::Knob => 2,
             Touch::Plug => 3,
         });
         plan
@@ -351,7 +351,7 @@ impl<'a> Plan<'a> {
         let mut long = vec![0.0; count];
         for t in &self.bench.board.tracks {
             if let Some(sum) = long.get_mut(t.net.0 as usize) {
-                *sum += f64::from(t.end.x - t.start.x).hypot(f64::from(t.end.y - t.start.y)) * 1e-7;
+                *sum += (f64::from(t.end.x) - f64::from(t.start.x)).hypot(f64::from(t.end.y) - f64::from(t.start.y)) * 1e-7;
             }
         }
         let all = (0..count as u32).map(NetId).filter(|n| is_quiet[n.0 as usize]);
@@ -516,6 +516,11 @@ impl<'a> Plan<'a> {
         for (k, ([from, to], formula)) in fit.flows.iter().enumerate() {
             let formula = write(formula, fit.on.map_or(wired::Span { high: None, low: None }, |on| on.0));
             let (from, to) = (&nodes[*from], &nodes[*to]);
+            // Instead of the usual current there.
+            let own = self.bench.elements.iter().enumerate();
+            let usual = own.filter(|(_, e)| e.part == part && matches!(e.does, Does::Load { .. }) && self.node(e.ends[0]) == *from);
+            let usual: Vec<usize> = usual.map(|e| e.0).collect();
+            self.without.extend(usual);
             // No more than there is room for.
             let _ = writeln!(self.text, "Bw{part}c{k} {from} {to} I=min(max(0,{formula}),max(0,v({from},{to}))/20)");
         }
@@ -1194,7 +1199,7 @@ impl<'a> Plan<'a> {
             });
             let handle = |touch, value, moves| Handle { part: Some(part), touch, place: None, net: None, value, moves };
             let place = button.map(|_| 1);
-            self.handles.push(Handle { place, ..handle(Touch::Dial, 0.5, Moves::Steps(outputs, 0.0)) });
+            self.handles.push(Handle { place, ..handle(Touch::Knob, 0.5, Moves::Steps(outputs, 0.0)) });
             if let Some([one, other]) = button {
                 let (one, other) = (self.at(one), self.at(other));
                 let output = self.output(&one, Some((&other, CONTACT, 0)), None, Drive::Off);
@@ -1252,7 +1257,7 @@ impl<'a> Plan<'a> {
         let own: Vec<_> = own.collect();
         if let (&[(i, _)], true) = (&own[..], crate::stand::feels_light(&self.view, part)) {
             let element = self.elements.at(&format!("r{i}"));
-            return self.handles.push(Handle { part: Some(part), touch: Touch::Light, place: None, net: None, value: 0.5, moves: Moves::Lit(element) });
+            return self.handles.push(Handle { part: Some(part), touch: Touch::Knob, place: None, net: None, value: 0.5, moves: Moves::Lit(element) });
         }
         let &[(a, first), (b, second)] = &own[..] else { return };
         let (Does::Resistor { ohms: x }, Does::Resistor { ohms: y }) = (first.does, second.does)

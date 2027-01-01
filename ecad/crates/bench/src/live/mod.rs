@@ -28,7 +28,7 @@ pub use ecad_air::Settings as Wifi;
 pub use near::{Address, Adjust, Beside, Nearby, Phone, Service, Stage, Tap, Value, typed};
 pub use ecad_air::handset::Kind as BlueKind;
 pub use find::{is_program, programs_near};
-pub use hands::{STEPS, Touch};
+pub use hands::{Knob, STEPS, Touch};
 pub(crate) use wired::is_known as is_wired;
 pub use mark::{Likeness, Mark};
 pub use motor::{Sort, Turning};
@@ -87,6 +87,8 @@ pub struct Hand {
     /// By its place in [`ecad_roles::Roles::parts`].
     pub part: Option<u32>,
     pub touch: Touch,
+    /// What it is, if it is a knob.
+    pub knob: Knob,
     /// Which one it is, from 1 on, if a part has several.
     pub place: Option<u32>,
     /// The supply that comes in there.
@@ -504,6 +506,11 @@ impl Live {
         let of = |h: &Handle| Hand {
             part: h.part,
             touch: h.touch,
+            knob: match h.moves {
+                Moves::Steps(..) => Knob::Dial,
+                Moves::Lit(_) => Knob::Light,
+                _ => Knob::Turns,
+            },
             place: h.place,
             net: h.net,
             value: h.value,

@@ -79,7 +79,7 @@ pub use lost::{Along, Lost, color as color_of_loss, marks};
 pub use ecad_mcu::{Firmware, open as open_firmware, read as read_firmware};
 pub use live::{
     Heard, RATE, together,
-    Doing, Drive, Edge, Feel, Hand, Light, Likeness, Live, Loose, Mark, Processor, STEPS, Screen, Sort, Told, Touch, Trace, Turning, Worn,
+    Doing, Drive, Edge, Feel, Hand, Knob, Light, Likeness, Live, Loose, Mark, Processor, STEPS, Screen, Sort, Told, Touch, Trace, Turning, Worn,
     work_of, Burden, Shaft, Joins, Own, Address, Adjust, Beside, BlueKind, Nearby, Phone, Service, Stage, Tap, Value, typed, Visit, Wifi, Wireless,
     is_program, programs_near, Lack, Program, Python, Script, is_python, program_changed,
 };
@@ -332,6 +332,8 @@ impl<'a> Bench<'a> {
                 *volts = (above - at(e.ends[1]).unwrap_or(0.0)).abs().max(0.5);
             }
         }
+        // Last, as what hangs on them is no supply that somebody has to bring.
+        b.sinks();
         let Builder { elements, parts, off, heat, sets, gated, .. } = b;
         Bench {
             board,

@@ -7,7 +7,9 @@ use crate::stand::{Builder, is_supply};
 use crate::view::{Rails, View, is_called};
 use ecad_board::NetId;
 use ecad_roles::{Kind, NetKind, PadRef};
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
+
+type Loads = HashMap<NetId, (usize, f64)>;
 
 /// Where power comes from.
 #[derive(Clone, PartialEq, Debug)]
@@ -43,16 +45,23 @@ const WIRES: f64 = 0.4;
 /// That of a cell with its contacts and what is inside.
 const CELL: f64 = 0.08;
 
+/// How many loads each net has, and what they take together.
+fn loads(b: &Builder) -> Loads {
+    let mut out = Loads::new();
+    for e in &b.elements {
+        if let (Does::Load { normal, .. }, Some(net)) = (&e.does, e.ends[0].net(&b.view)) {
+            let sum = out.entry(net).or_default();
+            *sum = (sum.0 + 1, sum.1 + *normal);
+        }
+    }
+    out
+}
+
 /// The rails that an element passes power between, and whether it does so both ways.
-fn passes(b: &Builder, rails: &Rails, e: &Element) -> Option<(u32, u32, bool)> {
+fn passes(b: &Builder, loads: &Loads, rails: &Rails, e: &Element) -> Option<(u32, u32, bool)> {
     let is_pin = |end: End, ohms: f64| {
         let Some(net) = end.net(&b.view).filter(|&n| b.view.on(n).len() <= 5) else { return false };
-        let takes = b.elements.iter().filter(|e| e.ends[0].net(&b.view) == Some(net));
-        let takes = takes.filter_map(|e| match e.does {
-            Does::Load { normal, .. } => Some(normal),
-            _ => None,
-        });
-        let (count, amps) = takes.fold((0, 0.0), |sum, amps| (sum.0 + 1, sum.1 + amps));
+        let (count, amps) = loads.get(&net).copied().unwrap_or_default();
         count > 0 && (b.view.roles.kind(net) == NetKind::Signal || amps * ohms < LOSES)
     };
     let (from, to, is_both) = match e.does {
@@ -75,7 +84,8 @@ fn passes(b: &Builder, rails: &Rails, e: &Element) -> Option<(u32, u32, bool)> {
 
 /// Rails that get power from others that have it.
 fn spread(b: &Builder, rails: &Rails, fed: &mut BTreeSet<u32>) {
-    let ways: Vec<_> = b.elements.iter().filter_map(|e| passes(b, rails, e)).collect();
+    let loads = loads(b);
+    let ways: Vec<_> = b.elements.iter().filter_map(|e| passes(b, &loads, rails, e)).collect();
     loop {
         let before = fed.len();
         for &(from, to, is_both) in &ways {
@@ -227,12 +237,13 @@ struct Behind {
 
 fn behind(b: &Builder, rails: &Rails, rail: u32) -> Behind {
     let v = &b.view;
+    let loads = loads(b);
     let ways: Vec<_> = b
         .elements
         .iter()
         .filter_map(|e| {
             let is_regulator = matches!(e.does, Does::Linear { .. } | Does::Switching { .. });
-            passes(b, rails, e).filter(|_| !is_regulator)
+            passes(b, &loads, rails, e).filter(|_| !is_regulator)
         })
         .collect();
     let mut found = BTreeSet::from([rail]);
@@ -427,8 +438,9 @@ impl Builder<'_> {
             Does::Resistor { ohms } => !(10.0..=PASSES).contains(&ohms),
             _ => !matches!(e.does, Does::Bipolar { .. }),
         };
+        let loads = loads(self);
         let ways: Vec<_> =
-            self.elements.iter().filter(brings).filter_map(|e| passes(self, rails, e)).collect();
+            self.elements.iter().filter(brings).filter_map(|e| passes(self, &loads, rails, e)).collect();
         // Modules take power through their connectors, but bring none.
         let takes = |part: u32| {
             self.elements.iter().any(|e| e.part == part && !matches!(e.does, Does::Source { .. }))

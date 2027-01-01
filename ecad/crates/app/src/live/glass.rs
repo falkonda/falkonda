@@ -301,7 +301,7 @@ impl App {
             }
             let own = doc.body(*part);
             // A module on a row of pins hangs over the board, who knows to which side.
-            let least = (own.max.x - own.min.x).min(own.max.y - own.min.y);
+            let least = own.max.x.saturating_sub(own.min.x).min(own.max.y.saturating_sub(own.min.y));
             if least < NARROW {
                 continue;
             }
@@ -325,7 +325,7 @@ pub(super) fn up_of(doc: &Document, part: u32, is_back: bool, screen: &Screen) -
     let mm = |v: i32| v as f32 * 1e-6;
     edge_up(doc, part, screen, |r| {
         let x = if is_back { -r.max.x } else { r.min.x };
-        Area::new(mm(x), mm(r.min.y), mm(r.max.x - r.min.x), mm(r.max.y - r.min.y))
+        Area::new(mm(x), mm(r.min.y), mm(r.max.x.saturating_sub(r.min.x)), mm(r.max.y.saturating_sub(r.min.y)))
     })
 }
 

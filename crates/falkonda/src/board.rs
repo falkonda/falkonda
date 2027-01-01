@@ -44,11 +44,11 @@ impl Maker for Boards {
         Box::new(Board::new(self.around.clone(), p, new, self.look, ring))
     }
     fn shown(&mut self) { ecad_app::start::shown(); }
-    fn starts(&self) -> Vec<(&'static str, &'static str)> { vec![("play", "Build your first board"), ("list", "Board from a list"), ("import", "Bring over a folder")] }
+    fn starts(&self) -> Vec<(&'static str, &'static str)> { vec![("play", "Build your first board"), ("import", "Bring over a folder")] }
     fn start(&mut self, i: usize, ring: Arc<dyn Fn() + Send + Sync>) -> Box<dyn Guest> {
         // without a file it shows what one can learn with, and all other ways to begin
         let mut b = Board::new(self.around.clone(), None, false, self.look, ring);
-        match i { 1 => b.desk.app.run(Command::Listed), 2 => b.desk.app.run(Command::Bring), _ => {} }
+        if i == 1 { b.desk.app.run(Command::Bring); }
         Box::new(b)
     }
     fn recent(&self) -> Box<dyn FnOnce() -> Vec<Old> + Send> {

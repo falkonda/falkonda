@@ -127,7 +127,7 @@ fn crossing(e: &Segment, slope: f64, offset: f64) -> Option<Pt> {
     }
     if dx as f64 * slope - dy as f64 == 0.0 {
         let miss = (e.a.y as f64 - (slope * e.a.x as f64 + offset)).abs();
-        return (miss < 0.5).then(|| pt((e.a.x + e.b.x) / 2, (e.a.y + e.b.y) / 2));
+        return (miss < 0.5).then(|| pt(e.a.x.midpoint(e.b.x), e.a.y.midpoint(e.b.y)));
     }
     let t = (slope * e.a.x as f64 + offset - e.a.y as f64) / (dy as f64 - slope * dx as f64);
     let on = |a: Nm, d: i64| round(a as f64 + t * d as f64);
@@ -159,7 +159,7 @@ fn lines(area: &PolySet, slope: f64, spacing: Nm) -> Vec<(Pt, Pt)> {
             hits.sort_by_key(|p| std::cmp::Reverse(p.x));
         }
         for w in hits.windows(2).filter(|w| w[0] != w[1]) {
-            let middle = pt((w[0].x + w[1].x) / 2, (w[0].y + w[1].y) / 2);
+            let middle = pt(w[0].x.midpoint(w[1].x), w[0].y.midpoint(w[1].y));
             if area.distance_sq(&Segment { a: middle, b: middle }) <= 1 {
                 out.push((w[0], w[1]));
             }
