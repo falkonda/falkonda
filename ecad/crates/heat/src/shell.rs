@@ -61,6 +61,11 @@ pub struct Skin {
     pub sees: [u32; 4],
     /// Outside: nothing takes warmth here, as it lies on a table.
     pub is_shut: bool,
+    /// It belongs to another board in the case, so nobody counts it as the outside of the case.
+    pub is_other: bool,
+    /// The lump on the other side of the air before it, if one of the two belongs to another board. [`NONE`] between walls
+    /// of the case, which are as warm as each other.
+    pub near: u32,
 }
 
 /// Openings at one height.
@@ -100,6 +105,8 @@ pub struct Shell {
     pub front: f64,
     /// How high the board is if it stands, in metres.
     pub stands: f64,
+    /// Watts that something else makes in lumps, such as another board in the same case.
+    pub heats: Vec<(u32, f64)>,
 }
 
 /// What became of a case.
@@ -293,6 +300,11 @@ impl Shell {
             let warmer = rise[node] - rise[inside];
             let own = together(moves(s.up, warmer, s.long) * turns(s.gap, warmer), blown(s.long, self.blows));
             out.links.push((node as u32, inside as u32, row(a * own, s.passes)));
+            if s.near != NONE && s.gap < 100.0 {
+                // Still air passes warmth on as well. The face on the other side counts it too, so each has half.
+                let through = 0.5 * a * AIR / (s.gap.max(ROUGH) * 1e-3);
+                out.links.push((node as u32, n.lump(s.near) as u32, row(through, s.passes)));
+            }
             for &to in s.sees.iter().filter(|t| **t != NONE && **t != s.lump) {
                 // Both ends of a ray count it, so each has half.
                 let to = n.lump(to);
@@ -337,6 +349,7 @@ impl Shell {
 
     /// A first guess of how much warmer everything is, for this many watts.
     pub(crate) fn guess(&self, watts: f64) -> f64 {
+        let watts = watts + self.heats.iter().map(|h| h.1).sum::<f64>();
         let area = self.outer.iter().filter(|s| !s.is_shut).map(|s| s.area).sum::<f64>() * 1e-6;
         watts / (10.0 * area.max(1e-4))
     }
@@ -349,7 +362,7 @@ impl Shell {
             let watts = g * inner;
             out.by_walls += watts;
             let face = air.celsius + inner - if s.passes > 0.0 { watts / s.passes } else { 0.0 };
-            if face > out.touch {
+            if face > out.touch && !s.is_other {
                 (out.touch, out.touch_lump) = (face, s.lump);
             }
         }

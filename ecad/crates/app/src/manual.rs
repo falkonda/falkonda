@@ -7,8 +7,9 @@ macro_rules! pages {
 /// File name and text of each guide, in the order in which someone needs them. `install.md` is left out: it is about
 /// the program for circuit boards alone.
 pub const PAGES: &[(&str, &str)] = pages![
-    "first-board.md", "schematics.md", "parts.md", "place-and-route.md", "routing-rules.md", "check.md", "run.md", "make.md", "flexible-boards.md", "several-boards.md", "compare.md",
-    "import.md", "work-with-an-ai.md", "commands.md", "keys.md"
+    "way-of-a-board.md", "first-board.md", "schematics.md", "bigger-schematics.md", "power-supply.md", "parts.md", "own-parts.md", "import.md", "board-shape.md", "place-and-route.md", "by-hand.md",
+    "routing-rules.md", "flexible-boards.md", "several-boards.md", "check.md", "signals.md", "run.md", "power-and-heat.md", "what-can-go-wrong.md", "compare.md", "make.md", "solder-by-hand.md", "panels.md",
+    "drawings.md", "better-for-the-factory.md", "all-tools.md", "work-with-an-ai.md", "commands.md", "keys.md"
 ];
 
 #[cfg(test)]
@@ -42,7 +43,7 @@ mod tests {
             for f in std::fs::read_dir(folder).unwrap().map(|f| f.unwrap().path()) {
                 match f.extension() {
                     _ if f.is_dir() => read(&f, all),
-                    Some(e) if e == "rs" && !f.ends_with("manual.rs") => *all += &std::fs::read_to_string(&f).unwrap(),
+                    Some(e) if ["rs", "html", "js"].iter().any(|x| e == *x) && !f.ends_with("manual.rs") => *all += &std::fs::read_to_string(&f).unwrap(),
                     _ => {}
                 }
             }
@@ -50,6 +51,8 @@ mod tests {
         let mut all = String::new();
         read(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut all);
         read(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../guide/src"), &mut all);
+        // The page for soldering has buttons of its own.
+        read(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../hand/src"), &mut all);
         all
     }
 
@@ -73,12 +76,26 @@ mod tests {
         assert_eq!(lost, [""; 0]);
     }
 
+    /// Whoever adds a tool or a command says in a guide what it is for.
+    #[test]
+    fn every_tool_and_command_is_in_a_guide() {
+        let all: String = PAGES.iter().map(|p| p.1.replace('\n', " ")).collect();
+        let tools = crate::app::Command::ALL.iter().map(|c| c.name().trim_end_matches('…'));
+        let mut lost: Vec<String> = tools.filter(|n| !all.to_lowercase().contains(&n.to_lowercase())).map(str::to_owned).collect();
+        let help = include_str!("../../cli/src/lib.rs").split_once("const HELP: &str = ").unwrap().1.split_once("\n\";").unwrap().0;
+        let commands = help.lines().filter_map(|l| l.strip_prefix("  ecad ")?.split(' ').next()).filter(|c| c.starts_with(char::is_lowercase));
+        lost.extend(commands.map(|c| format!("ecad {c}")).filter(|c| !all.contains(c.as_str())));
+        lost.dedup();
+        assert_eq!(lost, [""; 0]);
+    }
+
     /// Each key in the guides does something.
     #[test]
     fn the_keys_of_the_guides_are_those_of_the_window() {
         let known: Vec<&str> = crate::app::Command::ALL.iter().map(|c| c.keys()).collect();
         // What is no command, or has a second key.
         let others = ["Esc", "Enter", "Tab"];
+        let of_page = ["↓", "↑", "0", "/"];
         let is_key = |k: &str| {
             let last = k.rsplit(' ').next().unwrap_or(k);
             let first = k.split(' ').next().unwrap_or(k);
@@ -89,7 +106,7 @@ mod tests {
         let mut lost = Vec::new();
         for (file, text) in PAGES {
             let keys = marked(text, "`").into_iter().filter(|k| is_key(k) && !others.contains(k));
-            lost.extend(keys.filter(|k| !known.contains(k)).map(|k| format!("{file}: {k}")));
+            lost.extend(keys.filter(|k| !known.contains(k) && !of_page.contains(k)).map(|k| format!("{file}: {k}")));
         }
         assert_eq!(lost, [""; 0]);
     }

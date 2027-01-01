@@ -149,6 +149,7 @@ impl Desk {
         app.set_prefs(prefs::load());
         app.collection = Some(ecad_collection::ADDRESS.to_owned());
         film::ask_system(app.wants_calm.clone());
+        app.asks_system = true;
         app.kept = Kept::load();
         if let Some(file) = recent::own_file("scripts.json", "XDG_STATE_HOME", ".local/state") {
             app.scripts.load(file);
@@ -303,6 +304,17 @@ impl Desk {
                     };
                     self.ask(dialog, None);
                 }
+                Request::ChooseModel(folder) => {
+                    let dialog = rfd::AsyncFileDialog::new()
+                        .set_title("The model that the maker offers")
+                        .add_filter("Models for SPICE", &crate::maker::endings())
+                        .add_filter("All files", &["*"]);
+                    let dialog = match folder {
+                        Some(folder) => dialog.set_directory(folder),
+                        None => dialog,
+                    };
+                    self.ask(dialog, None);
+                }
                 Request::ChooseDrawing(folder) => {
                     let dialog = rfd::AsyncFileDialog::new()
                         .set_title("A drawing of the case or the board")
@@ -323,6 +335,16 @@ impl Desk {
                     };
                     self.ask(dialog, None);
                 }
+                Request::ChooseBody(folder) => {
+                    let dialog = rfd::AsyncFileDialog::new()
+                        .set_title("A 3D model for the board")
+                        .add_filter("3D models", &["step", "stp", "stpz", "wrl", "STEP", "STP", "WRL"]);
+                    let dialog = match folder {
+                        Some(folder) => dialog.set_directory(folder),
+                        None => dialog,
+                    };
+                    self.ask(dialog, None);
+                }
                 Request::ChooseMeasured(folder) => {
                     let dialog = rfd::AsyncFileDialog::new()
                         .set_title("A file of a network analyzer")
@@ -330,6 +352,16 @@ impl Desk {
                             "Touchstone",
                             &["s1p", "s2p", "s4p", "ts", "S1P", "S2P", "S4P"],
                         );
+                    let dialog = match folder {
+                        Some(folder) => dialog.set_directory(folder),
+                        None => dialog,
+                    };
+                    self.ask(dialog, None);
+                }
+                Request::ChooseSignalModel(folder) => {
+                    let dialog = rfd::AsyncFileDialog::new()
+                        .set_title("The signal model of a chip")
+                        .add_filter("IBIS files and archives", &["ibs", "IBS", "zip", "ZIP"]);
                     let dialog = match folder {
                         Some(folder) => dialog.set_directory(folder),
                         None => dialog,
@@ -375,7 +407,9 @@ impl Desk {
                 }
                 Request::ChooseOther => {
                     let dialog = rfd::AsyncFileDialog::new().set_title("The design to compare with");
-                    self.ask(dialog.add_filter("Boards and schematics", &["kicad_pcb", "kicad_sch"]), None);
+                    let dialog = dialog.add_filter("Boards and schematics", &["kicad_pcb", "kicad_sch"]);
+                    let all = [ecad_formats::FOR_FACTORY, &["art", "pho", "gbx", "GTL", "GBL", "GBR", "TXT", "ART"]].concat();
+                    self.ask(dialog.add_filter("Gerber and drill files, ODB++, or a zip of them", &all).add_filter("All files", &["*"]), None);
                 }
                 Request::NameTable(name) => {
                     let dialog = rfd::AsyncFileDialog::new().set_title("Save the table of parts");
@@ -607,6 +641,8 @@ pub fn translate(event: WindowEvent) -> Option<Event> {
                 MouseButton::Left => input::Button::Left,
                 MouseButton::Middle => input::Button::Middle,
                 MouseButton::Right => input::Button::Right,
+                MouseButton::Back => input::Button::Back,
+                MouseButton::Forward => input::Button::Forward,
                 _ => return None,
             };
             match state {

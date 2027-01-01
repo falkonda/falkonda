@@ -41,7 +41,14 @@ impl Value {
 
 /// Reads the words of a statement. Parentheses and commas separate words, as spaces do.
 pub(crate) fn scan(text: &str) -> Vec<Item> {
-    let mut scanner = Scanner { text, at: 0 };
+    scan_at(text, 0)
+}
+
+/// Lists in lists, of which no model has any.
+const DEEPEST: usize = 20;
+
+fn scan_at(text: &str, depth: usize) -> Vec<Item> {
+    let mut scanner = Scanner { text, at: 0, depth, left: 100_000 + 4 * text.len() };
     let mut items = Vec::new();
     while let Some(item) = scanner.item() {
         items.push(item);
@@ -52,6 +59,9 @@ pub(crate) fn scan(text: &str) -> Vec<Item> {
 struct Scanner<'a> {
     text: &'a str,
     at: usize,
+    depth: usize,
+    /// So much may still be read in vain. In a line of open brackets each word looks like a long expression.
+    left: usize,
 }
 
 fn separates(c: char) -> bool {
@@ -96,15 +106,18 @@ impl<'a> Scanner<'a> {
 
     /// The values after an equals sign.
     fn list(&mut self) -> Value {
-        if self.text[self.at..].starts_with('[') {
+        if self.depth < DEEPEST && self.text[self.at..].starts_with('[') {
             self.at += 1;
             let rest = &self.text[self.at..];
             let end = rest.find(']').unwrap_or(rest.len());
             self.at = (self.at + end + 1).min(self.text.len());
-            let mut values = scan(&rest[..end]).into_iter().map(|item| item.value);
+            let mut values = scan_at(&rest[..end], self.depth + 1).into_iter().map(|item| item.value);
             let mut first = values.next().unwrap_or_else(|| Value::word(""));
             first.more = values.collect();
             return first;
+        }
+        if let Some(numbers) = self.numbers() {
+            return numbers;
         }
         let mut first = self.value();
         loop {
@@ -118,6 +131,22 @@ impl<'a> Scanner<'a> {
             first.more.push(self.value());
         }
         first
+    }
+
+    /// Several numbers in brackets, as in `table=(0 0, 1 2)`.
+    fn numbers(&mut self) -> Option<Value> {
+        let inner = self.text[self.at..].strip_prefix('(')?;
+        let end = inner.find(')')?;
+        let words = || inner[..end].split([' ', '\t', ',']).filter(|word| !word.is_empty());
+        let is_number = |word: &str| number::number(word).is_some_and(|(_, end)| end == word.len());
+        if words().count() < 2 || !words().all(is_number) {
+            return None;
+        }
+        self.at += end + 2;
+        let mut values = words().map(Value::word);
+        let mut first = values.next()?;
+        first.more = values.collect();
+        Some(first)
     }
 
     fn value(&mut self) -> Value {
@@ -136,7 +165,16 @@ impl<'a> Scanner<'a> {
             self.at = from + end;
             return Value::word(&rest[..end]);
         }
-        match Expr::prefix(rest) {
+        if self.left == 0 {
+            self.at = from + end.max(word.len());
+            return Value::word(if word.is_empty() { &rest[..end] } else { word });
+        }
+        let mut work = 0;
+        let found = Expr::prefix_after(rest, &mut work);
+        if !matches!(&found, Ok((_, end)) if *end >= word.len()) {
+            self.left = self.left.saturating_sub(work);
+        }
+        match found {
             Ok((expr, end)) if end >= word.len() => {
                 self.at = from + end;
                 Value { text: rest[..end].to_string(), expr: Ok(expr), more: Vec::new() }

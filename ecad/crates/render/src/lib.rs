@@ -27,6 +27,8 @@ pub struct View {
     pub scale: f64,
     /// Seen from the back.
     pub flipped: bool,
+    /// Quarter turns to the right, after it was flipped.
+    pub turns: u8,
     pub width: u32,
     pub height: u32,
     /// Lines are drawn at least this wide, in pixels. At 0 they have their true width.
@@ -48,7 +50,22 @@ impl View {
         } else {
             pt(mid(area.min.x, area.max.x), mid(area.min.y, area.max.y))
         };
-        View { center, scale, flipped: false, width, height, thinnest: 0.0 }
+        View { center, scale, flipped: false, turns: 0, width, height, thinnest: 0.0 }
+    }
+
+    /// Where a way on the board leads on screen, both of any length.
+    pub fn turned(&self, [x, y]: [f64; 2]) -> [f64; 2] {
+        turned([if self.flipped { -x } else { x }, y], self.turns)
+    }
+}
+
+/// So many quarter turns to the right, as on a screen, where y goes down.
+pub fn turned([x, y]: [f64; 2], turns: u8) -> [f64; 2] {
+    match turns % 4 {
+        0 => [x, y],
+        1 => [-y, x],
+        2 => [-x, -y],
+        _ => [y, -x],
     }
 }
 

@@ -107,7 +107,7 @@ impl Store {
             if !place.is_file() {
                 let mut packed = GzEncoder::new(Vec::new(), Compression::fast());
                 packed.write_all(text)?;
-                put(&place, &packed.finish()?)?;
+                ecad_save::write(&place, packed.finish()?)?;
             }
             names.push((whole(path), place));
         }
@@ -133,7 +133,7 @@ impl Store {
         text += "end\n";
         // The order in which they were kept, whatever the clock of the files says.
         let number = known.iter().filter_map(|v| number(&v.list)).max().map_or(1, |n| n + 1);
-        put(&folder.join(format!("{number:08}.version")), text.as_bytes())?;
+        ecad_save::write(folder.join(format!("{number:08}.version")), text)?;
         thin_out(&folder);
         self.forget_gone();
         Ok(true)
@@ -234,15 +234,6 @@ fn whole(path: &Path) -> PathBuf {
 /// FNV-1a. The names have to be the same in every version of this program.
 fn hash(bytes: &[u8]) -> u64 {
     bytes.iter().fold(0xcbf2_9ce4_8422_2325, |h, b| (h ^ u64::from(*b)).wrapping_mul(0x100_0000_01b3))
-}
-
-/// A whole file or none.
-fn put(path: &Path, text: &[u8]) -> io::Result<()> {
-    let new = path.with_extension("new");
-    let mut file = File::create(&new)?;
-    file.write_all(text)?;
-    file.sync_all()?;
-    fs::rename(new, path)
 }
 
 fn number(list: &Path) -> Option<u64> {

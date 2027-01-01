@@ -1,6 +1,7 @@
 //! "Break each part once": what dies when a part opens, is shorted or sits the wrong way round, how hot it gets,
 //! and whether the test of the board finds it. Where the test measures can be ticked, and the list follows at once.
 
+use ecad_say::{Said, Say, say};
 use crate::app::{App, Command, Request};
 use crate::document::{Document, Target};
 use crate::icons::Icon;
@@ -71,7 +72,7 @@ impl Drop for Running {
 pub struct Broken {
     pub open: bool,
     trials: Option<Trials>,
-    trouble: Option<String>,
+    trouble: Option<Said>,
     /// The board that this is about.
     board: Weak<Board>,
     given: Option<Given>,
@@ -122,7 +123,7 @@ impl Broken {
                     self.judge();
                 }
             }
-            Err(trouble) => (self.trials, self.trouble) = (None, Some(trouble)),
+            Err(trouble) => (self.trials, self.trouble) = (None, Some(trouble.into())),
         }
     }
 
@@ -190,7 +191,7 @@ impl App {
             Some(Err(TryRecvError::Empty)) | None => {}
             Some(answer) => {
                 of.running = None;
-                let fault = |_| Err("the simulation stopped because of a fault in this program".to_owned());
+                let fault = |_| Err(String::from(say!("the simulation stopped because of a fault in this program")));
                 of.take(answer.unwrap_or_else(fault));
             }
         }
@@ -263,15 +264,15 @@ impl App {
     /// Writes the list for a spreadsheet into the file that was chosen.
     pub(crate) fn save_faults(&mut self, mut file: PathBuf) {
         let (Some(trials), Some(board)) = (&self.broken.trials, self.broken.board.upgrade()) else {
-            return self.tell("The board has changed. Try all parts again first".to_owned(), true);
+            return self.tell(say!("The board has changed. Try all parts again first"), true);
         };
         if !file.extension().is_some_and(|e| e.eq_ignore_ascii_case("csv")) {
             file.as_mut_os_string().push(".csv");
         }
         let name = file.file_name().unwrap_or_default().to_string_lossy().into_owned();
-        match std::fs::write(&file, trials.csv(&board)) {
-            Ok(()) => self.tell(format!("{name} is written, with an empty column for who has checked each line"), false),
-            Err(e) => self.tell(format!("{name} could not be written: {}", unwritten(&e)), true),
+        match ecad_save::write(&file, trials.csv(&board)) {
+            Ok(()) => self.tell(say!("{name} is written, with an empty column for who has checked each line"), false),
+            Err(e) => self.tell(say!("{name} could not be written: {}", unwritten(&e)), true),
         }
     }
 }
@@ -281,11 +282,11 @@ fn capital(words: &str) -> String {
     letters.next().into_iter().flat_map(char::to_uppercase).chain(letters).collect()
 }
 
-fn says(ui: &mut Ui, at: Area, y: &mut f32, words: &str, color: Color) {
+fn says(ui: &mut Ui, at: Area, y: &mut f32, words: impl Say, color: Color) {
     *y += ui.paragraph(Area::new(at.x, *y, at.w, 1e4), words, STEP, text(theme::BODY, color)) + GAP;
 }
 
-fn head(ui: &mut Ui, at: Area, y: &mut f32, words: &str, count: &str) {
+fn head(ui: &mut Ui, at: Area, y: &mut f32, words: impl Say, count: &str) {
     *y += GAP;
     let row = Area::new(at.x, *y, at.w, theme::ROW).inset(14.0, 0.0);
     *y += theme::ROW;
@@ -294,7 +295,7 @@ fn head(ui: &mut Ui, at: Area, y: &mut f32, words: &str, count: &str) {
 }
 
 /// Names beside each other, in as many lines as it takes. Gives the one that was clicked.
-pub(crate) fn names<T: Copy>(ui: &mut Ui, at: Area, y: &mut f32, name: &str, all: &[(&str, T)], now: Option<usize>) -> Option<T> {
+pub(crate) fn names<T: Copy>(ui: &mut Ui, at: Area, y: &mut f32, name: impl Say, all: &[(impl Say, T)], now: Option<usize>) -> Option<T> {
     const HIGH: f32 = 24.0;
     let mut chosen = None;
     let mut x = at.x;
@@ -305,7 +306,7 @@ pub(crate) fn names<T: Copy>(ui: &mut Ui, at: Area, y: &mut f32, name: &str, all
         }
         let place = Area::new(x, *y, w, HIGH);
         ui.frame(place, theme::SMALL_RADIUS, Color::CLEAR, theme::PANEL_EDGE);
-        if ui.button(&format!("{name} {i}"), place, label, now == Some(i)) {
+        if ui.button(&format!("{} {i}", name.english()), place, label, now == Some(i)) {
             chosen = Some(*value);
         }
         x += w + 4.0;
@@ -333,9 +334,9 @@ impl Broken {
         }
         // A line stands for several faults, so their number would look wrong beside that of the faults.
         let words = match list {
-            _ if left == all => if all == 1 { "Show it".to_owned() } else { "Show them".to_owned() },
-            List::Level(_) => format!("{left} more {}", if left == 1 { "line" } else { "lines" }),
-            _ => format!("{left} more"),
+            _ if left == all => if all == 1 { say!("Show it") } else { say!("Show them") },
+            List::Level(_) => say!("{left} more {}", if left == 1 { "line" } else { "lines" }),
+            _ => say!("{left} more"),
         };
         let (inner, clicked) = row(ui, at, y, theme::ROW, ("more broken", list));
         ui.text(inner, Side::Left, &words, text(theme::SMALL, theme::QUIET));
@@ -349,11 +350,11 @@ impl Broken {
         let mut rest = area;
         let done = self.running.as_ref().map(|r| [0, 1].map(|i| r.done[i].load(Ordering::Relaxed)));
         let note = match done {
-            Some([_, 0]) => "Working…".to_owned(),
-            Some([now, all]) => format!("{now} of {all}"),
-            None => String::new(),
+            Some([_, 0]) => say!("Working…"),
+            Some([now, all]) => say!("{now} of {all}"),
+            None => Said::default(),
         };
-        if ui.closable(rest.cut_top(theme::HEAD_ROW), crate::app::Command::Broken.name(), &note, "close break each part") {
+        if ui.closable(rest.cut_top(theme::HEAD_ROW), ecad_say::Word(crate::app::Command::Broken.name()), &note, "close break each part") {
             pressed = Some(Pressed::Close);
         }
         if let Some([now, all]) = done {
@@ -361,18 +362,18 @@ impl Broken {
         }
         if self.is_old && !self.is_busy() {
             let mut again = rest.cut_top(theme::BUTTON + 10.0).inset(14.0, 5.0);
-            if ui.side_button("break again", again.cut_right(100.0), "Try again") {
+            if ui.side_button("break again", again.cut_right(100.0), say!("Try again")) {
                 pressed = Some(Pressed::Again);
             }
             let is_other = self.board.upgrade().is_some_and(|b| Arc::ptr_eq(&b, &doc.board));
-            let words = if is_other { "Something else is given" } else { "The board has changed" };
+            let words = if is_other { say!("Something else is given") } else { say!("The board has changed") };
             ui.text(again, Side::Left, words, text(theme::SMALL, theme::WARNING));
         }
         let trials = self.trials.take();
         if trials.is_some() {
             let foot = rest.cut_bottom(theme::BUTTON + 2.0 * GAP).inset(14.0, GAP);
             // What is saved is about this board, and not about one from before.
-            if !self.is_old && !self.is_busy() && ui.side_button("save broken parts", foot, "Save as a table") {
+            if !self.is_old && !self.is_busy() && ui.side_button("save broken parts", foot, say!("Save as a table")) {
                 pressed = Some(Pressed::Save);
             }
         }
@@ -382,8 +383,8 @@ impl Broken {
             let mut y = at.y + GAP;
             let Some(trials) = &trials else {
                 let words = match &self.trouble {
-                    Some(trouble) => format!("{}.", capital(trouble.trim_end_matches('.'))),
-                    None => "Each part is opened, shorted and turned round once, and the whole board is worked out again each time. Large boards take some minutes.".to_owned(),
+                    Some(trouble) => trouble.clone().sentence(),
+                    None => say!("Each part is opened, shorted and turned round once, and the whole board is worked out again each time. Large boards take some minutes."),
                 };
                 says(ui, inner, &mut y, &words, theme::QUIET);
                 return y - at.y;
@@ -394,13 +395,13 @@ impl Broken {
             }
             let ((bad, bads), (found, all)) = (trials.found(true), trials.found(false));
             let count = trials.all.len();
-            let first = format!("{count} faults were tried, one at a time. {all} of them change something.");
+            let first = say!("{count} faults were tried, one at a time. {all} of them change something.");
             says(ui, inner, &mut y, &first, theme::TEXT);
-            let mut words = format!("A test that measures at the places below finds {found} of the {all}");
+            let mut words = say!("A test that measures at the places below finds {found} of the {all}");
             if bads > 0 {
-                words += &format!(", and {bad} of the {bads} that can burn, burst or kill other parts");
+                words += say!(", and {bad} of the {bads} that can burn, burst or kill other parts");
             }
-            says(ui, inner, &mut y, &format!("{words}."), theme::TEXT);
+            says(ui, inner, &mut y, &say!("{words}."), theme::TEXT);
             to_judge = self.places(ui, at, &mut y, doc, trials, selected);
             for level in Level::ALL {
                 self.level(ui, at, &mut y, trials, level, &mut pressed);
@@ -426,11 +427,11 @@ impl Broken {
     fn places(&mut self, ui: &mut Ui, at: Area, y: &mut f32, doc: &Document, trials: &Trials, selected: Option<NetId>) -> Option<Option<NetId>> {
         let mut pressed = None;
         let inner = at.inset(14.0, 0.0);
-        head(ui, at, y, "Where your test measures", &trials.test.len().to_string());
+        head(ui, at, y, say!("Where your test measures"), &trials.test.len().to_string());
         let words = match trials.tested {
-            Tested::Told => "The places that you ticked, and the current of the supply.",
-            Tested::Points => "The test points of this board, and the current of its supply.",
-            Tested::SwitchOn => "This board has no test points. So its supplies count, and the current that it takes.",
+            Tested::Told => say!("The places that you ticked, and the current of the supply."),
+            Tested::Points => say!("The test points of this board, and the current of its supply."),
+            Tested::SwitchOn => say!("This board has no test points. So its supplies count, and the current that it takes."),
         };
         says(ui, inner, y, words, theme::QUIET);
         let mut nets: Vec<NetId> = trials.usual().to_vec();
@@ -453,24 +454,24 @@ impl Broken {
         if let Some(net) = selected.filter(|n| !nets.contains(n) && trials.places.contains(n)) {
             let place = Area::new(inner.x, *y, inner.w, theme::ROW);
             *y += theme::ROW;
-            if ui.check("test selected", place, &format!("{}, which is selected", trials.name(net)), false) {
+            if ui.check("test selected", place, &say!("{}, which is selected", trials.name(net)), false) {
                 pressed = Some(Some(net));
             }
         }
         if trials.tested == Tested::Told {
             *y += 4.0;
-            if ui.side_button("usual test", Area::new(inner.x, *y, 130.0, theme::BUTTON), "The usual places") {
+            if ui.side_button("usual test", Area::new(inner.x, *y, 130.0, theme::BUTTON), say!("The usual places")) {
                 pressed = Some(None);
             }
             *y += theme::BUTTON + GAP;
         }
         if !trials.more.is_empty() {
             *y += GAP;
-            says(ui, inner, y, "It would find more with these too, one after the other:", theme::QUIET);
+            says(ui, inner, y, say!("It would find more with these too, one after the other:"), theme::QUIET);
             for (net, count) in &trials.more {
                 let mut place = Area::new(inner.x, *y, inner.w, theme::ROW);
                 *y += theme::ROW;
-                ui.text(place.cut_right(70.0), Side::Right, &format!("{count} more"), text(theme::SMALL, theme::QUIET));
+                ui.text(place.cut_right(70.0), Side::Right, &say!("{count} more"), text(theme::SMALL, theme::QUIET));
                 if ui.check(&format!("test {}", net.0), place, trials.name(*net), false) {
                     pressed = Some(Some(*net));
                 }
@@ -486,7 +487,7 @@ impl Broken {
         }
         head(ui, at, y, &capital(level.says()), &trials.count(level).to_string());
         if level == Level::Hidden && self.shown(List::Level(level), rows.len()) == 0 {
-            says(ui, at.inset(14.0, 0.0), y, "A fault that nobody sees waits for a second one.", theme::QUIET);
+            says(ui, at.inset(14.0, 0.0), y, say!("A fault that nobody sees waits for a second one."), theme::QUIET);
         }
         for r in &rows[..self.shown(List::Level(level), rows.len())] {
             self.fault(ui, at, y, trials, r, pressed);
@@ -522,12 +523,12 @@ impl Broken {
         // A chip has several faults of the same kind.
         parts.dedup();
         let words = match parts.len() {
-            0..=3 => parts.join(", "),
-            n => format!("{}, {} and {} more", parts[0], parts[1], n - 2),
+            0..=3 => Said::from(parts.join(", ")),
+            n => say!("{}, {} and {} more", parts[0], parts[1], n - 2),
         };
         ui.text(top, Side::Left, &words, text(theme::BODY, theme::TEXT).medium());
         if first.level < Level::Hidden {
-            let (words, color) = if first.found.is_by_test() { ("Test finds it", theme::QUIET) } else { ("Test misses it", theme::WARNING) };
+            let (words, color) = if first.found.is_by_test() { (say!("Test finds it"), theme::QUIET) } else { (say!("Test misses it"), theme::WARNING) };
             let used = ui.text(lines, Side::Right, words, text(theme::SMALL, color));
             lines.cut_right(used + GAP);
         }
@@ -547,13 +548,13 @@ impl Broken {
             let is_whole = self.whole.contains(&List::Level(trial.level)) || own.trials.len() <= NAMES + 1;
             let shown = if is_whole { own.trials.len() } else { NAMES.max(i + 1) };
             let all: Vec<(&str, usize)> = own.trials[..shown].iter().map(|t| (name(trials.all[*t].part), *t)).collect();
-            if let Some(t) = names(ui, at, y, "broken one", &all, Some(i)) {
+            if let Some(t) = names(ui, at, y, say!("broken one"), &all, Some(i)) {
                 let part = name(trials.all[t].part).to_owned();
                 self.picked = Some((part.clone(), trials.all[t].what.clone()));
                 *pressed = Some(Pressed::Part(part));
             }
             if shown < own.trials.len() {
-                says(ui, at, y, &format!("And {} more, which are all in the table.", own.trials.len() - shown), theme::QUIET);
+                says(ui, at, y, &say!("And {} more, which are all in the table.", own.trials.len() - shown), theme::QUIET);
             }
         }
         if i > 0 {
@@ -561,18 +562,18 @@ impl Broken {
         }
         says(ui, at, y, &trial.happens, theme::TEXT);
         if let Some((part, celsius, heat)) = trial.hottest {
-            let from = if heat > 0.0 { format!(", from {}", watts(heat)) } else { String::new() };
-            says(ui, at, y, &format!("Warmest: {} at {}{from}.", name(part), degrees(celsius)), theme::TEXT);
+            let from = if heat > 0.0 { say!(", from {}", watts(heat)) } else { Said::default() };
+            says(ui, at, y, &say!("Warmest: {} at {}{from}.", name(part), degrees(celsius)), theme::TEXT);
         }
         if trial.level < Level::Unknown {
             let color = if trial.level == Level::Hidden || trial.found.is_by_test() { theme::TEXT } else { theme::WARNING };
-            says(ui, at, y, &format!("Does the test find it? {}.", trials.finds(trial)), color);
+            says(ui, at, y, &say!("Does the test find it? {}.", trials.finds(trial)), color);
         }
         if let Some((part, pin)) = trial.noticed.as_ref().filter(|_| !trial.found.is_by_test()) {
-            says(ui, at, y, &format!("{} could notice it at pin {pin}, if its program looks.", name(*part)), theme::TEXT);
+            says(ui, at, y, &say!("{} could notice it at pin {pin}, if its program looks.", name(*part)), theme::TEXT);
         }
         if !trial.harmed.is_empty() {
-            says(ui, at, y, "Takes harm too:", theme::QUIET);
+            says(ui, at, y, say!("Takes harm too:"), theme::QUIET);
             *y -= 4.0;
             let all: Vec<(&str, u32)> = trial.harmed.iter().take(NAMES).map(|p| (name(*p), *p)).collect();
             if let Some(part) = names(ui, at, y, "harmed", &all, None) {
@@ -585,7 +586,7 @@ impl Broken {
         if trials.skipped.is_empty() {
             return;
         }
-        head(ui, at, y, "Not tried", &trials.skipped.len().to_string());
+        head(ui, at, y, say!("Not tried"), &trials.skipped.len().to_string());
         self.rest(ui, at, y, List::Skipped, trials.skipped.len());
         if !self.whole.contains(&List::Skipped) {
             return;
@@ -606,8 +607,8 @@ impl Broken {
 
     fn assumed(&mut self, ui: &mut Ui, at: Area, y: &mut f32, trials: &Trials, pressed: &mut Option<Pressed>) {
         let inner = at.inset(14.0, 0.0);
-        head(ui, at, y, "The supply gives at most", "");
-        let all = [("As usual", None), ("0.5 A", Some(0.5)), ("2 A", Some(2.0)), ("10 A", Some(10.0))];
+        head(ui, at, y, say!("The supply gives at most"), "");
+        let all = [(say!("As usual"), None), (say!("0.5 A"), Some(0.5)), (say!("2 A"), Some(2.0)), (say!("10 A"), Some(10.0))];
         let all = all.map(|(words, amps)| (words.to_owned(), amps));
         let place = Area::new(inner.x, *y, inner.w, theme::BUTTON + 4.0);
         if let Some(gives) = ui.one_of("supply gives", place, &all, self.gives).filter(|g| *g != self.gives) {
@@ -615,14 +616,14 @@ impl Broken {
             *pressed = Some(Pressed::Again);
         }
         *y += theme::BUTTON + 4.0 + GAP;
-        says(ui, inner, y, "What it gives into a short decides what gets hot.", theme::QUIET);
-        head(ui, at, y, "Taken for granted", &trials.assumes.len().to_string());
+        says(ui, inner, y, say!("What it gives into a short decides what gets hot."), theme::QUIET);
+        head(ui, at, y, say!("Taken for granted"), &trials.assumes.len().to_string());
         self.rest(ui, at, y, List::Assumed, trials.assumes.len());
         if self.whole.contains(&List::Assumed) {
             for words in &trials.assumes {
                 says(ui, inner, y, words, theme::TEXT);
             }
-            says(ui, inner, y, "Other voltages, and where the board is used, can be said under “Power and heat”.", theme::QUIET);
+            says(ui, inner, y, say!("Other voltages, and where the board is used, can be said under “Power and heat”."), theme::QUIET);
         }
     }
 }

@@ -46,16 +46,28 @@ fn spots(f: &Footprint, is_front_and_back_only: bool, holes: bool) -> Vec<Spot> 
     out
 }
 
-/// The distance of two areas if it is less than `least`.
-fn closer(a: &Spot, b: &Spot, least: f64) -> Option<f64> {
+/// So many pairs of sides are measured for one rule.
+const MOST_PAIRS: usize = 100_000_000;
+
+/// The distance of two areas if it is less than `least`, as long as there are pairs of sides `left` to measure.
+fn closer(a: &Spot, b: &Spot, least: f64, left: &mut usize) -> Option<f64> {
+    let count = |s: &Spot| s.area.rings().map(|r| r.len()).sum::<usize>();
+    if far((&a.bounds, &b.bounds)) >= least {
+        return None;
+    }
+    *left = left.checked_sub(count(a) * count(b))?;
     nearer((&a.bounds, &a.area), (&b.bounds, &b.area), least)
 }
 
-pub fn nearer((p, a): (&Rect, &PolySet), (q, b): (&Rect, &PolySet), least: f64) -> Option<f64> {
+/// How far two boxes are apart.
+fn far((p, q): (&Rect, &Rect)) -> f64 {
     let gap = |a: (Nm, Nm), b: (Nm, Nm)| f64::from((b.0 - a.1).max(a.0 - b.1).max(0));
-    let far = gap((p.min.x, p.max.x), (q.min.x, q.max.x))
-        .hypot(gap((p.min.y, p.max.y), (q.min.y, q.max.y)));
-    if far >= least {
+    gap((p.min.x, p.max.x), (q.min.x, q.max.x))
+        .hypot(gap((p.min.y, p.max.y), (q.min.y, q.max.y)))
+}
+
+pub fn nearer((p, a): (&Rect, &PolySet), (q, b): (&Rect, &PolySet), least: f64) -> Option<f64> {
+    if far((p, q)) >= least {
         return None;
     }
     let sides = b.rings().flat_map(|r| edges(r));
@@ -81,12 +93,14 @@ impl Board {
         of: impl Fn(&Footprint) -> (Vec<Spot>, Option<Vec<Spot>>),
     ) -> Option<Nm> {
         let mut least = f64::from(below);
+        // Thousands of pads in one place are a damaged part, and no rule helps it.
+        let mut left = MOST_PAIRS;
         for f in &self.footprints {
             let (mut own, others) = of(f);
             if let Some(holes) = others {
                 for h in &holes {
                     for p in &own {
-                        least = closer(h, p, least).filter(|d| *d > 0.0).unwrap_or(least);
+                        least = closer(h, p, least, &mut left).filter(|d| *d > 0.0).unwrap_or(least);
                     }
                 }
                 continue;
@@ -98,7 +112,7 @@ impl Board {
                         break;
                     }
                     if a.layer == b.layer && (a.net != b.net || a.net == 0) {
-                        least = closer(a, b, least).filter(|d| *d > 0.0).unwrap_or(least);
+                        least = closer(a, b, least, &mut left).filter(|d| *d > 0.0).unwrap_or(least);
                     }
                 }
             }

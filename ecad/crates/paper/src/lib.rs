@@ -5,7 +5,7 @@ mod color;
 mod drill;
 pub mod pages;
 mod pdf;
-mod shapes;
+pub mod shapes;
 mod svg;
 mod turning;
 
@@ -13,7 +13,7 @@ pub use color::color;
 pub use drill::drill_map;
 pub use pdf::pdf;
 pub use pdf::pdf_to_turn;
-pub use svg::svg;
+pub use svg::{base64, svg};
 pub use turning::{Picture, Seen, Turning};
 
 use ecad_geom::{Pt, Rect};

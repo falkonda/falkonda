@@ -17,7 +17,16 @@ pub enum Kind {
     Own,
     /// A file of a program that we cannot read, by the name of the program.
     Other(&'static str),
+    /// A file for a factory, such as a Gerber file. All in a folder are one board.
+    Factory(ecad_gerber::open::Kind),
 }
+
+/// Endings of large or common files that no factory gets, so that they are not even opened.
+const NEVER: &[&str] = &[
+    "step", "stp", "wrl", "stl", "pdf", "png", "jpg", "jpeg", "gif", "svg", "bmp", "exe", "dll", "so", "o", "a",
+    "rlib", "json", "html", "js", "ts", "rs", "cpp", "h", "hpp", "py", "docx", "xlsx", "pptx", "mp3", "mp4", "mov",
+    "avi", "mkv", "iso", "kicad_sym", "kicad_mod", "kicad_pro",
+];
 
 /// Which files belong to a design besides the one that was asked for.
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
@@ -65,6 +74,15 @@ const HEAD: u64 = 1 << 16;
 
 /// Looks at a file. `None` if it has nothing to do with boards, as far as we know.
 pub fn kind(path: &Path) -> io::Result<Option<Kind>> {
+    let by_program = of_a_program(path)?;
+    let ending = path.extension().unwrap_or_default().to_string_lossy().to_lowercase();
+    if by_program.is_some() || NEVER.contains(&ending.as_str()) {
+        return Ok(by_program);
+    }
+    Ok(ecad_gerber::open::kind(path)?.map(Kind::Factory))
+}
+
+fn of_a_program(path: &Path) -> io::Result<Option<Kind>> {
     let ending = path.extension().unwrap_or_default().to_string_lossy().to_lowercase();
     let head = || {
         let mut head = Vec::new();

@@ -9,6 +9,8 @@ pub struct NumberRules {
     pub range: NumberRange,
     /// Numbers begin after this one. Only for [`NumberRange::Whole`].
     pub after: i32,
+    /// Numbers are at least this long and start with zeros, `R007` for 3. 0 and 1 are numbers as they are.
+    pub digits: usize,
     /// References that parts have or once had, if those may not be given again.
     pub used: Option<HashSet<String>>,
 }
@@ -32,6 +34,8 @@ pub enum NumberRange {
     Hundreds,
     /// From 2001 on sheet 2.
     Thousands,
+    /// The number of the sheet and a dot stand before it: `R2.1`.
+    Dotted,
 }
 
 impl NumberRules {
@@ -48,6 +52,7 @@ impl NumberRules {
                 Some(2) => NumberRange::Thousands,
                 _ => NumberRange::Whole,
             },
+            digits: 0,
             after: schematic["annotate_start_num"].as_i64().unwrap_or(0).clamp(0, 1 << 30) as i32,
             used: (!reuse).then(|| used(schematic["used_designators"].as_str().unwrap_or(""))),
         }

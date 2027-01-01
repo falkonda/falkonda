@@ -2,8 +2,8 @@
 
 use crate::track::{copper_layer, save, spot};
 use ecad_board::{Board, Keepout, Layer};
-use ecad_draft::KeepOut;
-use ecad_geom::{Pt, Rect, format_mm, pt};
+use ecad_draft::{KeepOut, areas_of};
+use ecad_geom::{Pt, Rect, format_mm, parse_mm, pt};
 use std::path::Path;
 use std::process::ExitCode;
 
@@ -24,6 +24,7 @@ pub fn run(file: &str, words: &[&str]) -> crate::Outcome {
     let mut board = Board::open(Path::new(file)).map_err(|e| format!("{file}: {e}"))?;
     let (mut corners, mut out, mut only_try): (Vec<Pt>, _, _) = (Vec::new(), file, false);
     let copper = board.layers.iter().map(|l| l.layer).filter(|l| l.is_copper());
+    let (mut from, mut room) = (None, 0);
     let (mut layers, mut no, mut name): (Vec<Layer>, _, _) = (copper.collect(), KeepOut::USUAL, String::new());
     let mut words = words.iter().copied();
     while let Some(word) = words.next() {
@@ -32,6 +33,14 @@ pub fn run(file: &str, words: &[&str]) -> crate::Outcome {
             "-o" => out = value()?,
             "--try" => only_try = true,
             "--name" => name = value()?.to_owned(),
+            "--from" => {
+                let layer = value()?;
+                from = Some(Layer::from_name(layer).ok_or(format!("there is no layer {layer}"))?);
+            }
+            "--room" => {
+                let v = value()?;
+                room = parse_mm(v).filter(|r| *r >= 0).ok_or(format!("{v} is no width in mm"))?;
+            }
             "--no" => {
                 no = Keepout::default();
                 for n in value()?.split(',') {
@@ -46,6 +55,22 @@ pub fn run(file: &str, words: &[&str]) -> crate::Outcome {
             other if other.starts_with("--") => return Err(format!("ecad keep-out does not know {other}").into()),
             place => corners.push(spot(&board, place)?),
         }
+    }
+    if let Some(from) = from {
+        let drawings: Vec<_> = board.shapes.iter().filter(|s| s.layers.contains(from)).map(|s| s.node).collect();
+        let areas = areas_of(&board, &drawings, room);
+        println!("{} drawings on {} become {} areas to keep free", drawings.len(), from.name(), areas.len());
+        if only_try || areas.is_empty() {
+            return Ok(ExitCode::SUCCESS);
+        }
+        board.edit("Keep-out from drawings", |e| {
+            for area in areas {
+                let text = KeepOut { no, name: name.clone(), ..area }.text(|l| e.layer_name(l));
+                e.add(&text)?;
+            }
+            e.delete(&drawings)
+        })?;
+        return save(&mut board, out);
     }
     if corners.is_empty() {
         list(&board);

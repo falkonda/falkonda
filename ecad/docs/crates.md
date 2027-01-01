@@ -9,11 +9,14 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `sexpr` | Reads and writes KiCad files without losing anything |
 | `geom` | Points, arcs and outlines in whole nanometres |
 | `board` | The board data model |
+| `save` | Writes files so that the power can go off at any point |
+| `harm` | Damages files in many ways and looks whether a reader falls over; not part of the app |
 | `edit` | Undo and other things that all editors share |
 | `schematic` | Schematic pages and their editing, the sheet hierarchy, and nets under KiCad's names |
 | `rules` | Net classes and design rules, and what they mean for actual items |
 | `text` | KiCad's stroke font |
 | `scene`, `render` | Turns boards and schematic pages into shapes and draws them, on the graphics card or on the processor |
+| `say`, `say-macro` | The words of the window in every language, with numbers and plurals, and the tool that finds words written straight into the code |
 | `app` | The desktop window: look around boards and schematics, search them, change and save them, lay tracks, and go from one to the other |
 | `poly` | Joins, cuts and grows polygons, with the same points as KiCad |
 | `shape` | The outlines of everything on a board, the distances between them, the board's edge and courtyards |
@@ -49,6 +52,7 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `space` | The board as a body in space, folded if it bends, where the models of its parts stand, and what is in the way |
 | `step` | Writes the board with its parts as a STEP file |
 | `u3d` | The board with its parts as a 3D PDF that can be turned in Adobe Acrobat Reader |
+| `hand` | A page for the browser for whoever solders the board by hand: where each part goes, which way round, and what is done |
 | `drawing` | Drawings of a board for the board house and for assembly, as a PDF, with what a person changes on them |
 | `exchange` | The whole board in one file for a factory: IPC-2581 and ODB++ |
 | `even` | Lines parts up and spreads them evenly. The router takes their tracks along |
@@ -77,7 +81,7 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `simulate` | the circuit of a schematic with the models of its parts: as a SPICE netlist, or simulated, with signals such as `P(U1)` and measurements |
 | `bench` | Powers up a whole board in simulation, without setup: voltages, currents, losses and warmth, and what gets lost in the copper. Parts get models by their values and names, and it tells which are guesses and what is left out. Then it plugs the board in: how high the supply jumps, in which order all come up, and how far they fall when all chips take their most at once. For each chip it knows the impedance of its supply over frequency, what it should be, why it is too high and which capacitor repairs that. It also works out what switching converters send back into the supply cable, and the smallest filter against it. In the app, F10 draws the warmth on the board and each supply over time. It can also run on and on while buttons are pressed, knobs turned and pins switched, with lights, logic chips, timers, amplifiers, relays, drivers of motors and lines, motors, steppers, fans and servos that turn, optocouplers and analog sensors at work, and with an ATmega328P, STM32F103, STM32F4, nRF52, RP2040 or ESP32-C6 that runs its real program, in Python too on the last three, and speaks to the displays and sensors: in the app with F11, where LEDs glow on the board, its buttons and knobs are used where they are, and a click on a track shows its voltage over time |
 | `copper` | How currents spread over the real copper of a net, through tracks, vias and areas, and what they lose; how large a coil it is over its ground, and how areas ring. It also has the memory that lets a simulation work out only what changed |
-| `enclosure` | A board in its real case from a STEP file: where it stands, whether plugs, buttons, lamps and screens meet their openings, what is in the way, fingers and mains, antennas in metal, and how warm it gets inside |
+| `enclosure` | A board, or all boards of a product, in its real case from a STEP file: where it stands, whether plugs, buttons, lamps and screens meet their openings, what is in the way, fingers and mains, antennas in metal, whether cables have room, and how warm it gets inside |
 | `heat` | How warm each place of a board and each part gets, with all copper layers, vias and the air around it, and a picture of it |
 | `sim` | Circuit simulation: the state at rest, sweeps, small signals and behaviour over time |
 | `chips` | What chips around a processor do, from their data sheets: displays (dots, letters and colour), lamps with a chip, sensors, memories, clocks, converters, meters, port expanders |
@@ -91,6 +95,7 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `classes` | Finds the fast signals of a board, works out width and gap of their tracks on each layer and which are equally long, and writes net classes, tuning profiles and rules |
 | `signal` | Impedance, delay, crosstalk, current and voltage drop of copper, with a field solver |
 | `wave` | Lines, holes and parts as a network at each frequency: scattering (Touchstone files too), loss, crosstalk between lines, and the eye at the end |
+| `ibis` | Signal models of chip makers (.ibs files): reads them, and lets a pin drive a line or listen as its tables say |
 | `fields` | Electromagnetic fields in space, followed through time, for antennas |
 | `antenna` | Antennas made of the copper of a board, and what a network analyzer would see of them |
 | `vna` | A network analyzer for boards that are not built yet, and the small parts that match an antenna or tune an NFC coil. In the app with F12: click an antenna or two pads |
@@ -107,6 +112,7 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `easyeda` | Reads designs and libraries of EasyEDA, Standard and Pro |
 | `cadence` | Reads boards and footprints of Allegro and OrCAD's board program, from version 16 on, and schematics and symbols of OrCAD Capture |
 | `pads` | Reads boards, schematics and libraries of PADS, as text and as PADS saves them |
+| `gerber` | Reads Gerber files, drill files, IPC-D-356 and ODB++, makes a board of them, and compares them with each other or with a board |
 | `diptrace` | Reads boards, schematics and libraries of DipTrace |
 | `cadstar` | Reads boards, schematics and libraries of CADSTAR |
 | `pcad` | Reads boards, schematics and libraries of P-CAD, as text |

@@ -1,5 +1,6 @@
 //! Finds out whether a change on a schematic joins nets that were apart, or cuts one.
 
+use ecad_say::{Said, say};
 use crate::pages::Pages;
 use ecad_schematic::{Design, Item, Nets, unescape};
 use ecad_sexpr::NodeId;
@@ -86,33 +87,33 @@ fn keys<'a>(design: &'a Design, net: &'a ecad_schematic::Net) -> impl Iterator<I
 
 impl Rewired {
     /// What to say about it, if there is something to say. `done` is for afterwards.
-    pub fn words(&self, done: bool) -> Option<String> {
+    pub fn words(&self, done: bool) -> Option<Said> {
         let list = |names: Vec<&str>| match names.as_slice() {
-            [] => String::new(),
-            [one] => (*one).to_owned(),
+            [] => Said::default(),
+            [one] => (*one).to_owned().into(),
             all if all.len() > MOST => {
-                format!("{} and {} more", all[..MOST].join(", "), all.len() - MOST)
+                say!("{} and {} more", all[..MOST].join(", "), all.len() - MOST)
             }
-            [first @ .., last] => format!("{} and {last}", first.join(", ")),
+            [first @ .., last] => say!("{} and {last}", first.join(", ")),
         };
         let mut parts = Vec::new();
         if let Some(first) = self.joined.first() {
-            let verb = if done { "Joined" } else { "Joins" };
+            let verb = if done { say!("Joined") } else { say!("Joins") };
             let others = match self.joined.len() - 1 {
-                0 => String::new(),
-                1 => ", and another two nets".to_owned(),
-                n => format!(", and nets in {n} other places"),
+                0 => Said::default(),
+                1 => say!(", and another two nets"),
+                n => say!(", and nets in {n} other places"),
             };
-            parts.push(format!(
+            parts.push(say!(
                 "{verb} {}{others}",
                 list(first.iter().map(String::as_str).collect())
             ));
         }
         if !self.cut.is_empty() {
-            let verb = if done { "Cut" } else { "Cuts" };
-            parts.push(format!("{verb} {}", list(self.cut.iter().map(String::as_str).collect())));
+            let verb = if done { say!("Cut") } else { say!("Cuts") };
+            parts.push(say!("{verb} {}", list(self.cut.iter().map(String::as_str).collect())));
         }
-        (!parts.is_empty()).then(|| parts.join(". "))
+        (!parts.is_empty()).then(|| Said::join(parts, ". "))
     }
 }
 

@@ -1,6 +1,6 @@
 ---
 name: ecad
-description: Use when somebody wants a circuit board (PCB) or a schematic designed, changed, placed, routed, checked, simulated or made ready for a factory (Gerber), or asks about a KiCad file (.kicad_sch, .kicad_pcb, .kicad_pro) or a design from Altium, Eagle, OrCAD, Allegro, PADS or EasyEDA. Works without a window through the command `ecad` of Falkonda.
+description: Use when somebody wants a circuit board (PCB) or a schematic designed, changed, placed, routed, checked, simulated or made ready for a factory (Gerber), or asks about a KiCad file (.kicad_sch, .kicad_pcb, .kicad_pro) or a design from Altium, Eagle, OrCAD, Allegro, PADS or EasyEDA, or has Gerber files or ODB++ to look at, compare or turn back into a board. Works without a window through the command `ecad` of Falkonda.
 ---
 
 # Boards without a window
@@ -95,6 +95,9 @@ Go on only when `erc` and `mistakes` are clean. `around` counts what is usual: t
 you leave the rest (it may want feedback on a comparator).
 
 ```sh
+ecad tie FILE.kicad_sch GND AGND   # nets that meet at one place only (net tie); without nets it lists them
+ecad number FILE.kicad_sch --digits 3   # R001; --dotted R2.1 by sheet; new parts keep the style there is
+ecad sheets FILE.kicad_sch     # pages; `in-order` numbers them, `Power 2` makes a sheet page 2
 ecad erc FILE.kicad_sch        # electrical mistakes
 ecad mistakes FILE.kicad_sch   # swapped lines, missing pull-ups, wrong levels, battery plugs
 ecad around FILE.kicad_sch     # what chips still need, such as capacitors; --add draws it
@@ -122,6 +125,8 @@ What the person wants goes in **before** `arrange`:
 - Shape: `ecad shape X.kicad_pcb "40x30 r3"`, also `circle 50` or a DXF drawing of the case.
 - Do the plugs fit beside the screw holes? With its room an M2 hole takes about 5 mm of an edge and an M3 hole 7,
   a USB-C socket 11 to 14, a pin header 2.54 for each pin and 1 more.
+- Slots, keep-outs, screws: `ecad slot X.kicad_pcb 10,5 10,15 --width 1`, `ecad keep-out X.kicad_pcb 5,5 15,15`,
+  `ecad body X.kicad_pcb screw.step 5,5 --rise 1.6` for a 3D model that is no part.
 - Parts at certain places: `ecad fix X.kicad_sch J1 left edge`, or `at X Y turned 0`, then `update` and `arrange`
   again. X Y are millimetres from the upper left corner of the board (of the square around a round one),
   **y down**, to the origin of the footprint, often pin 1. `top` is the back edge, `bottom` the front one. In scripts y goes up. On round boards an edge may

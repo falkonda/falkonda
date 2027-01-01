@@ -1,4 +1,5 @@
-//! Saves the board with its parts next to it: as a STEP file for whoever draws its case, or as a PDF that can be turned.
+//! Saves the board with its parts next to it: as a STEP file for whoever draws its case, as a PDF that can be turned,
+//! or as a page for whoever solders it by hand.
 
 use crate::app::{App, Request};
 use ecad_board::Board;
@@ -12,6 +13,7 @@ use std::sync::mpsc::{Receiver, TryRecvError, channel};
 pub(crate) enum As {
     Step,
     Pdf,
+    Page,
 }
 
 impl As {
@@ -20,6 +22,7 @@ impl As {
         match self {
             As::Step => ["", "step"],
             As::Pdf => [" 3D", "pdf"],
+            As::Page => [" soldering", "html"],
         }
     }
 
@@ -28,6 +31,7 @@ impl As {
         match self {
             As::Step => b"'Falkonda','Falkonda'",
             As::Pdf => b"/NM(Falkonda model)",
+            As::Page => ecad_hand::MARK.as_bytes(),
         }
     }
 }
@@ -51,7 +55,26 @@ pub(crate) fn free(board: &Path, kind: As) -> PathBuf {
     paths.find(|p| !p.exists() || is_ours(p)).unwrap_or_else(|| board.with_extension(ending))
 }
 
+/// The page needs no bodies from the library, so it is there at once.
+fn save_page(board: &Board, path: &Path) -> std::io::Result<Written> {
+    let name = path.file_stem().unwrap_or_default().to_string_lossy();
+    let plan = ecad_hand::Plan::new(board, &name, &ecad_fab::Stamp::now().time[..10]);
+    let file = free(path, As::Page);
+    std::fs::write(&file, ecad_hand::write(&plan))?;
+    let [parts, off] = plan.count();
+    let mut says = Vec::new();
+    if off > 0 {
+        says.push(format!("{off} more stay off"));
+    }
+    says.push("It works without a network and keeps what you tick".to_owned());
+    // Without an outline the page takes the box round all parts.
+    Ok(Written { file, parts, says, has_outline: true })
+}
+
 fn save(board: &Board, path: &Path, kind: As, folder: Option<PathBuf>, compute: Compute) -> std::io::Result<Written> {
+    if kind == As::Page {
+        return save_page(board, path);
+    }
     let mut finder = Finder::new(Places::of_user(path.parent().unwrap_or(Path::new("."))));
     let space = Space::new(board, &mut finder);
     let mut shelf = Shelf::new(folder, compute, || {});
@@ -63,7 +86,7 @@ fn save(board: &Board, path: &Path, kind: As, folder: Option<PathBuf>, compute: 
     match kind {
         As::Step => {
             let w = ecad_step::write(board, &space, &shelf, &name, &time, Default::default());
-            std::fs::write(&file, &w.text)?;
+            ecad_save::write(&file, &w.text)?;
             let mut says = w.says();
             // The last line is only where zero is.
             says.pop();
@@ -71,11 +94,12 @@ fn save(board: &Board, path: &Path, kind: As, folder: Option<PathBuf>, compute: 
         }
         As::Pdf => {
             let w = ecad_u3d::write(board, &space, &shelf, &name, &time[..10], Default::default());
-            std::fs::write(&file, &w.pdf)?;
+            ecad_save::write(&file, &w.pdf)?;
             let mut says = w.says();
             says.push("Adobe Acrobat Reader turns it. Other programs show a still picture".to_owned());
             Ok(Written { file, parts: w.parts, says, has_outline: w.has_outline })
         }
+        As::Page => unreachable!("it needs no bodies"),
     }
 }
 
@@ -123,7 +147,7 @@ impl App {
             }
             Ok(Err(e)) => {
                 let why = crate::unread::unwritten(&e);
-                self.tell(format!("This could not be written: {why}"), true);
+                self.tell(format!("This could not be written: {}", why.english()), true);
             }
             Err(_) => self.tell("The board could not be written".to_owned(), true),
         }

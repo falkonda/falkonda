@@ -1,6 +1,7 @@
 //! Falkonda's collection of parts on GitHub: it is followed in the background, and a person can give
 //! an own part to everyone, without knowing Git.
 
+use ecad_say::{Said, say};
 use crate::app::{App, Request};
 use crate::theme;
 use crate::ui::{Area, Ui, text};
@@ -23,10 +24,10 @@ pub(crate) struct Giving {
     pub parts: Vec<String>,
     pub gift: Gift,
     /// What was found about which words. `Err` says what has to be done first.
-    found: Option<(Gift, Result<Vec<Finding>, String>)>,
+    found: Option<(Gift, Result<Vec<Finding>, Said>)>,
     asking: Option<Gift>,
     pub is_busy: bool,
-    pub why: Option<String>,
+    pub why: Option<Said>,
 }
 
 pub(crate) enum Given {
@@ -37,7 +38,8 @@ pub(crate) enum Given {
 
 impl Giving {
     /// What was under way ended without an answer.
-    pub fn lose(&mut self, why: String) {
+    pub fn lose(&mut self, why: impl Into<Said>) {
+        let why = why.into();
         if let Some(gift) = self.asking.clone() {
             self.take(gift, Err(why.clone()));
         }
@@ -62,7 +64,7 @@ impl Giving {
         self.asking.clone()
     }
 
-    pub fn take(&mut self, gift: Gift, found: Result<Vec<Finding>, String>) {
+    pub fn take(&mut self, gift: Gift, found: Result<Vec<Finding>, Said>) {
         (self.found, self.asking) = (Some((gift, found)), None);
     }
 
@@ -70,9 +72,9 @@ impl Giving {
         self.asking.is_some() || self.is_busy
     }
 
-    pub fn wrong(&self) -> Vec<String> {
+    pub fn wrong(&self) -> Vec<Said> {
         match &self.found {
-            Some((_, Ok(all))) => all.iter().filter(|f| f.is_bad).map(|f| f.text.clone()).collect(),
+            Some((_, Ok(all))) => all.iter().filter(|f| f.is_bad).map(|f| f.text.clone().into()).collect(),
             Some((_, Err(why))) => vec![why.clone()],
             None => Vec::new(),
         }
@@ -80,7 +82,7 @@ impl Giving {
 
     /// Whether nothing stands in the way.
     pub fn is_good(&self) -> bool {
-        let good = |f: &(Gift, Result<Vec<Finding>, String>)| {
+        let good = |f: &(Gift, Result<Vec<Finding>, Said>)| {
             f.0 == self.gift && f.1.as_ref().is_ok_and(|all| all.iter().all(|f| !f.is_bad))
         };
         self.found.as_ref().is_some_and(good) && !self.is_busy
@@ -106,16 +108,16 @@ impl Giving {
     /// What was found, the worst first.
     pub fn findings(&self, ui: &mut Ui, rest: &mut Area) {
         let quiet = text(theme::SMALL, theme::QUIET);
-        let mut say = |words: &str, style| {
+        let mut say = |words: &Said, style| {
             let h = ui.paragraph(*rest, words, LINE, style);
             rest.cut_top(h + 4.0);
         };
         let warn = text(theme::SMALL, theme::WARNING);
         if let Some(why) = &self.why {
-            say(why, warn);
+            say(&Said::from(why.to_owned()), warn);
         }
         match &self.found {
-            Some((_, Err(why))) => say(why, warn),
+            Some((_, Err(why))) => say(&Said::from(why.to_owned()), warn),
             Some((_, Ok(all))) => {
                 for f in all {
                     let style = if f.is_bad { warn } else { quiet };
@@ -123,13 +125,13 @@ impl Giving {
                     if let Some(first) = words.get_mut(0..1) {
                         first.make_ascii_uppercase();
                     }
-                    say(&words, style);
+                    say(&Said::from(words.to_owned()), style);
                 }
                 if all.iter().all(|f| !f.is_bad) {
-                    say("No mistakes were found. Only you can compare the pins with the data sheet: please do.", quiet);
+                    say(&say!("No mistakes were found. Only you can compare the pins with the data sheet: please do."), quiet);
                 }
             }
-            None => say("Looking for mistakes…", quiet),
+            None => say(&say!("Looking for mistakes…"), quiet),
         }
     }
 }
@@ -148,7 +150,7 @@ pub(crate) fn ready(store: &Store, gift: &Gift, folder: Option<PathBuf>) -> Give
     let name = gift.part.replace(|c: char| !c.is_ascii_alphanumeric() && !"-_.".contains(c), "_");
     let path = folder.join(format!("{name}-for-everyone.zip"));
     let made = gift.zip(store).map_err(|e| e.to_string());
-    let made = made.and_then(|zip| std::fs::write(&path, zip).map_err(|e| crate::unread::unwritten(&e)));
+    let made = made.and_then(|zip| ecad_save::write(&path, zip).map_err(|e| crate::unread::unwritten(&e).into()));
     Given::Ready(made.map(|()| (path, gift.page())))
 }
 
@@ -201,7 +203,7 @@ impl App {
         }
         (self.prefs.new_parts, self.has_followed) = (false, false);
         self.requests.push(Request::Prefs);
-        self.tell("Falkonda’s collection is gone. The preferences bring it back".to_owned(), false);
+        self.tell(say!("Falkonda’s collection is gone. The preferences bring it back"), false);
         true
     }
 
@@ -210,6 +212,6 @@ impl App {
         let name = zip.file_name().unwrap_or_default().to_string_lossy().into_owned();
         let folder = zip.parent().and_then(|f| f.file_name()).unwrap_or_default().to_string_lossy().into_owned();
         self.requests.push(Request::Show(page.into()));
-        self.tell(format!("Drop {name} from your folder {folder} on the page that opens"), false);
+        self.tell(say!("Drop {name} from your folder {folder} on the page that opens"), false);
     }
 }

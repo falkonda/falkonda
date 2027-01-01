@@ -47,4 +47,4 @@ After 1.2 s
 - Bluetooth, Zigbee and Thread do not run yet.
 - It is a simulation. A program that runs here still has to be tried on the real board.
 
-When the real board arrives, [first switch-on](@/docs/run.md#first-switch-on) shows where to measure and what it should be.
+When the real board arrives, [first switch-on](@/docs/what-can-go-wrong.md#first-switch-on) shows where to measure and what it should be.

@@ -4,6 +4,11 @@ A camera on a hinge, a watch, a board that is folded into a small case: instead 
 board can have a part of thin film in its middle that bends. That is called rigid-flex. Or all of the board is film, which
 costs much less, and gets plates glued on where its parts are.
 
+![A board gets a bend, and folds up in 3D](../pictures/fold-it.webp)
+
+**When it is worth it:** where a cable and two plugs would cost room, money or trust. A rigid-flex board costs several times as much as a normal one, so for a
+first try two boards with a flat cable are often the better way: [Several boards in one product](several-boards.md).
+
 ## A flexible part in a rigid board
 
 1. Click **Place** at the top, then **Rigid-flex**. The page opens beside your board.
@@ -68,16 +73,27 @@ drawing first: they may want other film than you chose.
 ## As a command
 
 ```sh
-ecad flex board.kicad_pcb                              # what bends, and what is wrong with it
-ecad flex board.kicad_pcb area 20,0 40,20              # two corners, or all of them
+# what bends, and what is wrong with it
+ecad flex board.kicad_pcb
+
+# two corners, or all of them
+ecad flex board.kicad_pcb area 20,0 40,20
 ecad flex board.kicad_pcb bend 30,10 --angle 90 --radius 3 --down
 ecad flex board.kicad_pcb change "Bend 1" --moves
-ecad flex board.kicad_pcb change "Bend 1" --hatched    # or "Flex 1" for all of it; --solid takes it back
-ecad flex board.kicad_pcb tracks                       # straight, beside each other and round; or name bends
-ecad flex board.kicad_pcb whole --thickness 0.12       # film all over
+
+# or "Flex 1" for all of it; --solid takes it back
+ecad flex board.kicad_pcb change "Bend 1" --hatched
+
+# straight, beside each other and round; or name bends
+ecad flex board.kicad_pcb tracks
+
+# film all over
+ecad flex board.kicad_pcb whole --thickness 0.12
 ecad flex board.kicad_pcb stiffener J1
 ecad flex board.kicad_pcb fix
-ecad step board.kicad_pcb board.step --fold 50         # half folded; --flat for flat
+
+# half folded; --flat for flat
+ecad step board.kicad_pcb board.step --fold 50
 ```
 
 KiCad opens these boards. It shows flexible parts, bends and stiffeners as rule areas with their names, and keeps them.

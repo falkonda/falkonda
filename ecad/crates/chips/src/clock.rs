@@ -45,7 +45,7 @@ pub const MODELS: &[Model] = &[
     Model { names: &["RV-3028", "RV3028"], numbers: &[(8, &[4, 3, 2, 1, 6, 0])], ..SMALL },
 ];
 
-/// Those of which only the time is known. No data sheet was read for them.
+/// Those of which only the time is known. Registers as the drivers of Linux use them.
 const SMALL: Model = Model {
     pins: &["SDA", "SCL", "INT|INTA|IRQ|IRQ/FOUT|INT1/CLKOUT|INT1/CLKO|MFP|SQW/INT", "CLKOUT|CLKO|SQW|SQW/INTB", "VBAT|VBACKUP", "-"],
     listens: &[1, 4],
@@ -65,15 +65,29 @@ struct Row {
     order: [u8; 7],
     /// It only goes once the highest bit of its seconds is set.
     is_told: bool,
+    hours: Hours,
+    /// What stands in its other registers after the first power, with the mark that it knows no time.
+    fresh: &'static [(u8, u8)],
+}
+
+/// How it writes the hours of a day.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Hours {
+    /// Always up to 23.
+    All,
+    /// Up to 12 with bit 6.
+    Half,
+    /// Up to 23 only with bit 7.
+    HalfAtFirst,
 }
 
 const ROWS: &[Row] = &[
-    Row { names: &["PCF85063"], address: 0x51, first: 4, order: [0, 1, 2, 4, 3, 5, 6], is_told: false },
-    Row { names: &["PCF8523"], address: 0x68, first: 3, order: [0, 1, 2, 4, 3, 5, 6], is_told: false },
-    Row { names: &["MCP794"], address: 0x6F, first: 0, order: [0, 1, 2, 3, 4, 5, 6], is_told: true },
-    Row { names: &["ISL12"], address: 0x6F, first: 0, order: [0, 1, 2, 4, 5, 6, 3], is_told: false },
-    Row { names: &["3028"], address: 0x52, first: 0, order: [0, 1, 2, 3, 4, 5, 6], is_told: false },
-    Row { names: &[""], address: 0x68, first: 0, order: [0, 1, 2, 3, 4, 5, 6], is_told: false },
+    Row { names: &["PCF85063"], address: 0x51, first: 4, order: [0, 1, 2, 4, 3, 5, 6], is_told: false, hours: Hours::All, fresh: &[(4, 0x80)] },
+    Row { names: &["PCF8523"], address: 0x68, first: 3, order: [0, 1, 2, 4, 3, 5, 6], is_told: false, hours: Hours::All, fresh: &[(2, 0xE0), (3, 0x80)] },
+    Row { names: &["MCP794"], address: 0x6F, first: 0, order: [0, 1, 2, 3, 4, 5, 6], is_told: true, hours: Hours::Half, fresh: &[] },
+    Row { names: &["ISL12"], address: 0x6F, first: 0, order: [0, 1, 2, 4, 5, 6, 3], is_told: false, hours: Hours::HalfAtFirst, fresh: &[(7, 1)] },
+    Row { names: &["3028"], address: 0x52, first: 0, order: [0, 1, 2, 3, 4, 5, 6], is_told: false, hours: Hours::All, fresh: &[(0x0E, 1)] },
+    Row { names: &[""], address: 0x68, first: 0, order: [0, 1, 2, 3, 4, 5, 6], is_told: false, hours: Hours::Half, fresh: &[(0x0E, 0x18), (0x0F, 0x80)] },
 ];
 
 fn row(name: &str) -> &'static Row {
@@ -235,8 +249,12 @@ impl Watch {
     }
 
     fn first_weekday(&self) -> u8 {
-        let is_zero = self.kind == Kind::Timer || matches!(self.kind, Kind::Small(r) if r.order[3] == 4);
-        u8::from(!is_zero)
+        let is_one = match self.kind {
+            Kind::Timer => false,
+            Kind::Small(row) => row.hours == Hours::Half,
+            _ => true,
+        };
+        u8::from(is_one)
     }
 
     /// Everything as it is after the first power.
@@ -256,7 +274,12 @@ impl Watch {
         match self.kind {
             Kind::Exact { .. } => (self.regs[0x0E], self.regs[0x0F]) = (0x1C, 0x88),
             Kind::Plain => (self.goes, self.regs[7]) = (false, 3),
-            Kind::Small(row) => self.goes = !row.is_told,
+            Kind::Small(row) => {
+                self.goes = !row.is_told;
+                self.time.weekday = self.first_weekday();
+                self.shows_noon = row.hours == Hours::HalfAtFirst;
+                row.fresh.iter().for_each(|&(at, byte)| self.regs[usize::from(at)] = byte);
+            }
             Kind::Timer => {
                 (self.regs[2], self.regs[0x0D], self.time.weekday) = (0x80, 0x80, 6);
                 self.regs[9..=0x0C].fill(0x80);
@@ -283,8 +306,20 @@ impl Watch {
             }
             Kind::Timer => [second | self.regs[2] & 0x80, minute, hour, day, time.weekday, month, year],
             Kind::Small(row) => {
-                let told = u8::from(row.is_told && self.goes) << 7;
-                let all = [second | told, minute, hour, time.weekday, day, month & 0x1F, year];
+                let (own, first) = (&self.regs, usize::from(row.first));
+                // Whether it goes, or that it once stood still.
+                let mark = if row.is_told { u8::from(self.goes) << 7 } else { own[first] & 0x80 };
+                let (hour, weekday, month) = match row.hours {
+                    Hours::All => (hour, time.weekday, month & 0x1F),
+                    Hours::HalfAtFirst if self.shows_noon => (hour & 0x3F, time.weekday, month & 0x1F),
+                    Hours::HalfAtFirst => (hour | 0x80, time.weekday, month & 0x1F),
+                    // Whether it goes and may use its battery.
+                    Hours::Half if row.is_told => {
+                        (hour, time.weekday | u8::from(self.goes) << 5 | own[3] & 8, month & 0x1F)
+                    }
+                    Hours::Half => (hour, time.weekday, month),
+                };
+                let all = [second | mark, minute, hour, weekday, day, month, year];
                 row.order.map(|k| all[usize::from(k)])
             }
         }
@@ -306,18 +341,26 @@ impl Watch {
                     Kind::Plain => self.goes = byte & 0x80 == 0,
                     Kind::Timer => self.regs[2] = byte & 0x80,
                     Kind::Exact { .. } => {}
-                    Kind::Small(row) => self.goes = !row.is_told || byte & 0x80 != 0,
+                    Kind::Small(row) if row.is_told => self.goes = byte & 0x80 != 0,
+                    Kind::Small(row) => self.regs[usize::from(row.first)] = byte & 0x80,
                 }
             }
             1 => time.minute = from_coded(byte & 0x7F) % 60,
             2 => {
-                self.shows_noon = byte & 0x40 != 0 && matches!(self.kind, Kind::Exact { .. } | Kind::Plain);
+                self.shows_noon = match self.kind {
+                    Kind::Timer | Kind::Small(Row { hours: Hours::All, .. }) => false,
+                    Kind::Small(Row { hours: Hours::HalfAtFirst, .. }) => byte & 0x80 == 0,
+                    _ => byte & 0x40 != 0,
+                };
                 time.hour = match self.shows_noon {
                     true => from_coded(byte & 0x1F) % 12 + if byte & 0x20 != 0 { 12 } else { 0 },
                     false => from_coded(byte & 0x3F) % 24,
                 };
             }
-            3 => time.weekday = byte & 7,
+            3 => {
+                time.weekday = byte & 7;
+                self.regs[3] = byte;
+            }
             4 => time.day = from_coded(byte & 0x3F).max(1),
             5 => {
                 time.month = from_coded(byte & 0x1F).max(1);
@@ -475,6 +518,13 @@ impl Registers for Watch {
         self.catch_up(now);
         let first = self.first();
         if (first..first + 7).contains(&at) {
+            if let Kind::Small(Row { hours: Hours::HalfAtFirst, .. }) = self.kind {
+                // It has to be told first that its time may be written.
+                if self.regs[7] & 0x10 == 0 {
+                    return;
+                }
+                self.regs[7] &= !1;
+            }
             return self.set_time(now, at - first, value);
         }
         let own = usize::from(at);
@@ -504,6 +554,13 @@ impl Registers for Watch {
                 self.counts = if runs { now + self.pace() } else { f64::INFINITY };
             }
             (Kind::Timer, 0x10..) => {}
+            // These two stand still while told so.
+            (Kind::Small(row), 0) if row.first > 2 => {
+                self.regs[0] = value;
+                if self.goes != (value & 0x20 == 0) {
+                    (self.goes, self.begun) = (!self.goes, now);
+                }
+            }
             _ => self.regs[own] = value,
         }
     }
@@ -562,7 +619,11 @@ impl Slave for Watch {
             }
             self.resets_until = now + 0.25;
         } else {
-            self.is_empty |= !self.has_battery;
+            let is_kept = self.has_battery && match self.kind {
+                Kind::Small(row) if row.is_told => self.regs[3] & 8 != 0,
+                _ => true,
+            };
+            self.is_empty |= !is_kept;
         }
     }
 
@@ -690,6 +751,10 @@ mod tests {
         line.write(0x51, &[4, 0x59, 0x59, 0x23, 0x31, 4, 0x12, 0x26]);
         line.rests(1.5);
         assert_eq!(line.read(0x51, &[4], 7), [0, 0, 0, 1, 5, 1, 0x27]);
+        // Told to stand still.
+        line.write(0x51, &[0, 0x20]);
+        line.rests(3.0);
+        assert_eq!(line.read(0x51, &[4], 1), [0]);
         // This one stands still until it is told to go.
         let mut line = Line::new("MCP7940N");
         line.write(0x6F, &[0, 0x10]);
@@ -698,6 +763,39 @@ mod tests {
         line.write(0x6F, &[0, 0x90]);
         line.rests(2.5);
         assert_eq!(line.read(0x6F, &[0], 1), [0x92]);
+    }
+
+    #[test]
+    fn others_say_that_they_know_no_time() {
+        for (name, address, at, mark) in [
+            ("PCF85063ATT/AJ", 0x51, 4, 0x80),
+            ("PCF8523T", 0x68, 3, 0x80),
+            ("ISL1208IB8Z", 0x6F, 7, 1),
+            ("RV-3028-C7", 0x52, 0x0E, 1),
+            ("DS1337S+", 0x68, 0x0F, 0x80),
+        ] {
+            let mut line = Line::new(name);
+            assert_eq!(line.read(address, &[at], 1)[0] & mark, mark, "{name}");
+        }
+        // Hours up to 23 need their mark here, and the time may only be written once that is allowed.
+        let mut line = Line::new("ISL1208IB8Z");
+        line.write(0x6F, &[0, 0x30, 0x59, 0x95]);
+        assert_eq!(line.read(0x6F, &[1], 1), [0]);
+        line.write(0x6F, &[7, 0x10]);
+        line.write(0x6F, &[0, 0x30, 0x59, 0x95]);
+        assert_eq!(line.read(0x6F, &[1], 2), [0x59, 0x95]);
+        assert_eq!(line.read(0x6F, &[7], 1), [0x10]);
+        // This one only uses its battery if it may.
+        for (told, kept) in [(0, 0), (8, 0x59)] {
+            let mut line = Line::new("MCP7940N");
+            line.edge(BATTERY, true);
+            line.write(0x6F, &[0, 0x80, 0x59, 0x12, told | 2]);
+            assert_eq!(line.read(0x6F, &[3], 1), [0x20 | told | 2]);
+            line.power(false);
+            line.rests(1.0);
+            line.power(true);
+            assert_eq!(line.read(0x6F, &[1], 1), [kept]);
+        }
     }
 
     #[test]

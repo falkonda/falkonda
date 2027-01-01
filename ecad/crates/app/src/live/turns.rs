@@ -1,6 +1,7 @@
 //! The motors of a running board: a shaft that turns beside each of them on the board, and what each
 //! does, with what holds it back, in the list.
 
+use ecad_say::{Said, say};
 use super::Live;
 use super::list::{List, STEP, head};
 use crate::app::App;
@@ -45,22 +46,22 @@ fn shaft(ui: &mut Ui, [x, y]: [f32; 2], r: f32, from: f64, to: f64) {
 }
 
 /// What a motor does, in a few letters.
-fn does(m: &Turning) -> String {
+fn does(m: &Turning) -> Said {
     match m.sort {
-        Sort::Servo => format!("{:.0}°", 360.0 * m.turns),
-        _ if m.is_stuck => "Stuck".to_owned(),
-        _ if m.speed.abs() < 0.5 => "Stands".to_owned(),
-        _ => format!("{}{}/min", if m.speed < 0.0 { "−" } else { "" }, three(m.speed.abs())),
+        Sort::Servo => Said::from(format!("{:.0}°", 360.0 * m.turns)),
+        _ if m.is_stuck => say!("Stuck"),
+        _ if m.speed.abs() < 0.5 => say!("Stands"),
+        _ => say!("{}{}/min", if m.speed < 0.0 { "−" } else { "" }, three(m.speed.abs())),
     }
 }
 
-fn kind(sort: Sort) -> &'static str {
+fn kind(sort: Sort) -> Said {
     match sort {
-        Sort::Plain => "Motor",
-        Sort::Fan => "Fan",
-        Sort::Stepper => "Stepper",
-        Sort::Phases => "Three phases",
-        Sort::Servo => "Servo",
+        Sort::Plain => say!("Motor"),
+        Sort::Fan => say!("Fan"),
+        Sort::Stepper => say!("Stepper"),
+        Sort::Phases => say!("Three phases"),
+        Sort::Servo => say!("Servo"),
     }
 }
 
@@ -75,7 +76,7 @@ impl Live {
         if motors.is_empty() {
             return;
         }
-        head(ui, at, y, "Motors");
+        head(ui, at, y, say!("Motors"));
         for m in motors.iter().take(self.few(List::Motors, motors.len())) {
             let name = doc.board.footprints[m.part as usize].reference().to_owned();
             let feels: Vec<usize> =
@@ -96,13 +97,13 @@ impl Live {
             let trouble = match m {
                 _ if m.lost > 0 => {
                     let one = if m.lost == 1 { "step" } else { "steps" };
-                    Some(format!(
+                    Some(say!(
                         "Lost {} {one}: too quick or too much load for its current.",
                         m.lost
                     ))
                 }
                 _ if m.is_stuck => {
-                    Some("Its load is more than it can move. It only gets hot.".to_owned())
+                    Some(say!("Its load is more than it can move. It only gets hot."))
                 }
                 _ => None,
             };
@@ -116,7 +117,7 @@ impl Live {
                 if k == 0 || is_open {
                     let own = feels_now[*i].1.name;
                     let bar = Area::new(at.x + at.w / 2.0, *y, at.w / 2.0 - 14.0, theme::ROW);
-                    self.mark(ui, format!("feel {name}.{own}"), bar);
+                    self.mark(ui, say!("feel {name}.{own}"), bar);
                     self.feel_row(ui, doc, at, y, &feels_now, &[*i], [own, ""]);
                 }
             }
@@ -140,11 +141,11 @@ impl Live {
         let row = Area::new(at.x, *y, at.w, theme::ROW);
         *y += theme::ROW;
         let r = ui.sense(id(("motor", part)), row);
-        self.mark(ui, format!("motor {name}"), row);
+        self.mark(ui, say!("motor {name}"), row);
         if r.hovered {
             ui.fill(row, 0.0, theme::HOVER);
         }
-        let words = if is_open { "Less" } else { "Set what it is made for" };
+        let words = if is_open { say!("Less") } else { say!("Set what it is made for") };
         ui.text(row.inset(14.0, 0.0), Side::Left, words, text(theme::SMALL, theme::QUIET));
         if r.clicked {
             self.told_motor = (!is_open).then_some(part);

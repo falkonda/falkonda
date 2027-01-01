@@ -3,7 +3,7 @@
 use crate::expr::{Binary, Expr};
 use crate::formula::{Builder, Ends, Input, One, Op, Table, Two};
 use crate::netlist::{Body, Function, Model, Subcircuit};
-use crate::{Dialect, Formula};
+use crate::{Dialect, Formula, Kind};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -36,6 +36,8 @@ pub(crate) struct Scopes<'a> {
 pub(crate) trait Quantities {
     fn voltage(&mut self, frame: usize, node: &str) -> Input;
     fn current(&mut self, frame: usize, element: &str) -> Result<Input, String>;
+    /// A voltage that remembers what was before.
+    fn remember(&mut self, kind: Kind) -> Result<Input, String>;
 }
 
 /// For values that cannot depend on the circuit.
@@ -47,6 +49,9 @@ impl Quantities for Nothing {
     }
     fn current(&mut self, _: usize, _: &str) -> Result<Input, String> {
         Ok(Input::Current(0))
+    }
+    fn remember(&mut self, _: Kind) -> Result<Input, String> {
+        Err("integrals and delays cannot be used here".to_string())
     }
 }
 
@@ -90,7 +95,7 @@ impl<'a> Scopes<'a> {
         })
     }
 
-    fn function(&self, frame: usize, name: &str) -> Option<&'a Arc<Function>> {
+    pub fn function(&self, frame: usize, name: &str) -> Option<&'a Arc<Function>> {
         let find = |frame: usize| {
             self.frames[frame].bodies.iter().find_map(|body| body.functions.get(name))
         };
@@ -387,6 +392,10 @@ impl Binder<'_, '_, '_> {
             return self.choice(c.clone()?, a.clone(), b.clone());
         }
         let at = bound.into_iter().collect::<Result<Vec<_>, _>>()?;
+        if let Some(kind) = self.memory(name, &at)? {
+            let input = self.quantities.remember(kind)?;
+            return Ok(self.builder.input(input));
+        }
         match at[..] {
             [a] => {
                 if let Some(at) = self.call_one(name, a) {
@@ -426,6 +435,25 @@ impl Binder<'_, '_, '_> {
         }
     }
 
+    /// Integrals and delays, which are voltages of their own in the circuit.
+    fn memory(&self, name: &str, at: &[u32]) -> Result<Option<Kind>, String> {
+        let part = |at: u32| self.builder.clone().finish(at);
+        Ok(match (name, at) {
+            ("idt" | "sdt", [input, more @ ..]) if more.len() < 3 => {
+                let start = more.first().map_or(Some(0.0), |&start| self.builder.fixed(start));
+                Some(Kind::Integral {
+                    input: part(*input),
+                    start: start.ok_or("the start of an integral must be fixed")?,
+                    reset: more.get(1).map(|&reset| part(reset)),
+                })
+            }
+            ("delay" | "absdelay", [input, by] | [input, by, _]) => {
+                Some(Kind::Delay { input: part(*input), by: part(*by) })
+            }
+            _ => None,
+        })
+    }
+
     fn call_one(&mut self, name: &str, a: u32) -> Option<u32> {
         let zero = self.builder.constant(0.0);
         let f = match name {
@@ -455,6 +483,20 @@ impl Binder<'_, '_, '_> {
             "int" => One::Truncate,
             "u" | "stp" => One::Step,
             "u2" => One::Ramp,
+            "buf" => {
+                let half = self.builder.constant(0.5);
+                return Some(self.two(Two::Less, half, a));
+            }
+            "inv" => {
+                let half = self.builder.constant(0.5);
+                return Some(self.two(Two::LessEqual, a, half));
+            }
+            "rand" => One::Random,
+            "random" => One::RandomSmooth,
+            "white" => {
+                let (half, smooth) = (self.builder.constant(0.5), self.one(One::RandomSmooth, a));
+                return Some(self.two(Two::Subtract, smooth, half));
+            }
             "sqr" => return Some(self.two(Two::Multiply, a, a)),
             "uramp" => return Some(self.two(Two::Max, a, zero)),
             "ddt" if !self.fixed => return Some(self.builder.rate(a)),
