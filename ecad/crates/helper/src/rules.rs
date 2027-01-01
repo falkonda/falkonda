@@ -1,5 +1,6 @@
 //! What an engineer knows about pins from their names alone: which part belongs there and why.
 
+use ecad_say::word;
 use crate::around::{Far, alike, plain};
 use crate::view::{Chip, Kind, Pin};
 use ecad_schematic::PinKind;
@@ -175,8 +176,8 @@ pub fn rules(chip: &Chip, pin: &Pin) -> Vec<Rule> {
     // The reset of these is called EN, and their maker asks for both parts.
     let is_esp = chip.name.starts_with("ESP32") && ["EN", "CHIP_PU", "CHIP_EN"].contains(&n) && !connector;
     if is_esp {
-        out.push(rule(Resistor, Supply, 1e4, 0.97, "keeps the chip out of reset; without it, it may not start"));
-        out.push(rule(Capacitor, Ground, 1e-6, 0.97, "lets the supply settle before the chip starts"));
+        out.push(rule(Resistor, Supply, 1e4, 0.97, word!("keeps the chip out of reset; without it, it may not start")));
+        out.push(rule(Capacitor, Ground, 1e-6, 0.97, word!("lets the supply settle before the chip starts")));
     }
     if RESETS.contains(&n) && !connector && !is_esp && pin.kind != PinKind::Output {
         out.push(rule(
@@ -184,14 +185,14 @@ pub fn rules(chip: &Chip, pin: &Pin) -> Vec<Rule> {
             Supply,
             1e4,
             0.6,
-            "keeps the chip out of reset while nothing pulls this pin down",
+            word!("keeps the chip out of reset while nothing pulls this pin down"),
         ));
         out.push(rule(
             Capacitor,
             Ground,
             1e-7,
             0.4,
-            "holds reset for a moment at power-up and swallows spikes",
+            word!("holds reset for a moment at power-up and swallows spikes"),
         ));
     }
     if ["EN", "CE", "SHDN", "ENABLE", "NSHDN", "ON/OFF", "EN/UVLO", "STBY", "CHIP_EN"].contains(&n)
@@ -202,21 +203,21 @@ pub fn rules(chip: &Chip, pin: &Pin) -> Vec<Rule> {
             Supply,
             1e5,
             0.4,
-            "switches the chip on by itself; an open enable pin is undefined",
+            word!("switches the chip on by itself; an open enable pin is undefined"),
         ));
         out.push(rule(
             Resistor,
             Ground,
             1e5,
             0.2,
-            "keeps the chip off until something switches it on",
+            word!("keeps the chip off until something switches it on"),
         ));
     }
     let switch = has(&SWITCHES);
     if BOOTSTRAPS.contains(&n)
         && let Some(s) = switch.filter(|s| s.number != pin.number)
     {
-        out.push(rule(Capacitor, to(s), 1e-7, 0.9, "feeds the driver of the upper switch"));
+        out.push(rule(Capacitor, to(s), 1e-7, 0.9, word!("feeds the driver of the upper switch")));
     }
     if ["BOOT0", "BOOT", "BOOT1"].contains(&n) && switch.is_none() {
         out.push(rule(
@@ -224,7 +225,7 @@ pub fn rules(chip: &Chip, pin: &Pin) -> Vec<Rule> {
             Ground,
             1e4,
             0.7,
-            "makes the chip start its own program and not the loader",
+            word!("makes the chip start its own program and not the loader"),
         ));
     }
     if ["SDA", "SCL", "SMBDAT", "SMBCLK", "SMBDATA", "I2C_SDA", "I2C_SCL"]
@@ -236,7 +237,7 @@ pub fn rules(chip: &Chip, pin: &Pin) -> Vec<Rule> {
             Supply,
             4.7e3,
             holds,
-            "I2C parts only pull down, so each line needs one pull-up",
+            word!("I2C parts only pull down, so each line needs one pull-up"),
         ));
     }
     let tells = [
@@ -251,7 +252,7 @@ pub fn rules(chip: &Chip, pin: &Pin) -> Vec<Rule> {
             Supply,
             1e4,
             holds,
-            "this output only pulls down, so something has to pull it up",
+            word!("this output only pulls down, so something has to pull it up"),
         ));
     }
     if ["CC1", "CC2", "CC"].contains(&n) && connector {
@@ -260,7 +261,7 @@ pub fn rules(chip: &Chip, pin: &Pin) -> Vec<Rule> {
             Ground,
             5.1e3,
             0.85,
-            "tells a USB-C source to switch its 5 V on; each CC pin needs its own",
+            word!("tells a USB-C source to switch its 5 V on; each CC pin needs its own"),
         ));
     }
     for (a, b) in PAIRS {
@@ -272,7 +273,7 @@ pub fn rules(chip: &Chip, pin: &Pin) -> Vec<Rule> {
                 to(other),
                 120.0,
                 0.5,
-                "ends the bus, only on the two outermost boards",
+                word!("ends the bus, only on the two outermost boards"),
             ));
         } else {
             out.push(asks(
@@ -280,7 +281,7 @@ pub fn rules(chip: &Chip, pin: &Pin) -> Vec<Rule> {
                 to(other),
                 1e-7,
                 0.85,
-                "carries charge from one pin to the other",
+                word!("carries charge from one pin to the other"),
             ));
         }
     }
@@ -291,9 +292,9 @@ pub fn rules(chip: &Chip, pin: &Pin) -> Vec<Rule> {
             n.contains("32") || n.contains("RTC") || n.contains("TOSC") || n.starts_with("PC1");
         let (hertz, farads) = if slow { (32768.0, 1e-11) } else { (0.0, 1.8e-11) };
         let why = if slow {
-            "the clock that keeps the time"
+            word!("the clock that keeps the time")
         } else {
-            "the main clock; the datasheet names the frequency"
+            word!("the main clock; the datasheet names the frequency")
         };
         let holds = if connector { 0.05 } else { 0.7 };
         out.push(Rule { ask: !slow, ..rule(Crystal, to(other), hertz, holds, why) });
@@ -302,7 +303,7 @@ pub fn rules(chip: &Chip, pin: &Pin) -> Vec<Rule> {
             Ground,
             farads,
             holds,
-            "loads the crystal: twice its load capacitance less the few pF of the tracks",
+            word!("loads the crystal: twice its load capacitance less the few pF of the tracks"),
         ));
     }
     if ["A", "B"].contains(&n)
@@ -314,13 +315,13 @@ pub fn rules(chip: &Chip, pin: &Pin) -> Vec<Rule> {
             to(o),
             120.0,
             0.6,
-            "ends the bus, only on the two outermost boards",
+            word!("ends the bus, only on the two outermost boards"),
         ));
     }
     if ["VREF", "REF", "AREF", "VREF+", "VREFP", "REFP", "REFIN", "REFOUT", "VREFA", "VREFIN"]
         .contains(&n)
     {
-        out.push(rule(Capacitor, Ground, 1e-7, 0.6, "keeps the reference quiet"));
+        out.push(rule(Capacitor, Ground, 1e-7, 0.6, word!("keeps the reference quiet")));
     }
     if [
         "VINT", "VCAP", "VCAP1", "VCAP2", "CAP", "VCORE", "VDDCORE", "VREGOUT", "REGOUT", "DCAP",
@@ -336,7 +337,7 @@ pub fn rules(chip: &Chip, pin: &Pin) -> Vec<Rule> {
             Ground,
             farads,
             0.85,
-            "the regulator inside the chip needs it to be stable",
+            word!("the regulator inside the chip needs it to be stable"),
         ));
     }
     if ["VCP", "CPOUT"].contains(&n)
@@ -344,10 +345,10 @@ pub fn rules(chip: &Chip, pin: &Pin) -> Vec<Rule> {
     {
         // That of the DRV8833 is smaller than those of its relatives.
         let farads = if chip.name.starts_with("DRV8833") { 1e-8 } else { 1e-7 };
-        out.push(asks(Capacitor, to(o), farads, 0.9, "holds the voltage for the upper switches, above that of the motor"));
+        out.push(asks(Capacitor, to(o), farads, 0.9, word!("holds the voltage for the upper switches, above that of the motor")));
     }
     if n == "DQ" && ["MAXIM", "SENSOR_TEMPERATURE"].iter().any(|l| chip.library.to_uppercase().contains(l)) {
-        out.push(rule(Resistor, Supply, 4.7e3, 0.9, "this line is only ever pulled down, so it needs one pull-up"));
+        out.push(rule(Resistor, Supply, 4.7e3, 0.9, word!("this line is only ever pulled down, so it needs one pull-up")));
     }
     if ["BYP", "BYPASS", "NR", "BP", "NR/SS", "NOISE"].contains(&n) {
         out.push(asks(
@@ -355,17 +356,17 @@ pub fn rules(chip: &Chip, pin: &Pin) -> Vec<Rule> {
             Ground,
             1e-8,
             0.75,
-            "takes noise out of the reference inside the chip",
+            word!("takes noise out of the reference inside the chip"),
         ));
     }
     if ["SS", "CSS", "SS/TR", "SOFTSTART", "TR/SS"].contains(&n)
         && (switch.is_some() || has(&FEEDBACKS).is_some())
     {
-        out.push(asks(Capacitor, Ground, 1e-8, 0.75, "sets how slowly the output comes up"));
+        out.push(asks(Capacitor, Ground, 1e-8, 0.75, word!("sets how slowly the output comes up")));
     }
     if ["COMP", "VC", "ITH"].contains(&n) && (switch.is_some() || has(&FEEDBACKS).is_some()) {
-        out.push(asks(Capacitor, Ground, 1e-10, 0.4, "keeps the control loop from swinging"));
-        out.push(asks(Resistor, Signal, 1e4, 0.6, "keeps the control loop from swinging"));
+        out.push(asks(Capacitor, Ground, 1e-10, 0.4, word!("keeps the control loop from swinging")));
+        out.push(asks(Resistor, Signal, 1e4, 0.6, word!("keeps the control loop from swinging")));
     }
     if FEEDBACKS.contains(&n) {
         out.push(asks(
@@ -373,14 +374,14 @@ pub fn rules(chip: &Chip, pin: &Pin) -> Vec<Rule> {
             Ground,
             1e4,
             0.75,
-            "the lower half of the divider that sets the output voltage",
+            word!("the lower half of the divider that sets the output voltage"),
         ));
         out.push(asks(
             Resistor,
             Supply,
             0.0,
             0.7,
-            "the upper half of the divider that sets the output voltage",
+            word!("the upper half of the divider that sets the output voltage"),
         ));
         if let Some(o) = has(&OUTPUTS) {
             out.push(asks(
@@ -388,7 +389,7 @@ pub fn rules(chip: &Chip, pin: &Pin) -> Vec<Rule> {
                 to(o),
                 0.0,
                 0.5,
-                "the upper half of the divider that sets the output voltage",
+                word!("the upper half of the divider that sets the output voltage"),
             ));
         }
     }
@@ -400,21 +401,21 @@ pub fn rules(chip: &Chip, pin: &Pin) -> Vec<Rule> {
             Supply,
             0.0,
             0.7,
-            "the coil of the converter; its size follows from voltages, current and frequency",
+            word!("the coil of the converter; its size follows from voltages, current and frequency"),
         ));
         out.push(asks(
             Inductor,
             Signal,
             0.0,
             0.2,
-            "the coil of the converter; its size follows from voltages, current and frequency",
+            word!("the coil of the converter; its size follows from voltages, current and frequency"),
         ));
         out.push(rule(
             Diode,
             Ground,
             0.0,
             0.2,
-            "carries the coil's current while the switch is off, if the chip has no lower switch",
+            word!("carries the coil's current while the switch is off, if the chip has no lower switch"),
         ));
     }
     if is_setting(n) {
@@ -423,7 +424,7 @@ pub fn rules(chip: &Chip, pin: &Pin) -> Vec<Rule> {
             Ground,
             0.0,
             0.8,
-            "sets a current, limit or frequency; the datasheet has the formula",
+            word!("sets a current, limit or frequency; the datasheet has the formula"),
         ));
     }
     if ["CS", "SS", "NCS", "CSN", "CS0", "SCS", "NSS"].contains(&n)
@@ -436,7 +437,7 @@ pub fn rules(chip: &Chip, pin: &Pin) -> Vec<Rule> {
             Supply,
             1e4,
             0.25,
-            "keeps the chip off the bus until the controller has started",
+            word!("keeps the chip off the bus until the controller has started"),
         ));
     }
     if ["WP", "HOLD", "IO2", "IO3", "WP/IO2", "HOLD/IO3", "HOLD/RESET", "HOLD/RST"].contains(&n)
@@ -448,7 +449,7 @@ pub fn rules(chip: &Chip, pin: &Pin) -> Vec<Rule> {
             Supply,
             1e4,
             0.4,
-            "an open hold or write-protect pin can stop the memory",
+            word!("an open hold or write-protect pin can stop the memory"),
         ));
     }
     if ["CMD", "DAT0", "DAT1", "DAT2", "DAT3/CD", "DAT3", "CD/DAT3"].contains(&n) && connector {
@@ -457,7 +458,7 @@ pub fn rules(chip: &Chip, pin: &Pin) -> Vec<Rule> {
             Supply,
             4.7e4,
             0.4,
-            "the lines of an SD card must not float while no card is in",
+            word!("the lines of an SD card must not float while no card is in"),
         ));
     }
     if ["CV", "CONT", "CTRL"].contains(&n) && has(&["THR", "THRES", "TR", "TRIG"]).is_some() {
@@ -466,7 +467,7 @@ pub fn rules(chip: &Chip, pin: &Pin) -> Vec<Rule> {
             Ground,
             1e-8,
             0.75,
-            "keeps noise on the supply from shifting the timer's thresholds",
+            word!("keeps noise on the supply from shifting the timer's thresholds"),
         ));
     }
     if ["TCT", "RCT", "CT", "TXCT", "RXCT"].contains(&n)
@@ -477,7 +478,7 @@ pub fn rules(chip: &Chip, pin: &Pin) -> Vec<Rule> {
             Ground,
             1e-7,
             0.8,
-            "gives noise on the network cable a way to ground",
+            word!("gives noise on the network cable a way to ground"),
         ));
     }
     let usb = [
@@ -490,7 +491,7 @@ pub fn rules(chip: &Chip, pin: &Pin) -> Vec<Rule> {
             Signal,
             27.0,
             0.25,
-            "matches the driver to the cable; many chips have it inside",
+            word!("matches the driver to the cable; many chips have it inside"),
         ));
     }
     if ["HO", "LO", "HG", "LG", "HIN_G", "GATE", "DRV", "UGATE", "LGATE"].contains(&n) {
@@ -499,29 +500,29 @@ pub fn rules(chip: &Chip, pin: &Pin) -> Vec<Rule> {
             Signal,
             10.0,
             0.4,
-            "slows the edge of the gate so that it does not ring",
+            word!("slows the edge of the gate so that it does not ring"),
         ));
     }
     if ["HB", "BOOT"].contains(&n)
         && let Some(o) = has(&["HS", "VS"])
     {
-        out.push(rule(Capacitor, to(o), 1e-7, 0.85, "feeds the driver of the upper switch"));
+        out.push(rule(Capacitor, to(o), 1e-7, 0.85, word!("feeds the driver of the upper switch")));
     }
     if ["SHIELD", "SH", "SHLD", "S1"].contains(&n) && connector {
-        out.push(rule(Resistor, Ground, 1e6, 0.2, "drains charge from the shield"));
+        out.push(rule(Resistor, Ground, 1e6, 0.2, word!("drains charge from the shield")));
         out.push(rule(
             Capacitor,
             Ground,
             1e-8,
             0.2,
-            "lets fast noise pass from the shield to ground",
+            word!("lets fast noise pass from the shield to ground"),
         ));
     }
     if ["-", "-IN", "IN-", "INV"].contains(&alike(n).trim_matches('#')) && chip.pins.len() <= 14 {
         let output = chip.pins.iter().find(|p| p.kind == PinKind::Output);
         if let Some(o) = output {
-            out.push(asks(Resistor, to(o), 1e4, 0.5, "feeds the output back, which sets the gain"));
-            out.push(asks(Resistor, Signal, 1e4, 0.4, "sets the gain together with the feedback"));
+            out.push(asks(Resistor, to(o), 1e4, 0.5, word!("feeds the output back, which sets the gain")));
+            out.push(asks(Resistor, Signal, 1e4, 0.4, word!("sets the gain together with the feedback")));
         }
     }
     out

@@ -34,7 +34,7 @@ impl App {
         let (sheet, of) = (pages.sheet, [*a, *b].map(|n| doc.net_name(n).to_owned()));
         self.draw_with(move |design| {
             let (pages, words) = match pair(design, sheet, [&of[0], &of[1]], None, false)? {
-                Err(why) => (Vec::new(), why.into()),
+                Err(why) => (Vec::new(), why),
                 Ok(done) => {
                     let [p, n] = &done.names;
                     let words = match done.pages.is_empty() {

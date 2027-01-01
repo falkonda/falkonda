@@ -30,7 +30,7 @@ pub fn run(top: &str, add: bool) -> Outcome {
     }
     let runs = ecad_helper::rail::words(&fed.runs);
     for line in Some(&runs).filter(|w| !w.is_empty()).into_iter().chain(&fed.notes) {
-        println!("{line}");
+        println!("{}", line.english());
     }
     match (fed.part, fed.left) {
         (Some(name), _) => println!("added {name}"),

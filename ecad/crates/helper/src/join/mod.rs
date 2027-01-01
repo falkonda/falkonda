@@ -11,6 +11,7 @@ pub use draw::connect;
 pub use names::{Bus, Line, Role, roles};
 pub use slips::{Slip, slips};
 
+use ecad_say::{Said, say};
 use crate::view::{Chip, View};
 use ecad_geom::{Nm, Pt};
 use ecad_roles::NetKind;
@@ -49,7 +50,7 @@ pub struct Link {
     pub name: String,
     pub wires: Vec<Wire>,
     /// What the engineer should know or do.
-    pub notes: Vec<String>,
+    pub notes: Vec<Said>,
     /// The lower the better.
     pub cost: i64,
 }
@@ -457,7 +458,7 @@ pub fn links(design: &Design, nets: &Nets, a: usize, b: usize) -> Vec<Link> {
                 };
                 if both_led {
                     link.notes
-                        .push("each of the two needs a pin of its own that selects it".to_owned());
+                        .push(say!("each of the two needs a pin of its own that selects it"));
                 }
                 if own == "~" || other == "~" {
                     link.cost += 5;
@@ -466,7 +467,7 @@ pub fn links(design: &Design, nets: &Nets, a: usize, b: usize) -> Vec<Link> {
                     && (v - w).abs() > 0.2 * v.max(w)
                     && !matches!(bus, Bus::Usb | Bus::Can | Bus::Rs485)
                 {
-                    link.notes.push(format!(
+                    link.notes.push(say!(
                         "{} runs on {v} V and {} on {w} V: check that both can take the other's level, or shift it",
                         a.chip.reference, b.chip.reference
                     ));
@@ -618,13 +619,13 @@ fn link(
         match (open, free.first()) {
             (Some(&j), Some(&i)) => {
                 wires.push((Line::Select, i, j, false));
-                notes.push(format!(
+                notes.push(say!(
                     "{} was picked to select {} because it is free and near; any other free pin works too",
                     a.ports[i].end.name, b.chip.reference
                 ));
             }
             (Some(_), None) => {
-                notes.push(format!("{} still needs a pin that selects it", b.chip.reference));
+                notes.push(say!("{} still needs a pin that selects it", b.chip.reference));
             }
             _ => {}
         }
@@ -636,13 +637,13 @@ fn link(
         {
             cost += 30;
             if !matches!(line, Line::Rts | Line::Cts | Line::Trace | Line::Master) {
-                notes.push(format!("no free pin for {}", word(bus, line)));
+                notes.push(say!("no free pin for {}", word(bus, line)));
             }
         }
     }
     if bus == Bus::Uart {
         for s in [a, b].into_iter().filter(|s| s.is_plug()) {
-            notes.push(format!(
+            notes.push(say!(
                 "TX goes to RX. If {} names its pins from this board's side, they must not cross",
                 s.chip.reference
             ));

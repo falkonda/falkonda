@@ -1,6 +1,7 @@
 //! Brings pins of a chip out to plugs: each motor of a driver to one of its own, what steers it to another one, and
 //! what is needed to put a program into a processor.
 
+use ecad_say::word;
 use crate::place::{At, Drawer, Plan, Thing, Tip, carry_out};
 use crate::room::{Room, STEP};
 use crate::rules::short;
@@ -78,7 +79,7 @@ pub fn bring_out(design: &mut Design, part: usize) -> Result<Plugs, EditError> {
     }
     let (mut out, plan) = lay(drawer, part, rows);
     if let Some(plan) = plan {
-        out.parts = carry_out(design, "Bring pins out to plugs", &nets, &[plan])?;
+        out.parts = carry_out(design, word!("Bring pins out to plugs"), &nets, &[plan])?;
     }
     Ok(out)
 }
@@ -113,7 +114,7 @@ pub fn program_plug(design: &mut Design, part: usize) -> Result<Plugs, EditError
     let rows = vec![Row { name: "Program".to_owned(), tips, ground: true }];
     let (mut out, plan) = lay(drawer, part, rows);
     if let Some(plan) = plan {
-        out.parts = carry_out(design, "Draw the plug for the program", &nets, &[plan])?;
+        out.parts = carry_out(design, word!("Draw the plug for the program"), &nets, &[plan])?;
     }
     Ok(out)
 }

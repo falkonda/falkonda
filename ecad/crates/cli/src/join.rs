@@ -37,7 +37,7 @@ pub fn run(top: &str, a: &str, b: &str, words: &[&str]) -> Outcome {
                 w.signal, p.reference, p.number, p.name, q.reference, q.number, q.name
             );
         }
-        l.notes.iter().for_each(|n| println!("  note: {n}"));
+        l.notes.iter().for_each(|n| println!("  note: {}", n.english()));
     }
     if options.is_empty() {
         return Ok(ExitCode::SUCCESS);

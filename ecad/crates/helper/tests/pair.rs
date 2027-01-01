@@ -71,7 +71,7 @@ fn what_would_join_other_nets_is_left_alone() {
     let mut d = design(&["A1", "B2", "X_P", "PAIR1_N"]);
     let before = d.page(0).doc.write(Default::default());
     let why = pair(&mut d, 0, ["/A1", "/B2"], Some("X"), true).unwrap().unwrap_err();
-    assert!(why.contains("already"), "{why}");
+    assert!(why.contains("already"), "{}", why.english());
     for of in [["/A1", "/A1"], ["/A1", "/NONE"]] {
         assert!(pair(&mut d, 0, of, Some("Y"), true).unwrap().is_err());
     }

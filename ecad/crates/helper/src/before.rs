@@ -1,6 +1,7 @@
 //! Draws a filter between a plug and what it feeds. The pins of the plug get a net of their own, the wires that led to
 //! them go away as far as they led nowhere else, and the filter joins the two.
 
+use ecad_say::{Said, say, word};
 use crate::place::{At, DOWN, Drawer, LEFT, Plan, RIGHT, Thing, Tip, UP, carry_out, steps, width_of};
 use crate::room::{Room, STEP, on};
 use ecad_edit::EditError;
@@ -42,7 +43,7 @@ pub struct Put {
     /// What the net at the plug is called now.
     pub name: String,
     /// Why nothing was drawn.
-    pub left: Option<String>,
+    pub left: Option<Said>,
 }
 
 /// What is taken off a page to free some pins.
@@ -72,21 +73,21 @@ pub fn before(
     pieces: &[Piece],
 ) -> Result<Put, EditError> {
     let nets = Nets::new(design);
-    let left = |why: String| Ok(Put { left: Some(why), ..Put::default() });
+    let left = |why: Said| Ok(Put { left: Some(why), ..Put::default() });
     let found = [supply, ground].map(|numbers| pins(design, &nets, plug, numbers));
     let [supply, ground] = found;
     let (Some(first), Some(low)) = (supply.first().copied(), ground.first().copied()) else {
-        return left(format!("{plug} isn't in the schematic with these pins. Bring the board and the schematic together first"));
+        return left(say!("{plug} isn't in the schematic with these pins. Bring the board and the schematic together first"));
     };
     let sheet = design.parts[first.part].sheet;
     if supply.iter().chain(&ground).any(|p| design.parts[p.part].sheet != sheet) {
-        return left(format!("the pins of {plug} are on more than one page"));
+        return left(say!("the pins of {plug} are on more than one page"));
     }
     let (Some(net), Some(low_net)) = (first.net, low.net) else {
-        return left(format!("the pins of {plug} aren't connected in the schematic"));
+        return left(say!("the pins of {plug} aren't connected in the schematic"));
     };
     if supply.iter().any(|p| p.net != first.net) || net == low_net {
-        return left(format!("the pins of {plug} are connected in another way in the schematic than on the board"));
+        return left(say!("the pins of {plug} are connected in another way in the schematic than on the board"));
     }
     let has_choke = pieces.iter().any(|p| p.spot == Spot::Choke);
     let ground: Vec<At> = ground.into_iter().filter(|p| p.net == low.net).collect();
@@ -98,7 +99,7 @@ pub fn before(
         false => Some(Cut::default()),
     });
     let [Some(own), Some(lower)] = cuts else {
-        return left(format!("another part sits right on a pin of {plug}. Draw a wire between them first"));
+        return left(say!("another part sits right on a pin of {plug}. Draw a wire between them first"));
     };
     let gone: Vec<NodeId> = own.erased.iter().chain(&lower.erased).copied().collect();
     room.free(design, sheet, &gone);
@@ -121,7 +122,7 @@ pub fn before(
         false => drawer.given(low).or(Some(Tip::Power(drawer.ground.clone()))),
     };
     let (Some(to), Some(low_tip)) = (to, low_tip) else {
-        return left(format!("the net at {plug} has no name on this page. Put a label on it first"));
+        return left(say!("the net at {plug} has no name on this page. Put a label on it first"));
     };
 
     // The pins of the plug get names of their own.
@@ -145,7 +146,7 @@ pub fn before(
     let size = pt(long * STEP, (7 + low_end + 5) * STEP);
     let near = first.tip + steps(first.out, 8 + left_side) + pt(first.out.x * size.x / 2, first.out.y * size.y / 2);
     let Some(corner) = drawer.rooms[&sheet].place(size, near, first.tip) else {
-        return left("there is no room for it on the page. Take a larger page, or move something".to_owned());
+        return left(say!("there is no room for it on the page. Take a larger page, or move something"));
     };
 
     let rail = corner + steps(DOWN, 7) + steps(RIGHT, left_side);
@@ -213,7 +214,7 @@ pub fn before(
     let mut splits = vec![places(&supply)];
     splits.extend(has_choke.then(|| places(&ground)));
     let plan = Plan { sheet, things: drawer.things, joins: drawer.joins, splits, names: drawer.names };
-    let parts = carry_out(design, "Add an EMI filter", &nets, &[plan])?;
+    let parts = carry_out(design, word!("Add an EMI filter"), &nets, &[plan])?;
     let (Tip::Power(name) | Tip::Label(_, name)) = from;
     Ok(Put { parts, name, left: None })
 }

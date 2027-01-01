@@ -43,7 +43,7 @@ pub fn run(top: &str, words: &[&str]) -> crate::Outcome {
         }
     }
     let old = texts(&design);
-    let parts = tie(&mut design, sheet, &names, bridge)??;
+    let parts = tie(&mut design, sheet, &names, bridge)?.map_err(String::from)?;
     println!("added {}, where these nets meet", parts.join(" and "));
     save(&design, &old)?;
     Ok(ExitCode::SUCCESS)

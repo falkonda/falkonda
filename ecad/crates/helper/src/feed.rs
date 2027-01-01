@@ -1,5 +1,6 @@
 //! Draws the connector that power comes in through, for supplies that nothing feeds.
 
+use ecad_say::{Said, say, word};
 use crate::place::{At, DOWN, Drawer, LEFT, Plan, Thing, RIGHT, Tip, UP, carry_out, steps, width_of};
 use crate::room::{Room, STEP, Shape};
 use ecad_edit::EditError;
@@ -24,7 +25,7 @@ pub struct Fed {
     /// Chips that a regulator feeds now, so that they need no pin of the connector.
     pub runs: Vec<Runs>,
     /// Why others don't run from a regulator that is there, in whole sentences without a full stop.
-    pub notes: Vec<String>,
+    pub notes: Vec<Said>,
     /// Where it was drawn.
     pub sheet: usize,
 }
@@ -41,7 +42,7 @@ fn even(long: Nm) -> i32 {
 /// is drawn. What is inside of a block gets its power at the pin of its box. What can run from a supply that is
 /// there does.
 pub fn feed(design: &mut Design, pins: &[(usize, Pt)]) -> Result<Fed, EditError> {
-    design.as_one("Connect the power", |design| {
+    design.as_one(word!("Connect the power"), |design| {
         let Some(&(first, at)) = pins.first() else { return Ok(Fed::default()) };
         let nets = Nets::new(design);
         let above = design.sheets[first].parent.map(|p| p.0);
@@ -115,11 +116,11 @@ fn feed_on(design: &mut Design, sheet: usize, pins: &[(usize, Pt)]) -> Result<Fe
     }
     let is_grounded = !drawer.things.is_empty();
     takers.retain(|t| !drawer.runs_from(*t));
-    let mut notes: Vec<String> = Vec::new();
+    let mut notes: Vec<Said> = Vec::new();
     // Such a chip gets no pin of the connector, as it is clear where its power comes from.
     takers.retain(|t| {
         let Some((chip, rail)) = drawer.fits(*t) else { return true };
-        notes.push(format!(
+        notes.push(say!(
             "{chip} can run from {} ({} V), but there is no room to draw that. Move them apart, or draw a wire",
             rail.reference, rail.volts
         ));
@@ -143,7 +144,7 @@ fn feed_on(design: &mut Design, sheet: usize, pins: &[(usize, Pt)]) -> Result<Fe
         let net = t.group.or(t.net);
         for c in &drawer.view.chips {
             let own = c.pins.iter().filter(|p| net.is_some() && p.net == net);
-            notes.extend(own.map(|p| source(design, &nets, c.part, &p.name)).find_map(|s| s.why_not(&c.reference)).map(String::from));
+            notes.extend(own.map(|p| source(design, &nets, c.part, &p.name)).find_map(|s| s.why_not(&c.reference)));
         }
     }
     let near = takers.first().map(|first| {
@@ -154,14 +155,14 @@ fn feed_on(design: &mut Design, sheet: usize, pins: &[(usize, Pt)]) -> Result<Fe
         // Ground alone brings no power in.
         if is_grounded || !runs.is_empty() {
             let plan = Plan { sheet, things: drawer.things, joins: drawer.joins, splits: Vec::new(), names: drawer.names };
-            let title = if runs.is_empty() { "Connect to ground" } else { "Connect the power" };
+            let title = if runs.is_empty() { word!("Connect to ground") } else { word!("Connect the power") };
             carry_out(design, title, &nets, &[plan])?;
         }
         let left = match (is_grounded, open.is_empty()) {
             (true, _) => None,
             _ if !runs.is_empty() || !notes.is_empty() => None,
-            (false, false) => Some("there is no room for ground beside the pin"),
-            (false, true) => Some("ground has to reach the place where the power comes in"),
+            (false, false) => Some(word!("there is no room for ground beside the pin")),
+            (false, true) => Some(word!("ground has to reach the place where the power comes in")),
         };
         return Ok(Fed { is_grounded, left, runs, notes, ..Fed::default() });
     };
@@ -175,10 +176,10 @@ fn feed_on(design: &mut Design, sheet: usize, pins: &[(usize, Pt)]) -> Result<Fe
     // To the left of the part, as power comes from the left on most pages.
     let near = |size: Pt| pt(body.min.x - size.x / 2 - 6 * STEP, body.min.y / 2 + body.max.y / 2);
     if !drawer.draw_plug(sheet, "Power", tips, Some(ground), near, grid) {
-        return Ok(Fed { left: Some("there is no room on the page"), ..Fed::default() });
+        return Ok(Fed { left: Some(word!("there is no room on the page")), ..Fed::default() });
     }
     let plan = Plan { sheet, things: drawer.things, joins: drawer.joins, splits: Vec::new(), names: drawer.names };
-    let parts = carry_out(design, "Add a connector for the power", &nets, &[plan])?;
+    let parts = carry_out(design, word!("Add a connector for the power"), &nets, &[plan])?;
     Ok(Fed { part: parts.into_iter().next(), is_grounded, left: None, runs, notes, sheet })
 }
 

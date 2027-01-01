@@ -1,6 +1,7 @@
 //! Net ties: nets that meet at just one place, such as the grounds of a converter. Each is a part of its own, so
 //! that the board knows where the place is and the nets stay apart everywhere else.
 
+use ecad_say::{Said, say, word};
 use crate::place::{Drawer, LEFT, Plan, RIGHT, Thing, Tip, UP, DOWN, carry_out, power_name, steps, symbol, width_of};
 use crate::room::{Room, STEP};
 use ecad_edit::EditError;
@@ -104,24 +105,24 @@ fn pins(name: &str) -> Option<Vec<(Pt, Pt)>> {
 
 /// Draws what joins these nets at one place of the board, and gives the new parts. The first net is the one all
 /// others meet.
-pub fn tie(design: &mut Design, sheet: usize, names: &[String], bridge: Bridge) -> Result<Result<Vec<String>, String>, EditError> {
+pub fn tie(design: &mut Design, sheet: usize, names: &[String], bridge: Bridge) -> Result<Result<Vec<String>, Said>, EditError> {
     let nets = Nets::new(design);
     let mut tips = Vec::new();
     for name in names {
         let Some(net) = nets.all.iter().position(|n| n.name == *name || unescape(&n.name) == *name) else {
-            return Ok(Err(format!("There is no net {name}")));
+            return Ok(Err(say!("There is no net {name}")));
         };
         let Some(tip) = tip_of(design, &nets, sheet, net) else {
-            return Ok(Err(format!("{name} needs a name on this page first: put a label on it")));
+            return Ok(Err(say!("{name} needs a name on this page first: put a label on it")));
         };
         if tips.contains(&tip) {
-            return Ok(Err(format!("{name} is there twice")));
+            return Ok(Err(say!("{name} is there twice")));
         }
         tips.push(tip);
     }
-    let [first, others @ ..] = tips.as_slice() else { return Ok(Err("Name two nets at least".to_owned())) };
+    let [first, others @ ..] = tips.as_slice() else { return Ok(Err(say!("Name two nets at least"))) };
     if others.is_empty() {
-        return Ok(Err("Name two nets at least".to_owned()));
+        return Ok(Err(say!("Name two nets at least")));
     }
     let mut room = Room::new(design, sheet);
     let mut things = Vec::new();
@@ -130,7 +131,7 @@ pub fn tie(design: &mut Design, sheet: usize, names: &[String], bridge: Bridge) 
     for some in others.chunks(MOST - 1) {
         let count = some.len() + 1;
         let Some(ends) = pins(&format!("NetTie_{count}")).filter(|p| p.len() == count) else {
-            return Ok(Err("The library has no net ties".to_owned()));
+            return Ok(Err(say!("The library has no net ties")));
         };
         let own: Vec<&Tip> = std::iter::once(first).chain(some).collect();
         // A symbol of a supply hangs on a short wire, a label is at the pin.
@@ -147,7 +148,7 @@ pub fn tie(design: &mut Design, sheet: usize, names: &[String], bridge: Bridge) 
         let [left, right, up, down] = [LEFT, RIGHT, UP, DOWN].map(|w| even(far(w).max(8 * STEP)));
         let near = pt(size[0] / 2, size[1] / 2);
         let Some(corner) = room.place(pt(left + right, up + down), near, pt(0, 0)) else {
-            return Ok(Err("There is no room on this page".to_owned()));
+            return Ok(Err(say!("There is no room on this page")));
         };
         let middle = corner + pt(left, up);
         things.push(Thing::Part {
@@ -178,8 +179,8 @@ pub fn tie(design: &mut Design, sheet: usize, names: &[String], bridge: Bridge) 
         room.take(&shape);
     }
     let plan = Plan { sheet, things, joins: Vec::new(), splits: Vec::new(), names: Default::default() };
-    match carry_out(design, "Net tie", &nets, &[plan]) {
-        Err(EditError::Unsupported(_, _)) => Ok(Err("There is no room to draw it here without touching other wires".to_owned())),
+    match carry_out(design, word!("Net tie"), &nets, &[plan]) {
+        Err(EditError::Unsupported(_, _)) => Ok(Err(say!("There is no room to draw it here without touching other wires"))),
         all => all.map(Ok),
     }
 }

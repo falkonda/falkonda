@@ -45,7 +45,7 @@ pub fn run(top: &str, words: &[&str]) -> Outcome {
         let kind = a.kind.word();
         println!("{} pin {} {}: {count}{kind} {value} to {end}", a.reference, a.pin, a.name);
         println!("  {}{}", a.why, if a.ask { "; check the value in the datasheet" } else { "" });
-        println!("  {:.0}% sure: {}", a.sure * 100.0, a.source());
+        println!("  {:.0}% sure: {}", a.sure * 100.0, a.source().english());
     }
     if options.is_empty() {
         return Ok(ExitCode::SUCCESS);
@@ -55,7 +55,7 @@ pub fn run(top: &str, words: &[&str]) -> Outcome {
     println!("added {}", if added.parts.is_empty() { "nothing".to_owned() } else { added.parts.join(", ") });
     let runs = ecad_helper::rail::words(&added.runs);
     if !runs.is_empty() {
-        println!("{runs}");
+        println!("{}", runs.english());
     }
     let names: Vec<String> = bare.iter().map(|p| design.parts[*p].reference.clone()).collect();
     for name in names {

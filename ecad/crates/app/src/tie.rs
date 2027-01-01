@@ -135,7 +135,7 @@ impl App {
                         let words = say!("Drew {}. The nets meet there and nowhere else. Ctrl Z takes it back", parts.join(" and "));
                         Outcome { pages: vec![of], words, parts }
                     }
-                    Err(why) => Outcome { pages: Vec::new(), words: why.into(), parts: Vec::new() },
+                    Err(why) => Outcome { pages: Vec::new(), words: why, parts: Vec::new() },
                 })
             });
         }

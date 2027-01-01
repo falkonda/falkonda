@@ -1,6 +1,7 @@
 //! Supplies that reach over a page into a block: what a block makes gets the symbol of its voltage at the pin of
 //! the box, and a USB plug feeds what can run from its 5 V.
 
+use ecad_say::word;
 use crate::place::{At, Drawer, LEFT, Plan, RIGHT, Thing, Tip, UP, carry_out, steps, symbol, tip_box};
 use crate::rail::Runs;
 use crate::room::{Room, Shape};
@@ -163,7 +164,7 @@ impl Drawer<'_> {
 /// Gives the supplies that come out of blocks on a page the symbols of their voltages, and connects what can run
 /// from them. One step to undo; nothing is drawn where it is not clear what belongs together.
 pub fn join_supplies(design: &mut Design, sheet: usize) -> Result<Vec<Runs>, EditError> {
-    design.as_one("Connect the supplies", |design| {
+    design.as_one(word!("Connect the supplies"), |design| {
         let mut runs = name_ports(design, sheet)?;
         // What gives is known by its name from here on.
         let nets = Nets::new(design);
@@ -175,7 +176,7 @@ pub fn join_supplies(design: &mut Design, sheet: usize) -> Result<Vec<Runs>, Edi
         if !drawer.things.is_empty() {
             runs.append(&mut drawer.runs);
             let plan = Plan { sheet, things: drawer.things, joins: drawer.joins, names: drawer.names, splits: Vec::new() };
-            carry_out(design, "Connect the supplies", &nets, &[plan])?;
+            carry_out(design, word!("Connect the supplies"), &nets, &[plan])?;
         }
         Ok(runs)
     })
@@ -263,7 +264,7 @@ fn name_ports(design: &mut Design, sheet: usize) -> Result<Vec<Runs>, EditError>
     }
     let runs = std::mem::take(&mut drawer.runs);
     let plan = Plan { sheet, things: drawer.things, joins: drawer.joins, names: drawer.names, splits: Vec::new() };
-    carry_out(design, "Connect the supplies", &nets, &[plan])?;
+    carry_out(design, word!("Connect the supplies"), &nets, &[plan])?;
     Ok(runs)
 }
 

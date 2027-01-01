@@ -94,14 +94,14 @@ fn name(a: &Advice) -> Said {
     let one = match a.value_text() {
         Some(value) if a.kind == Kind::Crystal => say!("Crystal {value}"),
         Some(value) => value.into(),
-        None => word.to_owned(),
+        None => word,
     };
     if a.count > 1 { say!("{} × {one}", a.count) } else { one }
 }
 
 fn ends(a: &Advice) -> Said {
     let to = match &a.end {
-        End::Ground => Said::from("ground".to_owned()),
+        End::Ground => say!("ground"),
         End::Supply(_) => say!("supply"),
         End::Pin(n) => say!("pin {n}"),
         End::Signal => say!("signal"),
@@ -116,21 +116,21 @@ pub(crate) fn first_large(words: &str) -> String {
     letters.next().map_or(String::new(), |c| c.to_uppercase().chain(letters).collect())
 }
 
-fn why(a: &Advice) -> String {
-    let ask = if a.ask { ". The datasheet has the right value" } else { "" };
-    format!("{}{ask}. {}.", first_large(a.why), first_large(&a.source()))
+fn why(a: &Advice) -> Said {
+    let ask = a.ask.then(|| say!("The datasheet has the right value."));
+    Said::join([Said::known(a.why).sentence()].into_iter().chain(ask).chain([a.source().sentence()]), " ")
 }
 
-fn why_link(l: &Link) -> String {
-    let wires: Vec<String> = l
+fn why_link(l: &Link) -> Said {
+    let wires: Vec<Said> = l
         .wires
         .iter()
         .map(|w| {
-            format!("{} {} to {} {}", w.from.reference, w.from.name, w.to.reference, w.to.name)
+            say!("{} {} to {} {}", w.from.reference, w.from.name, w.to.reference, w.to.name)
         })
         .collect();
-    let notes = l.notes.iter().map(|n| format!("{}.", first_large(n.trim_end_matches('.'))));
-    std::iter::once(format!("{}.", wires.join(", "))).chain(notes).collect::<Vec<_>>().join(" ")
+    let notes = l.notes.iter().map(|n| n.clone().sentence());
+    Said::join(std::iter::once(say!("{}.", Said::join(wires, ", "))).chain(notes), " ")
 }
 
 impl App {
@@ -355,7 +355,7 @@ impl App {
             let count = added.parts.len();
             let runs = match ecad_helper::rail::words(&added.runs) {
                 words if words.is_empty() => words,
-                words => format!(". {words}"),
+                words => say!(". {words}"),
             };
             let mut words = match count {
                 0 => Said::default(),
@@ -372,7 +372,7 @@ impl App {
                     1 => Said::default(),
                     n => say!(", and {} more", n - 1),
                 };
-                words += say!("{gap}Draw {} yourself{more}: {reason}", name(&chosen[*i]));
+                words += say!("{gap}Draw {} yourself{more}: {}", name(&chosen[*i]), Said::known(*reason));
             }
             let now = symbols(design);
             let pages = (0..now.len()).filter(|&p| before.get(p) != Some(&now[p])).collect();
@@ -410,14 +410,14 @@ impl App {
             let mut said: Vec<Said> = Vec::new();
             match (&fed.part, fed.left) {
                 (Some(name), _) => said.push(say!("Drew {name}, where the power comes in")),
-                (None, Some(why)) => said.push(say!("Draw it yourself: {why}")),
+                (None, Some(why)) => said.push(say!("Draw it yourself: {}", Said::known(why))),
                 (None, None) if fed.is_grounded => said.push(say!("Connected to ground")),
                 (None, None) if fed.runs.is_empty() && fed.notes.is_empty() => said.push(say!("Draw it yourself")),
                 (None, None) => {}
             }
             let is_drawn = fed.part.is_some() || fed.is_grounded || !fed.runs.is_empty();
-            said.extend(Some(ecad_helper::rail::words(&fed.runs)).filter(|w| !w.is_empty()).map(Said::from));
-            said.extend(fed.notes.iter().take(1).cloned().map(Said::from));
+            said.extend(Some(ecad_helper::rail::words(&fed.runs)).filter(|w| !w.is_empty()));
+            said.extend(fed.notes.iter().take(1).cloned());
             said.extend(is_drawn.then(|| say!("Ctrl Z takes it back")));
             let words = Said::join(said, ". ");
             let pages = if is_drawn { vec![page] } else { Vec::new() };
@@ -697,7 +697,7 @@ impl App {
                         let color = if is_there { theme::QUIET } else { theme::TEXT };
                         ui.text(inner, Side::Left, &l.name, text(theme::BODY, color).medium());
                         let words = match l.wires.iter().filter(|w| !w.is_there).count() {
-                            0 => Said::from("joined".to_owned()),
+                            0 => say!("joined"),
                             1 => say!("1 wire"),
                             n => say!("{n} wires"),
                         };
