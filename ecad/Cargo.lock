@@ -1214,6 +1214,7 @@ dependencies = [
  "ecad-signal",
  "ecad-sim",
  "ecad-spice",
+ "ecad-winding",
  "rayon",
 ]
 
@@ -1438,6 +1439,7 @@ dependencies = [
  "ecad-update",
  "ecad-vna",
  "ecad-wave",
+ "ecad-winding",
  "png",
  "rayon",
  "serde_json",
@@ -2731,6 +2733,7 @@ dependencies = [
  "ecad-sim",
  "ecad-spice",
  "ecad-text",
+ "ecad-winding",
  "rayon",
  "serde_json",
 ]

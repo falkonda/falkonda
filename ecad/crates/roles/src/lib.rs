@@ -120,9 +120,11 @@ fn read_part(board: &Board, i: usize, sheet: u32, pins: &Pins) -> Part {
     let has_functions =
         pins.has(i) || f.pads.iter().any(|p| doc.find(p.node, "pinfunction").is_some());
     let has_names = !has_functions || f.pads.iter().any(named);
+    let wound = part::wound(f);
     let pads = f.pads.iter().map(|p| Pad {
         node: p.node,
-        number: p.number.clone(),
+        // The joints between the layers of a coil are no pins.
+        number: if wound.is_some() && p.net == NetId::NONE && matches!(&*p.number, "J" | "K") { String::new() } else { p.number.clone() },
         net: p.net,
         function: function(p),
         pin: known(p).map_or_else(

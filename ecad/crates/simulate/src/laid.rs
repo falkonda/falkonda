@@ -17,6 +17,7 @@ use ecad_roles::{Kind, NetKind, PadRef};
 use ecad_schematic::PinKind;
 use ecad_sim::Samples;
 use rayon::prelude::*;
+use ecad_winding::Electric;
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write;
 
@@ -79,6 +80,8 @@ pub struct Laid {
     wires: Vec<Wire>,
     /// Between places of two nets.
     between: Vec<([usize; 2], [usize; 2], f64)>,
+    /// Coils that are made of tracks, by their names.
+    coils: Vec<(String, Electric)>,
     /// What is not as in the schematic, or could not be taken in.
     pub problems: Vec<String>,
 }
@@ -132,6 +135,16 @@ impl Circuit {
                 }
             }
         }
+        for (name, coil) in &laid.coils {
+            let Some(item) = self.items.iter_mut().find(|i| i.reference == *name && i.nodes.len() == 2) else { continue };
+            if item.model.set_named("l", &format!("{:e}", coil.henries)).is_err() {
+                continue;
+            }
+            // Its wire comes after it, and what lies between its turns beside both.
+            let inner = format!("{}", node_name(name));
+            let [from, to] = [item.nodes[0].1.clone(), std::mem::replace(&mut item.nodes[1].1, inner.clone())];
+            self.directives.push(format!("Rfalkonda_{0} {inner} {to} {1:e}\nCfalkonda_{0} {from} {to} {2:e}", node_name(name), coil.ohms, coil.farads));
+        }
         // Five volts at a milliohm can't be told more exactly than to a picoampere, which is what is asked for
         // else, so the search would go on and on.
         if !self.directives.iter().any(|d| d.to_lowercase().contains("abstol")) {
@@ -159,6 +172,7 @@ impl Laid {
         let mut nets: BTreeMap<String, Vec<&Foot>> = BTreeMap::new();
         pins.iter().for_each(|p| nets.entry(key(&p.node)).or_default().push(p));
 
+        out.coils = board.footprints.iter().filter_map(|f| Some((f.reference().to_owned(), ecad_winding::electric(board, f)?))).collect();
         let mut wires: Vec<(NetId, Wire)> = Vec::new();
         let mut absent: Vec<&str> = Vec::new();
         let mut taken: HashMap<NetId, String> = HashMap::new();

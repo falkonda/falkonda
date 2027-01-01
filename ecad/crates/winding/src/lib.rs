@@ -11,18 +11,20 @@ mod guess;
 mod measure;
 mod offers;
 mod pair;
+mod tell;
 mod transformer;
 mod words;
 #[cfg(test)]
 mod tests;
 
-pub use board::{Wound, edge, free_name, kept, middle, own_place, put};
+pub use board::{Electric, Wound, asked, work_of, edge, electric, free_name, kept, middle, own_place, put, put_for};
 pub use draw::{Drawing, Hole, Piece, draw};
 pub use footprint::KEPT;
 pub use guess::guess;
 pub use measure::{Values, Work};
 pub use offers::{Offer, Place, offers};
 pub use pair::{Link, METALS, Metal, link, over_metal};
+pub use tell::{Found, Table, answer, no_board, ohms};
 pub use transformer::{Core, Does, HALVES, Half, MATERIALS, Material, Task, Transformer, transformers};
 
 use draw::Sides;

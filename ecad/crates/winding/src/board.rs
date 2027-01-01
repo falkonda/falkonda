@@ -1,13 +1,15 @@
 //! Coils on a board: what there is room for, putting one there, and finding them again.
 
-use crate::{Coil, Form, KEPT, Piece, Place, Stack, Transformer, draw};
+use crate::{Coil, Form, KEPT, Piece, Place, Stack, Transformer, Work, draw};
 use ecad_board::{Board, Edit, EditError, Footprint};
 use ecad_geom::{Geometry, Nm, Pt};
 use ecad_poly::{Corners, Ring, ring_area, simplify_ring};
 use ecad_rules::{Settings, Size};
 use ecad_sexpr::{Doc, NodeId};
 use ecad_shape::closed::board_outline;
+use ecad_fields::WARMER;
 use ecad_signal::Stack as Made;
+use std::sync::Mutex;
 
 fn mm(v: Nm) -> f64 {
     f64::from(v) * 1e-6
@@ -86,22 +88,39 @@ impl Wound<'_> {
         }
     }
 
-    pub fn footprint(&self, about: &str) -> Option<String> {
+    /// What stands beside it in the drawing, such as `10.0uH`.
+    pub fn value(&self) -> String {
         match self {
-            Wound::Coil(c) => c.footprint(&c.name(), about),
-            Wound::Transformer(t) => t.footprint(&t.name(), about),
+            Wound::Coil(c) => {
+                let henries = c.quick_values(Work::default()).map_or(0.0, |v| v.henries);
+                let (by, unit) = if henries >= 1e-3 { (1e3, "mH") } else if henries >= 1e-6 { (1e6, "uH") } else { (1e9, "nH") };
+                let places = (2 - (henries * by).abs().max(1.0).log10().floor() as i32).max(0) as usize;
+                format!("{:.places$}{unit}", henries * by)
+            }
+            Wound::Transformer(t) => t.turns().map(|n| n.to_string()).join(":"),
+        }
+    }
+
+    pub fn footprint(&self, about: &str) -> Option<String> {
+        self.footprint_named(&self.name(), about)
+    }
+
+    /// As a file of a library. `about`: the words that it was asked for with.
+    pub fn footprint_named(&self, name: &str, about: &str) -> Option<String> {
+        let [name, about] = [name, about].map(|t| t.replace(['"', '\\', '\n'], " "));
+        match self {
+            Wound::Coil(c) => c.footprint(&name, &about),
+            Wound::Transformer(t) => t.footprint(&name, &about),
         }
     }
 }
 
 /// Puts it there, with these nets on its pads 1, 2 and so on. An empty name leaves a pad free.
 pub fn put(edit: &mut Edit, what: &Wound, about: &str, reference: &str, at: Pt, nets: &[String]) -> Result<NodeId, EditError> {
-    let root = edit.board().doc.root();
-    let none = |why| EditError::Unsupported(root, why);
-    let text = what.footprint(about).ok_or_else(|| none("there is no room for these turns"))?;
-    let doc = Doc::parse(&*text).map_err(|_| none("the coil could not be read back"))?;
+    let doc = source(edit, what, about)?;
     let node = edit.add_footprint(&doc, &what.name())?;
     edit.set_field(node, "Reference", reference)?;
+    edit.set_field(node, "Value", &what.value())?;
     edit.translate(&[node], at)?;
     // What was just added is in the text, and in the lists only once the change is done.
     let doc = &edit.board().doc;
@@ -112,6 +131,26 @@ pub fn put(edit: &mut Edit, what: &Wound, about: &str, reference: &str, at: Pt, 
         }
     }
     Ok(node)
+}
+
+/// Puts it in the place of a part, which keeps its name, its nets and its link to the schematic. `at`: where its middle goes,
+/// else its first pad stays where that of the part was.
+pub fn put_for(edit: &mut Edit, old: NodeId, what: &Wound, about: &str, at: Option<Pt>) -> Result<NodeId, EditError> {
+    let doc = source(edit, what, about)?;
+    let node = edit.replace_footprint(old, &doc, &what.name())?;
+    edit.set_field(node, "Value", &what.value())?;
+    if let Some(at) = at {
+        let from = edit.footprint(node).transform.translate;
+        edit.translate(&[node], at - from)?;
+    }
+    Ok(node)
+}
+
+fn source(edit: &Edit, what: &Wound, about: &str) -> Result<Doc, EditError> {
+    let root = edit.board().doc.root();
+    let none = |why| EditError::Unsupported(root, why);
+    let text = what.footprint(about).ok_or_else(|| none("there is no room for these turns"))?;
+    Doc::parse(&*text).map_err(|_| none("the coil could not be read back"))
 }
 
 /// A name that no part has yet, such as `L3`.
@@ -165,4 +204,48 @@ pub fn own_place(board: &Board, coil: &Coil) -> Option<Pt> {
 /// The middle of the board, where a new coil is put if nobody says where.
 pub fn middle(board: &Board) -> Pt {
     edge(board, 0).map_or(Pt { x: nm(100.0), y: nm(100.0) }, |e| e.1)
+}
+
+/// What a coil is in a circuit: a coil with its resistance, and a capacitor across both.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Electric {
+    pub henries: f64,
+    /// For a steady current at 25 °C.
+    pub ohms: f64,
+    pub farads: f64,
+}
+
+/// The circuit of a coil as it is drawn on a board. `None` if the part is no coil of tracks.
+pub fn electric(board: &Board, f: &Footprint) -> Option<Electric> {
+    static KNOWN: Mutex<Vec<(String, Stack, Electric)>> = Mutex::new(Vec::new());
+    let words = f.field(KEPT)?;
+    let stack = Stack::of(&Made::of(board));
+    let coil = kept(f, &stack)?;
+    // A simulation asks for the same coil again and again.
+    if let Ok(known) = KNOWN.lock()
+        && let Some(k) = known.iter().find(|k| k.0 == words && k.1 == stack)
+    {
+        return Some(k.2);
+    }
+    let values = coil.values(Work { hertz: 1e5, ..Work::default() })?;
+    let out = Electric { henries: values.henries, ohms: values.ohms * (1.0 + 5.0 * WARMER), farads: values.farads };
+    if let Ok(mut known) = KNOWN.lock() {
+        known.truncate(200);
+        known.insert(0, (words.to_owned(), stack, out));
+    }
+    Some(out)
+}
+
+/// The words that a coil on a board was asked for with.
+pub fn asked(board: &Board, f: &Footprint) -> String {
+    let doc = &board.doc;
+    doc.find(f.node, "descr").and_then(|d| doc.arg(d, 0)).map_or(String::new(), |a| doc.text(a).into_owned())
+}
+
+/// The work that a coil on a board was asked for, as far as its words tell.
+pub fn work_of(board: &Board, f: &Footprint) -> Work {
+    match crate::ask::read(&asked(board, f)) {
+        Some(Ok(a)) => Work { hertz: a.hertz, amps: a.amps, alternating: 0.0, ambient: a.ambient },
+        _ => Work::default(),
+    }
 }

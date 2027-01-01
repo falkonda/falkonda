@@ -46,6 +46,8 @@ pub struct Offer {
 const WARM: f64 = 30.0;
 /// Too warm to build.
 const HOT: f64 = 80.0;
+/// Around a board turns take at most this part of its shorter side, on each side.
+const RING: f64 = 0.1;
 /// Turns on one layer.
 const MOST: usize = 60;
 /// Sizes that are tried when none is given, in millimetres.
@@ -231,7 +233,15 @@ fn exact(blank: &Coil, turns: usize, henries: f64, work: Work, place: &Place) ->
 
 /// All coils with about this inductance, one for each number of turns. No field is solved for them.
 fn rough(blank: &Coil, henries: f64, place: &Place) -> Vec<Coil> {
-    (1..=MOST).filter_map(|n| reach(blank, n, henries, place)).collect()
+    let all: Vec<Coil> = (1..=MOST).filter_map(|n| reach(blank, n, henries, place)).collect();
+    if !blank.inside {
+        return all;
+    }
+    // Around a board, the parts need the room within: a narrow ring is worth more there than the best quality.
+    let deep = |c: &Coil| c.turns as f64 * c.pitch();
+    let least = all.iter().map(deep).fold(f64::MAX, f64::min);
+    let most = (RING * blank.form.size().iter().fold(f64::MAX, |a, b| a.min(*b))).max(least);
+    all.into_iter().filter(|c| deep(c) <= most).collect()
 }
 
 /// The coil with this inductance that loses least: with a steady current the one with the least resistance, else the one
@@ -333,7 +343,7 @@ fn carrier(blank: &Coil, [watts, volts, away]: [f64; 3], henries: Option<f64>, w
     best
 }
 
-fn remarks(o: &mut Offer, place: &Place) {
+pub(crate) fn remarks(o: &mut Offer, place: &Place) {
     let v = o.values;
     if v.warmer >= HOT {
         let hot = if v.warmer >= Values::HOTTEST { "far too warm".to_owned() } else { format!("{:.0} °C warmer than the air", v.warmer) };

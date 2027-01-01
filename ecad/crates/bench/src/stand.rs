@@ -167,6 +167,13 @@ impl Builder<'_> {
                 }
             }
             Kind::Inductor => {
+                if let Some(known) = ecad_winding::electric(v.board, v.footprint(part)) {
+                    let ends: Vec<PadRef> = ["1", "2"].iter().filter_map(|n| pads.iter().copied().find(|&p| v.roles.pad(p).number == **n)).collect();
+                    if let [a, b] = ends[..] {
+                        self.add(part, Does::Coil { henries: known.henries, ohms: known.ohms }, [End::Pad(a), End::Pad(b)]);
+                        return self.say(part, Grade::Value, format!("{:.3} µH and {:.2} Ω, as its tracks are drawn", known.henries * 1e6, known.ohms));
+                    }
+                }
                 let henries = numbers(&value).filter_map(number).find(|v| (1e-10..1.0).contains(v));
                 let known = henries.unwrap_or(1e-5);
                 let ohms = 0.02 + (WIRE * known).min(5.0);

@@ -1,5 +1,7 @@
 //! Reads what a person writes to ask for a coil.
 
+use crate::Task;
+
 /// What the coil is for.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Purpose {
@@ -47,7 +49,7 @@ const CONVERTER: f64 = 500e3;
 const FEELS: f64 = 2e6;
 
 /// What to write to get an answer.
-pub const HINT: &str = "Type what the coil must do, such as 10 µH 1 A at most 20 mm wide, nfc tag 50 x 30 mm, charging 5 W over 5 mm, or metal sensor 20 mm";
+pub const HINT: &str = "Type what the coil must do, such as 10 µH 1 A at most 20 mm wide, nfc tag 50 x 30 mm, charging 5 W over 5 mm, metal sensor 20 mm, or transformer 24 V to 5 V 3 A 300 kHz";
 
 const NAMES: [(&[&str], Purpose); 3] = [
     (&["nfc", "rfid", "tag"], Purpose::Tag(TAG)),
@@ -105,12 +107,41 @@ pub fn read(typed: &str) -> Option<Result<Ask, String>> {
     } else {
         None
     };
-    let counts = [("one", 1), ("single", 1), ("two", 2), ("double", 2), ("four", 4), ("six", 6)];
-    let layers = words.windows(2).find(|w| w[1].starts_with("layer")).and_then(|w| w[0].parse().ok().or_else(|| counts.iter().find(|c| c.0 == w[0]).map(|c| c.1)));
+    let layers = layers(typed);
     let ambient = numbers.iter().find(|n| n.word == "c" || n.word == "°c" || n.word == "°").map_or(25.0, |n| n.value);
     let ask = Ask { purpose, henries, amps: amps.unwrap_or(0.0), hertz, size, kind, layers, ambient, small: has(&["small", "smallest", "tiny"]) };
     let odd = ask.henries.is_some_and(|h| !(1e-9..=0.1).contains(&h)) || ask.hertz <= 0.0 || ask.size.is_some_and(|s| s.iter().any(|v| !(1.0..=2000.0).contains(v)));
     Some(if odd { Err("That is no size for a coil of tracks: 1 nH to 100 mH, and 1 mm to 2 m.".into()) } else { Ok(ask) })
+}
+
+/// How many layers the words ask for.
+pub fn layers(typed: &str) -> Option<usize> {
+    let plain = typed.to_lowercase();
+    let words: Vec<&str> = plain.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
+    let counts = [("one", 1), ("single", 1), ("two", 2), ("double", 2), ("four", 4), ("six", 6), ("eight", 8)];
+    words.windows(2).find(|w| w[1].starts_with("layer")).and_then(|w| w[0].parse().ok().or_else(|| counts.iter().find(|c| c.0 == w[0]).map(|c| c.1)))
+}
+
+/// Reads what a transformer must do, such as `transformer 24 V to 5 V 3 A 300 kHz`. `None` if the words are about something else.
+pub fn transformer(typed: &str) -> Option<Result<Task, String>> {
+    let plain = typed.to_lowercase().replace(',', " ").replace("°c", " c");
+    if !plain.split(|c: char| !c.is_alphabetic()).any(|w| ["transformer", "trafo", "transformers"].contains(&w)) {
+        return None;
+    }
+    let numbers = numbers(&plain)?;
+    let volts: Vec<f64> = numbers.iter().filter_map(|n| n.unit("v", "volt")).collect();
+    let amps = numbers.iter().find_map(|n| n.unit("a", "amp"));
+    let watts = numbers.iter().find_map(|n| n.unit("w", "watt"));
+    let ([input, output, ..], true) = (&volts[..], amps.or(watts).is_some()) else {
+        return Some(Err("Type what goes in and what comes out, such as transformer 24 V to 5 V 3 A 300 kHz".into()));
+    };
+    let hertz = numbers.iter().find_map(|n| n.unit("hz", "hertz")).unwrap_or(300e3);
+    let ambient = numbers.iter().find(|n| n.word == "c").map_or(25.0, |n| n.value);
+    let amps = amps.or(watts.map(|w| w / output)).unwrap_or(1.0);
+    if *input <= 0.0 || *output <= 0.0 || amps <= 0.0 {
+        return Some(Err("Voltages and currents are above zero.".into()));
+    }
+    Some(Ok(Task { input: *input, output: *output, amps, hertz, ambient }))
 }
 
 /// A number and the word behind it.
@@ -223,6 +254,9 @@ mod tests {
         for other in ["lm358", "10k", "5 V at 3 A", "usb", "", "SGM61430", "100nF"] {
             assert!(read(other).is_none(), "{other}");
         }
+        let t = transformer("transformer 24 V to 5 V, 15 W, 250 kHz, 40 °C").unwrap().unwrap();
+        assert_eq!((t.input, t.output, t.amps, t.hertz, t.ambient), (24.0, 5.0, 3.0, 250e3, 40.0));
+        assert!(transformer("transformer 24 V").unwrap().is_err() && transformer("24 V to 5 V 3 A").is_none());
         for poor in ["coil", "inductor 2 A", "5 H", "10uH 100pF"] {
             assert!(read(poor).unwrap().is_err(), "{poor}");
         }

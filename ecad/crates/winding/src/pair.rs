@@ -17,6 +17,8 @@ pub struct Link {
     /// Of the coils alone with the best load, and with the load that was asked for.
     pub most: f64,
     pub efficiency: f64,
+    /// That load, in ohms, as the coil sees it.
+    pub load: f64,
     /// In series with each coil, in farads.
     pub farads: f64,
 }
@@ -49,7 +51,7 @@ pub fn link(coil: &Coil, away: f64, load: f64, work: Work) -> Option<Link> {
     // The receiver tuned out, what the sender sees of it, and what of that reaches the load.
     let seen = across.im * across.im / (two.re + load);
     let efficiency = seen / (seen + one.re) * load / (load + two.re);
-    Some(Link { away, coupling, mutual: across.im / whirl, most, efficiency, farads: 1.0 / (whirl * one.im) })
+    Some(Link { away, load, coupling, mutual: across.im / whirl, most, efficiency, farads: 1.0 / (whirl * one.im) })
 }
 
 /// A metal that is no magnet.

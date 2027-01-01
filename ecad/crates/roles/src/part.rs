@@ -144,11 +144,21 @@ fn by_words(group: &str, name: &str, value: &str, pins: usize) -> Option<Kind> {
     ((3..=8).contains(&pins) && starts(&TRANSISTORS)).then_some(Kind::Transistor)
 }
 
+/// A coil or transformer that is made of tracks, as `ecad coil` draws them: what pads they have is known.
+pub(crate) fn wound(f: &Footprint) -> Option<Kind> {
+    let name = f.lib_id.rsplit(':').next().unwrap_or("");
+    let is = |begin: &str| name.starts_with(begin) && f.pads.iter().any(|p| p.number == "J");
+    if is("Coil_") { Some(Kind::Inductor) } else { is("Transformer_").then_some(Kind::Transformer) }
+}
+
 /// Goes by the footprint's library and name, then by the reference and the value. `has_names`: whether
 /// pins have names rather than only numbers.
 ///
 /// Whether a chip is a regulator depends on its nets, which this does not know.
 pub(crate) fn kind_of(f: &Footprint, has_names: bool) -> Kind {
+    if let Some(kind) = wound(f) {
+        return kind;
+    }
     let library = f.lib_id.to_uppercase();
     let (group, name) = library.split_once(':').unwrap_or(("", &library));
     let value = f.value().to_uppercase();
