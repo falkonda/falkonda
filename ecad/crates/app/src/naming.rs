@@ -1,5 +1,6 @@
 //! Asks for the name of a new board. One that is free stands there already, so Enter is enough.
 
+use ecad_say::{Said, say};
 use crate::app::{App, Request};
 use crate::input::Key;
 use crate::line::Line;
@@ -25,18 +26,18 @@ impl Naming {
     }
 
     /// Why this name does not work.
-    fn trouble(&self) -> Option<String> {
+    fn trouble(&self) -> Option<Said> {
         let name = self.name.text().trim();
         if name.is_empty() {
-            return Some("Type a name".to_owned());
+            return Some(say!("Type a name"));
         }
         if let Some(c) = name.chars().find(|c| "/\\:*?\"<>|".contains(*c)) {
-            return Some(format!("A name of a file cannot have {c} in it"));
+            return Some(say!("A name of a file cannot have {c} in it"));
         }
         if name.starts_with('.') || name.ends_with('.') {
-            return Some("A name cannot begin or end with a dot".to_owned());
+            return Some(say!("A name cannot begin or end with a dot"));
         }
-        self.path().exists().then(|| format!("There is a {name} already. Type another name"))
+        self.path().exists().then(|| say!("There is a {name} already. Type another name"))
     }
 }
 
@@ -47,12 +48,12 @@ fn free_name(folder: &Path) -> String {
 }
 
 /// As one reads it: from the home folder on.
-fn shown(folder: &Path) -> String {
+fn shown(folder: &Path) -> Said {
     let home = std::env::home_dir().filter(|h| !h.as_os_str().is_empty());
     match home.and_then(|h| folder.strip_prefix(h).ok().map(Path::to_owned)) {
-        Some(rest) if rest.as_os_str().is_empty() => "your home folder".to_owned(),
-        Some(rest) => rest.display().to_string(),
-        None => folder.display().to_string(),
+        Some(rest) if rest.as_os_str().is_empty() => say!("your home folder"),
+        Some(rest) => rest.display().to_string().into(),
+        None => folder.display().to_string().into(),
     }
 }
 
@@ -95,7 +96,7 @@ impl App {
         self.ui.panel(area);
         let mut rest = area.inset(24.0, 20.0);
         let title = text(theme::TITLE, theme::TEXT).semibold();
-        self.ui.text(rest.cut_top(22.0), Side::Left, "Name your new board", title);
+        self.ui.text(rest.cut_top(22.0), Side::Left, say!("Name your new board"), title);
         rest.cut_top(14.0);
         let field = rest.cut_top(FIELD);
         self.ui.frame(field, theme::SMALL_RADIUS, theme::FIELD, theme::CONTROL);
@@ -105,17 +106,17 @@ impl App {
         let trouble = naming.trouble();
         let (words, color) = match &trouble {
             Some(why) => (why.clone(), theme::WARNING),
-            None => (format!("It gets a folder in {}", shown(&naming.folder)), theme::QUIET),
+            None => (say!("It gets a folder in {}", shown(&naming.folder)), theme::QUIET),
         };
         self.ui.text(rest.cut_top(20.0), Side::Left, &words, text(theme::SMALL, color));
         rest.cut_top(22.0);
         let mut row = rest.cut_top(34.0);
         if trouble.is_none() {
-            go |= self.ui.main_button("Begin", row.cut_right(90.0));
+            go |= self.ui.main_button(say!("Begin"), row.cut_right(90.0));
             row.cut_right(8.0);
         }
-        close |= self.ui.side_button("Cancel new board", row.cut_right(90.0), "Cancel");
-        elsewhere |= self.ui.side_button("elsewhere", row.cut_left(130.0), "Another folder");
+        close |= self.ui.side_button("Cancel new board", row.cut_right(90.0), say!("Cancel"));
+        elsewhere |= self.ui.side_button("elsewhere", row.cut_left(130.0), say!("Another folder"));
         if go && trouble.is_none() {
             self.create(&naming.path());
         } else if elsewhere {

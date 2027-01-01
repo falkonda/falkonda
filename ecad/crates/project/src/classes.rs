@@ -168,7 +168,8 @@ fn color(text: &str) -> Option<Color> {
 
 impl NetClasses {
     /// From the `net_settings` of a project file.
-    pub(crate) fn read(json: &Value) -> NetClasses {
+    /// From `net_settings` of a project file.
+    pub fn read(json: &Value) -> NetClasses {
         let mut s = NetClasses::default();
         let version = json["meta"]["version"].as_i64().unwrap_or(0);
         let mut patterns = Vec::new();

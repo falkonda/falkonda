@@ -157,7 +157,8 @@ impl App {
             (View::Lost, Hit::Board { is_back, .. }) => {
                 let lost = self.shown_loss()?;
                 let volt = lost.at(at, &self.layers_of_loss(lost, is_back))?;
-                Some(crate::lost::said(lost, volt))
+                let (at, words) = crate::lost::said(lost, volt);
+                Some((at, words.into()))
             }
         }
     }

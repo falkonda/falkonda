@@ -167,7 +167,7 @@ impl App {
                 inner.cut_left(8.0);
                 let used = ui.text(inner, Side::Right, keys, text(theme::SMALL, theme::FAINT));
                 inner.cut_right(used + 6.0);
-                ui.text(inner, Side::Left, name, text(theme::BODY, theme::TEXT));
+                ui.text(inner, Side::Left, ecad_say::Word(name), text(theme::BODY, theme::TEXT));
             }
             y - at.y
         });

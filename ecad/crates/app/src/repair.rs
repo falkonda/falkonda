@@ -1,6 +1,7 @@
 //! Repairs for mistakes on a board. Each is worked out and proven in the background as soon as one
 //! looks at a mistake, and shown on the board as it would be, before anyone takes it.
 
+use ecad_say::{Said, say, word};
 use crate::app::App;
 use crate::checks::{Finding, Kind, renamed};
 use crate::document::{Document, Target};
@@ -77,7 +78,7 @@ impl Repairs {
             Some(Err(why)) => State::No(why.words()),
             None if own.work.is_some() => State::Working,
             None => {
-                State::No("This repair could not be worked out, as this program has a fault there.")
+                State::No(word!("This repair could not be worked out, as this program has a fault there."))
             }
         })
     }
@@ -114,7 +115,7 @@ impl Preview {
         let doc = Document::new(path.to_owned(), mend.board.clone());
         let new: Vec<Target> = mend.new.iter().filter_map(|&n| doc.item_at(n)).collect();
         let lit = doc.extract(&new);
-        Preview { board: mend.board, words: mend.words, scene: doc.scene, lit, old }
+        Preview { board: mend.board, words: mend.words, scene: Arc::unwrap_or_clone(doc.scene), lit, old }
     }
 }
 
@@ -187,7 +188,7 @@ impl App {
         };
         if !std::ptr::eq(all.board.as_ptr(), Arc::as_ptr(&doc.board)) {
             self.repairs.all = None;
-            return self.tell("Repairing has stopped, as the board was changed".to_owned(), false);
+            return self.tell(say!("Repairing has stopped, as the board was changed"), false);
         }
         // What is being drawn would be lost.
         if self.has_hands_full() {
@@ -197,7 +198,7 @@ impl App {
             Err(TryRecvError::Empty) => return,
             Err(TryRecvError::Disconnected) => {
                 self.repairs.all = None;
-                let text = "The board could not be repaired, as this program has a fault there";
+                let text = say!("The board could not be repaired, as this program has a fault there");
                 return self.tell(text.to_owned(), true);
             }
             Ok(found) => found,
@@ -208,12 +209,12 @@ impl App {
             let is_warm = |f: &Finding| matches!(f.kind, Kind::Solder(_));
             let is_clean =
                 mender.findings().next().is_none() && !self.checks.found().is_some_and(|f| f.iter().any(is_warm));
-            let words = if is_clean { "There are no mistakes to repair" } else { "No repair was found. Each mistake says why" };
+            let words = if is_clean { say!("There are no mistakes to repair") } else { say!("No repair was found. Each mistake says why") };
             return self.tell(words.to_owned(), false);
         }
         let words = match settled {
-            1 => "1 mistake is repaired".to_owned(),
-            n => format!("{n} mistakes are repaired"),
+            1 => say!("1 mistake is repaired"),
+            n => say!("{n} mistakes are repaired"),
         };
         let board = mender.board();
         self.take_repaired(board.clone(), words);
@@ -225,7 +226,7 @@ impl App {
         });
     }
 
-    fn take_repaired(&mut self, board: Board, words: String) {
+    fn take_repaired(&mut self, board: Board, words: impl Into<Said>) {
         self.drop_tool();
         self.repairs = Repairs::default();
         let Some(doc) = &mut self.doc else { return };
@@ -258,7 +259,7 @@ impl App {
             return self.repairs.stop();
         }
         let Some(doc) = self.doc.as_ref().filter(|d| !d.is_schematic()) else {
-            return self.tell("Only mistakes on a board can be repaired so far".to_owned(), false);
+            return self.tell(say!("Only mistakes on a board can be repaired so far"), false);
         };
         let board = doc.board.clone();
         if self.refuses() || self.auto.is_busy() {

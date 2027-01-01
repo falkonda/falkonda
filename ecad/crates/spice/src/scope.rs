@@ -509,6 +509,12 @@ impl Binder<'_, '_, '_> {
             "lt0" => return Some(self.two(Two::Less, a, zero)),
             "ge0" => return Some(self.two(Two::LessEqual, zero, a)),
             "le0" => return Some(self.two(Two::LessEqual, a, zero)),
+            // Random values of LTspice, drawn once.
+            "flat" | "gauss" if self.scopes.dialect.ltspice => {
+                let spread = self.builder.fixed(a)?;
+                let random = if name == "flat" { self.scopes.random() } else { self.scopes.normal() };
+                return Some(self.builder.constant(spread * random));
+            }
             "v" | "i" => return None,
             _ => return None,
         };
@@ -543,11 +549,11 @@ impl Binder<'_, '_, '_> {
                 return Some(self.one(One::Sqrt, sum));
             }
             // Random values are drawn once, when the circuit is read.
-            "unif" | "aunif" | "limit" => {
+            "unif" | "mc" | "aunif" | "limit" => {
                 let (nominal, spread) = (self.builder.fixed(a)?, self.builder.fixed(b)?);
                 let random = self.scopes.random();
                 let value = match name {
-                    "unif" => nominal + nominal * spread * random,
+                    "unif" | "mc" => nominal + nominal * spread * random,
                     "aunif" => nominal + spread * random,
                     _ => nominal + spread * if random > 0.0 { 1.0 } else { -1.0 },
                 };

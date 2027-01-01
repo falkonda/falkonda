@@ -2,7 +2,7 @@
 //! data sheets of the makers, for the families that are used most. What is not known here is `None`, and
 //! nobody may guess it.
 
-use ecad_schematic::{Design, Nets, Node, PinKind, Power};
+use ecad_schematic::{Design, Item, Nets, Node, PinKind, Power, stacked_numbers};
 use ecad_sexpr::markup::level;
 use std::collections::{BTreeSet, HashMap};
 use std::sync::LazyLock;
@@ -64,6 +64,15 @@ pub enum Source {
 }
 
 impl Source {
+    /// The supply that is missing, as the voltage that is there and the usual one that the chip can run from. Only
+    /// if it can be made by stepping down.
+    pub fn missing(&self) -> Option<(f64, f64)> {
+        let Source::Unfit(range, rails) = self else { return None };
+        let volts = [3.3, 5.0, 2.5, 1.8, 1.2, 12.0].into_iter().find(|v| range.fits(*v))?;
+        let above = rails.iter().map(|r| r.volts).filter(|v| *v > volts + 0.5);
+        above.min_by(f64::total_cmp).map(|from| (from, volts))
+    }
+
     /// Why a chip does not run from the regulators that are there, without a full stop. Nothing if it can, or if
     /// there is none.
     pub fn why_not(&self, reference: &str) -> Option<String> {
@@ -302,6 +311,25 @@ fn is_main(pin: &str) -> bool {
     MAIN.contains(&&*level(pin).to_uppercase())
 }
 
+/// Whether a chip makes the voltage at this pin itself, so that it wants a capacitor there and nobody may feed it,
+/// though its symbol says that it takes power.
+pub fn makes_itself(pin: &str) -> bool {
+    const OWN: [&str; 10] = ["VINT", "VCP", "CP1", "CP2", "INTVCC", "VCAP", "VCAP1", "VCAP2", "VCAP_1", "VCAP_2"];
+    OWN.contains(&&*level(pin).to_uppercase())
+}
+
+/// Whether a library, or a symbol with its library, is of regulators and converters: those of KiCad, and those that
+/// makers name like `SGMicro_DC-DC_Converters`.
+pub fn is_regulator(id: &str) -> bool {
+    let library = id.split(':').next().unwrap_or("");
+    library.starts_with("Regulator_") || library.ends_with("_DC-DC_Converters") || library.ends_with("_Regulators")
+}
+
+/// Whether it lowers a voltage by turning the rest into heat.
+fn is_linear(library: &str) -> bool {
+    library == "Regulator_Linear" || library.ends_with("_Linear_Regulators")
+}
+
 /// Regulators that make a voltage below ground, though their names don't say so.
 const BELOW: [&str; 8] = ["ADP718", "LT1964", "LT3015", "LT3090", "LT3091", "TPS723", "TPS7A30", "TPS7A33"];
 
@@ -319,7 +347,7 @@ fn regulators(design: &Design) -> impl Iterator<Item = (usize, String, Option<f6
         let (library, name) = symbol.lib_id.split_once(':')?;
         let is_part = design.page(p.sheet).lib(symbol).is_some_and(|l| l.power == Power::No);
         let is_below = BELOW.iter().any(|b| name.to_uppercase().starts_with(b));
-        if !library.starts_with("Regulator_") || !is_part || is_below {
+        if !is_regulator(library) || !is_part || is_below {
             return None;
         }
         let pin = design.pins(p).find(|q| q.kind == PinKind::PowerOut)?.pin.number.clone();
@@ -329,10 +357,89 @@ fn regulators(design: &Design) -> impl Iterator<Item = (usize, String, Option<f6
     })
 }
 
+/// The voltage in the name of a supply, as symbols have it: `+3V3`, `+5V`, `+3.3V`.
+pub fn volts_of_symbol(name: &str) -> Option<f64> {
+    let digits = name.strip_prefix('+')?;
+    let is_plain = |t: &str| t.chars().all(|c| c.is_ascii_digit());
+    let (whole, part) = digits.split_once('V')?;
+    let number = match (whole.split_once('.'), part.is_empty()) {
+        (None, _) if is_plain(whole) && is_plain(part) => format!("{whole}.{part}"),
+        (Some((w, p)), true) if is_plain(w) && is_plain(p) => whole.to_owned(),
+        _ => return None,
+    };
+    number.trim_end_matches('.').parse().ok().filter(|v| *v > 0.0)
+}
+
+/// Supplies whose symbol says the voltage and that something gives to: a converter behind its coil, a regulator
+/// that is set by resistors, a plug. Those of `rails` are not among them.
+pub fn named(design: &Design, nets: &Nets) -> Vec<Rail> {
+    let known = rails(design);
+    let part_of = |r: &str| design.parts.iter().position(|p| p.reference == r);
+    let library = |i: usize| design.symbol(&design.parts[i]).lib_id.split(':').next().unwrap_or("");
+    let is_maker = |i: usize| is_regulator(library(i)) || library(i).starts_with("Converter_");
+    let stem = |r: &str, s: &str| r.strip_prefix(s).is_some_and(|r| r.starts_with(|c: char| c.is_ascii_digit()));
+    let mut out: Vec<Rail> = Vec::new();
+    for net in &nets.all {
+        let volts = net.items.iter().find_map(|(_, item)| {
+            let Item::Pin { part, .. } = *item else { return None };
+            let part = &design.parts[part as usize];
+            let is_symbol = design.page(part.sheet).lib(design.symbol(part)).is_some_and(|l| l.power != Power::No);
+            volts_of_symbol(&part.value).filter(|_| is_symbol)
+        });
+        let Some(volts) = volts else { continue };
+        let is_known = |n: &Node| known.iter().any(|r| r.reference == n.reference && is_pad(&r.pin, &n.pin));
+        if net.nodes.iter().any(is_known) {
+            continue;
+        }
+        let all = net.nodes.iter().filter_map(|n| {
+            let part = part_of(&n.reference)?;
+            if n.kind == PinKind::PowerOut && is_maker(part) || library(part).starts_with("Connector") {
+                return Some((n, part, n.reference.clone()));
+            }
+            // From here back through a coil to a converter, or through a fuse or a small resistor to a plug.
+            let far = nets.all.iter().find(|o| {
+                !std::ptr::eq(*o, net) && o.nodes.iter().any(|m| m.reference == n.reference && m.pin != n.pin)
+            })?;
+            let is_coil = stem(&n.reference, "L");
+            let is_small = || crate::value::number(design.parts[part].value.split(' ').next()?).filter(|v| *v <= 1.0);
+            let goes_on = stem(&n.reference, "F") || stem(&n.reference, "FB") || stem(&n.reference, "R") && is_small().is_some();
+            let source = far.nodes.iter().find(|m| {
+                part_of(&m.reference).is_some_and(|p| is_coil && is_maker(p) || goes_on && library(p).starts_with("Connector"))
+            })?;
+            Some((n, part, source.reference.clone()))
+        });
+        // A plug beside a converter takes from it, as the one for the program does.
+        let from = all.min_by_key(|(_, _, source)| part_of(source).is_some_and(|p| library(p).starts_with("Connector")));
+        let Some((node, part, reference)) = from else { continue };
+        let own = design.pins(&design.parts[part]).find(|p| is_pad(&p.pin.number, &node.pin));
+        let pin = own.map_or(node.pin.clone(), |p| p.pin.number.clone());
+        out.push(Rail { part, reference, pin, volts });
+    }
+    out
+}
+
+/// Whether a pin, which can stand for several pads that lie on each other, goes to this one.
+fn is_pad(pin: &str, pad: &str) -> bool {
+    pin == pad || stacked_numbers(pin).iter().any(|n| n == pad)
+}
+
 /// What a linear regulator runs from, if another one is there to feed it: enough above what it makes, and
 /// little enough that it stays cool. Small ones break above 6 V.
 fn before(volts: f64) -> Range {
     Range { least: volts + 1.3, most: (volts + 3.3).min(6.0), when: "" }
+}
+
+/// What a supply pin of a part has to get: that of a chip as its maker says, that of the input of a linear
+/// regulator by what it makes.
+pub fn needs(design: &Design, part: usize, pin: &str) -> Option<Range> {
+    let own = design.parts.get(part)?;
+    let (library, name) = design.symbol(own).lib_id.split_once(':').unwrap_or(("", &own.value));
+    if is_regulator(library) {
+        let is_input = matches!(&*level(pin).to_uppercase(), "VI" | "VIN" | "IN");
+        let made = rails(design).into_iter().find(|r| r.reference == own.reference)?.volts;
+        return (is_input && is_linear(library)).then(|| before(made));
+    }
+    takes(name).or_else(|| takes(&own.value)).filter(|_| is_main(pin))
 }
 
 /// Where a supply pin of a part can get its power from. Of several regulators that fit, the one that most
@@ -340,21 +447,22 @@ fn before(volts: f64) -> Range {
 /// for a chip.
 pub fn source(design: &Design, nets: &Nets, part: usize, pin: &str) -> Source {
     let Some(own) = design.parts.get(part) else { return Source::None };
-    let (library, name) = design.symbol(own).lib_id.split_once(':').unwrap_or(("", &own.value));
+    let (library, _) = design.symbol(own).lib_id.split_once(':').unwrap_or(("", &own.value));
     let mut all = rails(design);
-    let chained = library.starts_with("Regulator_");
-    let range = if chained {
-        let is_input = matches!(&*level(pin).to_uppercase(), "VI" | "VIN" | "IN");
-        let made = all.iter().find(|r| r.reference == own.reference).map(|r| r.volts);
-        let Some(made) = made.filter(|_| is_input && library == "Regulator_Linear") else { return Source::None };
-        all.retain(|r| r.reference != own.reference);
-        before(made)
-    } else {
-        if !is_main(pin) || all.is_empty() {
+    all.extend(named(design, nets));
+    let chained = is_regulator(library);
+    if chained {
+        if !is_linear(library) {
             return Source::None;
         }
-        let Some(range) = takes(name).or_else(|| takes(&own.value)) else { return Source::Unknown(all) };
-        range
+        all.retain(|r| r.reference != own.reference);
+    } else if !is_main(pin) || all.is_empty() {
+        return Source::None;
+    }
+    let range = match needs(design, part, pin) {
+        Some(range) => range,
+        None if chained => return Source::None,
+        None => return Source::Unknown(all),
     };
     let mut fit: Vec<Rail> = all.iter().filter(|r| range.fits(r.volts)).cloned().collect();
     if fit.is_empty() {
@@ -371,11 +479,11 @@ pub fn source(design: &Design, nets: &Nets, part: usize, pin: &str) -> Source {
 
 /// How many other chips a regulator feeds. Regulators behind it don't count.
 fn chips_on(design: &Design, nets: &Nets, rail: &Rail, but: &str) -> usize {
-    let is_out = |n: &Node| n.reference == rail.reference && n.pin == rail.pin;
+    let is_out = |n: &Node| n.reference == design.parts[rail.part].reference && is_pad(&rail.pin, &n.pin);
     let Some(net) = nets.all.iter().find(|n| n.nodes.iter().any(is_out)) else { return 0 };
     let is_regulator = |n: &Node| {
         let part = design.parts.iter().find(|p| p.reference == n.reference);
-        part.is_some_and(|p| design.symbol(p).lib_id.starts_with("Regulator_"))
+        part.is_some_and(|p| is_regulator(&design.symbol(p).lib_id))
     };
     let takes = net.nodes.iter().filter(|n| n.kind == PinKind::PowerIn && n.reference != but && !is_regulator(n));
     takes.map(|n| n.reference.as_str()).collect::<BTreeSet<_>>().len()
@@ -419,6 +527,14 @@ mod tests {
             assert_eq!(takes(name), None, "{name}");
         }
         assert_eq!(takes("STM32F1").unwrap().words(), "2 to 3.6 V");
+    }
+
+    #[test]
+    fn symbols_say_the_voltage() {
+        let all = [("+3V3", Some(3.3)), ("+5V", Some(5.0)), ("+3.3V", Some(3.3)), ("+12V", Some(12.0)), ("+1V05", Some(1.05)), ("VCC", None), ("+BATT", None), ("+5VA", None), ("-12V", None)];
+        for (name, volts) in all {
+            assert_eq!(volts_of_symbol(name), volts, "{name}");
+        }
     }
 
     #[test]

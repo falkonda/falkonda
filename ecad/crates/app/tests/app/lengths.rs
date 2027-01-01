@@ -47,7 +47,7 @@ fn shapes(p: &Person) -> usize {
 }
 
 fn note(p: &Person) -> String {
-    p.app.match_note()
+    p.app.match_note().into()
 }
 
 #[test]

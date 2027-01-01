@@ -1,6 +1,7 @@
 //! "What it does", at the top of what has changed: both versions of a board are powered up in the background, and what
 //! the new one does differently is told in words. A click shows the part or net that it is about.
 
+use ecad_say::{Said, say};
 use crate::app::App;
 use crate::document::{Document, Goal, Target};
 use crate::theme;
@@ -54,7 +55,7 @@ pub(crate) struct Doing {
     is_old: bool,
     took: Duration,
     found: Option<Vec<Shift>>,
-    trouble: Option<String>,
+    trouble: Option<Said>,
     picked: Option<usize>,
     whole: bool,
 }
@@ -82,11 +83,11 @@ impl Doing {
                     let is_it = |k: &Shift, s: &Shift| k.kind == s.kind && k.name == s.name && k.part == s.part;
                     self.picked = kept.and_then(|k| found.iter().position(|s| is_it(k, s)));
                     self.took = running.since.elapsed();
-                    (self.found, self.trouble, self.running) = (Some(found), trouble, None);
+                    (self.found, self.trouble, self.running) = (Some(found), trouble.map(Said::from), None);
                 }
                 Err(TryRecvError::Empty) => break,
                 Err(TryRecvError::Disconnected) => {
-                    self.trouble = Some("this program has a fault there".to_owned());
+                    self.trouble = Some(say!("this program has a fault there"));
                     (self.found, self.running) = (Some(Vec::new()), None);
                 }
             }
@@ -173,44 +174,42 @@ impl Doing {
         let mut asked = None;
         let (body, small) = (text(theme::BODY, theme::TEXT), text(theme::SMALL, theme::QUIET));
         *y += GAP;
-        ui.text(Area::new(at.x + 14.0, *y, at.w - 28.0, 22.0), Side::Left, "What it does", body.semibold());
+        ui.text(Area::new(at.x + 14.0, *y, at.w - 28.0, 22.0), Side::Left, say!("What it does"), body.semibold());
         *y += 24.0;
         let inner = Area::new(at.x + 14.0, *y, at.w - 28.0, 1e4);
-        let says = |ui: &mut Ui, y: &mut f32, words: &str, style| {
+        let says = |ui: &mut Ui, y: &mut f32, words: &Said, style| {
             *y += ui.paragraph(Area { y: *y, ..inner }, words, STEP, style) + GAP;
         };
         if self.running.is_some() {
-            says(ui, y, "Powering both versions up in simulation. Large boards take a while.", small);
+            says(ui, y, &say!("Powering both versions up in simulation. Large boards take a while."), small);
             ui.moving_line(Area { y: *y, h: 2.0, ..inner }, now);
             *y += 2.0 + GAP;
         }
         let Some(found) = &self.found else { return asked };
         if self.is_old {
-            says(ui, y, "The board has changed since this was worked out.", small);
-            let words = "Work it out again";
-            let button = Area { y: *y, h: theme::BUTTON, w: ui.width(words, body) + 24.0, ..inner };
+            says(ui, y, &say!("The board has changed since this was worked out."), small);
+            let words = say!("Work it out again");
+            let button = Area { y: *y, h: theme::BUTTON, w: ui.width(&words, body) + 24.0, ..inner };
             if ui.side_button("behaviour again", button, words) {
                 asked = Some(Asked::Again);
             }
             *y += theme::BUTTON + GAP;
         }
         if let Some(why) = &self.trouble {
-            says(ui, y, &format!("It can't be powered up: {why}."), small);
+            says(ui, y, &say!("It can't be powered up: {why}."), small);
             if found.is_empty() {
                 return asked;
             }
         } else {
-            says(ui, y, &headline(found), body);
+            says(ui, y, &Said::from(headline(found).to_owned()), body);
         }
         let shown = self.shown(found);
         for (i, s) in found.iter().enumerate().filter(|f| shown.contains(&f.0)) {
             let is_picked = self.picked == Some(i);
             let wide = at.w - 44.0;
             let most = if is_picked { 40 } else { SHORT };
-            let words = if s.is_guess { format!("{}. Rests on a guess", s.words()) } else { s.words() };
-            let mut letters = words.chars();
-            let first = letters.next().into_iter().flat_map(char::to_uppercase);
-            let words = first.collect::<String>() + letters.as_str();
+            let words = if s.is_guess { say!("{}. Rests on a guess", s.words()) } else { s.words().into() };
+            let words = words.large();
             let names = ui.wrapped(&s.name, wide, 1, body);
             let lines = ui.wrapped(&words, wide, most, small);
             let h = (names.len() + lines.len()) as f32 * STEP + 10.0;
@@ -251,7 +250,7 @@ impl Doing {
             if r.clicked {
                 asked = Some(Asked::All);
             }
-            let words = format!("{} more", found.len() - shown.len());
+            let words = say!("{} more", found.len() - shown.len());
             ui.text(place.inset(14.0, 0.0), Side::Left, &words, small);
         }
         asked
@@ -279,7 +278,7 @@ impl App {
         match (part, net) {
             (Some(part), _) => self.go_to_warm(Target::Part(part)),
             (None, Some(net)) => self.go_to(Goal::Here(Target::Net(net))),
-            (None, None) if was => self.tell("It isn't on this board any more".to_owned(), false),
+            (None, None) if was => self.tell(say!("It isn't on this board any more"), false),
             (None, None) => {}
         }
     }

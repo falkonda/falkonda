@@ -138,7 +138,7 @@ impl App {
         let mut rest = area.inset(24.0, 18.0);
         let head = text(theme::TITLE, theme::TEXT).semibold();
         let quiet = text(theme::BODY, theme::QUIET);
-        self.ui.text(rest.cut_top(22.0), Side::Left, crate::app::Command::Probes.name(), head);
+        self.ui.text(rest.cut_top(22.0), Side::Left, ecad_say::Word(crate::app::Command::Probes.name()), head);
         let words = "A factory tests finished boards with needles. Each net that one can touch can be tested";
         self.ui.text(rest.cut_top(22.0), Side::Left, words, quiet);
         rest.cut_top(12.0);
@@ -226,7 +226,7 @@ impl App {
         let table = list(&doc.board, plan, ecad_fab::origin(&doc.board));
         match ecad_save::write(doc.path.with_file_name(&name), table) {
             Ok(()) => (format!("The list is in {name}, beside the board"), false),
-            Err(e) => (crate::unread::unwritten(&e), true),
+            Err(e) => (crate::unread::unwritten(&e).into(), true),
         }
     }
 }

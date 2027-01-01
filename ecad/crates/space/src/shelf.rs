@@ -4,6 +4,7 @@ use crate::made::Plan;
 use crate::{Source, Space};
 use ecad_board::Board;
 use ecad_compute::Compute;
+use ecad_sexpr::Doc;
 use ecad_solid::{Error, Fineness, Material, Piece, Solid};
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
@@ -23,8 +24,8 @@ pub struct Shelf {
     models: HashMap<Source, Option<Found>>,
     /// Where they are read.
     pub compute: Compute,
-    /// Models whose turn has not come, with their bytes if they are in the board.
-    queue: VecDeque<(Source, Option<Vec<u8>>)>,
+    /// Models whose turn has not come, with the board if they are in it.
+    queue: VecDeque<(Source, Option<Arc<Doc>>)>,
     folder: Option<PathBuf>,
     sender: Sender<(Source, Result<Solid, Error>)>,
     /// Locked only so that a shelf can be looked at from several threads.
@@ -62,6 +63,8 @@ impl Shelf {
 
     /// Starts to read the models of a board that are not here yet.
     pub fn fetch(&mut self, board: &Board, space: &Space) {
+        // Unpacking a model takes long, so whoever reads it does that too.
+        let mut doc = None;
         for source in space.parts.iter().filter_map(|p| p.source.as_ref()) {
             if self.models.contains_key(source) {
                 continue;
@@ -81,11 +84,9 @@ impl Shelf {
                 });
                 continue;
             }
-            let bytes = match source {
-                Source::Embedded(name, sum) => ecad_project::embedded_model(&board.doc, name, sum),
-                _ => None,
-            };
-            self.queue.push_back((source.clone(), bytes));
+            let holds = matches!(source, Source::Embedded(..));
+            let doc = holds.then(|| doc.get_or_insert_with(|| Arc::new(board.doc.clone())).clone());
+            self.queue.push_back((source.clone(), doc));
         }
         self.go_on();
     }
@@ -95,10 +96,15 @@ impl Shelf {
     fn go_on(&mut self) {
         let most = 4 * self.compute.pool.current_num_threads();
         while self.waiting - self.queue.len() < most {
-            let Some((source, bytes)) = self.queue.pop_front() else { return };
+            let Some((source, doc)) = self.queue.pop_front() else { return };
             let sender = self.sender.clone();
             let (folder, wake) = (self.folder.clone(), self.wake.clone());
             self.compute.pool.spawn(move || {
+                let bytes = match (&source, &doc) {
+                    (Source::Embedded(name, sum), Some(doc)) => ecad_project::embedded_model(doc, name, sum),
+                    _ => None,
+                };
+                drop(doc);
                 let solid = guarded(|| read(&source, bytes, folder.as_deref()));
                 // Nobody waits any more if this fails.
                 let _ = sender.send((source, solid));

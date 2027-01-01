@@ -31,6 +31,7 @@ pub enum Call {
     SaveTable(PathBuf),
     SaveFaults(PathBuf),
     SaveAges(PathBuf),
+    SaveBattery(PathBuf),
     Cards(Vec<Card>),
 }
 
@@ -157,6 +158,7 @@ impl Desk {
         app.set_prefs(prefs::load());
         app.collection = Some(ecad_collection::ADDRESS.to_owned());
         film::ask_system(app.wants_calm.clone());
+        app.asks_system = true;
         app.kept = Kept::load();
         if let Some(file) = recent::own_file("scripts.json", "XDG_STATE_HOME", ".local/state") {
             app.scripts.load(file);
@@ -253,6 +255,10 @@ impl Desk {
                 self.choosing = false;
                 self.events.push(Event::SaveAges(path));
             }
+            Call::SaveBattery(path) => {
+                self.choosing = false;
+                self.events.push(Event::SaveBattery(path));
+            }
             Call::Cards(cards) => self.events.push(Event::Cards(cards)),
         }
     }
@@ -311,6 +317,17 @@ impl Desk {
                     };
                     self.ask(dialog, None);
                 }
+                Request::ChooseCurves(folder) => {
+                    let all: Vec<String> = ecad_measured::ENDINGS.iter().flat_map(|e| [(*e).to_owned(), e.to_uppercase()]).collect();
+                    let dialog = rfd::AsyncFileDialog::new()
+                        .set_title("What was measured")
+                        .add_filter("Files of oscilloscopes and logic analysers", &all);
+                    let dialog = match folder {
+                        Some(folder) => dialog.set_directory(folder),
+                        None => dialog,
+                    };
+                    self.ask(dialog, None);
+                }
                 Request::ChooseModel(folder) => {
                     let dialog = rfd::AsyncFileDialog::new()
                         .set_title("The model that the maker offers")
@@ -336,6 +353,16 @@ impl Desk {
                     let dialog = rfd::AsyncFileDialog::new()
                         .set_title("The case of the board")
                         .add_filter("Cases as STEP files", &["step", "stp", "stpz", "STEP", "STP", "STPZ"]);
+                    let dialog = match folder {
+                        Some(folder) => dialog.set_directory(folder),
+                        None => dialog,
+                    };
+                    self.ask(dialog, None);
+                }
+                Request::ChooseBody(folder) => {
+                    let dialog = rfd::AsyncFileDialog::new()
+                        .set_title("A 3D model for the board")
+                        .add_filter("3D models", &["step", "stp", "stpz", "wrl", "STEP", "STP", "WRL"]);
                     let dialog = match folder {
                         Some(folder) => dialog.set_directory(folder),
                         None => dialog,
@@ -422,6 +449,11 @@ impl Desk {
                     let dialog = rfd::AsyncFileDialog::new().set_title("Save what ages, and when");
                     let dialog = dialog.set_file_name(format!("{name}-ageing.csv"));
                     self.ask(dialog.add_filter("Tables", &["csv"]), Some(Call::SaveAges));
+                }
+                Request::NameBattery(name) => {
+                    let dialog = rfd::AsyncFileDialog::new().set_title("Save what empties the battery");
+                    let dialog = dialog.set_file_name(format!("{name}-battery.csv"));
+                    self.ask(dialog.add_filter("Tables", &["csv"]), Some(Call::SaveBattery));
                 }
                 Request::KeepScripts => self.app.scripts.keep(),
                 Request::NameProject => self.name_project(),
@@ -638,6 +670,8 @@ pub fn translate(event: WindowEvent) -> Option<Event> {
                 MouseButton::Left => input::Button::Left,
                 MouseButton::Middle => input::Button::Middle,
                 MouseButton::Right => input::Button::Right,
+                MouseButton::Back => input::Button::Back,
+                MouseButton::Forward => input::Button::Forward,
                 _ => return None,
             };
             match state {

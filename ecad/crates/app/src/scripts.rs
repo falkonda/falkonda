@@ -548,7 +548,7 @@ impl App {
                     "Another program had changed it: that text is in the list under Not saved";
                 self.tell(format!("Saved {name}. {text}"), false);
             }
-            Err(e) => self.tell(format!("The script cannot be saved: {}", unwritten(&e)), true),
+            Err(e) => self.tell(format!("The script cannot be saved: {}", unwritten(&e).english()), true),
         }
     }
 
@@ -571,7 +571,7 @@ impl App {
     }
 
     /// Where to look for scripts first: next to the last one, or in the project.
-    fn script_folder(&self) -> Option<PathBuf> {
+    pub(crate) fn script_folder(&self) -> Option<PathBuf> {
         let book = &self.scripts.slots[self.scripts.shown].book;
         let last = book.file.as_ref().or(book.files.first()).and_then(|f| f.parent());
         let own = || self.doc.as_ref()?.path.parent();
@@ -596,7 +596,7 @@ impl App {
         self.scripts.focused = true;
     }
 
-    fn run_script(&mut self) {
+    pub(crate) fn run_script(&mut self) {
         if self.scripts.running.is_some() || self.refuses() {
             return;
         }

@@ -73,6 +73,7 @@
   4. The other tracks of the part (`Strand`) are laid, the shortest first: by bending the old one, by pushing others, or by a search with vias that may take up others, which are then led anew too. If pushing makes others longer by more than `DETOUR`, the search is tried as well and the shorter outcome wins.
   5. Each net is compared with the start, and what is not joined any more is joined (`join_lost`). Small steps are smoothed out (`smooth`). Then ends, vias and pieces that lead nowhere are cut off (`tips.rs`, `clear_rests`).
 - No single track may use up the time of all others: clearing the place gets a quarter of it, each track a fifteenth.
+- The router tries many ways from the same start. Each try keeps a branch of the board (`World`), so a branch shares with its parent all that did not change: a map of layers (`stack.rs`), the trees of `index.rs` in pieces. A copy of the whole cost a chip with 784 pads most of its time: 24 s until it was down, 2.4 s now.
 - What has no way is named, never left out silently: `open_ends`, and `clashes` for locked tracks and those of length patterns.
 - After the areas are filled anew, a pad may have lost an area that joined it. `ecad_connect::Network::lost` finds that by comparing with the board before, `rejoin` (`rejoin.rs`) lays tracks. The window does it with the filling (`filling.rs`), as a part of the same undo step.
 - Things that were too close before a move may stay so, but not get closer (`World::old_gap`).

@@ -3,10 +3,12 @@
 //! `shot BOARD WIDTH HEIGHT SCALE STEP...` where a step is one of
 //! `at X Y`, `press`, `release`, `click`, `right`, `job N`, `middle`, `wheel N`, `key NAME`, `do COMMAND`, `type TEXT`, `new FOLDER/NAME`, `drop FILE`,
 //! `ctrl`, `shift`, `alt`, `up`, `wait SECONDS`, `sleep SECONDS` for work in the background, `models` until all 3D models
-//! are read, `router` until the router is done, `whole` until the whole board is made, `power` until the simulation is, `plots` until those of the circuit are, `broken` until each part was broken, `case` until the board was looked at in its case, `shocks` until the sparks are, `conducted` until the noise on the cable is, `layouts` until those to choose from are known, `layout N` to take one, `live` until the board runs, `save FILE`, `time`, and `took` for the step before
+//! are read, `router` until the router is done, `whole` until the whole board is made, `power` until the simulation is, `plots` until those of the circuit are, `broken` until each part was broken, `case` until the board was looked at in its case, `shocks` until the sparks are, `conducted` until the noise on the cable is, `layouts` until those to choose from are known, `layout N` to take one, `live` until the board runs, `measured` until a measurement lies over the simulation, `save FILE`, `time`, and `took` for the step before
 //! it. `button NAME` clicks one by its name. `ai TOOL JSON` calls a tool as an AI program does, through the real
 //! command `ecad serve` in `ECAD_COMMAND`, and `heard` waits for the answer. `strip X Y WIDTH HEIGHT N SECONDS` takes N pictures of a place while something moves, and `sheet FILE` saves
-//! all strips below each other. Places are in points.
+//! all strips below each other. `film FILE X Y WIDTH HEIGHT` records a place from here on until `cut`, 30 pictures for each second of the app, with the
+//! pointer in them; it needs `ffmpeg`. `fast N` makes what follows N times faster. `glide X Y SECONDS` and `glide-to NAME SECONDS` lead the pointer there as a hand would, and `drag X Y SECONDS` with the button
+//! held. Places are in points.
 
 use ecad_app::app::{App, Command, Request};
 use ecad_app::gpu::Stage;
@@ -27,6 +29,22 @@ struct Run {
     /// Strips of pictures: rows of pixels, all equally long.
     strips: Vec<Vec<u8>>,
     ai: Option<Ai>,
+    film: Option<Film>,
+    scale: f64,
+    /// Where the pointer is, in points.
+    hand: [f64; 2],
+    /// When its button went down last.
+    pressed: f64,
+}
+
+/// A place that is recorded, in pixels.
+struct Film {
+    program: std::process::Child,
+    place: [usize; 4],
+    /// When the next picture is due.
+    next: f64,
+    /// How many times faster than the app it runs.
+    pace: f64,
 }
 
 /// An AI program, which is another one that runs.
@@ -62,6 +80,7 @@ fn main() -> Outcome<()> {
     // Where courses put their projects.
     app.home = std::env::var_os("ECAD_HOME").map(Into::into);
     app.recent = ecad_app::recent::load();
+    app.store = ecad_earlier::Store::here();
     // As in the file of the preferences, such as `colors light`.
     if let Ok(text) = std::env::var("ECAD_PREFS") {
         app.set_prefs(ecad_app::prefs::Prefs::read(&text));
@@ -94,7 +113,7 @@ fn main() -> Outcome<()> {
     if let Some(file) = std::env::var_os("ECAD_SCRIPTS") {
         app.scripts.load(file.into());
     }
-    let mut run = Run { app, stage, texture, size, now: 0.0, took: 0.0, strips: Vec::new(), ai: None };
+    let mut run = Run { app, stage, texture, size, now: 0.0, took: 0.0, strips: Vec::new(), ai: None, film: None, scale, hand: [0.0; 2], pressed: -9.0 };
     if board != "-" {
         let from = Instant::now();
         run.app.open(board.into());
@@ -112,13 +131,41 @@ fn main() -> Outcome<()> {
         match step {
             "at" => {
                 let (x, y): (f64, f64) = (next()?.parse()?, next()?.parse()?);
-                run.send(Event::Pointer([x * scale, y * scale]));
+                run.point([x, y]);
             }
             "press" => run.send(Event::Press(Button::Left)),
             "release" => run.send(Event::Release(Button::Left)),
             "click" => {
                 run.send(Event::Press(Button::Left));
                 run.send(Event::Release(Button::Left));
+            }
+            "glide" => {
+                let to = [next()?.parse()?, next()?.parse()?];
+                run.glide(to, next()?.parse()?);
+            }
+            "glide-to" => {
+                let name = next()?;
+                let at = run.app.place_of_button(name).ok_or(format!("there is no {name}"))?;
+                run.glide([at[0] / scale, at[1] / scale], next()?.parse()?);
+            }
+            "drag" => {
+                let to = [next()?.parse()?, next()?.parse()?];
+                run.send(Event::Press(Button::Left));
+                run.glide(to, next()?.parse()?);
+                run.send(Event::Release(Button::Left));
+            }
+            "film" => {
+                let file = next()?;
+                let mut place = [0; 4];
+                for v in &mut place {
+                    *v = (next()?.parse::<f64>()? * scale) as usize & !1;
+                }
+                run.film(file, place)?;
+            }
+            "cut" => run.cut()?,
+            "fast" => {
+                let pace = next()?.parse()?;
+                run.film.as_mut().ok_or("nothing is filmed")?.pace = pace;
             }
             "right" => {
                 run.send(Event::Press(Button::Right));
@@ -135,7 +182,7 @@ fn main() -> Outcome<()> {
                 let name = next()?;
                 run.settle(0.1);
                 let at = run.app.place_of_button(name).ok_or(format!("there is no {name}"))?;
-                run.send(Event::Pointer(at));
+                run.point([at[0] / scale, at[1] / scale]);
                 run.send(Event::Press(Button::Left));
                 run.send(Event::Release(Button::Left));
                 run.settle(0.1);
@@ -226,6 +273,14 @@ fn main() -> Outcome<()> {
                 }
                 run.settle(0.2);
             }
+            "battery" => {
+                run.settle(0.1);
+                while run.app.battery.is_busy() {
+                    std::thread::sleep(std::time::Duration::from_millis(5));
+                    run.settle(0.02);
+                }
+                run.settle(0.2);
+            }
             "shocks" => {
                 run.settle(0.1);
                 while run.app.shocks.is_busy() {
@@ -260,6 +315,14 @@ fn main() -> Outcome<()> {
                 run.settle(0.6);
             }
             // Until the board is plugged in.
+            "measured" => {
+                run.settle(0.1);
+                while run.app.measured.is_busy() {
+                    std::thread::sleep(std::time::Duration::from_millis(5));
+                    run.settle(0.02);
+                }
+                run.settle(0.2);
+            }
             "live" => {
                 run.settle(0.1);
                 while !run.app.live.is_on() && run.app.live.shown().trouble.is_none() {
@@ -324,10 +387,14 @@ fn key(name: &str) -> Outcome<Key> {
 
 impl Run {
     fn send(&mut self, e: Event) {
+        if matches!(e, Event::Press(_)) {
+            self.pressed = self.now;
+        }
         self.now += 1.0 / 60.0;
         let from = Instant::now();
         self.app.update([e], self.now);
         self.took = from.elapsed().as_secs_f64() * 1e3;
+        self.shoot();
         if let Some(file) = std::env::var_os("ECAD_CLIPBOARD") {
             self.share(file.as_ref());
         }
@@ -398,7 +465,64 @@ impl Run {
         for _ in 0..(seconds * 60.0) as usize {
             self.now += 1.0 / 60.0;
             self.app.update([], self.now);
+            self.shoot();
         }
+    }
+
+    /// Puts the pointer at a place, in points.
+    fn point(&mut self, at: [f64; 2]) {
+        self.hand = at;
+        self.send(Event::Pointer(at.map(|v| v * self.scale)));
+    }
+
+    /// Leads the pointer there: slowly off, fast, slowly in.
+    fn glide(&mut self, to: [f64; 2], seconds: f64) {
+        let (from, n) = (self.hand, (seconds * 60.0).max(1.0) as usize);
+        for i in 1..=n {
+            let t = i as f64 / n as f64;
+            let t = t * t * (3.0 - 2.0 * t);
+            self.point([0, 1].map(|k| from[k] + (to[k] - from[k]) * t));
+        }
+    }
+
+    fn film(&mut self, file: &str, place: [usize; 4]) -> Outcome<()> {
+        self.cut()?;
+        let size = format!("{}x{}", place[2], place[3]);
+        let mut ffmpeg = std::process::Command::new("ffmpeg");
+        ffmpeg.args(["-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", &size, "-r", "30", "-i", "-"]);
+        ffmpeg.args(["-c:v", "libx264", "-crf", "8", "-pix_fmt", "yuv444p", file]);
+        let program = ffmpeg.stdin(std::process::Stdio::piped()).spawn()?;
+        self.film = Some(Film { program, place, next: self.now, pace: 1.0 });
+        Ok(())
+    }
+
+    fn cut(&mut self) -> Outcome<()> {
+        let Some(mut film) = self.film.take() else { return Ok(()) };
+        drop(film.program.stdin.take());
+        if !film.program.wait()?.success() {
+            return Err("the film was not written".into());
+        }
+        Ok(())
+    }
+
+    /// One more picture of the film, if it is time for it.
+    fn shoot(&mut self) {
+        use std::io::Write;
+        let Some(mut film) = self.film.take_if(|f| f.next <= self.now) else { return };
+        self.draw();
+        let all = self.pixels().expect("the picture can be read");
+        let ([x, y, w, h], wide) = (film.place, self.size[0] as usize);
+        let mut part = Vec::with_capacity(w * h * 4);
+        for row in y..y + h {
+            part.extend_from_slice(&all[(row * wide + x) * 4..(row * wide + x + w) * 4]);
+        }
+        let at = [self.hand[0] * self.scale - x as f64, self.hand[1] * self.scale - y as f64];
+        draw_hand(&mut part, w, at, self.scale, self.now - self.pressed);
+        while film.next <= self.now {
+            film.next += film.pace / 30.0;
+            film.program.stdin.as_mut().expect("it reads").write_all(&part).expect("ffmpeg takes the picture");
+        }
+        self.film = Some(film);
     }
 
     /// How long the last step took, and the frame after it.
@@ -504,6 +628,42 @@ impl Run {
             pixels.extend_from_slice(&line[..w as usize * 4]);
         }
         Ok(pixels)
+    }
+}
+
+/// The pointer as a white arrow with a dark edge, and a ring that spreads after a press.
+fn draw_hand(pixels: &mut [u8], w: usize, at: [f64; 2], scale: f64, since: f64) {
+    const ARROW: [[f64; 2]; 7] = [[0., 0.], [0., 17.], [4., 13.3], [6.6, 19.2], [9.3, 18.], [6.8, 12.2], [12., 11.8]];
+    let inside = |p: [f64; 2]| {
+        let edges = (0..7).map(|i| (ARROW[i], ARROW[(i + 1) % 7]));
+        edges.filter(|(a, b)| (a[1] > p[1]) != (b[1] > p[1]) && p[0] < a[0] + (p[1] - a[1]) / (b[1] - a[1]) * (b[0] - a[0])).count() % 2 == 1
+    };
+    let off = |p: [f64; 2]| {
+        let far = (0..7).map(|i| {
+            let (a, b) = (ARROW[i], ARROW[(i + 1) % 7]);
+            let (d, q) = ([b[0] - a[0], b[1] - a[1]], [p[0] - a[0], p[1] - a[1]]);
+            let t = ((q[0] * d[0] + q[1] * d[1]) / (d[0] * d[0] + d[1] * d[1])).clamp(0.0, 1.0);
+            (q[0] - t * d[0]).hypot(q[1] - t * d[1])
+        });
+        far.fold(f64::MAX, f64::min) * if inside(p) { -1.0 } else { 1.0 }
+    };
+    let ring = (since < 0.45).then_some((4.0 + since * 40.0, 1.0 - since / 0.45));
+    let (h, reach) = ((pixels.len() / 4 / w) as i64, (24.0 * scale) as i64);
+    let mut lay = |i: usize, value: f64, how: f64| {
+        for v in &mut pixels[i * 4..i * 4 + 3] {
+            *v = (f64::from(*v) + (value - f64::from(*v)) * how.clamp(0.0, 1.0)) as u8;
+        }
+    };
+    for y in (at[1] as i64 - reach).max(0)..(at[1] as i64 + reach).min(h) {
+        for x in (at[0] as i64 - reach).max(0)..(at[0] as i64 + reach).min(w as i64) {
+            let (i, p) = (y as usize * w + x as usize, [(x as f64 + 0.5 - at[0]) / scale, (y as f64 + 0.5 - at[1]) / scale]);
+            if let Some((r, how)) = ring {
+                lay(i, 255.0, how * (1.5 - ((p[0].hypot(p[1]) - r).abs() * scale / 1.6)).min(0.9));
+            }
+            let d = off(p);
+            lay(i, 20.0, (1.2 - d) * scale);
+            lay(i, 255.0, -d * scale);
+        }
     }
 }
 

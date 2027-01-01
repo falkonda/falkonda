@@ -254,7 +254,7 @@ impl App {
                         self.tell(format!("The drawing of {} is written next to the product", h.name), false);
                         self.requests.push(Request::Show(file));
                     }
-                    Err(e) => page.trouble = Some(format!("The drawing could not be written: {}", crate::unread::unwritten(&e))),
+                    Err(e) => page.trouble = Some(format!("The drawing could not be written: {}", crate::unread::unwritten(&e).english())),
                 }
             }
         }

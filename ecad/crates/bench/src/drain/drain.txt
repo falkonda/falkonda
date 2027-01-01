@@ -1,0 +1,45 @@
+# What chips and regulators take for themselves from a battery, by a part of their names. `#` is any digit. The
+# longest name that fits counts, and of two that fit alike the one that takes more.
+#
+# NAMES | WAY | AT WORK | AT REST | WHERE THAT STANDS
+#
+# regulator: at work whatever it gives, at rest while its enable pin turns it off.
+# itself: rests by itself as soon as it has measured. It is counted at work as long as a processor is awake, which is
+#         a little too much.
+# told: works until its program sends it to sleep. Nothing here sees whether it does, so it counts at work.
+# always: has no rest.
+# charger: what it takes back from the battery while nothing charges it.
+#
+# A source that ends with `, by heart` was not read again for this list, as its maker doesn't let programs do that or
+# nothing could be found. Whoever uses it is told so.
+#
+# Regulators.
+AP2112 | regulator | 55 µA | 0.01 µA | AP2112, as MindKits tells it
+RT9080 | regulator | 2 µA | 0.1 µA | Richtek DS9080
+AMS1117 | regulator | 5 mA | - | AMS1117, at most 10 mA
+LM1117 LD1117 LD33 | regulator | 5 mA | - | LM1117, by heart
+ME6211 | regulator | 40 µA | 0.1 µA | Microne ME6211, at most 60 µA
+HT73 | regulator | 2.5 µA | - | Holtek HT73xx, at most 4 µA
+XC6206 | regulator | 1 µA | - | Torex XC6206, at most 3 µA
+MCP1700 | regulator | 1.6 µA | - | Microchip MCP1700, as embeddedrelated.com tells it
+MIC5205 | regulator | 80 µA | 0.01 µA | Micrel MIC5205, by heart
+MIC5219 | regulator | 80 µA | 0.05 µA | Micrel MIC5219, by heart
+TLV755 | regulator | 25 µA | 0.1 µA | TI TLV755P, by heart
+TPS7A02 | regulator | 0.025 µA | 0.003 µA | TI TPS7A02, by heart
+78M L78 LM78 | regulator | 5 mA | - | the usual 78xx, by heart
+#
+# Chargers.
+MCP73831 MCP73832 | charger | 0.25 µA | - | Microchip MCP73831, at most 2 µA
+#
+# Sensors.
+SHT40 SHT41 SHT43 SHT45 SHT4X | itself | 350 µA | 0.08 µA | Sensirion SHT4x
+BME280 | itself | 714 µA | 0.1 µA | Bosch BME280, sleep mode
+AHT20 AHT21 DHT20 AHT10 | itself | 980 µA | 0.25 µA | Aosong AHT20, by heart
+SHT30 SHT31 SHT35 SHT3X | itself | 600 µA | 0.2 µA | Sensirion SHT3x, by heart
+DS18B20 | itself | 1 mA | 0.75 µA | Maxim DS18B20, by heart
+MPU-6050 MPU6050 | told | 3.9 mA | 5 µA | asleep as measured by Bitbank Software, at work by heart
+#
+# Others.
+MAX17048 MAX17049 | always | 23 µA | - | Maxim MAX17048. 4 µA once it rests
+SX1276 SX1278 RFM95 RFM96 | told | 1.6 mA | 0.2 µA | Semtech SX1276, waiting without sleep
+WS2812 SK6812 SK6805 | always | 1 mA | - | WS2812 with all colours off, as PJRC measured it

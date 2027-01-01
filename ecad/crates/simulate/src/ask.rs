@@ -14,6 +14,7 @@ use ecad_schematic::{Design, Nets};
 use ecad_sim::Samples;
 use ecad_spice::Analysis;
 use std::collections::HashSet;
+use std::sync::Arc;
 
 /// The time that is shown where nothing says how fast the circuit is.
 const LONG: f64 = 10e-3;
@@ -101,6 +102,8 @@ pub struct Found {
     /// Some nets had no path to ground, so that each got one of 1 TΩ.
     pub is_loose: bool,
     pub runs: Runs,
+    /// What was simulated, for trying other values of its parts.
+    pub circuit: Arc<(Circuit, Sources)>,
     /// Everything once it has settled.
     pub rest: Record,
     /// From the least to the most of each signal that is shown, along the axis.
@@ -110,7 +113,6 @@ pub struct Found {
     pub trouble: Option<String>,
     /// The same with the copper of the board, once [`Found::lay`] was asked for it.
     pub on_board: Option<Result<OnBoard, String>>,
-    circuit: Circuit,
     /// The source that a small signal comes in by.
     driven: Option<String>,
 }
@@ -205,12 +207,12 @@ impl Found {
             fed,
             is_loose,
             runs: Runs::default(),
+            circuit: Arc::default(),
             rest: Record::default(),
             bands: Vec::new(),
             ranges: Vec::new(),
             trouble: None,
             on_board: None,
-            circuit: Circuit::default(),
             driven: None,
         };
         let is_own = match view {
@@ -352,13 +354,13 @@ impl Found {
             found.bands = found.signals.iter().map(|s| found.runs.band(s)).collect();
             found.ranges = found.signals.iter().map(|s| found.runs.ranges(&found.parts, s)).collect();
         }
-        found.circuit = circuit;
+        found.circuit = Arc::new((circuit, sources));
         Ok(found)
     }
 
     /// The pins of the parts that are simulated, for [`Laid::of`].
     pub fn feet(&self) -> Vec<Foot> {
-        self.circuit.pins()
+        self.circuit.0.pins()
     }
 
     /// Does the same once more with the copper of the board in the circuit. `wanted` are signals besides those that
@@ -371,7 +373,7 @@ impl Found {
         signals.extend(wanted.iter().filter(|s| !self.signals.contains(s)).cloned());
         let (sources, plain) = (Sources::of(design), &self.runs.base);
         let driven = self.driven.as_deref();
-        let found = OnBoard::of(&self.circuit, &sources, laid, plain, &self.rest, &self.command, driven, &signals, &mut |p| progress(p));
+        let found = OnBoard::of(&self.circuit.0, &sources, laid, plain, &self.rest, &self.command, driven, &signals, &mut |p| progress(p));
         self.on_board = Some(found);
     }
 
