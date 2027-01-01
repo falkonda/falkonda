@@ -1,0 +1,1029 @@
+name: 简体中文
+plural: same
+decimal: .
+
+# A board and its parts
+
+Board
+~ 电路板
++ PCB, 板子
+
+Schematic
+~ 原理图
+
+Part
+~ 元件
++ 器件
+
+Symbol
+~ 符号
+
+Footprint
+~ 封装
+
+Pad
+~ 焊盘
+
+Pin
+~ 引脚
++ 管脚
+
+Net
+~ 网络
+
+Net name
+~ 网络名称
+
+Net class
+~ 网络类
+
+Track
+~ 走线
++ 导线, 线路
+
+Track width
+~ 走线宽度
++ 线宽
+
+Via
+~ 过孔
+
+Through via
+~ 通孔
+
+Blind via
+~ 盲孔
+
+Buried via
+~ 埋孔
+
+Microvia
+~ 微孔
++ 微过孔
+
+Hole
+~ 孔
+
+Annular ring
+~ 孔环
+
+Layer
+~ 层
+
+Copper layer
+~ 铜层
+
+Front
+~ 正面
++ 顶层
+
+Back
+~ 背面
++ 底层
+
+Stackup
+~ 叠层
++ 层叠
+
+Dielectric
+~ 介质
+
+Core
+~ 芯板
+
+Prepreg
+~ 半固化片
++ PP
+
+Silkscreen
+~ 丝印
+
+Solder mask
+~ 阻焊
++ 绿油
+
+Solder paste
+~ 锡膏
++ 助焊层
+
+Copper zone
+~ 覆铜区
++ 铺铜, 敷铜, 覆铜
+
+Ground
+~ 接地
+
+Ground plane
+~ 地平面
+
+Thermal relief
+~ 花焊盘
++ 热焊盘, 散热焊盘, 散热连接
+
+Keepout area
+~ 禁布区
+
+Board outline
+~ 板框
+
+Clearance
+~ 间距
++ 电气间隙
+
+Creepage
+~ 爬电距离
+
+Ratsnest
+~ 飞线
+
+Differential pair
+~ 差分对
+
+Teardrops
+~ 泪滴
+
+Test point
+~ 测试点
+
+Capacitor
+~ 电容
++ 电容器
+
+Resistor
+~ 电阻
++ 电阻器
+
+Impedance
+~ 阻抗
+
+Voltage
+~ 电压
+
+Current @electric
+~ 电流
+
+Power supply
+~ 电源
+
+Reference designator
+~ 位号
+
+Value
+~ 值
+
+Library
+~ 库
+
+Netlist
+~ 网表
+
+Wire
+~ 导线
++ 连线
+
+Bus
+~ 总线
+
+Net label
+~ 网络标签
+
+Sheet
+~ 图纸
++ 图页
+
+No connect
+~ 非连接
++ 不连接, 无连接, 空脚
+
+# Tools for boards
+
+Place part
+~ 放置元件
+
+Auto-place parts
+~ 自动布局
+
+Route track
+~ 布线
+
+Autoroute
+~ 自动布线
+
+Autorouter settings
+~ 自动布线设置
+
+Route differential pair
+~ 差分对布线
+
+Tune length
+~ 长度调节
++ 等长, 蛇形线
+
+Fanout
+~ 扇出
+
+Via stitching
+~ 缝合过孔
++ 缝合孔, 过孔缝合
+
+Refill all zones
+~ 重新填充所有覆铜区
+
+Design rules
+~ 设计规则
+
+Design rule check (DRC)
+~ 设计规则检查 (DRC)
+
+Electrical rule check (ERC)
+~ 电气规则检查 (ERC)
+
+Error
+~ 错误
+
+Warning
+~ 警告
+
+Update board from schematic
+~ 从原理图更新电路板
+
+Annotate
+~ 标注位号
++ 自动编号, 批注
+
+Net inspector
+~ 网络检查器
+
+Symbol editor
+~ 符号编辑器
+
+Footprint editor
+~ 封装编辑器
+
+Part libraries
+~ 元件库
+
+Design blocks
+~ 设计图块
++ 设计模块, 复用模块
+
+Assembly variants
+~ 装配变体
+
+Replicate layout
+~ 复用布局
+
+Pin and gate swap
+~ 引脚和门交换
+
+Return current path
+~ 回流路径
+
+Signal integrity
+~ 信号完整性
+
+Crosstalk
+~ 串扰
+
+Power and thermal analysis
+~ 电源与热分析
+
+Live simulation
+~ 实时仿真
+
+Simulation
+~ 仿真
+
+Fabrication files (Gerber)
+~ 制板文件 (Gerber)
++ 生产文件, 制造文件
+
+Drill file
+~ 钻孔文件
+
+Bill of materials (BOM)
+~ 物料清单 (BOM)
+
+Pick and place file
+~ 贴片坐标文件
+
+Panelize
+~ 拼板
+
+Backdrilling
+~ 背钻
+
+Copper balancing
+~ 铜平衡
++ 平衡铜, 均衡铺铜
+
+Rigid-flex
+~ 软硬结合板
++ 刚挠结合板, 刚柔结合板
+
+3D view
+~ 3D 视图
+
+Flip to the other side
+~ 翻到另一面
+
+# Tools for 3D parts
+
+Sketch
+~ 草图
+
+Extrude
+~ 拉伸
+
+Revolve
+~ 旋转
++ 旋转体
+
+Sweep
+~ 扫掠
++ 扫描
+
+Loft
+~ 放样
+
+Rib
+~ 筋
+
+Shell
+~ 抽壳
+
+Draft
+~ 拔模
+
+Fillet
+~ 圆角
+
+Chamfer
+~ 倒角
+
+Hole @tool
+~ 孔
+
+Thread
+~ 螺纹
+
+Counterbore
+~ 沉孔
++ 柱形沉头孔
+
+Countersink
+~ 埋头孔
++ 锥形沉头孔
+
+Box
+~ 长方体
++ 方块
+
+Cylinder
+~ 圆柱体
+
+Cone
+~ 圆锥体
+
+Sphere
+~ 球体
+
+Torus
+~ 圆环体
+
+Standard part
+~ 标准件
+
+Pattern
+~ 阵列
+
+Linear pattern
+~ 线性阵列
+
+Circular pattern
+~ 环形阵列
+
+Mirror
+~ 镜像
+
+Combine
+~ 组合
++ 合并, 布尔运算
+
+Split
+~ 分割
+
+Move
+~ 移动
+
+Press pull
+~ 推拉
+
+Offset face
+~ 偏移面
+
+Delete face
+~ 删除面
+
+Replace face
+~ 替换面
+
+Split face
+~ 分割面
+
+Surface
+~ 曲面
+
+Thicken
+~ 加厚
+
+Stitch
+~ 缝合
+
+Extend
+~ 延伸
+
+Trim
+~ 修剪
+
+Patch
+~ 填充曲面
++ 补面
+
+Ruled surface
+~ 直纹曲面
+
+Intersection curve
+~ 相交曲线
+
+Bridge curve
+~ 桥接曲线
+
+Helix
+~ 螺旋线
+
+Project @geometry
+~ 投影
+
+Sheet metal
+~ 钣金
+
+Base flange
+~ 基体法兰
+
+Flange
+~ 法兰
+
+Hem
+~ 卷边
++ 褶边
+
+Bend
+~ 折弯
+
+Flat pattern
+~ 展开图
++ 平板型式
+
+Plane
+~ 平面
++ 基准面
+
+Axis
+~ 轴
++ 轴线
+
+Section
+~ 剖面
++ 剖视图, 剖切, 剖面视图
+
+Measure
+~ 测量
+
+Body
+~ 实体
++ 零件体
+
+Face
+~ 面
+
+Edge
+~ 边
++ 棱边
+
+Assembly
+~ 装配体
+
+Mate
+~ 配合
+
+Drawing
+~ 工程图
+
+# Drawing a sketch
+
+Line
+~ 直线
++ 线
+
+Arc
+~ 圆弧
+
+Circle
+~ 圆
+
+Rectangle
+~ 矩形
+
+Polygon
+~ 多边形
+
+Slot
+~ 槽
++ 槽口
+
+Spline
+~ 样条曲线
+
+Ellipse
+~ 椭圆
+
+Offset
+~ 偏移
++ 等距
+
+Construction geometry
+~ 构造几何
++ 辅助线
+
+Constraint
+~ 约束
++ 几何关系
+
+Coincident
+~ 重合
+
+Horizontal
+~ 水平
+
+Vertical
+~ 竖直
+
+Parallel
+~ 平行
+
+Perpendicular
+~ 垂直
+
+Tangent
+~ 相切
+
+Concentric
+~ 同心
+
+Equal
+~ 相等
+
+Symmetric
+~ 对称
+
+Dimension
+~ 尺寸
++ 标注
+
+Fully constrained
+~ 完全约束
+
+Length
+~ 长度
+
+Width
+~ 宽度
+
+Height
+~ 高度
+
+Depth
+~ 深度
+
+Thickness
+~ 厚度
+
+Distance
+~ 距离
+
+Radius
+~ 半径
+
+Diameter
+~ 直径
+
+Angle
+~ 角度
+
+Material
+~ 材料
+
+# Used everywhere
+
+Select
+~ 选择
+
+Select all
+~ 全选
+
+Rotate
+~ 旋转
+
+Copy
+~ 复制
+
+Paste
+~ 粘贴
+
+Cut
+~ 剪切
+
+Duplicate
+~ 创建副本
+
+Delete
+~ 删除
+
+Undo
+~ 撤消
++ 撤销
+
+Redo
+~ 重做
+
+Lock
+~ 锁定
+
+Align left
+~ 向左对齐
+
+Grid
+~ 网格
++ 栅格
+
+Zoom to fit
+~ 适合窗口
++ 缩放至全部
+
+Properties
+~ 属性
+
+Preferences
+~ 偏好设置
+
+Units
+~ 单位
+
+New project
+~ 新建工程
++ 新建项目
+
+Open
+~ 打开
+
+Save
+~ 保存
+
+Close
+~ 关闭
+
+Cancel
+~ 取消
+
+Apply
+~ 应用
+
+Import
+~ 导入
+
+Export
+~ 导出
+
+Print
+~ 打印
+
+Search
+~ 搜索
+
+Settings
+~ 设置
+
+Language
+~ 语言
+
+# More parts and schematics
+
+Inductor
+~ 电感
++ 电感器
+
+Ferrite bead
+~ 磁珠
++ 铁氧体磁珠
+
+Crystal
+~ 晶振
++ 晶体
+
+Regulator
+~ 稳压器
+
+Switching converter
+~ 开关电源
++ 开关变换器, DC-DC
+
+Fuse
+~ 保险丝
++ 熔断器
+
+Connector
+~ 连接器
++ 接插件
+
+Battery
+~ 电池
+
+Relay
+~ 继电器
+
+Jumper
+~ 跳线
+
+Net tie
+~ 网络结点
++ 网络短接
+
+Mounting hole
+~ 安装孔
++ 定位孔
+
+Fiducial
+~ 基准标记
++ Mark点, 光学定位点
+
+Shield
+~ 屏蔽罩
++ 屏蔽
+
+Power symbol
+~ 电源符号
+
+Junction
+~ 结点
++ 连接点
+
+Datasheet
+~ 数据手册
++ 规格书
+
+Order number
+~ 订货号
++ 料号
+
+Unit @part
+~ 单元
+
+Field
+~ 字段
+
+Application circuit
+~ 应用电路
+
+Bypass capacitor
+~ 去耦电容
++ 旁路电容
+
+Input
+~ 输入
+
+Output
+~ 输出
+
+Bidirectional
+~ 双向
+
+Three-state
+~ 三态
+
+Passive
+~ 无源
+
+Power input
+~ 电源输入
+
+Power output
+~ 电源输出
+
+Open collector
+~ 集电极开路
+
+Open emitter
+~ 发射极开路
+
+Short circuit
+~ 短路
+
+# More of the board
+
+Board house
+~ PCB 制造商
++ 板厂
+
+Assembly @board
+~ 装配
++ 贴装, 组装
+
+Assembly drawing
+~ 装配图
++ 组装图
+
+Fabrication drawing
+~ 制造图
++ 加工图
+
+Courtyard
+~ 元件外框
++ 占位区
+
+Unrouted connection
+~ 未布线连接
++ 未布线
+
+Active layer
+~ 活动层
++ 当前层
+
+Fitted
+~ 装配
+
+Not fitted
+~ 不作装配
++ 不贴, DNP
+
+Panel
+~ 拼板
+
+V-groove
+~ V 形槽
++ V割, V-Cut
+
+Tab @panel
+~ 连接片
++ 邮票孔
+
+Panel strip
+~ 工艺边
++ 拼板边框
+
+Stiffener
+~ 补强板
++ 补强
+
+Flexible part
+~ 柔性区
+
+Bend radius
+~ 弯曲半径
+
+Hatched copper
+~ 网格铺铜
++ 栅格填充
+
+Slot @board
+~ 槽
++ 槽孔
+
+Layout
+~ 布局
+
+# Signals, noise and tests
+
+EMC
+~ EMC
++ 电磁兼容
+
+Conducted emissions
+~ 传导发射
+
+Radio noise
+~ 辐射发射
++ 辐射骚扰
+
+Limit
+~ 限值
+
+ESD and surge
+~ 静电与浪涌
+
+Ringing
+~ 振铃
+
+Overtone
+~ 谐波
+
+Eye diagram
+~ 眼图
+
+Skew
+~ 时延差
++ 偏斜
+
+Accordion
+~ 折线形
++ 蛇形
+
+Trombone
+~ 长号形
+
+Sawtooth
+~ 锯齿形
+
+Loss tangent
+~ 损耗角正切
++ 介损
+
+Glass weave
+~ 玻纤布
++ 玻纤效应
+
+Matching @impedance
+~ 阻抗匹配
+
+Network analyzer
+~ 网络分析仪
+
+Ripple
+~ 纹波
+
+Test needle
+~ 测试探针
+
+Bring-up
+~ 上电调试
+
+Failure analysis
+~ 失效分析
+
+Lifetime
+~ 寿命
+
+Static spark
+~ 静电放电
+
+# More of the window
+
+Version history
+~ 版本历史记录
++ 历史版本
+
+Read-only
+~ 只读
+
+Comments
+~ 注释
++ 评论, 批注
+
+Design review
+~ 设计评审
+
+Leader
+~ 引线
+
+Distribute horizontally
+~ 水平等距分布
+
+Distribute vertically
+~ 垂直等距分布
+
+Mirror horizontally
+~ 水平镜像
+
+Mirror vertically
+~ 垂直镜像
+
+Symbol fields table
+~ 符号字段表
+
+Pin planner
+~ 引脚规划器
+
+Script console
+~ 脚本控制台
+
+Zoom in
+~ 放大
+
+Zoom out
+~ 缩小
+
+Clipboard
+~ 剪贴板
+
+Tidy up
+~ 整理

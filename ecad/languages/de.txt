@@ -5050,10 +5050,10 @@ Back glue
 ~ Kleber hinten
 
 Front assembly
-~ BestÃ¼ckungsplan vorn
+~ Bestückungsplan vorn
 
 Back assembly
-~ BestÃ¼ckungsplan hinten
+~ Bestückungsplan hinten
 
 Front room
 ~ Abstandsfläche vorn
