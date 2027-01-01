@@ -68,7 +68,7 @@ pub fn path(g: &Geometry) -> (Vec<Pt>, bool) {
 
 /// Corners turned by `angle` around `a`.
 fn rect(a: Pt, b: Pt, radius: Nm, angle: Angle) -> Vec<Pt> {
-    let (w, h) = ((b.x - a.x) as f64, (b.y - a.y) as f64);
+    let (w, h) = (f64::from(b.x) - f64::from(a.x), f64::from(b.y) - f64::from(a.y));
     let (lo, hi) = (Vec2::new(w.min(0.0), h.min(0.0)), Vec2::new(w.max(0.0), h.max(0.0)));
     let r = (radius as f64).min((hi.x - lo.x) / 2.0).min((hi.y - lo.y) / 2.0).max(0.0);
     let corners = [

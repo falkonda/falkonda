@@ -1402,11 +1402,13 @@ dependencies = [
  "ecad-intent",
  "ecad-isolation",
  "ecad-keys",
+ "ecad-lamp",
  "ecad-library",
  "ecad-link",
  "ecad-mate",
  "ecad-mend",
  "ecad-merge",
+ "ecad-metal",
  "ecad-migrate",
  "ecad-neat",
  "ecad-noise",
@@ -1416,6 +1418,7 @@ dependencies = [
  "ecad-panel",
  "ecad-paper",
  "ecad-parts",
+ "ecad-pattern",
  "ecad-pins",
  "ecad-player",
  "ecad-poly",
@@ -1460,6 +1463,7 @@ dependencies = [
  "ecad-update",
  "ecad-vna",
  "ecad-wave",
+ "ecad-winding",
  "pollster 0.4.0",
  "rayon",
  "rfd",
@@ -1484,6 +1488,8 @@ dependencies = [
  "ecad-edit",
  "ecad-geom",
  "ecad-intent",
+ "ecad-lamp",
+ "ecad-pattern",
  "ecad-poly",
  "ecad-project",
  "ecad-repeat",
@@ -1599,6 +1605,7 @@ dependencies = [
  "ecad-signal",
  "ecad-sim",
  "ecad-spice",
+ "ecad-winding",
  "rayon",
 ]
 
@@ -1762,11 +1769,13 @@ dependencies = [
  "ecad-instead",
  "ecad-intent",
  "ecad-isolation",
+ "ecad-lamp",
  "ecad-library",
  "ecad-link",
  "ecad-mate",
  "ecad-mend",
  "ecad-merge",
+ "ecad-metal",
  "ecad-migrate",
  "ecad-neat",
  "ecad-noise",
@@ -1776,6 +1785,7 @@ dependencies = [
  "ecad-panel",
  "ecad-paper",
  "ecad-parts",
+ "ecad-pattern",
  "ecad-pins",
  "ecad-poly",
  "ecad-probes",
@@ -1816,6 +1826,7 @@ dependencies = [
  "ecad-update",
  "ecad-vna",
  "ecad-wave",
+ "ecad-winding",
  "png",
  "rayon",
  "serde_json",
@@ -2158,9 +2169,12 @@ dependencies = [
  "ecad-heat",
  "ecad-intent",
  "ecad-isolation",
+ "ecad-lamp",
  "ecad-library",
+ "ecad-metal",
  "ecad-panel",
  "ecad-paper",
+ "ecad-pattern",
  "ecad-poly",
  "ecad-project",
  "ecad-repeat",
@@ -2377,6 +2391,21 @@ name = "ecad-keys"
 version = "0.2.0"
 
 [[package]]
+name = "ecad-lamp"
+version = "0.2.0"
+dependencies = [
+ "ecad-board",
+ "ecad-geom",
+ "ecad-pattern",
+ "ecad-poly",
+ "ecad-roles",
+ "ecad-rules",
+ "ecad-sexpr",
+ "ecad-shape",
+ "rayon",
+]
+
+[[package]]
 name = "ecad-legacy"
 version = "0.2.0"
 dependencies = [
@@ -2472,6 +2501,22 @@ version = "0.2.0"
 dependencies = [
  "ecad-sexpr",
  "serde_json",
+]
+
+[[package]]
+name = "ecad-metal"
+version = "0.2.0"
+dependencies = [
+ "ecad-board",
+ "ecad-classes",
+ "ecad-draft",
+ "ecad-drc",
+ "ecad-geom",
+ "ecad-isolation",
+ "ecad-roles",
+ "ecad-rules",
+ "ecad-sexpr",
+ "ecad-shape",
 ]
 
 [[package]]
@@ -2618,6 +2663,16 @@ dependencies = [
  "ecad-sexpr",
  "flate2",
  "zip",
+]
+
+[[package]]
+name = "ecad-pattern"
+version = "0.2.0"
+dependencies = [
+ "ecad-board",
+ "ecad-geom",
+ "ecad-poly",
+ "ecad-roles",
 ]
 
 [[package]]
@@ -3005,6 +3060,7 @@ dependencies = [
  "ecad-sim",
  "ecad-spice",
  "ecad-text",
+ "ecad-winding",
  "rayon",
  "serde_json",
 ]
@@ -3276,6 +3332,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-winding"
+version = "0.2.0"
+dependencies = [
+ "ecad-board",
+ "ecad-fields",
+ "ecad-geom",
+ "ecad-poly",
+ "ecad-rules",
+ "ecad-sexpr",
+ "ecad-shape",
+ "ecad-signal",
+ "ecad-sim",
+ "rayon",
+]
+
+[[package]]
 name = "either"
 version = "1.19.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3386,7 +3458,7 @@ dependencies = [
 
 [[package]]
 name = "falkonda"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "app",
  "app-board",
@@ -5308,7 +5380,6 @@ dependencies = [
  "occt-inttools",
  "occt-libm",
  "occt-math",
- "occt-parallel",
  "occt-prim",
  "occt-projapprox",
  "occt-sewing",
@@ -8101,7 +8172,7 @@ checksum = "e450f9b2ed1dff33c94c12589a87338689467b9c4f5d8a5710bd09a847d2c8a7"
 
 [[package]]
 name = "xtask"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "serde_json",
 ]

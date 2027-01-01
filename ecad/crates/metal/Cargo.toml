@@ -1,0 +1,22 @@
+[package]
+name = "ecad-metal"
+description = "Boards on a sheet of aluminium: what they are made of, what does not work on them, and rules that keep it away"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+ecad-board.workspace = true
+ecad-classes.workspace = true
+ecad-draft.workspace = true
+ecad-drc.workspace = true
+ecad-geom.workspace = true
+ecad-isolation.workspace = true
+ecad-roles.workspace = true
+ecad-rules.workspace = true
+ecad-sexpr.workspace = true
+ecad-shape.workspace = true
+
+[lints]
+workspace = true

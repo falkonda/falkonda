@@ -225,7 +225,7 @@ impl Converter<'_> {
             }
         };
         let mut d = self.dimension(p, layer, kind, a, end);
-        let middle = pt((line[0].x + line[1].x) / 2, (line[0].y + line[1].y) / 2);
+        let middle = pt(line[0].x.midpoint(line[1].x), line[0].y.midpoint(line[1].y));
         d.text.position = middle;
         d.text_place = TextPlace::Inline;
         if let Some((at, wide)) = self.text_middle(p, &d)

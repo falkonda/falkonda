@@ -41,9 +41,9 @@ const PIECES: [Piece; 13] = [
         of: &["library/data/", "package/data/"],
     },
     Piece {
-        name: "3D models of the KiCad libraries",
+        name: "3D models of the KiCad libraries, and our own",
         texts: &["models/data/README.md", "models/data/LICENSE.md"],
-        of: &["models/data/"],
+        of: &["models/data/", "space/data/"],
     },
     Piece {
         name: "The typeface of the boards, Newstroke",

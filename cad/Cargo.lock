@@ -1365,6 +1365,8 @@ dependencies = [
  "ecad-edit",
  "ecad-geom",
  "ecad-intent",
+ "ecad-lamp",
+ "ecad-pattern",
  "ecad-poly",
  "ecad-project",
  "ecad-repeat",
@@ -1430,6 +1432,7 @@ dependencies = [
  "ecad-signal",
  "ecad-sim",
  "ecad-spice",
+ "ecad-winding",
  "rayon",
 ]
 
@@ -1566,6 +1569,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-fields"
+version = "0.2.0"
+dependencies = [
+ "ecad-sim",
+ "rayon",
+]
+
+[[package]]
 name = "ecad-fill"
 version = "0.2.0"
 dependencies = [
@@ -1680,6 +1691,21 @@ name = "ecad-keys"
 version = "0.2.0"
 
 [[package]]
+name = "ecad-lamp"
+version = "0.2.0"
+dependencies = [
+ "ecad-board",
+ "ecad-geom",
+ "ecad-pattern",
+ "ecad-poly",
+ "ecad-roles",
+ "ecad-rules",
+ "ecad-sexpr",
+ "ecad-shape",
+ "rayon",
+]
+
+[[package]]
 name = "ecad-legacy"
 version = "0.2.0"
 dependencies = [
@@ -1726,6 +1752,16 @@ name = "ecad-package"
 version = "0.2.0"
 dependencies = [
  "ecad-sexpr",
+]
+
+[[package]]
+name = "ecad-pattern"
+version = "0.2.0"
+dependencies = [
+ "ecad-board",
+ "ecad-geom",
+ "ecad-poly",
+ "ecad-roles",
 ]
 
 [[package]]
@@ -1997,6 +2033,22 @@ dependencies = [
  "ecad-geom",
  "ecad-roles",
  "ecad-shape",
+]
+
+[[package]]
+name = "ecad-winding"
+version = "0.2.0"
+dependencies = [
+ "ecad-board",
+ "ecad-fields",
+ "ecad-geom",
+ "ecad-poly",
+ "ecad-rules",
+ "ecad-sexpr",
+ "ecad-shape",
+ "ecad-signal",
+ "ecad-sim",
+ "rayon",
 ]
 
 [[package]]
@@ -3613,7 +3665,6 @@ dependencies = [
  "occt-inttools",
  "occt-libm",
  "occt-math",
- "occt-parallel",
  "occt-prim",
  "occt-projapprox",
  "occt-sewing",

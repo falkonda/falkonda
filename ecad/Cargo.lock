@@ -1009,11 +1009,13 @@ dependencies = [
  "ecad-intent",
  "ecad-isolation",
  "ecad-keys",
+ "ecad-lamp",
  "ecad-library",
  "ecad-link",
  "ecad-mate",
  "ecad-mend",
  "ecad-merge",
+ "ecad-metal",
  "ecad-migrate",
  "ecad-neat",
  "ecad-noise",
@@ -1023,6 +1025,7 @@ dependencies = [
  "ecad-panel",
  "ecad-paper",
  "ecad-parts",
+ "ecad-pattern",
  "ecad-pins",
  "ecad-player",
  "ecad-poly",
@@ -1093,6 +1096,8 @@ dependencies = [
  "ecad-edit",
  "ecad-geom",
  "ecad-intent",
+ "ecad-lamp",
+ "ecad-pattern",
  "ecad-poly",
  "ecad-project",
  "ecad-repeat",
@@ -1386,11 +1391,13 @@ dependencies = [
  "ecad-instead",
  "ecad-intent",
  "ecad-isolation",
+ "ecad-lamp",
  "ecad-library",
  "ecad-link",
  "ecad-mate",
  "ecad-mend",
  "ecad-merge",
+ "ecad-metal",
  "ecad-migrate",
  "ecad-neat",
  "ecad-noise",
@@ -1400,6 +1407,7 @@ dependencies = [
  "ecad-panel",
  "ecad-paper",
  "ecad-parts",
+ "ecad-pattern",
  "ecad-pins",
  "ecad-poly",
  "ecad-probes",
@@ -1820,9 +1828,12 @@ dependencies = [
  "ecad-heat",
  "ecad-intent",
  "ecad-isolation",
+ "ecad-lamp",
  "ecad-library",
+ "ecad-metal",
  "ecad-panel",
  "ecad-paper",
+ "ecad-pattern",
  "ecad-poly",
  "ecad-project",
  "ecad-repeat",
@@ -2081,6 +2092,21 @@ name = "ecad-keys"
 version = "0.2.0"
 
 [[package]]
+name = "ecad-lamp"
+version = "0.2.0"
+dependencies = [
+ "ecad-board",
+ "ecad-geom",
+ "ecad-pattern",
+ "ecad-poly",
+ "ecad-roles",
+ "ecad-rules",
+ "ecad-sexpr",
+ "ecad-shape",
+ "rayon",
+]
+
+[[package]]
 name = "ecad-legacy"
 version = "0.2.0"
 dependencies = [
@@ -2176,6 +2202,22 @@ version = "0.2.0"
 dependencies = [
  "ecad-sexpr",
  "serde_json",
+]
+
+[[package]]
+name = "ecad-metal"
+version = "0.2.0"
+dependencies = [
+ "ecad-board",
+ "ecad-classes",
+ "ecad-draft",
+ "ecad-drc",
+ "ecad-geom",
+ "ecad-isolation",
+ "ecad-roles",
+ "ecad-rules",
+ "ecad-sexpr",
+ "ecad-shape",
 ]
 
 [[package]]
@@ -2328,6 +2370,16 @@ dependencies = [
  "ecad-sexpr",
  "flate2",
  "zip",
+]
+
+[[package]]
+name = "ecad-pattern"
+version = "0.2.0"
+dependencies = [
+ "ecad-board",
+ "ecad-geom",
+ "ecad-poly",
+ "ecad-roles",
 ]
 
 [[package]]
@@ -7304,11 +7356,13 @@ name = "xtask"
 version = "0.2.0"
 dependencies = [
  "dunce",
+ "ecad-board",
  "ecad-library",
  "ecad-models",
  "ecad-renew",
  "ecad-sexpr",
  "ecad-solid",
+ "ecad-space",
  "ecad-standard",
  "rayon",
  "resvg",

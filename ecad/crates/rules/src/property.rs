@@ -493,7 +493,7 @@ impl Property {
                 Geometry::Arc(a) => a.circle().map_or(Value::Undefined, |c| {
                     let (start, end) = ends.unwrap_or_default();
                     let center = c.center.round();
-                    let at = |p: Pt| f64::from(p.y - center.y).atan2(f64::from(p.x - center.x)).to_degrees();
+                    let at = |p: Pt| (f64::from(p.y) - f64::from(center.y)).atan2(f64::from(p.x) - f64::from(center.x)).to_degrees();
                     let sweep = at(end) - at(start);
                     Value::Number(if sweep <= 0.0 { sweep + 360.0 } else { sweep })
                 }),

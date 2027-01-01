@@ -4,6 +4,7 @@
 //! How high a part is, and what colour, is not in a footprint. The most similar part of the same
 //! library that has a model tells it.
 
+use crate::fit::{Lands, Pad};
 use crate::flat;
 use crate::parts::{reach, room};
 use ecad_board::{Footprint, Geometry, Layer, PadKind, PadShape};
@@ -23,14 +24,24 @@ pub(crate) struct Plan {
     name: String,
     /// Around the body, to the left. Never empty.
     outline: Vec<P2>,
+    /// Not only guessed from the pads.
+    is_drawn: bool,
     leads: Vec<Lead>,
     /// Where the first pin is, if there are enough to mix them up.
     first: Option<P2>,
+    /// The pad at the ring of a diode or the plus of a capacitor, which is the first one in our library.
+    mark: Option<P2>,
     height: Option<f32>,
     thickness: f32,
+    /// A chip for the surface of the board.
+    is_flat: bool,
     /// The true dimensions, if the footprint has them or it is a part that is known, and what is
     /// printed on it.
     casing: Option<(Placed, String)>,
+    /// The casing is in a field of the part.
+    is_written: bool,
+    /// What stands on the part, also if it has a model.
+    marking: String,
 }
 
 #[derive(Clone, PartialEq, Debug)]
@@ -194,6 +205,45 @@ fn marking(f: &Footprint) -> String {
     own.replace("\\n", "\n").lines().take(4).map(str::trim).collect::<Vec<_>>().join("\n")
 }
 
+/// What the maker prints on this part. Makers print codes on resistors, and nothing on the smallest ones.
+fn printed(f: &Footprint, name: &str) -> String {
+    let own = f.field("Marking").is_some();
+    if own || !name.starts_with("R_") {
+        return marking(f);
+    }
+    let size = name.trim_start_matches("R_").get(..4).and_then(|s| s.parse::<u32>().ok()).unwrap_or(0);
+    let digits = if size >= 805 { 3 } else { 2 };
+    if size < 603 { String::new() } else { f.field("Value").and_then(|v| code(v, digits)).unwrap_or_default() }
+}
+
+/// The code for a resistance: its first digits, then how many zeros follow. `4k7` is `472`, and `4R7` stays as it is.
+fn code(value: &str, digits: usize) -> Option<String> {
+    let value = value.split([' ', '/', ',']).next()?.trim_end_matches(['Ω', 'Ω']).trim_end_matches("ohm");
+    let at = value.find(|c: char| !c.is_ascii_digit() && c != '.');
+    let (whole, rest) = value.split_at(at.unwrap_or(value.len()));
+    let mut rest = rest.chars();
+    let unit = match rest.next() {
+        None | Some('R') => 1.0,
+        Some('k' | 'K') => 1e3,
+        Some('M') => 1e6,
+        Some('m') => 1e-3,
+        _ => return None,
+    };
+    let ohms = if rest.as_str().is_empty() { whole.parse::<f64>() } else { format!("{whole}.{}", rest.as_str()).parse() };
+    let ohms = ohms.ok()? * unit;
+    if ohms == 0.0 {
+        return Some("0".repeat(digits + 1));
+    }
+    let least = 10f64.powi(digits as i32 - 1);
+    if ohms < least {
+        let text = format!("{:.*}", digits - 1, ohms);
+        return Some(text.trim_end_matches('0').replacen('.', "R", 1)).filter(|t| t.len() > 1);
+    }
+    let zeros = (ohms / least).log10().floor() as i32;
+    let zeros = zeros + i32::from((ohms / 10f64.powi(zeros)).round() >= least * 10.0);
+    Some(format!("{}{zeros}", (ohms / 10f64.powi(zeros)).round()))
+}
+
 impl Plan {
     /// `None` for footprints that stand for no part.
     pub fn new(f: &Footprint, thickness: f32) -> Option<Plan> {
@@ -231,13 +281,15 @@ impl Plan {
             };
             (points.len() > 1).then(|| points.into_iter().map(local).collect::<Vec<P2>>())
         });
-        let outline = body(lines.collect()).unwrap_or_else(|| {
+        let drawn = body(lines.collect());
+        let is_drawn = drawn.is_some();
+        let outline = drawn.unwrap_or_else(|| {
             let r = room(f, Default::default());
             let ([a, b, _], [c, d, _]) = (r.min, r.max);
             vec![[a, b], [c, b], [c, d], [a, d]]
         });
         let mut leads = Vec::new();
-        let mut first = None;
+        let (mut first, mut mark) = (None, None);
         for p in &f.pads {
             let copper = p.stack.on(f.side);
             let on_side = p.layers.contains(f.side);
@@ -258,15 +310,20 @@ impl Plan {
             if matches!(p.number.as_str(), "1" | "A1") {
                 first = first.or(Some(at));
             }
+            if matches!(p.number.to_ascii_uppercase().as_str(), "K" | "C" | "+" | "KATHODE" | "CATHODE") {
+                mark = mark.or(Some(at));
+            }
             let is_round = matches!(copper.shape, PadShape::Circle);
             leads.push(Lead { at, half, is_round, hole });
         }
         if leads.is_empty() {
             return None;
         }
+        let is_chip = crate::fit::is_chip(f.reference()) && leads.iter().all(|l| l.hole.is_none());
         let height = f.field("Height").and_then(millimetres).or_else(|| height_in(name));
         let casing = f.field(ecad_casing::FIELD).and_then(|t| t.parse().ok());
         let casing = casing.map(|c| Placed { casing: c, at: [0.0; 2], turns: 0, is_sure: true });
+        let is_written = casing.is_some();
         let casing = casing.or_else(|| {
             let land = |l: &Lead| {
                 let [a, b] = l.half;
@@ -288,11 +345,16 @@ impl Plan {
             library: library.to_owned(),
             name: name.to_owned(),
             outline,
+            is_drawn,
+            mark: mark.or(first),
             first: first.filter(|_| leads.len() > 2),
             leads,
             height,
             thickness,
+            is_flat: is_chip,
             casing: casing.map(|c| (c, marking(f))),
+            is_written,
+            marking: printed(f, name),
         })
     }
 
@@ -302,6 +364,24 @@ impl Plan {
             Some((placed, _)) => !placed.is_sure,
             None => self.height.is_none() && kin(&self.library, &self.name).is_none(),
         }
+    }
+
+    /// Somebody wrote down what the part is like, or it is a module or a pin header, which are known better by their names.
+    pub fn is_told(&self) -> bool {
+        self.casing.as_ref().is_some_and(|(p, _)| self.is_written || matches!(p.casing, Casing::Radio(_) | Casing::Header(_) | Casing::Strip(_)))
+    }
+
+    /// If the footprint says it.
+    pub fn height(&self) -> Option<f32> {
+        self.height
+    }
+
+    pub fn lands(&self) -> Lands {
+        let pads = self.leads.iter().map(|l| {
+            let [a, b] = l.half;
+            Pad { at: l.at, half: [a[0].abs().max(b[0].abs()), a[1].abs().max(b[1].abs())], is_through: l.hole.is_some() }
+        });
+        Lands { body: self.is_drawn.then(|| bounds(&self.outline)), first: self.mark, pads: pads.collect() }
     }
 
     /// Whether the body shows more than the models of KiCad's library do, which leave out what is
@@ -317,7 +397,7 @@ impl Plan {
         let leads = self.leads.iter().map(|l| (r(l.at), l.hole.map(|h| (h * 50.0) as i32)));
         let half = self.leads.iter().map(|l| l.half.map(|h| r([length(h), 0.0])[0]));
         format!(
-            "{}:{} {:?} {:?} {:?} {:?} {} {:?}",
+            "{}:{} {:?} {:?} {:?} {:?} {} {} {:?}",
             self.library,
             self.name,
             self.outline.iter().map(|p| r(*p)).collect::<Vec<_>>(),
@@ -325,25 +405,54 @@ impl Plan {
             half.collect::<Vec<_>>(),
             self.height,
             self.thickness,
+            self.is_flat,
             self.casing
         )
     }
 
+    /// The same for footprints that would get the same solder and marking. `None` if they get none.
+    pub fn dress_key(&self) -> Option<String> {
+        let r = |p: P2| p.map(|c| (c * 200.0).round() as i32);
+        let pads: Vec<_> = self.lying().into_iter().chain(self.through()).map(|p| p.map(r)).collect();
+        (!pads.is_empty() || !self.marking.is_empty()).then(|| format!("{pads:?} {} {}", self.thickness, self.marking))
+    }
+
+    /// What the board adds to a model of this part.
+    pub fn dress(&self, model: &Solid) -> Solid {
+        ecad_casing::dress(model, &self.lying(), &self.through(), self.thickness, &self.marking.lines().collect::<Vec<_>>())
+    }
+
+    /// The pads that lie on the board, by their middles and halves. They are turned by quarters, or the part does not
+    /// fit them anyway.
+    fn lying(&self) -> Vec<[P2; 2]> {
+        self.pads(false)
+    }
+
+    /// The same with holes.
+    fn through(&self) -> Vec<[P2; 2]> {
+        self.pads(true)
+    }
+
+    fn pads(&self, has_hole: bool) -> Vec<[P2; 2]> {
+        let some = self.leads.iter().filter(|l| l.hole.is_some() == has_hole);
+        some.map(|l| {
+            let [a, b] = l.half;
+            [l.at, [a[0].abs() + b[0].abs(), a[1].abs() + b[1].abs()]]
+        }).collect()
+    }
+
     pub fn solid(&self) -> Solid {
         if let Some((casing, marking)) = &self.casing {
-            // Pads are turned by quarters, or the part does not fit them anyway.
-            let pads = self.leads.iter().filter(|l| l.hole.is_none()).map(|l| {
-                let [a, b] = l.half;
-                [l.at, [a[0].abs() + b[0].abs(), a[1].abs() + b[1].abs()]]
-            });
             let marking: Vec<&str> = marking.lines().collect();
-            return casing.solid(&marking, &pads.collect::<Vec<_>>());
+            return casing.solid(&marking, &self.lying());
         }
         let kin = kin(&self.library, &self.name);
         let [low, high] = bounds(&self.outline);
         let side = (high[0] - low[0]).min(high[1] - low[1]);
         let height = self.height.or(kin.map(|k| k.height));
-        let height = height.unwrap_or((0.4 * side).clamp(0.3, 8.0)).max(0.1);
+        // Chips that lie on the board are hardly ever taller, however wide.
+        let most = if self.is_flat { 1.2 } else { 8.0 };
+        let height = height.unwrap_or((0.4 * side).clamp(0.3, most)).max(0.1);
         let body = kin.map_or(Material::of(BLACK, 1.0), |k| k.material);
         let mut out = Builder::default();
         let metal = Material::of(METAL, 1.0);
@@ -447,6 +556,11 @@ fn is_bare(f: &Footprint, name: &str) -> bool {
     let paste = if f.side == Layer::B_CU { Layer::B_PASTE } else { Layer::F_PASTE };
     let is_dry = f.pads.iter().all(|p| !p.layers.contains(paste));
     if is_lying && is_dry && f.pads.iter().all(|p| p.kind == PadKind::Connector) {
+        return true;
+    }
+    // One pad that is called a test point or a hole for a screw.
+    let letters = f.reference().split(|c: char| !c.is_ascii_alphabetic()).next().unwrap_or("").to_uppercase();
+    if f.pads.len() == 1 && ["TP", "TPAD", "MTG", "MH", "BH", "FID", "H"].contains(&letters.as_str()) {
         return true;
     }
     if !f.has_attribute("exclude_from_bom") || !is_lying {
@@ -716,8 +830,15 @@ mod tests {
     use super::*;
     use ecad_board::Board;
 
-    fn body_of(library: &str, name: &str) -> Solid {
-        plan_of(library, name).solid()
+    #[test]
+    fn resistors_get_their_code() {
+        for (value, digits, want) in [
+            ("10k", 2, "103"), ("4k7", 2, "472"), ("4R7", 2, "4R7"), ("0", 2, "000"), ("100", 2, "101"), ("1M", 2, "105"),
+            ("10k", 3, "1002"), ("49.9k 1%", 3, "4992"), ("330 ohm", 2, "331"), ("99.9", 2, "101"),
+        ] {
+            assert_eq!(code(value, digits).as_deref(), Some(want), "{value}");
+        }
+        assert_eq!(code("DNP", 2), None);
     }
 
     fn plan_of(library: &str, name: &str) -> Plan {

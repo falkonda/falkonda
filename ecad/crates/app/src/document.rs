@@ -1095,11 +1095,13 @@ fn role(board: &Board, scene: &Scene, layer: Layer) -> String {
 fn rows(board: &Board, scene: &Scene, all: bool) -> Vec<LayerRow> {
     let used = |s: &Sheet| !s.bars.is_empty() || !s.indices.is_empty();
     let start = look::layers(scene, false);
+    // On aluminium there is no copper on the back, unless somebody put it there by mistake.
+    let has_no_back = ecad_board::is_on_metal(&board.doc);
     let mut rows: Vec<LayerRow> = scene
         .sheets
         .iter()
         .filter_map(|s| match s.surface {
-            Surface::Layer(l) if used(s) || l.is_copper() => {
+            Surface::Layer(l) if used(s) || l.is_copper() && !(has_no_back && l == Layer::B_CU) => {
                 let def = board.layers.iter().find(|d| d.layer == l);
                 Some(LayerRow {
                     surface: s.surface,
