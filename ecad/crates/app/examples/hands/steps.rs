@@ -136,6 +136,13 @@ impl Dice {
     }
 }
 
+/// What is new and should be tried much: `ECAD_HANDS_OFTEN=Pattern,SelectAll`. Every other row begins with one of these
+/// each fifteen steps.
+fn often() -> Vec<Command> {
+    let names = std::env::var("ECAD_HANDS_OFTEN").unwrap_or_default();
+    Command::ALL.iter().copied().filter(|c| names.split(',').any(|n| n == format!("{c:?}"))).collect()
+}
+
 /// Commands that only leave the design, open another or need the net.
 fn leaves_out(c: Command) -> bool {
     use Command::*;
@@ -190,7 +197,9 @@ impl Hand {
         let far = |d: &mut Dice| (d.part() - 0.5) * [20.0, 100.0, 1000.0][d.below(3)];
         // Every other row opens one thing after another and stays in each for a while.
         let within = if self.seed % 2 == 1 { i % 15 } else { 99 };
+        let often = often();
         let roll = match within {
+            0 if !often.is_empty() => return Step { what: What::Run(often[d.below(often.len())]) },
             0 => 80,
             1..15 => [5, 25, 25, 25, 25, 25, 25, 30, 30, 48, 58, 67, 93, 95, 90][d.below(15)],
             _ => d.below(100),

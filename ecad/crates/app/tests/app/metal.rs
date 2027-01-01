@@ -2,6 +2,8 @@
 
 use crate::pattern::person as lamp;
 use crate::person::Person;
+use ecad_app::app::Command;
+use ecad_app::input::Event;
 use ecad_metal::Metal;
 
 fn person() -> Person {
@@ -42,6 +44,21 @@ fn a_tick_puts_a_board_on_aluminium_and_takes_it_off() {
     assert!(p.app.metal_now().is_none());
     assert!(p.app.layers_now() >= Some(2));
     assert!(p.doc().board.zones.is_empty());
+}
+
+/// With a tool beside them there was no room for all of it, and the layers lay over its words.
+#[test]
+fn in_the_smallest_window_nothing_lies_over_the_layers() {
+    let mut p = person();
+    p.clicks_button("on aluminium");
+    p.does(Event::Resize([720, 480]));
+    p.wait(0.2);
+    assert!(p.app.place_of_button("metal thick 1").is_some());
+    p.app.run(Command::Pattern);
+    p.waits_for_the_router();
+    p.wait(0.2);
+    let (layers, pattern) = (p.app.place_of_button("Copper").unwrap(), p.app.place_of_button("pattern 0 Grid").unwrap());
+    assert!(p.app.place_of_button("metal thick 1").is_none() && layers[1] + 60.0 < pattern[1], "{layers:?} {pattern:?}");
 }
 
 #[test]
