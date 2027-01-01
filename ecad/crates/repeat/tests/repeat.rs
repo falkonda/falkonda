@@ -78,7 +78,7 @@ fn another_channel_goes_on_in_the_row() {
     let start = board(&[neat(15.0, 10.0), neat(15.0, 24.0), heap(100.0, 10.0)], Some((80.0, 50.0)));
     let done = laid(&start, "U1", Wish::Best);
     assert_eq!(from(&done.board, "U1", "U3"), (0.0, 28.0, 0.0));
-    let place = |c: &Result<_, String>| c.as_ref().map(|(spot, _): &(ecad_repeat::Spot, _)| spot.place).unwrap();
+    let place = |c: &Result<_, _>| c.as_ref().map(|(spot, _): &(ecad_repeat::Spot, _)| spot.place).unwrap();
     assert_eq!(done.copies.iter().map(place).collect::<Vec<_>>(), [Place::Here, Place::InLine]);
     // A gap in the row is filled first.
     let start = board(&[neat(15.0, 8.0), neat(15.0, 36.0), heap(100.0, 10.0), neat(15.0, 22.0)], Some((80.0, 60.0)));

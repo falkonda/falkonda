@@ -13,7 +13,7 @@ use ecad_blocks::{Layouts, Shelf};
 use ecad_board::{Board, EditError};
 use ecad_library::Libraries;
 use ecad_schematic::{Audience, Component, Variant};
-use ecad_update::{Change, Note, NoteKind, Options, Report, What};
+use ecad_update::{Change, NoteKind, Options, Report, What};
 use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -156,7 +156,7 @@ fn rows(report: &Report) -> Vec<Row> {
             Attribute { name, on: false } => {
                 let mark = Said::known(*name);
                 let what = move |parts| (say!("No longer {mark}: {parts}"), Said::default());
-                folds.add(Weight::Change, 5, what, name(r.clone()));
+                folds.add(Weight::Change, 5, what, Said::name(r.clone()));
             }
             Attribute { .. } => fold(5, r.clone()),
             Variant { .. } | VariantGone { .. } => fold(5, String::new()),
@@ -423,7 +423,7 @@ impl App {
                 0 => say!("{}. {undo} takes it back", ecad_repeat::told(&fresh)),
                 left => {
                     let laid = ecad_repeat::told(&fresh);
-                    let first = if laid.is_empty() { laid } else { laid + ". " };
+                    let first = if laid.is_empty() { laid } else { say!("{laid}. ") };
                     let new = if fresh.is_empty() { say!("new") } else { say!("other new") };
                     match left {
                         1 => say!("{first}The {new} part is selected. {arrange} finds a place for it, M picks it up"),

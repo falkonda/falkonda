@@ -57,7 +57,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     std::fs::write(to, board.doc.write(Default::default()))?;
     println!("{} s", start.elapsed().as_secs());
     for doubt in doubts(&board, false) {
-        println!("{}", doubt.text);
+        println!("{}", doubt.text.english());
     }
     Ok(())
 }

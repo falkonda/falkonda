@@ -225,7 +225,7 @@ mod tests {
         assert_eq!(&*board.nets[board.zones[zones].net.0 as usize], "+5V");
         assert!(board.zones[zones].priority > board.zones[0].priority);
         assert!(open(&board) <= was_open && starved(&board).is_empty());
-        assert_eq!(told_supply_areas(&["+5V".into()]).unwrap().split(" has").next(), Some("+5V"));
+        assert_eq!(told_supply_areas(&["+5V".into()]).unwrap().english().split(" has").next(), Some("+5V"));
         // It is there now.
         assert_eq!(areas(&mut board), 0);
         // It goes with the tracks.

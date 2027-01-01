@@ -6,7 +6,7 @@ use crate::app::{App, Command};
 use crate::document::Document;
 use crate::ui::Area;
 use ecad_board::{Board, EditError};
-use ecad_repeat::{Circuit, Done, Place, Step, Wiring, Wish, are_done, circuit_of, circuits, copies, is_begun, is_or_are, lay_out, listed};
+use ecad_repeat::{Circuit, Done, Place, Step, Wiring, Wish, are_done, circuit_of, circuits, copies, is_begun, lay_out, listed};
 use ecad_roles::Roles;
 use ecad_sexpr::NodeId;
 use std::cmp::Reverse;
@@ -198,7 +198,10 @@ impl App {
             let new = doc.with_nodes(&nodes);
             self.select(new);
         }
-        let mut words = say!("{} {} laid out like {like}", listed(&names), is_or_are(names.len()));
+        let mut words = match names.len() {
+            1 => say!("{} is laid out like {like}", listed(&names)),
+            _ => say!("{} are laid out like {like}", listed(&names)),
+        };
         if is_beside {
             words += say!(", beside the board where there is no room");
         }

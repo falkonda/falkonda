@@ -13,7 +13,7 @@ use crate::document::{Document, Target};
 use ecad_advice::Advisor;
 use ecad_board::{Board, NetId};
 use ecad_geom::{MM, Pt, Rect};
-use ecad_pairs::{ANGLE, Along, Glass, HARM, How, Known, Mended, RULED, Weave, behind, mend, nets_of, pairs, ps, weave};
+use ecad_pairs::{ANGLE, Along, Behind, Glass, HARM, How, Known, Mended, RULED, Weave, behind, mend, nets_of, pairs, ps, weave};
 use ecad_rules::Rules;
 use ecad_scene::{Ink, Surface};
 use ecad_shape::Places;
@@ -602,9 +602,9 @@ impl Pairs {
         let is_good = along.is_good();
         let color = if is_good { theme::TEXT } else { theme::WARNING };
         let place = Area::new(at.x + 14.0, *y, at.w - 28.0, 1e4);
-        *y += ui.paragraph(place, &sentence(&along.head()), 20.0, text(theme::BODY, color).semibold()) + 6.0;
+        *y += ui.paragraph(place, along.head().large(), 20.0, text(theme::BODY, color).semibold()) + 6.0;
         *pointed = self.plot(ui, at, y, one, along);
-        let why = if is_good { along.why() } else { format!("{} {HARM}", along.why()) };
+        let why = if is_good { along.why() } else { along.why().then(Said::known(HARM), " ") };
         says(ui, at, y, &why, theme::QUIET);
         let place = Area::new(at.x, *y, at.w, theme::ROW).inset(14.0, 0.0);
         *y += theme::ROW;
@@ -645,10 +645,13 @@ impl Pairs {
             head(ui, at, y, say!("Where a line falls behind"), say!("click to look there"));
             for (i, j) in places.iter().enumerate() {
                 let (inner, clicked) = row(ui, at, y, theme::ROW, ("pair place", i));
-                let value = say!("{} by {}", behind(j.lag), ps(j.lag));
+                let value = match behind(j.lag) {
+                    Behind::Plus => say!("plus by {}", ps(j.lag)),
+                    Behind::Minus => say!("minus by {}", ps(j.lag)),
+                };
                 let used = ui.text(inner, Side::Right, &value, text(theme::BODY, theme::TEXT));
                 let name = Area { w: inner.w - used - 8.0, ..inner };
-                ui.text(name, Side::Left, &sentence(j.cause.words()), text(theme::BODY, theme::QUIET));
+                ui.text(name, Side::Left, j.cause.words().large(), text(theme::BODY, theme::QUIET));
                 if clicked {
                     pressed = Some(Pressed::Place(j.at));
                 }
@@ -701,8 +704,8 @@ impl Pairs {
             up: [low, high],
             ticks,
             levels: vec![
-                (allowed, ps(allowed), limit),
-                (-allowed, format!("−{}", ps(allowed)), limit),
+                (allowed, ps(allowed).into(), limit),
+                (-allowed, format!("−{}", ps(allowed).english()), limit),
                 (0.0, "0".to_owned(), theme::PANEL_EDGE),
             ],
             limit: None,
@@ -710,7 +713,10 @@ impl Pairs {
         };
         plot.show(ui, at.inset(14.0, 0.0), y, |t, v| match v.abs() < ecad_pairs::EXACT {
             true => say!("{t:.0} mm: together"),
-            false => say!("{t:.0} mm: {} {}", behind(v), ps(v)),
+            false => match behind(v) {
+                Behind::Plus => say!("{t:.0} mm: plus {}", ps(v)),
+                Behind::Minus => say!("{t:.0} mm: minus {}", ps(v)),
+            },
         })
     }
 

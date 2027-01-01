@@ -15,8 +15,8 @@ fn main() {
             let letter = |p: &Purpose| ["T", "G", "S"][*p as usize];
             let order: String = c.order.iter().map(letter).collect();
             let mark = if i == offer.best { "->" } else { "  " };
-            println!("  {mark} {:>2} {order:<12} {} {}: {}", c.layers(), c.build.maker, c.build.name, c.why);
-            c.loses.iter().for_each(|l| println!("        - {l}"));
+            println!("  {mark} {:>2} {order:<12} {} {}: {}", c.layers(), c.build.maker, c.build.name, c.why.english());
+            c.loses.iter().for_each(|l| println!("        - {}", l.english()));
         }
     }
 }

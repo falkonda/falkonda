@@ -32,7 +32,7 @@ const NORMAL: Said = say!("Normal vias");
 /// Vias that end inside the board.
 pub struct Short {
     /// How many, why, and what that costs.
-    pub says: String,
+    pub says: Said,
     /// The board that the tracks were laid on, to lay them with other vias.
     start: Arc<Board>,
     /// Whether its old tracks were taken off first.
@@ -59,7 +59,7 @@ struct Found {
     /// It took the place of a board with such vias.
     is_normal: bool,
     /// Why there are areas of copper for supplies.
-    areas: Option<String>,
+    areas: Option<Said>,
     /// Copper areas came with the tracks.
     has_ground: bool,
     /// How many fast connections are as long as they should be, and how many there are.
@@ -68,7 +68,7 @@ struct Found {
     in_pads: usize,
     ground_vias: usize,
     /// What is not good for its currents and signals although all is joined.
-    faults: Vec<String>,
+    faults: Vec<Said>,
     took: Duration,
 }
 
@@ -107,7 +107,7 @@ pub struct Outcome {
     has_ground: bool,
     lengths: (usize, usize),
     /// What is not good for its currents and signals although all is joined.
-    pub faults: Vec<String>,
+    pub faults: Vec<Said>,
     /// What is wrong with a wish.
     pub notes: Vec<String>,
     /// Which pads areas join well, if any.
@@ -115,7 +115,7 @@ pub struct Outcome {
     /// Why vias end inside the board, if any do.
     pub short_vias: Option<Short>,
     is_normal: bool,
-    pub areas: Option<String>,
+    pub areas: Option<Said>,
     cost: Cost,
     /// The one that was gone to last.
     shown: Option<usize>,
@@ -539,13 +539,13 @@ impl App {
         };
         self.ui.text(rest.cut_top(22.0), Side::Left, &facts, quiet);
         let mut more: Vec<(Said, Color)> =
-            o.notes.iter().map(|n| (Said::from(format!("{n}.")), theme::WARNING)).collect();
+            o.notes.iter().map(|n| (say!("{n}."), theme::WARNING)).collect();
         more.extend(o.strong.iter().map(|n| (n.clone().sentence(), theme::QUIET)));
         if o.is_normal {
             let keys = self.keys_for(Command::Undo);
             more.push((say!("All vias go through the whole board. {keys} brings the others back."), theme::TEXT));
         }
-        more.extend(o.areas.iter().map(|n| (Said::from(format!("{n}.")), theme::QUIET)));
+        more.extend(o.areas.iter().map(|n| (say!("{n}."), theme::QUIET)));
         if o.wanted == 0 && !self.doc.as_ref().is_some_and(|d| has_nets(&d.board)) {
             more.push((say!("Wires in the schematic say which do."), theme::QUIET));
         }
@@ -593,7 +593,7 @@ impl App {
         }
         let mut normal = false;
         if let Some(short) = &o.short_vias {
-            let words = format!("{}.", short.says);
+            let words = say!("{}.", short.says);
             let used = self.ui.paragraph(rest, &words, 18.0, text(theme::SMALL, theme::TEXT));
             rest.cut_top(used + 6.0);
             normal = self.ui.side_button("normal vias", rest.cut_top(theme::BUTTON), say!("The same with normal vias"));
@@ -620,7 +620,7 @@ impl App {
             self.ui.scrolled("faults of the tracks", list, |ui, at| {
                 let mut row = Area { h: 200.0, ..at }.inset(theme::PADDING, 0.0);
                 for says in &o.faults {
-                    let used = ui.paragraph(row, &format!("{says}."), 18.0, text(theme::SMALL, theme::WARNING));
+                    let used = ui.paragraph(row, say!("{says}."), 18.0, text(theme::SMALL, theme::WARNING));
                     row.y += used + 6.0;
                 }
                 row.y - at.y

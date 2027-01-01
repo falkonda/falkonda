@@ -182,7 +182,7 @@ fn with_detour() -> Document {
 fn a_track_says_why_and_can_be_put_right() {
     let mut p = Person::at(with_detour());
     asks(&mut p, 20.0, 10.0);
-    let says: Vec<&str> = p.app.why().iter().map(|b| b.says.as_str()).collect();
+    let says: Vec<&str> = p.app.why().iter().map(|b| b.says.english()).collect();
     assert_eq!(says[0], "It joins TP1 with TP2.");
     assert!(
         says[1].ends_with("longer than the shortest way, which is free on the front."),
@@ -229,7 +229,7 @@ fn a_part_says_why_it_is_there_and_can_be_brought_nearer() {
     asks(&mut p, 30.0, 27.0);
     assert_eq!(p.app.asked().unwrap().title, "C1, capacitor 100n");
     let says = &p.app.why()[0].says;
-    assert!(says.starts_with("Nothing on +3V3 is closer to pin 1 of U2 than this"), "{says}");
+    assert!(says.starts_with("Nothing on +3V3 is closer to pin 1 of U2 than this"), "{}", says.english());
     let place = |p: &Person| {
         let all = &p.doc().board.footprints;
         all.iter().find(|f| f.reference() == "C1").unwrap().transform.translate

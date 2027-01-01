@@ -396,14 +396,16 @@ fn gone(design: &Design, board: &Board, links: &[ecad_update::Link]) -> Option<T
     names.sort_by(|a, b| natural_order(a, b));
     let says = match names.as_slice() {
         [] => return None,
-        [one] => say!("{one} is on the board, but no longer in the schematic. The factory would still fit it. Updating takes it off."),
-        [a, b] => say!("{a} and {b} are on the board, but no longer in the schematic. The factory would still fit them. Updating takes them off."),
-        [a, rest @ ..] => {
-            say!("{a} and {n} others are on the board, but no longer in the schematic. The factory would still fit them. Updating takes them off.", n = rest.len())
-        }
+        [one] => say!("{one} is on the board, but no longer in the schematic"),
+        [a, b] => say!("{a} and {b} are on the board, but no longer in the schematic"),
+        [a, rest @ ..] => say!("{a} and {n} others are on the board, but no longer in the schematic", n = rest.len()),
+    };
+    let rest = match names.len() {
+        1 => say!("The factory would still fit it. Updating takes it off."),
+        _ => say!("The factory would still fit them. Updating takes them off."),
     };
     let tip = Tip::new("behind", Level::Problem, say!("The board is behind the schematic"));
-    Some(tip.says(says).lesson("update"))
+    Some(tip.says_first(says, rest).lesson("update"))
 }
 
 /// Footprints that were changed since. The parts that were bought would not fit on their pads.
@@ -439,7 +441,7 @@ fn other_footprints(
         }
     };
     let tip = Tip::new("behind", Level::Problem, say!("The board is behind the schematic"));
-    Some(tip.says(says.then(say!("Updating brings it over."), ". ")).lesson("update"))
+    Some(tip.says_first(says, say!("Updating brings it over.")).lesson("update"))
 }
 
 /// Values that were changed since the board was updated. The list of parts to buy goes by the board, so
@@ -472,9 +474,9 @@ fn other_values(
             say!("{} and {} others have other values in the schematic", a.0, rest.len())
         }
     };
-    let says = says.then(say!("The list of parts to buy goes by the board. Updating brings it over."), ". ");
+    let rest = say!("The list of parts to buy goes by the board. Updating brings it over.");
     let tip = Tip::new("behind", Level::Problem, say!("The board is behind the schematic"));
-    Some(tip.says(says).lesson("update"))
+    Some(tip.says_first(says, rest).lesson("update"))
 }
 
 /// Whether pads are joined in another way than in the schematic. Names do not count, as they
@@ -505,10 +507,10 @@ fn behind(board: &Board, components: &[Component], links: &[ecad_update::Link]) 
     wrong.dedup();
     let says = match wrong.as_slice() {
         [] => return None,
-        [one] => say!("{one} is connected in another way in the schematic. Updating brings it over."),
-        [a, b] => say!("{a} and {b} are connected in another way in the schematic. Updating brings it over."),
-        [a, rest @ ..] => say!("{a} and {n} others are connected in another way in the schematic. Updating brings it over.", n = rest.len()),
+        [one] => say!("{one} is connected in another way in the schematic"),
+        [a, b] => say!("{a} and {b} are connected in another way in the schematic"),
+        [a, rest @ ..] => say!("{a} and {n} others are connected in another way in the schematic", n = rest.len()),
     };
     let tip = Tip::new("behind", Level::Problem, say!("The board is behind the schematic"));
-    Some(tip.says(says).lesson("update"))
+    Some(tip.says_first(says, say!("Updating brings it over.")).lesson("update"))
 }

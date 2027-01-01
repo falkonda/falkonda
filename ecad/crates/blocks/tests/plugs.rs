@@ -63,8 +63,8 @@ fn a_processor_gets_a_way_in_for_its_program() {
         let mut d = with(id);
         let before = tips(&d);
         let tip = before.iter().find(|t| t.key == "no-program-way").unwrap_or_else(|| panic!("{id}"));
-        println!("{id}: {} {}", tip.title, tip.says);
-        assert!(tip.says.contains(says), "{}", tip.says);
+        println!("{id}: {} {}", tip.title.english(), tip.says.english());
+        assert!(tip.says.contains(says), "{}", tip.says.english());
         // Marking all other pins must not close the way.
         let all = before.iter().find_map(|t| t.fix_all.clone()).unwrap();
         let ecad_guide::Change::Page(page, change) = all.change else { panic!() };

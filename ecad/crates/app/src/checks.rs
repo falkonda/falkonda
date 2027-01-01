@@ -814,7 +814,7 @@ impl App {
                 _ => "join",
             };
             let mut tip = Tip::new(key, Level::Problem, f.kind.title()).lesson("checks");
-            tip.says = String::from(says_of(f));
+            tip.says = says_of(f);
             tip.nodes = f.items.iter().map(|i| i.node).collect();
             (tip.sheet, tip.at) = (f.sheet, Some(f.at));
             tip
@@ -845,7 +845,7 @@ impl App {
                 n => say!("{}, {n} times", first.kind.title()),
             };
             let mut tip = Tip::new(key, level, title).lesson("checks");
-            tip.says = String::from(says_of(first));
+            tip.says = says_of(first);
             tip.nodes = first.items.iter().map(|i| i.node).collect();
             tip.at = Some(first.at);
             Some(tip)

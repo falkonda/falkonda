@@ -119,12 +119,12 @@ fn lacks_footprint(c: &Component) -> bool {
     c.footprint.is_empty() && !c.dnp
 }
 
-pub(crate) fn facts(board: &Board, layers: Option<&str>, unit: crate::facts::Unit) -> Said {
+pub(crate) fn facts(board: &Board, layers: Option<&Said>, unit: crate::facts::Unit) -> Said {
     let (w, h) = board_area(board, CURVES).area.bounds().size();
     // Nobody needs to know a board's size to the nanometre.
     let tidy = |nm: i64| ((nm + 50_000) / 100_000 * 100_000) as i32;
     let copper = board.layers.iter().filter(|l| l.layer.is_copper()).count();
-    let layers = layers.map_or(say!("{copper} copper layer|{copper} copper layers"), |l| Said::from(l.to_owned()));
+    let layers = layers.map_or(say!("{copper} copper layer|{copper} copper layers"), |l| l.clone());
     let size = match ecad_outline::find(board).and_then(|f| f.form).map(|f| f.kind()) {
         Some(Kind::Circle) => say!("Round, {}", unit.length(f64::from(tidy(w)))),
         Some(Kind::Ring) => say!("A ring of {}", unit.length(f64::from(tidy(w)))),
@@ -431,7 +431,7 @@ impl App {
 
     fn take_whole(&mut self, built: Built, again: Again) {
         let Built { board, doubts, layers, .. } = built;
-        let facts = facts(&board, layers.as_deref(), self.unit);
+        let facts = facts(&board, layers.as_ref(), self.unit);
         let on_board = !self.on_schematic();
         let mut all = self.doc.iter_mut().chain(self.other.iter_mut().map(|o| &mut o.doc));
         let Some(doc) = all.find(|d| !d.is_schematic()) else { return };

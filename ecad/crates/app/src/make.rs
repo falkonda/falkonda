@@ -1,7 +1,7 @@
 //! Writes the files that a board house needs. Shows first what they will hold, and what does not
 //! look finished yet.
 
-use ecad_say::{Said, say};
+use ecad_say::{Said, Word, say};
 use crate::parts::{FAULT, answered};
 use crate::app::{App, Command, Request};
 use crate::facts::Unit;
@@ -42,11 +42,11 @@ struct Order {
     holes: usize,
     parts: usize,
     /// What holes that end inside the board ask of the factory.
-    pressing: Option<String>,
+    pressing: Option<Said>,
     doubts: Vec<Doubt>,
     files: Vec<Output>,
     /// How each factory suits the board, or why nobody can tell.
-    suits: Result<Vec<Suits>, String>,
+    suits: Result<Vec<Suits>, Said>,
     /// The one whose limits the board has, or else the first that can make it.
     best: &'static str,
     /// Fields of the parts, and those that are further columns of the list of positions.
@@ -68,15 +68,12 @@ pub struct Making {
     opened: Option<Option<&'static str>>,
 }
 
-fn count(n: usize, one: &str, many: &str) -> String {
-    format!("{n} {}", if n == 1 { one } else { many })
-}
 
 fn order(board: &Board, name: &str, old: bool) -> Order {
     let ((mut doubts, files), suits) =
         rayon::join(|| rayon::join(|| doubts(board, old), || files(board, name)), || suits(board));
     for d in doubts.iter_mut().filter(|d| d.about == About::Rules && !d.nodes.is_empty()) {
-        d.text += ". F7 lists them";
+        d.text = say!("{}. F7 lists them", d.text);
     }
     let places = format!("{name}-all-pos.csv");
     let places = files.iter().find(|f| f.name == places);
@@ -115,7 +112,7 @@ struct Told {
 }
 
 impl Told {
-    fn new(ui: &mut Ui, words: &str, room: f32) -> Told {
+    fn new(ui: &mut Ui, words: &Said, room: f32) -> Told {
         let lines = ui.wrapped(words, room, MOST, text(theme::BODY, theme::TEXT));
         let height = ROW + lines.len().saturating_sub(1) as f32 * STEP;
         Told { lines, height }
@@ -135,17 +132,17 @@ impl Told {
 }
 
 impl Order {
-    fn facts(&self, unit: Unit) -> String {
+    fn facts(&self, unit: Unit) -> Said {
         // Nobody needs to know a board's size to the nanometre.
         let step = if unit == Unit::Millimetre { 10_000 } else { 25_400 };
         let tidy = |nm: i64| ((nm + step / 2) / step * step) as i32;
-        let size = self.size.map(|[w, h]| unit.sides(tidy(w), tidy(h)));
+        let size = self.size.map(|[w, h]| unit.sides(tidy(w), tidy(h)).into());
         let rest = [
-            count(self.layers, "copper layer", "copper layers"),
-            count(self.holes, "hole", "holes"),
-            count(self.parts, "part", "parts"),
+            say!("{n} copper layer|{n} copper layers", n = self.layers),
+            say!("{n} hole|{n} holes", n = self.holes),
+            say!("{n} part|{n} parts", n = self.parts),
         ];
-        size.into_iter().chain(rest).collect::<Vec<_>>().join("  ·  ")
+        Said::join(size.into_iter().chain(rest), "  ·  ")
     }
 }
 
@@ -196,16 +193,14 @@ impl App {
     fn not_on_board(&self) -> Vec<Doubt> {
         let Some(path) = self.guide.path() else { return Vec::new() };
         let step = path.step(Stage::Parts);
-        let doubt = |text: String| Doubt { text, nodes: Vec::new(), about: About::Schematic };
+        let doubt = |text: Said| Doubt { text, nodes: Vec::new(), about: About::Schematic };
         let behind = step.tips.iter().find(|t| t.key == "behind").map(|tip| {
-            // The rest says what an update does, which there is no button for here.
-            let what = tip.says.split_once(". ").map_or(&*tip.says, |(first, _)| first);
-            doubt(what.to_owned())
+            // What an update does is not said, as there is no button for it here.
+            doubt(tip.brief.as_ref().unwrap_or(&tip.says).clone())
         });
         let left = step.total.saturating_sub(step.done);
-        let text = count(left, "part of the schematic is", "parts of the schematic are");
         let missing = step.state == State::Open && left > 0;
-        let missing = missing.then(|| doubt(format!("{text} not on the board")));
+        let missing = missing.then(|| doubt(say!("{left} part of the schematic is not on the board|{left} parts of the schematic are not on the board")));
         missing.into_iter().chain(behind).collect()
     }
 
@@ -264,7 +259,7 @@ impl App {
                 order.doubts.extend(self.not_on_board());
                 order.doubts.extend(self.open_remarks());
                 let wrong = self.wrong_in_schematic().map(|w| Doubt {
-                    text: format!("In the schematic: {}", w.english()),
+                    text: say!("In the schematic: {w}"),
                     nodes: Vec::new(),
                     about: About::Schematic,
                 });
@@ -277,7 +272,7 @@ impl App {
                 }
             }
             Some(Err(TryRecvError::Disconnected)) => {
-                return self.tell("The files could not be made".to_owned(), true);
+                return self.tell(say!("The files could not be made"), true);
             }
             _ => {}
         }
@@ -343,7 +338,7 @@ impl App {
         let columns = order.map_or(&[][..], |o| &o.columns);
         let more = if fields.is_empty() { 0.0 } else { 14.0 + SMALL_ROW + fields.len().div_ceil(2) as f32 * ROW };
         let lists = told_height + makers + 14.0 + files.len().max(1) as f32 * SMALL_ROW + more;
-        let pressing = order.and_then(|o| o.pressing.as_deref()).unwrap_or("");
+        let pressing = order.and_then(|o| o.pressing.clone()).unwrap_or_default();
         let small = text(theme::SMALL, theme::QUIET);
         let pressing = self.ui.wrapped(pressing, w - 48.0, MOST, small);
         let pressing: Vec<Said> = pressing.into_iter().filter(|l| !l.is_empty()).collect();
@@ -359,8 +354,8 @@ impl App {
         self.ui.text(rest.cut_top(22.0), Side::Left, ecad_say::Word(crate::app::Command::Make.name()), head);
         let is_filling = making.looking.is_none();
         let wait =
-            if is_filling { "Filling the copper areas…" } else { "Looking at the board…" };
-        let facts = order.map_or(wait.to_owned(), |o| o.facts(self.unit));
+            if is_filling { say!("Filling the copper areas…") } else { say!("Looking at the board…") };
+        let facts = order.map_or(wait, |o| o.facts(self.unit));
         self.ui.text(rest.cut_top(22.0), Side::Left, &facts, quiet);
         for line in &pressing {
             self.ui.text(rest.cut_top(STEP), Side::Left, line, small);
@@ -377,13 +372,13 @@ impl App {
                 let mut row = told.draw(ui, rest.cut_top(told.height), color);
                 if !d.nodes.is_empty() {
                     let place = row.cut_right(BUTTON).inset(0.0, 1.0);
-                    if ui.button(&format!("show doubt {i}"), place, "Show", false) {
+                    if ui.button(&format!("show doubt {i}"), place, say!("Show"), false) {
                         show = Some(d.nodes.clone());
                     }
                 }
                 if can_fill(d) {
                     let place = row.cut_right(BUTTON).inset(0.0, 1.0);
-                    fill |= ui.button(&format!("fill {i}"), place, "Fill", false);
+                    fill |= ui.button(&format!("fill {i}"), place, say!("Fill"), false);
                 }
             }
             if doubts.is_empty() {
@@ -396,7 +391,7 @@ impl App {
 
             if !suits.is_empty() {
                 rest.cut_top(14.0);
-                ui.text(rest.cut_top(SMALL_ROW), Side::Left, "Who can make it", quiet.semibold());
+                ui.text(rest.cut_top(SMALL_ROW), Side::Left, say!("Who can make it"), quiet.semibold());
             }
             for s in suits {
                 let name = s.factory.name;
@@ -416,7 +411,7 @@ impl App {
                     ui.icon(Area { x: sign.x - 3.0, w: 14.0, ..sign }, icon, 12.0, theme::QUIET);
                 }
                 let color = if s.can() { theme::QUIET } else { theme::WARNING };
-                ui.text(row, Side::Right, s.word(), text(theme::BODY, color));
+                ui.text(row, Side::Right, Word(s.word()), text(theme::BODY, color));
                 ui.text(row, Side::Left, name, body);
                 for (i, (p, is_no, told)) in points.iter().enumerate().filter(|_| is_open) {
                     let mut place = rest.cut_top(told.height);
@@ -424,7 +419,7 @@ impl App {
                     let dot = if *is_no { theme::WARNING } else { theme::CONTROL };
                     let mut row = told.draw(ui, place, dot);
                     let place = row.cut_right(BUTTON).inset(0.0, 1.0);
-                    if !p.nodes.is_empty() && ui.button(&format!("show point {i}"), place, "Show", false) {
+                    if !p.nodes.is_empty() && ui.button(&format!("show point {i}"), place, say!("Show"), false) {
                         show = Some(p.nodes.clone());
                     }
                 }
@@ -442,7 +437,7 @@ impl App {
             }
             if !fields.is_empty() {
                 rest.cut_top(14.0);
-                ui.text(rest.cut_top(SMALL_ROW), Side::Left, "Also as columns in the list of positions", quiet.semibold());
+                ui.text(rest.cut_top(SMALL_ROW), Side::Left, say!("Also as columns in the list of positions"), quiet.semibold());
             }
             for pair in fields.chunks(2) {
                 let mut row = rest.cut_top(ROW);
@@ -460,47 +455,49 @@ impl App {
         }
         rest.cut_top(10.0);
         let place = rest.cut_top(20.0);
-        let words = if making.written { "They are in" } else { "They go to" };
-        let saved = if making.saved { ". Your design is saved too" } else { "" };
-        let words = format!("{words} the folder “{FOLDER}” next to the board{saved}");
+        let words = match making.written {
+            true => say!("They are in the folder “{FOLDER}” next to the board"),
+            false => say!("They go to the folder “{FOLDER}” next to the board"),
+        };
+        let words = if making.saved { say!("{words}. Your design is saved too") } else { words };
         self.ui.text(place, Side::Left, &words, small);
-        let words = "Some kinds of mistakes are not checked yet";
+        let words = say!("Some kinds of mistakes are not checked yet");
         let faint = text(theme::SMALL, theme::FAINT);
         let mut row = rest.cut_top(24.0);
-        let beside = self.ui.width(words, faint) + 8.0;
+        let beside = self.ui.width(&words, faint) + 8.0;
         self.ui.text(row.cut_left(beside), Side::Left, words, faint);
-        let which = self.ui.button("see unchecked", row.cut_left(76.0), "See which", false);
+        let which = self.ui.button("see unchecked", row.cut_left(76.0), say!("See which"), false);
 
         rest.cut_top(20.0);
         let mut row = rest.cut_top(34.0);
-        if self.ui.side_button("many", row.cut_left(190.0), "Several on one sheet…") {
+        if self.ui.side_button("many", row.cut_left(190.0), say!("Several on one sheet…")) {
             return self.run(Command::Many);
         }
         if making.written {
-            close |= self.ui.main_button("Done", row.cut_right(90.0)) || go;
+            close |= self.ui.main_button(say!("Done"), row.cut_right(90.0)) || go;
             row.cut_right(8.0);
             let place = row.cut_right(120.0);
             self.ui.frame(place, theme::SMALL_RADIUS, Color::CLEAR, theme::PANEL_EDGE);
-            if self.ui.button("Show the folder", place, "Show the folder", false) {
+            if self.ui.button("Show the folder", place, say!("Show the folder"), false) {
                 self.requests.push(Request::Show(making.folder.clone()));
             }
         } else {
             let ready = making.order.is_some() && making.writing.is_none();
             if ready {
-                let label = if doubts.is_empty() { "Make the files" } else { "Make them anyway" };
+                let label = if doubts.is_empty() { say!("Make the files") } else { say!("Make them anyway") };
                 let place = row.cut_right(160.0);
                 // Nothing that can kill is what one does next.
                 go = if doubts.iter().any(|d| d.about == About::Isolation) {
                     self.ui.frame(place, theme::SMALL_RADIUS, Color::CLEAR, theme::PANEL_EDGE);
-                    self.ui.button(label, place, label, false)
+                    self.ui.button(label.english(), place, &label, false)
                 } else {
-                    self.ui.main_button(label, place) || go && doubts.is_empty()
+                    self.ui.main_button(&label, place) || go && doubts.is_empty()
                 };
                 row.cut_right(8.0);
             }
             let place = row.cut_right(90.0);
             self.ui.frame(place, theme::SMALL_RADIUS, Color::CLEAR, theme::PANEL_EDGE);
-            close |= self.ui.button("Cancel", place, "Cancel", false);
+            close |= self.ui.button("Cancel", place, say!("Cancel"), false);
             if go && ready {
                 self.write_files(&mut making);
             }

@@ -46,8 +46,8 @@ struct One {
     /// Parts of the schematic that are not on it, as they have no footprint.
     missing: Vec<String>,
     uses: Allowed,
-    why: Vec<String>,
-    extras: Vec<String>,
+    why: Vec<Said>,
+    extras: Vec<Said>,
     swaps: Vec<Swap>,
 }
 
@@ -801,14 +801,14 @@ fn said(ui: &mut Ui, at: &mut Area, one: &One, own: &One, notes: &[Said], is_own
         let names = few(&one.missing);
         lines.push((true, say!("Not complete: {names} missing, as there is no footprint.")));
     }
-    lines.extend(one.why.iter().map(|w| (false, Said::from(w.clone()).sentence())));
+    lines.extend(one.why.iter().map(|w| (false, w.clone().sentence())));
     if !one.swaps.is_empty() {
         let names: Vec<String> = one.swaps.iter().map(|s| s.reference.clone()).collect();
         let text =
             say!("{} change in the schematic too. Order them in their new size.", few(&names));
         lines.push((true, text));
     }
-    let new = |e: &&String| is_own || !own.extras.contains(e);
+    let new = |e: &&Said| is_own || !own.extras.contains(e);
     let extras = one.extras.iter().filter(new);
     lines.extend(extras.map(|e| (true, say!("Costs more: {e}."))));
     if !is_own {

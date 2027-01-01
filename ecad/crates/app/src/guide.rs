@@ -1,5 +1,6 @@
 //! What the project still needs, kept up to date in the background, and the ways to get there.
 
+use ecad_say::{Said, word};
 use crate::app::{App, Command, Request};
 use crate::document::{Document, Goal, Target};
 use ecad_advice::Advisor;
@@ -38,7 +39,7 @@ pub struct Guide {
     /// The step that the card is about. Without one it goes along with the design.
     pub(crate) stage: Option<Stage>,
     /// The tip that is looked at, by its kind and title, as others may come and go before it.
-    chosen: Option<(&'static str, String)>,
+    chosen: Option<(&'static str, Said)>,
     /// The lessons that were opened, the last one is seen.
     pub(crate) reading: Vec<&'static Lesson>,
     /// Height of the line that says what to do next, in points.
@@ -504,12 +505,12 @@ impl App {
         let Some(fix) = fix(&tip).cloned().filter(|_| same) else { return };
         match fix.change {
             Change::Board(f) if !self.on_schematic() => {
-                self.change(&fix.label, |e| f(e).map(|()| None));
+                self.change(fix.label.english(), |e| f(e).map(|()| None));
             }
             Change::Page(page, f) => {
                 let shown = self.doc.as_ref().and_then(|d| d.pages.as_ref());
                 if shown.is_some_and(|p| p.design.sheets[p.sheet].page == page) {
-                    self.change_page(&fix.label, |e| f(e).map(|()| None));
+                    self.change_page(fix.label.english(), |e| f(e).map(|()| None));
                 }
             }
             Change::Board(_) => {}
@@ -635,12 +636,12 @@ impl App {
     /// The command that does what comes next.
     pub(crate) fn command_for(act: Act) -> Option<(&'static str, Command)> {
         Some(match act {
-            Act::PlacePart => ("Place a part", Command::Part),
-            Act::UpdateBoard => ("Update the board", Command::Update),
-            Act::RouteAll => ("Route all", Command::Route),
-            Act::Make => ("Make the files", Command::Make),
-            Act::PlaceAll => ("Place all parts", Command::Arrange),
-            Act::Check => ("Check the board", Command::Check),
+            Act::PlacePart => (word!("Place a part"), Command::Part),
+            Act::UpdateBoard => (word!("Update the board"), Command::Update),
+            Act::RouteAll => (word!("Route all"), Command::Route),
+            Act::Make => (word!("Make the files"), Command::Make),
+            Act::PlaceAll => (word!("Place all parts"), Command::Arrange),
+            Act::Check => (word!("Check the board"), Command::Check),
             Act::Tip(_) => return None,
         })
     }

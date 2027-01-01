@@ -82,9 +82,9 @@ fn limits_never_take_a_size_back_in_silence() {
     let (mut board, dir) = board("limits");
     let mut sizes = Sizes::of(&board);
     let note = sizes.set(ALL_NETS, Size::Track, Some(0.12)).unwrap().unwrap();
-    assert!(note.contains("Thinnest track is now 0.12 mm"), "{note}");
+    assert!(note.contains("Thinnest track is now 0.12 mm"), "{}", note.english());
     let note = sizes.set(ALL_NETS, Size::Hole, Some(0.2)).unwrap().unwrap();
-    assert!(note.contains("Smallest hole"), "{note}");
+    assert!(note.contains("Smallest hole"), "{}", note.english());
     assert!(sizes.set(ALL_NETS, Size::Via, Some(0.2)).unwrap_err().contains("no copper"));
     assert_eq!(sizes.get(ALL_NETS, Size::Via), 0.6, "what failed changes nothing");
     assert!(sizes.set(ALL_NETS, Size::Track, Some(200.0)).is_err());

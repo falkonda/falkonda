@@ -367,12 +367,12 @@ impl App {
             std::ptr::eq(self.returns.board.as_ptr(), Arc::as_ptr(&d.board)) && self.returns.running.is_none()
         });
         if let (true, Change::Board(change)) = (is_same, fix.change) {
-            self.change(&fix.label, |e| change(e).map(|()| None));
+            self.change(fix.label.english(), |e| change(e).map(|()| None));
         }
     }
 
     /// What is said about the shown signal, whether it does harm, and how many places are marked on its way.
-    pub fn way_back_says(&self) -> Option<(String, bool, usize)> {
+    pub fn way_back_says(&self) -> Option<(Said, bool, usize)> {
         let one = self.returns.one.as_ref()?.as_ref().ok()?;
         let words = one.back.words();
         Some((words.head, words.is_flaw, one.back.troubles.len()))

@@ -34,6 +34,8 @@ pub struct Choice {
     pub build: Build,
     /// Why it is right or not, in one line.
     pub why: Said,
+    /// What more layers than the best one has would bring. Empty for all others.
+    pub brings: Said,
     /// What gets worse than with the best one. Empty if nothing does.
     pub loses: Vec<Said>,
     /// Tracks have an impedance to meet, so the maker has to keep to the heights.
@@ -124,7 +126,7 @@ pub fn usual(board: &Board) -> Option<Choice> {
     let builds = Build::with(order.len(), f64::from(board.thickness) / f64::from(MM));
     let build = builds.into_iter().find(|b| b.is_usual)?;
     let why = say!("{} builds {} layers as {} if nobody asks", build.maker, order.len(), build.name);
-    Some(Choice { order, build, why, loses: Vec::new(), is_controlled: true })
+    Some(Choice { order, build, why, brings: Said::default(), loses: Vec::new(), is_controlled: true })
 }
 
 /// A build with the same layers in which a laser can make the holes from both outsides to the next layer.
@@ -144,7 +146,7 @@ pub fn for_lasers(board: &Board) -> Option<Choice> {
     let build = builds.into_iter().filter(|b| height(b).is_some());
     let build = build.min_by(|a, b| order_of(a).partial_cmp(&order_of(b)).unwrap_or(Ordering::Equal))?;
     let why = say!("{} builds it as {}, with thin sheets outside that a laser gets through", build.maker, build.name);
-    Some(Choice { order, build, why, loses: Vec::new(), is_controlled: true })
+    Some(Choice { order, build, why, brings: Said::default(), loses: Vec::new(), is_controlled: true })
 }
 
 /// Like [`offer`], for needs that are known, and boards of a thickness in millimetres.
@@ -163,7 +165,10 @@ pub fn offer_for(needs: Needs, thickness: f64) -> Offer {
 fn judged(needs: &Needs, mut choice: Choice, ideal: &Choice) -> Choice {
     choice.why = match choice.layers().cmp(&ideal.layers()) {
         Ordering::Equal => reason(needs, choice.layers()),
-        Ordering::Greater => brings(needs, &choice, ideal),
+        Ordering::Greater => {
+            choice.brings = brings(needs, &choice, ideal);
+            say!("costs more; {}", choice.brings)
+        }
         Ordering::Less => {
             choice.loses = loses(needs, &choice, ideal);
             match choice.loses.is_empty() {
@@ -190,7 +195,7 @@ fn choose(needs: &Needs, layers: usize, thickness: f64) -> Option<Choice> {
         let cost = cost + if build.is_usual { 0.0 } else { UNUSUAL };
         if found.as_ref().is_none_or(|f| cost < f.1) {
             let (why, loses, is_controlled) = (Said::default(), Vec::new(), needs.has_ohms());
-            found = Some((Choice { order, build, why, loses, is_controlled }, cost));
+            found = Some((Choice { order, build, why, brings: Said::default(), loses, is_controlled }, cost));
         }
     }
     found.map(|f| f.0)
@@ -201,9 +206,9 @@ fn brings(needs: &Needs, choice: &Choice, ideal: &Choice) -> Said {
     let (height, near) = (ideal.height(), choice.height());
     let first = if height > 2.0 * near {
         let times = height / near;
-        say!("costs more; it brings ground {near:.2} mm below the tracks instead of {height:.1}, so they radiate about {times:.0} times less")
+        say!("it brings ground {near:.2} mm below the tracks instead of {height:.1}, so they radiate about {times:.0} times less")
     } else {
-        say!("costs more; nothing on this board needs it")
+        say!("nothing on this board needs it")
     };
     let full = [ideal, choice].map(|c| 100.0 * needs.room.filled(c.layers()));
     if full[0] < 1.5 * full[1].max(4.0) {

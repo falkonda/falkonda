@@ -263,7 +263,7 @@ fn the_same_board_with_normal_vias_is_one_click_away() {
     p.app.run(Command::Route);
     p.waits_for_tracks();
     let (some, says) = (inside(&p), p.app.auto.outcome.as_ref().unwrap().short_vias.as_ref().unwrap().says.clone());
-    assert!(some > 0 && says.contains("In small numbers"), "{says}");
+    assert!(some > 0 && says.contains("In small numbers"), "{}", says.english());
     p.clicks_button("normal vias");
     p.waits_for_tracks();
     assert_eq!(inside(&p), 0);

@@ -385,7 +385,7 @@ impl Known {
                     listen: vec![middle],
                 };
                 let model = Model::new(&self.advisor, &self.board, copper, options)?;
-                said.extend(model.remarks.iter().map(|r| Said::from(r.to_string()).sentence()));
+                said.extend(model.remarks.iter().map(|r| r.clone().sentence()));
                 let seen = model.solve(&mut |_| !stop.load(Ordering::Relaxed));
                 let all = seen.hertz.iter().zip(&seen.back).map(|(&f, b)| (f, b.magnitude()));
                 let (at, least) = all.min_by(|a, b| a.1.total_cmp(&b.1)).unwrap_or((middle, 1.0));

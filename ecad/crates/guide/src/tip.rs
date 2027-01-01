@@ -125,6 +125,8 @@ pub struct Tip {
     pub title: Said,
     /// One or two plain sentences, with the numbers in them.
     pub says: Said,
+    /// The first of these sentences, without its full stop, if it can stand alone.
+    pub brief: Option<Said>,
     pub basis: Basis,
     /// The id of the lesson that explains it.
     pub lesson: Option<&'static str>,
@@ -162,6 +164,7 @@ impl Tip {
             level,
             title: title.into(),
             says: Said::default(),
+            brief: None,
             basis: Basis::Fact,
             lesson: None,
             nodes: Vec::new(),
@@ -177,6 +180,11 @@ impl Tip {
 
     pub fn says(self, says: impl Into<Said>) -> Tip {
         Tip { says: says.into(), ..self }
+    }
+
+    /// The same in two parts: what is so, without its full stop, and what follows.
+    pub fn says_first(self, first: Said, rest: Said) -> Tip {
+        Tip { says: first.clone().then(rest, ". "), brief: Some(first), ..self }
     }
 
     pub fn basis(self, basis: Basis) -> Tip {

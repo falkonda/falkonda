@@ -109,7 +109,7 @@ fn look(path: &str) -> Result<Counts, Box<dyn Error>> {
     add("tips about signals and supplies", tips.len() as f64);
     for t in &tips {
         if std::env::var("TELL").is_ok() {
-            eprintln!("{path}: {}\n    {}", t.title, t.says);
+            eprintln!("{path}: {}\n    {}", t.title.english(), t.says.english());
         }
         *kinds.entry(format!("tip: {}", t.key)).or_default() += 1;
     }

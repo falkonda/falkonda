@@ -67,7 +67,7 @@ fn slow_boards_get_two_layers() {
     assert_eq!(offer.best().layers(), 2);
     assert!(offer.best().why.ends_with("every connection fits, and nothing on this board needs more"));
     let four = &offer.choices[1].why;
-    assert!(four.contains("mm below the tracks instead of 1.5, so they radiate"), "{four}");
+    assert!(four.contains("mm below the tracks instead of 1.5, so they radiate"), "{}", four.english());
     assert!(!offer.best().is_controlled);
     // Whoever wants more can have it.
     assert_eq!(offer.with(4).layers(), 4);
@@ -103,7 +103,7 @@ fn fast_signals_get_ground_beside_them() {
     assert_eq!(best.why, "USB 3 needs ground right beside its tracks");
     assert_eq!(best.order[1], Purpose::Ground);
     let two = offer.with(2);
-    assert!(two.why.starts_with("cheaper, but"), "{}", two.why);
+    assert!(two.why.starts_with("cheaper, but"), "{}", two.why.english());
     assert!(two.loses[0].starts_with("Tracks radiate about"), "{:?}", two.loses);
     assert!(two.loses[1].starts_with("Tracks of USB 3 have to be"), "{:?}", two.loses);
 

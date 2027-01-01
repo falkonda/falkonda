@@ -221,7 +221,7 @@ fn no_files_without_a_word_about_the_mains() {
     );
     let doubts = ecad_finish::doubts(&Board::parse(text).unwrap(), false);
     assert_eq!(doubts[0].about, About::Isolation);
-    assert!(doubts[0].text.contains("(mains)"), "{}", doubts[0].text);
+    assert!(doubts[0].text.contains("(mains)"), "{}", doubts[0].text.english());
 }
 
 /// A new board keeps what carries the mains 5 mm away from all else by itself, and says so in its rules.

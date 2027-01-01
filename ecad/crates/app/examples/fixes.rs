@@ -60,7 +60,7 @@ fn astray(board: &Board) -> Result<[usize; 3], Box<dyn std::error::Error>> {
         count[1] += 1;
         let Some(fix) = flaw.fix else { continue };
         let Change::Board(change) = &fix.change else { continue };
-        new.edit(&fix.label, |e| change(e))?;
+        new.edit(fix.label.clone(), |e| change(e))?;
         if !why(&new, i).iter().any(is_flawed) {
             count[2] += 1;
         }
@@ -68,7 +68,7 @@ fn astray(board: &Board) -> Result<[usize; 3], Box<dyn std::error::Error>> {
         // Names are put right by hand.
         let is_worse = |(k, n): &(&String, &usize)| **n > was(k) && !k.starts_with("Silk");
         for (kind, now) in found(&new).iter().filter(is_worse) {
-            println!("  [{}] {kind}: {} to {now}", fix.label, was(kind));
+            println!("  [{}] {kind}: {} to {now}", fix.label.english(), was(kind));
         }
     }
     Ok(count)
@@ -87,19 +87,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             for b in because {
                 let Some(fix) = &b.fix else { continue };
                 let Change::Board(change) = &fix.change else { continue };
-                let kind = fix.label.split(' ').next().unwrap_or_default();
+                let kind = fix.label.english().split(' ').next().unwrap_or_default();
                 let count = tried.entry(kind.to_owned()).or_default();
                 if *count >= MOST || !told.insert((laid.net(), b.says.clone())) {
                     continue;
                 }
                 *count += 1;
                 let mut new = board.clone();
-                new.edit(&fix.label, |e| change(e))?;
+                new.edit(fix.label.clone(), |e| change(e))?;
                 let was = |kind: &str| before.get(kind).copied().unwrap_or(0);
                 for (kind, now) in found(&new).iter().filter(|(k, n)| **n > was(k)) {
                     let at = laid.at();
                     let (x, y) = (f64::from(at.x) / 1e6, f64::from(at.y) / 1e6);
-                    println!("  {x:.2},{y:.2} [{}] {kind}: {} to {now}", fix.label, was(kind));
+                    println!("  {x:.2},{y:.2} [{}] {kind}: {} to {now}", fix.label.english(), was(kind));
                 }
             }
         }

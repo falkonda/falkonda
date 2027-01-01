@@ -36,7 +36,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 board.vias.len(),
                 board.zones.len(),
                 begin.elapsed().as_millis(),
-                fresh.iter().map(|f| format!("; {}", f.text())).collect::<String>()
+                fresh.iter().map(|f| format!("; {}", f.text().english())).collect::<String>()
             );
             std::fs::write(&place, board.doc.write(ecad_sexpr::Style::Normal))?;
         }

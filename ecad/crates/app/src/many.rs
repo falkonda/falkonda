@@ -37,7 +37,7 @@ struct Found {
     names: Vec<String>,
     mini: Option<Mini>,
     /// What does not look finished about the board itself.
-    open: Vec<String>,
+    open: Vec<Said>,
 }
 
 type Answer = Result<Box<Found>, String>;

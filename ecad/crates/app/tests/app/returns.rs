@@ -70,13 +70,13 @@ fn the_signal_with_the_largest_loop_comes_first() {
     // It has to go around the slot, 13 mm away.
     let (_, aside) = p.sees_current_of("/CLK");
     assert!((6.0..20.0).contains(&aside), "{aside} mm");
-    assert_eq!(p.app.way_back_says(), Some(("CLK crosses a gap in GND".to_owned(), true, 1)));
+    assert_eq!(p.app.way_back_says(), Some(("CLK crosses a gap in GND".to_owned().into(), true, 1)));
     // A click on the other track shows that one.
     p.clicks(40.0, 15.0);
     let (near, aside) = p.sees_current_of("/SPI_SCK");
     println!("{near} near, {aside} mm aside");
     assert!(near > 0.7 && aside < 5.0, "{near} and {aside} mm");
-    assert_eq!(p.app.way_back_says(), Some(("Good: it comes back right below".to_owned(), false, 0)));
+    assert_eq!(p.app.way_back_says(), Some(("Good: it comes back right below".to_owned().into(), false, 0)));
     // It stays when nothing is selected any more, and the choice of the program does not come back.
     p.presses(Key::Escape);
     p.wait(0.5);

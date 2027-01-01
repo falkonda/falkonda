@@ -134,7 +134,7 @@ type Answer = Receiver<Result<Found, EditError>>;
 struct Found {
     all: Vec<Layout>,
     /// How many copper layers the board got and why, if that was open.
-    layers: Option<String>,
+    layers: Option<Said>,
     /// Others may still come that are better.
     goes_on: bool,
     /// They take the place of those with a new edge, and otherwise of those that keep to the old one.
@@ -190,7 +190,7 @@ struct Choice {
     version: usize,
     own: Option<Own>,
     all: Vec<Layout>,
-    layers: Option<String>,
+    layers: Option<Said>,
     /// The parts that are not where they are wanted.
     unmet: Vec<String>,
     /// Those that are, though others are there.
@@ -1264,7 +1264,7 @@ impl App {
             let r = l.routed.as_ref();
             let tracks =
                 r.map(|r| say!(", {} open, {:.0} mm, {} vias", r.open, r.length, r.vias));
-            let wrong = l.doubts.iter().flatten().map(|d| d.text.as_str()).collect::<Vec<_>>();
+            let wrong = l.doubts.iter().flatten().map(|d| d.text.english()).collect::<Vec<_>>();
             let [w, h] = l.size;
             let back = match l.to_back {
                 0 => Said::default(),
@@ -1376,8 +1376,8 @@ impl App {
         }
         wrong_with_it(&mut self.ui, choice, &said, is_wrong(known) && !is_own, &mut rest);
         // The layers above say it already, if they are there.
-        let words = choice.layers.as_deref().filter(|_| !is_own && self.layers.offer.is_none());
-        for words in plain.into_iter().chain(words.map(|w| Said::from(w.to_owned()))) {
+        let words = choice.layers.as_ref().filter(|_| !is_own && self.layers.offer.is_none());
+        for words in plain.into_iter().chain(words.cloned()) {
             for line in self.ui.wrapped(&words, rest.w, 3, quiet) {
                 self.ui.text(rest.cut_top(STEP), Side::Left, &line, quiet);
             }

@@ -45,7 +45,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             room.pitch,
             room.via,
             needs.layers(),
-            needs.all.first().map_or("", |n| &n.why),
+            needs.all.first().map_or("", |n| n.why.english()),
         );
     }
     Ok(())
