@@ -233,6 +233,8 @@ pub fn make(w: &Whole, pieces: &Pieces, parts: &[Part], names: &Names) -> Board 
         let n = net(p.net, &mut board);
         let mut f = lone(seen_pad(p, "1", n), count);
         f.mounting = Mounting::Other;
+        // What something is joined to is a part of the circuit.
+        f.board_only = n == 0 || pieces.pads.iter().filter(|q| q.net == p.net).count() < 2;
         board.footprints.push(f);
     }
     for h in &pieces.holes {

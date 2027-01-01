@@ -146,6 +146,7 @@ fn rare(id: &str) -> f64 {
     let usual = ["Resistor_SMD", "Capacitor_SMD", "Package_SO", "Package_TO_SOT_SMD", "Package_DIP", "Package_QFP", "Package_DFN_QFN", "Connector_PinHeader_2.54mm", "Diode_SMD", "LED_SMD", "Resistor_THT", "Capacitor_THT", "Diode_THT", "LED_THT", "Package_TO_SOT_THT"];
     let seldom = ["Sheet_Packages", "Symbol", "Calibration_Scale", "Fiducial", "Panelization", "Heatsink", "Valve", "RF_Shielding", "NetTie", "TestPoint", "MountingHole", "Mounting_Wuerth"];
     let base = if usual.contains(&library) { 0.0 } else if seldom.contains(&library) { 0.6 } else if library.starts_with("Connector_Pin") { 0.1 } else if library == "Crystal" { 0.7 } else if ["Oscillator", "RF_", "Opto", "Audio", "Filter", "Converter", "Sensor", "Display", "Transformer"].iter().any(|s| library.starts_with(s)) { 1.1 } else { 0.35 };
+    let base = if library.starts_with("Diode") || library.starts_with("LED") { base + 0.15 } else { base };
     let special = ["HandSolder", "ThermalVias", "Socket", "LongPads", "Clearance", "Array", "_Pad"];
     let words = special.iter().filter(|s| name.contains(*s)).count();
     base + 0.05 * words as f64 + 0.0005 * name.len() as f64
@@ -445,9 +446,15 @@ fn lay(seen: &Seen, shape: &Shape, number: usize, loose: f64, taken: &[bool], ou
                 - (off * 0.25 + size * 0.5)
                 - (inside as f64 * 0.5).min(2.0)
                 - if same_net { 0.7 } else { 0.0 }
+                // Four pads without the outline around them are mostly two small parts side by side.
+                - if n == 4 && found.iter().all(|f| seen.hole[f.0].is_none()) && print.unwrap_or(0.0) < 0.3 { 0.9 } else { 0.0 }
                 + print.map_or(-0.1, |p| {
                     // Each millimetre of print that is not there says more than one that is.
                     let long = shape.print.len() as f64 * 0.1;
+                    // A single dot can be anything.
+                    if long < 0.6 {
+                        return -0.1;
+                    }
                     (long * (p.max(0.0) * 0.3 - (1.0 - p.max(0.0)) * 0.8)).clamp(-(0.4 * n as f64).max(1.0), 1.2)
                 });
             if gain > 0.0 {

@@ -7,7 +7,8 @@ use crate::parts::{self, Part, Shape};
 use crate::pic::Pic;
 use crate::pieces::{self, Pieces};
 use crate::whole::{Said, Whole, read};
-use ecad_import::{Import, Level, Report};
+use crate::sheet;
+use ecad_import::{Import, Level, Report, Severity, join};
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
@@ -29,6 +30,9 @@ pub fn library() -> &'static [Shape] {
     static ALL: OnceLock<Vec<Shape>> = OnceLock::new();
     ALL.get_or_init(parts::shapes)
 }
+
+/// What is written on the page.
+const NOTE: &str = "Read from pictures of the board. Look at everything with a question mark, and compare it with the board before you rely on it.";
 
 /// Reads the pictures and makes a board of them.
 pub fn design(name: &str, front: &Pic, back: Option<&Pic>, said: &Said) -> Result<Found, String> {
@@ -62,6 +66,18 @@ pub fn made(name: &str, whole: Whole) -> Found {
     let mut import = Import { name: name.to_owned(), source: "pictures".to_owned(), ..Import::default() };
     import.rules.minimum.allow_present(&board);
     import.severities.extend(board::QUIET.map(|(kind, how)| (kind.to_owned(), how)));
+    let ground = ground.and_then(|g| names.nets.get(&g)).cloned();
+    let schematic = sheet::draw(name, &board.footprints, &board.nets, &kinds, ground.as_deref(), NOTE, &mut report);
+    import.schematic_severities.extend([("power_pin_not_driven".to_owned(), Severity::Ignore), ("lib_symbol_issues".to_owned(), Severity::Ignore)]);
+    import.schematic = Some(schematic);
+    match (import.circuit(), &import.schematic) {
+        (Ok(circuit), Some(s)) => {
+            let places = s.places(board.footprints.iter().map(|f| f.reference()));
+            join(&circuit, s, &mut board, &places, &mut report);
+        }
+        (Err(e), _) => report.item(Level::Lost, "The board and the schematic could not be tied together", e),
+        _ => {}
+    }
     import.board = Some(board);
     import.report = report;
     Found { whole, pieces, parts, kinds, words, labels, names, import }

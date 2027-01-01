@@ -15,6 +15,7 @@ pub mod pic;
 pub mod pieces;
 pub mod plane;
 pub mod see;
+pub mod sheet;
 pub mod strips;
 pub mod studio;
 pub mod whole;

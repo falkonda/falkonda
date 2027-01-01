@@ -267,7 +267,13 @@ pub fn give(pieces: &Pieces, parts: &[Part], read: &HashMap<usize, Label>) -> (N
     let mut kinds: Vec<Kind> = parts.iter().map(Kind::of).collect();
     let mut used: HashSet<String> = HashSet::new();
     out.parts = vec![Named::default(); parts.len()];
-    for (k, text) in (0..parts.len()).filter_map(|k| Some((k, &read.get(&k)?.text))) {
+    for (k, label) in (0..parts.len()).filter_map(|k| Some((k, read.get(&k)?))) {
+        let text = &label.text;
+        // What can hardly be read only says what the pads leave open.
+        let helps = label.is_sure || kinds[k] == Kind::TwoPads && matches!(Kind::of_reference(text), Some(Kind::Resistor | Kind::Capacitor | Kind::Inductor | Kind::Diode | Kind::Led));
+        if !helps && Kind::of_reference(text) != Some(kinds[k]) {
+            continue;
+        }
         if used.insert(text.to_uppercase()) {
             out.parts[k] = Named { reference: text.clone(), value: String::new(), is_read: true };
             if let Some(kind) = Kind::of_reference(text) {
