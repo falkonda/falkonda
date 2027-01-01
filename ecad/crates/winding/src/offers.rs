@@ -66,12 +66,14 @@ pub fn offers(ask: &Ask, place: &Place) -> Result<Vec<Offer>, String> {
         (None, true) => vec![Kind::Square],
         _ => vec![Kind::Round, Kind::Square],
     };
-    let counts: Vec<usize> = match ask.layers {
+    let on: Vec<usize> = match ask.layers {
         Some(n) => vec![n],
         // A single layer needs a second one only for the way back out.
         None => (1..=most).filter(|n| *n == 1 && most > 1 || n.is_multiple_of(2)).collect(),
     };
-    let tries: Vec<(Kind, usize)> = kinds.iter().flat_map(|&k| counts.iter().map(move |&n| (k, n))).collect();
+    // How many layers, and how many of them one after the other. The rest lies side by side with them.
+    let counts: Vec<[usize; 2]> = on.iter().flat_map(|&n| (1..=n).filter(move |m| n.is_multiple_of(*m) && (*m == n || m.is_multiple_of(2))).map(move |m| [n, m])).collect();
+    let tries: Vec<(Kind, [usize; 2])> = kinds.iter().flat_map(|&k| counts.iter().map(move |&n| (k, n))).collect();
     let mut all: Vec<Offer> = tries.par_iter().filter_map(|&(kind, layers)| one(ask, place, work, kind, layers)).collect();
     if all.is_empty() {
         return Err(why_not(ask, place, work, &tries));
@@ -82,7 +84,7 @@ pub fn offers(ask: &Ask, place: &Place) -> Result<Vec<Offer>, String> {
     let worth = |o: &Offer| {
         let (loss, area) = (lost(o, ask) / least, o.coil.form.area() / tight);
         let hot = (o.values.warmer / WARM - 1.0).max(0.0);
-        if ask.small { area + 0.2 * loss + hot } else { loss + 0.4 * area + 0.15 * o.coil.layers.len() as f64 + hot }
+        if ask.small { area + 0.2 * loss + hot } else { loss + 0.4 * area + 0.15 * o.coil.on_layers() as f64 + hot }
     };
     all.sort_by(|a, b| worth(a).total_cmp(&worth(b)));
     all.truncate(3);
@@ -95,7 +97,7 @@ pub fn offers(ask: &Ask, place: &Place) -> Result<Vec<Offer>, String> {
     };
     mark(&mut all, "smallest", &|o| o.coil.form.area());
     mark(&mut all, "least loss", &|o| lost(o, ask));
-    mark(&mut all, "fewest layers", &|o| o.coil.layers.len() as f64);
+    mark(&mut all, "fewest layers", &|o| o.coil.on_layers() as f64);
     Ok(all)
 }
 
@@ -116,7 +118,7 @@ fn form(kind: Kind, size: [f64; 2], place: &Place) -> Option<Form> {
 }
 
 /// The best coil of this form on so many layers.
-fn one(ask: &Ask, place: &Place, work: Work, kind: Kind, layers: usize) -> Option<Offer> {
+fn one(ask: &Ask, place: &Place, work: Work, kind: Kind, layers: [usize; 2]) -> Option<Offer> {
     let at = |size: [f64; 2]| -> Option<Offer> {
         let form = form(kind, size, place)?;
         let blank = blank(form, layers, place, ask)?;
@@ -162,7 +164,7 @@ fn one(ask: &Ask, place: &Place, work: Work, kind: Kind, layers: usize) -> Optio
     })
 }
 
-fn named(kind: Kind, layers: usize) -> String {
+fn named(kind: Kind, [layers, _]: [usize; 2]) -> String {
     let kind = match kind {
         Kind::Round => "Round",
         Kind::Square => "Square",
@@ -172,7 +174,7 @@ fn named(kind: Kind, layers: usize) -> String {
 }
 
 /// A coil without turns yet.
-fn blank(form: Form, layers: usize, place: &Place, ask: &Ask) -> Option<Coil> {
+fn blank(form: Form, [layers, after]: [usize; 2], place: &Place, ask: &Ask) -> Option<Coil> {
     let most = place.stack.layers();
     // What is on fewer layers than there are lies on the top ones, except that two lie on the outer ones: their copper is thicker.
     let on: Vec<usize> = match layers {
@@ -186,8 +188,9 @@ fn blank(form: Form, layers: usize, place: &Place, ask: &Ask) -> Option<Coil> {
     // One ampere for a hole of 0.3 mm.
     let drill = (0.3 * ask.amps).clamp(place.hole[1], 1.2);
     let hole = [drill + place.hole[0] - place.hole[1], drill].map(|v| (v * 20.0).ceil() / 20.0);
+    let on = (0..after).map(|i| on.iter().copied().skip(i).step_by(after).collect()).collect();
     let inside = ask.kind == Some(Kind::Edge) || matches!(ask.purpose, Purpose::Tag(_)) && place.edge.is_some() && ask.size.is_none();
-    Some(Coil { form, turns: 1, width: place.track, gap: place.gap, layers: on, bridge, inside, hole, stack: place.stack.clone(), sheet: None })
+    Some(Coil { form, turns: 1, width: place.track, gap: place.gap, layers: on, bridge, inside, turned: false, hole, stack: place.stack.clone(), sheet: None })
 }
 
 /// The track that gives this inductance with so many turns, by the first guess: wide tracks reach further in, and that costs inductance.
@@ -367,12 +370,12 @@ pub(crate) fn hertz(v: f64) -> String {
 }
 
 /// How much fits at most, and what would do.
-fn why_not(ask: &Ask, place: &Place, work: Work, tries: &[(Kind, usize)]) -> String {
+fn why_not(ask: &Ask, place: &Place, work: Work, tries: &[(Kind, [usize; 2])]) -> String {
     let Some(henries) = ask.henries else {
         return "No coil of tracks fits there. Give it more room, or thinner tracks and gaps.".into();
     };
     let size = ask.size.unwrap_or([SIZES[1]; 2]);
-    let most = |kind: Kind, layers: usize, size: [f64; 2]| -> f64 {
+    let most = |kind: Kind, layers: [usize; 2], size: [f64; 2]| -> f64 {
         let Some(blank) = form(kind, size, place).and_then(|f| blank(f, layers, place, ask)) else { return 0.0 };
         (1..=MOST).filter_map(|turns| guess(&Coil { turns, ..blank.clone() }).filter(|_| draw(&Coil { turns, ..blank.clone() }).is_some())).fold(0.0, f64::max)
     };
@@ -383,7 +386,7 @@ fn why_not(ask: &Ask, place: &Place, work: Work, tries: &[(Kind, usize)]) -> Str
     }
     let larger = (1..60).map(|i| size.map(|v| v * 1.05f64.powi(i))).find(|s| most(kind, layers, *s) >= henries);
     let would = larger.map_or(String::new(), |s| format!(" It would fit in {:.0} x {:.0} mm.", s[0].ceil(), s[1].ceil()));
-    format!("At most {} fit in {:.0} x {:.0} mm on {layers} layers with tracks and gaps of {} and {} mm.{would} More layers or thinner tracks help too.", micro(fits), size[0], size[1], place.track, place.gap)
+    format!("At most {} fit in {:.0} x {:.0} mm on {} layers with tracks and gaps of {} and {} mm.{would} More layers or thinner tracks help too.", micro(fits), size[0], size[1], layers[0], place.track, place.gap)
 }
 
 pub(crate) fn micro(henries: f64) -> String {

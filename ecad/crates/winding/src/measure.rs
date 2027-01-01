@@ -65,17 +65,28 @@ impl Coil {
         let drawing = draw(self)?;
         let turns = Turns { quick, ..self.windings()? };
         let ohms = turns.impedance(work.hertz);
-        let sum = ohms.iter().flatten().fold(Complex::from(0.0), |s, &v| s + v);
+        let (branches, groups) = self.branches(0, 0);
+        let sum = joined(&ohms, &branches, &groups).iter().flatten().fold(Complex::from(0.0), |s, &v| s + v);
         let whirl = 2.0 * PI * work.hertz;
-        let steady = steady(&turns);
-        let thinnest = self.layers.iter().chain(&self.bridge).map(|&l| self.stack.thickness[l]).fold(f64::MAX, f64::min);
-        let leads = COPPER * drawing.extra / (self.width * thinnest);
+        let steady = self.steady(&turns);
+        let thinnest = self.layers.iter().flatten().chain(&self.bridge).map(|&l| self.stack.thickness[l]).fold(f64::MAX, f64::min);
+        let leads = COPPER * drawing.extra / thinnest;
         let between = drawing.holes.iter().filter(|h| h.pad.is_none()).count() as f64;
         let deep = self.stack.heights.iter().fold(0.0f64, |m, h| m.max(*h));
         let holes = between * COPPER * deep / (PI * PLATING * (self.hole[1] - PLATING).max(PLATING));
         let (ohms_dc, ohms_there) = (steady + leads + holes, sum.re + leads + holes);
         let henries = sum.im / whirl;
-        let fields: Vec<Vec<f64>> = ohms.iter().map(|row| row.iter().map(|v| v.im / whirl).collect()).collect();
+        // Layers side by side swing as one, with the mean of their fields.
+        let n = self.turns;
+        let fields: Vec<Vec<f64>> = (0..self.all_turns())
+            .map(|a| {
+                let to = |b: usize| {
+                    let pairs: Vec<f64> = (0..groups.len()).filter(|&g| groups[g] == a / n).flat_map(|g| (0..groups.len()).filter(|&h| groups[h] == b / n).map(move |h| (g, h))).map(|(g, h)| ohms[g * n + a % n][h * n + b % n].im).collect();
+                    pairs.iter().sum::<f64>() / pairs.len() as f64 / whirl
+                };
+                (0..self.all_turns()).map(to).collect()
+            })
+            .collect();
         let resonance = resonance(&fields, &capacitors(&turns, self));
         let lost = |warm: f64| {
             let more = 1.0 + WARMER * (work.ambient + warm - 20.0);
@@ -97,7 +108,16 @@ impl Coil {
 
     /// Ohms of the turns alone for a steady current, at 20 °C. Takes next to no time.
     pub fn ohms(&self) -> f64 {
-        self.windings().map_or(f64::MAX, |t| steady(&t))
+        self.windings().map_or(f64::MAX, |t| self.steady(&t))
+    }
+
+    fn steady(&self, turns: &Turns) -> f64 {
+        let (branches, groups) = self.branches(0, 0);
+        let mut flows = vec![0.0; self.layers.len()];
+        for (b, g) in branches.into_iter().zip(groups) {
+            flows[g] += 1.0 / turns.turns[b].iter().map(|t| COPPER * t.outline.copper(t.width) / (t.width * t.thickness)).sum::<f64>();
+        }
+        flows.iter().map(|f| 1.0 / f).sum()
     }
 
     /// Degrees above the air, if so many watts are lost when it is that much warmer.
@@ -117,38 +137,82 @@ impl Coil {
     }
 }
 
-fn steady(turns: &Turns) -> f64 {
-    turns.turns.iter().map(|t| COPPER * t.outline.copper(t.width) / (t.width * t.thickness)).sum()
-}
-
 /// Farads between each two turns that face each other, in one layer or in the next.
 fn capacitors(turns: &Turns, coil: &Coil) -> Vec<(usize, usize, f64)> {
     let (n, w, pitch) = (coil.turns, coil.width, coil.pitch());
+    // All turns count from the outside here. Layers side by side have the same volts, so they are one.
     let place = |at: usize, t: usize| at * n + if coil.goes_out(at) { n - 1 - t } else { t };
-    let length = |i: usize| turns.turns[i].outline.length();
-    let mean = |i: usize, j: usize| 0.5 * (length(i) + length(j));
+    let length = |t: usize| turns.turns[if coil.goes_out(0) { n - 1 - t } else { t }].outline.length();
     // Two strips side by side, half in the board and half in the air.
     let k = coil.gap / (coil.gap + 2.0 * w);
     let beside = EMPTY * 0.5 * (1.0 + coil.stack.permittivity) * half((1.0 - k * k).sqrt()) / half(k);
+    let mut layers: Vec<(f64, f64, usize)> = Vec::new();
+    for (at, on) in coil.layers.iter().enumerate() {
+        layers.extend(on.iter().map(|&l| (coil.stack.heights[l], coil.stack.thickness[l], at)));
+    }
+    layers.sort_by(|a, b| b.0.total_cmp(&a.0));
     let mut all = Vec::new();
-    for (at, &layer) in coil.layers.iter().enumerate() {
+    for (i, &(height, thick, at)) in layers.iter().enumerate() {
         for t in 0..n.saturating_sub(1) {
-            let edges = EMPTY * turns.turns[at * n].thickness / coil.gap;
-            all.push((place(at, t), place(at, t + 1), (beside + edges) * mean(place(at, t), place(at, t + 1))));
+            let edges = EMPTY * thick / coil.gap;
+            all.push((place(at, t), place(at, t + 1), (beside + edges) * 0.5 * (length(t) + length(t + 1))));
         }
-        // The nearest layer below that also has turns.
-        let height = |l: usize| coil.stack.heights[l];
-        let below = (0..coil.layers.len()).filter(|&b| height(coil.layers[b]) < height(layer)).max_by(|&a, &b| height(coil.layers[a]).total_cmp(&height(coil.layers[b])));
-        if let Some(b) = below {
-            let away = (height(layer) - height(coil.layers[b]) - 0.5 * (coil.stack.thickness[layer] + coil.stack.thickness[coil.layers[b]])).max(0.02);
+        if let Some(&(below, other, b)) = layers.get(i + 1).filter(|l| l.2 != at) {
+            let away = (height - below - 0.5 * (thick + other)).max(0.02);
             // The field spreads at the edges, until that of the next turn meets it.
             let wide = (w + 0.9 * away).min(pitch);
             for t in 0..n {
-                all.push((place(at, t), place(b, t), EMPTY * coil.stack.permittivity * wide / away * length(place(at, t))));
+                all.push((place(at, t), place(b, t), EMPTY * coil.stack.permittivity * wide / away * length(t)));
             }
         }
     }
     all
+}
+
+/// From ohms between turns to ohms between groups of branches. A branch is a row of turns one after the other, a group
+/// is branches side by side.
+pub(crate) fn joined(ohms: &[Vec<Complex>], branches: &[std::ops::Range<usize>], groups: &[usize]) -> Vec<Vec<Complex>> {
+    let zero = Complex::from(0.0);
+    let n = branches.len();
+    let sum = |a: &std::ops::Range<usize>, b: &std::ops::Range<usize>| a.clone().fold(zero, |s, i| b.clone().fold(s, |s, j| s + ohms[i][j]));
+    let between: Vec<Vec<Complex>> = branches.iter().map(|a| branches.iter().map(|b| sum(a, b)).collect()).collect();
+    let count = groups.iter().max().map_or(0, |g| g + 1);
+    if count == n {
+        return between;
+    }
+    let flows = inverse(between);
+    let mut all = vec![vec![zero; count]; count];
+    for i in 0..n {
+        for j in 0..n {
+            all[groups[i]][groups[j]] += flows[i][j];
+        }
+    }
+    inverse(all)
+}
+
+pub(crate) fn inverse(mut a: Vec<Vec<Complex>>) -> Vec<Vec<Complex>> {
+    let n = a.len();
+    for (i, row) in a.iter_mut().enumerate() {
+        row.extend((0..n).map(|j| Complex::from(if i == j { 1.0 } else { 0.0 })));
+    }
+    for i in 0..n {
+        let pivot = a[i][i];
+        a[i].iter_mut().for_each(|v| *v = *v / pivot);
+        let row = a[i].clone();
+        for (_, other) in a.iter_mut().enumerate().filter(|(k, _)| *k != i) {
+            let f = other[i];
+            other.iter_mut().zip(&row).for_each(|(v, r)| *v -= f * *r);
+        }
+    }
+    a.into_iter().map(|row| row[n..].to_vec()).collect()
+}
+
+impl Coil {
+    /// The branches of its turns, beginning at this number, and to which group each belongs.
+    pub(crate) fn branches(&self, from: usize, group: usize) -> (Vec<std::ops::Range<usize>>, Vec<usize>) {
+        let groups: Vec<usize> = self.layers.iter().enumerate().flat_map(|(i, on)| on.iter().map(move |_| group + i)).collect();
+        ((0..groups.len()).map(|b| from + b * self.turns..from + (b + 1) * self.turns).collect(), groups)
+    }
 }
 
 /// The first frequency at which the turns and what lies between them swing by themselves, the far end held still.

@@ -8,15 +8,28 @@ use std::f64::consts::PI;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Piece {
-    Line { layer: usize, ends: [[f64; 2]; 2] },
+    Line { layer: usize, ends: [[f64; 2]; 2], width: f64 },
     /// From the first point through the second to the third.
-    Arc { layer: usize, points: [[f64; 2]; 3] },
+    Arc { layer: usize, points: [[f64; 2]; 3], width: f64 },
 }
 
 impl Piece {
     pub fn layer(&self) -> usize {
         match *self {
             Piece::Line { layer, .. } | Piece::Arc { layer, .. } => layer,
+        }
+    }
+
+    pub fn on(mut self, to: usize) -> Piece {
+        match &mut self {
+            Piece::Line { layer, .. } | Piece::Arc { layer, .. } => *layer = to,
+        }
+        self
+    }
+
+    pub fn width(&self) -> f64 {
+        match *self {
+            Piece::Line { width, .. } | Piece::Arc { width, .. } => width,
         }
     }
 
@@ -67,15 +80,14 @@ pub struct Hole {
 pub struct Drawing {
     pub pieces: Vec<Piece>,
     pub holes: Vec<Hole>,
-    pub width: f64,
-    /// Track that is no turn: the way to a hole, and the way back out across the turns.
+    /// Track that is no turn, as lengths over widths: the way to a hole, and the way back out across the turns.
     pub extra: f64,
 }
 
 impl Drawing {
     /// Lowest and highest corner of all copper.
     pub fn bounds(&self) -> [[f64; 2]; 2] {
-        let tracks = self.pieces.iter().flat_map(|p| p.points()).map(|p| (p, 0.5 * self.width));
+        let tracks = self.pieces.iter().flat_map(|p| p.points().into_iter().map(|at| (at, 0.5 * p.width())));
         let all = tracks.chain(self.holes.iter().map(|h| (h.at, 0.5 * h.size)));
         all.fold([[f64::MAX; 2], [f64::MIN; 2]], |[low, high], (p, r)| {
             [[low[0].min(p[0] - r), low[1].min(p[1] - r)], [high[0].max(p[0] + r), high[1].max(p[1] + r)]]
@@ -91,21 +103,23 @@ impl Drawing {
     pub fn closest(&self) -> f64 {
         let layers: std::collections::BTreeSet<usize> = self.pieces.iter().map(Piece::layer).collect();
         let mut best = f64::MAX;
+        let touch = |p: &Piece, at: &[[f64; 2]]| p.ends().iter().any(|e| at.iter().any(|q| far(*e, *q) < 1e-6));
         for layer in layers {
             let on: Vec<&Piece> = self.pieces.iter().filter(|p| p.layer() == layer).collect();
+            // What a short lead joins belongs together.
+            let along = |at: Vec<[f64; 2]>, steps: usize, wide: f64| {
+                (0..steps).fold(at, |at, _| on.iter().filter(|p| p.length() < 4.0 * wide && touch(p, &at)).flat_map(|p| p.ends()).chain(at.clone()).collect())
+            };
             for (i, a) in on.iter().enumerate() {
+                let near = along(a.ends().to_vec(), 1, a.width());
                 for b in &on[i + 1..] {
-                    if a.ends().iter().all(|p| b.ends().iter().all(|q| far(*p, *q) > 1e-6)) {
-                        best = best.min(apart(&a.points(), &b.points()) - self.width);
+                    if !touch(b, &near) {
+                        best = best.min(apart(&a.points(), &b.points()) - 0.5 * (a.width() + b.width()));
                     }
                 }
                 for h in &self.holes {
-                    if a.ends().iter().all(|p| far(*p, h.at) > 1e-6) {
-                        // The way to a hole leads over the end of the turn.
-                        let led = on.iter().any(|l| l.ends().iter().any(|p| far(*p, h.at) < 1e-6) && l.ends().iter().any(|p| a.ends().iter().any(|q| far(*p, *q) < 1e-6)));
-                        if !led {
-                            best = best.min(apart(&a.points(), &[h.at, h.at]) - 0.5 * (self.width + h.size));
-                        }
+                    if !touch(a, &along(vec![h.at], 2, a.width().max(h.size))) {
+                        best = best.min(apart(&a.points(), &[h.at, h.at]) - 0.5 * (a.width() + h.size));
                     }
                 }
             }
@@ -283,8 +297,11 @@ pub fn draw(coil: &Coil) -> Option<Drawing> {
     let all = n as f64 * pitch;
     let m = coil.layers.len();
     let mut beyond = coil.beyond();
-    let apart = hole[0].max(w) + coil.gap;
-    let mut drawing = Drawing { width: w, ..Drawing::default() };
+    // A wide track ends earlier, as its end is round. A lead as wide as the hole goes on from there.
+    let lead = coil.lead();
+    let apart = hole[0] + coil.gap;
+    let early = 0.5 * (w - lead);
+    let mut drawing = Drawing::default();
     enum Shape {
         Ring(f64),
         Sides(Sides),
@@ -293,7 +310,7 @@ pub fn draw(coil: &Coil) -> Option<Drawing> {
         Form::Round(wide) => {
             let middle_out = 0.5 * (wide - w);
             // The hole in the middle has to keep the inner holes apart.
-            if middle_out - all - beyond < if m > 2 { 0.5 * apart * (m as f64 / 2.0).ceil().max(1.0) } else { 0.5 * hole[0] } {
+            if middle_out - all - beyond < if m > 2 { 0.5 * apart * (m as f64 / 2.0).ceil().max(1.0) } else { 0.5 * hole[0].max(w) } {
                 return None;
             }
             Shape::Ring(middle_out)
@@ -313,7 +330,9 @@ pub fn draw(coil: &Coil) -> Option<Drawing> {
     }
     // Even places lie where the coil begins, odd ones at the other edge of the turns.
     let odd = m % 2 == 1;
-    let along = |i: usize| -step * (i / 2 + usize::from(odd && i == m)) as f64;
+    // All of them together stand in the middle of the first side.
+    let shift = if matches!(shape, Shape::Ring(_)) { 0.0 } else { 0.5 * step * (m / 2 + usize::from(odd)) as f64 };
+    let along = |i: usize| shift - step * (i / 2 + usize::from(odd && i == m)) as f64;
     let is_out = |i: usize| (i % 2 == 0) != coil.inside;
     let place = |i: usize, far_in: f64| match &shape {
         Shape::Ring(r) => polar([0.0; 2], r - far_in, CORNER + along(i)),
@@ -321,52 +340,64 @@ pub fn draw(coil: &Coil) -> Option<Drawing> {
     };
     let hole_at = |i: usize, out: bool| place(i, if out { -beyond } else { all + beyond });
     if let Shape::Sides(s) = &shape {
-        let inner = s.turn(all + beyond)?;
-        // The first side must still hold all holes, and the middle must not close over them.
-        if far(inner[0], inner[1]) < 2.0 * (apart * (m as f64 / 2.0 + 1.0) + 0.5 * hole[0]) {
+        // The innermost turn has to leave room for its end, which comes one pitch further in on the first side, and for
+        // all holes that stand there.
+        let inner = s.turn(all - pitch + 0.5 * w)?;
+        if far(inner[0], inner[1]) < apart * (m / 2 + usize::from(odd)) as f64 + hole[0] + 2.0 * coil.gap {
             return None;
         }
         let [_, _, inward] = s.lines[0];
         let high = inner.iter().map(|p| (p[0] - inner[0][0]) * inward[0] + (p[1] - inner[0][1]) * inward[1]).fold(0.0, f64::max);
-        if high < 0.5 * hole[0] + coil.gap {
+        if high < pitch.max(pitch - 0.5 * w + beyond + 0.5 * hole[0]) + coil.gap {
             return None;
         }
     }
     let mut extra = 0.0;
-    for (i, &layer) in coil.layers.iter().enumerate() {
+    let deep = |j: usize, out: bool| if out { all - 0.5 * j as f64 * pitch } else { 0.5 * j as f64 * pitch };
+    for (i, layers) in coil.layers.iter().enumerate() {
         let out = !is_out(i);
-        let pieces: Vec<Piece> = match &shape {
+        let layer = *layers.first()?;
+        let mut pieces: Vec<Piece> = match &shape {
             Shape::Ring(r) => {
-                let sweep = 2.0 * PI * n as f64 + along(i + 1) - along(i);
-                let at = |j: usize| r - if out { all - 0.5 * j as f64 * pitch } else { 0.5 * j as f64 * pitch };
-                let begin = CORNER + along(i);
+                let [less, more] = [0, 2 * n].map(|j| early / (r - deep(j, out)));
+                let sweep = 2.0 * PI * n as f64 + along(i + 1) - along(i) - less - more;
+                let begin = CORNER + along(i) + less;
                 (0..2 * n)
                     .map_while(|j| {
                         let from = PI * j as f64;
                         let left = (sweep - from).min(PI);
                         (left > 1e-9).then(|| {
-                            let (a, b) = (at(j), at(j + 1));
+                            let (a, b) = (r - deep(j, out), r - deep(j + 1, out));
                             let way = begin + from;
                             let middle = polar([0.0; 2], 0.5 * (a - b), way);
                             let radius = 0.5 * (a + b);
-                            Piece::Arc { layer, points: [0.0, 0.5 * left, left].map(|t| polar(middle, radius, way + t)) }
+                            Piece::Arc { layer, points: [0.0, 0.5 * left, left].map(|t| polar(middle, radius, way + t)), width: w }
                         })
                     })
                     .collect()
             }
             Shape::Sides(s) => {
-                let path = s.sweep(pitch, n, [along(i), along(i + 1)], out)?;
-                path.windows(2).map(|p| Piece::Line { layer, ends: [p[0], p[1]] }).filter(|p| p.length() > 1e-6).collect()
+                let path = s.sweep(pitch, n, [along(i) + early, along(i + 1) - early], out)?;
+                path.windows(2).map(|p| Piece::Line { layer, ends: [p[0], p[1]], width: w }).filter(|p| p.length() > 1e-6).collect()
             }
         };
         let (first, last) = (pieces.first()?.ends()[0], pieces.last()?.ends()[1]);
-        for (end, hole) in [(first, hole_at(i, is_out(i))), (last, hole_at(i + 1, is_out(i + 1)))] {
-            if far(end, hole) > 1e-6 {
-                extra += far(end, hole);
-                drawing.pieces.push(Piece::Line { layer, ends: [end, hole] });
+        for (end, k, far_in) in [(first, i, deep(0, out)), (last, i + 1, deep(2 * n, out))] {
+            let corner = match shape {
+                Shape::Ring(_) => polar([0.0; 2], end[0].hypot(end[1]), CORNER + along(k)),
+                Shape::Sides(_) => place(k, far_in),
+            };
+            let corner = if far(end, corner) < 0.2 * lead { end } else { corner };
+            for ends in [[end, corner], [corner, hole_at(k, is_out(k))]] {
+                if far(ends[0], ends[1]) > 1e-6 {
+                    extra += far(ends[0], ends[1]) / lead;
+                    pieces.push(Piece::Line { layer, ends, width: lead });
+                }
             }
         }
-        drawing.pieces.extend(pieces);
+        for &layer in layers {
+            drawing.pieces.extend(pieces.iter().map(|p| p.on(layer)));
+        }
     }
     let hole = |at: [f64; 2], pad: Option<u8>| Hole { at, size: hole[0], drill: hole[1], pad };
     drawing.holes.push(hole(hole_at(0, is_out(0)), Some(1)));
@@ -376,11 +407,21 @@ pub fn draw(coil: &Coil) -> Option<Drawing> {
         let (from, to) = (hole_at(m, is_out(m)), hole_at(m, is_out(0)));
         drawing.holes.push(hole(from, None));
         drawing.holes.push(hole(to, Some(2)));
-        drawing.pieces.push(Piece::Line { layer: coil.bridge?, ends: [from, to] });
-        extra += far(from, to);
+        drawing.pieces.push(Piece::Line { layer: coil.bridge?, ends: [from, to], width: lead });
+        extra += far(from, to) / lead;
     } else {
         drawing.holes.push(hole(hole_at(m, is_out(m)), Some(2)));
     }
     drawing.extra = extra;
+    if coil.turned {
+        let half = |p: &mut [f64; 2]| *p = [-p[0], -p[1]];
+        drawing.holes.iter_mut().for_each(|h| half(&mut h.at));
+        for p in &mut drawing.pieces {
+            match p {
+                Piece::Line { ends, .. } => ends.iter_mut().for_each(half),
+                Piece::Arc { points, .. } => points.iter_mut().for_each(half),
+            }
+        }
+    }
     Some(drawing)
 }

@@ -1,5 +1,6 @@
 //! Two coils above each other, and metal above one.
 
+use crate::measure::{inverse, joined};
 use crate::{Coil, Work};
 use ecad_fields::{Ferrite, Outline, Turn, Turns};
 use ecad_sim::Complex;
@@ -34,6 +35,11 @@ pub fn link(coil: &Coil, away: f64, load: f64, work: Work) -> Option<Link> {
     let mut both = below.clone();
     both.turns.extend(below.turns.iter().map(|t| Turn { height: 2.0 * top + away - t.height, ..t.clone() }));
     let z = both.impedance(work.hertz);
+    let (mut branches, mut groups) = coil.branches(0, 0);
+    let other = coil.branches(n, coil.layers.len());
+    branches.extend(other.0);
+    groups.extend(other.1);
+    let (z, n) = (joined(&z, &branches, &groups), coil.layers.len());
     let sum = |a: std::ops::Range<usize>, b: std::ops::Range<usize>| a.flat_map(|i| b.clone().map(move |j| (i, j))).fold(Complex::from(0.0), |s, (i, j)| s + z[i][j]);
     let (one, two, across) = (sum(0..n, 0..n), sum(n..2 * n, n..2 * n), sum(0..n, n..2 * n));
     let whirl = 2.0 * PI * work.hertz;
@@ -86,20 +92,17 @@ pub fn over_metal(coil: &Coil, metal: Metal, away: f64, hertz: f64) -> Option<[f
     all.resistance = (0..all.turns.len()).map(|i| if i < n { 1.0 } else { metal.resistance }).collect();
     let z = all.impedance(hertz);
     let m = f64::from(rings) as usize;
+    let (mut branches, mut groups) = coil.branches(0, 0);
+    let k = coil.layers.len();
+    branches.extend((0..m).map(|i| n + i..n + i + 1));
+    groups.extend(k..k + m);
+    let z = joined(&z, &branches, &groups);
     // No volts around any ring of the metal: its currents follow from that of the coil.
-    let mut inner: Vec<Vec<Complex>> = (0..m).map(|i| (0..m).map(|j| z[n + i][n + j]).chain([(0..n).fold(Complex::from(0.0), |s, k| s + z[n + i][k])]).collect()).collect();
-    for i in 0..m {
-        let pivot = inner[i][i];
-        inner[i].iter_mut().for_each(|v| *v = *v / pivot);
-        let row = inner[i].clone();
-        for (k, other) in inner.iter_mut().enumerate().filter(|(k, _)| *k != i) {
-            let _ = k;
-            let f = other[i];
-            other.iter_mut().zip(&row).for_each(|(v, r)| *v -= f * *r);
-        }
-    }
-    let own = (0..n).flat_map(|i| (0..n).map(move |j| (i, j))).fold(Complex::from(0.0), |s, (i, j)| s + z[i][j]);
-    let back = (0..m).fold(Complex::from(0.0), |s, i| s + (0..n).fold(Complex::from(0.0), |t, k| t + z[k][n + i]) * inner[i][m]);
+    let flows = inverse((0..m).map(|i| z[k + i][k..].to_vec()).collect());
+    let zero = Complex::from(0.0);
+    let to: Vec<Complex> = (0..m).map(|i| (0..k).fold(zero, |s, j| s + z[j][k + i])).collect();
+    let own = z[..k].iter().flat_map(|row| &row[..k]).fold(zero, |s, v| s + *v);
+    let back = (0..m).fold(zero, |s, i| (0..m).fold(s, |s, j| s + to[i] * flows[i][j] * to[j]));
     let seen = own - back;
     Some([seen.im / (2.0 * PI * hertz), seen.re])
 }

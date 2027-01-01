@@ -25,9 +25,14 @@ pub fn guess(coil: &Coil) -> Option<f64> {
     let mut sum = 0.0;
     for (i, a) in coil.layers.iter().enumerate() {
         for (j, b) in coil.layers.iter().enumerate() {
-            let away = (coil.stack.heights.get(*a)? - coil.stack.heights.get(*b)?).abs();
-            let other = (4.0 * mean / (0.223_5 * (deep + 0.05) + away)).ln() - 2.0;
-            sum += if i == j { 1.0 } else { (other / own).clamp(0.05, 1.0) };
+            for x in a {
+                for y in b {
+                    let away = (coil.stack.heights.get(*x)? - coil.stack.heights.get(*y)?).abs();
+                    let other = (4.0 * mean / (0.223_5 * (deep + 0.05) + away)).ln() - 2.0;
+                    let share = 1.0 / (a.len() * b.len()) as f64;
+                    sum += share * if i == j && x == y { 1.0 } else { (other / own).clamp(0.05, 1.0) };
+                }
+            }
         }
     }
     Some(one * sum)

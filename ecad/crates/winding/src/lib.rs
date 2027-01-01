@@ -9,6 +9,7 @@ mod guess;
 mod measure;
 mod offers;
 mod pair;
+mod transformer;
 #[cfg(test)]
 mod tests;
 
@@ -17,6 +18,7 @@ pub use guess::guess;
 pub use measure::{Values, Work};
 pub use offers::{Offer, Place, offers};
 pub use pair::{Link, METALS, Metal, link, over_metal};
+pub use transformer::{Core, Does, HALVES, Half, MATERIALS, Material, Task, Transformer, transformers};
 
 use draw::Sides;
 use ecad_fields::{Ferrite, Outline, Turn, Turns};
@@ -96,12 +98,14 @@ pub struct Coil {
     pub turns: usize,
     pub width: f64,
     pub gap: f64,
-    /// Which layers it is on, in the order of the current.
-    pub layers: Vec<usize>,
+    /// Which layers it is on, in the order of the current. Those that stand together carry it side by side.
+    pub layers: Vec<Vec<usize>>,
     /// The layer on which the inner end comes back, if the number of layers is odd.
     pub bridge: Option<usize>,
     /// Both pads lie in the middle, for what stands there. Else outside.
     pub inside: bool,
+    /// Turned by half a circle, pads and all.
+    pub turned: bool,
     /// Copper around a hole, and the hole.
     pub hole: [f64; 2],
     pub stack: Stack,
@@ -118,15 +122,25 @@ impl Coil {
         self.turns * self.layers.len()
     }
 
+    /// How wide the way from the end of a turn to a hole is.
+    pub fn lead(&self) -> f64 {
+        self.width.min(self.hole[0])
+    }
+
+    /// How many layers have turns on them.
+    pub fn on_layers(&self) -> usize {
+        self.layers.iter().map(Vec::len).sum()
+    }
+
     /// How far holes stand from the line of the turns. With up to two layers they find room in it, else beyond it.
     pub(crate) fn beyond(&self) -> f64 {
-        if self.layers.len() <= 2 { (0.5 * (self.hole[0] - self.width)).max(0.0) } else { 0.5 * (self.width + self.hole[0].max(self.width)) + self.gap }
+        if self.layers.len() <= 2 { (0.5 * (self.hole[0] - self.width)).max(0.0) } else { 0.5 * (self.width + self.hole[0]) + self.gap }
     }
 
     /// The lines of its sides, so that the holes outside stay within the outline too.
     pub(crate) fn sides(&self) -> Option<Sides> {
         let Form::Sides(points) = &self.form else { return None };
-        let more = self.beyond() + 0.5 * (self.hole[0] - self.width).max(0.0);
+        let more = (self.beyond() + 0.5 * (self.hole[0] - self.width)).max(0.0);
         Some(Sides::new(points, 0.5 * self.width, more))
     }
 
@@ -135,7 +149,7 @@ impl Coil {
         at.is_multiple_of(2) == self.inside
     }
 
-    /// Each turn as a closed one in the order of the current, for the field solver. `None` if there is no room.
+    /// Each turn as a closed one in the order of the current, for the field solver. Layers side by side follow each other. `None` if there is no room.
     pub fn windings(&self) -> Option<Turns> {
         let pitch = self.pitch();
         // Between its two ends a turn moves in by one pitch: a round one all the way, one with sides only on its first side.
@@ -151,10 +165,12 @@ impl Coil {
             }
         };
         let mut turns = Vec::new();
-        for (i, &layer) in self.layers.iter().enumerate() {
+        for (i, layers) in self.layers.iter().enumerate() {
+            for &layer in layers {
             let (height, thickness) = (*self.stack.heights.get(layer)?, *self.stack.thickness.get(layer)?);
             let on = |o: &Outline| Turn { outline: o.clone(), height, width: self.width, thickness, part: 1.0 };
             if self.goes_out(i) { turns.extend(outline.iter().rev().map(on)) } else { turns.extend(outline.iter().map(on)) }
+            }
         }
         Some(Turns { turns, sheet: self.sheet, ..Turns::default() })
     }
