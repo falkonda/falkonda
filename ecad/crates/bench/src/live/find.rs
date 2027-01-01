@@ -13,7 +13,7 @@ const MANY: usize = 20_000;
 /// Whether a file can be a program, by its name.
 pub fn is_program(path: &Path) -> bool {
     let end = path.extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase);
-    matches!(end.as_deref(), Some("hex" | "ihex" | "elf" | "bin" | "uf2" | "py"))
+    matches!(end.as_deref(), Some("hex" | "ihex" | "elf" | "bin" | "bit" | "uf2" | "py"))
 }
 
 /// Whether a file goes into the flash beside a program, by its name.
@@ -25,7 +25,7 @@ fn is_beside(name: &str) -> bool {
 /// Plain bytes can be anything, so their beginning has to tell: that of a program for a chip of Espressif, that of
 /// a design for an FPGA, or the end of the memory and the start of a program for an ARM.
 fn is_bytes(path: &Path) -> bool {
-    path.extension().is_some_and(|e| e.eq_ignore_ascii_case("bin"))
+    path.extension().is_some_and(|e| e.eq_ignore_ascii_case("bin") || e.eq_ignore_ascii_case("bit"))
 }
 
 fn runs(path: &Path) -> bool {
@@ -80,4 +80,18 @@ pub fn programs_near(folder: &Path) -> Vec<PathBuf> {
     });
     found.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
     found.into_iter().map(|f| f.1).collect()
+}
+
+/// The same for an FPGA, or for a processor: who of them a file is for shows in its first bytes.
+pub fn files_for(folder: &Path, is_fpga: bool) -> Vec<PathBuf> {
+    let mut all = programs_near(folder);
+    all.retain(|p| is_design(p) == is_fpga);
+    all
+}
+
+/// Whether a file is the bitstream of an FPGA.
+fn is_design(path: &Path) -> bool {
+    let mut head = Vec::new();
+    let file = std::fs::File::open(path);
+    is_bytes(path) && file.is_ok_and(|f| f.take(1 << 12).read_to_end(&mut head).is_ok()) && ecad_mcu::is_design(&head)
 }

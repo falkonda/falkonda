@@ -3,7 +3,7 @@
 use crate::bench::{hertz, known, seconds, table, volts};
 use ecad_bench::{
     Bench, Doing, Drive, Heard, Joins, Likeness, Live, Loose, Mark, Processor, Screen, Settings, Sort, State, Told, Touch, Trace,
-    Turning, Visit, Wifi, Wireless, Work, typed, amps, programs_near, Lack, Program, RATE, three, together,
+    Turning, Visit, Wifi, Wireless, Work, typed, amps, files_for, Lack, Program, RATE, three, together,
 };
 use ecad_board::{Board, NetId};
 use ecad_roles::Roles;
@@ -403,12 +403,12 @@ fn load(live: &mut Live, names: &Names, file: &str, named: &[&str]) -> Result<()
         let none = "there is no processor on the board whose program can be run here";
         from(p.ok_or(none)?, Path::new(path), live)?;
     }
-    if let ([], [p]) = (named, &all[..]) {
-        let folder = Path::new(file).parent().unwrap_or(Path::new(""));
-        for path in programs_near(folder) {
-            if from(p, &path, live).is_ok() {
-                break;
-            }
+    // With several of a kind, nobody knows whose it is.
+    for is_fpga in [false, true] {
+        let mut own = all.iter().filter(|p| p.is_fpga == is_fpga);
+        if let ([], Some(p), None) = (named, own.next(), own.next()) {
+            let folder = Path::new(file).parent().unwrap_or(Path::new(""));
+            let _ = files_for(folder, is_fpga).iter().find(|path| from(p, path, live).is_ok());
         }
     }
     Ok(())
@@ -679,10 +679,12 @@ pub fn run(file: &str, words: &[&str]) -> crate::Outcome {
     }
     for p in live.processors() {
         let does = match p.does {
+            Doing::Nothing if p.is_fpga => "has no design. Name its bitstream with --program FILE".to_owned(),
             Doing::Nothing => "has no program. Name one with --program FILE".to_owned(),
             Doing::Held => "is held in reset, or has too little supply".to_owned(),
             Doing::Loads => "reads its design from the flash".to_owned(),
             Doing::Learns(done) => format!("gets its Python files, {done} % are there"),
+            Doing::Runs if p.is_fpga => format!("runs its design at {}", hertz(p.hertz)),
             Doing::Runs => format!("runs its program at {}", hertz(p.hertz)),
             Doing::Sleeps => "sleeps until something wakes it".to_owned(),
             Doing::Other => "waits for a program over its serial port, as BOOT0 is high".to_owned(),

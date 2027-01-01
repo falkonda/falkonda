@@ -10,7 +10,7 @@ use super::wifi::Radio;
 use crate::app::Wake;
 use ecad_bench::{
     Adjust, Bench, Feel, Hand, Live, Loose, Mark, Processor, Screen, Settings, Tap, Told, Touch, Turning, Wifi, Work,
-    all_pins, filled, programs_near, Lack, Program, Python, Worn, program_changed, together,
+    all_pins, filled, files_for, Lack, Program, Python, Worn, program_changed, together,
 };
 use ecad_player::Player;
 use ecad_board::{Board, NetId};
@@ -602,23 +602,34 @@ impl Runner {
         for i in 0..self.programs.len() {
             self.renew(i);
         }
-        if let ([w], Some(folder)) = (&self.workers[..], &self.folder)
-            && w.file.is_none()
-            && w.trouble.is_none()
-        {
-            let part = w.is.part;
-            for path in programs_near(folder) {
-                self.programs = vec![Source { part, path, written: None }];
-                // One in Python stays, until its MicroPython is loaded.
-                if self.renew(0) || self.workers[0].python.is_some() {
-                    return;
-                }
+        let Some(folder) = self.folder.clone() else { return };
+        // With several of a kind, nobody knows whose it is.
+        for is_fpga in [false, true] {
+            let mut all = (0..self.workers.len()).filter(|k| self.workers[*k].is.is_fpga == is_fpga);
+            if let (Some(at), None) = (all.next(), all.next()) {
+                self.look_for(at, &files_for(&folder, is_fpga));
             }
-            // That there is only something else is no reason to complain.
-            self.programs.clear();
-            let w = &mut self.workers[0];
-            (w.trouble, w.python) = (None, Python::of(w.is.name));
         }
+    }
+
+    fn look_for(&mut self, at: usize, files: &[PathBuf]) {
+        let w = &self.workers[at];
+        if w.file.is_some() || w.trouble.is_some() {
+            return;
+        }
+        let part = w.is.part;
+        self.programs.retain(|p| p.part != part);
+        for path in files {
+            self.programs.push(Source { part, path: path.clone(), written: None });
+            // One in Python stays, until its MicroPython is loaded.
+            if self.renew(self.programs.len() - 1) || self.workers[at].python.is_some() {
+                return;
+            }
+            self.programs.pop();
+        }
+        // That there is only something else is no reason to complain.
+        let w = &mut self.workers[at];
+        (w.trouble, w.python) = (None, Python::of(w.is.name));
     }
 
     fn listen(&mut self) {

@@ -92,7 +92,12 @@ impl Live {
         if workers.is_empty() {
             return;
         }
-        head(ui, at, y, if workers.len() == 1 { say!("Program") } else { say!("Programs") });
+        let title = match (workers.len(), workers.iter().all(|w| w.is.is_fpga)) {
+            (1, true) => say!("Design of the FPGA"),
+            (1, _) => say!("Program"),
+            _ => say!("Programs"),
+        };
+        head(ui, at, y, title);
         for w in &workers {
             self.worker(ui, doc, at, y, w);
         }
@@ -104,6 +109,7 @@ impl Live {
         let mut row = Area::new(at.x, *y, at.w, theme::ROW).inset(14.0, 0.0);
         *y += theme::ROW;
         let state = match &w.is.does {
+            Doing::Nothing if w.is.is_fpga => say!("No design"),
             Doing::Nothing => say!("No program"),
             Doing::Held => say!("Held in reset"),
             Doing::Loads => say!("Reads its design from the flash"),
@@ -127,6 +133,9 @@ impl Live {
 
         if let Some(trouble) = &w.trouble {
             note(ui, at, y, trouble);
+        } else if let (Doing::Lost(why), true) = (&w.is.does, w.is.is_fpga) {
+            let words = say!("It found no design in its flash: {why}. Start again, or choose another bitstream.");
+            note(ui, at, y, &words);
         } else if let Doing::Lost(why) = &w.is.does {
             let words = say!(
                 "{why}. The program may have a mistake, be damaged, or be made for another processor."
@@ -144,7 +153,11 @@ impl Live {
             );
             note(ui, at, y, &words);
         } else if w.file.is_none() {
-            let words = if w.is.name == "RP2040" {
+            let words = if w.is.is_fpga {
+                say!("Drop the bitstream of its design on the window: the .bin file that icepack, iCEcube2 or Radiant \
+                 made. One in the folder of the project is taken by itself, and again whenever you build it anew. \
+                 What the Makefile beside it puts into the same flash comes along.")
+            } else if w.is.name == "RP2040" {
                 say!("Drop its program on the window, as .py, .uf2 or .elf. One in the folder of the \
                  project is taken by itself, and again whenever you save or build it anew.")
             } else if w.is.name.starts_with("nRF") {
@@ -177,7 +190,7 @@ impl Live {
         *y += theme::BUTTON + GAP;
         let choose = if w.file.is_some() { row.cut_left(row.w / 2.0 - 3.0) } else { row };
         self.mark(ui, say!("choose for {name}"), choose);
-        if ui.side_button(&format!("choose {name}"), choose, say!("Choose a program")) {
+        if ui.side_button(&format!("choose {name}"), choose, if w.is.is_fpga { say!("Choose a design") } else { say!("Choose a program") }) {
             (self.asks, self.wants_file) = (Some(name.clone()), true);
         }
         if w.file.is_none() {
@@ -188,7 +201,9 @@ impl Live {
         if ui.side_button(&format!("restart {name}"), row, say!("Start again")) {
             self.send(Order::Restart(w.is.part));
         }
-        self.talk(ui, at, y, w, &name);
+        if w.is.listens {
+            self.talk(ui, at, y, w, &name);
+        }
     }
 
     /// What it said, and a field to type something to it.

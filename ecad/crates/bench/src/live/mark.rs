@@ -145,15 +145,16 @@ pub(super) fn marks(plan: &Plan) -> Vec<Mark> {
 /// That of a processor whose program can be run.
 pub(super) fn mark(brain: &Brain, does: &Doing) -> Mark {
     let misses = brain.misses();
+    let own = if matches!(brain.chip, ecad_mcu::Chip::Fpga(_)) { "design" } else { "program" };
     let (like, says) = match does {
-        Doing::Nothing => (Likeness::Not, "waits for its program".to_owned()),
+        Doing::Nothing => (Likeness::Not, format!("waits for its {own}")),
         Doing::Other => {
             (Likeness::Not, "what its maker put in, as BOOT0 is high, isn't known".to_owned())
         }
         Doing::Waits(pin) => (Likeness::Not, format!("waits for a new program, as {pin} was low")),
         _ if misses.is_empty() && !brain.lacks.is_empty() => (Likeness::Near, brain.lacks.to_owned()),
         _ if misses.is_empty() => (Likeness::Program, String::new()),
-        _ => (Likeness::Near, format!("its program uses what is missing: {}", misses.join(", "))),
+        _ => (Likeness::Near, format!("its {own} uses what is missing: {}", misses.join(", "))),
     };
     Mark { part: brain.part, like, says, sheet: None, partly: None }
 }

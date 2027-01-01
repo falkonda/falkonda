@@ -295,7 +295,7 @@ impl Desk {
                         .set_title("The program of the processor")
                         .add_filter(
                             "Programs",
-                            &["hex", "elf", "bin", "uf2", "ihex", "py", "HEX", "ELF", "BIN", "UF2"],
+                            &["hex", "elf", "bin", "bit", "uf2", "ihex", "py", "HEX", "ELF", "BIN", "UF2"],
                         );
                     let dialog = match folder {
                         Some(folder) => dialog.set_directory(folder),

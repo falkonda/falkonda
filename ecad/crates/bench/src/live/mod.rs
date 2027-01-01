@@ -28,7 +28,7 @@ pub use air::{Joins, Own, Visit, Wireless};
 pub use ecad_air::Settings as Wifi;
 pub use near::{Address, Adjust, Beside, Nearby, Phone, Service, Stage, Tap, Value, typed};
 pub use ecad_air::handset::Kind as BlueKind;
-pub use find::{is_program, programs_near};
+pub use find::{is_program, files_for, programs_near};
 pub use hands::Touch;
 pub(crate) use wired::is_known as is_wired;
 pub use mark::{Likeness, Mark};
@@ -143,6 +143,10 @@ pub struct Processor {
     pub hertz: f64,
     pub does: Doing,
     pub takes: Takes,
+    /// It is an FPGA, which runs a design and not a program.
+    pub is_fpga: bool,
+    /// Whether one can type to it: its serial line leads to a chip for USB, if it is an FPGA.
+    pub listens: bool,
 }
 
 /// The current of a processor while its program runs.
@@ -628,6 +632,8 @@ impl Live {
                 None => Doing::Runs,
             },
             takes: b.takes(self.host.world.time),
+            is_fpga: matches!(b.chip, ecad_mcu::Chip::Fpga(_)),
+            listens: b.serial.is_some() || !matches!(b.chip, ecad_mcu::Chip::Fpga(_)),
         };
         self.host.world.brains.iter().map(of).collect()
     }
