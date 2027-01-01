@@ -166,7 +166,8 @@ Known gaps of the running board: chips that no table knows ([chips-by-pins](chip
 
 Known gaps of noise: the plane next to a supply is taken as ground, so a supply over another supply looks better than it is; only the nearest pair of planes counts for an area; capacitors without fields `ESR` and `ESL` get usual values; how fast and how much chips really switch; ground beside a track counts only if it is below or above; without a plane of ground the way back is a guess; switching speeds not in `switching.txt` are taken as 500 kHz; a quiet supply behind a load switch.
 
-Sparks from hands and coils that are switched off: [sparks-and-kicks](sparks-and-kicks.md).
+Sparks from hands and coils that are switched off: [sparks-and-kicks](sparks-and-kicks.md). Switched on slowly, plugged in live, unplugged and plugged in again:
+[power-cycling](power-cycling.md).
 
 What was measured on the real board, over the running one: [measured](measured.md).
 

@@ -44,6 +44,27 @@ How much a chip bears is taken as usual for chips. If its data sheet says more, 
 
 > It doesn't replace a test in a laboratory. It sees what breaks, not chips that only stumble and start again, and it doesn't know your case.
 
+## Switch it on and off
+
+*Comes after 0.8.0.*
+
+![Power cycling: the supply jumps when the plug goes in, and what helps](../pictures/power-cycling.webp)
+
+It works, then somebody pulls the plug and puts it back at once, and it hangs. Or a live 12 V plug goes in, and the regulator is dead.
+
+1. Press `Alt O`. **Power cycling** switches the board on slowly, plugs it in live, with a short and a long cable, takes the supply away for 10 ms,
+   unplugs it, and plugs it in again at the worst moment.
+2. **To repair** comes first: what happens, its curve, and what helps. A click shows the part on the board.
+3. **To look at** is what can go wrong. Somebody has to decide whether it matters on your board.
+4. Under **See for yourself** choose a way to switch it, and click a supply. You see its voltage, and the current at the plug.
+5. Choose the program of your processor. Then you also see whether it goes on after the break.
+
+**Why a plug makes more than 12 V:** the cable is a coil. Into empty ceramic capacitors the voltage swings up to twice as high. An ordinary electrolytic
+capacitor of 100 µF beside them calms it.
+
+It knows what some common chips ask of their supply, and names all others under **Chips that are not known**. The jump at the plug comes out a bit low: where
+somebody measured almost 40 V, it says 29.
+
 ## Break each part once
 
 ![What a chip that sits the wrong way round does](../pictures/broken-parts.webp)
@@ -108,6 +129,7 @@ ecad first board.kicad_pcb +5V=5.02 +3V3=0
 
 # sparks and coils
 ecad shocks board.kicad_pcb
+ecad cycle board.kicad_pcb
 ecad broken board.kicad_pcb --test +3V3,+5V --table faults.csv
 
 # what wears out first
