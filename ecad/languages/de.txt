@@ -872,6 +872,173 @@ Who holds the board in hand sees only names such as {1}. The words for the pins 
 Print them
 ~ Aufdrucken
 
+# ---- handset
+
+Serial port
+~ Serielle Schnittstelle
+
+Text to the board
+~ Text an die Leiterplatte
+
+Text from the board
+~ Text von der Leiterplatte
+
+About the device
+~ Über das Gerät
+
+Changes of the services
+~ Änderungen der Dienste
+
+Alarm at once
+~ Sofortiger Alarm
+
+Time
+~ Uhrzeit
+
+Thermometer
+~ Thermometer
+
+Maker and model
+~ Hersteller und Modell
+
+Heart rate
+~ Herzfrequenz
+
+Battery
+~ Batterie
+
+Keyboard, mouse or gamepad
+~ Tastatur, Maus oder Gamepad
+
+Inputs and outputs
+~ Eingänge und Ausgänge
+
+Bicycle
+~ Fahrrad
+
+Weather and air
+~ Wetter und Luft
+
+Name
+~ Name
+
+What it looks like
+~ Wie es aussieht
+
+Wished times
+~ Gewünschte Zeiten
+
+Services changed
+~ Dienste geändert
+
+Alarm
+~ Alarm
+
+Charge of the battery
+~ Ladung der Batterie
+
+Temperature of a body
+~ Körpertemperatur
+
+Number of the system
+~ Systemnummer
+
+Model
+~ Modell
+
+Serial number
+~ Seriennummer
+
+Version of the firmware
+~ Firmware-Version
+
+Version of the hardware
+~ Hardware-Version
+
+Version of the software
+~ Software-Version
+
+Maker
+~ Hersteller
+
+Time now
+~ Aktuelle Zeit
+
+Beats
+~ Herzschläge
+
+Where it is worn
+~ Wo es getragen wird
+
+Orders for the heart rate
+~ Befehle für die Herzfrequenz
+
+Digital
+~ Digital
+
+Analog
+~ Analog
+
+Wheel and crank
+~ Rad und Kurbel
+
+Air pressure
+~ Luftdruck
+
+Temperature
+~ Temperatur
+
+Humidity
+~ Luftfeuchte
+
+Ultraviolet light
+~ Ultraviolettes Licht
+
+Brightness of the sun
+~ Helligkeit der Sonne
+
+Can hide its address
+~ Kann seine Adresse verbergen
+
+What the phone can
+~ Was das Telefon kann
+
+What the board can
+~ Was die Leiterplatte kann
+
+empty
+~ leer
+
+{beats} beats a minute
+~ {beats} Schläge pro Minute
+
+It can't be read.
+~ Es lässt sich nicht lesen.
+
+It can't be written.
+~ Es lässt sich nicht schreiben.
+
+The board wants a pairing first, which isn't simulated.
+~ Die Leiterplatte verlangt zuerst eine Kopplung, und die wird nicht simuliert.
+
+It has another length.
+~ Die Länge stimmt nicht.
+
+The board refused.
+~ Die Leiterplatte hat abgelehnt.
+
+That is too long for one message.
+~ Das ist zu lang für eine Nachricht.
+
+The board doesn't answer any more.
+~ Die Leiterplatte antwortet nicht mehr.
+
+The board ended it.
+~ Die Leiterplatte hat die Verbindung beendet.
+
+The board gave it up.
+~ Die Leiterplatte hat aufgegeben.
+
 # ---- bodies
 
 3D models that are not in the board's file, only linked
@@ -2585,9 +2752,6 @@ The figure of {1} was written down from memory ({source}). Look into its data sh
 On boards that others measured this was off by about a quarter at most, to both sides. A real battery also loses with age and in the cold.
 ~ Bei Leiterplatten, die andere gemessen haben, lag dies um höchstens etwa ein Viertel daneben, nach oben wie nach unten. Eine echte Batterie verliert auch durch Alter und Kälte.
 
-Battery
-~ Batterie
-
 Nothing on the board looks like a battery. Type which one shall take its place, such as LiPo 1200 mAh, CR2032 or 3xAA.
 ~ Auf der Leiterplatte sieht nichts nach einer Batterie aus. Geben Sie ein, welche ihren Platz einnehmen soll, etwa LiPo 1200 mAh, CR2032 oder 3xAA.
 
@@ -4138,6 +4302,9 @@ Take another board
 Smallest
 ~ Kleinste
 
+Smallest with usual vias
+~ Am kleinsten mit üblichen Vias
+
 Cheapest
 ~ Günstigste
 
@@ -4195,6 +4362,12 @@ Wide tracks and large vias
 Few copper layers
 ~ Wenige Kupferlagen
 
+No vias in pads
+~ Keine Vias in Pads
+
+All vias right through
+~ Alle Vias ganz hindurch
+
 Making more boards
 ~ Weitere Leiterplatten werden erstellt
 
@@ -4221,6 +4394,12 @@ Tracks
 
 Vias
 ~ Vias
+
+Filled, in pads
+~ Gefüllt, in Pads
+
+Ending inside
+~ Endet innen
 
 Parts on the back
 ~ Bauteile auf der Rückseite
@@ -4402,6 +4581,89 @@ Round
 
 Radius, at most
 ~ Radius, höchstens
+
+# ---- cost
+
+There is no folder for settings
+~ Es gibt keinen Ordner für Einstellungen
+
+The prices could not be kept: {e}
+~ Die Preise ließen sich nicht behalten: {e}
+
+This did not work: {e}
+~ Das hat nicht geklappt: {e}
+
+{words}. Undo takes it back
+~ {words}. Rückgängig nimmt es zurück
+
+{words}. In the schematic too. Undo takes it back, on each of the two
+~ {words}. Auch im Schaltplan. Rückgängig nimmt es zurück, in beiden einzeln
+
+{words}. The schematic is not open here, so change it there too
+~ {words}. Der Schaltplan ist hier nicht offen, ändern Sie es dort also auch
+
+The board could not be looked at
+~ Die Leiterplatte ließ sich nicht untersuchen
+
+The board was changed meanwhile, so try it again
+~ Die Leiterplatte wurde inzwischen geändert, versuchen Sie es also noch einmal
+
+Nothing was changed. {1}
+~ Nichts wurde geändert. {1}
+
+This could not be tried
+~ Das ließ sich nicht ausprobieren
+
+What makes this board and putting its parts on dearer than they have to be. What is changed here is checked and simulated first
+~ Was diese Leiterplatte und ihre Bestückung teurer macht als nötig. Was hier geändert wird, wird zuerst geprüft und simuliert
+
+Looking for what costs extra…
+~ Gesucht wird, was extra kostet…
+
+Trying it on a copy: {1}. All checks and the simulation run again…
+~ Wird an einer Kopie ausprobiert: {1}. Alle Prüfungen und die Simulation laufen noch einmal…
+
+Amounts are from {page}, read on {day}. They change, so yours count more
+~ Die Beträge sind von {page}, gelesen am {day}. Sie ändern sich, deshalb haben Ihre Vorrang
+
+This factory tells no amounts on its pages. Type in what yours wants
+~ Dieser Hersteller nennt auf seinen Seiten keine Beträge. Geben Sie ein, was Ihrer verlangt
+
+It can't make this: {why}
+~ Er kann das nicht fertigen: {why}
+
+Nothing makes this board dearer than it has to be, as far as this can tell
+~ Nichts macht diese Leiterplatte teurer als nötig, soweit sich das hier sagen lässt
+
+{1} kinds of parts to buy. Limits of {2} as read on {3}
+~ {1} Arten von Bauteilen zu kaufen. Grenzen von {2}, gelesen am {3}
+
+Prices of my own factory
+~ Preise meines eigenen Herstellers
+
+about {1}
+~ etwa {1}
+
+costs extra
+~ kostet extra
+
+This is {1}: {2}
+~ Das ist {1}: {2}
+
+One moment…
+~ Einen Moment…
+
+Change it if it does no harm
+~ Ändern, wenn es nicht schadet
+
+For one order. They are kept for all boards
+~ Für eine Bestellung. Sie werden für alle Leiterplatten behalten
+
+yours
+~ Ihr Preis
+
+from its page
+~ von seiner Seite
 
 # ---- course
 
@@ -5012,9 +5274,6 @@ Draw on
 
 The footprint
 ~ Der Footprint
-
-Name
-~ Name
 
 Such as SOT-23
 ~ Zum Beispiel SOT-23
@@ -5925,9 +6184,6 @@ Change the footprint
 Change footprints
 ~ Footprints ändern
 
-This did not work: {e}
-~ Das hat nicht geklappt: {e}
-
 This is locked. Press L to unlock it
 ~ Das ist gesperrt. L entsperrt es
 
@@ -6771,6 +7027,9 @@ Dots fill what is bare, so that the copper lies evenly.
 
 A wider drill takes away the end that the signal doesn't use.
 ~ Ein breiterer Bohrer nimmt das Ende weg, das das Signal nicht nutzt.
+
+Small holes become usual ones where there is room, and the price goes down.
+~ Kleine Bohrungen werden zu üblichen, wo Platz ist, und der Preis sinkt.
 
 The factory makes them together, and you break them apart.
 ~ Der Hersteller fertigt sie zusammen, und Sie brechen sie auseinander.
@@ -8138,8 +8397,8 @@ lets nobody join it
 doesn't show itself now
 ~ zeigt sich gerade nicht
 
-The phone isn't joined any more. {why}
-~ Das Telefon ist nicht mehr verbunden. {why}
+The phone isn't joined any more. {1}
+~ Das Telefon ist nicht mehr verbunden. {1}
 
 The program wants a pairing, which isn't simulated yet. What needs it doesn't work.
 ~ Das Programm verlangt eine Kopplung, die noch nicht simuliert wird. Was sie braucht, funktioniert nicht.
@@ -9795,9 +10054,6 @@ You have no parts of your own yet. Make one from a data sheet, or add files. The
 
 Everybody who uses Falkonda can find your part then. A program and a person look at it first. You need a free account at GitHub.
 ~ Dann kann jeder, der Falkonda nutzt, Ihr Bauteil finden. Zuerst sehen es sich ein Programm und ein Mensch an. Sie brauchen ein kostenloses Konto bei GitHub.
-
-Maker
-~ Hersteller
 
 Such as Texas Instruments
 ~ Zum Beispiel Texas Instruments
@@ -15482,6 +15738,13 @@ Fabrication files (Gerber)
 Copper, holes, mask and part places in one folder
 ~ Kupfer, Bohrungen, Maske und Bauteilpositionen in einem Ordner
 
+Cost check
+~ Kostenprüfung
++ Preis, billiger, sparen, teuer
+
+What makes the board dearer than it has to be, and ways to change that
+~ Was die Leiterplatte teurer macht als nötig, und wie Sie das ändern können
+
 Bill of materials (BOM)
 ~ Stückliste (BOM) + bestellen, kaufen, Preis
 
@@ -16205,8 +16468,8 @@ Ctrl O
 Bring over a folder
 ~ Ordner übernehmen
 
-Or drop files or folders here, from KiCad, Altium, Eagle, EasyEDA, OrCAD, PADS, DipTrace, CADSTAR, P-CAD or LTspice, or Gerber files
-~ Oder ziehen Sie Dateien oder Ordner hierher, von KiCad, Altium, Eagle, EasyEDA, OrCAD, PADS, DipTrace, CADSTAR, P-CAD oder LTspice, oder Gerber-Dateien
+Or drop files or folders here, from KiCad, Altium, Eagle, EasyEDA, OrCAD, PADS, DipTrace, CADSTAR, P-CAD, LTspice, Sprint-Layout or gEDA, or Gerber files
+~ Oder ziehen Sie Dateien oder Ordner hierher, von KiCad, Altium, Eagle, EasyEDA, OrCAD, PADS, DipTrace, CADSTAR, P-CAD, LTspice, Sprint-Layout oder gEDA, oder Gerber-Dateien
 
 Back to {name}
 ~ Zurück zu {name}
@@ -16311,6 +16574,12 @@ The layout with the best tracks is taken.
 
 Joining what is still open.
 ~ Was noch offen ist, wird verbunden.
+
+Matching the lengths
+~ Längen werden abgestimmt
+
+Fast signals that belong together arrive together.
+~ Schnelle Signale, die zusammengehören, kommen zusammen an.
 
 Filling the copper areas
 ~ Die Kupferflächen werden gefüllt
@@ -17908,9 +18177,6 @@ radio sending
 
 {1} minutes
 ~ {1} Minuten
-
-about {1}
-~ etwa {1}
 
 It takes {1} on average
 ~ Sie braucht im Mittel {1}
@@ -20625,12 +20891,6 @@ its alarm doesn't move its pin
 its heater makes it no warmer
 ~ seine Heizung macht es nicht wärmer
 
-Temperature
-~ Temperatur
-
-Humidity
-~ Luftfeuchte
-
 Pressure
 ~ Druck
 
@@ -20979,6 +21239,14 @@ a 3D file has to be named like {FOLDER_VARIABLE}/Maker.3dshapes/part.step
 
 this part has no 3D file. Falkonda makes a plain body for it
 ~ dieses Bauteil hat keine 3D-Datei. Falkonda erzeugt dafür einen einfachen Körper
+
+# ---- lib
+
+the name of the maker is missing
+~ der Name des Herstellers fehlt
+
+Say who makes the part
+~ Angeben, wer das Bauteil herstellt
 
 # ---- book
 
@@ -24225,6 +24493,9 @@ checking the board
 laying what is still open
 ~ verlegen, was noch offen ist
 
+matching the lengths
+~ Längen werden abgestimmt
+
 filling the copper areas
 ~ Kupferflächen füllen
 
@@ -24233,6 +24504,9 @@ There is no free place to print {1}, so it lies where the schematic left it
 
 The names of {n} small parts are not printed, as they stand too close together. The drawing for assembly has them all
 ~ Die Namen von {n} kleinen Bauteilen sind nicht aufgedruckt, da sie zu dicht stehen. Die Montagezeichnung hat sie alle
+
+Print words at connectors
+~ Wörter an Steckern aufdrucken
 
 {n} part of the schematic is not on the board: {names}|{n} parts of the schematic are not on the board: {names}
 ~ {n} Bauteil des Schaltplans ist nicht auf der Leiterplatte: {names}|{n} Bauteile des Schaltplans sind nicht auf der Leiterplatte: {names}
@@ -24421,6 +24695,12 @@ the parts as close as everything still gets connected
 parts on both sides
 ~ Bauteile auf beiden Seiten
 
+vias in pads
+~ Vias in Pads
+
+vias that end inside the board
+~ Vias, die innerhalb der Leiterplatte enden
+
 2 copper layers
 ~ 2 Kupferlagen
 
@@ -24447,6 +24727,9 @@ parts on both sides: about {more} dollars more to set up an order
 holes of {1} mm, smaller than 0.3 mm
 ~ Bohrungen von {1} mm, kleiner als 0,3 mm
 
+{n} via is in a pad, so the factory has to fill and cap it. Order that, or the solder runs into the holes|{n} vias are in pads, so the factory has to fill and cap them. Order that, or the solder runs into the holes
+~ {n} Via liegt in einem Pad, deshalb muss der Hersteller es füllen und verschließen. Bestellen Sie das, sonst läuft das Lot in die Löcher|{n} Vias liegen in Pads, deshalb muss der Hersteller sie füllen und verschließen. Bestellen Sie das, sonst läuft das Lot in die Löcher
+
 longer than {SPECIAL} mm, so without the special price for small boards
 ~ länger als {SPECIAL} mm, deshalb ohne den Sonderpreis für kleine Leiterplatten
 
@@ -24457,6 +24740,14 @@ longer than {SPECIAL} mm, so without the special price for small boards
 
 {all} have areas of copper on the outer layers, which carry more current and stay cooler than tracks
 ~ {all} haben Kupferflächen auf den Außenlagen, die mehr Strom tragen und kühler bleiben als Leiterbahnen
+
+# ---- ready
+
+Take the areas off
+~ Flächen wegnehmen
+
+Leave the edge open
+~ Rand offen lassen
 
 # ---- sizes
 
@@ -25115,14 +25406,147 @@ another program
 The file has several designs. The others are projects of their own, with their own notes, in folders of this one
 ~ Die Datei enthält mehrere Entwürfe. Die anderen sind eigene Projekte mit eigenen Notizen, in Ordnern von diesem
 
-Thousands of copper areas lie on top of each other, so they have no copper yet. Filling them can take hours. Fill zones in the window does it
-~ Tausende Kupferflächen liegen übereinander, deshalb haben sie noch kein Kupfer. Sie zu füllen kann Stunden dauern. „Alle Kupferflächen neu füllen“ im Fenster tut es
+Thousands of copper areas lie on top of each other, or the board's edge has tens of thousands of lines, so the areas have no copper yet. Filling them can take hours. Fill zones in the window does it
+~ Tausende Kupferflächen liegen übereinander, oder der Platinenumriss hat Zehntausende Linien, deshalb haben die Flächen noch kein Kupfer. Sie zu füllen kann Stunden dauern. „Kupferflächen füllen“ im Fenster tut es
 
 Designators that end in a letter count as unfinished here. They stay as they are, and the check of them is told so
 ~ Referenzbezeichner, die mit einem Buchstaben enden, gelten hier als unfertig. Sie bleiben, wie sie sind, und der Prüfung ist das mitgeteilt
 
 {one} and others like it
 ~ {one} und weitere dieser Art
+
+This file is in pcb-rnd's own form. Save it there in the form of gEDA PCB, which can be read here: File, Save as, and choose the format
+~ Diese Datei hat das eigene Format von pcb-rnd. Speichern Sie sie dort im Format von gEDA PCB, das hier lesbar ist: File, Save as, und das Format wählen
+
+This file of gEDA PCB is damaged, or ends too early. Open it in gEDA PCB or pcb-rnd and save it again
+~ Diese Datei von gEDA PCB ist beschädigt oder endet zu früh. Öffnen Sie sie in gEDA PCB oder pcb-rnd und speichern Sie sie noch einmal
+
+# ---- mod
+
+Things on layers that are not known
+~ Dinge auf unbekannten Lagen
+
+Arcs that are no part of a circle are made of straight pieces
+~ Bögen, die kein Teil eines Kreises sind, bestehen aus geraden Stücken
+
+The lines on the outline layer enclose nothing, so the board is as large as its drawing. The lines are on the layer for comments
+~ Die Linien auf der Umrisslage umschließen nichts, deshalb ist die Leiterplatte so groß wie ihre Zeichnung. Die Linien liegen auf der Lage für Kommentare
+
+The board has no layer for its outline, so it is as large as its drawing, as gEDA makes it
+~ Die Leiterplatte hat keine Lage für ihren Umriss, deshalb ist sie so groß wie ihre Zeichnung, wie gEDA sie fertigt
+
+gEDA has no rules for the distance of silkscreen, so those checks of KiCad are off
+~ gEDA hat keine Regeln für den Abstand des Bestückungsdrucks, deshalb sind diese KiCad-Prüfungen ausgeschaltet
+
+{1} {2} mm instead of {3} mm
+~ {1} {2} mm statt {3} mm
+
+distance of copper
+~ Abstand von Kupfer
+
+width of tracks
+~ Breite der Leiterbahnen
+
+copper around holes
+~ Kupfer um Bohrungen
+
+The board has less than its own rules ask for. The rules allow now what is there
+~ Die Leiterplatte hat weniger, als ihre eigenen Regeln verlangen. Die Regeln lassen jetzt zu, was da ist
+
+Copper reaches the edge of the board, in gEDA too, so the check of it only warns
+~ Kupfer reicht bis an den Rand der Leiterplatte, auch in gEDA, deshalb warnt diese Prüfung nur
+
+Copper reaches holes without copper in them, in gEDA too, so the check of it only warns
+~ Kupfer reicht bis an Bohrungen ohne Kupfer darin, auch in gEDA, deshalb warnt diese Prüfung nur
+
+# ---- nets
+
+The list of nets of the file names no pin of the board, so it can't be used
+~ Die Netzliste der Datei nennt keinen Pin der Leiterplatte, deshalb ist sie nicht verwendbar
+
+The file has no list of nets. What copper joins is one net now, with a name like Net-(R1-Pad1)
+~ Die Datei hat keine Netzliste. Was Kupfer verbindet, ist jetzt ein Netz mit einem Namen wie Net-(R1-Pad1)
+
+{found} nets
+~ {found} Netze
+
+Pins in the list of nets that are not on the board
+~ Pins in der Netzliste, die nicht auf der Leiterplatte sind
+
+Nets that copper joins on the board, in the original too. The copper has the name of the first
+~ Netze, die Kupfer auf der Leiterplatte verbindet, auch im Original. Das Kupfer hat den Namen des ersten
+
+# ---- parts
+
+Pins of a form that only pcb-rnd has are round
+~ Pins mit einer Form, die nur pcb-rnd kennt, sind rund
+
+# ---- sheet
+
+The file is damaged or ends too early, so these lines are missing
+~ Die Datei ist beschädigt oder endet zu früh, deshalb fehlen diese Zeilen
+
+{1} lines
+~ {1} Zeilen
+
+Pages that are not beside the file
+~ Blätter, die nicht neben der Datei liegen
+
+Several pages that are behind one symbol are side by side on one page now
+~ Mehrere Blätter hinter einem Symbol liegen jetzt nebeneinander auf einem Blatt
+
+{PROGRAM} does not tell pins that give power from those that take it, so the check for power inputs without a supply is off
+~ {PROGRAM} unterscheidet nicht zwischen Pins, die Strom liefern, und solchen, die ihn aufnehmen, deshalb ist die Prüfung auf Versorgungseingänge ohne Versorgung ausgeschaltet
+
+{kind} ({count}) on {1}
+~ {kind} ({count}) auf {1}
+
+Shapes with a pattern of lines inside have only their outline now
+~ Formen mit einem Linienmuster darin haben jetzt nur noch ihren Umriss
+
+{hatched} on {1}
+~ {hatched} auf {1}
+
+Names of nets on pages below are those of their page only, as the files of the design say nothing else. Ground and supplies are the same on all pages
+~ Namen von Netzen auf unteren Blättern gelten nur für ihr Blatt, da die Dateien des Entwurfs nichts anderes sagen. Masse und Versorgungen sind auf allen Blättern dieselben
+
+Several parts had the same name, which gEDA takes for one part. All but the first have a name of their own now
+~ Mehrere Bauteile hatten denselben Namen, was gEDA als ein Bauteil versteht. Alle außer dem ersten haben jetzt einen eigenen Namen
+
+Parts on pages below that have another name now, because a name can be there only once here
+~ Bauteile auf unteren Blättern, die jetzt einen anderen Namen haben, weil ein Name hier nur einmal vorkommen kann
+
+Pictures that are not beside the file
+~ Bilder, die nicht neben der Datei liegen
+
+Buses that wires run into without an entry. They connect nothing in gEDA, so they are thick lines now
+~ Busse, in die Leitungen ohne Busanschluss laufen. In gEDA verbinden sie nichts, deshalb sind sie jetzt dicke Linien
+
+Supply pins that {PROGRAM} connects without showing them are now below the drawing, each with the name of its net
+~ Versorgungspins, die {PROGRAM} verbindet, ohne sie zu zeigen, liegen jetzt unter der Zeichnung, jeder mit dem Namen seines Netzes
+
+Things that are said about wires and do not show
+~ Angaben zu Leitungen, die nicht sichtbar sind
+
+Pins of a box that nothing on the page behind it has
+~ Pins eines Blattsymbols, die auf dem Blatt dahinter nichts hat
+
+{1} of {name}
+~ {1} von {name}
+
+Ports of a page that its box has no pin for
+~ Ports eines Blatts, für die sein Blattsymbol keinen Pin hat
+
+# ---- shelf
+
+Frames of pages that are not beside the file. With {PROGRAM} on this computer, or the .sym file beside the schematic, they come in too
+~ Zeichnungsrahmen, die nicht neben der Datei liegen. Mit {PROGRAM} auf diesem Computer oder der .sym-Datei neben dem Schaltplan kommen auch sie mit
+
+Symbols that are neither in the file, beside it nor known here. They are boxes with pins where wires end, so check them. With {PROGRAM} or Lepton EDA on this computer, or the .sym file beside the schematic, they come in as they are
+~ Symbole, die weder in der Datei noch daneben noch hier bekannt sind. Sie sind Kästen mit Pins dort, wo Leitungen enden. Prüfen Sie sie also. Mit {PROGRAM} oder Lepton EDA auf diesem Computer oder der .sym-Datei neben dem Schaltplan kommen sie so, wie sie sind
+
+Common symbols of {PROGRAM} that are neither beside the file nor on this computer. They are drawn as they are known here, with their pins in the same places
+~ Übliche Symbole von {PROGRAM}, die weder neben der Datei noch auf diesem Computer sind. Sie sind so gezeichnet, wie sie hier bekannt sind, mit ihren Pins an denselben Stellen
 
 # ---- build
 
@@ -25609,9 +26033,6 @@ nothing found
 
 files ready
 ~ Dateien fertig
-
-empty
-~ leer
 
 1 pin open
 ~ 1 Pin offen
@@ -26688,13 +27109,49 @@ this is not a pack of parts
 the file of libraries is damaged
 ~ die Datei der Bibliotheken ist beschädigt
 
+# ---- passive
+
+Not a usual value at {1}. The nearest is {near}
+~ Kein üblicher Wert bei {1}. Der nächste ist {near}
+
+# ---- python
+
+MicroPython didn't arrive as it should. Try again.
+~ MicroPython ist nicht richtig angekommen. Versuchen Sie es noch einmal.
+
 # ---- table
+
+Parts that you added
+~ Bauteile, die Sie hinzugefügt haben
+
+A library that you added
+~ Eine Bibliothek, die Sie hinzugefügt haben
 
 library tables name each other in a circle
 ~ Bibliothekstabellen nennen sich gegenseitig im Kreis
 
 cannot find the library table {1}
 ~ die Bibliothekstabelle {1} ist nicht zu finden
+
+# ---- programs
+
+{1} did not keep it
+~ {1} hat es nicht behalten
+
+it could not be started: {e}
+~ es ließ sich nicht starten: {e}
+
+it gave no reason
+~ es nannte keinen Grund
+
+its list cannot be read: {e}
+~ seine Liste ist nicht lesbar: {e}
+
+its list has a form that we don't know, so nothing was changed
+~ seine Liste hat eine unbekannte Form, deshalb wurde nichts geändert
+
+its list cannot be written: {e}
+~ seine Liste lässt sich nicht schreiben: {e}
 
 # ---- board
 
@@ -26836,9 +27293,6 @@ After {count} {what} alike it differs at {1}: {text}.
 ~ Nach {count} gleichen {what} weicht es bei {1} ab: {text}.
 
 # ---- bus
-
-Serial port
-~ Serielle Schnittstelle
 
 no parity
 ~ keine Parität
@@ -30343,6 +30797,51 @@ The file says that the board is {1} mm thick, which makes it worse. Is that righ
 there is no body in it
 ~ es ist kein Körper darin
 
+# ---- board
+
+Sprint-Layout has no numbers for pads. They are numbered in the order in which they are in the file, so check them before you add a schematic
+~ Sprint-Layout hat keine Nummern für Pads. Sie sind in der Reihenfolge nummeriert, in der sie in der Datei stehen. Prüfen Sie sie also, bevor Sie einen Schaltplan hinzufügen
+
+Tracks with flat ends, which are round here
+~ Leiterbahnen mit flachen Enden, die hier rund sind
+
+Pictures behind the board. The file only has their names
+~ Bilder hinter der Leiterplatte. Die Datei enthält nur ihre Namen
+
+There is no outline in the file, so the board is as large as its drawing
+~ In der Datei ist kein Umriss, deshalb ist die Leiterplatte so groß wie ihre Zeichnung
+
+Air wires, which are connections still to be routed
+~ Luftlinien, also Verbindungen, die noch zu verlegen sind
+
+Sprint-Layout keeps no rules for silkscreen in the file, so those checks of KiCad are off
+~ Sprint-Layout speichert keine Regeln für den Bestückungsdruck in der Datei, deshalb sind diese KiCad-Prüfungen ausgeschaltet
+
+Copper reaches the edge of the board, there too, so the check of it only warns
+~ Kupfer reicht bis an den Rand der Leiterplatte, auch dort, deshalb warnt diese Prüfung nur
+
+Copper reaches holes without copper in them, there too, so the check of it only warns
+~ Kupfer reicht bis an Bohrungen ohne Kupfer darin, auch dort, deshalb warnt diese Prüfung nur
+
+The file has no rules. The smallest distance between two nets is allowed
+~ Die Datei hat keine Regeln. Der kleinste vorhandene Abstand zwischen zwei Netzen ist erlaubt
+
+# ---- lib
+
+This file is from Sprint-Layout {1}. Version 6 opens it and saves it anew, and that file can be read here
+~ Diese Datei ist von Sprint-Layout {1}. Version 6 öffnet sie und speichert sie neu, und diese Datei ist hier lesbar
+
+This is a part for the library of Sprint-Layout. Drop it on the window while a project is open, or add it with: ecad parts add FILE
+~ Das ist ein Bauteil für die Bibliothek von Sprint-Layout. Ziehen Sie es auf das Fenster, während ein Projekt offen ist, oder fügen Sie es hinzu mit: ecad parts add FILE
+
+This file of Sprint-Layout is damaged, or ends too early. Open it there and save it again
+~ Diese Datei von Sprint-Layout ist beschädigt oder endet zu früh. Öffnen Sie sie dort und speichern Sie sie noch einmal
+
+# ---- plane
+
+Planes are zones now. They have the same copper, but stay 0.3 mm away from the edge of the board
+~ Masseflächen sind jetzt Kupferflächen. Sie haben dasselbe Kupfer, bleiben aber 0,3 mm vom Rand der Leiterplatte weg
+
 # ---- needs
 
 {name} needs ground beside its tracks and a layer between two planes
@@ -30578,6 +31077,310 @@ You may read this library but not change it, so your changes stay on this comput
 
 {part} cannot have this name on this computer: {e}
 ~ {part} kann auf diesem Computer nicht so heißen: {e}
+
+# ---- lib
+
+Make it cheaper
+~ Billiger machen
+
+# ---- look
+
+one step up
+~ eine Stufe höher
+
+special
+~ Sonderfertigung
+
+{usual} mm and more is usual, down to {least} mm is one step up, less is special
+~ {usual} mm und mehr sind üblich, bis {least} mm ist es eine Stufe höher, weniger ist Sonderfertigung
+
+{usual} mm and more is usual, less is special
+~ {usual} mm und mehr sind üblich, weniger ist Sonderfertigung
+
+One hole of {1} mm
+~ Eine Bohrung mit {1} mm
+
+{few} holes under {usual} mm, down to {1} mm
+~ {few} Bohrungen unter {usual} mm, bis {1} mm
+
+parts without a name
+~ Bauteile ohne Namen
+
+Of {all} hole on the board. The price goes by the smallest, so it only helps if all become {usual} mm.|Of {all} holes on the board. The price goes by the smallest, so it only helps if all become {usual} mm.
+~ Von {all} Bohrung auf der Leiterplatte. Der Preis richtet sich nach der kleinsten, deshalb hilft es nur, wenn alle {usual} mm bekommen.|Von {all} Bohrungen auf der Leiterplatte. Der Preis richtet sich nach der kleinsten, deshalb hilft es nur, wenn alle {usual} mm bekommen.
+
+{n} of them are in footprints of {of}, and the price goes by the smallest hole. So first take a footprint there with holes of {usual} mm.
+~ {n} davon sind in Footprints von {of}, und der Preis richtet sich nach der kleinsten Bohrung. Nehmen Sie dort also zuerst einen Footprint mit Bohrungen von {usual} mm.
+
+This factory makes only vias that go through.
+~ Dieser Hersteller fertigt nur Vias, die ganz hindurchgehen.
+
+The board is pressed and drilled several times for them. Vias that go through cost nothing extra.
+~ Die Leiterplatte wird dafür mehrmals verpresst und gebohrt. Vias, die ganz hindurchgehen, kosten nichts extra.
+
+{n} is drilled by laser, which a usual hole can't replace.|{n} are drilled by laser, which a usual hole can't replace.
+~ {n} ist mit Laser gebohrt, und das kann eine übliche Bohrung nicht ersetzen.|{n} sind mit Laser gebohrt, und das kann eine übliche Bohrung nicht ersetzen.
+
+The board is {a} mm and {b} mm over the cheap size
+~ Die Leiterplatte ist {a} mm und {b} mm über der billigen Größe
+
+The board is {1} mm over the cheap size
+~ Die Leiterplatte ist {1} mm über der billigen Größe
+
+It is {1} × {2} mm. Up to {SPECIAL} × {SPECIAL} mm there is a special price.
+~ Sie ist {1} × {2} mm groß. Bis {SPECIAL} × {SPECIAL} mm gibt es einen Sonderpreis.
+
+Its shape is not a plain rectangle, so change it by hand under Board outline.
+~ Die Form ist kein einfaches Rechteck. Ändern Sie sie deshalb von Hand unter „Platinenumriss“.
+
+The strip that would go is empty. If a case is made for this board, look whether it still fits.
+~ Der Streifen, der wegfallen würde, ist leer. Wenn für diese Leiterplatte ein Gehäuse gemacht wird, prüfen Sie, ob es noch passt.
+
+{1} mm more would have to be free at its edges. Move what is there, or place again with a smaller shape.
+~ An den Rändern müssten {1} mm mehr frei sein. Verschieben Sie, was dort liegt, oder platzieren Sie neu mit einer kleineren Form.
+
+One part on the front: {1}
+~ Ein Bauteil auf der Vorderseite: {1}
+
+One part on the back: {1}
+~ Ein Bauteil auf der Rückseite: {1}
+
+{n} of {all} parts are on the front
+~ {n} von {all} Bauteilen sind auf der Vorderseite
+
+{n} of {all} parts are on the back
+~ {n} von {all} Bauteilen sind auf der Rückseite
+
+The second side needs its own stencil and a second way through the oven.
+~ Die zweite Seite braucht eine eigene Schablone und einen zweiten Durchgang durch den Ofen.
+
+These are {1}.
+~ Das sind {1}.
+
+That is saved if all parts fit on one side, which needs a larger board.
+~ Das sparen Sie, wenn alle Bauteile auf eine Seite passen, was eine größere Leiterplatte braucht.
+
+If they all fit on the other side, or you solder them yourself, that is saved.
+~ Wenn alle auf die andere Seite passen oder Sie sie selbst löten, sparen Sie das.
+
+{n} value is on two lines of the parts list|{n} values are on two lines of the parts list
+~ {n} Wert steht in zwei Zeilen der Stückliste|{n} Werte stehen in zwei Zeilen der Stückliste
+
+For the factory each line is a part of its own. Written the same, with the same fields, they are one.
+~ Für den Hersteller ist jede Zeile ein eigenes Bauteil. Gleich geschrieben, mit denselben Feldern, sind sie eines.
+
+{n} resistor value could go|{n} resistor values could go
+~ {n} Widerstandswert könnte wegfallen|{n} Widerstandswerte könnten wegfallen
+
+These hold a pin high or low, or limit the current of a light, so a value that is on the board already does it as well. A smaller one takes a little more current while its pin is pulled the other way.
+~ Diese halten einen Pin high oder low oder begrenzen den Strom einer Lampe, deshalb tut es auch ein Wert, der schon auf der Leiterplatte ist. Ein kleinerer nimmt etwas mehr Strom auf, solange sein Pin in die andere Richtung gezogen wird.
+
+{n} value is in several packages|{n} values are in several packages
+~ {n} Wert ist in mehreren Gehäusen|{n} Werte sind in mehreren Gehäusen
+
+With one package for all it is one kind of part. Keep the larger one where its voltage or its heat asks for it. Tracks have to move for a change, so choose it by hand under Footprint.
+~ Mit einem Gehäuse für alle ist es eine Art Bauteil. Behalten Sie das größere, wo Spannung oder Wärme es verlangen. Für eine Änderung müssen Leiterbahnen weichen, wählen Sie sie deshalb von Hand unter „Footprint“.
+
+{1} as {2}
+~ {1} als {2}
+
+{1} parts
+~ {1} Bauteile
+
+Copper finer than usual
+~ Kupfer feiner als üblich
+
+{1} layers, and {2} could do
+~ {1} Lagen, und {2} könnten genügen
+
+By its connections and signals, {1} are enough: {2}. Nobody has routed it like that yet, so try it on a copy, with {3} under Layers and the autorouter.
+~ Nach ihren Verbindungen und Signalen genügen {1}: {2}. So hat sie noch niemand verlegt, probieren Sie es also an einer Kopie, mit {3} unter „Lagen“ und dem Autorouter.
+
+Nothing is on the two layers inside, so the board works the same with two. Choose 2 under Layers.
+~ Auf den beiden Innenlagen ist nichts, die Leiterplatte funktioniert also mit zwei genauso. Wählen Sie 2 unter „Lagen“.
+
+Two layers are empty
+~ Zwei Lagen sind leer
+
+{n} part with legs|{n} parts with legs
+~ {n} bedrahtetes Bauteil|{n} bedrahtete Bauteile
+
+{joints} joint is soldered by hand after the oven. Flat ones cost nothing extra, and you can solder these yourself.|{joints} joints are soldered by hand after the oven. Flat ones cost nothing extra, and you can solder these yourself.
+~ {joints} Lötstelle wird nach dem Ofen von Hand gelötet. Flache kosten nichts extra, und diese können Sie selbst löten.|{joints} Lötstellen werden nach dem Ofen von Hand gelötet. Flache kosten nichts extra, und diese können Sie selbst löten.
+
+Most of it is because of the shape: as a plain rectangle of {1} × {2} mm it would be {3} %.
+~ Das meiste davon liegt an der Form: Als einfaches Rechteck von {1} × {2} mm wären es {3} %.
+
+Most of it are the gaps and the strips at the edges. Without strips, or with grooves instead of gaps, it is less.
+~ Das meiste davon sind die Lücken und die Streifen an den Rändern. Ohne Streifen oder mit Ritzlinien statt Lücken ist es weniger.
+
+{1} % of a panel is waste
+~ {1} % eines Nutzens sind Abfall
+
+{1} boards on {2} × {3} mm. {why} Try other numbers under Panelize.
+~ {1} Leiterplatten auf {2} × {3} mm. {why} Versuchen Sie andere Zahlen unter „Nutzen erstellen“.
+
+# ---- price
+
+Each kind of part
+~ Jede Art Bauteil
+
+Parts on the second side
+~ Bauteile auf der zweiten Seite
+
+Soldering by hand
+~ Löten von Hand
+
+Each joint by hand
+~ Jede Lötstelle von Hand
+
+Small holes
+~ Kleine Bohrungen
+
+Fine tracks and gaps
+~ Feine Leiterbahnen und Abstände
+
+Vias that end inside
+~ Vias, die innen enden
+
+Over the cheap size
+~ Über der billigen Größe
+
+Two more layers
+~ Zwei Lagen mehr
+
+dollars
+~ Dollar
+
+“{line}” is not like “side = 40”
+~ „{line}“ ist nicht wie „side = 40“
+
+The currency needs a name
+~ Die Währung braucht einen Namen
+
+“{name}” has no price. There are: currency, {1}
+~ „{name}“ hat keinen Preis. Es gibt: currency, {1}
+
+“{value}” is no amount
+~ „{value}“ ist kein Betrag
+
+# ---- prove
+
+The copper zones could not be filled: {e}
+~ Die Kupferflächen ließen sich nicht füllen: {e}
+
+This can only be changed by hand
+~ Das lässt sich nur von Hand ändern
+
+Something at the edge is in the way: the checks would find {1} more
+~ Etwas am Rand ist im Weg: Die Prüfungen würden {1} mehr finden
+
+The board is {1} × {2} mm now
+~ Die Leiterplatte ist jetzt {1} × {2} mm groß
+
+All checks ran again and find nothing
+~ Alle Prüfungen liefen noch einmal und finden nichts
+
+All checks ran again and find nothing new, {n} as before
+~ Alle Prüfungen liefen noch einmal und finden nichts Neues, {n} wie vorher
+
+{n} of them is there only because the copper zones were filled anew|{n} of them are there only because the copper zones were filled anew
+~ {n} davon ist nur da, weil die Kupferflächen neu gefüllt wurden|{n} davon sind nur da, weil die Kupferflächen neu gefüllt wurden
+
+This could not be changed: {e}
+~ Das ließ sich nicht ändern: {e}
+
+It was not simulated, before or after: {why}
+~ Es wurde nicht simuliert, weder vorher noch nachher: {why}
+
+The simulation doesn't run with this change: {why}
+~ Mit dieser Änderung läuft die Simulation nicht: {why}
+
+The simulation says that it does harm: {why}
+~ Die Simulation sagt, dass es schadet: {why}
+
+The simulation ran again, with the tolerance of all parts, and every voltage stays within its limits
+~ Die Simulation lief noch einmal, mit der Toleranz aller Bauteile, und jede Spannung bleibt in ihren Grenzen
+
+It has no room for a hole of {hole} mm
+~ Für eine Bohrung von {hole} mm ist dort kein Platz
+
+The {n} have no room for a hole of {hole} mm
+~ Für eine Bohrung von {hole} mm ist bei den {n} kein Platz
+
+{n} of {all} have no room for a hole of {hole} mm. As long as they stay, the price does too, so nothing was changed. Move them first
+~ Bei {n} von {all} ist kein Platz für eine Bohrung von {hole} mm. Solange sie bleiben, bleibt auch der Preis, deshalb wurde nichts geändert. Verschieben Sie sie zuerst
+
+The hole is {hole} mm wide now
+~ Die Bohrung ist jetzt {hole} mm groß
+
+{n} holes are {hole} mm wide now
+~ {n} Bohrungen sind jetzt {hole} mm groß
+
+It has something in its way on another layer
+~ Auf einer anderen Lage ist ihm etwas im Weg
+
+The {n} have something in their way on another layer
+~ Auf einer anderen Lage ist den {n} etwas im Weg
+
+{n} of {all} have something in their way on another layer. As long as they stay, the price does too, so nothing was changed. Move them first
+~ Bei {n} von {all} ist auf einer anderen Lage etwas im Weg. Solange sie bleiben, bleibt auch der Preis, deshalb wurde nichts geändert. Verschieben Sie sie zuerst
+
+The via goes through the whole board now
+~ Das Via geht jetzt durch die ganze Leiterplatte
+
+All {n} vias go through the whole board now
+~ Alle {n} Vias gehen jetzt durch die ganze Leiterplatte
+
+{1} stay: in the schematic they stand on a sheet that is used several times, or are missing
+~ {1} bleiben: Im Schaltplan stehen sie auf einem mehrfach verwendeten Blatt oder fehlen
+
+Other values need the simulation, and this board can't be simulated: {why}
+~ Andere Werte brauchen die Simulation, und diese Leiterplatte lässt sich nicht simulieren: {why}
+
+The checks would find something new: {1}
+~ Die Prüfungen würden etwas Neues finden: {1}
+
+{names} stays: {1}
+~ {names} bleibt: {1}
+
+{names} stay: {1}
+~ {names} bleiben: {1}
+
+Nothing was chosen
+~ Nichts wurde ausgewählt
+
+{names} is like the others with {1} now
+~ {names} ist jetzt wie die anderen mit {1}
+
+{names} are like the others with {1} now
+~ {names} sind jetzt wie die anderen mit {1}
+
+{names} is {1} now, not {2}
+~ {names} ist jetzt {1}, nicht {2}
+
+{names} are {1} now, not {2}
+~ {names} sind jetzt {1}, nicht {2}
+
+No schematic was found. Change it there too, or the next update brings the old values back
+~ Kein Schaltplan gefunden. Ändern Sie es auch dort, sonst bringt das nächste Aktualisieren die alten Werte zurück
+
+a voltage of {1} V is no longer exact
+~ eine Spannung von {1} V ist nicht mehr genau
+
+a voltage of {1} V could leave its range, at {2} V
+~ eine Spannung von {1} V könnte ihren Bereich verlassen, bei {2} V
+
+a part has to bear {1}
+~ ein Bauteil muss {1} aushalten
+
+# ---- values
+
+{names}: {1} becomes {2}, as {like}
+~ {names}: aus {1} wird {2}, wie {like}
+
+{names}: {1}, gets the {2} of {like}
+~ {names}: {1}, bekommt {2} von {like}
 
 # ---- clash
 

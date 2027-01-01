@@ -315,7 +315,7 @@ fn size(board: &Board, roles: &Roles, factory: &Factory, sort: Sort, prices: &Pr
     let mut hint = Hint::new(Kind::Size, title, text).costs(prices, What::Oversize, 1);
     hint.nodes.clone_from(&found.edge);
     let Some(Form::Rectangle { radius, .. }) = found.form else {
-        hint.text = hint.text.then(say!("Its shape is not a plain rectangle, so change it by hand under Board shape."), " ");
+        hint.text = hint.text.then(say!("Its shape is not a plain rectangle, so change it by hand under Board outline."), " ");
         return Some(hint);
     };
     let more = match smaller(board, roles, found.bounds, over) {
@@ -560,6 +560,6 @@ fn panel(board: &Board) -> Option<Hint> {
         false => say!("Most of it are the gaps and the strips at the edges. Without strips, or with grooves instead of gaps, it is less."),
     };
     let title = say!("{:.0} % of a panel is waste", 100.0 * waste);
-    let text = say!("{} boards on {} × {} mm. {why} Try other numbers under Panelization.", plan.count(), round(mm(size.x)), round(mm(size.y)));
+    let text = say!("{} boards on {} × {} mm. {why} Try other numbers under Panelize.", plan.count(), round(mm(size.x)), round(mm(size.y)));
     Some(Hint::new(Kind::Panel, title, text))
 }
