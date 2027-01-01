@@ -95,6 +95,26 @@ fn a_housing_step_by_step() {
     assert!(d.app().howto().is_none() && seen(&d) == 7 && !d.says("Save as PDF"));
 }
 /// A cable comes last: it is named, and not drawn through what is not there yet.
+/// What the boards look like is drawn beside their bodies. It waits for its step too, and what comes in from above is seen whole.
+#[test]
+fn a_board_waits_for_its_step() {
+    let mut d = Desk::new("howto-boards");
+    d.bring_case();
+    d.instructions();
+    let n = d.order().parts[0].pages.len();
+    assert!(n == 4, "{:?}", d.titles());
+    for k in 0..n {
+        let w = d.app().work().unwrap();
+        assert_eq!(w.drawn.len(), 2);
+        for (i, r) in &w.drawn { let on = w.scene.items[*i].visible; assert!(w.scene.items[r.clone()].iter().all(|q| q.visible == on), "step {}: a board shows before it is there", k + 1); }
+        let on = w.drawn.iter().filter(|q| w.scene.items[q.0].visible).count();
+        assert!(k > 0 || on == 0, "{on} boards at the beginning");
+        let (wide, high) = (f64::from(w.room.w), f64::from(w.room.h));
+        let (b, eye) = (w.scene.bounds(), w.eye());
+        for i in 0..8 { let p = Vec3::new(if i & 1 == 0 { b.min.x } else { b.max.x }, if i & 2 == 0 { b.min.y } else { b.max.y }, if i & 4 == 0 { b.min.z } else { b.max.z }); let (x, y, _) = eye.project(p); assert!(x > 0.0 && y > 0.0 && x < wide && y < high, "step {}: {x:.0} {y:.0} lies outside", k + 1); }
+        d.go("key Right; wait 1500");
+    }
+}
 #[test]
 fn a_cable_comes_last() {
     let mut d = Desk::cabled("howto-cable");

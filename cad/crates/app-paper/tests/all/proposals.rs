@@ -25,7 +25,7 @@ fn nothing_is_missing_and_everything_can_be_read() {
     for (name, b) in parts() {
         let (s, p, d) = made(std::slice::from_ref(&b), &Wish::default());
         let l = p.missing(&s);
-        if name == "hill" { assert_eq!(l.iter().map(|l| l.name.as_str()).collect::<Vec<_>>(), ["A face has a free shape"]); } else { assert!(l.is_empty(), "{name}: {l:#?}"); }
+        if name == "hill" { assert_eq!(l.iter().map(|l| l.name.english()).collect::<Vec<_>>(), ["A face has a free shape"]); } else { assert!(l.is_empty(), "{name}: {l:#?}"); }
         assert!(d.troubles.is_empty(), "{name}: {:?}", d.troubles);
         assert_eq!(d.sizes.iter().filter(|s| s.tight).count(), 0, "{name}: {:?}", d.sizes.iter().filter(|s| s.tight).map(|s| words(&d, s.size)).collect::<Vec<_>>());
         // every text stands free: not on another one, not on a line of the part, inside of the frame

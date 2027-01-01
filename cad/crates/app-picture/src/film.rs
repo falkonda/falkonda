@@ -1,4 +1,5 @@
 //! A film of the part: many pictures, packed as H.264 into an MP4 file, which every phone and every browser plays.
+use ecad_say::{Said, say};
 use crate::clip::Source;
 use crate::letters::Pen;
 use crate::sound::Track;
@@ -21,45 +22,45 @@ pub struct Film { size: (usize, usize), encoder: Encoder, /** Parts of a second 
 
 impl Film {
     /// Width and height have to be even.
-    pub fn new(width: usize, height: usize) -> Result<Self, String> {
+    pub fn new(width: usize, height: usize) -> Result<Self, Said> {
         // finer than 16 looks the same: what is left comes from keeping one colour for four points
         Self::packed(width, height, RATE, 16)
     }
     /// With so many pictures in a second, and as fine as `qp` says: less is finer.
-    pub fn packed(width: usize, height: usize, rate: u32, qp: u8) -> Result<Self, String> {
+    pub fn packed(width: usize, height: usize, rate: u32, qp: u8) -> Result<Self, Said> {
         Self::with_config(EncoderConfig { qp, framerate: rate as f32, gop_size: rate * 2, bframes: 0, preset: Preset::Quality, ..EncoderConfig::new(width, height) }, rate)
     }
     /// For pictures that come while somebody works: quick, and each stays as long as [`Film::add_for`] says, in thousandths of a second.
-    pub fn quick(width: usize, height: usize) -> Result<Self, String> {
+    pub fn quick(width: usize, height: usize) -> Result<Self, Said> {
         Self::with_config(EncoderConfig { qp: 20, framerate: 30.0, gop_size: 150, bframes: 0, preset: Preset::Fast, ..EncoderConfig::new(width, height) }, 1000)
     }
-    fn with_config(c: EncoderConfig, rate: u32) -> Result<Self, String> {
+    fn with_config(c: EncoderConfig, rate: u32) -> Result<Self, Said> {
         let size = (c.width, c.height);
-        Ok(Self { size, encoder: Encoder::new(c).map_err(|e| format!("{e:?}"))?, rate, lasts: vec![], stream: vec![] })
+        Ok(Self { size, encoder: Encoder::new(c).map_err(|e| Said::name(format!("{e:?}")))?, rate, lasts: vec![], stream: vec![] })
     }
     /// Red, green, blue and alpha, from the top.
-    pub fn add(&mut self, rgba: &[u8]) -> Result<(), String> { self.add_for(rgba, 1) }
-    pub fn add_for(&mut self, rgba: &[u8], lasts: u32) -> Result<(), String> {
+    pub fn add(&mut self, rgba: &[u8]) -> Result<(), Said> { self.add_for(rgba, 1) }
+    pub fn add_for(&mut self, rgba: &[u8], lasts: u32) -> Result<(), Said> {
         let f = to_yuv(rgba, self.size.0, self.size.1);
-        self.stream.extend(self.encoder.try_encode(&f).map_err(|e| format!("{e:?}"))?);
+        self.stream.extend(self.encoder.try_encode(&f).map_err(|e| Said::name(format!("{e:?}")))?);
         self.lasts.push(lasts);
         Ok(())
     }
     /// The last picture stays so much longer.
     pub fn hold(&mut self, more: u32) { if let Some(l) = self.lasts.last_mut() { *l += more; } }
     pub fn long(&self) -> f64 { self.lasts.iter().map(|l| f64::from(*l)).sum::<f64>() / f64::from(self.rate) }
-    fn finish(&mut self) -> Result<(), String> { self.stream.extend(self.encoder.try_flush().map_err(|e| format!("{e:?}"))?); Ok(()) }
+    fn finish(&mut self) -> Result<(), Said> { self.stream.extend(self.encoder.try_flush().map_err(|e| Said::name(format!("{e:?}")))?); Ok(()) }
     /// Another one after it, made with the same size and in the same way.
-    pub fn and_then(&mut self, mut next: Self) -> Result<(), String> {
+    pub fn and_then(&mut self, mut next: Self) -> Result<(), Said> {
         self.finish()?;
         next.finish()?;
         self.stream.append(&mut next.stream);
         self.lasts.append(&mut next.lasts);
         Ok(())
     }
-    pub fn file(self) -> Result<Vec<u8>, String> { self.with(None) }
+    pub fn file(self) -> Result<Vec<u8>, Said> { self.with(None) }
     /// The file with sound in it.
-    pub fn with(mut self, sound: Option<&Track>) -> Result<Vec<u8>, String> {
+    pub fn with(mut self, sound: Option<&Track>) -> Result<Vec<u8>, Said> {
         self.finish()?;
         mp4(&self.stream, self.size, self.rate, &self.lasts, sound.filter(|s| !s.units.is_empty()))
     }
@@ -142,7 +143,7 @@ fn heard(t: &Track, long: u32, table: &[u8], at: &[u32]) -> Vec<u8> {
 }
 
 /// The file around the stream (ISO/IEC 14496-12, -14 and -15).
-fn mp4(stream: &[u8], (w, h): (usize, usize), rate: u32, lasts: &[u32], sound: Option<&Track>) -> Result<Vec<u8>, String> {
+fn mp4(stream: &[u8], (w, h): (usize, usize), rate: u32, lasts: &[u32], sound: Option<&Track>) -> Result<Vec<u8>, Said> {
     let pictures = lasts.len();
     let (mut settings, mut more): (Option<&[u8]>, Option<&[u8]>) = (None, None);
     let (mut data, mut sizes, mut whole) = (vec![], vec![], vec![]);
@@ -153,7 +154,7 @@ fn mp4(stream: &[u8], (w, h): (usize, usize), rate: u32, lasts: &[u32], sound: O
             kind @ (1 | 5) => {
                 // a slice whose first block is block 0 begins a picture
                 if p.get(1).is_some_and(|v| v & 0x80 != 0) { sizes.push(0u32); if kind == 5 { whole.push(sizes.len() as u32); } }
-                let size = sizes.last_mut().ok_or("a film without a beginning")?;
+                let size = sizes.last_mut().ok_or(say!("a film without a beginning"))?;
                 *size += 4 + p.len() as u32;
                 data.extend((p.len() as u32).to_be_bytes());
                 data.extend(p);
@@ -161,8 +162,8 @@ fn mp4(stream: &[u8], (w, h): (usize, usize), rate: u32, lasts: &[u32], sound: O
             _ => {}
         }
     }
-    let (s, q) = (settings.ok_or("a film without settings")?, more.ok_or("a film without settings")?);
-    if sizes.len() != pictures || s.len() < 4 { return Err(format!("{} of {pictures} pictures are in the film", sizes.len())); }
+    let (s, q) = (settings.ok_or(say!("a film without settings"))?, more.ok_or(say!("a film without settings"))?);
+    if sizes.len() != pictures || s.len() < 4 { return Err(say!("{} of {pictures} pictures are in the film", sizes.len())); }
     let long: u32 = lasts.iter().sum();
     let mut stays: Vec<[u32; 2]> = vec![];
     for l in lasts { match stays.last_mut() { Some(s) if s[1] == *l => s[0] += 1, _ => stays.push([1, *l]) } }
@@ -228,7 +229,7 @@ pub struct Order {
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Far { pub done: usize, pub of: usize, /** Of everything, 0 to 1. */ pub share: f32, pub left: Option<Duration> }
 #[derive(Default)]
-struct State { /** Of all the work, in rendered pictures. */ share: f32, render: Option<Arc<Render>>, stop: bool, done: usize, file: Option<Result<Vec<u8>, String>> }
+struct State { /** Of all the work, in rendered pictures. */ share: f32, render: Option<Arc<Render>>, stop: bool, done: usize, file: Option<Result<Vec<u8>, Said>> }
 
 /// A film that is being made on its own thread.
 pub struct Turning { state: Arc<Mutex<State>>, of: usize, /** All the work, in rendered pictures. */ work: f32, begin: Instant }
@@ -245,7 +246,7 @@ impl Turning {
         let (mine, of) = (state.clone(), order.plan.pictures().min(order.most.max(1)));
         let work = (0..of).map(|i| weight(order.plan.scene_at(i as f64 / f64::from(RATE)).0, &order.plan)).sum();
         std::thread::spawn(move || {
-            let made = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| film(&order, &mine, &news))).unwrap_or_else(|_| Err("the film broke off".into()));
+            let made = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| film(&order, &mine, &news))).unwrap_or_else(|_| Err(say!("the film broke off")));
             let mut s = lock(&mine);
             (s.render, s.file) = (None, Some(made));
             drop(s);
@@ -264,14 +265,14 @@ impl Turning {
     }
     pub fn cancel(&self) { let mut s = lock(&self.state); s.stop = true; if let Some(r) = &s.render { r.cancel(); } }
     /// The file, once.
-    pub fn file(&self) -> Option<Result<Vec<u8>, String>> { lock(&self.state).file.take() }
+    pub fn file(&self) -> Option<Result<Vec<u8>, Said>> { lock(&self.state).file.take() }
 }
 impl Drop for Turning { fn drop(&mut self) { self.cancel(); } }
 
 /// How much work a picture of this scene is: a clip is there already.
 fn weight(scene: usize, p: &Plan) -> f32 { if p.scenes().get(scene).is_some_and(|s| s.show.is_some()) { 0.02 } else { 1.0 } }
 
-fn film(o: &Order, state: &Mutex<State>, news: &(impl Fn() + Send + Clone + 'static)) -> Result<Vec<u8>, String> {
+fn film(o: &Order, state: &Mutex<State>, news: &(impl Fn() + Send + Clone + 'static)) -> Result<Vec<u8>, Said> {
     let pic = on_paper(&o.pic);
     let (w, h) = (o.size.0 as usize, o.size.1 as usize);
     let mut film = Film::new(w, h)?;
@@ -279,7 +280,7 @@ fn film(o: &Order, state: &Mutex<State>, news: &(impl Fn() + Send + Clone + 'sta
     let pictures = o.plan.pictures().min(o.most.max(1));
     let sound = crate::sound::under(&pic, o.plan.scenes(), pictures as f64 / f64::from(RATE))?;
     let mut clips: HashMap<String, Source> = HashMap::new();
-    for s in o.plan.scenes().iter().filter_map(|s| s.show.as_ref()) { if !clips.contains_key(&s.clip) { let c = pic.reel.clip(&s.clip).ok_or_else(|| format!("the clip {} is not in the project any more: add it again", s.clip))?; clips.insert(s.clip.clone(), Source::open(c, crate::clip::behind(&pic)).map_err(|e| format!("{}: {e}", s.clip))?); } }
+    for s in o.plan.scenes().iter().filter_map(|s| s.show.as_ref()) { if !clips.contains_key(&s.clip) { let c = pic.reel.clip(&s.clip).ok_or_else(|| say!("the clip {} is not in the project any more: add it again", s.clip))?; clips.insert(s.clip.clone(), Source::open(c, crate::clip::behind(&pic)).map_err(|e| say!("{}: {e}", s.clip))?); } }
     let mut pen = Pen::new(o.letters.0, o.letters.1);
     // from one picture to the next only a few things change: the rest stays ready
     let (mut set, bench, mut steady) = (Set::default(), Bench::default(), Steady::default());
@@ -290,7 +291,7 @@ fn film(o: &Order, state: &Mutex<State>, news: &(impl Fn() + Send + Clone + 'sta
     let mut old: Vec<u8> = vec![];
     // the scene that was there last, and its last picture if that is a clip
     let (mut was, mut shown): (usize, Option<Vec<u8>>) = (0, None);
-    let mut lay = |px: &[u8], l: &[Frame], old: &[u8]| -> Result<(), String> { for f in l { let mut px = px.to_vec(); over(&mut px, (w, h), f, old, &mut pen, &pic); film.add(&px)?; } Ok(()) };
+    let mut lay = |px: &[u8], l: &[Frame], old: &[u8]| -> Result<(), Said> { for f in l { let mut px = px.to_vec(); over(&mut px, (w, h), f, old, &mut pen, &pic); film.add(&px)?; } Ok(()) };
     for i in 0..pictures {
         let f = o.plan.at(i as f64 / f64::from(RATE));
         // behind a cut nothing is where it was, and a clip has nothing in common with the part
@@ -301,7 +302,7 @@ fn film(o: &Order, state: &Mutex<State>, news: &(impl Fn() + Send + Clone + 'sta
             if let Some(px) = std::mem::take(&mut steady).end() { lay(&px, &wait, &old)?; (old, wait) = (px, vec![]); }
         }
         if let Some(s) = &f.show {
-            let px = clips.get_mut(&s.clip).ok_or("a clip is missing")?.picture(s, (w, h)).map_err(|e| format!("{}: {e}", s.clip))?;
+            let px = clips.get_mut(&s.clip).ok_or(say!("a clip is missing"))?.picture(s, (w, h)).map_err(|e| say!("{}: {e}", s.clip))?;
             lay(&px, std::slice::from_ref(&f), &old)?;
             shown = Some(px);
             let mut s = lock(state);
@@ -314,18 +315,18 @@ fn film(o: &Order, state: &Mutex<State>, news: &(impl Fn() + Send + Clone + 'sta
         // the same picture again if nothing has moved
         if !wait.last().is_some_and(|q| (q.stand, &q.places, q.sharp, q.turn) == (f.stand, &f.places, f.sharp, f.turn)) {
             (set.turn, set.floor) = (f.turn, f.floor);
-            let scene = set.update(&posed(&o.things, &f), &tuned(&pic, &f), f.stand).map_err(|e| e.to_string())?;
+            let scene = set.update(&posed(&o.things, &f), &tuned(&pic, &f), f.stand).map_err(|e| Said::name(e.to_string()))?;
             let ((tell, told), other) = (std::sync::mpsc::channel(), news.clone());
-            let render = Arc::new(bench.render(scene, &look, move || { let _ = tell.send(()); other(); }).map_err(|e| e.to_string())?);
-            { let mut s = lock(state); if s.stop { render.cancel(); return Err("stopped".into()); } s.render = Some(render.clone()); }
+            let render = Arc::new(bench.render(scene, &look, move || { let _ = tell.send(()); other(); }).map_err(|e| Said::name(e.to_string()))?);
+            { let mut s = lock(state); if s.stop { render.cancel(); return Err(Said::same("stopped")); } s.render = Some(render.clone()); }
             while !render.is_finished() { let _ = told.recv_timeout(Duration::from_millis(200)); }
-            let picture = render.picture().ok_or_else(|| render.progress().error.map_or("a picture is missing".into(), |e| e.to_string()))?;
-            if let Some(px) = steady.add(&picture, &finished(&picture, &pic)).map_err(|e| e.to_string())? { lay(&px, &wait, &old)?; }
+            let picture = render.picture().ok_or_else(|| render.progress().error.map_or(say!("a picture is missing"), |e| e.to_string().into()))?;
+            if let Some(px) = steady.add(&picture, &finished(&picture, &pic)).map_err(|e| Said::name(e.to_string()))? { lay(&px, &wait, &old)?; }
             wait.clear();
         }
         wait.push(f);
         let mut s = lock(state);
-        if s.stop { return Err("stopped".into()); }
+        if s.stop { return Err(Said::same("stopped")); }
         (s.render, s.done, s.share) = (None, s.done + 1, s.share + 1.0);
         drop(s);
         news();

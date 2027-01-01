@@ -81,7 +81,7 @@ fn what_cannot_hold_is_refused() {
     let two = a.add(Kind::Turning.between(on(l, 50.0, 0.0, 0.0), on(r, 0.0, 0.0, 0.0)).name("Two")).unwrap().id;
     let before = a.clone();
     let e = a.add(Kind::Turning.between(on(g, 100.0, 0.0, 0.0), on(r, 40.0, 0.0, 0.0)).name("Three")).unwrap_err();
-    assert_eq!((e.why.as_str(), &e.joints[..2]), ("“Three” cannot hold together with “One” and “Two”: they miss each other by 10 mm.", &[one, two][..]));
+    assert_eq!((e.why.english(), &e.joints[..2]), ("“Three” cannot hold together with “One” and “Two”: they miss each other by 10 mm.", &[one, two][..]));
     assert_eq!(a, before, "nothing has changed");
     // what makes no sense at all
     let same = a.add(Kind::Turning.between(on(l, 0.0, 0.0, 0.0), on(l, 9.0, 0.0, 0.0))).unwrap_err();
@@ -111,7 +111,7 @@ fn bolt_circles_and_given_angles() {
     a.set_world(disc, turned(Z, 50.0, 3.0, 0.0, 9.0)).unwrap();
     let (p, q) = (on(hub, 0.0, 0.0, 0.0).from(Taken::Bolts { circle: 40.0, n: 6 }), on(disc, 0.0, 0.0, 0.0).from(Taken::Bolts { circle: 40.0, n: 6 }));
     let g = a.guess(&p, &q);
-    assert_eq!((g[0].ask.kind, g[0].why.as_str()), (Kind::Rigid, "Both have 6 holes on a circle of 40 mm: they are bolted together."));
+    assert_eq!((g[0].ask.kind, g[0].why.english()), (Kind::Rigid, "Both have 6 holes on a circle of 40 mm: they are bolted together."));
     let r = a.add(g[0].ask.clone()).unwrap();
     near(a.joint(r.id).unwrap().start, 60.0, 1e-9, "the next hole");
     near(r.fits[0].turn, 10.0, 1e-9, "only ten degrees");
@@ -153,7 +153,7 @@ fn guesses_go_by_what_was_picked() {
         (Edge, Edge, Kind::Turning),
     ] {
         let g = guess(&a, x, y);
-        assert_eq!(g[0].ask.kind, kind, "{x:?} on {y:?}: {}", g[0].why);
+        assert_eq!(g[0].ask.kind, kind, "{x:?} on {y:?}: {}", g[0].why.english());
     }
     assert!(guess(&a, Flat, Flat).iter().any(|g| g.ask.kind == Kind::Flat));
     // the slot stands and the pin moves in it, whichever was picked first
@@ -163,7 +163,7 @@ fn guesses_go_by_what_was_picked() {
     // there is always one, the best first, each kind once, and every one of them can be added
     for x in all { for y in all {
         let g = guess(&a, x, y);
-        assert!(!g.is_empty() && g.windows(2).all(|w| w[0].sure >= w[1].sure) && g.iter().all(|g| g.why.ends_with('.') && (0.0..=1.0).contains(&g.sure)));
+        assert!(!g.is_empty() && g.windows(2).all(|w| w[0].sure >= w[1].sure) && g.iter().all(|g| g.why.ends_with(".") && (0.0..=1.0).contains(&g.sure)));
         for (i, one) in g.iter().enumerate() {
             assert!(g[..i].iter().all(|o| std::mem::discriminant(&o.ask.kind) != std::mem::discriminant(&one.ask.kind)));
             let mut b = a.clone();
@@ -174,5 +174,5 @@ fn guesses_go_by_what_was_picked() {
     // a second hinge on the line of the first
     a.add(Kind::Turning.between(on(p, 0.0, 0.0, 0.0), on(q, 0.0, 0.0, 0.0)).name("Upper hinge")).unwrap();
     let g = a.guess(&on(p, 0.0, 0.0, 80.0).from(Flat), &on(q, 0.0, 0.0, 80.0).from(Flat));
-    assert_eq!((g[0].ask.kind, g[0].why.as_str()), (Kind::Turning, "It is on one line with “Upper hinge”, which already joins these two."));
+    assert_eq!((g[0].ask.kind, g[0].why.english()), (Kind::Turning, "It is on one line with “Upper hinge”, which already joins these two."));
 }

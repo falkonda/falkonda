@@ -15,7 +15,7 @@ fn pipe(p: &mut Part, on: On, d: f64, h: f64, result: Blend) -> u32 { p.add(Does
 fn built(p: &Part) -> Built { Engine::default().build(p, &Order::default()).unwrap() }
 fn faces(b: &Built, f: impl Fn(&FaceInfo) -> bool) -> Vec<Face> { b.bodies.iter().flat_map(|s| s.body.faces().unwrap().iter().zip(s.faces.iter()).filter(|x| f(x.0)).map(|x| *x.1).collect::<Vec<_>>()).collect() }
 fn curved(f: &FaceInfo) -> bool { !matches!(f.kind, FaceKind::Flat { .. }) }
-fn why(p: &Part) -> String { let b = built(p); let Is::Fails(f) = &b.steps.last().unwrap().is else { panic!("it works") }; f.why.clone() }
+fn why(p: &Part) -> String { let b = built(p); let Is::Fails(f) = &b.steps.last().unwrap().is else { panic!("it works") }; f.why.english().to_string() }
 fn lines(of: u32) -> Party { Party { of, ..Default::default() } }
 fn skin(faces: Vec<Face>) -> Party { Party { faces, ..Default::default() } }
 fn plane(on: On) -> Party { Party { by: Some(on), ..Default::default() } }

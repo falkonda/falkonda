@@ -1,17 +1,20 @@
 //! Asks for a place on the disk. The dialog is the one of the desktop, so it knows its bookmarks and drives.
+use ecad_say::{Said, say};
 use crate::app::App;
 use crate::files::END;
 use crate::kit::act;
 use std::path::{Path, PathBuf};
 
 /// What to ask for.
-struct Ask { title: String, /** For saving: the name it begins with. */ name: Option<String>, /** What a kind of file is called, and how it ends. */ kinds: Vec<(String, Vec<String>)>, folder: Option<PathBuf> }
+struct Ask { title: Said, /** For saving: the name it begins with. */ name: Option<String>, /** What a kind of file is called, and how it ends. */ kinds: Vec<(Said, Vec<String>)>, folder: Option<PathBuf> }
 
 fn ask(a: &mut App, q: Ask, then: impl FnOnce(&mut App, PathBuf) + Send + 'static) {
     if std::mem::replace(&mut a.asking, true) { return; }
-    let (wants, unseen) = (q.name.clone(), a.unseen);
+    let (wants, unseen, speaks) = (q.name.clone(), a.unseen, app_ui::tongue::language());
     a.worker.later(move |_| {
-        let r = if unseen { Err("nobody is there to answer".into()) } else { system::ask(&q) };
+        // the words of the dialog are looked up on this thread
+        app_ui::tongue::speak(speaks);
+        let r = if unseen { Err(say!("nobody is there to answer")) } else { system::ask(&q).map_err(Said::from) };
         move |a: &mut App| {
             a.asking = false;
             match r {
@@ -20,13 +23,13 @@ fn ask(a: &mut App, q: Ask, then: impl FnOnce(&mut App, PathBuf) + Send + 'stati
                 // no dialog at all: saving still works, and says where to
                 Err(e) => match wants {
                     Some(n) => { let p = free(&home().join(n)); then(a, p); }
-                    None => a.tell(&format!("The file dialog of this desktop does not answer: {e}"), None),
+                    None => a.tell(&say!("The file dialog of this desktop does not answer: {e}"), None),
                 },
             }
         }
     });
 }
-pub fn save(a: &mut App, title: &str, name: &str, kind: (&str, &str), then: impl FnOnce(&mut App, PathBuf) + Send + 'static) {
+pub fn save(a: &mut App, title: Said, name: Said, kind: (impl Into<Said>, &str), then: impl FnOnce(&mut App, PathBuf) + Send + 'static) {
     let folder = a.set.folder.clone();
     ask(a, Ask { title: title.into(), name: Some(name.into()), kinds: vec![(kind.0.into(), vec![kind.1.into()])], folder: (!folder.is_empty()).then(|| folder.into()) }, move |a, p| {
         if let Some(d) = p.parent() { a.set.folder = d.to_string_lossy().into_owned(); a.keep_settings(); }
@@ -36,48 +39,48 @@ pub fn save(a: &mut App, title: &str, name: &str, kind: (&str, &str), then: impl
 
 /// Asks for the program of a processor, first in this folder.
 pub fn program(a: &mut App, chip: &str, folder: Option<PathBuf>, then: impl FnOnce(&mut App, PathBuf) + Send + 'static) {
-    ask(a, Ask { title: format!("Program for {chip}"), name: None, kinds: vec![("Programs".into(), ["elf", "hex", "bin", "uf2", "py"].map(String::from).to_vec())], folder }, then);
+    ask(a, Ask { title: say!("Program for {chip}"), name: None, kinds: vec![(say!("Programs"), ["elf", "hex", "bin", "uf2", "py"].map(String::from).to_vec())], folder }, then);
 }
 
 /// Asks for a photo.
 pub fn photo(a: &mut App, then: impl FnOnce(&mut App, PathBuf) + Send + 'static) {
     let folder = a.set.folder.clone();
-    ask(a, Ask { title: "Choose a photo".into(), name: None, kinds: vec![("Photos".into(), crate::files::PHOTOS.map(String::from).to_vec())], folder: (!folder.is_empty()).then(|| folder.into()) }, then);
+    ask(a, Ask { title: say!("Choose a photo"), name: None, kinds: vec![(say!("Photos"), crate::files::PHOTOS.map(String::from).to_vec())], folder: (!folder.is_empty()).then(|| folder.into()) }, then);
 }
 
 /// Asks for a drawing that goes into a sketch.
 pub fn drawing(a: &mut App, then: impl FnOnce(&mut App, PathBuf) + Send + 'static) {
     let folder = a.set.folder.clone();
-    ask(a, Ask { title: "Choose a drawing".into(), name: None, kinds: vec![("Drawings".into(), app_bring::Kind::ENDS.map(String::from).to_vec())], folder: (!folder.is_empty()).then(|| folder.into()) }, then);
+    ask(a, Ask { title: say!("Choose a drawing"), name: None, kinds: vec![(say!("Drawings"), ["dxf", "dwg", "svg"].map(String::from).to_vec())], folder: (!folder.is_empty()).then(|| folder.into()) }, then);
 }
 
 /// Asks for a picture to draw over.
 pub fn base(a: &mut App, then: impl FnOnce(&mut App, PathBuf) + Send + 'static) {
     let folder = a.set.folder.clone();
-    ask(a, Ask { title: "Choose a picture".into(), name: None, kinds: vec![("Pictures".into(), crate::base::ENDS.map(String::from).to_vec())], folder: (!folder.is_empty()).then(|| folder.into()) }, then);
+    ask(a, Ask { title: say!("Choose a picture"), name: None, kinds: vec![(say!("Pictures"), crate::base::ENDS.map(String::from).to_vec())], folder: (!folder.is_empty()).then(|| folder.into()) }, then);
 }
 
 /// Asks for a film or a picture that becomes a scene.
 pub fn clip(a: &mut App, then: impl FnOnce(&mut App, PathBuf) + Send + 'static) {
     let folder = a.set.folder.clone();
-    ask(a, Ask { title: "Choose a video or a picture".into(), name: None, kinds: vec![("Videos and pictures".into(), app_picture::clip::ENDS.map(String::from).to_vec())], folder: (!folder.is_empty()).then(|| folder.into()) }, then);
+    ask(a, Ask { title: say!("Choose a video or a picture"), name: None, kinds: vec![(say!("Videos and pictures"), app_picture::clip::ENDS.map(String::from).to_vec())], folder: (!folder.is_empty()).then(|| folder.into()) }, then);
 }
 const SOUNDS: [&str; 4] = ["mp3", "wav", "m4a", "aac"];
 /// Asks for a recording.
 pub fn voice(a: &mut App, then: impl FnOnce(&mut App, PathBuf) + Send + 'static) {
     let folder = a.set.folder.clone();
-    ask(a, Ask { title: "Choose a recording".into(), name: None, kinds: vec![("Sound, or a video with it".into(), SOUNDS.iter().chain(&["mp4", "mov"]).map(|s| (*s).to_string()).collect())], folder: (!folder.is_empty()).then(|| folder.into()) }, then);
+    ask(a, Ask { title: say!("Choose a recording"), name: None, kinds: vec![(say!("Sound, or a video with it"), SOUNDS.iter().chain(&["mp4", "mov"]).map(|s| (*s).to_string()).collect())], folder: (!folder.is_empty()).then(|| folder.into()) }, then);
 }
 /// Asks for the sign of a company.
 pub fn logo(a: &mut App, then: impl FnOnce(&mut App, PathBuf) + Send + 'static) {
     let folder = a.set.folder.clone();
-    ask(a, Ask { title: "Choose the logo".into(), name: None, kinds: vec![("Pictures and drawings".into(), crate::base::ENDS.iter().chain(&app_bring::Kind::ENDS).map(|e| e.to_string()).collect())], folder: (!folder.is_empty()).then(|| folder.into()) }, then);
+    ask(a, Ask { title: say!("Choose the logo"), name: None, kinds: vec![(say!("Pictures and drawings"), crate::base::ENDS.iter().chain(&app_bring::Kind::ENDS).map(|e| e.to_string()).collect())], folder: (!folder.is_empty()).then(|| folder.into()) }, then);
 }
 
 /// Asks for music.
 pub fn music(a: &mut App, then: impl FnOnce(&mut App, PathBuf) + Send + 'static) {
     let folder = a.set.folder.clone();
-    ask(a, Ask { title: "Choose your music".into(), name: None, kinds: vec![("Music".into(), SOUNDS.map(String::from).to_vec())], folder: (!folder.is_empty()).then(|| folder.into()) }, then);
+    ask(a, Ask { title: say!("Choose your music"), name: None, kinds: vec![(say!("Music"), SOUNDS.map(String::from).to_vec())], folder: (!folder.is_empty()).then(|| folder.into()) }, then);
 }
 
 fn home() -> PathBuf {
@@ -93,16 +96,16 @@ fn free(p: &Path) -> PathBuf {
 
 impl App {
     pub fn save_as(&mut self) {
-        if self.works.is_empty() { self.tell("Nothing is open", None); return; }
-        let name = format!("{}.{END}", crate::files::safe(if self.file.name.is_empty() { &self.works[0].part.name } else { &self.file.name }));
-        save(self, "Save as", &name, ("Project", END), |a, p| a.save_to(p));
+        if self.works.is_empty() { self.tell(say!("Nothing is open"), None); return; }
+        let name = format!("{}.{END}", crate::files::safe(if self.file.name.is_empty() { Said::from(&self.works[0].part.name) } else { Said::from(&self.file.name) }));
+        save(self, say!("Save as"), Said::from(&name), (say!("Project"), END), |a, p| a.save_to(p));
     }
     pub fn open_dialog(&mut self) {
         let guests = self.maker().map_or(vec![], |m| m.ends());
         let s = |l: &[&str]| l.iter().map(|x| (*x).to_string()).collect::<Vec<_>>();
         let folder = self.set.folder.clone();
-        let boards = (!self.has_parts()).then(|| vec![("Circuit boards".to_string(), guests.clone())]);
-        ask(self, Ask { title: "Open".into(), name: None, kinds: boards.unwrap_or_else(|| vec![("Everything it can open".into(), [s(&[END, "f3d", "f3z", "sldprt", "sldasm", "step", "stp", "p21", "dxf", "svg", "stl", "3mf", "obj", "ply", "png", "jpg", "jpeg", app_board::END]), guests].concat()), ("Projects".into(), s(&[END])), ("Circuit boards of KiCad".into(), s(&[app_board::END])), ("Fusion 360".into(), s(&["f3d", "f3z"])), ("SolidWorks".into(), s(&["sldprt", "sldasm"])), ("STEP".into(), s(&["step", "stp", "p21"])), ("Meshes".into(), s(&app_mesh::Kind::ENDS)), ("Drawings".into(), s(&app_bring::Kind::ENDS))]), folder: (!folder.is_empty()).then(|| folder.into()) }, |a, p| a.open_path(p));
+        let boards = (!self.has_parts()).then(|| vec![(say!("Circuit boards"), guests.clone())]);
+        ask(self, Ask { title: say!("Open"), name: None, kinds: boards.unwrap_or_else(|| vec![(say!("Everything it can open"), [s(&[END, "f3d", "f3z", "sldprt", "sldasm", "fcstd", "igs", "iges", "dwg", "3dm", "x_t", "x_b", "sat", "sab", "step", "stp", "p21", "dxf", "svg", "stl", "3mf", "obj", "ply", "png", "jpg", "jpeg", app_board::END]), guests].concat()), (say!("Projects"), s(&[END])), (say!("Circuit boards of KiCad"), s(&[app_board::END])), (say!("Fusion 360"), s(&["f3d", "f3z"])), (say!("SolidWorks"), s(&["sldprt", "sldasm"])), ("STEP".into(), s(&["step", "stp", "p21"])), (Said::same("FreeCAD"), s(&["fcstd"])), ("IGES".into(), s(&["igs", "iges"])), (Said::same("Rhino, Parasolid, ACIS"), s(&["3dm", "x_t", "x_b", "xmt_txt", "xmt_bin", "sat", "sab"])), (say!("Meshes"), s(&app_mesh::Kind::ENDS)), (say!("Drawings"), s(&["dxf", "dwg", "svg"]))]), folder: (!folder.is_empty()).then(|| folder.into()) }, |a, p| a.open_path(p));
     }
     /// Asks for a circuit board and makes a case around it.
     pub fn board_dialog(&mut self) { self.ask_board(|a, p| a.bring_board(p)); }
@@ -110,20 +113,20 @@ impl App {
     pub fn board_project(&mut self) { self.ask_board(|a, p| a.bring_board_to(p, true)); }
     pub fn ask_board(&mut self, then: impl FnOnce(&mut App, PathBuf) + Send + 'static) {
         let folder = self.set.folder.clone();
-        ask(self, Ask { title: "Choose a circuit board".into(), name: None, kinds: vec![("Circuit boards of KiCad".into(), vec![app_board::END.into()])], folder: (!folder.is_empty()).then(|| folder.into()) }, then);
+        ask(self, Ask { title: say!("Choose a circuit board"), name: None, kinds: vec![(say!("Circuit boards of KiCad"), vec![app_board::END.into()])], folder: (!folder.is_empty()).then(|| folder.into()) }, then);
     }
     pub fn open_folder(&mut self, p: &Path) { self.show_place(p.to_path_buf(), false); }
     /// Opens a page of the web in the browser.
     pub fn open_page(&mut self, url: &str) {
         if self.unseen { return; }
         let u = url.to_string();
-        self.worker.later(move |_| { let r = system::show(Path::new(&u), false); move |a: &mut App| if let Err(e) = r { a.tell(&format!("The page cannot be opened: {e}"), Some(("Copy its address", act(move |a| a.clip = Some(u.clone()))))); } });
+        self.worker.later(move |_| { let r = system::show(Path::new(&u), false); move |a: &mut App| if let Err(e) = r { a.tell(&say!("The page cannot be opened: {e}"), Some((say!("Copy its address"), act(move |a| a.clip = Some(u.clone()))))); } });
     }
     /// Opens the folder a file lies in, with the file picked.
     pub fn show_file(&mut self, p: &Path) { self.show_place(p.to_path_buf(), true); }
     fn show_place(&mut self, p: PathBuf, file: bool) {
         if self.unseen { return; }
-        self.worker.later(move |_| { let r = system::show(&p, file); move |a: &mut App| if let Err(e) = r { let q = p.clone(); a.tell(&format!("The folder cannot be shown: {e}"), Some(("Copy its path", act(move |a| a.clip = Some(q.to_string_lossy().into_owned()))))); } });
+        self.worker.later(move |_| { let r = system::show(&p, file); move |a: &mut App| if let Err(e) = r { let q = p.clone(); a.tell(&say!("The folder cannot be shown: {e}"), Some((say!("Copy its path"), act(move |a| a.clip = Some(q.to_string_lossy().into_owned()))))); } });
     }
 }
 
@@ -149,6 +152,7 @@ fn to_uri(p: &Path) -> String {
 #[cfg(target_os = "linux")]
 mod system {
     use super::Ask;
+    use ecad_say::word;
     use std::collections::HashMap;
     use std::path::{Path, PathBuf};
     use std::process::{Command, Stdio};
@@ -168,7 +172,7 @@ mod system {
         let mut answers = request.receive_signal("Response")?;
         // the patterns tell capitals apart, people do not
         let glob = |e: &String| format!("*.{}", e.chars().map(|c| if c.is_alphabetic() { format!("[{}{}]", c.to_lowercase(), c.to_uppercase()) } else { c.to_string() }).collect::<String>());
-        let kinds: Vec<(String, Vec<(u32, String)>)> = q.kinds.iter().map(|(n, l)| (n.clone(), l.iter().map(|e| (0, glob(e))).collect())).collect();
+        let kinds: Vec<(String, Vec<(u32, String)>)> = q.kinds.iter().map(|(n, l)| (app_ui::tongue::shown(n), l.iter().map(|e| (0, glob(e))).collect())).collect();
         let mut o: HashMap<&str, Value<'_>> = HashMap::new();
         o.insert("handle_token", Value::from(token.as_str()));
         o.insert("modal", Value::from(true));
@@ -176,7 +180,7 @@ mod system {
         if let Some(n) = &q.name { o.insert("current_name", Value::from(n.as_str())); }
         if let Some(d) = q.folder.as_ref().filter(|d| d.is_dir()) { let mut b = d.to_string_lossy().into_owned().into_bytes(); b.push(0); o.insert("current_folder", Value::from(b)); }
         let chooser = Proxy::new(&c, WHO, WHERE, "org.freedesktop.portal.FileChooser")?;
-        let _: OwnedObjectPath = chooser.call(if q.name.is_some() { "SaveFile" } else { "OpenFile" }, &("", q.title.as_str(), o))?;
+        let _: OwnedObjectPath = chooser.call(if q.name.is_some() { "SaveFile" } else { "OpenFile" }, &("", app_ui::tongue::shown(&q.title).as_str(), o))?;
         let Some(m) = answers.next() else { return Ok(None) };
         let (code, mut data): (u32, HashMap<String, OwnedValue>) = m.body().deserialize()?;
         if code != 0 { return Ok(None); }
@@ -188,7 +192,7 @@ mod system {
         if file && picked(p).is_ok() { return Ok(()); }
         let d = if file { p.parent().unwrap_or(p) } else { p };
         let s = Command::new("xdg-open").env_remove(crate::sleeper::HIDE).arg(d).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status().map_err(|e| e.to_string())?;
-        if s.success() { Ok(()) } else { Err("no program for folders answers".into()) }
+        if s.success() { Ok(()) } else { Err(word!("no program for folders answers").to_string()) }
     }
     fn picked(p: &Path) -> zbus::Result<()> {
         let c = Connection::session()?;
@@ -199,23 +203,24 @@ mod system {
 #[cfg(not(target_os = "linux"))]
 mod system {
     use super::Ask;
+    use ecad_say::Said;
     use std::path::{Path, PathBuf};
     /// The one of Windows runs on the thread that asks, that of a Mac on the one of the window. They give nothing when they are cancelled.
     #[cfg(any(windows, target_os = "macos"))]
     pub fn ask(q: &Ask) -> Result<Option<PathBuf>, String> {
-        let mut d = rfd::FileDialog::new().set_title(&q.title);
-        for (name, ends) in &q.kinds { d = d.add_filter(name, ends); }
+        let mut d = rfd::FileDialog::new().set_title(app_ui::tongue::shown(&q.title));
+        for (name, ends) in &q.kinds { d = d.add_filter(app_ui::tongue::shown(name), ends); }
         if let Some(f) = q.folder.as_ref().filter(|f| f.is_dir()) { d = d.set_directory(f); }
         Ok(match &q.name { Some(n) => d.set_file_name(n).save_file(), None => d.pick_file() })
     }
     #[cfg(not(any(windows, target_os = "macos")))]
-    pub fn ask(_: &Ask) -> Result<Option<PathBuf>, String> { Err("it is not built yet for this system".into()) }
-    pub fn show(p: &Path, file: bool) -> Result<(), String> {
+    pub fn ask(_: &Ask) -> Result<Option<PathBuf>, Said> { Err(ecad_say::say!("it is not built yet for this system")) }
+    pub fn show(p: &Path, file: bool) -> Result<(), Said> {
         // the file manager of Windows opens a folder instead of a page whose address has a "?" in it
-        if cfg!(windows) && p.to_str().is_some_and(|u| u.starts_with("https://")) { return std::process::Command::new("rundll32").arg("url.dll,FileProtocolHandler").arg(p).spawn().map(|_| ()).map_err(|e| e.to_string()); }
+        if cfg!(windows) && p.to_str().is_some_and(|u| u.starts_with("https://")) { return std::process::Command::new("rundll32").arg("url.dll,FileProtocolHandler").arg(p).spawn().map(|_| ()).map_err(|e| Said::name(e.to_string())); }
         let mut c = std::process::Command::new(if cfg!(windows) { "explorer" } else { "open" });
         if file && cfg!(windows) { c.arg(format!("/select,{}", p.display())); } else if file && cfg!(target_os = "macos") { c.arg("-R").arg(p); } else { c.arg(if file { p.parent().unwrap_or(p) } else { p }); }
-        c.spawn().map(|_| ()).map_err(|e| e.to_string())
+        c.spawn().map(|_| ()).map_err(|e| Said::name(e.to_string()))
     }
 }
 

@@ -1,4 +1,5 @@
 //! The steps of the part, and below them its bodies, parameters and planes.
+use ecad_say::{Said, say};
 use super::V;
 use crate::about;
 use crate::app::*;
@@ -17,7 +18,7 @@ use std::rc::Rc;
 
 /// A step that is dragged to another place.
 #[derive(Clone, Debug)]
-pub struct StepDrag { pub id: u32, from: usize, pub to: usize, why: Option<String>, first: usize, now: usize }
+pub struct StepDrag { pub id: u32, from: usize, pub to: usize, why: Option<Said>, first: usize, now: usize }
 
 const ROW: f32 = 32.0;
 
@@ -35,9 +36,9 @@ pub fn panel(v: &mut V<'_>) -> El {
     if let Some(q) = &w.asm { return crate::asm::left::panel(v, q); }
     if a.script { return super::script::panel(v, w); }
     let mut e = col().id("left").scroll().pads(0.0, 0.0, 16.0, 0.0);
-    e = e.kid(row().min_h(40.0).pads(6.0, 10.0, 6.0, 16.0).gap(2.0).kid(line("Steps", size(16.0).weight(600), t.ink).grow(1.0))
+    e = e.kid(row().min_h(40.0).pads(6.0, 10.0, 6.0, 16.0).gap(2.0).kid(line(say!("Steps"), size(16.0).weight(600), t.ink).grow(1.0))
         .kid(play(v, w)).kid(flip(v)));
-    if w.part.steps.is_empty() { e = e.kid(para("Every tool you use becomes a step here. You can change any of them later.", body(), t.ink3).margin(2.0, 16.0, 12.0, 16.0)); }
+    if w.part.steps.is_empty() { e = e.kid(para(say!("Every tool you use becomes a step here. You can change any of them later."), body(), t.ink3).margin(2.0, 16.0, 12.0, 16.0)); }
     else { e = e.kid(steps(v, w)); }
     if w.shown.len() > 1 { e = e.kid(bodies(v, w)); }
     if !w.part.steps.is_empty() || !w.part.params.is_empty() { e = e.kid(params(v, w)); }
@@ -48,19 +49,19 @@ pub fn panel(v: &mut V<'_>) -> El {
 pub fn play(v: &V<'_>, w: &Work) -> El {
     if w.part.steps.is_empty() { return row(); }
     let on = w.film.is_some();
-    off(ib_small(v.t, if on { "halt" } else { "play" }, false, act(|a| a.play(2600.0))).tip(if on { "Stop" } else { "Watch it being built" }, "", ""), !on && !w.can_play())
+    off(ib_small(v.t, if on { "halt" } else { "play" }, false, act(|a| a.play(2600.0))).tip(if on { say!("Stop") } else { say!("Watch it being built") }, "", ""), !on && !w.can_play())
 }
 /// From the list of steps to the script and back.
 pub fn flip(v: &V<'_>) -> El {
     let on = v.a.script;
-    ib_small(v.t, "script", on, act(move |a| if on { a.script = false; a.sized(); } else { a.show_script(true); })).id("flip").tip(if on { "Back to the list" } else { "Show it as a script" }, "", if on { "" } else { "The same steps as text. Both stay in step." })
+    ib_small(v.t, "script", on, act(move |a| if on { a.script = false; a.sized(); } else { a.show_script(true); })).id("flip").tip(if on { say!("Back to the list") } else { say!("Show it as a script") }, "", if on { Said::default() } else { say!("The same steps as text. Both stay in step.") })
 }
 
 /// The field a name is typed into, wherever that is.
 pub fn naming(v: &V<'_>) -> El {
     let t = v.t;
     let Some(n) = &v.a.naming else { return row() };
-    field(Field { text: n.first.clone(), hint: String::new(), ty: body(), color: t.ink, hint_color: t.ink3, mark: t.blue_soft, put: Put::Start, change: Some(Rc::new(|s| act(move |a| { if let Some(n) = &mut a.naming { n.now = s.clone(); } a.still = true; }))), enter: Some(Rc::new(|s| act(move |a| a.named_by_enter(s.clone())))), leave: Some(Rc::new(|s| act(move |a| { let new = a.naming.as_ref().is_some_and(|n| n.what == Named::Project(None)); a.named(!new, Some(s.clone())); }))), cancel: Some(act(|a| a.named(false, None))) })
+    field(Field { text: n.first.clone(), hint: Said::default(), ty: body(), color: t.ink, hint_color: t.ink3, mark: t.blue_soft, put: Put::Start, change: Some(Rc::new(|s| act(move |a| { if let Some(n) = &mut a.naming { n.now = s.clone(); } a.still = true; }))), enter: Some(Rc::new(|s| act(move |a| a.named_by_enter(s.clone())))), leave: Some(Rc::new(|s| act(move |a| { let new = a.naming.as_ref().is_some_and(|n| n.what == Named::Project(None)); a.named(!new, Some(s.clone())); }))), cancel: Some(act(|a| a.named(false, None))) })
         .id("naming").h(26.0).pad(7.0, 0.0).round(R1).fill(t.field).ring(1.5, t.blue).grow(1.0)
 }
 
@@ -96,7 +97,7 @@ fn drop_mark(t: T, d: &StepDrag) -> El {
 fn main_numbers(v: &V<'_>, w: &Work, s: &Step, ink: Color) -> Vec<El> {
     let a = v.a;
     let blue = |n: &N| if let N::Doc(at) = n && w.part.tied(at) { v.t.blue_ink } else { ink };
-    let show = |n: N, say: Option<&dyn Fn(f64) -> String>| quiet(a.num_as(n.clone(), "step", How::Plain, say, blue(&n)), v);
+    let show = |n: N, say: Option<&dyn Fn(f64) -> Said>| quiet(a.num_as(n.clone(), "step", How::Plain, say, blue(&n)), v);
     match &s.does {
         Does::Hole(h) if h.fit != Fit::Plain => { let many = match &h.circle { Some(_) => None, None => Some(if h.of == 0 { h.spots.len() } else { w.taken(h).iter().filter(|d| d.2).count() }) }; let screw = h.screw.clone(); let pale = if ink == v.t.ink { v.t.ink3 } else { ink }; let kind = text(format!("× {screw}"), mid().even()).ink(pale); match many { None => vec![show(N::Doc(At::Step(s.id, app_doc::Key::new("n"))), None).margin(0.0, -10.0, 0.0, 0.0), kind.margin(0.0, 7.0, 0.0, 0.0)], Some(k) if k > 1 => vec![row().gap(4.0).margin(0.0, 7.0, 0.0, 0.0).kid(text(k.to_string(), mid().even()).ink(ink)).kid(kind)], Some(_) => vec![text(screw, mid()).ink(ink).margin(0.0, 7.0, 0.0, 0.0)] } }
         Does::Chamfer(c) if c.other.is_some() || c.angle.is_some() => { let second = if c.angle.is_some() { "angle" } else { "r2" }; let n = |k: &'static str| show(N::Doc(At::Step(s.id, app_doc::Key::new(k))), None); vec![n("r").margin(0.0, -7.0, 0.0, 0.0), text("×", mid().even()).ink(if ink == v.t.ink { v.t.ink3 } else { ink }), n(second).margin(0.0, 0.0, 0.0, -7.0)] }
@@ -136,7 +137,7 @@ fn step_row(v: &mut V<'_>, w: &Work, s: &Step, i: usize, on: bool, from: bool, o
     let mut e = row().id(("step", id)).min_h(ROW).pads(0.0, 5.0, 0.0, 8.0).gap(7.0).round(R2).cursor(Cursor::Hand)
         .kid(row().size(22.0, 22.0).justify(Put::Center).kid(icon(s.icon(), 19.0).ink(if s.off || waits { t.ink3 } else { t.ink2 }))).kid(name);
     if bad { e = e.kid(icon("stop", 16.0).ink(t.red)); }
-    if waits { e = e.kid(icon("wait", 16.0).ink(t.ink3).tip(match is { Some(Is::Waits(k)) => format!("Waits for {}", w.part.step(*k).map_or("a step that is gone", |s| &s.name)), _ => String::new() }, "", "")); }
+    if waits { e = e.kid(icon("wait", 16.0).ink(t.ink3).tip(match is { Some(Is::Waits(k)) => say!("Waits for {}", w.part.step(*k).map_or(say!("a step that is gone"), |s| Said::name(s.name.clone()))), _ => Said::default() }, "", "")); }
     if s.off { e = e.kid(icon("eyeoff", 16.0).ink(t.ink3)); }
     if !s.note.is_empty() { e = e.kid(icon("note", 16.0).ink(t.ink3).tip(s.note.clone(), "", "")); }
     e = e.kids(main_numbers(v, w, s, if s.off || waits { t.ink3 } else { t.ink }));
@@ -183,13 +184,13 @@ fn now_bar(t: T, now: usize, n: usize) -> El {
         b.fill(rect(k.r.x + 6.0, y, k.r.w - 12.0, 2.0), 1.0, if on { t.blue } else { t.line });
         let g = rect(k.r.mid().x - 17.0, y - 3.0, 34.0, 8.0);
         b.panel(g, 4.0, t.case, 1.5, if on { t.blue } else { t.ink3 });
-    }).id("now").h(13.0).cursor(Cursor::SlideUp).tip(if live { format!("Built up to here, {now} of {n}") } else { "Built up to here".into() }, "", "Drag to travel through the steps")
+    }).id("now").h(13.0).cursor(Cursor::SlideUp).tip(if live { say!("Built up to here, {now} of {n}") } else { say!("Built up to here") }, "", say!("Drag to travel through the steps"))
         .drag(move |d| Some(act(move |a| a.drag_now(d, now, n))))
 }
 
 fn bodies(v: &mut V<'_>, w: &Work) -> El {
     let (a, t) = (v.a, v.t);
-    let mut e = section(t, false).pads(4.0, 8.0, 12.0, 8.0).kid(head(t, "Bodies").pads(8.0, 0.0, 4.0, 8.0));
+    let mut e = section(t, false).pads(4.0, 8.0, 12.0, 8.0).kid(head(t, say!("Bodies")).pads(8.0, 0.0, 4.0, 8.0));
     // a click on the part picks a face or an edge: the body it belongs to shines, as the step it comes from does
     let from: Vec<_> = w.sel.iter().filter(|p| !matches!(p.what, Sel::Body(_))).filter_map(|p| w.body_of(&p.what)).collect();
     // the parts on a board are told in its step, hundreds of lines help nobody here
@@ -200,7 +201,7 @@ fn bodies(v: &mut V<'_>, w: &Work) -> El {
         let lit = on || from.contains(&b);
         let name = if matches!(a.naming.as_ref().map(|n| &n.what), Some(Named::Body(k)) if *k == b) { naming(v) } else { line(w.body_name(b), if lit { bold() } else { body() }, if lit { t.blue_ink } else if l.hide { t.ink3 } else { t.ink }).grow(1.0) };
         let r = row().id(("body", b)).min_h(ROW).pads(0.0, 5.0, 0.0, 8.0).gap(9.0).round(R2).cursor(Cursor::Hand).kid(row().size(22.0, 22.0).justify(Put::Center).kid(row().size(13.0, 13.0).round(6.5).fill(swatch_of(&w.part, b)).rim(1.0, app_ui::geom::rgba(0, 0, 0, 0.22)))).kid(name)
-            .kid(ib_small(t, if l.hide { "eyeoff" } else { "eye" }, false, act(move |a| a.show_body(b))).tip(if l.hide { "Show" } else { "Hide" }, "V", ""))
+            .kid(ib_small(t, if l.hide { "eyeoff" } else { "eye" }, false, act(move |a| a.show_body(b))).tip(if l.hide { say!("Show") } else { say!("Hide") }, "V", ""))
             .click(act(move |a| { a.pick(Sel::Body(b), false); a.find_on_stage(Goal::Body(b)); })).double(act(move |a| { a.pick(Sel::Body(b), false); a.rename(Named::Body(b)); })).menu(act(move |a| a.body_menu(b)));
         e = e.kid(if on { r.fill(t.blue_soft) } else if lit { r.ring(1.5, t.blue_line).hover(t.hover) } else { r.hover(t.hover) });
     }
@@ -209,30 +210,30 @@ fn bodies(v: &mut V<'_>, w: &Work) -> El {
 
 fn params(v: &mut V<'_>, w: &Work) -> El {
     let (a, t) = (v.a, v.t);
-    let mut e = section(t, false).pads(4.0, 8.0, 12.0, 8.0).kid(row().min_h(32.0).pads(8.0, 0.0, 4.0, 8.0).kid(line("Parameters", size(14.0).weight(600), t.ink2).grow(1.0)).kid({ let on = w.table.open; ib_small(t, "table", on, act(move |a| a.show_table(!on))).tip("Variants", "", "One part in several sizes") }).kid(ib_small(t, "plus", false, act(|a| a.new_param(None))).tip("New parameter", "", "A name for a number that several steps use")));
-    if w.part.params.is_empty() { return e.kid(para("Give a number a name and use it in several places.", size(14.0), t.ink3).margin(0.0, 8.0, 0.0, 8.0)); }
+    let mut e = section(t, false).pads(4.0, 8.0, 12.0, 8.0).kid(row().min_h(32.0).pads(8.0, 0.0, 4.0, 8.0).kid(line(say!("Parameters"), size(14.0).weight(600), t.ink2).grow(1.0)).kid({ let on = w.table.open; ib_small(t, "table", on, act(move |a| a.show_table(!on))).tip(say!("Variants"), "", say!("One part in several sizes")) }).kid(ib_small(t, "plus", false, act(|a| a.new_param(None))).tip(say!("New parameter"), "", say!("A name for a number that several steps use"))));
+    if w.part.params.is_empty() { return e.kid(para(say!("Give a number a name and use it in several places."), size(14.0), t.ink3).margin(0.0, 8.0, 0.0, 8.0)); }
     for p in &w.part.params {
         let (n, at) = (p.id.clone(), At::Param(p.id.clone()));
         let users = w.part.users_of(&p.id).len();
         let name = if matches!(a.naming.as_ref().map(|n| &n.what), Some(Named::Param(k)) if *k == p.id) { naming(v) } else { line(p.id.clone(), body(), t.ink).grow(1.0) };
         let bad = w.vals.bad.contains_key(&p.id);
         let (n1, n2) = (n.clone(), n.clone());
-        let r = row().id(("param", &p.id)).min_h(ROW).pads(0.0, 5.0, 0.0, 8.0).gap(9.0).round(R2).hover(t.hover).kid(name).maybe(bad.then(|| icon("stop", 16.0).ink(t.red).tip("This sum cannot be worked out. It counts as 0 until then.", "", ""))).kid(a.num(N::Doc(at), "param", How::Plain))
+        let r = row().id(("param", &p.id)).min_h(ROW).pads(0.0, 5.0, 0.0, 8.0).gap(9.0).round(R2).hover(t.hover).kid(name).maybe(bad.then(|| icon("stop", 16.0).ink(t.red).tip(say!("This sum cannot be worked out. It counts as 0 until then."), "", ""))).kid(a.num(N::Doc(at), "param", How::Plain))
             .double(act(move |a| a.rename(Named::Param(n1.clone())))).menu(act(move |a| a.param_menu(&n2)));
-        e = e.kid(r.tip(if users == 0 { "No step uses it yet".into() } else { format!("Used by {}", count(users, "step", "steps")) }, "", if p.note.is_empty() { String::new() } else { p.note.clone() }));
+        e = e.kid(r.tip(if users == 0 { say!("No step uses it yet") } else { say!("Used by {n} step|Used by {n} steps", n = users) }, "", if p.note.is_empty() { String::new() } else { p.note.clone() }));
     }
     e
 }
 
 fn planes(v: &mut V<'_>, w: &Work) -> El {
     let t = v.t;
-    let mut e = section(t, false).pads(4.0, 8.0, 12.0, 8.0).kid(head(t, "Planes").pads(8.0, 0.0, 4.0, 8.0));
-    for (o, name) in [(On::Top, "Top plane"), (On::Front, "Front plane"), (On::Right, "Right plane")] {
+    let mut e = section(t, false).pads(4.0, 8.0, 12.0, 8.0).kid(head(t, say!("Planes")).pads(8.0, 0.0, 4.0, 8.0));
+    for (o, name) in [(On::Top, say!("Top plane")), (On::Front, say!("Front plane")), (On::Right, say!("Right plane"))] {
         let seen = w.planes.contains(&o);
         let on = w.sel.iter().any(|p| matches!(&p.what, Sel::Plane(q) if *q == o));
         let (o1, o2, o3) = (o.clone(), o.clone(), o.clone());
-        let r = row().id(("plane", name)).min_h(ROW).pads(0.0, 5.0, 0.0, 8.0).gap(7.0).round(R2).cursor(Cursor::Hand).kid(line(name, if on { bold() } else { body() }, if on { t.blue_ink } else { t.ink2 }).grow(1.0))
-            .kid(ib_small(t, if seen { "eye" } else { "eyeoff" }, false, act(move |a| if let Some(w) = a.work_mut() { if let Some(i) = w.planes.iter().position(|p| *p == o1) { w.planes.remove(i); } else { w.planes.push(o1.clone()); } w.moved = true; })).tip(if seen { "Hide" } else { "Show" }, "V", ""))
+        let r = row().id(("plane", &name)).min_h(ROW).pads(0.0, 5.0, 0.0, 8.0).gap(7.0).round(R2).cursor(Cursor::Hand).kid(line(&name, if on { bold() } else { body() }, if on { t.blue_ink } else { t.ink2 }).grow(1.0))
+            .kid(ib_small(t, if seen { "eye" } else { "eyeoff" }, false, act(move |a| if let Some(w) = a.work_mut() { if let Some(i) = w.planes.iter().position(|p| *p == o1) { w.planes.remove(i); } else { w.planes.push(o1.clone()); } w.moved = true; })).tip(if seen { say!("Hide") } else { say!("Show") }, "V", ""))
             .click(act(move |a| a.on_plane(o2.clone()))).enter(act({ let o = o3.clone(); move |a| if let Some(w) = a.work_mut() { w.hot_plane = Some(o.clone()); w.moved = true; } })).leave(act(|a| if let Some(w) = a.work_mut() { w.hot_plane = None; w.moved = true; }));
         e = e.kid(if on { r.fill(t.blue_soft) } else { r.hover(t.hover) });
     }
@@ -268,7 +269,7 @@ impl App {
                 q.to = if at > q.first { at + 1 } else { at };
                 let (lo, hi, before, after) = w.part.span(id);
                 let name = |k: Option<u32>| k.and_then(|k| w.part.step(k)).map_or(String::new(), |s| s.name.clone());
-                q.why = if at < lo { Some(format!("Needs {}", name(before))) } else if at > hi { Some(format!("{} needs it", name(after))) } else { None };
+                q.why = if at < lo { Some(say!("Needs {}", name(before))) } else if at > hi { Some(say!("{} needs it", name(after))) } else { None };
                 self.step_drag = Some(q);
             }
             Phase::End => { if let Some(q) = self.step_drag.take() { if let Some(w) = &q.why { self.tell(w, None); } else if q.now != q.from { self.alter(|p| { p.move_step(id, q.now); }); } } }
@@ -282,28 +283,33 @@ impl App {
         let Some(s) = w.part.step(id) else { return };
         let i = w.part.index(id).unwrap_or(0) + 1;
         let is_now = w.part.now == i;
-        let (sk, file) = (matches!(s.does, Does::Sketch(_)), matches!(s.does, Does::File(_) | Does::Circuit(_)));
+        let (sk, file) = (matches!(s.does, Does::Sketch(_)), matches!(s.does, Does::File(_) | Does::Circuit(_) | Does::Beside(_)));
+        // it is there for what is taken from that part, and goes with it
+        if matches!(s.does, Does::Beside(_)) { self.open_here(vec![entry(Some("inplace"), say!("Edit {} in place", s.name), act(move |a| a.go_beside(id))).key("Enter"), entry(Some("lock"), say!("Follow it no more"), act(move |a| a.free_from(id)))]); return; }
         let mut l = vec![];
-        if !file { l.push(entry(Some(if sk { "sketch" } else { "settings" }), if sk { "Open the sketch" } else { "Edit" }, act(move |a| a.edit_step(id))).key("Enter")); }
-        if sk { l.push(entry(Some("extrude"), "Pull it up", act(|a| a.start("extrude"))).key("E")); if !w.shown.is_empty() { l.push(entry(Some("project"), "Put it onto a face", act(|a| a.start("project"))).key("Shift P")); } }
-        l.push(entry(Some("text"), "Rename", act(move |a| a.rename(Named::Step(id)))).key("F2"));
-        l.push(entry(Some("copy"), "Duplicate", act(|a| a.copy_step())).key("Ctrl D"));
-        l.push(if is_now && i < w.part.steps.len() { entry(Some("history"), "Go to the end", act(|a| a.go_to_step(usize::MAX, true))) } else { entry(Some("history"), "Go back to here", act(move |a| a.go_to_step(i, true))).off(i >= w.part.steps.len()) });
+        if !file { l.push(entry(Some(if sk { "sketch" } else { "settings" }), if sk { say!("Open the sketch") } else { say!("Edit") }, act(move |a| a.edit_step(id))).key("Enter")); }
+        if sk { l.push(entry(Some("extrude"), say!("Pull it up"), act(|a| a.start("extrude"))).key("E")); if !w.shown.is_empty() { l.push(entry(Some("project"), say!("Put it onto a face"), act(|a| a.start("project"))).key("Shift P")); } }
+        l.push(entry(Some("text"), say!("Rename"), act(move |a| a.rename(Named::Step(id)))).key("F2"));
+        l.push(entry(Some("copy"), say!("Duplicate"), act(|a| a.copy_step())).key("Ctrl D"));
+        l.push(if is_now && i < w.part.steps.len() { entry(Some("history"), say!("Go to the end"), act(|a| a.go_to_step(usize::MAX, true))) } else { entry(Some("history"), say!("Go back to here"), act(move |a| a.go_to_step(i, true))).off(i >= w.part.steps.len()) });
         l.push(divider());
-        l.push(entry(Some(if s.off { "eye" } else { "eyeoff" }), if s.off { "Switch on" } else { "Switch off" }, act(move |a| a.switch_step(id))).key("V"));
-        l.push(entry(Some("trash"), "Delete", act(|a| a.delete_picked())).key("Del"));
+        l.push(entry(Some(if s.off { "eye" } else { "eyeoff" }), if s.off { say!("Switch on") } else { say!("Switch off") }, act(move |a| a.switch_step(id))).key("V"));
+        l.push(entry(Some("trash"), say!("Delete"), act(|a| a.delete_picked())).key("Del"));
         self.open_here(l);
     }
     pub fn body_menu(&mut self, b: app_doc::names::Body) {
         self.pick(Sel::Body(b), false);
         let hide = self.work().is_some_and(|w| w.part.look(b).hide);
         let step = b.step;
-        self.open_here(vec![entry(Some("text"), "Rename", act(move |a| a.rename(Named::Body(b)))).key("F2"), entry(Some(if hide { "eye" } else { "eyeoff" }), if hide { "Show" } else { "Hide" }, act(move |a| a.show_body(b))).key("V"), entry(Some("material"), "Appearance", act(App::open_wear)), entry(Some("move"), "Move", act(|a| a.start("move"))).key("M"), entry(Some("steps"), "Pick the step that made it", act(move |a| a.pick(Sel::Step(step), false)))]);
+        let bar = self.work().and_then(|w| w.built.as_ref()).is_some_and(|q| q.bars.contains_key(&b) || q.plates.contains_key(&b));
+        let mut l = vec![entry(Some("text"), say!("Rename"), act(move |a| a.rename(Named::Body(b)))).key("F2"), entry(Some(if hide { "eye" } else { "eyeoff" }), if hide { say!("Show") } else { say!("Hide") }, act(move |a| a.show_body(b))).key("V"), entry(Some("material"), say!("Appearance"), act(App::open_wear)), entry(Some("move"), say!("Move"), act(|a| a.start("move"))).key("M"), entry(Some("steps"), say!("Pick the step that made it"), act(move |a| a.pick(Sel::Step(step), false)))];
+        if bar { l.extend([divider(), entry(Some("gusset"), say!("Gusset"), act(|a| a.start("gusset"))), entry(Some("endcap"), say!("End cap"), act(|a| a.start("endcap"))), entry(Some("cutlist"), say!("Cut list"), act(|a| a.start("cutlist")))]); }
+        self.open_here(l);
     }
     pub fn param_menu(&mut self, p: &str) {
         let (n1, n2, n3) = (p.to_string(), p.to_string(), p.to_string());
         let users = self.work().map_or(0, |w| w.part.users_of(p).len());
-        self.open_here(vec![entry(Some("text"), "Rename", act(move |a| a.rename(Named::Param(n1.clone())))), entry(Some("measure"), "Type a number or a sum", act(move |a| { let n = param(&n2); let k = crate::num::place("param", &n); a.type_into(n, k, None); })), divider(), entry(Some("trash"), "Delete", act(move |a| { let n = n3.clone(); if let Err(e) = a.edit(|p| p.remove_param(&n)) { a.tell(&e, None); } })).hint(if users > 0 { format!("{} it and {} its value", count(users, "step uses", "steps use"), if users == 1 { "keeps" } else { "keep" }) } else { String::new() })]);
+        self.open_here(vec![entry(Some("text"), say!("Rename"), act(move |a| a.rename(Named::Param(n1.clone())))), entry(Some("measure"), say!("Type a number or a sum"), act(move |a| { let n = param(&n2); let k = crate::num::place("param", &n); a.type_into(n, k, None); })), divider(), entry(Some("trash"), say!("Delete"), act(move |a| { let n = n3.clone(); if let Err(e) = a.edit(|p| p.remove_param(&n).map_err(Said::from)) { a.tell(&e, None); } })).hint(if users > 0 { say!("{n} step uses it and keeps its value|{n} steps use it and keep its value", n = users) } else { Said::default() })]);
     }
     /// A menu where the pointer is.
     pub fn open_here(&mut self, l: Vec<Entry>) { let p: Pt = self.pointer; self.menu_at(p, l); }

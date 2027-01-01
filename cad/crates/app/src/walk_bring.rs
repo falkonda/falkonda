@@ -13,7 +13,7 @@ const PLATE: &str = "0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n0\nS
 0\nLWPOLYLINE\n8\nFRAME\n90\n4\n70\n1\n10\n-5\n20\n-5\n10\n45\n20\n-5\n10\n45\n20\n25\n10\n-5\n20\n25\n0\nENDSEC\n0\nEOF\n";
 const HOLE: f64 = std::f64::consts::PI * 25.0;
 
-fn file(d: &Desk, name: &str, what: &[u8]) -> PathBuf {
+pub fn file(d: &Desk, name: &str, what: &[u8]) -> PathBuf {
     let dir = d.app().homes.data.join("from others");
     std::fs::create_dir_all(&dir).unwrap();
     let p = dir.join(name);
@@ -33,7 +33,7 @@ fn scan() -> Vec<u8> {
     jpeg(&Points { w, h, px })
 }
 /// Lets time go by until something is so.
-fn until(d: &mut Desk, what: &str, f: impl Fn(&Desk) -> bool) {
+pub fn until(d: &mut Desk, what: &str, f: impl Fn(&Desk) -> bool) {
     let from = Instant::now();
     while !f(d) {
         assert!(from.elapsed() < Duration::from_secs(30), "it never came to this: {what}. {}", d.told());
@@ -57,7 +57,7 @@ pub fn bring_picture(d: &mut Desk) {
     d.s.rest().unwrap();
 }
 /// The plate of 40 x 20 x 5 with the hole of 10 as triangles, as a slicer wants them. Of the hole's walls one triangle can be missing.
-fn plate(whole: bool) -> String {
+pub fn plate(whole: bool) -> String {
     const N: usize = 48;
     let turn = |k: usize| { let a = std::f64::consts::TAU * k as f64 / N as f64; (a.cos(), a.sin()) };
     let rim = |k: usize| { let (c, s) = turn(k); (20.0 + 5.0 * c, 10.0 + 5.0 * s) };
@@ -99,7 +99,7 @@ fn spot(d: &Desk, x: f64, y: f64) -> String {
     format!("{} {}", p.x, p.y)
 }
 /// Whether some text on the screen holds these words.
-fn reads(d: &Desk, words: &str) -> bool { d.s.f.ui.tree.n.iter().any(|e| if let app_ui::el::Kind::Text(q) = &e.kind { q.spans.iter().map(|s| s.text.as_str()).collect::<String>().contains(words) } else { false }) }
+pub fn reads(d: &Desk, words: &str) -> bool { d.s.f.ui.tree.n.iter().any(|e| if let app_ui::el::Kind::Text(q) = &e.kind { q.spans.iter().map(|s| s.text.as_str()).collect::<String>().contains(words) } else { false }) }
 fn width(d: &Desk) -> f64 { let w = d.app().work().unwrap(); w.vals.num(&image(d).w).unwrap() }
 fn no_words_are_cut(d: &mut Desk, place: &str, button: &str) {
     for s in ["1280x720", "960x600", "1600x940"] {
@@ -254,14 +254,18 @@ fn a_mesh_becomes_a_solid_with_a_round_hole() {
 }
 
 #[test]
-fn a_mesh_without_an_inside_is_a_surface() {
+fn a_mesh_without_an_inside_stays_one() {
     let mut d = Desk::new("bring-skin");
     let p = file(&d, "paper.stl", b"solid p\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 9 0 0\nvertex 0 9 0\nendloop\nendfacet\nendsolid p\n");
     d.s.f.app.open_path(p);
     until(&mut d, "the card of the mesh", |d| d.says("Triangles"));
     d.s.rest().unwrap();
-    assert!(reads(&d, "it is a surface") && reads(&d, "This is very small"), "{}", d.told());
+    assert!(d.says("Mesh") && reads(&d, "This is very small"), "{}", d.told());
     assert!(d.volume().abs() < 1e-9 && !d.app().work().unwrap().bodies().is_empty(), "{}", d.told());
+    assert!(d.app().work().unwrap().shown[0].solid.body.mesh().is_some());
+    d.go("click Solid");
+    until(&mut d, "a surface", |d| d.app().work().unwrap().shown.first().is_some_and(|s| s.solid.body.mesh().is_none()) && reads(d, "it is a surface"));
+    assert!(d.volume().abs() < 1e-9, "{}", d.told());
     // what is broken is refused, and nothing changes
     let p = file(&d, "broken.3mf", b"not a zip");
     d.s.f.app.open_path(p);

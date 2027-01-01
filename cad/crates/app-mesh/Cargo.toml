@@ -9,6 +9,7 @@ license.workspace = true
 workspace = true
 
 [dependencies]
+ecad-say = { workspace = true }
 kern-math.workspace = true
 kern-occt.workspace = true
 kern-script.workspace = true

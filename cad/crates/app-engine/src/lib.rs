@@ -1,5 +1,7 @@
 //! Builds a part: every step on the kernel, in order. What is still right is kept, what does not work says why and
 //! what would help, and the other steps go on without it.
+pub mod bars;
+pub mod cuts;
 pub mod cutout;
 pub mod fault;
 mod knows;
@@ -17,6 +19,7 @@ pub mod shown;
 pub mod store;
 pub mod thread;
 pub mod ties;
+pub mod twin;
 pub mod words;
 mod vary;
 
@@ -27,7 +30,8 @@ pub use run::Found;
 pub use run::project::{Trail, smooth};
 pub use run::bridge::ends;
 pub use run::curve::length;
-pub use shown::{Fine, Seen, fine_for, fine_for_all, rough};
+pub use shown::{Fine, Seen, fine_for, fine_for_all, rough, simpler};
+use ecad_say::{Said, say};
 use shown::MANY;
 pub use store::Key;
 
@@ -76,9 +80,9 @@ pub struct Plan {
 impl Plan {
     pub fn of(sketch: Sketch) -> Self { Self::with(sketch.clone(), sketch, vec![], vec![]) }
     /// With the texts that stand on it, and its patterns.
-    pub fn written(sketch: Sketch, texts: impl IntoIterator<Item = lettering::Want>, repeats: Vec<repeat::Copies>) -> Result<Self, String> {
+    pub fn written(sketch: Sketch, texts: impl IntoIterator<Item = lettering::Want>, repeats: Vec<repeat::Copies>) -> Result<Self, Said> {
         let texts = texts.into_iter().map(|w| lettering::set(&sketch, &w).map(|l| (w, l))).collect::<Result<_, _>>()?;
-        let full = if repeats.is_empty() { sketch.clone() } else { repeat::full(&sketch, &repeats).map_err(|e| format!("A pattern does not work: {e}"))? };
+        let full = if repeats.is_empty() { sketch.clone() } else { repeat::full(&sketch, &repeats).map_err(|e| say!("A pattern does not work: {e}"))? };
         Ok(Self::with(full, sketch, texts, repeats))
     }
     fn with(sketch: Sketch, drawn: Sketch, texts: Vec<(lettering::Want, Vec<letters::Letter>)>, repeats: Vec<repeat::Copies>) -> Self {
@@ -171,6 +175,8 @@ pub struct Did {
     pub letters: Vec<Stood>,
     /// What sheets were cut and grown by, in this order, each with its body.
     pub prisms: Vec<(Name, run::metal::Prism)>,
+    /// Where the bars of a frame meet.
+    pub corners: Vec<bars::Corner>,
     /// The cage of a soft form, in the space of the part.
     pub forms: Option<Arc<kern_form::Cage>>,
 }
@@ -183,6 +189,8 @@ pub struct Built {
     /// One for every step of the part.
     pub steps: Vec<Done>,
     pub bodies: Vec<Solid>,
+    /// The parts beside it that it takes from, by their steps, where they stand as seen from this one.
+    pub near: run::beside::Near,
     pub flats: BTreeMap<u32, Arc<Flat>>,
     pub planes: BTreeMap<u32, Frame>,
     /// A point on every axis that has a step, and its direction.
@@ -193,6 +201,9 @@ pub struct Built {
     pub tools: BTreeMap<u32, Vec<Tool>>,
     /// The bodies that are bent from sheet, and what holds for them.
     pub metals: BTreeMap<Name, metal::Metal>,
+    /// The bodies that are bars of a frame, and the plates that belong to them.
+    pub bars: BTreeMap<Name, Arc<bars::Bar>>,
+    pub plates: BTreeMap<Name, run::frame::Plate>,
     pub values: Values,
     pub ms: f64,
 }
@@ -200,6 +211,12 @@ impl Built {
     pub fn step(&self, id: u32) -> Option<&Done> { self.steps.iter().find(|s| s.id == id) }
     pub fn failed(&self) -> usize { self.steps.iter().filter(|s| matches!(s.is, Is::Fails(_) | Is::Waits(_))).count() }
     pub fn body(&self, id: Name) -> Option<&Solid> { self.bodies.iter().find(|b| b.id == id) }
+    /// The flat place that a face of a part beside this one is.
+    pub fn frame_beside(&self, f: &Face) -> Option<kern_math::Frame> {
+        let of = self.near.get(&f.step)?;
+        let (b, i) = run::Run::face_in(of, f)?;
+        match kern_occt::show::lies(&of[b].body).ok()?.get(i)?.sits { kern_occt::show::Sits::Plane { o, n } => Some(flat(o, n)), _ => None }
+    }
 
     /// Writes back into the part where everything was found and how its sketches came out, so that the next build
     /// starts from there. Nothing of it changes what the part is.
@@ -229,6 +246,8 @@ pub struct Order {
     /// The step in hand, which is always made. 0 for none.
     pub hand: u32,
     pub cancel: Cancel,
+    /// What fails says so at once, without looking for a size that would have worked.
+    pub brief: bool,
     /// The step in work, for showing how far it is.
     pub at: Arc<AtomicU32>,
     /// How much of a long step is done, and of how much: see [`Order::told`].
@@ -264,6 +283,7 @@ pub struct Engine {
     texts: Mutex<Vec<(std::sync::Weak<String>, Key)>>,
     /// How finely large things were shown, the last one at the end.
     fines: Mutex<Vec<Fine>>,
+    besides: Mutex<run::beside::Known>,
 }
 
 impl Engine {
@@ -358,7 +378,7 @@ impl Engine {
     /// A sketch with its sums worked out and solved again where one changed.
     fn plan(&self, s: &Sketch, v: &Values, texts: Vec<lettering::Want>, repeats: Vec<repeat::Copies>) -> Result<Arc<Plan>, Fault> {
         let mut change: Vec<(ConId, f64)> = vec![];
-        for c in s.constraints() { if let Some(t) = &c.text { let x = v.of(t).map_err(|e| Fault::new(format!("A size of its sketch does not work: {e}")))?; if (x - c.value).abs() > 1e-9 { change.push((c.id, x)); } } }
+        for c in s.constraints() { if let Some(t) = &c.text { let x = v.of(t).map_err(|e| Fault::new(say!("A size of its sketch does not work: {}", e.english())))?; if (x - c.value).abs() > 1e-9 { change.push((c.id, x)); } } }
         let key = change.iter().fold(Mix::new("plan").text(&s.to_text()), |m, c| m.int(c.0.number()).num(c.1));
         let key = texts.iter().fold(key, |m, t| m.text(&t.key()));
         let key = repeats.iter().fold(key, |m, r| m.text(&r.key())).done();

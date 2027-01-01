@@ -50,7 +50,8 @@ impl Solids {
                 for (i, t) in s.tri.iter().enumerate() {
                     let [x, y, z] = t.p.map(|i| flat[b][i as usize].0);
                     let area = (y - x).cross(z - x);
-                    if !(area > 0.0) || (best.len() >= 24 && area <= best[23].0) { continue; }
+                    // a face seen from its side has an area only by rounding
+                    if !(area > 1e-9 * size * size) || (best.len() >= 24 && area <= best[23].0) { continue; }
                     let at = best.partition_point(|o| o.0 >= area);
                     best.insert(at, (area, b, i));
                     best.truncate(24);

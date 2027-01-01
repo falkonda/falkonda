@@ -174,7 +174,7 @@ impl<'a> Writer<'a> {
                 Is::Off => self.note(s, " is switched off"),
                 Is::Later => self.note(s, " comes later"),
                 Is::Waits(n) => { let n = part.step(*n).map_or("another step", |s| &s.name); self.note(s, &format!(" waits for {n}")); }
-                Is::Fails(f) => self.note(s, &format!(" does not work: {}", f.why)),
+                Is::Fails(f) => self.note(s, &format!(" does not work: {}", f.why.english())),
                 Is::Skipped => { self.note(s, " was left out for speed"); self.out.unsaid.push(s.id); }
             }
             before = &d.bodies;
@@ -434,6 +434,8 @@ impl<'a> Writer<'a> {
         let mut notes = vec![];
         let by = match &s.does {
             Does::Sketch(k) => return self.sketch(s, k),
+            // each part has its own file, so there the lines stand where they are now
+            Does::Beside(_) => { self.note(s, ": lines of this part follow it in the app, here they are written as they are now"); return Ok(()); }
             Does::Image(q) => { self.note(s, &format!(" lies on {} to draw over", self.called_place(&q.on))); return Ok(()); }
             Does::Plane(p) if p.how != Lies::Off => { self.note(s, &format!(" is a flat place {}", match p.how { Lies::Three => "through three points", Lies::Touch => "that touches a round face", Lies::Midway => "halfway between two others", _ => "square to a line" })); return Ok(()); }
             Does::Axle(_) => { let (o, d) = *did.axes.first().ok_or("its place is gone")?; self.note(s, &format!(" is an axis through {} along {}", point(foot(o, d)), dir(d))); return Ok(()); }
@@ -460,7 +462,7 @@ impl<'a> Writer<'a> {
             Does::Curve(c) => {
                 let mut t = Text::default();
                 t.say(format!("# {}", s.name));
-                if c.how == Bow::Formula { for (n, k) in s.laws() { t.say(format!("{} {} = {}", if n == "X" { ":" } else { "," }, n.to_lowercase(), k.0)); } t.say(", t from ").val(&self.n(s, "low"), 0).say(" to ").val(&self.n(s, "high"), 0); } else if c.how != Bow::Through { t.say(": ⌀").val(&self.n(s, "d"), 0); if c.d2.is_some() { t.say(" to ⌀").val(&self.n(s, "d2"), 0); } } else { t.say(format!(" through {} points", c.stops.len())); }
+                if c.how == Bow::Formula { for (n, k) in s.laws() { t.say(format!("{} {} = {}", if n == "X" { ":" } else { "," }, n.to_lowercase(), k.0)); } t.say(", t from ").val(&self.n(s, "low"), 0).say(" to ").val(&self.n(s, "high"), 0); } else if !c.has_stops() { t.say(": ⌀").val(&self.n(s, "d"), 0); if c.d2.is_some() { t.say(" to ⌀").val(&self.n(s, "d2"), 0); } } else { t.say(format!(" through {} points", c.stops.len())); }
                 self.out.lines.push(Line { of: Of::Step(s.id), bits: t.0.into_iter().map(|b| if let Bit::Code(c) = b { Bit::Say(c) } else { b }).collect() });
                 return Ok(());
             }
@@ -480,6 +482,7 @@ impl<'a> Writer<'a> {
             _ if s.skin() => { let t = self.skin(s, did)?; self.blended(now, t, did.shapes.len() > 1, &Blend::Skin, &mut notes)? }
             Does::Sheet(q) => return self.sheet(now, q),
             Does::Thicken(q) => self.thickened(now, q)?,
+            Does::Meshed(q) => self.mesh_words(now, q)?,
             Does::Sew(q) => self.sewn(now, q)?,
             Does::Extend(_) => self.extended(now)?,
             Does::Patch(q) => self.patched(now, q)?,
@@ -587,10 +590,11 @@ impl<'a> Writer<'a> {
             Does::File(q) => {
                 let base = q.name.rsplit(['/', '\\']).next().unwrap_or_default().replace(['"', '\n'], "");
                 let stem = base.rsplit_once('.').map_or(base.as_str(), |x| x.0).to_string();
-                let mut name = format!("{stem}.step");
+                let (end, data) = if q.is_mesh() { ("obj", Arc::new(crate::run::mesh_text(&q.data).ok_or("its triangles are damaged")?)) } else { ("step", q.data.clone()) };
+                let mut name = format!("{stem}.{end}");
                 let mut k = 1;
-                while self.out.files.get(&name).is_some_and(|d| *d != q.data) { k += 1; name = format!("{stem}-{k}.step"); }
-                self.out.files.insert(name.clone(), q.data.clone());
+                while self.out.files.get(&name).is_some_and(|d| *d != data) { k += 1; name = format!("{stem}-{k}.{end}"); }
+                self.out.files.insert(name.clone(), data);
                 self.blend(now, Text::of(format!("load(\"{name}\")")), false, &Blend::New, &[], &mut notes)?
             }
             // nor for what follows a face: that is what was cut away or added, as a finished shape
@@ -604,7 +608,7 @@ impl<'a> Writer<'a> {
                 self.blended(now, Text::of(format!("load(\"{name}\")")), made.len() > 1, if s.cuts() { &Blend::Cut } else { &Blend::Join }, &mut notes)?
             }
             // the language has no word for a case, a board or a standard part, so their pieces come along as finished shapes
-            Does::Case(_) | Does::Circuit(_) | Does::Norm(_) => {
+            Does::Case(_) | Does::Circuit(_) | Does::Norm(_) | Does::Frame(_) => {
                 let made: Vec<kern_occt::Body> = now.after.iter().filter(|b| b.id.step == s.id).map(|b| b.body.clone()).collect();
                 let data = Occt.write(&Ctx::new(0, Cancel::default()), Format::Step, &[Named { name: &s.name, bodies: &made }]).map_err(odd)?;
                 let name = format!("{}.step", self.words[&s.id]);
@@ -634,6 +638,20 @@ impl<'a> Writer<'a> {
                 }
                 by
             }
+            // what a cap takes from its bar, then the caps themselves
+            Does::Cap(_) => {
+                for l in did.prisms.chunk_by(|a, b| a.0 == b.0) {
+                    let all: Vec<_> = l.iter().map(|p| &p.1).collect();
+                    self.blend(now, prisms(&all), l.len() > 1, &Blend::Cut, &[l[0].0], &mut vec!["made shorter for the caps".into()])?;
+                }
+                let made: Vec<kern_occt::Body> = now.after.iter().filter(|b| b.id.step == s.id).map(|b| b.body.clone()).collect();
+                let data = Occt.write(&Ctx::new(0, Cancel::default()), Format::Step, &[Named { name: &s.name, bodies: &made }]).map_err(odd)?;
+                let name = format!("{}.step", self.words[&s.id]);
+                self.out.files.insert(name.clone(), Arc::new(String::from_utf8(data).map_err(|_| "its shape cannot be written")?));
+                notes.push("a finished shape, its numbers are in its card".into());
+                self.blend(now, Text::of(format!("load(\"{name}\")")), false, &Blend::New, &[], &mut notes)?
+            }
+            Does::Gusset(_) => { let all: Vec<_> = did.prisms.iter().map(|p| &p.1).collect(); self.blend(now, prisms(&all), all.len() > 1, &Blend::New, &[], &mut notes)? }
             // the language cannot bend something that is there, so the body comes along as it is afterwards
             Does::Fold(_) => {
                 let Some(body) = did.met.first().and_then(|m| m.1.first()).and_then(|n| now.after.iter().find(|b| b.id == *n)) else { return Err("its body is gone".into()) };
@@ -1343,6 +1361,40 @@ impl<'a> Writer<'a> {
         for (i, w) in all.into_iter().enumerate() { t.code(if i > 0 { "," } else if many { "[" } else { "" }).add(w); }
         if many { t.code("]"); }
         self.blended(now, t, many, &q.result, &mut vec![])
+    }
+    /// Work on triangles.
+    fn mesh_words(&mut self, now: Now<'_>, q: &app_doc::steps::Meshed) -> Say<Vec<String>> {
+        use app_doc::steps::Netting;
+        let (s, mut by) = (now.s, vec![]);
+        let vars = self.vars_of(&now.did.on);
+        for var in &vars {
+            if var.holds.iter().any(|n| !now.did.on.iter().any(|o| o.0 == *n)) { return Err("it takes only some of the bodies that are together here".into()); }
+            let mut t = Text::of(format!("{}=", var.name));
+            let mut notes = vec![self.title(s, "")];
+            if q.act == Netting::Solid {
+                if vars.len() > 1 { return Err("it makes solids of several meshes at once".into()); }
+                let made: Vec<kern_occt::Body> = self.built.tools.get(&s.id).ok_or("its shape is gone")?.iter().map(|t| t.body.clone()).collect();
+                let data = Occt.write(&Ctx::new(0, Cancel::default()), Format::Step, &[Named { name: &s.name, bodies: &made }]).map_err(odd)?;
+                let name = format!("{}.step", self.words[&s.id]);
+                self.out.files.insert(name.clone(), Arc::new(String::from_utf8(data).map_err(|_| "its shape cannot be written")?));
+                notes.push("a finished shape, made of the triangles".into());
+                t.code(format!("load(\"{name}\")"));
+            } else {
+                t.code(format!("{}.{}(", var.name, match q.act { Netting::Make => "mesh", Netting::Mend => "repair", Netting::Fewer => "reduce", _ => "smooth" }));
+                let mut first = true;
+                for (k, name) in [("off", "off="), ("n", ""), ("holes", "holes="), ("much", ""), ("keep", "keep="), ("most", "most=")] {
+                    if !s.numbers().iter().any(|n| n.0.0 == k) { continue; }
+                    let v = self.n(s, k);
+                    t.code(if first { "" } else { "," }).code(name).val(&if k == "much" { v.percent() } else { v }, 0);
+                    first = false;
+                }
+                if q.act == Netting::Mend && q.crumbs { t.code(if first { "loose=True" } else { ",loose=True" }); }
+                t.code(")");
+            }
+            self.put(s, t, &notes);
+            by.push(var.name.clone());
+        }
+        Ok(by)
     }
     /// Surfaces that go on.
     fn extended(&mut self, now: Now<'_>) -> Say<Vec<String>> {

@@ -10,6 +10,7 @@ description = "A part in real light: what can be chosen for a picture, and the s
 workspace = true
 
 [dependencies]
+ecad-say = { workspace = true }
 app-clip = { path = "../app-clip" }
 app-doc = { path = "../app-doc" }
 kern-math.workspace = true

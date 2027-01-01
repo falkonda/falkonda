@@ -146,7 +146,7 @@ pub fn only(s: &Sketch, keep: &[ConId]) -> Sketch {
         }
         t += "\n";
     }
-    Sketch::from_text(&t).unwrap_or_else(|e| panic!("{e}\n{t}"))
+    Sketch::from_text(&t).unwrap_or_else(|e| panic!("{e:?}\n{t}"))
 }
 /// The number of the constraint that holds now.
 #[track_caller]
@@ -156,7 +156,7 @@ pub fn holds(r: Result<Added, Refusal>) -> ConId { match r { Ok(Added::Holds { i
 pub fn refused(s: &mut Sketch, ask: impl Into<Ask>, clash: usize, why: &str) -> Refusal {
     let before = s.clone();
     let e = s.add(ask).expect_err(why);
-    assert_eq!((e.why.as_str(), e.clash.len()), (why, clash));
+    assert_eq!((e.why.english(), e.clash.len()), (why, clash));
     assert_eq!(*s, before, "refused but changed");
     e
 }

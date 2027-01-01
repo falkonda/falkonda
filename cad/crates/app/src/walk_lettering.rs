@@ -24,7 +24,7 @@ impl Desk {
         let (p, q) = (f.px(Point2::new(a.0, a.1)), f.px(Point2::new(b.0, b.1)));
         self.go(&format!("drag {} {} {} {}", p.x, p.y, q.x - p.x, q.y - p.y))
     }
-    fn high(&mut self, v: &str) { let (s, id) = (self.sess().step, self.text1().id); self.s.f.app.edit(|p| p.set_text(&app_doc::At::Step(s, app_doc::Key("tall", id)), v)).unwrap(); self.go("wait 300"); }
+    fn high(&mut self, v: &str) { let (s, id) = (self.sess().step, self.text1().id); self.s.f.app.edit(|p| p.set_text(&app_doc::At::Step(s, app_doc::Key("tall", id)), v).map_err(Into::into)).unwrap(); self.go("wait 300"); }
 }
 
 #[test]
@@ -90,7 +90,7 @@ fn round_a_circle_outside_and_inside() {
     // too long for it: the card says how high it may be
     d.high("120");
     let b = d.sess().know.texts[0].1.as_ref().unwrap_err().clone();
-    assert!(b.contains("The text is longer than its line"), "{b}");
+    assert!(b.contains("The text is longer than its line"), "{b:?}");
     d.high("4");
     // the circle goes, and the text with it, but not for good
     d.go("key Esc").click(20.0, 0.0).go("key Del; wait 100");

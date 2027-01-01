@@ -22,6 +22,7 @@ pub mod tool;
 pub mod view;
 pub mod ways;
 
+use ecad_say::{Said, say};
 use crate::app::App;
 use crate::kit::{Act, Mood, act, fmt};
 use crate::work::{Sel, Work};
@@ -39,38 +40,38 @@ use std::sync::Arc;
 
 /// Something to draw with.
 #[derive(Debug)]
-pub struct Pencil { pub id: &'static str, pub icon: &'static str, pub name: &'static str, pub key: &'static str, pub say: &'static str, /** What other programs call it. */ pub also: &'static str }
-impl Pencil { pub fn key(&self) -> String { crate::keys::of(self.key, self.name) } }
-const fn p(id: &'static str, icon: &'static str, name: &'static str, key: &'static str, say: &'static str, also: &'static str) -> Pencil { Pencil { id, icon, name, key, say, also } }
+pub struct Pencil { pub id: &'static str, pub icon: &'static str, pub name: Said, pub key: &'static str, pub say: Said, /** What other programs call it. */ pub also: Said }
+impl Pencil { pub fn key(&self) -> String { crate::keys::of(self.key, self.name.english()) } }
+const fn p(id: &'static str, icon: &'static str, name: Said, key: &'static str, say: Said, also: Said) -> Pencil { Pencil { id, icon, name, key, say, also } }
 pub const DRAW: &[Pencil] = &[
-    p("line", "line", "Line", "L", "Lines in a row. A makes the next one a smooth arc.", "polyline, tangent arc"),
-    p("arc", "arc", "Arc", "A", "Two ends, then how far it bulges", "3-point arc"),
-    p("circle", "circle", "Circle", "C", "Centre and size", "hole, bore"),
-    p("rect", "rect", "Rectangle", "R", "Corner to corner, or from the middle", "square, box"),
-    p("slot", "slot", "Slot", "", "A long hole: its two ends, then its width", "centre to centre slot, oblong"),
-    p("polygon", "polygon", "Polygon", "", "Equal sides, for nuts and knobs", "hexagon, hex"),
-    p("ellipse", "ellipse", "Ellipse", "", "Centre, half its length, half its width. A part of one too.", "elliptical arc, oval, partial ellipse"),
-    p("spline", "spline", "Spline", "B", "A smooth curve through points, or pulled by them. A click on the first point closes it.", "free curve, bezier, NURBS, control point spline, fit point spline"),
-    p("conic", "conic", "Conic", "", "A curve that leans into a corner: ellipse, parabola or hyperbola", "conic curve, parabola, hyperbola, rho"),
-    p("text", "text3d", "Text", "", "Words on a point, or along a line, a circle or a curve. Their letters are closed shapes.", "sketch text, text on path, lettering, engraving, label, font"),
-    p("round", "round", "Fillet", "F", "Rounds corners", "sketch round"),
-    p("chamfer", "chamfer", "Chamfer", "", "Cuts corners off straight, by one size, two, or a size and an angle", "sketch chamfer, bevel, cut corner"),
-    p("trim", "trim", "Trim", "T", "Cuts a line off where it crosses others", "break, power trim"),
-    p("extend", "extend", "Extend", "", "Lets a line, an arc or a curve go on to the next one, or two lines meet in a corner", "trim to corner, lengthen, join, extend entities"),
-    p("split", "split", "Split", "", "Cuts a line in two without a gap", "break, split entities, divide"),
-    p("offset", "offset", "Offset", "O", "A copy at the same distance all around", "offset curve, offset entities"),
-    p("move", "move", "Move", "M", "Moves, turns or scales what is picked, or a copy of it, with all that holds it together", "copy, rotate, scale, translate, move entities, copy entities, rotate entities, scale entities"),
-    p("repeat", "pattern", "Pattern", "", "Repeats what is picked in rows or in a circle. The copies follow the original.", "linear sketch pattern, circular sketch pattern, array"),
-    p("mirror", "mirror", "Mirror", "", "A copy that follows the original", "symmetry, mirror entities"),
-    p("edges", "takeover", "Project", "P", "Brings edges, faces and other sketches into this one. They follow when those change.", "part edges, project geometry, convert entities, use edges, include geometry, intersect, intersection curve, section of a body, cut edges"),
-    p("bring", "import", "Import", "", "Puts a drawing from a DXF or SVG file into this one, with exact arcs and curves", "insert DXF, import SVG, vector drawing, laser cutting"),
-    p("size", "size", "Dimension", "D", "Lengths, distances, diameters and angles", "size, smart dimension, sketch dimension"),
-    p("helper", "helper", "Construction line", "X", "Dashed lines that guide others and never become part of a shape. Turns picked lines into construction lines and back.", "helper line, construction geometry, centerline, centre line"),
+    p("line", "line", say!("Line"), "L", say!("Lines in a row. A makes the next one a smooth arc."), say!("polyline, tangent arc")),
+    p("arc", "arc", say!("Arc"), "A", say!("Two ends, then how far it bulges"), say!("3-point arc")),
+    p("circle", "circle", say!("Circle"), "C", say!("Centre and size"), say!("hole, bore")),
+    p("rect", "rect", say!("Rectangle"), "R", say!("Corner to corner, or from the middle"), say!("square, box")),
+    p("slot", "slot", say!("Slot"), "", say!("A long hole: its two ends, then its width"), say!("centre to centre slot, oblong")),
+    p("polygon", "polygon", say!("Polygon"), "", say!("Equal sides, for nuts and knobs"), say!("hexagon, hex")),
+    p("ellipse", "ellipse", say!("Ellipse"), "", say!("Centre, half its length, half its width. A part of one too."), say!("elliptical arc, oval, partial ellipse")),
+    p("spline", "spline", say!("Spline"), "B", say!("A smooth curve through points, or pulled by them. A click on the first point closes it."), say!("free curve, bezier, NURBS, control point spline, fit point spline")),
+    p("conic", "conic", say!("Conic"), "", say!("A curve that leans into a corner: ellipse, parabola or hyperbola"), say!("conic curve, parabola, hyperbola, rho")),
+    p("text", "text3d", say!("Text"), "", say!("Words on a point, or along a line, a circle or a curve. Their letters are closed shapes."), say!("sketch text, text on path, lettering, engraving, label, font")),
+    p("round", "round", say!("Fillet"), "F", say!("Rounds corners"), say!("sketch round")),
+    p("chamfer", "chamfer", say!("Chamfer"), "", say!("Cuts corners off straight, by one size, two, or a size and an angle"), say!("sketch chamfer, bevel, cut corner")),
+    p("trim", "trim", say!("Trim"), "T", say!("Cuts a line off where it crosses others"), say!("break, power trim")),
+    p("extend", "extend", say!("Extend"), "", say!("Lets a line, an arc or a curve go on to the next one, or two lines meet in a corner"), say!("trim to corner, lengthen, join, extend entities")),
+    p("split", "split", say!("Split"), "", say!("Cuts a line in two without a gap"), say!("break, split entities, divide")),
+    p("offset", "offset", say!("Offset"), "O", say!("A copy at the same distance all around"), say!("offset curve, offset entities")),
+    p("move", "move", say!("Move"), "M", say!("Moves, turns or scales what is picked, or a copy of it, with all that holds it together"), say!("copy, rotate, scale, translate, move entities, copy entities, rotate entities, scale entities")),
+    p("repeat", "pattern", say!("Pattern"), "", say!("Repeats what is picked in rows or in a circle. The copies follow the original."), say!("linear sketch pattern, circular sketch pattern, array")),
+    p("mirror", "mirror", say!("Mirror"), "", say!("A copy that follows the original"), say!("symmetry, mirror entities")),
+    p("edges", "takeover", say!("Project"), "P", say!("Brings edges, faces and other sketches into this one. They follow when those change."), say!("part edges, project geometry, convert entities, use edges, include geometry, intersect, intersection curve, section of a body, cut edges")),
+    p("bring", "import", say!("Import"), "", say!("Puts a drawing from a DXF, DWG or SVG file into this one, with exact arcs and curves"), say!("insert DXF, import DWG, AutoCAD, import SVG, vector drawing, laser cutting")),
+    p("size", "size", say!("Dimension"), "D", say!("Lengths, distances, diameters and angles"), say!("size, smart dimension, sketch dimension")),
+    p("helper", "helper", say!("Construction line"), "X", say!("Dashed lines that guide others and never become part of a shape. Turns picked lines into construction lines and back."), say!("helper line, construction geometry, centerline, centre line")),
 ];
 pub fn pencil(id: &str) -> &'static Pencil { DRAW.iter().find(|p| p.id == id).unwrap_or(&DRAW[0]) }
 /// What a tool waits for while nothing is drawn yet: it changes or measures what is there.
-pub fn waits(id: &str, s: &Session) -> Option<&'static str> {
-    (s.empty() && matches!(id, "round" | "chamfer" | "trim" | "extend" | "split" | "offset" | "move" | "repeat" | "mirror" | "size")).then_some("Draw something first")
+pub fn waits(id: &str, s: &Session) -> Option<Said> {
+    (s.empty() && matches!(id, "round" | "chamfer" | "trim" | "extend" | "split" | "offset" | "move" | "repeat" | "mirror" | "size")).then_some(say!("Draw something first"))
 }
 
 fn ties_of(s: &Step) -> Vec<(u32, app_doc::steps::Source)> { if let Does::Sketch(k) = &s.does { k.ties.clone() } else { vec![] } }
@@ -91,7 +92,7 @@ impl Thing {
 }
 
 /// What is worked out from a drawing.
-pub struct Know { pub state: State, pub regions: Regions, /** How each closed shape is remembered. */ pub keys: Vec<Mark>, pub names: Names, /** The letters of the texts. */ pub texts: text::Written, /** The drawing with the copies of its patterns. */ pub full: Sketch, /** Patterns that do not work, and why. */ pub wrong: Vec<(u32, String)> }
+pub struct Know { pub state: State, pub regions: Regions, /** How each closed shape is remembered. */ pub keys: Vec<Mark>, pub names: Names, /** The letters of the texts. */ pub texts: text::Written, /** The drawing with the copies of its patterns. */ pub full: Sketch, /** Patterns that do not work, and why. */ pub wrong: Vec<(u32, Said)> }
 impl Know {
     fn of(sk: &Sketch, w: &text::Wants, r: &many::Works) -> Self { let texts = text::written(sk, w); let (full, wrong) = many::filled(sk, r); let regions = many::regions(&full, &texts, r); Self { state: sk.state(), keys: keys(&regions), regions, names: sk.names(), texts, full, wrong } }
     /// Which closed shape this is now, also after lines around it came or went.
@@ -107,17 +108,17 @@ fn keys(r: &Regions) -> Vec<Mark> { r.list.iter().map(app_engine::shape::remembe
 
 /// A few words beside the pointer.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Word { pub text: String, pub mood: Tone }
+pub struct Word { pub text: Said, pub mood: Tone }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tone { Plain, Bad, Warn }
 impl From<Tone> for Mood { fn from(t: Tone) -> Self { match t { Tone::Plain => Self::Plain, Tone::Bad => Self::Bad, Tone::Warn => Self::Warn } } }
 
 /// A number that was typed and does not work. It stands below its size until something else happens.
 #[derive(Clone, Debug)]
-pub struct Slip { /** None for a number that no size holds yet. */ pub con: Option<ConId>, pub say: String, pub why: String, pub best: Option<f64>, pub until: f64 }
+pub struct Slip { /** None for a number that no size holds yet. */ pub con: Option<ConId>, pub say: Said, pub why: Said, pub best: Option<f64>, pub until: f64 }
 /// A size that is getting its name, in a small box beside the thing that opened it.
 #[derive(Clone, Debug)]
-pub struct Baptism { pub con: ConId, pub at: u64, pub now: String, pub why: Option<String> }
+pub struct Baptism { pub con: ConId, pub at: u64, pub now: String, pub why: Option<Said> }
 
 pub enum Tool { Draw(draw::Drawer), Alter(alter::Changer) }
 impl Tool {
@@ -204,6 +205,8 @@ const POP: f64 = 220.0;
 const SLIP: f64 = 9000.0;
 
 impl Session {
+    /// The face it lies on, if it lies on one.
+    pub fn on_face(&self) -> Option<app_doc::Face> { if let Does::Sketch(k) = &self.of.does && let app_doc::steps::On::Face(f) = &k.on { Some(*f) } else { None } }
     pub fn con(&self, id: ConId) -> Option<&Constraint> { self.sk.constraint(id) }
     /// The drawing as the document has it.
     pub fn base(&self) -> &Sketch { self.of.sketch().unwrap_or(&self.sk) }
@@ -231,7 +234,7 @@ impl Session {
     pub fn extent(&self) -> f64 { bounds(&self.sk).map_or(1.0, |b| (b[2] - b[0]).max(b[3] - b[1]).max(1.0)) }
     pub fn is_picked(&self, q: &Thing) -> bool { self.sel.contains(q) }
 
-    pub fn say(&mut self, text: impl Into<String>, mood: Tone) { let text = text.into(); self.word = (!text.is_empty()).then_some(Word { text, mood }); }
+    pub fn say(&mut self, text: impl Into<Said>, mood: Tone) { let text = text.into(); self.word = (!text.is_empty()).then_some(Word { text, mood }); }
 
     /// The drawing on the screen is another one now. What was worked out from it is worked out again; while the hand
     /// still moves only what has to follow.
@@ -308,7 +311,9 @@ impl Work {
     fn sketch_cam(&self, s: &Session, from: Cam) -> Cam {
         let f = &s.frame;
         // the part, in the numbers of the drawing
-        let part = self.bounds();
+        let mut part = self.bounds();
+        // on a face of a part beside this one, that part is what is drawn on
+        if let Some(q) = s.on_face() && let Some((i, ..)) = self.find_near(&q) && let Some(i) = self.scene.items.get(i) { part = part.union(i.bounds()); }
         let m = (!part.is_empty()).then(|| {
             let (a, b) = (part.min, part.max);
             let mut q = [f64::MAX, f64::MAX, f64::MIN, f64::MIN];
@@ -410,7 +415,7 @@ impl App {
         let Some(s) = w.sketch.take() else { return };
         let id = s.step;
         // the first sketch of a part takes the place of the planes that helped to begin
-        if w.part.steps.len() != 1 || !keep { w.planes = s.planes; }
+        if w.part.steps.iter().filter(|s| w.part.beside(s.id).is_none()).count() != 1 || !keep { w.planes = s.planes; }
         (w.scene.mode, w.scene.floor) = s.look;
         w.dress(t);
         w.hand = 0;
@@ -421,11 +426,12 @@ impl App {
         let Some(w) = self.work_mut() else { return };
         w.sel.clear();
         let mut to = s.back;
-        if w.shown.is_empty() && !gone { to = w.best(to.yaw, to.pitch, to.fov); }
+        if w.shown.is_empty() && !gone && w.within.is_none() { to = w.best(to.yaw, to.pitch, to.fov); }
         // someone who came from a view straight down sees the new shape better from the side
         if to.pitch.abs() > 1.56 && !w.shown.is_empty() { to = w.best((-62f64).to_radians(), 38f64.to_radians(), app_stage::cam::DEEP); }
         w.fly(to, now, ms);
-        w.own_view = true;
+        // between other parts one comes back to where one looked from
+        w.own_view = w.within.is_none();
         self.ask(false);
         if !gone { self.pick(Sel::Step(id), false); }
         self.dirty = true;
@@ -520,7 +526,7 @@ impl App {
         let (new, puts, ties, texts, mut repeats) = (sk.clone(), s.puts.clone(), s.ties.clone(), s.texts.clone(), s.repeats.clone());
         let lost = texts.iter().filter(|t| new.entity(EntityId::new(t.on)).is_none()).count();
         let r = self.change(!done, move |p| {
-            let Some(Does::Sketch(k)) = p.step_mut(id).map(|q| &mut q.does) else { return Err("This sketch is not there any more".into()) };
+            let Some(Does::Sketch(k)) = p.step_mut(id).map(|q| &mut q.does) else { return Err(say!("This sketch is not there any more")) };
             k.puts = puts;
             k.puts.retain(|q| new.constraint(ConId::new(q.size)).is_some());
             k.ties = ties;
@@ -544,13 +550,13 @@ impl App {
         s.learn(done);
         self.dirty = true;
         if saw && !self.in_view() { self.sketch_fit(320.0); }
-        if done && lost > 0 { self.tell(if lost == 1 { "The text that stood there is gone too" } else { "The texts that stood there are gone too" }, Self::undo_act()); }
+        if done && lost > 0 { self.tell(if lost == 1 { say!("The text that stood there is gone too") } else { say!("The texts that stood there are gone too") }, Self::undo_act()); }
     }
     /// A change of the step that is not the drawing itself: where a size stands.
     pub fn put_size(&mut self, put: Put, done: bool) {
         let Some(id) = self.session().map(|s| s.step) else { return };
         let _ = self.change(!done, |p| {
-            let Some(Does::Sketch(k)) = p.step_mut(id).map(|q| &mut q.does) else { return Err("This sketch is not there any more".into()) };
+            let Some(Does::Sketch(k)) = p.step_mut(id).map(|q| &mut q.does) else { return Err(say!("This sketch is not there any more")) };
             if let Some(o) = k.puts.iter_mut().find(|q| q.size == put.size) { *o = put; } else { k.puts.push(put); }
             Ok(())
         });
@@ -561,7 +567,7 @@ impl App {
     }
     /// New rules show for a moment where they hold.
     pub fn show_fresh(&mut self, ids: Vec<ConId>) { let now = self.clock; if let Some(s) = self.session_mut() { let l: Vec<ConId> = ids.into_iter().filter(|id| s.con(*id).is_some_and(|c| rules::is_rule(&s.sk, c))).collect(); s.mark_fresh(l, now); } }
-    pub fn undo_act() -> Option<(&'static str, Act)> { Some(("Undo", act(|a| a.undo()))) }
+    pub fn undo_act() -> Option<(Said, Act)> { Some((say!("Undo"), act(|a| a.undo()))) }
 
     // ---- time ----
     /// True while something in the sketch still moves.
@@ -593,7 +599,7 @@ impl App {
         self.words_done();
         if back && self.tool_undo() { return; }
         let ok = if back { self.work().is_some_and(|w| w.sketch.as_ref().is_some_and(|s| w.past.depth() > s.floor)) } else { self.sketch_can_redo() };
-        if !ok { self.tell(if back { "This is how it was when you opened the sketch" } else { "Nothing to do again" }, None); return; }
+        if !ok { self.tell(if back { say!("This is how it was when you opened the sketch") } else { say!("Nothing to do again") }, None); return; }
         if self.say.as_ref().is_some_and(|q| q.act.is_some()) { self.say = None; }
         self.go_back(back);
         if let Some(s) = self.session_mut() {
@@ -614,7 +620,7 @@ impl App {
         if matches!(s.hand, hand::Hand::Window { .. }) { return; }
         if s.tool.is_some() { if !self.tool_escape() { self.pencil(None); } return; }
         if !s.sel.is_empty() { self.pick_thing(None, false, None); return; }
-        if !s.told { s.told = true; self.tell_until("You are still in the sketch. Enter finishes it.", ("Done", act(|a| a.leave_sketch(true))), |a| a.session().is_none()); }
+        if !s.told { s.told = true; self.tell_until(say!("You are still in the sketch. Enter finishes it."), (say!("Done"), act(|a| a.leave_sketch(true))), |a| a.session().is_none()); }
     }
 
     // ---- keys ----
@@ -641,7 +647,7 @@ impl App {
                 if id == Some(to) { if idle && to != "line" { self.pencil(None); } } else { self.pencil(Some(to)); }
             }
             "V" => if let Some(s) = self.session_mut() { s.marks = !s.marks; },
-            "H" | "Q" | "W" | "I" | "Shift M" | "Shift F" | "Shift S" | "Shift A" => self.tell("This belongs to the part. Enter finishes the sketch.", Some(("Done", act(|a| a.leave_sketch(true))))),
+            "H" | "Q" | "W" | "I" | "Shift M" | "Shift F" | "Shift S" | "Shift A" => self.tell(say!("This belongs to the part. Enter finishes the sketch."), Some((say!("Done"), act(|a| a.leave_sketch(true))))),
             "N" | "F6" | "Home" => self.sketch_fit(320.0),
             _ => return false,
         }
@@ -653,7 +659,7 @@ impl App {
         let Some(s) = self.session() else { return };
         let [one] = &s.sel[..] else { return };
         let own = match one { Thing::Con(id) => s.con(*id).filter(|c| is_size(c)).map(|c| c.id), Thing::Ent(e) => rules::size_of(&s.sk, *e).map(|c| c.id), _ => None };
-        match own { Some(id) => self.type_size(id, c), None => if let Thing::Ent(e) = one && s.sk.entity(*e).is_some_and(|e| e.is_curve() && e.beside().is_none()) { self.type_curve(c); } else if let Thing::Ent(e) = one && rules::as_size(&s.sk, *e).is_some() { self.type_own("sk loose", "bar", c); } }
+        match own { Some(id) => self.type_size(id, c), None => if let Thing::Ent(e) = one && s.sk.entity(*e).is_some_and(|e| e.is_curve() && e.beside().is_none()) { self.type_curve(c); } else if let Thing::Ent(e) = one && rules::as_size(&s.sk, *e).is_some() { self.type_own(ecad_say::code("sk loose"), "bar", c); } }
     }
 
     // ---- from the drawing to the solid ----
@@ -664,14 +670,14 @@ impl App {
         let id = s.step;
         if s.know.regions.list.is_empty() {
             let g = s.know.regions.gaps.len();
-            if s.empty() { self.tell("Draw a closed shape first", None); }
+            if s.empty() { self.tell(say!("Draw a closed shape first"), None); }
             else if g > 0 {
                 let far = s.know.regions.gaps[0].width > 0.12 * s.extent();
                 let end = s.know.regions.gaps[0].end;
-                let text = format!("The outline is still open{}", if g > 1 { format!(" in {g} places") } else { String::new() });
-                self.tell(&text, (g == 1).then(|| (if far { "Close with a line" } else { "Join the ends" }, act(|a| a.close_gap(0)))));
+                let text = if g > 1 { say!("The outline is still open in {g} places") } else { say!("The outline is still open") };
+                self.tell(&text, (g == 1).then(|| (if far { say!("Close with a line") } else { say!("Join the ends") }, act(|a| a.close_gap(0)))));
                 if let Some(s) = self.session_mut() { s.hot = Some(Thing::Point(end)); }
-            } else { self.tell("Only closed shapes can become solid", Some(("Make a wall", act(|a| a.wall_up())))); }
+            } else { self.tell(say!("Only closed shapes can become solid"), Some((say!("Make a wall"), act(|a| a.wall_up())))); }
             return;
         }
         let picked: Vec<Mark> = s.sel.iter().flat_map(|q| match q { Thing::Repeat(id) => s.repeat_marks(*id), Thing::Text(id) => s.text_mark(*id).into_iter().collect(), q => q.shape().cloned().into_iter().collect() }).collect();
@@ -699,7 +705,7 @@ impl App {
         let r = match g.other {
             Some(q) if far => t.line(g.end, q).map(|_| None),
             Some(q) => match t.add(ConKind::Together(g.end, q)) { Ok(a) => Ok(Some(a.id())), Err(_) => { t = s.sk.clone(); t.line(g.end, q).map(|_| None) } },
-            None => match g.ents.iter().copied().find(|e| s.sk.entity(*e).is_some_and(|e| e.points().all(|p| p != g.end))) { Some(e) => t.add(ConKind::On(g.end, e)).map(|a| Some(a.id())), None => Err(app_doc::app_sketch::Refusal { why: "Pull the end where it belongs".into(), ..Default::default() }) },
+            None => match g.ents.iter().copied().find(|e| s.sk.entity(*e).is_some_and(|e| e.points().all(|p| p != g.end))) { Some(e) => t.add(ConKind::On(g.end, e)).map(|a| Some(a.id())), None => Err(app_doc::app_sketch::Refusal { why: say!("Pull the end where it belongs").into(), ..Default::default() }) },
         };
         match r {
             Err(e) => self.tell(&e.why, None),
@@ -707,18 +713,19 @@ impl App {
                 if let Some(s) = self.session_mut() { s.hot = None; }
                 self.commit(t, true);
                 self.show_fresh(id.into_iter().collect());
-                self.tell(if id.is_none() { "Closed with a line" } else { "Joined" }, Self::undo_act());
+                self.tell(if id.is_none() { say!("Closed with a line") } else { say!("Joined") }, Self::undo_act());
             }
         }
     }
     /// What the drawing stands on, for the head of the panels.
-    pub fn sketch_host(&self) -> String {
-        let Some(w) = self.work() else { return String::new() };
-        let Some(Does::Sketch(k)) = w.sketch.as_ref().and_then(|s| w.part.step(s.step)).map(|s| &s.does) else { return String::new() };
+    pub fn sketch_host(&self) -> Said {
+        let Some(w) = self.work() else { return Said::default() };
+        let Some(Does::Sketch(k)) = w.sketch.as_ref().and_then(|s| w.part.step(s.step)).map(|s| &s.does) else { return Said::default() };
         match &k.on {
-            On::Top => "On the top plane".into(), On::Front => "On the front plane".into(), On::Right => "On the right plane".into(),
-            On::Plane(id) => w.part.step(*id).map_or("On a plane that is gone".into(), |s| format!("On {}", s.name)),
-            On::Face(f) => { let of = w.part.step(f.step).map(|s| s.name.clone()); let up = w.find_face(f).map(|(b, i)| w.shown[b].seen.faces[i].out); match (up, of) { (Some(n), Some(s)) if n.z > 0.999 => format!("On the top of {s}"), (Some(n), Some(s)) if n.z < -0.999 => format!("On the underside of {s}"), (_, Some(s)) => format!("On a face of {s}"), _ => "On a face that is gone".into() } }
+            On::Top => say!("On the top plane"), On::Front => say!("On the front plane"), On::Right => say!("On the right plane"),
+            On::Plane(id) => w.part.step(*id).map_or(say!("On a plane that is gone"), |s| say!("On {}", s.name)),
+            On::Face(f) if f.is_beside() => w.beside_name(f.step).map_or(say!("On a face that is gone"), |n| say!("On a face of {n}")),
+            On::Face(f) => { let of = w.part.step(f.step).map(|s| s.name.clone()); let up = w.find_face(f).map(|(b, i)| w.shown[b].seen.faces[i].out); match (up, of) { (Some(n), Some(s)) if n.z > 0.999 => say!("On the top of {s}"), (Some(n), Some(s)) if n.z < -0.999 => say!("On the underside of {s}"), (_, Some(s)) => say!("On a face of {s}"), _ => say!("On a face that is gone") } }
         }
     }
 }

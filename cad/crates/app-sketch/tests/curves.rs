@@ -59,7 +59,7 @@ fn slopes_of_equations_with_curves() {
         }
         for ask in all {
             let mut t = s.clone();
-            t.tie(ask.clone()).unwrap_or_else(|e| panic!("{ask:?}: {e}"));
+            t.tie(ask.clone()).unwrap_or_else(|e| panic!("{ask:?}: {e:?}"));
             let mut e = Equations::new(&t);
             let its = e.of(0);
             assert!(!its.is_empty(), "no equation for {ask:?}");
@@ -346,7 +346,7 @@ fn kept_as_text() {
         some(&mut s, &mut r);
         let text = s.to_text();
         assert!(text.starts_with("sketch 2 "));
-        let t = Sketch::from_text(&text).unwrap_or_else(|e| panic!("{e}\n{text}"));
+        let t = Sketch::from_text(&text).unwrap_or_else(|e| panic!("{e:?}\n{text}"));
         assert_eq!(s, t);
         assert_eq!(text, t.to_text());
     }
@@ -415,7 +415,7 @@ fn anything_with_curves() {
             if done { ok[what] += 1; } else { no[what] += 1; }
             if !done && what != 4 { assert_eq!(s, before, "{seed}: refused, but it changed something"); }
             assert!(s.off() < 1e-4, "{seed}: off by {} after {what} {said}\n{}\n{}", s.off(), before.to_text(), s.to_text());
-            assert_eq!(Sketch::from_text(&s.to_text()).unwrap_or_else(|e| panic!("{seed}: {e} after {what} {e:?} {f:?}\n{}\n{}", before.to_text(), s.to_text())), s, "{seed}: as text");
+            assert_eq!(Sketch::from_text(&s.to_text()).unwrap_or_else(|e| panic!("{seed}: {e:?} after {what} {e:?} {f:?}\n{}\n{}", before.to_text(), s.to_text())), s, "{seed}: as text");
             let list = s.regions().list;
             assert!(list.iter().all(|r| r.area.is_finite() && r.area > 0.0), "{seed}: areas");
             s.state();
@@ -439,7 +439,7 @@ fn exact_curves_come_and_go() {
                 let Piece::Free(f) = &g else { panic!() };
                 let h = f.exact().piece();
                 let mut t = Sketch::new();
-                let made = t.free_piece(&f.exact(), f.a, f.b).unwrap_or_else(|e| panic!("{} {:?}", e.why, f.exact()));
+                let made = t.free_piece(&f.exact(), f.a, f.b).unwrap_or_else(|e| panic!("{:?} {:?}", e.why, f.exact()));
                 let k = t.piece(made.ents[0]).unwrap();
                 assert_eq!((h.is_full(), k.is_full()), (g.is_full(), g.is_full()), "{g:?}");
                 for i in 0..=20 {

@@ -1,4 +1,5 @@
 //! Joints that move in a film: worked out once for all scenes, then asked for any moment.
+use ecad_say::{Said, say};
 use app_doc::Body as Name;
 use app_doc::app_joint::{Assembly, CompId, JointId, Leg, Place, Val};
 use app_doc::reel::{Drive, Scene};
@@ -22,7 +23,7 @@ pub struct Motion {
     /// Back to the origin from where each one stands at the beginning.
     back: Vec<Transform>,
     /// The scene that cannot be as it is told, and why. It stands still there.
-    pub trouble: Option<(usize, String)>,
+    pub trouble: Option<(usize, Said)>,
 }
 
 /// Gently, and without a jump of the speed.
@@ -31,7 +32,7 @@ fn times(d: &Drive, long: f64) -> (f64, f64) { let (a, b) = if d.until > d.from 
 fn val(d: &Drive) -> Val { JointId::new(d.joint).val(d.value as u8) }
 
 /// One scene, step by step. `mech` stands at its end afterwards.
-fn scene(mech: &mut Assembly, s: &Scene, comps: &[CompId]) -> Result<Vec<HashMap<CompId, Place>>, String> {
+fn scene(mech: &mut Assembly, s: &Scene, comps: &[CompId]) -> Result<Vec<HashMap<CompId, Place>>, Said> {
     let long = s.long();
     let shot = |m: &Assembly| comps.iter().map(|c| (*c, m.world(*c))).collect::<HashMap<_, _>>();
     let n = (long * RATE).ceil().max(1.0) as usize;
@@ -48,7 +49,7 @@ fn scene(mech: &mut Assembly, s: &Scene, comps: &[CompId]) -> Result<Vec<HashMap
         for (k, ..) in &now {
             if begins[*k].is_some() { continue; }
             let d = &s.drives[*k];
-            let v = *mech.joint(val(d).joint).and_then(|j| j.values().get(d.value as usize)).ok_or("A joint of this scene is not there any more.")?;
+            let v = *mech.joint(val(d).joint).and_then(|j| j.values().get(d.value as usize)).ok_or(say!("A joint of this scene is not there any more."))?;
             // the whole way is refused, not the first bit of it that is too far
             if v.lo.is_some_and(|l| d.to < l) || v.hi.is_some_and(|h| d.to > h) { mech.go(val(d), d.to).map_err(|e| e.why)?; }
             begins[*k] = Some(v.now);

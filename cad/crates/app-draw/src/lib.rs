@@ -42,7 +42,7 @@ impl Draw {
     }
 
     /// The same into a picture in memory: 4 bytes per pixel, red first.
-    pub fn picture(&mut self, size: Size, quads: &[Quad], atlas: &mut Atlas, behind: Behind<'_>) -> Result<Vec<u8>, String> {
+    pub fn picture(&mut self, size: Size, quads: &[Quad], atlas: &mut Atlas, behind: Behind<'_>) -> Result<Vec<u8>, ecad_say::Said> {
         let t = self.gpu.texture("picture", size, 1, self.format, wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC);
         self.frame(&t.create_view(&Default::default()), size, quads, atlas, behind);
         let mut px = self.gpu.read(&t, size)?;

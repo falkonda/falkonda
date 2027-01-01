@@ -1,5 +1,6 @@
 //! The guides for people, inside the window. Their words are the files in `docs/guide`, which GitHub shows as well, so they are
 //! written once. The program around this one adds its own (`Maker::guides`).
+use ecad_say::{Said, say, word};
 use crate::app::{App, Sheet};
 use crate::kit::*;
 use crate::theme::*;
@@ -17,15 +18,15 @@ impl Page {
     /// What stands in it, for the search.
     pub fn heads(&self) -> String { self.text.lines().filter_map(|l| l.strip_prefix("## ")).map(|h| h.replace('`', "")).collect::<Vec<_>>().join(", ") }
 }
-const START: &str = "Start";
-const PARTS: &str = "3D parts";
-const LOOK_UP: &str = "Look up";
+const START: &str = word!("Start");
+const PARTS: &str = word!("3D parts");
+const LOOK_UP: &str = word!("Look up");
 /// In this order they stand in the list, each group under its name.
-const GROUPS: [&str; 4] = [START, "Circuit boards", PARTS, LOOK_UP];
+const GROUPS: [&str; 4] = [START, word!("Circuit boards"), PARTS, LOOK_UP];
 macro_rules! page { ($name:literal, $group:expr) => { Page { id: concat!("parts/", $name), group: $group, text: include_str!(concat!("../../../docs/guide/", $name)) } } }
 pub const OWN: &[Page] = &[
     page!("first-part.md", START), page!("workflow.md", START), page!("case.md", START),
-    page!("sketches.md", PARTS), page!("tools.md", PARTS), page!("solids.md", PARTS), page!("edges.md", PARTS), page!("copies.md", PARTS), page!("curves.md", PARTS), page!("forms.md", PARTS), page!("surfaces.md", PARTS), page!("look-and-check.md", PARTS), page!("sheet-metal.md", PARTS), page!("printing.md", PARTS), page!("milling.md", PARTS), page!("can-it-be-made.md", PARTS), page!("cutting-sheets.md", PARTS), page!("assemblies.md", PARTS), page!("numbers-and-variants.md", PARTS), page!("partscript.md", PARTS), page!("strength-and-heat.md", PARTS), page!("drawings.md", PARTS), page!("pictures-and-videos.md", PARTS), page!("videos-from-a-script.md", PARTS), page!("files.md", PARTS),
+    page!("sketches.md", PARTS), page!("tools.md", PARTS), page!("solids.md", PARTS), page!("edges.md", PARTS), page!("copies.md", PARTS), page!("curves.md", PARTS), page!("forms.md", PARTS), page!("surfaces.md", PARTS), page!("look-and-check.md", PARTS), page!("sheet-metal.md", PARTS), page!("meshes.md", PARTS), page!("frames.md", PARTS), page!("printing.md", PARTS), page!("milling.md", PARTS), page!("can-it-be-made.md", PARTS), page!("cutting-sheets.md", PARTS), page!("assemblies.md", PARTS), page!("numbers-and-variants.md", PARTS), page!("partscript.md", PARTS), page!("strength-and-heat.md", PARTS), page!("drawings.md", PARTS), page!("pictures-and-videos.md", PARTS), page!("videos-from-a-script.md", PARTS), page!("files.md", PARTS), page!("showing.md", PARTS),
     page!("keys.md", LOOK_UP), page!("settings.md", LOOK_UP), page!("trouble.md", LOOK_UP),
 ];
 
@@ -108,9 +109,10 @@ fn leads<'a>(all: &[Page], from: &str, to: &'a str) -> Option<To<'a>> {
 
 /// The page that explains this tool: where its row in the list of all tools leads.
 fn page_of(tool: &str) -> &'static str {
-    let Some(tool) = crate::table::TOOLS.iter().find(|q| q.id == tool).map(|q| q.name) else { return "parts/tools.md" };
+    if crate::table::of_frames(tool) { return "parts/frames.md"; }
+    let Some(tool) = crate::table::TOOLS.iter().find(|q| q.id == tool).map(|q| q.name.clone()) else { return "parts/tools.md" };
     let Some(list) = OWN.iter().find(|p| p.id == "parts/tools.md") else { return "parts/tools.md" };
-    let row = list.text.lines().find(|l| l.starts_with(&format!("| **{tool}** |")));
+    let row = list.text.lines().find(|l| l.starts_with(&format!("| **{}** |", tool.english())));
     let to = row.and_then(|r| r.rsplit_once("](")).and_then(|r| r.1.split([')', '#']).next());
     to.and_then(|to| OWN.iter().find(|p| p.id.strip_prefix("parts/") == Some(to))).map_or("parts/tools.md", |p| p.id)
 }
@@ -125,7 +127,7 @@ impl App {
     pub fn guides_here(&self) -> Vec<Page> { self.guides().into_iter().filter(|p| ["parts/settings.md", "parts/trouble.md"].contains(&p.id) || !(p.id.starts_with("parts/") && !self.has_parts() || p.id.starts_with("boards/") && !self.has_boards())).collect() }
     /// The guide for what is being done just now.
     pub fn open_manual(&mut self) {
-        let id = if self.shaping().is_some() { "parts/forms.md" } else if self.laid().is_some() || self.tool().is_some_and(|t| t.id == "plate" || crate::table::of_metal(t.id)) { "parts/sheet-metal.md" } else if self.nests().is_some() { "parts/cutting-sheets.md" } else if self.prints().is_some() { "parts/printing.md" } else if self.mills().is_some() { "parts/milling.md" } else if self.test().is_some() { "parts/strength-and-heat.md" } else if self.makes().is_some() { "parts/can-it-be-made.md" } else if self.paper.is_some() { "parts/drawings.md" } else if self.page().is_some() { "parts/pictures-and-videos.md" } else if self.guests.here().is_some() { "boards/first-board.md" } else if self.session().is_some() { "parts/sketches.md" }
+        let id = if self.shaping().is_some() { "parts/forms.md" } else if self.laid().is_some() || self.tool().is_some_and(|t| t.id == "plate" || crate::table::of_metal(t.id)) { "parts/sheet-metal.md" } else if self.nests().is_some() { "parts/cutting-sheets.md" } else if self.cuts.is_some() || self.tool().is_some_and(|t| crate::table::of_frames(t.id)) { "parts/frames.md" } else if self.prints().is_some() { "parts/printing.md" } else if self.mills().is_some() { "parts/milling.md" } else if self.test().is_some() { "parts/strength-and-heat.md" } else if self.makes().is_some() { "parts/can-it-be-made.md" } else if self.paper.is_some() { "parts/drawings.md" } else if self.page().is_some() { "parts/pictures-and-videos.md" } else if self.guests.here().is_some() { "boards/first-board.md" } else if self.session().is_some() { "parts/sketches.md" }
             else if self.tool().is_some_and(|t| t.id == "case") { "parts/case.md" } else if let Some(t) = self.tool() { page_of(t.id) } else if self.asm().is_some() { "parts/assemblies.md" } else if self.as_script() { "parts/partscript.md" } else if self.here.is_some() { "parts/first-part.md" } else { "README.md" };
         self.open_guide(id);
     }
@@ -161,7 +163,7 @@ pub fn sheet(v: &V<'_>) -> Vec<El> {
     for g in GROUPS {
         let mut l = here.iter().filter(|p| p.group == g).peekable();
         if l.peek().is_none() { continue; }
-        nav = nav.kid(row().h(30.0).shrink(0.0).pad(10.0, 0.0).margin(4.0, 0.0, 0.0, 0.0).kid(line(g, size(14.0).weight(600), t.ink2)));
+        nav = nav.kid(row().h(30.0).shrink(0.0).pad(10.0, 0.0).margin(4.0, 0.0, 0.0, 0.0).kid(line(Said::known(g), size(14.0).weight(600), t.ink2)));
         for p in l {
             let (on, id) = (p.id == now.id, p.id);
             let e = row().id(("guide", id)).min_h(31.0).shrink(0.0).pad(10.0, 3.0).round(R2).cursor(Cursor::Hand).click(act(move |a| a.open_guide(id))).kid(para(p.title(), if on { mid() } else { body() }, t.ink).grow(1.0));
@@ -188,11 +190,11 @@ pub fn sheet(v: &V<'_>) -> Vec<El> {
             Block::Words(s) => words(&s, body(), t.ink2),
             Block::Item(n, s) => row().align(Put::Start).gap(8.0).pads(0.0, 0.0, 0.0, 4.0).kid(line(n.clone().unwrap_or_else(|| "•".into()), mid().even(), if n.is_some() { t.blue_ink } else { t.ink3 }).w(if n.is_some() { 18.0 } else { 10.0 }).shrink(0.0)).kid(words(&s, body(), t.ink2).grow(1.0)),
             Block::Note(s) => col().pad(12.0, 9.0).round(R2).fill(t.amber_soft).kid(words(&s, size(14.0), t.ink)),
-            Block::Code(s) => { let c = s.clone(); row().align(Put::Start).pad(12.0, 9.0).round(R2).fill(t.well).kid(col().grow(1.0).kids(s.lines().map(|l| para(if l.is_empty() { " " } else { l }, Type::code(13.0), t.ink)))).kid(ib_small(t, "copy", false, act(move |a| { a.clip = Some(c.clone()); a.tell("Copied", None); })).tip("Copy", "", "")) }
+            Block::Code(s) => { let c = s.clone(); row().align(Put::Start).pad(12.0, 9.0).round(R2).fill(t.well).kid(col().grow(1.0).kids(s.lines().map(|l| para(if l.is_empty() { " " } else { l }, Type::code(13.0), t.ink)))).kid(ib_small(t, "copy", false, act(move |a| { a.clip = Some(c.clone()); a.tell(say!("Copied"), None); })).tip(say!("Copy"), "", "")) }
             Block::Table(l) => table(t, l, &words),
         });
     }
-    let back = (!a.manual.back.is_empty()).then(|| row().pads(0.0, 24.0, 8.0, if narrow { 20.0 } else { 10.0 }).kid(btn(t, Some("left"), "Back", Look::Quiet, act(App::guide_back))));
+    let back = (!a.manual.back.is_empty()).then(|| row().pads(0.0, 24.0, 8.0, if narrow { 20.0 } else { 10.0 }).kid(btn(t, Some("left"), say!("Back"), Look::Quiet, act(App::guide_back))));
     let side = col().grow(1.0).maybe(back).kid(e);
     let high = (a.size.y - 150.0).clamp(240.0, 720.0);
     over(v, 980.0, now.title(), if narrow { side.h(high) } else { row().h(high).align(Put::Fill).kid(nav).kid(side) })
@@ -219,15 +221,15 @@ fn table(t: T, l: Vec<Vec<String>>, words: &dyn Fn(&str, Type, Color) -> El) -> 
 }
 
 /// The entry on the page with all projects.
-pub fn entry(t: T) -> El { row().id(key("guides-open")).h(34.0).pad(10.0, 0.0).gap(10.0).round(R2).cursor(Cursor::Hand).hover(t.hover).press(t.press).click(act(|a| a.open_guide("README.md"))).kid(app_ui::el::icon("book", 20.0).ink(t.ink2)).kid(line("Guides", body(), t.ink).grow(1.0)).tip("Guides", "F1", "Every function, step by step") }
+pub fn entry(t: T) -> El { row().id(key("guides-open")).h(34.0).pad(10.0, 0.0).gap(10.0).round(R2).cursor(Cursor::Hand).hover(t.hover).press(t.press).click(act(|a| a.open_guide("README.md"))).kid(app_ui::el::icon("book", 20.0).ink(t.ink2)).kid(line(say!("Guides"), body(), t.ink).grow(1.0)).tip(say!("Guides"), "F1", say!("Every function, step by step")) }
 
 /// Whether all links of these guides lead somewhere, for tests: what is wrong with them.
-pub fn faults(all: &[Page]) -> Vec<String> {
+pub fn faults(all: &[Page]) -> Vec<Said> {
     let mut out = vec![];
     for p in all {
-        if p.title() == p.id { out.push(format!("{} has no title", p.id)); }
-        if !GROUPS.contains(&p.group) { out.push(format!("{} stands in no group", p.id)); }
-        let mut look = |s: &str| for b in bits(s) { if let Bit::Link(_, to) = b && leads(all, p.id, &to).is_none() { out.push(format!("{}: {to}", p.id)); } };
+        if p.title() == p.id { out.push(say!("{} has no title", p.id)); }
+        if !GROUPS.contains(&p.group) { out.push(say!("{} stands in no group", p.id)); }
+        let mut look = |s: &str| for b in bits(s) { if let Bit::Link(_, to) = b && leads(all, p.id, &to).is_none() { out.push(Said::from(format!("{}: {to}", p.id))); } };
         for b in blocks(p.text) { match b { Block::Table(l) => l.iter().flatten().for_each(|c| look(c)), Block::Words(s) | Block::Item(_, s) | Block::Note(s) => look(&s), Block::Head(..) | Block::Code(_) => {} } }
     }
     out
@@ -268,12 +270,12 @@ mod tests {
     #[test]
     fn every_tool_has_its_place_and_its_key() {
         let of = |file: &str| OWN.iter().find(|p| p.id == file).unwrap().text;
-        let tools = crate::table::TOOLS.iter().map(|q| ("parts/tools.md", q.name, q.key));
-        let draws = crate::sketch::DRAW.iter().map(|p| ("parts/sketches.md", p.name, p.key));
-        let forms = crate::form::tools::FORM.iter().map(|q| ("parts/forms.md", q.name, q.key));
+        let tools = crate::table::TOOLS.iter().map(|q| ("parts/tools.md", q.name.clone(), q.key));
+        let draws = crate::sketch::DRAW.iter().map(|p| ("parts/sketches.md", p.name.clone(), p.key));
+        let forms = crate::form::tools::FORM.iter().map(|q| ("parts/forms.md", q.name.clone(), q.key));
         let mut lost = vec![];
         for (file, name, key) in tools.chain(draws).chain(forms) {
-            let name = format!("**{name}**");
+            let name = format!("**{}**", name.english());
             let row = of(file).lines().find(|l| l.starts_with(&format!("| {name} |")));
             let is_right = match row {
                 Some(r) => { let said = r.split('|').nth(2).unwrap_or("").trim().trim_matches('`'); said == key }

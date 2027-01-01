@@ -10,6 +10,7 @@ description = "Plays the sound of a film while it runs on the page, and records 
 workspace = true
 
 [dependencies]
+ecad-say.workspace = true
 ecad-player = { workspace = true }
 
 [target.'cfg(unix)'.dependencies]

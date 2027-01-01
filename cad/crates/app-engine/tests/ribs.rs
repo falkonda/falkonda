@@ -41,7 +41,7 @@ fn tray() -> (Part, u32) {
 /// What a rib adds.
 #[track_caller]
 fn adds(mut q: Part, e: Rib) -> f64 { let was = volume(&fine(&q)); q.add(Does::Rib(e)); let b = fine(&q); assert_eq!(b.bodies.len(), 1); volume(&b) - was }
-fn why(mut q: Part, e: Rib) -> (String, Part) { q.add(Does::Rib(e)); let (_, b) = built(&q); let Is::Fails(f) = &b.steps.last().unwrap().is else { panic!("it works") }; let mut r = q.clone(); f.fixes[0].apply(&mut r).unwrap(); (f.why.clone(), r) }
+fn why(mut q: Part, e: Rib) -> (String, Part) { q.add(Does::Rib(e)); let (_, b) = built(&q); let Is::Fails(f) = &b.steps.last().unwrap().is else { panic!("it works") }; let mut r = q.clone(); f.fixes[0].apply(&mut r).unwrap(); (f.why.english().to_string(), r) }
 
 #[test]
 fn a_slant_in_a_corner() {

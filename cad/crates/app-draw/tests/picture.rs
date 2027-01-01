@@ -42,7 +42,7 @@ fn card() -> Option<Draw> { card_for(wgpu::TextureFormat::Rgba8Unorm) }
 fn card_for(format: wgpu::TextureFormat) -> Option<Draw> {
     match Gpu::alone(if std::env::var("THRIFTY").is_ok() { Power::Thrifty } else { Power::Fast }) {
         Ok(g) => { eprintln!("on {} ({}, {})", g.card.name, g.card.kind, g.card.driver); Some(Draw::new(g, format)) }
-        Err(e) => { eprintln!("not checked: {e}"); None }
+        Err(e) => { eprintln!("not checked: {e:?}"); None }
     }
 }
 
@@ -342,5 +342,45 @@ fn old_cards_show_the_same_colours_and_bending() {
     }
     assert!(far(&got[0][0], &got[0][1]) > 10_000);
     assert!(got[0][0] == got[0][2]);
-    assert!(got[0] == got[1], "{:?} spots differ", [0, 1, 2].map(|k| far(&got[0][k], &got[1][k])));
+    // their lines are put together from other triangles, so the last digit may differ
+    let most = [0, 1, 2].map(|k| got[0][k].iter().zip(&got[1][k]).map(|(a, b)| a.abs_diff(*b)).max().unwrap());
+    assert!(most.iter().all(|m| *m <= 3), "colours differ by up to {most:?}");
+}
+
+/// What a picture of thousands of parts takes: first what this program does for it, then what the card does.
+/// `MANY=10000 cargo test --release -p app-draw --test picture thousands -- --ignored --nocapture`
+#[test]
+#[ignore = "measures, and wants the computer for itself"]
+fn thousands_of_parts() {
+    let Some(mut d) = card() else { return };
+    let n: usize = std::env::var("MANY").ok().and_then(|m| m.parse().ok()).unwrap_or(10_000);
+    let mut st = studio();
+    let shapes: Vec<Arc<Mesh>> = (0..60).map(|k| Arc::new(washer(3.0 + f64::from(k % 7) * 0.25, 1.0 + f64::from(k % 5) * 0.2, 2.0 + f64::from(k) * 0.05, 48))).collect();
+    let mut s = Scene::default();
+    let side = (n as f64).cbrt().ceil() as usize;
+    for k in 0..n {
+        let mut i = Item::new(shapes[k * 7 % 60].clone());
+        i.place = kern_math::Transform::translation(Vec3::new((k % side) as f64, (k / side % side) as f64, (k / side / side) as f64) * 11.0);
+        s.items.push(i);
+    }
+    let size = Size { w: 640, h: 480 };
+    s.cam = s.cam.fit(s.bounds(), 640.0, 480.0, [0.0; 4], 1.28);
+    let to = d.gpu.texture("to", size, 1, wgpu::TextureFormat::Rgba8Unorm, wgpu::TextureUsages::RENDER_ATTACHMENT).create_view(&Default::default());
+    let mut q = vec![];
+    Brush::new(&mut q, &mut st, 1.0).stage(rect(0.0, 0.0, 640.0, 480.0), 0.0);
+    for (what, cut) in [("turned", None), ("cut open", Some(app_stage::Cut { n: Vec3::X, d: side as f64 * 5.5 }))] {
+        s.cut = cut;
+        let (mut own, mut card) = (vec![], vec![]);
+        for k in 0..8 {
+            s.cam.yaw += 0.01;
+            let t = std::time::Instant::now();
+            d.frame(&to, size, &q, &mut st.atlas, Behind::Scene(&s, size, true));
+            let a = t.elapsed().as_secs_f64() * 1e3;
+            d.gpu.device.poll(wgpu::PollType::Wait { submission_index: None, timeout: None }).unwrap();
+            if k > 1 { own.push(a); card.push(t.elapsed().as_secs_f64() * 1e3 - a); }
+        }
+        own.sort_by(f64::total_cmp);
+        card.sort_by(f64::total_cmp);
+        println!("{n} parts {what}: {:.2} ms to order the picture, {:.1} ms until it is there", own[3], card[3]);
+    }
 }

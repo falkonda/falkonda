@@ -73,6 +73,7 @@ mod common;
 mod balloon;
 mod free;
 mod block;
+mod carry;
 mod cells;
 mod draw;
 mod drawing;
@@ -113,6 +114,7 @@ mod trace;
 mod units;
 mod words;
 
+pub use carry::{Is, Taken, Told, carried, take};
 pub use draw::{Arrange, Measured, Shown};
 pub use drawing::{Dash, Draw, Drawing, Item, Layer, Tag, Text};
 pub use dxf::{Bent, arcs, Outline, lines_dxf, view_dxf};

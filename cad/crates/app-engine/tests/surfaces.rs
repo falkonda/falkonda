@@ -222,7 +222,7 @@ fn typed_in_the_console() {
     for l in ["b=box(20,20,20)", "s=b.faces(top or left).surface()", "s.thicken(1)"] {
         let e = Engine::default();
         let b = e.build(&q, &Order::default()).unwrap();
-        match read(&e, &q, &b, &write(&e, &q, &b), l) { Ok(Said::Part { part, .. }) => q = *part, Ok(_) => panic!("{l} makes nothing"), Err(e) => panic!("{l}: {e}") }
+        match read(&e, &q, &b, &write(&e, &q, &b), l) { Ok(Said::Part { part, .. }) => q = *part, Ok(_) => panic!("{l} makes nothing"), Err(e) => panic!("{l}: {e:?}") }
     }
     near(fine(&q)[1].1, 820.0);
     let mut q = Part::new("t");
@@ -233,7 +233,7 @@ fn typed_in_the_console() {
     let b = e.build(&q, &Order::default()).unwrap();
     let w = write(&e, &q, &b);
     let names: Vec<String> = w.holds.iter().map(|h| h.0.clone()).collect();
-    match read(&e, &q, &b, &w, &format!("c=sew({})", names.join(","))) { Ok(Said::Part { part, .. }) => q = *part, Ok(_) => panic!("nothing"), Err(e) => panic!("{e}") }
+    match read(&e, &q, &b, &w, &format!("c=sew({})", names.join(","))) { Ok(Said::Part { part, .. }) => q = *part, Ok(_) => panic!("nothing"), Err(e) => panic!("{e:?}") }
     area(&q, 4000.0);
 }
 
@@ -483,7 +483,7 @@ fn more_typed_in_the_console() {
     let say = |q: &mut Part, l: &str| {
         let e = Engine::default();
         let b = e.build(q, &Order::default()).unwrap();
-        match read(&e, q, &b, &write(&e, q, &b), l) { Ok(Said::Part { part, .. }) => *q = *part, Ok(_) => panic!("{l} makes nothing"), Err(e) => panic!("{l}: {e}") }
+        match read(&e, q, &b, &write(&e, q, &b), l) { Ok(Said::Part { part, .. }) => *q = *part, Ok(_) => panic!("{l} makes nothing"), Err(e) => panic!("{l}: {e:?}") }
     };
     let mut q = Part::new("t");
     for l in ["b=box(20,20,20)", "s=b.faces(top or left).surface().offset(2)", "s.extend(3,front)", "t=s.offset(1)"] { say(&mut q, l); }
@@ -550,7 +550,7 @@ fn openings_are_filled() {
     let b = built(&r).bodies[0].clone();
     let lid: Vec<Edge> = b.body.edges().unwrap().iter().enumerate().filter(|(_, x)| x.mid.z > 19.0).filter_map(|(i, _)| match app_engine::pick_edge(&b, i) { Some(Pick::Edge(x)) => Some(x), _ => None }).collect();
     r.add(Does::Patch(Patch { edges: lid, smooth: true, ..Default::default() }));
-    assert!(why(&r).why.contains("Choose Tight"), "{:?}", why(&r));
+    assert!(why(&r).why.contains("Choose Position"), "{:?}", why(&r));
     let mut r = q.clone();
     r.add(Does::Patch(Patch::default()));
     assert!(why(&r).why.contains("Pick the open edges"));
@@ -680,7 +680,7 @@ fn strips_typed_in_the_console() {
     let say = |q: &mut Part, l: &str| {
         let e = Engine::default();
         let b = e.build(q, &Order::default()).unwrap();
-        match read(&e, q, &b, &write(&e, q, &b), l) { Ok(Said::Part { part, .. }) => *q = *part, Ok(_) => panic!("{l} makes nothing"), Err(e) => panic!("{l}: {e}") }
+        match read(&e, q, &b, &write(&e, q, &b), l) { Ok(Said::Part { part, .. }) => *q = *part, Ok(_) => panic!("{l} makes nothing"), Err(e) => panic!("{l}: {e:?}") }
     };
     for (l, want) in [("f=ruled(b.edges(top),5)", 500.0), ("f=ruled(b.edges(top),5,angle=90)", 400.0), ("f=ruled(b.edges(top),5,along=-Z,angle=0)", 400.0), ("f=ruled(b.edges(top),5,other=True)", 400.0)] {
         let mut q = Part::new("t");
@@ -913,7 +913,7 @@ fn joins_typed_in_the_console() {
     let say = |q: &mut Part, l: &str| -> Result<(), String> {
         let e = Engine::default();
         let b = e.build(q, &Order::default()).unwrap();
-        match read(&e, q, &b, &write(&e, q, &b), l) { Ok(Said::Part { part, .. }) => { *q = *part; Ok(()) } Ok(_) => Err(format!("{l} makes nothing")), Err(e) => Err(e.to_string()) }
+        match read(&e, q, &b, &write(&e, q, &b), l) { Ok(Said::Part { part, .. }) => { *q = *part; Ok(()) } Ok(_) => Err(format!("{l} makes nothing")), Err(e) => Err(e.english().to_string()) }
     };
     let mut q = Part::new("t");
     tube(&mut q, 10.0, 0.0, 20.0);

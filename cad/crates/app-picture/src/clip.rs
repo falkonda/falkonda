@@ -1,4 +1,5 @@
 //! Films and pictures of the person's own between the scenes of a film: made ready for the project, and shown at any size.
+use ecad_say::{Said, say};
 use crate::film::Film;
 use crate::photo::{from_text, held, to_text, turned};
 use app_clip::{Movie, Pcm, Pixels, Reader, scaled};
@@ -19,19 +20,19 @@ const STILL: usize = 2880;
 const LONGEST: f64 = 300.0;
 
 /// The film or the picture in a file. `far` hears how far it is, 0 to 1, and says whether to go on.
-pub fn read(file: &Path, far: &(dyn Fn(f32) -> bool + Sync)) -> Result<Clip, String> {
-    let size = std::fs::metadata(file).map_err(|e| e.to_string())?.len();
-    if size > 4 << 30 { return Err("it is larger than 4 GB".into()); }
-    made(std::fs::read(file).map_err(|e| e.to_string())?, &file.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned()), far)
+pub fn read(file: &Path, far: &(dyn Fn(f32) -> bool + Sync)) -> Result<Clip, Said> {
+    let size = std::fs::metadata(file).map_err(|e| Said::name(e.to_string()))?.len();
+    if size > 4 << 30 { return Err(say!("it is larger than 4 GB")); }
+    made(std::fs::read(file).map_err(|e| Said::name(e.to_string()))?, &file.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned()), far)
 }
 /// Whether it is one of these by its name.
 pub fn is(file: &Path) -> bool { file.extension().is_some_and(|e| ENDS.iter().any(|k| e.eq_ignore_ascii_case(k))) }
 pub const ENDS: [&str; 7] = ["mp4", "mov", "m4v", "png", "jpg", "jpeg", "hdr"];
 
-pub fn made(data: Vec<u8>, name: &str, far: &(dyn Fn(f32) -> bool + Sync)) -> Result<Clip, String> {
-    if data.get(4..8) == Some(b"ftyp") && data.get(8..12).is_some_and(|b| matches!(b, b"heic" | b"heix" | b"mif1" | b"avif")) { return Err("HEIC and AVIF pictures cannot be read. Save it as a JPG".into()); }
-    if data.starts_with(b"GIF8") { return Err("a GIF cannot be read. Save it as an MP4".into()); }
-    if data.get(8..12) == Some(b"WEBP") { return Err("WebP cannot be read. Save it as a PNG or a JPG".into()); }
+pub fn made(data: Vec<u8>, name: &str, far: &(dyn Fn(f32) -> bool + Sync)) -> Result<Clip, Said> {
+    if data.get(4..8) == Some(b"ftyp") && data.get(8..12).is_some_and(|b| matches!(b, b"heic" | b"heix" | b"mif1" | b"avif")) { return Err(say!("HEIC and AVIF pictures cannot be read. Save it as a JPG")); }
+    if data.starts_with(b"GIF8") { return Err(say!("a GIF cannot be read. Save it as an MP4")); }
+    if data.get(8..12) == Some(b"WEBP") { return Err(say!("WebP cannot be read. Save it as a PNG or a JPG")); }
     if let Some(p) = still(&data) {
         let p = p?;
         let k = (STILL as f64 / p.w.max(p.h) as f64).min(1.0);
@@ -46,7 +47,7 @@ pub fn made(data: Vec<u8>, name: &str, far: &(dyn Fn(f32) -> bool + Sync)) -> Re
         return Ok(Clip { name: name.into(), w: p.w as u32, h: p.h as u32, ms: 0, heard: false, px });
     }
     let m = Movie::read(&data)?;
-    if m.long > LONGEST { return Err(format!("it is longer than {} minutes. Cut it first", LONGEST / 60.0)); }
+    if m.long > LONGEST { return Err(say!("it is longer than {} minutes. Cut it first", LONGEST / 60.0)); }
     let ((w, h), long, data) = (m.size(), m.long, Arc::new(data));
     let clip = |w: usize, h: usize, heard: bool, d: &[u8]| Clip { name: name.into(), w: w as u32, h: h as u32, ms: (long * 1000.0).round() as u32, heard, px: to_text(d) };
     // sound that cannot be read is no reason to refuse the film
@@ -60,14 +61,14 @@ pub fn made(data: Vec<u8>, name: &str, far: &(dyn Fn(f32) -> bool + Sync)) -> Re
     Ok(clip(small.0, small.1, sound.is_some(), &made))
 }
 /// Packs a film again. Parts of it at the same time, as each begins with a whole picture.
-fn anew(data: &Arc<Vec<u8>>, m: &Movie, size: (usize, usize), sound: Option<&Pcm>, far: &(dyn Fn(f32) -> bool + Sync)) -> Result<Vec<u8>, String> {
+fn anew(data: &Arc<Vec<u8>>, m: &Movie, size: (usize, usize), sound: Option<&Pcm>, far: &(dyn Fn(f32) -> bool + Sync)) -> Result<Vec<u8>, Said> {
     let count = m.seen.pieces.len();
     let rate = (count as f64 / m.long.max(0.04)).round().clamp(1.0, 30.0);
     let all = ((m.long * rate).round() as usize).max(1);
     let hands = std::thread::available_parallelism().map_or(2, |n| n.get()).clamp(1, 6).min(all.div_ceil(30));
     let (done, stop) = (AtomicUsize::new(0), AtomicBool::new(false));
-    let parts: Vec<Result<Film, String>> = std::thread::scope(|s| {
-        let l: Vec<_> = (0..hands).map(|k| { let (done, stop) = (&done, &stop); s.spawn(move || -> Result<Film, String> {
+    let parts: Vec<Result<Film, Said>> = std::thread::scope(|s| {
+        let l: Vec<_> = (0..hands).map(|k| { let (done, stop) = (&done, &stop); s.spawn(move || -> Result<Film, Said> {
             let mut r = Reader::new(data.clone(), m)?;
             let mut f = Film::packed(size.0, size.1, rate as u32, 21)?;
             for i in k * all / hands..(k + 1) * all / hands {
@@ -78,20 +79,20 @@ fn anew(data: &Arc<Vec<u8>>, m: &Movie, size: (usize, usize), sound: Option<&Pcm
             }
             Ok(f)
         }) }).collect();
-        l.into_iter().map(|h| h.join().unwrap_or_else(|_| Err("its pictures cannot be read".into()))).collect()
+        l.into_iter().map(|h| h.join().unwrap_or_else(|_| Err(say!("its pictures cannot be read")))).collect()
     });
     let mut whole: Option<Film> = None;
     for p in parts { let p = p?; match &mut whole { Some(w) => w.and_then(p)?, None => whole = Some(p) } }
     let track = sound.map(|p| crate::sound::packed(p, 160_000)).transpose()?;
-    whole.ok_or("there are no pictures in it")?.with(track.as_ref())
+    whole.ok_or(say!("there are no pictures in it"))?.with(track.as_ref())
 }
 /// The picture in a PNG or a JPG, as it was held. Nothing: it is something else.
-fn still(data: &[u8]) -> Option<Result<Pixels, String>> {
+fn still(data: &[u8]) -> Option<Result<Pixels, Said>> {
     if !(data.starts_with(&[0xff, 0xd8]) || data.starts_with(b"\x89PNG") || data.starts_with(b"#?")) { return None; }
-    let read = || -> Result<Pixels, String> {
-        let (spec, px) = read_pixels(data).map_err(|e| e.to_string())?;
+    let read = || -> Result<Pixels, Said> {
+        let (spec, px) = read_pixels(data).map_err(|e| Said::name(e.to_string()))?;
         let (w, h, n) = (spec.width, spec.height, spec.nchannels);
-        if w == 0 || h == 0 || n == 0 { return Err("it is empty".into()); }
+        if w == 0 || h == 0 || n == 0 { return Err(say!("it is empty")); }
         let light = |v: f32| { let v = v.clamp(0.0, 1.0); ((if v <= 0.003_130_8 { v * 12.92 } else { 1.055 * v.powf(1.0 / 2.4) - 0.055 }) * 255.0 + 0.5) as u8 };
         let byte = |i: usize| match &px { image_io::Pixels::Byte(v) => v[i], image_io::Pixels::Ushort(v) => (v[i] >> 8) as u8, image_io::Pixels::Half(v) => light(v[i].to_float()), image_io::Pixels::Float(v) => light(v[i]) };
         let held = held(data);
@@ -117,8 +118,8 @@ pub struct Shown { pub clip: String, /** This second of it. */ pub at: f64, pub 
 
 impl Source {
     /// `back` is what lies behind a picture that is clear in places.
-    pub fn open(c: &Clip, back: [u8; 3]) -> Result<Self, String> {
-        let data = from_text(&c.px).ok_or_else(|| format!("{} is damaged in the project: add it again", c.name))?;
+    pub fn open(c: &Clip, back: [u8; 3]) -> Result<Self, Said> {
+        let data = from_text(&c.px).ok_or_else(|| say!("{} is damaged in the project: add it again", c.name))?;
         if let Some(p) = still(&data) {
             let mut p = p?;
             let clear = p.px.chunks_exact(4).any(|q| q[3] < 250);
@@ -129,7 +130,7 @@ impl Source {
         Ok(Self { what: What::Film(Box::new(Reader::new(Arc::new(data), &m)?)), clear: false, back, last: None })
     }
     /// The picture of the film for that. `size` is its width and height.
-    pub fn picture(&mut self, s: &Shown, size: (usize, usize)) -> Result<Vec<u8>, String> {
+    pub fn picture(&mut self, s: &Shown, size: (usize, usize)) -> Result<Vec<u8>, Said> {
         let s = &match &self.what { What::Still(_) => Shown { at: 0.0, ..s.clone() }, What::Film(r) => Shown { at: r.time(r.index(s.at)), ..s.clone() } };
         if let Some((o, z, px)) = &self.last && (o, *z) == (s, size) { return Ok(px.clone()); }
         let p = match &mut self.what { What::Still(p) => p.clone(), What::Film(r) => r.at(s.at + 1e-6)? };
@@ -176,7 +177,7 @@ pub fn behind(pic: &app_doc::pic::Pic) -> [u8; 3] {
 pub struct Screen { asks: Sender<Ask>, told: Arc<Mutex<Option<Told>>>, asked: Option<(Shown, (usize, usize))>, waits: Arc<AtomicUsize> }
 struct Ask { clip: Arc<Clip>, what: Shown, size: (usize, usize), back: [u8; 3] }
 /// A picture of a clip, or why there is none.
-pub type Told = Result<(Shown, (usize, usize), Arc<Vec<u8>>), String>;
+pub type Told = Result<(Shown, (usize, usize), Arc<Vec<u8>>), Said>;
 impl Screen {
     /// `ring` is called when there is something new.
     pub fn new(ring: impl Fn() + Send + 'static) -> Self {
@@ -194,10 +195,10 @@ impl Screen {
                         if open.len() > 3 { open.remove(0); }
                         open.push((q.clip.clone(), q.back, Source::open(&q.clip, q.back)?));
                     }
-                    let s = open.iter_mut().find(|o| Arc::ptr_eq(&o.0, &q.clip) && o.1 == q.back).ok_or("a clip is missing")?;
+                    let s = open.iter_mut().find(|o| Arc::ptr_eq(&o.0, &q.clip) && o.1 == q.back).ok_or(say!("a clip is missing"))?;
                     s.2.picture(&q.what, q.size).map(|px| (q.what.clone(), q.size, Arc::new(px)))
-                })).unwrap_or_else(|_| Err("it cannot be read".into()));
-                *mine.lock().unwrap_or_else(PoisonError::into_inner) = Some(made.map_err(|e| format!("{}: {e}", q.clip.name)));
+                })).unwrap_or_else(|_| Err(say!("it cannot be read")));
+                *mine.lock().unwrap_or_else(PoisonError::into_inner) = Some(made.map_err(|e| say!("{}: {e}", q.clip.name)));
                 left.fetch_sub(done, Ordering::SeqCst);
                 ring();
             }
@@ -288,7 +289,7 @@ pub(crate) mod tests {
     }
     #[test]
     fn what_is_no_clip_says_why() {
-        for (d, say) in [(&b"GIF89a"[..], "GIF"), (b"RIFF0000WEBPVP8 ", "WebP"), (b"\0\0\0\x18ftypheic", "HEIC"), (b"hello", "not an MP4"), (b"\x89PNG broken", "")] { let e = made(d.to_vec(), "x", &go).unwrap_err(); assert!(e.contains(say), "{e}"); }
+        for (d, say) in [(&b"GIF89a"[..], "GIF"), (b"RIFF0000WEBPVP8 ", "WebP"), (b"\0\0\0\x18ftypheic", "HEIC"), (b"hello", "not an MP4"), (b"\x89PNG broken", "")] { let e = made(d.to_vec(), "x", &go).unwrap_err(); assert!(e.contains(say), "{}", e.english()); }
         assert!(Source::open(&Clip { name: "x.mp4".into(), px: "ab c".into(), ..Clip::default() }, [0; 3]).err().unwrap().contains("add it again"));
     }
 }

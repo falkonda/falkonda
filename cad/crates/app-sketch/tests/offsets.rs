@@ -90,7 +90,7 @@ fn too_tight() {
     let o = s.offset(&[e], -2.4, None).unwrap();
     let was = s.clone();
     let no = s.set(o.size.unwrap(), 2.6).unwrap_err();
-    assert!(no.why.contains("A curve is too tight for this distance."), "{}", no.why);
+    assert!(no.why.contains("A curve is too tight for this distance."), "{}", no.why.english());
     assert_eq!(s, was);
     s.set(o.size.unwrap(), 2.0).unwrap();
     beside(&s, e, o.ents[0], 2.0);
@@ -448,9 +448,9 @@ fn a_closed_curve_through_points() {
     for turn in 0..4 { for d in [2.0, -2.0, 0.5, 6.0] { for back in [false, true] {
         let mut s = Sketch::new();
         let mut p = ring; p.rotate_left(turn); if back { p.reverse(); }
-        let l = s.spline(&p.map(Into::into), true).unwrap_or_else(|e| panic!("{}", e.why));
+        let l = s.spline(&p.map(Into::into), true).unwrap_or_else(|e| panic!("{}", e.why.english()));
         let id = l.ents[0];
-        if let Err(e) = s.offset(&[id], d, None) { panic!("{turn} {d} {back}: {}", e.why); }
+        if let Err(e) = s.offset(&[id], d, None) { panic!("{turn} {d} {back}: {}", e.why.english()); }
     } } }
 }
 
@@ -459,7 +459,7 @@ fn a_closed_curve_through_points() {
 fn a_closed_curve_a_hair_beside() {
     let s = Sketch::from_text("sketch 2 last 5\np1 -19.99999792668271 0\np2 0 -14.999998617788476\np3 25.000001622596148 0\np4 0 14.999998137019222\ne5 through 4 closed p1 p2 p3 p4\nend\n").unwrap();
     let id = s.entities()[0].id;
-    for d in [3.0, 2.0, 10.0, 5.0, -2.0] { let mut t = s.clone(); t.offset(&[id], d, None).unwrap_or_else(|e| panic!("{d}: {}", e.why)); }
+    for d in [3.0, 2.0, 10.0, 5.0, -2.0] { let mut t = s.clone(); t.offset(&[id], d, None).unwrap_or_else(|e| panic!("{d}: {}", e.why.english())); }
     // and a thousand others
     let mut n = 1u64;
     let mut hair = || { n = n.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407); (n >> 33) as f64 / 2f64.powi(31) - 0.5 };
@@ -469,7 +469,7 @@ fn a_closed_curve_a_hair_beside() {
         let mut t = Sketch::new();
         let id = t.spline(&l, true).unwrap().ents[0];
         let d = [3.0, 1.0, -2.0, 7.0][k as usize % 4];
-        t.offset(&[id], d, None).unwrap_or_else(|e| panic!("{k} {d}: {} {}", e.why, t.to_text()));
+        t.offset(&[id], d, None).unwrap_or_else(|e| panic!("{k} {d}: {:?} {}", e.why, t.to_text()));
     }
 }
 
@@ -481,7 +481,7 @@ fn nearly_too_tight() {
     let tight = 14.0 * 14.0 / 25.0;
     for d in [7.8, 7.83, tight - 1e-4] {
         let mut t = s.clone();
-        t.offset(&[e], -d, None).unwrap_or_else(|e| panic!("{d}: {}", e.why));
+        t.offset(&[e], -d, None).unwrap_or_else(|e| panic!("{d}: {}", e.why.english()));
         let c = t.entities().iter().find(|e| e.what.beside().is_some()).unwrap().id;
         let (a, g) = (t.piece(e).unwrap(), t.piece(c).unwrap());
         for i in 0..=400 { let p = g.at(f64::from(i) / 400.0).0; assert!((a.distance(p) - d).abs() < 1e-6, "{d}: {} at {p:?}", a.distance(p)); }

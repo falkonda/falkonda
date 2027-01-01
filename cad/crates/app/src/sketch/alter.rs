@@ -1,5 +1,6 @@
 //! Tools that change what is there. Each tries it out on a copy, which stays on the screen until the next click, Enter
 //! or another tool keeps it. Esc drops it. A size that comes with it waits for its number.
+use ecad_say::{Said, say};
 use super::draw::{Habits, evenly, fine, leave};
 use super::flat::{Flat, ahead, curve, is_dot, is_line, near_on};
 use super::hand::{Look4, hit};
@@ -16,15 +17,15 @@ pub struct Changer { pub job: Job, /** The size that waits for its number. */ pu
 pub enum Job { Round(Round), Trim(Trim), Offset(Offset), Mirror(Mirror), Size(Measure), Edges(super::edges::Edges), Bring(super::bring::Bring), Write(super::text::Write), Reach(super::reach::Reach), Halve(super::reach::Halve), Move(super::moving::Moving), Repeat(super::many::Choose), Aim(super::many::Aim), /** A rule first, then the things it is for. */ Ask(Rule) }
 
 #[derive(Default)]
-pub struct Round { /** Straight across: a chamfer. */ pub flat: bool, /** The first number belongs to the second line. */ flip: bool, all: Vec<Corner>, hot: Option<PointId>, hold: Option<Corner>, /** All others rounded in one go are equal to this one. */ lead: Vec<EntityId>, r: f64, tight: Option<f64>, res: Option<Result<Cut, String>> }
+pub struct Round { /** Straight across: a chamfer. */ pub flat: bool, /** The first number belongs to the second line. */ flip: bool, all: Vec<Corner>, hot: Option<PointId>, hold: Option<Corner>, /** All others rounded in one go are equal to this one. */ lead: Vec<EntityId>, r: f64, tight: Option<f64>, res: Option<Result<Cut, Said>> }
 /// Two lines or arcs that meet, and not smoothly.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Corner { pub p: PointId, pub l: [EntityId; 2] }
 struct Cut { arcs: Vec<EntityId>, con: Option<ConId> }
 #[derive(Default)]
-pub struct Trim { /** What would go. */ pub piece: Vec<Point2>, /** What this stroke has cut already. */ pub gone: Vec<Vec<Point2>>, work: bool, last: Option<Pt>, n: usize, why: Option<String>, /** What was left in two parts, with the number of the second. */ two: Vec<[EntityId; 2]> }
+pub struct Trim { /** What would go. */ pub piece: Vec<Point2>, /** What this stroke has cut already. */ pub gone: Vec<Vec<Point2>>, work: bool, last: Option<Pt>, n: usize, why: Option<Said>, /** What was left in two parts, with the number of the second. */ two: Vec<[EntityId; 2]> }
 #[derive(Default)]
-pub struct Offset { side: Option<(EntityId, bool)>, row: Vec<EntityId>, go: bool, pre: Option<EntityId>, d: f64, res: Option<Result<Option<ConId>, String>> }
+pub struct Offset { side: Option<(EntityId, bool)>, row: Vec<EntityId>, go: bool, pre: Option<EntityId>, d: f64, res: Option<Result<Option<ConId>, Said>> }
 #[derive(Default)]
 pub struct Mirror { /** All is picked, now the line. */ ready: bool, line: Option<EntityId> }
 #[derive(Default)]
@@ -159,7 +160,7 @@ fn hush(a: &mut App) { if let Some(s) = a.session_mut() { s.word = None; } }
 
 impl Round {
     fn size(&self, h: &Habits) -> f64 { if self.flat { h.slant.far } else { h.radius } }
-    fn words(&self, r: f64) -> String { if self.flat { fmt(r, 3) } else { format!("R{}", fmt(r, 3)) } }
+    fn words(&self, r: f64) -> Said { Said::measure(if self.flat { fmt(r, 3) } else { format!("R{}", fmt(r, 3)) }) }
     /// Which of both lines the pointer is at.
     fn side(&self, sk: &Sketch, at: Point2, c: &Corner) -> bool { self.flat && { let far = |e: EntityId| curve(sk, e).map_or(f64::MAX, |g| g.distance(at)); far(c.l[1]) < far(c.l[0]) } }
     /// A chamfer. One of the same size as the last one is kept equal to it.
@@ -185,7 +186,7 @@ impl Round {
                 return match self.cut(t, c, slant.how(r, flip)) { Err(e) if e.most.is_some_and(|m| nice(m) > 0.0) => { r = nice(e.most.unwrap_or(r)); tight = Some(r); self.cut(t, c, slant.how(r, flip)) } o => o };
             }
             let made = match t.fillet(&[c.p], r) { Err(e) if e.most.is_some_and(|m| nice(m) > 0.0) => { r = nice(e.most.unwrap_or(r)); tight = Some(r); t.fillet(&[c.p], r)? } o => o? };
-            let Some(arc) = made.ents.first().copied() else { return Err(Refusal { why: "There is no corner to fillet here".into(), ..Default::default() }) };
+            let Some(arc) = made.ents.first().copied() else { return Err(Refusal { why: say!("There is no corner to fillet here").into(), ..Default::default() }) };
             if let (Some(l), Some(k)) = (lead, made.size) && matches!(t.entity(l), Some(Entity::Arc { .. })) && t.radius(l).is_some_and(|x| (x - r).abs() < 1e-6) {
                 let mut q = t.clone();
                 q.remove(&[], &[k]);
@@ -197,7 +198,7 @@ impl Round {
         self.res = Some(res.map_err(|e| e.why));
         let (words, most) = (self.words(r), tight.map(|m| self.words(m)));
         let Some(s) = a.session_mut() else { return };
-        match (&self.res, most) { (Some(Err(why)), _) => s.say(why.clone(), Tone::Bad), (_, Some(m)) => s.say(format!("Room for {m} at most"), Tone::Warn), _ => s.say(words, Tone::Plain) }
+        match (&self.res, most) { (Some(Err(why)), _) => s.say(why.clone(), Tone::Bad), (_, Some(m)) => s.say(say!("Room for {m} at most"), Tone::Warn), _ => s.say(words, Tone::Plain) }
     }
     /// True if the round has its own radius, which waits for its number.
     fn done(&mut self, a: &mut App) -> Option<Option<ConId>> {
@@ -211,7 +212,7 @@ impl Round {
                 Some(cut.con)
             }
             Some(Err(why)) => { a.tell(&why, None); None }
-            None => { a.tell("Click a corner", None); None }
+            None => { a.tell(say!("Click a corner"), None); None }
         }
     }
 }
@@ -220,7 +221,7 @@ impl Offset {
         let row = self.row.clone();
         let res = a.trial(|t| t.offset(&row, d, Some(at)).map(|m| m.size)).map_err(|e| e.why);
         let Some(s) = a.session_mut() else { return };
-        match &res { Err(why) => s.say(why.clone(), Tone::Bad), Ok(_) => s.say(format!("{} away", fmt(d, 3)), Tone::Plain) }
+        match &res { Err(why) => s.say(why.clone(), Tone::Bad), Ok(_) => s.say(say!("{} away", fmt(d, 3)), Tone::Plain) }
         (self.d, self.res) = (d, Some(res));
     }
 }
@@ -269,7 +270,7 @@ impl Measure {
             Err(e) => { a.tell(&e.why, None); self.list.clear(); *got = None; return false; }
             Ok(q) => {
                 *got = Some(q.id());
-                if fresh && matches!(q, Added::Follows { .. }) { let by = a.session().map_or(String::new(), |s| s.why_follows(q.id())); a.tell(&format!("It follows from {by} already, so it only measures"), None); }
+                if fresh && matches!(q, Added::Follows { .. }) { let by = a.session().map_or(Said::default(), |s| s.why_follows(q.id())); a.tell(&say!("It follows from {by} already, so it only measures"), None); }
                 if let Some(p) = p { self.put(a, q.id(), p); }
             }
         }
@@ -340,9 +341,9 @@ impl Changer {
     pub fn enter(&mut self, a: &mut App) -> bool {
         if self.got.is_some() { self.keep(a); return true; }
         if let Job::Bring(b) = &mut self.job { self.over = b.enter(a); return true; }
-        if let Job::Repeat(_) = &self.job { self.over = a.repeat_picked(); if !self.over { a.tell("Pick what should be repeated first", None); } return true; }
-        if let Job::Move(m) = &mut self.job && a.session().is_some_and(|s| !s.sel.is_empty()) { if m.pending() { self.over = m.keep(a); } else { a.tell("Pull it, or type how far it should go", None); } return true; }
-        if let Job::Mirror(m) = &mut self.job { if a.session().is_none_or(|s| mirrored(&s.sel).is_empty()) { a.tell("Pick what should be mirrored first", None); } else { m.ready = true; } return true; }
+        if let Job::Repeat(_) = &self.job { self.over = a.repeat_picked(); if !self.over { a.tell(say!("Pick what should be repeated first"), None); } return true; }
+        if let Job::Move(m) = &mut self.job && a.session().is_some_and(|s| !s.sel.is_empty()) { if m.pending() { self.over = m.keep(a); } else { a.tell(say!("Pull it, or type how far it should go"), None); } return true; }
+        if let Job::Mirror(m) = &mut self.job { if a.session().is_none_or(|s| mirrored(&s.sel).is_empty()) { a.tell(say!("Pick what should be mirrored first"), None); } else { m.ready = true; } return true; }
         false
     }
     /// The pointer has left the stage.
@@ -406,11 +407,11 @@ impl Changer {
                     if m.line == Some(e) { return; }
                     m.line = line;
                     let mut t = s.sk.clone();
-                    match t.mirror(&what, e) { Ok(_) => { s.ghost = Some(t); let w = format!("Mirror about the {}", s.know.names.of(e)); s.say(w, Tone::Plain); } Err(r) => { s.ghost = None; s.say(r.why, Tone::Bad); } }
+                    match t.mirror(&what, e) { Ok(_) => { s.ghost = Some(t); let w = say!("Mirror about the {}", super::rules::of(&s.know.names, e)); s.say(w, Tone::Plain); } Err(r) => { s.ghost = None; s.say(r.why, Tone::Bad); } }
                     s.hot = Some(Thing::Ent(e));
                 } else {
                     (m.line, s.ghost) = (None, None);
-                    s.say(if m.ready && q.is_none() { "Click the mirror line or an axis" } else { "" }, Tone::Plain);
+                    s.say(if m.ready && q.is_none() { say!("Click the mirror line or an axis") } else { Said::default() }, Tone::Plain);
                     s.hot = q.filter(|e| e.axis().is_none()).map(Thing::Ent);
                 }
             }
@@ -509,14 +510,14 @@ impl Changer {
             Job::Offset(o) => {
                 if !std::mem::take(&mut o.go) { return; }
                 hush(a);
-                let k = match o.res.take() { Some(Ok(k)) => { a.habits.apart = o.d; Some(k) } Some(Err(why)) => { a.tell(&why, None); None } None => { a.tell("Click a line", None); None } };
+                let k = match o.res.take() { Some(Ok(k)) => { a.habits.apart = o.d; Some(k) } Some(Err(why)) => { a.tell(&why, None); None } None => { a.tell(say!("Click a line"), None); None } };
                 self.wait(a, k);
             }
             Job::Trim(t) => {
                 let (n, why) = (t.n, t.why.take());
                 let was = std::mem::take(t);
                 if !was.work { return; }
-                if n > 0 { if let Some(s) = a.session_mut() { s.tie_halves(&was.two); } a.keep_trial(); if n > 1 { a.tell(&format!("{n} pieces cut off"), App::undo_act()); } } else { a.untry(); if let Some(w) = why { a.tell(&w, None); } }
+                if n > 0 { if let Some(s) = a.session_mut() { s.tie_halves(&was.two); } a.keep_trial(); if n > 1 { a.tell(&say!("{n} pieces cut off"), App::undo_act()); } } else { a.untry(); if let Some(w) = why { a.tell(&w, None); } }
                 self.moved(a, p);
             }
             Job::Mirror(m) => {
@@ -531,7 +532,7 @@ impl Changer {
                             s.word = None;
                             s.hot = None;
                             a.commit(t, true);
-                            a.tell(&format!("{} mirrored. The copy follows the original.", if what.len() > 1 { format!("{} things", what.len()) } else { "It".into() }), App::undo_act());
+                            a.tell(if what.len() > 1 { say!("{} things mirrored. The copy follows the original.", what.len()) } else { say!("It mirrored. The copy follows the original.") }, App::undo_act());
                             self.over = true;
                         }
                     }
@@ -559,7 +560,7 @@ impl Changer {
                 if let Some(w) = w && if r == Rule::Alike { n == 3 || n == 2 && !w.hint.is_empty() } else { n >= need } {
                     if a.ask_for(w.name, &w.cons, f.mm(p)) && let Some(s) = a.session_mut() { s.sel.clear(); s.at = None; }
                 } else if n >= need {
-                    a.tell(&match r { Rule::Tangent => "Tangent needs a circle or an arc".to_string(), Rule::Bend => "Equal curvature needs two curves that meet at an end, and one of them a free curve".to_string(), r => format!("{} does not fit these two", r.name()) }, None);
+                    a.tell(&match r { Rule::Tangent => say!("Tangent needs a circle or an arc"), Rule::Bend => say!("Equal curvature needs two curves that meet at an end, and one of them a free curve"), r => say!("{} does not fit these two", r.name()) }, None);
                     if let Some(s) = a.session_mut() { s.sel.drain(..n - 1); }
                 }
             }
@@ -592,49 +593,49 @@ impl Changer {
     }
 
     // ---- words ----
-    pub fn how(&self, sel: &[Thing]) -> String {
+    pub fn how(&self, sel: &[Thing]) -> Said {
         match &self.job {
-            Job::Round(r) if r.flat => if self.got.is_some() { "**Type** the size, **Enter**. Or click the next corner" } else { "**Click** a corner, or **pull** from it for the size" }.into(),
-            Job::Reach(_) => "**Click** a line near the end that should go on, or **drag** from one line to another to let both meet".into(),
-            Job::Halve(_) => "**Click** where a line should be cut in two".into(),
-            Job::Round(_) => if self.got.is_some() { "**Type** the radius, **Enter**. Or click the next corner" } else { "**Click** a corner, or **pull** from it for the radius" }.into(),
-            Job::Trim(_) => "**Click** what should go, or **drag** across several".into(),
-            Job::Offset(_) => if self.got.is_some() { "**Type** the distance, **Enter**" } else { "**Click** a line on the side where the copy should be, or **pull** it away" }.into(),
-            Job::Mirror(m) => { let any = !mirrored(sel).is_empty(); if m.ready && any { "**Click** the line to mirror about, or an axis" } else if any { "**Click** more, then **Enter**. Or click an axis at once" } else { "**Click** what should be mirrored" }.into() }
-            Job::Size(m) => if self.got.is_some() { if m.placed { "**Type** the size, **Enter**".into() } else { format!("**Type** the size, or **click** where it should stand{}", if m.list.len() < 2 { ", or a second thing for the distance" } else { "" }) } } else if m.list.is_empty() { "**Click** a line, a circle or a point".into() } else { "**Click** the second thing".into() },
-            Job::Edges(e) => if e.all.is_empty() { "There is nothing to project yet" } else if e.cut { "**Click** a line where the sketch cuts through the part, or inside a face for all of its lines" } else { "**Click** an edge, a line of another sketch, a curve, or inside a face for all of its edges" }.into(),
+            Job::Round(r) if r.flat => if self.got.is_some() { say!("**Type** the size, **Enter**. Or click the next corner") } else { say!("**Click** a corner, or **pull** from it for the size") }.into(),
+            Job::Reach(_) => say!("**Click** a line near the end that should go on, or **drag** from one line to another to let both meet"),
+            Job::Halve(_) => say!("**Click** where a line should be cut in two"),
+            Job::Round(_) => if self.got.is_some() { say!("**Type** the radius, **Enter**. Or click the next corner") } else { say!("**Click** a corner, or **pull** from it for the radius") }.into(),
+            Job::Trim(_) => say!("**Click** what should go, or **drag** across several"),
+            Job::Offset(_) => if self.got.is_some() { say!("**Type** the distance, **Enter**") } else { say!("**Click** a line on the side where the copy should be, or **pull** it away") }.into(),
+            Job::Mirror(m) => { let any = !mirrored(sel).is_empty(); if m.ready && any { say!("**Click** the line to mirror about, or an axis") } else if any { say!("**Click** more, then **Enter**. Or click an axis at once") } else { say!("**Click** what should be mirrored") }.into() }
+            Job::Size(m) => if self.got.is_some() { if m.placed { say!("**Type** the size, **Enter**") } else { if m.list.len() < 2 { say!("**Type** the size, or **click** where it should stand, or a second thing for the distance") } else { say!("**Type** the size, or **click** where it should stand") } } } else if m.list.is_empty() { say!("**Click** a line, a circle or a point") } else { say!("**Click** the second thing") },
+            Job::Edges(e) => if e.all.is_empty() { say!("There is nothing to project yet") } else if e.cut { say!("**Click** a line where the sketch cuts through the part, or inside a face for all of its lines") } else { say!("**Click** an edge, a line of another sketch, a curve, or inside a face for all of its edges") }.into(),
             Job::Bring(b) => b.how().into(),
             Job::Move(m) => m.how(!sel.is_empty()).into(),
-            Job::Repeat(_) => if sel.is_empty() { "**Click** what should be repeated" } else { "**Click** more, then **Enter**" }.into(),
+            Job::Repeat(_) => if sel.is_empty() { say!("**Click** what should be repeated") } else { say!("**Click** more, then **Enter**") }.into(),
             Job::Aim(q) => q.how().into(),
-            Job::Write(_) => "**Click** a place for the text, or a line, a circle or a curve that it should follow".into(),
-            Job::Ask(r) => if sel.is_empty() { format!("**Click** {}", match (needs(*r), r) { (1, Rule::Fix) => "a point", (1, _) => "a line or two points", (_, Rule::Alike) => "two alike things, then the line between them", _ => "the first one, then the second" }) } else { "**Click** the next one".into() },
+            Job::Write(_) => say!("**Click** a place for the text, or a line, a circle or a curve that it should follow"),
+            Job::Ask(r) => if sel.is_empty() { match (needs(*r), r) { (1, Rule::Fix) => say!("**Click** a point"), (1, _) => say!("**Click** a line or two points"), (_, Rule::Alike) => say!("**Click** two alike things, then the line between them"), _ => say!("**Click** the first one, then the second") } } else { say!("**Click** the next one") },
         }
     }
-    pub fn hints(&self) -> &'static [(&'static str, &'static str)] {
+    pub fn hints(&self) -> &'static [(Said, Said)] {
         match self.job {
-            Job::Round(ref r) if r.flat => &[("Click", "Cut off a corner"), ("Pull", "Set the size by hand"), ("0–9", "Type the size"), ("Enter", "Keep it")],
-            Job::Reach(_) => &[("Click", "Goes on to the next line"), ("Drag", "From one line to another: both meet in a corner")],
-            Job::Halve(_) => &[("Click", "Cuts it in two, without a gap")],
-            Job::Round(_) => &[("Click", "Fillet a corner"), ("Pull", "Set the radius by hand"), ("0–9", "Type the radius"), ("Enter", "Keep it")],
-            Job::Trim(_) => &[("Click", "Cuts off up to the next line"), ("Drag", "Cuts off everything you cross")],
-            Job::Offset(_) => &[("Click", "A copy of the whole outline"), ("Pull", "Set the distance by hand"), ("0–9", "Type the distance"), ("Enter", "Keep it")],
-            Job::Mirror(_) => &[("Click", "What to mirror, then the line"), ("Enter", "That is all, now the line")],
-            Job::Size(_) => &[("Click", "A line, a circle or an arc"), ("Two", "Distance or angle between them"), ("0–9", "Type the size"), ("Enter", "Keep it")],
-            Job::Edges(_) => &[("Click", "Project this"), ("X", "As construction lines"), ("Esc", "Put it down")],
-            Job::Bring(_) => &[("Pull", "Moves the drawing. Its ends snap to points"), ("Enter", "Put it in"), ("Esc", "Leave it out")],
-            Job::Write(_) => &[("Click", "On an empty place it stands on a point"), ("Line", "On a line or a curve it goes along"), ("Circle", "Outside or inside, where you point")],
-            Job::Repeat(_) => &[("Click", "Picks it, or lets go of it"), ("Enter", "Repeats it")],
-            Job::Aim(_) => &[("Click", "Takes this"), ("Esc", "Leaves it as it is")],
-            Job::Move(_) => &[("Click", "Picks it, or lets go of it"), ("Pull", "Moves it. Its points snap to others"), ("Knob", "Turns it about the round mark, which can be pulled too"), ("Enter", "Keep it there")],
+            Job::Round(ref r) if r.flat => const { &[(say!("Click"), say!("Cut off a corner")), (say!("Pull"), say!("Set the size by hand")), (Said::same("0–9"), say!("Type the size")), (say!("Enter"), say!("Keep it"))] },
+            Job::Reach(_) => const { &[(say!("Click"), say!("Goes on to the next line")), (say!("Drag"), say!("From one line to another: both meet in a corner"))] },
+            Job::Halve(_) => const { &[(say!("Click"), say!("Cuts it in two, without a gap"))] },
+            Job::Round(_) => const { &[(say!("Click"), say!("Fillet a corner")), (say!("Pull"), say!("Set the radius by hand")), (Said::same("0–9"), say!("Type the radius")), (say!("Enter"), say!("Keep it"))] },
+            Job::Trim(_) => const { &[(say!("Click"), say!("Cuts off up to the next line")), (say!("Drag"), say!("Cuts off everything you cross"))] },
+            Job::Offset(_) => const { &[(say!("Click"), say!("A copy of the whole outline")), (say!("Pull"), say!("Set the distance by hand")), (Said::same("0–9"), say!("Type the distance")), (say!("Enter"), say!("Keep it"))] },
+            Job::Mirror(_) => const { &[(say!("Click"), say!("What to mirror, then the line")), (say!("Enter"), say!("That is all, now the line"))] },
+            Job::Size(_) => const { &[(say!("Click"), say!("A line, a circle or an arc")), (say!("Two"), say!("Distance or angle between them")), (Said::same("0–9"), say!("Type the size")), (say!("Enter"), say!("Keep it"))] },
+            Job::Edges(_) => const { &[(say!("Click"), say!("Project this")), (Said::same("X"), say!("As construction lines")), (Said::same("Esc"), say!("Put it down"))] },
+            Job::Bring(_) => const { &[(say!("Pull"), say!("Moves the drawing. Its ends snap to points")), (say!("Enter"), say!("Put it in")), (Said::same("Esc"), say!("Leave it out"))] },
+            Job::Write(_) => const { &[(say!("Click"), say!("On an empty place it stands on a point")), (say!("Line"), say!("On a line or a curve it goes along")), (say!("Circle"), say!("Outside or inside, where you point"))] },
+            Job::Repeat(_) => const { &[(say!("Click"), say!("Picks it, or lets go of it")), (say!("Enter"), say!("Repeats it"))] },
+            Job::Aim(_) => const { &[(say!("Click"), say!("Takes this")), (Said::same("Esc"), say!("Leaves it as it is"))] },
+            Job::Move(_) => const { &[(say!("Click"), say!("Picks it, or lets go of it")), (say!("Pull"), say!("Moves it. Its points snap to others")), (say!("Knob"), say!("Turns it about the round mark, which can be pulled too")), (say!("Enter"), say!("Keep it there"))] },
             Job::Ask(_) => &[],
         }
     }
-    pub fn about(&self) -> &'static str {
+    pub fn about(&self) -> Said {
         match self.job {
-            Job::Round(ref r) => if r.flat { "Corners you click one after the other keep the same size." } else { "Corners you click one after the other keep the same radius." }, Job::Reach(_) => "The new end stays on the line it runs into. Where two lines cross, the sides you drag from and to stay.", Job::Halve(_) => "Both parts stay in one line, and a size of the whole line stays one.", Job::Offset(_) => "One number keeps the whole copy at this distance.", Job::Mirror(_) => "The copy follows the original when it changes.",
-            Job::Size(_) => "Where you point decides if two points get a width, a height or the straight distance.", Job::Repeat(_) => "The copies follow the original and stay changeable.", Job::Move(_) => "What holds it together goes along: its constraints, its dimensions and its texts.", Job::Edges(_) => "They follow when the part or the other sketch changes.",
-            Job::Ask(Rule::Together) => "Two points become one.", Job::Ask(Rule::On) => "A point stays on a line or a circle.", Job::Ask(Rule::Middle) => "A point stays in the middle of a line.", _ => "",
+            Job::Round(ref r) => if r.flat { say!("Corners you click one after the other keep the same size.") } else { say!("Corners you click one after the other keep the same radius.") }, Job::Reach(_) => say!("The new end stays on the line it runs into. Where two lines cross, the sides you drag from and to stay."), Job::Halve(_) => say!("Both parts stay in one line, and a size of the whole line stays one."), Job::Offset(_) => say!("One number keeps the whole copy at this distance."), Job::Mirror(_) => say!("The copy follows the original when it changes."),
+            Job::Size(_) => say!("Where you point decides if two points get a width, a height or the straight distance."), Job::Repeat(_) => say!("The copies follow the original and stay changeable."), Job::Move(_) => say!("What holds it together goes along: its constraints, its dimensions and its texts."), Job::Edges(_) => say!("They follow when the part or the other sketch changes."),
+            Job::Ask(Rule::Together) => say!("Two points become one."), Job::Ask(Rule::On) => say!("A point stays on a line or a circle."), Job::Ask(Rule::Middle) => say!("A point stays in the middle of a line."), _ => Said::default(),
         }
     }
 }

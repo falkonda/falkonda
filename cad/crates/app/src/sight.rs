@@ -38,7 +38,7 @@ impl Work {
         let mut out: BTreeSet<usize> = match (g, &self.asm) {
             // a board has one row together with all that is on it
             (Goal::Body(b), None) => self.shown.iter().enumerate().filter(|(_, s)| s.solid.id == b || b.piece == 0 && s.solid.id.step == b.step && self.part.circuit(b).is_some()).map(|s| s.0).collect(),
-            (Goal::Comp(c), Some(a)) => a.pieces.iter().enumerate().filter(|(_, p)| a.doc.mech.is_in(p.comp, c)).map(|p| p.0).collect(),
+            (Goal::Comp(c), Some(a)) => { let all = a.doc.mech.all_in([c]); a.pieces.iter().enumerate().filter(|(_, p)| all.contains(&p.comp)).map(|p| p.0).collect() }
             _ => return BTreeSet::new(),
         };
         for (i, r) in &self.drawn { if out.contains(i) { out.extend(r.clone()); } }

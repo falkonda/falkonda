@@ -1,5 +1,6 @@
 //! What an assembly is made of: components, the connectors on them, joints, and links between the numbers of joints.
 
+use ecad_say::{Said, say, word};
 use crate::law::Law;
 use crate::lead::Went;
 use crate::pose::{Place, Rt};
@@ -121,7 +122,7 @@ impl Connector {
     pub(crate) fn check(&self) -> Result<(), Refusal> {
         if !self.at.is_finite() || !self.z.is_finite() || !self.x.is_finite() { return Err(say(NO_NUMBER)); }
         if is_far(self.at) { return Err(say(TOO_FAR)); }
-        if self.frame().is_none() { return Err(say("This connector has no direction: its two axes run the same way.")); }
+        if self.frame().is_none() { return Err(say(say!("This connector has no direction: its two axes run the same way."))); }
         Ok(())
     }
 }
@@ -157,11 +158,11 @@ impl Kind {
         use Unit::{Degrees, Mm};
         match self {
             Self::Rigid => &[],
-            Self::Turning | Self::Screw { .. } => &[(Degrees, "angle")],
-            Self::Sliding => &[(Mm, "shift")],
-            Self::Cylinder | Self::Slot => &[(Mm, "shift"), (Degrees, "angle")],
-            Self::Flat => &[(Mm, "x"), (Mm, "y"), (Degrees, "angle")],
-            Self::Ball => &[(Degrees, "tilt about x"), (Degrees, "tilt about y"), (Degrees, "twist")],
+            Self::Turning | Self::Screw { .. } => &[(Degrees, word!("angle"))],
+            Self::Sliding => &[(Mm, word!("shift"))],
+            Self::Cylinder | Self::Slot => &[(Mm, word!("shift")), (Degrees, word!("angle"))],
+            Self::Flat => &[(Mm, "x"), (Mm, "y"), (Degrees, word!("angle"))],
+            Self::Ball => &[(Degrees, word!("tilt about x")), (Degrees, word!("tilt about y")), (Degrees, word!("twist"))],
         }
     }
     /// In how many ways it moves.
@@ -193,7 +194,7 @@ impl Value {
         let all = [self.lo, self.hi, self.rest, self.drive];
         if !self.now.is_finite() || all.iter().flatten().any(|v| !v.is_finite()) { return Err(say(NO_NUMBER)); }
         if all.iter().flatten().any(|v| v.abs() > 1e3 * FAR) { return Err(say(TOO_FAR)); }
-        if let (Some(lo), Some(hi)) = (self.lo, self.hi) && lo > hi { return Err(say("The lower limit is above the upper one.")); }
+        if let (Some(lo), Some(hi)) = (self.lo, self.hi) && lo > hi { return Err(say(say!("The lower limit is above the upper one."))); }
         Ok(())
     }
     /// The nearest number within the limits.
@@ -361,12 +362,12 @@ impl Ask {
     pub fn rest_of(mut self, k: usize, v: f64) -> Self { if let Some(o) = self.values.get_mut(k) { o.rest = Some(v); } self }
 }
 
-pub(crate) const NO_NUMBER: &str = "That is not a number.";
-pub(crate) const TOO_FAR: &str = "That is too far.";
-pub(crate) const COMP_GONE: &str = "That component is not there any more.";
-pub(crate) const JOINT_GONE: &str = "That joint is not there any more.";
-pub(crate) const LINK_GONE: &str = "That link is not there any more.";
-pub(crate) const NO_VALUE: &str = "This joint has no such number.";
+pub(crate) const NO_NUMBER: Said = say!("That is not a number.");
+pub(crate) const TOO_FAR: Said = say!("That is too far.");
+pub(crate) const COMP_GONE: Said = say!("That component is not there any more.");
+pub(crate) const JOINT_GONE: Said = say!("That joint is not there any more.");
+pub(crate) const LINK_GONE: Said = say!("That link is not there any more.");
+pub(crate) const NO_VALUE: Said = say!("This joint has no such number.");
 
 pub(crate) fn is_far(p: Vec3) -> bool { p.x.abs() > FAR || p.y.abs() > FAR || p.z.abs() > FAR }
 /// Whether a point can be used at all.

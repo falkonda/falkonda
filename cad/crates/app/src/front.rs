@@ -1,5 +1,6 @@
 //! Where the program, its look and its input meet. The window and the pictures for checking both use it, so what is
 //! checked in a picture is what the window shows.
+use ecad_say::{Said, say};
 use crate::app::{App, Want};
 use crate::guest::{Input, Press};
 use crate::kit::Act;
@@ -30,6 +31,10 @@ pub struct Front {
     pub ahead: f64,
     /// While it is filmed, time only goes on from picture to picture.
     pub frozen: Option<f64>,
+    /// A computer that stands still for longer than this between two beats has not used up the time, in milliseconds. For tests,
+    /// where a message would be gone before anybody could read it.
+    pub stall: Option<f64>,
+    beat: f64,
     /// The stage in screen pixels as it was drawn last, and of which part.
     drawn: (Size, Option<u32>),
     /// The last frame showed something other than now.
@@ -42,13 +47,13 @@ pub const LEAST: (f64, f64) = (960.0, 600.0);
 fn look(t: T) -> Look { Look { ink: t.ink, new: t.blue, gone: t.orange, focus: t.blue, thumb: t.ink3.fade(0.5) } }
 
 impl Front {
-    pub fn new(set: Settings, homes: Homes, clip: Box<dyn Clipboard>) -> Result<Self, String> {
+    pub fn new(set: Settings, homes: Homes, clip: Box<dyn Clipboard>) -> Result<Self, Said> {
         let icons = Icons::parse(include_str!("../assets/icons.txt"))?;
         let studio = Studio::new(Fonts::new(LETTERS, TEXT, CODE), icons);
         let mut app = App::new(set, homes);
         app.shade();
         app.sweep();
-        Ok(Self { ui: Ui::new(studio, look(app.t), clip), app, quads: vec![], start: Instant::now(), ahead: 0.0, frozen: None, drawn: Default::default(), stale: true })
+        Ok(Self { ui: Ui::new(studio, look(app.t), clip), app, quads: vec![], start: Instant::now(), ahead: 0.0, frozen: None, stall: None, beat: 0.0, drawn: Default::default(), stale: true })
     }
     pub fn now(&self) -> f64 { if let Some(t) = self.frozen { return t; } self.start.elapsed().as_secs_f64() * 1e3 + self.ahead }
 
@@ -224,13 +229,18 @@ impl Front {
     // ---- time ----
     /// Lets time go on and makes the view again if something changed. True while something moves by itself.
     pub fn tick(&mut self) -> bool {
+        if let Some(most) = self.stall {
+            let t = self.start.elapsed().as_secs_f64() * 1e3;
+            self.ahead -= (t - self.beat - most).max(0.0);
+            self.beat = t;
+        }
         let now = self.now();
         self.app.dots = self.ui.scale;
         let busy = self.app.tick(now);
         let owed = self.app.rec_tick(self.ui.pressed(), self.ui.scale);
         if self.ui.tick() { self.app.dirty = true; }
         self.tip();
-        if self.app.dirty { self.view(); }
+        if self.app.dirty || self.app.list.misses(self.scrolled(), self.app.size.y) { self.view(); }
         self.stale |= owed || busy || self.ui.dirty || self.app.work().is_some_and(|w| w.moved);
         busy
     }
@@ -244,6 +254,15 @@ impl Front {
         if now.as_ref().map(|t| t.1) != self.app.tip.as_ref().map(|t| t.1) { self.app.tip = now; self.app.dirty = true; }
     }
 
+    /// How far the list on the left is scrolled.
+    fn scrolled(&self) -> f32 { self.ui.scrolls.get(&app_ui::el::key("left")).copied().unwrap_or(0.0) }
+    /// Scrolls a long list to a row that is not made yet.
+    fn row_in_sight(&mut self, k: u64) {
+        let Some(b) = self.ui.rect(app_ui::el::key("left")) else { return };
+        let Some(y) = self.app.asm().and_then(|a| crate::asm::left::row_at(a, k)) else { return };
+        let at = self.scrolled();
+        if y < at + 4.0 || y + 32.0 > at + b.h - 4.0 { self.ui.scrolls.insert(app_ui::el::key("left"), (y - b.h / 2.0).max(0.0)); }
+    }
     /// Makes the view of what is now. Acts that a new view brings about can change it again, but not for ever.
     pub fn view(&mut self) {
         for _ in 0..4 {
@@ -251,9 +270,13 @@ impl Front {
             self.app.sketch_ready();
             self.app.form_ready();
             if let Some(w) = self.app.work_mut() { w.bar_ready(); }
+            self.app.nets_ready();
             self.ui.look = look(self.app.t);
             self.ui.lit = self.app.menu.as_ref().map(|m| m.of);
             self.app.nums.borrow_mut().clear();
+            if let Some(k) = self.app.reveal && self.app.list.misses(f32::MAX, 0.0) && self.ui.rect(k).is_none() { self.row_in_sight(k); }
+            let at = self.scrolled();
+            self.app.list.begin(at);
             let e = root(&mut V { a: &self.app, t: self.app.t, f: &mut self.ui.studio.fonts });
             let mut acts = self.ui.show(e);
             if let Some(k) = self.app.focus.take() { acts.extend(self.ui.finish()); self.ui.set_focus(Some(k)); }
@@ -310,16 +333,16 @@ impl Front {
         d.frame(to, size, &self.quads, &mut self.ui.studio.atlas, guest.as_ref().map_or(Behind::of(scene), Behind::Ready));
         self.done(d);
     }
-    pub fn picture(&mut self, d: &mut Draw, size: Size) -> Result<Vec<u8>, String> {
+    pub fn picture(&mut self, d: &mut Draw, size: Size) -> Result<Vec<u8>, Said> {
         let r = self.ready();
         let guest = self.guest_picture(&d.gpu);
         let scene = r.and_then(|(s, c)| self.app.work().map(|w| (&w.scene, s, c)));
         let px = d.picture(size, &self.quads, &mut self.ui.studio.atlas, guest.as_ref().map_or(Behind::of(scene), Behind::Ready));
         self.done(d);
-        px
+        px.map_err(Said::from)
     }
     /// The window as it is, but without one thing that lies on it.
-    pub fn picture_without(&mut self, d: &mut Draw, size: Size, thing: u64) -> Result<Vec<u8>, String> {
+    pub fn picture_without(&mut self, d: &mut Draw, size: Size, thing: u64) -> Result<Vec<u8>, Said> {
         let r = self.ready();
         let k = self.ui.scale;
         if let Some(q) = self.ui.rect(thing) { let q = app_ui::geom::rect(q.x * k - 4.0, q.y * k - 4.0, q.w * k + 8.0, q.h * k + 8.0); self.quads.retain(|v| !(v[0] >= q.x && v[1] >= q.y && v[0] + v[2] <= q.right() && v[1] + v[3] <= q.bottom())); }
@@ -350,10 +373,10 @@ impl Front {
         true
     }
     /// The part as it stands on the stage, twice as large and without anything above it.
-    pub fn stage_picture(&mut self, d: &mut Draw) -> Result<(Size, Vec<u8>), String> {
+    pub fn stage_picture(&mut self, d: &mut Draw) -> Result<(Size, Vec<u8>), Said> {
         let k = self.ui.scale * 2.0;
         let t = self.app.t;
-        let w = self.app.work_mut().ok_or("nothing is open")?;
+        let w = self.app.work_mut().ok_or(say!("nothing is open"))?;
         let s = Size { w: (w.room.w * k) as u32, h: (w.room.h * k) as u32 };
         let sel = std::mem::take(&mut w.sel);
         w.paint(t, true);
@@ -374,10 +397,10 @@ impl Front {
 }
 
 /// Only the 3D picture, filling the whole.
-fn flat(studio: &mut Studio, d: &mut Draw, scene: &app_stage::Scene, s: Size) -> Result<Vec<u8>, String> {
+pub fn flat(studio: &mut Studio, d: &mut Draw, scene: &app_stage::Scene, s: Size) -> Result<Vec<u8>, Said> {
     let mut q = vec![];
     app_ui::scene::Brush::new(&mut q, studio, 1.0).stage(app_ui::geom::rect(0.0, 0.0, s.w as f32, s.h as f32), 0.0);
-    d.picture(s, &q, &mut studio.atlas, Behind::Scene(scene, s, true))
+    d.picture(s, &q, &mut studio.atlas, Behind::Scene(scene, s, true)).map_err(Said::from)
 }
-fn alone(studio: &mut Studio, d: &mut Draw, w: &Work, t: T) -> Result<Vec<u8>, String> { let mut s = w.portrait(t); s.scale = 1.6; flat(studio, d, &s, Size { w: PIC.0 as u32, h: PIC.1 as u32 }) }
+fn alone(studio: &mut Studio, d: &mut Draw, w: &Work, t: T) -> Result<Vec<u8>, Said> { let mut s = w.portrait(t); s.scale = 1.6; flat(studio, d, &s, Size { w: PIC.0 as u32, h: PIC.1 as u32 }) }
 pub use home::png;

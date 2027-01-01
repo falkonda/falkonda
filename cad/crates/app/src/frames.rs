@@ -1,5 +1,6 @@
 //! What a company has on all of its drawings: its name, its sign, fields of its own and its own frames. It lies in each drawing, and the
 //! one for new drawings in a folder of the program.
+use ecad_say::{Said, say};
 use crate::app::App;
 use app_bring::{Drawing, Kind, Shape};
 use app_paper::{Logo, Page, Paper, Template, Trace, Word};
@@ -38,11 +39,11 @@ fn trace(s: &Shape, k: f64) -> Trace {
 }
 
 /// A frame from a file, and what stood in fields nobody else knows.
-pub fn frame(d: &Drawing) -> Result<(Page, Vec<(String, String)>), String> {
+pub fn frame(d: &Drawing) -> Result<(Page, Vec<(String, String)>), Said> {
     let mut more = vec![];
     let mut first = None;
     // a file that knows no thickness often has a layer for thin lines
-    let thin = |i: usize| d.layers.get(i).is_some_and(|l| l.name.to_uppercase().contains("THIN"));
+    let thin = |i: usize| d.layers.get(i).is_some_and(|l| l.name.english().to_uppercase().contains("THIN"));
     let two = (0..d.layers.len()).any(thin);
     let pen = |l: &app_bring::Line| l.width.unwrap_or(if !two { PEN } else if thin(l.layer) { 0.25 } else { 0.5 });
     // the unit it says, and if that is no paper the others
@@ -60,12 +61,12 @@ pub fn frame(d: &Drawing) -> Result<(Page, Vec<(String, String)>), String> {
         }).collect();
         match Page::of(lines, words) { Ok(p) => return Ok((p, more)), Err(e) => { first.get_or_insert(e); } }
     }
-    Err(first.unwrap_or_default())
+    Err(Said::from(first.unwrap_or_default()))
 }
 
 /// A sign from closed lines.
-pub fn sign(d: &Drawing) -> Result<Logo, String> {
-    let (a, b) = d.lines.iter().map(|l| l.shape.bounds()).reduce(|a, b| (a.0.min(b.0), a.1.max(b.1))).ok_or("There is nothing drawn in it")?;
+pub fn sign(d: &Drawing) -> Result<Logo, Said> {
+    let (a, b) = d.lines.iter().map(|l| l.shape.bounds()).reduce(|a, b| (a.0.min(b.0), a.1.max(b.1))).ok_or(say!("There is nothing drawn in it"))?;
     // it stands about a centimetre high on the paper
     let k = 10.0 / (b.y - a.y).max(1e-9);
     let near = 0.02;
@@ -82,10 +83,10 @@ pub fn sign(d: &Drawing) -> Result<Logo, String> {
             r.extend(l.into_iter().skip(1));
         }
     }
-    Logo::new(rings).ok_or_else(|| "It has no closed shape that could be filled. Words have to be turned into outlines first, in the program it comes from".into())
+    Logo::new(rings).ok_or_else(|| say!("It has no closed shape that could be filled. Words have to be turned into outlines first, in the program it comes from"))
 }
 
-fn read_sign(p: &Path) -> Result<Logo, String> {
+fn read_sign(p: &Path) -> Result<Logo, Said> {
     let b = std::fs::read(p).map_err(|e| e.to_string())?;
     let end = p.extension().map_or(String::new(), |e| e.to_string_lossy().to_lowercase());
     match Kind::of(&end) {
@@ -100,26 +101,26 @@ fn read_sign(p: &Path) -> Result<Logo, String> {
 /// Whether there is anything in it.
 fn empty(t: &Template) -> bool { t.company.trim().is_empty() && t.logo.is_none() && t.more.is_empty() && t.pages.is_empty() }
 /// What it is called: by its own name, or by that of the company.
-pub fn called(t: &Template) -> String { [&t.name, &t.company].into_iter().map(|n| n.trim()).find(|n| !n.is_empty()).unwrap_or("Template").to_string() }
+pub fn called(t: &Template) -> Said { [&t.name, &t.company].into_iter().map(|n| n.trim()).find(|n| !n.is_empty()).map_or(say!("Template"), |n| Said::name(n.to_string())) }
 /// Which paper it is for, in words.
 pub fn paper_of(size: Vec2) -> Option<(Paper, bool)> { Paper::ISO.into_iter().chain(Paper::ANSI).flat_map(|p| [(p, false), (p, true)]).find(|(p, u)| p.size(*u).dist(size) < 0.5) }
-pub fn paper_name(size: Vec2) -> String { paper_of(size).map_or_else(|| format!("{:.0} × {:.0} mm", size.x, size.y), |(p, u)| format!("{}, {}", p.name(), if u { "standing" } else { "lying" })) }
+pub fn paper_name(size: Vec2) -> Said { paper_of(size).map_or_else(|| say!("{:.0} × {:.0} mm", size.x, size.y), |(p, u)| if u { say!("{}, standing", p.name()) } else { say!("{}, lying", p.name()) }) }
 
 impl App {
     fn templates_dir(&self) -> PathBuf { self.homes.data.join("templates") }
-    fn template_file(&self, name: &str) -> PathBuf { self.templates_dir().join(format!("{}.{END}", crate::files::safe(name))) }
+    fn template_file(&self, name: &str) -> PathBuf { self.templates_dir().join(format!("{}.{END}", crate::files::safe(name.to_string()))) }
     /// All that are kept on this computer, by name.
     pub fn templates(&self) -> Vec<String> {
         let mut l: Vec<String> = std::fs::read_dir(self.templates_dir()).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == END)).filter_map(|p| Some(p.file_stem()?.to_string_lossy().into_owned())).collect();
         l.sort_by_key(|n| n.to_lowercase());
         l
     }
-    fn template_read(&self, name: &str) -> Result<Template, String> { std::fs::read_to_string(self.template_file(name)).map_err(|e| e.to_string()).and_then(|t| Template::from_text(&t)) }
+    fn template_read(&self, name: &str) -> Result<Template, Said> { std::fs::read_to_string(self.template_file(name)).map_err(|e| Said::from(e.to_string())).and_then(|t| Template::from_text(&t)) }
     /// What new drawings begin with.
     pub fn template_new(&self) -> Option<Arc<Template>> { if self.set.template.is_empty() { None } else { self.template_read(&self.set.template).ok().map(Arc::new) } }
     pub fn template_now(&self) -> Option<&Arc<Template>> { self.sheet_now()?.template.as_ref() }
     /// Whether the one of this drawing is the one for new drawings.
-    pub fn template_kept(&self) -> bool { self.template_now().is_some_and(|t| !self.set.template.is_empty() && crate::files::safe(&called(t)) == self.set.template) }
+    pub fn template_kept(&self) -> bool { self.template_now().is_some_and(|t| !self.set.template.is_empty() && crate::files::safe(Said::from(&called(t))) == self.set.template) }
 
     /// Gives every sheet of the drawing this template.
     pub fn template_put(&mut self, t: Option<Arc<Template>>) {
@@ -135,9 +136,9 @@ impl App {
         self.template_put((!empty(&t)).then(|| Arc::new(t)));
     }
     fn template_keep(&mut self, t: &Template) {
-        let (was, now) = (self.set.template.clone(), crate::files::safe(&called(t)));
+        let (was, now) = (self.set.template.clone(), crate::files::safe(Said::from(&called(t))));
         let write = || -> std::io::Result<()> { std::fs::create_dir_all(self.templates_dir())?; let p = self.template_file(&now); let q = p.with_extension("new"); std::fs::write(&q, t.to_text())?; std::fs::rename(&q, &p) };
-        if let Err(e) = write() { self.tell(&format!("The template cannot be kept: {e}"), None); return; }
+        if let Err(e) = write() { self.tell(&say!("The template cannot be kept: {e}"), None); return; }
         // it got another name: the file goes with it
         if !was.is_empty() && was != now { let _ = std::fs::remove_file(self.template_file(&was)); }
         self.set.template = now;
@@ -153,20 +154,20 @@ impl App {
     }
     /// One of those that are kept, or none.
     pub fn template_take(&mut self, name: Option<&str>) {
-        match name.map(|n| self.template_read(n)) { None => self.template_put(None), Some(Ok(t)) => self.template_put(Some(Arc::new(t))), Some(Err(e)) => self.tell(&format!("The template cannot be read: {e}"), None) }
+        match name.map(|n| self.template_read(n)) { None => self.template_put(None), Some(Ok(t)) => self.template_put(Some(Arc::new(t))), Some(Err(e)) => self.tell(&say!("The template cannot be read: {e}"), None) }
     }
 
     /// Reads a frame that was drawn in another program.
     pub fn template_frame(&mut self, p: PathBuf) {
         let name = p.file_name().map_or(String::new(), |s| s.to_string_lossy().into_owned());
-        let Some(kind) = p.extension().and_then(|e| Kind::of(&e.to_string_lossy())) else { self.tell("A frame comes from a DXF or an SVG file", None); return };
-        let hold = self.long(format!("Reading {name}"));
+        let Some(kind) = p.extension().and_then(|e| Kind::of(&e.to_string_lossy())) else { self.tell(say!("A frame comes from a DXF or an SVG file"), None); return };
+        let hold = self.long(say!("Reading {name}"));
         self.worker.later(move |_| {
-            let r = std::fs::read(&p).map_err(|e| e.to_string()).and_then(|b| app_bring::sheet(kind, &b)).and_then(|d| frame(&d));
+            let r = std::fs::read(&p).map_err(|e| Said::from(e.to_string())).and_then(|b| app_bring::sheet(kind, &b)).and_then(|d| frame(&d));
             move |a: &mut App| {
                 drop(hold);
                 match r {
-                    Err(e) => a.tell(&format!("{name} cannot be used as a frame: {e}"), None),
+                    Err(e) => a.tell(&say!("{name} cannot be used as a frame: {e}"), None),
                     Ok((page, more)) => {
                         let (size, n) = (page.size, page.fields());
                         a.template_set(|t| {
@@ -177,7 +178,7 @@ impl App {
                         // the sheet shows it at once
                         if let Some((p, u)) = paper_of(size) && a.sheet_now().is_some_and(|s| s.size().dist(size) > 0.5) { a.paper_shape(Some(p), Some(u), None, None); }
                         let on = paper_name(size);
-                        a.tell(&if n == 0 { format!("The frame for {on} is there, but has no field to fill in. Write names like {{title}} into it, or save the example to see how") } else { format!("The frame for {on} is there, with {}", crate::kit::count(n, "field", "fields")) }, None);
+                        a.tell(&if n == 0 { say!("The frame for {on} is there, but has no field to fill in. Write names like {{title}} into it, or save the example to see how") } else { say!("The frame for {on} is there, with {}", say!("{n} field|{n} fields")) }, None);
                     }
                 }
             }
@@ -186,17 +187,17 @@ impl App {
     /// Reads the sign of a company from a picture or a drawing.
     pub fn template_logo(&mut self, p: PathBuf) {
         let name = p.file_name().map_or(String::new(), |s| s.to_string_lossy().into_owned());
-        let hold = self.long(format!("Reading {name}"));
+        let hold = self.long(say!("Reading {name}"));
         self.worker.later(move |_| {
             let r = read_sign(&p);
-            move |a: &mut App| { drop(hold); match r { Ok(g) => a.template_set(|t| t.logo = Some(g)), Err(e) => a.tell(&format!("{name} cannot be used as a logo: {e}"), None) } }
+            move |a: &mut App| { drop(hold); match r { Ok(g) => a.template_set(|t| t.logo = Some(g)), Err(e) => a.tell(&say!("{name} cannot be used as a logo: {e}"), None) } }
         });
     }
     /// The usual frame with the names of its fields, to be changed in another program.
     pub fn template_example(&mut self, p: PathBuf) {
         let Some(s) = self.sheet_now() else { return };
         let t = s.example().dxf();
-        match std::fs::write(&p, t) { Ok(()) => self.tell("Change it in any CAD program and open it here again. Words like {title} are filled in by themselves", None), Err(e) => self.tell(&format!("It cannot be saved: {e}"), None) }
+        match std::fs::write(&p, t) { Ok(()) => self.tell(say!("Change it in any CAD program and open it here again. Words like {{title}} are filled in by themselves"), None), Err(e) => self.tell(&say!("It cannot be saved: {e}"), None) }
     }
 }
 

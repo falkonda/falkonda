@@ -1,4 +1,5 @@
 //! The instructions as files: PDF, a page for the browser, and a film. All of it is made beside the window, and without one by a command.
+use ecad_say::{Said, say};
 use super::howto::Plan;
 use crate::app::App;
 use crate::kit::act;
@@ -6,7 +7,7 @@ use app_build::book::count;
 use app_build::film::{Film, RATE, Says};
 use app_build::{html, pdf};
 use app_doc::pic::{Ground, Pic};
-use app_picture::letters::{Pen, Said};
+use app_picture::letters::{Pen, Said as Words};
 use rayon::prelude::*;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -16,8 +17,8 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum To { Pdf, Html, Film }
 impl To {
-    pub fn name(self) -> &'static str { match self { To::Pdf => "PDF", To::Html => "Page for the browser", To::Film => "Film" } }
-    fn end(self) -> &'static str { match self { To::Pdf => "pdf", To::Html => "html", To::Film => "mp4" } }
+    pub fn name(self) -> Said { match self { To::Pdf => Said::same("PDF"), To::Html => say!("Page for the browser"), To::Film => say!("Film") } }
+    pub fn end(self) -> &'static str { match self { To::Pdf => "pdf", To::Html => "html", To::Film => "mp4" } }
 }
 /// A file on its way.
 pub struct Saving { pub to: To, pub done: Arc<AtomicUsize>, pub of: usize, stop: Arc<AtomicBool> }
@@ -49,9 +50,9 @@ fn film(p: &Plan, done: &AtomicUsize, stop: &AtomicBool) -> Result<(Vec<u8>, Vec
         for (i, px) in part.iter().zip(l) {
             if let Some(mut px) = px {
                 let said = match f.says(*i) {
-                    Says::Title => Said { title: p.title.clone(), say: format!("How it goes together: {}", count(p.steps(), "step", "steps")), clear: 1.0, ..Said::default() },
-                    Says::Done => Said { title: "Done".into(), say: p.title.clone(), clear: 1.0, ..Said::default() },
-                    Says::Page { part, page } => Said { title: format!("Step {}: {}", page.no, page.title), say: format!("{}{}", if part.times > 1 { format!("{}, {} of them. ", part.name, part.times) } else { String::new() }, page.words.join(" ")), clear: 1.0, over: page.near, ..Said::default() },
+                    Says::Title => Words { title: p.title.clone(), say: format!("How it goes together: {}", count(p.steps(), "step", "steps")), clear: 1.0, ..Words::default() },
+                    Says::Done => Words { title: "Done".into(), say: p.title.clone(), clear: 1.0, ..Words::default() },
+                    Says::Page { part, page } => Words { title: format!("Step {}: {}", page.no, page.title), say: format!("{}{}", if part.times > 1 { format!("{}, {} of them. ", part.name, part.times) } else { String::new() }, page.words.join(" ")), clear: 1.0, over: page.near, ..Words::default() },
                 };
                 pen.say(&mut px, SIZE, &said, &pic);
                 last = px;
@@ -79,9 +80,9 @@ impl App {
     pub fn howto_save(&mut self, to: To) {
         let Some(p) = self.howto() else { return };
         if p.saving.is_some() { return; }
-        if p.plan.is_none() || p.works() { self.tell("The order is still being worked out", None); return; }
+        if p.plan.is_none() || p.works() { self.tell(say!("The order is still being worked out"), None); return; }
         let name = format!("{}, how it goes together.{}", crate::files::safe(&self.work().map_or(String::new(), |w| w.part.name.clone())), to.end());
-        crate::dialog::save(self, "Save the instructions", &name, (to.name(), to.end()), move |a, path| a.howto_write(to, path));
+        crate::dialog::save(self, say!("Save the instructions"), Said::name(name), (to.name(), to.end()), move |a, path| a.howto_write(to, path));
     }
     pub fn howto_write(&mut self, to: To, path: PathBuf) {
         let id = self.here;
@@ -91,19 +92,19 @@ impl App {
         p.saving = Some(Saving { to, done: done.clone(), of: work(&plan, to, with), stop: stop.clone() });
         self.dirty = true;
         self.worker.later(move |_| {
-            let r = make(&plan, to, with, &done, &stop).and_then(|b| app_doc::file::replace(&path, &b).map_err(|e| e.to_string()));
+            let r = make(&plan, to, with, &done, &stop).and_then(|b| app_doc::file::replace(&path, &b).map_err(|e| e.english().to_string()));
             move |a: &mut App| {
                 if let Some(p) = a.works.iter_mut().find(|w| Some(w.id) == id).and_then(|w| w.asm.as_mut()?.howto.as_mut()) && p.saving.as_ref().is_some_and(|s| Arc::ptr_eq(&s.stop, &stop)) { p.saving = None; }
                 a.dirty = true;
                 match r {
-                    Ok(()) => { let q = path.clone(); a.tell(&format!("Saved in {}", crate::files::short(&path)), Some(("Show it", act(move |a| a.show_file(&q))))); }
+                    Ok(()) => { let q = path.clone(); a.tell(say!("Saved in {}", crate::files::short(&path)), Some((say!("Show it"), act(move |a| a.show_file(&q))))); }
                     Err(e) if e == GONE => {}
-                    Err(e) => a.tell(&format!("It could not be saved: {e}"), None),
+                    Err(e) => a.tell(say!("It could not be saved: {e}"), None),
                 }
             }
         });
     }
-    pub fn howto_stop(&mut self) { if let Some(p) = self.howto_mut() { p.saving = None; } self.tell("Saving was stopped", None); }
+    pub fn howto_stop(&mut self) { if let Some(p) = self.howto_mut() { p.saving = None; } self.tell(say!("Saving was stopped"), None); }
     /// The steps as lines, for scripts and for people who listen to them.
     pub fn howto_told(&self) -> Option<String> {
         let p = self.howto()?.plan.as_ref()?;
@@ -159,8 +160,8 @@ pub fn command(words: &[String]) -> Result<(), String> {
     for (to, path) in out {
         let (done, stop) = (AtomicUsize::new(0), AtomicBool::new(false));
         let b = make(&plan, to, with, &done, &stop)?;
-        app_doc::file::replace(&path, &b).map_err(|e| format!("{}: {e}", path.display()))?;
-        println!("{} is in {}", to.name(), path.display());
+        app_doc::file::replace(&path, &b).map_err(|e| format!("{}: {}", path.display(), e.english()))?;
+        println!("{} is in {}", to.name().english(), path.display());
     }
     Ok(())
 }

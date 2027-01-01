@@ -10,7 +10,8 @@ program is only used at home.
 | Falkonda's crates, which read circuit boards | GPL, version 3 or any later version | `LICENSE` |
 | The kernel, OCCT-Rust | `LGPL-2.1-only WITH OCCT-exception-1.0` | `kernel/LICENSE-LGPL-2.1.txt`, `kernel/OCCT_LGPL_EXCEPTION.txt` |
 | The renderer in `renderer/`, a port of Blender's Cycles, with networks of Open Image Denoise | Apache License 2.0; parts under BSD, MIT and Zlib | `renderer/LICENSE`, `renderer/NOTICE`, `renderer/LICENCES-OTHERS.md` |
-| `cadmpeg`, which reads Fusion 360 and SolidWorks files | Apache License 2.0 | `crates/app-exchange/LICENCE-cadmpeg.txt` |
+| `cadmpeg`, which reads files of Fusion 360, SolidWorks, FreeCAD, Rhino, IGES, Parasolid and ACIS | Apache License 2.0 | `crates/app-exchange/LICENCE-cadmpeg.txt` |
+| `acadrust`, which reads DWG files | Mozilla Public License 2.0 | `crates/app-exchange/LICENCE-acadrust.txt` |
 
 The GPL was chosen on 27 December 2026, because Falkonda, which began as a port of KiCad, becomes part of
 the app. It has to be version 3 or later: the Apache License 2.0 does not go together with version 2.
@@ -38,17 +39,29 @@ Read from the texts in OCCT-Rust at revision bace758: `LICENSE-LGPL-2.1.txt`, `O
 Every copy needs its three texts from `renderer/`: the licence, `NOTICE` and the licences of the parts by other authors. They go into the package.
 "Blender" and "Cycles" are names of others: say what it is a port of, not that they made it.
 
+## The page for the browser
+
+A page that somebody saves holds a piece of our program (built from `crates/app-page`, `app-stage`, `app-joint`, `kern-math` and `ecad-say`) beside their design. **Whoever saves a page may pass it on under any terms,
+without source and without the text of the licence**: an exception from the GPL, decided by the owner on 1 January 2027, in `crates/app-page/EXCEPTION.txt`. It holds for saved pages only. The app, and the
+source of that piece, stay under the GPL.
+
+We can give it only for our own code. Looked at on 1 January 2027: the piece holds those five crates, all ours (`ecad-say`, the words in every language, was written for Falkonda alone and has nothing of KiCad), icons that were drawn for it, and the standard library of Rust (MIT or Apache 2.0). Nothing of
+KiCad, of the kernel, or of the renderer. **Before another crate goes into it, look at its licence**: a test fails when there is one.
+
 ## Letters
 
 The program has two typefaces built in, unchanged: Ubuntu Sans and Ubuntu Sans Mono (`crates/app/assets/fonts`), under the
 Ubuntu Font Licence 1.0. It allows bundling them with any program, also a closed one. Each copy passed on needs the copyright
 line and the text of the licence: `LICENCE-ubuntu-fonts.txt`, which goes into the package.
 
-## Reading Fusion 360 and SolidWorks files
+## Reading files of other CAD programs
 
 `crates/app-exchange` uses the `cadmpeg` crates, version 0.7.19, under the Apache License 2.0. The text goes into the
 package. The sample files in `crates/app-exchange/tests/data` come from the same project and are in the public domain
 (CC0-1.0).
+
+`acadrust`, version 0.7.0, is under the Mozilla Public License 2.0. It goes together with the GPL. Whoever gets the program must be able to get
+the source of `acadrust` itself: it is used unchanged, from crates.io. If we ever change it, our changed files have to be public under the same licence.
 
 ## Packages from crates.io
 

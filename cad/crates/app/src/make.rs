@@ -1,5 +1,6 @@
 //! The page that asks whether a part can be made: printed, milled, bent from a sheet or moulded. It looks at the part as it is now, tells what
 //! stands in the way and why, shows it in colours, and mends what it can with a step of the part. Nothing of the page is saved.
+use ecad_say::{Said, say};
 use crate::app::App;
 use crate::kit::{fmt, wide};
 use crate::trial::Mood;
@@ -19,7 +20,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 struct Seen { mesh: u64, look: Arc<Look> }
 struct Run { /** None: the shape itself is looked at. */ way: Option<Way>, key: String, stop: Arc<AtomicBool> }
 /// A repair that was just made: the step that is new or was changed, and what is said once it works.
-struct Mended { step: u32, say: String }
+struct Mended { step: u32, say: Said }
 
 pub struct Page {
     pub work: u32,
@@ -28,17 +29,17 @@ pub struct Page {
     /// Which point of the list is shown, and which colours.
     pub pick: Option<usize>, pub see: See,
     pub resin: Option<&'static str>, /** Along which axis the mould opens, if that was chosen. */ pub pull: Option<Vec3>,
-    seen: Option<Seen>, said: Vec<(Way, String, Arc<Verdict>)>, no: Option<String>,
+    seen: Option<Seen>, said: Vec<(Way, String, Arc<Verdict>)>, no: Option<Said>,
     run: Option<Run>, mended: Option<Mended>,
     /// What the stage shows, and for what.
     pub on: Option<Arc<Shown>>, on_key: String,
     /// The words for what is under the pointer.
-    pub read: Option<String>,
+    pub read: Option<Said>,
 }
 impl Page {
     pub fn verdict(&self, way: Way) -> Option<&Arc<Verdict>> { self.said.iter().find(|s| s.0 == way).map(|s| &s.2) }
     pub fn look(&self) -> Option<&Arc<Look>> { self.seen.as_ref().map(|s| &s.look) }
-    pub fn fault(&self) -> Option<&str> { self.no.as_deref() }
+    pub fn fault(&self) -> Option<&Said> { self.no.as_ref() }
     pub fn point(&self, way: Way) -> Option<&Point> { self.verdict(way)?.points.get(self.pick?) }
     pub fn chosen(&self) -> bool { self.way.is_some() }
 }
@@ -62,7 +63,7 @@ fn resin_of(m: &str) -> &'static Resin {
     resin(match m { "pp" => "pp", "pc" | "pcm" => "pc", "pa6" | "pa12" => "pa", "pom" => "pom", "hdpe" => "pe", "pmma" => "pmma", _ => "abs" })
 }
 fn asks(a: &App, w: &Work, p: &Page) -> Option<Asks> {
-    let solid = |i: &usize| !w.shown[*i].solid.body.sheet && !w.part.look(w.shown[*i].solid.id).hide;
+    let solid = |i: &usize| !w.shown[*i].solid.body.sheet && w.shown[*i].solid.body.mesh().is_none() && !w.part.look(w.shown[*i].solid.id).hide;
     let size = |i: usize| { let s = w.shown[i].seen.mesh.bounds.size(); s.x * s.y * s.z };
     let at = p.body.and_then(|b| (0..w.shown.len()).find(|i| w.shown[*i].solid.id == b)).filter(solid).or_else(|| (0..w.shown.len()).filter(solid).max_by(|a, b| size(*a).total_cmp(&size(*b))))?;
     let s = &w.shown[at];
@@ -80,9 +81,9 @@ fn judge(way: Way, q: &Asks, body: &kern_occt::Body, whole: &app_stage::Mesh, lo
 }
 
 /// The button of a repair and what it does to the part, or nothing if there is no number for it here.
-pub enum Mend { Step(Does, String), Number(u32, &'static str, f64), Print(app_print::Fix) }
+pub enum Mend { Step(Does, Said), Number(u32, &'static str, f64), Print(app_print::Fix) }
 /// How a repair is done in this part.
-pub fn mend(w: &Work, body: Name, f: &Fix) -> Option<(String, Mend)> {
+pub fn mend(w: &Work, body: Name, f: &Fix) -> Option<(Said, Mend)> {
     let s = w.shown.iter().find(|s| s.solid.id == body)?;
     let face = |i: usize| s.solid.faces.get(i).copied();
     let plain = |n: &Num| n.0.trim().parse::<f64>().is_ok();
@@ -92,7 +93,7 @@ pub fn mend(w: &Work, body: Name, f: &Fix) -> Option<(String, Mend)> {
         Fix::Fillet { edges, r } => {
             let at: Vec<_> = edges.iter().filter_map(|e| app_engine::pick_edge(&s.solid, *e)).collect();
             if at.is_empty() { return None; }
-            (format!("Fillet {} with {}", if at.len() == 1 { "it" } else { "them" }, mm(*r)), Mend::Step(Does::Round(Round { at, r: (*r).into(), ..Default::default() }), "The corners are filleted".into()))
+            (if at.len() == 1 { say!("Fillet it with {}", mm(*r)) } else { say!("Fillet them with {}", mm(*r)) }, Mend::Step(Does::Round(Round { at, r: (*r).into(), ..Default::default() }), say!("The corners are filleted")))
         }
         Fix::Draft { faces, deg, from, .. } => {
             // the flat face looks away from the pull, so what gets narrower along the pull gets wider along the face
@@ -103,17 +104,17 @@ pub fn mend(w: &Work, body: Name, f: &Fix) -> Option<(String, Mend)> {
             // the larger half first, the page then offers the rest
             let (faces, angle) = if l.is_empty() { (other, *deg) } else { (l, -*deg) };
             if faces.is_empty() { return None; }
-            (format!("Lean {} by {}°", if along.len() + against.len() == 1 { "it" } else { "them" }, fmt(*deg, 1)), Mend::Step(Does::Draft(Draft { faces, from, angle: angle.into() }), "The sides lean now".into()))
+            (if along.len() + against.len() == 1 { say!("Lean it by {}°", fmt(*deg, 1)) } else { say!("Lean them by {}°", fmt(*deg, 1)) }, Mend::Step(Does::Draft(Draft { faces, from, angle: angle.into() }), say!("The sides lean now")))
         }
-        Fix::Shell { open, t } => (format!("Hollow it out, walls of {}", mm(*t)), Mend::Step(Does::Shell(Shell { open: vec![face(*open)?], t: (*t).into() }), "It is hollow now".into())),
+        Fix::Shell { open, t } => (say!("Hollow it out, walls of {}", mm(*t)), Mend::Step(Does::Shell(Shell { open: vec![face(*open)?], t: (*t).into() }), say!("It is hollow now"))),
         Fix::Wall { faces, t } => {
             let (id, k) = faces.iter().find_map(|i| { let s = step(*i)?; match &s.does { Does::Shell(q) if plain(&q.t) => Some((s.id, "t")), Does::Thicken(q) if plain(&q.t) => Some((s.id, "t")), Does::Rib(q) if plain(&q.t) => Some((s.id, "t")), _ => None } })?;
-            (format!("Make it {} thick", mm(*t)), Mend::Number(id, k, *t))
+            (say!("Make it {} thick", mm(*t)), Mend::Number(id, k, *t))
         }
         Fix::Radius { faces, r } => {
             let id = faces.iter().find_map(|i| { let s = step(*i)?; matches!(&s.does, Does::Round(q) if plain(&q.r)).then_some(s.id) });
             let id = id.or_else(|| w.rule_of(body).filter(|id| w.part.step(*id).is_some_and(|s| matches!(&s.does, Does::Plate(q) if plain(&q.rule.r)))))?;
-            (format!("Make the radius {}", mm(*r)), Mend::Number(id, "r", *r))
+            (say!("Make the radius {}", mm(*r)), Mend::Number(id, "r", *r))
         }
         Fix::Print(f) => (f.say(), Mend::Print(f.clone())),
     })
@@ -129,29 +130,29 @@ fn other_half(w: &Work, body: Name, f: &Fix) -> Option<Does> {
 
 /// Everything the page says, as text.
 pub fn report(a: &App) -> Result<String, String> {
-    let w = a.work().ok_or("no part is open")?;
+    let w = a.work().ok_or(ecad_say::code("no part is open"))?;
     let p = fresh(w.id, None);
-    let q = asks(a, w, &p).ok_or("there is nothing solid in it")?;
+    let q = asks(a, w, &p).ok_or(ecad_say::code("there is nothing solid in it"))?;
     let s = &w.shown[q.at];
     let stop = Arc::new(AtomicBool::new(false));
     let look = Look::new(&s.solid.body, &[], &stop)?.ok_or("stopped")?;
-    let mut out = vec![numbers(&look).iter().map(|(k, v)| format!("{k}: {v}")).collect::<Vec<_>>().join("\n")];
+    let mut out = vec![numbers(&look).iter().map(|(k, v)| format!("{}: {}", k.english(), v.english())).collect::<Vec<_>>().join("\n")];
     for way in Way::ALL {
         let Some(v) = judge(way, &q, &s.solid.body, &s.seen.mesh, &look, &stop) else { continue };
-        let mut t = format!("{}: {}", way.name(), v.sum());
-        for (k, s) in &v.facts { t += &format!("\n  {k}: {s}"); }
-        for p in &v.points { t += &format!("\n  {} {}{}{}", match p.grade { Grade::Bad => "no:  ", Grade::Warn => "look:", Grade::Good => "good:" }, p.say, p.at.filter(|_| p.grade != Grade::Good).map_or(String::new(), |p| format!(" (at {}, {}, {})", fmt(p.x, 1), fmt(p.y, 1), fmt(p.z, 1))), if p.why.is_empty() { String::new() } else { format!(". {}", p.why) }); }
+        let mut t = format!("{}: {}", way.name(), v.sum().english());
+        for (k, s) in &v.facts { t += &format!("\n  {}: {}", k.english(), s.english()); }
+        for p in &v.points { t += &format!("\n  {} {}{}{}", match p.grade { Grade::Bad => "no:  ", Grade::Warn => "look:", Grade::Good => "good:" }, p.say.english(), p.at.filter(|_| p.grade != Grade::Good).map_or(String::new(), |p| ecad_say::plain!(" (at {}, {}, {})", fmt(p.x, 1), fmt(p.y, 1), fmt(p.z, 1))), if p.why.is_empty() { String::new() } else { format!(". {}", p.why.english()) }); }
         out.push(t);
     }
     Ok(out.join("\n\n"))
 }
 /// What was measured on the shape, whichever way it is made.
-pub fn numbers(l: &Look) -> Vec<(&'static str, String)> {
+pub fn numbers(l: &Look) -> Vec<(Said, Said)> {
     let mut v = vec![];
-    if let Some(t) = &l.thin { v.push(("Thinnest wall", app_make::mm(t.t))); }
-    if let Some(r) = l.nooks.iter().map(|n| n.r).reduce(f64::min) { v.push(("Smallest inner fillet", app_make::mm(r))); }
-    if let Some(r) = l.bores.iter().map(|n| n.r).reduce(f64::min) { v.push(("Smallest hole", app_make::mm(2.0 * r))); }
-    v.push(("Surface area", format!("{} cm²", wide(l.whole / 100.0))));
+    if let Some(t) = &l.thin { v.push((say!("Thinnest wall"), Said::measure(app_make::mm(t.t)))); }
+    if let Some(r) = l.nooks.iter().map(|n| n.r).reduce(f64::min) { v.push((say!("Smallest inner fillet"), Said::measure(app_make::mm(r)))); }
+    if let Some(r) = l.bores.iter().map(|n| n.r).reduce(f64::min) { v.push((say!("Smallest hole"), Said::measure(app_make::mm(2.0 * r)))); }
+    v.push((say!("Surface area"), Said::measure(format!("{} cm²", wide(l.whole / 100.0)))));
     v
 }
 fn fresh(work: u32, body: Option<Name>) -> Page { Page { work, way: None, body, pick: None, see: See::Points, resin: None, pull: None, seen: None, said: vec![], no: None, run: None, mended: None, on: None, on_key: String::new(), read: None } }
@@ -180,8 +181,8 @@ impl App {
         if self.tool().is_some() { self.leave_tool(true); }
         (self.menu, self.ring, self.find, self.sheet, self.export) = (None, None, None, None, None);
         self.dirty = true;
-        if self.work().is_none() { self.tell("Open a part first", None); return; }
-        if self.work().is_some_and(|w| w.asm.is_some()) { self.tell("Open one of its parts first: this looks at one part at a time", None); return; }
+        if self.work().is_none() { self.tell(say!("Open a part first"), None); return; }
+        if self.work().is_some_and(|w| w.asm.is_some()) { self.tell(say!("Open one of its parts first: this looks at one part at a time"), None); return; }
         self.show_table(false);
         self.close_picture();
         self.close_paper();
@@ -196,7 +197,7 @@ impl App {
         self.close_stock();
         let t = self.t;
         let Some(w) = self.work_mut() else { return };
-        if w.shown.iter().all(|s| w.part.look(s.solid.id).hide || s.solid.body.sheet) { self.tell("There is nothing solid to look at yet", None); return; }
+        if w.shown.iter().all(|s| w.part.look(s.solid.id).hide || s.solid.body.sheet) { self.tell(say!("There is nothing solid to look at yet"), None); return; }
         w.film = None;
         let body = w.one().and_then(|p| w.body_of(&p.what));
         w.sel.clear();
@@ -250,12 +251,12 @@ impl App {
         let Some((_, m)) = mend(w, body, &f) else { return };
         let more = other_half(w, body, &f);
         let done = match m {
-            Mend::Print(f) => { self.print_fix(f); if let Some(p) = &mut self.make { p.pick = None; } self.tell_done("Done. The page for printing uses it too"); return; }
+            Mend::Print(f) => { self.print_fix(f); if let Some(p) = &mut self.make { p.pick = None; } self.tell_done(say!("Done. The page for printing uses it too")); return; }
             Mend::Step(does, say) => self.edit(|p| { let id = p.add(does); let id = if let Some(q) = more { p.add(q) } else { id }; Ok(id) }).map(|step| Mended { step, say }),
             Mend::Number(id, k, v) => self.edit(|p| {
-                let s = p.step_mut(id).ok_or("The step is gone")?;
+                let s = p.step_mut(id).ok_or(say!("The step is gone"))?;
                 match &mut s.does { Does::Shell(q) => q.t = v.into(), Does::Thicken(q) => q.t = v.into(), Does::Rib(q) => q.t = v.into(), Does::Round(q) => q.r = v.into(), Does::Plate(q) => if k == "r" { q.rule.r = v.into() }, _ => {} }
-                Ok(Mended { step: id, say: format!("{} is {} now", s.name, app_make::mm(v)) })
+                Ok(Mended { step: id, say: say!("{} is {} now", s.name, app_make::mm(v)) })
             }),
         };
         match done { Ok(m) => if let Some(p) = &mut self.make { (p.mended, p.pick) = (Some(m), None); }, Err(e) => self.tell(&e, None) }
@@ -305,9 +306,9 @@ impl App {
             let i = s.under(l, f, q)?;
             match p.see {
                 See::Points => { let v = p.said.iter().find(|s| s.0 == way)?; v.2.points.iter().find(|q| q.grade != Grade::Good && q.faces.contains(&f)).map(|q| q.say.clone()) }
-                See::Walls => s.mm[i].map(|v| format!("{} thick", app_make::mm(v))),
-                See::Rounds => s.mm[i].map(|v| format!("Radius {}", app_make::mm(v))),
-                See::Reach => Some(s.reached[i].name(way).to_string()),
+                See::Walls => s.mm[i].map(|v| say!("{} thick", app_make::mm(v))),
+                See::Rounds => s.mm[i].map(|v| say!("Radius {}", app_make::mm(v))),
+                See::Reach => Some(Said::known(s.reached[i].name(way))),
             }
         });
         if other || read != p.read { p.read = read; self.still = false; }
@@ -370,7 +371,7 @@ impl App {
                     match got {
                         Got::Look(Ok(Some(l))) => p.seen = Some(Seen { mesh: q.mesh, look: Arc::new(l) }),
                         Got::Look(Ok(None)) | Got::Said(_, None) => {}
-                        Got::Look(Err(e)) => p.no = Some(e),
+                        Got::Look(Err(e)) => p.no = Some(Said::known(e)),
                         Got::Said(w, Some(v)) => { p.said.retain(|s| s.0 != w); p.said.push((w, key, Arc::new(v))); if p.pick.is_some_and(|i| w == first && p.verdict(w).is_none_or(|v| i >= v.points.len())) { p.pick = None; } }
                     }
                     a.dirty = true;
@@ -385,7 +386,7 @@ impl App {
     fn make_check(&mut self) {
         let Some(m) = self.make.as_mut().and_then(|p| p.mended.take()) else { return };
         let fails = self.work().and_then(|w| w.built.as_ref()).is_none_or(|b| b.steps.iter().any(|s| matches!(s.is, app_engine::Is::Fails(_)) && s.id >= m.step.saturating_sub(1)));
-        if fails { self.go_back(true); self.tell("That does not work out on this shape, so it was taken back. Change it by hand here", None); } else { self.tell_done(&m.say); }
+        if fails { self.go_back(true); self.tell(say!("That does not work out on this shape, so it was taken back. Change it by hand here"), None); } else { self.tell_done(&m.say); }
     }
     /// Whether an answer is still to come.
     pub fn make_busy(&self) -> bool { !self.stuck() && self.makes().is_some_and(|p| p.run.is_some() || p.mended.is_some() || p.no.is_none() && p.said.len() < 4 && self.make_body().is_some()) }
@@ -441,6 +442,17 @@ impl App {
     }
 }
 /// The place of the picked point, for the words beside it.
-pub fn spot(p: &Page, way: Way) -> Option<(Vec3, String)> { let q = p.point(way)?; Some((q.at?, q.say.clone())) }
+pub fn spot(p: &Page, way: Way) -> Option<(Vec3, Said)> { let q = p.point(way)?; Some((q.at?, q.say.clone())) }
+/// The answer in one sentence, and what there is to look at in another.
+pub fn sum(v: &Verdict) -> (Said, Option<Said>) {
+    let many = |g: Grade| v.points.iter().filter(|p| p.grade == g).count();
+    match (many(Grade::Bad), many(Grade::Warn)) {
+        (0, 0) => (say!("Can be made as it is"), None),
+        (0, n) => (say!("Can be made."), Some(say!("{n} thing to look at.|{n} things to look at."))),
+        (n, _) => (say!("Not like this."), Some(say!("{n} thing stands in the way.|{n} things stand in the way."))),
+    }
+}
+/// What is known about one way of making it, each with what it is.
+pub fn facts(v: &Verdict) -> Vec<(Said, Said)> { v.facts.clone() }
 /// The colours of what can be got at, in the order of the scale.
 pub fn reached(way: Way) -> &'static [Reached] { Reached::all(way) }

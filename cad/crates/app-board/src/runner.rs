@@ -3,6 +3,7 @@
 
 use crate::live::Kit;
 use crate::product::{Making, Product, Shot};
+use ecad_say::{Said, say};
 use app_doc::app_joint::{Assembly, CompId, Vec3};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, TryRecvError, channel};
 use std::sync::{Arc, Mutex};
@@ -31,19 +32,19 @@ pub enum Order {
 /// One look at it.
 pub struct Frame { pub shot: Shot, /** The joints where they stand now. */ pub mech: Assembly, pub kit: Kit, /** Seconds of the product in a second of the wall. */ pub pace: f64 }
 #[derive(Default)]
-struct Out { frame: Option<Frame>, over: Option<String> }
+struct Out { frame: Option<Frame>, over: Option<Said> }
 
 pub struct Runner { send: Sender<Order>, out: Arc<Mutex<Out>> }
 impl Runner {
     /// `ring` is called whenever there is something new to look at.
-    pub fn start(making: Making, ring: impl Fn() + Send + 'static) -> Result<Self, String> {
+    pub fn start(making: Making, ring: impl Fn() + Send + 'static) -> Result<Self, Said> {
         let (send, orders) = channel();
         let out = Arc::new(Mutex::new(Out::default()));
         let to = out.clone();
         std::thread::Builder::new().name("product".into()).stack_size(64 << 20).spawn(move || {
             // a mistake in here ends the product, not the window
             let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| go(&making, &orders, &to, &ring)));
-            let why = match r { Ok(Ok(())) => return, Ok(Err(e)) => e, Err(_) => "The simulation stumbled over something it does not know. Please report it with this project".into() };
+            let why = match r { Ok(Ok(())) => return, Ok(Err(e)) => e, Err(_) => say!("The simulation stumbled over something it does not know. Please report it with this project") };
             if let Ok(mut o) = to.lock() { o.over = Some(why); }
             ring();
         }).map_err(|e| e.to_string())?;
@@ -53,10 +54,10 @@ impl Runner {
     /// The newest look, if there is one that nobody has taken.
     pub fn take(&self) -> Option<Frame> { self.out.lock().ok()?.frame.take() }
     /// Why it does not go on, once it does not.
-    pub fn over(&self) -> Option<String> { self.out.lock().ok()?.over.clone() }
+    pub fn over(&self) -> Option<Said> { self.out.lock().ok()?.over.clone() }
 }
 
-fn go(making: &Making, orders: &Receiver<Order>, to: &Mutex<Out>, ring: &impl Fn()) -> Result<(), String> {
+fn go(making: &Making, orders: &Receiver<Order>, to: &Mutex<Out>, ring: &impl Fn()) -> Result<(), Said> {
     let mut p = making.start()?;
     let (mut taps, mut still, mut last): (Vec<(String, f64)>, bool, f64) = (vec![], false, 0.0);
     // when it began to be watched, and what time it was in the product then
@@ -101,7 +102,7 @@ fn go(making: &Making, orders: &Receiver<Order>, to: &Mutex<Out>, ring: &impl Fn
     }
 }
 /// A little further, and buttons that were held long enough come up again.
-fn slice(p: &mut Product, taps: &mut Vec<(String, f64)>, seconds: f64) -> Result<(), String> {
+fn slice(p: &mut Product, taps: &mut Vec<(String, f64)>, seconds: f64) -> Result<(), Said> {
     p.run(seconds)?;
     let now = p.run.time();
     for t in taps.extract_if(.., |t| t.1 <= now).collect::<Vec<_>>() { p.press(&t.0, 0.0)?; }

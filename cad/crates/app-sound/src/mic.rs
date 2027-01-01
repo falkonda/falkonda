@@ -1,4 +1,5 @@
 //! A voice through the microphone.
+use ecad_say::{Said, say};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -9,7 +10,7 @@ type Room = Arc<Mutex<Kept>>;
 const LONGEST: usize = 1200;
 
 /// Records from the usual microphone, from the first sample it gives until this is dropped or taken.
-pub struct Recorder { room: Room, rate: u32, keeps: Option<Sender<()>>, done: Option<std::thread::JoinHandle<()>>, news: Receiver<Result<u32, String>> }
+pub struct Recorder { room: Room, rate: u32, keeps: Option<Sender<()>>, done: Option<std::thread::JoinHandle<()>>, news: Receiver<Result<u32, Said>> }
 impl Recorder {
     pub fn start() -> Self {
         let room = Room::default();
@@ -19,7 +20,7 @@ impl Recorder {
         Self { room, rate: 0, keeps: Some(keeps), done: Some(done), news }
     }
     /// Whether it records by now, or why it cannot.
-    pub fn ready(&mut self) -> Result<bool, String> {
+    pub fn ready(&mut self) -> Result<bool, Said> {
         match self.news.try_recv() { Ok(Ok(r)) => self.rate = r, Ok(Err(e)) => return Err(e), Err(_) => {} }
         Ok(self.rate > 0)
     }
@@ -43,7 +44,7 @@ fn keep(room: &Room, rate: u32, new: impl Iterator<Item = f32>) {
 }
 
 #[cfg(all(unix, not(target_os = "macos")))]
-fn listen(room: Room, tell: &Sender<Result<u32, String>>, ends: &Receiver<()>) {
+fn listen(room: Room, tell: &Sender<Result<u32, Said>>, ends: &Receiver<()>) {
     use pulseaudio::protocol::{self, SampleFormat, SampleSpec, stream::BufferAttr};
     const RATE: u32 = 48_000;
     let mut left: Vec<u8> = vec![];
@@ -67,16 +68,16 @@ fn listen(room: Room, tell: &Sender<Result<u32, String>>, ends: &Receiver<()>) {
     let open = || { let to = pulseaudio::socket_path_from_env().ok_or(pulseaudio::ClientError::ServerUnavailable)?; let c = pulseaudio::Client::new_unix(c"Falkonda", std::os::unix::net::UnixStream::connect(to)?, Some(crate::cookie()))?; let s = pollster::block_on(c.create_record_stream(params, sink))?; Ok::<_, pulseaudio::ClientError>((c, s)) };
     match open() {
         Ok((_c, s)) => { let _ = tell.send(Ok(RATE)); let _ = ends.recv(); let _ = pollster::block_on(s.delete()); }
-        Err(pulseaudio::ClientError::ServerUnavailable) => drop(tell.send(Err("no sound server is running".into()))),
-        Err(e) => drop(tell.send(Err(format!("there is no microphone, or it cannot be used ({e})")))),
+        Err(pulseaudio::ClientError::ServerUnavailable) => drop(tell.send(Err(say!("no sound server is running")))),
+        Err(e) => drop(tell.send(Err(say!("there is no microphone, or it cannot be used ({e})")))),
     }
 }
 
 #[cfg(any(windows, target_os = "macos"))]
-fn listen(room: Room, tell: &Sender<Result<u32, String>>, ends: &Receiver<()>) {
+fn listen(room: Room, tell: &Sender<Result<u32, Said>>, ends: &Receiver<()>) {
     use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
     let open = || {
-        let device = cpal::default_host().default_input_device().ok_or("no microphone was found")?;
+        let device = cpal::default_host().default_input_device().ok_or(say!("no microphone was found"))?;
         let own = device.default_input_config().map_err(|e| e.to_string())?;
         let config = cpal::StreamConfig::from(own);
         let (ways, rate) = (usize::from(config.channels).max(1), config.sample_rate);
@@ -84,7 +85,7 @@ fn listen(room: Room, tell: &Sender<Result<u32, String>>, ends: &Receiver<()>) {
         let stream = match own.sample_format() {
             cpal::SampleFormat::F32 => device.build_input_stream(config, move |d: &[f32], _: &cpal::InputCallbackInfo| keep(&room, rate, d.chunks_exact(ways).map(|c| c.iter().sum::<f32>() / ways as f32)), |_| {}, None),
             cpal::SampleFormat::I16 => device.build_input_stream(config, move |d: &[i16], _: &cpal::InputCallbackInfo| keep(&room, rate, d.chunks_exact(ways).map(|c| c.iter().map(|v| f32::from(*v) / 32768.0).sum::<f32>() / ways as f32)), |_| {}, None),
-            f => return Err(format!("a microphone that speaks {f} is not known here")),
+            f => return Err(say!("a microphone that speaks {f} is not known here")),
         }.map_err(|e| e.to_string())?;
         stream.play().map_err(|e| e.to_string())?;
         Ok((stream, rate))

@@ -1,5 +1,6 @@
 //! Patterns in the open sketch: things repeated in rows or in a ring. One is made out of what is picked, and everything about it is changed
 //! beside it while it is picked. Its copies are lines like others for the part, but here they only follow.
+use ecad_say::{Said, say};
 use super::alter::{Changer, Job, run_of};
 use super::flat::Flat;
 use super::hand::{Look4, hit};
@@ -20,12 +21,12 @@ use app_ui::el::{col, row};
 use app_ui::geom::Pt;
 
 /// The patterns of a sketch with their numbers worked out, or why one does not work.
-pub type Works = Vec<(u32, Result<Copies, String>)>;
+pub type Works = Vec<(u32, Result<Copies, Said>)>;
 pub fn repeats_of(s: &Step) -> &[Repeat] { if let Does::Sketch(k) = &s.does { &k.repeats } else { &[] } }
 pub fn works(v: &Values, s: &Step) -> Works { let mut l: Works = repeats_of(s).iter().map(|r| (r.id, Copies::new(v, r))).collect(); l.sort_by_key(|r| r.0); l }
 
 /// The drawing with all copies in it, and what is wrong with the patterns that do not work.
-pub fn filled(sk: &Sketch, w: &Works) -> (Sketch, Vec<(u32, String)>) {
+pub fn filled(sk: &Sketch, w: &Works) -> (Sketch, Vec<(u32, Said)>) {
     let (mut t, mut bad) = (sk.clone(), vec![]);
     for (id, r) in w { match r.as_ref().map_err(Clone::clone).and_then(|r| repeat::full(&t, std::slice::from_ref(r))) { Ok(n) => t = n, Err(e) => bad.push((*id, e)) } }
     (t, bad)
@@ -80,16 +81,16 @@ impl Session {
 }
 
 /// In a few words what it is.
-fn short(r: &Repeat, c: Option<&Copies>) -> String {
+fn short(r: &Repeat, c: Option<&Copies>) -> Said {
     let n = c.map_or(0, |c| (c.many * c.rows).saturating_sub(r.skip.iter().filter(|s| (s.0 as usize) < c.many && (s.1 as usize) < c.rows).count()));
-    match (r.ring, c) { (_, None) => if r.ring { "In a circle".into() } else { "In rows".into() }, (true, _) => format!("{n} in a circle"), (_, Some(c)) if c.rows > 1 => format!("{n} in {} rows", c.rows), _ => format!("{n} in a row") }
+    match (r.ring, c) { (_, None) => if r.ring { say!("Circular") } else { say!("Rectangular") }, (true, _) => say!("{n} in a circle"), (_, Some(c)) if c.rows > 1 => say!("{n} in {} rows", c.rows), _ => say!("{n} in a row") }
 }
 /// The rows of the patterns, for the panel when nothing is picked.
 pub fn list(v: &V<'_>, s: &Session) -> Option<El> {
     let t = v.t;
     if s.repeats.is_empty() { return None; }
     let rows = s.repeats.iter().map(|r| super::panel::text_row(t, s, Thing::Repeat(r.id), "pattern", short(r, s.copies(r.id)), s.know.wrong.iter().any(|w| w.0 == r.id)));
-    Some(section(t, false).kid(head(t, if s.repeats.len() == 1 { "Pattern" } else { "Patterns" })).kids(rows.collect::<Vec<_>>()))
+    Some(section(t, false).kid(head(t, if s.repeats.len() == 1 { say!("Pattern") } else { say!("Patterns") })).kids(rows.collect::<Vec<_>>()))
 }
 
 // ---- making one ----
@@ -113,7 +114,7 @@ impl Choose {
     }
 }
 impl Aim {
-    pub fn how(self) -> &'static str { if let Self::Middle(_) = self { "**Click** a circle, an arc or a point for the middle of the ring" } else { "**Click** the line or the axis that the row should follow" } }
+    pub fn how(self) -> Said { if let Self::Middle(_) = self { say!("**Click** a circle, an arc or a point for the middle of the ring") } else { say!("**Click** the line or the axis that the row should follow") } }
     fn find(self, s: &Session, f: &Flat, p: Pt) -> Option<Thing> {
         let q = hit(s, f, p, Look4 { lines: false, axes: Some(true) })?;
         match (self, &q) {
@@ -127,7 +128,7 @@ impl Aim {
     /// True if that is done.
     pub fn up(self, a: &mut App, f: &Flat, p: Pt) -> bool {
         let Some(s) = a.session_mut() else { return true };
-        let Some(q) = self.find(s, f, p) else { a.tell(if let Self::Middle(_) = self { "Click something round or a point" } else { "Click a straight line or an axis" }, None); return false };
+        let Some(q) = self.find(s, f, p) else { a.tell(if let Self::Middle(_) = self { say!("Click something round or a point") } else { say!("Click a straight line or an axis") }, None); return false };
         let mut sk = s.sk.clone();
         // a point that is not there by itself becomes one
         let on = match q {
@@ -151,8 +152,8 @@ impl App {
         let Some(s) = self.session_mut() else { return false };
         let of = meant(s);
         if of.is_empty() { return false; }
-        if of.len() > repeat::THINGS { self.tell("These are too many things for one pattern", None); return false; }
-        let Some(id) = (1..repeat::PATTERNS).find(|i| s.repeats.iter().all(|r| r.id != *i)) else { self.tell("There are too many patterns in this sketch", None); return false };
+        if of.len() > repeat::THINGS { self.tell(say!("These are too many things for one pattern"), None); return false; }
+        let Some(id) = (1..repeat::PATTERNS).find(|i| s.repeats.iter().all(|r| r.id != *i)) else { self.tell(say!("There are too many patterns in this sketch"), None); return false };
         // far enough apart to stand beside each other
         let (lo, hi) = app_engine::shape::extent(&[app_engine::shape::Shape { outer: of.iter().filter_map(|e| s.sk.piece(*e)).map(|g| (0, g)).collect(), holes: vec![] }]);
         let size = |d: f64| if d.is_finite() && d > 1e-6 { super::alter::nice(d * 1.5) } else { 10.0 };
@@ -165,7 +166,7 @@ impl App {
     }
     /// Changes a pattern.
     pub fn change_repeat(&mut self, id: u32, live: bool, f: impl FnOnce(&mut Repeat)) {
-        self.change_beside(live, |k| { f(k.repeats.iter_mut().find(|r| r.id == id).ok_or("This pattern is not there any more")?); Ok(()) });
+        self.change_beside(live, |k| { f(k.repeats.iter_mut().find(|r| r.id == id).ok_or(say!("This pattern is not there any more"))?); Ok(()) });
     }
     /// Something is clicked for a pattern.
     fn aim(&mut self, q: Aim) { self.put_down(); if let Some(s) = self.session_mut() { s.tool = Some(Tool::Alter(Changer::new(Job::Aim(q)))); } self.dirty = true; }
@@ -177,11 +178,11 @@ impl App {
         let Some(c) = s.copies(id).cloned() else { return };
         let (mut sk, of) = (s.sk.clone(), c.things(&s.sk));
         let l = match c.list(&sk, false) { Ok(l) => l, Err(e) => { self.tell(&e, None); return; } };
-        if l.len() * of.len() > 600 { self.tell("These would be too many lines. Repeat fewer of them, or let it stay a pattern", None); return; }
+        if l.len() * of.len() > 600 { self.tell(say!("These would be too many lines. Repeat fewer of them, or let it stay a pattern"), None); return; }
         for q in l { if let Err(e) = sk.shift(&of, &q.to, true) { self.tell(&e.why, None); return; } }
         if let Some(s) = self.session_mut() { s.repeats.retain(|r| r.id != id); s.sel.clear(); s.hot = None; }
         self.commit(sk, true);
-        self.tell("The copies are lines now", Self::undo_act());
+        self.tell(say!("The copies are lines now"), Self::undo_act());
     }
 
     // ---- pulling at a copy ----
@@ -200,7 +201,7 @@ impl App {
         let v = super::draw::evenly(l.was + (f.mm(p) - l.from).dot(l.way) / l.n, super::draw::fine(f.u));
         if v == 0.0 { return; }
         self.change_repeat(l.id, true, |r| if l.side == 0 { r.apart = v.into() } else { r.gap = v.into() });
-        if let Some(s) = self.session_mut() { s.say(format!("Distance {}", fmt(v, 3)), Tone::Plain); }
+        if let Some(s) = self.session_mut() { s.say(say!("Distance {}", fmt(v, 3)), Tone::Plain); }
     }
 }
 /// A copy that is pulled along its row.
@@ -210,47 +211,47 @@ pub struct Spread { id: u32, side: usize, from: Point2, way: Point2, n: f64, was
 
 pub fn choose_card(a: &App, t: T, s: &Session) -> Vec<El> {
     let n = meant(s).len();
-    let mut e = vec![label(t, "One click takes"), super::moving::takes(a, t)];
-    if n > 0 { e.push(small_para(t, format!("{} picked.", count(n, "thing", "things"))).margin(6.0, 0.0, 0.0, 0.0)); }
+    let mut e = vec![label(t, say!("One click takes")), super::moving::takes(a, t)];
+    if n > 0 { e.push(small_para(t, say!("{n} thing picked.|{n} things picked.")).margin(6.0, 0.0, 0.0, 0.0)); }
     e
 }
 pub fn foot(t: T, s: &Session) -> Option<El> {
     if !matches!(&s.tool, Some(Tool::Alter(Changer { job: Job::Repeat(_), .. }))) || meant(s).is_empty() { return None; }
-    Some(row().kid(btn(t, None, "Repeat it", Look::Main, act(|a| a.tool_enter())).id("repeat it").tip("Repeat it", "Enter", "").grow(1.0)).kid(btn(t, None, "Cancel", Look::Plain, act(|a| a.pencil(None))).id("repeat leave").tip("Leave it as it is", "Esc", "")))
+    Some(row().kid(btn(t, None, say!("Repeat it"), Look::Main, act(|a| a.tool_enter())).id("repeat it").tip(say!("Repeat it"), "Enter", "").grow(1.0)).kid(btn(t, None, say!("Cancel"), Look::Plain, act(|a| a.pencil(None))).id("repeat leave").tip(say!("Leave it as it is"), "Esc", "")))
 }
 pub fn card(v: &V<'_>, s: &Session, id: u32) -> Vec<El> {
     let (a, t) = (v.a, v.t);
     let Some(r) = s.repeat(id) else { return vec![] };
     let set = |f: fn(&mut Repeat)| act(move |a: &mut App| a.change_repeat(id, false, f));
-    let n = |name: &str, k: &'static str| kv(t, name, a.num(doc(s.step, Key(k, id)), "right", How::Plain));
+    let n = |name: Said, k: &'static str| kv(t, name, a.num(doc(s.step, Key(k, id)), "right", How::Plain));
     let c = s.copies(id);
-    let mut out = vec![crate::view::right::title(t, Some("pattern"), "Pattern", Some(para(format!("{}. The copies follow the original.", short(r, c)), body(), t.ink2)))];
-    let mut e = vec![seg(t, "repeat kind", true, vec![(None, "In rows".into(), !r.ring, set(|r| r.ring = false)), (None, "In a circle".into(), r.ring, set(|r| r.ring = true))])];
-    if let Some((_, why)) = s.know.wrong.iter().find(|w| w.0 == id) { e.push(note(t, Mood::Bad, &super::rules::cap(why), vec![]).margin(8.0, 0.0, 0.0, 0.0)); }
-    e.push(n("How many", "many").margin(6.0, 0.0, 0.0, 0.0));
-    let names = |n: u32| super::rules::low(&super::rules::thing(&s.know.names, EntityId::new(n)));
+    let mut out = vec![crate::view::right::title(t, Some("pattern"), say!("Pattern"), Some(para(say!("{}. The copies follow the original.", short(r, c)), body(), t.ink2)))];
+    let mut e = vec![seg(t, "repeat kind", true, vec![(None, say!("Rectangular"), !r.ring, set(|r| r.ring = false)), (None, say!("Circular"), r.ring, set(|r| r.ring = true))])];
+    if let Some((_, why)) = s.know.wrong.iter().find(|w| w.0 == id) { e.push(note(t, Mood::Bad, super::rules::cap(why.clone()), vec![]).margin(8.0, 0.0, 0.0, 0.0)); }
+    e.push(n(say!("How many"), "many").margin(6.0, 0.0, 0.0, 0.0));
+    let names = |n: u32| super::rules::low(super::rules::of(&s.know.names, EntityId::new(n)));
     if r.ring {
-        e.push(n("How far round", "over"));
-        e.push(kv(t, "Around", link(t, &if r.on == 0 { "the origin".to_string() } else { names(r.on) }, act(move |a| a.aim(Aim::Middle(id))))));
-        e.push(switch(t, "Copies turn along", !r.upright, set(|r| r.upright = !r.upright)));
-        if c.is_some_and(|c| c.middle(&s.sk).is_ok_and(|m| m.dist(hub(&s.sk, &c.things(&s.sk))) < 1e-6)) { e.push(small_para(t, "It lies in the middle of its ring, so the copies lie on it. Click above for another middle.").margin(4.0, 0.0, 0.0, 0.0)); }
+        e.push(n(say!("How far round"), "over"));
+        e.push(kv(t, say!("Around"), link(t, &if r.on == 0 { say!("the origin") } else { names(r.on) }, act(move |a| a.aim(Aim::Middle(id))))));
+        e.push(switch(t, say!("Copies turn along"), !r.upright, set(|r| r.upright = !r.upright)));
+        if c.is_some_and(|c| c.middle(&s.sk).is_ok_and(|m| m.dist(hub(&s.sk, &c.things(&s.sk))) < 1e-6)) { e.push(small_para(t, say!("It lies in the middle of its ring, so the copies lie on it. Click above for another middle.")).margin(4.0, 0.0, 0.0, 0.0)); }
         out.push(section(t, true).kids(e));
     } else {
-        e.push(n(if r.total { "Whole length" } else { "Distance" }, "apart"));
-        e.push(n("Direction", "toward"));
-        e.push(kv(t, "Along", link(t, &if r.along == 0 { "the X axis".to_string() } else { names(r.along) }, act(move |a| a.aim(Aim::Along(id))))));
-        e.push(switch(t, "First to last", r.total, set(|r| r.total = !r.total)));
+        e.push(n(if r.total { say!("Whole length") } else { say!("Distance") }, "apart"));
+        e.push(n(say!("Direction"), "toward"));
+        e.push(kv(t, say!("Along"), link(t, &if r.along == 0 { say!("the X axis") } else { names(r.along) }, act(move |a| a.aim(Aim::Along(id))))));
+        e.push(switch(t, say!("First to last"), r.total, set(|r| r.total = !r.total)));
         out.push(section(t, true).kids(e));
-        let mut e = vec![n("Rows", "rows")];
-        if r.rows.0.trim() != "1" { e.push(n(if r.total { "First to last row" } else { "Between the rows" }, "beside")); e.push(n("Direction of the rows", "across")); }
+        let mut e = vec![n(say!("Rows"), "rows")];
+        if r.rows.0.trim() != "1" { e.push(n(if r.total { say!("First to last row") } else { say!("Between the rows") }, "beside")); e.push(n(say!("Direction of the rows"), "across")); }
         out.push(section(t, false).kids(e));
     }
-    let mut e = section(t, false).kid(small_para(t, "**Double click** a copy to leave it out, and again to bring it back.".replace("**", "")));
-    if c.is_some_and(|c| r.skip.iter().any(|s| (s.0 as usize) < c.many && (s.1 as usize) < c.rows)) { e = e.kid(link(t, "Bring all back", set(|r| r.skip.clear()))); }
+    let mut e = section(t, false).kid(small_para(t, say!("Double click a copy to leave it out, and again to bring it back.")));
+    if c.is_some_and(|c| r.skip.iter().any(|s| (s.0 as usize) < c.many && (s.1 as usize) < c.rows)) { e = e.kid(link(t, say!("Bring all back"), set(|r| r.skip.clear()))); }
     out.push(e);
     let mut l = col().pads(6.0, 7.0, 10.0, 7.0).line_top(t.line2);
-    if c.is_some() { l = l.kid(action(t, "line", "Turn into lines", "", act(move |a| a.repeat_to_lines(id)))); }
-    out.push(l.kid(action(t, "trash", "Delete", "Del", act(|a| a.wipe(None)))));
+    if c.is_some() { l = l.kid(action(t, "line", say!("Turn into lines"), "", act(move |a| a.repeat_to_lines(id)))); }
+    out.push(l.kid(action(t, "trash", say!("Delete"), "Del", act(|a| a.wipe(None)))));
     out
 }
 /// What is gone from the drawing leaves its patterns. Those that have nothing left go.

@@ -73,7 +73,7 @@ fn several_sizes_at_once() {
     // what does not fit changes nothing and says who is in the way
     let before = s.clone();
     let e = s.set_all(&[(k[0], 900.0), (k[1], 100.0)]).unwrap_err();
-    assert_eq!((e.why.as_str(), e.clash.len()), ("These do not fit together: length 900, length 220 and length 100. Change or remove one of them.", 3));
+    assert_eq!((e.why.english(), e.clash.len()), ("These do not fit together: length 900, length 220 and length 100. Change or remove one of them.", 3));
     assert_eq!(s.set_all(&[(k[0], 90.0), (k[1], f64::NAN)]).unwrap_err().why, "That is not a number.");
     assert_eq!(s.set_all(&[(k[0], 90.0), (k[1], 0.0)]).unwrap_err().why, "A size has to be more than zero.");
     assert_eq!(s, before);
@@ -330,10 +330,10 @@ fn adding_at_random() {
                     let ask = if e.why.contains("already") { Ask { value: None, ..ask.clone() } } else { ask.clone() };
                     let fits = |l: &[ConId]| matches!(only(&s, l).add(ask.clone()), Ok(Added::Holds { .. }));
                     small += 1;
-                    assert!(!fits(&e.clash), "this is no quarrel: {ask:?}, {e}");
+                    assert!(!fits(&e.clash), "this is no quarrel: {ask:?}, {e:?}");
                     for d in &e.clash {
                         let rest: Vec<ConId> = e.clash.iter().copied().filter(|c| c != d).collect();
-                        assert!(fits(&rest), "{d} is not needed: {ask:?}, {e}");
+                        assert!(fits(&rest), "{d} is not needed: {ask:?}, {e:?}");
                     }
                 }
             }

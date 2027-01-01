@@ -5,6 +5,7 @@ use crate::names::Body;
 use crate::part::Part;
 use crate::record;
 use crate::steps::Does;
+use ecad_say::{Said, say};
 use std::sync::Arc;
 
 record! {
@@ -32,7 +33,7 @@ impl Circuit {
         }).flatten().filter(|b| (0..3).all(|i| b.hi[i] - b.lo[i] > 0.01)).collect()
     }
     /// What a body of it is called.
-    pub fn name(&self, piece: u32) -> String { if piece == 0 { "Board".into() } else { self.blocks().get(piece as usize - 1).map_or_else(|| format!("Part {piece}"), |b| self.board.things[b.thing].id.clone()) } }
+    pub fn name(&self, piece: u32) -> Said { if piece == 0 { say!("Board") } else { self.blocks().get(piece as usize - 1).map_or_else(|| say!("Part {piece}"), |b| Said::name(self.board.things[b.thing].id.clone())) } }
 }
 impl Part {
     /// The board a body belongs to, if it is one.

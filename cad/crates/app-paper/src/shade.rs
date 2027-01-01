@@ -153,7 +153,8 @@ fn tiles(all: &Solids, l: &Look) -> (Vec<Tile>, Vec<(usize, usize)>) {
             let n = (b - a).cross(c - a).normalized()?;
             let lean = n.dot(l.to);
             let two = lean < 0.0 && s.open;
-            if lean.abs() < 1e-6 || (lean < 0.0 && !two) { return None; }
+            // from its side nothing shows, and what is left of its border by rounding can be anything
+            if lean.abs() < 1e-4 || (lean < 0.0 && !two) { return None; }
             let n = if two { -n } else { n };
             let (x, y, z) = (n.dot(l.right), n.dot(l.up), n.dot(l.to));
             let g = Vec2::new(-x / z, -y / z);

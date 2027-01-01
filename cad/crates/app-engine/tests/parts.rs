@@ -27,7 +27,7 @@ fn fine(p: &Part) -> Built {
 fn volume(b: &Built) -> f64 { b.bodies.iter().map(|s| Occt.mass(&s.body).unwrap().volume).sum() }
 #[track_caller]
 fn near(a: f64, b: f64) { assert!((a - b).abs() < 1e-6 * b.abs().max(1.0), "{a} instead of {b}"); }
-fn why(b: &Built, id: u32) -> String { match &b.step(id).unwrap().is { Is::Fails(f) => f.why.clone(), o => format!("{o:?}") } }
+fn why(b: &Built, id: u32) -> String { match &b.step(id).unwrap().is { Is::Fails(f) => f.why.english().to_string(), o => format!("{o:?}") } }
 
 fn block(p: &mut Part, w: f64, l: f64, h: f64) -> u32 { p.add(Does::Simple(Simple { w: w.into(), l: l.into(), h: h.into(), ..Default::default() })) }
 /// The face with this name on the first body.

@@ -102,14 +102,14 @@ fn contradictions_name_the_right_joints() {
     let one = a.tie(Kind::Turning.between(on(box_, 0.0, 0.0, 0.0), on(lid, 0.0, 0.0, 0.0)).name("Hinge 1")).unwrap();
     let two = a.tie(Kind::Turning.between(on(box_, 0.0, 0.0, 80.0), on(lid, 0.0, 3.0, 80.0)).name("Hinge 2")).unwrap();
     let c = a.state().clash.unwrap();
-    assert_eq!((c.joints, c.why.starts_with("“Hinge 1” and “Hinge 2” cannot hold together: they miss each other by ")), (vec![one, two], true), "{}", c.why);
+    assert_eq!((c.joints, c.why.starts_with("“Hinge 1” and “Hinge 2” cannot hold together: they miss each other by ")), (vec![one, two], true), "{}", c.why.english());
     // the same with a limit that is in the way
     a.edit(two, |j| j.b.at.y = 0.0).unwrap();
     assert!(a.solve().ok);
     a.set_limits(one, Some(10.0), Some(90.0)).unwrap();
     a.set_drive(two, Some(-5.0)).unwrap();
     let c = a.state().clash.unwrap();
-    assert_eq!((c.joints.len(), c.why.as_str()), (2, "“Hinge 1” would have to go to -5° to fit, but its limit is 10°."));
+    assert_eq!((c.joints.len(), c.why.english()), (2, "“Hinge 1” would have to go to -5° to fit, but its limit is 10°."));
     a.set_drive(two, None).unwrap();
     a.set_drive(one, Some(100.0)).unwrap();
     assert_eq!(a.state().clash.unwrap().why, "“Hinge 1” is held at 100°, but its limit is 90°.");
@@ -128,7 +128,7 @@ fn rigid_joints_and_links_that_contradict() {
     a.edit(j[3], |j| j.a.at.x = 20.5).unwrap();
     let k = a.state().clash.unwrap();
     assert_eq!(k.joints, [j[0], j[1], j[3]]);
-    assert!(k.why.ends_with("they miss each other by 0.5 mm."), "{}", k.why);
+    assert!(k.why.ends_with("they miss each other by 0.5 mm."), "{}", k.why.english());
     // links that go round in a circle
     let mut a = Assembly::new();
     let c = ["Frame", "Small", "Middle", "Large"].map(|n| a.part(n));
@@ -143,12 +143,12 @@ fn rigid_joints_and_links_that_contradict() {
     let three = a.link(j[0], j[2], 0.25, Some(10.0)).unwrap();
     let k = a.state().clash.unwrap();
     assert_eq!(k.links.len(), 3);
-    assert!(k.why.starts_with("These links lead back to where they began"), "{}", k.why);
+    assert!(k.why.starts_with("These links lead back to where they began"), "{}", k.why.english());
     a.remove_link(three);
     a.set_drive(j[0], Some(80.0)).unwrap();
     a.set_limits(j[2], Some(-15.0), Some(15.0)).unwrap();
     let k = a.state().clash.unwrap();
-    assert!(k.why.contains("limit is 15°"), "{}", k.why);
+    assert!(k.why.contains("limit is 15°"), "{}", k.why.english());
     a.set_limits(j[2], None, None).unwrap();
     a.set_drive(j[2], Some(0.0)).unwrap();
     let k = a.state().clash.unwrap();

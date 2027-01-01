@@ -54,7 +54,7 @@ impl List {
     /// The shaders for a card without such buffers.
     pub fn as_rows(look: &str) -> String {
         let mut look = look.to_string();
-        for name in ["paint", "shifts"] {
+        for name in ["things", "paint", "shifts"] {
             look = look.replace(&format!("var<storage, read> {name}: array<vec4f>"), &format!("var {name}: texture_2d<f32>"))
                 .replace(&format!("return {name}[min(first + i, arrayLength(&{name}) - 1u)];"), &format!("let n = first + i; let y = min(n / {ROW}u, textureDimensions({name}).y - 1u); return textureLoad({name}, vec2i(vec2u(n % {ROW}u, y)), 0);"));
         }

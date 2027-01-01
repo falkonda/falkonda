@@ -22,6 +22,7 @@ app-film = { path = "../app-film" }
 app-gear = { path = "../app-gear" }
 app-mill = { path = "../app-mill" }
 app-nest = { path = "../app-nest" }
+app-page = { path = "../app-page" }
 app-paper = { path = "../app-paper" }
 app-picture = { path = "../app-picture" }
 app-print = { path = "../app-print" }
@@ -31,6 +32,8 @@ app-sound = { path = "../app-sound" }
 app-stage = { path = "../app-stage" }
 app-trial = { path = "../app-trial" }
 app-ui = { path = "../app-ui" }
+ecad-say.workspace = true
+ecad-count.workspace = true
 ecad-tell.workspace = true
 kern-math.workspace = true
 kern-form.workspace = true

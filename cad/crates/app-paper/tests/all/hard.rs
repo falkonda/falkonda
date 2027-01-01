@@ -133,7 +133,7 @@ fn nothing_and_nonsense() {
         everything(std::slice::from_ref(&b), name);
         // and the user is told
         let s = Solids::new(std::slice::from_ref(&b));
-        if ["points that are none", "wrong edges", "numbers too high", "no points"].contains(&name) { assert!(!s.faults().is_empty() && s.faults().iter().all(|f| f.ends_with('.')), "{name}: {:?}", s.faults()); }
+        if ["points that are none", "wrong edges", "numbers too high", "no points"].contains(&name) { assert!(!s.faults().is_empty() && s.faults().iter().all(|f| f.ends_with(".")), "{name}: {:?}", s.faults()); }
     }
 }
 

@@ -1,5 +1,6 @@
 //! What a part has to stand: what holds it, what pushes, pulls and warms it. Kept in the project, so that the same question is
 //! asked again after the part has changed. Knows no answers.
+use ecad_say::{plain, word};
 use crate::names::Face;
 use crate::{choice, record};
 
@@ -60,7 +61,7 @@ impl Trial {
     pub fn case(&self) -> Option<&Case> { self.cases.iter().find(|c| c.id == self.now).or(self.cases.first()) }
     /// The case that shows. The first one is made when it is needed.
     pub fn case_mut(&mut self) -> &mut Case {
-        if self.cases.is_empty() { let id = self.id(); self.cases.push(Case { id, name: "Load case 1".into(), ..Case::default() }); }
+        if self.cases.is_empty() { let id = self.id(); self.cases.push(Case { id, name: word!("Load case 1").into(), ..Case::default() }); }
         let i = self.cases.iter().position(|c| c.id == self.now).unwrap_or(0);
         self.now = self.cases[i].id;
         &mut self.cases[i]
@@ -88,7 +89,7 @@ impl Trial {
         let mut c = like.and_then(|id| self.cases.iter().find(|c| c.id == id).cloned()).unwrap_or_default();
         c.id = self.id();
         for i in 0..c.loads.len() { c.loads[i].id = self.id(); }
-        c.name = if like.is_some() { format!("{}, copy", c.name) } else { (self.cases.len() + 1..).map(|n| format!("Load case {n}")).find(|n| self.cases.iter().all(|c| c.name != *n)).unwrap_or_default() };
+        c.name = if like.is_some() { plain!("{}, copy", c.name) } else { (self.cases.len() + 1..).map(|n| plain!("Load case {n}")).find(|n| self.cases.iter().all(|c| c.name != *n)).unwrap_or_default() };
         self.now = c.id;
         self.cases.push(c);
         self.now

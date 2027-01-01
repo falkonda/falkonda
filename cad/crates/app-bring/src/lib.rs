@@ -18,6 +18,7 @@ pub use put::{Corner, Put, Way};
 pub use shape::Shape;
 pub use trace::{Dark, Grey, outlines};
 
+use ecad_say::{Said, say};
 use kern_math::Point2;
 
 /// A line of the file, and on which layer it lies.
@@ -39,7 +40,7 @@ pub struct Words {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct Layer { pub name: String, /** How many lines lie on it. */ pub count: usize, /** The file itself shows it. */ pub shown: bool }
+pub struct Layer { pub name: Said, /** How many lines lie on it. */ pub count: usize, /** The file itself shows it. */ pub shown: bool }
 
 /// What was in a file.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -53,7 +54,7 @@ pub struct Drawing {
     /// It does not, but was probably drawn in inches.
     pub inches: bool,
     /// What was left out, in words.
-    pub notes: Vec<String>,
+    pub notes: Vec<Said>,
     left: Vec<(&'static str, usize)>,
 }
 
@@ -69,17 +70,17 @@ impl Kind {
 }
 
 /// Reads a file. The error is a sentence for the user.
-pub fn read(kind: Kind, bytes: &[u8]) -> Result<Drawing, String> { take(kind, bytes, false) }
+pub fn read(kind: Kind, bytes: &[u8]) -> Result<Drawing, Said> { take(kind, bytes, false) }
 
 /// Reads a sheet of paper with a frame: with its words, and at its place on the paper. What a program keeps on its paper goes before what
 /// is drawn beside it.
-pub fn sheet(kind: Kind, bytes: &[u8]) -> Result<Drawing, String> { take(kind, bytes, true) }
+pub fn sheet(kind: Kind, bytes: &[u8]) -> Result<Drawing, Said> { take(kind, bytes, true) }
 
-fn take(kind: Kind, bytes: &[u8], paper: bool) -> Result<Drawing, String> {
+fn take(kind: Kind, bytes: &[u8], paper: bool) -> Result<Drawing, Said> {
     let mut d = match kind { Kind::Dxf => dxf::read(bytes, paper)?, Kind::Svg => svg::read(bytes, paper)? };
-    for (what, n) in std::mem::take(&mut d.left) { d.notes.push(if n == 1 { format!("One {what} was left out.") } else { format!("{n} {} were left out.", several(what)) }); }
-    if d.lines.is_empty() { return Err(match d.notes.first() { Some(n) => format!("There is nothing in it that a sketch can take. {n}"), None => "There is nothing drawn in it".into() }); }
-    if d.lines.len() > MOST { return Err(format!("It has {} lines, and a sketch takes at most {MOST}. Save only the part that you need", d.lines.len())); }
+    for (what, n) in std::mem::take(&mut d.left) { d.notes.push(left_out(what, n)); }
+    if d.lines.is_empty() { return Err(match d.notes.first() { Some(n) => say!("There is nothing in it that a sketch can take.").then(n.clone(), " "), None => say!("There is nothing drawn in it") }); }
+    if d.lines.len() > MOST { return Err(say!("It has {} lines, and a sketch takes at most {MOST}. Save only the part that you need", d.lines.len())); }
     for l in &d.lines { d.layers[l.layer].count += 1; }
     // a layer that has nothing for a sketch is no choice; the others keep their order
     let mut to = vec![0; d.layers.len()];
@@ -90,12 +91,29 @@ fn take(kind: Kind, bytes: &[u8], paper: bool) -> Result<Drawing, String> {
     Ok(d)
 }
 
-/// More than one of what [`Drawing::notes`] names.
-fn several(what: &str) -> String {
-    for (one, more) in [("hatch", "hatches"), ("mesh", "meshes"), ("copy", "copies"), ("block", "blocks"), ("note", "notes"), ("thing", "things"), ("body", "bodies")] { if let Some(r) = what.strip_prefix(one) && (r.is_empty() || r.starts_with(' ')) { return format!("{more}{r}"); } }
-    format!("{what}s")
+/// The sentence of [`Drawing::notes`] about things that were left out.
+fn left_out(what: &str, n: usize) -> Said {
+    match what {
+        "text" => say!("One text was left out.|{n} texts were left out."),
+        "hatch" => say!("One hatch was left out.|{n} hatches were left out."),
+        "size" => say!("One size was left out.|{n} sizes were left out."),
+        "note" => say!("One note with an arrow was left out.|{n} notes with an arrow were left out."),
+        "picture" => say!("One picture was left out.|{n} pictures were left out."),
+        "mesh" => say!("One mesh was left out.|{n} meshes were left out."),
+        "solid" => say!("One solid was left out.|{n} solids were left out."),
+        "endless" => say!("One endless line was left out.|{n} endless lines were left out."),
+        "double" => say!("One double line was left out.|{n} double lines were left out."),
+        "table" => say!("One table was left out.|{n} tables were left out."),
+        "empty-block" => say!("One block without its content was left out.|{n} blocks without their content were left out."),
+        "deep-block" => say!("One block inside too many others was left out.|{n} blocks inside too many others were left out."),
+        "curve" => say!("One damaged curve was left out.|{n} damaged curves were left out."),
+        "path" => say!("One damaged path was left out.|{n} damaged paths were left out."),
+        "empty-copy" => say!("One copy of something that is not in the file was left out.|{n} copies of something that is not in the file were left out."),
+        "deep-copy" => say!("One copy inside too many others was left out.|{n} copies inside too many others were left out."),
+        "foreign" => say!("One thing of another program was left out.|{n} things of another program were left out."),
+        _ => say!("One thing of an unknown kind was left out.|{n} things of an unknown kind were left out."),
+    }
 }
-
 
 impl Drawing {
     /// Corners of a box around the layers with `true`, in units of the file.
@@ -103,9 +121,9 @@ impl Drawing {
         self.lines.iter().filter(|l| on.get(l.layer).copied().unwrap_or(true)).map(|l| l.shape.bounds()).reduce(|a, b| (a.0.min(b.0), a.1.max(b.1)))
     }
     fn skip(&mut self, what: &'static str) { match self.left.iter_mut().find(|l| l.0 == what) { Some(l) => l.1 += 1, None => self.left.push((what, 1)) } }
-    fn layer(&mut self, name: &str) -> usize {
+    fn layer(&mut self, name: Said) -> usize {
         if let Some(i) = self.layers.iter().position(|l| l.name == name) { return i; }
-        self.layers.push(Layer { name: name.into(), count: 0, shown: true });
+        self.layers.push(Layer { name, count: 0, shown: true });
         self.layers.len() - 1
     }
 }

@@ -1,6 +1,7 @@
 //! A project and how it is written down: plain text, one line for each step, so that two versions can be compared
 //! and kept in Git. A file is written next to the old one first and then takes its place, so a crash or a full disk
 //! never leaves half a file.
+use ecad_say::{Said, say};
 use crate::assembly::{Assembly, Comp, Pose};
 use crate::part::{BodyLook, Param, Part, Variant};
 use crate::names::Body;
@@ -43,15 +44,21 @@ use std::sync::Arc;
 /// 45 with rounds and chamfers that end with the chosen edges.
 /// 46 with assemblies that run together with the circuit board in them.
 /// 47 with how a part is milled. 48 with soft forms.
-/// 51 with parts that push each other when an assembly runs. 49 and 50 are taken by other changes.
+/// 50 with meshes that stay meshes.
+/// 51 with parts that push each other when an assembly runs. 48 and 49 are taken by other changes.
 /// 52 with gears, belts, racks and cams in an assembly, and which parts they were read off.
 /// 53 with drawings that have hole tables, lists of other parts of the app or changes.
 /// 54 with holes at the points of a sketch, tapered ones, and those for pipes and for screws in inches, with standard parts in inches,
 /// with copies of a pattern that are left out or differ, and with axes, points and planes that go by something.
 /// 56 with cables, hoses and pipes in assemblies. 55 is taken by another change.
-/// 58 with clips and voices in films, and words that move in other ways. 57 is taken by another change.
-/// 62 with the order in which an assembly goes together. 59 to 61 are taken by other changes.
-const VERSION: u32 = 62;
+/// 57 with frames of profiles, their caps and gussets, and nets of lines.
+/// 58 with clips and voices in films, and words that move in other ways.
+/// 59 with parts that take edges and faces of the parts beside them.
+/// 60 with rows, circles and mirrored copies of components. 61 is taken by another change.
+/// 62 with the order in which an assembly goes together.
+/// 67 with variants of assemblies, and assemblies inside of others that stand in a position of their own. 63 to 66 are taken by other changes.
+/// 70 with notes that are pinned to a place. 68 and 69 are taken by other changes.
+const VERSION: u32 = 70;
 const HEAD: &str = "cad-project";
 
 /// One thing in a project: what a tab shows.
@@ -79,9 +86,10 @@ impl Project {
         // the oldest that can hold what is in it
         let worn = |p: &Part| !p.faces.is_empty() || p.pic.covers() || !long_known(&p.material) || p.bodies.values().any(|l| l.coat.is_some() || !long_known(&l.material));
         let paper = |l: &[Arc<app_paper::Sheet>]| if l.iter().any(|s| s.version() > 1) { 53 } else if l.is_empty() { 1 } else { 9 };
-        let part = |p: &Part| p.steps.iter().map(|s| match &s.does { _ if s.newest() => 54, Does::Clay(_) => 48, Does::Span(_) | Does::Net(_) | Does::Match(_) | Does::Untrim(_) => 49, Does::Patch(q) if q.bend || !q.odd.is_empty() || !q.through.is_empty() => 49, Does::Loft(q) if !q.a.is_empty() || !q.b.is_empty() => 49, Does::Split(q) if q.of != 0 => 49, Does::Round(r) if r.ends => 45, Does::Chamfer(c) if c.ends => 45, Does::Sweep(e) if e.axial => 44, _ if s.skin() => 20, Does::Ruled(_) => 26, Does::Patch(_) => 24, Does::Extend(_) => 23, Does::Sheet(q) if q.d.0 != "0" => 23, Does::Split(q) if q.with.is_some() => 23, Does::Sheet(_) | Does::Thicken(_) | Does::Sew(_) => 20, Does::Erase(_) | Does::Swap(_) => 19, Does::Push(_) => 37, Does::Score(_) => 39, Does::Meet(_) => 41, Does::Bridge(_) => 42,
+        let part = |p: &Part| p.steps.iter().map(|s| match &s.does { Does::Beside(_) => 59, Does::Frame(_) | Does::Cap(_) | Does::Gusset(_) => 57, Does::Curve(c) if c.how == crate::steps::Bow::Net => 57, _ if s.newest() => 54, Does::Clay(_) => 48, Does::Span(_) | Does::Net(_) | Does::Match(_) | Does::Untrim(_) => 49, Does::Patch(q) if q.bend || !q.odd.is_empty() || !q.through.is_empty() => 49, Does::Loft(q) if !q.a.is_empty() || !q.b.is_empty() => 49, Does::Split(q) if q.of != 0 => 49, Does::Round(r) if r.ends => 45, Does::Chamfer(c) if c.ends => 45, Does::Sweep(e) if e.axial => 44, _ if s.skin() => 20, Does::Ruled(_) => 26, Does::Patch(_) => 24, Does::Extend(_) => 23, Does::Sheet(q) if q.d.0 != "0" => 23, Does::Split(q) if q.with.is_some() => 23, Does::Sheet(_) | Does::Thicken(_) | Does::Sew(_) => 20, Does::Erase(_) | Does::Swap(_) => 19, Does::Push(_) => 37, Does::Score(_) => 39, Does::Meet(_) => 41, Does::Bridge(_) => 42,
+            Does::Meshed(_) => 50, Does::File(f) if f.is_mesh() => 50,
             Does::Curve(c) if c.stops.iter().any(|s| s.tie.is_some() || s.leg.is_some() || s.round.is_some()) => 43, Does::Move(m) if m.each => 38, Does::Chamfer(c) if c.angle.is_some() || c.turn => 36, Does::Round(r) if r.vary.is_some() => 18, Does::Round(r) if r.smooth => 4, Does::Case(c) if c.leads() => 5, Does::Case(_) => 2, Does::File(f) if f.seen => 40, Does::Circuit(_) => 8, Does::Norm(_) => 21, Does::Plate(_) | Does::Flange(_) | Does::Hem(_) | Does::Fold(_) => 25, Does::Project(_) => 12, Does::Image(_) => 22, Does::Rib(_) => 17, Does::Extrude(e) if e.thin.is_some() || e.start.0 != "0" => 16, Does::Revolve(e) if e.thin.is_some() => 16, Does::Curve(c) if c.how == crate::steps::Bow::Formula => 31, Does::Curve(_) => 15, Does::Sweep(e) if e.wire.is_some() || e.put => 15, Does::Sketch(k) if k.follows_curves() => 35, Does::Sketch(k) if k.draw.0.bends() => 34, Does::Sketch(k) if k.draw.0.entities().iter().any(|e| e.what.beside().is_some()) => 33, Does::Sketch(k) if k.ties.iter().any(|t| matches!(t.1, Source::Cast(Cast::Line(((_, 0), _))))) => 32, Does::Sketch(k) if k.ties.iter().any(|t| matches!(t.1, Source::Cast(Cast::Cut(_)))) => 30, Does::Sketch(k) if !k.repeats.is_empty() => 29, Does::Sketch(k) if !k.texts.is_empty() => 27, Does::Sketch(k) if k.draw.0.entities().iter().any(|e| e.what.is_curve()) => 14, Does::Sketch(k) if k.ties.iter().any(|t| matches!(t.1, Source::Cast(_))) => 12, _ => 1 }).max().unwrap_or(1).max(if p.pic.newest() { 11 } else if p.trial != Trial::default() { 10 } else if p.pic.reel != crate::reel::Reel::default() || p.pic.newer() { 7 } else if p.pic.photo.is_some() { 6 } else if p.pic != Pic::default() { 3 } else { 1 }).max(paper(&p.sheets)).max(if worn(p) { 13 } else { 1 }).max(if lent(&p.material) || p.bodies.values().any(|l| lent(&l.material)) { 40 } else { 1 }).max(if p.print == Print::default() { 1 } else { 28 }).max(if p.pic.reel.newest() { 58 } else { 1 }).max(if p.mill == Mill::default() { 1 } else { 47 });
-        let version = self.items.iter().map(|i| match &i.what { What::Part(p) => part(p), What::Assembly(a) => if !a.howto.none() { 62 } else if a.pic.reel.newest() { 58 } else if !a.cables.is_empty() { 56 } else if !a.drives.is_empty() || a.mech.links().iter().any(app_joint::Link::is_new) { 52 } else if a.runs.touches() { 51 } else if !a.runs.none() { 46 } else if a.comps.values().any(Comp::newest) || a.pic.covers() { 13 } else if a.pic.newest() { 11 } else { 8 }.max(paper(&a.sheets)) }).max().unwrap_or(1);
+        let version = self.items.iter().map(|i| match &i.what { What::Part(p) => if p.remarks.is_empty() { part(p) } else { 70 }, What::Assembly(a) => if !a.remarks.is_empty() { 70 } else if a.has_setups() { 67 } else if !a.howto.none() { 62 } else if !a.manys.is_empty() || a.comps.values().any(|c| c.flip) { 60 } else if a.pic.reel.newest() { 58 } else if !a.cables.is_empty() { 56 } else if !a.drives.is_empty() || a.mech.links().iter().any(app_joint::Link::is_new) { 52 } else if a.runs.touches() { 51 } else if !a.runs.none() { 46 } else if a.comps.values().any(Comp::newest) || a.pic.covers() { 13 } else if a.pic.newest() { 11 } else { 8 }.max(paper(&a.sheets)) }).max().unwrap_or(1);
         let mut out = format!("({HEAD} {version} ");
         self.name.save().write(&mut out);
         out.push_str(")\n");
@@ -101,10 +109,14 @@ impl Project {
                     for (j, g) in &a.grips { line("  ", "grip", vec![j.save(), g.save()]); }
                     for (l, d) in &a.drives { line("  ", "drive", vec![l.save(), d.save()]); }
                     for v in &a.poses { line("  ", "pose", vec![v.save()]); }
+                    for v in &a.setups { line("  ", "variant", vec![v.save()]); }
+                    if let Some(v) = a.setup { line("  ", "use", vec![v.save()]); }
                     for v in &a.meant { line("  ", "meant", vec![v.save()]); }
                     for s in &a.sheets { for t in s.to_text().lines() { line("  ", "drawing", vec![t.to_string().save()]); } }
+                    for v in &a.manys { line("  ", "many", vec![v.save()]); }
                     if !a.runs.none() { line("  ", "runs", vec![a.runs.save()]); }
                     if !a.howto.none() { line("  ", "howto", vec![a.howto.save()]); }
+                    for r in &a.remarks { line("  ", "note", vec![r.save()]); }
                     for (k, c) in &a.cables { line("  ", "cable", vec![k.save(), c.save()]); }
                     if a.pic != Pic::default() { line("  ", "picture", vec![a.pic.save()]); }
                     continue;
@@ -121,56 +133,58 @@ impl Project {
             for s in &p.sheets { for t in s.to_text().lines() { line("  ", "drawing", vec![t.to_string().save()]); } }
             if p.print != Print::default() { line("  ", "print", vec![p.print.save()]); }
             if p.mill != Mill::default() { line("  ", "mill", vec![p.mill.save()]); }
+            for r in &p.remarks { line("  ", "note", vec![r.save()]); }
             if p.trial != Trial::default() { line("  ", "trial", vec![p.trial.save()]); }
         }
         out
     }
 
     /// The error says which line it is about.
-    pub fn read(text: &str) -> Result<Self, String> {
-        let nodes = Node::read(text).map_err(|(l, e)| format!("Line {l}: {e}"))?;
+    pub fn read(text: &str) -> Result<Self, Said> {
+        let nodes = Node::read(text).map_err(|(l, e)| say!("Line {l}: {e}", e = e.0))?;
         let mut it = nodes.iter();
         let old;
         let mut p = match it.next().and_then(|(_, n)| n.list().ok()) {
             Some([h, v, n]) if h.str().is_ok_and(|h| h == HEAD) => {
-                let v = u32::load(v).map_err(|e| format!("Line 1: {e}"))?;
-                if v > VERSION { return Err("This file was made by a newer version of the program".into()); }
+                let v = u32::load(v).map_err(|e| say!("Line 1: {e}", e = e.0))?;
+                if v > VERSION { return Err(say!("This file was made by a newer version of the program")); }
                 old = v < 13;
-                Project::new(n.str().map_err(|e| format!("Line 1: {e}"))?)
+                Project::new(n.str().map_err(|e| say!("Line 1: {e}", e = e.0))?)
             }
-            _ => return Err("This is not a project of this program".into()),
+            _ => return Err(say!("This is not a project of this program")),
         };
         let (mut mech, mut rows) = (String::new(), String::new());
-        for (l, n) in it { p.take(n, &mut mech, &mut rows).map_err(|e| format!("Line {l}: {e}"))?; }
-        if !mech.is_empty() { return Err("The file ends in the middle of an assembly".into()); }
-        if !rows.is_empty() { return Err("The end of a drawing is missing".into()); }
+        for (l, n) in it { p.take(n, &mut mech, &mut rows).map_err(|e| say!("Line {l}: {e}", e = e.0))?; }
+        if !mech.is_empty() { return Err(say!("The file ends in the middle of an assembly")); }
+        if !rows.is_empty() { return Err(say!("The end of a drawing is missing")); }
         for i in &mut p.items { if let What::Assembly(a) = &mut i.what { a.sweep(); } }
         // before, a ready look lay over the colours of the design without anybody asking for that
         if old { for i in &mut p.items { let q = match &mut i.what { What::Part(p) => &mut p.pic, What::Assembly(a) => &mut a.pic }; q.keep |= q.coat.is_some(); } }
         for i in &mut p.items { if let What::Part(p) = &mut i.what { p.fillets(); } }
         p.last = p.items.iter().map(|i| i.id).max().unwrap_or(0).max(p.last);
+        p.link();
         Ok(p)
     }
 
     /// `mech` holds the lines of an assembly until its last one is there, `rows` those of a drawing.
     fn take(&mut self, n: &Node, mech: &mut String, rows: &mut String) -> Read<()> {
-        let [w, rest @ ..] = n.list()? else { return bad("an empty line") };
-        if !rows.is_empty() && w.str()? != "drawing" { return bad("the end of a drawing is missing before it"); }
+        let [w, rest @ ..] = n.list()? else { return bad(say!("an empty line")) };
+        if !rows.is_empty() && w.str()? != "drawing" { return bad(say!("the end of a drawing is missing before it")); }
         if w.str()? == "part" {
-            let [id, name, more @ ..] = rest else { return bad("a part has a number and a name") };
+            let [id, name, more @ ..] = rest else { return bad(say!("a part has a number and a name")) };
             let mut p = Part::new(name.str()?);
             for (k, v) in Node::List(more.to_vec()).pairs()? {
-                match k { "material" => p.material = String::load(v)?, "now" => p.now = usize::load(v)?, "last" => p.last = u32::load(v)?, _ => return bad(format!("\"{k}\" is not known here")) }
+                match k { "material" => p.material = String::load(v)?, "now" => p.now = usize::load(v)?, "last" => p.last = u32::load(v)?, _ => return Err(Bad::unknown(k)) }
             }
             let id = u32::load(id)?;
-            if self.item(id).is_some() { return bad("two parts have the same number"); }
+            if self.item(id).is_some() { return bad(say!("two parts have the same number")); }
             self.items.push(Item { id, what: What::Part(p) });
             return Ok(());
         }
         if w.str()? == "assembly" {
-            let [id, name] = rest else { return bad("an assembly has a number and a name") };
+            let [id, name] = rest else { return bad(say!("an assembly has a number and a name")) };
             let id = u32::load(id)?;
-            if self.item(id).is_some() { return bad("two parts have the same number"); }
+            if self.item(id).is_some() { return bad(say!("two parts have the same number")); }
             self.items.push(Item { id, what: What::Assembly(Assembly::new(name.str()?)) });
             return Ok(());
         }
@@ -180,30 +194,34 @@ impl Project {
                     let l = l.str()?;
                     mech.push_str(l);
                     mech.push('\n');
-                    if l == "end" { a.mech = app_joint::Assembly::from_text(&std::mem::take(mech)).map_err(|e| Bad(e.why))?; }
+                    if l == "end" { a.mech = app_joint::Assembly::from_text(&std::mem::take(mech)).map_err(|e| Bad(e.why.into()))?; }
                 }
                 ("comp", [c, v]) => { a.comps.insert(u32::load(c)?, Comp::load(v)?); }
                 ("grip", [j, g]) => { a.grips.insert(u32::load(j)?, Save::load(g)?); }
                 ("pose", [v]) => a.poses.push(Pose::load(v)?),
                 ("drawing", [t]) => drawn(rows, t.str()?, &mut a.sheets)?,
+                ("variant", [v]) => a.setups.push(Save::load(v)?),
+                ("use", [v]) => a.setup = Some(u32::load(v)?),
                 ("meant", [v]) => { a.meant.insert(Save::load(v)?); }
+                ("many", [v]) => a.manys.push(Save::load(v)?),
                 ("picture", [v]) => a.pic = Pic::load(v)?,
                 ("drive", [l, d]) => { a.drives.insert(u32::load(l)?, Save::load(d)?); }
                 ("runs", [v]) => a.runs = crate::runs::Runs::load(v)?,
+                ("note", [v]) => a.remarks.push(Save::load(v)?),
                 ("howto", [v]) => a.howto = crate::howto::HowTo::load(v)?,
                 ("cable", [k, c]) => { a.cables.insert(u32::load(k)?, Save::load(c)?); }
-                (w, _) => return bad(format!("\"{w}\" is not known here")),
+                (w, _) => return Err(Bad::unknown(w)),
             }
             return Ok(());
         }
-        let Some(p) = self.items.last_mut().and_then(Item::part_mut) else { return bad("this belongs to a part, and there is none before it") };
+        let Some(p) = self.items.last_mut().and_then(Item::part_mut) else { return bad(say!("this belongs to a part, and there is none before it")) };
         match (w.str()?, rest) {
             ("param", [q]) => p.params.push(Param::load(q)?),
             ("step", [s]) => {
                 let s = Step::load(s)?;
-                if s.id == 0 || p.step(s.id).is_some() { return bad("two steps have the same number"); }
-                if let Some(u) = s.uses().iter().find(|u| p.step(**u).is_none()) { return bad(format!("{} needs step {u}, which does not come before it", s.name)); }
-                p.last = p.last.max(s.id);
+                if s.id == 0 || p.step(s.id).is_some() { return bad(say!("two steps have the same number")); }
+                if let Some(u) = s.uses().iter().find(|u| p.step(**u).is_none()) { return bad(say!("{} needs step {u}, which does not come before it", s.name)); }
+                if s.id < crate::beside::FROM { p.last = p.last.max(s.id); }
                 p.steps.push(Arc::new(s));
             }
             ("body", [b, l]) => { p.bodies.insert(Body::load(b)?, BodyLook::load(l)?); }
@@ -213,22 +231,23 @@ impl Project {
             ("picture", [v]) => p.pic = Pic::load(v)?,
             ("print", [v]) => p.print = Print::load(v)?,
             ("mill", [v]) => p.mill = Mill::load(v)?,
+            ("note", [v]) => p.remarks.push(Save::load(v)?),
             ("trial", [v]) => p.trial = Trial::load(v)?,
             ("use", [v]) => p.variant = Some(usize::load(v)?),
-            (w, _) => return bad(format!("\"{w}\" is not known here")),
+            (w, _) => return Err(Bad::unknown(w)),
         }
         Ok(())
     }
 
-    pub fn open(path: &Path) -> Result<Self, String> {
+    pub fn open(path: &Path) -> Result<Self, Said> {
         let bytes = std::fs::read(path).map_err(|e| why(&e))?;
-        let text = String::from_utf8(bytes).map_err(|_| "This is not a project of this program")?;
+        let text = String::from_utf8(bytes).map_err(|_| say!("This is not a project of this program"))?;
         let mut p = Self::read(&text)?;
         for i in &mut p.items { if let Some(q) = i.part_mut() { q.now = q.now.min(q.steps.len()); } }
         Ok(p)
     }
 
-    pub fn save_to(&self, path: &Path) -> Result<(), String> { replace(path, self.write().as_bytes()) }
+    pub fn save_to(&self, path: &Path) -> Result<(), Said> { replace(path, self.write().as_bytes()) }
 }
 
 /// A sheet has many lines, and "end" is the last one of each.
@@ -240,9 +259,9 @@ fn drawn(rows: &mut String, line: &str, to: &mut Vec<Arc<app_paper::Sheet>>) -> 
 }
 
 /// Writes a file so that at every moment either the old or the new one is complete.
-pub fn replace(path: &Path, bytes: &[u8]) -> Result<(), String> {
+pub fn replace(path: &Path, bytes: &[u8]) -> Result<(), Said> {
     let dir = path.parent().filter(|d| !d.as_os_str().is_empty()).unwrap_or(Path::new("."));
-    let name = path.file_name().ok_or("The file needs a name")?.to_string_lossy().into_owned();
+    let name = path.file_name().ok_or(say!("The file needs a name"))?.to_string_lossy().into_owned();
     // A link stays a link: what it points to is replaced.
     let path = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
     let new = dir.join(format!(".{name}.{}.new", std::process::id()));
@@ -256,14 +275,14 @@ pub fn replace(path: &Path, bytes: &[u8]) -> Result<(), String> {
     work().map_err(|e| { let _ = std::fs::remove_file(&new); why(&e) })
 }
 
-fn why(e: &std::io::Error) -> String {
+fn why(e: &std::io::Error) -> Said {
     use std::io::ErrorKind as K;
     match e.kind() {
-        K::NotFound => "The file or its folder is not there".into(),
-        K::PermissionDenied => "This place does not allow it".into(),
-        K::StorageFull => "The disk is full".into(),
-        K::ReadOnlyFilesystem => "This disk can only be read".into(),
-        _ => format!("The disk says: {e}"),
+        K::NotFound => say!("The file or its folder is not there"),
+        K::PermissionDenied => say!("This place does not allow it"),
+        K::StorageFull => say!("The disk is full"),
+        K::ReadOnlyFilesystem => say!("This disk can only be read"),
+        _ => say!("The disk says: {e}"),
     }
 }
 
@@ -353,6 +372,22 @@ mod tests {
         let u = both.write();
         assert!(u.starts_with("(cad-project 62 "), "{u}");
         assert_eq!(Project::read(&u).unwrap(), both);
+        // notes on a part and on a component, and none on what is gone
+        {
+            use crate::remark::Remark;
+            let v = |x, y, z| app_joint::Vec3::new(x, y, z);
+            let mut noted = p.clone();
+            let Some(What::Assembly(a)) = noted.items.get_mut(2).map(|i| &mut i.what) else { unreachable!() };
+            let c = a.mech.components()[1].id.number();
+            a.remarks = vec![Remark::new(c, v(1.5, -2.0, 1e-9), v(0.0, 3.0, 0.0), " Say \"when\" (or 30°)\n"), Remark::new(9999, v(0.0, 0.0, 0.0), v(0.0, 0.0, 1.0), "Gone")];
+            a.sweep();
+            assert_eq!(a.remarks.len(), 1);
+            noted.items[0].part_mut().unwrap().remarks.push(Remark::new(0, v(0.0, 0.0, 5.0), v(0.0, 0.0, 1.0), &"x".repeat(5000)));
+            let t = noted.write();
+            assert!(t.starts_with("(cad-project 70 "), "{t}");
+            assert_eq!(Project::read(&t).unwrap(), noted);
+            assert_eq!(noted.items[0].part().unwrap().remarks[0].words.len(), Remark::MOST);
+        }
         // gears, a cam, and which parts they were read off
         let mut geared = p.clone();
         {

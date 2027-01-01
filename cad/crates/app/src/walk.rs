@@ -18,6 +18,7 @@ impl Desk {
         let home = std::env::temp_dir().join(format!("cad-walk-{}-{name}", std::process::id()));
         let homes = Homes { config: home.join("config"), data: home.join("data") };
         let mut f = Front::new(Settings::default(), homes, Box::new(Pocket::default())).unwrap();
+        f.stall = Some(1000.0);
         f.app.look_at_shelf();
         let mut d = Self { s: Script::new(f, Size { w: 1600, h: 940 }, 1.0, Power::Thrifty), home };
         d.s.rest().unwrap();
@@ -41,7 +42,7 @@ impl Desk {
     pub fn param(&self, name: &str) -> f64 { self.app().work().unwrap().vals.of(name).unwrap() }
     /// Whether these words stand somewhere on the screen.
     pub fn says(&self, words: &str) -> bool { self.s.place(words, 0).is_some() }
-    pub fn told(&self) -> &str { self.app().say.as_ref().map_or("", |s| &s.text) }
+    pub fn told(&self) -> &str { self.app().say.as_ref().map_or("", |s| s.text.english()) }
     fn sizes(&self) -> Vec<f64> { self.sk().constraints().iter().filter(|c| c.kind.is_size() && !c.driven && !c.quiet).map(|c| c.value).collect() }
     fn size(&self, f: impl Fn(&ConKind) -> bool) -> &Constraint { self.sk().constraints().iter().find(|c| f(&c.kind)).expect("no such size") }
     pub fn volume(&self) -> f64 { self.app().work().unwrap().shown.iter().map(|s| s.solid.body.mass().unwrap().volume).sum() }
@@ -465,4 +466,31 @@ fn a_file_shows_up_while_it_is_read() {
     // and the view has gone over to it
     let (c, b) = (w.scene.cam, w.best(w.scene.cam.yaw, w.scene.cam.pitch, w.scene.cam.fov));
     assert!((c.h - b.h).abs() < 1e-6 * b.h && c.t.dist(b.t) < 1e-6 * b.h, "{c:?} {b:?}");
+}
+
+/// A busy computer that stands still for a while does not take a message away before a test has read it.
+#[test]
+fn time_stands_still_with_the_computer() {
+    let mut d = Desk::new("stall");
+    d.s.f.stall = Some(50.0);
+    d.s.f.tick();
+    let was = d.s.f.now();
+    std::thread::sleep(std::time::Duration::from_millis(600));
+    d.s.f.tick();
+    let gone = d.s.f.now() - was;
+    assert!((0.0..400.0).contains(&gone), "{gone}");
+    d.s.f.ahead += 3000.0;
+    assert!(d.s.f.now() - was > 3000.0, "time that a script lets pass counts");
+}
+
+/// Work that waits for other tests takes as long as it takes, and what was told before it is still to be read.
+#[test]
+fn a_message_outlives_slow_work() {
+    let mut d = Desk::new("slow-work");
+    d.s.f.app.tell("Still here", None);
+    d.s.f.app.worker.later(|_| { std::thread::sleep(std::time::Duration::from_secs(4)); |_: &mut App| {} });
+    d.s.rest().unwrap();
+    assert!(!d.app().worker.busy() && d.told() == "Still here", "{}", d.told());
+    d.go("wait 4000; wait 10");
+    assert_eq!(d.told(), "", "it goes when its time is over");
 }

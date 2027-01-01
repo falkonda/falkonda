@@ -1,4 +1,5 @@
 //! A photo as light: read, made into all directions around the part, made small, and packed for the project.
+use ecad_say::{Said, say};
 use app_doc::pic::Photo;
 use render_scene::util::image::ImageNumber;
 use render_scene::util::image_io::{Pixels, read_pixels};
@@ -41,19 +42,19 @@ pub(crate) fn held(jpeg: &[u8]) -> u8 {
 pub(crate) fn turned(held: u8, x: usize, y: usize, w: usize, h: usize) -> (usize, usize) { match held { 2 => (w - 1 - x, y), 3 => (w - 1 - x, h - 1 - y), 4 => (x, h - 1 - y), 5 => (y, x), 6 => (y, h - 1 - x), 7 => (w - 1 - y, h - 1 - x), 8 => (w - 1 - y, x), _ => (x, y) } }
 
 /// The photo in the file. Any photo will do; one of all directions, twice as wide as high, is the best.
-pub fn read(file: &Path) -> Result<Photo, String> {
+pub fn read(file: &Path) -> Result<Photo, Said> {
     let size = std::fs::metadata(file).map_err(|e| e.to_string())?.len();
-    if size > 1 << 29 { return Err("it is larger than 512 MB".into()); }
+    if size > 1 << 29 { return Err(say!("it is larger than 512 MB")); }
     let data = std::fs::read(file).map_err(|e| e.to_string())?;
     let mut p = made(&data)?;
     p.name = file.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
     Ok(p)
 }
 
-fn made(data: &[u8]) -> Result<Photo, String> {
+fn made(data: &[u8]) -> Result<Photo, Said> {
     let (spec, px) = read_pixels(data).map_err(|e| e.to_string())?;
     let (w, h, n) = (spec.width, spec.height, spec.nchannels);
-    if w == 0 || h == 0 || n == 0 { return Err("it is empty".into()); }
+    if w == 0 || h == 0 || n == 0 { return Err(say!("it is empty")); }
     let color = |i: usize, get: &dyn Fn(usize) -> f32| { let r = get(i * n); if n < 3 { [r; 3] } else { [r, get(i * n + 1), get(i * n + 2)] } };
     let at = |x: usize, y: usize| -> [f32; 3] {
         let i = y * w + x;
@@ -91,7 +92,7 @@ fn made(data: &[u8]) -> Result<Photo, String> {
         for c in row { sum += part * f64::from(0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]); of += part; }
     }
     let mean = (sum / of) as f32;
-    if mean <= 1e-7 { return Err("it is all black".into()); }
+    if mean <= 1e-7 { return Err(say!("it is all black")); }
     let bytes: Vec<u8> = small.iter().flat_map(|c| rgbe(c.map(|v| v * BRIGHT / mean))).collect();
     // the numbers of one kind next to each other pack better
     let sorted: Vec<u8> = (0..4).flat_map(|k| bytes.iter().skip(k).step_by(4).copied()).collect();
@@ -137,7 +138,7 @@ pub fn file(p: &Photo) -> Result<PathBuf, String> {
     let head = format!("#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y {HIGH} +X {WIDE}\n");
     let full = WIDE * HIGH * 4;
     if std::fs::metadata(&to).is_ok_and(|m| m.len() == (head.len() + full) as u64) { return Ok(to); }
-    let damaged = || "the photo in this project is damaged".to_string();
+    let damaged = || ecad_say::code("the photo in this project is damaged").to_string();
     let v = from_text(&p.light).and_then(|d| miniz_oxide::inflate::decompress_to_vec_with_limit(&d, full).ok()).filter(|v| v.len() == full).ok_or_else(damaged)?;
     let mut out = head.into_bytes();
     let n = WIDE * HIGH;

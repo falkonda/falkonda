@@ -159,7 +159,7 @@ impl App {
     /// A file that this program reads itself, also while a guest is in front.
     pub fn own_file(&self, p: &Path) -> bool {
         let end = p.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
-        end == crate::files::END || matches!(end.as_str(), "step" | "stp" | "p21") || app_mesh::Kind::of(&end).is_some() || crate::foreign::other(&end).is_some()
+        end == crate::files::END || matches!(end.as_str(), "step" | "stp" | "p21") || app_mesh::Kind::of(&end).is_some() || crate::foreign::comes(&end)
     }
 
     /// Called from any thread when a guest has something new.

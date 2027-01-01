@@ -1,4 +1,5 @@
 //! Ends and corners: a line that goes on to the next one, two that meet, one cut in two, and how a chamfer is measured.
+use ecad_say::{Said, say};
 use super::alter::{Changer, Job};
 use super::flat::{Flat, curve};
 use super::hand::{Look4, hit};
@@ -45,11 +46,11 @@ impl Reach {
         let r = match (two, one) {
             (Some([x, y]), _) => s.sk.corner_preview(x, y).map(Vec::from),
             (None, Some(e)) => s.sk.extend_preview(e, f.mm(p)).map(|l| vec![l]),
-            _ => { s.say(if self.from.is_some() { "Let go over the line it should meet" } else { "" }, Tone::Plain); return; }
+            _ => { s.say(if self.from.is_some() { say!("Let go over the line it should meet") } else { Said::default() }, Tone::Plain); return; }
         };
-        match r { Ok(l) => { self.new = l; s.say(if two.is_some() { "Meet in a corner" } else { "" }, Tone::Plain); } Err(e) => s.say(e.why, Tone::Bad) }
+        match r { Ok(l) => { self.new = l; s.say(if two.is_some() { say!("Meet in a corner") } else { Said::default() }, Tone::Plain); } Err(e) => s.say(e.why, Tone::Bad) }
     }
-    pub fn down(&mut self, a: &mut App, f: &Flat, p: Pt) { self.from = None; self.from = under(a, f, p).map(|e| (e, f.mm(p))); if self.from.is_none() { a.tell("Click a line near the end that should go on", None); } }
+    pub fn down(&mut self, a: &mut App, f: &Flat, p: Pt) { self.from = None; self.from = under(a, f, p).map(|e| (e, f.mm(p))); if self.from.is_none() { a.tell(say!("Click a line near the end that should go on"), None); } }
     pub fn drop(&mut self) -> bool { self.new.clear(); self.from.take().is_some() }
     pub fn up(&mut self, a: &mut App, f: &Flat, p: Pt) {
         let (two, here) = (self.second(a, f, p), under(a, f, p));
@@ -65,7 +66,7 @@ impl Reach {
     }
 }
 /// Says that sizes went which made no sense any more.
-fn lost(a: &mut App, n: usize) { if n > 0 { a.tell(&if n == 1 { "One constraint or dimension of the old end is gone".to_string() } else { format!("{n} constraints and dimensions of the old end are gone") }, App::undo_act()); } }
+fn lost(a: &mut App, n: usize) { if n > 0 { a.tell(&if n == 1 { say!("One constraint or dimension of the old end is gone") } else { say!("{n} constraints and dimensions of the old end are gone") }, App::undo_act()); } }
 
 impl Halve {
     pub fn away(&mut self, a: &mut App) { self.at = None; if let Some(s) = a.session_mut() { (s.hot, s.word) = (None, None); } }
@@ -74,47 +75,47 @@ impl Halve {
         let Some(s) = a.session_mut() else { return };
         s.hot = e.map(Thing::Ent);
         let place = e.and_then(|e| Some((e, place(&s.sk, e, f.mm(p), 11.0 * f.u)?)));
-        self.at = place.map(|(e, q)| (e, q.0));
-        s.say(place.map_or("", |(_, q)| q.1), Tone::Plain);
+        self.at = place.as_ref().map(|(e, q)| (*e, q.0));
+        s.say(place.map_or(Said::default(), |(_, q)| q.1), Tone::Plain);
     }
     pub fn up(&mut self, a: &mut App, f: &Flat, p: Pt) {
         self.moved(a, f, p);
-        let Some((e, at)) = self.at.take() else { a.tell("Click a line where it should be cut in two", None); return };
+        let Some((e, at)) = self.at.take() else { a.tell(say!("Click a line where it should be cut in two"), None); return };
         let Some(mut t) = a.session().map(|s| s.sk.clone()) else { return };
         let round = t.entity(e).is_some_and(|e| e.ends().is_none());
         match t.split(e, at) {
-            Ok(r) => { if let Some(s) = a.session_mut() { s.tie_halves(&r.ents.iter().map(|two| [e, *two]).collect::<Vec<_>>()); } a.commit(t, true); a.tell(if round { "Split in two halves. Drag the new points along it" } else { "Split in two. Drag the new point along it" }, App::undo_act()); }
+            Ok(r) => { if let Some(s) = a.session_mut() { s.tie_halves(&r.ents.iter().map(|two| [e, *two]).collect::<Vec<_>>()); } a.commit(t, true); a.tell(if round { say!("Split in two halves. Drag the new points along it") } else { say!("Split in two. Drag the new point along it") }, App::undo_act()); }
             Err(r) => a.tell(&r.why, None),
         }
         if let Some(s) = a.session_mut() { s.hot = None; }
     }
 }
 /// Where a line is cut: where another one crosses it or ends on it, in its middle, or where one points.
-fn place(sk: &Sketch, e: EntityId, at: Point2, near: f64) -> Option<(Point2, &'static str)> {
+fn place(sk: &Sketch, e: EntityId, at: Point2, near: f64) -> Option<(Point2, Said)> {
     let g = curve(sk, e)?;
-    let best = sk.crossed_at(e).into_iter().map(|p| (p, "Where they cross")).chain((!g.is_full()).then(|| (g.at(g.after(g.length() / 2.0)).0, "Middle"))).filter(|q| q.0.dist(at) < near).min_by(|a, b| a.0.dist(at).total_cmp(&b.0.dist(at)));
-    Some(best.unwrap_or_else(|| (g.at(g.nearest(at)).0, "")))
+    let best = sk.crossed_at(e).into_iter().map(|p| (p, say!("Where they cross"))).chain((!g.is_full()).then(|| (g.at(g.after(g.length() / 2.0)).0, say!("Middle")))).filter(|q| q.0.dist(at) < near).min_by(|a, b| a.0.dist(at).total_cmp(&b.0.dist(at)));
+    Some(best.unwrap_or_else(|| (g.at(g.nearest(at)).0, Said::default())))
 }
 
 // ---- how a chamfer is measured, beside it ----
 pub fn slant_card(a: &App, t: T) -> Vec<El> {
     let h = &a.habits.slant;
-    let one = |n: &str, by: By| (None, n.to_string(), h.by == by, act(move |a: &mut App| { a.habits.slant.by = by; a.dirty = true; }));
-    let mut e = vec![label(t, "Measured by"), seg(t, "slant", true, vec![one("One size", By::Same), one("Two", By::Two), one("Angle", By::Angle)])];
+    let one = |n: Said, by: By| (None, n, h.by == by, act(move |a: &mut App| { a.habits.slant.by = by; a.dirty = true; }));
+    let mut e = vec![label(t, say!("Measured by")), seg(t, "slant", true, vec![one(say!("One size"), By::Same), one(say!("Two"), By::Two), one(say!("Angle"), By::Angle)])];
     match h.by {
         By::Same => {}
-        By::Two => e.push(kv(t, "On the second line", a.num(N::Own(OTHER), "right", How::Plain))),
-        By::Angle => e.push(kv(t, "Angle to the first line", a.num(N::Own(ANGLE), "right", How::Plain))),
+        By::Two => e.push(kv(t, say!("On the second line"), a.num(N::Own(OTHER), "right", How::Plain))),
+        By::Angle => e.push(kv(t, say!("Angle to the first line"), a.num(N::Own(ANGLE), "right", How::Plain))),
     }
-    if h.by != By::Same { e.push(small_para(t, "The first line is the one you point at.")); }
+    if h.by != By::Same { e.push(small_para(t, say!("The first line is the one you point at."))); }
     e
 }
 impl App {
     fn slants(&self) -> bool { matches!(self.session().and_then(|s| s.tool.as_ref()), Some(Tool::Alter(Changer { job: Job::Round(r), .. })) if r.flat) }
     pub fn slant_info(&self, k: &str) -> Option<Info> {
         if !self.slants() { return None; }
-        let i = |value, sign, kind, max, name: &str| Some(Info { value, sign, kind, min: 0.0, max, sum: None, drives: None, name: name.into() });
-        match k { OTHER => i(self.habits.slant.other, "", Kind::Length, 10000.0, "On the second line"), ANGLE => i(self.habits.slant.turn, "", Kind::Angle, 179.0, "Angle to the first line"), _ => None }
+        let i = |value, sign, kind, max, name: Said| Some(Info { value, sign, kind, min: 0.0, max, sum: None, drives: None, name: name.into() });
+        match k { OTHER => i(self.habits.slant.other, "", Kind::Length, 10000.0, say!("On the second line")), ANGLE => i(self.habits.slant.turn, "", Kind::Angle, 179.0, say!("Angle to the first line")), _ => None }
     }
     pub fn slant_set(&mut self, k: &str, v: f64) -> bool {
         if v <= 0.0 { return k == OTHER || k == ANGLE; }

@@ -71,7 +71,7 @@ fn chamfers_beside_arcs_and_refuses_what_cannot_be() {
     let r = s.rect([0.0, 0.0], [60.0, 40.0]).unwrap();
     let before = s.clone();
     let e = s.bevel(&r.pts[..1], Bevel::even(50.0)).unwrap_err();
-    assert_eq!((e.why.as_str(), e.most), ("There is room for a chamfer of up to 39.99 here.", Some(39.99)));
+    assert_eq!((e.why.english(), e.most), ("There is room for a chamfer of up to 39.99 here.", Some(39.99)));
     for d in [0.0, -1.0, f64::NAN, f64::INFINITY] { assert!(s.bevel(&r.pts[..1], Bevel::even(d)).is_err()); }
     assert!(s.bevel(&r.pts[..1], Bevel { far: 5.0, other: Other::Turn(95.0), flip: false }).unwrap_err().why.contains("never reaches"));
     assert_eq!(s, before);

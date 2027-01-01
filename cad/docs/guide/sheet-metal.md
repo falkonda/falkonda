@@ -27,7 +27,7 @@ up and how high, and Falkonda works out how long the flat sheet has to be.
 | **Base flange** | the first sheet: a **Rectangle**, a **Sketch**, or a **Bent line** |
 | **Flange** | folds a side up from an edge |
 | **Hem** | folds an edge over, so that it is stiff and cuts nobody |
-| **Bend** | bends a sheet along a line you drew on it, or gives it a **Step** |
+| **Bend** | bends a sheet along a line you drew on it, or gives it a **Jog**, a step to another level |
 | **Flat pattern** | shows the flat sheet |
 
 - **Bent line** is the quickest way to a bracket: draw it from the side as an open line. Every corner becomes a bend.
@@ -36,7 +36,7 @@ up and how high, and Falkonda works out how long the flat sheet has to be.
 
 - **Sizes:** all are outside sizes, as on a workshop drawing.
 - Click the narrow side of a sheet or its edge. Click a side again to let it go.
-- **Stands** says where a side goes: **Flush** keeps the part as long as it is, **Outside** puts the inner face where the edge was, and with **Added** the bend begins at the edge.
+- **Bend position** says where a side goes: **Inside** keeps the part as long as it is, **Outside** puts the inner face where the edge was, and with **Adjacent** the bend begins at the edge.
 - Holes and cuts are made as in any other part, also across a bend.
 
 ## For all bends

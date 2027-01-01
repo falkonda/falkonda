@@ -1,4 +1,5 @@
 //! The step that writes on a face: letters cut into it or raised on it.
+use ecad_say::{Said, say};
 use crate::fault::{Do, Fault, Mend, no};
 use crate::knows::Knows;
 use crate::letters::{self, Letter};
@@ -33,8 +34,8 @@ pub struct Writing {
     pub all: Vec<Letter>,
 }
 impl Writing {
-    pub fn new(sheet: &Sheet, words: &str, tall: f64, (stroke, stand): (&Stroke, &Stand), at: Point2, turn: f64) -> Result<Self, String> {
-        let (here, from) = match sheet { Sheet::Flat(_) => (*sheet, at), Sheet::Round(_) => (sheet.about(at).ok_or("The place of the text is not on the face")?, Point2::ZERO) };
+    pub fn new(sheet: &Sheet, words: &str, tall: f64, (stroke, stand): (&Stroke, &Stand), at: Point2, turn: f64) -> Result<Self, Said> {
+        let (here, from) = match sheet { Sheet::Flat(_) => (*sheet, at), Sheet::Round(_) => (sheet.about(at).ok_or(say!("The place of the text is not on the face"))?, Point2::ZERO) };
         Ok(Self { here, from, turn, tall, rows: words.lines().count().max(1), all: letters::set(words, tall, stroke, stand, from, turn)? })
     }
     fn turned(&self, p: Point2, back: f64) -> Point2 { let (s, c) = (self.turn.to_radians() * back).sin_cos(); Point2::new(p.x * c - p.y * s, p.x * s + p.y * c) }
@@ -102,20 +103,20 @@ impl Run<'_> {
         let On::Face(f) = on else { return Ok(Sheet::Flat(self.frame(on)?)) };
         let (b, i) = self.face(f)?;
         let l = &lies(&self.bodies[b].body)?[i];
-        Sheet::of(&l.sits, l.hollow).ok_or_else(|| Fault::new("Letters need a flat or a round face, and this one is neither").into())
+        Sheet::of(&l.sits, l.hollow).ok_or_else(|| Fault::new(say!("Letters need a flat or a round face, and this one is neither")).into())
     }
 
     pub(crate) fn write(&mut self, s: &Step, e: &Letters) -> Do<()> {
         let sheet = self.sheet(&e.on)?;
         let cut = matches!(e.result, Blend::Cut | Blend::Common);
-        if cut && self.bodies.is_empty() { return Err(Fault::new("There is nothing to engrave yet").fix("Raise the letters", Mend::Result(s.id, Blend::Join)).into()); }
+        if cut && self.bodies.is_empty() { return Err(Fault::new(say!("There is nothing to engrave yet")).fix(say!("Emboss the letters"), Mend::Result(s.id, Blend::Join)).into()); }
         let place = Point2::new(self.num(&e.x)?, self.num(&e.y)?);
         self.did.frame = match sheet { Sheet::Flat(f) => Some(f), Sheet::Round(_) => sheet.about(place).and_then(|s| s.frame(Point2::ZERO)) };
         let words = self.part.say(&self.v, &e.words).map_err(Fault::new)?;
         let (tall, turn, h) = (self.size(s.id, "tall", &e.tall, 6.0)?, self.num(&e.turn)?, self.num(&e.h)?);
-        if h.abs() < 1e-4 { return Err(Fault::new(if cut { "The letters have no depth yet" } else { "The letters have no height yet" }).fix("Use 0.4 mm", Mend::Set(at(s.id, "h"), 0.4)).into()); }
+        if h.abs() < 1e-4 { return Err(Fault::new(if cut { say!("The letters have no depth yet") } else { say!("The letters have no height yet") }).fix(say!("Use 0.4 mm"), Mend::Set(at(s.id, "h"), 0.4)).into()); }
         let Writing { here, all, .. } = Writing::new(&sheet, &words, tall, (&e.stroke, &e.stand), place, turn).map_err(Fault::new)?;
-        if all.is_empty() { return no("Type the words first"); }
+        if all.is_empty() { return no(say!("Type the words first")); }
         // a cut goes into the material, everything else rises, and a height below nothing goes the other way
         let span = if cut { (root(h.abs()), -h.abs()) } else if e.result == Blend::Join && h > 0.0 && matches!(sheet, Sheet::Round(_)) { (-root(h), h) } else { (0.0, h) };
         let tools = match &here {
@@ -164,7 +165,7 @@ impl Run<'_> {
             let prism = Occt.extrude(cx, &q.profile(l.frame.with_origin(l.frame.origin() + z * u.span.0)), z * (u.span.1 - u.span.0))?;
             Occt.boolean(cx, BoolOp::Intersection, &[&prism], &[&ring])
         })).collect::<Do<Vec<_>>>()?;
-        if made.iter().any(Vec::is_empty) { return no("A letter cannot be made here"); }
+        if made.iter().any(Vec::is_empty) { return no(say!("A letter cannot be made here")); }
         Ok(made.into_iter().flatten().collect())
     }
 
@@ -174,12 +175,12 @@ impl Run<'_> {
             let small: Vec<Letter> = all.iter().map(|l| Letter { mid: l.mid * k, shapes: l.shapes.iter().map(|q| q.moved(k, |p| p * k)).collect(), ..l.clone() }).collect();
             stand(here, &small, span).is_some()
         };
-        if !fits(1e-3) { return Fault::new(if cut { "The letters are too deep for this round face" } else { "The letters are too high for this round face" }); }
+        if !fits(1e-3) { return Fault::new(if cut { say!("The letters are too deep for this round face") } else { say!("The letters are too high for this round face") }); }
         let (mut a, mut b) = (0.0, 1.0);
         for _ in 0..10 { let m = (a + b) / 2.0; if fits(m) { a = m } else { b = m } }
-        let f = Fault::new("The letters are too large for this round face");
+        let f = Fault::new(say!("The letters are too large for this round face"));
         let t = (tall * a * 10.0).floor() / 10.0;
-        if t < 0.5 { f } else { f.fix(format!("Use {}", crate::run::mm(t)), Mend::Set(at(id, "tall"), t)) }
+        if t < 0.5 { f } else { f.fix(say!("Use {}", crate::run::mm(t)), Mend::Set(at(id, "tall"), t)) }
     }
 
     /// Letters that hang over the edge of the part or over a hole, or lie beside it.
@@ -203,13 +204,13 @@ impl Run<'_> {
         }
         if off.len() == all.len() {
             // letters may well stand on their own, but nobody engraves the air
-            if cut { return no("The letters lie beside the part"); }
-            self.remark(Fault::new("The letters stand beside the part"));
+            if cut { return no(say!("The letters lie beside the part")); }
+            self.remark(Fault::new(say!("The letters stand beside the part")));
             return Ok(());
         }
-        for (some, one, more) in [(&off, "lies beside the part", "lie beside the part"), (&over, "hangs over an edge", "hang over an edge")] {
+        for (some, beside) in [(&off, true), (&over, false)] {
             let Some((l, p)) = some.first() else { continue };
-            let f = Fault::new(if some.len() == 1 { format!("The letter {} {one}", l.sign) } else { format!("{} letters {more}", some.len()) });
+            let f = Fault::new(match (&some[..], beside) { ([_], true) => say!("The letter {} lies beside the part", l.sign.to_string()), ([_], false) => say!("The letter {} hangs over an edge", l.sign.to_string()), (_, true) => say!("{} letter lies beside the part|{} letters lie beside the part", some.len()), _ => say!("{} letter hangs over an edge|{} letters hang over an edge", some.len()) });
             self.remark(match p.first() { Some(p) => f.at(*p), None => f });
         }
         Ok(())

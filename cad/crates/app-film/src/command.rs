@@ -92,7 +92,7 @@ pub fn command(args: impl Iterator<Item = String>) -> Result<bool, String> {
     }).map_err(|e| e.to_string())?;
     made.join().map_err(|_| "it broke off".to_string())?
 }
-fn keep(to: &Path, b: &[u8]) -> Result<(), String> { app_doc::file::replace(to, b).map_err(|e| format!("{}: {e}", to.display())) }
+fn keep(to: &Path, b: &[u8]) -> Result<(), String> { app_doc::file::replace(to, b).map_err(|e| format!("{}: {}", to.display(), e.english())) }
 fn lasts(d: Duration) -> String { let s = d.as_secs_f64(); if s < 90.0 { format!("{} s", s.round().max(1.0)) } else if s < 5400.0 { format!("{} min", (s / 60.0).round()) } else { format!("{:.1} h", s / 3600.0) } }
 
 /// The files beside the script that it names, and those that these name.

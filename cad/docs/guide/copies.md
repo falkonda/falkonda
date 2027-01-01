@@ -9,12 +9,12 @@ Never build the same thing twice. A copy made here follows its original: change 
 **Repeats steps in a circle or in rows.** Make one hole, one tooth or one slot well, and let this tool do the others.
 
 1. Press `P` and click what should repeat: a hole, a shape, or a body. Several steps go together.
-2. **In a circle** goes around an axis. Type how many there are.
+2. **Circular** goes around an axis. Type how many there are.
 3. Press `Enter`.
 
 ![One hole becomes a grid](images/tools/pattern-rows.webp)
 
-**In rows** needs a distance and a count for each direction. Take it for holes in a plate, cooling fins and vents.
+**Rectangular** needs a distance and a count for each direction. Take it for holes in a plate, cooling fins and vents.
 
 Give the count a name if it may change, such as `holes`. More about it: [Numbers and variants](numbers-and-variants.md).
 

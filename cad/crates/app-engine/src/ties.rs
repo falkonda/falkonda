@@ -1,6 +1,7 @@
 //! What is projected into a drawing: edges of the part, the outline of round walls, lines of other sketches. The lines go where that goes.
 //! Every curve keeps its exact form: a circle seen at an angle is an ellipse, a spline stays a spline. In files from before version 35 it is a
 //! row of arcs, never more than `OFF` away from the curve. Such a row stays one, and goes on following.
+use ecad_say::say;
 use crate::fault::{Do, Fault, Mend};
 use crate::run::Run;
 use crate::{Plan, Solid};
@@ -438,28 +439,31 @@ fn as_spline(g: &Piece) -> Exact {
 
 impl Run<'_> {
     /// Where all lines are now that come from the same thing, how many there are of them, and how far arcs are off.
-    fn cast(&self, of: &Source, f: &Frame, was: Option<Piece>, cuts: &mut BTreeMap<usize, Cuts>) -> Do<Option<Vec<Piece>>> {
+    fn cast(&self, of: &Source, f: &Frame, was: Option<Piece>, cuts: &mut BTreeMap<(u32, usize), Cuts>) -> Do<Option<Vec<Piece>>> {
         let (c, n) = match of {
-            Source::Edge(e) => match self.edge(e) { Ok((b, k)) => (Curve::of_edge(&self.bodies[b], k)?, 1), Err(_) => return Ok(None) },
-            Source::Cast(Cast::Bit((e, (_, n)))) => match self.edge(e) { Ok((b, k)) => (Curve::of_edge(&self.bodies[b], k)?, *n), Err(_) => return Ok(None) },
+            Source::Edge(e) => match self.any_edge(e) { Ok((b, k)) => (Curve::of_edge(b, k)?, 1), Err(_) => return Ok(None) },
+            Source::Cast(Cast::Bit((e, (_, n)))) => match self.any_edge(e) { Ok((b, k)) => (Curve::of_edge(b, k)?, *n), Err(_) => return Ok(None) },
             Source::Cast(Cast::Line(((step, 0), (_, n)))) => {
                 let l = self.ways.get(step).and_then(|w| cast_way(&w.path, f));
                 return Ok(l.filter(|l| l.len() == *n as usize).map(|l| l.into_iter().map(|g| g.0).collect()));
             }
             Source::Cast(Cast::Line(((step, line), (_, n)))) => match self.flat(*step) { Ok(q) => (q.plan.every.iter().find(|l| l.0 == *line).map(|l| Curve::of_piece(&l.1, &q.frame)), *n), Err(_) => return Ok(None) },
             Source::Cast(Cast::Rim((name, _))) => {
-                let Ok((b, i)) = self.face(name) else { return Ok(None) };
-                let l: Vec<Piece> = rims(&self.bodies[b], i, f)?.iter().filter_map(|c| c.on(f, None)).flat_map(|l| l.0).collect();
+                let Ok((b, i)) = self.any_face(name) else { return Ok(None) };
+                let l: Vec<Piece> = rims(b, i, f)?.iter().filter_map(|c| c.on(f, None)).flat_map(|l| l.0).collect();
                 return Ok((l.len() == 2).then_some(l));
             }
             Source::Cast(Cast::Cut(((name, (k, all)), (_, n)))) => {
-                let Ok(first) = self.face(name) else { return Ok(None) };
+                let of = self.place_of(name);
+                let whose = if name.is_beside() { name.step } else { 0 };
+                let Some(first) = Self::face_in(of, name) else { return Ok(None) };
+                self.found(name, of[first.0].faces[first.1]);
                 // a ball and a ring of one turned drawing have no border, and the same name: the number of lines tells them apart, and where the drawn one is
-                let twins = self.bodies.iter().enumerate().flat_map(|(b, s)| s.faces.iter().enumerate().filter(|g| g.1 == name).map(move |g| (b, g.0))).filter(|g| *g != first);
+                let twins = of.iter().enumerate().flat_map(|(b, s)| s.faces.iter().enumerate().filter(|g| g.1 == name).map(move |g| (b, g.0))).filter(|g| *g != first);
                 let mut now: Option<(f64, Curve)> = None;
                 for (b, i) in [first].into_iter().chain(twins) {
-                    if let std::collections::btree_map::Entry::Vacant(q) = cuts.entry(b) { q.insert(Cuts::new(&Ctx::new(0, self.how.cancel.clone()), &self.bodies[b], f)?); }
-                    if let Some(l) = cuts.get(&b).map(|q| &q.0[i]).filter(|l| l.len() == *all as usize) && let Some(c) = l.get(*k as usize) {
+                    if let std::collections::btree_map::Entry::Vacant(q) = cuts.entry((whose, b)) { q.insert(Cuts::new(&Ctx::new(0, self.how.cancel.clone()), &of[b], f)?); }
+                    if let Some(l) = cuts.get(&(whose, b)).map(|q| &q.0[i]).filter(|l| l.len() == *all as usize) && let Some(c) = l.get(*k as usize) {
                         let p = f.to_local(c.at(0.5));
                         let off = was.as_ref().map_or(0.0, |g| g.distance(Point2::new(p.x, p.y)));
                         if now.as_ref().is_none_or(|n| off < n.0 - 1e-6) { now = Some((off, c.clone())); }
@@ -471,7 +475,7 @@ impl Run<'_> {
         let Some(c) = c else { return Ok(None) };
         let Some((l, _)) = c.on(f, (n > 1).then_some(n as usize / 2)) else { return Ok(None) };
         if l.len() != n as usize { return Ok(None); }
-        if n > 1 { let exact = |t: f64| { let q = f.to_local(c.at(t)); Point2::new(q.x, q.y) }; let off = c.off(&l, &exact); if off > WORN { self.remark(Fault::new(format!("A projected curve is up to {:.2} mm away from what it follows, since that has changed a lot. Project it again to have it exact", off))); } }
+        if n > 1 { let exact = |t: f64| { let q = f.to_local(c.at(t)); Point2::new(q.x, q.y) }; let off = c.off(&l, &exact); if off > WORN { self.remark(Fault::new(say!("A projected curve is up to {:.2} mm away from what it follows, since that has changed a lot. Project it again to have it exact", off))); } }
         Ok(Some(l))
     }
 
@@ -498,7 +502,7 @@ impl Run<'_> {
             if let (Some(g @ Piece::Free(_)), Some(Entity::Spline(q))) = (&now, sk.entity(e)) && !q.is_through() && [q.pts.first(), q.pts.last()].into_iter().flatten().any(|p| !sk.fixed().contains(p)) { cut.push((e, g.clone())); }
             match now.and_then(|g| lead(&mut sk, e, &g)) { Some(m) => moved |= m, None => lost.push(i) }
         }
-        if !lost.is_empty() { self.remark(Fault::new(if lost.len() == 1 { "What a projected line follows is gone".into() } else { format!("What {} projected lines follow is gone", lost.len()) }).fix(if lost.len() == 1 { "Keep the line as it is" } else { "Keep the lines as they are" }, Mend::Drop(id, lost))); }
+        if !lost.is_empty() { self.remark(Fault::new(say!("What a projected line follows is gone|What {} projected lines follow is gone", lost.len())).fix(if lost.len() == 1 { say!("Keep the line as it is") } else { say!("Keep the lines as they are") }, Mend::Drop(id, lost))); }
         if !moved { return Ok(plan); }
         let mut ok = sk.solve().ok;
         for _ in 0..100 {
@@ -508,7 +512,7 @@ impl Run<'_> {
             if !off { break; }
             ok = sk.solve().ok;
         }
-        if !ok { self.remark(Fault::new("The drawing cannot follow the part any further: its sizes and rules do not allow it")); return Ok(plan); }
+        if !ok { self.remark(Fault::new(say!("The drawing cannot follow the part any further: its sizes and rules do not allow it"))); return Ok(plan); }
         Ok(Arc::new(Plan::written(sk, plan.texts.iter().map(|t| t.0.clone()), plan.repeats.clone()).map_err(crate::fault::Fault::new)?))
     }
 }

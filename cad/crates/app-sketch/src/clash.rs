@@ -6,7 +6,8 @@ use crate::model::{ConKind as K, Constraint, EntityId, PointId, Sketch, Span};
 use crate::reduce::{Part, RADIUS};
 use crate::solve::holding;
 use crate::state::Analysis;
-use crate::words::{Refusal, cap};
+use crate::words::Refusal;
+use ecad_say::say;
 use kern_math::Point2;
 use std::cell::Cell;
 use std::f64::consts::{FRAC_PI_2, PI};
@@ -405,29 +406,34 @@ pub fn certain(sk: &Sketch, q: Quarrel, tried: Option<usize>, clash: impl Fn(&Sk
     Quarrel { by, what, ..q }
 }
 
-const MEND: &str = " Change or remove one of them.";
-
 /// A quarrel in words: about the one that was just tried, if it has to do with it, else about the whole sketch.
 pub fn cannot(sk: &Sketch, q: &Quarrel, tried: Option<usize>) -> Refusal {
     let tried = tried.is_some() && q.what == tried;
     let by = || q.by.iter().map(|&i| &sk.cons[i]);
     let clash = by().map(|c| c.id).chain(q.what.filter(|_| !tried).map(|i| sk.cons[i].id)).collect();
-    let Some(w) = q.what.and_then(|i| sk.cons.get(i)) else { return Refusal { why: "No shape was found that fits all of this.".into(), clash, ..Refusal::default() } };
-    let (me, rest) = (if tried { "This".into() } else { cap(&sk.name_of(w)) }, sk.listed(by()));
-    let (reach, mend) = (q.far && w.kind.is_size(), if tried { "" } else { MEND });
+    let Some(w) = q.what.and_then(|i| sk.cons.get(i)) else { return Refusal { why: say!("No shape was found that fits all of this."), clash, ..Refusal::default() } };
+    let (me, rest) = (|| sk.name_of(w).large(), sk.listed(by()));
+    let reach = q.far && w.kind.is_size();
     let why = if let Some(what) = q.flat {
-        let gone = if what == crate::solve::TIGHT { "A curve is too tight for this distance.".into() } else { format!("The {what} would shrink to nothing.") };
-        if q.by.is_empty() { gone } else { format!("This does not fit with {rest}. {gone}") }
+        let gone = match what {
+            crate::solve::TIGHT => say!("A curve is too tight for this distance."),
+            "line" => say!("The line would shrink to nothing."),
+            "circle" => say!("The circle would shrink to nothing."),
+            "arc" => say!("The arc would shrink to nothing."),
+            "ellipse" => say!("The ellipse would shrink to nothing."),
+            _ => say!("The curve would shrink to nothing."),
+        };
+        if q.by.is_empty() { gone } else { say!("This does not fit with {rest}.").then(gone, " ") }
     } else if q.by.is_empty() {
-        format!("{me} is not possible here.")
+        if tried { say!("This is not possible here.") } else { say!("{} is not possible here.", me()) }
     } else if reach && q.by.len() > 4 {
-        format!("{me} is out of reach with the other sizes.{mend}")
+        if tried { say!("This is out of reach with the other sizes.") } else { say!("{} is out of reach with the other sizes. Change or remove one of them.", me()) }
     } else if !tried {
-        format!("These do not fit together: {}.{MEND}", sk.listed(by().chain([w])))
+        say!("These do not fit together: {}. Change or remove one of them.", sk.listed(by().chain([w])))
     } else if reach {
-        format!("This is out of reach with {rest}.")
+        say!("This is out of reach with {rest}.")
     } else {
-        format!("This does not fit with {rest}.")
+        say!("This does not fit with {rest}.")
     };
     Refusal { why, clash, ..Refusal::default() }
 }

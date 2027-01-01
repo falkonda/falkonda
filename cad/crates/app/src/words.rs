@@ -1,5 +1,6 @@
 //! The Text tool in the hand: where letters go, the ink that shows them before they are cut, and the words themselves.
 //! The first click puts a text down. Every other one moves it, to another face as well, and so does pulling at it.
+use ecad_say::say;
 use crate::app::App;
 use crate::kit::*;
 use crate::theme::T;
@@ -176,7 +177,7 @@ impl App {
     pub fn write_at(&mut self, p: Pt, m: Mods) {
         let Some(w) = self.work() else { return };
         if w.text_hold(p).is_some() { return; }
-        let Some((on, here, q)) = w.text_under(p) else { if w.under(p, false, false).is_some() { self.tell("Letters need a flat or a round face", None); } return };
+        let Some((on, here, q)) = w.text_under(p) else { if w.under(p, false, false).is_some() { self.tell(say!("Letters need a flat or a round face"), None); } return };
         let (at, _) = w.text_at(&on, &here, here.find(q), m.alt);
         if self.tool_step().is_none() { self.write_on(on, at); } else { self.write(move |l| (l.on, l.x, l.y) = (on, whole(at.x), whole(at.y))); }
         if let Some(t) = self.work_mut().and_then(|w| w.tool.as_mut()) { t.let_go(); }
@@ -202,8 +203,8 @@ impl App {
     pub fn words_menu(&mut self, i: usize) {
         let Some(w) = self.work() else { return };
         let put = |s: String| act(move |a: &mut App| { a.insert = Some((line_key(i), s.clone())); a.dirty = true; });
-        let mut l = vec![entry(None, "Name of the part", put("{part}".into())).value(w.part.name.clone())];
-        if let Some(q) = w.part.variant.and_then(|k| w.part.variants.get(k)) { l.push(entry(None, "Name of the variant", put("{variant}".into())).value(q.name.clone())); }
+        let mut l = vec![entry(None, say!("Name of the part"), put("{part}".into())).value(w.part.name.clone())];
+        if let Some(q) = w.part.variant.and_then(|k| w.part.variants.get(k)) { l.push(entry(None, say!("Name of the variant"), put("{variant}".into())).value(q.name.clone())); }
         if !w.part.params.is_empty() { l.push(divider()); }
         for p in &w.part.params { l.push(entry(None, &p.id, put(format!("{{{}}}", p.id))).value(w.vals.get(&p.id).map_or(String::new(), |v| fmt(v, 2)))); }
         self.open_menu(To::Key(key(("values", i))), Side::BelowEnd, l);

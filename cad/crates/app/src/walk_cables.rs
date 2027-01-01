@@ -100,7 +100,7 @@ fn from_plug_to_plug_and_the_lid_opens() {
     assert_eq!((c.stops[0].name.as_str(), c.stops[1].name.as_str()), ("J1", "J2"));
     let r = d.run(k).clone();
     println!("long {} least {} bend {} of {} gap {}", r.length, r.least, r.bend, r.allowed, r.gap);
-    for w in &r.wrong { println!("{}", crate::asm::cables::say(d.q(), k, w)); }
+    for w in &r.wrong { println!("{}", crate::asm::cables::say(d.q(), k, w).english()); }
     assert!(r.wrong.is_empty());
     assert!(d.says("Neither too short nor caught, in 23 positions of Hinge"), "{}", d.told());
     // at every angle, also between those it was tried at, the cable on the stage is as long as it says
@@ -121,6 +121,36 @@ fn from_plug_to_plug_and_the_lid_opens() {
 }
 
 /// Pulled over to the wall it is held there, a branch leaves it at that point, and everything goes with undo.
+/// A component goes that the cable is not fastened to, and comes back: the cable stays with the two it joins.
+#[test]
+fn a_component_goes_and_comes_back() {
+    let mut d = Desk::cabled("goes");
+    let ends = |d: &Desk| { let q = d.q(); let l = d.run(1).line(&app_cable::travel::groups(&q.doc.mech)); let c = &q.doc.cables[&1].stops; [q.stop_at(&c[0]).dist(l[0]), q.stop_at(&c[1]).dist(l[l.len() - 1])] };
+    assert!(ends(&d).iter().all(|e| *e < 1e-3), "{:?}", ends(&d));
+    let n = d.q().doc.mech.components().len();
+    let c = d.comp_no("Case");
+    d.s.f.app.asm_mut().unwrap().sel = vec![crate::asm::On::Comp(c)];
+    for (keys, left) in [("key Backspace", n - 1), ("key Ctrl Z", n), ("key Ctrl Shift Z", n - 1), ("key Ctrl Z", n)] {
+        d.go(&format!("{keys}; wait 50; wait 3000"));
+        assert_eq!(d.q().doc.mech.components().len(), left, "{keys}: {}", d.told());
+        assert!(ends(&d).iter().all(|e| *e < 1e-3), "{keys}: {:?}", ends(&d));
+    }
+}
+
+/// A component is left out of a variant that the cable is not fastened to: the cable stays where it is.
+#[test]
+fn a_component_is_left_out_and_comes_back() {
+    let mut d = Desk::cabled("left-out");
+    let ends = |d: &Desk| { let q = d.q(); let l = d.run(1).line(&app_cable::travel::groups(&q.doc.mech)); let c = &q.doc.cables[&1].stops; [q.stop_at(&c[0]).dist(l[0]), q.stop_at(&c[1]).dist(l[l.len() - 1])] };
+    let c = d.comp_no("Case");
+    for out in [true, false, true] {
+        d.s.f.app.leave_out(c, out);
+        d.go("wait 50; wait 3000");
+        assert_eq!(d.q().doc.all_out().contains(&c), out, "{}", d.told());
+        assert!(ends(&d).iter().all(|e| *e < 1e-3), "{out}: {:?}", ends(&d));
+    }
+}
+
 #[test]
 fn pulled_held_and_branched() {
     let mut d = Desk::cabled("cable-pull");
@@ -139,7 +169,7 @@ fn pulled_held_and_branched() {
     assert_eq!(d.q().name(CompId::new(s.on)), "Case");
     assert!(s.up.is_some() && (s.at[2] - 2.0 - s.high).abs() < 1e-6 && (s.at[0] + 45.0).abs() < 2.0 && (s.at[1] - 20.0).abs() < 2.0);
     assert!(d.run(k).length > before);
-    for w in &d.run(k).wrong { println!("{}", crate::asm::cables::say(d.q(), k, w)); }
+    for w in &d.run(k).wrong { println!("{}", crate::asm::cables::say(d.q(), k, w).english()); }
     assert!(d.run(k).wrong.is_empty());
     // another one branches off there and goes to the wall
     d.s.f.app.asm_mut().unwrap().cables.point = Some(s.id);
@@ -151,7 +181,7 @@ fn pulled_held_and_branched() {
     assert_eq!(d.q().doc.cables.len(), 2, "{}", d.told());
     let b = d.q().cable().unwrap();
     assert_eq!(d.q().doc.cables[&b].stops[0].tie, Some((k, s.id)));
-    for w in &d.run(b).wrong { println!("{}", crate::asm::cables::say(d.q(), b, w)); }
+    for w in &d.run(b).wrong { println!("{}", crate::asm::cables::say(d.q(), b, w).english()); }
     assert!(d.run(b).wrong.is_empty());
     // the same branch when the point goes somewhere else
     let from = d.q().doc.cables[&b].stops[0].at;
@@ -176,7 +206,7 @@ fn a_pipe_and_a_hose_and_what_comes_out_of_them() {
     d.go(&format!("move {p}; click {p}; move {q}; click {q}; wait 800"));
     let k = d.q().cable().expect("no pipe");
     d.snap_cable("6-pipe");
-    for w in &d.run(k).wrong { println!("{}", crate::asm::cables::say(d.q(), k, w)); }
+    for w in &d.run(k).wrong { println!("{}", crate::asm::cables::say(d.q(), k, w).english()); }
     assert!(d.run(k).wrong.is_empty());
     assert_eq!(d.q().doc.cables[&k].name, "Pipe");
     let b = d.run(k).bends().unwrap();
@@ -274,7 +304,7 @@ fn the_cables_of_the_board_app() {
     let (main, side) = (&all[&1], &all[&2]);
     assert_eq!((main.name.as_str(), main.wires.len(), main.stops.len(), side.stops[0].tie), ("Loom", main.wires.len(), 3, Some((1, main.stops[1].id))));
     assert!(main.wires.iter().any(|w| w.color == "RD") && !side.wires.is_empty(), "{main:?}");
-    for k in [1, 2] { for w in &d.run(k).wrong { println!("{k}: {}", crate::asm::cables::say(d.q(), k, w)); } assert!(d.run(k).wrong.is_empty()); }
+    for k in [1, 2] { for w in &d.run(k).wrong { println!("{k}: {}", crate::asm::cables::say(d.q(), k, w).english()); } assert!(d.run(k).wrong.is_empty()); }
     // once more changes nothing
     let was = all.clone();
     d.s.f.app.bring_looms();
@@ -323,4 +353,22 @@ fn it_bends_along_in_a_video() {
     d.s.f.app.reel_to(mid);
     d.go("wait 500");
     d.snap_cable("14-video");
+}
+
+#[test]
+fn a_cable_stays_on_its_parts_when_an_earlier_one_goes() {
+    let mut d = Desk::new("cables-earlier");
+    d.bring_case();
+    d.bring_cable();
+    let k = d.q().cable().unwrap();
+    let ends = |d: &Desk| { let c = &d.q().doc.cables[&k]; (d.q().stop_at(&c.stops[0]), d.q().stop_at(c.stops.last().unwrap())) };
+    let case = d.comp_no("Case");
+    d.s.f.app.asm_pick(Some(crate::asm::On::Comp(case)), false);
+    d.go("key Del; wait 1500");
+    assert!(d.q().doc.mech.component(case).is_none() && d.q().doc.cables.len() == 1, "{}", d.told());
+    let (l, (a, b)) = (d.q().cables.line(k).expect("it does not show").to_vec(), ends(&d));
+    assert!(l[0].dist(a) < 0.01 && l[l.len() - 1].dist(b) < 0.01, "{:?} {:?}, {a:?} {b:?}", l[0], l[l.len() - 1]);
+    d.go("key Ctrl Z; wait 1500");
+    let (l, (a, b)) = (d.q().cables.line(k).expect("it does not show").to_vec(), ends(&d));
+    assert!(l[0].dist(a) < 0.01 && l[l.len() - 1].dist(b) < 0.01, "after undo");
 }

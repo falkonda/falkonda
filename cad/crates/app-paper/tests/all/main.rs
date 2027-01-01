@@ -2,6 +2,7 @@
 #[path = "../common/mod.rs"]
 mod common;
 
+mod carry;
 mod files;
 mod fits;
 mod flats;

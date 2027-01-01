@@ -1,4 +1,5 @@
 //! New assemblies, and what goes into them.
+use ecad_say::{Said, say};
 use super::{Asm, On};
 use crate::app::App;
 use crate::kit::*;
@@ -11,7 +12,7 @@ use app_ui::el::{Side, To, key};
 impl App {
     /// An assembly in a tab of its own. What it is made from goes in at once.
     pub fn new_assembly(&mut self, with: Option<u32>) {
-        let name = (1..).map(|i| if i == 1 { "Assembly".to_string() } else { format!("Assembly {i}") }).find(|n| !self.works.iter().any(|w| w.part.name == *n)).unwrap_or_default();
+        let name = (1..).map(|i| if i == 1 { "Assembly".to_string() } else { ecad_say::plain!("Assembly {i}") }).find(|n| !self.works.iter().any(|w| w.part.name == *n)).unwrap_or_default();
         let id = self.add_assembly(Assembly::new(&name));
         self.go(Some(id));
         self.file.touch(self.clock);
@@ -42,12 +43,18 @@ impl App {
             for c in d.comps.values_mut() { if let Of::Part(n) | Of::Assembly(n) = &mut c.of && let Some(to) = new.get(n) { *n = *to; shown.insert(*to); } }
             if let Some(w) = self.works.iter_mut().find(|w| w.id == id) { w.part.pic = d.pic.clone(); w.asm = Some(Box::new(Asm::opened(d))); }
         }
+        // what they take from each other goes by the new numbers too
+        for id in new.values() {
+            let Some(w) = self.works.iter_mut().find(|w| w.id == *id && w.asm.is_none()) else { continue };
+            let l: Vec<u32> = w.part.besides().map(|q| q.0).collect();
+            for s in l { if let Some(app_doc::steps::Does::Beside(q)) = w.part.step_mut(s).map(|s| &mut s.does) { for n in [&mut q.of, &mut q.asm] { if let Some(to) = new.get(n) { *n = *to; } } } }
+        }
         // what others show is there already
         for id in if made.is_empty() { loose } else { made.iter().map(|m| m.0).filter(|id| !shown.contains(id)).collect() } { self.insert(id); }
     }
     /// Puts a part of the project in, beside what is there already.
     pub fn insert(&mut self, id: u32) {
-        let Some((name, asm)) = self.works.iter().find(|w| w.id == id).map(|w| (w.part.is_norm().map_or_else(|| w.part.name.clone(), |(_, n)| n.short(n.len.0.parse().ok())), w.asm.is_some())) else { return };
+        let Some((name, asm)) = self.works.iter().find(|w| w.id == id).map(|w| (w.part.is_norm().map_or_else(|| w.part.name.clone(), |(_, n)| n.short(n.len.0.parse().ok()).into()), w.asm.is_some())) else { return };
         let of = if asm { Of::Assembly(id) } else { Of::Part(id) };
         let first = self.asm().is_some_and(|a| a.doc.mech.components().is_empty());
         let Some(c) = self.asm_edit(|d| Ok(d.insert(&name, Comp { of, ..Comp::default() }, Place::HOME))) else { return };
@@ -55,7 +62,7 @@ impl App {
         if let Some(w) = self.work_mut() { w.own_view = true; }
         self.asm_again(true);
         self.asm_pick(Some(On::Comp(c)), false);
-        if first { self.tell("The first part stands on the ground. Everything else is joined to it.", None); }
+        if first { self.tell(say!("The first part stands on the ground. Everything else is joined to it."), None); }
     }
     /// New components stand next to the others and not inside them. Called when their shapes are there.
     pub fn stand_beside(&mut self, id: u32) {
@@ -82,26 +89,27 @@ impl App {
         let Some(id) = self.here else { return };
         self.go(Some(here));
         self.insert(id);
-        self.go(Some(id));
-        let name = self.works.iter().find(|w| w.id == here).map_or(String::new(), |w| w.part.name.clone());
-        self.tell(&format!("What you make here shows in {name}"), Some(("Go back to it", act(move |a| a.go(Some(here))))));
+        // it is made where the others are, so it does not step aside when it has its first shape
+        let c = self.asm().and_then(|a| a.comp());
+        if let Some(a) = self.asm_mut() { a.fresh.retain(|f| Some(*f) != c); }
+        match c { Some(c) => self.edit_in_place(c), None => self.go(Some(id)) }
     }
     pub fn insert_menu(&mut self, to: To, side: Side) {
         let list = self.can_insert();
         let mut l: Vec<Entry> = list.into_iter().map(|(id, name, _)| entry(Some(self.sign_of(id)), name, act(move |a| a.insert(id)))).collect();
         if !l.is_empty() { l.push(divider()); }
-        l.push(entry(Some("norm"), "A standard part", act(|a| a.open_norms())).hint("Screws, bearings, profiles"));
-        l.push(entry(Some("plus"), "A new part", act(|a| a.insert_new())).hint("Made for this assembly"));
-        for (name, p) in self.case_boards() { l.push(entry(Some("board"), name, act(move |a| a.bring_circuit(p.clone()))).hint("The board of the case")); }
-        l.push(entry(Some("board"), "A circuit board", act(|a| a.ask_board(|a, p| a.bring_circuit(p)))).hint("KiCad, with all its parts"));
-        l.push(entry(Some("import"), "From a file", act(|a| a.open_dialog())).hint("STEP, Fusion 360, SolidWorks, STL").key("Ctrl O"));
+        l.push(entry(Some("norm"), say!("A standard part"), act(|a| a.open_norms())).hint(say!("Screws, bearings, profiles")));
+        l.push(entry(Some("plus"), say!("A new part"), act(|a| a.insert_new())).hint(say!("Made for this assembly")));
+        for (name, p) in self.case_boards() { l.push(entry(Some("board"), Said::name(name), act(move |a| a.bring_circuit(p.clone()))).hint(say!("The board of the case"))); }
+        l.push(entry(Some("board"), say!("A circuit board"), act(|a| a.ask_board(|a, p| a.bring_circuit(p)))).hint(say!("KiCad, with all its parts")));
+        l.push(entry(Some("import"), say!("From a file"), act(|a| a.open_dialog())).hint(say!("STEP, Fusion 360, SolidWorks, FreeCAD, IGES, STL")).key("Ctrl O"));
         self.open_menu(to, side, l);
     }
     /// The button with the plus in the bar at the top.
     pub fn new_menu(&mut self) {
         if !self.has_parts() { self.new_here(); return; }
-        let mut l = vec![entry(Some("part"), "Part", act(|a| a.new_part())).key("Ctrl N").hint("One thing, made step by step"), entry(Some("asm"), "Assembly", act(|a| a.new_assembly(None))).hint("Parts put together, with joints that move")];
-        if let Some((id, name)) = self.work().filter(|w| w.asm.is_none() && !w.shown.is_empty()).map(|w| (w.id, w.part.name.clone())) { l.push(entry(Some("insert"), format!("Assembly with {name}"), act(move |a| a.new_assembly(Some(id)))).hint("It is the first part in it")); }
+        let mut l = vec![entry(Some("part"), say!("Part"), act(|a| a.new_part())).key("Ctrl N").hint(say!("One thing, made step by step")), entry(Some("asm"), say!("Assembly"), act(|a| a.new_assembly(None))).hint(say!("Parts put together, with joints that move"))];
+        if let Some((id, name)) = self.work().filter(|w| w.asm.is_none() && !w.shown.is_empty()).map(|w| (w.id, w.part.name.clone())) { l.push(entry(Some("insert"), say!("Assembly with {name}"), act(move |a| a.new_assembly(Some(id)))).hint(say!("It is the first part in it"))); }
         self.open_menu(To::Key(key("new")), Side::Below, l);
     }
 }

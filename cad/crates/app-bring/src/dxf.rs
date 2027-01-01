@@ -1,4 +1,5 @@
 //! DXF files of any version, as text or binary.
+use ecad_say::{Said, say};
 use crate::shape::{Place, Shape, bulged, round};
 use crate::{Drawing, Line, MOST, Words};
 use app_sketch::Point2;
@@ -32,22 +33,22 @@ struct Reader { out: Drawing, layers: HashMap<String, Layer>, steps: usize, /** 
 /// Thickness in hundredths of a millimetre; what is less than nought means something else.
 fn thick(i: &Item<'_>) -> Option<f64> { i.text(370).and_then(number).filter(|w| *w >= 0.0).map(|w| w / 100.0) }
 
-const EMPTY: &str = "There is nothing drawn in it";
+const EMPTY: Said = say!("There is nothing drawn in it");
 type Blocks<'a> = HashMap<String, (Point2, Vec<Item<'a>>)>;
 
-pub fn read(bytes: &[u8], paper: bool) -> Result<Drawing, String> {
+pub fn read(bytes: &[u8], paper: bool) -> Result<Drawing, Said> {
     let text;
     let pairs = if bytes.starts_with(b"AutoCAD Binary DXF\r\n\x1a\0") { binary(&bytes[22..]) } else {
-        if bytes.starts_with(b"AC10") { return Err("This is a DWG file with another name. Save it as DXF in the program it comes from".into()); }
+        if bytes.starts_with(b"AC10") { return Err(say!("This is a DWG file with another name. Save it as DXF in the program it comes from")); }
         text = String::from_utf8_lossy(bytes);
         let mut l = text.trim_start_matches('\u{feff}').lines();
         let mut v = vec![];
-        while let (Some(c), Some(t)) = (l.next(), l.next()) { let Ok(c) = c.trim().parse() else { if v.is_empty() { return Err("It is no DXF file".into()); } break }; v.push((c, Cow::Borrowed(t.trim()))); }
+        while let (Some(c), Some(t)) = (l.next(), l.next()) { let Ok(c) = c.trim().parse() else { if v.is_empty() { return Err(say!("It is no DXF file")); } break }; v.push((c, Cow::Borrowed(t.trim()))); }
         v
     };
     let mut items: Vec<Item<'_>> = vec![Item { kind: "".into(), codes: vec![] }];
     for (c, t) in pairs { if c == 0 { items.push(Item { kind: t, codes: vec![] }); } else if let Some(i) = items.last_mut() { i.codes.push((c, t)); } }
-    if !items.iter().any(|i| i.kind == "SECTION") { return Err("It is no DXF file".into()); }
+    if !items.iter().any(|i| i.kind == "SECTION") { return Err(say!("It is no DXF file")); }
 
     let (mut section, mut block) = (String::new(), None::<String>);
     let mut r = Reader { out: Drawing::default(), layers: HashMap::new(), steps: 2_000_000, paper };
@@ -79,8 +80,8 @@ pub fn read(bytes: &[u8], paper: bool) -> Result<Drawing, String> {
     let on = |i: &Item<'_>| i.flag(67) == 1;
     if paper { if main.iter().any(|i| on(i) && i.kind != "VIEWPORT") { main.retain(on); } } else if !main.iter().all(on) { main.retain(|i| !on(i)); }
     r.items(&main, &blocks, Here { at: Place::HERE, layer: None, help: false, deep: 16 });
-    if r.steps == 0 || r.out.lines.len() > MOST { return Err(format!("It has more than {MOST} lines. Save only the part that you need")); }
-    if r.out.lines.is_empty() && r.out.left.is_empty() { return Err(EMPTY.into()); }
+    if r.steps == 0 || r.out.lines.len() > MOST { return Err(say!("It has more than {MOST} lines. Save only the part that you need")); }
+    if r.out.lines.is_empty() && r.out.left.is_empty() { return Err(EMPTY); }
     Ok(r.out)
 }
 
@@ -187,8 +188,8 @@ impl Reader {
             let width = thick(e).or_else(|| info.and_then(|l| l.width));
             let help = match e.text(6) { None | Some("BYLAYER" | "ByLayer") => info.is_some_and(|l| l.help), Some("BYBLOCK" | "ByBlock") => h.help, Some(k) => guides(k) };
             if e.kind == "INSERT" {
-                let Some((base, inner)) = e.text(2).and_then(|n| blocks.get(&n.to_uppercase())) else { self.out.skip("block without its content"); continue };
-                if h.deep == 0 { self.out.skip("block inside too many others"); continue; }
+                let Some((base, inner)) = e.text(2).and_then(|n| blocks.get(&n.to_uppercase())) else { self.out.skip("empty-block"); continue };
+                if h.deep == 0 { self.out.skip("deep-block"); continue; }
                 let at = h.at.after(&plane(e));
                 let (s, c) = e.num(50, 0.0).to_radians().sin_cos();
                 let (x, y, o) = (Vec2::new(c, s), Vec2::new(-s, c), e.point(10));
@@ -208,7 +209,7 @@ impl Reader {
             let at = if matches!(e.kind.as_ref(), "LINE" | "ELLIPSE" | "SPLINE" | "POINT") { h.at } else { h.at.after(&plane(e)) };
             let Some(l) = self.shapes(e, corners, &at) else { continue };
             let (name, on) = info_of(&self.layers, layer);
-            let layer = self.out.layer(&name);
+            let layer = self.out.layer(Said::name(name.clone()));
             self.out.layers[layer].shown = on;
             self.out.lines.extend(l.into_iter().filter(Shape::is_finite).map(|shape| Line { shape, layer, help, width }));
         }
@@ -280,7 +281,7 @@ impl Reader {
                 if n < 2 { return None; }
                 Some((0..if flags & 1 != 0 { n } else { n - 1 }).filter_map(|i| bulged(p[i].0, p[(i + 1) % n].0, p[i].1, at)).collect())
             }
-            "SPLINE" => { let s = spline(e).and_then(|s| s.moved(at)); if s.is_none() { self.out.skip("damaged curve"); } Some(vec![crate::fit::plain(s?)]) }
+            "SPLINE" => { let s = spline(e).and_then(|s| s.moved(at)); if s.is_none() { self.out.skip("curve"); } Some(vec![crate::fit::plain(s?)]) }
             "POINT" => None,
             // corners in the order 1, 2, 4, 3
             "SOLID" | "TRACE" => {
@@ -290,7 +291,7 @@ impl Reader {
                 Some((0..p.len()).filter(|i| p[*i] != p[(i + 1) % p.len()]).map(|i| Shape::Line { a: at.at(p[i]), b: at.at(p[(i + 1) % p.len()]) }).collect())
             }
             k => {
-                self.out.skip(match k { "TEXT" | "MTEXT" | "RTEXT" | "ARCALIGNEDTEXT" => "text", "HATCH" | "MPOLYGON" => "hatch", "DIMENSION" | "ARC_DIMENSION" | "LARGE_RADIAL_DIMENSION" | "TOLERANCE" => "size", "LEADER" | "MULTILEADER" | "MLEADER" => "note with an arrow", "IMAGE" | "WIPEOUT" | "OLE2FRAME" => "picture", "3DFACE" | "MESH" => "mesh", "3DSOLID" | "BODY" | "REGION" | "SURFACE" | "EXTRUDEDSURFACE" | "REVOLVEDSURFACE" | "LOFTEDSURFACE" | "SWEPTSURFACE" | "PLANESURFACE" | "NURBSURFACE" => "solid", "XLINE" | "RAY" => "endless line", "MLINE" => "double line", "ACAD_TABLE" => "table", _ => "thing of an unknown kind" });
+                self.out.skip(match k { "TEXT" | "MTEXT" | "RTEXT" | "ARCALIGNEDTEXT" => "text", "HATCH" | "MPOLYGON" => "hatch", "DIMENSION" | "ARC_DIMENSION" | "LARGE_RADIAL_DIMENSION" | "TOLERANCE" => "size", "LEADER" | "MULTILEADER" | "MLEADER" => "note", "IMAGE" | "WIPEOUT" | "OLE2FRAME" => "picture", "3DFACE" | "MESH" => "mesh", "3DSOLID" | "BODY" | "REGION" | "SURFACE" | "EXTRUDEDSURFACE" | "REVOLVEDSURFACE" | "LOFTEDSURFACE" | "SWEPTSURFACE" | "PLANESURFACE" | "NURBSURFACE" => "solid", "XLINE" | "RAY" => "endless", "MLINE" => "double", "ACAD_TABLE" => "table", _ => "thing" });
                 None
             }
         }

@@ -1,5 +1,6 @@
 //! Pictures and films from a PartScript, without a window: [`run`] works a script out and says which files it wants, and
 //! [`Job::begin`] makes one of them. The language itself knows nothing of this: the words are those of a host.
+use ecad_say::{say};
 pub mod cables;
 pub mod command;
 pub mod joints;
@@ -54,7 +55,7 @@ pub fn run_beside(runner: &mut Runner<Occt>, src: &str, opt: &Options, folder: O
             }
         }
         match cables::lay(&s.joints, &s.beside_cables, &report.given) {
-            Ok(l) => for t in l { report.output.push((0, t.line)); for w in t.wrong { report.errors.push(Diag::new(0, w).fix("move its ends, lead it with by=[[x,y,z]], or give the joint min= and max=")); } },
+            Ok(l) => for t in l { report.output.push((0, t.line.into())); for w in t.wrong { report.errors.push(Diag::new(0, w).fix(say!("move its ends, lead it with by=[[x,y,z]], or give the joint min= and max="))); } },
             Err(e) => report.errors.push(Diag::new(0, e)),
         }
         for q in &s.saves { match save::project(q, &report.given) { Ok(p) => saves.push((q.file.clone(), p)), Err(e) => report.errors.push(Diag::new(0, format!("{}: {e}", q.file))) } }
@@ -109,7 +110,7 @@ impl Job {
         // the scenes of a ready film are known once their facts are
         let scenes = app_picture::reel::scenes(&pic, &Facts { name: self.name.clone(), bodies: self.bodies.len(), goes: goes.clone(), goes_for, ..Facts::default() });
         let motion = app_picture::motion::Motion::new(&m.asm, &who, &scenes);
-        if let Some((i, e)) = &motion.trouble { return Err(format!("scene {}: {e}", i + 1)); }
+        if let Some((i, e)) = &motion.trouble { return Err(format!("scene {}: {}", i + 1, e.english())); }
         Ok(Some(Moves { stand: m.comps.iter().map(|c| m.asm.world(*c).transform()).collect(), motion: Arc::new(motion), goes, goes_for, pic }))
     }
     /// Its bodies where they stand at the beginning, and the plan of its film.
@@ -154,7 +155,7 @@ impl Making {
     /// The file, once it is ready.
     pub fn file(&self) -> Option<Result<Vec<u8>, String>> {
         match self {
-            Making::Film(t) => t.file(),
+            Making::Film(t) => t.file().map(|r| r.map_err(String::from)),
             Making::Picture(r, pic) => r.is_finished().then(|| r.picture().ok_or_else(|| r.progress().error.map_or("there is no picture".into(), |e| e.to_string())).and_then(|p| png(&p, pic))),
         }
     }

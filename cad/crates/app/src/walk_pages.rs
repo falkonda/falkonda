@@ -130,12 +130,12 @@ fn cards_of_the_tools() {
         l.at("sample", "sample");
         for t in crate::table::TOOLS {
             l.d.tool(t.id);
-            l.at(t.name, "");
+            l.at(t.name.english(), "");
             l.at("closed", "key Esc; key Esc; key Esc");
             // the same with a face picked before
             let p = l.d.on(150.0, -17.0, 20.0);
             l.d.go(&format!("click {} {}", p.x, p.y)).tool(t.id);
-            l.at(&format!("{} on a face", t.name), "");
+            l.at(&format!("{} on a face", t.name.english()), "");
             if l.d.app().session().is_some() { l.d.s.f.app.leave_sketch(false); }
             l.at("closed", "key Esc; key Esc; key Esc");
         }
@@ -149,7 +149,7 @@ fn panels_of_a_sketch() {
         let id = l.d.app().work().unwrap().part.steps[0].id;
         l.d.s.f.app.open_sketch(id);
         l.at("outline", "");
-        for p in crate::sketch::DRAW { l.d.s.f.app.pencil(Some(p.id)); l.at(p.name, "wait 300").at("away", "key Esc"); }
+        for p in crate::sketch::DRAW { l.d.s.f.app.pencil(Some(p.id)); l.at(p.name.english(), "wait 300").at("away", "key Esc"); }
         l.at("quick", "key S").at("closed", "key Esc");
         l.d.s.f.app.leave_sketch(false);
         l.at("part", "");

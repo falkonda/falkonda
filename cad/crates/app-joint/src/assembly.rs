@@ -1,10 +1,22 @@
 //! The assembly itself: looking things up and changing them. Nothing here moves a part to where a joint wants it; solving does that.
 
+use ecad_say::say;
 use crate::model::*;
 use crate::pose::{Place, Rt, conj, mul, unit};
 use crate::words::{Refusal, say};
 use kern_math::{Frame, Point3};
+use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
+
+/// Who holds what in an assembly, see [`Assembly::tree`].
+#[derive(Clone, Debug, Default)]
+pub struct Tree { /** What nothing holds. */ pub top: Vec<CompId>, held: HashMap<CompId, Vec<CompId>>, parts: HashMap<CompId, usize> }
+impl Tree {
+    /// What a component holds directly, or what is at the top.
+    pub fn held(&self, by: Option<CompId>) -> &[CompId] { match by { None => &self.top, Some(h) => self.held.get(&h).map_or(&[], |l| l) } }
+    /// How many parts with a shape of their own stand in it, itself too.
+    pub fn parts(&self, c: CompId) -> usize { self.parts.get(&c).copied().unwrap_or(0) }
+}
 
 /// Every change gets its own number, so whoever kept something about an assembly sees that it is old.
 static CHANGES: AtomicU64 = AtomicU64::new(1);
@@ -78,6 +90,36 @@ impl Assembly {
         while let Some(c) = at { if c == outer { return true; } at = self.component(c).and_then(|c| c.holder); }
         false
     }
+    /// Another number after every change, so that whoever worked something out about this sees whether it still holds.
+    pub fn rev(&self) -> u64 { self.rev }
+    /// Who holds what, looked up once for all. Asking [`Assembly::held`] for each of thousands of components takes far longer.
+    pub fn tree(&self) -> Tree {
+        let mut t = Tree::default();
+        for c in &self.comps {
+            match c.holder { None => t.top.push(c.id), Some(h) => t.held.entry(h).or_default().push(c.id) }
+            if c.hollow { continue; }
+            let mut at = Some(c.id);
+            while let Some(q) = at { *t.parts.entry(q).or_default() += 1; at = self.component(q).and_then(|q| q.holder); }
+        }
+        t
+    }
+    /// These components and everything they hold.
+    pub fn all_in(&self, of: impl IntoIterator<Item = CompId>) -> HashSet<CompId> {
+        let of: HashSet<CompId> = of.into_iter().collect();
+        if of.is_empty() { return of; }
+        let mut out = of.clone();
+        for c in &self.comps {
+            let mut at = c.holder;
+            while let Some(h) = at { if of.contains(&h) { out.insert(c.id); break; } at = self.component(h).and_then(|h| h.holder); }
+        }
+        out
+    }
+    /// These components and everything that holds them.
+    pub fn above(&self, of: impl IntoIterator<Item = CompId>) -> HashSet<CompId> {
+        let mut out = HashSet::new();
+        for c in of { let mut at = Some(c); while let Some(q) = at { if !out.insert(q) { break; } at = self.component(q).and_then(|q| q.holder); } }
+        out
+    }
     /// The joints that take hold of this component.
     pub fn joints_of(&self, id: CompId) -> impl Iterator<Item = &Joint> { self.joints.iter().filter(move |j| j.a.on == id || j.b.on == id) }
     pub(crate) fn value(&self, v: Val) -> Option<&Value> { self.joint(v.joint)?.values().get(v.k as usize) }
@@ -98,12 +140,12 @@ impl Assembly {
     /// The same as a refusal to move one of its numbers.
     pub(crate) fn asleep(&self, id: JointId) -> Option<Refusal> {
         let j = self.joint(id)?;
-        let why = match self.sleeps(j)? {
-            Sleep::Off => "it is switched off".into(),
-            Sleep::Outside(c) => format!("it is not inside {}, which is open", self.who(c)),
-            Sleep::Firm(c) => format!("{} is one piece, not flexible", self.who(c)),
-        };
-        Some(Refusal { joints: vec![id], ..say(format!("{} cannot move: {why}.", crate::words::cap(&self.name_of(j)))) })
+        let who = self.name_of(j).large();
+        Some(Refusal { joints: vec![id], ..say(match self.sleeps(j)? {
+            Sleep::Off => say!("{who} cannot move: it is switched off."),
+            Sleep::Outside(c) => say!("{who} cannot move: it is not inside {}, which is open.", self.who(c)),
+            Sleep::Firm(c) => say!("{who} cannot move: {} is one piece, not flexible.", self.who(c)),
+        }) })
     }
 
     // ---- components ----
@@ -155,7 +197,7 @@ impl Assembly {
         if self.component(id).is_none() { return Err(say(COMP_GONE)); }
         if let Some(h) = holder {
             if self.component(h).is_none() { return Err(say(COMP_GONE)); }
-            if self.is_in(h, id) { return Err(say(format!("{} cannot go into itself.", crate::words::cap(&self.who(id))))); }
+            if self.is_in(h, id) { return Err(say(say!("{} cannot go into itself.", self.who(id).large()))); }
         }
         let place = self.into_holder(holder, &self.world(id));
         let c = self.comp(id)?;
@@ -191,7 +233,7 @@ impl Assembly {
     /// how both parts stand. [`Assembly::add`] does all of it.
     pub fn tie(&mut self, ask: Ask) -> Result<JointId, Refusal> {
         for c in [&ask.a, &ask.b] { if c.on != CompId::GROUND && self.component(c.on).is_none() { return Err(say(COMP_GONE)); } }
-        if ask.a.on == ask.b.on { return Err(say("A joint needs two different components.")); }
+        if ask.a.on == ask.b.on { return Err(say(say!("A joint needs two different components."))); }
         ask.a.check()?;
         ask.b.check()?;
         let (flip, start) = self.nearest(&ask);
@@ -220,7 +262,7 @@ impl Assembly {
         f(&mut j);
         j.id = id;
         for c in j.sides() { if c.on != CompId::GROUND && self.component(c.on).is_none() { return Err(say(COMP_GONE)); } }
-        if j.a.on == j.b.on { return Err(say("A joint needs two different components.")); }
+        if j.a.on == j.b.on { return Err(say(say!("A joint needs two different components."))); }
         j.check()?;
         let used = j.kind.free();
         j.values[used..].fill(Value::default());
@@ -273,17 +315,17 @@ impl Assembly {
     pub(crate) fn linked(&self, id: LinkId, c: Couple) -> Result<Link, Refusal> {
         let find = |v: Val| self.value(v).map(|v| v.drive.unwrap_or(v.now)).ok_or_else(|| say(if self.joint(v.joint).is_some() { NO_VALUE } else { JOINT_GONE }));
         for v in [c.from, c.to].into_iter().chain(c.with.iter().map(|w| w.0)) { find(v)?; }
-        if c.from == c.to { return Err(say("A number cannot be linked to itself.")); }
-        if c.with.iter().enumerate().any(|(i, (v, _))| *v == c.from || *v == c.to || c.with[..i].iter().any(|w| w.0 == *v)) { return Err(say("The same number takes part twice.")); }
+        if c.from == c.to { return Err(say(say!("A number cannot be linked to itself."))); }
+        if c.with.iter().enumerate().any(|(i, (v, _))| *v == c.from || *v == c.to || c.with[..i].iter().any(|w| w.0 == *v)) { return Err(say(say!("The same number takes part twice."))); }
         let ratios = || std::iter::once(c.ratio).chain(c.with.iter().map(|w| w.1));
         if ratios().any(|r| !r.is_finite()) || c.offset.is_some_and(|o| !o.is_finite()) { return Err(say(NO_NUMBER)); }
-        if ratios().any(|r| !(1e-6..=1e6).contains(&r.abs())) { return Err(say("This ratio is too large or too small.")); }
+        if ratios().any(|r| !(1e-6..=1e6).contains(&r.abs())) { return Err(say(say!("This ratio is too large or too small."))); }
         let sizes = match c.how { How::Gears { a, b, .. } | How::Belt { a, b, .. } => [a, b], How::Rack { turn } => [turn, turn], _ => [1.0, 1.0] };
-        if sizes.iter().any(|s| !(*s > 0.0 && *s <= FAR)) { return Err(say("Teeth, diameters and ways need a number above zero.")); }
+        if sizes.iter().any(|s| !(*s > 0.0 && *s <= FAR)) { return Err(say(say!("Teeth, diameters and ways need a number above zero."))); }
         let l = Link { id, name: c.name, from: c.from, to: c.to, ratio: c.ratio, offset: 0.0, on: true, how: c.how, with: c.with };
         // a ball has no numbers of its own that a sum of them could hold on to
-        if !l.is_plain() && l.vals().any(|v| self.joint(v.joint).is_some_and(|j| j.kind == Kind::Ball)) { return Err(say("A ball joint cannot be driven like this.")); }
-        if matches!(l.how, How::Cam(_)) && self.joint(l.from.joint).is_none_or(|j| j.kind.values()[l.from.k as usize].0 != Unit::Degrees) { return Err(say("A cam has to turn.")); }
+        if !l.is_plain() && l.vals().any(|v| self.joint(v.joint).is_some_and(|j| j.kind == Kind::Ball)) { return Err(say(say!("A ball joint cannot be driven like this."))); }
+        if matches!(l.how, How::Cam(_)) && self.joint(l.from.joint).is_none_or(|j| j.kind.values()[l.from.k as usize].0 != Unit::Degrees) { return Err(say(say!("A cam has to turn."))); }
         let offset = match c.offset { Some(o) => o, None => find(l.to)? - l.wants(|v| find(v).unwrap_or(0.0)) };
         if offset.abs() > 1e3 * FAR { return Err(say(TOO_FAR)); }
         Ok(Link { offset, ..l })
@@ -338,7 +380,7 @@ pub(crate) enum Sleep { Off, Outside(CompId), Firm(CompId) }
 pub(crate) fn check_place(p: &Place) -> Result<(), Refusal> {
     check_point(p.at)?;
     if !p.is_finite() { return Err(say(NO_NUMBER)); }
-    if !p.is_rotation() { return Err(say("This is no rotation: its four numbers do not have length one.")); }
+    if !p.is_rotation() { return Err(say(say!("This is no rotation: its four numbers do not have length one."))); }
     Ok(())
 }
 /// Length one, but a rotation that is as good as numbers can be stays as it is to the last bit.

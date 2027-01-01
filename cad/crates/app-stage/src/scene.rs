@@ -1,7 +1,7 @@
 //! The things on the stage with their colours, and what the pointer finds among them.
-use crate::cam::{Cam, Eye, corners};
+use crate::cam::{Cam, Eye};
 use crate::mesh::{Cut, Mesh, Ray};
-use kern_math::{Aabb3, Point3, Transform};
+use kern_math::{Aabb3, Point3, Transform, Vec3};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -17,7 +17,7 @@ pub enum Mode { #[default] Normal = 0, /** See-through. */ Glass = 1, /** Stripe
 /// Colours laid over faces or edges: red, green, blue and how much. They fade in and out.
 #[derive(Clone, Debug, Default)]
 pub struct Paint {
-    pub now: Vec<[f32; 4]>, goal: Vec<[f32; 4]>, moving: bool,
+    pub now: Vec<[f32; 4]>, goal: Vec<[f32; 4]>, moving: bool, /** Something has a colour, or gets one. */ any: bool,
     /// Another number whenever `now` changes. No two states of any paint share one: whoever keeps the colours somewhere
     /// else (the graphics card does) sees from it alone whether they still hold, even when a new thing takes the place of an old one.
     pub turn: u64,
@@ -27,14 +27,17 @@ pub struct Paint {
 fn fresh() -> u64 { static NEXT: AtomicU64 = AtomicU64::new(1); NEXT.fetch_add(1, Ordering::Relaxed) }
 
 impl Paint {
-    fn sized(n: usize) -> Self { Self { now: vec![[0.0; 4]; n.max(1)], goal: vec![[0.0; 4]; n.max(1)], moving: false, turn: fresh() } }
+    fn sized(n: usize) -> Self { Self { now: vec![[0.0; 4]; n.max(1)], goal: vec![[0.0; 4]; n.max(1)], moving: false, any: false, turn: fresh() } }
     /// The colour that covers most, for something that shows in place of this.
     pub fn strongest(&self) -> [f32; 4] { self.goal.iter().copied().fold([0.0; 4], |a, c| if c[3] > a[3] { c } else { a }) }
+    /// Nothing is coloured, and nothing fades any more.
+    pub fn is_plain(&self) -> bool { !self.moving && !self.any }
     /// New colours; `at_once` skips the fading.
     pub fn set(&mut self, c: impl IntoIterator<Item = (usize, [f32; 4])>, at_once: bool) {
         let mut goal = vec![[0.0; 4]; self.goal.len()];
         for (i, c) in c { if let Some(g) = goal.get_mut(i) { *g = c; } }
         if at_once { self.now.clone_from(&goal); self.turn = fresh(); self.moving = false; } else if goal != self.goal { self.moving = true; }
+        self.any = goal.iter().any(|c| c[3] > 0.0);
         self.goal = goal;
     }
     /// Goes on for `ms`. True while something still moves.
@@ -90,7 +93,30 @@ impl Item {
     }
     /// Another shape in the same place; its faces start without colours.
     pub fn set_mesh(&mut self, mesh: Arc<Mesh>) { (self.faces, self.edges) = (Paint::sized(mesh.faces), Paint::sized(mesh.edges.len())); (self.bent, self.skins, self.parts) = (None, None, None); self.mesh = mesh; }
-    pub fn bounds(&self) -> Aabb3 { if self.mesh.bounds.is_empty() || self.place == Transform::IDENTITY { self.mesh.bounds } else { Aabb3::from_points(corners(self.mesh.bounds).map(|p| self.place.point(p))) } }
+    pub fn bounds(&self) -> Aabb3 {
+        let b = self.mesh.bounds;
+        if b.is_empty() || self.place == Transform::IDENTITY { return b; }
+        // the same as the box around its eight corners, without moving each of them
+        let (c, h) = (self.place.point(b.center()), b.size() / 2.0);
+        let (x, y, z) = (self.place.vector(Vec3::X * h.x), self.place.vector(Vec3::Y * h.y), self.place.vector(Vec3::Z * h.z));
+        let r = Vec3::new(x.x.abs() + y.x.abs() + z.x.abs(), x.y.abs() + y.y.abs() + z.y.abs(), x.z.abs() + y.z.abs() + z.z.abs());
+        Aabb3 { min: c - r, max: c + r }
+    }
+    /// A ball around it: its middle and how far it reaches.
+    fn ball(&self) -> (Point3, f64) {
+        let b = self.mesh.bounds;
+        let grown = [Vec3::X, Vec3::Y, Vec3::Z].map(|d| self.place.vector(d).norm()).into_iter().fold(1.0, f64::max);
+        (self.place.point(b.center()), b.size().norm() / 2.0 * grown * (1.0 + 1e-9) + 1e-6)
+    }
+    /// Whether a ray comes nearer to it than `more`. Quickly asked before its triangles are looked at; now and then true although it misses.
+    fn on_way(&self, r: &Ray, more: impl Fn(Point3, f64) -> f64) -> bool {
+        if self.mesh.bounds.is_empty() { return false; }
+        let (c, far) = self.ball();
+        let (d, l) = (c - r.o, r.d.dot(r.d).max(1e-300));
+        let off = d - r.d * (d.dot(r.d) / l);
+        let most = far + more(c, far);
+        off.dot(off) <= most * most
+    }
     /// How much of it shows once nothing fades any more.
     pub fn goal(&self) -> f32 { if self.faint { self.alpha_goal * 0.16 } else { self.alpha_goal } }
     pub fn solid(&self, all: Mode) -> bool { self.alpha >= 1.0 && self.mode != Mode::Glass && all != Mode::Glass }
@@ -142,6 +168,7 @@ impl Scene {
     }
 
     fn cast(&self, r: Ray, item: &Item) -> Option<crate::mesh::Hit> {
+        if !item.on_way(&r, |_, _| 0.0) { return None; }
         let back = item.place.inverse();
         let cut = self.cut.filter(|_| item.cut).map(|c| { let n = back.direction(c.n); Cut { n, d: c.d - c.n.dot(item.place.point(Point3::ZERO)) } });
         item.mesh.ray(Ray { o: back.point(r.o), d: back.direction(r.d) }, cut).map(|mut h| { h.p = item.place.point(h.p); h.normal = item.place.direction(h.normal); h })
@@ -151,16 +178,22 @@ impl Scene {
     pub fn face(&self, eye: &Eye, x: f64, y: f64) -> Option<Picked> { self.touch(eye, x, y).filter(|p| p.face != crate::mesh::CAP) }
 
     /// What is there first under a pixel, a face or the cut itself.
-    pub fn touch(&self, eye: &Eye, x: f64, y: f64) -> Option<Picked> {
+    pub fn touch(&self, eye: &Eye, x: f64, y: f64) -> Option<Picked> { self.touch_among(eye, x, y, |n| !self.items[n].ghost) }
+    /// The same among some things only, also those that cannot be picked otherwise.
+    pub fn touch_among(&self, eye: &Eye, x: f64, y: f64, of: impl Fn(usize) -> bool) -> Option<Picked> {
         let r = eye.ray(x, y);
-        self.items.iter().enumerate().filter(|(_, i)| i.visible && !i.ghost && i.alpha_goal > 0.0).filter_map(|(n, i)| self.cast(r, i).map(|h| Picked { item: n, face: h.face, p: h.p, t: h.t })).min_by(|a, b| self.items[a.item].faint.cmp(&self.items[b.item].faint).then(a.t.total_cmp(&b.t)))
+        self.items.iter().enumerate().filter(|(n, i)| i.visible && of(*n) && i.alpha_goal > 0.0).filter_map(|(n, i)| self.cast(r, i).map(|h| Picked { item: n, face: h.face, p: h.p, t: h.t })).min_by(|a, b| self.items[a.item].faint.cmp(&self.items[b.item].faint).then(a.t.total_cmp(&b.t)))
     }
 
     /// The nearest edge line no farther than `near` pixels that is not hidden behind something.
-    pub fn edge(&self, eye: &Eye, x: f64, y: f64, near: f64, smooth: bool) -> Option<PickedEdge> {
-        let seen = self.touch(eye, x, y).map_or(f64::INFINITY, |f| f.t);
+    pub fn edge(&self, eye: &Eye, x: f64, y: f64, near: f64, smooth: bool) -> Option<PickedEdge> { self.edge_among(eye, x, y, near, smooth, |n| !self.items[n].ghost) }
+    pub fn edge_among(&self, eye: &Eye, x: f64, y: f64, near: f64, smooth: bool, of: impl Fn(usize) -> bool) -> Option<PickedEdge> {
+        let seen = self.touch_among(eye, x, y, &of).map_or(f64::INFINITY, |f| f.t);
         let (mut best, mut out) = (near, None);
-        for (n, i) in self.items.iter().enumerate().filter(|(_, i)| i.visible && !i.ghost && !i.faint && i.show_edges) {
+        let r = eye.ray(x, y);
+        // so many pixels around the pointer, where they are largest on the thing
+        let more = |c: Point3, far: f64| eye.pixel(c - eye.z * far).abs().max(eye.pixel(c + eye.z * far).abs()) * near * 2.0;
+        for (n, i) in self.items.iter().enumerate().filter(|(n, i)| i.visible && of(*n) && !i.faint && i.show_edges && i.on_way(&r, more)) {
             for (k, e) in i.mesh.edges.iter().enumerate().filter(|(_, e)| e.sharp || smooth) {
                 let mut last: Option<(Point3, (f64, f64, f64))> = None;
                 for p in &e.pts {

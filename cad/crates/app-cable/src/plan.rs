@@ -1,5 +1,6 @@
 //! From what somebody asked for to a cable that runs: which thickness and bend it has, over which positions it is tried, what came out and what
 //! is wrong with it, for cables, bundles, hoses and pipes alike.
+use ecad_say::{Said, say};
 use crate::chain::Limits;
 use crate::lay::{Ask, Fault, Hold, Laid, lay};
 use crate::pipe::{Bends, Pipe, Rule, lead};
@@ -86,19 +87,22 @@ struct Of { cable: Cable, joints: String, bodies: Vec<(usize, Transform, u64)>, 
 
 impl Run {
     /// What is wrong with it, in one sentence. `what` names a body by its tag.
-    pub fn say(&self, w: &Wrong, what: &dyn Fn(usize) -> String) -> String {
-        let mm = |v: f64| format!("{}", (v * 10.0).round() / 10.0 + 0.0);
-        let when = self.travel.say(w.spot);
-        let when = if when.is_empty() || !self.moves() && w.what == Trouble::NoWay { String::new() } else { format!(" with {when}") };
-        match &w.what {
-            Trouble::Short(s) => format!("It is {} mm too short{when}", mm(s.max(0.1))),
-            Trouble::Caught(t) => format!("It is caught at {}{when}", what(*t)),
-            Trouble::Near(t, g) => format!("Only {} mm away from {}{when}", mm(g.max(0.0)), what(*t)),
-            Trouble::Bent(r) => format!("It is bent to R {}{when}, less than R {}", mm(*r), mm(self.allowed)),
-            Trouble::NoWay => format!("There is no way through for it{when}. Give it another point, or make it thinner"),
-            Trouble::Stiff => format!("Its ends move against each other{when}. A pipe can't follow that, a hose can"),
-            Trouble::Tight(l) => format!("Two bends have no room beside each other: {} mm are missing", mm(*l)),
-        }
+    pub fn say(&self, w: &Wrong, what: &dyn Fn(usize) -> Said) -> Said {
+        let mm = |v: f64| (v * 10.0).round() / 10.0 + 0.0;
+        let with = self.travel.say(w.spot);
+        let is = !(with.is_empty() || !self.moves() && w.what == Trouble::NoWay);
+        let s = match &w.what {
+            Trouble::Short(s) => say!("It is {} mm too short", mm(s.max(0.1))),
+            Trouble::Caught(t) => say!("It is caught at {}", what(*t)),
+            Trouble::Near(t, g) => say!("Only {} mm away from {}", mm(g.max(0.0)), what(*t)),
+            Trouble::Bent(r) => say!("It is bent to R {}, less than R {}", mm(*r), mm(self.allowed)),
+            Trouble::NoWay if is => return say!("There is no way through for it with {with}. Give it another point, or make it thinner"),
+            Trouble::NoWay => return say!("There is no way through for it. Give it another point, or make it thinner"),
+            Trouble::Stiff if is => return say!("Its ends move against each other with {with}. A pipe can't follow that, a hose can"),
+            Trouble::Stiff => return say!("Its ends move against each other. A pipe can't follow that, a hose can"),
+            Trouble::Tight(l) => return say!("Two bends have no room beside each other: {} mm are missing", mm(*l)),
+        };
+        if is { say!("{s} with {with}") } else { s }
     }
     /** It has a way, so its length means something. */ pub fn found(&self) -> bool { !self.wrong.iter().any(|w| w.what == Trouble::NoWay) }
     pub fn moves(&self) -> bool { self.spans.iter().any(|s| s.1) }

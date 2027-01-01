@@ -1,5 +1,6 @@
 //! From a bent sheet back to the flat one it is cut from. It goes over one side of the sheet from face to face and lays each flat, so it works
 //! for every body of one thickness, whoever made it. A bend becomes as long as the line in it that keeps its length.
+use ecad_say::{Said, say};
 use crate::fault::Fault;
 use crate::place::flat;
 use crate::run::metal::outward;
@@ -14,7 +15,7 @@ use std::collections::{HashSet, VecDeque};
 use std::f64::consts::TAU;
 
 /// Why a surface can't be bent.
-pub(crate) const SKIN: &str = "This is a surface without thickness. Give it one with Thicken first";
+pub(crate) const SKIN: Said = say!("This is a surface without thickness. Give it one with Thicken first");
 /// What holds for a sheet: its thickness, the radius and the K factor of its bends, and how it is cut beside them.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Metal { pub t: f64, pub r: f64, pub k: f64, pub relief: Relief, pub slot: f64, pub gap: f64 }
@@ -146,8 +147,8 @@ pub fn unfold(b: &Body, m: &Metal, stays: Option<usize>) -> Result<Blank, Fault>
     let odd = |e: kern_script::kernel::KernelError| Fault::new(crate::fault::sentence(&e.message));
     let (all, info) = (lies(b).map_err(odd)?, b.faces().map_err(odd)?);
     let behind = |f: usize| -> Option<usize> { let Sits::Plane { o, n } = all.get(f)?.sits else { return None }; (0..all.len()).filter(|k| matches!(all[*k].sits, Sits::Plane { o: p, n: k } if n.dot(k) < -1.0 + 1e-9 && ((o - p).dot(n) - m.t).abs() < 1e-5)).min_by(|a, c| info[*a].mid.dist(info[f].mid).total_cmp(&info[*c].mid.dist(info[f].mid))) };
-    if let Some(f) = stays { return if behind(f).is_some() { from(b, m, f) } else { Err(Fault::new("This face is no side of the sheet. Pick a broad flat one").at(info[f].mid)) }; }
-    let base = (0..all.len()).filter(|f| behind(*f).is_some()).max_by(|a, c| info[*a].area.total_cmp(&info[*c].area)).ok_or_else(|| Fault::new(format!("Nothing on it is {} thick, so it is not a sheet", crate::run::mm(m.t))))?;
+    if let Some(f) = stays { return if behind(f).is_some() { from(b, m, f) } else { Err(Fault::new(say!("This face is no side of the sheet. Pick a broad flat one")).at(info[f].mid)) }; }
+    let base = (0..all.len()).filter(|f| behind(*f).is_some()).max_by(|a, c| info[*a].area.total_cmp(&info[*c].area)).ok_or_else(|| Fault::new(say!("Nothing on it is {} thick, so it is not a sheet", crate::run::mm(m.t))))?;
     let one = from(b, m, base)?;
     let ups = one.bends.iter().filter(|b| b.up).count() * 2;
     let normal = |f: usize| if let Sits::Plane { n, .. } = all[f].sits { n } else { Vec3::Z };
@@ -159,7 +160,7 @@ pub fn unfold(b: &Body, m: &Metal, stays: Option<usize>) -> Result<Blank, Fault>
 fn from(b: &Body, m: &Metal, base: usize) -> Result<Blank, Fault> {
     let odd = |e: kern_script::kernel::KernelError| Fault::new(crate::fault::sentence(&e.message));
     let (all, faces, edges) = (lies(b).map_err(odd)?, b.faces().map_err(odd)?, b.edges().map_err(odd)?);
-    let Sits::Plane { o, n } = all[base].sits else { return Err(Fault::new("Pick a flat face")) };
+    let Sits::Plane { o, n } = all[base].sits else { return Err(Fault::new(say!("Pick a flat face"))) };
     let here = flat(o, n);
     let mut lays: Vec<Option<Lay>> = vec![None; all.len()];
     let mut hung: Vec<(Option<usize>, Point2, Vec2, Vec2)> = vec![(None, Vec2::ZERO, Vec2::new(1.0, 0.0), Vec2::new(0.0, 1.0)); all.len()];
@@ -183,24 +184,24 @@ fn from(b: &Body, m: &Metal, base: usize) -> Result<Blank, Fault> {
                 (Sits::Plane { .. }, _) if same => lay,
                 (Sits::Plane { .. } | Sits::Cylinder { .. }, EdgeKind::Line { dir }) => {
                     let w = outward(b, i, f, normal(f, at));
-                    if let Sits::Cylinder { axis, .. } = all[g].sits && axis.cross(dir).norm() > 1e-6 { return Err(Fault::new("Two bends run into each other here, so it cannot be laid flat").at(at)); }
+                    if let Sits::Cylinder { axis, .. } = all[g].sits && axis.cross(dir).norm() > 1e-6 { return Err(Fault::new(say!("Two bends run into each other here, so it cannot be laid flat")).at(at)); }
                     let (p, x, y) = (lay.at(at), lay.way(at, dir), lay.way(at, w));
                     let roll = if let Sits::Cylinder { o, axis, r } = all[g].sits {
                         let c = o + axis * (at - o).dot(axis);
                         let inner = if all[g].hollow { r } else { r - m.t };
-                        if inner < -1e-6 { return Err(Fault::new(format!("This round face is bent tighter than a sheet of {} can be", crate::run::mm(m.t))).at(at)); }
+                        if inner < -1e-6 { return Err(Fault::new(say!("This round face is bent tighter than a sheet of {} can be", crate::run::mm(m.t))).at(at)); }
                         Some(Roll { o: c, from: (at - c).normalized().unwrap_or(Vec3::Z), r, keep: inner.max(0.0) + m.k * m.t })
                     } else { None };
                     if lays[g].is_none() { hung[g] = (Some(f), p, x, y); }
                     Lay { q: at, t: dir, w, p, x, y, roll }
                 }
-                _ => return Err(Fault::new("This face is bent in two directions at once. Such a shape is drawn or pressed, it cannot be laid flat").at(at)),
+                _ => return Err(Fault::new(say!("This face is bent in two directions at once. Such a shape is drawn or pressed, it cannot be laid flat")).at(at)),
             };
             match &lays[g] {
                 None => { if same { hung[g] = hung[f]; hung[g].0 = Some(f); } lays[g] = Some(new); order.push(g); todo.push_back(g); inside.insert(i); }
                 Some(had) => {
                     // reached a second time: it has to come to lie in the same place
-                    if line.iter().any(|p| had.at(*p).dist(lay.at(*p)) > 1e-3) { return Err(Fault::new("The sheet closes on itself here. It needs an open seam somewhere, so that it can be laid flat").at(at)); }
+                    if line.iter().any(|p| had.at(*p).dist(lay.at(*p)) > 1e-3) { return Err(Fault::new(say!("The sheet closes on itself here. It needs an open seam somewhere, so that it can be laid flat")).at(at)); }
                     inside.insert(i);
                 }
             }
@@ -221,9 +222,9 @@ fn from(b: &Body, m: &Metal, base: usize) -> Result<Blank, Fault> {
             if !inside.contains(&i) { free.push(bit); }
         }
     }
-    let mut rings = ring(free).ok_or_else(|| Fault::new("The border of the flat sheet does not close. Look for a face that is no part of the sheet"))?;
+    let mut rings = ring(free).ok_or_else(|| Fault::new(say!("The border of the flat sheet does not close. Look for a face that is no part of the sheet")))?;
     rings.sort_by(|a, b| area(&points(b, 0.01)).total_cmp(&area(&points(a, 0.01))));
-    if rings.is_empty() { return Err(Fault::new("Nothing comes out of it")); }
+    if rings.is_empty() { return Err(Fault::new(say!("Nothing comes out of it"))); }
 
     // the bends
     let mut bends: Vec<Bend> = vec![];
@@ -263,7 +264,7 @@ fn from(b: &Body, m: &Metal, base: usize) -> Result<Blank, Fault> {
     }
     for b in &mut bends { b.takes = m.allowance(b.th, b.r); b.less = 2.0 * crate::run::metal::setback(b.th, b.r, m.t) - b.takes; b.at.sort_by(|a, c| (a.0.x, a.0.y).partial_cmp(&(c.0.x, c.0.y)).unwrap_or(std::cmp::Ordering::Equal)); }
     let real = b.mass().map_err(odd)?.volume;
-    if real > 1.5 * solid || real < 0.5 * solid { return Err(Fault::new(format!("This is not one sheet of {}: most of it has another thickness", crate::run::mm(m.t))).at(faces[base].mid)); }
+    if real > 1.5 * solid || real < 0.5 * solid { return Err(Fault::new(say!("This is not one sheet of {}: most of it has another thickness", crate::run::mm(m.t))).at(faces[base].mid)); }
 
     // it lies along its longest straight side, with its corner in the beginning
     let long = rings[0].iter().filter_map(|b| if let Bit::One(Piece::Line { a, b }) = b { Some(*b - *a) } else { None }).fold(Vec2::new(1.0, 0.0) * 1e-9, |a, b| if b.norm() > a.norm() + 1e-6 { b } else { a });
@@ -447,15 +448,15 @@ pub enum Trouble {
     Over,
 }
 impl Care {
-    pub fn say(&self) -> String {
+    pub fn say(&self) -> Said {
         let mm = |v: f64| crate::run::mm((v * 100.0).round() / 100.0);
         match self.kind {
-            Trouble::Tight => format!("A radius of {} may crack. This metal wants at least {}", mm(self.is), mm(self.need)),
-            Trouble::Near if self.is <= 0.0 => format!("A bend runs through an opening, which will not stay in shape. Keep {} between them", mm(self.need)),
-            Trouble::Near => format!("An opening is {} from a bend and will be pulled out of shape. Keep {}", mm(self.is), mm(self.need)),
-            Trouble::Short => format!("A side is {} long beside a bend. It has to reach across the tool, which takes {}", mm(self.is), mm(self.need)),
-            Trouble::Thin => format!("Only {} of metal is left beside an opening. Keep at least {}", mm(self.is), mm(self.need)),
-            Trouble::Over => "Two pieces lie on each other in the flat sheet, so it cannot be cut from one piece".into(),
+            Trouble::Tight => say!("A radius of {} may crack. This metal wants at least {}", mm(self.is), mm(self.need)),
+            Trouble::Near if self.is <= 0.0 => say!("A bend runs through an opening, which will not stay in shape. Keep {} between them", mm(self.need)),
+            Trouble::Near => say!("An opening is {} from a bend and will be pulled out of shape. Keep {}", mm(self.is), mm(self.need)),
+            Trouble::Short => say!("A side is {} long beside a bend. It has to reach across the tool, which takes {}", mm(self.is), mm(self.need)),
+            Trouble::Thin => say!("Only {} of metal is left beside an opening. Keep at least {}", mm(self.is), mm(self.need)),
+            Trouble::Over => say!("Two pieces lie on each other in the flat sheet, so it cannot be cut from one piece"),
         }
     }
 }

@@ -143,7 +143,7 @@ fn what_cannot_be_says_why() {
         (row(&[c], "0", 5.0), "whole number"), (row(&[c], "2.5", 5.0), "whole number"), (row(&[c], "3000", 5.0), "at most"), (row(&[c], "3", 0.0), "distance"), (row(&[c], "gone", 5.0), "gone"),
         (Repeat { along: l.number(), ..row(&[c], "3", 5.0) }, "direction is gone"), (Repeat { ring: true, over: 0.0.into(), ..row(&[c], "3", 5.0) }, "angle"), (Repeat { ring: true, on: 999, ..row(&[c], "3", 5.0) }, "middle of the ring is gone"),
         (Repeat { id: 40, ..row(&[c], "3", 5.0) }, "too many patterns"),
-    ] { let y = why(r); assert!(y.starts_with("A pattern does not work: ") && y.contains(w), "{y}"); }
+    ] { let y = why(r); assert!(y.starts_with("A pattern does not work: ") && y.contains(w), "{y:?}"); }
 }
 
 #[test]

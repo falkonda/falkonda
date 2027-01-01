@@ -9,13 +9,16 @@ Parts, sub-assemblies and circuit boards, held together by joints. For whoever u
 | `crates/app-joint` | the engine: components, places, joints, the solver, dragging, movement. Knows no shape and no screen |
 | `crates/app-gear` | reads off two shapes how they drive each other: teeth, diameters, the pitch of a rack, the lead of a thread, the lift of a cam |
 | `crates/app-doc/src/assembly.rs` | what the file holds of an assembly: which part each component shows, colours, poses, what may overlap |
+| `crates/app-doc/src/setup.rs` | variants, and an assembly inside another one that stands in a position of its own |
+| `crates/app-stage/src/near.rs` | which of thousands of boxes touch, without asking each about each |
 | `crates/app-doc/src/circuit.rs`, `app-engine/src/run/circuit.rs` | a circuit board as a part: its true outline and holes, a box for each part on it |
 | `crates/app-doc/src/stepfile.rs` | names and colours of the solids in a STEP file, in the order in which the kernel reads them |
 | `crates/app-stage/src/touch.rs` | whether two bodies run into each other, how deep, and how near they are |
 | `crates/app-film/src/joints.rs`, `save.rs`, `same.rs` | the same from a PartScript: `join`, `drive`, `couple`, `clearance`, `assembly`; which bodies are the same shape |
 | `crates/app-picture/src/motion.rs` | joints that move in a video |
-| `crates/app/src/asm/` | the window. `mod.rs` holds [`Asm`], `act.rs` what the mouse does, `joining.rs` a new joint, `linking.rs` motion links, `check.rs` the checks, `bodies.rs` bodies become parts, `apart.rs` pulls apart, `list.rs` the parts list, `howto*.rs` the assembly instructions |
+| `crates/app/src/asm/` | the window. `mod.rs` holds [`Asm`], `act.rs` what the mouse does, `joining.rs` a new joint, `linking.rs` motion links, `check.rs` the checks, `bodies.rs` bodies become parts, `apart.rs` pulls apart, `list.rs` the parts list, `many.rs` rows, circles, holes and mirrors, `mirror.rs` whether a part is its own mirror image, `swap.rs` another part in place of one, `howto*.rs` the assembly instructions |
 | `crates/app-build` | how it goes together: order, drawings, PDF, page for the browser, pictures of the film |
+| `crates/app-doc/src/many.rs` | what the file holds of a pattern (`Many`), and the copies and joints that come of it |
 
 ## Decisions
 
@@ -24,11 +27,22 @@ Parts, sub-assemblies and circuit boards, held together by joints. For whoever u
 - **The kind of a joint is guessed** from the two places (a hole and a shaft of the same width turn), and the reason is shown. All eight kinds can be chosen by hand.
 - **Something always stands on the ground**, the first part unless told otherwise. Otherwise a drag moves everything and nothing is learned.
 - **A drag keeps every joint exactly closed**, also in closed chains, and picks the nearest place that is possible. Ends of joints, and with "Stop at contact" other parts, hold it back; the tag at the pointer says which.
+- **What runs into each other is orange** (`Asm::orange`), unless `Settings::clash` says no. Nobody chose yet: orange up to 20 pieces (`check::MANY`), above that only the two that are picked, because an imported engine was orange all over. The dots in the list at the left go with the colour, the lines under Checks don't. "All of them are meant to" puts all pairs into `Assembly::meant`, and those don't stop at contact either.
 - **Overlaps are judged on the true surfaces**, not on triangles: a shaft of 8 in a hole of 8 touches, and is no fault. Free-form faces are judged by how far their triangles really bulge.
 - **Four or more equal bodies become a group** that is folded and moves as one piece: 84 magnets are one line. The parts list still counts them.
 - **A click takes what the list shows**, and the list goes there: a closed group first, then with every further click one level deeper, down to the part. A closed group over something picked is marked too.
 - **A click in the list finds the part** (`crates/app/src/sight.rs`, also for the bodies of one part): the view goes there without turning, everything else fades if it covers the part, and `Esc` leads back. Nothing is opened or changed by it, and the view stays where it is if the part is seen well already.
 - **A board goes into the case that was made around it** by itself, and follows its file. A box stands for each electronic part in checks; what is drawn is the real board.
+- **A part can take edges and faces of its neighbours** ("Edit in place", `crates/app/src/within.rs`). Each part it takes from is a step at its beginning (`app-doc/src/beside.rs`, file version 59): which part, in which assembly, beside which component, and where it stood, seen from here. That step makes no body (`app-engine/src/run/beside.rs`); the other part is built by the same engine, and its faces get names that begin with the number of the step, so everything that takes a face or an edge works as before. The number is worked out from what it means, so nothing ever has to be renamed.
+- **The place is the one from when something was taken.** Otherwise opening a hinge would bend the lid. The window says when the parts stand elsewhere now, and a click takes the new place.
+- **Two parts never wait for each other.** `beside::rests_on` looks through all parts between them, and the click is refused with the reason. In a damaged file such a part is left out.
+- **Nothing breaks when the other part goes.** Lines stay, and faces something stood on become planes in the same place (`free_of`).
+- **A double click in the list opens nothing**, a click there only finds. The way into a part is the button "Edit in place", `Enter`, or two clicks on the stage.
+- **Copies are true components** (`Many`, file version 60). Each has its own number, kept by its place in the pattern, so another number of copies leaves the others and whatever is joined to them alone. The joints that hold the original are made again at each copy; a copy without a joint to hold it is held to its original. Copies are not listed one by one at the left, but the parts list, the checks, the drawing and the simulation see them.
+- **Links are copied with their joints** (`bring_joints`): three planets go with one sun and one carrier. If the original drives something outside, its copies follow that instead. A follower that is copied around a cam gets the law turned by its angle, so that it is lifted later. Copies are never counted anew; they take the numbers of their original.
+- **Holes tell the pattern**: a pattern along holes keeps the name of the step that made them. One hole more in the part is one copy more.
+- **Mirrored**: a part that is its own mirror image is used again, turned over. Only what truly has a left and a right gets a mirrored shape (`Comp::flip`, the part flipped at its own x), listed as a part of its own.
+- **Another part in place of one** keeps the component and its number. Each place that a joint holds is looked for on the new part by kind, size, direction and end, all together, so that the part does not turn over. What finds nothing is switched off and said, never deleted.
 - File version 8. A project without an assembly keeps its older number.
 
 ## A whole product runs
@@ -111,18 +125,59 @@ Five public assemblies go through that test. The barrier is in `docs/examples`. 
 
 - Gaps: cables are only named in the last step; nothing is tilted or turned on its way; no check whether a hand or a tool has room; a belt is bent in thought only as far as "pressed in" allows; the note is the only place for a torque.
 
+## Variants, and positions of nested assemblies
+
+File version 67. `app-doc/src/setup.rs`, in the window `asm/setups.rs`, tests `walk_setups.rs`.
+
+- **The components always say how it is now** (`Comp::out`, `row`, `setup`). A variant (`Setup`) remembers that, and `keep_setup` after every change writes it into the one in use, like the table of variants of a part. Components that come later are in all variants.
+- **Copies of a pattern go with their original**: leaving it out leaves them out too (`with_copies`), and copies that come later are in every variant as the original is there. One copy alone can be left out as well.
+- **Left out is not hidden.** What is left out is not in `all_in`, so it has no pieces: nothing builds, weighs, draws, counts or exports it. `Assembly::without` gives the assembly without it and its joints, for the checks, for what nothing holds, for Simulate and for cables. Dragging by hand still uses all joints.
+- **A nested assembly** names a variant (`Comp::setup`) and where its joints stand (`Comp::stands`, all of them as numbers, not the name of a pose). `Assembly::as_in` makes the assembly that component shows, `App::nested` keeps it. Joints that follow others by a gear, or are held, are left out of it.
+- **A joint on something inside a nested assembly** knows the way down to the part (`Grip::inner`), so it comes along when that moves. Joints from before file version 67 don't know it and stay where they were.
+- Gaps: a nested assembly moves by its panel, not by pulling at it on the stage. Cables that end on a part inside a nested assembly stay where they were when it moves. A variant holds no joint positions of its own: that is what poses are for.
+
+## Thousands of parts
+
+Nothing may look at all parts for each part, and nothing may be worked out anew in a picture in which it did not change.
+
+- **Who holds what**: `app_joint::Tree`, made once for each state (`rev`). `Asm::kept` holds it with the sums of mass, size and what nothing holds. While a hand pulls, masses wait until it lets go.
+- **The list** (`left.rs`, `Sight`) makes only the rows in sight from 300 rows on.
+- **Shapes** (`act.rs`, `Shapes`) are ordered once, whatever is hidden last, and are put in as often as leaves the window free in between.
+- **Drawing** (`app-draw/src/stage.rs`): equal shapes are one call with many places. What an item looks like is only sent to the card when it changed. Old cards without storage buffers draw one after the other.
+- **Simpler shapes** (`app_engine::simpler`, `Mesh::far`) for parts less than 64 and 16 points wide in the picture, made beside the window when there are more than a million triangles. Equal ones share them. Faces and edges keep their numbers, so colours and picking stay right; picking always uses the true shape.
+- Measure it: `walk_large::measure` and the test `thousands_of_parts` of `app-draw`, both say how in their files.
+
 ## Measured
 
+Made-up assemblies of 10,000 parts, 60 different ones, on 4 cores without a graphics card, in ms. Each movement counts from the hand until the picture is ordered:
+
+| | one long list, before | now | groups of 100, before | now | 200 times an assembly of 50, before | now |
+|---|---|---|---|---|---|---|
+| all parts show | 17,930 | 476 | 5,107 | 614 | 2,524 | 360 |
+| everything checked too | 28,867 | 4,063 | 15,201 | 3,074 | 12,427 | 3,372 |
+| the view turns | 971 | 5 | 187 | 7 | 31 | 5 |
+| the pointer moves | 1,009 | 9 | 199 | 14 | 41 | 8 |
+| a part is clicked | 2,454 | 48 | 511 | 72 | 126 | 39 |
+| a part is pulled | | | 206 | 13 | | |
+
+With all 10,000 in view it is 9.2 million triangles, and 1.3 million once the simpler shapes are there. To order one picture took 26 ms, now 7. Without a graphics card that could be tried, 60 pictures a second on a usual card is worked out, not seen.
+
 The actuator of 120 Nm (260 parts, 31 different ones): opened as an assembly in 9.7 s. The check found 1.36 mm of overlap between two printed parts, balls that stood 0.28 mm in their races, and bolts that were too long; `overlap` of PartScript confirmed each.
+
+A block 1000 times (40 × 25), in the test build without optimisation: made in 23 ms, another distance 33 ms, one picture 28 ms, one left out 19 ms (`walk_copies.rs`).
 
 A cable of three wires between two boards in a case with a lid (test `from_plug_to_plug_and_the_lid_opens`): 100 mm, and the line on the stage is 100.00 mm at 0, 7, 33.3, 61, 84 and 110°, its tightest bend R 14.2 of 14 allowed, 1.0 mm of air. Laid in 0.2 s. Twelve cables through one hinge: 1.6 s, then 0.24 ms for each picture. No way at all: 2 s until it says so. 49 random cases (`tests/lid.rs`): 47 good, 2 with the fault named, none wrong.
 
 ## Not there yet
 
+- A script has no words for a part that takes from another one: each part is a script of its own, and its lines are written as they are now, with a note.
+- A part that was made in place is not joined to anything by itself.
+- Fillets, holes and patterns take nothing from a neighbour, only sketches, planes, the ground a shape stands on and "Up to a face".
 - Two cables that both move do not see each other. They can run through each other in between.
 - Weight does nothing: a long loose cable does not sag.
 - No data sheets of cables: bends are rules of thumb until somebody types them.
-
+- Cables are not copied by a pattern or a mirror. They do go along to a part that is put in place of another one (`swap.rs`, `hang`).
+- Patterns along a curve, patterns that change their size from copy to copy. A PartScript needs no words for them: a loop with `join` makes a row or a circle there.
 - Mates of SolidWorks files, and joints of Fusion 360 that tie two others together, such as gears.
 - Links over a joint that turns every way, such as bevel gears of a differential in a ball. A belt around more than two wheels: link them one after the other. A Geneva drive, where parts let go of each other: that is what contacts in Simulate are for.
-- Screws, slots and circles of holes as places that a joint knows by themselves.
+- Slots as places that a joint knows by itself.

@@ -122,7 +122,7 @@ fn a_part_goes_out_to_other_programs() {
     let (mut d, dir) = desk("foreign-out", "[ \"$1 $2\" = 'save solidworks' ] && cp \"$3\" \"$4\" && say 'note\\tHole1 became one exact solid.'; say 'done\\tyes\\tIt holds the exact shape.'");
     d.go(&format!("open {}", dir.join("plate.cad").display()));
     d.go("key Ctrl E");
-    for w in ["Fusion 360", "SolidWorks"] { d.go(&format!("click {w}")); let o = crate::foreign::OTHERS.into_iter().find(|o| o.name == w).unwrap(); assert!(d.says(o.keeps()) && d.says(&o.untried()) && d.says("Save file"), "{w}"); no_words_are_cut(&mut d, w, "Save file"); }
+    for w in ["Fusion 360", "SolidWorks"] { d.go(&format!("click {w}")); let o = crate::foreign::OTHERS.into_iter().find(|o| o.name == w).unwrap(); assert!(d.says(o.keeps().english()) && d.says(o.untried().english()) && d.says("Save file"), "{w}"); no_words_are_cut(&mut d, w, "Save file"); }
     let to = dir.join("Plate.sldprt");
     d.s.f.app.write_export(to.clone());
     d.s.rest().unwrap();
@@ -292,4 +292,30 @@ fn another_project_ends_the_wait_for_the_steps() {
     std::fs::write(dir.join("go"), "").unwrap();
     d.go("wait 2000");
     assert!(d.app().came.is_none() && d.app().sheet.is_none());
+}
+
+#[test]
+fn files_that_only_have_shapes_open_and_a_drawing_goes_into_a_sketch() {
+    // every kind of file that can be read leads to the other program, whoever wrote its ending in capitals
+    for end in ["FCStd", "igs", "IGES", "3dm", "x_t", "x_b", "sat", "sab"] {
+        let (mut d, dir) = desk(&format!("foreign-kinds-{end}"), "cp \"$here/plate.cad\" \"$3\"; say 'done\\tyes\\tThe solid came as it is.'");
+        let p = dir.join(format!("Part.{end}"));
+        std::fs::write(&p, "x").unwrap();
+        d.s.f.app.open_path(p);
+        until(&mut d, "the part", |d| d.app().coming.is_none() && d.app().work().is_some());
+        d.go("wait 200");
+        assert!((d.volume() - 5000.0).abs() < 1e-3 && d.told().contains("The solid came"), "{end}: {}", d.told());
+    }
+    // a drawing alone
+    let lines = "0\\nSECTION\\n2\\nENTITIES\\n0\\nLINE\\n10\\n0\\n20\\n0\\n11\\n40\\n21\\n0\\n0\\nCIRCLE\\n10\\n10\\n20\\n10\\n40\\n5\\n0\\nENDSEC\\n0\\nEOF\\n";
+    let (mut d, dir) = desk("foreign-dwg", &format!("printf '{lines}' > \"$3.dxf\"; say \"drawing\\t$3.dxf\"; say 'done\\tyes\\tIt is a drawing.'"));
+    let p = dir.join("plan.dwg");
+    std::fs::write(&p, "x").unwrap();
+    d.s.f.app.open_path(p.clone());
+    until(&mut d, "the drawing on the screen", |d| d.says("Put it in"));
+    assert_eq!(d.s.cut(), Vec::<String>::new());
+    // and a program that gives up says why
+    let (mut d, _) = desk("foreign-dwg-bad", "echo 'this drawing is locked with a password.' >&2; exit 1");
+    d.s.f.app.open_path(p);
+    until(&mut d, "the sentence", |d| d.told().contains("plan.dwg cannot be opened: this drawing is locked with a password"));
 }

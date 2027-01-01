@@ -1,4 +1,5 @@
 //! SVG files. y runs down there, so the drawing is turned over: its lower left corner comes to the origin.
+use ecad_say::{Said, say};
 use crate::fit::{Cubic, cubics};
 use crate::shape::{Place, Shape, round};
 use crate::{Words, Drawing, Line, MOST};
@@ -89,21 +90,21 @@ const CAPITAL: f64 = 0.72;
 
 const NAMES: &str = "http://www.inkscape.org/namespaces/inkscape";
 
-pub fn read(bytes: &[u8], paper: bool) -> Result<Drawing, String> {
-    if bytes.starts_with(&[0x1f, 0x8b]) { return Err("It is a packed SVG file (SVGZ). Save it as an ordinary SVG".into()); }
+pub fn read(bytes: &[u8], paper: bool) -> Result<Drawing, Said> {
+    if bytes.starts_with(&[0x1f, 0x8b]) { return Err(say!("It is a packed SVG file (SVGZ). Save it as an ordinary SVG")); }
     let text = match bytes { [0xff, 0xfe, r @ ..] => String::from_utf16_lossy(&r.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect::<Vec<_>>()), [0xfe, 0xff, r @ ..] => String::from_utf16_lossy(&r.chunks_exact(2).map(|c| u16::from_be_bytes([c[0], c[1]])).collect::<Vec<_>>()), b => String::from_utf8_lossy(b).into_owned() };
-    let doc = Document::parse_with_options(&text, ParsingOptions { allow_dtd: true, nodes_limit: 2_000_000, ..Default::default() }).map_err(|e| format!("It is no SVG file, or damaged: {e}"))?;
+    let doc = Document::parse_with_options(&text, ParsingOptions { allow_dtd: true, nodes_limit: 2_000_000, ..Default::default() }).map_err(|e| say!("It is no SVG file, or damaged: {e}"))?;
     let root = doc.root_element();
-    if root.tag_name().name() != "svg" { return Err("It is no SVG file".into()); }
+    if root.tag_name().name() != "svg" { return Err(say!("It is no SVG file")); }
     let mut sheet = Sheet::default();
     for n in doc.descendants().filter(|n| n.has_tag_name("style") || n.tag_name().name() == "style") { for t in n.children().filter_map(|c| c.text()) { sheet.add(t); } }
     let mut r = Reader { doc: &doc, sheet, out: Drawing { unit: Some(1.0), ..Default::default() }, steps: 1_000_000, paper };
-    if !["width", "height"].iter().any(|k| root.attribute(*k).is_some_and(real)) { r.out.notes.push("The file does not say its real size. Look at the width.".into()); }
+    if !["width", "height"].iter().any(|k| root.attribute(*k).is_some_and(real)) { r.out.notes.push(say!("The file does not say its real size. Look at the width.")); }
     // mm, and up is up
     let k = 25.4 / 96.0;
     let start = Here { at: Place { x: Vec2::new(k, 0.0), y: Vec2::new(0.0, -k), o: Vec2::ZERO }, filled: true, drawn: false, dashed: false, layer: None, w: 100.0, h: 100.0, deep: 0, thick: 1.0, font: 16.0, side: 0.0 };
     r.node(root, &start, false);
-    if r.steps == 0 || r.out.lines.len() > MOST { return Err(format!("It has more than {MOST} lines. Save only the part that you need")); }
+    if r.steps == 0 || r.out.lines.len() > MOST { return Err(say!("It has more than {MOST} lines. Save only the part that you need")); }
     let mut d = r.out;
     // the lower left corner of what is drawn comes to the origin, as nobody knows the edge of the paper any more
     if !paper && let Some((low, _)) = d.lines.iter().map(|l| l.shape.bounds()).reduce(|a, b| (a.0.min(b.0), a.1.max(b.1))) { let at = Place { o: low * -1.0, ..Place::HERE }; for l in &mut d.lines { if let Some(s) = l.shape.moved(&at) { l.shape = s; } } }
@@ -145,7 +146,7 @@ impl<'a, 'd: 'a> Reader<'a, 'd> {
         // a layer of Inkscape, or the outermost group with a name
         if tag == "g" {
             let label = n.attribute((NAMES, "label"));
-            if n.attribute((NAMES, "groupmode")) == Some("layer") || h.layer.is_none() && (label.is_some() || n.attribute("id").is_some()) { let l = self.out.layer(label.or(n.attribute("id")).unwrap_or("Layer")); h.layer = Some(l); }
+            if n.attribute((NAMES, "groupmode")) == Some("layer") || h.layer.is_none() && (label.is_some() || n.attribute("id").is_some()) { let l = self.out.layer(label.or(n.attribute("id")).map_or(say!("Layer"), |l| Said::name(l.to_owned()))); h.layer = Some(l); }
         }
         match tag {
             "svg" | "symbol" => {
@@ -163,8 +164,8 @@ impl<'a, 'd: 'a> Reader<'a, 'd> {
             }
             "use" => {
                 let to = n.attributes().find(|a| a.name() == "href").and_then(|a| a.value().strip_prefix('#'));
-                let Some(to) = to.and_then(|id| self.doc.descendants().find(|m| m.attribute("id") == Some(id))) else { self.out.skip("copy of something that is not in the file"); return };
-                if h.deep > 12 { self.out.skip("copy inside too many others"); return; }
+                let Some(to) = to.and_then(|id| self.doc.descendants().find(|m| m.attribute("id") == Some(id))) else { self.out.skip("empty-copy"); return };
+                if h.deep > 12 { self.out.skip("deep-copy"); return; }
                 h.deep += 1;
                 h.at = h.at.after(&Place { o: Vec2::new(num("x", h.w).unwrap_or(0.0), num("y", h.h).unwrap_or(0.0)), ..Place::HERE });
                 self.node(to, &h, true);
@@ -172,7 +173,7 @@ impl<'a, 'd: 'a> Reader<'a, 'd> {
             }
             "text" => { if self.paper { let mut at = Point2::ZERO; self.words(n, &h, &mut at, true); } else { self.out.skip("text"); } return; }
             "image" => { self.out.skip("picture"); return; }
-            "foreignObject" => { self.out.skip("thing of another program"); return; }
+            "foreignObject" => { self.out.skip("foreign"); return; }
             "path" | "rect" | "circle" | "ellipse" | "line" | "polyline" | "polygon" => { self.draw(n, tag, &h); return; }
             _ => {}
         }
@@ -210,7 +211,7 @@ impl<'a, 'd: 'a> Reader<'a, 'd> {
         // what is only filled is closed, even if the last line is missing
         let mut pen = Pen { at: h.at, close: h.filled && !h.drawn, now: Point2::ZERO, start: Point2::ZERO, row: vec![], out: vec![] };
         match tag {
-            "path" => if pen.path(n.attribute("d").unwrap_or("")).is_none() { self.out.skip("damaged path"); },
+            "path" => if pen.path(n.attribute("d").unwrap_or("")).is_none() { self.out.skip("path"); },
             "rect" => {
                 let (x, y, w, k) = (x("x"), y("y"), x("width"), y("height"));
                 if w <= 0.0 || k <= 0.0 { return; }
@@ -240,7 +241,7 @@ impl<'a, 'd: 'a> Reader<'a, 'd> {
         }
         let shapes = pen.out;
         if shapes.is_empty() { return; }
-        let layer = h.layer.unwrap_or_else(|| self.out.layer("Drawing"));
+        let layer = h.layer.unwrap_or_else(|| self.out.layer(say!("Drawing")));
         let width = h.drawn.then(|| h.thick * h.at.x.norm());
         self.out.lines.extend(shapes.into_iter().filter(Shape::is_finite).map(|shape| Line { shape, layer, help: h.dashed && !h.filled, width }));
     }

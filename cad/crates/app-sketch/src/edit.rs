@@ -1,5 +1,6 @@
 //! Adding constraints and changing sizes: tried on a copy first, and refused in words when something is in the way.
 
+use ecad_say::{Said, say};
 use crate::clash::{Quarrel, best, cannot, certain, enough, quarrel, smallest, suspects};
 use crate::equations::{Job, System};
 use crate::model::{Ask, ConId, ConKind as K, Constraint, Entity, EntityId, FAR, LEAST, NO_NUMBER, PointId, SIZE_GONE, Sketch, Span, TOO_FAR, TOO_SMALL};
@@ -29,13 +30,13 @@ struct Known {
     by: Vec<usize>,
 }
 
-const AXES_STAY: &str = "The axes stay where they are.";
-const JOINT: &str = "Pick two curves that meet at an end. One of them has to be a free curve, like a spline.";
-const TWO_POINTS: &str = "Pick two different points.";
+const AXES_STAY: Said = say!("The axes stay where they are.");
+const JOINT: Said = say!("Pick two curves that meet at an end. One of them has to be a free curve, like a spline.");
+const TWO_POINTS: Said = say!("Pick two different points.");
 
 impl Sketch {
     /// What is wrong with asking for this at all, in words. `None` if nothing is.
-    pub(crate) fn refuse(&self, kind: &K, v: Option<f64>) -> Option<&'static str> {
+    pub(crate) fn refuse(&self, kind: &K, v: Option<f64>) -> Option<Said> {
         let e = |id: EntityId| self.entity(id);
         if kind.entities().any(|id| e(id).is_none()) { return Some(crate::model::GONE); }
         let line = |id| e(id).is_some_and(|e| e.is_line());
@@ -48,41 +49,41 @@ impl Sketch {
         let axis = |id: EntityId| id.axis().is_some();
         let point = |p: PointId| (p.0 as usize) < self.pts.len();
         let two = |p, q| point(p) && point(q) && p != q;
-        let no = |bad: bool, why: &'static str| bad.then_some(why);
+        let no = |bad: bool, why: Said| bad.then_some(why);
         let why = match *kind {
-            K::Level(Span::Line(l)) | K::Upright(Span::Line(l)) => if line(l) { no(axis(l), AXES_STAY) } else { Some("Pick a line or two points.") },
-            K::Level(Span::Points(p, q)) | K::Upright(Span::Points(p, q)) => no(!two(p, q), "Pick a line or two points."),
+            K::Level(Span::Line(l)) | K::Upright(Span::Line(l)) => if line(l) { no(axis(l), AXES_STAY) } else { Some(say!("Pick a line or two points.")) },
+            K::Level(Span::Points(p, q)) | K::Upright(Span::Points(p, q)) => no(!two(p, q), say!("Pick a line or two points.")),
             K::Together(p, q) => no(!two(p, q), TWO_POINTS),
-            K::Fix(p) => no(!point(p), "Pick a point."),
-            K::On(p, l) if curve(l) => if !point(p) { Some("Pick a point and a line or a circle.") } else { no(own(l, p), "That point belongs to the curve already.") },
-            K::On(p, l) => if point(p) { no(e(l).and_then(|e| e.centre()) == Some(p), "The centre of a circle cannot lie on the circle.") } else { Some("Pick a point and a line or a circle.") },
-            K::Middle(_, l) if curve(l) => Some("Pick a point and a line."),
-            K::Middle(p, l) => if !point(p) || axis(l) { Some("Pick a point and a line.") } else {
-                no(e(l).is_some_and(|e| !matches!(e, Entity::Circle { .. }) && e.points().any(|q| q == p)), "An end of a line cannot be its middle.")
+            K::Fix(p) => no(!point(p), say!("Pick a point.")),
+            K::On(p, l) if curve(l) => if !point(p) { Some(say!("Pick a point and a line or a circle.")) } else { no(own(l, p), say!("That point belongs to the curve already.")) },
+            K::On(p, l) => if point(p) { no(e(l).and_then(|e| e.centre()) == Some(p), say!("The centre of a circle cannot lie on the circle.")) } else { Some(say!("Pick a point and a line or a circle.")) },
+            K::Middle(_, l) if curve(l) => Some(say!("Pick a point and a line.")),
+            K::Middle(p, l) => if !point(p) || axis(l) { Some(say!("Pick a point and a line.")) } else {
+                no(e(l).is_some_and(|e| !matches!(e, Entity::Circle { .. }) && e.points().any(|q| q == p)), say!("An end of a line cannot be its middle."))
             },
-            K::Parallel(a, b) | K::Square(a, b) | K::Inline(a, b) => if line(a) && line(b) && a != b { no(axis(a) && axis(b), AXES_STAY) } else { Some("Pick two lines.") },
+            K::Parallel(a, b) | K::Square(a, b) | K::Inline(a, b) => if line(a) && line(b) && a != b { no(axis(a) && axis(b), AXES_STAY) } else { Some(say!("Pick two lines.")) },
             K::Tangent(a, b) if a != b && (curve(a) && (curve(b) || round(b) || line(b)) || curve(b) && (round(a) || line(a))) => None,
             K::Tangent(a, b) => if a != b && (round(a) && (round(b) || line(b)) || line(a) && round(b)) { None } else {
-                Some(if line(a) && line(b) && a != b { "Two lines can only be in a row. Tangent needs a circle or an arc." } else { "Pick a circle or an arc, and a line or another circle." })
+                Some(if line(a) && line(b) && a != b { say!("Two lines can only be in a row. Tangent needs a circle or an arc.") } else { say!("Pick a circle or an arc, and a line or another circle.") })
             },
             K::Curvature(a, b) => no(a == b || !curve(a) && !curve(b) || !(curve(a) || round(a) || line(a)) || !(curve(b) || round(b) || line(b)), JOINT),
             K::Equal(a, b) if a != b && copy(a) && copy(b) => None,
-            K::Equal(a, b) => no(a == b || !(line(a) && line(b) && !axis(a) && !axis(b) || round(a) && round(b)), "Pick two lines, or two circles."),
-            K::Concentric(a, b) => no(a == b || !centred(a) || !centred(b), "Pick two circles or arcs."),
-            K::Alike(p, q, l) => no(!two(p, q) || !line(l), "Pick two points and the line between them."),
-            K::Len(l) => no(!line(l) || axis(l), "Pick a line."),
+            K::Equal(a, b) => no(a == b || !(line(a) && line(b) && !axis(a) && !axis(b) || round(a) && round(b)), say!("Pick two lines, or two circles.")),
+            K::Concentric(a, b) => no(a == b || !centred(a) || !centred(b), say!("Pick two circles or arcs.")),
+            K::Alike(p, q, l) => no(!two(p, q) || !line(l), say!("Pick two points and the line between them.")),
+            K::Len(l) => no(!line(l) || axis(l), say!("Pick a line.")),
             K::Dist { p, q, .. } => no(!two(p, q), TWO_POINTS),
-            K::Gap(p, l) if curve(l) => no(!point(p) || own(l, p), "Pick a point and a line, or two lines."),
-            K::Gap(p, l) => no(!point(p) || !line(l), "Pick a point and a line, or two lines."),
-            K::Apart(a, b) if a != b && (copy(a) || copy(b)) => no(self.beside_each_other(a, b).is_none(), "The distance between two curves can only be set where one is a copy of the other."),
-            K::Apart(a, b) => no(a == b || !(line(a) && line(b) || round(a) && round(b)), "Pick a point and a line, or two lines."),
-            K::Dia(l) | K::Rad(l) => no(!round(l), "Pick a circle or an arc."),
-            K::Angle(a, b) => no(!line(a) || !line(b) || a == b || axis(a) && axis(b), "Pick two lines."),
+            K::Gap(p, l) if curve(l) => no(!point(p) || own(l, p), say!("Pick a point and a line, or two lines.")),
+            K::Gap(p, l) => no(!point(p) || !line(l), say!("Pick a point and a line, or two lines.")),
+            K::Apart(a, b) if a != b && (copy(a) || copy(b)) => no(self.beside_each_other(a, b).is_none(), say!("The distance between two curves can only be set where one is a copy of the other.")),
+            K::Apart(a, b) => no(a == b || !(line(a) && line(b) || round(a) && round(b)), say!("Pick a point and a line, or two lines.")),
+            K::Dia(l) | K::Rad(l) => no(!round(l), say!("Pick a circle or an arc.")),
+            K::Angle(a, b) => no(!line(a) || !line(b) || a == b || axis(a) && axis(b), say!("Pick two lines.")),
         };
         if why.is_some() || !kind.is_size() { return why; }
         let v = v?;
         if !v.is_finite() { return Some(NO_NUMBER); }
-        if matches!(kind, K::Angle(..)) { return no(v.abs() > FAR, "That angle is far too large."); }
+        if matches!(kind, K::Angle(..)) { return no(v.abs() > FAR, say!("That angle is far too large.")); }
         if v.abs() > FAR { return Some(TOO_FAR); }
         // a minus only makes sense where a size has two sides
         no(!(v >= LEAST || matches!(kind, K::Gap(..) | K::Apart(..)) && v.abs() >= LEAST || matches!(kind, K::Dist { along: Some(_), .. })), TOO_SMALL)
@@ -115,7 +116,7 @@ impl Sketch {
         if !ask.kind.is_size() { (ask.value, ask.text, ask.name, ask.leader) = (None, None, None, None); }
         if let Some(l) = ask.leader {
             let l = self.constraint(l).filter(|l| l.kind.is_size() && l.leader.is_none()).ok_or_else(|| say(SIZE_GONE))?;
-            if l.driven { return Err(say("That size follows the others and has no number of its own to give.")); }
+            if l.driven { return Err(say(say!("That size follows the others and has no number of its own to give."))); }
             (ask.value, ask.text) = (Some(l.value), None);
         }
         if let Some(why) = self.refuse(&ask.kind, ask.value) { return Err(say(why)); }
@@ -154,14 +155,14 @@ impl Sketch {
                 *self = t;
                 return Ok(Added::Follows { id, value, by });
             }
-            let why = if by.is_empty() { "This is already so.".into() } else { format!("This is already so, because of {}.", names(&by)) };
+            let why = if by.is_empty() { say!("This is already so.") } else { say!("This is already so, because of {}.", names(&by)) };
             return Err(Refusal { why, clash: ids(&by), already: true, ..Refusal::default() });
         }
         if off {
             let l = t.blame(Quarrel { by: smallest(&t, &by, i, size), what: Some(i), ..Quarrel::default() }, i, None);
             let Some(v) = value.filter(|_| l.what == Some(i)) else { return Err(cannot(&t, &l, Some(i))) };
-            let now = num(v) + if matches!(kind, K::Angle(..)) { "°" } else { "" };
-            let why = if l.by.is_empty() { format!("This is {now} and cannot change.") } else { format!("This is already {now}, because of {}. Change one of them instead.", names(&l.by)) };
+            let now = Said::measure(num(v) + if matches!(kind, K::Angle(..)) { "°" } else { "" });
+            let why = if l.by.is_empty() { say!("This is {now} and cannot change.") } else { say!("This is already {now}, because of {}. Change one of them instead.", names(&l.by)) };
             return Err(Refusal { why, clash: ids(&l.by), value: Some(v), ..Refusal::default() });
         }
         let (t, moved) = t.reach(i, None).map_err(|flat| t.no(flat, i, None))?;
@@ -259,7 +260,7 @@ impl Sketch {
             let (holds, v, mut more) = (!t.cons[i].driven, t.cons[i].value, false);
             for c in t.cons.iter_mut().filter(|c| holds && c.leader == Some(id)) { (c.driven, c.value, more) = (false, v, true); }
             if more { // those that share its number hold again too
-                if !t.solve().ok { return Err(t.state().clash.unwrap_or_else(|| say("This does not fit here."))); }
+                if !t.solve().ok { return Err(t.state().clash.unwrap_or_else(|| say(say!("This does not fit here.")))); }
                 return Ok(self.become_solved(t));
             }
             *self = t;
@@ -307,6 +308,6 @@ impl Sketch {
             for &(i, _) in &list { let (a, b) = (self.cons[i].value, t.cons[i].value); u.cons[i].value = a + (b - a) * f64::from(k) / 12.0; }
             u.solve().ok
         }) { return Ok(self.become_solved(u)); }
-        Err(t.state().clash.unwrap_or_else(|| say("These sizes do not fit together.")))
+        Err(t.state().clash.unwrap_or_else(|| say(say!("These sizes do not fit together."))))
     }
 }

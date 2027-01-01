@@ -90,7 +90,7 @@ hold 400; tap mirror; eye @25,20 1.5 1000; tap @37.5,5; tap @47.5,22.5; tap @35,
 use top
 key C; click @0,0; type 60; key Enter; click @22,0; type 8; key Enter; key Esc; wait 5000; move 640 640
 film
-hold 400; tap pattern; eye 740 400 1.25 1000; tap @26,0; hold 300; key Enter; hold 500; tap In a circle; hold 500; tap 1172 239; key Ctrl A; write_in 6; key Enter; hold 1800
+hold 400; tap pattern; eye 740 400 1.25 1000; tap @26,0; hold 300; key Enter; hold 500; tap Circular; hold 500; tap 1172 239; key Ctrl A; write_in 6; key Enter; hold 1800
 
 [sketches/dimension]
 use top
@@ -249,7 +249,7 @@ hold 400; tap Draft; eye 592 400 1.25 1000; tap @0,-20,10; tap @30,0,10; hold 30
 [tools/hole]
 use block
 film
-hold 400; tap Hole; eye 592 400 1.25 1000; tap @-18,5,20; hold 500; tap @18,5,20; hold 500; tap M6; hold 700; tap On top; hold 900; key Enter; go 640 660; hold 1300
+hold 400; tap Hole; eye 592 400 1.25 1000; tap @-18,5,20; hold 500; tap @18,5,20; hold 500; tap M6; hold 700; tap Simple; hold 900; key Enter; go 640 660; hold 1300
 
 [tools/thread]
 click New project; wait 300; type Bolt; key Enter; wait 500; code b=cylinder(d=16,h=40); key Esc; key Esc; wait 500; move 640 660
@@ -260,7 +260,7 @@ hold 400; tap Thread; eye 592 400 1.25 1000; tap @0,-8,25; hold 800; tap Cut the
 use block
 code b.hole(5,at=[-22,-12]); key Esc; key Esc; move 640 660
 film
-hold 400; tap Pattern; eye 592 400 1.25 1000; tap @-22,-12,20; hold 500; tap In rows; hold 1300; key Enter; go 640 660; hold 1300
+hold 400; tap Pattern; eye 592 400 1.25 1000; tap @-22,-12,20; hold 500; tap Rectangular; hold 1300; key Enter; go 640 660; hold 1300
 
 [tools/mirror]
 use block
@@ -314,7 +314,7 @@ hold 400; key Ctrl K; hold 200; write_in Plane; hold 500; key Enter; eye 592 400
 [tools/text]
 use block
 film
-hold 400; key Ctrl K; hold 200; write_in Text; hold 500; key Enter; eye 592 400 1.25 1000; tap @0,0,20; hold 400; write_in FALKONDA; hold 700; tap Raise; hold 1000; key Enter; go 640 660; hold 1300
+hold 400; key Ctrl K; hold 200; write_in Text; hold 500; key Enter; eye 592 400 1.25 1000; tap @0,0,20; hold 400; write_in FALKONDA; hold 700; tap Emboss; hold 1000; key Enter; go 640 660; hold 1300
 
 [tools/shapes]
 use block
@@ -364,7 +364,7 @@ hold 400; key Ctrl K; hold 200; write_in Rib; hold 500; key Enter; eye 592 400 1
 [tools/project]
 click New project; wait 300; type Can; key Enter; wait 500; code b=cylinder(d=50,h=50); key Esc; key Esc; key Shift S; key 2; wait 700; click text3d; click @-11,24; wait 300; type FALCON; key Enter; key Esc; key Enter; wait 600; move 640 660
 film
-hold 400; key Shift P; tap Raised; eye 592 400 1.25 1000; hold 1200; key Enter; go 640 660; hold 1300
+hold 400; key Shift P; tap Embossed; eye 592 400 1.25 1000; hold 1200; key Enter; go 640 660; hold 1300
 
 [tools/thicken]
 click New project; wait 300; type Wave; key Enter; wait 500; key Shift S; key 2; wait 600; key B; click @-30,0; click @-10,14; click @12,6; click @30,16; key Enter; key Esc; key Esc; key Enter; wait 500; key E; wait 600; click Surface; click Both; type 40; key Enter; wait 500; key Esc; wait 400; move 640 660
@@ -374,11 +374,11 @@ hold 400; key Ctrl K; hold 200; write_in Thicken; hold 500; key Enter; eye 592 4
 [tools/patch]
 click New project; wait 300; type Cap; key Enter; wait 500; key Shift S; key 1; wait 600; key C; click @0,0; type 50; key Enter; key Esc; key Esc; key Enter; wait 500; key E; wait 600; click Surface; type 30; key Enter; wait 500; key Esc; wait 400; move 640 660
 film
-hold 400; key Ctrl K; hold 200; write_in Patch; hold 500; key Enter; eye 592 400 1.25 1000; tap @0,-25,30; hold 800; tap Smooth; hold 1200; key Enter; go 640 660; hold 1300
+hold 400; key Ctrl K; hold 200; write_in Patch; hold 500; key Enter; eye 592 400 1.25 1000; tap @0,-25,30; hold 800; tap Tangent; hold 1200; key Enter; go 640 660; hold 1300
 
 (two tubes)
 click New project; wait 300; type Duct; key Enter; wait 500; key Shift S; key 1; wait 600; key C; click @0,0; type 36; key Enter; key Esc; key Esc; key Enter; wait 500; key E; wait 600; click Surface; type 10; key Enter; wait 500; key Esc
-key Ctrl K; type Plane; key Enter; wait 400; type 36; key Enter; wait 500; key Shift S; wait 800; key C; click @0,0; type 20; key Enter; key Esc; key Esc; key Enter; wait 500; key E; wait 600; click Surface#1; type 10; key Enter; wait 500; key Esc; key F6; wait 900; move 640 660
+key Ctrl K; type Plane; key Enter; wait 400; type 36; key Enter; wait 500; step Plane; wait 200; key Shift S; wait 800; key C; click @0,0; type 20; key Enter; key Esc; key Esc; key Enter; wait 500; key E; wait 600; click Surface#1; type 10; key Enter; wait 500; key Esc; key F6; wait 900; move 640 660
 
 [tools/blendsurface]
 use two tubes
@@ -389,7 +389,7 @@ hold 400; key Ctrl K; hold 200; write_in Blend surface; hold 500; key Enter; eye
 use two tubes
 key Ctrl K; type Blend surface; key Enter; wait 400; click @18,0,10; click @10,0,36; wait 600; key Enter; wait 500; key Esc; wait 400; move 640 660
 film
-hold 400; key Ctrl K; hold 200; write_in Reflection lines; hold 500; key Enter; go 820 690; hold 700; glide 820 690 -300 -30 1800; hold 900
+hold 400; key Ctrl K; hold 200; write_in Reflection lines; hold 500; key Enter; go 330 520; hold 700; glide 330 520 300 20 2000; hold 900
 
 [tools/material]
 use block
@@ -480,6 +480,16 @@ hold 600; tap Flat pattern; hold 2600; key Space; hold 2200; key Space; hold 260
 click New project; wait 300; type Clip; key Enter; wait 500; key Shift S; key 2; wait 600; key L; click @-30,20; click @-30,0; click @10,0; click @10,25; click @35,25; key Esc; key Esc; key Enter; wait 500; move 640 690
 film
 hold 500; key Ctrl K; hold 200; write_in Base flange; hold 400; key Enter; hold 1500; key Enter; go 640 690; hold 1300
+
+[frames/table]
+click New project; wait 300; type Bench; key Enter; wait 500; move 640 690
+film
+hold 400; tap A frame; hold 700; tap Table; hold 1100; key Enter; hold 1100; tap Butted; hold 1300; tap Mitred; hold 1000; key Enter; hold 700; tap Cut list; hold 2600
+
+[frames/height]
+click New project; wait 300; type Bench; key Enter; wait 500; click A frame; wait 300; click Table; wait 500; key Enter; wait 900; key Enter; wait 900; key Esc; move 640 690
+film
+hold 600; tap Cut list; hold 1400; tap 234 644; hold 300; key Ctrl A; write_in 900; hold 400; key Enter; hold 2800
 
 [drawings/first]
 use rounded

@@ -24,7 +24,7 @@ fn everything() -> Sketch {
         K::Level(Span::Line(l)), K::Level(Span::Points(a, p)), K::Upright(Span::Line(m)), K::Upright(Span::Points(p, b)), K::Together(a, p), K::Fix(p), K::On(p, EntityId::X), K::Middle(p, l),
         K::Parallel(l, m), K::Square(EntityId::Y, m), K::Inline(l, m), K::Tangent(c, d), K::Equal(l, m), K::Concentric(c, e), K::Alike(a, b, m), K::Len(l), K::Dist { p: a, q: b, along: None },
         K::Dist { p: a, q: b, along: Some(Axis::X) }, K::Dist { p: a, q: b, along: Some(Axis::Y) }, K::Gap(p, l), K::Apart(c, d), K::Dia(c), K::Rad(e), K::Angle(l, m),
-    ] { s.tie(k).unwrap_or_else(|e| panic!("{k:?}: {e}")); }
+    ] { s.tie(k).unwrap_or_else(|e| panic!("{k:?}: {e:?}")); }
     let size = s.tie(Ask::from(K::Len(l)).sum(49.5, "reach/2 + \"3\"\n \\ x²").name("width  of it").quiet()).unwrap();
     s.tie(Ask::from(K::Dia(c)).value(24.0).leader(size)).unwrap();
     s.tie(Ask::from(K::Gap(p, m)).value(-3.0)).unwrap();
@@ -152,7 +152,7 @@ fn any_damage_is_safe() {
     let mut check = |t: &str| {
         tried += 1;
         match Sketch::from_text(t) {
-            Err(e) => assert!(e.why.ends_with('.') && e.why.starts_with(char::is_uppercase), "{e}"),
+            Err(e) => assert!(e.why.ends_with(".") && e.why.english().starts_with(char::is_uppercase), "{e:?}"),
             Ok(s) => { same(&s, &Sketch::from_text(&s.to_text()).unwrap()); s.regions(); read += 1; if read % 50 == 0 { work(s); } }
         }
     };

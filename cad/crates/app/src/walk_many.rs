@@ -14,7 +14,7 @@ impl Desk {
     fn holed(&mut self) -> &mut Self { self.go("key R").click(0.0, 0.0).go("type 60; key Tab; type 40; key Enter; key Esc; key C").click(10.0, 10.0).go("type 6; key Enter; key Esc; key Esc").click(13.0, 10.0) }
     fn repeater(&mut self) -> &mut Self { self.s.f.app.pencil(Some("repeat")); self.go("wait 20") }
     #[track_caller]
-    fn with(&mut self, k: &'static str, v: &str) -> &mut Self { let (s, id) = (self.now().step, self.row1().id); self.s.f.app.edit(|p| p.set_text(&At::Step(s, Key(k, id)), v)).unwrap(); self.go("wait 100") }
+    fn with(&mut self, k: &'static str, v: &str) -> &mut Self { let (s, id) = (self.now().step, self.row1().id); self.s.f.app.edit(|p| p.set_text(&At::Step(s, Key(k, id)), v).map_err(Into::into)).unwrap(); self.go("wait 100") }
     /// The middles of all round holes, from left to right.
     fn holes(&self) -> Vec<(f64, f64)> {
         let k = &self.now().know;
@@ -69,7 +69,7 @@ fn holes_in_a_row_stay_changeable() {
     d.go("key Esc").click(55.0, 35.0).go("key E; type 2; key Enter; wait 400");
     d.holds(2.0 * (2400.0 - 8.0 * 9.0 * PI));
     let step = d.app().work().unwrap().part.steps[0].id;
-    d.s.f.app.edit(|p| p.set_text(&At::Step(step, Key("many", id)), "5")).unwrap();
+    d.s.f.app.edit(|p| p.set_text(&At::Step(step, Key("many", id)), "5").map_err(Into::into)).unwrap();
     d.go("wait 500");
     d.holds(2.0 * (2400.0 - 10.0 * 9.0 * PI));
 }
@@ -82,7 +82,7 @@ fn a_ring_around_a_point_that_is_clicked() {
     assert!(d.now().tool.is_some() && d.now().repeats.is_empty());
     d.go("key Enter");
     assert_eq!(d.told(), "Pick what should be repeated first");
-    d.click(23.0, 0.0).go("click Repeat it; click In a circle; wait 50");
+    d.click(23.0, 0.0).go("click Repeat it; click Circular; wait 50");
     assert!(d.row1().ring && d.says("How far round") && d.says("Around"), "{}", d.told());
     d.with("many", "6");
     assert_eq!(d.holes().len(), 6);
@@ -118,7 +118,7 @@ fn raised_alone_and_made_into_lines() {
     d.holds(5.0 * 3.0 * 9.0 * PI);
     let step = d.app().work().unwrap().part.steps[0].id;
     let id = { let Does::Sketch(k) = &d.app().work().unwrap().part.steps[0].does else { panic!() }; k.repeats[0].id };
-    d.s.f.app.edit(|p| p.set_text(&At::Step(step, Key("many", id)), "4")).unwrap();
+    d.s.f.app.edit(|p| p.set_text(&At::Step(step, Key("many", id)), "4").map_err(Into::into)).unwrap();
     d.go("wait 500");
     d.holds(5.0 * 4.0 * 9.0 * PI);
 

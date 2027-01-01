@@ -1,5 +1,6 @@
 //! Parameters and sums. Every parameter of the file that something else uses becomes a parameter of the part; the others
 //! become the number of the step they belong to. A sum is only kept if it gives the number stored in the file.
+use ecad_say::plain;
 use app_doc::steps::Num;
 use app_doc::{Param, Part, Values};
 use cadmpeg_ir::CadIr;
@@ -151,7 +152,7 @@ fn number(v: f64, u: &Unit) -> Option<String> {
     let one = match &u.0[..] { [] => return Some(exact(v)), [f] if f.power.get() == 1 => f.symbol, _ => return None };
     Some(match one {
         UnitSymbol::Mm | UnitSymbol::Deg => exact(v), UnitSymbol::Rad => exact(v.to_degrees()), UnitSymbol::Um => exact(v * 1e-3), UnitSymbol::Yd => exact(v * 914.4),
-        UnitSymbol::Cm => format!("{} cm", exact(v)), UnitSymbol::M => format!("{} m", exact(v)), UnitSymbol::In => format!("{} in", exact(v)), UnitSymbol::Ft => format!("{} ft", exact(v)),
+        UnitSymbol::Cm => plain!("{} cm", exact(v)), UnitSymbol::M => format!("{} m", exact(v)), UnitSymbol::In => plain!("{} in", exact(v)), UnitSymbol::Ft => plain!("{} ft", exact(v)),
         _ => return None,
     })
 }

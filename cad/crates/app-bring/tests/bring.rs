@@ -16,7 +16,7 @@ const PLATE: &str = "0\nLWPOLYLINE\n8\nCUT\n90\n8\n70\n1\n10\n5\n20\n0\n10\n95\n
 fn a_plate_from_a_dxf_file_is_exact() {
     let d = dxf("9\n$INSUNITS\n70\n4\n", PLATE);
     assert_eq!(d.unit, Some(1.0));
-    assert_eq!(d.layers.iter().map(|l| (l.name.as_str(), l.count)).collect::<Vec<_>>(), [("CUT", 8), ("HOLES", 1), ("MID", 1)]);
+    assert_eq!(d.layers.iter().map(|l| (l.name.english(), l.count)).collect::<Vec<_>>(), [("CUT", 8), ("HOLES", 1), ("MID", 1)]);
     let (s, p) = sketch(&d, &way(&d));
     assert_eq!((p.doubles, p.tiny, p.lost), (0, 0, 0));
     assert!(p.rules >= 12, "{p:?}");
@@ -91,7 +91,7 @@ fn svg_with_sizes_groups_and_turns() {
         <g inkscape:groupmode="layer" inkscape:label="Outline"><rect class="cut" x="0" y="0" width="200" height="100" rx="20"/></g>
         <g inkscape:groupmode="layer" inkscape:label="Holes" transform="translate(50 50)"><circle r="10"/><circle cx="100" r="10" class="no"/><g transform="rotate(90) scale(2 1)"><rect x="-2" y="-60" width="4" height="8"/></g></g>
     </svg>"#);
-    assert_eq!(d.layers.iter().map(|l| l.name.as_str()).collect::<Vec<_>>(), ["Outline", "Holes"]);
+    assert_eq!(d.layers.iter().map(|l| l.name.english()).collect::<Vec<_>>(), ["Outline", "Holes"]);
     let (s, p) = sketch(&d, &way(&d));
     assert_eq!((p.lost, p.doubles), (0, 0));
     let a = areas(&s);
@@ -126,7 +126,7 @@ fn circles_of_bezier_curves_become_circles() {
 fn what_can_not_be_read_says_so() {
     for (k, t) in [(Kind::Dxf, "hello"), (Kind::Dxf, ""), (Kind::Svg, "<html/>"), (Kind::Svg, "<svg"), (Kind::Dxf, "0\nSECTION\n2\nENTITIES\n0\nENDSEC\n0\nEOF\n"), (Kind::Svg, "<svg xmlns=\"http://www.w3.org/2000/svg\"/>")] {
         let e = read(k, t.as_bytes()).unwrap_err();
-        assert!(e.len() > 10 && !e.contains("unwrap"), "{e}");
+        assert!(e.english().len() > 10 && !e.contains("unwrap"), "{e:?}");
     }
 }
 

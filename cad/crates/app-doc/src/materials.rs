@@ -1,5 +1,6 @@
 //! What things are made of: the weight, strength and warmth of materials, what each looks like by itself, and which finishes really exist for
 //! it. A material is written by its id. One of the user's own carries its numbers in the id, so that a file has all it needs with it.
+use ecad_say::{Said, Word, code, plain, say, word};
 use crate::pic::{Coat, Skin, Tint, Wear, hex, rgb};
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
@@ -10,7 +11,7 @@ pub enum Group { Aluminium, Steel, Stainless, Iron, Copper, Titanium, Other, Pri
 impl Group {
     pub const ALL: [Group; 12] = [Group::Aluminium, Group::Steel, Group::Stainless, Group::Iron, Group::Copper, Group::Titanium, Group::Other, Group::Printed, Group::Plastic, Group::Glass, Group::Wood, Group::Board];
     pub fn name(self) -> &'static str {
-        match self { Group::Aluminium => "Aluminium", Group::Steel => "Steel", Group::Stainless => "Stainless steel", Group::Iron => "Cast iron", Group::Copper => "Copper, brass, bronze", Group::Titanium => "Titanium", Group::Other => "Other metals", Group::Printed => "3D printed", Group::Plastic => "Plastic and rubber", Group::Glass => "Glass and carbon", Group::Wood => "Wood", Group::Board => "Circuit board" }
+        match self { Group::Aluminium => word!("Aluminium"), Group::Steel => word!("Steel"), Group::Stainless => word!("Stainless steel"), Group::Iron => word!("Cast iron"), Group::Copper => word!("Copper, brass, bronze"), Group::Titanium => word!("Titanium"), Group::Other => word!("Other metals"), Group::Printed => word!("3D printed"), Group::Plastic => word!("Plastic and rubber"), Group::Glass => word!("Glass and carbon"), Group::Wood => word!("Wood"), Group::Board => word!("Circuit board") }
     }
     pub fn metal(self) -> bool { matches!(self, Group::Aluminium | Group::Steel | Group::Stainless | Group::Iron | Group::Copper | Group::Titanium | Group::Other) }
 }
@@ -68,62 +69,62 @@ pub const MATERIALS: [Material; 50] = {
     const PLAIN: Wear = dyed(Skin::Matte, Tint::White);
     const N: Care = Care::None;
     [
-    of(Aluminium, N, ALU, ("al6061", "Aluminium 6061-T6",      [2.70, 69e3, 0.33, 276.0, 167.0, 23.6, 0.896, 100.0, 0.1])),
-    of(Aluminium, N, ALU, ("al7075", "Aluminium 7075-T6",      [2.81, 71.7e3, 0.33, 503.0, 130.0, 23.4, 0.96, 100.0, 0.1])),
-    of(Aluminium, N, ALU, ("al6082", "Aluminium 6082-T6",      [2.70, 69e3, 0.33, 270.0, 160.0, 23.0, 0.90, 100.0, 0.1])),
-    of(Aluminium, N, ALU, ("al5083", "Aluminium 5083-H111",    [2.66, 68e3, 0.33, 150.0, 120.0, 24.0, 0.90, 65.0, 0.1])),
-    of(Aluminium, N, ALU, ("al2024", "Aluminium 2024-T3",      [2.78, 71e3, 0.33, 320.0, 120.0, 23.0, 0.88, 100.0, 0.1])),
-    of(Aluminium, N, ALU, ("a380", "Aluminium A380, die cast", [2.68, 73e3, 0.33, 160.0, 96.0, 22.0, 0.87, 100.0, 0.1])),
-    of(Steel, N, STEEL, ("steel", "Steel S355",                [7.85, 210e3, 0.3, 355.0, 53.0, 12.0, 0.44, 200.0, 0.3])),
-    of(Steel, N, STEEL, ("s235", "Steel S235",                 [7.85, 210e3, 0.3, 235.0, 49.0, 12.0, 0.47, 200.0, 0.3])),
-    of(Steel, N, STEEL, ("c45", "Steel C45",                   [7.85, 210e3, 0.3, 310.0, 48.0, 12.0, 0.47, 200.0, 0.3])),
-    of(Steel, N, STEEL, ("42crmo4", "Steel 42CrMo4, hardened", [7.85, 210e3, 0.29, 760.0, 46.0, 13.0, 0.47, 200.0, 0.3])),
-    of(Stainless, N, STEEL, ("inox", "Stainless 304",          [8.0, 193e3, 0.29, 215.0, 15.0, 16.0, 0.5, 60.0, 0.3])),
-    of(Stainless, N, STEEL, ("316l", "Stainless 316L",         [8.0, 200e3, 0.28, 190.0, 15.0, 16.0, 0.47, 60.0, 0.3])),
-    of(Stainless, N, STEEL, ("430", "Stainless 430",           [7.70, 200e3, 0.28, 260.0, 25.0, 10.0, 0.48, 200.0, 0.3])),
-    of(Stainless, N, STEEL, ("17-4", "Stainless 17-4 PH, H900", [7.75, 190e3, 0.28, 1250.0, 17.0, 11.0, 0.48, 250.0, 0.3])),
-    of(Iron, Care::Brittle, coat(Skin::Iron), ("iron", "Cast iron GJL-250", [7.2, 110e3, 0.26, 250.0, 46.0, 11.0, 0.49, 200.0, 0.6])),
-    of(Iron, N, coat(Skin::Iron), ("gjs400", "Ductile iron GJS-400", [7.1, 169e3, 0.275, 250.0, 36.0, 12.5, 0.515, 200.0, 0.6])),
-    of(Copper, N, coat(Skin::Brass), ("brass", "Brass CW603N",  [8.49, 100e3, 0.31, 140.0, 120.0, 21.0, 0.38, 100.0, 0.1])),
-    of(Copper, N, coat(Skin::Copper), ("copper", "Copper",      [8.94, 120e3, 0.34, 69.0, 390.0, 17.0, 0.39, 100.0, 0.1])),
-    of(Copper, N, coat(Skin::Bronze), ("bronze", "Bronze CW451K", [8.86, 110e3, 0.34, 130.0, 77.0, 18.0, 0.38, 100.0, 0.1])),
-    of(Titanium, N, coat(Skin::Titanium), ("ti2", "Titanium grade 2", [4.51, 110e3, 0.32, 360.0, 22.0, 9.0, 0.54, 100.0, 0.2])),
-    of(Titanium, N, coat(Skin::Titanium), ("ti64", "Titanium Ti-6Al-4V", [4.43, 110e3, 0.32, 910.0, 6.8, 8.9, 0.56, 200.0, 0.2])),
-    of(Other, N, coat(Skin::Zinc), ("zamak", "Zinc Zamak 3, die cast", [6.7, 86e3, 0.25, 210.0, 110.0, 27.0, 0.41, 50.0, 0.1])),
-    of(Other, N, ALU, ("az31", "Magnesium AZ31B",              [1.77, 45e3, 0.29, 150.0, 100.0, 26.0, 0.99, 100.0, 0.1])),
-    of(Other, N, STEEL, ("in718", "Inconel 718, aged",         [8.19, 200e3, 0.29, 1100.0, 11.4, 13.0, 0.435, 500.0, 0.3])),
-    of(Printed, Care::Prints, WHITE, ("petg", "PETG, printed", [1.27, 2100.0, 0.38, 47.0, 0.2, 68.0, 1.2, 60.0, 0.9])),
-    of(Printed, Care::Prints, WHITE, ("pla", "PLA, printed",   [1.24, 2852.0, 0.35, 38.1, 0.13, 68.0, 1.8, 50.0, 0.9])),
-    of(Printed, Care::Prints, WHITE, ("abs", "ABS, printed",   [1.04, 2030.0, 0.37, 29.3, 0.17, 90.0, 1.4, 70.0, 0.9])),
-    of(Printed, Care::Prints, WHITE, ("asa", "ASA, printed",   [1.13, 2379.0, 0.37, 43.8, 0.17, 95.0, 1.3, 75.0, 0.9])),
-    of(Printed, Care::Prints, dyed(Skin::Matte, Tint::Grey), ("pa12", "Nylon PA12, printed", [1.01, 1700.0, 0.39, 48.0, 0.2, 111.0, 1.6, 50.0, 0.9])),
-    of(Printed, Care::Prints, WHITE, ("pc", "Polycarbonate, printed", [1.19, 2200.0, 0.38, 53.0, 0.2, 68.0, 1.2, 90.0, 0.9])),
-    of(Printed, Care::Soft, dyed(Skin::Printed, Tint::Black), ("tpu", "TPU 95A, printed", [1.22, 67.0, 0.45, 8.6, 0.2, 150.0, 1.6, 60.0, 0.9])),
-    of(Printed, Care::Brittle, dyed(Skin::Clear, Tint::White), ("resin", "Clear resin, printed", [1.18, 2800.0, 0.38, 65.0, 0.2, 80.0, 1.4, 45.0, 0.9])),
-    of(Plastic, N, PLAIN, ("pom", "POM-C (acetal)",            [1.41, 2800.0, 0.38, 67.0, 0.39, 130.0, 1.4, 80.0, 0.9])),
-    of(Plastic, N, PLAIN, ("pa6", "Nylon PA6",                 [1.14, 3300.0, 0.39, 78.0, 0.37, 120.0, 1.6, 70.0, 0.9])),
-    of(Plastic, N, dyed(Skin::Matte, Tint::White), ("absm", "ABS",  [1.04, 1700.0, 0.37, 37.0, 0.17, 90.0, 1.4, 70.0, 0.9])),
-    of(Plastic, N, dyed(Skin::Clear, Tint::White), ("pcm", "Polycarbonate", [1.19, 2200.0, 0.38, 66.0, 0.2, 68.0, 1.2, 100.0, 0.9])),
-    of(Plastic, Care::Brittle, dyed(Skin::Clear, Tint::White), ("pmma", "Acrylic (PMMA)", [1.2, 3200.0, 0.38, 71.0, 0.19, 76.0, 1.26, 65.0, 0.9])),
-    of(Plastic, N, Wear::Paint([0xb4, 0x9c, 0x7c]), ("peek", "PEEK", [1.31, 4200.0, 0.38, 116.0, 0.27, 50.0, 1.1, 140.0, 0.9])),
-    of(Plastic, N, PLAIN, ("pp", "Polypropylene (PP)",         [0.91, 1600.0, 0.42, 30.0, 0.22, 170.0, 1.7, 60.0, 0.9])),
-    of(Plastic, N, PLAIN, ("hdpe", "Polyethylene (HDPE)",      [0.96, 1000.0, 0.42, 24.0, 0.4, 170.0, 1.9, 50.0, 0.9])),
-    of(Plastic, N, PLAIN, ("ptfe", "PTFE",                     [2.15, 700.0, 0.42, 22.0, 0.20, 130.0, 1.0, 100.0, 0.9])),
-    of(Plastic, N, dyed(Skin::Matte, Tint::Grey), ("pvc", "PVC, rigid", [1.4, 3700.0, 0.4, 47.0, 0.17, 70.0, 1.0, 50.0, 0.9])),
-    of(Plastic, Care::Soft, PLAIN, ("silicone", "Silicone rubber", [1.15, 5.0, 0.47, 5.0, 0.2, 270.0, 1.2, 180.0, 0.9])),
-    of(Glass, Care::Brittle, coat(Skin::Glass), ("glass", "Glass", [2.5, 70e3, 0.23, 41.0, 1.0, 9.0, 0.8, 300.0, 0.9])),
-    of(Glass, Care::Grain, coat(Skin::Carbon), ("cfrp", "Carbon fibre, woven", [1.6, 70e3, 0.1, 600.0, 1.0, 2.1, 1.0, 80.0, 0.9])),
-    of(Wood, Care::Grain, coat(Skin::Oak), ("oak", "Oak",      [0.75, 12.3e3, 0.35, 105.0, 0.19, 5.0, 1.6, 100.0, 0.9])),
-    of(Wood, Care::Grain, coat(Skin::Walnut), ("walnut", "Walnut", [0.55, 11.6e3, 0.35, 101.0, 0.15, 5.0, 1.6, 100.0, 0.9])),
-    of(Wood, Care::Grain, Wear::Paint([0xd3, 0xb8, 0x8c]), ("plywood", "Plywood", [0.6, 8.5e3, 0.3, 34.0, 0.13, 6.0, 1.4, 80.0, 0.9])),
-    of(Wood, N, Wear::Paint([0xa8, 0x86, 0x5f]), ("mdf", "MDF", [0.75, 3.6e3, 0.25, 36.0, 0.13, 10.0, 1.4, 80.0, 0.9])),
-    of(Board, N, Wear::Paint([0x59, 0x9d, 0x84]), ("fr4", "Circuit board, FR4", [1.9, 22e3, 0.17, 300.0, 0.4, 14.0, 1.1, 130.0, 0.9])),
+    of(Aluminium, N, ALU, ("al6061", word!("Aluminium 6061-T6"),      [2.70, 69e3, 0.33, 276.0, 167.0, 23.6, 0.896, 100.0, 0.1])),
+    of(Aluminium, N, ALU, ("al7075", word!("Aluminium 7075-T6"),      [2.81, 71.7e3, 0.33, 503.0, 130.0, 23.4, 0.96, 100.0, 0.1])),
+    of(Aluminium, N, ALU, ("al6082", word!("Aluminium 6082-T6"),      [2.70, 69e3, 0.33, 270.0, 160.0, 23.0, 0.90, 100.0, 0.1])),
+    of(Aluminium, N, ALU, ("al5083", word!("Aluminium 5083-H111"),    [2.66, 68e3, 0.33, 150.0, 120.0, 24.0, 0.90, 65.0, 0.1])),
+    of(Aluminium, N, ALU, ("al2024", word!("Aluminium 2024-T3"),      [2.78, 71e3, 0.33, 320.0, 120.0, 23.0, 0.88, 100.0, 0.1])),
+    of(Aluminium, N, ALU, ("a380", word!("Aluminium A380, die cast"), [2.68, 73e3, 0.33, 160.0, 96.0, 22.0, 0.87, 100.0, 0.1])),
+    of(Steel, N, STEEL, ("steel", word!("Steel S355"),                [7.85, 210e3, 0.3, 355.0, 53.0, 12.0, 0.44, 200.0, 0.3])),
+    of(Steel, N, STEEL, ("s235", word!("Steel S235"),                 [7.85, 210e3, 0.3, 235.0, 49.0, 12.0, 0.47, 200.0, 0.3])),
+    of(Steel, N, STEEL, ("c45", word!("Steel C45"),                   [7.85, 210e3, 0.3, 310.0, 48.0, 12.0, 0.47, 200.0, 0.3])),
+    of(Steel, N, STEEL, ("42crmo4", word!("Steel 42CrMo4, hardened"), [7.85, 210e3, 0.29, 760.0, 46.0, 13.0, 0.47, 200.0, 0.3])),
+    of(Stainless, N, STEEL, ("inox", word!("Stainless 304"),          [8.0, 193e3, 0.29, 215.0, 15.0, 16.0, 0.5, 60.0, 0.3])),
+    of(Stainless, N, STEEL, ("316l", word!("Stainless 316L"),         [8.0, 200e3, 0.28, 190.0, 15.0, 16.0, 0.47, 60.0, 0.3])),
+    of(Stainless, N, STEEL, ("430", word!("Stainless 430"),           [7.70, 200e3, 0.28, 260.0, 25.0, 10.0, 0.48, 200.0, 0.3])),
+    of(Stainless, N, STEEL, ("17-4", word!("Stainless 17-4 PH, H900"), [7.75, 190e3, 0.28, 1250.0, 17.0, 11.0, 0.48, 250.0, 0.3])),
+    of(Iron, Care::Brittle, coat(Skin::Iron), ("iron", word!("Cast iron GJL-250"), [7.2, 110e3, 0.26, 250.0, 46.0, 11.0, 0.49, 200.0, 0.6])),
+    of(Iron, N, coat(Skin::Iron), ("gjs400", word!("Ductile iron GJS-400"), [7.1, 169e3, 0.275, 250.0, 36.0, 12.5, 0.515, 200.0, 0.6])),
+    of(Copper, N, coat(Skin::Brass), ("brass", word!("Brass CW603N"),  [8.49, 100e3, 0.31, 140.0, 120.0, 21.0, 0.38, 100.0, 0.1])),
+    of(Copper, N, coat(Skin::Copper), ("copper", word!("Copper"),      [8.94, 120e3, 0.34, 69.0, 390.0, 17.0, 0.39, 100.0, 0.1])),
+    of(Copper, N, coat(Skin::Bronze), ("bronze", word!("Bronze CW451K"), [8.86, 110e3, 0.34, 130.0, 77.0, 18.0, 0.38, 100.0, 0.1])),
+    of(Titanium, N, coat(Skin::Titanium), ("ti2", word!("Titanium grade 2"), [4.51, 110e3, 0.32, 360.0, 22.0, 9.0, 0.54, 100.0, 0.2])),
+    of(Titanium, N, coat(Skin::Titanium), ("ti64", word!("Titanium Ti-6Al-4V"), [4.43, 110e3, 0.32, 910.0, 6.8, 8.9, 0.56, 200.0, 0.2])),
+    of(Other, N, coat(Skin::Zinc), ("zamak", word!("Zinc Zamak 3, die cast"), [6.7, 86e3, 0.25, 210.0, 110.0, 27.0, 0.41, 50.0, 0.1])),
+    of(Other, N, ALU, ("az31", word!("Magnesium AZ31B"),              [1.77, 45e3, 0.29, 150.0, 100.0, 26.0, 0.99, 100.0, 0.1])),
+    of(Other, N, STEEL, ("in718", word!("Inconel 718, aged"),         [8.19, 200e3, 0.29, 1100.0, 11.4, 13.0, 0.435, 500.0, 0.3])),
+    of(Printed, Care::Prints, WHITE, ("petg", word!("PETG, printed"), [1.27, 2100.0, 0.38, 47.0, 0.2, 68.0, 1.2, 60.0, 0.9])),
+    of(Printed, Care::Prints, WHITE, ("pla", word!("PLA, printed"),   [1.24, 2852.0, 0.35, 38.1, 0.13, 68.0, 1.8, 50.0, 0.9])),
+    of(Printed, Care::Prints, WHITE, ("abs", word!("ABS, printed"),   [1.04, 2030.0, 0.37, 29.3, 0.17, 90.0, 1.4, 70.0, 0.9])),
+    of(Printed, Care::Prints, WHITE, ("asa", word!("ASA, printed"),   [1.13, 2379.0, 0.37, 43.8, 0.17, 95.0, 1.3, 75.0, 0.9])),
+    of(Printed, Care::Prints, dyed(Skin::Matte, Tint::Grey), ("pa12", word!("Nylon PA12, printed"), [1.01, 1700.0, 0.39, 48.0, 0.2, 111.0, 1.6, 50.0, 0.9])),
+    of(Printed, Care::Prints, WHITE, ("pc", word!("Polycarbonate, printed"), [1.19, 2200.0, 0.38, 53.0, 0.2, 68.0, 1.2, 90.0, 0.9])),
+    of(Printed, Care::Soft, dyed(Skin::Printed, Tint::Black), ("tpu", word!("TPU 95A, printed"), [1.22, 67.0, 0.45, 8.6, 0.2, 150.0, 1.6, 60.0, 0.9])),
+    of(Printed, Care::Brittle, dyed(Skin::Clear, Tint::White), ("resin", word!("Clear resin, printed"), [1.18, 2800.0, 0.38, 65.0, 0.2, 80.0, 1.4, 45.0, 0.9])),
+    of(Plastic, N, PLAIN, ("pom", word!("POM-C (acetal)"),            [1.41, 2800.0, 0.38, 67.0, 0.39, 130.0, 1.4, 80.0, 0.9])),
+    of(Plastic, N, PLAIN, ("pa6", word!("Nylon PA6"),                 [1.14, 3300.0, 0.39, 78.0, 0.37, 120.0, 1.6, 70.0, 0.9])),
+    of(Plastic, N, dyed(Skin::Matte, Tint::White), ("absm", word!("ABS"),  [1.04, 1700.0, 0.37, 37.0, 0.17, 90.0, 1.4, 70.0, 0.9])),
+    of(Plastic, N, dyed(Skin::Clear, Tint::White), ("pcm", word!("Polycarbonate"), [1.19, 2200.0, 0.38, 66.0, 0.2, 68.0, 1.2, 100.0, 0.9])),
+    of(Plastic, Care::Brittle, dyed(Skin::Clear, Tint::White), ("pmma", word!("Acrylic (PMMA)"), [1.2, 3200.0, 0.38, 71.0, 0.19, 76.0, 1.26, 65.0, 0.9])),
+    of(Plastic, N, Wear::Paint([0xb4, 0x9c, 0x7c]), ("peek", word!("PEEK"), [1.31, 4200.0, 0.38, 116.0, 0.27, 50.0, 1.1, 140.0, 0.9])),
+    of(Plastic, N, PLAIN, ("pp", word!("Polypropylene (PP)"),         [0.91, 1600.0, 0.42, 30.0, 0.22, 170.0, 1.7, 60.0, 0.9])),
+    of(Plastic, N, PLAIN, ("hdpe", word!("Polyethylene (HDPE)"),      [0.96, 1000.0, 0.42, 24.0, 0.4, 170.0, 1.9, 50.0, 0.9])),
+    of(Plastic, N, PLAIN, ("ptfe", word!("PTFE"),                     [2.15, 700.0, 0.42, 22.0, 0.20, 130.0, 1.0, 100.0, 0.9])),
+    of(Plastic, N, dyed(Skin::Matte, Tint::Grey), ("pvc", word!("PVC, rigid"), [1.4, 3700.0, 0.4, 47.0, 0.17, 70.0, 1.0, 50.0, 0.9])),
+    of(Plastic, Care::Soft, PLAIN, ("silicone", word!("Silicone rubber"), [1.15, 5.0, 0.47, 5.0, 0.2, 270.0, 1.2, 180.0, 0.9])),
+    of(Glass, Care::Brittle, coat(Skin::Glass), ("glass", word!("Glass"), [2.5, 70e3, 0.23, 41.0, 1.0, 9.0, 0.8, 300.0, 0.9])),
+    of(Glass, Care::Grain, coat(Skin::Carbon), ("cfrp", word!("Carbon fibre, woven"), [1.6, 70e3, 0.1, 600.0, 1.0, 2.1, 1.0, 80.0, 0.9])),
+    of(Wood, Care::Grain, coat(Skin::Oak), ("oak", word!("Oak"),      [0.75, 12.3e3, 0.35, 105.0, 0.19, 5.0, 1.6, 100.0, 0.9])),
+    of(Wood, Care::Grain, coat(Skin::Walnut), ("walnut", word!("Walnut"), [0.55, 11.6e3, 0.35, 101.0, 0.15, 5.0, 1.6, 100.0, 0.9])),
+    of(Wood, Care::Grain, Wear::Paint([0xd3, 0xb8, 0x8c]), ("plywood", word!("Plywood"), [0.6, 8.5e3, 0.3, 34.0, 0.13, 6.0, 1.4, 80.0, 0.9])),
+    of(Wood, N, Wear::Paint([0xa8, 0x86, 0x5f]), ("mdf", word!("MDF"), [0.75, 3.6e3, 0.25, 36.0, 0.13, 10.0, 1.4, 80.0, 0.9])),
+    of(Board, N, Wear::Paint([0x59, 0x9d, 0x84]), ("fr4", word!("Circuit board, FR4"), [1.9, 22e3, 0.17, 300.0, 0.4, 14.0, 1.1, 130.0, 0.9])),
     ]
 };
 /// Chips, sockets and all else on a board, taken together. Nobody chooses it for a part.
-const ELECTRONICS: Material = of(Group::Board, Care::None, dyed(Skin::Matte, Tint::Grey), ("electronics", "Electronics", [1.8, 15e3, 0.3, 60.0, 1.0, 10.0, 0.9, 85.0, 0.9]));
+const ELECTRONICS: Material = of(Group::Board, Care::None, dyed(Skin::Matte, Tint::Grey), ("electronics", word!("Electronics"), [1.8, 15e3, 0.3, 60.0, 1.0, 10.0, 0.9, 85.0, 0.9]));
 /// A file came without a material, and nobody has chosen one yet. It weighs nothing, for a made-up weight would look like a real one.
-pub const UNKNOWN: Material = of(Group::Other, Care::None, coat(Skin::Blasted), ("unknown", "Not chosen yet", [0.0; 9]));
+pub const UNKNOWN: Material = of(Group::Other, Care::None, coat(Skin::Blasted), ("unknown", word!("Not chosen yet"), [0.0; 9]));
 /// The ones that programs before version 13 of the file know.
 const FIRST: [&str; 8] = ["al6061", "al7075", "steel", "inox", "petg", "pa12", "fr4", "electronics"];
 /// Whether it says from where some of its numbers are, which programs before version 40 of the file can't read.
@@ -216,22 +217,22 @@ impl Material {
     }
     /// What a workshop has to do for this look, in words for a drawing or an order. Nothing where it only is a colour on the screen, where the
     /// material looks like that by itself, or where it can't have it.
-    pub fn finish(&self, w: Option<Wear>) -> Option<String> {
+    pub fn finish(&self, w: Option<Wear>) -> Option<Said> {
         let Some(Wear::Coat(c)) = w else { return None };
         if !self.fits().contains(&c.skin) || self.look == Wear::Coat(c) && self.group != Group::Aluminium { return None; }
-        let t = c.tint.called();
+        let t = Word(c.tint.called());
         Some(match c.skin {
-            Skin::Blasted => "blasted".into(), Skin::Brushed => "brushed".into(), Skin::Polished => "polished".into(),
-            Skin::Black => "black anodised".into(), Skin::Blue => "blue anodised".into(), Skin::Orange => "orange anodised".into(), Skin::Natural => "natural anodised".into(),
-            Skin::Oxide => "blackened".into(), Skin::Zinc if self.group == Group::Steel => "zinc-plated".into(), Skin::Chrome => "chrome-plated".into(), Skin::Gold => "gold-plated".into(),
-            Skin::Paint => format!("painted {t}"), Skin::Powder => format!("powder-coated {t}"), Skin::Frosted => "frosted".into(),
-            Skin::Matte | Skin::Glossy | Skin::Printed if self.plastic() => t.into(),
-            Skin::Clear => format!("clear, {t}"),
+            Skin::Blasted => say!("blasted"), Skin::Brushed => say!("brushed"), Skin::Polished => say!("polished"),
+            Skin::Black => say!("black anodised"), Skin::Blue => say!("blue anodised"), Skin::Orange => say!("orange anodised"), Skin::Natural => say!("natural anodised"),
+            Skin::Oxide => say!("blackened"), Skin::Zinc if self.group == Group::Steel => say!("zinc-plated"), Skin::Chrome => say!("chrome-plated"), Skin::Gold => say!("gold-plated"),
+            Skin::Paint => say!("painted {t}"), Skin::Powder => say!("powder-coated {t}"), Skin::Frosted => say!("frosted"),
+            Skin::Matte | Skin::Glossy | Skin::Printed if self.plastic() => Said::known(t.0),
+            Skin::Clear => say!("clear, {t}"),
             _ => return None,
         })
     }
     /// The name with the finish, as it stands on a drawing: "Aluminium 6061-T6, black anodised".
-    pub fn finished(&self, w: Option<Wear>) -> String { self.finish(w).map_or_else(|| self.name.into(), |f| format!("{}, {f}", self.name)) }
+    pub fn finished(&self, w: Option<Wear>) -> String { self.finish(w).map_or_else(|| self.name.into(), |f| plain!("{}, {}", self.name, f.english())) }
 }
 
 /// The numbers of a material that can be set.
@@ -240,12 +241,12 @@ pub enum Amount { Density, Stiffness, Poisson, Yields, Leads, Grows, Stores, Sof
 impl Amount {
     pub const ALL: [Amount; 8] = [Amount::Density, Amount::Yields, Amount::Stiffness, Amount::Poisson, Amount::Leads, Amount::Grows, Amount::Stores, Amount::Softens];
     /// What it is called, its unit, and what it is for.
-    pub fn says(self) -> (&'static str, &'static str, &'static str) {
+    pub fn says(self) -> (Said, &'static str, Said) {
         match self {
-            Amount::Density => ("Density", "g/cm³", "How heavy it is"), Amount::Yields => ("Strength", "MPa", "The stress from which it stays bent, or breaks if it doesn't bend first"),
-            Amount::Stiffness => ("Stiffness", "MPa", "Young's modulus: how hard it is to bend"), Amount::Poisson => ("Thinning", "", "Poisson's ratio: how much thinner it gets when it is pulled longer"),
-            Amount::Leads => ("Leads heat", "W/mK", "Thermal conductivity"), Amount::Grows => ("Grows", "µm/mK", "How much longer it gets when it is warm"),
-            Amount::Stores => ("Stores heat", "J/gK", "Heat capacity: what it takes to warm it"), Amount::Softens => ("Softens at", "°C", "From here on it is noticeably weaker"),
+            Amount::Density => (say!("Density"), "g/cm³", say!("How heavy it is")), Amount::Yields => (say!("Strength"), code("MPa"), say!("The stress from which it stays bent, or breaks if it doesn't bend first")),
+            Amount::Stiffness => (say!("Stiffness"), code("MPa"), say!("Young's modulus: how hard it is to bend")), Amount::Poisson => (say!("Thinning"), "", say!("Poisson's ratio: how much thinner it gets when it is pulled longer")),
+            Amount::Leads => (say!("Leads heat"), "W/mK", say!("Thermal conductivity")), Amount::Grows => (say!("Grows"), "µm/mK", say!("How much longer it gets when it is warm")),
+            Amount::Stores => (say!("Stores heat"), "J/gK", say!("Heat capacity: what it takes to warm it")), Amount::Softens => (say!("Softens at"), "°C", say!("From here on it is noticeably weaker")),
         }
     }
     pub fn range(self) -> (f64, f64) {

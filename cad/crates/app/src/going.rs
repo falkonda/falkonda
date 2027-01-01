@@ -1,5 +1,6 @@
 //! What takes time, shown as it is. A bar is full only when the work is finished. If nobody knows how much is left, a line
 //! moves, with what is done now and for how long. What is told about it stays until it is over.
+use ecad_say::{Said, say};
 use crate::app::{App, Sheet};
 use crate::kit::El;
 use crate::theme::T;
@@ -19,7 +20,7 @@ const BEAT: f64 = 40.0;
 const ALMOST: f32 = 0.97;
 
 /// Work beside the window that has a name. It is over when the other end is gone, also after a crash.
-struct Long { text: String, since: f64, holds: Weak<()> }
+struct Long { text: Said, since: f64, holds: Weak<()> }
 #[derive(Default)]
 pub struct Going { long: Vec<Long>, /** What each display shows now, and since when. */ spans: Vec<(&'static str, u64, f64)>, drawn: f64 }
 
@@ -29,13 +30,13 @@ pub enum Phase { Ready, Light, Noise, Film, Write }
 
 impl App {
     /// Says what is done now, for as long as somebody holds what this gives back.
-    pub fn long(&mut self, text: String) -> Arc<()> {
+    pub fn long(&mut self, text: Said) -> Arc<()> {
         let mine = Arc::new(());
-        self.going.long.push(Long { text, since: self.clock, holds: Arc::downgrade(&mine) });
+        self.going.long.push(Long { text: Said::from(text), since: self.clock, holds: Arc::downgrade(&mine) });
         mine
     }
     /// The longest work beside the window, and how long it has taken.
-    pub fn longest(&self) -> Option<(&str, f64)> { self.going.long.iter().map(|l| (l.text.as_str(), self.clock - l.since)).find(|l| l.1 >= PATIENCE) }
+    pub fn longest(&self) -> Option<(&Said, f64)> { self.going.long.iter().map(|l| (&l.text, self.clock - l.since)).find(|l| l.1 >= PATIENCE) }
     /// How long a display has shown what it shows now.
     pub fn been(&self, what: &str) -> f64 { self.going.spans.iter().find(|s| s.0 == what).map_or(0.0, |s| self.clock - s.2) }
     /// The displays with a moving line, and what each is at.
@@ -74,9 +75,9 @@ pub fn open_end(g: Option<&Progress>) -> Option<u64> {
 /// All of a new version is here; what comes now cannot be measured.
 pub fn here(share: f32) -> bool { share >= 0.995 }
 /// "12 s so far" once it has taken long enough to wonder.
-pub fn took(ms: f64) -> Option<String> { (ms >= 2000.0).then(|| format!("{} so far", lasts(Duration::from_secs_f64((ms / 1000.0).floor())))) }
+pub fn took(ms: f64) -> Option<Said> { (ms >= 2000.0).then(|| say!("{} so far", lasts(Duration::from_secs_f64((ms / 1000.0).floor())))) }
 /// The same behind other words.
-pub fn so_far(ms: f64) -> String { took(ms).map_or(String::new(), |s| format!(", {s}")) }
+pub fn so_far(what: &Said, ms: f64) -> Said { took(ms).map_or_else(|| what.clone(), |s| say!("{what}, {s}")) }
 
 /// How far something is: `share` is done, and in the rest a light moves if it is not known when that comes.
 pub fn bar(a: &App, share: Option<f32>, moves: bool, back: Color, front: Color) -> El {

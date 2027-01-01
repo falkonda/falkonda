@@ -3,6 +3,7 @@
 //!
 //! Other programs let a sketch look in any direction; a sketch of the part always stands upright in its plane. So everything is
 //! turned, and mirrored where the two look at the plane from opposite sides.
+use ecad_say::word;
 use crate::sums::{Said, Sums};
 use app_sketch::{Added, Ask, Axis, ConId, ConKind as K, EntityId, Exact, Piece, Point2, PointId, Sketch, Span};
 use cadmpeg_ir::CadIr;
@@ -67,7 +68,7 @@ pub fn draw(ir: &CadIr, id: &SketchId, turn: Turn, sums: &Sums) -> Drawn {
     }
     for e in &all {
         let help = e.construction == Some(true) || e.centerline == Some(true);
-        let Some(c) = curve(&e.definition) else { missing.push("a curve without a shape"); continue };
+        let Some(c) = curve(&e.definition) else { missing.push(word!("a curve without a shape")); continue };
         let made = match c {
             PlanarCurve::Point(_) => continue,
             PlanarCurve::Line { start, end } => {
@@ -83,7 +84,7 @@ pub fn draw(ir: &CadIr, id: &SketchId, turn: Turn, sums: &Sums) -> Drawn {
                 let (Some(c), Some(a), Some(b)) = (pen.end(&e.id, [2, 2], c), pen.end(&e.id, [0, 1], a), pen.end(&e.id, [1, 0], b)) else { continue };
                 if pen.turn.mirrors() { pen.s.arc(c, b, a) } else { pen.s.arc(c, a, b) }
             }
-            PlanarCurve::InfiniteLine { .. } => { missing.push("a line without ends"); continue }
+            PlanarCurve::InfiniteLine { .. } => { missing.push(word!("a line without ends")); continue }
             c @ (PlanarCurve::Ellipse { .. } | PlanarCurve::Nurbs(_) | PlanarCurve::Parabola { .. } | PlanarCurve::Hyperbola { .. }) => match free(c, &pen.turn) {
                 Some(g) => {
                     let Piece::Free(f) = g.piece() else { continue };
@@ -94,9 +95,9 @@ pub fn draw(ir: &CadIr, id: &SketchId, turn: Turn, sums: &Sums) -> Drawn {
                     };
                     made.map(|m| m.ents[0])
                 }
-                None => { missing.push(if matches!(c, PlanarCurve::Nurbs(_)) { "a spline" } else { "a conic without ends" }); continue }
+                None => { missing.push(if matches!(c, PlanarCurve::Nurbs(_)) { word!("a spline") } else { word!("a conic without ends") }); continue }
             },
-            PlanarCurve::Spatial(_) => { missing.push("a curve in space"); continue }
+            PlanarCurve::Spatial(_) => { missing.push(word!("a curve in space")); continue }
         };
         match made {
             Ok(n) => {
@@ -105,7 +106,7 @@ pub fn draw(ir: &CadIr, id: &SketchId, turn: Turn, sums: &Sums) -> Drawn {
                 if let EntityDefinition::Defined { form, .. } = &e.definition && matches!(**form, EntityForm::Derived(_)) { for p in pen.s.entity(n).into_iter().flat_map(|e| e.points()).collect::<Vec<_>>() { pen.s.set_fixed(p, true); } }
                 pen.lines.insert(e.id.clone(), n);
             }
-            Err(_) => missing.push(if matches!(c, PlanarCurve::Line { .. } | PlanarCurve::Circle { .. } | PlanarCurve::Arc { .. }) { "a line without length" } else { "a curve that is only a point" }),
+            Err(_) => missing.push(if matches!(c, PlanarCurve::Line { .. } | PlanarCurve::Circle { .. } | PlanarCurve::Arc { .. }) { word!("a line without length") } else { word!("a curve that is only a point") }),
         }
     }
     pen.ellipses(&all);

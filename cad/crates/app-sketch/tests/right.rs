@@ -73,7 +73,7 @@ end
 ").unwrap();
     let before = s.clone();
     let e = s.add(K::Concentric(EntityId::new(3), EntityId::new(5))).unwrap_err();
-    assert!(e.why.ends_with("The line would shrink to nothing."), "{e}");
+    assert!(e.why.ends_with("The line would shrink to nothing."), "{e:?}");
     assert_eq!(s, before);
 }
 
@@ -149,7 +149,7 @@ fn only_one_gives_way() {
         // with the large one held there is no way, and that is what is in the way
         let d = holds(s.add(K::Rad(large).value(27.0)));
         let e = s.set(k, 98.0).unwrap_err();
-        assert_eq!((e.clash.as_slice(), e.why.as_str()), ([d].as_slice(), "This does not fit with radius 27. The circle would shrink to nothing."));
+        assert_eq!((e.clash.as_slice(), e.why.english()), ([d].as_slice(), "This does not fit with radius 27. The circle would shrink to nothing."));
     }
 }
 

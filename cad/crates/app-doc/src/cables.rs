@@ -1,5 +1,6 @@
 //! Cables, bundles of wires, hoses and pipes of an assembly. Here is only what somebody asked for: where one begins and ends, by what it is
 //! held on its way, how thick it is and how much it may bend. How it runs follows from that and from everything around it, see `app-cable`.
+use ecad_say::{word};
 use crate::assembly::Grip;
 use crate::{choice, record};
 use app_joint::Vec3;
@@ -10,7 +11,7 @@ choice! {
 }
 impl Sort {
     pub const ALL: [Self; 4] = [Self::Cable, Self::Bundle, Self::Hose, Self::Pipe];
-    pub fn name(&self) -> &'static str { match self { Self::Cable => "Cable", Self::Bundle => "Bundle", Self::Hose => "Hose", Self::Pipe => "Pipe" } }
+    pub fn name(&self) -> &'static str { match self { Self::Cable => word!("Cable"), Self::Bundle => word!("Bundle"), Self::Hose => word!("Hose"), Self::Pipe => word!("Pipe") } }
     /// It has wires in it.
     pub fn wired(&self) -> bool { matches!(self, Self::Cable | Self::Bundle) }
 }
@@ -102,7 +103,7 @@ impl Cable {
 /// The colours of wires: letters of IEC 60757, the name, and how it looks.
 pub const COLORS: [(&str, &str, [u8; 3]); 13] = [
     ("BK", "black", [24, 24, 26]), ("RD", "red", [204, 38, 32]), ("YE", "yellow", [236, 198, 44]), ("GN", "green", [52, 148, 84]), ("BU", "blue", [48, 106, 190]), ("WH", "white", [230, 230, 224]), ("OG", "orange", [224, 120, 36]),
-    ("VT", "violet", [128, 86, 158]), ("BN", "brown", [108, 66, 38]), ("GY", "grey", [140, 142, 148]), ("PK", "pink", [234, 152, 172]), ("TQ", "turquoise", [52, 172, 172]), ("GNYE", "green with yellow", [120, 172, 60]),
+    ("VT", "violet", [128, 86, 158]), ("BN", "brown", [108, 66, 38]), ("GY", "grey", [140, 142, 148]), ("PK", "pink", [234, 152, 172]), ("TQ", "turquoise", [52, 172, 172]), ("GNYE", word!("green with yellow"), [120, 172, 60]),
 ];
 /// How a wire looks, by its letters. The stripe of one with two colours is left out.
 pub fn looks(code: &str) -> [u8; 3] {

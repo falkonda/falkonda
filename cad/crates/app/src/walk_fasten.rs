@@ -54,7 +54,7 @@ impl Desk {
     }
     fn it(&self) -> &Asm { self.app().asm().expect("no assembly is open") }
     /// The standard parts in it, sorted.
-    fn screws(&self) -> Vec<String> { let mut l: Vec<String> = self.it().doc.mech.components().iter().filter_map(|c| { let n = self.app().norm_of(c.id)?; let s = n.short(n.len.0.parse().ok()); assert!(c.name.starts_with(&s), "{} is called {}", s, c.name); Some(s) }).collect(); l.sort(); l }
+    fn screws(&self) -> Vec<String> { let mut l: Vec<String> = self.it().doc.mech.components().iter().filter_map(|c| { let n = self.app().norm_of(c.id)?; let s = n.short(n.len.0.parse().ok()); assert!(c.name.starts_with(s.english()), "{} is called {}", s.english(), c.name); Some(String::from(s)) }).collect(); l.sort(); l }
     fn first_screw(&self) -> CompId { self.it().doc.mech.components().iter().map(|c| c.id).find(|c| self.app().norm_of(*c).is_some_and(|n: &Norm| n.family().unwrap().group == app_doc::norms::Group::Screws)).unwrap() }
     fn spot_at(&mut self, x: f64, y: f64, z: f64) -> &mut Self { let p = self.on(x, y, z); self.go(&format!("move {0} {1}; click {0} {1}; wait 3500", p.x, p.y)) }
 }
@@ -66,7 +66,7 @@ fn one_click_fills_them_all() {
         (15.0, vec![hole(Fit::Thread, "M5", Head::None, &four), hole(Fit::Clear, "M4", Head::None, &[(0.0, 10.0)]), hole(Fit::Clear, "M3", Head::None, &[(8.0, 0.0)])]),
         (8.0, vec![hole(Fit::Clear, "M5", Head::Sunk, &four), hole(Fit::Clear, "M4", Head::Cone, &[(0.0, 10.0)])]),
     ]);
-    assert!(d.says("5 screw holes are empty"), "{:?}", d.it().fast.empty.iter().map(|e| (e.sure, e.plan.as_ref().map(|p| p.say.clone()))).collect::<Vec<_>>());
+    assert!(d.says("5 screw holes are empty"), "{:?}", d.it().fast.empty.iter().map(|e| (e.sure, e.plan.as_ref().map(|p| p.say()))).collect::<Vec<_>>());
     d.go("key F; wait 1000");
     assert!(d.says("Fill 5 holes") && d.says("Through one part only"), "{}", d.told());
     d.go("click Fill 5 holes; wait 2500");

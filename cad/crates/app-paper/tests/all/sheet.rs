@@ -229,7 +229,7 @@ fn a_damaged_text_is_refused_in_words() {
             let i = (rnd.next() * u.len() as f64) as usize % u.len();
             match (rnd.next() * 4.0) as u32 { 0 => { u.remove(i); } 1 => u.insert(i, ['9', '-', ' ', '"', '\\', 'e', '\n'][(rnd.next() * 7.0) as usize % 7]), 2 => u.truncate(i + 1), _ => { let j = (rnd.next() * u.len() as f64) as usize % u.len(); u.swap(i, j); } }
         }
-        match Sheet::from_text(&u.into_iter().collect::<String>()) { Ok(p) => { read += 1; assert_eq!(Sheet::from_text(&p.to_text()).unwrap(), p); } Err(e) => { refused += 1; assert!(e.ends_with('.')); } }
+        match Sheet::from_text(&u.into_iter().collect::<String>()) { Ok(p) => { read += 1; assert_eq!(Sheet::from_text(&p.to_text()).unwrap(), p); } Err(e) => { refused += 1; assert!(e.ends_with(".")); } }
     }
     assert!(read > 50 && refused > 50, "{read} {refused}");
 }

@@ -36,6 +36,8 @@ mends much with one click: [Can it be made?](can-it-be-made.md). Whether the par
 
 ## Are surfaces smooth?
 
+![Lines of light run over the joins](images/tools/reflection.webp)
+
 The button **How it looks** below the cube has four checks. They stand in **All tools** too, and `Esc` ends them.
 
 - **Zebra stripes** break at a corner and have a kink where only the direction is equal.
@@ -45,7 +47,7 @@ The button **How it looks** below the cube has four checks. They stand in **All 
   blue ones are smooth, orange ones are corners, and red ones have a gap. The worst places get a red dot.
 
 Click an edge while **Edge joins** is on, and its numbers stand at the right. With **Measure** click two open edges of different surfaces. The numbers
-come from the surfaces themselves, not from the triangles on the screen. An edge counts as **Same bend** below 0.001 mm, 0.05° and 1 %.
+come from the surfaces themselves, not from the triangles on the screen. An edge counts as continuous in **Curvature** below 0.001 mm, 0.05° and 1 %.
 
 ## What it is made of
 

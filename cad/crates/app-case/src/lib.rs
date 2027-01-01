@@ -14,6 +14,7 @@ pub use order::{Move, Order, along_now, order};
 use app_doc::case::{Board, Case, Hold, Kind, Look, Mouth, Peg, Thing, Way};
 use app_doc::tables::{SCREWS, Screw};
 use app_doc::{Key, Values};
+use ecad_say::{Said, say};
 
 /// The least material that stays: in front of a plug, and between two openings before they become one.
 const WEB: f64 = 0.8;
@@ -35,12 +36,24 @@ const BUTTON: f64 = 4.0;
 const DRIVER: f64 = 3.6;
 /// The numbers with the range they may have.
 pub const RANGE: [(&str, f64, f64); 14] = [("gap", 0.2, 20.0), ("wall", 0.4, 10.0), ("floor", 0.4, 10.0), ("lid", 0.6, 10.0), ("below", 0.0, 50.0), ("above", 0.0, 80.0), ("corner", 0.5, 50.0), ("room", 0.0, 5.0), ("post", 3.0, 20.0), ("light", 0.5, 12.0), ("wide", 5.0, 1000.0), ("deep", 5.0, 1000.0), ("high", 3.0, 500.0), ("along", 0.0, 1000.0)];
-/// As the card of the case calls them, which may be closed when something does not fit.
-fn called(k: &str) -> &'static str {
+/// A number is out of its range. Each is called as on the card of the case, which may be closed when something does not fit.
+fn outside(k: &str, lo: f64, hi: f64) -> Said {
+    let (lo, hi) = (say(lo), say(hi));
     match k {
-        "gap" => "The room around the board", "wall" => "The walls", "floor" => "The floor", "lid" => "The lid", "below" => "The room below the board", "above" => "The room over the tallest part",
-        "corner" => "The corners", "room" => "The room around the plugs", "post" => "The posts", "light" => "The holes over the lights", "wide" => "The width", "deep" => "The depth", "high" => "The height",
-        _ => "The place along the wall",
+        "gap" => say!("The room around the board can be {lo} to {hi} mm"),
+        "wall" => say!("The walls can be {lo} to {hi} mm"),
+        "floor" => say!("The floor can be {lo} to {hi} mm"),
+        "lid" => say!("The lid can be {lo} to {hi} mm"),
+        "below" => say!("The room below the board can be {lo} to {hi} mm"),
+        "above" => say!("The room over the tallest part can be {lo} to {hi} mm"),
+        "corner" => say!("The corners can be {lo} to {hi} mm"),
+        "room" => say!("The room around the plugs can be {lo} to {hi} mm"),
+        "post" => say!("The posts can be {lo} to {hi} mm"),
+        "light" => say!("The holes over the lights can be {lo} to {hi} mm"),
+        "wide" => say!("The width can be {lo} to {hi} mm"),
+        "deep" => say!("The depth can be {lo} to {hi} mm"),
+        "high" => say!("The height can be {lo} to {hi} mm"),
+        _ => say!("The place along the wall can be {lo} to {hi} mm"),
     }
 }
 /// So high the walls stand over the board at least.
@@ -56,14 +69,14 @@ pub struct Set { pub gap: f64, pub wall: f64, pub floor: f64, pub lid: f64, pub 
 
 /// A number that cannot be used, why, and one that can.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Wrong { pub key: Key, pub why: String, pub works: Option<f64> }
+pub struct Wrong { pub key: Key, pub why: Said, pub works: Option<f64> }
 
 impl Set {
     pub fn of(c: &Case, v: &Values) -> Result<Set, Wrong> {
         let num = |k: &'static str, no: u32, n: &app_doc::Num| {
-            let x = v.num(n).map_err(|why| Wrong { key: Key(k, no), why, works: None })?;
+            let x = v.num(n).map_err(|why| Wrong { key: Key(k, no), why: why.into(), works: None })?;
             let (_, lo, hi) = RANGE.into_iter().find(|r| r.0 == k).unwrap_or((k, 0.0, 100.0));
-            if (lo - 1e-9..=hi + 1e-9).contains(&x) { Ok(x) } else { Err(Wrong { key: Key(k, no), why: format!("{} can be {} to {} mm", called(k), say(lo), say(hi)), works: Some(x.clamp(lo, hi)) }) }
+            if (lo - 1e-9..=hi + 1e-9).contains(&x) { Ok(x) } else { Err(Wrong { key: Key(k, no), why: outside(k, lo, hi), works: Some(x.clamp(lo, hi)) }) }
         };
         Ok(Set {
             gap: num("gap", 0, &c.gap)?, wall: num("wall", 0, &c.wall)?, floor: num("floor", 0, &c.floor)?, lid: num("lid", 0, &c.lid)?, below: num("below", 0, &c.below)?, above: num("above", 0, &c.above)?,
@@ -127,7 +140,7 @@ pub enum Over { Plug, Light, Button, /** The screw with this number of a termina
 pub struct LidCut { pub no: u32, pub over: Over, pub at: Flat }
 /// What the board stands on, and what holds it down from above. Without a bore there is no screw.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Post { pub no: u32, pub id: String, pub x: f64, pub y: f64, pub r: f64, pub bore: f64, /** The one under the lid; none where parts leave no room for it. */ pub over: Option<f64> }
+pub struct Post { pub no: u32, pub id: Said, pub x: f64, pub y: f64, pub r: f64, pub bore: f64, /** The one under the lid; none where parts leave no room for it. */ pub over: Option<f64> }
 /// A printed button that reaches through the lid. The collar keeps it from falling out.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Pin { pub no: u32, pub x: f64, pub y: f64, pub r: f64, pub low: f64, pub high: f64, pub collar: Option<(f64, f64, f64)> }
@@ -210,13 +223,13 @@ impl Fit {
         let small = b.pegs.iter().filter(|p| used(p)).map(|p| p.d).fold(f64::INFINITY, f64::min);
         let screw = screw_for(small);
         let hole = screw.map_or((0.0, 0.0), |s| bore(s, &c.hold));
-        let mut at: Vec<(u32, String, f64, f64, bool)> = b.pegs.iter().filter(|p| used(p)).map(|p| (p.no, p.id.clone(), p.x, p.y, screw.is_some())).collect();
+        let mut at: Vec<(u32, Said, f64, f64, bool)> = b.pegs.iter().filter(|p| used(p)).map(|p| (p.no, Said::name(p.id.clone()), p.x, p.y, screw.is_some())).collect();
         // too few holes: the corners rest on something as well
         if at.len() < 3 {
             let (x, y, n) = (b.w / 2.0 - 1.8 - b.r * 0.3, b.d / 2.0 - 1.8 - b.r * 0.3, 0.3 * b.w.min(b.d));
             for (i, (u, v)) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)].into_iter().enumerate() {
                 let (x, y) = (x * u + self.off[0], y * v + self.off[1]);
-                if !at.iter().any(|p| (p.2 - x).hypot(p.3 - y) < n) { at.push((9001 + i as u32, format!("corner {}", i + 1), x, y, false)); }
+                if !at.iter().any(|p| (p.2 - x).hypot(p.3 - y) < n) { at.push((9001 + i as u32, say!("corner {}", i + 1), x, y, false)); }
             }
         }
         for (no, id, x, y, screwed) in at {

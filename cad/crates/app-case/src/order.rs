@@ -1,8 +1,9 @@
 //! What the board has to do when the case leads: somebody said how large the case is on its outside, or where on a wall
 //! a plug has to be. The case stays built around the board as it is; this says what is still different.
 use crate::check::{list, who};
-use crate::{Fit, Set, check, over, r3, say};
+use crate::{Fit, Set, check, over, r3};
 use app_doc::case::{Board, Look, Thing};
+use ecad_say::{Said, say};
 
 /// Less than this is no difference.
 const SAME: f64 = 0.05;
@@ -26,16 +27,15 @@ pub struct Order {
     pub tall: Option<f64>,
     pub plugs: Vec<Move>,
     /// The same in words, with the part it is about.
-    pub says: Vec<(Option<u32>, String)>,
+    pub says: Vec<(Option<u32>, Said)>,
 }
 impl Order { pub fn none(&self) -> bool { self.says.is_empty() } }
 
-fn wall(l: Look) -> &'static str { match l { Look::Front => "front", Look::Right => "right", Look::Back => "rear", Look::Left => "left", Look::Up => "upper" } }
 /// Where a wall is in lists that go around the case.
 fn index(l: Look) -> usize { Look::WALLS.iter().position(|w| *w == l).unwrap_or(0) }
 
 /// What the board has to change, or why no board could do that.
-pub fn order(b: &Board, c: &Set, m: &Fit) -> Result<Order, String> {
+pub fn order(b: &Board, c: &Set, m: &Fit) -> Result<Order, Said> {
     let mut o = Order::default();
     let goes = |t: &Thing| -> Option<(Look, Look)> { let is = t.mouth.as_ref().map(|q| q.look).filter(|l| *l != Look::Up)?; Some((is, c.wall_of(t.no).unwrap_or(is))) };
 
@@ -53,12 +53,14 @@ pub fn order(b: &Board, c: &Set, m: &Fit) -> Result<Order, String> {
     let round = [gaps[1] + gaps[3] + 2.0 * c.wall, gaps[0] + gaps[2] + 2.0 * c.wall];
     let out = [c.size[0].unwrap_or(2.0 * m.xo), c.size[1].unwrap_or(2.0 * m.yo)];
     let new = [r3(if c.size[0].is_some() { out[0] - round[0] } else { b.w }), r3(if c.size[1].is_some() { out[1] - round[1] } else { b.d })];
-    for (i, name) in ["wide", "deep"].iter().enumerate() {
-        if new[i] < 5.0 { return Err(format!("The case has to be at least {} mm {name}, or no board fits in", say(round[i] + 5.0))); }
+    for i in 0..2 {
+        if new[i] >= 5.0 { continue; }
+        let least = crate::say(round[i] + 5.0);
+        return Err(if i == 0 { say!("The case has to be at least {least} mm wide, or no board fits in") } else { say!("The case has to be at least {least} mm deep, or no board fits in") });
     }
     if (new[0] - b.w).abs() > SAME || (new[1] - b.d).abs() > SAME {
         o.size = Some(new);
-        o.says.push((None, format!("The board becomes {} × {} mm. It is {} × {} mm.", say(new[0]), say(new[1]), say(b.w), say(b.d))));
+        o.says.push((None, say!("The board becomes {} × {} mm. It is {} × {} mm.", crate::say(new[0]), crate::say(new[1]), crate::say(b.w), crate::say(b.d))));
     }
 
     if let Some(h) = c.size[2] {
@@ -66,12 +68,12 @@ pub fn order(b: &Board, c: &Set, m: &Fit) -> Result<Order, String> {
         let room = r3(h - under);
         // the walls stand at least that high over the board
         let least = r3(under + LOW).max(r3(m.top + crate::RISE + c.lid));
-        if h < least - 1e-6 { return Err(format!("The case has to be at least {} mm high with this floor and lid", say(least))); }
+        if h < least - 1e-6 { return Err(say!("The case has to be at least {} mm high with this floor and lid", crate::say(least))); }
         let high: Vec<&Thing> = b.things.iter().filter(|t| t.high() > room + SAME).collect();
         if !high.is_empty() {
             o.tall = Some(room);
             let l: Vec<&str> = high.iter().map(|t| &t.id[..]).collect();
-            o.says.push((high.iter().max_by(|a, z| a.high().total_cmp(&z.high())).map(|t| t.no), format!("Parts may be {} mm tall. {} {} taller, so a lower part or the other side is needed.", say(room), list(&l), if l.len() == 1 { "is" } else { "are" })));
+            o.says.push((high.iter().max_by(|a, z| a.high().total_cmp(&z.high())).map(|t| t.no), if l.len() == 1 { say!("Parts may be {} mm tall. {} is taller, so a lower part or the other side is needed.", crate::say(room), list(&l)) } else { say!("Parts may be {} mm tall. {} are taller, so a lower part or the other side is needed.", crate::say(room), list(&l)) }));
         }
     }
 
@@ -88,12 +90,15 @@ pub fn order(b: &Board, c: &Set, m: &Fit) -> Result<Order, String> {
         if is == to && along.is_none_or(|a| (a - q.at).abs() <= SAME) { continue; }
         if let Some(a) = along && a.abs() > new[side] / 2.0 - q.nose[0] / 2.0 + 0.5 {
             let (lo, hi) = (out[side] / 2.0 - new[side] / 2.0 + q.nose[0] / 2.0, out[side] / 2.0 + new[side] / 2.0 - q.nose[0] / 2.0);
-            return Err(format!("{} would stand beside the board there. On this wall it can be from {} to {} mm", who(t), say(lo), say(hi)));
+            return Err(say!("{} would stand beside the board there. On this wall it can be from {} to {} mm", who(t), crate::say(lo), crate::say(hi)));
         }
         o.plugs.push(Move { no: t.no, id: t.id.clone(), to, along: along.map(|a| r3(if side == 0 { a + new[0] / 2.0 } else { new[1] / 2.0 - a })), by: along.filter(|_| is == to).map(|a| r3(if side == 0 { a - q.at } else { q.at - a })) });
         o.says.push((Some(t.no), match along {
-            Some(_) if is == to => { let d = (along.unwrap_or(q.at) - q.at) * u[side]; format!("{} moves {} mm to the {}, seen from outside.", who(t), say(d.abs()), if d > 0.0 { "right" } else { "left" }) }
-            _ => format!("{} goes to the {} side.", who(t), wall(to)),
+            Some(_) if is == to => { let d = (along.unwrap_or(q.at) - q.at) * u[side]; let by = crate::say(d.abs()); if d > 0.0 { say!("{} moves {by} mm to the right, seen from outside.", who(t)) } else { say!("{} moves {by} mm to the left, seen from outside.", who(t)) } }
+            _ => match to {
+                Look::Front => say!("{} goes to the front side.", who(t)), Look::Right => say!("{} goes to the right side.", who(t)), Look::Back => say!("{} goes to the rear side.", who(t)),
+                Look::Left => say!("{} goes to the left side.", who(t)), Look::Up => say!("{} goes to the upper side.", who(t)),
+            },
         }));
     }
     Ok(o)

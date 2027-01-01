@@ -1,5 +1,7 @@
 //! What the desktop asks of every program, also when that changes, and what is said to it.
 
+use app_ui::tongue::shown;
+use ecad_say::Said;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Asks {
     pub dark: bool,
@@ -59,15 +61,15 @@ pub fn listen(_: impl Fn(Asks) + Send + 'static) {}
 
 /// A message of the desktop, for when there is no window that could say it.
 #[cfg(target_os = "linux")]
-pub fn message(title: &str, text: &str) {
+pub fn message(title: Said, text: Said) {
     use std::collections::HashMap;
     use zbus::zvariant::Value;
-    let _ = zbus::blocking::Connection::session().and_then(|c| c.call_method(Some("org.freedesktop.Notifications"), "/org/freedesktop/Notifications", Some("org.freedesktop.Notifications"), "Notify", &(crate::who().name, 0u32, crate::who().id, title, text, Vec::<&str>::new(), HashMap::<&str, Value<'_>>::new(), -1i32)).map(|_| ()));
+    let _ = zbus::blocking::Connection::session().and_then(|c| c.call_method(Some("org.freedesktop.Notifications"), "/org/freedesktop/Notifications", Some("org.freedesktop.Notifications"), "Notify", &(crate::who().name, 0u32, crate::who().id, shown(&title), shown(&text), Vec::<&str>::new(), HashMap::<&str, Value<'_>>::new(), -1i32)).map(|_| ()));
 }
 #[cfg(any(windows, target_os = "macos"))]
-pub fn message(title: &str, text: &str) { rfd::MessageDialog::new().set_level(rfd::MessageLevel::Error).set_title(title).set_description(text).show(); }
+pub fn message(title: Said, text: Said) { rfd::MessageDialog::new().set_level(rfd::MessageLevel::Error).set_title(shown(&title)).set_description(shown(&text)).show(); }
 #[cfg(not(any(target_os = "linux", windows, target_os = "macos")))]
-pub fn message(_: &str, _: &str) {}
+pub fn message(_: Said, _: Said) {}
 
 #[cfg(test)]
 mod tests {

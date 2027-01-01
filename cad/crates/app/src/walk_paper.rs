@@ -3,7 +3,7 @@ use crate::num::N;
 use crate::paper::On;
 use crate::walk::Desk;
 use app_doc::At;
-use app_paper::{Measure, Sheet, Size, Tag, Tolerance, Unit, ViewId, What};
+use app_paper::{Cell, Measure, Sheet, Size, Tag, Tolerance, Unit, ViewId, What};
 use app_ui::geom::Pt;
 
 impl Desk {
@@ -14,12 +14,12 @@ impl Desk {
         d
     }
     #[track_caller]
-    fn sheet(&self) -> &Sheet { self.app().sheet_now().expect("no sheet is open") }
+    pub fn sheet(&self) -> &Sheet { self.app().sheet_now().expect("no sheet is open") }
     /// The size on the paper that reads like this.
     #[track_caller]
     fn reads(&self, words: &str) -> &Size {
         let p = self.app().paper().unwrap().drawn.as_ref().unwrap();
-        let of = |q: &Size| p.page.sizes.iter().find(|m| m.size == q.id).map_or(String::new(), |m| crate::paper::reads(self.sheet(), q, m.value));
+        let of = |q: &Size| p.page.sizes.iter().find(|m| m.size == q.id).map_or(String::new(), |m| String::from(crate::paper::reads(self.sheet(), q, m.value)));
         let s = self.sheet();
         s.sizes.iter().find(|q| of(q) == words).unwrap_or_else(|| panic!("no size reads {words}: {:?}", s.sizes.iter().map(of).collect::<Vec<_>>()))
     }
@@ -437,8 +437,21 @@ fn a_bent_part_shows_what_it_is_cut_from() {
     // a side that gets higher makes the sheet larger, by itself
     let was = d.app().paper().unwrap().drawn.as_ref().unwrap().page.sizes.iter().map(|q| q.value).fold(0.0, f64::max);
     let step = d.app().work().unwrap().part.steps[1].id;
-    d.s.f.app.edit(|p| p.set_value(&app_doc::At::Step(step, app_doc::steps::Key::new("h")), 30.0)).unwrap();
+    d.s.f.app.edit(|p| p.set_value(&app_doc::At::Step(step, app_doc::steps::Key::new("h")), 30.0).map_err(Into::into)).unwrap();
     d.go("wait 1500");
     let now = d.app().paper().unwrap().drawn.as_ref().unwrap().page.sizes.iter().map(|q| q.value).fold(0.0, f64::max);
     assert!((now - was - 20.0).abs() < 1e-3, "{was} {now}: {}", d.told());
+}
+
+#[test]
+fn a_word_typed_before_a_click_on_the_paper_is_one_step_back() {
+    let mut d = Desk::at_paper("paper-words");
+    let old = d.sheet().title.by.clone();
+    d.s.f.app.paper_select(Some(On::Cell(Cell::ALL.iter().position(|c| *c == Cell::By).unwrap() as u8)));
+    // the sheet with the word on it comes while the button is down
+    d.go("wait 100; key Ctrl A; type Ann; click 330 880; wait 400");
+    assert_eq!(d.sheet().title.by, "Ann");
+    assert!(!d.app().work().unwrap().past.is_open(), "the word is not a step of its own");
+    d.go("key Ctrl Z; wait 400");
+    assert_eq!(d.sheet().title.by, old);
 }

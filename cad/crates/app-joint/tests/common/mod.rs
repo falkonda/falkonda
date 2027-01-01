@@ -109,10 +109,10 @@ pub fn holds(a: &Assembly, mm: f64, degrees: f64, what: &str) {
     for c in a.components() { assert!(c.place.at.is_finite() && c.place.turn.iter().all(|v| v.is_finite()), "{what}: {} is nowhere", c.name); near(c.place.turn.iter().map(|v| v * v).sum(), 1.0, 1e-12, what); }
     for j in a.joints().iter().filter(|j| j.on) {
         let (g, t) = gap(a, j);
-        assert!(g <= mm && t <= degrees, "{what}: {} {:?} is {g:e} mm and {t:e}° off", a.joint_name(j.id), j.kind);
+        assert!(g <= mm && t <= degrees, "{what}: {} {:?} is {g:e} mm and {t:e}° off", a.joint_name(j.id).english(), j.kind);
         for (v, (u, _)) in j.values().iter().zip(j.kind.values()) {
             let e = match u { Unit::Mm => mm, Unit::Degrees => degrees };
-            assert!(v.lo.is_none_or(|lo| v.now >= lo - e) && v.hi.is_none_or(|hi| v.now <= hi + e), "{what}: {} is past its limit: {v:?}", a.joint_name(j.id));
+            assert!(v.lo.is_none_or(|lo| v.now >= lo - e) && v.hi.is_none_or(|hi| v.now <= hi + e), "{what}: {} is past its limit: {v:?}", a.joint_name(j.id).english());
             if let Some(d) = v.drive { near(v.now, d, e, what); }
         }
     }

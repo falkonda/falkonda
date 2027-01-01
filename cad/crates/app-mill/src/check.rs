@@ -5,55 +5,57 @@ use crate::sim::{Fault, Report, Spot};
 use crate::way::{Go, Move, times};
 use crate::tools::{Held, Kind, Tool, machines, num};
 use app_print::Grade;
+use ecad_say::{Said, Word, plain, say, word};
 use std::fmt::Write;
 
 /// A way out.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Fix { Machine(&'static str), Hold(Hold), /** On both sides. */ Both, /** A quarter around. */ Turn, /** So much around the part. */ Side(f64), /** Feeds times this. */ Hurry(f64), Tabs, /** Not only one's own tools. */ AnyTool, /** Everything is milled again. */ AllSteps }
 impl Fix {
-    pub fn say(&self) -> String {
+    pub fn say(&self) -> Said {
         match self {
-            Self::Machine(id) => format!("Use the {}", crate::machine(id).short), Self::Hold(Hold::Board) => "Mill it out of a plate".into(), Self::Hold(Hold::Vise) => "Hold it in a vise".into(), Self::Both => "Mill both sides".into(), Self::Turn => "Turn it by 90°".into(),
-            Self::Side(s) => format!("Leave {} mm around it", num(*s, 0)), Self::Hurry(h) => format!("Feed at {} %", num(h * 100.0, 0)), Self::Tabs => "Leave tabs".into(), Self::AnyTool => "Take other tools too".into(), Self::AllSteps => "Do all steps".into(),
+            Self::Machine(id) => say!("Use the {}", Word(crate::machine(id).short)), Self::Hold(Hold::Board) => say!("Mill it out of a plate"), Self::Hold(Hold::Vise) => say!("Hold it in a vise"), Self::Both => say!("Mill both sides"), Self::Turn => say!("Turn it by 90°"),
+            Self::Side(s) => say!("Leave {} mm around it", num(*s, 0)), Self::Hurry(h) => say!("Feed at {} %", num(h * 100.0, 0)), Self::Tabs => say!("Leave tabs"), Self::AnyTool => say!("Take other tools too"), Self::AllSteps => say!("Do all steps"),
         }
     }
 }
 #[derive(Clone, Debug, PartialEq)]
-pub struct Check { pub grade: Grade, pub say: String, /** On which side of the work, and where there. */ pub side: usize, pub at: Vec<[f64; 3]>, pub fix: Option<Fix> }
+pub struct Check { pub grade: Grade, pub say: Said, /** On which side of the work, and where there. */ pub side: usize, pub at: Vec<[f64; 3]>, pub fix: Option<Fix> }
 
 /// Has to be said wherever the G-code leaves the app.
-pub const NEW: &str = "Nobody has milled with this yet. It was only checked by simulation. Run it above the block first, with a hand on the stop button.";
+pub const NEW: &str = word!("Nobody has milled with this yet. It was only checked by simulation. Run it above the block first, with a hand on the stop button.");
 
 /// Worst first.
 pub fn checks(p: &Plan, files: &[File], r: &Report) -> Vec<Check> {
     use Grade::{Bad, Good, Warn};
     let mut l: Vec<Check> = vec![];
-    let mut add = |grade, say: String, side, at: Vec<[f64; 3]>, fix| l.push(Check { grade, say, side, at, fix });
+    let mut add = |grade, say: Said, side, at: Vec<[f64; 3]>, fix| l.push(Check { grade, say, side, at, fix });
     let all = tools(p);
     let m = &p.job.machine;
     let two = p.sides.len() > 1;
-    let on = |s: usize| if two { format!(" on side {}", s + 1) } else { String::new() };
-    let named = |t: usize| all.get(t).map_or("tool".into(), |t| lower(&t.name()));
+    let named = |t: usize| all.get(t).map_or(say!("tool"), |t| t.name().inside());
     let off = p.sides.iter().any(|s| s.ops.iter().any(|o| !o.on));
-    if files.is_empty() { add(Bad, if off { "Every step is switched off".into() } else { "There is nothing to mill".into() }, 0, vec![], off.then_some(Fix::AllSteps)); return l; }
-    if let Some((f, w)) = &r.wrong { add(Bad, format!("The G-code is faulty, don't use it. Line {} of {}: {}", w.line + 1, files.get(*f).map_or("", |f| f.name.as_str()), w.say), 0, vec![], None); }
+    if files.is_empty() { add(Bad, if off { say!("Every step is switched off") } else { say!("There is nothing to mill") }, 0, vec![], off.then_some(Fix::AllSteps)); return l; }
+    if let Some((f, w)) = &r.wrong { add(Bad, say!("The G-code is faulty, don't use it. Line {} of {}: {}", w.line + 1, files.get(*f).map_or("", |f| f.name.as_str()), w.say), 0, vec![], None); }
     let spots = |l: &[&Spot]| -> (usize, Vec<[f64; 3]>) { (l.first().map_or(0, |s| s.side), l.iter().filter(|s| s.side == l[0].side).take(12).map(|s| s.at).collect()) };
 
     for f in &r.found {
-        let n = if f.times > 1 { format!(", {} times", f.times) } else { String::new() };
-        let where_ = format!("{} (T{}{n})", on(f.side), f.tool + 1);
+        // stands behind a sentence: where, with which tool, how often
+        let (tool, side) = (Said::name(plain!("T{}", f.tool + 1)), f.side + 1);
+        let place = match (two, f.times > 1) { (true, true) => say!("on side {side} ({tool}, {n} times)", n = f.times), (true, false) => say!("on side {side} ({tool})"), (false, true) => say!("({tool}, {n} times)", n = f.times), (false, false) => say!("({tool})") };
+        let put = |s: Said| s.then(place, " ");
         let fix = off.then_some(Fix::AllSteps);
         match f.fault {
-            Fault::Gouge => add(Bad, format!("The {} cuts {} mm into the part{where_}", named(f.tool), num(f.much, 2)), f.side, vec![f.at], fix),
-            Fault::Rapid => add(Bad, format!("The {} runs into the block at full speed{where_}", named(f.tool)), f.side, vec![f.at], fix),
-            Fault::Holder => add(Bad, format!("The holder of the {} hits the block{where_}. Let the tool stick out {} mm more, if it can", named(f.tool), num(f.much.ceil(), 0)), f.side, vec![f.at], fix.or(p.job.only.then_some(Fix::AnyTool))),
-            Fault::Flute => add(Bad, format!("The {} goes {} mm deeper than its edges are long{where_}", named(f.tool), num(f.much, 1)), f.side, vec![f.at], fix.or(p.job.only.then_some(Fix::AnyTool))),
-            Fault::Jaws => add(Bad, format!("The {} hits the jaws of the vise{where_}", named(f.tool)), f.side, vec![f.at], Some(Fix::Hold(Hold::Board))),
-            Fault::Heavy => add(Warn, format!("The {} takes {} times as much at once as it should{where_}", named(f.tool), num(f.much, 1)), f.side, vec![f.at], fix),
-            Fault::Power => { let h = (p.job.hurry / f.much * 0.95 * 20.0).floor() / 20.0; add(Warn, format!("The {} needs {} times the power of the spindle at the hardest place{where_}", named(f.tool), num(f.much, 1)), f.side, vec![f.at], (h >= 0.1).then_some(Fix::Hurry(h))); }
+            Fault::Gouge => add(Bad, put(say!("The {} cuts {} mm into the part", named(f.tool), num(f.much, 2))), f.side, vec![f.at], fix),
+            Fault::Rapid => add(Bad, put(say!("The {} runs into the block at full speed", named(f.tool))), f.side, vec![f.at], fix),
+            Fault::Holder => add(Bad, put(say!("The holder of the {} hits the block", named(f.tool))).sentence().then(say!("Let the tool stick out {} mm more, if it can", num(f.much.ceil(), 0)), " "), f.side, vec![f.at], fix.or(p.job.only.then_some(Fix::AnyTool))),
+            Fault::Flute => add(Bad, put(say!("The {} goes {} mm deeper than its edges are long", named(f.tool), num(f.much, 1))), f.side, vec![f.at], fix.or(p.job.only.then_some(Fix::AnyTool))),
+            Fault::Jaws => add(Bad, put(say!("The {} hits the jaws of the vise", named(f.tool))), f.side, vec![f.at], Some(Fix::Hold(Hold::Board))),
+            Fault::Heavy => add(Warn, put(say!("The {} takes {} times as much at once as it should", named(f.tool), num(f.much, 1))), f.side, vec![f.at], fix),
+            Fault::Power => { let h = (p.job.hurry / f.much * 0.95 * 20.0).floor() / 20.0; add(Warn, put(say!("The {} needs {} times the power of the spindle at the hardest place", named(f.tool), num(f.much, 1))), f.side, vec![f.at], (h >= 0.1).then_some(Fix::Hurry(h))); }
         }
     }
-    if !r.lack.is_empty() { let s: Vec<&Spot> = r.lack.iter().collect(); let (side, at) = spots(&s); add(Bad, format!("Material is missing from the part, up to {} mm", num(s.iter().map(|s| s.high).fold(0.0, f64::max), 2)), side, at, off.then_some(Fix::AllSteps)); }
+    if !r.lack.is_empty() { let s: Vec<&Spot> = r.lack.iter().collect(); let (side, at) = spots(&s); add(Bad, say!("Material is missing from the part, up to {} mm", num(s.iter().map(|s| s.high).fold(0.0, f64::max), 2)), side, at, off.then_some(Fix::AllSteps)); }
 
     // the machine
     let mut span = [0.0f64; 3];
@@ -62,25 +64,25 @@ pub fn checks(p: &Plan, files: &[File], r: &Report) -> Vec<Check> {
         let fits = |r: [f64; 3]| (0..3).all(|k| span[k] <= r[k]);
         let turned = span[1] <= m.room[0] && span[0] <= m.room[1] && span[2] <= m.room[2];
         let fix = if turned { Some(Fix::Turn) } else { machines().filter(|q| fits(q.room)).min_by(|a, b| (a.room[0] * a.room[1]).total_cmp(&(b.room[0] * b.room[1]))).map(|q| Fix::Machine(q.id)) };
-        add(Bad, format!("It doesn't fit the machine: the tool travels {} x {} x {} mm, the machine {} x {} x {}", num(span[0], 0), num(span[1], 0), num(span[2], 0), num(m.room[0], 0), num(m.room[1], 0), num(m.room[2], 0)), 0, vec![], fix);
+        add(Bad, say!("It doesn't fit the machine: the tool travels {} x {} x {} mm, the machine {} x {} x {}", num(span[0], 0), num(span[1], 0), num(span[2], 0), num(m.room[0], 0), num(m.room[1], 0), num(m.room[2], 0)), 0, vec![], fix);
     }
     let mid = |i: usize| { let s = &p.sides[i.min(p.sides.len() - 1)]; vec![[s.part.size[0] / 2.0, s.part.size[1] / 2.0, s.part.size[2]]] };
     let turnable = p.notes.contains(&Note::Turned);
     for n in &p.notes {
         match n {
-            Note::Slips(_) => add(Bad, "The jaws find no flat, upright faces at its front and back to hold it".into(), 1, vec![], Some(if turnable { Fix::Turn } else { Fix::Hold(Hold::Board) })),
+            Note::Slips(_) => add(Bad, say!("The jaws find no flat, upright faces at its front and back to hold it"), 1, vec![], Some(if turnable { Fix::Turn } else { Fix::Hold(Hold::Board) })),
             Note::Turned => {}
-            Note::Thin(h) => add(Warn, format!("With {} mm it is thin for a vise, and may bend or jump out", num(*h, 1)), 1, vec![], Some(Fix::Hold(Hold::Board))),
-            Note::Rim(s) => add(Bad, format!("Too little of the plate stays around the part to clamp it. It needs {} mm", num(*s, 0)), 0, vec![], Some(Fix::Side(*s))),
-            Note::Hidden(v, at) => add(Warn, format!("{} inside it can't be reached by a tool from above or below. It stays full there", volume(*v)), 0, vec![*at], None),
-            Note::Below(v, at) => add(Warn, format!("{} are open only from below", volume(*v)), 0, vec![*at], Some(Fix::Both)),
-            Note::NoDrill(d, l) => add(Warn, format!("No tool for {} of {} mm: {} left out", if l.len() == 1 { "a hole".into() } else { format!("{} holes", l.len()) }, num(*d, 2), if l.len() == 1 { "it is" } else { "they are" }), 0, l.clone(), p.job.only.then_some(Fix::AnyTool)),
-            Note::Long(d, f) => add(Warn, format!("The {} mm drill has to be a long one, with {} mm of flutes", num(*d, 2), num(*f, 0)), 0, vec![], None),
-            Note::Slab(h) => add(Warn, format!("{} mm of the block stay under the part, as only one side is milled", num(*h, 1)), 0, vec![], Some(Fix::Both)),
+            Note::Thin(h) => add(Warn, say!("With {} mm it is thin for a vise, and may bend or jump out", num(*h, 1)), 1, vec![], Some(Fix::Hold(Hold::Board))),
+            Note::Rim(s) => add(Bad, say!("Too little of the plate stays around the part to clamp it. It needs {} mm", num(*s, 0)), 0, vec![], Some(Fix::Side(*s))),
+            Note::Hidden(v, at) => add(Warn, say!("{} inside it can't be reached by a tool from above or below. It stays full there", volume(*v)), 0, vec![*at], None),
+            Note::Below(v, at) => add(Warn, say!("{} are open only from below", volume(*v)), 0, vec![*at], Some(Fix::Both)),
+            Note::NoDrill(d, l) => add(Warn, say!("No tool for a hole of {d} mm: it is left out|No tool for {n} holes of {d} mm: they are left out", n = l.len(), d = num(*d, 2)), 0, l.clone(), p.job.only.then_some(Fix::AnyTool)),
+            Note::Long(d, f) => add(Warn, say!("The {} mm drill has to be a long one, with {} mm of flutes", num(*d, 2), num(*f, 0)), 0, vec![], None),
+            Note::Slab(h) => add(Warn, say!("{} mm of the block stay under the part, as only one side is milled", num(*h, 1)), 0, vec![], Some(Fix::Both)),
             // a little is what the board is for: the instructions say it
             Note::Into(d) if *d <= INTO => {}
-            Note::Into(d) => add(Warn, format!("The drill goes {} mm into the board under the plate. Keep screws and metal away from there", num(*d, 1)), 0, vec![], None),
-            Note::NoTools => add(Bad, "There is no end mill among the tools".into(), 0, vec![], p.job.only.then_some(Fix::AnyTool)),
+            Note::Into(d) => add(Warn, say!("The drill goes {} mm into the board under the plate. Keep screws and metal away from there", num(*d, 1)), 0, vec![], None),
+            Note::NoTools => add(Bad, say!("There is no end mill among the tools"), 0, vec![], p.job.only.then_some(Fix::AnyTool)),
         }
     }
     // what stays
@@ -92,38 +94,38 @@ pub fn checks(p: &Plan, files: &[File], r: &Report) -> Vec<Check> {
     let much = v > 0.5 || rest.iter().any(|s| s.high > 0.3);
     if much {
         let (side, at) = spots(&rest);
-        add(Warn, format!("{} stay on the part in {}, where no tool gets in or a step is missing", volume(v), if rest.len() == 1 { "one place".into() } else { format!("{} places", rest.len()) }), side, at, if off { Some(Fix::AllSteps) } else { p.job.only.then_some(Fix::AnyTool) });
+        add(Warn, say!("{much} stay on the part in one place, where no tool gets in or a step is missing|{much} stay on the part in {n} places, where no tool gets in or a step is missing", much = volume(v), n = rest.len()), side, at, if off { Some(Fix::AllSteps) } else { p.job.only.then_some(Fix::AnyTool) });
     }
-    if !round.is_empty() { let (side, at) = spots(&round); let d = p.sides[side].ops.iter().filter(|o| o.on && o.tool.kind == Kind::Flat).map(|o| o.tool.d).fold(f64::INFINITY, f64::min); add(Warn, format!("Sharp inside corners stay round, with a radius of {} mm. A round tool can't do them", num(d / 2.0, 2)), side, at, None); }
-    for (i, s) in p.sides.iter().enumerate() { if !s.pointed.is_empty() { add(Warn, format!("The drill leaves a cone at the bottom of {}", if s.pointed.len() == 1 { "a hole that is drawn flat".into() } else { format!("{} holes that are drawn flat", s.pointed.len()) }), i, s.pointed.iter().map(|h| { let h = &s.part.holes[*h]; [h.mid[0], h.mid[1], h.top] }).collect(), None); } }
-    if p.hold == Hold::Board && p.job.tabs == Some(false) { add(Warn, "Without tabs the part comes loose at the last cut and can be thrown. Stick it down with tape on the whole face".into(), p.sides.len() - 1, mid(p.sides.len() - 1), Some(Fix::Tabs)); }
+    if !round.is_empty() { let (side, at) = spots(&round); let d = p.sides[side].ops.iter().filter(|o| o.on && o.tool.kind == Kind::Flat).map(|o| o.tool.d).fold(f64::INFINITY, f64::min); add(Warn, say!("Sharp inside corners stay round, with a radius of {} mm. A round tool can't do them", num(d / 2.0, 2)), side, at, None); }
+    for (i, s) in p.sides.iter().enumerate() { if !s.pointed.is_empty() { add(Warn, say!("The drill leaves a cone at the bottom of a hole that is drawn flat|The drill leaves a cone at the bottom of {n} holes that are drawn flat", n = s.pointed.len()), i, s.pointed.iter().map(|h| { let h = &s.part.holes[*h]; [h.mid[0], h.mid[1], h.top] }).collect(), None); } }
+    if p.hold == Hold::Board && p.job.tabs == Some(false) { add(Warn, say!("Without tabs the part comes loose at the last cut and can be thrown. Stick it down with tape on the whole face"), p.sides.len() - 1, mid(p.sides.len() - 1), Some(Fix::Tabs)); }
     // tools and material
-    let slow: Vec<String> = { let mut v: Vec<String> = p.sides.iter().flat_map(|s| &s.ops).filter(|o| o.on && o.run.held == Some(Held::Slow)).map(|o| lower(&o.tool.name())).collect(); v.dedup(); v };
-    if !slow.is_empty() { add(Warn, format!("The spindle can't turn slowly enough for the {} in {}. It gets hot and wears quickly", slow[0], lower(p.job.stuff.name)), 0, vec![], machines().find(|q| q.turns[0] < 1500.0 && q.stiff > m.stiff).map(|q| Fix::Machine(q.id))); }
-    if m.stiff < 0.3 && p.job.stuff.force > 1500.0 { add(Warn, format!("A light machine is hardly up to {}. Expect chatter, and take less than proposed", lower(p.job.stuff.name)), 0, vec![], None); }
-    if let Some(s) = p.job.stuff.mind { add(Warn, s.into(), 0, vec![], None); }
+    let stuff = Said::known(p.job.stuff.name).inside();
+    if let Some(slow) = p.sides.iter().flat_map(|s| &s.ops).find(|o| o.on && o.run.held == Some(Held::Slow)) { add(Warn, say!("The spindle can't turn slowly enough for the {} in {}. It gets hot and wears quickly", slow.tool.name().inside(), stuff), 0, vec![], machines().find(|q| q.turns[0] < 1500.0 && q.stiff > m.stiff).map(|q| Fix::Machine(q.id))); }
+    if m.stiff < 0.3 && p.job.stuff.force > 1500.0 { add(Warn, say!("A light machine is hardly up to {}. Expect chatter, and take less than proposed", stuff), 0, vec![], None); }
+    if let Some(s) = p.job.stuff.mind { add(Warn, Said::known(s), 0, vec![], None); }
     let thin = all.iter().filter(|t| t.kind == Kind::Flat && t.d <= 1.5 && p.job.stuff.metal).count();
-    if thin > 0 { add(Warn, "Tools of 1.5 mm and less break easily in metal. Check their number of turns and how true they run".into(), 0, vec![], None); }
+    if thin > 0 { add(Warn, say!("Tools of 1.5 mm and less break easily in metal. Check their number of turns and how true they run"), 0, vec![], None); }
 
     let bad = l.iter().any(|c| c.grade == Bad);
-    if !bad { l.push(Check { grade: Good, say: format!("The finished G-code was run on a simulated block: nothing collides, and {}the part comes out within {} mm", if much || !round.is_empty() { "but for these places " } else { "" }, num(r.off.max(0.01), 2)), side: 0, at: vec![], fix: None }); }
+    let off = num(r.off.max(0.01), 2);
+    if !bad { l.push(Check { grade: Good, say: if much || !round.is_empty() { say!("The finished G-code was run on a simulated block: nothing collides, and but for these places the part comes out within {off} mm") } else { say!("The finished G-code was run on a simulated block: nothing collides, and the part comes out within {off} mm") }, side: 0, at: vec![], fix: None }); }
     l.sort_by_key(|c| c.grade);
     l
 }
-fn lower(s: &str) -> String { let mut c = s.chars(); c.next().map_or_else(String::new, |f| f.to_lowercase().chain(c).collect()) }
-fn volume(v: f64) -> String { if v < 1000.0 { format!("{} mm³", num(v, if v < 10.0 { 1 } else { 0 })) } else { format!("{} cm³", num(v / 1000.0, 1)) } }
+fn volume(v: f64) -> Said { Said::measure(if v < 1000.0 { plain!("{} mm³", num(v, if v < 10.0 { 1 } else { 0 })) } else { plain!("{} cm³", num(v / 1000.0, 1)) }) }
 
-/// What to have at hand and to do, in order, as plain text.
+/// What to have at hand and to do, in order, as plain text: a file, and so in English.
 pub fn sheet(p: &Plan, files: &[File], checks: &[Check], name: &str) -> String {
     let mut o = String::new();
     let m = &p.job.machine;
     let all = tools(p);
     let _ = writeln!(o, "{name}\n{}\n\nMade by Falkonda. {NEW}\n", "=".repeat(name.chars().count()));
-    let _ = writeln!(o, "Machine    {} ({})\nMaterial   {}\nCooling    {}\nTime       about {}\n", m.name, p.control().name(), p.job.stuff.name, p.job.stuff.cool, app_print::hours(p.secs()));
+    let _ = writeln!(o, "Machine    {} ({})\nMaterial   {}\nCooling    {}\nTime       about {}\n", m.name, p.control().name(), p.job.stuff.name, p.job.stuff.cool, app_print::hours(p.secs()).english());
     let _ = writeln!(o, "Tools\n");
     for (i, t) in all.iter().enumerate() {
         let r = p.sides.iter().flat_map(|s| &s.ops).find(|q| q.tool == *t).map(|q| q.run);
-        let _ = writeln!(o, "  T{:<3} {:<26} {} flutes, edges {} mm long, sticks out {} mm{}", i + 1, t.name(), t.teeth, num(t.flute, 1), num(p.sides.first().map_or(0.0, |s| out(s, t)), 0), r.map_or(String::new(), |r| format!("\n       {} turns a minute, {} mm/min, down {} mm/min{}", num(r.turns, 0), num(r.feed, 0), num(r.down, 0), if t.kind == Kind::Flat { format!(", {} mm deep each time", num(r.deep, 2)) } else { String::new() })));
+        let _ = writeln!(o, "  T{:<3} {:<26} {} flutes, edges {} mm long, sticks out {} mm{}", i + 1, t.name().english(), t.teeth, num(t.flute, 1), num(p.sides.first().map_or(0.0, |s| out(s, t)), 0), r.map_or(String::new(), |r| format!("\n       {} turns a minute, {} mm/min, down {} mm/min{}", num(r.turns, 0), num(r.feed, 0), num(r.down, 0), if t.kind == Kind::Flat { format!(", {} mm deep each time", num(r.deep, 2)) } else { String::new() })));
     }
     for (i, s) in p.sides.iter().enumerate() {
         let _ = writeln!(o, "\n{}\n", if p.sides.len() > 1 { format!("Side {}", i + 1) } else { "On the machine".into() });
@@ -136,15 +138,15 @@ pub fn sheet(p: &Plan, files: &[File], checks: &[Check], name: &str) -> String {
             (Hold::Board, 0) => step(format!("Put the plate on a board that may be cut: {} x {} x {} mm. Clamp or screw it down at its rim, not further in than {} mm.{}", size[0], size[1], size[2], num((p.margins[0] - rough(p) * 1.25 - 3.0).max(0.0), 0), into(p).map_or(String::new(), |d| format!(" The drill goes {} mm into the board: no screws and no metal below the holes.", num(d, 1))))),
             (Hold::Board, _) => step("Turn the plate over, front to back: the edge that was in front is now at the back. Clamp it down again.".into()),
         }
-        step(format!("Set the zero point: {}.", zero_say(p, i)));
+        step(format!("Set the zero point: {}.", zero_say(p, i).english()));
         for (k, f) in files.iter().enumerate().filter(|f| f.1.side == i) {
             let t: Vec<String> = f.tools.iter().map(|t| format!("T{}", t + 1)).collect();
-            if p.control().one_each() { step(format!("Put in {} ({}), set Z 0 again, and run file {}: {}.{}", t[0], all[f.tools[0]].name(), k + 1, f.name, p.control().end())); } else { step(format!("Measure the lengths of {}, then run {}.{}", t.join(", "), f.name, p.control().end())); }
+            if p.control().one_each() { step(format!("Put in {} ({}), set Z 0 again, and run file {}: {}.{}", t[0], all[f.tools[0]].name().english(), k + 1, f.name, p.control().end())); } else { step(format!("Measure the lengths of {}, then run {}.{}", t.join(", "), f.name, p.control().end())); }
         }
         if !s.tabs.is_empty() { step(format!("The part hangs on {} tabs, {} mm thick. Cut them and file the edge smooth.", s.tabs.len(), num(s.tabs[0].top, 1))); }
         if s.ops.iter().any(|q| q.on && q.step == Step::Drill) && i + 1 == p.sides.len() { step("Threads are cut by hand afterwards.".into()); }
     }
-    if checks.iter().any(|c| c.grade != Grade::Good) { let _ = writeln!(o, "\nTo know first\n"); for c in checks.iter().filter(|c| c.grade != Grade::Good) { let _ = writeln!(o, "  {} {}", if c.grade == Grade::Bad { "STOP:" } else { "-" }, c.say); } }
+    if checks.iter().any(|c| c.grade != Grade::Good) { let _ = writeln!(o, "\nTo know first\n"); for c in checks.iter().filter(|c| c.grade != Grade::Good) { let _ = writeln!(o, "  {} {}", if c.grade == Grade::Bad { "STOP:" } else { "-" }, c.say.english()); } }
     o
 }
 /// So deep a drill may go into the board without a warning, mm.

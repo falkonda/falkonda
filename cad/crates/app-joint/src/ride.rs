@@ -1,6 +1,7 @@
 //! An assembly whose numbers somebody else turns many times a second, such as motors in a simulation: where everything is, and how fast
 //! it goes along, without working anything out twice.
 
+use ecad_say::say;
 use crate::assembly::Assembly;
 use crate::lead::Lead;
 use crate::mech::{Mech, NONE};
@@ -9,7 +10,7 @@ use crate::net::Net;
 use crate::pose::{Place, Rt, Twist};
 use crate::solve::Stand;
 use crate::state::Free;
-use crate::words::{Refusal, and, cap, say};
+use crate::words::{Refusal, and, say};
 use kern_math::Vec3;
 
 /// How a body goes at one moment, seen from the world.
@@ -70,14 +71,14 @@ impl Assembly {
         };
         for &v in vals {
             let l = find(v).filter(|l| l.var != NONE);
-            let name = || cap(&a.joint_name(v.joint));
-            let Some(l) = l else { return Err(Refusal { joints: vec![v.joint], ..say(format!("{} cannot move: other numbers that are held decide where it stands.", name())) }) };
+            let name = || a.joint_name(v.joint).large();
+            let Some(l) = l else { return Err(Refusal { joints: vec![v.joint], ..say(say!("{} cannot move: other numbers that are held decide where it stands.", name())) }) };
             let g = m.vars[l.var as usize].group;
             if g == NONE {
                 if let Some(o) = led.iter().find(|o| o.var == l.var) { return Err(twice(&a, o.val, v)); }
             } else {
                 let (n, all, c) = left(&base, l.var);
-                if !(all > 1e-9 * m.size) { return Err(Refusal { joints: vec![v.joint], ..say(format!("{} cannot move, because the joints hold it.", name())) }); }
+                if !(all > 1e-9 * m.size) { return Err(Refusal { joints: vec![v.joint], ..say(say!("{} cannot move, because the joints hold it.", name())) }); }
                 if !(n > 1e-6 * all) {
                     let with = led.iter().rev().find(|o| m.vars[o.var as usize].group == g).map_or(v, |o| o.val);
                     return Err(twice(&a, with, v));
@@ -118,7 +119,7 @@ impl Assembly {
     }
 }
 fn twice(a: &Assembly, one: Val, two: Val) -> Refusal {
-    Refusal { joints: vec![one.joint, two.joint], ..say(format!("{} move together, so only one of them can be turned.", cap(&and(&[a.joint_name(one.joint), a.joint_name(two.joint)])))) }
+    Refusal { joints: vec![one.joint, two.joint], ..say(say!("{} move together, so only one of them can be turned.", and(&[a.joint_name(one.joint), a.joint_name(two.joint)]).large())) }
 }
 
 impl Ride {

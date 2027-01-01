@@ -1,5 +1,6 @@
 //! The sketch itself: its points, the things drawn with them, and the constraints that hold them.
 
+use ecad_say::{Said, say, word};
 use crate::beside::Beside;
 use crate::curve::{Curve, Recipe};
 use crate::geom::Free;
@@ -243,7 +244,7 @@ impl Entity {
     }
 
     /// What it is in one word.
-    pub(crate) fn word(&self) -> &'static str { match self { Self::Line { .. } | Self::Axis(_) => "line", Self::Circle { .. } => "circle", Self::Arc { .. } => "arc", Self::Ellipse { .. } => "ellipse", Self::Spline(s) => if s.is_conic() { "conic" } else { "spline" }, Self::Beside(_) => "offset curve", Self::Dot { .. } => "point" } }
+    pub(crate) fn word(&self) -> &'static str { match self { Self::Line { .. } | Self::Axis(_) => word!("line"), Self::Circle { .. } => word!("circle"), Self::Arc { .. } => word!("arc"), Self::Ellipse { .. } => word!("ellipse"), Self::Spline(s) => if s.is_conic() { word!("conic") } else { word!("spline") }, Self::Beside(_) => word!("offset curve"), Self::Dot { .. } => word!("point") } }
 
     /// The ends of a line, an arc or a curve, or the place of a dot.
     pub(crate) fn tips(&self) -> impl Iterator<Item = PointId> + Clone + use<> {
@@ -602,14 +603,14 @@ impl Sketch {
     /// Gives a circle another radius without asking the constraints.
     pub fn set_radius(&mut self, id: EntityId, r: f64) -> Result<(), Refusal> {
         check_size(r)?;
-        match self.index(id).map(|i| &mut self.ents[i].what) { Some(Entity::Circle { r: old, .. }) => { *old = r; Ok(()) } _ => Err(say("Pick a circle or an arc.")) }
+        match self.index(id).map(|i| &mut self.ents[i].what) { Some(Entity::Circle { r: old, .. }) => { *old = r; Ok(()) } _ => Err(say(say!("Pick a circle or an arc."))) }
     }
     /// Gives a size another number without solving: call [`Sketch::solve`] after it. One that takes its number from another changes
     /// that one. [`Sketch::set_all`] does both for several at once.
     pub fn set_value(&mut self, id: ConId, v: f64) -> Result<(), Refusal> {
         let id = self.constraint(id).and_then(|c| c.leader).unwrap_or(id);
         let c = self.constraint(id).filter(|c| c.kind.is_size()).ok_or_else(|| say(SIZE_GONE))?;
-        if let Some(why) = self.refuse(&c.kind, Some(v)).or((v < 0.0).then_some("A size has to be more than zero.")) { return Err(say(why)); }
+        if let Some(why) = self.refuse(&c.kind, Some(v)).or((v < 0.0).then_some(say!("A size has to be more than zero."))) { return Err(say(why)); }
         if let Some(i) = self.con_index(id) { self.cons[i].value = v; }
         Ok(())
     }
@@ -731,13 +732,13 @@ impl Sketch {
     }
 }
 
-pub(crate) const TWO_ENDS: &str = "A line needs two different ends.";
-pub(crate) const CENTRE_ON_RIM: &str = "The centre of a circle cannot lie on the circle.";
-pub(crate) const GONE: &str = "One of the things picked is not there any more.";
-pub(crate) const SIZE_GONE: &str = "That size is not there any more.";
-pub(crate) const NO_NUMBER: &str = "That is not a number.";
-pub(crate) const TOO_FAR: &str = "That is too far.";
-pub(crate) const TOO_SMALL: &str = "A size has to be more than zero.";
+pub(crate) const TWO_ENDS: Said = say!("A line needs two different ends.");
+pub(crate) const CENTRE_ON_RIM: Said = say!("The centre of a circle cannot lie on the circle.");
+pub(crate) const GONE: Said = say!("One of the things picked is not there any more.");
+pub(crate) const SIZE_GONE: Said = say!("That size is not there any more.");
+pub(crate) const NO_NUMBER: Said = say!("That is not a number.");
+pub(crate) const TOO_FAR: Said = say!("That is too far.");
+pub(crate) const TOO_SMALL: Said = say!("A size has to be more than zero.");
 
 /// What is less than this is no size, in mm or degrees. Nobody could see it, and the direction of a line that short is only rounding.
 pub(crate) const LEAST: f64 = 1e-6;

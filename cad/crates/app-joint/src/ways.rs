@@ -8,7 +8,8 @@ use crate::model::{CompId, Kind, Unit, Val};
 use crate::pose::{DEG, Place};
 use crate::solve::Stand;
 use crate::state::Free;
-use crate::words::{and, cap, with_unit};
+use crate::words::{and, with_unit};
+use ecad_say::{Said, say};
 use kern_math::Vec3;
 use std::f64::consts::TAU;
 
@@ -16,7 +17,7 @@ use std::f64::consts::TAU;
 #[derive(Clone, Debug, PartialEq)]
 pub struct Way {
     /// In a sentence: `The gripper can turn 40° further and 160° back.`
-    pub say: String,
+    pub say: Said,
     /// The numbers that show it. None if it is about something that hangs on nothing.
     pub vals: Vec<Val>,
     /// All components that move with it.
@@ -32,20 +33,20 @@ pub struct Way {
 /// Up to this many ways of one set of loops are told one by one.
 const LISTED: usize = 12;
 
-/// The words for how far something can go from where it stands.
-fn room(word: &str, unit: Unit, back: Option<f64>, on: Option<f64>) -> String {
+/// What it can do, and how far that goes from where it stands: `turn 40° further and 160° back`. Also whether there is an `and` in it.
+fn room(todo: &Said, unit: Unit, back: Option<f64>, on: Option<f64>) -> (Said, bool) {
     let tiny = 1e-6;
-    let say = |v: f64| with_unit(v, unit);
+    let far = |v: f64| with_unit(v, unit);
     match (back, on) {
-        (None, None) => format!("can {word}"),
-        (Some(b), Some(o)) if b < tiny && o < tiny => format!("can hardly {word}"),
-        (Some(b), Some(o)) if b < tiny => format!("can {word} {} further", say(o)),
-        (Some(b), Some(o)) if o < tiny => format!("can {word} {} back", say(b)),
-        (Some(b), Some(o)) => format!("can {word} {} further and {} back", say(o), say(b)),
-        (None, Some(o)) if o < tiny => format!("can {word} back"),
-        (None, Some(o)) => format!("can {word} back, and {} further", say(o)),
-        (Some(b), None) if b < tiny => format!("can {word} further"),
-        (Some(b), None) => format!("can {word} further, and {} back", say(b)),
+        (None, None) => (todo.clone(), false),
+        (Some(b), Some(o)) if b < tiny && o < tiny => (say!("hardly {todo}"), false),
+        (Some(b), Some(o)) if b < tiny => (say!("{todo} {} further", far(o)), false),
+        (Some(b), Some(o)) if o < tiny => (say!("{todo} {} back", far(b)), false),
+        (Some(b), Some(o)) => (say!("{todo} {} further and {} back", far(o), far(b)), true),
+        (None, Some(o)) if o < tiny => (say!("{todo} back"), false),
+        (None, Some(o)) => (say!("{todo} back, and {} further", far(o)), true),
+        (Some(b), None) if b < tiny => (say!("{todo} further"), false),
+        (Some(b), None) => (say!("{todo} further, and {} back", far(b)), true),
     }
 }
 
@@ -65,9 +66,9 @@ impl Assembly {
             let Some(&first) = comps.first() else { continue };
             let who = self.who(first);
             let say = match comps.len() {
-                1 => format!("{} is loose: it can move and turn every way.", cap(&who)),
-                2 => format!("{} and {} are loose: together they can move and turn every way.", cap(&who), self.who(comps[1])),
-                n => format!("{} and the {} parts that hang on it are loose: together they can move and turn every way.", cap(&who), n - 1),
+                1 => say!("{} is loose: it can move and turn every way.", who.large()),
+                2 => say!("{} and {} are loose: together they can move and turn every way.", who.large(), self.who(comps[1])),
+                n => say!("{} and the {} parts that hang on it are loose: together they can move and turn every way.", who.large(), n - 1),
             };
             out.push((0, Way { say, vals: vec![], comps, n: 6, swing: vec![(0.0, 0.08 * m.size.max(self.reach_of(&m, r))), (0.0, 20.0)], still: vec![] }));
         }
@@ -102,7 +103,7 @@ impl Assembly {
     fn joint_way(&self, m: &Mech, s: &Stand, e: u32, vars: &[u32]) -> Way {
         let j = &self.joints[m.edges[e as usize].joint as usize];
         let (mut say, mut vals, mut swing, mut also) = (vec![], vec![], vec![], vec![]);
-        let mut z = vec![0.0; m.vars.len()];
+        let (mut z, mut free) = (vec![0.0; m.vars.len()], true);
         let whole = j.kind == Kind::Ball && vars.len() == 3 && vars.iter().all(|&v| m.vars[v as usize].lo == f64::NEG_INFINITY && m.vars[v as usize].hi == f64::INFINITY);
         for &v in vars {
             let x = &m.vars[v as usize];
@@ -115,24 +116,24 @@ impl Assembly {
             let (mut back, mut on) = ((y - x.lo) * f, (x.hi - y) * f);
             if d.s < 0.0 { std::mem::swap(&mut back, &mut on); }
             swing.push((small_swing(back, unit, m.size), small_swing(on, unit, m.size)));
-            let word = match (unit, j.kind) { (Unit::Mm, Kind::Flat) if vars.len() > 1 && name == "y" => "slide sideways", (Unit::Mm, _) => if j.kind == Kind::Sliding { "move" } else { "slide" }, (_, Kind::Ball) => ["tilt", "tilt sideways", "twist"][d.k as usize], _ => "turn" };
+            let todo = match (unit, j.kind) { (Unit::Mm, Kind::Flat) if vars.len() > 1 && name == "y" => say!("slide sideways"), (Unit::Mm, Kind::Sliding) => say!("move"), (Unit::Mm, _) => say!("slide"), (_, Kind::Ball) => tilts(d.k), _ => say!("turn", as "rotate") };
             let end = |v: f64| v.is_finite().then_some(v);
-            say.push(room(word, unit, end(back), end(on)));
+            free &= end(back).is_none() && end(on).is_none();
+            say.push(room(&todo, unit, end(back), end(on)));
             vals.push(j.id.val(d.k));
             also.extend(x.dofs.iter().filter(|d| m.dofs[**d as usize].edge != e).map(|&d| self.mover(m, m.dofs[d as usize].edge)));
         }
         let who = self.mover(m, e);
-        let free = say.iter().all(|s| s.matches(' ').count() == 1 || s == "can slide sideways");
-        let mut text = if whole { "can turn every way".into() } else if j.kind == Kind::Flat && vars.len() == 3 && free { "can slide every way and turn".into() } else {
-            let parts: Vec<String> = say.iter().enumerate().map(|(i, s)| if i == 0 { s.clone() } else { s.replacen("can ", "", 1) }).collect();
-            if parts.iter().any(|p| p.contains(" and ")) { parts.join(", and ") } else { and(&parts) }
-        };
-        if let Kind::Screw { pitch } = j.kind && pitch != 0.0 { text += &format!(", and goes {} with each turn", with_unit(pitch.abs(), Unit::Mm)); }
+        let todo = if whole { say!("turn every way") } else if j.kind == Kind::Flat && vars.len() == 3 && free { say!("slide every way and turn") }
+            else if say.iter().any(|s| s.1) { say.into_iter().map(|s| s.0).reduce(|a, b| say!("{a}, and {b}")).unwrap_or_default() }
+            else { and(&say.into_iter().map(|s| s.0).collect::<Vec<_>>()) };
+        let mut text = say!("{} can {todo}", self.who(who));
+        if let Kind::Screw { pitch } = j.kind && pitch != 0.0 { text = say!("{text}, and goes {} with each turn", with_unit(pitch.abs(), Unit::Mm)); }
         also.sort_unstable();
         also.dedup();
         also.retain(|c| *c != who);
-        text += &match also.len() { 0 => String::new(), 1 => format!(", and {} goes with it", self.who(also[0])), n => format!(", and {n} other parts go with it") };
-        Way { say: format!("{} {text}.", cap(&self.who(who))), vals, comps: self.moved_by(m, s, &z), n: vars.len(), swing, still: vec![] }
+        text = match also.len() { 0 => text, 1 => say!("{text}, and {} goes with it", self.who(also[0])), n => say!("{text}, and {n} other parts go with it") };
+        Way { say: text.sentence(), vals, comps: self.moved_by(m, s, &z), n: vars.len(), swing, still: vec![] }
     }
 
     /// The ways of loops that hang together: as many leading numbers as it has ways, best those next to the ground.
@@ -204,8 +205,8 @@ impl Assembly {
             let still: Vec<Val> = all.iter().copied().filter(|a| *a != val).collect();
             let Some(j) = self.joint(val.joint) else { continue };
             let (unit, back, on) = free(val, &still);
-            let word = match (unit, j.kind) { (Unit::Mm, Kind::Sliding) => "move", (Unit::Mm, _) => "slide", (_, Kind::Ball) => ["tilt", "tilt sideways", "twist"][val.k as usize], _ => "turn" };
-            let say = format!("{} {}, and the rest follows.", cap(&self.who(self.mover(m, e))), room(word, unit, back, on));
+            let todo = match (unit, j.kind) { (Unit::Mm, Kind::Sliding) => say!("move"), (Unit::Mm, _) => say!("slide"), (_, Kind::Ball) => tilts(val.k), _ => say!("turn", as "rotate") };
+            let say = say!("{} can {}, and the rest follows.", self.who(self.mover(m, e)).large(), room(&todo, unit, back, on).0);
             out.push((val.joint.0, Way { say, vals: vec![val], comps: comps.clone(), n: 1, swing: vec![(far(back, unit), far(on, unit))], still }));
         }
         if dim > listed {
@@ -213,7 +214,7 @@ impl Assembly {
             let (still, vals) = (all[..listed.min(all.len())].to_vec(), all[listed.min(all.len())..].to_vec());
             let swing = vals.iter().map(|&v| { let (unit, back, on) = free(v, &still); (far(back, unit), far(on, unit)) }).collect();
             let last = all.iter().map(|v| v.joint.0).max().unwrap_or(0);
-            out.push((last, Way { say: format!("The same parts can still move in {} more ways.", dim - listed), vals, comps, n: dim - listed, swing, still }));
+            out.push((last, Way { say: say!("The same parts can still move in {} more ways.", dim - listed), vals, comps, n: dim - listed, swing, still }));
         }
     }
     /// A copy in which some numbers are held where they stand.
@@ -223,6 +224,9 @@ impl Assembly {
         a
     }
 }
+
+/// What a ball does with each of its three numbers.
+fn tilts(k: u8) -> Said { match k { 0 => say!("tilt"), 1 => say!("tilt sideways"), _ => say!("twist", as "what it can do") } }
 
 /// How far to swing when there is that much room.
 fn small_swing(room: f64, unit: Unit, size: f64) -> f64 { room.max(0.0).min(match unit { Unit::Degrees => 15.0, Unit::Mm => 0.08 * size }) }

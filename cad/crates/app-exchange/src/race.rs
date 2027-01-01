@@ -19,7 +19,8 @@ enum Lane<T> { New, Runs(Tick, Cancel), Ready(Option<T>, Tick), Over }
 pub struct Race<'a, T> {
     pace: &'a Pace,
     begun: Tick,
-    most: Duration,
+    /// So long for all of them together.
+    pub most: Duration,
     lanes: Vec<Lane<T>>,
     /// Begins the way with this number. The answer is sent back with the number.
     start: Box<dyn Fn(usize, Sender<(usize, Option<T>)>, Cancel) + 'a>,

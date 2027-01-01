@@ -1,4 +1,5 @@
 //! Numbers as people write them: `20`, `reach/2`, `1in + 3`, `sqrt(2)*wall`, `3/8 in`.
+use ecad_say::{Said, say};
 use std::collections::BTreeSet;
 
 /// Millimetres in a unit; degrees are what angles are kept in.
@@ -8,12 +9,12 @@ const FUNCTIONS: [&str; 20] = ["sqrt", "abs", "min", "max", "round", "floor", "c
 const SCRIPTED: usize = 14;
 
 /// Works out a sum. `names` gives the value of a parameter. Errors are whole sentences without a full stop.
-pub fn evaluate(text: &str, names: &dyn Fn(&str) -> Option<f64>) -> Result<f64, String> {
+pub fn evaluate(text: &str, names: &dyn Fn(&str) -> Option<f64>) -> Result<f64, Said> {
     let mut p = Parser { s: clean(text), i: 0, names, deep: 0 };
     let v = p.sum()?;
     p.space();
-    if p.i < p.s.len() { return Err(format!("Did not expect \"{}\"", p.s[p.i..].iter().take(6).collect::<String>())); }
-    if !v.is_finite() { return Err("That is not a number".into()); }
+    if p.i < p.s.len() { return Err(say!("Did not expect \"{}\"", p.s[p.i..].iter().take(6).collect::<String>())); }
+    if !v.is_finite() { return Err(say!("That is not a number")); }
     Ok(v)
 }
 
@@ -52,11 +53,11 @@ pub fn round4(v: f64) -> f64 { (v * 1e4).round() / 1e4 + 0.0 }
 pub fn number(v: f64) -> String { format!("{}", round4(v)) }
 
 /// Whether something may be the name of a parameter; the error says why not.
-pub fn good_name(n: &str) -> Result<(), String> {
+pub fn good_name(n: &str) -> Result<(), Said> {
     let mut c = n.chars();
-    match c.next() { None => return Err("Give it a name".into()), Some(c) if !(c.is_alphabetic() || c == '_') => return Err("A name begins with a letter".into()), _ => {} }
-    if !c.all(|c| c.is_alphanumeric() || c == '_') { return Err("A name has only letters, digits and _".into()); }
-    if n == "pi" || FUNCTIONS.contains(&n) || UNITS.iter().any(|u| u.0 == n) { return Err(format!("\"{n}\" already means something in a sum")); }
+    match c.next() { None => return Err(say!("Give it a name")), Some(c) if !(c.is_alphabetic() || c == '_') => return Err(say!("A name begins with a letter")), _ => {} }
+    if !c.all(|c| c.is_alphanumeric() || c == '_') { return Err(say!("A name has only letters, digits and _")); }
+    if n == "pi" || FUNCTIONS.contains(&n) || UNITS.iter().any(|u| u.0 == n) { return Err(say!("\"{n}\" already means something in a sum")); }
     Ok(())
 }
 
@@ -178,16 +179,16 @@ impl Parser<'_> {
         self.i += t.len();
         Some(v)
     }
-    fn atom(&mut self) -> Result<f64, String> {
+    fn atom(&mut self) -> Result<f64, Said> {
         self.space();
         self.deep += 1;
-        if self.deep > 200 { return Err("The sum has too many brackets".into()); }
+        if self.deep > 200 { return Err(say!("The sum has too many brackets")); }
         let v = self.atom_here();
         self.deep -= 1;
         v
     }
-    fn atom_here(&mut self) -> Result<f64, String> {
-        if self.eat('(') { let v = self.sum()?; if !self.eat(')') { return Err("A bracket is still open".into()); } return Ok(self.unit(v)); }
+    fn atom_here(&mut self) -> Result<f64, Said> {
+        if self.eat('(') { let v = self.sum()?; if !self.eat(')') { return Err(say!("A bracket is still open")); } return Ok(self.unit(v)); }
         if self.eat('-') { return Ok(-self.power()?); }
         if self.eat('+') { return self.power(); }
         if let Some(v) = self.digits() {
@@ -197,46 +198,46 @@ impl Parser<'_> {
             return Ok(self.unit(v));
         }
         let w = self.word(self.i);
-        if w.is_empty() { return Err(match self.s.get(self.i) { None => "The sum is not finished".into(), Some(c) => format!("Did not expect \"{c}\"") }); }
+        if w.is_empty() { return Err(match self.s.get(self.i) { None => say!("The sum is not finished"), Some(c) => say!("Did not expect \"{c}\"") }); }
         self.i += w.chars().count();
         if self.eat('(') {
             let mut a = vec![self.sum()?];
             while self.eat(';') { a.push(self.sum()?); }
-            if !self.eat(')') { return Err("A bracket is still open".into()); }
+            if !self.eat(')') { return Err(say!("A bracket is still open")); }
             return call(&w, &a);
         }
         if w == "pi" { return Ok(std::f64::consts::PI); }
-        (self.names)(&w).ok_or_else(|| format!("No parameter is called {w}"))
+        (self.names)(&w).ok_or_else(|| say!("No parameter is called {w}"))
     }
-    fn power(&mut self) -> Result<f64, String> { let v = self.atom()?; if self.eat('^') { Ok(v.powf(self.power()?)) } else { Ok(v) } }
-    fn product(&mut self) -> Result<f64, String> {
+    fn power(&mut self) -> Result<f64, Said> { let v = self.atom()?; if self.eat('^') { Ok(v.powf(self.power()?)) } else { Ok(v) } }
+    fn product(&mut self) -> Result<f64, Said> {
         let mut v = self.power()?;
         loop {
-            if self.eat('*') { v *= self.power()?; } else if self.eat('/') { let d = self.power()?; if d == 0.0 { return Err("Cannot divide by zero".into()); } v /= d; } else { return Ok(v); }
+            if self.eat('*') { v *= self.power()?; } else if self.eat('/') { let d = self.power()?; if d == 0.0 { return Err(say!("Cannot divide by zero")); } v /= d; } else { return Ok(v); }
         }
     }
-    fn sum(&mut self) -> Result<f64, String> { let mut v = self.product()?; loop { if self.eat('+') { v += self.product()?; } else if self.eat('-') { v -= self.product()?; } else { return Ok(v); } } }
+    fn sum(&mut self) -> Result<f64, Said> { let mut v = self.product()?; loop { if self.eat('+') { v += self.product()?; } else if self.eat('-') { v -= self.product()?; } else { return Ok(v); } } }
 }
 
-fn call(f: &str, a: &[f64]) -> Result<f64, String> {
-    let one = |g: fn(f64) -> f64| if a.len() == 1 { Ok(g(a[0])) } else { Err(format!("{f} takes one number")) };
+fn call(f: &str, a: &[f64]) -> Result<f64, Said> {
+    let one = |g: fn(f64) -> f64| if a.len() == 1 { Ok(g(a[0])) } else { Err(say!("{f} takes one number")) };
     match f {
-        "sqrt" => if a[0] < 0.0 { Err("There is no root of a number below zero".into()) } else { one(f64::sqrt) },
+        "sqrt" => if a[0] < 0.0 { Err(say!("There is no root of a number below zero")) } else { one(f64::sqrt) },
         "abs" => one(f64::abs), "round" => one(f64::round), "floor" => one(f64::floor), "ceil" => one(f64::ceil),
         "sin" => one(|x| x.to_radians().sin()), "cos" => one(|x| x.to_radians().cos()), "tan" => one(|x| x.to_radians().tan()),
         "asin" => one(|x| x.asin().to_degrees()), "acos" => one(|x| x.acos().to_degrees()), "atan" => one(|x| x.atan().to_degrees()),
         "exp" => one(f64::exp), "sinh" => one(f64::sinh), "cosh" => one(f64::cosh), "tanh" => one(f64::tanh),
-        "ln" | "log" => if a[0] <= 0.0 { Err(format!("{f} needs a number above zero")) } else { one(if f == "ln" { f64::ln } else { f64::log10 }) },
+        "ln" | "log" => if a[0] <= 0.0 { Err(say!("{f} needs a number above zero")) } else { one(if f == "ln" { f64::ln } else { f64::log10 }) },
         "min" => Ok(a.iter().copied().fold(f64::INFINITY, f64::min)), "max" => Ok(a.iter().copied().fold(f64::NEG_INFINITY, f64::max)),
         "hypot" => Ok(a.iter().map(|x| x * x).sum::<f64>().sqrt()),
-        _ => Err(format!("There is no function called {f}")),
+        _ => Err(say!("There is no function called {f}")),
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn val(t: &str) -> Result<f64, String> { evaluate(t, &|n| match n { "reach" => Some(150.0), "wall" => Some(5.0), "മതിൽ" => Some(7.0), _ => None }) }
+    fn val(t: &str) -> Result<f64, Said> { evaluate(t, &|n| match n { "reach" => Some(150.0), "wall" => Some(5.0), "മതിൽ" => Some(7.0), _ => None }) }
 
     #[test]
     fn sums_come_out_right() {

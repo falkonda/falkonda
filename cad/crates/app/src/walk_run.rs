@@ -265,7 +265,7 @@ fn the_command_runs_the_example() {
     // what is wrong ends it with words
     for (bad, says) in [("press", "wants"), ("wait minus", "not a number"), ("wait NaN", "not a number"), ("jump", "not known"), ("press SW7 wait 0.1", "SW7")] {
         let e = run(&words(bad)).unwrap_err();
-        assert!(e.contains(says), "{bad}: {e}");
+        assert!(e.contains(says), "{bad}: {e:?}");
     }
     assert!(run(&["/nowhere/at/all.cad".into()]).is_err());
     std::fs::remove_dir_all(&dir).ok();

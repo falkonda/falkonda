@@ -2,6 +2,7 @@
 use crate::{Body, r3};
 use app_doc::case::{Board, Kind, Look, Mouth, Thing};
 use ecad_board::Footprint;
+use ecad_say::word;
 
 /// A plug as its maker draws it. `up` is its middle above the board, if not that of the socket: the housing of a round power socket goes
 /// higher above its opening than below it.
@@ -11,18 +12,18 @@ struct Plug { words: &'static [&'static str], say: &'static str, nose: Option<[f
 /// usually have; nothing depends on them that cannot be changed for one opening.
 const PLUGS: [Plug; 13] = [
     Plug { words: &["USB_C", "USB-C", "TYPE-C", "TYPEC", "USB3.1_C"], say: "USB-C", nose: Some([8.25, 2.4, 1.2]), grip: Some([12.35, 6.5, 2.6]), reach: 0.5, up: None },
-    Plug { words: &["USB_MICRO", "MICRO-USB", "MICRO_USB", "USB_MICROB", "MICROUSB"], say: "Micro USB", nose: Some([6.9, 1.9, 0.5]), grip: Some([10.6, 8.5, 1.5]), reach: 0.5, up: None },
-    Plug { words: &["USB_MINI", "MINI-USB", "MINI_USB", "MINIUSB"], say: "Mini USB", nose: Some([6.9, 3.1, 0.5]), grip: Some([11.0, 8.5, 1.5]), reach: 0.5, up: None },
+    Plug { words: &["USB_MICRO", "MICRO-USB", "MICRO_USB", "USB_MICROB", "MICROUSB"], say: word!("Micro USB"), nose: Some([6.9, 1.9, 0.5]), grip: Some([10.6, 8.5, 1.5]), reach: 0.5, up: None },
+    Plug { words: &["USB_MINI", "MINI-USB", "MINI_USB", "MINIUSB"], say: word!("Mini USB"), nose: Some([6.9, 3.1, 0.5]), grip: Some([11.0, 8.5, 1.5]), reach: 0.5, up: None },
     Plug { words: &["USB_A", "USB-A", "USB3_A"], say: "USB", nose: Some([12.1, 4.6, 0.3]), grip: Some([16.0, 8.0, 1.5]), reach: 0.8, up: None },
     Plug { words: &["USB_B", "USB-B"], say: "USB-B", nose: Some([8.5, 7.8, 1.0]), grip: Some([12.5, 11.0, 1.5]), reach: 0.8, up: None },
     Plug { words: &["HDMI"], say: "HDMI", nose: Some([14.0, 4.6, 1.0]), grip: Some([21.0, 12.0, 2.0]), reach: 0.8, up: None },
-    Plug { words: &["BARREL"], say: "Power plug", nose: Some([5.5, 5.5, 2.75]), grip: Some([10.0, 10.0, 5.0]), reach: 1.0, up: Some(6.5) },
-    Plug { words: &["JACK_3.5", "JACK_2.5", "CONNECTOR_AUDIO"], say: "Audio plug", nose: Some([3.6, 3.6, 1.8]), grip: Some([8.0, 8.0, 4.0]), reach: 0.5, up: None },
-    Plug { words: &["RJ45", "RJ11", "RJ12", "MAGJACK"], say: "Network plug", nose: None, grip: None, reach: 0.0, up: None },
-    Plug { words: &["MICROSD", "MICRO_SD", "MICRO-SD", "SD_CARD", "CONNECTOR_CARD"], say: "Memory card", nose: None, grip: None, reach: 0.0, up: None },
-    Plug { words: &["TERMINALBLOCK", "TERMINAL_BLOCK"], say: "Screw terminal", nose: None, grip: None, reach: 0.0, up: None },
-    Plug { words: &["COAXIAL", "SMA_", "BNC"], say: "Antenna plug", nose: None, grip: None, reach: 0.0, up: None },
-    Plug { words: &["PINHEADER", "PINSOCKET"], say: "Pin row", nose: None, grip: None, reach: 0.0, up: None },
+    Plug { words: &["BARREL"], say: word!("Power plug"), nose: Some([5.5, 5.5, 2.75]), grip: Some([10.0, 10.0, 5.0]), reach: 1.0, up: Some(6.5) },
+    Plug { words: &["JACK_3.5", "JACK_2.5", "CONNECTOR_AUDIO"], say: word!("Audio plug"), nose: Some([3.6, 3.6, 1.8]), grip: Some([8.0, 8.0, 4.0]), reach: 0.5, up: None },
+    Plug { words: &["RJ45", "RJ11", "RJ12", "MAGJACK"], say: word!("Network plug"), nose: None, grip: None, reach: 0.0, up: None },
+    Plug { words: &["MICROSD", "MICRO_SD", "MICRO-SD", "SD_CARD", "CONNECTOR_CARD"], say: word!("Memory card"), nose: None, grip: None, reach: 0.0, up: None },
+    Plug { words: &["TERMINALBLOCK", "TERMINAL_BLOCK"], say: word!("Screw terminal"), nose: None, grip: None, reach: 0.0, up: None },
+    Plug { words: &["COAXIAL", "SMA_", "BNC"], say: word!("Antenna plug"), nose: None, grip: None, reach: 0.0, up: None },
+    Plug { words: &["PINHEADER", "PINSOCKET"], say: word!("Pin row"), nose: None, grip: None, reach: 0.0, up: None },
 ];
 /// Sockets with one of these in their name look to the side.
 const SIDEWAYS: [&str; 10] = ["HORIZONTAL", "RIGHTANGLE", "RIGHT_ANGLE", "RIGHT-ANGLE", "ANGLED", "SIDE", "EDGE", "RECEPTACLE", "_RA", "BARREL"];
@@ -34,22 +35,22 @@ fn has(n: &str, words: &[&str]) -> bool { words.iter().any(|w| n.contains(w)) }
 fn letters(id: &str) -> &str { &id[..id.find(|c: char| !c.is_ascii_alphabetic()).unwrap_or(id.len())] }
 
 fn usual_name(id: &str, lib: &str) -> &'static str {
-    if lib.contains("MODULE") { return "Module"; }
-    match letters(id) { "U" | "IC" => "Chip", "C" => "Capacitor", "R" | "RN" | "RV" => "Resistor", "L" | "FB" => "Coil", "D" => "Diode", "Q" => "Transistor", "Y" | "X" => "Crystal", "F" => "Fuse", "BT" | "BAT" => "Battery", "K" => "Relay", "T" => "Transformer", "BZ" | "LS" => "Speaker", "M" => "Motor", "SW" => "Switch", _ => "Part" }
+    if lib.contains("MODULE") { return word!("Module"); }
+    match letters(id) { "U" | "IC" => word!("Chip"), "C" => word!("Capacitor"), "R" | "RN" | "RV" => word!("Resistor"), "L" | "FB" => word!("Coil"), "D" => word!("Diode"), "Q" => word!("Transistor"), "Y" | "X" => word!("Crystal"), "F" => word!("Fuse"), "BT" | "BAT" => word!("Battery"), "K" => word!("Relay"), "T" => word!("Transformer"), "BZ" | "LS" => word!("Speaker"), "M" => word!("Motor"), "SW" => word!("Switch"), _ => word!("Part") }
 }
 
 pub fn look(t: &mut Thing, f: &Footprint, body: &Body, b: &Board, pads: &[[f64; 2]]) {
     let lib = f.lib_id.to_uppercase();
     let kind = letters(&t.id).to_uppercase();
     t.name = usual_name(&t.id, &lib).into();
-    if lib.starts_with("LED_") || kind == "LED" { (t.name, t.kind) = ("Light".into(), Kind::Light); return; }
+    if lib.starts_with("LED_") || kind == "LED" { (t.name, t.kind) = (word!("Light").into(), Kind::Light); return; }
     let plug = PLUGS.iter().find(|p| has(&lib, p.words));
     let side = has(&lib, &SIDEWAYS) || jst_side(&lib);
     let presses = lib.contains("BUTTON_SWITCH") && has(&lib, &["SW_PUSH", "SW_SPST", "SW_TACT", "TACTILE", "PTS", "TL3"]) && !has(&lib, &["DIP", "SLIDE", "ROCKER"]);
-    if presses { t.name = "Button".into(); if !side { if t.above.is_some() { t.kind = Kind::Button; } return; } }
+    if presses { t.name = word!("Button").into(); if !side { if t.above.is_some() { t.kind = Kind::Button; } return; } }
     let socket = plug.is_some() || lib.starts_with("CONNECTOR") || matches!(&kind[..], "J" | "CN" | "CON" | "P" | "USB");
     if !socket && !presses { return; }
-    if !presses { t.name = plug.map_or("Plug", |p| p.say).into(); }
+    if !presses { t.name = plug.map_or(word!("Plug"), |p| p.say).into(); }
     let high = |b: Option<[f64; 5]>| b.map_or(0.0, |b| b[4]);
     // sockets on the lower side open the wall as well, only lower
     let under = high(t.below) > high(t.above) && f.pads.iter().all(|p| p.drill.is_none() || high(t.above) < 1.0);

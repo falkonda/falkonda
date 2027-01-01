@@ -1,5 +1,6 @@
 //! Ready looks: light, ground and lens for a kind of product, with one click. Whoever knows nothing of lamps takes one of these.
 //! The surfaces of the part stay. A look that names one gives it to what is picked, or to the bodies without a colour of their own.
+use ecad_say::word;
 use app_doc::pic::{Coat, Ground, Lamp, Light, Pic, Skin, Tint};
 
 pub struct Look {
@@ -35,89 +36,89 @@ impl Look {
 }
 
 pub const KINDS: [Kind; 10] = [
-    Kind { name: "Online shop", looks: &[
-        look("Pure white", "White paper, soft light", "Amazon, marketplace, web shop, listing, packshot").lamps(30.0, &[k(-35.0, 55.0, 1.92, 1.0, 5600.0, 100.0), k(60.0, 35.0, 1.8, 1.0, 5600.0, 45.0)]),
-        look("Crisp white", "White paper, a clear shadow", "marketplace, web shop, hard light").lamps(16.0, &[k(-50.0, 50.0, 0.35, 1.0, 5600.0, 100.0)]),
-        look("Soft grey", "Light grey, for white products", "web shop, white product").paint(0xd3d7dc).lamps(16.0, &[k(-40.0, 60.0, 1.44, 1.0, 5600.0, 100.0), k(75.0, 30.0, 1.4, 1.0, 5600.0, 35.0)]).power(135.0),
-        look("Warm white", "Cream, friendly light", "beige, web shop").paint(0xf7ead6).lamps(16.0, &[k(-45.0, 52.0, 1.2, 1.0, 4700.0, 100.0), k(70.0, 30.0, 1.6, 1.0, 5200.0, 35.0)]).power(145.0),
-        look("From straight above", "Even light, hardly a shadow", "flat lay, top view, table top").paint(0xeceef0).lamps(24.0, &[k(0.0, 88.0, 2.24, 1.0, 5600.0, 100.0)]).power(140.0),
-        look("Catalogue", "Blue anodised on white", "aluminium, anodised").coat(Skin::Blue),
+    Kind { name: word!("Online shop"), looks: &[
+        look(word!("Pure white"), word!("White paper, soft light"), word!("Amazon, marketplace, web shop, listing, packshot")).lamps(30.0, &[k(-35.0, 55.0, 1.92, 1.0, 5600.0, 100.0), k(60.0, 35.0, 1.8, 1.0, 5600.0, 45.0)]),
+        look(word!("Crisp white"), word!("White paper, a clear shadow"), word!("marketplace, web shop, hard light")).lamps(16.0, &[k(-50.0, 50.0, 0.35, 1.0, 5600.0, 100.0)]),
+        look(word!("Soft grey"), word!("Light grey, for white products"), word!("web shop, white product")).paint(0xd3d7dc).lamps(16.0, &[k(-40.0, 60.0, 1.44, 1.0, 5600.0, 100.0), k(75.0, 30.0, 1.4, 1.0, 5600.0, 35.0)]).power(135.0),
+        look(word!("Warm white"), word!("Cream, friendly light"), word!("beige, web shop")).paint(0xf7ead6).lamps(16.0, &[k(-45.0, 52.0, 1.2, 1.0, 4700.0, 100.0), k(70.0, 30.0, 1.6, 1.0, 5200.0, 35.0)]).power(145.0),
+        look(word!("From straight above"), word!("Even light, hardly a shadow"), word!("flat lay, top view, table top")).paint(0xeceef0).lamps(24.0, &[k(0.0, 88.0, 2.24, 1.0, 5600.0, 100.0)]).power(140.0),
+        look(word!("Catalogue"), word!("Blue anodised on white"), word!("aluminium, anodised")).coat(Skin::Blue),
     ] },
-    Kind { name: "Machines", looks: &[
-        look("Machine hall", "Long lamps under the roof", "CNC, industry, factory, gearbox").paint(0x8f979f).shine(45.0).lamps(9.0, &[k(-70.0, 62.0, 1.1, 8.0, 5200.0, 100.0), k(80.0, 55.0, 1.0, 8.0, 5200.0, 90.0), k(170.0, 50.0, 1.0, 6.0, 6500.0, 80.0)]).power(105.0),
-        look("Steel blue", "Cool and exact", "engineering, turbine, blue").paint(0x4c6480).lamps(12.0, &[k(-55.0, 48.0, 1.6, 1.0, 5600.0, 100.0), k(100.0, 28.0, 0.7, 5.0, 8500.0, 110.0), k(-165.0, 35.0, 0.7, 5.0, 7500.0, 90.0)]),
-        look("Heavy duty", "Dark, with a glow like a forge", "excavator, hydraulic, press, orange").on(Ground::Dark).shine(35.0).lamps(5.0, &[k(-50.0, 45.0, 1.3, 1.0, 5200.0, 100.0), c(140.0, 22.0, 0.9, 4.0, 0xff7a1e, 220.0), c(-150.0, 25.0, 0.7, 4.0, 0xffa050, 110.0)]),
-        look("Data sheet", "Even grey, every edge clear", "technical, manual, documentation").paint(0xdfe2e5).lamps(14.0, &[k(-40.0, 58.0, 1.28, 1.0, 5600.0, 100.0), k(50.0, 30.0, 1.2, 1.0, 5600.0, 40.0), k(175.0, 40.0, 0.8, 5.0, 5600.0, 60.0)]).lens(100.0).power(115.0),
-        look("Night shift", "Black, two cold strips", "dark, dramatic, edges, rim light").on(Ground::Dark).lamps(3.0, &[k(115.0, 28.0, 0.7, 6.0, 8000.0, 100.0), k(-125.0, 30.0, 0.7, 6.0, 8000.0, 100.0), k(-30.0, 60.0, 1.6, 1.0, 6000.0, 28.0)]).power(120.0),
-        Look { close: true, ..look("Close up", "Blasted metal, soft behind", "macro, detail, near, aluminium").coat(Skin::Blasted).lens(100.0).deep(0.36) },
+    Kind { name: word!("Machines"), looks: &[
+        look(word!("Machine hall"), word!("Long lamps under the roof"), word!("CNC, industry, factory, gearbox")).paint(0x8f979f).shine(45.0).lamps(9.0, &[k(-70.0, 62.0, 1.1, 8.0, 5200.0, 100.0), k(80.0, 55.0, 1.0, 8.0, 5200.0, 90.0), k(170.0, 50.0, 1.0, 6.0, 6500.0, 80.0)]).power(105.0),
+        look(word!("Steel blue"), word!("Cool and exact"), word!("engineering, turbine, blue")).paint(0x4c6480).lamps(12.0, &[k(-55.0, 48.0, 1.6, 1.0, 5600.0, 100.0), k(100.0, 28.0, 0.7, 5.0, 8500.0, 110.0), k(-165.0, 35.0, 0.7, 5.0, 7500.0, 90.0)]),
+        look(word!("Heavy duty"), word!("Dark, with a glow like a forge"), word!("excavator, hydraulic, press, orange")).on(Ground::Dark).shine(35.0).lamps(5.0, &[k(-50.0, 45.0, 1.3, 1.0, 5200.0, 100.0), c(140.0, 22.0, 0.9, 4.0, 0xff7a1e, 220.0), c(-150.0, 25.0, 0.7, 4.0, 0xffa050, 110.0)]),
+        look(word!("Data sheet"), word!("Even grey, every edge clear"), word!("technical, manual, documentation")).paint(0xdfe2e5).lamps(14.0, &[k(-40.0, 58.0, 1.28, 1.0, 5600.0, 100.0), k(50.0, 30.0, 1.2, 1.0, 5600.0, 40.0), k(175.0, 40.0, 0.8, 5.0, 5600.0, 60.0)]).lens(100.0).power(115.0),
+        look(word!("Night shift"), word!("Black, two cold strips"), word!("dark, dramatic, edges, rim light")).on(Ground::Dark).lamps(3.0, &[k(115.0, 28.0, 0.7, 6.0, 8000.0, 100.0), k(-125.0, 30.0, 0.7, 6.0, 8000.0, 100.0), k(-30.0, 60.0, 1.6, 1.0, 6000.0, 28.0)]).power(120.0),
+        Look { close: true, ..look(word!("Close up"), word!("Blasted metal, soft behind"), word!("macro, detail, near, aluminium")).coat(Skin::Blasted).lens(100.0).deep(0.36) },
     ] },
-    Kind { name: "Electronics", looks: &[
-        look("Black glass", "A dark, mirroring table", "phone, tablet, smart home, reflection").on(Ground::Dark).shine(92.0).lamps(5.0, &[k(-40.0, 60.0, 1.6, 1.0, 6000.0, 100.0), k(120.0, 26.0, 0.7, 6.0, 7200.0, 120.0), k(-135.0, 30.0, 0.6, 6.0, 6500.0, 90.0)]),
-        look("Circuit blue", "Deep blue, cyan edges", "board, sensor, controller, tech, IoT").paint(0x0f2a55).shine(55.0).lamps(7.0, &[k(-45.0, 52.0, 1.5, 1.0, 6200.0, 100.0), c(125.0, 24.0, 0.8, 5.0, 0x34c8ff, 200.0), c(-140.0, 26.0, 0.7, 5.0, 0x4b7bff, 150.0)]),
-        look("Neon", "Magenta and cyan", "gaming, headset, keyboard, RGB, music").paint(0x16121f).shine(80.0).lamps(4.0, &[c(80.0, 30.0, 1.0, 3.0, 0xff2f9e, 100.0), c(-85.0, 30.0, 1.0, 3.0, 0x1fd0ff, 100.0), k(-10.0, 70.0, 1.4, 1.0, 6000.0, 22.0)]).power(130.0),
-        look("Clean desk", "Light grey, light from a window", "gadget, laptop, office, charger").paint(0xe6ebf1).shine(30.0).lamps(13.0, &[k(-75.0, 38.0, 1.32, 1.0, 6000.0, 100.0), k(80.0, 40.0, 1.2, 1.0, 5200.0, 20.0)]).power(140.0),
-        look("Graphite", "Dark grey, calm light", "speaker, camera, audio, amplifier").paint(0x3a3d42).shine(35.0).lamps(12.0, &[k(-60.0, 55.0, 2.0, 1.0, 5600.0, 100.0), k(110.0, 32.0, 0.8, 5.0, 5600.0, 90.0)]),
-        look("Prototype", "Plastic in one colour", "3D print, housing, enclosure, case").coat(Skin::Matte),
+    Kind { name: word!("Electronics"), looks: &[
+        look(word!("Black glass"), word!("A dark, mirroring table"), word!("phone, tablet, smart home, reflection")).on(Ground::Dark).shine(92.0).lamps(5.0, &[k(-40.0, 60.0, 1.6, 1.0, 6000.0, 100.0), k(120.0, 26.0, 0.7, 6.0, 7200.0, 120.0), k(-135.0, 30.0, 0.6, 6.0, 6500.0, 90.0)]),
+        look(word!("Circuit blue"), word!("Deep blue, cyan edges"), word!("board, sensor, controller, tech, IoT")).paint(0x0f2a55).shine(55.0).lamps(7.0, &[k(-45.0, 52.0, 1.5, 1.0, 6200.0, 100.0), c(125.0, 24.0, 0.8, 5.0, 0x34c8ff, 200.0), c(-140.0, 26.0, 0.7, 5.0, 0x4b7bff, 150.0)]),
+        look(word!("Neon"), word!("Magenta and cyan"), word!("gaming, headset, keyboard, RGB, music")).paint(0x16121f).shine(80.0).lamps(4.0, &[c(80.0, 30.0, 1.0, 3.0, 0xff2f9e, 100.0), c(-85.0, 30.0, 1.0, 3.0, 0x1fd0ff, 100.0), k(-10.0, 70.0, 1.4, 1.0, 6000.0, 22.0)]).power(130.0),
+        look(word!("Clean desk"), word!("Light grey, light from a window"), word!("gadget, laptop, office, charger")).paint(0xe6ebf1).shine(30.0).lamps(13.0, &[k(-75.0, 38.0, 1.32, 1.0, 6000.0, 100.0), k(80.0, 40.0, 1.2, 1.0, 5200.0, 20.0)]).power(140.0),
+        look(word!("Graphite"), word!("Dark grey, calm light"), word!("speaker, camera, audio, amplifier")).paint(0x3a3d42).shine(35.0).lamps(12.0, &[k(-60.0, 55.0, 2.0, 1.0, 5600.0, 100.0), k(110.0, 32.0, 0.8, 5.0, 5600.0, 90.0)]),
+        look(word!("Prototype"), word!("Plastic in one colour"), word!("3D print, housing, enclosure, case")).coat(Skin::Matte),
     ] },
-    Kind { name: "Tools", looks: &[
-        look("Workbench", "Window light on grey", "workshop, hand tool, vice").light(Light::Window).on(Ground::Grey),
-        look("Builder yellow", "Strong and loud", "construction, drill, power tool").paint(0xffb600).lamps(11.0, &[k(-50.0, 50.0, 0.9, 1.0, 5600.0, 100.0), k(80.0, 30.0, 1.2, 1.0, 5600.0, 40.0)]).power(130.0),
-        look("Safety orange", "For power tools", "drill, saw, construction, garden").paint(0xf25a0c).lamps(10.0, &[k(-45.0, 52.0, 1.1, 1.0, 5600.0, 100.0), k(120.0, 30.0, 0.8, 4.0, 5600.0, 90.0)]).power(125.0),
-        look("Garage", "One warm lamp in the dark", "car repair, spanner, old").paint(0x2c2622).shine(30.0).lamps(6.0, &[k(-35.0, 68.0, 0.7, 1.0, 3300.0, 100.0), k(130.0, 25.0, 0.7, 4.0, 5200.0, 70.0)]).power(120.0),
-        look("Concrete", "Grey, light from the side", "stone, brutal, raw").paint(0x8d8b87).lamps(14.0, &[k(-88.0, 26.0, 0.6, 1.0, 5200.0, 100.0)]),
-        look("Workshop window", "Raw metal on grey", "aluminium, milled").coat(Skin::Raw).light(Light::Window).on(Ground::Grey),
+    Kind { name: word!("Tools"), looks: &[
+        look(word!("Workbench"), word!("Window light on grey"), word!("workshop, hand tool, vice")).light(Light::Window).on(Ground::Grey),
+        look(word!("Builder yellow"), word!("Strong and loud"), word!("construction, drill, power tool")).paint(0xffb600).lamps(11.0, &[k(-50.0, 50.0, 0.9, 1.0, 5600.0, 100.0), k(80.0, 30.0, 1.2, 1.0, 5600.0, 40.0)]).power(130.0),
+        look(word!("Safety orange"), word!("For power tools"), word!("drill, saw, construction, garden")).paint(0xf25a0c).lamps(10.0, &[k(-45.0, 52.0, 1.1, 1.0, 5600.0, 100.0), k(120.0, 30.0, 0.8, 4.0, 5600.0, 90.0)]).power(125.0),
+        look(word!("Garage"), word!("One warm lamp in the dark"), word!("car repair, spanner, old")).paint(0x2c2622).shine(30.0).lamps(6.0, &[k(-35.0, 68.0, 0.7, 1.0, 3300.0, 100.0), k(130.0, 25.0, 0.7, 4.0, 5200.0, 70.0)]).power(120.0),
+        look(word!("Concrete"), word!("Grey, light from the side"), word!("stone, brutal, raw")).paint(0x8d8b87).lamps(14.0, &[k(-88.0, 26.0, 0.6, 1.0, 5200.0, 100.0)]),
+        look(word!("Workshop window"), word!("Raw metal on grey"), word!("aluminium, milled")).coat(Skin::Raw).light(Light::Window).on(Ground::Grey),
     ] },
-    Kind { name: "Jewellery", looks: &[
-        look("Black mirror", "It stands on its reflection", "ring, watch, gold, silver, luxury").on(Ground::Dark).shine(97.0).lamps(6.0, &[k(-30.0, 72.0, 1.8, 1.0, 5400.0, 100.0), k(95.0, 24.0, 0.8, 5.0, 5000.0, 110.0), k(-100.0, 24.0, 0.8, 5.0, 6200.0, 100.0)]).lens(100.0),
-        look("Champagne", "Warm gold, soft behind", "ring, wedding, perfume, luxury").paint(0xdcb877).shine(55.0).lamps(9.0, &[k(-45.0, 55.0, 1.12, 1.0, 4300.0, 100.0), k(110.0, 30.0, 0.8, 4.0, 3600.0, 90.0)]).lens(100.0).deep(0.8).power(130.0),
-        look("Red velvet", "Deep red, warm light", "ring, gift, burgundy, luxury").paint(0x6b1020).lamps(9.0, &[k(-40.0, 60.0, 1.1, 1.0, 4600.0, 100.0), k(125.0, 30.0, 0.7, 5.0, 4000.0, 130.0), k(-130.0, 30.0, 0.6, 5.0, 5600.0, 90.0)]).lens(100.0),
-        look("Bright diamond", "White, with many small sparks", "gem, crystal, ring, brilliant").paint(0xeff1f4).shine(50.0).lamps(10.0, &[k(-40.0, 58.0, 0.25, 1.0, 6500.0, 100.0), k(20.0, 42.0, 0.2, 1.0, 6500.0, 55.0), k(75.0, 55.0, 0.2, 1.0, 6500.0, 60.0), k(-100.0, 40.0, 0.2, 1.0, 6500.0, 60.0), k(170.0, 48.0, 0.25, 1.0, 6500.0, 80.0)]).lens(100.0).power(115.0),
-        look("Midnight", "Dark blue, silver edges", "watch, silver, pen, night").paint(0x101a33).shine(75.0).lamps(5.0, &[k(105.0, 30.0, 0.8, 6.0, 6500.0, 100.0), k(-110.0, 30.0, 0.8, 6.0, 6500.0, 90.0), k(-20.0, 70.0, 1.4, 1.0, 5600.0, 45.0)]).lens(100.0).power(115.0),
+    Kind { name: word!("Jewellery"), looks: &[
+        look(word!("Black mirror"), word!("It stands on its reflection"), word!("ring, watch, gold, silver, luxury")).on(Ground::Dark).shine(97.0).lamps(6.0, &[k(-30.0, 72.0, 1.8, 1.0, 5400.0, 100.0), k(95.0, 24.0, 0.8, 5.0, 5000.0, 110.0), k(-100.0, 24.0, 0.8, 5.0, 6200.0, 100.0)]).lens(100.0),
+        look(word!("Champagne"), word!("Warm gold, soft behind"), word!("ring, wedding, perfume, luxury")).paint(0xdcb877).shine(55.0).lamps(9.0, &[k(-45.0, 55.0, 1.12, 1.0, 4300.0, 100.0), k(110.0, 30.0, 0.8, 4.0, 3600.0, 90.0)]).lens(100.0).deep(0.8).power(130.0),
+        look(word!("Red velvet"), word!("Deep red, warm light"), word!("ring, gift, burgundy, luxury")).paint(0x6b1020).lamps(9.0, &[k(-40.0, 60.0, 1.1, 1.0, 4600.0, 100.0), k(125.0, 30.0, 0.7, 5.0, 4000.0, 130.0), k(-130.0, 30.0, 0.6, 5.0, 5600.0, 90.0)]).lens(100.0),
+        look(word!("Bright diamond"), word!("White, with many small sparks"), word!("gem, crystal, ring, brilliant")).paint(0xeff1f4).shine(50.0).lamps(10.0, &[k(-40.0, 58.0, 0.25, 1.0, 6500.0, 100.0), k(20.0, 42.0, 0.2, 1.0, 6500.0, 55.0), k(75.0, 55.0, 0.2, 1.0, 6500.0, 60.0), k(-100.0, 40.0, 0.2, 1.0, 6500.0, 60.0), k(170.0, 48.0, 0.25, 1.0, 6500.0, 80.0)]).lens(100.0).power(115.0),
+        look(word!("Midnight"), word!("Dark blue, silver edges"), word!("watch, silver, pen, night")).paint(0x101a33).shine(75.0).lamps(5.0, &[k(105.0, 30.0, 0.8, 6.0, 6500.0, 100.0), k(-110.0, 30.0, 0.8, 6.0, 6500.0, 90.0), k(-20.0, 70.0, 1.4, 1.0, 5600.0, 45.0)]).lens(100.0).power(115.0),
     ] },
-    Kind { name: "Cars and bikes", looks: &[
-        look("Showroom", "A long lamp above, shiny floor", "car, motorcycle, wheel, rim, dealer").on(Ground::Dark).shine(85.0).lamps(6.0, &[k(90.0, 84.0, 1.5, 7.0, 6000.0, 100.0), k(140.0, 22.0, 0.8, 5.0, 6500.0, 70.0), k(-60.0, 24.0, 1.0, 1.0, 5600.0, 30.0)]),
-        look("Race red", "Red, hard light", "sport, motorsport, brake, engine").paint(0xb3121d).shine(50.0).lamps(12.0, &[k(-55.0, 46.0, 0.7, 1.0, 5800.0, 100.0), k(115.0, 28.0, 0.7, 6.0, 6500.0, 130.0)]),
-        look("Sunset road", "Low sun, long shadow", "outdoor, travel, evening, bicycle").paint(0x6e5a50).lamps(9.0, &[k(-105.0, 11.0, 0.5, 1.0, 2900.0, 100.0), k(80.0, 45.0, 2.0, 1.0, 9500.0, 25.0)]),
-        look("Silver studio", "Bright metal, light all round", "aluminium, wheel, chrome").paint(0xa9b0b8).shine(60.0).lamps(11.0, &[k(-60.0, 50.0, 1.6, 1.0, 5800.0, 100.0), k(60.0, 50.0, 2.0, 1.0, 5800.0, 70.0), k(180.0, 35.0, 1.6, 4.0, 5800.0, 80.0)]).power(110.0),
-        look("Tunnel", "Lamps left and right", "speed, night, e-bike, scooter").paint(0x1b1e22).shine(70.0).lamps(3.0, &[k(90.0, 35.0, 0.6, 14.0, 6800.0, 100.0), k(-90.0, 35.0, 0.6, 14.0, 6800.0, 100.0), k(180.0, 60.0, 0.6, 14.0, 4200.0, 60.0)]).power(125.0),
-        look("Evening", "Black anodised, low sun", "sunset, aluminium").coat(Skin::Black).light(Light::Evening).on(Ground::Dark),
+    Kind { name: word!("Cars and bikes"), looks: &[
+        look(word!("Showroom"), word!("A long lamp above, shiny floor"), word!("car, motorcycle, wheel, rim, dealer")).on(Ground::Dark).shine(85.0).lamps(6.0, &[k(90.0, 84.0, 1.5, 7.0, 6000.0, 100.0), k(140.0, 22.0, 0.8, 5.0, 6500.0, 70.0), k(-60.0, 24.0, 1.0, 1.0, 5600.0, 30.0)]),
+        look(word!("Race red"), word!("Red, hard light"), word!("sport, motorsport, brake, engine")).paint(0xb3121d).shine(50.0).lamps(12.0, &[k(-55.0, 46.0, 0.7, 1.0, 5800.0, 100.0), k(115.0, 28.0, 0.7, 6.0, 6500.0, 130.0)]),
+        look(word!("Sunset road"), word!("Low sun, long shadow"), word!("outdoor, travel, evening, bicycle")).paint(0x6e5a50).lamps(9.0, &[k(-105.0, 11.0, 0.5, 1.0, 2900.0, 100.0), k(80.0, 45.0, 2.0, 1.0, 9500.0, 25.0)]),
+        look(word!("Silver studio"), word!("Bright metal, light all round"), word!("aluminium, wheel, chrome")).paint(0xa9b0b8).shine(60.0).lamps(11.0, &[k(-60.0, 50.0, 1.6, 1.0, 5800.0, 100.0), k(60.0, 50.0, 2.0, 1.0, 5800.0, 70.0), k(180.0, 35.0, 1.6, 4.0, 5800.0, 80.0)]).power(110.0),
+        look(word!("Tunnel"), word!("Lamps left and right"), word!("speed, night, e-bike, scooter")).paint(0x1b1e22).shine(70.0).lamps(3.0, &[k(90.0, 35.0, 0.6, 14.0, 6800.0, 100.0), k(-90.0, 35.0, 0.6, 14.0, 6800.0, 100.0), k(180.0, 60.0, 0.6, 14.0, 4200.0, 60.0)]).power(125.0),
+        look(word!("Evening"), word!("Black anodised, low sun"), word!("sunset, aluminium")).coat(Skin::Black).light(Light::Evening).on(Ground::Dark),
     ] },
-    Kind { name: "Beauty", looks: &[
-        look("Rose", "Soft pink", "cosmetics, perfume, lipstick, skin care, bottle").paint(0xf4a9b4).shine(35.0).lamps(15.0, &[k(-45.0, 52.0, 1.2, 1.0, 5300.0, 100.0), k(80.0, 35.0, 1.4, 1.0, 5000.0, 35.0)]).lens(100.0).power(140.0),
-        look("Lavender", "Light violet, dreamy", "cosmetics, soap, candle, bath").paint(0xb9a4ee).lamps(14.0, &[k(-50.0, 48.0, 1.32, 1.0, 5800.0, 100.0), c(110.0, 30.0, 1.0, 3.0, 0xffc4e8, 60.0)]).lens(100.0).deep(0.9).power(140.0),
-        look("Peach", "Warm and fresh", "cosmetics, cream, summer, food").paint(0xffb27c).lamps(14.0, &[k(-55.0, 45.0, 0.96, 1.0, 4900.0, 100.0), k(75.0, 35.0, 1.6, 1.0, 5200.0, 30.0)]).lens(100.0).power(140.0),
-        look("Spa", "Pale green, morning light", "wellness, natural, bio, bottle, mint").paint(0xa5d6b4).lamps(14.0, &[k(-80.0, 34.0, 0.98, 1.0, 5000.0, 100.0), k(60.0, 45.0, 1.8, 1.0, 6200.0, 30.0)]).lens(100.0).power(140.0),
-        look("Pearl", "Shimmering light grey", "perfume, glass, flacon, luxury").paint(0xe4dfe2).shine(75.0).lamps(12.0, &[k(-60.0, 40.0, 1.0, 5.0, 5600.0, 100.0), c(100.0, 30.0, 0.9, 4.0, 0xffd9ec, 80.0), c(175.0, 40.0, 0.9, 4.0, 0xd6e8ff, 80.0)]).lens(100.0).power(115.0),
+    Kind { name: word!("Beauty"), looks: &[
+        look(word!("Rose"), word!("Soft pink"), word!("cosmetics, perfume, lipstick, skin care, bottle")).paint(0xf4a9b4).shine(35.0).lamps(15.0, &[k(-45.0, 52.0, 1.2, 1.0, 5300.0, 100.0), k(80.0, 35.0, 1.4, 1.0, 5000.0, 35.0)]).lens(100.0).power(140.0),
+        look(word!("Lavender"), word!("Light violet, dreamy"), word!("cosmetics, soap, candle, bath")).paint(0xb9a4ee).lamps(14.0, &[k(-50.0, 48.0, 1.32, 1.0, 5800.0, 100.0), c(110.0, 30.0, 1.0, 3.0, 0xffc4e8, 60.0)]).lens(100.0).deep(0.9).power(140.0),
+        look(word!("Peach"), word!("Warm and fresh"), word!("cosmetics, cream, summer, food")).paint(0xffb27c).lamps(14.0, &[k(-55.0, 45.0, 0.96, 1.0, 4900.0, 100.0), k(75.0, 35.0, 1.6, 1.0, 5200.0, 30.0)]).lens(100.0).power(140.0),
+        look(word!("Spa"), word!("Pale green, morning light"), word!("wellness, natural, bio, bottle, mint")).paint(0xa5d6b4).lamps(14.0, &[k(-80.0, 34.0, 0.98, 1.0, 5000.0, 100.0), k(60.0, 45.0, 1.8, 1.0, 6200.0, 30.0)]).lens(100.0).power(140.0),
+        look(word!("Pearl"), word!("Shimmering light grey"), word!("perfume, glass, flacon, luxury")).paint(0xe4dfe2).shine(75.0).lamps(12.0, &[k(-60.0, 40.0, 1.0, 5.0, 5600.0, 100.0), c(100.0, 30.0, 0.9, 4.0, 0xffd9ec, 80.0), c(175.0, 40.0, 0.9, 4.0, 0xd6e8ff, 80.0)]).lens(100.0).power(115.0),
     ] },
-    Kind { name: "Household", looks: &[
-        look("Morning kitchen", "Sun through the window", "cup, pan, coffee, cooking, breakfast").paint(0xf8e6c4).lamps(13.0, &[k(-80.0, 30.0, 0.35, 1.0, 4300.0, 100.0), k(60.0, 50.0, 2.2, 1.0, 6800.0, 25.0)]).power(150.0),
-        look("Linen", "Natural beige", "furniture, textile, wood, handle").paint(0xdcc39c).lamps(12.0, &[k(-60.0, 45.0, 1.2, 1.0, 5000.0, 100.0), k(90.0, 35.0, 1.4, 1.0, 5200.0, 25.0)]).power(140.0),
-        look("Sage", "Quiet green", "garden, plant, vase, natural").paint(0x8fae86).lamps(11.0, &[k(-55.0, 48.0, 1.19, 1.0, 5300.0, 100.0), k(85.0, 32.0, 1.4, 1.0, 5000.0, 30.0)]).power(140.0),
-        look("Terracotta", "Warm like clay", "pot, ceramic, south, autumn").paint(0xc25a30).lamps(10.0, &[k(-65.0, 38.0, 0.8, 1.0, 4500.0, 100.0), k(80.0, 40.0, 1.6, 1.0, 6000.0, 28.0)]).power(130.0),
-        look("Cosy evening", "Lamp light in a dark room", "lamp, candle, living room, wine").paint(0x4a3426).shine(40.0).lamps(8.0, &[k(-60.0, 40.0, 0.9, 1.0, 2900.0, 100.0), k(130.0, 30.0, 1.0, 3.0, 3400.0, 70.0)]).power(115.0),
+    Kind { name: word!("Household"), looks: &[
+        look(word!("Morning kitchen"), word!("Sun through the window"), word!("cup, pan, coffee, cooking, breakfast")).paint(0xf8e6c4).lamps(13.0, &[k(-80.0, 30.0, 0.35, 1.0, 4300.0, 100.0), k(60.0, 50.0, 2.2, 1.0, 6800.0, 25.0)]).power(150.0),
+        look(word!("Linen"), word!("Natural beige"), word!("furniture, textile, wood, handle")).paint(0xdcc39c).lamps(12.0, &[k(-60.0, 45.0, 1.2, 1.0, 5000.0, 100.0), k(90.0, 35.0, 1.4, 1.0, 5200.0, 25.0)]).power(140.0),
+        look(word!("Sage"), word!("Quiet green"), word!("garden, plant, vase, natural")).paint(0x8fae86).lamps(11.0, &[k(-55.0, 48.0, 1.19, 1.0, 5300.0, 100.0), k(85.0, 32.0, 1.4, 1.0, 5000.0, 30.0)]).power(140.0),
+        look(word!("Terracotta"), word!("Warm like clay"), word!("pot, ceramic, south, autumn")).paint(0xc25a30).lamps(10.0, &[k(-65.0, 38.0, 0.8, 1.0, 4500.0, 100.0), k(80.0, 40.0, 1.6, 1.0, 6000.0, 28.0)]).power(130.0),
+        look(word!("Cosy evening"), word!("Lamp light in a dark room"), word!("lamp, candle, living room, wine")).paint(0x4a3426).shine(40.0).lamps(8.0, &[k(-60.0, 40.0, 0.9, 1.0, 2900.0, 100.0), k(130.0, 30.0, 1.0, 3.0, 3400.0, 70.0)]).power(115.0),
     ] },
-    Kind { name: "Toys and colour", looks: &[
-        look("Candy", "Bright pink", "toy, kids, children, sweet, pop").paint(0xff5a9c).lamps(15.0, &[k(-45.0, 52.0, 1.0, 1.0, 5600.0, 100.0), k(75.0, 35.0, 1.4, 1.0, 5600.0, 40.0)]).power(150.0),
-        look("Sky", "Light blue", "toy, kids, children, baby, air").paint(0x5cb8f7).lamps(15.0, &[k(-45.0, 52.0, 0.96, 1.0, 5400.0, 100.0), k(75.0, 35.0, 1.4, 1.0, 6000.0, 35.0)]).power(150.0),
-        look("Lemon", "Fresh yellow", "toy, kids, children, summer").paint(0xffdc1e).lamps(15.0, &[k(-50.0, 50.0, 0.9, 1.0, 5600.0, 100.0), k(75.0, 35.0, 1.4, 1.0, 5600.0, 35.0)]).power(155.0),
-        look("Meadow", "Lively green", "toy, garden, outdoor, football").paint(0x62bf3a).lamps(14.0, &[k(-55.0, 48.0, 0.9, 1.0, 5300.0, 100.0), k(75.0, 35.0, 1.6, 1.0, 6200.0, 35.0)]).power(145.0),
-        look("Grape", "Strong violet, pink edges", "toy, game, figure, 3D print").paint(0x6231c0).shine(35.0).lamps(11.0, &[k(-45.0, 52.0, 1.1, 1.0, 5600.0, 100.0), c(120.0, 28.0, 0.8, 4.0, 0xff6ad5, 140.0)]).power(120.0),
+    Kind { name: word!("Toys and colour"), looks: &[
+        look(word!("Candy"), word!("Bright pink"), word!("toy, kids, children, sweet, pop")).paint(0xff5a9c).lamps(15.0, &[k(-45.0, 52.0, 1.0, 1.0, 5600.0, 100.0), k(75.0, 35.0, 1.4, 1.0, 5600.0, 40.0)]).power(150.0),
+        look(word!("Sky"), word!("Light blue"), word!("toy, kids, children, baby, air")).paint(0x5cb8f7).lamps(15.0, &[k(-45.0, 52.0, 0.96, 1.0, 5400.0, 100.0), k(75.0, 35.0, 1.4, 1.0, 6000.0, 35.0)]).power(150.0),
+        look(word!("Lemon"), word!("Fresh yellow"), word!("toy, kids, children, summer")).paint(0xffdc1e).lamps(15.0, &[k(-50.0, 50.0, 0.9, 1.0, 5600.0, 100.0), k(75.0, 35.0, 1.4, 1.0, 5600.0, 35.0)]).power(155.0),
+        look(word!("Meadow"), word!("Lively green"), word!("toy, garden, outdoor, football")).paint(0x62bf3a).lamps(14.0, &[k(-55.0, 48.0, 0.9, 1.0, 5300.0, 100.0), k(75.0, 35.0, 1.6, 1.0, 6200.0, 35.0)]).power(145.0),
+        look(word!("Grape"), word!("Strong violet, pink edges"), word!("toy, game, figure, 3D print")).paint(0x6231c0).shine(35.0).lamps(11.0, &[k(-45.0, 52.0, 1.1, 1.0, 5600.0, 100.0), c(120.0, 28.0, 0.8, 4.0, 0xff6ad5, 140.0)]).power(120.0),
     ] },
-    Kind { name: "Medical and lab", looks: &[
-        look("Clean room", "Very bright and cool", "medical, implant, sterile, pharma").paint(0xeef5fa).shine(45.0).lamps(18.0, &[k(-35.0, 65.0, 1.56, 1.0, 6500.0, 100.0), k(80.0, 40.0, 1.8, 1.0, 6500.0, 45.0)]).power(150.0),
-        look("Clinic blue", "Calm light blue", "medical, hospital, device, health").paint(0x9fcdec).lamps(14.0, &[k(-45.0, 55.0, 1.2, 1.0, 5900.0, 100.0), k(80.0, 35.0, 1.4, 1.0, 6200.0, 35.0)]).power(145.0),
-        look("Surgery green", "The green of the operating room", "medical, instrument, scalpel, implant, titanium").paint(0x3f9c8a).lamps(11.0, &[k(-30.0, 70.0, 0.8, 1.0, 5800.0, 100.0), k(100.0, 35.0, 0.9, 4.0, 6000.0, 60.0)]).power(130.0),
-        look("Under the lamp", "One round light, dark around it", "medical, operation, inspection, dental").paint(0x25343c).shine(40.0).lamps(6.0, &[k(-10.0, 80.0, 0.6, 1.0, 5800.0, 100.0), k(140.0, 28.0, 0.7, 4.0, 7000.0, 60.0)]).power(115.0),
-        look("Laboratory", "Neutral, from all sides", "science, glass, measuring, research").paint(0xd5dde2).shine(55.0).lamps(13.0, &[k(-70.0, 45.0, 1.12, 1.0, 5800.0, 100.0), k(70.0, 45.0, 1.6, 1.0, 5800.0, 75.0), k(180.0, 45.0, 1.6, 1.0, 5800.0, 60.0)]).power(120.0),
+    Kind { name: word!("Medical and lab"), looks: &[
+        look(word!("Clean room"), word!("Very bright and cool"), word!("medical, implant, sterile, pharma")).paint(0xeef5fa).shine(45.0).lamps(18.0, &[k(-35.0, 65.0, 1.56, 1.0, 6500.0, 100.0), k(80.0, 40.0, 1.8, 1.0, 6500.0, 45.0)]).power(150.0),
+        look(word!("Clinic blue"), word!("Calm light blue"), word!("medical, hospital, device, health")).paint(0x9fcdec).lamps(14.0, &[k(-45.0, 55.0, 1.2, 1.0, 5900.0, 100.0), k(80.0, 35.0, 1.4, 1.0, 6200.0, 35.0)]).power(145.0),
+        look(word!("Surgery green"), word!("The green of the operating room"), word!("medical, instrument, scalpel, implant, titanium")).paint(0x3f9c8a).lamps(11.0, &[k(-30.0, 70.0, 0.8, 1.0, 5800.0, 100.0), k(100.0, 35.0, 0.9, 4.0, 6000.0, 60.0)]).power(130.0),
+        look(word!("Under the lamp"), word!("One round light, dark around it"), word!("medical, operation, inspection, dental")).paint(0x25343c).shine(40.0).lamps(6.0, &[k(-10.0, 80.0, 0.6, 1.0, 5800.0, 100.0), k(140.0, 28.0, 0.7, 4.0, 7000.0, 60.0)]).power(115.0),
+        look(word!("Laboratory"), word!("Neutral, from all sides"), word!("science, glass, measuring, research")).paint(0xd5dde2).shine(55.0).lamps(13.0, &[k(-70.0, 45.0, 1.12, 1.0, 5800.0, 100.0), k(70.0, 45.0, 1.6, 1.0, 5800.0, 75.0), k(180.0, 45.0, 1.6, 1.0, 5800.0, 60.0)]).power(120.0),
     ] },
 ];
 
 /// Colours for the ground and for lamps, as a script calls them. Any other is said like `#c25a30`.
 pub const PAINTS: [(&str, u32); 14] = [
-    ("silver", 0xc9ced4), ("graphite", 0x3a3d42), ("cream", 0xf7ead6), ("sand", 0xdcc39c), ("terracotta", 0xc25a30), ("rose", 0xf4a9b4), ("burgundy", 0x6b1020),
-    ("lemon", 0xffdc1e), ("sage", 0x8fae86), ("mint", 0xa5d6b4), ("teal", 0x3f9c8a), ("sky", 0x5cb8f7), ("navy", 0x0f2a55), ("violet", 0x6231c0),
+    (word!("silver"), 0xc9ced4), (word!("graphite"), 0x3a3d42), (word!("cream"), 0xf7ead6), (word!("sand"), 0xdcc39c), (word!("terracotta"), 0xc25a30), (word!("rose"), 0xf4a9b4), (word!("burgundy"), 0x6b1020),
+    (word!("lemon"), 0xffdc1e), (word!("sage"), 0x8fae86), (word!("mint"), 0xa5d6b4), (word!("teal"), 0x3f9c8a), (word!("sky"), 0x5cb8f7), (word!("navy"), 0x0f2a55), (word!("violet"), 0x6231c0),
 ];
-pub const GLOWS: [(&str, u32); 6] = [("amber", 0xff7a1e), ("red", 0xff3b30), ("magenta", 0xff2f9e), ("violet light", 0x8a5bff), ("blue", 0x4b7bff), ("cyan", 0x1fd0ff)];
+pub const GLOWS: [(&str, u32); 6] = [(word!("amber"), 0xff7a1e), (word!("red"), 0xff3b30), (word!("magenta"), 0xff2f9e), (word!("violet light"), 0x8a5bff), (word!("blue"), 0x4b7bff), (word!("cyan"), 0x1fd0ff)];
 /// A colour by its name or its number.
 pub fn color(s: &str) -> Option<[f64; 3]> {
     let s = s.trim();

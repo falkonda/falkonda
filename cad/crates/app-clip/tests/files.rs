@@ -70,14 +70,14 @@ fn every_wav_that_is_usual() {
 }
 #[test]
 fn what_cannot_be_read_says_so() {
-    for (d, say) in [(&b"\x1a\x45\xdf\xa3 and more"[..], "WebM"), (b"RIFF1234AVI LIST", "AVI"), (b"hello, I am a text", "not an MP4"), (b"", "not an MP4"), (b"\0\0\0\x10ftypqt  \0\0\0\0", "never finished")] { let e = Movie::read(d).unwrap_err(); assert!(e.contains(say), "{e}"); }
+    for (d, say) in [(&b"\x1a\x45\xdf\xa3 and more"[..], "WebM"), (b"RIFF1234AVI LIST", "AVI"), (b"hello, I am a text", "not an MP4"), (b"", "not an MP4"), (b"\0\0\0\x10ftypqt  \0\0\0\0", "never finished")] { let e = Movie::read(d).unwrap_err(); assert!(e.contains(say), "{}", e.english()); }
     for d in [&b"fLaC1234"[..], b"OggS", b"", b"hello", &[0; 5000], &[255; 5000]] { assert!(Pcm::read(d).is_err()); }
     // the name of what it is packed with stands in the message
     let mut d = file("h264-b-frames.mp4");
     let at = d.windows(4).rposition(|w| w == b"avc1").unwrap();
     d[at..at + 4].copy_from_slice(b"av01");
     let e = Movie::read(&d).unwrap_err();
-    assert!(e.contains("AV1"), "{e}");
+    assert!(e.contains("AV1"), "{}", e.english());
 }
 /// Damaged files from anywhere: nothing falls over, and nothing takes for ever.
 #[test]

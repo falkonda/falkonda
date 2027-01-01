@@ -37,7 +37,7 @@ pub struct Crease {
 /// Bodies made ready to be drawn. When one of them changes, make this anew; everything that belongs to a sheet finds its faces again by
 /// their numbers. Views are worked out once and kept.
 #[derive(Default)]
-pub struct Solids { pub(crate) all: Vec<Solid>, pub(crate) name: String, pub(crate) lists: Vec<crate::tables::List>, blank: Option<Arc<Solids>>, pub(crate) creases: Vec<Crease>, pub(crate) guess: bool, faults: Vec<String>, features: Vec<OnceLock<Features>>, kept: Mutex<Vec<(Key, Arc<Flat>)>>, pub(crate) seats: Mutex<Vec<(Look, Arc<Vec<(u64, Vec2)>>)>>, /** The same bodies pulled apart. */ apart: Option<Arc<Solids>> }
+pub struct Solids { pub(crate) all: Vec<Solid>, pub(crate) name: String, pub(crate) lists: Vec<crate::tables::List>, blank: Option<Arc<Solids>>, pub(crate) creases: Vec<Crease>, pub(crate) guess: bool, faults: Vec<ecad_say::Said>, features: Vec<OnceLock<Features>>, kept: Mutex<Vec<(Key, Arc<Flat>)>>, pub(crate) seats: Mutex<Vec<(Look, Arc<Vec<(u64, Vec2)>>)>>, /** The same bodies pulled apart. */ apart: Option<Arc<Solids>> }
 
 type Key = (Look, Option<(Vec2, Vec<Slice>, Vec<u64>)>, How);
 
@@ -112,7 +112,7 @@ impl Solids {
     pub fn with_list(mut self, list: crate::tables::List) -> Self { self.lists.push(list); self }
     pub fn lists(&self) -> &[crate::tables::List] { &self.lists }
     /// What was wrong with the bodies, in words. They are drawn without it.
-    pub fn faults(&self) -> &[String] { &self.faults }
+    pub fn faults(&self) -> &[ecad_say::Said] { &self.faults }
     pub fn len(&self) -> usize { self.all.len() }
     pub fn is_empty(&self) -> bool { self.all.is_empty() }
     pub fn bounds(&self) -> Aabb3 { self.all.iter().fold(Aabb3::EMPTY, |b, s| b.union(s.bounds)) }

@@ -1,4 +1,5 @@
 //! New versions of the program, here with one that only writes down what is asked of it.
+use ecad_say::Said;
 use crate::app::{Sheet, Want};
 use crate::files::Old;
 use crate::guest::{Guest, Maker};
@@ -17,7 +18,7 @@ impl Renewal for Fake {
     fn look(&mut self) { self.0.borrow_mut().did.push("look".into()); }
     fn fetch(&mut self) { self.0.borrow_mut().did.push("fetch".into()); }
     fn alone(&mut self, on: bool) { self.0.borrow_mut().alone = on; }
-    fn install(&mut self, back: bool, open: Option<&Path>) -> Result<(), String> {
+    fn install(&mut self, back: bool, open: Option<&Path>) -> Result<(), Said> {
         let mut n = self.0.borrow_mut();
         n.did.push(format!("{} {}", if back { "back" } else { "install" }, open.and_then(|p| p.extension()).map_or("nothing".into(), |e| e.to_string_lossy())));
         if n.refuses { Err("The disk is full".into()) } else { Ok(()) }
@@ -182,7 +183,7 @@ fn pictures_of_the_sign() {
 #[test]
 fn a_card_that_needs_a_restart_says_so() {
     let mut d = Desk::new("renew-card");
-    d.s.f.app.card_needs_restart("the driver did not answer");
+    d.s.f.app.card_needs_restart("the driver did not answer".into());
     d.go("wait 50");
     assert!(d.says("Restart to use the fast card") && d.says("Falkonda CAD could not switch to it while it is open: the driver did not answer. A restart begins with the fast card, and your project opens again."));
     // whoever wants it later finds it where the card is chosen

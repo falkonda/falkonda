@@ -5,7 +5,7 @@ use app_joint::*;
 use common::made::*;
 use common::*;
 
-fn say(a: &Assembly) -> Vec<String> { a.ways().into_iter().map(|w| w.say).collect() }
+fn say(a: &Assembly) -> Vec<String> { a.ways().into_iter().map(|w| w.say.english().to_string()).collect() }
 
 #[test]
 fn in_words() {
@@ -64,25 +64,25 @@ fn shown(what: &str, a: &Assembly) {
     leads.dedup();
     assert_eq!(leads.len(), n, "{what}: each has its own numbers");
     for w in &ways {
-        assert!(w.say.ends_with('.') && !w.comps.is_empty() && w.swing.len() == w.vals.len().max(if w.vals.is_empty() { 2 } else { 0 }), "{what}: {w:?}");
+        assert!(w.say.ends_with(".") && !w.comps.is_empty() && w.swing.len() == w.vals.len().max(if w.vals.is_empty() { 2 } else { 0 }), "{what}: {w:?}");
         let mut f = Follow::new(a, w);
         let start = f.at(0.0).clone();
-        for c in a.components() { assert!(start.world(c.id).at.dist(a.world(c.id).at) < 1e-9, "{what}: {} begins where everything is", w.say); }
+        for c in a.components() { assert!(start.world(c.id).at.dist(a.world(c.id).at) < 1e-9, "{what}: {} begins where everything is", w.say.english()); }
         let (mut last, mut far, mut step, mut before) = (start.clone(), 0.0f64, 0.0f64, 0.0f64);
         let frames = 240;
         for i in 1..=frames {
             let b = f.at(f64::from(i) / f64::from(frames)).clone();
-            holds(&b, 1e-7, 1e-7, &format!("{what}: {}", w.say));
+            holds(&b, 1e-7, 1e-7, &format!("{what}: {}", w.say.english()));
             let go = w.comps.iter().map(|c| { let (p, q) = (b.world(*c), last.world(*c)); p.at.dist(q.at).max(p.angle_to(&q)) }).fold(0.0, f64::max);
             // everything that is not told about stays
-            for c in a.components().iter().filter(|c| !w.comps.contains(&c.id)) { assert!(b.world(c.id).at.dist(a.world(c.id).at) < 1e-6, "{what}: {} also moves {}", w.say, c.name); }
+            for c in a.components().iter().filter(|c| !w.comps.contains(&c.id)) { assert!(b.world(c.id).at.dist(a.world(c.id).at) < 1e-6, "{what}: {} also moves {}", w.say.english(), c.name); }
             far = far.max(w.comps.iter().map(|c| { let (p, q) = (b.world(*c), start.world(*c)); p.at.dist(q.at).max(p.angle_to(&q)) }).fold(0.0, f64::max));
             step = step.max((go - before).abs());
             (before, last) = (go, b);
         }
-        assert!(far > 0.5, "{what}: {} shows nothing: {far}", w.say);
-        assert!(step < 0.12 * far, "{what}: {} jerks: {step} of {far}", w.say);
-        for c in a.components() { assert!(last.world(c.id).at.dist(a.world(c.id).at) < 1e-6, "{what}: {} does not come back", w.say); }
+        assert!(far > 0.5, "{what}: {} shows nothing: {far}", w.say.english());
+        assert!(step < 0.12 * far, "{what}: {} jerks: {step} of {far}", w.say.english());
+        for c in a.components() { assert!(last.world(c.id).at.dist(a.world(c.id).at) < 1e-6, "{what}: {} does not come back", w.say.english()); }
     }
 }
 

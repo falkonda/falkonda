@@ -1,5 +1,6 @@
 //! Values to look up: screws and materials.
 
+use ecad_say::{Said, say};
 pub use crate::materials::*;
 
 /// Everything about a metric screw that a hole for it needs, in millimetres.
@@ -41,7 +42,7 @@ impl Screw {
     /// How deep a cone for its flat head goes that is `w` wide and ends in a bore of `d`.
     pub fn cone_deep(&self, w: f64, d: f64) -> f64 { cone_deep(w, d, self.lean()) }
     /// How far a turn of it goes, as it is written: a length, or how many turns there are on an inch.
-    pub fn turns(&self) -> String { if self.is_inch() { format!("{} on an inch", crate::sums::number((INCH / self.pitch * 2.0).round() / 2.0)) } else { format!("{} mm", crate::sums::number(self.pitch)) } }
+    pub fn turns(&self) -> Said { if self.is_inch() { say!("{} on an inch", crate::sums::number((INCH / self.pitch * 2.0).round() / 2.0)) } else { say!("{} mm", crate::sums::number(self.pitch)) } }
 }
 /// How deep a cone goes that leans this much in all, `w` wide at its mouth and `d` at its end.
 pub fn cone_deep(w: f64, d: f64, lean: f64) -> f64 { (w - d) / 2.0 / (lean / 2.0).to_radians().tan() }

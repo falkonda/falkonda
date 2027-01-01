@@ -21,16 +21,21 @@ pub mod linking;
 pub mod list;
 pub mod looms;
 mod beads;
+pub mod many;
+pub mod mirror;
 pub mod nums;
 pub mod right;
 pub mod running;
+pub mod setups;
 pub mod solid;
 pub mod stage;
+pub mod swap;
 
+use ecad_say::{Said, say};
 use crate::theme::T;
 use crate::work::{Work, surface};
 use crate::worker::Shown;
-use app_doc::app_joint::{CompId, JointId, LinkId, Place};
+use app_doc::app_joint::{CompId, JointId, LinkId, Place, Tree};
 use app_doc::assembly::{Assembly};
 use app_doc::tables::material;
 use app_doc::{Part, Wear};
@@ -38,24 +43,25 @@ use app_stage::touch::{Skin, Under};
 use app_stage::{Item, Look, Skins, Surface};
 use kern_math::{Aabb3, Transform, Vec3};
 use std::collections::{BTreeSet, HashMap};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 /// What of an assembly can be picked.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum On { Comp(CompId), Joint(JointId), Link(LinkId), Cable(u32) }
+pub enum On { Comp(CompId), Joint(JointId), Link(LinkId), /** A row, a circle or a mirror. */ Many(u32), Cable(u32) }
 
 /// One body of a part, ready to stand anywhere.
-pub struct Form { pub shown: Shown, pub skin: Skin, /** Of its material. */ pub surface: Surface, /** Its appearance in its part, and those of its faces. */ pub wear: Option<Wear>, pub faces: Arc<Vec<(u32, Wear)>>, pub skins: Option<Arc<Skins>>, pub name: String, pub material: String, pub volume: f64, pub grams: f64, pub middle: Vec3, pub hide: bool, /** Of a plug on a circuit board: where a cable goes in, and which way out of it. */ pub mouth: Option<(Vec3, Vec3)>, /** Threads that are only drawn. */ pub threads: Vec<app_engine::thread::Winding>, /** What is known of it as a bent sheet. */ pub metal: Option<app_engine::metal::Metal> }
+pub struct Form { pub shown: Shown, pub skin: Skin, /** Of its material. */ pub surface: Surface, /** Its appearance in its part, and those of its faces. */ pub wear: Option<Wear>, pub faces: Arc<Vec<(u32, Wear)>>, pub skins: Option<Arc<Skins>>, pub name: Said, pub material: String, pub volume: f64, pub grams: f64, pub middle: Vec3, pub hide: bool, /** Of a plug on a circuit board: where a cable goes in, and which way out of it. */ pub mouth: Option<(Vec3, Vec3)>, /** Threads that are only drawn. */ pub threads: Vec<app_engine::thread::Winding>, /** What is known of it as a bent sheet. */ pub metal: Option<app_engine::metal::Metal> }
 impl Form { /** Nobody has said what it is made of, so it has no weight. */ pub fn open(&self) -> bool { !self.shown.solid.body.sheet && !material(&self.material).known() } }
 /// What a part came to, and of which state of it.
 #[derive(Clone)]
-pub struct Shape { pub no: u64, pub forms: Arc<Vec<Form>>, pub bad: bool }
-/// A part in one of its sizes.
-pub type Which = (u32, Option<usize>);
+pub struct Shape { pub no: u64, pub forms: Arc<Vec<Form>>, pub bad: bool, /** Of a mirrored part that is its own mirror image: how the part itself has to be turned, all of it or a single body. */ pub turned: Arc<Vec<(Option<app_doc::Body>, Transform)>> }
+impl Shape { pub fn turn(&self, only: Option<app_doc::Body>) -> Option<Transform> { self.turned.iter().find(|t| t.0 == only).map(|t| t.1) } }
+/// A part in one of its sizes, and whether it is the other hand of it.
+pub type Which = (u32, Option<usize>, bool);
 
 /// One body on the stage of an assembly.
 #[derive(Clone)]
-pub struct Piece { pub comp: CompId, /** Where it is in its component. */ pub local: Transform, pub which: Which, /** Only this body of the part stands there. */ pub only: Option<app_doc::Body>, /** What the assemblies inside say about how it looks, the innermost first. */ pub looks: Vec<app_doc::assembly::Comp>, pub body: usize, pub form: Arc<Vec<Form>> }
+pub struct Piece { pub comp: CompId, /** Where it is in its component. */ pub local: Transform, pub which: Which, /** Only this body of the part stands there. */ pub only: Option<app_doc::Body>, /** What the assemblies inside say about how it looks, the innermost first. */ pub looks: Vec<app_doc::assembly::Comp>, /** Their numbers. */ pub path: Vec<u32>, pub body: usize, pub form: Arc<Vec<Form>> }
 impl Piece { pub fn is(&self) -> &Form { &self.form[self.body] } }
 
 /// Components on their way from where they were to where a new joint wants them.
@@ -69,6 +75,14 @@ pub struct Asm {
     pub folded: BTreeSet<u32>,
     /// The joint that is being made.
     pub joining: Option<joining::Joining>,
+    /// What the next click is for, when copies are made.
+    pub want: Option<many::Want>,
+    /// The place under the pointer that a pattern could go by.
+    pub line: Option<joining::Held>,
+    /// Patterns whose copies show in the list.
+    pub open_many: BTreeSet<u32>,
+    /// Another part goes in place of this one.
+    pub swap: Option<swap::Swapping>,
     /// A component in the hand.
     pub pull: Option<act::Pull>,
     pub glide: Option<Glide>,
@@ -100,14 +114,23 @@ pub struct Asm {
     pub howto: Option<howto::Page>,
     /// The body that is picked on the page for pictures.
     pub shot: Option<usize>,
+    /// Another number whenever its pieces were dressed anew, which every change of the document brings about.
+    dressed: u64,
+    kept: Mutex<Kept>,
 }
+/// What was worked out for the whole of an assembly, and for which state of it: the panels ask for it in every frame.
+#[derive(Default)]
+struct Kept { of: (u64, u64, usize), tree: Option<Arc<Tree>>, sums: HashMap<Option<CompId>, Sums>, unheld: Option<Arc<Vec<CompId>>> }
+#[derive(Clone, Copy, Default)]
+struct Sums { mass: Option<(f64, f64, Vec3)>, open: Option<usize>, bounds: Option<Aabb3> }
 
 impl Asm {
-    pub fn new(doc: Assembly) -> Self { Self { doc, pieces: vec![], sel: vec![], hot: None, folded: BTreeSet::new(), joining: None, pull: None, glide: None, apart: 0.0, explode: false, apart_to: 0.0, ways: vec![], check: Default::default(), cables: Default::default(), fast: Default::default(), stop: false, list: false, play: None, missing: 0, seen: HashMap::new(), lost: BTreeSet::new(), recount: false, fresh: vec![], run: None, howto: None, shot: None } }
+    pub fn new(doc: Assembly) -> Self { Self { doc, pieces: vec![], sel: vec![], hot: None, folded: BTreeSet::new(), joining: None, want: None, line: None, open_many: BTreeSet::new(), swap: None, pull: None, glide: None, apart: 0.0, explode: false, apart_to: 0.0, ways: vec![], check: Default::default(), cables: Default::default(), fast: Default::default(), stop: false, list: false, play: None, missing: 0, seen: HashMap::new(), lost: BTreeSet::new(), recount: false, fresh: vec![], run: None, howto: None, shot: None, dressed: 0, kept: Mutex::default() } }
     /// The same out of a file. In a long list the groups are folded, so that it begins with an overview.
     pub fn opened(doc: Assembly) -> Self {
         let many = doc.mech.components().len() > 20;
-        let folded = doc.mech.components().iter().filter(|c| many && doc.mech.held(Some(c.id)).count() > 3).map(|c| c.id.number()).collect();
+        let tree = if many { doc.mech.tree() } else { Tree::default() };
+        let folded = doc.mech.components().iter().filter(|c| tree.held(Some(c.id)).len() > 3).map(|c| c.id.number()).collect();
         Self { folded, ..Self::new(doc) }
     }
     /// How a body looks as it stands here, and whether that is its own: of a material that somebody chose, or an appearance.
@@ -125,16 +148,36 @@ impl Asm {
     pub fn comp(&self) -> Option<CompId> { if let [On::Comp(c)] = self.sel[..] { Some(c) } else { None } }
     pub fn comps(&self) -> Vec<CompId> { self.sel.iter().filter_map(|s| if let On::Comp(c) = s { Some(*c) } else { None }).collect() }
     pub fn joint(&self) -> Option<JointId> { if let [On::Joint(j)] = self.sel[..] { Some(j) } else { None } }
-    pub fn name(&self, c: CompId) -> String { self.doc.mech.component(c).map_or_else(|| "The ground".into(), |c| c.name.clone()) }
-    pub fn joint_name(&self, j: JointId) -> String { self.doc.mech.joint(j).map_or_else(String::new, |j| if j.name.is_empty() { kind_name(&j.kind).into() } else { j.name.clone() }) }
+    pub fn name(&self, c: CompId) -> Said { self.doc.mech.component(c).map_or_else(|| say!("The ground"), |c| given(&c.name, [say!("Group")])) }
+    pub fn joint_name(&self, j: JointId) -> Said { self.doc.mech.joint(j).map_or_else(Said::default, |j| if j.name.is_empty() { kind_name(&j.kind) } else { given(&j.name, KINDS.iter().map(kind_name)) }) }
     /// What moves as one piece with this component: its outermost holder that is firm, or itself.
     pub fn unit(&self, c: CompId) -> CompId { let m = &self.doc.mech; let (mut out, mut at) = (c, m.component(c).and_then(|q| q.holder)); while let Some(q) = at.and_then(|h| m.component(h)) { if !q.flexible { out = q.id; } at = q.holder; } out }
     /// The outermost component that holds this one.
     pub fn top(&self, c: CompId) -> CompId { let mut c = c; while let Some(h) = self.doc.mech.component(c).and_then(|c| c.holder) { c = h; } c }
+    /// What was kept for how it stands now.
+    fn kept_now<R>(&self, f: impl FnOnce(&mut Kept) -> R) -> R {
+        let mut k = self.kept.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut of = (self.doc.mech.rev(), self.dressed, self.pieces.len());
+        // a hand that pulls and a movement change only where things are: what they weigh waits for the end of it
+        if (self.pull.is_some() || self.play.is_some()) && (k.of.1, k.of.2) == (of.1, of.2) { of = k.of; }
+        if k.of != of { *k = Kept { of, ..Kept::default() }; }
+        f(&mut k)
+    }
+    fn sum<R: Copy>(&self, of: Option<CompId>, at: fn(&mut Sums) -> &mut Option<R>, f: impl FnOnce() -> R) -> R {
+        if let Some(r) = self.kept_now(|k| k.sums.get_mut(&of).and_then(|s| *at(s))) { return r; }
+        let r = f();
+        self.kept_now(|k| *at(k.sums.entry(of).or_default()) = Some(r));
+        r
+    }
+    /// Who holds what.
+    pub fn tree(&self) -> Arc<Tree> { self.kept_now(|k| k.tree.get_or_insert_with(|| Arc::new(self.doc.mech.tree())).clone()) }
+    /// The pieces of a component and of everything it holds.
+    fn pieces_of(&self, of: Option<CompId>) -> impl Iterator<Item = &Piece> { let all = of.map(|o| self.doc.mech.all_in([o])); self.pieces.iter().filter(move |p| all.as_ref().is_none_or(|a| a.contains(&p.comp))) }
     /// Volume in mm³, mass in grams, and the centre of mass, of everything or of one component with what it holds.
-    pub fn mass(&self, of: Option<CompId>) -> (f64, f64, Vec3) {
+    pub fn mass(&self, of: Option<CompId>) -> (f64, f64, Vec3) { self.sum(of, |s| &mut s.mass, || self.weigh(of)) }
+    fn weigh(&self, of: Option<CompId>) -> (f64, f64, Vec3) {
         let (mut v, mut g, mut c) = (0.0, 0.0, Vec3::ZERO);
-        for p in self.pieces.iter().filter(|p| of.is_none_or(|o| self.doc.mech.is_in(p.comp, o))) {
+        for p in self.pieces_of(of) {
             let f = p.is();
             (v, g) = (v + f.volume, g + f.grams);
             c += p.local.then(&self.doc.mech.world(p.comp).transform()).point(f.middle) * f.grams;
@@ -142,17 +185,25 @@ impl Asm {
         (v, g, if g > 0.0 { c / g } else { Vec3::ZERO })
     }
     /// How many bodies of it nobody has chosen a material for.
-    pub fn open(&self, of: Option<CompId>) -> usize { self.pieces.iter().filter(|p| of.is_none_or(|o| self.doc.mech.is_in(p.comp, o)) && p.is().open()).count() }
+    pub fn open(&self, of: Option<CompId>) -> usize { self.sum(of, |s| &mut s.open, || self.pieces_of(of).filter(|p| p.is().open()).count()) }
     /// As it is saved: without a movement that only shows something.
     pub fn kept(&self) -> Assembly { let mut d = self.doc.clone(); if let Some(p) = &self.play { d.mech = p.before().clone(); } if let Some(m) = self.before_run() { d.mech = m.clone(); } d }
     /// The box around a component as it stands, or around all of them.
     pub fn bounds(&self, of: Option<CompId>) -> Aabb3 {
-        self.pieces.iter().filter(|p| !p.is().hide && !self.doc.hidden(p.comp) && of.is_none_or(|o| self.doc.mech.is_in(p.comp, o))).fold(Aabb3::EMPTY, |b, p| b.union(boxed(p.is().shown.seen.mesh.bounds, &p.local.then(&self.doc.mech.world(p.comp).transform()))))
+        self.sum(of, |s| &mut s.bounds, || self.pieces_of(of).filter(|p| !p.is().hide && !self.doc.hidden(p.comp)).fold(Aabb3::EMPTY, |b, p| b.union(boxed(p.is().shown.seen.mesh.bounds, &p.local.then(&self.doc.mech.world(p.comp).transform())))))
     }
 }
 fn boxed(b: Aabb3, t: &Transform) -> Aabb3 { if b.is_empty() { b } else { Aabb3::from_points(app_stage::corners(b).map(|p| t.point(p))) } }
 
-pub fn kind_name(k: &app_doc::app_joint::Kind) -> &'static str { use app_doc::app_joint::Kind::*; match k { Rigid => "Rigid", Turning => "Revolute", Sliding => "Slider", Cylinder => "Cylindrical", Flat => "Planar", Ball => "Ball", Screw { .. } => "Screw", Slot => "Pin slot" } }
+const KINDS: [app_doc::app_joint::Kind; 8] = { use app_doc::app_joint::Kind::*; [Rigid, Turning, Sliding, Cylinder, Flat, Ball, Screw { pitch: 1.0 }, Slot] };
+/// A name out of the file. What the program gives by itself, such as "Revolute 2", is one of these words and maybe a number, so it can be said
+/// in the language of the window. All others are somebody's own.
+fn given(name: &str, words: impl IntoIterator<Item = Said>) -> Said {
+    let base = app_doc::assembly::plain_name(name);
+    match words.into_iter().find(|w| *w == *base) { None => Said::name(name.to_string()), Some(w) if base == name => w, Some(w) => say!("{w} {}", &name[base.len() + 1..]) }
+}
+pub fn pose_name(name: &str) -> Said { given(name, [say!("Start"), say!("Pose")]) }
+pub fn kind_name(k: &app_doc::app_joint::Kind) -> Said { use app_doc::app_joint::Kind::*; match k { Rigid => say!("Rigid"), Turning => say!("Revolute"), Sliding => say!("Slider"), Cylinder => say!("Cylindrical"), Flat => say!("Planar"), Ball => say!("Ball"), Screw { .. } => say!("Screw"), Slot => say!("Pin slot") } }
 
 /// The true surfaces of a body, for the check whether things run into each other.
 pub fn skin(s: &Shown) -> Skin {
@@ -176,19 +227,22 @@ pub fn forms(part: &Part, built: &app_engine::Built, shown: Vec<Shown>) -> Vec<F
         let volume = m.as_ref().map_or(0.0, |m| m.volume);
         let faces = crate::wear::faces_of(part, &s.solid);
         let under = surface(kind);
-        Form { metal: built.metals.get(&id).cloned(), skin: skin(&s), surface: under, wear: l.wear(), skins: crate::wear::skins(&faces, under), faces: Arc::new(faces), name: if l.name.is_empty() { part.circuit(id).map(|c| c.name(id.piece)).or_else(|| part.norm_name(id)).unwrap_or_default() } else { l.name.clone() }, material: kind.to_string(), volume, grams: material(kind).grams(volume), middle: m.map_or(Vec3::ZERO, |m| m.center), hide: l.hide, mouth: part.circuit(id).and_then(|c| mouth(c, id.piece)), threads: threads.iter().filter(|t| t.body == id).copied().collect(), shown: s }
+        Form { metal: built.metals.get(&id).cloned(), skin: skin(&s), surface: under, wear: l.wear(), skins: crate::wear::skins(&faces, under), faces: Arc::new(faces), name: if l.name.is_empty() { part.circuit(id).map(|c| c.name(id.piece)).or_else(|| part.norm_name(id)).unwrap_or_default() } else { Said::name(l.name.clone()) }, material: kind.to_string(), volume, grams: material(kind).grams(volume), middle: m.map_or(Vec3::ZERO, |m| m.center), hide: l.hide, mouth: part.circuit(id).and_then(|c| mouth(c, id.piece)), threads: threads.iter().filter(|t| t.body == id).copied().collect(), shown: s }
     }).collect()
 }
 
 impl Work {
     /// Everything on the stage again, with colours and places.
     pub fn dress_asm(&mut self, t: T) {
-        let Some(a) = &self.asm else { return };
-        let mut old = std::mem::take(&mut self.scene.items);
+        let Some(a) = &mut self.asm else { return };
+        a.dressed += 1;
+        let a = &*a;
+        // those of the same shape are handed out again in the order in which they stood
+        let mut old: HashMap<u64, std::collections::VecDeque<Item>> = HashMap::new();
+        for i in std::mem::take(&mut self.scene.items) { old.entry(i.mesh.id).or_default().push_back(i); }
         for p in &a.pieces {
             let f = p.is();
-            let i = old.iter().position(|i| i.mesh.id == f.shown.seen.mesh.id);
-            let mut i = i.map_or_else(|| Item::new(f.shown.seen.mesh.clone()), |i| old.swap_remove(i));
+            let mut i = old.get_mut(&f.shown.seen.mesh.id).and_then(std::collections::VecDeque::pop_front).unwrap_or_else(|| Item::new(f.shown.seen.mesh.clone()));
             let worn = a.worn(p).0;
             i.surface = worn.map_or(f.surface, |w| crate::wear::on_stage(w, f.surface));
             i.skins.clone_from(&f.skins);
@@ -225,15 +279,19 @@ impl Work {
         let Some(a) = &self.asm else { return };
         let mech = &a.doc.mech;
         let goes: BTreeSet<CompId> = a.sel.iter().chain(&a.hot).filter_map(|s| if let On::Joint(j) = s { mech.joint(*j) } else { None }).flat_map(|j| a.behind(j.b.on)).chain(a.sel.iter().chain(&a.hot).filter_map(|s| if let On::Link(l) = s { a.linked(*l) } else { None }).flat_map(|l| [l.0, l.1])).collect();
-        let bad = if a.apart > 0.0 || a.explode || a.howto.is_some() { BTreeSet::new() } else { a.check.pieces() };
+        let set = mech.all_in(a.sel.iter().chain(&a.hot).filter_map(|s| if let On::Many(m) = s { Some(a.all_of(*m)) } else { None }).flatten());
+        let bad = if a.apart > 0.0 || a.explode || a.howto.is_some() { BTreeSet::new() } else { a.orange() };
+        let all = |l: &[On]| mech.all_in(l.iter().filter_map(|s| if let On::Comp(c) = s { Some(*c) } else { None }));
+        let (picked, hot) = (all(&a.sel), all(a.hot.as_slice()));
         for (i, p) in a.pieces.iter().enumerate() {
-            let is = |s: &On| matches!(s, On::Comp(c) if mech.is_in(p.comp, *c));
-            let c = if bad.contains(&i) && !self.is_found(p.comp) { Some((t.orange, 0.5)) } else if a.sel.iter().any(is) { Some((t.blue, 0.42)) } else if a.hot.iter().any(is) { Some((t.blue, 0.2)) } else if goes.contains(&p.comp) { Some((t.teal, 0.38)) } else { None };
+            let c = if bad.contains(&i) && !self.is_found(p.comp) { Some((t.orange, 0.5)) } else if picked.contains(&p.comp) { Some((t.blue, 0.42)) } else if hot.contains(&p.comp) { Some((t.blue, 0.2)) } else if set.contains(&p.comp) { Some((t.blue, 0.24)) } else if goes.contains(&p.comp) { Some((t.teal, 0.38)) } else { None };
             let Some(q) = self.scene.items.get_mut(i) else { continue };
-            let (f, e) = (q.mesh.faces, q.mesh.edges.len());
             let step = a.howto.as_ref().and_then(|h| h.colour(i, t.dark));
+            // most have no colour and had none
+            if c.is_none() && step.is_none() && q.faces.is_plain() && q.edges.is_plain() { continue; }
+            let (f, e) = (q.mesh.faces, q.mesh.edges.len());
             let c4 = |a: f32| if let Some((s, k)) = step { (a <= 0.0).then_some([s[0], s[1], s[2], k]) } else { c.map(|(c, k)| [c.0[0], c.0[1], c.0[2], if a > 0.0 { a } else { k }]) };
-            let plain = self.bare && a.sel.iter().any(is);
+            let plain = self.bare && picked.contains(&p.comp);
             q.faces.set((0..if plain { 0 } else { f }).filter_map(|i| c4(0.0).map(|c| (i, c))), at_once);
             q.edges.set((0..e).filter_map(|i| c4(0.8).map(|c| (i, c))), at_once);
         }
@@ -272,21 +330,22 @@ impl Asm {
         if far.is_empty() && let Some(f) = m.components().first() { far.insert(f.id, 0); }
         let mut edge: Vec<CompId> = far.keys().copied().collect();
         let mut d = 0;
+        let mut beside: HashMap<CompId, Vec<CompId>> = HashMap::new();
+        for j in m.joints().iter().filter(|j| j.on) { for (a, b) in [(j.a.on, j.b.on), (j.b.on, j.a.on)] { beside.entry(a).or_default().push(b); } }
+        let by = |c: &CompId| beside.get(c).map_or(&[][..], |l| l);
         while !edge.is_empty() {
             d += 1;
             let mut next = vec![];
-            for j in m.joints().iter().filter(|j| j.on) { for (a, b) in [(j.a.on, j.b.on), (j.b.on, j.a.on)] { if edge.contains(&a) && !far.contains_key(&b) { far.insert(b, d); next.push(b); } } }
+            for a in &edge { for b in by(a) { if !far.contains_key(b) { far.insert(*b, d); next.push(*b); } } }
             edge = next;
         }
         let mut out = BTreeSet::from([c]);
         let mut open = vec![c];
         while let Some(c) = open.pop() {
             let me = far.get(&c).copied().unwrap_or(u32::MAX);
-            for j in m.joints().iter().filter(|j| j.on) { for (a, b) in [(j.a.on, j.b.on), (j.b.on, j.a.on)] { if a == c && far.get(&b).copied().unwrap_or(u32::MAX) > me && out.insert(b) { open.push(b); } } }
+            for b in by(&c) { if far.get(b).copied().unwrap_or(u32::MAX) > me && out.insert(*b) { open.push(*b); } }
         }
-        let held: Vec<CompId> = m.components().iter().map(|q| q.id).filter(|q| out.iter().any(|o| m.is_in(*q, *o))).collect();
-        out.extend(held);
-        out
+        m.all_in(out).into_iter().collect()
     }
 }
 /// Where a cable goes into a part of a board, if that is a plug that says it.

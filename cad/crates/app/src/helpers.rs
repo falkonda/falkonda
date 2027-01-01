@@ -1,5 +1,6 @@
 //! Points, axes and planes to build on, holes at the points of a sketch, and the single copies of a pattern: what the pointer finds of
 //! them, how they show, and what is taken from what was picked before the tool began.
+use ecad_say::{Said, say};
 use crate::app::App;
 use crate::kit::*;
 use crate::tools::Slot;
@@ -335,7 +336,7 @@ impl App {
     pub fn hole_places(&mut self, drawn: bool) {
         let Some(w) = self.work() else { return };
         let of = w.dotted().first().copied();
-        if drawn && of.is_none() { self.tell("Draw points or circles first, where the holes should be", Some(("Sketch", act(|a| { a.leave_tool(false); a.start("sketch"); })))); return; }
+        if drawn && of.is_none() { self.tell(say!("Draw points or circles first, where the holes should be"), Some((say!("Sketch"), act(|a| { a.leave_tool(false); a.start("sketch"); })))); return; }
         if !drawn { self.alter_tool(|d| if let Does::Hole(h) = d { (h.of, h.flip) = (0, false); h.dots.clear(); }); if self.tool_step().is_some() { self.set_slot(Slot::Spots); } return; }
         let Some(of) = of else { return };
         let h = self.tool_step().and_then(|s| if let Does::Hole(h) = &s.does { Some(h.clone()) } else { None });
@@ -376,14 +377,14 @@ impl App {
                 if matches!(key.0, "x" | "y" | "z") { continue; }
                 let Ok(v) = w.vals.num(n) else { continue };
                 let (id, now, taken) = (s.id, crate::tools::whole(v), p.other.iter().any(|o| o.at == at && o.own.iter().any(|q| q.of == s.id && q.key == key.0 && q.no == key.1)));
-                let name = if p.what.len() > 1 { format!("{}: {}", s.name, s.about(key).0) } else { s.about(key).0.to_string() };
+                let name = if p.what.len() > 1 { say!("{}: {}", Said::name(s.name.clone()), s.about(key).0) } else { s.about(key).0 };
                 l.push(entry(None, &name, act(move |a: &mut App| { let now = now.clone(); a.alter_tool(|d| if let Does::Pattern(p) = d {
                     if !p.other.iter().any(|o| o.at == at) { p.other.push(Other { at, ..Default::default() }); }
                     if let Some(o) = p.other.iter_mut().find(|o| o.at == at) { o.own.push(Instead { of: id, key: key.0.into(), no: key.1, is: now }); }
                 }); a.copy_type(at, id, key); })).value(fmt(v, 3)).off(taken));
             }
         }
-        if l.is_empty() { self.tell("What is repeated has no number of its own", None); return; }
+        if l.is_empty() { self.tell(say!("What is repeated has no number of its own"), None); return; }
         self.open_menu(app_ui::el::To::Key(k), app_ui::el::Side::BelowEnd, l);
     }
 }

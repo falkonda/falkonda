@@ -2,6 +2,8 @@
 use crate::font::Type;
 use crate::geom::{Color, Edges, Pt, Rect};
 use crate::scene::{Brush, Inks};
+use crate::tongue::shown;
+use ecad_say::{Said, Say};
 use std::hash::{Hash, Hasher};
 use std::rc::Rc;
 
@@ -76,14 +78,14 @@ impl Default for Style {
 
 /// A piece of text in one look. Without a colour it takes the one of the box around it.
 #[derive(Clone, Debug)]
-pub struct Span { pub text: String, pub ty: Type, pub color: Option<Color>, pub under: Option<Color> }
+pub struct Span { pub text: String, /** The same in English, by which tests and scripts find it. */ pub english: String, /** Nobody said what it is, so it stays English. */ pub plain: bool, pub ty: Type, pub color: Option<Color>, pub under: Option<Color> }
 
 #[derive(Clone, Debug)]
 pub struct Text { pub spans: Vec<Span>, /** Breaks into lines; otherwise it is cut with dots when there is no room. */ pub wrap: bool, pub high: f32, pub put: Put, pub strike: bool }
 
 /// A field one can type into.
 #[derive(Clone)]
-pub struct Field<M> { pub text: String, pub hint: String, pub ty: Type, pub color: Color, pub hint_color: Color, pub mark: Color, pub put: Put, pub change: Option<Rc<dyn Fn(String) -> M>>, pub enter: Option<Rc<dyn Fn(String) -> M>>, pub leave: Option<Rc<dyn Fn(String) -> M>>, pub cancel: Option<M> }
+pub struct Field<M> { pub text: String, pub hint: Said, pub ty: Type, pub color: Color, pub hint_color: Color, pub mark: Color, pub put: Put, pub change: Option<Rc<dyn Fn(String) -> M>>, pub enter: Option<Rc<dyn Fn(String) -> M>>, pub leave: Option<Rc<dyn Fn(String) -> M>>, pub cancel: Option<M> }
 
 /// What a drawing of the program gets to know: its box and the pointer.
 #[derive(Clone, Copy, Debug)]
@@ -109,7 +111,7 @@ pub enum Raw { Move(Pt, Mods), Leave, Down(Drag), Drag(Drag), Up(Drag), Wheel(Pt
 pub type OnRaw<M> = Rc<dyn Fn(Raw, Rect) -> Option<M>>;
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct Tip { pub title: String, pub key: String, pub text: String }
+pub struct Tip { /** In English, too, by which tests find it. */ pub english: String, pub title: String, pub key: String, pub text: String }
 
 pub struct On<M> { pub click: Option<M>, pub double: Option<M>, pub menu: Option<M>, pub drag: Option<OnDrag<M>>, pub raw: Option<OnRaw<M>>, pub enter: Option<M>, pub leave: Option<M>, pub tip: Option<Tip>, /** Clicks fall through to what lies behind. */ pub through: bool, pub focus: bool, /** Takes the pointer even without doing anything, so that nothing behind reacts. */ pub solid: bool, /** The menu comes with the press already, not when the button is let go. */ pub at_once: bool }
 
@@ -137,13 +139,9 @@ pub fn row<M>() -> El<M> { let mut e = make(Kind::Box, Dir::Row); e.s.align = Pu
 pub fn col<M>() -> El<M> { let mut e = make(Kind::Box, Dir::Col); e.s.align = Put::Fill; e }
 pub fn stack<M>() -> El<M> { make(Kind::Box, Dir::Stack) }
 pub fn space<M>() -> El<M> { row().grow(1.0) }
-pub fn text<M>(t: impl Into<String>, ty: Type) -> El<M> { rich(vec![span(t, ty)]) }
-/// Keys in it are called as on this computer: Cmd on a Mac.
-pub fn span(t: impl Into<String>, ty: Type) -> Span {
-    let t = t.into();
-    let here = match ecad_keys::here(&t) { std::borrow::Cow::Owned(s) => Some(s), std::borrow::Cow::Borrowed(_) => None };
-    Span { text: here.unwrap_or(t), ty, color: None, under: None }
-}
+pub fn text<M>(t: impl Say, ty: Type) -> El<M> { rich(vec![span(t, ty)]) }
+/// It comes in the language that is spoken now.
+pub fn span(t: impl Say, ty: Type) -> Span { Span { text: shown(&t), english: t.english().into(), plain: t.is_plain(), ty, color: None, under: None } }
 pub fn rich<M>(spans: Vec<Span>) -> El<M> { make(Kind::Text(Text { spans, wrap: false, high: 1.35, put: Put::Start, strike: false }), Dir::Row) }
 pub fn icon<M>(name: &'static str, size: f32) -> El<M> { let mut e = make(Kind::Icon { name, size, width: 1.5, inks: None }, Dir::Row); (e.s.w, e.s.h) = (Some(size), Some(size)); e }
 pub fn draw<M>(f: impl Fn(&mut Brush<'_>, Now) + 'static) -> El<M> { make(Kind::Draw(Rc::new(f)), Dir::Row) }
@@ -231,7 +229,7 @@ impl<M> El<M> {
     pub fn raw(mut self, f: impl Fn(Raw, Rect) -> Option<M> + 'static) -> Self { self.on.raw = Some(Rc::new(f)); self }
     pub fn enter(mut self, m: M) -> Self { self.on.enter = Some(m); self }
     pub fn leave(mut self, m: M) -> Self { self.on.leave = Some(m); self }
-    pub fn tip(mut self, title: impl Into<String>, key: impl Into<String>, text: impl Into<String>) -> Self { self.on.tip = Some(Tip { title: title.into(), key: key.into(), text: text.into() }); self }
+    pub fn tip(mut self, title: impl Say, key: impl Into<String>, text: impl Say) -> Self { self.on.tip = Some(Tip { english: title.english().into(), title: shown(&title), key: key.into(), text: shown(&text) }); self }
     pub fn through(mut self) -> Self { self.on.through = true; self }
     pub fn solid(mut self) -> Self { self.on.solid = true; self }
     pub fn no_focus(mut self) -> Self { self.on.focus = false; self }

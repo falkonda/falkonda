@@ -87,12 +87,13 @@ that made them, so a selection survives a rebuild.
 - **The start on old computers** (31 December, falkonda issue 77). Only the program for flat things is made before the first picture; the 22 for 3D (`Pipe` in `stage.rs`) are made when a picture needs them first, or one by one while the mouse rests (`Draw::warm`). To be such a computer: `VK_DRIVER_FILES=/none MESA_GL_VERSION_OVERRIDE=3.3 MESA_GLSL_VERSION_OVERRIDE=330 MESA_EXTENSION_OVERRIDE="-GL_ARB_buffer_storage -GL_ARB_compute_shader -GL_ARB_shader_storage_buffer_object" MESA_SHADER_CACHE_DISABLE=true`, two cores by `taskset`, and `--times`.
 - Tests: `walk_guest.rs`, with a guest that only writes down what it is told.
 - New versions of the whole program (`renew.rs`, since 28 December): a `Maker` can bring a `Renewal`, which finds and installs them. This program shows a sign in the bar, "New version 0.3.0", which comes only while nobody points up there, and gives way to its icon after "Later" or in a narrow window. What hangs from it (`Sheet::Ready`) tells up to four points of what is new, those under a heading that begins with "New" or "What", and restarts. Everything is on the page Settings, New versions. `Guest::at_work` can say what a restart would end. To restart, everything closes as usual (`go_close`), and only then the other version is put in place, so a board that is not saved is asked about first. Without a `Renewal` nothing of it shows. Tests: `walk_renew.rs`.
+- Usage numbers (`counts.rs`, counted and sent by `ecad-count`): off unless somebody switches them on, and the page shows the message itself. As long as `ecad_count::ADDRESS` is empty the page does not show and nothing is counted. Tests: `walk_counts.rs`. To try it with a server of your own: `FALKONDA_COUNT_TO`.
 
 **Standard parts** (30 December, file version 21). `app-doc/src/norms.rs` holds 28 families with the sizes of their norms (`FAMILIES`, `Family::make` gives all measures of a size), `app-engine/src/run/norm.rs` builds them. Each is a step, `Does::Norm`, whose origin is where it bears: heads look up from it, shanks go down. In an assembly each size is one part of the project that is used many times, so the parts list counts it; such a part is `Work::spare` and shows in no list, and is not written when nothing uses it. `app/src/asm/fitting.rs` reads a hole: all round faces on one axis, cut into stretches from the top down (`hole`), then `fit` gives a `Plan` with screw, washer, nut or insert, or says why nothing fits. `app/src/norms.rs` is the sheet, the preview and the change of a size later, which only swaps what a component shows, so joints and undo stay as they are. Sizes were checked against the norms; where makers differ (melt-in inserts, linear bearings, slot profiles) the usual ones are taken.
 
 **Drawings, pictures and meshes as a start** (30 December). All come through `open_path`, so also by dropping a file on the window.
 - DXF and SVG: `app-bring` reads, `sketch/bring.rs` shows them over the sketch until **Put it in**. Ends that touch become one point. Tried with 2,417 files from public
-  test collections: 2,303 can be used, 114 hold nothing for a sketch (texts, 3D, empty), none stops the program. DWG is not read; the app asks for the drawing as DXF.
+  test collections: 2,303 can be used, 114 hold nothing for a sketch (texts, 3D, empty), none stops the program. DWG comes through `cad-exchange` (`docs/EXCHANGE.md`), which gives the app a DXF of it.
 - Pictures: a step of its own (`Does::Image`, file version 22), drawn on the stage, never part of the solid. Two points and a distance give its size (`base.rs`). The picture is
   in the `.cad` file, made smaller to 2,600 points if it is much larger than that.
 - Meshes: `app-mesh` joins corners, turns triangles, closes all gaps and makes each connected piece a solid. `find.rs` looks for balls, cylinders, cones and rings, `step.rs`
@@ -105,8 +106,8 @@ that made them, so a selection survives a rebuild.
 - What stands on a `through` element of `app-ui` lets clicks through as well, unless it does something itself (`Ui::takes`).
 - The kernel wants outlines counter-clockwise. Turned the other way an extrusion fails with "The extrusion failed" and nothing else; `KERN_DEBUG=1` says more.
 - The step holds the finished solid as STEP. The triangles stay only in memory (`mesh.rs`, `Held`), so unit and kind of faces can be changed until the app closes.
-- Without a window: `cad-exchange open part.stl part.cad [mm|cm|m|inch] [flat]`.
-- Not there yet: free-form faces from scans, cutting a mesh without making a solid of it, texts of drawings.
+- Without a window: `cad-exchange open part.stl part.cad [mm|cm|m|inch] [flat|mesh]`.
+- Not there yet: free-form faces from scans, texts of drawings.
 **Holes at sketch points, pipes, inches, helpers, single copies** (31 December, file version 54 where any of them is used).
 - `Hole.of` names a sketch; `Hole.dots` are the points that are left out, by drawing line and which of its points. `app-engine/src/points.rs` gives the points: lone points, and the middles of whole circles. `taper` is the whole angle, `small` says that the width is that of the narrow end.
 - `tables.rs` holds 28 inch screws (`INCHES`, ASME B1.1, B18.3, B18.2.2, B18.21.1) and 32 pipe threads (`PIPES`, ISO 228-1, ISO 7-1, ASME B1.20.1). `screw` and `pipe` find one by its exact name, `screw_said` and `pipe_said` as people write it. A cone of an inch screw has 82°, not 90 (`Screw::cone_deep`).
@@ -218,7 +219,7 @@ when there are more. At most 2047 copies in one pattern, 31 patterns in a sketch
 - One click takes the whole opening (`opening` in `tools.rs`), but only the smooth run where another surface meets it, because the opening goes on there.
 - Openings that are wound too far, or where the patch would fold, are refused.
 
-**Smooth surfaces** (31 December, file version 49). `Span`, `Net`, `Match`, `Untrim`, `Rail` in `app-doc`; `run/net.rs` in `app-engine`; `net.rs`, `matched.rs`, `join.rs`, `patch.rs` in the kernel; `smooth.rs`, `joins.rs` and `view/checks.rs` in the window.
+**Smooth surfaces** (31 December, file version 49). `Span`, `Net`, `Match`, `Untrim`, `Rail` in `app-doc`; `run/meshes.rs` in `app-engine`; `net.rs`, `matched.rs`, `join.rs`, `patch.rs` in the kernel; `smooth.rs`, `joins.rs` and `view/checks.rs` in the window.
 - A `Rail` is a line a surface runs to: edges with a `Joint` (touch, flow, bend) and a pull, or a sketch or curve. Only the first and the last line of a family can go over into a face; the lines between them count as touch.
 - The lines of a net are sorted twice: by the window into both families (a line that touches only lines of one family belongs to the other), and by `standing` in the engine along the first line that crosses them. `Did::order` tells the script and the card.
 - `Loft::a` and `b` make a loft a net of one family. Solid ones get lids from a patch.
@@ -232,6 +233,20 @@ when there are more. At most 2047 copies in one pattern, 31 patterns in a sketch
 - `Extend` measures straight out from the edge. Faces keep their names, so a later step finds its open edges by the place they had before it (`rim_was` in `tools.rs` says which one a click means).
 - Distances of `Sheet`, `Extend` and `Plane` may be below zero in the window (`num.rs`).
 - A surface that ends inside a body is refused with the place and the way out. All faces of the knife have to look to one side.
+
+**Meshes that stay meshes** (31 December, file version 50). A body that is only triangles is an ordinary `kern_occt::Body` with one face, no edges and `body.mesh()`.
+Repair, fewer triangles, smoothing, joining and measuring are the crate `kern-mesh` of PartScript; its cuts are Manifold (`manifold-rust`).
+- `Does::Meshed` (`Netting` says which of the five tools), `run/meshes.rs` in `app-engine`, `app/src/nets.rs` for cards, marks and what is measured beside the window.
+- A file kept as a mesh is a `Does::File` whose data begins with `steps::NET`, then one line of `kern_mesh::pack` for each body (`File::is_net`). `mesh.rs` opens a
+  file as a solid if nothing is lost by it, else as a mesh. With `cad-exchange` the word `mesh` does the same.
+- Every step that needs faces or edges refuses a mesh by itself and says why (`net::plain` in `kern-occt`). A mesh with holes has no inside: `sheet` is true, and it is
+  neither joined nor cut before it is repaired.
+- When a solid meets a mesh, the result is a mesh. All of a mesh is one `Pick::Face`.
+- The script writes such a file as `.obj`, which `load` reads back as a mesh.
+- Repair was tried with 290 broken files of Thingi10K: 279 are whole after one step, 11 are closed and say what is left. The files
+  are not ours to give away; the example `meshes` of `kern-mesh` prints one line for each file it is given.
+- The guide is `docs/guide/meshes.md`: change it together with the buttons.
+- Not there yet: colours of a mesh, painting a region of it, sculpting (not wanted).
 
 **The tool is called Fillet** (31 December), because that is the word people know from other programs. Its id, its key, its step in the file (`round`) and
 `Does::Round` keep their names. The search finds it under "round" too. A step that an older version named "Round" or "Round 2" gets its new name when the file
@@ -274,9 +289,9 @@ Everything of the table "In the app" works and has tests that use the program li
 | Script | the part as text, typed lines and questions | rules of a sketch have no words in the language, their sizes stand in a remark |
 | Looking | section with hatch, sizes and thinnest wall; measuring; checks; "Watch it being built" | measuring while Alt is held |
 | Pictures | real light, 16 surfaces, 5 ready looks, a face with its own surface, blur, see-through and A4 files, videos with scenes, words and parts that come apart, also from a script, on an NVIDIA card if there is one | Intel and AMD cards, more surfaces, own labels, several lamps put by hand, sound |
-| Files | own `.cad`, DXF, SVG and pictures into a sketch, meshes (STL, OBJ, 3MF, PLY) as solids, STEP in and out, STL, 3MF, pictures, Fusion 360 and SolidWorks (`docs/EXCHANGE.md`) | |
+| Files | own `.cad`, DXF, SVG and pictures into a sketch, meshes (STL, OBJ, 3MF, PLY) as solids, STEP in and out, with sizes and tolerances (AP242), STL, 3MF, GLB, USDZ, one page for any browser (turn, cut, measure, pull apart, move, notes), pictures, Fusion 360 and SolidWorks; FreeCAD, IGES, DWG, Rhino, Parasolid and ACIS in (`docs/EXCHANGE.md`) | |
 | Program | home, search, all tools, keys that can be moved, light and dark, processor or graphics card, number of cores, catching of mistakes | updates, server for teams |
-| Assemblies | parts, boards and sub-assemblies, eight joints, dragging, contact, overlaps, poses, pulled apart, parts list, gears, belts, racks and cams (`docs/ASSEMBLY.md`) | joints of other programs |
+| Assemblies | parts, boards and sub-assemblies, rows, circles and mirrored copies, another part in place of one, eight joints, dragging, contact, overlaps, poses, pulled apart, parts list, gears, belts, racks and cams (`docs/ASSEMBLY.md`) | joints of other programs |
 | Milling | 2.5 and 3 axes from one or both sides, drilling, seven machines, a simulation of the finished G-code | tapping, a fourth axis, turning, clamps of other kinds, tried on a real machine |
 | Other areas | | test, print, sheet metal, gears, scan, board |
 
@@ -303,6 +318,10 @@ on the NVIDIA and 15.2 ms on the Intel card. Start: 0.18 to 0.36 s, and 2 s when
 - **Random hands** (`walk_wild.rs`): presses, types and drags at random on every card of `walk_cards.rs` and on the pages (`PLACES`, `ONLY="at "` for these alone), and says the shortest list of steps after which something went wrong. A few run
   with the other tests. Longer: `WILD=0..500 STEPS=80 cargo test --release -p app --lib walk_wild::hunt -- --ignored`, again: `PLAY="card|step; step" ... walk_wild::again`, hurt files: `FILES=0..2000 KIND=step ... walk_wild::files`. A window that
   stands still for more than 5 s counts as wrong, the kernel at work in the background only after 120 s (`Script::held`).
+  So does a change that was begun (`past.begin`) and not ended or cancelled when no hand holds anything: all that follows would become one step back with it, and collisions are looked for without end.
+- **A digit typed on the stage** (`App::key`) opens the number that says most about what is picked, and the panel with it. While the materials are open it goes into their search; with other sheets over the panel it does nothing.
+- **Cables and components** (`asm/cables.rs`, `fit_runs`): a run knows the components by their number in the list when it was laid. When one is taken out or comes back among them the runs go, and are laid again.
+- **A view of one's own in a window that gets narrower** (`App::sized`, `Flight::wider`): it shows as much from side to side as before. Not on a page with a picture, which is framed there.
 - **A step that does not fit** (`Work::stuck`): the part has no shape of now, only the last one that worked, shown pale. A page that needs the shape shows `right::broken` instead: the reason and
   a button to the step. Its `*_busy` must not wait then. Export says it too, for it saves what is shown.
 - **Small windows:** when the tabs need more room the search gives up 150 px, then all tabs but the one that is on lose their cross (`view/bar.rs`, `slim`). Dots in a colour of their own have the rim `Theme::edge`, so that black shows on dark panels.
@@ -529,6 +548,22 @@ centre of mass, with the density of the material.
 - The guide is `docs/guide/sheet-metal.md`: change it together with the buttons.
 - What holds for a sheet (`Metal`) goes along: `shift` makes its lengths larger with the body, and `metal_from` in `run.rs` gives copies and pieces that of the sheet they come from. Without it a copy would be laid flat with the usual K factor instead of its own.
 - Not there yet: a block turned into sheet metal, louvres and embossed forms, lofted bends, the order of the bends at the press, a bend table of one's own for a material.
+
+### Frames (`app-doc/src/frames.rs`, `app-engine/src/bars.rs`, `run/frame.rs`, `cuts.rs`, `app/src/bars.rs`)
+
+- Three steps: `Frame` (profiles along the lines of sketches, of curves in space, or along edges), `Cap`, `Gusset`. File version 57. The profiles are the families of `norms.rs`, or a sketch of one's own.
+- **Lines in space** is a `Curve` with `Bow::Net`: points (`stops`) and which of them are joined (`rods`, each with a number that stays). The ready ones are in `READY`; how wide, deep and high they are become parameters.
+- A bar is a body. `Built.bars` holds how each was made: its `Section`, its line, and at each end the planes or round walls it is cut by (`Trim`). The body is built from that, and so is the cut list. It is never measured from the triangles. Copies, mirrored and moved bars take it along (`Bar::moved`).
+- Corners: with `Mitre` the two bars that suit best share a slanted cut and every other one ends at them. With `Butt` the upright or longest one runs through. A corner can be of its own (`Joint`), a bar too (`Unlike`). Lines in a row are one bar, if `whole` is on.
+- **The cut list** (`cuts::list`): bars are alike if one can be laid onto the other, also turned over, so 45° on the left and 45° on the right are one row or two as they are at the saw. `twist` says how the second slant lies to the first. A bar that something was done to afterwards says so.
+- `pack` shares the pieces out over bars as they are sold: the largest first where it leaves the least, then bar by bar, and the better of both. It is close to the best, but no proof.
+- **On the drawing** alike bars have one number (`Of.part`), and the parts list gets the columns Length and Ends (`Body.cut` in `app-paper`). `cut_list` in `paper.rs` gives the same as a table of its own (`Solids::with_list`).
+- In a script of `--do`: `cuts` prints the list, `cuts name.csv` writes it. As commands `--cuts` and `--cut-list name.csv`.
+- **Every bar is held against its cuts** (`Bar::measures`): a solid that is not as long as they say, such as one with a scrap left behind a round bar, is made again in another way (`Run::tried`). If none fits, or a corner has no answer, `Bar::doubt` is set, the step says so at that corner, and the list marks the length with ≈.
+- A round bar is cut by one round one after the other, and the volume has to shrink each time: the kernel sometimes leaves it uncut without a word (`bar_body`).
+- Checked by hand calculation: a table 1200 × 800 × 750 of 40 × 40 × 3 (`tests/frames.rs`), and frames drawn by chance: bars that overlap, or a cut list that does not fit the volume of the bodies, fail.
+- The guide is `docs/guide/frames.md`: change it together with the buttons.
+- Not there yet: weld seams, bars bent over a corner, notches at crossings, more than one frame that share a corner with each other, prices.
 
 ### Forms (`app/src/form/`, `app-engine/src/run/clay.rs`, crate `kern-form` of PartScript)
 

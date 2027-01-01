@@ -1,4 +1,5 @@
 //! The part as text. Every step has its lines, every number in them is a caliper, and a line that is typed below becomes a step.
+use ecad_say::{Said, say};
 use super::V;
 use crate::kit::*;
 use crate::num::How;
@@ -21,10 +22,10 @@ const SIDE: f32 = 34.0;
 
 pub fn panel(v: &mut V<'_>, w: &Work) -> El {
     let t = v.t;
-    let head = row().min_h(40.0).shrink(0.0).pads(6.0, 10.0, 6.0, 16.0).gap(2.0).kid(line("Script", size(16.0).weight(600), t.ink).grow(1.0)).kid(super::left::play(v, w)).kid(super::left::flip(v));
+    let head = row().min_h(40.0).shrink(0.0).pads(6.0, 10.0, 6.0, 16.0).gap(2.0).kid(line(say!("Script"), size(16.0).weight(600), t.ink).grow(1.0)).kid(super::left::play(v, w)).kid(super::left::flip(v));
     let mut l = col().id("script").scroll().grow(1.0).pads(2.0, 0.0, 14.0, 0.0);
     match &w.code.text {
-        None => l = l.kid(para(if w.part.steps.is_empty() { "Every step becomes a line of text here. Type one below, such as b=box(40,30,10)." } else { "Writing…" }, body(), t.ink3).margin(0.0, 16.0, 0.0, 16.0)),
+        None => l = l.kid(para(if w.part.steps.is_empty() { say!("Every step becomes a line of text here. Type one below, such as b=box(40,30,10).") } else { say!("Writing…") }, body(), t.ink3).margin(0.0, 16.0, 0.0, 16.0)),
         Some(_) => l = l.kids(lines(v, w)),
     }
     col().kid(head).kid(l).kid(typing(v, w))
@@ -35,9 +36,9 @@ pub fn films(v: &mut V<'_>, w: &Work) -> El {
     let (a, t) = (v.a, v.t);
     let lines = a.film_lines();
     let now = a.page().filter(|_| a.pic().is_some_and(|p| p.film > 0)).and_then(crate::picture::Page::scene);
-    let head = row().min_h(40.0).shrink(0.0).pads(6.0, 10.0, 6.0, 16.0).gap(2.0).kid(line(if now.is_some() { "Video as a script" } else { "Picture as a script" }, size(16.0).weight(600), t.ink).grow(1.0))
-        .kid(ib_small(t, "copy", false, act(|a| a.film_copy())).id("film-copy").tip("Copy the whole script", "", "The part, and everything here"))
-        .kid(ib_small(t, "script", true, act(|a| a.show_script(false))).id("flip").tip("Back to the ready looks", "", ""));
+    let head = row().min_h(40.0).shrink(0.0).pads(6.0, 10.0, 6.0, 16.0).gap(2.0).kid(line(if now.is_some() { say!("Video as a script") } else { say!("Picture as a script") }, size(16.0).weight(600), t.ink).grow(1.0))
+        .kid(ib_small(t, "copy", false, act(|a| a.film_copy())).id("film-copy").tip(say!("Copy the whole script"), "", say!("The part, and everything here")))
+        .kid(ib_small(t, "script", true, act(|a| a.show_script(false))).id("flip").tip(say!("Back to the ready looks"), "", ""));
     let mut l = col().id("script").scroll().grow(1.0).pads(2.0, 0.0, 14.0, 0.0);
     for (i, q) in lines.iter().enumerate() {
         let mut pieces = vec![];
@@ -51,13 +52,13 @@ pub fn films(v: &mut V<'_>, w: &Work) -> El {
         }
         // a line can be taken down, changed and sent again
         let (one, two) = (q.text.clone(), q.text.clone());
-        if !one.starts_with('#') { e = e.menu(act(move |a| { let (one, two) = (one.clone(), two.clone()); a.open_here(vec![entry(Some("edit"), "Put it into the line below", act(move |a| a.take_next(&one))), entry(Some("copy"), "Copy this line", act(move |a| { a.clip = Some(two.clone()); a.tell("The line is copied", None); }))]); })); }
+        if !one.starts_with('#') { e = e.menu(act(move |a| { let (one, two) = (one.clone(), two.clone()); a.open_here(vec![entry(Some("edit"), say!("Put it into the line below"), act(move |a| a.take_next(&one))), entry(Some("copy"), say!("Copy this line"), act(move |a| { a.clip = Some(two.clone()); a.tell(say!("The line is copied"), None); }))]); })); }
         let on = q.scene.is_some() && q.scene == now;
         l = l.kid(if on { e.fill(t.blue_soft).kid(row().abs(Some(0.0), Some(0.0), None, Some(0.0)).w(3.0).fill(t.blue).through()) } else if q.scene.is_some() { e.hover(t.hover) } else { e });
     }
     // nobody has to know the words
-    let words = app_film::words::HELP.iter().map(|h| { let w = h.0; chip(t, None, w, act(move |a| a.take_next(&format!("{w}(")))).tip(w, "", &format!("{w}({}", h.1)) });
-    l = l.kid(col().pads(18.0, 16.0, 0.0, 16.0).gap(8.0).kid(para("Click a word to begin a new line with it:", size(14.0), t.ink3)).kid(row().wrap().gap(5.0).kids(words)));
+    let words = app_film::words::help().into_iter().map(|h| { let w = h.0; chip(t, None, w, act(move |a| a.take_next(&format!("{w}(")))).tip(w, "", &Said::name(ecad_say::plain!("{w}({}", h.1)).then(h.2, "  ")) });
+    l = l.kid(col().pads(18.0, 16.0, 0.0, 16.0).gap(8.0).kid(para(say!("Click a word to begin a new line with it:"), size(14.0), t.ink3)).kid(row().wrap().gap(5.0).kids(words)));
     col().kid(head).kid(l).kid(typing(v, w))
 }
 
@@ -95,7 +96,7 @@ fn lines(v: &mut V<'_>, w: &Work) -> Vec<El> {
                     let place = ["code", "code 2", "code 3", "code 4"].get(*n - 1).copied();
                     let is = number_of(b).filter(|_| !gone).and_then(|n| a.info(&n).map(|_| n));
                     match (place, is) {
-                        (Some(place), Some(n)) => { let ink = if note { t.ink2 } else { t.ink }; pieces.push(Piece::El(a.num_as(n, place, How::Code, Some(&|v| number_text(b, v)), ink))); }
+                        (Some(place), Some(n)) => { let ink = if note { t.ink2 } else { t.ink }; pieces.push(Piece::El(a.num_as(n, place, How::Code, Some(&|v| Said::name(number_text(b, v))), ink))); }
                         _ => pieces.push(Piece::Text(span(code.clone(), Type::code(FS).weight(600)).color(t.ink))),
                     }
                 }
@@ -126,7 +127,7 @@ fn lines(v: &mut V<'_>, w: &Work) -> Vec<El> {
 /// A lot of numbers that say little: folded until somebody wants to see them.
 fn fold(t: T, i: usize, k: usize, open: bool, many: usize) -> El {
     let e = row().id(("fold", i, k)).h(18.0).margin(1.5, 2.0, 1.5, 2.0).pad(6.0, 0.0).gap(3.0).round(R1).fill(t.well).ink(t.ink2).cursor(Cursor::Hand).hover(t.press).click(act(move |a| a.unfold(i, k)));
-    if open { e.kid(icon("up", 13.0)).tip("Fold it again", "", "") } else { e.kid(text(if many > 1 { format!("{many} points") } else { "…".into() }, size(12.5))).kid(icon("down", 13.0)).tip("Show all of it", "", "") }
+    if open { e.kid(icon("up", 13.0)).tip(say!("Fold it again"), "", "") } else { e.kid(text(if many > 1 { say!("{many} points") } else { Said::same("…") }, size(12.5))).kid(icon("down", 13.0)).tip(say!("Show all of it"), "", "") }
 }
 
 /// Colours of the language: remarks pale, names in quotes green, its own words orange, calls strong.
@@ -175,11 +176,11 @@ fn typing(v: &mut V<'_>, w: &Work) -> El {
     let mut e = col().shrink(0.0).pads(7.0, 12.0, 8.0, 12.0).line_top(t.line2);
     let told = &w.code.told;
     for q in told.iter().skip(told.len().saturating_sub(3)) {
-        let (say, ink) = match &q.is { Answer::Wait => ("…".to_string(), t.ink3), Answer::Good(s) => (s.clone(), t.ink), Answer::Bad(s) => (s.clone(), t.red) };
+        let (say, ink) = match &q.is { Answer::Wait => (Said::same("…"), t.ink3), Answer::Good(s) => (s.clone(), t.ink), Answer::Bad(s) => (s.clone(), t.red) };
         let ask = q.ask.clone();
-        let q1 = row().shrink(1.0).cursor(Cursor::Hand).no_focus().click(act(move |a| a.take_next(&ask))).tip("Use this line again", "", "").kid(text(q.ask.clone(), Type::code(13.0)).ink(t.ink2).shrink(1.0));
+        let q1 = row().shrink(1.0).cursor(Cursor::Hand).no_focus().click(act(move |a| a.take_next(&ask))).tip(say!("Use this line again"), "", "").kid(text(q.ask.clone(), Type::code(13.0)).ink(t.ink2).shrink(1.0));
         // a short answer stands beside the question, a long one below it
-        let (wide, room) = (v.f.line(&q.ask, Type::code(13.0)).width + v.f.line(&say, size(14.0).weight(500)).width, a.left_wide() - 48.0);
+        let (wide, room) = (v.f.line(&q.ask, Type::code(13.0)).width + v.f.line(&app_ui::tongue::shown(&say), size(14.0).weight(500)).width, a.left_wide() - 48.0);
         let words = para(say, size(14.0).weight(500), ink);
         e = e.kid(if wide < room { row().pad(4.0, 2.0).gap(12.0).kid(q1).kid(space()).kid(words.shrink(0.0)) } else { col().pad(4.0, 2.0).kid(row().kid(q1)).kid(words) });
     }
@@ -192,10 +193,10 @@ fn typing(v: &mut V<'_>, w: &Work) -> El {
     }
     let focus = key("cmd");
     let f = field(Field {
-        text: a.typed.now.clone(), hint: if a.page().is_some() { format!("Type a line, like look({},\"black anodised\")", w.main_body()) } else { hint(w) }, ty: Type::code(FS), color: t.ink, hint_color: t.ink3, mark: t.blue_soft, put: Put::Start,
+        text: a.typed.now.clone(), hint: if a.page().is_some() { say!("Type a line, like {}", ecad_say::plain!("look({},\"black anodised\")", w.main_body())) } else { hint(w) }, ty: Type::code(FS), color: t.ink, hint_color: t.ink3, mark: t.blue_soft, put: Put::Start,
         change: Some(Rc::new(|s| act(move |a| { a.typed.now.clone_from(&s); a.dirty = true; }))), enter: Some(Rc::new(|s| act(move |a| a.run_line(&s)))), leave: None, cancel: Some(act(|a| a.line_escape())),
     }).id("cmd").h(34.0).grow(1.0);
     e.kid(stack().kid(row().h(36.0).pads(0.0, 10.0, 0.0, 6.0).gap(6.0).round(R2).fill(t.field).ring(0.5, t.line).cursor(Cursor::Text).click(act(move |a| { a.focus = Some(focus); a.dirty = true; })).no_focus().kid(icon("right", 18.0).ink(t.ink3)).kid(f)))
 }
 /// With an example that works with this very part.
-fn hint(w: &Work) -> String { if w.code.like.is_empty() { "Type a line".into() } else { format!("Type a line, like {}", w.code.like) } }
+fn hint(w: &Work) -> Said { if w.code.like.is_empty() { say!("Type a line") } else { say!("Type a line, like {}", w.code.like) } }

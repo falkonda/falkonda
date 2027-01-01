@@ -1,6 +1,7 @@
 //! Milling: a cutter that turns comes from outside. What it can't reach, which corners stay round, what breaks it, and how often the part is turned over.
 use crate::look::turned;
-use crate::{About, Fix, Grade, Heat, Look, Point, Verdict, Way, count, mm, side};
+use crate::{About, Fix, Grade, Heat, Look, Point, Verdict, Way, mm, side};
+use ecad_say::{Said, Word, say, word};
 use kern_math::Vec3;
 use kern_occt::show::Sits;
 use kern_script::kernel::{Bend, EdgeKind};
@@ -10,7 +11,7 @@ use rayon::prelude::*;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Stuff { #[default] Metal, Plastic }
 impl Stuff {
-    pub fn name(self) -> &'static str { match self { Self::Metal => "Metal", Self::Plastic => "Plastic" } }
+    pub fn name(self) -> &'static str { match self { Self::Metal => word!("Metal"), Self::Plastic => word!("Plastic") } }
     /// Walls that are usual, and those that just go. Hubs, looked up on 31 December 2026.
     pub fn walls(self) -> (f64, f64) { match self { Self::Metal => (0.8, 0.5), Self::Plastic => (1.5, 1.0) } }
 }
@@ -62,7 +63,7 @@ pub fn mill(l: &mut Look, of: Stuff) -> Verdict {
     let mut v = Verdict::new(Way::Mill, l);
     v.from = from.iter().map(|w| l.ways[*w]).collect();
     let axis = turns.map(|t| t.1);
-    if turns.is_some() { v.facts.push(("Made on", "a lathe, then a mill for the rest".into())); }
+    if turns.is_some() { v.facts.push((say!("Made on"), say!("a lathe, then a mill for the rest"))); }
 
     // what no straight cutter gets to
     let faces: Vec<usize> = l.marked(|t| left[t]).iter().map(|f| f.0).collect();
@@ -78,45 +79,44 @@ pub fn mill(l: &mut Look, of: Stuff) -> Verdict {
     }
     let at = |f: &[usize]| (0..left.len()).filter(|t| on(*t) && f.contains(&l.face(*t))).max_by(|a, b| l.size[*a].total_cmp(&l.size[*b])).map_or(Vec3::ZERO, |t| l.mid[t]);
     for t in 0..left.len() { if on(t) { v.heat[t] = if none.contains(&l.face(t)) { Heat::Bad } else { Heat::Warn }; } }
-    if !none.is_empty() { v.points.push(Point::new(Grade::Bad, About::Undercut, format!("No cutter gets to {}", count(none.len(), "face", "faces")), "Material is in the way from every side. Open the shape, or make it of two parts. In a very large part a cutter on an angled head may still do it.").at(at(&none)).faces(none.clone())); }
-    if !hook.is_empty() { v.points.push(Point::new(Grade::Warn, About::Side, format!("{} a special cutter", count(hook.len(), "undercut needs", "undercuts need")), "A T-slot cutter goes down beside it and in under it. Shops have them for 3 to 40 mm, and it costs more.").at(at(&hook)).faces(hook.clone())); }
-    if !saw.is_empty() { v.points.push(Point::new(Grade::Warn, About::Deep, format!("{} too deep for how narrow {} is", count(saw.len(), "side of a gap is", "sides of gaps are"), if saw.len() == 1 { "it" } else { "each" }), format!("A cutter that fits in would be more than {GAP} times as long as wide. A saw blade or a wire that erodes does it, at a price. Make the gap wider or less deep.")).at(at(&saw)).faces(saw.clone())); }
-    if !lathe.is_empty() { v.points.push(Point::new(Grade::Warn, About::Lathe, format!("{} turned on a lathe", count(lathe.len(), "face has to be", "faces have to be")), "A mill does not reach in there, but the part is round: a hooked tool makes it while the part turns.").at(at(&lathe)).faces(lathe.clone())); }
-    if none.is_empty() && saw.is_empty() && hook.is_empty() && lathe.is_empty() { v.points.push(Point::new(Grade::Good, About::Undercut, "A cutter gets everywhere", "")); }
+    if !none.is_empty() { v.points.push(Point::new(Grade::Bad, About::Undercut, say!("No cutter gets to {n} face|No cutter gets to {n} faces", n = none.len()), say!("Material is in the way from every side. Open the shape, or make it of two parts. In a very large part a cutter on an angled head may still do it.")).at(at(&none)).faces(none.clone())); }
+    if !hook.is_empty() { v.points.push(Point::new(Grade::Warn, About::Side, say!("{n} undercut needs a special cutter|{n} undercuts need a special cutter", n = hook.len()), say!("A T-slot cutter goes down beside it and in under it. Shops have them for 3 to 40 mm, and it costs more.")).at(at(&hook)).faces(hook.clone())); }
+    if !saw.is_empty() { v.points.push(Point::new(Grade::Warn, About::Deep, say!("{n} side of a gap is too deep for how narrow it is|{n} sides of gaps are too deep for how narrow each is", n = saw.len()), say!("A cutter that fits in would be more than {GAP} times as long as wide. A saw blade or a wire that erodes does it, at a price. Make the gap wider or less deep.")).at(at(&saw)).faces(saw.clone())); }
+    if !lathe.is_empty() { v.points.push(Point::new(Grade::Warn, About::Lathe, say!("{n} face has to be turned on a lathe|{n} faces have to be turned on a lathe", n = lathe.len()), say!("A mill does not reach in there, but the part is round: a hooked tool makes it while the part turns.")).at(at(&lathe)).faces(lathe.clone())); }
+    if none.is_empty() && saw.is_empty() && hook.is_empty() && lathe.is_empty() { v.points.push(Point::new(Grade::Good, About::Undercut, say!("A cutter gets everywhere"), Said::default())); }
 
     // how often it is clamped
-    let sides = v.from.iter().map(|d| side(*d)).collect::<Vec<_>>();
-    let slant = sides.iter().filter(|s| *s == "a slant").count();
-    let mut said: Vec<String> = sides.iter().filter(|s| *s != "a slant").cloned().collect();
-    if slant > 0 { said.push(count(slant, "slanted direction", "slanted directions")); }
-    v.facts.push(("Cut from", said.join(", ")));
+    let mut said: Vec<Said> = v.from.iter().filter_map(|d| side(*d)).collect();
+    let slant = v.from.len() - said.len();
+    if slant > 0 { said.push(say!("{slant} slanted direction|{slant} slanted directions")); }
+    v.facts.push((say!("Cut from"), Said::join(said, ", ")));
     match from.len() {
-        0..=3 => v.points.push(Point::new(Grade::Good, About::Setups, format!("Clamped {}", match from.len() { 0 | 1 => "once".into(), 2 => "twice".into(), n => format!("{n} times") }), "")),
-        n if n <= 6 && slant == 0 => v.points.push(Point::new(Grade::Good, About::Setups, format!("Cut from {n} sides"), "")),
-        n => v.points.push(Point::new(Grade::Warn, About::Setups, format!("Cut from {n} directions, {slant} of them slanted"), "Each time the part is turned over costs time and a little precision. A machine with five axes does it in one or two.")),
+        0..=3 => v.points.push(Point::new(Grade::Good, About::Setups, match from.len() { 0 | 1 => say!("Clamped once"), 2 => say!("Clamped twice"), n => say!("Clamped {n} times") }, Said::default())),
+        n if n <= 6 && slant == 0 => v.points.push(Point::new(Grade::Good, About::Setups, say!("Cut from {n} sides"), Said::default())),
+        n => v.points.push(Point::new(Grade::Warn, About::Setups, say!("Cut from {n} directions, {slant} of them slanted"), say!("Each time the part is turned over costs time and a little precision. A machine with five axes does it in one or two."))),
     }
 
-    if !l.threads.is_empty() { v.facts.push(("Threads", l.threads.iter().map(|t| format!("pitch {}", mm(t.pitch))).collect::<Vec<_>>().join(", "))); }
+    if !l.threads.is_empty() { v.facts.push((say!("Threads"), Said::join(l.threads.iter().map(|t| say!("pitch {}", mm(t.pitch))), ", "))); }
     // corners that a round cutter can't leave sharp
     let sharp: Vec<usize> = (0..l.edges.len()).into_par_iter().filter(|e| !l.edges[*e].faces.iter().any(|f| l.thread(*f)) && !corner(l, *e, turns)).collect();
     // letters and other fine lines are cut with a pointed one
     let (fine, sharp): (Vec<usize>, Vec<usize>) = sharp.into_iter().partition(|e| l.edges[*e].len < 3.0);
-    if !fine.is_empty() { v.points.push(Point::new(Grade::Warn, About::Corner, format!("{} inside", count(fine.len(), "tiny sharp corner", "tiny sharp corners")), "As in letters. A pointed cutter leaves only 0.1 to 0.2 mm of radius there, but it is slow.").at(l.edges[fine[0]].mid).edges(fine.clone())); }
+    if !fine.is_empty() { v.points.push(Point::new(Grade::Warn, About::Corner, say!("{n} tiny sharp corner inside|{n} tiny sharp corners inside", n = fine.len()), say!("As in letters. A pointed cutter leaves only 0.1 to 0.2 mm of radius there, but it is slow.")).at(l.edges[fine[0]].mid).edges(fine.clone())); }
     // six flat sides around a hole, as for a hexagon key: pressed in, as in every screw
     let tilt = |e: usize| { let i = &l.edges[e]; Some(l.normal(i.faces[0], i.mid)?.dot(l.normal(i.faces[1], i.mid)?)) };
     let six: Vec<usize> = sharp.iter().copied().filter(|e| tilt(*e).is_some_and(|k| (k - 0.5).abs() < 1e-3) && l.edges[*e].faces.iter().all(|f| sharp.iter().filter(|g| l.edges[**g].faces.contains(f) && tilt(**g).is_some_and(|k| (k - 0.5).abs() < 1e-3)).count() == 2)).collect();
     let sharp: Vec<usize> = if six.len() >= 6 { sharp.into_iter().filter(|e| !six.contains(e)).collect() } else { sharp };
-    if six.len() >= 6 { v.points.push(Point::new(Grade::Warn, About::Corner, count(six.len() / 6, "hexagon hole", "hexagon holes"), "A cutter that turns can't make its corners. It is drilled and then pressed in with a broach, as in every screw. Common sizes are no problem.").at(l.edges[six[0]].mid).edges(six.clone())); }
+    if six.len() >= 6 { v.points.push(Point::new(Grade::Warn, About::Corner, say!("{n} hexagon hole|{n} hexagon holes", n = six.len() / 6), say!("A cutter that turns can't make its corners. It is drilled and then pressed in with a broach, as in every screw. Common sizes are no problem.")).at(l.edges[six[0]].mid).edges(six.clone())); }
     // where two sides meet nearly flat, a small ball leaves almost nothing
     let (blunt, sharp): (Vec<usize>, Vec<usize>) = sharp.into_iter().partition(|e| tilt(*e).is_some_and(|k| k > 0.501));
-    if !blunt.is_empty() { v.points.push(Point::new(Grade::Warn, About::Corner, format!("{} inside", count(blunt.len(), "blunt corner", "blunt corners")), "A cutter with a small round tip goes along there and leaves 0.1 to 0.2 mm. A fillet instead is faster.").at(l.edges[blunt[0]].mid).edges(blunt.clone())); }
+    if !blunt.is_empty() { v.points.push(Point::new(Grade::Warn, About::Corner, say!("{n} blunt corner inside|{n} blunt corners inside", n = blunt.len()), say!("A cutter with a small round tip goes along there and leaves 0.1 to 0.2 mm. A fillet instead is faster.")).at(l.edges[blunt[0]].mid).edges(blunt.clone())); }
     if !sharp.is_empty() {
         let deep = sharp.iter().map(|e| l.edges[*e].len).fold(0.0, f64::max);
         let line = |e: &usize| matches!(l.edges[*e].kind, EdgeKind::Line { .. });
         // a third more than the cutter that is needed, and never so much that the shape is lost
         let room = sharp.iter().flat_map(|e| l.edges[*e].faces).map(|f| { let mut s = [Vec3::X, Vec3::Y, Vec3::Z].map(|d| { let (a, b) = l.reach(&[f], d); b - a }); s.sort_by(f64::total_cmp); if s[1] > 0.1 { s[1] } else { s[2] } }).fold(f64::INFINITY, f64::min);
         let r = ((deep / (2.0 * LONG)).max(1.0).min(room * 0.3) * 2.0).round().max(1.0) / 2.0;
-        v.points.push(Point::new(Grade::Bad, About::Corner, format!("{} inside", count(sharp.len(), "sharp corner", "sharp corners")), format!("A cutter turns, so it leaves a radius there. Give {} at least {}, a third of the depth is best.", if sharp.len() == 1 { "it" } else { "them" }, mm(r))).at(l.edges[sharp[0]].mid).edges(sharp.clone()).fix(sharp.iter().any(line).then(|| Fix::Fillet { edges: sharp.clone(), r })));
+        v.points.push(Point::new(Grade::Bad, About::Corner, say!("{n} sharp corner inside|{n} sharp corners inside", n = sharp.len()), if sharp.len() == 1 { say!("A cutter turns, so it leaves a radius there. Give it at least {}, a third of the depth is best.", mm(r)) } else { say!("A cutter turns, so it leaves a radius there. Give them at least {}, a third of the depth is best.", mm(r)) }).at(l.edges[sharp[0]].mid).edges(sharp.clone()).fix(sharp.iter().any(line).then(|| Fix::Fillet { edges: sharp.clone(), r })));
     }
 
     // inner fillets that ask for a long thin cutter
@@ -137,12 +137,12 @@ pub fn mill(l: &mut Look, of: Stuff) -> Verdict {
         let deep = deep * (1.0 - tip);
         if deep > LONG * 2.0 * n.r { slim.push((n.face, deep, 2.0 * n.r)); }
     }
-    if let Some(r) = least { v.facts.push(("Smallest inner fillet", mm(r))); }
+    if let Some(r) = least { v.facts.push((say!("Smallest inner fillet"), Said::measure(mm(r)))); }
     slim.sort_by(|a, b| (b.1 / b.2).total_cmp(&(a.1 / a.2)));
     if let Some(&(f, deep, d)) = slim.first() {
         let bad = deep > 30.0 * d;
         let r = (deep / (2.0 * LONG) * 2.0).ceil() / 2.0;
-        v.points.push(Point::new(if bad { Grade::Bad } else { Grade::Warn }, About::Deep, format!("{} long and thin: {} deep with {}", count(slim.len(), "corner needs a cutter that is", "corners need a cutter that is"), mm(deep), mm(d)), format!("Up to {LONG} times as long as wide works well. From {END} times on it bends and chatters. A radius of {} would do.", mm(r))).faces(slim.iter().map(|s| s.0).collect()).at(l.faces[f].spot).fix(Some(Fix::Radius { faces: slim.iter().map(|s| s.0).collect(), r })));
+        v.points.push(Point::new(if bad { Grade::Bad } else { Grade::Warn }, About::Deep, say!("{n} corner needs a cutter that is long and thin: {deep} deep with {d}|{n} corners need a cutter that is long and thin: {deep} deep with {d}", n = slim.len(), deep = mm(deep), d = mm(d)), say!("Up to {LONG} times as long as wide works well. From {END} times on it bends and chatters. A radius of {} would do.", mm(r))).faces(slim.iter().map(|s| s.0).collect()).at(l.faces[f].spot).fix(Some(Fix::Radius { faces: slim.iter().map(|s| s.0).collect(), r })));
     }
 
     // holes
@@ -151,16 +151,16 @@ pub fn mill(l: &mut Look, of: Stuff) -> Verdict {
     if let Some((b, k)) = deep.first().copied().filter(|d| d.1 > END) {
         let many: Vec<usize> = deep.iter().filter(|d| d.1 > END).flat_map(|d| d.0.faces.clone()).collect();
         let n = deep.iter().filter(|d| d.1 > END).count();
-        v.points.push(Point::new(if k > 40.0 { Grade::Bad } else { Grade::Warn }, About::Hole, format!("{} deep: {} at {} wide", count(n, "hole is very", "holes are very"), mm(b.long), mm(2.0 * b.r)), "Up to 10 times as deep as wide a normal drill does it, up to 40 times a special one.").faces(many).at(b.o));
+        v.points.push(Point::new(if k > 40.0 { Grade::Bad } else { Grade::Warn }, About::Hole, say!("{n} hole is very deep: {long} at {d} wide|{n} holes are very deep: {long} at {d} wide", long = mm(b.long), d = mm(2.0 * b.r)), say!("Up to 10 times as deep as wide a normal drill does it, up to 40 times a special one.")).faces(many).at(b.o));
     }
     let tiny: Vec<&crate::look::Bore> = l.bores.iter().filter(|b| b.r < 0.5 - 1e-6).collect();
-    if let Some(b) = tiny.iter().min_by(|a, b| a.r.total_cmp(&b.r)) { v.points.push(Point::new(if b.r < 0.05 { Grade::Bad } else { Grade::Warn }, About::Hole, format!("{} only {} wide", count(tiny.len(), "hole is", "holes are"), mm(2.0 * b.r)), "Drills below 1 mm break easily. Not every shop has them.").faces(tiny.iter().flat_map(|b| b.faces.clone()).collect()).at(b.o)); }
+    if let Some(b) = tiny.iter().min_by(|a, b| a.r.total_cmp(&b.r)) { v.points.push(Point::new(if b.r < 0.05 { Grade::Bad } else { Grade::Warn }, About::Hole, say!("{n} hole is only {d} wide|{n} holes are only {d} wide", n = tiny.len(), d = mm(2.0 * b.r)), say!("Drills below 1 mm break easily. Not every shop has them.")).faces(tiny.iter().flat_map(|b| b.faces.clone()).collect()).at(b.o)); }
 
     // walls that give way
     let (usual, end) = of.walls();
     match l.thin {
-        Some(t) if t.t < usual - 1e-6 => v.points.push(Point::new(if t.t < end - 1e-6 && !t.small() { Grade::Bad } else { Grade::Warn }, About::Wall, format!("A wall is only {} thick", mm(t.t)), format!("It gives way under the cutter and shakes. {} should have {} or more.", of.name(), mm(usual))).faces(t.faces.to_vec()).at(t.at).fix(Some(Fix::Wall { faces: t.faces, t: usual }))),
-        Some(t) => { v.facts.push(("Thinnest wall", mm(t.t))); v.points.push(Point::new(Grade::Good, About::Wall, format!("No wall is thinner than {}", mm(t.t)), "")); }
+        Some(t) if t.t < usual - 1e-6 => v.points.push(Point::new(if t.t < end - 1e-6 && !t.small() { Grade::Bad } else { Grade::Warn }, About::Wall, say!("A wall is only {} thick", mm(t.t)), say!("It gives way under the cutter and shakes. {} should have {} or more.", Word(of.name()), mm(usual))).faces(t.faces.to_vec()).at(t.at).fix(Some(Fix::Wall { faces: t.faces, t: usual }))),
+        Some(t) => { v.facts.push((say!("Thinnest wall"), Said::measure(mm(t.t)))); v.points.push(Point::new(Grade::Good, About::Wall, say!("No wall is thinner than {}", mm(t.t)), Said::default())); }
         None => {}
     }
     let _ = axis;

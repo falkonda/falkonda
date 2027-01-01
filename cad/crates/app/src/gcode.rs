@@ -1,4 +1,5 @@
 //! The steps for the printer as text: written beside the window, looked at line by line, and saved.
+use ecad_say::{Said, say};
 use crate::app::App;
 use crate::kit::act;
 use crate::print::Done;
@@ -121,13 +122,13 @@ impl App {
     /// Asks where the file goes: the steps for the printer, or the part as it lies here for those that want to slice it themselves.
     pub fn print_save(&mut self, steps: bool) {
         let Some(p) = self.prints() else { return };
-        if !p.exact() || p.layers() == 0 { self.tell("Wait until it is sliced", None); return; }
+        if !p.exact() || p.layers() == 0 { self.tell(say!("Wait until it is sliced"), None); return; }
         if steps {
             let name = self.print_name("gcode");
-            crate::dialog::save(self, "Save the G-code", &name, ("G-code", "gcode"), |a, p| a.print_save_to(p, true));
+            crate::dialog::save(self, say!("Save the G-code"), Said::from(&name), (say!("G-code"), "gcode"), |a, p| a.print_save_to(p, true));
         } else {
             let name = self.print_name("3mf");
-            crate::dialog::save(self, "Save as it lies here", &name, ("3MF", "3mf"), |a, p| a.print_save_to(p, false));
+            crate::dialog::save(self, say!("Save as it lies here"), Said::from(&name), ("3MF", "3mf"), |a, p| a.print_save_to(p, false));
         }
     }
     /// The bytes of either file.
@@ -140,14 +141,14 @@ impl App {
     pub fn print_save_to(&mut self, p: PathBuf, steps: bool) {
         let p = if p.extension().is_some() { p } else { p.with_extension(if steps { "gcode" } else { "3mf" }) };
         let Some(make) = self.print_bytes(steps) else { return };
-        let hold = self.long(format!("Writing {}", p.file_name().map_or(String::new(), |s| s.to_string_lossy().into_owned())));
+        let hold = self.long(say!("Writing {}", p.file_name().map_or(String::new(), |s| s.to_string_lossy().into_owned())));
         self.dirty = true;
         self.worker.later(move |_| { let r = app_doc::file::replace(&p, &make()); move |a: &mut App| { drop(hold); a.exported(&p, r) } });
     }
     /// Whether this printer takes G-code from a file. Those that do not have a program of their own for it.
     pub fn takes_gcode(&self) -> bool { self.printer().speaks != Speaks::Bambu }
     pub fn print_main(&mut self) { if self.takes_gcode() { self.print_send(); } else { self.print_studio(); } }
-    pub fn print_reset(&mut self) { self.print_put(|p| { let (a, b, l, d) = (std::mem::take(&mut p.printer), std::mem::take(&mut p.filament), std::mem::take(&mut p.lay), p.body); *p = app_doc::print::Print { printer: a, filament: b, lay: l, body: d, ..Default::default() }; }); self.tell("The settings are as at the start", Some(("Undo", act(|a| a.undo())))); }
+    pub fn print_reset(&mut self) { self.print_put(|p| { let (a, b, l, d) = (std::mem::take(&mut p.printer), std::mem::take(&mut p.filament), std::mem::take(&mut p.lay), p.body); *p = app_doc::print::Print { printer: a, filament: b, lay: l, body: d, ..Default::default() }; }); self.tell(say!("The settings are as at the start"), Some((say!("Undo"), act(|a| a.undo())))); }
 }
 
 #[cfg(test)]

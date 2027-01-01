@@ -12,7 +12,7 @@ fn slopes_of_every_equation() {
         let (s, all) = zoo(&mut r);
         for ask in all {
             let mut t = s.clone();
-            t.tie(ask.clone()).unwrap_or_else(|e| panic!("{ask:?}: {e}"));
+            t.tie(ask.clone()).unwrap_or_else(|e| panic!("{ask:?}: {e:?}"));
             let mut e = Equations::new(&t);
             let its = e.of(0);
             assert!(!its.is_empty(), "no equation for {ask:?}");

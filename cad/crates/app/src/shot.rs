@@ -37,7 +37,10 @@ impl Script {
         if self.film.is_some() { return self.settle(); }
         let from = Instant::now();
         let (mut still, mut swung, mut moves) = (0, 0, false);
+        // what the clock went on while there was nothing to do but wait for work
+        let mut idle = 0.0;
         while still < 3 {
+            let was = self.f.now();
             // long, because a computer that is busy with other things can take its time
             if from.elapsed() > Duration::from_secs(600) {
                 let (a, tool) = (&self.f.app, self.f.app.work().and_then(|w| w.tool.as_ref()).is_some());
@@ -49,7 +52,10 @@ impl Script {
             self.held[0] = self.held[0].max(beat.elapsed().as_secs_f64());
             // what can move in a sketch goes to and fro for as long as it is pointed at
             if moves && self.f.app.session().is_some_and(|s| s.ways.shown().is_some()) { swung += 1; moves = swung < 20; }
-            if self.f.app.worker.busy() || self.f.app.pic_busy() || self.f.app.paper_busy() || self.f.app.trial_busy() || self.f.app.make_busy() || self.f.app.inertia_busy() || self.f.app.print_busy() || self.f.app.mill_busy() || self.f.app.nest_busy() || self.f.app.reads_boards() || self.f.app.guests_busy() || moves || self.f.app.table_wake().is_some() { still = 0; if let Some(o) = self.f.app.worker.wait(if moves { 0 } else { 20 }) { self.f.app.got(o); } } else { still += 1; }
+            if self.f.app.worker.busy() || self.f.app.pic_busy() || self.f.app.paper_busy() || self.f.app.trial_busy() || self.f.app.make_busy() || self.f.app.inertia_busy() || self.f.app.print_busy() || self.f.app.mill_busy() || self.f.app.nest_busy() || self.f.app.reads_boards() || self.f.app.guests_busy() || moves || self.f.app.table_wake().is_some() { still = 0; if let Some(o) = self.f.app.worker.wait(if moves { 0 } else { 20 }) { self.f.app.got(o); }
+                // Slow work on a busy computer takes no message away: after a second the clock nearly stands. What waits for a time still gets there.
+                if !moves && self.f.app.table_wake().is_none() { let gone = self.f.now() - was; idle += gone; if idle > 1000.0 { self.f.ahead -= (gone - 1.0).max(0.0); } }
+            } else { still += 1; }
         }
         Ok(())
     }
@@ -60,7 +66,7 @@ impl Script {
     pub fn reach(&self, words: &str, n: usize) -> Option<Rect> { self.places(words, |i| self.f.ui.in_front(i), n).or_else(|| self.place(words, n)) }
     fn places(&self, words: &str, well: impl Fn(usize) -> bool, n: usize) -> Option<Rect> {
         let t = &self.f.ui.tree;
-        let mut l: Vec<Rect> = t.n.iter().enumerate().filter(|(i, e)| !e.r.meet(e.seen).is_empty() && e.s.alpha > 0.0 && well(*i)).map(|e| e.1).filter(|e| match &e.kind { Kind::Text(q) => q.spans.iter().map(|s| s.text.as_str()).collect::<String>() == words, Kind::Icon { name, .. } => *name == words, Kind::Field(q) => q.text == words || q.hint == words, _ => false }).map(|e| e.r).collect();
+        let mut l: Vec<Rect> = t.n.iter().enumerate().filter(|(i, e)| !e.r.meet(e.seen).is_empty() && e.s.alpha > 0.0 && well(*i)).map(|e| e.1).filter(|e| match &e.kind { Kind::Text(q) => [|s: &app_ui::el::Span| s.english.clone(), |s: &app_ui::el::Span| s.text.clone()].iter().any(|f| q.spans.iter().map(f).collect::<String>() == words), Kind::Icon { name, .. } => *name == words, Kind::Field(q) => q.text == words || q.hint == words, _ => false }).map(|e| e.r).collect();
         if n >= l.len() { return None; }
         Some(l.swap_remove(n))
     }
@@ -162,7 +168,7 @@ impl Script {
             "copy" => { self.rest()?; let [a, b] = w[..] else { return Err("copy wants two files".into()) }; std::fs::copy(a, b).map_err(|e| format!("{b}: {e}"))?; }
             "tool" => { let id = w.join(" "); let t = crate::table::TOOLS.iter().find(|t| t.id == id).ok_or_else(|| format!("no tool {id}"))?; self.f.app.start(t.id); self.f.app.dirty = true; }
             // a line of PartScript, which becomes steps
-            "code" => { self.rest()?; self.f.app.run_line(&w.join(" ")); self.rest()?; self.f.app.focus = None; if let Some(crate::script::Answer::Bad(e)) = self.f.app.work().and_then(|w| w.code.told.last()).map(|t| &t.is) { return Err(e.clone()); } }
+            "code" => { self.rest()?; self.f.app.run_line(&w.join(" ")); self.rest()?; self.f.app.focus = None; if let Some(crate::script::Answer::Bad(e)) = self.f.app.work().and_then(|w| w.code.told.last()).map(|t| &t.is) { return Err(e.clone().into()); } }
             "write" => { self.rest()?; self.f.app.write_export(PathBuf::from(w.join(" "))); }
             "photo" => { self.rest()?; self.f.app.pic_write(PathBuf::from(w.join(" "))); }
             "paper" => { self.rest()?; self.f.app.paper_write(PathBuf::from(w.join(" "))); }
@@ -231,14 +237,15 @@ impl Script {
             "cut" => { self.rest()?; for w in self.cut() { println!("cut off: {w}"); } }
             "flat" => { self.rest()?; if self.f.app.laid().is_none() { self.f.app.open_flat(None); self.rest()?; } if let Some(p) = Some(w.join(" ")).filter(|p| !p.is_empty()) { self.f.app.flat_write(PathBuf::from(p)); } println!("{}", crate::metal::report(&self.f.app)?); }
             "nest" => { self.rest()?; if self.f.app.nests().is_none() { self.f.app.open_nest(); } self.rest()?; let to = Some(w.join(" ")).filter(|p| !p.is_empty()).map(PathBuf::from); print!("{}", crate::nest::report(&self.f.app, to.as_deref())?); }
-            "print" => { self.rest()?; if self.f.app.prints().is_none() { self.f.app.open_print(); self.rest()?; } if let Some(p) = Some(w.join(" ")).filter(|p| !p.is_empty()) { let p = PathBuf::from(p); let steps = p.extension().is_none_or(|e| !e.eq_ignore_ascii_case("3mf")); crate::print::report(&self.f.app)?; let make = self.f.app.print_bytes(steps).ok_or("nothing is sliced")?; app_doc::file::replace(&p, &make()).map_err(|e| format!("{}: {e}", p.display()))?; } }
+            "print" => { self.rest()?; if self.f.app.prints().is_none() { self.f.app.open_print(); self.rest()?; } if let Some(p) = Some(w.join(" ")).filter(|p| !p.is_empty()) { let p = PathBuf::from(p); let steps = p.extension().is_none_or(|e| !e.eq_ignore_ascii_case("3mf")); crate::print::report(&self.f.app)?; let make = self.f.app.print_bytes(steps).ok_or("nothing is sliced")?; app_doc::file::replace(&p, &make()).map_err(|e| format!("{}: {}", p.display(), e.english()))?; } }
             // every file beside this one, the setup sheet too
-            "mill" => { self.rest()?; if self.f.app.mills().is_none() { self.f.app.open_mill(); self.rest()?; } if let Some(p) = Some(w.join(" ")).filter(|p| !p.is_empty()) { crate::mill::report(&self.f.app)?; let l = self.f.app.mill_files(&PathBuf::from(p)); if l.is_empty() { return Err("there is nothing to mill".into()); } for (p, t) in l { app_doc::file::replace(&p, t.as_bytes()).map_err(|e| format!("{}: {e}", p.display()))?; println!("{}", p.display()); } } }
+            "mill" => { self.rest()?; if self.f.app.mills().is_none() { self.f.app.open_mill(); self.rest()?; } if let Some(p) = Some(w.join(" ")).filter(|p| !p.is_empty()) { crate::mill::report(&self.f.app)?; let l = self.f.app.mill_files(&PathBuf::from(p)); if l.is_empty() { return Err("there is nothing to mill".into()); } for (p, t) in l { app_doc::file::replace(&p, t.as_bytes()).map_err(|e| format!("{}: {}", p.display(), e.english()))?; println!("{}", p.display()); } } }
             "machine" => { self.rest()?; let id = w.join(" "); let m = app_mill::machines().find(|m| m.id == id).ok_or_else(|| format!("no machine {id}. There are: {}", app_mill::machines().map(|m| m.id).collect::<Vec<_>>().join(", ")))?; self.f.app.mill_put(|q| q.machine = m.id.into()); }
             "stuff" => { self.rest()?; let id = w.join(" "); let m = app_mill::STUFFS.iter().find(|m| m.id == id).ok_or_else(|| format!("no material {id}. There are: {}", app_mill::STUFFS.map(|m| m.id).join(", ")))?; self.f.app.mill_put(|q| q.stuff = m.id.into()); }
             "milled" => { self.rest()?; println!("{}", crate::mill::report(&self.f.app)?); }
             "printer" => { self.rest()?; let id = w.join(" "); let p = app_print::PRINTERS.iter().find(|p| p.id == id).ok_or_else(|| format!("no printer {id}. There are: {}", app_print::PRINTERS.map(|p| p.id).join(", ")))?; self.f.app.print_put(|q| q.printer = p.id.into()); }
             "filament" => { self.rest()?; let id = w.join(" "); let p = app_print::FILAMENTS.iter().find(|p| p.id == id).ok_or_else(|| format!("no filament {id}. There are: {}", app_print::FILAMENTS.map(|p| p.id).join(", ")))?; self.f.app.print_put(|q| q.filament = p.id.into()); }
+            "cuts" => { self.rest()?; if let Some(p) = Some(w.join(" ")).filter(|p| !p.is_empty()) { self.f.app.write_cuts(&PathBuf::from(&p)).map_err(|e| format!("{p}: {}", e.english()))?; } println!("{}", crate::bars::report(&self.f.app)?); }
             "printed" => { self.rest()?; println!("{}", crate::print::report(&self.f.app)?); }
             // the product runs: "run 2.5" for so many seconds of its own time, "press SW1", "ran" tells how it is
             "run" => { self.rest()?; self.run_on(w.first().map_or(Ok(1.0), |x| x.parse()).map_err(|_| "run wants seconds")?)?; }
@@ -246,7 +253,7 @@ impl Script {
             "ran" => println!("{}", self.f.app.run_told().ok_or("nothing runs")?),
             "makes" => { self.rest()?; println!("{}", crate::make::report(&self.f.app)?); }
             "stands" => { self.rest()?; println!("{}", crate::trial::report(self.f.app.work().ok_or("no part is open")?)); }
-            "say" => println!("{}", self.f.app.say.as_ref().map_or("nothing is said", |s| &s.text)),
+            "say" => println!("{}", self.f.app.say.as_ref().map_or("nothing is said", |s| s.text.english())),
             "portrait" => { self.rest()?; let d = card(&mut self.draw, self.power)?; self.f.portrait(d); }
             "shot" => { self.rest()?; self.shot(&PathBuf::from(w.join(" ")))?; }
             "time" => { self.rest()?; self.times()?; }
@@ -258,7 +265,7 @@ impl Script {
         for q in self.f.wants() {
             match q {
                 crate::app::Want::Picture(p) => { let d = card(&mut self.draw, self.power)?; let (s, px) = self.f.stage_picture(d)?; std::fs::write(&p, png(&px, s.w, s.h).ok_or("no picture")?).map_err(|e| e.to_string())?; self.f.app.exported(&p, Ok(())); }
-                crate::app::Want::Snap(p) => { let r = self.shot(&p); self.f.app.snapped(&p, r); }
+                crate::app::Want::Snap(p) => { let r = self.shot(&p); self.f.app.snapped(&p, r.map_err(ecad_say::Said::from)); }
                 crate::app::Want::Again => again = true,
                 _ => {}
             }
@@ -277,7 +284,7 @@ impl Script {
         let from = Instant::now();
         let (mut till, mut next) = (None, 0.0);
         loop {
-            let Some((t, seen)) = self.f.app.run_time() else { return Err(self.f.app.run_why()) };
+            let Some((t, seen)) = self.f.app.run_time() else { return Err(self.f.app.run_why().into()) };
             let end = *till.get_or_insert(if seen { t } else { 0.0 } + seconds);
             if seen && t >= end - 1e-9 { return Ok(()); }
             if seen && t >= next - 1e-9 { next = (t + LOOK).min(end); self.f.app.run_tell(app_board::runner::Order::Step(next - t)); }
@@ -287,6 +294,15 @@ impl Script {
             let _ = self.f.tick();
             if let Some(t) = &mut self.table && let Some((head, l)) = self.f.app.run_row() { if t.is_empty() { t.push(head); } if t.last() != Some(&l) { t.push(l); } }
         }
+    }
+    /// The stage alone, from a place of one's own.
+    #[cfg(test)]
+    pub fn stage_for(&mut self, w: u32, h: u32, from: impl FnOnce(&crate::work::Work) -> app_stage::Cam) -> Result<Vec<u8>, String> {
+        let d = card(&mut self.draw, self.power)?;
+        let q = self.f.app.work_mut().ok_or("nothing is open")?;
+        q.scene.cam = from(q);
+        q.scene.scale = 1.0;
+        Ok(crate::front::flat(&mut self.f.ui.studio, d, &q.scene, Size { w, h })?)
     }
     pub fn shot(&mut self, to: &std::path::Path) -> Result<(), String> {
         let size = self.size;

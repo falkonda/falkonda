@@ -30,7 +30,7 @@ fn check(s: &Sketch, what: &str, count: &mut BTreeMap<&'static str, usize>) -> V
     let used = s.used();
     let mut said: Vec<Vec<f64>> = vec![];
     for w in &ways {
-        let what = format!("{what}, {}", w.say);
+        let what = format!("{what}, {}", w.say.english());
         assert!(slack(s, w) < 2e-6, "{what}: breaks a constraint by {}", slack(s, w));
         // it is no mixture of the others
         let mut u: Vec<f64> = w.go.iter().flat_map(|g| [g.x, g.y]).chain(w.swell.iter().copied()).collect();
@@ -40,7 +40,7 @@ fn check(s: &Sketch, what: &str, count: &mut BTreeMap<&'static str, usize>) -> V
         let l = len(&u);
         assert!(l > 1e-4 * all, "{what}: says what others say already");
         said.push(u.iter().map(|v| v / l).collect());
-        assert!(w.say.starts_with(|c: char| c.is_ascii_uppercase() || c.is_ascii_digit()) && !(w.say.clone() + &w.also).contains("  "), "{what}: odd words");
+        assert!(w.say.english().starts_with(|c: char| c.is_ascii_uppercase() || c.is_ascii_digit()) && !w.say.clone().then(w.also.clone(), "").contains("  "), "{what}: odd words");
         assert!(w.ents.iter().all(|e| st.loose.contains(e)) && w.pts.iter().all(|p| st.loose_points.contains(p) || !used.contains(p)), "{what}: moves what is not loose");
 
         // a wiggle: it begins where the sketch is, holds everywhere, and neither jumps nor has a kink
@@ -95,7 +95,7 @@ fn ways_by_hand() {
     let mut says = |mut s: Sketch, what: &str, list: &[&str]| {
         assert!(s.solve().ok);
         let ways = check(&s, what, &mut count);
-        assert_eq!(ways.iter().map(|w| w.say.as_str()).collect::<Vec<_>>(), list, "{what}");
+        assert_eq!(ways.iter().map(|w| w.say.english()).collect::<Vec<_>>(), list, "{what}");
     };
     let mk = |f: &dyn Fn(&mut Sketch)| { let mut s = Sketch::new(); f(&mut s); s };
     let sized = |s: &mut Sketch, l: &[EntityId]| for &e in l { s.tie(K::Len(e)).unwrap(); };

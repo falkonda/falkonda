@@ -1,0 +1,62 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 31 Dec 2026 19:42:51 +0000
+Subject: [PATCH] occt-io: an edge along the border of a spline surface stays
+ short
+
+Where an edge is the border of its surface, the last digit decides whether it leaves it, and its direction was then thrown away.
+What was left closed in on the edge so slowly that an arc was cut into 16,384 pieces, and every check of that face took minutes.
+Now only the way across is given up. The same arcs come out in about 200 pieces, with the same distance.
+---
+ crates/occt-io/src/step_read.rs | 18 +++++++++++++-----
+ 1 file changed, 13 insertions(+), 5 deletions(-)
+
+diff --git a/crates/occt-io/src/step_read.rs b/crates/occt-io/src/step_read.rs
+index 07b858b..7b38a54 100644
+--- a/crates/occt-io/src/step_read.rs
++++ b/crates/occt-io/src/step_read.rs
+@@ -2948,15 +2948,16 @@ fn spans_max_error_3d(surf: &HSurface, c3d: &HCurve, pc: &HCurve2d, first: f64,
+     Some(worst)
+ }
+ 
+-/// How fast the foot of a curve runs over the surface at `t`, seen from the side of `toward`.
+-fn foot_speed(surf: &HSurface, c3d: &HCurve, uv: Pnt2d, t: f64, toward: f64) -> Option<(f64, f64)> {
++/// How fast the foot of a curve runs over the surface at `t`, seen from the side of `toward`. Then how fast it runs along each
++/// direction if it is held in the other one.
++fn foot_speed(surf: &HSurface, c3d: &HCurve, uv: Pnt2d, t: f64, toward: f64) -> Option<((f64, f64), (f64, f64))> {
+     // (at a corner of the curve its two sides have directions of their own)
+     let d = c3d.d1(t + 1e-6 * (toward - t)).ok()?.d1;
+     let s = surf.d1(uv.x(), uv.y()).ok()?;
+     let (a, b, c) = (s.d1u.square_magnitude(), s.d1u.dot(&s.d1v), s.d1v.square_magnitude());
+     let (ru, rv) = (d.dot(&s.d1u), d.dot(&s.d1v));
+     let det = a * c - b * b;
+-    (det > 1e-10 * a * c).then(|| ((ru * c - rv * b) / det, (rv * a - ru * b) / det))
++    (det > 1e-10 * a * c).then(|| (((ru * c - rv * b) / det, (rv * a - ru * b) / det), (ru / a, rv / c)))
+ }
+ 
+ /// Whether a place lies within the ends that a surface has.
+@@ -3043,15 +3044,22 @@ fn pcurve_with_speeds(
+         }
+     }
+ 
++    let (uf, ul, vf, vl) = surf.bounds();
+     // The two inner poles of a span.
+     let inner = |a: Foot, b: Foot| -> (Pnt2d, Pnt2d) {
+         let h = (b.t - a.t) / 3.0;
+         let chord = ((b.uv.x() - a.uv.x()) / (b.t - a.t), (b.uv.y() - a.uv.y()) / (b.t - a.t));
+         // At the end of the surface a foot may stand still or run along it, whatever the edge does.
+         let speed = |f: Foot, to: Foot| {
+-            let s = foot_speed(surf, c3d, f.uv, f.t, to.t)?;
++            let (s, along) = foot_speed(surf, c3d, f.uv, f.t, to.t)?;
+             let ahead = Pnt2d::new(f.uv.x() + 1e-3 * s.0 * (to.t - f.t), f.uv.y() + 1e-3 * s.1 * (to.t - f.t));
+-            inside(surf, ahead).then_some(s)
++            // An edge that is the border itself runs along it to the last digit, and may leave by that. Then only the way across is known.
++            match (surf.is_u_periodic() || ahead.x() > uf && ahead.x() < ul, surf.is_v_periodic() || ahead.y() > vf && ahead.y() < vl) {
++                (true, true) => Some(s),
++                (false, true) => Some((chord.0, along.1)),
++                (true, false) => Some((along.0, chord.1)),
++                _ => None,
++            }
+         };
+         let (s, e) = (speed(a, b).unwrap_or(chord), speed(b, a).unwrap_or(chord));
+         (Pnt2d::new(a.uv.x() + h * s.0, a.uv.y() + h * s.1), Pnt2d::new(b.uv.x() - h * e.0, b.uv.y() - h * e.1))

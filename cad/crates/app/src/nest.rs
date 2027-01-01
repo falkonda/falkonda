@@ -1,5 +1,6 @@
 //! The page that lays flat parts onto sheets for a laser, a torch or a jet of water. It finds what is flat by itself, one lot for each
 //! material and thickness, looks for the best places beside the window, and writes the files for the machine.
+use ecad_say::{Said, say};
 use crate::app::App;
 use crate::kit::fmt;
 use crate::num::Info;
@@ -29,9 +30,9 @@ const SHOWN: f64 = 14_000.0;
 /// How it is shown: what is filled, and the lines.
 pub struct Look { pub tri: Vec<[Vec2; 3]>, pub rings: Vec<Vec<Vec2>>, pub marks: Vec<Vec<Vec2>> }
 /// One flat part.
-pub struct Flat { pub id: u64, pub name: String, pub material: String, pub cut: Cutout, pub part: Part, pub count: usize, pub grams: f64, pub look: Look, /** The middle of its widest place, and how wide that is. */ free: (Vec2, f64), bends: Vec<Way>, /** Screws, pins and the like, that nobody cuts out of a sheet. */ bought: bool }
+pub struct Flat { pub id: u64, pub name: Said, pub material: String, pub cut: Cutout, pub part: Part, pub count: usize, pub grams: f64, pub look: Look, /** The middle of its widest place, and how wide that is. */ free: (Vec2, f64), bends: Vec<Way>, /** Screws, pins and the like, that nobody cuts out of a sheet. */ bought: bool }
 /// What is no flat part, and why.
-pub struct Out { pub name: String, pub count: usize, pub why: String }
+pub struct Out { pub name: Said, pub count: usize, pub why: Said }
 /// What the cutter does on a sheet, as places one after another.
 pub struct Path2 { pub kind: Kind, pub at: Vec<Vec2>, pub long: f64 }
 /// A finished lot.
@@ -39,7 +40,7 @@ pub struct Done { pub ask: Ask, /** Which flat part each part of it is. */ pub o
 /// Parts of one material and one thickness.
 pub struct Lot { pub material: String, pub thick: f64, pub flats: Vec<usize>, pub done: Option<Arc<Done>>, /** The best so far, while it still looks. */ pub live: Option<Arc<(Nest, Ask, Vec<usize>)>>, /** How often it was looked at again. */ rounds: u32 }
 struct Run { lot: usize, stop: Arc<AtomicBool>, slot: Arc<Mutex<Option<Nest>>>, ask: Arc<Ask>, of: Vec<usize>, no: u64, since: f64, ms: f64 }
-struct Item { id: u64, name: String, material: String, count: usize, body: kern_occt::Body, metal: Option<Metal>, bought: bool }
+struct Item { id: u64, name: Said, material: String, count: usize, body: kern_occt::Body, metal: Option<Metal>, bought: bool }
 
 /// What was chosen for this work. It stays when the page is closed.
 #[derive(Clone, Default)]
@@ -92,10 +93,11 @@ fn widest(p: &Part) -> (Vec2, f64) {
     best
 }
 fn flat_of(i: Item) -> Result<Flat, Out> {
-    let bad = |why: String| Out { name: i.name.clone(), count: i.count, why };
-    if material(&i.material).group == Family::Board { return Err(bad("A circuit board is made by its own factory".into())); }
+    let bad = |why: Said| Out { name: i.name.clone(), count: i.count, why };
+    if material(&i.material).group == Family::Board { return Err(bad(say!("A circuit board is made by its own factory"))); }
+    if i.body.mesh().is_some() { return Err(bad(say!("It is a mesh. Mesh to solid makes a solid of it first"))); }
     let cut = cutout(&i.body, i.metal.as_ref()).map_err(|f| bad(f.why))?;
-    let part = Part { name: i.name.clone(), outer: ring_of(&cut.outer), holes: cut.holes.iter().map(|h| ring_of(h)).collect(), marks: cut.marks.iter().map(|m| { let r = ring_of(m); let mut l = r.0; if let Some(p) = l.first().copied() { l.push((p.0, 0.0)); } Way(l) }).collect(), count: 1, turn: Turn::Any, over: false };
+    let part = Part { name: i.name.english().to_string(), outer: ring_of(&cut.outer), holes: cut.holes.iter().map(|h| ring_of(h)).collect(), marks: cut.marks.iter().map(|m| { let r = ring_of(m); let mut l = r.0; if let Some(p) = l.first().copied() { l.push((p.0, 0.0)); } Way(l) }).collect(), count: 1, turn: Turn::Any, over: false };
     let long = cut.size.x.max(cut.size.y);
     let fine = (long / 2000.0).clamp(0.01, 0.2);
     let line = |l: &Vec<Bit>| points(l, fine);
@@ -124,20 +126,20 @@ pub fn looks_flat(m: &app_stage::Mesh) -> bool {
     flat > 0.5 * all
 }
 /// What speaks against cutting this material like this.
-pub fn against(p: Process, id: &str, thick: f64) -> Option<&'static str> {
+pub fn against(p: Process, id: &str, thick: f64) -> Option<Said> {
     let s = stuff(id);
     let m = material(id);
     match p {
-        Process::Laser if id.contains("pvc") || m.name.contains("PVC") => Some("Never cut PVC with a laser: it gives off chlorine, which is poisonous and eats the machine. Water cuts it"),
-        Process::Plasma if matches!(s, Stuff::Wood | Stuff::Plastic) => Some("Plasma cuts only what leads electricity. Take a laser or water"),
-        Process::Laser if thick > match s { Stuff::Steel => 25.0, Stuff::Stainless | Stuff::Aluminium => 16.0, Stuff::Brass => 10.0, Stuff::Wood | Stuff::Plastic => 20.0 } => Some("Too thick for most lasers. Water cuts it"),
-        Process::Plasma if thick < 0.8 => Some("Too thin for plasma, it would warp and melt away. Take a laser"),
+        Process::Laser if id.contains("pvc") || m.name.contains("PVC") => Some(say!("Never cut PVC with a laser: it gives off chlorine, which is poisonous and eats the machine. Water cuts it")),
+        Process::Plasma if matches!(s, Stuff::Wood | Stuff::Plastic) => Some(say!("Plasma cuts only what leads electricity. Take a laser or water")),
+        Process::Laser if thick > match s { Stuff::Steel => 25.0, Stuff::Stainless | Stuff::Aluminium => 16.0, Stuff::Brass => 10.0, Stuff::Wood | Stuff::Plastic => 20.0 } => Some(say!("Too thick for most lasers. Water cuts it")),
+        Process::Plasma if thick < 0.8 => Some(say!("Too thin for plasma, it would warp and melt away. Take a laser")),
         _ => None,
     }
 }
 impl Lot {
-    pub fn name(&self) -> String { format!("{}, {} mm", self.said(), fmt(self.thick, 2)) }
-    pub fn said(&self) -> &'static str { let m = material(&self.material); if m.known() { m.name } else { "No material" } }
+    pub fn name(&self) -> Said { say!("{}, {} mm", self.said(), fmt(self.thick, 2)) }
+    pub fn said(&self) -> Said { let m = material(&self.material); if m.known() { crate::stock::called(m) } else { say!("No material") } }
     /// What it came to so far.
     pub fn nest(&self) -> Option<(&Nest, &Ask, &[usize])> { self.live.as_ref().map(|l| (&l.0, &l.1, &l.2[..])).or_else(|| self.done.as_ref().map(|d| (&d.nest, &d.ask, &d.of[..]))) }
 }
@@ -164,7 +166,7 @@ impl App {
         if self.tool().is_some() { self.leave_tool(true); }
         (self.menu, self.ring, self.find, self.sheet, self.export) = (None, None, None, None, None);
         self.dirty = true;
-        if self.work().is_none() { self.tell("Open a part or an assembly first", None); return; }
+        if self.work().is_none() { self.tell(say!("Open a part or an assembly first"), None); return; }
         self.show_table(false);
         self.close_picture();
         self.close_paper();
@@ -207,7 +209,7 @@ impl App {
         let Some(w) = self.work() else { return vec![] };
         let Some(a) = &w.asm else {
             let shows: Vec<_> = w.shown.iter().filter(|s| !w.part.look(s.solid.id).hide).collect();
-            return shows.iter().map(|s| { let id = s.solid.id; let name = if shows.len() == 1 { w.part.name.clone() } else { w.body_name(id) }; Item { id: hash(id), bought: w.part.norm_name(id).is_some() || crate::paper::never_cut(&name), name, material: w.part.material_of(id).to_string(), count: 1, body: s.solid.body.clone(), metal: w.built.as_ref().and_then(|b| b.metals.get(&id).cloned()) } }).collect();
+            return shows.iter().map(|s| { let id = s.solid.id; let name = if shows.len() == 1 { Said::name(w.part.name.clone()) } else { w.body_name(id) }; Item { id: hash(id), bought: w.part.norm_name(id).is_some() || crate::paper::never_cut(name.english()), name, material: w.part.material_of(id).to_string(), count: 1, body: s.solid.body.clone(), metal: w.built.as_ref().and_then(|b| b.metals.get(&id).cloned()) } }).collect();
         };
         let mut l: Vec<Item> = vec![];
         let mut at: HashMap<u64, usize> = HashMap::new();
@@ -217,9 +219,11 @@ impl App {
             if let Some(i) = at.get(&id) { l[*i].count += 1; continue; }
             at.insert(id, l.len());
             let part = self.works.iter().find(|w| w.id == p.which.0);
-            let own = part.map_or("Part", |w| &w.part.name);
-            let name = if p.form.len() == 1 { own.to_string() } else if f.name.is_empty() { format!("{own}, body {}", p.body + 1) } else { format!("{own}, {}", f.name) };
-            l.push(Item { id, bought: part.is_some_and(|w| w.part.norm_name(f.shown.solid.id).is_some()) || crate::paper::never_cut(&name), name, material: f.material.clone(), count: 1, body: f.shown.solid.body.clone(), metal: f.metal.clone() });
+            let own = part.map_or_else(|| say!("Part"), |w| Said::name(w.part.name.clone()));
+            let name = if p.form.len() == 1 { own } else if f.name.is_empty() { say!("{own}, body {}", p.body + 1) } else { own.then(f.name.clone(), ", ") };
+            // the other hand is a part of its own
+            let name = if p.which.2 { say!("{name}, mirrored") } else { name };
+            l.push(Item { id, bought: part.is_some_and(|w| w.part.norm_name(f.shown.solid.id).is_some()) || crate::paper::never_cut(name.english()), name, material: f.material.clone(), count: 1, body: f.shown.solid.body.clone(), metal: f.metal.clone() });
         }
         l
     }
@@ -292,7 +296,7 @@ impl App {
             of.push(*i);
         }
         if parts.is_empty() { return None; }
-        let mut stock: Vec<Stock> = self.nest_rests(l).into_iter().map(|(_, w, h)| Stock { name: format!("Rest {} × {}", fmt(w, 0), fmt(h, 0)), w, h, count: Some(1), price: 0.0, rest: true }).collect();
+        let mut stock: Vec<Stock> = self.nest_rests(l).into_iter().map(|(_, w, h)| Stock { name: ecad_say::plain!("Rest {} × {}", fmt(w, 0), fmt(h, 0)), w, h, count: Some(1), price: 0.0, rest: true }).collect();
         stock.push(Stock { name: format!("{} × {}", fmt(c.w, 0), fmt(c.h, 0)), w: c.w, h: c.h, count: None, price: self.sheet_price(l), rest: false });
         Some((Ask { parts, stock, gap: self.nest_gap(l), edge: self.nest_edge(l), inside: c.inside, seed: 1 }, of))
     }
@@ -451,18 +455,18 @@ impl App {
 
     // ---- numbers ----
     pub fn nest_info(&self, k: &str) -> Option<Info> {
-        let i = |value: f64, kind, min, max, name: &str| Some(Info { value, sign: "", kind, min, max, sum: None, drives: None, name: name.into() });
+        let i = |value: f64, kind, min, max, name: Said| Some(Info { value, sign: "", kind, min, max, sum: None, drives: None, name });
         let c = &self.set.cut;
-        match k { "nest w" => return i(c.w, Is::Length, 20.0, 20000.0, "Length of a sheet"), "nest h" => return i(c.h, Is::Length, 20.0, 20000.0, "Width of a sheet"), "nest hour" => return i(self.hour_price(), Is::Plain, 0.0, 1e6, "An hour of the machine"), "nest sets" => return i(self.nests()?.sets() as f64, Is::Count, 1.0, 10000.0, "How many of all"), _ => {} }
+        match k { "nest w" => return i(c.w, Is::Length, 20.0, 20000.0, say!("Length of a sheet")), "nest h" => return i(c.h, Is::Length, 20.0, 20000.0, say!("Width of a sheet")), "nest hour" => return i(self.hour_price(), Is::Plain, 0.0, 1e6, say!("An hour of the machine")), "nest sets" => return i(self.nests()?.sets() as f64, Is::Count, 1.0, 10000.0, say!("How many of all")), _ => {} }
         let p = self.nests()?;
-        if let Some(q) = k.strip_prefix("nest count ") { let f = p.flats.get(q.parse::<usize>().ok()?)?; return i(p.many(f) as f64, Is::Count, 0.0, 10000.0, "How many"); }
+        if let Some(q) = k.strip_prefix("nest count ") { let f = p.flats.get(q.parse::<usize>().ok()?)?; return i(p.many(f) as f64, Is::Count, 0.0, 10000.0, say!("How many")); }
         let l = p.lot()?;
         let m = self.nest_machine(l);
         match k {
-            "nest gap" => i(self.nest_gap(l), Is::Length, 0.0, 200.0, "Between two parts"), "nest edge" => i(self.nest_edge(l), Is::Length, 0.0, 200.0, "Along the edge"),
-            "nest kerf" => i(m.kerf, Is::Length, 0.0, 10.0, "Width of the cut"), "nest lead" => i(m.lead, Is::Length, 0.0, 50.0, "Way in"),
-            "nest speed" => i(m.speed * 0.06, Is::Plain, 0.001, 200.0, "Speed, metres a minute"), "nest pierce" => i(m.pierce, Is::Plain, 0.0, 600.0, "Seconds to get through"),
-            "nest price" => i(self.sheet_price(l), Is::Plain, 0.0, 1e7, "Price of a sheet"),
+            "nest gap" => i(self.nest_gap(l), Is::Length, 0.0, 200.0, say!("Between two parts")), "nest edge" => i(self.nest_edge(l), Is::Length, 0.0, 200.0, say!("Along the edge")),
+            "nest kerf" => i(m.kerf, Is::Length, 0.0, 10.0, say!("Width of the cut")), "nest lead" => i(m.lead, Is::Length, 0.0, 50.0, say!("Way in")),
+            "nest speed" => i(m.speed * 0.06, Is::Plain, 0.001, 200.0, say!("Speed, metres a minute")), "nest pierce" => i(m.pierce, Is::Plain, 0.0, 600.0, say!("Seconds to get through")),
+            "nest price" => i(self.sheet_price(l), Is::Plain, 0.0, 1e7, say!("Price of a sheet")),
             _ => None,
         }
     }
@@ -495,20 +499,20 @@ impl App {
         // this layout stays as it is: the piece is there only after it was cut
         if let Some(p) = &mut self.nest { p.noted += 1; }
         self.dirty = true;
-        self.tell(&format!("A piece of {} × {} is noted. The next time it is used up first", fmt(w, 0), fmt(h, 0)), None);
+        self.tell(&say!("A piece of {} × {} is noted. The next time it is used up first", fmt(w, 0), fmt(h, 0)), None);
     }
     pub fn nest_drop_rest(&mut self, i: usize) { self.nest_set(|c| if i < c.rests.len() { c.rests.remove(i); }); }
 
     // ---- files ----
-    fn nest_name(&self) -> String { crate::files::safe(self.work().map_or("Parts", |w| &w.part.name)) }
+    fn nest_name(&self) -> String { crate::files::safe(self.work().map_or(say!("Parts"), |w| Said::name(w.part.name.clone()))) }
     pub fn nest_save(&mut self) {
-        if self.nest_busy() { self.tell("Wait until every sheet is laid out", None); return; }
+        if self.nest_busy() { self.tell(say!("Wait until every sheet is laid out"), None); return; }
         let Some(p) = self.nests() else { return };
         let n = p.sheets().len();
-        if n == 0 { self.tell("There is nothing to cut yet", None); return; }
+        if n == 0 { self.tell(say!("There is nothing to cut yet"), None); return; }
         let end = if self.set.cut.svg { "svg" } else { "dxf" };
         let name = format!("{}.{end}", self.nest_name());
-        crate::dialog::save(self, if n == 1 { "Save the sheet" } else { "Save the sheets, one file for each" }, &name, (if end == "svg" { "SVG" } else { "DXF drawing" }, end), move |a, p| a.nest_write(&p));
+        crate::dialog::save(self, if n == 1 { say!("Save the sheet") } else { say!("Save the sheets, one file for each") }, Said::name(name), (if end == "svg" { Said::same("SVG") } else { say!("DXF drawing") }, end), move |a, p| a.nest_write(&p));
     }
     /// All sheets as files beside each other. One alone gets the name as it is.
     fn nest_files(&self, to: &Path) -> Vec<(PathBuf, String)> {
@@ -516,47 +520,49 @@ impl App {
         let svg = to.extension().is_some_and(|e| e.eq_ignore_ascii_case("svg"));
         let whom = if self.set.cut.machine { For::Machine } else { For::Shop };
         let all: Vec<(&Lot, &Done, usize)> = p.lots.iter().filter_map(|l| Some((l, l.done.as_deref()?))).flat_map(|(l, d)| (0..d.nest.sheets.len()).map(move |i| (l, d, i))).collect();
-        let stem = to.file_stem().map_or("Parts".into(), |s| s.to_string_lossy().into_owned());
+        let stem = to.file_stem().map_or(ecad_say::code("Parts").to_string(), |s| s.to_string_lossy().into_owned());
         all.iter().map(|(l, d, i)| {
-            let path = if all.len() == 1 { to.to_path_buf() } else { to.with_file_name(format!("{}.{}", crate::files::safe(&format!("{stem}, {} {} mm, sheet {}", l.said(), fmt(l.thick, 2), i + 1)), if svg { "svg" } else { "dxf" })) };
+            let path = if all.len() == 1 { to.to_path_buf() } else { to.with_file_name(format!("{}.{}", crate::files::safe(ecad_say::plain!("{stem}, {} {} mm, sheet {}", l.said().english(), fmt(l.thick, 2), i + 1)), if svg { "svg" } else { "dxf" })) };
             (path, if svg { file::svg(&d.nest, &d.ask, *i, &d.jobs[*i], whom) } else { file::dxf(&d.nest, &d.ask, *i, &d.jobs[*i], whom) })
         }).collect()
     }
     pub fn nest_write(&mut self, to: &Path) {
         let l = self.nest_files(to);
         let mut r = Ok(());
-        for (p, s) in &l { r = r.and_then(|()| app_doc::file::replace(p, s.as_bytes())); }
-        if let Some((p, _)) = l.first() { let p = p.clone(); self.exported(&p, r); if l.len() > 1 && let Some(s) = &mut self.say { s.text = format!("{} files are in {}", l.len(), p.parent().map_or(String::new(), crate::files::short)); } }
+        for (p, s) in &l { r = r.and_then(|()| app_doc::file::replace(p, s.as_bytes()).map_err(Said::from)); }
+        if let Some((p, _)) = l.first() { let p = p.clone(); self.exported(&p, r); if l.len() > 1 && let Some(s) = &mut self.say { s.text = say!("{} files are in {}", l.len(), p.parent().map_or(String::new(), crate::files::short)); } }
     }
 }
 /// The name of a part in thin letters where there is most room. None if that is too small to be read.
 fn name_on(f: &Flat) -> Vec<Way> {
     let (at, r) = f.free;
-    let wide = app_paper::text_width(&f.name, 1.0);
+    let wide = app_paper::text_width(f.name.english(), 1.0);
     let h = (0.9 * r / (0.5 * wide).hypot(0.5)).min(8.0);
     if h < 2.0 { return vec![]; }
-    app_paper::strokes(&f.name, h, Vec2::new(-0.5 * wide * h, 0.5 * h), 0.0).into_iter().map(|l| Way(app_paper::arcs(&l.iter().map(|p| at + Vec2::new(p.x, -p.y)).collect::<Vec<_>>(), 0.02))).collect()
+    app_paper::strokes(f.name.english(), h, Vec2::new(-0.5 * wide * h, 0.5 * h), 0.0).into_iter().map(|l| Way(app_paper::arcs(&l.iter().map(|p| at + Vec2::new(p.x, -p.y)).collect::<Vec<_>>(), 0.02))).collect()
 }
-pub fn cares_of(f: &Flat) -> Vec<String> { f.cut.cares.iter().map(|c: &Care| c.say()).collect() }
+pub fn cares_of(f: &Flat) -> Vec<Said> { f.cut.cares.iter().map(|c: &Care| c.say()).collect() }
+/// What a sheet is called. Its own name is for the files.
+pub fn sheet_name(s: &Stock) -> Said { if s.rest { say!("Rest {} × {}", fmt(s.w, 0), fmt(s.h, 0)) } else { Said::name(s.name.clone()) } }
 
 /// All of it in words, for a run without a window.
 pub fn report(a: &App, dir: Option<&Path>) -> Result<String, String> {
     use std::fmt::Write;
-    let p = a.nests().ok_or("The page for sheets is not open")?;
+    let p = a.nests().ok_or(ecad_say::code("The page for sheets is not open"))?;
     let mut s = String::new();
     for l in &p.lots {
         let Some(d) = &l.done else { continue };
         let n = &d.nest;
-        let _ = writeln!(s, "{}: {} on {}, {} % used, {} to cut{}", l.name(), crate::kit::count(n.parts(), "part", "parts"), crate::kit::count(n.sheets.len(), "sheet", "sheets"), fmt(100.0 * n.share(&d.ask), 1), app_print::hours(d.bill.secs), if d.bill.machine + d.bill.sheets > 0.0 { format!(", {}", a.money().say(d.bill.machine + d.bill.sheets)) } else { String::new() });
-        for (i, h) in n.sheets.iter().enumerate() { let _ = writeln!(s, "  sheet {}: {}, {}, {} m of cuts, {} starts", i + 1, d.ask.stock[h.stock].name, crate::kit::count(h.spots.len(), "part", "parts"), fmt(d.jobs[i].cut / 1000.0, 1), d.jobs[i].starts); }
+        let _ = writeln!(s, "{}: {} on {}, {} % used, {} to cut{}", l.name().english(), say!("{n} part|{n} parts", n = n.parts()).english(), say!("{n} sheet|{n} sheets", n = n.sheets.len()).english(), fmt(100.0 * n.share(&d.ask), 1), app_print::hours(d.bill.secs).english(), if d.bill.machine + d.bill.sheets > 0.0 { format!(", {}", a.money().say(d.bill.machine + d.bill.sheets)) } else { String::new() });
+        for (i, h) in n.sheets.iter().enumerate() { let _ = writeln!(s, "  sheet {}: {}, {}, {} m of cuts, {} starts", i + 1, d.ask.stock[h.stock].name, say!("{n} part|{n} parts", n = h.spots.len()).english(), fmt(d.jobs[i].cut / 1000.0, 1), d.jobs[i].starts); }
         if let Some(r) = n.rest(&d.ask) { let _ = writeln!(s, "  left for next time: {} × {}", fmt(r.1, 0), fmt(r.2, 0)); }
         for (i, c) in &n.left { let _ = writeln!(s, "  no place for {c} × {}: larger than the sheet", d.ask.parts[*i].name); }
-        if let Some(w) = against(d.machine.process, &l.material, l.thick) { let _ = writeln!(s, "  {w}"); }
+        if let Some(w) = against(d.machine.process, &l.material, l.thick) { let _ = writeln!(s, "  {}", w.english()); }
         let wrong = app_nest::wrong(n, &d.ask);
-        if !wrong.is_empty() { return Err(format!("{}: {wrong:?}", l.name())); }
+        if !wrong.is_empty() { return Err(format!("{}: {wrong:?}", l.name().english())); }
     }
-    for o in &p.out { let _ = writeln!(s, "Not on a sheet: {} × {}. {}", o.count, o.name, o.why); }
-    if s.is_empty() { s.push_str("Nothing here is flat\n"); }
+    for o in &p.out { let _ = writeln!(s, "Not on a sheet: {} × {}. {}", o.count, o.name.english(), o.why.english()); }
+    if s.is_empty() { s.push_str(ecad_say::code("Nothing here is flat\n")); }
     if let Some(dir) = dir {
         std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
         for (p, t) in a.nest_files(&dir.join(format!("{}.{}", a.nest_name(), if a.set.cut.svg { "svg" } else { "dxf" }))) { app_doc::file::replace(&p, t.as_bytes())?; let _ = writeln!(s, "{}", p.display()); }

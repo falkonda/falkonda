@@ -127,7 +127,7 @@ fn rounds_that_do_not_fit() {
     let r = s.rect([0.0, 0.0], [60.0, 20.0]).unwrap();
     let before = s.clone();
     let e = s.fillet(&r.pts[..1], 25.0).unwrap_err();
-    assert_eq!((e.why.as_str(), e.most), ("There is room for a radius of up to 19.99 here.", Some(19.99)));
+    assert_eq!((e.why.english(), e.most), ("There is room for a radius of up to 19.99 here.", Some(19.99)));
     assert_eq!(s, before);
     s.fillet(&r.pts[..1], e.most.unwrap()).unwrap();
     // three lines at one corner
@@ -178,7 +178,7 @@ fn cutting() {
             let before = s.clone();
             let dry = s.trim_preview(e.id, side).unwrap();
             let (l0, circle) = (length(&s), matches!(e.what, Entity::Circle { .. }));
-            let cut = match s.trim(e.id, side) { Ok(c) => c, Err(e) => { refused += 1; assert_eq!(s, before, "refused but changed: {e}"); continue; } };
+            let cut = match s.trim(e.id, side) { Ok(c) => c, Err(e) => { refused += 1; assert_eq!(s, before, "refused but changed: {e:?}"); continue; } };
             cuts += 1;
             gone += usize::from(cut.ents.is_empty());
             two += usize::from(s.entities().len() > before.entities().len());

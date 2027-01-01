@@ -4,6 +4,7 @@
 use crate::solid::{Bend, Body, Curve, Face, Sits, Thread};
 use crate::space::Space;
 use crate::tools::{Map, spread};
+use ecad_say::{Said, say};
 use kern_math::{Aabb3, Vec3};
 use std::ops::Range;
 
@@ -71,6 +72,8 @@ pub(crate) struct Solid {
     pub name: String,
     pub material: String,
     pub mass: Option<f64>,
+    /// How long it is cut, and its ends.
+    pub cut: Option<(f64, String)>,
     pub whole: Option<bool>,
     /// It is not cut along this axis, but across it is.
     pub axis: Option<Vec3>,
@@ -150,8 +153,8 @@ fn pair(a: u32, b: u32) -> u64 { if a < b { (a as u64) << 32 | b as u64 } else {
 
 impl Solid {
     /// Makes a body ready. What is broken in it is left out and told in `faults`.
-    pub(crate) fn new(b: &Body, faults: &mut Vec<String>) -> Self {
-        let name = if b.name.is_empty() { "A body".to_string() } else { b.name.clone() };
+    pub(crate) fn new(b: &Body, faults: &mut Vec<Said>) -> Self {
+        let name = if b.name.is_empty() { say!("A body") } else { Said::name(b.name.clone()) };
         let place = b.place.filter(|t| !(t.point(Vec3::ZERO).dist(Vec3::ZERO) == 0.0 && t.direction(Vec3::X) == Vec3::X && t.direction(Vec3::Y) == Vec3::Y && t.scale() == 1.0 && !t.is_mirrored()));
         let put = |p: Vec3| place.map_or(p, |t| t.point(p));
         let mirrored = place.is_some_and(|t| t.is_mirrored());
@@ -174,7 +177,7 @@ impl Solid {
             list.push((f, if mirrored { [p[0], p[2], p[1]] } else { p }, i as u32));
         }
         if lost { faces.push(Face::default()); }
-        if bad > 0 { faults.push(format!("{name} has {bad} broken triangle{}. {} left out.", if bad == 1 { "" } else { "s" }, if bad == 1 { "It is" } else { "They are" })); }
+        if bad > 0 { faults.push(say!("{name} has {n} broken triangle. It is left out.|{name} has {n} broken triangles. They are left out.", n = bad)); }
         list.sort_by_key(|t| t.0);
         let mut ranges = vec![0..0; faces.len()];
         let mut i = 0;
@@ -216,7 +219,7 @@ impl Solid {
             }
             (s, false)
         });
-        if skins.iter().any(|s| s.1) { faults.push(format!("{name} has a face that is not what it is said to be. It is drawn as its triangles show it.")); }
+        if skins.iter().any(|s| s.1) { faults.push(say!("{name} has a face that is not what it is said to be. It is drawn as its triangles show it.")); }
         let mut faces: Vec<Skin> = skins.into_iter().map(|s| s.0).collect();
 
         // who is beside whom
@@ -306,7 +309,7 @@ impl Solid {
             Some((Line { id: e.id, curve, space, faces: f, bend: e.bend, rim, side, out, bounds, mid }, rims, along))
         });
         let broken = made.iter().filter(|m| m.is_none()).count();
-        if broken > 0 { faults.push(format!("{name} has {broken} broken edge{}. {} left out.", if broken == 1 { "" } else { "s" }, if broken == 1 { "It is" } else { "They are" })); }
+        if broken > 0 { faults.push(say!("{name} has {n} broken edge. It is left out.|{name} has {n} broken edges. They are left out.", n = broken)); }
         // the numbers of the edges stay those of the body, so that a broken one leaves a gap
         let (mut edges, mut rims) = (Vec::with_capacity(made.len()), vec![]);
         for (i, m) in made.into_iter().enumerate() {
@@ -319,6 +322,6 @@ impl Solid {
             for (k, f) in l.faces.iter().enumerate() { if (*f as usize) < faces.len() && (k == 0 || l.faces[0] != *f) { faces[*f as usize].edges.push(i as u32); } }
             edges.push(l);
         }
-        Solid { id: b.id, part: b.part, piece: b.piece, name: b.name.clone(), material: b.material.clone(), mass: b.mass.filter(|m| m.is_finite()), whole: b.whole, axis: None, at: weld.at, tri, rims, faces, edges, bounds, open }
+        Solid { id: b.id, part: b.part, piece: b.piece, name: b.name.clone(), material: b.material.clone(), mass: b.mass.filter(|m| m.is_finite()), cut: b.cut.clone().filter(|c| c.0.is_finite()), whole: b.whole, axis: None, at: weld.at, tri, rims, faces, edges, bounds, open }
     }
 }

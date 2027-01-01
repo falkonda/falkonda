@@ -1,4 +1,5 @@
 //! What stands on the stage while a part is printed: the printer's plate with its name, the nozzle, and the colours of the strands.
+use ecad_say::{Said, say};
 use app_print::{Kind, Printer};
 use app_stage::mesh::corner;
 use app_stage::{EdgeLine, Item, Mesh, Skins, Surface, Tris};
@@ -12,11 +13,11 @@ use std::sync::Arc;
 pub enum Group { Walls, Filling, Flat, Hold, First, Moves }
 impl Group {
     pub const ALL: [Group; 6] = [Group::Walls, Group::Filling, Group::Flat, Group::Hold, Group::First, Group::Moves];
-    pub fn name(self) -> &'static str { match self { Group::Walls => "Walls", Group::Filling => "Infill", Group::Flat => "Top and bottom", Group::Hold => "Support", Group::First => "First layer", Group::Moves => "Moves in between" } }
+    pub fn name(self) -> Said { match self { Group::Walls => say!("Walls"), Group::Filling => say!("Infill"), Group::Flat => say!("Top and bottom"), Group::Hold => say!("Support"), Group::First => say!("First layer"), Group::Moves => say!("Moves in between") } }
     /// Where a strand belongs. All of the first layer counts as one, because it is laid slowly.
     pub fn of(k: Kind, first: bool) -> Group { if first { return Group::First; } match k { Kind::Outer | Kind::Inner => Group::Walls, Kind::Infill => Group::Filling, Kind::Solid => Group::Flat, Kind::Support => Group::Hold, Kind::Brim => Group::First } }
 }
-pub fn kind_name(k: Kind) -> &'static str { match k { Kind::Outer => "Outer wall", Kind::Inner => "Inner wall", Kind::Infill => "Infill", Kind::Solid => "Top and bottom", Kind::Support => "Support", Kind::Brim => "Brim" } }
+pub fn kind_name(k: Kind) -> Said { match k { Kind::Outer => say!("Outer wall"), Kind::Inner => say!("Inner wall"), Kind::Infill => say!("Infill"), Kind::Solid => say!("Top and bottom"), Kind::Support => say!("Support"), Kind::Brim => say!("Brim") } }
 
 /// The colours of the page. Each kind of strand has its own, quiet enough that the shape is still seen.
 pub struct Inks { pub plate: Color, pub ink: Color, pub wall: Color, pub wall2: Color, pub fill: Color, pub flat: Color, pub hold: Color, pub first: Color, pub moves: Color, pub dim: Color }
@@ -100,7 +101,7 @@ pub fn names(p: &Printer, q: &Inks) -> Tris {
     let [w, d, h] = p.plate;
     let n = |v: f64| crate::kit::fmt(v, 0);
     words(&mut v, p.name, 1.0, -10.2, 6.4, false, q.ink.fade(0.85));
-    words(&mut v, &format!("{} × {}, {} high", n(w), n(d), n(h)), w - 1.0, -10.2, 4.6, true, q.ink.fade(0.6));
+    words(&mut v, &app_ui::tongue::shown(&say!("{} × {}, {} high", n(w), n(d), n(h))), w - 1.0, -10.2, 4.6, true, q.ink.fade(0.6));
     for i in 1..((w - 4.0) / 50.0).ceil() as u32 { let x = f64::from(i) * 50.0; words(&mut v, &n(x), x + 1.4, 1.6, 3.6, false, q.ink.fade(0.5)); }
     for i in 1..((d - 4.0) / 50.0).ceil() as u32 { let y = f64::from(i) * 50.0; words(&mut v, &n(y), 1.6, y + 1.4, 3.6, false, q.ink.fade(0.5)); }
     Tris { v, top: false }

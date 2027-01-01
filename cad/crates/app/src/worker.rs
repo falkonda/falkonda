@@ -1,6 +1,7 @@
 //! Builds parts on a thread of its own, so that the window never waits. Only the newest order counts: one that
 //! still waits is replaced, and a complete build that is already going on is stopped. A quick one is always
 //! finished, or a moving hand would never see anything.
+use ecad_say::say;
 use crate::app::App;
 use crate::fault::guard;
 use app_doc::Part;
@@ -66,7 +67,7 @@ impl Worker {
                         s = n;
                     }
                 };
-                let done = guard("while a part was built", || build(&engine, job, cancel, shared.at.clone(), shared.far.clone(), &mut chains, &(Arc::new({ let (send, shared) = (send.clone(), shared.clone()); move |o| { let _ = send.send(o); shared.ring(); } }) as Tell)));
+                let done = guard(say!("while a part was built"), || build(&engine, job, cancel, shared.at.clone(), shared.far.clone(), &mut chains, &(Arc::new({ let (send, shared) = (send.clone(), shared.clone()); move |o| { let _ = send.send(o); shared.ring(); } }) as Tell)));
                 if let Ok(mut s) = shared.slot.lock() { s.running = None; }
                 match done { Ok(Some(r)) => { let _ = send.send(Out::Built(r)); } Ok(None) => {} Err(p) => { let _ = send.send(Out::Later(Box::new(move |a| a.stumbled(p)))); } }
                 shared.ring();
@@ -106,7 +107,7 @@ impl Worker {
         let (engine, send, shared) = (self.engine.clone(), self.send.clone(), self.shared.clone());
         shared.busy.fetch_add(1, Ordering::SeqCst);
         let run = move || {
-            let _ = send.send(match guard("beside the window", || f(&engine)) { Ok(r) => as_out(Box::new(r)), Err(p) => Out::Later(Box::new(move |a| a.stumbled(p))) });
+            let _ = send.send(match guard(say!("beside the window"), || f(&engine)) { Ok(r) => as_out(Box::new(r)), Err(p) => Out::Later(Box::new(move |a| a.stumbled(p))) });
             shared.busy.fetch_sub(1, Ordering::SeqCst);
             shared.ring();
         };
@@ -142,7 +143,7 @@ fn gather(no: u64, work: u32, tell: Tell) -> impl Fn(Glimpse) + Send + Sync {
 fn build(engine: &Engine, job: Job, cancel: Cancel, at: Arc<AtomicU32>, far: Arc<AtomicU64>, chains: &mut HashMap<Key, Arc<Vec<u32>>>, tell: &Tell) -> Option<Reply> {
     let start = Instant::now();
     at.store(0, Ordering::Relaxed);
-    let built = engine.build(&job.part, &Order { upto: job.upto, quick: job.quick, hand: job.hand, cancel: cancel.clone(), at: at.clone(), far: far.clone(), eyes: (!job.quick).then(|| Arc::new(gather(job.no, job.work, tell.clone())) as _) })?;
+    let built = engine.build(&job.part, &Order { upto: job.upto, quick: job.quick, brief: false, hand: job.hand, cancel: cancel.clone(), at: at.clone(), far: far.clone(), eyes: (!job.quick).then(|| Arc::new(gather(job.no, job.work, tell.clone())) as _) })?;
     at.store(SHOWING, Ordering::Relaxed);
     let how = Order { cancel, far, ..Order::default() };
     let (mut dull, built) = (None, Arc::new(built));
@@ -165,6 +166,9 @@ pub fn whole(engine: &Engine, part: &Part, stop: &Cancel) -> Option<(Built, Vec<
     let all = shown(engine, &built.bodies, false, &how, &mut HashMap::new(), &mut None)?;
     Some((built, all))
 }
+
+/// Bodies that were made beside a part, ready to stand anywhere.
+pub fn ready(engine: &Engine, bodies: &[Solid], stop: &Cancel) -> Option<Vec<Shown>> { shown(engine, bodies, false, &Order { cancel: stop.clone(), ..Order::default() }, &mut HashMap::new(), &mut None) }
 
 /// Bodies made ready for the stage. `None` when it was stopped.
 fn shown(engine: &Engine, bodies: &[Solid], quick: bool, how: &Order, chains: &mut HashMap<Key, Arc<Vec<u32>>>, dull: &mut Option<String>) -> Option<Vec<Shown>> {

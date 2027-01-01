@@ -1,5 +1,6 @@
 //! The frame of a sheet, its title block, the list of parts and the table of fits.
 
+use ecad_say::{word};
 use crate::drawing::{Dash, Draw, Item, Layer, Tag, Text};
 use crate::fits::General;
 use crate::letters::text_width;
@@ -33,8 +34,8 @@ impl Cell {
     /// What stands small above it.
     pub fn label(self, third: bool) -> &'static str {
         match self {
-            Cell::Title => "Title", Cell::Number => "Drawing number", Cell::Revision => "Revision", Cell::Material => "Material", Cell::Mass => "Mass", Cell::Scale => "Scale", Cell::By => "Drawn by", Cell::Date => "Date",
-            Cell::Tolerances => "General tolerances", Cell::Surfaces => "Other surfaces", Cell::Edges => "Other edges", Cell::Page => "Sheet", Cell::Angle => if third { "Third angle" } else { "First angle" },
+            Cell::Title => word!("Title"), Cell::Number => word!("Drawing number"), Cell::Revision => word!("Revision"), Cell::Material => word!("Material"), Cell::Mass => word!("Mass"), Cell::Scale => word!("Scale"), Cell::By => word!("Drawn by"), Cell::Date => word!("Date"),
+            Cell::Tolerances => word!("General tolerances"), Cell::Surfaces => word!("Other surfaces"), Cell::Edges => word!("Other edges"), Cell::Page => word!("Sheet"), Cell::Angle => if third { word!("Third angle") } else { word!("First angle") },
         }
     }
 }
@@ -238,21 +239,25 @@ impl Sheet {
     }
     /// Rows of the list in a box, with what stands in them at its lower end or its upper one.
     fn column(&self, all: &Solids, p: &mut Pen, r: &Rect, part: &[(u64, usize)], first: usize, up: bool) {
-        const X: [f64; 6] = [0.0, 12.0, 84.0, 134.0, 160.0, 180.0];
+        // a list of bars also says how long each is cut and how its ends are
+        let bars = all.all.iter().any(|s| s.cut.is_some());
+        let x: &[f64] = if bars { &[0.0, 10.0, 69.0, 84.0, 118.0, 148.0, 167.0, 180.0] } else { &[0.0, 12.0, 84.0, 134.0, 160.0, 180.0] };
+        let heads: &[&str] = if bars { &["No.", "Part", "Length", "Ends", "Material", "Mass", "Count"] } else { &["No.", "Part", "Material", "Mass", "Count"] };
         let (thick, left) = (0.5 * self.k(), r.min.x);
         // the lower line of a row, counted from the one with the headings
         let low = |i: usize| if up { r.max.y - ROW * i as f64 } else { r.min.y + ROW * (i + 1) as f64 };
         for i in 0..=part.len() + 1 { let y = r.min.y + ROW * i as f64; let head = if up { i >= part.len() } else { i < 2 }; p.line(Tag::Frame, Vec2::new(left, y), Vec2::new(left + W, y), if head || i == 0 || i == part.len() + 1 { thick } else { p.thin }); }
-        for x in X { p.line(Tag::Frame, Vec2::new(left + x, r.min.y), Vec2::new(left + x, r.max.y), if x == 0.0 || x == W { thick } else { p.thin }); }
-        for (i, t) in ["No.", "Part", "Material", "Mass", "Count"].into_iter().enumerate() { p.text(Tag::Frame, Vec2::new(left + X[i] + 2.0, low(0) - 2.3), t, 2.5); }
+        for x in x.iter().copied() { p.line(Tag::Frame, Vec2::new(left + x, r.min.y), Vec2::new(left + x, r.max.y), if x == 0.0 || x == W { thick } else { p.thin }); }
+        for (i, t) in heads.iter().enumerate() { p.text(Tag::Frame, Vec2::new(left + x[i] + 2.0, low(0) - 2.3), t, 2.5); }
         for (i, (id, n)) in part.iter().enumerate() {
             let Some(s) = all.all.iter().find(|s| s.part == *id) else { continue };
             // of one piece, which may have several bodies
             let own: Vec<_> = all.all.iter().filter(|q| q.part == *id && (std::ptr::eq(*q, s) || (q.piece.is_some() && q.piece == s.piece))).collect();
             let kind = if own.iter().all(|q| q.material == s.material) { s.material.clone() } else { "Several".into() };
             let (no, y) = (first + i, low(i + 1) - 1.9);
-            let cells = [(no + 1).to_string(), if s.name.is_empty() { format!("Part {}", no + 1) } else { s.name.clone() }, kind, own.iter().map(|q| q.mass).sum::<Option<f64>>().map_or(String::new(), |m| self.style().mass(m)), n.to_string()];
-            for (j, t) in cells.iter().enumerate() { p.fitted(Tag::Part(no as u32), Vec2::new(left + X[j] + 2.0, y), t, 3.5, X[j + 1] - X[j] - 4.0); }
+            let mut cells = vec![(no + 1).to_string(), if s.name.is_empty() { format!("Part {}", no + 1) } else { s.name.clone() }, kind, own.iter().map(|q| q.mass).sum::<Option<f64>>().map_or(String::new(), |m| self.style().mass(m)), n.to_string()];
+            if bars { let (l, e) = s.cut.as_ref().map_or(Default::default(), |c| (self.style().len((c.0 * 10.0).round() / 10.0), c.1.clone())); cells.splice(2..2, [l, e]); }
+            for (j, t) in cells.iter().enumerate() { p.fitted(Tag::Part(no as u32), Vec2::new(left + x[j] + 2.0, y), t, 3.5, x[j + 1] - x[j] - if bars { 3.0 } else { 4.0 }); }
         }
     }
 

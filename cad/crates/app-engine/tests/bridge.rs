@@ -13,7 +13,7 @@ fn at(x: f64, y: f64) -> Point2 { Point2::new(x, y) }
 fn sketch(p: &mut Part, on: On, f: impl FnOnce(&mut Paper)) -> u32 { let mut s = Paper::new(); f(&mut s); p.add(Does::Sketch(Sketch { on, draw: Drawing(s), ..Default::default() })) }
 fn pipe(p: &mut Part, on: On, d: f64, h: f64, result: Blend) -> u32 { p.add(Does::Simple(Simple { on, shape: Outline::Circle, d: d.into(), h: h.into(), to: To::Both, result, ..Default::default() })) }
 fn built(p: &Part) -> Built { Engine::default().build(p, &Order::default()).unwrap() }
-fn why(p: &Part) -> String { let b = built(p); let Is::Fails(f) = &b.steps.last().unwrap().is else { panic!("it works") }; f.why.clone() }
+fn why(p: &Part) -> String { let b = built(p); let Is::Fails(f) = &b.steps.last().unwrap().is else { panic!("it works") }; f.why.english().to_string() }
 fn way(b: &Built, id: u32) -> Path { b.step(id).unwrap().did.way.clone().unwrap() }
 fn places(p: &Path) -> Vec<Vec3> {
     p.segs.iter().flat_map(|s| match s { Seg3::Line { a, b } => vec![*a, *b], Seg3::Arc { a, mid, b } => vec![*a, *mid, *b], Seg3::Nurbs(c) => c.points(16), _ => panic!("{s:?}") }).collect()

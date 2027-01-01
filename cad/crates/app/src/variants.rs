@@ -1,5 +1,6 @@
 //! One part in several sizes. The table under the part says what each of them comes to: every row is built with its own
 //! numbers, one after the other and only while nothing else has to be done, so that the hand never waits for it.
+use ecad_say::{Said, say};
 use crate::app::{App, Named};
 use crate::fault::guard;
 use crate::kit::*;
@@ -23,7 +24,7 @@ pub struct Size {
     pub mass: Option<f64>,
     pub bounds: Aabb3,
     /// What does not work, and why.
-    pub bad: Option<(String, String)>,
+    pub bad: Option<(Said, Said)>,
     shown: Vec<Shown>,
 }
 
@@ -119,7 +120,7 @@ impl Work {
 fn comes_to(engine: &Engine, part: &Part, no: u64, stop: &Cancel) -> Option<Size> {
     let (built, shown) = whole(engine, part, stop)?;
     let name = |id: u32| part.step(id).map_or_else(String::new, |s| s.name.clone());
-    let bad = part.values().bad.into_iter().next().or_else(|| built.steps.iter().find_map(|s| if let Is::Fails(f) = &s.is { Some((name(s.id), f.why.clone())) } else { None }));
+    let bad = part.values().bad.into_iter().next().map(|(a, b)| (Said::name(a), b)).or_else(|| built.steps.iter().find_map(|s| if let Is::Fails(f) = &s.is { Some((Said::from(name(s.id)), f.why.clone())) } else { None }));
     let bounds = shown.iter().filter(|s| !part.look(s.solid.id).hide).fold(Aabb3::EMPTY, |b, s| b.union(s.seen.mesh.bounds));
     Some(Size { no, mass: mass_of(part, &shown).map(|m| m.1).filter(|g| *g > 0.0 && open_of(part, &shown) == 0), bounds, bad, shown })
 }
@@ -165,11 +166,11 @@ impl App {
         let Some(w) = self.work() else { return };
         let on = w.part.variant == Some(i);
         let l = vec![
-            entry(Some("part"), "Use it", act(move |a| a.use_variant(i))).off(on),
-            entry(Some("text"), "Rename", act(move |a| a.rename(Named::Variant(i)))),
-            entry(Some("copy"), "Copy as a new variant", act(move |a| a.add_size(Some(i)))),
+            entry(Some("part"), say!("Use it"), act(move |a| a.use_variant(i))).off(on),
+            entry(Some("text"), say!("Rename"), act(move |a| a.rename(Named::Variant(i)))),
+            entry(Some("copy"), say!("Copy as a new variant"), act(move |a| a.add_size(Some(i)))),
             divider(),
-            entry(Some("trash"), "Delete", act(move |a| a.alter(|p| p.remove_variant(i)))),
+            entry(Some("trash"), say!("Delete"), act(move |a| a.alter(|p| p.remove_variant(i)))),
         ];
         self.open_menu(to, Side::BelowEnd, l);
     }
@@ -185,10 +186,10 @@ impl App {
         let (id, no, what, stop) = (w.id, w.no, w.numbers_of(i), Cancel::default());
         w.table.busy = Some((no, stop.clone()));
         self.worker.later(move |engine| {
-            let r = guard("while a variant was built", || comes_to(engine, &part, no, &stop));
+            let r = guard(say!("while a variant was built"), || comes_to(engine, &part, no, &stop));
             move |a: &mut App| match r {
                 Ok(s) => a.size_made(id, what, s),
-                Err(p) => { a.size_made(id, what, Some(Size { no, mass: None, bounds: Aabb3::EMPTY, bad: Some(("This size".into(), "it could not be built".into())), shown: vec![] })); a.stumbled(p); }
+                Err(p) => { a.size_made(id, what, Some(Size { no, mass: None, bounds: Aabb3::EMPTY, bad: Some((say!("This size"), say!("it could not be built"))), shown: vec![] })); a.stumbled(p); }
             }
         });
     }

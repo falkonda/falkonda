@@ -1,7 +1,10 @@
 //! What runs into what, and what can still move. Both are worked out beside the window, so that a hand that moves something never waits.
+use ecad_say::{say};
 use super::{Asm, On};
 use crate::app::App;
+use crate::set::Clash;
 use app_doc::app_joint::{self as joint, CompId, Kind, State, Way};
+use app_stage::near::Near;
 use app_stage::touch::{Gap, Skin, Touch};
 use kern_math::{Aabb3, Transform, Vec3};
 use std::collections::{BTreeSet, HashMap};
@@ -12,6 +15,8 @@ pub struct Hit { pub a: usize, pub b: usize, pub depth: f64, pub at: Vec3 }
 
 /// What was found out for two pieces, and how they stood to each other then.
 type Known = HashMap<(usize, usize), (Transform, Option<Touch>)>;
+/// With more pieces than this the whole thing would be orange.
+const MANY: usize = 20;
 #[derive(Default)]
 pub struct Checking {
     pub hits: Vec<Hit>, pub state: Option<State>, pub ways: Vec<Way>,
@@ -19,17 +24,25 @@ pub struct Checking {
     pub gap: Option<Gap>,
     /// It has to be looked at again, and a look is on its way.
     want: bool, busy: bool,
+    /// Something is not where it was at the last look.
+    fresh: bool,
     known: Known,
     /// Everything has been looked at since the last change.
     pub done: bool,
     /// The panel tells every pair and not only the worst.
     pub all: bool,
+    /// What the settings say about the orange. It comes along with what was found.
+    pub clash: Clash,
+    /// So many run into each other that by itself nothing is orange. Only told when all stands still, or it would flicker under the hand.
+    many: bool,
     /// Another number when the pieces are others: what comes back for the old ones is thrown away.
     turn: u64,
 }
 impl Checking {
-    pub fn forget(&mut self) { self.known.clear(); self.hits.clear(); self.gap = None; self.turn += 1; self.want = true; self.done = false; }
+    pub fn forget(&mut self) { self.known.clear(); self.hits.clear(); self.gap = None; self.turn += 1; self.want = true; self.fresh = true; self.done = false; }
     pub fn pieces(&self) -> BTreeSet<usize> { self.hits.iter().flat_map(|h| [h.a, h.b]).collect() }
+    /// Whether all of them are orange in the view.
+    pub fn colours(&self) -> bool { match self.clash { Clash::On => true, Clash::Off => false, Clash::Auto => !self.many } }
     pub fn turn(&self) -> u64 { self.turn }
     pub fn waits(&self) -> bool { self.want || self.busy }
 }
@@ -45,6 +58,13 @@ fn boxed(s: &Skin, t: &Transform) -> Aabb3 { if s.mesh.bounds.is_empty() { Aabb3
 fn alike(a: &Transform, b: &Transform) -> bool { [Vec3::ZERO, Vec3::X * 100.0, Vec3::Y * 100.0, Vec3::Z * 100.0].iter().all(|p| a.point(*p).dist(b.point(*p)) < 1e-6) }
 
 impl Asm {
+    /// The pieces that are orange: all that run into something, or only the two that are picked when the colour is off.
+    pub fn orange(&self) -> BTreeSet<usize> {
+        if self.check.colours() { return self.check.pieces(); }
+        let [x, y] = self.comps()[..] else { return BTreeSet::new() };
+        let is = |i: usize, c: CompId| self.pieces.get(i).is_some_and(|p| self.doc.mech.is_in(p.comp, c));
+        self.check.hits.iter().filter(|h| is(h.a, x) && is(h.b, y) || is(h.a, y) && is(h.b, x)).flat_map(|h| [h.a, h.b]).collect()
+    }
     /// A surface takes no room, so nothing runs into it.
     fn flat(&self, i: usize) -> bool { self.pieces[i].is().shown.solid.body.sheet }
     fn world_of(&self, i: usize, m: &joint::Assembly) -> Transform { let p = &self.pieces[i]; p.local.then(&m.world(p.comp).transform()) }
@@ -55,8 +75,14 @@ impl Asm {
         if moved.is_empty() { return None; }
         let ok = meant(&self.doc);
         let all: Vec<(usize, Transform, Aabb3)> = (0..self.pieces.len()).filter(|i| !self.flat(*i) && !self.pieces[*i].is().hide && !self.doc.hidden(self.pieces[*i].comp)).map(|i| { let t = self.world_of(i, mech); (i, t, boxed(&self.pieces[i].is().skin, &t)) }).collect();
-        for (k, a) in all.iter().enumerate() {
-            for b in &all[k + 1..] {
+        // most of them stand still, and only what moved can run into anything
+        let near = Near::new(all.iter().map(|a| a.2).collect());
+        let goes: Vec<bool> = all.iter().map(|a| moved.contains(&self.pieces[a.0].comp)).collect();
+        let mut pairs: Vec<(usize, usize)> = (0..all.len()).filter(|k| goes[*k]).flat_map(|k| near.touching(&all[k].2).into_iter().filter(move |j| *j != k).map(move |j| (k.min(j), k.max(j)))).collect();
+        pairs.sort_unstable();
+        pairs.dedup();
+        {
+            for (a, b) in pairs.into_iter().map(|(a, b)| (&all[a], &all[b])) {
                 let (ca, cb) = (self.pieces[a.0].comp, self.pieces[b.0].comp);
                 if ca == cb || !(moved.contains(&ca) || moved.contains(&cb)) || !a.2.intersects(&b.2) || before.contains(&(a.0, b.0)) || super::linking::drives_each_other(&self.doc, ca, cb) || ok.contains(&(ca.min(cb), ca.max(cb))) { continue; }
                 let rel = b.1.then(&a.1.inverse());
@@ -75,14 +101,12 @@ struct Found { hits: Vec<Hit>, known: Known, state: Option<(State, Vec<Way>)>, g
 fn look(l: Look) -> Found {
     let boxes: Vec<Aabb3> = l.pieces.iter().map(|p| boxed(&p.2, &p.3)).collect();
     let mut pairs = vec![];
-    // only what comes near each other along x is compared at all
-    let mut order: Vec<usize> = (0..boxes.len()).filter(|i| !boxes[*i].is_empty()).collect();
-    order.sort_by(|a, b| boxes[*a].min.x.total_cmp(&boxes[*b].min.x));
-    for (k, &i) in order.iter().enumerate() {
-        for &j in order[k + 1..].iter().take_while(|j| boxes[**j].min.x <= boxes[i].max.x) {
-            let (a, b) = (i.min(j), i.max(j));
+    // only what comes near each other is compared at all
+    let near = Near::new(boxes.clone());
+    for a in (0..boxes.len()).filter(|a| !boxes[*a].is_empty() && !l.flat.contains(&l.pieces[*a].0)) {
+        for b in near.touching(&boxes[a]).into_iter().filter(|b| *b > a) {
             let (ca, cb) = (l.pieces[a].1, l.pieces[b].1);
-            if ca != cb && ![a, b].iter().any(|k| l.flat.contains(&l.pieces[*k].0)) && boxes[a].intersects(&boxes[b]) && !l.ok.contains(&(ca.min(cb), ca.max(cb))) { pairs.push((a, b)); }
+            if ca != cb && !l.flat.contains(&l.pieces[b].0) && !l.ok.contains(&(ca.min(cb), ca.max(cb))) { pairs.push((a, b)); }
         }
     }
     let next = std::sync::atomic::AtomicUsize::new(0);
@@ -113,7 +137,7 @@ fn look(l: Look) -> Found {
 
 impl App {
     /// Something moved or changed: it is looked at again as soon as nobody else is looking.
-    pub fn check_soon(&mut self) { if let Some(a) = self.asm_mut() { a.check.want = true; a.check.done = false; a.fast.again(); } }
+    pub fn check_soon(&mut self) { if let Some(a) = self.asm_mut() { a.check.want = true; a.check.fresh = true; a.check.done = false; a.fast.again(); } }
     pub fn check_tick(&mut self) {
         let Some(w) = self.work_mut() else { return };
         let (id, moving) = (w.id, w.past.is_open());
@@ -122,26 +146,29 @@ impl App {
         if a.apart > 0.0 { a.check.want = false; a.check.hits.clear(); return; }
         // while something moves only collisions count, the rest follows when it stands still
         let still = !moving && a.play.is_none() && a.glide.is_none();
+        if !still && !std::mem::take(&mut a.check.fresh) { return; }
         let two = if let [x, y] = a.comps()[..] { Some((x, y)) } else { None };
         let pieces = (0..a.pieces.len()).filter(|i| !a.pieces[*i].is().hide && !a.doc.hidden(a.pieces[*i].comp)).map(|i| (i, a.pieces[i].comp, a.pieces[i].is().skin.clone(), a.world_of(i, &a.doc.mech))).collect();
-        let l = Look { turn: a.check.turn, work: id, pieces, ok: meant(&a.doc), known: std::mem::take(&mut a.check.known), mech: still.then(|| a.doc.mech.clone()), flat: (0..a.pieces.len()).filter(|i| a.flat(*i)).collect(), two };
+        let l = Look { turn: a.check.turn, work: id, pieces, ok: meant(&a.doc), known: std::mem::take(&mut a.check.known), mech: still.then(|| a.doc.without().mech.clone()), flat: (0..a.pieces.len()).filter(|i| a.flat(*i)).collect(), two };
         (a.check.want, a.check.busy) = (!still, true);
         let (turn, work) = (l.turn, l.work);
         self.worker.later(move |_| { let f = look(l); move |a: &mut App| a.checked(turn, work, f, still) });
     }
     fn checked(&mut self, turn: u64, work: u32, f: Found, still: bool) {
-        let t = self.t;
+        let (t, clash) = (self.t, self.set.clash);
         let Some(w) = self.works.iter_mut().find(|w| w.id == work) else { return };
         let Some(a) = &mut w.asm else { return };
         a.check.busy = false;
         if a.check.turn != turn { a.check.want = true; return; }
         a.check.known = f.known;
-        let was = a.check.pieces();
+        let was = a.orange();
+        a.check.clash = clash;
         a.check.hits = if a.apart > 0.0 { vec![] } else { f.hits };
         a.check.gap = f.gap;
         if let Some((s, l)) = f.state { (a.check.state, a.check.ways) = (Some(s), l); }
         a.check.done = still && !a.check.want;
-        if a.check.pieces() != was { w.paint_asm(t, false); }
+        if still { a.check.many = a.check.pieces().len() > MANY; }
+        if a.orange() != was { w.paint_asm(t, false); }
     }
     /// Shows two parts that run into each other: both are picked and the view goes there.
     pub fn show_hit(&mut self, i: usize) {
@@ -158,6 +185,23 @@ impl App {
         let t = self.t;
         if let Some(w) = self.work_mut() { w.paint_asm(t, false); }
         self.check_soon();
+    }
+    /// Switches the orange on or off, in every assembly and for the next time too. What was found stays in the list.
+    pub fn colour_clashes(&mut self, on: bool) {
+        self.set.clash = if on { Clash::On } else { Clash::Off };
+        self.keep_settings();
+        let (t, clash) = (self.t, self.set.clash);
+        for w in &mut self.works { if let Some(a) = &mut w.asm { a.check.clash = clash; w.paint_asm(t, false); } }
+        self.dirty = true;
+    }
+    /// Everything that runs into each other now is meant to. One step back takes it all back.
+    pub fn allow_found(&mut self) {
+        let Some(a) = self.asm() else { return };
+        let l: BTreeSet<(CompId, CompId)> = a.check.hits.iter().map(|h| (a.pieces[h.a].comp, a.pieces[h.b].comp)).map(|(a, b)| (a.min(b), a.max(b))).collect();
+        if l.is_empty() { return; }
+        let n = l.len();
+        self.allow_all(&l.into_iter().collect::<Vec<_>>());
+        self.tell_done(&say!("One overlap is meant to be there|{n} overlaps are meant to be there", n = n));
     }
     pub fn allow_all(&mut self, l: &[(CompId, CompId)]) { self.asm_edit(|d| { d.meant.extend(l.iter().map(|(a, b)| (a.number().min(b.number()), a.number().max(b.number())))); Ok(()) }); }
     /// Says that two parts may overlap, such as a pin that is pressed into its hole.

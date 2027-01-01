@@ -2,6 +2,7 @@
 //! From what the document says (see `app_doc::runs`) to a [`Run`], and what fits together when nobody has said anything yet.
 
 use crate::live::{Desk, Feel, Kit, Seen, Touch};
+use ecad_say::{Said, say};
 use app_doc::app_joint::{self as joint, CompId, JointId, Unit, Val};
 use app_doc::runs::{At, Feels, Lead, Runs, at};
 use app_run::near::{self, Shape};
@@ -68,25 +69,25 @@ impl Power for Table {
 pub fn programs(board: &Path, runs: &Runs) -> Vec<(String, PathBuf)> { runs.programs.iter().map(|(id, f)| (id.clone(), board.parent().unwrap_or(Path::new("")).join(f))).collect() }
 
 impl Making {
-    pub fn start(&self) -> Result<Product, String> {
-        let name = |a: At| self.mech.joint(JointId::new(a.0)).map_or_else(String::new, |j| if j.name.is_empty() { "A joint".into() } else { j.name.clone() });
+    pub fn start(&self) -> Result<Product, Said> {
+        let name = |a: At| self.mech.joint(JointId::new(a.0)).map_or_else(Said::default, |j| if j.name.is_empty() { say!("A joint") } else { Said::name(j.name.clone()) });
         for (i, l) in self.runs.leads.iter().enumerate() {
-            if self.runs.leads[..i].iter().any(|o| o.motor == l.motor) { return Err(format!("{} moves two joints. Join those by a gear instead", l.motor)); }
-            if self.runs.leads[..i].iter().any(|o| o.joint == l.joint) { return Err(format!("Two motors move {}", name(l.joint))); }
-            if !l.per.is_finite() || l.per == 0.0 { return Err(format!("{} does not move {}: one turn has to be more than 0", l.motor, name(l.joint))); }
+            if self.runs.leads[..i].iter().any(|o| o.motor == l.motor) { return Err(say!("{} moves two joints. Join those by a gear instead", l.motor)); }
+            if self.runs.leads[..i].iter().any(|o| o.joint == l.joint) { return Err(say!("Two motors move {}", name(l.joint))); }
+            if !l.per.is_finite() || l.per == 0.0 { return Err(say!("{} does not move {}: one turn has to be more than 0", l.motor, name(l.joint))); }
         }
         let motors: Vec<String> = self.runs.leads.iter().map(|l| l.motor.clone()).collect();
         let mut desk = Table(self.board.as_ref().map(|b| Desk::open(b, &motors, &programs(b, &self.runs))).transpose()?);
-        if let (None, Some(l)) = (&desk.0, self.runs.leads.first()) { return Err(format!("There is no {} without a circuit board", l.motor)); }
+        if let (None, Some(l)) = (&desk.0, self.runs.leads.first()) { return Err(say!("There is no {} without a circuit board", l.motor)); }
         for (i, l) in self.runs.leads.iter().enumerate() { if let (Some(m), Some(d)) = (l.most, &mut desk.0) { d.strengthen(i, m); } }
         let kit = desk.kit();
         let drives: Vec<Drive> = self.runs.leads.iter().enumerate().map(|(motor, l)| Drive { motor, joint: l.val(), per: l.per, friction: l.rubs.max(0.0), zero: l.zero }).collect();
         let acts = self.runs.feels.iter().map(|f| {
-            let to = desk.port(&f.to).ok_or_else(|| format!("There is no {} on the board any more", f.to))?;
-            if self.mech.joint(JointId::new(f.joint.0)).is_none_or(|j| f.joint.1 as usize >= j.values().len()) { return Err(format!("The joint that reaches {} is not there any more", f.to)); }
-            if !(f.from.is_finite() && f.till.is_finite()) { return Err(format!("Say first where {} is pressed", f.to)); }
+            let to = desk.port(&f.to).ok_or_else(|| say!("There is no {} on the board any more", f.to))?;
+            if self.mech.joint(JointId::new(f.joint.0)).is_none_or(|j| f.joint.1 as usize >= j.values().len()) { return Err(say!("The joint that reaches {} is not there any more", f.to)); }
+            if !(f.from.is_finite() && f.till.is_finite()) { return Err(say!("Say first where {} is pressed", f.to)); }
             Ok(Act { joint: f.val(), to, does: match f.gives { None => Does::Press { from: f.from, to: f.till }, Some([first, last]) => Does::Turn { from: f.from, to: f.till, first, last } } })
-        }).collect::<Result<Vec<Act>, String>>()?;
+        }).collect::<Result<Vec<Act>, Said>>()?;
         // nothing of this simulation holds a joint where the document holds it for the hand
         let mut mech = self.mech.clone();
         for d in &drives { mech.set_drive(d.joint, None).map_err(|e| e.why)?; }
@@ -129,10 +130,10 @@ impl Making {
     }
 }
 impl Product {
-    pub fn run(&mut self, seconds: f64) -> Result<(), String> { self.run.run(seconds) }
+    pub fn run(&mut self, seconds: f64) -> Result<(), Said> { Ok(self.run.run(seconds)?) }
     /// Presses or turns something with a finger, from 0 to 1.
-    pub fn press(&mut self, id: &str, to: f64) -> Result<(), String> {
-        let p = self.run.power.port(id).ok_or_else(|| format!("There is no {id} to press on the board"))?;
+    pub fn press(&mut self, id: &str, to: f64) -> Result<(), Said> {
+        let p = self.run.power.port(id).ok_or_else(|| say!("There is no {id} to press on the board"))?;
         app_run::Power::give(&mut self.run.power, p, to);
         Ok(())
     }
@@ -198,8 +199,8 @@ pub fn feels(m: &joint::Assembly, kit: &Kit, to: &str, joint: At) -> Feels {
     Feels { to: to.into(), joint, from, till, gives }
 }
 /// What of the document does not fit the board any more, in words.
-pub fn lost(kit: &Kit, runs: &Runs) -> Vec<String> {
+pub fn lost(kit: &Kit, runs: &Runs) -> Vec<Said> {
     let motors = runs.leads.iter().filter(|l| !kit.motors.iter().any(|m| m.id == l.motor)).map(|l| l.motor.clone());
     let others = runs.feels.iter().filter(|f| !kit.hands.iter().any(|h| h.id == f.to) && !kit.feels.iter().any(|q| q.id == f.to)).map(|f| f.to.clone());
-    motors.chain(others).map(|n| format!("There is no {n} on the board any more")).collect()
+    motors.chain(others).map(|n| say!("There is no {n} on the board any more")).collect()
 }

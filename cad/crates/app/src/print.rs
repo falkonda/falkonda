@@ -1,5 +1,6 @@
 //! The page that gets a part ready for a 3D printer. The part stands on the real plate and is sliced beside the window: every strand can be
 //! looked at, the best side is found by slicing all of them, and what will go wrong is said together with a way out.
+use ecad_say::{Said, say, word};
 use crate::app::App;
 use crate::kit::{Entry, act, entry, fmt};
 use crate::num::Info;
@@ -40,7 +41,7 @@ pub struct Done {
     pub ask: Ask, pub print: Print, pub weave: Weave, pub meshes: Vec<Arc<Mesh>>, /** How long it took. */ pub ms: f64,
     /// Seconds for every group, the same for each layer, and the slowest layer.
     pub groups: [f64; 6], pub shares: Vec<[f32; 6]>, pub slowest: f64,
-    pub checks: Vec<Check>, pub tip: Option<String>,
+    pub checks: Vec<Check>, pub tip: Option<Said>,
 }
 
 /// A side that was tried: with which settings, where it lies, and what would hold it up.
@@ -134,7 +135,7 @@ pub fn settings(q: &Asked, p: &Printer, f: &Filament) -> Settings {
 pub fn widen(q: &Asked, p: &Printer) -> f64 { if q.grow < 0.0 { p.hole } else { q.grow } }
 
 /// Takes a body apart for the slicer, finer than it is shown.
-pub fn form(key: Key, body: &kern_occt::Body, mesh: Arc<Mesh>, set: &Settings, z: f64) -> Result<Form, String> {
+pub fn form(key: Key, body: &kern_occt::Body, mesh: Arc<Mesh>, set: &Settings, z: f64) -> Result<Form, Said> {
     let s = show(body, Fine { chord: 0.02, turn: 0.25, small: 0.0 }).map_err(|e| e.message)?;
     let mut curved: Vec<Vec<(Vec3, Vec3)>> = vec![vec![]; s.faces.len()];
     for (i, f) in s.face.iter().enumerate() { if s.faces.get(*f as usize).is_some_and(|f| !matches!(f.sits, Sits::Plane { .. })) { curved[*f as usize].push((s.at[i], s.out[i])); } }
@@ -215,8 +216,8 @@ impl App {
         if self.tool().is_some() { self.leave_tool(true); }
         (self.menu, self.ring, self.find, self.sheet, self.export) = (None, None, None, None, None);
         self.dirty = true;
-        if self.work().is_none() { self.tell("Open a part first", None); return; }
-        if self.work().is_some_and(|w| w.asm.is_some()) { self.tell("Open one of its parts first: this prints one part at a time", None); return; }
+        if self.work().is_none() { self.tell(say!("Open a part first"), None); return; }
+        if self.work().is_some_and(|w| w.asm.is_some()) { self.tell(say!("Open one of its parts first: this prints one part at a time"), None); return; }
         self.show_table(false);
         self.close_picture();
         self.close_paper();
@@ -244,6 +245,9 @@ impl App {
         self.print_tick(0.0);
         self.print_view(true);
     }
+    /// Is held by the work as long as it runs.
+    #[cfg(test)]
+    pub fn print_stop(&self) -> Option<std::sync::Weak<std::sync::atomic::AtomicBool>> { self.print.as_ref()?.job.as_ref().map(|j| Arc::downgrade(&j.watch.stop)) }
     pub fn close_print(&mut self) {
         let Some(p) = self.print.take() else { return };
         if let Some(j) = &p.job { j.watch.stop.store(true, Relaxed); }
@@ -297,12 +301,12 @@ impl App {
         let m = transform(&laid(f.shape(), &turn, 0.0, &Settings::default()));
         let low = |q: &Pick| match q { Pick::Edge(e) => m.point(vec(e.near)).z < 0.05, _ => false };
         let step = w.part.steps.iter().rev().find_map(|s| if let Does::Round(r) = &s.does { (!s.off && (r.at.iter().any(low) || r.at.len() == 1 && round_below(f, &laid(f.shape(), &turn, 0.0, &Settings::default())))).then_some((s.id, r.clone())) } else { None });
-        let Some((id, r)) = step else { self.tell("This fillet was not made here. Change the part where it comes from", None); return };
+        let Some((id, r)) = step else { self.tell(say!("This fillet was not made here. Change the part where it comes from"), None); return };
         let some: Vec<Pick> = r.at.iter().filter(|q| low(q)).cloned().collect();
         let all = some.is_empty() || some.len() == r.at.len();
         let done = self.edit(|p| {
             let new = Does::Chamfer(Chamfer { at: if all { r.at.clone() } else { some.clone() }, r: r.r.clone(), ..Default::default() });
-            if all { let s = p.step_mut(id).ok_or("The step is gone")?; s.does = new; for was in ["Fillet", "Round"] { if s.name.starts_with(was) { s.name = s.name.replacen(was, "Chamfer", 1); } } }
+            if all { let s = p.step_mut(id).ok_or(say!("The step is gone"))?; s.does = new; for was in ["Fillet", "Round"] { if s.name.starts_with(was) { s.name = s.name.replacen(was, "Chamfer", 1); } } }
             else {
                 if let Some(s) = p.step_mut(id) && let Does::Round(q) = &mut s.does { q.at.retain(|k| !some.contains(k)); }
                 let (i, now) = (p.index(id).map_or(p.steps.len(), |i| i + 1), p.now);
@@ -312,7 +316,7 @@ impl App {
             }
             Ok(())
         });
-        match done { Ok(()) => self.tell_done("The part has a chamfer there now"), Err(e) => self.tell(&e, None) }
+        match done { Ok(()) => self.tell_done(say!("The part has a chamfer there now")), Err(e) => self.tell(&e, None) }
     }
 
     // ---- looking ----
@@ -489,7 +493,7 @@ impl App {
             return;
         }
         let Some(d) = p.done.clone() else { return };
-        if self.print_bare() { if p.plain && !d.print.layers.is_empty() { self.tell("Show the layers to pick a strand", Some(("Show them", act(|a| if a.prints().is_some_and(|p| p.plain) { a.print_plain(); })))); } return; }
+        if self.print_bare() { if p.plain && !d.print.layers.is_empty() { self.tell(say!("Show the layers to pick a strand"), Some((say!("Show them"), act(|a| if a.prints().is_some_and(|p| p.plain) { a.print_plain(); })))); } return; }
         let s = self.print_strand_at(&d.print, at);
         self.print_strand(s);
     }
@@ -577,15 +581,15 @@ impl App {
     // ---- numbers ----
     pub fn print_info(&self, k: &str) -> Option<Info> {
         let q = self.print_doc()?;
-        let i = |value: f64, kind, min, max, name: &str| Some(Info { value, sign: "", kind, min, max, sum: None, drives: None, name: name.into() });
+        let i = |value: f64, kind, min, max, name: Said| Some(Info { value, sign: "", kind, min, max, sum: None, drives: None, name: name.into() });
         match k {
-            "print layer" => i(q.layer, Is::Length, 0.06, 0.36, "Layer height"), "print width" => i(q.width, Is::Length, 0.32, 0.8, "Line width"),
-            "print walls" => i(f64::from(q.walls), Is::Count, 1.0, 12.0, "Walls"), "print infill" => i(q.infill, Is::Percent, 0.0, 100.0, "Infill"),
-            "print top" => i(f64::from(q.top), Is::Count, 0.0, 20.0, "Closed layers on top"), "print bottom" => i(f64::from(q.bottom), Is::Count, 0.0, 20.0, "Closed layers below"),
-            "print angle" => i(q.angle, Is::Angle, 10.0, 80.0, "Support from this lean"), "print brim" => i(q.brim, Is::Length, 0.0, 20.0, "Brim"),
-            "print grow" => i(widen(q, self.printer()), Is::Length, 0.0, 1.0, "Holes wider by"), "print turn" => i(q.turn, Is::Angle, -180.0, 180.0, "Turned by"),
-            "print price" => i(self.price(), Is::Length, 0.0, 99999.0, "Price per kilogram"),
-            "print at" => { let p = self.prints()?; i(p.at as f64 + 1.0, Is::Count, 1.0, p.layers().max(1) as f64, "Layer") }
+            "print layer" => i(q.layer, Is::Length, 0.06, 0.36, say!("Layer height")), "print width" => i(q.width, Is::Length, 0.32, 0.8, say!("Line width")),
+            "print walls" => i(f64::from(q.walls), Is::Count, 1.0, 12.0, say!("Walls")), "print infill" => i(q.infill, Is::Percent, 0.0, 100.0, say!("Infill")),
+            "print top" => i(f64::from(q.top), Is::Count, 0.0, 20.0, say!("Closed layers on top")), "print bottom" => i(f64::from(q.bottom), Is::Count, 0.0, 20.0, say!("Closed layers below")),
+            "print angle" => i(q.angle, Is::Angle, 10.0, 80.0, say!("Support from this lean")), "print brim" => i(q.brim, Is::Length, 0.0, 20.0, say!("Brim")),
+            "print grow" => i(widen(q, self.printer()), Is::Length, 0.0, 1.0, say!("Holes wider by")), "print turn" => i(q.turn, Is::Angle, -180.0, 180.0, say!("Turned by")),
+            "print price" => i(self.price(), Is::Length, 0.0, 99999.0, say!("Price per kilogram")),
+            "print at" => { let p = self.prints()?; i(p.at as f64 + 1.0, Is::Count, 1.0, p.layers().max(1) as f64, say!("Layer")) }
             _ => None,
         }
     }
@@ -660,7 +664,7 @@ impl App {
             let r = form(key, &body, mesh, &set, z);
             move |a: &mut App| {
                 drop(still);
-                let r = match r { Ok(f) => Arc::new(f), Err(e) => { a.tell(&format!("This body cannot be printed: {e}"), None); if let Some(p) = a.print.as_mut().filter(|p| p.work == work) { p.empty = true; } return; } };
+                let r = match r { Ok(f) => Arc::new(f), Err(e) => { a.tell(&say!("This body cannot be printed: {e}"), None); if let Some(p) = a.print.as_mut().filter(|p| p.work == work) { p.empty = true; } return; } };
                 a.sliced.sides.retain(|s| s.key != key);
                 a.sliced.sides.push(Sides { key, turns: app_print::turns(r.shape()), all: vec![], auto: r.guess });
                 if a.sliced.sides.len() > 8 { a.sliced.sides.remove(0); }
@@ -757,7 +761,7 @@ impl App {
         if best.is(&now) || !idle { return; }
         let (turn, why) = (best.turn, app_print::why(&l));
         if let Some(s) = self.sliced.sides.iter_mut().find(|s| s.key == key) { s.auto = turn; }
-        self.tell(&format!("Laid on a better side. {why}"), Some(("Put it back", act(move |a| a.print_take(now)))));
+        self.tell(&say!("Laid on a better side. {why}"), Some((say!("Put it back"), act(move |a| a.print_take(now)))));
     }
     /// The next look while something is worked out, so that the bar goes on, and when the sides are due again.
     pub fn print_wake(&self) -> Option<f64> {
@@ -897,19 +901,19 @@ impl Page {
 }
 
 /// All that the page says, as text.
-pub fn report(a: &App) -> Result<String, String> {
+pub fn report(a: &App) -> Result<String, Said> {
     use std::fmt::Write;
-    let (p, w) = (a.prints().ok_or("the page for the printer is not open")?, a.work().ok_or("no part is open")?);
-    if p.empty { return Err("the part has no solid that could be printed".into()); }
-    let d = p.done.as_ref().filter(|_| p.exact()).ok_or("this part cannot be sliced")?;
+    let (p, w) = (a.prints().ok_or(say!("the page for the printer is not open"))?, a.work().ok_or(say!("no part is open"))?);
+    if p.empty { return Err(say!("the part has no solid that could be printed")); }
+    let d = p.done.as_ref().filter(|_| p.exact()).ok_or(say!("this part cannot be sliced"))?;
     let (r, m, f) = (&d.print, a.printer(), a.filament());
     let all = a.print_ranked();
     let mut s = format!("{}, {}, {}\n", w.part.name, m.name, f.name);
     if let Some(q) = all.iter().find(|q| q.is(&d.ask.turn)) { let _ = writeln!(s, "  {}{}", q.name, if d.ask.deg != 0.0 { format!(", turned by {}°", fmt(d.ask.deg, 1)) } else { String::new() }); }
-    if !r.layers.is_empty() { let _ = writeln!(s, "  {}, {} g, {} m, {}, {}", app_print::hours(r.time), fmt(r.grams(), 1), fmt(r.metres(), 2), a.money().say(r.grams() / 1000.0 * a.price()), crate::kit::count(r.layers.len(), "layer", "layers")); }
-    for c in &d.checks { let _ = writeln!(s, "  {} {}{}", match c.grade { app_print::Grade::Bad => "x", app_print::Grade::Warn => "!", app_print::Grade::Good => "+" }, c.say, c.fix.as_ref().map_or(String::new(), |f| format!(" ({})", f.say()))); }
-    if let Some(t) = &d.tip { let _ = writeln!(s, "  {t}"); }
-    if all.len() > 1 { for q in &all { let _ = writeln!(s, "  side: {}, {}, {} g support{}", q.name, app_print::hours(q.time), fmt(q.support, 1), if q.fits { "" } else { ", does not fit" }); } }
+    if !r.layers.is_empty() { let _ = writeln!(s, "  {}, {} g, {} m, {}, {}", app_print::hours(r.time).english(), fmt(r.grams(), 1), fmt(r.metres(), 2), a.money().say(r.grams() / 1000.0 * a.price()), say!("{n} layer|{n} layers", n = r.layers.len()).english()); }
+    for c in &d.checks { let _ = writeln!(s, "  {} {}{}", match c.grade { app_print::Grade::Bad => "x", app_print::Grade::Warn => "!", app_print::Grade::Good => "+" }, c.say.english(), c.fix.as_ref().map_or(String::new(), |f| format!(" ({})", f.say().english()))); }
+    if let Some(t) = &d.tip { let _ = writeln!(s, "  {}", t.english()); }
+    if all.len() > 1 { for q in &all { let _ = writeln!(s, "  side: {}, {}, {} g support{}", q.name, app_print::hours(q.time).english(), fmt(q.support, 1), if q.fits { "" } else { ", does not fit" }); } }
     Ok(s.trim_end().into())
 }
 
@@ -919,7 +923,7 @@ pub enum Money { Inr, Eur, Usd, Gbp }
 impl Money {
     pub const ALL: [Money; 4] = [Money::Inr, Money::Eur, Money::Usd, Money::Gbp];
     pub fn id(self) -> &'static str { match self { Money::Inr => "INR", Money::Eur => "EUR", Money::Usd => "USD", Money::Gbp => "GBP" } }
-    pub fn name(self) -> &'static str { match self { Money::Inr => "Rupee", Money::Eur => "Euro", Money::Usd => "Dollar", Money::Gbp => "Pound" } }
+    pub fn name(self) -> Said { match self { Money::Inr => say!("Rupee"), Money::Eur => say!("Euro"), Money::Usd => say!("Dollar"), Money::Gbp => say!("Pound") } }
     pub fn sign(self) -> &'static str { match self { Money::Inr => "₹", Money::Eur => "€", Money::Usd => "$", Money::Gbp => "£" } }
     /// That of the place whose time the computer shows.
     fn here() -> Self { static HERE: std::sync::OnceLock<Money> = std::sync::OnceLock::new(); *HERE.get_or_init(|| Self::at(jiff::tz::TimeZone::system().iana_name().unwrap_or(""))) }
@@ -927,12 +931,14 @@ impl Money {
     pub fn say(self, v: f64) -> String { format!("{}{}", self.sign(), if v >= 100.0 || self == Money::Inr { fmt(v, 0) } else { format!("{v:.2}") }) }
 }
 
+const DAYS: [&str; 7] = [word!("Monday"), word!("Tuesday"), word!("Wednesday"), word!("Thursday"), word!("Friday"), word!("Saturday"), word!("Sunday")];
+const MONTHS: [&str; 12] = [word!("January"), word!("February"), word!("March"), word!("April"), word!("May"), word!("June"), word!("July"), word!("August"), word!("September"), word!("October"), word!("November"), word!("December")];
 /// When it is done if it is started now, in words.
-pub fn done_at(now: &jiff::Zoned, s: f64) -> String {
-    let Ok(d) = now.checked_add(jiff::SignedDuration::from_secs_f64(s.clamp(0.0, 1e8))) else { return String::new() };
+pub fn done_at(now: &jiff::Zoned, s: f64) -> Said {
+    let Ok(d) = now.checked_add(jiff::SignedDuration::from_secs_f64(s.clamp(0.0, 1e8))) else { return Said::default() };
     let days = now.date().until(d.date()).map_or(0, |s| s.get_days());
     let time = d.strftime("%H:%M");
-    match days { 0 => format!("at {time}"), 1 => format!("tomorrow at {time}"), n if n < 7 => format!("on {} at {time}", d.strftime("%A")), _ => format!("on {}", d.strftime("%-d %B")) }
+    match days { 0 => say!("at {time}"), 1 => say!("tomorrow at {time}"), n if n < 7 => say!("on {day} at {time}", day = Said::known(DAYS[d.weekday().to_monday_zero_offset() as usize])), _ => say!("on {day} {month}", day = d.day(), month = Said::known(MONTHS[d.month() as usize - 1])) }
 }
 
 #[cfg(test)]

@@ -1,13 +1,14 @@
 //! Cutters, materials to be cut and machines, with the values one starts from. They are the usual ones of workshops and tool makers, chosen
 //! on the careful side: the sheet of the tool that is really in the spindle always knows better.
 use crate::cutter::Cutter;
+use ecad_say::{Said, say, word};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Kind { /** An end mill with a flat end. */ Flat, Ball, /** 90° at its tip: straight edges, and starting points for a drill. */ Point, Drill }
 impl Kind {
     pub const ALL: [Kind; 4] = [Kind::Flat, Kind::Ball, Kind::Point, Kind::Drill];
     pub fn id(self) -> &'static str { match self { Kind::Flat => "flat", Kind::Ball => "ball", Kind::Point => "point", Kind::Drill => "drill" } }
-    pub fn name(self) -> &'static str { match self { Kind::Flat => "End mill", Kind::Ball => "Ball end mill", Kind::Point => "Chamfer mill 90°", Kind::Drill => "Drill" } }
+    pub fn name(self) -> Said { match self { Kind::Flat => say!("End mill"), Kind::Ball => say!("Ball end mill"), Kind::Point => say!("Chamfer mill 90°"), Kind::Drill => say!("Drill", as "tool") } }
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Tool { pub kind: Kind, /** mm */ pub d: f64, /** So long are its edges, and so deep it may go. */ pub flute: f64, pub teeth: u32 }
@@ -29,7 +30,7 @@ impl Tool {
         Self { kind, d, flute: (flute * 2.0).round() / 2.0, teeth: match kind { Kind::Flat if d >= 3.0 => 3, Kind::Point if d >= 6.0 => 4, _ => 2 } }
     }
     pub fn cutter(&self) -> Cutter { match self.kind { Kind::Flat => Cutter::flat(self.d), Kind::Ball => Cutter::ball(self.d), Kind::Point => Cutter { r: self.d / 2.0, round: 0.0, cone: Some((TIP, 1.0)) }, Kind::Drill => Cutter { r: self.d / 2.0, round: 0.0, cone: Some((0.0, 2.0 * POINT)) } } }
-    pub fn name(&self) -> String { format!("{} {} mm", self.kind.name(), num(self.d, 2)) }
+    pub fn name(&self) -> Said { say!("{} {} mm", self.kind.name(), num(self.d, 2)) }
     /// How it is written down, such as `flat 6 20 3`.
     pub fn id(&self) -> String { format!("{} {} {} {}", self.kind.id(), num(self.d, 3), num(self.flute, 2), self.teeth) }
     pub fn read(s: &str) -> Option<Self> {
@@ -68,16 +69,16 @@ pub struct Stuff {
     pub cool: &'static str, /** Something to know first. */ pub mind: Option<&'static str>,
 }
 pub const STUFFS: [Stuff; 10] = [
-    Stuff { id: "alu", name: "Aluminium", metal: true, speed: 250.0, bite: 0.012, deep: 1.0, force: 800.0, drill: (60.0, 0.02), cool: "Coolant, or air and a little spirit", mind: None },
-    Stuff { id: "brass", name: "Brass, bronze, copper", metal: true, speed: 180.0, bite: 0.011, deep: 0.8, force: 900.0, drill: (45.0, 0.018), cool: "Air is enough for brass, coolant for copper", mind: None },
-    Stuff { id: "steel", name: "Steel", metal: true, speed: 110.0, bite: 0.007, deep: 0.5, force: 2000.0, drill: (25.0, 0.017), cool: "Coolant or air", mind: None },
-    Stuff { id: "inox", name: "Stainless steel", metal: true, speed: 65.0, bite: 0.005, deep: 0.35, force: 2400.0, drill: (12.0, 0.012), cool: "Plenty of coolant", mind: Some("Stainless hardens where the tool rubs. Never let it stand still in the cut") },
-    Stuff { id: "iron", name: "Cast iron", metal: true, speed: 100.0, bite: 0.008, deep: 0.5, force: 1200.0, drill: (22.0, 0.02), cool: "Dry", mind: Some("The dust of cast iron grinds the guides of a machine. Cover them") },
-    Stuff { id: "ti", name: "Titanium", metal: true, speed: 50.0, bite: 0.005, deep: 0.3, force: 1600.0, drill: (10.0, 0.01), cool: "Plenty of coolant", mind: Some("Thin chips of titanium can catch fire, and water makes it worse. Keep sand or a class D extinguisher at hand") },
-    Stuff { id: "plastic", name: "Plastic", metal: false, speed: 250.0, bite: 0.018, deep: 1.0, force: 200.0, drill: (45.0, 0.02), cool: "Air. It melts when the feed is too slow", mind: None },
-    Stuff { id: "wood", name: "Wood", metal: false, speed: 450.0, bite: 0.02, deep: 1.0, force: 80.0, drill: (60.0, 0.03), cool: "Dust collector", mind: None },
-    Stuff { id: "fibre", name: "Carbon or glass fibre", metal: false, speed: 120.0, bite: 0.007, deep: 0.5, force: 400.0, drill: (40.0, 0.01), cool: "Dust collector, or under water", mind: Some("The dust of these fibres harms the lungs and conducts electricity. Wear a mask, and suck it off right at the tool") },
-    Stuff { id: "magnesium", name: "Magnesium", metal: true, speed: 250.0, bite: 0.013, deep: 1.0, force: 500.0, drill: (60.0, 0.02), cool: "Dry with sharp tools, or oil", mind: Some("Chips of magnesium burn, and water makes it worse. Keep sand or a class D extinguisher at hand") },
+    Stuff { id: "alu", name: word!("Aluminium"), metal: true, speed: 250.0, bite: 0.012, deep: 1.0, force: 800.0, drill: (60.0, 0.02), cool: word!("Coolant, or air and a little spirit"), mind: None },
+    Stuff { id: "brass", name: word!("Brass, bronze, copper"), metal: true, speed: 180.0, bite: 0.011, deep: 0.8, force: 900.0, drill: (45.0, 0.018), cool: word!("Air is enough for brass, coolant for copper"), mind: None },
+    Stuff { id: "steel", name: word!("Steel"), metal: true, speed: 110.0, bite: 0.007, deep: 0.5, force: 2000.0, drill: (25.0, 0.017), cool: word!("Coolant or air"), mind: None },
+    Stuff { id: "inox", name: word!("Stainless steel"), metal: true, speed: 65.0, bite: 0.005, deep: 0.35, force: 2400.0, drill: (12.0, 0.012), cool: word!("Plenty of coolant"), mind: Some(word!("Stainless hardens where the tool rubs. Never let it stand still in the cut")) },
+    Stuff { id: "iron", name: word!("Cast iron"), metal: true, speed: 100.0, bite: 0.008, deep: 0.5, force: 1200.0, drill: (22.0, 0.02), cool: word!("Dry"), mind: Some(word!("The dust of cast iron grinds the guides of a machine. Cover them")) },
+    Stuff { id: "ti", name: word!("Titanium"), metal: true, speed: 50.0, bite: 0.005, deep: 0.3, force: 1600.0, drill: (10.0, 0.01), cool: word!("Plenty of coolant"), mind: Some(word!("Thin chips of titanium can catch fire, and water makes it worse. Keep sand or a class D extinguisher at hand")) },
+    Stuff { id: "plastic", name: word!("Plastic"), metal: false, speed: 250.0, bite: 0.018, deep: 1.0, force: 200.0, drill: (45.0, 0.02), cool: word!("Air. It melts when the feed is too slow"), mind: None },
+    Stuff { id: "wood", name: word!("Wood"), metal: false, speed: 450.0, bite: 0.02, deep: 1.0, force: 80.0, drill: (60.0, 0.03), cool: word!("Dust collector"), mind: None },
+    Stuff { id: "fibre", name: word!("Carbon or glass fibre"), metal: false, speed: 120.0, bite: 0.007, deep: 0.5, force: 400.0, drill: (40.0, 0.01), cool: word!("Dust collector, or under water"), mind: Some(word!("The dust of these fibres harms the lungs and conducts electricity. Wear a mask, and suck it off right at the tool")) },
+    Stuff { id: "magnesium", name: word!("Magnesium"), metal: true, speed: 250.0, bite: 0.013, deep: 1.0, force: 500.0, drill: (60.0, 0.02), cool: word!("Dry with sharp tools, or oil"), mind: Some(word!("Chips of magnesium burn, and water makes it worse. Keep sand or a class D extinguisher at hand")) },
 ];
 pub fn stuff(id: &str) -> &'static Stuff { STUFFS.iter().find(|s| s.id == id).unwrap_or(&STUFFS[0]) }
 
@@ -102,15 +103,15 @@ pub struct Machine {
     pub most: f64, pub holder: [f64; 2],
 }
 pub const MACHINES: [Machine; 6] = [
-    Machine { id: "desk", name: "Small desk router, Grbl", short: "Desk router", say: "Such as a 3018", control: Control::Grbl, room: [300.0, 180.0, 45.0], turns: [1000.0, 10_000.0], feed: 1000.0, rapid: 1500.0, power: 0.05, stiff: 0.08, accel: 60.0, change: 240.0, most: 6.0, holder: [17.0, 25.0] },
-    Machine { id: "router", name: "Hobby router, Grbl", short: "Router", say: "A belt or screw driven one with a trim router", control: Control::Grbl, room: [800.0, 800.0, 90.0], turns: [10_000.0, 30_000.0], feed: 3000.0, rapid: 5000.0, power: 0.7, stiff: 0.25, accel: 400.0, change: 180.0, most: 8.0, holder: [22.0, 30.0] },
-    Machine { id: "mach", name: "Bench mill, Mach3 or Mach4", short: "Bench mill", say: "Changes tools by hand", control: Control::Mach, room: [450.0, 200.0, 300.0], turns: [200.0, 6000.0], feed: 1500.0, rapid: 2500.0, power: 1.0, stiff: 0.45, accel: 300.0, change: 120.0, most: 16.0, holder: [40.0, 60.0] },
-    Machine { id: "linux", name: "Mill with LinuxCNC", short: "LinuxCNC mill", say: "Changes tools by hand", control: Control::LinuxCnc, room: [500.0, 300.0, 400.0], turns: [100.0, 8000.0], feed: 3000.0, rapid: 6000.0, power: 2.2, stiff: 0.6, accel: 600.0, change: 120.0, most: 16.0, holder: [40.0, 60.0] },
-    Machine { id: "haas", name: "Machining centre, Haas", short: "Haas", say: "The size of a VF-2", control: Control::Haas, room: [762.0, 406.0, 508.0], turns: [60.0, 8100.0], feed: 12_000.0, rapid: 25_000.0, power: 15.0, stiff: 1.0, accel: 3000.0, change: 8.0, most: 20.0, holder: [50.0, 60.0] },
-    Machine { id: "fanuc", name: "Machining centre, Fanuc", short: "Fanuc centre", say: "Also for most controls that read the same words", control: Control::Fanuc, room: [800.0, 500.0, 500.0], turns: [60.0, 10_000.0], feed: 12_000.0, rapid: 30_000.0, power: 11.0, stiff: 1.0, accel: 3000.0, change: 8.0, most: 20.0, holder: [50.0, 60.0] },
+    Machine { id: "desk", name: word!("Small desk router, Grbl"), short: word!("Desk router"), say: word!("Such as a 3018"), control: Control::Grbl, room: [300.0, 180.0, 45.0], turns: [1000.0, 10_000.0], feed: 1000.0, rapid: 1500.0, power: 0.05, stiff: 0.08, accel: 60.0, change: 240.0, most: 6.0, holder: [17.0, 25.0] },
+    Machine { id: "router", name: word!("Hobby router, Grbl"), short: word!("Router"), say: word!("A belt or screw driven one with a trim router"), control: Control::Grbl, room: [800.0, 800.0, 90.0], turns: [10_000.0, 30_000.0], feed: 3000.0, rapid: 5000.0, power: 0.7, stiff: 0.25, accel: 400.0, change: 180.0, most: 8.0, holder: [22.0, 30.0] },
+    Machine { id: "mach", name: word!("Bench mill, Mach3 or Mach4"), short: word!("Bench mill"), say: word!("Changes tools by hand"), control: Control::Mach, room: [450.0, 200.0, 300.0], turns: [200.0, 6000.0], feed: 1500.0, rapid: 2500.0, power: 1.0, stiff: 0.45, accel: 300.0, change: 120.0, most: 16.0, holder: [40.0, 60.0] },
+    Machine { id: "linux", name: word!("Mill with LinuxCNC"), short: word!("LinuxCNC mill"), say: word!("Changes tools by hand"), control: Control::LinuxCnc, room: [500.0, 300.0, 400.0], turns: [100.0, 8000.0], feed: 3000.0, rapid: 6000.0, power: 2.2, stiff: 0.6, accel: 600.0, change: 120.0, most: 16.0, holder: [40.0, 60.0] },
+    Machine { id: "haas", name: word!("Machining centre, Haas"), short: word!("Haas"), say: word!("The size of a VF-2"), control: Control::Haas, room: [762.0, 406.0, 508.0], turns: [60.0, 8100.0], feed: 12_000.0, rapid: 25_000.0, power: 15.0, stiff: 1.0, accel: 3000.0, change: 8.0, most: 20.0, holder: [50.0, 60.0] },
+    Machine { id: "fanuc", name: word!("Machining centre, Fanuc"), short: word!("Fanuc centre"), say: word!("Also for most controls that read the same words"), control: Control::Fanuc, room: [800.0, 500.0, 500.0], turns: [60.0, 10_000.0], feed: 12_000.0, rapid: 30_000.0, power: 11.0, stiff: 1.0, accel: 3000.0, change: 8.0, most: 20.0, holder: [50.0, 60.0] },
 ];
 /// The seventh stands by itself, as it differs from the one before only in its words.
-pub const SIEMENS: Machine = Machine { id: "siemens", name: "Machining centre, Siemens", short: "Siemens centre", say: "Sinumerik 828D and 840D", control: Control::Siemens, ..MACHINES[5] };
+pub const SIEMENS: Machine = Machine { id: "siemens", name: word!("Machining centre, Siemens"), short: word!("Siemens centre"), say: word!("Sinumerik 828D and 840D"), control: Control::Siemens, ..MACHINES[5] };
 pub fn machines() -> impl Iterator<Item = &'static Machine> { static S: Machine = SIEMENS; MACHINES.iter().chain([&S]) }
 /// The machine with this name in a file, or the usual one.
 pub fn machine(id: &str) -> &'static Machine { machines().find(|m| m.id == id).unwrap_or(&MACHINES[1]) }

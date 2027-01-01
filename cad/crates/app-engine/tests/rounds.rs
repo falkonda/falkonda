@@ -35,7 +35,7 @@ fn fine(p: &Part) -> Built {
     b
 }
 fn sum(f: impl Fn(f64) -> f64) -> f64 { const N: usize = 20000; (0..N).map(|i| f((i as f64 + 0.5) / N as f64)).sum::<f64>() / N as f64 }
-fn why(p: &Part) -> String { let b = built(p); let Is::Fails(f) = &b.steps.last().unwrap().is else { panic!("it works") }; f.why.clone() }
+fn why(p: &Part) -> String { let b = built(p); let Is::Fails(f) = &b.steps.last().unwrap().is else { panic!("it works") }; f.why.english().to_string() }
 
 #[test]
 fn along_an_edge() {

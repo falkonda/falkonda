@@ -1,5 +1,6 @@
 //! Injection moulding: two halves of steel close around the part and open along one line. What they can't let go, what sticks, sinks or stays empty.
-use crate::{About, Fix, Grade, Heat, Look, Point, Verdict, Way, count, mm};
+use crate::{About, Fix, Grade, Heat, Look, Point, Verdict, Way, mm};
+use ecad_say::{Said, Word, say, word};
 use kern_math::Vec3;
 use kern_occt::show::Sits;
 use kern_script::kernel::Bend;
@@ -9,7 +10,7 @@ use kern_script::kernel::Bend;
 pub struct Resin { pub id: &'static str, pub name: &'static str, pub min: f64, pub max: f64 }
 const fn r(id: &'static str, name: &'static str, min: f64, max: f64) -> Resin { Resin { id, name, min, max } }
 /// The walls that Protolabs asks for, looked up on 31 December 2026.
-pub const RESINS: [Resin; 10] = [r("abs", "ABS", 1.14, 3.56), r("pp", "Polypropylene (PP)", 0.89, 3.81), r("pc", "Polycarbonate", 1.02, 3.81), r("pa", "Nylon (PA)", 0.76, 2.92), r("pom", "Acetal (POM)", 0.76, 3.05), r("pe", "Polyethylene (PE)", 0.76, 5.08), r("ps", "Polystyrene (PS)", 0.89, 3.81), r("pbt", "Polyester (PBT)", 0.64, 3.18), r("pmma", "Acrylic (PMMA)", 0.64, 12.7), r("lcp", "LCP", 0.76, 3.05)];
+pub const RESINS: [Resin; 10] = [r("abs", "ABS", 1.14, 3.56), r("pp", word!("Polypropylene (PP)"), 0.89, 3.81), r("pc", word!("Polycarbonate"), 1.02, 3.81), r("pa", word!("Nylon (PA)"), 0.76, 2.92), r("pom", word!("Acetal (POM)"), 0.76, 3.05), r("pe", word!("Polyethylene (PE)"), 0.76, 5.08), r("ps", word!("Polystyrene (PS)"), 0.89, 3.81), r("pbt", word!("Polyester (PBT)"), 0.64, 3.18), r("pmma", word!("Acrylic (PMMA)"), 0.64, 12.7), r("lcp", "LCP", 0.76, 3.05)];
 pub fn resin(id: &str) -> &'static Resin { RESINS.iter().find(|r| r.id == id).unwrap_or(&RESINS[0]) }
 
 /// Less than this on an upright side sticks, in degrees; and what is given to it.
@@ -47,12 +48,12 @@ pub fn mould(l: &mut Look, of: &Resin, pull: Option<Vec3>) -> Verdict {
     let mut v = Verdict::new(Way::Mould, l);
     let up = l.ways[2 * k];
     v.from = vec![up, -up];
-    v.facts.push(("Opens along", name(up)));
+    v.facts.push((say!("Opens along"), Said::measure(name(up))));
 
     // what holds on to the steel
     let mut held = held(l, k);
     let screwed: Vec<usize> = l.threads.iter().filter(|t| t.inside).flat_map(|t| t.faces.clone()).collect();
-    if let Some(t) = l.threads.iter().find(|t| t.inside) { v.points.push(Point::new(Grade::Warn, About::Side, "A thread inside", "The steel in it has to be screwed out of every part, which makes the mould dearer. A brass insert or a screw that cuts its own thread is usual.").faces(screwed.clone()).at(l.faces[t.faces[0]].spot)); }
+    if let Some(t) = l.threads.iter().find(|t| t.inside) { v.points.push(Point::new(Grade::Warn, About::Side, say!("A thread inside"), say!("The steel in it has to be screwed out of every part, which makes the mould dearer. A brass insert or a screw that cuts its own thread is usual.")).faces(screwed.clone()).at(l.faces[t.faces[0]].spot)); }
     for t in 0..held.len() { if held[t] && screwed.contains(&l.face(t)) { held[t] = false; } }
     let faces = l.marked(|t| held[t]);
     let on: Vec<usize> = faces.iter().map(|f| f.0).collect();
@@ -68,13 +69,13 @@ pub fn mould(l: &mut Look, of: &Resin, pull: Option<Vec3>) -> Verdict {
         let bad: Vec<usize> = if stays { let mut b: Vec<usize> = left.iter().map(|t| l.face(*t)).collect(); b.sort_unstable(); b.dedup(); b } else { vec![] };
         let biggest = |f: &[usize]| (0..held.len()).filter(|t| held[*t] && f.contains(&l.face(*t))).max_by(|a, b| l.size[*a].total_cmp(&l.size[*b])).map(|t| l.mid[t]);
         if let (true, Some(at)) = (stays, biggest(&bad)) {
-            v.points.push(Point::new(Grade::Bad, About::Undercut, format!("{} cannot leave the mould", count(bad.len(), "face", "faces")), "Steel would have to stand where the part is in the way, from every side. Open the shape towards one side, or make it of two parts.").faces(bad).at(at));
+            v.points.push(Point::new(Grade::Bad, About::Undercut, say!("{n} face cannot leave the mould|{n} faces cannot leave the mould", n = bad.len()), say!("Steel would have to stand where the part is in the way, from every side. Open the shape towards one side, or make it of two parts.")).faces(bad).at(at));
         }
         if !slides.is_empty() && let Some(at) = biggest(&on) {
-            v.points.push(Point::new(Grade::Warn, About::Side, format!("Undercuts on {} need {}", count(on.len(), "face", "faces"), count(slides.len(), "slide from the side", "slides from the side")), "The two halves alone would tear them off. A slide is a moving piece of steel, which makes the mould dearer. An opening below the undercut often saves it.").faces(on.clone()).at(at));
+            v.points.push(Point::new(Grade::Warn, About::Side, if on.len() == 1 { say!("Undercuts on 1 face need {n} slide from the side|Undercuts on 1 face need {n} slides from the side", n = slides.len()) } else { say!("Undercuts on {faces} faces need {n} slide from the side|Undercuts on {faces} faces need {n} slides from the side", faces = on.len().to_string(), n = slides.len()) }, say!("The two halves alone would tear them off. A slide is a moving piece of steel, which makes the mould dearer. An opening below the undercut often saves it.")).faces(on.clone()).at(at));
             v.from.extend(slides.iter().map(|w| l.ways[*w]));
         }
-    } else { v.points.push(Point::new(Grade::Good, About::Undercut, "Leaves the mould without slides", "")); }
+    } else { v.points.push(Point::new(Grade::Good, About::Undercut, say!("Leaves the mould without slides"), Said::default())); }
 
     // what drags along the steel on its way out
     let lean = LEAST.to_radians().sin();
@@ -89,10 +90,10 @@ pub fn mould(l: &mut Look, of: &Resin, pull: Option<Vec3>) -> Verdict {
             _ => false,
         }
     }).collect();
-    if steep.is_empty() { v.points.push(Point::new(Grade::Good, About::Draft, "Every side leans enough to slide out", "")); }
+    if steep.is_empty() { v.points.push(Point::new(Grade::Good, About::Draft, say!("Every side leans enough to slide out"), Said::default())); }
     else {
         let big = steep.iter().copied().max_by(|a, b| l.area[*a].total_cmp(&l.area[*b])).unwrap_or(0);
-        v.points.push(Point::new(Grade::Warn, About::Draft, format!("{} without draft", count(steep.len(), "side stands upright", "sides stand upright")), "Upright sides scrape along the steel and get scratched when the part is pushed out. 1° to 2° is usual, 3° and more for a rough surface.").faces(steep.clone()).at(l.faces[big].spot).fix(lean_them(l, k, &steep)));
+        v.points.push(Point::new(Grade::Warn, About::Draft, say!("{n} side stands upright without draft|{n} sides stand upright without draft", n = steep.len()), say!("Upright sides scrape along the steel and get scratched when the part is pushed out. 1° to 2° is usual, 3° and more for a rough surface.")).faces(steep.clone()).at(l.faces[big].spot).fix(lean_them(l, k, &steep)));
     }
 
     // walls: too thin to fill, too thick to cool
@@ -101,14 +102,14 @@ pub fn mould(l: &mut Look, of: &Resin, pull: Option<Vec3>) -> Verdict {
     let all: f64 = w.iter().map(|w| w.1).sum();
     let at = |share: f64| { let mut s = 0.0; w.iter().find(|w| { s += w.1; s >= share * all }).map_or(0.0, |w| w.0) };
     let usual = at(0.5);
-    if usual > 0.0 { v.facts.push(("Usual wall", mm(usual))); }
-    v.facts.push(("Wall for this plastic", format!("{} to {}", of.min, mm(of.max))));
+    if usual > 0.0 { v.facts.push((say!("Usual wall"), Said::measure(mm(usual)))); }
+    v.facts.push((say!("Wall for this plastic"), say!("{} to {}", of.min, mm(of.max))));
     if let Some(t) = l.thin && t.t < of.min - 1e-6 {
         // a small part is full before it gets cold: how far the plastic has to flow against how thick it is counts
         // the plastic comes in from the thicker sides, so what counts is the shorter way across
         let across = t.faces.iter().map(|f| { let mut s = [Vec3::X, Vec3::Y, Vec3::Z].map(|d| { let (a, b) = l.reach(&[*f], d); b - a }); s.sort_by(f64::total_cmp); s[1] }).fold(f64::INFINITY, f64::min);
         let grade = if t.t < 0.5 * of.min && across > 50.0 * t.t || t.t < 0.2 && !t.small() { Grade::Bad } else { Grade::Warn };
-        v.points.push(Point::new(grade, About::Wall, format!("A wall is only {} thick", mm(t.t)), format!("{} gets stiff before it has filled a wall thinner than {}.", of.name, mm(of.min))).faces(t.faces.to_vec()).at(t.at).fix(Some(Fix::Wall { faces: t.faces, t: (of.min * 10.0).ceil() / 10.0 })));
+        v.points.push(Point::new(grade, About::Wall, say!("A wall is only {} thick", mm(t.t)), say!("{} gets stiff before it has filled a wall thinner than {}.", Word(of.name), mm(of.min))).faces(t.faces.to_vec()).at(t.at).fix(Some(Fix::Wall { faces: t.faces, t: (of.min * 10.0).ceil() / 10.0 })));
     }
     // half as much again as the usual wall leaves a dent
     let limit = if usual >= of.min { of.max.min(1.6 * usual) } else { of.max };
@@ -127,15 +128,15 @@ pub fn mould(l: &mut Look, of: &Resin, pull: Option<Vec3>) -> Verdict {
         let open = faces.iter().copied().filter(|f| matches!(l.faces[*f].sits, Sits::Plane { n, .. } if n.dot(up).abs() > 0.9999)).max_by(|a, b| l.area[*a].total_cmp(&l.area[*b]));
         let fix = open.filter(|_| block).map(|open| Fix::Shell { open, t: ((of.min + of.max) / 2.0 * 2.0).round() / 2.0 });
         let deep = if block { Grade::Bad } else { Grade::Warn };
-        v.points.push(Point::new(deep, About::Thick, if block { format!("It is solid: up to {} thick", mm(most)) } else { format!("Some places are up to {} thick", mm(most)) }, format!("{} shrinks while it cools. More than {} leaves dents and hollows, and takes minutes in the mould. Hollow it out and stiffen it with ribs.", of.name, mm(limit))).faces(faces).at(l.mid[t]).fix(fix));
-    } else if usual > 0.0 && l.thin.is_none_or(|t| t.t >= of.min) { v.points.push(Point::new(Grade::Good, About::Wall, format!("Walls of about {} suit {}", mm(usual), of.name), "")); }
+        v.points.push(Point::new(deep, About::Thick, if block { say!("It is solid: up to {} thick", mm(most)) } else { say!("Some places are up to {} thick", mm(most)) }, say!("{} shrinks while it cools. More than {} leaves dents and hollows, and takes minutes in the mould. Hollow it out and stiffen it with ribs.", Word(of.name), mm(limit))).faces(faces).at(l.mid[t]).fix(fix));
+    } else if usual > 0.0 && l.thin.is_none_or(|t| t.t >= of.min) { v.points.push(Point::new(Grade::Good, About::Wall, say!("Walls of about {} suit {}", mm(usual), Word(of.name)), Said::default())); }
 
     // corners inside, where the stress gathers
     let sharp: Vec<usize> = l.edges.iter().enumerate().filter(|(_, e)| e.bend == Bend::Concave && e.len > 1.0 && e.faces[0] != e.faces[1] && !e.faces.iter().any(|f| l.thread(*f))).map(|e| e.0).collect();
     if !sharp.is_empty() {
         let r = ((usual.min(of.max) * 0.5 * 10.0).round() / 10.0).max(0.3);
         let at = l.edges[sharp[0]].mid;
-        v.points.push(Point::new(Grade::Warn, About::Corner, format!("{} inside", count(sharp.len(), "sharp corner", "sharp corners")), "Plastic flows badly around them, and the part breaks there first. Half a wall as radius is enough.").edges(sharp.clone()).at(at).fix(Some(Fix::Fillet { edges: sharp, r })));
+        v.points.push(Point::new(Grade::Warn, About::Corner, say!("{n} sharp corner inside|{n} sharp corners inside", n = sharp.len()), say!("Plastic flows badly around them, and the part breaks there first. Half a wall as radius is enough.")).edges(sharp.clone()).at(at).fix(Some(Fix::Fillet { edges: sharp, r })));
     }
     v.close(l)
 }

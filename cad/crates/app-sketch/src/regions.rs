@@ -9,7 +9,6 @@ use kern_math::{Point2, Vec2};
 use std::cmp::Reverse;
 use std::collections::HashMap;
 use std::f64::consts::{FRAC_PI_2, TAU};
-use std::fmt;
 
 /// One piece of an outline and what it was drawn with.
 #[derive(Clone, Debug, PartialEq)]
@@ -41,7 +40,7 @@ pub struct Region {
     pub ents: Vec<EntityId>,
 }
 
-/// A place where an outline is still open. Reads `The outline is open here.`
+/// A place where an outline is still open.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Gap {
     /// The end that meets nothing.
@@ -57,7 +56,6 @@ pub struct Gap {
     pub ents: Vec<EntityId>,
 }
 
-impl fmt::Display for Gap { fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result { f.write_str("The outline is open here.") } }
 
 /// The closed areas of a sketch, and its open places.
 #[derive(Clone, Debug)]

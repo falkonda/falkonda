@@ -109,9 +109,9 @@ fn a_newer_board_is_told_in_words() {
     assert_eq!((new.things[0].no, new.things.last().unwrap().no), (5, 10));
     let c = Set::of(&Case::default(), &Values::default()).unwrap();
     let d = changes(&old, &new, &c);
-    let say: Vec<String> = d.board.iter().map(|c| format!("{} {}", c.name, c.say)).collect();
+    let say: Vec<String> = d.board.iter().map(|c| format!("{} {}", c.name.english(), c.say.english())).collect();
     assert_eq!(say, ["USB-C J1 moved 3 mm to the right", "Part C1 is 4 mm taller", "Part U9 is new", "Part D1 is gone"]);
-    let say: Vec<String> = d.case.iter().map(|c| format!("{} {}", c.name, c.say)).collect();
+    let say: Vec<String> = d.case.iter().map(|c| format!("{} {}", c.name.english(), c.say.english())).collect();
     assert_eq!(say, ["Height 31.1 mm, was 27.1 mm", "Opening new or in another place for J1", "Openings 1 closed, their part is gone", "Screws M3 × 30, were M3 × 25"]);
     // the same board somewhere else in the drawing is the same board
     let mut far = board();
@@ -135,7 +135,7 @@ fn nothing_opens_above_live_parts() {
     let m = fit(&c);
     let say = |m: &Fit| m.checks[0].say.clone();
     assert!(!c.lights && !c.drive && m.checks[0].level == Level::Warn && m.checks[0].name.contains("mains"));
-    assert!(say(&m).contains("opening at J1") && !say(&m).contains("lid") && say(&m).contains("qualified"), "{}", say(&m));
+    assert!(say(&m).contains("opening at J1") && !say(&m).contains("lid") && say(&m).contains("qualified"), "{:?}", say(&m));
     // somebody can still ask for it, but never over the screws that are live
     let c = Case { lights: true, drive: true, ..c };
     let m = fit(&c);
@@ -143,7 +143,7 @@ fn nothing_opens_above_live_parts() {
 }
 
 /// What the case asks of the sample board.
-fn asks(f: impl Fn(&mut Case)) -> Result<Order, String> {
+fn asks(f: impl Fn(&mut Case)) -> Result<Order, Said> {
     let mut c = Case { board: board().into(), ..Case::default() };
     f(&mut c);
     let s = Set::of(&c, &Values::default()).unwrap();
@@ -172,7 +172,7 @@ fn a_plug_goes_along_its_wall_or_to_another_one() {
     let o = asks(|c| c.own_mut(6).along = Some(20.0.into())).unwrap();
     assert_eq!((o.plugs[0].along, o.plugs[0].by), (Some(37.0), Some(1.0)));
     let o = asks(|c| c.own_mut(5).wall = Some(Look::Back)).unwrap();
-    assert_eq!((o.plugs[0].to, o.plugs[0].along, &o.says[0].1[..]), (Look::Back, None, "USB-C J1 goes to the rear side."));
+    assert_eq!((o.plugs[0].to, o.plugs[0].along, o.says[0].1.english()), (Look::Back, None, "USB-C J1 goes to the rear side."));
 }
 
 #[test]

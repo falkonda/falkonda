@@ -1,5 +1,6 @@
 //! A step that has no match here, as the exact piece that it added or took away. The steps before it stay alive, which they do
 //! not when the whole solid takes their place.
+use ecad_say::{plain, word};
 use super::*;
 use kern_script::kernel::{BoolOp, Ctx};
 
@@ -14,7 +15,7 @@ const BODIES: usize = 24;
 const LOST: Duration = Duration::from_secs(12);
 /// With so many steps before it, all of which are lost with the piece, twice that. Then few are left, so it happens only once.
 const MANY: usize = 12;
-pub(super) const NOTE: &str = "What this step changed, as an exact piece from the file. It stays where it is when the steps before it change.";
+pub(super) const NOTE: &str = word!("What this step changed, as an exact piece from the file. It stays where it is when the steps before it change.");
 
 type Shape = kern_occt::Body;
 fn loud(s: impl FnOnce() -> String) { if std::env::var_os("EXCHANGE_LOUD").is_some() { eprintln!("{}", s()); } }
@@ -66,22 +67,26 @@ impl Change {
         out
     }
     fn touch(&self, cx: &Ctx, a: &[usize], b: &[usize]) -> bool { a.iter().any(|a| b.iter().any(|b| meet(cx, &self.own[*a].1, &self.own[*b].1))) }
-    /// Every order in which the pieces can be put in, and the part that comes of it.
-    fn made(&self, engine: &Engine, how: &Order, by: By) -> Vec<(Part, Vec<u32>, Arc<Built>)> {
+    /// Every order in which the pieces can be put in, and the part that comes of it. They come one after the other, as `fits` may be
+    /// content with the first.
+    fn made(&self, engine: &Engine, how: &Order, by: By, mut fits: impl FnMut(&Built) -> bool) -> Option<Try> {
+        self.orders(how, by).into_iter().filter(|w| !w.is_empty()).filter_map(|w| self.put(engine, how, w)).find(|t| fits(&t.2))
+    }
+    fn orders(&self, how: &Order, by: By) -> Vec<Vec<(Vec<Name>, Act)>> {
         if self.own.len().max(self.want.len()) > BODIES { return vec![]; }
         let mut ways: Vec<Vec<(Vec<Name>, Act)>> = vec![vec![]];
         let cx = &Ctx::new(0, how.cancel.clone());
         let groups = self.groups(cx);
         // A body that went somewhere else has nothing to do with the steps before it any more.
-        if groups.iter().any(|g| g.0.is_empty()) && groups.iter().any(|g| g.1.is_empty()) { loud(|| format!("piece of {}: bodies went elsewhere", self.name)); return vec![]; }
+        if groups.iter().any(|g| g.0.is_empty()) && groups.iter().any(|g| g.1.is_empty()) { loud(|| plain!("piece of {}: bodies went elsewhere", self.name)); return vec![]; }
         for (own, want) in groups {
             let names: Vec<Name> = own.iter().map(|i| self.own[*i].0).collect();
             let own: Vec<Shape> = own.iter().map(|i| self.own[*i].1.clone()).collect();
             let mut want: Vec<Shape> = want.iter().map(|j| self.want[*j].clone()).collect();
             let each: Vec<Vec<Act>> = if own.is_empty() { vec![vec![Act::New(want)]] } else if want.is_empty() { vec![vec![Act::Gone]] } else {
-                let Some((less, more)) = (match by { By::Whole => differ(cx, &own, &want), By::Places => apart::differ(cx, &own, &want, false), By::Blocks => apart::differ(cx, &own, &want, true) }) else { loud(|| format!("piece of {}: the solids could not be compared, {by:?}", self.name)); return vec![] };
-                loud(|| format!("piece of {}: {} taken {:.6}, {} added {:.6}, of {:.3}, {} to {}", self.name, less.len(), size(&less), more.len(), size(&more), size(&want), own.len(), want.len()));
-                if less.len() + more.len() > PIECES || size(&own) - size(&less) < REST * size(&own) { return vec![]; }
+                let Some((less, more)) = (match by { By::Whole => differ(cx, &own, &want), By::Places => apart::differ(cx, &own, &want, false), By::Blocks => apart::differ(cx, &own, &want, true) }) else { loud(|| plain!("piece of {}: the solids could not be compared, {by:?}", self.name)); return vec![] };
+                loud(|| plain!("piece of {}: {} taken {:.6}, {} added {:.6}, of {:.3}, {} to {}", self.name, less.len(), size(&less), more.len(), size(&more), size(&want), own.len(), want.len()));
+                if less.len() + more.len() > PIECES || size(&want) - size(&more) < REST * size(&want) { return vec![]; }
                 let some = |a: Act| match &a { Act::Cut(l) | Act::Join(l) | Act::Split(l) if l.is_empty() => vec![], _ => vec![a] };
                 let first = |rest: Vec<Vec<Act>>| -> Vec<Act> { (own.len() > 1).then_some(Act::Merge).into_iter().chain(rest.into_iter().flatten()).collect() };
                 let mut l = vec![];
@@ -109,7 +114,7 @@ impl Change {
                 Some(w)
             }).collect();
         }
-        ways.into_iter().filter(|w| !w.is_empty()).filter_map(|w| self.put(engine, how, w)).collect()
+        ways
     }
     fn put(&self, engine: &Engine, how: &Order, l: Vec<(Vec<Name>, Act)>) -> Option<(Part, Vec<u32>, Arc<Built>)> {
         let mut p = self.part.clone();
@@ -122,10 +127,10 @@ impl Change {
         for (names, act) in l {
             let mut to: Vec<Name> = names.iter().flat_map(|n| became.get(n).cloned().unwrap_or_else(|| vec![*n])).filter(|n| now.contains(n)).collect();
             to.dedup();
-            let (pieces, result, word) = match &act { Act::Cut(l) => (&l[..], Blend::Cut, "Taken by"), Act::Join(l) => (&l[..], Blend::Join, "Added by"), Act::Split(l) => (&l[..], Blend::Cut, "Split off by"), Act::New(l) => (&l[..], Blend::New, "Made by"), Act::Merge => (&[][..], Blend::Join, ""), Act::Gone => (&[][..], Blend::Cut, "") };
+            let (pieces, result, word) = match &act { Act::Cut(l) => (&l[..], Blend::Cut, word!("Taken by")), Act::Join(l) => (&l[..], Blend::Join, word!("Added by")), Act::Split(l) => (&l[..], Blend::Cut, word!("Split off by")), Act::New(l) => (&l[..], Blend::New, word!("Made by")), Act::Merge => (&[][..], Blend::Join, ""), Act::Gone => (&[][..], Blend::Cut, "") };
             let mut with: Vec<Name> = vec![];
             if !pieces.is_empty() {
-                let called: Vec<String> = (1..=pieces.len()).map(|i| format!("Piece {i}")).collect();
+                let called: Vec<String> = (1..=pieces.len()).map(|i| plain!("Piece {i}")).collect();
                 let data = crate::solid::written(&called.iter().map(String::as_str).zip(pieces).collect::<Vec<_>>()).ok()?;
                 let file = p.add(Does::File(st::File { name: format!("{}.step", self.name), data: Arc::new(data), seen: true }));
                 let label = p.free_name(&if result == Blend::New { self.name.clone() } else { format!("{word} {}", self.name) });
@@ -143,8 +148,10 @@ impl Change {
                 if let Some(s) = p.step_mut(id) { s.name = label; }
                 ids.push(id);
             }
+            let begun = std::time::Instant::now();
             let b = Arc::new(engine.build(&p, how)?);
-            if let Some(f) = b.steps.iter().find_map(|s| if let Is::Fails(f) = &s.is { Some(f) } else { None }) { loud(|| format!("piece of {}: {}", self.name, f.why)); return None; }
+            loud(|| format!("piece of {}: {word} {} pieces in {:.1} s", self.name, pieces.len(), begun.elapsed().as_secs_f64()));
+            if let Some(f) = b.steps.iter().find_map(|s| if let Is::Fails(f) = &s.is { Some(f) } else { None }) { loud(|| plain!("piece of {}: {}", self.name, f.why.english())); return None; }
             let after: BTreeSet<Name> = b.bodies.iter().map(|b| b.id).collect();
             if !matches!(act, Act::New(_) | Act::Gone) {
                 let new: Vec<Name> = to.iter().filter(|n| after.contains(n)).chain(after.difference(&now)).copied().collect();
@@ -164,19 +171,21 @@ impl Act {
 
 impl Maker<'_> {
     /// Puts what a step changed in as a piece. `false` if this does not lead to the solids of the file.
-    pub(super) fn piece(&mut self, name: &str, want: &[Solid]) -> bool {
+    pub(super) fn piece(&mut self, name: &str, want: &[Solid]) -> bool { self.piece_by(name, want, false) }
+    /// With `blocks` whole blocks around the places come first. They are larger than what changed there, but quick and firm.
+    pub(super) fn piece_by(&mut self, name: &str, want: &[Solid], blocks: bool) -> bool {
         let begun = self.pace.now();
         // The more steps are lost without it, the longer it is worth to wait. Sketches, planes and solids of the file stay in any case.
         let live = self.part.steps.iter().filter(|s| !matches!(s.does, Does::Sketch(_) | Does::Plane(_) | Does::File(_))).count();
         let lost = if live < MANY { LOST } else { LOST * 2 };
         let most = (match live { 0..=3 => EACH / 2, 4..=7 => EACH * 4 / 3, _ => lost }).min(lost.min(self.most * 2 / 5).saturating_sub(self.lost));
         if self.missing > 0 || most.is_zero() { return false; }
-        let made = self.pieces(name, want, most);
-        loud(|| format!("piece of {name}: {made} after {:.1} of {:.1} s, lost {:.1}", self.pace.since(begun).as_secs_f64(), most.as_secs_f64(), self.lost.as_secs_f64()));
+        let made = self.pieces(name, want, most, blocks);
+        loud(|| plain!("piece of {name}: {made} after {:.1} of {:.1} s, lost {:.1}", self.pace.since(begun).as_secs_f64(), most.as_secs_f64(), self.lost.as_secs_f64()));
         if !made { self.lost += self.pace.since(begun); }
         made
     }
-    fn pieces(&mut self, name: &str, want: &[Solid], most: Duration) -> bool {
+    fn pieces(&mut self, name: &str, want: &[Solid], most: Duration, blocks: bool) -> bool {
         let mut left: Vec<Solid> = want.to_vec();
         let mut own = vec![];
         for b in self.built.bodies.clone() {
@@ -192,14 +201,17 @@ impl Maker<'_> {
         let (ask, asked) = std::sync::mpsc::channel();
         // A large solid takes long as a whole.
         let faces: usize = change.own.iter().map(|b| b.1.parts.faces.len()).sum();
-        let order = if faces > 60 { [By::Places, By::Blocks, By::Whole] } else { [By::Whole, By::Places, By::Blocks] };
-        let run = std::thread::Builder::new().stack_size(16 << 20).spawn(move || { while let Ok(by) = asked.recv() { if how.cancel.is_cancelled() || say.send(change.made(&engine, &how, by)).is_err() { break; } } });
+        let order = if blocks { [By::Blocks, By::Places, By::Whole] } else if faces > 60 { [By::Places, By::Blocks, By::Whole] } else { [By::Whole, By::Places, By::Blocks] };
+        let sums: Vec<Measure> = change.want.iter().filter_map(|w| Measure::of(w).ok()).collect();
+        // Whether the bodies that had to change are there now. All of them are looked at once more in the end.
+        let fits = move |b: &Built| { let there: Vec<Measure> = b.bodies.iter().filter_map(|b| Measure::of(&b.body).ok()).collect(); sums.iter().all(|w| there.iter().any(|m| m.same(w))) };
+        let run = std::thread::Builder::new().stack_size(16 << 20).spawn(move || { while let Ok(by) = asked.recv() { if how.cancel.is_cancelled() || say.send(change.made(&engine, &how, by, &fits)).is_err() { break; } } });
         if run.is_err() { return false; }
         for by in order {
             if ask.send(by).is_err() { break; }
-            let made = match self.pace.hear(&hear, most.saturating_sub(self.pace.since(begun))) { Ok(m) => m, Err(e) => { stop.cancel(); if let std::sync::mpsc::RecvTimeoutError::Timeout = e { loud(|| format!("piece of {name}: takes too long")); } break } };
+            let made = match self.pace.hear(&hear, most.saturating_sub(self.pace.since(begun))) { Ok(m) => m, Err(e) => { stop.cancel(); if let std::sync::mpsc::RecvTimeoutError::Timeout = e { loud(|| plain!("piece of {name}: takes too long")); } break } };
                 for (p, _, b) in made { if self.same(&b, want) { stop.cancel(); self.take(p, b); return true; }
-                loud(|| format!("piece of {name}: another solid: {:?}\n   not {:?}", b.bodies.iter().map(|b| Measure::of(&b.body).ok()).collect::<Vec<_>>(), want.iter().map(|b| Measure::of(&b.body).ok()).collect::<Vec<_>>())); }
+                loud(|| plain!("piece of {name}: another solid: {:?}\n   not {:?}", b.bodies.iter().map(|b| Measure::of(&b.body).ok()).collect::<Vec<_>>(), want.iter().map(|b| Measure::of(&b.body).ok()).collect::<Vec<_>>())); }
         }
         false
     }
@@ -223,8 +235,8 @@ mod tests {
         own.retain(|o| !want.iter().any(|w| m(&o.1).same(&m(w))));
         let change = Change { part, own, want: new, name: "Step".into() };
         let of = |l: &[Shape]| -> Vec<Measure> { l.iter().map(|b| Measure::of(b).unwrap()).collect() };
-        let (want, made) = (of(want), change.made(&engine, &how, By::Whole));
-        assert!(made.iter().any(|m| { let l = of(&m.2.bodies.iter().map(|b| b.body.clone()).collect::<Vec<_>>()); l.len() == want.len() && want.iter().all(|w| l.iter().any(|b| b.same(w))) }), "{} ways, none is right", made.len());
+        let want = of(want);
+        assert!(change.made(&engine, &how, By::Whole, |b| { let l = of(&b.bodies.iter().map(|b| b.body.clone()).collect::<Vec<_>>()); l.len() == want.len() && want.iter().all(|w| l.iter().any(|b| b.same(w))) }).is_some(), "no way is right");
     }
     #[test]
     fn a_body_is_cut_and_grows() { becomes(&[bar(0.0, 50.0)], &[bar(0.0, 40.0)]); becomes(&[bar(0.0, 50.0)], &[bar(10.0, 60.0)]); }

@@ -1,4 +1,5 @@
 //! Texts in a sketch: letters as closed shapes, in a row from a point or along a line or a curve.
+use ecad_say::{Said, say};
 use crate::letters::{self, LINE, Letter};
 use crate::shape::{Shape, extent};
 use app_doc::steps::{Lettering, Num, Stand};
@@ -40,7 +41,7 @@ pub fn regions<'a>(sk: &Sketch, texts: impl IntoIterator<Item = (u32, &'a [Lette
 pub struct Want { pub of: Lettering, pub words: String, pub tall: f64, pub lift: f64, pub shift: f64, pub gap: f64, pub turn: f64 }
 
 impl Want {
-    pub fn new(part: &Part, v: &Values, t: &Lettering) -> Result<Self, String> {
+    pub fn new(part: &Part, v: &Values, t: &Lettering) -> Result<Self, Said> {
         let n = |n: &Num| v.num(n);
         Ok(Self { words: part.say(v, &t.words)?, tall: n(&t.tall)?, lift: n(&t.lift)?, shift: n(&t.shift)?, gap: n(&t.gap)?, turn: n(&t.turn)?, of: t.clone() })
     }
@@ -56,13 +57,13 @@ enum Way {
 }
 
 impl Way {
-    fn of(sk: &Sketch, w: &Want) -> Result<Self, String> {
-        let gone = || "What the text stands on is gone".to_string();
+    fn of(sk: &Sketch, w: &Want) -> Result<Self, Said> {
+        let gone = || say!("What the text stands on is gone");
         let id = EntityId::new(w.of.on);
         if let Some(Entity::Dot { p }) = sk.entity(id) { let (s, c) = w.turn.to_radians().sin_cos(); return Ok(Self::Point(sk.point(p).ok_or_else(gone)?, Vec2::new(c, s))); }
         let piece = sk.piece(id).ok_or_else(gone)?;
         let len = piece.length();
-        if len < 1e-6 { return Err("The line of the text has no length".into()); }
+        if len < 1e-6 { return Err(say!("The line of the text has no length")); }
         let zero = if piece.start().dist(piece.end()) < 1e-9 { upright(&piece, len, w.of.back) } else { match w.of.stand { Stand::Left => 0.0, Stand::Middle => len / 2.0, Stand::Right => len } };
         Ok(Self::Line { piece, len, zero, back: w.of.back })
     }
@@ -114,9 +115,9 @@ fn mirrored(q: &Shape) -> Shape {
 }
 
 /// The letters of a text in their places. Each stands straight, square to the line at its own middle.
-pub fn set(sk: &Sketch, w: &Want) -> Result<Vec<Letter>, String> {
-    if !(w.tall > 1e-3) { return Err("The letters need a height".into()); }
-    if w.of.id >= 1024 { return Err("There are too many texts in this sketch".into()); }
+pub fn set(sk: &Sketch, w: &Want) -> Result<Vec<Letter>, Said> {
+    if !(w.tall > 1e-3) { return Err(say!("The letters need a height")); }
+    if w.of.id >= 1024 { return Err(say!("There are too many texts in this sketch")); }
     let way = Way::of(sk, w)?;
     // laid out on a straight line first, with the foot of the first line at zero
     let up = -letters::base(w.words.lines().count(), 0, w.tall);
@@ -126,7 +127,7 @@ pub fn set(sk: &Sketch, w: &Want) -> Result<Vec<Letter>, String> {
     let (mut out, mut count) = (vec![], 0);
     for mut row in rows {
         let wide = row.iter().map(|l| extent(&l.shapes).1.x).fold(0.0, f64::max) + w.gap * (row.len() - 1) as f64;
-        if let Some(len) = way.round() && wide > len { return Err(format!("The text is longer than its line. Up to {:.1} mm high it fits", (w.tall * len / wide * 10.0).floor() / 10.0)); }
+        if let Some(len) = way.round() && wide > len { return Err(say!("The text is longer than its line. Up to {:.1} mm high it fits", (w.tall * len / wide * 10.0).floor() / 10.0)); }
         let begin = match w.of.stand { Stand::Left => 0.0, Stand::Middle => -wide / 2.0, Stand::Right => -wide };
         let down = LINE * w.tall * row[0].row() as f64;
         for (i, l) in row.iter_mut().enumerate() {

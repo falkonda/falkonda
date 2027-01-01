@@ -1,4 +1,5 @@
 //! The real window. It passes on what the mouse and the keyboard do, shows what `Front` draws, and sleeps when nothing happens.
+use ecad_say::{Said, say};
 use crate::who;
 use crate::app::Want;
 use crate::desktop::Asks;
@@ -40,21 +41,21 @@ const CALM: f64 = 150.0;
 
 /// What Linux has to bring for the keyboard. Without it winit would only panic, with the name of a file that says nothing to most people.
 #[cfg(target_os = "linux")]
-fn keyboard() -> Result<(), String> {
+fn keyboard() -> Result<(), Said> {
     let wayland = std::env::var_os("WAYLAND_DISPLAY").is_some_and(|v| !v.is_empty()) || std::env::var_os("WAYLAND_SOCKET").is_some_and(|v| !v.is_empty());
-    let lacks = |lib: &str, debian: &str| Err(format!("A part of Linux for the keyboard is missing: {lib}.\nOn Ubuntu or Debian: sudo apt install {debian}\nOn Fedora: sudo dnf install {lib}\nThen start it again."));
+    let lacks = |lib: &str, debian: &str| Err(say!("A part of Linux for the keyboard is missing: {lib}.\nOn Ubuntu or Debian: sudo apt install {debian}\nOn Fedora: sudo dnf install {lib}\nThen start it again."));
     if xkbcommon_dl::xkbcommon_option().is_none() { return lacks("libxkbcommon", "libxkbcommon0"); }
     if !wayland && xkbcommon_dl::x11::xkbcommon_x11_option().is_none() { return lacks("libxkbcommon-x11", "libxkbcommon-x11-0"); }
     Ok(())
 }
 
-pub fn open(set: Settings, homes: Homes, power: Power, ready: Box<Ready>) -> Result<(), String> {
+pub fn open(set: Settings, homes: Homes, power: Power, ready: Box<Ready>) -> Result<(), Said> {
     #[cfg(target_os = "linux")]
     keyboard()?;
     let mut l = EventLoop::<News>::with_user_event();
     // it has one of its own
     #[cfg(target_os = "macos")] winit::platform::macos::EventLoopBuilderExtMacOS::with_default_menu(&mut l, false);
-    let l = l.build().map_err(|e| format!("no screen to open a window on: {e}"))?;
+    let l = l.build().map_err(|e| say!("no screen to open a window on: {e}"))?;
     let mail = l.create_proxy();
     #[cfg(target_os = "macos")] crate::mac::attend(mail.clone());
     let q = mail.clone();
@@ -67,7 +68,7 @@ pub fn open(set: Settings, homes: Homes, power: Power, ready: Box<Ready>) -> Res
 /// What is opened first. The window and the graphics are for guests that open windows of their own.
 pub type Ready = dyn FnOnce(Front, Option<(&Arc<Window>, &wgpu::Instance)>) -> Front;
 struct Begin { set: Settings, homes: Homes, power: Power, ready: Box<Ready> }
-struct Program { begin: Option<Begin>, mail: EventLoopProxy<News>, win: Option<Win>, failed: Option<String>, asks: Option<Asks>, /** Opened before there is a window. */ files: Vec<std::path::PathBuf> }
+struct Program { begin: Option<Begin>, mail: EventLoopProxy<News>, win: Option<Win>, failed: Option<Said>, asks: Option<Asks>, /** Opened before there is a window. */ files: Vec<std::path::PathBuf> }
 
 struct Win {
     window: Arc<Window>, instance: wgpu::Instance, surface: wgpu::Surface<'static>, config: wgpu::SurfaceConfiguration, draw: Draw, power: Power, /** What the settings said when the card was chosen last. */ picked: Card,
@@ -143,15 +144,15 @@ impl Program {
     /// A mistake in the program does not take the window with it.
     fn safe(&mut self, l: &ActiveEventLoop, f: impl FnOnce(&mut Win)) {
         let Some(w) = &mut self.win else { return };
-        let Err(p) = guard("in the window", || f(w)) else { return };
+        let Err(p) = guard(say!("in the window"), || f(w)) else { return };
         let now = Instant::now();
         w.falls.retain(|t| now.duration_since(*t) < Duration::from_secs(5));
         w.falls.push(now);
         // again and again: it does not get out of it by itself
         if w.falls.len() > 3 {
-            let _ = guard("while saving at the end", || w.front.app.save_all());
+            let _ = guard(say!("while saving at the end"), || w.front.app.save_all());
             crate::fault::ends();
-            self.failed = Some("something went wrong inside the program".into());
+            self.failed = Some(say!("something went wrong inside the program"));
             l.exit();
             return;
         }
@@ -191,7 +192,7 @@ fn letter(k: PhysicalKey) -> Option<char> {
 fn best(l: &[wgpu::TextureFormat]) -> wgpu::TextureFormat { use wgpu::TextureFormat::*; [Bgra8Unorm, Rgba8Unorm].into_iter().find(|f| l.contains(f)).or(l.first().copied()).unwrap_or(Bgra8Unorm) }
 
 impl Win {
-    fn new(l: &ActiveEventLoop, b: Begin, mail: EventLoopProxy<News>, asks: Option<Asks>) -> Result<Self, String> {
+    fn new(l: &ActiveEventLoop, b: Begin, mail: EventLoopProxy<News>, asks: Option<Asks>) -> Result<Self, Said> {
         let screen = l.primary_monitor().or_else(|| l.available_monitors().next()).map(|m| m.size().to_logical::<f64>(m.scale_factor()));
         let most = screen.map_or((1600.0, 940.0), |s| ((s.width * 0.94).max(800.0), (s.height * 0.88).max(560.0)));
         let mut a = Window::default_attributes().with_title(who().name).with_decorations(false).with_transparent(true).with_inner_size(LogicalSize::new(1600f64.min(most.0), 940f64.min(most.1))).with_min_inner_size(LogicalSize::new(LEAST.0, LEAST.1));
@@ -201,14 +202,14 @@ impl Win {
         #[cfg(target_os = "macos")]
         { use winit::platform::macos::WindowAttributesExtMacOS; a = a.with_decorations(true).with_transparent(false).with_titlebar_transparent(true).with_title_hidden(true).with_fullsize_content_view(true); }
         if b.set.full { a = a.with_maximized(true); }
-        let window = Arc::new(l.create_window(a).map_err(|e| format!("no window: {e}"))?);
+        let window = Arc::new(l.create_window(a).map_err(|e| say!("no window: {e}"))?);
         crate::done("window");
         #[cfg(target_os = "macos")] crate::mac::menu();
         let (power, picked, size, paced) = (b.power, b.set.card, window.inner_size(), on_wayland(&*window));
         let way = Gpu::way(&window);
         // the graphics card and the letters are made ready at the same time
         let (drawn, front) = std::thread::scope(|s| {
-            let card = s.spawn(|| -> Result<_, String> {
+            let card = s.spawn(|| -> Result<_, Said> {
                 let (instance, surface, gpu) = Gpu::for_window(way, &window, power)?;
                 crate::done(&format!("graphics card found: {}", gpu.card.name));
                 let (config, clear) = configure(&gpu, &surface, size, paced);
@@ -219,7 +220,7 @@ impl Win {
             let mut f = Front::new(b.set, b.homes, Box::new(Clip::new(l)));
             crate::done("letters ready");
             if let Ok(f) = &mut f { if let Some(d) = asks { f.app.desktop_asks(d); } let ring = mail.clone(); f.app.guests_ring(Arc::new(move || { let _ = ring.send_event(News::Ready); })); f.app.worker.on_ready(move || { let _ = mail.send_event(News::Ready); }); }
-            (card.join().map_err(|_| "the graphics card gave up".to_string()).and_then(|r| r), f)
+            (card.join().map_err(|_| say!("the graphics card gave up")).and_then(|r| r), f)
         });
         let ((instance, surface, draw, config, clear), mut front) = (drawn?, front?);
         (front.app.card, front.app.card_sleeps) = (card_name(&draw), crate::sleeper::sleeps());
@@ -332,8 +333,8 @@ impl Win {
                 Want::Carry => { let _ = self.window.drag_window(); let _ = self.front.ui.stop(); }
                 Want::Offer => { let (p, k) = (self.front.ui.at, self.front.ui.scale); self.window.show_window_menu(PhysicalPosition::new(p.x * k, p.y * k)); }
                 Want::Again => self.again(),
-                Want::Snap(p) => { let s = Size { w: self.config.width, h: self.config.height }; let px = self.front.picture(&mut self.draw, s); self.front.app.worker.later(move |_| { let r = px.and_then(|px| png(&px, s.w, s.h).ok_or("it cannot be packed".to_string())).and_then(|b| app_doc::file::replace(&p, &b)); move |a: &mut crate::app::App| a.snapped(&p, r) }) }
-                Want::Picture(p) => { match self.front.stage_picture(&mut self.draw) { Ok((s, px)) => self.front.app.worker.later(move |_| { let r = png(&px, s.w, s.h).ok_or("it cannot be packed".to_string()).and_then(|b| app_doc::file::replace(&p, &b)); move |a: &mut crate::app::App| a.exported(&p, r) }), Err(e) => self.front.app.exported(&p, Err(e)) } }
+                Want::Snap(p) => { let s = Size { w: self.config.width, h: self.config.height }; let px = self.front.picture(&mut self.draw, s); self.front.app.worker.later(move |_| { let r = px.and_then(|px| png(&px, s.w, s.h).ok_or(say!("it cannot be packed"))).and_then(|b| app_doc::file::replace(&p, &b)); move |a: &mut crate::app::App| a.snapped(&p, r) }) }
+                Want::Picture(p) => { match self.front.stage_picture(&mut self.draw) { Ok((s, px)) => self.front.app.worker.later(move |_| { let r = png(&px, s.w, s.h).ok_or(say!("it cannot be packed")).and_then(|b| app_doc::file::replace(&p, &b)); move |a: &mut crate::app::App| a.exported(&p, r) }), Err(e) => self.front.app.exported(&p, Err(e)) } }
             }
         }
         let icon = self.edge.filter(|_| !self.front.ui.pressed()).map_or_else(|| icon_of(self.front.cursor()), edge_icon);
@@ -399,6 +400,8 @@ impl Win {
         self.draw.gpu.queue.present(t);
         if !std::mem::replace(&mut self.shown, true) {
             crate::done("first picture");
+            ecad_count::graphics(&self.draw.gpu.card.name);
+            ecad_count::shown();
             if let Some(m) = &mut self.front.app.guests.maker { m.shown(); }
             if let Some(r) = &mut self.front.app.renews.from { r.shown(); }
         }
@@ -422,7 +425,7 @@ impl Win {
         match got {
             Ok(g) if g.card.name == self.draw.gpu.card.name => {
                 self.power = power;
-                if !crate::sleeper::sleeps() { self.front.app.tell("This computer has only one graphics card", None); }
+                if !crate::sleeper::sleeps() { self.front.app.tell(say!("This computer has only one graphics card"), None); }
             }
             Ok(g) => {
                 self.power = power;
@@ -430,23 +433,23 @@ impl Win {
                 (self.draw, self.warm) = (Draw::new(g, c.format), false);
                 (self.config, self.clear) = (c, clear);
                 self.front.fresh_card();
-                let name = if self.draw.gpu.card.kind == "Cpu" { PROCESSOR.into() } else { self.draw.gpu.card.name.clone() };
-                self.front.app.tell(&format!("Now drawn by {name}"), None);
+                let c = &self.draw.gpu.card;
+                self.front.app.tell(if c.kind == "Cpu" { say!("Now drawn by the processor") } else { say!("Now drawn by {}", c.name) }, None);
             }
-            Err(e) if card == Card::Fast => self.front.app.card_needs_restart(&e),
-            Err(e) => self.front.app.tell(&format!("That card cannot be used: {e}"), None),
+            Err(e) if card == Card::Fast => self.front.app.card_needs_restart(e),
+            Err(e) => self.front.app.tell(&say!("That card cannot be used: {e}"), None),
         }
         (self.front.app.card, self.front.app.card_sleeps) = (card_name(&self.draw), crate::sleeper::sleeps());
     }
     /// The card that slept when the program began. The way to the cards that is open knows nothing of it, so a new one is made.
     /// If that leads nowhere, everything stays as it was.
-    fn woken(&mut self, power: Power) -> Result<Gpu, String> {
+    fn woken(&mut self, power: Power) -> Result<Gpu, Said> {
         crate::sleeper::show_all();
         // only one driver at a time may hold the window: a fresh surface lets go of all that the old one had there
         self.surface = self.instance.create_surface(self.window.clone()).map_err(|e| e.to_string())?;
         let new = || {
             let (i, s, g) = Gpu::for_window(Gpu::way(&self.window), &self.window, power)?;
-            if g.card.name == self.draw.gpu.card.name { return Err("the computer does not offer it".to_string()); }
+            if g.card.name == self.draw.gpu.card.name { return Err(say!("the computer does not offer it")); }
             Ok((i, s, g))
         };
         match new() {

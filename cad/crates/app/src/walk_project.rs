@@ -33,7 +33,7 @@ fn a_circle_goes_onto_a_shaft() {
     assert_eq!((d.project().how, d.trails()), (Print::In, 0));
     assert!((d.volume() - PI * (400.0 * 60.0 - 36.0 * 2.0)).abs() < 0.05, "{}", d.volume());
     assert_eq!(d.steps().last().copied(), Some("Engraving"));
-    d.go("step Engraving; key Enter; click Raised; wait 300; key Enter; wait 300");
+    d.go("step Engraving; key Enter; click Embossed; wait 300; key Enter; wait 300");
     assert!((d.volume() - PI * (400.0 * 60.0 + 36.0 * 2.0)).abs() < 0.05, "{}", d.volume());
     // how it was made last is how the next one begins
     assert_eq!(d.app().last.project.how, Print::Out);

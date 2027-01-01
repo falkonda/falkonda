@@ -1,4 +1,5 @@
 //! Finds the outlines of what is dark in a picture.
+use ecad_say::{Said, say};
 use crate::fit::{circle, corners, fit};
 use crate::shape::Shape;
 use crate::{Drawing, Layer, Line, MOST};
@@ -99,8 +100,8 @@ fn hill_of(l: &[&(f64, f64, f64)]) -> Option<[f64; 6]> {
 }
 
 /// The outlines of a picture. One unit is one point of it, and its lower left corner is the origin.
-pub fn outlines(g: &Grey, how: &Dark) -> Result<Drawing, String> {
-    if g.w < 2 || g.h < 2 || g.v.len() != g.w * g.h { return Err("There is nothing in this picture".into()); }
+pub fn outlines(g: &Grey, how: &Dark) -> Result<Drawing, Said> {
+    if g.w < 2 || g.h < 2 || g.v.len() != g.w * g.h { return Err(say!("There is nothing in this picture")); }
     let border = f64::from(how.below.unwrap_or_else(|| g.border())) - 0.5;
     // positive inside; a frame of outside around it, so that every outline closes
     let (w, h) = (g.w + 2, g.h + 2);
@@ -109,8 +110,8 @@ pub fn outlines(g: &Grey, how: &Dark) -> Result<Drawing, String> {
     // what touches the edge of the picture ends there, half a point outside the middle of its last point
     for y in 0..h { for x in 0..w { if x == 0 || y == 0 || x == w - 1 || y == h - 1 { let i = f[y.clamp(1, h - 2) * w + x.clamp(1, w - 2)]; f[y * w + x] = -i.abs(); } } }
     let rows = rings(&f, w, h);
-    if rows.is_empty() { return Err("There is nothing dark on something bright in it. Move the border between them".into()); }
-    let mut d = Drawing { layers: vec![Layer { name: "Outlines".into(), count: 0, shown: true }], ..Default::default() };
+    if rows.is_empty() { return Err(say!("There is nothing dark on something bright in it. Move the border between them")); }
+    let mut d = Drawing { layers: vec![Layer { name: say!("Outlines"), count: 0, shown: true }], ..Default::default() };
     let mut dirt = 0;
     for r in rows {
         let area: f64 = (0..r.len()).map(|i| r[i].cross(r[(i + 1) % r.len()])).sum::<f64>().abs() / 2.0;
@@ -122,10 +123,10 @@ pub fn outlines(g: &Grey, how: &Dark) -> Result<Drawing, String> {
         let [near, far] = [0.2, 0.55].map(|t| { let q = unworn(&p, t * calm); let mut l = fit(&q, true, t * calm); sharp(&mut l, &q, calm); l });
         let l = if weight(&near) <= 1.34 * weight(&far) + 0.5 { near } else { far };
         for shape in l { d.lines.push(Line { shape, layer: 0, help: false, width: None }); }
-        if d.lines.len() > MOST { return Err("There is too much in it. Try a simpler picture, or calmer lines".into()); }
+        if d.lines.len() > MOST { return Err(say!("There is too much in it. Try a simpler picture, or calmer lines")); }
     }
-    if d.lines.is_empty() { return Err("There are only small spots in it".into()); }
-    if dirt > 0 { d.notes.push(if dirt == 1 { "One small spot was left out.".into() } else { format!("{dirt} small spots were left out.") }); }
+    if d.lines.is_empty() { return Err(say!("There are only small spots in it")); }
+    if dirt > 0 { d.notes.push(say!("One small spot was left out.|{dirt} small spots were left out.")); }
     d.layers[0].count = d.lines.len();
     Ok(d)
 }

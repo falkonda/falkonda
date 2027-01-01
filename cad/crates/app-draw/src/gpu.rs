@@ -1,4 +1,5 @@
 //! The graphics card: finding it, and small helpers around it.
+use ecad_say::{Said, say};
 use crate::Size;
 use std::cell::Cell;
 use std::future::Future;
@@ -45,36 +46,36 @@ pub trait Shows: wgpu::WindowHandle + wgpu::wgt::WgpuHasDisplayHandle + Clone + 
 impl<W: wgpu::WindowHandle + wgpu::wgt::WgpuHasDisplayHandle + Clone + 'static> Shows for W {}
 type Found = (wgpu::Instance, Option<wgpu::Surface<'static>>, Gpu);
 
-fn find(instance: &wgpu::Instance, surface: Option<&wgpu::Surface<'_>>, power: Power) -> Result<wgpu::Adapter, String> {
+fn find(instance: &wgpu::Instance, surface: Option<&wgpu::Surface<'_>>, power: Power) -> Result<wgpu::Adapter, Said> {
     let pref = if power == Power::Fast { wgpu::PowerPreference::HighPerformance } else { wgpu::PowerPreference::LowPower };
     let ask = |fallback| wait(instance.request_adapter(&wgpu::RequestAdapterOptions { power_preference: pref, compatible_surface: surface, force_fallback_adapter: fallback, ..Default::default() }));
-    ask(false).or_else(|_| ask(true)).map_err(|e| format!("no graphics card can be used: {e}"))
+    ask(false).or_else(|_| ask(true)).map_err(|e| say!("no graphics card can be used: {e}"))
 }
 
 impl Gpu {
     /// A card for a program without a window.
-    pub fn alone(power: Power) -> Result<Self, String> {
+    pub fn alone(power: Power) -> Result<Self, Said> {
         let way = |b| { let d = wgpu::InstanceDescriptor { backends: b, ..wgpu::InstanceDescriptor::new_without_display_handle() }; Ok((wgpu::Instance::new(d), None)) };
         Self::first(way(backends()), power, way).map(|w| w.2)
     }
 
     /// The usual way to the cards from this window. Windows and macOS only let the thread of the window make it.
-    pub fn way<W: Shows>(window: &W) -> Result<Way, String> { Self::way_by(window, backends()) }
-    fn way_by<W: Shows>(window: &W, b: wgpu::Backends) -> Result<Way, String> {
+    pub fn way<W: Shows>(window: &W) -> Result<Way, Said> { Self::way_by(window, backends()) }
+    fn way_by<W: Shows>(window: &W, b: wgpu::Backends) -> Result<Way, Said> {
         let i = wgpu::Instance::new(wgpu::InstanceDescriptor { backends: b, ..wgpu::InstanceDescriptor::new_with_display_handle(Box::new(window.clone())) });
-        let s = i.create_surface(window.clone()).map_err(|e| format!("nothing can be drawn in the window: {e}"))?;
+        let s = i.create_surface(window.clone()).map_err(|e| say!("nothing can be drawn in the window: {e}"))?;
         Ok((i, Some(s)))
     }
     /// A card for this window, from what [`Gpu::way`] gave, and the way that led to it. Any thread can do this.
-    pub fn for_window<W: Shows>(usual: Result<Way, String>, window: &W, power: Power) -> Result<(wgpu::Instance, wgpu::Surface<'static>, Self), String> {
+    pub fn for_window<W: Shows>(usual: Result<Way, Said>, window: &W, power: Power) -> Result<(wgpu::Instance, wgpu::Surface<'static>, Self), Said> {
         let (i, s, g) = Self::first(usual, power, |b| Self::way_by(window, b))?;
-        Ok((i, s.ok_or("the window is gone")?, g))
+        Ok((i, s.ok_or(say!("the window is gone"))?, g))
     }
 
     /// The usual way first. Cards from before about 2012 only know OpenGL: there Vulkan finds no card at all, or lets the processor draw,
     /// which is far slower. OpenGL is only looked at then, as that takes time and could wake a sleeping card.
-    fn first(usual: Result<Way, String>, power: Power, other: impl Fn(wgpu::Backends) -> Result<Way, String>) -> Result<Found, String> {
-        let look = |way: Result<Way, String>| { let (i, s) = way?; let a = find(&i, s.as_ref(), power)?; let real = a.get_info().device_type != wgpu::DeviceType::Cpu; Ok::<_, String>((i, s, a, real)) };
+    fn first(usual: Result<Way, Said>, power: Power, other: impl Fn(wgpu::Backends) -> Result<Way, Said>) -> Result<Found, Said> {
+        let look = |way: Result<Way, Said>| { let (i, s) = way?; let a = find(&i, s.as_ref(), power)?; let real = a.get_info().device_type != wgpu::DeviceType::Cpu; Ok::<_, Said>((i, s, a, real)) };
         let usual = look(usual);
         // Windows always has DirectX, and lets no other thread make a way to the window
         if cfg!(target_os = "linux") && wgpu::Backends::from_env().is_none() && !matches!(&usual, Ok(u) if u.3) && let Ok((i, s, a, real)) = look(other(wgpu::Backends::GL)) && (real || usual.is_err()) {
@@ -85,10 +86,10 @@ impl Gpu {
     }
 
     /// `surface` is the window it has to be able to draw to.
-    pub fn new(instance: &wgpu::Instance, surface: Option<&wgpu::Surface<'_>>, power: Power) -> Result<Self, String> {
+    pub fn new(instance: &wgpu::Instance, surface: Option<&wgpu::Surface<'_>>, power: Power) -> Result<Self, Said> {
         Self::of(find(instance, surface, power)?)
     }
-    fn of(adapter: wgpu::Adapter) -> Result<Self, String> {
+    fn of(adapter: wgpu::Adapter) -> Result<Self, Said> {
         let info = adapter.get_info();
         // never more than the card has: one with OpenGL 3.3 has no compute shaders, and needs none here
         let have = adapter.limits();
@@ -106,7 +107,7 @@ impl Gpu {
         let t = trouble.clone();
         device.set_device_lost_callback(move |why, _| if why != wgpu::DeviceLostReason::Destroyed { t.lost.store(true, Ordering::SeqCst) });
         let most = std::env::var("CAD_CARD_MB").ok().and_then(|v| v.parse::<u64>().ok()).map_or(u64::MAX, |m| m << 20);
-        let bare = device.limits().max_storage_buffers_per_shader_stage < 2 || !adapter.get_downlevel_capabilities().flags.contains(wgpu::DownlevelFlags::VERTEX_STORAGE);
+        let bare = device.limits().max_storage_buffers_per_shader_stage < 4 || !adapter.get_downlevel_capabilities().flags.contains(wgpu::DownlevelFlags::VERTEX_STORAGE);
         Ok(Self { device, queue, adapter, card, trouble, sent: Cell::new(0), most, held: AtomicU64::new(0), bare })
     }
 
@@ -163,7 +164,7 @@ impl Gpu {
         fresh
     }
 
-    pub(crate) fn read(&self, t: &wgpu::Texture, s: Size) -> Result<Vec<u8>, String> {
+    pub(crate) fn read(&self, t: &wgpu::Texture, s: Size) -> Result<Vec<u8>, Said> {
         let row = (s.w * 4).next_multiple_of(256);
         let b = self.device.create_buffer(&wgpu::BufferDescriptor { label: Some("read"), size: (row * s.h) as u64, usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ, mapped_at_creation: false });
         let mut enc = self.device.create_command_encoder(&Default::default());

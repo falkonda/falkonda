@@ -1,5 +1,6 @@
 //! Sizes of a sketch: every one is a caliper on its own size line. Where they stand is counted in pixels away from what
 //! they measure, so that zooming does not move them.
+use ecad_say::{Said, say};
 use super::flat::{Flat, ahead, bounds, curve, is_line, mid, near_on, polar};
 use crate::kit::fmt;
 use crate::letter;
@@ -13,8 +14,8 @@ pub fn is_size(c: &Constraint) -> bool { c.kind.is_size() && !c.quiet && c.leade
 pub fn sizes(sk: &Sketch) -> impl Iterator<Item = &Constraint> { sk.constraints().iter().filter(|c| is_size(c)) }
 pub fn sign(k: &ConKind) -> &'static str { match k { ConKind::Dia(_) => "⌀", ConKind::Rad(_) => "R", _ => "" } }
 pub fn is_angle(k: &ConKind) -> bool { matches!(k, ConKind::Angle(..)) }
-pub fn kind_name(k: &ConKind) -> &'static str {
-    match k { ConKind::Len(_) => "Length", ConKind::Dist { along: Some(Axis::X), .. } => "Width", ConKind::Dist { along: Some(Axis::Y), .. } => "Height", ConKind::Dia(_) => "Diameter", ConKind::Rad(_) => "Radius", ConKind::Angle(..) => "Angle", _ => "Distance" }
+pub fn kind_name(k: &ConKind) -> Said {
+    match k { ConKind::Len(_) => say!("Length"), ConKind::Dist { along: Some(Axis::X), .. } => say!("Width"), ConKind::Dist { along: Some(Axis::Y), .. } => say!("Height"), ConKind::Dia(_) => say!("Diameter"), ConKind::Rad(_) => say!("Radius"), ConKind::Angle(..) => say!("Angle"), _ => say!("Distance") }
 }
 /// How it is written, for example ⌀72 or 45°.
 pub fn words(k: &ConKind, v: f64) -> String { format!("{}{}{}", sign(k), fmt(v, 3), if is_angle(k) { "°" } else { "" }) }
@@ -181,7 +182,7 @@ pub fn bow(b: &Corner, at: &Put, tw: f32, f: &Flat) -> Item {
 
 /// A size as it stands in the window right now. None while it is too small to be read.
 pub fn item(c: &Constraint, sk: &Sketch, posed: Option<&Sketch>, at: &Put, text: String, f: &Flat) -> Option<Item> {
-    let (q, tw) = (posed.unwrap_or(sk), letter::wide(&text));
+    let (q, tw) = (posed.unwrap_or(sk), letter::wide(Said::measure(text.clone())));
     let mut o = match c.kind {
         ConKind::Dia(e) | ConKind::Rad(e) => { let m = q.point(q.entity(e)?.centre()?)?; rim(m, q.radius(e)?, at, matches!(c.kind, ConKind::Rad(_)), tw, f) }
         ConKind::Angle(a, b) => bow(&corner(q, a, b, value(q, c, posed.is_some()))?, at, tw, f),
@@ -294,7 +295,7 @@ pub fn layout(q: &Ask<'_>) -> (HashMap<ConId, Put>, Option<Put>) {
     let own = |id: ConId| q.own.iter().find(|p| p.size == id.number());
     let usual = Put::default();
     let mut list: Vec<(&Constraint, bool, bool, f64, f64)> = sizes(sk).map(|c| (c, false)).chain(q.would.map(|c| (c, true))).map(|(c, w)| {
-        let half = letter::wide(&words(&c.kind, value(sk, c, false))) as f64 / 2.0;
+        let half = letter::wide(Said::measure(words(&c.kind, value(sk, c, false)))) as f64 / 2.0;
         let l = match c.kind { ConKind::Dia(_) | ConKind::Rad(_) => 1e8, ConKind::Angle(..) => 1.0, _ => span(&c.kind, sk, None, &usual, u).map_or(1.0, |s| s.a.dist(s.b)) };
         (c, w, w || own(c.id).is_none(), half, l)
     }).collect();

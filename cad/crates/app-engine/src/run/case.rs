@@ -1,6 +1,7 @@
 //! Gives a case its shape: a tub with posts, a lid with what presses the board down, and printed buttons. Where all of it
 //! stands is worked out by `app-case`. Every piece has its own number, made from the hole or part of the board it
 //! belongs to, so its faces keep their names when the board changes.
+use ecad_say::say;
 use super::{Made, Run, number};
 use crate::fault::{Do, Fault, Mend};
 use crate::knows::{Knows, mark};
@@ -41,10 +42,10 @@ fn disc(x: f64, y: f64, r: f64) -> Shape { Shape::circle(Point2::new(x, y), 2.0 
 
 impl Run<'_> {
     pub(super) fn case(&mut self, s: &Step, c: &Case) -> Do<()> {
-        let set = Set::of(c, &self.v).map_err(|w| { let f = Fault::new(w.why); match w.works { Some(v) => f.fix(format!("Use {}", super::mm(v)), Mend::Set(At::Step(s.id, w.key), v)), None => f } })?;
+        let set = Set::of(c, &self.v).map_err(|w| { let f = Fault::new(w.why); match w.works { Some(v) => f.fix(say!("Use {}", super::mm(v)), Mend::Set(At::Step(s.id, w.key), v)), None => f } })?;
         let m = Fit::of(&c.board, &set);
         for q in m.checks.iter().filter(|q| q.level != Level::Ok) {
-            let mut f = Fault::new(format!("{}. {}", q.name, q.say));
+            let mut f = Fault::new(q.name.clone().then(q.say.clone(), ". "));
             if let Some([x, y, z]) = q.at { f = f.at(Vec3::new(x, y, z)); }
             if let Some(x) = &q.fix && let [(k, v)] = x.to[..] { f = f.fix(x.say.clone(), Mend::Set(At::Step(s.id, k), v)); }
             self.remark(f);
@@ -122,7 +123,7 @@ impl Run<'_> {
     /// Turned about an upright line. The row goes round half of its section: how far from the line, and how high.
     fn lathe(&mut self, s: &Step, copy: u32, [x, y, z]: [f64; 3], row: &[(f64, f64)]) -> Do<Made> {
         let o = Vec3::new(x, y, z);
-        let Some(frame) = Frame::new(o, -Vec3::Y, Vec3::X) else { return crate::fault::no("The place is not a number") };
+        let Some(frame) = Frame::new(o, -Vec3::Y, Vec3::X) else { return crate::fault::no(say!("The place is not a number")) };
         let p: Vec<Point2> = row.iter().map(|p| Point2::new(p.0, p.1)).collect();
         // the inside of it has to lie to the left of the way round
         let turn: f64 = (0..p.len()).map(|i| p[i].cross(p[(i + 1) % p.len()])).sum();
@@ -144,10 +145,10 @@ impl Run<'_> {
         if out.len() > 1 {
             let mut v = out.into_iter().map(|m| Ok((m.body.mass()?.volume, m))).collect::<Do<Vec<_>>>()?;
             v.sort_by(|a, b| b.0.total_cmp(&a.0));
-            self.remark(Fault::new("A piece of the case would come loose. It is left out."));
+            self.remark(Fault::new(say!("A piece of the case would come loose. It is left out.")));
             out = v.into_iter().map(|m| m.1).collect();
         }
-        out.into_iter().next().ok_or_else(|| Fault::new("Nothing is left of the case").into())
+        out.into_iter().next().ok_or_else(|| Fault::new(say!("Nothing is left of the case")).into())
     }
 
     /// All edges at one height, cut or rounded.

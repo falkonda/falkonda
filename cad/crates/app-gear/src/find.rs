@@ -1,4 +1,5 @@
 //! What two parts are to each other, and the link that ties them like that.
+use ecad_say::{Said, say, word};
 use crate::cam::{Way, lift};
 use crate::teeth::{self, Teeth};
 use crate::view::{Body, Round, View};
@@ -22,9 +23,9 @@ pub struct Offer {
     pub fit: f64,
     pub wheels: Wheels,
     /// Why, in one sentence.
-    pub why: String,
+    pub why: Said,
     /** Something that will not work as it is. */
-    pub warn: Option<String>,
+    pub warn: Option<Said>,
     /// The shapes say so. Without it the numbers are only a beginning.
     pub sure: bool,
 }
@@ -59,10 +60,10 @@ fn looks(v: &View, part: &[Body], (lo, hi): (f64, f64)) -> Vec<Look> { (0..CUTS)
 struct Two { a: f64, b: f64, teeth: Option<(f64, f64)>, /** 1: the second is a ring around the first, -1: the other way round. */ ring: i8, /** How far they are apart, less than nothing if they reach into each other. */ gap: f64, /** Where the teeth stand, for the same height. */ at: Option<(f64, f64)>, tips: (f64, f64), round: bool }
 
 /// Everything two parts can be to each other, the most likely first. An error says what is missing.
-pub fn offers(asm: &Assembly, a: CompId, b: CompId, sa: &[Body], sb: &[Body]) -> Result<Vec<Offer>, String> {
-    let name = |c: CompId| asm.component(c).map_or_else(|| "The ground".to_string(), |c| format!("“{}”", c.name));
-    if a == b { return Err("That is the same part. Point at the one it drives.".into()); }
-    if asm.is_one(a, b) { return Err(format!("{} and {} move as one piece, so neither can drive the other.", name(a), name(b))); }
+pub fn offers(asm: &Assembly, a: CompId, b: CompId, sa: &[Body], sb: &[Body]) -> Result<Vec<Offer>, Said> {
+    let name = |c: CompId| asm.component(c).map_or_else(|| say!("The ground"), |c| say!("“{}”", c.name));
+    if a == b { return Err(say!("That is the same part. Point at the one it drives.")); }
+    if asm.is_one(a, b) { return Err(say!("{} and {} move as one piece, so neither can drive the other.", name(a), name(b))); }
     // a roller goes round on its own pin: what it leans on moves what carries it
     let carried = |c: CompId| asm.axles(c).into_iter().map(|x| x.0).filter(|k| *k != CompId::GROUND && !asm.is_one(*k, a) && !asm.is_one(*k, b)).collect::<Vec<_>>();
     let mut all = vec![];
@@ -72,10 +73,10 @@ pub fn offers(asm: &Assembly, a: CompId, b: CompId, sa: &[Body], sb: &[Body]) ->
     if all.is_empty() {
         let still = |c: CompId| asm.joints_of(c).next().is_none();
         return Err(match (still(a), still(b)) {
-            (true, true) => format!("{} and {} are not held by any joint yet. Give each of them its axle first: press J, then click its hole and the axle.", name(a), name(b)),
-            (true, _) => format!("{} is not held by any joint yet. Give it its axle first: press J, then click its hole and the axle.", name(a)),
-            (_, true) => format!("{} is not held by any joint yet. Give it its axle first: press J, then click its hole and the axle.", name(b)),
-            _ => format!("{} and {} do not turn or slide on something that carries both. Each needs a Revolute or a Slider joint, and those have to meet at one part.", name(a), name(b)),
+            (true, true) => say!("{} and {} are not held by any joint yet. Give each of them its axle first: press J, then click its hole and the axle.", name(a), name(b)),
+            (true, _) => say!("{} is not held by any joint yet. Give it its axle first: press J, then click its hole and the axle.", name(a)),
+            (_, true) => say!("{} is not held by any joint yet. Give it its axle first: press J, then click its hole and the axle.", name(b)),
+            _ => say!("{} and {} do not turn or slide on something that carries both. Each needs a Revolute or a Slider joint, and those have to meet at one part.", name(a), name(b)),
         });
     }
     let mut out: Vec<Offer> = vec![];
@@ -95,7 +96,7 @@ pub fn offers(asm: &Assembly, a: CompId, b: CompId, sa: &[Body], sb: &[Body]) ->
         if let Some(o) = cam(asm, p, sa, sb) { add(o); }
         if !roller && p.a.terms.len() == 1 && let Some(o) = cam(asm, &Pair { a: p.b.clone(), b: p.a.clone() }, sb, sa) { add(o); }
     }
-    if out.is_empty() { return Err(format!("{} and {} pass each other without touching.", name(a), name(b))); }
+    if out.is_empty() { return Err(say!("{} and {} pass each other without touching.", name(a), name(b))); }
     out.sort_by_key(|o| (!o.sure, o.sort));
     Ok(out)
 }
@@ -109,7 +110,7 @@ fn tie(p: &Pair, ratio: f64) -> Couple {
 }
 fn plain(p: &Pair) -> Offer {
     let same = p.a.axis.dot(p.b.axis) >= 0.0 || p.a.unit != p.b.unit;
-    Offer { sort: Sort::Ratio, couple: tie(p, if same { 1.0 } else { -1.0 }), fit: 0.0, wheels: Wheels::default(), why: "Any two numbers can be tied by a ratio.".into(), sure: false, warn: None }
+    Offer { sort: Sort::Ratio, couple: tie(p, if same { 1.0 } else { -1.0 }), fit: 0.0, wheels: Wheels::default(), why: say!("Any two numbers can be tied by a ratio."), sure: false, warn: None }
 }
 
 /// Two that turn: gears, or wheels on a belt.
@@ -151,7 +152,7 @@ fn wheels(p: &Pair, sa: &[Body], sb: &[Body]) -> Vec<Offer> {
     // gears
     let sense = if inside { same } else { -same };
     let mut c = tie(p, sense * na / nb).how(How::Gears { a: na, b: nb, teeth: by, inside });
-    if by { c.name = "Gears".into(); }
+    if by { c.name = word!("Gears").into(); }
     // the middle of a tooth of one has to stand in a gap of the other, where they touch
     let mut fit = 0.0;
     if touch && let Some((ta, tb)) = t.at {
@@ -164,21 +165,21 @@ fn wheels(p: &Pair, sa: &[Body], sb: &[Body]) -> Vec<Offer> {
         fit = go * same * p.b.terms[0].1;
     }
     let ratio = nb / na;
-    let slow = if (ratio - 1.0).abs() < 1e-9 { "both turn equally fast".to_string() } else if ratio > 1.0 { format!("the second turns {} times slower", num(ratio)) } else { format!("the second turns {} times faster", num(1.0 / ratio)) };
+    let slow = if (ratio - 1.0).abs() < 1e-9 { say!("both turn equally fast") } else if ratio > 1.0 { say!("the second turns {} times slower", num(ratio)) } else { say!("the second turns {} times faster", num(1.0 / ratio)) };
     let mut warn = None;
-    let why = match (by, inside) { (true, false) => format!("{} and {} teeth: {slow}, the other way round.", num(na), num(nb)), (true, true) => format!("{} and {} teeth, one inside of the other: {slow}, the same way round.", num(na), num(nb)), _ => format!("Two wheels of {} and {} mm that touch: {slow}.", num(na), num(nb)) };
+    let why = match (by, inside) { (true, false) => say!("{} and {} teeth: {slow}, the other way round.", num(na), num(nb)), (true, true) => say!("{} and {} teeth, one inside of the other: {slow}, the same way round.", num(na), num(nb)), _ => say!("Two wheels of {} and {} mm that touch: {slow}.", num(na), num(nb)) };
     if by && touch {
         // the pitch of both, from the middle of their teeth
         let (ma, mb) = (t.a / na, t.b / nb);
-        if (ma / mb - 1.0).abs() > 0.2 { warn = Some("Their teeth are not of one size, so they cannot run in each other.".to_string()); }
+        if (ma / mb - 1.0).abs() > 0.2 { warn = Some(say!("Their teeth are not of one size, so they cannot run in each other.")); }
     }
     out.push(Offer { sort: Sort::Gears, couple: c, fit, wheels: Wheels { a: 2.0 * t.a, b: 2.0 * t.b }, why, sure: touch && (by || t.round && t.gap > -0.3 * t.a.min(t.b)), warn });
     // a belt
     if !inside {
         let mut c = tie(p, same * na / nb).how(How::Belt { a: na, b: nb, teeth: by, crossed: false });
-        c.name = if by { "Belt or chain".into() } else { "Belt".into() };
+        c.name = if by { word!("Belt or chain").into() } else { word!("Belt").into() };
         let apart = far > t.tips.0 + t.tips.1;
-        out.push(Offer { sort: Sort::Belt, couple: c, fit: 0.0, wheels: Wheels { a: 2.0 * t.tips.0, b: 2.0 * t.tips.1 }, why: if by { format!("Wheels of {} and {} teeth that stand apart: {slow}, the same way round.", num(na), num(nb)) } else { format!("Wheels of {} and {} mm that stand apart: {slow}, the same way round.", num(na), num(nb)) }, sure: apart && t.round, warn: (level && apart && t.gap < 0.15 * t.a.min(t.b)).then(|| format!("They stand only {} mm apart. If they are gears, move them together and choose Gears.", num(t.gap))) });
+        out.push(Offer { sort: Sort::Belt, couple: c, fit: 0.0, wheels: Wheels { a: 2.0 * t.tips.0, b: 2.0 * t.tips.1 }, why: if by { say!("Wheels of {} and {} teeth that stand apart: {slow}, the same way round.", num(na), num(nb)) } else { say!("Wheels of {} and {} mm that stand apart: {slow}, the same way round.", num(na), num(nb)) }, sure: apart && t.round, warn: (level && apart && t.gap < 0.15 * t.a.min(t.b)).then(|| say!("They stand only {} mm apart. If they are gears, move them together and choose Gears.", num(t.gap))) });
     }
     out
 }
@@ -228,7 +229,7 @@ fn crossed(p: &Pair, sa: &[Body], sb: &[Body]) -> Option<Offer> {
     let (va, vb) = (View::new(ca, za, n)?, View::new(cb, zb, n)?);
     let (sizes, axes) = ((va.span(sa)?, vb.span(sb)?), ca.dist(cb));
     let mid = |s: (f64, f64)| (s.0 + s.1) / 2.0;
-    let made = |na: f64, nb: f64, sense: f64, why: String, sure: bool, w: Wheels| { let mut c = tie(p, sense * na / nb).how(How::Gears { a: na, b: nb, teeth: true, inside: false }); c.name = "Gears".into(); Offer { sort: Sort::Gears, couple: c, fit: 0.0, wheels: w, why, sure, warn: None } };
+    let made = |na: f64, nb: f64, sense: f64, why: Said, sure: bool, w: Wheels| { let mut c = tie(p, sense * na / nb).how(How::Gears { a: na, b: nb, teeth: true, inside: false }); c.name = word!("Gears").into(); Offer { sort: Sort::Gears, couple: c, fit: 0.0, wheels: w, why, sure, warn: None } };
     let (ta, tb) = (count(&va, sa), count(&vb, sb));
     let big = |l: &Option<Look>| l.as_ref().map_or(0.0, |l| 2.0 * l.tip);
     let wheels = Wheels { a: big(&ta), b: big(&tb) };
@@ -237,7 +238,7 @@ fn crossed(p: &Pair, sa: &[Body], sb: &[Body]) -> Option<Offer> {
         let (Some(x), Some(y)) = (ta?.teeth, tb?.teeth) else { return None };
         let at = za * mid(sizes.0) + zb * mid(sizes.1);
         let sense = za.cross(at).dot(zb.cross(at)).signum();
-        return Some(made(x.n, y.n, sense, format!("{} and {} teeth on axes that meet: bevel gears.", num(x.n), num(y.n)), true, wheels));
+        return Some(made(x.n, y.n, sense, say!("{} and {} teeth on axes that meet: bevel gears.", num(x.n), num(y.n)), true, wheels));
     }
     // the one that winds pushes the other along its own axis
     let (wa, wb) = (winding(&va, sa), winding(&vb, sb));
@@ -249,22 +250,22 @@ fn crossed(p: &Pair, sa: &[Body], sb: &[Body]) -> Option<Offer> {
     // turned ahead by one degree its thread stands where it stood 1/k further down
     let push = -w.1.signum() * zw.dot(zo.cross(away));
     let (na, nb) = if first { (w.0, wheel.n) } else { (wheel.n, w.0) };
-    let why = if w.0 < 6.0 { format!("A worm with {} and a wheel of {} teeth: {} turns for one.", if w.0 == 1.0 { "one thread".to_string() } else { format!("{} threads", num(w.0)) }, num(wheel.n), num(wheel.n / w.0)) } else { format!("{} and {} teeth on crossed axes.", num(na), num(nb)) };
+    let why = if w.0 == 1.0 { say!("A worm with one thread and a wheel of {} teeth: {} turns for one.", num(wheel.n), num(wheel.n)) } else if w.0 < 6.0 { say!("A worm with {} threads and a wheel of {} teeth: {} turns for one.", num(w.0), num(wheel.n), num(wheel.n / w.0)) } else { say!("{} and {} teeth on crossed axes.", num(na), num(nb)) };
     Some(made(na, nb, push.signum(), why, push.abs() > 1e-9, wheels))
 }
 
 /// One that turns and one that slides.
 fn rack(p: &Pair, sa: &[Body], sb: &[Body]) -> Option<Offer> {
     let (z, go) = (p.a.axis, p.b.axis);
-    let made = |turn: f64, sense: f64, why: String, sure: bool, name: &str, fit: f64, w: Wheels| { let mut c = tie(p, sense * turn / 360.0).how(How::Rack { turn }); c.name = name.into(); Offer { sort: Sort::Rack, couple: c, fit, wheels: w, why, sure, warn: None } };
+    let made = |turn: f64, sense: f64, why: Said, sure: bool, name: &str, fit: f64, w: Wheels| { let mut c = tie(p, sense * turn / 360.0).how(How::Rack { turn }); c.name = name.into(); Offer { sort: Sort::Rack, couple: c, fit, wheels: w, why, sure, warn: None } };
     if z.cross(go).norm() < 1e-3 {
         // a spindle and a nut that is kept from turning
         let v = View::new(p.a.at, z, Vec3::X)?;
         let w = winding(&v, sa).or_else(|| winding(&v, sb));
         return Some(match w.filter(|w| w.1.abs() > 1e-6) {
             // the thread turns by k degrees for each mm, so the nut goes 360/k for a turn, against it
-            Some((_, k, _)) => made(360.0 / k.abs(), -k.signum() * z.dot(go).signum(), format!("A thread that goes {} mm with each turn.", num(360.0 / k.abs())), true, "Lead screw", 0.0, Wheels::default()),
-            None => made(1.0, z.dot(go).signum(), "It slides along the axis of the other one, like a nut on a thread. Say how far it goes with each turn.".into(), false, "Lead screw", 0.0, Wheels::default()),
+            Some((_, k, _)) => made(360.0 / k.abs(), -k.signum() * z.dot(go).signum(), say!("A thread that goes {} mm with each turn.", num(360.0 / k.abs())), true, word!("Lead screw"), 0.0, Wheels::default()),
+            None => made(1.0, z.dot(go).signum(), say!("It slides along the axis of the other one, like a nut on a thread. Say how far it goes with each turn."), false, word!("Lead screw"), 0.0, Wheels::default()),
         });
     }
     // across the axis, in the plane of the wheel
@@ -311,11 +312,11 @@ fn rack(p: &Pair, sa: &[Body], sb: &[Body]) -> Option<Offer> {
                 let miss = pa - pb - 0.5;
                 let fit = (miss - miss.round()) * r.pitch / go.dot(along) * p.b.terms[0].1;
                 let fits = (std::f64::consts::TAU * w.works() / t.n / r.pitch - 1.0).abs() < 0.2;
-                (Offer { warn: (!fits).then(|| "Their teeth are not of one size, so they cannot run in each other.".to_string()), ..made(turn, sense, format!("{} teeth on a rack with {} mm from tooth to tooth: {} mm for each turn.", num(t.n), num(r.pitch), num(turn)), sure_near, "Rack and pinion", if sure_near { fit } else { 0.0 }, Wheels { a: 2.0 * w.works(), b: 0.0 }) }, 0.0)
+                (Offer { warn: (!fits).then(|| say!("Their teeth are not of one size, so they cannot run in each other.")), ..made(turn, sense, say!("{} teeth on a rack with {} mm from tooth to tooth: {} mm for each turn.", num(t.n), num(r.pitch), num(turn)), sure_near, word!("Rack and pinion"), if sure_near { fit } else { 0.0 }, Wheels { a: 2.0 * w.works(), b: 0.0 }) }, 0.0)
             }
             _ => {
                 let turn = std::f64::consts::TAU * w.works();
-                (made(turn, sense, format!("A wheel of {} mm that rolls along: {} mm for each turn.", num(2.0 * w.works()), num(turn)), sure_near && (w.teeth.is_some() || row.is_some() || w.is_round() && off < 0.02 * w.tip), "Rack and pinion", 0.0, Wheels { a: 2.0 * w.works(), b: 0.0 }), 1.0)
+                (made(turn, sense, say!("A wheel of {} mm that rolls along: {} mm for each turn.", num(2.0 * w.works()), num(turn)), sure_near && (w.teeth.is_some() || row.is_some() || w.is_round() && off < 0.02 * w.tip), word!("Rack and pinion"), 0.0, Wheels { a: 2.0 * w.works(), b: 0.0 }), 1.0)
             }
         };
         let bad = bad * w.tip + off;
@@ -372,9 +373,9 @@ fn cam(asm: &Assembly, p: &Pair, sa: &[Body], sb: &[Body]) -> Option<Offer> {
     let values: Vec<f64> = (0..LIFTS).map(|i| stands + sense * go.look(from.1 * (360.0 * i as f64 / LIFTS as f64 - at)).0).collect();
     let (lo, hi) = values.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |s, v| (s.0.min(*v), s.1.max(*v)));
     let mut c = Couple::cam(from.0, to.0, Law::new(values)?);
-    c.name = "Cam".into();
-    let what = if swing { format!("{}°", num(hi - lo)) } else { format!("{} mm", num(hi - lo)) };
+    c.name = word!("Cam").into();
+    let way = num(hi - lo);
     // a wheel in the middle of its axle lifts nothing
     let real = hi - lo > if swing { 0.05 } else { 0.002 * reach.max(0.5) };
-    Some(Offer { sort: Sort::Cam, couple: c, fit: 0.0, wheels: Wheels::default(), why: format!("A cam that {} the other one by {what} with each turn.", if swing { "swings" } else { "lifts" }), sure: real, warn: None })
+    Some(Offer { sort: Sort::Cam, couple: c, fit: 0.0, wheels: Wheels::default(), why: if swing { say!("A cam that swings the other one by {way}° with each turn.") } else { say!("A cam that lifts the other one by {way} mm with each turn.") }, sure: real, warn: None })
 }

@@ -1,4 +1,6 @@
 //! Pictures and films of an assembly: which bodies stand in them, what they are made of, and how the joints move.
+use ecad_say::{Said, say};
+use app_ui::tongue::shown;
 use super::Asm;
 use crate::app::App;
 use crate::kit::*;
@@ -113,7 +115,7 @@ impl App {
 }
 
 /// Which body it is, and whether all like it get the same.
-pub fn body(v: &V<'_>) -> Option<(String, String, Option<El>)> {
+pub fn body(v: &V<'_>) -> Option<(Said, Said, Option<El>)> {
     let (a, t) = (v.a, v.t);
     let (q, p) = (a.asm()?, a.page()?);
     let i = q.shot.filter(|i| *i < q.pieces.len())?;
@@ -121,8 +123,8 @@ pub fn body(v: &V<'_>) -> Option<(String, String, Option<El>)> {
     let f = q.pieces[i].is();
     let name = if f.name.is_empty() { q.name(q.pieces[i].comp) } else { f.name.clone() };
     let one = p.whole;
-    let say = if n < 2 { "The surface goes on this part".into() } else if one { format!("Only this one of {n}") } else { format!("All {n} of them") };
-    let pick = (n > 1).then(|| seg(t, "alike", true, [("All alike", false), ("Only this one", true)].into_iter().map(|(n, k)| (None, n.to_string(), one == k, act(move |a: &mut App| if let Some(p) = &mut a.page { p.whole = k; }))).collect()));
+    let say = if n < 2 { say!("The surface goes on this part") } else if one { say!("Only this one of {n}") } else { say!("All {n} of them") };
+    let pick = (n > 1).then(|| seg(t, "alike", true, [(say!("All alike"), false), (say!("Only this one"), true)].into_iter().map(|(n, k)| (None, n, one == k, act(move |a: &mut App| if let Some(p) = &mut a.page { p.whole = k; }))).collect()));
     Some((name, say, pick))
 }
 
@@ -134,17 +136,17 @@ pub fn joints(v: &V<'_>, s: &Scene, i: usize) -> Option<El> {
     let (all, long) = q.shows();
     let of = |i: usize| q.to_pose(i);
     let same = |a: &[Drive], b: &[Drive]| a.len() == b.len() && !a.is_empty() && a.iter().zip(b).all(|(a, b)| (a.joint, a.value, a.to) == (b.joint, b.value, b.to));
-    let now = if s.drives.is_empty() { "Stand still".to_string() } else if let Some(p) = (0..q.doc.poses.len()).find(|i| same(&s.drives, &of(*i))) { format!("Go to {}", q.doc.poses[p].name) } else if same(&s.drives, &all) { "Show how it moves".into() } else { "Move".into() };
-    let mut e = col().kid(label(t, "The joints")).kid(select(t, "scene-joints", None, &now, 34.0, move |a, k| {
+    let now = if s.drives.is_empty() { say!("Stand still") } else if let Some(p) = (0..q.doc.poses.len()).find(|i| same(&s.drives, &of(*i))) { say!("Go to {}", super::pose_name(&q.doc.poses[p].name)) } else if same(&s.drives, &all) { say!("Show how it moves") } else { say!("Move") };
+    let mut e = col().kid(label(t, say!("The joints"))).kid(select(t, "scene-joints", None, &now, 34.0, move |a, k| {
         let Some(q) = a.asm() else { return };
         let (all, long) = q.shows();
-        let mut l = vec![entry(None, "Stand still", act(|a| a.scene_moves(vec![], None)))];
-        for (i, p) in q.doc.poses.iter().enumerate() { let d = q.to_pose(i); if !d.is_empty() { l.push(entry(None, format!("Go to {}", p.name), act(move |a| a.scene_moves(d.clone(), None)))); } }
-        if !all.is_empty() { l.push(entry(None, "Show how it moves", act(move |a| a.scene_moves(all.clone(), Some(long)))).hint(if q.doc.poses.len() > 1 { "All poses, and back" } else { "There and back" })); }
+        let mut l = vec![entry(None, say!("Stand still"), act(|a| a.scene_moves(vec![], None)))];
+        for (i, p) in q.doc.poses.iter().enumerate() { let d = q.to_pose(i); if !d.is_empty() { l.push(entry(None, say!("Go to {}", super::pose_name(&p.name)), act(move |a| a.scene_moves(d.clone(), None)))); } }
+        if !all.is_empty() { l.push(entry(None, say!("Show how it moves"), act(move |a| a.scene_moves(all.clone(), Some(long)))).hint(if q.doc.poses.len() > 1 { say!("All poses, and back") } else { say!("There and back") })); }
         a.open_menu(To::Key(k), Side::BelowEnd, l);
     }));
-    if q.doc.poses.is_empty() { e = e.kid(para(if long > 0.0 { "More movements: keep poses in the assembly, and they are here too." } else { "Keep poses in the assembly first, then a scene can go from one to the next." }, small(), t.ink3).margin(4.0, 0.0, 0.0, 0.0)); }
-    if let Some((_, why)) = a.page().and_then(|p| p.reel.plan.as_ref()).and_then(|p| p.trouble()).filter(|p| p.0 == i) { e = e.kid(row().align(Put::Start).margin(6.0, 0.0, 0.0, 0.0).kid(note(t, Mood::Warn, &format!("It stands still here. {why}"), vec![]))); }
+    if q.doc.poses.is_empty() { e = e.kid(para(if long > 0.0 { say!("More movements: keep poses in the assembly, and they are here too.") } else { say!("Keep poses in the assembly first, then a scene can go from one to the next.") }, small(), t.ink3).margin(4.0, 0.0, 0.0, 0.0)); }
+    if let Some((_, why)) = a.page().and_then(|p| p.reel.plan.as_ref()).and_then(|p| p.trouble()).filter(|p| p.0 == i) { e = e.kid(row().align(Put::Start).margin(6.0, 0.0, 0.0, 0.0).kid(note(t, Mood::Warn, say!("It stands still here.").then(why.clone(), " "), vec![]))); }
     Some(e)
 }
 impl App {
@@ -165,7 +167,7 @@ impl App {
         let s = a.bounds(None).size();
         let grams_all = a.mass(None).1;
         let (goes, goes_for) = a.shows();
-        Some(Facts { name: w.part.name.clone(), size: if a.pieces.is_empty() { String::new() } else { format!("{} × {} × {} mm", fmt(s.x, 1), fmt(s.y, 1), fmt(s.z, 1)) }, made: if grams_all > 0.0 && a.open(None) == 0 { grams(grams_all) } else { String::new() }, bodies: self.asm_lines().iter().map(|l| l.count).sum(), goes, goes_for })
+        Some(Facts { name: w.part.name.clone(), size: if a.pieces.is_empty() { String::new() } else { shown(&say!("{} × {} × {} mm", fmt(s.x, 1), fmt(s.y, 1), fmt(s.z, 1))) }, made: if grams_all > 0.0 && a.open(None) == 0 { shown(&grams(grams_all)) } else { String::new() }, bodies: self.asm_lines().iter().map(|l| l.count).sum(), goes, goes_for })
     }
 }
 /// The lines around the body that is picked, where they show in the window.

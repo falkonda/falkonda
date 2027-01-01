@@ -163,7 +163,7 @@ fn a_surface_goes_on() {
     d.covers(50.0 * 30.0);
     d.go("step Extended surface; key Enter");
     let name = { let w = d.app().work().unwrap(); w.body_name(w.bodies()[0]) };
-    assert!(d.says(&format!("All edges of {name}")));
+    assert!(d.says(&format!("All edges of {}", name.english())));
     d.hit(25.0, 0.0, 0.0);
     d.covers(45.0 * 20.0);
     assert!(d.says("1 edge"));
@@ -204,7 +204,7 @@ fn a_surface_splits_a_block() {
     d.tool("split").go("wait 300");
     assert!(matches!(d.made(), Does::Split(s) if s.with == Some(skin)), "{:?}", d.made());
     // it ends inside the block, and says what helps
-    assert!(matches!(&d.app().work().unwrap().built.as_ref().unwrap().steps.last().unwrap().is, app_engine::Is::Fails(f) if f.why.contains("ends inside") && d.says(&f.why)));
+    assert!(matches!(&d.app().work().unwrap().built.as_ref().unwrap().steps.last().unwrap().is, app_engine::Is::Fails(f) if f.why.contains("ends inside") && d.says(f.why.english())));
     d.go("key Esc; wait 200");
     d.s.f.app.pick(crate::work::Sel::Body(skin), false);
     d.go("click Let it go on; type 20; key Enter; wait 200");
@@ -289,7 +289,7 @@ fn a_dome_on_a_pipe() {
     d.covers(wall);
     d.tool("patch").hit(10.0, 0.0, 10.0).go("wait 200");
     assert!(d.says("1 edge"));
-    d.go("click Smooth; wait 300");
+    d.go("click Tangent; wait 300");
     let dome = d.flat() - wall;
     assert!((dome - wall).abs() < 0.03 * wall, "{dome} for half a ball of {wall}");
     // the edge between them is smooth now, and still takes the patch back

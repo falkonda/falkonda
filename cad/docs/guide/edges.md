@@ -15,7 +15,7 @@ The form stands. Now it gets its finish: round edges that feel good, thin walls 
 
 - **Smooth** makes light run over the edge without a break, as on a phone.
 - **Variable** gives it another size along the way.
-- It goes on along edges that run into each other smoothly. With **Go on along smooth edges** off, only the edges you clicked are taken. The
+- It goes on along edges that run into each other smoothly. With **Tangent chain** off, only the edges you clicked are taken. The
   same switch is on the card of the chamfer.
 
 **What works best:** the largest radius first, then the smaller ones. If it fails, try a smaller number, or round first and make holes afterwards.

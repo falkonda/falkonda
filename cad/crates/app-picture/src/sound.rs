@@ -1,5 +1,6 @@
 //! Music under a film: an MP3 of the person's own. It goes into the film as it is, so nothing is lost by packing it anew.
 //! How loud it is stands in each of its frames as a number (ISO/IEC 11172-3, 2.4.1.7). That alone is changed, in steps of 1.5 dB.
+use ecad_say::{Said, say};
 use crate::photo::{from_text, to_text};
 pub use app_clip::Pcm;
 use app_doc::pic::{Pic, Sound};
@@ -60,21 +61,21 @@ fn frames(d: &[u8]) -> Option<(Head, Vec<&[u8]>, u32)> {
     (!l.is_empty()).then_some((h, l, early))
 }
 
-pub fn read(file: &Path) -> Result<Sound, String> {
+pub fn read(file: &Path) -> Result<Sound, Said> {
     let name = file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    made(&std::fs::read(file).map_err(|e| e.to_string())?, &name)
+    made(&std::fs::read(file).map_err(|e| Said::name(e.to_string()))?, &name)
 }
 /// The sound in a file, or that of a film. An MP3 stays as it is, everything else becomes one.
-pub fn made(data: &[u8], name: &str) -> Result<Sound, String> {
+pub fn made(data: &[u8], name: &str) -> Result<Sound, Said> {
     let other = matches!(data.get(..4), Some(b"RIFF" | b"fLaC" | b"OggS")) || matches!(data.get(4..8), Some(b"ftyp" | b"moov" | b"mdat" | b"wide" | b"free"));
     if !other && let Some(s) = of_mp3(data, name) { return Ok(s); }
     kept(Pcm::read(data)?, name)
 }
 /// Sound that was recorded or unpacked, for the project.
-pub fn kept(mut p: Pcm, name: &str) -> Result<Sound, String> {
+pub fn kept(mut p: Pcm, name: &str) -> Result<Sound, Said> {
     p.both.truncate((KEPT * f64::from(p.rate)) as usize);
     let long = p.secs();
-    let mut s = of_mp3(&p.mp3(if p.both.iter().all(|s| s[0] == s[1]) { 128 } else { 192 })?, name).ok_or("it cannot be packed")?;
+    let mut s = of_mp3(&p.mp3(if p.both.iter().all(|s| s[0] == s[1]) { 128 } else { 192 })?, name).ok_or(say!("it cannot be packed"))?;
     s.ms = (long * 1000.0).round() as u32;
     Ok(s)
 }
@@ -109,8 +110,8 @@ fn quieter(f: &mut [u8], h: Head, by: [u8; 2]) {
 fn check(d: &[u8]) -> u16 { d.iter().fold(0xffff, |s, b| (0..8).rev().fold(s, |s, i| { let out = (s >> 15) as u8 ^ (b >> i & 1); s << 1 ^ if out == 1 { 0x8005 } else { 0 } })) }
 
 /// Music for a film of `long` seconds, `loud` in percent. Too short a piece begins again; the end goes softly.
-pub fn track(s: &Sound, loud: f64, long: f64) -> Result<Track, String> {
-    let bad = || format!("the music {} is damaged in the project: add it again", s.name);
+pub fn track(s: &Sound, loud: f64, long: f64) -> Result<Track, Said> {
+    let bad = || say!("the music {} is damaged in the project: add it again", s.name);
     let d = from_text(&s.px).ok_or_else(bad)?;
     let (h, l, early) = frames(&d).ok_or_else(bad)?;
     let (rate, per) = (f64::from(h.rate), h.per());
@@ -129,12 +130,12 @@ pub fn track(s: &Sound, loud: f64, long: f64) -> Result<Track, String> {
 }
 
 /// Sound packed for a film, where there is more than music alone.
-pub(crate) fn packed(p: &Pcm, bits: u32) -> Result<Track, String> {
+pub(crate) fn packed(p: &Pcm, bits: u32) -> Result<Track, Said> {
     let a = if p.rate == app_clip::RATE { app_clip::aac(p, bits) } else { app_clip::aac(&p.at_rate(app_clip::RATE), bits) }?;
     Ok(Track { units: a.units, rate: app_clip::RATE, per: 1024, one: false, kind: 0x40, config: a.config, early: a.early })
 }
 /// The sound of a film as its file holds it. Music alone goes in as it is, all else is laid over each other.
-pub fn under(pic: &Pic, scenes: &[Scene], long: f64) -> Result<Option<Track>, String> {
+pub fn under(pic: &Pic, scenes: &[Scene], long: f64) -> Result<Option<Track>, Said> {
     let m = Mix::of(pic, scenes, long);
     if m.pieces.is_empty() { return m.music.map(|(s, loud)| track(&s, loud, long)).transpose(); }
     packed(&m.made(&mut Heard::default())?, 192_000).map(Some)
@@ -152,11 +153,11 @@ pub struct Mix { music: Option<(Arc<Sound>, f64)>, pieces: Vec<Piece>, long: f64
 #[derive(Default)]
 pub struct Heard(Vec<(From, Arc<Pcm>)>);
 impl Heard {
-    fn get(&mut self, f: &From) -> Result<Arc<Pcm>, String> {
+    fn get(&mut self, f: &From) -> Result<Arc<Pcm>, Said> {
         if let Some(k) = self.0.iter().find(|k| k.0 == *f) { return Ok(k.1.clone()); }
         let (name, px) = match f { From::Voice(s) => (&s.name, &s.px), From::Clip(c) => (&c.name, &c.px) };
-        let d = from_text(px).ok_or_else(|| format!("the sound {name} is damaged in the project: add it again"))?;
-        let p = Arc::new(Pcm::read(&d).map_err(|e| format!("{name}: {e}"))?.at_rate(app_clip::RATE));
+        let d = from_text(px).ok_or_else(|| say!("the sound {name} is damaged in the project: add it again"))?;
+        let p = Arc::new(Pcm::read(&d).map_err(|e| say!("{name}: {e}"))?.at_rate(app_clip::RATE));
         self.0.push((f.clone(), p.clone()));
         Ok(p)
     }
@@ -182,7 +183,7 @@ impl Mix {
     }
     pub fn silent(&self) -> bool { self.music.is_none() && self.pieces.is_empty() }
     /// All of it, as it is heard.
-    pub fn made(&self, heard: &mut Heard) -> Result<Pcm, String> {
+    pub fn made(&self, heard: &mut Heard) -> Result<Pcm, Said> {
         let n = (self.long * R).round() as usize;
         let mut lay = [vec![[0f32; 2]; n], vec![[0f32; 2]; n], vec![[0f32; 2]; n]];
         for p in &self.pieces {

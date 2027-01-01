@@ -74,7 +74,15 @@ fn settle<W: Copy + PartialEq>(m: usize, has: &[Option<W>], fits: impl Fn(usize,
 /// What the faces of the file have, for the faces of the solid that was made of them. `has` goes with `faces`.
 pub fn became<W: Copy + PartialEq>(t: &Topology, faces: &[&FaceId], here: &[FaceInfo], size: f64, has: &[Option<W>]) -> Given<W> {
     let points: HashMap<_, _> = t.points.iter().map(|p| (&p.id, p.position())).collect();
-    let corners: HashMap<_, _> = t.vertices.iter().filter_map(|v| Some((&v.id, *points.get(&v.point)?))).collect();
+    // (where the file puts the whole body)
+    let put = faces.first().and_then(|f| {
+        let shell = &t.faces.iter().find(|x| x.id == **f)?.shell;
+        let region = &t.shells.iter().find(|s| s.id == *shell)?.region;
+        let body = &t.regions.iter().find(|r| r.id == *region)?.body;
+        t.bodies.iter().find(|b| b.id == *body)?.transform
+    });
+    let moved = |p: cadmpeg_ir::scalar::FinitePoint3| put.and_then(|m| m.apply_point(p.get())).unwrap_or(p);
+    let corners: HashMap<_, _> = t.vertices.iter().filter_map(|v| Some((&v.id, moved(*points.get(&v.point)?)))).collect();
     let edges: HashMap<_, _> = t.edges.iter().map(|e| (&e.id, e)).collect();
     let uses: HashMap<_, _> = t.coedges.iter().map(|c| (&c.id, &c.edge)).collect();
     let mut loops: HashMap<&FaceId, Vec<_>> = HashMap::new();

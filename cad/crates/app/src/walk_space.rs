@@ -156,9 +156,9 @@ fn a_formula_makes_a_curve() {
     // every ready one can carry what Sweep begins with
     for i in [0, 1, 2, 4, 5] {
         let mut d = Desk::empty("ready");
-        d.go("key Shift W; click Formula; click Examples").go(&format!("click {}", crate::curve::LAWS[i].0));
+        d.go("key Shift W; click Formula; click Examples").go(&format!("click {}", crate::curve::LAWS[i].0.english()));
         d.go("key Enter; key W; key Enter");
-        assert!(d.steps() == ["Formula curve", "Wire"] && d.volume() > 0.0, "{}: {}", crate::curve::LAWS[i].0, d.told());
+        assert!(d.steps() == ["Formula curve", "Wire"] && d.volume() > 0.0, "{}: {}", crate::curve::LAWS[i].0.english(), d.told());
     }
     // it opens again with what was typed
     d.go("step Formula curve; key Enter");
@@ -174,7 +174,7 @@ fn a_formula_shapes_a_plate() {
     d.go("key Enter; key Shift S; key 1; key P");
     let p = d.at(23.0, 0.0);
     d.go(&format!("move {p}"));
-    assert_eq!(d.app().pointer_word().map(|w| w.0).as_deref(), Some("Formula curve"));
+    assert_eq!(d.app().pointer_word().map(|w| String::from(w.0)).as_deref(), Some("Formula curve"));
     d.go(&format!("click {p}"));
     let s = |d: &Desk| { let s = d.app().session().unwrap(); (s.base().entities().len(), s.ties.len(), s.know.state.free, s.know.regions.list.len()) };
     assert_eq!(s(&d), (2, 2, 0, 1), "{}", d.told());
@@ -249,12 +249,12 @@ fn a_curve_where_two_shafts_meet() {
     d.s.f.app.edit(|q| { q.add(pipe(On::Top, 24.0)); q.add(pipe(On::Front, 14.0)); Ok(()) }).unwrap();
     d.go("wait 300; key Home; wait 300; key Esc");
     d.tool("meet");
-    assert_eq!((d.waits(), d.app().work().unwrap().failed()), ("Click a line of a sketch, a face or a plane", 0));
+    assert_eq!((d.waits().as_str(), d.app().work().unwrap().failed()), ("Click a line of a sketch, a face or a plane", 0));
     let round = |d: &Desk, k: usize| { let s = &d.app().work().unwrap().shown[k]; s.solid.faces.iter().zip(&s.seen.faces).find(|f| matches!(f.1.sits, kern_occt::show::Sits::Cylinder { .. })).map(|f| crate::work::Sel::Face(*f.0)).unwrap() };
     let (a, b) = (round(&d, 0), round(&d, 1));
     d.s.f.app.give(&a);
     d.go("wait 100");
-    assert_eq!((d.waits(), d.app().tool().unwrap().slot), ("Click what it meets: a line of a sketch, a face or a plane", Some(crate::tools::Slot::By)));
+    assert_eq!((d.waits().as_str(), d.app().tool().unwrap().slot), ("Click what it meets: a line of a sketch, a face or a plane", Some(crate::tools::Slot::By)));
     d.s.f.app.give(&b);
     d.go("wait 300");
     assert!(d.says("They meet in 2 curves"));
@@ -287,7 +287,7 @@ fn a_bridge_from_end_to_end() {
     let mut d = Desk::empty("bridge");
     two_ends(&mut d);
     d.tool("bridge");
-    assert_eq!((d.waits(), d.app().work().unwrap().failed()), ("Click a line, an edge or a curve near its end", 0));
+    assert_eq!((d.waits().as_str(), d.app().work().unwrap().failed()), ("Click a line, an edge or a curve near its end", 0));
     let q = |d: &Desk| if let Does::Bridge(q) = d.last() { q.clone() } else { panic!("{:?}", d.last()) };
     // near the end it is that end, and the second click goes to the second one by itself
     for (x, y, z) in [(-20.0, 0.0, 0.0), (0.0, 20.0, 30.0)] { d.hit(x, y, z).go("wait 300"); }

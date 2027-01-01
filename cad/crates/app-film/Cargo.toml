@@ -10,6 +10,7 @@ description = "Pictures and films from a PartScript: the words for it, and what 
 workspace = true
 
 [dependencies]
+ecad-say = { workspace = true }
 app-cable = { path = "../app-cable" }
 app-doc = { path = "../app-doc" }
 app-gear = { path = "../app-gear" }

@@ -1,5 +1,6 @@
 //! Reaching: the numbers for which a point of a component is where somebody wants it, and all places it can get to.
 
+use ecad_say::{Said, say};
 use crate::assembly::Assembly;
 use crate::close::{Chance, fine};
 use crate::drag::{around, stops};
@@ -9,7 +10,7 @@ use crate::net::Net;
 use crate::pose::{DEG, Rt};
 use crate::pull::{PLENTY, Pull, Wish};
 use crate::solve::Stand;
-use crate::words::{Refusal, and, cap, num, say};
+use crate::words::{Refusal, and, num, say};
 use kern_math::{Aabb3, Point3, Vec3};
 
 /// Where a point of a component should be, and which way the component should point there.
@@ -45,7 +46,7 @@ pub struct Reached {
     /// The numbers that stand at a limit and hold it back.
     pub stops: Vec<Val>,
     /// What is wrong, in one sentence. Empty if nothing is.
-    pub say: String,
+    pub say: Said,
 }
 
 /// All places a point can get to, found by trying many.
@@ -71,18 +72,18 @@ impl Assembly {
         check_point(aim.to)?;
         let mut dirs = vec![];
         for (own, world) in [aim.along, aim.side].into_iter().flatten() {
-            let (Some(o), Some(w)) = (own.normalized(), world.normalized()) else { return Err(say("A direction to show along has no length.")) };
+            let (Some(o), Some(w)) = (own.normalized(), world.normalized()) else { return Err(say(say!("A direction to show along has no length."))) };
             dirs.push((o, w));
         }
         // the second one only decides about the turn about the first
         if let [(o, w), (p, q)] = &mut dirs[..] {
-            let (Some(a), Some(b)) = ((*p - *o * p.dot(*o)).normalized(), (*q - *w * q.dot(*w)).normalized()) else { return Err(say("Both directions are the same, so the second one says nothing.")) };
+            let (Some(a), Some(b)) = ((*p - *o * p.dot(*o)).normalized(), (*q - *w * q.dot(*w)).normalized()) else { return Err(say(say!("Both directions are the same, so the second one says nothing."))) };
             (*p, *q) = (a, b);
         }
         let m = Mech::new(self, None);
         let mut s = Stand::new(&m);
         if !(s.close(&m, 24) && m.wrong.is_empty()) { return Err(self.why_not()); }
-        let Some((body, rel)) = m.at(c) else { return Err(say(format!("{} takes no part in this.", cap(&self.who(aim.comp))))) };
+        let Some((body, rel)) = m.at(c) else { return Err(say(say!("{} takes no part in this.", self.who(aim.comp).large()))) };
         let (at, root) = (rel.point(aim.point), m.root[body as usize]);
         let dirs: Vec<(Vec3, Vec3)> = dirs.into_iter().map(|(o, w)| (rel.dir(o), w)).collect();
 
@@ -90,7 +91,7 @@ impl Assembly {
         let vars: Vec<u32> = m.chain(m.steps_to(body), |_| true).cols;
         if vars.is_empty() {
             let r = self.judge(&m, &s, body, at, aim.to, &dirs, vec![]);
-            let say = if r.ok { String::new() } else if body == 0 { format!("{} stands on the ground and cannot move.", cap(&self.who(aim.comp))) } else { format!("{} cannot move: all its joints are held.", cap(&self.who(aim.comp))) };
+            let say = if r.ok { Said::default() } else if body == 0 { say!("{} stands on the ground and cannot move.", self.who(aim.comp).large()) } else { say!("{} cannot move: all its joints are held.", self.who(aim.comp).large()) };
             return Ok(Reached { say, ..r });
         }
         let net = around(&m, &vars);
@@ -169,16 +170,17 @@ impl Assembly {
         let x = &s.x[body as usize];
         let tilt = dirs.iter().map(|&(o, w)| { let d = x.dir(o); d.cross(w).norm().atan2(d.dot(w)) }).fold(0.0, f64::max) * DEG;
         let off = x.point(at).dist(to);
-        Reached { ok: off <= 1e-8 * m.size.max(1.0) && tilt <= 1e-6, off, tilt, stops, say: String::new() }
+        Reached { ok: off <= 1e-8 * m.size.max(1.0) && tilt <= 1e-6, off, tilt, stops, say: Said::default() }
     }
-    fn tell_reach(&self, m: &Mech, s: &Stand, aim: &Aim, body: u32, at: Vec3, r: &Reached) -> String {
-        if r.ok { return String::new(); }
-        let limits = if r.stops.is_empty() { String::new() } else { let l: Vec<String> = r.stops.iter().map(|v| self.joint_name(v.joint)).collect(); format!(" {} {}.", cap(&and(&l)), if l.len() == 1 { "is at its limit" } else { "are at their limits" }) };
-        if r.off <= 1e-6 * m.size.max(1.0) { return format!("It gets there, but {} tilts by {}°.{limits}", self.who(aim.comp), num(r.tilt)); }
+    fn tell_reach(&self, m: &Mech, s: &Stand, aim: &Aim, body: u32, at: Vec3, r: &Reached) -> Said {
+        if r.ok { return Said::default(); }
+        let l: Vec<Said> = r.stops.iter().map(|v| self.joint_name(v.joint)).collect();
+        let limits = match l.len() { 0 => Said::default(), 1 => say!("{} is at its limit.", and(&l).large()), _ => say!("{} are at their limits.", and(&l).large()) };
+        if r.off <= 1e-6 * m.size.max(1.0) { return say!("It gets there, but {} tilts by {}°.", self.who(aim.comp), num(r.tilt)).then(limits, " "); }
         // seen from where its chain begins: beyond the end of its reach, or inside
         let first = m.steps_to(body).first().map(|&(e, _)| { let e = &m.edges[e as usize]; s.x[e.a as usize].point(e.fa.t) }).unwrap_or_default();
         let (p, by) = (s.x[body as usize].point(at), num(r.off));
-        if aim.to.dist(first) >= p.dist(first) { format!("Out of reach by {by} mm.{limits}") } else { format!("Too close by {by} mm.{limits}") }
+        if aim.to.dist(first) >= p.dist(first) { say!("Out of reach by {by} mm.").then(limits, " ") } else { say!("Too close by {by} mm.").then(limits, " ") }
     }
     /// A component that hangs on nothing simply goes there, and all that hangs on it goes along.
     fn put_loose(&mut self, m: &Mech, mut s: Stand, body: u32, at: Vec3, to: Vec3, dirs: &[(Vec3, Vec3)]) -> Reached {
@@ -202,7 +204,7 @@ impl Assembly {
         let m = Mech::new(self, None);
         let mut s = Stand::new(&m);
         if !(s.close(&m, 24) && m.wrong.is_empty()) { return Err(self.why_not()); }
-        let Some((body, rel)) = m.at(c) else { return Err(say(format!("{} takes no part in this.", cap(&self.who(comp))))) };
+        let Some((body, rel)) = m.at(c) else { return Err(say(say!("{} takes no part in this.", self.who(comp).large()))) };
         let at = rel.point(point);
         let here = s.x[body as usize].point(at);
         let vars: Vec<u32> = m.chain(m.steps_to(body), |_| true).cols;

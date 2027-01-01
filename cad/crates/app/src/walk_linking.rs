@@ -22,7 +22,7 @@ impl Desk {
         for (i, (n, lines)) in parts.iter().enumerate() {
             if i > 0 { d.go("click plus#1; click Part; wait 300"); }
             d.go("key Ctrl K; type script; key Enter");
-            for l in *lines { d.into_line(); if let crate::script::Answer::Bad(e) = d.line(l) { panic!("{n}: {l}: {e}"); } }
+            for l in *lines { d.into_line(); if let crate::script::Answer::Bad(e) = d.line(l) { panic!("{n}: {l}: {e:?}"); } }
             d.go("key Esc; key Esc"); d.s.f.app.show_script(false); d.go("wait 500");
         }
         d
@@ -350,7 +350,7 @@ fn a_larger_wheel_turns_slower_by_itself() {
     d.go("click 230 22; wait 500");
     d.s.f.app.show_script(true);
     d.go("wait 300").into_line();
-    for l in ["g+=cylinder(d=80,h=8)", "g-=cylinder(d=8,h=8)"] { if let crate::script::Answer::Bad(e) = d.line(l) { panic!("{e}"); } }
+    for l in ["g+=cylinder(d=80,h=8)", "g-=cylinder(d=8,h=8)"] { if let crate::script::Answer::Bad(e) = d.line(l) { panic!("{e:?}"); } }
     d.s.f.app.show_script(false);
     d.go("click Assembly; wait 4000");
     assert!(matches!(d.links()[0].how, How::Belt { b, .. } if (b - 80.0).abs() < 0.05), "{:?}", d.links());
@@ -388,4 +388,56 @@ fn it_says_what_is_missing() {
     let (x, y) = (d.gone(0) - x, d.gone(1) - y);
     assert!(y.abs() > 5.0, "it did not turn: {y}");
     near(y / x, 0.4, 1e-3);
+}
+
+#[test]
+fn planets_in_a_circle_and_a_sun_with_other_teeth() {
+    let mut d = Desk::of_lines("link-planets", &[
+        ("15", &["g=(gear(2,15,gap=0.1)-circle(4)).extrude(8)"]),
+        ("30", &["g=(gear(2,30,gap=0.1)-circle(4)).extrude(8)"]),
+        ("Frame", &["b=box(170,170,6)", "b+=cylinder(d=8,h=10).at(0,0,6)", "b+=cylinder(d=8,h=10).at(45,0,6)"]),
+        ("18", &["g=(gear(2,18,gap=0.1)-circle(4)).extrude(8)"]),
+    ]);
+    let frame = d.app().works.iter().find(|w| w.part.name == "Part 3").unwrap().id;
+    d.s.f.app.go(Some(frame));
+    d.go("wait 500");
+    d.together(3);
+    for (w, x) in [("Project 1", 0.0), ("Part 2", 45.0)] { d.axle((w, [4.0, 0.0, TOP]), ("Part 3", [x + 4.0, 0.0, 16.0])); }
+    let l = d.tie(("Project 1", [9.0, 0.0, TOP]), ("Part 2", [20.0, 0.0, TOP]));
+    let comp = |d: &Desk, n: &str| d.tied_up().doc.mech.components().iter().find(|c| c.name == n).unwrap().id;
+    let (sun, planet) = (comp(&d, "Project 1"), comp(&d, "Part 2"));
+    d.s.f.app.asm_pick(Some(On::Comp(planet)), false);
+    d.go("wait 100; click Pattern; wait 1500; click Circle; wait 1500");
+    let copies = |d: &Desk| -> Vec<_> { d.tied_up().doc.manys[0].copies().map(|c| c.1).collect() };
+    let m = d.tied_up().doc.manys[0].id;
+    d.s.f.app.asm_set(crate::asm::nums::ANum::ManyN(m), 3.0).unwrap();
+    d.s.f.app.settle();
+    d.go("wait 1500");
+    let all: Vec<_> = std::iter::once(planet).chain(copies(&d)).collect();
+    assert_eq!((all.len(), d.links().len()), (3, 3), "{}", d.told());
+    let turned = |d: &Desk| -> Vec<f64> { all.iter().map(|c| { let j = d.tied_up().doc.mech.joints_of(*c).next().unwrap(); j.now() }).collect() };
+    // only the one that was made by hand stands in the list
+    assert!(!d.shows("Gears 2"), "{}", d.told());
+    let was = turned(&d);
+    d.run_to(l, 90.0);
+    let (p, now) = (d.gone(0), turned(&d));
+    for (a, b) in was.iter().zip(&now) { near((b - a).abs(), 45.0, 1e-6); }
+    d.go("wait 1500; key Esc");
+    assert!(d.says("No part runs into another"), "{p}: {}", d.told());
+    d.kept();
+    // a copy's link tells whose it is, and does not go by itself
+    let k = d.links().iter().map(|l| l.id).find(|q| *q != l).unwrap();
+    d.s.f.app.asm_pick(Some(On::Link(k)), false);
+    d.go("wait 200");
+    assert!(d.shows("It follows"), "{}", d.told());
+    d.go("key Del; wait 300");
+    assert_eq!(d.links().len(), 3);
+    // another sun: its teeth are counted anew, for all three
+    d.s.f.app.asm_pick(Some(On::Comp(sun)), false);
+    d.go("wait 100; click Replace; wait 200; click Part 4; wait 5000");
+    let how: Vec<How> = d.links().into_iter().map(|l| l.how).collect();
+    assert_eq!(how, vec![How::Gears { a: 18.0, b: 30.0, teeth: true, inside: false }; 3], "{}", d.told());
+    let was = turned(&d);
+    d.run_to(l, 0.0);
+    for (a, b) in was.iter().zip(&turned(&d)) { near((b - a).abs(), 90.0 * 18.0 / 30.0, 1e-6); }
 }

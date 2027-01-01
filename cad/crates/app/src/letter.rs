@@ -15,7 +15,7 @@ thread_local! { static ALL: Rc<Letters> = Rc::new(Letters::parse(include_str!(".
 
 pub fn all() -> Rc<Letters> { ALL.with(|l| l.clone()) }
 /// Width of a number with the space beside it.
-pub fn wide(s: &str) -> f32 { ALL.with(|l| l.width(s) * HIGH / 10.0 + 2.0 * SIDE).ceil() }
+pub fn wide(s: impl ecad_say::Say) -> f32 { let s = &app_ui::tongue::shown(&s); ALL.with(|l| l.width(s) * HIGH / 10.0 + 2.0 * SIDE).ceil() }
 /// The lines of a text of any height. It begins at a point that is in the middle of its height, or ends there.
 pub fn trace(s: &str, at: Pt, high: f32, ends: bool) -> Vec<Vec<Pt>> {
     let k = high / 10.0;

@@ -46,5 +46,20 @@ pub fn fine_for_all(size: f64, faces: usize) -> Fine {
 /// For a first look at something large, which the finer one follows.
 pub fn rough(f: Fine) -> Fine { let chord = f.chord * 3.0; Fine { chord, turn: 0.35, small: chord } }
 
+/// Shapes for when this body is small in the picture, kept with its mesh, see `app_stage::mesh::Far`. Equal bodies share them.
+pub fn simpler(b: &Body, seen: &Mesh) {
+    let b = b.kin().map_or(b, |k| k.0);
+    let s = seen.bounds.size();
+    let size = s.x.max(s.y).max(s.z);
+    for (k, turn, parts) in [(0, 0.35, 250.0), (1, 0.8, 60.0)] {
+        let fine = Fine { chord: size / parts, turn, small: size / parts / 2.0 };
+        seen.far[k].get_or_init(|| match Seen::new(b, fine) {
+            Ok(Seen { mesh, .. }) if mesh.faces == seen.faces && mesh.edges.len() == seen.edges.len() && mesh.tri.len() * 4 < seen.tri.len() * 3 => Mesh::bare(mesh.v.clone(), mesh.tri.clone(), mesh.faces, mesh.edges.clone()),
+            // nothing is gained: an empty one says that it was tried
+            _ => Mesh::bare(vec![], vec![], 0, vec![]),
+        });
+    }
+}
+
 /// Fine enough for a body of this size: a chord is never seen on a screen that shows all of it.
 pub fn fine_for(size: f64) -> Fine { Fine { chord: (size / 4000.0).clamp(0.002, 0.2), turn: 0.1, small: 0.0 } }

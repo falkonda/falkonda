@@ -125,8 +125,16 @@ fn inside(cx: &Ctx, l: &[Body], b: &Aabb3) -> Option<Vec<Body>> {
     Some(out)
 }
 /// The same with a block that is a little larger, where it does not work with this one.
-fn insides(cx: &Ctx, own: &[Body], want: &[Body], b: &Aabb3) -> Option<(Vec<Body>, Vec<Body>, Aabb3)> {
-    [0.0, 0.0137, 0.0411, 0.0893, 0.171].iter().find_map(|k| { if cx.cancel.is_cancelled() { return None; } let b = b.inflate(k * b.size().norm()); let (x, y) = rayon::join(|| inside(cx, own, &b), || inside(cx, want, &b)); Some((x?, y?, b)) })
+fn insides(cx: &Ctx, own: &[Body], want: &[Body], b: &Aabb3, room: f64) -> Option<(Vec<Body>, Vec<Body>, Aabb3)> {
+    let more = [0.0, 0.0137, 0.0411, 0.0893, 0.171].map(|k| k * b.size().norm());
+    // Beside others there is only room for a little.
+    let more = if more[1] < room { more } else { [0.0, 0.19, 0.37, 0.61, 0.89].map(|k| k * room) };
+    more.iter().filter(|m| **m == 0.0 || **m < room).find_map(|m| { if cx.cancel.is_cancelled() { return None; } let b = b.inflate(*m); let (x, y) = rayon::join(|| inside(cx, own, &b), || inside(cx, want, &b)); Some((x?, y?, b)) })
+}
+/// How much a place may grow until it meets one of the others, if these grow as well.
+fn room(l: &[Aabb3], i: usize) -> f64 {
+    let gap = |a: &Aabb3, b: &Aabb3| (b.min.x - a.max.x).max(a.min.x - b.max.x).max(b.min.y - a.max.y).max(a.min.y - b.max.y).max(b.min.z - a.max.z).max(a.min.z - b.max.z);
+    l.iter().enumerate().filter(|o| o.0 != i).map(|o| 0.49 * gap(&l[i], o.1)).fold(f64::INFINITY, f64::min)
 }
 fn both(cx: &Ctx, a: &[Body], b: &[Body]) -> Option<(Vec<Body>, Vec<Body>)> {
     let one = |a: &[Body], b: &[Body]| -> Option<Vec<Body>> { let mut l = vec![]; for x in a { l.extend(cut(cx, x, b)?); } Some(l) };
@@ -135,23 +143,23 @@ fn both(cx: &Ctx, a: &[Body], b: &[Body]) -> Option<(Vec<Body>, Vec<Body>)> {
     sound(size(a), size(b), &less, &more).then_some((less, more))
 }
 /// The difference in one block. If that fails, in its halves.
-fn within(cx: &Ctx, own: &[Body], want: &[Body], b: Aabb3, deep: usize) -> Option<(Vec<Body>, Vec<Body>)> {
-    if let Some((x, y, _)) = insides(cx, own, want, &b) && let Some(r) = both(cx, &x, &y) { return Some(r); }
+fn within(cx: &Ctx, own: &[Body], want: &[Body], b: Aabb3, room: f64, deep: usize) -> Option<(Vec<Body>, Vec<Body>)> {
+    if let Some((x, y, _)) = insides(cx, own, want, &b, room) && let Some(r) = both(cx, &x, &y) { return Some(r); }
     if deep == 0 { return None; }
     let s = b.size();
     // Not quite in the middle: many parts have a plane of symmetry there.
     let (mut p, mut q) = (b, b);
     let mid = |a: f64, b: f64| a + (b - a) * 0.4871;
     if s.x >= s.y && s.x >= s.z { p.max.x = mid(b.min.x, b.max.x); q.min.x = p.max.x; } else if s.y >= s.z { p.max.y = mid(b.min.y, b.max.y); q.min.y = p.max.y; } else { p.max.z = mid(b.min.z, b.max.z); q.min.z = p.max.z; }
-    let (p, q) = rayon::join(|| within(cx, own, want, p, deep - 1), || within(cx, own, want, q, deep - 1));
+    let (p, q) = rayon::join(|| within(cx, own, want, p, room, deep - 1), || within(cx, own, want, q, room, deep - 1));
     let ((mut a, mut b), (c, d)) = (p?, q?);
     a.extend(c); b.extend(d);
     Some((a, b))
 }
 
 /// Where the kernel cannot tell the two apart, all of the block goes, and what the file has there comes in its place.
-fn swapped(cx: &Ctx, own: &[Body], want: &[Body], b: &Aabb3) -> Option<(Vec<Body>, Vec<Body>, f64)> {
-    let (x, y, b) = insides(cx, own, want, b)?;
+fn swapped(cx: &Ctx, own: &[Body], want: &[Body], b: &Aabb3, room: f64) -> Option<(Vec<Body>, Vec<Body>, f64)> {
+    let (x, y, b) = insides(cx, own, want, b, room)?;
     let block = block(cx, &b)?;
     if std::env::var_os("EXCHANGE_LOUD").is_some() { eprintln!("a block of {:?} is swapped, {:.4} for {:.4}", b.size(), size(&x), size(&y)); }
     Some((vec![block], y, size(&x)))
@@ -162,15 +170,21 @@ pub(super) fn differ(cx: &Ctx, own: &[Body], want: &[Body], swap: bool) -> Optio
     let big = whole.size().norm();
     let (a, b): (Vec<_>, Vec<_>) = (own.iter().map(bits).collect(), want.iter().map(bits).collect());
     let flat = |l: &[Vec<Vec<Bit>>]| l.iter().flatten().flatten().copied().collect::<Vec<Bit>>();
-    let (all_a, all_b) = (Grid::new(flat(&a), big / 60.0), Grid::new(flat(&b), big / 60.0));
+    // The more is drawn, the smaller the cells: a fine pattern would fill a few of them with thousands of bits.
+    let grid = |l: Vec<Bit>| { let step = big / (0.5 * (l.len() as f64).sqrt()).clamp(60.0, 600.0); Grid::new(l, step.max(4.0 * NEAR)) };
+    let (all_a, all_b) = (grid(flat(&a)), grid(flat(&b)));
     let mut places = vec![];
     for (x, e) in own.iter().zip(&a) { places.extend(alone(x, e, &all_b, big / 100.0)?); }
     for (x, e) in want.iter().zip(&b) { places.extend(alone(x, e, &all_a, big / 100.0)?); }
     // Odd numbers, so that the blocks do not end where a face lies.
-    let places = together(places, big * 0.00713 + 0.0137);
-    if std::env::var_os("EXCHANGE_LOUD").is_some() { eprintln!("{} places in {:?}: {:?}", places.len(), whole.size(), places.iter().take(8).map(|p| p.size()).collect::<Vec<_>>()); }
+    let apart = |room: f64| together(places.clone(), room);
+    let volume = |b: &Aabb3| { let s = b.size(); s.x * s.y * s.z };
+    let mut places = apart(big * 0.00713 + 0.0137);
+    // Changes that lie close together all over a body would make one place of it.
+    if places.iter().any(|p| volume(p) > 0.5 * volume(&whole)) { let near = apart(big * 0.00071 + 0.0137); if near.len() > places.len() && near.len() <= PLACES { places = near; } }
+    if std::env::var_os("EXCHANGE_LOUD").is_some() { eprintln!("{} places in {:?}: {:?}", places.len(), whole.size(), places.iter().take(8).map(|p| [p.min.x, p.min.y, p.min.z, p.max.x, p.max.y, p.max.z]).collect::<Vec<_>>()); }
     if places.is_empty() || places.len() > PLACES { return None; }
-    let all: Vec<_> = places.par_iter().map(|p| if swap { None } else { within(cx, own, want, *p, 1) }.map(|(l, m)| { let v = size(&l); (l, m, v) }).or_else(|| swapped(cx, own, want, p))).collect::<Option<_>>()?;
+    let all: Vec<_> = places.par_iter().enumerate().map(|(i, p)| if swap { None } else { within(cx, own, want, *p, room(&places, i), 1) }.map(|(l, m)| { let v = size(&l); (l, m, v) }).or_else(|| swapped(cx, own, want, p, room(&places, i)))).collect::<Option<_>>()?;
     let (mut less, mut more, mut gone) = (vec![], vec![], 0.0);
     for (l, m, v) in all { less.extend(l); more.extend(m); gone += v; }
     let (a, b, m) = (size(own), size(want), size(&more));

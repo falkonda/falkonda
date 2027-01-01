@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 impl Desk {
     pub fn last(&self) -> &Does { &self.app().work().unwrap().part.steps.last().unwrap().does }
-    pub fn waits(&self) -> &'static str { let w = self.app().work().unwrap(); waits(w, w.tool.as_ref().unwrap()) }
+    pub fn waits(&self) -> String { let w = self.app().work().unwrap(); waits(w, w.tool.as_ref().unwrap()).into() }
     #[track_caller]
     fn is(&self, v: f64) { let is = self.volume(); assert!((is - v).abs() < 1e-6 * v, "{is} instead of {v}, said: {}, {:?} {:?}", self.told(), self.last(), self.app().work().unwrap().built.as_ref().unwrap().steps.last().map(|s| &s.is)); }
 }
@@ -68,7 +68,7 @@ fn a_face_gives_way_to_a_plane() {
     d.tool("swap");
     assert_eq!(d.waits(), "Click the face that should give way");
     d.hit(0.0, 0.0, 20.0);
-    assert_eq!((d.waits(), d.app().tool().unwrap().slot), ("Click the new face or a plane", Some(Slot::By)));
+    assert_eq!((d.waits().as_str(), d.app().tool().unwrap().slot), ("Click the new face or a plane", Some(Slot::By)));
     assert_eq!(d.app().work().unwrap().failed(), 0);
     // the same one again takes it back, it cannot take its own place
     d.hit(10.0, 5.0, 20.0);
@@ -237,7 +237,7 @@ fn lines_and_planes_divide_what_is_clicked() {
     assert_eq!(d.waits(), "Click the faces to divide");
     assert_eq!(d.app().work().unwrap().failed(), 0);
     d.hit(0.0, 0.0, 20.0);
-    assert_eq!((d.waits(), d.app().tool().unwrap().slot), ("Click a line of a sketch, a plane, a face or a surface", Some(Slot::By)));
+    assert_eq!((d.waits().as_str(), d.app().tool().unwrap().slot), ("Click a line of a sketch, a plane, a face or a surface", Some(Slot::By)));
     d.s.f.app.give(&crate::work::Sel::Plane(On::Right));
     d.go("wait 300; key Enter; wait 300");
     assert_eq!(parts(&d).len(), 2);

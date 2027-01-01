@@ -3,6 +3,7 @@
 //! Each small step first goes where the slopes point, so it runs straight through places where two ways cross, like a parallelogram
 //! that is flat. Where the slopes alone do not tell which way is meant, it goes on as it came.
 
+use ecad_say::say;
 use crate::assembly::Assembly;
 use crate::close::fine;
 use crate::dense;
@@ -12,7 +13,7 @@ use crate::mech::{Mech, NONE, State};
 use crate::model::{NO_VALUE, Val};
 use crate::net::Net;
 use crate::solve::{Solved, Stand};
-use crate::words::{Refusal, cap, say};
+use crate::words::{Refusal, say};
 
 /// How far the numbers of a joint went the last time something moved. It is no part of what a joint is, so all of them are alike.
 #[derive(Clone, Copy, Debug, Default)]
@@ -34,7 +35,7 @@ impl Lead {
         for v in vals {
             if let Some(why) = a.asleep(v.joint) { return Err(why); }
             let Some((d, f)) = m.dof(a, *v) else { return Err(say(NO_VALUE)) };
-            if d.var == NONE { return Err(Refusal { joints: vec![v.joint], ..say(format!("{} cannot move: other numbers that are held decide where it stands.", cap(&a.joint_name(v.joint)))) }); }
+            if d.var == NONE { return Err(Refusal { joints: vec![v.joint], ..say(say!("{} cannot move: other numbers that are held decide where it stands.", a.joint_name(v.joint).large())) }); }
             vars.push((d.var, d.s, d.o, f));
         }
         let mut groups: Vec<u32> = vars.iter().map(|v| m.vars[v.0 as usize].group).filter(|g| *g != NONE).collect();

@@ -58,7 +58,7 @@ fn compare(seed: u32, count: u32) {
         else if l.starts_with("sketch ") {
             let mut t = String::from(l);
             for l in lines.by_ref() { t += "\n"; t += l; if l == "end" { break; } }
-            b.s = Sketch::from_text(&t).unwrap_or_else(|e| panic!("{case}: {e}\n{t}"));
+            b.s = Sketch::from_text(&t).unwrap_or_else(|e| panic!("{case}: {e:?}\n{t}"));
             assert_eq!(Sketch::from_text(&b.s.to_text()).as_ref(), Ok(&b.s));
         } else if let Some(q) = l.strip_prefix("? ") {
             let mut a = vec![];
@@ -140,7 +140,7 @@ impl Came {
     }
     /// The first version says `points on lines` also for circles and axes, and calls everything a line that would shrink to nothing.
     fn no(e: &Refusal) -> Self {
-        let mut words = format!("no {}: {}", e.clash.iter().map(|c| format!("{c} ")).collect::<String>(), e.why);
+        let mut words = format!("no {}: {}", e.clash.iter().map(|c| format!("{c} ")).collect::<String>(), e.why.english());
         for (new, old) in [("Pick lines, arcs and curves that run", "Pick lines and arcs that run"), ("points on circles", "points on lines"), ("points on an axis", "points on lines"), ("The circle would shrink", "The line would shrink"), ("The arc would shrink", "The line would shrink")] { words = words.replace(new, old); }
         Self { words, num: vec![], off: 0.0 }
     }
@@ -333,7 +333,7 @@ impl Beside {
             }
             "names" => for l in a {
                 let (i, name) = l.split_once(' ').unwrap();
-                same(i, if i.starts_with('p') { t.label_point(id(i)) } else { t.label(id(i)) }.as_str(), name)?;
+                same(i, if i.starts_with('p') { t.label_point(id(i)) } else { t.label(id(i)) }.english(), name)?;
             },
             "snap" => {
                 let v = nums(&w[1..4].join(" "));
@@ -345,7 +345,7 @@ impl Beside {
                 let Some(l) = a.first().and_then(|l| l.strip_prefix("to ")) else { return Err(format!("snap: {s:?}, first version nothing")) };
                 let (l, say) = l.split_once(" : ").unwrap_or((l.trim_end_matches(" :"), ""));
                 let w: Vec<&str> = l.split(' ').collect();
-                same("says", &*s.say, say)?;
+                same("says", s.words().english(), say)?;
                 close("place", s.p.dist(Point2::new(num(w[0]), num(w[1]))), 0.0)?;
                 close("radius", s.r.unwrap_or(-1.0), if w[2] == "-" { -1.0 } else { num(w[2]) })?;
                 same("point to share", s.join, (w[3] != "-").then(|| id(w[3])))?;
@@ -353,12 +353,12 @@ impl Beside {
                 same("holds by", s.cons, a[1..].iter().map(|l| con(l.strip_prefix("con ").unwrap())).collect())?;
             }
             "guess" => {
-                let g: Vec<(ConKind, &str)> = only(t, &[]).guess(&ids::<EntityId>(rest), None).iter().map(|g| (g.kind, g.say)).collect();
-                same("guesses", g, a.iter().map(|l| l.split_once(" : ").unwrap()).map(|(k, say)| (plain(con(k)), say)).collect())?;
+                let g: Vec<(ConKind, String)> = only(t, &[]).guess(&ids::<EntityId>(rest), None).iter().map(|g| (g.kind, g.say.english().to_string())).collect();
+                same("guesses", g, a.iter().map(|l| l.split_once(" : ").unwrap()).map(|(k, say)| (plain(con(k)), say.to_string())).collect())?;
             }
             "ways" => {
                 let ways = t.ways();
-                let text = |w: &Way| format!("{}. {}", w.say, w.also).trim_end().to_string();
+                let text = |w: &Way| format!("{}. {}", w.say.english(), w.also.english()).trim_end().to_string();
                 same("ways", ways.iter().map(text).collect::<Vec<_>>(), a.iter().map(|l| renamed(l.split_once(" : ").unwrap().1.trim_end())).collect())?;
                 for (g, l) in ways.iter().zip(a) {
                     let w: Vec<&str> = l.split(' ').collect();

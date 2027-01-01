@@ -1,5 +1,6 @@
 //! How well surfaces are made: how much they bend, in colours, and how they join along their edges, in numbers. All of it is taken from the
 //! surfaces themselves by the kernel, never from the triangles on the screen.
+use ecad_say::{word};
 use crate::app::App;
 use crate::work::{Sel, Work};
 use app_doc::Edge;
@@ -25,7 +26,7 @@ pub const CORNER: f64 = 5.0;
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub enum Kind { Bend, Flow, Corner, Open }
 impl Kind {
-    pub fn name(self) -> &'static str { match self { Kind::Bend => "Same bend (G2)", Kind::Flow => "Smooth (G1)", Kind::Corner => "Corner (G0)", Kind::Open => "Gap" } }
+    pub fn name(self) -> &'static str { match self { Kind::Bend => word!("Curvature (G2)"), Kind::Flow => word!("Tangent (G1)"), Kind::Corner => word!("Position (G0)"), Kind::Open => word!("Gap") } }
 }
 pub fn kind(s: &Seam) -> Kind { if s.gap > GAP { Kind::Open } else if s.angle.to_degrees() > KINK { Kind::Corner } else if s.jump > JUMP { Kind::Flow } else { Kind::Bend } }
 

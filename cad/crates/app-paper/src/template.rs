@@ -7,6 +7,7 @@ use crate::sheet::{Paper, Sheet};
 use crate::solids::Solids;
 use crate::trace::{Rect, Trace, polar};
 use crate::words::num;
+use ecad_say::{Said, say};
 use kern_math::Vec2;
 use std::sync::Arc;
 
@@ -144,16 +145,16 @@ impl Page {
     }
     /// Finds out about a frame that was drawn in another program, in millimetres with y down: on which paper it is, where views may
     /// stand in it and where its title block is.
-    pub fn of(mut lines: Vec<(Trace, f64)>, mut words: Vec<Word>) -> Result<Self, String> {
+    pub fn of(mut lines: Vec<(Trace, f64)>, mut words: Vec<Word>) -> Result<Self, Said> {
         lines.retain(|l| bounds(&l.0).min.is_finite());
         let b = lines.iter().fold(Rect::EMPTY, |b, l| b.with(&bounds(&l.0)));
-        if b.is_empty() || !(b.w() > 0.0 && b.h() > 0.0) { return Err("There is no frame in it.".into()); }
+        if b.is_empty() || !(b.w() > 0.0 && b.h() > 0.0) { return Err(say!("There is no frame in it.")); }
         // the smallest paper it fits on without wasting more than a wide margin
         let fits = |s: Vec2| b.w() <= s.x + 0.5 && b.h() <= s.y + 0.5 && b.w() >= s.x - 62.0 && b.h() >= s.y - 62.0;
         let all = Paper::ISO.into_iter().chain(Paper::ANSI).flat_map(|p| [p.size(false), p.size(true)]);
         // either the edge of the paper is drawn, or there is a margin of about a centimetre all around
         let waste = |s: &Vec2| { let (x, y) = ((s.x - b.w()).abs(), (s.y - b.h()).abs()); if x < 1.0 && y < 1.0 { x + y } else { 5.0 + (x - 20.0).abs() + (y - 20.0).abs() } };
-        let Some(size) = all.filter(|s| fits(*s)).min_by(|x, y| waste(x).total_cmp(&waste(y))) else { return Err(format!("It is {} × {} mm large, which is no paper from A4 to A0 or from A to E. It has to be drawn in its real size.", num(b.w(), 0), num(b.h(), 0))) };
+        let Some(size) = all.filter(|s| fits(*s)).min_by(|x, y| waste(x).total_cmp(&waste(y))) else { return Err(say!("It is {} × {} mm large, which is no paper from A4 to A0 or from A to E. It has to be drawn in its real size.", num(b.w(), 0), num(b.h(), 0))) };
         // it stays where it is if the paper begins at nought, as in most programs
         let page = Rect::new(-0.5, -0.5, size.x + 1.0, size.y + 1.0);
         let off = if page.has(b.min) && page.has(b.max) { Vec2::ZERO } else if page.has(Vec2::new(b.min.x, b.min.y + size.y)) && page.has(Vec2::new(b.max.x, b.max.y + size.y)) { Vec2::new(0.0, size.y) } else { size * 0.5 - b.mid() };

@@ -1,5 +1,6 @@
 //! Setting numbers: at once, as far as they go, and over time.
 
+use ecad_say::{Said, say};
 use crate::assembly::Assembly;
 use crate::drag::Drag;
 use crate::lead::Lead;
@@ -7,7 +8,7 @@ use crate::mech::{Mech, NONE};
 use crate::model::{COMP_GONE, CompId, FAR, JOINT_GONE, NO_NUMBER, NO_VALUE, TOO_FAR, Unit, Val};
 use crate::pose::{DEG, Place, mul, conj, rotation, unit};
 use crate::solve::{Solved, Stand};
-use crate::words::{Refusal, and, cap, say, with_unit};
+use crate::words::{Refusal, and, say, with_unit};
 use kern_math::Vec3;
 
 /// How far a number of a joint can go on the way the joints allow, from where it stands.
@@ -109,15 +110,18 @@ impl Assembly {
         let u = self.check_value(v, to)?;
         if let Some(why) = self.asleep(v.joint) { return Err(why); }
         let x = self.value(v).copied().unwrap_or_default();
-        if let Some((end, word)) = x.lo.filter(|lo| to < *lo).map(|e| (e, "below its lower")).or(x.hi.filter(|hi| to > *hi).map(|e| (e, "above its upper"))) {
-            return Err(Refusal { joints: vec![v.joint], reach: Some(end), ..say(format!("{} is {word} limit of {}.", with_unit(to, u), with_unit(end, u))) });
+        if let Some((end, below)) = x.lo.filter(|lo| to < *lo).map(|e| (e, true)).or(x.hi.filter(|hi| to > *hi).map(|e| (e, false))) {
+            return Err(Refusal { joints: vec![v.joint], reach: Some(end), ..{
+                let (to, end) = (with_unit(to, u), with_unit(end, u));
+                say(if below { say!("{to} is below its lower limit of {end}.") } else { say!("{to} is above its upper limit of {end}.") })
+            } });
         }
         let mut a = self.clone();
         let (mut d, mut moved) = (Drag::value(v), 0.0f64);
         let from = x.now;
         // a long way is cut, so no step ever has to follow more than one turn. Outside of loops nothing has to follow
         let turns = match u { Unit::Degrees if self.in_loop(v) => ((to - from).abs() / 360.0).ceil(), _ => 1.0 };
-        if turns > TURNS { return Err(Refusal { joints: vec![v.joint], ..say(format!("{} would have to turn {} times, which is too much at once.", cap(&self.joint_name(v.joint)), turns)) }); }
+        if turns > TURNS { return Err(Refusal { joints: vec![v.joint], ..say(say!("{} would have to turn {} times, which is too much at once.", self.joint_name(v.joint).large(), turns)) }); }
         let parts = turns.max(1.0) as usize;
         for i in 1..=parts {
             let mid = if i == parts { to } else { from + (to - from) * i as f64 / parts as f64 };
@@ -128,7 +132,7 @@ impl Assembly {
             if !s.ok { return Err(a.why_not()); }
             if s.off > 1e-9 * (1.0 + mid.abs()) {
                 let now = a.value(v).map_or(from, |v| v.now);
-                let why = if a.edge_is_held(v) { format!("{} cannot move: other numbers that are held decide where it stands.", cap(&self.joint_name(v.joint))) } else { format!("{} only gets to {}: {}.", cap(&self.joint_name(v.joint)), with_unit(now, u), a.tell_stops(&s.stops)) };
+                let why = if a.edge_is_held(v) { say!("{} cannot move: other numbers that are held decide where it stands.", self.joint_name(v.joint).large()) } else { say!("{} only gets to {}: {}.", self.joint_name(v.joint).large(), with_unit(now, u), a.tell_stops(&s.stops)) };
                 return Err(Refusal { joints: s.stops.iter().map(|v| v.joint).collect(), reach: Some(now), ..say(why) });
             }
         }
@@ -151,10 +155,10 @@ impl Assembly {
         m.dof(&a, v).is_none_or(|(d, _)| d.var == NONE)
     }
     /// What holds something back, as the end of a sentence.
-    pub(crate) fn tell_stops(&self, stops: &[Val]) -> String {
-        if stops.is_empty() { return "the parts do not let it go further".into(); }
-        let l: Vec<String> = stops.iter().map(|v| self.joint_name(v.joint)).collect();
-        if l.len() == 1 { format!("{} is at its limit", l[0]) } else { format!("{} are at their limits", and(&l)) }
+    pub(crate) fn tell_stops(&self, stops: &[Val]) -> Said {
+        if stops.is_empty() { return say!("the parts do not let it go further"); }
+        let l: Vec<Said> = stops.iter().map(|v| self.joint_name(v.joint)).collect();
+        if l.len() == 1 { say!("{} is at its limit", l[0]) } else { say!("{} are at their limits", and(&l)) }
     }
 
     /// Sends every number that has a rest value there, all at the same time.
@@ -218,16 +222,16 @@ impl Assembly {
         let mut a = self.clone();
         let mut vals: Vec<Val> = vec![];
         for l in legs {
-            if !(l.seconds > 0.0 && l.seconds <= 86_400.0) { return Err(say("A motion needs a time above zero.")); }
+            if !(l.seconds > 0.0 && l.seconds <= 86_400.0) { return Err(say(say!("A motion needs a time above zero."))); }
             for (v, to) in &l.to {
                 let u = self.check_value(*v, *to)?;
                 let x = self.value(*v).copied().unwrap_or_default();
-                if x.within(*to) != *to { return Err(Refusal { joints: vec![v.joint], reach: Some(x.within(*to)), ..say(format!("{} cannot go to {}: its limit is {}.", cap(&self.joint_name(v.joint)), with_unit(*to, u), with_unit(x.within(*to), u))) }); }
+                if x.within(*to) != *to { return Err(Refusal { joints: vec![v.joint], reach: Some(x.within(*to)), ..say(say!("{} cannot go to {}: its limit is {}.", self.joint_name(v.joint).large(), with_unit(*to, u), with_unit(x.within(*to), u))) }); }
                 if !vals.contains(v) { vals.push(*v); }
             }
         }
-        if !(per_second > 0.0 && per_second <= 1000.0) { return Err(say("A motion needs between 1 and 1000 shots per second.")); }
-        if legs.iter().map(|l| l.seconds).sum::<f64>() * per_second * (self.comps.len() + self.joints.len()) as f64 > 2e7 { return Err(say("That are too many shots.")); }
+        if !(per_second > 0.0 && per_second <= 1000.0) { return Err(say(say!("A motion needs between 1 and 1000 shots per second."))); }
+        if legs.iter().map(|l| l.seconds).sum::<f64>() * per_second * (self.comps.len() + self.joints.len()) as f64 > 2e7 { return Err(say(say!("These are too many shots."))); }
         // they are led by hand, so nothing else may hold them
         for v in &vals { if let Some(i) = a.joint_index(v.joint) { a.joints[i].values[v.k as usize].drive = None; } }
         let m = Mech::new(&a, None);
@@ -248,9 +252,9 @@ impl Assembly {
                 let want: Vec<f64> = vals.iter().zip(&from).map(|(v, from)| l.to.iter().rev().find(|(w, _)| w == v).map_or(*from, |(_, to)| if i == n { *to } else { from + (to - from) * part })).collect();
                 if !lead.take(&m, &mut s, &want) {
                     let at = time + l.seconds * i as f64 / n as f64;
-                    let who: Vec<String> = l.to.iter().map(|(v, _)| self.joint_name(v.joint)).collect();
+                    let who: Vec<Said> = l.to.iter().map(|(v, _)| self.joint_name(v.joint)).collect();
                     let held = lead.held(&a, &m, &s);
-                    return Err(Refusal { joints: held.iter().map(|v| v.joint).collect(), ..say(format!("{} cannot go all the way: after {} seconds {}.", cap(&and(&who)), crate::words::num(at), self.tell_stops(&held))) });
+                    return Err(Refusal { joints: held.iter().map(|v| v.joint).collect(), ..say(say!("{} cannot go all the way: after {} seconds {}.", and(&who).large(), crate::words::num(at), self.tell_stops(&held))) });
                 }
                 a.write(&m, &mut s);
                 shots.push(shot(&a, time + l.seconds * t));

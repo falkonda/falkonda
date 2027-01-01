@@ -1,6 +1,7 @@
 //! The page that asks what a part stands: what holds it, what pushes, pulls and warms it, and the answer. What is asked belongs to
 //! the part, so it is saved and undone like everything else. A quick answer comes at once, the fine one right after it.
-use crate::about::{face_name, up};
+use ecad_say::{Said, say};
+use crate::about::face_name;
 use crate::app::App;
 use crate::kit::{fmt, wide};
 use crate::num::{Info, N};
@@ -27,38 +28,38 @@ pub enum Hand { Add(Add), /** Adds faces to this one, or takes them out. */ Face
 
 impl Add {
     /// Icon, name, key, and what to click.
-    pub fn about(self) -> (&'static str, &'static str, &'static str, &'static str) {
+    pub fn about(self) -> (&'static str, Said, &'static str, Said) {
         match self {
-            Add::Hold => ("hold", "Hold", "H", "every face that is screwed down, glued or sits in a bearing"),
-            Add::Force => ("load", "Force", "F", "the face it pulls or pushes on"),
-            Add::Pressure => ("pressure", "Pressure", "P", "the face it presses on"),
-            Add::Twist => ("redo", "Twist", "T", "the face it turns"),
-            Add::Heats => ("sun", "Heat source", "H", "the face that gets warm: under a chip, a motor, a heater"),
-            Add::Kept => ("tag", "Kept at", "K", "the face that is kept at a temperature"),
-            Add::Covered => ("shield", "Covered", "C", "the faces no air gets to"),
+            Add::Hold => ("hold", say!("Hold"), "H", say!("every face that is screwed down, glued or sits in a bearing")),
+            Add::Force => ("load", say!("Force"), "F", say!("the face it pulls or pushes on")),
+            Add::Pressure => ("pressure", say!("Pressure"), "P", say!("the face it presses on")),
+            Add::Twist => ("redo", say!("Twist"), "T", say!("the face it turns")),
+            Add::Heats => ("sun", say!("Heat source"), "H", say!("the face that gets warm: under a chip, a motor, a heater")),
+            Add::Kept => ("tag", say!("Kept at"), "K", say!("the face that is kept at a temperature")),
+            Add::Covered => ("shield", say!("Covered"), "C", say!("the faces no air gets to")),
         }
     }
     pub const STRENGTH: [Add; 4] = [Add::Hold, Add::Force, Add::Pressure, Add::Twist];
     pub const HEAT: [Add; 3] = [Add::Heats, Add::Kept, Add::Covered];
 }
-pub fn push_name(p: Push) -> &'static str { match p { Push::Force => "Force", Push::Pressure => "Pressure", Push::Twist => "Twist" } }
-pub fn grip_name(g: Grip) -> (&'static str, &'static str) {
+pub fn push_name(p: Push) -> Said { match p { Push::Force => say!("Force"), Push::Pressure => say!("Pressure"), Push::Twist => say!("Twist") } }
+pub fn grip_name(g: Grip) -> (Said, Said) {
     match g {
-        Grip::Fixed => ("Fixed", "Cannot move at all: screwed tight, welded, glued"),
-        Grip::Slides => ("Slides", "Slides along the face but not into it: a bearing seat, a stop"),
-        Grip::Turns => ("Turns", "Turns around its axis and nothing else: a pin in a hole"),
+        Grip::Fixed => (say!("Fixed"), say!("Cannot move at all: screwed tight, welded, glued")),
+        Grip::Slides => (say!("Slides"), say!("Slides along the face but not into it: a bearing seat, a stop")),
+        Grip::Turns => (say!("Turns"), say!("Turns around its axis and nothing else: a pin in a hole")),
     }
 }
 /// A number of the size that is known: not more digits than it is worth.
 pub fn about3(v: f64) -> f64 { if v.abs() < 1e-12 { return 0.0; } let k = 10f64.powi(2 - v.abs().log10().floor() as i32); (v * k).round() / k }
 pub fn about5(v: f64) -> f64 { if v.abs() < 1e-12 { return 0.0; } let k = 10f64.powi(4 - v.abs().log10().floor() as i32); (v * k).round() / k }
-pub fn newton(v: f64) -> String { format!("{} N", wide(about3(v))) }
-pub fn sized(p: Push, v: f64) -> String { let v = about3(v); match p { Push::Force => format!("{} N", wide(v)), Push::Pressure => format!("{} MPa", fmt(v, 3)), Push::Twist => format!("{} Nm", fmt(v, 3)) } }
-pub fn mpa(v: f64) -> String { format!("{} MPa", fmt(v, if v >= 99.95 { 0 } else { 1 })) }
-pub fn mm(v: f64) -> String { if v < 0.0005 { "under 0.001 mm".into() } else { format!("{} mm", fmt(v, if v < 0.1 { 3 } else if v < 10.0 { 2 } else { 1 })) } }
-pub fn degrees(v: f64) -> String { format!("{} °C", fmt(v, if v.abs() < 99.95 { 1 } else { 0 })) }
-fn times(v: f64) -> String { if v >= 1000.0 || !v.is_finite() { "over 1000".into() } else { fmt(v, if v < 2.0 { 2 } else if v < 100.0 { 1 } else { 0 }) } }
-fn lasts(s: f64) -> String { if s < 90.0 { format!("{} s", fmt(s, 0)) } else if s < 5400.0 { format!("{} min", fmt(s / 60.0, 0)) } else { format!("{} h", fmt(s / 3600.0, 1)) } }
+pub fn newton(v: f64) -> Said { say!("{} N", wide(about3(v))) }
+pub fn sized(p: Push, v: f64) -> Said { let v = about3(v); match p { Push::Force => say!("{} N", wide(v)), Push::Pressure => say!("{} MPa", fmt(v, 3)), Push::Twist => say!("{} Nm", fmt(v, 3)) } }
+pub fn mpa(v: f64) -> Said { say!("{} MPa", fmt(v, if v >= 99.95 { 0 } else { 1 })) }
+pub fn mm(v: f64) -> Said { if v < 0.0005 { say!("under 0.001 mm") } else { say!("{} mm", fmt(v, if v < 0.1 { 3 } else if v < 10.0 { 2 } else { 1 })) } }
+pub fn degrees(v: f64) -> Said { say!("{} °C", fmt(v, if v.abs() < 99.95 { 1 } else { 0 })) }
+fn times(v: f64) -> Said { if v >= 1000.0 || !v.is_finite() { say!("over 1000") } else { Said::measure(fmt(v, if v < 2.0 { 2 } else if v < 100.0 { 1 } else { 0 })) } }
+fn lasts(s: f64) -> Said { if s < 90.0 { say!("{} s", fmt(s, 0)) } else if s < 5400.0 { say!("{} min", fmt(s / 60.0, 0)) } else { say!("{} h", fmt(s / 3600.0, 1)) } }
 /// The next round number above.
 pub fn nice_up(v: f64) -> f64 { if v <= 0.0 { return 1.0; } let e = 10f64.powf(v.log10().floor()); [1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0, 10.0].into_iter().find(|x| *x >= v / e - 1e-6).unwrap_or(10.0) * e }
 fn nice_near(v: f64) -> f64 { let e = 10f64.powf(v.log10().floor()); let q = v / e; [1.0, 1.5, 2.0, 3.0, 5.0, 7.0, 10.0].into_iter().min_by(|a: &f64, b: &f64| (a / q).ln().abs().total_cmp(&(b / q).ln().abs())).unwrap_or(1.0) * e }
@@ -140,74 +141,76 @@ pub fn questions(part: &Trial, bodies: &[Body]) -> Vec<Question> {
 pub enum Mood { None, Good, Warn, Bad }
 /// The answer in two short sentences.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Verdict { pub mood: Mood, pub head: String, pub text: String }
+pub struct Verdict { pub mood: Mood, pub head: Said, pub text: Said }
 
 pub fn verdict(q: &Question, a: &Answer) -> Verdict {
     let t = &q.ask.trial;
-    let ab = if a.rough { "about " } else { "" };
     if let (Asks::Heat, Some(h)) = (t.asks, &a.warmed) {
         let (most, weak) = (h.most.1, h.weak);
-        let head = format!("Gets {ab}{} warm.", degrees(most));
-        if weak.1 > weak.2 { return Verdict { mood: Mood::Bad, head, text: format!("Too hot: {} gets noticeably weaker from {} on.", q.ask.bodies.get(weak.0).map_or("it", |b| b.material.name), degrees(weak.2)) }; }
-        if most > 50.0 { return Verdict { mood: Mood::Warn, head, text: "The material stands it, but it is too hot to hold in the hand.".into() }; }
-        return Verdict { mood: Mood::Good, head, text: "The material stands that easily.".into() };
+        let head = if a.rough { say!("Gets about {} warm.", degrees(most)) } else { say!("Gets {} warm.", degrees(most)) };
+        if weak.1 > weak.2 { return Verdict { mood: Mood::Bad, head, text: q.ask.bodies.get(weak.0).map_or_else(|| say!("Too hot: it gets noticeably weaker from {} on.", degrees(weak.2)), |b| say!("Too hot: {} gets noticeably weaker from {} on.", crate::stock::called(b.material), degrees(weak.2))) }; }
+        if most > 50.0 { return Verdict { mood: Mood::Warn, head, text: say!("The material stands it, but it is too hot to hold in the hand.") }; }
+        return Verdict { mood: Mood::Good, head, text: say!("The material stands that easily.") };
     }
-    let Some(s) = &a.strain else { return Verdict { mood: Mood::None, head: "No answer".into(), text: String::new() } };
+    let Some(s) = &a.strain else { return Verdict { mood: Mood::None, head: say!("No answer"), text: Said::default() } };
     let r = s.holds / q.ask.times();
     let warm = t.both && !t.warms.is_empty();
     let one = t.case().and_then(|c| if let ([l], false, false) = (&c.loads[..], c.weight, t.both && !t.warms.is_empty()) { Some((l.push, l.size)) } else { None });
-    if r < 1.0 && warm { return Verdict { mood: Mood::Bad, head: "Does not hold.".into(), text: format!("The stress is {ab}{} times what the material stands.", times(1.0 / r)) }; }
+    if r < 1.0 && warm { return Verdict { mood: Mood::Bad, head: say!("Does not hold."), text: if a.rough { say!("The stress is about {} times what the material stands.", times(1.0 / r)) } else { say!("The stress is {} times what the material stands.", times(1.0 / r)) } }; }
     if r < 1.0 {
-        let text = match one { Some((p, v)) => format!("It gives way at {ab}{}. The load is {}.", sized(p, v * r), sized(p, v)), None => format!("It gives way at {ab}{} % of this load.", fmt(r * 100.0, 0)) };
-        return Verdict { mood: Mood::Bad, head: "Does not hold.".into(), text };
+        let text = match (one, a.rough) {
+            (Some((p, v)), true) => say!("It gives way at about {}. The load is {}.", sized(p, v * r), sized(p, v)), (Some((p, v)), false) => say!("It gives way at {}. The load is {}.", sized(p, v * r), sized(p, v)),
+            (None, true) => say!("It gives way at about {} % of this load.", fmt(r * 100.0, 0)), (None, false) => say!("It gives way at {} % of this load.", fmt(r * 100.0, 0)),
+        };
+        return Verdict { mood: Mood::Bad, head: say!("Does not hold."), text };
     }
-    let text = up(&format!("{ab}{} times stronger than needed.", times(r)));
-    if r < t.want { Verdict { mood: Mood::Warn, head: "Holds, but only just.".into(), text: format!("{text} You want {}.", fmt(t.want, 1)) } } else { Verdict { mood: Mood::Good, head: "Holds.".into(), text } }
+    let text = if a.rough { say!("About {} times stronger than needed.", times(r)) } else { say!("{} times stronger than needed.", times(r)).large() };
+    if r < t.want { Verdict { mood: Mood::Warn, head: say!("Holds, but only just."), text: text.then(say!("You want {}.", fmt(t.want, 1)), " ") } } else { Verdict { mood: Mood::Good, head: say!("Holds."), text } }
 }
 
 /// What is missing, why, and what to do about it.
-pub fn missing(l: &Lack, heat: bool) -> (&'static str, &'static str, Option<(&'static str, Add)>) {
+pub fn missing(l: &Lack, heat: bool) -> (Said, Said, Option<(Said, Add)>) {
     match l {
-        Lack::Empty => ("There is nothing solid yet", "Build a part first, then come back.", None),
-        Lack::Unmade => ("It has no material yet", "The file does not say what it is made of, and strength and heat depend on that.", None),
-        Lack::NoHold => ("Nothing holds it yet", "Pick the faces that are screwed down or sit in a bearing. Without them any push would just move the part away.", Some(("Add a hold", Add::Hold))),
-        Lack::NoLoad => ("Nothing pulls on it yet", "Add what the part has to carry: a force, a pressure or a twist.", Some(("Add a force", Add::Force))),
-        Lack::GoneHold => ("The held faces are gone", "The part was changed and no longer has them. Pick the faces that hold it now.", Some(("Pick new faces", Add::Hold))),
-        Lack::GoneLoad => ("The loaded face is gone", "The part was changed and no longer has it. Pick the face that is pulled now.", Some(("Pick a new face", Add::Force))),
-        Lack::Same => ("It pulls on a held face", "That face cannot move, so the push goes straight into the hold and nothing bends. Pick another face for it.", Some(("Pick another face", Add::Force))),
-        Lack::Loose { .. } => ("It can still move", "The holds leave a way to slide or turn, or a body touches nothing that is held. It would drift away under the load.", Some(("Hold one more face", Add::Hold))),
-        Lack::NoHeat => ("Nothing warms it yet", "Pick the face where the heat goes in, and say how many watts.", Some(("Add a heat source", Add::Heats))),
-        Lack::NoCool => ("The heat cannot get out", "All faces are covered, so it would get warmer for ever. Leave some to the air, or keep one at a temperature.", Some(("Keep a face at a temperature", Add::Kept))),
-        Lack::Stopped => ("It was stopped", "Change anything and it begins again.", None),
-        Lack::Unsure => if heat { ("No answer that can be trusted", "The numbers did not settle. Try it finer, or check whether the part is one closed solid.", None) } else { ("No answer that can be trusted", "The numbers did not settle. Try it finer, or hold more of the part.", None) },
+        Lack::Empty => (say!("There is nothing solid yet"), say!("Build a part first, then come back."), None),
+        Lack::Unmade => (say!("It has no material yet"), say!("The file does not say what it is made of, and strength and heat depend on that."), None),
+        Lack::NoHold => (say!("Nothing holds it yet"), say!("Pick the faces that are screwed down or sit in a bearing. Without them any push would just move the part away."), Some((say!("Add a hold"), Add::Hold))),
+        Lack::NoLoad => (say!("Nothing pulls on it yet"), say!("Add what the part has to carry: a force, a pressure or a twist."), Some((say!("Add a force"), Add::Force))),
+        Lack::GoneHold => (say!("The held faces are gone"), say!("The part was changed and no longer has them. Pick the faces that hold it now."), Some((say!("Pick new faces"), Add::Hold))),
+        Lack::GoneLoad => (say!("The loaded face is gone"), say!("The part was changed and no longer has it. Pick the face that is pulled now."), Some((say!("Pick a new face"), Add::Force))),
+        Lack::Same => (say!("It pulls on a held face"), say!("That face cannot move, so the push goes straight into the hold and nothing bends. Pick another face for it."), Some((say!("Pick another face"), Add::Force))),
+        Lack::Loose { .. } => (say!("It can still move"), say!("The holds leave a way to slide or turn, or a body touches nothing that is held. It would drift away under the load."), Some((say!("Hold one more face"), Add::Hold))),
+        Lack::NoHeat => (say!("Nothing warms it yet"), say!("Pick the face where the heat goes in, and say how many watts."), Some((say!("Add a heat source"), Add::Heats))),
+        Lack::NoCool => (say!("The heat cannot get out"), say!("All faces are covered, so it would get warmer for ever. Leave some to the air, or keep one at a temperature."), Some((say!("Keep a face at a temperature"), Add::Kept))),
+        Lack::Stopped => (say!("It was stopped"), say!("Change anything and it begins again."), None),
+        Lack::Unsure => if heat { (say!("No answer that can be trusted"), say!("The numbers did not settle. Try it finer, or check whether the part is one closed solid."), None) } else { (say!("No answer that can be trusted"), say!("The numbers did not settle. Try it finer, or hold more of the part."), None) },
     }
 }
 /// How far the number can be trusted, in words.
-pub fn trust(q: &Question, a: &Answer) -> Vec<String> {
-    if a.rough { return vec!["A rough first answer. The fine one is on its way.".into()]; }
-    let mut l = vec![format!("An estimate, worked out on {} small cubes of {} mm.", wide(a.cells as f64), fmt(a.size, 2))];
-    let mut lent: Vec<(&str, &str)> = q.ask.bodies.iter().filter_map(|b| Some((b.material.name, b.material.like?))).collect();
+pub fn trust(q: &Question, a: &Answer) -> Vec<Said> {
+    if a.rough { return vec![say!("A rough first answer. The fine one is on its way.")]; }
+    let mut l = vec![say!("An estimate, worked out on {} small cubes of {} mm.", wide(a.cells as f64), fmt(a.size, 2))];
+    let mut lent: Vec<(&str, &'static str)> = q.ask.bodies.iter().filter_map(|b| Some((b.material.name, b.material.like?))).collect();
     lent.sort_unstable();
     lent.dedup();
-    for (m, like) in lent { l.push(format!("The file does not say how strong its {m} is. It counts like {like}.")); }
-    if q.ask.trial.asks == Asks::Heat { l.push("The air is the least certain part: expect the warmth above the air to be up to a fifth more or less.".into()); }
+    for (m, like) in lent { l.push(say!("The file does not say how strong its {m} is. It counts like {like}.", like = Said::known(like))); }
+    if q.ask.trial.asks == Asks::Heat { l.push(say!("The air is the least certain part: expect the warmth above the air to be up to a fifth more or less.")); }
     if let Some(s) = &a.strain {
         match s.peak.trust {
-            Trust::Settled(g) if g < 0.02 => l.push("Looking closer at the hardest place did not change it.".into()),
-            Trust::Settled(g) => l.push(format!("Looking closer at the hardest place still changed it by {} %.", fmt(g * 100.0, 0))),
-            Trust::Sharp => l.push(format!("The hardest place is a sharp inside corner. It was taken as rounded by {} mm; a larger fillet there helps most.", fmt(app_trial::ROUND, 1))),
+            Trust::Settled(g) if g < 0.02 => l.push(say!("Looking closer at the hardest place did not change it.")),
+            Trust::Settled(g) => l.push(say!("Looking closer at the hardest place still changed it by {} %.", fmt(g * 100.0, 0))),
+            Trust::Sharp => l.push(say!("The hardest place is a sharp inside corner. It was taken as rounded by {} mm; a larger fillet there helps most.", fmt(app_trial::ROUND, 1))),
             Trust::Rough => {}
         }
-        l.push(format!("Closer than {} mm to a held face nothing counts, look at your screws there yourself.", fmt(s.beside, 1)));
-        if q.ask.bodies.len() > 1 { l.push("Bodies that touch count as glued together.".into()); }
+        l.push(say!("Closer than {} mm to a held face nothing counts, look at your screws there yourself.", fmt(s.beside, 1)));
+        if q.ask.bodies.len() > 1 { l.push(say!("Bodies that touch count as glued together.")); }
         let has = |c: Care| q.ask.bodies.iter().any(|b| b.material.care == c);
-        if has(Care::Prints) { l.push("Prints give way earlier between their layers, so keep more in reserve.".into()); }
-        if has(Care::Brittle) { l.push("It breaks at once instead of bending first, and a scratch makes it weaker. Keep much more in reserve.".into()); }
-        if has(Care::Grain) { l.push("It is taken as equally strong in all directions. Across its fibres it is far weaker.".into()); }
-        if has(Care::Soft) { l.push("Rubber gets stiffer the further it is pulled, which is not looked at: only small bends come out right.".into()); }
-        l.push("Thin walls that buckle and loads that come and go many times are not looked at.".into());
+        if has(Care::Prints) { l.push(say!("Prints give way earlier between their layers, so keep more in reserve.")); }
+        if has(Care::Brittle) { l.push(say!("It breaks at once instead of bending first, and a scratch makes it weaker. Keep much more in reserve.")); }
+        if has(Care::Grain) { l.push(say!("It is taken as equally strong in all directions. Across its fibres it is far weaker.")); }
+        if has(Care::Soft) { l.push(say!("Rubber gets stiffer the further it is pulled, which is not looked at: only small bends come out right.")); }
+        l.push(say!("Thin walls that buckle and loads that come and go many times are not looked at."));
     }
-    l.push("It is no promise that a part is safe. Where people depend on it, a real test has the last word.".into());
+    l.push(say!("It is no promise that a part is safe. Where people depend on it, a real test has the last word."));
     l
 }
 /// Materials with which it would be as strong as asked, the lightest first: name, times, grams. Only where the stress does not depend on it.
@@ -223,27 +226,27 @@ pub fn stronger(q: &Question, a: &Answer) -> Vec<(&'static Material, f64, f64)> 
     l
 }
 /// Everything the answer says, as rows of a name and a value.
-pub fn rows(q: &Question, a: &Answer) -> Vec<(String, String)> {
+pub fn rows(q: &Question, a: &Answer) -> Vec<(Said, Said)> {
     let (t, k) = (&q.ask.trial, q.ask.times());
     let mut l = vec![];
     if let (Asks::Heat, Some(h)) = (t.asks, &a.warmed) {
-        l.push(("Warmest".into(), degrees(h.most.1)));
-        l.push(("Coolest".into(), degrees(h.least.1)));
-        l.push(("Goes into the air".into(), format!("{} W", fmt(h.air, 2))));
-        for (id, w) in &h.into { if t.warm(*id).is_some_and(|w| w.kind == Warmth::Kept) { l.push((if *w >= 0.0 { "The kept face gives" } else { "The kept face takes" }.into(), format!("{} W", fmt(w.abs(), 2)))); } }
-        if let Some(s) = h.until { l.push(("Warm after".into(), lasts(s))); }
-        l.push(("Gets weaker from".into(), degrees(h.weak.2)));
+        l.push((say!("Warmest"), degrees(h.most.1)));
+        l.push((say!("Coolest"), degrees(h.least.1)));
+        l.push((say!("Goes into the air"), say!("{} W", fmt(h.air, 2))));
+        for (id, w) in &h.into { if t.warm(*id).is_some_and(|w| w.kind == Warmth::Kept) { l.push((if *w >= 0.0 { say!("The kept face gives") } else { say!("The kept face takes") }, say!("{} W", fmt(w.abs(), 2)))); } }
+        if let Some(s) = h.until { l.push((say!("Warm after"), lasts(s))); }
+        l.push((say!("Gets weaker from"), degrees(h.weak.2)));
         return l;
     }
     let Some(s) = &a.strain else { return l };
-    l.push(("Highest stress".into(), mpa(s.peak.stress * k)));
-    l.push(("Moves at most".into(), mm(s.far.1 * k)));
-    if let Some(h) = &a.warmed { l.push(("Gets warm".into(), degrees(h.most.1))); }
+    l.push((say!("Highest stress"), mpa(s.peak.stress * k)));
+    l.push((say!("Moves at most"), mm(s.far.1 * k)));
+    if let Some(h) = &a.warmed { l.push((say!("Gets warm"), degrees(h.most.1))); }
     let r = s.holds / k;
     if let Some([l1]) = t.case().filter(|c| !c.weight).map(|c| &c.loads[..]) && k == l1.size {
-        l.push(("Gives way at".into(), sized(l1.push, l1.size * r)));
-        l.push((format!("Good up to, with {} × in reserve", fmt(t.want, 1)), sized(l1.push, l1.size * r / t.want)));
-    } else if a.warmed.is_some() { l.push(("Strength used".into(), format!("{} %", fmt(100.0 / r, 0)))); } else { l.push(("Gives way at".into(), format!("{} × this load", times(r)))); }
+        l.push((say!("Gives way at"), sized(l1.push, l1.size * r)));
+        l.push((say!("Good up to, with {} × in reserve", fmt(t.want, 1)), sized(l1.push, l1.size * r / t.want)));
+    } else if a.warmed.is_some() { l.push((say!("Strength used"), say!("{} %", fmt(100.0 / r, 0)))); } else { l.push((say!("Gives way at"), say!("{} × this load", times(r)))); }
     l
 }
 /// Everything the page says, as text: for each load case and for the warmth, whatever the part is asked.
@@ -254,15 +257,16 @@ pub fn report(w: &Work) -> String {
     let both = [Asks::Strength, Asks::Heat].into_iter().filter(|k| match k { Asks::Heat => !t.warms.is_empty(), Asks::Strength => !t.holds.is_empty() || !t.cases.is_empty() || t.warms.is_empty() });
     for asks in both {
         for q in questions(&Trial { asks, ..t.clone() }, &l) {
-            let name = if asks == Asks::Heat { "Heat".into() } else { t.cases.iter().find(|c| c.id == q.case).map(|c| c.name.clone()).filter(|n| !n.is_empty()).unwrap_or("Strength".into()) };
+            let name = if asks == Asks::Heat { say!("Heat") } else { t.cases.iter().find(|c| c.id == q.case).map(|c| c.name.clone()).filter(|n| !n.is_empty()).map_or(say!("Strength"), Said::name) };
+            let (name, e) = (name.english(), Said::english);
             out.push(match q.ask.answer(false, &mut |_| true) {
-                Err(l) => { let (head, say, _) = missing(&l, asks == Asks::Heat); format!("{name}: {head}. {say}") }
+                Err(l) => { let (head, say, _) = missing(&l, asks == Asks::Heat); ecad_say::plain!("{name}: {}. {}", e(&head), e(&say)) }
                 Ok(a) => {
                     let v = verdict(&q, &a);
                     let at = if asks == Asks::Heat { a.warmed.as_ref().map(|h| h.most.0.at) } else { a.strain.as_ref().map(|s| s.peak.place.at) };
                     let mut r = rows(&q, &a);
-                    if let Some(p) = at { r.push((if asks == Asks::Heat { "Warmest at" } else { "Weakest at" }.into(), format!("{}, {}, {} mm", fmt(p[0], 1), fmt(p[1], 1), fmt(p[2], 1)))); }
-                    format!("{name}: {} {}\n{}\n  {}", v.head, v.text, r.iter().map(|(k, s)| format!("  {k}: {s}")).collect::<Vec<_>>().join("\n"), trust(&q, &a).join("\n  "))
+                    if let Some(p) = at { r.push((if asks == Asks::Heat { say!("Warmest at") } else { say!("Weakest at") }, say!("{}, {}, {} mm", fmt(p[0], 1), fmt(p[1], 1), fmt(p[2], 1)))); }
+                    ecad_say::plain!("{name}: {} {}\n{}\n  {}", e(&v.head), e(&v.text), r.iter().map(|(k, s)| ecad_say::plain!("  {}: {}", e(k), e(s))).collect::<Vec<_>>().join("\n"), Said::join(trust(&q, &a), "\n  ").english())
                 }
             });
         }
@@ -270,14 +274,14 @@ pub fn report(w: &Work) -> String {
     out.join("\n\n")
 }
 /// Inside a line: small, unless it begins with a name such as M4.
-fn low(s: &str) -> String { if s.chars().nth(1).is_some_and(|c| c.is_ascii_digit()) { s.into() } else { s.to_lowercase() } }
+fn low(s: &Said) -> Said { if s.english().chars().nth(1).is_some_and(|c| c.is_ascii_digit()) { s.clone() } else { s.clone().inside() } }
 /// What some faces are called together.
-pub fn faces_name(w: &Work, l: &[Face]) -> String {
-    let there: Vec<String> = l.iter().filter(|f| w.find_face(f).is_some()).map(|f| up(&face_name(w, f))).collect();
-    if l.is_empty() { return "No face yet".into(); }
-    let Some(first) = there.first() else { return "A face that is gone".into() };
+pub fn faces_name(w: &Work, l: &[Face]) -> Said {
+    let there: Vec<Said> = l.iter().filter(|f| w.find_face(f).is_some()).map(|f| face_name(w, f).large()).collect();
+    if l.is_empty() { return say!("No face yet"); }
+    let Some(first) = there.first() else { return say!("A face that is gone") };
     if there.len() == 1 { return first.clone(); }
-    if there.iter().all(|n| n == first) { format!("{} × {}", there.len(), low(first)) } else { format!("{first} and {} more", there.len() - 1) }
+    if there.iter().all(|n| n == first) { say!("{} × {}", there.len(), low(first)) } else { say!("{first} and {} more", there.len() - 1) }
 }
 
 impl App {
@@ -291,8 +295,8 @@ impl App {
             if self.tool().is_some() { self.leave_tool(true); }
             (self.menu, self.ring, self.find, self.sheet, self.export) = (None, None, None, None, None);
             self.dirty = true;
-            if self.work().is_none() { self.tell("Open a part first", None); return; }
-            if self.work().is_some_and(|w| w.asm.is_some()) { self.tell("Open one of its parts first: this looks at one part at a time", None); return; }
+            if self.work().is_none() { self.tell(say!("Open a part first"), None); return; }
+            if self.work().is_some_and(|w| w.asm.is_some()) { self.tell(say!("Open one of its parts first: this looks at one part at a time"), None); return; }
             self.show_table(false);
             self.close_picture();
             self.close_paper();
@@ -305,7 +309,7 @@ impl App {
             let clock = self.clock;
             let t = self.t;
             let Some(w) = self.work_mut() else { return };
-            if w.shown.iter().all(|s| w.part.look(s.solid.id).hide) { self.tell("There is nothing solid to test yet", None); return; }
+            if w.shown.iter().all(|s| w.part.look(s.solid.id).hide) { self.tell(say!("There is nothing solid to test yet"), None); return; }
             w.film = None;
             w.sel.clear();
             w.scene.mode = Mode::Normal;
@@ -361,7 +365,7 @@ impl App {
         if let Some(p) = &mut self.test { p.pick = id; p.hand = id.filter(|_| matches!(k, Add::Hold | Add::Covered)).map(Hand::Faces); }
         self.dirty = true;
     }
-    pub fn trial_remove(&mut self, id: u32) { self.trial_look(None); self.trial_set(|t| t.remove(id)); self.tell_done("Taken away"); }
+    pub fn trial_remove(&mut self, id: u32) { self.trial_look(None); self.trial_set(|t| t.remove(id)); self.tell_done(say!("Taken away")); }
     /// The faces that are like it: made by the same step, such as all holes of a ring, or as wide and as long, such as a hole and its
     /// mirror image, or two holes of the same size.
     pub fn trial_alike(&self, id: u32) -> Vec<Face> {
@@ -474,7 +478,7 @@ impl App {
     }
     /// Flies to the hardest or the warmest place.
     pub fn trial_weakest(&mut self) {
-        let Some((at, out)) = self.trial_peak().map(|p| (vec(p.at), vec(p.out))) else { self.tell("The answer is not here yet", None); return };
+        let Some((at, out)) = self.trial_peak().map(|p| (vec(p.at), vec(p.out))) else { self.tell(say!("The answer is not here yet"), None); return };
         let (now, ms) = (self.clock, self.flight());
         let Some(w) = self.work_mut() else { return };
         // from where it can be seen, a little from the side
@@ -516,14 +520,14 @@ impl App {
     // ---- numbers ----
     pub fn trial_info(&self, id: u32, k: &str) -> Option<Info> {
         let t = &self.work()?.part.trial;
-        let i = |value: f64, kind, min, max, name: &str| Some(Info { value, sign: "", kind, min, max, sum: None, drives: None, name: name.into() });
+        let i = |value: f64, kind, min, max, name: Said| Some(Info { value, sign: "", kind, min, max, sum: None, drives: None, name: name.into() });
         match k {
-            "size" => if let Some(l) = t.push(id) { match l.push { Push::Force => i(l.size, Kind::Length, 0.0, 1e7, "Force"), Push::Pressure => i(l.size, Kind::Length, 0.0, 1e4, "Pressure"), Push::Twist => i(l.size, Kind::Length, 0.0, 1e6, "Twist") } }
-                else { let w = t.warm(id)?; match w.kind { Warmth::Heats => i(w.size, Kind::Length, -1e5, 1e5, "Heat"), Warmth::Kept => i(w.size, Kind::Length, -200.0, 2000.0, "Temperature"), Warmth::Covered => None } },
-            "turn" | "tilt" => { let d = self.test()?.way(id)?.0; let Way::To([a, b]) = Way::of([d.x, d.y, d.z]) else { return None }; if k == "turn" { i(a, Kind::Angle, -180.0, 180.0, "Turned") } else { i(b, Kind::Angle, -90.0, 90.0, "Tilted up") } }
-            "air" => i(t.air, Kind::Length, -100.0, 500.0, "Air"), "wind" => i(t.wind, Kind::Length, 0.0, 60.0, "Wind"),
-            "want" => i(t.want, Kind::Length, 1.0, 50.0, "Stronger than needed"),
-            "swell" => i(self.test()?.goal, Kind::Length, 0.0, 1e5, "Bending shown"),
+            "size" => if let Some(l) = t.push(id) { match l.push { Push::Force => i(l.size, Kind::Length, 0.0, 1e7, say!("Force")), Push::Pressure => i(l.size, Kind::Length, 0.0, 1e4, say!("Pressure")), Push::Twist => i(l.size, Kind::Length, 0.0, 1e6, say!("Twist")) } }
+                else { let w = t.warm(id)?; match w.kind { Warmth::Heats => i(w.size, Kind::Length, -1e5, 1e5, say!("Heat")), Warmth::Kept => i(w.size, Kind::Length, -200.0, 2000.0, say!("Temperature")), Warmth::Covered => None } },
+            "turn" | "tilt" => { let d = self.test()?.way(id)?.0; let Way::To([a, b]) = Way::of([d.x, d.y, d.z]) else { return None }; if k == "turn" { i(a, Kind::Angle, -180.0, 180.0, say!("Turned")) } else { i(b, Kind::Angle, -90.0, 90.0, say!("Tilted up")) } }
+            "air" => i(t.air, Kind::Length, -100.0, 500.0, say!("Air")), "wind" => i(t.wind, Kind::Length, 0.0, 60.0, say!("Wind")),
+            "want" => i(t.want, Kind::Length, 1.0, 50.0, say!("Stronger than needed")),
+            "swell" => i(self.test()?.goal, Kind::Length, 0.0, 1e5, say!("Bending shown")),
             _ => None,
         }
     }

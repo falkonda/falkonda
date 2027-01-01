@@ -158,7 +158,7 @@ to measure from. Pick any line and press `X` to change it into one, and back.
 ![Six holes from one](images/sketches/pattern.webp)
 
 - Pick what should be repeated and take **Pattern**, or take it first, click the things and press `Enter`.
-- On the right choose **In rows** or **In a circle**, and type **How many** and the **Distance**. With **First to last** you give the whole
+- On the right choose **Rectangular** or **Circular**, and type **How many** and the **Distance**. With **First to last** you give the whole
   length instead. More **Rows** make a grid. **Direction** turns a row, and **Along** makes it follow a line you click.
 - A ring goes around the origin. Click the name beside **Around**, then a circle or a point, to choose another middle.
 - The copies follow the original: change a size or a line of it, and all of them change. Constraints and dimensions belong to the original only.
@@ -182,6 +182,7 @@ to measure from. Pick any line and press `X` to change it into one, and back.
 ![An edge of the part comes into the sketch](images/sketches/project.webp)
 
 - **Project** (`P`) with **Seen from above** takes edges, faces, lines of other sketches and curves in space as they lie under the sketch.
+- In a part that stands in an assembly, **Project** takes edges of the parts beside it too. See [Put parts together](assemblies.md#change-a-part-between-the-others).
 - **Cut through** takes the lines where the sketch itself cuts through the part, for example a hole that is cut lengthwise.
 - Everything keeps its exact form. A circle seen at an angle becomes one ellipse, and a curve stays one curve that you can offset, trim or
   extrude. So a curve from a formula can shape a plate, a cam or a wave.
@@ -224,7 +225,7 @@ points is smoother than one through ten.
 
 ## Start from a drawing or a picture
 
-- **A DXF or SVG file:** open it, drop it on the window, or choose **Import** in a sketch. Lines, arcs and curves stay exact. Choose
+- **A DXF, DWG or SVG file:** open it, drop it on the window, or choose **Import** in a sketch. Lines, arcs and curves stay exact. Choose
   its layers, its unit and where it goes, then **Put it in**. After that it is a drawing like any other one.
 - **A photo or a scan:** open it, or choose **Canvas** under **All tools**. Click two points whose distance you know and type
   that distance: now it has its true size. Draw over it with **Draw over it**, or click **Trace it** to get its outlines as lines and arcs.

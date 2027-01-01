@@ -4,6 +4,7 @@
 //! A line is found exactly: a thin wall stands on it, and where that is cut out of the part, the border of the wall lies on the part.
 //! A floor is the part itself, moved a little along the way everything is projected. What of the shape is left before it
 //! is what has to go.
+use ecad_say::say;
 use super::{Fault, Knows, Made, Mend, Mix, Run, no};
 use crate::fault::Do;
 use crate::shape::Shape;
@@ -102,8 +103,8 @@ impl Run<'_> {
     pub(super) fn project(&mut self, s: &Step, e: &Project) -> Do<()> {
         let flat = self.flat(e.of)?;
         let (frame, plan) = (flat.frame, &flat.plan);
-        if self.bodies.is_empty() { return no("There is nothing solid to project onto yet"); }
-        if plan.lines.is_empty() { return no("Its sketch is empty"); }
+        if self.bodies.is_empty() { return no(say!("There is nothing solid to project onto yet")); }
+        if plan.lines.is_empty() { return no(say!("Its sketch is empty")); }
         let lined = matches!(e.how, Print::Lines);
         let shapes = if lined && e.shapes.is_empty() { vec![] } else { self.shapes(s.id, plan, &e.shapes)? };
         let lines: Vec<(u32, Piece)> = if shapes.is_empty() { plan.lines.to_vec() } else { Self::caps(&shapes).0.to_vec() };
@@ -116,8 +117,8 @@ impl Run<'_> {
         // The face it may be drawn on itself says nothing about that.
         let sign = if meets(frame.z(), 3.0 * BEFORE) != e.flip { 1.0 } else { -1.0 };
         let d = frame.z() * sign;
-        let beside = || Fault::new(if onto.is_empty() { "The drawing meets nothing on this side" } else { "The drawing does not meet these faces on this side" }).fix("Other way", Mend::Flip(s.id));
-        if !meets(d, 0.0) { return Err(if meets(-d, 0.0) { beside() } else { Fault::new(if onto.is_empty() { "The drawing lies beside the part" } else { "The drawing does not meet these faces" }) }.into()); }
+        let beside = || Fault::new(if onto.is_empty() { say!("The drawing meets nothing on this side") } else { say!("The drawing does not meet these faces on this side") }).fix(say!("Other way"), Mend::Flip(s.id));
+        if !meets(d, 0.0) { return Err(if meets(-d, 0.0) { beside() } else { Fault::new(if onto.is_empty() { say!("The drawing lies beside the part") } else { say!("The drawing does not meet these faces") }) }.into()); }
         let far = self.far(&frame, d)?.max(1.0) + 1.0;
         if lined { return self.trails(s, &frame, &lines, &onto, &sight, sign, far); }
 
@@ -238,8 +239,8 @@ impl Run<'_> {
             Ok(vec![])
         }).collect::<Do<Vec<_>>>()?;
         let miss = found.iter().filter(|l| l.is_empty()).count();
-        if miss == found.len() { return no("Its lines do not meet the part anywhere"); }
-        if miss > 0 { self.remark(Fault::new(if miss == 1 { "One line lies beside the part".into() } else { format!("{miss} lines lie beside the part") })); }
+        if miss == found.len() { return no(say!("Its lines do not meet the part anywhere")); }
+        if miss > 0 { self.remark(Fault::new(say!("One line lies beside the part|{miss} lines lie beside the part"))); }
         let l: Vec<Trail> = found.into_iter().flatten().collect();
         self.did = Did { frame: Some(*frame), ..Did::default() };
         self.trails.insert(s.id, Arc::new(l));

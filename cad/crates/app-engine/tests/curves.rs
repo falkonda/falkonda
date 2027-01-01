@@ -203,7 +203,7 @@ fn pipes() {
     // and one that is not flat
     near(volume(&fine(&led(Curve { closed: true, r: 5.0.into(), ..c.clone() }, tube))), PI * 5.0 * { let k = 5000f64.sqrt(); let _ = k; ring(&p, 5.0) });
     let f = why(&led(Curve { r: 20.0.into(), ..c }, wire(6.0)));
-    assert_eq!((f.why.as_str(), f.fixes[0].say.as_str()), ("The corners are too round for the pieces between them", "Use 15 mm"));
+    assert_eq!((f.why.english(), f.fixes[0].say.english()), ("The corners are too round for the pieces between them", "Use 15 mm"));
 }
 /// The length of a closed line with corners of radius `r`.
 fn ring(p: &[[f64; 3]], r: f64) -> f64 {
@@ -219,7 +219,7 @@ fn ring(p: &[[f64; 3]], r: f64) -> f64 {
 #[test]
 fn what_cannot_be() {
     let c = Curve::default();
-    let said = |c: Curve, s: Sweep| { let f = why(&led(c, s)); (f.why, f.fixes.into_iter().map(|f| f.say).collect::<Vec<_>>().join("|")) };
+    let said = |c: Curve, s: Sweep| { let f = why(&led(c, s)); (String::from(f.why), f.fixes.into_iter().map(|f| String::from(f.say)).collect::<Vec<_>>().join("|")) };
     // a wire that is too thick, and one that fits: what is offered works
     let hook = Curve { how: Bow::Through, straight: true, r: 3.0.into(), stops: stops(&[[0.0, 0.0, 0.0], [30.0, 0.0, 0.0], [30.0, 0.0, 30.0]]), ..c.clone() };
     for (c, d, why, fit) in [

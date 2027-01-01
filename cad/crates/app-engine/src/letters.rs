@@ -1,5 +1,6 @@
 //! Words as flat shapes. Every letter becomes lines and arcs, so that the walls of an engraving are plain and round faces,
 //! as a milling machine and every other CAD program like them.
+use ecad_say::{Said, say};
 use crate::shape::{Shape, extent};
 use app_doc::steps::{Stand, Stroke};
 use app_sketch::{Piece, Point2, PointId, Refusal, Sketch};
@@ -151,7 +152,7 @@ fn around(run: &[Piece], p: Point2) -> i32 {
 }
 
 /// The shapes that the runs of an outline enclose together. Fonts often draw a letter with strokes that lie over each other.
-fn enclosed(runs: &[Vec<Piece>]) -> Result<Vec<Shape>, String> {
+fn enclosed(runs: &[Vec<Piece>]) -> Result<Vec<Shape>, Said> {
     let mut sk = Sketch::new();
     let no = |e: Refusal| e.why;
     for r in runs {
@@ -175,27 +176,27 @@ type Known = BTreeMap<(u16, u32), Arc<Vec<Shape>>>;
 static KNOWN: Mutex<Known> = Mutex::new(BTreeMap::new());
 
 impl Set {
-    fn new(s: &Stroke) -> Result<Self, String> {
-        let font = FontRef::new(FONT).map_err(|_| "The letters of the program cannot be read".to_string())?;
+    fn new(s: &Stroke) -> Result<Self, Said> {
+        let font = FontRef::new(FONT).map_err(|_| say!("The letters of the program cannot be read"))?;
         let weight = weight(s);
         let place = font.axes().location([("wght", weight as f32)]);
         Ok(Self { font, weight, place })
     }
     fn has(&self, c: char) -> bool { c.is_whitespace() || self.font.charmap().map(c).is_some() }
     /// In the units of the font, standing at zero.
-    fn drawn(&self, id: u32) -> Result<Arc<Vec<Shape>>, String> {
+    fn drawn(&self, id: u32) -> Result<Arc<Vec<Shape>>, Said> {
         let key = (self.weight, id);
         if let Some(l) = KNOWN.lock().ok().and_then(|k| k.get(&key).cloned()) { return Ok(l); }
         let mut pen = Pen::new(OFF * 700.0);
-        if let Some(o) = self.font.outline_glyphs().get(GlyphId::new(id)) { o.draw(DrawSettings::unhinted(Size::unscaled(), &self.place), &mut pen).map_err(|_| "A letter cannot be drawn".to_string())?; }
+        if let Some(o) = self.font.outline_glyphs().get(GlyphId::new(id)) { o.draw(DrawSettings::unhinted(Size::unscaled(), &self.place), &mut pen).map_err(|_| say!("A letter cannot be drawn"))?; }
         pen.close();
         let l = Arc::new(if pen.runs.is_empty() { vec![] } else { enclosed(&pen.runs)? });
         if let Ok(mut k) = KNOWN.lock() { k.insert(key, l.clone()); }
         Ok(l)
     }
-    fn box_of(&self, c: char) -> Result<(Point2, Point2), String> { Ok(extent(&self.drawn(self.font.charmap().map(c).map_or(0, |g| g.to_u32()))?)) }
+    fn box_of(&self, c: char) -> Result<(Point2, Point2), Said> { Ok(extent(&self.drawn(self.font.charmap().map(c).map_or(0, |g| g.to_u32()))?)) }
     /// How high a capital letter is, in the units of the font.
-    fn cap(&self) -> Result<f64, String> { let (lo, hi) = self.box_of('H')?; Ok(hi.y - lo.y) }
+    fn cap(&self) -> Result<f64, Said> { let (lo, hi) = self.box_of('H')?; Ok(hi.y - lo.y) }
 }
 
 /// How wide a stroke is where letters are `tall`. A nozzle or a cutter has to fit into it.
@@ -206,12 +207,12 @@ pub fn base(rows: usize, row: usize, tall: f64) -> f64 { tall * (((rows.max(1) -
 
 /// Sets a text. `tall` is how high a capital letter is. The lines stand below each other, all of them together with their
 /// middle at the height of `at`; `stand` says whether they begin there, end there or have their middle there.
-pub fn set(text: &str, tall: f64, strokes: &Stroke, stand: &Stand, at: Point2, turn: f64) -> Result<Vec<Letter>, String> {
-    if text.chars().count() > MOST { return Err(format!("That is too long: a text has at most {MOST} signs")); }
+pub fn set(text: &str, tall: f64, strokes: &Stroke, stand: &Stand, at: Point2, turn: f64) -> Result<Vec<Letter>, Said> {
+    if text.chars().count() > MOST { return Err(say!("That is too long: a text has at most {MOST} signs")); }
     let f = Set::new(strokes)?;
     // the sign for a diameter stands as tall as the numbers behind it, as everywhere in the program
     let text = &text.replace(['⌀', '∅'], "Ø");
-    if let Some(c) = text.chars().find(|c| !f.has(*c)) { return Err(format!("The sign {c} is not in this font")); }
+    if let Some(c) = text.chars().find(|c| !f.has(*c)) { return Err(say!("The sign {c} is not in this font")); }
     let cap = f.cap()?;
     let data = ShaperData::new(&f.font);
     let inst = ShaperInstance::from_variations(&f.font, [("wght", f.weight as f32)]);
@@ -285,7 +286,7 @@ mod tests {
                 let f = Set::new(s).unwrap();
                 let mut pen = Steps::default();
                 f.font.outline_glyphs().get(GlyphId::new(id))?.draw(DrawSettings::unhinted(Size::unscaled(), &f.place), &mut pen).unwrap();
-                let shapes = match f.drawn(id) { Ok(s) => s, Err(e) => return Some(format!("{name}: {e}")) };
+                let shapes = match f.drawn(id) { Ok(s) => s, Err(e) => return Some(format!("{name}: {}", e.english())) };
                 if pen.l.is_empty() { return (!shapes.is_empty()).then(|| format!("{name}: something out of nothing")); }
                 let turns = |p: Point2| pen.l.iter().map(|(a, b)| if (a.y <= p.y) == (b.y <= p.y) { 0 } else { let left = (*b - *a).cross(p - *a); if b.y > a.y && left > 0.0 { 1 } else if b.y < a.y && left < 0.0 { -1 } else { 0 } }).sum::<i32>();
                 let (lo, hi) = pen.l.iter().fold((Point2::new(1e9, 1e9), Point2::new(-1e9, -1e9)), |b, g| (b.0.min(g.0), b.1.max(g.0)));

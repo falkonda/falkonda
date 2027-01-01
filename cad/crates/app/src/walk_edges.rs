@@ -20,7 +20,7 @@ fn a_drawing_with_edges_of_the_part() {
     assert!(d.says("One click takes") && d.says("They follow when the part or the other sketch changes."));
     let p = d.at(30.0, 4.0);
     d.go(&format!("move {p}"));
-    assert_eq!(d.app().pointer_word().map(|w| w.0).as_deref(), Some("Edge of Box"));
+    assert_eq!(d.app().pointer_word().map(|w| String::from(w.0)).as_deref(), Some("Edge of Box"));
     d.go(&format!("click {p}"));
     assert_eq!((d.drawn(), d.ties(), d.told()), (4, 4, "4 lines projected. They follow when that changes."));
     d.go(&format!("click {p}"));
@@ -42,7 +42,7 @@ fn a_drawing_with_edges_of_the_part() {
     let was = d.volume();
     let gain = 20.0 * 40.0 * 10.0 + rim(80.0, 40.0) - rim(60.0, 40.0);
     let id = d.app().work().unwrap().part.steps[0].id;
-    d.s.f.app.edit(|p| p.set_text(&At::Step(id, Key::new("w")), "80")).unwrap();
+    d.s.f.app.edit(|p| p.set_text(&At::Step(id, Key::new("w")), "80").map_err(Into::into)).unwrap();
     d.go("wait 300");
     assert!((d.volume() - was - gain).abs() < 1e-3, "{} and not {gain}", d.volume() - was);
 
@@ -70,7 +70,7 @@ fn a_sketch_through_the_middle_takes_what_it_cuts() {
     // the outline on one side of the hole, and then all of it with a click inside
     let p = d.at(-30.0, 5.0);
     d.go(&format!("move {p}"));
-    assert_eq!(d.app().pointer_word().map(|w| w.0).as_deref(), Some("Cut through Box"));
+    assert_eq!(d.app().pointer_word().map(|w| String::from(w.0)).as_deref(), Some("Cut through Box"));
     d.go(&format!("click {p}"));
     assert_eq!((d.drawn(), d.ties(), d.told(), l(&d)), (4, 4, "4 lines projected. They follow when that changes.", 340.0));
     let p = d.at(30.0, 5.0);
@@ -79,7 +79,7 @@ fn a_sketch_through_the_middle_takes_what_it_cuts() {
     // the way back to what is seen from above
     d.go("click Seen from above; wait 50; key Esc; key Esc");
     let id = d.app().work().unwrap().part.steps[0].id;
-    d.s.f.app.edit(|p| p.set_text(&At::Step(id, Key::new("w")), "80")).unwrap();
+    d.s.f.app.edit(|p| p.set_text(&At::Step(id, Key::new("w")), "80").map_err(Into::into)).unwrap();
     d.go("wait 400");
     assert_eq!(l(&d), 680.0, "{}", d.told());
 }
@@ -123,7 +123,7 @@ fn curves_come_as_they_are() {
     assert!(all(&d) > area + 100.0 && d.drawn() == 2, "{} {}", all(&d), d.told());
     // it goes along when the pipe gets wider
     let id = d.app().work().unwrap().part.steps[0].id;
-    d.s.f.app.edit(|p| p.set_text(&At::Step(id, Key::new("d")), "24")).unwrap();
+    d.s.f.app.edit(|p| p.set_text(&At::Step(id, Key::new("d")), "24").map_err(Into::into)).unwrap();
     d.go("wait 600");
     let k = d.app().session().unwrap().base().clone();
     let g = k.piece(k.entities()[0].id).unwrap();

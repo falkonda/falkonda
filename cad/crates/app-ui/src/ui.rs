@@ -210,7 +210,8 @@ impl<M: Clone> Ui<M> {
     pub fn left(&mut self) -> Vec<M> { let mut out = vec![]; self.here = false; if self.press.is_none() { self.point(&mut out); } self.no_tip(); out }
 
     pub fn down(&mut self, button: u8) -> Vec<M> {
-        let mut out = vec![];
+        // one button at a time: what the one before holds is let go, also when its release never came
+        let mut out = match self.press.as_ref().map(|p| p.button) { Some(b) => self.release(b), None => vec![] };
         self.no_tip();
         self.by_key = false;
         self.point(&mut out);
@@ -531,7 +532,7 @@ impl<M: Clone> Painter<'_, M> {
             Kind::Field(f) => {
                 let e = self.edit.filter(|e| e.key == n.key);
                 let t = e.map_or(f.text.as_str(), |e| &e.text);
-                let l = b.studio.fonts.line(if t.is_empty() { &f.hint } else { t }, f.ty);
+                let l = b.studio.fonts.line(&if t.is_empty() { crate::tongue::shown(&f.hint) } else { t.to_string() }, f.ty);
                 let x = q.x + field_shift(f.put, q.w, if t.is_empty() { 0.0 } else { l.width }) - e.map_or(0.0, |e| e.left);
                 let y = q.y + (q.h - l.up - l.down) / 2.0 + l.up;
                 b.cut(q.grow(1.0), 0.0);

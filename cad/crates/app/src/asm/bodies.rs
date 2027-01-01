@@ -1,7 +1,7 @@
 //! An assembly out of a part that holds many bodies, such as an opened STEP file: every body becomes a component that stands where it
 //! was. Bodies of the same shape become one thing that is there several times, so that the parts list counts screws and not "body 17".
+use ecad_say::say;
 use crate::app::App;
-use crate::kit::count;
 use crate::worker::Shown;
 use app_doc::app_joint::{CompId, Place};
 use app_doc::assembly::{Assembly, Comp, Of};
@@ -16,10 +16,10 @@ impl App {
         let Some(w) = self.work() else { return };
         if w.asm.is_some() || w.shown.len() < 2 || w.pale { return; }
         let id = w.id;
-        let list: Vec<(app_doc::names::Body, String, Shown, Option<app_doc::Wear>)> = w.shown.iter().filter(|s| !w.part.look(s.solid.id).hide).map(|s| (s.solid.id, w.body_name(s.solid.id), s.clone(), w.part.look(s.solid.id).wear())).collect();
-        let base = format!("{} assembly", w.part.name);
-        let name = (1..).map(|i| if i == 1 { base.clone() } else { format!("{base} {i}") }).find(|n| !self.works.iter().any(|w| w.part.name == *n)).unwrap_or_default();
-        let hold = self.long(format!("Looking at {}", count(list.len(), "body", "bodies")));
+        let list: Vec<(app_doc::names::Body, String, Shown, Option<app_doc::Wear>)> = w.shown.iter().filter(|s| !w.part.look(s.solid.id).hide).map(|s| (s.solid.id, w.body_name(s.solid.id).into(), s.clone(), w.part.look(s.solid.id).wear())).collect();
+        let base = ecad_say::plain!("{} assembly", w.part.name);
+        let name = (1..).map(|i| if i == 1 { base.clone() } else { ecad_say::plain!("{base} {i}") }).find(|n| !self.works.iter().any(|w| w.part.name == *n)).unwrap_or_default();
+        let hold = self.long(say!("Looking at {n} body|Looking at {n} bodies", n = list.len()));
         self.worker.later(move |_| {
             // each of them is compared with those that came before and are not a copy themselves
             let mut kinds: Vec<(usize, Shape)> = vec![];
@@ -39,7 +39,7 @@ impl App {
                 let called = if many[k] > 1 { one_of_many(called) } else { called.as_str() };
                 // many of the same are one line in the list, and one thing to move
                 let group = (many[k] >= MANY).then(|| *groups.entry(*k).or_insert_with(|| {
-                    let g = doc.insert(&format!("{called} ({})", many[k]), Comp::default(), Place::HOME);
+                    let g = doc.insert(&ecad_say::plain!("{called} ({})", many[k]), Comp::default(), Place::HOME);
                     doc.mech.set_ground(g, true).ok();
                     g
                 }));
@@ -62,7 +62,7 @@ impl App {
                 a.file.touch(a.clock);
                 (a.left, a.right) = (true, true);
                 a.sized();
-                a.tell(&format!("{}, {different} different. All stand on the ground, so nothing slips. Join two and the first one comes off it.", count(n, "part", "parts")), None);
+                a.tell(say!("{n} part, {different} different. All stand on the ground, so nothing slips. Join two and the first one comes off it.|{n} parts, {different} different. All stand on the ground, so nothing slips. Join two and the first one comes off it."), None);
             }
         });
     }

@@ -1,10 +1,12 @@
 //! The project that is open: where it lies, and when it is written. Nobody has to think of saving: a change is
 //! on the disk a second later, and the state from before a session is kept as a version.
+use app_ui::tongue::shown;
+use ecad_say::{Said, say};
 use crate::app::{App, Ask, Sheet};
 use crate::kit::*;
 use crate::set::Homes;
 use app_doc::file::{Item, Project, What, replace};
-use app_doc::stepfile::Said;
+use app_doc::stepfile::Said as Told;
 use app_doc::steps::{Does, File};
 use app_doc::Part;
 use std::path::{Path, PathBuf};
@@ -26,11 +28,11 @@ static SETTINGS: Mutex<()> = Mutex::new(());
 const VERSIONS: usize = 30;
 
 /// What a file says its solids are made of, while the project still counts them as what every new part is made of.
-pub struct Unused { work: u32, step: u32, said: Vec<Said> }
+pub struct Unused { work: u32, step: u32, said: Vec<Told> }
 fn is_step(name: &str) -> bool { Path::new(name).extension().is_some_and(|e| ["step", "stp", "p21"].iter().any(|s| e.eq_ignore_ascii_case(s))) }
 /// What a large file says of its faces, until it is known whether the kernel found as many.
-pub struct Hues { work: u32, step: u32, data: Arc<String>, said: Vec<Said> }
-fn fits(said: &[Said], have: &[usize]) -> bool { said.iter().map(|s| s.count).eq(have.iter().copied()) }
+pub struct Hues { work: u32, step: u32, data: Arc<String>, said: Vec<Told> }
+fn fits(said: &[Told], have: &[usize]) -> bool { said.iter().map(|s| s.count).eq(have.iter().copied()) }
 
 #[derive(Default)]
 pub struct Kept {
@@ -43,7 +45,7 @@ pub struct Kept {
     pub busy: bool,
     /// How long it took to write it, in milliseconds.
     took: f64,
-    pub failed: Option<String>,
+    pub failed: Option<Said>,
     /// The state from before this session has been put aside.
     copied: bool,
     /// These are only the shapes of a file of another program. Its steps are still worked out, see `foreign.rs`.
@@ -63,7 +65,7 @@ pub struct Old { pub path: PathBuf, pub name: String, /** Seconds since 1970. */
 fn seconds(t: SystemTime) -> u64 { t.duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs()) }
 fn stem(p: &Path) -> String { p.file_stem().map_or_else(|| "Project".into(), |s| s.to_string_lossy().into_owned()) }
 /// Letters that every system allows in a file name.
-pub fn safe(s: &str) -> String { let t: String = s.trim().chars().map(|c| if "/\\:*?\"<>|".contains(c) || c.is_control() { '-' } else { c }).collect(); let t = t.trim_matches('.').trim(); if t.is_empty() { "Project".into() } else { t.into() } }
+pub fn safe(s: impl Into<Said>) -> String { let s: Said = s.into(); let t: String = s.english().trim().chars().map(|c| if "/\\:*?\"<>|".contains(c) || c.is_control() { '-' } else { c }).collect(); let t = t.trim_matches('.').trim(); if t.is_empty() { "Project".into() } else { t.into() } }
 
 /// The projects in the folder of the program and those that were opened from elsewhere, the newest first.
 pub fn old_files(recent: &[String], projects: &Path) -> Vec<Old> {
@@ -77,9 +79,9 @@ pub fn old_files(recent: &[String], projects: &Path) -> Vec<Old> {
 }
 
 /// How long ago something was, in words.
-pub fn ago(when: u64) -> String {
+pub fn ago(when: u64) -> Said {
     let s = seconds(SystemTime::now()).saturating_sub(when);
-    match s { 0..60 => "just now".into(), 60..3600 => format!("{} min ago", s / 60), 3600..86400 => { let h = s / 3600; format!("{h} {} ago", if h == 1 { "hour" } else { "hours" }) } 86400..172800 => "yesterday".into(), _ => format!("{} days ago", s / 86400) }
+    match s { 0..60 => say!("just now"), 60..3600 => say!("{} min ago", s / 60), 3600..86400 => say!("{n} hour ago|{n} hours ago", n = s / 3600), 86400..172800 => say!("yesterday"), _ => say!("{} days ago", s / 86400) }
 }
 
 /// A short name for a place on the disk.
@@ -111,7 +113,7 @@ impl App {
         let p = self.project();
         let path = match &self.file.path { Some(p) => p.clone(), None => {
             let dir = self.homes.projects();
-            let name = safe(if self.file.name.is_empty() { self.works.first().map_or("Project", |w| &w.part.name) } else { &self.file.name });
+            let name = safe(if self.file.name.is_empty() { self.works.first().map_or(Said::same("Project"), |w| Said::from(&w.part.name)) } else { Said::from(&self.file.name) });
             let free = (1..).map(|i| dir.join(if i == 1 { format!("{name}.{END}") } else { format!("{name} {i}.{END}") })).find(|p| !p.exists()).unwrap_or_else(|| dir.join(format!("{name}.{END}")));
             self.file.name = stem(&free);
             self.file.path = Some(free.clone());
@@ -122,13 +124,13 @@ impl App {
         self.file.busy = true;
         self.worker.save(move || {
             let r = write(&path, &p, old);
-            move |a: &mut App| { a.file.busy = false; if let Ok(ms) = r && a.file.path.as_ref() == Some(&path) { a.file.took = ms; } let was = std::mem::replace(&mut a.file.failed, r.err()); if let Some(e) = a.file.failed.clone() && was.is_none() { a.tell(&format!("It could not be saved: {e}"), Some(("Save as", act(|a| a.save_as())))); a.file.touch(a.clock + 8000.0); } if a.here.is_none() { a.look_at_shelf(); } }
+            move |a: &mut App| { a.file.busy = false; if let Ok(ms) = r && a.file.path.as_ref() == Some(&path) { a.file.took = ms; } let was = std::mem::replace(&mut a.file.failed, r.err()); if let Some(e) = a.file.failed.clone() && was.is_none() { a.tell(&say!("It could not be saved: {e}"), Some((say!("Save as"), act(|a| a.save_as())))); a.file.touch(a.clock + 8000.0); } if a.here.is_none() { a.look_at_shelf(); } }
         });
     }
     /// A tool whose card is still open has made something that can stay. Whoever saves or closes the window means what they see.
     fn tool_kept(&self) -> bool { self.work().is_some_and(|w| w.holds()) && self.tool_ready() }
     /// Ctrl S: at once.
-    pub fn save_now(&mut self) { if self.works.is_empty() { return; } if self.tool_kept() { self.leave_tool(true); } self.save_soon(); if let Some(p) = &self.file.path { let s = format!("Saved in {}", short(p)); self.tell(&s, Some(("Save as", act(|a| a.save_as())))); } }
+    pub fn save_now(&mut self) { if self.works.is_empty() { return; } if self.tool_kept() { self.leave_tool(true); } self.save_soon(); if let Some(p) = &self.file.path { let s = say!("Saved in {}", short(p)); self.tell(&s, Some((say!("Save as"), act(|a| a.save_as())))); } }
     /// Waits until everything is on the disk, before the window closes.
     pub fn save_all(&mut self) {
         if self.work().is_some_and(|w| w.holds()) { let kept = self.tool_kept(); self.leave_tool(kept); }
@@ -149,7 +151,7 @@ impl App {
             let _one = SETTINGS.lock();
             // what was changed since then is written by the one after this
             let r = if newest.load(Ordering::SeqCst) == no { set.keep(&homes) } else { Ok(()) };
-            move |a: &mut App| if let Err(e) = r { a.tell(&format!("The settings could not be saved: {e}"), None); }
+            move |a: &mut App| if let Err(e) = r { a.tell(&say!("The settings could not be saved: {e}"), None); }
         });
     }
 
@@ -169,12 +171,11 @@ impl App {
             "step" | "stp" | "p21" => self.bring(p),
             e if app_bring::Kind::of(e).is_some() => self.bring_drawing(p),
             e if app_mesh::Kind::of(e).is_some() => self.bring_mesh(p),
-            "dwg" => self.tell("DWG is a closed format. Save the drawing as DXF in the program it comes from, then open that", None),
             // a board dropped on a part gets its case there; anywhere else it opens as what it is
             _ if self.here.is_none() && self.guests.takes(&p) => self.open_guest(Some(&p), false),
             app_board::END if self.asm().is_some() => self.bring_circuit(p),
             app_board::END => self.bring_board(p),
-            e if crate::foreign::other(e).is_some() => self.bring_foreign(p),
+            e if crate::foreign::comes(e) => self.bring_foreign(p),
             // on the page for pictures a photo is light, everywhere else something to draw over
             e if crate::base::ENDS.contains(&e) && self.page().is_none() => self.bring_image(p, None),
             e if PHOTOS.contains(&e) => self.pic_photo(p),
@@ -183,10 +184,10 @@ impl App {
             _ if self.file.path.as_deref() == Some(&p) => { let first = self.works.first().map(|w| w.id); self.go(self.tabs.first().copied().or(first)); }
             _ => {
                 let shown = short(&p);
-                let hold = self.long(format!("Opening {shown}"));
+                let hold = self.long(say!("Opening {shown}"));
                 self.worker.later(move |_| {
-                    let r = std::fs::read_to_string(&p).map_err(|e| e.to_string()).and_then(|t| Project::read(&t));
-                    move |a: &mut App| match (r, drop(hold)).0 { Ok(q) => a.take_project(q, Some(p)), Err(e) => { a.set.recent.retain(|r| *r != p.to_string_lossy()); a.tell(&format!("{shown} cannot be opened: {e}"), None); } }
+                    let r = std::fs::read_to_string(&p).map_err(|e| Said::name(e.to_string())).and_then(|t| Project::read(&t));
+                    move |a: &mut App| match (r, drop(hold)).0 { Ok(q) => a.take_project(q, Some(p)), Err(e) => { a.set.recent.retain(|r| *r != p.to_string_lossy()); a.tell(&say!("{shown} cannot be opened: {e}"), None); } }
                 });
             }
         }
@@ -223,7 +224,7 @@ impl App {
     /// A STEP file becomes a step: of the open part if that is still empty, else of a new one.
     pub fn bring(&mut self, p: PathBuf) {
         let name = p.file_name().map_or(String::new(), |s| s.to_string_lossy().into_owned());
-        let hold = self.long(format!("Reading {name}"));
+        let hold = self.long(say!("Reading {name}"));
         self.worker.later(move |engine| {
             let r = std::fs::read(&p).map_err(|e| e.to_string()).map(|b| Arc::new(String::from_utf8(b).unwrap_or_else(|e| e.into_bytes().iter().map(|c| *c as char).collect())));
             // what the parts of a large file are called and their colours are looked for while it is already being read
@@ -236,18 +237,21 @@ impl App {
                 engine.build(&q, &app_engine::Order::default());
                 if !engine.faces_in(step, t).is_some_and(|have| fits(&said, &have)) { for s in &mut said { s.faces.clear(); } }
             }
+            // sizes and tolerances wait in the file until there is a drawing
+            let sizes = r.as_ref().map_or(0, |t| app_doc::pmi::read(t).told.len());
             move |a: &mut App| match r {
                 Ok(t) => {
                     drop(hold);
                     if let Some((id, step)) = a.lay_file(&name, t.clone(), &said) && large { a.name_later(id, step, t, false); }
+                    if sizes > 0 && a.asm().is_none() { a.tell(&say!("{name} says {n} size or tolerance. It goes onto its drawing|{name} says {n} sizes and tolerances. They go onto its drawing", n = sizes), Some((say!("Open the drawing"), act(|a| a.open_paper())))); }
                 }
-                Err(e) => a.tell(&format!("{name} cannot be read: {e}"), None),
+                Err(e) => a.tell(&say!("{name} cannot be read: {e}"), None),
             }
         });
     }
 
     /// Solids from a file as a step of the open part, or of a new one if there is something in it already. Gives back the part and the step.
-    pub(crate) fn lay_file(&mut self, name: &str, data: Arc<String>, said: &[Said]) -> Option<(u32, u32)> {
+    pub(crate) fn lay_file(&mut self, name: &str, data: Arc<String>, said: &[Told]) -> Option<(u32, u32)> {
         // opened in an assembly it becomes a part of the project that stands in it
         let into = self.asm().and(self.here);
         let does = Does::File(File { name: name.into(), data, seen: false });
@@ -329,8 +333,8 @@ impl App {
     }
     /// Opens a version as a project of its own, so that nothing is lost.
     pub fn open_version(&mut self, o: &Old) {
-        let name = format!("{} from {}", self.file.name, ago(o.when));
-        match std::fs::read_to_string(&o.path).map_err(|e| e.to_string()).and_then(|t| Project::read(&t)) { Ok(mut q) => { q.name = name; self.sheet = None; self.take_project(q, None); self.file.touch(self.clock); } Err(e) => self.tell(&format!("This version cannot be opened: {e}"), None) }
+        let name = say!("{} from {}", self.file.name, ago(o.when));
+        match std::fs::read_to_string(&o.path).map_err(|e| Said::name(e.to_string())).and_then(|t| Project::read(&t)) { Ok(mut q) => { q.name = shown(&name); self.sheet = None; self.take_project(q, None); self.file.touch(self.clock); } Err(e) => self.tell(&say!("This version cannot be opened: {e}"), None) }
     }
     /// A copy of the open part, in a tab of its own.
     pub fn copy_part(&mut self) {
@@ -345,7 +349,7 @@ impl App {
     }
     pub fn delete_part(&mut self, id: u32) {
         let Some(name) = self.works.iter().find(|w| w.id == id).map(|w| w.part.name.clone()) else { return };
-        self.sheet = Some(Sheet::Ask(Ask { title: format!("Delete {name}?"), text: { let used: Vec<String> = self.works.iter().filter(|w| w.asm.as_ref().is_some_and(|a| a.doc.uses().contains(&id))).map(|w| w.part.name.clone()).collect(); if used.is_empty() { "It leaves this project. Older versions of the project still have it.".into() } else { format!("It is used in {}, and leaves that too. Older versions of the project still have it.", used.join(" and ")) } }, ways: vec![("Keep it".into(), Look::Plain, act(|a| a.sheet = None)), ("Delete it".into(), Look::Main, act(move |a| { a.sheet = None; a.close_tab(Some(id)); a.works.retain(|w| w.id != id); a.forget_part(id); a.file.touch(a.clock); }))] }));
+        self.sheet = Some(Sheet::Ask(Ask { title: say!("Delete {name}?"), text: { let takers = self.takers(id); let who = Said::names(&takers, ", "); let takes = match takers.len() { 0 => Said::default(), 1 => say!("{who} takes lines from it, which then stay as they are."), _ => say!("{who} take lines from it, which then stay as they are.") }; let used: Vec<String> = self.works.iter().filter(|w| w.asm.as_ref().is_some_and(|a| a.doc.uses().contains(&id))).map(|w| w.part.name.clone()).collect(); Said::join([if used.is_empty() { say!("It leaves this project.") } else { say!("It is used in {}, and leaves that too.", Said::names(&used, ", ")) }, takes, say!("Older versions of the project still have it.")], " ") }, ways: vec![(say!("Keep it"), Look::Plain, act(|a| a.sheet = None)), (say!("Delete it"), Look::Main, act(move |a| { a.sheet = None; a.free_takers(id); a.close_tab(Some(id)); a.works.retain(|w| w.id != id); a.forget_part(id); a.file.touch(a.clock); }))] }));
     }
 
     /// Closing asks nothing, because everything is saved. Only a disk that refuses is a reason to stop.
@@ -363,7 +367,7 @@ impl App {
         if !self.guests_agree() { return; }
         self.save_all();
         if let Some(e) = self.file.failed.clone() {
-            self.sheet = Some(Sheet::Ask(Ask { title: "The last changes are not saved".into(), text: format!("The disk says: {e}."), ways: vec![("Close anyway".into(), Look::Plain, act(|a| a.closes())), ("Save as".into(), Look::Main, act(|a| { a.sheet = None; a.save_as(); }))] }));
+            self.sheet = Some(Sheet::Ask(Ask { title: say!("The last changes are not saved"), text: say!("The disk says: {e}."), ways: vec![(say!("Close anyway"), Look::Plain, act(|a| a.closes())), (say!("Save as"), Look::Main, act(|a| { a.sheet = None; a.save_as(); }))] }));
         } else { self.closes(); }
     }
 }
@@ -376,7 +380,7 @@ pub fn short(p: &Path) -> String {
 }
 
 /// Gives back how many milliseconds it took. One after the other: two at once would write into the same new file.
-fn write(path: &Path, p: &Project, old: Option<PathBuf>) -> Result<f64, String> {
+fn write(path: &Path, p: &Project, old: Option<PathBuf>) -> Result<f64, Said> {
     let _one = PROJECT.lock();
     let from = std::time::Instant::now();
     if let Some(d) = path.parent() { std::fs::create_dir_all(d).map_err(|e| e.to_string())?; }

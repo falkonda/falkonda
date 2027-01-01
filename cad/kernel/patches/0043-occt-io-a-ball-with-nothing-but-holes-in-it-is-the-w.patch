@@ -1,0 +1,170 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 31 Dec 2026 23:02:51 +0000
+Subject: [PATCH] occt-io: a ball with nothing but holes in it is the whole
+ ball without them
+
+A face on a sphere whose loops are all holes has no border of its own in the
+file. It was read as a face that goes on forever, with a wrong volume. It now
+gets the border of the whole ball, with its seam and poles beside the holes.
+---
+ crates/occt-io/src/step_read.rs | 126 +++++++++++++++++++++++++++++++-
+ 1 file changed, 123 insertions(+), 3 deletions(-)
+
+diff --git a/crates/occt-io/src/step_read.rs b/crates/occt-io/src/step_read.rs
+index 7b38a54..7359a52 100644
+--- a/crates/occt-io/src/step_read.rs
++++ b/crates/occt-io/src/step_read.rs
+@@ -1492,14 +1492,31 @@ impl<'a> StepContext<'a> {
+             }
+         }
+ 
+-        let face_fwd = Builder.make_face(Some(surf.clone()), precision::confusion());
++        // A ball that only has holes in it: no loop goes around the face itself, so it needs the border of the whole ball too.
++        let holed = match &*surf {
++            Surface::Sphere(sph) => ball_around_holes(sph, &edge_loops),
++            _ => None,
++        };
++        let is_holed = holed.is_some();
++        let face_fwd = if let Some(sph) = holed {
++            let whole = MakeFace::surface(&Arc::new(Surface::Sphere(sph)), precision::confusion())?;
++            let mut f = whole.face_result()?.clone();
++            f.set_orientation(Orientation::Forward);
++            if let (Some(own), _) = bt::surface(&f) {
++                surf = own;
++            }
++            vertex_loops.clear();
++            f
++        } else {
++            Builder.make_face(Some(surf.clone()), precision::confusion())
++        };
+         let sing_tol = 1e-6_f64.max((self.file_uncertainty * 2.0).min(1e-3));
+ 
+         // External STEP seam-less periodic or geometrically closed-ends faces:
+         // Case 1: U-closed or V-closed surface with opposite period-wrapping loops -> insert seam edge.
+         let u_seam_closed = is_u_seam_closed(&surf);
+         let v_seam_closed = is_v_seam_closed(&surf);
+-        if (u_seam_closed || v_seam_closed) && edge_loops.len() >= 2 {
++        if (u_seam_closed || v_seam_closed) && edge_loops.len() >= 2 && !is_holed {
+             edge_loops = merge_wrapping_loops_with_seam(
+                 &face_fwd,
+                 &surf,
+@@ -1536,7 +1553,10 @@ impl<'a> StepContext<'a> {
+ 
+         for (wi, (_, edges)) in edge_loops.into_iter().enumerate() {
+             let wire = build_wire_and_pcurves(&face_fwd, &surf, &edges, sing_tol, self.near(), &runs)?;
+-            if wi == 0 {
++            if wi == 0 && is_holed {
++                outer_uv_bounds = Some((surf_uf, surf_ul, surf_vf, surf_vl));
++            }
++            if wi == 0 && !is_holed {
+                 outer_uv_bounds = wire_uv_bounds(&wire, &face_fwd);
+             } else if let (Some((ou0, ou1, ov0, ov1)), Some((wu0, wu1, wv0, wv1))) =
+                 (outer_uv_bounds, wire_uv_bounds(&wire, &face_fwd))
+@@ -4594,6 +4614,106 @@ fn build_wire_and_pcurves(
+     Ok(wire)
+ }
+ 
++/// The ball of a face that only has holes, with its seam and its poles beside every one of them.
++/// `None` if a loop goes around the face, or if there is no such place for the seam.
++fn ball_around_holes(sph: &SphericalSurface, loops: &[(bool, Vec<Edge>)]) -> Option<SphericalSurface> {
++    const STEPS: usize = 16;
++    let o = *sph.location();
++    let ways: Vec<Vec<Vec3>> = loops
++        .iter()
++        .map(|(_, edges)| {
++            let mut seen = HashSet::new();
++            let mut way = Vec::new();
++            for e in edges {
++                // (an edge that comes twice is a seam, and then the file has a border)
++                if !seen.insert(e.tshape_addr()) {
++                    return None;
++                }
++                let (c, _, a, b) = bt::curve(e);
++                let c = c?;
++                let back = e.orientation() == Orientation::Reversed;
++                for i in 0..STEPS {
++                    let k = i as f64 / STEPS as f64;
++                    let t = if back { b + (a - b) * k } else { a + (b - a) * k };
++                    way.push(Vec3::from_points(&o, &c.d0(t).ok()?));
++                }
++            }
++            (way.len() > 2).then_some(way)
++        })
++        .collect::<Option<_>>()?;
++    if ways.is_empty() {
++        return None;
++    }
++    // For a loop around an axis: how often it goes around it, its area seen from outside, and from where to where it goes.
++    let seen = |way: &[Vec3], x: &Vec3, y: &Vec3, z: &Vec3| -> Option<(f64, f64, f64, f64)> {
++        let at = |p: &Vec3| {
++            let (a, b, c) = (p.dot(x), p.dot(y), p.dot(z));
++            let r = a.hypot(b);
++            (r > 1e-3 * c.abs()).then(|| (b.atan2(a), c.atan2(r)))
++        };
++        let first = at(&way[0])?;
++        let (mut u, mut v, mut area, mut low, mut high) = (first.0, first.1, 0.0, first.0, first.0);
++        for i in 1..=way.len() {
++            let q = at(&way[i % way.len()])?;
++            let mut d = q.0 - u;
++            d -= (d / (2.0 * PI)).round() * 2.0 * PI;
++            area -= 0.5 * d * (v + q.1);
++            (u, v) = (u + d, q.1);
++            (low, high) = (low.min(u), high.max(u));
++        }
++        Some(((u - first.0) / (2.0 * PI), area, low, high))
++    };
++    let own = [sph.position().x_direction(), sph.position().y_direction(), sph.position().direction()].map(|d| Vec3::from_dir(d));
++    let right = own[0].crossed(&own[1]).dot(&own[2]) > 0.0;
++    let told: Vec<_> = ways.iter().filter_map(|w| seen(w, &own[0], &own[1], &own[2])).collect();
++    let hole = |t: &(f64, f64, f64, f64)| t.0.abs() < 0.5 && t.1 < 0.0;
++    // A loop that goes around the face, or nothing but loops around the axis: all is said.
++    if !told.iter().any(hole) || told.iter().any(|t| t.0.abs() < 0.5 && t.1 >= 0.0) || !right {
++        return None;
++    }
++    let mut axes = vec![own[2]];
++    for (a, b, c) in [(1, 0, 0), (0, 1, 0), (1, 1, 0), (1, -1, 0), (1, 0, 1), (1, 0, -1), (0, 1, 1), (0, 1, -1), (1, 1, 1), (1, 1, -1), (1, -1, 1), (-1, 1, 1)] {
++        axes.push(own[0] * f64::from(a) + own[1] * f64::from(b) + own[2] * f64::from(c));
++    }
++    for (i, z) in axes.into_iter().enumerate() {
++        let z = z * (1.0 / z.magnitude());
++        let (x, y) = if i == 0 {
++            (own[0], own[1])
++        } else {
++            let side = if z.dot(&own[0]).abs() < 0.8 { own[0] } else { own[1] };
++            let y = z.crossed(&side);
++            let y = y * (1.0 / y.magnitude());
++            (y.crossed(&z), y)
++        };
++        let Some(l) = ways.iter().map(|w| seen(w, &x, &y, &z).filter(|t| hole(t))).collect::<Option<Vec<_>>>() else { continue };
++        // The seam goes where it is farthest from every hole, and stays where it is if there is room.
++        let room = |a: f64| {
++            l.iter()
++                .map(|t| {
++                    let (mid, half) = (0.5 * (t.2 + t.3), 0.5 * (t.3 - t.2));
++                    let d = a - mid;
++                    (d - (d / (2.0 * PI)).round() * 2.0 * PI).abs() - half
++                })
++                .fold(f64::INFINITY, f64::min)
++        };
++        let best = if room(0.0) > 1e-4 {
++            0.0
++        } else {
++            (0..720).map(|k| f64::from(k) * PI / 360.0).max_by(|a, b| room(*a).total_cmp(&room(*b)))?
++        };
++        if room(best) <= 1e-4 {
++            continue;
++        }
++        if i == 0 && best == 0.0 {
++            return Some(sph.clone());
++        }
++        let out = x * best.cos() + y * best.sin();
++        let place = Ax3::new(o, Dir::from_vec(z).ok()?, Dir::from_vec(out).ok()?).ok()?;
++        return SphericalSurface::new(place, sph.radius()).ok();
++    }
++    None
++}
++
+ /// Re-orient a `SphericalSurface` bounded by a single circle edge so that its `+Z` axis aligns
+ /// with the circle's axis pointing into the face interior. This eliminates pole crossings (e.g.
+ /// a great circle through both poles) and turns the rim into an exact iso-V circle enclosing

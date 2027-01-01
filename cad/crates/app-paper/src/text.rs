@@ -1,5 +1,6 @@
 //! A sheet as plain text and back: one thing on each line, and every number exact to its last bit.
 
+use ecad_say::{Said, say};
 use crate::fits::General;
 use crate::refs::{Part, Ref};
 use crate::sheet::{Break, Cutting, Half, Paper, Pass, Sheet, SizeId, TableId, Title, View, ViewId, What};
@@ -149,41 +150,41 @@ impl Sheet {
     }
 
     /// Reads what [`Sheet::to_text`] wrote. A damaged text is refused, with the line and what is wrong with it.
-    pub fn from_text(text: &str) -> Result<Self, String> {
+    pub fn from_text(text: &str) -> Result<Self, Said> {
         let mut lines = text.lines().zip(1..).map(|(l, i)| (Line { rest: l.trim_end() }, i)).filter(|(l, _)| !l.rest.is_empty());
-        let bad = |i: u32, why: String| format!("Line {i} of this sheet is damaged: {why}.");
+        let bad = |i: u32, why: Said| say!("Line {i} of this sheet is damaged: {why}.");
         let mut s = Self { fits: false, ..Self::default() };
 
-        let Some((mut head, i)) = lines.next() else { return Err("This sheet is empty: not even its first line is there.".into()) };
-        if head.next() != Some("paper") { return Err("This is not the text of a sheet.".into()); }
-        if head.count().map_err(|e| bad(i, e))? > VERSION { return Err("This sheet was saved by a newer version, which writes things this one does not know.".into()); }
-        s.last = (|| { head.expect("last")?; let n = head.count()?; if n > LAST { return Err(format!("the number {n} was never given")); } head.done().map(|()| n) })().map_err(|e| bad(i, e))?;
+        let Some((mut head, i)) = lines.next() else { return Err(say!("This sheet is empty: not even its first line is there.")) };
+        if head.next() != Some("paper") { return Err(say!("This is not the text of a sheet.")); }
+        if head.count().map_err(|e| bad(i, e))? > VERSION { return Err(say!("This sheet was saved by a newer version, which writes things this one does not know.")); }
+        s.last = (|| { head.expect("last")?; let n = head.count()?; if n > LAST { return Err(say!("the number {n} was never given")); } head.done().map(|()| n) })().map_err(|e| bad(i, e))?;
 
         let mut end = false;
         for (line, i) in lines {
-            if end { return Err(bad(i, "nothing may follow after the end".into())); }
+            if end { return Err(bad(i, say!("nothing may follow after the end"))); }
             end = s.read(line).map_err(|e| bad(i, e))?;
         }
-        if !end { return Err("The end of this sheet is missing.".into()); }
+        if !end { return Err(say!("The end of this sheet is missing.")); }
         for v in &s.views {
             let Some(of) = v.what.of() else { continue };
             // every view has to lead back to one that stands by itself
             let (mut now, mut n) = (Some(of), 0);
-            while let Some(id) = now { let Some(p) = s.view(id) else { return Err(format!("This sheet is damaged: {} is made from {id}, which is not there.", v.id)) }; n += 1; if n > s.views.len() { return Err(format!("This sheet is damaged: {} is made from itself.", v.id)); } now = p.what.of(); }
+            while let Some(id) = now { let Some(p) = s.view(id) else { return Err(say!("This sheet is damaged: {} is made from {id}, which is not there.", v.id)) }; n += 1; if n > s.views.len() { return Err(say!("This sheet is damaged: {} is made from itself.", v.id)); } now = p.what.of(); }
         }
-        for t in &s.tables { if let Some(view) = t.what.view() && s.view(view).is_none() { return Err(format!("This sheet is damaged: the table {} is about {view}, which is not there.", t.id)); } }
-        for q in &s.sizes { if s.view(q.view).is_none() { return Err(format!("This sheet is damaged: {} stands in {}, which is not there.", q.id, q.view)); } }
+        for t in &s.tables { if let Some(view) = t.what.view() && s.view(view).is_none() { return Err(say!("This sheet is damaged: the table {} is about {view}, which is not there.", t.id)); } }
+        for q in &s.sizes { if s.view(q.view).is_none() { return Err(say!("This sheet is damaged: {} stands in {}, which is not there.", q.id, q.view)); } }
         Ok(s)
     }
 
     /// Reads one line. `true` for the last one.
-    fn read(&mut self, mut l: Line) -> Result<bool, String> {
+    fn read(&mut self, mut l: Line) -> Result<bool, Said> {
         let first = l.word()?;
         match first {
             "end" => { l.done()?; return Ok(true); }
             "sheet" => {
                 let w = l.word()?;
-                self.paper = Paper::ISO.into_iter().chain(Paper::ANSI).find(|p| p.name() == w).ok_or_else(|| format!("{} is no paper", cite(w)))?;
+                self.paper = Paper::ISO.into_iter().chain(Paper::ANSI).find(|p| p.name() == w).ok_or_else(|| say!("{} is no paper", cite(w)))?;
                 l.expect("scale")?;
                 self.scale = l.size()?;
                 l.expect("pen")?;
@@ -210,7 +211,7 @@ impl Sheet {
             w if id(w, 't').is_some() => {
                 let n = id(w, 't').unwrap_or(0);
                 self.number(n, self.tables.last().map_or(0, |t| t.id.0))?;
-                if self.view(ViewId(n)).is_some() || self.get(SizeId(n)).is_some() { return Err(format!("the number {n} is used twice")); }
+                if self.view(ViewId(n)).is_some() || self.get(SizeId(n)).is_some() { return Err(say!("the number {n} is used twice")); }
                 let what = match l.word()? {
                     "holes" => { let view = l.view()?; let each = l.flag("each"); let mut zero = vec![]; while l.flag("zero") { zero.push(l.thing()?); } Lists::Holes { view, zero, each } }
                     "bends" => Lists::Bends { view: l.view()? },
@@ -221,14 +222,14 @@ impl Sheet {
                 let at = if l.flag("at") { Some(Vec2::new(l.number()?, l.number()?)) } else { None };
                 let across = if l.flag("across") { l.count()? } else { 0 };
                 let held = l.flag("held");
-                if held && at.is_none() { return Err("a table that is held needs a place".into()); }
+                if held && at.is_none() { return Err(say!("a table that is held needs a place")); }
                 self.tables.push(Table { id: TableId(n), what, at, across, held });
             }
             w => match (id(w, 'v'), id(w, 's')) {
                 (Some(n), _) => { self.number(n, self.views.last().map_or(0, |v| v.id.0))?; let v = self.read_view(ViewId(n), &mut l)?; self.views.push(v); }
                 (_, Some(n)) => {
                     self.number(n, self.sizes.last().map_or(0, |v| v.id.0))?;
-                    if self.view(ViewId(n)).is_some() { return Err(format!("the number {n} is used twice")); }
+                    if self.view(ViewId(n)).is_some() { return Err(say!("the number {n} is used twice")); }
                     let v = read_size(SizeId(n), &mut l)?;
                     self.sizes.push(v);
                 }
@@ -239,17 +240,17 @@ impl Sheet {
     }
 
     /// Numbers only go up, and never past the last one given.
-    fn number(&self, n: u32, before: u32) -> Result<(), String> {
-        if n <= before { return Err(format!("the number {n} comes after {before}")); }
-        if n > self.last { return Err(format!("the number {n} was never given, the last one is {}", self.last)); }
+    fn number(&self, n: u32, before: u32) -> Result<(), Said> {
+        if n <= before { return Err(say!("the number {n} comes after {before}")); }
+        if n > self.last { return Err(say!("the number {n} was never given, the last one is {}", self.last)); }
         Ok(())
     }
 
-    fn read_view(&self, id: ViewId, l: &mut Line) -> Result<View, String> {
-        let side = |l: &mut Line| -> Result<(ViewId, Vec2), String> { let of = l.view()?; let d = Vec2::new(l.number()?, l.number()?); if d.norm() < 1e-9 { return Err("a view needs a side to look from".into()); } Ok((of, d)) };
+    fn read_view(&self, id: ViewId, l: &mut Line) -> Result<View, Said> {
+        let side = |l: &mut Line| -> Result<(ViewId, Vec2), Said> { let of = l.view()?; let d = Vec2::new(l.number()?, l.number()?); if d.norm() < 1e-9 { return Err(say!("a view needs a side to look from")); } Ok((of, d)) };
         let mut what = match l.word()? {
             "from" => match l.word()? {
-                "look" => { let look = Look { right: l.point()?, up: l.point()?, to: l.point()? }; if !look.sound() { return Err("nobody can look like this".into()); } What::From(look) }
+                "look" => { let look = Look { right: l.point()?, up: l.point()?, to: l.point()? }; if !look.sound() { return Err(say!("nobody can look like this")); } What::From(look) }
                 w => What::From(LOOKS.iter().find(|x| x.0 == w).ok_or_else(|| strange(w))?.1),
             },
             "beside" => { let (of, from) = side(l)?; What::Beside { of, from } }
@@ -274,7 +275,7 @@ impl Sheet {
     }
 }
 
-fn read_size(id: SizeId, l: &mut Line) -> Result<Size, String> {
+fn read_size(id: SizeId, l: &mut Line) -> Result<Size, Said> {
     let view = l.view()?;
     let along = |l: &mut Line| if l.flag("across") { Along::Across } else if l.flag("up") { Along::Up } else { Along::Straight };
     let what = match l.word()? {
@@ -295,7 +296,7 @@ fn read_size(id: SizeId, l: &mut Line) -> Result<Size, String> {
             let value = l.number()?;
             Measure::Frame { of, form, value, round: l.flag("zone"), most: l.flag("most"), to: if l.flag("to") { l.quoted()?.chars().collect() } else { vec![] } }
         }
-        "datum" => { let of = l.thing()?; let t = l.quoted()?; let mut c = t.chars(); match (c.next(), c.next()) { (Some(letter), None) => Measure::Datum { of, letter }, _ => return Err("a datum has one letter".into()) } }
+        "datum" => { let of = l.thing()?; let t = l.quoted()?; let mut c = t.chars(); match (c.next(), c.next()) { (Some(letter), None) => Measure::Datum { of, letter }, _ => return Err(say!("a datum has one letter")) } }
         "finish" => Measure::Finish { of: l.thing()?, ra: l.number()?, machined: match l.word()? { "machined" => Machined::Yes, "any" => Machined::Any, "raw" => Machined::No, w => return Err(strange(w)) } },
         "note" => Measure::Note { of: if l.flag("free") { None } else { Some(l.thing()?) }, text: l.quoted()? },
         w => return Err(strange(w)),
@@ -310,7 +311,7 @@ fn read_size(id: SizeId, l: &mut Line) -> Result<Size, String> {
     let all = l.flag("all");
     let at = if l.flag("at") { Some(Vec2::new(l.number()?, l.number()?)) } else { None };
     let held = l.flag("held");
-    if held && at.is_none() { return Err("a size that is held needs a place".into()); }
+    if held && at.is_none() { return Err(say!("a size that is held needs a place")); }
     let changed = if l.flag("changed") { Some(l.quoted()?) } else { None };
     let places = l.places()?;
     Ok(Size { id, view, what, tolerance, before, after, all, at, held, changed, places })
@@ -347,18 +348,18 @@ fn quote(t: &str) -> String {
 impl Template {
     /// For a file of its own. [`Template::from_text`] gives the same one back.
     pub fn to_text(&self) -> String { let mut out = String::from("template 1\n"); let _ = self.write(&mut out, ""); out.push_str("end\n"); out }
-    pub fn from_text(text: &str) -> Result<Self, String> {
+    pub fn from_text(text: &str) -> Result<Self, Said> {
         let mut lines = text.lines().zip(1..).filter(|l| !l.0.trim().is_empty());
         let mut t = Self::default();
-        let Some((head, _)) = lines.next() else { return Err("This template is empty.".into()) };
-        match head.trim_end().strip_prefix("template ").map(str::parse::<u32>) { Some(Ok(1)) => {} Some(Ok(_)) => return Err("This template was saved by a newer version.".into()), _ => return Err("This is no template for drawings.".into()) }
+        let Some((head, _)) = lines.next() else { return Err(say!("This template is empty.")) };
+        match head.trim_end().strip_prefix("template ").map(str::parse::<u32>) { Some(Ok(1)) => {} Some(Ok(_)) => return Err(say!("This template was saved by a newer version.")), _ => return Err(say!("This is no template for drawings.")) }
         let mut end = false;
         for (l, i) in lines {
-            if end { return Err(format!("Line {i} of this template is damaged: nothing may follow after the end.")); }
+            if end { return Err(say!("Line {i} of this template is damaged: nothing may follow after the end.")); }
             if l.trim_end() == "end" { end = true; continue; }
-            t.read(&mut Line { rest: l.trim_end() }).map_err(|e| format!("Line {i} of this template is damaged: {e}."))?;
+            t.read(&mut Line { rest: l.trim_end() }).map_err(|e| say!("Line {i} of this template is damaged: {e}."))?;
         }
-        if end { Ok(t) } else { Err("The end of this template is missing.".into()) }
+        if end { Ok(t) } else { Err(say!("The end of this template is missing.")) }
     }
 
     fn write(&self, out: &mut String, pre: &str) -> std::fmt::Result {
@@ -382,29 +383,29 @@ impl Template {
         Ok(())
     }
     /// Reads one line.
-    fn read(&mut self, l: &mut Line) -> Result<(), String> {
-        fn numbers<const N: usize>(l: &mut Line) -> Result<[f64; N], String> { let mut v = [0.0; N]; for v in &mut v { *v = l.number()?; } Ok(v) }
-        fn points(l: &mut Line) -> Result<Vec<Vec2>, String> { let mut v = vec![]; while !l.rest.trim().is_empty() { v.push(Vec2::new(l.number()?, l.number()?)); } if v.len() < 2 { return Err("a line needs two ends".into()); } Ok(v) }
-        let rect = |[a, b, c, d]: [f64; 4]| if a <= c && b <= d { Ok(Rect { min: Vec2::new(a, b), max: Vec2::new(c, d) }) } else { Err(String::from("a box is turned inside out")) };
+    fn read(&mut self, l: &mut Line) -> Result<(), Said> {
+        fn numbers<const N: usize>(l: &mut Line) -> Result<[f64; N], Said> { let mut v = [0.0; N]; for v in &mut v { *v = l.number()?; } Ok(v) }
+        fn points(l: &mut Line) -> Result<Vec<Vec2>, Said> { let mut v = vec![]; while !l.rest.trim().is_empty() { v.push(Vec2::new(l.number()?, l.number()?)); } if v.len() < 2 { return Err(say!("a line needs two ends")); } Ok(v) }
+        let rect = |[a, b, c, d]: [f64; 4]| if a <= c && b <= d { Ok(Rect { min: Vec2::new(a, b), max: Vec2::new(c, d) }) } else { Err(String::from(say!("a box is turned inside out"))) };
         let w = l.word()?;
         match w {
             "name" => self.name = l.quoted()?,
             "company" => self.company = l.quoted()?,
             "logo" => self.logo = Some(Logo { wide: l.size()?, edges: vec![] }),
-            "edge" => { let p = points(l)?; self.logo.as_mut().ok_or("there is no logo yet")?.edges.push(p); }
+            "edge" => { let p = points(l)?; self.logo.as_mut().ok_or(say!("there is no logo yet"))?.edges.push(p); }
             "field" => { let n = l.quoted()?; self.more.push((n, l.quoted()?)); }
             "page" => { let size = Vec2::new(l.size()?, l.size()?); self.pages.push(Page { size, lines: vec![], words: vec![], inner: rect(numbers(l)?)?, keep: vec![] }); }
             w => {
                 let p = self.pages.last_mut().ok_or_else(|| strange(w))?;
                 match w {
                     "keep" => p.keep.push(rect(numbers(l)?)?),
-                    "word" => { let [x, y, h, turn, side, room] = numbers(l)?; if h <= 0.0 { return Err("letters need a height".into()); } p.words.push(Word { at: Vec2::new(x, y), text: l.quoted()?, h, turn, side, room }); }
+                    "word" => { let [x, y, h, turn, side, room] = numbers(l)?; if h <= 0.0 { return Err(say!("letters need a height")); } p.words.push(Word { at: Vec2::new(x, y), text: l.quoted()?, h, turn, side, room }); }
                     "line" | "arc" | "oval" | "run" => {
                         let pen = l.number()?;
                         let v = Vec2::new;
                         p.lines.push((match w {
                             "line" => { let [a, b, c, d] = numbers(l)?; Trace::line(v(a, b), v(c, d)) }
-                            "arc" => { let [x, y, r, from, sweep] = numbers(l)?; if r <= 0.0 { return Err("a circle needs a radius".into()); } Trace::Arc { c: v(x, y), r, from, sweep } }
+                            "arc" => { let [x, y, r, from, sweep] = numbers(l)?; if r <= 0.0 { return Err(say!("a circle needs a radius")); } Trace::Arc { c: v(x, y), r, from, sweep } }
                             "oval" => { let [x, y, a, b, c, d, from, sweep] = numbers(l)?; Trace::Ellipse { c: v(x, y), p: v(a, b), q: v(c, d), from, sweep } }
                             _ => Trace::Run(points(l)?),
                         }, pen));
@@ -423,7 +424,7 @@ fn cite(w: &str) -> String {
     let short: String = c.by_ref().take(24).collect();
     format!("“{short}{}”", if c.next().is_some() { "…" } else { "" })
 }
-fn strange(w: &str) -> String { format!("{} means nothing here", cite(w)) }
+fn strange(w: &str) -> Said { say!("{} means nothing here", cite(w)) }
 
 /// What is left of a line.
 struct Line<'a> { rest: &'a str }
@@ -435,17 +436,17 @@ impl<'a> Line<'a> {
         self.rest = rest;
         (!word.is_empty()).then_some(word)
     }
-    fn word(&mut self) -> Result<&'a str, String> { self.next().ok_or_else(|| "it stops too early".into()) }
-    fn number(&mut self) -> Result<f64, String> {
+    fn word(&mut self) -> Result<&'a str, Said> { self.next().ok_or_else(|| say!("it stops too early")) }
+    fn number(&mut self) -> Result<f64, Said> {
         let w = self.word()?;
-        let v = w.parse().ok().filter(|v: &f64| v.is_finite()).ok_or_else(|| format!("{} is not a number", cite(w)))?;
-        if v.abs() < HUGE { Ok(v) } else { Err(format!("{} is far too large", cite(w))) }
+        let v = w.parse().ok().filter(|v: &f64| v.is_finite()).ok_or_else(|| say!("{} is not a number", cite(w)))?;
+        if v.abs() < HUGE { Ok(v) } else { Err(say!("{} is far too large", cite(w))) }
     }
     /// A number above zero.
-    fn size(&mut self) -> Result<f64, String> { let v = self.number()?; if v > 0.0 { Ok(v) } else { Err(format!("{} has to be more than zero", cite(&exact(v)))) } }
-    fn count(&mut self) -> Result<u32, String> { let w = self.word()?; w.parse().map_err(|_| format!("{} is not a whole number", cite(w))) }
-    fn whole(&mut self) -> Result<u64, String> { let w = self.word()?; w.parse().map_err(|_| format!("{} is not a whole number", cite(w))) }
-    fn expect(&mut self, what: &str) -> Result<(), String> { let w = self.word()?; if w == what { Ok(()) } else { Err(format!("“{what}” should come here, not {}", cite(w))) } }
+    fn size(&mut self) -> Result<f64, Said> { let v = self.number()?; if v > 0.0 { Ok(v) } else { Err(say!("{} has to be more than zero", cite(&exact(v)))) } }
+    fn count(&mut self) -> Result<u32, Said> { let w = self.word()?; w.parse().map_err(|_| say!("{} is not a whole number", cite(w))) }
+    fn whole(&mut self) -> Result<u64, Said> { let w = self.word()?; w.parse().map_err(|_| say!("{} is not a whole number", cite(w))) }
+    fn expect(&mut self, what: &str) -> Result<(), Said> { let w = self.word()?; if w == what { Ok(()) } else { Err(say!("“{what}” should come here, not {}", cite(w))) } }
     /// Takes the next word if it is this one.
     fn flag(&mut self, what: &str) -> bool {
         let mut ahead = Line { rest: self.rest };
@@ -453,25 +454,25 @@ impl<'a> Line<'a> {
         if is { *self = ahead; }
         is
     }
-    fn done(&mut self) -> Result<(), String> { self.next().map_or(Ok(()), |w| Err(strange(w))) }
+    fn done(&mut self) -> Result<(), Said> { self.next().map_or(Ok(()), |w| Err(strange(w))) }
     /// `places 3`, if it is there.
-    fn places(&mut self) -> Result<Option<u8>, String> { if !self.flag("places") { return Ok(None); } let n = self.count()?; u8::try_from(n).ok().filter(|n| *n <= 6).map(Some).ok_or_else(|| format!("nobody writes {n} decimals")) }
-    fn view(&mut self) -> Result<ViewId, String> { let w = self.word()?; id(w, 'v').map(ViewId).ok_or_else(|| format!("{} is no view", cite(w))) }
-    fn point(&mut self) -> Result<Vec3, String> { Ok(Vec3::new(self.number()?, self.number()?, self.number()?)) }
-    fn thing(&mut self) -> Result<Ref, String> {
+    fn places(&mut self) -> Result<Option<u8>, Said> { if !self.flag("places") { return Ok(None); } let n = self.count()?; u8::try_from(n).ok().filter(|n| *n <= 6).map(Some).ok_or_else(|| say!("nobody writes {n} decimals")) }
+    fn view(&mut self) -> Result<ViewId, Said> { let w = self.word()?; id(w, 'v').map(ViewId).ok_or_else(|| say!("{} is no view", cite(w))) }
+    fn point(&mut self) -> Result<Vec3, Said> { Ok(Vec3::new(self.number()?, self.number()?, self.number()?)) }
+    fn thing(&mut self) -> Result<Ref, Said> {
         let w = self.word()?;
-        let part = PARTS.iter().find(|p| p.0 == w).ok_or_else(|| format!("{} is nothing a size could be taken from", cite(w)))?.1;
+        let part = PARTS.iter().find(|p| p.0 == w).ok_or_else(|| say!("{} is nothing a size could be taken from", cite(w)))?.1;
         let (body, id) = if part == Part::Place { (0, 0) } else { (self.whole()?, self.whole()?) };
         Ok(Ref { part, body, id, near: self.point()? })
     }
-    fn quoted(&mut self) -> Result<String, String> {
-        let open = || String::from("a text in quotes is missing or has no end");
+    fn quoted(&mut self) -> Result<String, Said> {
+        let open = || String::from(say!("a text in quotes is missing or has no end"));
         let mut c = self.rest.trim_start_matches(' ').strip_prefix('"').ok_or_else(open)?.chars();
         let mut out = String::new();
         loop {
             match c.next().ok_or_else(open)? {
                 '"' => { self.rest = c.as_str(); return Ok(out); }
-                '\\' => out.push(match c.next().ok_or_else(open)? { 'n' => '\n', 'r' => '\r', c @ ('"' | '\\') => c, _ => return Err("there is a “\\” too many".into()) }),
+                '\\' => out.push(match c.next().ok_or_else(open)? { 'n' => '\n', 'r' => '\r', c @ ('"' | '\\') => c, _ => return Err(say!("there is a “\\” too many")) }),
                 c => out.push(c),
             }
         }

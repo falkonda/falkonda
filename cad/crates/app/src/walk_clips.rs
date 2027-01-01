@@ -1,6 +1,7 @@
 //! Films and voices of somebody in a video, at the desk: dropped, changed, spoken, saved, and measured in the file.
 use crate::walk::Desk;
 use app_clip::{Movie, Pcm, Reader};
+use app_doc::pic::Size;
 use app_doc::reel::{Come, Cut, Place};
 use app_picture::film::Film;
 use app_picture::sound;
@@ -31,6 +32,8 @@ fn wav(name: &str, p: &Pcm) -> PathBuf {
 fn still(name: &str, rgb: [u8; 3]) -> PathBuf { file(name, &crate::view::home::png(&[rgb[0], rgb[1], rgb[2], 255].repeat(64 * 36), 64, 36).unwrap()) }
 
 impl Desk {
+    /// The page of a video with a film of somebody in it.
+    pub(crate) fn at_video(name: &str) -> Self { let mut d = Self::at_page(name); d.go("click Video; wait 100"); d.drops(flashes("clip.mp4", 2.0, &[1.0])); d }
     fn drops(&mut self, f: PathBuf) -> &mut Self { self.s.f.dropped(f); self.go("wait 200") }
     fn scenes(&self) -> Vec<app_doc::reel::Scene> { self.app().page().unwrap().reel.plan.as_ref().unwrap().scenes().to_vec() }
     /// Writes a number beside these words, as a hand does.
@@ -105,7 +108,8 @@ fn a_voice_is_spoken_and_words_move() {
     // nothing of the strip gets lost in a small window
     for size in ["960x600", "1280x760"] {
         d.go(&format!("size {size}; wait 50"));
-        for n in ["Add a clip", "Record", "Add a scene"] { let r = d.s.place(n, 0).unwrap_or_else(|| panic!("{size}: no {n}")); let v = d.s.f.ui.tree.n.iter().filter(|e| matches!(e.kind, app_ui::el::Kind::Text(_))).map(|e| e.r).filter(|q| (q.mid().y - r.mid().y).abs() < 6.0 && q.x < r.x).map(|q| q.right()).fold(0.0, f32::max); assert!(v <= r.x, "{size}: {n} lies on another word"); }
+        // with little room the first two are signs
+        for n in if size == "960x600" { &["Add a scene"][..] } else { &["Add a clip", "Record", "Add a scene"] } { let r = d.s.place(n, 0).unwrap_or_else(|| panic!("{size}: no {n}")); let v = d.s.f.ui.tree.n.iter().filter(|e| matches!(e.kind, app_ui::el::Kind::Text(_))).map(|e| e.r).filter(|q| (q.mid().y - r.mid().y).abs() < 6.0 && q.x < r.x).map(|q| q.right()).fold(0.0, f32::max); assert!(v <= r.x, "{size}: {n} lies on another word"); }
         assert_eq!(d.s.cut(), Vec::<String>::new(), "{size}");
         d.s.f.app.voice_speak();
         let _ = d.s.f.tick();
@@ -145,7 +149,8 @@ fn a_voice_is_spoken_and_words_move() {
 fn a_minute_made_by_hand_is_together_at_its_end() {
     let mut d = Desk::at_page("minute");
     d.go("size 1700x2000; click Video; click One turn; wait 100");
-    d.s.f.app.pic_set(|p| p.samples = 64);
+    // only the times count, and a small picture gives those on a busy computer too
+    d.s.f.app.pic_set(|p| (p.size, p.w, p.h, p.samples) = (Size::Own, 160, 120, 4));
     d.go("wait 50");
     d.writes("Takes", "0.5");
     d.go("click Title; type Falkonda; wait 50; click Slide; wait 50");
@@ -231,4 +236,30 @@ fn the_window_is_recorded() {
     d.go("click Put it in the video; wait 200");
     let s = d.scenes();
     assert!(d.app().rec.is_none() && s.iter().any(|s| s.show.as_ref().is_some_and(|q| q.clip == "Recording 1") && (s.long - m.long).abs() < 0.1), "{} {}", d.told(), s.len());
+}
+
+/// Whatever stands in the strip, in a small window too it stays below the picture.
+#[test]
+fn the_strip_has_room() {
+    let mut d = Desk::at_video("strip");
+    let inside = |d: &Desk, what: &str| {
+        let r = d.app().stage();
+        let n = &d.s.f.ui.tree.n;
+        let row: Vec<_> = n.iter().filter(|e| e.on.click.is_some() && e.r.x >= r.x - 1.0 && e.r.x < r.right() && (r.bottom()..r.bottom() + 36.0).contains(&e.r.mid().y)).collect();
+        assert!(row.len() >= 2 && row.iter().all(|e| e.r.right() <= r.right() + 0.5), "{what}: {:?} of {r:?}", row.iter().map(|e| e.r).collect::<Vec<_>>());
+    };
+    for size in ["960x600", "1100x700", "1280x760", "1600x940"] {
+        d.go(&format!("size {size}; wait 50"));
+        inside(&d, size);
+        d.s.f.app.voice_speak();
+        let _ = d.s.f.tick();
+        d.s.f.view();
+        inside(&d, &format!("{size}, speaking"));
+        d.go("click Throw it away; wait 50");
+        let m = d.app().stage().mid();
+        d.go(&format!("drag {} {} 40 20; wait 50", m.x, m.y));
+        assert!(d.says("Back to the video"), "{size}");
+        inside(&d, &format!("{size}, own view"));
+        d.go("click Back to the video; wait 50");
+    }
 }

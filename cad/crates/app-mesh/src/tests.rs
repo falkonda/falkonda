@@ -166,6 +166,16 @@ fn rings_without_a_cylinder() {
     let p = Occt.cone(&cx(), &at(Vec3::ZERO, Vec3::Z), 12.0, 8.0, 20.0).unwrap();
     let top = edges(&p, |m| (m.z - 20.0).abs() < 1e-6);
     same(&Occt.fillet(&cx(), &p, &top.iter().map(|e| (*e, 2.0)).collect::<Vec<_>>()).unwrap());
+    // and of a straight one, with a small flat end left
+    let p = peg(Vec3::ZERO, Vec3::Z, 8.0, 20.0);
+    let top = edges(&p, |m| (m.z - 20.0).abs() < 1e-6);
+    for r in [2.0, 5.0, 7.5] { same(&Occt.fillet(&cx(), &p, &top.iter().map(|e| (*e, r)).collect::<Vec<_>>()).unwrap()); }
+}
+/// A ball that is cut off near its top keeps the flat end, and the ball is still found.
+#[test]
+fn a_flat_end_is_none_of_a_ball() {
+    let ball = Occt.sphere(&cx(), &at(Vec3::ZERO, Vec3::Z), 20.0).unwrap();
+    for h in [12.0, 17.5, 19.0] { same(&one(BoolOp::Difference, &ball, &[&cuboid(v(-30.0, -30.0, h), v(60.0, 60.0, 30.0))])); }
 }
 
 // Triangles from SolidWorks and Fusion files.

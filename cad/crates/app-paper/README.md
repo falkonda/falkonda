@@ -33,7 +33,7 @@ fn drawing(bodies: &[Body]) -> Result<(), Box<dyn std::error::Error>> {
     std::fs::write("part.pdf", pdf(&[&whole.draw(&all), &page]))?;
     std::fs::write("part.svg", page.svg())?;
     std::fs::write("sheet.dxf", page.dxf())?;
-    std::fs::write("laser.dxf", all.outline(0, None)?.dxf())?; // one flat face at 1:1, holes on their own layer
+    std::fs::write("laser.dxf", all.outline(0, None).map_err(String::from)?.dxf())?; // one flat face at 1:1, holes on their own layer
     std::fs::write("part.sheet", sheet.to_text())?; // back with Sheet::from_text
     Ok(())
 }

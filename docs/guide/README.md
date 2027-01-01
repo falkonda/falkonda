@@ -72,16 +72,19 @@ After that, take what you need: [several parts that move](../../cad/docs/guide/a
 | Have one part in several sizes | [Numbers and variants](../../cad/docs/guide/numbers-and-variants.md) |
 | Write a part as text | [PartScript](../../cad/docs/guide/partscript.md) |
 | Bend a part from sheet metal | [Sheet metal](../../cad/docs/guide/sheet-metal.md) |
+| Weld or screw a frame from tubes and profiles | [Frames and cut lists](../../cad/docs/guide/frames.md) |
 | Cut many flat parts out of sheets | [Cut parts out of sheets](../../cad/docs/guide/cutting-sheets.md) |
 | See if a part can be printed, milled, bent or moulded | [Can it be made?](../../cad/docs/guide/can-it-be-made.md) |
 | Put parts together and move them | [Assemblies](../../cad/docs/guide/assemblies.md) |
 | Know if it holds and how hot it gets | [Strength and heat](../../cad/docs/guide/strength-and-heat.md) |
 | Give it to a workshop | [Workshop drawings](../../cad/docs/guide/drawings.md) |
-| Show it to somebody | [Pictures and product videos](../../cad/docs/guide/pictures-and-videos.md) |
+| Make pictures and films of it | [Pictures and product videos](../../cad/docs/guide/pictures-and-videos.md) |
+| Show it to somebody who does not have the program | [Show it to somebody](../../cad/docs/guide/showing.md) |
 | Make them from a script | [Pictures and videos from a script](../../cad/docs/guide/videos-from-a-script.md) |
 | Print it | [3D printing](../../cad/docs/guide/printing.md) |
 | Mill it from a block | [Milling](../../cad/docs/guide/milling.md) |
 | Open a file from another program, or save one for it | [Files, printing and saving](../../cad/docs/guide/files.md) |
+| Repair a mesh or a scan, make it lighter, cut it | [Meshes](../../cad/docs/guide/meshes.md) |
 
 ## Look up
 

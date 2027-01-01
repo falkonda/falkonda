@@ -1,5 +1,6 @@
 //! How the parts of an assembly can stand to each other, as far as a cable has to know: every joint over all of its way, and those that move
 //! its own ends in all their combinations.
+use ecad_say::{Said, say};
 use crate::lay::Moves;
 use crate::world::{World, boxed};
 use app_doc::app_joint::{Assembly, CompId, Unit, Val};
@@ -9,7 +10,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 /// How far a joint goes, and whether somebody said so.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Way { pub val: Val, pub name: String, pub unit: Unit, pub lo: f64, pub hi: f64, /** Where it stands when everything begins. */ pub home: f64, /** Nobody gave it limits: it was tried until something touched. */ pub open: bool, /** Two ends of the cable move against each other when it moves. */ pub pulls: bool }
+pub struct Way { pub val: Val, pub name: Said, pub unit: Unit, pub lo: f64, pub hi: f64, /** Where it stands when everything begins. */ pub home: f64, /** Nobody gave it limits: it was tried until something touched. */ pub open: bool, /** Two ends of the cable move against each other when it moves. */ pub pulls: bool }
 
 /// All positions, and where the joints stand in each of them.
 #[derive(Clone, Debug)]
@@ -18,8 +19,8 @@ impl Travel {
     /// The joints that were moved to a position, or those that pull at it where everything begins.
     fn moved(&self, spot: usize) -> Vec<(usize, f64)> { match self.vals.get(spot) { Some(l) if !l.is_empty() => l.clone(), _ => self.ways.iter().enumerate().filter(|w| w.1.pulls).map(|(i, w)| (i, w.home)).collect() } }
     /// Where the joints stand at a position, in words.
-    pub fn say(&self, spot: usize) -> String {
-        self.moved(spot).iter().map(|(w, v)| { let w = &self.ways[*w]; let n = (v * 10.0).round() / 10.0; let n = if n == 0.0 { 0.0 } else { n }; format!("{} at {n}{}", w.name, if w.unit == Unit::Degrees { "°" } else { " mm" }) }).collect::<Vec<_>>().join(", ")
+    pub fn say(&self, spot: usize) -> Said {
+        Said::join(self.moved(spot).iter().map(|(w, v)| { let w = &self.ways[*w]; let n = (v * 10.0).round() / 10.0; let n = if n == 0.0 { 0.0 } else { n }; say!("{} at {n}{}", w.name, if w.unit == Unit::Degrees { "°" } else { " mm" }) }), ", ")
     }
     /// The numbers to take the joints to a position.
     pub fn values(&self, spot: usize) -> Vec<(Val, f64)> {
@@ -68,7 +69,7 @@ pub fn travel(home: &Assembly, world: &World, ends: &[usize], region: Aabb3, mea
             if r.lo.is_none() { lo = until(home, world, val, v.now, lo, unit, meant, stop); }
             if r.hi.is_none() { hi = until(home, world, val, v.now, hi, unit, meant, stop); }
             if hi - lo < 1e-6 { continue; }
-            ways.push(Way { val, name: if j.name.is_empty() { "A joint".into() } else { j.name.clone() }, unit, lo, hi, home: v.now, open, pulls });
+            ways.push(Way { val, name: if j.name.is_empty() { say!("A joint") } else { Said::name(j.name.clone()) }, unit, lo, hi, home: v.now, open, pulls });
         }
     }
     // first those that pull at it

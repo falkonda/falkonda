@@ -18,9 +18,9 @@ impl Desk {
     /// Clicks into the line.
     pub fn into_line(&mut self) -> &mut Self { let m = self.s.f.ui.rect(key("cmd")).expect("the line is there").mid(); self.go(&format!("click {} {}", m.x, m.y)) }
     #[track_caller]
-    fn good(&mut self, l: &str, says: &str) -> &mut Self { let a = self.line(l); assert_eq!(a, Answer::Good(says.into()), "{l}"); self }
+    fn good(&mut self, l: &str, says: &str) -> &mut Self { let a = self.line(l); assert_eq!(a, Answer::Good(says.to_string().into()), "{l}"); self }
     #[track_caller]
-    fn bad(&mut self, l: &str, says: &str) -> &mut Self { match self.line(l) { Answer::Bad(e) => assert!(e.contains(says), "{l}: {e}"), a => panic!("{l}: {a:?}") } self }
+    fn bad(&mut self, l: &str, says: &str) -> &mut Self { match self.line(l) { Answer::Bad(e) => assert!(e.contains(says), "{l}: {e:?}"), a => panic!("{l}: {a:?}") } self }
 }
 
 #[test]

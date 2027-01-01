@@ -39,6 +39,25 @@ you are not sure, take what Falkonda picked and drag the part: you see at once w
 
 Is it the wrong way round? **Turn over**, or **Quarter** for a quarter turn. **Distance** leaves a gap between the two places.
 
+## Change a part between the others
+
+A cover has to fit its housing. Draw it from the housing itself, and it goes on fitting when the housing changes.
+
+1. Click a part, then **Edit in place** at the right or in the bar, or press `Enter`. For something new, click **Insert**, then **A new part**: it opens in place by itself.
+2. The part opens, and the others stay around it, see-through. **Others** above the stage makes them solid or hides them.
+3. Click a flat face of another part and then **Sketch**.
+4. In the sketch press `P` for **Project** and click an edge of the other part. The whole outline comes along.
+5. Pull it up as usual. Then **Back to** the assembly, above the stage.
+
+Change the housing, and the cover follows by itself. Its first step carries the name of the housing, so you see where its lines come from.
+
+- **Up to** and **Plane** take faces of other parts too.
+- **One of two parts leads.** If the cover takes lines from the housing, the housing can take none from the cover: each would wait for the other. Falkonda says so when you try.
+- **Moved parts.** Open a lid, and its lines don't jump along: what you took stays where the other part stood then. **Follow** above the stage takes the new place.
+- **To let go of it,** right-click the step with the name of the other part, then **Follow it no more**. The lines stay. The same happens by itself when you delete the other part.
+
+Need it? Whenever two parts share an outline, a row of holes or a height: covers, seals, brackets, inserts. Parts that only touch need a joint and nothing else.
+
 ## Screw it together
 
 ![Fasten fills five empty holes at once](images/assemblies/screws.webp)
@@ -70,6 +89,38 @@ A size or length that you choose yourself switches **Size and length from the ho
 To change one later, double-click it. Another size, length or kind goes to all equal ones, or only to this one. In the **Parts list** each size is counted under its norm, ready to be ordered.
 
 Threads are only drawn, which is fast. **Cut the real thread** makes them for a 3D printer.
+
+## Many of one: rows, circles, holes
+
+Pick a part, or several with `Shift`, and click **Pattern** in the bar. What holds it is held again at each copy, so the joints come along.
+
+- A screw in a hole goes into all holes that were made together with it. Its nut and its washer come along. Everything else starts as a **Row**. **Circle** puts the copies around an axis, and **Holes** goes back to the holes.
+- Type how many and how far apart. With another number, the copies that stay keep their joints. A distance below zero goes the other way.
+- **Along** takes X, Y or Z, or click **Pick** and then an edge or a round face. The row follows that edge when its part changes.
+- **Leave one out:** click its dot. Click the dot again to bring it back, or **Fill all** for all of them.
+- Gears, belts and cams come along: make one planet wheel, link it to the sun, and put three in a **Circle**. All of them turn.
+- Pick one copy to see what it belongs to. **On its own** takes it out of the pattern, and it stays where it is.
+- **Dissolve** makes ordinary parts of all copies.
+
+All patterns stand at the left under **Patterns**. The **Parts list** counts every copy that is there.
+
+## The other side: mirror
+
+Pick a part and click **Mirror**. Choose **Left right**, **Front back** or **Top down**, or **Pick a face** to mirror at it.
+
+The panel says what stands there:
+
+- Is the part its own mirror image, the same part is used, turned over if needed, and the parts list counts one more of it.
+- Is it not, it needs a left and a right one. They stand in the parts list as two parts, and the mirrored one follows every change of the first. Standard parts such as screws are never mirrored.
+- **Use the same part** and **Mirror it for real** let you decide otherwise.
+
+## Put another part in its place
+
+Pick a part and click **Replace**. Take a part of this project, or **Another size or kind** for a screw, a nut or a bearing.
+
+The new one stands where the old one stood, turned the same way, and each joint looks for the same place on it: the same hole, the same shaft, the same end. Then you read how many joints fit. Those that find nothing to hold on to are switched off and named with the reason, and **Show** goes there. Nothing is thrown away.
+
+Were there more of the old part, one click replaces them too. Copies follow their original by themselves. `Ctrl Z` brings the old part back.
 
 ## Move it
 
@@ -149,9 +200,12 @@ Look at **Checks** at the right, with nothing picked.
 ![A joint is turned too far, and the clash is marked](images/assemblies/fits.webp)
 
 - Parts that run into each other are marked, with how deep. **Show** goes there. A press fit or a screw in plastic is right that way: **It is meant to** takes it off the list.
+- **Overlaps in orange** switches the colour off and on. It stays as you leave it, and the list stays too. With very many overlaps, as in a large file of another program, it starts off. **Show** still colours the two parts you look at. The switch is also under **How it looks** below the cube.
+- **All of them are meant to** takes every overlap off the list at once. `Ctrl Z` brings them back.
 - "It can move in 2 ways" says what is still loose. **Everything is held** means nothing moves any more.
 - Click two parts with `Ctrl` held down to see how near they are to each other.
 - **Section** cuts the view open, the parts stay whole.
+- **Notes** pins words to a place. They go along with their part: [Notes](showing.md#pin-notes-to-a-place).
 
 ## Many parts
 
@@ -159,11 +213,29 @@ Look at **Checks** at the right, with nothing picked.
 - Click a part in the list and the view goes to it. What covers it turns see-through, and a hidden part shows as long as it is picked. `Esc`, or the arrow beside **Fit to window**, goes back to the view before.
 - **Group** puts what is picked together. A group can be moved, hidden and folded away as one thing.
 - An assembly can be put into another assembly.
-- Change a part once, and it changes everywhere it is used. Double-click a part to open it.
+- Change a part once, and it changes everywhere it is used. Click a part, then **Edit in place** to change it where it stands, or **Open its part alone**.
 ![Exploded view pulls the arm apart](images/assemblies/apart.webp)
 
 - **Exploded view** shows how everything goes together.
 - **Parts list** counts equal parts and gives material and mass. **Save as a table** writes it for a spreadsheet.
+
+Thousands of parts are fine: parts that are small in the picture are drawn simply, and hidden ones are built last.
+
+## Variants
+
+The same product with a cover and without, or with a longer shaft: that is one assembly with two variants.
+
+1. Click the plus beside **Variants** at the left and type a name. What you had so far is now called **Standard**.
+2. Click a part with the right button and choose **Leave out of this variant**. It stays grey in the list, and the plus beside it takes it in again. To change a size, pick the part and choose its **Variant** at the right.
+3. Click a variant in the list to use it. Whatever you change goes into the one in use.
+
+A part that is left out is not weighed, not counted in the parts list and not exported, and its joints hold nothing in **Checks** and **Simulate**. To only look behind a part, **Hide** it: then it still counts. A part you put in later is in all variants. Copies in a pattern go with their original.
+
+## The same assembly twice, each in its own position
+
+Put an assembly into another one, for example a robot arm on the left and on the right. Pick one of them: under **Position** at the right stand its joints. Pull a slider, type a number, or choose one of its poses under **It stands**. Only this one moves, and what is joined to it comes along. The first line of that list lets it follow the other assembly again.
+
+Has the assembly inside variants of its own, **Variant** at the right chooses which one stands here.
 
 ## How it goes together
 
@@ -182,8 +254,8 @@ thought, always what nothing holds back, and turns that round.
 Then take it with you:
 
 - **Save as PDF** has one page for each step, and the parts and tools you need in front.
-- **Save as film** lets every part go in by itself.
-- **Save for the browser** is one file for a phone or a tablet at the bench. Steps can be ticked off. It needs no internet.
+- **Film** lets every part go in by itself.
+- **Browser** is one file for a phone or a tablet at the bench. Steps can be ticked off. It needs no internet.
 
 Good to know:
 

@@ -1,5 +1,6 @@
 //! A sketch as plain text and back: one thing on each line, and every number exact to its last bit.
 
+use ecad_say::{Said, say};
 use crate::beside::Beside;
 use crate::curve::Recipe;
 use crate::model::{Axis, ConId, ConKind as K, Constraint, Drawn, Entity, EntityId, PointId, Sketch, Span, Spline};
@@ -94,38 +95,38 @@ impl Sketch {
     /// Reads what [`Sketch::to_text`] wrote. A damaged text is refused, with the line and what is wrong with it.
     pub fn from_text(text: &str) -> Result<Self, Refusal> {
         let mut lines = text.lines().zip(1..).map(|(l, i)| (Line { rest: l.trim_end() }, i)).filter(|(l, _)| !l.rest.is_empty());
-        let bad = |i: u32, why: String| say(format!("Line {i} of this sketch is damaged: {why}."));
+        let bad = |i: u32, why: Said| say(say!("Line {i} of this sketch is damaged: {why}").sentence());
         let mut s = Self::new();
 
-        let Some((mut head, i)) = lines.next() else { return Err(say("This sketch is empty: not even its first line is there.")) };
-        if head.next() != Some("sketch") { return Err(say("This is not the text of a sketch.")); }
-        if head.count().map_err(|e| bad(i, e))? > VERSION { return Err(say("This sketch was saved by a newer version, which writes things this one does not know.")); }
-        s.n = (|| { head.expect("last")?; let n = head.count()?; if n > LAST { return Err(format!("the number {n} was never given")); } head.done().map(|()| n) })().map_err(|e| bad(i, e))?;
+        let Some((mut head, i)) = lines.next() else { return Err(say(say!("This sketch is empty: not even its first line is there."))) };
+        if head.next() != Some("sketch") { return Err(say(say!("This is not the text of a sketch."))); }
+        if head.count().map_err(|e| bad(i, e))? > VERSION { return Err(say(say!("This sketch was saved by a newer version, which writes things this one does not know."))); }
+        s.n = (|| { head.expect("last")?; let n = head.count()?; if n > LAST { return Err(say!("the number {n} was never given")); } head.done().map(|()| n) })().map_err(|e| bad(i, e))?;
 
         let mut end = false;
         for (line, i) in lines {
-            if end { return Err(bad(i, "nothing may follow after the end".into())); }
+            if end { return Err(bad(i, say!("nothing may follow after the end"))); }
             end = s.read(line).map_err(|e| bad(i, e))?;
         }
-        if !end { return Err(say("The end of this sketch is missing.")); }
+        if !end { return Err(say(say!("The end of this sketch is missing."))); }
         for c in &s.cons {
             let Some(l) = c.leader else { continue };
-            if s.constraint(l).is_none_or(|l| !l.kind.is_size() || l.leader.is_some() || l.driven != c.driven) { return Err(say(format!("This sketch is damaged: {} takes its number from {l}, which gives none.", c.id))); }
+            if s.constraint(l).is_none_or(|l| !l.kind.is_size() || l.leader.is_some() || l.driven != c.driven) { return Err(say(say!("This sketch is damaged: {} takes its number from {l}, which gives none.", c.id))); }
         }
         Ok(s)
     }
 
     /// Reads one line. `true` for the last one.
-    fn read(&mut self, mut l: Line) -> Result<bool, String> {
+    fn read(&mut self, mut l: Line) -> Result<bool, Said> {
         let first = l.word()?;
         if first == "end" { l.done()?; return Ok(true); }
         if let Ok(p) = first.parse::<PointId>() {
-            if p.0 as usize != self.pts.len() { return Err(format!("p{} should come here, not {p}", self.pts.len())); }
+            if p.0 as usize != self.pts.len() { return Err(say!("{next} should come here, not {p}", next = ecad_say::plain!("p{}", self.pts.len()))); }
             let at = Point2::new(l.number()?, l.number()?);
             self.pts.push(at);
             if l.flag("fixed") { self.fixed.push(p); }
         } else if let Ok(id) = first.parse::<EntityId>() {
-            if id.axis().is_some() { return Err("the axes are always there".into()); }
+            if id.axis().is_some() { return Err(say!("the axes are always there")); }
             self.number(id.0, self.ents.last().map_or(0, |e| e.id.0))?;
             let what = match l.word()? {
                 "line" => Entity::Line { a: l.point(self)?, b: l.point(self)? },
@@ -133,13 +134,13 @@ impl Sketch {
                 "arc" => Entity::Arc { c: l.point(self)?, a: l.point(self)?, b: l.point(self)? },
                 "ellipse" => {
                     let (c, a, b) = (l.point(self)?, l.point(self)?, l.point(self)?);
-                    if c == a || c == b || a == b { return Err("the three points of this ellipse are not different".into()); }
+                    if c == a || c == b || a == b { return Err(say!("the three points of this ellipse are not different")); }
                     Entity::Ellipse { c, a, b, ends: if l.flag("from") { Some([l.point(self)?, l.point(self)?]) } else { None } }
                 }
                 "beside" => {
                     let r = l.number()?;
                     // it may have been drawn before this one or after it
-                    let of = if l.flag("of") { Some(l.id::<EntityId>("curve")?) } else { None };
+                    let of = if l.flag("of") { Some(l.id::<EntityId>(|w| say!("{w} is no curve"))?) } else { None };
                     let (mut ends, mut level) = (None, [None; 2]);
                     if l.flag("from") {
                         let p = l.point(self)?;
@@ -153,10 +154,10 @@ impl Sketch {
                         "through" => l.through(self)?,
                         "pulled" => l.pulled(self)?,
                         w => return Err(strange(w)),
-                    } { Entity::Spline(s) => s, _ => return Err("this copy has no base".into()) };
-                    if base.recipe.doubles(&base.pts) { return Err("a point of this curve comes twice".into()); }
+                    } { Entity::Spline(s) => s, _ => return Err(say!("this copy has no base")) };
+                    if base.recipe.doubles(&base.pts) { return Err(say!("a point of this curve comes twice")); }
                     let round = base.recipe == Recipe::Ellipse || base.is_closed() || base.pts.first() == base.pts.last();
-                    if ends.is_none() && !round { return Err("this copy needs two ends".into()); }
+                    if ends.is_none() && !round { return Err(say!("this copy needs two ends")); }
                     Entity::Beside(Arc::new(Beside { base, of, r, ends, level }))
                 }
                 "through" => l.through(self)?,
@@ -165,16 +166,16 @@ impl Sketch {
                 w => return Err(strange(w)),
             };
             match what {
-                Entity::Line { a, b } if a == b => return Err("both ends of this line are the same point".into()),
-                Entity::Arc { c, a, b } if c == a || c == b => return Err("the centre of this arc is also one of its ends".into()),
-                Entity::Circle { r, .. } if !(r > 0.0) => return Err("a radius has to be more than zero".into()),
+                Entity::Line { a, b } if a == b => return Err(say!("both ends of this line are the same point")),
+                Entity::Arc { c, a, b } if c == a || c == b => return Err(say!("the centre of this arc is also one of its ends")),
+                Entity::Circle { r, .. } if !(r > 0.0) => return Err(say!("a radius has to be more than zero")),
                 _ => {}
             }
             let help = l.flag("help");
             self.ents.push(Drawn { id, what, help });
         } else if let Ok(id) = first.parse::<ConId>() {
             self.number(id.0, self.cons.last().map_or(0, |c| c.id.0))?;
-            if self.index(EntityId(id.0)).is_some() { return Err(format!("the number {} is used twice", id.0)); }
+            if self.index(EntityId(id.0)).is_some() { return Err(say!("the number {} is used twice", id.0)); }
             let c = self.read_constraint(id, &mut l)?;
             self.cons.push(c);
         } else {
@@ -184,13 +185,13 @@ impl Sketch {
     }
 
     /// Numbers only go up, and never past the last one given.
-    fn number(&self, n: u32, before: u32) -> Result<(), String> {
-        if n <= before { return Err(format!("the number {n} comes after {before}")); }
-        if n > self.n { return Err(format!("the number {n} was never given, the last one is {}", self.n)); }
+    fn number(&self, n: u32, before: u32) -> Result<(), Said> {
+        if n <= before { return Err(say!("the number {n} comes after {before}")); }
+        if n > self.n { return Err(say!("the number {n} was never given, the last one is {}", self.n)); }
         Ok(())
     }
 
-    fn read_constraint(&self, id: ConId, l: &mut Line) -> Result<Constraint, String> {
+    fn read_constraint(&self, id: ConId, l: &mut Line) -> Result<Constraint, Said> {
         let kind = match l.word()? {
             "level" => K::Level(l.span(self)?),
             "upright" => K::Upright(l.span(self)?),
@@ -217,22 +218,22 @@ impl Sketch {
             "angle" => K::Angle(l.thing(self)?, l.thing(self)?),
             w => return Err(strange(w)),
         };
-        if self.refuse(&kind, None).is_some() { return Err(format!("{} cannot be asked of these", self.describe(&kind, None))); }
+        if self.refuse(&kind, None).is_some() { return Err(say!("{} cannot be asked of these", self.describe(&kind, None))); }
         let size = kind.is_size();
         let mut c = Constraint { id, kind, value: 0.0, text: None, name: None, side: None, driven: false, quiet: false, leader: None, flip: false };
         if size {
             l.expect("=")?;
             c.value = l.number()?;
-            if c.value < 0.0 { return Err("a size is never below zero".into()); }
+            if c.value < 0.0 { return Err(say!("a size is never below zero")); }
             if l.flag("sum") { c.text = Some(l.quoted()?); }
             if l.flag("name") { c.name = Some(l.quoted()?); }
         }
         if l.flag("side") {
             let w = l.word()?;
-            c.side = Some(w.parse().ok().filter(|&s| kind.has_side(s)).ok_or_else(|| format!("{} is no side of it", cite(w)))?);
+            c.side = Some(w.parse().ok().filter(|&s| kind.has_side(s)).ok_or_else(|| say!("{} is no side of it", cite(w)))?);
         }
         if size {
-            if l.flag("as") { c.leader = Some(l.id("constraint")?); }
+            if l.flag("as") { c.leader = Some(l.id(|w| say!("{w} is no constraint"))?); }
             c.driven = l.flag("follows");
         }
         c.quiet = l.flag("quiet");
@@ -311,7 +312,7 @@ fn cite(w: &str) -> String {
     let short: String = c.by_ref().take(24).collect();
     format!("“{short}{}”", if c.next().is_some() { "…" } else { "" })
 }
-fn strange(w: &str) -> String { format!("{} means nothing here", cite(w)) }
+fn strange(w: &str) -> Said { say!("{} means nothing here", cite(w)) }
 
 /// What is left of a line.
 struct Line<'a> { rest: &'a str }
@@ -323,19 +324,19 @@ impl<'a> Line<'a> {
         self.rest = rest;
         (!word.is_empty()).then_some(word)
     }
-    fn word(&mut self) -> Result<&'a str, String> { self.next().ok_or_else(|| "it stops too early".into()) }
-    fn number(&mut self) -> Result<f64, String> {
+    fn word(&mut self) -> Result<&'a str, Said> { self.next().ok_or_else(|| say!("it stops too early")) }
+    fn number(&mut self) -> Result<f64, Said> {
         let w = self.word()?;
-        let v = w.parse().ok().filter(|v: &f64| v.is_finite()).ok_or_else(|| format!("{} is not a number", cite(w)))?;
-        if v.abs() < HUGE { Ok(v) } else { Err(format!("{} is far too large", cite(w))) }
+        let v = w.parse().ok().filter(|v: &f64| v.is_finite()).ok_or_else(|| say!("{} is not a number", cite(w)))?;
+        if v.abs() < HUGE { Ok(v) } else { Err(say!("{} is far too large", cite(w))) }
     }
-    fn count(&mut self) -> Result<u32, String> {
+    fn count(&mut self) -> Result<u32, Said> {
         let w = self.word()?;
-        w.parse().map_err(|_| format!("{} is not a whole number", cite(w)))
+        w.parse().map_err(|_| say!("{} is not a whole number", cite(w)))
     }
-    fn expect(&mut self, what: &str) -> Result<(), String> {
+    fn expect(&mut self, what: &str) -> Result<(), Said> {
         let w = self.word()?;
-        if w == what { Ok(()) } else { Err(format!("“{what}” should come here, not {}", cite(w))) }
+        if w == what { Ok(()) } else { Err(say!("“{what}” should come here, not {}", cite(w))) }
     }
     /// Takes the next word if it is this one.
     fn flag(&mut self, what: &str) -> bool {
@@ -344,24 +345,24 @@ impl<'a> Line<'a> {
         if is { *self = ahead; }
         is
     }
-    fn done(&mut self) -> Result<(), String> { self.next().map_or(Ok(()), |w| Err(strange(w))) }
+    fn done(&mut self) -> Result<(), Said> { self.next().map_or(Ok(()), |w| Err(strange(w))) }
 
-    fn id<T: FromStr>(&mut self, what: &str) -> Result<T, String> {
+    fn id<T: FromStr>(&mut self, no: impl Fn(String) -> Said) -> Result<T, Said> {
         let w = self.word()?;
-        w.parse().map_err(|_| format!("{} is no {what}", cite(w)))
+        w.parse().map_err(|_| no(cite(w)))
     }
-    fn point(&mut self, s: &Sketch) -> Result<PointId, String> {
-        let p: PointId = self.id("point")?;
-        s.point(p).map(|_| p).ok_or_else(|| format!("there is no {p}"))
+    fn point(&mut self, s: &Sketch) -> Result<PointId, Said> {
+        let p: PointId = self.id(|w| say!("{w} is no point"))?;
+        s.point(p).map(|_| p).ok_or_else(|| say!("there is no {p}"))
     }
     /// `through 3 p1 to p4 bend p5 p2 p3`: points, some with a handle, and at the ends also with a bend.
-    fn through(&mut self, s: &Sketch) -> Result<Entity, String> {
+    fn through(&mut self, s: &Sketch) -> Result<Entity, Said> {
         let n = self.count()? as usize;
         let closed = self.flag("closed");
         let (mut pts, mut ends, mut handle, mut bend) = (vec![], vec![], vec![], [None; 2]);
         for i in 0..n {
             pts.push(self.point(s)?);
-            let mut more = |l: &mut Self, word: &str| -> Result<Option<usize>, String> { Ok(if l.flag(word) { ends.push(l.point(s)?); Some(n + ends.len() - 1) } else { None }) };
+            let mut more = |l: &mut Self, word: &str| -> Result<Option<usize>, Said> { Ok(if l.flag(word) { ends.push(l.point(s)?); Some(n + ends.len() - 1) } else { None }) };
             handle.push(more(self, "to")?);
             // a curve of two points can have one at both
             if i == 0 || i + 1 == n { bend[usize::from(i > 0)] = more(self, "bend")?; }
@@ -370,7 +371,7 @@ impl<'a> Line<'a> {
         Self::spline(pts, Recipe::Through { n, handle, bend, closed })
     }
     /// `pulled 3 degree 2 p1 by 1 p2 by 0.7 p3 by 1 knots 0 0 0 1 1 1`
-    fn pulled(&mut self, s: &Sketch) -> Result<Entity, String> {
+    fn pulled(&mut self, s: &Sketch) -> Result<Entity, Said> {
         let n = self.count()? as usize;
         self.expect("degree")?;
         let degree = self.count()? as usize;
@@ -381,25 +382,25 @@ impl<'a> Line<'a> {
         for _ in 0..n.saturating_add(degree) + 1 + if closed { degree } else { 0 } { knots.push(self.number()?); }
         Self::spline(pts, Recipe::Pulled { degree, knots, weights, closed })
     }
-    fn spline(pts: Vec<PointId>, recipe: Recipe) -> Result<Entity, String> {
-        if recipe.doubles(&pts) { return Err("a point of this curve comes twice".into()); }
-        match recipe.wrong(pts.len()) { Some(why) => Err(why.trim_end_matches('.').to_lowercase()), None => Ok(Entity::Spline(Arc::new(Spline { pts, recipe }))) }
+    fn spline(pts: Vec<PointId>, recipe: Recipe) -> Result<Entity, Said> {
+        if recipe.doubles(&pts) { return Err(say!("a point of this curve comes twice")); }
+        match recipe.wrong(pts.len()) { Some(why) => Err(why.inside()), None => Ok(Entity::Spline(Arc::new(Spline { pts, recipe }))) }
     }
-    fn thing(&mut self, s: &Sketch) -> Result<EntityId, String> {
-        let e: EntityId = self.id("line or circle")?;
-        s.entity(e).map(|_| e).ok_or_else(|| format!("there is no {e}"))
+    fn thing(&mut self, s: &Sketch) -> Result<EntityId, Said> {
+        let e: EntityId = self.id(|w| say!("{w} is no line or circle"))?;
+        s.entity(e).map(|_| e).ok_or_else(|| say!("there is no {e}"))
     }
-    fn span(&mut self, s: &Sketch) -> Result<Span, String> {
+    fn span(&mut self, s: &Sketch) -> Result<Span, Said> {
         if self.rest.trim_start().starts_with('p') { Ok(Span::Points(self.point(s)?, self.point(s)?)) } else { self.thing(s).map(Span::Line) }
     }
-    fn quoted(&mut self) -> Result<String, String> {
-        let open = || String::from("a text in quotes is missing or has no end");
+    fn quoted(&mut self) -> Result<String, Said> {
+        let open = || say!("a text in quotes is missing or has no end");
         let mut c = self.rest.trim_start_matches(' ').strip_prefix('"').ok_or_else(open)?.chars();
         let mut out = String::new();
         loop {
             match c.next().ok_or_else(open)? {
                 '"' => { self.rest = c.as_str(); return Ok(out); }
-                '\\' => out.push(match c.next().ok_or_else(open)? { 'n' => '\n', 'r' => '\r', c @ ('"' | '\\') => c, _ => return Err("there is a “\\” too many".into()) }),
+                '\\' => out.push(match c.next().ok_or_else(open)? { 'n' => '\n', 'r' => '\r', c @ ('"' | '\\') => c, _ => return Err(say!("there is a “\\” too many")) }),
                 c => out.push(c),
             }
         }

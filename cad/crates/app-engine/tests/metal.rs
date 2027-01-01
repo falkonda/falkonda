@@ -243,7 +243,7 @@ fn what_is_no_sheet_says_so() {
     p.add(Does::Simple(app_doc::steps::Simple { w: n(40.0), l: n(30.0), h: n(20.0), ..Default::default() }));
     let b = build(&e, &p);
     let f = unfold(&b.bodies[0].body, &Metal::default(), None).unwrap_err();
-    assert!(f.why.contains("not a sheet"), "{}", f.why);
+    assert!(f.why.contains("not a sheet"), "{:?}", f.why);
     // a pipe is closed all around
     let mut p = Part::new("Pipe");
     let of = drawn(&mut p, On::Top, |s| { for r in [0.0, 2.0] { let (a, b) = (30.0 - r, 20.0 - r); row(s, &[[-a, -b], [a, -b], [a, b], [-a, b], [-a, -b]]); } });

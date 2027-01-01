@@ -102,6 +102,7 @@ Pick a sketch in the list of steps, and the right side shows what can be made of
 | --- | --- | --- | --- |
 | **Measure** | `I` | click one thing, then another | [How](look-and-check.md#measure) |
 | **Section** | `X` | cuts the view open; the part stays whole | [How](look-and-check.md#section) |
+| **Notes** | | pins words to a place, for you and for whoever you show it to | [How](showing.md#pin-notes-to-a-place) |
 | **Zebra stripes**, **Reflection lines** |  | show in their shine whether faces join smoothly | [How](look-and-check.md#are-surfaces-smooth) |
 | **Curvature** |  | colours how strongly faces bend | [How](look-and-check.md#are-surfaces-smooth) |
 | **Edge joins** |  | gap, angle and jump of the curvature along every edge, in numbers | [How](look-and-check.md#are-surfaces-smooth) |
@@ -112,6 +113,20 @@ Material, weight, colours and **Checks** are on the [same page](look-and-check.m
 ## Sheet metal
 
 **Base flange**, **Flange**, **Hem**, **Bend** and **Flat pattern** make parts that are cut flat and then bent: [Sheet metal](sheet-metal.md).
+
+## Meshes
+
+| | Key | What it does | |
+| --- | --- | --- | --- |
+| **Repair mesh** |  | closes holes and puts right what a slicer complains about | [How](meshes.md#the-tools) |
+| **Reduce mesh** |  | fewer triangles, by number or by how far they may be off | [How](meshes.md#the-tools) |
+| **Smooth mesh** |  | takes the noise of a scan away; sharp edges stay | [How](meshes.md#the-tools) |
+| **Mesh to solid** |  | gives triangles faces and edges, so that every tool works | [How](meshes.md#the-tools) |
+| **Convert to mesh** |  | makes triangles of a solid or a surface | [How](meshes.md#the-tools) |
+
+## Frames
+
+**Lines in space**, **Frame**, **Gusset**, **End cap** and **Cut list** build tables, racks and stands from profiles: [Frames and cut lists](frames.md).
 
 ## Print it
 
@@ -152,4 +167,15 @@ them by both names.
 | Simulate and Assembly instructions in an assembly, milling and nesting | not there |
 | Blend surface, Boundary surface, Match edge, Trim surface, Untrim | not there |
 | Reflection lines, Curvature, Edge joins | not there |
-| Go on along smooth edges | not there |
+| Tangent chain | not there |
+
+Some choices on the cards got the names that CAD designers know after 0.8.0:
+
+| Here | In 0.8.0 |
+| --- | --- |
+| Simple, Counterbore, Countersink holes | On top, Sunk, Cone |
+| Position, Tangent, Curvature joins | Tight or Corner, Smooth, Same bend |
+| Rectangular, Circular | In rows, In a circle |
+| Emboss | Raise |
+| Tangent chain | Go on along smooth edges |
+| Inside, Adjacent flanges, Teardrop hem, Jog, Tear | Flush, Added, Drop, Step, Slit |

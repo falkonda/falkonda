@@ -1,5 +1,6 @@
 //! Moving, turning and scaling what is drawn, or a copy of it. What holds it together goes along.
 
+use ecad_say::{Said, say};
 use crate::model::{Axis, Ask, ConId, ConKind as K, Constraint, Entity, EntityId, NO_NUMBER, PointId, Sketch, Span};
 use crate::words::{Refusal, num, say};
 use kern_math::{Point2, Vec2};
@@ -44,7 +45,7 @@ pub struct Shifted {
     pub changed: usize,
 }
 
-const HELD: &str = "Something of it follows the part. Let go of the original first, or make a copy.";
+const HELD: Said = say!("Something of it follows the part. Let go of the original first, or make a copy.");
 
 impl Sketch {
     /// Moves, turns or scales things, or makes a copy of them there. All else stays where it is, also what shared a point with them.
@@ -54,13 +55,13 @@ impl Sketch {
     /// follow those of the original, unless it is larger or smaller.
     pub fn shift(&mut self, ids: &[EntityId], m: &Shift, copy: bool) -> Result<Shifted, Refusal> {
         if ![m.by.x, m.by.y, m.turn, m.size, m.about.x, m.about.y].iter().all(|v| v.is_finite()) { return Err(say(NO_NUMBER)); }
-        if !(m.size > 1e-6) { return Err(say("It needs a size of more than zero.")); }
+        if !(m.size > 1e-6) { return Err(say(say!("It needs a size of more than zero."))); }
         let mut set: Vec<EntityId> = vec![];
         for &id in ids { if let Some(e) = self.drawn(id) { for e in std::iter::once(id).chain(self.help_of(&e.what)) { if !set.contains(&e) { set.push(e); } } } }
         // copies at a distance go along with what they run beside
         if !copy { for e in &self.ents { if e.what.beside().and_then(|b| b.of).is_some_and(|o| set.contains(&o)) && !set.contains(&e.id) { set.push(e.id); } } }
         set.sort();
-        if set.is_empty() { return Err(say("Pick what to move.")); }
+        if set.is_empty() { return Err(say(say!("Pick what to move."))); }
         let mut t = self.clone();
 
         // the points: those that nothing else uses move themselves
@@ -152,7 +153,7 @@ impl Sketch {
         for c in &mut t.cons { if let Some(l) = c.leader && values.iter().find(|v| v.0 == l).is_none_or(|v| (v.1 - c.value).abs() > 1e-9) { c.leader = None; } }
         t.remove(&[], &[]);
         let want: Vec<(PointId, Point2)> = new.iter().filter_map(|n| t.entity(n.1)).flat_map(|e| e.points()).map(|p| (p, t.pt(p))).collect();
-        if !t.solve().ok || want.iter().any(|&(p, q)| t.pt(p).dist(q) > 1e-4 * t.size().min(1e3)) { return Err(say("The rest of the sketch does not allow this.")); }
+        if !t.solve().ok || want.iter().any(|&(p, q)| t.pt(p).dist(q) > 1e-4 * t.size().min(1e3)) { return Err(say(say!("The rest of the sketch does not allow this."))); }
         *self = t;
         out.all = new;
         Ok(out)

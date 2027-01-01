@@ -39,10 +39,10 @@ fn a_blend_between_two_tubes() {
     assert!(matches!(d.last(), Does::Span(q) if q.a.edges.len() == 1 && q.b.edges.len() == 1 && q.a.how == Joint::Bend), "{:?}", d.last());
     assert_eq!(d.skins(), 1);
     let one = d.app().work().unwrap().shown[0].solid.body.mass().unwrap().area;
-    d.go("click Corner; wait 300");
+    d.go("click Position; wait 300");
     assert!((d.app().work().unwrap().shown[0].solid.body.mass().unwrap().area - one).abs() > 1.0);
     // the same click takes the edge out, and another one puts it back
-    d.go("click Same bend; wait 300; click Sew it in; wait 300");
+    d.go("click Curvature; wait 300; click Sew it in; wait 300");
     assert_eq!(d.skins(), 3);
     d.go("click Sew it in; key Enter; wait 300");
     assert_eq!(d.skins(), 1);
@@ -105,9 +105,9 @@ fn a_patch_can_bend_alike() {
     d.go("key Shift S; key 1; key R").click(-20.0, -10.0).go("type 40; key Tab; type 20; key Enter; key Esc; key Enter; key E; click Surface; type 10; key Enter; wait 200");
     d.tool("patch").hit(20.0, 0.0, 10.0).go("wait 200; click Each edge its own way; wait 300");
     assert!(matches!(d.last(), Does::Patch(q) if q.odd.len() == 4), "{:?}", d.last());
-    d.go("click Tight#1; wait 400");
+    d.go("click Position#1; wait 400");
     assert!(matches!(d.last(), Does::Patch(q) if q.odd.iter().filter(|o| o.1 == Joint::Flow).count() == 1), "{:?}", d.last());
-    d.go("click Tight; wait 300");
+    d.go("click Position; wait 300");
 }
 
 /// Zebra stripes, lines that stay, colours and numbers: from the search, from the menu, and off again.

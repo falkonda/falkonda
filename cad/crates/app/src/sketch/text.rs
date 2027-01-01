@@ -1,10 +1,11 @@
 //! Texts in the open sketch: put down with one click on an empty place, or on a line or a curve that they follow. After that everything
 //! about a text is changed beside it while it is picked.
+use ecad_say::{Said, say};
 use super::alter::{Changer, Job};
 use super::flat::{Flat, is_dot};
 use super::hand::{Look4, hit};
 use super::panel::small_para;
-use super::rules::{cap, low, thing};
+use super::rules::{cap, of};
 use super::{Session, Thing, Tone, Tool};
 use crate::app::App;
 use crate::kit::*;
@@ -23,9 +24,9 @@ use app_ui::el::col;
 use app_ui::geom::Pt;
 
 /// The texts of a sketch with their numbers worked out, or why one does not work.
-pub type Wants = Vec<(u32, Result<Want, String>)>;
+pub type Wants = Vec<(u32, Result<Want, Said>)>;
 /// The same with the letters in their places.
-pub type Written = Vec<(u32, Result<Vec<Letter>, String>)>;
+pub type Written = Vec<(u32, Result<Vec<Letter>, Said>)>;
 
 pub fn texts_of(s: &Step) -> &[Lettering] { if let Does::Sketch(k) = &s.does { &k.texts } else { &[] } }
 pub fn wants(p: &Part, v: &Values, s: &Step) -> Wants { texts_of(s).iter().map(|t| (t.id, Want::new(p, v, t))).collect() }
@@ -54,9 +55,9 @@ impl Session {
     /// All of its letters, as a step remembers them.
     pub fn text_mark(&self, id: u32) -> Option<Mark> { self.ink(id).first().map(|i| app_engine::shape::mark(&self.know.regions, *i)) }
     /// What it stands on, in a few words.
-    pub fn text_on(&self, t: &Lettering) -> String {
+    pub fn text_on(&self, t: &Lettering) -> Said {
         let on = EntityId::new(t.on);
-        if is_dot(&self.sk, on) { "Stands on a point".into() } else if self.sk.drawn(on).is_some() { format!("Goes along the {}", low(&thing(&self.know.names, on))) } else { "What it stands on is gone".into() }
+        if is_dot(&self.sk, on) { say!("Stands on a point") } else if self.sk.drawn(on).is_some() { say!("Goes along the {}", of(&self.know.names, on)) } else { say!("What it stands on is gone") }
     }
     /// The texts of the document again, and all that follows from them. True if they are others now.
     pub fn reword(&mut self, w: Wants, c: super::many::Works) -> bool { let new = self.wants != w || self.works != c; if new { (self.wants, self.works) = (w, c); } new }
@@ -104,7 +105,7 @@ impl Write {
         let like = s.texts.last();
         let tall = like.map_or_else(|| super::alter::nice(36.0 * f.u).into(), |t| t.tall.clone());
         let id = (1..1024).find(|n| s.texts.iter().all(|t| t.id != *n));
-        let mut t = Lettering { id: id.unwrap_or(0), words: "Text".into(), tall, stroke: like.map_or(Stroke::Normal, |t| t.stroke.clone()), ..Default::default() };
+        let mut t = Lettering { id: id.unwrap_or(0), words: ecad_say::code("Text").into(), tall, stroke: like.map_or(Stroke::Normal, |t| t.stroke.clone()), ..Default::default() };
         let mut sk = s.sk.clone();
         let made = match spot {
             Spot::Free(at, own) => match own { Some(p) => sk.entities().iter().find(|e| e.what == Entity::Dot { p }).map(|e| e.id).map_or_else(|| sk.dot(p), Ok), None => sk.dot(at) }.map(|e| t.on = e.number()).map_err(|e| e.why),
@@ -113,8 +114,8 @@ impl Write {
         let hot = match spot { Spot::Along(e, _) => Some(Thing::Ent(e)), Spot::Free(_, Some(p)) => Some(Thing::Point(p)), _ => None };
         let Some(w) = a.work() else { return };
         // on a small circle it gets smaller until it fits
-        let mut res = made.and_then(|()| Want::new(&w.part, &w.vals, &t)).and_then(|w| lettering::set(&sk, &w));
-        for _ in 0..8 { if res.is_ok() { break; } let v = super::alter::nice(w.vals.num(&t.tall).unwrap_or(10.0) * 0.6); if v < 0.05 { break; } t.tall = v.into(); res = Want::new(&w.part, &w.vals, &t).and_then(|w| lettering::set(&sk, &w)); }
+        let mut res = made.map_err(Said::from).and_then(|()| Want::new(&w.part, &w.vals, &t).map_err(Said::from)).and_then(|w| lettering::set(&sk, &w).map_err(Said::from));
+        for _ in 0..8 { if res.is_ok() { break; } let v = super::alter::nice(w.vals.num(&t.tall).unwrap_or(10.0) * 0.6); if v < 0.05 { break; } t.tall = v.into(); res = Want::new(&w.part, &w.vals, &t).map_err(Said::from).and_then(|w| lettering::set(&sk, &w).map_err(Said::from)); }
         (self.next, self.ghost) = match res { Ok(l) => (id.map(|_| (sk, t)), l), Err(_) => (None, vec![]) };
         if let Some(s) = a.session_mut() { s.hot = hot; }
         a.dirty = true;
@@ -123,7 +124,7 @@ impl Write {
     pub fn up(&mut self, a: &mut App, p: Pt) -> bool {
         self.spot = None;
         self.moved(a, p);
-        let Some((sk, t)) = self.next.take() else { a.tell("There is no room for a text here", None); return false };
+        let Some((sk, t)) = self.next.take() else { a.tell(say!("There is no room for a text here"), None); return false };
         self.ghost.clear();
         let id = t.id;
         let Some(s) = a.session_mut() else { return false };
@@ -169,19 +170,19 @@ impl App {
         let (shift, lift) = (calm(l.shift + by * way), calm(l.lift + (side(at) - side(l.from)) * way));
         let set = |to: &mut Num, v: f64| if plain(&to.0) { *to = v.into(); };
         self.change_text(l.id, true, |t| { set(&mut t.shift, shift); set(&mut t.lift, lift); });
-        if let Some(s) = self.session_mut() { s.say(match (shift, lift) { (a, b) if a == 0.0 && b == 0.0 => "In its place".to_string(), (a, 0.0) => format!("{} along", fmt(a, 2)), (0.0, b) => format!("{} above", fmt(b, 2)), (a, b) => format!("{} along, {} above", fmt(a, 2), fmt(b, 2)) }, Tone::Plain); }
+        if let Some(s) = self.session_mut() { s.say(match (shift, lift) { (a, b) if a == 0.0 && b == 0.0 => say!("In its place"), (a, 0.0) => say!("{} along", fmt(a, 2)), (0.0, b) => say!("{} above", fmt(b, 2)), (a, b) => say!("{} along, {} above", fmt(a, 2), fmt(b, 2)) }, Tone::Plain); }
     }
 
     // ---- changing one ----
 
     /// Changes a text. While something still moves, or words are typed, all of it stays one step for undo.
     pub fn change_text(&mut self, id: u32, live: bool, f: impl FnOnce(&mut Lettering)) {
-        self.change_beside(live, |k| { f(k.texts.iter_mut().find(|t| t.id == id).ok_or("This text is not there any more")?); Ok(()) });
+        self.change_beside(live, |k| { f(k.texts.iter_mut().find(|t| t.id == id).ok_or(say!("This text is not there any more"))?); Ok(()) });
     }
     /// Changes something in the sketch that is not drawn itself: its texts and its patterns.
-    pub fn change_beside(&mut self, live: bool, f: impl FnOnce(&mut app_doc::steps::Sketch) -> Result<(), String>) {
+    pub fn change_beside(&mut self, live: bool, f: impl FnOnce(&mut app_doc::steps::Sketch) -> Result<(), Said>) {
         let Some(step) = self.session().map(|s| s.step) else { return };
-        let r = self.change(live, |p| { let Some(Does::Sketch(k)) = p.step_mut(step).map(|q| &mut q.does) else { return Err("This sketch is not there any more".into()) }; f(k) });
+        let r = self.change(live, |p| { let Some(Does::Sketch(k)) = p.step_mut(step).map(|q| &mut q.does) else { return Err(say!("This sketch is not there any more")) }; f(k) });
         if !live { self.settle(); }
         if let Err(e) = r { self.tell(&e, None); return; }
         let Some(w) = self.work_mut() else { return };
@@ -212,7 +213,7 @@ impl App {
         if lonely(s, id) { sk.remove(&[on], &[]); }
         if let Some(s) = self.session_mut() { s.texts.retain(|t| t.id != id); s.sel.clear(); s.hot = None; }
         self.commit(sk, true);
-        self.tell("The letters are lines now", Self::undo_act());
+        self.tell(say!("The letters are lines now"), Self::undo_act());
     }
 }
 /// A closed row of pieces as lines that hang together.
@@ -222,7 +223,7 @@ fn draw_row(sk: &mut Sketch, row: &[(u32, Piece)]) -> Result<(), Refusal> {
     let mut p = first;
     for (i, (_, g)) in row.iter().enumerate() {
         let q = if i + 1 == row.len() { first } else { sk.add_point(g.end())? };
-        match g { Piece::Line { .. } => sk.line(p, q)?, Piece::Arc { c, left, .. } => if *left { sk.arc(*c, p, q)? } else { sk.arc(*c, q, p)? }, Piece::Free(_) => return Err(Refusal { why: "These letters cannot become lines".into(), ..Default::default() }) };
+        match g { Piece::Line { .. } => sk.line(p, q)?, Piece::Arc { c, left, .. } => if *left { sk.arc(*c, p, q)? } else { sk.arc(*c, q, p)? }, Piece::Free(_) => return Err(Refusal { why: say!("These letters cannot become lines").into(), ..Default::default() }) };
         p = q;
     }
     Ok(())
@@ -245,7 +246,7 @@ pub fn list(v: &V<'_>, s: &Session) -> Option<El> {
         let bad = s.know.texts.iter().any(|t| t.0 == id && t.1.is_err());
         super::panel::text_row(t, s, k, "text3d", short(&q.words), bad)
     });
-    Some(section(t, false).kid(head(t, if s.texts.len() == 1 { "Text" } else { "Texts" })).kids(rows.collect::<Vec<_>>()))
+    Some(section(t, false).kid(head(t, if s.texts.len() == 1 { say!("Text") } else { say!("Texts") })).kids(rows.collect::<Vec<_>>()))
 }
 
 pub fn card(v: &V<'_>, w: &Work, s: &Session, id: u32) -> Vec<El> {
@@ -253,23 +254,23 @@ pub fn card(v: &V<'_>, w: &Work, s: &Session, id: u32) -> Vec<El> {
     let Some(q) = s.text(id) else { return vec![] };
     let set = |f: fn(&mut Lettering)| act(move |a: &mut App| a.change_text(id, false, f));
     let n = |k: &'static str| a.num(doc(s.step, Key(k, id)), "right", crate::num::How::Plain);
-    let mut out = vec![crate::view::right::title(t, Some("text3d"), "Text", Some(para(format!("{}.", s.text_on(q)), body(), t.ink2)))];
+    let mut out = vec![crate::view::right::title(t, Some("text3d"), say!("Text"), Some(para(s.text_on(q).sentence(), body(), t.ink2)))];
     let mut e = crate::view::tool::word_lines(v, w, &q.words);
-    if let Some(Err(why)) = s.know.texts.iter().find(|t| t.0 == id).map(|t| &t.1) && !q.words.contains('{') { e = e.kid(note(t, Mood::Bad, &cap(why), vec![]).margin(8.0, 0.0, 0.0, 0.0)); }
-    out.push(e.kid(kv(t, "Letter height", n("tall")).margin(8.0, 0.0, 0.0, 0.0)));
+    if let Some(Err(why)) = s.know.texts.iter().find(|t| t.0 == id).map(|t| &t.1) && !q.words.contains('{') { e = e.kid(note(t, Mood::Bad, cap(why.clone()), vec![]).margin(8.0, 0.0, 0.0, 0.0)); }
+    out.push(e.kid(kv(t, say!("Letter height"), n("tall")).margin(8.0, 0.0, 0.0, 0.0)));
     let line = !is_dot(&s.sk, EntityId::new(q.on));
-    let b = |name: &str, on: bool, f: fn(&mut Lettering)| (None, name.to_string(), on, set(f));
-    let mut e = section(t, false).kid(label(t, "Strokes")).kid(seg(t, "stroke", true, vec![b("Thin", q.stroke == Stroke::Thin, |t| t.stroke = Stroke::Thin), b("Normal", q.stroke == Stroke::Normal, |t| t.stroke = Stroke::Normal), b("Bold", q.stroke == Stroke::Bold, |t| t.stroke = Stroke::Bold)]))
-        .kid(label(t, if line { "Place on the line" } else { "Alignment" })).kid(seg(t, "stand", true, vec![b("Left", q.stand == Stand::Left, |t| t.stand = Stand::Left), b("Middle", q.stand == Stand::Middle, |t| t.stand = Stand::Middle), b("Right", q.stand == Stand::Right, |t| t.stand = Stand::Right)]));
-    let named = |k: &'static str| w.part.step(s.step).map_or(String::new(), |s| s.about(Key(k, id)).0.to_string());
+    let b = |name: Said, on: bool, f: fn(&mut Lettering)| (None, name, on, set(f));
+    let mut e = section(t, false).kid(label(t, say!("Strokes"))).kid(seg(t, "stroke", true, vec![b(say!("Thin"), q.stroke == Stroke::Thin, |t| t.stroke = Stroke::Thin), b(say!("Normal"), q.stroke == Stroke::Normal, |t| t.stroke = Stroke::Normal), b(say!("Bold"), q.stroke == Stroke::Bold, |t| t.stroke = Stroke::Bold)]))
+        .kid(label(t, if line { say!("Place on the line") } else { say!("Alignment") })).kid(seg(t, "stand", true, vec![b(say!("Left"), q.stand == Stand::Left, |t| t.stand = Stand::Left), b(say!("Middle"), q.stand == Stand::Middle, |t| t.stand = Stand::Middle), b(say!("Right"), q.stand == Stand::Right, |t| t.stand = Stand::Right)]));
+    let named = |k: &'static str| w.part.step(s.step).map_or(Said::default(), |s| s.about(Key(k, id)).0);
     let mut l: Vec<El> = if line { vec!["lift", "shift"] } else { vec!["turn"] }.into_iter().chain(["space"]).map(|k| kv(t, named(k), n(k))).collect();
     let first = l.remove(0).margin(8.0, 0.0, 0.0, 0.0);
     e = e.kid(first).kids(l);
-    if line { e = e.kid(switch(t, "On the other side", q.back, set(|t| t.back = !t.back))); }
-    out.push(e.kid(switch(t, "Mirrored", q.mirrored, set(|t| t.mirrored = !t.mirrored))));
+    if line { e = e.kid(switch(t, say!("On the other side"), q.back, set(|t| t.back = !t.back))); }
+    out.push(e.kid(switch(t, say!("Mirrored"), q.mirrored, set(|t| t.mirrored = !t.mirrored))));
     let mut l = col().pads(6.0, 7.0, 10.0, 7.0).line_top(t.line2);
-    if s.letters(id).is_some() { l = l.kid(action(t, "line", "Turn into lines", "", act(move |a| a.text_to_lines(id)))); }
-    out.push(l.kid(action(t, "trash", "Delete", "Del", act(|a| a.wipe(None)))));
-    if q.mirrored { out.push(section(t, false).kid(small_para(t, "Mirrored letters are for stamps and moulds."))); }
+    if s.letters(id).is_some() { l = l.kid(action(t, "line", say!("Turn into lines"), "", act(move |a| a.text_to_lines(id)))); }
+    out.push(l.kid(action(t, "trash", say!("Delete"), "Del", act(|a| a.wipe(None)))));
+    if q.mirrored { out.push(section(t, false).kid(small_para(t, say!("Mirrored letters are for stamps and moulds.")))); }
     out
 }

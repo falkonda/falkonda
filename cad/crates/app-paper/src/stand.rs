@@ -1,6 +1,7 @@
 //! Where every view stands on the paper, what it shows, and how a place on the part gets there.
 
 use crate::refs::{GONE, Spot};
+use ecad_say::{Said, Word, say};
 use crate::see::Flat;
 use crate::sheet::{Cutting, Half, SCALES, Sheet, View, ViewId, What};
 use crate::solids::{How, Lay, Slice, Solids};
@@ -96,7 +97,7 @@ pub(crate) struct Stand {
     pub on: Rect,
     /// Around the paper, as far again as it is long. What is further away is not drawn.
     pub area: Rect,
-    pub trouble: Option<String>,
+    pub trouble: Option<Said>,
     /// How it has the parts.
     pub lay: Lay,
     /// How thick the sheet is that it shows flat.
@@ -162,12 +163,12 @@ impl Sheet {
         let bent = lay == Lay::Flat && !all.unfolds();
         let all = all.at(lay);
         let how = How { hidden: v.hidden, crumb: CRUMB / scale };
-        let (mut trouble, mut round, mut plan, mut at) = (bent.then(|| "The part can not be laid flat any more, so this view shows it as it is.".to_string()), None, None, v.at);
+        let (mut trouble, mut round, mut plan, mut at) = (bent.then(|| say!("The part can not be laid flat any more, so this view shows it as it is.")), None, None, v.at);
         let (look, flat) = match (&v.what, of) {
             (What::Section { from, cut, .. }, Some(p)) => {
                 let look = p.look.beside(*from);
                 let (l, lost) = self.plan(all, p, *from, cut);
-                if lost { trouble = Some(format!("What section {} cuts through is gone. It stays where it was.", section_name(&v.name))); }
+                if lost { trouble = Some(say!("What section {} cuts through is gone. It stays where it was.", section_name(&v.name))); }
                 let along = Vec2::new(l.side.x, l.side.y);
                 let flat = all.section_but(&look, along, &l.runs, &v.turned, how);
                 plan = Some(l);
@@ -176,7 +177,7 @@ impl Sheet {
             (What::Beside { from, .. }, Some(p)) => { let l = p.look.beside(*from); (l, all.view(&l, how)) }
             (What::Detail { at, r, .. }, Some(p)) => {
                 let place = place(all, &p.look, at);
-                if all.find(at).is_none() { trouble = Some(format!("What detail {} shows is gone. It stays where it was.", v.name)); }
+                if all.find(at).is_none() { trouble = Some(say!("What detail {} shows is gone. It stays where it was.", v.name)); }
                 round = Some((place, r.abs().max(1e-9)));
                 // the lines of the view it is taken from, but judged for its own size
                 let flat = match &p.plan { Some(l) => all.section_but(&p.look, l.side, &l.runs, self.view(p.id).map_or(&[], |v| &v.turned), how), None => all.view(&p.look, how) };
@@ -239,14 +240,14 @@ impl Sheet {
     pub fn troubles(&self, all: &Solids) -> Vec<Trouble> {
         let stands = self.stands(all);
         let mut out: Vec<Trouble> = stands.iter().filter_map(|s| Some(Trouble { view: Some(s.id), size: None, table: None, why: s.trouble.clone()? })).collect();
-        for s in &self.sizes { let all = all.at(self.lay(s.view)); if s.what.refs().iter().any(|r| !all.has(r)) { out.push(Trouble { view: None, size: Some(s.id), table: None, why: format!("{}: {}", s.what.name(), GONE.to_lowercase()) }); } }
+        for s in &self.sizes { let all = all.at(self.lay(s.view)); if s.what.refs().iter().any(|r| !all.has(r)) { out.push(Trouble { view: None, size: Some(s.id), table: None, why: say!("{}: {}", Word(s.what.name()), GONE.inside()) }); } }
         out
     }
 }
 
 /// Something that no longer works, and why.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Trouble { pub view: Option<ViewId>, pub size: Option<crate::sheet::SizeId>, pub table: Option<crate::sheet::TableId>, pub why: String }
+pub struct Trouble { pub view: Option<ViewId>, pub size: Option<crate::sheet::SizeId>, pub table: Option<crate::sheet::TableId>, pub why: Said }
 
 pub(crate) fn section_name(letter: &str) -> String { if letter.is_empty() { String::new() } else { format!("{letter}-{letter}") } }
 

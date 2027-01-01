@@ -1,5 +1,6 @@
 //! The page that mills a part. The block lies in the vise or on its board as it will on the machine, every step can be looked at and played,
 //! and what is shown is the finished G-code, read again and run on a simulated block.
+use ecad_say::{Said, say};
 use crate::app::App;
 use crate::gcode::Text;
 use crate::kit::{act, fmt};
@@ -117,7 +118,7 @@ pub fn job(q: &Asked, m: &Machine, s: &'static Stuff) -> Job {
     }
 }
 /// Takes a body apart for the planner.
-pub fn form(key: Key, body: &kern_occt::Body, mesh: Arc<Mesh>) -> Result<Form, String> {
+pub fn form(key: Key, body: &kern_occt::Body, mesh: Arc<Mesh>) -> Result<Form, Said> {
     // round faces in pieces of 2 µm, as a cutter sees every one of them
     let s = show(body, Fine { chord: 0.004, turn: 0.12, small: 0.0 }).map_err(|e| e.message)?;
     let mut of: HashMap<[u64; 3], u32> = HashMap::with_capacity(s.at.len());
@@ -126,7 +127,7 @@ pub fn form(key: Key, body: &kern_occt::Body, mesh: Arc<Mesh>) -> Result<Form, S
     let (mut tri, mut face) = (vec![], vec![]);
     for t in &s.tri { let q = t.map(|i| to[i as usize]); if q[0] != q[1] && q[1] != q[2] && q[2] != q[0] { tri.push(q); face.push(s.face[t[0] as usize]); } }
     let lays = app_mill::lays(Shape { points: &points, tri: &tri, face: &face }, None, None);
-    if lays.is_empty() { return Err("it has no size".into()); }
+    if lays.is_empty() { return Err(say!("it has no size")); }
     Ok(Form { key, points, tri, face, mesh, lays })
 }
 /// Plans, writes, runs, and gets the film ready. `None` when it was stopped.
@@ -175,8 +176,8 @@ impl App {
         if self.tool().is_some() { self.leave_tool(true); }
         (self.menu, self.ring, self.find, self.sheet, self.export) = (None, None, None, None, None);
         self.dirty = true;
-        if self.work().is_none() { self.tell("Open a part first", None); return; }
-        if self.work().is_some_and(|w| w.asm.is_some()) { self.tell("Open one of its parts first: this mills one part at a time", None); return; }
+        if self.work().is_none() { self.tell(say!("Open a part first"), None); return; }
+        if self.work().is_some_and(|w| w.asm.is_some()) { self.tell(say!("Open one of its parts first: this mills one part at a time"), None); return; }
         self.show_table(false);
         self.close_picture();
         self.close_paper();
@@ -243,7 +244,7 @@ impl App {
     }
     /// A step is left out, or done again.
     pub fn mill_step_on(&mut self, id: &str) { let id = id.to_string(); self.mill_put(|p| if let Some(i) = p.off.iter().position(|q| *q == id) { p.off.remove(i); } else { p.off.push(id); }); }
-    pub fn mill_reset(&mut self) { self.mill_put(|p| { let (m, s, l, b) = (std::mem::take(&mut p.machine), std::mem::take(&mut p.stuff), std::mem::take(&mut p.lay), p.body); *p = Asked { machine: m, stuff: s, lay: l, body: b, ..Default::default() }; }); if let Some(p) = &mut self.mill { p.tool = None; } self.tell("The settings are as at the start", Some(("Undo", act(|a| a.undo())))); }
+    pub fn mill_reset(&mut self) { self.mill_put(|p| { let (m, s, l, b) = (std::mem::take(&mut p.machine), std::mem::take(&mut p.stuff), std::mem::take(&mut p.lay), p.body); *p = Asked { machine: m, stuff: s, lay: l, body: b, ..Default::default() }; }); if let Some(p) = &mut self.mill { p.tool = None; } self.tell(say!("The settings are as at the start"), Some((say!("Undo"), act(|a| a.undo())))); }
     /// One's own numbers for a tool, if there are any. A proposed one is told by its kind and size.
     pub fn mill_own(&self, id: &str) -> Option<usize> { let t = Tool::read(id)?; self.mill_doc()?.tools.iter().position(|q| Tool::read(&q.tool).is_some_and(|q| q.kind == t.kind && (q.d - t.d).abs() < 1e-6)) }
     pub fn mill_tool_add(&mut self, t: Tool) {
@@ -410,9 +411,9 @@ impl App {
     // ---- files ----
     pub fn mill_name(&self) -> String { format!("{}.{}", slug(&format!("{} {}", self.work().map_or("part", |w| &w.part.name), self.machine().short)), self.machine().control.end()) }
     pub fn mill_save(&mut self) {
-        if !self.mills().is_some_and(|p| p.exact() && p.done.as_ref().is_some_and(|d| !d.work.files.is_empty())) { self.tell("Wait until it is planned", None); return; }
+        if !self.mills().is_some_and(|p| p.exact() && p.done.as_ref().is_some_and(|d| !d.work.files.is_empty())) { self.tell(say!("Wait until it is planned"), None); return; }
         let name = self.mill_name();
-        crate::dialog::save(self, "Save the G-code", &name, ("G-code", self.machine().control.end()), |a, p| a.mill_save_to(&p));
+        crate::dialog::save(self, say!("Save the G-code"), Said::from(&name), (say!("G-code"), self.machine().control.end()), |a, p| a.mill_save_to(&p));
     }
     /// Every file that belongs to it, named after the first: the G-code, and what to do in which order.
     pub fn mill_files(&self, p: &Path) -> Vec<(PathBuf, String)> {
@@ -438,12 +439,12 @@ impl App {
             for (p, t) in &l { r = app_doc::file::replace(p, t.as_bytes()); if r.is_err() { break; } }
             let n = l.len() - 1;
             move |a: &mut App| match r {
-                Err(e) => a.tell(&format!("The G-code could not be written: {e}"), None),
+                Err(e) => a.tell(&say!("The G-code could not be written: {e}"), None),
                 Ok(()) => {
                     let q = first.clone();
                     let place = first.parent().map_or(String::new(), crate::files::short);
-                    let s = if old > 0 { format!("Saved in {place}. Careful: {} of an earlier plan {} there too. Only run those named in the setup sheet", crate::kit::count(old, "file", "files"), if old == 1 { "lies" } else { "lie" }) } else { format!("{} and the setup sheet are in {place}. Read the sheet first", crate::kit::count(n, "G-code file", "G-code files")) };
-                    a.tell(&s, Some(("Show it", act(move |a| a.show_file(&q)))));
+                    let s = if old > 0 { say!("Saved in {place}. Careful: {n} file of an earlier plan lies there too. Only run those named in the setup sheet|Saved in {place}. Careful: {n} files of an earlier plan lie there too. Only run those named in the setup sheet", n = old) } else { say!("{} and the setup sheet are in {place}. Read the sheet first", say!("{n} G-code file|{n} G-code files")) };
+                    a.tell(&s, Some((say!("Show it"), act(move |a| a.show_file(&q)))));
                 }
             }
         });
@@ -452,7 +453,7 @@ impl App {
     // ---- numbers ----
     pub fn mill_info(&self, k: &str) -> Option<Info> {
         let q = self.mill_doc()?;
-        let i = |value: f64, kind, min, max, name: &str| Some(Info { value, sign: "", kind, min, max, sum: None, drives: None, name: name.into() });
+        let i = |value: f64, kind, min, max, name: Said| Some(Info { value, sign: "", kind, min, max, sum: None, drives: None, name: name.into() });
         // what is not chosen shows what is taken
         let p = self.mills().and_then(|p| p.done.as_ref()).map(|d| d.plan());
         let of = |v: f64, auto: f64| if v >= 0.0 { v } else { auto };
@@ -464,18 +465,18 @@ impl App {
             let run = app_mill::run(&t, self.mill_stuff(), self.machine(), q.hurry / 100.0, more(q.spindle));
             let real = p.and_then(|p| p.sides.iter().flat_map(|s| &s.ops).find(|o| o.tool.kind == t.kind && (o.tool.d - t.d).abs() < 1e-6)).map_or(run, |o| o.run);
             return match k {
-                "d" => i(t.d, Is::Length, 0.1, 50.0, "Diameter"), "flute" => i(t.flute, Is::Length, 0.2, 300.0, "Length of its edges"), "teeth" => i(f64::from(t.teeth), Is::Count, 1.0, 12.0, "Flutes"),
-                "turns" => i(own.filter(|o| o.turns > 0.0).map_or(real.turns.round(), |o| o.turns), Is::Count, 1.0, 60_000.0, "Turns a minute"),
-                "feed" => i(own.filter(|o| o.feed > 0.0).map_or(real.feed.round(), |o| o.feed), Is::Count, 1.0, 30_000.0, "Feed"),
-                "deep" => i(own.filter(|o| o.deep > 0.0).map_or(real.deep, |o| o.deep), Is::Length, app_mill::least_deep(&t), 100.0, "Depth of a cut"),
+                "d" => i(t.d, Is::Length, 0.1, 50.0, say!("Diameter")), "flute" => i(t.flute, Is::Length, 0.2, 300.0, say!("Length of its edges")), "teeth" => i(f64::from(t.teeth), Is::Count, 1.0, 12.0, say!("Flutes")),
+                "turns" => i(own.filter(|o| o.turns > 0.0).map_or(real.turns.round(), |o| o.turns), Is::Count, 1.0, 60_000.0, say!("Turns a minute")),
+                "feed" => i(own.filter(|o| o.feed > 0.0).map_or(real.feed.round(), |o| o.feed), Is::Count, 1.0, 30_000.0, say!("Feed")),
+                "deep" => i(own.filter(|o| o.deep > 0.0).map_or(real.deep, |o| o.deep), Is::Length, app_mill::least_deep(&t), 100.0, say!("Depth of a cut")),
                 _ => None,
             };
         }
         match k {
-            "mill around" => i(of(q.around, g[0]), Is::Length, 0.0, 200.0, "Around the part"), "mill above" => i(of(q.above, g[1]), Is::Length, 0.0, 100.0, "Above the part"), "mill below" => i(of(q.below, g[2]), Is::Length, 0.0, 200.0, "Below the part"),
-            "mill grip" => i(of(q.grip, p.map_or(5.0, |p| p.grip)), Is::Length, 1.0, 100.0, "Held by the jaws"),
-            "mill leave" => i(of(q.leave, if self.machine().stiff < 0.3 { 0.15 } else { 0.2 }), Is::Length, 0.0, 3.0, "Stock to leave"), "mill ridge" => i(q.ridge, Is::Length, 0.001, 0.5, "Scallop height"),
-            "mill hurry" => i(q.hurry, Is::Percent, 5.0, 300.0, "Feeds"), "mill spindle" => i(if q.spindle > 0.0 { q.spindle } else { self.machine().turns[1] }, Is::Count, 1.0, 60_000.0, "Fastest turns a minute"),
+            "mill around" => i(of(q.around, g[0]), Is::Length, 0.0, 200.0, say!("Around the part")), "mill above" => i(of(q.above, g[1]), Is::Length, 0.0, 100.0, say!("Above the part")), "mill below" => i(of(q.below, g[2]), Is::Length, 0.0, 200.0, say!("Below the part")),
+            "mill grip" => i(of(q.grip, p.map_or(5.0, |p| p.grip)), Is::Length, 1.0, 100.0, say!("Held by the jaws")),
+            "mill leave" => i(of(q.leave, if self.machine().stiff < 0.3 { 0.15 } else { 0.2 }), Is::Length, 0.0, 3.0, say!("Stock to leave")), "mill ridge" => i(q.ridge, Is::Length, 0.001, 0.5, say!("Scallop height")),
+            "mill hurry" => i(q.hurry, Is::Percent, 5.0, 300.0, say!("Feeds")), "mill spindle" => i(if q.spindle > 0.0 { q.spindle } else { self.machine().turns[1] }, Is::Count, 1.0, 60_000.0, say!("Fastest turns a minute")),
             _ => None,
         }
     }
@@ -546,7 +547,7 @@ impl App {
                 drop(still);
                 match r {
                     Ok(f) => { a.milled.forms.push(Arc::new(f)); if a.milled.forms.len() > 4 { a.milled.forms.remove(0); } }
-                    Err(e) => { a.tell(&format!("This body cannot be milled: {e}"), None); if let Some(p) = a.mill.as_mut().filter(|p| p.work == work) { p.empty = true; } }
+                    Err(e) => { a.tell(&say!("This body cannot be milled: {e}"), None); if let Some(p) = a.mill.as_mut().filter(|p| p.work == work) { p.empty = true; } }
                 }
                 a.dirty = true;
             }
@@ -699,24 +700,24 @@ fn strangers(l: &[(PathBuf, String)]) -> usize {
 }
 
 /// All that the page says, as text.
-pub fn report(a: &App) -> Result<String, String> {
+pub fn report(a: &App) -> Result<String, Said> {
     use std::fmt::Write;
-    let (p, w) = (a.mills().ok_or("the page for milling is not open")?, a.work().ok_or("no part is open")?);
-    if p.empty { return Err("the part has no solid that could be milled".into()); }
-    let d = p.done.as_ref().filter(|_| p.exact()).ok_or("this part cannot be planned")?;
+    let (p, w) = (a.mills().ok_or(say!("the page for milling is not open"))?, a.work().ok_or(say!("no part is open"))?);
+    if p.empty { return Err(say!("the part has no solid that could be milled")); }
+    let d = p.done.as_ref().filter(|_| p.exact()).ok_or(say!("this part cannot be planned"))?;
     let (pl, m) = (d.plan(), a.machine());
     let mut s = format!("{}, {}, {}\n", w.part.name, m.name, pl.job.stuff.name);
     let size = |i: usize| { let q = &pl.sides[i]; [0, 1, 2].map(|k| fmt(q.hi[k] - q.lo[k], 1)).join(" x ") };
-    let _ = writeln!(s, "  {} {} mm, {}, {}", if pl.hold == Hold::Board { "plate" } else { "block" }, size(0), if pl.sides.len() > 1 { "both sides" } else { "one side" }, app_mill::hours(pl.secs()));
-    for (i, q) in pl.sides.iter().enumerate() { for o in q.ops.iter().filter(|o| o.on) { let _ = writeln!(s, "  side {}: {}, {}, {}", i + 1, o.step.name(), o.tool.name(), lasts(o.secs)); } }
-    for c in &d.work.checks { let _ = writeln!(s, "  {} {}{}", match c.grade { Grade::Bad => "x", Grade::Warn => "!", Grade::Good => "+" }, c.say, c.fix.as_ref().map_or(String::new(), |f| format!(" ({})", f.say()))); }
+    let _ = writeln!(s, "  {} {} mm, {}, {}", if pl.hold == Hold::Board { "plate" } else { "block" }, size(0), if pl.sides.len() > 1 { "both sides" } else { "one side" }, app_mill::hours(pl.secs()).english());
+    for (i, q) in pl.sides.iter().enumerate() { for o in q.ops.iter().filter(|o| o.on) { let _ = writeln!(s, "  side {}: {}, {}, {}", i + 1, o.step.name().english(), o.tool.name().english(), lasts(o.secs).english()); } }
+    for c in &d.work.checks { let _ = writeln!(s, "  {} {}{}", match c.grade { Grade::Bad => "x", Grade::Warn => "!", Grade::Good => "+" }, c.say.english(), c.fix.as_ref().map_or(String::new(), |f| format!(" ({})", f.say().english()))); }
     let _ = writeln!(s, "  {NEW}");
     Ok(s.trim_end().into())
 }
 /// Seconds where they matter.
-pub fn lasts(s: f64) -> String { if s < 99.5 { format!("{} s", fmt(s, 0)) } else { app_mill::hours(s) } }
+pub fn lasts(s: f64) -> Said { if s < 99.5 { Said::measure(format!("{} s", fmt(s, 0))) } else { app_mill::hours(s) } }
 /// The kinds of tools with what they are for, in the order they are used.
-pub fn use_of(k: Kind) -> &'static str { match k { Kind::Flat => "Clears material, floors and upright walls", Kind::Ball => "Curved faces", Kind::Point => "Breaks edges and marks holes", Kind::Drill => "Holes of its own size" } }
+pub fn use_of(k: Kind) -> Said { match k { Kind::Flat => say!("Clears material, floors and upright walls"), Kind::Ball => say!("Curved faces"), Kind::Point => say!("Breaks edges and marks holes"), Kind::Drill => say!("Holes of its own size") } }
 
 #[cfg(test)]
 mod tests {

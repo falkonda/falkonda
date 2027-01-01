@@ -1,5 +1,6 @@
 //! Tables on a sheet that stand where there is room: all holes with their places, lists that the app brings, and what has changed.
 
+use ecad_say::{Said, plain, say, word};
 use crate::draw::slab;
 use crate::drawing::{Dash, Draw, Item, Layer, Tag, Text};
 use crate::frame::{Pen, ROW};
@@ -109,9 +110,9 @@ impl Sheet {
                 let (a, b) = (l.at(t.o[0]), l.at(t.o[1]));
                 if !t.hollow || !along(t.axis) || !shown((a + b) * 0.5) { continue; }
                 let w = &f.walls[t.walls[0]];
-                let mut text = format!("{} × {} slot{}", sty.told(2.0 * t.r), sty.told(a.dist(b) + 2.0 * t.r), if t.through { ", through".into() } else { format!(" ↧ {}", sty.told(w.hi - w.lo)) });
+                let mut text = format!("{} × {} slot{}", sty.told(2.0 * t.r), sty.told(a.dist(b) + 2.0 * t.r), if t.through { ", through".to_string() } else { format!(" ↧ {}", sty.told(w.hi - w.lo)) });
                 let turn = (b - a).y.atan2((b - a).x).to_degrees().rem_euclid(180.0);
-                if [0.0, 90.0, 180.0].iter().all(|x| (turn - x).abs() > 1e-3) { text.push_str(&format!(", at {}°", num(turn, 2))); }
+                if [0.0, 90.0, 180.0].iter().all(|x| (turn - x).abs() > 1e-3) { text.push_str(&plain!(", at {}°", num(turn, 2))); }
                 out.push(Opening { body, hole: Err(i), at: (a + b) * 0.5, r: t.r, text });
             }
         }
@@ -146,13 +147,13 @@ impl Sheet {
     }
 
     /// Counts the places in a hole table from something that was clicked: a hole for both ways, a straight edge for the one across it.
-    pub fn zero_at(&mut self, all: &Solids, id: TableId, on: Ref) -> Result<(), String> {
-        let Some(Table { what: Lists::Holes { view, zero, .. }, .. }) = self.table(id) else { return Err("This is no hole table.".into()) };
+    pub fn zero_at(&mut self, all: &Solids, id: TableId, on: Ref) -> Result<(), Said> {
+        let Some(Table { what: Lists::Holes { view, zero, .. }, .. }) = self.table(id) else { return Err(say!("This is no hole table.")) };
         let stands = self.stands(all);
-        let s = stands.iter().find(|s| s.id == *view).ok_or("The view of this table is gone.")?;
+        let s = stands.iter().find(|s| s.id == *view).ok_or(say!("The view of this table is gone."))?;
         let all = all.at(s.lay);
         // 0 for something level, 1 for something upright
-        let way = |r: &Ref| match all.spot(&s.look, r) { Ok(Spot::Line { a, b } | Spot::Axis { a, b, .. }) => if (a.x - b.x).abs() < 1e-6 { Ok(Some(1)) } else if (a.y - b.y).abs() < 1e-6 { Ok(Some(0)) } else { Err("This line leans. Click a level or an upright edge, or a hole.".to_string()) }, Ok(_) => Ok(None), Err(e) => Err(e) };
+        let way = |r: &Ref| match all.spot(&s.look, r) { Ok(Spot::Line { a, b } | Spot::Axis { a, b, .. }) => if (a.x - b.x).abs() < 1e-6 { Ok(Some(1)) } else if (a.y - b.y).abs() < 1e-6 { Ok(Some(0)) } else { Err(say!("This line leans. Click a level or an upright edge, or a hole.")) }, Ok(_) => Ok(None), Err(e) => Err(e) };
         let own = way(&on)?;
         let mut new: Vec<Ref> = if own.is_none() { vec![] } else { zero.iter().filter(|r| way(r) != Ok(own)).copied().collect() };
         new.push(on);
@@ -163,7 +164,7 @@ impl Sheet {
     /// What the places of a hole table are counted from while nothing was clicked.
     pub fn zero_name(&self, all: &Solids, id: TableId) -> &'static str {
         let own = self.table(id).and_then(|t| if let Lists::Holes { view, .. } = &t.what { self.stands(all).into_iter().find(|s| s.id == *view) } else { None }).is_none_or(|s| self.zero_of(all, &s, &[]).1);
-        if own { "Its corner" } else { "Its axis" }
+        if own { word!("Its corner") } else { word!("Its axis") }
     }
 
     /// What stands in a table; `None` where there is nothing to fill it with.
@@ -204,7 +205,7 @@ impl Sheet {
                     let up = c.up == (s.look.to.z > 0.0);
                     m.rows.push(vec![name.clone(), place, if up { "Up" } else { "Down" }.into(), format!("{}°", num(c.angle, 2)), sty.len(c.r), sty.len(l.iter().map(|(a, b)| a.dist(*b)).sum())]);
                     // its name stands at the longest piece of it
-                    if let Some((a, b)) = l.iter().rev().max_by(|a, b| a.0.dist(a.1).total_cmp(&b.0.dist(b.1))) { m.entries.push(Entry { view: *view, at: (*a + *b) * 0.5, r: 0.0, name: format!("Bend {name}") }); }
+                    if let Some((a, b)) = l.iter().rev().max_by(|a, b| a.0.dist(a.1).total_cmp(&b.0.dist(b.1))) { m.entries.push(Entry { view: *view, at: (*a + *b) * 0.5, r: 0.0, name: plain!("Bend {name}") }); }
                 }
                 m
             }
@@ -226,7 +227,7 @@ impl Sheet {
         std::iter::once(m.head).chain(m.rows).collect()
     }
     /// What a table is called on the sheet.
-    pub fn table_name(&self, id: TableId) -> String { match self.table(id).map(|t| &t.what) { Some(Lists::Holes { .. }) => "Holes".into(), Some(Lists::Bends { .. }) => "Bends".into(), Some(Lists::Changes) => "Changes".into(), Some(Lists::Own(n)) => n.clone(), None => String::new() } }
+    pub fn table_name(&self, id: TableId) -> Said { match self.table(id).map(|t| &t.what) { Some(Lists::Holes { .. }) => say!("Holes"), Some(Lists::Bends { .. }) => say!("Bends"), Some(Lists::Changes) => say!("Changes"), Some(Lists::Own(n)) => Said::name(n.clone()), None => Said::default() } }
 
     /// All tables in their places. `keep` is what they must not stand on; what one gets a place in only when things are put in order
     /// is told by `free`: all that nobody holds, or those that are in the way.
@@ -238,13 +239,13 @@ impl Sheet {
         let stays = |t: &Table| t.at.is_some_and(|p| self.made(all, stands, t).is_some_and(|m| { let (w, h) = Shape::new(&m).size(t.across.max(1) as usize); let r = Rect::new(p.x, p.y, w, h); self.inner().grown(0.01).has(r.max) && !keep.iter().chain(&views).any(|k| overlap(k, &r) > 0.01) }));
         order.sort_by_cached_key(|t| (!t.held, !stays(t), !matches!(t.what, Lists::Changes)));
         for t in order {
-            let mut say = |why: String| troubles.push(Trouble { view: None, size: None, table: Some(t.id), why });
+            let mut say = |why: Said| troubles.push(Trouble { view: None, size: None, table: Some(t.id), why });
             let Some(m) = self.made(all, stands, t) else {
                 match &t.what {
-                    Lists::Holes { .. } => say("The hole table is empty: no hole is seen from the front in its view any more.".into()),
-                    Lists::Bends { .. } => say("The bend table is empty: its view shows no bends any more.".into()),
+                    Lists::Holes { .. } => say(say!("The hole table is empty: no hole is seen from the front in its view any more.")),
+                    Lists::Bends { .. } => say(say!("The bend table is empty: its view shows no bends any more.")),
                     Lists::Changes => {}
-                    Lists::Own(n) => say(format!("The table {n} is empty: this part has no such list any more.")),
+                    Lists::Own(n) => say(say!("The table {n} is empty: this part has no such list any more.")),
                 }
                 continue;
             };
@@ -269,8 +270,8 @@ impl Sheet {
             for e in &m.entries { if let Some(s) = stands.iter().find(|s| s.id == e.view) { l.entries.push((s.fold.on(e.at), e.r * s.scale(), e.name.clone())); } }
             l.zero = m.zero.and_then(|(v, p, c)| Some((stands.iter().find(|s| s.id == v)?.fold.on(p), c)));
             if !clear(&l.on) {
-                let on = if views.iter().any(|v| overlap(v, &l.on) > 0.01) { "stands on a view" } else if taken.iter().any(|v| overlap(v, &l.on) > 0.01) { "stands on another table or on the title block" } else { "reaches out of the frame" };
-                say(format!("The table {} {on}. Drag it to a free place, or take larger paper.", m.name));
+                let name = self.table_name(t.id);
+                say(if views.iter().any(|v| overlap(v, &l.on) > 0.01) { say!("The table {name} stands on a view. Drag it to a free place, or take larger paper.") } else if taken.iter().any(|v| overlap(v, &l.on) > 0.01) { say!("The table {name} stands on another table or on the title block. Drag it to a free place, or take larger paper.") } else { say!("The table {name} reaches out of the frame. Drag it to a free place, or take larger paper.") });
             }
             out.push(l);
         }
@@ -331,13 +332,13 @@ impl Sheet {
     }
 
     /// A table with all holes one looks into in a view, instead of the sizes that say the same. Those with a tolerance or words stay.
-    pub fn hole_table(&mut self, all: &Solids, view: ViewId) -> Result<(TableId, bool), String> {
+    pub fn hole_table(&mut self, all: &Solids, view: ViewId) -> Result<(TableId, bool), Said> {
         let stands = self.stands(all);
-        let s = stands.iter().find(|s| s.id == view).ok_or("This view is gone.")?;
-        if s.lay == Lay::Apart { return Err("The parts are pulled apart in this view, so that places in it say nothing. Take a view where they are together.".into()); }
-        if self.tables.iter().any(|t| matches!(&t.what, Lists::Holes { view: v, .. } if *v == view)) { return Err("This view has its hole table already.".into()); }
+        let s = stands.iter().find(|s| s.id == view).ok_or(say!("This view is gone."))?;
+        if s.lay == Lay::Apart { return Err(say!("The parts are pulled apart in this view, so that places in it say nothing. Take a view where they are together.")); }
+        if self.tables.iter().any(|t| matches!(&t.what, Lists::Holes { view: v, .. } if *v == view)) { return Err(say!("This view has its hole table already.")); }
         let open = self.openings(all.at(s.lay), s);
-        if open.is_empty() { return Err("No hole is seen from the front in this view. Take the view that looks into the holes.".into()); }
+        if open.is_empty() { return Err(say!("No hole is seen from the front in this view. Take the view that looks into the holes.")); }
         let before = self.missing(all).len();
         let whole = all;
         let (all, lay) = (all.at(s.lay), s.lay);
@@ -372,13 +373,13 @@ impl Sheet {
         stands.iter().filter(free).map(|s| (s.lay == Lay::Whole, self.openings(all.at(s.lay), s).len(), s.id)).filter(|n| n.1 > 0).rev().max_by_key(|n| (n.0, n.1)).map(|n| n.2)
     }
     /// A table of all bends in a view that shows sheet metal flat.
-    pub fn bend_table(&mut self, all: &Solids, view: ViewId) -> Result<(TableId, bool), String> {
-        if self.view(view).is_none() { return Err("This view is gone.".into()); }
-        if self.lay(view) != Lay::Flat { return Err("The part is bent in this view. Take the one that shows it flat.".into()); }
-        if self.tables.iter().any(|t| t.what == Lists::Bends { view }) { return Err("This view has its bend table already.".into()); }
+    pub fn bend_table(&mut self, all: &Solids, view: ViewId) -> Result<(TableId, bool), Said> {
+        if self.view(view).is_none() { return Err(say!("This view is gone.")); }
+        if self.lay(view) != Lay::Flat { return Err(say!("The part is bent in this view. Take the one that shows it flat.")); }
+        if self.tables.iter().any(|t| t.what == Lists::Bends { view }) { return Err(say!("This view has its bend table already.")); }
         let what = Lists::Bends { view };
         let t = Table { id: TableId(0), what: what.clone(), at: None, across: 0, held: false };
-        if self.made(all, &self.stands(all), &t).is_none() { return Err("This view shows no bends from above.".into()); }
+        if self.made(all, &self.stands(all), &t).is_none() { return Err(say!("This view shows no bends from above.")); }
         Ok(self.add_table(all, what))
     }
     /// The view with bends that has no table yet.
@@ -397,10 +398,10 @@ impl Sheet {
         for t in &self.tables {
             let what = &t.what;
             let _ = n.roomy(all, |n| match what {
-                Lists::Bends { .. } => n.bend_table(all, n.bend_view().ok_or("It is there already.")?),
+                Lists::Bends { .. } => n.bend_table(all, n.bend_view().ok_or(say!("It is there already."))?),
                 Lists::Changes => Ok(n.list_changes(all)),
                 Lists::Own(name) => n.own_table(all, name),
-                Lists::Holes { each, .. } => { let v = n.hole_view(all).ok_or("No hole is seen from the front.")?; let (id, room) = n.hole_table(all, v)?; if let Some(Table { what: Lists::Holes { each: e, .. }, .. }) = n.table_mut(id) { *e = *each; } Ok((id, room)) }
+                Lists::Holes { each, .. } => { let v = n.hole_view(all).ok_or(say!("No hole is seen from the front."))?; let (id, room) = n.hole_table(all, v)?; if let Some(Table { what: Lists::Holes { each: e, .. }, .. }) = n.table_mut(id) { *e = *each; } Ok((id, room)) }
             });
         }
         // it says the same as before, only elsewhere
@@ -408,9 +409,9 @@ impl Sheet {
         n
     }
     /// A list that came with the part.
-    pub fn own_table(&mut self, all: &Solids, name: &str) -> Result<(TableId, bool), String> {
-        if !all.lists.iter().any(|l| l.name == name) { return Err(format!("There is no list called {name} for this part.")); }
-        if self.tables.iter().any(|t| matches!(&t.what, Lists::Own(n) if n == name)) { return Err(format!("The table {name} is on this sheet already.")); }
+    pub fn own_table(&mut self, all: &Solids, name: &str) -> Result<(TableId, bool), Said> {
+        if !all.lists.iter().any(|l| l.name == name) { return Err(say!("There is no list called {name} for this part.")); }
+        if self.tables.iter().any(|t| matches!(&t.what, Lists::Own(n) if n == name)) { return Err(say!("The table {name} is on this sheet already.")); }
         Ok(self.add_table(all, Lists::Own(name.into())))
     }
 
@@ -488,19 +489,19 @@ impl Sheet {
                     let (new, old) = (rows(t), rows(w));
                     let head = &new[0];
                     if *head != old[0] { continue; }
-                    let name = |r: &str| if head[0] == "Bend" { format!("Bend {r}") } else { r.to_string() };
+                    let name = |r: &str| if head[0] == "Bend" { plain!("Bend {r}") } else { r.to_string() };
                     for r in &new[1..] { match old[1..].iter().find(|o| o[0] == r[0]) {
-                        Some(o) => for i in 1..r.len().min(o.len()) { if r[i] != o[i] { out.push((None, if head[i] == "Size" { format!("{} {} was {}", name(&r[0]), r[i], o[i]) } else { format!("{} {} {} was {}", name(&r[0]), head[i], r[i], o[i]) })); } },
-                        None => out.push((None, format!("{}{} added", if head[0] == "Bend" { "Bend " } else { "" }, r.iter().filter(|c| !c.is_empty()).cloned().collect::<Vec<_>>().join(" ")))),
+                        Some(o) => for i in 1..r.len().min(o.len()) { if r[i] != o[i] { out.push((None, if head[i] == "Size" { plain!("{} {} was {}", name(&r[0]), r[i], o[i]) } else { plain!("{} {} {} was {}", name(&r[0]), head[i], r[i], o[i]) })); } },
+                        None => out.push((None, plain!("{}{} added", if head[0] == "Bend" { "Bend " } else { "" }, r.iter().filter(|c| !c.is_empty()).cloned().collect::<Vec<_>>().join(" ")))),
                     } }
-                    for o in &old[1..] { if !new[1..].iter().any(|r| r[0] == o[0]) { out.push((None, format!("{} removed", name(&o[0])))); } }
+                    for o in &old[1..] { if !new[1..].iter().any(|r| r[0] == o[0]) { out.push((None, plain!("{} removed", name(&o[0])))); } }
                 }
-                Some(w) => out.push((Some(*id), format!("{t} was {w}"))),
+                Some(w) => out.push((Some(*id), plain!("{t} was {w}"))),
                 None if t.contains('\n') => {}
-                None => if let Some(i) = twins.iter().position(|k| k.1 == *t) { twins.remove(i); } else { out.push((Some(*id), format!("{t} added"))); },
+                None => if let Some(i) = twins.iter().position(|k| k.1 == *t) { twins.remove(i); } else { out.push((Some(*id), plain!("{t} added"))); },
             }
         }
-        for (_, w) in twins { if !w.contains('\n') { out.push((None, format!("{w} removed"))); } }
+        for (_, w) in twins { if !w.contains('\n') { out.push((None, plain!("{w} removed"))); } }
         out
     }
     /// Does something that changes how sizes are written and not what they say. It is no change of the drawing.
@@ -523,9 +524,9 @@ impl Sheet {
         self.known = self.says(all);
     }
     /// The same with the list of all changes on this sheet. Without words it says what is different by itself.
-    pub fn write_change(&mut self, all: &Solids, what: &str, date: &str, by: &str) -> Result<(TableId, bool), String> {
+    pub fn write_change(&mut self, all: &Solids, what: &str, date: &str, by: &str) -> Result<(TableId, bool), Said> {
         let what = if what.trim().is_empty() { self.changed(all).join(", ") } else { what.trim().to_string() };
-        if what.is_empty() { return Err("Write what has changed.".into()); }
+        if what.is_empty() { return Err(say!("Write what has changed.")); }
         let change = Change { letter: self.next_change(), what, date: date.into(), by: by.into() };
         self.note_change(all, &change);
         Ok(self.list_changes(all))

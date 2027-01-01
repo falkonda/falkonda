@@ -6,7 +6,7 @@ use crate::features::Features;
 use crate::known::Solid;
 use crate::needs::axes;
 use crate::refs::Ref;
-use crate::sheet::{Cutting, Paper, Pass, SCALES, Sheet, What};
+use crate::sheet::{Cutting, Paper, Pass, SCALES, Sheet, ViewId, What};
 use crate::solid::Sits;
 use crate::solids::{Lay, Solids};
 use crate::space::Look;
@@ -364,6 +364,7 @@ impl Sheet {
         // a section explains what is inside, so that the other views stay clean
         if self.views.iter().any(|v| matches!(v.what, What::Section { .. })) { for v in &mut self.views { v.hidden = false; } }
         if self.parts { for v in &mut self.views { v.hidden = false; v.numbers = numbered && (v.id == first || matches!(v.what, What::Section { .. })); } }
+        if self.parts && numbered { self.number_rest(all); }
         for _ in 0..3 {
             let l = self.missing(all);
             let mut any = false;
@@ -376,6 +377,20 @@ impl Sheet {
             for k in self.missing(all) { self.cure(&k); }
         }
         self.arrange(all, Arrange::All);
+    }
+
+    /// Parts that no view with numbers shows get theirs in the view that shows most of them. No part has its number twice.
+    pub fn number_rest(&mut self, all: &Solids) {
+        let stands = self.stands(all);
+        let shows: Vec<(ViewId, Vec<usize>)> = stands.iter().filter_map(|s| Some((self.views.get(s.no)?.id, self.spots_of(all, s).into_iter().map(|p| p.0).collect()))).collect();
+        let mut left: Vec<usize> = (0..Self::rows(all).len()).filter(|n| !shows.iter().any(|(v, l)| self.view(*v).is_some_and(|v| v.numbers) && l.contains(n))).collect();
+        while !left.is_empty() {
+            let new = |l: &[usize]| l.iter().filter(|n| left.contains(n)).count();
+            // the first of those that show as many
+            let Some((v, l)) = shows.iter().rev().max_by_key(|x| new(&x.1)).filter(|x| new(&x.1) > 0) else { return };
+            left.retain(|n| !l.contains(n));
+            if let Some(v) = self.view_mut(*v) { v.numbers = true; }
+        }
     }
 
     /// The whole part in a corner that is free, seen from the front, the right and above, half as large. Where there is no such corner all

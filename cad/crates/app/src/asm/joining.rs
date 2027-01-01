@@ -1,5 +1,6 @@
 //! Making a joint: point at a place on one part, then at a place on another one. Which places there are comes from the true shape: the
 //! middle of a hole, the end of a shaft, the middle of a face, the corners. Which kind of joint is meant is guessed, said, and can be changed.
+use ecad_say::{Said, say};
 use super::{Asm, Form, On, kind_name};
 use crate::app::App;
 use crate::kit::*;
@@ -28,7 +29,7 @@ pub struct Joining {
     /// The place under the pointer, and all others it could be.
     pub hot: Option<Held>, pub near: Vec<Connector>,
     /// What the joint would be if the pointer clicked now.
-    pub say: String,
+    pub say: Said,
 }
 
 fn round(d: f64, hollow: bool) -> Taken { if hollow { Taken::Hole { d } } else { Taken::Shaft { d } } }
@@ -106,22 +107,23 @@ impl Asm {
     pub(crate) fn held(&self, piece: usize, what: What, p: &Place) -> Option<Held> {
         let q = self.pieces.get(piece)?;
         let at = Connector::new(q.comp, q.local.point(p.at), q.local.vector(p.z), q.local.vector(p.x)).from(p.from);
-        let own = matches!(self.doc.of(q.comp), app_doc::assembly::Of::Part(_));
-        // inside another assembly the face has no name from here: the joint then stays at this place of it
-        let grip = if own { Grip { body: Some(q.is().shown.solid.id), on: pick_of(q.is(), what), spot: p.n } } else { Grip::default() };
+        // inside another assembly the way to the part belongs to the name of the face
+        let grip = Grip { body: Some(q.is().shown.solid.id), on: pick_of(q.is(), what), spot: p.n, inner: q.path.clone() };
         Some(Held { at, grip, piece, what })
     }
     /// Puts all joints back on the faces they were taken from. What is not there any more leaves its joint where it was.
     pub fn regrip(&mut self) {
         self.lost.clear();
         let mut moved = false;
+        let mut first: std::collections::HashMap<(CompId, &[u32]), &super::Piece> = std::collections::HashMap::new();
+        for p in &self.pieces { first.entry((p.comp, &p.path[..])).or_insert(p); }
         for (j, two) in self.doc.grips.clone() {
             let id = JointId::new(j);
             let Some(joint) = self.doc.mech.joint(id) else { continue };
             let mut to = [joint.a, joint.b];
             for (c, g) in to.iter_mut().zip(&two) {
                 if g.on.is_none() { continue; }
-                let Some(p) = self.pieces.iter().find(|p| p.comp == c.on) else { continue };
+                let Some(p) = first.get(&(c.on, &g.inner[..])) else { continue };
                 match found(&p.form, g).and_then(|(b, w)| places(&p.form[b], w).into_iter().find(|q| q.n == g.spot)) {
                     Some(q) => { let n = Connector::new(c.on, p.local.point(q.at), p.local.vector(q.z), p.local.vector(q.x)).from(q.from); if n.at.dist(c.at) > 1e-9 || n.z.dist(c.z) > 1e-9 || n.x.dist(c.x) > 1e-9 || n.from != c.from { *c = n; } }
                     None => { self.lost.insert(j); }
@@ -135,14 +137,14 @@ impl Asm {
 }
 
 /// What a joint is held by, in words.
-pub fn taken_name(t: &Taken) -> String {
+pub fn taken_name(t: &Taken) -> Said {
     match t {
-        Taken::Hole { d } => format!("a hole of {} mm", fmt(*d, 2)), Taken::Shaft { d } => format!("a round part of {} mm", fmt(*d, 2)), Taken::Flat => "a flat face".into(), Taken::Edge => "an edge".into(), Taken::Point => "a corner".into(),
-        Taken::Ball { d } => format!("a ball of {} mm", fmt(*d, 2)), Taken::Socket { d } => format!("a socket of {} mm", fmt(*d, 2)), Taken::Slot { width, .. } => format!("a slot of {} mm", fmt(*width, 2)), Taken::Thread { d, .. } => format!("a thread M{}", fmt(*d, 1)), Taken::Bolts { circle, n } => format!("{n} holes on a circle of {} mm", fmt(*circle, 1)), Taken::Unknown => "a place".into(),
+        Taken::Hole { d } => say!("a hole of {} mm", fmt(*d, 2)), Taken::Shaft { d } => say!("a round part of {} mm", fmt(*d, 2)), Taken::Flat => say!("a flat face"), Taken::Edge => say!("an edge"), Taken::Point => say!("a corner"),
+        Taken::Ball { d } => say!("a ball of {} mm", fmt(*d, 2)), Taken::Socket { d } => say!("a socket of {} mm", fmt(*d, 2)), Taken::Slot { width, .. } => say!("a slot of {} mm", fmt(*width, 2)), Taken::Thread { d, .. } => say!("a thread M{}", fmt(*d, 1)), Taken::Bolts { circle, n } => say!("{n} holes on a circle of {} mm", fmt(*circle, 1)), Taken::Unknown => say!("a place"),
     }
 }
 /// The document says whether all joints hold, or why not.
-pub fn holds(d: &mut Assembly) -> Result<(), String> { if d.mech.solve().ok { Ok(()) } else { Err(d.mech.state().clash.map_or_else(|| "The joints cannot hold together like this.".into(), |r| r.why)) } }
+pub fn holds(d: &mut Assembly) -> Result<(), Said> { if d.mech.solve().ok { Ok(()) } else { Err(d.mech.state().clash.map_or_else(|| say!("The joints cannot hold together like this."), |r| r.why)) } }
 
 impl App {
     /// Begins a joint, or ends it when one is being made.
@@ -151,13 +153,13 @@ impl App {
         self.asm_halt();
         let Some(a) = self.asm() else { return };
         if a.joining.as_ref().is_some_and(|j| j.link.is_none()) { self.asm_escape(); return; }
-        if a.doc.mech.components().iter().filter(|c| !c.hollow).count() < 2 { self.tell("A joint holds two parts together. Insert another one first.", None); return; }
+        if a.doc.mech.components().iter().filter(|c| !c.hollow).count() < 2 { self.tell(say!("A joint holds two parts together. Insert another one first."), None); return; }
         let t = self.t;
-        if let Some(w) = self.work_mut() { if let Some(a) = &mut w.asm { a.sel.clear(); a.hot = None; a.list = false; (a.apart, a.apart_to, a.explode) = (0.0, 0.0, false); a.joining = Some(Joining::default()); } w.stand(); w.paint_asm(t, false); }
+        if let Some(w) = self.work_mut() { if let Some(a) = &mut w.asm { a.sel.clear(); a.hot = None; a.list = false; (a.apart, a.apart_to, a.explode) = (0.0, 0.0, false); (a.want, a.swap, a.cables.making) = (None, None, None); a.joining = Some(Joining::default()); } w.stand(); w.paint_asm(t, false); }
         self.dirty = true;
     }
     /// The place under the pointer that a joint could take.
-    fn place_under(&self, p: Pt) -> Option<(Held, Vec<Connector>)> {
+    pub(super) fn place_under(&self, p: Pt) -> Option<(Held, Vec<Connector>)> {
         let w = self.work()?;
         let a = w.asm.as_ref()?;
         let ((x, y), eye) = (w.local(p), w.eye());
@@ -181,10 +183,10 @@ impl App {
         let Some(j) = &mut a.joining else { return true };
         (j.hot, j.near) = under.map_or((None, vec![]), |(h, l)| (Some(h), l));
         j.say = match (&j.first, &j.hot) {
-            (_, None) => String::new(),
-            (None, Some(h)) => crate::about::up(&taken_name(&h.at.from)),
-            (Some(f), Some(h)) if f.at.on == h.at.on => "The same part. Point at another one".into(),
-            (Some(f), Some(h)) => a.doc.mech.guess(&f.at, &h.at).first().map_or(String::new(), |g| format!("{}. {}", kind_name(&g.ask.kind), g.why)),
+            (_, None) => Said::default(),
+            (None, Some(h)) => taken_name(&h.at.from).large(),
+            (Some(f), Some(h)) if f.at.on == h.at.on => say!("The same part. Point at another one"),
+            (Some(f), Some(h)) => a.doc.mech.guess(&f.at, &h.at).first().map_or(Said::default(), |g| kind_name(&g.ask.kind).sentence().then(g.why.clone(), " ")),
         };
         w.paint_asm(t, false);
         true
@@ -197,7 +199,7 @@ impl App {
         let Some(h) = j.hot.clone() else { return true };
         match &j.first {
             None => { j.first = Some(h); self.dirty = true; }
-            Some(f) if f.at.on == h.at.on => { j.first = Some(h); self.tell("That is the same part, so the joint begins here now. Click another part next.", None); }
+            Some(f) if f.at.on == h.at.on => { j.first = Some(h); self.tell(say!("That is the same part, so the joint begins here now. Click another part next."), None); }
             Some(f) => { let f = f.clone(); self.join(f, h); }
         }
         true
@@ -224,12 +226,12 @@ impl App {
             }
             let (list, mut no) = (d.mech.guess(&a.at, &b.at), None);
             for g in list {
-                let name = d.free_joint(kind_name(&g.ask.kind));
+                let name = d.free_joint(kind_name(&g.ask.kind).english());
                 // the guess may have put the sides the other way round
                 let two = if g.ask.a.on == a.at.on { [a.grip.clone(), b.grip.clone()] } else { [b.grip.clone(), a.grip.clone()] };
                 match d.mech.add(g.ask.name(name)) { Ok(r) => { d.grips.insert(r.id.number(), two); return Ok(r.id); } Err(e) => { no.get_or_insert(e.why); } }
             }
-            Err(no.unwrap_or_else(|| "These two places cannot be joined.".into()))
+            Err(no.unwrap_or_else(|| say!("These two places cannot be joined.")))
         });
         let Some(id) = made else { if let Some(j) = self.asm_mut().and_then(|a| a.joining.as_mut()) { j.first = None; } return };
         if let Some(a) = self.asm_mut() { a.joining = None; }
@@ -241,10 +243,10 @@ impl App {
     /// Another kind of joint between the same two places.
     pub fn joint_kind(&mut self, id: JointId, kind: Kind) {
         self.asm_glide(|d| {
-            let Some(j) = d.mech.joint(id).cloned() else { return Err("This joint is not there any more".into()) };
+            let Some(j) = d.mech.joint(id).cloned() else { return Err(say!("This joint is not there any more")) };
             // the last ones are what joints were called up to 0.7.0
-            let own = [Kind::Rigid, Kind::Turning, Kind::Sliding, Kind::Cylinder, Kind::Flat, Kind::Ball, Kind::Screw { pitch: 1.0 }, Kind::Slot].iter().map(kind_name).chain(["Fixed", "Turns", "Slides", "Turns and slides", "Lies flat", "Pin in a slot"]).any(|k| j.name.strip_prefix(k).is_some_and(|r| r.trim().parse::<u32>().is_ok() || r.is_empty()));
-            let name = if own { d.free_joint(kind_name(&kind)) } else { j.name.clone() };
+            let own = super::KINDS.iter().map(kind_name).chain(["Fixed", "Turns", "Slides", "Turns and slides", "Lies flat", "Pin in a slot"].map(Said::same)).any(|k| j.name.strip_prefix(k.english()).is_some_and(|r| r.trim().parse::<u32>().is_ok() || r.is_empty()));
+            let name = if own { d.free_joint(kind_name(&kind).english()) } else { j.name.clone() };
             d.mech.edit(id, |j| { j.kind = kind; j.name = name; }).map_err(|e| e.why)?;
             holds(d)
         });
@@ -264,13 +266,13 @@ impl App {
         self.asm_edit(|d| d.mech.set_limits(id.val(k), (!has).then_some((v.now - far).round()), (!has).then_some((v.now + far).round())).map_err(|e| e.why));
     }
     /// Which components a joint can be told to hold on to.
-    pub fn joint_hold(&mut self, id: JointId, k: u8) { self.asm_edit(|d| { let v = d.mech.joint(id).and_then(|j| j.values().get(k as usize).cloned()).ok_or("This joint is not there any more")?; d.mech.set_drive(id.val(k), if v.drive.is_some() { None } else { Some(v.now) }).map_err(|e| e.why) }); }
+    pub fn joint_hold(&mut self, id: JointId, k: u8) { self.asm_edit(|d| { let v = d.mech.joint(id).and_then(|j| j.values().get(k as usize).cloned()).ok_or(say!("This joint is not there any more"))?; d.mech.set_drive(id.val(k), if v.drive.is_some() { None } else { Some(v.now) }).map_err(|e| e.why) }); }
     pub fn joint_menu(&mut self, id: JointId) {
         self.asm_pick(Some(On::Joint(id)), false);
         let Some(j) = self.mech().and_then(|m| m.joint(id)) else { return };
         let on = j.on;
-        let l = vec![entry(Some("play"), "Show how it moves", act(move |a| a.show_joint(id))).key("Enter"), entry(Some("flip"), "Turn it over", act(move |a| a.joint_flip(id))), entry(Some("angle"), "A quarter turn", act(move |a| a.joint_quarter(id))),
-            divider(), entry(Some("text"), "Rename", act(move |a| a.rename(crate::app::Named::Joint(id.number())))).key("F2"), entry(Some(if on { "pause" } else { "play" }), if on { "Switch it off" } else { "Switch it on" }, act(move |a| a.joint_on(id))), entry(Some("trash"), "Delete", act(|a| a.asm_delete())).key("Del")];
+        let l = vec![entry(Some("play"), say!("Show how it moves"), act(move |a| a.show_joint(id))).key("Enter"), entry(Some("flip"), say!("Turn it over"), act(move |a| a.joint_flip(id))), entry(Some("angle"), say!("A quarter turn"), act(move |a| a.joint_quarter(id))),
+            divider(), entry(Some("text"), say!("Rename"), act(move |a| a.rename(crate::app::Named::Joint(id.number())))).key("F2"), entry(Some(if on { "pause" } else { "play" }), if on { say!("Switch it off") } else { say!("Switch it on") }, act(move |a| a.joint_on(id))), entry(Some("trash"), say!("Delete"), act(|a| a.asm_delete())).key("Del")];
         let at = self.pointer;
         self.menu_at(at, l);
     }

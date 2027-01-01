@@ -155,7 +155,7 @@ fn a_wall_is_tilted() {
 fn a_hole_is_repeated() {
     let hole = |name: &str, w: f64, l: f64, x: f64| { let mut d = Desk::block(name, w, l, 10.0); d.go("key H").hit(x, 0.0, 10.0).go("key Enter"); let one = w * l * 10.0 - d.volume(); assert!(one > 1.0); (d, one) };
     let (mut d, one) = hole("rows", 100.0, 40.0, -40.0);
-    d.go("step Screw hole; key P; click In rows; type 4; key Enter");
+    d.go("step Screw hole; key P; click Rectangular; type 4; key Enter");
     d.holds(40000.0 - 4.0 * one);
     let (mut d, one) = hole("circle", 60.0, 60.0, 20.0);
     d.go("step Screw hole; key P; type 6; key Enter");
@@ -375,7 +375,7 @@ fn a_cut_is_measured() {
 fn every_tool_is_on_the_sheet() {
     let mut d = Desk::block("sheet", 60.0, 40.0, 12.0);
     d.go("key Shift A");
-    for t in crate::table::TOOLS { assert!(d.says(t.name), "{} is not on the sheet", t.name); }
+    for t in crate::table::TOOLS { assert!(d.says(t.name.english()), "{} is not on the sheet", t.name.english()); }
     // the strip above shows some of them too, so this one is only on the sheet
     assert!(d.says("Cylinder"));
     d.go("type fillet");
@@ -419,7 +419,7 @@ fn holes_for_every_screw() {
     d.go("click M8");
     let s = screw("M8").unwrap();
     is(&d, bore(s.clear) + seat(s), "M8, sunk");
-    d.go("click Cone");
+    d.go("click Countersink");
     let (a, b) = (s.cone / 2.0, s.clear / 2.0);
     is(&d, bore(s.clear) + PI * (a - b) / 3.0 * (a * a + a * b + b * b) - PI * b * b * (a - b), "M8, cone");
     d.go("click Threaded");
@@ -458,8 +458,8 @@ fn holes_for_every_screw() {
 fn a_hole_has_its_numbers_first() {
     let mut d = Desk::block("first", 60.0, 40.0, 12.0);
     let whole = d.volume();
-    d.go("key H; click Sunk; click Stops at; click Own size");
-    let names = ["Bore", "Seat", "Seat depth", "Depth", "Head", "Stops at"];
+    d.go("key H; click Counterbore; click Stops at; click Own size");
+    let names = ["Bore", "Seat", "Seat depth", "Depth", "Hole type", "Stops at"];
     for n in names { assert!(d.says(n), "{n} is not there before the first click"); }
     // Tab goes through them in the order they stand in
     d.go("key Tab; type 6; key Tab; type 11; key Tab; type 3; key Tab; type 9; key Enter");
@@ -553,7 +553,7 @@ fn a_tool_says_what_it_waits_for() {
             let lacks = d.app().lacks(t.id);
             d.tool(t.id).go("wait 20");
             let runs = d.app().tool().is_some() || d.app().session().is_some() || d.app().shaping().is_some() || d.app().laid().is_some() || d.app().makes().is_some()
-                || d.app().check().is_some() || d.app().work().is_some_and(|w| w.scene.mode != app_stage::Mode::Normal);
+                || d.app().check().is_some() || d.app().remarks.is_some() || d.app().work().is_some_and(|w| w.scene.mode != app_stage::Mode::Normal);
             if lacks.is_none() && !runs { panic!("{wanted}: {} does not start: {}", t.id, d.told()); }
             d.go("key Esc; key Esc; key Esc; key Esc; wait 20");
         }
@@ -582,7 +582,7 @@ fn joined_bodies_keep_their_names() {
     let mut d = Desk::sketch("combine-names");
     d.go("key R").click(-10.0, -10.0).go("type 40; key Tab; type 20; key Enter; key Esc; key Enter; key E; type 10; key Enter").tool("split").go("key Enter");
     let w = d.app().work().unwrap();
-    let names: Vec<String> = w.bodies().iter().map(|b| w.body_name(*b)).collect();
+    let names: Vec<String> = w.bodies().iter().map(|b| String::from(w.body_name(*b))).collect();
     assert_eq!(names.len(), 2);
     let b = w.bodies();
     d.tool("combine").go("wait 300");

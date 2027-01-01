@@ -1,7 +1,7 @@
 //! Assemblies, used the way somebody at the desk would: parts are put in, joined with two clicks, pulled with the pointer, checked and kept.
 use crate::asm::{Asm, On};
 use crate::walk::Desk;
-use app_doc::app_joint::{CompId, Kind};
+use app_doc::app_joint::{CompId, Kind, Place};
 use kern_math::Vec3;
 
 impl Desk {
@@ -13,7 +13,7 @@ impl Desk {
     fn px_of(&self, name: &str, p: [f64; 3]) -> String { let q = self.of(name, p); let s = self.on(q.x, q.y, q.z); format!("{} {}", s.x, s.y) }
     fn look(&mut self) -> &mut Self { self.go("wait 1500; key Shift F; wait 1500") }
     /// A plate with a hole at (15, 0) and a pin that fits it, in an assembly. The hole's size comes back too.
-    fn pin_and_plate(name: &str) -> (Self, f64) {
+    pub fn pin_and_plate(name: &str) -> (Self, f64) {
         let mut d = Self::block(name, 60.0, 40.0, 12.0);
         d.go("key H").hit(15.0, 0.0, 12.0).go("key Enter");
         let bore = ((28800.0 - d.volume()) / 12.0 * 4.0 / std::f64::consts::PI).sqrt();
@@ -101,11 +101,80 @@ fn a_loose_part_goes_where_it_is_pulled_and_a_clash_is_told() {
     assert!(d.says("No part runs into another"));
 }
 
+/// Pins stand in a plate that has no holes for them.
+fn pins_in_a_plate(name: &str, many: usize) -> Desk {
+    let (mut d, _) = Desk::pin_and_plate(name);
+    let (at, of) = (d.of("Project 1", [0.0; 3]), d.a().doc.comp(d.comp("Part 2")));
+    d.s.f.app.asm_edit(|a| { for i in 0..many { a.insert("Pin", of.clone(), Place { at: at + Vec3::new((i % 7) as f64 * 7.5 - 24.0, (i / 7) as f64 * 7.5 - 15.0, 0.0), ..Place::HOME }); } Ok(()) });
+    d.s.f.app.asm_again(false);
+    d.go("wait 2500; key Shift F; wait 1500; key Esc");
+    d
+}
+/// How many pieces are orange on the stage.
+fn orange(d: &Desk) -> usize {
+    let (t, w) = (d.app().t, d.app().work().unwrap());
+    w.scene.items.iter().take(d.a().pieces.len()).filter(|i| i.faces.strongest()[..3] == t.orange.0[..3]).count()
+}
+
+#[test]
+fn the_orange_of_overlaps_goes_off_and_stays_off() {
+    let mut d = pins_in_a_plate("asm-orange", 3);
+    assert_eq!((d.a().check.hits.len(), orange(&d)), (3, 4));
+    d.go("click Overlaps in orange; wait 500");
+    assert_eq!(orange(&d), 0);
+    // what was found is still told, and the two one looks at are orange
+    assert!(d.says("It is meant to") && d.says("All of them are meant to"));
+    d.go("click Show; wait 1500");
+    assert_eq!((d.a().sel.len(), orange(&d)), (2, 2));
+    d.go("key Esc; wait 500");
+    assert_eq!(orange(&d), 0);
+    // a part that moves is looked at again, and nothing comes back by itself
+    d.s.f.app.check_soon();
+    d.go("wait 1500");
+    assert_eq!((d.a().check.hits.len(), orange(&d)), (3, 0));
+    assert_eq!(d.app().set.clash, crate::set::Clash::Off);
+    // the same switch stands with the other looks
+    d.s.f.app.looks_menu(app_ui::el::key("looks")); d.s.f.app.dirty = true;
+    d.go("wait 300; click Overlaps in orange#1; wait 500");
+    assert_eq!(orange(&d), 4, "{}", d.told());
+}
+
+#[test]
+fn with_very_many_overlaps_nothing_is_orange_by_itself() {
+    let mut d = pins_in_a_plate("asm-many", 24);
+    assert_eq!((d.a().check.hits.len(), orange(&d)), (24, 0));
+    d.go("click Show; wait 1500");
+    assert_eq!(orange(&d), 2);
+    d.go("key Esc; click Overlaps in orange; wait 500");
+    assert_eq!(orange(&d), 25);
+    d.go("click All of them are meant to; wait 1500");
+    assert!(d.a().check.hits.is_empty() && d.says("No part runs into another") && orange(&d) == 0);
+    assert!(d.told().starts_with("24 overlaps"), "{}", d.told());
+    d.go("key Ctrl Z; wait 1500");
+    assert_eq!((d.a().check.hits.len(), orange(&d)), (24, 25));
+}
+
+/// Only for looking: `SHOTS=folder`.
+#[test]
+#[ignore]
+fn pictures_of_overlaps() {
+    let to = std::path::PathBuf::from(std::env::var("SHOTS").unwrap());
+    let mut d = pins_in_a_plate("asm-shots", 24);
+    d.s.shot(&to.join("1-many.png")).unwrap();
+    d.go("click Show; wait 1500");
+    d.s.shot(&to.join("2-show.png")).unwrap();
+    d.go("key Esc; key Shift F; wait 1000; click Overlaps in orange; wait 500");
+    d.s.shot(&to.join("3-on.png")).unwrap();
+    d.s.f.app.looks_menu(app_ui::el::key("looks")); d.s.f.app.dirty = true;
+    d.go("wait 500");
+    d.s.shot(&to.join("4-menu.png")).unwrap();
+}
+
 #[test]
 fn many_of_one_are_counted_once() {
     let (mut d, _) = Desk::pin_and_plate("asm-list");
     d.go("key I; click Part 2; wait 1000");
-    let l: Vec<(String, usize)> = d.app().parts_told().into_iter().map(|t| (t.name, t.count)).collect();
+    let l: Vec<(String, usize)> = d.app().parts_told().into_iter().map(|t| (t.name.into(), t.count)).collect();
     assert_eq!(l, [("Part 2".to_string(), 2), ("Project 1".to_string(), 1)]);
     d.go("click Parts list");
     assert!(d.a().list && d.says("Part 2"));
@@ -325,7 +394,7 @@ fn an_opened_step_file_keeps_the_names_of_its_parts() {
     e.go(&format!("open {}; wait 2500", p.display()));
     std::fs::remove_file(&p).ok();
     let w = e.app().work().unwrap();
-    let mut l: Vec<String> = w.shown.iter().map(|s| w.body_name(s.solid.id)).collect();
+    let mut l: Vec<String> = w.shown.iter().map(|s| String::from(w.body_name(s.solid.id))).collect();
     l.sort();
     assert_eq!(l, ["Part 2", "Project 1"]);
 }
@@ -417,7 +486,7 @@ fn its_joints_move_in_a_video() {
     let j = d.a().doc.mech.joints().first().unwrap().id;
     // it only turns, a quarter and back
     d.s.f.app.joint_kind(j, Kind::Turning);
-    d.s.f.app.asm_edit(|a| a.mech.set_limits(j, Some(0.0), Some(90.0)).map_err(|e| e.why)).unwrap();
+    d.s.f.app.asm_edit(|a| a.mech.set_limits(j, Some(0.0), Some(90.0)).map_err(|e| e.why.into())).unwrap();
     d.go("wait 500; key Esc");
     d.s.f.app.pic_most = 1;
     d.s.f.app.pic_rough = true;
@@ -574,7 +643,7 @@ fn a_click_in_the_list_finds_the_part() {
     d.go(&row(&d, small));
     let near = cam(&d);
     assert_eq!(d.a().sel, [On::Comp(small)]);
-    assert!(near.h < before.h * 0.2 && (near.t - d.of(&d.a().name(small), [400.0, 0.0, 2.5])).norm() < 5.0, "{before:?} {near:?}");
+    assert!(near.h < before.h * 0.2 && (near.t - d.of(d.a().name(small).english(), [400.0, 0.0, 2.5])).norm() < 5.0, "{before:?} {near:?}");
     assert_eq!(((near.yaw, near.pitch), faint(&d)), ((before.yaw, before.pitch), vec![false, false]), "it turned, or something stepped back");
     // the large one, and back to where it all began, not to the stop on the way
     d.go(&row(&d, big));
@@ -583,9 +652,9 @@ fn a_click_in_the_list_finds_the_part() {
     assert_eq!(cam(&d), before);
     assert!(d.a().sel.is_empty() && !d.app().work().unwrap().can_go_back());
     // now it stands inside of the large one: that turns see-through, and the pointer goes through it
-    d.s.f.app.asm_edit(|a| { let mut p = a.mech.component(small).unwrap().place; p.at = p.at + Vec3::new(-400.0, 0.0, 15.0); a.mech.set_ground(small, false).ok(); a.mech.set_place(small, p).map_err(|e| e.why) }).expect("it was not moved");
+    d.s.f.app.asm_edit(|a| { let mut p = a.mech.component(small).unwrap().place; p.at = p.at + Vec3::new(-400.0, 0.0, 15.0); a.mech.set_ground(small, false).ok(); a.mech.set_place(small, p).map_err(|e| e.why.into()) }).expect("it was not moved");
     d.go("wait 500; key F6; wait 1500");
-    let q = |d: &Desk| { let p = d.of(&d.a().name(small), [400.0, 0.0, 2.5]); d.on(p.x, p.y, p.z) };
+    let q = |d: &Desk| { let p = d.of(d.a().name(small).english(), [400.0, 0.0, 2.5]); d.on(p.x, p.y, p.z) };
     let under = |d: &Desk| d.app().work().unwrap().comp_under(q(d)).map(|c| c.0);
     assert_eq!(under(&d), Some(big));
     d.go(&row(&d, small));

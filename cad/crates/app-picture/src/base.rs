@@ -1,4 +1,5 @@
 //! A picture to draw over: read as it was held, made small enough for the project, and written into it.
+use ecad_say::{Said, say};
 use crate::photo::{from_text, held, to_text, turned};
 use render_scene::util::image::ImageNumber;
 use render_scene::util::image_io::{Pixels, read_pixels, read_spec};
@@ -40,11 +41,11 @@ impl Points {
 }
 
 /// The points of a PNG or JPEG file, turned as it was held.
-pub fn points(data: &[u8]) -> Result<Points, String> {
-    if !data.starts_with(b"\x89PNG") && !data.starts_with(&[0xff, 0xd8]) { return Err(match read_spec(data) { Err(e) => e.to_string(), Ok(_) => "use PNG or JPEG".into() }); }
+pub fn points(data: &[u8]) -> Result<Points, Said> {
+    if !data.starts_with(b"\x89PNG") && !data.starts_with(&[0xff, 0xd8]) { return Err(match read_spec(data) { Err(e) => e.to_string().into(), Ok(_) => say!("use PNG or JPEG") }); }
     let (spec, all) = read_pixels(data).map_err(|e| e.to_string())?;
     let (w, h, n) = (spec.width, spec.height, spec.nchannels);
-    if w == 0 || h == 0 || n == 0 { return Err("it is empty".into()); }
+    if w == 0 || h == 0 || n == 0 { return Err(say!("it is empty")); }
     let bytes: Vec<u8> = match all {
         Pixels::Byte(v) => v, Pixels::Ushort(v) => v.into_iter().map(|v| (v >> 8) as u8).collect(),
         Pixels::Half(v) => v.into_iter().map(|v| (v.to_float().clamp(0.0, 1.0) * 255.0).round() as u8).collect(), Pixels::Float(v) => v.into_iter().map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8).collect(),
@@ -61,7 +62,7 @@ pub fn points(data: &[u8]) -> Result<Points, String> {
 }
 
 /// Makes a file ready for the project: what is written into it, and its points. A heavy one is made smaller.
-pub fn pack(data: &[u8]) -> Result<(String, Points), String> {
+pub fn pack(data: &[u8]) -> Result<(String, Points), Said> {
     let p = points(data)?;
     if data.len() <= LIGHT && p.w.max(p.h) <= 4 * MOST { return Ok((to_text(data), p)); }
     let k = (MOST as f64 / p.w.max(p.h) as f64).min(1.0);
@@ -71,7 +72,7 @@ pub fn pack(data: &[u8]) -> Result<(String, Points), String> {
     Ok((to_text(&file), p))
 }
 /// The points of a picture in the project.
-pub fn unpack(data: &str) -> Result<Points, String> { points(&from_text(data).ok_or("it is damaged")?) }
+pub fn unpack(data: &str) -> Result<Points, Said> { points(&from_text(data).ok_or(say!("it is damaged"))?) }
 
 // ---- a JPEG file (ITU T.81), baseline, with the tables that the standard gives as an example ----
 

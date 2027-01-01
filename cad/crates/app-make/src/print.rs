@@ -2,6 +2,7 @@
 use crate::{About, Fix, Grade, Look, Point, Verdict, Way};
 use app_print::{Also, Filament, Printer, Settings, Shape, Watch, around, checks, laid, slice};
 use app_stage::Mesh;
+use ecad_say::{Said, say};
 use kern_math::Vec3;
 use std::collections::HashMap;
 
@@ -29,21 +30,21 @@ pub fn print(l: &Look, whole: &Mesh, on: &'static Printer, of: &'static Filament
     if size.iter().any(|s| *s > most) || size.iter().map(|s| s * s).sum::<f64>().sqrt() > 1.5 * most {
         let big = size.iter().copied().fold(0.0, f64::max);
         let other = app_print::roomier(s, &turn, on, set);
-        v.points.push(Point::new(Grade::Bad, About::Print, format!("It does not fit: {} long, the plate is {}", crate::mm(big), crate::mm(on.plate[0])), "Cut it into pieces that are glued or screwed together.").fix(other.map(|(id, a)| Fix::Print(app_print::Fix::Printer(id, a)))));
+        v.points.push(Point::new(Grade::Bad, About::Print, say!("It does not fit: {} long, the plate is {}", crate::mm(big), crate::mm(on.plate[0])), say!("Cut it into pieces that are glued or screwed together.")).fix(other.map(|(id, a)| Fix::Print(app_print::Fix::Printer(id, a)))));
         return Some(v.close(l));
     }
     let p = slice(s, Some(&place), set, watch)?;
     let up = Vec3::new(turn[8], turn[9], turn[10]);
     v.from = vec![up];
-    v.facts.push(("Printer", on.short.into()));
-    v.facts.push(("Filament", of.name.into()));
-    v.facts.push(("Time and weight", format!("{}, {}", app_print::hours(p.time), app_print::grams(p.grams()))));
-    v.facts.push(("Height on the plate", crate::mm(hi[2] - lo[2])));
+    v.facts.push((say!("Printer"), Said::same(on.short)));
+    v.facts.push((say!("Filament"), Said::known(of.name)));
+    v.facts.push((say!("Time and weight"), Said::join([app_print::hours(p.time), app_print::grams(p.grams())], ", ")));
+    v.facts.push((say!("Height on the plate"), Said::measure(crate::mm(hi[2] - lo[2]))));
     // from the plate back to the part: the turn is its own way back when it is read the other way round
     let back = |q: [f64; 3]| { let d = [0, 1, 2].map(|k| q[k] - place[4 * k + 3]); Vec3::new(place[0] * d[0] + place[4] * d[1] + place[8] * d[2], place[1] * d[0] + place[5] * d[1] + place[9] * d[2], place[2] * d[0] + place[6] * d[1] + place[10] * d[2]) };
     for c in checks(&p, on, of, &Also { round: false, roomier: app_print::roomier(s, &turn, on, set) }) {
         let grade = match c.grade { app_print::Grade::Bad => Grade::Bad, app_print::Grade::Warn => Grade::Warn, app_print::Grade::Good => Grade::Good };
-        let mut q = Point::new(grade, About::Print, c.say, "");
+        let mut q = Point::new(grade, About::Print, c.say, Said::default());
         q.at = c.at.first().map(|p| back(*p));
         q.fix = c.fix.map(Fix::Print);
         // the face that is closest to the place

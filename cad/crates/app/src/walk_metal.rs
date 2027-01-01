@@ -69,7 +69,7 @@ fn a_tray_goes_to_the_laser() {
     d.go("click Turn over; wait 1500");
     assert_eq!(report(d.app()).unwrap().matches("Down 90°").count(), 4);
     // and another K factor counts at once: it belongs to the sheet
-    d.s.f.app.edit(|p| p.set_value(&app_doc::At::Step(p.steps[0].id, app_doc::steps::Key::new("k")), 0.3)).unwrap();
+    d.s.f.app.edit(|p| p.set_value(&app_doc::At::Step(p.steps[0].id, app_doc::steps::Key::new("k")), 0.3).map_err(Into::into)).unwrap();
     d.go("wait 1500");
     let less = 2.0 * 4.0 - (2.0 + 0.3 * 2.0) * PI / 2.0;
     assert!(report(d.app()).unwrap().contains(&crate::kit::fmt(100.0 + 2.0 * (20.0 - less), 3)));
@@ -117,7 +117,7 @@ fn a_test_strip_tells_the_k_factor() {
 fn hems_lines_and_steps() {
     let mut d = Desk::empty("hem");
     d.a_sheet().tool("hem").hit(0.0, -30.0, 1.0);
-    for (name, k) in [("Open", Curl::Open), ("Drop", Curl::Drop), ("Rolled", Curl::Rolled), ("Closed", Curl::Closed)] {
+    for (name, k) in [("Open", Curl::Open), ("Teardrop", Curl::Drop), ("Rolled", Curl::Rolled), ("Closed", Curl::Closed)] {
         d.go(&format!("click {name}; wait 300"));
         assert!(matches!(&d.app().tool_step().unwrap().does, Does::Hem(q) if q.curl == k));
         assert_eq!(d.app().work().unwrap().failed(), 0, "{name}: {}", d.told());
@@ -131,7 +131,7 @@ fn hems_lines_and_steps() {
     assert_eq!(report(d.app()).unwrap().matches("90°").count(), 2);
     // where a side stands is a click
     let mut d = Desk::empty("seat");
-    d.a_sheet().tool("flange").hit(0.0, -30.0, 1.0).go("click Added; wait 300");
+    d.a_sheet().tool("flange").hit(0.0, -30.0, 1.0).go("click Adjacent; wait 300");
     assert!(matches!(&d.app().tool_step().unwrap().does, Does::Flange(q) if q.seat == Seat::Beyond));
 }
 

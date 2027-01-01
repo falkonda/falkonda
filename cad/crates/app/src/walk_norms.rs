@@ -7,7 +7,7 @@ use app_doc::steps::{Does, Fit, Head, Hole, Num, On, Spot};
 use kern_math::Vec3;
 use kern_occt::show::Sits;
 
-fn hole(fit: Fit, screw: &str, head: Head, at: &[(f64, f64)]) -> Hole { Hole { fit, screw: screw.into(), head, spots: at.iter().map(|p| Spot { x: p.0.into(), y: p.1.into() }).collect(), ..Default::default() } }
+pub fn hole(fit: Fit, screw: &str, head: Head, at: &[(f64, f64)]) -> Hole { Hole { fit, screw: screw.into(), head, spots: at.iter().map(|p| Spot { x: p.0.into(), y: p.1.into() }).collect(), ..Default::default() } }
 impl Desk {
     fn all(&self) -> &Asm { self.app().asm().expect("no assembly is open") }
     fn all_names(&self) -> Vec<&str> { self.all().doc.mech.components().iter().map(|c| c.name.as_str()).collect() }
@@ -16,12 +16,12 @@ impl Desk {
     /// Clicks the hole of the plate that stands there.
     pub fn fill(&mut self, x: f64, y: f64, z: f64) -> &mut Self { let p = self.on(x, y, z); self.go(&format!("move {0} {1}; click {0} {1}; wait 1500", p.x, p.y)) }
     /// A plate of 60 × 40 × 12 with these holes in its top, in an assembly, and the list of standard parts open.
-    fn plate(name: &str, holes: Vec<Hole>) -> Self { let mut d = Self::block(name, 60.0, 40.0, 12.0); d.drilled(holes); d }
+    pub fn plate(name: &str, holes: Vec<Hole>) -> Self { let mut d = Self::block(name, 60.0, 40.0, 12.0); d.drilled(holes); d }
     /// What the pictures of the cards begin with.
     pub fn bench(&mut self) { self.tool("block").go("type 12; key Tab; type 60; key Tab; type 40; key Enter"); self.drilled(vec![hole(Fit::Clear, "M5", Head::None, &[(-15.0, 0.0), (15.0, 0.0), (15.0, 12.0)])]); }
     /// The first screw or the like in the assembly.
     pub fn a_norm(&self) -> CompId { self.all().doc.mech.components().iter().map(|c| c.id).find(|c| self.app().norm_of(*c).is_some()).unwrap() }
-    fn drilled(&mut self, holes: Vec<Hole>) {
+    pub fn drilled(&mut self, holes: Vec<Hole>) {
         let d = self;
         let w = d.app().work().unwrap();
         let s = &w.shown[0];

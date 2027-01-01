@@ -3,6 +3,7 @@
 //! bodies that are pulled or turned out of a sketch as steps of their own, and everything else as one exact solid.
 //!
 //! New files are read back and compared before they are handed out. None has been opened in Fusion or SolidWorks itself so far.
+use ecad_say::{say, word};
 use crate::solid::{Measure, step as as_step, text};
 use crate::sums::{exact, near};
 use crate::{Bad, Kind, Res, bad, decode, solid};
@@ -49,7 +50,7 @@ pub fn change(bytes: &[u8], sums: &BTreeMap<String, String>) -> Res<Vec<u8>> {
         let p = &ir.design.parameters[i];
         let angle = matches!(&p.kind, Some(ValueKind::Quantity(q)) if *q == Quantity::ANGLE);
         let names: HashMap<String, f64> = ir.design.parameters.iter().filter_map(|p| if let Some(ParameterValue::Number(v)) = &p.value { Some((p.name.as_ref()?.as_str().to_string(), if matches!(&p.kind, Some(ValueKind::Quantity(q)) if *q == Quantity::ANGLE) { v.get().to_degrees() } else { v.get() })) } else { None }).collect();
-        let v = app_doc::sums::evaluate(text, &|n| names.get(n).copied()).map_err(Bad)?;
+        let v = app_doc::sums::evaluate(text, &|n| names.get(n).copied()).map_err(bad)?;
         let ids: HashMap<String, ParameterId> = ir.design.parameters.iter().filter_map(|p| Some((p.name.as_ref()?.as_str().to_string(), p.id.clone()))).collect();
         let e = said(kind, text, v, angle, &ids);
         let p = &mut ir.design.parameters[i];
@@ -61,7 +62,7 @@ pub fn change(bytes: &[u8], sums: &BTreeMap<String, String>) -> Res<Vec<u8>> {
     for (name, _) in sums {
         let of = |ir: &CadIr| if let Some(ParameterValue::Number(v)) = &ir.design.parameters[find(ir, name).ok()?].value { Some(v.get()) } else { None };
         let (is, should) = (of(back.ir()), of(&ir));
-        if !is.zip(should).is_some_and(|(a, b)| near(a, b)) { return Err(bad(format!("{name} could not be changed: the file would still say {}.", is.map_or("nothing".into(), exact)))); }
+        if !is.zip(should).is_some_and(|(a, b)| near(a, b)) { return Err(bad(String::from(say!("{name} could not be changed: the file would still say {}.", is.map_or(word!("nothing").into(), exact))))); }
     }
     Ok(out)
 }
@@ -87,10 +88,10 @@ fn find(ir: &CadIr, name: &str) -> Res<usize> {
     let all = titles(ir);
     if let Some(t) = all.iter().find(|t| t.3 == name || !t.1 && t.2 == name) { return Ok(t.0); }
     let near: Vec<&str> = all.iter().filter(|t| t.2 == name).map(|t| t.3.as_str()).collect();
-    Err(bad(if near.is_empty() { format!("There is no parameter {name} in this file.") } else { format!("There is more than one {name}. Say which one: {}.", near.join(", ")) }))
+    Err(bad(if near.is_empty() { String::from(say!("There is no parameter {name} in this file.")) } else { String::from(say!("There is more than one {name}. Say which one: {}.", near.join(", "))) }))
 }
 
-fn real(v: f64) -> Res<cadmpeg_ir::scalar::FiniteReal> { cadmpeg_ir::scalar::FiniteReal::new(v).ok_or_else(|| bad("A number is out of range.")) }
+fn real(v: f64) -> Res<cadmpeg_ir::scalar::FiniteReal> { cadmpeg_ir::scalar::FiniteReal::new(v).ok_or_else(|| bad(word!("A number is out of range."))) }
 
 /// Puts a file together.
 fn put(kind: Kind, input: EncodeInput<'_>) -> Res<Vec<u8>> {
@@ -98,14 +99,15 @@ fn put(kind: Kind, input: EncodeInput<'_>) -> Res<Vec<u8>> {
     let r = match kind {
         Kind::Fusion => cadmpeg_codec_f3d::F3dCodec.plan(input).and_then(|p| p.write_to(&mut out)).map_err(|e| e.to_string()),
         Kind::SolidWorks => cadmpeg_codec_sldprt::SldprtCodec.plan(input).and_then(|p| p.write_to(&mut out)).map_err(|e| e.to_string()),
-    }.map_err(|e| Bad(format!("The {} file could not be written: {e}", kind.name())))?;
+        k => return Err(Bad(String::from(say!("{} files can be opened here, but not written.", k.name())))),
+    }.map_err(|e| Bad(String::from(say!("The {} file could not be written: {e}", kind.name()))))?;
     if std::env::var_os("EXCHANGE_LOUD").is_some() { for l in &r.losses { eprintln!("{} {}", l.code, l.message); } }
     Ok(out)
 }
 
 /// A sum in the words of the other program. Where that says something differently, the number.
 fn said(kind: Kind, text: &str, v: f64, angle: bool, ids: &HashMap<String, ParameterId>) -> Expression {
-    let dialect = || match kind { Kind::Fusion => ExpressionDialect::Fusion, Kind::SolidWorks => ExpressionDialect::SolidWorks };
+    let dialect = || if kind == Kind::SolidWorks { ExpressionDialect::SolidWorks } else { ExpressionDialect::Fusion };
     let unit = if angle { "deg" } else { "mm" };
     let plain = |v: f64| {
         // SolidWorks files keep a number and its unit apart from each other.
@@ -149,26 +151,29 @@ fn said(kind: Kind, text: &str, v: f64, angle: bool, ids: &HashMap<String, Param
 /// Makes a file for another program out of a part.
 pub fn save(part: &Part, kind: Kind) -> Res<Saved> {
     let engine = Engine::default();
-    let mut built = engine.build(part, &Order::default()).ok_or_else(|| bad("The part could not be built."))?;
-    if let Some(d) = built.steps.iter().find(|s| matches!(s.is, Is::Fails(_) | Is::Waits(_))) { return Err(bad(format!("{} does not work yet, so the part cannot be written.", part.step(d.id).map_or("A step", |s| &s.name)))); }
+    let mut built = engine.build(part, &Order::default()).ok_or_else(|| bad(word!("The part could not be built.")))?;
+    if let Some(d) = built.steps.iter().find(|s| matches!(s.is, Is::Fails(_) | Is::Waits(_))) { return Err(bad(String::from(say!("{} does not work yet, so the part cannot be written.", part.step(d.id).map_or(word!("A step"), |s| &s.name))))); }
     // These files hold solids here, so what has no thickness stays behind.
     let all = built.bodies.len();
+    built.bodies.retain(|b| b.body.mesh().is_none());
+    let nets = all - built.bodies.len();
+    if nets > 0 && built.bodies.is_empty() { return Err(bad(say!("A mesh has no faces and edges, and such a file needs them. Use Mesh to solid first, or save it as 3MF or STL."))); }
     built.bodies.retain(|b| !b.body.sheet);
-    let left = all - built.bodies.len();
-    if built.bodies.is_empty() { return Err(bad(if left > 0 { "There are only surfaces. Give them a thickness first." } else { "There is no solid to write yet." })); }
+    let left = all - nets - built.bodies.len();
+    if built.bodies.is_empty() { return Err(bad(if left > 0 { word!("There are only surfaces. Give them a thickness first.") } else { word!("There is no solid to write yet.") })); }
     // With steps if they all can be, else with the sketches in front of one exact solid.
     let mut why = None;
     for steps in [true, false] {
         let mut s = match Sheet::new(kind, part, &built, steps) { Ok(s) => s, Err(e) => { why.get_or_insert(e); continue; } };
-        match s.write(&built) { Ok(mut w) => { if left > 0 { w.notes.push(if left == 1 { "One surface without a thickness was left out.".into() } else { format!("{left} surfaces without a thickness were left out.") }); } return Ok(w); } Err(e) => { why.get_or_insert(e); } }
+        match s.write(&built) { Ok(mut w) => { if nets > 0 { w.notes.push(if nets == 1 { word!("One mesh was left out: it has no faces and edges.").into() } else { String::from(say!("{nets} meshes were left out: they have no faces and edges.")) }); } if left > 0 { w.notes.push(if left == 1 { word!("One surface without a thickness was left out.").into() } else { String::from(say!("{left} surfaces without a thickness were left out.")) }); } return Ok(w); } Err(e) => { why.get_or_insert(e); } }
     }
-    Err(why.unwrap_or_else(|| bad("The part could not be written.")))
+    Err(why.unwrap_or_else(|| bad(word!("The part could not be written."))))
 }
 
 struct Sheet<'a> { kind: Kind, part: &'a Part, ir: CadIr, notes: Vec<String>, params: HashMap<String, ParameterId>, count: u32, whole: bool }
 
 const KIND: &str = "app:design";
-fn id<T>(made: Option<T>) -> Res<T> { made.ok_or_else(|| bad("A name for the file could not be made.")) }
+fn id<T>(made: Option<T>) -> Res<T> { made.ok_or_else(|| bad(word!("A name for the file could not be made."))) }
 fn root() -> Res<ProductDefinitionId> { id(ProductDefinitionId::mint(format!("{KIND}:product#root")).ok()) }
 fn feature_id(n: u32) -> Res<FeatureId> { id(FeatureId::mint(format!("{KIND}:feature#{n}")).ok()) }
 fn sketch_id(n: u32) -> Res<SketchId> { id(SketchId::mint(format!("{KIND}:sketch#{n}")).ok()) }
@@ -179,20 +184,20 @@ impl<'a> Sheet<'a> {
         let live: Vec<_> = part.steps.iter().take(part.now).filter(|s| !s.off).collect();
         let fresh = |s: &app_doc::Step, first: bool| match &s.does { Does::Extrude(e) => (e.result == Blend::New || first && e.result != Blend::Skin) && matches!(e.to, To::Far) && e.thin.is_none() && [&e.taper, &e.start].into_iter().all(|n| built.values.num(n).is_ok_and(|t| t.abs() < 1e-9)), _ => false };
         let solid: Vec<_> = live.iter().filter(|s| !s.does.helps() && !matches!(s.does, Does::Sketch(_) | Does::Image(_) | Does::Curve(_) | Does::Meet(_) | Does::Bridge(_))).collect();
-        if steps && !solid.iter().enumerate().all(|(i, s)| fresh(s, i == 0)) { return Err(bad("Not all steps have a match in a new file.")); }
+        if steps && !solid.iter().enumerate().all(|(i, s)| fresh(s, i == 0)) { return Err(bad(word!("Not all steps have a match in a new file."))); }
         // SolidWorks files made here hold one pulled body at most.
-        if steps && kind == Kind::SolidWorks && solid.len() != 1 { return Err(bad("Only a single extrude can be a step in a new SolidWorks file.")); }
+        if steps && kind == Kind::SolidWorks && solid.len() != 1 { return Err(bad(word!("Only a single extrude can be a step in a new SolidWorks file."))); }
         // The solids, exact, from this kernel by way of STEP.
         let list: Vec<solid::Solid> = built.bodies.iter().map(|b| {
             let look = part.bodies.get(&b.id);
-            solid::Solid { id: BodyId::mint(format!("{KIND}:body#{}", b.id.step)).expect("a plain name"), name: look.map(|l| l.name.clone()).filter(|n| !n.is_empty()), hidden: look.is_some_and(|l| l.hide), body: b.body.clone(), lay: None }
+            solid::Solid { id: BodyId::mint(format!("{KIND}:body#{}", b.id.step)).expect("a plain name"), name: look.map(|l| l.name.clone()).filter(|n| !n.is_empty()), hidden: look.is_some_and(|l| l.hide), body: b.body.clone(), lay: None, piece: None }
         }).collect();
-        let d = cadmpeg_codec_step::StepCodec::default().decode(&mut std::io::Cursor::new(text(&list)?.into_bytes()), &DecodeOptions::default()).map_err(|e| Bad(format!("The solids could not be handed over: {e}")))?;
+        let d = cadmpeg_codec_step::StepCodec::default().decode(&mut std::io::Cursor::new(text(&list)?.into_bytes()), &DecodeOptions::default()).map_err(|e| Bad(String::from(say!("The solids could not be handed over: {e}"))))?;
         let mut ir = CadIr::empty();
         ir.geometry = d.ir().geometry.clone();
         crate::mend::ends(&mut ir.geometry);
         ir.tolerances = d.ir().tolerances;
-        if ir.geometry.bodies.len() != list.len() { return Err(bad("Not every solid could be handed over.")); }
+        if ir.geometry.bodies.len() != list.len() { return Err(bad(word!("Not every solid could be handed over."))); }
         for (b, s) in ir.geometry.bodies.iter_mut().zip(&built.bodies) { b.color = part.bodies.get(&s.id).and_then(app_doc::BodyLook::rgb).and_then(crate::look::said); }
         // SolidWorks paints faces, not bodies.
         let (mut notes, mut left) = (vec![], 0);
@@ -202,7 +207,7 @@ impl<'a> Sheet<'a> {
             let own: Vec<(usize, [u8; 3])> = s.faces.iter().enumerate().filter_map(|(k, f)| Some((k, part.faces.get(f)?.rgb()))).collect();
             if !own.is_empty() { left += if kind == Kind::SolidWorks { crate::look::spots(&mut ir.geometry, id, &s.body, &own) } else { own.len() }; }
         }
-        if left > 0 { notes.push(format!("The colours of single faces were left out ({left}).")); }
+        if left > 0 { notes.push(String::from(say!("The colours of single faces were left out ({left})."))); }
         let mut s = Self { kind, part, ir, notes, params: HashMap::new(), count: 0, whole: steps };
         s.parameters(built)?;
         // In the order they were made, each with the state after it.
@@ -210,7 +215,7 @@ impl<'a> Sheet<'a> {
         let mut states: Vec<(FeatureId, usize)> = vec![];
         for q in &live {
             match &q.does {
-                Does::Sketch(_) => match s.sketch(q, built) { Ok(f) => members.push(Member::Feature(f)), Err(e) => s.notes.push(format!("{} was left out: {e}", q.name)) },
+                Does::Sketch(_) => match s.sketch(q, built) { Ok(f) => members.push(Member::Feature(f)), Err(e) => s.notes.push(String::from(say!("{} was left out: {e}", q.name))) },
                 Does::Extrude(e) if steps => {
                     let f = s.extrude(q, e, built)?;
                     members.push(Member::Feature(f.clone()));
@@ -221,10 +226,10 @@ impl<'a> Sheet<'a> {
         }
         if !steps {
             let f = feature_id(s.part.last + 1)?;
-            s.ir.design.features.push(plain(f.clone(), "Solid", Op::Stored { bodies: Some(s.ir.geometry.bodies.iter().map(|b| b.id.clone()).collect()), tessellations: vec![], origin: cadmpeg_ir::design::feature::StoredOrigin::Base {}, native_options: NativeOptions::new(), source_settings: NativeOptions::new() }));
+            s.ir.design.features.push(plain(f.clone(), word!("Solid"), Op::Stored { bodies: Some(s.ir.geometry.bodies.iter().map(|b| b.id.clone()).collect()), tessellations: vec![], origin: cadmpeg_ir::design::feature::StoredOrigin::Base {}, native_options: NativeOptions::new(), source_settings: NativeOptions::new() }));
             members.push(Member::Feature(f));
             let n = solid.len();
-            if n > 0 { s.notes.push(format!("{n} step{} became one exact solid; the sketches and parameters are there on their own.", if n == 1 { "" } else { "s" })); }
+            if n > 0 { s.notes.push(String::from(say!("{n} step became one exact solid; the sketches and parameters are there on their own.|{n} steps became one exact solid; the sketches and parameters are there on their own."))); }
         }
 
         s.scope(members, &states)?;
@@ -234,7 +239,7 @@ impl<'a> Sheet<'a> {
     fn parameters(&mut self, built: &Built) -> Res<()> {
         for (i, p) in self.part.params.iter().enumerate() { self.params.insert(p.id.clone(), id(ParameterId::mint(format!("{KIND}:parameter#u{i}")).ok())?); }
         for (i, p) in self.part.params.iter().enumerate() {
-            let v = built.values.get(&p.id).ok_or_else(|| bad(format!("{} cannot be worked out.", p.id)))?;
+            let v = built.values.get(&p.id).ok_or_else(|| bad(String::from(say!("{} cannot be worked out.", p.id))))?;
             let k = self.params[&p.id].clone();
             let mut d = parameter(k, &p.id, said(self.kind, &p.v.0, v, false, &self.params), v, false, Some(i as u32))?;
             d.comment = (!p.note.is_empty()).then(|| p.note.clone());
@@ -256,17 +261,17 @@ impl<'a> Sheet<'a> {
     }
 
     fn sketch(&mut self, q: &app_doc::Step, built: &Built) -> Res<FeatureId> {
-        let flat = built.flats.get(&q.id).ok_or_else(|| bad("it was not worked out."))?;
+        let flat = built.flats.get(&q.id).ok_or_else(|| bad(word!("it was not worked out.")))?;
         let s = &flat.plan.sketch;
         // the library drops a sketch without a single curve, and says nothing
-        if s.entities().iter().all(|e| matches!(e.what, Entity::Dot { .. })) { return Err(bad("it has no lines, only points.")); }
-        if s.entities().iter().any(|e| e.what.is_curve() && !e.help) { return Err(bad("it has a free curve, which a new file cannot have yet.")); }
-        if !flat.plan.texts.is_empty() { return Err(bad("it has a text, which a new file cannot have yet.")); }
+        if s.entities().iter().all(|e| matches!(e.what, Entity::Dot { .. })) { return Err(bad(word!("it has no lines, only points."))); }
+        if s.entities().iter().any(|e| e.what.is_curve() && !e.help) { return Err(bad(word!("it has a free curve, which a new file cannot have yet."))); }
+        if !flat.plan.texts.is_empty() { return Err(bad(word!("it has a text, which a new file cannot have yet."))); }
         let (sid, fid) = (sketch_id(q.id)?, feature_id(q.id)?);
-        let (plane, frame, turn) = seat(&flat.frame).ok_or_else(|| bad("it lies on a leaning plane, which a new file cannot have yet."))?;
-        let at = |p: PointId| -> Res<_> { let p = s.point(p).ok_or_else(|| bad("a point is gone."))?; point2(turn.0[0] * p.x + turn.1[0] * p.y, turn.0[1] * p.x + turn.1[1] * p.y) };
+        let (plane, frame, turn) = seat(&flat.frame).ok_or_else(|| bad(word!("it lies on a leaning plane, which a new file cannot have yet.")))?;
+        let at = |p: PointId| -> Res<_> { let p = s.point(p).ok_or_else(|| bad(word!("a point is gone.")))?; point2(turn.0[0] * p.x + turn.1[0] * p.y, turn.0[1] * p.x + turn.1[1] * p.y) };
         let mirrored = turn.0[0] * turn.1[1] - turn.0[1] * turn.1[0] < 0.0;
-        let length = |v: f64| cadmpeg_ir::scalar::PositiveLength::new(v).ok_or_else(|| bad("a circle has no size."));
+        let length = |v: f64| cadmpeg_ir::scalar::PositiveLength::new(v).ok_or_else(|| bad(word!("a circle has no size.")));
         let mut points: BTreeMap<PointId, Vec<(SketchEntityId, DefiningRole)>> = BTreeMap::new();
         let mut entities = vec![];
         for e in s.entities() {
@@ -282,7 +287,7 @@ impl<'a> Sheet<'a> {
                     let way = |p: cadmpeg_ir::math::Point2| (p.v - m.v).atan2(p.u - m.u);
                     let (w0, mut w1) = (way(p), way(z));
                     while w1 <= w0 { w1 += std::f64::consts::TAU; }
-                    let angle = |v: f64| cadmpeg_ir::scalar::Angle::new(v).ok_or_else(|| bad("an arc has no angle."));
+                    let angle = |v: f64| cadmpeg_ir::scalar::Angle::new(v).ok_or_else(|| bad(word!("an arc has no angle.")));
                     PlanarCurve::Arc { center: at(c)?, radius: length(s.radius(e.id).unwrap_or(0.0))?, start: angle(w0)?, end: angle(w1)? }
                 }
                 Entity::Dot { p } => { points.entry(p).or_default(); continue; }
@@ -329,7 +334,7 @@ impl<'a> Sheet<'a> {
             let Some(relation) = r else { left += 1; continue };
             self.ir.design.sketch_constraints.push(SketchConstraint { id: id(SketchConstraintId::mint(format!("{KIND}:constraint#{}-{}", q.id, c.id.number())).ok())?, sketch: sid.clone(), relation, name: None, active: None, native_options: NativeOptions::new(), source_settings: NativeOptions::new(), native_ref: None });
         }
-        if left > 0 { self.notes.push(format!("{}: {left} rule{} or size{} have no match in a new file.", q.name, if left == 1 { "" } else { "s" }, if left == 1 { "" } else { "s" })); }
+        if left > 0 { self.notes.push(String::from(say!("{name}: {left} rule or size has no match in a new file.|{name}: {left} rules or sizes have no match in a new file.", name = q.name))); }
         self.ir.design.sketches.push(Sketch {
             id: sid.clone(), owner: fid.clone(), name: Some(q.name.clone()),
             plane: SketchPlane::Placed(Box::new(Construction { inputs: vec![ConstructionInput { role: Some(InputRole { subject: Subject::Whole, relation: Relation::Coincident }), reference: Some(InputReference::Picks(pick(PickTarget::Principal { entity: plane, container: None })?)), value: None, reversed: None }], after: vec![], solution: None, mode: None, resolved: Some(frame), resolved_in: BTreeMap::new() })),
@@ -342,10 +347,10 @@ impl<'a> Sheet<'a> {
     fn extrude(&mut self, q: &app_doc::Step, e: &app_doc::steps::Extrude, built: &Built) -> Res<FeatureId> {
         let fid = feature_id(q.id)?;
         let sid = sketch_id(e.of)?;
-        if !e.shapes.is_empty() { return Err(bad("only some of the shapes of its sketch are used.")); }
-        let flat = built.flats.get(&e.of).ok_or_else(|| bad("its sketch is gone."))?;
-        let frame = self.ir.design.sketches.iter().find(|s| s.id == sid).and_then(|s| if let SketchPlane::Placed(c) = &s.plane { c.resolved.clone() } else { None }).ok_or_else(|| bad("its sketch could not be written."))?;
-        let h = built.values.num(&e.h).map_err(Bad)?;
+        if !e.shapes.is_empty() { return Err(bad(word!("only some of the shapes of its sketch are used."))); }
+        let flat = built.flats.get(&e.of).ok_or_else(|| bad(word!("its sketch is gone.")))?;
+        let frame = self.ir.design.sketches.iter().find(|s| s.id == sid).and_then(|s| if let SketchPlane::Placed(c) = &s.plane { c.resolved.clone() } else { None }).ok_or_else(|| bad(word!("its sketch could not be written.")))?;
+        let h = built.values.num(&e.h).map_err(bad)?;
         let up = flat.frame.z() * if e.flip { -1.0 } else { 1.0 } * h.signum();
         let along = up.dot(crate::sketch::vec3(frame.z_axis.as_raw())) > 0.0;
         let text = if h < 0.0 { Num(format!("-({})", e.h.0)) } else { e.h.clone() };
@@ -362,7 +367,7 @@ impl<'a> Sheet<'a> {
     fn scope(&mut self, members: Vec<Member>, states: &[(FeatureId, usize)]) -> Res<()> {
         let line = id(ContainerId::mint(format!("{KIND}:container#timeline")).ok())?;
         let bodies: Vec<BodyId> = self.ir.geometry.bodies.iter().map(|b| b.id.clone()).collect();
-        let last = members.last().cloned().ok_or_else(|| bad("There is nothing to write."))?;
+        let last = members.last().cloned().ok_or_else(|| bad(word!("There is nothing to write.")))?;
         self.ir.design.containers.push(Container::Ordered { id: line.clone(), name: None, kind: OrderedKind::Timeline, members, folders: vec![], rollback: Some(Rollback::End), placement: None });
         let mut top = cadmpeg_ir::products::ProductDefinition::new(root()?, cadmpeg_ir::products::Storage::Embedded);
         top.label = cadmpeg_label(&self.part.name);
@@ -385,22 +390,22 @@ impl<'a> Sheet<'a> {
         let ir = back.ir();
         let ids: Vec<BodyId> = ir.geometry.bodies.iter().map(|b| b.id.clone()).collect();
         let (got, lost, _) = solid::Solids::default().read(&ir.geometry, &ids);
-        if let Some((n, e)) = lost.first() { return Err(bad(format!("{n} did not come back out of the file: {e}"))); }
+        if let Some((n, e)) = lost.first() { return Err(bad(String::from(say!("{n} did not come back out of the file: {e}")))); }
         let of = |l: Vec<Res<Measure>>| l.into_iter().collect::<Res<Vec<_>>>();
         let (have, mut want) = (of(got.iter().map(|s| Measure::of(&s.body)).collect())?, of(built.bodies.iter().map(|b| Measure::of(&b.body)).collect())?);
-        if have.len() != want.len() || !have.iter().all(|h| want.iter().position(|w| w.same(h)).map(|i| want.swap_remove(i)).is_some()) { return Err(bad("The solids in the file are not those of the part.")); }
+        if have.len() != want.len() || !have.iter().all(|h| want.iter().position(|w| w.same(h)).map(|i| want.swap_remove(i)).is_some()) { return Err(bad(word!("The solids in the file are not those of the part."))); }
         Ok(Saved { bytes, notes: std::mem::take(&mut self.notes), whole: self.whole })
     }
 }
 
 fn cadmpeg_label(n: &str) -> Option<String> { (!n.trim().is_empty()).then(|| n.to_string()) }
-fn point2(u: f64, v: f64) -> Res<cadmpeg_ir::scalar::FinitePoint2> { cadmpeg_ir::scalar::FinitePoint2::new(cadmpeg_ir::math::Point2 { u: u + 0.0, v: v + 0.0 }).ok_or_else(|| bad("a point is out of range.")) }
+fn point2(u: f64, v: f64) -> Res<cadmpeg_ir::scalar::FinitePoint2> { cadmpeg_ir::scalar::FinitePoint2::new(cadmpeg_ir::math::Point2 { u: u + 0.0, v: v + 0.0 }).ok_or_else(|| bad(word!("a point is out of range."))) }
 fn distance(a: Operand<Planar>, b: Operand<Planar>, along: DistanceAxis<Planar>, v: ParameterId) -> SketchRelation<Planar> { SketchRelation::Distance { a, b, along: Some(along), doubled: None, value: Dimension::Parameter(v) } }
 fn entity(id: SketchEntityId, sketch: &SketchId, c: PlanarCurve, roles: Vec<EntityRole<Planar>>, help: bool) -> SketchEntity<Planar> { SketchEntity { id, sketch: sketch.clone(), definition: EntityDefinition::Free(c), roles, construction: help.then_some(true), centerline: None, native: None, native_options: NativeOptions::new(), source_settings: NativeOptions::new(), native_ref: None } }
 fn plain(id: FeatureId, name: &str, operation: Op) -> Feature { Feature { id, name: Some(name.to_string()), suppressed: None, definition: FeatureDefinition { operation, assembly: None, refine: None, fuzzy_tolerance: None }, placement: None, component: None, driven_by: None, unstated: None, native_ref: None } }
 fn pick(target: PickTarget) -> Res<Selection<Ordered>> { Ok(Selection { at: Anchor::Input, picks: Picks::Named(Members::new(vec![Picked { target, context: None, native: None, domain: None, witness: None, resolved: None, resolution: None }]).map_err(bad)?), native: None }) }
 fn parameter(id: ParameterId, name: &str, e: Expression, v: f64, angle: bool, position: Option<u32>) -> Res<DesignParameter> {
-    let one = std::num::NonZeroI8::new(1).ok_or_else(|| bad("one is nothing"))?;
+    let one = std::num::NonZeroI8::new(1).ok_or_else(|| bad(word!("The number 1 cannot be written")))?;
     Ok(DesignParameter { id, scope: root()?, owner: None, position, name: cadmpeg_core::text::NonBlankString::new(name), kind: Some(ValueKind::Quantity(if angle { Quantity::ANGLE } else { Quantity::LENGTH })), unit: Some(Unit(vec![UnitFactor { symbol: if angle { UnitSymbol::Deg } else { UnitSymbol::Mm }, power: one }])), definition: ParameterDefinition::Expression(e), value: Some(ParameterValue::Number(real(if angle { v.to_radians() } else { v })?)), display: None, tolerance: None, decimals: None, comment: None, native_options: NativeOptions::new(), source_settings: NativeOptions::new(), native_ref: None })
 }
 

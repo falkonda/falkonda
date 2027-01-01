@@ -7,14 +7,15 @@ use crate::model::{Kind, Link, LinkId, Unit, Val};
 use crate::net::Net;
 use crate::pose::DEG;
 use crate::solve::Stand;
-use crate::words::{Miss, Refusal, cap, some, small, with_unit};
+use crate::words::{Miss, Refusal, some, small, with_unit};
+use ecad_say::{Said, say};
 
 /// How many other starts are tried before a few joints are said not to fit.
 const TRIES: usize = 8;
 
 impl Assembly {
     /// Why the joints do not hold, for those that found out that they do not.
-    pub(crate) fn why_not(&self) -> Refusal { self.clash(&vec![true; self.joints.len() + self.links.len()]).map_or_else(|| crate::words::say("The joints do not hold as they are now."), |c| c.0) }
+    pub(crate) fn why_not(&self) -> Refusal { self.clash(&vec![true; self.joints.len() + self.links.len()]).map_or_else(|| crate::words::say(say!("The joints do not hold as they are now.")), |c| c.0) }
     /// The smallest set of joints and links that cannot hold together, out of those that are `on`: why, and which one came last.
     /// `on` counts joints first and links behind them.
     pub(crate) fn clash(&self, on: &[bool]) -> Option<(Refusal, usize)> {
@@ -97,7 +98,7 @@ impl Assembly {
     fn tell(&self, set: &[usize], last: usize, numbers: bool) -> Refusal {
         let n = self.joints.len();
         let (joints, links): (Vec<usize>, Vec<usize>) = set.iter().partition(|&&i| i < n);
-        let names: Vec<String> = set.iter().map(|&i| if i < n { self.name_of(&self.joints[i]) } else { self.link_name(self.links[i - n].id) }).collect();
+        let names: Vec<Said> = set.iter().map(|&i| if i < n { self.name_of(&self.joints[i]) } else { self.link_name(self.links[i - n].id) }).collect();
         let mut out = Refusal { joints: joints.iter().map(|&i| self.joints[i].id).collect(), links: links.iter().map(|&i| self.links[i - n].id).collect(), ..Refusal::default() };
         if numbers { out.why = self.tell_numbers(&joints, &links.iter().map(|&i| self.links[i - n].id).collect::<Vec<_>>(), &names); return out; }
 
@@ -118,30 +119,30 @@ impl Assembly {
                 }
             }
             if let Some((j, now, end, unit)) = past.first() {
-                out.why = format!("{} would have to go to {} to fit, but its limit is {}.", cap(&self.name_of(j)), with_unit(*now, *unit), with_unit(*end, *unit));
+                out.why = say!("{} would have to go to {} to fit, but its limit is {}.", self.name_of(j).large(), with_unit(*now, *unit), with_unit(*end, *unit));
                 out.miss = Some(match unit { Unit::Mm => Miss { mm: (now - end).abs(), degrees: 0.0 }, Unit::Degrees => Miss { mm: 0.0, degrees: (now - end).abs() } });
                 return out;
             }
         }
         let miss = self.miss_of(&only);
         out.miss = Some(miss);
-        let by = match (miss.mm > 1e-6, miss.degrees > 1e-4) { (true, true) => format!("{} mm and {}°", small(miss.mm), small(miss.degrees)), (false, true) => format!("{}°", small(miss.degrees)), _ => format!("{} mm", small(miss.mm)) };
+        let by = match (miss.mm > 1e-6, miss.degrees > 1e-4) { (true, true) => say!("{} mm and {}°", small(miss.mm), small(miss.degrees)), (false, true) => Said::measure(small(miss.degrees).english().to_owned() + "°"), _ => say!("{} mm", small(miss.mm)) };
         for &i in &joints { for v in &mut free.joints[i].values { v.drive = None; } }
-        let held: Vec<String> = joints.iter().flat_map(|&i| { let j = &self.joints[i]; j.values().iter().zip(j.kind.values()).filter_map(|(v, (u, _))| v.drive.map(|d| format!("{} at {}", self.name_of(j), with_unit(d, *u)))).collect::<Vec<_>>() }).collect();
+        let held: Vec<Said> = joints.iter().flat_map(|&i| { let j = &self.joints[i]; j.values().iter().zip(j.kind.values()).filter_map(|(v, (u, _))| v.drive.map(|d| say!("{} at {}", self.name_of(j), with_unit(d, *u)))).collect::<Vec<_>>() }).collect();
         out.why = if !held.is_empty() && without(&free).is_some() {
-            format!("With {} the parts do not reach each other: they miss by {by}.", some(&held))
+            say!("With {} the parts do not reach each other: they miss by {by}.", some(&held))
         } else if names.len() == 2 {
-            format!("{} and {} cannot hold together: they miss each other by {by}.", cap(&names[0]), names[1])
+            say!("{} and {} cannot hold together: they miss each other by {by}.", names[0].clone().large(), names[1])
         } else {
             let first = set.iter().position(|&i| i == last).unwrap_or(0);
-            let rest: Vec<String> = names.iter().enumerate().filter(|(i, _)| *i != first).map(|(_, n)| n.clone()).collect();
-            if rest.is_empty() { format!("{} cannot hold: its two sides miss each other by {by}.", cap(&names[first])) } else { format!("{} cannot hold together with {}: they miss each other by {by}.", cap(&names[first]), some(&rest)) }
+            let rest: Vec<Said> = names.iter().enumerate().filter(|(i, _)| *i != first).map(|(_, n)| n.clone()).collect();
+            if rest.is_empty() { say!("{} cannot hold: its two sides miss each other by {by}.", names[first].clone().large()) } else { say!("{} cannot hold together with {}: they miss each other by {by}.", names[first].clone().large(), some(&rest)) }
         };
         out
     }
 
     /// Numbers that contradict each other before anything has a place.
-    fn tell_numbers(&self, joints: &[usize], links: &[LinkId], names: &[String]) -> String {
+    fn tell_numbers(&self, joints: &[usize], links: &[LinkId], names: &[Said]) -> Said {
         let unit = |v: Val| self.joint(v.joint).map_or(Unit::Mm, |j| j.kind.values()[v.k as usize].0);
         let end = |v: Val, n: f64| self.value(v).and_then(|x| x.lo.filter(|lo| n < *lo).or(x.hi.filter(|hi| n > *hi)));
         let held = joints.iter().flat_map(|&i| { let j = &self.joints[i]; j.values().iter().enumerate().filter_map(|(k, v)| v.drive.map(|d| (j.id.val(k as u8), d))) }).next();
@@ -150,11 +151,11 @@ impl Assembly {
             let mut ends: Vec<Val> = links.iter().flat_map(|l| l.vals()).collect();
             ends.sort_unstable_by_key(|v| (v.joint, v.k));
             ends.dedup();
-            if links.len() >= ends.len() { return format!("These links lead back to where they began and ask for different numbers: {}.", some(&links.iter().map(|l| self.link_name(l.id)).collect::<Vec<_>>())); }
-            return format!("The limits of these do not go together with the links between them: {}.", some(&joints.iter().map(|&i| self.name_of(&self.joints[i])).collect::<Vec<_>>()));
+            if links.len() >= ends.len() { return say!("These links lead back to where they began and ask for different numbers: {}.", some(&links.iter().map(|l| self.link_name(l.id)).collect::<Vec<_>>())); }
+            return say!("The limits of these do not go together with the links between them: {}.", some(&joints.iter().map(|&i| self.name_of(&self.joints[i])).collect::<Vec<_>>()));
         };
-        let at = format!("{} is held at {}", cap(&self.joint_name(v.joint)), with_unit(d, unit(v)));
-        if let Some(end) = end(v, d) { return format!("{at}, but its limit is {}.", with_unit(end, unit(v))); }
+        let (who, held) = (self.joint_name(v.joint).large(), with_unit(d, unit(v)));
+        if let Some(end) = end(v, d) { return say!("{who} is held at {held}, but its limit is {}.", with_unit(end, unit(v))); }
         // what follows from this one, link by link
         let (mut known, mut i) = (vec![(v, d)], 0);
         while let Some(&(v, n)) = known.get(i) {
@@ -163,12 +164,12 @@ impl Assembly {
                 let (to, n) = if l.from == v { (l.to, l.ratio * n + l.offset) } else if l.to == v { (l.from, (n - l.offset) / l.ratio) } else { continue };
                 if known.iter().any(|k| k.0 == to) { continue; }
                 known.push((to, n));
-                let takes = || format!("{at}, and that takes {} to {}", self.joint_name(to.joint), with_unit(n, unit(to)));
-                if let Some(end) = end(to, n) { return format!("{}, but its limit is {}.", takes(), with_unit(end, unit(to))); }
-                if let Some(d) = self.value(to).and_then(|x| x.drive).filter(|d| (d - n).abs() > 1e-7 * (1.0 + n.abs())) { return format!("{}, but it is held at {}.", takes(), with_unit(d, unit(to))); }
+                let (other, goes) = (self.joint_name(to.joint), with_unit(n, unit(to)));
+                if let Some(end) = end(to, n) { return say!("{who} is held at {held}, and that takes {other} to {goes}, but its limit is {}.", with_unit(end, unit(to))); }
+                if let Some(d) = self.value(to).and_then(|x| x.drive).filter(|d| (d - n).abs() > 1e-7 * (1.0 + n.abs())) { return say!("{who} is held at {held}, and that takes {other} to {goes}, but it is held at {}.", with_unit(d, unit(to))); }
             }
         }
-        format!("These ask for numbers that contradict each other: {}.", some(names))
+        say!("These ask for numbers that contradict each other: {}.", some(names))
     }
     /// By how much these joints miss when they come as near to each other as they can.
     fn miss_of(&self, only: &[bool]) -> Miss {

@@ -1,5 +1,6 @@
 //! A curve that sums describe, as smooth lines that stay within a tenth of a thousandth of a millimetre of it. The sums may have corners,
 //! turn back in a point, run fast here and slow there, or stand still for a while: only the shape counts.
+use ecad_say::Said;
 use super::curve::curve as spans;
 use kern_math::Vec3;
 use kern_script::kernel::{Path, Seg3};
@@ -13,9 +14,9 @@ const FAR: f64 = 1e5;
 
 /// Why a curve cannot be followed, and where.
 #[derive(Clone, Debug, PartialEq)]
-pub enum Lost { Sum(String), Still, Far(f64), Jumps(f64, Vec3), Fine, Stopped }
+pub enum Lost { Sum(Said), Still, Far(f64), Jumps(f64, Vec3), Fine, Stopped }
 
-type At<'a> = dyn Fn(f64) -> Result<Vec3, String> + 'a;
+type At<'a> = dyn Fn(f64) -> Result<Vec3, Said> + 'a;
 
 /// A place on the curve and the `t` that leads there.
 #[derive(Clone, Copy, Debug)]

@@ -115,7 +115,7 @@ fn a_key_is_its_own_name() {
     assert_eq!(key(k), k);
     assert_eq!(key(key(key("a"))), key("a"));
     assert!(key(("a", 1u64)) != key(("a", 2u64)) && key((1u64, 2u64)) != key((2u64, 1u64)) && key((1u64, 0usize)) != 1);
-    let (mut u, _) = ui(row().align(Put::Start).kid(typed("other", "x").w(100.0).h(30.0)).kid(field(Field { text: "20".into(), hint: String::new(), ty: Type::new(15.0), color: Color::NONE, hint_color: Color::NONE, mark: Color::NONE, put: Put::End, change: Some(Rc::new(|t| format!("now {t}"))), enter: Some(Rc::new(|t| format!("take {t}"))), leave: None, cancel: None }).id(k).w(60.0).h(30.0)));
+    let (mut u, _) = ui(row().align(Put::Start).kid(typed("other", "x").w(100.0).h(30.0)).kid(field(Field { text: "20".into(), hint: ecad_say::Said::default(), ty: Type::new(15.0), color: Color::NONE, hint_color: Color::NONE, mark: Color::NONE, put: Put::End, change: Some(Rc::new(|t| format!("now {t}"))), enter: Some(Rc::new(|t| format!("take {t}"))), leave: None, cancel: None }).id(k).w(60.0).h(30.0)));
     u.set_focus(Some(k));
     assert!(u.typing() && u.rect(k).is_some());
     assert_eq!(write(&mut u, "25"), ["now 2", "now 25"]);

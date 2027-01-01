@@ -5,7 +5,7 @@ use common::*;
 use std::time::Duration;
 
 fn said(l: &[Guess]) -> String {
-    let mut l: Vec<&str> = l.iter().map(|g| g.say).collect();
+    let mut l: Vec<&str> = l.iter().map(|g| g.say.english()).collect();
     l.sort();
     l.join(", ")
 }

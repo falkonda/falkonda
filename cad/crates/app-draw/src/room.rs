@@ -63,6 +63,8 @@ impl Room {
         if p.free.first() == Some(&(0, p.b.size())) { *slot = None; }
     }
 
+    /// All pages by their number.
+    pub fn pages(&self) -> impl Iterator<Item = Option<&Buffer>> { self.pages.iter().map(|p| p.as_ref().map(|p| &p.b)) }
     pub fn page_of(&self, s: &Spot) -> Option<&Buffer> { self.pages.get(s.page)?.as_ref().map(|p| &p.b) }
     pub fn slice(&self, s: &Spot) -> Option<BufferSlice<'_>> { Some(self.page_of(s)?.slice(s.at..s.at + s.len)) }
 }

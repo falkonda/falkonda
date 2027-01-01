@@ -1,5 +1,7 @@
 //! What a body is made of, chosen from a list that can be searched, and materials of one's own. A material belongs to a body and has a look
 //! of its own. An appearance lies on top of that: where one hides the look of the material, the sheet says so.
+use app_ui::tongue::shown;
+use ecad_say::{Said, say};
 use crate::app::App;
 use crate::kit::*;
 use crate::num::{How, Info, N};
@@ -29,16 +31,16 @@ pub struct Stock {
 }
 
 /// What each is called elsewhere: by its number, in other countries, and by the names of makers.
-const ALSO: [(&str, &str); 42] = [
-    ("al6061", "aluminum alu alloy 3.3211"), ("al7075", "aluminum alu alloy 3.4365 ergal zicral"), ("al6082", "aluminum alu alloy 3.2315"), ("al5083", "aluminum alu alloy 3.3547 marine"), ("al2024", "aluminum alu alloy dural 3.1355"), ("a380", "aluminum alu alloy adc10 casting"),
-    ("steel", "1.0577 a572 mild structural"), ("s235", "1.0038 a36 st37 mild structural"), ("c45", "1.0503 1045 carbon"), ("42crmo4", "1.7225 4140 alloy heat treated"), ("inox", "1.4301 v2a aisi"), ("316l", "1.4404 v4a aisi marine"), ("430", "1.4016 aisi magnetic"), ("17-4", "1.4542 630 hardened"),
-    ("iron", "gray grey gg25 class 35"), ("gjs400", "nodular spheroidal ggg40"), ("brass", "ms58 c36000 cuzn36pb3"), ("copper", "cu-etp c11000"), ("bronze", "phosphor c51000 cusn5"), ("ti2", "3.7035"), ("ti64", "3.7165 grade 5 tc4"), ("zamak", "zamac casting zp3"), ("in718", "nickel superalloy 2.4668"),
-    ("petg", "filament"), ("pla", "filament"), ("abs", "filament"), ("asa", "filament"), ("pc", "filament"), ("tpu", "filament flexible rubber"), ("pa12", "polyamide sls mjf powder"), ("resin", "sla photopolymer"),
-    ("pom", "delrin hostaform polyoxymethylene"), ("pa6", "polyamide"), ("pcm", "lexan makrolon pc clear"), ("pmma", "plexiglass plexiglas perspex pmma clear"), ("ptfe", "teflon"), ("hdpe", "pe"), ("silicone", "flexible seal"), ("glass", "window soda lime"), ("cfrp", "cfk fiber composite epoxy laminate"), ("plywood", "birch multiplex"), ("fr4", "pcb g10"),
+const ALSO: [(&str, &'static str); 42] = [
+    ("al6061", ecad_say::code("aluminum alu alloy 3.3211")), ("al7075", ecad_say::code("aluminum alu alloy 3.4365 ergal zicral")), ("al6082", ecad_say::code("aluminum alu alloy 3.2315")), ("al5083", ecad_say::code("aluminum alu alloy 3.3547 marine")), ("al2024", ecad_say::code("aluminum alu alloy dural 3.1355")), ("a380", ecad_say::code("aluminum alu alloy adc10 casting")),
+    ("steel", ecad_say::code("1.0577 a572 mild structural")), ("s235", ecad_say::code("1.0038 a36 st37 mild structural")), ("c45", ecad_say::code("1.0503 1045 carbon")), ("42crmo4", ecad_say::code("1.7225 4140 alloy heat treated")), ("inox", ecad_say::code("1.4301 v2a aisi")), ("316l", ecad_say::code("1.4404 v4a aisi marine")), ("430", ecad_say::code("1.4016 aisi magnetic")), ("17-4", ecad_say::code("1.4542 630 hardened")),
+    ("iron", ecad_say::code("gray grey gg25 class 35")), ("gjs400", ecad_say::code("nodular spheroidal ggg40")), ("brass", ecad_say::code("ms58 c36000 cuzn36pb3")), ("copper", ecad_say::code("cu-etp c11000")), ("bronze", ecad_say::code("phosphor c51000 cusn5")), ("ti2", ecad_say::code("3.7035")), ("ti64", ecad_say::code("3.7165 grade 5 tc4")), ("zamak", ecad_say::code("zamac casting zp3")), ("in718", ecad_say::code("nickel superalloy 2.4668")),
+    ("petg", ecad_say::code("filament")), ("pla", ecad_say::code("filament")), ("abs", ecad_say::code("filament")), ("asa", ecad_say::code("filament")), ("pc", ecad_say::code("filament")), ("tpu", ecad_say::code("filament flexible rubber")), ("pa12", ecad_say::code("polyamide sls mjf powder")), ("resin", ecad_say::code("sla photopolymer")),
+    ("pom", ecad_say::code("delrin hostaform polyoxymethylene")), ("pa6", ecad_say::code("polyamide")), ("pcm", ecad_say::code("lexan makrolon pc clear")), ("pmma", ecad_say::code("plexiglass plexiglas perspex pmma clear")), ("ptfe", ecad_say::code("teflon")), ("hdpe", ecad_say::code("pe")), ("silicone", ecad_say::code("flexible seal")), ("glass", ecad_say::code("window soda lime")), ("cfrp", ecad_say::code("cfk fiber composite epoxy laminate")), ("plywood", ecad_say::code("birch multiplex")), ("fr4", ecad_say::code("pcb g10")),
 ];
 /// Every word that was typed is somewhere in what is known of it.
 fn fits(m: &Material, find: &str) -> bool {
-    let all = format!("{} {} {}", m.name, m.group.name(), ALSO.iter().find(|a| a.0 == m.id).map_or("", |a| a.1)).to_lowercase();
+    let all = ecad_say::plain!("{} {} {} {} {}", m.name, shown(&called(m)), m.group.name(), shown(&Said::known(m.group.name())), ALSO.iter().find(|a| a.0 == m.id).map_or("", |a| a.1)).to_lowercase();
     find.to_lowercase().split_whitespace().all(|w| all.contains(w))
 }
 const NUMBERS: [&str; 8] = ["mat density", "mat strength", "mat stiffness", "mat thinning", "mat leads", "mat grows", "mat stores", "mat softens"];
@@ -49,13 +51,20 @@ impl App {
     pub fn open_stock(&mut self, of: Vec<Name>) {
         (self.menu, self.ring, self.sheet) = (None, None, None);
         self.dirty = true;
-        if self.asm().is_some() { self.tell("A material belongs to a part. Open the part to change it, or give the component an appearance here", Some(("Appearance", act(App::open_wear)))); return; }
+        if self.asm().is_some() { self.tell(say!("A material belongs to a part. Open the part to change it, or give the component an appearance here"), Some((say!("Appearance"), act(App::open_wear)))); return; }
         self.close_wear();
         let Some(work) = self.here else { return };
         if self.work().is_none_or(|w| w.drawing() || w.tool.is_some()) { return; }
         (self.stock, self.right) = (Some(Stock { work, of, find: String::new(), edit: None, looks: false }), true);
         self.focus = Some(key("stock-find"));
         self.sized();
+    }
+    /// A digit typed while the materials are open belongs to their search.
+    pub fn stock_digit(&mut self, k: &str) -> bool {
+        if self.tool().is_some() { return false; }
+        let Some(s) = &self.stock else { return false };
+        if s.edit.is_none() && !s.looks { self.insert = Some((key("stock-find"), k.into())); self.dirty = true; }
+        true
     }
     pub fn close_stock(&mut self) -> bool { self.dirty = true; self.stock.take().is_some() }
     /// One step back: from choosing the look to the numbers, from those to the list, from that out.
@@ -95,7 +104,7 @@ impl App {
     fn stock_own(&mut self) {
         let Some(m) = self.stock_now().filter(|m| m.known()) else { return };
         let taken = |n: &str| self.set.materials.iter().any(|l| material(l).name == n);
-        let name = (1..).map(|i| if i == 1 { format!("My {}", m.name) } else { format!("My {} {i}", m.name) }).find(|n| !taken(n)).unwrap_or_default();
+        let name = (1..).map(|i| if i == 1 { ecad_say::plain!("My {}", m.name) } else { ecad_say::plain!("My {} {i}", m.name) }).find(|n| !taken(n)).unwrap_or_default();
         let Some(o) = m.called(&name) else { return };
         self.set.materials.push(o.id.into());
         self.keep_settings();
@@ -120,7 +129,7 @@ impl App {
     pub fn stock_info(&self, k: &str) -> Option<Info> {
         let (m, a) = (self.stock_now()?, amount(k)?);
         let (min, max) = a.range();
-        Some(Info { value: a.of(m), sign: "", kind: if a == Amount::Softens { Kind::Count } else { Kind::Length }, min, max, sum: None, drives: None, name: a.says().0.into() })
+        Some(Info { value: a.of(m), sign: "", kind: if a == Amount::Softens { Kind::Count } else { Kind::Length }, min, max, sum: None, drives: None, name: a.says().0 })
     }
     pub fn stock_number(&mut self, k: &str, v: f64) { if let (Some(m), Some(a)) = (self.stock_now(), amount(k)) { self.stock_swap(m.with(a, v)); } }
     fn stock_look(&mut self, to: Option<Wear>) { if let (Some(m), Some(w)) = (self.stock_now(), to) { self.stock_swap(m.looking(w)); } }
@@ -129,7 +138,7 @@ impl App {
         self.set.materials.retain(|l| l != m.id);
         self.keep_settings();
         if let Some(s) = &mut self.stock { (s.edit, s.looks) = (None, false); }
-        self.tell(&format!("{} is no longer in your list. This part keeps it", m.name), None);
+        self.tell(say!("{} is no longer in your list. This part keeps it", m.name), None);
     }
 }
 fn made(w: &Work, of: &[Name]) -> &'static Material { material(of.first().map_or(&w.part.material, |b| w.part.material_of(*b))) }
@@ -141,7 +150,9 @@ fn ball(t: T, m: &'static Material, side: f32) -> El {
         Wear::Paint(_) => row().size(side, side).justify(Put::Center).kid(row().size(side * 0.78, side * 0.78).round(side * 0.39).fill(swatch(m.id)).rim(1.0, t.edge())),
     }
 }
-fn says(m: &Material) -> String { format!("{} g/cm³, {} {} MPa", fmt(m.density, 2), if m.care == app_doc::tables::Care::Brittle { "breaks at" } else { "holds" }, wide(m.yields)) }
+fn says(m: &Material) -> Said { let (d, y) = (fmt(m.density, 2), wide(m.yields)); if m.care == app_doc::tables::Care::Brittle { say!("{d} g/cm³, breaks at {y} MPa") } else { say!("{d} g/cm³, holds {y} MPa") } }
+/// What it is called: in the language of the window if it is one of the list, or else as the file or somebody named it.
+pub fn called(m: &Material) -> Said { if m.own() { Said::name(m.name) } else { Said::known(m.name) } }
 
 pub fn sheet(v: &V<'_>) -> Option<El> {
     let (a, t) = (v.a, v.t);
@@ -149,12 +160,12 @@ pub fn sheet(v: &V<'_>) -> Option<El> {
     if s.work != w.id { return None; }
     let m = made(w, &s.of);
     if s.edit.is_some() && m.own() { return Some(numbers(v, m, s.looks)); }
-    let what = match &s.of[..] { [] => format!("What {} is made of", w.part.name), [b] => format!("What {} is made of", w.body_name(*b)), l => format!("What these {} bodies are made of", l.len()) };
+    let what = match &s.of[..] { [] => say!("What {} is made of", w.part.name), [b] => say!("What {} is made of", w.body_name(*b)), l => say!("What these {} bodies are made of", l.len()) };
     // the one that is on
     let open = crate::work::open_of(&w.part, &w.shown);
-    let mut on = col().grow(1.0).kid(para(m.name, bold(), t.ink)).kid(para(if m.known() { says(m) } else { "The file does not say it. Until you choose, it has no weight".into() }, small(), t.ink3));
-    if let Some(l) = m.like { on = on.kid(para(format!("Name and weight are those of the file. What it does not say counts like {l}"), small(), t.ink3)); }
-    if !m.known() && s.of.is_empty() && open < w.shown.len() { on = on.kid(para(format!("Goes to the {} without one. The others keep theirs", count(open, "body", "bodies")), small(), t.ink3)); }
+    let mut on = col().grow(1.0).kid(para(called(m), bold(), t.ink)).kid(para(if m.known() { says(m) } else { say!("The file does not say it. Until you choose, it has no weight") }, small(), t.ink3));
+    if let Some(l) = m.like { on = on.kid(para(say!("Name and weight are those of the file. What it does not say counts like {l}", l = Said::known(l)), small(), t.ink3)); }
+    if !m.known() && s.of.is_empty() && open < w.shown.len() { on = on.kid(para(say!("Goes to the {n} body without one. The others keep theirs|Goes to the {n} bodies without one. The others keep theirs", n = open), small(), t.ink3)); }
     let mut e = section(t, true).kid(row().gap(11.0).pads(2.0, 0.0, 6.0, 0.0).kid(ball(t, m, 38.0)).kid(on));
     let bodies: Vec<Name> = w.shown.iter().map(|q| q.solid.id).filter(|b| s.of.is_empty() || s.of.contains(b)).collect();
     // an appearance lies on it: a real finish goes with it, anything else hides what it is made of
@@ -162,41 +173,42 @@ pub fn sheet(v: &V<'_>) -> Option<El> {
     if let Some(first) = worn.first().copied() {
         let on = On::Bodies(bodies.clone());
         let same = worn.iter().all(|w| *w == first);
-        let say = match m.finish(Some(first)) { Some(f) if same => format!("Finish: {f}"), _ if same => format!("Shows as {}", low(&crate::wear::name(first))), _ => "Shows as was chosen for its bodies".into() };
-        e = e.kid(row().min_h(30.0).gap(8.0).justify(Put::Between).kid(line(say, size(14.0), t.ink2)).kid(link(t, "Take it off", act(move |a| a.wear_on(&on, None))).tip("Take it off", "", "It looks like its material again")));
+        let say = match m.finish(Some(first)) { Some(f) if same => say!("Finish: {}", f), _ if same => say!("Shows as {}", low(crate::wear::name(first))), _ => say!("Shows as was chosen for its bodies") };
+        e = e.kid(row().min_h(30.0).gap(8.0).justify(Put::Between).kid(line(say, size(14.0), t.ink2)).kid(link(t, say!("Take it off"), act(move |a| a.wear_on(&on, None))).tip(say!("Take it off"), "", say!("It looks like its material again"))));
     }
-    e = e.kid(row().min_h(30.0).gap(16.0).maybe(m.known().then(|| if m.own() { link(t, "Change it", act(App::stock_edit)) } else { link(t, "Make your own", act(App::stock_own)).tip("Make your own", "", "A copy with a name, numbers and a look that you can change") }))
-        .maybe((a.test().is_none() && !w.shown.is_empty()).then(|| { let of = s.of.clone(); link(t, "Finish or colour", act(move |a| { a.close_stock(); if !of.is_empty() { for (i, b) in of.iter().enumerate() { a.pick(Sel::Body(*b), i > 0); } } else if a.wears().is_none() || !a.work().is_some_and(|w| w.sel.is_empty()) { a.pick_at(None, false); } a.open_wear(); })) })));
+    e = e.kid(row().min_h(30.0).gap(16.0).maybe(m.known().then(|| if m.own() { link(t, say!("Change it"), act(App::stock_edit)) } else { link(t, say!("Make your own"), act(App::stock_own)).tip(say!("Make your own"), "", say!("A copy with a name, numbers and a look that you can change")) }))
+        .maybe((a.test().is_none() && !w.shown.is_empty()).then(|| { let of = s.of.clone(); link(t, say!("Finish or colour"), act(move |a| { a.close_stock(); if !of.is_empty() { for (i, b) in of.iter().enumerate() { a.pick(Sel::Body(*b), i > 0); } } else if a.wears().is_none() || !a.work().is_some_and(|w| w.sel.is_empty()) { a.pick_at(None, false); } a.open_wear(); })) })));
     // the list
     let first = found(a, w, &s.find).into_iter().flat_map(|g| g.1).next();
-    let find = field(Field { text: s.find.clone(), hint: "Search, like 304 or nylon".into(), ty: body(), color: t.ink, hint_color: t.ink3, mark: t.blue_soft, put: Put::Start, change: Some(Rc::new(|s| act(move |a| { if let Some(q) = &mut a.stock { q.find.clone_from(&s); } a.dirty = true; }))), enter: Some(Rc::new(move |_| act(move |a| if let Some(m) = first.filter(|_| a.stock.as_ref().is_some_and(|s| !s.find.is_empty())) { a.stock_put(m); if let Some(s) = &mut a.stock { s.find.clear(); a.focus = Some(key("stock-find")); } a.refill = true; }))), leave: None, cancel: Some(act(|a| { a.stock_escape(); if a.stock.is_some() { a.focus = Some(key("stock-find")); } })) })
+    let find = field(Field { text: s.find.clone(), hint: say!("Search, like 304 or nylon"), ty: body(), color: t.ink, hint_color: t.ink3, mark: t.blue_soft, put: Put::Start, change: Some(Rc::new(|s| act(move |a| { if let Some(q) = &mut a.stock { q.find.clone_from(&s); } a.dirty = true; }))), enter: Some(Rc::new(move |_| act(move |a| if let Some(m) = first.filter(|_| a.stock.as_ref().is_some_and(|s| !s.find.is_empty())) { a.stock_put(m); if let Some(s) = &mut a.stock { s.find.clear(); a.focus = Some(key("stock-find")); } a.refill = true; }))), leave: None, cancel: Some(act(|a| { a.stock_escape(); if a.stock.is_some() { a.focus = Some(key("stock-find")); } })) })
         .id("stock-find").h(34.0).grow(1.0);
     let mut l = section(t, false).kid(row().pads(0.0, 9.0, 0.0, 9.0).margin(8.0, 0.0, 2.0, 0.0).gap(8.0).round(R2).fill(t.field).ring(0.5, t.line).kid(icon("search", 17.0).ink(t.ink3)).kid(find));
     let groups = found(a, w, &s.find);
-    if groups.is_empty() { l = l.kid(para("Nothing in the list is called that. Take the one that is closest, then \"Make your own\".", size(14.0), t.ink3).margin(10.0, 0.0, 0.0, 0.0)); }
+    if groups.is_empty() { l = l.kid(para(say!("Nothing in the list is called that. Take the one that is closest, then \"Make your own\"."), size(14.0), t.ink3).margin(10.0, 0.0, 0.0, 0.0)); }
     for (name, of) in groups {
-        l = l.kid(label(t, name));
+        l = l.kid(label(t, &name));
         for q in of {
             let on = q.id == m.id;
-            let r = row().id((name, q.id)).min_h(42.0).pad(9.0, 3.0).margin(0.0, -9.0, 0.0, -9.0).gap(10.0).round(R2).cursor(Cursor::Hand).click(act(move |a| a.stock_put(q)))
-                .kid(ball(t, q, 26.0)).kid(col().grow(1.0).kid(line(q.name, if on { bold() } else { body() }, if on { t.blue_ink } else { t.ink })).kid(line(says(q), small(), t.ink3))).maybe(on.then(|| icon("check", 18.0).ink(t.blue_ink)));
+            let r = row().id((name.english(), q.id)).min_h(42.0).pad(9.0, 3.0).margin(0.0, -9.0, 0.0, -9.0).gap(10.0).round(R2).cursor(Cursor::Hand).click(act(move |a| a.stock_put(q)))
+                .kid(ball(t, q, 26.0)).kid(col().grow(1.0).kid(line(called(q), if on { bold() } else { body() }, if on { t.blue_ink } else { t.ink })).kid(line(says(q), small(), t.ink3))).maybe(on.then(|| icon("check", 18.0).ink(t.blue_ink)));
             l = l.kid(if on { r.fill(t.blue_soft) } else { r.hover(t.hover).press(t.press) });
         }
     }
-    Some(frame(t, ("stock", false), vec![title(t, None, "Material", Some(para(what, body(), t.ink2))), e, l], Some(done(t))))
+    Some(frame(t, ("stock", false), vec![title(t, None, say!("Material"), Some(para(what, body(), t.ink2))), e, l], Some(done(t))))
 }
-fn done(t: T) -> El { row().kid(btn(t, None, "Done", Look::Main, act(|a| { a.close_stock(); })).grow(1.0)) }
-fn low(s: &str) -> String { let mut c = s.chars(); c.next().map_or(String::new(), |f| f.to_lowercase().chain(c).collect()) }
+fn done(t: T) -> El { row().kid(btn(t, None, say!("Done"), Look::Main, act(|a| { a.close_stock(); })).grow(1.0)) }
+/// In the middle of a sentence. A colour by its number stays as it is.
+fn low(s: Said) -> Said { if s.starts_with("#") { s } else { s.inside() } }
 
 /// The materials below their headings: those of this project and one's own first.
-fn found(a: &App, w: &Work, find: &str) -> Vec<(&'static str, Vec<&'static Material>)> {
+fn found(a: &App, w: &Work, find: &str) -> Vec<(Said, Vec<&'static Material>)> {
     let mut here: Vec<&'static Material> = vec![];
     let mut add = |p: &app_doc::Part| for id in std::iter::once(&p.material).chain(p.bodies.values().map(|l| &l.material)).filter(|m| !m.is_empty()) { let m = material(id); if m.known() && !here.iter().any(|h| h.id == m.id) { here.push(m); } };
     add(&w.part);
     for o in a.works.iter().filter(|o| o.asm.is_none()) { add(&o.part); }
     let own: Vec<&'static Material> = a.set.materials.iter().map(|l| material(l)).filter(|m| m.own()).collect();
-    let mut l = vec![("In use", here), ("Your own", own)];
-    l.extend(Group::ALL.map(|g| (g.name(), MATERIALS.iter().filter(|m| m.group == g).collect())));
+    let mut l = vec![(say!("In use"), here), (say!("Your own"), own)];
+    l.extend(Group::ALL.map(|g| (Said::known(g.name()), MATERIALS.iter().filter(|m| m.group == g).collect())));
     for g in &mut l { g.1.retain(|m| fits(m, find)); }
     // one that is looked for stands there once
     let now = a.stock.as_ref().map(|s| made(w, &s.of).id);
@@ -215,16 +227,16 @@ fn found(a: &App, w: &Work, find: &str) -> Vec<(&'static str, Vec<&'static Mater
 /// The numbers and the look of an own material.
 fn numbers(v: &V<'_>, m: &'static Material, looks: bool) -> El {
     let (a, t) = (v.a, v.t);
-    let name = crate::view::paper::write_in(t, "mat-name", m.name, "Its name", Put::Start, |a, s| { let m = a.stock_now().and_then(|m| m.called(&s)); a.stock_swap(m); });
-    let e = section(t, true).kid(label(t, "Name")).kid(name);
-    let mut e = e.kid(row().min_h(36.0).margin(6.0, 0.0, 0.0, 0.0).gap(8.0).justify(Put::Between).kid(line("Looks like", body(), t.ink2)).kid(select(t, "mat-look", Some(crate::wear::dot(m.look)), &crate::wear::name(m.look), 30.0, move |a, _| { if let Some(s) = &mut a.stock { s.looks = !looks; } a.dirty = true; }).max_w(172.0)));
-    if looks { e = e.kid(surfaces(v, Some(m.look), &Sheet { plain: "", paints: true, fits: None, set: App::stock_look })); }
-    let mut n = section(t, false).kid(head(t, "Numbers"));
+    let name = crate::view::paper::write_in(t, "mat-name", m.name, say!("Its name"), Put::Start, |a, s| { let m = a.stock_now().and_then(|m| m.called(&s)); a.stock_swap(m); });
+    let e = section(t, true).kid(label(t, say!("Name"))).kid(name);
+    let mut e = e.kid(row().min_h(36.0).margin(6.0, 0.0, 0.0, 0.0).gap(8.0).justify(Put::Between).kid(line(say!("Looks like"), body(), t.ink2)).kid(select(t, "mat-look", Some(crate::wear::dot(m.look)), &crate::wear::name(m.look), 30.0, move |a, _| { if let Some(s) = &mut a.stock { s.looks = !looks; } a.dirty = true; }).max_w(172.0)));
+    if looks { e = e.kid(surfaces(v, Some(m.look), &Sheet { plain: ecad_say::Said::default(), paints: true, fits: None, set: App::stock_look })); }
+    let mut n = section(t, false).kid(head(t, say!("Numbers")));
     for (k, a_) in NUMBERS.iter().zip(Amount::ALL) {
         let (name, unit, say) = a_.says();
-        n = n.kid(row().min_h(34.0).gap(10.0).justify(Put::Between).kid(line(name, body(), t.ink2)).kid(row().gap(5.0).kid(a.num(N::Own(k), "panel", How::Plain)).maybe((!unit.is_empty()).then(|| text(unit, body()).ink(t.ink3)))).tip(name, "", say));
+        n = n.kid(row().min_h(34.0).gap(10.0).justify(Put::Between).kid(line(&name, body(), t.ink2)).kid(row().gap(5.0).kid(a.num(N::Own(k), "panel", How::Plain)).maybe((!unit.is_empty()).then(|| text(unit, body()).ink(t.ink3)))).tip(name, "", say));
     }
-    let n = n.kid(para("A change goes into this part and into your list. Other parts keep the numbers they have.", size(14.0), t.ink3).margin(8.0, 0.0, 0.0, 0.0));
-    let more = section(t, false).kid(row().min_h(34.0).gap(16.0).kid(link(t, "Back to the list", act(|a| { if let Some(s) = &mut a.stock { (s.edit, s.looks) = (None, false); } a.dirty = true; }))).kid(link(t, "Take it off your list", act(App::stock_drop))));
-    frame(t, ("stock", true), vec![title(t, None, m.name, Some(para("A material of your own", body(), t.ink2))), e, n, more], Some(done(t)))
+    let n = n.kid(para(say!("A change goes into this part and into your list. Other parts keep the numbers they have."), size(14.0), t.ink3).margin(8.0, 0.0, 0.0, 0.0));
+    let more = section(t, false).kid(row().min_h(34.0).gap(16.0).kid(link(t, say!("Back to the list"), act(|a| { if let Some(s) = &mut a.stock { (s.edit, s.looks) = (None, false); } a.dirty = true; }))).kid(link(t, say!("Take it off your list"), act(App::stock_drop))));
+    frame(t, ("stock", true), vec![title(t, None, called(m), Some(para(say!("A material of your own"), body(), t.ink2))), e, n, more], Some(done(t)))
 }

@@ -167,7 +167,7 @@ fn the_best_side_of_plain_shapes() {
     assert!((l[0].high - 10.0).abs() < 1e-3 && l[0].strong > 0.99 && l[0].name == "On its side", "{:?}", l[0]);
     let up = l.iter().find(|s| s.is(&AS_DRAWN)).unwrap();
     assert!((up.high - 60.0).abs() < 1e-3 && (up.strong - 0.7).abs() < 0.01 && up.weak == "along its length", "{up:?}");
-    assert!(why(&l).contains("strongest along the part"), "{}", why(&l));
+    assert!(why(&l).contains("strongest along the part"), "{:?}", why(&l));
     // the long side lies along the plate
     let p = slice(b.shape(), Some(&laid(b.shape(), &l[0].turn, 0.0, &o)), &o, &w).unwrap();
     assert!((p.hi[0] - p.lo[0] - 60.0).abs() < 1e-3 && (p.lo[0] + p.hi[0] - o.plate[0]).abs() < 1e-6 && p.lo[2].abs() < 1e-6);
@@ -177,7 +177,7 @@ fn the_best_side_of_plain_shapes() {
     let t = Build::default().block([0.0; 3], [10.0, 10.0, 20.0]).block([-15.0, -15.0, 20.0], [25.0, 25.0, 24.0]);
     let l = all(&t);
     assert!(l[0].turn[10] < -0.999 && l[0].support == 0.0 && l[0].name == "Upside down", "{:?}", l[0]);
-    assert!(why(&l).starts_with("Needs no support"), "{}", why(&l));
+    assert!(why(&l).starts_with("Needs no support"), "{:?}", why(&l));
     // a plate stays as it is drawn, though its other side is as good
     let l = all(&Build::default().block([0.0; 3], [60.0, 40.0, 5.0]));
     assert!(l[0].is(&AS_DRAWN) && l[0].name == "Flat on its back" && l[0].weak == "through its thickness", "{:?}", l[0]);

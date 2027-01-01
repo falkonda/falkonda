@@ -110,7 +110,7 @@ fn change(h: &mut Hand) -> (&'static str, Came) {
             match &r {
                 Ok(Added::Holds { .. }) => {}
                 Ok(Added::Follows { by, .. }) => { let r = only(&before, by).add(lone); assert!(matches!(r, Ok(Added::Follows { .. })), "{by:?} do not decide {k:?}: {r:?}\n{}", before.to_text()); }
-                Err(e) => assert!(only(&before, &e.clash).add(lone).is_err(), "{:?} are not in the way of {k:?}: {e}\n{}", e.clash, before.to_text()),
+                Err(e) => assert!(only(&before, &e.clash).add(lone).is_err(), "{:?} are not in the way of {k:?}: {e:?}\n{}", e.clash, before.to_text()),
             }
             ("add", if let Ok(Added::Follows { .. }) = r { Taken } else { came(r, Holds) })
         }
@@ -122,7 +122,7 @@ fn change(h: &mut Hand) -> (&'static str, Came) {
             if let Err(e) = &r {
                 let its = h.s.constraint(k).and_then(|c| c.leader).unwrap_or(k);
                 let l: Vec<ConId> = e.clash.iter().copied().chain([its]).collect();
-                assert!(only(&h.s, &l).set(its, v).is_err(), "{:?} are not in the way of {its} = {v}: {e}\n{}", e.clash, h.s.to_text());
+                assert!(only(&h.s, &l).set(its, v).is_err(), "{:?} are not in the way of {its} = {v}: {e:?}\n{}", e.clash, h.s.to_text());
             }
             ("set", if h.s.constraint(k).is_some_and(|c| c.driven) { came(r, Taken) } else { came(r, Holds) })
         }
@@ -174,7 +174,7 @@ fn look(h: &mut Hand) {
     assert!(st.loose.iter().all(|&e| s.entity(e).is_some()) && st.extra.iter().all(|&k| s.constraint(k).is_some()));
     if let Some(e) = &st.clash {
         assert!(e.clash.iter().all(|&k| s.constraint(k).is_some()) && !e.why.is_empty());
-        assert!(only(&s, &e.clash).state().clash.is_some(), "{:?} do not clash: {e}\n{}", e.clash, s.to_text());
+        assert!(only(&s, &e.clash).state().clash.is_some(), "{:?} do not clash: {e:?}\n{}", e.clash, s.to_text());
     }
     let (r, whole) = (s.regions(), s.off() < 1e-9); // an arc whose ends are not on its circle yet encloses nothing sensible
     let all: Vec<usize> = (0..r.list.len()).filter(|_| h.r.next() < 0.6).collect();
@@ -207,7 +207,7 @@ fn look(h: &mut Hand) {
         for to in [w.amp, -w.amp, 1e9, f64::NAN, 0.0] {
             let (t, went) = f.to(to);
             assert!(went.is_finite() && t.points().iter().all(|p| p.is_finite()));
-            assert!(st.clash.is_some() || wide(t) || t.off() < 1e-6 * reach(t), "{} went {went} of {to}: off by {}\n{}", w.say, t.off(), s.to_text());
+            assert!(st.clash.is_some() || wide(t) || t.off() < 1e-6 * reach(t), "{} went {went} of {to}: off by {}\n{}", w.say.english(), t.off(), s.to_text());
         }
     }
 }
@@ -261,7 +261,7 @@ fn fuzz(seed: u64, sketches: usize) {
             match came {
                 Came::Refused(e) => {
                     n[1] += 1;
-                    assert_eq!(h.s, before, "{what} was refused and changed something: {e}");
+                    assert_eq!(h.s, before, "{what} was refused and changed something: {e:?}");
                     assert!(e.clash.iter().all(|&k| h.s.constraint(k).is_some()), "{what}: {e:?} names what is not there");
                 }
                 Came::Holds => {
@@ -274,7 +274,7 @@ fn fuzz(seed: u64, sketches: usize) {
             assert!(h.s.constraints().iter().all(|c| c.value >= 0.0 && c.value.is_finite() && c.kind.entities().all(|e| h.s.entity(e).is_some()) && c.kind.points().all(|p| h.s.point(p).is_some())), "{what}\n{}", h.s.to_text());
             let text = h.s.to_text();
             let read = Sketch::from_text(&text);
-            assert!(read.as_ref() == Ok(&h.s), "{what}: {}\nbefore\n{}after\n{text}", read.map_or_else(|e| e.why, |_| "it reads back as another one".into()), before.to_text());
+            assert!(read.as_ref() == Ok(&h.s), "{what}: {}\nbefore\n{}after\n{text}", read.map_or_else(|e| String::from(e.why), |_| "it reads back as another one".into()), before.to_text());
             if h.r.next() < 0.1 { look(&mut h); }
             if h.r.next() < 0.15 { drag(&mut h); }
         }

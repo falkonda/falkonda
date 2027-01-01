@@ -1,4 +1,5 @@
 //! Rounds whose radius changes along the edge: which size stands where.
+use ecad_say::say;
 use crate::fault::{Do, Fault, Mend, no};
 use crate::run::{Run, mm};
 use app_doc::steps::{Key, Num, Vary};
@@ -25,14 +26,14 @@ impl Run<'_> {
         let size = |k: Key, n: &Num| -> Do<f64> {
             let x = self.num(n)?;
             if x > 1e-6 { return Ok(x); }
-            Err(Fault::new("The size has to be more than zero").fix(format!("Use {}", mm(1.0)), Mend::Set(At::Step(id, k), 1.0)).into())
+            Err(Fault::new(say!("The size has to be more than zero")).fix(say!("Use {}", mm(1.0)), Mend::Set(At::Step(id, k), 1.0)).into())
         };
         let to = size(Key::new("r2"), &v.to)?;
         let mut by: Vec<[f64; 2]> = vec![];
         for (i, w) in v.by.iter().enumerate() {
             let at = self.num(&w.at)?;
-            if !(at > 1e-6 && at < 100.0 - 1e-6) { return Err(Fault::new("A place between the ends is more than 0 and less than 100 percent").fix("Put it in the middle", Mend::Set(At::Step(id, Key("at", i as u32)), 50.0)).into()); }
-            if by.iter().any(|b| (b[0] - at / 100.0).abs() < 1e-6) { return no(format!("Two radii stand at {} percent", app_doc::sums::number(at))); }
+            if !(at > 1e-6 && at < 100.0 - 1e-6) { return Err(Fault::new(say!("A place between the ends is more than 0 and less than 100 percent")).fix(say!("Put it in the middle"), Mend::Set(At::Step(id, Key("at", i as u32)), 50.0)).into()); }
+            if by.iter().any(|b| (b[0] - at / 100.0).abs() < 1e-6) { return no(say!("Two radii stand at {} percent", app_doc::sums::number(at))); }
             by.push([at / 100.0, size(Key("wide", i as u32), &w.r)?]);
         }
         Ok(widths(r, to, &by, v.soft))

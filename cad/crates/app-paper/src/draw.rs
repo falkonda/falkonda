@@ -1,5 +1,6 @@
 //! From a sheet and the bodies to what is on the paper.
 
+use ecad_say::{Said, plain, say};
 use crate::balloon::{Balloon, RADIUS, balloons};
 use crate::drawing::{Dash, Draw, Drawing, Item, Layer, Tag, Text};
 use crate::figure::{Figure, Ready, Slab};
@@ -78,7 +79,7 @@ impl Sheet {
         let values: Vec<(SizeId, f64)> = ready.iter().map(|r| (r.id, r.value)).collect();
         if self.parts && self.list == 0 {
             let (n, fits) = (Self::rows(all).len(), self.list_room());
-            if n > fits { troubles.push(Trouble { view: None, size: None, table: None, why: format!("The parts list is too long for this sheet: {} parts have no row. Put it on a sheet of its own.", n - fits) }); }
+            if n > fits { troubles.push(Trouble { view: None, size: None, table: None, why: say!("The parts list is too long for this sheet: {n} part has no row. Put it on a sheet of its own.|The parts list is too long for this sheet: {n} parts have no row. Put it on a sheet of its own.", n = n - fits) }); }
         }
         let mut frame = vec![];
         let mut keep = self.frame(all, &values, &mut frame);
@@ -231,10 +232,10 @@ impl Sheet {
     }
 
     /// Puts the text of a size at a place of the paper. It stays there, seen from what it is taken from, until [`Sheet::free_size`].
-    pub fn move_size(&mut self, all: &Solids, id: SizeId, to: Vec2) -> Result<(), String> {
-        let Some(q) = self.get(id) else { return Err("This size is gone.".into()) };
+    pub fn move_size(&mut self, all: &Solids, id: SizeId, to: Vec2) -> Result<(), Said> {
+        let Some(q) = self.get(id) else { return Err(say!("This size is gone.")) };
         let stands = self.stands(all);
-        let s = stands.iter().find(|s| s.id == q.view).ok_or("The view of this size is gone.")?;
+        let s = stands.iter().find(|s| s.id == q.view).ok_or(say!("The view of this size is gone."))?;
         let marks = if self.views[s.no].marks { centres(all, s) } else { vec![] };
         let r = self.ready(all, s, &marks, q)?;
         let at = r.drop(to - r.anchor());
@@ -283,7 +284,7 @@ impl Sheet {
         let own = (s.scale() / sane(self.scale) - 1.0).abs() > 1e-9;
         let mut name = match v.what { What::Section { .. } => section_name(&v.name), _ => v.name.clone() };
         // whoever cuts the sheet has to know how thick it is
-        if v.flat && let Some(t) = s.thick && !name.is_empty() { name = format!("{name}, {} {} thick", self.style().told(t), self.unit.name()); }
+        if v.flat && let Some(t) = s.thick && !name.is_empty() { name = plain!("{name}, {} {} thick", self.style().told(t), self.unit.name()); }
         let k = self.k();
         // the name stands above, and a scale without a name below
         let (t, h, low) = match (name.is_empty(), own) { (true, false) => return vec![], (true, true) => (format!("({})", scale_name(s.scale())), self.letters(), true), (false, false) => (name, 10.0 * self.pen, false), (false, true) => (format!("{name} ({})", scale_name(s.scale())), 10.0 * self.pen, false) };
@@ -337,7 +338,8 @@ impl Sheet {
         Self::rows(all).iter().enumerate().filter_map(|(no, (part, _))| {
             let own = |b: u32| all.all.get(b as usize).is_some_and(|x| x.part == *part);
             let cut = s.flat.cuts.iter().filter(|c| own(c.body)).flat_map(|c| hatch(c, 0, 0, s.scale(), 0.25, &s.field())).max_by(|a, b| a.0.dist(a.1).total_cmp(&b.0.dist(b.1))).map(|(a, b)| (a + b) * 0.5);
-            let seen = || s.flat.lines.iter().filter(|i| i.kind == Kind::Visible && i.of.iter().any(|o| own(match *o { Of::Edge { body, .. } | Of::Outline { body, .. } | Of::Cut { body, .. } => body }))).max_by(|a, b| a.trace.len().total_cmp(&b.trace.len())).map(|i| i.trace.at(0.5));
+            // not a line that it shares with another part, as that points at both
+            let seen = || s.flat.lines.iter().filter(|i| i.kind == Kind::Visible && !i.of.is_empty() && i.of.iter().all(|o| own(match *o { Of::Edge { body, .. } | Of::Outline { body, .. } | Of::Cut { body, .. } => body }))).max_by(|a, b| a.trace.len().total_cmp(&b.trace.len())).map(|i| i.trace.at(0.5));
             // of what stays whole in a section, the middle of the one that shows most
             let long = |b: usize| s.flat.lines.iter().filter(|i| i.kind == Kind::Visible && i.of.iter().any(|o| matches!(*o, Of::Edge { body, .. } | Of::Outline { body, .. } if body as usize == b))).map(|i| i.trace.len()).sum::<f64>();
             let whole = || all.all.iter().enumerate().filter(|(b, x)| x.part == *part && s.flat.stays.get(*b).is_some_and(|s| *s != Stays::Cut)).map(|(b, x)| (long(b), x)).filter(|x| x.0 > 0.0).max_by(|a, b| a.0.total_cmp(&b.0)).map(|x| s.look.at(x.1.bounds.center()));

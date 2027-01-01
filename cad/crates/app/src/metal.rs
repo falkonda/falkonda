@@ -1,5 +1,6 @@
 //! The page that shows a sheet flat: the blank that is cut before anything is bent, with its bend lines, the table of bends, and what a
 //! press or a laser would trip over. The sheet lies on the ground and can be folded up again with a slider.
+use ecad_say::{Said, say};
 use crate::app::App;
 use crate::kit::*;
 use crate::num::{Info, N, doc};
@@ -184,25 +185,25 @@ pub fn cuts_of(b: &Blank) -> Cuts {
     }).collect::<Vec<_>>();
     Cuts { outside: b.rings[..1].iter().map(ring).collect(), holes: b.rings[1..].iter().map(ring).collect(), bends: b.bends.iter().flat_map(|q| q.at.iter().map(|l| (f(l.0), f(l.1), q.up))).collect() }
 }
-pub fn way(up: bool) -> &'static str { if up { "Up" } else { "Down" } }
+pub fn way(up: bool) -> Said { if up { say!("Up") } else { say!("Down") } }
 /// The table of bends for the one at the press.
 fn table(b: &Blank) -> String {
-    let mut s = String::from("Bend,Direction,Angle,Radius inside,Length,Allowance,Deduction,From x,From y,To x,To y\r\n");
+    let mut s = String::from(ecad_say::code("Bend,Direction,Angle,Radius inside,Length,Allowance,Deduction,From x,From y,To x,To y\r\n"));
     for (i, q) in b.bends.iter().enumerate() {
         let (Some(p), Some(l)) = (q.at.first(), q.at.last()) else { continue };
         let n = |v: f64| fmt(v, 3).replace('−', "-").replace('\u{2009}', "");
-        let _ = write!(s, "{},{},{},{},{},{},{},{},{},{},{}\r\n", i + 1, way(q.up), n(q.th.to_degrees()), n(q.r), n(q.long()), n(q.takes), n(q.less), n(p.0.x), n(p.0.y), n(l.1.x), n(l.1.y));
+        let _ = write!(s, "{},{},{},{},{},{},{},{},{},{},{}\r\n", i + 1, way(q.up).english(), n(q.th.to_degrees()), n(q.r), n(q.long()), n(q.takes), n(q.less), n(p.0.x), n(p.0.y), n(l.1.x), n(l.1.y));
     }
     s
 }
 fn grams_of(w: &Work, body: Name, b: &Blank) -> f64 { material(w.part.material_of(body)).grams(b.area * b.metal.t) }
 /// Everything about the flat sheet in words, for a run without a window.
-pub fn report(a: &App) -> Result<String, String> {
-    let (p, w) = (a.laid().ok_or("the flat pattern is not open")?, a.work().ok_or("no part is open")?);
-    let b = match &p.blank { Some(Ok(b)) => b, Some(Err(f)) => return Err(f.why.clone()), None => return Err("it is not ready".into()) };
-    let mut s = format!("{}: {} × {} × {} mm, {} cut length, {}, K factor {}\n", w.body_name(p.body), fmt(b.size.x, 3), fmt(b.size.y, 3), fmt(b.metal.t, 3), format_args!("{} mm", fmt(b.cut(), 1)), a.flat_weight().map_or("no material yet".into(), grams), fmt(b.metal.k, 3));
-    for (i, q) in b.bends.iter().enumerate() { let _ = writeln!(s, "  {}: {} {}°, R{}, {} mm long, takes {} mm, deduction {} mm", i + 1, way(q.up), fmt(q.th.to_degrees(), 2), fmt(q.r, 3), fmt(q.long(), 2), fmt(q.takes, 3), fmt(q.less, 3)); }
-    for c in &p.cares { let _ = writeln!(s, "  ! {}", c.say()); }
+pub fn report(a: &App) -> Result<String, Said> {
+    let (p, w) = (a.laid().ok_or(ecad_say::code("the flat pattern is not open"))?, a.work().ok_or(ecad_say::code("no part is open"))?);
+    let b = match &p.blank { Some(Ok(b)) => b, Some(Err(f)) => return Err(f.why.clone()), None => return Err(ecad_say::code("it is not ready").into()) };
+    let mut s = ecad_say::plain!("{}: {} × {} × {} mm, {} cut length, {}, K factor {}\n", w.body_name(p.body).english(), fmt(b.size.x, 3), fmt(b.size.y, 3), fmt(b.metal.t, 3), format_args!("{} mm", fmt(b.cut(), 1)), a.flat_weight().map_or(Said::same("no material yet"), grams).english(), fmt(b.metal.k, 3));
+    for (i, q) in b.bends.iter().enumerate() { let _ = writeln!(s, "  {}: {} {}°, R{}, {} mm long, takes {} mm, deduction {} mm", i + 1, way(q.up).english(), fmt(q.th.to_degrees(), 2), fmt(q.r, 3), fmt(q.long(), 2), fmt(q.takes, 3), fmt(q.less, 3)); }
+    for c in &p.cares { let _ = writeln!(s, "  ! {}", c.say().english()); }
     Ok(s.trim_end().into())
 }
 
@@ -246,7 +247,7 @@ impl Work {
 impl App {
     pub fn all_sides(&mut self) {
         let l = self.work().map_or(vec![], Work::all_rims);
-        if l.is_empty() { self.tell("There is no flat face of a sheet to be seen", None); return; }
+        if l.is_empty() { self.tell(say!("There is no flat face of a sheet to be seen"), None); return; }
         self.alter_tool(|d| if let Does::Flange(Flange { edges, .. }) | Does::Hem(Hem { edges, .. }) = d { *edges = l; });
     }
     pub fn laid(&self) -> Option<&Page> { self.flat.as_ref().filter(|p| self.here == Some(p.work)) }
@@ -256,8 +257,8 @@ impl App {
         if self.tool().is_some() { self.leave_tool(true); }
         (self.menu, self.ring, self.find, self.sheet, self.export) = (None, None, None, None, None);
         self.dirty = true;
-        if self.work().is_none() { self.tell("Open a part first", None); return; }
-        if self.work().is_some_and(|w| w.asm.is_some()) { self.tell("Open one of its parts first: this lays one part flat at a time", None); return; }
+        if self.work().is_none() { self.tell(say!("Open a part first"), None); return; }
+        if self.work().is_some_and(|w| w.asm.is_some()) { self.tell(say!("Open one of its parts first: this lays one part flat at a time"), None); return; }
         self.show_table(false);
         self.close_picture();
         self.close_paper();
@@ -272,7 +273,7 @@ impl App {
         // the body that is picked, or the first sheet that shows
         let picked = body.or_else(|| w.one().and_then(|p| w.body_of(&p.what)));
         let shows = |b: &Name| !w.part.look(*b).hide;
-        let Some(body) = picked.or_else(|| w.bodies().into_iter().find(|b| shows(b) && w.metal_of(*b).is_some())).or_else(|| w.bodies().into_iter().find(shows)) else { self.tell("There is no sheet to lay flat yet", None); return };
+        let Some(body) = picked.or_else(|| w.bodies().into_iter().find(|b| shows(b) && w.metal_of(*b).is_some())).or_else(|| w.bodies().into_iter().find(shows)) else { self.tell(say!("There is no sheet to lay flat yet"), None); return };
         w.film = None;
         w.cut.open = false;
         w.sel.clear();
@@ -322,7 +323,7 @@ impl App {
         let Some(p) = self.flat.as_mut().filter(|p| self.here == Some(p.work)) else { return false };
         let Some(w) = self.works.iter_mut().find(|w| w.id == p.work) else { return false };
         let Some(i) = w.shown.iter().position(|s| s.solid.id == p.body) else {
-            if w.have == w.no { self.close_flat(); self.tell("The sheet is not there any more", None); }
+            if w.have == w.no { self.close_flat(); self.tell(say!("The sheet is not there any more"), None); }
             return false;
         };
         let body = &w.shown[i].solid;
@@ -331,7 +332,7 @@ impl App {
         let of = (w.shown[i].seen.mesh.id, p.stays, m);
         if p.of.as_ref() != Some(&of) {
             let stays = p.stays.and_then(|f| w.find_face(&f)).filter(|q| q.0 == i).map(|q| q.1);
-            let got = if of.2.t > 0.0 { unfold(&w.shown[i].solid.body, &of.2, stays) } else { Err(Fault::new("This is not a sheet: nowhere are two flat faces behind each other")) };
+            let got = if of.2.t > 0.0 { unfold(&w.shown[i].solid.body, &of.2, stays) } else { Err(Fault::new(say!("This is not a sheet: nowhere are two flat faces behind each other"))) };
             p.cares = got.as_ref().map_or(vec![], |b| b.cares(tightest(material(w.part.material_of(p.body)).group)));
             (p.net, p.frame) = (None, None);
             if let Ok(b) = &got {
@@ -410,7 +411,7 @@ impl App {
                 let Some(Ok(b)) = &p.blank else { return true };
                 let zone = hot.and_then(|h| b.zones.get(h));
                 if p.hand {
-                    if let Some(z) = zone { if z.bend.is_some() { self.tell("A bend cannot stay flat. Click a flat face", None); } else { let i = z.face; self.flat_stays(i); } }
+                    if let Some(z) = zone { if z.bend.is_some() { self.tell(say!("A bend cannot stay flat. Click a flat face"), None); } else { let i = z.face; self.flat_stays(i); } }
                 } else { let bend = zone.and_then(|z| z.bend); self.flat_pick(bend); }
                 true
             }
@@ -461,8 +462,8 @@ impl App {
     pub fn flat_info(&self, k: &str) -> Option<Info> {
         let p = self.laid()?;
         let (value, kind, name) = match (k, &p.strip) {
-            ("flat k", _) => (p.k, Kind::Plain, "K factor"),
-            ("flat strip", Some(s)) => (s.flat, Kind::Length, "Length before bending"), ("flat one", Some(s)) => (s.a, Kind::Length, "First side, outside"), ("flat two", Some(s)) => (s.b, Kind::Length, "Second side, outside"),
+            ("flat k", _) => (p.k, Kind::Plain, say!("K factor")),
+            ("flat strip", Some(s)) => (s.flat, Kind::Length, say!("Length before bending")), ("flat one", Some(s)) => (s.a, Kind::Length, say!("First side, outside")), ("flat two", Some(s)) => (s.b, Kind::Length, say!("Second side, outside")),
             _ => return None,
         };
         Some(Info { value, sign: "", kind, min: 0.0, max: if kind == Kind::Plain { 1.0 } else { 10000.0 }, sum: None, drives: None, name: name.into() })
@@ -486,10 +487,10 @@ impl App {
         let k = (k * 1000.0).round() / 1000.0;
         if let Err(e) = self.set_num(&n, k, true) { self.tell(&e, None); return; }
         if let Some(p) = &mut self.flat { p.strip = None; }
-        self.tell_done(&format!("The K factor is {} now", fmt(k, 3)));
+        self.tell_done(say!("The K factor is {} now", fmt(k, 3)));
     }
     /// A number that would help with what was found, and what to write on the button.
-    pub fn flat_help(&self, c: &Care) -> Option<(String, Act)> {
+    pub fn flat_help(&self, c: &Care) -> Option<(Said, Act)> {
         let (p, w) = (self.laid()?, self.work()?);
         let Some(Ok(b)) = &p.blank else { return None };
         let bend = b.bends.get(c.bend?)?;
@@ -497,37 +498,39 @@ impl App {
         let s = w.shown.iter().find(|s| s.solid.id == p.body)?;
         let own = bend.faces.iter().filter_map(|i| s.solid.faces.get(*i)).find_map(|f| w.part.step(f.step))?;
         let up = |v: f64| (v * 10.0 - 1e-6).ceil() / 10.0;
+        let height = |v: f64| say!("Height {}", fmt(v, 1));
+        let radius = |v: f64| Said::measure(ecad_say::plain!("R{}", fmt(v, 1)));
         let (at, v, say) = match (c.kind, &own.does) {
-            (Trouble::Tight, Does::Flange(Flange { r: Some(_), .. }) | Does::Fold(Fold { r: Some(_), .. })) => (At::Step(own.id, Key::new("r")), up(c.need), "R"),
-            (Trouble::Tight, Does::Plate(_) | Does::Flange(_) | Does::Fold(_)) => (At::Step(w.rule_of(p.body)?, Key::new("r")), up(c.need), "R"),
-            (Trouble::Short, Does::Flange(q)) if (w.vals.num(&q.h).ok()? - c.is).abs() < 0.6 => (At::Step(own.id, Key::new("h")), up(c.need), "Height "),
+            (Trouble::Tight, Does::Flange(Flange { r: Some(_), .. }) | Does::Fold(Fold { r: Some(_), .. })) => (At::Step(own.id, Key::new("r")), up(c.need), radius(up(c.need))),
+            (Trouble::Tight, Does::Plate(_) | Does::Flange(_) | Does::Fold(_)) => (At::Step(w.rule_of(p.body)?, Key::new("r")), up(c.need), radius(up(c.need))),
+            (Trouble::Short, Does::Flange(q)) if (w.vals.num(&q.h).ok()? - c.is).abs() < 0.6 => (At::Step(own.id, Key::new("h")), up(c.need), height(up(c.need))),
             _ => return None,
         };
-        Some((format!("{say}{}", fmt(v, 1)), act(move |a| if let Err(e) = a.edit(|p| p.set_value(&at, v)) { a.tell(&e, None); })))
+        Some((say, act(move |a| if let Err(e) = a.edit(|p| p.set_value(&at, v).map_err(Said::from)) { a.tell(&e, None); })))
     }
 
     // ---- files ----
     fn flat_name(&self, end: &str) -> Option<String> {
         let (p, w) = (self.laid()?, self.work()?);
         let Some(Ok(b)) = &p.blank else { return None };
-        let name = if w.shown.len() > 1 { format!("{} {}", w.part.name, w.body_name(p.body)) } else { w.part.name.clone() };
-        Some(format!("{} flat {}mm.{end}", crate::files::safe(&name), fmt(b.metal.t, 2)))
+        let name = if w.shown.len() > 1 { ecad_say::plain!("{} {}", w.part.name, w.body_name(p.body).english()) } else { w.part.name.clone() };
+        Some(ecad_say::plain!("{} flat {}mm.{end}", crate::files::safe(name), fmt(b.metal.t, 2)))
     }
-    pub fn flat_save(&mut self) { if let Some(n) = self.flat_name("dxf") { crate::dialog::save(self, "Save for the laser", &n, ("DXF", "dxf"), |a, p| a.flat_write(p)); } }
-    pub fn flat_save_table(&mut self) { if let Some(n) = self.flat_name("csv") { crate::dialog::save(self, "Save the bend table", &n, ("Table", "csv"), |a, p| a.flat_write(p)); } }
+    pub fn flat_save(&mut self) { if let Some(n) = self.flat_name("dxf") { crate::dialog::save(self, say!("Save for the laser"), Said::name(n), ("DXF", "dxf"), |a, p| a.flat_write(p)); } }
+    pub fn flat_save_table(&mut self) { if let Some(n) = self.flat_name("csv") { crate::dialog::save(self, say!("Save the bend table"), Said::name(n), (say!("Table"), "csv"), |a, p| a.flat_write(p)); } }
     /// The ending says what is written: a table, or else the drawing.
     pub fn flat_write(&mut self, p: PathBuf) {
-        let Some(Some(Ok(b))) = self.laid().map(|p| &p.blank) else { self.tell("There is no flat pattern to save", None); return };
+        let Some(Some(Ok(b))) = self.laid().map(|p| &p.blank) else { self.tell(say!("There is no flat pattern to save"), None); return };
         let text = if p.extension().is_some_and(|e| e.eq_ignore_ascii_case("csv")) { table(b) } else { cuts_of(b).dxf() };
         let r = app_doc::file::replace(&p, text.as_bytes());
-        self.exported(&p, r.map_err(|e| e.to_string()));
+        self.exported(&p, r);
         self.dirty = true;
     }
     pub fn flat_weight(&self) -> Option<f64> { let (p, w) = (self.laid()?, self.work()?); if let Some(Ok(b)) = &p.blank { Some(grams_of(w, p.body, b)).filter(|g| *g > 0.0) } else { None } }
     /// Where a place of the flat sheet is on the stage while it lies flat.
     pub fn flat_at(&self, p: Point2) -> Option<Vec3> { let q = self.laid()?; let Some(Ok(b)) = &q.blank else { return None }; let [o, x, y, _] = b.home(); Some(q.frame.as_ref()?.to_local(o + x * p.x + y * p.y)) }
     /// The face that stays, in words.
-    pub fn flat_face(&self) -> Option<String> { let (p, w) = (self.laid()?, self.work()?); let Some(Ok(b)) = &p.blank else { return None }; let s = w.shown.iter().find(|s| s.solid.id == p.body)?; Some(crate::about::up(&crate::about::face_name(w, s.solid.faces.get(b.base)?))) }
+    pub fn flat_face(&self) -> Option<Said> { let (p, w) = (self.laid()?, self.work()?); let Some(Ok(b)) = &p.blank else { return None }; let s = w.shown.iter().find(|s| s.solid.id == p.body)?; Some(crate::about::face_name(w, s.solid.faces.get(b.base)?).large()) }
 }
 
 #[cfg(test)]

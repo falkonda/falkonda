@@ -111,13 +111,14 @@ fn solve(m: &mut [[f64; 8]; 7], n: usize) -> Option<[f64; 7]> {
     Some(std::array::from_fn(|i| if i < n { m[i][7] / m[i][i] } else { 0.0 }))
 }
 
-/// The place nearest to `p` that lies on all of these at once, as far as there is one.
+/// The place nearest to `p` that lies on all of these at once, as far as there is one. Where two of them only touch, as a round and the flat
+/// end beside it do, the last digits of the file would move it far along both: it stays where it is then.
 pub fn meet(p: Vec3, on: &[Surf]) -> Vec3 {
     let mut q = p;
     for _ in 0..6 {
         let mut m = [[0.0f64; 8]; 7];
         for s in on { let (f, u) = (s.off(q), s.up(q)); let u = [u.x, u.y, u.z]; for a in 0..3 { for b in 0..3 { m[a][b] += u[a] * u[b]; } m[a][7] -= u[a] * f; } }
-        for (a, r) in m.iter_mut().enumerate().take(3) { r[a] += 1e-9; }
+        for (a, r) in m.iter_mut().enumerate().take(3) { r[a] += 1e-5; }
         let Some(d) = solve(&mut m, 3) else { return p };
         let d = Vec3::new(d[0], d[1], d[2]);
         q = q + d;

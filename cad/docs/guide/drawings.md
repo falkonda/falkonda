@@ -103,3 +103,5 @@ A position or a right angle is measured from another face. Choose **Tolerance**,
 ## Give it away
 
 Send the PDF together with the STEP file: the machine reads the STEP file, a person checks against the drawing. **DXF** saves the sheet for other CAD programs. Click a table and **CSV** saves it for a spreadsheet.
+
+The STEP file can carry the sizes and tolerances itself: **Export**, **Another CAD program or a machine shop**, **Sizes and tolerances**. Measuring machines and other CAD programs then know which face each one is about. Opening such a file puts them back onto a drawing.

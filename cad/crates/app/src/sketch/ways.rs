@@ -1,7 +1,8 @@
 //! What can still move, in sentences. Pointing at one shows it on the drawing, a click holds it with the size or the
 //! rule a person would choose. All of it is looked for on threads of their own, so the hand never waits.
+use ecad_say::{Said, say};
 use super::flat::{ahead, curve, mid};
-use super::rules::{self, Rule, low};
+use super::rules::{self, Rule};
 use super::sizes::words;
 use super::{Session, Thing};
 use crate::app::App;
@@ -12,7 +13,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};
 use std::time::Duration;
 
 /// The numbers beside "Hold it here".
-pub const HELD: [&str; 9] = ["sk way 0", "sk way 1", "sk way 2", "sk way 3", "sk way 4", "sk way 5", "sk way 6", "sk way 7", "sk way 8"];
+pub const HELD: [&str; 9] = [ecad_say::code("sk way 0"), ecad_say::code("sk way 1"), ecad_say::code("sk way 2"), ecad_say::code("sk way 3"), ecad_say::code("sk way 4"), ecad_say::code("sk way 5"), ecad_say::code("sk way 6"), ecad_say::code("sk way 7"), ecad_say::code("sk way 8")];
 
 #[derive(Default)]
 pub struct Ways {
@@ -224,7 +225,7 @@ impl App {
     }
     pub fn hold_way(&mut self, i: usize) {
         let Some(s) = self.session() else { return };
-        let Some(Some(k)) = s.ways.hold(i) else { self.tell("Pull it where it belongs, or give it a size with D", None); return };
+        let Some(Some(k)) = s.ways.hold(i) else { self.tell(say!("Pull it where it belongs, or give it a size with D"), None); return };
         let mut t = s.sk.clone();
         let id = match tidy(&mut t, k) { Ok(a) => a.id(), Err(r) => { self.tell(&r.why, None); return; } };
         self.keep_would();
@@ -235,9 +236,9 @@ impl App {
         let Some(s) = self.session_mut() else { return };
         let Some(c) = s.con(id).cloned() else { return };
         let n = &s.know.names;
-        let text = if k.is_size() { format!("{} is held at {}", rules::long_name(&s.sk, n, &c), words(&c.kind, c.value)) } else {
+        let text = if k.is_size() { say!("{} is held at {}", rules::long_name(&s.sk, n, &c), words(&c.kind, c.value)) } else {
             let who = k.entities().next().map(|e| rules::thing(n, e)).or_else(|| k.points().next().map(|p| rules::spot(n, p))).unwrap_or_default();
-            format!("{who} stays {}", Rule::of(&k).map_or(String::new(), |r| low(r.name())))
+            say!("{who} stays {}", Rule::of(&k).map_or(Said::default(), |r| r.name().inside()))
         };
         if k.is_size() { s.hot = Some(Thing::Con(id)); s.flash = Some(until); }
         self.tell(&text, Self::undo_act());
@@ -255,12 +256,12 @@ impl App {
             move |a: &mut App| {
                 let Some(s) = a.session_mut().filter(|s| s.rev == rev) else { return };
                 s.ways.left = None;
-                if ids.is_empty() { a.tell("Pull them where they belong, or give them a size with D", None); return; }
+                if ids.is_empty() { a.tell(say!("Pull them where they belong, or give them a size with D"), None); return; }
                 s.sel.clear();
                 let n = ids.len();
                 a.commit(t, true);
                 a.show_fresh(ids);
-                a.tell(&format!("{}{}", if n > 1 { format!("{n} dimensions and constraints added.") } else { "1 size added.".into() }, if free > 0 { format!(" {free} can still move.") } else { " Everything stays where it is.".into() }), App::undo_act());
+                a.tell(if n > 1 { say!("{n} dimensions and constraints added.") } else { say!("1 size added.") }.then(if free > 0 { say!("{free} can still move.") } else { say!("Everything stays where it is.") }, " "), App::undo_act());
             }
         });
     }

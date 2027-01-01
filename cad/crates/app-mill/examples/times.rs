@@ -35,6 +35,6 @@ fn main() {
     println!("  the spindle is too weak in {} places", r.heavy.len());
     let w = make(s, &AS_DRAWN, &job, "part", &watch).unwrap();
     lap("all of it as in the app");
-    for q in &w.plan.sides { for o in &q.ops { println!("  {:22} {:22} {:5.1} min", o.id, o.tool.name(), o.secs / 60.0); } }
-    for c in &w.checks { println!("  {}", c.say); }
+    for q in &w.plan.sides { for o in &q.ops { println!("  {:22} {:22} {:5.1} min", o.id, o.tool.name().english(), o.secs / 60.0); } }
+    for c in &w.checks { println!("  {}", c.say.english()); }
 }

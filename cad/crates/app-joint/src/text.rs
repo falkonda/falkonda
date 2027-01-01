@@ -1,5 +1,6 @@
 //! An assembly as text, unchanged after a round trip.
 
+use ecad_say::{Said, say};
 use crate::assembly::{Assembly, check_place};
 use crate::law::Law;
 use crate::model::*;
@@ -27,7 +28,7 @@ fn kind_name(k: &Kind) -> &'static str { KINDS[match k { Kind::Rigid => 0, Kind:
 impl Assembly {
     /// Writes everything down, one thing in each line. Reading it back gives the same assembly to the last digit.
     pub fn to_text(&self) -> String {
-        let mut o = format!("assembly {} last {}\n", if self.links.iter().all(|l| !l.is_new()) { 1 } else { VERSION }, self.n);
+        let mut o = ecad_say::plain!("assembly {} last {}\n", if self.links.iter().all(|l| !l.is_new()) { 1 } else { VERSION }, self.n);
         for c in &self.comps {
             let _ = write!(o, "{} {}", c.id, quote(&c.name));
             if let Some(h) = c.holder { let _ = write!(o, " in {h}"); }
@@ -73,40 +74,40 @@ impl Assembly {
     pub fn from_text(text: &str) -> Result<Self, Refusal> {
         let text = text.strip_prefix('\u{feff}').unwrap_or(text);
         let mut lines = text.lines().enumerate().map(|(i, l)| (i + 1, l.trim())).filter(|(_, l)| !l.is_empty());
-        let Some((n, head)) = lines.next() else { return Err(say("This assembly is empty: not even its first line is there.")) };
+        let Some((n, head)) = lines.next() else { return Err(say(say!("This assembly is empty: not even its first line is there."))) };
         let mut w = Line::new(n, head);
-        if w.word() != Some("assembly") { return Err(say("This is not the text of an assembly.")); }
-        if w.count()? > VERSION { return Err(say("This assembly was saved by a newer version, which writes things this one does not know.")); }
+        if w.word() != Some("assembly") { return Err(say(say!("This is not the text of an assembly."))); }
+        if w.count()? > VERSION { return Err(say(say!("This assembly was saved by a newer version, which writes things this one does not know."))); }
         w.expect("last")?;
         let mut a = Self::new();
         a.n = w.count()?;
         w.done()?;
         let (mut last, mut done) = (0, false);
         for (n, line) in lines {
-            if done { return Err(bad(n, "something comes after its end")); }
+            if done { return Err(bad(n, say!("something comes after its end"))); }
             let mut w = Line::new(n, line);
             let first = w.word().unwrap_or("");
             if first == "end" { w.done()?; done = true; continue; }
-            if first == "open" { let id: CompId = w.id()?; if a.component(id).is_none() { return Err(bad(n, "it opens a component that is not there")); } a.inside = Some(id); w.done()?; continue; }
+            if first == "open" { let id: CompId = w.id()?; if a.component(id).is_none() { return Err(bad(n, say!("it opens a component that is not there"))); } a.inside = Some(id); w.done()?; continue; }
             let number = first.get(1..).and_then(|d| d.parse::<u32>().ok()).unwrap_or(0);
-            if number == 0 { return Err(bad(n, "nobody knows what it is")); }
-            if number > a.n { return Err(bad(n, "its number is above the last one")); }
-            if number <= last && first.starts_with('c') && a.joints.is_empty() || a.has(number) { return Err(bad(n, "its number is not in order")); }
+            if number == 0 { return Err(bad(n, say!("nobody knows what it is"))); }
+            if number > a.n { return Err(bad(n, say!("its number is above the last one"))); }
+            if number <= last && first.starts_with('c') && a.joints.is_empty() || a.has(number) { return Err(bad(n, say!("its number is not in order"))); }
             match first.as_bytes()[0] {
-                b'c' => { if !a.joints.is_empty() || !a.links.is_empty() { return Err(bad(n, "components come first")); } let c = w.component(CompId(number))?; a.comps.push(c); last = number; }
-                b'j' => { if a.joints.last().is_some_and(|j| j.id.0 >= number) || !a.links.is_empty() { return Err(bad(n, "its number is not in order")); } let j = w.joint(JointId(number), &a)?; a.joints.push(j); }
-                b'l' => { if a.links.last().is_some_and(|l| l.id.0 >= number) { return Err(bad(n, "its number is not in order")); } let l = w.link(LinkId(number), &a)?; a.links.push(l); }
-                _ => return Err(bad(n, "nobody knows what it is")),
+                b'c' => { if !a.joints.is_empty() || !a.links.is_empty() { return Err(bad(n, say!("components come first"))); } let c = w.component(CompId(number))?; a.comps.push(c); last = number; }
+                b'j' => { if a.joints.last().is_some_and(|j| j.id.0 >= number) || !a.links.is_empty() { return Err(bad(n, say!("its number is not in order"))); } let j = w.joint(JointId(number), &a)?; a.joints.push(j); }
+                b'l' => { if a.links.last().is_some_and(|l| l.id.0 >= number) { return Err(bad(n, say!("its number is not in order"))); } let l = w.link(LinkId(number), &a)?; a.links.push(l); }
+                _ => return Err(bad(n, say!("nobody knows what it is"))),
             }
         }
-        if !done { return Err(say("The end of this assembly is missing.")); }
+        if !done { return Err(say(say!("The end of this assembly is missing."))); }
         // holders may come later than what they hold, but nothing may hold itself
         for c in &a.comps {
             let (mut up, mut steps) = (c.holder, 0);
             while let Some(h) = up {
-                let Some(h) = a.component(h) else { return Err(say(format!("In this assembly “{}” is held by a component that is not there.", c.name))) };
+                let Some(h) = a.component(h) else { return Err(say(say!("In this assembly “{}” is held by a component that is not there.", c.name))) };
                 steps += 1;
-                if steps > a.comps.len() { return Err(say(format!("In this assembly “{}” is held by itself.", c.name))); }
+                if steps > a.comps.len() { return Err(say(say!("In this assembly “{}” is held by itself.", c.name))); }
                 up = h.holder;
             }
         }
@@ -118,27 +119,27 @@ impl Assembly {
 fn taken(t: &Taken) -> String {
     match t {
         Taken::Unknown => String::new(),
-        Taken::Hole { d } => format!(" hole {}", exact(*d)),
-        Taken::Shaft { d } => format!(" shaft {}", exact(*d)),
+        Taken::Hole { d } => ecad_say::plain!(" hole {}", exact(*d)),
+        Taken::Shaft { d } => ecad_say::plain!(" shaft {}", exact(*d)),
         Taken::Flat => " face".into(),
         Taken::Edge => " edge".into(),
         Taken::Point => " point".into(),
-        Taken::Ball { d } => format!(" round {}", exact(*d)),
-        Taken::Socket { d } => format!(" socket {}", exact(*d)),
-        Taken::Slot { width, length } => format!(" slot {} {}", exact(*width), exact(*length)),
+        Taken::Ball { d } => ecad_say::plain!(" round {}", exact(*d)),
+        Taken::Socket { d } => ecad_say::plain!(" socket {}", exact(*d)),
+        Taken::Slot { width, length } => ecad_say::plain!(" slot {} {}", exact(*width), exact(*length)),
         Taken::Thread { d, pitch, inner } => format!(" {} {} {}", if *inner { "nut" } else { "thread" }, exact(*d), exact(*pitch)),
-        Taken::Bolts { circle, n } => format!(" bolts {} {n}", exact(*circle)),
+        Taken::Bolts { circle, n } => ecad_say::plain!(" bolts {} {n}", exact(*circle)),
     }
 }
 
-fn bad(line: usize, why: &str) -> Refusal { say(format!("Line {line} of this assembly is damaged: {why}.")) }
+fn bad(line: usize, why: Said) -> Refusal { say(say!("Line {line} of this assembly is damaged: {why}").sentence()) }
 
 /// One line, read word by word.
 struct Line<'a> { n: usize, rest: &'a str }
 
 impl<'a> Line<'a> {
     fn new(n: usize, rest: &'a str) -> Self { Self { n, rest } }
-    fn bad<T>(&self, why: &str) -> Result<T, Refusal> { Err(bad(self.n, why)) }
+    fn bad<T>(&self, why: Said) -> Result<T, Refusal> { Err(bad(self.n, why)) }
     fn word(&mut self) -> Option<&'a str> {
         let r = self.rest.trim_start();
         if r.is_empty() { return None; }
@@ -148,29 +149,29 @@ impl<'a> Line<'a> {
     }
     /// Takes this word if it comes next.
     fn flag(&mut self, w: &str) -> bool { let was = self.rest; if self.word() == Some(w) { true } else { self.rest = was; false } }
-    fn expect(&mut self, w: &str) -> Result<(), Refusal> { if self.flag(w) { Ok(()) } else { self.bad(&format!("“{w}” is missing")) } }
+    fn expect(&mut self, w: &str) -> Result<(), Refusal> { if self.flag(w) { Ok(()) } else { self.bad(say!("“{w}” is missing")) } }
     fn number(&mut self) -> Result<f64, Refusal> {
-        let Some(w) = self.word() else { return self.bad("a number is missing") };
-        match w.parse::<f64>() { Ok(v) if v.is_finite() && v.abs() <= 1e18 => Ok(v), Ok(_) => self.bad("a number is much too large"), Err(_) => self.bad(&format!("“{}” is no number", w.chars().take(20).collect::<String>())) }
+        let Some(w) = self.word() else { return self.bad(say!("a number is missing")) };
+        match w.parse::<f64>() { Ok(v) if v.is_finite() && v.abs() <= 1e18 => Ok(v), Ok(_) => self.bad(say!("a number is much too large")), Err(_) => self.bad(say!("“{}” is no number", w.chars().take(20).collect::<String>())) }
     }
-    fn count(&mut self) -> Result<u32, Refusal> { match self.word().map(str::parse) { Some(Ok(v)) => Ok(v), _ => self.bad("a count is missing") } }
+    fn count(&mut self) -> Result<u32, Refusal> { match self.word().map(str::parse) { Some(Ok(v)) => Ok(v), _ => self.bad(say!("a count is missing")) } }
     fn three(&mut self) -> Result<Vec3, Refusal> { Ok(Vec3::new(self.number()?, self.number()?, self.number()?)) }
-    fn id<T: std::str::FromStr>(&mut self) -> Result<T, Refusal> { match self.word().map(str::parse) { Some(Ok(v)) => Ok(v), _ => self.bad("the name of something else in it is missing") } }
+    fn id<T: std::str::FromStr>(&mut self) -> Result<T, Refusal> { match self.word().map(str::parse) { Some(Ok(v)) => Ok(v), _ => self.bad(say!("the name of something else in it is missing")) } }
     fn quoted(&mut self) -> Result<String, Refusal> {
-        let Some(r) = self.rest.trim_start().strip_prefix('"') else { return self.bad("a name is missing") };
+        let Some(r) = self.rest.trim_start().strip_prefix('"') else { return self.bad(say!("a name is missing")) };
         let (mut o, mut c) = (String::new(), r.char_indices());
         while let Some((i, ch)) = c.next() {
             match ch {
                 '"' => { self.rest = &r[i + 1..]; return Ok(o); }
-                '\\' => match c.next() { Some((_, 'n')) => o.push('\n'), Some((_, 'r')) => o.push('\r'), Some((_, q @ ('"' | '\\'))) => o.push(q), _ => return self.bad("a name in it is written wrongly") },
+                '\\' => match c.next() { Some((_, 'n')) => o.push('\n'), Some((_, 'r')) => o.push('\r'), Some((_, q @ ('"' | '\\'))) => o.push(q), _ => return self.bad(say!("a name in it is written wrongly")) },
                 ch => o.push(ch),
             }
         }
-        self.bad("a name in it does not end")
+        self.bad(say!("a name in it does not end"))
     }
-    fn done(&mut self) -> Result<(), Refusal> { match self.word() { None => Ok(()), Some(w) => self.bad(&format!("“{}” does not belong there", w.chars().take(20).collect::<String>())) } }
+    fn done(&mut self) -> Result<(), Refusal> { match self.word() { None => Ok(()), Some(w) => self.bad(say!("“{}” does not belong there", w.chars().take(20).collect::<String>())) } }
     /// What the program itself refuses, with the line.
-    fn sane(&self, r: Result<(), Refusal>) -> Result<(), Refusal> { r.map_err(|r| { let w = r.why.trim_end_matches('.').to_string(); bad(self.n, &w) }) }
+    fn sane(&self, r: Result<(), Refusal>) -> Result<(), Refusal> { r.map_err(|r| bad(self.n, r.why)) }
 
     fn component(&mut self, id: CompId) -> Result<Component, Refusal> {
         let name = self.quoted()?;
@@ -187,7 +188,7 @@ impl<'a> Line<'a> {
     fn connector(&mut self, a: &Assembly) -> Result<Connector, Refusal> {
         self.expect("on")?;
         let on: CompId = self.id()?;
-        if on != CompId::GROUND && a.component(on).is_none() { return self.bad("it is on a component that is not there"); }
+        if on != CompId::GROUND && a.component(on).is_none() { return self.bad(say!("it is on a component that is not there")); }
         let at = self.three()?;
         self.expect("z")?;
         let z = self.three()?;
@@ -209,11 +210,11 @@ impl<'a> Line<'a> {
     }
     fn joint(&mut self, id: JointId, a: &Assembly) -> Result<Joint, Refusal> {
         let word = self.word().unwrap_or("");
-        let Some(k) = KINDS.iter().position(|k| *k == word) else { return self.bad("this kind of joint is unknown") };
+        let Some(k) = KINDS.iter().position(|k| *k == word) else { return self.bad(say!("this kind of joint is unknown")) };
         let name = self.quoted()?;
         let kind = match k { 0 => Kind::Rigid, 1 => Kind::Turning, 2 => Kind::Sliding, 3 => Kind::Cylinder, 4 => Kind::Flat, 5 => Kind::Ball, 6 => { self.expect("pitch")?; Kind::Screw { pitch: self.number()? } } _ => Kind::Slot };
         let (p, q) = (self.connector(a)?, self.connector(a)?);
-        if p.on == q.on { return self.bad("both its sides are on the same component"); }
+        if p.on == q.on { return self.bad(say!("both its sides are on the same component")); }
         let flip = self.flag("flip");
         let offset = if self.flag("offset") { self.number()? } else { 0.0 };
         let start = if self.flag("start") { self.number()? } else { 0.0 };
@@ -235,7 +236,7 @@ impl<'a> Line<'a> {
             let joint: JointId = self.id()?;
             let k = self.count()?;
             let v = Val { joint, k: k.min(9) as u8 };
-            if a.value(v).is_none() { return self.bad("it links a number that is not there"); }
+            if a.value(v).is_none() { return self.bad(say!("it links a number that is not there")); }
             Ok(v)
         };
         let (from, to) = (end("from")?, end("to")?);
@@ -255,14 +256,14 @@ impl<'a> Line<'a> {
         if self.flag("rack") { how = How::Rack { turn: self.number()? }; }
         if self.flag("cam") {
             let n = self.count()?;
-            if n > 100_000 { return self.bad("its cam has too many values"); }
+            if n > 100_000 { return self.bad(say!("its cam has too many values")); }
             let at = (0..n).map(|_| self.number()).collect::<Result<Vec<_>, _>>()?;
-            let Some(law) = Law::new(at) else { return self.bad("its cam makes no sense") };
+            let Some(law) = Law::new(at) else { return self.bad(say!("its cam makes no sense")) };
             how = How::Cam(law);
         }
         let on = !self.flag("off");
         self.done()?;
-        let l = a.linked(id, Couple { from, to, ratio, offset: Some(offset), how, with, name }).or_else(|_| self.bad("this link makes no sense"))?;
+        let l = a.linked(id, Couple { from, to, ratio, offset: Some(offset), how, with, name }).or_else(|_| self.bad(say!("this link makes no sense")))?;
         Ok(Link { on, ..l })
     }
 }

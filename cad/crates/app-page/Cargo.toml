@@ -1,0 +1,23 @@
+[package]
+name = "app-page"
+description = "One file that shows parts and assemblies in any browser, without network: what goes into it, and the program inside of it."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+# The program in the page is this same crate, built for the browser: `cargo run -p app-page --example build`.
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[dependencies]
+app-joint = { path = "../app-joint" }
+app-stage = { path = "../app-stage" }
+kern-math.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+miniz_oxide = "0.8"
+sha2 = "0.10"

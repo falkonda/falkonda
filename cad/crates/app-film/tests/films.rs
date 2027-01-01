@@ -221,14 +221,14 @@ fn words_change_an_open_part() {
         let mut s = app_film::Studio::over(pic, &pic.reel.scenes);
         let r = Runner::new(kern_occt::Occt).run_in(&mut s, &format!("{BOX}{line}"), &Options::default());
         if !r.ok() { return Err(r.errors[0].msg.clone()); }
-        s.change(&holds, &shown).map_err(|e| e.0)
+        s.change(&holds, &shown).map_err(|e| e.0.into())
     };
     let a = say(&Pic::default(), "look(lid,\"brass\")").unwrap();
-    assert_eq!((a.pic.bodies.get(&shown[1]).map(|c| c.skin), a.pic.film, a.scene, &*a.say), (Some(Skin::Brass), 0, false, "lid: brass"));
+    assert_eq!((a.pic.bodies.get(&shown[1]).map(|c| c.skin), a.pic.film, a.scene, a.say.english()), (Some(Skin::Brass), 0, false, "lid: brass"));
     let b = say(&a.pic, "scene(2,view=\"low\")").unwrap();
     let c = say(&b.pic, "scene(3,apart=1)").unwrap();
     let d = say(&c.pic, "animate(lid,z=20)").unwrap();
-    assert_eq!((d.pic.reel.scenes.len(), d.pic.reel.scenes[1].moves[0].body, d.pic.film, &*d.say), (2, shown[1], 6, "It moves in scene 2"));
+    assert_eq!((d.pic.reel.scenes.len(), d.pic.reel.scenes[1].moves[0].body, d.pic.film, d.say.english()), (2, shown[1], 6, "It moves in scene 2"));
     assert_eq!((c.pic.reel.scenes[1].cut, c.pic.reel.scenes[1].from), (Cut::On, b.pic.reel.scenes[0].to));
     // bodies and a file may be said, but need not be
     assert_eq!(say(&d.pic, "film([b,lid],\"x.mp4\")").unwrap().pic.reel, d.pic.reel);

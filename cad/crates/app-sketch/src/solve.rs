@@ -14,7 +14,7 @@ use std::f64::consts::TAU;
 pub fn closed(sweep: f64) -> bool { !(1e-9..TAU - 1e-9).contains(&sweep) }
 
 /// What [`System::shrunk`] says of a copy that would get points.
-pub const TIGHT: &str = "offset curve";
+pub const TIGHT: &str = ecad_say::code("offset curve");
 
 /// What came of solving.
 #[derive(Clone, Copy, Debug, PartialEq)]

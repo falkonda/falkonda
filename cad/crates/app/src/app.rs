@@ -1,5 +1,6 @@
 //! The program: what is open, what is going on, and everything that a click or a key does.
 //! It knows no window. Whoever shows it gives it clicks, keys and the time, and draws what `view` returns.
+use ecad_say::{Said, say};
 use std::sync::Arc;
 use crate::kit::*;
 use crate::num::{Live, N, Typing, place};
@@ -17,9 +18,9 @@ use std::path::PathBuf;
 use std::rc::Rc;
 
 pub struct Menu { pub to: To, pub side: Side, pub list: Vec<Entry>, /** What it was opened from is shown pressed. */ pub of: u64 }
-pub struct Say { pub text: String, pub act: Option<(&'static str, Act)>, pub until: f64, /** What it offers has no sense any more. */ pub over: Option<Rc<dyn Fn(&App) -> bool>> }
+pub struct Say { pub text: Said, pub act: Option<(Said, Act)>, pub until: f64, /** What it offers has no sense any more. */ pub over: Option<Rc<dyn Fn(&App) -> bool>> }
 #[derive(Clone, PartialEq, Eq, Debug)]
-pub enum Named { Part, /** Of an assembly, by number. */ Comp(u32), Joint(u32), Link(u32), Pose(usize), Cable(u32), /** Of a cable: its place among them. */ Wire(u32, usize), /** A load case. */ Case(u32), Step(u32), Body(names::Body), Param(String), Variant(usize), /** A project on the shelf; none for a new one that waits for its name. */ Project(Option<PathBuf>) }
+pub enum Named { Part, /** Of an assembly, by number. */ Comp(u32), Joint(u32), Link(u32), /** A pattern of components. */ Many(u32), Pose(usize), /** A variant of an assembly. */ Setup(u32), Cable(u32), /** Of a cable: its place among them. */ Wire(u32, usize), /** A load case. */ Case(u32), Step(u32), Body(names::Body), Param(String), Variant(usize), /** A project on the shelf; none for a new one that waits for its name. */ Project(Option<PathBuf>) }
 /// A name that is being typed where it stands.
 pub struct Naming { pub what: Named, pub first: String, pub now: String, /** A new number, whose value is asked for next. */ pub fresh: bool }
 pub enum Sheet { Settings(&'static str), /** What a person tells us about the program. */ Tells, /** The guides, step by step. */ Guide, Keys, Tools, Export, /** How far a file of another program is. */ Coming, /** What became of its steps. */ Came, /** A new version of the program is ready. It hangs from the sign in the bar. */ Ready, /** A question that has to be answered. */ Ask(Ask) }
@@ -28,9 +29,9 @@ pub enum Sheet { Settings(&'static str), /** What a person tells us about the pr
 pub struct KeyPage {
     pub sketch: bool, pub shift: bool, pub cur: Option<String>, pub over: Option<String>,
     /// The tool that looks for another key, and the key it is on. And what was changed last.
-    pub moving: Option<(String, String)>, pub news: Option<String>,
+    pub moving: Option<(String, String)>, pub news: Option<Said>,
 }
-pub struct Ask { pub title: String, pub text: String, /** The last one is the usual answer. */ pub ways: Vec<(String, Look, Act)> }
+pub struct Ask { pub title: Said, pub text: Said, /** The last one is the usual answer. */ pub ways: Vec<(Said, Look, Act)> }
 
 /// What the window has to do for the program.
 #[derive(Clone, Debug, PartialEq)]
@@ -49,7 +50,7 @@ pub struct App {
     pub works: Vec<Work>, pub tabs: Vec<u32>, pub here: Option<u32>,
     pub file: crate::files::Kept,
     /// Tabs that another program draws.
-    pub guests: crate::guest::Guests, pub renews: crate::renew::Renews, pub tells: crate::tells::Tells,
+    pub guests: crate::guest::Guests, pub renews: crate::renew::Renews, pub tells: crate::tells::Tells, pub counts: crate::counts::Page,
     pub live: Option<Live>, pub typing: Option<Typing>, pub naming: Option<Naming>,
     pub menu: Option<Menu>, pub sheet: Option<Sheet>, pub say: Option<Say>, pub find: Option<crate::find::Find>, pub tip: Option<(Tip, u64)>,
     pub ring: Option<Pt>,
@@ -79,7 +80,7 @@ pub struct App {
     pub mods: Mods,
     pub step_drag: Option<crate::view::left::StepDrag>,
     /// A component that is dragged in the list of an assembly, and the shapes that assemblies are made of.
-    pub comp_drag: Option<crate::asm::left::CompDrag>, pub shapes: crate::asm::act::Shapes,
+    pub comp_drag: Option<crate::asm::left::CompDrag>, pub shapes: crate::asm::act::Shapes, pub list: crate::asm::left::Sight,
     /// Where the pointer is, wherever that is.
     pub pointer: Pt,
     /// What is typed above the list of all tools.
@@ -112,7 +113,7 @@ pub struct App {
     /// The file dialog of the desktop is open.
     pub asking: bool,
     /// A drawing from a file that waits for the sketch it goes into, and whether all of it should come into view.
-    pub sheet_in: Option<crate::sketch::bring::Sheet>, pub fit_soon: bool, /** What came as triangles. */ pub meshes: crate::mesh::Held,
+    pub sheet_in: Option<crate::sketch::bring::Sheet>, pub fit_soon: bool, /** What came as triangles. */ pub meshes: crate::mesh::Held, /** What is known of the meshes that show. */ pub nets: crate::nets::Nets,
     /// The steps show as a script, and what is typed below it.
     pub script: bool, pub typed: crate::script::Typed,
     /// The page for pictures, and a picture on its way into a file.
@@ -120,7 +121,7 @@ pub struct App {
     /// The page for workshop drawings.
     pub paper: Option<crate::paper::Page>,
     /// Pixels of the screen for one unit of the window, and how fine a picture gets by itself.
-    pub dots: f32, /** The sheet of appearances is open, for this tab. */ pub wearing: Option<u32>, /** The sheet of materials, while it is open. */ pub stock: Option<crate::stock::Stock>, /** The sheet of standard parts, while it is open. */ pub norms: Option<crate::norms::Norms>, /** The sheet that screws an assembly together, while it is open. */ pub fasten: Option<crate::fasten::Fasten>, /** The balls on it are with the graphics card. */ pub balls: bool, pub pic_most: u32, /** For tests: a picture with few points, and no small ones. */ pub pic_rough: bool,
+    pub dots: f32, /** The sheet of appearances is open, for this tab. */ pub wearing: Option<u32>, /** The sheet of materials, while it is open. */ pub stock: Option<crate::stock::Stock>, /** The sheet of standard parts, while it is open. */ pub norms: Option<crate::norms::Norms>, /** The sheet that screws an assembly together, while it is open. */ pub remarks: Option<crate::remark::Remarks>, pub fasten: Option<crate::fasten::Fasten>, /** The cut list, while it is open. */ pub cuts: Option<crate::bars::Cuts>, /** The balls on it are with the graphics card. */ pub balls: bool, pub pic_most: u32, /** For tests: a picture with few points, and no small ones. */ pub pic_rough: bool,
 }
 
 /// The parts of the window that never move.
@@ -136,8 +137,9 @@ impl App {
         kern_occt::set_threads(set.threads());
         let moved = [crate::keys::Moved::of(&set.keys, false), crate::keys::Moved::of(&set.keys, true), crate::keys::Moved::default()];
         Self {
-            tells: Default::default(),
-            wearing: None, stock: None, norms: None, fasten: None, balls: false, t, set, homes, size: pt(1600.0, 940.0), clock: 0.0, works: vec![], tabs: vec![], here: None, file: Default::default(), guests: Default::default(), renews: Default::default(), live: None, typing: None, naming: None, menu: None, sheet: None, say: None, find: None, tip: None, ring: None,
+            tells: Default::default(), counts: Default::default(),
+            wearing: None, nets: Default::default(), stock: None, norms: None, fasten: None, remarks: None, cuts: None, balls: false, t, set, homes, size: pt(1600.0, 940.0), clock: 0.0, works: vec![], tabs: vec![], here: None, file: Default::default(), guests: Default::default(), renews: Default::default(), live: None, typing: None, naming: None, menu: None, sheet: None, say: None, find: None, tip: None, ring: None,
+            list: Default::default(),
             nums: Default::default(), only_looks: false, left: true, right: true, film_end: None, debut: false, grab: None, at: None, worker: Worker::new(), hues: vec![], unused: vec![], kept: Default::default(), boards: Default::default(), going: Default::default(), manual: Default::default(), dirty: true, still: false, focus: None, insert: None, wants: vec![], card: String::new(), card_sleeps: false, card_waits: false, pace: None, full: false, active: true, desk: Default::default(), room: 1.0, framed: false, lights: false, last: Default::default(), held: None, habits: Default::default(), mods: Mods::default(), paper: None, page: None, flat: None, check: None, test: None, make: None, print: None, mill: None, milled: Default::default(), sliced: Default::default(), nest: None, nest_kept: Default::default(), saving: None, rec: None, dots: 1.0, pic_most: 1024, pic_rough: false, step_drag: None, comp_drag: None, shapes: Default::default(), pointer: pt(-1.0, -1.0), filter: String::new(), keys: KeyPage::default(), moved, used: vec!["hole", "round", "measure"], refill: false, reveal: None, clip: None, shelf: Default::default(), export: None, unseen: false, asking: false, sheet_in: None, fit_soon: false, meshes: Default::default(), script: false, typed: Default::default(), helper: crate::foreign::program(), coming: None, came: None, first: false, asks: None,
         }
     }
@@ -166,10 +168,19 @@ impl App {
     /// After the window or the panels changed their size.
     pub fn sized(&mut self) {
         let r = self.stage();
+        // the picture of a page is framed there
+        let page = self.page.is_some();
         if let Some(w) = self.work_mut() && w.room != r {
-            let first = w.room.w == 0.0;
+            let (first, was) = (w.room.w == 0.0, w.room);
             w.room = r;
             if w.own_view { w.fit(first); }
+            // a view that somebody chose still shows as much: in a narrower window the sides would be gone
+            else if !first && !page {
+                let least = |r: Rect| f64::from((r.w / r.h).min(1.3));
+                let k = least(was) / least(r);
+                w.scene.cam.h *= k;
+                if let Some(f) = &mut w.flight { f.wider(k); }
+            }
             w.moved = true;
             self.sketch_sized();
         }
@@ -199,12 +210,16 @@ impl App {
         if let Some(w) = self.work_mut() && w.step(now, ms) { busy = true; self.dirty = true; }
         // the list follows the film
         if let Some(id) = filmed(self).filter(|id| was != Some(*id)) { self.reveal = Some(app_ui::el::key(("step", id))); }
+        if self.relink() { self.ask(false); }
+        self.within_tick();
         if self.sketch_tick() | self.pace_tick(ms) | self.asm_tick(ms) { busy = true; }
         if self.pic_tick() { busy = true; }
         self.wear_tick();
         self.stock_tick();
         self.norms_tick();
+        self.cuts_tick();
         self.fasten_tick();
+        self.remarks_tick();
         self.paper_tick();
         self.inertia_tick();
         if self.trial_tick() | self.make_tick() | self.flat_tick() | self.print_tick(ms) | self.mill_tick(ms) | self.nest_tick(ms) { busy = true; self.dirty = true; }
@@ -247,7 +262,7 @@ impl App {
                 let fresh = w.take(r, t);
                 if looked && calm && let Some(f) = w.flight.take() { w.scene.cam = f.end(); }
                 let (dull, whole) = (w.dull.take(), !w.quick && !more);
-                if let Some(e) = dull { self.tell(&format!("A body cannot be shown: {e}"), None); }
+                if let Some(e) = dull { self.tell(&say!("A body cannot be shown: {e}"), None); }
                 if fresh && whole { self.look_over(id); self.weigh(id); }
                 if fresh && self.here == Some(id) { self.after_build(); }
             }
@@ -277,6 +292,7 @@ impl App {
     pub fn build_anew(&mut self) { self.worker.engine.store.clear(); if let Some(w) = self.work_mut() { w.changed(); } self.ask(false); self.dirty = true; }
     /// Orders a build of what is on the screen.
     pub fn ask(&mut self, quick: bool) {
+        self.relink();
         let Some(w) = self.work_mut() else { return };
         if w.asm.is_some() { (w.asked, w.have, w.asked_quick) = (w.no, w.no, false); return; }
         (w.asked, w.asked_quick) = (w.no, quick);
@@ -284,13 +300,15 @@ impl App {
         self.worker.build(job);
     }
     /// A change that belongs to the gesture that goes on. It is undone as one with the others until `settle`.
-    pub fn change<R>(&mut self, live: bool, f: impl FnOnce(&mut Part) -> Result<R, String>) -> Result<R, String> {
+    pub fn change<R>(&mut self, live: bool, f: impl FnOnce(&mut Part) -> Result<R, Said>) -> Result<R, Said> {
         let clock = self.clock;
-        let Some(w) = self.work_mut() else { return Err("Nothing is open".into()) };
+        let near = self.could_take();
+        let Some(w) = self.work_mut() else { return Err(say!("Nothing is open")) };
         let had = w.past.is_open();
         w.past.begin(&w.mark());
         match f(&mut w.part) {
             Ok(r) => {
+                w.part.tidy_besides(&near);
                 w.changed();
                 w.touched = clock;
                 // short builds are always complete ones
@@ -311,7 +329,7 @@ impl App {
         if self.work().is_some_and(|w| w.asked != w.no || w.asked_quick) { self.ask(false); }
         self.dirty = true;
     }
-    pub fn edit<R>(&mut self, f: impl FnOnce(&mut Part) -> Result<R, String>) -> Result<R, String> { let r = self.change(false, f); if r.is_ok() { self.settle(); } r }
+    pub fn edit<R>(&mut self, f: impl FnOnce(&mut Part) -> Result<R, Said>) -> Result<R, Said> { let r = self.change(false, f); if r.is_ok() { self.settle(); } r }
     /// The same for changes that cannot fail.
     pub fn alter(&mut self, f: impl FnOnce(&mut Part)) { self.edit(|p| { f(p); Ok(()) }).ok(); }
 
@@ -340,14 +358,14 @@ impl App {
     }
 
     // ---- words at the foot of the stage ----
-    pub fn tell(&mut self, s: &str, act: Option<(&'static str, Act)>) { self.say = Some(Say { text: s.into(), until: self.clock + if act.is_some() { 7000.0 } else { 3600.0 }, act, over: None }); self.dirty = true; }
+    pub fn tell(&mut self, s: impl Into<Said>, act: Option<(Said, Act)>) { self.say = Some(Say { text: s.into(), until: self.clock + if act.is_some() { 7000.0 } else { 3600.0 }, act, over: None }); self.dirty = true; }
     /// Offers something only until it has no sense any more.
-    pub fn tell_until(&mut self, s: &str, act: (&'static str, Act), over: impl Fn(&App) -> bool + 'static) { self.tell(s, Some(act)); if let Some(s) = &mut self.say { s.over = Some(Rc::new(over)); } }
+    pub fn tell_until(&mut self, s: impl Into<Said>, act: (Said, Act), over: impl Fn(&App) -> bool + 'static) { self.tell(s, Some(act)); if let Some(s) = &mut self.say { s.over = Some(Rc::new(over)); } }
     /// Tells what was just done to the open part. Its "Undo" goes with the next change, or it would take that one back instead.
-    pub fn tell_done(&mut self, s: &str) {
+    pub fn tell_done(&mut self, s: impl Into<Said>) {
         let is = |a: &App| a.work().map(|w| (w.id, w.no));
         let was = is(self);
-        self.tell_until(s, ("Undo", act(|a| a.undo())), move |a| is(a) != was);
+        self.tell_until(s, (say!("Undo"), act(|a| a.undo())), move |a| is(a) != was);
     }
     pub fn open_menu(&mut self, to: To, side: Side, list: Vec<Entry>) { let of = if let To::Key(k) = to { k } else { 0 }; self.menu = Some(Menu { to, side, list, of }); }
     pub fn menu_at(&mut self, p: Pt, list: Vec<Entry>) { self.open_menu(To::Box(rect(p.x, p.y, 0.0, 0.0)), Side::Below, list); }
@@ -446,12 +464,13 @@ impl App {
         self.at = Some(p);
         self.still = true;
         if self.tool_hover(p, m) { self.still = false; return; }
+        self.remark_hover(p);
         let (t, joins) = (self.t, self.shows_joins());
         let Some(w) = self.work_mut() else { return };
         if w.flight.is_some() { return; }
         let (edges, smooth) = w.tool.as_ref().map_or((true, joins), |x| x.takes_edges());
-        let part = w.tool.is_some().then(|| w.under(p, edges, smooth)).flatten();
-        let now = if w.tool.is_some() { part } else { w.helper_under(p, true).or_else(|| w.under(p, edges, smooth)).or_else(|| w.helper_under(p, false)) };
+        let part = w.tool.is_some().then(|| w.under_any(p, edges, smooth)).flatten();
+        let now = if w.tool.is_some() { part } else { w.helper_under(p, true).or_else(|| w.under_any(p, edges, smooth)).or_else(|| w.helper_under(p, false)) };
         let plane = if now.is_none() { w.plane_under(p) } else { None };
         let size = if now.is_none() { w.size_under(p) } else { None };
         let other = size != w.table.hot;
@@ -464,11 +483,11 @@ impl App {
     }
     fn click_on_stage(&mut self, p: Pt, m: Mods) {
         if self.shaping().is_some() { self.form_click(p, m); return; }
-        if self.tool_click(p, m) { return; }
+        if self.tool_click(p, m) || self.remark_click(p) { return; }
         let Some(w) = self.work() else { return };
         // another size that stands beside the part
         if let Some(i) = w.size_under(p).filter(|_| w.under(p, true, self.shows_joins()).is_none()) { self.use_variant(i); return; }
-        let what = w.helper_under(p, true).or_else(|| w.under(p, true, self.shows_joins())).map(|u| Picked { what: u.what, at: Some(u.at) }).or_else(|| w.helper_under(p, false).map(|u| Picked { what: u.what, at: Some(u.at) })).or_else(|| w.plane_under(p).map(|o| Picked { what: Sel::Plane(o), at: None })).or_else(|| w.image_under(p).map(|id| Picked { what: Sel::Step(id), at: None }));
+        let what = w.helper_under(p, true).or_else(|| w.under_any(p, true, self.shows_joins())).map(|u| Picked { what: u.what, at: Some(u.at) }).or_else(|| w.helper_under(p, false).map(|u| Picked { what: u.what, at: Some(u.at) })).or_else(|| w.plane_under(p).map(|o| Picked { what: Sel::Plane(o), at: None })).or_else(|| w.image_under(p).map(|id| Picked { what: Sel::Step(id), at: None }));
         self.pick_on_stage(what, m.shift || m.ctrl);
     }
     /// Picks what was clicked on the part, and brings its body into view in the list, which can be longer than the window.
@@ -482,14 +501,17 @@ impl App {
     fn double_on_stage(&mut self, p: Pt, m: Mods) {
         if self.shaping().is_some() { self.form_double(p, m); return; }
         if self.work().is_some_and(|w| w.tool.is_some()) { self.tool_click(p, m); return; }
+        if self.remarks_on() { return; }
         let Some(w) = self.work() else { return };
+        // two clicks on a part beside this one go over to it
+        if let Some(Sel::Face(f)) = w.under_any(p, true, false).map(|u| u.what) && f.is_beside() { self.go_beside(f.step); return; }
         if let Some(id) = w.helper_under(p, true).or_else(|| w.under(p, true, false)).or_else(|| w.helper_under(p, false)).and_then(|u| w.made_by(&u.what)).or_else(|| w.image_under(p)) { self.left = true; self.sized(); self.edit_step(id); }
     }
     /// The right button picks what it points at, unless that is picked already.
     fn right_pick(&mut self, p: Pt) {
         let Some(w) = self.work() else { return };
         if w.tool.is_some() { return; }
-        if let Some(u) = w.helper_under(p, true).or_else(|| w.under(p, true, false)).or_else(|| w.helper_under(p, false)) && !w.sel.iter().any(|s| w.same(&s.what, &u.what)) { self.pick_on_stage(Some(Picked { what: u.what, at: Some(u.at) }), false); }
+        if let Some(u) = w.helper_under(p, true).or_else(|| w.under_any(p, true, false)).or_else(|| w.helper_under(p, false)) && !w.sel.iter().any(|s| w.same(&s.what, &u.what)) { self.pick_on_stage(Some(Picked { what: u.what, at: Some(u.at) }), false); }
     }
 
     // ---- looking ----
@@ -596,15 +618,19 @@ impl App {
             _ => {}
         }
         // a digit goes straight into the number that says most about what is picked
-        if k.len() == 1 && k.chars().all(|c| c.is_ascii_digit() || c == '.' || c == '-') && let Some(n) = self.big() { self.type_into(n.0, n.1, Some(k.into())); return true; }
+        let digit = k.len() == 1 && k.chars().all(|c| c.is_ascii_digit() || c == '.' || c == '-');
+        // not into one that something else covers: among the materials it is looked for, such as 304
+        if digit && self.stock_digit(k) { return true; }
+        if digit && (self.wearing.is_some() || self.norms.is_some() || self.fasten.is_some()) && self.tool().is_none() { return true; }
+        if digit && let Some(n) = self.big() { if !self.right { self.right = true; self.sized(); } self.type_into(n.0, n.1, Some(k.into())); return true; }
         if let Some(t) = crate::table::TOOLS.iter().find(|t| t.key == k) { self.start(t.id); return true; }
         false
     }
     /// The list of all tools, ready for a word.
     /// What a tool waits for before it can do anything here.
-    pub fn lacks(&self, id: &str) -> Option<&'static str> {
+    pub fn lacks(&self, id: &str) -> Option<Said> {
         let w = self.work()?;
-        if w.asm.is_some() { return (!matches!(id, "section" | "norm" | "case" | "measure" | "nest")).then_some("Works in a part. Double-click one to open it"); }
+        if w.asm.is_some() { return (!matches!(id, "section" | "norm" | "case" | "measure" | "nest" | "remark")).then_some(say!("Works in a part. Pick one and click Edit in place")); }
         crate::table::lacks(id, &w.has)
     }
     pub fn open_tools(&mut self) { self.filter.clear(); (self.menu, self.ring, self.sheet) = (None, None, Some(Sheet::Tools)); self.focus = Some(app_ui::el::key("filter")); self.dirty = true; }
@@ -620,7 +646,9 @@ impl App {
         if self.session().is_some_and(|s| s.naming.is_some()) { self.size_named(false); return true; }
         if self.session().is_some() { self.sketch_escape(); return true; }
         if self.shaping().is_some() { self.form_escape(); return true; }
-        if self.norms_escape() || self.close_fasten() { return true; }
+        if self.cuts.is_some() { return self.close_cuts(); }
+        if self.net_lift() { return true; }
+        if self.norms_escape() || self.close_fasten() || self.remarks_escape() { return true; }
         if self.work().is_some_and(|w| w.tool.is_some()) { self.image_done(false); return true; }
         if self.stock_escape() || self.pic_escape() || self.paper_escape() || self.trial_escape() || self.make_escape() || self.flat_escape() || self.print_escape() || self.mill_escape() || self.nest_escape() || self.close_wear() || self.work().is_some_and(|w| w.tool.is_none() && w.sel.is_empty() && w.sketch.is_none()) && self.check_escape() { return true; }
         if self.sight_escape() || self.asm_escape() { return true; }
@@ -633,12 +661,12 @@ impl App {
     pub fn big(&self) -> Option<(N, u64)> { let n = crate::view::right::driving(self)?; let k = place(if self.work()?.tool.is_some() { "tool" } else { "big" }, &n); Some((n, k)) }
     fn has_big(&self) -> bool { self.big().is_some() }
     /// Name, sign and kind of a size in a sketch.
-    pub fn size_about(&self, step: u32, con: u32) -> Option<(String, &'static str, Kind)> {
+    pub fn size_about(&self, step: u32, con: u32) -> Option<(Said, &'static str, Kind)> {
         use app_doc::app_sketch::{ConId, ConKind};
         let c = self.work()?.part.step(step)?.sketch()?.constraint(ConId::new(con))?;
-        let (n, sign, kind) = match c.kind { ConKind::Dia(..) => ("Diameter", "⌀", Kind::Length), ConKind::Rad(..) => ("Radius", "R", Kind::Length), ConKind::Angle(..) => ("Angle", "", Kind::Angle), ConKind::Dist { .. } | ConKind::Gap(..) | ConKind::Apart(..) => ("Distance", "", Kind::Length), _ => ("Length", "", Kind::Length) };
+        let (n, sign, kind) = match c.kind { ConKind::Dia(..) => (say!("Diameter"), "⌀", Kind::Length), ConKind::Rad(..) => (say!("Radius"), "R", Kind::Length), ConKind::Angle(..) => (say!("Angle"), "", Kind::Angle), ConKind::Dist { .. } | ConKind::Gap(..) | ConKind::Apart(..) => (say!("Distance"), "", Kind::Length), _ => (say!("Length"), "", Kind::Length) };
         let own = c.name.clone().filter(|n| !n.is_empty()).map(|n| { let mut c = n.chars(); c.next().map_or(String::new(), |f| f.to_uppercase().collect::<String>() + c.as_str()) });
-        Some((own.unwrap_or_else(|| n.into()), sign, kind))
+        Some((own.map_or(n, Said::name), sign, kind))
     }
 
     // ---- steps ----
@@ -649,13 +677,13 @@ impl App {
             match &p.what {
                 Sel::Step(id) => ids.push(*id),
                 Sel::Plane(On::Plane(id)) => ids.push(*id),
-                Sel::Plane(_) => { self.tell(&format!("These planes always stay. {} hides them.", crate::keys::shown("V")), None); return; }
-                Sel::Body(b) => { if w.part.steps.first().is_some_and(|s| s.id == b.step) && w.shown.len() > 1 { self.tell("The part begins with this body. Pick a step to delete it.", None); return; } ids.push(b.step); }
+                Sel::Plane(_) => { self.tell(&say!("These planes always stay. {} hides them.", crate::keys::shown("V")), None); return; }
+                Sel::Body(b) => { if w.part.steps.first().is_some_and(|s| s.id == b.step) && w.shown.len() > 1 { self.tell(say!("The part begins with this body. Pick a step to delete it."), None); return; } ids.push(b.step); }
                 Sel::Shape(id, _) | Sel::Line(id, _) => ids.push(*id),
                 s => {
                     let Some(id) = w.made_by(s) else { continue };
                     let Some(q) = w.part.step(id) else { continue };
-                    if matches!(q.does, Does::Hole(_) | Does::Round(_) | Does::Chamfer(_) | Does::Pattern(_) | Does::Simple(_) | Does::Letters(_)) { ids.push(id); } else if matches!(q.does, Does::File(_)) && matches!(s, Sel::Face(_)) { self.start("erase"); return; } else { let n = q.name.clone(); self.tell(&format!("This belongs to {n}. Pick that step to delete it."), Some(("Pick it", act(move |a| a.pick(Sel::Step(id), false))))); return; }
+                    if matches!(q.does, Does::Hole(_) | Does::Round(_) | Does::Chamfer(_) | Does::Pattern(_) | Does::Simple(_) | Does::Letters(_)) { ids.push(id); } else if matches!(q.does, Does::File(_)) && matches!(s, Sel::Face(_)) { self.start("erase"); return; } else { let n = q.name.clone(); self.tell(&say!("This belongs to {n}. Pick that step to delete it."), Some((say!("Pick it"), act(move |a| a.pick(Sel::Step(id), false))))); return; }
                 }
             }
         }
@@ -666,20 +694,25 @@ impl App {
     pub fn delete_steps(&mut self, ids: &[u32]) {
         if ids.is_empty() { return; }
         let Some(w) = self.work() else { return };
+        // a part beside this one is let go of, and what was drawn from it stays
+        if let [id] = ids && w.part.beside(*id).is_some() { return self.free_from(*id); }
+        let ids: Vec<u32> = ids.iter().copied().filter(|i| w.part.beside(*i).is_none()).collect();
         let name = ids.first().and_then(|i| w.part.step(*i)).map_or(String::new(), |s| s.name.clone());
-        let ids = ids.to_vec();
         let Ok(gone) = self.edit(|p| Ok(p.remove(&ids))) else { return };
         if let Some(w) = self.work_mut() { w.sel.clear(); w.hot_step = None; }
-        let what = if gone.asked == 1 { name } else { format!("{} steps", gone.asked) };
-        let more = match gone.more { 0 => String::new(), 1 => ", and 1 step that needed it".into(), n => format!(", and {n} steps that needed it") };
-        self.tell_done(&format!("Deleted: {what}{more}"));
+        let n = gone.more;
+        let what = match (gone.asked, n) { (1, 0) => say!("Deleted: {name}"), (1, _) => say!("Deleted: {name}, and {n} step that needed it|Deleted: {name}, and {n} steps that needed it", n = n), (k, 0) => say!("Deleted: {k} steps"), (k, _) => say!("Deleted: {k} steps, and {n} step that needed them|Deleted: {k} steps, and {n} steps that needed them", n = n) };
+        self.tell_done(what);
     }
     pub fn copy_step(&mut self) {
         let Some(id) = self.work().and_then(|w| w.step_picked()) else { return };
-        let r = self.edit(|p| { let s = p.step(id).ok_or("This step is not there any more")?; let (does, name) = (s.does.clone(), s.name.clone()); let at = p.index(id).unwrap_or(0) + 1; let n = p.add(does); if let Some(q) = p.step_mut(n) { q.name.clone_from(&name); } let free = p.free_name(&name); if let Some(q) = p.step_mut(n) { q.name = free; } p.move_step(n, at); Ok(n) });
+        let r = self.edit(|p| { let s = p.step(id).ok_or(say!("This step is not there any more"))?; let (does, name) = (s.does.clone(), s.name.clone()); let at = p.index(id).unwrap_or(0) + 1; let n = p.add(does); if let Some(q) = p.step_mut(n) { q.name.clone_from(&name); } let free = p.free_name(&name); if let Some(q) = p.step_mut(n) { q.name = free; } p.move_step(n, at); Ok(n) });
         if let Ok(n) = r { self.pick(Sel::Step(n), false); }
     }
-    pub fn switch_step(&mut self, id: u32) { self.alter(|p| if let Some(s) = p.step_mut(id) { s.off = !s.off; }); }
+    pub fn switch_step(&mut self, id: u32) {
+        if self.work().is_some_and(|w| w.part.beside(id).is_some()) { self.tell(say!("This is a part beside this one. Lines were taken from it, so it cannot be switched off."), Some((say!("Follow it no more"), act(move |a| a.free_from(id))))); return; }
+        self.alter(|p| if let Some(s) = p.step_mut(id) { s.off = !s.off; });
+    }
     pub fn go_to_step(&mut self, n: usize, done: bool) {
         let r = self.change(!done, |p| { p.now = n.min(p.steps.len()); Ok(()) });
         if r.is_ok() && done { self.settle(); }
@@ -714,12 +747,12 @@ impl App {
     }
 
     // ---- names ----
-    pub fn name_of(&self, n: &Named) -> String {
-        let Some(w) = self.work() else { return String::new() };
-        if let Some(a) = &w.asm { let m = &a.doc.mech; match n { Named::Comp(c) => return a.name(app_doc::app_joint::CompId::new(*c)), Named::Joint(j) => return a.joint_name(app_doc::app_joint::JointId::new(*j)), Named::Link(l) => return a.link_name(app_doc::app_joint::LinkId::new(*l)), Named::Pose(i) => return a.doc.poses.get(*i).map_or(String::new(), |p| p.name.clone()), Named::Cable(k) => return a.doc.cables.get(k).map_or(String::new(), |c| c.name.clone()), Named::Wire(k, i) => return a.doc.cables.get(k).and_then(|c| c.wires.get(*i)).map_or(String::new(), |w| w.name.clone()), _ => { let _ = m; } } }
-        match n { Named::Part => w.part.name.clone(), Named::Case(id) => w.part.trial.cases.iter().find(|c| c.id == *id).map_or(String::new(), |c| c.name.clone()), Named::Step(id) => w.part.step(*id).map_or(String::new(), |s| s.name.clone()), Named::Body(b) => w.body_name(*b), Named::Param(p) => p.clone(), Named::Variant(i) => w.part.variants.get(*i).map_or(String::new(), |v| v.name.clone()), Named::Project(_) | Named::Comp(_) | Named::Joint(_) | Named::Link(_) | Named::Pose(_) | Named::Cable(_) | Named::Wire(..) => String::new() }
+    pub fn name_of(&self, n: &Named) -> Said {
+        let Some(w) = self.work() else { return Said::default() };
+        if let Some(a) = &w.asm { let m = &a.doc.mech; match n { Named::Comp(c) => return a.name(app_doc::app_joint::CompId::new(*c)), Named::Joint(j) => return a.joint_name(app_doc::app_joint::JointId::new(*j)), Named::Link(l) => return a.link_name(app_doc::app_joint::LinkId::new(*l)), Named::Many(id) => return a.doc.many(*id).map_or(Said::default(), |m| Said::name(m.name.clone())), Named::Pose(i) => return a.doc.poses.get(*i).map_or(Said::default(), |p| Said::from(p.name.clone())), Named::Setup(k) => return a.doc.setups.iter().find(|s| s.id == *k).map_or(Said::default(), |s| Said::from(s.name.clone())), Named::Cable(k) => return a.doc.cables.get(k).map_or(Said::default(), |c| Said::name(c.name.clone())), Named::Wire(k, i) => return a.doc.cables.get(k).and_then(|c| c.wires.get(*i)).map_or(Said::default(), |w| Said::name(w.name.clone())), _ => { let _ = m; } } }
+        match n { Named::Part => Said::from(w.part.name.clone()), Named::Case(id) => w.part.trial.cases.iter().find(|c| c.id == *id).map_or(Said::default(), |c| Said::from(c.name.clone())), Named::Step(id) => w.part.step(*id).map_or(Said::default(), |s| Said::from(s.name.clone())), Named::Body(b) => w.body_name(*b), Named::Param(p) => Said::from(p.clone()), Named::Variant(i) => w.part.variants.get(*i).map_or(Said::default(), |v| Said::from(v.name.clone())), Named::Project(_) | Named::Comp(_) | Named::Joint(_) | Named::Link(_) | Named::Many(_) | Named::Pose(_) | Named::Setup(_) | Named::Cable(_) | Named::Wire(..) => Said::default() }
     }
-    pub fn rename(&mut self, n: Named) { let first = if let Named::Project(Some(p)) = &n { p.file_stem().map_or(String::new(), |s| s.to_string_lossy().into_owned()) } else { self.name_of(&n) }; self.focus = Some(app_ui::el::key("naming")); self.naming = Some(Naming { what: n, now: first.clone(), first, fresh: false }); }
+    pub fn rename(&mut self, n: Named) { let first = if let Named::Project(Some(p)) = &n { p.file_stem().map_or(String::new(), |s| s.to_string_lossy().into_owned()) } else { app_ui::tongue::shown(&self.name_of(&n)) }; self.focus = Some(app_ui::el::key("naming")); self.naming = Some(Naming { what: n, now: first.clone(), first, fresh: false }); }
     pub fn rename_picked(&mut self) {
         let n = match self.work().and_then(|w| w.one()).map(|p| p.what.clone()) { Some(Sel::Step(id)) => Named::Step(id), Some(Sel::Body(b)) => Named::Body(b), None => Named::Part, _ => return };
         self.left = true;
@@ -745,11 +778,13 @@ impl App {
             Named::Joint(j) => { self.asm_edit(|d| d.mech.edit(app_doc::app_joint::JointId::new(j), |j| j.name.clone_from(&v)).map_err(|e| e.why)); return; }
             Named::Cable(k) => { self.cable_edit(k, |c| c.name.clone_from(&v)); return; }
             Named::Wire(k, i) => { self.cable_edit(k, |c| if let Some(w) = c.wires.get_mut(i) { w.name.clone_from(&v); }); return; }
-            Named::Link(l) => { self.asm_edit(|d| d.mech.edit_link(app_doc::app_joint::LinkId::new(l), |l| l.name.clone_from(&v)).map_err(|e| e.why)); return; }
+            Named::Link(l) => { self.asm_edit(|d| d.mech.edit_link(app_doc::app_joint::LinkId::new(l), |l| l.name.clone_from(&v)).map_err(|e| e.why.into())); return; }
+            Named::Setup(k) => { self.asm_edit(|d| { if let Some(s) = d.setups.iter_mut().find(|s| s.id == k) { s.name.clone_from(&v); } Ok(()) }); return; }
+            Named::Many(id) => { self.asm_edit(|d| { if let Some(m) = d.many_mut(id) { m.name.clone_from(&v); } Ok(()) }); return; }
             Named::Pose(i) => { self.asm_edit(|d| { if let Some(p) = d.poses.get_mut(i) { p.name.clone_from(&v); } Ok(()) }); return; }
             Named::Step(id) => self.edit(|p| { if let Some(s) = p.step_mut(id) { s.name.clone_from(&v); } Ok(()) }),
             Named::Body(b) => self.edit(|p| { let mut l = p.look(b); l.name.clone_from(&v); p.set_look(b, l); Ok(()) }),
-            Named::Param(old) => { let v: String = v.chars().map(|c| if c.is_alphanumeric() || c == '_' { c } else { '_' }).collect(); self.edit(|p| p.rename_param(&old, &v)) }
+            Named::Param(old) => { let v: String = v.chars().map(|c| if c.is_alphanumeric() || c == '_' { c } else { '_' }).collect(); self.edit(|p| p.rename_param(&old, &v).map_err(Said::from)) }
             Named::Variant(i) => self.edit(|p| { if let Some(q) = p.variants.get_mut(i) { q.name.clone_from(&v); } Ok(()) }),
         };
         if let Err(e) = r { self.tell(&e, None); }
@@ -781,7 +816,7 @@ impl App {
         self.close_mill();
         self.close_nest();
         self.asm_halt();
-        if let Some(a) = self.asm_mut() { (a.joining, a.pull) = (None, None); }
+        if let Some(a) = self.asm_mut() { (a.joining, a.pull, a.want, a.swap) = (None, None, None, None); }
         (self.live, self.typing, self.menu, self.ring, self.naming) = (None, None, None, None, None);
     }
     pub fn close_tab(&mut self, id: Option<u32>) {
@@ -802,8 +837,8 @@ impl App {
     pub fn new_here(&mut self) { if self.has_parts() { self.new_part(); } else { self.open_guest(None, true); } }
     pub fn new_part(&mut self) {
         let mut i = self.works.len() + 1;
-        while self.works.iter().any(|w| w.part.name == format!("Part {i}")) { i += 1; }
-        let id = self.add_work(Part::new(&format!("Part {i}")));
+        while self.works.iter().any(|w| w.part.name == say!("Part {i}")) { i += 1; }
+        let id = self.add_work(Part::new(&ecad_say::plain!("Part {i}")));
         self.go(Some(id));
         self.file.touch(self.clock);
     }

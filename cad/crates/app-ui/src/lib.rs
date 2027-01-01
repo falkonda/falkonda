@@ -6,5 +6,6 @@ pub mod layout;
 pub mod letters;
 pub mod raster;
 pub mod scene;
+pub mod tongue;
 pub mod ui;
 pub mod vector;

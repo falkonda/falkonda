@@ -32,7 +32,7 @@ use app_ui::font::{Fonts, Type};
 use app_ui::scene::Brush;
 
 pub struct V<'a> { pub a: &'a App, pub t: T, pub f: &'a mut Fonts }
-impl V<'_> { pub fn wide(&mut self, s: &str, ty: Type) -> f32 { self.f.line(&app_ui::el::span(s, ty).text, ty).width } }
+impl V<'_> { pub fn wide(&mut self, s: impl ecad_say::Say, ty: Type) -> f32 { self.f.line(&app_ui::el::span(s, ty).text, ty).width } }
 
 /// How round the window is while it does not fill the screen.
 pub const CORNER: f32 = 12.0;

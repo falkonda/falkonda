@@ -1,5 +1,6 @@
 //! What somebody does by hand on a sheet: a click on a line asks for a size, a new view needs a free place, other paper moves everything.
 
+use ecad_say::{Said, say, word};
 use crate::draw::{Arrange, slab};
 use crate::propose::Wish;
 use crate::refs::{Found, Ref};
@@ -16,9 +17,9 @@ use kern_math::Vec2;
 impl Sheet {
     /// Whether this can be told in this view.
     pub fn can(&self, all: &Solids, view: ViewId, what: &Measure) -> bool { self.why_not(all, view, what).is_ok() }
-    fn why_not(&self, all: &Solids, view: ViewId, what: &Measure) -> Result<(), String> {
+    fn why_not(&self, all: &Solids, view: ViewId, what: &Measure) -> Result<(), Said> {
         let stands = self.stands(all);
-        let s = stands.iter().find(|s| s.id == view).ok_or("This view is gone.")?;
+        let s = stands.iter().find(|s| s.id == view).ok_or(say!("This view is gone."))?;
         let q = Size { id: crate::sheet::SizeId(0), view, what: what.clone(), tolerance: Tolerance::None, before: String::new(), after: String::new(), all: true, at: None, held: false, changed: None, places: None };
         self.ready(all, s, &[], &q).map(|_| ())
     }
@@ -26,14 +27,14 @@ impl Sheet {
     /// The hole a place of a view lies in, so that nobody has to hit its line.
     pub fn hole_at(&self, all: &Solids, view: ViewId, at: Vec2) -> Option<Ref> { let s = self.stands(all).into_iter().find(|s| s.id == view)?; hole_around(all.at(s.lay), &s.look, at) }
     /// The size that one line asks for: everything about a hole, the diameter of a circle, the radius of an arc, the length of an edge.
-    pub fn guess(&self, all: &Solids, view: ViewId, of: &Ref) -> Result<Measure, String> {
+    pub fn guess(&self, all: &Solids, view: ViewId, of: &Ref) -> Result<Measure, Said> {
         let (of, all) = (*of, self.solids_of(all, view));
-        let Some(f) = all.find(&of) else { return Err("This is not there any more.".into()) };
+        let Some(f) = all.find(&of) else { return Err(say!("This is not there any more.")) };
         let full = match f { Found::Edge(b, e) => { let e = &all.all[b].edges[e]; !matches!(e.curve, Curve::Circle { .. }) || e.space.is_closed() } _ => true };
         let hole = hole_of(all, f).filter(|_| full).map(|_| Measure::Hole { of });
         let round = [Measure::Diameter { of }, Measure::Radius { of }];
         let round = if full { round.to_vec() } else { round.into_iter().rev().collect() };
-        let mut last = "Click a second line to say how far both are apart.".to_string();
+        let mut last = say!("Click a second line to say how far both are apart.");
         for m in hole.into_iter().chain(round).chain([Measure::Distance { a: of, b: of, along: Along::Straight }]) {
             match self.why_not(all, view, &m) { Ok(()) => return Ok(m), Err(e) => if matches!(f, Found::Face(..)) && matches!(m, Measure::Hole { .. }) { last = e; } }
         }
@@ -42,16 +43,16 @@ impl Sheet {
 
     /// The size between two lines: an angle if they lean, else how far they are apart. `to` is where on the paper it is to stand:
     /// above or below it is measured level, beside it upright.
-    pub fn between(&self, all: &Solids, view: ViewId, a: &Ref, b: &Ref, to: Option<Vec2>) -> Result<Measure, String> {
+    pub fn between(&self, all: &Solids, view: ViewId, a: &Ref, b: &Ref, to: Option<Vec2>) -> Result<Measure, Said> {
         if a == b { return self.guess(all, view, a); }
         let (a, b, all) = (*a, *b, self.solids_of(all, view));
         let far = |along| Measure::Distance { a, b, along };
         let angle = Measure::Angle { a, b };
         let straight = self.why_not(all, view, &far(Along::Straight));
         if straight.is_err() && self.can(all, view, &angle) { return Ok(angle); }
-        let (Some(f), Some(g)) = (all.find(&a), all.find(&b)) else { return Err("This is not there any more.".into()) };
+        let (Some(f), Some(g)) = (all.find(&a), all.find(&b)) else { return Err(say!("This is not there any more.")) };
         let stands = self.stands(all);
-        let Some(s) = stands.iter().find(|s| s.id == view) else { return Err("This view is gone.".into()) };
+        let Some(s) = stands.iter().find(|s| s.id == view) else { return Err(say!("This view is gone.")) };
         let (p, q) = (s.fold.on(s.look.at(all.middle(f))), s.fold.on(s.look.at(all.middle(g))));
         let on = Rect::of([p, q]);
         let mut ways = vec![Along::Straight, Along::Across, Along::Up];
@@ -61,7 +62,7 @@ impl Sheet {
         }
         // nobody wants to read that two things are 0 apart
         let some = |w: &Along| match w { Along::Straight => true, Along::Across => on.w() > 1e-6, Along::Up => on.h() > 1e-6 };
-        ways.into_iter().filter(some).map(far).find(|m| self.can(all, view, m)).ok_or_else(|| straight.err().unwrap_or_else(|| "Both lie at the same place in this view.".into()))
+        ways.into_iter().filter(some).map(far).find(|m| self.can(all, view, m)).ok_or_else(|| straight.err().unwrap_or_else(|| say!("Both lie at the same place in this view.")))
     }
 
     /// Adds a view where there is room for it. The answer also tells whether there was enough.
@@ -76,11 +77,11 @@ impl Sheet {
     }
 
     /// Adds the sheet that a bent part is cut from: laid flat, with its bending lines, its size, and a table of the bends.
-    pub fn put_flat(&mut self, all: &Solids) -> Result<(ViewId, bool), String> {
-        if !all.unfolds() { return Err("This part is not bent from one sheet, so there is nothing to lay flat.".into()); }
-        if self.views.iter().any(|v| v.flat) { return Err("The flat pattern is on this sheet already.".into()); }
+    pub fn put_flat(&mut self, all: &Solids) -> Result<(ViewId, bool), Said> {
+        if !all.unfolds() { return Err(say!("This part is not bent from one sheet, so there is nothing to lay flat.")); }
+        if self.views.iter().any(|v| v.flat) { return Err(say!("The flat pattern is on this sheet already.")); }
         let id = self.add(What::From(Look::ABOVE), self.inner().mid());
-        if let Some(v) = self.view_mut(id) { (v.flat, v.hidden, v.smooth, v.name) = (true, false, false, "Flat pattern".into()); }
+        if let Some(v) = self.view_mut(id) { (v.flat, v.hidden, v.smooth, v.name) = (true, false, false, word!("Flat pattern").into()); }
         let mut room = self.seat(all, id);
         let stands = self.stands(all);
         let own: Vec<_> = stands.into_iter().filter(|s| s.id == id).collect();
@@ -92,7 +93,7 @@ impl Sheet {
 
     /// Adds something that needs room, on the next larger paper if this one is full. The answer has that paper, and whether there was
     /// enough room in the end.
-    pub fn roomy<T>(&mut self, all: &Solids, add: impl Fn(&mut Sheet) -> Result<(T, bool), String>) -> Result<(T, Option<Paper>, bool), String> {
+    pub fn roomy<T>(&mut self, all: &Solids, add: impl Fn(&mut Sheet) -> Result<(T, bool), Said>) -> Result<(T, Option<Paper>, bool), Said> {
         // a sheet on which sizes get hard to read is full too
         let tight = |s: &Sheet| s.draw(all).sizes.iter().filter(|q| q.tight).count();
         let was = tight(self);
@@ -153,9 +154,9 @@ impl Sheet {
     }
 
     /// Cuts a view open at a place of it, through the hole that was clicked if there is one. One looks from the side that has most room.
-    pub fn cut_at(&mut self, all: &Solids, of: ViewId, at: Vec2, hole: Option<Ref>) -> Result<(ViewId, bool), String> {
+    pub fn cut_at(&mut self, all: &Solids, of: ViewId, at: Vec2, hole: Option<Ref>) -> Result<(ViewId, bool), Said> {
         let stands = self.stands(all);
-        let Some(s) = stands.iter().find(|s| s.id == of) else { return Err("This view is gone.".into()) };
+        let Some(s) = stands.iter().find(|s| s.id == of) else { return Err(say!("This view is gone.")) };
         let own = all.at(s.lay);
         let near = own.bounds().center().dot(s.look.to);
         let hole = hole.filter(|r| own.find(r).and_then(|f| hole_of(own, f)).is_some());
@@ -173,12 +174,12 @@ impl Sheet {
             let (id, room) = t.put(all, What::Section { of, from: Vec2::new(x, y), cut: Cutting { through: vec![Pass { at, until: None }], half: None } });
             if let Some(w) = t.troubles(all).into_iter().find(|t| t.view == Some(id)) { if first.is_none() { first = Some(Err(w.why)); } continue; }
             let now = t.stands(all);
-            if now.iter().find(|s| s.id == id).and_then(|s| flat(s.plan.as_ref()?)).is_some_and(|(o, p, d)| there.iter().any(|(a, b, c)| *a == o && b.dist(p) < 1e-6 && c.cross(d).abs() < 1e-9)) { if first.is_none() { first = Some(Err("This cut is on the sheet already.".into())); } continue; }
-            if now.iter().any(|s| s.id == id && s.flat.cuts.is_empty()) { if first.is_none() { first = Some(Err("There is nothing to cut here. Click on the part.".into())); } continue; }
+            if now.iter().find(|s| s.id == id).and_then(|s| flat(s.plan.as_ref()?)).is_some_and(|(o, p, d)| there.iter().any(|(a, b, c)| *a == o && b.dist(p) < 1e-6 && c.cross(d).abs() < 1e-9)) { if first.is_none() { first = Some(Err(say!("This cut is on the sheet already."))); } continue; }
+            if now.iter().any(|s| s.id == id && s.flat.cuts.is_empty()) { if first.is_none() { first = Some(Err(say!("There is nothing to cut here. Click on the part."))); } continue; }
             if room { *self = t; return Ok((id, true)); }
             if !matches!(first, Some(Ok(_))) { first = Some(Ok((t, id))); }
         }
-        match first { Some(Ok((t, id))) => { *self = t; Ok((id, false)) } Some(Err(e)) => Err(e), None => Err("This cannot be cut.".into()) }
+        match first { Some(Ok((t, id))) => { *self = t; Ok((id, false)) } Some(Err(e)) => Err(e), None => Err(say!("This cannot be cut.")) }
     }
 
     /// The same sheet with another paper, scale or angle. A sheet nobody has worked on is laid out anew; on any other everything keeps

@@ -11,8 +11,10 @@ workspace = true
 [dependencies]
 app-case = { path = "../app-case" }
 app-doc = { path = "../app-doc" }
+app-mesh = { path = "../app-mesh" }
 app-sketch = { path = "../app-sketch" }
 app-stage = { path = "../app-stage" }
+ecad-say = { workspace = true }
 harfrust = "0.7"
 kern-form.workspace = true
 kern-math.workspace = true
