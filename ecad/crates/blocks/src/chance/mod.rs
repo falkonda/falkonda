@@ -93,13 +93,14 @@ fn wishes(parts: usize, luck: &mut Luck) -> Vec<String> {
     out
 }
 
-/// A project file. A few ask for wide tracks and gaps, as people do who etch their boards at home.
+/// A project file. A few ask for wide tracks and large vias, as people do who etch their boards at home. The gap stays what the
+/// pads of small packages have between them.
 fn project(luck: &mut Luck) -> String {
     let rules = if luck.percent(6) {
         r#",
-  "board": { "design_settings": { "rules": { "min_clearance": 0.2, "min_track_width": 0.25 } } },
+  "board": { "design_settings": { "rules": { "min_clearance": 0.15, "min_track_width": 0.25 } } },
   "net_settings": {
-    "classes": [ { "name": "Default", "clearance": 0.2, "track_width": 0.3, "via_diameter": 0.8, "via_drill": 0.4 } ],
+    "classes": [ { "name": "Default", "clearance": 0.15, "track_width": 0.3, "via_diameter": 0.8, "via_drill": 0.4 } ],
     "meta": { "version": 4 }
   }"#
     } else {

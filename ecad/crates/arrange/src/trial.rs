@@ -134,6 +134,14 @@ const SLOWER: u64 = 2;
 /// The same for smaller boards, compared with the best one so far. They are harder to route.
 const HARDER: u64 = 4;
 
+/// What the search for smaller boards may take in all, in steps of the router, or so many times what the first good board took if
+/// that is more. It counts steps and no time, so that every computer makes the same board. Before, boards with twenty circuits were
+/// tried smaller for a quarter of an hour and ended 12 % smaller, which the first two tries had reached already.
+const SMALLER_STEPS: u64 = 150_000_000;
+const SMALLER_TIMES: f64 = 1.5;
+/// Finding places takes about as long as so many steps of the router for each part.
+const PLACING: u64 = 400_000;
+
 /// A board with parts on both sides costs more to solder, so it has to be this small compared with one that has
 /// them on the front.
 const WITH_BACK: f64 = 0.85;
@@ -196,6 +204,8 @@ fn search_on(
     let mut stays = 0;
     // Layouts where a part has no room, for when nothing else is there at the end.
     let mut crowded = Vec::new();
+    // What the first good board took, and how much had been done when it was there.
+    let mut enough = None;
     // Which proportions are tried. What fits depends on the parts, such as one long connector.
     let mut shape = 0;
     let aspects = [options.aspect, ASPECTS[2], ASPECTS[1]];
@@ -211,7 +221,9 @@ fn search_on(
         let options = Options { seed: options.seed.wrapping_add(round), count, room, area: less.or(options.area), spills, aspect: aspects[shape % aspects.len()], ..options.clone() };
         watch.begin(if less.is_some() { "trying a smaller board" } else { "placing the parts" });
         let search = || arrange(board, roles.clone(), &options, &|_| !watch.is_stopped());
+        let begun = watch.steps();
         let mut layouts = if first.is_empty() { compute.pool.install(search) } else { std::mem::take(&mut first) };
+        watch.took(PLACING * board.footprints.len() as u64);
         if layouts.is_empty() {
             break;
         }
@@ -255,6 +267,15 @@ fn search_on(
         }
         if watch.is_stopped() {
             break;
+        }
+        if is_complete(&all) {
+            let (since, took) = *enough.get_or_insert((watch.steps(), watch.steps() - begun));
+            if watch.steps() - since > SMALLER_STEPS.max((SMALLER_TIMES * took as f64) as u64) {
+                if is_other {
+                    better(&all[..all.len().min(most)]);
+                }
+                break;
+            }
         }
         match is_complete(&all) {
             // A board that is to stay cool keeps its room, and so does one whose lights say how large it is.
@@ -421,6 +442,9 @@ fn try_soon(
     };
     let all: Result<Vec<Trial>, EditError> = compute.pool.install(|| layouts.into_par_iter().map(one).collect());
     let mut all = all?;
+    // Those that were stopped count up to where they had to stop, as how far they came depends on the computer.
+    let most = race.as_ref().map_or(u64::MAX, Race::most);
+    watch.took(all.iter().map(|t| t.steps.min(most)).sum());
     // They may have come to an end or not, by chance.
     if let Some(race) = race && all.iter().any(|t| t.is_good() && !race.is_too_slow(t.steps)) {
         all.retain(|t| !race.is_too_slow(t.steps));

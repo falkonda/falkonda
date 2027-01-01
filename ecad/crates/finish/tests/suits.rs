@@ -132,3 +132,13 @@ fn a_bend_that_cracks_is_told_before_the_files_are_made() {
     let all = told(200_000);
     assert!(all.len() == 1 && all[0].starts_with("Bend 1 is too sharp: its radius is 0.2 mm"), "{all:?}");
 }
+
+#[test]
+fn a_part_whose_own_pads_are_too_close_is_named() {
+    let chip = r#"(footprint "x:chip" (layer "F.Cu") (uuid "c") (at 20 5) (property "Reference" "U8" (at 0 0) (layer "F.SilkS"))
+          (pad "1" smd rect (at 0 0) (size 0.5 1) (layers "F.Cu"))
+          (pad "2" smd rect (at 0.65 0) (size 0.5 1) (layers "F.Cu")))"#;
+    let all = doubts(&board(20.0, 0.25, chip), false);
+    let rules: Vec<&str> = all.iter().filter(|d| d.about == About::Rules).map(|d| d.text.as_str()).collect();
+    assert_eq!(rules, ["The pads of U8 itself are only 0.15 mm apart, and the rules of this board ask for 0.2 mm. Allow less in the rules, or take U8 in a larger package"]);
+}

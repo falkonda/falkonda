@@ -168,6 +168,11 @@ impl Race {
         self.limit.fetch_min(steps, Relaxed);
     }
 
+    /// How many steps a work may take now.
+    pub fn most(&self) -> u64 {
+        self.limit.load(Relaxed)
+    }
+
     pub fn is_too_slow(&self, steps: u64) -> bool {
         steps > self.limit.load(Relaxed)
     }

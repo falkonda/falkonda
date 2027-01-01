@@ -3,9 +3,10 @@
 use ecad_arrange::plugged::{Misfit, misfits};
 use ecad_arrange::tall::too_tall;
 use ecad_arrange::wish::misplaced;
-use ecad_board::{Board, LayerSet, NetId};
+use ecad_board::{Board, Footprint, LayerSet, NetId};
 use ecad_connect::{Anchor, Place, missing, pieces};
-use ecad_drc::{Kind, Severity};
+use ecad_drc::{Finding, Kind, Severity};
+use ecad_geom::{Nm, format_mm};
 use ecad_roles::Roles;
 use ecad_rules::Item;
 use ecad_sexpr::NodeId;
@@ -13,7 +14,7 @@ use ecad_shape::closed::{FaultKind, board_area};
 use ecad_shape::item::Outlines;
 use ecad_stackup::Pressing;
 use rayon::prelude::*;
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 
 /// How far curves may be off when it is worked out what touches.
 pub(crate) const CURVES: i32 = 5_000;
@@ -122,8 +123,9 @@ fn loose(board: &Board) -> Vec<[Anchor; 2]> {
 
 /// How many places break the rules, which rules, and what lies at the first of them. Without missing
 /// connections, and without copper areas too close to one of `told`, nor the outline if something
-/// was said about it. Also whether the rule file has a mistake.
-fn broken_rules(board: &Board, told: &[NodeId], outline_is_told: bool) -> (usize, Vec<&'static str>, Vec<NodeId>, bool) {
+/// was said about it. Also whether the rule file has a mistake, and what [`narrow_parts`] says.
+#[allow(clippy::type_complexity)]
+fn broken_rules(board: &Board, told: &[NodeId], outline_is_told: bool) -> (usize, Vec<&'static str>, Vec<NodeId>, bool, Vec<(String, Vec<NodeId>)>) {
     let areas: HashSet<NodeId> = board.zones.iter().map(|z| z.node).collect();
     let checked = ecad_drc::check(board.clone(), false);
     let errors = checked.findings.iter().filter(|f| {
@@ -140,7 +142,7 @@ fn broken_rules(board: &Board, told: &[NodeId], outline_is_told: bool) -> (usize
             && f.kind != Kind::UnconnectedItems
             && !is_told
     });
-    let errors: Vec<_> = errors.collect();
+    let (own, errors): (Vec<_>, Vec<_>) = errors.partition(|f| f.kind == Kind::Clearance && part_of(board, f).is_some());
     let nodes = errors.first().iter().flat_map(|f| f.items.iter().map(|i| i.node)).collect();
     let mut kinds: Vec<&str> = Vec::new();
     for f in &errors {
@@ -148,7 +150,28 @@ fn broken_rules(board: &Board, told: &[NodeId], outline_is_told: bool) -> (usize
             kinds.push(f.kind.in_words());
         }
     }
-    (errors.len() + checked.left_out, kinds, nodes, checked.rule_error.is_some())
+    (errors.len() + checked.left_out, kinds, nodes, checked.rule_error.is_some(), narrow_parts(board, &own))
+}
+
+/// The part whose own pads a finding is about.
+fn part_of<'a>(board: &'a Board, f: &Finding<Kind>) -> Option<&'a Footprint> {
+    let [a, b] = &f.items[..] else { return None };
+    board.footprints.iter().find(|p| [a, b].iter().all(|i| p.pads.iter().any(|q| q.node == i.node)))
+}
+
+/// Parts whose own pads are closer together than the board allows. No place and no track changes that, so it says what does.
+fn narrow_parts(board: &Board, all: &[&Finding<Kind>]) -> Vec<(String, Vec<NodeId>)> {
+    let mut parts: BTreeMap<String, (Nm, Nm, Vec<NodeId>)> = BTreeMap::new();
+    for f in all {
+        let (Some(part), Some(is), Some(wanted)) = (part_of(board, f), f.actual, f.wanted) else { continue };
+        let one = parts.entry(part.reference().to_owned()).or_insert((is, wanted, vec![part.node]));
+        (one.0, one.1) = (one.0.min(is), one.1.max(wanted));
+    }
+    let text = |(name, (is, wanted, nodes)): (String, (Nm, Nm, Vec<NodeId>))| {
+        let (is, wanted) = (format_mm(is / 1_000 * 1_000), format_mm(wanted));
+        (format!("The pads of {name} itself are only {is} mm apart, and the rules of this board ask for {wanted} mm. Allow less in the rules, or take {name} in a larger package"), nodes)
+    };
+    parts.into_iter().map(text).collect()
 }
 
 /// Looks for all that is not finished. `old` if the copper areas may have been filled before the
@@ -174,10 +197,13 @@ pub fn doubts(board: &Board, old: bool) -> Vec<Doubt> {
     let loose = loose(board);
     let [empty, touching] = bad_areas(board);
     let outline_is_told = !edge.faults.is_empty() || edge.area.is_empty();
-    let (broken, kinds, places, is_unread) = broken_rules(board, &touching, outline_is_told);
+    let (broken, kinds, places, is_unread, narrow) = broken_rules(board, &touching, outline_is_told);
     if is_unread {
         let text = "The file with the rules has a mistake, so none of its rules are used";
         add(About::Rules, text.to_owned(), Vec::new());
+    }
+    for (text, nodes) in narrow {
+        add(About::Rules, text, nodes);
     }
     if broken > 0 {
         let n = count(broken, "place breaks", "places break");
