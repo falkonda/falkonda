@@ -2280,6 +2280,7 @@ name = "ecad-package"
 version = "0.2.0"
 dependencies = [
  "ecad-library",
+ "ecad-say",
  "ecad-sexpr",
  "serde_yaml_ng",
 ]

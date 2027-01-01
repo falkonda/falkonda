@@ -49,7 +49,7 @@ impl Kind {
             ExtraFootprint => word!("Part is not in the schematic"),
             NetConflict => word!("Pad is connected in another way than in the schematic"),
             FootprintSymbolMismatch | FootprintSymbolFieldMismatch => {
-                "Part differs from the schematic"
+                word!("Part differs from the schematic")
             }
             FootprintFiltersMismatch => word!("Footprint is none of those that the symbol wants"),
             FootprintTypeMismatch => word!("Pads don't fit the way the part is soldered"),

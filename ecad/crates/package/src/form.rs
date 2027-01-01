@@ -1,6 +1,7 @@
 //! The questions that have to be answered to make a footprint, and the package that follows from
 //! the answers. A window shows them as fields, a command takes them as `key=value`.
 
+use ecad_say::{Said, say, word};
 use crate::{Density, Made, Package, Pin, Pins, Size, Wrong};
 use std::collections::HashSet;
 use std::fmt;
@@ -40,14 +41,14 @@ pub struct Mistake {
     /// The key of the field. `None` if several do not go together.
     pub field: Option<&'static str>,
     /// A whole sentence.
-    pub why: String,
+    pub why: Said,
 }
 
 impl fmt::Display for Mistake {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.field {
-            Some(key) => write!(f, "{key}: {}", self.why),
-            None => f.write_str(&self.why),
+            Some(key) => write!(f, "{key}: {}", self.why.english()),
+            None => f.write_str(self.why.english()),
         }
     }
 }
@@ -62,11 +63,11 @@ const fn free(key: &'static str, label: &'static str, example: &'static str) -> 
     Field { key, label, example, is_needed: false }
 }
 
-const HEIGHT: Field = free("height", "Height of the part", "1.75");
-const GAP: Field = free("gap", "Gap between board and body", "0.1..0.25");
-const THICK: Field = free("thick", "Thickness of the leads", "0.17..0.25");
-const WITHOUT: Field = free("without", "Places without a pin, counted like pins", "");
-const SKIP: Field = free("skip", "Pin numbers skip these places too", "");
+const HEIGHT: Field = free("height", word!("Height of the part"), "1.75");
+const GAP: Field = free("gap", word!("Gap between board and body"), "0.1..0.25");
+const THICK: Field = free("thick", word!("Thickness of the leads"), "0.17..0.25");
+const WITHOUT: Field = free("without", word!("Places without a pin, counted like pins"), "");
+const SKIP: Field = free("skip", word!("Pin numbers skip these places too"), "");
 
 impl Form {
     pub const ALL: [Form; 11] = [
@@ -104,17 +105,17 @@ impl Form {
     /// What it looks like.
     pub fn about(self) -> &'static str {
         match self {
-            Form::TwoSides => "Leads at two sides: SOIC, TSSOP, SOT-23",
-            Form::FourSides => "Leads at four sides: QFP, LQFP, TQFP",
-            Form::NoLeadTwo => "Contacts under two edges: DFN, SON",
-            Form::NoLeadFour => "Contacts under four edges: QFN",
-            Form::Balls => "Balls in a grid: BGA, LGA, CSP",
-            Form::Chip => "Two contacts at the ends: resistors, capacitors",
-            Form::Through => "Leads through the board in two rows: DIP",
-            Form::Header => "Pins through the board in one or two rows: headers",
-            Form::Tab => "Leads and a wide metal tab: TO-252, TO-263, SOT-223",
-            Form::Upright => "Upright on a row of leads: TO-220, TO-247, TO-92",
-            Form::Joined => "Metal joined to one row: PowerPAK, TDSON, power MOSFETs of 5 × 6 mm",
+            Form::TwoSides => word!("Leads at two sides: SOIC, TSSOP, SOT-23"),
+            Form::FourSides => word!("Leads at four sides: QFP, LQFP, TQFP"),
+            Form::NoLeadTwo => word!("Contacts under two edges: DFN, SON"),
+            Form::NoLeadFour => word!("Contacts under four edges: QFN"),
+            Form::Balls => word!("Balls in a grid: BGA, LGA, CSP"),
+            Form::Chip => word!("Two contacts at the ends: resistors, capacitors"),
+            Form::Through => word!("Leads through the board in two rows: DIP"),
+            Form::Header => word!("Pins through the board in one or two rows: headers"),
+            Form::Tab => word!("Leads and a wide metal tab: TO-252, TO-263, SOT-223"),
+            Form::Upright => word!("Upright on a row of leads: TO-220, TO-247, TO-92"),
+            Form::Joined => word!("Metal joined to one row: PowerPAK, TDSON, power MOSFETs of 5 × 6 mm"),
         }
     }
 
@@ -153,15 +154,15 @@ impl Form {
             Form::TwoSides => {
                 const {
                     &[
-                        needed("pins", "Pins", "8"),
-                        needed("body", "Body, across × along the pins", "3.9 x 4.9"),
-                        needed("span", "Across, from lead tip to lead tip", "5.8..6.2"),
-                        needed("lead", "Lead length on the board", "0.4..1.27"),
-                        needed("width", "Lead width", "0.31..0.51"),
-                        needed("pitch", "Pitch", "1.27"),
-                        free("pad", "Metal area below, across × along", ""),
-                        free("first", "First lead, if it is wider: width × moved inwards", ""),
-                        free("flat", "Leads lie flat on the board, without a bend", ""),
+                        needed("pins", word!("Pins"), "8"),
+                        needed("body", word!("Body, across × along the pins"), "3.9 x 4.9"),
+                        needed("span", word!("Across, from lead tip to lead tip"), "5.8..6.2"),
+                        needed("lead", word!("Lead length on the board"), "0.4..1.27"),
+                        needed("width", word!("Lead width"), "0.31..0.51"),
+                        needed("pitch", word!("Pitch"), "1.27"),
+                        free("pad", word!("Metal area below, across × along"), ""),
+                        free("first", word!("First lead, if it is wider: width × moved inwards"), ""),
+                        free("flat", word!("Leads lie flat on the board, without a bend"), ""),
                         WITHOUT,
                         SKIP,
                         HEIGHT,
@@ -173,141 +174,141 @@ impl Form {
             Form::FourSides => {
                 const {
                     &[
-                        needed("pins", "Pins, or left × top", "48"),
-                        needed("body", "Body, across × down", "7 x 7"),
-                        needed("span", "From lead tip to lead tip, across × down", "8.8..9.2"),
-                        needed("lead", "Lead length on the board", "0.45..0.75"),
-                        needed("width", "Lead width", "0.17..0.27"),
-                        needed("pitch", "Pitch", "0.5"),
-                        free("pad", "Metal area below, across × down", ""),
+                        needed("pins", word!("Pins, or left × top"), "48"),
+                        needed("body", word!("Body, across × down"), "7 x 7"),
+                        needed("span", word!("From lead tip to lead tip, across × down"), "8.8..9.2"),
+                        needed("lead", word!("Lead length on the board"), "0.45..0.75"),
+                        needed("width", word!("Lead width"), "0.17..0.27"),
+                        needed("pitch", word!("Pitch"), "0.5"),
+                        free("pad", word!("Metal area below, across × down"), ""),
                         WITHOUT,
                         SKIP,
-                        free("height", "Height of the part", "1.6"),
-                        free("gap", "Gap between board and body", "0.05..0.15"),
-                        free("thick", "Thickness of the leads", "0.09..0.2"),
+                        free("height", word!("Height of the part"), "1.6"),
+                        free("gap", word!("Gap between board and body"), "0.05..0.15"),
+                        free("thick", word!("Thickness of the leads"), "0.09..0.2"),
                     ]
                 }
             }
             Form::NoLeadTwo => {
                 const {
                     &[
-                        needed("pins", "Pins", "8"),
-                        needed("body", "Body, across × along the pins", "3 x 3"),
-                        needed("lead", "Contact length", "0.3..0.5"),
-                        needed("width", "Contact width", "0.18..0.3"),
-                        needed("pitch", "Pitch", "0.5"),
-                        free("pad", "Metal area below, across × along", "1.5 x 2.4"),
-                        free("turned", "The metal area is turned by 45°", ""),
+                        needed("pins", word!("Pins"), "8"),
+                        needed("body", word!("Body, across × along the pins"), "3 x 3"),
+                        needed("lead", word!("Contact length"), "0.3..0.5"),
+                        needed("width", word!("Contact width"), "0.18..0.3"),
+                        needed("pitch", word!("Pitch"), "0.5"),
+                        free("pad", word!("Metal area below, across × along"), "1.5 x 2.4"),
+                        free("turned", word!("The metal area is turned by 45°"), ""),
                         WITHOUT,
                         SKIP,
-                        free("height", "Height of the part", "0.8"),
+                        free("height", word!("Height of the part"), "0.8"),
                     ]
                 }
             }
             Form::NoLeadFour => {
                 const {
                     &[
-                        needed("pins", "Pins, or left × top", "32"),
-                        needed("body", "Body, across × down", "5 x 5"),
-                        needed("lead", "Contact length", "0.3..0.5"),
-                        needed("width", "Contact width", "0.18..0.3"),
-                        needed("pitch", "Pitch", "0.5"),
-                        free("pad", "Metal area below, across × down", "3.1 x 3.1"),
+                        needed("pins", word!("Pins, or left × top"), "32"),
+                        needed("body", word!("Body, across × down"), "5 x 5"),
+                        needed("lead", word!("Contact length"), "0.3..0.5"),
+                        needed("width", word!("Contact width"), "0.18..0.3"),
+                        needed("pitch", word!("Pitch"), "0.5"),
+                        free("pad", word!("Metal area below, across × down"), "3.1 x 3.1"),
                         WITHOUT,
                         SKIP,
-                        free("height", "Height of the part", "0.9"),
+                        free("height", word!("Height of the part"), "0.9"),
                     ]
                 }
             }
             Form::Balls => {
                 const {
                     &[
-                        needed("pins", "Balls, across × down", "8 x 8"),
-                        needed("body", "Body, across × down", "5 x 5"),
-                        needed("ball", "Ball diameter", "0.25..0.35"),
-                        needed("pitch", "Pitch, or across × down", "0.5"),
-                        free("without", "Places without a ball", ""),
-                        free("height", "Height of the part", "0.8"),
+                        needed("pins", word!("Balls, across × down"), "8 x 8"),
+                        needed("body", word!("Body, across × down"), "5 x 5"),
+                        needed("ball", word!("Ball diameter"), "0.25..0.35"),
+                        needed("pitch", word!("Pitch, or across × down"), "0.5"),
+                        free("without", word!("Places without a ball"), ""),
+                        free("height", word!("Height of the part"), "0.8"),
                     ]
                 }
             }
             Form::Chip => {
                 const {
                     &[
-                        needed("length", "Length", "1.5..1.7"),
-                        needed("across", "Width", "0.7..0.9"),
-                        needed("contact", "Contact length", "0.2..0.5"),
-                        free("polar", "It matters which way round it is", ""),
-                        free("height", "Height of the part", "0.45"),
+                        needed("length", word!("Length"), "1.5..1.7"),
+                        needed("across", word!("Width"), "0.7..0.9"),
+                        needed("contact", word!("Contact length"), "0.2..0.5"),
+                        free("polar", word!("It matters which way round it is"), ""),
+                        free("height", word!("Height of the part"), "0.45"),
                     ]
                 }
             }
             Form::Through => {
                 const {
                     &[
-                        needed("pins", "Pins", "8"),
-                        needed("body", "Body, across × along the pins", "6.35 x 9.8"),
-                        needed("lead", "Thickest lead, corner to corner", "0.6"),
-                        needed("pitch", "Pitch", "2.54"),
-                        needed("between", "From row to row", "7.62"),
-                        free("height", "Height of the part", "4"),
+                        needed("pins", word!("Pins"), "8"),
+                        needed("body", word!("Body, across × along the pins"), "6.35 x 9.8"),
+                        needed("lead", word!("Thickest lead, corner to corner"), "0.6"),
+                        needed("pitch", word!("Pitch"), "2.54"),
+                        needed("between", word!("From row to row"), "7.62"),
+                        free("height", word!("Height of the part"), "4"),
                     ]
                 }
             }
             Form::Tab => {
                 const {
                     &[
-                        needed("pins", "Leads, with one that is cut short", "3"),
-                        free("without", "Leads that are cut short", "2"),
-                        free("joined", "Pin that the tab is joined to", ""),
-                        needed("body", "Body, away from × along the leads", "6.1 x 6.6"),
-                        needed("span", "From the lead tips to the end of the tab", "9.4..10.4"),
-                        needed("out", "How far the tab stands out", "0.9..1.27"),
-                        needed("tab", "Tab on the board, away from × along the leads", "5.4 x 5"),
-                        needed("lead", "Lead length on the board", "1.4..1.78"),
-                        needed("width", "Lead width", "0.64..0.89"),
-                        needed("pitch", "Pitch", "2.286"),
-                        free("height", "Height of the part", "2.3"),
+                        needed("pins", word!("Leads, with one that is cut short"), "3"),
+                        free("without", word!("Leads that are cut short"), "2"),
+                        free("joined", word!("Pin that the tab is joined to"), ""),
+                        needed("body", word!("Body, away from × along the leads"), "6.1 x 6.6"),
+                        needed("span", word!("From the lead tips to the end of the tab"), "9.4..10.4"),
+                        needed("out", word!("How far the tab stands out"), "0.9..1.27"),
+                        needed("tab", word!("Tab on the board, away from × along the leads"), "5.4 x 5"),
+                        needed("lead", word!("Lead length on the board"), "1.4..1.78"),
+                        needed("width", word!("Lead width"), "0.64..0.89"),
+                        needed("pitch", word!("Pitch"), "2.286"),
+                        free("height", word!("Height of the part"), "2.3"),
                         GAP,
-                        free("thick", "Thickness of the leads", "0.46..0.61"),
+                        free("thick", word!("Thickness of the leads"), "0.46..0.61"),
                     ]
                 }
             }
             Form::Upright => {
                 const {
                     &[
-                        needed("pins", "Leads", "3"),
-                        needed("body", "Body, along the leads × thickness", "10.2 x 4.5"),
-                        needed("behind", "From the middle of the leads to the back", "2.6"),
-                        needed("lead", "Thickest lead, corner to corner", "0.95"),
-                        needed("pitch", "Pitch", "2.54"),
-                        free("height", "Height above the board", "19"),
-                        free("thick", "Thickness of the leads", "0.5"),
+                        needed("pins", word!("Leads"), "3"),
+                        needed("body", word!("Body, along the leads × thickness"), "10.2 x 4.5"),
+                        needed("behind", word!("From the middle of the leads to the back"), "2.6"),
+                        needed("lead", word!("Thickest lead, corner to corner"), "0.95"),
+                        needed("pitch", word!("Pitch"), "2.54"),
+                        free("height", word!("Height above the board"), "19"),
+                        free("thick", word!("Thickness of the leads"), "0.5"),
                     ]
                 }
             }
             Form::Joined => {
                 const {
                     &[
-                        needed("pins", "Pins", "8"),
-                        needed("body", "Body, across × along the pins", "6 x 5"),
-                        needed("lead", "Contact length", "0.5..0.7"),
-                        needed("width", "Contact width", "0.35..0.5"),
-                        needed("pitch", "Pitch", "1.27"),
-                        needed("pad", "Metal without its contacts, across × along", "3.6 x 3.9"),
-                        free("joined", "Number of the whole metal, if not 5, 6, 7, 8", ""),
-                        free("height", "Height of the part", "1"),
+                        needed("pins", word!("Pins"), "8"),
+                        needed("body", word!("Body, across × along the pins"), "6 x 5"),
+                        needed("lead", word!("Contact length"), "0.5..0.7"),
+                        needed("width", word!("Contact width"), "0.35..0.5"),
+                        needed("pitch", word!("Pitch"), "1.27"),
+                        needed("pad", word!("Metal without its contacts, across × along"), "3.6 x 3.9"),
+                        free("joined", word!("Number of the whole metal, if not 5, 6, 7, 8"), ""),
+                        free("height", word!("Height of the part"), "1"),
                     ]
                 }
             }
             Form::Header => {
                 const {
                     &[
-                        needed("pins", "Pins, or rows × pins in a row", "2 x 5"),
-                        needed("lead", "Thickest pin, corner to corner", "0.9"),
-                        needed("pitch", "Pitch", "2.54"),
-                        free("body", "Body, across × along the pins", "5.08 x 12.7"),
-                        free("height", "Height of the part", "8.5"),
+                        needed("pins", word!("Pins, or rows × pins in a row"), "2 x 5"),
+                        needed("lead", word!("Thickest pin, corner to corner"), "0.9"),
+                        needed("pitch", word!("Pitch"), "2.54"),
+                        free("body", word!("Body, across × along the pins"), "5.08 x 12.7"),
+                        free("height", word!("Height of the part"), "8.5"),
                     ]
                 }
             }
@@ -327,7 +328,7 @@ impl Form {
         let half = |key| {
             let n = a.count(key)?;
             if n % 2 == 1 {
-                return a.wrong(key, "Two sides with the same number of pins need an even one");
+                return a.wrong(key, say!("Two sides with the same number of pins need an even one"));
             }
             Ok(n / 2)
         };
@@ -335,7 +336,7 @@ impl Form {
         let empty = || -> Result<Vec<u32>, Mistake> {
             let all = a.places("without").map(|p| match p.parse() {
                 Ok(n) => Ok(n),
-                Err(_) => a.wrong("without", format!("'{p}' is not a number. Write such as 5, 7")),
+                Err(_) => a.wrong("without", say!("'{p}' is not a number. Write such as 5, 7")),
             });
             all.collect()
         };
@@ -348,8 +349,7 @@ impl Form {
                 Some(columns) => (n, columns),
                 None if places % 4 == 0 => (places / 4, places / 4),
                 None => {
-                    let why = "Four equal sides need a number that 4 divides. \
-                               Otherwise write left x top, such as 10 x 6";
+                    let why = say!("Four equal sides need a number that 4 divides. Otherwise write left x top, such as 10 x 6");
                     return a.wrong("pins", why);
                 }
             };
@@ -367,7 +367,7 @@ impl Form {
             }
             let places = n + gaps.len() as u32;
             if places % 2 == 1 {
-                let why = "One side has fewer pins, so say which places are without a pin";
+                let why = say!("One side has fewer pins, so say which places are without a pin");
                 return a.wrong("pins", why);
             }
             Ok(Pins { rows: places / 2, columns: 0, gaps, keeps_numbers })
@@ -475,7 +475,7 @@ impl Form {
                 let (rows, along) = match a.counts("pins")? {
                     (n, None) => (1, n),
                     (rows @ 1..=2, Some(n)) => (rows, n),
-                    _ => return a.wrong("pins", "There can be one row or two, such as 2 x 5"),
+                    _ => return a.wrong("pins", say!("There can be one row or two, such as 2 x 5")),
                 };
                 let pitch = a.number("pitch")?;
                 let usual = [rows, along].map(|n| Size::exact(n as f64 * pitch));
@@ -515,9 +515,9 @@ struct Answers<'f, F> {
 }
 
 impl<'a, F: Fn(&str) -> &'a str> Answers<'_, F> {
-    fn wrong<T>(&self, key: &str, why: impl Into<String>) -> Result<T, Mistake> {
+    fn wrong<T>(&self, key: &str, why: Said) -> Result<T, Mistake> {
         let field = self.form.fields().iter().find(|f| f.key == key).map(|f| f.key);
-        Err(Mistake { field, why: why.into() })
+        Err(Mistake { field, why })
     }
 
     fn text(&self, key: &str) -> &'a str {
@@ -528,7 +528,7 @@ impl<'a, F: Fn(&str) -> &'a str> Answers<'_, F> {
         match self.text(key).to_lowercase().as_str() {
             "" | "no" | "0" => Ok(false),
             "yes" | "1" => Ok(true),
-            _ => self.wrong(key, "Write yes or no"),
+            _ => self.wrong(key, say!("Write yes or no")),
         }
     }
 
@@ -543,7 +543,7 @@ impl<'a, F: Fn(&str) -> &'a str> Answers<'_, F> {
         if text.is_empty() {
             let example = self.form.fields().iter().find(|f| f.key == key);
             let example = example.map_or("", |f| f.example);
-            return self.wrong(key, format!("This is missing. It looks like {example}"));
+            return self.wrong(key, say!("This is missing. It looks like {example}"));
         }
         Ok(match text.split_once(['x', 'X', '×', '*']) {
             Some((a, b)) => (a, Some(b)),
@@ -552,7 +552,7 @@ impl<'a, F: Fn(&str) -> &'a str> Answers<'_, F> {
     }
 
     fn read(&self, key: &str, text: &str) -> Result<Size, Mistake> {
-        text.parse().or_else(|e: crate::NotASize| self.wrong(key, e.to_string()))
+        text.parse().or_else(|e: crate::NotASize| self.wrong(key, e.said()))
     }
 
     fn pair(&self, key: &str) -> Result<[Size; 2], Mistake> {
@@ -574,7 +574,7 @@ impl<'a, F: Fn(&str) -> &'a str> Answers<'_, F> {
         let (a, b) = self.parts(key)?;
         let read = |t: &str| match t.trim().parse::<u32>() {
             Ok(n @ 1..=5000) => Ok(n),
-            _ => self.wrong(key, format!("'{}' is not a number of pins", t.trim())),
+            _ => self.wrong(key, say!("'{}' is not a number of pins", t.trim())),
         };
         Ok((read(a)?, b.map(read).transpose()?))
     }
@@ -582,7 +582,7 @@ impl<'a, F: Fn(&str) -> &'a str> Answers<'_, F> {
     fn count(&self, key: &str) -> Result<u32, Mistake> {
         match self.counts(key)? {
             (n, None) => Ok(n),
-            _ => self.wrong(key, "Write how many there are in all"),
+            _ => self.wrong(key, say!("Write how many there are in all")),
         }
     }
 

@@ -98,7 +98,7 @@ fn slips_are_explained() {
         [with(0.2, 8), with(0.5, 40), with(0.0, 8), with(f64::NAN, 8), with(0.5, u32::MAX)]
     {
         let e = package.footprint(Density::Nominal).unwrap_err();
-        assert!(e.0.ends_with('.'), "{e}");
+        assert!(e.0.ends_with("."), "{e}");
     }
 }
 
