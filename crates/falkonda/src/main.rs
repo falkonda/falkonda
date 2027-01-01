@@ -41,7 +41,7 @@ fn window() -> Result<(), String> {
     // of a board, as in the app for circuit boards alone
     let all = words.len();
     words.retain(|w| w != "--look");
-    app::run(WHO, Some(Box::new(Boards::new(words.len() < all))), words)
+    Ok(app::run(WHO, Some(Box::new(Boards::new(words.len() < all))), words)?)
 }
 fn ended(end: Result<(), ecad_app::window::Error>, all: &[OsString]) -> Result<(), ecad_app::window::Error> {
     // the first start after the app for circuit boards alone has fetched this one: that one comes back in the same way

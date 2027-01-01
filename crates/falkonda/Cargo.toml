@@ -16,6 +16,7 @@ app-ui = { path = "../../cad/crates/app-ui" }
 ecad-app = { path = "../../ecad/crates/app" }
 ecad-cli = { path = "../../ecad/crates/cli" }
 ecad-renew = { path = "../../ecad/crates/renew" }
+ecad-say = { path = "../../ecad/crates/say" }
 ecad-formats = { path = "../../ecad/crates/formats" }
 wgpu = { version = "31", default-features = false }
 winit = { version = "0.30.13", default-features = false }

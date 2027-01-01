@@ -90,8 +90,8 @@ impl Renewal for Renews {
     fn look(&mut self) { self.it.look(); }
     fn fetch(&mut self) { self.it.fetch(); }
     fn alone(&mut self, on: bool) { self.it.looks_alone(on); }
-    fn install(&mut self, back: bool, open: Option<&Path>) -> Result<(), String> {
-        if back { self.it.place.go_back(true) } else { self.it.install(open) }.map_err(|e| e.to_string())?;
+    fn install(&mut self, back: bool, open: Option<&Path>) -> Result<(), ecad_say::Said> {
+        if back { self.it.place.go_back(true) } else { self.it.install(open) }.map_err(|e| ecad_say::Said::known(e.to_string()))?;
         // the installer of Windows opens the new version itself, and cannot replace a program that runs
         if back || self.it.place.way == Way::Folder { self.open = Some(open.map(Path::to_path_buf)); }
         Ok(())

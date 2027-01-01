@@ -3658,6 +3658,7 @@ dependencies = [
  "ecad-cli",
  "ecad-formats",
  "ecad-renew",
+ "ecad-say",
  "wgpu",
  "winit",
  "winresource",
