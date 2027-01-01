@@ -1402,6 +1402,7 @@ dependencies = [
  "ecad-intent",
  "ecad-isolation",
  "ecad-keys",
+ "ecad-jig",
  "ecad-library",
  "ecad-link",
  "ecad-mate",
@@ -1766,6 +1767,7 @@ dependencies = [
  "ecad-instead",
  "ecad-intent",
  "ecad-isolation",
+ "ecad-jig",
  "ecad-library",
  "ecad-link",
  "ecad-mate",
@@ -2391,6 +2393,28 @@ dependencies = [
  "dunce",
  "ecad-project",
  "ecad-sexpr",
+]
+
+[[package]]
+name = "ecad-jig"
+version = "0.2.0"
+dependencies = [
+ "earcut",
+ "ecad-bench",
+ "ecad-board",
+ "ecad-compute",
+ "ecad-geom",
+ "ecad-library",
+ "ecad-mcu",
+ "ecad-poly",
+ "ecad-probes",
+ "ecad-roles",
+ "ecad-save",
+ "ecad-schematic",
+ "ecad-shape",
+ "ecad-solid",
+ "ecad-space",
+ "ecad-step",
 ]
 
 [[package]]
