@@ -74,6 +74,21 @@ pub fn is_on_metal(doc: &Doc) -> bool {
     stackup(doc).is_some_and(|s| doc.find_all(s, "layer").any(|l| doc.find_all(l, "material").any(named)))
 }
 
+/// So far copper stays from holes of a board on metal, in millimetres, as the metal lies bare there. Factories ask for
+/// less: 0.3 mm at a milled edge, 0.5 at a cut one and 0.2 at holes (leiton.de/technology-alu-printed-circuits.html, read
+/// in December 2026). But a burr or a drop of solder has to have no way over.
+pub const METAL_HOLE: f64 = 0.5;
+/// And so far from the edge, where a case or a screwed ring may touch it. Lamps that are sold keep 0.8 to 1.6 mm.
+pub const METAL_EDGE: f64 = 0.8;
+/// A screw presses its head on the mask, which is thin and gets scratched. So a hole of at least the first size gets so
+/// much room around it: for M2.5, M3 and M4 with a washer (DIN 125).
+pub const METAL_HEADS: [(f64, f64); 3] = [(2.6, 1.7), (3.1, 1.9), (4.2, 2.4)];
+
+/// How far copper stays from an unplated hole of this size in a board on metal, both in millimetres.
+pub fn metal_hole_room(size: f64) -> f64 {
+    METAL_HEADS.iter().rev().find(|h| size >= h.0).map_or(METAL_HOLE, |h| h.1)
+}
+
 /// The layers as they are, for a board that says nothing about them.
 fn plain(doc: &Doc, thickness: Nm) -> String {
     let named = |n| doc.arg(n, 0).and_then(|a| Layer::from_name(&doc.text(a)));

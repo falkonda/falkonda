@@ -1,7 +1,7 @@
 //! Parts as rectangles that can be put anywhere.
 
 use crate::maze::Shape;
-use ecad_board::{Board, Layer, NetId};
+use ecad_board::{Board, Layer, NetId, PadKind};
 use ecad_geom::{Angle, MM, Pt, Rect, Vec2};
 use ecad_poly::PolySet;
 use ecad_shape::closed::courtyard;
@@ -17,6 +17,8 @@ pub struct Pin {
     at: Vec2,
     half: [f64; 2],
     turned: f64,
+    /// So much room is around it besides what all copper keeps, as for the head of a screw on metal.
+    room: f64,
 }
 
 /// A part that is not turned, seen from its origin.
@@ -40,11 +42,16 @@ impl Body {
         let f = &board.footprints[i];
         let own = f.transform.rotate.0;
         let local = |p: Pt| mm(f.transform.invert(p));
-        let pads = f.pads.iter().filter(|p| p.layers.contains(Layer::F_CU));
+        let pads = f.pads.iter().filter(|p| p.layers.contains(Layer::F_CU) || p.kind == PadKind::Mechanical);
+        let on_metal = ecad_board::is_on_metal(&board.doc);
+        let room = |p: &ecad_board::Pad| {
+            let hole = p.drill.as_ref().filter(|_| on_metal && p.kind == PadKind::Mechanical)?;
+            Some(ecad_board::metal_hole_room(f64::from(hole.size.x.min(hole.size.y)) / f64::from(MM)))
+        };
         let pins: Vec<Pin> = pads.map(|p| {
             let copper = p.stack.on(Layer::F_CU);
             let half = mm(copper.size).scaled(0.5);
-            Pin { net: p.net.0, at: local(ecad_shape::item::pad_center(p, copper)), half: [half.x, half.y], turned: p.angle.0 - own }
+            Pin { net: p.net.0, at: local(ecad_shape::item::pad_center(p, copper)), half: [half.x, half.y], turned: p.angle.0 - own, room: room(p).unwrap_or(0.0) }
         }).collect();
         let yard = courtyard(f, if f.side == Layer::B_CU { Layer::B_COURTYARD } else { Layer::F_COURTYARD }).area;
         let corners: Vec<Pt> = yard.rings().flatten().map(|p| f.transform.invert(*p)).collect();
@@ -84,6 +91,14 @@ impl Body {
 
     pub fn longest(&self) -> f64 {
         2.0 * self.half[0].max(self.half[1])
+    }
+
+    /// Places around its holes that copper does not come to, if it keeps this far from everything by itself.
+    pub fn heads(&self, (at, angle): Pose, clearance: f64) -> impl Iterator<Item = Shape> + '_ {
+        self.pins.iter().filter(|p| p.room > 0.0).map(move |p| {
+            let a = at + turned(p.at, angle);
+            Shape::Line { a, b: a, half: p.half[0].max(p.half[1]) + (p.room - clearance).max(0.0) }
+        })
     }
 
     /// The middle of a light, and the way from its first pad to the others in degrees.

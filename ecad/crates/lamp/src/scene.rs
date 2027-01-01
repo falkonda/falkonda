@@ -27,7 +27,7 @@ impl Rule {
         let mm = |v: i32| f64::from(v) / f64::from(MM);
         let all = |size: Size, least: i32| (0..board.nets.len()).filter_map(|n| rules.net_class(NetId(n as u32)).get(size)).fold(least, i32::max);
         // As the rules for boards on metal have it, which are written to their file later.
-        let least = if ecad_board::is_on_metal(&board.doc) { 800_000 } else { 0 };
+        let least = if ecad_board::is_on_metal(&board.doc) { (ecad_board::METAL_EDGE * f64::from(MM)).round() as i32 } else { 0 };
         // Copper areas keep a little more away from each other, and tracks are to lie in their own.
         Rule { clearance: mm(all(Size::Clearance, setup.clearance.max(200_000))), width: mm(all(Size::TrackWidth, setup.track_width.max(200_000)).min(400_000)), edge: mm(setup.edge_clearance.max(least)) }
     }
@@ -55,6 +55,7 @@ pub fn task(items: &[Item], area: &PolySet, frame: Frame, rule: Rule, roles: &Ro
                 blocks.push(shape);
             }
         }
+        blocks.extend(item.body.heads(item.pose, rule.clearance));
         blocks.extend(gap(item.body, item.pose).filter(|_| item.is_light));
     }
     for e in area.rings().flat_map(|r| ecad_poly::edges(r)) {

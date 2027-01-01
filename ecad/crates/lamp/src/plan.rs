@@ -4,6 +4,7 @@
 
 use crate::body::{Body, Pose, hits, is_on, mm, turned};
 use crate::grid::Frame;
+use crate::maze::Shape;
 use crate::scene::{Item, Rule, frame_of, task};
 use ecad_board::{Board, NetId, is_on_metal};
 use ecad_geom::{MM, Vec2};
@@ -42,10 +43,15 @@ const ROOM: f64 = 0.15;
 const TRIED: usize = 14;
 const STEP: f64 = 0.4;
 const COARSE: f64 = 0.2;
+/// So many steps the copies may move on from where they belong.
+const AWAY: u32 = 20;
+const WAYS: [[f64; 2]; 4] = [[0.0, 1.0], [0.0, -1.0], [1.0, 0.0], [-1.0, 0.0]];
 /// So many places at the edge are tried for a plug, each with the best drivers, and so much room a screw needs in a corner.
 const PLUGS: usize = 10;
 const DRIVERS: usize = 3;
 const SCREW: f64 = 9.0;
+/// So far from both edges is the middle of a screw in a corner.
+const HEAD: f64 = 4.0;
 
 /// How a string has to be moved to lie on another one: turned around a point, then shifted.
 #[derive(Clone, Copy, Debug)]
@@ -61,13 +67,13 @@ impl Motion {
     }
 }
 
-/// The motions that bring the first string to each of them, if all are alike.
-fn motions(ask: &Companions) -> Option<Vec<Motion>> {
+/// The motions that bring one string to each of them, if all are alike.
+fn motions(ask: &Companions, lead: usize) -> Option<Vec<Motion>> {
     let long = ask.strings[0];
     if ask.strings.iter().any(|s| *s != long) {
         return None;
     }
-    let first = &ask.poses[..long];
+    let first = &ask.poses[lead * long..(lead + 1) * long];
     ask.poses.chunks(long).map(|own| {
         let m = Motion { by: own[0].1 - first[0].1, from: first[0].0, to: own[0].0 };
         let is_same = |(a, b): (&Pose, &Pose)| {
@@ -137,10 +143,14 @@ struct Plan<'a> {
     ask: &'a Companions<'a>,
     bodies: Vec<Body>,
     frame: Frame,
+    /// The string for which places are looked for, and how the others lie to it.
+    lead: usize,
     motions: Vec<Motion>,
     clusters: Vec<Vec<usize>>,
     /// What is on the board already, as room that nothing else gets.
     taken: Vec<[Vec2; 4]>,
+    /// Where the heads of screws will press, as no copper goes there.
+    heads: Vec<Shape>,
     /// The same area without a rim at its edge.
     inner: PolySet,
     rule: Rule,
@@ -157,7 +167,9 @@ pub fn companions(ask: &Companions) -> Option<Vec<(usize, Pose)>> {
     let ways: Vec<Pose> = ask.poses.iter().map(|(at, angle)| (*at, angle + ask.own)).collect();
     let frame = frame_of(ask.area, &ways)?;
     let clusters = clusters(ask, &bodies)?;
-    let motions = motions(ask)?;
+    // Of rows one in the middle, as those at the ends have screws beside them.
+    let lead = if frame == Frame::Flat { ask.strings.len() / 2 } else { 0 };
+    let motions = motions(ask, lead)?;
     let rule = Rule::of(ask.board);
     let mut inner = ask.area.clone();
     inner.inflate(-(rule.edge * f64::from(MM)) as i32, ecad_poly::Corners::RoundAll, 10_000);
@@ -170,6 +182,10 @@ pub fn companions(ask: &Companions) -> Option<Vec<(usize, Pose)>> {
         [[-SCREW, -SCREW], [SCREW, -SCREW], [SCREW, SCREW], [-SCREW, SCREW]].map(|[x, y]| at + Vec2::new(x, y))
     });
     let taken = taken.chain(screws).collect();
+    let (near, half) = (HEAD, HEAD - rule.clearance - 0.5);
+    let heads = [(b.min.x, b.min.y, 1.0, 1.0), (b.max.x, b.min.y, -1.0, 1.0), (b.max.x, b.max.y, -1.0, -1.0), (b.min.x, b.max.y, 1.0, -1.0)];
+    let heads = heads.into_iter().take(corners).map(|(x, y, h, v)| mm(ecad_geom::pt(x, y)) + Vec2::new(h, v).scaled(near));
+    let heads = heads.map(|at| Shape::Line { a: at, b: at, half }).collect();
     let core = match frame {
         Frame::Round(middle) => {
             let sides = ask.lights.iter().zip(ask.poses).flat_map(|(&i, p)| {
@@ -180,7 +196,7 @@ pub fn companions(ask: &Companions) -> Option<Vec<(usize, Pose)>> {
         }
         Frame::Flat => f64::INFINITY,
     };
-    let plan = Plan { ask, bodies, frame, motions, clusters, taken, inner, rule, core };
+    let plan = Plan { ask, bodies, frame, lead, motions, clusters, taken, heads, inner, rule, core };
     plan.search()
 }
 
@@ -318,6 +334,7 @@ impl Plan<'_> {
         if !is_round {
             tries = self.with_plugs(tries);
         }
+
         let whole = |own: Vec<(usize, Pose)>| self.with_rest(own, &rest);
         let done: Vec<Vec<(usize, Pose)>> = tries.into_par_iter().filter_map(whole).collect();
         let (within, beside): (Vec<_>, Vec<_>) = done.into_iter().partition(|own| own.iter().all(|(i, p)| self.is_inside(*i, *p)));
@@ -325,6 +342,14 @@ impl Plan<'_> {
             let ranked = all.into_par_iter().map(|own| (self.rank(&own), own));
             ranked.min_by(|a, b| a.0.0.cmp(&b.0.0).then(a.0.1.total_cmp(&b.0.1)))
         };
+        if std::env::var("LAMP").is_ok() {
+            let sig = self.clusters.get(self.lead).and_then(|c| c.iter().max_by_key(|i| self.bodies[**i].pins.len()).copied());
+            for own in within.iter().chain(&beside) {
+                let p = own.iter().find(|o| Some(o.0) == sig).map(|o| o.1);
+                let j = self.ask.plugs.first().and_then(|p| own.iter().find(|o| o.0 == p.0)).map(|o| o.1);
+                eprintln!("LAMP {:?} {p:.2?} plug {j:.2?}", self.rank(own));
+            }
+        }
         let first = best(within);
         if first.as_ref().is_some_and(|f| f.0.0 == 0) {
             return first.map(|f| f.1);
@@ -333,21 +358,18 @@ impl Plan<'_> {
         first.into_iter().chain(second).min_by(|a, b| a.0.0.cmp(&b.0.0).then(a.0.1.total_cmp(&b.0.1))).map(|f| f.1)
     }
 
-    /// The same with plugs at the edge, in several places. Those go beside the lights, as their wires would lie over them.
+    /// The drivers of all rows with plugs at the edge, in several places, as no wire is to lie over a light.
     fn with_plugs(&self, tries: Vec<Vec<(usize, Pose)>>) -> Vec<Vec<(usize, Pose)>> {
         let plugs: Vec<&(usize, Option<u8>)> = self.ask.plugs.iter().filter(|p| self.ask.free.contains(&p.0)).collect();
-        if plugs.is_empty() {
-            return tries;
-        }
         let b = self.ask.area.bounds();
         let (min, max) = (mm(b.min), mm(b.max));
-        let one = |own: Vec<(usize, Pose)>| -> Vec<Vec<(usize, Pose)>> {
-            let mut all = vec![own];
+        let one = |drivers: Vec<(usize, Pose)>| -> Vec<Vec<(usize, Pose)>> {
+            let mut all = vec![Vec::new()];
             for (i, facing) in &plugs {
                 all = all.into_iter().flat_map(|own| {
                     let mut known = Known::new();
                     self.ask.lights.iter().zip(self.ask.poses).for_each(|(&i, p)| self.learn(&mut known, i, *p));
-                    own.iter().for_each(|(i, p)| self.learn(&mut known, *i, *p));
+                    own.iter().chain(&drivers).for_each(|(i, p)| self.learn(&mut known, *i, *p));
                     let mut found: Vec<(f64, Pose)> = Vec::new();
                     for side in 0..4u8 {
                         let out = [Vec2::new(1.0, 0.0), Vec2::new(0.0, -1.0), Vec2::new(-1.0, 0.0), Vec2::new(0.0, 1.0)][usize::from(side)];
@@ -377,41 +399,67 @@ impl Plan<'_> {
                     best.into_iter().map(|pose| own.iter().copied().chain([(*i, pose)]).collect()).collect::<Vec<_>>()
                 }).collect();
             }
-            all
+            all.into_iter().filter_map(|own| self.with_copies(own, &drivers)).collect()
         };
         tries.into_iter().take(DRIVERS).flat_map(one).collect()
     }
 
     /// Places for what drives the strings, some good ones.
     fn with_clusters(&self, start: &[(usize, Pose)], known: &Known) -> Vec<Vec<(usize, Pose)>> {
-        let Some(first) = self.clusters.first().filter(|c| !c.is_empty()) else { return vec![start.to_vec()] };
+        let Some(first) = self.clusters.get(self.lead).filter(|c| !c.is_empty()) else { return vec![start.to_vec()] };
         // The one with the most pads leads.
         let mut order = first.clone();
         order.sort_by_key(|i| std::cmp::Reverse(self.bodies[*i].pins.len()));
         let ends: Vec<Vec2> = self.bodies[order[0]].pins.iter().filter(|p| self.ask.roles.kind(NetId(p.net)) == NetKind::Signal)
             .filter_map(|p| known.get(&p.net)?.first().copied()).collect();
-        let around = ends.first().copied().unwrap_or(self.ask.poses[self.ask.strings[0] - 1].0);
+        let around = ends.first().copied().unwrap_or(self.ask.poses[(self.lead + 1) * self.ask.strings[0] - 1].0);
         let places = self.places(around, 18.0);
+        let is_round = matches!(self.frame, Frame::Round(_));
         let spread = |own: &[(usize, Pose)]| -> Vec<(usize, Pose)> {
-            let copies = self.motions.iter().zip(&self.clusters).skip(1).flat_map(|(m, c)| {
-                own.iter().map(move |(i, p)| (c[first.iter().position(|f| f == i).unwrap_or(0)], m.of(*p)))
-            });
+            let copies = (0..self.clusters.len()).filter(|k| is_round && *k != self.lead).flat_map(|k| self.copy(own, k, Vec2::default()));
             start.iter().copied().chain(own.iter().copied()).chain(copies).collect()
         };
-        let leaders = self.best(order[0], &places, known, start, true, TRIED);
+        let leaders = self.best(order[0], &places, known, start, is_round, TRIED);
+
         let one = |lead: Pose| {
             let mut own = vec![(order[0], lead)];
             let mut known = known.clone();
             self.learn(&mut known, order[0], lead);
             for &i in &order[1..] {
                 let near = self.places(lead.0, self.bodies[order[0]].longest() + 2.0 * self.bodies[i].longest() + 3.0);
-                let pose = *self.best(i, &near, &known, &spread(&own), true, 1).first()?;
+                let pose = *self.best(i, &near, &known, &spread(&own), is_round, 1).first()?;
                 self.learn(&mut known, i, pose);
                 own.push((i, pose));
             }
             Some(spread(&own))
         };
         leaders.into_par_iter().filter_map(one).collect()
+    }
+
+    /// What drives the leading string, for another one, and moved on by something.
+    fn copy(&self, own: &[(usize, Pose)], k: usize, by: Vec2) -> Vec<(usize, Pose)> {
+        own.iter().filter_map(|(i, p)| {
+            let (at, angle) = self.motions[k].of(*p);
+            Some((self.clusters[k][self.clusters[self.lead].iter().position(|f| f == i)?], (at + by, angle)))
+        }).collect()
+    }
+
+    /// The drivers of all rows beside what is there already. Each moves on a little if something is in its way, such as the
+    /// plug or a screw in the corner. Those nearest to the plug go first, so that they can push on the others.
+    fn with_copies(&self, mut all: Vec<(usize, Pose)>, own: &[(usize, Pose)]) -> Option<Vec<(usize, Pose)>> {
+        let place = |k: usize| self.copy(own, k, Vec2::default()).first().map_or(Vec2::default(), |c| c.1.0);
+        let plug = all.first().map(|p| p.1.0);
+        let mut order: Vec<usize> = (0..self.clusters.len()).collect();
+        order.sort_by(|a, b| {
+            let far = |k: usize| plug.map_or(0.0, |p| (place(k) - p).length());
+            far(*a).total_cmp(&far(*b))
+        });
+        for k in order {
+            let ways = (0..=AWAY).flat_map(|n| WAYS.map(|w| Vec2::new(w[0], w[1]).scaled(f64::from(n) * STEP)));
+            let found = ways.map(|by| self.copy(own, k, by)).find(|c| c.iter().all(|(i, p)| self.is_free(*i, *p, &all)))?;
+            all.extend(found);
+        }
+        Some(all)
     }
 
     /// The parts that belong to all strings, one after the other where it is best.
@@ -442,7 +490,8 @@ impl Plan<'_> {
         let items: Vec<Item> = lights.chain(fixed).chain(others).collect();
         let size = ask.area.area().abs() / f64::from(MM).powi(2);
         let step = COARSE.max((size / 200_000.0).sqrt());
-        let (open, cost) = task(&items, ask.area, self.frame, self.rule, ask.roles, is_on_metal(&ask.board.doc), step).solve().rank();
-        (open, cost)
+        let mut task = task(&items, ask.area, self.frame, self.rule, ask.roles, is_on_metal(&ask.board.doc), step);
+        task.blocks.extend(&self.heads);
+        task.solve().rank()
     }
 }
