@@ -18,6 +18,10 @@ use font::Font;
 use parts::{Part, Pin};
 use tree::Item;
 
+/// What KiCad asks for where nobody says anything.
+const USUAL: Nm = 200_000;
+const HOLE: Nm = 250_000;
+
 /// The lines of a file that say something.
 fn start(data: &[u8]) -> String {
     let head = String::from_utf8_lossy(&data[..data.len().min(4096)]).into_owned();
@@ -257,13 +261,38 @@ fn finish(name: &str, mut board: Board, report: Report, asked: Asked, classes: V
     }
     out.severities.push(("solder_mask_bridge".to_owned(), Severity::Warning));
     let m: &mut Minimum = &mut out.rules.minimum;
-    m.allow_present(&board);
-    m.clearance = asked.apart;
-    m.track_width = asked.track;
-    m.annular_ring = asked.ring;
-    m.hole = asked.hole;
-    out.rules.classes.push(NetClass { name: "Default".to_owned(), clearance: asked.apart, ..NetClass::default() });
-    out.rules.classes.extend(classes);
+    m.allow_below(&board, [asked.ring.unwrap_or(100_000), asked.hole.unwrap_or(300_000), 500_000]);
+    let (ring, hole) = (m.annular_ring, m.hole);
+    let mut lowered = Vec::new();
+    // Most people never touch these numbers, so a board often has less than its own file asks for.
+    let mut take = |what: &str, asked: Option<Nm>, has: Option<Nm>| match (asked, has) {
+        (Some(a), Some(h)) if h < a => {
+            lowered.push(format!("{what} {} mm instead of {} mm", ecad_geom::format_mm(h), ecad_geom::format_mm(a)));
+            has
+        }
+        _ => asked.or(has),
+    };
+    let apart = take("distance of copper", asked.apart, board.closest_nets(asked.apart.unwrap_or(USUAL)));
+    m.clearance = apart;
+    m.track_width = take("width of tracks", asked.track, board.tracks.iter().map(|t| t.width).min().filter(|w| *w < asked.track.unwrap_or(200_000)));
+    m.annular_ring = take("copper around holes", asked.ring, ring);
+    m.hole = take("holes", asked.hole, hole);
+    m.edge_clearance = board.closest_copper_to_edge(500_000);
+    let (_, holes) = board.close_holes(250_000);
+    m.hole_to_hole = Some(holes).filter(|h| *h < 245_000);
+    if !lowered.is_empty() {
+        out.report.item(Level::Changed, "The board has less than its own rules ask for. The rules allow now what is there", lowered.join(", "));
+    }
+    if m.edge_clearance == Some(0) {
+        out.report.add(Level::Info, "Copper reaches the edge of the board, in gEDA too, so the check of it only warns");
+        out.severities.push(("copper_edge_clearance".to_owned(), Severity::Warning));
+    }
+    if board.has_copper_at_holes(HOLE) {
+        out.report.add(Level::Info, "Copper reaches holes without copper in them, in gEDA too, so the check of it only warns");
+        out.severities.push(("hole_clearance".to_owned(), Severity::Warning));
+    }
+    out.rules.classes.push(NetClass { name: "Default".to_owned(), clearance: apart, ..NetClass::default() });
+    out.rules.classes.extend(classes.into_iter().map(|c| NetClass { clearance: c.clearance.map(|own| apart.map_or(own, |a| own.min(a))), ..c }));
     out.rules.take_sizes_of_vias(&board);
     out.board = Some(board);
     out
