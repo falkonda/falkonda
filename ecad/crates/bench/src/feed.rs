@@ -5,7 +5,7 @@ use crate::fault::Fault;
 use crate::figures::{Loss, USUAL};
 use crate::known::{self, Way};
 use crate::module::Makes;
-use crate::spread::Set;
+use crate::spread::{STEPS, Set};
 use crate::stand::{Builder, is_supply};
 use crate::view::{Rails, View, is_called};
 use crate::{Conflict, Grade};
@@ -298,6 +298,9 @@ fn is_off(v: &View, part: u32) -> bool {
     })
 }
 
+/// What `set_by` finds: see [`Set::by`], [`Set::broken`] and [`Set::graded`].
+type Worked = (Vec<(u32, f64)>, Vec<(Fault, f64)>, Vec<(u32, f64, f64)>);
+
 impl Builder<'_> {
     /// Adds the outputs whose voltages are clear by now, and gives back the others. `guess`:
     /// nothing more will become clear.
@@ -468,8 +471,8 @@ impl Builder<'_> {
         let (own, is_told) = v.accuracy(part);
         // If its net is called otherwise, the resistors didn't decide.
         let is_set = divided.is_some_and(|d| (d - volts).abs() < 1e-9);
-        let (by, broken) = if is_set { self.set_by(rails, o, known) } else { Default::default() };
-        self.sets.push(Set { element: self.elements.len(), own, is_told, by, broken });
+        let (by, broken, graded) = if is_set { self.set_by(rails, o, known) } else { Default::default() };
+        self.sets.push(Set { element: self.elements.len(), own, is_told, by, broken, graded });
         self.add(part, does, [End::Pad(input), o.out, v.ground(part), End::Net(o.sense)]);
         if let Some((normal, most)) = v.idle(part).filter(|_| is_linear && !is_chip) {
             self.add(part, Does::Load { normal, most, volts: 1.0 }, [End::Pad(input), v.ground(part)]);
@@ -483,7 +486,7 @@ impl Builder<'_> {
 
     /// The resistors that set the voltage of a regulator, and by which part of it that changes if one of
     /// them does. And what it makes if one of them is broken: all that its input has, if nothing holds it back.
-    fn set_by(&mut self, rails: &Rails, o: &Output, known: Option<known::Regulator>) -> (Vec<(u32, f64)>, Vec<(Fault, f64)>) {
+    fn set_by(&mut self, rails: &Rails, o: &Output, known: Option<known::Regulator>) -> Worked {
         /// So much each is changed, to see what happens.
         const STEP: f64 = 1e-3;
         /// No regulator makes more than so many times what it should.
@@ -545,8 +548,17 @@ impl Builder<'_> {
                 with(self, Fault::Swapped(part, other), &[(i, far), (j, ohms)]);
             }
         }
+        let mut graded = Vec::new();
+        for &(i, part, ohms) in &own {
+            for times in STEPS {
+                self.elements[i].does = Does::Resistor { ohms: ohms * times };
+                let most = LIMIT * before.abs();
+                graded.extend(volts(self).map(|volts| (part, times, volts.clamp(-most, most))));
+            }
+            self.elements[i].does = Does::Resistor { ohms };
+        }
         self.is_loose = false;
-        (out, broken)
+        (out, broken, graded)
     }
 
     /// A chip whose use isn't known gets a load by its size. One that turns out to feed other chips is

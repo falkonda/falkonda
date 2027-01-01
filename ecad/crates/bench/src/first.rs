@@ -82,8 +82,18 @@ fn is_like_mains(text: &str) -> bool {
     })
 }
 
+/// What a board is fed from for a start.
+pub(crate) struct Fed {
+    /// By their places in [`Bench::inputs`], the most power first.
+    pub inputs: Vec<usize>,
+    /// The others, which come later.
+    pub later: Vec<usize>,
+    /// The elements of those.
+    pub unplugged: Vec<usize>,
+}
+
 /// How well one gets at each pad with the tip of a meter, worked out once.
-struct Reach<'a> {
+pub(crate) struct Reach<'a> {
     view: View<'a>,
     /// By part and pad. None if not at all.
     pads: Vec<Vec<Option<f64>>>,
@@ -91,7 +101,7 @@ struct Reach<'a> {
 }
 
 impl<'a> Reach<'a> {
-    fn new(view: View<'a>) -> Reach<'a> {
+    pub fn new(view: View<'a>) -> Reach<'a> {
         let parts = 0..view.roles.parts.len() as u32;
         let kinds: Vec<Kind> = parts.clone().map(|p| view.part_kind(p)).collect();
         let pads = parts.map(|p| {
@@ -101,7 +111,7 @@ impl<'a> Reach<'a> {
         Reach { view, pads, kinds }
     }
 
-    fn of(&self, r: PadRef) -> Option<f64> {
+    pub fn of(&self, r: PadRef) -> Option<f64> {
         self.pads[r.part as usize][r.pad as usize]
     }
 
@@ -110,7 +120,7 @@ impl<'a> Reach<'a> {
     }
 
     /// Where to measure a net, and where the other tip goes.
-    fn tips(&self, net: NetId) -> Option<Tips> {
+    pub fn tips(&self, net: NetId) -> Option<Tips> {
         let view = self.view;
         let best = |pads: &mut dyn Iterator<Item = PadRef>| {
             let all = pads.filter_map(|r| Some((self.of(r)?, r)));
@@ -166,7 +176,7 @@ fn reach(view: &View, kind: Kind, r: PadRef) -> Option<f64> {
 
 impl Bench<'_> {
     /// Whether something on the board hangs on the mains, or looks as if.
-    fn has_mains(&self) -> bool {
+    pub(crate) fn has_mains(&self) -> bool {
         let view = self.view();
         let is_plug = |p: u32| {
             matches!(view.part_kind(p), Kind::Connector | Kind::Fuse) && is_like_mains(view.footprint(p).value())
@@ -209,7 +219,7 @@ impl Bench<'_> {
         if most > 0.0 { (volts / most / 5.0).clamp(0.1, 50.0) } else { 50.0 }
     }
 
-    fn cautions(&self, has_mains: bool) -> Vec<String> {
+    pub(crate) fn cautions(&self, has_mains: bool) -> Vec<String> {
         let view = self.view();
         let mut out = Vec::new();
         if has_mains {
@@ -256,6 +266,32 @@ impl Bench<'_> {
         out
     }
 
+    /// What to feed the board from, the most power first. What only a board plugged on top brings is for later: a tenth
+    /// of the most power, and it is one.
+    pub(crate) fn starts_with(&self, most: &crate::State) -> Fed {
+        let power = |i: &crate::Input| (i.volts * most.amps[i.element][0]).abs();
+        let largest = self.inputs.iter().map(power).fold(0.0, f64::max);
+        // What comes through the same plug as most of it belongs to it.
+        let main = self.inputs.iter().max_by(|a, b| power(a).total_cmp(&power(b))).and_then(|i| i.part);
+        let is_own = |i: &crate::Input| (power(i) >= 0.1 * largest || i.part.is_some() && i.part == main) && power(i) > 0.0;
+        let mut inputs: Vec<usize> = (0..self.inputs.len()).filter(|i| is_own(&self.inputs[*i])).collect();
+        inputs.sort_by(|a, b| power(&self.inputs[*b]).total_cmp(&power(&self.inputs[*a])));
+        inputs.truncate(3);
+        let later: Vec<usize> = (0..self.inputs.len()).filter(|i| !inputs.contains(i)).collect();
+        Fed { unplugged: later.iter().map(|i| self.inputs[*i].element).collect(), inputs, later }
+    }
+
+    /// Where the plus and the minus of an input go.
+    pub(crate) fn plugs(&self, reach: &Reach, input: &crate::Input) -> Option<Tips> {
+        let view = self.view();
+        let own = input.part.and_then(|p| {
+            let red = view.pads(p).find(|r| view.net(*r) == input.net)?;
+            let black = view.pads(p).find(|r| view.kind(*r) == NetKind::Ground)?;
+            Some(Tips { red, black })
+        });
+        own.or_else(|| reach.tips(input.net))
+    }
+
     /// The first switch-on of this board.
     pub fn first(&self, runs: &Runs) -> Result<First, String> {
         let view = self.view();
@@ -277,16 +313,10 @@ impl Bench<'_> {
         let is_input = |net: NetId| self.inputs.iter().any(|i| self.rails.of(i.net) == self.rails.of(net));
         let mut supplies: Vec<NetId> = self.supplies(state).into_iter().filter(|s| s.volts.abs() > 0.3).map(|s| s.net).collect();
         supplies.retain(|n| reach.tips(*n).is_some());
-        // What only a board plugged on top brings is for later: a tenth of the most power, and it is one.
-        let power = |i: &crate::Input| (i.volts * runs.most.amps[i.element][0]).abs();
-        let largest = self.inputs.iter().map(power).fold(0.0, f64::max);
-        // What comes through the same plug as most of it belongs to it.
-        let main = self.inputs.iter().max_by(|a, b| power(a).total_cmp(&power(b))).and_then(|i| i.part);
-        let mut inputs: Vec<&crate::Input> = self.inputs.iter().filter(|i| (power(i) >= 0.1 * largest || i.part.is_some() && i.part == main) && power(i) > 0.0).collect();
-        inputs.sort_by(|a, b| power(b).total_cmp(&power(a)));
-        inputs.truncate(3);
-        let later: Vec<NetId> = self.inputs.iter().filter(|i| !inputs.iter().any(|o| o.element == i.element)).map(|i| i.net).collect();
-        let unplugged: Vec<usize> = self.inputs.iter().filter(|i| !inputs.iter().any(|o| o.element == i.element)).map(|i| i.element).collect();
+        let fed = self.starts_with(&runs.most);
+        let inputs: Vec<&crate::Input> = fed.inputs.iter().map(|i| &self.inputs[*i]).collect();
+        let later: Vec<NetId> = fed.later.iter().map(|i| self.inputs[*i].net).collect();
+        let unplugged = fed.unplugged;
         let state = &self.run_without(&unplugged)?;
         let volts = |n: NetId| state.volts[n.0 as usize];
         supplies.retain(|n| !later.iter().any(|l| self.rails.of(*l) == self.rails.of(*n)) && volts(*n).abs() > 0.3);
@@ -394,13 +424,7 @@ impl Bench<'_> {
                 let normal = taken(state);
                 let limit = round_up((2.0 * normal).max(0.05));
                 let at = input.part.map_or(String::new(), |p| format!(" at {}", view.name(p)));
-                // Where its plus and its minus go.
-                let plugs = input.part.and_then(|p| {
-                    let red = view.pads(p).find(|r| view.net(*r) == input.net)?;
-                    let black = view.pads(p).find(|r| view.kind(*r) == NetKind::Ground)?;
-                    Some(Tips { red, black })
-                });
-                let plugs = plugs.or_else(|| reach.tips(input.net));
+                let plugs = self.plugs(&reach, input);
                 let number = |r: PadRef| view.roles.pad(r).number.clone();
                 let poles = plugs.map_or("Watch the plus and the minus".to_owned(), |t| {
                     let of = |r: PadRef| if input.part == Some(r.part) { String::new() } else { format!(" of {}", view.name(r.part)) };
@@ -510,7 +534,7 @@ impl Bench<'_> {
 }
 
 /// The next usual setting of a supply above this current.
-fn round_up(amps: f64) -> f64 {
+pub(crate) fn round_up(amps: f64) -> f64 {
     let steps = [0.05, 0.1, 0.15, 0.2, 0.3, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 5.0, 7.5, 10.0, 15.0, 20.0, 30.0];
     steps.into_iter().find(|s| *s >= amps).unwrap_or(amps)
 }

@@ -1,0 +1,312 @@
+//! What readings tell: which faults fit, and where the next reading tells the most.
+
+use super::{Hunt, Take, Wrong};
+use rayon::prelude::*;
+
+/// So often a reading is simply wrong: the tip slipped, the wrong pad, the wrong range.
+const SLIPS: f64 = 0.03;
+/// More ohms than this are as good as none joined. Cheap meters end there.
+pub(super) const OPEN: f64 = 2e6;
+/// What is likelier than this after all others is told as found.
+const SURE: f64 = 0.9;
+/// Less than this is not worth another measurement, in bits.
+const LITTLE: f64 = 0.02;
+
+/// What a meter can show at a place, on a scale on which equal steps count alike.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(super) struct Axis {
+    low: f64,
+    high: f64,
+    is_ohms: bool,
+}
+
+impl Axis {
+    pub const OHMS: Axis = Axis { low: 0.0, high: 14.51, is_ohms: true };
+    pub const DIODE: Axis = Axis { low: 0.0, high: 3.05, is_ohms: false };
+
+    pub fn volts(low: f64, high: f64) -> Axis {
+        Axis { low, high, is_ohms: false }
+    }
+
+    fn of(&self, read: f64) -> f64 {
+        let x = if self.is_ohms { ohms_as(read) } else { read };
+        x.clamp(self.low, self.high)
+    }
+}
+
+fn ohms_as(ohms: f64) -> f64 {
+    (1.0 + ohms.clamp(0.0, OPEN)).ln()
+}
+
+/// What a meter shows at a place, as far as that is known: anything between two values, and a bit beyond.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(super) struct Expect {
+    low: f32,
+    high: f32,
+    sigma: f32,
+    /// How likely it is something else altogether.
+    vague: f32,
+}
+
+fn bell(x: f64) -> f64 {
+    (-0.5 * x * x).exp() * 0.398_942_280_4
+}
+
+/// The part of all that lies below, for what is spread like a bell.
+fn below(x: f64) -> f64 {
+    if x.abs() > 6.0 {
+        return if x > 0.0 { 1.0 } else { 0.0 };
+    }
+    // Abramowitz and Stegun, 26.2.17.
+    let t = 1.0 / (1.0 + 0.231_641_9 * x.abs());
+    let tail = bell(x) * t * (0.319_381_530 + t * (-0.356_563_782 + t * (1.781_477_937 + t * (-1.821_255_978 + t * 1.330_274_429))));
+    if x > 0.0 { 1.0 - tail } else { tail }
+}
+
+impl Expect {
+    pub fn between(low: f64, high: f64, sigma: f64, vague: f64) -> Expect {
+        Expect { low: low.min(high) as f32, high: high.max(low) as f32, sigma: sigma.max(1e-3) as f32, vague: vague.clamp(0.0, 1.0) as f32 }
+    }
+
+    pub fn ohms((low, high): (f64, f64)) -> Expect {
+        // The leads have some tenths of an ohm, and each press of the tips another one.
+        let sigma = 0.03 + 0.25 / (1.0 + low);
+        Expect::between(ohms_as(low), ohms_as(high), sigma, 0.0)
+    }
+
+    fn is_narrow(&self) -> bool {
+        self.high - self.low < 0.1 * self.sigma
+    }
+
+    /// The part of all readings below `x`, if it is not something else altogether.
+    fn part(&self, x: f64) -> f64 {
+        let (low, high, sigma) = (f64::from(self.low), f64::from(self.high), f64::from(self.sigma));
+        if self.is_narrow() {
+            return below((x - (low + high) / 2.0) / sigma);
+        }
+        let (a, b) = ((x - low) / sigma, (x - high) / sigma);
+        (sigma * (a * below(a) + bell(a) - b * below(b) - bell(b)) / (high - low)).clamp(0.0, 1.0)
+    }
+
+    /// How dense readings are at `x`.
+    fn density(&self, x: f64, axis: &Axis) -> f64 {
+        let (low, high, sigma) = (f64::from(self.low), f64::from(self.high), f64::from(self.sigma));
+        let own = if self.is_narrow() {
+            bell((x - (low + high) / 2.0) / sigma) / sigma
+        } else {
+            (below((x - low) / sigma) - below((x - high) / sigma)) / (high - low)
+        };
+        let vague = f64::from(self.vague);
+        own * (1.0 - vague) + vague / (axis.high - axis.low)
+    }
+
+    pub fn differs(&self, other: &Expect) -> bool {
+        let far = 0.4 * self.sigma.min(other.sigma);
+        (self.low - other.low).abs() > far || (self.high - other.high).abs() > far
+            || (self.vague - other.vague).abs() > 0.1 || self.sigma > 1.5 * other.sigma || other.sigma > 1.5 * self.sigma
+    }
+
+    /// The usual range, in volts or ohms.
+    pub fn range(&self, axis: &Axis) -> (f64, f64) {
+        let (low, high) = (f64::from(self.low - 2.5 * self.sigma), f64::from(self.high + 2.5 * self.sigma));
+        if !axis.is_ohms {
+            return (low, high);
+        }
+        let back = |x: f64| if x >= axis.high - 0.1 { f64::INFINITY } else { (x.exp() - 1.0).max(0.0) };
+        (back(low), back(high))
+    }
+
+    pub fn is_vague(&self) -> bool {
+        self.vague > 0.4
+    }
+}
+
+/// Something that may be wrong, after all readings.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Suspect {
+    /// By its place in [`Hunt::entries`].
+    pub entry: usize,
+    /// How likely it is, of 1.
+    pub share: f64,
+}
+
+/// What readings tell so far.
+#[derive(Clone, PartialEq, Default, Debug)]
+pub struct Outcome {
+    /// The likeliest first.
+    pub suspects: Vec<Suspect>,
+    /// Where to measure next, by its place in [`Hunt::places`]. None if nothing would tell much more.
+    pub next: Option<usize>,
+    /// Readings that don't fit the likeliest, by their places. They may be slips of the hand.
+    pub doubted: Vec<usize>,
+    /// Whether one thing is left that is much likelier than all others together.
+    pub is_found: bool,
+}
+
+/// So many steps a scale is cut into.
+const BINS: usize = 96;
+
+impl Hunt {
+    /// How well each guess fits what was read.
+    fn fits(&self, read: &[(usize, f64)]) -> Vec<f64> {
+        let mut out: Vec<f64> = self.guesses.iter().map(|g| g.weight.max(0.0).ln()).collect();
+        let mut done: Vec<usize> = Vec::new();
+        for &(place, _) in read {
+            if done.contains(&place) {
+                continue;
+            }
+            done.push(place);
+            let Some(p) = self.places.get(place) else { continue };
+            let all: Vec<f64> = read.iter().filter(|r| r.0 == place).map(|r| p.axis.of(r.1)).collect();
+            let even = 1.0 / (p.axis.high - p.axis.low);
+            let of = |e: &Expect| {
+                let sigma = f64::from(e.sigma);
+                // Two readings that agree are no slip, and no more exact than one.
+                let agreed = all.iter().enumerate().find_map(|(i, a)| all[i + 1..].iter().find(|b| (*a - **b).abs() < 2.0 * sigma.max(0.03)).map(|b| (a + b) / 2.0));
+                match agreed {
+                    Some(x) => (1.0 - SLIPS * SLIPS) * e.density(x, &p.axis) + SLIPS * SLIPS * even,
+                    None => all.iter().map(|x| (1.0 - SLIPS) * e.density(*x, &p.axis) + SLIPS * even).product(),
+                }.max(1e-300).ln()
+            };
+            let good = of(&p.good);
+            out.iter_mut().for_each(|o| *o += good);
+            for (g, e) in &self.changed[place] {
+                out[*g as usize] += of(e) - good;
+            }
+        }
+        let most = out.iter().copied().fold(f64::MIN, f64::max);
+        let sum: f64 = out.iter().map(|o| (o - most).exp()).sum();
+        out.into_iter().map(|o| (o - most).exp() / sum).collect()
+    }
+
+    /// By entry.
+    fn shares(&self, fits: &[f64]) -> Vec<f64> {
+        let mut out = vec![0.0; self.entries.len()];
+        for (g, p) in self.guesses.iter().zip(fits) {
+            out[g.entry as usize] += p;
+        }
+        out
+    }
+
+    /// How much a reading at a place is expected to tell, in bits.
+    fn tells(&self, place: usize, fits: &[f64], shares: &[f64]) -> f64 {
+        let p = &self.places[place];
+        let own: Vec<&(u32, Expect)> = self.changed[place].iter().filter(|(g, _)| fits[*g as usize] > 1e-5).collect();
+        if own.is_empty() {
+            return 0.0;
+        }
+        let step = (p.axis.high - p.axis.low) / BINS as f64;
+        let spread = |e: &Expect| -> [f64; BINS] {
+            let mut out = [0.0; BINS];
+            let even = (SLIPS + f64::from(e.vague) * (1.0 - SLIPS)) / BINS as f64;
+            let most = (1.0 - SLIPS) * (1.0 - f64::from(e.vague));
+            let reach = 4.0 * f64::from(e.sigma);
+            let at = |x: f64| ((x - p.axis.low) / step).floor().clamp(0.0, BINS as f64 - 1.0) as usize;
+            let (from, to) = (at(f64::from(e.low) - reach), at(f64::from(e.high) + reach));
+            let mut last = 0.0;
+            for (i, slot) in out.iter_mut().enumerate() {
+                *slot = even;
+                if (from..=to).contains(&i) {
+                    let next = if i == to { 1.0 } else { e.part(p.axis.low + (i + 1) as f64 * step) };
+                    *slot += most * (next - last);
+                    last = next;
+                }
+            }
+            out
+        };
+        let chaos = |all: &[f64; BINS], sum: f64| -> f64 {
+            all.iter().filter(|v| **v > 0.0).map(|v| { let v = v / sum; -v * v.log2() }).sum()
+        };
+        let good = spread(&p.good);
+        let calm = chaos(&good, 1.0);
+        let mut total = [0.0; BINS];
+        let mut used = 0.0;
+        let mut inside = 0.0;
+        let mut i = 0;
+        // Guesses of one entry stand beside each other.
+        while i < own.len() {
+            let entry = self.guesses[own[i].0 as usize].entry;
+            let mut here = [0.0; BINS];
+            let mut sum = 0.0;
+            while i < own.len() && self.guesses[own[i].0 as usize].entry == entry {
+                let fit = fits[own[i].0 as usize];
+                let one = spread(&own[i].1);
+                here.iter_mut().zip(&one).for_each(|(h, o)| *h += fit * o);
+                sum += fit;
+                i += 1;
+            }
+            let rest = (shares[entry as usize] - sum).max(0.0);
+            here.iter_mut().zip(&good).for_each(|(h, g)| *h += rest * g);
+            let all = sum + rest;
+            inside += all * chaos(&here, all);
+            total.iter_mut().zip(&here).for_each(|(t, h)| *t += h);
+            used += all;
+        }
+        let rest = (1.0 - used).max(0.0);
+        total.iter_mut().zip(&good).for_each(|(t, g)| *t += rest * g);
+        (chaos(&total, used + rest) - inside - rest * calm).max(0.0)
+    }
+
+    /// What was read at places, by their places in [`Hunt::places`]. `skips` are places that nobody can get at.
+    pub fn judge(&self, read: &[(usize, f64)], skips: &[usize]) -> Outcome {
+        let fits = self.fits(read);
+        let shares = self.shares(&fits);
+        let mut suspects: Vec<Suspect> = shares.iter().enumerate().filter(|s| *s.1 > 1e-4).map(|(entry, share)| Suspect { entry, share: *share }).collect();
+        suspects.sort_by(|a, b| b.share.total_cmp(&a.share).then(a.entry.cmp(&b.entry)));
+        let doubted = self.doubted(read, &fits, suspects.first());
+        let has_power = read.last().and_then(|r| self.places.get(r.0)).map(|p| p.take.has_power());
+        let score = |place: usize| {
+            let take = self.places[place].take;
+            let times = read.iter().filter(|r| r.0 == place).count();
+            if times > 1 || skips.contains(&place) {
+                return 0.0;
+            }
+            let gain = self.tells(place, &fits, &shares);
+            // Legs are hard to touch, and the power isn't switched for nothing.
+            let ease = if matches!(take, Take::Joint(_)) { 0.9 } else { 1.0 };
+            let stays = if has_power.is_none_or(|p| p == take.has_power()) { 1.0 } else { 0.95 };
+            gain * ease * stays
+        };
+        let best = (0..self.places.len()).into_par_iter().map(|p| (score(p), p)).max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1)));
+        let is_found = suspects.first().is_some_and(|s| s.share > SURE);
+        Outcome { suspects, next: best.filter(|b| b.0 > LITTLE).map(|b| b.1), doubted, is_found }
+    }
+
+    fn doubted(&self, read: &[(usize, f64)], fits: &[f64], best: Option<&Suspect>) -> Vec<usize> {
+        let Some(best) = best.filter(|b| b.share > 0.3) else { return Vec::new() };
+        let own = self.guesses.iter().enumerate().filter(|(_, g)| g.entry as usize == best.entry);
+        let Some((guess, _)) = own.max_by(|a, b| fits[a.0].total_cmp(&fits[b.0])) else { return Vec::new() };
+        let is_odd = |(place, volts): &(usize, f64)| {
+            let Some(p) = self.places.get(*place) else { return false };
+            let e = self.changed[*place].iter().find(|c| c.0 as usize == guess).map_or(&p.good, |c| &c.1);
+            e.density(p.axis.of(*volts), &p.axis) < 0.1 / (p.axis.high - p.axis.low)
+        };
+        read.iter().enumerate().filter(|(_, r)| is_odd(r)).map(|(i, _)| i).collect()
+    }
+
+    /// What a good board shows at a place, at least and at most, in volts or ohms. None where nobody knows.
+    pub fn range(&self, place: usize) -> Option<(f64, f64)> {
+        let p = &self.places[place];
+        (!p.good.is_vague()).then(|| p.good.range(&p.axis))
+    }
+
+    /// What it would show with one of the suspects, at least and at most.
+    pub fn range_with(&self, place: usize, entry: usize, read: &[(usize, f64)]) -> Option<(f64, f64)> {
+        let fits = self.fits(read);
+        let own = self.guesses.iter().enumerate().filter(|(_, g)| g.entry as usize == entry);
+        let guess = own.max_by(|a, b| fits[a.0].total_cmp(&fits[b.0]))?.0;
+        let p = &self.places[place];
+        let e = self.changed[place].iter().find(|c| c.0 as usize == guess).map_or(&p.good, |c| &c.1);
+        (!e.is_vague()).then(|| e.range(&p.axis))
+    }
+
+    /// The place where one takes this, if it tells anything.
+    pub fn place(&self, take: Take) -> Option<usize> {
+        self.places.iter().position(|p| p.take == take)
+    }
+
+    /// The place of something that is wrong, among all that can be.
+    pub fn entry_of(&self, wrong: Wrong) -> Option<usize> {
+        self.entries.iter().position(|e| e.wrong == wrong)
+    }
+}

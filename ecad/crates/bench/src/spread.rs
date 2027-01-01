@@ -33,7 +33,12 @@ pub(crate) struct Set {
     pub by: Vec<(u32, f64)>,
     /// What it makes if one of them is wrong.
     pub broken: Vec<(Fault, f64)>,
+    /// What it makes if one of them has so many times its value: the part, the times, and the volts. In steps, by parts.
+    pub graded: Vec<(u32, f64, f64)>,
 }
+
+/// The steps of [`Set::graded`].
+pub(crate) const STEPS: [f64; 8] = [0.01, 0.1, 0.3, 0.7, 1.4, 3.3, 10.0, 100.0];
 
 /// Something that may be off, with everything that it changes.
 struct Cause {

@@ -237,26 +237,33 @@ const PLACES: usize = 5;
 
 /// What is done to the circuit.
 #[derive(Clone, Default, Debug)]
-struct Change {
-    does: Vec<(usize, Does)>,
-    ends: Vec<(usize, Vec<End>)>,
-    more: Vec<Element>,
+pub(crate) struct Change {
+    pub does: Vec<(usize, Does)>,
+    pub ends: Vec<(usize, Vec<End>)>,
+    pub more: Vec<Element>,
 }
 
-struct Job {
-    part: u32,
-    how: How,
+pub(crate) struct Job {
+    pub part: u32,
+    pub how: How,
     what: String,
-    change: Change,
+    pub change: Change,
     /// It is at least this bad, whatever the voltages say.
     least: Level,
     /// What to say if no voltage changes.
     quiet: String,
 }
 
+impl Job {
+    /// Something else that is wrong with a part, or with [`NOBODY`].
+    pub fn of(part: u32, change: Change) -> Job {
+        Job { part, how: How::Open, what: String::new(), change, least: Level::Hidden, quiet: String::new() }
+    }
+}
+
 /// Something that ends a short, or tries to.
 #[derive(Clone, Copy, PartialEq, Debug)]
-enum Event {
+pub(crate) enum Event {
     Blows(u32),
     /// A regulator gives no more than this.
     Limits(u32, f64),
@@ -267,13 +274,13 @@ enum Event {
 }
 
 /// The board at rest again.
-struct Settled {
-    state: State,
+pub(crate) struct Settled {
+    pub state: State,
     events: Vec<Event>,
     /// What it was before a fuse blew.
     before: Vec<State>,
     /// Elements that are off or blown.
-    gone: BTreeSet<usize>,
+    pub gone: BTreeSet<usize>,
 }
 
 /// Something that another part gets.
@@ -289,6 +296,17 @@ struct Heat<'a> {
     warmth: Warmth,
     /// By part, in °C.
     celsius: Vec<f64>,
+}
+
+/// A good board, which a broken one is compared with while it comes to rest.
+pub(crate) struct Still<'a> {
+    /// With the same work, and with the most.
+    pub right: &'a State,
+    pub most: &'a State,
+    /// Meters, and whatever else hangs on the board.
+    pub meters: &'a [Element],
+    /// By input: the most that it gives.
+    pub gives: &'a [Option<f64>],
 }
 
 /// What stays the same for all trials.
@@ -313,6 +331,11 @@ struct Ground<'a> {
 }
 
 impl Ground<'_> {
+    fn still(&self, work: Work) -> Still<'_> {
+        let right = if work == Work::Most { &self.most } else { &self.normal };
+        Still { right, most: &self.runs.most, meters: &self.meters, gives: &self.gives }
+    }
+
     /// What a net has on a good board.
     fn range(&self, net: NetId) -> (f64, f64) {
         /// Leaks may move a net that nothing holds by so much, in volts.
@@ -334,14 +357,14 @@ impl Ground<'_> {
 
 impl Bench<'_> {
     /// The most that an input gives.
-    fn gives(&self, place: usize, runs: &Runs, told: Option<f64>) -> Option<f64> {
+    pub(crate) fn gives(&self, place: usize, most: &State, told: Option<f64>) -> Option<f64> {
         let view = self.view();
         let input = &self.inputs[place];
         if told.is_some() {
             return told;
         }
         let about = input.part.map(|p| view.about(p)).unwrap_or_default();
-        let own = runs.most.amps[input.element][0].abs();
+        let own = most.amps[input.element][0].abs();
         let usual = if input.cells > 0 {
             LITHIUM
         } else if input.part.is_some_and(|p| view.part_kind(p) == Kind::Battery) {
@@ -392,7 +415,7 @@ impl Bench<'_> {
     }
 
     /// All ways to break the parts, and the parts that are left as they are.
-    fn jobs(&self, ask: &Ask, missed: &BTreeMap<u32, Missed>) -> (Vec<Job>, Vec<(u32, &'static str)>) {
+    pub(crate) fn jobs(&self, ask: &Ask, missed: &BTreeMap<u32, Missed>) -> (Vec<Job>, Vec<(u32, &'static str)>) {
         let view = self.view();
         let mains = self.mains();
         let (mut jobs, mut skipped) = (Vec::new(), Vec::new());
@@ -693,9 +716,9 @@ impl Bench<'_> {
 
     /// Lets the board come to rest with a change: regulators and supplies go to their limits, and fuses blow.
     /// `caps`: what regulators give that are too hot, by their places.
-    fn settle(&self, job: &Job, work: Work, caps: &BTreeMap<usize, f64>, g: &Ground) -> Result<Settled, String> {
+    pub(crate) fn settle(&self, job: &Job, work: Work, caps: &BTreeMap<usize, f64>, g: &Still) -> Result<Settled, String> {
         let view = self.view();
-        let right = if work == Work::Most { &g.most } else { &g.normal };
+        let right = g.right;
         let mut list = self.elements.clone();
         job.change.does.iter().for_each(|(i, does)| list[*i].does = *does);
         for (i, ends) in &job.change.ends {
@@ -705,7 +728,7 @@ impl Bench<'_> {
         list.extend(g.meters.iter().cloned());
         let own = 0..self.elements.len();
         let is_maker = |e: &Element| matches!(e.does, Does::Linear { .. } | Does::Switching { .. });
-        let limits: Vec<(usize, f64)> = own.clone().filter(|&i| is_maker(&list[i])).map(|i| (i, caps.get(&i).copied().unwrap_or_else(|| self.limit(i, &g.runs.most)))).collect();
+        let limits: Vec<(usize, f64)> = own.clone().filter(|&i| is_maker(&list[i])).map(|i| (i, caps.get(&i).copied().unwrap_or_else(|| self.limit(i, g.most)))).collect();
         let fuses: Vec<(usize, f64)> = own
             .filter(|&i| view.part_kind_of(self.elements[i].part) == Some(Kind::Fuse) && self.elements[i].part != job.part)
             .filter_map(|i| Some((i, ecad_intent::fuse_amps(view.footprint(self.elements[i].part))?)))
@@ -898,7 +921,7 @@ impl Bench<'_> {
         let leaks = self.elements.iter().filter(|e| turned.contains(&e.part) && matches!(e.does, Does::Capacitor { .. }));
         let mut change = job.change.clone();
         change.more.extend(leaks.map(|e| Element { does: Does::Resistor { ohms: FIRM }, ..e.clone() }));
-        let firm = if turned.is_empty() { None } else { self.settle(&Job { change, what: String::new(), quiet: String::new(), ..*job }, Work::Most, &BTreeMap::new(), g).ok() };
+        let firm = if turned.is_empty() { None } else { self.settle(&Job { change, what: String::new(), quiet: String::new(), ..*job }, Work::Most, &BTreeMap::new(), &g.still(Work::Most)).ok() };
         let is_loose = |s: &Strain| {
             s.what == What::Turned && firm.as_ref().is_some_and(|f| across(&f.state, s.part).abs() < 0.5 * across(state, s.part).abs())
         };
@@ -966,7 +989,7 @@ impl Bench<'_> {
         let mut caps: BTreeMap<usize, f64> = BTreeMap::new();
         let mut cooled: BTreeMap<u32, f64> = BTreeMap::new();
         let mut both = || {
-            let mut now = self.settle(job, Work::Most, &caps, g)?;
+            let mut now = self.settle(job, Work::Most, &caps, &g.still(Work::Most))?;
             let mut heat_of = &g.heats[0];
             let mut warmth: Option<Warmth> = None;
             let mut round = 0;
@@ -994,7 +1017,7 @@ impl Bench<'_> {
                 round += 1;
                 if !hot.is_empty() && round < COOLS {
                     caps.extend(hot);
-                    now = self.settle(job, Work::Most, &caps, g)?;
+                    now = self.settle(job, Work::Most, &caps, &g.still(Work::Most))?;
                     continue;
                 }
                 // Many cells only where it matters: a regulator that looks after itself is as hot as it is.
@@ -1008,7 +1031,7 @@ impl Bench<'_> {
                 (heat_of, warmth, round) = (&g.heats[1], None, 0);
             }
             cooled.retain(|p, _| caps.iter().any(|(i, cap)| self.elements[*i].part == *p && *cap < 0.99 * self.limit(*i, &g.runs.most)));
-            let normal = self.settle(job, Work::Normal, &caps, g)?;
+            let normal = self.settle(job, Work::Normal, &caps, &g.still(Work::Normal))?;
             Ok::<_, String>((now, normal, heat_of))
         };
         let (now, normal, heat_of) = match both() {
@@ -1233,7 +1256,7 @@ impl Bench<'_> {
             normal, most, heats, runs,
             cases: &first.cases,
             probes: probes.into_iter().collect(),
-            gives: (0..self.inputs.len()).map(|i| self.gives(i, runs, ask.gives)).collect(),
+            gives: (0..self.inputs.len()).map(|i| self.gives(i, &runs.most, ask.gives)).collect(),
             programs: self.programs(),
             meters,
             loose,
