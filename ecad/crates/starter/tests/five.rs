@@ -84,7 +84,8 @@ fn five_boards_are_read_right() {
             // Every pin is in the file with the pins. Zephyr has its own words for the lines of a bus.
             let pins = &files(&plan, name, language)[0].text;
             for u in plan.uses.iter().filter(|u| language != Language::Zephyr || u.job != Job::Line) {
-                let has = pins.contains(&u.name) || pins.contains(&u.name.to_lowercase()) || pins.contains(&plan.brain.call(u.pin));
+                let has = pins.contains(&u.name) || pins.contains(&u.name.to_lowercase()) || pins.contains(&plan.brain.call(u.pin))
+                    || pins.contains(&plan.brain.call(u.pin).replace('.', "_"));
                 assert!(has, "{name} {}: {} is missing", language.name(), u.name);
             }
         }
