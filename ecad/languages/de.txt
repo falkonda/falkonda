@@ -218,9 +218,6 @@ The name {1} is far from its part
 Nobody finds these names on the finished board: {1}.
 ~ Diese Namen findet auf der fertigen Leiterplatte niemand: {1}.
 
-Move names
-~ Namen verschieben
-
 {one} has no printed name
 ~ {one} hat keinen aufgedruckten Namen
 
@@ -229,9 +226,6 @@ Move names
 
 The others have one, so these are hard to find: {1}.
 ~ Die anderen haben einen, deshalb sind diese schwer zu finden: {1}.
-
-Print names
-~ Namen aufdrucken
 
 Print them where there is room
 ~ Aufdrucken, wo Platz ist
@@ -826,9 +820,6 @@ The pin there is {1}.
 
 "{1}" stands at {other}
 ~ „{1}“ steht an {other}
-
-Move
-~ Verschieben
 
 Move it to {1}
 ~ Zu {1} verschieben
@@ -4299,6 +4290,12 @@ Colour files of KiCad on this computer are found automatically.
 Take another board
 ~ Andere Leiterplatte nehmen
 
+{share} % smaller
+~ {share} % kleiner
+
+{share} % larger
+~ {share} % größer
+
 Smallest
 ~ Kleinste
 
@@ -7534,8 +7531,11 @@ Supply at {name}
 {1} at most
 ~ höchstens {1}
 
-{name} switches at {about}{1}
-~ {name} schaltet bei {about}{1}
+{name} switches at about {hertz}
+~ {name} schaltet bei etwa {hertz}
+
+{name} switches at {hertz}
+~ {name} schaltet bei {hertz}
 
 , a guess,
 ~ , geschätzt,
@@ -9359,6 +9359,9 @@ Place a 3D model
 
 Rotate or flip
 ~ Drehen oder umdrehen
+
+Move
+~ Verschieben
 
 A net has no place of its own. Select parts or wires instead
 ~ Ein Netz hat keinen eigenen Platz. Wählen Sie stattdessen Bauteile oder Leitungen aus
@@ -12632,8 +12635,8 @@ Lay out alike
 the circuit of {1}
 ~ die Schaltung um {1}
 
-Lay out {n} {1} like {2}
-~ {n} {1} wie {2} anordnen
+Lay out {n} other like {1}|Lay out {n} others like {1}
+~ {n} weitere wie {1} anordnen
 
 This is for the board: select a part of a finished circuit there
 ~ Das ist für die Leiterplatte: Wählen Sie dort ein Bauteil einer fertigen Schaltung aus
@@ -13856,6 +13859,9 @@ Only on {1}
 
 , on {1} sheets
 ~ , auf {1} Blättern
+
+{a} and {b}
+~ {a} und {b}
 
 Select a wire, a pin or a label to follow its signal
 ~ Wählen Sie eine Leitung, einen Pin oder einen Netzbezeichner aus, um dem Signal zu folgen
@@ -18073,9 +18079,6 @@ Less room than there should be, but the most that a filter of common parts does 
 Choose the footprint of the choke by its data sheet: makers number its pins in different ways.
 ~ Wählen Sie den Footprint der Drossel nach ihrem Datenblatt: Hersteller nummerieren ihre Pins verschieden.
 
-{a} and {b}
-~ {a} und {b}
-
 The filter that is on the board already would do, but the field of {name} goes past it: the copper between {plug} and the filter begins only {mm} mm away. With {needs} mm in between, or a lid of metal over {name}, too little of it gets there. This distance is a rule of thumb.
 ~ Der Filter, der schon auf der Leiterplatte ist, würde genügen, aber das Feld von {name} geht daran vorbei: Das Kupfer zwischen {plug} und dem Filter beginnt nur {mm} mm entfernt. Mit {needs} mm dazwischen oder einem Deckel aus Metall über {name} kommt zu wenig davon dorthin. Dieser Abstand ist eine Faustregel.
 
@@ -19424,8 +19427,11 @@ its field Load can tell it, such as 2A or 5W
 only as a load, guessed by its size: {amps}; {told}
 ~ nur als Last, nach seiner Größe geschätzt: {amps}; {told}
 
-ideal {what} that take {1}
-~ ideale {what}, die {1} aufnehmen
+ideal comparators that take {takes}
+~ ideale Komparatoren, die {takes} aufnehmen
+
+ideal amplifiers that take {takes}
+~ ideale Verstärker, die {takes} aufnehmen
 
 # ---- strain
 
@@ -24477,6 +24483,9 @@ Manufacturer Part Number
 ~ Herstellernummer
 
 # ---- build
+
+Print names
+~ Namen aufdrucken
 
 {1} could not keep the finished layout, as connections would stay open
 ~ {1} konnte das fertige Layout nicht behalten, da Verbindungen offen bleiben würden
