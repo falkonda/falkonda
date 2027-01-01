@@ -80,7 +80,8 @@ fn the_ways_inside_of_the_processor_count() {
     assert!(bus.has_case);
     let long = net(&board, "/DQ5");
     let late = |bus: &Bus| bus.lines.iter().find(|l| l.nets == [long]).unwrap().late;
-    assert!((late(&bus) - late(&before) - 160.0).abs() < 5.0, "{} {}", late(&bus), late(&before));
+    // 160 ps more, but for what the other impedance inside of the case does to the edge.
+    assert!((late(&bus) - late(&before) - 160.0).abs() < 12.0, "{} {}", late(&bus), late(&before));
     assert!(bus.bad().next().is_some() && bus.bad().all(|l| l.nets == [long]), "{}", bus.verdict());
     assert!(board.undo().is_some());
     assert!(!found(&board, &Options::default()).has_case);

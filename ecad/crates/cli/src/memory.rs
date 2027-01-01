@@ -34,6 +34,9 @@ pub fn run(path: &str, words: &[&str]) -> crate::Outcome {
         }
     }
     let mut board = Board::open(Path::new(path)).map_err(|e| format!("{path}: {e}"))?;
+    if let Some(t) = nets.iter().find(|t| !board.nets.iter().any(|n| n.contains(**t))) {
+        return Err(format!("no net of this board has {t} in its name").into());
+    }
     let mut advisor = Advisor::new(&board, &Rules::load(&board, &Places::new(&board)));
     crate::widths::about_stack(&advisor.lines.stack);
     if let Some(file) = case {
