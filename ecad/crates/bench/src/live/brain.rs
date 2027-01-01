@@ -123,7 +123,8 @@ impl Run {
     /// Brings the processor to where the others are.
     fn go_back(&mut self, core: &mut Core, now: f64) {
         let Some(kept) = &self.kept else { return };
-        if self.waits.is_none() && self.next.take().is_some() {
+        // It may be there just now, and somebody may have changed something in it since.
+        if self.waits.is_none() && self.next.take_if(|n| n.0 > now).is_some() {
             core.go_back(kept);
             let stop = core.run(now - self.begun);
             // The instruction in which the input changes may have changed a pin as well.
@@ -164,6 +165,9 @@ impl Brain {
             core.set_level(*pin, *is_high);
         }
         core.watch(watched);
+        if let Some(old) = &self.core {
+            core.probe_mut().is_on = old.probe().is_on;
+        }
         let waits = if self.is_awake() { now + self.wait(true) } else { f64::INFINITY };
         let waits = Some(waits);
         self.run = Some(Run {
@@ -453,7 +457,7 @@ impl Brain {
                     let new = Some(core.pin(j.pin));
                     if new != *did {
                         *did = new;
-                        run.by[k] = core.probe().ran_last();
+                        run.by[k] = core.probe().ran(core.probe().last());
                         out.extend(j.does(core.pin(j.pin)));
                         if let Some((_, giver)) = self.givers.iter_mut().find(|g| g.0 == k) {
                             giver.share = match core.pin(j.pin) {
@@ -476,26 +480,34 @@ impl Brain {
         Some(core)
     }
 
-    /// The instruction that changed a pin last, by its joint.
-    pub fn moved_by(&self, joint: usize) -> Option<u32> {
+    /// The instruction that switched a pin last, if it drives this node now.
+    pub fn moved_by(&self, node: usize) -> Option<u32> {
         let run = self.run.as_ref()?;
-        matches!(run.did[joint], Some(Pin::High | Pin::Low)).then(|| run.by[joint])
+        let mut own = (0..self.joints.len()).filter(|k| self.joints[*k].sense.node == node);
+        own.find(|k| matches!(run.did[*k], Some(Pin::High | Pin::Low))).map(|k| run.by[k])
     }
 
     /// Begins again at once, as if its reset pin had been low. Gives what its pins do then.
-    pub fn restart(&mut self, now: f64) -> Vec<(usize, Drive)> {
-        let (Some(run), Some(core)) = (&mut self.run, &mut self.core) else { return Vec::new() };
-        run.go_back(core, now);
-        if run.waits.is_some() {
-            return Vec::new();
+    pub fn restart(&mut self, now: f64) -> Result<Vec<(usize, Drive)>, String> {
+        let is_awake = self.is_awake();
+        let (Some(run), Some(core)) = (&mut self.run, &mut self.core) else {
+            return Err("It has no program.".to_owned());
+        };
+        if !is_awake {
+            return Err("It has no supply, or its reset pin is low.".to_owned());
         }
-        core.reset(false);
-        (run.begun, run.next) = (now - core.now(), None);
+        if run.is_other {
+            return Err("A pin makes it run something else than the program.".to_owned());
+        }
+        run.go_back(core, now);
+        core.reset(run.lost_power);
+        (run.begun, run.next, run.waits, run.lost_power) = (now - core.now(), None, None, false);
+        self.stands = None;
         run.did.fill(None);
         self.givers.iter_mut().for_each(|g| g.1.share = None);
         self.gives_anew = true;
         self.meal.due = now;
-        self.joints.iter().flat_map(|j| j.does(Pin::Free)).collect()
+        Ok(self.joints.iter().flat_map(|j| j.does(Pin::Free)).collect())
     }
 
     /// Takes what it said over its serial port.

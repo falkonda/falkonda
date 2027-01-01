@@ -46,11 +46,11 @@ mod chip {
 
     global_asm!(
         ".section .vectors, \"a\"",
-        ".word begin + 1",
+        ".word begin",
         ".rept 13",
-        ".word lost + 1",
+        ".word lost",
         ".endr",
-        ".word tick + 1",
+        ".word tick",
         ".text",
         ".thumb_func",
         ".global lost",
@@ -153,11 +153,8 @@ fn add(seen: &mut Seen, took: u32) -> u32 {
 #[cfg_attr(target_arch = "riscv32", unsafe(export_name = "main"))]
 extern "C" fn main() -> ! {
     let seen = unsafe { &mut *&raw mut SEEN };
-    #[cfg(target_arch = "riscv32")]
-    unsafe {
-        // Nobody else has put zeros there.
-        write_volatile(seen, Seen { count: 0, sum: 0, last: [0; 4], ticks: 0 });
-    }
+    // Nobody else has put zeros there.
+    unsafe { write_volatile(seen, Seen { count: 0, sum: 0, last: [0; 4], ticks: 0 }); }
     chip::set_up();
     let mut goes_up = true;
     let mut before = chip::cycles();

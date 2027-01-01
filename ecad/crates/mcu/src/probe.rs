@@ -51,8 +51,9 @@ pub struct Probe {
     stood: Option<(usize, u64, u32)>,
     /// Why it stands, and which of its processors.
     pub why: Option<(usize, Halt)>,
-    /// The instruction that each of its processors ran last.
+    /// The instruction that each of its processors ran last, and which of them was the last one.
     ran: [u32; 2],
+    last: usize,
 }
 
 /// Where a processor is.
@@ -95,8 +96,14 @@ impl Probe {
         self.ran[which & 1]
     }
 
+    /// Which of its processors ran last.
+    pub fn last(&self) -> usize {
+        self.last
+    }
+
     pub(crate) fn has_run(&mut self, which: usize, pc: u32) {
-        self.ran[which & 1] = pc;
+        self.last = which & 1;
+        self.ran[self.last] = pc;
     }
 
     /// Goes on, and stands again after one instruction, or once it leaves these addresses.
@@ -175,7 +182,7 @@ impl Probe {
                 true
             }
             None => {
-                self.ran[at.which & 1] = at.pc;
+                self.has_run(at.which, at.pc);
                 false
             }
         }

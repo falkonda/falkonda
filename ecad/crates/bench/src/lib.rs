@@ -79,11 +79,11 @@ pub use first::{Act, First, Step, Tips};
 pub use input::Input;
 pub use life::{Aging, Endures, LONGEST, Lasts, Life, hours, years};
 pub use lost::{Along, Lost, color as color_of_loss, marks};
-pub use ecad_mcu::{Firmware, open as open_firmware, read as read_firmware};
+pub use ecad_mcu::{Core, Family, Firmware, Halt, Probe, Register, open as open_firmware, read as read_firmware};
 pub use live::{
     Heard, RATE, together,
     Doing, Drive, Edge, Feel, Hand, Light, Likeness, Live, Loose, Mark, Processor, Screen, Sort, Told, Touch, Trace, Turning, Worn,
-    work_of, Burden, Shaft, Joins, Own, Address, Adjust, Beside, BlueKind, Nearby, Phone, Service, Stage, Tap, Value, typed, Visit, Wifi, Wireless,
+    work_of, Burden, Shaft, Joins, Own, Ran, Stopped, When, Address, Adjust, Beside, BlueKind, Nearby, Phone, Service, Stage, Tap, Value, typed, Visit, Wifi, Wireless,
     is_program, programs_near, Lack, Program, Python, Script, is_python, program_changed,
 };
 pub use cure::{Change, Cure};
