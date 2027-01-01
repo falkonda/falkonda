@@ -100,6 +100,10 @@ fn ways() -> Vec<Way> {
         all.push(way("DirectX instead of Vulkan", Some("WGPU_BACKEND"), "dx12"));
     }
     all.push(way("OpenGL instead of Vulkan", Some("WGPU_BACKEND"), "gl"));
+    if cfg!(target_os = "linux") {
+        // without a card for Vulkan the window goes to OpenGL by itself; its driver may be the broken one
+        all.push(way("Vulkan, by the processor if need be", Some("WGPU_BACKEND"), "vulkan"));
+    }
     all
 }
 

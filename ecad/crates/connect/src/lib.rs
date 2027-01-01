@@ -362,11 +362,11 @@ fn conducts(p: &Pad) -> bool {
 fn bounds(outlines: &Outlines, machining: &Machining, c: &Conductor) -> Rect {
     let shapes = (c.layers & LayerSet::ALL_COPPER).iter().map(|l| outlines.shape_with(c.item, l, true));
     let copper = shapes.fold(Rect::EMPTY, |all, s| all.union(s.bounds()));
-    let around = |p: Pt, width: Nm| Rect { min: p, max: p }.grown((width + 1) / 2);
+    let around = |p: Pt, width: Nm| Rect { min: p, max: p }.grown(width.saturating_add(1) / 2);
     let open = |r: Rect| Rect { max: r.max + Pt { x: 1, y: 1 }, ..r };
     match c.item {
-        Item::Track(t) if t.arc().is_some() => open(copper.grown((t.width + 1) / 2)),
-        Item::Track(t) => open(Rect::of([t.start, t.end]).grown((t.width + 1) / 2)),
+        Item::Track(t) if t.arc().is_some() => open(copper.grown(t.width.saturating_add(1) / 2)),
+        Item::Track(t) => open(Rect::of([t.start, t.end]).grown(t.width.saturating_add(1) / 2)),
         Item::Via(v) => open(copper.union(around(v.position, machining.widest(v.node, v.drill)))),
         Item::Pad(_, p) => {
             let hole = hole(c.item).map_or(Rect::EMPTY, |(s, w)| Shape::track(s.a, s.b, w).bounds());

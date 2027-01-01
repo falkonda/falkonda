@@ -136,7 +136,8 @@ impl Stackup {
 
 /// The layers the board has, with everything as it usually is.
 fn usual(board: &Board) -> Vec<Level> {
-    let has = |layer| board.layers.iter().any(|l| l.layer == layer);
+    let is_metal = ecad_board::is_on_metal(&board.doc);
+    let has = |layer| !(is_metal && ecad_board::BEHIND_METAL.contains(&layer)) && board.layers.iter().any(|l| l.layer == layer);
     let copper: Vec<_> = crate::copper_layers(board).collect();
     let masks = [Layer::F_MASK, Layer::B_MASK].into_iter().filter(|&l| has(l)).count();
     let solid = COPPER * copper.len() as Nm + MASK * masks as Nm;
@@ -158,6 +159,9 @@ fn usual(board: &Board) -> Vec<Level> {
         }
         levels.push(Level::new(Some(layer)));
     }
+    if is_metal {
+        levels.push(Level::new(None));
+    }
     outside(&mut levels, Layer::B_MASK, "Bottom Solder Mask");
     outside(&mut levels, Layer::B_PASTE, "Bottom Solder Paste");
     outside(&mut levels, Layer::B_SILK, "Bottom Silk Screen");
@@ -166,6 +170,7 @@ fn usual(board: &Board) -> Vec<Level> {
 
 fn read(board: &Board, node: NodeId) -> Vec<Level> {
     let doc = &board.doc;
+    let is_metal = ecad_board::is_on_metal(doc);
     let mut levels: Vec<Level> = Vec::new();
     for n in doc.find_all(node, "layer") {
         let name = doc.arg(n, 0).map(|a| doc.text(a)).unwrap_or_default();
@@ -173,6 +178,9 @@ fn read(board: &Board, node: NodeId) -> Vec<Level> {
         if layer.is_some() && levels.iter().any(|l| l.layer == layer) {
             // Old versions could write everything twice.
             break;
+        }
+        if is_metal && layer.is_some_and(|l| ecad_board::BEHIND_METAL.contains(&l)) {
+            continue;
         }
         let mut level = Level::new(layer);
         for a in doc.args(n).skip(1) {

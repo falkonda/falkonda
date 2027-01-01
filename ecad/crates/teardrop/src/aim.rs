@@ -124,7 +124,7 @@ pub(crate) fn distance_sq(a: Pt, b: Pt) -> i64 {
 
 /// The distance with its fraction.
 pub(crate) fn distance(a: Pt, b: Pt) -> f64 {
-    norm((b.x - a.x) as f64, (b.y - a.y) as f64)
+    norm(f64::from(b.x) - f64::from(a.x), f64::from(b.y) - f64::from(a.y))
 }
 
 /// The length of a vector, with KiCad's shortcuts.

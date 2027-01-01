@@ -134,7 +134,7 @@ pub struct Rounded {
 impl Rounded {
     /// `None` if the corners do not fit.
     pub fn new(r: Rect, radius: Nm) -> Option<Rounded> {
-        let (w, h) = (r.max.x - r.min.x, r.max.y - r.min.y);
+        let (w, h) = (r.max.x.saturating_sub(r.min.x), r.max.y.saturating_sub(r.min.y));
         let (flat_x, flat_y) = (w - 2 * radius, h - 2 * radius);
         if flat_x < 0 || flat_y < 0 || radius < 0 {
             return None;

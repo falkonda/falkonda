@@ -414,7 +414,9 @@ pub fn labelled(board: &Board) -> HashSet<NodeId> {
 pub fn signs(board: &Board, roles: &Roles) -> Vec<Sign> {
     let reader = Reader { board, roles };
     let labelled = labelled(board);
-    let all = board.footprints.iter().enumerate().filter(|(_, f)| !labelled.contains(&f.node) && !has_words(f));
+    // One of many equal lights says nothing.
+    let spread = crate::pattern::members(board, roles);
+    let all = board.footprints.iter().enumerate().filter(|(_, f)| !spread.contains(&f.node) && !labelled.contains(&f.node) && !has_words(f));
     let mut out: Vec<Sign> = all.filter_map(|(i, _)| sign(board, &reader, i)).collect();
     check::without_marked(board, &mut out);
     tell_apart(board, &mut out);

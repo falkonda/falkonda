@@ -349,6 +349,8 @@ impl<'a> Bench<'a> {
                 *volts = (above - at(e.ends[1]).unwrap_or(0.0)).abs().max(0.5);
             }
         }
+        // Last, as what hangs on them is no supply that somebody has to bring.
+        b.sinks();
         let Builder { elements, parts, off, heat, sets, gated, .. } = b;
         Bench {
             board,
