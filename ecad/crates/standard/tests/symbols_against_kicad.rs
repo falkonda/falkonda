@@ -10,7 +10,7 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 /// Of these, what only KiCad has is still KiCad's.
-const PARTLY: [&str; 2] = ["Diode", "Transistor_BJT"];
+const PARTLY: [&str; 2] = ["Transistor_BJT", "Transistor_FET"];
 
 /// KiCad's have anode and cathode the wrong way round in the names of their pins, or none for the common one:
 /// their own names, and those of the same symbol for usual diodes, say otherwise. Ours are right.
@@ -123,11 +123,16 @@ fn pins_are_where_kicad_has_them() {
             }
             let (ours, mut kicads) = (read(&Doc::parse(text.clone()).unwrap()), read(&theirs));
             [kicads.reference, kicads.footprint] = own;
+            // All others of these are Q and D.
+            if ["CSD25402Q3A", "SiA462DJ", "SC35VB160S-G", "SC35VB80S-G"].contains(&name.as_str()) {
+                kicads.reference.clone_from(&ours.reference);
+            }
             // Names over the drawing help nobody.
             if ["LED_Dual_KAK", "LED_Dual_KKA"].contains(&name.as_str()) {
                 kicads.silent = [true, false];
             }
-            let is_named = ["Diode", "LED", "Transistor_BJT"].contains(&library.name);
+            let is_named = library.name.starts_with("Transistor_")
+                || ["Diode", "Diode_Bridge", "LED"].contains(&library.name);
             if ours != kicads && (is_named || MISNAMED.iter().any(|m| name.starts_with(m))) {
                 // All but the names has to be the same.
                 for (theirs, our) in kicads.pins.iter_mut().zip(&ours.pins) {

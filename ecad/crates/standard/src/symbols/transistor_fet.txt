@@ -1,0 +1,1864 @@
+# Field effect transistors. How this is written stands in named.rs; `$` is the drawing of the kind, `&` that of the
+# second one of two.
+# The figures, all without signs, for P-channel too: vds the highest voltage, vgs the highest at the gate, id the
+# highest current for long and idm for a pulse, vth where it begins to conduct (at a current), rds what it resists
+# at a gate voltage (v), qg the charge of the gate at a voltage, ciss, coss and crss its capacitances at a voltage,
+# gfs how much more current a volt at the gate makes (at a current), vsd the diode inside at a current, trr its time
+# to stop, idss what a JFET lets through without a gate voltage and vgsoff the one that stops it, pmax the watts for
+# long, rja, rjc and tj the heat.
+
+% DDGSDDDS = numbers | 1=D@2.54,5.08d2.54 2=D@2.54,5.08d2.54hidden 3=G@-5.08,0r2.54input 4=S@2.54,-5.08u2.54 5=D@2.54,5.08d2.54hidden 6=D@2.54,5.08d2.54hidden 7=D@2.54,5.08d2.54hidden 8=S@2.54,-5.08u2.54hidden | l -2.54,0 0.254,0; $ 0,0
+% DGS = numbers | 1=D@2.54,5.08d2.54 2=G@-5.08,0r2.54input 3=S@2.54,-5.08u2.54 | l -2.54,0 0.254,0; $ 0,0
+% SGD = numbers | 1=S@2.54,-5.08u2.54 2=G@-5.08,0r2.54input 3=D@2.54,5.08d2.54 | l -2.54,0 0.254,0; $ 0,0
+% GSD = numbers | 1=G@-5.08,0r2.54input 2=S@2.54,-5.08u2.54 3=D@2.54,5.08d2.54 | l -2.54,0 0.254,0; $ 0,0
+% DSG1G2 = numbers | 1=D@2.54,5.08d2.54 2=S@2.54,-5.08u2.54 3=G1@-5.08,2.54r2.54 4=G2@-5.08,-2.54r2.54 | E 1.651,0 2.794; l -2.54,2.54 -2.54,1.651 0.254,1.651; l -2.54,-2.54 -2.54,-1.651 0.254,-1.651; L 0.254,2.286 0.254,0.762; L 0.254,-0.762 0.254,-2.286; @channel 0,0; @mos 0,0; @nmosin 0,0
+% S1G1S2G2D2D2D1D1 = numbers | 1=S1@2.54,-5.08u2.54 2=G1@-5.08,0r2.54 7=D1@2.54,5.08d2.54 8=D1@2.54,5.08d2.54hidden / 3=S2@2.54,-5.08u2.54 4=G2@-5.08,0r2.54 5=D2@2.54,5.08d2.54 6=D2@2.54,5.08d2.54hidden | l -2.54,0 0.254,0; $ 0,0 / l -2.54,0 0.254,0; $ 0,0
+% SSSGD = numbers | 1=S@2.54,-5.08u2.54 2=S@2.54,-5.08u2.54hidden 3=S@2.54,-5.08u2.54hidden 4=G@-5.08,0r2.54input 5=D@2.54,5.08d2.54 | l -2.54,0 0.254,0; $ 0,0
+% SDG = numbers | 1=S@2.54,-5.08u2.54 2=D@2.54,5.08d2.54 3=G@-5.08,0r2.54input | l -2.54,0 0.254,0; $ 0,0
+% SDG2G1 = numbers | 1=S@2.54,-8.89u2.54 2=D@2.54,8.89d2.54 3=G2@-5.08,2.54r2.54input 4=G1@-5.08,0r2.54input | l -2.54,2.54 0.254,2.54; l -2.54,0 0.254,0; L 0.254,3.302 0.254,1.778; L 0.254,0.762 0.254,-0.762; b 0.762,3.556 0.762,-1.016; l 0.762,3.048 2.54,3.048 2.54,6.35; l 0.762,-0.508 2.54,-0.508; l 0.762,1.27 2.54,1.27 2.54,-6.35; A 1.016,1.27 2.032,1.651 2.032,0.889 1.016,1.27; O 2.54,-0.508; l -1.016,0 -1.016,-2.794 -0.762,-2.794; O -1.016,0; @zener -0.254,-2.794 *0.4; l 0.254,-2.794 0.762,-2.794; @zener 1.27,-2.794 m *0.4; l 1.778,-2.794 2.54,-2.794; O 2.54,-2.794; l -1.778,2.54 -1.778,-4.572 -0.762,-4.572; O -1.778,2.54; @zener -0.254,-4.572 *0.4; l 0.254,-4.572 0.762,-4.572; @zener 1.27,-4.572 m *0.4; l 1.778,-4.572 2.54,-4.572; O 2.54,-4.572; l 2.54,3.81 3.683,3.81 3.683,-4.572 2.54,-4.572; O 2.54,3.81; @tri 3.683,-0.127 -90 *0.4; L 3.175,0.381 4.191,0.381
+% SSSGD_2 = numbers | 1=S@2.54,-5.08u2.54 2=S@2.54,-5.08u2.54hidden 3=S@2.54,-5.08u2.54hidden 4=G@-5.08,0r5.08input 5=D@2.54,5.08d2.54 | l 0,0 0.254,0; $ 0,0
+% SSSGD_3 = numbers | 1=S@2.54,-5.08u2.54 2=S@2.54,-5.08u2.54hidden 3=S@2.54,-5.08u2.54hidden 4=G@-5.08,0r2.54 5=D@2.54,5.08d2.54 | l -2.54,0 0.254,0; $ 0,0
+% SNGNDPSPGPDN = numbers | 1=SN@2.54,-5.08u2.54 2=GN@-5.08,0r2.54input 6=DN@2.54,5.08d2.54 / 3=DP@2.54,-5.08u2.54 4=SP@2.54,5.08d2.54 5=GP@-5.08,0r2.54input | l -2.54,0 0.254,0; $ 0,0 / l -2.54,0 0.254,0; & 0,0 v
+% SGDSGD = numbers | 1=S@2.54,-5.08u2.54 2=G@-5.08,0r2.54 6=D@2.54,5.08d2.54 / 3=D@2.54,5.08d2.54 4=S@2.54,-5.08u2.54 5=G@-5.08,0r2.54 | l -2.54,0 0.254,0; $ 0,0 / l -2.54,0 0.254,0; $ 0,0
+% GDS = numbers | 1=G@-5.08,0r5.08input 2=D@2.54,5.08d2.54 3=S@2.54,-5.08u2.54 | l 0,0 0.254,0; $ 0,0
+% GDS_2 = numbers | 1=G@-5.08,0r2.54input 2=D@2.54,5.08d2.54 3=S@2.54,-5.08u2.54 | l -2.54,0 0.254,0; $ 0,0
+% DSG = numbers | 1=D@2.54,5.08d2.54 2=S@2.54,-5.08u2.54 3=G@-5.08,0r2.54input | l -2.54,0 0.254,0; $ 0,0
+% GDSx6D = numbers | 1=G@-5.08,0r2.54input 2=DS@-5.08,-2.54r2.54 3=S@2.54,-5.08u2.54 4=S@2.54,-5.08u2.54hidden 5=S@2.54,-5.08u2.54hidden 6=S@2.54,-5.08u2.54hidden 7=S@2.54,-5.08u2.54hidden 8=D@2.54,5.08d2.54 | l -2.54,0 0.254,0; $ 0,0; l -2.54,-2.54 2.54,-2.54; O 2.54,-2.54
+% DSDSG = numbers | 1=D@2.54,5.08d2.54 2=S@2.54,-5.08u2.54 3=DS@-5.08,-2.54r2.54 4=G@-5.08,0r2.54input | l -2.54,0 0.254,0; $ 0,0; l -2.54,-2.54 2.54,-2.54; O 2.54,-2.54
+% DDGSDDSD = numbers | 1=D@2.54,5.08d2.54 2=D@2.54,5.08d2.54hidden 3=G@-5.08,0r2.54 4=S@2.54,-5.08u2.54 5=D@2.54,5.08d2.54hidden 6=D@2.54,5.08d2.54hidden 7=S@2.54,-5.08u2.54hidden 8=D@2.54,5.08d2.54hidden | l -2.54,0 0.254,0; $ 0,0
+% SSGDSSDS = numbers | 1=S@2.54,-5.08u2.54 2=S@2.54,-5.08u2.54hidden 3=G@-5.08,0r2.54 4=D@2.54,5.08d2.54 5=S@2.54,-5.08u2.54hidden 6=S@2.54,-5.08u2.54hidden 7=D@2.54,5.08d2.54hidden 8=S@2.54,-5.08u2.54hidden | l -2.54,0 0.254,0; $ 0,0
+% DDDGS = numbers | 1=D@2.54,5.08d2.54 2=D@2.54,5.08d2.54hidden 3=D@2.54,5.08d2.54hidden 4=G@-5.08,0r2.54input 5=S@2.54,-5.08u2.54 | l -2.54,0 0.254,0; $ 0,0
+% GSGDSD = numbers | 1=G@-5.08,0r2.54input 5=S@2.54,-5.08u2.54 6=D@2.54,5.08d2.54 / 2=S@2.54,-5.08u2.54 3=G@-5.08,0r2.54input 4=D@2.54,5.08d2.54 | l -2.54,0 0.254,0; $ 0,0 / l -2.54,0 0.254,0; $ 0,0
+% GSGDSD_2 = numbers | 1=G@-5.08,0r2.54input 5=S@2.54,-5.08u2.54 6=D@2.54,5.08d2.54 / 2=S@2.54,-5.08u2.54 3=G@-5.08,0r2.54input 4=D@2.54,5.08d2.54 | l -2.54,0 0.254,0; $ 0,0 / l -2.54,0 0.254,0; & 0,0
+% D1S1D2S2G2S1D2G1 = numbers | 1=D1@0,10.16d2.54 2=S1/D2@2.54,0l2.54 3=S2@0,-10.16u2.54 4=G2@-7.62,-5.08r2.54input 5=S1/D2@2.54,0l2.54hidden 6=G1@-7.62,5.08r2.54input | l -5.08,5.08 -2.286,5.08; @nmos -2.54,5.08; l -5.08,-5.08 -2.286,-5.08; @nmos -2.54,-5.08; l 0,2.54 0,-2.54; O 0,0
+% DDGSDD = numbers | 1=D@2.54,5.08d2.54 2=D@2.54,5.08d2.54hidden 3=G@-5.08,0r2.54input 4=S@2.54,-5.08u2.54 5=D@2.54,5.08d2.54hidden 6=D@2.54,5.08d2.54hidden | l -2.54,0 0.254,0; $ 0,0
+% G1SG2D2D1 = numbers | 1=G1@5.08,7.62d2.54input 2=S@0,-5.08u2.54 3=G2@-5.08,7.62d2.54input 4=D2@-10.16,0r2.54 5=D1@10.16,0l2.54 | l 5.08,5.08 5.08,2.286; @nmos 5.08,2.54 -90; l -5.08,5.08 -5.08,2.286; @nmos -5.08,2.54 -90 v; l -2.54,0 2.54,0; l 0,0 0,-2.54; O 0,0
+% S1G1S2G2D2D2D1D1_2 = numbers | 1=S1@2.54,-5.08u2.54 2=G1@-5.08,0r2.54input 7=D1@2.54,5.08d2.54 8=D1@2.54,5.08d2.54hidden / 3=S2@2.54,-5.08u2.54 4=G2@-5.08,0r2.54input 5=D2@2.54,5.08d2.54 6=D2@2.54,5.08d2.54hidden | l -2.54,0 0.254,0; $ 0,0 / l -2.54,0 0.254,0; & 0,0
+% S1G1S2G2D2D2D1D1_3 = numbers | 1=S1@2.54,-5.08u2.54 2=G1@-5.08,0r2.54input 7=D1@2.54,5.08d2.54 8=D1@2.54,5.08d2.54hidden / 3=S2@2.54,-5.08u2.54 4=G2@-5.08,0r2.54input 5=D2@2.54,5.08d2.54 6=D2@2.54,5.08d2.54hidden | l -2.54,0 0.254,0; $ 0,0 / l -2.54,0 0.254,0; $ 0,0
+% GSDS = numbers | 1=G@-5.08,0r2.54input 2=S@2.54,-5.08u2.54 3=D@2.54,5.08d2.54 4=S@2.54,-5.08u2.54hidden | l -2.54,0 0.254,0; $ 0,0
+% DDGSDD_2 = numbers | 1=D@2.54,5.08d2.54 2=D@2.54,5.08d2.54hidden 3=G@-5.08,0r2.54 4=S@2.54,-5.08u2.54 5=D@2.54,5.08d2.54hidden 6=D@2.54,5.08d2.54hidden | l -2.54,0 0.254,0; $ 0,0
+% S1D2D2S2G1D1 = numbers | 1=S1@0,-7.62u2.54 2=D2@7.62,7.62l2.54 3=D2@7.62,7.62l2.54hidden 4=S2@-7.62,7.62r2.54 5=G1@-7.62,-2.54r2.54 6=D1@-7.62,2.54r2.54 | l -5.08,-2.54 -2.286,-2.54; @nmos -2.54,-2.54; l -5.08,2.54 0,2.54; l 0,5.334 0,0; O 0,2.54; @pmos 0,5.08 90 v; l -5.08,7.62 -2.54,7.62; l 2.54,7.62 5.08,7.62
+% G1S1S2G2D1D2 = numbers | 1=G1@-5.08,0r2.54 2=S1@2.54,-5.08u2.54 5=D1@2.54,5.08d2.54 / 3=S2@2.54,-5.08u2.54 4=G2@-5.08,0r2.54 6=D2@2.54,5.08d2.54 | l -2.54,0 0.254,0; $ 0,0 / l -2.54,0 0.254,0; $ 0,0
+% GSD_2 = numbers | 1=G@-5.08,0r2.54 2=S@2.54,-5.08u2.54 3=D@2.54,5.08d2.54 | l -2.54,0 0.254,0; $ 0,0
+% SSSGDx4 = numbers | 1=S@2.54,-5.08u2.54 2=S@2.54,-5.08u2.54hidden 3=S@2.54,-5.08u2.54hidden 4=G@-5.08,0r2.54input 5=D@2.54,5.08d2.54 6=D@2.54,5.08d2.54hidden 7=D@2.54,5.08d2.54hidden 8=D@2.54,5.08d2.54hidden | l -2.54,0 0.254,0; $ 0,0
+% SSSGDx4_2 = numbers | 1=S@2.54,-5.08u2.54 2=S@2.54,-5.08u2.54hidden 3=S@2.54,-5.08u2.54hidden 4=G@-5.08,0r2.54 5=D@2.54,5.08d2.54 6=D@2.54,5.08d2.54hidden 7=D@2.54,5.08d2.54hidden 8=D@2.54,5.08d2.54hidden | l -2.54,0 0.254,0; $ 0,0
+% DSGSS = numbers | 1=D@2.54,5.08d2.54 2=S@2.54,-5.08u2.54 3=G@-5.08,0r2.54input 4=SS@-5.08,-2.54r2.54 | l -2.54,0 0.254,0; $ 0,0; l -2.54,-2.54 2.54,-2.54; O 2.54,-2.54
+% Dx4Sx4GS = numbers | 1=D@2.54,5.08d2.54 2=D@2.54,5.08d2.54hidden 3=D@2.54,5.08d2.54hidden 4=D@2.54,5.08d2.54hidden 5=S@2.54,-5.08u2.54 6=S@2.54,-5.08u2.54hidden 7=SS@-5.08,-2.54r2.54 8=G@-5.08,0r2.54input 9=S@2.54,-5.08u2.54hidden | l -2.54,0 0.254,0; $ 0,0; l -2.54,-2.54 2.54,-2.54; O 2.54,-2.54
+% Sx9GGDx6S = numbers | 1=S@2.54,-5.08u2.54 2=S@2.54,-5.08u2.54hidden 3=S@2.54,-5.08u2.54hidden 4=S@2.54,-5.08u2.54hidden 5=S@2.54,-5.08u2.54hidden 6=S@2.54,-5.08u2.54hidden 7=S@2.54,-5.08u2.54hidden 8=SS@-5.08,-2.54r2.54 9=G@-5.08,0r2.54input 10=G@-5.08,0r2.54inputhidden 13=D@2.54,5.08d2.54 14=D@2.54,5.08d2.54hidden 15=D@2.54,5.08d2.54hidden 16=D@2.54,5.08d2.54hidden 17=D@2.54,5.08d2.54hidden 18=D@2.54,5.08d2.54hidden 21=S@2.54,-5.08u2.54hidden | l -2.54,0 0.254,0; $ 0,0; l -2.54,-2.54 2.54,-2.54; O 2.54,-2.54
+% Sx9GGDx6 = numbers | 1=S@2.54,-5.08u2.54 2=S@2.54,-5.08u2.54hidden 3=S@2.54,-5.08u2.54hidden 4=S@2.54,-5.08u2.54hidden 5=S@2.54,-5.08u2.54hidden 6=S@2.54,-5.08u2.54hidden 7=S@2.54,-5.08u2.54hidden 8=SS@-5.08,-2.54r2.54 9=G@-5.08,0r2.54input 10=G@-5.08,0r2.54inputhidden 13=D@2.54,5.08d2.54 14=D@2.54,5.08d2.54hidden 15=D@2.54,5.08d2.54hidden 16=D@2.54,5.08d2.54hidden 17=D@2.54,5.08d2.54hidden 18=D@2.54,5.08d2.54hidden | l -2.54,0 0.254,0; $ 0,0; l -2.54,-2.54 2.54,-2.54; O 2.54,-2.54
+% SSSGD_4 = numbers | 1=S@2.54,-5.08u2.54 2=SS@-5.08,-2.54r2.54 3=G@-5.08,0r2.54input 4=D@2.54,5.08d2.54 | l -2.54,0 0.254,0; $ 0,0; l -2.54,-2.54 2.54,-2.54; O 2.54,-2.54
+% GSSDSSS = numbers | 1=G@-5.08,0r2.54 2=S@2.54,-5.08u2.54 3=S@2.54,-5.08u2.54hidden 4=D@2.54,5.08d2.54 5=S@2.54,-5.08u2.54hidden 6=S@2.54,-5.08u2.54hidden 7=S@2.54,-5.08u2.54hidden | l -2.54,0 0.254,0; $ 0,0
+% GDSPSPSPSDx5 = numbers | 1=G@-5.08,0r2.54input 2=DS@-5.08,-2.54r2.54 3=PS@2.54,-5.08u2.54 4=PS@2.54,-5.08u2.54hidden 5=PS@2.54,-5.08u2.54hidden 6=D@2.54,5.08d2.54 7=D@2.54,5.08d2.54hidden 8=D@2.54,5.08d2.54hidden 9=D@2.54,5.08d2.54hidden 10=D@2.54,5.08d2.54hidden | l -2.54,0 0.254,0; $ 0,0; l -2.54,-2.54 2.54,-2.54; O 2.54,-2.54
+% GDSSD = numbers | 1=G@-5.08,0r2.54input 2=DS@-5.08,-2.54r2.54 3=S@2.54,-5.08u2.54 4=D@2.54,5.08d2.54 | l -2.54,0 0.254,0; $ 0,0; l -2.54,-2.54 2.54,-2.54; O 2.54,-2.54
+% DG1S1G2S2 = numbers | 1=D@2.54,5.08d2.54 2=G1@-5.08,0r2.54input 3=S1@2.54,-5.08u2.54 / 1=D@2.54,5.08d2.54 4=G2@-5.08,0r2.54input 5=S2@2.54,-5.08u2.54 | l -2.54,0 0.254,0; $ 0,0 / l -2.54,0 0.254,0; $ 0,0
+% SSSGDx4_3 = numbers | 1=S@2.54,5.08d2.54 2=S@2.54,5.08d2.54hidden 3=S@2.54,5.08d2.54hidden 4=G@-5.08,0r2.54 5=D@2.54,-5.08u2.54 6=D@2.54,-5.08u2.54hidden 7=D@2.54,-5.08u2.54hidden 8=D@2.54,-5.08u2.54hidden | l -2.54,0 0.254,0; $ 0,0 v
+% S2G2S1D2G1D1 = numbers | 1=S2@2.54,-10.16u2.54 2=G2@-5.08,-5.08r2.54input 3=S1/D2@5.08,0l2.54 4=G1@-5.08,5.08r2.54input 5=D1@2.54,10.16d2.54 | l -2.54,5.08 0.254,5.08; @nmos 0,5.08; l -2.54,-5.08 0.254,-5.08; @nmos 0,-5.08; l 2.54,2.54 2.54,-2.54; O 2.54,0
+% GDS_3 = numbers | 1=G@-5.08,0r2.54 2=D@2.54,5.08d2.54 3=S@2.54,-5.08u2.54 | l -2.54,0 0.254,0; $ 0,0
+% VCHVCLGSD = numbers | 3=G@-5.08,0r5.334input 4=S@2.54,-5.08u2.54 5=D@2.54,5.08d2.54 / 1=VCH@0,10.16d5.08 2=VCL@0,-10.16u5.08 | $ 0,0 / P -2.54,5.08 2.54,-5.08; T VCH 0,3.556 1.27; T VCL 0,-3.556 1.27
+% S1D1VCHG1S2D2VCLG2 = numbers | 1=S1@2.54,-5.08u2.54 2=D1@2.54,5.08d2.54 4=G1@-5.08,0r5.334input / 5=S2@2.54,-5.08u2.54 6=D2@2.54,5.08d2.54 8=G2@-5.08,0r5.334input / 3=VCH@0,10.16d5.08 7=VCL@0,-10.16u5.08 | $ 0,0 / $ 0,0 / P -2.54,5.08 2.54,-5.08; T VCH 0,3.556 1.27; T VCL 0,-3.556 1.27
+% Dx4S2S2S1GS2 = numbers | 1=D@2.54,5.08d2.54 2=D@2.54,5.08d2.54hidden 3=D@2.54,5.08d2.54hidden 4=D@2.54,5.08d2.54hidden 5=S2@2.54,-5.08u2.54 6=S2@2.54,-5.08u2.54hidden 7=S1@-5.08,-2.54r2.54 8=G@-5.08,0r2.54input 9=S2@2.54,-5.08u2.54hidden | l -2.54,0 0.254,0; $ 0,0; l -2.54,-2.54 2.54,-2.54; O 2.54,-2.54
+% SGDSGD_2 = numbers | 1=S@2.54,-5.08u2.54 2=G@-5.08,0r2.54input 6=D@2.54,5.08d2.54 / 3=D@2.54,5.08d2.54 4=S@2.54,-5.08u2.54 5=G@-5.08,0r2.54input | l -2.54,0 0.254,0; $ 0,0 / l -2.54,0 0.254,0; $ 0,0
+% SGSGDD = numbers | 1=S@2.54,-5.08u2.54 2=G@-5.08,0r2.54input 6=D@2.54,5.08d2.54 / 3=S@2.54,-5.08u2.54 4=G@-5.08,0r2.54input 5=D@2.54,5.08d2.54 | l -2.54,0 0.254,0; $ 0,0 / l -2.54,0 0.254,0; $ 0,0
+% SGSGDx4 = numbers | 1=S@2.54,-5.08u2.54 2=G@-5.08,0r2.54input 7=D@2.54,5.08d2.54 8=D@5.08,5.08d2.54 / 3=S@2.54,-5.08u2.54 4=G@-5.08,0r2.54input 5=D@2.54,5.08d2.54 6=D@5.08,5.08d2.54 | l -2.54,0 0.254,0; $ 0,0; l 2.54,2.54 5.08,2.54; O 2.54,2.54 / l -2.54,0 0.254,0; $ 0,0; l 2.54,2.54 5.08,2.54; O 2.54,2.54
+% GDSD = numbers | 1=G@-5.08,0r2.54input 2=D@2.54,5.08d2.54 3=S@2.54,-5.08u2.54 4=D@5.08,5.08d2.54 | l -2.54,0 0.254,0; $ 0,0; l 2.54,2.54 5.08,2.54; O 2.54,2.54
+% SDGD = numbers | 1=S@2.54,-5.08u2.54 2=D@2.54,5.08d2.54 3=G@-5.08,0r2.54input 4=D@5.08,5.08d2.54 | l -2.54,0 0.254,0; $ 0,0; l 2.54,2.54 5.08,2.54; O 2.54,2.54
+% SGD_2 = numbers | 1=S@2.54,-5.08u2.54 2=G@-5.08,0r5.08input 3=D@2.54,5.08d2.54 | l 0,0 0.254,0; $ 0,0
+% GDSSSD = numbers | 1=G@-5.08,0r2.54input 2=DS@-5.08,-2.54r2.54 3=S@2.54,-5.08u2.54 4=S@2.54,-5.08u2.54hidden 5=D@2.54,5.08d2.54 | l -2.54,0 0.254,0; $ 0,0; l -2.54,-2.54 2.54,-2.54; O 2.54,-2.54
+% SSKSGDx4 = numbers | 1=S@2.54,-5.08u2.54 2=S@2.54,-5.08u2.54hidden 3=KS@-5.08,-2.54r2.54 4=G@-5.08,0r2.54input 5=D@2.54,5.08d2.54 6=D@2.54,5.08d2.54hidden 7=D@2.54,5.08d2.54hidden 8=D@2.54,5.08d2.54hidden | l -2.54,0 0.254,0; $ 0,0; l -2.54,-2.54 2.54,-2.54; O 2.54,-2.54
+% GSSSD = numbers | 1=G@-5.08,0r2.54input 2=S@2.54,-5.08u2.54 3=S@2.54,-5.08u2.54hidden 4=S@2.54,-5.08u2.54hidden 5=D@2.54,5.08d2.54 | l -2.54,0 0.254,0; $ 0,0
+% SGDS = numbers | 1=S@2.54,-5.08u2.54 2=G@-5.08,0r2.54input 3=D@2.54,5.08d2.54 4=S@2.54,-5.08u2.54hidden | l -2.54,0 0.254,0; $ 0,0
+% DDGSDD_3 = numbers | 1=D@2.54,5.08d2.54 2=D@2.54,5.08d2.54hidden 3=G@-5.08,0r5.08input 4=S@2.54,-5.08u2.54 5=D@2.54,5.08d2.54hidden 6=D@2.54,5.08d2.54hidden | l 0,0 0.254,0; $ 0,0
+% DGS_2 = numbers | 1=D@2.54,5.08d2.54 3=G@-5.08,0r2.54 4=S@2.54,-5.08u2.54 | l -2.54,0 0.254,0; $ 0,0
+
+@ ngan DDGSDDDS | N-channel GaN transistor | UDFN2020-6 Type-F | Package_DFN_QFN:Diodes_UDFN2020-6_Type-F | *UDFN2020*Type?F* | https://www.lcsc.com/datasheet/lcsc_datasheet_2504101957_HL-12N03M_C42461023.pdf |
+12N03M
+
+@ nmos DGS | N-channel MOSFET | pins D G S |  |  |  |
+Q_NMOS_DGS
+
+@ pmos DGS | P-channel MOSFET | pins D G S |  |  |  |
+Q_PMOS_DGS
+
+@ nmos DGS | N-channel MOSFET | DirectFET L6 | Package_DirectFET:DirectFET_L6 | DirectFET*L6* | https://www.infineon.com/dgdl/irf6718l2pbf.pdf?fileId=5546d462533600a4015355ed25bd1a88 |
+IRF6718L2
+
+@ nmos DGS | N-channel MOSFET | DirectFET L6 | Package_DirectFET:DirectFET_L6 | DirectFET*L6* | https://www.infineon.com/dgdl/irf7748l1pbf.pdf?fileId=5546d462533600a40153560434c11c9e |
+IRF7748L1
+
+@ nmos DGS | N-channel MOSFET | DirectFET L8 | Package_DirectFET:DirectFET_L8 | DirectFET*L8* | https://www.infineon.com/dgdl/Infineon-IRF7769L1-DS-v02_00-EN.pdf?fileId=5546d462533600a4015356079bd91cb4 |
+IRF7769L1
+
+@ nmos DGS | N-channel MOSFET | DirectFET L8 | Package_DirectFET:DirectFET_L8 | DirectFET*L8* | https://www.infineon.com/dgdl/Infineon-IRL7472L1-DS-v02_00-EN.pdf?fileId=5546d46254e133b401555d17178250d8 |
+IRL7472L1
+
+@ nmos DGS | N-channel MOSFET | DirectFET L8 | Package_DirectFET:DirectFET_L8 | DirectFET*L8* | https://www.infineon.com/dgdl/irf7739l1pbf.pdf?fileId=5546d462533600a40153560423d91c9a |
+IRF7739L1
+
+@ nmos DGS | N-channel MOSFET | DirectFET L8 | Package_DirectFET:DirectFET_L8 | DirectFET*L8* | https://www.infineon.com/dgdl/irf7759l2pbf.pdf?fileId=5546d462533600a40153560478171cb0 |
+IRF7759L2
+
+@ nmos DGS | N-channel MOSFET | DirectFET L8 | Package_DirectFET:DirectFET_L8 | DirectFET*L8* | https://www.infineon.com/dgdl/irf7779l2pbf.pdf?fileId=5546d462533600a401535607ac011cb8 |
+IRF7779L2
+
+@ nmos DGS | N-channel MOSFET | DirectFET L8 | Package_DirectFET:DirectFET_L8 | DirectFET*L8* | https://www.infineon.com/dgdl/irf7799l2pbf.pdf?fileId=5546d462533600a401535607bc471cbc |
+IRF7799L2
+
+@ nmos DGS | N-channel MOSFET | DirectFET MD | Package_DirectFET:DirectFET_MD | DirectFET*MD* | https://www.infineon.com/dgdl/irl6283mpbf.pdf?fileId=5546d462533600a40153565fe9452573 |
+IRL6283M
+
+@ nmos DGS | N-channel MOSFET | DirectFET ME | Package_DirectFET:DirectFET_ME | DirectFET*ME* | https://www.infineon.com/dgdl/Infineon-IRF7480M-DS-v01_02-EN.pdf?fileId=5546d462533600a4015355ff8fa41c30 |
+IRF7480M
+
+@ nmos DGS | N-channel MOSFET | DirectFET ME | Package_DirectFET:DirectFET_ME | DirectFET*ME* | https://www.infineon.com/dgdl/Infineon-IRL7486M-DS-v01_00-EN.pdf?fileId=5546d46258fc0bc10158fec7a83a0629 |
+IRF7486M
+
+@ nmos DGS | N-channel MOSFET | DirectFET ME | Package_DirectFET:DirectFET_ME | DirectFET*ME* | https://www.infineon.com/dgdl/irf60dm206.pdf?fileId=5546d462533600a4015355e433aa19ca |
+IRF60DM206
+
+@ nmos DGS | N-channel MOSFET | DirectFET ME | Package_DirectFET:DirectFET_ME | DirectFET*ME* | https://www.infineon.com/dgdl/irf7580mpbf.pdf?fileId=5546d462533600a401535603855c1c72 |
+IRF7580M
+
+@ nmos DGS | N-channel MOSFET | DirectFET ME | Package_DirectFET:DirectFET_ME | DirectFET*ME* | https://www.infineon.com/dgdl/irf7780mpbf.pdf?fileId=5546d462533600a401535607b41f1cba |
+IRF7780M
+
+@ nmos DGS | N-channel MOSFET | DirectFET MF | Package_DirectFET:DirectFET_MF | DirectFET*MF* | https://www.infineon.com/dgdl/Infineon-IRF40DM229-DS-v02_00-EN.pdf?fileId=5546d462557e6e890155a15c899160ea |
+IRF40DM229
+
+@ nmos DGS | N-channel MOSFET | DirectFET MF | Package_DirectFET:DirectFET_MF | DirectFET*MF* | https://www.infineon.com/dgdl/irf7483mpbf.pdf?fileId=5546d462533600a4015355ff98011c32 |
+IRF7483M
+
+@ nmos DGS | N-channel MOSFET | DirectFET MN | Package_DirectFET:DirectFET_MN | DirectFET*MN* | https://www.infineon.com/dgdl/Infineon-BSB028N06NN3-DS-v02_00-en.pdf?fileId=db3a30432e25b009012e29fda4e23838 |
+BSB028N06NN3
+
+@ nmos DGS | N-channel MOSFET | DirectFET MN | Package_DirectFET:DirectFET_MN | DirectFET*MN* | https://www.infineon.com/dgdl/Infineon-BSB044N08NN3_G-DS-v02_00-en.pdf?fileId=db3a30435819ae2e012e385cde7b70d4 |
+BSB044N08NN3
+
+@ nmos DGS | N-channel MOSFET | DirectFET MN | Package_DirectFET:DirectFET_MN | DirectFET*MN* | https://www.infineon.com/dgdl/Infineon-BSB056N10NN3_G-DS-v02_05-en.pdf?fileId=db3a30442e152e91012e390b9a631459 |
+BSB056N10NN3
+
+@ nmos DGS | N-channel MOSFET | DirectFET MN | Package_DirectFET:DirectFET_MN | DirectFET*MN* | https://www.infineon.com/dgdl/Infineon-IRF6644-DS-v01_01-EN.pdf?fileId=5546d462533600a4015355ec47ac1a4f |
+IRF6644
+
+@ nmos DGS | N-channel MOSFET | DirectFET MN | Package_DirectFET:DirectFET_MN | DirectFET*MN* | https://www.infineon.com/dgdl/Infineon-IRF6648-DS-v01_02-EN.pdf?fileId=5546d462533600a4015355ec6e561a59 |
+IRF6648
+
+@ nmos DGS | N-channel MOSFET | DirectFET MN | Package_DirectFET:DirectFET_MN | DirectFET*MN* | https://www.infineon.com/dgdl/irf6646pbf.pdf?fileId=5546d462533600a4015355ec5f071a55 |
+IRF6646
+
+@ nmos DGS | N-channel MOSFET | DirectFET MN | Package_DirectFET:DirectFET_MN | DirectFET*MN* | https://www.infineon.com/dgdl/irf6662pbf.pdf?fileId=5546d462533600a4015355ec7edc1a5d |
+IRF6662
+
+@ nmos DGS | N-channel MOSFET | DirectFET MN | Package_DirectFET:DirectFET_MN | DirectFET*MN* | https://www.infineon.com/dgdl/irf6668pbf.pdf?fileId=5546d462533600a4015355ec96b91a64 |
+IRF6668
+
+@ nmos DGS | N-channel MOSFET | DirectFET MN | Package_DirectFET:DirectFET_MN | DirectFET*MN* | https://www.infineon.com/dgdl/irf7171mpbf.pdf?fileId=5546d462533600a4015355f1326f1ad6 |
+IRF7171M
+
+@ nmos DGS | N-channel MOSFET | DirectFET MP | Package_DirectFET:DirectFET_MP | DirectFET*MP* | https://www.infineon.com/dgdl/Infineon-BSB104N08NP3_G-DS-v02_01-en.pdf?fileId=db3a304341e0aed00141efc548ca1b2b |
+BSB104N08NP3
+
+@ nmos DGS | N-channel MOSFET | DirectFET MP | Package_DirectFET:DirectFET_MP | DirectFET*MP* | https://www.infineon.com/dgdl/irf6637pbf.pdf?fileId=5546d462533600a4015355ec1fab1a45 |
+IRF6637
+
+@ nmos DGS | N-channel MOSFET | DirectFET MP | Package_DirectFET:DirectFET_MP | DirectFET*MP* | https://www.infineon.com/dgdl/irf6722mpbf.pdf?fileId=5546d462533600a4015355ed3c661a8e |
+IRF6722M
+
+@ nmos DGS | N-channel MOSFET | DirectFET MT | Package_DirectFET:DirectFET_MT | DirectFET*MT* | https://www.infineon.com/dgdl/irf6613pbf.pdf?fileId=5546d462533600a4015355e82b9b1a0d |
+IRF6613
+
+@ nmos DGS | N-channel MOSFET | DirectFET MT | Package_DirectFET:DirectFET_MT | DirectFET*MT* | https://www.infineon.com/dgdl/irf6618pbf.pdf?fileId=5546d462533600a4015355e862c21a1b |
+IRF6618
+
+@ nmos DGS | N-channel MOSFET | DirectFET MT | Package_DirectFET:DirectFET_MT | DirectFET*MT* | https://www.infineon.com/dgdl/irf6726mpbf.pdf?fileId=5546d462533600a4015355ed61db1a98 |
+IRF6726M
+
+@ nmos DGS | N-channel MOSFET | DirectFET MT | Package_DirectFET:DirectFET_MT | DirectFET*MT* | https://www.infineon.com/dgdl/irf8301mpbf.pdf?fileId=5546d462533600a40153560d0e7a1d58 |
+IRF8301M
+
+@ nmos DGS | N-channel MOSFET | DirectFET MX | Package_DirectFET:DirectFET_MX | DirectFET*MX* | https://www.infineon.com/dgdl/Infineon-BSB008NE2LX-DS-v02_00-EN.pdf?fileId=db3a30432e564707012e5745ca7d000e |
+BSB008NE2LX
+
+@ nmos DGS | N-channel MOSFET | DirectFET MX | Package_DirectFET:DirectFET_MX | DirectFET*MX* | https://www.infineon.com/dgdl/Infineon-BSB012NE2LXI-DS-v02_01-EN.pdf?fileId=db3a30433f764301013f805e3eb247c1 |
+BSB012NE2LXI
+
+@ nmos DGS | N-channel MOSFET | DirectFET MX | Package_DirectFET:DirectFET_MX | DirectFET*MX* | https://www.infineon.com/dgdl/Infineon-BSB013NE2LXI-DS-v02_04-en.pdf?fileId=db3a30432e398416012e47a158802577 |
+BSB013NE2LXI
+
+@ nmos DGS | N-channel MOSFET | DirectFET MX | Package_DirectFET:DirectFET_MX | DirectFET*MX* | https://www.infineon.com/dgdl/Infineon-BSB014N04LX3G-DS-v02_03-en.pdf?fileId=db3a304320d39d590121a02c6c737a9b |
+BSB014N04LX3
+
+@ nmos DGS | N-channel MOSFET | DirectFET MX | Package_DirectFET:DirectFET_MX | DirectFET*MX* | https://www.infineon.com/dgdl/Infineon-BSB015N04NX3G-DS-v02_04-en.pdf?fileId=db3a304320d39d590121a03bbfcd7aac |
+BSB015N04NX3
+
+@ nmos DGS | N-channel MOSFET | DirectFET MX | Package_DirectFET:DirectFET_MX | DirectFET*MX* | https://www.infineon.com/dgdl/Infineon-IRF6894M-DS-v02_00-EN.pdf?fileId=5546d462533600a4015355f0cc041abc |
+IRF6894M
+
+@ nmos DGS | N-channel MOSFET | DirectFET MX | Package_DirectFET:DirectFET_MX | DirectFET*MX* | https://www.infineon.com/dgdl/irf6616pbf.pdf?fileId=5546d462533600a4015355e843461a13 |
+IRF6616
+
+@ nmos DGS | N-channel MOSFET | DirectFET MX | Package_DirectFET:DirectFET_MX | DirectFET*MX* | https://www.infineon.com/dgdl/irf6620pbf.pdf?fileId=5546d462533600a4015355e8831d1a23 |
+IRF6620
+
+@ nmos DGS | N-channel MOSFET | DirectFET MX | Package_DirectFET:DirectFET_MX | DirectFET*MX* | https://www.infineon.com/dgdl/irf6628pbf.pdf?fileId=5546d462533600a4015355e8c0d71a33 |
+IRF6628
+
+@ nmos DGS | N-channel MOSFET | DirectFET MX | Package_DirectFET:DirectFET_MX | DirectFET*MX* | https://www.infineon.com/dgdl/irf6635pbf.pdf?fileId=5546d462533600a4015355e8e7ab1a3d |
+IRF6635
+
+@ nmos DGS | N-channel MOSFET | DirectFET MX | Package_DirectFET:DirectFET_MX | DirectFET*MX* | https://www.infineon.com/dgdl/irf6714mpbf.pdf?fileId=5546d462533600a4015355ed04be1a80 |
+IRF6714M
+
+@ nmos DGS | N-channel MOSFET | DirectFET MX | Package_DirectFET:DirectFET_MX | DirectFET*MX* | https://www.infineon.com/dgdl/irf6715mpbf.pdf?fileId=5546d462533600a4015355ed0d221a82 |
+IRF6715M
+
+@ nmos DGS | N-channel MOSFET | DirectFET MX | Package_DirectFET:DirectFET_MX | DirectFET*MX* | https://www.infineon.com/dgdl/irf6716mpbf.pdf?fileId=5546d462533600a4015355ed15241a84 |
+IRF6716M
+
+@ nmos DGS | N-channel MOSFET | DirectFET MX | Package_DirectFET:DirectFET_MX | DirectFET*MX* | https://www.infineon.com/dgdl/irf6717mpbf.pdf?fileId=5546d462533600a4015355ed1d801a86 |
+IRF6717M
+
+@ nmos DGS | N-channel MOSFET | DirectFET MX | Package_DirectFET:DirectFET_MX | DirectFET*MX* | https://www.infineon.com/dgdl/irf6724mpbf.pdf?fileId=5546d462533600a4015355ed51a01a94 |
+IRF6724M
+
+@ nmos DGS | N-channel MOSFET | DirectFET MX | Package_DirectFET:DirectFET_MX | DirectFET*MX* | https://www.infineon.com/dgdl/irf6725mpbf.pdf?fileId=5546d462533600a4015355ed59ca1a96 |
+IRF6725M
+
+@ nmos DGS | N-channel MOSFET | DirectFET MX | Package_DirectFET:DirectFET_MX | DirectFET*MX* | https://www.infineon.com/dgdl/irf6727mpbf.pdf?fileId=5546d462533600a4015355ed6a331a9a |
+IRF6727M
+
+@ nmos DGS | N-channel MOSFET | DirectFET MX | Package_DirectFET:DirectFET_MX | DirectFET*MX* | https://www.infineon.com/dgdl/irf6728mpbf.pdf?fileId=5546d462533600a4015355ed73701a9c |
+IRF6728M
+
+@ nmos DGS | N-channel MOSFET | DirectFET MX | Package_DirectFET:DirectFET_MX | DirectFET*MX* | https://www.infineon.com/dgdl/irf6795mpbf.pdf?fileId=5546d462533600a4015355ed99cd1aa6 |
+IRF6795M
+
+@ nmos DGS | N-channel MOSFET | DirectFET MX | Package_DirectFET:DirectFET_MX | DirectFET*MX* | https://www.infineon.com/dgdl/irf6797mpbf.pdf?fileId=5546d462533600a4015355eda2091aa9 |
+IRF6797M
+
+@ nmos DGS | N-channel MOSFET | DirectFET MX | Package_DirectFET:DirectFET_MX | DirectFET*MX* | https://www.infineon.com/dgdl/irf6798mpbf.pdf?fileId=5546d462533600a4015355edaa4b1aab |
+IRF6798M
+
+@ nmos DGS | N-channel MOSFET | DirectFET MX | Package_DirectFET:DirectFET_MX | DirectFET*MX* | https://www.infineon.com/dgdl/irf6893mpbf.pdf?fileId=5546d462533600a4015355f0c3de1aba |
+IRF6893M
+
+@ nmos DGS | N-channel MOSFET | DirectFET MX | Package_DirectFET:DirectFET_MX | DirectFET*MX* | https://www.infineon.com/dgdl/irf6898mpbf.pdf?fileId=5546d462533600a4015355f0d4611abe |
+IRF6898M
+
+@ nmos DGS | N-channel MOSFET | DirectFET MX | Package_DirectFET:DirectFET_MX | DirectFET*MX* | https://www.infineon.com/dgdl/irf7946pbf.pdf?fileId=5546d462533600a40153560cc0a41d43 |
+IRF7946
+
+@ nmos DGS | N-channel MOSFET | DirectFET MX | Package_DirectFET:DirectFET_MX | DirectFET*MX* | https://www.infineon.com/dgdl/irf8302mpbf.pdf?fileId=5546d462533600a40153560d16e41d5b |
+IRF8302M
+
+@ nmos DGS | N-channel MOSFET | DirectFET MX | Package_DirectFET:DirectFET_MX | DirectFET*MX* | https://www.infineon.com/dgdl/irf8304mpbf.pdf?fileId=5546d462533600a40153560d20db1d5d |
+IRF8304M
+
+@ nmos DGS | N-channel MOSFET | DirectFET MX | Package_DirectFET:DirectFET_MX | DirectFET*MX* | https://www.infineon.com/dgdl/irf8306mpbf.pdf?fileId=5546d462533600a40153560d29371d5f |
+IRF8306M
+
+@ nmos DGS | N-channel MOSFET | DirectFET MX | Package_DirectFET:DirectFET_MX | DirectFET*MX* | https://www.infineon.com/dgdl/irf8308mpbf.pdf?fileId=5546d462533600a40153560d319d1d61 |
+IRF8308M
+
+@ pmos DGS | P-channel MOSFET | DirectFET MX | Package_DirectFET:DirectFET_MX | DirectFET*MX* | https://www.infineon.com/dgdl/irf9383mpbf.pdf?fileId=5546d462533600a40153561169a11dab |
+IRF9383M
+
+@ nmos DGS | N-channel MOSFET | DirectFET MZ | Package_DirectFET:DirectFET_MZ | DirectFET*MZ* | https://www.infineon.com/dgdl/Infineon-BSB165N15NZ3-DS-v02_02-en.pdf?fileId=db3a30432e779412012e7b04a1353843 |
+BSB165N15NZ3
+
+@ nmos DGS | N-channel MOSFET | DirectFET MZ | Package_DirectFET:DirectFET_MZ | DirectFET*MZ* | https://www.infineon.com/dgdl/Infineon-BSB280N15NZ3-DS-v02_05-en.pdf?fileId=db3a30432e779412012e7b0b544c3852 |
+BSB280N15NZ3
+
+@ nmos DGS | N-channel MOSFET | DirectFET MZ | Package_DirectFET:DirectFET_MZ | DirectFET*MZ* | https://www.infineon.com/dgdl/irf6641pbf.pdf?fileId=5546d462533600a4015355ec30311a49 |
+IRF6641
+
+@ nmos DGS | N-channel MOSFET | DirectFET MZ | Package_DirectFET:DirectFET_MZ | DirectFET*MZ* | https://www.infineon.com/dgdl/irf6643pbf.pdf?fileId=5546d462533600a4015355ec388f1a4b |
+IRF6643
+
+@ nmos DGS | N-channel MOSFET | DirectFET MZ | Package_DirectFET:DirectFET_MZ | DirectFET*MZ* | https://www.infineon.com/dgdl/irf6674pbf.pdf?fileId=5546d462533600a4015355ec9f0d1a66 |
+IRF6674
+
+@ nmos DGS | N-channel MOSFET | DirectFET MZ | Package_DirectFET:DirectFET_MZ | DirectFET*MZ* | https://www.infineon.com/dgdl/irf6775mpbf.pdf?fileId=5546d462533600a4015355ed84751aa0 |
+IRF6775M
+
+@ nmos DGS | N-channel MOSFET | DirectFET MZ | Package_DirectFET:DirectFET_MZ | DirectFET*MZ* | https://www.infineon.com/dgdl/irf6785mpbf.pdf?fileId=5546d462533600a4015355ed8cc31aa2 |
+IRF6785
+
+@ nmos DGS | N-channel MOSFET | DirectFET S1 | Package_DirectFET:DirectFET_S1 | DirectFET*S1* | https://www.infineon.com/dgdl/irf6710s2pbf.pdf?fileId=5546d462533600a4015355ece3db1a78 |
+IRF6710S2
+
+@ nmos DGS | N-channel MOSFET | DirectFET S1 | Package_DirectFET:DirectFET_S1 | DirectFET*S1* | https://www.infineon.com/dgdl/irf6810spbf.pdf?fileId=5546d462533600a4015355f0ab331ab4 |
+IRF6810S
+
+@ nmos DGS | N-channel MOSFET | DirectFET S3C | Package_DirectFET:DirectFET_S3C | DirectFET*S3C* | https://www.infineon.com/dgdl/irf6892spbf.pdf?fileId=5546d462533600a4015355f0bb961ab8 |
+IRF6892S
+
+@ nmos DGS | N-channel MOSFET | DirectFET SB | Package_DirectFET:DirectFET_SB | DirectFET*SB* | https://www.infineon.com/dgdl/irf7665s2pbf.pdf?fileId=5546d462533600a401535603d3ba1c86 |
+IRF7665S2
+
+@ nmos DGS | N-channel MOSFET | DirectFET SH | Package_DirectFET:DirectFET_SH | DirectFET*SH* | https://www.infineon.com/dgdl/irf6655pbf.pdf?fileId=5546d462533600a4015355ec76961a5b |
+IRF6655
+
+@ nmos DGS | N-channel MOSFET | DirectFET SH | Package_DirectFET:DirectFET_SH | DirectFET*SH* | https://www.infineon.com/dgdl/irf6665pbf.pdf?fileId=5546d462533600a4015355ec8dcb1a62 |
+IRF6665
+
+@ nmos DGS | N-channel MOSFET | DirectFET SQ | Package_DirectFET:DirectFET_SQ | DirectFET*SQ* | https://www.infineon.com/dgdl/Infineon-BSF030NE2LQ-DS-v02_03-en.pdf?fileId=db3a30432e398416012e47a8f0792588 |
+BSF030NE2LQ
+
+@ nmos DGS | N-channel MOSFET | DirectFET SQ | Package_DirectFET:DirectFET_SQ | DirectFET*SQ* | https://www.infineon.com/dgdl/Infineon-BSF035NE2LQ-DS-v01_03-en.pdf?fileId=db3a30433f764301013f7fe8a925463c |
+BSF035NE2LQ
+
+@ nmos DGS | N-channel MOSFET | DirectFET SQ | Package_DirectFET:DirectFET_SQ | DirectFET*SQ* | https://www.infineon.com/dgdl/irf6621pbf.pdf?fileId=5546d462533600a4015355e8923b1a27 |
+IRF6621
+
+@ nmos DGS | N-channel MOSFET | DirectFET SQ | Package_DirectFET:DirectFET_SQ | DirectFET*SQ* | https://www.infineon.com/dgdl/irf6622pbf.pdf?fileId=5546d462533600a4015355e89a3a1a29 |
+IRF6622
+
+@ nmos DGS | N-channel MOSFET | DirectFET SQ | Package_DirectFET:DirectFET_SQ | DirectFET*SQ* | https://www.infineon.com/dgdl/irf6631pbf.pdf?fileId=5546d462533600a4015355e8d0561a37 |
+IRF6631
+
+@ nmos DGS | N-channel MOSFET | DirectFET SQ | Package_DirectFET:DirectFET_SQ | DirectFET*SQ* | https://www.infineon.com/dgdl/irf6711spbf.pdf?fileId=5546d462533600a4015355ecec0b1a7a |
+IRF6711S
+
+@ nmos DGS | N-channel MOSFET | DirectFET SQ | Package_DirectFET:DirectFET_SQ | DirectFET*SQ* | https://www.infineon.com/dgdl/irf6712spbf.pdf?fileId=5546d462533600a4015355ecf4331a7c |
+IRF6712S
+
+@ nmos DGS | N-channel MOSFET | DirectFET SQ | Package_DirectFET:DirectFET_SQ | DirectFET*SQ* | https://www.infineon.com/dgdl/irf6713spbf.pdf?fileId=5546d462533600a4015355ecfc5c1a7e |
+IRF6713S
+
+@ nmos DGS | N-channel MOSFET | DirectFET SQ | Package_DirectFET:DirectFET_SQ | DirectFET*SQ* | https://www.infineon.com/dgdl/irf6721spbf.pdf?fileId=5546d462533600a4015355ed33b51a8c |
+IRF6721S
+
+@ nmos DGS | N-channel MOSFET | DirectFET SQ | Package_DirectFET:DirectFET_SQ | DirectFET*SQ* | https://www.infineon.com/dgdl/irf6811spbf.pdf?fileId=5546d462533600a4015355f0b3661ab6 |
+IRF6811S
+
+@ nmos DGS | N-channel MOSFET | DirectFET SQ | Package_DirectFET:DirectFET_SQ | DirectFET*SQ* | https://www.infineon.com/dgdl/irf8327spbf.pdf?fileId=5546d462533600a40153560d40c41d65 |
+IRF8327S
+
+@ nmos DGS | N-channel MOSFET | DirectFET ST | Package_DirectFET:DirectFET_ST | DirectFET*ST* | https://www.infineon.com/dgdl/Infineon-BSF450NE7NH3-DS-v02_02-EN.pdf?fileId=db3a30433a047ba0013a687e2ae403da |
+BSF450NE7NH3
+
+@ nmos DGS | N-channel MOSFET | DirectFET ST | Package_DirectFET:DirectFET_ST | DirectFET*ST* | https://www.infineon.com/dgdl/irf6614pbf.pdf?fileId=5546d462533600a4015355e8346c1a0f |
+IRF6614
+
+@ nmos DGS | N-channel MOSFET | DirectFET ST | Package_DirectFET:DirectFET_ST | DirectFET*ST* | https://www.infineon.com/dgdl/irf6617pbf.pdf?fileId=5546d462533600a4015355e853f21a17 |
+IRF6617
+
+@ nmos DGS | N-channel MOSFET | DirectFET ST | Package_DirectFET:DirectFET_ST | DirectFET*ST* | https://www.infineon.com/dgdl/irf6623pbf.pdf?fileId=5546d462533600a4015355e8aa811a2d |
+IRF6623
+
+@ nmos DGS | N-channel MOSFET | DirectFET ST | Package_DirectFET:DirectFET_ST | DirectFET*ST* | https://www.infineon.com/dgdl/irf6636pbf.pdf?fileId=5546d462533600a4015355e8f7b31a41 |
+IRF6636
+
+@ njfet DGS | N-channel JFET | TO-92 | Package_TO_SOT_THT:TO-92 | TO?92* | https://my.centralsemi.com/datasheets/2N3819.PDF |
+2N3819
+
+@ nmos DGS | N-channel MOSFET | TO-92 | Package_TO_SOT_THT:TO-92_Inline | TO?92* | http://www.onsemi.com/pub_link/Collateral/BS107-D.PDF |
+BS107
+
+@ nmos DGS | N-channel MOSFET | TO-92 | Package_TO_SOT_THT:TO-92_Inline | TO?92* | http://www.redrok.com/MOSFET_BS108_200V_250mA_8O_Vth1.5_TO-92.PDF |
+BS108
+
+@ pmos DGS | P-channel MOSFET | TO-92 | Package_TO_SOT_THT:TO-92_Inline | TO?92* | http://www.vishay.com/docs/70209/70209.pdf |
+BS250
+
+@ nmos DGS | N-channel MOSFET | TO-92 | Package_TO_SOT_THT:TO-92_Inline | TO?92* | https://media.digikey.com/pdf/Data%20Sheets/Fairchild%20PDFs/BF244x.pdf |
+BF244A
+BF244B
+BF244C
+
+@ nmos DGS | N-channel MOSFET | TO-92 | Package_TO_SOT_THT:TO-92_Inline | TO?92* | https://www.onsemi.com/pub/Collateral/BS170-D.PDF |
+BS170
+
+@ ngan DGS | N-channel GaN transistor | GaNPX-3 | Transistor_Power:GaN_Systems_GaNPX-3_5x6.6mm_Drain2.93x0.6mm | GaN?Systems?GaNPX*5x6.6mm*Drain2.93x0.6mm* | https://gansystems.com/wp-content/uploads/2020/04/GS66502B-DS-Rev-200402.pdf |
+GS66502B
+
+@ ngan DGS | N-channel GaN transistor | GaNPX-3 | Transistor_Power:GaN_Systems_GaNPX-3_5x6.6mm_Drain3.76x0.6mm | GaN?Systems?GaNPX*5x6.6mm*Drain3.76x0.6mm* | https://gansystems.com/wp-content/uploads/2020/04/GS66504B-DS-Rev-200402.pdf |
+GS66504B
+
+@ pmos SGD | P-channel MOSFET | pins S G D |  |  |  |
+Q_PMOS_SGD
+
+@ pmos SGD | P-channel MOSFET | TO-92L | Package_TO_SOT_THT:TO-92L_Inline | TO?92L* | http://www.vishay.com/docs/70209/70209.pdf |
+TP0610L
+VP0610L
+
+@ nmos SGD | N-channel MOSFET for logic levels | TO-92 | Package_TO_SOT_THT:TO-92_Inline | TO?92* | https://www.vishay.com/docs/70226/70226.pdf |
+2N7000
+
+@ nmos GSD | N-channel MOSFET | pins G S D |  |  |  |
+Q_NMOS_GSD
+
+@ pmos GSD | P-channel MOSFET | pins G S D |  |  |  |
+Q_PMOS_GSD
+
+@ nmos GSD | N-channel MOSFET | DFN1006-3 | Package_DFN_QFN:Diodes_DFN1006-3 | *DFN1006* | https://www.siliup.com/upload/pdf/202310/SP2002KNC.pdf |
+SP2002KNC
+
+@ nmos GSD | N-channel MOSFET | PicoStar DFN-3 | Package_DFN_QFN:Texas_PicoStar_DFN-3_0.69x0.60mm | *PicoStar*DFN?3* | https://www.ti.com/lit/ds/symlink/csd13380f3.pdf |
+CSD13380F3
+
+@ pmos GSD | P-channel MOSFET | PicoStar DFN-3 | Package_DFN_QFN:Texas_PicoStar_DFN-3_0.69x0.60mm | *PicoStar*DFN?3* | https://www.ti.com/lit/ds/symlink/csd25480f3.pdf |
+CSD25480F3
+
+@ nmos GSD | N-channel MOSFET | PG-HSOF-8-1 | Package_TO_SOT_SMD:Infineon_PG-HSOF-8-1 | Infineon*PG*HSOF* | http://www.infineon.com/dgdl/Infineon-IPT012N08N5-DS-v02_01-EN.pdf?fileId=5546d4624a75e5f1014aca59127a1eb9 |
+IPT012N08N5
+
+@ nmos GSD | N-channel MOSFET | PG-HSOF-8-1 | Package_TO_SOT_SMD:Infineon_PG-HSOF-8-1 | Infineon*PG*HSOF* | http://www.infineon.com/dgdl/Infineon-IPT015N10N5-DS-v02_01-EN.pdf?fileId=5546d4624a75e5f1014ac94680661aff |
+IPT015N10N5
+
+@ nmos GSD | N-channel MOSFET | PG-HSOF-8-1 | Package_TO_SOT_SMD:Infineon_PG-HSOF-8-1 | Infineon*PG*HSOF* | http://www.infineon.com/dgdl/Infineon-IPT020N10N3-DS-v02_00-en.pdf?fileId=db3a30433e9d5d11013e9e58035b0158 |
+IPT020N10N3
+
+@ pmos GSD | P-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://assets.nexperia.com/documents/data-sheet/BSS84.pdf |
+BSS84
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.aosmd.com/pdfs/datasheet/AO3400A.pdf |
+AO3400A
+
+@ pmos GSD | P-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.aosmd.com/pdfs/datasheet/AO3401A.pdf |
+AO3401A
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.diodes.com/assets/Datasheets/2N7002H.pdf |
+2N7002H
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.diodes.com/assets/Datasheets/BS170F.pdf |
+BS170F
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.diodes.com/assets/Datasheets/BSS127.pdf |
+BSS127S
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.diodes.com/assets/Datasheets/DMG2302U.pdf |
+DMG2302U
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.diodes.com/assets/Datasheets/DMG3402L.pdf |
+DMG3402L
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.diodes.com/assets/Datasheets/DMG3404L.pdf |
+DMG3404L
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.diodes.com/assets/Datasheets/DMG3406L.pdf |
+DMG3406L
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.diodes.com/assets/Datasheets/DMG3418L.pdf |
+DMG3418L
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.diodes.com/assets/Datasheets/DMN10H220L.pdf |
+DMN10H220L
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.diodes.com/assets/Datasheets/DMN10H700S.pdf |
+DMN10H700S
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.diodes.com/assets/Datasheets/DMN13H750S.pdf |
+DMN13H750S
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.diodes.com/assets/Datasheets/DMN2056U.pdf |
+DMN2056U
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.diodes.com/assets/Datasheets/DMN2058U.pdf |
+DMN2058U
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.diodes.com/assets/Datasheets/DMN2075U.pdf |
+DMN2075U
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.diodes.com/assets/Datasheets/DMN24H11DS.pdf |
+DMN24H11DS
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.diodes.com/assets/Datasheets/DMN24H3D5L.pdf |
+DMN24H3D5L
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.diodes.com/assets/Datasheets/DMN3042L.pdf |
+DMN3042L
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.diodes.com/assets/Datasheets/DMN30H4D0L.pdf |
+DMN30H4D0L
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.diodes.com/assets/Datasheets/DMN3110S.pdf |
+DMN3110S
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.diodes.com/assets/Datasheets/DMN6075S.pdf |
+DMN6075S
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.diodes.com/assets/Datasheets/DMN6140L.pdf |
+DMN6140L
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.diodes.com/assets/Datasheets/DMN67D7L.pdf |
+DMN67D7L
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.diodes.com/assets/Datasheets/DMN67D8L.pdf |
+DMN67D8L
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.diodes.com/assets/Datasheets/VN10LF.pdf |
+VN10LF
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.diodes.com/assets/Datasheets/ZVN3306F.pdf |
+ZVN3306F
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.diodes.com/assets/Datasheets/ZVN3310F.pdf |
+ZVN3310F
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.diodes.com/assets/Datasheets/ZVN3320F.pdf |
+ZVN3320F
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.diodes.com/assets/Datasheets/ZVN4106F.pdf |
+ZVN4106F
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.diodes.com/assets/Datasheets/ZXM61N02F.pdf |
+ZXM61N02F
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.diodes.com/assets/Datasheets/ZXM61N03F.pdf |
+ZXM61N03F
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.diodes.com/assets/Datasheets/ZXMN10A07F.pdf |
+ZXMN10A07F
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.diodes.com/assets/Datasheets/ZXMN2A01F.pdf |
+ZXMN2A01F
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.diodes.com/assets/Datasheets/ZXMN2A14F.pdf |
+ZXMN2A14F
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.diodes.com/assets/Datasheets/ZXMN2B01F.pdf |
+ZXMN2B01F
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.diodes.com/assets/Datasheets/ZXMN2B14FH.pdf |
+ZXMN2B14FH
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.diodes.com/assets/Datasheets/ZXMN2F30FH.pdf |
+ZXMN2F30FH
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.diodes.com/assets/Datasheets/ZXMN2F34FH.pdf |
+ZXMN2F34FH
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.diodes.com/assets/Datasheets/ZXMN3A01F.pdf |
+ZXMN3A01F
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.diodes.com/assets/Datasheets/ZXMN3A14F.pdf |
+ZXMN3A14F
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.diodes.com/assets/Datasheets/ZXMN3B01F.pdf |
+ZXMN3B01F
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.diodes.com/assets/Datasheets/ZXMN3B14F.pdf |
+ZXMN3B14F
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.diodes.com/assets/Datasheets/ZXMN3F30FH.pdf |
+ZXMN3F30FH
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.diodes.com/assets/Datasheets/ZXMN6A07F.pdf |
+ZXMN6A07F
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.diodes.com/assets/Datasheets/ds11302.pdf |
+BS870
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.diodes.com/assets/Datasheets/ds30366.pdf |
+BSS123
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.diodes.com/assets/Datasheets/ds30376.pdf |
+2N7002E
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.diodes.com/assets/Datasheets/ds31126.pdf |
+DMN3150L
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.diodes.com/assets/Datasheets/ds31180.pdf |
+DMN2230U
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.diodes.com/assets/Datasheets/ds31181.pdf |
+DMN3300U
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.diodes.com/assets/Datasheets/ds31347.pdf |
+DMN3051L
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.diodes.com/assets/Datasheets/ds31502.pdf |
+DMN2050L
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.diodes.com/assets/Datasheets/ds31739.pdf |
+DMG3414U
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.diodes.com/assets/Datasheets/ds31787.pdf |
+DMN3404L
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.diodes.com/assets/Datasheets/ds31898.pdf |
+BSN20
+
+@ pmos GSD | P-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.farnell.com/datasheets/1835997.pdf |
+BSS83P
+
+@ pmos GSD | P-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.onsemi.com/pub/Collateral/NTR2101P-D.PDF |
+NTR2101P
+
+@ pmos GSD | P-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.vishay.com/docs/63924/si2371eds.pdf |
+Si2371EDS
+
+@ pmos GSD | P-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.vishay.com/docs/66709/si2319cd.pdf |
+Si2319CDS
+
+@ pmos GSD | P-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.vishay.com/docs/70209/70209.pdf |
+TP0610T
+VP0610T
+
+@ pmos GSD | P-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | https://services.taiwansemi.com/storage/resources/datasheet/TSM2301A_C15.pdf |
+TSM2301ACX
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | https://services.taiwansemi.com/storage/resources/datasheet/TSM2302CX_F2406.pdf |
+TSM2302CX
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | https://toshiba.semicon-storage.com/info/docget.jsp?did=29712&prodName=T2N7002AK |
+T2N7002AK
+
+@ pmos GSD | P-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | https://www.diodes.com/assets/Datasheets/DMG2301L.pdf |
+DMG2301L
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | https://www.diodes.com/assets/Datasheets/DMN2040U.pdf |
+DMN2040U
+
+@ nmos GSD | N-channel MOSFET with a protected gate | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | https://www.diodes.com/assets/Datasheets/DMN60H080DS.pdf |
+DMN60H080DS
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | https://www.diodes.com/assets/Datasheets/DMN61D8LQ.pdf |
+DMN61D8LQ
+
+@ pmos GSD | P-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | https://www.diodes.com/assets/Datasheets/DMP3099L.pdf |
+DMP3099L
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | https://www.diodes.com/assets/Datasheets/ds30104.pdf |
+MMBF170
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | https://www.diodes.com/assets/Datasheets/ds30896.pdf |
+2N7002K
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | https://www.diodes.com/assets/Datasheets/products_inactive_data/DMN2041L.pdf |
+DMN2041L
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | https://www.infineon.com/dgdl/Infineon-IRLML6244-DataSheet-v01_01-EN.pdf?fileId=5546d462533600a4015356686fed261f |
+IRLML6244
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | https://www.infineon.com/dgdl/irlml0030pbf.pdf?fileId=5546d462533600a401535664773825df |
+IRLML0030
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | https://www.infineon.com/dgdl/irlml2060pbf.pdf?fileId=5546d462533600a401535664b7fb25ee |
+IRLML2060
+
+@ pmos GSD | P-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | https://www.infineon.com/dgdl/irlml5203pbf.pdf?fileId=5546d462533600a40153566868da261d |
+IRLML5203
+
+@ pmos GSD | P-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | https://www.infineon.com/dgdl/irlml6401pbf.pdf?fileId=5546d462533600a401535668b96d2634 |
+IRLML6401
+
+@ pmos GSD | P-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | https://www.infineon.com/dgdl/irlml6402pbf.pdf?fileId=5546d462533600a401535668d5c2263c |
+IRLML6402
+
+@ pmos GSD | P-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | https://www.infineon.com/dgdl/irlml9301pbf.pdf?fileId=5546d462533600a401535668e5e42640 |
+IRLML9301
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | https://www.onsemi.com/pub/Collateral/BSS138-D.PDF |
+BSS138
+
+@ pmos GSD | P-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | https://www.onsemi.com/pub/Collateral/FDN340P-D.PDF |
+FDN340P
+
+@ nmos GSD | N-channel MOSFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | https://www.onsemi.com/pub/Collateral/NDS7002A-D.PDF |
+2N7002
+
+@ nmos GSD | N-channel MOSFET | SOT-323 | Package_TO_SOT_SMD:SOT-323_SC-70 | SOT?323* | https://www.infineon.com/dgdl/Infineon-BSS214NW-DS-v02_02-en.pdf?fileId=db3a30431b3e89eb011b695aebc01bde |
+BSS214NW
+
+@ nmos GSD | N-channel MOSFET | SOT-323 | Package_TO_SOT_SMD:SOT-323_SC-70 | SOT?323* | https://www.vishay.com/docs/63399/si1308edl.pdf |
+Si1308EDL
+
+@ nmos GSD | N-channel MOSFET with a protected gate | SOT-523 | Package_TO_SOT_SMD:SOT-523 | SOT?523* | https://www.diodes.com/assets/Datasheets/ds31783.pdf |
+DMG1012T
+
+@ nmos GSD | N-channel MOSFET | SOT-523 | Package_TO_SOT_SMD:SOT-523 | SOT?523* | https://www.mccsemi.com/pdf/Products/2SK3019(SOT-523).pdf |
+2SK3019
+
+@ nmos GSD | N-channel MOSFET | TO-92 | Package_TO_SOT_THT:TO-92_Inline | TO?92* | https://www.onsemi.com/pub/Collateral/BF245A-D.PDF |
+BF245A
+BF245B
+BF245C
+
+@ nmos DSG1G2 | N-channel MOSFET with two gates | SOT-143 | Package_TO_SOT_SMD:SOT-143 | SOT?143* | http://www.onsemi.com/pub_link/Collateral/EN4423-D.PDF |
+3SK263
+
+@ nmos S1G1S2G2D2D2D1D1 | two N-channel MOSFETs | SOIC-8 | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm | *SOIC*3.9x4.9mm*P1.27mm* | https://www.infineon.com/dgdl/irf7311pbf.pdf?fileId=5546d462533600a4015355f551ed1b22 |
+IRF7311PBF
+
+@ nmos S1G1S2G2D2D2D1D1 | two N-channel MOSFETs | SOIC-8 | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm | *SOIC*3.9x4.9mm*P1.27mm* | https://www.infineon.com/dgdl/irf7341pbf.pdf?fileId=5546d462533600a4015355f64f031b63 |
+IRF7341PBF
+
+@ nmos S1G1S2G2D2D2D1D1 | two N-channel MOSFETs | SOIC-8 | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm | *SOIC*3.9x4.9mm*P1.27mm* | https://www.vishay.com/docs/62114/si9634dy.pdf |
+Si9634DY
+
+@ nmos S1G1S2G2D2D2D1D1 | two N-channel MOSFETs | SOIC-8 | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm | *SOIC*3.9x4.9mm*P1.27mm* | https://www.vishay.com/docs/64737/si9945bdy.pdf |
+Si9945BDY
+
+@ nmos S1G1S2G2D2D2D1D1 | two N-channel MOSFETs | SOIC-8 | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm | SOIC*3.9x4.9mm*P1.27mm* | http://www.onsemi.com/pub/Collateral/FDS6930A-D.PDF |
+FDS6930A
+
+@ nmos S1G1S2G2D2D2D1D1 | two N-channel MOSFETs | SOIC-8 | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm | SOIC*3.9x4.9mm*P1.27mm* | http://www.onsemi.com/pub/Collateral/FDS6930B-D.PDF |
+FDS6930B
+
+@ nmos S1G1S2G2D2D2D1D1 | two N-channel MOSFETs | SOIC-8 | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm | SOIC*3.9x4.9mm*P1.27mm* | https://aosmd.com/sites/default/files/res/data_sheets/AO4842.pdf |
+AO4842
+
+@ nmos S1G1S2G2D2D2D1D1 | two N-channel MOSFETs | SOIC-8 | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm | SOIC*3.9x4.9mm*P1.27mm* | https://aosmd.com/sites/default/files/res/datasheets/AO4892.pdf |
+AO4892
+
+@ nmos S1G1S2G2D2D2D1D1 | two N-channel MOSFETs | SOIC-8 | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm | SOIC*3.9x4.9mm*P1.27mm* | https://www.onsemi.com/pub/Collateral/FDS6890A-D.PDF |
+FDS6890A
+
+@ nmos S1G1S2G2D2D2D1D1 | two N-channel MOSFETs | SOIC-8 | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm | SOIC*3.9x4.9mm*P1.27mm* | https://www.onsemi.com/pub/Collateral/FDS6892A-D.pdf |
+FDS6892A
+
+@ nmos S1G1S2G2D2D2D1D1 | two N-channel MOSFETs | SOIC-8 | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm | SOIC*3.9x4.9mm*P1.27mm* | https://www.onsemi.com/pub/Collateral/FDS6898A-D.PDF |
+FDS6898A
+
+@ nmos S1G1S2G2D2D2D1D1 | two N-channel MOSFETs | SOIC-8 | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm | SOIC*3.9x4.9mm*P1.27mm* | https://www.onsemi.com/pub/Collateral/FDS9926A-D.pdf |
+FDS9926A
+
+@ nmos S1G1S2G2D2D2D1D1 | two N-channel MOSFETs | SOIC-8 | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm | SOIC*3.9x4.9mm*P1.27mm* | https://www.st.com/resource/en/datasheet/CD00001537.pdf |
+STS2DNE60
+
+@ pmos SSSGD | P-channel MOSFET | AO DFN-8-1EP EP4.12x4.6mm | Package_DFN_QFN:AO_DFN-8-1EP_5.55x5.2mm_P1.27mm_EP4.12x4.6mm | AO*DFN*8*1EP*5.55x5.2mm*P1.27mm*EP4.12x4.6mm* | http://www.aosmd.com/res/data_sheets/AON6411.pdf |
+AON6411
+
+@ pmos SSSGD | P-channel MOSFET | PowerPAK SO-8L | Package_SO:PowerPAK_SO-8L_Single | PowerPAK*SO*8L*Single* | https://www.vishay.com/docs/77707/sqj409ep.pdf |
+SQJ409EP
+
+@ pmos SSSGD | P-channel MOSFET | PowerPAK SO-8 | Package_SO:PowerPAK_SO-8_Single | PowerPAK*SO*Single* | https://www.vishay.com/docs/65596/si7141dp.pdf |
+Si7141DP
+
+@ nmos SSSGD | N-channel MOSFET | PowerPAK SO-8 | Package_SO:PowerPAK_SO-8_Single | PowerPAK*SO*Single* | https://www.vishay.com/docs/65689/sir696dp.pdf |
+SiR696DP
+
+@ nmos SSSGD | N-channel MOSFET | PowerPAK SO-8 | Package_SO:PowerPAK_SO-8_Single | PowerPAK*SO*Single* | https://www.vishay.com/docs/71432/si7450dp.pdf |
+Si7450DP
+
+@ nmos SSSGD | N-channel MOSFET | PowerPAK SO-8 | Package_SO:PowerPAK_SO-8_Single | PowerPAK*SO*Single* | https://www.vishay.com/docs/73152/si7336adp.pdf |
+Si7336ADP
+
+@ pmos SSSGD | P-channel MOSFET | PowerPAK 1212-8 | Package_SO:Vishay_PowerPAK_1212-8_Single | Vishay*PowerPAK*1212*Single* | https://www.vishay.com/docs/65164/si7617dn.pdf |
+Si7617DN
+
+@ nmos SSSGD | N-channel MOSFET | PowerPAK 1212-8 | Package_SO:Vishay_PowerPAK_1212-8_Single | Vishay*PowerPAK*1212*Single* | https://www.vishay.com/docs/66707/sis454dn.pdf |
+SiS454DN
+
+@ pmos SDG | P-channel MOSFET | pins S D G |  |  |  |
+Q_PMOS_SDG
+
+@ njfet SDG | N-channel JFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | https://www.nxp.com/docs/en/data-sheet/BF545A_BF545B_BF545C.pdf |
+BF545A
+BF545B
+BF545C
+
+@ nmos SDG2G1 | N-channel MOSFET with two gates for radio, conducts without a voltage at them | SOT-143 | Package_TO_SOT_SMD:SOT-143 | SOT*143* | https://www.nxp.com/docs/en/data-sheet/BF994S.pdf |
+BF994S
+
+@ nmos SSSGD_2 | N-channel MOSFET | pins S S S G D |  |  |  |
+Q_NMOS_SSSGD_AvalancheRated
+
+@ nmos SSSGD_2 | N-channel MOSFET | VSON-8 | Package_SON:VSON-8_3.3x3.3mm_P0.65mm_NexFET | VSON*3.3x3.3mm*P0.65mm*NexFET* | http://www.ti.com/lit/ds/symlink/csd19537q3.pdf |
+CSD19537Q3
+
+@ nmos SSSGD_2 | N-channel MOSFET | VSON-8 | Package_SON:VSON-8_3.3x3.3mm_P0.65mm_NexFET | VSON*3.3x3.3mm*P0.65mm*NexFET* | https://www.ti.com/lit/ds/symlink/csd16327q3.pdf |
+CSD16327Q3
+
+@ nmos SSSGD_2 | N-channel MOSFET | VSON-8 | Package_SON:VSON-8_3.3x3.3mm_P0.65mm_NexFET | VSON*3.3x3.3mm*P0.65mm*NexFET* | https://www.ti.com/lit/ds/symlink/csd17577q3a.pdf |
+CSD17577Q3A
+
+@ nmos SSSGD_2 | N-channel MOSFET | VSON-8 | Package_SON:VSON-8_3.3x3.3mm_P0.65mm_NexFET | VSON*3.3x3.3mm*P0.65mm*NexFET* | https://www.ti.com/lit/ds/symlink/csd17581q3a.pdf |
+CSD17581Q3A
+
+@ nmos SSSGD_2 | N-channel MOSFET | VSON-8 | Package_SON:VSON-8_3.3x3.3mm_P0.65mm_NexFET | VSON*3.3x3.3mm*P0.65mm*NexFET* | https://www.ti.com/lit/ds/symlink/csd18543q3a.pdf |
+CSD18543Q3A
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.infineon.com/dgdl/Infineon-BSC026N08NS5-DS-v02_01-EN.pdf?fileId=5546d4624ad04ef9014ae2eace7629e0 |
+BSC026N08NS5
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.infineon.com/dgdl/Infineon-BSC028N06LS3-DS-v02_02-en.pdf?fileId=db3a30431ddc9372011ebafa4c607f8c |
+BSC028N06LS3
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.infineon.com/dgdl/Infineon-BSC030N08NS5-DS-v02_02-EN.pdf?fileId=5546d4624ad04ef9014aed52f4210acf |
+BSC030N08NS5
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.infineon.com/dgdl/Infineon-BSC035N10NS5-DS-v02_00-EN.pdf?fileId=5546d4624ad04ef9014ae8b5f3bc1b6f |
+BSC035N10NS5
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.infineon.com/dgdl/Infineon-BSC037N08NS5-DS-v02_00-EN.pdf?fileId=5546d4624ad04ef9014ae9ad3b8e1c33 |
+BSC037N08NS5
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.infineon.com/dgdl/Infineon-BSC040N08NS5-DS-v02_00-EN.pdf?fileId=5546d4624ad04ef9014ae3065a7e2a05 |
+BSC040N08NS5
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.infineon.com/dgdl/Infineon-BSC040N10NS5-DS-v02_01-EN.pdf?fileId=5546d4624a0bf290014a0fbcee2e6b38 |
+BSC040N10NS5
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.infineon.com/dgdl/Infineon-BSC046N10NS3-DS-v02_00-en.pdf?fileId=db3a304332fc1ee7013316f966a4713c |
+BSC046N10NS3G
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.infineon.com/dgdl/Infineon-BSC047N08NS3G-DS-v02_07-en.pdf?fileId=db3a30431add1d95011ae7e8dacf5611 |
+BSC047N08NS3G
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.infineon.com/dgdl/Infineon-BSC052N08NS5-DS-v02_00-EN.pdf?fileId=5546d4624ad04ef9014ae38fc94f2b40 |
+BSC052N08NS5
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.infineon.com/dgdl/Infineon-BSC057N08NS3G-DS-v02_04-en.pdf?fileId=db3a30431add1d95011ae803c9345616 |
+BSC057N08NS3G
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.infineon.com/dgdl/Infineon-BSC060N10NS3-DS-v02_04-en.pdf?fileId=db3a30431ce5fb52011d1aab7f90133a |
+BSC060N10NS3G
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.infineon.com/dgdl/Infineon-BSC061N08NS5-DS-v02_00-EN.pdf?fileId=5546d4624ad04ef9014ae3ab1bb62b69 |
+BSC061N08NS5
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.infineon.com/dgdl/Infineon-BSC070N10NS3-DS-v02_01-en.pdf?fileId=db3a304327b89750012824712c6c6f2f |
+BSC070N10NS3G
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.infineon.com/dgdl/Infineon-BSC070N10NS5-DS-v02_01-EN.pdf?fileId=5546d4624a0bf290014a0fc62d9d6b3c |
+BSC070N10NS5
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.infineon.com/dgdl/Infineon-BSC072N08NS5-DS-v02_00-EN.pdf?fileId=5546d4624ad04ef9014ae3d8e8192c7c |
+BSC072N08NS5
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.infineon.com/dgdl/Infineon-BSC079N10NS-DS-v01_06-en.pdf?fileId=db3a3043163797a601167b174f951147 |
+BSC079N10NSG
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.infineon.com/dgdl/Infineon-BSC082N10LS-DS-v01_07-en.pdf?fileId=db3a3043163797a6011647faad240719 |
+BSC082N10LSG
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.infineon.com/dgdl/Infineon-BSC098N10NS5-DS-v02_00-EN.pdf?fileId=5546d4624ad04ef9014ae95ab4221bfd |
+BSC098N10NS5
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.infineon.com/dgdl/Infineon-BSC100N10NSF-DS-v02_08-en.pdf?fileId=db3a30431b3e89eb011b49a75b607b57 |
+BSC100N10NSFG
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.infineon.com/dgdl/Infineon-BSC105N10LSF-DS-v02_09-en.pdf?fileId=db3a30431b3e89eb011b499b2aa07b26 |
+BSC105N10LSFG
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.infineon.com/dgdl/Infineon-BSC109N10NS3-DS-v02_00-en.pdf?fileId=db3a304327b897500128247bdae36f3f |
+BSC109N10NS3G
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.infineon.com/dgdl/Infineon-BSC117N08NS5-DS-v02_00-EN.pdf?fileId=5546d4624ad04ef9014ae97632721c1b |
+BSC117N08NS5
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.infineon.com/dgdl/Infineon-BSC118N10NS-DS-v01_08-en.pdf?fileId=db3a3043163797a6011647fdc2d4071c |
+BSC118N10NSG
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.infineon.com/dgdl/Infineon-BSC123N08NS3G-DS-v02_05-en.pdf?fileId=db3a30431add1d95011ae80eb8555625 |
+BSC123N08NS3G
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.infineon.com/dgdl/Infineon-BSC123N10LS-DS-v02_08-en.pdf?fileId=db3a30431b3e89eb011b4626974b7df5 |
+BSC123N10LSG
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.infineon.com/dgdl/Infineon-BSC159N10LSF-DS-v02_09-en.pdf?fileId=db3a30431b3e89eb011b499f85d47b36 |
+BSC159N10LSFG
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.infineon.com/dgdl/Infineon-BSC160N10NS3-DS-v02_04-en.pdf?fileId=db3a30432239cccd01226040189a7f47 |
+BSC160N10NS3G
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.infineon.com/dgdl/Infineon-BSC196N10NS-DS-v01_07-en.pdf?fileId=db3a3043163797a601164800549d071f |
+BSC196N10NSG
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.infineon.com/dgdl/Infineon-BSC252N10NSF-DS-v02_08-en.pdf?fileId=db3a30431b3e89eb011b498909e97b17 |
+BSC252N10NSFG
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.infineon.com/dgdl/Infineon-BSC265N10LSFG-DS-v02_08-en.pdf?fileId=db3a30431b3e89eb011b49a375207b46 |
+BSC265N10LSFG
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.infineon.com/dgdl/Infineon-BSC340N08NS3G-DS-v02_06-en.pdf?fileId=db3a30431add1d95011ae81c21f2563a |
+BSC340N08NS3G
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.infineon.com/dgdl/Infineon-BSC440N10NS3-DS-v02_04-en.pdf?fileId=db3a30432239cccd0122604520d47f56 |
+BSC440N10NS3G
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd16321q5 |
+CSD16321Q5
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd16322q5 |
+CSD16322Q5
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd16325q5 |
+CSD16325Q5
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd16342q5a |
+CSD16342Q5A
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd16401q5 |
+CSD16401Q5
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd16403q5a |
+CSD16403Q5A
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd16404q5a |
+CSD16404Q5A
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd16407q5 |
+CSD16407Q5
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd16408q5 |
+CSD16408Q5
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd16410q5a |
+CSD16410Q5A
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd16412q5a |
+CSD16412Q5A
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd16413q5a |
+CSD16413Q5A
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd16414q5 |
+CSD16414Q5
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd16415q5 |
+CSD16415Q5
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd16570q5b |
+CSD16570Q5B
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd17301q5a |
+CSD17301Q5A
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd17302q5a |
+CSD17302Q5A
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd17303q5 |
+CSD17303Q5
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd17305q5a |
+CSD17305Q5A
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd17306q5a |
+CSD17306Q5A
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd17307q5a |
+CSD17307Q5A
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd17310q5a |
+CSD17310Q5A
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd17311q5 |
+CSD17311Q5
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd17312q5 |
+CSD17312Q5
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd17322q5a |
+CSD17322Q5A
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd17327q5a |
+CSD17327Q5A
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd17501q5a |
+CSD17501Q5A
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd17505q5a |
+CSD17505Q5A
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd17506q5a |
+CSD17506Q5A
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd17507q5a |
+CSD17507Q5A
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd17510q5a |
+CSD17510Q5A
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd17522q5a |
+CSD17522Q5A
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd17527q5a |
+CSD17527Q5A
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd17551q5a |
+CSD17551Q5A
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd17552q5a |
+CSD17552Q5A
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd17553q5a |
+CSD17553Q5A
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd17555q5a |
+CSD17555Q5A
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd17556q5b |
+CSD17556Q5B
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd17559q5 |
+CSD17559Q5
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd17570q5b |
+CSD17570Q5B
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd17573q5b |
+CSD17573Q5B
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd17576q5b |
+CSD17576Q5B
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd17577q5a |
+CSD17577Q5A
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd17578q5a |
+CSD17578Q5A
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd17579q5a |
+CSD17579Q5A
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd18501q5a |
+CSD18501Q5A
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd18502q5b |
+CSD18502Q5B
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd18503q5a |
+CSD18503Q5A
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd18504q5a |
+CSD18504Q5A
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd18509q5b |
+CSD18509Q5B
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd18531q5a |
+CSD18531Q5A
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd18532nq5b |
+CSD18532NQ5B
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd18532q5b |
+CSD18532Q5B
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd18533q5a |
+CSD18533Q5A
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd18534q5a |
+CSD18534Q5A
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd18537nq5a |
+CSD18537NQ5A
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd18540q5b |
+CSD18540Q5B
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd18563q5a |
+CSD18563Q5A
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd19502q5b |
+CSD19502Q5B
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd19531q5a |
+CSD19531Q5A
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd19532q5b |
+CSD19532Q5B
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd19533q5a |
+CSD19533Q5A
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | http://www.ti.com/lit/gpn/csd19534q5a |
+CSD19534Q5A
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | https://www.mouser.fr/datasheet/2/308/FDMS86150ET100-D-1807744.pdf |
+FDMS86150ET100
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | https://www.mouser.fr/datasheet/2/308/FDMS86152-D-1808412.pdf |
+FDMS86152
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | https://www.mouser.fr/datasheet/2/308/FDMS86202-D-1808220.pdf |
+FDMS86202
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | https://www.onsemi.com/pub/Collateral/FDMS8050-D.pdf |
+FDMS8050
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | https://www.onsemi.com/pub/Collateral/FDMS8050ET30-D.pdf |
+FDMS8050ET30
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | https://www.onsemi.com/pub/Collateral/FDMS8350L-D.pdf |
+FDMS8350L
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | https://www.onsemi.com/pub/Collateral/FDMS8350LET40-D.pdf |
+FDMS8350LET40
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | https://www.onsemi.com/pub/Collateral/FDMS86150ET100-D.pdf |
+FDMS86150
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | https://www.onsemi.com/pub/Collateral/FDMS86202ET120-D.pdf |
+FDMS86202ET120
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | https://www.onsemi.com/pub/Collateral/FDMS86255-D.pdf |
+FDMS86255
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | https://www.onsemi.com/pub/Collateral/FDMS86255ET150-D.pdf |
+FDMS86255ET150
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | https://www.onsemi.com/pub/Collateral/FDMS86350-D.PDF |
+FDMS86350
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | https://www.onsemi.com/pub/Collateral/FDMS86350ET80-D.pdf |
+FDMS86350ET80
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | https://www.onsemi.com/pub/Collateral/FDMS86550-D.pdf |
+FDMS86550
+
+@ nmos SSSGD_2 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | https://www.onsemi.com/pub/Collateral/FDMS86550ET60-D.pdf |
+FDMS86550ET60
+
+@ nmos SSSGD_3 | N-channel MOSFET | ONSemi SO-8FL 488AA | Package_SO:ONSemi_SO-8FL_488AA | ONSemi_SO*8FL_488AA* | https://www.onsemi.com/download/data-sheet/pdf/NTMFS016N06C-D.pdf |
+NTMFS016N06CT1G
+
+@ pmos SSSGD_3 | P-channel MOSFET | PowerPAK 1212-8 | Package_SO:Vishay_PowerPAK_1212-8_Single | Vishay*PowerPAK*1212*Single* | http://www.vishay.com/docs/62847/siss27dn.pdf |
+SiSS27DN
+
+@ pmos SSSGD_3 | P-channel MOSFET | PowerPAK 1212-8 | Package_SO:Vishay_PowerPAK_1212-8_Single | Vishay*PowerPAK*1212*Single* | https://www.vishay.com/docs/63253/sis443dn.pdf |
+SiS443DN
+
+@ pmos SSSGD_3 | P-channel MOSFET | PowerPAK 1212-8 | Package_SO:Vishay_PowerPAK_1212-8_Single | Vishay*PowerPAK*1212*Single* | https://www.vishay.com/docs/63684/sis415dnt.pdf |
+SiS415DNT
+
+@ nmos SSSGD_3 | N-channel MOSFET | PowerDI3333-8 | Package_SON:Diodes_PowerDI3333-8 | Diodes*PowerDI3333* | https://www.diodes.com/assets/Datasheets/DMN3008SFG.pdf |
+DMN3008SFG
+
+@ pmos SSSGD_3 | P-channel MOSFET | PowerDI3333-8 | Package_SON:Diodes_PowerDI3333-8 | Diodes*PowerDI3333* | https://www.diodes.com/assets/Datasheets/DMP3013SFV.pdf |
+DMP3013SFV
+
+@ nmos SSSGD_3 | N-channel MOSFET | PowerDI3333-8 | Package_SON:Diodes_PowerDI3333-8 | Diodes*PowerDI3333* | https://www.diodes.com/assets/Datasheets/DMT6008LFG.pdf |
+DMT6008LFG
+
+@ nmos SSSGD_3 | N-channel MOSFET | LFPAK33 | Package_TO_SOT_SMD:LFPAK33 | LFPAK33* | https://assets.nexperia.com/documents/data-sheet/BUK7M10-40E.pdf |
+BUK7M10-40EX
+
+@ nmos SSSGD_3 | N-channel MOSFET | LFPAK33 | Package_TO_SOT_SMD:LFPAK33 | LFPAK33* | https://assets.nexperia.com/documents/data-sheet/BUK7M12-40E.pdf |
+BUK7M12-40EX
+
+@ nmos SSSGD_3 | N-channel MOSFET | LFPAK33 | Package_TO_SOT_SMD:LFPAK33 | LFPAK33* | https://assets.nexperia.com/documents/data-sheet/BUK7M12-60E.pdf |
+BUK7M12-60EX
+
+@ nmos SSSGD_3 | N-channel MOSFET | LFPAK33 | Package_TO_SOT_SMD:LFPAK33 | LFPAK33* | https://assets.nexperia.com/documents/data-sheet/BUK7M15-60E.pdf |
+BUK7M15-60EX
+
+@ nmos SSSGD_3 | N-channel MOSFET | LFPAK33 | Package_TO_SOT_SMD:LFPAK33 | LFPAK33* | https://assets.nexperia.com/documents/data-sheet/BUK7M17-80E.pdf |
+BUK7M17-80EX
+
+@ nmos SSSGD_3 | N-channel MOSFET | LFPAK33 | Package_TO_SOT_SMD:LFPAK33 | LFPAK33* | https://assets.nexperia.com/documents/data-sheet/BUK7M19-60E.pdf |
+BUK7M19-60EX
+
+@ nmos SSSGD_3 | N-channel MOSFET | LFPAK33 | Package_TO_SOT_SMD:LFPAK33 | LFPAK33* | https://assets.nexperia.com/documents/data-sheet/BUK7M21-40E.pdf |
+BUK7M21-40EX
+
+@ nmos SSSGD_3 | N-channel MOSFET | LFPAK33 | Package_TO_SOT_SMD:LFPAK33 | LFPAK33* | https://assets.nexperia.com/documents/data-sheet/BUK7M22-80E.pdf |
+BUK7M22-80EX
+
+@ nmos SSSGD_3 | N-channel MOSFET | LFPAK33 | Package_TO_SOT_SMD:LFPAK33 | LFPAK33* | https://assets.nexperia.com/documents/data-sheet/BUK7M27-80E.pdf |
+BUK7M27-80EX
+
+@ nmos SSSGD_3 | N-channel MOSFET | LFPAK33 | Package_TO_SOT_SMD:LFPAK33 | LFPAK33* | https://assets.nexperia.com/documents/data-sheet/BUK7M33-60E.pdf |
+BUK7M33-60EX
+
+@ nmos SSSGD_3 | N-channel MOSFET | LFPAK33 | Package_TO_SOT_SMD:LFPAK33 | LFPAK33* | https://assets.nexperia.com/documents/data-sheet/BUK7M42-60E.pdf |
+BUK7M42-60EX
+
+@ nmos SSSGD_3 | N-channel MOSFET | LFPAK33 | Package_TO_SOT_SMD:LFPAK33 | LFPAK33* | https://assets.nexperia.com/documents/data-sheet/BUK7M45-40E.pdf |
+BUK7M45-40EX
+
+@ nmos SSSGD_3 | N-channel MOSFET | LFPAK33 | Package_TO_SOT_SMD:LFPAK33 | LFPAK33* | https://assets.nexperia.com/documents/data-sheet/BUK7M67-60E.pdf |
+BUK7M67-60EX
+
+@ nmos SSSGD_3 | N-channel MOSFET | LFPAK33 | Package_TO_SOT_SMD:LFPAK33 | LFPAK33* | https://assets.nexperia.com/documents/data-sheet/BUK7M6R3-40E.pdf |
+BUK7M6R3-40EX
+
+@ nmos SSSGD_3 | N-channel MOSFET | LFPAK33 | Package_TO_SOT_SMD:LFPAK33 | LFPAK33* | https://assets.nexperia.com/documents/data-sheet/BUK7M8R0-40E.pdf |
+BUK7M8R0-40EX
+
+@ nmos SSSGD_3 | N-channel MOSFET | LFPAK33 | Package_TO_SOT_SMD:LFPAK33 | LFPAK33* | https://assets.nexperia.com/documents/data-sheet/BUK7M9R9-60E.pdf |
+BUK7M9R9-60EX
+
+@ nmos SSSGD_3 | N-channel MOSFET | LFPAK33 | Package_TO_SOT_SMD:LFPAK33 | LFPAK33* | https://assets.nexperia.com/documents/data-sheet/BUK9M10-30E.pdf |
+BUK9M10-30EX
+
+@ nmos SSSGD_3 | N-channel MOSFET | LFPAK33 | Package_TO_SOT_SMD:LFPAK33 | LFPAK33* | https://assets.nexperia.com/documents/data-sheet/BUK9M11-40E.pdf |
+BUK9M11-40EX
+
+@ nmos SSSGD_3 | N-channel MOSFET | LFPAK33 | Package_TO_SOT_SMD:LFPAK33 | LFPAK33* | https://assets.nexperia.com/documents/data-sheet/BUK9M12-60E.pdf |
+BUK9M12-60EX
+
+@ nmos SSSGD_3 | N-channel MOSFET | LFPAK33 | Package_TO_SOT_SMD:LFPAK33 | LFPAK33* | https://assets.nexperia.com/documents/data-sheet/BUK9M120-100E.pdf |
+BUK9M120-100EX
+
+@ nmos SSSGD_3 | N-channel MOSFET | LFPAK33 | Package_TO_SOT_SMD:LFPAK33 | LFPAK33* | https://assets.nexperia.com/documents/data-sheet/BUK9M14-40E.pdf |
+BUK9M14-40EX
+
+@ nmos SSSGD_3 | N-channel MOSFET | LFPAK33 | Package_TO_SOT_SMD:LFPAK33 | LFPAK33* | https://assets.nexperia.com/documents/data-sheet/BUK9M15-60E.pdf |
+BUK9M15-60EX
+
+@ nmos SSSGD_3 | N-channel MOSFET | LFPAK33 | Package_TO_SOT_SMD:LFPAK33 | LFPAK33* | https://assets.nexperia.com/documents/data-sheet/BUK9M156-100E.pdf |
+BUK9M156-100EX
+
+@ nmos SSSGD_3 | N-channel MOSFET | LFPAK33 | Package_TO_SOT_SMD:LFPAK33 | LFPAK33* | https://assets.nexperia.com/documents/data-sheet/BUK9M17-30E.pdf |
+BUK9M17-30EX
+
+@ nmos SSSGD_3 | N-channel MOSFET | LFPAK33 | Package_TO_SOT_SMD:LFPAK33 | LFPAK33* | https://assets.nexperia.com/documents/data-sheet/BUK9M19-60E.pdf |
+BUK9M19-60EX
+
+@ nmos SSSGD_3 | N-channel MOSFET | LFPAK33 | Package_TO_SOT_SMD:LFPAK33 | LFPAK33* | https://assets.nexperia.com/documents/data-sheet/BUK9M23-80E.pdf |
+BUK9M23-80EX
+
+@ nmos SSSGD_3 | N-channel MOSFET | LFPAK33 | Package_TO_SOT_SMD:LFPAK33 | LFPAK33* | https://assets.nexperia.com/documents/data-sheet/BUK9M24-40E.pdf |
+BUK9M24-40EX
+
+@ nmos SSSGD_3 | N-channel MOSFET | LFPAK33 | Package_TO_SOT_SMD:LFPAK33 | LFPAK33* | https://assets.nexperia.com/documents/data-sheet/BUK9M24-60E.pdf |
+BUK9M24-60EX
+
+@ nmos SSSGD_3 | N-channel MOSFET | LFPAK33 | Package_TO_SOT_SMD:LFPAK33 | LFPAK33* | https://assets.nexperia.com/documents/data-sheet/BUK9M28-80E.pdf |
+BUK9M28-80EX
+
+@ nmos SSSGD_3 | N-channel MOSFET | LFPAK33 | Package_TO_SOT_SMD:LFPAK33 | LFPAK33* | https://assets.nexperia.com/documents/data-sheet/BUK9M34-100E.pdf |
+BUK9M34-100EX
+
+@ nmos SSSGD_3 | N-channel MOSFET | LFPAK33 | Package_TO_SOT_SMD:LFPAK33 | LFPAK33* | https://assets.nexperia.com/documents/data-sheet/BUK9M35-80E.pdf |
+BUK9M35-80EX
+
+@ nmos SSSGD_3 | N-channel MOSFET | LFPAK33 | Package_TO_SOT_SMD:LFPAK33 | LFPAK33* | https://assets.nexperia.com/documents/data-sheet/BUK9M42-60E.pdf |
+BUK9M42-60EX
+
+@ nmos SSSGD_3 | N-channel MOSFET | LFPAK33 | Package_TO_SOT_SMD:LFPAK33 | LFPAK33* | https://assets.nexperia.com/documents/data-sheet/BUK9M43-100E.pdf |
+BUK9M43-100EX
+
+@ nmos SSSGD_3 | N-channel MOSFET | LFPAK33 | Package_TO_SOT_SMD:LFPAK33 | LFPAK33* | https://assets.nexperia.com/documents/data-sheet/BUK9M52-40E.pdf |
+BUK9M52-40EX
+
+@ nmos SSSGD_3 | N-channel MOSFET | LFPAK33 | Package_TO_SOT_SMD:LFPAK33 | LFPAK33* | https://assets.nexperia.com/documents/data-sheet/BUK9M53-60E.pdf |
+BUK9M53-60EX
+
+@ nmos SSSGD_3 | N-channel MOSFET | LFPAK33 | Package_TO_SOT_SMD:LFPAK33 | LFPAK33* | https://assets.nexperia.com/documents/data-sheet/BUK9M5R2-30E.pdf |
+BUK9M5R2-30EX
+
+@ nmos SSSGD_3 | N-channel MOSFET | LFPAK33 | Package_TO_SOT_SMD:LFPAK33 | LFPAK33* | https://assets.nexperia.com/documents/data-sheet/BUK9M6R6-30E.pdf |
+BUK9M6R6-30EX
+
+@ nmos SSSGD_3 | N-channel MOSFET | LFPAK33 | Package_TO_SOT_SMD:LFPAK33 | LFPAK33* | https://assets.nexperia.com/documents/data-sheet/BUK9M7R2-40E.pdf |
+BUK9M7R2-40EX
+
+@ nmos SSSGD_3 | N-channel MOSFET | LFPAK33 | Package_TO_SOT_SMD:LFPAK33 | LFPAK33* | https://assets.nexperia.com/documents/data-sheet/BUK9M85-60E.pdf |
+BUK9M85-60EX
+
+@ nmos SSSGD_3 | N-channel MOSFET | LFPAK33 | Package_TO_SOT_SMD:LFPAK33 | LFPAK33* | https://assets.nexperia.com/documents/data-sheet/BUK9M9R1-40E.pdf |
+BUK9M9R1-40EX
+
+@ nmos SSSGD_3 | N-channel MOSFET | LFPAK56 | Package_TO_SOT_SMD:LFPAK56 | LFPAK56* | https://assets.nexperia.com/documents/data-sheet/PSMN5R2-60YL.pdf |
+PSMN5R2-60YL
+
+@ nmos SSSGD_3 | N-channel MOSFET | TDSON-8-1 | Package_TO_SOT_SMD:TDSON-8-1 | TDSON* | https://www.infineon.com/dgdl/Infineon-BSC13DN30NSFD-DS-v02_01-EN.pdf?fileId=5546d46259b0420a0159d5c940fc0d9a |
+BSC13DN30NSFD
+
+@ nmospmos SNGNDPSPGPDN | an N-channel and a P-channel MOSFET | SOT-363 | Package_TO_SOT_SMD:SOT-363_SC-70-6 | SOT?363* | https://www.infineon.com/dgdl/Infineon-BSD235C-DS-v02_04-EN.pdf?fileId=db3a30433580b371013585a2d0d53326 |
+BSD235C
+
+@ nmospmos SNGNDPSPGPDN | an N-channel and a P-channel MOSFET | SOT-666 | Package_TO_SOT_SMD:SOT-666 | SOT?666* | https://assets.nexperia.com/documents/data-sheet/PMDT290UCE.pdf |
+PMDT290UCE
+
+@ nmos SGDSGD | two N-channel MOSFETs | SOT-363 | Package_TO_SOT_SMD:SOT-363_SC-70-6 | SOT?363* | http://www.gneic.com/product/datasheet/FDG6335N-1122853.pdf |
+FDG6335N
+
+@ nmos SGDSGD | two N-channel MOSFETs | SOT-363 | Package_TO_SOT_SMD:SOT-363_SC-70-6 | SOT?363* | https://www.infineon.com/dgdl/BSD840N_Rev2%204.pdf?fileId=db3a30431b0626df011b12b4486c7c02 |
+BSD840N
+
+@ nmos SGDSGD | two N-channel MOSFETs | SOT-363 | Package_TO_SOT_SMD:SOT-363_SC-70-6 | SOT?363* | https://www.onsemi.com/pub/Collateral/FDG1024NZ-D.pdf |
+FDG1024NZ
+
+@ nmoson GDS | N-channel MOSFET that conducts without a voltage at its gate | SOT-223-3 | Package_TO_SOT_SMD:SOT-223-3_TabPin2 | SOT?223* | https://www.infineon.com/dgdl/Infineon-BSP129-DS-v01_42-en.pdf?fileId=db3a30433c1a8752013c1fc296d2395f |
+BSP129
+
+@ nmos GDS_2 | N-channel MOSFET | pins G D S |  |  |  |
+Q_NMOS_GDS
+
+@ pmos GDS_2 | P-channel MOSFET | pins G D S |  |  |  |
+Q_PMOS_GDS
+
+@ nmos GDS_2 | N-channel MOSFET | SOT-223-3 | Package_TO_SOT_SMD:SOT-223-3_TabPin2 | SOT?223* | https://assets.nexperia.com/documents/data-sheet/BUK7880-55A.pdf |
+BUK7880-55A
+
+@ nmos GDS_2 | N-channel MOSFET | SOT-223-3 | Package_TO_SOT_SMD:SOT-223-3_TabPin2 | SOT?223* | https://assets.nexperia.com/documents/data-sheet/BUK9832-55A.pdf |
+BUK9832-55A
+
+@ pmos GDS_2 | P-channel MOSFET | SOT-223-3 | Package_TO_SOT_SMD:SOT-223-3_TabPin2 | SOT?223* | https://www.diodes.com/assets/Datasheets/ZXMP4A16G.pdf |
+ZXMP4A16G
+
+@ nmos GDS_2 | N-channel MOSFET | SOT-223-3 | Package_TO_SOT_SMD:SOT-223-3_TabPin2 | SOT?223* | https://www.infineon.com/dgdl/Infineon-BSP89-DS-v02_02-en.pdf?fileId=db3a30433b47825b013b4b8a07f90d55 |
+BSP89
+
+@ nmos GDS_2 | N-channel MOSFET for logic levels | SOT-223-3 | Package_TO_SOT_SMD:SOT-223-3_TabPin2 | SOT?223* | https://www.onsemi.com/pdf/datasheet/ndt3055l-d.pdf |
+NDT3055L
+
+@ nmos GDS_2 | N-channel MOSFET | TO-252-2 | Package_TO_SOT_SMD:TO-252-2 | TO?252* | http://www.jaolen.com/images/pdf/QM6006D.pdf |
+QM6006D
+
+@ nmos GDS_2 | N-channel MOSFET | TO-252-2 | Package_TO_SOT_SMD:TO-252-2 | TO?252* | https://www.denovocn.com/sites/default/files/RS9N50D.pdf |
+RS9N50D
+
+@ nmos GDS_2 | N-channel MOSFET | TO-252-2 | Package_TO_SOT_SMD:TO-252-2 | TO?252* | https://www.infineon.com/dgdl/IPx50R3K0CE_2_0.pdf?folderId=db3a3043163797a6011637d4bae7003b&fileId=db3a304339dcf4b10139e7e9ff592ce4 |
+IPD50R3K0CE
+
+@ nmos GDS_2 | N-channel MOSFET | TO-252-2 | Package_TO_SOT_SMD:TO-252-2 | TO?252* | https://www.infineon.com/dgdl/Infineon-IPD50R380CE-DS-v02_01-en.pdf?fileId=db3a30433ecb86d4013ed0a2ef580f38 |
+IPD50R380CE
+
+@ pmos GDS_2 | P-channel MOSFET | TO-252-2 | Package_TO_SOT_SMD:TO-252-2 | TO?252* | https://www.vishay.com/docs/62504/sud50p10-43l-ge3.pdf |
+SUD50P10-43L
+
+@ pmos GDS_2 | P-channel MOSFET | TO-252-2 | Package_TO_SOT_SMD:TO-252-2 | TO?252* | https://www.vishay.com/docs/62843/sud08p06-155l-ge3.pdf |
+SUD08P06-155L
+
+@ pmos GDS_2 | P-channel MOSFET | TO-252-2 | Package_TO_SOT_SMD:TO-252-2 | TO?252* | https://www.vishay.com/docs/65594/sud50p04-08.pdf |
+SUD50P04-08
+
+@ pmos GDS_2 | P-channel MOSFET | TO-252-2 | Package_TO_SOT_SMD:TO-252-2 | TO?252* | https://www.vishay.com/docs/65595/sud45p03.pdf |
+SUD45P03-09
+
+@ pmos GDS_2 | P-channel MOSFET | TO-252-2 | Package_TO_SOT_SMD:TO-252-2 | TO?252* | https://www.vishay.com/docs/65903/SUD09P10.pdf |
+SUD09P10-195
+
+@ pmos GDS_2 | P-channel MOSFET | TO-252-2 | Package_TO_SOT_SMD:TO-252-2 | TO?252* | https://www.vishay.com/docs/68940/sud50p06.pdf |
+SUD50P06-15
+
+@ pmos GDS_2 | P-channel MOSFET | TO-252-2 | Package_TO_SOT_SMD:TO-252-2 | TO?252* | https://www.vishay.com/docs/69253/sud19p06.pdf |
+SUD19P06-60
+
+@ pmos GDS_2 | P-channel MOSFET | TO-252-2 | Package_TO_SOT_SMD:TO-252-2 | TO?252* | https://www.vishay.com/docs/73443/sud50p08.pdf |
+SUD50P08-25L
+
+@ pmos GDS_2 | P-channel MOSFET | TO-220-3 | Package_TO_SOT_THT:TO-220-3_Vertical | TO?220* | http://www.infineon.com/dgdl/irf4905.pdf?fileId=5546d462533600a4015355e32165197c |
+IRF4905
+
+@ nmos GDS_2 | N-channel MOSFET | TO-220-3 | Package_TO_SOT_THT:TO-220-3_Vertical | TO?220* | http://www.infineon.com/dgdl/irlb8721pbf.pdf?fileId=5546d462533600a40153566056732591 |
+IRLB8721PBF
+
+@ nmos GDS_2 | N-channel MOSFET | TO-220-3 | Package_TO_SOT_THT:TO-220-3_Vertical | TO?220* | http://www.infineon.com/dgdl/irlz34npbf.pdf?fileId=5546d462533600a40153567206892720 |
+IRLZ34N
+
+@ nmos GDS_2 | N-channel MOSFET | TO-220-3 | Package_TO_SOT_THT:TO-220-3_Vertical | TO?220* | http://www.irf.com/product-info/datasheets/data/irf3205.pdf |
+IRF3205
+
+@ nmos GDS_2 | N-channel MOSFET | TO-220-3 | Package_TO_SOT_THT:TO-220-3_Vertical | TO?220* | http://www.irf.com/product-info/datasheets/data/irf540n.pdf |
+IRF540N
+
+@ pmos GDS_2 | P-channel MOSFET | TO-220-3 | Package_TO_SOT_THT:TO-220-3_Vertical | TO?220* | http://www.irf.com/product-info/datasheets/data/irf9540n.pdf |
+IRF9540N
+
+@ nmos GDS_2 | N-channel MOSFET | TO-220-3 | Package_TO_SOT_THT:TO-220-3_Vertical | TO?220* | http://www.irf.com/product-info/datasheets/data/irlz44n.pdf |
+IRLZ44N
+
+@ nmos GDS_2 | N-channel MOSFET | TO-220-3 | Package_TO_SOT_THT:TO-220-3_Vertical | TO?220* | http://www.vishay.com/docs/91054/91054.pdf |
+IRF740
+
+@ nmos GDS_2 | N-channel MOSFET | TO-220-3 | Package_TO_SOT_THT:TO-220-3_Vertical | TO?220* | https://media.digikey.com/pdf/Data%20Sheets/Fairchild%20PDFs/BUZ11.pdf |
+BUZ11
+
+@ nmos GDS_2 | N-channel MOSFET | TO-220-3 | Package_TO_SOT_THT:TO-220-3_Vertical | TO?220* | https://www.infineon.com/dgdl/Infineon-IPP060N06N-DS-v02_02-en.pdf?fileId=db3a30433727a44301372c06d9d7498a |
+IPP060N06N
+
+@ nmos GDS_2 | N-channel MOSFET for logic levels | TO-220-3 | Package_TO_SOT_THT:TO-220-3_Vertical | TO?220* | https://www.mouser.com/datasheet/2/196/Infineon-BUZ31LH-DS-v02_04-en-522762.pdf |
+BUZ31L
+
+@ nmos GDS_2 | N-channel MOSFET | TO-220-3 | Package_TO_SOT_THT:TO-220-3_Vertical | TO?220* | https://www.mouser.com/ds/2/196/Buz31%20H_%20Rev%202.5-57290.pdf |
+BUZ31
+
+@ pmos GDS_2 | P-channel MOSFET | TO-220-3 | Package_TO_SOT_THT:TO-220-3_Vertical | TO?220* | https://www.onsemi.com/pub/Collateral/FQP27P06-D.PDF |
+FQP27P06
+
+@ nmos GDS_2 | N-channel MOSFET | TO-220-3 | Package_TO_SOT_THT:TO-220-3_Vertical | TO?220* | https://www.vishay.com/docs/91065/91065.pdf |
+IRF840A
+
+@ nmos GDS_2 | N-channel MOSFET | TO-220-3 | Package_TO_SOT_THT:TO-220-3_Vertical | TO?220* | https://www.vishay.com/docs/91326/sihlz24.pdf |
+IRLZ24
+
+@ nmos GDS_2 | N-channel MOSFET | TO-220F-3 | Package_TO_SOT_THT:TO-220F-3_Vertical | TO?220F* | http://www.irf.com/product-info/datasheets/data/irliz44n.pdf |
+IRLIZ44N
+
+@ nmos GDS_2 | N-channel MOSFET | TO-247-3 | Package_TO_SOT_THT:TO-247-3_Vertical | TO?247* | https://www.infineon.com/dgdl/irfp4468pbf.pdf?fileId=5546d462533600a40153562c73472019 |
+IRFP4468PbF
+
+@ nmos GDS_2 | N-channel MOSFET | TO-247-3 | Package_TO_SOT_THT:TO-247-3_Vertical | TO?247* | https://www.infineon.com/dgdl/irfp4668pbf.pdf?fileId=5546d462533600a40153562c8528201d |
+IRFP4668PbF
+
+@ nmos GDS_2 | N-channel silicon carbide MOSFET | TO-247-3 | Package_TO_SOT_THT:TO-247-3_Vertical | TO?247* | https://www.wolfspeed.com/media/downloads/161/C2M0025120D.pdf |
+C2M0025120D
+
+@ nmos GDS_2 | N-channel silicon carbide MOSFET | TO-247-3 | Package_TO_SOT_THT:TO-247-3_Vertical | TO?247* | https://www.wolfspeed.com/media/downloads/165/C2M0040120D.pdf |
+C2M0040120D
+
+@ nmos GDS_2 | N-channel silicon carbide MOSFET | TO-247-3 | Package_TO_SOT_THT:TO-247-3_Vertical | TO?247* | https://www.wolfspeed.com/media/downloads/167/C2M0080120D.pdf |
+C2M0080120D
+
+@ nmos GDS_2 | N-channel silicon carbide MOSFET | TO-247-3 | Package_TO_SOT_THT:TO-247-3_Vertical | TO?247* | https://www.wolfspeed.com/media/downloads/169/C2M0160120D.pdf |
+C2M0160120D
+
+@ nmos GDS_2 | N-channel silicon carbide MOSFET | TO-247-3 | Package_TO_SOT_THT:TO-247-3_Vertical | TO?247* | https://www.wolfspeed.com/media/downloads/171/C2M0280120D.pdf |
+C2M0280120D
+
+@ nmos GDS_2 | N-channel silicon carbide MOSFET | TO-247-3 | Package_TO_SOT_THT:TO-247-3_Vertical | TO?247* | https://www.wolfspeed.com/media/downloads/173/C2M1000170D.pdf |
+C2M1000170D
+
+@ nmos GDS_2 | N-channel silicon carbide MOSFET | TO-247-3 | Package_TO_SOT_THT:TO-247-3_Vertical | TO?247* | https://www.wolfspeed.com/media/downloads/176/C3M0065090D.pdf |
+C3M0065090D
+
+@ nmos GDS_2 | N-channel silicon carbide MOSFET | TO-247-3 | Package_TO_SOT_THT:TO-247-3_Vertical | TO?247* | https://www.wolfspeed.com/media/downloads/824/C3M0120090D.pdf |
+C3M0120090D
+
+@ nmos GDS_2 | N-channel silicon carbide MOSFET | TO-247-3 | Package_TO_SOT_THT:TO-247-3_Vertical | TO?247* | https://www.wolfspeed.com/media/downloads/825/C3M0280090D.pdf |
+C3M0280090D
+
+@ nmos GDS_2 | N-channel silicon carbide MOSFET | TO-247-3 | Package_TO_SOT_THT:TO-247-3_Vertical | TO?247* | https://www.wolfspeed.com/media/downloads/960/C2M0045170D.000.pdf |
+C2M0045170D
+
+@ nmos GDS_2 | N-channel MOSFET | TO-262-3 | Package_TO_SOT_THT:TO-262-3_Vertical | TO?262* | https://www.infineon.com/dgdl/Infineon-BUZ31H3046-DS-v02_00-en.pdf?fileId=db3a30433b47825b013b852143eb396e |
+BUZ31H3046
+
+@ nmos DSG | N-channel MOSFET | pins D S G |  |  |  |
+Q_NMOS_DSG
+
+@ pmos DSG | P-channel MOSFET | pins D S G |  |  |  |
+Q_PMOS_DSG
+
+@ njfet DSG | N-channel JFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | https://www.nxp.com/docs/en/data-sheet/BSR56_57_58.pdf |
+BSR56
+BSR57
+BSR58
+
+@ njfet DSG | N-channel JFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | https://www.onsemi.com/pub/Collateral/MMBF4391LT1-D.PDF |
+MMBF4391
+MMBF4392
+MMBF4393
+
+@ njfet DSG | N-channel JFET | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | https://www.onsemi.com/pub/Collateral/MMBFJ113-D.PDF |
+MMBFJ111
+MMBFJ112
+MMBFJ113
+
+@ nmos GDSx6D | N-channel silicon carbide MOSFET with a second source pin for the driver | TO-263-7 | Package_TO_SOT_SMD:TO-263-7_TabPin8 | TO?263*TabPin8* | https://www.wolfspeed.com/media/downloads/145/C3M0065090J.pdf |
+C3M0065090J
+
+@ nmos GDSx6D | N-channel silicon carbide MOSFET with a second source pin for the driver | TO-263-7 | Package_TO_SOT_SMD:TO-263-7_TabPin8 | TO?263*TabPin8* | https://www.wolfspeed.com/media/downloads/820/C2M1000170J.pdf |
+C2M1000170J
+
+@ nmos GDSx6D | N-channel silicon carbide MOSFET with a second source pin for the driver | TO-263-7 | Package_TO_SOT_SMD:TO-263-7_TabPin8 | TO?263*TabPin8* | https://www.wolfspeed.com/media/downloads/834/C3M0120090J.pdf |
+C3M0120090J
+
+@ nmos GDSx6D | N-channel silicon carbide MOSFET with a second source pin for the driver | TO-263-7 | Package_TO_SOT_SMD:TO-263-7_TabPin8 | TO?263*TabPin8* | https://www.wolfspeed.com/media/downloads/835/C3M0280090J.pdf |
+C3M0280090J
+
+@ nmos GDSx6D | N-channel silicon carbide MOSFET with a second source pin for the driver | TO-263-7 | Package_TO_SOT_SMD:TO-263-7_TabPin8 | TO?263*TabPin8* | https://www.wolfspeed.com/media/downloads/957/C3M0120100J.pdf |
+C3M0120100J
+
+@ nmos GDSx6D | N-channel silicon carbide MOSFET with a second source pin for the driver | TO-263-7 | Package_TO_SOT_SMD:TO-263-7_TabPin8 | TO?263*TabPin8* | https://www.wolfspeed.com/media/downloads/958/C3M0065100J.pdf |
+C3M0065100J
+
+@ nmos GDSx6D | N-channel silicon carbide MOSFET with a second source pin for the driver | TO-263-7 | Package_TO_SOT_SMD:TO-263-7_TabPin8 | TO?263*TabPin8* | https://www.wolfspeed.com/media/downloads/997/C3M0075120J.pdf |
+C3M0075120J
+
+@ nmos DSDSG | N-channel silicon carbide MOSFET with a second source pin for the driver | TO-247-4 | Package_TO_SOT_THT:TO-247-4_Vertical | TO?247* | https://www.wolfspeed.com/media/downloads/1185/C3M0030090K.pdf |
+C3M0030090K
+
+@ nmos DSDSG | N-channel silicon carbide MOSFET with a second source pin for the driver | TO-247-4 | Package_TO_SOT_THT:TO-247-4_Vertical | TO?247* | https://www.wolfspeed.com/media/downloads/959/c3m0075120k.pdf |
+C3M0075120K
+
+@ nmos DSDSG | N-channel silicon carbide MOSFET with a second source pin for the driver | TO-247-4 | Package_TO_SOT_THT:TO-247-4_Vertical | TO?247* | https://www.wolfspeed.com/media/downloads/961/C3M0065100K.pdf |
+C3M0065100K
+
+@ nmos DSDSG | N-channel silicon carbide MOSFET with a second source pin for the driver | TO-247-4 | Package_TO_SOT_THT:TO-247-4_Vertical | TO?247* | https://www.wolfspeed.com/media/downloads/962/C3M0120100K.pdf |
+C3M0120100K
+
+@ nmos DDGSDDSD | N-channel MOSFET | DQK | Package_SON:Texas_DQK | Texas*DQK* | http://www.ti.com/lit/ds/symlink/csd16301q2.pdf |
+CSD16301Q2
+
+@ nmos DDGSDDSD | N-channel MOSFET | DQK | Package_SON:Texas_DQK | Texas*DQK* | http://www.ti.com/lit/ds/symlink/csd17313q2.pdf |
+CSD17313Q2
+
+@ nmos DDGSDDSD | N-channel MOSFET | DQK | Package_SON:Texas_DQK | Texas*DQK* | https://www.ti.com/lit/ds/symlink/csd19538q2.pdf |
+CSD19538Q2
+
+@ pmos SSGDSSDS | P-channel MOSFET | DQK | Package_SON:Texas_DQK | Texas*DQK* | https://www.ti.com/lit/ds/slps234b/slps234b.pdf |
+CSD25302Q2
+
+@ pmos DDDGS | P-channel MOSFET | VSON-8 | Package_SON:VSON-8_3.3x3.3mm_P0.65mm_NexFET | VSON*3.3x3.3mm*P0.65mm*NexFET* | https://www.ti.com/lit/ds/symlink/csd25402q3a.pdf |
+CSD25402Q3A
+
+@ nmos GSGDSD | two N-channel MOSFETs | pins G1 S2 G2 D2 S1 D1 |  |  |  |
+Q_Dual_NMOS_G1S2G2D2S1D1
+
+@ pmos GSGDSD | two P-channel MOSFETs | pins G1 S2 G2 D2 S1 D1 |  |  |  |
+Q_Dual_PMOS_G1S2G2D2S1D1
+
+@ nmospmos GSGDSD_2 | an N-channel and a P-channel MOSFET | pins G1 S2 G2 D2 S1 D1 |  |  |  |
+Q_Dual_NMOS_PMOS_G1S2G2D2S1D1
+
+@ nmospmos GSGDSD_2 | an N-channel and a P-channel MOSFET | TSOT-23-6 | Package_TO_SOT_SMD:TSOT-23-6 | TSOT?23* | https://www.diodes.com/assets/Datasheets/DMC2053UVT.pdf |
+DMC2053UVT
+
+@ nmospmos GSGDSD_2 | an N-channel and a P-channel MOSFET | TSOT-23-6 | Package_TO_SOT_SMD:TSOT-23-6 | TSOT?23* | https://www.diodes.com/assets/Datasheets/DMC3071LVT.pdf |
+DMC3071LVT
+
+@ nmos D1S1D2S2G2S1D2G1 | two N-channel MOSFETs, one above the other | SOT-23-6 | Package_TO_SOT_SMD:SOT-23-6 | SOT?23* | https://www.diodes.com/assets/Datasheets/ds31770.pdf |
+DMG9926UDM
+
+@ pmos DDGSDD | P-channel MOSFET | TSOP-6 | Package_SO:TSOP-6_1.65x3.05mm_P0.95mm | TSOP*1.65x3.05mm*P0.95mm* | https://www.infineon.com/dgdl/irfts9342pbf.pdf?fileId=5546d462533600a40153563aeabc21f3 |
+IRFTS9342PBF
+
+@ nmos DDGSDD | N-channel MOSFET | TSOP-6 | Package_SO:TSOP-6_1.65x3.05mm_P0.95mm | TSOP*1.65x3.05mm*P0.95mm* | https://www.vishay.com/docs/69075/si3456ddv.pdf |
+Si3456DDV
+
+@ nmos DDGSDD | N-channel MOSFET | SOT-23-6 | Package_TO_SOT_SMD:SOT-23-6 | SOT?23* | https://www.diodes.com/assets/Datasheets/ds31345.pdf |
+DMN3033LDM
+
+@ nmos DDGSDD | N-channel MOSFET | TSOT-23-6 | Package_TO_SOT_SMD:TSOT-23-6 | TSOT?23* | https://fscdn.rohm.com/en/products/databook/datasheet/discrete/transistor/mosfet/rq6e080ajtcr-e.pdf |
+RQ6E080AJ
+
+@ nmos DDGSDD | N-channel MOSFET | TSOT-23-6 | Package_TO_SOT_SMD:TSOT-23-6 | TSOT?23* | https://fscdn.rohm.com/en/products/databook/datasheet/discrete/transistor/mosfet/rsq030n08hzgtr-e.pdf |
+RSQ030N08HZG
+
+@ nmos G1SG2D2D1 | two N-channel MOSFETs with one source | SOT-353 | Package_TO_SOT_SMD:SOT-353_SC-70-5 | SOT?353* | https://www.diodes.com/assets/Datasheets/ds31238.pdf |
+DMN32D2LDF
+
+@ nmospmos S1G1S2G2D2D2D1D1_2 | an N-channel and a P-channel MOSFET | SOIC-8 | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm | *SOIC*3.9x4.9mm*P1.27mm* | https://www.infineon.com/dgdl/irf7309pbf.pdf?fileId=5546d462533600a4015355f224631b14 |
+IRF7309PBF
+
+@ pmos S1G1S2G2D2D2D1D1_3 | two P-channel MOSFETs | SOIC-8 | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm | *SOIC*3.9x4.9mm*P1.27mm* | https://www.mouser.com/datasheet/2/427/si9948ae-1765388.pdf |
+Si9948AEY
+
+@ pmos S1G1S2G2D2D2D1D1_3 | two P-channel MOSFETs | SOIC-8 | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm | SOIC*3.9x4.9mm*P1.27mm* | http://www.infineon.com/dgdl/irf7324pbf.pdf?fileId=5546d462533600a4015355f5f0861b4b |
+IRF7324
+
+@ pmos S1G1S2G2D2D2D1D1_3 | two P-channel MOSFETs | SOIC-8 | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm | SOIC*3.9x4.9mm*P1.27mm* | https://www.diodes.com/assets/Datasheets/DMP6050SSD.pdf |
+DMP6050SSD
+
+@ nmospmos S1G1S2G2D2D2D1D1_2 | an N-channel and a P-channel MOSFET | SOIC-8 | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm | SOIC*3.9x4.9mm*P1.27mm* | https://www.infineon.com/dgdl/irf7343pbf.pdf?fileId=5546d462533600a4015355f68c1a1b73 |
+IRF7343PBF
+
+@ nmospmos S1G1S2G2D2D2D1D1_2 | an N-channel and a P-channel MOSFET | SOIC-8 | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm | SOIC*3.9x4.9mm*P1.27mm* | https://www.mouser.fr/datasheet/2/308/FDS8960C-D-1808807.pdf |
+FDS8960C
+
+@ nmospmos S1G1S2G2D2D2D1D1_2 | an N-channel and a P-channel MOSFET | SOIC-8 | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm | SOIC*3.9x4.9mm*P1.27mm* | https://www.onsemi.com/pub/Collateral/FDS4559-D.PDF |
+FDS4559
+
+@ nmospmos S1G1S2G2D2D2D1D1_2 | an N-channel and a P-channel MOSFET | SOIC-8 | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm | SOIC*3.9x4.9mm*P1.27mm* | https://www.onsemi.com/pub/Collateral/FDS4897AC-D.pdf |
+FDS4897AC
+
+@ nmospmos S1G1S2G2D2D2D1D1_2 | an N-channel and a P-channel MOSFET | SOIC-8 | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm | SOIC*3.9x4.9mm*P1.27mm* | https://www.onsemi.com/pub/Collateral/FDS4897C-D.pdf |
+FDS4897C
+
+@ nmospmos S1G1S2G2D2D2D1D1_2 | an N-channel and a P-channel MOSFET | SOIC-8 | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm | SOIC*3.9x4.9mm*P1.27mm* | https://www.onsemi.com/pub/Collateral/FDS9934C-D.pdf |
+FDS9934C
+
+@ nmospmos S1G1S2G2D2D2D1D1_2 | an N-channel and a P-channel MOSFET | SOIC-8 | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm | SOIC*3.9x4.9mm*P1.27mm* | https://www.onsemi.com/pub/Collateral/SI4532DY-D.PDF |
+Si4532DY
+
+@ nmospmos S1G1S2G2D2D2D1D1_2 | an N-channel and a P-channel MOSFET | SOIC-8 | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm | SOIC*3.9x4.9mm*P1.27mm* | https://www.onsemi.com/pub/Collateral/SI4542DY-D.PDF |
+Si4542DY
+
+@ ngan GSDS | N-channel GaN transistor | EPC BGA-4 | Package_BGA:EPC_BGA-4_0.9x0.9mm_Layout2x2_P0.45mm | EPC?BGA*0.9x0.9mm?Layout2x2?P0.45mm* | https://epc-co.com/epc/Portals/0/epc/documents/datasheets/EPC2035_datasheet.pdf |
+EPC2035
+
+@ ngan GSDS | N-channel GaN transistor | EPC BGA-4 | Package_BGA:EPC_BGA-4_0.9x0.9mm_Layout2x2_P0.45mm | EPC?BGA*0.9x0.9mm?Layout2x2?P0.45mm* | https://epc-co.com/epc/Portals/0/epc/documents/datasheets/EPC2036_datasheet.pdf |
+EPC2036
+
+@ ngan GSDS | N-channel GaN transistor | EPC BGA-4 | Package_BGA:EPC_BGA-4_0.9x0.9mm_Layout2x2_P0.45mm | EPC?BGA*0.9x0.9mm?Layout2x2?P0.45mm* | https://epc-co.com/epc/Portals/0/epc/documents/datasheets/EPC2037_datasheet.pdf |
+EPC2037
+
+@ ngan GSDS | N-channel GaN transistor | EPC BGA-4 | Package_BGA:EPC_BGA-4_0.9x0.9mm_Layout2x2_P0.45mm | EPC?BGA*0.9x0.9mm?Layout2x2?P0.45mm* | https://epc-co.com/epc/Portals/0/epc/documents/datasheets/EPC2038_datasheet.pdf |
+EPC2038
+
+@ ngan GSDS | N-channel GaN transistor | EPC BGA-4 | Package_BGA:EPC_BGA-4_0.9x0.9mm_Layout2x2_P0.45mm | EPC?BGA*0.9x0.9mm?Layout2x2?P0.45mm* | https://epc-co.com/epc/Portals/0/epc/documents/datasheets/EPC2203_datasheet.pdf |
+EPC2203
+
+@ ngan GSDS | N-channel GaN transistor | EPC BGA-4 | Package_BGA:EPC_BGA-4_0.9x0.9mm_Layout2x2_P0.45mm | EPC?BGA*0.9x0.9mm?Layout2x2?P0.45mm* | https://epc-co.com/epc/Portals/0/epc/documents/datasheets/EPC2219_datasheet.pdf |
+EPC2219
+
+@ pmos DDGSDD_2 | P-channel MOSFET | TSOP-6 | Package_SO:TSOP-6_1.65x3.05mm_P0.95mm | TSOP*1.65x3.05mm*P0.95mm* | https://assets.nexperia.com/documents/data-sheet/PMN48XP.pdf |
+PMN48XP
+
+@ nmos DDGSDD_2 | N-channel MOSFET | SuperSOT-6 | Package_TO_SOT_SMD:SuperSOT-6 | SuperSOT* | https://www.onsemi.com/pub/Collateral/FDC2512-D.pdf |
+FDC2512
+
+@ nmos DDGSDD_2 | N-channel MOSFET | SuperSOT-6 | Package_TO_SOT_SMD:SuperSOT-6 | SuperSOT* | https://www.onsemi.com/pub/Collateral/FDC86244-D.pdf |
+FDC86244
+
+@ pmos S1D2D2S2G1D1 | load switch: a P-channel MOSFET and the N-channel one that drives it | TSOT-23-6 | Package_TO_SOT_SMD:TSOT-23-6 | TSOT?23* | https://www.onsemi.com/pub/Collateral/FDC6330L-D.PDF |
+FDC6330L
+
+@ nmos G1S1S2G2D1D2 | two N-channel MOSFETs | DualPower33-6 | Package_SON:Fairchild_DualPower33-6_3x3mm | Fairchild*DualPower33*3x3mm* | https://www.onsemi.com/pub/Collateral/FDMC8032L-D.PDF |
+FDMC8032L
+
+@ nmos GSD_2 | N-channel MOSFET | PQFN 8x8 | Package_TO_SOT_SMD:PQFN_8x8 | PQFN*8x8* | https://www.onsemi.com/pub/Collateral/FDMT800100DC-D.pdf |
+FDMT800100DC
+
+@ nmos GSD_2 | N-channel MOSFET | PQFN 8x8 | Package_TO_SOT_SMD:PQFN_8x8 | PQFN*8x8* | https://www.onsemi.com/pub/Collateral/FDMT800120DC-D.pdf |
+FDMT800120DC
+
+@ nmos GSD_2 | N-channel MOSFET | PQFN 8x8 | Package_TO_SOT_SMD:PQFN_8x8 | PQFN*8x8* | https://www.onsemi.com/pub/Collateral/FDMT800150DC-D.pdf |
+FDMT800150DC
+
+@ nmos GSD_2 | N-channel MOSFET | PQFN 8x8 | Package_TO_SOT_SMD:PQFN_8x8 | PQFN*8x8* | https://www.onsemi.com/pub/Collateral/FDMT800152DC-D.pdf |
+FDMT800152DC
+
+@ nmos GSD_2 | N-channel MOSFET | PQFN 8x8 | Package_TO_SOT_SMD:PQFN_8x8 | PQFN*8x8* | https://www.onsemi.com/pub/Collateral/FDMT80060DC-D.pdf |
+FDMT80060DC
+
+@ nmos GSD_2 | N-channel MOSFET | PQFN 8x8 | Package_TO_SOT_SMD:PQFN_8x8 | PQFN*8x8* | https://www.onsemi.com/pub/Collateral/FDMT80080DC-D.pdf |
+FDMT80080DC
+
+@ nmos SSSGDx4 | N-channel MOSFET | SOIC-8 | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm | SOIC*3.9x4.9mm*P1.27mm* | http://www.irf.com/product-info/datasheets/data/irf8721pbf-1.pdf |
+IRF8721PBF-1
+
+@ nmos SSSGDx4 | N-channel MOSFET | SOIC-8 | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm | SOIC*3.9x4.9mm*P1.27mm* | http://www.onsemi.com/pub/Collateral/FDS2734-D.pdf |
+FDS2734
+
+@ nmos SSSGDx4 | N-channel MOSFET | SOIC-8 | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm | SOIC*3.9x4.9mm*P1.27mm* | http://www.onsemi.com/pub/Collateral/FDS6630A-D.pdf |
+FDS6630A
+
+@ nmos SSSGDx4 | N-channel MOSFET | SOIC-8 | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm | SOIC*3.9x4.9mm*P1.27mm* | http://www.vishay.com/docs/68967/si4162dy.pdf |
+Si4162DY
+
+@ nmos SSSGDx4 | N-channel MOSFET | SOIC-8 | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm | SOIC*3.9x4.9mm*P1.27mm* | https://www.infineon.com/dgdl/irf7403pbf.pdf?fileId=5546d462533600a4015355fa23541b9c |
+IRF7403
+
+@ pmos SSSGDx4_2 | P-channel MOSFET | MSOP-8 | Package_SO:MSOP-8_3x3mm_P0.65mm | MSOP*3x3mm*P0.65mm* | http://www.irf.com/product-info/datasheets/data/irf7606pbf.pdf |
+IRF7606PBF
+
+@ pmos SSSGDx4_2 | P-channel MOSFET | SOIC-8 | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm | SOIC*3.9x4.9mm*P1.27mm* | http://www.infineon.com/dgdl/irf7404.pdf?fileId=5546d462533600a4015355fa2b5b1b9e |
+IRF7404
+
+@ pmos SSSGDx4_2 | P-channel MOSFET | SOIC-8 | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm | SOIC*3.9x4.9mm*P1.27mm* | https://www.onsemi.com/pub/Collateral/FDS9435A-D.PDF |
+FDS9435A
+
+@ ngan DSGSS | N-channel GaN transistor with a second source pin for the driver | GaNPX-4 | Transistor_Power:GaN_Systems_GaNPX-4_7x8.4mm | GaN?Systems?GaNPX*7x8.4mm* | https://gansystems.com/wp-content/uploads/2020/04/GS66508B-DS-Rev-200402.pdf |
+GS66508B
+
+@ ngan Dx4Sx4GS | N-channel GaN transistor with a second source pin for the driver | PG-LSON-8-1 | Package_SON:Infineon_PG-LSON-8-1 | Infineon*PG*LSON*1* | https://www.infineon.com/dgdl/Infineon-IGLD60R070D1-DataSheet-v02_00-EN.pdf?fileId=5546d46265f064ff016685f03f056511 |
+IGLD60R070D1
+
+@ ngan Dx4Sx4GS | N-channel GaN transistor with a second source pin for the driver | PG-LSON-8-1 | Package_SON:Infineon_PG-LSON-8-1 | Infineon*PG*LSON*1* | https://www.infineon.com/dgdl/Infineon-IGLD60R190D1-DataSheet-v02_00-EN.pdf?fileId=5546d46269e1c019016a6d78ff5e2aba |
+IGLD60R190D1
+
+@ ngan Sx9GGDx6S | N-channel GaN transistor with a second source pin for the driver | PG-DSO-20-85 | Package_SO:Infineon_PG-DSO-20-85 | Infineon*PG*DSO*85* | https://www.infineon.com/dgdl/Infineon-IGO60R070D1-DataSheet-v02_01-EN.pdf?fileId=5546d46265f064ff016685f053216514 |
+IGO60R070D1
+
+@ ngan Sx9GGDx6 | N-channel GaN transistor with a second source pin for the driver | PG-DSO-20-87 | Package_SO:Infineon_PG-DSO-20-87 | Infineon*PG*DSO*87* | https://www.infineon.com/dgdl/Infineon-IGOT60R070D1-DataSheet-v02_11-EN.pdf?fileId=5546d46265f064ff016685fa65066523 |
+IGOT60R070D1
+
+@ ngan SSSGD_4 | N-channel GaN transistor with a second source pin for the driver | PG-HSOF-8-3 | Package_TO_SOT_SMD:Infineon_PG-HSOF-8-3_ThermalVias | Infineon*PG*HSOF*3* | https://www.infineon.com/dgdl/Infineon-IGT40R070D1%20E8220-DataSheet-v02_00-EN.pdf?fileId=5546d4626afcd350016b269dd8f34ec4 |
+IGT40R070D1_E8220
+
+@ ngan SSSGD_4 | N-channel GaN transistor with a second source pin for the driver | PG-HSOF-8-3 | Package_TO_SOT_SMD:Infineon_PG-HSOF-8-3_ThermalVias | Infineon*PG*HSOF*3* | https://www.infineon.com/dgdl/Infineon-IGT60R070D1-DataSheet-v02_01-EN.pdf?fileId=5546d46265f064ff016686028dd56526 |
+IGT60R070D1
+
+@ ngan SSSGD_4 | N-channel GaN transistor with a second source pin for the driver | PG-HSOF-8-3 | Package_TO_SOT_SMD:Infineon_PG-HSOF-8-3_ThermalVias | Infineon*PG*HSOF*3* | https://www.infineon.com/dgdl/Infineon-IGT60R190D1S-DataSheet-v03_01-EN.pdf?fileId=5546d46265f064ff016685fa29796520 |
+IGT60R190D1S
+
+@ nmos GSSDSSS | N-channel MOSFET | TO-263-6 | Package_TO_SOT_SMD:TO-263-6 | TO?263?6* | https://www.infineon.com/dgdl/Infineon-IPB180N10S4_02-DS-v01_00-en.pdf?fileId=db3a30433d1d0bbe013d2129cf8a2f88 |
+IPB180N10S4-02
+
+@ nmos GDSPSPSPSDx5 | N-channel MOSFET with a second source pin for the driver | PG-HDSOP-10-1 | Package_TO_SOT_SMD:Infineon_PG-HDSOP-10-1 | Infineon*PG*HDSOP* | https://www.infineon.com/dgdl/Infineon-IPDD60R050G7-DS-v02_00-EN.pdf?fileId=5546d4626102d35a0161707eb2f97810 |
+IPDD60R050G7
+
+@ nmos GDSPSPSPSDx5 | N-channel MOSFET with a second source pin for the driver | PG-HDSOP-10-1 | Package_TO_SOT_SMD:Infineon_PG-HDSOP-10-1 | Infineon*PG*HDSOP* | https://www.infineon.com/dgdl/Infineon-IPDD60R080G7-DS-v02_00-EN.pdf?fileId=5546d4626102d35a016170882f757a07 |
+IPDD60R080G7
+
+@ nmos GDSPSPSPSDx5 | N-channel MOSFET with a second source pin for the driver | PG-HDSOP-10-1 | Package_TO_SOT_SMD:Infineon_PG-HDSOP-10-1 | Infineon*PG*HDSOP* | https://www.infineon.com/dgdl/Infineon-IPDD60R102G7-DS-v02_00-EN.pdf?fileId=5546d4626102d35a01617087ee7379ed |
+IPDD60R102G7
+
+@ nmos GDSPSPSPSDx5 | N-channel MOSFET with a second source pin for the driver | PG-HDSOP-10-1 | Package_TO_SOT_SMD:Infineon_PG-HDSOP-10-1 | Infineon*PG*HDSOP* | https://www.infineon.com/dgdl/Infineon-IPDD60R125G7-DS-v02_00-EN.pdf?fileId=5546d4626102d35a0161706cba27778f |
+IPDD60R125G7
+
+@ nmos GDSPSPSPSDx5 | N-channel MOSFET with a second source pin for the driver | PG-HDSOP-10-1 | Package_TO_SOT_SMD:Infineon_PG-HDSOP-10-1 | Infineon*PG*HDSOP* | https://www.infineon.com/dgdl/Infineon-IPDD60R150G7-DS-v02_00-EN.pdf?fileId=5546d4626102d35a016170806aa57863 |
+IPDD60R150G7
+
+@ nmos GDSPSPSPSDx5 | N-channel MOSFET with a second source pin for the driver | PG-HDSOP-10-1 | Package_TO_SOT_SMD:Infineon_PG-HDSOP-10-1 | Infineon*PG*HDSOP* | https://www.infineon.com/dgdl/Infineon-IPDD60R190G7-DS-v02_00-EN.pdf?fileId=5546d4626102d35a01617087dc0f79ea |
+IPDD60R190G7
+
+@ nmos GDSSD | N-channel MOSFET with a second source pin for the driver | pins G DS S D |  |  |  |
+Q_NMOS_GSSD
+
+@ nmos GDSSD | N-channel MOSFET with a second source pin for the driver | PG-HSOF-8-2 | Package_TO_SOT_SMD:Infineon_PG-HSOF-8-2 | Infineon*PG*HSOF* | https://www.infineon.com/assets/row/public/documents/24/49/infineon-ipt60r055cm8-datasheet-en.pdf |
+IPT60R055CM8
+
+@ nmos DG1S1G2S2 | two N-channel MOSFETs with one drain | DirectFET SA | Package_DirectFET:DirectFET_SA | DirectFET*SA* | https://www.infineon.com/dgdl/irf6802sdpbf.pdf?fileId=5546d462533600a4015355f0a3021ab2 |
+IRF6802SD
+
+@ nmos DG1S1G2S2 | two N-channel MOSFETs with one drain | DirectFET SA | Package_DirectFET:DirectFET_SA | DirectFET*SA* | https://www.infineon.com/dgdl/irl6297sdpbf.pdf?fileId=5546d462533600a40153565ff22f2575 |
+IRL6297SD
+
+@ nmos SSSGDx4_3 | N-channel MOSFET | MSOP-8 | Package_SO:MSOP-8_3x3mm_P0.65mm | MSOP*3x3mm*P0.65mm* | http://www.irf.com/product-info/datasheets/data/irf7607pbf.pdf |
+IRF7607PBF
+
+@ nmos S2G2S1D2G1D1 | two N-channel MOSFETs, one above the other | TO-220F-5 | Package_TO_SOT_THT:TO-220F-5_P3.4x2.06mm_StaggerEven_Lead1.86mm_Vertical | TO?220F*P3.4x2.06mm*StaggerEven*Lead1.86mm* | https://www.infineon.com/dgdl/irfi4019h-117p.pdf?fileId=5546d462533600a401535623d74d1f6f |
+IRFI4019H
+
+@ nmos S2G2S1D2G1D1 | two N-channel MOSFETs, one above the other | TO-220F-5 | Package_TO_SOT_THT:TO-220F-5_P3.4x2.06mm_StaggerEven_Lead1.86mm_Vertical | TO?220F*P3.4x2.06mm*StaggerEven*Lead1.86mm* | https://www.infineon.com/dgdl/irfi4020h-117p.pdf?fileId=5546d462533600a401535623e7271f73 |
+IRFI4020H
+
+@ nmos S2G2S1D2G1D1 | two N-channel MOSFETs, one above the other | TO-220F-5 | Package_TO_SOT_THT:TO-220F-5_P3.4x2.06mm_StaggerEven_Lead1.86mm_Vertical | TO?220F*P3.4x2.06mm*StaggerEven*Lead1.86mm* | https://www.infineon.com/dgdl/irfi4212h-117p.pdf?fileId=5546d462533600a401535623fc841f7a |
+IRFI4212H
+
+@ pmos GDS_3 | P-channel MOSFET | TO-252-2 | Package_TO_SOT_SMD:TO-252-2 | TO?252* | http://www.jaolen.com/images/pdf/QM6015D.pdf |
+QM6015D
+
+@ nmos GDS_3 | N-channel MOSFET | TO-252-2 | Package_TO_SOT_SMD:TO-252-2 | TO?252* | https://www.st.com/resource/en/datasheet/std7nk40zt4.pdf |
+STD7NK40Z
+
+@ nmos GDS_3 | N-channel MOSFET | TO-263-2 | Package_TO_SOT_SMD:TO-263-2 | TO?263* | https://www.infineon.com/dgdl/irfb4310zpbf.pdf?fileId=5546d462533600a4015356161b4d1e2d |
+IRFS4310Z
+
+@ nmos GDS_3 | N-channel MOSFET | TO-263-2 | Package_TO_SOT_SMD:TO-263-2 | TO?263* | https://www.infineon.com/dgdl/irfs4115pbf.pdf?fileId=5546d462533600a401535636e5d2218f |
+IRFS4115
+
+@ nmos GDS_3 | N-channel MOSFET | TO-263-2 | Package_TO_SOT_SMD:TO-263-2 | TO?263* | https://www.infineon.com/dgdl/irfs4127pbf.pdf?fileId=5546d462533600a401535636ee7b2192 |
+IRFS4127
+
+@ nmos GDS_3 | N-channel MOSFET | TO-263-2 | Package_TO_SOT_SMD:TO-263-2 | TO?263* | https://www.infineon.com/dgdl/irfs4227pbf.pdf?fileId=5546d462533600a401535639ef64219b |
+IRFS4227
+
+@ nmos GDS_3 | N-channel MOSFET | TO-263-2 | Package_TO_SOT_SMD:TO-263-2 | TO?263* | https://www.infineon.com/dgdl/irfs4229pbf.pdf?fileId=5546d462533600a401535639fdc421a1 |
+IRFS4229
+
+@ nmos GDS_3 | N-channel MOSFET | TO-263-2 | Package_TO_SOT_SMD:TO-263-2 | TO?263* | https://www.infineon.com/dgdl/irfs4321pbf.pdf?fileId=5546d462533600a40153563a20dd21ad |
+IRFS4321
+
+@ nmos GDS_3 | N-channel MOSFET | TO-263-2 | Package_TO_SOT_SMD:TO-263-2 | TO?263* | https://www.st.com/resource/en/datasheet/stb15n80k5.pdf |
+STB15N80K5
+
+@ nmos GDS_3 | N-channel MOSFET | TO-263-2 | Package_TO_SOT_SMD:TO-263-2 | TO?263* | https://www.st.com/resource/en/datasheet/stb33n65m2.pdf |
+STB33N65M2
+
+@ nmos GDS_3 | N-channel MOSFET | TO-263-2 | Package_TO_SOT_SMD:TO-263-2 | TO?263* | https://www.st.com/resource/en/datasheet/stp40n60m2.pdf |
+STB40N60M2
+
+@ njfet VCHVCLGSD | N-channel JFET with very little noise | SOT-23-5 | Package_TO_SOT_SMD:SOT-23-5 | SOT?23?5* | https://www.ti.com/lit/ds/symlink/jfe150.pdf |
+JFE150DBV
+
+@ njfet VCHVCLGSD | N-channel JFET with very little noise | SOT-353 | Package_TO_SOT_SMD:SOT-353_SC-70-5 | *SC?70?5* | https://www.ti.com/lit/ds/symlink/jfe150.pdf |
+JFE150DCK
+
+@ njfet S1D1VCHG1S2D2VCLG2 | two matched N-channel JFETs with very little noise | SOIC-8 | Package_SO:SOIC-8_3.9x4.9mm_P1.27mm | SOIC?8*3.9x4.9mm*P1.27mm* | https://www.ti.com/lit/ds/symlink/jfe2140.pdf |
+JFE2140D
+
+@ ngan Dx4S2S2S1GS2 | N-channel GaN transistor with a second source pin for the driver | HSON-8 | Package_DFN_QFN:Panasonic_HSON-8_8x8mm_P2.00mm | Panasonic*HSON*8x8mm*P2.00mm* | https://industrial.panasonic.com/content/data/SC/ds/ds4/PGA26E07BA_E.pdf |
+PGA26E07BA
+
+@ ngan Dx4S2S2S1GS2 | N-channel GaN transistor with a second source pin for the driver | HSON-8 | Package_DFN_QFN:Panasonic_HSON-8_8x8mm_P2.00mm | Panasonic*HSON*8x8mm*P2.00mm* | https://industrial.panasonic.com/content/data/SC/ds/ds4/PGA26E19BA_E.pdf |
+PGA26E19BA
+
+@ nmos SGDSGD_2 | two N-channel MOSFETs | pins S1 G1 D2 S2 G2 D1 |  |  |  |
+Q_Dual_NMOS_S1G1D2S2G2D1
+
+@ pmos SGDSGD_2 | two P-channel MOSFETs | pins S1 G1 D2 S2 G2 D1 |  |  |  |
+Q_Dual_PMOS_S1G1D2S2G2D1
+
+@ nmos SGSGDD | two N-channel MOSFETs | pins S1 G1 S2 G2 D2 D1 |  |  |  |
+Q_Dual_NMOS_S1G1S2G2D2D1
+
+@ nmos SGSGDx4 | two N-channel MOSFETs | pins S1 G1 S2 G2 D2 D2 D1 D1 |  |  |  |
+Q_Dual_NMOS_S1G1S2G2D2D2D1D1
+
+@ pmos SGSGDx4 | two P-channel MOSFETs | pins S1 G1 S2 G2 D2 D2 D1 D1 |  |  |  |
+Q_Dual_PMOS_S1G1S2G2D2D2D1D1
+
+@ nmos GDSD | N-channel MOSFET | pins G D S D |  |  |  |
+Q_NMOS_GDSD
+
+@ pmos GDSD | P-channel MOSFET | pins G D S D |  |  |  |
+Q_PMOS_GDSD
+
+@ nmos SDGD | N-channel MOSFET | pins S D G D |  |  |  |
+Q_NMOS_SDGD
+
+@ pmos SDGD | P-channel MOSFET | pins S D G D |  |  |  |
+Q_PMOS_SDGD
+
+@ nmos SGD_2 | N-channel MOSFET | pins S G D |  |  |  |
+Q_NMOS_SGD
+
+@ nmos GDSSSD | N-channel silicon carbide MOSFET with a second source pin for the driver | PowerFLAT HV-5 | Package_SON:ST_PowerFLAT_HV-5_8x8mm | ST?PowerFLAT?HV*8x8mm* | https://www.st.com/resource/en/datasheet/sctl35n65g2v.pdf |
+SCTL35N65G2V
+
+@ ngan SSKSGDx4 | N-channel GaN transistor with a second source pin for the driver | PowerFLAT HV-8 | Package_SON:ST_PowerFLAT_HV-8_5x6mm | ST?PowerFLAT?HV*5x6mm* | https://www.st.com/resource/en/datasheet/sgt65r65al.pdf |
+SGT65R65AL
+
+@ nmos GSSSD | N-channel MOSFET | LFPAK88 | Package_TO_SOT_SMD:LFPAK88 | LFPAK88* | https://www.vishay.com/docs/62006/sqjq186e.pdf |
+SQJQ186E
+
+@ nmos GSSSD | N-channel MOSFET | LFPAK88 | Package_TO_SOT_SMD:LFPAK88 | LFPAK88* | https://www.vishay.com/docs/62138/sqjq160el.pdf |
+SQJQ160EL
+
+@ nmos GSSSD | N-channel MOSFET | LFPAK88 | Package_TO_SOT_SMD:LFPAK88 | LFPAK88* | https://www.vishay.com/docs/62161/sqjq114el.pdf |
+SQJQ114EL
+
+@ nmos GSSSD | N-channel MOSFET | LFPAK88 | Package_TO_SOT_SMD:LFPAK88 | LFPAK88* | https://www.vishay.com/docs/62252/sqjq116el.pdf |
+SQJQ116EL
+
+@ nmos GSSSD | N-channel MOSFET | LFPAK88 | Package_TO_SOT_SMD:LFPAK88 | LFPAK88* | https://www.vishay.com/docs/62374/sqjq146e.pdf |
+SQJQ146E
+
+@ nmos GSSSD | N-channel MOSFET | LFPAK88 | Package_TO_SOT_SMD:LFPAK88 | LFPAK88* | https://www.vishay.com/docs/62748/sqjq402e.pdf |
+SQJQ402E
+
+@ nmos GSSSD | N-channel MOSFET | LFPAK88 | Package_TO_SOT_SMD:LFPAK88 | LFPAK88* | https://www.vishay.com/docs/63059/sqjq160e.pdf |
+SQJQ160E
+
+@ nmos GSSSD | N-channel MOSFET | LFPAK88 | Package_TO_SOT_SMD:LFPAK88 | LFPAK88* | https://www.vishay.com/docs/68443/sqjq100el.pdf |
+SQJQ100EL
+
+@ nmos GSSSD | N-channel MOSFET | LFPAK88 | Package_TO_SOT_SMD:LFPAK88 | LFPAK88* | https://www.vishay.com/docs/71828/sqjq100e.pdf |
+SQJQ100E
+
+@ nmos GSSSD | N-channel MOSFET | LFPAK88 | Package_TO_SOT_SMD:LFPAK88 | LFPAK88* | https://www.vishay.com/docs/75138/sqjq466e.pdf |
+SQJQ466E
+
+@ nmos GSSSD | N-channel MOSFET | LFPAK88 | Package_TO_SOT_SMD:LFPAK88 | LFPAK88* | https://www.vishay.com/docs/76570/sqjq404e.pdf |
+SQJQ404E
+
+@ nmos GSSSD | N-channel MOSFET | LFPAK88 | Package_TO_SOT_SMD:LFPAK88 | LFPAK88* | https://www.vishay.com/docs/76643/sqjq410el.pdf |
+SQJQ410EL
+
+@ nmos GSSSD | N-channel MOSFET | LFPAK88 | Package_TO_SOT_SMD:LFPAK88 | LFPAK88* | https://www.vishay.com/docs/76718/sqjq480e.pdf |
+SQJQ480E
+
+@ nmos GSSSD | N-channel MOSFET | LFPAK88 | Package_TO_SOT_SMD:LFPAK88 | LFPAK88* | https://www.vishay.com/docs/77102/sqjq184e.pdf |
+SQJQ184E
+
+@ nmos GSSSD | N-channel MOSFET | LFPAK88 | Package_TO_SOT_SMD:LFPAK88 | LFPAK88* | https://www.vishay.com/docs/77170/sqjq144ae.pdf |
+SQJQ144AE
+
+@ nmos GSSSD | N-channel MOSFET | LFPAK88 | Package_TO_SOT_SMD:LFPAK88 | LFPAK88* | https://www.vishay.com/docs/77269/sqjq148e.pdf |
+SQJQ148E
+
+@ nmos GSSSD | N-channel MOSFET | LFPAK88 | Package_TO_SOT_SMD:LFPAK88 | LFPAK88* | https://www.vishay.com/docs/77320/sqjq142e.pdf |
+SQJQ142E
+
+@ nmos GSSSD | N-channel MOSFET | LFPAK88 | Package_TO_SOT_SMD:LFPAK88 | LFPAK88* | https://www.vishay.com/docs/77649/sqjq150e.pdf |
+SQJQ150E
+
+@ pmos GSSSD | P-channel MOSFET | LFPAK88 | Package_TO_SOT_SMD:LFPAK88 | LFPAK88* | https://www.vishay.com/docs/77936/sqjq131el.pdf |
+SQJQ131EL
+
+@ nmos GSSSD | N-channel MOSFET | LFPAK88 | Package_TO_SOT_SMD:LFPAK88 | LFPAK88* | https://www.vishay.com/docs/78005/sqjq130el.pdf |
+SQJQ130EL
+
+@ nmos GSSSD | N-channel MOSFET | LFPAK88 | Package_TO_SOT_SMD:LFPAK88 | LFPAK88* | https://www.vishay.com/docs/79384/sqjq112e.pdf |
+SQJQ112E
+
+@ nmos GSSSD | N-channel MOSFET | LFPAK88 | Package_TO_SOT_SMD:LFPAK88 | LFPAK88* | https://www.vishay.com/docs/79764/sqjq140e.pdf |
+SQJQ140E
+
+@ nmos SGDS | N-channel MOSFET | SOT-227 | Package_TO_SOT_THT:SOT-227 | *SOT*227* | https://www.st.com/resource/en/datasheet/ste40nc60.pdf |
+STE40NC60
+
+@ nmos DDGSDD_3 | N-channel MOSFET | SOT-363 | Package_TO_SOT_SMD:SOT-363_SC-70-6 | SOT?363* | http://www.vishay.com/docs/63772/si1442dh.pdf |
+Si1442DH
+
+@ pmos DGS_2 | P-channel MOSFET | PowerPAK SC70-6L | Package_TO_SOT_SMD:Vishay_PowerPAK_SC70-6L_Single | Vishay*PowerPAK*SC70*Single* | http://www.vishay.com/docs/62644/sia449dj.pdf |
+SiA449DJ
+
+@ pmos DGS_2 | P-channel MOSFET | PowerPAK SC70-6L | Package_TO_SOT_SMD:Vishay_PowerPAK_SC70-6L_Single | Vishay*PowerPAK*SC70*Single* | http://www.vishay.com/docs/62864/sia453edj.pdf |
+SiA453EDJ
+
+@ nmos DGS_2 | N-channel MOSFET | PowerPAK SC70-6L | Package_TO_SOT_SMD:Vishay_PowerPAK_SC70-6L_Single | Vishay*PowerPAK*SC70*Single* | https://www.vishay.com/docs/63269/sia462dj.pdf |
+SiA462DJ

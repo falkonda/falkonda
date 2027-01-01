@@ -52,6 +52,16 @@ fn keywords(kind: &str) -> &'static str {
         "smart" => "LED RGB NeoPixel addressable colour color light diode",
         "bar" => "LED bar graph display light diode",
         "ujt" => "transistor UJT unijunction oscillator",
+        "bridge" => "diode bridge rectifier mains AC DC",
+        "nigbt" => "transistor IGBT power switch",
+        "drivers" => "driver array relay solenoid motor lamp",
+        "module" => "IGBT inverter motor three-phase power module",
+        _ if field_effect(kind).is_some() => match () {
+            _ if kind.ends_with("jfet") => "transistor JFET",
+            _ if kind.ends_with("gan") => "transistor FET GaN HEMT gallium nitride",
+            _ if kind.ends_with("moson") => "transistor MOSFET FET depletion",
+            _ => "transistor MOSFET FET switch",
+        },
         _ if bipolar(kind).is_some() => match () {
             _ if kind.ends_with('d') => "transistor bipolar BJT Darlington",
             _ if kind.contains('r') => "transistor bipolar BJT digital prebiased resistor",
@@ -74,6 +84,17 @@ fn bipolar(kind: &str) -> Option<[String; 2]> {
     Some([one, other].map(|one| format!("@{one}{}", &kind[ends.len()..])))
 }
 
+/// The same for field effect transistors: `nmospmos`.
+fn field_effect(kind: &str) -> Option<[String; 2]> {
+    let (one, other) = match kind {
+        "nmos" | "pmos" | "nmoson" | "ngan" | "njfet" | "pjfet" => (kind, kind),
+        "nmospmos" => ("nmos", "pmos"),
+        "pmosnmos" => ("pmos", "nmos"),
+        _ => return None,
+    };
+    Some([one, other].map(|one| format!("@{one}")))
+}
+
 /// `4.7k` for 4700 ohms.
 fn ohms(value: f64) -> String {
     match value {
@@ -85,11 +106,14 @@ fn ohms(value: f64) -> String {
 /// What it is in one line, with its main figures first. The checks of a board read them here too.
 fn about(kind: &str, what: &str, case: &str, figures: &str) -> String {
     let main = match kind {
-        "diode" | "schottky" => {
+        "diode" | "schottky" | "bridge" => {
             with(figure(figures, "vr"), "V") + &with(figure(figures, "if"), "A")
         }
         "zener" => with(figure(figures, "vz"), "V"),
         "ujt" => String::new(),
+        _ if field_effect(kind).is_some() => {
+            with(figure(figures, "vds"), "V") + &with(figure(figures, "id"), "A")
+        }
         _ if bipolar(kind).is_some() => {
             with(figure(figures, "vceo"), "V") + &with(figure(figures, "ic"), "A")
         }
@@ -121,6 +145,7 @@ pub(crate) fn read(table: &'static str) -> Vec<File> {
         "tvs2" => "@tvs",
         "diac" => "@diac",
         "ujt" => "@nujt",
+        "nigbt" => "@nigbt",
         _ => "@diode",
     };
     for line in table.lines().filter(|l| !l.starts_with('#') && !l.is_empty()) {
@@ -157,7 +182,9 @@ pub(crate) fn read(table: &'static str) -> Vec<File> {
         let figures =
             words.chain(own.split(' ').filter(|w| !w.is_empty())).collect::<Vec<_>>().join(" ");
         let design = &designs[design];
-        let [first, second] = bipolar(kind).unwrap_or([by_kind(kind).to_owned(), String::new()]);
+        let two = bipolar(kind).or_else(|| field_effect(kind));
+        let is_transistor = two.is_some() || ["ujt", "nigbt"].contains(&kind);
+        let [first, second] = two.unwrap_or([by_kind(kind).to_owned(), String::new()]);
         let values = |one: &str, two: &str, size: f64| {
             let text = |r, at| figure(&figures, r).map(|v| format!("; T {} {at} {size}", ohms(v)));
             [text("r1", one), text("r2", two)].into_iter().flatten().collect::<String>()
@@ -185,7 +212,8 @@ pub(crate) fn read(table: &'static str) -> Vec<File> {
             ..Kind::new(
                 match kind {
                     "bar" => "BAR",
-                    _ if kind == "ujt" || bipolar(kind).is_some() => "Q",
+                    "drivers" | "module" => "U",
+                    _ if is_transistor => "Q",
                     _ => "D",
                 },
                 about(kind, what, case, &figures),

@@ -7,7 +7,20 @@ pub(crate) type Legs = Vec<Leg>;
 /// Name and file.
 pub(crate) type File = (String, String);
 
-const KINDS: [&str; 5] = ["input", "output", "power_in", "power_out", "no_connect"];
+const KINDS: [&str; 12] = [
+    "input",
+    "output",
+    "power_in",
+    "power_out",
+    "no_connect",
+    "bidirectional",
+    "tri_state",
+    "passive",
+    "free",
+    "unspecified",
+    "open_collector",
+    "open_emitter",
+];
 
 /// What a part says besides its pins and its drawing.
 pub(crate) struct Kind {

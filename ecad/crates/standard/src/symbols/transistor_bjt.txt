@@ -105,13 +105,13 @@ Q_PNP_Darlington_BEC
 BC846BLP4
 
 @ npn BEC | NPN transistor | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.infineon.com/dgdl/Infineon-BC847SERIES_BC848SERIES_BC849SERIES_BC850SERIES-DS-v01_01-en.pdf?fileId=db3a304314dca389011541d4630a1657 | 
-BC847
+BC847 sheet=Diotec_BC846_2008 vceo=-~-~45 vcbo=-~-~50 ic=-~-~0.1 hfe=110~-~800@0.002 vcesat=-~0.09~0.25@0.01;-~0.2~0.6@0.1 vbesat=-~-~0.7@0.01;-~-~0.9@0.1 vbe=0.58~0.66~0.7@0.002;-~-~0.72@0.01 ft=-~3e8~-@0.01 cob=-~3.5e-12~6e-12@10 pmax=-~-~0.25 rja=-~-~420 tj=-~-~150
 BC848
 BC849
 BC850
 
 @ pnp BEC | PNP transistor | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.infineon.com/dgdl/Infineon-BC857SERIES_BC858SERIES_BC859SERIES_BC860SERIES-DS-v01_01-en.pdf?fileId=db3a304314dca389011541da0e3a1661 | 
-BC859
+BC859 sheet=Diotec_BC856_2026 vceo=-~-~30 vcbo=-~-~30 ic=-~-~0.1 hfe=125~-~800@0.002 vcesat=-~-~0.3@0.01;-~-~0.65@0.1 vbesat=-~-~0.7@0.01;-~-~0.9@0.1 vbe=0.6~-~0.75@0.002;-~-~0.82@0.01 ft=1e8~-~-@0.01 cob=-~-~6e-12@10 pmax=-~-~0.3 rja=-~-~417 tj=-~-~150
 BC860
 
 @ npn BEC | NPN transistor | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.secosgmbh.com/datasheet/products/SSMPTransistor/SOT-23/SS8050.pdf | 
@@ -120,25 +120,25 @@ SS8050
 @ pnp BEC | PNP transistor | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | http://www.secosgmbh.com/datasheet/products/SSMPTransistor/SOT-23/SS8550.pdf | 
 SS8550
 
-@ npn BEC | NPN transistor | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | https://assets.nexperia.com/documents/data-sheet/BC846_SER.pdf | 
+@ npn BEC | NPN transistor | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | https://assets.nexperia.com/documents/data-sheet/BC846_SER.pdf | sheet=Nexperia_BC846_SER_2012 vceo=-~-~65 vcbo=-~-~80 ic=-~-~0.1 hfe=110~-~450@0.002 vcesat=-~0.09~0.2@0.01;-~0.2~0.4@0.1 vbesat=-~0.76~-@0.01;-~0.9~-@0.1 vbe=0.58~0.66~0.7@0.002;-~-~0.77@0.01 ft=1e8~-~-@0.01 cob=-~2e-12~3e-12@10 pmax=-~-~0.25 rja=-~-~500 tj=-~-~150
 BC846
 
 @ pnp BEC | PNP radio frequency transistor | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | https://assets.nexperia.com/documents/data-sheet/BFT92_CNV.pdf | 
 BFT92
 
-@ npn BEC | NPN transistor | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | https://assets.nexperia.com/documents/data-sheet/MMBT2222A.pdf | 
+@ npn BEC | NPN transistor | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | https://assets.nexperia.com/documents/data-sheet/MMBT2222A.pdf | sheet=Nexperia_MMBT2222A_2026 vceo=-~-~40 vcbo=-~-~75 ic=-~-~0.6 hfe=35~-~-@0.0001;50~-~-@0.001;75~-~-@0.01;100~-~300@0.15;40~-~-@0.5 vcesat=-~-~0.3@0.15;-~-~1@0.5 vbesat=0.6~-~1.2@0.15;-~-~2@0.5 ft=3e8~-~-@0.02 cob=-~-~8e-12@10 pmax=-~-~0.25 rja=-~-~500 tj=-~-~150
 MMBT2222A
 
-@ npn BEC | NPN transistor | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | https://assets.nexperia.com/documents/data-sheet/PMBT2222A.pdf | 
+@ npn BEC | NPN transistor | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | https://assets.nexperia.com/documents/data-sheet/PMBT2222A.pdf | sheet=Nexperia_PMBT2222A_2022 vceo=-~-~40 vcbo=-~-~75 ic=-~-~0.6 hfe=35~-~-@0.0001;50~-~-@0.001;75~-~-@0.01;100~-~300@0.15;40~-~-@0.5 vcesat=-~-~0.3@0.15;-~-~1@0.5 vbesat=0.6~-~1.2@0.15;-~-~2@0.5 ft=3e8~-~-@0.02 cob=-~-~8e-12@10 pmax=-~-~0.25 rja=-~-~500 tj=-~-~150
 PMBT2222A
 
-@ npn BEC | NPN transistor | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | https://diotec.com/request/datasheet/mmbta06.pdf | 
+@ npn BEC | NPN transistor | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | https://diotec.com/request/datasheet/mmbta06.pdf | sheet=Diotec_MMBTA06_2025 vceo=-~-~80 vcbo=-~-~80 ic=-~-~0.5 hfe=100~-~-@0.01;100~-~-@0.1 vcesat=-~-~0.25@0.1 vbesat=-~-~1.2@0.1 ft=1e8~-~-@0.01 pmax=-~-~0.25 rja=-~420~- tj=-~-~150
 MMBTA06
 
 @ npn BEC | NPN high voltage transistor | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | https://diotec.com/request/datasheet/mmbta42.pdf | 
 MMBTA44
 
-@ pnp BEC | PNP transistor | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | https://diotec.com/request/datasheet/mmbta56.pdf | 
+@ pnp BEC | PNP transistor | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | https://diotec.com/request/datasheet/mmbta56.pdf | sheet=Diotec_MMBTA56_2026 vceo=-~-~80 vcbo=-~-~80 ic=-~-~0.5 hfe=100~-~-@0.001;100~-~-@0.1 vcesat=-~-~0.25@0.1 vbe=-~-~1.2@0.1 ft=5e7~-~-@0.1 pmax=-~-~0.35 rja=-~357~- tj=-~-~150
 MMBTA56
 
 @ pnp BEC | PNP high voltage transistor | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | https://diotec.com/request/datasheet/mmbta92.pdf | 
@@ -150,18 +150,18 @@ MMBT3904
 @ pnp BEC | PNP transistor | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | https://www.onsemi.com/pdf/datasheet/pzt3906-d.pdf | 
 MMBT3906
 
-@ pnp BEC | PNP transistor | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | https://www.onsemi.com/pub/Collateral/BC808-D.pdf | 
-BC807
-BC808
+@ pnp BEC | PNP transistor | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | https://www.onsemi.com/pub/Collateral/BC808-D.pdf | sheet=Diotec_BC807_2026 hfe=100~-~630@0.1;40~-~-@0.5 vcesat=-~-~0.7@0.5 vbesat=-~-~1.3@0.5 vbe=-~-~1.2@0.5 ft=-~1e8~-@0.01 cob=-~1.2e-11~-@10 pmax=-~-~0.3 rja=-~420~- tj=-~-~150
+BC807 vceo=-~-~45 ic=-~-~0.5
+BC808 vceo=-~-~25 ic=-~-~0.8
 
-@ npn BEC | NPN transistor | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | https://www.onsemi.com/pub/Collateral/BC818-D.pdf | 
-BC817
-BC818
+@ npn BEC | NPN transistor | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | https://www.onsemi.com/pub/Collateral/BC818-D.pdf | sheet=Diotec_BC817_2021 ic=-~-~0.8 hfe=100~-~630@0.1;40~-~-@0.5 vcesat=-~-~0.7@0.5 vbesat=-~-~1.3@0.5 vbe=-~-~1.2@0.5 ft=-~1e8~-@0.01 cob=-~1.2e-11~-@10 pmax=-~-~0.31 rja=-~420~- tj=-~-~150
+BC817 vceo=-~-~45
+BC818 vceo=-~-~25
 
-@ pnp BEC | PNP transistor | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | https://www.onsemi.com/pub/Collateral/BC860-D.pdf | 
-BC856
-BC857
-BC858
+@ pnp BEC | PNP transistor | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | https://www.onsemi.com/pub/Collateral/BC860-D.pdf | sheet=Diotec_BC856_2026 ic=-~-~0.1 hfe=125~-~800@0.002 vcesat=-~-~0.3@0.01;-~-~0.65@0.1 vbesat=-~-~0.7@0.01;-~-~0.9@0.1 vbe=0.6~-~0.75@0.002;-~-~0.82@0.01 ft=1e8~-~-@0.01 cob=-~-~6e-12@10 pmax=-~-~0.3 rja=-~-~417 tj=-~-~150
+BC856 vceo=-~-~65 vcbo=-~-~80
+BC857 vceo=-~-~45 vcbo=-~-~50
+BC858 vceo=-~-~30 vcbo=-~-~30
 
 @ npn BEC | NPN high voltage transistor | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | https://www.onsemi.com/pub/Collateral/MMBTA42LT1-D.PDF | 
 MMBTA42
@@ -324,11 +324,11 @@ BCX53
 @ npn BCE | NPN transistor | SOT-89-3 | Package_TO_SOT_SMD:SOT-89-3 | SOT?89* | http://www2.kec.co.kr/data/databook/pdf/KTD/Eng/KTD1624.pdf | 
 KTD1624
 
-@ npnd BCE | NPN Darlington transistor | SOT-89-3 | Package_TO_SOT_SMD:SOT-89-3 | SOT?89* | https://assets.nexperia.com/documents/data-sheet/BCV29_49.pdf | 
-BCV29
-BCV49
+@ npnd BCE | NPN Darlington transistor | SOT-89-3 | Package_TO_SOT_SMD:SOT-89-3 | SOT?89* | https://assets.nexperia.com/documents/data-sheet/BCV29_49.pdf | sheet=NXP_BCV29_49_2004 ic=-~-~0.5 vcesat=-~-~1@0.1 vbesat=-~-~1.5@0.1 vbe=-~-~1.4@0.01 ft=-~2.2e8~-@0.03 tj=-~-~150
+BCV29 vcbo=-~-~40 hfe=4000~-~-@0.001;10000~-~-@0.01;20000~-~-@0.1;4000~-~-@0.5
+BCV49 vcbo=-~-~80 hfe=2000~-~-@0.001;4000~-~-@0.01;10000~-~-@0.1;2000~-~-@0.5
 
-@ npn BCE | NPN transistor | SOT-89-3 | Package_TO_SOT_SMD:SOT-89-3 | SOT?89* | https://www.nxp.com/docs/en/data-sheet/BCP56_BCX56_BC56PA.pdf | 
+@ npn BCE | NPN transistor | SOT-89-3 | Package_TO_SOT_SMD:SOT-89-3 | SOT?89* | https://www.nxp.com/docs/en/data-sheet/BCP56_BCX56_BC56PA.pdf | sheet=NXP_BCP56_BCX56_BC56PA_2011 vceo=-~-~80 vcbo=-~-~100 ic=-~-~1 hfe=63~-~-@0.005;63~-~250@0.15;40~-~-@0.5 vcesat=-~-~0.5@0.5 vbe=-~-~1@0.5 ft=1e8~1.8e8~-@0.05 cob=-~6e-12~-@10 pmax=-~-~0.5 rja=-~-~250 tj=-~-~150
 BCX56
 
 @ npn BCE | NPN power transistor | TO-126-3 | Package_TO_SOT_THT:TO-126-3_Vertical | TO?126* | http://www.onsemi.com/pub_link/Collateral/MJE13003-D.PDF | 
@@ -409,7 +409,7 @@ Q_PNP_CBE
 @ pnpd CBE | PNP Darlington transistor | pins C B E |  |  |  | 
 Q_PNP_Darlington_CBE
 
-@ npn CBE | NPN transistor | TO-92 | Package_TO_SOT_THT:TO-92_Inline | TO?92* | http://diotec.com/tl_files/diotec/files/pdf/datasheets/bc337 | 
+@ npn CBE | NPN transistor | TO-92 | Package_TO_SOT_THT:TO-92_Inline | TO?92* | http://diotec.com/tl_files/diotec/files/pdf/datasheets/bc337 | sheet=Diotec_BC337_2026 vceo=-~-~25 ic=-~-~0.8 hfe=100~-~630@0.1;60~-~320@0.3 vcesat=-~-~0.7@0.5 vbe=-~-~1.2@0.3 ft=-~1e8~-@0.01 cob=-~1.2e-11~-@10 pmax=-~-~0.625 rja=-~-~200 tj=-~-~150
 BC338
 
 @ npn CBE | NPN transistor | TO-92 | Package_TO_SOT_THT:TO-92_Inline | TO?92* | http://www.cdil.com/datasheets/bc413_14_b_c.pdf | 
@@ -432,7 +432,7 @@ BC327
 @ pnp CBE | PNP transistor | TO-92 | Package_TO_SOT_THT:TO-92_Inline | TO?92* | http://www.redrok.com/PNP_BC327_-45V_-800mA_0.625W_Hfe100_TO-92.pdf | 
 BC328
 
-@ npn CBE | NPN transistor | TO-92 | Package_TO_SOT_THT:TO-92_Inline | TO?92* | https://diotec.com/tl_files/diotec/files/pdf/datasheets/bc337.pdf | 
+@ npn CBE | NPN transistor | TO-92 | Package_TO_SOT_THT:TO-92_Inline | TO?92* | https://diotec.com/tl_files/diotec/files/pdf/datasheets/bc337.pdf | sheet=Diotec_BC337_2026 vceo=-~-~45 ic=-~-~0.8 hfe=100~-~630@0.1;60~-~320@0.3 vcesat=-~-~0.7@0.5 vbe=-~-~1.2@0.3 ft=-~1e8~-@0.01 cob=-~1.2e-11~-@10 pmax=-~-~0.625 rja=-~-~200 tj=-~-~150
 BC337
 
 @ pnp CBE | PNP transistor | TO-92 | Package_TO_SOT_THT:TO-92_Inline | TO?92* | https://media.digikey.com/pdf/Data%20Sheets/Fairchild%20PDFs/BC212.pdf | 
@@ -445,10 +445,10 @@ BC516
 BC517
 
 @ npn CBE | NPN transistor | TO-92 | Package_TO_SOT_THT:TO-92_Inline | TO?92* | https://www.onsemi.com/pub/Collateral/BC550-D.pdf | 
-BC546
-BC547
-BC548
-BC549
+BC546 sheet=Diotec_BC546_2009 vceo=-~-~65 vcbo=-~-~80 ic=-~-~0.1 hfe=110~-~800@0.002 vcesat=-~0.08~0.2@0.01;-~0.2~0.6@0.1 vbesat=-~-~0.7@0.01;-~-~0.9@0.1 vbe=0.58~0.66~0.7@0.002;-~-~0.72@0.01 ft=-~3e8~-@0.01 cob=-~3.5e-12~6e-12@10 pmax=-~-~0.5 rja=-~-~200 tj=-~-~150
+BC547 sheet=Diotec_BC546_2009 vceo=-~-~45 vcbo=-~-~50 ic=-~-~0.1 hfe=110~-~800@0.002 vcesat=-~0.08~0.2@0.01;-~0.2~0.6@0.1 vbesat=-~-~0.7@0.01;-~-~0.9@0.1 vbe=0.58~0.66~0.7@0.002;-~-~0.72@0.01 ft=-~3e8~-@0.01 cob=-~3.5e-12~6e-12@10 pmax=-~-~0.5 rja=-~-~200 tj=-~-~150
+BC548 sheet=Diotec_BC546_2009 vceo=-~-~30 vcbo=-~-~30 ic=-~-~0.1 hfe=110~-~800@0.002 vcesat=-~0.08~0.2@0.01;-~0.2~0.6@0.1 vbesat=-~-~0.7@0.01;-~-~0.9@0.1 vbe=0.58~0.66~0.7@0.002;-~-~0.72@0.01 ft=-~3e8~-@0.01 cob=-~3.5e-12~6e-12@10 pmax=-~-~0.5 rja=-~-~200 tj=-~-~150
+BC549 sheet=Diotec_BC546_2009 vceo=-~-~30 vcbo=-~-~30 ic=-~-~0.1 hfe=110~-~800@0.002 vcesat=-~0.08~0.2@0.01;-~0.2~0.6@0.1 vbesat=-~-~0.7@0.01;-~-~0.9@0.1 vbe=0.58~0.66~0.7@0.002;-~-~0.72@0.01 ft=-~3e8~-@0.01 cob=-~3.5e-12~6e-12@10 pmax=-~-~0.5 rja=-~-~200 tj=-~-~150
 BC550
 
 @ pnp CBE | PNP transistor | TO-92 | Package_TO_SOT_THT:TO-92_Inline | TO?92* | https://www.onsemi.com/pub/Collateral/BC556BTA-D.pdf | 
@@ -533,40 +533,40 @@ MBT3906DW1
 @ npnpnp E1B1C2E2B2C1 | an NPN and a PNP transistor | SOT-363 | Package_TO_SOT_SMD:SOT-363_SC-70-6 | SOT?363* | http://www.onsemi.com/pub_link/Collateral/MBT3946DW1T1-D.PDF | 
 MBT3946DW1T1
 
-@ npnpnp E1B1C2E2B2C1 | an NPN and a PNP transistor | SOT-363 | Package_TO_SOT_SMD:SOT-363_SC-70-6 | SOT?363* | https://assets.nexperia.com/documents/data-sheet/BC846BPN.pdf | 
+@ npnpnp E1B1C2E2B2C1 | an NPN and a PNP transistor | SOT-363 | Package_TO_SOT_SMD:SOT-363_SC-70-6 | SOT?363* | https://assets.nexperia.com/documents/data-sheet/BC846BPN.pdf | sheet=Nexperia_BC846BPN_2026 vceo=-~-~65 vcbo=-~-~80 ic=-~-~0.1 hfe=-~280~-@0.00001;200~300~450@0.002 vcesat=-~0.055~0.1@0.01;-~0.2~0.3@0.1 vbesat=-~0.755~0.85@0.01;-~1~-@0.1 vbe=0.58~0.65~0.7@0.002;-~-~0.77@0.01 ft=1e8~-~-@0.01 cob=-~1.9e-12~-@10 pmax=-~-~0.2 rja=-~-~625 tj=-~-~150
 BC846BPN
 
-@ npn E1B1C2E2B2C1 | two NPN transistors | SOT-363 | Package_TO_SOT_SMD:SOT-363_SC-70-6 | SOT?363* | https://assets.nexperia.com/documents/data-sheet/BC846BS.pdf | 
+@ npn E1B1C2E2B2C1 | two NPN transistors | SOT-363 | Package_TO_SOT_SMD:SOT-363_SC-70-6 | SOT?363* | https://assets.nexperia.com/documents/data-sheet/BC846BS.pdf | sheet=Nexperia_BC846BS_2026 vceo=-~-~65 vcbo=-~-~80 ic=-~-~0.1 hfe=-~280~-@0.00001;200~300~450@0.002 vcesat=-~0.055~0.1@0.01;-~0.2~0.3@0.1 vbesat=-~0.755~0.85@0.01;-~1~-@0.1 vbe=0.58~0.65~0.7@0.002;-~-~0.77@0.01 ft=1e8~-~-@0.01 cob=-~1.9e-12~-@10 pmax=-~-~0.2 rja=-~-~625 tj=-~-~150
 BC846BS
 
-@ npnpnp E1B1C2E2B2C1 | an NPN and a PNP transistor | SOT-363 | Package_TO_SOT_SMD:SOT-363_SC-70-6 | SOT?363* | https://assets.nexperia.com/documents/data-sheet/BC847BPN.pdf | 
+@ npnpnp E1B1C2E2B2C1 | an NPN and a PNP transistor | SOT-363 | Package_TO_SOT_SMD:SOT-363_SC-70-6 | SOT?363* | https://assets.nexperia.com/documents/data-sheet/BC847BPN.pdf | sheet=Nexperia_BC847BPN_2026 vceo=-~-~45 vcbo=-~-~50 ic=-~-~0.1 hfe=200~-~450@0.002 vcesat=-~-~0.1@0.01;-~-~0.3@0.1 vbesat=-~0.755~-@0.01 vbe=0.58~0.655~0.7@0.002 ft=1e8~-~-@0.01 cob=-~-~1.5e-12@10 pmax=-~-~0.22 rja=-~-~568 tj=-~-~150
 BC847BPN
 
-@ npn E1B1C2E2B2C1 | two NPN transistors | SOT-363 | Package_TO_SOT_SMD:SOT-363_SC-70-6 | SOT?363* | https://assets.nexperia.com/documents/data-sheet/BC847BS.pdf | 
+@ npn E1B1C2E2B2C1 | two NPN transistors | SOT-363 | Package_TO_SOT_SMD:SOT-363_SC-70-6 | SOT?363* | https://assets.nexperia.com/documents/data-sheet/BC847BS.pdf | sheet=Nexperia_BC847BS_2026 vceo=-~-~45 vcbo=-~-~50 ic=-~-~0.1 hfe=200~-~450@0.002 vcesat=-~-~0.1@0.01;-~-~0.3@0.1 vbesat=-~0.755~-@0.01 vbe=0.58~0.655~0.7@0.002 ft=1e8~-~-@0.01 cob=-~-~1.5e-12@10 pmax=-~-~0.22 rja=-~-~568 tj=-~-~150
 BC847BS
 
-@ pnp E1B1C2E2B2C1 | two PNP transistors | SOT-363 | Package_TO_SOT_SMD:SOT-363_SC-70-6 | SOT?363* | https://assets.nexperia.com/documents/data-sheet/BC856BS.pdf | 
+@ pnp E1B1C2E2B2C1 | two PNP transistors | SOT-363 | Package_TO_SOT_SMD:SOT-363_SC-70-6 | SOT?363* | https://assets.nexperia.com/documents/data-sheet/BC856BS.pdf | sheet=Nexperia_BC856BS_2026 vceo=-~-~65 vcbo=-~-~80 ic=-~-~0.1 hfe=-~270~-@0.00001;200~290~450@0.002 vcesat=-~0.055~0.1@0.01;-~0.2~0.3@0.1 vbesat=-~0.755~0.85@0.01;-~0.9~-@0.1 vbe=0.6~0.65~0.75@0.002;-~-~0.82@0.01 ft=1e8~-~-@0.01 cob=-~2.3e-12~-@10 pmax=-~-~0.2 rja=-~-~625 tj=-~-~150
 BC856BS
 
-@ pnp E1B1C2E2B2C1 | two PNP transistors | SOT-363 | Package_TO_SOT_SMD:SOT-363_SC-70-6 | SOT?363* | https://assets.nexperia.com/documents/data-sheet/BC857BS.pdf | 
+@ pnp E1B1C2E2B2C1 | two PNP transistors | SOT-363 | Package_TO_SOT_SMD:SOT-363_SC-70-6 | SOT?363* | https://assets.nexperia.com/documents/data-sheet/BC857BS.pdf | sheet=Nexperia_BC857BS_2026 vceo=-~-~45 vcbo=-~-~50 ic=-~-~0.1 hfe=200~-~450@0.002 vcesat=-~-~0.1@0.01;-~-~0.4@0.1 vbesat=-~0.755~-@0.01 vbe=0.6~0.655~0.75@0.002 ft=1e8~-~-@0.01 cob=-~-~2.2e-12@10 pmax=-~-~0.2 rja=-~-~568 tj=-~-~150
 BC857BS
 
-@ npn E1B1C2E2B2C1 | two NPN transistors | SOT-363 | Package_TO_SOT_SMD:SOT-363_SC-70-6 | SOT?363* | https://assets.nexperia.com/documents/data-sheet/PMBT2222AYS.pdf | 
+@ npn E1B1C2E2B2C1 | two NPN transistors | SOT-363 | Package_TO_SOT_SMD:SOT-363_SC-70-6 | SOT?363* | https://assets.nexperia.com/documents/data-sheet/PMBT2222AYS.pdf | sheet=Nexperia_PMBT2222AYS_2026 vceo=-~-~40 vcbo=-~-~75 ic=-~-~0.6 hfe=35~-~-@0.0001;50~-~-@0.001;75~-~-@0.01;100~-~300@0.15;40~-~-@0.5 vcesat=-~-~0.3@0.15;-~-~1@0.5 vbesat=0.6~-~1.2@0.15;-~-~2@0.5 ft=3e8~-~-@0.02 cob=-~-~8e-12@10 pmax=-~-~0.25 rja=-~-~500 tj=-~-~150
 PMBT2222AYS
 
-@ npn E1B1C2E2B2C1 | two NPN transistors | SOT-363 | Package_TO_SOT_SMD:SOT-363_SC-70-6 | SOT?363* | https://assets.nexperia.com/documents/data-sheet/PMBT3904YS.pdf | 
+@ npn E1B1C2E2B2C1 | two NPN transistors | SOT-363 | Package_TO_SOT_SMD:SOT-363_SC-70-6 | SOT?363* | https://assets.nexperia.com/documents/data-sheet/PMBT3904YS.pdf | sheet=Nexperia_PMBT3904YS_2026 vceo=-~-~40 vcbo=-~-~60 ic=-~-~0.2 hfe=60~180~-@0.0001;80~180~-@0.001;100~180~300@0.01;60~105~-@0.05;30~50~-@0.1 vcesat=-~0.075~0.2@0.01;-~0.12~0.3@0.05 vbesat=0.65~0.75~0.85@0.01;-~0.85~0.95@0.05 ft=3e8~-~-@0.01 cob=-~-~4e-12@5 pmax=-~-~0.23 rja=-~-~543 tj=-~-~150
 PMBT3904YS
 
-@ pnp E1B1C2E2B2C1 | two PNP transistors | SOT-363 | Package_TO_SOT_SMD:SOT-363_SC-70-6 | SOT?363* | https://assets.nexperia.com/documents/data-sheet/PMBT3906YS.pdf | 
+@ pnp E1B1C2E2B2C1 | two PNP transistors | SOT-363 | Package_TO_SOT_SMD:SOT-363_SC-70-6 | SOT?363* | https://assets.nexperia.com/documents/data-sheet/PMBT3906YS.pdf | sheet=Nexperia_PMBT3906YS_2026 vceo=-~-~40 vcbo=-~-~40 ic=-~-~0.2 hfe=60~180~-@0.0001;80~180~-@0.001;100~180~300@0.01;60~130~-@0.05;30~50~-@0.1 vcesat=-~0.1~0.25@0.01;-~0.165~0.4@0.05 vbesat=-~0.75~0.85@0.01;-~0.85~0.95@0.05 ft=2.5e8~-~-@0.01 cob=-~-~4.5e-12@5 pmax=-~-~0.23 rja=-~-~543 tj=-~-~150
 PMBT3906YS
 
-@ npnpnp E1B1C2E2B2C1 | an NPN and a PNP transistor | SOT-363 | Package_TO_SOT_SMD:SOT-363_SC-70-6 | SOT?363* | https://assets.nexperia.com/documents/data-sheet/PMBT3946YPN.pdf | 
+@ npnpnp E1B1C2E2B2C1 | an NPN and a PNP transistor | SOT-363 | Package_TO_SOT_SMD:SOT-363_SC-70-6 | SOT?363* | https://assets.nexperia.com/documents/data-sheet/PMBT3946YPN.pdf | sheet=Nexperia_PMBT3946YPN_2025 vceo=-~-~40 vcbo=-~-~60 ic=-~-~0.2 hfe=60~180~-@0.0001;80~180~-@0.001;100~180~300@0.01;60~105~-@0.05;30~50~-@0.1 vcesat=-~0.075~0.2@0.01;-~0.12~0.3@0.05 vbesat=0.65~0.75~0.85@0.01;-~0.85~0.95@0.05 ft=3e8~-~-@0.01 cob=-~-~4e-12@5 pmax=-~-~0.23 rja=-~-~543 tj=-~-~150
 PMBT3946YPN
 
-@ pnp E1B1C2E2B2C1 | two PNP transistors | SOT-363 | Package_TO_SOT_SMD:SOT-363_SC-70-6 | SOT?363* | https://assets.nexperia.com/documents/data-sheet/PUMT1.pdf | 
+@ pnp E1B1C2E2B2C1 | two PNP transistors | SOT-363 | Package_TO_SOT_SMD:SOT-363_SC-70-6 | SOT?363* | https://assets.nexperia.com/documents/data-sheet/PUMT1.pdf | sheet=Nexperia_PUMT1_2026 vceo=-~-~40 vcbo=-~-~50 ic=-~-~0.1 hfe=120~-~-@0.001 vcesat=-~-~0.2@0.05 ft=1e8~-~-@0.002 cob=-~-~2.2e-12@12 tj=-~-~150
 PUMT1
 
-@ npn E1B1C2E2B2C1 | two NPN transistors | SOT-363 | Package_TO_SOT_SMD:SOT-363_SC-70-6 | SOT?363* | https://assets.nexperia.com/documents/data-sheet/PUMX1.pdf | 
+@ npn E1B1C2E2B2C1 | two NPN transistors | SOT-363 | Package_TO_SOT_SMD:SOT-363_SC-70-6 | SOT?363* | https://assets.nexperia.com/documents/data-sheet/PUMX1.pdf | sheet=Nexperia_PUMX1_2026 vceo=-~-~40 vcbo=-~-~50 ic=-~-~0.1 hfe=120~-~-@0.001 vcesat=-~-~0.2@0.05 ft=1e8~-~-@0.002 cob=-~-~1.5e-12@12 rja=-~-~416 tj=-~-~150
 PUMX1
 
 @ npn E1B1C2E2B2C1 | two NPN transistors | SOT-363 | Package_TO_SOT_SMD:SOT-363_SC-70-6 | SOT?363* | https://www.onsemi.com/pub/Collateral/FFB5551-D.PDF | 
@@ -593,10 +593,10 @@ Q_PNP_Darlington_BCEC
 @ pnp BCEC | PNP transistor | SOT-223-3 | Package_TO_SOT_SMD:SOT-223-3_TabPin2 | SOT?223* | http://www.onsemi.com/pub_link/Collateral/BCP53T1-D.PDF | 
 BCP53
 
-@ pnp BCEC | PNP transistor | SOT-223-3 | Package_TO_SOT_SMD:SOT-223-3_TabPin2 | SOT?223* | https://assets.nexperia.com/documents/data-sheet/PBSS301PZ.pdf | 
+@ pnp BCEC | PNP transistor | SOT-223-3 | Package_TO_SOT_SMD:SOT-223-3_TabPin2 | SOT?223* | https://assets.nexperia.com/documents/data-sheet/PBSS301PZ.pdf | sheet=NXP_PBSS301PZ_2009 vceo=-~-~12 vcbo=-~-~12 ic=-~-~5.7 hfe=250~400~-@0.5;250~380~-@1;200~335~-@2;150~250~-@4;100~160~-@7 vcesat=-~0.02~0.03@0.5;-~0.04~0.06@1;-~0.08~0.12@2;-~0.13~0.18@4;-~0.17~0.245@5.7 vbesat=-~0.82~0.9@1;-~0.93~1.05@4 vbe=-~0.76~0.85@2 ft=-~1.4e8~-@0.1 cob=-~1.9e-10~2.5e-10@10 pmax=-~-~0.7 rja=-~-~179 tj=-~-~150
 PBSS301PZ
 
-@ npn BCEC | NPN transistor | SOT-223-3 | Package_TO_SOT_SMD:SOT-223-3_TabPin2 | SOT?223* | https://www.nxp.com/docs/en/data-sheet/BCP56_BCX56_BC56PA.pdf | 
+@ npn BCEC | NPN transistor | SOT-223-3 | Package_TO_SOT_SMD:SOT-223-3_TabPin2 | SOT?223* | https://www.nxp.com/docs/en/data-sheet/BCP56_BCX56_BC56PA.pdf | sheet=NXP_BCP56_BCX56_BC56PA_2011 vceo=-~-~80 vcbo=-~-~100 ic=-~-~1 hfe=63~-~-@0.005;63~-~250@0.15;40~-~-@0.5 vcesat=-~-~0.5@0.5 vbe=-~-~1@0.5 ft=1e8~1.8e8~-@0.05 cob=-~6e-12~-@10 pmax=-~-~0.65 rja=-~-~192 tj=-~-~150
 BCP56
 
 @ npn BCEC | NPN transistor | SOT-223-3 | Package_TO_SOT_SMD:SOT-223-3_TabPin2 | SOT?223* | https://www.onsemi.com/pdf/datasheet/pzt3904-d.pdf | 
@@ -608,13 +608,13 @@ PZT3906
 @ npn C2C1E1E2 | two NPN transistors as a current mirror | pins C2 C1 E1 E2 |  |  |  | 
 Q_Dual_NPN_C2C1E1E2
 
-@ npn C2C1E1E2 | two NPN transistors as a current mirror | SOT-143 | Package_TO_SOT_SMD:SOT-143 | SOT?143* | https://assets.nexperia.com/documents/data-sheet/BCV61.pdf | 
+@ npn C2C1E1E2 | two NPN transistors as a current mirror | SOT-143 | Package_TO_SOT_SMD:SOT-143 | SOT?143* | https://assets.nexperia.com/documents/data-sheet/BCV61.pdf | sheet=Nexperia_BCV61_2009 vceo=-~-~30 vcbo=-~-~30 ic=-~-~0.1 hfe=100~-~-@0.0001;110~-~800@0.002 vcesat=-~0.09~0.25@0.01;-~0.2~0.6@0.1 vbesat=-~0.7~-@0.01;-~0.9~-@0.1 vbe=0.58~0.66~0.7@0.002;-~-~0.77@0.01 ft=1e8~-~-@0.01 cob=-~2.5e-12~-@10 tj=-~-~150
 BCV61
 
 @ pnp C2C1E1E2b | two PNP transistors as a current mirror | pins C2 C1 E1 E2 |  |  |  | 
 Q_Dual_PNP_C2C1E1E2
 
-@ pnp C2C1E1E2b | two PNP transistors as a current mirror | SOT-143 | Package_TO_SOT_SMD:SOT-143 | SOT?143* | https://assets.nexperia.com/documents/data-sheet/BCV62.pdf | 
+@ pnp C2C1E1E2b | two PNP transistors as a current mirror | SOT-143 | Package_TO_SOT_SMD:SOT-143 | SOT?143* | https://assets.nexperia.com/documents/data-sheet/BCV62.pdf | sheet=Nexperia_BCV62_2010 vceo=-~-~30 vcbo=-~-~30 ic=-~-~0.1 hfe=100~-~-@0.0001;100~-~800@0.002 vcesat=-~0.075~0.3@0.01;-~0.25~0.65@0.1 vbesat=-~0.7~-@0.01;-~0.85~-@0.1 vbe=0.6~0.65~0.75@0.002;-~-~0.82@0.01 ft=1e8~-~-@0.01 cob=-~4.5e-12~-@10 tj=-~-~150
 BCV62
 
 @ pnp C1B1B2C2E2E1 | two PNP transistors | pins C1 B1 B2 C2 E2 E1 |  |  |  | 
@@ -862,15 +862,15 @@ SSM2220
 @ npn C1B1E1E2B2C2b | two matched NPN transistors | DIP-8 or SO-8 |  | SOIC*8*3.9x4.9mm*P1.27mm* DIP*8*W7.62mm* | https://www.analog.com/media/en/technical-documentation/obsolete-data-sheets/SSM2210.pdf | 
 SSM2210
 
-@ npnd BCEb | NPN Darlington transistor | TO-220-3 | Package_TO_SOT_THT:TO-220-3_Vertical | TO?220* | https://www.onsemi.com/pub/Collateral/TIP120-D.PDF | 
-TIP120
-TIP121
-TIP122
+@ npnd BCEb | NPN Darlington transistor | TO-220-3 | Package_TO_SOT_THT:TO-220-3_Vertical | TO?220* | https://www.onsemi.com/pub/Collateral/TIP120-D.PDF | sheet=CDIL_TIP120_2023 ic=-~-~5 hfe=1000~-~-@0.5;1000~-~-@3 vcesat=-~-~2@3;-~-~4@5 vbe=-~-~2.5@3 cob=-~-~2e-10@10 pmax=-~-~65 rja=-~-~62.5 rjc=-~-~1.92 tj=-~-~150
+TIP120 vceo=-~-~60 vcbo=-~-~60
+TIP121 vceo=-~-~80 vcbo=-~-~80
+TIP122 vceo=-~-~100 vcbo=-~-~100
 
-@ pnpd BCEb | PNP Darlington transistor | TO-220-3 | Package_TO_SOT_THT:TO-220-3_Vertical | TO?220* | https://www.onsemi.com/pub/Collateral/TIP120-D.PDF | 
-TIP125
-TIP126
-TIP127
+@ pnpd BCEb | PNP Darlington transistor | TO-220-3 | Package_TO_SOT_THT:TO-220-3_Vertical | TO?220* | https://www.onsemi.com/pub/Collateral/TIP120-D.PDF | sheet=CDIL_TIP120_2023 ic=-~-~5 hfe=1000~-~-@0.5;1000~-~-@3 vcesat=-~-~2@3;-~-~4@5 vbe=-~-~2.5@3 cob=-~-~3e-10@10 pmax=-~-~65 rja=-~-~62.5 rjc=-~-~1.92 tj=-~-~150
+TIP125 vceo=-~-~60 vcbo=-~-~60
+TIP126 vceo=-~-~80 vcbo=-~-~80
+TIP127 vceo=-~-~100 vcbo=-~-~100
 
 # Four of them, with their common ground beside the first.
 % FOUR = numbers | 1=C1@2.54,5.08d2.54 2=B1@-5.08,0r2.54input 3=E1@2.54,-5.08u2.54 4=SUB@7.62,0l2.54 11=SUB@7.62,0l2.54hidden / 12=E2@2.54,-5.08u2.54 13=B2@-5.08,0r2.54input 14=C2@2.54,5.08d2.54 / 5=E3@2.54,-5.08u2.54 6=B3@-5.08,0r2.54input 7=C3@2.54,5.08d2.54 / 8=C4@2.54,5.08d2.54 9=B4@-5.08,0r2.54input 10=E4@2.54,-5.08u2.54 | $ 0,0; L 4.572,0.889 4.572,-0.889; l 4.572,0 5.08,0 / $ 0,0 / $ 0,0 / $ 0,0

@@ -49,6 +49,11 @@ pub fn symbols() -> Vec<Symbols> {
             symbols: named::read(include_str!("diode.txt")),
         },
         Symbols {
+            name: "Diode_Bridge",
+            description: "Bridge rectifiers by their order numbers",
+            symbols: named::read(include_str!("diode_bridge.txt")),
+        },
+        Symbols {
             name: "Jumper",
             description: "Jumpers of pins and of solder",
             symbols: table::read(include_str!("jumper.txt")),
@@ -64,9 +69,29 @@ pub fn symbols() -> Vec<Symbols> {
             symbols: switch::all(),
         },
         Symbols {
+            name: "Transistor_Array",
+            description: "Several drivers in one case, by their order numbers",
+            symbols: named::read(include_str!("transistor_array.txt")),
+        },
+        Symbols {
             name: "Transistor_BJT",
             description: "Bipolar transistors by their order numbers, with what their data sheets say",
             symbols: named::read(include_str!("transistor_bjt.txt")),
+        },
+        Symbols {
+            name: "Transistor_FET",
+            description: "Field effect transistors by their order numbers, with what their data sheets say",
+            symbols: named::read(include_str!("transistor_fet.txt")),
+        },
+        Symbols {
+            name: "Transistor_IGBT",
+            description: "IGBTs by their order numbers",
+            symbols: named::read(include_str!("transistor_igbt.txt")),
+        },
+        Symbols {
+            name: "Transistor_Power_Module",
+            description: "Bridges of power transistors in one case",
+            symbols: named::read(include_str!("transistor_power_module.txt")),
         },
         Symbols { name: "power", description: "Supplies and grounds", symbols: power::all() },
     ]

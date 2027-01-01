@@ -34,8 +34,8 @@ fn figures_fit_together() {
     let all = all();
     for (name, f) in &all {
         let mut say = |what: String| wrong.push(format!("{name}: {what}"));
-        // The resistors inside a transistor are all that its name says.
-        let by_name = f.keys().all(|k| ["r1", "r2"].contains(&k));
+        // What the name says by itself: the resistors inside a transistor, the volts of a Zener diode.
+        let by_name = f.keys().all(|k| ["r1", "r2", "vz"].contains(&k));
         if f.sheet.is_none() && !by_name || f.way.is_none() {
             say("no sheet or no kind".into());
         }
