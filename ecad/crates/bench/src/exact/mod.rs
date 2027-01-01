@@ -13,6 +13,7 @@ mod mesh;
 mod meter;
 mod path;
 mod sensor;
+mod tell;
 
 pub use sensor::{Sensor, Unit};
 
