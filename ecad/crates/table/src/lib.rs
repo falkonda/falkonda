@@ -40,11 +40,17 @@ pub struct Change {
 
 /// `R1 to R4, R7`: names next to each other are drawn together.
 pub fn short(names: &[String]) -> String {
+    let all = runs(names).into_iter().map(|r| r[1..].last().map_or(r[0].clone(), |last| format!("{} to {last}", r[0])));
+    all.collect::<Vec<_>>().join(", ")
+}
+
+/// Names next to each other: the first and the last of each row, or one that stands alone.
+pub fn runs(names: &[String]) -> Vec<Vec<String>> {
     let split = |n: &str| {
         let letters = n.trim_end_matches(|c: char| c.is_ascii_digit());
         n[letters.len()..].parse::<u32>().ok().map(|k| (letters.to_owned(), k))
     };
-    let mut out: Vec<String> = Vec::new();
+    let mut out = Vec::new();
     let mut i = 0;
     while i < names.len() {
         let mut end = i;
@@ -55,13 +61,13 @@ pub fn short(names: &[String]) -> String {
             end += 1;
         }
         if end - i >= 2 {
-            out.push(format!("{} to {}", names[i], names[end]));
+            out.push(vec![names[i].clone(), names[end].clone()]);
         } else {
-            out.extend(names[i..=end].iter().cloned());
+            out.extend(names[i..=end].iter().map(|n| vec![n.clone()]));
         }
         i = end + 1;
     }
-    out.join(", ")
+    out
 }
 
 fn text(symbol: &Symbol, column: &str) -> String {

@@ -2,9 +2,10 @@
 
 use crate::gist::{Pairs, gist, id};
 use crate::links::{Pin, compare, words};
-use crate::{Change, Did, Kind, Place, sorted, turned};
+use crate::{Change, Did, Kind, Place, as_name, sorted, turned};
 use ecad_board::{Board, Footprint, Layer, NetId, ViaKind, Zone};
 use ecad_geom::{MM, Nm, Pt, format_mm};
+use ecad_say::{Said, say};
 use ecad_schematic::unescape;
 use ecad_sexpr::NodeId;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -16,9 +17,9 @@ fn at(nodes: impl IntoIterator<Item = NodeId>) -> Vec<Place> {
     nodes.into_iter().map(|node| Place { sheet: 0, node }).collect()
 }
 
-pub(crate) fn mm(v: f64) -> String {
+pub(crate) fn mm(v: f64) -> Said {
     let v = v / f64::from(MM);
-    if v >= 10.0 { format!("{v:.1} mm") } else { format!("{} mm", format!("{v:.2}").trim_end_matches('0').trim_end_matches('.')) }
+    Said::measure(if v >= 10.0 { format!("{v:.1} mm") } else { format!("{} mm", format!("{v:.2}").trim_end_matches('0').trim_end_matches('.')) })
 }
 
 /// What is different on the board `new`, seen from `old`.
@@ -60,30 +61,30 @@ fn parts(old: &Board, new: &Board, out: &mut Vec<Change>) -> Vec<(usize, usize)>
     for &(i, j) in &pairs.both {
         let words = part(old, &a[i], new, &b[j]);
         if !words.is_empty() {
-            let change = Change::new(Kind::Parts, Did::Changed, name(&b[j]), words.join(". "));
+            let change = Change::new(Kind::Parts, Did::Changed, Said::name(name(&b[j])), Said::join(words, ". "));
             out.push(change.at(at([a[i].node]), at([b[j].node])));
         }
     }
     let about = |f: &Footprint| {
         let what = f.lib_id.rsplit(':').next().unwrap_or_default();
-        if f.value().is_empty() { what.to_owned() } else { format!("{}, {what}", f.value()) }
+        Said::name(if f.value().is_empty() { what.to_owned() } else { format!("{}, {what}", f.value()) })
     };
     for &i in &pairs.gone {
-        out.push(Change::new(Kind::Parts, Did::Removed, name(&a[i]), about(&a[i])).at(at([a[i].node]), vec![]));
+        out.push(Change::new(Kind::Parts, Did::Removed, Said::name(name(&a[i])), about(&a[i])).at(at([a[i].node]), vec![]));
     }
     for &j in &pairs.new {
-        out.push(Change::new(Kind::Parts, Did::Added, name(&b[j]), about(&b[j])).at(vec![], at([b[j].node])));
+        out.push(Change::new(Kind::Parts, Did::Added, Said::name(name(&b[j])), about(&b[j])).at(vec![], at([b[j].node])));
     }
     pairs.both
 }
 
-fn part(old: &Board, a: &Footprint, new: &Board, b: &Footprint) -> Vec<String> {
-    let mut words = Vec::new();
+fn part(old: &Board, a: &Footprint, new: &Board, b: &Footprint) -> Vec<Said> {
+    let mut words: Vec<Said> = Vec::new();
     if a.reference() != b.reference() {
-        words.push(format!("Was called {}", a.reference()));
+        words.push(say!("Was called {was}", was = Said::name(a.reference().to_owned())));
     }
     if a.lib_id != b.lib_id {
-        words.push(turned("Footprint", &a.lib_id, &b.lib_id));
+        words.push(turned(say!("Footprint"), &a.lib_id, &b.lib_id));
     }
     let fields = |f: &Footprint| -> BTreeMap<String, String> {
         let all = f.texts.iter().filter_map(|t| Some((t.field.clone()?, t.text.clone())));
@@ -94,29 +95,35 @@ fn part(old: &Board, a: &Footprint, new: &Board, b: &Footprint) -> Vec<String> {
         let of = |all: &BTreeMap<String, String>| all.get(n).cloned().unwrap_or_default();
         let (x, y) = (of(&then), of(&now));
         if x != y {
-            words.push(turned(n, &x, &y));
+            words.push(turned(as_name(n), &x, &y));
         }
     }
     let far = a.transform.translate.distance(b.transform.translate);
     if a.side != b.side {
-        words.push(format!("On the {} now", if b.side == Layer::B_CU { "back" } else { "front" }));
+        words.push(if b.side == Layer::B_CU { say!("On the back now") } else { say!("On the front now") });
     }
     if far > STILL {
-        words.push(format!("Moved by {}", mm(far)));
+        words.push(say!("Moved by {far}", far = mm(far)));
     }
     let turn = (b.transform.rotate.0 - a.transform.rotate.0).rem_euclid(360.0);
     let is_turned = turn > 0.01 && turn < 359.99;
     if is_turned && a.side == b.side {
-        let (by, way) = if turn > 180.0 { (360.0 - turn, " clockwise") } else { (turn, "") };
-        let way = if (by - 180.0).abs() < 0.01 { "" } else if way.is_empty() { " counter-clockwise" } else { way };
-        words.push(format!("Turned by {}°{way}", (by * 10.0).round() / 10.0));
+        let by = if turn > 180.0 { 360.0 - turn } else { turn };
+        let angle = Said::measure(format!("{}°", (by * 10.0).round() / 10.0));
+        words.push(if (by - 180.0).abs() < 0.01 {
+            say!("Turned by {angle}")
+        } else if turn > 180.0 {
+            say!("Turned by {angle} clockwise")
+        } else {
+            say!("Turned by {angle} counter-clockwise")
+        });
     }
     if a.locked != b.locked {
-        words.push(if b.locked { "Locked now" } else { "Not locked any more" }.to_owned());
+        words.push(if b.locked { say!("Locked now") } else { say!("Not locked any more") });
     }
     let fitted = |f: &Footprint| !f.has_attribute("dnp");
     if fitted(a) != fitted(b) {
-        words.push(if fitted(b) { "Is fitted now" } else { "Is not fitted any more" }.to_owned());
+        words.push(if fitted(b) { say!("Is fitted now") } else { say!("Is not fitted any more") });
     }
     // Pads count their angle from the board, so this only tells something if the part stands as before.
     if a.lib_id == b.lib_id && a.side == b.side && !is_turned {
@@ -127,7 +134,7 @@ fn part(old: &Board, a: &Footprint, new: &Board, b: &Footprint) -> Vec<String> {
             all
         };
         if pads(old, a) != pads(new, b) {
-            words.push("Its pads are different".to_owned());
+            words.push(say!("Its pads are different"));
         }
         let lines = |board: &Board, f: &Footprint| -> Vec<String> {
             let doc = &board.doc;
@@ -138,7 +145,7 @@ fn part(old: &Board, a: &Footprint, new: &Board, b: &Footprint) -> Vec<String> {
             all
         };
         if lines(old, a) != lines(new, b) {
-            words.push("Its drawing is different".to_owned());
+            words.push(say!("Its drawing is different"));
         }
         let printed = |board: &Board, f: &Footprint| {
             let doc = &board.doc;
@@ -149,7 +156,7 @@ fn part(old: &Board, a: &Footprint, new: &Board, b: &Footprint) -> Vec<String> {
             })
         };
         if printed(old, a) != printed(new, b) {
-            words.push("Its printed name is at another place".to_owned());
+            words.push(say!("Its printed name is at another place"));
         }
     }
     words
@@ -188,12 +195,12 @@ fn connections(old: &Board, new: &Board, pairs: &[(usize, usize)], out: &mut Vec
         let of = |all: &BTreeMap<Pin, String>, net: &String| -> Vec<Pin> {
             all.iter().filter(|(_, n)| *n == net).map(|(p, _)| p.clone()).collect()
         };
-        let change = Change::new(Kind::Connections, Did::Changed, unescape(b), format!("Was called {}", unescape(a)));
+        let change = Change::new(Kind::Connections, Did::Changed, Said::name(unescape(b)), say!("Was called {was}", was = Said::name(unescape(a))));
         out.push(change.at(at(of(&then, a).iter().map(|p| nodes[p].0)), at(of(&now, b).iter().map(|p| nodes[p].1))));
     }
     for (pin, a, b) in &links.moved {
         let part = pin.0.split('\u{0}').next().unwrap_or_default();
-        let change = Change::new(Kind::Connections, Did::Changed, format!("{part}.{}", pin.1), words(a.as_deref(), b.as_deref()));
+        let change = Change::new(Kind::Connections, Did::Changed, Said::name(format!("{part}.{}", pin.1)), words(a.as_deref(), b.as_deref()));
         out.push(change.at(at([nodes[pin].0]), at([nodes[pin].1])));
     }
     // Nets that only tracks and areas have.
@@ -304,17 +311,18 @@ fn tracks(old: &Board, new: &Board, now: &HashMap<String, String>, out: &mut Vec
         if gone.is_empty() && fresh.is_empty() && vias_gone.is_empty() && vias_new.is_empty() {
             continue;
         }
-        let title = if net.is_empty() { "Tracks without a net".to_owned() } else { unescape(&net) };
-        let vias = |n: usize| if n == 1 { "1 via".to_owned() } else { format!("{n} vias") };
+        let title = if net.is_empty() { say!("Tracks without a net") } else { Said::name(unescape(&net)) };
         let copper = |length: f64, n: usize| match (length > 0.0, n) {
-            (true, 0) => format!("{} of track", mm(length)),
-            (true, _) => format!("{} of track, {}", mm(length), vias(n)),
-            (false, _) => vias(n),
+            (true, 0) => say!("{length} of track", length = mm(length)),
+            (true, 1) => say!("{length} of track, 1 via", length = mm(length)),
+            (true, _) => say!("{length} of track, {n} vias", length = mm(length)),
+            (false, 1) => say!("1 via"),
+            (false, _) => say!("{n} vias"),
         };
         let (did, words) = if a.runs.is_empty() && a.vias.is_empty() {
             (Did::Added, copper(b.length, b.vias.len()))
         } else if b.runs.is_empty() && b.vias.is_empty() {
-            (Did::Removed, format!("Had {}", copper(a.length, a.vias.len())))
+            (Did::Removed, say!("Had {copper}", copper = copper(a.length, a.vias.len())))
         } else {
             (Did::Changed, way(&a, &b, &gone, &fresh))
         };
@@ -324,7 +332,7 @@ fn tracks(old: &Board, new: &Board, now: &HashMap<String, String>, out: &mut Vec
 }
 
 /// What is different about the tracks of a net that has some on both sides.
-fn way(a: &Laid, b: &Laid, gone: &[&Run], fresh: &[&Run]) -> String {
+fn way(a: &Laid, b: &Laid, gone: &[&Run], fresh: &[&Run]) -> Said {
     // The same way with another width.
     let line = |r: &&Run| (r.key().0, r.key().2, r.key().3, r.mid);
     let same_way = !gone.is_empty() && gone.iter().map(line).collect::<HashSet<_>>() == fresh.iter().map(line).collect();
@@ -332,25 +340,25 @@ fn way(a: &Laid, b: &Laid, gone: &[&Run], fresh: &[&Run]) -> String {
         let all: BTreeSet<Nm> = all.iter().map(|r| r.width).collect();
         all.into_iter().map(format_mm).collect()
     };
-    let mut words = Vec::new();
+    let mut words: Vec<Said> = Vec::new();
     if same_way {
-        words.push(format!("Width {} → {} mm", widths(gone).join(", "), widths(fresh).join(", ")));
+        words.push(say!("Width {from} → {to} mm", from = Said::measure(widths(gone).join(", ")), to = Said::measure(widths(fresh).join(", "))));
     } else if (a.length - b.length).abs() > 10_000.0 {
-        let what = match (gone.is_empty(), fresh.is_empty()) {
-            (_, true) => "Partly taken out",
-            (true, _) => "Goes on",
-            _ => "Another way",
-        };
-        words.push(format!("{what}, {} → {}", mm(a.length), mm(b.length)));
+        let (from, to) = (mm(a.length), mm(b.length));
+        words.push(match (gone.is_empty(), fresh.is_empty()) {
+            (_, true) => say!("Partly taken out, {from} → {to}"),
+            (true, _) => say!("Goes on, {from} → {to}"),
+            _ => say!("Another way, {from} → {to}"),
+        });
     } else if !gone.is_empty() || !fresh.is_empty() {
-        words.push(format!("Another way, still {}", mm(b.length)));
+        words.push(say!("Another way, still {length}", length = mm(b.length)));
     }
     if a.vias.len() != b.vias.len() {
-        words.push(format!("{} → {} vias", a.vias.len(), b.vias.len()));
+        words.push(say!("{had} → {has} vias", had = a.vias.len(), has = b.vias.len()));
     } else if words.is_empty() {
-        words.push("Other vias".to_owned());
+        words.push(say!("Other vias"));
     }
-    words.join(". ")
+    Said::join(words, ". ")
 }
 
 fn zones(old: &Board, new: &Board, now: &HashMap<String, String>, out: &mut Vec<Change>) {
@@ -365,59 +373,61 @@ fn zones(old: &Board, new: &Board, now: &HashMap<String, String>, out: &mut Vec<
     let title = |board: &Board, z: &Zone| {
         let on: Vec<String> = z.layers.iter().map(|l| l.name()).collect();
         let what = match (&z.keepout, net(board, z.net)) {
-            (Some(_), _) => "Forbidden area".to_owned(),
-            (None, n) if n.is_empty() => "Area without a net".to_owned(),
-            (None, n) => unescape(&n),
+            (Some(_), _) => say!("Forbidden area"),
+            (None, n) if n.is_empty() => say!("Area without a net"),
+            (None, n) => Said::name(unescape(&n)),
         };
-        format!("{what} on {}", if on.len() > 3 { format!("{} layers", on.len()) } else { on.join(", ") })
+        if on.len() > 3 { say!("{what} on {n} layers", n = on.len()) } else { say!("{what} on {layers}", layers = Said::name(on.join(", "))) }
     };
     for &(i, j) in &pairs.both {
         let (x, y) = (&a[i], &b[j]);
-        let mut words = Vec::new();
+        let mut words: Vec<Said> = Vec::new();
         let was = net(old, x.net);
         if now.get(&was).unwrap_or(&was) != &net(new, y.net) {
-            words.push(turned("Net", &unescape(&was), &unescape(&net(new, y.net))));
+            words.push(turned(say!("Net"), &unescape(&was), &unescape(&net(new, y.net))));
         }
         if x.layers != y.layers {
-            words.push("On other layers".to_owned());
+            words.push(say!("On other layers"));
         }
         if shape(x) != shape(y) {
-            words.push("Another outline".to_owned());
+            words.push(say!("Another outline"));
         }
         if x.priority != y.priority {
-            words.push(format!("Rank {} → {}", x.priority, y.priority));
+            words.push(say!("Rank {had} → {has}", had = x.priority, has = y.priority));
         }
         if x.clearance != y.clearance {
-            words.push(format!("Gap {} → {} mm", format_mm(x.clearance), format_mm(y.clearance)));
+            words.push(say!("Gap {from} → {to} mm", from = Said::measure(format_mm(x.clearance)), to = Said::measure(format_mm(y.clearance))));
         }
         let skip = ["net", "net_name", "layer", "layers", "polygon", "filled_polygon", "fill_segments", "priority"];
         if words.is_empty() && gist(&old.doc, x.node, &skip) != gist(&new.doc, y.node, &skip) {
-            words.push("Other settings".to_owned());
+            words.push(say!("Other settings"));
         }
         if !words.is_empty() {
-            out.push(Change::new(Kind::Copper, Did::Changed, title(new, y), words.join(". ")).at(at([x.node]), at([y.node])));
+            out.push(Change::new(Kind::Copper, Did::Changed, title(new, y), Said::join(words, ". ")).at(at([x.node]), at([y.node])));
         }
     }
     for &i in &pairs.gone {
-        out.push(Change::new(Kind::Copper, Did::Removed, title(old, &a[i]), "").at(at([a[i].node]), vec![]));
+        out.push(Change::new(Kind::Copper, Did::Removed, title(old, &a[i]), Said::default()).at(at([a[i].node]), vec![]));
     }
     for &j in &pairs.new {
-        out.push(Change::new(Kind::Copper, Did::Added, title(new, &b[j]), "").at(vec![], at([b[j].node])));
+        out.push(Change::new(Kind::Copper, Did::Added, title(new, &b[j]), Said::default()).at(vec![], at([b[j].node])));
     }
 }
 
 fn build(old: &Board, new: &Board, out: &mut Vec<Change>) {
     let copper = |b: &Board| b.layers.iter().filter(|l| l.layer.is_copper()).count();
-    let mut one = |name: &str, a: String, b: String| {
+    let mut one = |name: Said, a: String, b: String| {
         if a != b {
-            let words = if a.is_empty() || b.is_empty() { turned("", &a, &b).trim().to_owned() } else { format!("{a} → {b}") };
+            let (is_new, is_gone) = (a.is_empty(), b.is_empty());
+            let (a, b) = (Said::name(a), Said::name(b));
+            let words = if is_new { say!("{b}, had none") } else if is_gone { say!("{a} taken out") } else { Said::name(format!("{} → {}", a.english(), b.english())) };
             out.push(Change::new(Kind::Build, Did::Changed, name, words));
         }
     };
-    one("Copper layers", copper(old).to_string(), copper(new).to_string());
-    one("Thickness", format!("{} mm", format_mm(old.thickness)), format!("{} mm", format_mm(new.thickness)));
+    one(say!("Copper layers"), copper(old).to_string(), copper(new).to_string());
+    one(say!("Thickness"), format!("{} mm", format_mm(old.thickness)), format!("{} mm", format_mm(new.thickness)));
     let block = |b: &Board, key: &str| b.title_block.iter().find(|t| t.0 == key).map_or(String::new(), |t| t.1.clone());
-    for (key, name) in [("TITLE", "Title"), ("REVISION", "Revision"), ("ISSUE_DATE", "Date"), ("COMPANY", "Company")] {
+    for (key, name) in [("TITLE", say!("Title")), ("REVISION", say!("Revision")), ("ISSUE_DATE", say!("Date")), ("COMPANY", say!("Company"))] {
         one(name, block(old, key), block(new, key));
     }
     let setup = |b: &Board, inside: Option<&str>| {
@@ -430,10 +440,10 @@ fn build(old: &Board, new: &Board, out: &mut Vec<Change>) {
         Some(gist(&b.doc, node, &["stackup", "pcbplotparams"]))
     };
     if setup(old, Some("stackup")) != setup(new, Some("stackup")) {
-        out.push(Change::new(Kind::Build, Did::Changed, "Build of the layers", "Other sheets, thicknesses or colours"));
+        out.push(Change::new(Kind::Build, Did::Changed, say!("Build of the layers"), say!("Other sheets, thicknesses or colours")));
     }
     if setup(old, None) != setup(new, None) {
-        out.push(Change::new(Kind::Build, Did::Changed, "Mask, paste and origins", "Other settings of the board"));
+        out.push(Change::new(Kind::Build, Did::Changed, say!("Mask, paste and origins"), say!("Other settings of the board")));
     }
 }
 
@@ -442,11 +452,11 @@ fn edge(b: &Board) -> Vec<(String, NodeId)> {
     on_edge.map(|s| (format!("{:?}", s.geometry), s.node)).collect()
 }
 
-fn size(b: &Board) -> Option<String> {
+fn size(b: &Board) -> Option<Said> {
     let all = ecad_shape::closed::board_area(b, 10_000).area.bounds();
     let (w, h) = all.size();
     let of = |v: i64| format!("{:.1}", v as f64 / f64::from(MM)).trim_end_matches(".0").to_owned();
-    (!all.is_empty() && w > 0).then(|| format!("{} × {} mm", of(w), of(h)))
+    (!all.is_empty() && w > 0).then(|| Said::measure(format!("{} × {} mm", of(w), of(h))))
 }
 
 fn drawings(old: &Board, new: &Board, out: &mut Vec<Change>) {
@@ -455,27 +465,27 @@ fn drawings(old: &Board, new: &Board, out: &mut Vec<Change>) {
     let (had, has) = (keys(&a), keys(&b));
     if had != has {
         let words = match (size(old), size(new)) {
-            (Some(x), Some(y)) if x == y => format!("Another shape, still {x}"),
-            (Some(x), Some(y)) => format!("{x} → {y}"),
-            (None, Some(y)) => format!("{y}, had none"),
-            _ => "Taken off".to_owned(),
+            (Some(x), Some(y)) if x == y => say!("Another shape, still {x}"),
+            (Some(x), Some(y)) => say!("{x} → {y}"),
+            (None, Some(y)) => say!("{y}, had none"),
+            _ => say!("Taken off"),
         };
         let gone = a.iter().filter(|e| !has.contains(&e.0)).map(|e| e.1);
         let fresh = b.iter().filter(|e| !had.contains(&e.0)).map(|e| e.1);
-        out.push(Change::new(Kind::Edge, Did::Changed, "Edge", words).at(at(gone), at(fresh)));
+        out.push(Change::new(Kind::Edge, Did::Changed, say!("Edge"), words).at(at(gone), at(fresh)));
     }
     // Texts each by itself, everything else by layer.
     let (x, y) = (&old.texts, &new.texts);
     let mut pairs = Pairs::new(x.len(), y.len());
     pairs.by(|i| id(&old.doc, x[i].node).map(str::to_owned), |j| id(&new.doc, y[j].node).map(str::to_owned));
     pairs.by(|i| Some((x[i].text.clone(), x[i].layer)), |j| Some((y[j].text.clone(), y[j].layer)));
-    let title = |t: &str| format!("“{}”", t.lines().next().unwrap_or_default());
+    let title = |t: &str| Said::name(format!("“{}”", t.lines().next().unwrap_or_default()));
     for &(i, j) in &pairs.both {
         let (s, t) = (&x[i], &y[j]);
         let words = if s.text != t.text {
-            format!("Was {}", title(&s.text))
+            say!("Was {was}", was = title(&s.text))
         } else if gist(&old.doc, s.node, &["render_cache"]) != gist(&new.doc, t.node, &["render_cache"]) {
-            "At another place or in another size".to_owned()
+            say!("At another place or in another size")
         } else {
             continue;
         };
@@ -483,10 +493,10 @@ fn drawings(old: &Board, new: &Board, out: &mut Vec<Change>) {
         out.push(if s.text == t.text && s.layer == t.layer { change.looks() } else { change });
     }
     for &i in &pairs.gone {
-        out.push(Change::new(Kind::Drawings, Did::Removed, title(&x[i].text), x[i].layer.name()).at(at([x[i].node]), vec![]));
+        out.push(Change::new(Kind::Drawings, Did::Removed, title(&x[i].text), Said::name(x[i].layer.name())).at(at([x[i].node]), vec![]));
     }
     for &j in &pairs.new {
-        out.push(Change::new(Kind::Drawings, Did::Added, title(&y[j].text), y[j].layer.name()).at(vec![], at([y[j].node])));
+        out.push(Change::new(Kind::Drawings, Did::Added, title(&y[j].text), Said::name(y[j].layer.name())).at(vec![], at([y[j].node])));
     }
     let others = |b: &Board| -> BTreeMap<String, Vec<(String, NodeId)>> {
         let mut all: BTreeMap<String, Vec<(String, NodeId)>> = BTreeMap::new();
@@ -511,11 +521,11 @@ fn drawings(old: &Board, new: &Board, out: &mut Vec<Change>) {
             continue;
         }
         let words = match (gone.len(), fresh.len()) {
-            (0, n) => format!("{n} new"),
-            (n, 0) => format!("{n} gone"),
-            (g, f) => format!("{f} new, {g} gone"),
+            (0, n) => say!("{n} new"),
+            (n, 0) => say!("{n} gone"),
+            (g, f) => say!("{f} new, {g} gone"),
         };
         let did = if gone.is_empty() { Did::Added } else if fresh.is_empty() { Did::Removed } else { Did::Changed };
-        out.push(Change::new(Kind::Drawings, did, format!("Drawings on {layer}"), words).at(at(gone), at(fresh)));
+        out.push(Change::new(Kind::Drawings, did, say!("Drawings on {layer}", layer = Said::name(layer.clone())), words).at(at(gone), at(fresh)));
     }
 }

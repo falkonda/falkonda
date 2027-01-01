@@ -8,6 +8,7 @@ rust-version.workspace = true
 
 [dependencies]
 ecad-save.workspace = true
+ecad-say.workspace = true
 dunce.workspace = true
 flate2 = "1"
 

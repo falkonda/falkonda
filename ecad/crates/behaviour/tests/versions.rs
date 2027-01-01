@@ -119,7 +119,7 @@ fn half_the_load_halves_current_and_heat() {
     assert!((0.48..0.58).contains(&(after / before)), "{before} and {after}");
     // The voltage stays, so there is no word about it.
     assert!(!all.iter().any(|s| s.unit == "V" && s.short.contains("er")), "{all:#?}");
-    assert!(headline(&all).contains("R1 is "), "{}", headline(&all));
+    assert!(headline(&all).contains("R1 is "), "{}", headline(&all).english());
 
     // The other way round it is the other way round.
     let back = told(&new, &old, false);
@@ -135,7 +135,7 @@ fn a_resistor_sets_the_voltage() {
     let volts = [0.925 * (1.0 + 2.61), 0.925 * (1.0 + 3.16)];
     near(numbers(&all, Kind::Supplies, "VOUT", "higher"), volts, 0.001);
     near(numbers(&all, Kind::Supplies, "VOUT", "more"), volts.map(|v| v / 33.0), 0.005);
-    let words: Vec<String> = all.iter().filter(|s| s.name == "VOUT").map(Shift::words).collect();
+    let words: Vec<String> = all.iter().filter(|s| s.name == "VOUT").map(|s| s.words().into()).collect();
     assert_eq!(words[0], "509 mV higher: 3.85 V, was 3.34 V");
 }
 
@@ -145,7 +145,7 @@ fn a_larger_capacitor_starts_later() {
     // Through 22 ohms, beside which 1 kilohm draws, up to 90 %.
     let time = |farad: f64| 1.0 / (1.0 / 22.0 + 1.0 / 1000.0) * farad * 10f64.ln();
     near(numbers(&all, Kind::Start, "VCC", "later"), [time(100e-6), time(220e-6)], 0.03);
-    assert!(headline(&all).contains("VCC starts "), "{}", headline(&all));
+    assert!(headline(&all).contains("VCC starts "), "{}", headline(&all).english());
     assert!(all.iter().all(|s| s.kind == Kind::Start), "{all:#?}");
 }
 
@@ -193,7 +193,7 @@ fn a_demo_board_blinks_faster_with_another_resistor() {
     let all = told(&old, &new, true);
     // The light says it for the nets, too.
     assert_eq!(told(&old, &new, false).iter().filter(|s| s.kind == Kind::Pace).count(), 1);
-    assert!(headline(&all).starts_with("D1 blinks 54.7 % faster."), "{}", headline(&all));
+    assert!(headline(&all).starts_with("D1 blinks 54.7 % faster."), "{}", headline(&all).english());
     // A 555 charges through both resistors and discharges through the second one.
     let hertz = |r1: f64, r2: f64| 1.0 / (2f64.ln() * (r1 + 2.0 * r2) * 10e-6);
     for name in ["Net-(U1-DISCH)", "D1 (LED)"] {
@@ -213,7 +213,7 @@ fn an_eye_that_shuts_is_worse() {
     };
     let same = ecad_diff::same(&board, &board);
     let turns = |a: &Behaviour, b: &Behaviour| -> Vec<(Turn, String)> {
-        shifts(a, b, &same, false).into_iter().map(|s| (s.turn, s.short)).collect()
+        shifts(a, b, &same, false).into_iter().map(|s| (s.turn, s.short.into())).collect()
     };
     let (good, bad, alike) = (seen(0.31, 0.1), seen(0.295, 0.4), seen(0.312, 0.11));
     let all = |turn, a: &str, b: &str| vec![(turn, a.to_owned()), (turn, b.to_owned())];

@@ -1,6 +1,7 @@
 //! What a person said about the signal models of chip makers, in a file beside the board: `BOARD.ecad_ibis`. It is JSON,
 //! like the project files beside it. What this version does not know in it stays there.
 
+use ecad_say::{Said, say};
 use ecad_ibis::Corner;
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
@@ -41,21 +42,21 @@ impl Choices {
     }
 
     /// Nothing is chosen where there is no such file.
-    pub fn load(board: &Path) -> Result<Choices, String> {
+    pub fn load(board: &Path) -> Result<Choices, Said> {
         let path = Choices::path(board);
         match std::fs::read_to_string(&path) {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Choices::default()),
-            Err(e) => Err(format!("{}: {e}", path.display())),
-            Ok(t) => Choices::parse(&t).map_err(|e| format!("{}: {e}", path.display())),
+            Err(e) => Err(say!("{}: {e}", path.display().to_string())),
+            Ok(t) => Choices::parse(&t).map_err(|e| say!("{}: {e}", path.display().to_string())),
         }
     }
 
-    pub fn parse(text: &str) -> Result<Choices, String> {
-        let not = || "this is no file about signal models".to_owned();
+    pub fn parse(text: &str) -> Result<Choices, Said> {
+        let not = || say!("this is no file about signal models");
         let Value::Object(mut all) = serde_json::from_str(text).map_err(|e| e.to_string())? else { return Err(not()) };
         match all.remove(MARK).and_then(|v| v.as_u64()) {
             None => return Err(not()),
-            Some(v) if v > VERSION => return Err("a newer Falkonda wrote this file".to_owned()),
+            Some(v) if v > VERSION => return Err(say!("a newer Falkonda wrote this file")),
             Some(_) => {}
         }
         let mut out = Choices::default();
@@ -123,9 +124,9 @@ impl Choices {
     }
 
     /// Writes it beside the board, all or nothing. A file that would say nothing goes away.
-    pub fn save(&self, board: &Path) -> Result<(), String> {
+    pub fn save(&self, board: &Path) -> Result<(), Said> {
         let path = Choices::path(board);
-        let said = |e: std::io::Error| format!("{}: {e}", path.display());
+        let said = |e: std::io::Error| say!("{}: {e}", path.display().to_string());
         if *self == Choices::default() {
             return match std::fs::remove_file(&path) {
                 Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(said(e)),
@@ -159,16 +160,16 @@ pub fn word_of(corner: Corner) -> &'static str {
 impl Choices {
     /// Gives a part a file, or one that is known already by its name. A file from elsewhere is only pointed to: from
     /// the folder of the board on, if it lies there.
-    pub fn take(&mut self, board: &Path, part: &str, file: &str, component: &str) -> Result<(), String> {
+    pub fn take(&mut self, board: &Path, part: &str, file: &str, component: &str) -> Result<(), Said> {
         let path = Path::new(file);
         let mut inner = file.to_owned();
         if path.is_file() {
-            let opened = ecad_ibis::open(path).map_err(|e| format!("{file}: {e}"))?;
+            let opened = ecad_ibis::open(path).map_err(|e| say!("{file}: {e}"))?;
             let is_it = |f: &&ecad_ibis::File| component.is_empty() || f.components.iter().any(|c| c.name.eq_ignore_ascii_case(component));
-            let first = opened.files.iter().find(is_it).ok_or(format!("{file}: there is no IBIS file with this chip in it"))?;
+            let first = opened.files.iter().find(is_it).ok_or_else(|| say!("{file}: there is no IBIS file with this chip in it"))?;
             inner.clone_from(&first.name);
             let home = board.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
-            let real = |p: &Path| p.canonicalize().map_err(|e| format!("{}: {e}", p.display()));
+            let real = |p: &Path| p.canonicalize().map_err(|e| say!("{}: {e}", p.display().to_string()));
             let (real, home) = (real(path)?, real(home)?);
             let said = real.strip_prefix(&home).unwrap_or(&real).to_string_lossy().replace('\\', "/");
             if !self.files.contains(&said) {

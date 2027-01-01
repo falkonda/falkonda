@@ -1,5 +1,6 @@
 //! The numbers of two versions side by side, and what is different in words.
 
+use ecad_say::{Said, say};
 use crate::pace::STEADY;
 use crate::{Beat, Behaviour, Least};
 use ecad_bench::{Course, Hot, Note, Rail, Report, Story, Strain, What, amps, three};
@@ -20,16 +21,16 @@ pub enum Kind {
 }
 
 impl Kind {
-    pub fn name(self) -> &'static str {
+    pub fn name(self) -> Said {
         match self {
-            Kind::Troubles => "Mistakes in simulation",
-            Kind::Supplies => "Voltages and currents",
-            Kind::Start => "When it is plugged in",
-            Kind::Pace => "What shines and swings",
-            Kind::Heat => "Heat",
-            Kind::Limits => "What parts bear",
-            Kind::Noise => "Noise on supplies",
-            Kind::Signals => "Fast signals",
+            Kind::Troubles => say!("Mistakes in simulation"),
+            Kind::Supplies => say!("Voltages and currents"),
+            Kind::Start => say!("When it is plugged in"),
+            Kind::Pace => say!("What shines and swings"),
+            Kind::Heat => say!("Heat"),
+            Kind::Limits => say!("What parts bear"),
+            Kind::Noise => say!("Noise on supplies"),
+            Kind::Signals => say!("Fast signals"),
         }
     }
 }
@@ -48,11 +49,11 @@ pub struct Shift {
     pub kind: Kind,
     pub turn: Turn,
     /// A net, a part with its value, or `The board`.
-    pub name: String,
+    pub name: Said,
     /// `8 °C cooler`.
-    pub short: String,
+    pub short: Said,
     /// `52 °C inside at most, was 60 °C`. Empty if `short` has it all.
-    pub more: String,
+    pub more: Said,
     /// The two numbers in volts, amperes, watts, seconds, °C or parts of one, if it is about numbers.
     pub before: Option<f64>,
     pub after: Option<f64>,
@@ -72,13 +73,13 @@ pub struct Shift {
 }
 
 impl Shift {
-    fn new(kind: Kind, name: impl Into<String>, short: impl Into<String>, more: impl Into<String>) -> Shift {
+    fn new(kind: Kind, name: Said, short: Said, more: Said) -> Shift {
         Shift {
             kind,
             turn: Turn::Other,
-            name: name.into(),
-            short: short.into(),
-            more: more.into(),
+            name,
+            short,
+            more,
             before: None,
             after: None,
             unit: "",
@@ -110,8 +111,8 @@ impl Shift {
     }
 
     /// All of it in one line, without the name.
-    pub fn words(&self) -> String {
-        if self.more.is_empty() { self.short.clone() } else { format!("{}: {}", self.short, self.more) }
+    pub fn words(&self) -> Said {
+        if self.more.is_empty() { self.short.clone() } else { say!("{}: {}", self.short, self.more) }
     }
 }
 
@@ -132,15 +133,15 @@ fn is_same(a: f64, b: f64) -> bool {
 }
 
 /// `23.4 mV`.
-fn with(value: f64, unit: &str) -> String {
-    match amps(value) {
+fn with(value: f64, unit: &str) -> Said {
+    Said::measure(match amps(value) {
         zero if zero.starts_with("0 ") => format!("0 {unit}"),
         text => text.replace('A', unit),
-    }
+    })
 }
 
 /// Both numbers in the same unit, with as many digits as it takes to see that they are different.
-fn both(before: f64, after: f64, unit: &str) -> (String, String) {
+fn both(before: f64, after: f64, unit: &str) -> (Said, Said) {
     let most = before.abs().max(after.abs());
     let (factor, prefix) = match most {
         m if m >= 0.9995 => (1.0, ""),
@@ -162,13 +163,13 @@ fn both(before: f64, after: f64, unit: &str) -> (String, String) {
         } else {
             text
         };
-        format!("{text} {prefix}{unit}")
+        Said::measure(format!("{text} {prefix}{unit}"))
     };
     (text(before), text(after))
 }
 
-fn degrees(celsius: f64) -> String {
-    ecad_bench::degrees(celsius).english().replace("about ", "")
+fn degrees(celsius: f64) -> Said {
+    Said::measure(ecad_bench::degrees_short(celsius))
 }
 
 /// The things of both sides that belong together.
@@ -190,16 +191,16 @@ impl Pair<'_> {
         self.nets.get(&old).copied()
     }
 
-    fn part_name(all: &Behaviour, part: u32) -> String {
+    fn part_name(all: &Behaviour, part: u32) -> Said {
         match all.parts.get(part as usize) {
-            Some((name, value)) if value.is_empty() || value == "~" => name.clone(),
-            Some((name, value)) => format!("{name} ({value})"),
-            None => "a part".to_owned(),
+            Some((name, value)) if value.is_empty() || value == "~" => Said::name(name.clone()),
+            Some((name, value)) => Said::name(format!("{name} ({value})")),
+            None => say!("a part"),
         }
     }
 
-    fn net_name(all: &Behaviour, net: NetId) -> String {
-        all.nets.get(net.0 as usize).map_or("a net".to_owned(), |n| ecad_schematic::unescape(n))
+    fn net_name(all: &Behaviour, net: NetId) -> Said {
+        all.nets.get(net.0 as usize).map_or_else(|| say!("a net"), |n| Said::name(ecad_schematic::unescape(n)))
     }
 
     fn at_part(&self, s: Shift, old: u32, new: u32) -> Shift {
@@ -272,24 +273,24 @@ fn troubles(p: &Pair, out: &mut Vec<Shift>) {
     let name = |all: &Behaviour, n: &Note| match (n.part, n.net) {
         (Some(x), _) => Pair::part_name(all, x),
         (_, Some(x)) => Pair::net_name(all, x),
-        _ => "The board".to_owned(),
+        _ => say!("The board"),
     };
     for n in fresh {
-        let s = Shift::new(Kind::Troubles, name(p.new, n), "New", n.text.clone()).turn(Turn::Worse);
+        let s = Shift::new(Kind::Troubles, name(p.new, n), say!("New"), n.text.clone()).turn(Turn::Worse);
         out.push(Shift { part: n.part, net: n.net, ..s });
     }
     for (a, b) in both {
         if a.is_bad != b.is_bad {
             let (short, turn) = match b.is_bad {
-                true => ("Happens in normal use now", Turn::Worse),
-                false => ("Only happens at the most now", Turn::Better),
+                true => (say!("Happens in normal use now"), Turn::Worse),
+                false => (say!("Only happens at the most now"), Turn::Better),
             };
             let s = Shift::new(Kind::Troubles, name(p.new, b), short, b.text.clone()).turn(turn);
             out.push(Shift { part: b.part, net: b.net, was_part: a.part, was_net: a.net, ..s });
         }
     }
     for n in gone {
-        let s = Shift::new(Kind::Troubles, name(p.old, n), "Gone", n.text.clone()).turn(Turn::Better);
+        let s = Shift::new(Kind::Troubles, name(p.old, n), say!("Gone"), n.text.clone()).turn(Turn::Better);
         let (part, net) = (n.part.and_then(|x| p.part(x)), n.net.and_then(|x| p.net(x)));
         out.push(Shift { part, net, was_part: n.part, was_net: n.net, ..s });
     }
@@ -300,8 +301,9 @@ fn supplies(p: &Pair, out: &mut Vec<Shift>) {
     let taken = |r: &Report| r.fed.iter().map(|f| (f.volts * f.amps).abs()).sum::<f64>();
     let (a, b) = (taken(p.a), taken(p.b));
     let (was, is) = both(a, b, "W");
-    let short = format!("takes {} {}", with((b - a).abs(), "W"), if b > a { "more" } else { "less" });
-    let s = Shift::new(Kind::Supplies, "The board", short, format!("{is} when all chips take their most, was {was}"));
+    let far = with((b - a).abs(), "W");
+    let short = if b > a { say!("takes {far} more") } else { say!("takes {far} less") };
+    let s = Shift::new(Kind::Supplies, say!("The board"), short, say!("{is} when all chips take their most, was {was}"));
     out.push(Shift {
         is_guess: p.a.fed.iter().chain(&p.b.fed).any(|f| f.is_guess),
         ..s.numbers(a, b, "W", Least::WATTS)
@@ -313,37 +315,39 @@ fn supplies(p: &Pair, out: &mut Vec<Shift>) {
         let (was, is) = both(a.volts, b.volts, "V");
         let far = with((b.volts - a.volts).abs(), "V");
         // Further from zero, whichever side it is on.
-        let way = if b.volts.abs() > a.volts.abs() { "higher" } else { "lower" };
-        let s = Shift::new(Kind::Supplies, &*name, format!("{far} {way}"), format!("{is}, was {was}"));
+        let short = if b.volts.abs() > a.volts.abs() { say!("{far} higher") } else { say!("{far} lower") };
+        let s = Shift::new(Kind::Supplies, name.clone(), short, say!("{is}, was {was}"));
         out.push(p.at_net(s.numbers(a.volts, b.volts, "V", Least::VOLTS), a.net, b.net));
 
         // One number for both, unless only the most is another one.
         let is_usual = Least::AMPS.times(a.amps, b.amps) >= 1.0;
         let (x, y) = if is_usual { (a.amps, b.amps) } else { (a.most, b.most) };
         let (was, is) = both(x, y, "A");
-        let short = format!("gives {} {}", with((y - x).abs(), "A"), if y > x { "more" } else { "less" });
+        let far = with((y - x).abs(), "A");
+        let short = if y > x { say!("gives {far} more") } else { say!("gives {far} less") };
         let more = match is_usual {
-            true => format!("{is} in normal use, was {was}; {} at most, was {}", with(b.most, "A"), with(a.most, "A")),
-            false => format!("{is} at most, was {was}"),
+            true => say!("{is} in normal use, was {was}; {} at most, was {}", with(b.most, "A"), with(a.most, "A")),
+            false => say!("{is} at most, was {was}"),
         };
-        let s = Shift::new(Kind::Supplies, &*name, short, more);
+        let s = Shift::new(Kind::Supplies, name.clone(), short, more);
         out.push(p.at_net(s.numbers(x, y, "A", Least::AMPS), a.net, b.net));
 
         if let (Some((x, _)), Some((y, part))) = (a.lost, b.lost) {
             let (was, is) = both(x, y, "V");
-            let short = format!("loses {} {} in the copper", with((y - x).abs(), "V"), if y > x { "more" } else { "less" });
-            let to = p.new.parts.get(part as usize).map_or("a part", |n| &n.0);
-            let s = Shift::new(Kind::Supplies, name, short, format!("{is} on the way to {to}, was {was}"));
+            let far = with((y - x).abs(), "V");
+            let short = if y > x { say!("loses {far} more in the copper") } else { say!("loses {far} less in the copper") };
+            let to = p.new.parts.get(part as usize).map_or_else(|| say!("a part"), |n| Said::name(n.0.clone()));
+            let s = Shift::new(Kind::Supplies, name, short, say!("{is} on the way to {to}, was {was}"));
             out.push(p.at_net(s.numbers(x, y, "V", Least::LOST), a.net, b.net));
         }
     }
-    let about = |r: &Rail| format!("{}, {} at most", with(r.volts, "V"), with(r.most, "A"));
+    let about = |r: &Rail| say!("{}, {} at most", with(r.volts, "V"), with(r.most, "A"));
     for r in fresh {
-        let s = Shift::new(Kind::Supplies, Pair::net_name(p.new, r.net), "new supply", about(r));
+        let s = Shift::new(Kind::Supplies, Pair::net_name(p.new, r.net), say!("new supply"), about(r));
         out.push(Shift { net: Some(r.net), ..s });
     }
     for r in gone {
-        let s = Shift::new(Kind::Supplies, Pair::net_name(p.old, r.net), "no supply any more", format!("had {}", about(r)));
+        let s = Shift::new(Kind::Supplies, Pair::net_name(p.old, r.net), say!("no supply any more"), say!("had {}", about(r)));
         out.push(Shift { was_net: Some(r.net), net: p.net(r.net), ..s });
     }
 
@@ -353,9 +357,9 @@ fn supplies(p: &Pair, out: &mut Vec<Shift>) {
     let (pairs, ..) = Pair::paired(&a, &b, |s| p.net(s.net), |s| s.net);
     for (a, b) in pairs {
         let (was, is) = both(a.volts, b.volts, "V");
-        let way = if b.volts > a.volts { "higher" } else { "lower" };
-        let short = format!("{} {way}", with((b.volts - a.volts).abs(), "V"));
-        let s = Shift::new(Kind::Supplies, Pair::net_name(p.new, b.net), short, format!("{is}, was {was}"));
+        let far = with((b.volts - a.volts).abs(), "V");
+        let short = if b.volts > a.volts { say!("{far} higher") } else { say!("{far} lower") };
+        let s = Shift::new(Kind::Supplies, Pair::net_name(p.new, b.net), short, say!("{is}, was {was}"));
         out.push(p.at_net(s.numbers(a.volts, b.volts, "V", Least::VOLTS), a.net, b.net));
     }
 }
@@ -380,10 +384,10 @@ fn start(p: &Pair, out: &mut Vec<Shift>) {
         (None, None) => return,
         (a, _) => {
             let words = match a.is_some() {
-                true => "what happens when it is plugged in can't be worked out any more",
-                false => "what happens when it is plugged in can be worked out now",
+                true => say!("what happens when it is plugged in can't be worked out any more"),
+                false => say!("what happens when it is plugged in can be worked out now"),
             };
-            out.push(Shift::new(Kind::Start, "The board", words, ""));
+            out.push(Shift::new(Kind::Start, say!("The board"), words, Said::default()));
             return;
         }
     };
@@ -393,33 +397,39 @@ fn start(p: &Pair, out: &mut Vec<Shift>) {
         match (up(a, x), up(b, y)) {
             (Some(s), Some(t)) => {
                 let (was, is) = both(s, t, "s");
-                let short = format!("starts {} {}", with((t - s).abs(), "s"), if t > s { "later" } else { "sooner" });
-                let shift = Shift::new(Kind::Start, &*name, short, format!("up after {is}, was {was}"));
+                let far = with((t - s).abs(), "s");
+                let short = if t > s { say!("starts {far} later") } else { say!("starts {far} sooner") };
+                let shift = Shift::new(Kind::Start, name.clone(), short, say!("up after {is}, was {was}"));
                 out.push(p.at_net(shift.numbers(s, t, "s", Least::SECONDS), x.net, y.net));
             }
             (None, None) => {}
             // That it never does is a mistake with a line of its own.
             (Some(s), None) => {
-                let shift = Shift::new(Kind::Start, &*name, "doesn't start any more", format!("was up after {}", with(s, "s")));
+                let shift = Shift::new(Kind::Start, name.clone(), say!("doesn't start any more"), say!("was up after {}", with(s, "s")));
                 out.push(p.at_net(shift.turn(Turn::Worse), x.net, y.net));
             }
             (None, Some(t)) => {
-                let shift = Shift::new(Kind::Start, &*name, "starts now", format!("up after {}, never did before", with(t, "s")));
+                let shift = Shift::new(Kind::Start, name.clone(), say!("starts now"), say!("up after {}, never did before", with(t, "s")));
                 out.push(p.at_net(shift.turn(Turn::Better), x.net, y.net));
             }
         }
         // How far it goes past where it rests, and how far it falls, whatever it rests at.
         let past = |c: &Course| (c.peak.abs() - c.rest.abs()).max(0.0);
         let falls = |c: &Course| if c.dip.is_finite() { (c.rest.abs() - c.dip.abs()).max(0.0) } else { 0.0 };
-        for (get, value, more, less, from) in [
-            (past as fn(&Course) -> f64, (|c| c.peak) as fn(&Course) -> f64, "jumps {} higher", "jumps {} less high", "up to"),
-            (falls, |c| c.dip, "falls {} further when all chips take their most", "falls {} less when all chips take their most", "down to"),
-        ] {
+        let value: [fn(&Course) -> f64; 2] = [|c| c.peak, |c| c.dip];
+        for (is_dip, get) in [(false, past as fn(&Course) -> f64), (true, falls)] {
+            let value = value[usize::from(is_dip)];
             let (s, t) = (get(x), get(y));
             let (was, is) = both(value(x), value(y), "V");
             let least = Least { by: Least::PEAK.by.max(Least::PEAK.share * y.rest.abs()), share: 0.0 };
-            let short = if t > s { more } else { less }.replace("{}", &with((t - s).abs(), "V"));
-            let shift = Shift::new(Kind::Start, &*name, short, format!("{from} {is}, was {was}"));
+            let far = with((t - s).abs(), "V");
+            let (short, more) = match (is_dip, t > s) {
+                (false, true) => (say!("jumps {far} higher"), say!("up to {is}, was {was}")),
+                (false, false) => (say!("jumps {far} less high"), say!("up to {is}, was {was}")),
+                (true, true) => (say!("falls {far} further when all chips take their most"), say!("down to {is}, was {was}")),
+                (true, false) => (say!("falls {far} less when all chips take their most"), say!("down to {is}, was {was}")),
+            };
+            let shift = Shift::new(Kind::Start, name.clone(), short, more);
             let shift = shift.numbers(s, t, "V", least);
             out.push(p.at_net(Shift { before: Some(value(x)), after: Some(value(y)), ..shift }, x.net, y.net));
         }
@@ -428,8 +438,8 @@ fn start(p: &Pair, out: &mut Vec<Shift>) {
     for (x, y) in pairs {
         let (was, is) = both(x.peak, y.peak, "A");
         let far = with((y.peak - x.peak).abs(), "A");
-        let short = format!("takes {far} {} at first", if y.peak > x.peak { "more" } else { "less" });
-        let shift = Shift::new(Kind::Start, Pair::net_name(p.new, y.net), short, format!("up to {is}, was {was}"));
+        let short = if y.peak > x.peak { say!("takes {far} more at first") } else { say!("takes {far} less at first") };
+        let shift = Shift::new(Kind::Start, Pair::net_name(p.new, y.net), short, say!("up to {is}, was {was}"));
         out.push(p.at_net(shift.numbers(x.peak, y.peak, "A", Least::RUSH), x.net, y.net));
     }
 }
@@ -439,47 +449,49 @@ fn pace(p: &Pair, all: bool, out: &mut Vec<Shift>) {
         (Ok(a), Ok(b)) => (a, b),
         (Err(_), Err(_)) => return,
         (_, new) => {
-            let is = if new.is_ok() { "can be worked out now" } else { "can't be worked out any more" };
-            out.push(Shift::new(Kind::Pace, "The board", format!("what shines and swings {is}"), ""));
+            let is = if new.is_ok() { say!("what shines and swings can be worked out now") } else { say!("what shines and swings can't be worked out any more") };
+            out.push(Shift::new(Kind::Pace, say!("The board"), is, Said::default()));
             return;
         }
     };
     // As often as an eye can count, or in hertz.
     let often = |hertz: f64| match hertz {
-        h if h < STEADY && (three(h) == "1") => "once a second".to_owned(),
-        h if h < STEADY => format!("{} times a second", three(h)),
+        h if h < STEADY && (three(h) == "1") => say!("once a second"),
+        h if h < STEADY => say!("{} times a second", three(h)),
         h => with(h, "Hz"),
     };
-    let faster = |a: f64, b: f64| format!("{} % {}", three(100.0 * (b / a - 1.0).abs()), if b > a { "faster" } else { "slower" });
+    let change = |a: f64, b: f64| three(100.0 * (b / a - 1.0).abs());
     let mut blinks = Vec::new();
     let (pairs, gone, fresh) = Pair::paired(&a.shines, &b.shines, |s| p.part(s.part), |s| s.part);
     for (x, y) in pairs {
         let name = Pair::part_name(p.new, y.part);
         let (was, is) = both(x.amps, y.amps, "A");
-        let short = if y.amps > x.amps { "shines brighter" } else { "shines weaker" };
-        let shift = Shift::new(Kind::Pace, &*name, short, format!("{is} through it, was {was}"));
+        let short = if y.amps > x.amps { say!("shines brighter") } else { say!("shines weaker") };
+        let shift = Shift::new(Kind::Pace, name.clone(), short, say!("{is} through it, was {was}"));
         out.push(p.at_part(shift.numbers(x.amps, y.amps, "A", Least::LIGHT), x.part, y.part));
         let shift = match (x.blinks, y.blinks) {
             (Some(s), Some(t)) => {
                 blinks.push((s, t));
-                let more = format!("{}, was {}", often(t), often(s));
-                Shift::new(Kind::Pace, name, format!("blinks {}", faster(s, t)), more).numbers(s, t, "Hz", Least::HERTZ)
+                let more = say!("{}, was {}", often(t), often(s));
+                let far = change(s, t);
+                let short = if t > s { say!("blinks {far} % faster") } else { say!("blinks {far} % slower") };
+                Shift::new(Kind::Pace, name, short, more).numbers(s, t, "Hz", Least::HERTZ)
             }
-            (None, Some(t)) => Shift::new(Kind::Pace, name, "blinks now", often(t)),
-            (Some(s), None) => Shift::new(Kind::Pace, name, "doesn't blink any more", format!("was {}", often(s))),
+            (None, Some(t)) => Shift::new(Kind::Pace, name, say!("blinks now"), often(t)),
+            (Some(s), None) => Shift::new(Kind::Pace, name, say!("doesn't blink any more"), say!("was {}", often(s))),
             (None, None) => continue,
         };
         out.push(p.at_part(shift, x.part, y.part));
     }
     for s in fresh {
-        let shift = Shift::new(Kind::Pace, Pair::part_name(p.new, s.part), "shines now", format!("{} through it", with(s.amps, "A")));
+        let shift = Shift::new(Kind::Pace, Pair::part_name(p.new, s.part), say!("shines now"), say!("{} through it", with(s.amps, "A")));
         let was_part = p.parts.iter().find(|x| *x.1 == s.part).map(|x| *x.0);
         out.push(Shift { part: Some(s.part), was_part, ..shift });
     }
     for s in gone {
         let part = p.part(s.part);
-        let short = if part.is_some() { "stays dark now" } else { "is gone" };
-        let shift = Shift::new(Kind::Pace, Pair::part_name(p.old, s.part), short, format!("had {}", with(s.amps, "A")));
+        let short = if part.is_some() { say!("stays dark now") } else { say!("is gone") };
+        let shift = Shift::new(Kind::Pace, Pair::part_name(p.old, s.part), short, say!("had {}", with(s.amps, "A")));
         out.push(Shift { part, was_part: Some(s.part), ..shift });
     }
 
@@ -495,33 +507,35 @@ fn pace(p: &Pair, all: bool, out: &mut Vec<Shift>) {
         let (x, y) = rest.remove(0);
         let before = rest.len();
         rest.retain(|(s, t)| !(is_like(s.hertz, x.hertz) && is_like(t.hertz, y.hertz)));
-        let others = beside(before - rest.len());
-        let more = format!("{}{others}, was {}", often(y.hertz), often(x.hertz));
-        let shift = Shift::new(Kind::Pace, Pair::net_name(p.new, y.net), format!("swings {}", faster(x.hertz, y.hertz)), more);
+        let (is, was) = (beside(often(y.hertz), before - rest.len()), often(x.hertz));
+        let far = change(x.hertz, y.hertz);
+        let short = if y.hertz > x.hertz { say!("swings {far} % faster") } else { say!("swings {far} % slower") };
+        let shift = Shift::new(Kind::Pace, Pair::net_name(p.new, y.net), short, say!("{is}, was {was}"));
         out.push(p.at_net(shift.numbers(x.hertz, y.hertz, "Hz", Least::HERTZ), x.net, y.net));
     }
-    for (list, all, short, was) in [(fresh, p.new, "swings now", ""), (gone, p.old, "doesn't swing any more", "was ")] {
+    for (list, all) in [(fresh, p.new), (gone, p.old)] {
         let mut rest = list;
         rest.sort_by(|a, b| wide(b).total_cmp(&wide(a)));
         while !rest.is_empty() {
             let x = rest.remove(0);
             let before = rest.len();
             rest.retain(|s| !is_like(s.hertz, x.hertz));
-            let more = format!("{was}{}{}", often(x.hertz), beside(before - rest.len()));
-            let shift = Shift::new(Kind::Pace, Pair::net_name(all, x.net), short, more);
+            let often = beside(often(x.hertz), before - rest.len());
             let is_new = std::ptr::eq(all, p.new);
+            let (short, more) = if is_new { (say!("swings now"), often) } else { (say!("doesn't swing any more"), say!("was {often}")) };
+            let shift = Shift::new(Kind::Pace, Pair::net_name(all, x.net), short, more);
             let net = if is_new { Some(x.net) } else { p.net(x.net) };
             out.push(Shift { net, was_net: (!is_new).then_some(x.net), ..shift });
         }
     }
 }
 
-/// `, and 3 other nets with it`.
-fn beside(count: usize) -> String {
+/// `1 kHz, and 3 other nets with it`.
+fn beside(often: Said, count: usize) -> Said {
     match count {
-        0 => String::new(),
-        1 => ", and another net with it".to_owned(),
-        n => format!(", and {n} other nets with it"),
+        0 => often,
+        1 => say!("{often}, and another net with it"),
+        n => say!("{often}, and {n} other nets with it"),
     }
 }
 
@@ -531,17 +545,17 @@ fn heat(p: &Pair, all: bool, out: &mut Vec<Shift>) {
     let mut beside: Vec<(Shift, f64)> = Vec::new();
     for (x, y) in pairs {
         let far = y.celsius - x.celsius;
-        let way = if far > 0.0 { "warmer" } else { "cooler" };
         let digits = usize::from(far.abs() < 9.5 && (far - far.round()).abs() > 0.05 && far.abs() < 3.0);
-        let mut more = format!("{} inside at most, was {}", degrees(y.celsius), degrees(x.celsius));
+        let mut more = say!("{} inside at most, was {}", degrees(y.celsius), degrees(x.celsius));
         let is_own = Least::WATTS.times(x.most, y.most) >= 1.0;
         if is_own {
             let (was, is) = both(x.most, y.most, "W");
-            more += &format!(". It makes {is} of heat, was {was}");
+            more = more.then(say!("It makes {is} of heat, was {was}"), ". ");
         }
         let rise = (x.celsius - around.0).max(y.celsius - around.1);
         let least = Least { by: Least::CELSIUS.by.max(Least::CELSIUS.share * rise), share: 0.0 };
-        let short = format!("{:.digits$} °C {way}", far.abs());
+        let by = Said::measure(format!("{:.digits$} °C", far.abs()));
+        let short = if far > 0.0 { say!("{by} warmer") } else { say!("{by} cooler") };
         let shift = Shift::new(Kind::Heat, Pair::part_name(p.new, y.part), short, more);
         // What burns has no temperature that means anything.
         let is_real = ecad_bench::degrees(x.celsius) != ecad_bench::degrees(y.celsius) || far.abs() < 1.0;
@@ -560,11 +574,12 @@ fn heat(p: &Pair, all: bool, out: &mut Vec<Shift>) {
                 out.push(only.clone());
                 continue;
             }
-            let way = if is_up { "warmer" } else { "cooler" };
             let (low, high) = (format!("{:.0}", far(least)), format!("{:.0}", far(most)));
-            let range = if low == high { high } else { format!("{low} to {high}") };
-            let more = "They make as much heat as before, so it is the board around them".to_owned();
-            let shift = Shift::new(Kind::Heat, format!("{} more parts", own.len()), format!("{range} °C {way}"), more);
+            let high_degrees = Said::measure(format!("{high} °C"));
+            let by = if low == high { high_degrees } else { say!("{low} to {high}", low = Said::measure(low), high = high_degrees) };
+            let short = if is_up { say!("{by} warmer") } else { say!("{by} cooler") };
+            let more = say!("They make as much heat as before, so it is the board around them");
+            let shift = Shift::new(Kind::Heat, say!("{} more parts", own.len()), short, more);
             let (part, was_part) = (most.0.part, most.0.was_part);
             out.push(Shift { part, was_part, weight: most.0.weight, before: most.0.before, after: most.0.after, unit: "°C", ..shift });
         }
@@ -574,14 +589,14 @@ fn heat(p: &Pair, all: bool, out: &mut Vec<Shift>) {
     for h in fresh.into_iter().filter(|h| h.celsius > around.1 + WARM) {
         // One that was there and made no heat is no new part.
         let was = p.parts.iter().find(|x| *x.1 == h.part).map(|x| *x.0);
-        let short = if was.is_some() { "gets warm now" } else { "new, and gets warm" };
-        let more = format!("{} inside at most, with {}", degrees(h.celsius), with(h.most, "W"));
+        let short = if was.is_some() { say!("gets warm now") } else { say!("new, and gets warm") };
+        let more = say!("{} inside at most, with {}", degrees(h.celsius), with(h.most, "W"));
         out.push(Shift { part: Some(h.part), was_part: was, ..Shift::new(Kind::Heat, Pair::part_name(p.new, h.part), short, more) });
     }
     for h in gone.into_iter().filter(|h| h.celsius > around.0 + WARM) {
         let is = p.part(h.part);
-        let short = if is.is_some() { "makes no heat any more" } else { "is gone" };
-        let more = format!("had {} inside at most, with {}", degrees(h.celsius), with(h.most, "W"));
+        let short = if is.is_some() { say!("makes no heat any more") } else { say!("is gone") };
+        let more = say!("had {} inside at most, with {}", degrees(h.celsius), with(h.most, "W"));
         out.push(Shift { part: is, was_part: Some(h.part), ..Shift::new(Kind::Heat, Pair::part_name(p.old, h.part), short, more) });
     }
 }
@@ -605,8 +620,8 @@ fn limits(p: &Pair, out: &mut Vec<Shift>) {
         if !s.is_finite() || !t.is_finite() || s.max(t) < NEAR {
             continue;
         }
-        let short = if t > s { "closer to its limit" } else { "further from its limit" };
-        let more = format!("{} {}, was {}", y.shown().english(), y.about().english(), x.shown().english());
+        let short = if t > s { say!("closer to its limit") } else { say!("further from its limit") };
+        let more = say!("{} {}, was {}", y.shown(), y.about(), x.shown());
         let shift = Shift::new(Kind::Limits, Pair::part_name(p.new, y.part), short, more);
         out.push(p.at_part(shift.numbers(s, t, "", Least { by: NEARER, share: 0.0 }), x.part, y.part));
     }
@@ -619,8 +634,9 @@ fn noise(p: &Pair, out: &mut Vec<Shift>) {
     for (x, y) in pairs {
         let (s, t) = (x.volts(), y.volts());
         let (was, is) = both(s, t, "V");
-        let short = format!("shakes its supply by {} {}", with((t - s).abs(), "V"), if t > s { "more" } else { "less" });
-        let more = format!("{is} on {}, was {was}", Pair::net_name(p.new, y.net));
+        let far = with((t - s).abs(), "V");
+        let short = if t > s { say!("shakes its supply by {far} more") } else { say!("shakes its supply by {far} less") };
+        let more = say!("{is} on {}, was {was}", Pair::net_name(p.new, y.net));
         let shift = Shift::new(Kind::Noise, Pair::part_name(p.new, y.part), short, more);
         let shift = p.at_part(shift.numbers(s, t, "V", Least::NOISE), x.part, y.part);
         out.push(Shift { net: Some(y.net), was_net: Some(x.net), is_guess: shift.is_guess || x.is_guess || y.is_guess, ..shift });
@@ -638,9 +654,9 @@ fn noise(p: &Pair, out: &mut Vec<Shift>) {
     for ((n, x), (m, y)) in pairs {
         let (was, is) = both(x.volts, y.volts, "V");
         let far = with((y.volts - x.volts).abs(), "V");
-        let short = format!("ripple {far} {}", if y.volts > x.volts { "larger" } else { "smaller" });
-        let side = if y.is_input { "input" } else { "output" };
-        let more = format!("{is} at its {side} {}, was {was}", Pair::net_name(p.new, *m));
+        let short = if y.volts > x.volts { say!("ripple {far} larger") } else { say!("ripple {far} smaller") };
+        let net = Pair::net_name(p.new, *m);
+        let more = if y.is_input { say!("{is} at its input {net}, was {was}") } else { say!("{is} at its output {net}, was {was}") };
         let shift = Shift::new(Kind::Noise, Pair::part_name(p.new, y.part), short, more);
         let shift = p.at_part(shift.numbers(x.volts, y.volts, "V", Least::NOISE), x.part, y.part);
         out.push(Shift { net: Some(*m), was_net: Some(*n), is_guess: shift.is_guess || x.is_guess || y.is_guess, ..shift });
@@ -659,14 +675,16 @@ fn signals(p: &Behaviours, out: &mut Vec<Shift>) {
         let open = |w: &crate::Way| w.limit.map(|l| w.height >= l);
         let (was, is) = both(x.height, y.height, "V");
         let far = with((y.height - x.height).abs(), "V");
-        let mut more = format!("{is} arrive at {}, was {was}", part(p.new, y.to));
-        if let Some(l) = y.limit {
-            more += &format!(", {} are needed", with(l, "V"));
-        }
+        let to = part(p.new, y.to);
+        let more = match y.limit {
+            Some(l) => say!("{is} arrive at {to}, was {was}, {} are needed", with(l, "V")),
+            None => say!("{is} arrive at {to}, was {was}"),
+        };
         let (short, turn) = match (open(x), open(y)) {
-            (Some(true), Some(false)) => ("not enough arrives any more".to_owned(), Turn::Worse),
-            (Some(false), Some(true)) => ("enough arrives now".to_owned(), Turn::Better),
-            _ => (format!("{far} {} arrives", if y.height > x.height { "more" } else { "less" }), Turn::Other),
+            (Some(true), Some(false)) => (say!("not enough arrives any more"), Turn::Worse),
+            (Some(false), Some(true)) => (say!("enough arrives now"), Turn::Better),
+            _ if y.height > x.height => (say!("{far} more arrives"), Turn::Other),
+            _ => (say!("{far} less arrives"), Turn::Other),
         };
         let name = Pair::net_name(p.new, y.net);
         let shift = Shift::new(Kind::Signals, name, short, more).numbers(x.height, y.height, "V", Least::EYE).turn(turn);
@@ -681,11 +699,12 @@ fn signals(p: &Behaviours, out: &mut Vec<Shift>) {
             _ => Turn::Other,
         };
         let short = match turn {
-            Turn::Worse => "rings now".to_owned(),
-            Turn::Better => "doesn't ring any more".to_owned(),
-            Turn::Other => format!("goes {:.0} % {} past its end", far.abs(), if far > 0.0 { "further" } else { "less far" }),
+            Turn::Worse => say!("rings now"),
+            Turn::Better => say!("doesn't ring any more"),
+            Turn::Other if far > 0.0 => say!("goes {far:.0} % further past its end"),
+            Turn::Other => say!("goes {:.0} % less far past its end", -far),
         };
-        let more = format!("{:.0} % of the step too far at {}, was {:.0} %", 100.0 * y.over, part(p.new, y.to), 100.0 * x.over);
+        let more = say!("{:.0} % of the step too far at {}, was {:.0} %", 100.0 * y.over, part(p.new, y.to), 100.0 * x.over);
         let shift = Shift::new(Kind::Signals, Pair::net_name(p.new, y.net), short, more);
         let shift = shift.numbers(x.over, y.over, "", Least::OVER).turn(turn);
         out.push(Shift { net: Some(y.net), was_net: Some(x.net), is_little: shift.is_little && turn == Turn::Other, ..shift });
@@ -725,11 +744,11 @@ pub fn shifts(old: &Behaviour, new: &Behaviour, same: &Same, all: bool) -> Vec<S
         }
         (Err(_), Err(_)) => {}
         (Ok(_), Err(why)) => {
-            out.push(Shift::new(Kind::Troubles, "The board", "can't be powered up any more", why.clone()).turn(Turn::Worse));
+            out.push(Shift::new(Kind::Troubles, say!("The board"), say!("can't be powered up any more"), why.clone()).turn(Turn::Worse));
         }
         (Err(why), Ok(_)) => {
-            let more = format!("before: {why}");
-            out.push(Shift::new(Kind::Troubles, "The board", "can be powered up now", more).turn(Turn::Better));
+            let more = say!("before: {why}");
+            out.push(Shift::new(Kind::Troubles, say!("The board"), say!("can be powered up now"), more).turn(Turn::Better));
         }
     }
     let is_other = |s: &Shift| match (s.before, s.after) {
@@ -747,45 +766,46 @@ pub fn shifts(old: &Behaviour, new: &Behaviour, same: &Same, all: bool) -> Vec<S
 }
 
 /// The whole in a line or two: `1 new mistake. U1 is 8 °C cooler. +3V3 starts 2 ms later.`
-pub fn headline(all: &[Shift]) -> String {
+pub fn headline(all: &[Shift]) -> Said {
     let shown: Vec<&Shift> = all.iter().filter(|s| !s.is_little).collect();
     if shown.is_empty() {
-        return "Does the same as before.".to_owned();
+        return say!("Does the same as before.");
     }
-    let mut out: Vec<String> = Vec::new();
+    let mut out: Vec<Said> = Vec::new();
     let count = |turn: Turn| shown.iter().filter(|s| s.kind == Kind::Troubles && s.turn == turn).count();
-    let words = |n: usize| if n == 1 { "mistake" } else { "mistakes" };
     let (new, gone) = (count(Turn::Worse), count(Turn::Better));
     match (new, gone) {
         (0, 0) => {}
-        (n, 0) => out.push(format!("{n} new {} in simulation.", words(n))),
-        (0, n) => out.push(format!("{n} {} less in simulation.", words(n))),
-        (n, m) => out.push(format!("{n} new {} in simulation, {m} gone.", words(n))),
+        (1, 0) => out.push(say!("1 new mistake in simulation.")),
+        (n, 0) => out.push(say!("{n} new mistakes in simulation.")),
+        (0, 1) => out.push(say!("1 mistake less in simulation.")),
+        (0, n) => out.push(say!("{n} mistakes less in simulation.")),
+        (1, m) => out.push(say!("1 new mistake in simulation, {m} gone.")),
+        (n, m) => out.push(say!("{n} new mistakes in simulation, {m} gone.")),
     }
-    let mut said = out.len();
-    let mut last = "";
-    for kind in [Kind::Pace, Kind::Heat, Kind::Start, Kind::Supplies, Kind::Signals, Kind::Noise] {
-        if said == 3 {
-            break;
-        }
+    // What is said of whom.
+    let mut about: Vec<(Said, Said)> = Vec::new();
+    let most = 3 - out.len();
+    let kinds = [Kind::Pace, Kind::Heat, Kind::Start, Kind::Supplies, Kind::Signals, Kind::Noise];
+    for s in kinds.into_iter().filter_map(|kind| shown.iter().find(|s| s.kind == kind)).take(most) {
         // Without its value, as one says it.
-        let Some(s) = shown.iter().find(|s| s.kind == kind) else { continue };
-        let name = s.name.split(" (").next().unwrap_or_default();
-        let starts_with_number = s.short.starts_with(|c: char| c.is_ascii_digit());
-        let is = match () {
-            () if !starts_with_number => "",
-            () if name.ends_with(" more parts") => "are ",
-            () => "is ",
+        let name = match s.name.english().split_once(" (") {
+            Some((name, _)) => Said::name(name.to_owned()),
+            None => s.name.clone(),
         };
-        said += 1;
-        match out.last_mut().filter(|_| last == name) {
-            Some(line) => *line = format!("{} and {is}{}.", line.trim_end_matches('.'), s.short),
-            None => out.push(format!("{name} {is}{}.", s.short)),
+        let what = match s.short.english().starts_with(|c: char| c.is_ascii_digit()) {
+            false => s.short.clone(),
+            true if name.ends_with(" more parts") => say!("are {}", s.short),
+            true => say!("is {}", s.short),
+        };
+        match about.last_mut().filter(|a| a.0 == name) {
+            Some((_, before)) => *before = say!("{} and {what}", &*before),
+            None => about.push((name, what)),
         }
-        last = name;
     }
+    out.extend(about.into_iter().map(|(name, what)| say!("{name} {what}.")));
     if out.is_empty() {
-        out.push(format!("{} {}.", three(shown.len() as f64), if shown.len() == 1 { "difference" } else { "differences" }));
+        out.push(if shown.len() == 1 { say!("1 difference.") } else { say!("{} differences.", three(shown.len() as f64)) });
     }
-    out.join(" ")
+    Said::join(out, " ")
 }

@@ -5,6 +5,7 @@ use ecad_board::Board;
 use ecad_geom::{MM, Nm, Pt, Rect};
 use ecad_gerber::compare::{Difference, FINE, compare, of_board};
 use ecad_gerber::set::Set;
+use ecad_say::{Said, say};
 use ecad_poly::{PolySet, Polygon};
 use std::fmt::Write;
 
@@ -26,7 +27,7 @@ pub struct Beside {
     pub changes: Vec<Change>,
 }
 
-fn line(changes: &mut Vec<Change>, kind: Kind, name: String, both: [&[Polygon]; 2], words: String) -> usize {
+fn line(changes: &mut Vec<Change>, kind: Kind, name: Said, both: [&[Polygon]; 2], words: Said) -> usize {
     let did = match both {
         [_, []] => Did::Added,
         [[], _] => Did::Removed,
@@ -37,7 +38,7 @@ fn line(changes: &mut Vec<Change>, kind: Kind, name: String, both: [&[Polygon]; 
 }
 
 /// Compares what would be made of a board with files.
-pub fn beside(board: &Board, name: &str, files: &Set) -> Result<Beside, String> {
+pub fn beside(board: &Board, name: &str, files: &Set) -> Result<Beside, Said> {
     let home = ecad_fab::origin(board);
     let own = of_board(board, name);
     let mut changes = Vec::new();
@@ -56,22 +57,24 @@ pub fn beside(board: &Board, name: &str, files: &Set) -> Result<Beside, String> 
         };
         if d.missing != [false; 2] {
             let (did, words) = match d.missing {
-                [true, _] => (Did::Removed, "Only the files have this layer"),
-                _ => (Did::Added, "There is no file for this layer"),
+                [true, _] => (Did::Removed, say!("Only the files have this layer")),
+                _ => (Did::Added, say!("There is no file for this layer")),
             };
-            changes.push(Change::new(kind, did, d.name.clone(), words));
+            changes.push(Change::new(kind, did, Said::name(d.name.clone()), words));
             continue;
         }
         for (name, both) in places(d, home) {
             let words = if d.layer.is_none() {
                 match [both[0].len(), both[1].len()] {
-                    [_, 0] => "The files don't have this hole".to_owned(),
-                    [0, _] => "Only the files have this hole".to_owned(),
-                    _ => "Another size or place in the files".to_owned(),
+                    [_, 0] => say!("The files don't have this hole"),
+                    [0, _] => say!("Only the files have this hole"),
+                    _ => say!("Another size or place in the files"),
                 }
             } else {
-                let sides = both.iter().zip(["only on yours", "only in the files"]).filter(|b| !b.0.is_empty());
-                sides.map(|(all, side)| format!("{:.3} mm² {side}", area(all))).collect::<Vec<_>>().join(", ")
+                let size = |all: &[Polygon]| Said::measure(format!("{:.3} mm²", area(all)));
+                let own = if both[0].is_empty() { Said::default() } else { say!("{area} only on yours", area = size(&both[0])) };
+                let theirs = if both[1].is_empty() { Said::default() } else { say!("{area} only in the files", area = size(&both[1])) };
+                Said::join([own, theirs], ", ")
             };
             let i = line(&mut changes, kind, name, [&both[0], &both[1]], words);
             for (side, all) in both.into_iter().enumerate() {
@@ -87,7 +90,7 @@ pub fn beside(board: &Board, name: &str, files: &Set) -> Result<Beside, String> 
         }
     }
     text += ")";
-    let board = Board::parse(text).map_err(|e| e.to_string())?;
+    let board = Board::parse(text).map_err(|e| Said::from(e.to_string()))?;
     for (shape, (i, is_own)) in board.shapes.iter().zip(owners) {
         let place = Place { sheet: 0, node: shape.node };
         if is_own { changes[i].new.push(place) } else { changes[i].old.push(place) }
@@ -96,7 +99,7 @@ pub fn beside(board: &Board, name: &str, files: &Set) -> Result<Beside, String> 
 }
 
 /// The areas of a layer by place: only on the board, and only in the files.
-fn places(d: &Difference, home: Pt) -> Vec<(String, [Vec<Polygon>; 2])> {
+fn places(d: &Difference, home: Pt) -> Vec<(Said, [Vec<Polygon>; 2])> {
     let mut all: Vec<(Rect, [Vec<Polygon>; 2])> = d.places().into_iter().map(|r| (r, Default::default())).collect();
     for (side, set) in d.only.iter().enumerate() {
         for p in &set.polygons {
@@ -115,10 +118,10 @@ fn places(d: &Difference, home: Pt) -> Vec<(String, [Vec<Polygon>; 2])> {
     let at = |a: Nm, b: Nm, home: Nm| mm((i64::from(a) + i64::from(b)) / 2 + i64::from(home));
     let mut out: Vec<_> = all
         .into_iter()
-        .map(|(r, both)| (format!("{} at {:.2}, {:.2} mm", d.name, at(r.min.x, r.max.x, home.x), at(r.min.y, r.max.y, home.y)), both))
+        .map(|(r, both)| (say!("{layer} at {place} mm", layer = Said::name(d.name.clone()), place = Said::measure(format!("{:.2}, {:.2}", at(r.min.x, r.max.x, home.x), at(r.min.y, r.max.y, home.y)))), both))
         .collect();
     if !rest.is_empty() {
-        let name = format!("{}: {} smaller places", d.name, rest.len());
+        let name = say!("{layer}: {n} smaller places", layer = Said::name(d.name.clone()), n = rest.len());
         let mut both: [Vec<Polygon>; 2] = Default::default();
         for (_, own) in rest {
             own.into_iter().zip(&mut both).for_each(|(o, b)| b.extend(o));

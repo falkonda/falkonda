@@ -2,6 +2,7 @@
 
 use crate::{Change, boards, designs, rules};
 use ecad_board::Board;
+use ecad_say::{Said, say};
 use ecad_schematic::{Design, Page};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -26,24 +27,29 @@ pub struct Commit {
     pub title: String,
 }
 
+/// A trouble with the file that has it in front.
+fn at_file(path: &Path, why: String) -> Said {
+    Said::name(path.display().to_string()).then(Said::from(why), ": ")
+}
+
 fn is_schematic(path: &Path) -> bool {
     path.extension().is_some_and(|e| e == "kicad_sch")
 }
 
 impl State {
     /// The files as they are on the disk.
-    pub fn open(path: &Path) -> Result<State, String> {
-        let say = |e: String| format!("{}: {e}", path.display());
+    pub fn open(path: &Path) -> Result<State, Said> {
+        let why = |e: String| at_file(path, e);
         let what = if is_schematic(path) {
-            What::Pages(Box::new(Design::load(path).map_err(|e| say(e.to_string()))?))
+            What::Pages(Box::new(Design::load(path).map_err(|e| why(e.to_string()))?))
         } else {
-            What::Board(Box::new(Board::open(path).map_err(|e| say(e.to_string()))?))
+            What::Board(Box::new(Board::open(path).map_err(|e| why(e.to_string()))?))
         };
         Ok(State { what, project: std::fs::read_to_string(path.with_extension("kicad_pro")).ok() })
     }
 
     /// The design at `path` with these texts instead of what is in its files.
-    pub fn of_texts(path: &Path, texts: Vec<(PathBuf, String)>) -> Result<State, String> {
+    pub fn of_texts(path: &Path, texts: Vec<(PathBuf, String)>) -> Result<State, Said> {
         // Pages are looked up by their whole names.
         let whole = |p: &Path| dunce::canonicalize(p).unwrap_or_else(|_| p.to_owned());
         let path = whole(path);
@@ -51,7 +57,7 @@ impl State {
         for (name, text) in texts {
             let name = whole(&name);
             match name.extension().and_then(|e| e.to_str()) {
-                Some("kicad_sch") => known.push((name.clone(), Page::parse(text).map_err(|e| format!("{}: {e}", name.display()))?)),
+                Some("kicad_sch") => known.push((name.clone(), Page::parse(text).map_err(|e| at_file(&name, e.to_string()))?)),
                 Some("kicad_pro") if name == path.with_extension("kicad_pro") => project = Some(text),
                 Some("kicad_pcb") if name == path => board = Some(text),
                 _ => {}
@@ -59,29 +65,29 @@ impl State {
         }
         let what = if is_schematic(&path) {
             if !known.iter().any(|k| k.0 == path) {
-                return Err("it was not there yet".to_owned());
+                return Err(say!("it was not there yet"));
             }
-            What::Pages(Box::new(Design::load_with(&path, known).map_err(|e| e.to_string())?))
+            What::Pages(Box::new(Design::load_with(&path, known).map_err(|e| Said::from(e.to_string()))?))
         } else {
-            What::Board(Box::new(Board::open_as(&path, board.ok_or("it was not there yet")?).map_err(|e| e.to_string())?))
+            What::Board(Box::new(Board::open_as(&path, board.ok_or_else(|| say!("it was not there yet"))?).map_err(|e| Said::from(e.to_string()))?))
         };
         Ok(State { what, project })
     }
 
     /// The design as it was in a commit, such as `HEAD~1`, a tag or a branch.
-    pub fn of_git(path: &Path, commit: &str) -> Result<State, String> {
-        State::of_texts(path, git_texts(path, commit)?).map_err(|e| format!("{} in {commit}: {e}", path.display()))
+    pub fn of_git(path: &Path, commit: &str) -> Result<State, Said> {
+        State::of_texts(path, git_texts(path, commit)?).map_err(|e| say!("{file} in {commit}: {e}", file = Said::name(path.display().to_string()), commit = Said::name(commit.to_owned())))
     }
 }
 
 /// The files of a design as they were in a commit.
-pub fn git_texts(path: &Path, commit: &str) -> Result<Vec<(PathBuf, String)>, String> {
+pub fn git_texts(path: &Path, commit: &str) -> Result<Vec<(PathBuf, String)>, Said> {
     if commit.starts_with('-') || commit.contains(':') {
-        return Err(format!("{commit} is no commit"));
+        return Err(say!("{commit} is no commit", commit = Said::name(commit.to_owned())));
     }
     let folder = folder(path);
     // Alike with those from git, also without a folder in front.
-    let path = &folder.join(path.file_name().ok_or("this is no file")?);
+    let path = &folder.join(path.file_name().ok_or_else(|| say!("this is no file"))?);
     let list = git(&folder, &["ls-tree", "-r", "-z", "--name-only", commit, "--", "."])?;
     let mut texts = Vec::new();
     for name in list.split('\0').filter(|n| !n.is_empty()) {
@@ -97,11 +103,11 @@ pub fn git_texts(path: &Path, commit: &str) -> Result<Vec<(PathBuf, String)>, St
 }
 
 /// What is different in `new`, seen from `old`.
-pub fn between(old: &State, new: &State) -> Result<Vec<Change>, String> {
+pub fn between(old: &State, new: &State) -> Result<Vec<Change>, Said> {
     let mut all = match (&old.what, &new.what) {
         (What::Board(a), What::Board(b)) => boards(a, b),
         (What::Pages(a), What::Pages(b)) => designs(a, b),
-        _ => return Err("a board and a schematic cannot be compared: take two boards or two schematics".to_owned()),
+        _ => return Err(say!("a board and a schematic cannot be compared: take two boards or two schematics")),
     };
     if let (Some(a), Some(b), What::Board(_)) = (&old.project, &new.project, &new.what) {
         all.extend(rules(a, b));
@@ -113,11 +119,11 @@ fn folder(path: &Path) -> PathBuf {
     path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new(".")).to_owned()
 }
 
-fn git(folder: &Path, words: &[&str]) -> Result<String, String> {
-    let out = Command::new("git").arg("-C").arg(folder).args(words).output().map_err(|e| format!("git cannot be started: {e}"))?;
+fn git(folder: &Path, words: &[&str]) -> Result<String, Said> {
+    let out = Command::new("git").arg("-C").arg(folder).args(words).output().map_err(|e| say!("git cannot be started: {e}", e = Said::from(e.to_string())))?;
     if !out.status.success() {
         let why = String::from_utf8_lossy(&out.stderr);
-        return Err(format!("git says: {}", why.lines().next().unwrap_or("no")));
+        return Err(say!("git says: {words}", words = Said::from(why.lines().next().unwrap_or("no").to_owned())));
     }
     Ok(String::from_utf8_lossy(&out.stdout).into_owned())
 }
@@ -139,13 +145,13 @@ pub fn commits(path: &Path, most: usize) -> Vec<Commit> {
 }
 
 /// The files of a design as they are on the disk, without its project.
-pub fn file_texts(path: &Path) -> Result<Vec<(PathBuf, String)>, String> {
+pub fn file_texts(path: &Path) -> Result<Vec<(PathBuf, String)>, Said> {
     if is_schematic(path) {
-        let design = Design::load(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let design = Design::load(path).map_err(|e| at_file(path, e.to_string()))?;
         let used = design.pages.iter().enumerate().filter(|(i, _)| design.is_used(*i));
         return Ok(used.map(|(_, (p, page))| (p.clone(), page.doc.write(Default::default()))).collect());
     }
-    let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let text = std::fs::read_to_string(path).map_err(|e| at_file(path, e.to_string()))?;
     Ok(vec![(path.to_owned(), text)])
 }
 

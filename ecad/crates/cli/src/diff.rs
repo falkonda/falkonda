@@ -42,21 +42,21 @@ pub fn run(file: &str, words: &[&str]) -> crate::Outcome {
         return crate::factory::diff(path, Path::new(new), all, json);
     }
     let (old, new, since) = match (other, commit, back) {
-        (Some(new), None, None) => (State::open(path)?, State::open(Path::new(new))?, None),
+        (Some(new), None, None) => (State::open(path).map_err(String::from)?, State::open(Path::new(new)).map_err(String::from)?, None),
         (Some(_), ..) => return Err("two files need neither --git nor --back".into()),
-        (None, Some(commit), None) => (State::of_git(path, commit)?, State::open(path)?, Some(commit.to_owned())),
+        (None, Some(commit), None) => (State::of_git(path, commit).map_err(String::from)?, State::open(path).map_err(String::from)?, Some(commit.to_owned())),
         (None, None, None) if !commits(path, 1).is_empty() => {
-            (State::of_git(path, "HEAD")?, State::open(path)?, Some("the last commit".to_owned()))
+            (State::of_git(path, "HEAD").map_err(String::from)?, State::open(path).map_err(String::from)?, Some("the last commit".to_owned()))
         }
         (None, None, back) => {
             let store = Store::here().ok_or("there is no folder to keep versions in")?;
             let version = store.versions(path).into_iter().nth(back.unwrap_or(1).checked_sub(1).ok_or("versions count from 1")?);
             let version = version.ok_or("there is no such earlier version. Name two files, or a commit with --git")?;
-            (State::of_texts(path, version.read()?)?, State::open(path)?, Some(version.age().to_lowercase()))
+            (State::of_texts(path, version.read()?).map_err(String::from)?, State::open(path).map_err(String::from)?, Some(version.age().english().to_lowercase()))
         }
         _ => return Err("take either --git or --back".into()),
     };
-    let found = between(&old, &new)?;
+    let found = between(&old, &new).map_err(String::from)?;
     let doing = if does { Some(doing(old, new, path, &told, all)?) } else { None };
     let shown: Vec<&Change> = found.iter().filter(|c| all || !c.only_looks).collect();
     if json {
@@ -72,7 +72,7 @@ pub fn run(file: &str, words: &[&str]) -> crate::Outcome {
     let mut kind = None;
     for c in &shown {
         if kind != Some(c.kind) {
-            println!("{}", c.kind.name());
+            println!("{}", c.kind.name().english());
             kind = Some(c.kind);
         }
         let sign = match c.did {
@@ -80,11 +80,11 @@ pub fn run(file: &str, words: &[&str]) -> crate::Outcome {
             Did::Removed => '-',
             Did::Changed => ' ',
         };
-        let words = if c.words.is_empty() { String::new() } else { format!(": {}", c.words) };
-        println!("  {sign} {}{words}", c.name);
+        let words = if c.words.is_empty() { String::new() } else { format!(": {}", c.words.english()) };
+        println!("  {sign} {}{words}", c.name.english());
     }
     let shown: Vec<Change> = shown.into_iter().cloned().collect();
-    println!("{}", summary(&shown));
+    println!("{}", summary(&shown).english());
     match found.len() - shown.len() {
         0 => {}
         n => println!("{n} more only look different: --all shows them"),
@@ -145,7 +145,7 @@ fn doing(old: State, new: State, path: &Path, told: &[[&str; 2]], all: bool) -> 
     let mut both = boards.into_iter().zip(&settings).map(|(b, s)| Behaviour::of(b, design.as_ref(), s, &never));
     let (Some(Some(old)), Some(Some(new))) = (both.next(), both.next()) else { return Err("this was stopped".into()) };
     let trouble = match (&old.report, &new.report) {
-        (Err(_), Err(why)) => Some(why.clone()),
+        (Err(_), Err(why)) => Some(String::from(why.clone())),
         _ => None,
     };
     Ok(Doing { shifts: shifts(&old, &new, &same, all), trouble })
@@ -160,7 +160,7 @@ impl Doing {
         let mut kind = None;
         for s in &self.shifts {
             if kind != Some(s.kind) {
-                println!("  {}", s.kind.name());
+                println!("  {}", s.kind.name().english());
                 kind = Some(s.kind);
             }
             let sign = match s.turn {
@@ -169,9 +169,9 @@ impl Doing {
                 Turn::Other => ' ',
             };
             let guess = if s.is_guess { " (rests on a guess)" } else { "" };
-            println!("  {sign} {}: {}{guess}", s.name, s.words());
+            println!("  {sign} {}: {}{guess}", s.name.english(), s.words().english());
         }
-        println!("{}", headline(&self.shifts));
+        println!("{}", headline(&self.shifts).english());
         if self.shifts.iter().any(|s| s.is_guess) {
             println!("What nobody told is guessed alike for both versions. --supply and --load tell it");
         }
@@ -196,7 +196,7 @@ fn as_json(all: &[&Change], does: &[Shift]) -> String {
             Did::Removed => "removed",
             Did::Changed => "changed",
         };
-        let (kind, name, words) = (text(c.kind.name()), text(&c.name), text(&c.words));
+        let (kind, name, words) = (text(c.kind.name().english()), text(c.name.english()), text(c.words.english()));
         format!("{{\"kind\": {kind}, \"did\": \"{did}\", \"name\": {name}, \"words\": {words}, \"only_looks\": {}}}", c.only_looks)
     };
     let number = |n: Option<f64>| n.filter(|n| n.is_finite()).map_or("null".to_owned(), |n| format!("{n:e}"));
@@ -206,7 +206,7 @@ fn as_json(all: &[&Change], does: &[Shift]) -> String {
             Turn::Worse => "worse",
             Turn::Other => "changed",
         };
-        let (kind, name, words, unit) = (text(s.kind.name()), text(&s.name), text(&s.words()), text(s.unit));
+        let (kind, name, words, unit) = (text(s.kind.name().english()), text(s.name.english()), text(s.words().english()), text(s.unit));
         let (before, after) = (number(s.before), number(s.after));
         format!(
             "{{\"kind\": {kind}, \"did\": \"{turn}\", \"name\": {name}, \"words\": {words}, \"before\": {before}, \

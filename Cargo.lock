@@ -1574,6 +1574,7 @@ dependencies = [
  "ecad-intent",
  "ecad-roles",
  "ecad-rules",
+ "ecad-say",
  "ecad-schematic",
  "ecad-shape",
 ]
@@ -1686,6 +1687,7 @@ dependencies = [
  "ecad-ibis",
  "ecad-intent",
  "ecad-roles",
+ "ecad-say",
  "ecad-schematic",
  "ecad-shape",
  "ecad-signal",
@@ -1900,6 +1902,7 @@ dependencies = [
  "ecad-geom",
  "ecad-gerber",
  "ecad-poly",
+ "ecad-say",
  "ecad-schematic",
  "ecad-sexpr",
  "ecad-shape",
@@ -1992,6 +1995,7 @@ version = "0.2.0"
 dependencies = [
  "dunce",
  "ecad-save",
+ "ecad-say",
  "flate2",
 ]
 

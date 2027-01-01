@@ -227,8 +227,7 @@ impl Words {
 }
 
 fn ago(when: u64) -> String {
-    let words = ecad_earlier::ago(UNIX_EPOCH + Duration::from_secs(when));
-    words.strip_prefix('L').map_or(words.clone(), |rest| format!("l{rest}"))
+    ecad_earlier::ago(UNIX_EPOCH + Duration::from_secs(when)).inside().into()
 }
 
 /// ` by Anna, 3 days ago`

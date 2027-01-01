@@ -222,5 +222,6 @@ fn a_field_becomes_a_column_of_the_positions() {
     assert!(project().contains("\"Tolerance\""), "it was not ticked");
     p.waits_until("the column", |_| std::fs::read_to_string(&list).is_ok_and(|t| t.contains(",\"Tolerance\"\n") && t.contains(",\"1%\"\n")));
     assert!(std::fs::read_to_string(dir.join("p.kicad_pro")).unwrap().contains("\"kept\": 1"));
-    std::fs::remove_dir_all(dir).unwrap();
+    // The other files of the folder may still be on their way.
+    p.waits_until("an empty folder", |_| std::fs::remove_dir_all(&dir).is_ok());
 }

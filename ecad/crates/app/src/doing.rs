@@ -29,7 +29,7 @@ const LONG: Duration = Duration::from_secs(20);
 enum News {
     /// The version from before, which stays as it is.
     Old(Arc<Behaviour>),
-    Found(Vec<Shift>, Option<String>),
+    Found(Vec<Shift>, Option<Said>),
 }
 
 struct Running {
@@ -201,14 +201,14 @@ impl Doing {
                 return asked;
             }
         } else {
-            says(ui, y, &Said::from(headline(found).to_owned()), body);
+            says(ui, y, &headline(found), body);
         }
         let shown = self.shown(found);
         for (i, s) in found.iter().enumerate().filter(|f| shown.contains(&f.0)) {
             let is_picked = self.picked == Some(i);
             let wide = at.w - 44.0;
             let most = if is_picked { 40 } else { SHORT };
-            let words = if s.is_guess { say!("{}. Rests on a guess", s.words()) } else { s.words().into() };
+            let words = if s.is_guess { say!("{}. Rests on a guess", s.words()) } else { s.words() };
             let words = words.large();
             let names = ui.wrapped(&s.name, wide, 1, body);
             let lines = ui.wrapped(&words, wide, most, small);

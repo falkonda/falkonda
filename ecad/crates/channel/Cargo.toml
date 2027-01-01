@@ -13,6 +13,7 @@ ecad-geom.workspace = true
 ecad-ibis.workspace = true
 ecad-intent.workspace = true
 ecad-roles.workspace = true
+ecad-say.workspace = true
 ecad-schematic.workspace = true
 ecad-shape.workspace = true
 ecad-signal.workspace = true

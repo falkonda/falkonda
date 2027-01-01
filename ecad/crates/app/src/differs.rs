@@ -8,6 +8,7 @@ use crate::doing::{Asked, Doing};
 use crate::theme::{self, Color};
 use crate::ui::{Area, Side, id, text};
 use ecad_board::{Board, Layer};
+use ecad_say::{Said, say};
 use ecad_diff::{Change, Commit, Did, Kind, Place, State, What, commits, summary};
 use ecad_earlier::Version;
 use ecad_geom::Rect;
@@ -42,38 +43,38 @@ enum Base {
 
 impl Base {
     /// As a title, and what more there is to know.
-    fn words(&self) -> (String, String) {
+    fn words(&self) -> (Said, Said) {
         match self {
-            Base::Saved => ("The last save".to_owned(), "Without what you did since".to_owned()),
+            Base::Saved => (say!("The last save"), say!("Without what you did since")),
             Base::Version(v) => (v.age(), v.then()),
             Base::Commit(c) => {
-                (c.title.clone(), format!("{}, git {}", ecad_earlier::ago(UNIX_EPOCH + Duration::from_secs(c.when)), c.id))
+                (Said::name(c.title.clone()), say!("{when}, git {id}", when = ecad_earlier::ago(UNIX_EPOCH + Duration::from_secs(c.when)), id = Said::name(c.id.clone())))
             }
-            Base::Other(id) => ("The other side of the merge".to_owned(), format!("git {id}. The file has yours where both changed the same")),
-            Base::File(f) => (f.file_name().unwrap_or_default().to_string_lossy().into_owned(), "Another file".to_owned()),
-            Base::Factory(f) => (f.file_name().unwrap_or_default().to_string_lossy().into_owned(), "Files for a factory, beside those that would be made of yours".to_owned()),
+            Base::Other(id) => (say!("The other side of the merge"), say!("git {id}. The file has yours where both changed the same", id = Said::name(id.clone()))),
+            Base::File(f) => (Said::name(f.file_name().unwrap_or_default().to_string_lossy().into_owned()), say!("Another file")),
+            Base::Factory(f) => (Said::name(f.file_name().unwrap_or_default().to_string_lossy().into_owned()), say!("Files for a factory, beside those that would be made of yours")),
         }
     }
 
-    fn read(&self, path: &Path) -> Result<State, String> {
+    fn read(&self, path: &Path) -> Result<State, Said> {
         match self {
             Base::Saved => State::open(path),
-            Base::Version(v) => State::of_texts(path, v.read().map_err(|e| e.to_string())?),
+            Base::Version(v) => State::of_texts(path, v.read().map_err(|e| Said::from(e.to_string()))?),
             Base::Commit(c) => State::of_git(path, &c.id),
             Base::Other(id) => State::of_git(path, id),
             Base::File(f) => State::open(f),
-            Base::Factory(_) => Err("this has no design in it".to_owned()),
+            Base::Factory(_) => Err(say!("this has no design in it")),
         }
     }
 
-    fn texts(&self, path: &Path) -> Result<Vec<Content>, String> {
+    fn texts(&self, path: &Path) -> Result<Vec<Content>, Said> {
         match self {
             Base::Saved => ecad_diff::file_texts(path),
-            Base::Version(v) => v.read().map_err(|e| e.to_string()),
+            Base::Version(v) => v.read().map_err(|e| Said::from(e.to_string())),
             Base::Commit(c) => ecad_diff::git_texts(path, &c.id),
             Base::Other(id) => ecad_diff::git_texts(path, id),
             Base::File(f) => ecad_diff::file_texts(f),
-            Base::Factory(_) => Err("files for a factory have no design in them".to_owned()),
+            Base::Factory(_) => Err(say!("files for a factory have no design in them")),
         }
     }
 
@@ -104,7 +105,7 @@ struct Joined {
 /// What there is to say about it.
 struct Note {
     /// The state that both started from.
-    base: String,
+    base: Said,
     clashes: Vec<Clash>,
     twice: Vec<String>,
     /// What was in the list before. A name that is no longer there is settled.
@@ -116,8 +117,8 @@ enum News {
     Choices(Vec<Base>),
     Old(Box<Old>),
     Found(Box<Old>, Vec<Change>, Vec<(usize, usize)>),
-    No(Base, String),
-    Joined(Box<Old>, Result<Box<Joined>, String>),
+    No(Base, Said),
+    Joined(Box<Old>, Result<Box<Joined>, Said>),
 }
 
 #[derive(Default)]
@@ -134,7 +135,7 @@ pub(crate) struct Differs {
     found: Option<Vec<Change>>,
     /// The sheets that are the same one: before, and now.
     sheets: Vec<(usize, usize)>,
-    trouble: Option<String>,
+    trouble: Option<Said>,
     shown: Option<usize>,
     also_looks: bool,
     /// The next file is to be compared with.
@@ -173,7 +174,7 @@ enum Now {
     Pages(Box<ecad_schematic::Design>),
 }
 
-fn compare(old: &mut Old, now: &Now, path: &Path) -> Result<(Vec<Change>, Vec<(usize, usize)>), String> {
+fn compare(old: &mut Old, now: &Now, path: &Path) -> Result<(Vec<Change>, Vec<(usize, usize)>), Said> {
     if let (Some(layers), Now::Board(board)) = (&old.layers, now) {
         let name = path.file_stem().unwrap_or_default().to_string_lossy();
         let found = ecad_diff::beside(board, &name, layers)?;
@@ -198,7 +199,7 @@ fn designs(old: &Old, now: &Now, path: &Path) -> (Vec<Change>, Vec<(usize, usize
     }
 }
 
-fn load(base: Base, path: &Path) -> Result<Box<Old>, (Base, String)> {
+fn load(base: Base, path: &Path) -> Result<Box<Old>, (Base, Said)> {
     if let Base::Factory(files) = &base {
         return match layers(files) {
             Ok(set) => {
@@ -220,13 +221,13 @@ fn load(base: Base, path: &Path) -> Result<Box<Old>, (Base, String)> {
 }
 
 /// What is in files for a factory, with an empty board to draw on.
-fn layers(files: &Path) -> Result<(ecad_gerber::set::Set, Board), String> {
-    let all = ecad_gerber::open::open(files).map_err(|e| e.to_string())?.unwrap_or_default();
+fn layers(files: &Path) -> Result<(ecad_gerber::set::Set, Board), Said> {
+    let all = ecad_gerber::open::open(files).map_err(|e| Said::from(e.to_string()))?.unwrap_or_default();
     let mut all = all.into_iter();
     match (all.next(), all.next()) {
-        (Some(one), None) => Ok((one, Board::parse("(kicad_pcb (version 20241229) (layers (0 \"F.Cu\" signal) (2 \"B.Cu\" signal)))".to_owned()).map_err(|e| e.to_string())?)),
-        (None, _) => Err("there are no Gerber files, drill files or ODB++ in it".to_owned()),
-        _ => Err("it has the files of several boards. Take the folder or the zip of one".to_owned()),
+        (Some(one), None) => Ok((one, Board::parse("(kicad_pcb (version 20241229) (layers (0 \"F.Cu\" signal) (2 \"B.Cu\" signal)))".to_owned()).map_err(|e| Said::from(e.to_string()))?)),
+        (None, _) => Err(say!("there are no Gerber files, drill files or ODB++ in it")),
+        _ => Err(say!("it has the files of several boards. Take the folder or the zip of one")),
     }
 }
 
@@ -247,7 +248,7 @@ fn by_place(top: &Path, all: Vec<Content>) -> Vec<(PathBuf, String)> {
 
 /// Puts the work of two people together. The state that both started from is that of which the other one has
 /// changed the least.
-fn join(old: &Old, choices: &[Base], mine: Vec<Content>, path: &Path) -> Result<Box<Joined>, String> {
+fn join(old: &Old, choices: &[Base], mine: Vec<Content>, path: &Path) -> Result<Box<Joined>, Said> {
     let theirs = old.base.texts(path)?;
     let far = |b: &Base| -> Option<usize> {
         let state = b.read(path).ok()?;
@@ -292,7 +293,7 @@ fn join(old: &Old, choices: &[Base], mine: Vec<Content>, path: &Path) -> Result<
         && !board.zones.is_empty()
     {
         let new = ecad_fill::refill(Board::clone(board));
-        board.edit("Fill zones", |e| new.store(e)).map_err(|e| e.to_string())?;
+        board.edit("Fill zones", |e| new.store(e)).map_err(|e| Said::from(e.to_string()))?;
     }
     Ok(Box::new(Joined { what, files, note }))
 }
@@ -456,7 +457,7 @@ impl App {
                     d.work = None;
                     if d.old.is_none() && d.trouble.is_none() && !d.chooses {
                         d.is_joining = false;
-                        d.trouble = Some(format!("This cannot be compared: {}", crate::parts::FAULT));
+                        d.trouble = Some(say!("This cannot be compared: {why}", why = Said::known(crate::parts::FAULT)));
                     }
                 }
                 Ok(News::Choices(all)) => {
@@ -476,12 +477,12 @@ impl App {
                     (self.differs.old, self.differs.is_joining) = (Some(old), false);
                     match joined {
                         Ok(j) => self.take_joined(*j),
-                        Err(why) => self.tell(format!("This cannot be put together: {why}"), true),
+                        Err(why) => self.tell(say!("This cannot be put together: {why}"), true),
                     }
                 }
                 Ok(News::No(base, why)) => {
                     let name = base.words().0;
-                    self.differs.trouble = Some(format!("“{name}” cannot be compared: {why}"));
+                    self.differs.trouble = Some(say!("“{name}” cannot be compared: {why}"));
                 }
             }
         }
@@ -492,7 +493,7 @@ impl App {
             && let Some(mut old) = self.differs.old.take()
         {
             if old.doc.is_schematic() != doc.is_schematic() {
-                self.differs.trouble = Some("A board and a schematic cannot be compared".to_owned());
+                self.differs.trouble = Some(say!("A board and a schematic cannot be compared"));
                 return;
             }
             self.differs.seen = Seen::of(doc, None);
@@ -584,18 +585,18 @@ impl App {
         };
         match done {
             Ok(words) => {
-                let listed = self.differs.found.iter().flatten().map(|c| c.name.clone()).collect();
+                let listed = self.differs.found.iter().flatten().map(|c| c.name.clone().into()).collect();
                 self.differs.note = Some(Note { listed, ..joined.note });
                 self.after_change();
                 self.tell(words.to_owned(), false);
             }
-            Err(e) => self.tell(format!("This cannot be put together: {e}"), true),
+            Err(e) => self.tell(say!("This cannot be put together: {e}"), true),
         }
     }
 
     /// What both changed otherwise, after two were put together.
     pub fn both_changed(&self) -> Vec<String> {
-        self.differs.unsettled().iter().map(|c| format!("{}: yours {}, theirs {}", c.what, c.mine, c.theirs)).collect()
+        self.differs.unsettled().iter().map(|c| String::from(clash(c))).collect()
     }
 
     /// Picks out the shapes of what differs, on the sheet that is shown now.
@@ -753,9 +754,9 @@ impl App {
             Ok(()) => {
                 self.differs.shown = None;
                 self.after_change();
-                self.tell(format!("{} is as it was before. Undo takes that back", c.name), false);
+                self.tell(say!("{name} is as it was before. Undo takes that back", name = c.name.clone()), false);
             }
-            Err(e) => self.tell(format!("This cannot be brought back: {e}"), true),
+            Err(e) => self.tell(say!("This cannot be brought back: {e}"), true),
         }
     }
 
@@ -843,7 +844,7 @@ impl App {
         if ui.side_button("choose a state", foot, "Compare with something else") {
             pressed = Some(Pressed::Choose);
         }
-        let mut says = |ui: &mut crate::ui::Ui, words: &str, style| {
+        let mut says = |ui: &mut crate::ui::Ui, words: &Said, style| {
             let h = ui.paragraph(rest.inset(14.0, 0.0), words, STEP, style);
             rest.cut_top(h + GAP);
         };
@@ -853,7 +854,7 @@ impl App {
         }
         if let Some(old) = &d.old {
             let (title, more) = old.base.words();
-            let title = if old.base.is_theirs() { format!("Compared with: {title}") } else { format!("Since: {title}") };
+            let title = if old.base.is_theirs() { say!("Compared with: {title}") } else { say!("Since: {title}") };
             says(ui, &title, body.medium());
             if !more.is_empty() {
                 says(ui, &more, small);
@@ -861,24 +862,24 @@ impl App {
         }
         let is_theirs = d.old.as_ref().is_some_and(|o| o.base.is_theirs());
         let Some(found) = d.found.as_ref().filter(|_| !d.is_joining) else {
-            says(ui, if d.is_joining { "Putting both together…" } else { "Comparing…" }, small);
+            says(ui, &if d.is_joining { say!("Putting both together…") } else { say!("Comparing…") }, small);
             return pressed;
         };
         if let Some(note) = &d.note {
-            says(ui, &format!("Both are in it. You both started from “{}”. Below is what you have and they don't.", note.base), small);
+            says(ui, &say!("Both are in it. You both started from “{base}”. Below is what you have and they don't.", base = note.base.clone()), small);
             let warning = text(theme::SMALL, theme::WARNING.on_panel());
             let clashes = d.unsettled();
             if !clashes.is_empty() {
-                says(ui, "Both of you changed these, and yours stayed. Click one below to take theirs:", warning);
+                says(ui, &say!("Both of you changed these, and yours stayed. Click one below to take theirs:"), warning);
             }
             for c in clashes.iter().take(6) {
-                says(ui, &format!("{}: yours {}, theirs {}", c.what, c.mine, c.theirs), small);
+                says(ui, &clash(c), small);
             }
             if clashes.len() > 6 {
-                says(ui, &format!("And {} more.", clashes.len() - 6), small);
+                says(ui, &say!("And {n} more.", n = clashes.len() - 6), small);
             }
             if !note.twice.is_empty() {
-                says(ui, &format!("Two parts are called {} now. Number them again.", note.twice.join(", ")), warning);
+                says(ui, &say!("Two parts are called {names} now. Number them again.", names = Said::name(note.twice.join(", "))), warning);
             }
         }
         let shown: Vec<(usize, &Change)> = found.iter().enumerate().filter(|(_, c)| d.visible(c)).collect();
@@ -888,7 +889,7 @@ impl App {
         if quiet > 0 {
             let row = rest.cut_top(theme::BUTTON).inset(14.0, 0.0);
             rest.cut_top(GAP);
-            if ui.check("also looks", row, "Also what only looks different", d.also_looks) {
+            if ui.check("also looks", row, say!("Also what only looks different"), d.also_looks) {
                 pressed = Some(Pressed::Looks);
             }
         }
@@ -898,20 +899,20 @@ impl App {
         if matches!(&d.old, Some(o) if matches!(o.base, Base::File(_))) && d.note.is_none() && !looks_only {
             let row = rest.cut_top(theme::BUTTON).inset(14.0, 0.0);
             rest.cut_top(GAP);
-            if ui.side_button("put together", row, "Put both together") {
+            if ui.side_button("put together", row, say!("Put both together")) {
                 pressed = Some(Pressed::Join);
             }
         }
         let mut key = rest.cut_top(STEP).inset(14.0, 0.0);
         rest.cut_top(GAP);
         let labels = if d.is_factory() {
-            ["Only on yours", "Only in the files"]
-        } else if is_theirs { ["Yours", "Theirs"] } else { ["New", "As it was"] };
+            [say!("Only on yours"), say!("Only in the files")]
+        } else if is_theirs { [say!("Yours"), say!("Theirs")] } else { [say!("New"), say!("As it was")] };
         for (color, label) in [theme::FRESH, theme::GONE].into_iter().zip(labels) {
             let dot = key.cut_left(16.0);
             ui.fill(Area::new(dot.x, dot.y + 4.0, 8.0, 8.0), 2.0, color.on_panel());
-            let wide = ui.width(label, small) + 16.0;
-            ui.text(key.cut_left(wide), Side::Left, label, small);
+            let wide = ui.width(&label, small) + 16.0;
+            ui.text(key.cut_left(wide), Side::Left, &label, small);
         }
         ui.scrolled("differences", rest, |ui, at| {
             let mut y = at.y;
@@ -965,13 +966,13 @@ impl App {
                 if has_back {
                     inner.cut_top(GAP);
                     let label = match (is_theirs, c.did) {
-                        (true, Did::Added) => "Take it out, as they have it",
-                        (true, _) => "Take theirs",
-                        (_, Did::Added) => "Take it out again",
-                        _ => "Bring this back",
+                        (true, Did::Added) => say!("Take it out, as they have it"),
+                        (true, _) => say!("Take theirs"),
+                        (_, Did::Added) => say!("Take it out again"),
+                        _ => say!("Bring this back"),
                     };
-                    let place = Area { h: theme::BUTTON, w: ui.width(label, body) + 24.0, ..inner };
-                    if ui.side_button("bring back", place, label) {
+                    let place = Area { h: theme::BUTTON, w: ui.width(&label, body) + 24.0, ..inner };
+                    if ui.side_button("bring back", place, &label) {
                         pressed = Some(Pressed::Back(i));
                     }
                 }
@@ -980,6 +981,11 @@ impl App {
         });
         pressed
     }
+}
+
+fn clash(c: &Clash) -> Said {
+    let known = |words: &str| Said::known(words.to_owned());
+    say!("{what}: yours {mine}, theirs {theirs}", what = Said::name(c.what.clone()), mine = known(&c.mine), theirs = known(&c.theirs))
 }
 
 /// What it is painted like. What is only filled lets through what is drawn on it.
