@@ -249,3 +249,18 @@ fn a_long_list_of_parts_has_sheets_of_its_own() {
     assert!(!s.list_fits(&all));
     assert!(s.draw(&all).troubles.iter().any(|t| t.why.contains("have no row")), "{:?}", s.draw(&all).troubles);
 }
+
+#[test]
+fn a_part_behind_another_goes_further_out() {
+    // a small part goes up a little and still stands right behind a large one, seen from the front, the right and above
+    let (large, small) = (unit().swap_remove(0), unit().swap_remove(1));
+    let size = |b: &Body| b.at.iter().fold(0.0_f64, |m, p| m.max(p.norm()));
+    let k = size(&large) * 3.0;
+    let grown = Body { at: large.at.iter().map(|p| *p * 3.0).collect(), edges: vec![], faces: vec![], face: vec![0; large.tri.len()], id: 1, part: 1, piece: Some(1), ..large };
+    let back = Vec3::new(-1.0, 1.0, -1.0) * k;
+    let l = [grown, Body { id: 2, part: 2, piece: Some(2), place: Some(Transform::translation(back)), apart: Some(Vec3::new(0.0, 0.0, 1.0)), ..small }];
+    let all = Solids::new(&l).called("Hidden");
+    let s = Sheet::propose_apart(&all, &Wish::default()).unwrap();
+    assert_eq!(circles(&s.draw(&all)), [0, 1]);
+    assert_eq!(s.views[0].what, What::From(Look::iso()), "from the usual corner");
+}

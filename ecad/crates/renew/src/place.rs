@@ -243,6 +243,8 @@ impl Place {
         let (new, old) = (end(".new"), end(".old"));
         away(&new)?;
         fs::copy(from, &new)?;
+        // On the disk before it takes the place of a program that works.
+        fs::File::options().append(true).open(&new)?.sync_all()?;
         if cfg!(windows) {
             // A running program cannot be written over there, but it can get another name.
             away(&old)?;

@@ -307,10 +307,13 @@ impl Cut {
 }
 
 fn cut(ear: &mut Earcut<f64>, o: &Outline) -> Triangles {
-    let mut indices = Vec::new();
-    ear.earcut(o.points.iter().map(|p| [p.x as f64, p.y as f64]), &o.holes, &mut indices);
-    if ear.last_deviation() <= 1e-4 {
-        return Triangles { points: None, indices, bad: false };
+    // Cutting takes hours for a large outline in a tangle, and comes to nothing.
+    if o.points.len() < LARGE || !is_tangled(&o.points, &o.holes) {
+        let mut indices = Vec::new();
+        ear.earcut(o.points.iter().map(|p| [p.x as f64, p.y as f64]), &o.holes, &mut indices);
+        if ear.last_deviation() <= 1e-4 {
+            return Triangles { points: None, indices, bad: false };
+        }
     }
     // The outline crosses or doubles back on itself. Take it apart, then try again.
     let (mut points, mut indices, mut bad) = (Vec::new(), Vec::new(), false);
@@ -323,6 +326,15 @@ fn cut(ear: &mut Earcut<f64>, o: &Outline) -> Triangles {
         indices.extend(triangles.into_iter().map(|i| i + base));
     }
     Triangles { points: Some(points), indices, bad }
+}
+
+/// From so many corners on it is worth looking first whether an outline crosses itself.
+const LARGE: usize = 1000;
+
+fn is_tangled(points: &[Pt], holes: &[u32]) -> bool {
+    let starts: Vec<usize> = holes.iter().map(|&h| h as usize).collect();
+    let ends = starts.iter().copied().chain([points.len()]);
+    ecad_poly::any_cross([0].into_iter().chain(starts.iter().copied()).zip(ends).map(|(a, b)| &points[a..b]))
 }
 
 /// Splits an outline that crosses itself into simple ones with holes.

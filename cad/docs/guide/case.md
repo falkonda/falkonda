@@ -2,7 +2,12 @@
 
 Falkonda reads a board and makes a case that fits it: posts for its screws, openings for its plugs, holes over its lights, and a lid.
 
+**When?** As soon as the plugs and the screw holes of the board have their places. The tracks can still change: a case made early shows
+that a plug sits too far in while it is easy to move.
+
 ## Make it
+
+![One click on Make a case, and the case stands around the board](images/case/make.webp)
 
 1. On the first page click **Case for a circuit board** and choose the board, a `.kicad_pcb` file.
    Is the board open in Falkonda already? Then click **Make a case** at the top.

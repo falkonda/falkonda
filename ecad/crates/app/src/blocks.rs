@@ -2,6 +2,7 @@
 //! list makes them out of what is selected, uses them once more, and keeps them for other
 //! projects.
 
+use ecad_say::Said;
 use crate::app::App;
 use crate::around::first_large;
 use crate::document::Target;
@@ -334,7 +335,7 @@ impl App {
     }
 
     /// The parts of a ready block and why they are there, in lines with a name each.
-    pub(crate) fn block_details(&mut self, deed: Option<&Deed>, w: f32) -> Vec<(String, String)> {
+    pub(crate) fn block_details(&mut self, deed: Option<&Deed>, w: f32) -> Vec<(Said, Said)> {
         let Some(Deed::Ready(ready)) = deed else { return Vec::new() };
         let mut out = Vec::new();
         let style = text(theme::SMALL, theme::TEXT);
@@ -347,7 +348,7 @@ impl App {
         let checks = ready.check.iter().enumerate().map(|(i, c)| (if i == 0 { "Check" } else { "" }, c.clone()));
         for (name, words) in parts.chain(checks) {
             for (i, line) in self.ui.wrapped(&words, w - NAMES, 3, style).into_iter().enumerate() {
-                out.push((if i == 0 { name.to_owned() } else { String::new() }, line));
+                out.push((if i == 0 { name.into() } else { Said::default() }, line));
             }
         }
         out

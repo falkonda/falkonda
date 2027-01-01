@@ -122,6 +122,6 @@ fn what_does_not_fit_is_said_with_a_way_out() {
     p.set_value(&app_doc::At::Step(id, app_doc::Key::new("wall")), 40.0).unwrap();
     let b = e.build(&p, &Order::default()).unwrap();
     let Is::Fails(f) = &b.steps[0].is else { panic!() };
-    assert!(f.why.contains("between") && f.fixes.len() == 1);
+    assert!(f.why.contains("0.4 to 10") && f.fixes.len() == 1, "{f:?}");
     let _ = Level::Ok;
 }

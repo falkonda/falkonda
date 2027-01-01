@@ -25,10 +25,25 @@ pub struct Warm {
     pub about: Arc<Inside>,
     /// Only the heat that somebody told, as nothing feeds the board.
     pub is_told: bool,
+    /// Watts that other boards in the same case make.
+    pub others: f64,
 }
 
-/// Parts with their warmth, that of the board, all heat, and what became of the case.
-type Run = (Vec<(u32, f64)>, f64, f64, Option<Around>);
+/// A board that has run.
+#[derive(Clone, Debug)]
+pub(crate) struct Run {
+    /// Parts with their warmth.
+    pub parts: Vec<(u32, f64)>,
+    /// The warmest place of the board.
+    pub board: f64,
+    pub watts: f64,
+    pub around: Option<Around>,
+    /// What each part turns into heat.
+    pub heats: Vec<(u32, f64)>,
+    /// The voltage of each net, and what each input takes: its connector, its net and amperes.
+    pub volts: Vec<f64>,
+    pub takes: Vec<(Option<u32>, u32, f64)>,
+}
 
 impl Warm {
     /// `about` is the case as [`Look::inside`] gives it. `settings` say how the board is used; a case in them doesn't count.
@@ -45,12 +60,16 @@ impl Warm {
         boxed.wind = wind;
         boxed.case = Some(about.clone());
         let (open, boxed) = rayon::join(|| run(&settings), || run(&boxed));
-        let ((first, open, _, _), (second, inside, watts, around)) = (open?, boxed?);
-        let around = around.ok_or("the case has no size")?;
-        let open_at = |part: u32| first.iter().find(|f| f.0 == part).map_or(settings.around, |f| f.1);
-        let mut parts: Vec<(u32, f64, f64)> = second.iter().map(|&(p, c)| (p, open_at(p), c)).collect();
+                Warm::told(open?, boxed?, about, settings.around, is_told, 0.0)
+    }
+
+    /// Joins what a board did in the open air and in its case.
+    pub(crate) fn told(open: Run, boxed: Run, about: Arc<Inside>, outside: f64, is_told: bool, others: f64) -> Result<Warm, String> {
+        let around = boxed.around.ok_or("the case has no size")?;
+        let open_at = |part: u32| open.parts.iter().find(|f| f.0 == part).map_or(outside, |f| f.1);
+        let mut parts: Vec<(u32, f64, f64)> = boxed.parts.iter().map(|&(p, c)| (p, open_at(p), c)).collect();
         parts.sort_by(|a, b| b.2.total_cmp(&a.2));
-        Ok(Warm { watts, around, outside: settings.around, parts, board: [open, inside], about, is_told })
+        Ok(Warm { watts: boxed.watts, around, outside, parts, board: [open.board, boxed.board], about, is_told, others })
     }
 
     /// The same from what was said about the case.
@@ -66,7 +85,7 @@ impl Warm {
 
     /// Which way the warmth goes, in a sentence or two.
     pub fn says(&self) -> String {
-        let by = |w: f64| format!("{} %", (100.0 * w / self.watts.max(1e-9)).round());
+        let by = |w: f64| format!("{} %", (100.0 * w / (self.watts + self.others).max(1e-9)).round());
         let (around, open) = (&self.around, self.about.open_area() / 100.0);
         match around.flow > 0.001 {
             true => format!(
@@ -86,17 +105,19 @@ fn warmest(warmth: &Warmth, body: &Body, around: f64) -> f64 {
     [Layer::F_CU, Layer::B_CU].iter().filter_map(|l| warmth.warmest(body, *l)).map(|w| w.1).fold(around, f64::max)
 }
 
-fn powered(fitted: &Fitted, intent: &Intent, settings: &Settings) -> Result<Run, String> {
+pub(crate) fn powered(fitted: &Fitted, intent: &Intent, settings: &Settings) -> Result<Run, String> {
     let bench = Bench::new(fitted.board, fitted.roles, intent, settings);
     let body = bench.warm_body().ok_or(NO_OUTLINE)?;
     let runs = bench.run_all(&body)?;
-    let hot = bench.hot(&runs).iter().map(|h| (h.part, h.celsius)).collect();
+    let hot = bench.hot(&runs);
+    let (parts, heats) = hot.iter().map(|h| ((h.part, h.celsius), (h.part, h.most))).unzip();
+    let takes = bench.inputs.iter().map(|i| (i.part, i.net.0, (-runs.most.amps[i.element][0]).max(0.0))).collect();
     let board = warmest(&runs.warmth, &body, settings.around);
-    Ok((hot, board, runs.warmth.watts, runs.warmth.around))
+    Ok(Run { parts, board, watts: runs.warmth.watts, around: runs.warmth.around, heats, volts: runs.normal.volts, takes })
 }
 
 /// Only with the heat of parts that somebody told.
-fn by_word(fitted: &Fitted, settings: &Settings) -> Result<Run, String> {
+pub(crate) fn by_word(fitted: &Fitted, settings: &Settings) -> Result<Run, String> {
     let mut body = Body::new(fitted.board).ok_or(NO_OUTLINE)?;
     if let Some(case) = &settings.case {
         body = body.within(&**case);
@@ -104,7 +125,7 @@ fn by_word(fitted: &Fitted, settings: &Settings) -> Result<Run, String> {
     let sources: Vec<Source> = settings.heat.iter().map(|&(p, watts)| Source::new(p, &fitted.board.footprints[p as usize], watts)).collect();
     let flow = if settings.wind > 0.0 { Flow::Wind(settings.wind) } else { Flow::Still };
     let warmth = body.warmth(Air { celsius: settings.around, flow }, &sources, &[]);
-    let hot = settings.heat.iter().filter_map(|h| Some((h.0, *warmth.parts.get(&h.0)?))).collect();
+    let parts = settings.heat.iter().filter_map(|h| Some((h.0, *warmth.parts.get(&h.0)?))).collect();
     let board = warmest(&warmth, &body, settings.around);
-    Ok((hot, board, warmth.watts, warmth.around))
+    Ok(Run { parts, board, watts: warmth.watts, around: warmth.around, heats: settings.heat.clone(), volts: Vec::new(), takes: Vec::new() })
 }

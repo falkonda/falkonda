@@ -17,7 +17,7 @@ pub fn panel(v: &mut V<'_>) -> El {
     let card = a.set.card;
     let cores = std::thread::available_parallelism().map_or(4, |n| n.get());
     let sizes: [(f64, &str, fn(&mut App)); 4] = [(1.0, "100 %", |a| a.sized_by(1.0)), (1.15, "115 %", |a| a.sized_by(1.15)), (1.3, "130 %", |a| a.sized_by(1.3)), (1.5, "150 %", |a| a.sized_by(1.5))];
-    let head = super::bar::carried(row().align(Put::Start).justify(Put::Between).pads(12.0, 8.0, 0.0, 22.0)
+    let head = super::bar::carried(row().align(Put::Start).justify(Put::Between).pads(if a.lights { 40.0 } else { 12.0 }, 8.0, 0.0, 22.0)
         .kid(row().gap(11.0).pads(4.0, 0.0, 0.0, 0.0).kid(icon("mark", 32.0).ink(t.ink)).kid(line(crate::who().name, size(27.0).weight(600), t.ink))).kid(super::bar::window_buttons(v)));
     if a.asks.is_some() { return col().align(Put::Fill).kid(head).kid(crate::uses::ask(a, t)); }
     let list = col().id("first").grow(1.0).scroll().pads(16.0, 22.0, 14.0, 22.0)

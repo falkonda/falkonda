@@ -138,7 +138,12 @@ pub fn col<M>() -> El<M> { let mut e = make(Kind::Box, Dir::Col); e.s.align = Pu
 pub fn stack<M>() -> El<M> { make(Kind::Box, Dir::Stack) }
 pub fn space<M>() -> El<M> { row().grow(1.0) }
 pub fn text<M>(t: impl Into<String>, ty: Type) -> El<M> { rich(vec![span(t, ty)]) }
-pub fn span(t: impl Into<String>, ty: Type) -> Span { Span { text: t.into(), ty, color: None, under: None } }
+/// Keys in it are called as on this computer: Cmd on a Mac.
+pub fn span(t: impl Into<String>, ty: Type) -> Span {
+    let t = t.into();
+    let here = match ecad_keys::here(&t) { std::borrow::Cow::Owned(s) => Some(s), std::borrow::Cow::Borrowed(_) => None };
+    Span { text: here.unwrap_or(t), ty, color: None, under: None }
+}
 pub fn rich<M>(spans: Vec<Span>) -> El<M> { make(Kind::Text(Text { spans, wrap: false, high: 1.35, put: Put::Start, strike: false }), Dir::Row) }
 pub fn icon<M>(name: &'static str, size: f32) -> El<M> { let mut e = make(Kind::Icon { name, size, width: 1.5, inks: None }, Dir::Row); (e.s.w, e.s.h) = (Some(size), Some(size)); e }
 pub fn draw<M>(f: impl Fn(&mut Brush<'_>, Now) + 'static) -> El<M> { make(Kind::Draw(Rc::new(f)), Dir::Row) }

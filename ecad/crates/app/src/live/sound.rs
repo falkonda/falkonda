@@ -1,6 +1,7 @@
 //! The sound of a running board: how loud this computer plays it, and what each loudspeaker and buzzer
 //! does, in the list and as waves beside it on the board.
 
+use ecad_say::say;
 use super::Live;
 use super::list::{GAP, List, SLOW, hertz, head, note};
 use super::run::Order;
@@ -43,7 +44,7 @@ impl Live {
         if sounds.is_empty() {
             return;
         }
-        head(ui, at, y, "Sound");
+        head(ui, at, y, say!("Sound"));
         let mut row = Area::new(at.x, *y, at.w, theme::BUTTON).inset(14.0, 0.0);
         *y += theme::BUTTON;
         let is_silent = self.volume == 0.0;
@@ -55,7 +56,7 @@ impl Live {
             new = if is_silent { self.louder } else { 0.0 };
         }
         row.cut_left(8.0);
-        let words = if is_silent { "Silent".to_owned() } else { format!("{:.0} %", 100.0 * self.volume) };
+        let words = if is_silent { say!("Silent") } else { say!("{:.0} %", 100.0 * self.volume) };
         ui.text(row.cut_right(52.0), Side::Right, &words, text(theme::SMALL, theme::TEXT));
         self.mark(ui, "volume".to_owned(), row);
         if let Some(to) = ui.slider("volume", row, self.volume) {
@@ -70,9 +71,9 @@ impl Live {
         }
         *y += GAP;
         if let Some(why) = self.shown.mute.clone() {
-            note(ui, at, y, &format!("This computer doesn't play it: {why}."));
+            note(ui, at, y, &say!("This computer doesn't play it: {why}."));
         } else if self.shown.speed < SLOW && self.pace > 0.0 || self.pace > 0.0 && self.pace < 1.0 {
-            note(ui, at, y, "The board runs slower than a real one, so all sounds are lower.");
+            note(ui, at, y, say!("The board runs slower than a real one, so all sounds are lower."));
         }
         for s in sounds.iter().take(self.few(List::Sounds, sounds.len())) {
             let mut row = Area::new(at.x, *y, at.w, theme::ROW).inset(14.0, 0.0);
@@ -81,10 +82,10 @@ impl Live {
             let sign = row.cut_left(24.0);
             waves(ui, [sign.x, sign.y + sign.h / 2.0], 14.0, s.loud, true);
             let does = match s.hertz {
-                _ if s.loud == 0.0 => "Silent".to_owned(),
+                _ if s.loud == 0.0 => say!("Silent"),
                 // In music it changes too quickly to be read.
-                Some(tone) if s.name == "Buzzer" => hertz(tone),
-                _ => "Plays".to_owned(),
+                Some(tone) if s.name == "Buzzer" => hertz(tone).into(),
+                _ => say!("Plays"),
             };
             ui.text(row.cut_right(84.0), Side::Right, &does, body.semibold());
             let used = ui.text(row, Side::Left, doc.board.footprints[s.part as usize].reference(), body);

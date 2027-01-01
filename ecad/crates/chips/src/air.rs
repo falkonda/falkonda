@@ -57,7 +57,7 @@ pub const MODELS: &[Model] = &[
         pins: &["SDA", "SCL"],
         numbers: &[(4, &[1, 2]), (5, &[1, 2])],
         least: 1.1,
-        lacks: "its heater, and no data sheet was read for it",
+        lacks: "its heater makes it no warmer",
         make: |name| on(Short::new(name)),
         ..PLAIN
     },
@@ -444,19 +444,20 @@ impl Act for Weather {
 
 #[derive(Clone, Debug)]
 struct Warmth {
-    /// The steps of its converter, in parts of a degree, and the time that it takes.
-    steps: f64,
-    takes: f64,
-    /// A TMP102 has two bytes to set it, and a lower step.
+    /// By two bits that it is told: the bits of its converter, and how often it measures, in seconds.
+    fine: [u32; 4],
+    every: [f64; 4],
+    /// A TMP102 has two bytes to set it.
     is_tmp102: bool,
-    has_choice: bool,
+    /// Which bits of its limits it knows.
+    limit: u8,
     straps: u8,
     warm: f64,
     noise: Noise,
     pointer: u8,
     told: u8,
     set: [u8; 2],
-    /// The limits, in 256ths of a degree: the lower one and the upper one.
+    /// The limits, as they are written: the lower one and the upper one.
     limits: [i16; 2],
     now: i16,
     next: f64,
@@ -469,17 +470,31 @@ impl Warmth {
     fn new(name: &str) -> Warmth {
         let is = |names: &[&str]| names.iter().any(|n| name.to_uppercase().contains(n));
         let is_tmp102 = is(&["TMP102", "TMP112"]);
-        // Those of 11 bits, those of 12, those that can choose, and the first ones with 9.
-        let steps = match () {
-            () if is(&["LM75A", "LM75B", "PCT2075", "CT75"]) => 8.0,
-            () if is_tmp102 || is(&["TMP1075"]) => 16.0,
-            () => 2.0,
+        let all = |bits: u32, time: f64| ([bits; 4], [time; 4]);
+        let by_bits = |first: f64| ([9, 10, 11, 12], [1.0, 2.0, 4.0, 8.0].map(|k| k * first));
+        let (fine, every) = match () {
+            () if is(&["TMP1075"]) => ([12; 4], [27.5e-3, 55e-3, 0.11, 0.22]),
+            () if is(&["TMP75B"]) => ([12; 4], [37.0, 18.0, 9.0, 4.0].map(|k: f64| 1.0 / k)),
+            () if is(&["TMP75C"]) => all(12, 1.0 / 12.0),
+            // Four times a second at first.
+            () if is_tmp102 => ([12; 4], [4.0, 1.0, 0.25, 0.125]),
+            () if is(&["TMP75", "TMP175"]) => by_bits(27.5e-3),
+            () if is(&["TMP100", "TMP101"]) => by_bits(0.04),
+            () if is(&["DS1775"]) => by_bits(0.125),
+            () if is(&["STDS75"]) => by_bits(0.15),
+            () if is(&["STLM75"]) => all(9, 1.0 / 6.0),
+            () if is(&["DS75"]) => by_bits(0.15),
+            () if is(&["MCP9800", "MCP9801", "MCP9802", "MCP9803", "TCN75A"]) => by_bits(0.03),
+            () if is(&["TCN75"]) => all(9, 1.0 / 18.0),
+            () if is(&["LM75AI"]) => all(9, 0.1),
+            () if is(&["LM75A", "LM75B", "PCT2075", "CT75"]) => all(11, 0.1),
+            () => all(9, 0.1),
         };
         let mut new = Warmth {
-            steps,
-            takes: if is_tmp102 { 0.25 } else { 0.1 },
+            fine,
+            every,
             is_tmp102,
-            has_choice: is(&["TMP75", "TMP175", "DS1775", "TCN75A", "STLM75", "TMP100", "TMP101", "MCP9800", "MCP9801", "DS75"]),
+            limit: if is(&["MCP98", "TCN75", "LM75"]) { 0x80 } else { 0xF0 },
             straps: 0,
             warm: 25.0,
             noise: Noise::new(75),
@@ -498,22 +513,30 @@ impl Warmth {
     }
 
     fn forget(&mut self) {
-        self.set = if self.is_tmp102 { [0x60, 0xA0] } else { [0, 0] };
+        self.set = if self.is_tmp102 { [0x60, 0x80] } else { [0, 0] };
         (self.limits, self.now, self.pointer) = ([75 << 8, 80 << 8], 0, 0);
         (self.is_alarm, self.beyond, self.next) = (false, 0, f64::INFINITY);
     }
 
-    fn steps(&self) -> f64 {
-        match self.has_choice {
-            true => f64::from(2 << (self.set[0] >> 5 & 3)),
-            false => self.steps,
-        }
+    /// The two bits that say how fine or how often.
+    fn told(&self) -> usize {
+        usize::from(if self.is_tmp102 { self.set[1] >> 6 } else { self.set[0] >> 5 & 3 })
+    }
+
+    /// Whether it is told to go beyond 128 °C, for which all numbers are half as large.
+    fn is_wide(&self) -> bool {
+        self.is_tmp102 && self.set[1] & 0x10 != 0
+    }
+
+    fn lasts(&self) -> f64 {
+        self.every[self.told()]
     }
 
     fn measure(&mut self) {
-        let steps = self.steps();
-        let felt = self.warm.clamp(-55.0, 127.9) + 0.03 * self.noise.next();
-        self.now = ((felt * steps).floor() * (256.0 / steps)) as i16;
+        let steps = f64::from(1 << (self.fine[self.told()] - 8));
+        let (most, whole) = if self.is_wide() { (150.0, 128.0) } else { (127.9999, 256.0) };
+        let felt = (self.warm + 0.03 * self.noise.next()).clamp(-55.0, most);
+        self.now = ((felt * steps).floor() * (whole / steps)) as i16;
         let is_beyond = if self.is_alarm { self.now < self.limits[0] } else { self.now >= self.limits[1] };
         let wanted = [1, 2, 4, 6][usize::from(self.set[0] >> 3 & 3)];
         self.beyond = if is_beyond { self.beyond + 1 } else { 0 };
@@ -545,9 +568,10 @@ impl Talks for Warmth {
     fn takes(&mut self, now: f64, byte: u8) -> bool {
         let told = self.told;
         self.told = told.saturating_add(1);
+        let limit = if self.is_wide() { 0xF8 } else { self.limit };
         let part = |old: i16, high: bool| {
             let [a, b] = old.to_be_bytes();
-            i16::from_be_bytes(if high { [byte, b] } else { [a, byte & 0xF0] })
+            i16::from_be_bytes(if high { [byte, b] } else { [a, byte & limit] })
         };
         match (told, self.pointer) {
             (0, _) => self.pointer = byte & 3,
@@ -557,14 +581,14 @@ impl Talks for Warmth {
                 let is_asleep = byte & 1 != 0;
                 if is_asleep {
                     // It may be asked for a single measurement.
-                    self.next = if byte & 0x80 != 0 { now + 0.026 } else { f64::INFINITY };
+                    let once = if self.is_tmp102 { 0.026 } else { self.lasts() };
+                    self.next = if byte & 0x80 != 0 { now + once } else { f64::INFINITY };
                 } else if was_asleep {
-                    self.next = now + self.takes;
+                    self.next = now + self.lasts();
                 }
             }
             (2, 1) if self.is_tmp102 => {
-                self.set[1] = byte & 0xD0 | 0x20;
-                self.takes = [4.0, 1.0, 0.25, 0.125][usize::from(byte >> 6)];
+                self.set[1] = byte & 0xD0;
             }
             (1 | 2, 2 | 3) => {
                 let own = &mut self.limits[usize::from(self.pointer - 2)];
@@ -579,8 +603,9 @@ impl Talks for Warmth {
         let k = usize::from(self.told + 1) % 2;
         self.told ^= 1;
         match self.pointer {
-            0 => self.now.to_be_bytes()[k],
-            1 if self.is_tmp102 => self.set[k],
+            0 => (self.now | i16::from(self.is_wide())).to_be_bytes()[k],
+            // The second byte tells of the alarm too, turned round as its pin is.
+            1 if self.is_tmp102 && k == 1 => self.set[1] | u8::from(self.is_alarm == (self.set[0] & 4 != 0)) << 5,
             1 => self.set[0],
             p => self.limits[usize::from(p - 2)].to_be_bytes()[k],
         }
@@ -591,7 +616,7 @@ impl Slave for Warmth {
     fn power(&mut self, now: f64, is_on: bool) {
         self.forget();
         if is_on {
-            self.next = now + if self.is_tmp102 { 0.026 } else { self.takes };
+            self.next = now + if self.is_tmp102 { 0.026 } else { self.lasts() };
         }
     }
 
@@ -612,7 +637,7 @@ impl Slave for Warmth {
 
     fn wake(&mut self, now: f64, out: &mut Vec<Change>) {
         self.measure();
-        self.next = if self.set[0] & 1 != 0 { f64::INFINITY } else { now + self.takes };
+        self.next = if self.set[0] & 1 != 0 { f64::INFINITY } else { now + self.lasts() };
         self.show(out);
     }
 
@@ -817,6 +842,11 @@ impl Damp {
             0x3066 => self.heats = false,
             0x3041 => self.was_reset = false,
             0x3093 => self.each = None,
+            // Its own number.
+            0x3780 => {
+                self.air.out = [0x07_u8, 0x5B, 0x21, 0xC4].chunks(2).flat_map(|w| [w[0], w[1], check(w, 0xFF)]).collect();
+                self.air.sent = 0;
+            }
             0xF32D => {
                 let word = (u16::from(self.heats) << 13 | u16::from(self.was_reset) << 4).to_be_bytes();
                 self.air.out = vec![word[0], word[1], check(&word, 0xFF)];
@@ -897,6 +927,8 @@ impl Slave for Damp {
 #[derive(Clone, Debug)]
 struct Short {
     air: Climate,
+    /// That of its kind, for those with commands of two bytes.
+    number: u16,
     address: u8,
     has_two: bool,
     sleeps: bool,
@@ -914,7 +946,8 @@ impl Short {
             Some('C') => 0x46,
             _ => 0x44,
         };
-        Short { air: Climate::new(40), address, has_two, sleeps: false, command: 0, told: 0 }
+        let number = if name.to_uppercase().contains("SHTC3") { 0x0887 } else { 0x0087 };
+        Short { air: Climate::new(40), number, address, has_two, sleeps: false, command: 0, told: 0 }
     }
 
     fn words(&mut self, all: [u16; 2]) {
@@ -932,6 +965,9 @@ impl Short {
             (false, 0xFD) => Some((6.9e-3, false)),
             (false, 0xF6) => Some((3.7e-3, false)),
             (false, 0xE0) => Some((1.3e-3, false)),
+            // With its heater on before that, for a second or a tenth of it.
+            (false, 0x39 | 0x2F | 0x1E) => Some((1.0, false)),
+            (false, 0x32 | 0x24 | 0x15) => Some((0.1, false)),
             (true, 0x7866 | 0x7CA2) => Some((10.8e-3, false)),
             (true, 0x609C | 0x6458) => Some((0.7e-3, false)),
             (true, 0x58E0 | 0x5C24) => Some((10.8e-3, true)),
@@ -949,7 +985,7 @@ impl Short {
         match (self.has_two, c) {
             (true, 0xB098) => self.sleeps = true,
             (true, 0x3517) => (self.sleeps, self.air.ready) = (false, now + 0.2e-3),
-            (true, 0xEFC8) => self.words([0x0887, 0]),
+            (true, 0xEFC8) => self.words([self.number, 0]),
             (false, 0x89) => self.words([0x0F4A, 0x1C2B]),
             _ => {}
         }
@@ -1001,13 +1037,22 @@ impl Slave for Short {
 struct Second {
     air: Climate,
     is_si: bool,
+    /// That of its kind.
+    number: u8,
     set: u8,
     command: u8,
 }
 
 impl Second {
     fn new(name: &str) -> Second {
-        Second { air: Climate::new(21), is_si: name.to_uppercase().contains("SI70"), set: 0x3A, command: 0 }
+        let is_si = name.to_uppercase().contains("SI70");
+        let number = if name.contains("7020") { 0x14 } else { 0x15 };
+        Second { air: Climate::new(21), is_si, number, set: Second::first(is_si), command: 0 }
+    }
+
+    /// How it is set at first.
+    fn first(is_si: bool) -> u8 {
+        if is_si { 0x3A } else { 0x02 }
     }
 }
 
@@ -1029,6 +1074,23 @@ impl Talks for Second {
             self.set = self.set & 0x38 | byte & 0xC5;
             return true;
         }
+        // Its own number and that of its program, each asked for with two bytes.
+        let told = match (self.command, byte) {
+            (0xFA, 0x0F) => Some(vec![0x3A, 0x41, 0x7C, 0x05]),
+            (0xFC, 0xC9) => Some(vec![self.number, 0xFF, 0xFF, 0xFF]),
+            (0x84, 0xB8) => Some(vec![0x20]),
+            _ => None,
+        }
+        .filter(|_| self.is_si);
+        if let Some(told) = told {
+            // With a sum behind each byte of the first half, and behind each two of the second.
+            self.air.out = match (self.command, &told[..]) {
+                (0xFA, all) => (0..4).flat_map(|k| [all[k], check(&all[..=k], 0)]).collect(),
+                (0xFC, all) => [&all[..2], &[check(&all[..2], 0)], &all[2..], &[check(all, 0)]].concat(),
+                (_, all) => all.to_vec(),
+            };
+            return true;
+        }
         self.command = byte;
         let [t, _] = self.air.parts(-46.85, 175.72);
         let h = (self.air.damp + 0.05 * self.air.noise.next() + 6.0) / 125.0;
@@ -1045,11 +1107,11 @@ impl Talks for Second {
                 return true;
             }
             0xFE => {
-                self.set = 0x3A;
+                self.set = Second::first(self.is_si);
                 self.air.ready = now + 5e-3;
                 return true;
             }
-            _ => return byte == 0xE6,
+            _ => return byte == 0xE6 || self.is_si && matches!(byte, 0xFA | 0xFC | 0x84),
         };
         self.air.out = vec![word[0], word[1], check(&word, 0)];
         self.air.ready = now + takes;
@@ -1063,7 +1125,7 @@ impl Talks for Second {
 
 impl Slave for Second {
     fn power(&mut self, now: f64, _is_on: bool) {
-        (self.set, self.air.ready, self.command) = (0x3A, now + 15e-3, 0);
+        (self.set, self.air.ready, self.command) = (Second::first(self.is_si), now + 15e-3, 0);
         self.air.out.clear();
     }
 
