@@ -4791,10 +4791,10 @@ Back glue
 ~ Kleber hinten
 
 Front assembly
-~ Montage vorn
+~ BestÃ¼ckungsplan vorn
 
 Back assembly
-~ Montage hinten
+~ BestÃ¼ckungsplan hinten
 
 Front room
 ~ Platzbedarf vorn
@@ -9132,7 +9132,7 @@ Tracks stay where they are
 ~ Leiterbahnen bleiben, wo sie sind
 
 Left where it was, as it would join {names} there. Ctrl Shift Z puts it there anyway
-~ Blieb, wo es war, da es dort {names} verbinden würde. Strg+Umschalt+Z setzt es trotzdem dorthin
+~ Blieb, wo es war, da es dort {names} verbinden würde. Strg Umschalt Z setzt es trotzdem dorthin
 
 Flip
 ~ Umdrehen
@@ -13872,7 +13872,7 @@ Feedback voltage
 ~ {1} ist jetzt {2}
 
 {words}. "Update the board" brings it there. Ctrl Z takes it back
-~ {words}. „Leiterplatte aktualisieren“ bringt es dorthin. Strg+Z nimmt es zurück
+~ {words}. „Leiterplatte aktualisieren“ bringt es dorthin. Strg Z nimmt es zurück
 
 {n} not calm
 ~ {n} nicht stabil
@@ -13881,7 +13881,7 @@ A switched supply corrects its output all the time. If the correction comes too 
 ~ Ein Schaltregler korrigiert seinen Ausgang ständig. Kommt die Korrektur zu spät, schwingt der Ausgang.
 
 No switched supply was found: a chip with a coil at its pin SW, and pins VIN, GND and FB. "Power supply designer" draws one.
-~ Kein Schaltregler gefunden: ein Chip mit einer Spule an seinem Pin SW und den Pins VIN, GND und FB. „Versorgung entwerfen“ zeichnet einen.
+~ Kein Schaltregler gefunden: ein Chip mit einer Spule an seinem Pin SW und den Pins VIN, GND und FB. „Netzteil-Entwurf“ zeichnet einen.
 
 Looking for supplies…
 ~ Versorgungen werden gesucht…
@@ -15510,7 +15510,7 @@ Panelize
 ~ Nutzen erstellen + Panel
 
 Several boards on one sheet, the same or different ones, to break apart later
-~ Mehrere Leiterplatten auf einer Tafel, gleiche oder verschiedene, zum späteren Trennen
+~ Mehrere Leiterplatten auf einem Nutzen, gleiche oder verschiedene, zum späteren Trennen
 
 Copper balancing
 ~ Kupferausgleich
@@ -22007,7 +22007,7 @@ a place is missing
 # ---- bends
 
 Flexible parts, seen from the front
-~ Flexible Teile, von vorn gesehen
+~ Flexbereiche, von vorn gesehen
 
 Bends, from the lower left corner
 ~ Biegungen, ab der unteren linken Ecke
@@ -24694,7 +24694,7 @@ If the factory puts the parts on, the second side costs extra
 ~ Wenn der Hersteller bestückt, kostet die zweite Seite extra
 
 It tells the price of a board with flexible parts only when asked, in 1 or 2 days
-~ Den Preis einer Leiterplatte mit flexiblen Bereichen nennt er nur auf Anfrage, in 1 oder 2 Tagen
+~ Den Preis einer Leiterplatte mit Flexbereichen nennt er nur auf Anfrage, in 1 oder 2 Tagen
 
 The board is {a} mm long. Up to about {SPECIAL} mm there is a special price
 ~ Die Leiterplatte ist {a} mm lang. Bis etwa {SPECIAL} mm gibt es einen Sonderpreis
@@ -24720,7 +24720,7 @@ Nothing of the board is there
 ~ {1} gibt es schon
 
 Flexible area
-~ Flexibler Bereich
+~ Flexbereich
 
 The whole board is flexible, with all its layers
 ~ Die ganze Leiterplatte ist flexibel, mit allen Lagen
@@ -24729,7 +24729,7 @@ At least one copper layer has to end there, or the board stays as thick as it is
 ~ Mindestens eine Kupferlage muss dort enden, sonst bleibt die Leiterplatte so dick, wie sie ist
 
 Layers of a flexible part
-~ Lagen eines flexiblen Bereichs
+~ Lagen eines Flexbereichs
 
 The whole board is flexible. Choose crossed lines for its bends, or for the copper area itself
 ~ Die ganze Leiterplatte ist flexibel. Gekreuzte Linien für ihre Biegungen auswählen oder für die Kupferfläche selbst
@@ -24744,7 +24744,7 @@ Nothing of this board is flexible yet
 ~ Noch ist nichts an dieser Leiterplatte flexibel
 
 A bend needs a line across the flexible part
-~ Eine Biegung braucht eine Linie quer über den flexiblen Bereich
+~ Eine Biegung braucht eine Linie quer über den Flexbereich
 
 The board is not flexible there
 ~ Die Leiterplatte ist dort nicht flexibel
@@ -24767,10 +24767,10 @@ There is no such part
 # ---- check
 
 Flexible part is out of date
-~ Flexibler Bereich ist veraltet
+~ Flexbereich ist veraltet
 
 Flexible part without layers
-~ Flexibler Bereich ohne Lagen
+~ Flexbereich ohne Lagen
 
 Rigid material where the board bends
 ~ Starres Material, wo sich die Leiterplatte biegt
@@ -24800,7 +24800,7 @@ Hole near a bend
 ~ Bohrung nahe an einer Biegung
 
 Hole near a flexible part
-~ Bohrung nahe an einem flexiblen Bereich
+~ Bohrung nahe an einem Flexbereich
 
 Track at a slant over a bend
 ~ Leiterbahn schräg über eine Biegung
@@ -24854,7 +24854,7 @@ The board has no closed outline yet, so nobody can tell how it bends
 ~ Die Leiterplatte hat noch keinen geschlossenen Umriss, deshalb lässt sich nicht sagen, wie sie sich biegt
 
 The free strips around the flexible parts or the widths of the bends don't fit any more to what was drawn
-~ Die freien Streifen um die flexiblen Bereiche oder die Breiten der Biegungen passen nicht mehr zu dem, was gezeichnet wurde
+~ Die freien Streifen um die Flexbereiche oder die Breiten der Biegungen passen nicht mehr zu dem, was gezeichnet wurde
 
 {name} lies beside the board
 ~ {name} liegt neben der Leiterplatte
@@ -24878,7 +24878,7 @@ Between the layers that go on through {name} lies {1}, by the list of materials.
 ~ {k} Via|{k} Vias
 
 the flexible part
-~ der flexible Bereich
+~ der Flexbereich
 
 {what} is on layers that end where {name} begins
 ~ {what} liegt auf Lagen, die enden, wo {name} beginnt
@@ -25009,7 +25009,7 @@ aluminium
 ~ Aluminium
 
 Flexible part {number}
-~ Flexibler Bereich {number}
+~ Flexbereich {number}
 
 Only film and the copper layers that go on are here, so the board bends. The layers named here end at its edge.
 ~ Hier sind nur Folie und die durchgehenden Kupferlagen, deshalb biegt sich die Leiterplatte. Die hier genannten Lagen enden an der Kante.
@@ -25024,7 +25024,7 @@ A plate that is glued to the film, so that it does not bend where parts are sold
 ~ Eine Platte, die auf die Folie geklebt wird, damit sie sich dort nicht biegt, wo Bauteile gelötet sind.
 
 Edge of a flexible part
-~ Kante eines flexiblen Bereichs
+~ Kante eines Flexbereichs
 
 Holes this near to where the rigid board ends crack when it is bent.
 ~ So nah am Ende der starren Leiterplatte reißen Bohrungen beim Biegen.
@@ -25033,7 +25033,7 @@ The layers that end here have to keep their copper back a little.
 ~ Die Lagen, die hier enden, müssen ihr Kupfer etwas zurückhalten.
 
 Flexible part
-~ Flexibler Bereich
+~ Flexbereich
 
 Bend of the board
 ~ Biegung der Leiterplatte
