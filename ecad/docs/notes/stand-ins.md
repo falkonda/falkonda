@@ -38,7 +38,8 @@ State: 1 January 2027. `crates/instead` finds on paper, `crates/trade` judges on
   One is refused: `SGM61232` needs parts at `COMP` that the circuit of a `TPS5431` lacks. Seven traps (too much supply, too much
   current, too little above the output, another voltage) are refused for the right reason. All that is offered on five boards
   (119 parts) keeps the supply within 5 %.
-- On paper, all rows of the makers: `cargo run --release -p ecad-instead --example makers`.
+- On paper, all 267 pairs of the list with `cargo run -p ecad-instead --example makers`: 69 found, 90 refused (65 because no library has
+  the new part), and for 108 no library has the old one.
 
 **Traps**
 - A script of `ecad-script` has a thread of its own that waits for rayon. Inside `par_iter` all stands still.
