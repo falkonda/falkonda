@@ -7,6 +7,7 @@ mod devices;
 mod dual;
 mod engine;
 mod live;
+mod logic;
 pub mod matrix;
 mod random;
 mod run;

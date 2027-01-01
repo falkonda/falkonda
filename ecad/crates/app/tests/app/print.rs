@@ -95,6 +95,23 @@ fn saved(p: &mut Person, command: Command) -> Option<std::path::PathBuf> {
 }
 
 #[test]
+fn a_board_gets_a_page_for_the_soldering_iron() {
+    let dir = std::env::temp_dir().join(format!("ecad-soldering-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("a.kicad_pcb");
+    std::fs::write(&path, board()).unwrap();
+    std::fs::write(dir.join("a soldering.html"), "of somebody else").unwrap();
+    let mut p = Person::at(Document::open(&path).unwrap());
+    // The second time it writes over its own.
+    for _ in 0..2 {
+        assert_eq!(saved(&mut p, Command::Soldering), Some(dir.join("a soldering 2.html")));
+    }
+    assert!(std::fs::read_to_string(dir.join("a soldering 2.html")).unwrap().contains(ecad_hand::MARK));
+    assert_eq!(std::fs::read_to_string(dir.join("a soldering.html")).unwrap(), "of somebody else");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn a_board_is_saved_to_be_turned() {
     let dir = std::env::temp_dir().join(format!("ecad-turning-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();

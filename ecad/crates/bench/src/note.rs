@@ -41,11 +41,11 @@ pub struct Note {
 const SPARE: f64 = 0.03;
 
 /// From here on a part is too hot, in °C.
-const HOT: f64 = 110.0;
+pub const HOT: f64 = 110.0;
 /// Parts with less power than this, in watts, are only as warm as others make them.
 const OWN: f64 = 0.01;
 /// From here on a board itself is too hot, in °C. Plain ones are made for 105 to 130.
-const HOT_BOARD: f64 = 100.0;
+pub const HOT_BOARD: f64 = 100.0;
 
 /// The least way from the mains to copper that people can touch, in millimetres. IEC 62368-1 asks for it
 /// at 250 V, with usual dirt and the plain board material.

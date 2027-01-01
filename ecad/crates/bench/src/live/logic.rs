@@ -1,12 +1,14 @@
 //! What logic chips do with their inputs. The pins of each are in `logic.txt`.
 
-use super::ports::Drive;
-use super::rule::{self, LETTERS, Rule};
+pub use super::ports::Drive;
+use super::rule::{self, Rule};
+pub use ecad_spice::DIGITS;
+use ecad_spice::LETTERS;
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
 /// Where an input or output of a unit is.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub enum Pin {
     Number(u32),
     /// Nothing there: an input that is always high or low, or an output that isn't led out.
@@ -107,8 +109,8 @@ pub enum Does {
     Follow,
     /// Whether the other side has power, and its input. High if it has none.
     Across,
-    /// What a formula says.
-    Rule(&'static Rule),
+    /// What a formula says, and how it is written.
+    Rule(&'static (Rule, String)),
 }
 
 impl Does {
@@ -177,9 +179,6 @@ impl Does {
             .or_else(|| Some((whole(name.strip_prefix('o')?)?, false, true)))
     }
 }
-
-/// The segments of a digit, from a to g, the first in the lowest bit.
-pub(super) const DIGITS: [u8; 10] = [0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f];
 
 /// What a unit remembers.
 #[derive(Clone, Default, Debug)]
@@ -385,7 +384,10 @@ impl Unit {
                     false => vec![Drive::Off; 2],
                 }
             }
-            Does::Rule(rule) => rule.react(now, (!is_new).then_some(&last), &mut m.letters),
+            Does::Rule((rule, _)) => {
+                let out = rule.react(now, (!is_new).then_some(&last), &mut m.letters);
+                out.into_iter().map(|o| o.map_or(Drive::Off, Drive::of)).collect()
+            }
             Does::Across => one(!now[0] || now[1]),
             Does::Way => {
                 let at = number(&now[1..]);
@@ -399,6 +401,11 @@ static CHIPS: LazyLock<HashMap<&'static str, Vec<Unit>>> = LazyLock::new(|| {
     let lines = include_str!("logic.txt").lines().filter(|l| !l.starts_with('#'));
     lines.filter_map(read).collect()
 });
+
+/// The names that are known, without their families.
+pub fn names() -> impl Iterator<Item = &'static str> {
+    CHIPS.keys().copied()
+}
 
 fn read(line: &'static str) -> Option<(&'static str, Vec<Unit>)> {
     let mut words = line.split(' ');
@@ -463,22 +470,34 @@ const CMOS: Family = Family {
 /// The families, by the letters behind 74.
 fn family(letters: &str) -> Family {
     let base = match letters {
-        "LVC" | "ALVC" | "AC" | "ACT" | "LVT" | "ABT" | "CBT" | "CBTLV" | "LVCH" | "LCX"
-        | "AUC" => Family {
+        // It pulls up as a bipolar one does, and takes 32 and 64 mA.
+        "ABT" => Family { ohms: (25.0, 7.0), diodes: 2, delay: 2.5e-9, least: 3.5, ..CMOS },
+        "LVC" | "ALVC" | "AC" | "ACT" | "LVT" | "CBT" | "CBTLV" | "LVCH" | "LCX" | "AUC" => Family {
             // onsemi NL27WZ17/D Rev. 16, page 4: 2.5 and 0.38 V with 24 mA at 3 V, turns at 1.9 and 1 V.
-            steady: (0.62, 0.34),
+            // onsemi NC7SZ14/D Rev. 7, page 3: at 1.75 and 1 V with 3 V, at 2.9 and 1.7 V with 5.5 V.
+            steady: (0.6, 0.335),
             ohms: (20.0, 15.0),
             way: 6.0,
             delay: 4e-9,
             ..CMOS
         },
-        "AHC" | "VHC" | "AHCT" | "VHCT" | "LV" | "LVX" | "AUP" => {
-            Family { ohms: (30.0, 25.0), delay: 6e-9, ..CMOS }
+        // It works from 0.8 V, and weaker than the others.
+        "AUP" => Family { ohms: (60.0, 60.0), delay: 6e-9, least: 0.75, ..CMOS },
+        // onsemi MC74VHC1G14/D Rev. 30, page 4: turns at 2 and 1.5 V with 3 V, at 3.6 and 2.9 V with 5.5 V.
+        "AHC" | "VHC" | "AHCT" | "VHCT" => {
+            Family { steady: (0.66, 0.51), ohms: (30.0, 25.0), delay: 6e-9, ..CMOS }
         }
+        // Those that make a higher level of a lower one: half of the supply is more than enough.
+        "LV1T" => Family { plain: (0.33, 0.3), ohms: (30.0, 25.0), delay: 5e-9, ..CMOS },
+        "LV" | "LVX" => Family { ohms: (30.0, 25.0), delay: 6e-9, ..CMOS },
         _ => CMOS,
     };
     match letters {
-        "HCT" | "ACT" | "AHCT" | "VHCT" | "ABT" | "LVT" | "BCT" => {
+        // onsemi MC74VHC1G14/D Rev. 30, page 5, the VHC1GT14 at 4.5 V.
+        "AHCT" | "VHCT" => {
+            Family { plain: (1.45, 1.35), steady: (1.74, 1.01), in_volts: true, ..base }
+        }
+        "HCT" | "ACT" | "ABT" | "LVT" | "BCT" => {
             Family { plain: (1.45, 1.35), steady: (1.6, 0.9), in_volts: true, ..base }
         }
         "" | "LS" | "S" | "F" | "ALS" | "AS" | "L" => Family {
@@ -544,6 +563,7 @@ pub fn chip(names: &str) -> Option<(&'static [Unit], Family)> {
                 Some("3G" | "3T") => ("3G", &rest[2..]),
                 _ => ("", count_of("4T").unwrap_or(rest)),
             };
+            let is_shifter = letters == "LV" && word[at + 5..].starts_with('T');
             // `74CB3T3245` is a 74CBT3245.
             let (letters, rest) = match (letters, rest.get(..2)) {
                 ("CB", Some("3T" | "3Q")) if gates.is_empty() => ("CBT", &rest[2..]),
@@ -561,7 +581,7 @@ pub fn chip(names: &str) -> Option<(&'static [Unit], Family)> {
             let number = &rest[..digits(rest)];
             let own = known(&format!("{letters}{gates}{number}"));
             if let Some(units) = own.or_else(|| known(&format!("{gates}{number}"))) {
-                return Some((units, family(letters)));
+                return Some((units, family(if is_shifter { "LV1T" } else { letters })));
             }
         }
         // `NC7SZ125` is a 74LVC1G125, `NL27WZ17` a 74LVC2G17.
@@ -640,6 +660,10 @@ mod tests {
             assert!(chip(name).is_none(), "{name}");
         }
         assert_eq!(chip("74LS00").unwrap().1.diodes, 2);
+        // One at 5 V understands 3.3 V and less.
+        assert!(chip("SN74LV4T125PWR").unwrap().1.plain.0 * 5.0 < 1.8);
+        assert!(chip("74LV1G125").is_none_or(|c| c.1.plain.0 > 0.5));
+        assert!(chip("74AUP2G14").unwrap().1.least < 0.8);
         assert!(chip("74HCT00").unwrap().1.in_volts);
         assert!(chip("MC74VHC1GT125DT").unwrap().1.in_volts && !chip("MC74VHC1G125DT").unwrap().1.in_volts);
     }

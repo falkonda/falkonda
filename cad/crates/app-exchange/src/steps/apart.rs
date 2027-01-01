@@ -11,11 +11,10 @@ const NEAR: f64 = 5e-3;
 /// More places than this are no small change.
 const PLACES: usize = 48;
 
-fn cx() -> Ctx { Ctx::new(0, Default::default()) }
 pub(super) fn size(l: &[Body]) -> f64 { l.iter().filter_map(|b| b.mass().ok()).map(|m| m.volume).sum() }
-pub(super) fn cut(a: &Body, b: &[Body]) -> Option<Vec<Body>> {
+pub(super) fn cut(cx: &Ctx, a: &Body, b: &[Body]) -> Option<Vec<Body>> {
     let tools: Vec<&Body> = b.iter().collect();
-    let mut l = Occt.boolean(&cx(), BoolOp::Difference, &[a], &tools).ok()?;
+    let mut l = Occt.boolean(cx, BoolOp::Difference, &[a], &tools).ok()?;
     l.retain(|p| p.mass().is_ok_and(|m| m.volume > 1e-7));
     Some(l)
 }
@@ -109,13 +108,13 @@ fn together(l: Vec<Aabb3>, room: f64) -> Vec<Aabb3> {
     }
     out
 }
-fn block(b: &Aabb3) -> Option<Body> { Occt.cuboid(&cx(), &Frame::WORLD.with_origin(b.min), b.size()).ok() }
+fn block(cx: &Ctx, b: &Aabb3) -> Option<Body> { Occt.cuboid(cx, &Frame::WORLD.with_origin(b.min), b.size()).ok() }
 /// What lies in a block. A cut can lose something without a word, so what is left outside has to fit to it.
-fn inside(l: &[Body], b: &Aabb3) -> Option<Vec<Body>> {
-    let block = block(b)?;
+fn inside(cx: &Ctx, l: &[Body], b: &Aabb3) -> Option<Vec<Body>> {
+    let block = block(cx, b)?;
     let mut out = vec![];
     for x in l.iter().filter(|x| x.bounds().is_ok_and(|x| x.intersects(b))) {
-        let (a, c) = rayon::join(|| Occt.boolean(&cx(), BoolOp::Intersection, &[x], &[&block]).ok(), || cut(x, std::slice::from_ref(&block)));
+        let (a, c) = rayon::join(|| Occt.boolean(cx, BoolOp::Intersection, &[x], &[&block]).ok(), || cut(cx, x, std::slice::from_ref(&block)));
         let (a, c, all) = (a?, c?, x.mass().ok()?.volume);
         if (size(&a) + size(&c) - all).abs() > 1e-5 * all + rough(std::slice::from_ref(x)).min(1e-3 * all) { if std::env::var_os("EXCHANGE_LOUD").is_some() { eprintln!("  a block does not fit: {:.4} in it and {:.4} beside it, of {all:.4}", size(&a), size(&c)); } return None; }
         // It may also say that they do not meet at all.
@@ -126,39 +125,39 @@ fn inside(l: &[Body], b: &Aabb3) -> Option<Vec<Body>> {
     Some(out)
 }
 /// The same with a block that is a little larger, where it does not work with this one.
-fn insides(own: &[Body], want: &[Body], b: &Aabb3) -> Option<(Vec<Body>, Vec<Body>, Aabb3)> {
-    [0.0, 0.0137, 0.0411, 0.0893, 0.171].iter().find_map(|k| { let b = b.inflate(k * b.size().norm()); let (x, y) = rayon::join(|| inside(own, &b), || inside(want, &b)); Some((x?, y?, b)) })
+fn insides(cx: &Ctx, own: &[Body], want: &[Body], b: &Aabb3) -> Option<(Vec<Body>, Vec<Body>, Aabb3)> {
+    [0.0, 0.0137, 0.0411, 0.0893, 0.171].iter().find_map(|k| { if cx.cancel.is_cancelled() { return None; } let b = b.inflate(k * b.size().norm()); let (x, y) = rayon::join(|| inside(cx, own, &b), || inside(cx, want, &b)); Some((x?, y?, b)) })
 }
-fn both(a: &[Body], b: &[Body]) -> Option<(Vec<Body>, Vec<Body>)> {
-    let one = |a: &[Body], b: &[Body]| -> Option<Vec<Body>> { let mut l = vec![]; for x in a { l.extend(cut(x, b)?); } Some(l) };
+fn both(cx: &Ctx, a: &[Body], b: &[Body]) -> Option<(Vec<Body>, Vec<Body>)> {
+    let one = |a: &[Body], b: &[Body]| -> Option<Vec<Body>> { let mut l = vec![]; for x in a { l.extend(cut(cx, x, b)?); } Some(l) };
     let (less, more) = rayon::join(|| one(a, b), || one(b, a));
     let (less, more) = (less?, more?);
     sound(size(a), size(b), &less, &more).then_some((less, more))
 }
 /// The difference in one block. If that fails, in its halves.
-fn within(own: &[Body], want: &[Body], b: Aabb3, deep: usize) -> Option<(Vec<Body>, Vec<Body>)> {
-    if let Some((x, y, _)) = insides(own, want, &b) && let Some(r) = both(&x, &y) { return Some(r); }
+fn within(cx: &Ctx, own: &[Body], want: &[Body], b: Aabb3, deep: usize) -> Option<(Vec<Body>, Vec<Body>)> {
+    if let Some((x, y, _)) = insides(cx, own, want, &b) && let Some(r) = both(cx, &x, &y) { return Some(r); }
     if deep == 0 { return None; }
     let s = b.size();
     // Not quite in the middle: many parts have a plane of symmetry there.
     let (mut p, mut q) = (b, b);
     let mid = |a: f64, b: f64| a + (b - a) * 0.4871;
     if s.x >= s.y && s.x >= s.z { p.max.x = mid(b.min.x, b.max.x); q.min.x = p.max.x; } else if s.y >= s.z { p.max.y = mid(b.min.y, b.max.y); q.min.y = p.max.y; } else { p.max.z = mid(b.min.z, b.max.z); q.min.z = p.max.z; }
-    let (p, q) = rayon::join(|| within(own, want, p, deep - 1), || within(own, want, q, deep - 1));
+    let (p, q) = rayon::join(|| within(cx, own, want, p, deep - 1), || within(cx, own, want, q, deep - 1));
     let ((mut a, mut b), (c, d)) = (p?, q?);
     a.extend(c); b.extend(d);
     Some((a, b))
 }
 
 /// Where the kernel cannot tell the two apart, all of the block goes, and what the file has there comes in its place.
-fn swapped(own: &[Body], want: &[Body], b: &Aabb3) -> Option<(Vec<Body>, Vec<Body>, f64)> {
-    let (x, y, b) = insides(own, want, b)?;
-    let block = block(&b)?;
+fn swapped(cx: &Ctx, own: &[Body], want: &[Body], b: &Aabb3) -> Option<(Vec<Body>, Vec<Body>, f64)> {
+    let (x, y, b) = insides(cx, own, want, b)?;
+    let block = block(cx, &b)?;
     if std::env::var_os("EXCHANGE_LOUD").is_some() { eprintln!("a block of {:?} is swapped, {:.4} for {:.4}", b.size(), size(&x), size(&y)); }
     Some((vec![block], y, size(&x)))
 }
 /// What goes and what comes.
-pub(super) fn differ(own: &[Body], want: &[Body], swap: bool) -> Option<(Vec<Body>, Vec<Body>)> {
+pub(super) fn differ(cx: &Ctx, own: &[Body], want: &[Body], swap: bool) -> Option<(Vec<Body>, Vec<Body>)> {
     let whole = own.iter().chain(want).try_fold(Aabb3::EMPTY, |x, b| b.bounds().ok().map(|b| x.union(b)))?;
     let big = whole.size().norm();
     let (a, b): (Vec<_>, Vec<_>) = (own.iter().map(bits).collect(), want.iter().map(bits).collect());
@@ -171,7 +170,7 @@ pub(super) fn differ(own: &[Body], want: &[Body], swap: bool) -> Option<(Vec<Bod
     let places = together(places, big * 0.00713 + 0.0137);
     if std::env::var_os("EXCHANGE_LOUD").is_some() { eprintln!("{} places in {:?}: {:?}", places.len(), whole.size(), places.iter().take(8).map(|p| p.size()).collect::<Vec<_>>()); }
     if places.is_empty() || places.len() > PLACES { return None; }
-    let all: Vec<_> = places.par_iter().map(|p| if swap { None } else { within(own, want, *p, 1) }.map(|(l, m)| { let v = size(&l); (l, m, v) }).or_else(|| swapped(own, want, p))).collect::<Option<_>>()?;
+    let all: Vec<_> = places.par_iter().map(|p| if swap { None } else { within(cx, own, want, *p, 1) }.map(|(l, m)| { let v = size(&l); (l, m, v) }).or_else(|| swapped(cx, own, want, p))).collect::<Option<_>>()?;
     let (mut less, mut more, mut gone) = (vec![], vec![], 0.0);
     for (l, m, v) in all { less.extend(l); more.extend(m); gone += v; }
     let (a, b, m) = (size(own), size(want), size(&more));
@@ -181,26 +180,27 @@ pub(super) fn differ(own: &[Body], want: &[Body], swap: bool) -> Option<(Vec<Bod
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn cx() -> Ctx { Ctx::new(0, Default::default()) }
     fn bar(low: [f64; 3], high: [f64; 3]) -> Body { let v = |p: [f64; 3]| Vec3::new(p[0], p[1], p[2]); Occt.cuboid(&cx(), &Frame::WORLD.with_origin(v(low)), v(high) - v(low)).unwrap() }
     /// A plate that lost a notch at one end and got a block at the other.
     fn plates() -> ([Body; 1], [Body; 1]) {
         let own = bar([0.0, 0.0, 0.0], [100.0, 60.0, 10.0]);
-        let less = cut(&own, &[bar([-1.0, -1.0, 4.0], [7.0, 9.0, 11.0])]).unwrap();
+        let less = cut(&cx(), &own, &[bar([-1.0, -1.0, 4.0], [7.0, 9.0, 11.0])]).unwrap();
         let more = Occt.boolean(&cx(), BoolOp::Union, &[&less[0], &bar([80.0, 40.0, 10.0], [90.0, 50.0, 15.0])], &[]).unwrap();
         ([own], [more.into_iter().next().unwrap()])
     }
     #[test]
     fn only_what_changed_is_found() {
         let (own, want) = plates();
-        let (less, more) = differ(&own, &want, false).unwrap();
+        let (less, more) = differ(&cx(), &own, &want, false).unwrap();
         assert!((size(&less) - 7.0 * 9.0 * 6.0).abs() < 1e-6 && (size(&more) - 500.0).abs() < 1e-6, "{} {}", size(&less), size(&more));
-        assert!(differ(&own, &own, false).is_none(), "nothing changed");
+        assert!(differ(&cx(), &own, &own, false).is_none(), "nothing changed");
     }
     #[test]
     fn blocks_are_swapped_whole() {
         let (own, want) = plates();
-        let (less, more) = differ(&own, &want, true).unwrap();
-        let left: Vec<Body> = cut(&own[0], &less).unwrap();
+        let (less, more) = differ(&cx(), &own, &want, true).unwrap();
+        let left: Vec<Body> = cut(&cx(), &own[0], &less).unwrap();
         assert!((size(&left) + size(&more) - size(&want)).abs() < 1e-6);
         assert!(size(&more) < 0.3 * size(&want), "most of the plate stays");
     }

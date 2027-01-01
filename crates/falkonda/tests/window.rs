@@ -77,6 +77,8 @@ fn the_first_page_leads_to_the_lessons_and_to_old_folders() {
     let out = h.go("home; words; click Build your first board; words");
     assert!(says(&out, "Build your first board") && says(&out, "Bring over a folder"), "{out}");
     assert!(says(&out, "Circuit boards"), "{out}");
+    let out = h.go("home; click Board from a list; wait 300; words");
+    assert!(out.contains("What shall it have") || says(&out, "Make the board"), "{out}");
 }
 
 // Windows shows a box as well, which waits for a click.
@@ -98,9 +100,9 @@ fn every_guide_opens_and_leads_on() {
     for p in &all { let name = p.id.rsplit('/').next().unwrap(); assert!(p.id == "README.md" || list.contains(&format!("/{name})")) || list.contains(&format!("({name})")), "{} is not in the list", p.id); }
     let h = Home::new("guides");
     let mut out = h.go("key F1; click Files for the factory; words");
-    // those for parts stand further down in the list
-    out += &h.go("key F1; move 430 600; wheel 3000; wait 200; words");
-    assert!(says(&out, "Make the files") && says(&out, "Commands and scripts") && says(&out, "Tools for parts"), "{out}");
+    // those for parts stand further down in the list, which is longer than the window
+    out += &h.go("key F1; move 430 600; wheel 400; wait 200; click All tools for parts; words");
+    assert!(says(&out, "Make the files") && says(&out, "Commands and scripts") && says(&out, "All tools for parts"), "{out}");
 }
 
 /// An AI program that was connected in the window starts this one with a single word, and speaks with it.

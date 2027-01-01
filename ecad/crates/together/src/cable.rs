@@ -35,7 +35,8 @@ fn way(ends: [V; 2], outs: [V; 2], length_mm: f32) -> Vec<V> {
     curve(low)
 }
 
-fn tube(points: &[V], radius: f32, color: [f32; 3]) -> Piece {
+/// A wire or a cable along these points.
+pub fn tube(points: &[V], radius: f32, color: [f32; 3]) -> Piece {
     let material = Material { color, opacity: 1.0, metal: false, roughness: 0.45 };
     let mut out = Piece { material, ..Piece::default() };
     let along = |i: usize| normal(sub(points[(i + 1).min(points.len() - 1)], points[i.saturating_sub(1)]));

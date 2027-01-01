@@ -284,8 +284,11 @@ fn shown(p: &Project, a: &Assembly) -> Vec<(Vec3, f64, bool)> {
 /// The same solids as in the part where every copy was put in its place.
 #[track_caller]
 fn same_as_fixed(n: &str, p: &Project, a: &Assembly) {
-    let fixed = fusion(n).part;
-    let b = Engine::default().build(&fixed, &Order::default()).unwrap();
+    same_places(n, &fusion(n).part, p, a);
+}
+#[track_caller]
+fn same_places(n: &str, fixed: &Part, p: &Project, a: &Assembly) {
+    let b = Engine::default().build(fixed, &Order::default()).unwrap();
     let mut left = shown(p, a);
     assert_eq!(left.len(), b.bodies.len(), "{n}");
     for s in &b.bodies {
@@ -376,6 +379,10 @@ fn the_first_look_shows_the_same() {
             let (x, mut y) = (shown(&a, &x), shown(&b, &y));
             assert_eq!(x.len(), y.len(), "{n}");
             for x in x { let i = y.iter().position(|y| x.0.dist(y.0) < 1e-3 && (x.1 - y.1).abs() < 1e-3 * y.1 && x.2 == y.2).unwrap_or_else(|| panic!("{n}: {x:?} is not in {y:?}")); y.swap_remove(i); }
+        } else if let (None, Some(y)) = (doc(&a), doc(&b)) {
+            // with joints it is one part first, with every body where it stands in the end
+            let Some(What::Part(x)) = a.items.first().map(|i| &i.what) else { panic!("{n}: no part") };
+            same_places(&n, x, &b, &y);
         } else {
             assert_eq!(a.items.len(), b.items.len(), "{n}");
             for (x, y) in sum(&a).iter().zip(sum(&b)) { assert!((x - y).abs() < 1e-4 * y.max(1.0), "{n}: {x} is not {y}"); }

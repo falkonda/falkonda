@@ -39,7 +39,8 @@ fn every_mix_is_right() {
         .par_iter()
         .enumerate()
         .flat_map_iter(|(i, words)| {
-            let wish = list::read(words).unwrap_or_else(|e| panic!("{words}: {e}"));
+            let mut wish = list::read(words).unwrap_or_else(|e| panic!("{words}: {e}"));
+            wish.complete().unwrap_or_else(|e| panic!("{words}: {e}"));
             let made = ecad_finish::create_from(&dir.join(format!("mix{i}")).join("mix"), &wish, true).unwrap();
             let design = Design::load(&made.schematic).unwrap();
             let libraries = Libraries::for_project(made.schematic.parent().unwrap());

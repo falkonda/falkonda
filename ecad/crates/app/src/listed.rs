@@ -1,6 +1,7 @@
 //! A new board from a list: one ticks what it shall have, or types it, and gets a project whose schematic is finished. The
 //! same window goes on to the finished board, if one wants that.
 
+use ecad_say::{Said, say};
 use crate::app::{App, Command};
 use crate::input::Key;
 use crate::line::Line;
@@ -8,6 +9,7 @@ use crate::theme::{self, Color};
 use crate::ui::{Area, Side, id, text};
 use ecad_blocks::list::{CHOICES, Choice, Group, List, Plan, Planner, read};
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 const WIDE: f32 = 900.0;
 /// What comes of it, on the right.
@@ -20,6 +22,9 @@ const LINE: f32 = 18.0;
 const EXAMPLE: &str = "ESP32, USB-C, battery with charger, temperature, small display, two buttons";
 /// What batteries of such boards usually hold, in mAh.
 const CELLS: [f64; 9] = [100.0, 250.0, 400.0, 500.0, 1000.0, 1500.0, 2000.0, 3000.0, 5000.0];
+
+/// Designs that open in a tab of their own, where another app goes on to the finished board.
+static ELSEWHERE: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
 
 pub(crate) struct Listed {
     asked: Line,
@@ -118,6 +123,11 @@ impl App {
     /// Goes on to the finished board as soon as the new project is open.
     pub(crate) fn follow_listed(&mut self) {
         let is_open = |p: &PathBuf| self.doc.as_ref().is_some_and(|d| d.path.with_extension("") == p.with_extension(""));
+        if let (Ok(mut all), None) = (ELSEWHERE.lock(), &self.goes_on)
+            && let Some(i) = all.iter().position(is_open)
+        {
+            self.goes_on = Some(all.swap_remove(i));
+        }
         if self.goes_on.as_ref().is_some_and(is_open) && !self.is_loading() && !self.is_loading_other() && !self.is_at_start() {
             self.goes_on = None;
             self.run(Command::Whole);
@@ -163,9 +173,9 @@ impl App {
         let area = Area::new((window.w - w) / 2.0, ((window.h - h) * 0.4).max(8.0), w, h);
         self.ui.panel(area);
         let mut rest = Area { y: area.y + 18.0, h: h - 36.0, ..area }.inset(22.0, 0.0);
-        self.ui.text(rest.cut_top(24.0), Side::Left, "New board from a list", text(theme::TITLE, theme::TEXT).semibold());
+        self.ui.text(rest.cut_top(24.0), Side::Left, say!("New board from a list"), text(theme::TITLE, theme::TEXT).semibold());
         let quiet = text(theme::SMALL, theme::QUIET);
-        let says = "Tick what it shall have, or write it down. The circuit is drawn for you, from blocks that were checked.";
+        let says = say!("Tick what it shall have, or write it down. The circuit is drawn for you, from blocks that were checked.");
         self.ui.text(rest.cut_top(20.0), Side::Left, says, quiet);
         rest.cut_top(10.0);
         let place = rest.cut_top(FIELD);
@@ -205,9 +215,9 @@ impl App {
                         let mut row = column.cut_top(ROW);
                         row.cut_left(26.0);
                         let now = CELLS.iter().position(|v| *v >= l.list.cell).unwrap_or(CELLS.len() - 1);
-                        let label = format!("{} mAh", l.list.cell);
-                        self.ui.text(row, Side::Left, "It holds", quiet);
-                        if let Some(up) = self.how_many("battery holds", row, &label, now > 0, now + 1 < CELLS.len()) {
+                        let label = say!("{} mAh", l.list.cell);
+                        self.ui.text(row, Side::Left, say!("It holds"), quiet);
+                        if let Some(up) = self.how_many("battery holds", row, label, now > 0, now + 1 < CELLS.len()) {
                             l.list.cell = CELLS[if up { now + 1 } else { now - 1 }];
                             changed = true;
                         }
@@ -232,25 +242,25 @@ impl App {
         let place = home.as_ref().and_then(|h| l.place(h));
         let can = l.full.is_ok() && place.is_some();
         if can {
-            whole |= self.ui.main_button("Make the board", foot.cut_right(132.0));
+            whole |= self.ui.main_button(say!("Make the board"), foot.cut_right(132.0));
             foot.cut_right(8.0);
-            go |= self.ui.side_button("only the schematic", foot.cut_right(148.0), "Only the schematic");
+            go |= self.ui.side_button("only the schematic", foot.cut_right(148.0), say!("Only the schematic"));
             foot.cut_right(8.0);
         }
-        close |= self.ui.side_button("Close list", foot.cut_right(72.0), "Close");
+        close |= self.ui.side_button("Close list", foot.cut_right(72.0), say!("Close"));
         foot.cut_right(16.0);
-        self.ui.text(foot.cut_left(44.0), Side::Left, "Name", quiet);
+        self.ui.text(foot.cut_left(44.0), Side::Left, say!("Name"), quiet);
         if self.typed_line("list name", foot.cut_left(foot.w.min(230.0)), &mut l.name, l.names) {
             l.names = true;
         }
         if home.is_none() {
             foot.cut_left(10.0);
-            self.ui.text(foot, Side::Left, "There is no folder for new projects", quiet);
+            self.ui.text(foot, Side::Left, say!("There is no folder for new projects"), quiet);
         }
         if let (true, Some(home)) = (foot.w > 90.0, &home) {
             foot.cut_left(10.0);
             let last = home.file_name().unwrap_or_default().to_string_lossy();
-            self.ui.text(foot, Side::Left, &format!("in {last}"), quiet);
+            self.ui.text(foot, Side::Left, say!("in {last}"), quiet);
         }
         if let (true, true, Some(place), Ok((list, _, _))) = (can, go || whole, &place, &l.full) {
             return self.make_listed(place, list, whole);
@@ -265,17 +275,20 @@ impl App {
         match ecad_finish::create_from(place, list, true) {
             Ok(made) => {
                 self.at_start = false;
-                if whole {
-                    self.goes_on = Some(made.schematic.clone());
+                let beside = self.goes_beside(&made.schematic);
+                match (whole, beside, ELSEWHERE.lock()) {
+                    (true, true, Ok(mut all)) => all.push(made.schematic.clone()),
+                    (true, ..) => self.goes_on = Some(made.schematic.clone()),
+                    _ => {}
                 }
-                if self.goes_beside(&made.schematic) {
+                if beside {
                     let design = crate::desk::Beside { path: made.schematic, is_new: true };
                     self.requests.push(crate::app::Request::Beside(design));
                 } else {
                     self.open_new(made.schematic);
                 }
             }
-            Err(e) => self.tell(format!("Could not make the project: {e}"), true),
+            Err(e) => self.tell(say!("Could not make the project: {e}"), true),
         }
     }
 
@@ -299,7 +312,7 @@ impl App {
         let mut to = None;
         if c.most > 1 && count > 0 {
             let place = row.cut_right(76.0);
-            if let Some(up) = self.how_many(c.key, place, &count.to_string(), true, count < c.most) {
+            if let Some(up) = self.how_many(c.key, place, count.to_string().into(), true, count < c.most) {
                 to = Some(if up { count + 1 } else { count - 1 });
             }
         }
@@ -310,7 +323,7 @@ impl App {
     }
 
     /// A number with a button to each side, at the right end of a row. Gives whether it shall be more.
-    fn how_many(&mut self, name: &str, mut row: Area, label: &str, less: bool, more: bool) -> Option<bool> {
+    fn how_many(&mut self, name: &str, mut row: Area, label: Said, less: bool, more: bool) -> Option<bool> {
         let mut out = None;
         let mut step = |app: &mut App, place: Area, sign: &str, can: bool, up: bool| {
             if !can {
@@ -320,7 +333,7 @@ impl App {
             }
         };
         step(self, row.cut_right(22.0), "+", more, true);
-        let w = self.ui.width(label, text(theme::BODY, theme::TEXT)).max(20.0) + 6.0;
+        let w = self.ui.width(&label, text(theme::BODY, theme::TEXT)).max(20.0) + 6.0;
         self.ui.text(row.cut_right(w), Side::Center, label, text(theme::BODY, theme::TEXT));
         step(self, row.cut_right(22.0), "\u{2212}", less, false);
         out
@@ -338,7 +351,7 @@ impl App {
                     if let Some(name) = l.list.enough().next() {
                         let place = area.cut_right(150.0);
                         area.cut_right(12.0);
-                        if self.ui.side_button("enough pins", Area { h: 28.0, ..place }, &format!("Take the {name}")) {
+                        if self.ui.side_button("enough pins", Area { h: 28.0, ..place }, say!("Take the {name}")) {
                             instead = Some(name);
                         }
                     }
@@ -351,10 +364,10 @@ impl App {
             }
             (_, Some(c)) => {
                 self.ui.text(area.cut_top(LINE), Side::Left, &format!("{}.", c.help), text(theme::SMALL, theme::TEXT));
-                self.ui.text(area.cut_top(LINE), Side::Left, &format!("From: {}", c.source), quiet);
+                self.ui.text(area.cut_top(LINE), Side::Left, say!("From: {}", c.source), quiet);
             }
             (Ok((_, said, _)), None) => {
-                let first = said.first().map_or("Everything can be changed afterwards, as in any other project.", String::as_str);
+                let first = said.first().map_or(say!("Everything can be changed afterwards, as in any other project."), |s| Said::known(s.clone()));
                 self.ui.text(area.cut_top(LINE), Side::Left, first, quiet);
                 if let Some(more) = said.get(1) {
                     self.ui.text(area.cut_top(LINE), Side::Left, more, quiet);
@@ -369,25 +382,25 @@ impl App {
         self.ui.fill(Area { w: 1.0, ..area }, 0.0, theme::PANEL_EDGE);
         let mut rest = area;
         rest.cut_left(18.0);
-        self.ui.text(rest.cut_top(HEAD), Side::Left, "What comes of it", text(theme::SMALL, theme::QUIET).semibold());
+        self.ui.text(rest.cut_top(HEAD), Side::Left, say!("What comes of it"), text(theme::SMALL, theme::QUIET).semibold());
         let Ok((_, _, plan)) = &l.full else { return };
         let (taken, all) = plan.pins;
-        let facts = [("Parts", plan.parts().to_string()), ("Pins of the processor", format!("{taken} of {all}"))];
+        let facts = [(say!("Parts"), Said::from(plan.parts().to_string())), (say!("Pins of the processor"), say!("{taken} of {all}"))];
         for (name, value) in facts {
             let row = rest.cut_top(ROW);
             self.ui.text(row, Side::Left, name, text(theme::BODY, theme::QUIET));
             self.ui.text(row, Side::Right, &value, text(theme::BODY, theme::TEXT));
         }
         rest.cut_top(8.0);
-        self.ui.text(rest.cut_top(HEAD), Side::Left, "Pages of its schematic", text(theme::SMALL, theme::QUIET).semibold());
+        self.ui.text(rest.cut_top(HEAD), Side::Left, say!("Pages of its schematic"), text(theme::SMALL, theme::QUIET).semibold());
         for (i, (title, _, parts)) in plan.blocks.iter().enumerate() {
             if rest.h < LINE * 2.0 && i + 1 < plan.blocks.len() {
-                let more = format!("and {} more", plan.blocks.len() - i);
+                let more = say!("and {} more", plan.blocks.len() - i);
                 self.ui.text(rest.cut_top(LINE), Side::Left, &more, text(theme::SMALL, theme::QUIET));
                 break;
             }
             let mut row = rest.cut_top(LINE + 2.0);
-            let count = if *parts == 1 { "1 part".to_owned() } else { format!("{parts} parts") };
+            let count = say!("{parts} part|{parts} parts");
             self.ui.text(row.cut_right(52.0), Side::Right, &count, text(theme::SMALL, theme::FAINT));
             self.ui.text(row, Side::Left, title, text(theme::BODY, theme::TEXT));
         }

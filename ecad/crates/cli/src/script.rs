@@ -58,13 +58,10 @@ fn on_sheets(top: &str, script: &str, only_try: bool) -> Outcome {
     print!("{}", answer.text);
     if answer.changed && !only_try {
         crate::files::keep_pages(&design);
-        for (i, new) in texts(&design).iter().enumerate() {
-            if before.get(i) != Some(new) {
-                let path = &design.pages[i].0;
-                std::fs::write(path, new)?;
-                eprintln!("saved {}", path.display());
-            }
-        }
+        let now = texts(&design).into_iter().enumerate().filter(|(i, new)| before.get(*i) != Some(new));
+        let new: Vec<_> = now.map(|(i, new)| (&design.pages[i].0, new)).collect();
+        ecad_save::write_all(&new)?;
+        new.iter().for_each(|(path, _)| eprintln!("saved {}", path.display()));
     }
     Ok(if answer.ok { ExitCode::SUCCESS } else { ExitCode::FAILURE })
 }

@@ -32,7 +32,7 @@ that tries each part of the board. Change it, and `F11` runs it on your board be
 Every block comes from a data sheet or a published circuit. The command `ecad new NAME --with "..."` also tells why each part
 is there. Nobody has built these boards yet: let somebody who knows look at yours before you order many. The shop may not have each part, and the
 parts have no order numbers yet.
-This comes with the version after 0.7.0.
+This comes with the version after 0.8.0.
 
 ## A board of your own
 

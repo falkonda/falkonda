@@ -201,7 +201,21 @@ impl App {
         let made = self.asm_glide(|d| {
             // two that stand fast cannot be brought together: the one that was clicked first comes off the ground
             let ground = |d: &Assembly, c: CompId| { let mut at = Some(c); while let Some(q) = at.and_then(|c| d.mech.component(c)) { if q.ground { return Some(q.id); } at = q.holder; } None };
-            if let (Some(x), Some(y)) = (ground(d, a.at.on), ground(d, b.at.on)) && x != y { d.mech.set_ground(x, false).ok(); }
+            // what hangs on a part that stands fast, over joints, is held as well: then the one that stands by itself comes off
+            let held = |d: &Assembly, c: CompId| {
+                let (mut seen, mut open) = (std::collections::BTreeSet::from([c]), vec![c]);
+                while let Some(c) = open.pop() {
+                    if let Some(g) = ground(d, c) { return Some(g); }
+                    for j in d.mech.joints().iter().filter(|j| j.on) { for (p, q) in [(j.a.on, j.b.on), (j.b.on, j.a.on)] { if p == c && seen.insert(q) { open.push(q); } } }
+                }
+                None
+            };
+            match (ground(d, a.at.on), ground(d, b.at.on)) {
+                (Some(x), Some(y)) if x != y => { d.mech.set_ground(x, false).ok(); }
+                (Some(x), None) if held(d, b.at.on).is_some_and(|y| y != x) => { d.mech.set_ground(x, false).ok(); }
+                (None, Some(y)) if held(d, a.at.on).is_some_and(|x| x != y) => { d.mech.set_ground(y, false).ok(); }
+                _ => {}
+            }
             let (list, mut no) = (d.mech.guess(&a.at, &b.at), None);
             for g in list {
                 let name = d.free_joint(kind_name(&g.ask.kind));
@@ -222,7 +236,8 @@ impl App {
     pub fn joint_kind(&mut self, id: JointId, kind: Kind) {
         self.asm_glide(|d| {
             let Some(j) = d.mech.joint(id).cloned() else { return Err("This joint is not there any more".into()) };
-            let own = [Kind::Rigid, Kind::Turning, Kind::Sliding, Kind::Cylinder, Kind::Flat, Kind::Ball, Kind::Screw { pitch: 1.0 }, Kind::Slot].iter().any(|k| j.name.strip_prefix(kind_name(k)).is_some_and(|r| r.trim().parse::<u32>().is_ok() || r.is_empty()));
+            // the last ones are what joints were called up to 0.7.0
+            let own = [Kind::Rigid, Kind::Turning, Kind::Sliding, Kind::Cylinder, Kind::Flat, Kind::Ball, Kind::Screw { pitch: 1.0 }, Kind::Slot].iter().map(kind_name).chain(["Fixed", "Turns", "Slides", "Turns and slides", "Lies flat", "Pin in a slot"]).any(|k| j.name.strip_prefix(k).is_some_and(|r| r.trim().parse::<u32>().is_ok() || r.is_empty()));
             let name = if own { d.free_joint(kind_name(&kind)) } else { j.name.clone() };
             d.mech.edit(id, |j| { j.kind = kind; j.name = name; }).map_err(|e| e.why)?;
             holds(d)
