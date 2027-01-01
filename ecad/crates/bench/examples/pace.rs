@@ -13,19 +13,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Err("pace BOARD PROGRAM [SECONDS]".into());
     };
     let seconds: f64 = rest.first().map_or(Ok(3.0), |s| s.parse())?;
-    let board = filled(Board::parse(&std::fs::read_to_string(board)?)?)?;
+    let board = filled(Board::parse(&std::fs::read_to_string(board)?)?).map_err(String::from)?;
     let roles = Roles::with_pins(&board, &Drawn::default(), &all_pins(&board, None));
     let intent = Intent::of(&board, &roles, &Rules::load(&board, &NoShapes));
     let bench = Bench::new(&board, &roles, &intent, &Settings::default());
     let (rest, most) = (bench.run(Work::Normal)?, bench.run(Work::Most)?);
-    let mut live = bench.live(&rest, &most, bench.story(&rest, &most).ok().as_ref())?;
+    let mut live = bench.live(&rest, &most, bench.story(&rest, &most).ok().as_ref()).map_err(String::from)?;
     let part = live.processors().first().ok_or("no processor")?.part;
-    live.load(part, &read_firmware(&std::fs::read(program)?)?)?;
-    live.run(0.1)?;
+    live.load(part, &read_firmware(&std::fs::read(program)?)?).map_err(String::from)?;
+    live.run(0.1).map_err(String::from)?;
     let start = Instant::now();
     // As the window does, in pieces.
     for _ in 0..(seconds * 240.0) as usize {
-        live.run(1.0 / 240.0)?;
+        live.run(1.0 / 240.0).map_err(String::from)?;
     }
     println!("{:.2} times real time", seconds / start.elapsed().as_secs_f64());
     Ok(())

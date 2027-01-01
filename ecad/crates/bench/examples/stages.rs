@@ -25,7 +25,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             lap("open");
             let board = Board::clone(&board);
             lap("clone");
-            let board = filled(board)?;
+            let board = filled(board).map_err(String::from)?;
             lap("fill");
             let pins = all_pins(&board, None);
             lap("pins");
@@ -48,12 +48,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let _ = &losses;
             bench.warm(&body, &mut normal, None);
             lap("warm");
-            let mut charging = bench.charging(&normal)?;
+            let mut charging = bench.charging(&normal).map_err(String::from)?;
             lap("charging");
             if let Some(c) = &mut charging { bench.warm(&body, c, None); lap("warm"); }
-            bench.extremes(&normal)?;
+            bench.extremes(&normal).map_err(String::from)?;
             lap("extremes");
-            bench.spreads(&normal, 120)?;
+            bench.spreads(&normal, 120).map_err(String::from)?;
             lap("spreads");
             let _ = bench.story(&normal, &most);
             lap("story");

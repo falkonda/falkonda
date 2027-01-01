@@ -53,7 +53,7 @@ fn main() -> Result<(), String> {
         let (first, time) = run(&board, &memory);
         println!("  {time:6} ms at first");
         if let Err(why) = first {
-            println!("  {why}");
+            println!("  {}", why.english());
             continue;
         }
         // What only parts of the board need has to be there after many other changes too.

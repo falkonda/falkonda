@@ -77,7 +77,7 @@ fn the_worst_comes_first_and_is_shown_on_the_board() {
     // A click opens it, selects the plug and draws the spark.
     let item = &found.items[plug];
     assert!(item.flash.as_ref().is_some_and(|f| f.gun.len() > 100));
-    p.clicks_button(&item.says.head);
+    p.clicks_button(item.says.head.english());
     p.wait(0.5);
     assert_eq!(p.app.shocks.picked, Some(plug));
     assert!(p.has().concat().contains("J1"), "{:?}", p.has());

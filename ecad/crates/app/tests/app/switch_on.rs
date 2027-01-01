@@ -92,7 +92,7 @@ fn a_wrong_voltage_names_the_part() {
     p.wait(0.2);
     let verdict = p.app.switch_on.verdict(p.doc());
     let first = p.app.switch_on.first().unwrap();
-    let says: Vec<&str> = verdict.suspects.iter().map(|s| first.cases.all[s.case].says.as_str()).collect();
+    let says: Vec<&str> = verdict.suspects.iter().map(|s| first.cases.all[s.case].says.english()).collect();
     assert!(says.iter().any(|s| s.contains("R2")) && !says.iter().any(|s| s.contains("C1")), "{says:?}");
     // Once it is repaired, it goes on.
     let was = p.app.switch_on.now().unwrap().title.clone();

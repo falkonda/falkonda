@@ -67,7 +67,7 @@ fn chips(file: &str) -> Result<Vec<Chip>, String> {
         let with = mark.sheet.clone().or(part).unwrap_or_else(|| "not checked".to_owned());
         // Some boards only show parts, such as those for stencils.
         let is_wired = role.pads.iter().any(|p| p.net != ecad_board::NetId::NONE);
-        (role.kind.is_chip() && is_wired).then(|| Chip { name: name.trim().to_owned(), library, how, says: mark.says.clone(), with, pins })
+        (role.kind.is_chip() && is_wired).then(|| Chip { name: name.trim().to_owned(), library, how, says: mark.says.clone().into(), with, pins })
     };
     Ok(roles.parts.iter().enumerate().filter_map(of).collect())
 }

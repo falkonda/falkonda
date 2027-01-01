@@ -59,7 +59,7 @@ fn main() {
             );
         }
         for (pad, why) in &sparks.left_out {
-            println!("left out {}.{}: {why}", name(pad.part), roles.pad(*pad).number);
+            println!("left out {}.{}: {}", name(pad.part), roles.pad(*pad).number, why.english());
         }
         let start = Instant::now();
         let kicks = bench.kicks(&rest);
@@ -79,7 +79,7 @@ fn main() {
             println!("bare {}.{} by {}", name(b.pad.part), roles.pad(b.pad).number, name(b.switch));
         }
         for (part, why) in &kicks.left_out {
-            println!("left out {}: {why}", name(*part));
+            println!("left out {}: {}", name(*part), why.english());
         }
     }
 }
