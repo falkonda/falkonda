@@ -7,7 +7,7 @@ use ecad_advice::Advisor;
 use ecad_board::{Board, NetId};
 use ecad_channel::{Eyes, Models, Sight, Traffic, usual};
 use ecad_intent::{Duty, Lane, Memory, MemoryKind, MemoryPin};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// Of half a clock, for commands: what Micron takes for a controller that says nothing, 200 ps on each side at
 /// DDR3-1600, and for the error of its clock, 30 ps.
@@ -20,6 +20,8 @@ pub struct Options {
     pub speed: Option<f64>,
     /// Of the supply of the lines, in volts.
     pub volts: Option<f64>,
+    /// Looks only at what is read with these strobes and clocks.
+    pub only: Option<HashSet<NetId>>,
 }
 
 /// What takes some of the time of a line, or gives some to it.
@@ -50,6 +52,8 @@ pub enum Share {
 pub struct Line {
     /// Where it is received. A strobe or a clock has two nets.
     pub nets: Vec<NetId>,
+    /// The strobe or clock that it is read with.
+    pub with: NetId,
     /// The parts that send and receive.
     pub from: u32,
     pub to: u32,
@@ -238,11 +242,19 @@ pub fn check(advisor: &Advisor, board: &Board, options: &Options, models: Option
     }
     let eyes = Eyes::told(advisor, board, traffic(advisor, board, options), models);
     let line_of = |n: NetId| advisor.intent.net(n).line;
-    let mut wanted: HashMap<u32, ()> = HashMap::new();
-    for p in plans.iter().flat_map(|p| &p.memory.pins).filter(|p| p.duty != Duty::Slow) {
-        wanted.insert(line_of(p.net), ());
+    let mut wanted: HashSet<u32> = HashSet::new();
+    let is_strobe = |p: &&MemoryPin| matches!(p.duty, Duty::Strobe | Duty::Clock);
+    for memory in plans.iter().map(|p| p.memory) {
+        let groups = memory.lanes().into_iter().map(|l| memory.of_lane(l).collect::<Vec<_>>());
+        let commands = memory.channels().into_iter().map(|c| memory.commands(c).collect::<Vec<_>>());
+        for group in groups.chain(commands) {
+            let is_asked = |only: &HashSet<NetId>| group.iter().copied().filter(is_strobe).any(|p| only.contains(&p.net));
+            if options.only.as_ref().is_none_or(is_asked) {
+                group.iter().filter(|p| p.duty != Duty::Slow).for_each(|p| _ = wanted.insert(line_of(p.net)));
+            }
+        }
     }
-    let sights = eyes.sights(|nets| nets.iter().any(|&n| wanted.contains_key(&line_of(n))));
+    let sights = eyes.sights(|nets| nets.iter().any(|&n| wanted.contains(&line_of(n))));
     let mut seen: HashMap<(u32, u32, u32), &Sight> = HashMap::new();
     for s in &sights {
         for &n in &s.nets {
@@ -254,7 +266,8 @@ pub fn check(advisor: &Advisor, board: &Board, options: &Options, models: Option
     // A memory never sends its masks.
     let is_mask = |p: &MemoryPin, part: u32| pin(p, part).split('/').any(|n| n.contains("DM") || n.contains("DQM"));
     let what = |p: &MemoryPin, part: u32| Pin { is_mask: is_mask(p, part), is_extra: pin(p, part).split('/').any(|n| n.starts_with("PAR")) };
-    plans.iter().map(|plan| plan.bus(&find, &|p| what(p, plan.memory.part))).collect()
+    let is_asked = |with: NetId| options.only.as_ref().is_none_or(|only| only.contains(&with));
+    plans.iter().map(|plan| plan.bus(&find, &|p| what(p, plan.memory.part), &is_asked)).collect()
 }
 
 /// What the name of a pin says beside its duty.
@@ -283,7 +296,7 @@ struct Found {
 }
 
 impl Plan<'_> {
-    fn bus<'s>(&self, find: &impl Fn(NetId, u32, u32) -> Option<&'s Sight>, pin: &dyn Fn(&MemoryPin) -> Pin) -> Bus {
+    fn bus<'s>(&self, find: &impl Fn(NetId, u32, u32) -> Option<&'s Sight>, pin: &dyn Fn(&MemoryPin) -> Pin, is_asked: &dyn Fn(NetId) -> bool) -> Bus {
         let memory = self.memory;
         let numbers = numbers(memory.kind, self.speed.rate, self.volts);
         let mut bus = Bus {
@@ -329,7 +342,10 @@ impl Plan<'_> {
             let strobe = memory.of_lane(lane).find(|p| p.duty == Duty::Strobe && p.is_positive != Some(false));
             for is_read in [false, true] {
                 let (from, to, chips) = if is_read { (memory.part, controller, &reads) } else { (controller, memory.part, &writes) };
-                let Some(strobe) = strobe.and_then(|s| find(s.net, from, to)) else { continue };
+                let Some((net, strobe)) = strobe.and_then(|s| Some((s.net, find(s.net, from, to)?))) else { continue };
+                if !is_asked(net) {
+                    continue;
+                }
                 let mut all = Vec::new();
                 for p in memory.of_lane(lane).filter(|p| p.duty == Duty::Data && !(is_read && pin(p).is_mask)) {
                     match find(p.net, from, to) {
@@ -338,18 +354,19 @@ impl Plan<'_> {
                     }
                 }
                 let moved = if is_trained { best_moment(&all.iter().map(|l| l.1.left()).collect::<Vec<_>>()) } else { 0.0 };
-                bus.lines.extend(all.into_iter().map(|(s, f)| f.told(s, Duty::Data, Some(lane), lane.channel, is_read, moved)));
+                bus.lines.extend(all.into_iter().map(|(s, f)| f.told(s, net, Duty::Data, Some(lane), lane.channel, is_read, moved)));
             }
         }
         for channel in memory.channels() {
             let mut pins = memory.commands(channel);
             let Some(c) = pins.find(|p| p.duty == Duty::Clock && p.is_positive != Some(false)) else { continue };
-            let Some(c) = find(c.net, controller, memory.part) else { continue };
+            let net = c.net;
+            let Some(c) = find(net, controller, memory.part).filter(|_| is_asked(net)) else { continue };
             for p in memory.commands(channel).filter(|p| p.duty == Duty::Command) {
                 match find(p.net, controller, memory.part) {
                     Some(s) => {
                         let found = takes.line(s, c, false);
-                        let line = found.told(s, Duty::Command, None, channel, false, 0.0);
+                        let line = found.told(s, net, Duty::Command, None, channel, false, 0.0);
                         bus.lines.push(Line { is_extra: pin(p).is_extra, ..line });
                     }
                     None => bus.open.push(p.net),
@@ -444,7 +461,7 @@ impl Found {
         [self.sides[0].0, self.sides[1].0]
     }
 
-    fn told(self, s: &Sight, duty: Duty, lane: Option<Lane>, channel: Option<char>, is_read: bool, moved: f64) -> Line {
+    fn told(self, s: &Sight, with: NetId, duty: Duty, lane: Option<Lane>, channel: Option<char>, is_read: bool, moved: f64) -> Line {
         let left = self.left();
         let left = [left[0] + moved, left[1] - moved];
         let worse = usize::from(left[1] < left[0]);
@@ -455,6 +472,7 @@ impl Found {
         }
         Line {
             nets: s.nets.clone(),
+            with,
             from: s.from,
             to: s.to,
             duty,

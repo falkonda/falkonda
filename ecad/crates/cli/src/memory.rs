@@ -1,6 +1,7 @@
 use ecad_advice::Advisor;
 use ecad_board::{Board, NetId};
-use ecad_memory::{Bus, Line, Options, check};
+use crate::track::save;
+use ecad_memory::{Bus, Line, Options, Repaired, check, repair};
 use ecad_rules::Rules;
 use ecad_shape::Places;
 use std::path::Path;
@@ -12,10 +13,13 @@ const FEW: usize = 5;
 /// `ecad memory BOARD [NET...] [options]`
 pub fn run(path: &str, words: &[&str]) -> crate::Outcome {
     let (mut nets, mut options, mut all) = (Vec::new(), Options::default(), false);
+    let (mut mends, mut out) = (false, None);
     let mut words = words.iter();
     while let Some(&word) = words.next() {
         match word {
             "--all" => all = true,
+            "--repair" => mends = true,
+            "-o" => out = Some(*words.next().ok_or("expected something after -o")?),
             "--speed" => {
                 let value = words.next().and_then(|v| v.parse::<f64>().ok()).filter(|v| (100.0..20_000.0).contains(v));
                 options.speed = Some(value.ok_or("--speed needs the Mbit/s of each data line, such as 1600")?);
@@ -28,19 +32,48 @@ pub fn run(path: &str, words: &[&str]) -> crate::Outcome {
             net => nets.push(net),
         }
     }
-    let board = Board::open(Path::new(path)).map_err(|e| format!("{path}: {e}"))?;
+    let mut board = Board::open(Path::new(path)).map_err(|e| format!("{path}: {e}"))?;
     let advisor = Advisor::new(&board, &Rules::load(&board, &Places::new(&board)));
     crate::widths::about_stack(&advisor.lines.stack);
     let models = crate::ibis::models(&advisor, &board, Path::new(path));
+    if mends {
+        let is_named = |n: &NetId| nets.iter().any(|t| board.nets[n.0 as usize].contains(t));
+        let named: Vec<NetId> = (0..board.nets.len() as u32).map(NetId).filter(is_named).collect();
+        let done = repair(&mut board, &options, &named, Some(&models), false, |_| {})?;
+        tell_repaired(&board, &done);
+        for bus in &done.after {
+            tell(&board, bus, &nets, all);
+        }
+        if done.has_changed() {
+            println!();
+            let _ = save(&mut board, out.unwrap_or(path))?;
+        }
+        return Ok(verdict(&done.after));
+    }
     let found = check(&advisor, &board, &options, Some(&models));
     if found.is_empty() {
         println!("No memory with a strobe is on this board, such as DDR3, DDR4 or LPDDR4");
-        return Ok(ExitCode::SUCCESS);
     }
     for bus in &found {
         tell(&board, bus, &nets, all);
     }
-    Ok(if found.iter().all(Bus::is_good) { ExitCode::SUCCESS } else { ExitCode::from(2) })
+    Ok(verdict(&found))
+}
+
+fn verdict(all: &[Bus]) -> ExitCode {
+    if all.iter().all(Bus::is_good) { ExitCode::SUCCESS } else { ExitCode::from(2) }
+}
+
+fn tell_repaired(board: &Board, done: &Repaired) {
+    for &(net, by) in &done.changed {
+        println!("{} is {:.2} mm {} now", name(board, net), by.abs(), if by > 0.0 { "longer" } else { "shorter" });
+    }
+    for (net, why) in &done.left {
+        println!("{} stays red: {why}", name(board, *net));
+    }
+    if done.changed.is_empty() && done.left.is_empty() {
+        println!("Nothing is to be repaired");
+    }
 }
 
 fn name(board: &Board, net: NetId) -> &str {

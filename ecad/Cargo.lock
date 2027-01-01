@@ -2153,6 +2153,7 @@ dependencies = [
  "ecad-advice",
  "ecad-board",
  "ecad-channel",
+ "ecad-connect",
  "ecad-intent",
  "ecad-roles",
  "ecad-rules",

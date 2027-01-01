@@ -15,6 +15,8 @@ pub enum Ask {
     Rules,
     /// Whole nets: all as long as the longest one, or as `to`.
     Nets { nets: Vec<NetId>, to: Option<Nm> },
+    /// Whole nets, each between two lengths of its own and best as long as the one between them.
+    Each(Vec<(NetId, [i64; 3])>),
 }
 
 /// A connection and how long it should be. Lengths are in nanometres, times in attoseconds.
@@ -188,6 +190,18 @@ pub(crate) fn find(board: &Board, known: &Known, ask: &Ask) -> Vec<Want> {
     let pairs: Vec<_> = pairs.filter(|p| p.iter().all(|n| has_tracks.contains(n))).collect();
     let alone;
     match ask {
+        Ask::Each(each) => {
+            let each: Vec<_> = each.iter().filter(|e| has_tracks.contains(&e.0)).collect();
+            let items: Vec<Vec<NodeId>> = each.iter().map(|e| nets(&[e.0])).collect();
+            let found = measure(board, &known.rules, &items, &pairs);
+            alone = found.alone;
+            for ((&&(net, [least, best, most]), items), length) in each.iter().zip(&items).zip(&found.lengths) {
+                let lengths = [length.total(), length.delay.total()];
+                let i = out.add_nets(vec![net], items, lengths, false, "", &found.open);
+                (out.all[i].least, out.all[i].most) = (least, most);
+                out.best[i] = Some(best);
+            }
+        }
         Ask::Nets { nets: named, to } => {
             let named: Vec<NetId> =
                 named.iter().copied().filter(|n| has_tracks.contains(n)).collect();
