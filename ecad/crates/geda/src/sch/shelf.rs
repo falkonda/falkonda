@@ -265,7 +265,8 @@ fn guesses(shelf: &Shelf, sheets: &[&Sheet]) -> BTreeMap<usize, Vec<Pt>> {
         let wires: Vec<(Pt, Pt)> = sheet.objects.iter().filter_map(|o| if let Thing::Net(a, b) = o.thing { Some((a, b)) } else { None }).collect();
         let buses: Vec<(Pt, Pt)> = sheet.objects.iter().filter_map(|o| if let Thing::Bus(a, b) = o.thing { Some((a, b)) } else { None }).collect();
         for end in wires.iter().flat_map(|w| [w.0, w.1]).filter(|p| !pins.contains(p)) {
-            let is_loose = wires.iter().filter(|w| super::nets::is_on(end, **w)).count() == 1 && !buses.iter().any(|w| super::nets::is_on(end, *w));
+            // A bus that ends at the same place is drawn over the wire.
+            let is_loose = wires.iter().filter(|w| super::nets::is_on(end, **w)).count() == 1 && !buses.iter().any(|w| super::nets::is_on(end, *w) && end != w.0 && end != w.1);
             if !is_loose {
                 continue;
             }

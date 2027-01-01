@@ -1,7 +1,7 @@
 //! Makes one of our schematics out of the pages of a design.
 
 use super::draw::{self, MIL, long, unit};
-use super::file::{self, Note, Object, Part, Sheet, Thing};
+use super::file::{self, Look, Note, Object, Part, Sheet, Thing};
 use super::home::{self, Places};
 use super::nets::{self, Nets};
 use super::shelf::{self, Kind, Made, PITCH, Shelf, field, put};
@@ -335,6 +335,23 @@ impl<'a> Design<'a> {
         out.connect();
         out.part_twins();
         out
+    }
+
+    /// Whether wires or pins of a page lie on a bus without an entry between them.
+    fn touches_bus(&self, page: usize) -> bool {
+        let of = |is_bus: bool| {
+            self.leaves[page].sheet.objects.iter().filter_map(move |o| match o.thing {
+                Thing::Bus(a, b) if is_bus => Some((a, b)),
+                Thing::Net(a, b) if !is_bus => Some((a, b)),
+                _ => None,
+            })
+        };
+        let pins = self.roles[page].iter().filter(|(_, r)| !matches!(r, Role::Ripper)).flat_map(|(k, _)| {
+            let (_, p, kind) = self.part(page, *k);
+            kind.drawing.pins.iter().map(move |pin| p.place(pin.at))
+        });
+        let ends: Vec<Pt> = of(false).flat_map(|w| [w.0, w.1]).chain(pins).collect();
+        of(true).any(|bus| ends.iter().any(|p| nets::is_on(*p, bus)) || of(false).any(|w| nets::is_on(bus.0, w) || nets::is_on(bus.1, w)))
     }
 
     /// Takes apart what has the same name, the same drawing and the same slot, but other nets.
@@ -704,8 +721,16 @@ impl<'a, 'b> Drawer<'a, 'b> {
         let sheet = &self.d.leaves[page].sheet;
         let base = self.base;
         let own = |q: Pt| unit(q - base);
+        let is_drawn = self.d.touches_bus(page);
+        if is_drawn {
+            self.to.report.item(Level::Changed, "Buses that wires run into without an entry. They connect nothing in gEDA, so they are thick lines now", &self.d.leaves[page].title);
+        }
         for o in &sheet.objects {
             match &o.thing {
+                Thing::Bus(a, b) if is_drawn => {
+                    let line = Object { thing: Thing::Line(*a, *b, Look { width: 30, ..Look::default() }), notes: Vec::new() };
+                    self.to.page.figures.extend(draw::figures(&line, &own, Turn::NONE));
+                }
                 Thing::Net(a, b) | Thing::Bus(a, b) => {
                     let bus = matches!(o.thing, Thing::Bus(..));
                     let (from, to) = (self.to.snap(own(*a)), self.to.snap(own(*b)));
@@ -876,6 +901,7 @@ impl<'a, 'b> Drawer<'a, 'b> {
     fn label(&mut self, _named: &HashMap<usize, String>) {
         let page = self.index;
         let is_open = self.d.scope(page).is_none() && !self.d.leaves[page].is_top;
+        let is_drawn = self.d.touches_bus(page);
         let mut shown: Vec<Label> = Vec::new();
         let mut unseen: Vec<(String, Vec<Wire>)> = Vec::new();
         for o in &self.d.leaves[page].sheet.objects {
@@ -895,7 +921,7 @@ impl<'a, 'b> Drawer<'a, 'b> {
                     }
                     continue;
                 }
-                let name = match (is_bus, bus(value)) {
+                let name = match (is_bus, bus(value).filter(|_| !is_drawn)) {
                     (true, Some((name, a, b))) => format!("{}[{a}..{b}]", net_name(name)),
                     (true, None) => {
                         // Names of buses connect nothing, and ours need their members.
