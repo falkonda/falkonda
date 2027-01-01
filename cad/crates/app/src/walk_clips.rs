@@ -201,7 +201,7 @@ fn the_window_is_recorded() {
     // the pointer goes over a light window, clicks, and then the window is dark
     d.s.f.moved(app_ui::geom::pt(300.0, 400.0));
     d.s.f.app.rec_seen(1200, 800, grey(200));
-    let on = |d: &mut Desk, ms: f64| for _ in 0..(ms / 20.0) as usize { d.s.f.ahead += 20.0; let _ = d.s.f.tick(); };
+    let on = |d: &mut Desk, ms: f64| for _ in 0..(ms / 20.0) as usize { d.s.f.ahead += 20.0; let _ = d.s.f.tick(); d.app().rec_keeps_up(); };
     on(&mut d, 1000.0);
     d.s.f.moved(app_ui::geom::pt(620.0, 420.0));
     d.s.f.down(1);
