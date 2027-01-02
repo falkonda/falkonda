@@ -63,7 +63,11 @@ that a device is safe.
 
 More boards in the same case? See [several boards](several-boards.md#do-all-boards-fit-into-one-case).
 
-No case yet? Falkonda makes one around your board: [A board and its case](../../../docs/guide/board-and-case.md).
+No case yet? Falkonda makes one around your board.
+
+<!-- web -->
+How: [a board and its case](../../../docs/guide/board-and-case.md).
+<!-- window -->
 
 ## Say something about a place
 

@@ -159,6 +159,17 @@ impl Doc {
             .then(|| self.raw(NodeId(first)))
     }
 
+    /// Whether this is the first token of a list. Most are ruled out by their length, without a look at the text, which
+    /// is far away in memory.
+    fn is_headed(&self, id: NodeId, head: &str) -> bool {
+        let first = self.nodes[id.index()].first;
+        if first == NONE {
+            return false;
+        }
+        let n = &self.nodes[first as usize];
+        n.kind == Kind::Atom && (n.end - n.start) as usize == head.len() && self.text.get(n.start, n.end) == head
+    }
+
     /// Everything in a list after its head.
     pub fn args(&self, id: NodeId) -> Children<'_> {
         let mut c = self.children(id);
@@ -172,11 +183,11 @@ impl Doc {
 
     /// The first direct child list with this head.
     pub fn find(&self, id: NodeId, head: &str) -> Option<NodeId> {
-        self.children(id).find(|&c| self.head(c) == Some(head))
+        self.children(id).find(|&c| self.is_headed(c, head))
     }
 
     pub fn find_all<'a>(&'a self, id: NodeId, head: &'a str) -> impl Iterator<Item = NodeId> + 'a {
-        self.children(id).filter(move |&c| self.head(c) == Some(head))
+        self.children(id).filter(move |&c| self.is_headed(c, head))
     }
 
     // ---- editing -------------------------------------------------------------------------

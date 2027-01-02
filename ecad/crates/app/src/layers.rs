@@ -5,6 +5,7 @@
 use ecad_say::{Said, say, word};
 use crate::app::{App, Command};
 use crate::document::{Document, Target};
+use crate::known::known;
 use crate::lay::Origin;
 use crate::theme;
 use crate::ui::{Area, Side, TextStyle, Ui, id, text};
@@ -259,13 +260,13 @@ impl App {
 
     /// The number of layers of the board, or of the one that is on its way.
     pub fn layers_now(&self) -> Option<usize> {
-        let placing = self.layouts.origin().map(|o| count(&o.base));
-        placing.or(self.layers_making()).or(self.doc.as_ref().map(|d| count(&d.board)))
+        let placing = self.layouts.origin().map(|o| known(&o.base).copper);
+        placing.or(self.layers_making()).or(self.doc.as_ref().map(|d| known(&d.board).copper))
     }
 
     /// The number of layers that somebody took instead of the best one.
     pub(crate) fn own_layers(&self) -> Option<usize> {
-        let now = count(&self.doc.as_ref()?.board);
+        let now = known(&self.doc.as_ref()?.board).copper;
         let best = self.layers.offer.as_ref()?.best().layers();
         (now != best).then_some(now)
     }
@@ -412,7 +413,7 @@ impl App {
         let so_far = self.board_so_far().map(|s| &s.board);
         let base = self.layouts.origin().map(|o| &o.base);
         let board = base.or(so_far).or(self.doc.as_ref().map(|d| &d.board))?;
-        Some((Metal::of(board)?, ecad_metal::mask(board).unwrap_or_else(|| "White".to_owned())))
+        known(board).metal.clone()
     }
 
     /// Gives a board so many copper layers at once, for a tool that needs them.

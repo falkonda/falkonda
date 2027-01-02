@@ -622,7 +622,7 @@ impl App {
                     let short = |v: i64| unit.length(v as f64).replace(&format!(" {}", unit.name()), "");
                     rows.push((say!("Size"), format!("{} × {}", short(w), unit.length(h as f64))));
                 }
-                rows.push((say!("Copper layers"), number(crate::layers::count(b))));
+                rows.push((say!("Copper layers"), number(crate::known::known(b).copper)));
                 rows.push((say!("Parts"), number(b.footprints.len())));
                 rows.push((say!("Vias"), number(b.vias.len())));
                 if let Some(loose) = doc.loose.as_ref().filter(|l| l.has_nets() && so_far.is_none()) {

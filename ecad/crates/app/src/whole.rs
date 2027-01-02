@@ -290,7 +290,7 @@ impl App {
     /// The number of layers that was asked for it, or that it got.
     pub(crate) fn layers_making(&self) -> Option<usize> {
         let running = self.whole.running.as_ref()?;
-        running.layers.or(running.so_far.as_ref().map(|s| crate::layers::count(&s.board)))
+        running.layers.or(running.so_far.as_ref().map(|s| crate::known::known(&s.board).copper))
     }
 
     /// The board that is being made, as far as it is. The one of the document waits for the end.

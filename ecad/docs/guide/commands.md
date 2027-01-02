@@ -17,7 +17,9 @@ ecad drc my-board.kicad_pcb
 
 `ecad help` lists all commands with all that they take. Many take `--try`: it tells you what would happen and changes nothing.
 
+<!-- web -->
 Is the command not found? [Install the command](install.md) first.
+<!-- window -->
 
 ## 2. From a schematic to the factory in one line
 

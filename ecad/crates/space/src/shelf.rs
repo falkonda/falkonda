@@ -17,7 +17,8 @@ const VERSION: u32 = 5;
 /// The most that is kept on the disk.
 const MOST: u64 = 1 << 30;
 
-type Found = Option<Arc<Solid>>;
+/// A model and the box around it: each of its points has a say in that, and every look asks for the boxes of all.
+type Found = Option<(Arc<Solid>, Option<[[f32; 3]; 2]>)>;
 
 pub struct Shelf {
     /// `None` while a model is being read, and `Some(None)` if it could not be.
@@ -156,7 +157,8 @@ impl Shelf {
                 for w in &solid.warnings {
                     self.problems.push((source.clone(), w.clone()));
                 }
-                Some(Arc::new(solid))
+                let around = solid.bounds();
+                Some((Arc::new(solid), around))
             }
             Err(e) => {
                 self.problems.push((source.clone(), e.to_string()));
@@ -175,7 +177,7 @@ impl Shelf {
         for (source, plan) in std::mem::take(&mut self.dresses) {
             let Source::Dress(model, ..) = &source else { continue };
             match self.models.get(&**model) {
-                Some(Some(Some(solid))) => {
+                Some(Some(Some((solid, _)))) => {
                     let (solid, sender, wake) = (solid.clone(), self.sender.clone(), self.wake.clone());
                     self.compute.pool.spawn(move || {
                         let _ = sender.send((source, guarded(|| Ok(plan.dress(&solid)))));
@@ -198,7 +200,12 @@ impl Shelf {
 
     /// `None` while the model is being read, and `Some(None)` if it could not be.
     pub fn get(&self, source: &Source) -> Option<Option<&Arc<Solid>>> {
-        self.models.get(source)?.as_ref().map(Option::as_ref)
+        self.models.get(source)?.as_ref().map(|f| f.as_ref().map(|f| &f.0))
+    }
+
+    /// The box around a model that is there, which has none if nothing is in it.
+    pub fn around(&self, source: &Source) -> Option<Option<[[f32; 3]; 2]>> {
+        self.models.get(source)?.as_ref()?.as_ref().map(|f| f.1)
     }
 }
 

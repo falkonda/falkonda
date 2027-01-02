@@ -16,7 +16,7 @@ use ecad_geom::{Pt, Rect, pt, round};
 use ecad_library::Places;
 use ecad_render3d::glam::{Vec2, Vec3, vec2, vec3};
 use ecad_render3d::{Bent, Camera, Hit, Picker, Renderer, Show};
-use ecad_space::{Finder, Folded, Look, Place, Shelf, Space, usual_masks};
+use ecad_space::{Finder, Folded, Place, Shelf, Space, usual_masks};
 use std::collections::HashMap;
 use std::f32::consts::{FRAC_PI_2, PI};
 use std::path::PathBuf;
@@ -1081,7 +1081,7 @@ impl App {
             self.fold_row(rest.cut_top(theme::ROW).inset(theme::PADDING, 0.0));
             rest.cut_top(8.0);
         }
-        let look = self.doc.as_ref().map(|d| Look::new(&d.board));
+        let look = self.doc.as_ref().map(|d| crate::known::known(&d.board).look);
         let painted =
             look.filter(|l| l.has_mask != [false; 2]).map(|l| l.mask[usize::from(!l.has_mask[0])]);
         let mut paint = None;

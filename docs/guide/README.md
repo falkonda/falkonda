@@ -115,13 +115,16 @@ After that, take what you need: [several parts that move](../../cad/docs/guide/a
 | I want to | Guide |
 | --- | --- |
 | Install, update, go back or remove | [Install and update](install.md) |
-| See what already works, and what not yet | [What works on boards](../../ecad/docs/what-works.md) |
-| Use it on a computer without a screen | [The command alone](../../ecad/docs/guide/install.md) |
 | Look up a key | [Keys for parts](../../cad/docs/guide/keys.md), [keys for boards](../../ecad/docs/guide/keys.md) |
 | Change how it looks or steers | [Settings](../../cad/docs/guide/settings.md) |
 | Use a 3D mouse, a trackpad or a touch screen | [3D mouse, trackpad and touch](../../cad/docs/guide/3d-mouse-and-touch.md) |
 | Work with the keyboard alone, or have the screen read aloud | [Without a mouse, and read aloud](../../cad/docs/guide/without-a-mouse.md) |
 | Get out of trouble | [When something goes wrong](../../cad/docs/guide/trouble.md) |
+
+<!-- web -->
+More to read: [what works on boards, and what not yet](../../ecad/docs/what-works.md), and [the command alone](../../ecad/docs/guide/install.md),
+for a computer without a screen.
+<!-- window -->
 
 > A clean check is not a tested board, and a part on the screen is not a measured one. Look through every design before you order or
 > print it. A board with mains voltage must be checked by someone qualified, whatever Falkonda says.
