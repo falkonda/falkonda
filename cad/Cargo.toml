@@ -25,10 +25,10 @@ occt-topo = { git = "https://github.com/Thrivima-Labs/OCCT-Rust", rev = "bace758
 
 # PartScript: the language, what connects it to the kernel, and vectors. One revision for all of it. It has to pin the same revision of
 # the kernel as this file, with the same patches: `kernel/README.md`.
-kern-form = { git = "https://github.com/falkonda/PartScript", rev = "e02a151fc73f69ca64ef87f92aceb782d29a83e0" }
-kern-math = { git = "https://github.com/falkonda/PartScript", rev = "e02a151fc73f69ca64ef87f92aceb782d29a83e0" }
-kern-occt = { git = "https://github.com/falkonda/PartScript", rev = "e02a151fc73f69ca64ef87f92aceb782d29a83e0" }
-kern-script = { git = "https://github.com/falkonda/PartScript", rev = "e02a151fc73f69ca64ef87f92aceb782d29a83e0" }
+kern-form = { git = "https://github.com/falkonda/PartScript", rev = "8002ddd9d737e5654ee83163b15fcb7a1af43592" }
+kern-math = { git = "https://github.com/falkonda/PartScript", rev = "8002ddd9d737e5654ee83163b15fcb7a1af43592" }
+kern-occt = { git = "https://github.com/falkonda/PartScript", rev = "8002ddd9d737e5654ee83163b15fcb7a1af43592" }
+kern-script = { git = "https://github.com/falkonda/PartScript", rev = "8002ddd9d737e5654ee83163b15fcb7a1af43592" }
 
 # Falkonda's circuit boards. Only app-board uses them, to read boards and their parts; the app itself takes ecad-tell and ecad-count. They lie in the folder beside this one, as in
 # falkonda/falkonda. A clone of this repository alone gets that folder from kernel/setup.sh.

@@ -269,3 +269,22 @@ fn whatever_is_asked_for_goes_together() {
     println!("{fine} fine, {no} cannot be made");
     assert!(bad.is_empty(), "{} of {n}: {:#?}", bad.len(), &bad[..bad.len().min(12)]);
 }
+
+/// A script that is copied has to make the part again; where it does not, that is said and never left to be found out.
+#[test]
+fn a_script_that_makes_another_part_is_found_out() {
+    use app_engine::script::{amiss, write};
+    let (e, mut p) = (Engine::default(), Part::new("t"));
+    p.add(Does::Simple(Simple { w: 20.0.into(), l: 30.0.into(), h: 7.0.into(), ..Default::default() }));
+    let was = e.build(&p, &Order::default()).unwrap();
+    let old = write(&e, &p, &was);
+    let odd = |s, b| amiss(s, b, &Default::default()).map(|s| s.english().to_string());
+    assert_eq!(odd(&old, &was), None);
+    p.add(Does::Simple(Simple { x: 10.0.into(), w: 4.0.into(), l: 4.0.into(), h: 9.0.into(), ..Default::default() }));
+    let now = e.build(&p, &Order::default()).unwrap();
+    assert!(odd(&old, &now).unwrap().contains("differs"));
+    let mut gone = write(&e, &p, &now);
+    gone.lines.remove(0);
+    gone.lines.retain(|l| !l.text().starts_with("b=box"));
+    assert!(odd(&gone, &now).unwrap().contains("stops at line"));
+}

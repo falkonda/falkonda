@@ -5,7 +5,7 @@ pub mod pick;
 mod read;
 mod write;
 
-pub use read::{Fact, Said, ask, ask_in, checked, read};
+pub use read::{Fact, Said, amiss, ask, ask_in, checked, read};
 pub use write::{write, write_named};
 
 use ecad_say::Said as Told;

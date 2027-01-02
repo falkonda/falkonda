@@ -15,9 +15,9 @@ use app_doc::{Param, Part, sums};
 use app_sketch::{ConKind, Entity, Exact, PointId, Sketch as Paper, Span};
 use app_stage::mesh::Ray;
 use kern_math::{Aabb3, Frame, Point2, Transform, Vec3};
-use kern_occt::Occt;
+use kern_occt::{Body, Occt};
 use kern_script::ast::{Arg, BinOp, Expr, Kind as Ex, StmtKind};
-use kern_script::kernel::{Bend, FaceKind, KResult, Kernel, Nurbs, Profile, Seg2};
+use kern_script::kernel::{Bend, FaceKind, KResult, Kernel, Mass, Nurbs, Profile, Seg2};
 use kern_script::select::{Ids, Sel, Topo, What, Word, list, pick};
 use kern_script::world::World;
 use kern_script::{Options, Runner};
@@ -73,6 +73,23 @@ pub fn checked(eng: &Engine, part: &Part, made: &[u32], on: &[Name], how: &Order
         for n in d.did.met.iter().flat_map(|m| &m.1) { if !on.is_empty() && !on.contains(n) && !made.contains(&n.step) && !others.contains(n) { others.push(*n); } }
     }
     Some(Ok(others))
+}
+
+/// What is wrong with a script that leaves the program: run by itself, it has to make the part again. Nothing where it does, or where it was stopped.
+pub fn amiss(s: &Script, built: &Built, opt: &Options) -> Option<Told> {
+    if !s.files.is_empty() { return Some(say!("The script loads shapes that only Falkonda has, so it does not run anywhere else. Send the part as a STEP file instead.")); }
+    if !s.unsaid.is_empty() { return Some(say!("The script leaves out steps it has no words for, so it makes another part. Send the part as a STEP file instead.")); }
+    let r = Runner::new(Occt).run(&s.text(), opt);
+    if opt.cancel.is_cancelled() { return None; }
+    if let Some(e) = r.errors.first() { return Some(say!("The script stops at line {}: {}. Send the part as a STEP file instead.", e.line, told(&e.msg, None))); }
+    let sizes = |l: &mut dyn Iterator<Item = &Body>| l.map(|b| Occt.mass(b).ok()).collect::<Option<Vec<_>>>();
+    let is = sizes(&mut built.bodies.iter().map(|b| &b.body))?;
+    let made = sizes(&mut r.bodies.iter().filter(|(n, _)| s.out.contains(n)).flat_map(|(_, l)| l.iter()))?;
+    let like = |a: &Mass, b: &Mass| (a.volume - b.volume).abs() <= 1e-4 * b.volume.abs().max(1.0) && (a.area - b.area).abs() <= 1e-4 * b.area.abs().max(1.0) && (a.center - b.center).norm() < 1e-2;
+    // each body has a twin of its own
+    let mut left = made.clone();
+    let all = is.iter().all(|b| left.iter().position(|a| like(a, b)).map(|i| left.swap_remove(i)).is_some());
+    (!all || !left.is_empty()).then(|| say!("The script makes a part that differs a little from this one. Send the part as a STEP file instead."))
 }
 
 /// Asks the language itself, behind the whole script of the part. Gives what it prints.

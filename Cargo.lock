@@ -5217,7 +5217,7 @@ dependencies = [
 [[package]]
 name = "kern-form"
 version = "0.4.0"
-source = "git+https://github.com/falkonda/PartScript?rev=e02a151fc73f69ca64ef87f92aceb782d29a83e0#e02a151fc73f69ca64ef87f92aceb782d29a83e0"
+source = "git+https://github.com/falkonda/PartScript?rev=8002ddd9d737e5654ee83163b15fcb7a1af43592#8002ddd9d737e5654ee83163b15fcb7a1af43592"
 dependencies = [
  "kern-math 0.4.0",
 ]
@@ -5230,12 +5230,12 @@ source = "git+https://github.com/falkonda/PartScript?rev=313e1607e4995c9f13b70fe
 [[package]]
 name = "kern-math"
 version = "0.4.0"
-source = "git+https://github.com/falkonda/PartScript?rev=e02a151fc73f69ca64ef87f92aceb782d29a83e0#e02a151fc73f69ca64ef87f92aceb782d29a83e0"
+source = "git+https://github.com/falkonda/PartScript?rev=8002ddd9d737e5654ee83163b15fcb7a1af43592#8002ddd9d737e5654ee83163b15fcb7a1af43592"
 
 [[package]]
 name = "kern-mesh"
 version = "0.4.0"
-source = "git+https://github.com/falkonda/PartScript?rev=e02a151fc73f69ca64ef87f92aceb782d29a83e0#e02a151fc73f69ca64ef87f92aceb782d29a83e0"
+source = "git+https://github.com/falkonda/PartScript?rev=8002ddd9d737e5654ee83163b15fcb7a1af43592#8002ddd9d737e5654ee83163b15fcb7a1af43592"
 dependencies = [
  "flate2",
  "kern-math 0.4.0",
@@ -5250,7 +5250,7 @@ dependencies = [
 [[package]]
 name = "kern-occt"
 version = "0.4.0"
-source = "git+https://github.com/falkonda/PartScript?rev=e02a151fc73f69ca64ef87f92aceb782d29a83e0#e02a151fc73f69ca64ef87f92aceb782d29a83e0"
+source = "git+https://github.com/falkonda/PartScript?rev=8002ddd9d737e5654ee83163b15fcb7a1af43592#8002ddd9d737e5654ee83163b15fcb7a1af43592"
 dependencies = [
  "kern-form",
  "kern-math 0.4.0",
@@ -5290,7 +5290,7 @@ dependencies = [
 [[package]]
 name = "kern-script"
 version = "0.4.0"
-source = "git+https://github.com/falkonda/PartScript?rev=e02a151fc73f69ca64ef87f92aceb782d29a83e0#e02a151fc73f69ca64ef87f92aceb782d29a83e0"
+source = "git+https://github.com/falkonda/PartScript?rev=8002ddd9d737e5654ee83163b15fcb7a1af43592#8002ddd9d737e5654ee83163b15fcb7a1af43592"
 dependencies = [
  "kern-form",
  "kern-math 0.4.0",

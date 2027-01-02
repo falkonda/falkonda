@@ -49,6 +49,8 @@ repairs. On that revision [brep-conformance](https://github.com/springcraft-ai/b
 | `0046` | numbers without measure in a STEP file, such as a length of 1E+300, are refused and named: the search for a point on such an edge had no end |
 | `0047` | a closed free curve that is turned round an axis keeps its wall in a STEP file: it is trimmed from a point to the same point, and was lost |
 | `0048` | closed free curves and surfaces whose knots go on beyond their ends are read without those: a wall between two rims came inside out, and a public example weighed 2 % too much |
+| `0049` | a face whose seam winds around it, such as that of a twisted ball, gets points in all of its width: its triangles lay up to 2 mm inside |
+| `0050` | a line between two surfaces that become parallel towards their common border reaches it: a twisted bar joined with its mirror image came out wrong |
 
 `setup.sh` fetches the public revision into `.kernel` (about 30 MB), applies the patches in order and
 compares the result with `expected-tree`, the git tree that was tested. `[patch]` in `Cargo.toml`

@@ -351,6 +351,7 @@ impl App {
         let more: String = self.film_lines().iter().map(|l| format!("{}\n", l.text)).collect();
         self.clip = Some(format!("{}\n\n{more}", s.trim_end()));
         self.tell(say!("The script of the part and its pictures is copied"), None);
+        self.prove_script();
     }
 }
 /// The middle of the first scene that shows all of the part, where its words are there.

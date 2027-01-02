@@ -8,7 +8,7 @@ use app_doc::pic::Pic;
 use app_doc::reel::Scene;
 use app_doc::steps::Pick;
 use app_doc::{Part, sums};
-use app_engine::script::{Bit, Fact, Of, Said as Made, Script, ask, ask_in, checked, read, write, write_named};
+use app_engine::script::{Bit, Fact, Of, Said as Made, Script, amiss, ask, ask_in, checked, read, write, write_named};
 use app_engine::{Engine, Order};
 use app_film::{Change, Studio, is_word};
 use app_ui::el::key;
@@ -298,9 +298,16 @@ impl App {
         let mut l = vec![];
         if let Some(id) = step { l.push(entry(Some("settings"), say!("Edit the step"), act(move |a| a.edit_step(id))).key("Enter")); }
         l.push(entry(Some("copy"), say!("Copy this line"), act(move |a| { a.clip = Some(one.clone()); a.tell(say!("The line is copied"), None); })));
-        l.push(entry(Some("script"), say!("Copy the whole script"), act(move |a| { a.clip = Some(all.clone()); a.tell(say!("The script is copied. It runs in the kern program as well."), None); })));
+        l.push(entry(Some("script"), say!("Copy the whole script"), act(move |a| { a.clip = Some(all.clone()); a.tell(say!("The script is copied. It runs in the kern program as well."), None); a.prove_script(); })));
         if let Some(id) = step { l.push(divider()); l.push(entry(Some("trash"), say!("Delete"), act(move |a| { a.pick(Sel::Step(id), false); a.delete_picked(); })).key("Del")); }
         self.open_here(l);
+    }
+    /// Runs the script that was copied, and says so if it does not make this part again.
+    pub fn prove_script(&mut self) {
+        let Some(w) = self.work() else { return };
+        let (Some(s), Some(b)) = (w.code.text.clone(), w.built.clone()) else { return };
+        if w.code.asked != w.have || w.have != w.no { return; }
+        self.worker.later(move |_| { let odd = amiss(&s, &b, &Options::default()); move |a: &mut App| if let Some(odd) = odd { a.tell(odd, Some((say!("Export"), act(|a| a.open_export())))); } });
     }
     pub fn unfold(&mut self, i: usize, k: usize) { if let Some(w) = self.work_mut() && !w.code.wide.remove(&(i, k)) { w.code.wide.insert((i, k)); } self.dirty = true; }
 }
