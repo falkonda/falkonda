@@ -254,6 +254,8 @@ fn a_change_is_written_down_by_itself() {
     let p = d.text_of("150");
     d.go("key Esc; wait 50").press(p).go(&format!("double {} {}; type 160; key Enter; wait 300", p.x, p.y));
     d.go("click history; wait 100");
+    // what differs is worked out beside the window
+    crate::walk_bring::until(&mut d, "the page knows what changed", |d| !d.app().paper().unwrap().changed.is_empty());
     assert!(d.says("160 was 150"), "{:?}", d.app().paper().unwrap().changed);
     d.snap("change");
     d.go("click Write it down as B; wait 200").snap("changed");

@@ -48,8 +48,9 @@ fn slicing_ends_with_its_page() {
     }
     assert!(a.prints().and_then(|p| p.slicing()).is_some(), "it was done already");
     a.close_print();
+    // the layer that was begun is finished first: 5 s with four cores, over 10 s on a loaded one; all of it takes minutes
     let t = std::time::Instant::now();
-    while stop.strong_count() > 0 { assert!(t.elapsed().as_secs() < 10, "it goes on"); if let Some(o) = a.worker.wait(5) { a.got(o); } }
+    while stop.strong_count() > 0 { assert!(t.elapsed().as_secs() < 60, "it goes on"); if let Some(o) = a.worker.wait(5) { a.got(o); } }
     println!("stopped after {:?}", t.elapsed());
 }
 
