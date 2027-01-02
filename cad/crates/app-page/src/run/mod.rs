@@ -741,7 +741,8 @@ impl App {
         let held = self.hands.iter().any(|h| h.moved);
         if self.dirty && (!calm || busy) {
             // how long the last one took decides how much trouble the next one takes
-            if self.moving { let took = t - self.drawn_at; if took < 1000.0 { self.pace += (took - self.pace) * 0.25; self.adapt(); } }
+            // (a second without one is a pause, unless the next one was wanted all the time: then this computer is that slow)
+            if self.moving { let took = t - self.drawn_at; if took < 1000.0 || !self.full { let took = took.min(1000.0); self.pace += (took - self.pace) * 0.25; self.adapt(); } }
             self.moving = true;
             self.draw(LEVELS[self.level.max(self.floor)], false);
             self.full = self.level.max(self.floor) == 0;

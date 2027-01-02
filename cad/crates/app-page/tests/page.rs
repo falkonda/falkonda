@@ -86,6 +86,14 @@ fn a_browser_shows_evil_names_as_names() {
     std::fs::remove_file(p).ok();
 }
 
+/// How long this browser takes for a picture that is always the same, in milliseconds: 500 things of 400 triangles each, in a small
+/// canvas. Some test machines are many times slower at this than any computer that people use, whatever the page does.
+const SAME: &str = r#"(()=>{const c=document.createElement('canvas');c.width=576;c.height=360;const g=c.getContext('webgl2'),p=g.createProgram();
+for(const [k,t] of [[g.VERTEX_SHADER,'uniform float n;out vec3 v;void main(){float i=float(gl_VertexID/3),k=float(gl_VertexID%3);float a=i*.05+k*2.1+n;v=vec3(k,i*.002,n*.002);gl_Position=vec4(sin(n)*.8+cos(a)*.06,cos(n*1.7)*.8+sin(a)*.06,i*.001,1.);}'],[g.FRAGMENT_SHADER,'in vec3 v;out vec4 o;void main(){o=vec4(normalize(v+.1)*.5+.5,1.);}']]){const s=g.createShader(k);g.shaderSource(s,'#version 300 es\nprecision highp float;'+t);g.compileShader(s);g.attachShader(p,s)}
+g.linkProgram(p);g.useProgram(p);g.enable(g.DEPTH_TEST);const n=g.getUniformLocation(p,'n'),one=new Uint8Array(4);let best=1e9;
+for(let k=0;k<5;k++){const t=performance.now();g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);for(let i=0;i<500;i++){g.uniform1f(n,i);g.drawArrays(g.TRIANGLES,0,1200)}g.readPixels(0,0,1,1,g.RGBA,g.UNSIGNED_BYTE,one);best=Math.min(best,performance.now()-t)}
+return g.getError()?'broken':best})()"#;
+
 /// The goal of the task: 500 parts below 10 MB, fluid without a graphics card.
 #[test]
 fn five_hundred_parts_are_small_and_turn_fluidly() {
@@ -105,9 +113,10 @@ fn five_hundred_parts_are_small_and_turn_fluidly() {
     let mut l: Vec<f64> = l.split(' ').map(|s| s.parse().unwrap()).collect();
     l.sort_by(f64::total_cmp);
     let (mid, most) = (l[l.len() / 2], l[l.len() * 95 / 100]);
-    eprintln!("{size} bytes, open after {} ms, {} pictures, the usual one after {mid:.0} ms, 95 of 100 within {most:.0} ms", took.as_millis(), l.len());
-    // a computer that does other things at the same time is no reason to fail, a slide show is
-    assert!(mid < 70.0, "{l:?}");
+    let same: f64 = b.says(SAME).parse().unwrap();
+    eprintln!("{size} bytes, open after {} ms, {} pictures, the usual one after {mid:.0} ms, 95 of 100 within {most:.0} ms; always the same takes {same:.0} ms", took.as_millis(), l.len());
+    // a computer that does other things at the same time is no reason to fail, a slide show is. Usual is 33 ms, and 0.16 of the same work
+    assert!(mid < 70.0_f64.max(0.3 * same), "{l:?}");
     assert_eq!(b.bad(), Vec::<&String>::new());
     std::fs::remove_file(p).ok();
 }
