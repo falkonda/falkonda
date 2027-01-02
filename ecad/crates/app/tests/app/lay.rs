@@ -8,14 +8,14 @@ use std::time::Duration;
 
 impl Person {
     pub fn waits_until(&mut self, what: &str, is_so: impl Fn(&Person) -> bool) {
-        for _ in 0..60_000 {
+        for _ in crate::person::patience() {
             if is_so(self) {
                 return;
             }
             std::thread::sleep(Duration::from_millis(1));
             self.wait(0.01);
         }
-        panic!("never: {what}");
+        panic!("never: {what}, but {:?}", self.app.notice.as_ref().map(|n| n.text.to_string()));
     }
 }
 
