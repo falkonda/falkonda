@@ -11,7 +11,7 @@ use crate::num::{How, N};
 use crate::plate::{Group, inks, kind_name};
 use crate::print::{Done, done_at, half};
 use crate::theme::*;
-use app_doc::print::Inside;
+use app_doc::print::{Here, Inside};
 use app_print::{Check, FILAMENTS, Grade, PRINTERS, Side, hours};
 use app_ui::el::{Cursor, Field, Put, Raw, Side as At, To, col, draw, icon, row, stack, text};
 use app_ui::geom::{Color, Pt, pt, rect};
@@ -37,20 +37,25 @@ pub fn strip(v: &V<'_>, r: El, tool: &dyn Fn(&'static str, Said, bool, Act) -> E
     let (Some(p), Some(d)) = (a.prints(), a.print_doc()) else { return r };
     let (none, support, brim, holes) = (p.layers() == 0, d.support, d.brim, d.holes);
     let (main, say) = main_of(a);
-    r.kid(tool("left", if a.size.x < 1100.0 { say!("Back") } else { say!("Back to the part") }, false, act(|a| a.close_print())).id("print-back").tip(say!("Back to the part"), "Esc", "")).kid(rule())
-        .kid(off(tool("layup", say!("Orientation"), p.compare.is_some(), act(|a| { let on = a.prints().is_some_and(|p| p.compare.is_none()); a.print_compare(on); })).id("print-sides").tip(say!("Orientation"), "O", say!("All sides that make sense, next to each other on the plate")), p.form.is_none()))
-        .kid(off(tool("turn", say!("Turn"), p.ring, act(|a| a.print_ring())).id("print-turn").tip(say!("Turn"), "R", say!("Turns the part on the plate")), p.form.is_none())).kid(rule())
-        .kid(off(tool(if p.play.is_some() { "pause" } else { "play" }, if p.play.is_some() { say!("Stop") } else { say!("Build up") }, p.play.is_some(), act(|a| a.print_play())).id("print-play").tip(say!("Build up"), "Space", say!("Watch how it grows, strand after strand")), none))
+    // where the window is small, what the panels beside it have too stays away
+    let (narrow, tiny) = (a.size.x < 1180.0, a.size.x < 1060.0);
+    r.kid(tool("left", if narrow { say!("Back") } else { say!("Back to the part") }.into(), false, act(|a| a.close_print())).id("print-back").tip(say!("Back to the part"), "Esc", "")).kid(rule())
+        .kid(off(tool("layup", say!("Orientation"), p.compare.is_some(), act(|a| { let on = a.prints().is_some_and(|p| p.compare.is_none()); a.print_compare(on); })).id("print-sides").tip(say!("Orientation"), "O", say!("All sides that make sense, next to each other on the plate")), p.form.is_none() || p.test.is_some()))
+        .kid(off(tool("turn", say!("Turn"), p.ring, act(|a| a.print_ring())).id("print-turn").tip(say!("Turn"), "R", say!("Turns the part on the plate")), p.form.is_none() || p.test.is_some())).kid(rule())
+        .kid(off(tool(if p.play.is_some() { "pause" } else { "play" }, if p.play.is_some() { say!("Stop") } else { say!("Build up") }.into(), p.play.is_some(), act(|a| a.print_play())).id("print-play").tip(say!("Build up"), "Space", say!("Watch how it grows, strand after strand")), none))
         .kid(off(tool("layers", say!("Layers"), !p.plain && p.compare.is_none(), act(|a| a.print_plain())).id("print-layers").tip(say!("Layers"), "L", say!("The strands as the nozzle lays them, or the plain part")), none)).kid(rule())
-        .kid(tool("support", say!("Support"), support, act(move |a| a.print_put(|p| p.support = !support))).id("print-support").tip(say!("Support"), "", say!("Pillars under what would hang in the air. They break off afterwards")))
+        .kid(tool("support", say!("Support"), support, act(move |a| a.print_put(|p| p.support = !support))).id("print-support").tip(say!("Support"), "", say!("Trees or pillars under what would hang in the air. They break off afterwards")))
         .kid(tool("brim", say!("Brim"), brim > 0.0, act(move |a| a.print_put(|p| p.brim = if brim > 0.0 { 0.0 } else { 5.0 }))).id("print-brim").tip(say!("Brim"), "", say!("A thin edge around the first layer, so that the part stays on the plate")))
-        .kid(tool("hole", say!("Fit holes"), holes, act(move |a| a.print_put(|p| p.holes = !holes))).id("print-holes").tip(say!("Fit holes"), "", say!("Printed holes come out too tight. This makes them wider by what this printer needs"))).kid(rule())
+        .kids((!tiny).then(|| tool("hole", say!("Fit holes"), holes, act(move |a| a.print_put(|p| p.holes = !holes))).id("print-holes").tip(say!("Fit holes"), "", say!("Printed holes come out too tight. This makes them wider by what this printer needs")))).kid(rule())
+        .kid(tool("test", if narrow { say!("Tests") } else { say!("Test prints") }.into(), p.test.is_some(), act(|a| { let t = if a.prints().is_some_and(|p| p.test.is_some()) { None } else { a.print_tests().first().copied() }; a.print_test(t); })).id("print-tests").tip(say!("Test prints"), "", say!("Small prints that find out how your filament prints best"))).kid(rule())
         .kid(off(tool("script", say!("G-code"), p.code.is_some(), act(|a| a.print_code())).id("print-code").tip(say!("G-code"), "G", say!("The steps for the printer as text")), none))
-        .kid(off(tool("send", say!("Send"), p.send.is_some(), act(|a| a.print_main())).id("print-send").tip(main, "", say), none))
+        .kids((!tiny).then(|| off(tool("send", say!("Send"), p.send.is_some(), act(|a| a.print_main())).id("print-send").tip(main, "", say), none)))
         .kid(rule()).kid(tool("info", say!("How to"), false, act(|a| a.open_guide("parts/printing.md"))).tip(say!("How to"), "F1", say!("3D printing, step by step")))
 }
 pub fn hint(a: &App) -> Said {
     let Some(p) = a.prints() else { return Said::default() };
+    if let Some((h, _)) = p.placing { return say!("**Click the part** where {}, **Esc** leaves it", match h { Here::Fill => say!("its filling is different"), Here::Support => say!("it needs support"), Here::Free => say!("it needs no support"), Here::Seam => say!("the loops begin") }); }
+    if p.test.is_some() { return say!("**Drag** to turn the view, **Esc** goes back to your part"); }
     if p.empty { return say!("**Esc** goes back to the part"); }
     if p.compare.is_some() { return say!("**Click** one to choose it, **Enter** lays the part down like that, **Esc** goes back"); }
     if p.ring { return say!("**Drag the ring** to turn it on the plate, **Esc** when it is right"); }
@@ -64,19 +69,19 @@ pub fn foot(a: &App) -> Option<Said> { let p = a.prints()?; let d = p.done.as_re
 fn swatch_row(t: T, name: impl ecad_say::Say, e: El) -> El { col().kid(label(t, name)).kid(e) }
 pub fn left(v: &mut V<'_>) -> El {
     let (a, t) = (v.a, v.t);
-    let (Some(p), Some(w), Some(d)) = (a.prints(), a.work(), a.print_doc()) else { return row() };
+    let (Some(p), Some(d)) = (a.prints(), a.print_doc()) else { return row() };
     if p.code.is_some() { return code(v); }
+    if p.test.is_some() { return super::spools::tests(v); }
     let (m, f) = (a.printer(), a.filament());
-    let solid = w.shown.iter().filter(|s| !s.solid.body.sheet && !w.part.look(s.solid.id).hide).count();
     let mut e = col().id("left").scroll().pads(0.0, 0.0, 16.0, 0.0);
-    let mut s = section(t, true);
-    if solid > 1 && let Some(i) = crate::print::body_of(w) { s = s.kid(swatch_row(t, say!("Body"), select(t, "print-body", None, &w.body_name(w.shown[i].solid.id), 32.0, |a, k| a.print_body_menu(k)))); }
-    s = s.kid(swatch_row(t, say!("Printer"), select(t, "printer", None, Said::same(m.name), 32.0, |a, k| a.printer_menu(k)))).kid(swatch_row(t, say!("Filament"), select(t, "filament", Some(rgb(f.ink)), Said::known(f.name), 32.0, |a, k| a.filament_menu(k)))).kid(little(t, Said::known(f.say)).margin(5.0, 0.0, 0.0, 0.0));
+    e = e.maybe(super::spools::bodies(v));
+    let mut s = section(t, false);
+    s = s.kid(swatch_row(t, say!("Printer"), select(t, "printer", None, Said::same(m.name), 32.0, |a, k| a.printer_menu(k)))).kid(swatch_row(t, say!("Filament"), select(t, "filament", Some(rgb(f.ink)), Said::known(f.name), 32.0, |a, k| a.filament_menu(k)))).kid(little(t, Said::known(f.say)).margin(5.0, 0.0, 0.0, 0.0)).kid(super::spools::found(v));
     e = e.kid(s);
     let layer = d.layer;
     let near = |x: f64| (layer - x).abs() < 1e-6;
     let q = [(say!("Draft"), 0.28), (say!("Normal"), 0.2), (say!("Fine"), 0.12)].map(|(n, h)| (None, n, near(h), act(move |a: &mut App| a.print_put(|p| p.layer = h)))).to_vec();
-    e = e.kid(section(t, false).kid(head(t, say!("Quality"))).kid(seg_words(t, "quality", q)).kid(field(v, say!("Layer height"), "print layer", "mm").margin(6.0, 0.0, 0.0, 0.0)).kid(field(v, say!("Line width"), "print width", "mm")));
+    e = e.kid(section(t, false).kid(head(t, say!("Quality"))).kid(seg_words(t, "quality", q)).kid(field(v, say!("Layer height"), "print layer", "mm").margin(6.0, 0.0, 0.0, 0.0)).kid(field(v, say!("Line width"), "print width", "mm")).kid(super::spools::bands(v)));
     let (inside, some) = (d.inside, d.infill > 0.0);
     let h = d.layer;
     let wall = f64::from(d.walls) * (d.width - h * 0.215) + h * 0.215;
@@ -87,14 +92,14 @@ pub fn left(v: &mut V<'_>) -> El {
         .kid(field(v, say!("Infill"), "print infill", "")).maybe(some.then(|| kinds.margin(4.0, 0.0, 6.0, 0.0)))
         .kid(field(v, say!("Top layers"), "print top", "")).kid(field(v, say!("Bottom layers"), "print bottom", "")));
     let support = d.support;
-    let mut s = section(t, false).kid(head(t, say!("Hold", as "on the printer"))).kid(switch(t, say!("Support"), support, act(move |a| a.print_put(|p| p.support = !support))).tip(say!("Support"), "", say!("Pillars under what would hang in the air. They break off afterwards")));
-    if support { s = s.kid(field(v, say!("Overhang angle"), "print angle", "").tip(say!("Overhang angle"), "", say!("What leans out further than this from upright gets a pillar"))); }
-    e = e.kid(s.kid(line_with(t, say!("Brim"), row().gap(5.0).kid(a.num_as(own("print brim"), "panel", How::Plain, Some(&|x| if x <= 0.0 { say!("none") } else { say!("{} mm", fmt(x, 1)) }), t.ink))).tip(say!("Brim"), "", say!("A thin edge around the first layer, so that the part stays on the plate"))));
+    let mut s = section(t, false).kid(head(t, say!("Hold", as "on the printer"))).kid(switch(t, say!("Support"), support, act(move |a| a.print_put(|p| p.support = !support))).tip(say!("Support"), "", say!("Holds from below what would hang in the air. It breaks off afterwards")));
+    if support { s = s.kid(super::spools::hold(v)).kid(field(v, say!("Overhang angle"), "print angle", "").tip(say!("Overhang angle"), "", say!("What leans out further than this from upright gets support"))); }
+    e = e.kid(s.kid(line_with(t, say!("Brim"), row().gap(5.0).kid(a.num_as(own("print brim"), "panel", How::Plain, Some(&|x| if x <= 0.0 { "none".into() } else { say!("{} mm", fmt(x, 1)) }), t.ink))).tip(say!("Brim"), "", say!("A thin edge around the first layer, so that the part stays on the plate"))));
+    e = e.kid(super::spools::skin(v)).kid(super::spools::places(v)).kid(super::spools::colors(v));
     let holes = d.holes;
     let mut s = section(t, false).kid(head(t, say!("Fit", as "printed holes"))).kid(switch(t, say!("Correct holes"), holes, act(move |a| a.print_put(|p| p.holes = !holes)))).kid(little(t, say!("Plastic pulls inwards as it cools, so every hole is made this much wider before slicing.")));
     if holes { s = s.kid(field(v, say!("Wider by"), "print grow", "mm")); }
-    let own = app_doc::print::Print { printer: d.printer.clone(), filament: d.filament.clone(), lay: d.lay.clone(), body: d.body, ..Default::default() };
-    if *d != own { s = s.kid(row().margin(12.0, 0.0, 0.0, 0.0).kid(link(t, say!("Settings as at the start"), act(|a| a.print_reset())))); }
+    if *d != d.start() { s = s.kid(row().margin(12.0, 0.0, 0.0, 0.0).kid(link(t, say!("Settings as at the start"), act(|a| a.print_reset())))); }
     e.kid(s)
 }
 
@@ -122,7 +127,7 @@ fn code(v: &V<'_>) -> El {
     }
     let (share, at) = ((rows / n as f64).min(1.0) as f32, (c.top / (n as f64 - rows).max(1.0)) as f32);
     let bar = draw(move |b, m| { if share < 1.0 { let h = (m.r.h * share).max(28.0); b.fill(rect(m.r.x + 3.0, m.r.y + (m.r.h - h) * at, 5.0, h), 2.5, t.ink3.fade(if m.hover { 0.8 } else { 0.4 })); } }).abs(None, Some(0.0), Some(0.0), Some(0.0)).w(11.0).id("code-bar")
-        .raw(move |r, m| match r { Raw::Down(d) | Raw::Drag(d) => { let to = f64::from(((d.at.y - m.y) / m.h.max(1.0)).clamp(0.0, 1.0)); Some(act(move |a| { let (n, rows, now) = (a.prints().and_then(|p| p.code.as_ref()?.text.as_ref().map(|t| t.len())).unwrap_or(0) as f64, a.code_rows(), a.prints().and_then(|p| p.code.as_ref()).map_or(0.0, |c| c.top)); a.code_scroll((n - rows).max(0.0) * to - now); })) } _ => None });
+        .raw(move |r, m| match r { Raw::Down(d) | Raw::Drag(d) => { let to = f64::from(((d.at.y - m.y) / m.h.max(1.0)).clamp(0.0, 1.0)); Some(act(move |a| { let (n, rows, now) = (a.prints().and_then(|p| p.code.as_ref()?.text.as_ref().map(|t| t.len())).unwrap_or(0) as f64, a.code_rows(), a.prints().and_then(|p| p.code.as_ref()).map_or(0.0, |c| c.top)); a.code_scroll((n - rows).max(0.0) * to - now); })) } _ => None }).steps(|n| Some(act(move |a| a.code_scroll(-n)))).named(say!("Lines of the program"));
     let wheel = row().cover().id("code-lines").raw(|r, _| if let Raw::Wheel(_, by, _) = r { Some(act(move |a| a.code_scroll(f64::from(by / HIGH)))) } else { None });
     let foot = col().pads(10.0, 16.0, 12.0, 16.0).gap(8.0).line_top(t.line2).kid(text(if n == 1 { say!("{} line", spaced(n)) } else { say!("{} lines", spaced(n)) }, small().even()).ink(t.ink3)).kid(btn(t, None, say!("Save the file"), Look::Plain, act(|a| a.print_save(true))).id("code-save"));
     col().id("left").kid(top).kid(list.kid(wheel.through()).kid(bar).grow(1.0).clip()).kid(foot)
@@ -137,12 +142,6 @@ impl App {
     pub fn filament_menu(&mut self, k: u64) {
         let now = self.filament().id;
         let l = FILAMENTS.iter().map(|f| { let id = f.id; entry(None, Said::known(f.name), act(move |a| a.print_of(id))).swatch(rgb(f.ink)).hint(Said::known(f.say)).on(id == now) }).collect();
-        self.open_menu(To::Key(k), At::Below, l);
-    }
-    pub fn print_body_menu(&mut self, k: u64) {
-        let Some(w) = self.work() else { return };
-        let now = crate::print::body_of(w);
-        let l = w.shown.iter().enumerate().filter(|(_, s)| !s.solid.body.sheet && !w.part.look(s.solid.id).hide).map(|(i, s)| { let id = s.solid.id; entry(None, w.body_name(id), act(move |a| a.print_put(|p| { p.body = Some(id); p.lay = vec![]; p.turn = 0.0; }))).on(Some(i) == now) }).collect();
         self.open_menu(To::Key(k), At::Below, l);
     }
 }
@@ -243,7 +242,13 @@ pub fn right(v: &mut V<'_>) -> El {
     }
     if p.compare.is_some() { return sides_card(v); }
     if let Some(s) = &p.send { return send_card(v, s); }
-    let name = w.shown.iter().filter(|s| !s.solid.body.sheet).nth(1).and_then(|_| p.form.as_ref()).map_or_else(|| Said::name(w.part.name.clone()), |f| w.body_name(f.key.0));
+    let name = w.shown.iter().filter(|s| !s.solid.body.sheet).nth(1).and_then(|_| p.form.as_ref()).map_or_else(|| Said::name(w.part.called()), |f| w.body_name(f.key.0));
+    if p.test.is_some() && p.strand.is_none() {
+        let gcode = a.takes_gcode();
+        let not = !p.exact() || p.layers() == 0;
+        let main = col().gap(8.0).kid(off(btn(t, Some(if gcode { "send" } else { "printer" }), main_of(a).0, Look::Plain, act(|a| a.print_main())).id("test-print"), not)).maybe(gcode.then(|| off(btn(t, None, say!("Save the G-code"), Look::Quiet, act(|a| a.print_save(true))).id("test-save"), not)));
+        if let Some(e) = super::spools::test(v, main) { return e; }
+    }
     let Some(d) = p.done.as_ref() else {
         let stuck = !a.print_busy();
         let s = section(t, true).kid(if stuck { note(t, Mood::Bad, say!("This part cannot be sliced"), vec![]) } else { little(t, if p.form.is_none() { say!("Taking the part apart") } else { say!("Laying the strands") }) }).maybe((!stuck).then(|| line_of(a, t, p.slicing().map(|s| s.0 as f32), true).margin(8.0, 0.0, 0.0, 0.0)));
@@ -255,6 +260,7 @@ pub fn right(v: &mut V<'_>) -> El {
     let some = !r.layers.is_empty();
     let head_of = if !some { say!("Nothing on the plate") } else if exact { hours(r.time) } else { say!("About {}", hours(r.time)) };
     let mut l = vec![title(t, Some("printer"), &head_of, Some(para(if some { say!("Started now, it is done {}", done_at(&a.now(), r.time)) } else { name }, body(), t.ink2)))];
+    l.extend(super::variants::picker(t, w));
     if some {
         let money = a.money();
         let g = r.grams();
@@ -292,7 +298,7 @@ pub fn right(v: &mut V<'_>) -> El {
     l.push(s.maybe(trying(v)).maybe(if ready { best_of(t, &all) } else { None }));
     let (main, say) = main_of(a);
     let gcode = a.takes_gcode();
-    let foot = col().gap(8.0).kid(off(btn(t, Some(if gcode { "send" } else { "printer" }), &main, Look::Main, act(|a| a.print_main())).id("print-main").tip(main, "", say), !some || !exact))
+    let foot = col().gap(8.0).maybe(gcode.then(|| little(t, Said::known(app_print::NEW)))).kid(off(btn(t, Some(if gcode { "send" } else { "printer" }), &main, Look::Main, act(|a| a.print_main())).id("print-main").tip(main, "", say), !some || !exact))
         .kid(off(btn(t, None, if gcode { say!("Save the G-code") } else { say!("Look at the G-code") }, Look::Plain, act(move |a| if gcode { a.print_save(true); } else { a.print_code(); })).id("print-look"), !some || !exact));
     frame(t, "print", l, Some(foot))
 

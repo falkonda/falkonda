@@ -197,16 +197,16 @@ fn a_sheet_full_of_nonsense() {
         let mut p = good.clone();
         let v = p.views[0].id;
         p.add(What::Detail { of: v, at: Ref::place(v3(x, 0.0, 0.0)), r: x }, v2(x, 0.0));
-        p.add(What::Section { of: v, from: v2(x, 0.0), cut: Cutting { through: vec![Pass { at: Ref::place(v3(0.0, x, 0.0)), until: Some(Ref::place(v3(x, x, x))) }; 3], half: Some(Half::High) } }, v2(1.0, 1.0));
+        p.add(What::Section { of: v, from: v2(x, 0.0), cut: Cutting { through: vec![Pass { at: Ref::place(v3(0.0, x, 0.0)), until: Some(Ref::place(v3(x, x, x))) }; 3], half: Some(Half::High), way: vec![] } }, v2(1.0, 1.0));
         p.measure(v, Measure::Finish { of: Ref::place(v3(x, x, x)), ra: x, machined: Machined::Any });
         p.measure(v, Measure::Distance { a: Ref::place(v3(x, x, x)), b: Ref::place(Vec3::ZERO), along: Along::Straight });
         see(&p, "detail and section");
     }
     // a view of a view that is gone, one of itself, and sizes without a view
     let mut p = good.clone();
-    p.add(What::Beside { of: ViewId(999), from: v2(1.0, 0.0) }, v2(0.0, 0.0));
+    p.add(What::Beside { of: ViewId(999), from: v2(1.0, 0.0), onto: None }, v2(0.0, 0.0));
     let own = p.views[1].id;
-    p.views[1].what = What::Beside { of: own, from: v2(1.0, 0.0) };
+    p.views[1].what = What::Beside { of: own, from: v2(1.0, 0.0), onto: None };
     p.measure(ViewId(999), Measure::Note { of: None, text: "x".into() });
     see(&p, "loose ends");
     // very long words, and letters nobody has

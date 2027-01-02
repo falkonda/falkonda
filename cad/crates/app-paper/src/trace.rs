@@ -207,7 +207,7 @@ impl Trace {
     }
 
     /// The numbers at which it meets a border. Where it only touches one, none need be told.
-    fn cuts(&self, border: &Border) -> Vec<f64> {
+    pub(crate) fn cuts(&self, border: &Border) -> Vec<f64> {
         let flat = |a: Vec2, z: Vec2| {
             let d = z - a;
             match *border {
@@ -254,8 +254,10 @@ impl Trace {
     }
 
     /// The pieces for which `keep` holds, when that can only change at the borders.
-    pub(crate) fn within(&self, borders: &[Border], keep: impl Fn(Vec2) -> bool) -> Vec<Trace> {
-        let mut k: Vec<f64> = borders.iter().flat_map(|b| self.cuts(b)).chain([0.0, 1.0]).collect();
+    pub(crate) fn within(&self, borders: &[Border], keep: impl Fn(Vec2) -> bool) -> Vec<Trace> { self.pieces(borders.iter().flat_map(|b| self.cuts(b)).collect(), keep) }
+    /// The same when it can only change at these numbers.
+    pub(crate) fn pieces(&self, mut k: Vec<f64>, keep: impl Fn(Vec2) -> bool) -> Vec<Trace> {
+        k.extend([0.0, 1.0]);
         tidy(&mut k, 1e-12);
         let mut out: Vec<(f64, f64)> = vec![];
         for w in k.windows(2) {

@@ -66,12 +66,22 @@ impl Sheet {
     }
 
     /// Adds a view where there is room for it. The answer also tells whether there was enough.
-    pub fn put(&mut self, all: &Solids, what: What) -> (ViewId, bool) {
+    pub fn put(&mut self, all: &Solids, what: What) -> (ViewId, bool) { self.put_as(all, what, false) }
+    pub(crate) fn put_as(&mut self, all: &Solids, what: What, only: bool) -> (ViewId, bool) {
         let detail = matches!(what, What::Detail { .. });
-        let id = self.add(what, self.inner().mid());
+        let mid = self.inner().mid();
+        let id = self.add(what, mid);
+        if let Some(v) = self.view_mut(id) { v.only = only; }
         // a detail is there to be larger
         if detail { let k = self.scale; let up = SCALES.iter().rev().copied().find(|s| *s > k * 1.5); if let Some(v) = self.view_mut(id) { v.scale = up; } }
-        let room = self.seat(all, id);
+        let mut room = self.seat(all, id);
+        // one with an arrow and a letter may stand anywhere, so it goes where there is room
+        if !room && let Some(What::Beside { onto: Some(_), .. }) = self.view(id).map(|v| &v.what) {
+            let was = self.view(id).map_or(mid, |v| v.at);
+            if let Some(v) = self.view_mut(id) { v.loose = true; }
+            room = self.seat(all, id);
+            if !room && let Some(v) = self.view_mut(id) { (v.loose, v.at) = (false, was); }
+        }
         self.arrange(all, Arrange::New);
         (id, room)
     }
@@ -115,7 +125,7 @@ impl Sheet {
     fn seat(&mut self, all: &Solids, id: ViewId) -> bool {
         let mid = self.inner().mid();
         let Some(v) = self.view(id) else { return false };
-        let line = match &v.what { What::Beside { of, from } | What::Section { of, from, .. } if !v.loose => self.view(*of).map(|p| { let d = from.normalized().unwrap_or(Vec2::new(1.0, 0.0)); (p.at, Vec2::new(d.x, -d.y) * if self.third { 1.0 } else { -1.0 }) }), _ => None };
+        let line = match &v.what { What::Beside { of, from, .. } | What::Section { of, from, .. } if !v.loose => self.view(*of).map(|p| { let d = from.normalized().unwrap_or(Vec2::new(1.0, 0.0)); (p.at, Vec2::new(d.x, -d.y) * if self.third { 1.0 } else { -1.0 }) }), _ => None };
         // one in line with another never crosses over to the other side of it, so it is measured far out
         let start = line.map_or(v.at, |(p, d)| p + d * 1e4);
         if let Some(v) = self.view_mut(id) { v.at = start; }
@@ -171,7 +181,7 @@ impl Sheet {
         let there: Vec<_> = stands.iter().filter_map(|s| flat(s.plan.as_ref()?)).collect();
         for (x, y) in sides {
             let mut t = self.clone();
-            let (id, room) = t.put(all, What::Section { of, from: Vec2::new(x, y), cut: Cutting { through: vec![Pass { at, until: None }], half: None } });
+            let (id, room) = t.put(all, What::Section { of, from: Vec2::new(x, y), cut: Cutting { through: vec![Pass { at, until: None }], ..Cutting::default() } });
             if let Some(w) = t.troubles(all).into_iter().find(|t| t.view == Some(id)) { if first.is_none() { first = Some(Err(w.why)); } continue; }
             let now = t.stands(all);
             if now.iter().find(|s| s.id == id).and_then(|s| flat(s.plan.as_ref()?)).is_some_and(|(o, p, d)| there.iter().any(|(a, b, c)| *a == o && b.dist(p) < 1e-6 && c.cross(d).abs() < 1e-9)) { if first.is_none() { first = Some(Err(say!("This cut is on the sheet already."))); } continue; }
@@ -185,24 +195,24 @@ impl Sheet {
     /// The same sheet with another paper, scale or angle. A sheet nobody has worked on is laid out anew; on any other everything keeps
     /// its place as well as it can.
     pub fn change(&mut self, all: &Solids, paper: Paper, upright: bool, scale: Option<f64>, third: bool) {
-        self.over(all, self.template.clone(), (paper, upright), scale, third);
+        self.over(all, (self.template.clone(), self.rules.clone()), (paper, upright), scale, third);
     }
-    /// The same, and with this template from then on.
-    pub(crate) fn over(&mut self, all: &Solids, look: Option<std::sync::Arc<crate::template::Template>>, (paper, upright): (Paper, bool), scale: Option<f64>, third: bool) {
-        if self.list > 0 { (self.paper, self.upright, self.third, self.template) = (paper, upright, third, look); return; }
+    /// The same, and with this template and these rules from then on.
+    pub(crate) fn over(&mut self, all: &Solids, (look, rules): (Option<std::sync::Arc<crate::template::Template>>, Option<std::sync::Arc<crate::rules::Rules>>), (paper, upright): (Paper, bool), scale: Option<f64>, third: bool) {
+        if self.list > 0 { (self.paper, self.upright, self.third, self.template, self.rules) = (paper, upright, third, look, rules); return; }
         let bare = |s: &Sheet| (s.views.clone(), s.sizes.clone(), s.tables.clone(), s.changes.clone());
-        let was = self.again(all, &Wish { paper: Some(self.paper), upright: Some(self.upright), scale: Some(self.scale), third: self.third, flat: false, unit: self.unit, template: self.template.clone() });
-        let own = self.again(all, &Wish { third: self.third, unit: self.unit, template: self.template.clone(), ..Wish::default() });
+        let was = self.again(all, &Wish { paper: Some(self.paper), upright: Some(self.upright), scale: Some(self.scale), third: self.third, flat: false, unit: self.unit, template: self.template.clone(), rules: self.rules.clone() });
+        let own = self.again(all, &Wish { third: self.third, unit: self.unit, template: self.template.clone(), rules: self.rules.clone(), ..Wish::default() });
         let mut plain = self.clone();
         plain.follow(all);
         if [&was, &own].iter().any(|w| { let mut w = (*w).clone(); w.follow(all); w.scale == plain.scale && bare(&w) == bare(&plain) }) {
-            let new = self.again(all, &Wish { paper: Some(paper), upright: Some(upright), scale, third, flat: false, unit: self.unit, template: look.clone() });
-            self.template = look;
+            let new = self.again(all, &Wish { paper: Some(paper), upright: Some(upright), scale, third, flat: false, unit: self.unit, template: look.clone(), rules: rules.clone() });
+            (self.template, self.rules) = (look, rules);
             (self.paper, self.upright, self.scale, self.third, self.views, self.sizes, self.last) = (new.paper, new.upright, new.scale, new.third, new.views, new.sizes, new.last);
             return;
         }
         let was = self.inner();
-        self.template = look;
+        (self.template, self.rules) = (look, rules);
         self.onto_from(all, was, paper, upright, scale, third);
     }
     fn onto(&mut self, all: &Solids, paper: Paper, upright: bool, scale: Option<f64>, third: bool) { let was = self.inner(); self.onto_from(all, was, paper, upright, scale, third); }

@@ -259,7 +259,7 @@ fn around_a_round_part_and_along_an_edge_that_is_clicked() {
     assert!(d.asm_now().doc.copy_of(far).is_none() && d.asm_now().doc.mech.component(far).is_some());
     // Esc lets go of a click that is waited for, and of nothing else
     d.s.f.app.asm_pick(None, false);
-    d.go("click Mirror; wait 200");
+    d.go("wait 100; click Mirror; wait 200");
     assert!(d.shows("Click the part to mirror"));
     d.go("key Esc; wait 100");
     assert!(d.asm_now().want.is_none() && d.asm_now().doc.manys.len() == 1);

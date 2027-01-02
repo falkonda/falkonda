@@ -4,10 +4,10 @@ use ecad_say::{Said, say, word};
 use crate::app::App;
 use crate::kit::{Entry, act, entry, fmt};
 use crate::num::Info;
-use crate::plate::{GREY, Group, inks, names, nozzle, plate, props, rod, room, skins};
+use crate::plate::{GREY, GROUPS, Group, ball, inks, names, nozzle, plate, props, rod, room, skins};
 use crate::work::{Work, vec};
 use app_doc::names::Body as Name;
-use app_doc::print::{Inside, Print as Asked};
+use app_doc::print::{Here, Hold, Inside, Print as Asked, Seam};
 use app_doc::steps::{Chamfer, Does, Kind as Is, Pick};
 use app_print::{AS_DRAWN, Also, Check, Filament, Fix, Note, Pattern, Place, Print, Printer, Settings, Shape, Side, Watch, Weave, around, checks, laid, slice, weave, weigh};
 use app_stage::{Cam, Cut, Item, Mesh, Surface};
@@ -29,19 +29,48 @@ const APART: f64 = 24.0;
 pub type Key = (Name, u64);
 
 /// The part as the slicer takes it.
-pub struct Form { pub key: Key, points: Vec<[f32; 3]>, tri: Vec<[u32; 3]>, pub mesh: Arc<Mesh>, /** The curved faces: places on each, and which way it looks there. */ curved: Vec<Vec<(Vec3, Vec3)>>, /** The best side as far as it can be told at once. */ guess: Place }
+pub struct Form { pub key: Key, points: Vec<[f32; 3]>, tri: Vec<[u32; 3]>, /** Its bodies, in the order they were chosen. */ pub bits: Vec<Bit>, /** The curved faces: places on each, and which way it looks there. */ curved: Vec<Vec<(Vec3, Vec3)>>, /** The best side as far as it can be told at once. */ guess: Place }
+/// A body of it: its stretch of the points, and its triangles with corners counted from there.
+pub struct Bit { pub body: Name, pts: std::ops::Range<usize>, tri: Vec<[u32; 3]>, pub mesh: Arc<Mesh> }
+impl Form { pub fn bit(&self, i: usize) -> Shape<'_> { let b = &self.bits[i]; Shape { points: &self.points[b.pts.clone()], tri: &b.tri } } }
 impl Form { pub fn shape(&self) -> Shape<'_> { Shape { points: &self.points, tri: &self.tri } } }
 
 /// All that a print depends on.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Ask { pub key: Key, pub turn: Place, pub deg: f64, pub set: Settings }
+pub struct Ask { pub key: Key, pub turn: Place, pub deg: f64, pub set: Settings, /** The filament of each body. */ pub inks: Vec<u8>, /** Bodies that lie by themselves, with their filament. */ pub more: Vec<(Key, u8)>, pub copies: usize }
+
+/// A body as it lies on the plate.
+#[derive(Clone)]
+pub struct Lie { /** 0 is the first form, then those that lie by themselves. */ pub form: usize, pub bit: usize, pub place: Place, pub ink: u8, pub mesh: Arc<Mesh> }
+/// Where everything lies, and how many copies fit if not all of them do.
+pub fn lies(f: &Form, more: &[Arc<Form>], ask: &Ask) -> (Vec<Lie>, Option<usize>) {
+    let all: Vec<&Form> = std::iter::once(f).chain(more.iter().map(|m| &**m)).collect();
+    let ink = |k: usize, b: usize| if k == 0 { ask.inks.get(b).copied().unwrap_or(0) } else { ask.more.get(k - 1).map_or(0, |m| m.1) };
+    let places: Vec<Place> = all.iter().enumerate().map(|(k, q)| laid(q.shape(), if k == 0 { &ask.turn } else { &q.guess }, ask.deg, &ask.set)).collect();
+    let put = |k: usize, by: [f64; 2]| { let mut m = places[k]; (m[3], m[7]) = (m[3] + by[0], m[7] + by[1]); all[k].bits.iter().enumerate().map(move |(b, q)| Lie { form: k, bit: b, place: m, ink: ink(k, b), mesh: q.mesh.clone() }).collect::<Vec<_>>() };
+    if all.len() == 1 && ask.copies <= 1 { return (put(0, [0.0; 2]), None); }
+    let (o, boxes) = (&ask.set, all.iter().zip(&places).map(|(q, m)| around(q.shape(), m)).collect::<Vec<_>>());
+    let size: Vec<[f64; 2]> = boxes.iter().map(|(lo, hi)| [hi[0] - lo[0], hi[1] - lo[1]]).collect();
+    let gap = 5.0 + 2.0 * o.brim + if o.support { 3.0 } else { 0.0 };
+    let set = size.repeat(ask.copies.max(1));
+    let (at, fit) = match app_print::beside(&set, gap, o.brim + 1.0, o.plate, o.keep) {
+        Some(l) => (l, None),
+        // all of them are shown, over the edge of the plate
+        None => {
+            let wide = o.plate.map(|v| v * 20.0);
+            let by = [0, 1].map(|k| (wide[k] - o.plate[k]) / 2.0);
+            (app_print::beside(&set, gap, 0.0, wide, [0.0; 2]).unwrap_or_else(|| vec![[0.0; 2]; set.len()]).into_iter().map(|p| [p[0] - by[0], p[1] - by[1]]).collect(), Some(app_print::most(&size, gap, o.brim + 1.0, o.plate, o.keep)))
+        }
+    };
+    (at.iter().enumerate().flat_map(|(i, p)| { let k = i % all.len(); put(k, [p[0] - boxes[k].0[0], p[1] - boxes[k].0[1]]) }).collect(), fit)
+}
 
 /// A finished print, with all that the page shows of it.
 pub struct Done {
     pub ask: Ask, pub print: Print, pub weave: Weave, pub meshes: Vec<Arc<Mesh>>, /** How long it took. */ pub ms: f64,
     /// Seconds for every group, the same for each layer, and the slowest layer.
-    pub groups: [f64; 6], pub shares: Vec<[f32; 6]>, pub slowest: f64,
-    pub checks: Vec<Check>, pub tip: Option<Said>,
+    pub groups: [f64; GROUPS], pub shares: Vec<[f32; GROUPS]>, pub slowest: f64,
+    pub checks: Vec<Check>, pub tip: Option<Said>, /** Where every body lies. */ pub lies: Vec<Lie>,
 }
 
 /// A side that was tried: with which settings, where it lies, and what would hold it up.
@@ -63,7 +92,7 @@ pub struct Spot { pub check: Check, pub no: usize }
 
 /// What the stage was built for. Something else needs new things there.
 #[derive(Clone, PartialEq)]
-struct Stood { printer: &'static str, dark: bool, form: Option<Key>, place: Place, done: usize, plain: bool, lit: Option<Group>, row: Option<Vec<(Place, f64)>>, strand: Option<(usize, usize)>, /** So thick is the picked strand at least, mm: it is seen from afar as well. */ bold: f64, over: (Option<Place>, Option<usize>) }
+struct Stood { printer: &'static str, dark: bool, form: Option<Key>, place: Place, done: usize, plain: bool, lit: Option<Group>, row: Option<Vec<(Place, f64)>>, balls: Vec<app_doc::print::Spot>, colors: Vec<[u8; 3]>, strand: Option<(usize, usize)>, /** So thick is the picked strand at least, mm: it is seen from afar as well. */ bold: f64, over: (Option<Place>, Option<usize>) }
 
 pub struct Page {
     pub work: u32,
@@ -85,7 +114,15 @@ pub struct Page {
     pub compare: Option<Compare>, pub ring: bool, pub strand: Option<(usize, usize)>, pub spot: Option<Spot>,
     pub code: Option<crate::gcode::Code>, pub send: Option<crate::send::Sending>,
     /// Where the part lies for what was asked last.
-    lies: Option<(Ask, Place)>,
+    lies: Option<(Ask, Vec<Lie>)>,
+    /// Those that lie by themselves.
+    pub more: Vec<Arc<Form>>,
+    /// A small print that finds out about the filament, instead of the part.
+    pub test: Option<crate::spools::Test>,
+    /// The next click on the part makes a place where something is different. And whether the strands show again after it.
+    pub placing: Option<(app_doc::print::Here, bool)>,
+    /// The step whose bodies stand one by one in the list.
+    pub unfolded: Option<u32>,
     stood: Option<Stood>, slots: Slots, reach: Option<Aabb3>,
     /// The middle of the part on the plate, and how far the ring stands from it.
     foot: Option<(f64, f64, f64)>,
@@ -98,7 +135,7 @@ pub struct Page {
 pub struct Ring { pub mid: Vec3, pub r: f64, pub deg: f64 }
 impl Ring { pub fn at(&self, deg: f64) -> Vec3 { let (s, c) = deg.to_radians().sin_cos(); self.mid + Vec3::new(c, s, 0.0) * self.r } }
 #[derive(Default)]
-struct Slots { body: usize, strands: std::ops::Range<usize>, nozzle: usize, tip: Option<Arc<Mesh>> }
+struct Slots { body: usize, bodies: std::ops::Range<usize>, strands: std::ops::Range<usize>, nozzle: usize, tip: Option<Arc<Mesh>> }
 
 impl Page {
     /// The pointer is over something that a click takes.
@@ -128,6 +165,10 @@ pub fn settings(q: &Asked, p: &Printer, f: &Filament) -> Settings {
     Settings {
         layer: q.layer, first: (q.layer + 0.05).clamp(0.2, 0.28), width: q.width, walls: q.walls as usize, top: q.top as usize, bottom: q.bottom as usize, infill: q.infill / 100.0,
         pattern: match q.inside { Inside::Gyroid => Pattern::Gyroid, Inside::Lines => Pattern::Lines, Inside::Triangles => Pattern::Triangles },
+        vary: q.vary.then_some([(q.layer * 0.45).max(0.07), (q.layer * 1.4).min(0.3)]), bands: q.bands.iter().map(|b| app_print::Band { from: b.from.min(b.to), to: b.to.max(b.from), layer: b.layer }).collect(), iron: q.iron,
+        zones: q.spots.iter().map(|s| app_print::Zone { at: s.at, r: s.r, does: match s.does { Here::Fill => app_print::Does::Fill(s.fill / 100.0), Here::Support => app_print::Does::Support, Here::Free => app_print::Does::Free, Here::Seam => app_print::Does::Seam } }).collect(),
+        prop: match q.hold { Hold::Best => app_print::Prop::Auto, Hold::Trees => app_print::Prop::Trees, Hold::Pillars => app_print::Prop::Pillars }, seam: match q.seam { Seam::Hidden => app_print::Seam::Hidden, Seam::Back => app_print::Seam::Back, Seam::Scattered => app_print::Seam::Scattered },
+        swap: if q.swaps { app_print::Swap::Own } else { app_print::Swap::Hand },
         support: q.support, angle: q.angle, brim: q.brim, hole: if q.holes { widen(q, p) } else { 0.0 }, price: 0.0, ..Settings::default()
     }.on(p, f).sound()
 }
@@ -135,15 +176,46 @@ pub fn settings(q: &Asked, p: &Printer, f: &Filament) -> Settings {
 pub fn widen(q: &Asked, p: &Printer) -> f64 { if q.grow < 0.0 { p.hole } else { q.grow } }
 
 /// Takes a body apart for the slicer, finer than it is shown.
-pub fn form(key: Key, body: &kern_occt::Body, mesh: Arc<Mesh>, set: &Settings, z: f64) -> Result<Form, Said> {
+pub fn form(key: Key, bodies: &[(Name, kern_occt::Body, Arc<Mesh>)], set: &Settings, z: f64) -> Result<Form, String> {
+    let (mut curved, mut points, mut tri, mut bits) = (vec![], vec![], vec![], vec![]);
+    for (name, body, mesh) in bodies {
+        let (p, t, c) = apart(body)?;
+        let from = points.len();
+        tri.extend(t.iter().map(|t| t.map(|i| i + from as u32)));
+        points.extend(p);
+        curved.extend(c);
+        bits.push(Bit { body: *name, pts: from..points.len(), tri: t, mesh: mesh.clone() });
+    }
+    let guess = app_print::guess(Shape { points: &points, tri: &tri }, set, z);
+    Ok(Form { key, points, tri, bits, curved, guess })
+}
+type Curved = Vec<Vec<(Vec3, Vec3)>>;
+fn apart(body: &kern_occt::Body) -> Result<(Vec<[f32; 3]>, Vec<[u32; 3]>, Curved), Said> {
     let s = show(body, Fine { chord: 0.02, turn: 0.25, small: 0.0 }).map_err(|e| e.message)?;
     let mut curved: Vec<Vec<(Vec3, Vec3)>> = vec![vec![]; s.faces.len()];
     for (i, f) in s.face.iter().enumerate() { if s.faces.get(*f as usize).is_some_and(|f| !matches!(f.sits, Sits::Plane { .. })) { curved[*f as usize].push((s.at[i], s.out[i])); } }
     curved.retain(|l| !l.is_empty());
     let (at, tri) = crate::export::join(&s.at, &s.tri);
     let points: Vec<[f32; 3]> = at.iter().map(|p| [p.x as f32, p.y as f32, p.z as f32]).collect();
-    let guess = app_print::guess(Shape { points: &points, tri: &tri }, set, z);
-    Ok(Form { key, points, tri, mesh, curved, guess })
+    Ok((points, tri, curved))
+}
+fn q_ink(t: crate::theme::T) -> &'static crate::plate::Inks { inks(t.dark) }
+/// A body in the colour of its filament.
+fn dyed(c: Option<&[u8; 3]>) -> Surface { Surface { color: c.map_or(GREY.color, |c| c.map(crate::spools::light)), ..GREY } }
+impl Form {
+    /// All of its bodies as one shape for the stage.
+    fn whole(&self) -> Arc<Mesh> { if let [b] = &self.bits[..] { return b.mesh.clone(); } Self::made(self.key, self.points.clone(), self.tri.clone()).bits[0].mesh.clone() }
+    /// A small print that no step has made.
+    pub fn made(key: Key, points: Vec<[f32; 3]>, tri: Vec<[u32; 3]>) -> Self {
+        let mut v = vec![];
+        for t in &tri {
+            let [a, b, c] = t.map(|i| { let p = points[i as usize]; vec(p.map(f64::from)) });
+            let n = (b - a).cross(c - a).normalized().unwrap_or(Vec3::Z);
+            for p in [a, b, c] { v.push(app_stage::mesh::corner(p, n, 0)); }
+        }
+        let mesh = Arc::new(Mesh::bare(v, (0..tri.len() as u32).map(|i| [3 * i, 3 * i + 1, 3 * i + 2]).collect(), 1, vec![]));
+        Self { key, bits: vec![Bit { body: key.0, pts: 0..points.len(), tri: tri.clone(), mesh }], points, tri, curved: vec![], guess: AS_DRAWN }
+    }
 }
 /// A lying round edge touches the plate: it begins almost flat there.
 fn round_below(f: &Form, at: &Place) -> bool {
@@ -161,16 +233,20 @@ fn round_below(f: &Form, at: &Place) -> bool {
     })
 }
 /// Slices, and gets everything ready that the page shows. None when it was stopped.
-pub fn make(f: &Form, ask: Ask, p: &'static Printer, of: &'static Filament, watch: &Watch, see: bool) -> Option<Done> {
+pub fn make(f: &Form, more: &[Arc<Form>], ask: Ask, p: &'static Printer, of: &'static Filament, watch: &Watch, see: bool) -> Option<Done> {
     let began = std::time::Instant::now();
-    let place = laid(f.shape(), &ask.turn, ask.deg, &ask.set);
-    let print = slice(f.shape(), Some(&place), &ask.set, watch)?;
+    let (lies, fit) = lies(f, more, &ask);
+    let place = lies.first()?.place;
+    let print = if lies.len() == 1 && lies[0].ink == 0 { slice(f.shape(), Some(&place), &ask.set, watch)? } else {
+        let parts: Vec<app_print::Part> = lies.iter().map(|l| app_print::Part { shape: if l.form == 0 { f.bit(l.bit) } else { more[l.form - 1].bit(l.bit) }, place: l.place, ink: l.ink }).collect();
+        app_print::slice_all(&parts, &ask.set, watch)?
+    };
     let ms = began.elapsed().as_secs_f64() * 1000.0;
     let mut w = weave(&print, if see { ROOM } else { 0 }, watch)?;
-    let meshes = w.braids.iter_mut().map(|b| Arc::new(Mesh::bare(std::mem::take(&mut b.v), std::mem::take(&mut b.tri), app_print::FIRST as usize + 1, vec![]))).collect();
-    let mut groups = [0.0; 6];
-    let shares: Vec<[f32; 6]> = print.layers.iter().enumerate().map(|(i, l)| {
-        let mut s = [0.0f64; 6];
+    let meshes = w.braids.iter_mut().map(|b| Arc::new(Mesh::bare(std::mem::take(&mut b.v), std::mem::take(&mut b.tri), app_print::LOOKS_EACH as usize * print.inks.len().max(1), vec![]))).collect();
+    let mut groups = [0.0; GROUPS];
+    let shares: Vec<[f32; GROUPS]> = print.layers.iter().enumerate().map(|(i, l)| {
+        let mut s = [0.0f64; GROUPS];
         for q in &l.steps { s[Group::of(q.run.kind, i == 0) as usize] += q.run.time * l.slow; }
         s[Group::Moves as usize] = (l.time - s.iter().sum::<f64>()).max(0.0);
         for (a, b) in groups.iter_mut().zip(s) { *a += b; }
@@ -179,9 +255,15 @@ pub fn make(f: &Form, ask: Ask, p: &'static Printer, of: &'static Filament, watc
     let slowest = print.layers.iter().skip(usize::from(print.layers.len() > 1)).map(|l| l.time).fold(0.0, f64::max);
     let full = print.notes.iter().any(|n| matches!(n, Note::TooTall | Note::TooLong { .. } | Note::Corner { .. }));
     let also = Also { round: round_below(f, &place), roomier: full.then(|| app_print::roomier(f.shape(), &ask.turn, p, &ask.set)).flatten() };
-    let checks = checks(&print, p, of, &also);
+    let mut checks = checks(&print, p, of, &also);
+    if let Some(n) = fit {
+        checks.retain(|c| !c.say.starts_with("It hangs over the edge") && !c.say.starts_with("It lies in the corner") && !c.say.starts_with("It does not fit") && !c.say.starts_with("It is "));
+        let at = vec![[(print.lo[0] + print.hi[0]) / 2.0, (print.lo[1] + print.hi[1]) / 2.0, print.hi[2]]];
+        let say = if n == 0 { say!("They do not fit on one plate together") } else { say!("Only {n} of the {} copies fit on the plate", ask.copies) };
+        checks.insert(0, Check { grade: app_print::Grade::Bad, say, at, fix: (n > 0).then_some(Fix::Copies(n as u32)) });
+    }
     let tip = app_print::tip(&print);
-    Some(Done { ask, print, weave: w, meshes, ms, groups, shares, slowest, checks, tip })
+    Some(Done { ask, print, weave: w, meshes, ms, groups, shares, slowest, checks, tip, lies })
 }
 
 // ---- the page ----
@@ -194,17 +276,20 @@ impl App {
     pub fn filament(&self) -> &'static Filament { let own = self.print_doc().map_or("", |p| &p.filament); app_print::filament(if own.is_empty() { &self.set.filament } else { own }) }
     pub fn print_sides(&self) -> Option<&Sides> { let k = self.prints()?.form.as_ref()?.key; self.sliced.sides.iter().find(|s| s.key == k) }
     /// The side that is down now.
-    pub fn print_turn(&self) -> Option<Place> { self.print_doc()?.laid().map(turned).or_else(|| Some(self.print_sides()?.auto)) }
+    pub fn print_turn(&self) -> Option<Place> { if self.prints()?.test.is_some() { return Some(AS_DRAWN); } self.print_doc()?.laid().map(turned).or_else(|| Some(self.print_sides()?.auto)) }
     fn print_ask(&self) -> Option<Ask> {
         let (d, f) = (self.print_doc()?, self.prints()?.form.as_ref()?);
-        Some(Ask { key: f.key, turn: self.print_turn()?, deg: d.turn, set: settings(d, self.printer(), self.filament()) })
+        if let Some(t) = &self.prints()?.test { return Some(Ask { key: f.key, turn: AS_DRAWN, deg: 0.0, set: t.tower.set.clone(), inks: vec![0], more: vec![], copies: 1 }); }
+        let s = self.print_spools();
+        let more = self.prints()?.more.iter().map(|m| (m.key, s.of(m.key.0))).collect();
+        Some(Ask { key: f.key, turn: self.print_turn()?, deg: d.turn, set: Settings { change: s.change.clone(), ..self.print_set() }, inks: f.bits.iter().map(|b| s.of(b.body)).collect(), more, copies: d.copies.max(1) as usize })
     }
     /// All sides that were tried, the best first. The one that is down has the numbers of the print itself.
     pub fn print_ranked(&self) -> Vec<Side> {
         let (Some(s), Some(p)) = (self.print_sides(), self.prints()) else { return vec![] };
         let mut l: Vec<Side> = s.all.iter().map(|t| t.side.clone()).collect();
         app_print::rank(&mut l);
-        if let Some(d) = p.done.as_ref().filter(|d| d.ask.key == s.key && p.exact()) && let Some(q) = l.iter_mut().find(|q| q.is(&d.ask.turn)) {
+        if let Some(d) = p.done.as_ref().filter(|d| d.ask.key == s.key && p.exact() && d.ask.copies == 1 && d.ask.more.is_empty()) && let Some(q) = l.iter_mut().find(|q| q.is(&d.ask.turn)) {
             (q.time, q.touch, q.grams, q.support) = (d.print.time, d.print.touch, d.print.grams(), d.print.set.grams(d.print.sum(app_print::Kind::Support).vol));
         }
         l
@@ -230,6 +315,7 @@ impl App {
         self.close_print();
         self.close_mill();
         self.close_nest();
+        self.close_differ();
         let clock = self.clock;
         let Some(w) = self.work_mut() else { return };
         w.film = None;
@@ -238,7 +324,7 @@ impl App {
         w.lay_bed();
         self.print = Some(Page {
             work: w.id, form: None, forming: None, empty: false, job: None, failed: None, done: None, trying: None, rest: clock, last: None, touched: false, at: 0, part: 1.0, all: true, play: None, plain: false, lit: None, lock: None,
-            compare: None, ring: false, strand: None, spot: None, code: None, send: None, lies: None, stood: None, slots: Slots::default(), reach: None, foot: None, turning: None, near: false, slide: None,
+            compare: None, ring: false, strand: None, spot: None, code: None, send: None, lies: None, more: vec![], test: None, placing: None, unfolded: None, stood: None, slots: Slots::default(), reach: None, foot: None, turning: None, near: false, slide: None,
         });
         (self.left, self.right) = (true, true);
         self.sized();
@@ -289,6 +375,7 @@ impl App {
             Fix::Support => self.print_put(|p| p.support = true),
             Fix::Turn(d) => self.print_put(|p| p.turn = half(p.turn + d)),
             Fix::Width(v) => self.print_put(|p| p.width = v),
+            Fix::Copies(n) => self.print_put(|p| p.copies = n.max(1)),
             Fix::Holes => self.print_put(|p| p.holes = true),
             Fix::Printer(id, d) => { self.print_change(|p| p.turn = half(d)); self.print_on(id); }
             Fix::Chamfer => self.print_chamfer(),
@@ -477,6 +564,16 @@ impl App {
         let i = w.scene.face(&w.eye(), x, y)?.item.checked_sub(p.slots.body)?;
         (i < c.row.len()).then_some(i)
     }
+    /// Where the pointer touches a body, as it lies in the part.
+    pub fn print_touch(&self, at: Pt) -> Option<[f64; 3]> {
+        let (w, p) = (self.work()?, self.prints()?);
+        let (x, y) = w.local(at);
+        let hit = w.scene.face(&w.eye(), x, y)?;
+        let i = p.slots.bodies.clone().position(|i| i == hit.item)?;
+        let m = if self.print_bare() { p.lies.as_ref()?.1.get(i)?.place } else { p.done.as_ref()?.lies.get(i)?.place };
+        let d = [hit.p.x - m[3], hit.p.y - m[7], hit.p.z - m[11]];
+        Some([0, 1, 2].map(|k| m[k] * d[0] + m[4 + k] * d[1] + m[8 + k] * d[2]))
+    }
     fn print_hover(&mut self, at: Pt) {
         let near = self.print_around(at).is_some_and(|q| q.1);
         if let Some(p) = &mut self.print && p.near != near { p.near = near; self.dirty = true; }
@@ -492,8 +589,10 @@ impl App {
             if twice { self.print_take(turn); } else { self.print_choose(turn); }
             return;
         }
+        if p.placing.is_some() { self.print_place_at(at); return; }
         let Some(d) = p.done.clone() else { return };
         if self.print_bare() { if p.plain && !d.print.layers.is_empty() { self.tell(say!("Show the layers to pick a strand"), Some((say!("Show them"), act(|a| if a.prints().is_some_and(|p| p.plain) { a.print_plain(); })))); } return; }
+        if self.prints().is_some_and(|p| p.placing.is_some()) { return; }
         let s = self.print_strand_at(&d.print, at);
         self.print_strand(s);
     }
@@ -566,9 +665,11 @@ impl App {
         self.dirty = true;
         if p.compare.is_some() { self.print_compare(false); }
         else if p.send.is_some() { self.send_close(); }
+        else if p.placing.is_some() { self.print_placing(None); }
         else if p.ring { p.ring = false; }
         else if p.strand.take().is_some() || p.spot.take().is_some() || p.play.take().is_some() || p.lock.take().is_some() { p.lit = p.lock; self.print_show(); }
         else if p.code.is_some() { self.print_code(); }
+        else if p.test.is_some() { self.print_test(None); }
         else { self.close_print(); }
         true
     }
@@ -580,22 +681,24 @@ impl App {
 
     // ---- numbers ----
     pub fn print_info(&self, k: &str) -> Option<Info> {
+        if let Some(i) = self.spool_info(k) { return Some(i); }
         let q = self.print_doc()?;
-        let i = |value: f64, kind, min, max, name: Said| Some(Info { value, sign: "", kind, min, max, sum: None, drives: None, name: name.into() });
+        let i = |value: f64, kind, min, max, name: Said| Some(Info { value, sign: "", kind, min, max, sum: None, drives: None, name });
         match k {
             "print layer" => i(q.layer, Is::Length, 0.06, 0.36, say!("Layer height")), "print width" => i(q.width, Is::Length, 0.32, 0.8, say!("Line width")),
             "print walls" => i(f64::from(q.walls), Is::Count, 1.0, 12.0, say!("Walls")), "print infill" => i(q.infill, Is::Percent, 0.0, 100.0, say!("Infill")),
             "print top" => i(f64::from(q.top), Is::Count, 0.0, 20.0, say!("Closed layers on top")), "print bottom" => i(f64::from(q.bottom), Is::Count, 0.0, 20.0, say!("Closed layers below")),
             "print angle" => i(q.angle, Is::Angle, 10.0, 80.0, say!("Support from this lean")), "print brim" => i(q.brim, Is::Length, 0.0, 20.0, say!("Brim")),
-            "print grow" => i(widen(q, self.printer()), Is::Length, 0.0, 1.0, say!("Holes wider by")), "print turn" => i(q.turn, Is::Angle, -180.0, 180.0, say!("Turned by")),
+            "print grow" => i(self.print_widen(), Is::Length, 0.0, 1.0, say!("Holes wider by")), "print turn" => i(q.turn, Is::Angle, -180.0, 180.0, say!("Turned by")),
             "print price" => i(self.price(), Is::Length, 0.0, 99999.0, say!("Price per kilogram")),
             "print at" => { let p = self.prints()?; i(p.at as f64 + 1.0, Is::Count, 1.0, p.layers().max(1) as f64, say!("Layer")) }
             _ => None,
         }
     }
     /// One division of the scale of such a number.
-    pub fn print_step(&self, k: &str) -> Option<f64> { match k { "print layer" => Some(0.02), "print width" => Some(0.01), "print angle" | "print turn" => Some(5.0), "print brim" => Some(1.0), "print grow" => Some(0.05), "print price" => Some(if self.money() == Money::Inr { 10.0 } else { 1.0 }), _ => None } }
+    pub fn print_step(&self, k: &str) -> Option<f64> { if let Some(s) = self.spool_step(k) { return Some(s); } match k { "print layer" => Some(0.02), "print width" => Some(0.01), "print angle" | "print turn" => Some(5.0), "print brim" => Some(1.0), "print grow" => Some(0.05), "print copies" => Some(1.0), "print price" => Some(if self.money() == Money::Inr { 10.0 } else { 1.0 }), _ => None } }
     pub fn print_number(&mut self, k: &str, v: f64) {
+        if self.spool_number(k, v) { return; }
         match k {
             "print at" => { self.print_go(v - 1.0, 1.0); return; }
             "print price" => { let q = format!("{} {}", self.money().id(), self.filament().id); if let Some(p) = self.set.prices.iter_mut().find(|p| p.0 == q) { p.1 = v; } else { self.set.prices.push((q, v)); } self.keep_settings(); self.dirty = true; return; }
@@ -622,6 +725,7 @@ impl App {
     /// Orders what is not known yet, and puts what is known on the stage. True while something moves.
     pub fn print_tick(&mut self, ms: f64) -> bool {
         if self.prints().is_none() { return false; }
+        self.print_test_again();
         let hand = self.live.as_ref().is_some_and(|l| l.moving) || self.work().is_some_and(|w| w.past.is_open());
         let ready = self.work().is_some_and(|w| w.have == w.no && !w.quick) && !self.worker.building();
         if ready { self.print_form(); }
@@ -643,33 +747,47 @@ impl App {
     }
     /// The shape of the body, once for every build of it.
     fn print_form(&mut self) {
+        if self.prints().is_some_and(|p| p.test.is_some()) { return; }
         let (set, z) = { let Some(d) = self.print_doc() else { return }; (settings(d, self.printer(), self.filament()), self.filament().z) };
         let (Some(p), Some(w)) = (&mut self.print, self.works.iter().find(|w| Some(w.id) == self.here)) else { return };
-        let Some(i) = body_of(w) else {
-            if !p.empty { self.dirty = true; if let Some(j) = p.job.take() { j.watch.stop.store(true, Relaxed); } (p.empty, p.form, p.done, p.forming, p.compare, p.strand, p.spot, p.ring) = (true, None, None, None, None, None, None, false); }
+        let all = crate::spools::wanted(w);
+        if all.is_empty() {
+            if !p.empty { self.dirty = true; if let Some(j) = p.job.take() { j.watch.stop.store(true, Relaxed); } (p.empty, p.form, p.done, p.forming, p.compare, p.strand, p.spot, p.ring) = (true, None, None, None, None, None, None, false); p.more.clear(); }
+            return;
+        }
+        p.empty = false;
+        let bodies = |l: &[usize]| -> Vec<(Name, kern_occt::Body, Arc<Mesh>)> { l.iter().map(|i| { let s = &w.shown[*i]; (s.solid.id, s.solid.body.clone(), s.seen.mesh.clone()) }).collect() };
+        // several that stay where they are in the part are one form
+        let key_of = |l: &[usize]| -> Key { let id = |i: &usize| w.shown[*i].seen.mesh.id; (w.shown[l[0]].solid.id, l[1..].iter().fold(id(&l[0]), |a, i| (a ^ id(i).rotate_left(29)).wrapping_mul(0x0000_0100_0000_01b3))) };
+        let keys: Vec<Key> = all.iter().map(|l| key_of(l)).collect();
+        if p.form.as_ref().is_some_and(|f| f.key == keys[0]) && p.more.iter().map(|m| m.key).eq(keys[1..].iter().copied()) { p.forming = None; return; }
+        if p.form.as_ref().is_some_and(|f| f.key != keys[0]) { (p.form, p.done, p.strand, p.spot, p.last) = (None, None, None, None, None); if p.compare.as_ref().is_some_and(|c| !c.row.is_empty()) { p.compare = None; } self.dirty = true; }
+        let known: Vec<Option<Arc<Form>>> = keys.iter().map(|k| self.sliced.forms.iter().find(|f| f.key == *k).cloned()).collect();
+        let Some(next) = known.iter().position(Option::is_none) else {
+            let mut l = known.into_iter().flatten();
+            (p.form, p.more) = (l.next(), l.collect());
+            (p.forming, p.rest) = (None, self.clock);
+            self.dirty = true;
             return;
         };
-        p.empty = false;
-        let (id, mesh) = (w.shown[i].solid.id, w.shown[i].seen.mesh.clone());
-        let key = (id, mesh.id);
-        if p.form.as_ref().is_some_and(|f| f.key == key) { p.forming = None; return; }
-        if p.form.is_some() { (p.form, p.done, p.strand, p.spot, p.last) = (None, None, None, None, None); if p.compare.as_ref().is_some_and(|c| !c.row.is_empty()) { p.compare = None; } self.dirty = true; }
-        if let Some(f) = self.sliced.forms.iter().find(|f| f.key == key) { p.form = Some(f.clone()); (p.forming, p.rest) = (None, self.clock); self.dirty = true; return; }
+        let key = keys[next];
         // a job that broke is not begun again and again
         if p.forming.as_ref().is_some_and(|f| f.0 == key) { return; }
         let still = Arc::new(());
         p.forming = Some((key, still.clone()));
-        let (body, work) = (w.shown[i].solid.body.clone(), w.id);
+        let (list, work, room) = (bodies(&all[next]), w.id, keys.len() + 3);
         self.worker.quiet(move || {
-            let r = form(key, &body, mesh, &set, z);
+            let r = form(key, &list, &set, z);
+            // what is far too large for the printer fits on no side, and trying them all would take long
+            let turns = r.as_ref().map_or(vec![], |r| if app_print::giant(r.shape(), &set) { vec![r.guess] } else { app_print::turns(r.shape()) });
             move |a: &mut App| {
                 drop(still);
                 let r = match r { Ok(f) => Arc::new(f), Err(e) => { a.tell(&say!("This body cannot be printed: {e}"), None); if let Some(p) = a.print.as_mut().filter(|p| p.work == work) { p.empty = true; } return; } };
                 a.sliced.sides.retain(|s| s.key != key);
-                a.sliced.sides.push(Sides { key, turns: app_print::turns(r.shape()), all: vec![], auto: r.guess });
-                if a.sliced.sides.len() > 8 { a.sliced.sides.remove(0); }
+                a.sliced.sides.push(Sides { key, turns, all: vec![], auto: r.guess });
+                while a.sliced.sides.len() > room + 4 { a.sliced.sides.remove(0); }
                 a.sliced.forms.push(r);
-                if a.sliced.forms.len() > 4 { a.sliced.forms.remove(0); }
+                while a.sliced.forms.len() > room { a.sliced.forms.remove(0); }
                 a.dirty = true;
             }
         });
@@ -681,6 +799,7 @@ impl App {
         let Some(p) = &mut self.print else { return };
         if p.last.as_ref() != Some(&ask) { (p.last, p.rest) = (Some(ask.clone()), clock); self.dirty = true; }
         let Some(f) = p.form.clone() else { return };
+        let more = p.more.clone();
         // who broke off never gives an answer
         if p.job.as_ref().is_some_and(|j| Arc::strong_count(&j.watch.stop) == 1) { p.failed = p.job.take().map(|j| j.ask); self.dirty = true; }
         if p.done.as_ref().is_none_or(|d| d.ask != ask) && let Some(d) = self.sliced.done.iter().find(|d| d.ask == ask).cloned() { p.put(d); self.dirty = true; }
@@ -696,7 +815,7 @@ impl App {
             let work = p.work;
             self.dirty = true;
             self.worker.quiet(move || {
-                let d = make(&f, ask, printer, filament, &watch, true);
+                let d = make(&f, &more, ask, printer, filament, &watch, true);
                 move |a: &mut App| a.print_got(work, &watch, d)
             });
             return;
@@ -726,13 +845,14 @@ impl App {
         // a side whose slicing broke off is left out
         if let Some((turn, _)) = p.trying.take() { s.turns.retain(|t| *t != turn); }
         let next = s.turns.iter().find(|t| !s.all.iter().any(|q| q.side.turn == **t)).copied().or_else(|| {
-            let old = |t: &Place| s.all.iter().any(|q| q.side.turn == *t && q.set != ask.set);
+            let old = |t: &Place| s.all.iter().any(|q| q.side.turn == *t && Settings { change: vec![], ..q.set.clone() } != Settings { change: vec![], ..ask.set.clone() });
             (clock - p.rest > 1500.0 || p.compare.is_some()).then(|| few.iter().map(|q| q.turn).find(old)).flatten()
         });
         let Some(turn) = next else { return };
         let watch = Watch::default();
         p.trying = Some((turn, watch.clone()));
-        let (f, set, key) = (f.clone(), ask.set.clone(), f.key);
+        // colours by height have nothing to do with the side
+        let (f, set, key) = (f.clone(), Settings { change: vec![], ..ask.set.clone() }, f.key);
         self.dirty = true;
         self.worker.quiet(move || {
             let r = weigh(f.shape(), &turn, &set, z, &watch).map(|side| {
@@ -800,23 +920,25 @@ impl App {
         if self.prints().is_none() { return; }
         let (t, printer, bare, row) = (self.t, self.printer(), self.print_bare(), self.print_row());
         let ask = self.print_ask();
+        let (spools, balls) = if self.prints().is_some_and(|p| p.test.is_some()) { (vec![], vec![]) } else { (self.print_spools().rgb, self.print_doc().map_or(vec![], |d| d.spots.clone())) };
         let mut held: Vec<(Place, Option<Arc<Mesh>>, Place)> = vec![];
         if let (Some(r), Some(s)) = (&row, self.print_sides()) { for q in r { if let Some(t) = s.all.iter().find(|t| t.side.turn == q.0.turn) { held.push((q.1, t.props.clone(), t.place)); } } }
         let (now, ms) = (self.clock, self.flight());
         let (Some(p), Some(w)) = (&mut self.print, self.works.iter_mut().find(|w| Some(w.id) == self.here)) else { return };
         let done = p.done.clone();
-        let place = if bare { match (&ask, &p.form) {
+        let lie: Vec<Lie> = if bare { match (&ask, &p.form) {
             (Some(a), Some(f)) => {
                 // looking at every corner in every frame would be too slow
-                if p.lies.as_ref().is_none_or(|l| l.0 != *a) { p.lies = Some((a.clone(), laid(f.shape(), &a.turn, a.deg, &a.set))); }
-                p.lies.as_ref().map_or(AS_DRAWN, |l| l.1)
+                if p.lies.as_ref().is_none_or(|l| l.0 != *a) { p.lies = Some((a.clone(), lies(f, &p.more, a).0)); }
+                p.lies.as_ref().map_or(vec![], |l| l.1.clone())
             }
-            _ => AS_DRAWN,
-        } } else { done.as_ref().map_or(AS_DRAWN, |d| d.print.place) };
+            _ => vec![],
+        } } else { done.as_ref().map_or(vec![], |d| d.lies.clone()) };
+        let place = lie.first().map_or(AS_DRAWN, |l| l.place);
         let bold = p.strand.filter(|_| !bare).and_then(|(i, n)| { let y = done.as_ref()?.print.layers.get(i)?; let q = y.steps.get(n)?.run.p[0]; let v = 3.0 * w.eye().pixel(vec([q[0].into(), q[1].into(), y.z])); Some(1.3f64.powf((v.max(1e-3).ln() / 1.3f64.ln()).round())) }).unwrap_or(0.0);
         let stood = Stood {
             printer: printer.id, dark: t.dark, form: p.form.as_ref().map(|f| f.key), place, done: done.as_ref().map_or(0, |d| Arc::as_ptr(d) as usize), plain: bare, lit: p.lit, row: row.as_ref().map(|r| r.iter().map(|q| (q.0.turn, q.1[7])).collect()),
-            strand: p.strand.filter(|_| !bare), bold, over: p.compare.as_ref().map_or((None, None), |c| (Some(c.sel), c.hot)),
+            strand: p.strand.filter(|_| !bare), bold, balls: balls.clone(), colors: spools.clone(), over: p.compare.as_ref().map_or((None, None), |c| (Some(c.sel), c.hot)),
         };
         if p.stood.as_ref() != Some(&stood) {
             let q = inks(t.dark);
@@ -828,20 +950,28 @@ impl App {
                     let on = r.len() > 1 && s.is(&p.compare.as_ref().map_or(AS_DRAWN, |c| c.sel));
                     let hot = p.compare.as_ref().is_some_and(|c| c.hot == Some(i));
                     let b = t.blue.0;
-                    l.push(Item { place: transform(m), surface: GREY, tint: [b[0], b[1], b[2], if on { 0.42 } else if hot { 0.16 } else { 0.0 }], cut: false, shadow: false, ..Item::new(f.mesh.clone()) });
+                    // what the pointer finds is the row, so its first body speaks for it
+                    l.push(Item { place: transform(m), surface: GREY, tint: [b[0], b[1], b[2], if on { 0.42 } else if hot { 0.16 } else { 0.0 }], cut: false, shadow: false, ..Item::new(f.whole()) });
                 }
                 for (m, k, was) in &held { if let Some(k) = k { l.push(Item { place: Transform::translation(Vec3::new(m[3] - was[3], m[7] - was[7], 0.0)), ..crate::plate::looks(k.clone(), q.hold, 0.0, 0.8) }); } }
                 p.slots.strands = 0..0;
-            } else if let Some(f) = &p.form {
-                l.push(Item { place: transform(&place), surface: GREY, veil: !bare, cap: false, cut: true, shadow: false, ..Item::new(f.mesh.clone()) });
+            } else if p.form.is_some() {
+                let many = spools.len() > 1;
+                for q in &lie { l.push(Item { place: transform(&q.place), surface: if many { dyed(spools.get(q.ink as usize)) } else { GREY }, veil: !bare, cap: false, cut: true, shadow: false, ..Item::new(q.mesh.clone()) }); }
+                p.slots.bodies = p.slots.body..l.len();
                 let from = l.len();
                 if let Some(d) = &done {
-                    let skins = skins(q, p.lit);
+                    let skins = skins(q, p.lit, if many { &spools } else { &[] });
                     l.extend(d.meshes.iter().map(|m| Item { skins: skins.clone(), visible: !bare, ..crate::plate::looks(m.clone(), q.wall, 0.0, 0.46) }));
                 }
                 p.slots.strands = from..l.len();
                 if let (Some((i, n)), Some(d), false) = (p.strand, &done, bare) && let Some(y) = d.print.layers.get(i) && let Some(s) = y.steps.get(n) { l.push(crate::plate::looks(Arc::new(rod(&s.run, y.z - s.run.h / 2.0, bold)), t.blue, 0.0, 0.4)); }
             } else { p.slots.strands = 0..0; }
+            // places where something is different
+            if row.is_none() { for b in &balls { for q in lie.iter().enumerate().filter(|(i, q)| !lie[..*i].iter().any(|o| o.place == q.place)).map(|q| q.1) {
+                let c = match b.does { Here::Fill => q_ink(t).fill, Here::Support => q_ink(t).hold, Here::Free => t.red, Here::Seam => t.blue };
+                l.push(Item { alpha: 0.3, alpha_goal: 0.3, place: Transform::translation(vec(app_print::placed(&q.place, b.at))), ..crate::plate::looks(Arc::new(ball(b.r)), c, 0.0, 0.5) });
+            } } }
             p.slots.nozzle = l.len();
             let tip = p.slots.tip.get_or_insert_with(|| Arc::new(nozzle())).clone();
             l.push(Item { surface: Surface { color: [0.80, 0.62, 0.30], metal: 0.85, rough: 0.32 }, visible: false, ..crate::plate::looks(tip, t.blue, 0.0, 0.3) });
@@ -855,7 +985,8 @@ impl App {
             let many = p.compare.as_ref().map(|c| c.row.iter().fold(all, |b, r| b.include(vec(r.2)).include(vec(r.3))));
             let reach = many.unwrap_or_else(|| p.form.as_ref().zip(ask.as_ref()).map_or(all.include(Vec3::new(0.0, 0.0, 20.0)), |(f, a)| {
                 // it stays the same while the part is turned on the plate
-                let (lo, hi) = around(f.shape(), &laid(f.shape(), &a.turn, 0.0, &a.set));
+                let (mut lo, mut hi) = around(f.shape(), &laid(f.shape(), &a.turn, 0.0, &a.set));
+                if let (true, Some(d)) = (lie.len() > f.bits.len(), &done) { for k in 0..3 { (lo[k], hi[k]) = (d.print.lo[k], d.print.hi[k]); } }
                 p.foot = Some(((lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0, ((hi[0] - lo[0]).hypot(hi[1] - lo[1]) / 2.0 + 9.0).min(400.0)));
                 let near = (hi[0] - lo[0]).max(hi[1] - lo[1]).max(hi[2] * 0.8) * 0.95 + 6.0;
                 let m = [(lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0];
@@ -887,6 +1018,14 @@ impl App {
     }
 }
 impl Page {
+    /// Something else comes onto the plate.
+    pub fn clear(&mut self) {
+        if let Some(j) = self.job.take() { j.watch.stop.store(true, Relaxed); }
+        if let Some(t) = self.trying.take() { t.1.stop.store(true, Relaxed); }
+        (self.form, self.done, self.forming, self.last, self.failed, self.strand, self.spot, self.code, self.send) = (None, None, None, None, None, None, None, None, None);
+        self.more.clear();
+        (self.at, self.part, self.all, self.play, self.ring, self.empty) = (0, 1.0, true, None, false, false);
+    }
     /// The ring around the part on the plate, and how far it is turned.
     pub fn ring_now(&self, deg: f64) -> Option<Ring> { let (x, y, r) = self.foot?; Some(Ring { mid: Vec3::new(x, y, 0.2), r, deg: self.turning.map_or(deg, |t| t.1) }) }
     /// Shows a new print. Who looked at a layer sees the one at the same height.
@@ -908,9 +1047,11 @@ pub fn report(a: &App) -> Result<String, Said> {
     let d = p.done.as_ref().filter(|_| p.exact()).ok_or(say!("this part cannot be sliced"))?;
     let (r, m, f) = (&d.print, a.printer(), a.filament());
     let all = a.print_ranked();
-    let mut s = format!("{}, {}, {}\n", w.part.name, m.name, f.name);
+    let mut s = format!("{}, {}, {}\n", w.part.called(), m.name, f.name);
     if let Some(q) = all.iter().find(|q| q.is(&d.ask.turn)) { let _ = writeln!(s, "  {}{}", q.name, if d.ask.deg != 0.0 { format!(", turned by {}°", fmt(d.ask.deg, 1)) } else { String::new() }); }
     if !r.layers.is_empty() { let _ = writeln!(s, "  {}, {} g, {} m, {}, {}", app_print::hours(r.time).english(), fmt(r.grams(), 1), fmt(r.metres(), 2), a.money().say(r.grams() / 1000.0 * a.price()), say!("{n} layer|{n} layers", n = r.layers.len()).english()); }
+    if d.ask.copies > 1 || d.lies.len() > 1 { let _ = writeln!(s, "  {} on the plate, {}", say!("{n} body|{n} bodies", n = d.lies.len()).english(), say!("{n} colour|{n} colours", n = r.inks.iter().filter(|v| **v > 0.0).count()).english()); }
+    if r.by[app_print::Kind::Support as usize].vol > 0.0 { let _ = writeln!(s, "  {} g support, {}", fmt(r.set.grams(r.sum(app_print::Kind::Support).vol), 1), if r.trees { "trees" } else { "pillars" }); }
     for c in &d.checks { let _ = writeln!(s, "  {} {}{}", match c.grade { app_print::Grade::Bad => "x", app_print::Grade::Warn => "!", app_print::Grade::Good => "+" }, c.say.english(), c.fix.as_ref().map_or(String::new(), |f| format!(" ({})", f.say().english()))); }
     if let Some(t) = &d.tip { let _ = writeln!(s, "  {}", t.english()); }
     if all.len() > 1 { for q in &all { let _ = writeln!(s, "  side: {}, {}, {} g support{}", q.name, app_print::hours(q.time).english(), fmt(q.support, 1), if q.fits { "" } else { ", does not fit" }); } }

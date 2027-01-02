@@ -184,11 +184,11 @@ fn what_is_folded_along_a_line_unfolds_to_what_it_was() {
     for (jog, flip, down) in [(None, false, false), (None, true, true), (Some(12.0), false, false), (Some(12.0), true, true)] {
         let mut p = rect(100.0, 60.0, Rule::default());
         // a hole that goes along
-        p.add(Does::Hole(Hole { spots: vec![Spot { x: n(35.0), y: n(5.0) }], fit: Fit::Plain, head: Head::None, d: n(8.0), on: On::Face(app_doc::Face { step: 1, side: app_doc::Side::End(1), copy: 0, near: [0.0, 0.0, 2.0] }), ..Default::default() }));
+        p.add(Does::Hole(Hole { spots: vec![Spot { x: n(35.0), y: n(5.0) }], fit: Fit::Plain, head: Head::None, d: n(8.0), on: On::Face(app_doc::Face { step: 1, side: app_doc::Side::End(1), copy: 0, comp: 0, near: [0.0, 0.0, 2.0] }), ..Default::default() }));
         let b = build(&e, &p);
         fine(&b);
         let was = blank(&b);
-        let of = drawn(&mut p, On::Face(app_doc::Face { step: 1, side: app_doc::Side::End(1), copy: 0, near: [0.0, 0.0, 2.0] }), |s| row(s, &[[5.0, -40.0], [5.0, 40.0]]));
+        let of = drawn(&mut p, On::Face(app_doc::Face { step: 1, side: app_doc::Side::End(1), copy: 0, comp: 0, near: [0.0, 0.0, 2.0] }), |s| row(s, &[[5.0, -40.0], [5.0, 40.0]]));
         p.add(Does::Fold(Fold { of, jog: jog.map(n), flip, down, ..Default::default() }));
         let b = build(&e, &p);
         let q = blank_named(&b, &format!("{jog:?} {flip} {down}"));
@@ -389,4 +389,102 @@ fn a_flat_sheet_is_scaled_by_direction() {
     let c = build(&e, &q);
     q.add(Does::Flange(Flange { edges: vec![edge(&c, [0.0, 30.0, 3.0])], ..Default::default() }));
     alike(&flats(&b)[0], &flats(&build(&e, &q))[0]);
+}
+
+/// Through a STEP file, as it would come from somebody else: no steps, no rule, only faces.
+/// `free`: every round face is written as a rational spline, which is how some programs say it.
+fn sent(b: &kern_occt::Body, free: bool) -> kern_occt::Body {
+    let cx = kern_script::kernel::Ctx::new(0, Default::default());
+    let text = Occt.write(&cx, kern_script::kernel::Format::Step, &[kern_script::kernel::Part { name: "x", bodies: std::slice::from_ref(b) }]).unwrap();
+    let text = if free { splined(&String::from_utf8(text).unwrap()).into_bytes() } else { text };
+    let mut l = kern_occt::file::bodies(&cx, &text).unwrap();
+    assert_eq!(l.len(), 1);
+    l.pop().unwrap()
+}
+
+/// A STEP file with its cylinders as splines of degree 2 by 1, 2 m long.
+fn splined(text: &str) -> String {
+    let (head, tail) = text.split_once("DATA;").unwrap();
+    let (data, end) = tail.split_once("ENDSEC;").unwrap();
+    let all: Vec<(u32, String)> = data.split(';').filter_map(|l| { let (n, v) = l.trim().split_once('=')?; Some((n.trim().trim_start_matches('#').parse().ok()?, v.split_whitespace().collect::<Vec<_>>().join(" "))) }).collect();
+    let say = |n: u32| all.iter().find(|l| l.0 == n).unwrap().1.as_str();
+    let refs = |v: &str| -> Vec<u32> { v.split('#').skip(1).map(|s| s.chars().take_while(char::is_ascii_digit).collect::<String>().parse().unwrap()).collect() };
+    let triple = |n: u32| { let v = say(n); let v = &v[v.rfind('(').unwrap() + 1..]; let l: Vec<f64> = v.trim_end_matches([')', ' ']).split(',').map(|x| x.trim().parse().unwrap()).collect(); Vec3::new(l[0], l[1], l[2]) };
+    let mut next = all.iter().map(|l| l.0).max().unwrap();
+    let mut out = format!("{head}DATA;\n");
+    for (n, v) in &all {
+        if !v.starts_with("CYLINDRICAL_SURFACE") { out += &format!("#{n} = {v};\n"); continue; }
+        let r: f64 = v.trim_end_matches(')').rsplit(',').next().unwrap().trim().parse().unwrap();
+        let at = refs(say(refs(v)[0]));
+        let (o, z, x) = (triple(at[0]), triple(at[1]).normalized().unwrap(), triple(at[2]).normalized().unwrap());
+        let (y, w) = (z.cross(x), 0.5f64.sqrt());
+        let mut rows = vec![];
+        for i in 0..9 {
+            let (c, s) = [(1.0, 0.0), (1.0, 1.0), (0.0, 1.0), (-1.0, 1.0), (-1.0, 0.0), (-1.0, -1.0), (0.0, -1.0), (1.0, -1.0), (1.0, 0.0)][i];
+            let p = o + x * (r * c) + y * (r * s);
+            let two = [-1000.0, 1000.0].map(|h| { next += 1; let q = p + z * h; out += &format!("#{next} = CARTESIAN_POINT('',({:.12E},{:.12E},{:.12E}));\n", q.x, q.y, q.z); format!("#{next}") });
+            rows.push(format!("({})", two.join(",")));
+        }
+        let weights = (0..9).map(|i| if i % 2 == 0 { "(1.,1.)".to_string() } else { format!("({w:.15},{w:.15})") }).collect::<Vec<_>>().join(",");
+        out += &format!("#{n} = ( BOUNDED_SURFACE() B_SPLINE_SURFACE(2,1,({}),.UNSPECIFIED.,.F.,.F.,.F.) B_SPLINE_SURFACE_WITH_KNOTS((3,2,2,2,3),(2,2),(0.,1.,2.,3.,4.),(-1000.,1000.),.UNSPECIFIED.) GEOMETRIC_REPRESENTATION_ITEM() RATIONAL_B_SPLINE_SURFACE(({weights})) REPRESENTATION_ITEM('') SURFACE() );\n", rows.join(","));
+    }
+    format!("{out}ENDSEC;{end}")
+}
+
+/// Twenty bent parts go out as STEP files and come back. Each is as long as a workshop works it out by hand: the sides up to their sharp
+/// corners, less 2 tan(θ/2) (r + t) and plus θ (r + K t) for each bend, with r instead of r + t where the corner was drawn inside.
+/// Half of them come back with every bend as a free-form surface, as some programs write it.
+#[test]
+fn twenty_parts_from_files_are_as_long_as_by_hand() {
+    let e = Engine::default();
+    // thickness, radius, K factor; the first side, then for each bend by how much it turns (left is more than 0) and the next side
+    type Case = (f64, f64, f64, f64, &'static [(f64, f64)]);
+    let all: [Case; 20] = [
+        (2.0, 2.0, 0.44, 30.0, &[(90.0, 20.0)]),
+        (1.0, 1.0, 0.44, 30.0, &[(90.0, 20.0), (90.0, 30.0)]),
+        (1.5, 1.5, 0.38, 25.0, &[(90.0, 40.0), (-90.0, 25.0)]),
+        (3.0, 2.0, 0.33, 50.0, &[(45.0, 40.0)]),
+        (0.8, 0.5, 0.42, 12.0, &[(90.0, 20.0), (-90.0, 30.0), (-90.0, 20.0), (90.0, 12.0)]),
+        (2.0, 5.0, 0.5, 60.0, &[(120.0, 45.0)]),
+        (1.2, 1.2, 0.44, 15.0, &[(60.0, 33.0), (30.0, 41.0)]),
+        (6.0, 9.0, 0.45, 120.0, &[(90.0, 80.0), (-45.0, 60.0)]),
+        (1.0, 0.2, 0.3, 20.0, &[(90.0, 10.0), (90.0, 15.0), (90.0, 5.0)]),
+        (2.5, 2.5, 0.41, 44.0, &[(-15.0, 51.0), (-75.0, 23.0)]),
+        (1.5, 3.0, 0.44, 35.0, &[(135.0, 40.0)]),
+        (4.0, 4.0, 0.4, 70.0, &[(30.0, 65.0), (-30.0, 70.0)]),
+        (0.5, 0.5, 0.44, 8.0, &[(90.0, 9.0), (-90.0, 7.5), (90.0, 9.0), (-90.0, 8.0)]),
+        (1.0, 10.0, 0.5, 60.0, &[(90.0, 60.0), (90.0, 60.0)]),
+        (2.0, 1.0, 0.35, 28.0, &[(90.0, 100.0), (90.0, 28.0)]),
+        (1.6, 1.6, 0.44, 16.3, &[(53.13, 27.9), (53.13, 16.3)]),
+        (3.0, 6.0, 0.47, 90.0, &[(-100.0, 77.7)]),
+        (2.0, 2.0, 0.44, 15.0, &[(45.0, 25.0), (45.0, 25.0), (45.0, 15.0)]),
+        (10.0, 10.0, 0.42, 145.0, &[(90.0, 80.0)]),
+        (1.27, 0.7366, 0.5, 19.05, &[(90.0, 50.8), (-90.0, 12.7)]),
+    ];
+    let mut worst = 0.0f64;
+    for (i, (t, r, k, first, turns)) in all.into_iter().enumerate() {
+        let mut p = Part::new("Path");
+        let (mut at, mut way) = ([0.0, 0.0], 0.0f64);
+        let mut row_of = vec![at];
+        let mut go = |turn: f64, long: f64| { way += turn.to_radians(); at = [at[0] + long * way.cos(), at[1] + long * way.sin()]; row_of.push(at); };
+        go(0.0, first);
+        for (a, l) in turns { go(*a, *l); }
+        let of = drawn(&mut p, On::Front, |s| row(s, &row_of));
+        p.add(Does::Plate(Plate { form: Form::Path, of, wide: n(37.0), rule: Rule { t: n(t), r: n(r), k: n(k), ..Rule::default() }, ..Default::default() }));
+        let b = build(&e, &p);
+        fine(&b);
+        let long = first + turns.iter().map(|(a, l)| { let th = a.abs().to_radians(); l + th * (r + k * t) - 2.0 * (th / 2.0).tan() * if *a > 0.0 { r + t } else { r } }).sum::<f64>();
+        let body = sent(&b.bodies[0].body, i % 2 == 1);
+        assert_eq!(body.faces().unwrap().iter().filter(|f| matches!(f.kind, kern_script::kernel::FaceKind::Other)).count(), if i % 2 == 1 { 2 * turns.len() } else { 0 }, "part {i}");
+        let thick = Metal::guess(&body).unwrap();
+        assert!((thick - t).abs() < 1e-6, "part {i}: {thick} thick");
+        let q = unfold(&body, &Metal { t: thick, k, ..Metal::default() }, None).unwrap_or_else(|f| panic!("part {i}: {f:?}"));
+        let (a, c) = (q.size.x.max(q.size.y), q.size.x.min(q.size.y));
+        let (big, small) = (long.max(37.0), long.min(37.0));
+        worst = worst.max((a - big).abs()).max((c - small).abs());
+        assert!((a - big).abs() < 1e-3 && (c - small).abs() < 1e-3, "part {i}: {:?}, by hand {long}", q.size);
+        assert_eq!(q.bends.len(), turns.len(), "part {i}");
+        assert!((q.area - 37.0 * long).abs() < 0.05);
+    }
+    eprintln!("the worst of 20 is {worst:.6} mm off");
 }

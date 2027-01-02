@@ -57,6 +57,27 @@ When something new does not fit, the paper becomes larger by itself, and Falkond
 | **Template** | your company, its logo, and a frame of your own |
 | **Auto dimension** | adds every dimension that is still missing |
 
+## Slanted faces, several holes, long parts
+
+Falkonda adds these views by itself where a part needs them. By hand they stand under **View**. Each has a line that says what it does, and the bar at the bottom tells the next click.
+
+![Click the line of a slanted face, and the view looks straight at it](images/drawings/slanted.webp)
+
+| | |
+| --- | --- |
+| **Auxiliary view** | Looks straight at a slanted face, so nothing in it is squeezed and its holes are round. Click the line of the face. An arrow with a letter shows from where. |
+| **Aligned section** | Cuts from place to place and lays everything flat. Click the middles of the holes one after the other, then press `Enter`. Every distance along the cut is true. |
+| **Crop view** | Keeps only a piece of a view. Draw around it with the mouse button held, or click its corners and press `Enter`. |
+| **Broken view** | Leaves out the middle of something long, so the rest can be larger. The sizes still say how long it really is. |
+
+`Esc` takes the last place back, then puts the tool away. Click such a view to change it at the right:
+
+- **Only the face** leaves out everything behind a slanted face. **Turned upright** turns the view straight on the paper; a bent arrow with the angle then says so.
+- **Shortened** switches the gaps on and off. The scale of the sheet changes with it, so that everything fits. **Left out** is how much is gone.
+- **By hand** and **Zigzag** are the two ways to draw the line where a view is cut off. **Show all of it** brings the rest back.
+
+Is a hole in a slanted face without a view that looks at it? **Check** says so, and **Add** makes the view with its sizes.
+
 ## Many holes
 
 **Tables**, then **Hole table** gives every hole a name, and a table tells its place and size. The dimensions that say the same go, so the view stays easy to read. Holes with a tolerance keep it.
@@ -87,6 +108,46 @@ Click beside the drawing, so that nothing is picked. Under **Sizes** at the righ
 3. Switch **Use it for new drawings** on.
 
 Has your company a frame of its own? **Open a frame** takes it from a DXF or SVG file in its real size. Words in curly brackets are filled in, such as `{title}` or `{number}`. **Save an example** gives you the usual frame to begin with. Each paper size can have its own; the others keep the usual one. The template goes with the file of the part, so whoever opens it sees the same.
+
+## Rules of your company
+
+![The drawing says what breaks a rule, and one click mends it](images/drawings/rules.webp)
+
+Many companies have rules for their drawings: which paper, how thick the lines, which fields are filled in. Write them down once, and Falkonda looks after them.
+
+1. Click beside the drawing, so that nothing is picked, and then **Company rules** at the right.
+2. Click **Begin with this drawing**. What it does already becomes the rules. Change them as you like; what you leave open is allowed.
+3. Switch **Use them for new drawings** on.
+
+From then on **Check** at the left names everything that breaks a rule, and why. **Mend** repairs one thing, **Mend all of them** the rest. What only you can know, such as a drawing number, has **Show** instead: it takes you to the place. Falkonda never changes a tolerance or a material by itself, because then the part could be another one.
+
+| Rule | |
+| --- | --- |
+| **Paper**, **Scales**, **Sizes**, **Projection** | what a sheet may look like. Mending takes the nearest one on which everything fits |
+| **Visible lines**, **Letters at least** | in millimetres on the paper |
+| **General tolerances**, **Never closer than**, **Fits** | how exact your workshop works |
+| **Has to be filled in**, **Fields of your own** | the title block. A field of your own gets a place in it |
+| **Drawing number** | its pattern: `AB-####` is AB, a dash and four figures. `@` stands for a letter, `*` for anything |
+| **Materials that may be used** | everything else is told. In an assembly each part is looked at |
+| **Layers of a DXF** | names, colours and lines, as the other program or the laser expects them. The file of a flat pattern keeps to them too |
+
+The rules go with the file of the part, so whoever opens it sees the same. **Save a file** gives them to a colleague, **Open a file** takes them. It is plain text, which you can also write yourself:
+
+```
+rules 1
+# what begins with a # is only for people
+name "Example Ltd."
+papers A4 A3 A2
+scales 2 1 0.5 0.2 0.1
+angle first
+general f m
+fits "H7" "g6"
+need "title" "number" "material" "Checked by"
+number "AB-####"
+material "Steel S235"
+layer visible "OUTLINE" 7 continuous
+end
+```
 
 ## How exact
 

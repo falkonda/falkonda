@@ -106,10 +106,10 @@ fn a_voice_is_spoken_and_words_move() {
     d.go("click Throw it away; wait 50");
     assert!(!d.app().page().unwrap().plays() && d.says("Speak it"));
     // nothing of the strip gets lost in a small window
-    for size in ["960x600", "1280x760"] {
+    for size in ["960x540", "1280x760"] {
         d.go(&format!("size {size}; wait 50"));
         // with little room the first two are signs
-        for n in if size == "960x600" { &["Add a scene"][..] } else { &["Add a clip", "Record", "Add a scene"] } { let r = d.s.place(n, 0).unwrap_or_else(|| panic!("{size}: no {n}")); let v = d.s.f.ui.tree.n.iter().filter(|e| matches!(e.kind, app_ui::el::Kind::Text(_))).map(|e| e.r).filter(|q| (q.mid().y - r.mid().y).abs() < 6.0 && q.x < r.x).map(|q| q.right()).fold(0.0, f32::max); assert!(v <= r.x, "{size}: {n} lies on another word"); }
+        for n in if size == "960x540" { &["Add a scene"][..] } else { &["Add a clip", "Record", "Add a scene"] } { let r = d.s.place(n, 0).unwrap_or_else(|| panic!("{size}: no {n}")); let v = d.s.f.ui.tree.n.iter().filter(|e| matches!(e.kind, app_ui::el::Kind::Text(_))).map(|e| e.r).filter(|q| (q.mid().y - r.mid().y).abs() < 6.0 && q.x < r.x).map(|q| q.right()).fold(0.0, f32::max); assert!(v <= r.x, "{size}: {n} lies on another word"); }
         assert_eq!(d.s.cut(), Vec::<String>::new(), "{size}");
         d.s.f.app.voice_speak();
         let _ = d.s.f.tick();
@@ -208,11 +208,15 @@ fn the_window_is_recorded() {
     d.s.f.app.rec_seen(1200, 800, grey(200));
     let on = |d: &mut Desk, ms: f64| for _ in 0..(ms / 20.0) as usize { d.s.f.ahead += 20.0; let _ = d.s.f.tick(); d.app().rec_keeps_up(); };
     on(&mut d, 1000.0);
+    // a busy computer is late, so the film is asked about the time at which it happened
+    let first = d.app().rec_long();
     d.s.f.moved(app_ui::geom::pt(620.0, 420.0));
     d.s.f.down(1);
     let _ = d.s.f.tick();
+    let click = d.app().rec_long();
     d.s.f.release(1);
     on(&mut d, 1000.0);
+    let dark = d.app().rec_long();
     d.s.f.app.rec_seen(1200, 800, grey(60));
     on(&mut d, 2000.0);
     let long = d.app().rec_long();
@@ -227,15 +231,45 @@ fn the_window_is_recorded() {
     assert!((m.long - long).abs() < 0.12 && m.size() == (1200, 800), "{} {long}", m.long);
     let mut r = Reader::new(b, &m).unwrap();
     let mut at = |t: f64, x: usize, y: usize| { let p = r.at(t).unwrap(); let i = (y * p.w + x) * 4; [p.px[i], p.px[i + 1], p.px[i + 2]] };
-    let (still, off) = (at(0.6, 303, 408), at(0.6, 700, 100));
+    let (still, off) = (at(first * 0.6, 303, 408), at(first * 0.6, 700, 100));
     assert!(still[0] < 60 && off[0].abs_diff(200) < 5, "the arrow: {still:?}, the window: {off:?}");
-    let (ring, later) = (at(1.2, 604, 420), at(1.9, 604, 420));
-    assert!(ring[0] > ring[2] + 60 && later[0].abs_diff(later[2]) < 12, "the click: {ring:?}, later {later:?}");
+    let (ring, later) = (at(click + 0.2, 604, 420), at(dark - 0.08, 604, 420));
+    assert!(ring[0] > ring[2].saturating_add(60) && later[0].abs_diff(later[2]) < 12, "the click: {ring:?}, later {later:?}");
     assert!(at(long - 0.5, 700, 100)[0].abs_diff(60) < 6);
     // it opens the video of the part and becomes a scene there
     d.go("click Put it in the video; wait 200");
     let s = d.scenes();
     assert!(d.app().rec.is_none() && s.iter().any(|s| s.show.as_ref().is_some_and(|q| q.clip == "Recording 1") && (s.long - m.long).abs() < 0.1), "{} {}", d.told(), s.len());
+}
+
+/// A click lasts a third of a second. Where packing the pictures takes longer than that, it was not told and is missing in the film.
+#[test]
+fn a_click_on_a_busy_computer_is_recorded() {
+    let mut d = Desk::new("busy");
+    (d.s.f.app.pic_most, d.s.f.app.pic_rough) = (3, true);
+    d.go("size 1200x800; sample; wait 100");
+    d.s.f.app.find_here();
+    d.go("wait 50; type screen recording; wait 50; key Enter; wait 50; click Start recording");
+    d.s.f.frozen = Some(d.s.f.now());
+    let t = d.app().rec_long();
+    d.s.f.moved(app_ui::geom::pt(620.0, 420.0));
+    // thirty pictures at once, and nobody waits for them
+    for i in 0..30u8 { d.s.f.app.rec_seen(1200, 800, [150 + i, 200, 200, 255].repeat(1200 * 800)); }
+    let on = |d: &mut Desk, n: usize| for _ in 0..n { *d.s.f.frozen.as_mut().unwrap() += 20.0; let _ = d.s.f.tick(); };
+    d.s.f.down(1);
+    on(&mut d, 1);
+    d.s.f.release(1);
+    on(&mut d, 30);
+    d.app().rec_keeps_up();
+    d.s.f.ahead += 700.0;
+    d.s.f.frozen = None;
+    d.go("click Stop recording; wait 100");
+    let Some(crate::rec::Rec::Done { film, .. }) = &d.app().rec else { panic!("{}", d.told()) };
+    let b = film.clone();
+    let mut r = Reader::new(b.clone(), &Movie::read(&b).unwrap()).unwrap();
+    let mut at = |t: f64| { let p = r.at(t).unwrap(); let i = (420 * p.w + 604) * 4; [p.px[i], p.px[i + 1], p.px[i + 2]] };
+    let (ring, later) = (at(t + 0.2), at(t + 0.55));
+    assert!(i32::from(ring[0]) > i32::from(ring[2]) + 60 && later[0].abs_diff(later[2]) < 40, "the click: {ring:?}, later {later:?}");
 }
 
 /// Whatever stands in the strip, in a small window too it stays below the picture.

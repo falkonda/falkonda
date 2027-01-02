@@ -30,7 +30,7 @@ const SHOWN: f64 = 14_000.0;
 /// How it is shown: what is filled, and the lines.
 pub struct Look { pub tri: Vec<[Vec2; 3]>, pub rings: Vec<Vec<Vec2>>, pub marks: Vec<Vec<Vec2>> }
 /// One flat part.
-pub struct Flat { pub id: u64, pub name: Said, pub material: String, pub cut: Cutout, pub part: Part, pub count: usize, pub grams: f64, pub look: Look, /** The middle of its widest place, and how wide that is. */ free: (Vec2, f64), bends: Vec<Way>, /** Screws, pins and the like, that nobody cuts out of a sheet. */ bought: bool }
+pub struct Flat { pub id: u64, pub name: Said, pub material: String, pub cut: Cutout, pub part: Part, pub count: usize, pub grams: f64, pub look: Look, /** The middle of its widest place, and how wide that is. */ free: (Vec2, f64), bends: Vec<Way>, /** Screws, pins and the like, that nobody cuts out of a sheet. */ bought: bool, /** Its grain runs along x, and has to run along the sheet. */ pub grain: bool }
 /// What is no flat part, and why.
 pub struct Out { pub name: Said, pub count: usize, pub why: Said }
 /// What the cutter does on a sheet, as places one after another.
@@ -40,7 +40,7 @@ pub struct Done { pub ask: Ask, /** Which flat part each part of it is. */ pub o
 /// Parts of one material and one thickness.
 pub struct Lot { pub material: String, pub thick: f64, pub flats: Vec<usize>, pub done: Option<Arc<Done>>, /** The best so far, while it still looks. */ pub live: Option<Arc<(Nest, Ask, Vec<usize>)>>, /** How often it was looked at again. */ rounds: u32 }
 struct Run { lot: usize, stop: Arc<AtomicBool>, slot: Arc<Mutex<Option<Nest>>>, ask: Arc<Ask>, of: Vec<usize>, no: u64, since: f64, ms: f64 }
-struct Item { id: u64, name: Said, material: String, count: usize, body: kern_occt::Body, metal: Option<Metal>, bought: bool }
+struct Item { id: u64, name: Said, material: String, count: usize, body: kern_occt::Body, metal: Option<Metal>, bought: bool, /** How it lies as a board of wood, and whether its grain counts. */ wood: Option<(app_wood::Board, bool)> }
 
 /// What was chosen for this work. It stays when the page is closed.
 #[derive(Clone, Default)]
@@ -62,12 +62,14 @@ pub struct Page {
     pub play: Option<f64>, pub going: bool, pub travel: bool,
     /// A part of the sheet that a note is about.
     pub spot: Option<usize>,
+    /// The pieces of a cover that lie here instead of the part itself.
+    pub sewn: Option<Arc<crate::cloth::Done>>,
     /// So many pieces were kept while the page is open. They are there only after this was cut.
     pub noted: usize,
 }
 
 /// The way around, as the engine for sheets takes it.
-fn ring_of(l: &[Bit]) -> Ring {
+pub fn ring_of(l: &[Bit]) -> Ring {
     let mut v: Vec<(Vec2, f64)> = vec![];
     for b in l {
         match b {
@@ -96,17 +98,40 @@ fn flat_of(i: Item) -> Result<Flat, Out> {
     let bad = |why: Said| Out { name: i.name.clone(), count: i.count, why };
     if material(&i.material).group == Family::Board { return Err(bad(say!("A circuit board is made by its own factory"))); }
     if i.body.mesh().is_some() { return Err(bad(say!("It is a mesh. Mesh to solid makes a solid of it first"))); }
-    let cut = cutout(&i.body, i.metal.as_ref()).map_err(|f| bad(f.why))?;
+    let wood = i.wood.as_ref().and_then(|(b, grain)| Some((app_engine::boards::read(&i.body, b).filter(|p| !p.leans)?, *grain)));
+    let grain = wood.as_ref().is_some_and(|q| q.1);
+    let cut = match &wood { Some((p, _)) => crate::wood::cutout(p), None => cutout(&i.body, i.metal.as_ref()).map_err(|f| bad(f.why))? };
     let part = Part { name: i.name.english().to_string(), outer: ring_of(&cut.outer), holes: cut.holes.iter().map(|h| ring_of(h)).collect(), marks: cut.marks.iter().map(|m| { let r = ring_of(m); let mut l = r.0; if let Some(p) = l.first().copied() { l.push((p.0, 0.0)); } Way(l) }).collect(), count: 1, turn: Turn::Any, over: false };
     let long = cut.size.x.max(cut.size.y);
     let fine = (long / 2000.0).clamp(0.01, 0.2);
     let line = |l: &Vec<Bit>| points(l, fine);
     let (outer, holes): (Vec<Vec2>, Vec<Vec<Vec2>>) = (line(&cut.outer), cut.holes.iter().map(line).collect());
     let look = Look { tri: app_stage::fill::triangles(&outer, &holes), marks: cut.marks.iter().map(|m| { let mut l = line(m); l.extend(l.first().copied()); l }).collect(), rings: std::iter::once(outer).chain(holes).collect() };
-    let bends = cut.bends.iter().map(|b| Way(vec![(b.0, 0.0), (b.1, 0.0)])).collect();
-    Ok(Flat { id: i.id, name: i.name, grams: material(&i.material).grams(part.area() * cut.thick), material: i.material, free: widest(&part), cut, part, count: i.count, look, bends, bought: i.bought })
+    let bends = cut.bends.iter().map(|b| Way(vec![(b.0, 0.0), (b.1, 0.0)]))
+        // what is pressed into it is marked like a bend
+        .chain(cut.forms.iter().map(|q| { let mut l = ring_of(&q.1).0; if let Some(p) = l.first().copied() { l.push((p.0, 0.0)); } Way(l) })).collect();
+    Ok(Flat { id: i.id, name: i.name, grams: material(&i.material).grams(part.area() * cut.thick), material: i.material, free: widest(&part), cut, part, count: i.count, look, bends, bought: i.bought, grain })
 }
-pub fn stuff(id: &str) -> Stuff { match material(id).group { Family::Aluminium => Stuff::Aluminium, Family::Steel | Family::Iron => Stuff::Steel, Family::Copper => Stuff::Brass, Family::Stainless | Family::Titanium | Family::Other => Stuff::Stainless, Family::Wood => Stuff::Wood, _ => if material(id).known() { Stuff::Plastic } else { Stuff::Steel } } }
+/// The pieces of a cover, with the marks that fit onto each other.
+fn sewn_flats(d: &crate::cloth::Done, k: &app_flat::Kind, thick: f64) -> Vec<Flat> {
+    d.sewn.cloths.iter().enumerate().map(|(i, c)| {
+        let b = c.cut.bounds();
+        // in the pattern the thread runs upwards, on a roll from left to right
+        let put = |p: Vec2| if k.thread { Vec2::new(p.y - b.lo.y, b.hi.x - p.x) } else { p - b.lo };
+        let way = |l: &[Vec2]| Way(l.iter().map(|p| (put(*p), 0.0)).collect());
+        let ring = |r: &Ring| Ring(r.0.iter().map(|p| (put(p.0), p.1)).collect());
+        let fine = |r: &Ring| { let mut l = r.0.clone(); l.extend(l.first().copied()); let mut l = app_flat::file::Line { on: 0, at: l, closed: false }.dense(0.1); l.pop(); l };
+        let marks: Vec<Way> = c.marks.iter().map(|m| way(m)).collect();
+        let part = Part { name: say!("Piece {}", c.name).into(), outer: ring(&c.cut), holes: c.holes.iter().map(ring).collect(), marks, count: 1, turn: if k.thread { Turn::Half } else { Turn::Any }, over: false };
+        let (outer, holes): (Vec<Vec2>, Vec<Vec<Vec2>>) = (fine(&part.outer), part.holes.iter().map(fine).collect());
+        let look = Look { tri: app_stage::fill::triangles(&outer, &holes), marks: part.marks.iter().map(|m| m.0.iter().map(|p| p.0).collect()).collect(), rings: std::iter::once(outer).chain(holes).collect() };
+        let cut = Cutout { thick, outer: vec![], holes: vec![vec![]; c.holes.len()], marks: vec![], bends: vec![], forms: vec![], size: if k.thread { Vec2::new(b.size().y, b.size().x) } else { b.size() }, cares: vec![] };
+        Flat { id: hash(("cloth", i)), name: say!("Piece {}", c.name), material: format!("cloth:{}", k.id), free: widest(&part), cut, part, count: 1, grams: 0.0, look, bends: vec![], bought: false, grain: k.thread }
+    }).collect()
+}
+/// What a cover is made of, if the lot is one.
+pub fn cloth_of(material: &str) -> Option<&'static app_flat::Kind> { material.strip_prefix("cloth:").map(app_flat::kind) }
+pub fn stuff(id: &str) -> Stuff { if id.starts_with("cloth:") { return Stuff::Plastic; } match material(id).group { Family::Aluminium => Stuff::Aluminium, Family::Steel | Family::Iron => Stuff::Steel, Family::Copper => Stuff::Brass, Family::Stainless | Family::Titanium | Family::Other => Stuff::Stainless, Family::Wood => Stuff::Wood, _ => if material(id).known() { Stuff::Plastic } else { Stuff::Steel } } }
 fn stuff_id(s: Stuff) -> &'static str { match s { Stuff::Steel => "steel", Stuff::Stainless => "stainless", Stuff::Aluminium => "aluminium", Stuff::Brass => "brass", Stuff::Wood => "wood", Stuff::Plastic => "plastic" } }
 /// Whether it looks like a plate at first sight: thin, and most of its skin lies on its two sides. It decides only whether the tool stands in the bar;
 /// what can be cut is found out by `cutout`.
@@ -127,6 +152,14 @@ pub fn looks_flat(m: &app_stage::Mesh) -> bool {
 }
 /// What speaks against cutting this material like this.
 pub fn against(p: Process, id: &str, thick: f64) -> Option<Said> {
+    if let Some(k) = cloth_of(id) {
+        return match p {
+            Process::Laser if matches!(k.id, "vinyl" | "film") => Some(say!("Vinyl is PVC. Never cut it with a laser: it gives off chlorine, which is poisonous and eats the machine. Print the pattern and cut it by hand")),
+            Process::Plasma => Some(say!("Plasma burns it. Take a laser, or print the pattern and cut it by hand")),
+            Process::Water if matches!(k.id, "leather" | "paper" | "veneer") => Some(say!("Water spoils it. Take a laser, or print the pattern and cut it by hand")),
+            _ => None,
+        };
+    }
     let s = stuff(id);
     let m = material(id);
     match p {
@@ -139,7 +172,7 @@ pub fn against(p: Process, id: &str, thick: f64) -> Option<Said> {
 }
 impl Lot {
     pub fn name(&self) -> Said { say!("{}, {} mm", self.said(), fmt(self.thick, 2)) }
-    pub fn said(&self) -> Said { let m = material(&self.material); if m.known() { crate::stock::called(m) } else { say!("No material") } }
+    pub fn said(&self) -> Said { if let Some(k) = cloth_of(&self.material) { return k.name.clone(); } let m = material(&self.material); if m.known() { crate::stock::called(m) } else { say!("No material") } }
     /// What it came to so far.
     pub fn nest(&self) -> Option<(&Nest, &Ask, &[usize])> { self.live.as_ref().map(|l| (&l.0, &l.1, &l.2[..])).or_else(|| self.done.as_ref().map(|d| (&d.nest, &d.ask, &d.of[..]))) }
 }
@@ -177,13 +210,14 @@ impl App {
         self.close_stock();
         self.close_print();
         self.close_mill();
+        self.close_differ();
         self.close_make();
         let Some(w) = self.work_mut() else { return };
         w.film = None;
         w.sel.clear();
         let id = w.id;
         let chosen = self.nest_kept.get(&id).cloned().unwrap_or_default();
-        self.nest = Some(Page { work: id, from: None, finding: None, flats: Arc::default(), out: vec![], lots: vec![], ready: false, chosen, run: None, no: 0, at: (0, 0), eye: None, pull: None, hot: None, sel: None, play: None, going: false, travel: false, spot: None, noted: 0 });
+        self.nest = Some(Page { work: id, from: None, finding: None, flats: Arc::default(), out: vec![], lots: vec![], ready: false, chosen, run: None, no: 0, at: (0, 0), eye: None, pull: None, hot: None, sel: None, play: None, going: false, travel: false, spot: None, noted: 0, sewn: None });
         (self.left, self.right) = (true, true);
         self.sized();
         self.nest_tick(0.0);
@@ -203,13 +237,15 @@ impl App {
             if !self.shapes_ready() || a.pieces.is_empty() && !a.doc.comps.is_empty() { return None; }
             return Some(hash(a.pieces.iter().filter(|p| !p.is().hide && !a.doc.hidden(p.comp)).map(|p| (p.which, p.body, Arc::as_ptr(&p.form) as usize, p.is().material.as_str())).collect::<Vec<_>>()));
         }
+        let sewn = self.nests().and_then(|p| p.sewn.as_ref()).map(|d| Arc::as_ptr(d) as usize);
+        if sewn.is_some() { return Some(hash(sewn)); }
         (w.have == w.no && !w.quick && !self.worker.building()).then(|| hash((w.no, w.shown.len())))
     }
     fn nest_take(&self) -> Vec<Item> {
         let Some(w) = self.work() else { return vec![] };
         let Some(a) = &w.asm else {
             let shows: Vec<_> = w.shown.iter().filter(|s| !w.part.look(s.solid.id).hide).collect();
-            return shows.iter().map(|s| { let id = s.solid.id; let name = if shows.len() == 1 { Said::name(w.part.name.clone()) } else { w.body_name(id) }; Item { id: hash(id), bought: w.part.norm_name(id).is_some() || crate::paper::never_cut(name.english()), name, material: w.part.material_of(id).to_string(), count: 1, body: s.solid.body.clone(), metal: w.built.as_ref().and_then(|b| b.metals.get(&id).cloned()) } }).collect();
+            return shows.iter().map(|s| { let id = s.solid.id; let name = if shows.len() == 1 { Said::name(w.part.name.clone()) } else { w.body_name(id) }; Item { id: hash(id), bought: w.part.norm_name(id).is_some() || crate::paper::never_cut(name.english()), name, material: w.part.material_of(id).to_string(), count: 1, body: s.solid.body.clone(), metal: w.built.as_ref().and_then(|b| b.metals.get(&id).cloned()), wood: w.wood_of(id, false) } }).collect();
         };
         let mut l: Vec<Item> = vec![];
         let mut at: HashMap<u64, usize> = HashMap::new();
@@ -223,12 +259,15 @@ impl App {
             let name = if p.form.len() == 1 { own } else if f.name.is_empty() { say!("{own}, body {}", p.body + 1) } else { own.then(f.name.clone(), ", ") };
             // the other hand is a part of its own
             let name = if p.which.2 { say!("{name}, mirrored") } else { name };
-            l.push(Item { id, bought: part.is_some_and(|w| w.part.norm_name(f.shown.solid.id).is_some()) || crate::paper::never_cut(name.english()), name, material: f.material.clone(), count: 1, body: f.shown.solid.body.clone(), metal: f.metal.clone() });
+            l.push(Item { id, bought: part.is_some_and(|w| w.part.norm_name(f.shown.solid.id).is_some()) || crate::paper::never_cut(name.english()), name, material: f.material.clone(), count: 1, body: f.shown.solid.body.clone(), metal: f.metal.clone(), wood: part.and_then(|w| w.wood_of(f.shown.solid.id, p.which.2)) });
         }
         l
     }
+    /// Lays the pieces of a cover onto sheets or a roll.
+    pub fn nest_cloth(&mut self, d: Arc<crate::cloth::Done>) { if let Some(p) = &mut self.nest { p.sewn = Some(d); } self.nest_tick(0.0); }
     fn nest_find(&mut self, from: u64) {
-        let items = self.nest_take();
+        let sewn = self.nests().and_then(|p| p.sewn.clone()).map(|d| (d, self.cloth_kind(), self.cloth_asked().map_or(1.0, |q| crate::cloth::numbers(q)[0])));
+        let items = if sewn.is_some() { vec![] } else { self.nest_take() };
         let Some(p) = &mut self.nest else { return };
         p.stop();
         p.finding = Some(from);
@@ -237,6 +276,7 @@ impl App {
             use rayon::prelude::*;
             let mut flats = vec![];
             let mut out: Vec<Out> = vec![];
+            if let Some((d, k, thick)) = &sewn { flats = sewn_flats(d, k, *thick); }
             let all: Vec<Result<Flat, Out>> = items.into_par_iter().filter(|i| !i.body.sheet || i.metal.is_some()).map(flat_of).collect();
             for r in all { match r { Ok(f) => flats.push(f), Err(o) => out.push(o) } }
             let mut lots: Vec<Lot> = vec![];
@@ -287,7 +327,9 @@ impl App {
             let n = if p.takes(f) { p.many(f) * p.sets() } else { 0 };
             if n == 0 { continue; }
             let mut q = f.part.clone();
-            (q.count, q.turn) = (n, match c.turn { 0 => Turn::Any, 1 => Turn::Quarter, 2 => Turn::Half, _ => Turn::Fixed });
+            (q.count, q.turn) = (n, match c.turn { 0 | 1 if f.grain => Turn::Half, 0 => Turn::Any, 1 => Turn::Quarter, 2 => Turn::Half, _ => Turn::Fixed });
+            // the thread has to run along the roll
+            if f.part.turn == Turn::Half && q.turn != Turn::Fixed { q.turn = Turn::Half; }
             if c.bends { q.marks.extend(f.bends.iter().cloned()); }
             if c.names { q.marks.extend(name_on(f)); }
             // what is written on it has to stay on top

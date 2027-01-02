@@ -150,6 +150,8 @@ impl App {
     /// Begins a joint, or ends it when one is being made.
     pub fn join_start(&mut self) {
         self.close_howto();
+        self.close_stack();
+        self.close_trial();
         self.asm_halt();
         let Some(a) = self.asm() else { return };
         if a.joining.as_ref().is_some_and(|j| j.link.is_none()) { self.asm_escape(); return; }

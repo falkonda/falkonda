@@ -48,7 +48,12 @@ pub struct Joints {
     pub set: Vec<(usize, Vec<f64>)>,
     /// What runs between them.
     pub cables: Vec<crate::cables::Lay>,
+    /// Gaps that are watched for when every part is a bit off.
+    pub gaps: Vec<Watch>,
 }
+/// A gap between two faces, each told by a place on it.
+#[derive(Clone, Debug)]
+pub struct Watch { pub name: String, pub ends: [Given; 2], pub at: [[f64; 3]; 2], pub min: Option<f64>, pub max: Option<f64>, /** So many of 1,000 may be off. */ pub out: Option<f64> }
 
 /// The joints on real bodies.
 pub struct Mech { pub asm: Assembly, /** For each body that was asked for. */ pub comps: Vec<CompId>, pub joints: Vec<JointId>, /** What the links were read off. */ pub drives: BTreeMap<u32, assembly::Drive> }

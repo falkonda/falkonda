@@ -1,5 +1,8 @@
 //! An assembly that is open. It shares its tab, view, undo and saving with a part (see `Work`), but on its stage stand the bodies of other
 //! parts, each where the joints hold it. The parts are built beside, once for all places where they are used.
+pub mod duty;
+pub mod machines;
+pub mod machines_view;
 pub mod act;
 pub mod apart;
 pub mod bodies;
@@ -8,6 +11,7 @@ pub mod cabling;
 pub mod check;
 pub mod fasten;
 pub mod film;
+pub mod gearing;
 pub mod flat;
 pub mod fitting;
 pub mod howto;
@@ -28,6 +32,10 @@ pub mod right;
 pub mod running;
 pub mod setups;
 pub mod solid;
+pub mod stack;
+pub mod stack_out;
+pub mod stack_tol;
+pub mod stack_view;
 pub mod stage;
 pub mod swap;
 
@@ -93,6 +101,8 @@ pub struct Asm {
     pub check: check::Checking,
     pub cables: cables::Cabling,
     pub fast: fasten::Fast,
+    /// Shafts, bearings, bolted joints and springs that are looked after.
+    pub mach: machines::Machines,
     /// Parts that run into each other do not go on.
     pub stop: bool,
     /// The parts list covers the stage.
@@ -112,6 +122,8 @@ pub struct Asm {
     pub run: Option<running::Running>,
     /// The page that shows how it goes together, step by step.
     pub howto: Option<howto::Page>,
+    /// The page on which gaps are watched: whether it fits when every part is a bit off.
+    pub stack: Option<stack::Page>,
     /// The body that is picked on the page for pictures.
     pub shot: Option<usize>,
     /// Another number whenever its pieces were dressed anew, which every change of the document brings about.
@@ -125,7 +137,7 @@ struct Kept { of: (u64, u64, usize), tree: Option<Arc<Tree>>, sums: HashMap<Opti
 struct Sums { mass: Option<(f64, f64, Vec3)>, open: Option<usize>, bounds: Option<Aabb3> }
 
 impl Asm {
-    pub fn new(doc: Assembly) -> Self { Self { doc, pieces: vec![], sel: vec![], hot: None, folded: BTreeSet::new(), joining: None, want: None, line: None, open_many: BTreeSet::new(), swap: None, pull: None, glide: None, apart: 0.0, explode: false, apart_to: 0.0, ways: vec![], check: Default::default(), cables: Default::default(), fast: Default::default(), stop: false, list: false, play: None, missing: 0, seen: HashMap::new(), lost: BTreeSet::new(), recount: false, fresh: vec![], run: None, howto: None, shot: None, dressed: 0, kept: Mutex::default() } }
+    pub fn new(doc: Assembly) -> Self { Self { doc, pieces: vec![], sel: vec![], hot: None, folded: BTreeSet::new(), joining: None, want: None, line: None, open_many: BTreeSet::new(), swap: None, pull: None, glide: None, apart: 0.0, explode: false, apart_to: 0.0, ways: vec![], check: Default::default(), cables: Default::default(), fast: Default::default(), mach: Default::default(), stop: false, list: false, play: None, missing: 0, seen: HashMap::new(), lost: BTreeSet::new(), recount: false, fresh: vec![], run: None, howto: None, stack: None, shot: None, dressed: 0, kept: Mutex::default() } }
     /// The same out of a file. In a long list the groups are folded, so that it begins with an overview.
     pub fn opened(doc: Assembly) -> Self {
         let many = doc.mech.components().len() > 20;
@@ -157,7 +169,9 @@ impl Asm {
     /// What was kept for how it stands now.
     fn kept_now<R>(&self, f: impl FnOnce(&mut Kept) -> R) -> R {
         let mut k = self.kept.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        let mut of = (self.doc.mech.rev(), self.dressed, self.pieces.len());
+        // what a file says of the weight can be switched off without anything else changing
+        let hefts = self.doc.robot.limbs.values().filter(|l| l.heft.is_some()).count();
+        let mut of = (self.doc.mech.rev(), self.dressed, self.pieces.len() + (hefts << 32));
         // a hand that pulls and a movement change only where things are: what they weigh waits for the end of it
         if (self.pull.is_some() || self.play.is_some()) && (k.of.1, k.of.2) == (of.1, of.2) { of = k.of; }
         if k.of != of { *k = Kept { of, ..Kept::default() }; }
@@ -179,13 +193,20 @@ impl Asm {
         let (mut v, mut g, mut c) = (0.0, 0.0, Vec3::ZERO);
         for p in self.pieces_of(of) {
             let f = p.is();
-            (v, g) = (v + f.volume, g + f.grams);
+            v += f.volume;
+            if self.doc.robot.heft(p.comp.number()).is_some() { continue; }
+            g += f.grams;
             c += p.local.then(&self.doc.mech.world(p.comp).transform()).point(f.middle) * f.grams;
+        }
+        // a robot out of a file weighs what the file says
+        for (i, h) in self.doc.robot.limbs.iter().filter_map(|l| Some((CompId::new(*l.0), l.1.heft.as_ref()?))).filter(|l| of.is_none_or(|o| self.doc.mech.is_in(l.0, o))) {
+            g += h.grams;
+            c += self.doc.mech.world(i).transform().point(Vec3::new(h.middle[0], h.middle[1], h.middle[2])) * h.grams;
         }
         (v, g, if g > 0.0 { c / g } else { Vec3::ZERO })
     }
     /// How many bodies of it nobody has chosen a material for.
-    pub fn open(&self, of: Option<CompId>) -> usize { self.sum(of, |s| &mut s.open, || self.pieces_of(of).filter(|p| p.is().open()).count()) }
+    pub fn open(&self, of: Option<CompId>) -> usize { self.sum(of, |s| &mut s.open, || self.pieces_of(of).filter(|p| p.is().open() && self.doc.robot.heft(p.comp.number()).is_none()).count()) }
     /// As it is saved: without a movement that only shows something.
     pub fn kept(&self) -> Assembly { let mut d = self.doc.clone(); if let Some(p) = &self.play { d.mech = p.before().clone(); } if let Some(m) = self.before_run() { d.mech = m.clone(); } d }
     /// The box around a component as it stands, or around all of them.
@@ -200,7 +221,7 @@ const KINDS: [app_doc::app_joint::Kind; 8] = { use app_doc::app_joint::Kind::*; 
 /// in the language of the window. All others are somebody's own.
 fn given(name: &str, words: impl IntoIterator<Item = Said>) -> Said {
     let base = app_doc::assembly::plain_name(name);
-    match words.into_iter().find(|w| *w == *base) { None => Said::name(name.to_string()), Some(w) if base == name => w, Some(w) => say!("{w} {}", &name[base.len() + 1..]) }
+    match words.into_iter().chain(app_doc::sets::words()).find(|w| *w == *base) { None => Said::name(name.to_string()), Some(w) if base == name => w, Some(w) => say!("{w} {}", &name[base.len() + 1..]) }
 }
 pub fn pose_name(name: &str) -> Said { given(name, [say!("Start"), say!("Pose")]) }
 pub fn kind_name(k: &app_doc::app_joint::Kind) -> Said { use app_doc::app_joint::Kind::*; match k { Rigid => say!("Rigid"), Turning => say!("Revolute"), Sliding => say!("Slider"), Cylinder => say!("Cylindrical"), Flat => say!("Planar"), Ball => say!("Ball"), Screw { .. } => say!("Screw"), Slot => say!("Pin slot") } }
@@ -234,6 +255,8 @@ pub fn forms(part: &Part, built: &app_engine::Built, shown: Vec<Shown>) -> Vec<F
 impl Work {
     /// Everything on the stage again, with colours and places.
     pub fn dress_asm(&mut self, t: T) {
+        if self.bed.is_some() { return; }
+        if self.benched { self.dress(t); return; }
         let Some(a) = &mut self.asm else { return };
         a.dressed += 1;
         let a = &*a;
@@ -257,7 +280,8 @@ impl Work {
     }
     /// Puts every piece where its component is now.
     pub fn stand(&mut self) {
-        let Some(a) = &self.asm else { return };
+        if self.bed.is_some() { return; }
+        let Some(a) = self.asm.as_ref().filter(|_| !self.benched) else { return };
         let mut at: HashMap<CompId, Transform> = HashMap::new();
         for (i, p) in a.pieces.iter().enumerate() {
             let w = *at.entry(p.comp).or_insert_with(|| match a.glide.as_ref().and_then(|g| g.from.get(&p.comp).map(|f| (g.since, *f))) {
@@ -276,15 +300,18 @@ impl Work {
     }
     /// Blue is what is picked, teal what goes along with a joint, orange what runs into something.
     pub fn paint_asm(&mut self, t: T, at_once: bool) {
+        if self.bed.is_some() { return; }
+        if self.benched { self.paint(t, at_once); return; }
         let Some(a) = &self.asm else { return };
         let mech = &a.doc.mech;
         let goes: BTreeSet<CompId> = a.sel.iter().chain(&a.hot).filter_map(|s| if let On::Joint(j) = s { mech.joint(*j) } else { None }).flat_map(|j| a.behind(j.b.on)).chain(a.sel.iter().chain(&a.hot).filter_map(|s| if let On::Link(l) = s { a.linked(*l) } else { None }).flat_map(|l| [l.0, l.1])).collect();
         let set = mech.all_in(a.sel.iter().chain(&a.hot).filter_map(|s| if let On::Many(m) = s { Some(a.all_of(*m)) } else { None }).flatten());
-        let bad = if a.apart > 0.0 || a.explode || a.howto.is_some() { BTreeSet::new() } else { a.orange() };
+        let bad = if a.apart > 0.0 || a.explode || a.howto.is_some() || a.stack.is_some() { BTreeSet::new() } else { a.orange() };
+        let ends = a.stack.is_some().then(|| self.stack_colours(t));
         let all = |l: &[On]| mech.all_in(l.iter().filter_map(|s| if let On::Comp(c) = s { Some(*c) } else { None }));
         let (picked, hot) = (all(&a.sel), all(a.hot.as_slice()));
         for (i, p) in a.pieces.iter().enumerate() {
-            let c = if bad.contains(&i) && !self.is_found(p.comp) { Some((t.orange, 0.5)) } else if picked.contains(&p.comp) { Some((t.blue, 0.42)) } else if hot.contains(&p.comp) { Some((t.blue, 0.2)) } else if set.contains(&p.comp) { Some((t.blue, 0.24)) } else if goes.contains(&p.comp) { Some((t.teal, 0.38)) } else { None };
+            let c = if bad.contains(&i) && !self.is_found(p.comp) { Some((t.orange, 0.5)) } else if a.mach.weak.contains(&p.comp) && (a.mach.page.is_some() || !picked.contains(&p.comp)) { Some((t.red, 0.45)) } else if picked.contains(&p.comp) { Some((t.blue, 0.42)) } else if hot.contains(&p.comp) { Some((t.blue, 0.2)) } else if set.contains(&p.comp) { Some((t.blue, 0.24)) } else if goes.contains(&p.comp) { Some((t.teal, 0.38)) } else { None };
             let Some(q) = self.scene.items.get_mut(i) else { continue };
             let step = a.howto.as_ref().and_then(|h| h.colour(i, t.dark));
             // most have no colour and had none
@@ -292,6 +319,7 @@ impl Work {
             let (f, e) = (q.mesh.faces, q.mesh.edges.len());
             let c4 = |a: f32| if let Some((s, k)) = step { (a <= 0.0).then_some([s[0], s[1], s[2], k]) } else { c.map(|(c, k)| [c.0[0], c.0[1], c.0[2], if a > 0.0 { a } else { k }]) };
             let plain = self.bare && picked.contains(&p.comp);
+            if let Some(l) = &ends { q.faces.set((0..f).filter_map(|k| l.get(&(i, k as usize)).map(|(c, a)| (k, [c.0[0], c.0[1], c.0[2], *a]))), at_once); q.edges.set(std::iter::empty(), at_once); continue; }
             q.faces.set((0..if plain { 0 } else { f }).filter_map(|i| c4(0.0).map(|c| (i, c))), at_once);
             q.edges.set((0..e).filter_map(|i| c4(0.8).map(|c| (i, c))), at_once);
         }
@@ -302,7 +330,7 @@ impl Work {
     }
     /// The component under a place of the window.
     pub fn comp_under(&self, p: app_ui::geom::Pt) -> Option<(CompId, Vec3, usize)> {
-        let a = self.asm.as_ref()?;
+        let a = self.mounts()?;
         let (x, y) = self.local(p);
         let f = self.scene.face(&self.eye(), x, y)?;
         Some((a.pieces.get(f.item)?.comp, f.p, f.item))

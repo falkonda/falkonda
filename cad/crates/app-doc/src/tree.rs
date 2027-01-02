@@ -20,7 +20,17 @@ impl Bad {
 }
 
 /// Something that can be written down and read again.
-pub trait Save: Sized { fn save(&self) -> Node; fn load(n: &Node) -> Read<Self>; }
+pub trait Save: Sized {
+    fn save(&self) -> Node;
+    fn load(n: &Node) -> Read<Self>;
+    /// All of it, also what is as usual, and each list says at its start what it is: what two versions are compared by.
+    /// A mark is the only word that begins with `#`, which no word of a file does. [`Node::bare`] takes the marks away again.
+    fn whole(&self) -> Node { self.save() }
+}
+/// The same for a list that is there already.
+pub(crate) fn named(mark: &str, n: Node) -> Node { match n { Node::List(l) => marked(mark, l), n => n } }
+/// A list with its mark before it.
+pub fn marked(mark: &str, rest: impl IntoIterator<Item = Node>) -> Node { Node::List(std::iter::once(word(mark)).chain(rest).collect()) }
 
 pub fn word(w: &str) -> Node { Node::Word(w.into()) }
 /// Whether it is read again as the one word that it was written as.
@@ -39,6 +49,14 @@ impl Node {
         let l = self.list()?;
         if l.len() % 2 != 0 { return bad(say!("a name has no value")); }
         l.chunks_exact(2).map(|p| Ok((p[0].str()?, &p[1]))).collect()
+    }
+
+    /// What [`Save::whole`] gave, without its marks: to be loaded.
+    pub fn bare(&self) -> Node {
+        match self {
+            Node::List(l) => { let from = usize::from(matches!(l.first(), Some(Node::Word(w)) if w.starts_with('#'))); Node::List(l[from..].iter().map(Node::bare).collect()) }
+            n => n.clone(),
+        }
     }
 
     pub fn write(&self, out: &mut String) {
@@ -100,24 +118,29 @@ impl Save for bool {
 macro_rules! whole { ($($t:ty),*) => { $(impl Save for $t { fn save(&self) -> Node { Node::Word(self.to_string()) } fn load(n: &Node) -> Read<Self> { let s = n.str()?; s.parse().or_else(|_| bad(say!("{s} is not a whole number"))) } })* } }
 whole!(u16, u32, u64, usize);
 impl<T: Save> Save for Vec<T> {
+    fn whole(&self) -> Node { marked("#list", self.iter().map(Save::whole)) }
     fn save(&self) -> Node { Node::List(self.iter().map(Save::save).collect()) }
     fn load(n: &Node) -> Read<Self> { n.list()?.iter().map(Save::load).collect() }
 }
 impl<T: Save> Save for Option<T> {
+    fn whole(&self) -> Node { marked("#one", self.iter().map(Save::whole)) }
     fn save(&self) -> Node { match self { Some(v) => Node::List(vec![v.save()]), None => Node::List(vec![]) } }
     fn load(n: &Node) -> Read<Self> { match n.list()? { [] => Ok(None), [v] => Ok(Some(T::load(v)?)), _ => bad(say!("one or none was expected")) } }
 }
 impl<T: Save, const N: usize> Save for [T; N] {
+    fn whole(&self) -> Node { marked("#row", self.iter().map(Save::whole)) }
     fn save(&self) -> Node { Node::List(self.iter().map(Save::save).collect()) }
     fn load(n: &Node) -> Read<Self> { let v: Vec<T> = Save::load(n)?; let l = v.len(); v.try_into().or_else(|_| bad(say!("{N} were expected, not {l}"))) }
 }
 impl<A: Save, B: Save> Save for (A, B) {
+    fn whole(&self) -> Node { marked("#row", [self.0.whole(), self.1.whole()]) }
     fn save(&self) -> Node { Node::List(vec![self.0.save(), self.1.save()]) }
     fn load(n: &Node) -> Read<Self> { match n.list()? { [a, b] => Ok((A::load(a)?, B::load(b)?)), _ => bad(say!("two were expected")) } }
 }
-impl<T: Save> Save for Arc<T> { fn save(&self) -> Node { (**self).save() } fn load(n: &Node) -> Read<Self> { T::load(n).map(Arc::new) } }
-impl<T: Save> Save for Box<T> { fn save(&self) -> Node { (**self).save() } fn load(n: &Node) -> Read<Self> { T::load(n).map(Box::new) } }
+impl<T: Save> Save for Arc<T> { fn whole(&self) -> Node { (**self).whole() } fn save(&self) -> Node { (**self).save() } fn load(n: &Node) -> Read<Self> { T::load(n).map(Arc::new) } }
+impl<T: Save> Save for Box<T> { fn whole(&self) -> Node { (**self).whole() } fn save(&self) -> Node { (**self).save() } fn load(n: &Node) -> Read<Self> { T::load(n).map(Box::new) } }
 impl<K: Save + Ord, V: Save> Save for BTreeMap<K, V> {
+    fn whole(&self) -> Node { marked("#map", self.iter().flat_map(|(k, v)| [k.whole(), v.whole()])) }
     fn save(&self) -> Node { Node::List(self.iter().flat_map(|(k, v)| [k.save(), v.save()]).collect()) }
     fn load(n: &Node) -> Read<Self> { let l = n.list()?; if l.len() % 2 != 0 { return bad(say!("a name has no value")); } l.chunks_exact(2).map(|p| Ok((K::load(&p[0])?, V::load(&p[1])?))).collect() }
 }
@@ -134,6 +157,7 @@ macro_rules! record {
                 $({ let usual: $t = $d; if self.$f != usual { l.push($crate::tree::word(stringify!($f))); l.push($crate::tree::Save::save(&self.$f)); } })*
                 $crate::tree::Node::List(l)
             }
+            fn whole(&self) -> $crate::tree::Node { $crate::tree::marked("#record", [$($crate::tree::word(stringify!($f)), $crate::tree::Save::whole(&self.$f)),*]) }
             fn load(n: &$crate::tree::Node) -> $crate::tree::Read<Self> {
                 let mut v = Self::default();
                 for (k, x) in n.pairs()? {
@@ -155,6 +179,7 @@ macro_rules! choice {
         $(#[$m])* #[derive(Clone, Debug, PartialEq)] pub enum $T { $($(#[$vm])* $V $(($t))?),* }
         impl $crate::tree::Save for $T {
             fn save(&self) -> $crate::tree::Node { $(const { assert!($crate::tree::is_word($w), "it has to be one word, or nothing can be read again") };)* $($crate::choice!(@save self $T $V $w $(($t))?);)* unreachable!() }
+            fn whole(&self) -> $crate::tree::Node { $($crate::choice!(@whole self $T $V $w $(($t))?);)* unreachable!() }
             fn load(n: &$crate::tree::Node) -> $crate::tree::Read<Self> {
                 #[allow(unused_variables)]
                 let (w, inside) = match n { $crate::tree::Node::List(l) if l.len() == 2 => (l[0].str()?, Some(&l[1])), _ => (n.str()?, None) };
@@ -167,6 +192,8 @@ macro_rules! choice {
     };
     (@save $s:ident $T:ident $V:ident $w:literal) => { if matches!($s, $T::$V) { return $crate::tree::word($w); } };
     (@save $s:ident $T:ident $V:ident $w:literal ($t:ty)) => { if let $T::$V(x) = $s { return $crate::tree::Node::List(vec![$crate::tree::word($w), $crate::tree::Save::save(x)]); } };
+    (@whole $s:ident $T:ident $V:ident $w:literal) => { if matches!($s, $T::$V) { return $crate::tree::word($w); } };
+    (@whole $s:ident $T:ident $V:ident $w:literal ($t:ty)) => { if let $T::$V(x) = $s { return $crate::tree::marked("#kind", [$crate::tree::word($w), $crate::tree::Save::whole(x)]); } };
     (@load $i:ident $T:ident $V:ident $w:literal) => { Ok($T::$V) };
     (@load $i:ident $T:ident $V:ident $w:literal ($t:ty)) => { match $i { Some(x) => Ok($T::$V($crate::tree::Save::load(x).map_err(|e| e.within($w))?)), None => Err($crate::tree::Bad::empty($w)) } };
 }

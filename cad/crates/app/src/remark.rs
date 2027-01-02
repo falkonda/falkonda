@@ -52,6 +52,7 @@ impl Work {
 impl App {
     pub fn open_remarks(&mut self) {
         self.close_howto();
+        self.close_stack();
         (self.menu, self.ring, self.find, self.sheet) = (None, None, None, None);
         if self.work().is_none_or(|w| w.shown.is_empty() && w.asm.as_ref().is_none_or(|a| a.pieces.is_empty())) { self.tell(say!("There is nothing yet that a note could be about"), None); return; }
         self.close_picture();
@@ -88,8 +89,8 @@ impl App {
     }
     pub fn remarks_tick(&mut self) {
         let Some(r) = &self.remarks else { return };
-        let gone = self.work().is_none_or(|w| w.id != r.work || w.sketch.is_some() || w.tool.as_ref().is_some_and(|t| t.id != "section") || w.asm.as_ref().is_some_and(|a| a.joining.is_some() || a.list || a.cables.making.is_some() || a.howto.is_some() || a.run.is_some()));
-        if gone || self.norms.is_some() || self.fasten.is_some() || self.stock.is_some() || self.wearing.is_some() || self.test().is_some() || self.page().is_some() || self.paper().is_some() || self.nests().is_some() || self.laid().is_some() || self.prints().is_some() || self.mills().is_some() || self.makes().is_some() { self.close_remarks(); }
+        let gone = self.work().is_none_or(|w| w.id != r.work || w.sketch.is_some() || w.tool.as_ref().is_some_and(|t| t.id != "section") || w.asm.as_ref().is_some_and(|a| a.joining.is_some() || a.list || a.cables.making.is_some() || a.howto.is_some() || a.stack.is_some() || a.run.is_some()));
+        if gone || self.differs().is_some() || self.norms.is_some() || self.fasten.is_some() || self.stock.is_some() || self.wearing.is_some() || self.test().is_some() || self.page().is_some() || self.paper().is_some() || self.nests().is_some() || self.laid().is_some() || self.prints().is_some() || self.mills().is_some() || self.makes().is_some() || self.cloths().is_some() { self.close_remarks(); }
     }
     fn remark_edit(&mut self, f: impl FnOnce(&mut Vec<Remark>)) {
         if self.asm().is_some() { self.asm_edit(|a| { f(&mut a.remarks); Ok(()) }); } else { self.alter(|p| f(&mut p.remarks)); }

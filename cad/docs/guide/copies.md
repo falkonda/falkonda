@@ -1,4 +1,4 @@
-# Repeat, mirror, split and move
+# Repeat, mirror, split, move and bend
 
 Never build the same thing twice. A copy made here follows its original: change one, and all change.
 
@@ -77,5 +77,27 @@ Shifts or turns a body, makes it larger or smaller, or leaves a copy.
 4. **Leave a copy** keeps the first one where it is.
 
 In an assembly take [joints](assemblies.md) instead. They hold parts together, while **Move** only puts them somewhere.
+
+## Bend, twist, taper and stretch
+
+![A bar is bent, and the planes are pulled](images/tools/flex.webp)
+
+Changes the form of a finished body: a flat bar becomes a hook, a box a screw, a tube a cone. What lies outside of the two blue planes stays as it is and moves along.
+
+1. Click **Bend or twist**. With several bodies, click the one you mean. It goes along its longest side; click an edge or an axis under **Along** for another way.
+2. Choose **Bend**, **Twist**, **Taper** or **Stretch**, and pull the arrow in the middle or type the number.
+3. Pull the two blue planes to where it begins and ends. **The whole body** puts them back to the ends.
+
+- **Direction** is the side it bends to. **A quarter further** goes to the next side.
+- **Keeps its length** says which layer of a bend is neither pulled nor pressed. With **Middle** a bar keeps its volume. **Inside** and **Outside** fit when the length of that side matters.
+- **Stays in place** is the end that doesn't move.
+- **All around** tapers width and height, **One direction** only one of them.
+
+The card says how true the result is. **Exact** means that every face is precisely the form it should be: a flat bar bent around an axis gets real cylinders, which a mill and another program know as such.
+**Smooth** means a free surface, and how far it is away from the true form at most.
+
+If a body would run into itself, the step says from which angle on, and a button beside it takes the largest whole number that works.
+
+For a part that is cut flat and then folded, take the [sheet tools](sheet-metal.md): they know how much material a bend needs. In a [script](partscript.md) the words are `b.bend(90)`, `b.twist(45)`, `b.taper(0.5)` and `b.stretch(1.5)`.
 
 Next: [Curves in space](curves.md), or [Check it, choose the material](look-and-check.md).

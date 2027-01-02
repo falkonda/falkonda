@@ -18,6 +18,7 @@ Parts, sub-assemblies and circuit boards, held together by joints. For whoever u
 | `crates/app-picture/src/motion.rs` | joints that move in a video |
 | `crates/app/src/asm/` | the window. `mod.rs` holds [`Asm`], `act.rs` what the mouse does, `joining.rs` a new joint, `linking.rs` motion links, `check.rs` the checks, `bodies.rs` bodies become parts, `apart.rs` pulls apart, `list.rs` the parts list, `many.rs` rows, circles, holes and mirrors, `mirror.rs` whether a part is its own mirror image, `swap.rs` another part in place of one, `howto*.rs` the assembly instructions |
 | `crates/app-build` | how it goes together: order, drawings, PDF, page for the browser, pictures of the film |
+| `crates/app-chain` | tolerance stack-ups: the chain between two faces, how far the gap may go, how many do not fit, the cheapest way out |
 | `crates/app-doc/src/many.rs` | what the file holds of a pattern (`Many`), and the copies and joints that come of it |
 
 ## Decisions
@@ -62,6 +63,24 @@ Parts, sub-assemblies and circuit boards, held together by joints. For whoever u
 - Without a circuit board `Making::board` is None, and only weight, contacts and the hand act.
 - Gaps: one friction for all parts, not one for each material; no motor without a board; more than 24 loose joints stay still; the mass of a servo's own gears is left out; ball joints can't be led; only the first board of an assembly runs.
 
+## Robots
+
+`crates/app-robot` reads URDF, xacro, SDF and MJCF into one model (`Robot`: links, joints, motors, loops, stances; metres and radians), and writes it. `asm/into.rs` makes a project of it, `asm/out.rs` a robot of an
+assembly. The window part is `crates/app/src/robots.rs`, with the command `cad-app robot`; a script says `robot([...],"arm.urdf")`. The guide is `docs/guide/robots.md`.
+
+- **What joints alone don't say is in `app-doc/src/robot.rs`** (`Assembly::robot`, file version 61): mass and inertia of the file (`Heft`, wins over the material), shapes for contact, force, speed, damping, motors. It is kept
+  through every change, and goes out as it came. `Asm::mass` and `Asm::weights` go by it, so Simulate does too.
+- **What cannot move against each other is one link.** The joints between those become a tree (the shortest from the ground); the ones left over close loops. A link of a file stays one of its own (`Limb::own`), so nothing melts together on the way.
+- Cylindrical, slot and planar joints become two or three simple ones with a link of 0.1 g between. SDF and MJCF keep ball joints, URDF does not.
+- **Shapes for contact**: box, cylinder, ball or capsule where one fits within a hair (`fit.rs`), else a hull with at most 128 corners.
+- **Motors**: those of the board (`runs.leads`) if there are some, else one in each joint, critically damped at 6 Hz for what hangs on it, at least.
+- A robot goes into a folder with its own name (`pack::beside`), because `package://` and Gazebo look for it by that. A folder with anything else in it is never touched.
+- The world: a link called `world` that weighs something is `world_link` in all three, since simulators mean the ground by it.
+- **Gears, belts and racks** (`app-gear`) go out as a joint that follows another. One that follows several, such as a planet on its carrier, is a `Tie`: MJCF holds it with a tendon, in URDF and SDF it turns by itself, with a note. Cams are left out. A coupling along a curve (a knee) comes in as the nearest straight line over the way its leader goes, and the note says how far that is off.
+- Limits of a finger that would hold the one it follows almost still are left out, with a note: public files have such mistakes, and simulators overlook them.
+- **Checks.** `tools/robots` (its own workspace, needs libmujoco) holds what `examples/poses.rs` wrote against MuJoCo, and `robots stand file.xml` lets one stand on its motors; `examples/through.rs` goes file, assembly, saved project, robot; `examples/tour.rs` through all three formats; `examples/same.rs` compares two files; `examples/broken.rs` damages files.
+- Not there: sensors and plugins (`<gazebo>`), textures, tendons and muscles of MuJoCo (said in the notes), soft bodies, several robots in one world, painted faces.
+
 ## Cables, hoses and pipes
 
 `app-doc/src/cables.rs` (what somebody asked for, file version 56) → `crates/app-cable` (how it runs) → `app/src/asm/cables.rs` (stage and hand), `cabling.rs` (panels), `flat.rs` (drawing, tables and `cad-app cable`), `solid.rs` (true bodies for STEP), `looms.rs` (the cables of the board app, read by `app-board/src/harness.rs`).
@@ -96,6 +115,37 @@ Parts, sub-assemblies and circuit boards, held together by joints. For whoever u
 - Measured (`app-gear/tests/shapes.rs`): teeth of linked gears reach at most 0.012 mm into each other over a whole turn; the lift of a cam is within 0.00001 mm of the formula. In Simulate a rack that falls with its pinion goes 35.90 mm in 0.1 s, the formula says 35.94 mm with the wheel taken as a plain ring.
 - Tests by hand: `app/src/walk_linking.rs`; engine: `app-joint/tests/cams.rs`; scripts: `app-film/tests/joints.rs`.
 - Gaps: helical gears on crossed axes other than a worm are taken by their teeth and may need **The other way round**. A pulley with a rim is measured at the rim: type the diameter where the belt runs. The numbers of a link are not parameters of a part.
+
+## Gears that carry their load
+
+`crates/app-cog` works out the strength and proposes sets; it knows no document and no kernel. `app-doc/src/gears.rs` is one gear as a step of a part, `sets.rs` a whole set in an assembly (`Assembly::gears`, file version 71), `app-engine/src/run/gear.rs` makes the solids, `app/src/asm/gearing.rs` is the sheet. The guide is `docs/guide/gears.md`: change it together with the buttons.
+
+- **Pairs, rings and planets go by ISO 6336, edition 2006**, as far as it stands in public texts (ISO 9083:2001, IACS UR M56) and in printed examples: method B, with the real shape of the root. Newer editions (2019) judge bending of slanted teeth and pitting a little differently. **Worms go the way of DIN 3996 and ISO/TR 14521**: contact lines after Hertz, worked out line by line, with no constant that was fitted.
+- **Checked against 14 published examples** (`app-cog/tests/published.rs`). Forces, stresses and safeties come within 5 %. Beyond that, each with its reason in the test: shape factors of two examples that leave out a term (up to 8 %), stresses of four speeds of a gearbox where the factors for load were not printed (root up to 15 %, flank up to 10 %), play where the maker counts a tolerance of the axes (5 to 6 %).
+- **Plastics are rough**, and the sheet says so: one strength at room temperature for each, made smaller with the cycles. A print is not a moulded gear.
+- **A ring counts its teeth below zero** in `app-cog`, as DIN 3960 does, so that one formula holds for both. `Gear` counts them as people do.
+- **A set is its numbers** (`GearSet`): what was asked, and what came of it. `GearSet::plan` says which parts, joints and links that makes and where each stands; `Assembly::lay_gears` puts them in or brings those that are there to new numbers. Components, joints and links keep their numbers, so everything that hangs on them stays. When one part of a set is deleted, the rest stays as ordinary parts (`sweep_gears`).
+- **A gear somebody has worked on keeps what was added** when the set changes, and both are one step back. Otherwise parts are shared: the same gear is there once.
+- **The worm wheel is cut by the true shape of its worm**, section by section, a little out past its edge before the blank cuts it, so that no surface ends in a point. It takes 6 to 8 s without optimising, far less in a release.
+- Half of the play lies on each side: measured on the solids over a whole round, the flanks of seven sets stay half the play times the cosine apart, never less (`app-engine/tests/sets.rs`), also while Simulate turns them (`app/src/walk_gears.rs`).
+- **Two versions** (`app-differ/src/gears.rs`): a set is compared, brought back and merged as a whole, as one of its numbers is worth nothing without the others. Where two people changed it, one of them wins, that is said, and `Project::follow_gears` brings its parts and axes to the numbers that won.
+- `plan::Set::pulls` gives the forces on shafts and pins, for whoever works out bearings.
+- Not there: bevel and hypoid gears, racks, chains of several steps at once, tip relief, scuffing and micropitting (ISO 6336-20 to 22), loads that change over the life, how warm it gets. Nothing was cut or printed yet.
+
+## Does it still fit
+
+Tolerance stack-ups: `crates/app-chain` is the calculation, `app/src/asm/stack*.rs` the window and the command `cad-app stack product.cad --csv folder`, `app-doc/src/stack.rs` what is kept (file version 69).
+
+- **The chain** (`find.rs`) is the shortest way over faces that touch, joints, and sizes within a part, along the line between the two faces. A pin in a hole is a place with play.
+- **Joints that turn** (`turn.rs`): every size that holds a joint is moved a little, the assembly is solved again, and the slope comes from that. Ends of the gap are then worked out exactly, and 12,000 are tried by chance, if it bends by more than 0.2 %.
+- **Statistics** (`sum.rs`, `law.rs`): the curves of all sizes are folded into each other. No guess that the sum is a bell, except where joints bend.
+- **Make it fit** (`mend.rs`) looks for the cheapest set of tighter tolerances. What a tolerance costs is a model after Armillotta (2020), not prices of a workshop.
+- **Where a tolerance is from** (`stack_tol.rs`), in this order: typed, drawing, norm of a bought part (ISO 492, 8734, 7089, 6885, DIN 471, threads 6g, h13/h14, js15), seat or fit guessed from what sits in it, 3D print, ISO 2768.
+- A script says it with `stackup(a,at,b,end,min=,max=,out=)`; its faces are told by a place on them (`Face::at`, step 0) as nobody knows their names before the part is built.
+- Checked against published examples (`app-chain/tests/published.rs`, `turning.rs`), to their last digit: CASIM (a row with play, a lever), a gearbox shaft at three rules, a housing at 1.5 times RSS, bearings on a shaft,
+  blocks of a course, the one-way clutch (4.0838 to 5.4405), a slider-crank at its furthest (215.1642861 to 218.053365). By hand in the window: `app/src/walk_stack.rs`.
+- Not reached: the statistical ends of two of these papers, as they are no sum of squares (clutch 4.3585 to 5.2625, here 4.3611 to 5.2600; slider-crank ±1.170 by chance, here ±0.993).
+- Gaps: no angles, no form and position tolerances, rollers that touch a round face only along a line are not found, no joints inside of a nested assembly, a typed tolerance does not go onto the drawing.
 
 ## How it goes together
 

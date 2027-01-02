@@ -136,7 +136,7 @@ pub struct Ask { pub units: Vec<Unit>, pub ids: Vec<Id>, pub kinds: HashMap<u64,
 
 impl Asm {
     /// How everything stands, as one number: another one means that the order may be another.
-    fn howto_stamp(&self) -> u64 {
+    pub(super) fn howto_stamp(&self) -> u64 {
         let mut h = DefaultHasher::new();
         for c in self.doc.cables.values().filter(|c| !c.hide) { c.name.hash(&mut h); }
         for p in &self.pieces {
@@ -181,7 +181,7 @@ impl App {
             let p = &a.pieces[g[0]];
             let of = self.works.iter().find(|w| w.id == p.which.0);
             let norm = of.and_then(|w| w.part.is_norm()).map(|n| n.1);
-            let size = p.which.1.and_then(|r| of?.part.variants.get(r)).map_or(String::new(), |v| format!(", {}", v.name));
+            let size = p.which.1.and_then(|r| of?.part.size_no(r)).map_or(String::new(), |v| format!(", {}", v.name));
             let plain = match (p.only, of) { (Some(b), Some(w)) => app_film::same::one_of_many(w.body_name(b).english()).to_string(), (None, Some(w)) => w.part.name.clone(), _ => a.name(p.comp).english().into() };
             // whoever builds it has to take the right hand of the two
             let hand = if p.which.2 && self.shapes.done.get(&p.which).is_none_or(|s| s.turn(p.only).is_none()) { ", mirrored" } else { "" };
@@ -214,10 +214,12 @@ impl App {
     pub fn open_howto(&mut self) {
         let Some(a) = self.asm() else { self.tell(say!("Open an assembly first"), None); return };
         if a.pieces.is_empty() { self.tell(say!("Put some parts in first"), None); return; }
+        self.close_trial();
         self.asm_halt();
         self.close_norms();
         self.close_fasten();
         self.close_run();
+        self.close_stack();
         self.asm_pick(None, false);
         if let Some(a) = self.asm_mut() { (a.want, a.swap) = (None, None); (a.cables.making, a.cables.page, a.cables.point) = (None, None, None); (a.joining, a.list, a.explode, a.apart, a.apart_to) = (None, false, false, 0.0, 0.0); if a.howto.is_none() { a.howto = Some(Page::default()); } }
         self.right = true;
@@ -478,7 +480,7 @@ impl Work {
         let Some(g) = p.page() else { return };
         let (yaw, pitch) = ((g.view.0 - 90.0).to_radians(), g.view.1.to_radians());
         let near = g.near.then(|| p.scene()).flatten().map(|s| s.new.iter().fold(kern_math::Aabb3::EMPTY, |b, m| { let q = p.plan.as_ref().map_or(kern_math::Aabb3::EMPTY, |p| p.world.boxes[m.unit]); if q.is_empty() { b } else { b.union(q).union(kern_math::Aabb3 { min: q.min + m.by, max: q.max + m.by }) } }));
-        let to = match near { Some(b) if !b.is_empty() => app_stage::Cam { yaw, pitch, fov: app_stage::cam::DEEP, ..self.scene.cam }.fit(b, f64::from(self.room.w), f64::from(self.room.h), [0.0; 4], 2.4), _ => self.best(yaw, pitch, app_stage::cam::DEEP) };
+        let to = match near { Some(b) if !b.is_empty() => app_stage::Cam { yaw, pitch, fov: app_stage::cam::DEEP, roll: 0.0, ..self.scene.cam }.fit(b, f64::from(self.room.w), f64::from(self.room.h), [0.0; 4], 2.4), _ => self.best(yaw, pitch, app_stage::cam::DEEP) };
         self.own_view = false;
         self.fly(to, now, ms);
     }

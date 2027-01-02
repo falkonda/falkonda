@@ -76,6 +76,8 @@ pub struct Drawing {
     pub tables: Vec<crate::tables::Placed>,
     /// What could not be drawn, and why.
     pub troubles: Vec<crate::stand::Trouble>,
+    /// How the layers of a DXF are called, where a company has names of its own.
+    pub coats: Vec<crate::rules::Coat>,
 }
 
 impl Text {
@@ -204,7 +206,7 @@ impl Drawing {
     /// What lies nearest to a point, no further away than `reach`. Lines of the part and sizes win over centre lines close by, and of
     /// two things equally near the one that is drawn in front.
     pub fn pick(&self, p: Vec2, reach: f64) -> Option<&Item> {
-        let far = |i: &Item, d: f64| d + if matches!(i.of, Tag::View(_)) { 0.35 * reach } else { 0.0 };
+        let far = |i: &Item, d: f64| d + if matches!(i.of, Tag::View(_) | Tag::From(_)) { 0.35 * reach } else { 0.0 };
         self.items.iter().filter(|i| i.layer != Layer::Shade && i.layer != Layer::Hatch).map(|i| (i.distance(p), i)).filter(|x| x.0 <= reach).min_by(|a, b| far(a.1, a.0).total_cmp(&far(b.1, b.0)).then(b.1.layer.cmp(&a.1.layer))).map(|x| x.1)
     }
     /// The box around everything of one thing.

@@ -18,9 +18,16 @@ pub enum Lay { #[default] Whole, /** Pulled apart. */ Apart, /** The flat sheet 
 pub struct Blank {
     pub body: Body,
     pub bends: Vec<Crease>,
+    /// What is pressed into it: louvers, beads and the like.
+    pub forms: Vec<Pressed>,
     /// Nobody has said that this is sheet metal, so it only gets a flat pattern when somebody asks for it.
     pub guess: bool,
 }
+
+/// Something pressed into a flat sheet: what it is called, its border as a closed line, and whether it stands up towards who looks from above.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Pressed { pub name: String, pub ring: Vec<Vec2>, pub up: bool }
+impl Pressed { pub fn mid(&self) -> Vec2 { let Some(p) = self.ring.first() else { return Vec2::ZERO }; let (lo, hi) = self.ring.iter().fold((*p, *p), |a, q| (a.0.min(*q), a.1.max(*q))); (lo + hi) * 0.5 } }
 
 /// Where a flat sheet is bent.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -37,7 +44,7 @@ pub struct Crease {
 /// Bodies made ready to be drawn. When one of them changes, make this anew; everything that belongs to a sheet finds its faces again by
 /// their numbers. Views are worked out once and kept.
 #[derive(Default)]
-pub struct Solids { pub(crate) all: Vec<Solid>, pub(crate) name: String, pub(crate) lists: Vec<crate::tables::List>, blank: Option<Arc<Solids>>, pub(crate) creases: Vec<Crease>, pub(crate) guess: bool, faults: Vec<ecad_say::Said>, features: Vec<OnceLock<Features>>, kept: Mutex<Vec<(Key, Arc<Flat>)>>, pub(crate) seats: Mutex<Vec<(Look, Arc<Vec<(u64, Vec2)>>)>>, /** The same bodies pulled apart. */ apart: Option<Arc<Solids>> }
+pub struct Solids { pub(crate) all: Vec<Solid>, pub(crate) name: String, pub(crate) lists: Vec<crate::tables::List>, blank: Option<Arc<Solids>>, pub(crate) creases: Vec<Crease>, pub(crate) forms: Vec<Pressed>, pub(crate) guess: bool, faults: Vec<ecad_say::Said>, features: Vec<OnceLock<Features>>, kept: Mutex<Vec<(Key, Arc<Flat>)>>, pub(crate) seats: Mutex<Vec<(Look, Arc<Vec<(u64, Vec2)>>)>>, /** The same bodies pulled apart. */ apart: Option<Arc<Solids>> }
 
 type Key = (Look, Option<(Vec2, Vec<Slice>, Vec<u64>)>, How);
 
@@ -81,6 +88,7 @@ impl Solids {
     pub fn with_blank(mut self, blank: Blank) -> Self {
         let mut flat = Self::of(&[blank.body]);
         flat.creases = blank.bends;
+        flat.forms = blank.forms;
         flat.guess = blank.guess;
         self.blank = Some(Arc::new(flat));
         self

@@ -59,9 +59,11 @@ pub fn sheet(body: &Body, l: &Look, of: Option<Group>, known: Option<Metal>) -> 
     let Some(t) = known.as_ref().map(|m| m.t).or_else(|| Metal::guess(body)) else { return no(v, say!("This is no sheet"), flat_say()) };
     if t > THICK { return no(v, say!("It is {} thick, too thick for sheet metal", mm(t)), say!("Shops cut and bend up to about 6 mm. Milling or cutting from a plate fits better.")); }
     let metal = known.unwrap_or(Metal { t, r: t, ..Metal::default() });
+    // its bends are plain corners: the flat sheet is known, but no press makes them like that
+    let plain = |v: &mut Verdict| { let sharp: Vec<usize> = (0..l.edges.len()).filter(|e| l.edges[*e].bend == Bend::Concave && l.edges[*e].len > t).collect(); let at = sharp.first().map(|e| l.edges[*e].mid); let mut p = Point::new(Grade::Warn, About::Bend, say!("Its bends have no radius"), say!("It is a sheet of {}, but metal bends in a curve: usually {} inside and {} outside. “Convert to sheet” gives it one.", mm(t), mm(t), mm(2.0 * t))).edges(sharp); p.at = at; v.points.push(p); };
     let blank = match unfold(body, &metal, None) {
         Ok(b) => b,
-        Err(f) if edged(l, t) => { let _ = f; v.facts.push((say!("Thickness"), Said::measure(mm(t)))); let sharp: Vec<usize> = (0..l.edges.len()).filter(|e| l.edges[*e].bend == Bend::Concave && l.edges[*e].len > t).collect(); let at = sharp.first().map(|e| l.edges[*e].mid); let mut p = Point::new(Grade::Warn, About::Bend, say!("Its bends have no radius"), say!("It is a sheet of {}, but metal bends in a curve: usually {} inside and {} outside. With them the flat sheet can be worked out.", mm(t), mm(t), mm(2.0 * t))).edges(sharp); p.at = at; v.points.push(p); return v.close(l); }
+        Err(f) if edged(l, t) => { let _ = f; v.facts.push((say!("Thickness"), Said::measure(mm(t)))); plain(&mut v); return v.close(l); }
         Err(f) => return no(v, say!("This is no sheet"), if f.why.is_empty() { flat_say() } else { f.why.into() }),
     };
     // laid flat it has to hold all of the material
@@ -80,8 +82,9 @@ pub fn sheet(body: &Body, l: &Look, of: Option<Group>, known: Option<Metal>) -> 
         Some((blank.place(z, &stands[z], &how, q, 0.0), blank.zones[z].face))
     };
     let tight = tightest(of.unwrap_or(Group::Aluminium));
-    let cares = blank.cares(tight);
-    for kind in [Trouble::Over, Trouble::Tight, Trouble::Near, Trouble::Short, Trouble::Thin] {
+    let mut cares = blank.cares(tight);
+    if blank.bends.iter().any(|b| b.r == 0.0) { plain(&mut v); cares.retain(|c| c.kind != Trouble::Tight || c.is > 0.0); }
+    for kind in [Trouble::Over, Trouble::Tight, Trouble::Near, Trouble::Short, Trouble::Thin, Trouble::Form] {
         let all: Vec<_> = cares.iter().filter(|c| c.kind == kind).collect();
         let Some(worst) = all.iter().max_by(|a, b| (a.need - a.is).total_cmp(&(b.need - b.is))) else { continue };
         let mut faces: Vec<usize> = all.iter().filter_map(|c| c.bend).flat_map(|b| blank.bends[b].faces.clone()).collect();
@@ -94,10 +97,12 @@ pub fn sheet(body: &Body, l: &Look, of: Option<Group>, known: Option<Metal>) -> 
             Trouble::Near => (say!("An opening is {is} from a bend and will be pulled out of shape"), say!("Keep {need}")),
             Trouble::Short => (say!("A side is {is} long beside a bend"), say!("It has to reach across the tool, which takes {need}")),
             Trouble::Thin => (say!("Only {is} of metal is left beside an opening"), say!("Keep at least {need}")),
+            Trouble::Form => (say!("A form is only {is} from a bend or an edge, so its tool has no room"), say!("Keep {need}")),
             Trouble::Over => (say!("Two pieces lie on each other in the flat sheet, so it cannot be cut from one piece"), Said::default()),
+            Trouble::Table => (worst.say(), Said::default()),
         };
         let say = if all.len() > 1 { say.then(say!("({n} places)", n = all.len()), " ") } else { say };
-        let about = match kind { Trouble::Tight | Trouble::Short => About::Bend, Trouble::Near => About::Hole, Trouble::Thin => About::Edge, Trouble::Over => About::Undercut };
+        let about = match kind { Trouble::Tight | Trouble::Short => About::Bend, Trouble::Near => About::Hole, Trouble::Thin | Trouble::Form | Trouble::Table => About::Edge, Trouble::Over => About::Undercut };
         let fix = (kind == Trouble::Tight).then(|| Fix::Radius { faces: faces.clone(), r: (worst.need * 10.0 - 1e-6).ceil() / 10.0 });
         let mut p = Point::new(if kind == Trouble::Over { Grade::Bad } else { Grade::Warn }, about, say, rest).faces(faces).fix(fix);
         p.at = spot.map(|s| s.0);

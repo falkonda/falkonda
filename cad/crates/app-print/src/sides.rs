@@ -59,6 +59,11 @@ pub fn around(s: Shape, m: &Place) -> (V, V) {
     if s.tri.is_empty() { ([0.0; 3], [0.0; 3]) } else { (lo, hi) }
 }
 
+/// Much longer than the longest way through the room of the printer, and of any a little larger.
+pub fn giant(s: Shape, set: &Settings) -> bool {
+    let (lo, hi) = around(s, &AS_DRAWN);
+    (0..3).any(|k| hi[k] - lo[k] > 1.5 * length(set.plate))
+}
 /// Every side a part can lie on: as it is drawn, the six main ones, and large flat faces that nothing sticks out of.
 pub fn turns(s: Shape) -> Vec<Place> {
     let (lo, hi) = around(s, &AS_DRAWN);
@@ -140,7 +145,7 @@ pub fn weigh(s: Shape, turn: &Place, set: &Settings, z: f64, watch: &Watch) -> O
     let name = if up[2] > 0.999 { if flat { word!("Flat on its back") } else { word!("As it is drawn") } } else if up[2] < -0.999 { if flat { word!("Flat on its face") } else { word!("Upside down") } } else if up[long].abs() > 0.97 && r.slim() { word!("Standing on end") } else if up[2].abs() < 0.03 { word!("On its side") } else { word!("Tilted") };
     let high = p.hi[2] - p.lo[2];
     let skin = Skin::new(s, Some(&place), set.plate);
-    let fits = high <= set.plate[2] && (0..180).step_by(3).any(|a| fits(&skin, a as f64, set));
+    let fits = high <= set.plate[2] && (0..180).step_by(3).any(|a| fits(std::slice::from_ref(&skin), a as f64, set));
     let strong = 1.0 - (1.0 - z) * r.across(up);
     // a high part needs a broad foot
     let need = (high * high / 36.0).max(25.0);

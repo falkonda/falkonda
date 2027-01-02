@@ -5,9 +5,11 @@ use ecad_say::{Said, say};
 use crate::assembly::{Assembly, Comp, Pose};
 use crate::part::{BodyLook, Param, Part, Variant};
 use crate::names::Body;
-use crate::materials::{lent, long_known};
+use crate::materials::{lent, long_known, sawn};
 use crate::pic::Pic;
 use crate::steps::{Does, Cast, Source, Step};
+use crate::cloth::Cloth;
+use crate::metal::{Brake, Chart};
 use crate::mill::Mill;
 use crate::print::Print;
 use crate::trial::Trial;
@@ -50,15 +52,31 @@ use std::sync::Arc;
 /// 53 with drawings that have hole tables, lists of other parts of the app or changes.
 /// 54 with holes at the points of a sketch, tapered ones, and those for pipes and for screws in inches, with standard parts in inches,
 /// with copies of a pattern that are left out or differ, and with axes, points and planes that go by something.
-/// 56 with cables, hoses and pipes in assemblies. 55 is taken by another change.
+/// 55 with assemblies that have to stand something, parts that press on each other, loads that come often, and vibration.
+/// 56 with cables, hoses and pipes in assemblies.
 /// 57 with frames of profiles, their caps and gussets, and nets of lines.
 /// 58 with clips and voices in films, and words that move in other ways.
 /// 59 with parts that take edges and faces of the parts beside them.
-/// 60 with rows, circles and mirrored copies of components. 61 is taken by another change.
+/// 60 with rows, circles and mirrored copies of components.
+/// 61 with what simulators of robots want to know.
 /// 62 with the order in which an assembly goes together.
-/// 67 with variants of assemblies, and assemblies inside of others that stand in a position of their own. 63 to 66 are taken by other changes.
-/// 70 with notes that are pinned to a place. 68 and 69 are taken by other changes.
-const VERSION: u32 = 70;
+/// 63 with plastic parts.
+/// 64 with air and water around, through or in a part, and cases with slits or a fan.
+/// 65 with moulds.
+/// 67 with variants of assemblies, and assemblies inside of others that stand in a position of their own. 66 is taken by another change.
+/// 69 with gaps in an assembly that are watched, and how far sizes may be off.
+/// 70 with notes that are pinned to a place. 68 is taken by another change.
+/// 71 with gears, and sets of them in assemblies.
+/// 72 with solids that become sheet metal, louvers and other pressed forms, lofted bends, bend tables and the order of bends.
+/// 74 with rows of the table that switch steps, name a material, or size a sketch. 73 is taken by another change.
+/// 75 with supports like trees, layers of changing height, places, colours and several parts on the plate of the printer.
+/// 76 with shafts, springs, roller bearings and what was asked of machine parts.
+/// 77 with bodies that are bent, twisted, tapered or stretched.
+/// 78 with patterns for fabric and leather.
+/// 80 with cabinets, boxes, joints of boards, edge bands and the grain of bodies. 79 is taken by another change.
+/// 87 with drawings that look straight at slanted faces, along several planes or at a piece of the part, or keep the rules of a company.
+/// 81 to 86 are taken by other changes.
+const VERSION: u32 = 87;
 const HEAD: &str = "cad-project";
 
 /// One thing in a project: what a tab shows.
@@ -85,11 +103,15 @@ impl Project {
     pub fn write(&self) -> String {
         // the oldest that can hold what is in it
         let worn = |p: &Part| !p.faces.is_empty() || p.pic.covers() || !long_known(&p.material) || p.bodies.values().any(|l| l.coat.is_some() || !long_known(&l.material));
-        let paper = |l: &[Arc<app_paper::Sheet>]| if l.iter().any(|s| s.version() > 1) { 53 } else if l.is_empty() { 1 } else { 9 };
-        let part = |p: &Part| p.steps.iter().map(|s| match &s.does { Does::Beside(_) => 59, Does::Frame(_) | Does::Cap(_) | Does::Gusset(_) => 57, Does::Curve(c) if c.how == crate::steps::Bow::Net => 57, _ if s.newest() => 54, Does::Clay(_) => 48, Does::Span(_) | Does::Net(_) | Does::Match(_) | Does::Untrim(_) => 49, Does::Patch(q) if q.bend || !q.odd.is_empty() || !q.through.is_empty() => 49, Does::Loft(q) if !q.a.is_empty() || !q.b.is_empty() => 49, Does::Split(q) if q.of != 0 => 49, Does::Round(r) if r.ends => 45, Does::Chamfer(c) if c.ends => 45, Does::Sweep(e) if e.axial => 44, _ if s.skin() => 20, Does::Ruled(_) => 26, Does::Patch(_) => 24, Does::Extend(_) => 23, Does::Sheet(q) if q.d.0 != "0" => 23, Does::Split(q) if q.with.is_some() => 23, Does::Sheet(_) | Does::Thicken(_) | Does::Sew(_) => 20, Does::Erase(_) | Does::Swap(_) => 19, Does::Push(_) => 37, Does::Score(_) => 39, Does::Meet(_) => 41, Does::Bridge(_) => 42,
+        let wooden = |p: &Part| sawn(&p.material) || p.bodies.values().any(|l| sawn(&l.material) || l.grain != crate::wood::Grain::Auto);
+        let paper = |l: &[Arc<app_paper::Sheet>]| if l.iter().any(|s| s.version() > 2) { 87 } else if l.iter().any(|s| s.version() > 1) { 53 } else if l.is_empty() { 1 } else { 9 };
+        let part = |p: &Part| p.steps.iter().map(|s| match &s.does { Does::Cabinet(_) | Does::Chest(_) | Does::Joinery(_) | Does::Banding(_) => 80, Does::Gear(_) => 71, Does::Flex(_) => 77, Does::Shaft(_) | Does::Spring(_) => 76, Does::Norm(n) if n.rolls_new() => 76, Does::Mould(_) => 65, Does::Beside(_) => 59, Does::Frame(_) | Does::Cap(_) | Does::Gusset(_) => 57, Does::Curve(c) if c.how == crate::steps::Bow::Net => 57, _ if s.newest() => 54, Does::Clay(_) => 48, Does::Span(_) | Does::Net(_) | Does::Match(_) | Does::Untrim(_) => 49, Does::Patch(q) if q.bend || !q.odd.is_empty() || !q.through.is_empty() => 49, Does::Loft(q) if !q.a.is_empty() || !q.b.is_empty() => 49, Does::Split(q) if q.of != 0 => 49, Does::Round(r) if r.ends => 45, Does::Chamfer(c) if c.ends => 45, Does::Sweep(e) if e.axial => 44, _ if s.skin() => 20, Does::Ruled(_) => 26, Does::Patch(_) => 24, Does::Extend(_) => 23, Does::Sheet(q) if q.d.0 != "0" => 23, Does::Split(q) if q.with.is_some() => 23, Does::Sheet(_) | Does::Thicken(_) | Does::Sew(_) => 20, Does::Erase(_) | Does::Swap(_) => 19, Does::Push(_) => 37, Does::Score(_) => 39, Does::Meet(_) => 41, Does::Bridge(_) => 42,
             Does::Meshed(_) => 50, Does::File(f) if f.is_mesh() => 50,
-            Does::Curve(c) if c.stops.iter().any(|s| s.tie.is_some() || s.leg.is_some() || s.round.is_some()) => 43, Does::Move(m) if m.each => 38, Does::Chamfer(c) if c.angle.is_some() || c.turn => 36, Does::Round(r) if r.vary.is_some() => 18, Does::Round(r) if r.smooth => 4, Does::Case(c) if c.leads() => 5, Does::Case(_) => 2, Does::File(f) if f.seen => 40, Does::Circuit(_) => 8, Does::Norm(_) => 21, Does::Plate(_) | Does::Flange(_) | Does::Hem(_) | Does::Fold(_) => 25, Does::Project(_) => 12, Does::Image(_) => 22, Does::Rib(_) => 17, Does::Extrude(e) if e.thin.is_some() || e.start.0 != "0" => 16, Does::Revolve(e) if e.thin.is_some() => 16, Does::Curve(c) if c.how == crate::steps::Bow::Formula => 31, Does::Curve(_) => 15, Does::Sweep(e) if e.wire.is_some() || e.put => 15, Does::Sketch(k) if k.follows_curves() => 35, Does::Sketch(k) if k.draw.0.bends() => 34, Does::Sketch(k) if k.draw.0.entities().iter().any(|e| e.what.beside().is_some()) => 33, Does::Sketch(k) if k.ties.iter().any(|t| matches!(t.1, Source::Cast(Cast::Line(((_, 0), _))))) => 32, Does::Sketch(k) if k.ties.iter().any(|t| matches!(t.1, Source::Cast(Cast::Cut(_)))) => 30, Does::Sketch(k) if !k.repeats.is_empty() => 29, Does::Sketch(k) if !k.texts.is_empty() => 27, Does::Sketch(k) if k.draw.0.entities().iter().any(|e| e.what.is_curve()) => 14, Does::Sketch(k) if k.ties.iter().any(|t| matches!(t.1, Source::Cast(_))) => 12, _ => 1 }).max().unwrap_or(1).max(if p.pic.newest() { 11 } else if p.trial != Trial::default() { 10 } else if p.pic.reel != crate::reel::Reel::default() || p.pic.newer() { 7 } else if p.pic.photo.is_some() { 6 } else if p.pic != Pic::default() { 3 } else { 1 }).max(paper(&p.sheets)).max(if worn(p) { 13 } else { 1 }).max(if lent(&p.material) || p.bodies.values().any(|l| lent(&l.material)) { 40 } else { 1 }).max(if p.print == Print::default() { 1 } else { 28 }).max(if p.pic.reel.newest() { 58 } else { 1 }).max(if p.mill == Mill::default() { 1 } else { 47 });
-        let version = self.items.iter().map(|i| match &i.what { What::Part(p) => if p.remarks.is_empty() { part(p) } else { 70 }, What::Assembly(a) => if !a.remarks.is_empty() { 70 } else if a.has_setups() { 67 } else if !a.howto.none() { 62 } else if !a.manys.is_empty() || a.comps.values().any(|c| c.flip) { 60 } else if a.pic.reel.newest() { 58 } else if !a.cables.is_empty() { 56 } else if !a.drives.is_empty() || a.mech.links().iter().any(app_joint::Link::is_new) { 52 } else if a.runs.touches() { 51 } else if !a.runs.none() { 46 } else if a.comps.values().any(Comp::newest) || a.pic.covers() { 13 } else if a.pic.newest() { 11 } else { 8 }.max(paper(&a.sheets)) }).max().unwrap_or(1);
+            Does::Curve(c) if c.stops.iter().any(|s| s.tie.is_some() || s.leg.is_some() || s.round.is_some()) => 43, Does::Move(m) if m.each => 38, Does::Chamfer(c) if c.angle.is_some() || c.turn => 36, Does::Round(r) if r.vary.is_some() => 18, Does::Round(r) if r.smooth => 4, Does::Case(c) if c.leads() => 5, Does::Case(_) => 2, Does::File(f) if f.seen => 40, Does::Circuit(_) => 8, Does::Norm(_) => 21, Does::Convert(_) | Does::Stamp(_) | Does::Morph(_) => 72, Does::Plate(_) | Does::Flange(_) | Does::Hem(_) | Does::Fold(_) => 25, Does::Plastic(_) => 63, Does::Project(_) => 12, Does::Image(_) => 22, Does::Rib(_) => 17, Does::Extrude(e) if e.thin.is_some() || e.start.0 != "0" => 16, Does::Revolve(e) if e.thin.is_some() => 16, Does::Curve(c) if c.how == crate::steps::Bow::Formula => 31, Does::Curve(_) => 15, Does::Sweep(e) if e.wire.is_some() || e.put => 15, Does::Sketch(k) if k.follows_curves() => 35, Does::Sketch(k) if k.draw.0.bends() => 34, Does::Sketch(k) if k.draw.0.entities().iter().any(|e| e.what.beside().is_some()) => 33, Does::Sketch(k) if k.ties.iter().any(|t| matches!(t.1, Source::Cast(Cast::Line(((_, 0), _))))) => 32, Does::Sketch(k) if k.ties.iter().any(|t| matches!(t.1, Source::Cast(Cast::Cut(_)))) => 30, Does::Sketch(k) if !k.repeats.is_empty() => 29, Does::Sketch(k) if !k.texts.is_empty() => 27, Does::Sketch(k) if k.draw.0.entities().iter().any(|e| e.what.is_curve()) => 14, Does::Sketch(k) if k.ties.iter().any(|t| matches!(t.1, Source::Cast(_))) => 12, _ => 1 }).max().unwrap_or(1).max(if p.trial.newest() { 55 } else if p.pic.newest() { 11 } else if p.trial != Trial::default() { 10 } else if p.pic.reel != crate::reel::Reel::default() || p.pic.newer() { 7 } else if p.pic.photo.is_some() { 6 } else if p.pic != Pic::default() { 3 } else { 1 }).max(paper(&p.sheets)).max(if worn(p) { 13 } else { 1 }).max(if lent(&p.material) || p.bodies.values().any(|l| lent(&l.material)) { 40 } else { 1 }).max(if p.print == Print::default() { 1 } else if p.print.newest() { 75 } else { 28 }).max(if wooden(p) { 80 } else { 1 }).max(if p.pic.reel.newest() { 58 } else { 1 }).max(if p.mill == Mill::default() { 1 } else { 47 }).max(if p.cloth == Cloth::default() { 1 } else { 78 }).max(if p.variants.iter().any(|q| q.no.is_some() || !q.off.is_empty() || !q.material.is_empty() || q.v.keys().any(|k| !p.params.iter().any(|a| a.id == *k))) { 74 } else { 1 }).max(if p.charts.is_empty() && p.brake == Brake::default() { 1 } else { 72 });
+        let version = self.items.iter().map(|i| match &i.what { What::Part(p) => part(p).max(if p.remarks.is_empty() { 1 } else { 70 }), What::Assembly(a) => if !a.gears.is_empty() { 71 } else if !a.remarks.is_empty() { 70 } else if !a.stacks.none() { 69 } else if a.has_setups() { 67 } else if !a.duties.is_empty() { 76 } else if !a.howto.none() { 62 } else if !a.robot.none() { 61 } else if !a.manys.is_empty() || a.comps.values().any(|c| c.flip) { 60 } else if a.pic.reel.newest() { 58 } else if !a.cables.is_empty() { 56 } else if a.trial != Trial::default() { 55 } else if !a.drives.is_empty() || a.mech.links().iter().any(app_joint::Link::is_new) { 52 } else if a.runs.touches() { 51 } else if !a.runs.none() { 46 } else if a.comps.values().any(Comp::newest) || a.pic.covers() { 13 } else if a.pic.newest() { 11 } else { 8 }.max(paper(&a.sheets)) }).max().unwrap_or(1);
+        let blows = |t: &Trial| t.flow != Default::default() || t.asks == crate::trial::Asks::Flow;
+        let airy = |p: &Part| blows(&p.trial) || p.steps.iter().any(|s| matches!(&s.does, Does::Case(c) if c.fan.is_some() || !c.slits.is_empty()));
+        let version = if self.items.iter().any(|i| match &i.what { What::Part(p) => airy(p), What::Assembly(a) => blows(&a.trial) }) { version.max(64) } else { version };
         let mut out = format!("({HEAD} {version} ");
         self.name.save().write(&mut out);
         out.push_str(")\n");
@@ -115,10 +137,17 @@ impl Project {
                     for s in &a.sheets { for t in s.to_text().lines() { line("  ", "drawing", vec![t.to_string().save()]); } }
                     for v in &a.manys { line("  ", "many", vec![v.save()]); }
                     if !a.runs.none() { line("  ", "runs", vec![a.runs.save()]); }
+                    for (c, l) in &a.robot.limbs { line("  ", "limb", vec![c.save(), l.save()]); }
+                    for (j, m) in &a.robot.muscles { line("  ", "muscle", vec![j.save(), m.save()]); }
+                    for (n, d) in &a.robot.nets { line("  ", "net", vec![n.save(), d.save()]); }
                     if !a.howto.none() { line("  ", "howto", vec![a.howto.save()]); }
+                    if !a.stacks.none() { line("  ", "stacks", vec![a.stacks.save()]); }
                     for r in &a.remarks { line("  ", "note", vec![r.save()]); }
+                    for (k, d) in &a.duties { line("  ", "duty", vec![k.save(), d.save()]); }
                     for (k, c) in &a.cables { line("  ", "cable", vec![k.save(), c.save()]); }
+                    for (k, g) in &a.gears { line("  ", "gears", vec![k.save(), g.save()]); }
                     if a.pic != Pic::default() { line("  ", "picture", vec![a.pic.save()]); }
+                    if a.trial != Trial::default() { line("  ", "trial", vec![a.trial.save()]); }
                     continue;
                 }
             };
@@ -132,7 +161,10 @@ impl Project {
             if p.pic != Pic::default() { line("  ", "picture", vec![p.pic.save()]); }
             for s in &p.sheets { for t in s.to_text().lines() { line("  ", "drawing", vec![t.to_string().save()]); } }
             if p.print != Print::default() { line("  ", "print", vec![p.print.save()]); }
+            for c in &p.charts { line("  ", "bendtable", vec![c.save()]); }
+            if p.brake != Brake::default() { line("  ", "brake", vec![p.brake.save()]); }
             if p.mill != Mill::default() { line("  ", "mill", vec![p.mill.save()]); }
+            if p.cloth != Cloth::default() { line("  ", "cloth", vec![p.cloth.save()]); }
             for r in &p.remarks { line("  ", "note", vec![r.save()]); }
             if p.trial != Trial::default() { line("  ", "trial", vec![p.trial.save()]); }
         }
@@ -205,11 +237,18 @@ impl Project {
                 ("meant", [v]) => { a.meant.insert(Save::load(v)?); }
                 ("many", [v]) => a.manys.push(Save::load(v)?),
                 ("picture", [v]) => a.pic = Pic::load(v)?,
+                ("limb", [c, l]) => { a.robot.limbs.insert(u32::load(c)?, Save::load(l)?); }
+                ("muscle", [j, m]) => { a.robot.muscles.insert(u32::load(j)?, Save::load(m)?); }
+                ("net", [n, d]) => { a.robot.nets.insert(u32::load(n)?, Save::load(d)?); }
+                ("trial", [v]) => a.trial = Trial::load(v)?,
                 ("drive", [l, d]) => { a.drives.insert(u32::load(l)?, Save::load(d)?); }
                 ("runs", [v]) => a.runs = crate::runs::Runs::load(v)?,
                 ("note", [v]) => a.remarks.push(Save::load(v)?),
                 ("howto", [v]) => a.howto = crate::howto::HowTo::load(v)?,
+                ("duty", [k, d]) => { a.duties.insert(u32::load(k)?, Save::load(d)?); }
+                ("stacks", [v]) => a.stacks = crate::stack::Stacks::load(v)?,
                 ("cable", [k, c]) => { a.cables.insert(u32::load(k)?, Save::load(c)?); }
+                ("gears", [k, g]) => { a.gears.insert(u32::load(k)?, Save::load(g)?); }
                 (w, _) => return Err(Bad::unknown(w)),
             }
             return Ok(());
@@ -230,7 +269,10 @@ impl Project {
             ("drawing", [t]) => drawn(rows, t.str()?, &mut p.sheets)?,
             ("picture", [v]) => p.pic = Pic::load(v)?,
             ("print", [v]) => p.print = Print::load(v)?,
+            ("bendtable", [v]) => p.charts.push(Chart::load(v)?),
+            ("brake", [v]) => p.brake = Brake::load(v)?,
             ("mill", [v]) => p.mill = Mill::load(v)?,
+            ("cloth", [v]) => p.cloth = Cloth::load(v)?,
             ("note", [v]) => p.remarks.push(Save::load(v)?),
             ("trial", [v]) => p.trial = Trial::load(v)?,
             ("use", [v]) => p.variant = Some(usize::load(v)?),
@@ -297,9 +339,9 @@ mod tests {
         let mut p = Part::new("Upper \"link\"");
         p.params.push(Param { id: "reach".into(), v: "150".into(), note: "Shoulder to elbow".into() });
         let a = p.add(Does::Simple(Simple { w: "reach".into(), ..Default::default() }));
-        let b = p.add(Does::Round(Round { at: vec![Pick::Face(Face { step: a, side: Side::End(0), copy: 0, near: [1.0, 2.0, 3.0] })], r: "reach / 50".into(), ..Default::default() }));
+        let b = p.add(Does::Round(Round { at: vec![Pick::Face(Face { step: a, side: Side::End(0), copy: 0, comp: 0, near: [1.0, 2.0, 3.0] })], r: "reach / 50".into(), ..Default::default() }));
         p.set_look(Body { step: a, piece: 0 }, BodyLook { name: "Arm".into(), ..Default::default() });
-        p.variants.push(Variant { name: "Long".into(), v: [("reach".to_string(), Num::from(180.0))].into() });
+        p.variants.push(Variant { name: "Long".into(), v: [("reach".to_string(), Num::from(180.0))].into(), ..Variant::default() });
         p.variant = Some(0);
         p.now = 1;
         assert_eq!(b, 2);
@@ -333,10 +375,31 @@ mod tests {
         let back = Project::read(&u).unwrap();
         assert_eq!(back, both);
         assert!(back.items[0].part().unwrap().print.laid().is_some() && crate::Print::default().laid().is_none());
+        both.items[0].part_mut().unwrap().print = crate::Print { hold: crate::print::Hold::Trees, vary: true, bands: vec![crate::print::Band::default()], spots: vec![crate::print::Spot { at: [1.0, 2.5, -3.0], ..Default::default() }], seam: crate::print::Seam::Back, iron: true, mates: vec![crate::print::Mate { body: crate::names::Body { step: 2, piece: 1 }, color: "#ff8800".into() }], apart: true, copies: 3, changes: vec![crate::print::Change { at: 4.0, color: "#102030".into() }], swaps: true, ..crate::Print::default() };
+        let u = both.write();
+        assert!(u.starts_with("(cad-project 75 "), "{u}");
+        assert_eq!(Project::read(&u).unwrap(), both);
+        both.items[0].part_mut().unwrap().print = crate::Print::default();
         // how it is milled, with a tool of one's own and a step left out
         both.items[0].part_mut().unwrap().mill = crate::Mill { machine: "haas".into(), sides: crate::mill::Sides::Both, tools: vec![crate::mill::Cutter { tool: "flat 6 20 3".into(), feed: 900.0, ..Default::default() }], off: vec!["1-rough-6".into()], lay: vec![1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, -1.0, 0.0], ..Default::default() };
         let u = both.write();
         assert!(u.starts_with("(cad-project 47 "), "{u}");
+        assert_eq!(Project::read(&u).unwrap(), both);
+        // how it is bent, and the table it goes by
+        {
+            use crate::metal::{Brake, Chart, Sample};
+            let q = both.items[0].part_mut().unwrap();
+            q.charts = vec![Chart { name: "Shop \"A\"".into(), rows: vec![Sample::default(), Sample { r: 1.0, angle: 45.0, v: 0.7 }], ..Default::default() }];
+            q.brake = Brake { order: vec![Face { step: 1, side: Side::Wall(1), copy: 0, near: [0.0; 3], comp: 0 }], punch: "gooseneck".into() };
+        }
+        let u = both.write();
+        assert!(u.starts_with("(cad-project 72 "), "{u}");
+        assert_eq!(Project::read(&u).unwrap(), both);
+        // a cover of it, with a seam on an edge and a drawn one
+        let f = crate::Face { step: 1, side: crate::names::Side::Wall(2), copy: 0, near: [1.0, 2.0, 3.0], comp: 0 };
+        both.items[0].part_mut().unwrap().cloth = Cloth { faces: vec![f], own: true, edges: vec![crate::Edge::new(f, crate::Face { side: crate::names::Side::End(0), ..f }, [0.5, 0.0, 9.0])], cuts: vec![crate::cloth::Cut { at: [1.0, 2.0, 3.0], from: Some([0.0, 0.25, 0.0]), ..Default::default() }], stuff: "woven".into(), thread: crate::cloth::Thread::Z, allow: 0.0, ..Cloth::default() };
+        let u = both.write();
+        assert!(u.starts_with("(cad-project 78 "), "{u}");
         assert_eq!(Project::read(&u).unwrap(), both);
         // a board that runs together with it
         let mut both = p.clone();
@@ -386,6 +449,10 @@ mod tests {
             let t = noted.write();
             assert!(t.starts_with("(cad-project 70 "), "{t}");
             assert_eq!(Project::read(&t).unwrap(), noted);
+            // a cabinet with a note needs the newer of the two
+            noted.items[0].part_mut().unwrap().material = "chipboard".into();
+            assert!(noted.write().starts_with("(cad-project 80 "));
+            noted.items[0].part_mut().unwrap().material = p.items[0].part().unwrap().material.clone();
             assert_eq!(noted.items[0].part().unwrap().remarks[0].words.len(), Remark::MOST);
         }
         // gears, a cam, and which parts they were read off
@@ -446,6 +513,19 @@ mod tests {
         assert_eq!(Project::read(&words).unwrap().items[0].part().unwrap().pic.reel.scenes[0].come, Come::Each);
     }
 
+    /// Air and water, slits and a fan are newer than everything older programs read.
+    #[test]
+    fn air_and_water_come_back() {
+        use crate::trial::{Asks, Flow, Place};
+        let with = |f: &dyn Fn(&mut Part)| { let mut p = project(); let q = p.items[0].part_mut().unwrap(); q.pic.reel.clips.push(Default::default()); f(q); p };
+        let case = |c: crate::case::Case| with(&|q| { q.add(Does::Case(c.clone())); });
+        for p in [with(&|q| q.trial.asks = Asks::Flow), with(&|q| q.trial.flow = Flow { place: Place::Case, ..Flow::default() }), case(crate::case::Case { slits: vec![crate::case::Look::Front], ..Default::default() }), case(crate::case::Case { fan: Some(crate::case::Look::Front), ..Default::default() })] {
+            let t = p.write();
+            assert!(t.starts_with("(cad-project 64 "), "{t}");
+            assert_eq!(Project::read(&t).unwrap(), p);
+        }
+    }
+
     /// Older programs can't read a material that says from where its strength is.
     #[test]
     fn a_material_of_another_program_is_new() {
@@ -471,7 +551,7 @@ mod tests {
         let t = p.write();
         assert!(t.starts_with("(cad-project 2 "));
         assert_eq!(Project::read(&t).unwrap(), p, "{t}");
-        let face = Face { step: 1, side: Side::Bore, copy: 2, near: [1.0, 2.5, -3.0] };
+        let face = Face { step: 1, side: Side::Bore, copy: 2, comp: 0, near: [1.0, 2.5, -3.0] };
         let pic = &mut p.items[1].part_mut().unwrap().pic;
         *pic = Pic { light: crate::pic::Light::Own, lens: 100.0, view: Some(Default::default()), ..Pic::default() };
         pic.faces.insert(face, crate::pic::Skin::Glossy.into());
@@ -530,6 +610,31 @@ mod tests {
         assert_eq!(Project::read(&t).unwrap(), p, "{t}");
     }
 
+    /// Only a drawing with something new in it needs the newest program, also beside other new things.
+    #[test]
+    fn new_drawings_need_a_new_program() {
+        use app_paper::{Break, Look, Paper, Rules, Sheet, What as View};
+        let mut p = Project::new("Shaft");
+        let id = p.add(What::Part(Part::default()));
+        let put = |p: &mut Project, s: &Sheet, note: bool| {
+            let q = p.item_mut(id).unwrap().part_mut().unwrap();
+            q.sheets = vec![Arc::new(s.clone())];
+            q.remarks = if note { vec![crate::remark::Remark::new(0, kern_math::Vec3::X, kern_math::Vec3::Z, "Look")] } else { vec![] };
+        };
+        let mut s = Sheet::new(Paper::A4, true);
+        let v = s.add(View::From(Look::FRONT), kern_math::Vec2::new(100.0, 90.0));
+        let mut short = s.clone();
+        short.view_mut(v).unwrap().breaks = vec![Break { up: false, from: -30.5, to: 1e-3 }];
+        let mut ruled = s.clone();
+        ruled.rules = Some(Arc::new(Rules { name: "Gehäuse \\ \"GmbH\"".into(), scales: vec![0.5, 1.0 / 3.0], materials: vec!["Steel, 1.0038".into()], ..Rules::default() }));
+        for (s, note, v) in [(&s, false, 9), (&s, true, 70), (&ruled, false, 87), (&ruled, true, 87), (&short, false, 9)] {
+            put(&mut p, s, note);
+            let t = p.write();
+            assert!(t.starts_with(&format!("(cad-project {v} ")), "{v}: {t}");
+            assert_eq!(Project::read(&t).unwrap(), p, "{t}");
+        }
+    }
+
     /// What a face, a body and a component look like is kept, and only a file with something of that in it is new.
     #[test]
     fn appearances_come_back() {
@@ -537,7 +642,7 @@ mod tests {
         let (brass, red) = (Wear::Coat(Skin::Brass.into()), Wear::Paint([200, 55, 45]));
         let glossy = Wear::Coat(Coat { skin: Skin::Glossy, tint: Tint::Blue });
         let body = Body { step: 1, piece: 0 };
-        let face = Face { step: 1, side: Side::Bore, copy: 2, near: [1.0, 2.5, -3.0] };
+        let face = Face { step: 1, side: Side::Bore, copy: 2, comp: 0, near: [1.0, 2.5, -3.0] };
         let same = |p: &Project, v: u32| { let t = p.write(); assert!(t.starts_with(&format!("(cad-project {v} ")), "{t}"); assert_eq!(Project::read(&t).unwrap(), *p, "{t}"); };
         let mut p = project();
         let part = |p: &mut Project, f: &dyn Fn(&mut Part)| f(p.items[0].part_mut().unwrap());
@@ -679,6 +784,34 @@ mod tests {
         let t = p.write();
         assert!(t.starts_with("(cad-project 16 ") && !had.starts_with("(cad-project 16 "), "older programs could not");
         assert_eq!(Project::read(&t).unwrap(), p, "{t}");
+    }
+
+    #[test]
+    fn a_robot_comes_back_as_it_was() {
+        use crate::robot::*;
+        let mut p = Project::new("Robot");
+        let mut a = Assembly::new("Robot");
+        let own = |a: &mut Assembly, n: &str| a.insert(n, Comp::default(), app_joint::Place::HOME).number();
+        let (foot, arm) = (own(&mut a, "Foot"), own(&mut a, "Arm"));
+        assert!(!p.write().contains("limb"));
+        let touch = |form| Touch { name: "a \"b\"".into(), form, at: [1.0, -2.5, 1e-7], turn: [0.5, 0.5, -0.5, 0.5], grip: Some(0.8) };
+        a.robot.set_limb(foot, Limb { heft: Some(Heft { grams: 1234.5, middle: [0.1, 0.2, 0.3], about: [1.0, 2.0, 3.0, -0.1, 0.2, -0.3] }), own: true, ..Limb::default() });
+        a.robot.set_limb(arm, Limb { touch: Some([Form::Box([1.0, 2.0, 3.0]), Form::Cylinder([1.0, 2.0]), Form::Capsule([1.0, 2.0]), Form::Ball(4.0), Form::Egg([1.0, 2.0, 3.0]), Form::Net(1)].map(touch).to_vec()), between: true, ..Limb::default() });
+        a.robot.nets.insert(1, Arc::new("abc+/=".into()));
+        let c = |i: u32| app_joint::Connector::along(app_joint::CompId::new(i), kern_math::Vec3::ZERO, kern_math::Vec3::Z);
+        let j = a.mech.tie(app_joint::Kind::Turning.between(c(foot), c(arm)).name("J")).unwrap().number();
+        a.robot.set_muscle(j, Muscle { force: Some(40.0), speed: Some(3.0), damping: 0.1, rubs: 0.2, armature: 0.01, spring: 5.0, rest: -0.5, motors: vec![Motor { name: "M".into(), does: Drives::Place([100.0, 10.0]), gear: 9.0, told: Some([-1.0, 1.0]), force: None }, Motor { does: Drives::Speed(2.0), ..Motor::default() }, Motor::default()] });
+        let id = p.add(What::Assembly(a.clone()));
+        let t = p.write();
+        assert!(t.starts_with("(cad-project 61 "), "older programs could not");
+        assert_eq!(Project::read(&t).unwrap(), p, "{t}");
+        // what is deleted takes along what was known of it
+        a.remove(&[app_joint::CompId::new(arm)]);
+        a.sweep();
+        assert!(a.robot.limbs.len() == 1 && a.robot.muscles.is_empty() && a.robot.nets.is_empty(), "{:?}", a.robot);
+        p.items.iter_mut().find(|i| i.id == id).unwrap().what = What::Assembly(a);
+        assert_eq!(Project::read(&p.write()).unwrap(), p);
+        for i in 0..t.len() { if t.is_char_boundary(i) { let _ = Project::read(&t[..i]); } }
     }
 
     #[test]

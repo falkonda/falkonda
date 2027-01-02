@@ -2,7 +2,7 @@
 resolver = "3"
 members = ["crates/*"]
 # All but app-exchange: compiling it takes more than 5 GB of memory. `cargo build -p app-exchange` builds it when it is needed.
-default-members = ["crates/app", "crates/app-board", "crates/app-bring", "crates/app-cable", "crates/app-case", "crates/app-clip", "crates/app-doc", "crates/app-draw", "crates/app-engine", "crates/app-film", "crates/app-gear", "crates/app-joint", "crates/app-make", "crates/app-mill", "crates/app-nest", "crates/app-page", "crates/app-paper", "crates/app-picture", "crates/app-print", "crates/app-run", "crates/app-sketch", "crates/app-solve", "crates/app-sound", "crates/app-stage", "crates/app-trial", "crates/app-ui"]
+default-members = ["crates/app", "crates/app-board", "crates/app-bear", "crates/app-bring", "crates/app-cable", "crates/app-case", "crates/app-chain", "crates/app-clip", "crates/app-cog", "crates/app-differ", "crates/app-doc", "crates/app-draw", "crates/app-engine", "crates/app-film", "crates/app-flow", "crates/app-gear", "crates/app-joint", "crates/app-lighter", "crates/app-make", "crates/app-mill", "crates/app-mould", "crates/app-nest", "crates/app-page", "crates/app-paper", "crates/app-pad", "crates/app-picture", "crates/app-print", "crates/app-puck", "crates/app-robot", "crates/app-run", "crates/app-sketch", "crates/app-solve", "crates/app-sound", "crates/app-stage", "crates/app-trial", "crates/app-ui", "crates/app-wood"]
 exclude = [".kernel", "tools", "renderer"]
 
 # The name of the command and of the package. What people read is `NAME` in crates/app/src/lib.rs.
@@ -25,13 +25,14 @@ occt-topo = { git = "https://github.com/Thrivima-Labs/OCCT-Rust", rev = "bace758
 
 # PartScript: the language, what connects it to the kernel, and vectors. One revision for all of it. It has to pin the same revision of
 # the kernel as this file, with the same patches: `kernel/README.md`.
-kern-form = { git = "https://github.com/falkonda/PartScript", rev = "e26c220e858ba8f68a5a190304406d2490684ced" }
-kern-math = { git = "https://github.com/falkonda/PartScript", rev = "e26c220e858ba8f68a5a190304406d2490684ced" }
-kern-occt = { git = "https://github.com/falkonda/PartScript", rev = "e26c220e858ba8f68a5a190304406d2490684ced" }
-kern-script = { git = "https://github.com/falkonda/PartScript", rev = "e26c220e858ba8f68a5a190304406d2490684ced" }
+kern-form = { git = "https://github.com/falkonda/PartScript", rev = "e02a151fc73f69ca64ef87f92aceb782d29a83e0" }
+kern-math = { git = "https://github.com/falkonda/PartScript", rev = "e02a151fc73f69ca64ef87f92aceb782d29a83e0" }
+kern-occt = { git = "https://github.com/falkonda/PartScript", rev = "e02a151fc73f69ca64ef87f92aceb782d29a83e0" }
+kern-script = { git = "https://github.com/falkonda/PartScript", rev = "e02a151fc73f69ca64ef87f92aceb782d29a83e0" }
 
 # Falkonda's circuit boards. Only app-board uses them, to read boards and their parts; the app itself takes ecad-tell and ecad-count. They lie in the folder beside this one, as in
 # falkonda/falkonda. A clone of this repository alone gets that folder from kernel/setup.sh.
+ecad-access = { path = "../ecad/crates/access" }
 ecad-board = { path = "../ecad/crates/board" }
 ecad-bench = { path = "../ecad/crates/bench" }
 ecad-product = { path = "../ecad/crates/product" }
@@ -93,4 +94,11 @@ opt-level = 3
 [profile.dev.package.render-denoise]
 opt-level = 3
 [profile.dev.package.render-studio]
+opt-level = 3
+# So are sums over many small cells.
+[profile.dev.package.app-solve]
+opt-level = 3
+[profile.dev.package.app-flow]
+opt-level = 3
+[profile.dev.package.app-lighter]
 opt-level = 3

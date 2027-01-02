@@ -160,3 +160,31 @@ fn many_holes_are_quick() {
     assert_eq!(g.list.len(), 2001);
     assert!(ms < 2000, "{ms} ms");
 }
+
+/// What the language would do otherwise is left out of the script, and said there. It made one body of balls that reach into each other, and
+/// three edges of a corner with two sizes did not run at all.
+#[test]
+fn a_script_says_what_it_can_not() {
+    let e = Engine::default();
+    for (gap, apart) in [(12.0, false), (30.0, true)] {
+        let mut p = Part::new("t");
+        p.add(Does::Simple(Simple { w: 4.0.into(), l: 4.0.into(), h: 4.0.into(), ..Default::default() }));
+        let ball = p.add(Does::Solid(Solid { shape: Round3::Ball, x: 50.0.into(), d: 20.0.into(), result: Blend::New, ..Default::default() }));
+        let many = p.add(Does::Pattern(Pattern { what: vec![ball], how: Array::Grid(Grid { a: Axis::X, n: 3.0.into(), gap: gap.into(), ..Default::default() }), ..Default::default() }));
+        let b = e.build(&p, &Order::default()).unwrap();
+        assert_eq!(b.bodies.len(), 4);
+        if apart { common::said(&e, &p, &b); } else { let s = app_engine::script::write(&e, &p, &b); assert!(s.unsaid == [many] && s.text().contains("reach into each other"), "{}", s.text()); }
+    }
+    let mut p = Part::new("t");
+    p.add(Does::Simple(Simple { w: 20.0.into(), l: 20.0.into(), h: 20.0.into(), ..Default::default() }));
+    let b = e.build(&p, &Order::default()).unwrap();
+    let s = &b.bodies[0];
+    let (top, corner) = (b.bodies[0].body.bounds().unwrap().max, |m: kern_math::Vec3, t: kern_math::Vec3| [m.x - t.x, m.y - t.y, m.z - t.z].iter().filter(|d| d.abs() < 1e-6).count() == 2);
+    let at: Vec<Pick> = s.body.edges().unwrap().iter().enumerate().filter(|q| corner(q.1.mid, top)).filter_map(|q| app_engine::pick_edge(s, q.0)).collect();
+    assert_eq!(at.len(), 3);
+    let c = p.add(Does::Chamfer(Chamfer { at, r: 2.0.into(), other: Some(5.0.into()), ..Default::default() }));
+    let b = e.build(&p, &Order::default()).unwrap();
+    assert_eq!(b.steps[1].is, Is::Fine);
+    let s = app_engine::script::write(&e, &p, &b);
+    assert!(s.unsaid == [c] && s.text().contains("in two steps"), "{}", s.text());
+}

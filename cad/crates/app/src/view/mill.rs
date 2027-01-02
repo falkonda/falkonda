@@ -28,9 +28,9 @@ fn called(x: &Tool) -> Said { x.name() }
 /// With its number in the machine.
 fn numbered(i: usize, x: &Tool, gap: &str) -> Said { Said::join([Said::name(format!("T{}", i + 1)), called(x)], gap) }
 /// Every tool has its own colour, on the scale and in the lists.
-fn hue(t: T, i: usize) -> app_ui::geom::Color {
-    const DAY: [u32; 8] = [0x2f77b8, 0xc98a1b, 0x5f8f3e, 0xa65a78, 0x6f6bb5, 0x2f8f8b, 0xb5603a, 0x7a7f45];
-    const NIGHT: [u32; 8] = [0x6aa9e0, 0xe0ab4c, 0x92bd72, 0xcf8ba5, 0xa09ce0, 0x63bdb8, 0xdb8c69, 0xb0b577];
+pub fn hue(t: T, i: usize) -> app_ui::geom::Color {
+    const DAY: [u32; 8] = [0x9f85fb, 0xd39200, 0x508877, 0x16224b, 0x493d5c, 0x51acbb, 0xba6505, 0x715550];
+    const NIGHT: [u32; 8] = [0x6491ee, 0xf0c860, 0xc8e5c1, 0xd2699b, 0xf49795, 0x55bff4, 0x8c753d, 0x99b00c];
     app_ui::geom::rgb(if t.dark { NIGHT } else { DAY }[i % 8])
 }
 fn sign_of(k: Kind) -> &'static str { match k { Kind::Flat | Kind::Ball => "cutter", Kind::Point => "chamfer", Kind::Drill => "hole" } }
@@ -168,7 +168,7 @@ fn code(v: &V<'_>) -> El {
     }
     let (share, at) = ((rows / n.max(1) as f64).min(1.0) as f32, (c.top / (n as f64 - rows).max(1.0)) as f32);
     let bar = draw(move |b, m| { if share < 1.0 { let h = (m.r.h * share).max(28.0); b.fill(rect(m.r.x + 3.0, m.r.y + (m.r.h - h) * at, 5.0, h), 2.5, t.ink3.fade(if m.hover { 0.8 } else { 0.4 })); } }).abs(None, Some(0.0), Some(0.0), Some(0.0)).w(11.0).id("mill-code-bar")
-        .raw(move |r, m| match r { Raw::Down(d) | Raw::Drag(d) => { let to = f64::from(((d.at.y - m.y) / m.h.max(1.0)).clamp(0.0, 1.0)); Some(act(move |a| { let (n, now, rows) = (a.mills().and_then(|p| p.code.as_ref()).map_or(0, |c| c.text.len()) as f64, a.mills().and_then(|p| p.code.as_ref()).map_or(0.0, |c| c.top), a.code_rows() - 2.0); a.mill_code_scroll((n - rows).max(0.0) * to - now); })) } _ => None });
+        .raw(move |r, m| match r { Raw::Down(d) | Raw::Drag(d) => { let to = f64::from(((d.at.y - m.y) / m.h.max(1.0)).clamp(0.0, 1.0)); Some(act(move |a| { let (n, now, rows) = (a.mills().and_then(|p| p.code.as_ref()).map_or(0, |c| c.text.len()) as f64, a.mills().and_then(|p| p.code.as_ref()).map_or(0.0, |c| c.top), a.code_rows() - 2.0); a.mill_code_scroll((n - rows).max(0.0) * to - now); })) } _ => None }).steps(|n| Some(act(move |a| a.mill_code_scroll(-n)))).named(say!("Lines of the program"));
     let wheel = row().cover().id("mill-code-lines").raw(|r, _| if let Raw::Wheel(_, by, _) = r { Some(act(move |a| a.mill_code_scroll(f64::from(by / HIGH)))) } else { None });
     let foot = col().pads(10.0, 16.0, 12.0, 16.0).line_top(t.line2).kid(text(say!("{n} line|{n} lines"), small().even()).ink(t.ink3));
     col().id("left").kid(top).kid(list.kid(wheel.through()).kid(bar).grow(1.0).clip()).kid(foot)
@@ -250,7 +250,7 @@ pub fn right(v: &mut V<'_>) -> El {
     let (a, t) = (v.a, v.t);
     let (Some(p), Some(w)) = (a.mills(), a.work()) else { return row() };
     if p.empty { return frame(t, "mill", vec![title(t, Some("mill"), say!("Nothing to mill yet"), None), section(t, true).kid(para(say!("The part has no solid. Its first steps need to work before it can be milled."), body(), t.ink2))], Some(col().kid(btn(t, None, say!("Open the part"), Look::Plain, act(|a| a.close_mill()))))); }
-    let name = w.shown.iter().filter(|s| !s.solid.body.sheet).nth(1).and_then(|_| p.form.as_ref()).map_or_else(|| Said::name(w.part.name.clone()), |f| w.body_name(f.key.0));
+    let name = w.shown.iter().filter(|s| !s.solid.body.sheet).nth(1).and_then(|_| p.form.as_ref()).map_or_else(|| Said::name(w.part.called()), |f| w.body_name(f.key.0));
     let Some(d) = p.done.as_ref() else {
         let stuck = !a.mill_busy();
         let s = section(t, true).kid(if stuck { note(t, Mood::Bad, say!("This part cannot be planned"), vec![]) } else { little(t, if p.form.is_none() { say!("Looking at it from all sides") } else { say!("Choosing tools and their ways") }) }).maybe((!stuck).then(|| line_of(a, t, p.planning().map(|s| s.0 as f32), true).margin(8.0, 0.0, 0.0, 0.0)));
@@ -261,6 +261,7 @@ pub fn right(v: &mut V<'_>) -> El {
     let nothing = d.film.ways.is_empty();
     let time = app_mill::hours(plan.secs());
     let mut l = vec![title(t, Some("mill"), &if nothing { say!("Nothing to mill") } else if exact { time } else { say!("About {time}") }, Some(para(Said::join([if two { say!("Both sides") } else { say!("One side") }, say!("{n} tool|{n} tools", n = d.tools.len()), say!("{n} file|{n} files", n = d.work.files.len())], ", "), body(), t.ink2)))];
+    l.extend(super::variants::picker(t, w));
     // ---- whether it will work ----
     let mut s = section(t, true).kid(head(t, say!("Will it work?")));
     for c in &d.work.checks { s = s.kid(check_row(v, c)); }
@@ -348,13 +349,15 @@ pub fn scale(v: &V<'_>) -> Option<El> {
     }).h(28.0).own(Put::Fill).id("mill-scale").cursor(Cursor::Slide).raw(|r, n| match r {
         Raw::Down(q) | Raw::Drag(q) => { let s = share_at(q.at.x, n); Some(act(move |a| a.mill_slide(s))) }
         Raw::Up(q) if q.phase != Phase::Stop => { let s = share_at(q.at.x, n); Some(act(move |a| a.mill_slide(s))) }
-        Raw::Wheel(_, by, _) => { let s = -f64::from(by.signum()) * 0.005; Some(act(move |a| { if let Some(now) = a.mills().and_then(|p| { let d = p.done.as_ref()?; Some(d.share(if p.end { d.film.secs() } else { p.t })) }) { a.mill_slide(now + s); } })) }
+        Raw::Wheel(_, by, _) => { let s = -f64::from(by.signum()) * 0.005; Some(act(move |a| { a.mill_slide(a.mill_share() + s); })) }
         _ => None,
-    });
+    }).steps(|n| Some(act(move |a| a.mill_slide(a.mill_share() + n * 0.005)))).named(say!("Time of the milling")).holds(format!("{} %", fmt(a.mill_share() * 100.0, 0)));
     Some(col().abs(Some(12.0), None, None, Some(12.0)).w((room.w - 24.0).max(120.0)).pads(5.0, 8.0, 4.0, 8.0).round(R3).fill(t.float.fade(0.92)).ring(0.5, t.line).solid().kid(top).kid(bar))
 }
 fn share_at(x: f32, n: Rect) -> f64 { f64::from(((x - n.x - 8.0) / (n.w - 16.0).max(1.0)).clamp(0.0, 1.0)) }
 impl App {
+    /// How much of the milling is over at the moment that is shown.
+    fn mill_share(&self) -> f64 { self.mills().and_then(|p| { let d = p.done.as_ref()?; Some(d.share(if p.end { d.film.secs() } else { p.t })) }).unwrap_or(0.0) }
     pub fn mill_slide(&mut self, share: f64) { if let Some(t) = self.mills().and_then(|p| Some(p.done.as_ref()?.moment(share))) { if let Some(p) = &mut self.mill { p.spot = None; } self.mill_go(t); } }
 }
 

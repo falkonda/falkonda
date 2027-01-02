@@ -243,7 +243,7 @@ impl<'a, 'd: 'a> Reader<'a, 'd> {
         if shapes.is_empty() { return; }
         let layer = h.layer.unwrap_or_else(|| self.out.layer(say!("Drawing")));
         let width = h.drawn.then(|| h.thick * h.at.x.norm());
-        self.out.lines.extend(shapes.into_iter().filter(Shape::is_finite).map(|shape| Line { shape, layer, help: h.dashed && !h.filled, width }));
+        for shape in shapes { if shape.is_finite() { self.out.lines.push(Line { shape, layer, help: h.dashed && !h.filled, width }); } else { self.out.skip("curve"); } }
     }
 }
 

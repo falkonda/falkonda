@@ -26,7 +26,14 @@ impl Desk {
     }
     /// An empty part with a sketch open on the top plane.
     pub fn sketch(name: &str) -> Self { let mut d = Self::new(name); d.go("click New project; key Enter; key Shift S; key 1"); assert!(d.app().session().is_some(), "no sketch is open"); d }
-    pub fn go(&mut self, script: &str) -> &mut Self { for l in script.split([';', '\n']) { if let Err(e) = self.s.run(l.trim()) { panic!("{}: {e}", l.trim()); } } self }
+    pub fn go(&mut self, script: &str) -> &mut Self { for l in script.split([';', '\n']) { if let Err(e) = self.s.run(l.trim()) { panic!("{}: {e}", l.trim()); } self.usable(l.trim()); } self }
+    /// Wherever a test goes: everything that does something has a name and can be reached without a mouse.
+    fn usable(&mut self, after: &str) {
+        let f = &mut self.s.f;
+        let mut bad: Vec<String> = f.things().0.iter().flat_map(|t| t.nameless().into_iter().map(|t| format!("no name: {:?} at {:?} {:?} {}", t.is, t.place.map(f32::round), t.kids.iter().map(|k| &k.name).collect::<Vec<_>>(), t.more)).collect::<Vec<_>>()).collect();
+        bad.extend(f.ui.out_of_reach().into_iter().map(|s| format!("only with a mouse: {s}")));
+        assert!(bad.is_empty(), "after \"{after}\" not everybody can use this:\n{}", bad.join("\n"));
+    }
     pub fn app(&self) -> &App { &self.s.f.app }
     fn open(&self) -> &Session { self.app().session().expect("no sketch is open") }
     fn sk(&self) -> &Sketch { &self.open().sk }

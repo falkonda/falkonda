@@ -44,6 +44,11 @@ repairs. On that revision [brep-conformance](https://github.com/springcraft-ai/b
 | `0041` | an edge that is the border of a spline surface comes out in about 200 pieces instead of 16,384: files with such faces hung for minutes |
 | `0042` | springs, sweeps, lofts and rings get a grid of triangles: about a ninth as many, and thirty times as fast. The flanks of a cut thread are measured along their turns, not from turn to turn: an eighth of the triangles and of the time |
 | `0043` | a ball with nothing but holes in it is the whole ball without them: it was read with a wrong volume |
+| `0044` | two bodies with thousands of edges in the same place are joined in little memory: a part joined with a turned copy of itself took 13 GB |
+| `0045` | an edge that runs into the pole of a ball or the tip of a cone does not turn round it: some turned a thousand million times, and to weigh the part took all memory there is |
+| `0046` | numbers without measure in a STEP file, such as a length of 1E+300, are refused and named: the search for a point on such an edge had no end |
+| `0047` | a closed free curve that is turned round an axis keeps its wall in a STEP file: it is trimmed from a point to the same point, and was lost |
+| `0048` | closed free curves and surfaces whose knots go on beyond their ends are read without those: a wall between two rims came inside out, and a public example weighed 2 % too much |
 
 `setup.sh` fetches the public revision into `.kernel` (about 30 MB), applies the patches in order and
 compares the result with `expected-tree`, the git tree that was tested. `[patch]` in `Cargo.toml`

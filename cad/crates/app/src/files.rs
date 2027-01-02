@@ -100,7 +100,7 @@ impl Homes {
 impl App {
     /// All parts as they are now, without what a tool that is still open has done.
     pub fn project(&self) -> Project {
-        let items = self.works.iter().filter(|w| !self.spare(w)).map(|w| Item { id: w.id, what: match &w.asm { Some(a) => { let mut d = a.kept(); d.name.clone_from(&w.part.name); d.pic.clone_from(&w.part.pic); What::Assembly(d) } None => What::Part(if w.holds() { w.past.before().map_or_else(|| w.part.clone(), |s| s.part.clone()) } else { w.part.clone() }) } }).collect();
+        let items = self.works.iter().filter(|w| !self.spare(w)).map(|w| Item { id: w.id, what: match &w.asm { Some(a) => { let mut d = a.kept(); d.name.clone_from(&w.part.name); d.pic.clone_from(&w.part.pic); d.trial.clone_from(&w.part.trial); What::Assembly(d) } None => What::Part(if w.holds() { w.past.before().map_or_else(|| w.part.clone(), |s| s.part.clone()) } else { w.part.clone() }) } }).collect();
         Project { name: self.file.name.clone(), items, last: self.file.last }
     }
 
@@ -171,6 +171,7 @@ impl App {
             "step" | "stp" | "p21" => self.bring(p),
             e if app_bring::Kind::of(e).is_some() => self.bring_drawing(p),
             e if app_mesh::Kind::of(e).is_some() => self.bring_mesh(p),
+            e if crate::robots::ENDS.contains(&e) => self.bring_robot(p),
             // a board dropped on a part gets its case there; anywhere else it opens as what it is
             _ if self.here.is_none() && self.guests.takes(&p) => self.open_guest(Some(&p), false),
             app_board::END if self.asm().is_some() => self.bring_circuit(p),
@@ -206,7 +207,7 @@ impl App {
         // a file that was renamed takes its only part along, when both had the same name
         let along = q.items.len() == 1 && q.name != name;
         self.file = Kept { last: q.last, name: name.clone(), path: path.clone(), ..Kept::default() };
-        for i in q.items { let (mut p, asm) = match i.what { What::Part(p) => (p, None), What::Assembly(d) => (Part { pic: d.pic.clone(), ..Part::new(&d.name) }, Some(d)) }; if along && p.name == q.name { p.name.clone_from(&name); } let mut w = crate::work::Work::new(i.id, p); if let Some(d) = asm { w.asm = Some(Box::new(crate::asm::Asm::opened(d))); w.planes.clear(); } w.dress(self.t); self.works.push(w); }
+        for i in q.items { let (mut p, asm) = match i.what { What::Part(p) => (p, None), What::Assembly(d) => (Part { pic: d.pic.clone(), trial: d.trial.clone(), ..Part::new(&d.name) }, Some(d)) }; if along && p.name == q.name { p.name.clone_from(&name); } let mut w = crate::work::Work::new(i.id, p); if let Some(d) = asm { w.asm = Some(Box::new(crate::asm::Asm::opened(d))); w.planes.clear(); } w.dress(self.t); self.works.push(w); }
         if let Some(p) = path { self.remember(&p); }
         // screws that an assembly brought along stay out of the lists, as before
         let used: Vec<u32> = self.works.iter().filter_map(|w| w.asm.as_ref()).flat_map(|a| a.doc.uses()).collect();
@@ -321,7 +322,7 @@ impl App {
                 w.past.each(|s| if s.part.step(h.step).is_some() { s.part.color_faces(h.step, &h.said); });
                 if w.part.step(h.step).is_some() { w.part.color_faces(h.step, &h.said); w.dress(t); w.paint(t, true); self.file.touch(self.clock); }
             }
-            if self.here != Some(h.work) && self.asm().is_some() { if let Some(w) = self.works.iter_mut().find(|w| w.id == h.work) { w.changed(); } self.asm_again(true); }
+            if self.here != Some(h.work) && self.asm().is_some() { if let Some(w) = self.works.iter_mut().find(|w| w.id == h.work) { w.rows_forget(); w.changed(); } self.asm_again(true); }
         }
     }
 
@@ -343,7 +344,7 @@ impl App {
         let mut p: Part = w.part.clone();
         let base = p.name.clone();
         p.name = (2..).map(|i| format!("{base} {i}")).find(|n| !self.works.iter().any(|w| w.part.name == *n)).unwrap_or(base);
-        let id = match asm { Some(mut d) => { (d.name, d.pic) = (p.name, p.pic); self.add_assembly(d) } None => self.add_work(p) };
+        let id = match asm { Some(mut d) => { (d.name, d.pic, d.trial) = (p.name, p.pic, p.trial); self.add_assembly(d) } None => self.add_work(p) };
         self.go(Some(id));
         self.file.touch(self.clock);
     }
@@ -364,6 +365,7 @@ impl App {
         self.close_print();
         self.close_mill();
         self.close_nest();
+        self.close_differ();
         if !self.guests_agree() { return; }
         self.save_all();
         if let Some(e) = self.file.failed.clone() {
@@ -380,6 +382,8 @@ pub fn short(p: &Path) -> String {
 }
 
 /// Gives back how many milliseconds it took. One after the other: two at once would write into the same new file.
+/// Writes a project for a command; what was there before is kept as an earlier version.
+pub fn write_kept(path: &Path, p: &Project, homes: &Homes) -> Result<(), Said> { write(path, p, Some(homes.versions(path))).map(|_| ()) }
 fn write(path: &Path, p: &Project, old: Option<PathBuf>) -> Result<f64, Said> {
     let _one = PROJECT.lock();
     let from = std::time::Instant::now();

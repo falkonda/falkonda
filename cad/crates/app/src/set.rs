@@ -32,6 +32,8 @@ record! {
         pub keys: Vec<(String, String)> = vec![],
         pub hints: bool = true,
         pub calm: bool = false,
+        /// The Tab key goes through the whole window instead of hiding the panels beside a part.
+        pub walk: bool = false,
         /// Videos play without their sound on the page.
         pub film_quiet: bool = false,
         /// New versions of the program are looked for and fetched by itself, if it can do that.
@@ -40,6 +42,8 @@ record! {
         pub clear: bool = false,
         /// What the last export was: for whom, how fine, and whether it was laid on its best side. And the folder used last.
         pub export: String = "print".to_string(),
+        /// The kind of file a robot was last written as.
+        pub robot: String = "urdf".to_string(),
         pub fine: u32 = 1,
         pub lay: bool = true,
         /// Whether a page for the browser has the exact shape, and names.
@@ -53,8 +57,12 @@ record! {
         pub both: bool = false,
         /// The template of a company for new drawings, by its name in the folder. Empty for none.
         pub template: String = String::new(),
+        /// The rules of a company for new drawings, by their name in the folder. Empty for none.
+        pub rules: String = String::new(),
         /// Materials of one's own, each with all its numbers.
         pub materials: Vec<String> = vec![],
+        /// Bend tables of the workshop, each as the text of its file.
+        pub charts: Vec<String> = vec![],
         /// Pictures and films: how much longer they took the last time than was thought, for each kind.
         pub paces: Vec<(String, f64)> = vec![],
         /// The printer and the filament used last, what a kilogram of each costs by money and filament, and the money itself, as INR.
@@ -64,12 +72,16 @@ record! {
         pub mill: String = String::new(),
         pub prices: Vec<(String, f64)> = vec![],
         pub money: String = String::new(),
+        /// What small prints have found: printer, filament and what it is, and the number.
+        pub found: Vec<(String, f64)> = vec![],
         /// Where printers were reached: which one, and its address with its key after a space.
         pub links: Vec<(String, String)> = vec![],
         /// Files opened lately, the newest first.
         pub recent: Vec<String> = vec![],
         /// How flat parts are cut out of sheets.
         pub cut: Cutting = Cutting::default(),
+        /// How 3D mice, trackpads and touch screens steer.
+        pub hands: crate::fly::Steering = crate::fly::Steering::default(),
     }
 }
 record! {

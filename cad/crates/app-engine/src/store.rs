@@ -35,9 +35,9 @@ impl Mix {
 
 /// What an operation gave.
 #[derive(Clone)]
-pub struct Got { pub bodies: Vec<Body>, pub remarks: Vec<(String, String)>, /** The number of each, where some of a row are missing. */ pub nos: Option<Vec<u32>> }
+pub struct Got { pub bodies: Vec<Body>, pub remarks: Vec<(String, String)>, /** The number of each, where some of a row are missing. */ pub nos: Option<Vec<u32>>, /** How far it is from the exact form at most, if it is not that. */ pub off: Option<f64> }
 #[derive(Clone)]
-enum Kept { Made(Result<Got, KernelError>), Seen(Arc<crate::shown::Seen>), Names(Arc<Vec<Face>>), Ways(Arc<Vec<Path>>) }
+enum Kept { Made(Result<Got, KernelError>), Seen(Arc<crate::shown::Seen>), Names(Arc<Vec<Face>>), Ways(Arc<Vec<Path>>), Cast(Arc<crate::run::mould::Cast3>) }
 
 struct Slot { kept: Kept, size: usize, used: u64 }
 #[derive(Default)]
@@ -112,6 +112,14 @@ impl Store {
         let size = s.iter().flat_map(|p| &p.segs).map(|s| 128 + if let Seg3::Nurbs(c) = s { 48 * c.poles.len() } else { 0 }).sum::<usize>();
         self.put(k, Kept::Ways(s.clone()), 64 + size);
         Ok(s)
+    }
+    /// A mould, or why there is none. None if it was given up.
+    pub(crate) fn cast(&self, k: Key, work: impl FnOnce() -> Option<crate::run::mould::Cast3>) -> Option<Arc<crate::run::mould::Cast3>> {
+        if let Some(Kept::Cast(s)) = self.get(k) { return Some(s); }
+        let s = Arc::new(work()?);
+        let size = s.as_ref().as_ref().map_or(0, |m| m.0.iter().map(|b| Occt.size(b)).sum::<usize>());
+        self.put(k, Kept::Cast(s.clone()), 512 + size);
+        Some(s)
     }
     /// Forgets everything, so that it is made again.
     pub fn clear(&self) { if let Ok(mut s) = self.inner.lock() { s.slots.clear(); s.size = 0; } }

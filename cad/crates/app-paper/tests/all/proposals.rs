@@ -225,7 +225,7 @@ fn an_assembly_is_shown_pulled_apart() {
     // a view made from it is pulled apart as well; a part is measured there, but not from one part to another
     let side = s.add(What::From(Look::FRONT), Vec2::new(100.0, 100.0));
     s.view_mut(side).unwrap().apart = true;
-    let below = s.add(What::Beside { of: side, from: Vec2::new(0.0, 1.0) }, Vec2::new(100.0, 200.0));
+    let below = s.add(What::Beside { of: side, from: Vec2::new(0.0, 1.0), onto: None }, Vec2::new(100.0, 200.0));
     assert!(s.is_apart(below));
     let seen = s.solids_of(&all, side);
     let ring = |b: usize| (0..200).filter_map(|e| seen.edge_ref(b, e)).find(|r| s.guess(&all, below, r).is_ok_and(|m| matches!(m, Measure::Diameter { .. } | Measure::Hole { .. }))).expect("no round edge");

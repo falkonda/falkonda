@@ -48,7 +48,7 @@ pub enum What {
     /// The part from somewhere, by itself.
     From(Look),
     /// From the side of another view, and in line with it. `from` tells where one stands in that view: (1, 0) at its right, (0, 1) above.
-    Beside { of: ViewId, from: Vec2 },
+    Beside { of: ViewId, from: Vec2, /** Straight onto this, a slanted face or the axis of a hole, whose side it then follows. */ onto: Option<Ref> },
     /// The same, but cut open.
     Section { of: ViewId, from: Vec2, cut: Cutting },
     /// A round piece of another view, larger. `r` is in millimetres of the part.
@@ -62,6 +62,8 @@ pub struct Cutting {
     pub through: Vec<Pass>,
     /// Only one side of what it runs through first is cut, the other one stays as it is.
     pub half: Option<Half>,
+    /// Or from one of these places to the next, each way as it leans, and all of it turned into one plane. Both ends run on out of the part.
+    pub way: Vec<Ref>,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Pass {
@@ -76,6 +78,10 @@ pub enum Half { Low, High }
 /// A piece left out of a long part. Both places are told from the middle of the part, in its millimetres.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Break { /** It shortens the view from bottom to top, not from left to right. */ pub up: bool, pub from: f64, pub to: f64 }
+
+/// All that is left of a view: what lies inside of a closed line. Its places are told from the middle of the part, in its millimetres.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Crop { pub line: Vec<Vec2>, /** The line bends softly through its places, as by hand. Without it, it is straight with zigzags. */ pub wavy: bool }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct View {
@@ -102,6 +108,11 @@ pub struct View {
     pub flat: bool,
     /// It need not stay in line.
     pub loose: bool,
+    /// Of one that is slanted and loose: it is turned so that it stands straight on the sheet, and says by how much.
+    pub level: bool,
+    /// Of one straight onto a face: nothing but that face, with what is in it.
+    pub only: bool,
+    pub crop: Option<Crop>,
     pub breaks: Vec<Break>,
     /// Of a section: bodies, by their numbers, that are cut although shafts and screws stay whole, or left whole although others are cut.
     pub turned: Vec<u64>,
@@ -148,6 +159,8 @@ pub struct Sheet {
     pub title: Title,
     /// The frame and the title block of a company. Without one they are the usual ones.
     pub template: Option<std::sync::Arc<crate::template::Template>>,
+    /// What the company wants to see on it.
+    pub rules: Option<std::sync::Arc<crate::rules::Rules>>,
     /// In what sizes are written.
     pub unit: Unit,
     /// The other unit stands behind every size in brackets.
@@ -182,7 +195,7 @@ pub fn scale_name(s: f64) -> String { if s >= 1.0 { format!("{}:1", crate::words
 
 impl Sheet {
     pub fn new(paper: Paper, upright: bool) -> Self {
-        Self { paper, upright, third: false, scale: 1.0, pen: 0.5, title: Title::default(), template: None, unit: Unit::Mm, both: false, places: None, general: General::Medium, parts: false, list: 0, fits: true, views: vec![], sizes: vec![], tables: vec![], changes: vec![], known: vec![], last: 0 }
+        Self { paper, upright, third: false, scale: 1.0, pen: 0.5, title: Title::default(), template: None, rules: None, unit: Unit::Mm, both: false, places: None, general: General::Medium, parts: false, list: 0, fits: true, views: vec![], sizes: vec![], tables: vec![], changes: vec![], known: vec![], last: 0 }
     }
     /// How wide and how high the paper is.
     pub fn size(&self) -> Vec2 { self.paper.size(self.upright) }
@@ -221,14 +234,26 @@ impl Sheet {
         let upright = |l: &Look| [l.right, l.up, l.to].iter().all(|v| v.x.abs().max(v.y.abs()).max(v.z.abs()) > 1.0 - 1e-9);
         let (name, hidden, marks) = match &what {
             What::From(l) => (String::new(), upright(l), upright(l)),
+            What::Beside { of, onto: Some(_), .. } => (self.letter(), self.view(*of).is_none_or(|v| v.hidden), true),
             What::Beside { of, .. } => (String::new(), self.view(*of).is_none_or(|v| v.hidden), true),
             What::Section { .. } => (self.letter(), false, true),
             What::Detail { of, .. } => (self.letter(), self.view(*of).is_some_and(|v| v.hidden), true),
         };
-        self.views.push(View { id, what, at, scale: None, name, hidden, smooth: true, marks, shade: false, numbers: false, apart: false, flat: false, loose: false, breaks: vec![], turned: vec![] });
+        self.views.push(View { id, what, at, scale: None, name, hidden, smooth: true, marks, shade: false, numbers: false, apart: false, flat: false, loose: false, level: false, only: false, crop: None, breaks: vec![], turned: vec![] });
         id
     }
     pub fn view(&self, id: ViewId) -> Option<&View> { self.views.iter().find(|v| v.id == id) }
+    /// From where a view looks at the part. None for one that stands beside a view that is gone.
+    pub fn look(&self, id: ViewId) -> Option<Look> {
+        let (mut at, mut way) = (id, vec![]);
+        for _ in 0..=self.views.len() {
+            let v = self.view(at)?;
+            // as it stands on the sheet: one from a slanted side may have been turned upright
+            let turn = |f: Vec2| if v.level && v.loose { crate::stand::level(f.normalized().unwrap_or(f)) } else { 0.0 };
+            match &v.what { What::From(l) => return Some(way.iter().rev().fold(*l, |l: Look, (f, t)| l.beside(*f).turned(*t))), What::Beside { of, from, .. } => { way.push((*from, turn(*from))); at = *of; } What::Section { of, from, .. } => { way.push((*from, 0.0)); at = *of; } What::Detail { of, .. } => at = *of }
+        }
+        None
+    }
     pub fn view_mut(&mut self, id: ViewId) -> Option<&mut View> { self.views.iter_mut().find(|v| v.id == id) }
     /// All views that are made from this one, and from those.
     pub fn kids(&self, id: ViewId) -> Vec<ViewId> {
@@ -258,7 +283,7 @@ impl Sheet {
     }
     /// The first letter no section or detail has yet. I, O and Q look too much like figures.
     pub fn letter(&self) -> String {
-        let used = |n: &str| self.views.iter().any(|v| v.name == n && matches!(v.what, What::Section { .. } | What::Detail { .. }));
+        let used = |n: &str| self.views.iter().any(|v| v.name == n && (matches!(v.what, What::Section { .. } | What::Detail { .. }) || v.pointed()));
         let all: Vec<char> = ('A'..='Z').filter(|c| !"IOQ".contains(*c)).collect();
         (0..).flat_map(|n: usize| { let more = if n == 0 { String::new() } else { n.to_string() }; all.iter().map(move |c| format!("{c}{more}")).collect::<Vec<_>>() }).find(|n| !used(n)).unwrap_or_default()
     }
@@ -273,6 +298,11 @@ impl Sheet {
     pub fn get(&self, id: SizeId) -> Option<&Size> { self.sizes.iter().find(|s| s.id == id) }
     pub fn get_mut(&mut self, id: SizeId) -> Option<&mut Size> { self.sizes.iter_mut().find(|s| s.id == id) }
     pub fn remove(&mut self, id: SizeId) { self.sizes.retain(|s| s.id != id); }
+}
+
+impl View {
+    /// Whether an arrow in the view it is made from, with its name, tells where one stands. Nobody needs one for a view that is where it belongs.
+    pub fn pointed(&self) -> bool { matches!(self.what, What::Beside { onto, .. } if onto.is_some() || self.loose) && !self.name.is_empty() }
 }
 
 impl What {
@@ -318,7 +348,7 @@ mod tests {
         for i in 0..30 { let id = s.add(What::Detail { of: a, at: r, r: 5.0 }, v0()); assert_eq!(id.0, i + 2); }
         let names: Vec<&str> = s.views.iter().map(|v| v.name.as_str()).collect();
         assert_eq!((names[1], names[9], names[23], names[24]), ("A", "J", "Z", "A1"));
-        let b = s.add(What::Beside { of: ViewId(5), from: v0() }, v0());
+        let b = s.add(What::Beside { of: ViewId(5), from: v0(), onto: None }, v0());
         assert_eq!(s.kids(ViewId(5)), vec![b]);
         s.measure(b, Measure::Note { of: None, text: "x".into() });
         s.remove_view(ViewId(5));

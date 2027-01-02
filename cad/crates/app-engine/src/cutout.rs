@@ -23,12 +23,14 @@ pub struct Cutout {
     pub marks: Vec<Line>,
     /// Where it is bent afterwards, and whether upwards.
     pub bends: Vec<(Point2, Point2, bool)>,
+    /// What is pressed into it afterwards: the layer of each form and its border.
+    pub forms: Vec<(&'static str, Line)>,
     pub size: Vec2,
     pub cares: Vec<Care>,
 }
 /// What the cut alone does not make.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Care { /** Pockets, sinks and blind holes, so many. */ Milled(usize), /** Its rim is slanted or round. */ Rim, /** A part of it stands higher than the rest. */ Raised, /** Something is drawn on the other side as well. */ Behind, /** Bent so many times. */ Bent(usize), /** How far it stretches in a bend was guessed. */ Guessed, /** More hangs on it than the sheet. */ More }
+pub enum Care { /** Pockets, sinks and blind holes, so many. */ Milled(usize), /** Its rim is slanted or round. */ Rim, /** A part of it stands higher than the rest. */ Raised, /** Something is drawn on the other side as well. */ Behind, /** Bent so many times. */ Bent(usize), /** So many forms are pressed into it. */ Formed(usize), /** How far it stretches in a bend was guessed. */ Guessed, /** More hangs on it than the sheet. */ More }
 impl Care {
     pub fn say(self) -> Said {
         match self {
@@ -36,6 +38,8 @@ impl Care {
             Care::Rim => say!("Its edge is slanted or round. The cut is straight, the rest is made afterwards"),
             Care::Raised => say!("A part of it stands higher. The sheet is as thick as that, and the rest is milled down afterwards"),
             Care::Behind => say!("It is written on from both sides. Only the upper side is engraved"),
+            Care::Formed(1) => say!("One form is pressed into it afterwards"),
+            Care::Formed(n) => say!("{n} forms are pressed into it afterwards"),
             Care::Bent(n) => say!("It is laid flat, and bent once afterwards|It is laid flat, and bent {n} times afterwards"),
             Care::Guessed => say!("How much a bend stretches was guessed (K 0.44). Bend a trial piece first"),
             Care::More => say!("Something on it is not sheet metal, and is not cut"),
@@ -59,7 +63,7 @@ pub fn cutout(b: &Body, metal: Option<&Metal>) -> Result<Cutout, Fault> {
     if deep.is_some_and(|d| d < t + 1e-5) { return level(b, up.as_ref().ok_or_else(|| Fault::new(NOT))?); }
     // it is higher than its faces are apart: either bent, or a plate with something milled into it
     let bent = laid(b, &Metal { t, ..Default::default() }, true);
-    match bent { Ok(c) if !c.bends.is_empty() => Ok(c), other => match up { Some(u) => level(b, &u), None => Err(other.err().unwrap_or_else(|| Fault::new(NOT))) } }
+    match bent { Ok(c) if !c.bends.is_empty() || !c.forms.is_empty() => Ok(c), other => match up { Some(u) => level(b, &u), None => Err(other.err().unwrap_or_else(|| Fault::new(NOT))) } }
 }
 const NOT: Said = say!("It is not flat, so it cannot be cut out of a sheet");
 
@@ -74,10 +78,12 @@ fn laid(b: &Body, m: &Metal, guessed: bool) -> Result<Cutout, Fault> {
     fits(q.size, m.t)?;
     let mut cares = vec![];
     if !q.bends.is_empty() { cares.push(Care::Bent(q.bends.len())); if guessed { cares.push(Care::Guessed); } }
+    if !q.forms.is_empty() { cares.push(Care::Formed(q.forms.len())); }
     if q.more { cares.push(Care::More); }
+    let forms = q.forms.iter().map(|f| (f.layer(), f.ring.clone())).collect();
     let bends = q.bends.iter().flat_map(|b| b.at.iter().map(|l| (l.0, l.1, b.up))).collect();
     let mut rings = q.rings.into_iter();
-    Ok(Cutout { thick: m.t, outer: rings.next().unwrap_or_default(), holes: rings.collect(), marks: vec![], bends, size: q.size, cares })
+    Ok(Cutout { thick: m.t, outer: rings.next().unwrap_or_default(), holes: rings.collect(), marks: vec![], bends, forms, size: q.size, cares })
 }
 
 /// Which way is up, how far it goes that way, and all heights at which something begins or ends.
@@ -202,9 +208,9 @@ fn level(b: &Body, u: &Up) -> Result<Cutout, Fault> {
     let (outer, mut rest, size) = straightened(outer, [holes, marks]);
     fits(size, t)?;
     let marks = rest.pop().unwrap_or_default();
-    Ok(Cutout { thick: t, outer, holes: rest.pop().unwrap_or_default(), marks, bends: vec![], size, cares })
+    Ok(Cutout { thick: t, outer, holes: rest.pop().unwrap_or_default(), marks, bends: vec![], forms: vec![], size, cares })
 }
-fn turned_over(l: &Line, f: impl Fn(Point2) -> Point2) -> Line { l.iter().map(|b| match b.moved(&f) { Bit::One(Piece::Arc { a, b, c, r, left, full }) => Bit::One(Piece::Arc { a, b, c, r, left: !left, full }), b => b }).collect() }
+pub(crate) fn turned_over(l: &Line, f: impl Fn(Point2) -> Point2) -> Line { l.iter().map(|b| match b.moved(&f) { Bit::One(Piece::Arc { a, b, c, r, left, full }) => Bit::One(Piece::Arc { a, b, c, r, left: !left, full }), b => b }).collect() }
 
 /// Turned so that the longest straight side lies along x, with its corner in the beginning.
 fn straightened(outer: Line, rest: [Vec<Line>; 2]) -> (Line, Vec<Vec<Line>>, Vec2) {

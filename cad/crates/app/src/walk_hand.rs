@@ -94,7 +94,7 @@ fn a_step_file_carries_the_sizes_of_the_drawing_and_brings_them_back() {
     assert!(!app_doc::pmi::has_some(&std::fs::read_to_string(&q).unwrap()));
     // the file comes back with them, onto a drawing that is made for it
     d.s.f.app.open_path(p);
-    d.go("wait 4000");
+    for _ in 0..30 { d.go("wait 500"); if d.told().contains("sizes and tolerances") { break; } }
     assert!(d.told().contains("sizes and tolerances"), "{}", d.told());
     d.go("click Open the drawing; wait 500");
     let l = d.app().sheet_now().expect("no drawing is open");

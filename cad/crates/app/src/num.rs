@@ -50,23 +50,28 @@ pub fn place(at: &'static str, n: &N) -> u64 { key(("num", at, n)) }
 
 impl App {
     /// One division of the scale of a number.
-    fn division(&self, n: &N, i: &Info) -> f64 { if let N::Trial(id, k) = n && let Some(s) = self.trial_step(*id, k, i.value) { s } else if let N::Own(k) = n && let Some(s) = self.print_step(k).or_else(|| self.paper_step(k)).or_else(|| self.mill_number_step(k)) { s } else { division(i.kind, i.value) } }
+    fn division(&self, n: &N, i: &Info) -> f64 { if let N::Trial(id, k) = n && let Some(s) = self.trial_step(*id, k, i.value) { s } else if let N::Own(k) = n && let Some(s) = self.print_step(k).or_else(|| self.gears_step(k)).or_else(|| self.paper_step(k)).or_else(|| self.mill_number_step(k)) { s } else if let N::Asm(crate::asm::nums::ANum::Duty(..)) = n && i.kind == Kind::Plain { crate::asm::machines::step(i.value) } else { division(i.kind, i.value) } }
     pub fn info(&self, n: &N) -> Option<Info> {
         // the open sketch knows its own numbers, also those that are only tried out so far
         if let Some(id) = self.sk_num(n) { return self.sk_info(id); }
         let at = match n { N::Asm(q) => return self.asm_info(*q), N::Doc(at) => at, N::Own(k) if k.starts_with("sk ") => return self.sk_own_info(k), N::Own(k) => return self.own_info(k), N::Trial(id, k) => return self.trial_info(*id, k) };
         let w = self.work()?;
+        // what follows by itself is written nowhere, the engine has worked it out
+        if let At::Step(id, k) = at && let Some(app_doc::Does::Plastic(q)) = w.part.step(*id).map(|s| &s.does) && k.1 == 0 && q.has(k.0) && q.own(k.0).is_none() {
+            let (name, sign, kind) = q.about(k.0);
+            return Some(Info { value: w.worked_by(*id).and_then(|w| w.size(k.0)).unwrap_or(0.0), sign, kind, min: if kind == Kind::Angle { -360.0 } else { 0.0 }, max: if kind == Kind::Count { 24.0 } else { 10000.0 }, sum: None, drives: None, name: name.into() });
+        }
         let value = self.vals_of(n)?.of(&w.part.text(at)?).unwrap_or(0.0);
         let sum = w.part.text(at).filter(|t| !plain(t));
         Some(match at {
             At::Param(p) => Info { value, sign: "", kind: Kind::Length, min: -10000.0, max: 10000.0, sum, drives: None, name: Said::name(p.clone()) },
-            At::Row(i, p) => Info { value, sign: "", kind: Kind::Length, min: -10000.0, max: 10000.0, sum, drives: None, name: Said::name(format!("{}, {p}", w.part.variants.get(*i)?.name)) },
+            At::Row(i, p) => Info { value, sign: "", kind: match w.part.named(p) { Some(At::Step(id, k)) if k.0 == "size" => self.size_about(id, k.1).map_or(Kind::Length, |a| a.2), _ => Kind::Length }, min: -10000.0, max: 10000.0, sum, drives: None, name: Said::name(format!("{}, {p}", w.part.variants.get(*i)?.name)) },
             At::Step(id, k) => {
                 let s = w.part.step(*id)?;
                 // the number that one copy of a pattern has for itself is known by the step it belongs to
                 if k.0 == "own" && matches!(s.does, app_doc::Does::Pattern(_)) { let (of, q) = w.instead(*id, k.1)?; let i = self.info(&doc(of, q))?; return Some(Info { value, sum, drives: None, ..i }); }
                 let (name, sign, kind) = if k.0 == "size" { self.size_about(*id, k.1)? } else { let a = s.about(*k); (a.0, a.1, a.2) };
-                let (min, max) = match (k.0, kind) { (_, Kind::Count) if matches!(s.does, app_doc::Does::Meshed(_)) => (4.0, 1e8), (_, Kind::Count) => (1.0, 400.0), ("low" | "high", _) => (-1e6, 1e6), (_, Kind::Plain) => (0.0, 1.0), ("bulge" | "pull" | "pull2", _) => (1.0, 1000.0), ("scale" | "sx" | "sy" | "sz", _) => (0.1, 100000.0), (_, Kind::Percent) => (0.0, 100.0), ("x" | "y" | "z", _) => (-10000.0, 10000.0), ("d", _) if matches!(s.does, app_doc::Does::Plane(_) | app_doc::Does::Sheet(_) | app_doc::Does::Extend(_) | app_doc::Does::Push(_)) => (-10000.0, 10000.0), ("taper", _) if matches!(s.does, app_doc::Does::Hole(_)) => (0.01, 150.0), ("taper", _) => (-60.0, 60.0), ("angle", _) if matches!(s.does, app_doc::Does::Ruled(_)) => (-180.0, 180.0), (_, Kind::Angle) => (-360.0, 360.0), _ => (0.0, 10000.0) };
+                let (min, max) = match (k.0, kind) { ("m", _) if matches!(s.does, app_doc::Does::Gear(_)) => (0.1, 50.0), ("q", _) if matches!(s.does, app_doc::Does::Gear(_)) => (5.0, 30.0), ("shift", _) if matches!(s.does, app_doc::Does::Gear(_)) => (-1.5, 1.5), ("lean", _) if matches!(s.does, app_doc::Does::Gear(_)) => (-45.0, 45.0), ("n", _) if matches!(s.does, app_doc::Does::Plastic(_)) => (0.0, 24.0), ("along", _) => (-10000.0, 10000.0), (_, Kind::Count) if matches!(s.does, app_doc::Does::Meshed(_)) => (4.0, 1e8), (_, Kind::Count) => (1.0, 400.0), ("low" | "high", _) => (-1e6, 1e6), (_, Kind::Plain) => (0.0, 1.0), ("bulge" | "pull" | "pull2", _) => (1.0, 1000.0), ("wide", _) if matches!(s.does, app_doc::Does::Flex(_)) => (1.0, 1000.0), ("turn", _) if matches!(s.does, app_doc::Does::Flex(_)) => (-3600.0, 3600.0), ("more", _) => (-10000.0, 10000.0), ("scale" | "sx" | "sy" | "sz", _) => (0.1, 100000.0), (_, Kind::Percent) => (0.0, 100.0), ("x" | "y" | "z", _) => (-10000.0, 10000.0), ("d", _) if matches!(s.does, app_doc::Does::Plane(_) | app_doc::Does::Sheet(_) | app_doc::Does::Extend(_) | app_doc::Does::Push(_)) => (-10000.0, 10000.0), ("taper", _) if matches!(s.does, app_doc::Does::Hole(_)) => (0.01, 150.0), ("taper", _) => (-60.0, 60.0), ("angle", _) if matches!(s.does, app_doc::Does::Ruled(_)) => (-180.0, 180.0), (_, Kind::Angle) => (-360.0, 360.0), _ => (0.0, 10000.0) };
                 Info { value, sign, kind, min, max, sum, drives: w.part.driver(at).map(|d| d.0), name }
             }
         })
@@ -204,7 +209,7 @@ impl App {
         }
     }
     /// What was typed stays.
-    fn settle_typed(&mut self, t: &Typing, v: f64) { match &t.n { N::Doc(_) if plain(&t.now) && v >= 0.0 => self.finish_number(&t.n, v), N::Doc(_) | N::Asm(_) => self.settle(), N::Trial(..) => self.settle(), N::Own(k) => if k.starts_with("pic ") || k.starts_with("form ") || k.starts_with("paper ") || k.starts_with("print ") || k.starts_with("mill ") { self.settle(); } } }
+    fn settle_typed(&mut self, t: &Typing, v: f64) { match &t.n { N::Doc(_) if plain(&t.now) && v >= 0.0 => self.finish_number(&t.n, v), N::Doc(_) | N::Asm(_) => self.settle(), N::Trial(..) => self.settle(), N::Own(k) => if k.starts_with("pic ") || k.starts_with("bar ") || k.starts_with("form ") || k.starts_with("paper ") || k.starts_with("print ") || k.starts_with("mill ") { self.settle(); } } }
 
     /// Typing is over. Unless it was called off, what stands there is taken if it works.
     pub fn typed(&mut self, keep: bool, enter: bool, text: Option<String>) {
@@ -261,11 +266,11 @@ impl App {
                 text: q.first.clone(), hint: Said::default(), ty: ty(fs, weight), color: t.ink, hint_color: t.ink3, mark: t.blue_soft, put: app_ui::el::Put::End,
                 change: Some(Rc::new(|s| act(move |a| { if let Some(q) = &mut a.typing { q.now = s.clone(); } a.dirty = true; }))),
                 enter: Some(Rc::new(|s| act(move |a| a.typed(true, true, Some(s.clone()))))), leave: Some(Rc::new(|s| act(move |a| a.typed(true, false, Some(s.clone()))))), cancel: Some(act(|a| a.typed(false, false, None))),
-            }).id(k).h(h).pad(if how == How::Code { 4.0 } else { 7.0 }, 0.0).round(R1).fill(t.field).ring(1.5, if bad { t.red } else { t.blue });
+            }).id(k).named(i.name.clone()).wrong(bad).h(h).pad(if how == How::Code { 4.0 } else { 7.0 }, 0.0).round(R1).fill(t.field).ring(1.5, if bad { t.red } else { t.blue });
             let wide = field_wide(&q.now, fs, how);
             // what a sum comes to, or what is wrong with it, stands right below
             let below = match v { Some(Err(e)) if bad => Some((e, t.red)), Some(Ok(v)) if sum => Some((say!("= {}", fmt(v, 3)), t.ink2)), _ => None };
-            return f.w(wide).maybe(below.map(|(s, c)| row().hang(app_ui::el::To::Key(k), app_ui::el::Side::BelowEnd, 5.0).pad(8.0, 4.0).max_w(230.0).round(R2).floats(t).through().kid(para(s, size(14.0), c))));
+            return f.w(wide).maybe(below.map(|(s, c)| row().hang(app_ui::el::To::Key(k), app_ui::el::Side::BelowEnd, 5.0).pad(8.0, 4.0).max_w(230.0).round(R2).floats(t).through().kid(para(s, size(14.0), c).loud(app_ui::el::Loud::Soon))));
         }
         let live = self.live.as_ref().is_some_and(|l| l.place == k);
         let (s, unit) = shown(&i);
@@ -279,8 +284,9 @@ impl App {
         // in the script there is no field around it, so the marks always show that it can be slid
         let ticks = draw(move |b, w| if w.hover || live { marks(b, w.r, color.fade(0.42)); } else if how == How::Code { marks(b, w.r, color.fade(0.28)); }).cover().through();
         // on the part it is written in drafting letters
+        let heard = spans.iter().map(|s| s.text.as_str()).collect::<String>();
         let words = if how == How::Part { crate::letter::write(spans.iter().map(|s| s.text.as_str()).collect(), color) } else { rich(spans).put(app_ui::el::Put::End) };
-        let mut e = row().id(k).h(h).justify(app_ui::el::Put::End).round(R1).cursor(Cursor::Slide).ink(color).kid(words).kid(ticks)
+        let mut e = row().id(k).is(app_ui::el::Is::Number).named(i.name.clone()).holds(heard).number(app_ui::el::Number { now: i.value, least: i.min, most: i.max, step: self.division(&n, &i) }).h(h).justify(app_ui::el::Put::End).round(R1).cursor(Cursor::Slide).ink(color).kid(words).kid(ticks)
             .drag(move |d| { let n = n1.clone(); Some(act(move |a| a.slide(n.clone(), k, d))) }).click(act(move |a| a.type_into(n2.clone(), k, None))).menu(act(move |a| a.number_menu(n3.clone(), k)));
         // a sum says what it is made of
         if let Some(s) = &i.sum { e = e.tip(say!("{} = {s}", i.name), "", ""); }
@@ -301,6 +307,11 @@ impl App {
         if let Some((name, at)) = w.part.driver(at) { l.push(entry(Some("params"), say!("Change {name} everywhere"), act(move |a| { let n = N::Doc(at.clone()); let k = place("param", &n); a.left = true; a.type_into(n, k, None); }))); }
         if w.part.tied(at) { let (at, v) = (at.clone(), self.info(&n).map_or(0.0, |i| i.value)); l.push(entry(Some("close"), say!("Keep only the number"), act(move |a| { let at = at.clone(); a.edit(|p| p.set_text(&at, &number(v)).map_err(Said::from)).ok(); }))); }
         else if !matches!(at, At::Param(_) | At::Row(..)) { let (at, v) = (at.clone(), self.info(&n).map_or(0.0, |i| i.value)); l.push(entry(Some("plus"), say!("Make it a parameter"), act(move |a| a.new_param(Some((at.clone(), v)))))); }
+        // from any number of a step to a column of the table
+        if !matches!(at, At::Param(_) | At::Row(..)) && !w.part.tied(at) {
+            let (name, at, v) = (w.part.driver(at).filter(|d| matches!(d.1, At::Step(..))).map(|d| d.0), at.clone(), self.info(&n).map_or(0.0, |i| i.value));
+            if w.part.driver(&at).is_none() || name.is_some() { l.push(entry(Some("table"), say!("Another one in each size"), act(move |a| match &name { Some(n) => a.size_by_row(n.clone()), None => { a.show_table(true); a.new_param(Some((at.clone(), v))); } })).hint(say!("Variants"))); }
+        }
         if let At::Row(i, p) = at && w.part.differs(p) { let (i, p) = (*i, p.clone()); l.push(entry(Some("alike"), say!("The same in every variant"), act(move |a| if let Err(e) = a.edit(|q| q.share(i, &p).map_err(Said::from)) { a.tell(&e, None); }))); }
         self.open_menu(app_ui::el::To::Key(k), app_ui::el::Side::Below, l);
     }

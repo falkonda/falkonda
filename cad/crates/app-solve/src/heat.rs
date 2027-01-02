@@ -1,7 +1,7 @@
 //! How warm bodies get.
 use crate::cells::{Cells, P, Skin, dot};
 use crate::shape;
-use crate::strength::{Faces, Near, No, Solid, Touch, inside, joints, spots};
+use crate::strength::{Faces, Near, No, Solid, Touch, inside, joints, spots, every};
 use crate::system::{Bond, Film, Grip, Law, System};
 
 /// What the air at a face does.
@@ -62,8 +62,8 @@ pub fn solve<'a>(task: &Task<'_, 'a>, hear: &mut dyn FnMut(f64) -> bool) -> Resu
     let mut films: Vec<Film> = vec![];
     let mut film_of: Vec<(usize, f64)> = vec![];
     for (i, s) in task.sources.iter().enumerate() { match s {
-        Source::Kept { on, at } => for s in spots(task.solids, task.cells, on) { bonds.push(Bond { a: s, b: None, grip: Grip::All, to: [*at, 0.0, 0.0], gap: 0.0 }); bond_of.push(i); },
-        Source::Cools { on, at, .. } => for (body, spot) in spots(task.solids, task.cells, on) { if covered(body, &spot) { continue; } films.push(Film { body, spot, air: 0.0 }); film_of.push((i, *at)); },
+        Source::Kept { on, at } => for s in spots(task.solids, task.cells, on) { bonds.push(Bond { a: s, b: None, grip: Grip::All, to: [*at, 0.0, 0.0], gap: 0.0, drags: 0.0 }); bond_of.push(i); },
+        Source::Cools { on, at, .. } => for (body, spot) in every(task.solids, task.cells, on) { if covered(body, &spot) { continue; } films.push(Film { body, spot, air: 0.0 }); film_of.push((i, *at)); },
         _ => {}
     } }
     bonds.extend(joints(task.solids, task.cells, task.touches, task.joint));
@@ -78,7 +78,7 @@ pub fn solve<'a>(task: &Task<'_, 'a>, hear: &mut dyn FnMut(f64) -> bool) -> Resu
     let mut system = System::<1>::new(bodies(), bonds, films);
     let mut fixed = vec![[0.0]; system.nodes];
     for s in task.sources { match s {
-        Source::Face { on, watt } => { let l = spots(task.solids, task.cells, on); let a: f64 = l.iter().map(|s| s.1.area).sum(); if a > 0.0 { for (b, s) in l { let b = &system.bodies[b as usize]; let f = shape::all(s.at).0; for k in 0..27 { fixed[b.start + b.cells.elems[s.elem as usize].node[k] as usize][0] += f[k] * s.area * watt / a; } } } }
+        Source::Face { on, watt } => { let l = every(task.solids, task.cells, on); let a: f64 = l.iter().map(|s| s.1.area).sum(); if a > 0.0 { for (b, s) in l { let b = &system.bodies[b as usize]; let f = shape::all(s.at).0; for k in 0..27 { fixed[b.start + b.cells.elems[s.elem as usize].node[k] as usize][0] += f[k] * s.area * watt / a; } } } }
         Source::Body { body, watt } => { let b = &system.bodies[*body]; let v = b.cells.volume(); inside(b.cells, |_, _, e, w, f, _| for k in 0..27 { fixed[b.start + e.node[k] as usize][0] += w * f[k] * watt / v; }); }
         _ => {}
     } }
@@ -105,7 +105,7 @@ pub fn solve<'a>(task: &Task<'_, 'a>, hear: &mut dyn FnMut(f64) -> bool) -> Resu
         for (i, f) in system.films.iter().enumerate() { let push = f.air * warm[i] - taken[i]; let v = shape::all(f.spot.at).0; let body = &system.bodies[f.body as usize]; for k in 0..27 { b[body.start + body.cells.elems[f.spot.elem as usize].node[k] as usize][0] += v[k] * f.spot.area * push; } }
         let ready = system.ready(|_| [[1.0]]);
         let part = turn as f64 / turns as f64;
-        let n = ready.solve(&system, &b, &mut x, &mut |p| hear(part + p / turns as f64)).ok_or(No::Stopped)?;
+        let n = ready.solve(&system, &b, &mut x, 1e-8, 400, &mut |p| hear(part + p / turns as f64)).ok_or(No::Stopped)?;
         if n >= 400 { return Err(No::Unsure); }
         rounds += n;
         before.copy_from_slice(&warm);

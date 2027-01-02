@@ -121,6 +121,8 @@ record! {
         pub hold: Hold = Hold::Insert,
         /// Openings over lights, a printed pin over each button, and holes over the screws of terminals.
         pub lights: bool = true, pub pins: bool = true, pub drive: bool = true,
+        /// Sides with slits for air, the side with an opening for a fan, and how large that is.
+        pub slits: Vec<Look> = vec![], pub fan: Option<Look> = None, pub fan_size: Num = Num::from(40.0),
         pub own: Vec<Own> = vec![],
         /// How large it has to be outside. The board has to follow that; until it did, the case stays around the board as it is.
         pub wide: Option<Num> = None, pub deep: Option<Num> = None, pub high: Option<Num> = None,

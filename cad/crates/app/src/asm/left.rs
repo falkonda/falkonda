@@ -107,12 +107,13 @@ fn comp_row(v: &mut V<'_>, a: &Asm, m: &Marks, id: CompId, deep: usize, i: usize
     let name = if matches!(v.a.naming.as_ref().map(|n| &n.what), Some(Named::Comp(k)) if *k == id.number()) { naming(v) } else { text(a.name(id), if on || has { bold() } else { body() }).ink(ink).grow(1.0) };
     let sign = match own.of { Of::Group => "group", Of::Part(p) | Of::Assembly(p) => v.a.sign_of(p) };
     let mut e = row().id(("comp", id.number())).min_h(ROW).pads(0.0, 5.0, 0.0, 8.0 + deep as f32 * 16.0).gap(7.0).round(R2).cursor(Cursor::Hand);
-    if holds > 0 { let folded = a.folded.contains(&id.number()); e = e.kid(ib_of(t, if folded { "right" } else { "down" }, 18.0, 13.0, false, act(move |a| if let Some(a) = a.asm_mut() && !a.folded.remove(&id.number()) { a.folded.insert(id.number()); })).margin(0.0, -3.0, 0.0, -5.0)); }
+    if holds > 0 { let folded = a.folded.contains(&id.number()); e = e.kid(ib_of(t, if folded { "right" } else { "down" }, 18.0, 13.0, false, act(move |a| if let Some(a) = a.asm_mut() && !a.folded.remove(&id.number()) { a.folded.insert(id.number()); })).tip(if folded { say!("Show what is in it") } else { say!("Fold it up") }, "", "").margin(0.0, -3.0, 0.0, -5.0)); }
     e = e.kid(row().size(22.0, 22.0).justify(Put::Center).kid(icon(sign, 19.0).ink(match own.wear().filter(|c| !c.clear() && c.rgb().iter().any(|v| *v < 215)) { Some(c) => crate::wear::dot(c), None => if hidden { t.ink3 } else { t.ink2 } }))).kid(name);
     if holds > 0 { e = e.kid(text(m.tree.parts(id).to_string(), small().even()).ink(t.ink3)); }
     if gone { e = e.kid(icon("stop", 16.0).ink(t.red).tip(say!("Its part is not in this project any more"), "", "")); }
     if c.ground { e = e.kid(icon("pin", 16.0).ink(t.ink3).tip(say!("Stands on the ground"), "", say!("It never moves. Others are joined to it."))); }
     if m.hits.contains(&id) { e = e.kid(row().size(8.0, 8.0).round(4.0).fill(t.orange).tip(say!("It runs into another part"), "", "")); }
+    if a.mach.weak.iter().any(|w| a.doc.mech.is_in(*w, id)) { e = e.kid(row().size(8.0, 8.0).round(4.0).fill(t.red).tip(say!("Too weak for what it has to do"), "", say!("Click it to see why"))); }
     if out { e = e.kid(line(say!("left out"), small(), t.ink3)).kid(ib_small(t, "plus", false, act(move |a| a.leave_out(id, false))).tip(say!("Take it in again"), "", say!("It is left out of this variant"))); }
     else { e = e.kid(ib_small(t, if own.hide { "eyeoff" } else { "eye" }, false, act(move |a| a.show_comp(id))).alpha(if own.hide || on || hot { 1.0 } else { 0.35 }).tip(if own.hide { say!("Show") } else { say!("Hide") }, "V", "")); }
     e = e.click(act(move |a| { let add = a.mods.shift || a.mods.ctrl; a.asm_pick(Some(On::Comp(id)), add); if !add { a.find_on_stage(Goal::Comp(id)); } })).menu(act(move |a| { if !a.asm().is_some_and(|q| q.sel.contains(&On::Comp(id))) { a.asm_pick(Some(On::Comp(id)), false); } a.comp_menu(id); }))

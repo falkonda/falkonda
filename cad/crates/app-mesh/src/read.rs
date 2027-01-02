@@ -6,10 +6,10 @@ use std::collections::HashMap;
 use std::io::Read;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Kind { Stl, Obj, ThreeMf, Ply }
+pub enum Kind { Stl, Obj, ThreeMf, Ply, Dae }
 impl Kind {
-    pub const ENDS: [&'static str; 4] = ["stl", "obj", "3mf", "ply"];
-    pub fn of(end: &str) -> Option<Self> { Some(match end.to_ascii_lowercase().as_str() { "stl" => Self::Stl, "obj" => Self::Obj, "3mf" => Self::ThreeMf, "ply" => Self::Ply, _ => return None }) }
+    pub const ENDS: [&'static str; 5] = ["stl", "obj", "3mf", "ply", "dae"];
+    pub fn of(end: &str) -> Option<Self> { Some(match end.to_ascii_lowercase().as_str() { "stl" => Self::Stl, "obj" => Self::Obj, "3mf" => Self::ThreeMf, "ply" => Self::Ply, "dae" => Self::Dae, _ => return None }) }
 }
 /// One thing in a file.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -30,7 +30,7 @@ impl Meshes {
 const MOST: usize = 60_000_000;
 
 pub fn read(kind: Kind, b: &[u8]) -> Result<Meshes, Said> {
-    let mut m = match kind { Kind::Stl => stl(b)?, Kind::Obj => obj(b)?, Kind::ThreeMf => threemf(b)?, Kind::Ply => ply(b)? };
+    let mut m = match kind { Kind::Stl => stl(b)?, Kind::Obj => obj(b)?, Kind::ThreeMf => threemf(b)?, Kind::Ply => ply(b)?, Kind::Dae => crate::dae::read(b)? };
     for q in &mut m.bodies {
         let n = q.mesh.corners.len() as u32;
         q.mesh.triangles.retain(|t| t.iter().all(|c| *c < n));
@@ -129,10 +129,10 @@ fn threemf(b: &[u8]) -> Result<Meshes, Said> {
     let unit = match top.root_element().attribute("unit").unwrap_or("millimeter") { "micron" => 1e-3, "centimeter" => 10.0, "inch" => 25.4, "foot" => 304.8, "meter" => 1000.0, _ => 1.0 };
     let mut out = Meshes { bodies: vec![], unit: Some(unit) };
     let scale = Transform::scaling(Vec3::ZERO, unit).unwrap_or(Transform::IDENTITY);
+    let mut of = Inside { objects: docs.iter().flat_map(|(f, d)| d.descendants().filter(|n| n.tag_name().name() == "object").filter_map(move |n| Some(((*f, n.attribute("id")?), (d, n))))).collect(), way: vec![], steps: 0, size: 0, out: &mut out.bodies };
     for i in top.descendants().filter(|n| n.has_tag_name(("http://schemas.microsoft.com/3dmanufacturing/core/2015/02", "item")) || n.tag_name().name() == "item") {
         if i.attribute("printable") == Some("0") { continue; }
-        put(&docs, path(&i).unwrap_or(&main), i.attribute("objectid").unwrap_or_default(), &|p| scale.point(moved(i.attribute("transform"), p)), 0, &mut out.bodies, "");
-        if out.bodies.iter().map(|b| b.mesh.triangles.len()).sum::<usize>() > MOST { return Err(say!("it is too large")); }
+        of.put(path(&i).unwrap_or(&main), i.attribute("objectid").unwrap_or_default(), &|p| scale.point(moved(i.attribute("transform"), p)), "")?;
     }
     Ok(out)
 }
@@ -145,28 +145,38 @@ fn moved(t: Option<&str>, p: Vec3) -> Vec3 {
     let c = |k: usize| p.x * m[k] + p.y * m[3 + k] + p.z * m[6 + k] + m[9 + k];
     Vec3::new(c(0), c(1), c(2))
 }
-fn put(docs: &HashMap<&str, roxmltree::Document<'_>>, file: &str, id: &str, at: &dyn Fn(Vec3) -> Vec3, deep: u32, out: &mut Vec<Body>, called: &str) {
-    if deep > 12 || out.len() > 5000 { return; }
-    let Some(d) = docs.get(file) else { return };
-    let Some(o) = d.descendants().find(|n| n.tag_name().name() == "object" && n.attribute("id") == Some(id)) else { return };
-    if o.attribute("type").is_some_and(|t| t == "support" || t == "other") { return; }
-    let name = o.attribute("name").filter(|n| !n.is_empty()).unwrap_or(called).to_string();
-    let child = |n: &str| o.children().find(|c| c.tag_name().name() == n);
-    if let Some(m) = child("mesh") {
-        let number = |n: &roxmltree::Node<'_, '_>, k: &str| n.attribute(k).and_then(|v| v.trim().parse::<f64>().ok()).unwrap_or(0.0);
-        let count = |n: &roxmltree::Node<'_, '_>, k: &str| n.attribute(k).and_then(|v| v.trim().parse::<u32>().ok()).unwrap_or(u32::MAX);
-        let mut mesh = Mesh::default();
-        for v in m.descendants().filter(|n| n.tag_name().name() == "vertex") { mesh.corners.push(at(Vec3::new(number(&v, "x"), number(&v, "y"), number(&v, "z")))); }
-        for t in m.descendants().filter(|n| n.tag_name().name() == "triangle") { mesh.triangles.push([count(&t, "v1"), count(&t, "v2"), count(&t, "v3")]); }
-        // mirrored, the inside would be outside
-        if (at(Vec3::X) - at(Vec3::ZERO)).cross(at(Vec3::Y) - at(Vec3::ZERO)).dot(at(Vec3::Z) - at(Vec3::ZERO)) < 0.0 { for t in &mut mesh.triangles { t.swap(1, 2); } }
-        out.push(Body { name, color: color(d, &o), mesh });
-        return;
-    }
-    let Some(l) = child("components") else { return };
-    for c in l.children().filter(|c| c.tag_name().name() == "component") {
-        let t = c.attribute("transform");
-        put(docs, path(&c).unwrap_or(file), c.attribute("objectid").unwrap_or_default(), &|p| at(moved(t, p)), deep + 1, out, &name);
+/// The things in a 3MF file, and what has been made of them. A file of a few lines can name the same one in itself again and again, so what it asks for is counted.
+struct Inside<'a, 'o> { objects: HashMap<(&'a str, &'a str), (&'a roxmltree::Document<'a>, roxmltree::Node<'a, 'a>)>, /** Those that are open now. */ way: Vec<roxmltree::Node<'a, 'a>>, steps: usize, size: usize, out: &'o mut Vec<Body> }
+impl<'a> Inside<'a, '_> {
+    fn put(&mut self, file: &'a str, id: &'a str, at: &dyn Fn(Vec3) -> Vec3, called: &str) -> Result<(), Said> {
+        self.steps += 1;
+        if self.steps > 100_000 || self.out.len() > 5000 { return Err(say!("it is too large")); }
+        let Some((d, o)) = self.objects.get(&(file, id)).copied() else { return Ok(()) };
+        if o.attribute("type").is_some_and(|t| t == "support" || t == "other") { return Ok(()); }
+        if self.way.len() > 60 || self.way.contains(&o) { return Err(say!("it is damaged")); }
+        let name = o.attribute("name").filter(|n| !n.is_empty()).unwrap_or(called).to_string();
+        let child = |n: &str| o.children().find(|c| c.tag_name().name() == n);
+        if let Some(m) = child("mesh") {
+            let number = |n: &roxmltree::Node<'_, '_>, k: &str| n.attribute(k).and_then(|v| v.trim().parse::<f64>().ok()).unwrap_or(0.0);
+            let count = |n: &roxmltree::Node<'_, '_>, k: &str| n.attribute(k).and_then(|v| v.trim().parse::<u32>().ok()).unwrap_or(u32::MAX);
+            let mut mesh = Mesh::default();
+            for v in m.descendants().filter(|n| n.tag_name().name() == "vertex") { mesh.corners.push(at(Vec3::new(number(&v, "x"), number(&v, "y"), number(&v, "z")))); }
+            for t in m.descendants().filter(|n| n.tag_name().name() == "triangle") { mesh.triangles.push([count(&t, "v1"), count(&t, "v2"), count(&t, "v3")]); }
+            self.size += mesh.corners.len().max(mesh.triangles.len());
+            if self.size > MOST { return Err(say!("it is too large")); }
+            // mirrored, the inside would be outside
+            if (at(Vec3::X) - at(Vec3::ZERO)).cross(at(Vec3::Y) - at(Vec3::ZERO)).dot(at(Vec3::Z) - at(Vec3::ZERO)) < 0.0 { for t in &mut mesh.triangles { t.swap(1, 2); } }
+            self.out.push(Body { name, color: color(d, &o), mesh });
+            return Ok(());
+        }
+        let Some(l) = child("components") else { return Ok(()) };
+        self.way.push(o);
+        for c in l.children().filter(|c| c.tag_name().name() == "component") {
+            let t = c.attribute("transform");
+            self.put(path(&c).unwrap_or(file), c.attribute("objectid").unwrap_or_default(), &|p| at(moved(t, p)), &name)?;
+        }
+        self.way.pop();
+        Ok(())
     }
 }
 /// The colour an object has as a whole.
@@ -220,6 +230,8 @@ fn ply(b: &[u8]) -> Result<Meshes, Said> {
     let mut m = Mesh::default();
     'all: for (name, count, has) in &parts {
         if *count > MOST { return Err(say!("it is too large")); }
+        // what has no numbers takes no room in the file, and would take as much here as the file likes
+        if has.is_empty() { continue; }
         for _ in 0..*count {
             let mut p = [0.0; 3];
             for (i, (what, row, kind)) in has.iter().enumerate() {

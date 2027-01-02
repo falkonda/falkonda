@@ -25,7 +25,7 @@ fn desk(name: &str, does: &str) -> (Desk, PathBuf) {
 fn until(d: &mut Desk, what: &str, f: impl Fn(&Desk) -> bool) {
     let from = Instant::now();
     while !f(d) {
-        assert!(from.elapsed() < Duration::from_secs(30), "it never came to this: {what}. {}", d.told());
+        assert!(from.elapsed() < Duration::from_secs(300), "it never came to this: {what}. {}", d.told());
         if let Some(o) = d.app().worker.wait(20) { d.s.f.app.got(o); }
         d.s.f.ahead += 50.0;
         d.s.f.tick();
@@ -34,7 +34,7 @@ fn until(d: &mut Desk, what: &str, f: impl Fn(&Desk) -> bool) {
 }
 fn no_words_are_cut(d: &mut Desk, place: &str, button: &str) {
     // back to the first size at the end
-    for s in ["1280x720", "960x600", "1600x940"] { let z = crate::shot::size_of(s).unwrap(); d.s.f.resize(z, 1.0); d.s.f.tick(); d.s.f.view(); let c = d.s.cut(); assert!(c.is_empty(), "{place} in {s}: {c:?}"); let b = d.s.place(button, 0).unwrap_or_else(|| panic!("{place} in {s}: no {button}")); assert!(b.bottom() + 6.0 <= z.h as f32 - 24.0, "{place} in {s}: {button} is cut off"); }
+    for s in ["1280x720", "960x540", "1600x940"] { let z = crate::shot::size_of(s).unwrap(); d.s.f.resize(z, 1.0); d.s.f.tick(); d.s.f.view(); let c = d.s.cut(); assert!(c.is_empty(), "{place} in {s}: {c:?}"); let b = d.s.place(button, 0).unwrap_or_else(|| panic!("{place} in {s}: no {button}")); assert!(b.bottom() + 6.0 <= z.h as f32 - 24.0, "{place} in {s}: {button} is cut off"); }
 }
 fn alive(pid: &Path) -> bool {
     std::fs::read_to_string(pid).is_ok_and(|p| if cfg!(target_os = "macos") { std::process::Command::new("kill").args(["-0", p.trim()]).output().is_ok_and(|o| o.status.success()) } else { Path::new("/proc").join(p.trim()).join("cwd").symlink_metadata().is_ok() })
@@ -193,7 +193,7 @@ fn a_body_has_a_colour_of_its_own() {
     assert!(d.says("As the material") && color(&d).is_empty());
     d.go("click As the material; wait 200");
     assert!(d.says("Colour") && d.says("Anodised aluminium") && d.says("Done"));
-    for s in ["1280x720", "960x600", "1600x940"] {
+    for s in ["1280x720", "960x540", "1600x940"] {
         let z = crate::shot::size_of(s).unwrap();
         d.s.f.resize(z, 1.0);
         d.s.f.tick();

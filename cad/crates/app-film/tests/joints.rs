@@ -111,6 +111,23 @@ fn a_closed_chain_comes_out_as_worked_out_by_hand() {
     let tilt = now("Ball").iter().map(|v| v * v).sum::<f64>().sqrt();
     assert!((tilt - (turn - 20.0)).abs() < 1e-3, "{tilt} instead of {}", turn - 20.0);
 }
+#[test]
+fn a_script_makes_a_robot_for_a_simulator() {
+    // two arms alike, one of them turned: they share a mesh
+    let r = good("two=arm.rotate(Z,180)\nlook(arm,\"steel\")\nlook(two,\"steel\")\nlook(base,\"steel\")\nlook(pin,\"steel\")\nj=join([arm,pin],base,\"turns\",min=0,max=120)\nk=join(two,base,\"turns\",at=[0,0,0],axis=Z)\nrobot([base,arm,pin,two],\"swing.xml\",free=True)\nrobot([base,arm,pin,two],\"gate.urdf\")");
+    assert_eq!(r.robots.iter().map(|r| (r.0.as_str(), r.1)).collect::<Vec<_>>(), [("swing.xml", app_robot::Form::Mjcf), ("gate.urdf", app_robot::Form::Urdf)]);
+    let b = &r.robots[0].2;
+    assert_eq!((b.name.as_str(), b.links.len(), b.joints.iter().filter(|j| j.free() == 1).count(), b.loose.len(), r.robots[1].2.loose.len()), ("Swing", 3, 2, 1, 0));
+    let steel = app_doc::tables::material("steel");
+    let volume = 36000.0 - std::f64::consts::PI * 250.0 + 2.0 * (90.0 * 16.0 * 8.0 - std::f64::consts::PI * 200.0) + std::f64::consts::PI * 4.9 * 4.9 * 30.0;
+    assert!((b.mass() * 1000.0 - steel.grams(volume)).abs() < 1e-6 * steel.grams(volume), "{} instead of {}", b.mass() * 1000.0, steel.grams(volume));
+    // the second arm hangs to the other side
+    let at = b.places(&b.zero());
+    let far = |i: usize| at[i].point(b.links[i].heavy.unwrap().middle).x;
+    let arms: Vec<f64> = (0..3).map(far).filter(|x| x.abs() > 0.02).collect();
+    assert!(arms.len() == 2 && arms[0] * arms[1] < 0.0, "{arms:?}");
+    wrong("j=join(arm,base,\"turns\")\nrobot([base,arm],\"arm.step\")", "such as \"part.urdf\"");
+}
 
 /// A case with a lid at its back, and a board on each. A script asks for a cable and gets its length, or what is wrong with it.
 const BOX: &str = "case=box(120,80,40)-box(116,76,40).at(z=2)\nlid=box(120,80,2).at(z=40)\nlow=box(6,6,6).at(z=2)\nup=box(6,6,6).at(x=-15,y=10,z=34)\nh=join(lid,case,\"turns\",at=[0,40,41],axis=[-1,0,0],min=0,max=110)\njoin(low,case)\njoin(up,lid)\n";

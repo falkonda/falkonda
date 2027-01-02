@@ -149,6 +149,12 @@ impl Reader {
         std::fs::read_to_string(&self.made.0).map_err(|e| Said::name(e.to_string())).and_then(|t| Project::read(&t)).map(Some)
     }
 }
+/// Reads a file of another program and waits for it, for commands and beside the window.
+pub fn read_now(p: &Path) -> Result<Project, Said> {
+    let name = p.file_name().map_or(String::new(), |s| s.to_string_lossy().into_owned());
+    let mut r = Reader::new(p, &name, &Beside { program: program(), data: crate::set::Homes::find().data })?;
+    loop { if let News::End(q) = r.next() { return q.map_err(|e| say!("{name} cannot be opened: {e}"))?.ok_or_else(|| say!("{name} holds only a drawing")); } }
+}
 /// What a program said before it gave up. Of many lines, the last one counts.
 fn complaint(c: &mut Child) -> Said {
     let mut s = String::new();
@@ -291,11 +297,11 @@ impl App {
         self.dirty = true;
         Ok(())
     }
-    fn tell_came(&mut self, came: Came) {
+    pub fn tell_came(&mut self, came: Came) {
         let (grave, more) = (came.grave(), came.steps.iter().any(|s| s.0 != Fate::Same) || !came.notes.is_empty());
         let say = came.short.clone();
         self.came = Some(came);
-        if grave && self.sheet.is_none() { self.sheet = Some(Sheet::Came); } else { self.tell(&say, more.then(|| (say!("Show the steps"), act(|a| a.show_came())))); }
+        if grave && self.sheet.is_none() { self.sheet = Some(Sheet::Came); } else { self.tell(&say, more.then(|| (if self.came.as_ref().is_some_and(|c| c.steps.is_empty()) { say!("Show what is different") } else { say!("Show the steps") }, act(|a| a.show_came())))); }
     }
     pub fn show_came(&mut self) { if self.came.is_some() { self.sheet = Some(Sheet::Came); self.dirty = true; } else { self.tell(say!("No file of another CAD program was opened since the start"), None); } }
 

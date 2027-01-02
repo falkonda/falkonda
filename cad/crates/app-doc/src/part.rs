@@ -4,6 +4,8 @@ use crate::braces;
 use crate::materials::{Material, UNKNOWN};
 use crate::names::{Body, Edge, Face, Side};
 use crate::pic::{Coat, Pic, Wear};
+use crate::cloth::Cloth;
+use crate::metal::{Brake, Chart};
 use crate::mill::Mill;
 use crate::print::Print;
 use crate::trial::Trial;
@@ -17,7 +19,7 @@ use std::sync::Arc;
 record! { pub struct Param { pub id: String = String::new(), pub v: Num = Num::from(10.0), pub note: String = String::new() } }
 record! {
     /// What is known about a body beyond its shape.
-    pub struct BodyLook { pub name: String = String::new(), pub material: String = String::new(), /** `#rrggbb`, or nothing for the colour of the material. */ pub color: String = String::new(), /** A surface, instead of a colour. */ pub coat: Option<Coat> = None, pub hide: bool = false }
+    pub struct BodyLook { pub name: String = String::new(), pub material: String = String::new(), /** `#rrggbb`, or nothing for the colour of the material. */ pub color: String = String::new(), /** A surface, instead of a colour. */ pub coat: Option<Coat> = None, pub hide: bool = false, /** Which way its grain goes, where somebody said so. */ pub grain: crate::wood::Grain = crate::wood::Grain::Auto }
 }
 impl BodyLook {
     /// Its own colour: red, green, blue. None if it has none, or if that cannot be read.
@@ -26,7 +28,20 @@ impl BodyLook {
     pub fn wear(&self) -> Option<Wear> { Wear::of(self.coat, &self.color) }
     pub fn set_wear(&mut self, w: Option<Wear>) { (self.coat, self.color) = Wear::split(w); }
 }
-record! { pub struct Variant { pub name: String = String::new(), pub v: BTreeMap<String, Num> = BTreeMap::new() } }
+record! {
+    /// One size of a part: a row of its table. What is not in it is shared by all rows.
+    pub struct Variant {
+        pub name: String = String::new(),
+        /// By the name of a parameter, or of a size in a sketch that has one.
+        pub v: BTreeMap<String, Num> = BTreeMap::new(),
+        /// Steps that are switched off (or on) in it.
+        pub off: BTreeMap<u32, bool> = BTreeMap::new(),
+        /// What it is made of, where the rows differ in that.
+        pub material: String = String::new(),
+        /// By this number assemblies name the row, see [`Part::no_of`]. None as long as no row was taken away: then it is its place.
+        pub no: Option<usize> = None,
+    }
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Part {
@@ -55,11 +70,17 @@ pub struct Part {
     pub print: Print,
     /// How it is milled.
     pub mill: Mill,
+    /// How faces of it are laid flat for fabric or leather.
+    pub cloth: Cloth,
+    /// The bend tables it goes by. Where one fits the thickness and the material of a sheet it counts more than a K factor.
+    pub charts: Vec<Chart>,
+    /// How it is bent at the press.
+    pub brake: Brake,
     /// The parts it takes edges and faces from, as they are now. This stands in no file, and is no part of what it is.
     pub others: crate::beside::Others,
 }
 impl Default for Part {
-    fn default() -> Self { Self { name: word!("Part").into(), material: "al6061".into(), params: vec![], steps: vec![], now: 0, last: 0, bodies: BTreeMap::new(), faces: BTreeMap::new(), variants: vec![], variant: None, pic: Pic::default(), trial: Trial::default(), remarks: vec![], print: Print::default(), mill: Mill::default(), sheets: vec![], others: Default::default() } }
+    fn default() -> Self { Self { name: word!("Part").into(), material: "al6061".into(), params: vec![], steps: vec![], now: 0, last: 0, bodies: BTreeMap::new(), faces: BTreeMap::new(), variants: vec![], variant: None, pic: Pic::default(), trial: Trial::default(), remarks: vec![], print: Print::default(), mill: Mill::default(), cloth: Cloth::default(), charts: vec![], brake: Brake::default(), sheets: vec![], others: Default::default() } }
 }
 
 /// A number in a part.
@@ -139,7 +160,7 @@ impl Part {
     pub fn text(&self, at: &At) -> Option<String> {
         match at {
             At::Param(id) => self.params.iter().find(|p| p.id == *id).map(|p| p.v.0.clone()),
-            At::Row(i, id) => match self.variants.get(*i)?.v.get(id) { Some(n) => Some(n.0.clone()), None => self.text(&At::Param(id.clone())) },
+            At::Row(i, id) => match self.variants.get(*i)?.v.get(id) { Some(n) => Some(n.0.clone()), None => self.text(&self.named(id)?) },
             At::Step(id, Key("size", c)) => { let k = self.step(*id)?.sketch()?.constraint(ConId::new(*c))?; Some(k.text.clone().unwrap_or_else(|| number(k.value))) }
             At::Step(id, k) => self.step(*id)?.numbers().into_iter().find(|n| n.0 == *k).map(|n| n.1.0.clone()),
         }
@@ -218,6 +239,8 @@ impl Part {
                 Does::Shell(q) => { q.open.retain(|f| !gone.contains(&f.step)); true }
                 Does::Flange(q) => { q.edges.retain(left); !q.edges.is_empty() }
                 Does::Hem(q) => { q.edges.retain(left); !q.edges.is_empty() }
+                Does::Convert(q) => { q.bends.retain(|p| match p { Pick::Edge(e) => left(e), Pick::Face(f) => !gone.contains(&f.step) }); q.face.is_some_and(|f| !gone.contains(&f.step)) }
+                Does::Plastic(q) if q.on_edges() => { q.seats.retain(|s| left(&s.edge)); !q.seats.is_empty() }
                 Does::Erase(Erase { faces }) | Does::Swap(Swap { faces, .. }) | Does::Push(Push { faces, .. }) | Does::Score(Score { faces, .. }) => { faces.retain(|f| !gone.contains(&f.step)); !faces.is_empty() }
                 Does::Meet(q) => { for p in [&mut q.a, &mut q.b] { p.faces.retain(|f| !gone.contains(&f.step)); } !q.a.is_empty() && !q.b.is_empty() }
                 // a point that has lost what it held on to is nowhere
@@ -228,7 +251,10 @@ impl Part {
                     while let Some(i) = c.stops.iter().position(lost) { c.drop_stop(i); }
                     !c.rods.is_empty()
                 }
+                Does::Mould(q) => { if q.of.is_some_and(|b| gone.contains(&b.step)) { q.of = None; } true }
                 Does::Frame(q) => { q.of.retain(|w| !gone.contains(w)); q.skip.retain(|w| !gone.contains(&w.0)); q.edges.retain(left); !q.of.is_empty() || !q.edges.is_empty() }
+                Does::Joinery(q) => { q.bodies.retain(|b| !gone.contains(&b.step)); q.odd.retain(|o| !gone.contains(&o.a.step) && !gone.contains(&o.b.step)); q.bodies.len() > 1 }
+                Does::Banding(q) => { q.faces.retain(|f| !gone.contains(&f.step)); !q.faces.is_empty() }
                 Does::Cap(q) => { q.ends.retain(|f| !gone.contains(&f.step)); !q.ends.is_empty() }
                 Does::Gusset(q) => { q.at.retain(|(a, b)| !gone.contains(&a.step) && !gone.contains(&b.step)); !q.at.is_empty() }
                 Does::Draft(q) => { q.faces.retain(|f| !gone.contains(&f.step)); !q.faces.is_empty() }
@@ -236,7 +262,7 @@ impl Part {
                 Does::Thread(q) => { q.on.retain(|f| !gone.contains(&f.step)); !q.on.is_empty() }
                 Does::Pattern(Pattern { what, bodies, .. }) | Does::Mirror(Mirror { what, bodies, .. }) => { what.retain(|w| !gone.contains(w)); bodies.retain(|b| !gone.contains(&b.step)); !what.is_empty() || !bodies.is_empty() }
                 Does::Sheet(q) => { q.faces.retain(|f| !gone.contains(&f.step)); if gone.contains(&q.of) { q.of = 0; } q.of != 0 || !q.faces.is_empty() }
-                Does::Thicken(Thicken { bodies, .. }) | Does::Sew(Sew { bodies, .. }) | Does::Meshed(Meshed { bodies, .. }) => { bodies.retain(|b| !gone.contains(&b.step)); !bodies.is_empty() }
+                Does::Thicken(Thicken { bodies, .. }) | Does::Sew(Sew { bodies, .. }) | Does::Flex(crate::steps::Flex { bodies, .. }) | Does::Meshed(Meshed { bodies, .. }) => { bodies.retain(|b| !gone.contains(&b.step)); !bodies.is_empty() }
                 Does::Ruled(q) => { q.edges.retain(left); q.bodies.retain(|b| !gone.contains(&b.step)); !q.edges.is_empty() || !q.bodies.is_empty() }
                 Does::Span(q) => { let keep = |r: &mut Rail| { r.edges.retain(left); if gone.contains(&r.of) { r.of = 0; } !r.is_empty() }; q.along.retain_mut(keep); let (a, b) = (keep(&mut q.a), keep(&mut q.b)); a && b }
                 Does::Net(q) => { let keep = |r: &mut Rail| { r.edges.retain(left); if gone.contains(&r.of) { r.of = 0; } !r.is_empty() }; q.a.retain_mut(keep); q.b.retain_mut(keep); q.a.len() > 1 || q.b.len() > 1 }
@@ -253,6 +279,7 @@ impl Part {
         self.steps.retain(|s| !gone.contains(&s.id));
         self.bodies.retain(|b, _| !gone.contains(&b.step));
         self.faces.retain(|f, _| !gone.contains(&f.step));
+        self.keep_row();
         Gone { asked: asked.len(), more: gone.len() - asked.len() }
     }
 
@@ -279,7 +306,7 @@ impl Part {
         let x = v.of(t)?;
         match at {
             At::Param(id) | At::Row(_, id) => {
-                let p = self.params.iter_mut().find(|p| p.id == *id).ok_or(say!("This parameter is not there any more"))?;
+                let p = self.params.iter_mut().find(|p| p.id == *id).ok_or(say!("This number is not there any more"))?;
                 let old = std::mem::replace(&mut p.v, t.into());
                 if let Some(why) = self.values().bad.get(id) { let why = why.clone(); if let Some(p) = self.params.iter_mut().find(|p| p.id == *id) { p.v = old; } return Err(why); }
                 self.keep_row();
@@ -289,10 +316,13 @@ impl Part {
                 let k = self.step_mut(*id).and_then(Step::sketch_mut).ok_or(say!("This sketch is not there any more"))?;
                 k.set(ConId::new(*c), x).map_err(|e: Refusal| Said::from(e.why))?;
                 k.set_text(ConId::new(*c), (!plain(t)).then(|| t.to_string()));
+                self.keep_row();
                 Ok(())
             }
             At::Step(id, key) => {
                 let s = self.step_mut(*id).ok_or(say!("This step is not there any more"))?;
+                // a size that followed by itself until now
+                if let Does::Plastic(q) = &mut s.does && key.1 == 0 && q.has(key.0) && q.own(key.0).is_none() { q.sizes.push(crate::plastic::Own { of: key.0.into(), to: Num::from(0.0) }); }
                 let n = s.numbers_mut().into_iter().find(|n| n.0 == *key).ok_or(say!("This number is not there any more"))?;
                 n.1.0 = if plain(t) { number(x) } else { t.into() };
                 Ok(())
@@ -304,7 +334,7 @@ impl Part {
     /// Where it is a sum, only the loose end does.
     pub fn set_value(&mut self, at: &At, v: f64) -> Result<Option<String>, Said> {
         let (told, at) = self.driver(at).map_or_else(|| (None, at.clone()), |(n, a)| (Some(n), a));
-        let t = self.text(&at).ok_or(say!("This number is not there any more"))?;
+        let Some(t) = self.text(&at) else { self.set_text(&at, &number(v))?; return Ok(told) };
         let now = self.values_at(&at).of(&t).unwrap_or(0.0);
         self.set_text(&at, &if plain(&t) { number(v) } else { shift(&t, v - now) })?;
         Ok(told)
@@ -343,7 +373,7 @@ impl Part {
         for q in &mut self.variants { q.v.remove(id); }
         Ok(())
     }
-    /// The part in one of its sizes.
+    /// The part in one of its sizes, by its place in the table.
     pub fn row(&self, i: usize) -> Option<Part> { self.variants.get(i)?; let mut p = self.clone(); p.set_variant(i); Some(p) }
     /// What the names in a number stand for: in a row of the table they have the values of that row.
     pub fn values_at(&self, at: &At) -> Values { match at { At::Row(i, _) => self.row(*i).map(|p| p.values()).unwrap_or_default(), _ => self.values() } }
@@ -351,8 +381,8 @@ impl Part {
     pub fn differs(&self, param: &str) -> bool { self.variants.iter().any(|q| q.v.contains_key(param)) }
     /// A number that all of them shared becomes the row's own, and the others keep what they had.
     fn set_row(&mut self, i: usize, id: &str, text: &str) -> Result<(), Said> {
-        let at = At::Param(id.into());
-        let was = self.text(&at).ok_or(say!("This parameter is not there any more"))?;
+        let at = self.named(id).ok_or(say!("This number is not there any more"))?;
+        let was = self.text(&at).ok_or(say!("This number is not there any more"))?;
         // it is checked with the numbers of its own row
         let mut p = self.row(i).ok_or(say!("This variant is not there any more"))?;
         p.set_text(&at, text)?;
@@ -367,35 +397,103 @@ impl Part {
         let was = self.clone();
         let v = self.text(&At::Row(i, id.into())).ok_or(say!("This variant is not there any more"))?;
         for q in &mut self.variants { q.v.remove(id); }
-        if let Some(p) = self.params.iter_mut().find(|p| p.id == id) { p.v = Num(v); }
+        self.put_text(id, &v);
         let bad = (0..self.variants.len()).filter_map(|k| self.row(k)).find_map(|p| p.values().bad.get(id).map(|why| say!("Not in {}: {why}", p.variant.map_or("", |k| &p.variants[k].name))));
         if let Some(why) = bad { *self = was; return Err(why); }
         Ok(())
     }
-    /// A further row with the numbers of row `like`, or of the part as it is. The first one says what the part is now. Gives its place.
+    /// Writes what was typed for a name without a look at whether it works. A sketch is solved with all its new sizes together when it is built.
+    pub(crate) fn put_text(&mut self, name: &str, text: &str) {
+        match self.named(name) {
+            Some(At::Param(id)) => if let Some(p) = self.params.iter_mut().find(|p| p.id == id) { p.v = text.into(); },
+            Some(At::Step(id, Key("size", c))) if self.text(&At::Step(id, Key("size", c))).as_deref() != Some(text) => if let Some(k) = self.step_mut(id).and_then(Step::sketch_mut) { k.set_text(ConId::new(c), Some(text.into())); },
+            _ => {}
+        }
+    }
+    /// A further row like row `like`, or like the part as it is. The first one says what the part is now. Gives its place.
     pub fn add_variant(&mut self, like: Option<usize>) -> usize {
         if self.variants.is_empty() { self.variants.push(Variant { name: word!("Standard").into(), ..Variant::default() }); self.variant = Some(0); }
-        let v = match like.or(self.variant).and_then(|i| self.variants.get(i)) { Some(q) => q.v.clone(), None => self.params.iter().filter(|p| self.differs(&p.id)).map(|p| (p.id.clone(), p.v.clone())).collect() };
+        let from = match like.or(self.variant).and_then(|i| self.variants.get(i)) { Some(q) => q.clone(), None => self.as_row() };
         let name = (self.variants.len() + 1..).map(|n| plain!("Variant {n}")).find(|n| !self.variants.iter().any(|q| q.name == *n)).unwrap_or_default();
-        self.variants.push(Variant { name, v });
+        // a number is never used twice, as an assembly may still mean the row that had it
+        let no = self.variants.iter().any(|q| q.no.is_some()).then(|| { let n = self.variants.iter().filter_map(|q| q.no).max().map_or(0, |n| n + 1).max(self.last as usize + 1); self.last = self.last.max(u32::try_from(n).unwrap_or(u32::MAX)); n });
+        self.variants.push(Variant { name, no, ..from });
         self.variants.len() - 1
+    }
+    /// What a row says that is like the part as it is now.
+    fn as_row(&self) -> Variant {
+        let Some(q) = self.variants.first() else { return Variant::default() };
+        Variant { v: q.v.keys().filter_map(|k| Some((k.clone(), Num(self.text(&self.named(k)?)?)))).collect(), off: q.off.keys().filter_map(|s| Some((*s, self.step(*s)?.off))).collect(), material: if q.material.is_empty() { String::new() } else { self.material.clone() }, ..Variant::default() }
     }
     /// Takes a row away. If it was in use, the one before it is.
     pub fn remove_variant(&mut self, i: usize) {
         if i >= self.variants.len() { return; }
+        // from now on the others are found by a number, not by their place
+        for k in 0..self.variants.len() { self.variants[k].no = Some(self.no_of(k)); }
         self.variants.remove(i);
         match self.variant { _ if self.variants.is_empty() => self.variant = None, Some(n) if n == i => self.set_variant(i.saturating_sub(1)), Some(n) if n > i => self.variant = Some(n - 1), _ => {} }
     }
+    /// The number of a row that stays the same whatever happens to the other rows.
+    pub fn no_of(&self, i: usize) -> usize { self.variants.get(i).and_then(|q| q.no).unwrap_or(i) }
+    /// Where the row with this number is.
+    pub fn place_of(&self, no: usize) -> Option<usize> { (0..self.variants.len()).find(|i| self.no_of(*i) == no) }
     pub fn set_variant(&mut self, i: usize) {
         let Some(q) = self.variants.get(i).cloned() else { return };
         self.variant = Some(i);
-        for (k, v) in q.v { if let Some(p) = self.params.iter_mut().find(|p| p.id == k) { p.v = v; } }
+        for (k, v) in &q.v { self.put_text(k, &v.0); }
+        for (s, off) in q.off { if self.step(s).is_some_and(|s| s.off != off) && let Some(s) = self.step_mut(s) { s.off = off; } }
+        if !q.material.is_empty() { self.material = q.material; }
     }
-    /// The row in use follows the numbers.
-    fn keep_row(&mut self) {
-        let Some(q) = self.variant.and_then(|i| self.variants.get_mut(i)) else { return };
-        for (k, v) in &mut q.v { if let Some(p) = self.params.iter().find(|p| p.id == *k) { *v = p.v.clone(); } }
+    /// The columns that are sizes in sketches, by where they are. See [`Part::keep_named`].
+    pub fn row_names(&self) -> Vec<(At, String)> { self.variants.first().into_iter().flat_map(|q| q.v.keys()).filter_map(|n| Some((self.named(n).filter(|a| matches!(a, At::Step(..)))?, n.clone()))).collect() }
+    /// After a change: a size that has another name now keeps its column, and the row in use follows the part.
+    pub fn keep_named(&mut self, was: &[(At, String)]) {
+        for (at, n) in was {
+            let At::Step(id, Key("size", c)) = at else { continue };
+            if self.named(n).is_some() { continue; }
+            let Some(new) = self.step(*id).and_then(|s| s.sketch()?.constraint(ConId::new(*c))?.name.clone()) else { continue };
+            for q in &mut self.variants { if let Some(x) = q.v.remove(n) { q.v.insert(new.clone(), x); } for x in q.v.values_mut() { x.0 = rename(&x.0, n, &new); } }
+        }
+        self.keep_row();
     }
+    /// The row in use follows the part. What no row can mean any more is forgotten.
+    pub fn keep_row(&mut self) {
+        if self.variants.is_empty() { return; }
+        for name in self.variants[0].v.keys().cloned().collect::<Vec<_>>() { if self.named(&name).is_none() { for q in &mut self.variants { q.v.remove(&name); } } }
+        for s in self.variants[0].off.keys().copied().collect::<Vec<_>>() { if self.step(s).is_none() { for q in &mut self.variants { q.off.remove(&s); } } }
+        let now = self.as_row();
+        if let Some(q) = self.variant.and_then(|i| self.variants.get_mut(i)) { (q.v, q.off, q.material) = (now.v, now.off, now.material); }
+    }
+
+    // ---- what the rows differ in, besides numbers ----
+    /// Whether a step is switched on and off by the rows.
+    pub fn switched(&self, step: u32) -> bool { self.variants.iter().any(|q| q.off.contains_key(&step)) }
+    pub fn off_in(&self, i: usize, step: u32) -> bool { self.variants.get(i).and_then(|q| q.off.get(&step)).copied().unwrap_or_else(|| self.step(step).is_some_and(|s| s.off)) }
+    /// From now on every row says for itself whether this step is in it.
+    pub fn switch_by_row(&mut self, step: u32) { let Some(off) = self.step(step).map(|s| s.off) else { return }; for q in &mut self.variants { q.off.entry(step).or_insert(off); } }
+    pub fn switch_in(&mut self, i: usize, step: u32, off: bool) {
+        if i >= self.variants.len() { return; }
+        self.switch_by_row(step);
+        self.variants[i].off.insert(step, off);
+        if self.variant == Some(i) { self.set_variant(i); }
+    }
+    /// All rows have it as row `i` has it.
+    pub fn switch_alike(&mut self, i: usize, step: u32) {
+        let off = self.off_in(i, step);
+        for q in &mut self.variants { q.off.remove(&step); }
+        if let Some(s) = self.step_mut(step) { s.off = off; }
+    }
+    /// Whether the rows say what they are made of.
+    pub fn stuffs(&self) -> bool { self.variants.iter().any(|q| !q.material.is_empty()) }
+    pub fn stuff_in(&self, i: usize) -> &str { self.variants.get(i).map(|q| &q.material[..]).filter(|m| !m.is_empty()).unwrap_or(&self.material) }
+    pub fn stuff_by_row(&mut self) { let m = self.material.clone(); for q in &mut self.variants { if q.material.is_empty() { q.material.clone_from(&m); } } }
+    pub fn set_stuff(&mut self, i: usize, id: &str) {
+        if i >= self.variants.len() { return; }
+        self.stuff_by_row();
+        self.variants[i].material = id.into();
+        if self.variant == Some(i) { self.set_variant(i); }
+    }
+    pub fn stuff_alike(&mut self, i: usize) { let m = self.stuff_in(i).to_string(); for q in &mut self.variants { q.material.clear(); } self.material = m; }
 
     // ---- bodies ----
     pub fn look(&self, b: Body) -> BodyLook { self.bodies.get(&b).cloned().unwrap_or_default() }
@@ -448,7 +546,7 @@ impl Part {
         // faces of a file are counted through all of its solids
         let mut from = 0;
         for s in said {
-            for (k, c) in &s.faces { self.faces.entry(Face { step, side: Side::Piece((from + k) as u32), copy: 0, near: [0.0; 3] }).or_insert(*c); }
+            for (k, c) in &s.faces { self.faces.entry(Face { step, side: Side::Piece((from + k) as u32), copy: 0, comp: 0, near: [0.0; 3] }).or_insert(*c); }
             from += s.count;
         }
     }
@@ -460,7 +558,7 @@ impl Part {
     }
     /// What a body is made of by itself, as a standard part or a bar is. A copy is made of the same as what it copies.
     fn own_material(&self, b: Body, deep: u32) -> Option<&str> {
-        if let Some(m) = self.norm_material(b).or_else(|| self.frame_material(b.step)) { return Some(m); }
+        if let Some(m) = self.norm_material(b).or_else(|| self.frame_material(b.step)).or_else(|| match &self.step(b.step)?.does { Does::Cabinet(c) => Some(c.stuff.as_str()), Does::Chest(c) => Some(c.stuff.as_str()), _ => None }) { return Some(m); }
         if deep > 40 { return None; }
         let (what, bodies) = match &self.step(b.step)?.does { Does::Mirror(m) if !m.join => (&m.what, &m.bodies), Does::Pattern(p) => (&p.what, &p.bodies), Does::Move(m) if m.copy => (&vec![], &m.bodies), _ => return None };
         if !what.is_empty() { return None; }
@@ -525,7 +623,7 @@ mod tests {
     }
     use crate::names::{Face, Side};
 
-    fn face(step: u32, side: Side) -> Face { Face { step, side, copy: 0, near: [0.0; 3] } }
+    fn face(step: u32, side: Side) -> Face { Face { step, side, copy: 0, comp: 0, near: [0.0; 3] } }
     fn block() -> Part {
         let mut p = Part::new("Test");
         for (id, v) in [("reach", "150"), ("thick", "20"), ("half", "reach / 2")] { p.params.push(Param { id: id.into(), v: v.into(), ..Default::default() }); }
@@ -634,7 +732,7 @@ mod tests {
     #[test]
     fn a_new_name_reaches_every_sum() {
         let mut p = block();
-        p.variants.push(Variant { name: "Long".into(), v: [("reach".to_string(), Num::from(180.0))].into() });
+        p.variants.push(Variant { name: "Long".into(), v: [("reach".to_string(), Num::from(180.0))].into(), ..Variant::default() });
         p.rename_param("reach", "arm").unwrap();
         assert_eq!(p.text(&At::Step(1, Key::new("w"))).unwrap(), "arm");
         assert_eq!(p.params[2].v.0, "arm / 2");

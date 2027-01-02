@@ -50,7 +50,7 @@ pub struct App {
     pub works: Vec<Work>, pub tabs: Vec<u32>, pub here: Option<u32>,
     pub file: crate::files::Kept,
     /// Tabs that another program draws.
-    pub guests: crate::guest::Guests, pub renews: crate::renew::Renews, pub tells: crate::tells::Tells, pub counts: crate::counts::Page,
+    pub guests: crate::guest::Guests, /** The 3D mouse. */ pub puck: crate::fly::Puck, pub renews: crate::renew::Renews, pub tells: crate::tells::Tells, pub counts: crate::counts::Page,
     pub live: Option<Live>, pub typing: Option<Typing>, pub naming: Option<Naming>,
     pub menu: Option<Menu>, pub sheet: Option<Sheet>, pub say: Option<Say>, pub find: Option<crate::find::Find>, pub tip: Option<(Tip, u64)>,
     pub ring: Option<Pt>,
@@ -83,6 +83,10 @@ pub struct App {
     pub comp_drag: Option<crate::asm::left::CompDrag>, pub shapes: crate::asm::act::Shapes, pub list: crate::asm::left::Sight,
     /// Where the pointer is, wherever that is.
     pub pointer: Pt,
+    /// The keyboard steers the pointer on the stage.
+    pub hands: bool,
+    /// A screen reader wants to know what the window shows.
+    pub listens: bool,
     /// What is typed above the list of all tools.
     pub filter: String,
     pub keys: KeyPage,
@@ -99,7 +103,7 @@ pub struct App {
     /// There it is asked first which half of the program should show: what is chosen so far.
     pub asks: Option<Option<crate::set::Uses>>,
     /// Something to be scrolled into view, and words for the clipboard.
-    pub reveal: Option<u64>, pub clip: Option<String>,
+    pub reveal: Option<u64>, pub clip: Option<String>, /** What is in the clipboard is a table of sizes. */ pub paste: bool,
     /// When the last film was stopped by hand, and whether one runs as soon as the part is built.
     pub film_end: Option<f64>, pub debut: bool,
     /// What stands on the shelf of the home page, and what is chosen for an export.
@@ -117,11 +121,11 @@ pub struct App {
     /// The steps show as a script, and what is typed below it.
     pub script: bool, pub typed: crate::script::Typed,
     /// The page for pictures, and a picture on its way into a file.
-    /** The page that shows a sheet flat. */ pub flat: Option<crate::metal::Page>, /** Curvature or joins, while they are looked at. */ pub check: Option<crate::joins::Check>, /** The page that asks what a part stands. */ pub test: Option<crate::trial::Page>, /** The page that asks whether a part can be made. */ pub make: Option<crate::make::Page>, /** The page that gets a part ready for the printer, and what it has worked out so far. */ pub print: Option<crate::print::Page>, pub sliced: crate::print::Kept, /** The page that mills it, and what that has worked out. */ pub mill: Option<crate::mill::Page>, pub milled: crate::mill::Kept, /** The page that lays flat parts onto sheets, and what was chosen there for each work. */ pub nest: Option<crate::nest::Page>, pub nest_kept: std::collections::HashMap<u32, crate::nest::Chosen>, pub page: Option<crate::picture::Page>, pub saving: Option<crate::picture::Saving>, /** The window is recorded. */ pub rec: Option<crate::rec::Rec>,
+    /** The page that shows a sheet flat. */ pub flat: Option<crate::metal::Page>, /** Curvature or joins, while they are looked at. */ pub check: Option<crate::joins::Check>, /** The page that asks what a part stands. */ pub test: Option<crate::trial::Page>, /** The page that asks whether a part can be made. */ pub make: Option<crate::make::Page>, /** The page that lays curved faces flat for fabric and leather, and its last result for each work. */ pub cloth: Option<crate::cloth::Page>, pub clothed: std::collections::HashMap<u32, Arc<crate::cloth::Done>>, /** The page that gets a part ready for the printer, and what it has worked out so far. */ pub print: Option<crate::print::Page>, pub sliced: crate::print::Kept, /** The page that mills it, and what that has worked out. */ pub mill: Option<crate::mill::Page>, pub milled: crate::mill::Kept, /** The page that lays flat parts onto sheets, and what was chosen there for each work. */ pub nest: Option<crate::nest::Page>, /** The page that shows two versions against each other. */ pub differ: Option<crate::differ::page::Page>, pub nest_kept: std::collections::HashMap<u32, crate::nest::Chosen>, pub page: Option<crate::picture::Page>, pub saving: Option<crate::picture::Saving>, /** The window is recorded. */ pub rec: Option<crate::rec::Rec>,
     /// The page for workshop drawings.
     pub paper: Option<crate::paper::Page>,
     /// Pixels of the screen for one unit of the window, and how fine a picture gets by itself.
-    pub dots: f32, /** The sheet of appearances is open, for this tab. */ pub wearing: Option<u32>, /** The sheet of materials, while it is open. */ pub stock: Option<crate::stock::Stock>, /** The sheet of standard parts, while it is open. */ pub norms: Option<crate::norms::Norms>, /** The sheet that screws an assembly together, while it is open. */ pub remarks: Option<crate::remark::Remarks>, pub fasten: Option<crate::fasten::Fasten>, /** The cut list, while it is open. */ pub cuts: Option<crate::bars::Cuts>, /** The balls on it are with the graphics card. */ pub balls: bool, pub pic_most: u32, /** For tests: a picture with few points, and no small ones. */ pub pic_rough: bool,
+    pub dots: f32, /** The sheet of appearances is open, for this tab. */ pub wearing: Option<u32>, /** The sheet of materials, while it is open. */ pub stock: Option<crate::stock::Stock>, /** The sheet of standard parts, while it is open. */ pub norms: Option<crate::norms::Norms>, /** The sheet of gears, while it is open. */ pub gears: Option<crate::asm::gearing::Gears>, /** The sheet that screws an assembly together, while it is open. */ pub remarks: Option<crate::remark::Remarks>, pub fasten: Option<crate::fasten::Fasten>, /** The cut list, while it is open. */ pub cuts: Option<crate::bars::Cuts>, /** The balls on it are with the graphics card. */ pub balls: bool, pub pic_most: u32, /** For tests: a picture with few points, and no small ones. */ pub pic_rough: bool,
 }
 
 /// The parts of the window that never move.
@@ -138,9 +142,10 @@ impl App {
         let moved = [crate::keys::Moved::of(&set.keys, false), crate::keys::Moved::of(&set.keys, true), crate::keys::Moved::default()];
         Self {
             tells: Default::default(), counts: Default::default(),
-            wearing: None, nets: Default::default(), stock: None, norms: None, fasten: None, remarks: None, cuts: None, balls: false, t, set, homes, size: pt(1600.0, 940.0), clock: 0.0, works: vec![], tabs: vec![], here: None, file: Default::default(), guests: Default::default(), renews: Default::default(), live: None, typing: None, naming: None, menu: None, sheet: None, say: None, find: None, tip: None, ring: None,
+            wearing: None, nets: Default::default(), stock: None, norms: None, gears: None, fasten: None, remarks: None, cuts: None, balls: false, t, set, homes, size: pt(1600.0, 940.0), clock: 0.0, works: vec![], tabs: vec![], here: None, file: Default::default(), guests: Default::default(), puck: Default::default(), renews: Default::default(), live: None, typing: None, naming: None, menu: None, sheet: None, say: None, find: None, tip: None, ring: None,
             list: Default::default(),
-            nums: Default::default(), only_looks: false, left: true, right: true, film_end: None, debut: false, grab: None, at: None, worker: Worker::new(), hues: vec![], unused: vec![], kept: Default::default(), boards: Default::default(), going: Default::default(), manual: Default::default(), dirty: true, still: false, focus: None, insert: None, wants: vec![], card: String::new(), card_sleeps: false, card_waits: false, pace: None, full: false, active: true, desk: Default::default(), room: 1.0, framed: false, lights: false, last: Default::default(), held: None, habits: Default::default(), mods: Mods::default(), paper: None, page: None, flat: None, check: None, test: None, make: None, print: None, mill: None, milled: Default::default(), sliced: Default::default(), nest: None, nest_kept: Default::default(), saving: None, rec: None, dots: 1.0, pic_most: 1024, pic_rough: false, step_drag: None, comp_drag: None, shapes: Default::default(), pointer: pt(-1.0, -1.0), filter: String::new(), keys: KeyPage::default(), moved, used: vec!["hole", "round", "measure"], refill: false, reveal: None, clip: None, shelf: Default::default(), export: None, unseen: false, asking: false, sheet_in: None, fit_soon: false, meshes: Default::default(), script: false, typed: Default::default(), helper: crate::foreign::program(), coming: None, came: None, first: false, asks: None,
+            hands: false, listens: false, paste: false,
+            nums: Default::default(), only_looks: false, left: true, right: true, film_end: None, debut: false, grab: None, at: None, worker: Worker::new(), hues: vec![], unused: vec![], kept: Default::default(), boards: Default::default(), going: Default::default(), manual: Default::default(), dirty: true, still: false, focus: None, insert: None, wants: vec![], card: String::new(), card_sleeps: false, card_waits: false, pace: None, full: false, active: true, desk: Default::default(), room: 1.0, framed: false, lights: false, last: Default::default(), held: None, habits: Default::default(), mods: Mods::default(), paper: None, page: None, flat: None, check: None, test: None, make: None, cloth: None, clothed: Default::default(), print: None, mill: None, milled: Default::default(), sliced: Default::default(), nest: None, differ: None, nest_kept: Default::default(), saving: None, rec: None, dots: 1.0, pic_most: 1024, pic_rough: false, step_drag: None, comp_drag: None, shapes: Default::default(), pointer: pt(-1.0, -1.0), filter: String::new(), keys: KeyPage::default(), moved, used: vec!["hole", "round", "measure"], refill: false, reveal: None, clip: None, shelf: Default::default(), export: None, unseen: false, asking: false, sheet_in: None, fit_soon: false, meshes: Default::default(), script: false, typed: Default::default(), helper: crate::foreign::program(), coming: None, came: None, first: false, asks: None,
         }
     }
 
@@ -193,6 +198,7 @@ impl App {
         for w in &mut self.works { w.dress(t); w.paint(t, true); }
         self.print_shade();
         self.mill_shade();
+        self.differ_shade();
         self.dress_guests();
         self.dirty = true;
     }
@@ -217,15 +223,17 @@ impl App {
         self.wear_tick();
         self.stock_tick();
         self.norms_tick();
+        self.gears_tick();
         self.cuts_tick();
         self.fasten_tick();
         self.remarks_tick();
         self.paper_tick();
         self.inertia_tick();
-        if self.trial_tick() | self.make_tick() | self.flat_tick() | self.print_tick(ms) | self.mill_tick(ms) | self.nest_tick(ms) { busy = true; self.dirty = true; }
+        if self.trial_tick() | self.make_tick() | self.cloth_tick() | self.flat_tick() | self.print_tick(ms) | self.mill_tick(ms) | self.nest_tick(ms) | self.differ_tick() { busy = true; self.dirty = true; }
         self.joins_tick();
         self.table_tick();
         self.boards_tick();
+        if self.puck_tick(ms) { busy = true; }
         if self.guests_tick(now) { busy = true; }
         self.renews_tick();
         self.script_tick();
@@ -242,7 +250,7 @@ impl App {
     /// The next time something has to happen by itself.
     pub fn wake(&self) -> Option<f64> {
         let rest = self.work().filter(|w| w.asked_quick).map(|w| (w.touched + 151.0).max(self.clock + 10.0));
-        [self.say.as_ref().map(|s| s.until), rest, self.file.at.filter(|_| !self.save_waits()), self.live.as_ref().and_then(|l| l.until), self.typed_wake(), self.sketch_wake(), self.table_wake(), self.boards_wake(), self.guests_wake(), self.going_wake(), self.trial_wake(), self.make_wake(), self.flat_wake(), self.print_wake(), self.mill_wake(), self.nest_wake(), self.rec_wake()].into_iter().flatten().reduce(f64::min)
+        [self.say.as_ref().map(|s| s.until), rest, self.file.at.filter(|_| !self.save_waits()), self.live.as_ref().and_then(|l| l.until), self.typed_wake(), self.sketch_wake(), self.table_wake(), self.boards_wake(), self.guests_wake(), self.going_wake(), self.trial_wake(), self.make_wake(), self.cloth_wake(), self.flat_wake(), self.print_wake(), self.mill_wake(), self.nest_wake(), self.rec_wake()].into_iter().flatten().reduce(f64::min)
     }
     pub fn drain(&mut self) {
         while let Some(o) = self.worker.take() { self.got(o); }
@@ -289,7 +297,7 @@ impl App {
 
     // ---- changing the document ----
     /// Forgets all shapes and builds the part from its first step on.
-    pub fn build_anew(&mut self) { self.worker.engine.store.clear(); if let Some(w) = self.work_mut() { w.changed(); } self.ask(false); self.dirty = true; }
+    pub fn build_anew(&mut self) { self.worker.engine.store.clear(); if let Some(w) = self.work_mut() { w.rows_forget(); w.changed(); } self.ask(false); self.dirty = true; }
     /// Orders a build of what is on the screen.
     pub fn ask(&mut self, quick: bool) {
         self.relink();
@@ -306,9 +314,12 @@ impl App {
         let Some(w) = self.work_mut() else { return Err(say!("Nothing is open")) };
         let had = w.past.is_open();
         w.past.begin(&w.mark());
+        let named = w.part.row_names();
         match f(&mut w.part) {
             Ok(r) => {
                 w.part.tidy_besides(&near);
+                // the row in use goes along with whatever happens to the part
+                w.part.keep_named(&named);
                 w.changed();
                 w.touched = clock;
                 // short builds are always complete ones
@@ -325,7 +336,7 @@ impl App {
         let Some(w) = self.work_mut() else { return };
         // behind an open sketch the first step that is made of it is the one to look at
         w.hand = w.tool.as_ref().and_then(|t| t.step).or_else(|| w.sketch.as_ref().and_then(|s| w.part.users(s.step).first().copied())).unwrap_or(0);
-        if !w.holds() { let now = w.mark(); if w.past.end(&now) { let d = w.past.depth(); w.links.retain(|k, _| *k < d); self.file.touch(clock); } }
+        if !w.holds() && !w.asm.as_ref().is_some_and(|a| a.mach.many) { let now = w.mark(); if w.past.end(&now) { w.tie(); self.file.touch(clock); } }
         if self.work().is_some_and(|w| w.asked != w.no || w.asked_quick) { self.ask(false); }
         self.dirty = true;
     }
@@ -334,6 +345,7 @@ impl App {
     pub fn alter(&mut self, f: impl FnOnce(&mut Part)) { self.edit(|p| { f(p); Ok(()) }).ok(); }
 
     pub fn undo(&mut self) {
+        if self.differs().is_some() { self.differ_undo(); return; }
         if self.asm_halt() { return; }
         // what is only typed so far goes first
         if self.typing.as_ref().is_some_and(|t| t.was.is_some()) { self.stop_typing(); return; }
@@ -342,7 +354,7 @@ impl App {
         if self.work().is_some_and(|w| w.holds()) { self.leave_tool(false); return; }
         self.go_back(true);
     }
-    pub fn redo(&mut self) { if self.session().is_some() { self.sketch_undo(false); } else if self.shaping().is_some() { self.form_undo(false); } else if !self.work().is_some_and(|w| w.holds()) { self.go_back(false); } }
+    pub fn redo(&mut self) { if self.differs().is_some() { } else if self.session().is_some() { self.sketch_undo(false); } else if self.shaping().is_some() { self.form_undo(false); } else if !self.work().is_some_and(|w| w.holds()) { self.go_back(false); } }
     pub fn go_back(&mut self, back: bool) {
         let clock = self.clock;
         self.live = None;
@@ -387,7 +399,7 @@ impl App {
 
     // ---- the stage ----
     pub fn on_stage(&mut self, r: Raw) {
-        if self.pic_on_stage(&r) || self.paper_on_stage(&r) || self.trial_on_stage(&r) || self.make_on_stage(&r) || self.flat_on_stage(&r) || self.print_on_stage(&r) || self.mill_on_stage(&r) || self.nest_on_stage(&r) { return; }
+        if self.pic_on_stage(&r) || self.paper_on_stage(&r) || self.trial_on_stage(&r) || self.make_on_stage(&r) || self.cloth_on_stage(&r) || self.flat_on_stage(&r) || self.print_on_stage(&r) || self.mill_on_stage(&r) || self.nest_on_stage(&r) || self.differ_on_stage(&r) { return; }
         if self.asm_on_stage(&r) { return; }
         match r {
             Raw::Move(p, m) => self.hover(p, m),
@@ -594,7 +606,7 @@ impl App {
         if self.here.is_none() { return self.home_key(k); }
         // from here on a key is called as it came, wherever it is now
         if let Some(done) = self.pic_key(k).or_else(|| self.paper_key(k)) { return done; }
-        if let Some(done) = self.trial_key(k).or_else(|| self.make_key(k)).or_else(|| self.flat_key(k)).or_else(|| self.print_key(k)).or_else(|| self.mill_key(k)).or_else(|| self.nest_key_down(k)) { return done; }
+        if let Some(done) = self.trial_key(k).or_else(|| self.make_key(k)).or_else(|| self.cloth_key(k)).or_else(|| self.flat_key(k)).or_else(|| self.print_key(k)).or_else(|| self.mill_key(k)).or_else(|| self.nest_key_down(k)).or_else(|| self.differ_key(k)) { return done; }
         let came = self.moved().came(k).to_string();
         if self.given_key(&came) { return true; }
         let k = &came[..];
@@ -621,7 +633,7 @@ impl App {
         let digit = k.len() == 1 && k.chars().all(|c| c.is_ascii_digit() || c == '.' || c == '-');
         // not into one that something else covers: among the materials it is looked for, such as 304
         if digit && self.stock_digit(k) { return true; }
-        if digit && (self.wearing.is_some() || self.norms.is_some() || self.fasten.is_some()) && self.tool().is_none() { return true; }
+        if digit && (self.wearing.is_some() || self.gears.is_some() || self.norms.is_some() || self.fasten.is_some()) && self.tool().is_none() { return true; }
         if digit && let Some(n) = self.big() { if !self.right { self.right = true; self.sized(); } self.type_into(n.0, n.1, Some(k.into())); return true; }
         if let Some(t) = crate::table::TOOLS.iter().find(|t| t.key == k) { self.start(t.id); return true; }
         false
@@ -630,7 +642,7 @@ impl App {
     /// What a tool waits for before it can do anything here.
     pub fn lacks(&self, id: &str) -> Option<Said> {
         let w = self.work()?;
-        if w.asm.is_some() { return (!matches!(id, "section" | "norm" | "case" | "measure" | "nest" | "remark")).then_some(say!("Works in a part. Pick one and click Edit in place")); }
+        if w.asm.is_some() { return (!matches!(id, "section" | "norm" | "gear" | "case" | "measure" | "nest" | "shaft" | "bearing" | "boltjoint" | "spring" | "remark" | "differ")).then_some(say!("Works in a part. Pick one and click Edit in place")); }
         crate::table::lacks(id, &w.has)
     }
     pub fn open_tools(&mut self) { self.filter.clear(); (self.menu, self.ring, self.sheet) = (None, None, Some(Sheet::Tools)); self.focus = Some(app_ui::el::key("filter")); self.dirty = true; }
@@ -648,9 +660,9 @@ impl App {
         if self.shaping().is_some() { self.form_escape(); return true; }
         if self.cuts.is_some() { return self.close_cuts(); }
         if self.net_lift() { return true; }
-        if self.norms_escape() || self.close_fasten() || self.remarks_escape() { return true; }
+        if self.norms_escape() || self.close_gears() || self.close_fasten() || self.remarks_escape() { return true; }
         if self.work().is_some_and(|w| w.tool.is_some()) { self.image_done(false); return true; }
-        if self.stock_escape() || self.pic_escape() || self.paper_escape() || self.trial_escape() || self.make_escape() || self.flat_escape() || self.print_escape() || self.mill_escape() || self.nest_escape() || self.close_wear() || self.work().is_some_and(|w| w.tool.is_none() && w.sel.is_empty() && w.sketch.is_none()) && self.check_escape() { return true; }
+        if self.stock_escape() || self.pic_escape() || self.paper_escape() || self.trial_escape() || self.make_escape() || self.cloth_escape() || self.flat_escape() || self.print_escape() || self.mill_escape() || self.nest_escape() || self.differ_escape() || self.close_wear() || self.work().is_some_and(|w| w.tool.is_none() && w.sel.is_empty() && w.sketch.is_none()) && self.check_escape() { return true; }
         if self.sight_escape() || self.asm_escape() { return true; }
         if self.work().is_some_and(|w| !w.sel.is_empty()) { self.pick_at(None, false); return true; }
         if self.work().is_some_and(|w| w.table.open) { self.show_table(false); return true; }
@@ -815,6 +827,7 @@ impl App {
         self.close_print();
         self.close_mill();
         self.close_nest();
+        self.close_differ();
         self.asm_halt();
         if let Some(a) = self.asm_mut() { (a.joining, a.pull, a.want, a.swap) = (None, None, None, None); }
         (self.live, self.typing, self.menu, self.ring, self.naming) = (None, None, None, None, None);

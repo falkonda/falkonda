@@ -111,7 +111,7 @@ impl App {
         let f = plan.at(p.reel.at);
         let plays = p.reel.playing.is_some();
         if p.reel.on {
-            let c = app_stage::Cam { yaw: f.yaw, pitch: f.pitch, h: f.h * k, t: f.target, fov: cam.fov };
+            let c = app_stage::Cam { yaw: f.yaw, pitch: f.pitch, h: f.h * k, t: f.target, fov: cam.fov, roll: 0.0 };
             (p.auto, p.whole_part) = (c, false);
             if (cam.yaw, cam.pitch, cam.h, cam.t) != (c.yaw, c.pitch, c.h, c.t) && let Some(w) = self.work_mut() { w.flight = None; w.scene.cam = c; w.moved = true; self.dirty = true; }
         }

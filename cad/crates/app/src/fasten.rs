@@ -50,6 +50,7 @@ struct Line { main: Said, with: Said, of: &'static str, sure: bool, on: bool, ho
 impl App {
     pub fn open_fasten(&mut self) {
         self.close_howto();
+        self.close_stack();
         if self.asm().is_none() { return; }
         self.close_norms();
         (self.menu, self.ring, self.find, self.sheet) = (None, None, None, None);
@@ -319,6 +320,7 @@ impl App {
     }
     /// One step back or forward in other parts that were changed together with the open assembly, unless they went on since then.
     pub fn links_back(&mut self, l: &[(u32, usize)], back: bool) {
+        let l: Vec<_> = if back { l.iter().rev().collect() } else { l.iter().collect() };
         for (id, depth) in l {
             let Some(w) = self.works.iter_mut().find(|w| w.id == *id) else { continue };
             if w.past.depth() != if back { *depth } else { depth - 1 } { continue; }

@@ -19,7 +19,7 @@ fn drawing(bodies: &[Body]) -> Result<(), Box<dyn std::error::Error>> {
     let mut sheet = Sheet::new(Paper::A3, false);
     let above = sheet.add(What::From(Look::ABOVE), Vec2::new(140.0, 150.0));
     let bore = all.face_ref(0, 7).ok_or("no such face")?; // body and face by their place in the lists
-    let cut = Cutting { through: vec![Pass { at: bore, until: None }], half: None };
+    let cut = Cutting { through: vec![Pass { at: bore, until: None }], ..Cutting::default() };
     sheet.add(What::Section { of: above, from: Vec2::new(0.0, -1.0), cut }, Vec2::new(140.0, 60.0));
     let hole = sheet.measure(above, Measure::Hole { of: bore });
     if let Some(size) = sheet.get_mut(hole) { size.tolerance = Tolerance::Fit { code: "H7".into(), limits: false }; }
@@ -45,9 +45,13 @@ fn drawing(bodies: &[Body]) -> Result<(), Box<dyn std::error::Error>> {
 
 **Sizes that follow the part.** A `Ref` is the app's number of a body, face or edge, with the place where it was last seen. After a change: new `Solids`, then `sheet.follow(&all)`. Sizes, sections and details find their faces again and show the new values. What is gone is told in the answer and in `drawing.troubles`; the size stays on the sheet until it is taken off. `drawing.sizes` has the value of every size, to be shown in a list or changed in the part.
 
+**Views that need more than a side** (`views.rs`). `straight_on(view, face)` looks straight at a slanted face or along a slanted hole; if the face leans in that view too, a view from the side comes first. Its direction follows the part, `View.only` leaves everything but the face out, and `set_level` turns it straight on the sheet with its sign and angle. `cut_along(view, places)` cuts along a line from place to place and turns every plane of it into one (`unfold.rs`): each plane has a look of its own, so what is in space is found with `Shown::there`, and sizes are taken in the plane that shows them. `crop` leaves only what lies inside of a line drawn by hand or a straight one (`View.crop`, told from the middle of the part). `shorten` leaves out stretches where nothing changes. Nothing can be measured to what is cut off: it is refused with a sentence, never told wrong.
+
+**Rules of a company.** `Rules` (`rules.rs`) says which papers, scales, units, line widths, tolerances, fits and materials a company uses, which fields have to be filled in, and how the layers of a DXF are called. An empty list allows everything. They lie in the sheet (`Sheet.rules`, set with `set_rules`) and in files of their own (`Rules::to_text`, `from_text`); `Rules::of` takes them from a drawing. `sheet.breaches(&all, &hands)` names what breaks them, each with a sentence why, what it is about (`On`) and, where nobody has to decide anything, a `Fix`. `mend` does one, `mend_all` all. A tolerance and a material are never changed, because that would change the part. `drawing.coats` carries the layers into the DXF, `Outline::dxf_on` does the same for a flat face.
+
 **Moving.** `move_view` keeps views in line. `move_size` puts a text where it is dropped and holds it there, `free_size` lets it go again. `arrange(New)` moves only sizes that cannot be read where they are (`Measured::tight`), `arrange(All)` all that nobody holds.
 
-**What is missing.** `sheet.missing(&all)` lists what a workshop would have to ask about, each with a sentence why and, where one line can tell it, the size that would. `sheet.cure(&lack)` adds that size.
+**What is missing.** `sheet.missing(&all)` lists what a workshop would have to ask about, each with a sentence why and, where one line can tell it, the size that would. `sheet.cure(&lack)` adds that size. `sheet.cure_all(&all, one)` also adds the view straight onto a slanted face that no view looks at (`Lack::onto`), with its sizes.
 
 **Title block.** `sheet.title` has the fields. Empty ones for title, material and mass are filled in from the part. `sheet.cell(Cell::Mass, &all)` is what stands in a field, `sheet.cell_box(cell)` where, for a text box on top of it.
 
@@ -66,7 +70,15 @@ where there is room, `roomy` takes larger paper when there is none, `aim` turns 
 
 ## Rules it follows
 
-Lines after ISO 128, letters after ISO 3098, frame after ISO 5457, title block after ISO 7200, scales after ISO 5455, sizes after ISO 129, fits computed after ISO 286, general tolerances ISO 2768, surfaces ISO 21920, threads ISO 6410. First angle unless `third` is set. `Sheet::pen` is the width of visible lines; letters, arrows and distances grow with it.
+Lines after ISO 128, letters after ISO 3098, frame after ISO 5457, title block after ISO 7200, scales after ISO 5455, sizes after ISO 129, fits computed after ISO 286, general tolerances ISO 2768, surfaces ISO 21920, threads ISO 6410. First angle unless `third` is set.
+
+Views after ISO 128-3, in our words, each with a test in `tests/all/leaning.rs`:
+
+- A view from another side than the six gets an arrow with a letter where it is taken from, and the letter above itself. If it stands turned on the sheet, a bent arrow and the angle stand beside the letter.
+- What is not needed may be left out of a view; a thin line by hand or with zigzags shows where it ends, and the line is no edge of the part.
+- A long part may be drawn without a piece that is the same all along. Both ends are bordered by thin lines, stand close to each other, and every size says the true length.
+- A section along planes that meet at an angle is turned into one plane, in which every distance along the cut is the true one. The cutting line is thick at its ends and where it turns, thin in between, and the cut is hatched as one face.
+ `Sheet::pen` is the width of visible lines; letters, arrows and distances grow with it.
 
 ## Try it
 

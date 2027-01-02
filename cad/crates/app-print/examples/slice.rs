@@ -11,7 +11,7 @@ fn read(b: &[u8]) -> (Vec<[f32; 3]>, Vec<[u32; 3]>) {
     (p, t)
 }
 fn main() {
-    let set = Settings { support: std::env::var("SUPPORT").is_ok(), ..Settings::default() };
+    let set = Settings { support: std::env::var("SUPPORT").is_ok(), prop: match std::env::var("SUPPORT").as_deref() { Ok("trees") => app_print::Prop::Trees, Ok("pillars") => app_print::Prop::Pillars, _ => app_print::Prop::Auto }, ..Settings::default() };
     for f in std::env::args().skip(1) {
         let Ok(b) = std::fs::read(&f) else { println!("{f}: cannot be read"); continue };
         let (points, tri) = read(&b);

@@ -234,7 +234,28 @@ pub fn tour(ends: &[([f32; 2], [f32; 2], bool)], from: [f32; 2]) -> Vec<(usize, 
         at = if best.2 { ends[k].0 } else { ends[k].1 };
         out.push((k, best.2));
     }
+    if ends.len() > 3 && ends.len() <= 240 && ends.iter().all(|e| e.2 || e.0 == e.1) { shorter(ends, from, &mut out); }
     out
+}
+/// Turns round stretches of a way as long as that makes it shorter.
+fn shorter(ends: &[([f32; 2], [f32; 2], bool)], from: [f32; 2], l: &mut [(usize, bool)]) {
+    let gap = |a: [f32; 2], b: [f32; 2]| (a[0] - b[0]).hypot(a[1] - b[1]);
+    let first = |q: (usize, bool)| if q.1 { ends[q.0].1 } else { ends[q.0].0 };
+    let last = |q: (usize, bool)| if q.1 { ends[q.0].0 } else { ends[q.0].1 };
+    let n = l.len();
+    for _ in 0..8 {
+        let mut better = false;
+        for i in 0..n {
+            let before = if i == 0 { from } else { last(l[i - 1]) };
+            for j in i + 1..n {
+                let (a, b) = (first(l[i]), last(l[j]));
+                let after = l.get(j + 1).map(|q| first(*q));
+                let (was, now) = (gap(before, a) + after.map_or(0.0, |q| gap(b, q)), gap(before, b) + after.map_or(0.0, |q| gap(a, q)));
+                if now < was - 0.05 { l[i..=j].reverse(); for q in &mut l[i..=j] { q.1 = !q.1; } better = true; }
+            }
+        }
+        if !better { break; }
+    }
 }
 
 #[cfg(test)]

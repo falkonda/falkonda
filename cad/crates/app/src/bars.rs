@@ -18,6 +18,7 @@ use app_doc::steps::{Bow, Curve, Does, Key, Kind, Num, On, Stop};
 use app_doc::tables::material;
 use app_doc::{At, Param, Step};
 use app_engine::bars::Corner;
+use app_engine::boards::Boards;
 use app_engine::cuts::{self, List, mm};
 use app_ui::el::{Cursor, Mods, Put, Side as Beside, To, col, draw, icon, row, text};
 use app_ui::geom::{Pt, pt, rect};
@@ -368,7 +369,7 @@ impl App {
         if self.tool().is_some() { self.leave_tool(true); }
         let Some(w) = self.work() else { return };
         let id = w.id;
-        if w.built.as_ref().is_none_or(|b| b.bars.is_empty() && b.plates.is_empty()) { self.tell(say!("There is no frame yet, so there is nothing to cut"), Some((say!("Make one"), act(|a| a.start("frame"))))); return; }
+        if w.built.as_ref().is_none_or(|b| b.bars.is_empty() && b.plates.is_empty()) && w.planks().is_empty() { self.tell(say!("There are no bars and no boards yet, so there is nothing to cut"), Some((say!("Make a cabinet"), act(|a| a.start("cabinet"))))); return; }
         self.close_picture();
         self.close_paper();
         self.close_trial();
@@ -380,7 +381,7 @@ impl App {
         self.close_norms();
         self.close_wear();
         self.close_stock();
-        self.cuts = Some(Cuts { work: id, made: None });
+        self.cuts = Some(Cuts { work: id, made: None, open: None });
         self.dirty = true;
     }
     pub fn close_cuts(&mut self) -> bool { self.dirty = true; self.cuts.take().is_some() }
@@ -388,11 +389,11 @@ impl App {
     pub fn cuts_tick(&mut self) {
         let Some(c) = &self.cuts else { return };
         let (id, had) = (c.work, c.made.as_ref().map(|m| m.0));
-        let ok = self.here == Some(id) && self.work().is_some_and(|w| w.tool.is_none() && !w.drawing()) && self.page().is_none() && self.paper().is_none() && self.test().is_none() && self.laid().is_none() && self.prints().is_none() && self.mills().is_none() && self.makes().is_none() && self.nests().is_none();
+        let ok = self.here == Some(id) && self.work().is_some_and(|w| w.tool.is_none() && !w.drawing()) && self.page().is_none() && self.paper().is_none() && self.test().is_none() && self.laid().is_none() && self.prints().is_none() && self.mills().is_none() && self.makes().is_none() && self.cloths().is_none() && self.nests().is_none();
         if !ok { self.cuts = None; self.dirty = true; return; }
         let Some(w) = self.work() else { return };
         if had == Some(w.have) { return; }
-        let made = w.built.as_ref().map(|b| (w.have, Rc::new(cuts::list(&w.part, b))));
+        let made = w.built.as_ref().map(|b| (w.have, Rc::new(cuts::list(&w.part, b)), w.sawn()));
         if let Some(c) = &mut self.cuts { c.made = made; }
         self.dirty = true;
     }
@@ -406,8 +407,27 @@ impl App {
         let name = say!("{} cut list.csv", crate::files::safe(&self.work().map_or(String::new(), |w| w.part.name.clone())));
         crate::dialog::save(self, say!("Save the cut list"), name.clone(), (say!("Table"), "csv"), move |a, p| match a.write_cuts(&p) { Ok(()) => { let q = p.clone(); a.tell(&say!("Saved in {}", crate::files::short(&p)), Some((say!("Show it"), act(move |a| a.show_file(&q))))); } Err(e) => a.tell(&say!("It could not be saved: {e}"), None) });
     }
-    pub fn write_cuts(&self, p: &std::path::Path) -> Result<(), Said> { app_doc::file::replace(p, self.cut_list().csv(self.last.stock, self.last.saw).as_bytes()) }
-    fn cuts_show(&mut self, l: &[Body]) {
+    pub fn write_cuts(&self, p: &std::path::Path) -> Result<(), Said> { 
+        if p.extension().is_some_and(|e| e.eq_ignore_ascii_case("dxf")) { return self.write_boards(p).map(|_| ()); }
+        let (l, b) = (self.cut_list(), self.board_list());
+        let mut s = if l.is_empty() { String::new() } else { l.csv(self.last.stock, self.last.saw) };
+        if !b.is_empty() { if !s.is_empty() { s.push('\n'); } s += &b.csv(l.rows.len() + l.plates.len() + 1); }
+        app_doc::file::replace(p, s.as_bytes())
+    }
+    pub fn board_list(&self) -> Rc<Boards> { self.work().map(Work::sawn).unwrap_or_default() }
+    pub fn cuts_open(&mut self, i: usize) { if let Some(c) = &mut self.cuts { c.open = (c.open != Some(i)).then_some(i); } self.dirty = true; }
+    /// One file for each kind of board, for the drill, the mill or the laser.
+    pub fn save_boards(&mut self) {
+        let name = format!("{}.dxf", crate::files::safe(&self.work().map_or(String::new(), |w| w.part.name.clone())));
+        crate::dialog::save(self, say!("Save the boards, one file for each kind"), Said::name(name), (say!("DXF drawing"), "dxf"), move |a, p| match a.write_boards(&p) { Ok(n) => { let q = p.parent().map_or(p.clone(), std::path::Path::to_path_buf); a.tell(say!("{n} file is in {}|{n} files are in {}", crate::files::short(&q), n = n), Some((say!("Show them"), act(move |a| a.show_file(&q))))); } Err(e) => a.tell(say!("They could not be saved: {e}"), None) });
+    }
+    pub fn write_boards(&self, p: &std::path::Path) -> Result<usize, Said> {
+        let first = { let l = self.cut_list(); l.rows.len() + l.plates.len() + 1 };
+        let l = crate::wood::files(&self.board_list(), first, p);
+        for (to, s) in &l { app_doc::file::replace(to, s.as_bytes())?; }
+        Ok(l.len())
+    }
+    pub fn cuts_show(&mut self, l: &[Body]) {
         self.cuts = None;
         self.pick_at(None, false);
         for b in l { self.pick_at(Some(crate::work::Picked { what: Sel::Body(*b), at: None }), true); }
@@ -417,9 +437,9 @@ impl App {
 
 /// The cut list in words, for a command.
 pub fn report(a: &App) -> Result<String, String> {
-    let l = a.cut_list();
-    if l.is_empty() { return Err("There is no frame in this part".into()); }
-    let mut out: Vec<String> = vec![];
+    let (l, b) = (a.cut_list(), a.board_list());
+    if l.is_empty() && b.is_empty() { return Err("There are no bars and no boards in this part".into()); }
+    let mut out = crate::wood::told(&b, l.rows.len() + l.plates.len() + 1);
     for (i, r) in l.rows.iter().enumerate() {
         let more = Said::join([r.ends(), r.note()], ", ").english().to_string();
         out.push(format!("{}. {} × {}, {} mm, {more}", i + 1, r.count(), r.name, mm(r.cut.len)));
@@ -429,12 +449,12 @@ pub fn report(a: &App) -> Result<String, String> {
         out.push(format!("To buy: {} × {} mm {}", b.bars.len(), fmt(a.last.stock, 1), b.name));
         if !b.long.is_empty() { out.push(format!("Longer than a bar: {}", b.long.iter().map(|i| (i + 1).to_string()).collect::<Vec<_>>().join(", "))); }
     }
-    out.push(format!("Together {}", grams(l.grams()).english()));
+    out.push(format!("Together {}", grams(l.grams() + b.grams()).english()));
     Ok(out.join("\n"))
 }
 
 /// The cut list while it is open.
-pub struct Cuts { work: u32, made: Option<(u64, Rc<List>)> }
+pub struct Cuts { work: u32, made: Option<(u64, Rc<List>, Rc<Boards>)>, /** The board whose holes show. */ open: Option<usize> }
 
 // ---- on the stage ----
 
@@ -663,7 +683,8 @@ fn stock_of(t: T, s: &cuts::Stock, stock: f64, saw: f64) -> El {
 
 pub fn page(v: &mut V<'_>) -> Option<El> {
     let (a, t) = (v.a, v.t);
-    let l = a.cuts.as_ref()?.made.as_ref()?.1.clone();
+    let q = a.cuts.as_ref()?;
+    let (l, b, open) = { let m = q.made.as_ref()?; (m.1.clone(), m.2.clone(), q.open) };
     let (stock, saw) = (a.last.stock, a.last.saw);
     let num = |s: Said, w: f32, c| row().w(w).shrink(0.0).justify(Put::End).kid(text(s, body().even()).ink(c));
     let top = |s: &str, w: f32| row().w(w).shrink(0.0).justify(Put::End).kid(line(s, small(), t.ink3));
@@ -672,13 +693,19 @@ pub fn page(v: &mut V<'_>) -> Option<El> {
     let (roomy, tight) = (wide > 860.0, wide < 640.0);
     let n = l.bars();
     let plates: usize = l.plates.iter().map(|p| p.bodies.len()).sum();
-    let mut say = say!("{}, {} different", say!("{n} bar|{n} bars", n = n), l.rows.len());
-    if plates > 0 { say = Said::join([say, say!("{n} plate|{n} plates", n = plates)], ", "); }
-    say = Said::join([say, say!("{} together", grams(l.grams()))], ", ");
+    let mut say: Vec<Said> = vec![];
+    if n > 0 { say.push(say!("{}, {} different", say!("{n} bar|{n} bars", n = n), l.rows.len())); }
+    if plates > 0 { say.push(say!("{n} plate|{n} plates", n = plates)); }
+    if !b.is_empty() { say.push(say!("{}, {} different", say!("{n} board|{n} boards", n = b.count()), b.rows.len())); }
+    say.push(say!("{} together", grams(l.grams() + b.grams())));
+    let say = Said::join(say, ", ");
     let mut e = col().id("cut-list").cover().scroll().solid().fill(t.case).pads(14.0, 24.0, 30.0, 24.0)
         .kid(row().min_h(44.0).gap(8.0).kid(col().grow(1.0).kid(line(say!("Cut list"), size(20.0).weight(600), t.ink)).kid(para(say, body(), t.ink2)))
+            .maybe((!b.is_empty()).then(|| btn(t, Some("export"), say!("Save the boards"), Look::Plain, act(|a| a.save_boards())).id("save-boards").tip(say!("Save the boards"), "", say!("A DXF file for each kind of board, with every hole and groove on a layer of its own depth"))))
             .kid(btn(t, Some("export"), say!("Save as a table"), Look::Plain, act(|a| a.save_cuts())).tip(say!("Save as a table"), "", say!("A CSV file that every spreadsheet opens"))).kid(ib(t, "close", false, act(|a| { a.close_cuts(); })).tip(say!("Close"), "Esc", "")))
-        .kid(row().min_h(30.0).margin(10.0, 0.0, 0.0, 0.0).pad(8.0, 0.0).gap(12.0).kid(top("", 20.0)).kid(line(say!("Part"), small(), t.ink3).grow(1.0)).maybe((!tight).then(|| row().w(84.0).shrink(0.0))).kid(top(word!("Length"), 56.0)).maybe((!tight).then(|| row().w(104.0).shrink(0.0).kid(line(say!("Ends"), small(), t.ink3)))).kid(top(word!("Count"), 46.0)).maybe(roomy.then(|| top(word!("One"), 70.0))).kid(top(word!("All"), 64.0)));
+        .kids(crate::wood::page(t, &b, l.rows.len() + l.plates.len() + 1, open, wide));
+    if l.is_empty() { return Some(e); }
+    e = e.kid(row().min_h(30.0).margin(10.0, 0.0, 0.0, 0.0).pad(8.0, 0.0).gap(12.0).kid(top("", 20.0)).kid(line(say!("Part"), small(), t.ink3).grow(1.0)).maybe((!tight).then(|| row().w(84.0).shrink(0.0))).kid(top(word!("Length"), 56.0)).maybe((!tight).then(|| row().w(104.0).shrink(0.0).kid(line(say!("Ends"), small(), t.ink3)))).kid(top(word!("Count"), 46.0)).maybe(roomy.then(|| top(word!("One"), 70.0))).kid(top(word!("All"), 64.0)));
     let g = |q: Option<f64>, k: usize| q.map_or(Said::same("–"), |g| grams(g * k as f64));
     for (i, q) in l.rows.iter().enumerate() {
         let of = q.bodies.clone();

@@ -90,7 +90,12 @@ fn whole(d: &mut Desk) -> Result<(), String> {
     d.s.rest()?;
     sound(d)?;
     if !d.app().works.iter().any(|w| w.id == id) { return Err("undo closed the part".into()) }
-    if d.app().project().write() != text { return Err(format!("{n} times back and forward again is not where it was")); }
+    let now = d.app().project().write();
+    if now != text {
+        let i = now.chars().zip(text.chars()).take_while(|(a, b)| a == b).count();
+        let near = |t: &str| t.chars().skip(i.saturating_sub(60)).take(120).collect::<String>().replace('\n', " ");
+        return Err(format!("{n} times back and forward again is not where it was | {} instead of {}", near(&now), near(&text)));
+    }
     Ok(())
 }
 
@@ -130,6 +135,8 @@ const PLACES: &[(&str, fn(&mut Desk))] = &[
     ("at settings", |d| { of_part(d, ""); d.go("key Ctrl ,; wait 100"); }),
     ("at instructions", |d| { *d = crate::walk_linking::gearbox("at-instructions"); d.go("key Ctrl K; type Assembly instructions; wait 100; key Enter; wait 1500"); }),
     ("at instructions with a cable", |d| { d.bring_case(); d.bring_cable(); d.go("key Esc; key Esc; key Esc; key Ctrl K; type Assembly instructions; wait 100; key Enter; wait 1500"); }),
+    ("at stack-up", |d| { *d = crate::walk_stack::watched("at-stack-up"); }),
+    ("at stack-up of a crank", |d| { *d = crate::walk_stack::crank("at-stack-crank").0; }),
 ];
 
 /// Plays a list of steps, or makes one up. Gives the steps and what went wrong.

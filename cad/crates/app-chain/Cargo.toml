@@ -1,0 +1,15 @@
+[package]
+name = "app-chain"
+description = "Whether an assembly still fits when every part is a bit off: the chain of sizes between two faces, its smallest and largest gap, how many do not fit, and the cheapest way out."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+app-joint = { path = "../app-joint" }
+ecad-say.workspace = true
+kern-math.workspace = true

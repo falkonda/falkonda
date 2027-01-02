@@ -231,6 +231,8 @@ impl App {
     /// Asks what should stand in place of the picked part.
     pub fn swap_start(&mut self, c: CompId) {
         self.close_howto();
+        self.close_stack();
+        self.close_trial();
         self.asm_halt();
         let Some(a) = self.asm() else { return };
         // a copy is what its original is
@@ -308,7 +310,7 @@ pub fn panel(v: &V<'_>, a: &Asm, s: &Swapping) -> El {
             let mut any = false;
             for (id, name, asm) in v.a.can_insert() {
                 let Some(w) = v.a.works.iter().find(|w| w.id == id) else { continue };
-                let rows: Vec<(Option<usize>, String)> = std::iter::once((None, name.clone())).chain(w.part.variants.iter().enumerate().filter(|_| !asm).map(|(i, q)| (Some(i), format!("{name}, {}", q.name)))).collect();
+                let rows: Vec<(Option<usize>, String)> = std::iter::once((None, name.clone())).chain(w.part.variants.iter().enumerate().filter(|_| !asm).map(|(i, q)| (Some(w.part.no_of(i)), format!("{name}, {}", q.name)))).collect();
                 for (r, name) in rows {
                     let of = if asm { Of::Assembly(id) } else { Of::Part(id) };
                     if of == now.of && r == now.row { continue; }

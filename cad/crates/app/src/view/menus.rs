@@ -6,7 +6,7 @@ use crate::going::{bar, so_far};
 use crate::kit::*;
 use crate::theme::*;
 use crate::work::Sel;
-use app_ui::el::{Cursor, Put, Raw, Side, To, col, draw, icon, rich, row, span, text};
+use app_ui::el::{Cursor, Is, Loud, Put, Raw, Side, To, col, draw, icon, rich, row, span, text};
 use app_ui::geom::{Color, Pt, pt};
 use app_ui::scene::Brush;
 use std::f32::consts::TAU;
@@ -24,8 +24,8 @@ pub fn say(v: &mut V<'_>) -> Option<El> {
     let r = if a.here.is_some() { a.stage() } else { app_ui::geom::rect(0.0, BAR, a.size.x, a.size.y - BAR) };
     let plate = || row().pad(14.0, 8.0).gap(16.0).max_w((r.w - 40.0).min(620.0)).round(R2).fill(t.main).shadow(0.0, 6.0, 22.0, app_ui::geom::rgba(0, 0, 0, if t.dark { 0.5 } else { 0.22 })).solid();
     // what takes long stays until it is over, above what is told by the way
-    let long = long.map(|s| plate().kid(col().gap(6.0).min_w(200.0).shrink(1.0).kid(para(s, body(), t.main_ink)).kid(bar(a, None, true, t.main_ink.fade(0.22), t.main_ink))));
-    let said = a.say.as_ref().map(|s| { let does = s.act.as_ref().map(|(name, d)| { let d = d.clone(); rich(vec![span(name, bold()).color(t.main_ink).under(t.main_ink.fade(0.45))]).cursor(Cursor::Hand).round(3.0).shrink(0.0).click(act(move |a| { a.say = None; (d.0)(a); })) }); plate().kid(para(s.text.clone(), body(), t.main_ink).shrink(1.0)).maybe(does) });
+    let long = long.map(|s| plate().is(Is::Said).named(s.clone()).loud(Loud::Soon).kid(col().gap(6.0).min_w(200.0).shrink(1.0).kid(para(s, body(), t.main_ink)).kid(bar(a, None, true, t.main_ink.fade(0.22), t.main_ink))));
+    let said = a.say.as_ref().map(|s| { let does = s.act.as_ref().map(|(name, d)| { let d = d.clone(); rich(vec![span(name, bold()).color(t.main_ink).under(t.main_ink.fade(0.45))]).cursor(Cursor::Hand).round(3.0).shrink(0.0).click(act(move |a| { a.say = None; (d.0)(a); })) }); plate().is(Is::Said).named(s.text.clone()).loud(Loud::Soon).kid(para(s.text.clone(), body(), t.main_ink).shrink(1.0)).maybe(does) });
     Some(row().abs(Some(r.x), None, Some(a.size.x - r.right()), Some(a.size.y - r.bottom() + 14.0)).justify(Put::Center).through().kid(col().align(Put::Center).gap(8.0).through().maybe(long).maybe(said)))
 }
 
@@ -33,7 +33,7 @@ pub fn tip(v: &mut V<'_>) -> Option<El> {
     let a = v.a;
     let (q, k) = a.tip.as_ref()?;
     if a.menu.is_some() || a.live.is_some() || a.held.is_some() || !a.set.hints && q.text.is_empty() && q.key.is_empty() { return None; }
-    Some(hint(v.t, q).hang(To::Key(*k), Side::BelowMid, 8.0))
+    Some(hint(v.t, q).mute().hang(To::Key(*k), Side::BelowMid, 8.0))
 }
 
 // ---- the ring ----
@@ -111,6 +111,10 @@ pub fn ring(v: &mut V<'_>) -> Option<El> {
         let on = hot == Some(i) && !s.off;
         let c = if on { t.blue_ink } else { t.ink };
         let wide = v.wide(&s.name, small());
+        // for the keyboard alone: the mouse goes by the direction
+        let does = s.does.clone();
+        let here = row().id(("slice", i)).is(Is::Entry).named(&s.name).size(72.0, 54.0).round(R2).abs(Some(p.x - 36.0), Some(p.y - 29.0), None, None).through().click(act(move |a| { a.ring = None; (does.0)(a); }));
+        e = e.kid(crate::kit::off(here, s.off));
         e = e.kid(icon(s.icon, 23.0).ink(c).abs(Some(p.x - 11.5), Some(p.y - 21.0), None, None).alpha(if s.off { 0.4 } else { 1.0 }).through()).kid(text(&s.name, small()).ink(c).abs(Some(p.x - wide / 2.0), Some(p.y + 4.0), None, None).alpha(if s.off { 0.4 } else { 1.0 }).through());
     }
     Some(e)

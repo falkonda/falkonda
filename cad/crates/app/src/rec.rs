@@ -209,8 +209,9 @@ impl App {
         if ready == Ok(true) { r.mic_at = Some(clock); }
         if down && !r.hand.is_some_and(|h| h.down) { r.glow = clock + GLOW; }
         let hand = Hand { x: at.x * scale, y: at.y * scale, down: down || clock < r.glow };
-        // a slow computer gets fewer pictures, and the film never falls behind
-        if r.hand != Some(hand) && clock - r.told >= EACH && r.waits.load(Ordering::Relaxed) <= 3 { r.waits.fetch_add(1, Ordering::Relaxed); let _ = r.to.send(Shot::Hand { ms: clock - r.from, hand }); (r.hand, r.told) = (Some(hand), clock); }
+        // a slow computer gets fewer pictures, and the film never falls behind. But a click is always told, when it came: it lasts shorter than such a computer may need for the pictures that wait
+        let clicks = r.hand.is_some_and(|h| h.down) != hand.down;
+        if r.hand != Some(hand) && (clicks || clock - r.told >= EACH && r.waits.load(Ordering::Relaxed) <= 3) { r.waits.fetch_add(1, Ordering::Relaxed); let _ = r.to.send(Shot::Hand { ms: clock - r.from, hand }); (r.hand, r.told) = (Some(hand), clock); }
         let second = |t: f64| ((t - r.from) / 1000.0) as i64;
         let turned = second(clock) != second(clock - 60.0) || r.mic.is_some();
         if let Some(m) = &r.mic { r.loud = (r.loud * 0.85).max(m.loud()); }

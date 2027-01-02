@@ -28,16 +28,19 @@ fn next(e: usize) -> usize { if e % 3 == 2 { e - 2 } else { e + 1 } }
 fn prev(e: usize) -> usize { if e.is_multiple_of(3) { e + 2 } else { e - 1 } }
 
 fn net(isl: &[Ring], fine: f64) -> Net {
-    let mut c: Cdt<Spot> = Cdt::new();
+    // all points at once: one after the other along a long straight side takes the square of their number
+    let (mut all, mut sides): (Vec<Spot>, Vec<[usize; 2]>) = (vec![], vec![]);
     for r in isl {
-        let mut h = vec![];
+        let from = all.len();
         for i in 0..r.len() {
             let (p, q) = (r[i].map(|v| v as f64), r[(i + 1) % r.len()].map(|v| v as f64));
             let m = (dist(p, q) / fine).ceil().max(1.0);
-            for k in 0..m as usize { let f = k as f64 / m; if let Ok(v) = c.insert(Spot(Point2::new(p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f))) { h.push(v); } }
+            for k in 0..m as usize { let f = k as f64 / m; all.push(Spot(Point2::new(p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f))); }
         }
-        for i in 0..h.len() { let (a, b) = (h[i], h[(i + 1) % h.len()]); if a != b { c.try_add_constraint(a, b); } }
+        let n = all.len() - from;
+        sides.extend((0..n).map(|i| [from + i, from + (i + 1) % n]).filter(|[a, b]| all[*a].0 != all[*b].0));
     }
+    let Ok(c) = Cdt::<Spot>::try_bulk_load_cdt(all, sides, |_| {}) else { return Net { p: vec![], t: vec![], b: vec![] } };
     // inside is what can only be reached by crossing the outline an odd number of times
     let n = c.num_all_faces();
     let mut seen = vec![None; n];

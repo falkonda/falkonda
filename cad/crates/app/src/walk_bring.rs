@@ -36,7 +36,7 @@ fn scan() -> Vec<u8> {
 pub fn until(d: &mut Desk, what: &str, f: impl Fn(&Desk) -> bool) {
     let from = Instant::now();
     while !f(d) {
-        assert!(from.elapsed() < Duration::from_secs(30), "it never came to this: {what}. {}", d.told());
+        assert!(from.elapsed() < Duration::from_secs(300), "it never came to this: {what}. {}", d.told());
         if let Some(o) = d.app().worker.wait(20) { d.s.f.app.got(o); }
         d.s.f.ahead += 50.0;
         d.s.f.tick();

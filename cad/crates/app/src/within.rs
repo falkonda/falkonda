@@ -267,6 +267,7 @@ impl App {
             let names: Vec<(u32, String)> = w.part.besides().filter_map(|(s, q)| Some((s, all.parts.get(&q.of)?.name.clone()))).filter(|(s, n)| w.part.step(*s).is_some_and(|s| s.name != *n)).collect();
             for (s, n) in names { if let Some(s) = w.part.step_mut(s) { s.name = n; } }
             w.part.others = all;
+            w.rows_forget();
             w.no += 1;
             w.moved = true;
             own |= self.here == Some(id);

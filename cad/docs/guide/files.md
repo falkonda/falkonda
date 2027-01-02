@@ -15,7 +15,8 @@
 | AutoCAD | `.dwg` (since R13, many older ones too): solids become a part, a drawing goes into a sketch |
 | A drawing | `.dxf`, `.svg`: goes [into a sketch](sketches.md) |
 | A picture | `.png`, `.jpg`: to [draw over or to trace](sketches.md) |
-| A mesh, as for 3D printers | `.stl`, `.3mf`, `.obj`, `.ply` |
+| A mesh, as for 3D printers | `.stl`, `.3mf`, `.obj`, `.ply`, `.dae` |
+| A robot of ROS, Gazebo or MuJoCo | `.urdf`, `.xacro`, `.sdf`, `.xml`: opens as [an assembly with joints](robots.md) |
 | A circuit board | `.kicad_pcb`, gets [a case](case.md) |
 
 A STEP file has exact faces, but no steps. From Fusion 360, SolidWorks and FreeCAD, Falkonda also takes over what it understands of the steps. What it cannot take over it says, and shows as an exact piece or the exact solid of the file, or as a surface if the file has no closed solid. A SolidWorks part that is only a mesh of triangles becomes a solid with flat faces. The shapes show first; the steps follow by themselves, and you can look around or change something until then. An assembly opens [as an assembly](assemblies.md#files-of-other-programs).
@@ -53,6 +54,7 @@ Click **Export**, or press `Ctrl E`, and choose what it is for:
 | **A phone, to see it in the room** | USDZ: an iPhone or iPad shows it in its true size through the camera. For Android take the GLB |
 | **Fusion 360** | F3D |
 | **SolidWorks** | SLDPRT |
+| **A robot simulator** | an assembly as URDF, SDF or MJCF: [Robots for simulators](robots.md) |
 | **A workshop drawing** | PDF or DXF, with sizes and tolerances: [Workshop drawings](drawings.md) |
 | **A picture** | PNG of what you see; better ones are made on the page [Picture](pictures-and-videos.md) |
 | **Backup or Git** | the steps as text |
@@ -81,7 +83,7 @@ There is nothing to save by hand. Each change is kept a moment after you make it
 
 - **Where:** **Settings**, **Files**, **Open the folder**. Copy that folder to have a backup.
 - **Another place:** `Ctrl Shift S`.
-- **An earlier version:** `Ctrl H`. The last 30 are kept.
+- **An earlier version:** `Ctrl H`. The last 30 are kept. What has changed since then shows [Compare versions](compare.md).
 - **Deleted by mistake:** **Deleted** on the first page keeps projects for 30 days.
 
 A circuit board is a KiCad file in a folder you chose. It is saved when you say so, with `Ctrl S`.

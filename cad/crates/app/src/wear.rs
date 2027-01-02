@@ -137,7 +137,7 @@ impl App {
     pub fn wear_tick(&mut self) {
         if self.wearing.is_none() { return; }
         let other = self.work().is_none_or(|w| Some(w.id) != self.wearing || w.drawing() || w.tool.is_some() || w.asm.as_ref().is_some_and(|a| a.joining.is_some()));
-        if other || self.page().is_some() || self.paper().is_some() || self.test().is_some() || self.laid().is_some() || self.prints().is_some() || self.mills().is_some() || self.wears().is_none() { self.close_wear(); }
+        if other || self.page().is_some() || self.paper().is_some() || self.test().is_some() || self.laid().is_some() || self.prints().is_some() || self.mills().is_some() || self.differs().is_some() || self.wears().is_none() { self.close_wear(); }
     }
 }
 

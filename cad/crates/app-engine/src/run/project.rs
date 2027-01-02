@@ -168,7 +168,7 @@ impl Run<'_> {
             let map: Vec<(u32, u32)> = features(&of.body).into_iter().map(|f| {
                 let (step, copy) = self.eng.name(f);
                 // the same number whatever else the part has
-                let n = crate::mark(&[&Face { step, side: app_doc::Side::Piece(0), copy, near: [0.0; 3] }]).max(1);
+                let n = crate::mark(&[&Face { step, side: app_doc::Side::Piece(0), copy, comp: 0, near: [0.0; 3] }]).max(1);
                 (f, self.eng.own(s.id, n))
             }).collect();
             for (a, b) in &map { if let Some(k) = self.knows.get(a).cloned() { self.know(*b, Knows::Copy { of: k, back: t.inverse() }); } from.push((*b, self.eng.name(*a))); }
@@ -204,7 +204,7 @@ impl Run<'_> {
         let boxes = self.bodies.iter().map(|b| Self::bounds(&b.body)).collect::<Do<Vec<_>>>()?;
         let wanted = |b: usize, i: usize| onto.is_empty() || onto.iter().any(|q| same(q, &self.bodies[b].faces[i]));
         // the face of the part that a piece of a cut is on
-        let called = |l: &Lie| { let f = l.from.first().copied().unwrap_or(0); let (step, copy) = self.eng.name(f); Face { step, copy, side: self.knows.get(&f).map_or(app_doc::Side::Piece(0), |k| k.side(l)), near: [0.0; 3] } };
+        let called = |l: &Lie| { let f = l.from.first().copied().unwrap_or(0); let (step, copy) = self.eng.name(f); Face { step, copy, comp: 0, side: self.knows.get(&f).map_or(app_doc::Side::Piece(0), |k| k.side(l)), near: [0.0; 3] } };
         let found = lines.par_iter().map(|(n, p)| -> Do<Vec<Trail>> {
             // where the wall only touches the part on one side, it meets it on the other
             for left in [true, false] {

@@ -6,9 +6,12 @@
 #![allow(clippy::needless_range_loop, clippy::type_complexity, clippy::too_many_arguments)]
 pub mod blocks;
 pub mod cells;
+pub mod eigen;
 pub mod heat;
+pub mod meet;
 pub mod shape;
 pub mod strength;
+pub mod sway;
 pub mod system;
 
 /// Bodies that are no further apart than this touch, mm.

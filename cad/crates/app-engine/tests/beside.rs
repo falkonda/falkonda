@@ -23,7 +23,7 @@ fn link_to(cover: &Part, housing: &Part) -> Part { let (h, c) = (housing.clone()
 fn housing() -> Part {
     let mut p = Part::new("Housing");
     let a = p.add(Does::Simple(Simple { w: 60.0.into(), l: 40.0.into(), h: 20.0.into(), ..Default::default() }));
-    let top = Face { step: a, side: Side::End(1), copy: 0, near: [0.0, 0.0, 20.0] };
+    let top = Face { step: a, side: Side::End(1), copy: 0, comp: 0, near: [0.0, 0.0, 20.0] };
     p.add(Does::Shell(Shell { open: vec![top], t: 3.0.into(), ..Default::default() }));
     p
 }
@@ -145,4 +145,25 @@ fn planes_and_axes_go_by_the_other_part() {
         let (o, d) = b.axles[&a];
         assert!((o.x - w / 2.0).abs() < 1e-9 && (o.y - l / 2.0).abs() < 1e-9 && d.dist(Vec3::Z) < 1e-9, "{o:?} {d:?}");
     }
+}
+
+/// It names one size of the other part, and that stays the same one when rows before it are moved or go.
+#[test]
+fn it_follows_one_size_of_the_other() {
+    let (e, mut h) = (Engine::default(), housing());
+    h.params.push(app_doc::Param { id: "wide".into(), v: "60".into(), note: String::new() });
+    h.set_text(&At::Step(1, Key::new("w")), "wide").unwrap();
+    let (mut p, _) = cover(&e, &h, Place::HOME);
+    h.take_sizes("Name\twide\nA\t60\nB\t90\nC\t120\n").unwrap();
+    let id = p.besides().next().unwrap().0;
+    let c = h.no_of(2);
+    if let Does::Beside(q) = &mut p.step_mut(id).unwrap().does { q.row = Some(c); }
+    let rim = |w: f64| (w * 40.0 - (w - 6.0) * 34.0) * 2.0;
+    near(volume(&build(&e, &link_to(&p, &h))), rim(120.0));
+    h.move_variant(2, 0);
+    near(volume(&build(&e, &link_to(&p, &h))), rim(120.0));
+    h.remove_variant(1);
+    near(volume(&build(&e, &link_to(&p, &h))), rim(120.0));
+    h.set_text(&At::Row(0, "wide".into()), "100").unwrap();
+    near(volume(&build(&e, &link_to(&p, &h))), rim(100.0));
 }

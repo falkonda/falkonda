@@ -429,6 +429,7 @@ impl<'a> Reader<'a> {
                     ("hole", _) => self.hole(&of, args, first.map(|f| f.1)),
                     ("thicken", None) => self.thicker(of, args),
                     ("mesh" | "repair" | "reduce" | "smooth", None) => self.netted(of, name, args),
+                    ("bend" | "twist" | "taper" | "stretch", None) => self.flexed(of, name, args),
                     ("match", None) => self.brought(of, args),
                     ("untrim", _) => self.whole(of, args, first.map(|f| f.1)),
                     ("extend", _) => self.further(of, args, first.map(|f| f.1)),
@@ -994,6 +995,78 @@ impl<'a> Reader<'a> {
         self.on = bodies;
         self.make(Does::Split(q));
         Ok(self.ready(if front.is_some() { say!("One part is left") } else { say!("Split in two") }))
+    }
+
+    /// Bends, twists, tapers or stretches bodies.
+    fn flexed(mut self, of: Vec<Name>, what: &str, args: &[Arg]) -> Say<Said> {
+        use app_doc::steps::{Flex, Flexing, Keeps, Stays};
+        let mut a = Args::new(args);
+        self.called(&mut a)?;
+        let mut q = Flex { bodies: of.clone(), ..Flex::default() };
+        // the numbers that come first
+        let mut by = None;
+        match what {
+            "bend" | "twist" => { q.how = if what == "bend" { Flexing::Bend } else { Flexing::Twist }; q.turn = self.num(a.next("deg").ok_or(say!("How far? For example b.bend(90)"))?)?; }
+            "taper" => {
+                q.how = Flexing::Taper;
+                let k = a.next("k").ok_or(say!("How wide is its end? For example b.taper(0.5)"))?;
+                if self.is_number(k) { q.size = times(&self.more(Some(k), Told::default())?, 100.0); } else {
+                    let Ex::List(l) = &k.kind else { return Err(say!("One size or two, for example b.taper(0.5) or b.taper([0.5,1])")) };
+                    let [x, y] = &l[..] else { return Err(say!("One size or two, for example b.taper(0.5) or b.taper([0.5,1])")) };
+                    (q.size, q.one) = (times(&self.more(Some(x), Told::default())?, 100.0), true);
+                    if (self.value(y)? - 1.0).abs() > 1e-9 { return Err(say!("Here a taper is the same all around, or in one direction only, as b.taper([0.5,1]) is")); }
+                }
+            }
+            _ => { q.how = Flexing::Stretch; by = Some(self.more(Some(a.next("k").ok_or(say!("How many times as long? For example b.stretch(1.5)"))?), Told::default())?); }
+        }
+        let d = a.next("axis").map_or(Ok(Vec3::Z), |e| self.dir(e))?;
+        let (k, up) = main(d).ok_or(say!("It goes along X, Y or Z"))?;
+        if !up && what == "taper" { return Err(say!("Write axis={} and the size at the other end", ["X", "Y", "Z"][k])); }
+        q.axis = [Axis::X, Axis::Y, Axis::Z][k].clone();
+        // the frame that the step works in
+        let z = axis_of(k);
+        let f = Frame::new(Vec3::ZERO, z, if k == 0 { Vec3::Z } else { Vec3::X }).ok_or(say!("There is no direction to go along"))?;
+        if let Some(e) = a.next("to") {
+            let t = f.dir_to_local(self.dir(e)?);
+            if t.x.hypot(t.y) < 1e-6 { return Err(say!("to= has to lead away from the axis, for example b.bend(90,to=X)")); }
+            q.side = exact((t.y.atan2(t.x).to_degrees() * 1e9).round() / 1e9 + 0.0);
+        }
+        let side = self.v(&q.side).to_radians();
+        let f = Frame::new(Vec3::ZERO, z, f.x() * side.cos() + f.y() * side.sin()).ok_or(say!("There is no direction to go along"))?;
+        let all: Vec<kern_occt::Body> = self.solids(&of).iter().map(|s| s.body.clone()).collect();
+        let b = kern_script::kernel::reach(&Occt, &kern_script::kernel::Ctx::new(0, Default::default()), &all, &f).map_err(odd)?;
+        let (mut lo, mut hi) = (b.min.z, b.max.z);
+        if let Some(e) = a.next("span") {
+            let Ex::List(l) = &e.kind else { return Err(say!("Where are the two planes? For example span=[20,60]")) };
+            let [x, y] = &l[..] else { return Err(say!("Where are the two planes? For example span=[20,60]")) };
+            let (x, y) = (self.num(x)?, self.num(y)?);
+            let (x, y) = if up { (x, y) } else { (neg(&y), neg(&x)) };
+            (lo, hi) = (self.v(&x), self.v(&y));
+            if hi - lo < 1e-3 { return Err(say!("The lower plane comes first, for example span=[20,60]")); }
+            let tidy = |n: Num| if plain(&n).is_some_and(|v| v.abs() < 1e-9) { zero() } else { n };
+            q.from = tidy(add(&x, &exact(-b.min.z)));
+            q.upto = tidy(add(&exact(b.max.z), &neg(&y)));
+        }
+        if let Some(by) = by { q.more = match plain(&by) { Some(v) => exact((v - 1.0) * (hi - lo)), None => times(&add(&by, &exact(-1.0)), hi - lo) }; }
+        if let Some(e) = a.next("at") {
+            let p = self.point(e)?;
+            let p = f.to_local(Vec3::new(self.v(&p[0]), self.v(&p[1]), self.v(&p[2])));
+            let c = b.center();
+            let near = |x: f64| (p.x - x).abs() < 1e-6;
+            let (inner, outer) = if self.v(&q.turn) < 0.0 { (b.min.x, b.max.x) } else { (b.max.x, b.min.x) };
+            // across the bend it does not matter where the line is
+            let beside = what != "bend" && (p.y - c.y).abs() > 1e-6;
+            q.keeps = if beside { return Err(say!("Here it goes around the middle of the body, without at=")) } else if near(c.x) { Keeps::Middle } else if what == "bend" && near(inner) { Keeps::Inner } else if what == "bend" && near(outer) { Keeps::Outer } else {
+                return Err(if what == "bend" { say!("Here the middle, the inside or the outside of the body keeps its length, not a line between them") } else { say!("Here it goes around the middle of the body, without at=") });
+            };
+        }
+        if let Some(e) = a.next("hold") {
+            let Ex::Str(h) = &e.kind else { return Err(say!("hold is \"start\", \"middle\" or \"end\"")) };
+            q.stays = match (&**h, up) { ("middle", _) => Stays::Middle, ("start", true) | ("end", false) => Stays::Start, ("end", true) | ("start", false) => Stays::End, _ => return Err(say!("hold is \"start\", \"middle\" or \"end\"")) };
+        } else if !up { q.stays = Stays::End; }
+        a.end(what)?;
+        self.make(Does::Flex(q));
+        Ok(self.ready(match what { "bend" => say!("It is bent"), "twist" => say!("It is twisted"), "taper" => say!("It is tapered"), _ => say!("It has another length") }))
     }
 
     /// Work on triangles.

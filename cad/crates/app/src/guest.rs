@@ -17,10 +17,14 @@ use std::sync::Arc;
 pub enum Input {
     At(f64, f64), Left, /** 0 is the left button, 1 the middle one, 2 the right one. */ Down(u8), Up(u8),
     /** Notches of a wheel, up is positive. */ Wheel(f64), /** Two fingers, in pixels. */ Scroll(f64, f64), /** Fingers moving apart, as a factor. */ Pinch(f64),
+    /** What a 3D mouse, or fingers on glass, do with the view: around which place, turned around the right, the up and the viewer in radians, moved in pixels, and so many times larger. */
+    Fly { at: Option<(f64, f64)>, turn: [f64; 3], go: (f64, f64), zoom: f64, free: bool }, /** From one side, from a button of a 3D mouse. */ Look(View),
     Key(Press), KeyUp(Press), Text(String), Mods(Mods),
     /** A file is held over the window, or no longer. */ Over(bool), File(PathBuf),
     /** The keyboard is somewhere else now. */ Away,
 }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum View { All, Top, Front, Left, Right, Corner }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Press { Key(Key), /** F1 to F12. */ F(u8) }
 
@@ -71,8 +75,14 @@ pub trait Guest {
     /// Another graphics card draws from now on.
     fn fresh_card(&mut self);
     fn cursor(&self) -> Cursor;
+    /// What it shows, for screen readers: in pixels of its own picture, and what has the keyboard.
+    fn things(&mut self) -> (Vec<ecad_access::Thing>, Option<u64>) { (vec![], None) }
+    /// Somebody asks for something through a screen reader.
+    fn asked(&mut self, _: &ecad_access::Ask) {}
     /// Letters are typed into something.
     fn typing(&self) -> bool;
+    /// The pointer is over something that scrolls, so a finger there moves the list.
+    fn lists(&self) -> bool { false }
     /// Its own search, which knows everything that can be done there.
     fn find(&mut self);
     /// It is to go. If something would be lost it asks first, and says `Wish::Close` later or never.
@@ -144,6 +154,7 @@ pub struct Guests {
 impl Guests {
     pub fn here(&self) -> Option<&Seat> { let id = self.here?; self.seats.iter().find(|s| s.id == id) }
     pub fn here_mut(&mut self) -> Option<&mut Seat> { let id = self.here?; self.seats.iter_mut().find(|s| s.id == id) }
+    pub fn give(&mut self, i: Input) { if let Some(s) = self.here_mut() { s.guest.input(i); s.stale = true; } }
     pub fn takes(&self, p: &Path) -> bool { self.maker.as_ref().is_some_and(|m| m.takes(p)) }
 }
 
@@ -159,7 +170,7 @@ impl App {
     /// A file that this program reads itself, also while a guest is in front.
     pub fn own_file(&self, p: &Path) -> bool {
         let end = p.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
-        end == crate::files::END || matches!(end.as_str(), "step" | "stp" | "p21") || app_mesh::Kind::of(&end).is_some() || crate::foreign::comes(&end)
+        end == crate::files::END || matches!(end.as_str(), "step" | "stp" | "p21") || app_mesh::Kind::of(&end).is_some() || crate::robots::ENDS.contains(&&end[..]) || crate::foreign::comes(&end)
     }
 
     /// Called from any thread when a guest has something new.
@@ -321,13 +332,16 @@ impl Front {
     pub fn guest_wheel(&mut self, i: Input) -> bool { let yes = self.guest_open() && self.app.guests.inside; if yes { self.guest(i); } yes }
     /// A key goes to the guest, except those that are about the window and its tabs.
     pub fn guest_key(&mut self, k: Option<Press>, text: Option<&str>) -> bool {
-        if !self.guest_open() { return false; }
+        // the keyboard went to the bar above it with F10
+        if !self.guest_open() || self.ui.walked() { return false; }
         let m = self.ui.mods;
         if m.ctrl && !m.alt && matches!(k, Some(Press::Key(Key::Tab | Key::Char('w' | 'q')))) { return false; }
         if let Some(k) = k { self.guest(Input::Key(k)); }
         if let Some(t) = text { self.guest(Input::Text(t.into())); }
         true
     }
+    /// Every button it knows of is let go.
+    pub fn guest_drops(&mut self) { let held = std::mem::take(&mut self.app.guests.held); for b in 0..3 { if held & 1 << b != 0 { self.guest(Input::Up(b)); } } }
     pub fn guest_let_go(&mut self) { let held = std::mem::take(&mut self.app.guests.held); for b in 0..3 { if held & 1 << b != 0 { self.guest(Input::Up(b)); } } self.guest(Input::Away); }
 
     /// Draws the guest in front into its own picture, if it changed.

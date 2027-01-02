@@ -10,8 +10,10 @@ description = "The document: parts made of steps, numbers as sums, names of face
 workspace = true
 
 [dependencies]
+app-cog = { path = "../app-cog" }
 ecad-say = { workspace = true }
 kern-math.workspace = true
+app-bear = { path = "../app-bear" }
 app-paper = { path = "../app-paper" }
 app-sketch = { path = "../app-sketch" }
 app-joint = { path = "../app-joint" }

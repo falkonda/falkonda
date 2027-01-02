@@ -48,11 +48,11 @@ pub fn films(v: &mut V<'_>, w: &Work) -> El {
             .kid(flow(pieces).grow(1.0));
         if let Some(s) = q.scene {
             e = e.cursor(Cursor::Hand).no_focus().click(act(move |a| a.reel_scene(s)));
-            e.on.focus = false;
+            (e.on.focus, e.on.keys) = (false, true);
         }
         // a line can be taken down, changed and sent again
         let (one, two) = (q.text.clone(), q.text.clone());
-        if !one.starts_with('#') { e = e.menu(act(move |a| { let (one, two) = (one.clone(), two.clone()); a.open_here(vec![entry(Some("edit"), say!("Put it into the line below"), act(move |a| a.take_next(&one))), entry(Some("copy"), say!("Copy this line"), act(move |a| { a.clip = Some(two.clone()); a.tell(say!("The line is copied"), None); }))]); })); }
+        if !one.starts_with('#') { e = e.keys().named(one.clone()).menu(act(move |a| { let (one, two) = (one.clone(), two.clone()); a.open_here(vec![entry(Some("edit"), say!("Put it into the line below"), act(move |a| a.take_next(&one))), entry(Some("copy"), say!("Copy this line"), act(move |a| { a.clip = Some(two.clone()); a.tell(say!("The line is copied"), None); }))]); })); }
         let on = q.scene.is_some() && q.scene == now;
         l = l.kid(if on { e.fill(t.blue_soft).kid(row().abs(Some(0.0), Some(0.0), None, Some(0.0)).w(3.0).fill(t.blue).through()) } else if q.scene.is_some() { e.hover(t.hover) } else { e });
     }
@@ -109,7 +109,8 @@ fn lines(v: &mut V<'_>, w: &Work) -> Vec<El> {
             e = e.cursor(Cursor::Hand).no_focus().click(act(move |a| a.pick(Sel::Step(id), false))).double(act(move |a| a.edit_step(id))).enter(act(move |a| a.hover_step(Some(id)))).leave(act(move |a| a.hover_step(None)));
             e.on.focus = false;
         }
-        e = e.menu(act(move |a| a.line_menu(i, step)));
+        let says: String = l.bits.iter().map(|b| match b { Bit::Code(c) | Bit::Say(c) | Bit::Long(c) => c.as_str(), Bit::Num { code, .. } => code.as_str() }).collect();
+        e = e.menu(act(move |a| a.line_menu(i, step))).keys().named(format!("{}  {says}", i + 1));
         if on { e = e.fill(t.blue_soft); } else if step.is_some() { e = if w.hot_step == step { e.fill(t.hover) } else { e.hover(t.hover) }; }
         if on || near { e = e.kid(row().abs(Some(0.0), Some(0.0), None, Some(0.0)).w(3.0).fill(if on { t.blue } else { t.blue.fade(0.5) }).through()); }
         if off || matches!(is, Some(Is::Later)) { e = e.alpha(0.5); } else if matches!(is, Some(Is::Waits(_))) { e = e.alpha(0.62); }

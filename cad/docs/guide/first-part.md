@@ -27,7 +27,8 @@ It needn't look exactly like ours. Leave about 12 mm for the phone in the groove
 2. Type `70`. That is how wide the stand gets.
 3. Click **Both**, so that it grows to both sides, and press `Enter`.
 
-**Look around:** hold the left button beside the part and drag to turn it. The wheel goes nearer, and `Home` shows all of it.
+**Look around:** hold the left button beside the part and drag to turn it. The wheel goes nearer, and `Home` shows all of it. On a trackpad two fingers turn it, and a
+[3D mouse or a touch screen](3d-mouse-and-touch.md) works too.
 
 ## 3. Round the edges
 

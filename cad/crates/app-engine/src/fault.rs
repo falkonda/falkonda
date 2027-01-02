@@ -42,6 +42,8 @@ pub enum Mend {
     /// Deletes all these faces, not only those that were picked.
     Erase(u32, Vec<Face>),
     Delete(u32),
+    /// The planes of a flexed body lie at its ends.
+    Whole(u32),
 }
 
 impl Fault {
@@ -57,6 +59,7 @@ impl Fix {
             Mend::Set(at, v) => p.set_value(at, *v).map(|_| ()).map_err(Said::from),
             Mend::Erase(id, v) => { if let Does::Erase(e) = &mut p.step_mut(*id).ok_or_else(gone)?.does { e.faces.clone_from(v); } Ok(()) }
             Mend::Delete(id) => { p.remove(&[*id]); Ok(()) }
+            Mend::Whole(id) => { if let Does::Flex(q) = &mut p.step_mut(*id).ok_or_else(gone)?.does { (q.from, q.upto) = (0.0.into(), 0.0.into()); } Ok(()) }
             Mend::Result(id, b) => {
                 if let Some(r) = p.step_mut(*id).ok_or_else(gone)?.does.blend_mut() { *r = b.clone(); }
                 Ok(())
@@ -74,7 +77,7 @@ impl Fix {
             Mend::Drop(id, out) => {
                 let mut i = 0..;
                 let mut keep = || !out.contains(&i.next().unwrap_or(0));
-                match &mut p.step_mut(*id).ok_or_else(gone)?.does { Does::Round(r) => r.at.retain(|_| keep()), Does::Chamfer(r) => r.at.retain(|_| keep()), Does::Shell(q) => q.open.retain(|_| keep()), Does::Frame(q) => q.edges.retain(|_| keep()), Does::Cap(q) => q.ends.retain(|_| keep()), Does::Gusset(q) => q.at.retain(|_| keep()), Does::Flange(q) => q.edges.retain(|_| keep()), Does::Hem(q) => q.edges.retain(|_| keep()), Does::Draft(q) => q.faces.retain(|_| keep()), Does::Erase(q) => q.faces.retain(|_| keep()), Does::Sheet(q) => q.faces.retain(|_| keep()), Does::Extend(q) => q.edges.retain(|_| keep()), Does::Patch(q) => q.edges.retain(|_| keep()), Does::Ruled(q) => q.edges.retain(|_| keep()), Does::Swap(q) => q.faces.retain(|_| keep()), Does::Push(q) => q.faces.retain(|_| keep()), Does::Score(q) => q.faces.retain(|_| keep()), Does::Meet(q) => { q.a.faces.retain(|_| keep()); q.b.faces.retain(|_| keep()); } Does::Project(q) => q.onto.retain(|_| keep()), Does::Sketch(q) => q.ties.retain(|_| keep()), Does::Thread(q) => q.on.retain(|_| keep()), _ => {} }
+                match &mut p.step_mut(*id).ok_or_else(gone)?.does { Does::Round(r) => r.at.retain(|_| keep()), Does::Chamfer(r) => r.at.retain(|_| keep()), Does::Shell(q) => q.open.retain(|_| keep()), Does::Frame(q) => q.edges.retain(|_| keep()), Does::Cap(q) => q.ends.retain(|_| keep()), Does::Gusset(q) => q.at.retain(|_| keep()), Does::Banding(q) => q.faces.retain(|_| keep()), Does::Joinery(q) => q.bodies.retain(|_| keep()), Does::Flange(q) => q.edges.retain(|_| keep()), Does::Hem(q) => q.edges.retain(|_| keep()), Does::Convert(q) => q.bends.retain(|_| keep()), Does::Draft(q) => q.faces.retain(|_| keep()), Does::Erase(q) => q.faces.retain(|_| keep()), Does::Sheet(q) => q.faces.retain(|_| keep()), Does::Extend(q) => q.edges.retain(|_| keep()), Does::Patch(q) => q.edges.retain(|_| keep()), Does::Ruled(q) => q.edges.retain(|_| keep()), Does::Swap(q) => q.faces.retain(|_| keep()), Does::Push(q) => q.faces.retain(|_| keep()), Does::Score(q) => q.faces.retain(|_| keep()), Does::Meet(q) => { q.a.faces.retain(|_| keep()); q.b.faces.retain(|_| keep()); } Does::Project(q) => q.onto.retain(|_| keep()), Does::Sketch(q) => q.ties.retain(|_| keep()), Does::Thread(q) => q.on.retain(|_| keep()), _ => {} }
                 Ok(())
             }
         }

@@ -479,7 +479,7 @@ fn the_keyboard_reaches_everything() {
     d.tool("cylinder").go("type 30; key Tab; type 20; key Enter; key T").hit(0.0, -10.0, 15.0);
     let round = |d: &Desk| { let Some(Does::Thread(q)) = d.app().work().unwrap().part.steps.last().map(|s| &s.does) else { panic!("no thread") }; q.clone() };
     let edge = d.app().stage();
-    let keys: Vec<u64> = d.s.f.ui.tree.n.iter().filter(|e| e.on.focus && e.r.x >= edge.right() && e.r.y >= edge.y - 1.0 && e.r.bottom() <= edge.bottom() + 1.0).map(|e| e.key).collect();
+    let keys: Vec<u64> = d.s.f.ui.tree.n.iter().filter(|e| (e.on.focus || e.on.keys) && e.r.x >= edge.right() && e.r.y >= edge.y - 1.0 && e.r.bottom() <= edge.bottom() + 1.0).map(|e| e.key).collect();
     let mut seen = vec![];
     for _ in 0..keys.len() { d.go("key Tab"); seen.push(d.s.f.ui.focused().expect("the keyboard is nowhere")); }
     let mut sorted = (keys.clone(), seen.clone());
@@ -545,14 +545,14 @@ fn the_bar_follows_the_work() {
     assert_eq!(bar(&d), one);
 }
 
-/// "All tools" and the search say what a tool waits for: one that says nothing there really starts. Those with a page or a file dialog of their own aside.
+/// "All tools" and the search say what a tool waits for: one that says nothing there really starts. Those with a page or a file dialog of their own aside, and those that open an assembly.
 #[test]
 fn a_tool_says_what_it_waits_for() {
     let check = |d: &mut Desk, wanted: &str| {
-        for t in crate::table::TOOLS.iter().filter(|t| !matches!(t.id, "case" | "norm" | "image" | "nest")) {
+        for t in crate::table::TOOLS.iter().filter(|t| !matches!(t.id, "case" | "norm" | "gear" | "image" | "nest" | "shaft" | "bearing" | "boltjoint" | "spring")) {
             let lacks = d.app().lacks(t.id);
             d.tool(t.id).go("wait 20");
-            let runs = d.app().tool().is_some() || d.app().session().is_some() || d.app().shaping().is_some() || d.app().laid().is_some() || d.app().makes().is_some()
+            let runs = d.app().tool().is_some() || d.app().session().is_some() || d.app().shaping().is_some() || d.app().laid().is_some() || d.app().makes().is_some() || d.app().differs().is_some() || d.app().cloths().is_some()
                 || d.app().check().is_some() || d.app().remarks.is_some() || d.app().work().is_some_and(|w| w.scene.mode != app_stage::Mode::Normal);
             if lacks.is_none() && !runs { panic!("{wanted}: {} does not start: {}", t.id, d.told()); }
             d.go("key Esc; key Esc; key Esc; key Esc; wait 20");

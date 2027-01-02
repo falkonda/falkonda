@@ -10,8 +10,9 @@ use std::ops::Range;
 /// Place, the way the surface looks, and which kind of strand it is, as bits.
 pub type Corner = [f32; 7];
 
-/// Kinds in the picture: those of [`Kind`], and the whole first layer.
-pub const FIRST: u32 = 6;
+/// Kinds in the picture: those of [`Kind`], and the whole first layer. The next filament begins again after them.
+pub const FIRST: u32 = 8;
+pub const LOOKS_EACH: u32 = FIRST + 1;
 
 /// Some layers of a print, one above the other.
 #[derive(Debug, Default)]
@@ -37,7 +38,7 @@ const ROOF: Form = &[[-0.5, 0.0, -1.0, 0.0], [0.0, 0.5, 0.0, 1.0], [0.5, 0.0, 1.
 struct Looks { infill: Option<Form>, inner: Option<Form>, tol: f64 }
 const LOOKS: [Looks; 5] = [Looks { infill: Some(HALF), inner: Some(ROOF), tol: 0.0 }, Looks { infill: Some(ROOF), inner: Some(ROOF), tol: 0.0 }, Looks { infill: Some(ROOF), inner: Some(ROOF), tol: 0.04 }, Looks { infill: Some(ROOF), inner: None, tol: 0.08 }, Looks { infill: None, inner: None, tol: 0.12 }];
 impl Looks {
-    fn form(&self, k: Kind) -> Option<Form> { match k { Kind::Outer => Some(FULL), Kind::Solid | Kind::Brim => Some(HALF), Kind::Support => Some(ROOF), Kind::Infill => self.infill, Kind::Inner => self.inner } }
+    fn form(&self, k: Kind) -> Option<Form> { match k { Kind::Outer => Some(FULL), Kind::Solid | Kind::Brim | Kind::Tower => Some(HALF), Kind::Iron => None, Kind::Support => Some(ROOF), Kind::Infill => self.infill, Kind::Inner => self.inner } }
 }
 fn seen(k: Kind) -> bool { !matches!(k, Kind::Inner | Kind::Infill) }
 
@@ -124,7 +125,7 @@ pub fn weave(p: &Print, room: usize, watch: &Watch) -> Option<Weave> {
                 at.push(from as u32);
                 let Some(f) = looks.form(r.kind) else { continue };
                 ribs(r, looks.tol, &mut buf);
-                lay(&buf, r.closed, f, z, r.h as f32, if i == 0 { FIRST } else { r.kind as u32 }, &mut b.v, &mut b.tri);
+                lay(&buf, r.closed, f, z, r.h as f32, u32::from(s.ink) * LOOKS_EACH + if i == 0 { FIRST } else { r.kind as u32 }, &mut b.v, &mut b.tri);
                 if seen(r.kind) { skin.extend_from_slice(&b.tri[from..]); }
             }
             at.push(b.tri.len() as u32);

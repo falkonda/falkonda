@@ -29,10 +29,10 @@ pub fn all(b: &Board, c: &Set, m: &Fit) -> Vec<Check> {
 
     if b.live {
         let open: Vec<&str> = b.things.iter().filter(|t| t.live && m.cut_of(t.no).is_some()).map(|t| &t.id[..]).collect();
-        let lid = m.lid.iter().any(|q| q.over != Over::Button);
+        let lid = m.lid.iter().any(|q| q.over != Over::Button) || !m.slits.is_empty() || m.fan.is_some();
         let way_in = match (open.is_empty(), lid) {
             (true, false) => Said::default(), (false, false) => say!("The opening at {} lets a finger or a wire near live parts.", list(&open)),
-            (true, true) => say!("Holes in the lid let a wire near live parts."), (false, true) => say!("The opening at {} and holes in the lid let a finger or a wire near live parts.", list(&open)),
+            (true, true) => say!("Holes in the case let a wire near live parts."), (false, true) => say!("The opening at {} and holes in the case let a finger or a wire near live parts.", list(&open)),
         };
         add(Warn, say!("This board carries the mains"), Said::join([say!("Touching it can kill."), way_in, say!("Usual printing plastic burns. Don't plug it in before someone qualified has checked the board and the case.")], " "), None, None);
     }
@@ -99,6 +99,7 @@ pub fn all(b: &Board, c: &Set, m: &Fit) -> Vec<Check> {
         let Some(t) = b.thing(q.no) else { continue };
         if let Some(p) = m.posts.iter().find(|p| p.over.is_some_and(|r| q.at.hit(p.x, p.y, r) > 0.0)) { let (of, pillar) = (&t.id, &p.id); add(Bad, match q.over { Over::Light => say!("The hole for the light of {of} cuts into the pillar at {pillar}"), Over::Button => say!("The button of {of} cuts into the pillar at {pillar}"), Over::Driver(_) => say!("The hole for the screwdriver of {of} cuts into the pillar at {pillar}"), Over::Plug => say!("The opening of {of} cuts into the pillar at {pillar}") }, say!("They are too close to each other."), Some([q.at.mid()[0], q.at.mid()[1], m.out]), None); }
     }
+    airs(c, m, &mut add);
     let side: Vec<&Thing> = b.things.iter().filter(|t| t.kind == Kind::Inner && !c.opens(t)).collect();
     if !side.is_empty() { let l: Vec<&str> = side.iter().map(|t| &t.id[..]).collect(); add(Ok, say!("No opening for {}", list(&l)), if l.len() == 1 { say!("Its cable stays inside.") } else { say!("Their cables stay inside.") }, None, None); }
 
@@ -132,6 +133,28 @@ pub fn all(b: &Board, c: &Set, m: &Fit) -> Vec<Check> {
     v.sort_by_key(|k| k.level);
     v
 }
+fn place(l: Look) -> Said { match l { Look::Front => say!("in front"), Look::Right => say!("on the right"), Look::Back => say!("at the back"), Look::Left => say!("on the left"), Look::Up => say!("in the lid") } }
+/// Ways for the air.
+fn airs(c: &Set, m: &Fit, add: &mut impl FnMut(Level, Said, Said, Option<[f64; 3]>, Option<Fix>)) {
+    use Level::*;
+    let at = |l: Look, [x, y]: [f64; 2]| if l == Look::Up { [x, y, m.out] } else { on_wall(m, l, x, y) };
+    for l in &c.slits { if !m.slits.iter().any(|s| s.look == *l) { add(Warn, say!("No room for slits {place}", place = place(*l)), if *l == Look::Up { say!("Holes and screws take up the lid.") } else { say!("Plugs take up the wall, or it is too low.") }, None, None); } }
+    if let Some((l, size)) = c.fan {
+        match m.fan {
+            None => { let f = m.fan_for(l, c); add(Bad, say!("No room for a fan of {} mm {place}", crate::say(size), place = place(l)), match f { Some(_) => say!("Something else is in the way there."), None if l != Look::Up && m.fan_for(Look::Up, c).is_some() => say!("Not even for a small one. There is room in the lid."), None => say!("Not even for a small one.") }, None, f.and_then(|f| fix(say!("A fan of {} mm", crate::say(f)), "fan", f))); }
+            Some(f) => {
+                let [x, y] = f.at;
+                let (open, hole) = (m.open_area(None), std::f64::consts::PI * (f.size / 2.0 - 1.0).powi(2) / 100.0);
+                if open == 0.0 { add(Warn, say!("The fan has no second way for the air"), say!("What it blows has to get in or out somewhere else. Put slits on the side away from it."), Some(at(l, [x, y])), None); }
+                else if open < 0.7 * hole { add(Warn, say!("Few slits for this fan"), say!("They are open {} cm², the fan {} cm². It blows less than it could.", say1(open), say1(hole)), Some(at(l, [x, y])), None); }
+                else { add(Ok, say!("The fan fits {place}", place = place(l)), say!("It is screwed on from outside, with four holes of {} mm, {} mm apart.", crate::say(f.bore), crate::say(f.step)), Some(at(l, [x, y])), None); }
+            }
+        }
+    }
+    if let Some(s) = m.slits.first() { add(Ok, count(m.slits.len()), say!("Together they are open {} cm².", say1(m.open_area(None))), Some(at(s.look, s.at.mid())), None); }
+}
+fn say1(v: f64) -> String { format!("{:.1}", v) }
+fn count(n: usize) -> Said { say!("One slit for air|{n} slits for air", n = n) }
 /// `J1`, `J1 and J2`, `J1, J2 and 3 more`.
 pub(crate) fn list(l: &[&str]) -> Said { lists(&l.iter().map(|a| Said::name((*a).to_owned())).collect::<Vec<_>>()) }
 fn lists(l: &[Said]) -> Said { match l { [] => Said::default(), [a] => a.clone(), [a, b] => say!("{a} and {b}"), [a, b, c] => say!("{a}, {b} and {c}"), [a, b, r @ ..] => say!("{a}, {b} and {} more", r.len()) } }

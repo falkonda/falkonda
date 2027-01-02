@@ -197,7 +197,7 @@ fn a_step_file_has_the_materials() {
     assert!(e.says("Mass so far") && e.says("188 g") && e.says("1 body has no material") && !e.says("Centre of mass") && e.says("Several"));
     // nobody can say whether that holds
     e.go("click Strength and heat; wait 800");
-    assert!(e.says("It has no material yet"));
+    assert!(e.says("Pin has no material yet"), "{:?}", e.app().test().map(|p| p.questions()[0].names.clone()));
     e.go("key Esc; key Esc; wait 200");
     // what is chosen now goes to the one without
     e.go("click Choose; wait 200");

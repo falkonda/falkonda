@@ -210,6 +210,6 @@ pub fn strip(v: &V<'_>, room: Rect) -> El {
     // the time can be pulled along above the scenes
     let k = (at / all.max(1e-6)) as f32;
     let line_at = draw(move |b, n| { let x = n.r.x + n.r.w * k; b.fill(rect(n.r.x, n.r.y + 5.0, n.r.w, 3.0), 1.5, t.well); b.fill(rect(n.r.x, n.r.y + 5.0, n.r.w * k, 3.0), 1.5, t.blue); b.fill(rect(x - 6.0, n.r.y + 0.5, 12.0, 12.0), 6.0, t.blue); }).h(14.0).id("film-time").cursor(Cursor::Hand)
-        .drag(move |d| (d.phase != Phase::Stop).then(|| act(move |a| { let k = f64::from(((d.at.x - d.r.x) / d.r.w.max(1.0)).clamp(0.0, 1.0)); a.reel_to(k * all); })));
+        .drag(move |d| (d.phase != Phase::Stop).then(|| act(move |a| { let k = f64::from(((d.at.x - d.r.x) / d.r.w.max(1.0)).clamp(0.0, 1.0)); a.reel_to(k * all); }))).steps(move |n| Some(act(move |a| a.reel_to((at + n * 0.5).clamp(0.0, all))))).named(say!("Time of the film")).holds(say!("{} of {} seconds", fmt(at, 1), fmt(all, 1)));
     col().pads(2.0, 12.0, 0.0, 12.0).kid(head).kid(line_at).kid(l)
 }

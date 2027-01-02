@@ -13,8 +13,9 @@ pub fn blank(of: &app_engine::Solid, id: u64, metal: Option<&Metal>) -> Option<a
     let own = metal.cloned().or_else(|| Some(Metal { t: Metal::guess(&of.body)?, ..Metal::default() }))?;
     let b = unfold(&of.body, &own, None).ok().filter(|b| b.metal.t > 0.0 && !b.rings.is_empty())?;
     let bends: Vec<Crease> = b.bends.iter().filter(|q| !q.at.is_empty()).map(|q| Crease { at: q.at.clone(), up: q.up, angle: q.th.abs().to_degrees(), r: q.r }).collect();
-    if metal.is_none() && bends.is_empty() { return None; }
-    Some(app_paper::Blank { body: plate(&b, crate::paper::stable(&[id, 0xF1A7])), bends, guess: metal.is_none() })
+    let forms: Vec<app_paper::Pressed> = b.forms.iter().map(|q| app_paper::Pressed { name: q.press.name().into(), ring: points(&q.ring, 0.02), up: q.up }).collect();
+    if metal.is_none() && bends.is_empty() && forms.is_empty() { return None; }
+    Some(app_paper::Blank { body: plate(&b, crate::paper::stable(&[id, 0xF1A7])), bends, forms, guess: metal.is_none() })
 }
 
 /// The sheet as a body that lies on its lower side.

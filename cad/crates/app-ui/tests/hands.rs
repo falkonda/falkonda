@@ -19,7 +19,7 @@ fn ui(root: El<String>) -> (Ui<String>, Pocket) {
     let c = rgb(0x202020);
     let clip = Pocket::default();
     let fonts = Fonts::new(&[], &["Noto Sans", "DejaVu Sans", "Segoe UI"], &["DejaVu Sans Mono", "Consolas"]);
-    let mut u = Ui::new(Studio::new(fonts, Icons::parse("").unwrap()), Look { ink: c, new: c, gone: c, focus: c, thumb: c }, Box::new(clip.clone()));
+    let mut u = Ui::new(Studio::new(fonts, Icons::parse("").unwrap()), Look { ink: c, new: c, gone: c, focus: c, thumb: c, chosen: rgb(1) }, Box::new(clip.clone()));
     u.size = (400.0, 300.0);
     u.show(root);
     (u, clip)
@@ -386,4 +386,47 @@ fn what_stands_on_something_open_is_open_too() {
     assert_eq!(press(&mut u, 90.0, y, 0).last().map(String::as_str), Some("button"));
     assert_eq!(press(&mut u, 5.0, y, 0), ["behind"]);
     assert_eq!(press(&mut u, 45.0, y, 0), ["behind"]);
+}
+
+/// What a screen reader gets to know is read off the view: words, hints, what stands in front of a field.
+#[test]
+fn a_view_tells_what_it_is() {
+    use app_ui::el::{Is, Loud, draw};
+    let knob = |on| draw(|_, _| ()).size(20.0, 10.0).state(on);
+    let view = || col()
+        .kid(row().id("save").click(say("save")).kid(text("Save", Type::new(15.0))).kid(text("Ctrl S", Type::new(13.0)).key_words()))
+        .kid(row().id("bin").size(20.0, 20.0).click(say("bin")).tip("Delete", "Del", "For good"))
+        .kid(text("Width", Type::new(15.0))).kid(typed("w", "12"))
+        .kid(row().id("calm").click(say("calm")).kid(text("Less motion", Type::new(15.0))).kid(knob(true)))
+        .kid(row().id("slide").size(90.0, 20.0).named("Fold").steps(|n| Some(format!("{n}"))))
+        .kid(row().mute().kid(text("only an ornament", Type::new(15.0))))
+        .kid(text("Saved", Type::new(15.0)).loud(Loud::Soon));
+    let (mut u, _) = ui(view());
+    let l = u.things();
+    let of = |id: &str| l.iter().find(|t| t.id == key(id)).unwrap();
+    assert_eq!((of("save").name.as_str(), of("save").key.as_str(), of("save").is), ("Save", "Ctrl S", Is::Button));
+    assert_eq!((of("bin").name.as_str(), of("bin").more.as_str()), ("Delete", "For good"));
+    assert_eq!((of("w").name.as_str(), of("w").typed.as_ref().unwrap().text.as_str()), ("Width", "12"));
+    assert_eq!((of("calm").is, of("calm").on), (Is::Switch, Some(true)));
+    assert_eq!(of("slide").is, Is::Number);
+    assert!(l.iter().all(|t| t.name != "only an ornament") && l.iter().any(|t| t.name == "Saved" && t.loud.is_some()));
+    // and does what is asked through one
+    assert_eq!(u.press_on(key("save")), ["save"]);
+    u.go_to(key("slide"));
+    assert_eq!((u.focused(), hit(&mut u, Key::Right, NO), hit(&mut u, Key::Down, SHIFT)), (Some(key("slide")), vec![say("1")], vec![say("-10")]));
+    let v = u.write_into(key("w"), "34");
+    assert!(v.contains(&say("change 34")), "{v:?}");
+}
+
+/// F10 goes from one part of the window to the next, in their order and not in that of the painting.
+#[test]
+fn the_keyboard_goes_from_area_to_area() {
+    let b = |id: &str| row().id(id).size(50.0, 20.0).click(say(id));
+    let (mut u, _) = ui(row().kid(col().area(3, "Picture").size(100.0, 100.0).kid(row().id("stage").size(90.0, 90.0).raw(|_, _| None).keys()).kid(b("mark"))).kid(col().area(1, "Bar").kid(b("file")).kid(b("find"))));
+    let mut go = |back| { u.walk_area(back); u.focused().unwrap() };
+    assert_eq!([go(false), go(false), go(false), go(true)], [key("file"), key("stage"), key("file"), key("stage")]);
+    assert_eq!([0; 4].map(|_| { u.walk(false); u.focused().unwrap() }), [key("mark"), key("file"), key("find"), key("stage")]);
+    // a click on the picture leaves the keyboard where it was
+    press(&mut u, 50.0, 60.0, 0);
+    assert_eq!(u.focused(), None);
 }

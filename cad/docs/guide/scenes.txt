@@ -300,6 +300,11 @@ code c=cylinder(d=16,h=30).at(45,0,0); key Esc; key Esc; wait 300; move 640 660
 film
 hold 400; key M; eye 592 400 1.25 1000; tap @45,0,30; hold 400; tap 1172 279; key Ctrl A; write_in 15; hold 500; tap 1172 339; key Ctrl A; write_in 20; hold 900; key Enter; go 640 660; hold 1300
 
+[tools/flex]
+click New project; wait 300; type Hook; key Enter; wait 500; code b=box(100,20,8); code b.hole(8,at=[40,0]); code b.hole(8,at=[-40,0]); key Esc; key Esc; wait 400; move 640 660
+film
+hold 400; key Ctrl K; hold 200; write_in Bend or; hold 500; key Enter; eye 720 400 1.25 1000; hold 900; write_in 150; hold 1500; tap Twist; hold 1300; tap Bend; hold 700; key Enter; eye 600 375 1 900; go 640 660; glide 640 660 200 0 1300; hold 1100
+
 [tools/combine]
 use block
 code c=cylinder(d=24,h=30).at(30,0,0); key Esc; key Esc; wait 300; move 640 660
@@ -461,6 +466,31 @@ wait 2500; move 470 700; wheel 190; wait 500; click Simulate; wait 12000; move 7
 film
 hold 500; tap Run; hold 700; tap Press; hold 4600
 
+# ---- shafts, bearings, bolts and springs ----
+
+(machines)
+click New project; wait 300; type Drive; key Enter; wait 500; key Ctrl K; wait 300; type New assembly; wait 300; key Enter; wait 800
+(shafted)
+use machines
+click Machine parts; wait 300; click Shaft; wait 800; click Put it in; wait 3000; click Add bearings; wait 6000; move 640 690
+
+[machine-parts/shaft]
+use machines
+move 640 690
+film
+hold 400; tap Machine parts; hold 800; tap Shaft; hold 1400; tap Put it in; hold 1800; tap Add bearings; hold 2600; go 640 690; hold 1600
+
+[machine-parts/shaft-page]
+use shafted
+film
+hold 400; eye 1060 400 1.3 1000; tap Wheel with a key at 46 mm; hold 700; tap 500; hold 300; key Ctrl A; write_in 9000; key Enter; hold 1500; eye 600 375 1 900; hold 600; tap Make it hold; hold 1600; go 640 690; hold 1800
+
+[machine-parts/springs]
+use machines
+move 640 690
+film
+hold 400; tap Machine parts; hold 600; tap Spring; hold 900; tap To pull; hold 1000; tap To twist; hold 1000; tap To push; hold 600; tap Put it in; hold 2600
+
 # ---- sheet metal, drawings, strength, printing, numbers, script ----
 
 [sheet-metal/box]
@@ -491,6 +521,23 @@ click New project; wait 300; type Bench; key Enter; wait 500; click A frame; wai
 film
 hold 600; tap Cut list; hold 1400; tap 234 644; hold 300; key Ctrl A; write_in 900; hold 400; key Enter; hold 2800
 
+[sheet-metal/convert]
+click New project; wait 300; type Cover; key Enter; wait 500
+code b=box(100,60,30); key Esc; key Esc; wait 700; move 640 690
+film
+hold 400; tap @20,0,30; hold 500; tap Convert to sheet; hold 1800; eye 640 440 1.2 900; tap @10,-30,30; hold 1400; tap @-50,-30,15; hold 1600; key Enter; eye 640 400 1 800; hold 500; tap Flat pattern; hold 2600
+
+[sheet-metal/forms]
+click New project; wait 300; type Lid; key Enter; wait 500; tool plate; wait 300; type 1.5; key Tab; type 160; key Tab; type 100; key Enter; wait 500; key Esc; wait 300; move 640 690
+film
+hold 400; tap Forming tool; hold 500; tap @-40,22,1.5; hold 1100; tap @-40,-22,1.5; hold 900; key Enter; hold 400; tap Forming tool; hold 300; tap Emboss; hold 300; tap @40,0,1.5; hold 1500; key Enter; hold 400; tap Flat pattern; hold 2400
+
+[sheet-metal/press]
+use tray
+click Flat pattern; wait 1500; move 640 690
+film
+hold 400; tap In the press; hold 1400; tap Bend it step by step; hold 7500
+
 [drawings/first]
 use rounded
 move 640 690
@@ -503,17 +550,52 @@ click Drawing; wait 2500; move 640 690
 film
 hold 600; eye 540 360 1.4 1000; tap Section; hold 500; tap 505 313; hold 2500
 
+(slanted)
+click New project; wait 300; type Holder; key Enter; wait 500
+code b=poly([0,0],[80,0],[80,15],[45,45],[0,45]).rotate(X,90).extrude(40); wait 300; tool hole; wait 200; click @62.5,-10,30; wait 300; click @62.5,-30,30; wait 300; key Enter; wait 300; key Esc; key Esc; wait 500
+click Drawing; wait 2500
+
+[drawings/slanted]
+use slanted
+click View A; key Del; wait 6000; move 640 690
+film
+hold 500; tap View; hold 900; tap Auxiliary view; hold 500; eye 560 400 1.3 1000; tap 617 302; hold 1500; tap Only the face; hold 2600
+
+[drawings/rules]
+use slanted
+move 1150 500; wheel 500; wait 300; click Company rules; wait 300; click Begin with this drawing; wait 1200; click Third angle; wait 1200; move 640 690
+film
+hold 700; eye 260 420 1.35 1000; go 130 400; hold 1200; tap Mend; eye 640 480 1 900; hold 2800
+
 [strength/hold]
 use rounded
 click Strength and heat; wait 1200; move 640 690
 film
 hold 500; tap Hold; hold 300; tap @-26,35.5,27.4; hold 500; tap @28,35.5,27.4; hold 500; tap Force; tap @25,10,6; hold 300; write_in 200; key Enter; hold 1500; eye 640 400 1.2 1000; hold 2500
 
+[strength/screws]
+file plates.cad
+wait 2500; click Strength and heat; wait 1500; move 640 690
+film
+hold 700; tap Force; hold 300; tap @30,-12,23; hold 300; write_in 500; key Enter; hold 600; tap Done; hold 2200; tap Show the weakest spot; hold 2000
+
+[strength/swing]
+use rounded
+click Strength and heat; wait 1200; move 640 690
+film
+hold 500; tap Vibration; hold 1500; tap Hold; hold 300; tap @-26,35.5,27.4; hold 300; tap @28,35.5,27.4; hold 300; key Enter; hold 400; key Esc; hold 3500
+
 [strength/heat]
 use rounded
 click Strength and heat; wait 1200; move 640 690
 film
 hold 500; tap Heat; hold 500; tap Heat source; hold 300; tap @25,10,6; hold 300; write_in 5; key Enter; hold 3000
+
+[strength/lighter]
+file hanger.cad
+click Strength and heat; wait 1500; click Make lighter; wait 400; click Find lighter shapes; wait 1000; click 1040 354; wait 1500; move 640 690
+film
+hold 900; tap 1040 301; hold 1300; tap 1040 247; hold 1300; tap 1040 193; hold 1500; tap 1056 692; hold 1500
 
 [printing/layers]
 use rounded
@@ -527,6 +609,26 @@ click Print it; wait 6000; move 640 690
 film
 hold 600; key O; hold 3000
 
+[printing/trees]
+click New project; wait 300; type Stand; key Enter; wait 500
+code b=cylinder(20,4); code b+=cylinder(7,34); code b+=cylinder(30,4).at(z=34); key Esc; key Esc; wait 700
+click Print it; printer mk4s; wait 3000; move 130 600; wheel 400; wait 300; click Trees; wait 300; wheel -400; wait 3000; move 640 690
+film
+hold 500; eye 700 440 1.35 1000; hold 300; layers 1 0 1600; hold 300; layers 0 1 4000; hold 1500
+
+[printing/colours]
+click New project; wait 300; type Sign; key Enter; wait 500
+code b=box(70,30,4); code t=text("FALK",14).extrude(1.6).at(z=4); key Esc; key Esc; wait 700
+click Print it; printer mk4s; wait 6000; move 640 690
+film
+hold 500; tap T; hold 1200; tap 230 184; hold 500; tap Blue; go 640 690; eye 700 440 1.3 1000; hold 2200
+
+[printing/test]
+use rounded
+click Print it; printer mk4s; wait 6000; move 640 690
+film
+hold 500; tap Test prints; hold 1500; tap Pull back; hold 1500; tap Nozzle temperature; go 640 690; hold 900; layers 1 0.3 1500; layers 0.3 1 1500; go Use it from now on; hold 1500
+
 (mount)
 click New project; wait 300; type Mount; key Enter; wait 500
 code b=box(80,56,22); code b.fillet(8,Z); code c=box(44,30,30).at(z=8); code c.fillet(7,Z); code b-=c; code b.hole(6.6,at=[[-32,-20],[32,-20],[32,20],[-32,20]]); key Esc; key Esc; wait 700; move 640 640
@@ -535,6 +637,26 @@ code b=box(80,56,22); code b.fillet(8,Z); code c=box(44,30,30).at(z=8); code c.f
 use mount
 film
 hold 400; tap Mill it; hold 1500; tap Use the Bench mill; hold 1500; tap Simulate; hold 3000; go 420 690; glide 420 690 462 0 6000; hold 1500
+
+[plastic-parts/case]
+click New project; wait 300; type Box; key Enter; wait 500
+code b=box(90,60,40); key Esc; key Esc; wait 500; tool shell; wait 300; type 2; key Enter; wait 500; key Esc; tool plane; wait 300; type 18; key Enter; wait 500; key Esc; wait 300; move 640 690
+film
+hold 400; key Ctrl K; hold 200; write_in Split; hold 400; key Enter; hold 900; key Enter; hold 700; tap Snap hooks; hold 1800; key Enter; hold 500; tap Lip and groove; hold 1600; key Enter; go 640 690; hold 1500
+
+(halves)
+click New project; wait 300; type Box; key Enter; wait 500
+code b=box(90,60,40); key Esc; key Esc; wait 500; tool shell; wait 300; type 2; key Enter; wait 500; key Esc; tool plane; wait 300; type 18; key Enter; wait 500; key Esc; tool split; wait 300; key Enter; wait 700; key Esc; wait 300; move 640 690
+
+[plastic-parts/hooks]
+use halves
+film
+hold 400; tap Snap hooks; hold 1200; tap @25,-30,18; hold 1500; tap Opens again; hold 1800; go 640 690; hold 1200
+
+[plastic-parts/lip]
+use halves
+film
+hold 400; tap Lip and groove; hold 1400; key Enter; hold 400; tap Section; hold 700; tap Look straight at it; hold 900; go @-44,0,18; wheel -240; hold 120; wheel -240; hold 120; wheel -240; hold 120; wheel -240; hold 120; wheel -240; hold 120; wheel -240; hold 120; wheel -240; hold 120; wheel -240; hold 300; go 400 640; hold 2300
 
 [sheet-metal/nest]
 click New project; wait 300; type Bracket; key Enter; wait 500
@@ -548,11 +670,25 @@ code b=box(80,56,22); code b.fillet(8,Z); code c=box(44,30,30).at(z=8); code b-=
 film
 hold 400; tap Can it be made?; hold 1700; tap 4 sharp corners inside; hold 1600; tap Fillet them with 2 mm; hold 2200
 
+[check/mould]
+click New project; wait 300; type Tub; key Enter; wait 500
+code b=box(60,40,24); code b.fillet(6,Z); code c=box(54,34,30).at(z=3); code b-=c; code c=cylinder(4,40).rotate(X,90).at(0,0,13); code b-=c; key Esc; key Esc; wait 700; move 640 660
+film
+hold 400; tap Mould; hold 2600; tap Close the mould; hold 1700; tap Open the mould; hold 2200; tap Silicone; hold 2600
+
 [numbers/parameter]
 use rounded
 move 640 690
 film
 hold 500; key Ctrl K; hold 200; write_in New parameter; hold 400; key Enter; hold 200; write_in edge; key Enter; hold 200; write_in 8; key Enter; hold 700; tap 242 382; hold 200; key Ctrl A; write_in edge; key Enter; hold 900; tap 247 469; hold 200; key Ctrl A; write_in 20; key Enter; hold 1300; go 640 690; hold 1200
+
+[numbers/sizes]
+file bracket-sizes.cad
+beside bracket-sizes.tsv
+clipboard bracket-sizes.tsv
+click In more sizes; wait 800; move 640 470
+film
+hold 700; tap From a spreadsheet; hold 900; tap Paste a table; hold 2600; tap Large; hold 2200; tap See all of them; hold 3000
 
 [partscript/lines]
 click New project; wait 300; type Block; key Enter; wait 500; click script; wait 500; move 640 690
@@ -570,6 +706,31 @@ file ../../examples/barrier/barrier.kicad_pcb
 wait 6000; move 640 690
 film
 hold 700; tap Make a case; hold 4500; tap Close the lid; hold 2200
+
+# ---- air and water ----
+
+[air/wind]
+use rounded
+click Strength and heat; click Air; wait 1000; move 560 690
+film
+hold 1500; tap Pressure; hold 1800; tap Speed; hold 800; glide 420 640 160 0 1600; hold 1500
+
+[air/pipe]
+click New project; key Enter
+code b=cylinder(d=20,h=40)
+code b+=cylinder(d=20,h=40).rotate(X,90)
+code b+=sphere(d=20)
+code b-=cylinder(d=14,h=41)
+code b-=cylinder(d=14,h=41).rotate(X,90)
+wait 500; key Esc; click Strength and heat; click Air; click Through it; click Water; wait 1000; move 560 690
+film
+hold 500; tap Way in; tap @-8.5,0,40; hold 600; tap Done; hold 200; tap Way out; tap @-8.5,-40,0; hold 1200; tap Done; go 820 690; hold 3000
+
+[air/case]
+file ../../../crates/app-board/tests/sensor.kicad_pcb
+wait 3000; move 1080 500; wheel 300; wait 800
+film
+hold 600; tap 1110 457; hold 900; tap 1154 541; hold 700; go 1080 400; wheel -400; hold 400; tap A fan of 25 mm; hold 1100; go 1080 500; wheel 420; hold 400; tap Does it stay cool?; hold 900; tap Add a fan; hold 1300; tap Done; tap Warm part; hold 400; tap SW1; hold 1300; tap Done; go 560 690; hold 2000; tap Warmth; hold 2500
 
 # ---- your first part ----
 
@@ -625,3 +786,34 @@ file orange/Phone stand.cad
 move 760 640
 film
 hold 400; tap 854 416; hold 1300; eye 480 400 1.25 1000; tap Household; hold 700; tap Morning kitchen; hold 1700; tap Sage; hold 1700; tap Cosy evening; hold 1600; eye 592 410 1.85 1600; hold 2600
+
+[wood/cabinet]
+click New project; wait 300; type Cabinet; key Enter; wait 500; move 640 690
+film
+hold 400; tap A cabinet; hold 2200; key Enter; hold 1500; tap Cut list; hold 1600; tap Left side; hold 2600
+
+[wood/box]
+click New project; wait 300; type Box; key Enter; wait 500; move 640 690
+film
+hold 400; tap A wooden box; hold 1800; tap Drawer; hold 1800; tap Dovetailed; hold 1800; key Enter; hold 400; key Esc; hold 1800
+# ---- gears ----
+
+(gears)
+click New project; key Enter; wait 300; key Shift A; wait 200; type gear; wait 200; key Enter; wait 800; move 640 690
+
+[gears/pair]
+use gears
+film
+hold 700; tap 1137 213; key Ctrl A; write_in 8; key Enter; hold 900; tap 1172 273; key Ctrl A; write_in 4; key Enter; hold 1100; tap Put it in; hold 1500; go 640 690; joint Gear 170 2600; hold 1000
+
+[gears/planets]
+use gears
+click Planetary; wait 1500; click Put it in; wait 6000; key Esc; wait 300; move 640 690
+film
+hold 400; eye 592 400 1.3 1000; joint Sun 170 3000; joint Sun 170 3000; hold 800
+
+[gears/change]
+use gears
+click Put it in; wait 3000; click Gear 2; wait 300; click Change the gears; wait 600; move 640 690
+film
+hold 700; tap 1172 511; key Ctrl A; write_in 60; key Enter; hold 1600; tap 1172 481; key Ctrl A; write_in 24; key Enter; hold 1600; tap Done; go 640 690; hold 1000

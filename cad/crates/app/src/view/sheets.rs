@@ -10,7 +10,7 @@ use crate::set::{Card, Shade, Steer};
 use crate::table::{GROUPS, TOOLS};
 use crate::theme::*;
 use app_picture::CardState;
-use app_ui::el::{Cursor, Field, Put, Raw, Side, To, col, draw, field, icon, key, row, stack, text};
+use app_ui::el::{Cursor, Field, Is, Put, Raw, Side, To, col, draw, field, icon, key, row, stack, text};
 
 use app_ui::geom::{Color, Edges, Rect, pt, rect, rgb, rgba};
 use app_ui::scene::{Brush, Inks};
@@ -51,22 +51,22 @@ fn ask(v: &V<'_>, q: &Ask) -> Vec<El> {
 
 // ---- settings ----
 
-const PAGES: [(&str, Said, &str); 8] = [("look", say!("Look"), "sun"), ("uses", say!("Parts and boards"), "case"), ("mouse", say!("Mouse and keys"), "mouse"), ("speed", say!("Speed"), "cpu"), ("files", say!("Files"), "folder"), ("new", say!("New versions"), "history"), ("counts", say!("Usage numbers"), "shield"), ("about", say!("About"), "info")];
+const PAGES: [(&str, Said, &str); 10] = [("look", say!("Look"), "sun"), ("access", say!("Accessibility"), "person"), ("uses", say!("Parts and boards"), "case"), ("mouse", say!("Mouse and keys"), "mouse"), ("hands", say!("3D mouse, touch"), "puck"), ("speed", say!("Speed"), "cpu"), ("files", say!("Files"), "folder"), ("new", say!("New versions"), "history"), ("counts", say!("Usage numbers"), "shield"), ("about", say!("About"), "info")];
 
 fn settings(v: &V<'_>, page: &'static str) -> Vec<El> {
     let t = v.t;
     let pages = PAGES.into_iter().filter(|p| match p.0 { "new" => v.a.renews.from.is_some(), "uses" => v.a.guests.maker.is_some(), "counts" => v.a.counts.of.is_some(), "mouse" => v.a.has_parts(), _ => true });
     let nav = col().w(186.0).shrink(0.0).pads(4.0, 8.0, 14.0, 14.0).gap(1.0).kids(pages.map(|(id, name, ic)| {
         let on = page == id;
-        let e = row().id(("page", id)).h(34.0).pad(10.0, 0.0).gap(9.0).round(R2).cursor(Cursor::Hand).click(act(move |a| a.sheet = Some(Sheet::Settings(id)))).kid(icon(ic, 19.0)).kid(line(name, if on { mid() } else { body() }, t.ink));
+        let e = row().id(("page", id)).h(34.0).is(Is::Tab).state(on).pad(10.0, 0.0).gap(9.0).round(R2).cursor(Cursor::Hand).click(act(move |a| a.sheet = Some(Sheet::Settings(id)))).kid(icon(ic, 19.0)).kid(line(name, if on { mid() } else { body() }, t.ink));
         if on { e.sits(t).ink(t.ink2) } else { e.ink(t.ink2).hover(t.hover).press(t.press) }
     }));
-    let body = match page { "uses" => crate::uses::page(v.a, t), "mouse" => mouse(v), "speed" => speed(v), "files" => files(v), "new" => new(v), "counts" => crate::counts::page(v.a, t), "about" => about(v), _ => look(v) };
+    let body = match page { "uses" => crate::uses::page(v.a, t), "access" => access(v), "mouse" => mouse(v), "hands" => super::hands::page(v), "speed" => speed(v), "files" => files(v), "new" => new(v), "counts" => crate::counts::page(v.a, t), "about" => about(v), _ => look(v) };
     over(v, 768.0, say!("Settings"), row().h(500.0).align(Put::Fill).kid(nav).kid(col().id(("settings", page)).grow(1.0).scroll().pads(2.0, 24.0, 20.0, 14.0).kid(body)))
 }
-fn group(t: T, name: impl ecad_say::Say) -> El { text(name, bold()).ink(t.ink).margin(14.0, 0.0, 8.0, 0.0) }
-fn change(f: impl Fn(&mut App) + 'static) -> Act { act(move |a| { f(a); a.keep_settings(); }) }
-fn setting(t: T, name: impl ecad_say::Say, say: impl ecad_say::Say, e: El) -> El { row().min_h(44.0).gap(18.0).justify(Put::Between).kid(col().grow(1.0).kid(line(name, body(), t.ink)).maybe((!say.english().is_empty()).then(|| para(say, small(), t.ink3)))).kid(e) }
+pub fn group(t: T, name: impl ecad_say::Say) -> El { text(name, bold()).ink(t.ink).margin(14.0, 0.0, 8.0, 0.0) }
+pub fn change(f: impl Fn(&mut App) + 'static) -> Act { act(move |a| { f(a); a.keep_settings(); }) }
+pub fn setting(t: T, name: impl ecad_say::Say, say: impl ecad_say::Say, e: El) -> El { row().min_h(44.0).gap(18.0).justify(Put::Between).kid(col().grow(1.0).kid(line(name, body(), t.ink)).maybe((!say.english().is_empty()).then(|| para(say, small(), t.ink3)))).kid(e) }
 
 /// A small window in the colours of a look. With `slant` only what lies to the right of a leaning line is drawn.
 fn mini(b: &mut Brush<'_>, r: Rect, dark: bool, slant: bool) {
@@ -100,25 +100,46 @@ pub fn look_cards(v: &V<'_>) -> El {
     let card = |name: Said, s: Shade| {
         let on = a.set.shade == s;
         let pic = draw(move |b, n| { mini(b, n.r, s == Shade::Dark, false); if s == Shade::Auto { mini(b, n.r, true, true); } b.ring(n.r, R2, if on { 2.0 } else if n.hover { 1.0 } else { 0.5 }, if on { t.blue } else { t.line }); }).h(84.0);
-        col().id(("shade", name.clone())).even().max_w(142.0).cursor(Cursor::Hand).click(change(move |a| { a.set.shade = s; a.shade(); })).kid(pic).kid(line(name, body(), t.ink).margin(7.0, 0.0, 0.0, 0.0))
+        col().id(("shade", name.clone())).is(Is::Choice).state(on).even().max_w(142.0).cursor(Cursor::Hand).click(change(move |a| { a.set.shade = s; a.shade(); })).kid(pic).kid(line(name, body(), t.ink).margin(7.0, 0.0, 0.0, 0.0))
     };
     row().gap(12.0).kid(card(say!("Light", as "colours"), Shade::Light)).kid(card(say!("Dark", as "colours"), Shade::Dark)).kid(card(say!("Like the computer"), Shade::Auto))
 }
-fn look(v: &V<'_>) -> El {
+/// How large everything is.
+fn how_large(v: &V<'_>) -> El {
     let (a, t) = (v.a, v.t);
     let sizes = [(0.9, "90 %"), (1.0, "100 %"), (1.15, "115 %"), (1.3, "130 %"), (1.5, "150 %"), (1.75, "175 %"), (2.0, "200 %")];
-    let (hints, room) = (a.set.hints, a.room.max(1.0));
+    let room = a.room.max(1.0);
+    col().kid(seg(t, "scale", true, sizes.into_iter().map(|(k, name)| (None, Said::measure(name), (a.set.scale - k).abs() < 0.01, change(move |a| { a.set.scale = k; a.wants.push(Want::Again); }))).collect()).named(say!("Size of everything")))
+        .maybe((a.set.scale > room + 0.005).then(|| para(say!("This window has room for {} %. A larger one shows {} %.", (room * 100.0).floor(), (a.set.scale * 100.0).round()), small(), t.ink2).margin(7.0, 0.0, 0.0, 0.0)))
+}
+/// What helps to see it.
+fn to_see(v: &V<'_>) -> [El; 2] {
+    let (a, t) = (v.a, v.t);
     // what the desktop asks for holds here, too, and there is nothing to switch then
     let both = |name: Said, say: Said, asked: bool, on: bool, set: fn(&mut App)| {
         let e = setting(t, name, if asked { say!("This computer is set that way") } else { say }, off(knob(t, on || asked), asked));
         if asked { e } else { e.cursor(Cursor::Hand).click(change(move |a| set(a))) }
     };
+    [both(say!("More contrast"), say!("Darker words, and lines that stand out"), a.desk.clear, a.set.clear, |a| { a.set.clear = !a.set.clear; a.shade(); }), both(say!("Less motion"), say!("The view jumps instead of gliding"), a.desk.calm, a.set.calm, |a| a.set.calm = !a.set.calm)]
+}
+fn look(v: &V<'_>) -> El {
+    let (a, t) = (v.a, v.t);
+    let hints = a.set.hints;
     col().kid(group(t, say!("Colours"))).kid(look_cards(v))
-        .kid(group(t, say!("Size of everything"))).kid(seg(t, "scale", true, sizes.into_iter().map(|(k, name)| (None, Said::same(name), (a.set.scale - k).abs() < 0.01, change(move |a| { a.set.scale = k; a.wants.push(Want::Again); }))).collect()))
-        .maybe((a.set.scale > room + 0.005).then(|| para(say!("This window has room for {} %. A larger one shows {} %.", (room * 100.0).floor(), (a.set.scale * 100.0).round()), small(), t.ink2).margin(7.0, 0.0, 0.0, 0.0)))
+        .kid(group(t, say!("Size of everything"))).kid(how_large(v))
         .kid(col().h(10.0)).kid(setting(t, say!("Names of the buttons"), say!("Shown when the pointer rests on one"), knob(t, hints)).cursor(Cursor::Hand).click(change(move |a| a.set.hints = !hints)))
-        .kid(both(say!("More contrast"), say!("Darker words, and lines that stand out"), a.desk.clear, a.set.clear, |a| { a.set.clear = !a.set.clear; a.shade(); }))
-        .kid(both(say!("Less motion"), say!("The view jumps instead of gliding"), a.desk.calm, a.set.calm, |a| a.set.calm = !a.set.calm))
+        .kids(to_see(v))
+}
+/// Seeing it, hearing it, and working without a mouse.
+fn access(v: &V<'_>) -> El {
+    let (a, t) = (v.a, v.t);
+    let walk = a.set.walk;
+    let keys = [(say!("F10"), say!("On to the next part of the window")), (say!("Tab"), say!("On to the next thing in it")), (say!("Space"), say!("Press it. In the picture: click")), (say!("Arrows"), say!("In the picture: move the pointer")), (say!("Page Down"), say!("In the picture: on to the next thing there")), (say!("Ctrl + arrows"), say!("Turn the part")), (say!("Shift F10"), say!("What the right mouse button does")), (say!("Ctrl Space"), say!("Hold something and let it go, as with a mouse"))];
+    col().kid(group(t, say!("To see it better"))).kid(how_large(v)).kid(col().h(8.0)).kids(to_see(v))
+        .kid(group(t, say!("Without a mouse")))
+        .kid(if a.listens { setting(t, say!("Tab goes through the whole window"), say!("So it is while a screen reader runs"), off(knob(t, true), true)) } else { setting(t, say!("Tab goes through the whole window"), say!("Otherwise it hides the panels beside a part"), knob(t, walk)).cursor(Cursor::Hand).click(change(move |a| a.set.walk = !walk)) })
+        .kid(col().margin(6.0, 0.0, 0.0, 0.0).kids(keys.map(|(k, s)| row().min_h(27.0).gap(10.0).kid(text(k, size(14.0).weight(600)).ink(t.ink).w(118.0).shrink(0.0)).kid(para(s, body(), t.ink2).grow(1.0)))))
+        .kid(para(say!("Screen readers need no setting. NVDA, Narrator and Orca find Falkonda by themselves."), body(), t.ink2).margin(10.0, 0.0, 0.0, 0.0))
 }
 
 /// Every program as a card: which button turns, and which one moves.
@@ -134,7 +155,7 @@ pub fn steer_cards(v: &V<'_>, tall: bool) -> El {
             let what = Said::join([held, what], " + ");
             row().gap(if tall { 7.0 } else { 8.0 }).kid(icon(ic, 32.0).thick(1.0).inks(Inks { ink: t.ink3, new: t.blue, gone: t.ink3 }).margin(0.0, -4.5, 0.0, -4.5)).kid(if tall { line(what, size(13.0), t.ink2) } else { para(what, size(13.0), t.ink2).high(1.2).max_w(48.0) })
         };
-        let e = col().id(("steer", s.name())).even().round(R3).pads(11.0, if tall { 8.0 } else { 10.0 }, 10.0, if tall { 12.0 } else { 11.0 }).gap(7.0).fill(t.field).cursor(Cursor::Hand).click(change(move |a| a.set.steer = s)).kid(line(s.name(), bold(), t.ink)).kid(if tall { col().gap(5.0) } else { row().gap(8.0) }.kid(one(turn, say!("turn"))).kid(one(go, say!("move"))));
+        let e = col().id(("steer", s.name())).is(Is::Choice).state(on).even().round(R3).pads(11.0, if tall { 8.0 } else { 10.0 }, 10.0, if tall { 12.0 } else { 11.0 }).gap(7.0).fill(t.field).cursor(Cursor::Hand).click(change(move |a| a.set.steer = s)).kid(line(s.name(), bold(), t.ink)).kid(if tall { col().gap(5.0) } else { row().gap(8.0) }.kid(one(turn, say!("turn"))).kid(one(go, say!("move"))));
         if on { e.ring(2.0, t.blue) } else { e.ring(0.5, t.line).hover_ring(1.0, t.blue_line) }
     };
     let all = Steer::ALL;
@@ -271,6 +292,7 @@ fn about(v: &V<'_>) -> El {
         .kid(row_of(Said::same("cadmpeg"), Said::same("Apache 2.0"), say!("Takes the files of Fusion 360, SolidWorks, FreeCAD, IGES, Rhino, Parasolid and ACIS apart, and puts new ones together. It runs beside this program.")))
         .kid(row_of(Said::same("acadrust"), Said::same("MPL 2.0"), say!("Reads the drawings of AutoCAD. Its source is at crates.io.")))
         .kid(row_of(Said::same("winit, wgpu, harfrust, skrifa"), Said::same("MIT, Apache 2.0"), say!("Open the window, speak to the graphics card, and set the type.")))
+        .kid(row_of(Said::same("anvil-3dmouse, async-hid"), Said::same("MIT"), say!("Understand what 3D mice say, and listen to them without a driver.")))
         .kid(row_of(Said::same("Ubuntu Sans"), Said::same("Ubuntu Font Licence 1.0"), say!("The letters, by Canonical and Dalton Maag.")))
 }
 
@@ -283,9 +305,11 @@ fn all_tools(v: &V<'_>) -> Vec<El> {
         .id("filter").h(46.0).grow(1.0);
     let head = row().h(46.0).shrink(0.0).pad(18.0, 0.0).gap(12.0).kid(icon("search", 20.0).ink(t.ink2)).kid(find);
     let list: Vec<_> = GROUPS.iter().map(|g| (g, of_group(g, &a.filter))).filter(|g| !g.1.is_empty()).collect();
-    let put = spread(&list.iter().map(|g| g.1.len() + 2).collect::<Vec<_>>());
+    // as many columns as all tools need to be in sight, whatever is typed, so that the sheet keeps its width
+    let n = columns(&GROUPS.iter().map(|g| of_group(g, "").len() + 2).collect::<Vec<_>>(), a.size);
+    let put = spread(&list.iter().map(|g| g.1.len() + 2).collect::<Vec<_>>(), n);
     let first = meant(&a.filter).map(|q| q.id);
-    let cols = (0..4).map(|c| col().even().kids(list.iter().zip(&put).filter(|x| *x.1 == c).map(|((name, l), _)| {
+    let cols = (0..n).map(|c| col().even().kids(list.iter().zip(&put).filter(|x| *x.1 == c).map(|((name, l), _)| {
         col().pad(0.0, 6.0).kid(text(name, size(13.5).weight(500)).ink(t.ink3).margin(2.0, 0.0, 4.0, 8.0)).kids(l.iter().map(|q| {
             let id = q.id;
             let e = row().id(("all", id)).h(34.0).pad(8.0, 0.0).gap(9.0).round(R2).cursor(Cursor::Hand).press(t.press);
@@ -300,20 +324,28 @@ fn all_tools(v: &V<'_>) -> Vec<El> {
         }))
     })));
     let inside = if list.is_empty() { row().h(90.0).justify(Put::Center).kid(text(say!("No tool matches"), body()).ink(t.ink3)) } else { row().align(Put::Start).gap(8.0).kids(cols) };
-    let e = col().w(760.0).round(R3).floats(t).solid().clip().kid(head).kid(col().id("tools").scroll().shrink(1.0).line_top(t.line2).pads(8.0, 10.0, 14.0, 10.0).kid(inside));
+    let e = col().w(16.0 + COLUMN * n as f32).round(R3).floats(t).solid().clip().kid(head).kid(col().id("tools").scroll().shrink(1.0).line_top(t.line2).pads(8.0, 10.0, 14.0, 10.0).kid(inside));
     vec![cover, e.hang(To::Key(key(("tool", "all"))), Side::BelowEnd, 4.0)]
 }
 fn of_group(g: &Said, filter: &str) -> Vec<&'static crate::table::Tool> { TOOLS.iter().filter(|q| q.group == *g && fits(q, filter)).collect() }
 fn fits(q: &crate::table::Tool, s: &str) -> bool { s.trim().is_empty() || crate::find::of_tool(s, q) > 0.0 }
 /// The tool that fits best to what is typed.
 fn meant(s: &str) -> Option<&'static crate::table::Tool> { if s.trim().is_empty() { return None; } TOOLS.iter().map(|q| (crate::find::of_tool(s, q), q)).filter(|x| x.0 > 0.0).reduce(|a, b| if b.0 > a.0 { b } else { a }).map(|x| x.1) }
-/// Which of four columns each group stands in: in their order, and the longest column as short as it can be.
-fn spread(high: &[usize]) -> Vec<usize> {
+/// How wide a column of tools is, with the gap beside it.
+const COLUMN: f32 = 186.0;
+/// How many columns it takes until the longest one is in sight: four to seven, and no more than the window has room for.
+fn columns(high: &[usize], window: app_ui::geom::Pt) -> usize {
+    let room = (((window.x - 40.0) / COLUMN) as usize).clamp(4, 7);
+    let tall = |n: usize| { let mut s = vec![0usize; n]; for (c, h) in spread(high, n).into_iter().zip(high) { s[c] += h; } s.into_iter().max().unwrap_or(0) as f32 * 34.0 };
+    (4..room).find(|n| tall(*n) + 92.0 <= window.y).unwrap_or(room)
+}
+/// Which of so many columns each group stands in: in their order, and the longest column as short as it can be.
+fn spread(high: &[usize], columns: usize) -> Vec<usize> {
     let mut best = ((usize::MAX, usize::MAX), vec![]);
     // every way to go on to the next column before some of the groups
     for steps in 0u32..1 << high.len().saturating_sub(1).min(16) {
-        if steps.count_ones() > 3 { continue; }
-        let (mut at, mut sum, mut c) = (vec![], [0usize; 4], 0);
+        if steps.count_ones() as usize >= columns { continue; }
+        let (mut at, mut sum, mut c) = (vec![], vec![0usize; columns], 0);
         for (i, h) in high.iter().enumerate() {
             if i > 0 && steps >> (i - 1) & 1 == 1 { c += 1; }
             at.push(c);
@@ -389,14 +421,19 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_groups_fill_four_columns_in_their_order() {
+    fn the_groups_fill_the_columns_in_their_order() {
         // shape, ready shapes | holes, edges | copies, bodies | direct edits, helpers, look and check
-        assert_eq!(spread(&[7, 7, 3, 6, 4, 5, 3, 3, 4]), [0, 0, 1, 1, 2, 2, 3, 3, 3]);
-        assert_eq!(spread(&[3, 4]), [0, 1]);
-        assert!(spread(&[]).is_empty());
+        assert_eq!(spread(&[7, 7, 3, 6, 4, 5, 3, 3, 4], 4), [0, 0, 1, 1, 2, 2, 3, 3, 3]);
+        assert_eq!(spread(&[3, 4], 4), [0, 1]);
+        assert!(spread(&[], 4).is_empty());
         let now: Vec<usize> = GROUPS.iter().map(|g| of_group(g, "").len() + 2).collect();
-        let put = spread(&now);
-        assert!(put.windows(2).all(|w| w[1] == w[0] || w[1] == w[0] + 1) && put[0] == 0 && put.last() == Some(&3), "{put:?}");
+        for n in 4..8 {
+            let put = spread(&now, n);
+            assert!(put.windows(2).all(|w| w[1] == w[0] || w[1] == w[0] + 1) && put[0] == 0 && put.last() == Some(&(n - 1)), "{put:?}");
+        }
+        // a wide window shows all at once, a small one keeps four and scrolls
+        assert!(columns(&now, app_ui::geom::pt(1600.0, 940.0)) > 4);
+        assert_eq!((columns(&now, app_ui::geom::pt(800.0, 940.0)), columns(&[5, 5, 5, 5], app_ui::geom::pt(1600.0, 940.0))), (4, 4));
         // a word another program uses finds the tool
         assert!(GROUPS.iter().flat_map(|g| of_group(g, "fillet")).any(|q| q.id == "round"));
     }

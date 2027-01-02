@@ -21,7 +21,7 @@ impl App {
         self.sized();
     }
     pub fn add_assembly(&mut self, doc: Assembly) -> u32 {
-        let id = self.add_work(Part { pic: doc.pic.clone(), ..Part::new(&doc.name) });
+        let id = self.add_work(Part { pic: doc.pic.clone(), trial: doc.trial.clone(), ..Part::new(&doc.name) });
         if let Some(w) = self.works.last_mut() { w.asm = Some(Box::new(Asm::new(doc))); w.planes.clear(); }
         id
     }
@@ -41,7 +41,7 @@ impl App {
         let mut shown = std::collections::BTreeSet::new();
         for (id, mut d) in made.clone() {
             for c in d.comps.values_mut() { if let Of::Part(n) | Of::Assembly(n) = &mut c.of && let Some(to) = new.get(n) { *n = *to; shown.insert(*to); } }
-            if let Some(w) = self.works.iter_mut().find(|w| w.id == id) { w.part.pic = d.pic.clone(); w.asm = Some(Box::new(Asm::opened(d))); }
+            if let Some(w) = self.works.iter_mut().find(|w| w.id == id) { w.part.pic = d.pic.clone(); w.part.trial = d.trial.clone(); w.asm = Some(Box::new(Asm::opened(d))); }
         }
         // what they take from each other goes by the new numbers too
         for id in new.values() {
@@ -99,6 +99,8 @@ impl App {
         let mut l: Vec<Entry> = list.into_iter().map(|(id, name, _)| entry(Some(self.sign_of(id)), name, act(move |a| a.insert(id)))).collect();
         if !l.is_empty() { l.push(divider()); }
         l.push(entry(Some("norm"), say!("A standard part"), act(|a| a.open_norms())).hint(say!("Screws, bearings, profiles")));
+        l.push(entry(Some("machine"), say!("A shaft, bearing, bolt or spring"), act(move |a| super::machines_view::menu(a, to))).hint(say!("As strong as it has to be")));
+        l.push(entry(Some("gear"), say!("Gears"), act(|a| a.open_gears(None))).hint(say!("A pair, a planetary set, a worm")));
         l.push(entry(Some("plus"), say!("A new part"), act(|a| a.insert_new())).hint(say!("Made for this assembly")));
         for (name, p) in self.case_boards() { l.push(entry(Some("board"), Said::name(name), act(move |a| a.bring_circuit(p.clone()))).hint(say!("The board of the case"))); }
         l.push(entry(Some("board"), say!("A circuit board"), act(|a| a.ask_board(|a, p| a.bring_circuit(p)))).hint(say!("KiCad, with all its parts")));

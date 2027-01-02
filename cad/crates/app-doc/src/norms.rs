@@ -5,6 +5,7 @@
 //! rings DIN 471 and 472, keys DIN 6885 A, inserts of the series that CNC Kitchen and Ruthex share, ball bearings ISO 15, linear bearings
 //! of the LM series, beams EN 10365, angles EN 10056; in inches on 31 December 2026: screws ASME B18.3, nuts B18.2.2 and B18.6.3, washers B18.21.1 type A narrow. The insides of a bearing and of a slot profile differ from maker to maker: they are
 //! drawn as they usually are, only what other parts touch is exact.
+use app_bear::bearing::{Kind, Rolling};
 use ecad_say::{Said, code, say, word};
 use crate::names::Body;
 use crate::part::Part;
@@ -54,11 +55,11 @@ pub struct Family {
     kin: Kin,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum Kin { Cap, Button, Sunk, Hex, Set, Nut, Thin, Lock, Square, Insert, Washer, Wide, OnShaft, InBore, Pin, Key, Spacer, Rod, CapIn, SunkIn, NutIn, WasherIn, Ball, Linear, Slots, Box, Tube, Round, Flat, Angle, Ipe, Hea }
+enum Kin { Cap, Button, Sunk, Hex, Set, Nut, Thin, Lock, Square, Insert, Washer, Wide, OnShaft, InBore, Pin, Key, Spacer, Rod, CapIn, SunkIn, NutIn, WasherIn, Ball, Angular, Roller, Taper, Thrust, Linear, Slots, Box, Tube, Round, Flat, Angle, Ipe, Hea }
 
 const fn fam(kin: Kin, group: Group, (id, name, norm): (&'static str, &'static str, &'static str), (material, usual): (&'static str, &'static str), words: &'static str) -> Family { Family { id, name, norm, group, words, material, usual, kin } }
 #[rustfmt::skip]
-pub const FAMILIES: [Family; 32] = [
+pub const FAMILIES: [Family; 36] = [
     fam(Kin::Cap, Group::Screws, ("iso4762", word!("Cap screw"), "ISO 4762"), ("steel", "M5"), code("bolt socket head hex allen din 912 shcs machine")),
     fam(Kin::Button, Group::Screws, ("iso7380", word!("Button head screw"), "ISO 7380-1"), ("steel", "M5"), code("bolt round dome pan low bhcs allen machine")),
     fam(Kin::Sunk, Group::Screws, ("iso10642", word!("Flat head screw"), "ISO 10642"), ("steel", "M5"), code("bolt countersunk sunk flush din 7991 fhcs allen machine")),
@@ -82,6 +83,10 @@ pub const FAMILIES: [Family; 32] = [
     fam(Kin::Key, Group::Pins, ("din6885", word!("Shaft key"), "DIN 6885 A"), ("c45", "5 × 5"), code("parallel feather keyway")),
     fam(Kin::Spacer, Group::Pins, ("spacer", word!("Hex spacer"), ""), ("brass", "M3"), code("standoff stand-off distance bolt board pcb")),
     fam(Kin::Ball, Group::Bearings, ("ball", word!("Ball bearing"), "ISO 15"), ("steel", "608"), code("deep groove 2rs zz 2z radial roller skate")),
+    fam(Kin::Angular, Group::Bearings, ("angular", word!("Angular contact bearing"), "ISO 15, 40°"), ("steel", "7204B"), code("ball slanted thrust axial spindle")),
+    fam(Kin::Roller, Group::Bearings, ("roller", word!("Cylindrical roller bearing"), "ISO 15, NU"), ("steel", "NU205E"), code("needle radial heavy nu")),
+    fam(Kin::Taper, Group::Bearings, ("taper", word!("Tapered roller bearing"), "ISO 355"), ("steel", "30205"), code("cone cup wheel axial timken conical")),
+    fam(Kin::Thrust, Group::Bearings, ("thrust", word!("Thrust ball bearing"), "ISO 104"), ("steel", "51105"), code("axial flat washer turntable")),
     fam(Kin::Linear, Group::Bearings, ("linear", word!("Linear bearing"), ""), ("steel", "LM8UU"), code("ball bushing slide rod lm8uu")),
     fam(Kin::Slots, Group::Profiles, ("slots", word!("Slot profile"), ""), ("al6061", "20 × 20"), code("aluminium aluminum extrusion t-slot tslot v-slot 2020 2040 3030 4040 4080 80/20 item bosch frame")),
     fam(Kin::Box, Group::Profiles, ("box", word!("Square tube"), ""), ("s235", "40 × 40 × 3"), code("rectangular hollow section shs rhs box pipe")),
@@ -117,6 +122,10 @@ pub enum Make {
     Pin { d: f64, c: f64 },
     Key { b: f64, h: f64 },
     Ball { d: f64, w: f64, b: f64 },
+    Angular { d: f64, w: f64, b: f64 },
+    Roller { d: f64, w: f64, b: f64 },
+    Taper { d: f64, w: f64, b: f64 },
+    Thrust { d: f64, w: f64, b: f64 },
     Linear { d: f64, w: f64, l: f64 },
     /// `n` squares of `m` next to each other. A slot is open by `slot`, `inner` wide behind its lips, and `deep`. `cell` is the hollow in each corner.
     Slots { m: f64, n: u32, slot: f64, lip: f64, inner: f64, deep: f64, bore: f64, cell: f64 },
@@ -214,13 +223,14 @@ pub enum Long {
     Cut,
 }
 
+fn rolling(k: Kind) -> impl Iterator<Item = &'static Rolling> { app_bear::catalog::ALL.iter().filter(move |b| b.kind == k) }
 impl Family {
     pub fn sizes(&self) -> Vec<&'static str> {
         fn of<const N: usize>(l: &[Row<N>]) -> Vec<&'static str> { l.iter().map(|r| r.0).collect() }
         match self.kin {
             Kin::Cap | Kin::Nut => NAMES.to_vec(), Kin::CapIn | Kin::NutIn => INCHES.iter().map(|s| s.name).collect(), Kin::SunkIn => INCHES[..2 * SUNK_IN.len()].iter().map(|s| s.name).collect(), Kin::WasherIn => of(&WASHER_IN), Kin::Rod => NAMES[1..].to_vec(),
             Kin::Button => of(&BUTTON), Kin::Sunk => of(&SUNK), Kin::Hex => of(&HEX), Kin::Set => of(&SET), Kin::Thin => of(&THIN), Kin::Lock => of(&LOCK), Kin::Square => of(&SQUARE), Kin::Insert => of(&INSERT), Kin::Spacer => of(&SPACER),
-            Kin::Washer => of(&WASHER), Kin::Wide => of(&WIDE), Kin::OnShaft => of(&ON_SHAFT), Kin::InBore => of(&IN_BORE), Kin::Pin => of(&PIN), Kin::Key => of(&KEY), Kin::Ball => of(&BALL), Kin::Linear => of(&LINEAR),
+            Kin::Washer => of(&WASHER), Kin::Wide => of(&WIDE), Kin::OnShaft => of(&ON_SHAFT), Kin::InBore => of(&IN_BORE), Kin::Pin => of(&PIN), Kin::Key => of(&KEY), Kin::Ball => BALL.iter().map(|r| r.0).chain(rolling(Kind::Deep).filter(|b| !BALL.iter().any(|r| r.0 == b.name)).map(|b| b.name)).collect(), Kin::Angular | Kin::Roller | Kin::Taper | Kin::Thrust => self.rolls().into_iter().flat_map(rolling).map(|b| b.name).collect(), Kin::Linear => of(&LINEAR),
             Kin::Slots => of(&SLOTS), Kin::Box => of(&BOX), Kin::Tube => of(&TUBE), Kin::Round => of(&ROUND), Kin::Flat => of(&FLAT), Kin::Angle => of(&ANGLE), Kin::Ipe => of(&IPE), Kin::Hea => of(&HEA),
         }
     }
@@ -250,7 +260,12 @@ impl Family {
             Kin::InBore => { let [g, h, a, b, eye] = at(&IN_BORE, size)?; Make::Ring { inner: true, g, h, a, b, eye } }
             Kin::Pin => { let [d, c] = at(&PIN, size)?; Make::Pin { d, c } }
             Kin::Key => { let [b, h] = at(&KEY, size)?; Make::Key { b, h } }
-            Kin::Ball => { let [d, w, b] = at(&BALL, size)?; Make::Ball { d, w, b } }
+            Kin::Ball => { let [d, w, b] = at(&BALL, size).or_else(|| rolling(Kind::Deep).find(|b| b.name == size).map(|b| [b.bore, b.outer, b.wide]))?; Make::Ball { d, w, b } }
+            Kin::Angular | Kin::Roller | Kin::Taper | Kin::Thrust => {
+                let r = rolling(self.rolls()?).find(|b| b.name == size)?;
+                let (d, w, b) = (r.bore, r.outer, r.wide);
+                match self.kin { Kin::Angular => Make::Angular { d, w, b }, Kin::Roller => Make::Roller { d, w, b }, Kin::Taper => Make::Taper { d, w, b }, _ => Make::Thrust { d, w, b } }
+            }
             Kin::Linear => { let [d, w, l] = at(&LINEAR, size)?; Make::Linear { d, w, l } }
             Kin::Slots => { let [m, n, slot, lip, inner, deep, bore, cell] = at(&SLOTS, size)?; Make::Slots { m, n: n as u32, slot, lip, inner, deep, bore, cell } }
             Kin::Box => { let [w, h, t] = at(&BOX, size)?; Make::Box { w, h, t } }
@@ -310,6 +325,8 @@ impl Family {
     /// Whether its thread can be cut for real.
     pub fn winds(&self) -> bool { self.make(self.usual).is_some_and(|m| m.thread().is_some()) }
     pub fn is_ball(&self) -> bool { self.kin == Kin::Ball }
+    /// Which kind of rolling bearing it is.
+    pub fn rolls(&self) -> Option<Kind> { match self.kin { Kin::Ball => Some(Kind::Deep), Kin::Angular => Some(Kind::Slanted), Kin::Roller => Some(Kind::Roller), Kin::Taper => Some(Kind::Taper), Kin::Thrust => Some(Kind::Thrust), _ => None } }
 }
 
 impl Norm {
@@ -317,6 +334,10 @@ impl Norm {
     pub fn new(f: &Family) -> Self { Self { of: f.id.into(), size: f.usual.into(), len: Num::from(f.usual_length(f.usual)), ..Self::default() } }
     pub fn family(&self) -> Option<&'static Family> { family(&self.of) }
     pub fn make(&self) -> Option<Make> { self.family()?.make(&self.size) }
+    /// What the catalogue says about it, if it is a rolling bearing.
+    pub fn rolling(&self) -> Option<&'static Rolling> { let k = self.family()?.rolls()?; app_bear::bearing::find(&self.size).filter(|b| b.kind == k) }
+    /// A bearing that programs before file version 76 did not have.
+    pub(crate) fn rolls_new(&self) -> bool { self.family().and_then(Family::rolls).is_some_and(|k| k != Kind::Deep || !BALL.iter().any(|r| r.0 == self.size)) }
     /// What it is without its norm: `Cap screw M5 × 20`.
     pub fn short(&self, len: Option<f64>) -> Said {
         let Some(f) = self.family() else { return say!("Standard part") };
@@ -328,7 +349,7 @@ impl Norm {
     /// Its pieces that are not its main one: what they are called, and of what they are.
     fn piece(&self, piece: u32) -> Option<(&'static str, &'static str)> {
         if piece == 0 { return None; }
-        match self.make()? { Make::Lock { .. } => Some((word!("Nylon ring"), "pa6")), Make::Linear { .. } => Some((word!("Cage"), "pom")), Make::Ball { .. } => Some((if piece == 1 { word!("Inner ring") } else { word!("Ball") }, "steel")), _ => None }
+        match self.make()? { Make::Lock { .. } => Some((word!("Nylon ring"), "pa6")), Make::Linear { .. } => Some((word!("Cage"), "pom")), Make::Ball { .. } | Make::Angular { .. } => Some((if piece == 1 { word!("Inner ring") } else { word!("Ball") }, "steel")), Make::Roller { .. } | Make::Taper { .. } => Some((if piece == 1 { word!("Inner ring") } else { word!("Roller") }, "steel")), Make::Thrust { .. } => Some((if piece == 1 { word!("Washer of the housing") } else { word!("Ball") }, "steel")), _ => None }
     }
     /// What a body of it is called.
     pub fn name(&self, piece: u32, len: Option<f64>) -> Said { match self.piece(piece) { Some(p) => Said::known(p.0), None => self.short(len) } }

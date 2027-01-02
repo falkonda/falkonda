@@ -1,6 +1,6 @@
 //! The frame of a sheet, its title block, the list of parts and the table of fits.
 
-use ecad_say::{word};
+use ecad_say::word;
 use crate::drawing::{Dash, Draw, Item, Layer, Tag, Text};
 use crate::fits::General;
 use crate::letters::text_width;
@@ -20,6 +20,11 @@ const W: f64 = 180.0;
 const H: f64 = 43.0;
 /// How high a row of a table is.
 pub(crate) const ROW: f64 = 7.0;
+
+impl crate::sheet::Title {
+    /// What was written into a field, if one can write into it.
+    pub fn field_mut(&mut self, c: Cell) -> Option<&mut String> { Some(match c { Cell::Title => &mut self.title, Cell::Number => &mut self.number, Cell::Revision => &mut self.revision, Cell::Material => &mut self.material, Cell::Mass => &mut self.mass, Cell::By => &mut self.by, Cell::Date => &mut self.date, Cell::Tolerances => &mut self.tolerances, Cell::Surfaces => &mut self.surfaces, Cell::Edges => &mut self.edges, Cell::Scale | Cell::Page | Cell::Angle => return None }) }
+}
 
 impl Cell {
     pub const ALL: [Cell; 13] = [Cell::Title, Cell::Number, Cell::Revision, Cell::Material, Cell::Mass, Cell::Scale, Cell::By, Cell::Date, Cell::Tolerances, Cell::Surfaces, Cell::Edges, Cell::Page, Cell::Angle];
@@ -289,7 +294,7 @@ impl Sheet {
     }
 
     /// What is the same on every sheet of a drawing: the title block and its frame, the unit, the angle and the changes.
-    pub fn like(&mut self, o: &Sheet) { (self.title, self.template, self.general, self.third, self.changes, self.unit, self.both, self.places) = (o.title.clone(), o.template.clone(), o.general, o.third, o.changes.clone(), o.unit, o.both, o.places); }
+    pub fn like(&mut self, o: &Sheet) { (self.title, self.template, self.rules, self.general, self.third, self.changes, self.unit, self.both, self.places) = (o.title.clone(), o.template.clone(), o.rules.clone(), o.general, o.third, o.changes.clone(), o.unit, o.both, o.places); }
     /// A length as this sheet writes it, with the decimals of a size if it is one. Without its unit.
     pub fn length(&self, of: Option<&Size>, mm: f64) -> String { of.map_or(self.style(), |q| self.style_of(q)).len(mm) }
     /// What a tolerance allows, with as many decimals as it needs and with its unit.

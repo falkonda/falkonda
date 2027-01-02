@@ -26,8 +26,8 @@ const GROUPS: [&str; 4] = [START, word!("Circuit boards"), PARTS, LOOK_UP];
 macro_rules! page { ($name:literal, $group:expr) => { Page { id: concat!("parts/", $name), group: $group, text: include_str!(concat!("../../../docs/guide/", $name)) } } }
 pub const OWN: &[Page] = &[
     page!("first-part.md", START), page!("workflow.md", START), page!("case.md", START),
-    page!("sketches.md", PARTS), page!("tools.md", PARTS), page!("solids.md", PARTS), page!("edges.md", PARTS), page!("copies.md", PARTS), page!("curves.md", PARTS), page!("forms.md", PARTS), page!("surfaces.md", PARTS), page!("look-and-check.md", PARTS), page!("sheet-metal.md", PARTS), page!("meshes.md", PARTS), page!("frames.md", PARTS), page!("printing.md", PARTS), page!("milling.md", PARTS), page!("can-it-be-made.md", PARTS), page!("cutting-sheets.md", PARTS), page!("assemblies.md", PARTS), page!("numbers-and-variants.md", PARTS), page!("partscript.md", PARTS), page!("strength-and-heat.md", PARTS), page!("drawings.md", PARTS), page!("pictures-and-videos.md", PARTS), page!("videos-from-a-script.md", PARTS), page!("files.md", PARTS), page!("showing.md", PARTS),
-    page!("keys.md", LOOK_UP), page!("settings.md", LOOK_UP), page!("trouble.md", LOOK_UP),
+    page!("sketches.md", PARTS), page!("tools.md", PARTS), page!("solids.md", PARTS), page!("edges.md", PARTS), page!("copies.md", PARTS), page!("curves.md", PARTS), page!("forms.md", PARTS), page!("surfaces.md", PARTS), page!("look-and-check.md", PARTS), page!("sheet-metal.md", PARTS), page!("plastic-parts.md", PARTS), page!("meshes.md", PARTS), page!("frames.md", PARTS), page!("wood.md", PARTS), page!("printing.md", PARTS), page!("milling.md", PARTS), page!("can-it-be-made.md", PARTS), page!("compare.md", PARTS), page!("cutting-sheets.md", PARTS), page!("patterns.md", PARTS), page!("moulds.md", PARTS), page!("assemblies.md", PARTS), page!("gears.md", PARTS), page!("robots.md", PARTS), page!("numbers-and-variants.md", PARTS), page!("partscript.md", PARTS), page!("strength-and-heat.md", PARTS), page!("air-and-water.md", PARTS), page!("machine-parts.md", PARTS), page!("drawings.md", PARTS), page!("pictures-and-videos.md", PARTS), page!("videos-from-a-script.md", PARTS), page!("files.md", PARTS), page!("showing.md", PARTS),
+    page!("keys.md", LOOK_UP), page!("without-a-mouse.md", LOOK_UP), page!("settings.md", LOOK_UP), page!("3d-mouse-and-touch.md", LOOK_UP), page!("trouble.md", LOOK_UP),
 ];
 
 /// Which one is open, and those before it.
@@ -110,6 +110,7 @@ fn leads<'a>(all: &[Page], from: &str, to: &'a str) -> Option<To<'a>> {
 /// The page that explains this tool: where its row in the list of all tools leads.
 fn page_of(tool: &str) -> &'static str {
     if crate::table::of_frames(tool) { return "parts/frames.md"; }
+    if crate::table::of_wood(tool) { return "parts/wood.md"; }
     let Some(tool) = crate::table::TOOLS.iter().find(|q| q.id == tool).map(|q| q.name.clone()) else { return "parts/tools.md" };
     let Some(list) = OWN.iter().find(|p| p.id == "parts/tools.md") else { return "parts/tools.md" };
     let row = list.text.lines().find(|l| l.starts_with(&format!("| **{}** |", tool.english())));
@@ -124,11 +125,11 @@ impl App {
         GROUPS.iter().flat_map(|g| l.iter().filter(move |p| p.group == *g).copied()).collect()
     }
     /// Those of the half that shows, and what is about the window itself. A link in one of them may still lead to one of the other half.
-    pub fn guides_here(&self) -> Vec<Page> { self.guides().into_iter().filter(|p| ["parts/settings.md", "parts/trouble.md"].contains(&p.id) || !(p.id.starts_with("parts/") && !self.has_parts() || p.id.starts_with("boards/") && !self.has_boards())).collect() }
+    pub fn guides_here(&self) -> Vec<Page> { self.guides().into_iter().filter(|p| ["parts/settings.md", "parts/3d-mouse-and-touch.md", "parts/trouble.md"].contains(&p.id) || !(p.id.starts_with("parts/") && !self.has_parts() || p.id.starts_with("boards/") && !self.has_boards())).collect() }
     /// The guide for what is being done just now.
     pub fn open_manual(&mut self) {
-        let id = if self.shaping().is_some() { "parts/forms.md" } else if self.laid().is_some() || self.tool().is_some_and(|t| t.id == "plate" || crate::table::of_metal(t.id)) { "parts/sheet-metal.md" } else if self.nests().is_some() { "parts/cutting-sheets.md" } else if self.cuts.is_some() || self.tool().is_some_and(|t| crate::table::of_frames(t.id)) { "parts/frames.md" } else if self.prints().is_some() { "parts/printing.md" } else if self.mills().is_some() { "parts/milling.md" } else if self.test().is_some() { "parts/strength-and-heat.md" } else if self.makes().is_some() { "parts/can-it-be-made.md" } else if self.paper.is_some() { "parts/drawings.md" } else if self.page().is_some() { "parts/pictures-and-videos.md" } else if self.guests.here().is_some() { "boards/first-board.md" } else if self.session().is_some() { "parts/sketches.md" }
-            else if self.tool().is_some_and(|t| t.id == "case") { "parts/case.md" } else if let Some(t) = self.tool() { page_of(t.id) } else if self.asm().is_some() { "parts/assemblies.md" } else if self.as_script() { "parts/partscript.md" } else if self.here.is_some() { "parts/first-part.md" } else { "README.md" };
+        let id = if self.shaping().is_some() { "parts/forms.md" } else if self.laid().is_some() || self.tool().is_some_and(|t| t.id == "plate" || crate::table::of_metal(t.id)) { "parts/sheet-metal.md" } else if self.differs().is_some() { "parts/compare.md" } else if self.nests().is_some() { "parts/cutting-sheets.md" } else if self.cuts.is_some() || self.tool().is_some_and(|t| crate::table::of_frames(t.id)) { "parts/frames.md" } else if self.prints().is_some() { "parts/printing.md" } else if self.mills().is_some() { "parts/milling.md" } else if let Some(t) = self.trial_doc() { if t.asks == app_doc::trial::Asks::Flow { "parts/air-and-water.md" } else { "parts/strength-and-heat.md" } } else if self.cloths().is_some() { "parts/patterns.md" } else if self.makes().is_some() { "parts/can-it-be-made.md" } else if self.paper.is_some() { "parts/drawings.md" } else if self.page().is_some() { "parts/pictures-and-videos.md" } else if self.guests.here().is_some() { "boards/first-board.md" } else if self.session().is_some() { "parts/sketches.md" }
+            else if self.tool().is_some_and(|t| t.id == "case") { "parts/case.md" } else if self.tool().is_some_and(|t| t.id == "mould") { "parts/moulds.md" } else if let Some(t) = self.tool() { page_of(t.id) } else if self.asm().is_some_and(|a| a.mach.page.is_some()) { "parts/machine-parts.md" } else if self.asm().is_some() { "parts/assemblies.md" } else if self.as_script() { "parts/partscript.md" } else if self.here.is_some() { "parts/first-part.md" } else { "README.md" };
         self.open_guide(id);
     }
     /// Without one of this name the first of the list opens.
@@ -258,6 +259,8 @@ mod tests {
         read(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut code);
         // the names of numbers stand with the steps
         read(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../app-doc/src"), &mut code);
+        // what a hook does is worked out and named by the engine, and the test prints by what makes them
+        for c in ["app-engine", "app-print"] { read(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join(c).join("src"), &mut code); }
         let own = |s: &str| code.contains(&format!("\"{s}")) || code.contains(&format!("{s}\"")) || app_picture::looks::KINDS.iter().any(|k| k.name == s);
         let mut lost = vec![];
         for p in OWN {

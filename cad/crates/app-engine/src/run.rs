@@ -3,18 +3,27 @@
 pub mod beside;
 pub mod bridge;
 pub mod frame;
+pub(crate) mod wood;
 mod case;
 mod circuit;
 mod clay;
 mod rib;
 pub mod curve;
+pub mod flex;
 mod formula;
 mod helper;
+pub mod machine;
 pub mod metal;
+mod gear;
+pub(crate) mod mould;
 mod net;
 mod norm;
+pub mod plastic;
 pub mod project;
 mod meet;
+mod convert;
+mod morph;
+mod stamp;
 mod meshes;
 mod score;
 mod surface;
@@ -74,12 +83,18 @@ pub struct Run<'a> {
     /// The bodies that are bars of a frame, and the plates that belong to them.
     pub(crate) bars: BTreeMap<Name, Arc<crate::bars::Bar>>,
     pub(crate) plates: BTreeMap<Name, frame::Plate>,
+    /// The bodies that are boards of wood, and what is bought for each step that joins some.
+    pub(crate) boards: BTreeMap<Name, Arc<app_wood::Board>>,
+    pub(crate) fits: BTreeMap<u32, ((u32, u32), Vec<app_wood::Fit>)>,
     tools: BTreeMap<u32, Vec<Tool>>,
     /// Where holes begin, between them where a step has several.
     mouths: BTreeMap<u32, Vec3>,
     knows: HashMap<u32, Arc<Knows>>,
     /// What holds for the bodies that are sheets.
     pub(crate) metals: BTreeMap<Name, crate::metal::Metal>,
+    /// Where hooks stand.
+    pub(crate) hooks: Vec<plastic::Stood>,
+    pub(crate) moulds: BTreeMap<u32, Arc<mould::Molded>>,
     remarks: Mutex<Vec<Fault>>,
     found: Mutex<Vec<Found>>,
     pub(crate) did: Did,
@@ -103,7 +118,7 @@ pub(crate) fn amount(b: &Body) -> KResult<f64> { let m = b.mass()?; Ok(if b.shee
 
 impl<'a> Run<'a> {
     pub fn new(eng: &'a Engine, part: &'a Part, how: &'a Order) -> Self {
-        Self { eng, part, how, v: part.values(), bodies: vec![], near: BTreeMap::new(), flats: BTreeMap::new(), planes: BTreeMap::new(), axles: BTreeMap::new(), dots: BTreeMap::new(), trails: BTreeMap::new(), mouths: BTreeMap::new(), ways: BTreeMap::new(), nets: BTreeMap::new(), bars: BTreeMap::new(), plates: BTreeMap::new(), tools: BTreeMap::new(), knows: HashMap::new(), metals: BTreeMap::new(), remarks: Mutex::default(), found: Mutex::default(), did: Did::default(), only_kept: false, only_tools: false }
+        Self { eng, part, how, v: part.values(), bodies: vec![], near: BTreeMap::new(), flats: BTreeMap::new(), planes: BTreeMap::new(), axles: BTreeMap::new(), dots: BTreeMap::new(), trails: BTreeMap::new(), mouths: BTreeMap::new(), ways: BTreeMap::new(), nets: BTreeMap::new(), bars: BTreeMap::new(), plates: BTreeMap::new(), boards: BTreeMap::new(), fits: BTreeMap::new(), tools: BTreeMap::new(), knows: HashMap::new(), metals: BTreeMap::new(), hooks: vec![], moulds: BTreeMap::new(), remarks: Mutex::default(), found: Mutex::default(), did: Did::default(), only_kept: false, only_tools: false }
     }
 
     /// `None` when it was stopped.
@@ -118,9 +133,9 @@ impl<'a> Run<'a> {
                 self.how.at.store(s.id, Ordering::Relaxed);
                 self.only_kept = self.how.quick && self.how.hand != s.id && matches!(s.does, Does::Round(_) | Does::Chamfer(_) | Does::Thread(_) | Does::Letters(_));
                 let before = self.bodies.clone();
-                let framed = (self.bars.clone(), self.plates.clone());
+                let framed = (self.bars.clone(), self.plates.clone(), self.boards.clone());
                 let is = self.step(s);
-                if is.is_err() { (self.bars, self.plates) = framed; }
+                if is.is_err() { (self.bars, self.plates, self.boards) = framed; }
                 match is {
                     Ok(()) => Is::Fine,
                     Err(Stop::Cancelled) => return None,
@@ -134,7 +149,7 @@ impl<'a> Run<'a> {
             steps.push(Done { id: s.id, is, ms: t.elapsed().as_secs_f64() * 1e3, remarks, bodies: self.bodies.clone(), found, did: std::mem::take(&mut self.did) });
         }
         self.how.at.store(0, Ordering::Relaxed);
-        Some(Built { steps, bodies: self.bodies, near: self.near, flats: self.flats, planes: self.planes, axles: self.axles, dots: self.dots, trails: self.trails, tools: self.tools, metals: self.metals, bars: self.bars, plates: self.plates, values: self.v, ms: start.elapsed().as_secs_f64() * 1e3 })
+        Some(Built { steps, bodies: self.bodies, near: self.near, flats: self.flats, planes: self.planes, axles: self.axles, dots: self.dots, trails: self.trails, tools: self.tools, metals: self.metals, moulds: self.moulds, bars: self.bars, plates: self.plates, boards: self.boards, fits: self.fits, values: self.v, ms: start.elapsed().as_secs_f64() * 1e3 })
     }
 
     // ---- small helpers ----
@@ -162,17 +177,19 @@ impl<'a> Run<'a> {
     pub(crate) fn know(&mut self, f: u32, k: Knows) { self.knows.insert(f, Arc::new(k)); }
 
     /// Work of the kernel, unless it was done before.
-    pub(crate) fn op(&self, key: Key, f: u32, work: impl FnOnce(&Ctx) -> KResult<Vec<Body>>) -> Do<Vec<Made>> {
+    pub(crate) fn op(&self, key: Key, f: u32, work: impl FnOnce(&Ctx) -> KResult<Vec<Body>>) -> Do<Vec<Made>> { Ok(self.near(key, f, |cx| Ok((work(cx)?, None)))?.0) }
+    /// The same, and how far it is from the exact form at most, if it is not that.
+    pub(crate) fn near(&self, key: Key, f: u32, work: impl FnOnce(&Ctx) -> KResult<(Vec<Body>, Option<f64>)>) -> Do<(Vec<Made>, Option<f64>)> {
         if self.how.cancel.is_cancelled() { return Err(Stop::Cancelled); }
         if self.only_kept && !self.eng.store.has(key) { return Err(Stop::New); }
         let got = self.eng.store.made(key, || {
             let cx = Ctx::new(f, self.how.cancel.clone()).briefly(self.how.brief);
             // whatever it says: what was given up did not fail
-            let bodies = work(&cx).map_err(|e| if self.how.cancel.is_cancelled() { kern_script::KernelError::cancelled() } else { e })?;
-            Ok(Got { bodies, remarks: cx.remarks(), nos: None })
+            let (bodies, off) = work(&cx).map_err(|e| if self.how.cancel.is_cancelled() { kern_script::KernelError::cancelled() } else { e })?;
+            Ok(Got { bodies, remarks: cx.remarks(), nos: None, off })
         })?;
         for (r, _) in &got.remarks { self.remark(Fault::new(LOST.iter().find_map(|l| Some((l.0, r.strip_suffix(l.1)?.trim().parse::<usize>().ok()?))).map_or_else(|| Said::known(sentence(r)), |(whole, n)| if whole { say!("{n} of the shapes in the STEP file cannot be read and is missing|{n} of the shapes in the STEP file cannot be read and are missing") } else { say!("{n} of the shapes in the STEP file is shown without some faces|{n} of the shapes in the STEP file are shown without some faces") }))); }
-        Ok(got.bodies.into_iter().enumerate().map(|(i, body)| Made { body, key: Mix::new("of").key(key).int(number(i)).done() }).collect())
+        Ok((got.bodies.into_iter().enumerate().map(|(i, body)| Made { body, key: Mix::new("of").key(key).int(number(i)).done() }).collect(), got.off))
     }
     pub(crate) fn one(&self, key: Key, f: u32, work: impl FnOnce(&Ctx) -> KResult<Body>) -> Do<Made> {
         self.op(key, f, |cx| work(cx).map(|b| vec![b]))?.into_iter().next().ok_or_else(|| Fault::new(say!("Nothing solid comes out of it. Try other numbers")).into())
@@ -181,7 +198,7 @@ impl<'a> Run<'a> {
         let faces = self.eng.store.named(m.key, || Ok(lies(&m.body)?.iter().map(|l| {
             let f = l.from.first().copied().unwrap_or(0);
             let (step, copy) = self.eng.name(f);
-            Face { step, copy, side: self.knows.get(&f).map_or(app_doc::Side::Piece(0), |k| k.side(l)), near: pos(crate::knows::middle(l)) }
+            Face { step, copy, comp: 0, side: self.knows.get(&f).map_or(app_doc::Side::Piece(0), |k| k.side(l)), near: pos(crate::knows::middle(l)) }
         }).collect()))?;
         Ok(Solid { id, body: m.body, key: m.key, faces })
     }
@@ -267,16 +284,29 @@ impl<'a> Run<'a> {
             Does::Move(m) => self.shift(s, m),
             Does::File(q) => self.file(s, q),
             Does::Meshed(q) => self.meshed(s, q),
+            Does::Flex(q) => self.flexed(s, q),
             Does::Case(c) => self.case(s, c),
             Does::Circuit(q) => self.circuit(s, q),
             Does::Norm(q) => self.norm(s, q),
+            Does::Shaft(q) => self.bar_turned(s, q),
+            Does::Spring(q) => self.coil_wound(s, q),
+            Does::Gear(q) => self.gear(s, q),
+            Does::Mould(q) => self.mould(s, q),
             Does::Plate(q) => self.plate(s, q),
             Does::Flange(q) => self.flange(s, q),
             Does::Hem(q) => self.hem(s, q),
             Does::Fold(q) => self.fold(s, q),
+            Does::Convert(q) => self.convert(s, q),
+            Does::Stamp(q) => self.stamp(s, q),
+            Does::Morph(q) => self.morph(s, q),
+            Does::Plastic(q) => self.plastic(s, q),
             Does::Frame(q) => self.frame_of(s, q),
             Does::Cap(q) => self.cap(s, q),
             Does::Gusset(q) => self.gusset(s, q),
+            Does::Cabinet(q) => self.cabinet(s, q),
+            Does::Chest(q) => self.chest(s, q),
+            Does::Joinery(q) => self.joinery(s, q),
+            Does::Banding(q) => self.banding(s, q),
         }
     }
 
@@ -675,10 +705,10 @@ impl<'a> Run<'a> {
             extra.extend(out);
         }
         // a bar that became one with another body is still cut and bought, one that is gone is not
-        if !self.bars.is_empty() || !self.plates.is_empty() {
+        if !self.bars.is_empty() || !self.plates.is_empty() || !self.boards.is_empty() {
             let used_up = matches!(self.part.step(id).map(|s| &s.does), Some(Does::Combine(c)) if matches!(c.result, Blend::Cut | Blend::Common));
             let now: BTreeSet<u32> = if used_up { BTreeSet::new() } else { self.bodies.iter().enumerate().filter(|(i, _)| !gone.contains(i)).flat_map(|(_, b)| features(&b.body)).collect() };
-            for i in &gone { let b = &self.bodies[*i]; if !features(&b.body).iter().any(|f| now.contains(f)) { let id = b.id; self.bars.remove(&id); self.plates.remove(&id); } }
+            for i in &gone { let b = &self.bodies[*i]; if !features(&b.body).iter().any(|f| now.contains(f)) { let id = b.id; self.bars.remove(&id); self.plates.remove(&id); self.boards.remove(&id); } }
         }
         let mut n = self.bodies.iter().filter(|b| b.id.step == id).map(|b| b.id.piece + 1).max().unwrap_or(0);
         for m in extra {
@@ -686,7 +716,7 @@ impl<'a> Run<'a> {
             let framed = self.framed_from(&m.body);
             let b = self.solid(Name { step: id, piece: n }, m)?;
             if let Some(q) = rule { self.metals.insert(b.id, q); }
-            if let Some(q) = framed { if let Some(b_) = q.0 { self.bars.insert(b.id, b_); } if let Some(p) = q.1 { self.plates.insert(b.id, p); } }
+            if let Some(q) = framed { if let Some(b_) = q.0 { self.bars.insert(b.id, b_); } if let Some(p) = q.1 { self.plates.insert(b.id, p); } if let Some(w) = q.2 { self.boards.insert(b.id, w); } }
             self.bodies.push(b);
             n += 1;
         }
@@ -697,12 +727,12 @@ impl<'a> Run<'a> {
 
     /// The bar or the plate of a frame that a new body is a copy of.
     #[allow(clippy::type_complexity)]
-    fn framed_from(&self, b: &Body) -> Option<(Option<Arc<crate::bars::Bar>>, Option<frame::Plate>)> {
-        if self.bars.is_empty() && self.plates.is_empty() { return None; }
+    fn framed_from(&self, b: &Body) -> Option<(Option<Arc<crate::bars::Bar>>, Option<frame::Plate>, Option<Arc<app_wood::Board>>)> {
+        if self.bars.is_empty() && self.plates.is_empty() && self.boards.is_empty() { return None; }
         let from: BTreeSet<u32> = features(b).into_iter().filter_map(|f| self.did.copies.iter().find(|c| c.0 == f).map(|c| c.1)).collect();
-        let is = self.bodies.iter().find(|s| (self.bars.contains_key(&s.id) || self.plates.contains_key(&s.id)) && features(&s.body).iter().any(|f| from.contains(f)))?.id;
+        let is = self.bodies.iter().find(|s| (self.bars.contains_key(&s.id) || self.plates.contains_key(&s.id) || self.boards.contains_key(&s.id)) && features(&s.body).iter().any(|f| from.contains(f)))?.id;
         let t = features(b).into_iter().find_map(|f| if let Some(Knows::Copy { back, .. }) = self.knows.get(&f).map(|k| &**k) { Some(back.inverse()) } else { None })?;
-        Some((self.bars.get(&is).and_then(|b| b.moved(&t)).map(Arc::new), self.plates.get(&is).cloned()))
+        Some((self.bars.get(&is).and_then(|b| b.moved(&t)).map(Arc::new), self.plates.get(&is).cloned(), self.boards.get(&is).and_then(|b| wood::moved(b, &t)).map(Arc::new)))
     }
 
     /// What holds for the sheet that a new body is a piece or a copy of.
@@ -1304,6 +1334,7 @@ impl<'a> Run<'a> {
             let Some(q) = self.metals.get_mut(&b.id) else { continue };
             let k = if even { k.x } else { crate::metal::Metal::guess(&b.body).map_or(1.0, |t| t / q.t) };
             for v in [&mut q.t, &mut q.r, &mut q.slot, &mut q.gap] { *v *= k; }
+            q.chart = crate::metal::Metal::chart_of(self.part, b.id, q.t);
         }
         Ok(())
     }
@@ -1314,7 +1345,7 @@ impl<'a> Run<'a> {
         if self.only_kept && !self.eng.store.has(key) { return Err(Stop::New); }
         let got = self.eng.store.made(key, || {
             let cx = Ctx::new(f, self.how.cancel.clone()).briefly(self.how.brief);
-            if q.is_mesh() { let bodies = meshes::read(&cx, &q.data)?; let nos = (0..bodies.len()).map(number).collect(); return Ok(Got { bodies, remarks: vec![], nos: Some(nos) }); }
+            if q.is_mesh() { let bodies = meshes::read(&cx, &q.data)?; let nos = (0..bodies.len()).map(number).collect(); return Ok(Got { bodies, remarks: vec![], nos: Some(nos), off: None }); }
             // Surfaces without a volume are bodies too: they are seen and can be measured, but nothing is cut or joined with them.
             let all = kern_occt::file::read(&cx, q.data.as_bytes(), &Look { eng: self.eng, how: self.how, step: s.id, fine: OnceLock::new() })?;
             for (whole, says) in LOST {
@@ -1322,7 +1353,7 @@ impl<'a> Run<'a> {
                 if n > 0 { cx.remark(ecad_say::plain!("{n} {says}"), "write the file again, as AP214 or AP242"); }
             }
             let (nos, bodies) = all.pieces.into_iter().map(|p| (number(p.nth), p.body)).unzip();
-            Ok(Got { bodies, remarks: cx.remarks(), nos: Some(nos) })
+            Ok(Got { bodies, remarks: cx.remarks(), nos: Some(nos), off: None })
         }).map_err(|e| match Stop::from(e) { Stop::Fault(f) => Fault { why: say!("{} cannot be read: {}", q.name, f.why), ..*f }.into(), e => e })?;
         self.how.tell(0, 0);
         for (r, _) in &got.remarks { self.remark(Fault::new(LOST.iter().find_map(|l| Some((l.0, r.strip_suffix(l.1)?.trim().parse::<usize>().ok()?))).map_or_else(|| Said::known(sentence(r)), |(whole, n)| if whole { say!("{n} of the shapes in the STEP file cannot be read and is missing|{n} of the shapes in the STEP file cannot be read and are missing") } else { say!("{n} of the shapes in the STEP file is shown without some faces|{n} of the shapes in the STEP file are shown without some faces") }))); }

@@ -211,7 +211,7 @@ impl Reader {
             let (name, on) = info_of(&self.layers, layer);
             let layer = self.out.layer(Said::name(name.clone()));
             self.out.layers[layer].shown = on;
-            self.out.lines.extend(l.into_iter().filter(Shape::is_finite).map(|shape| Line { shape, layer, help, width }));
+            for shape in l { if shape.is_finite() { self.out.lines.push(Line { shape, layer, help, width }); } else { self.out.skip("curve"); } }
         }
     }
 

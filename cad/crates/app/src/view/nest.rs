@@ -33,7 +33,7 @@ pub fn strip(v: &V<'_>, r: El, tool: &dyn Fn(&'static str, Said, bool, Act) -> E
     let busy = p.looking().is_some();
     let c = &a.set.cut;
     let (inside, names, travel) = (c.inside, c.names, p.travel);
-    r.kid(tool("left", (if a.asm().is_some() { say!("Back to the assembly") } else { say!("Back to the part") }).into(), false, act(|a| a.close_nest())).id("nest-back").tip(if a.asm().is_some() { say!("Back to the assembly") } else { say!("Back to the part") }, code("Esc"), "")).kid(rule())
+    r.kid(tool("left", (if a.asm().is_none() { say!("Back to the part") } else if a.size.x < 1100.0 { say!("Back") } else { say!("Back to the assembly") }).into(), false, act(|a| a.close_nest())).id("nest-back").tip(if a.asm().is_some() { say!("Back to the assembly") } else { say!("Back to the part") }, code("Esc"), "")).kid(rule())
         .kid(off(tool(if p.going { "pause" } else { "play" }, if p.going { say!("Stop") } else { say!("Watch it cut") }, p.going, act(|a| a.nest_play())).id("nest-play").tip(say!("Watch it cut"), code("Space"), say!("The way of the cutter: first what is engraved, then the holes, and each part last")), !done))
         .kid(off(tool("goalong", say!("Travel"), travel, act(|a| { a.nest_key_down("T"); })).id("nest-travel").tip(say!("Travel"), "T", say!("Where the cutter goes without cutting")), !done)).kid(rule())
         .kid(tool("inhole", say!("In holes"), inside, act(move |a| a.nest_set(|c| c.inside = !inside))).id("nest-inside").tip(say!("In holes"), "", say!("Small parts may lie in the holes of large ones")))
@@ -115,7 +115,7 @@ pub fn stage(v: &mut V<'_>) -> (El, Vec<El>) {
         e = e.kid(col().cover().through().justify(Put::Center).align(Put::Center).gap(6.0).kid(text(big, size(17.0).weight(600)).ink(t.ink2)).kid(para(say, body(), t.ink3).w(360.0)));
     } else { e = e.kid(row().cover().justify(Put::Center).align(Put::Center).kid(text(if p.ready { say!("Laying the parts onto sheets") } else { say!("Looking for everything that is flat") }, body()).ink(t.ink2)).through()); }
     let cursor = if p.hot.is_some() { Cursor::Hand } else { Cursor::Arrow };
-    e = e.kid(row().cover().id("stage").cursor(cursor).raw(|r, _| Some(act(move |a| a.on_stage(r)))));
+    e = e.kid(row().cover().id("stage").cursor(cursor).raw(|r, _| Some(act(move |a| a.on_stage(r)))).keys().named(say!("Picture")));
     if a.nest_now().is_some() { e = e.kid(legend(v, p)); }
     e = e.kid(col().abs(None, Some(12.0), Some(12.0), None).pad(3.0, 3.0).round(9.0).fill(t.float.fade(0.9)).ring(0.5, t.line).solid().kid(ib_of(t, "fit", 32.0, 19.0, false, act(|a| a.nest_fit())).h(31.0).id("nest-fit").tip(say!("Whole sheet"), "F6", "")));
     if let Some(k) = a.nest_share().filter(|k| *k < 1.0) {
@@ -200,7 +200,7 @@ fn paint(v: &V<'_>, p: &Page) -> El {
 }
 
 /// A triangle with all sides moved out by `by`, so that no light line stays between two that lie side by side. The outline covers what is too much.
-fn wider([a, b, c]: [Pt; 3], by: f32) -> [Pt; 3] {
+pub fn wider([a, b, c]: [Pt; 3], by: f32) -> [Pt; 3] {
     let turn = ((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)).signum();
     let out = |p: Pt, q: Pt| { let d = q - p; let n = d.len().max(1e-6); pt(d.y / n * turn, -d.x / n * turn) };
     let (ab, bc, ca) = (out(a, b), out(b, c), out(c, a));
@@ -259,7 +259,7 @@ fn result(v: &V<'_>, p: &Page, l: &Lot, share: f64, left: Vec<(Said, usize)>, k:
     let size = dims(largest.0, largest.1);
     for (name, c) in left.iter().take(4) { s = s.kid(note(t, Mood::Bad, if *c > 1 { say!("{name} does not fit on a sheet of {size}, {c} times. Take a larger sheet, or let parts be turned.") } else { say!("{name} does not fit on a sheet of {size}. Take a larger sheet, or let parts be turned.") }, vec![]).margin(8.0, 0.0, 0.0, 0.0)); }
     if let Some(w) = against(a.nest_process(), &l.material, l.thick) { s = s.kid(note(t, Mood::Warn, w, vec![]).margin(8.0, 0.0, 0.0, 0.0)); }
-    if !material(&l.material).known() { s = s.kid(note(t, Mood::Plain, say!("Nobody has said what these are made of, so this counts as steel. Choose a material for the part."), vec![]).margin(8.0, 0.0, 0.0, 0.0)); }
+    if !material(&l.material).known() && crate::nest::cloth_of(&l.material).is_none() { s = s.kid(note(t, Mood::Plain, say!("Nobody has said what these are made of, so this counts as steel. Choose a material for the part."), vec![]).margin(8.0, 0.0, 0.0, 0.0)); }
     s.kids(notes(v, p, l))
 }
 /// What the cutter can't do as it is drawn, alike ones together.
@@ -300,13 +300,15 @@ fn how(v: &V<'_>, p: &Page, l: &Lot) -> El {
     let q = [(Process::Laser, "laser", say!("Laser")), (Process::Plasma, "plasma", say!("Plasma")), (Process::Water, "water", say!("Water"))].map(|(k, id, n)| (None, n, now == k, act(move |a: &mut App| a.nest_set(|c| c.process = id.into())))).to_vec();
     let turn = match c.turn { 0 => say!("Any way"), 1 => say!("In quarters"), 2 => say!("Half a turn, along the grain"), _ => say!("Not at all") };
     let (inside, over, bends, names) = (c.inside, c.over, c.bends, c.names);
-    let bent = l.flats.iter().any(|f| !p.flats[*f].cut.bends.is_empty());
+    let bent = l.flats.iter().any(|f| { let c = &p.flats[*f].cut; !c.bends.is_empty() || !c.forms.is_empty() });
+    let held = l.flats.iter().any(|f| p.flats[*f].part.turn == app_nest::Turn::Half);
     section(t, false).kid(head(t, say!("Cut with"))).kid(seg_words(t, "nest-process", q))
         .kid(label(t, say!("Parts may be turned"))).kid(select(t, "nest-turn", None, turn, 32.0, |a, k| a.nest_turn_menu(k)))
+        .maybe((held && c.turn < 2).then(|| little(t, say!("The thread of these pieces runs along the roll, from left to right, so they are turned by half at most.")).margin(5.0, 0.0, 0.0, 0.0)))
         .kid(switch(t, say!("Small parts in holes"), inside, act(move |a| a.nest_set(|c| c.inside = !inside))).id("nest-inside-switch"))
         .kid(off(switch(t, say!("Parts may be turned over"), over, act(move |a| a.nest_set(|c| c.over = !over))).id("nest-over").tip(say!("Parts may be turned over"), "", say!("Only for sheets that look the same on both sides. What is engraved is never turned over")), names))
         .kid(switch(t, say!("Engrave names"), names, act(move |a| a.nest_set(|c| c.names = !names))).id("nest-names-switch"))
-        .maybe(bent.then(|| switch(t, say!("Engrave bend lines"), bends, act(move |a| a.nest_set(|c| c.bends = !bends))).id("nest-bends").tip(say!("Engrave bend lines"), "", say!("Thin lines on the sheet, where the press has to bend it"))))
+        .maybe(bent.then(|| switch(t, say!("Engrave bends and forms"), bends, act(move |a| a.nest_set(|c| c.bends = !bends))).id("nest-bends").tip(say!("Engrave bends and forms"), "", say!("Thin lines on the sheet, where the press has to bend it"))))
 }
 fn sheets(v: &V<'_>, l: &Lot) -> El {
     let (a, t) = (v.a, v.t);
@@ -336,7 +338,7 @@ fn cut(v: &V<'_>, l: &Lot) -> El {
     s
 }
 /// Sheets as they are sold.
-static SIZES: [(f64, f64, Said); 8] = [(1000.0, 500.0, say!("Small, 1000 × 500")), (1250.0, 1250.0, say!("Half, 1250 × 1250")), (2000.0, 1000.0, say!("Medium, 2000 × 1000")), (2500.0, 1250.0, say!("Large, 2500 × 1250")), (3000.0, 1500.0, say!("Full size, 3000 × 1500")), (2440.0, 1220.0, say!("8 × 4 feet, 2440 × 1220")), (600.0, 300.0, say!("Desktop laser, 600 × 300")), (900.0, 600.0, say!("Workshop laser, 900 × 600"))];
+static SIZES: [(f64, f64, Said); 10] = [(1000.0, 500.0, say!("Small, 1000 × 500")), (1250.0, 1250.0, say!("Half, 1250 × 1250")), (2000.0, 1000.0, say!("Medium, 2000 × 1000")), (2500.0, 1250.0, say!("Large, 2500 × 1250")), (3000.0, 1500.0, say!("Full size, 3000 × 1500")), (2440.0, 1220.0, say!("8 × 4 feet, 2440 × 1220")), (600.0, 300.0, say!("Desktop laser, 600 × 300")), (900.0, 600.0, say!("Workshop laser, 900 × 600")), (2000.0, 1400.0, say!("2 m of a fabric roll, 2000 × 1400")), (5000.0, 1400.0, say!("5 m of a fabric roll, 5000 × 1400"))];
 impl App {
     pub fn nest_size_menu(&mut self, k: u64) {
         let now = (self.set.cut.w, self.set.cut.h);

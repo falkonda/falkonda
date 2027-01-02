@@ -62,8 +62,8 @@ impl App {
             let mut kinds: Vec<Said> = own.iter().map(|f| { let m = material(&f.material); Said::join([crate::stock::called(m), m.finish(f.wear).unwrap_or_default()], ", ") }).collect();
             kinds.sort_unstable();
             kinds.dedup();
-            let kind = match &kinds[..] { [] => crate::stock::called(material(&w.part.material)), [one] => one.clone(), _ => say!("Several") };
-            let size = l.row.and_then(|r| w.part.variants.get(r)).map_or(Said::default(), |v| Said::name(v.name.clone()));
+            let kind = match &kinds[..] { [] => crate::stock::called(material(l.row.and_then(|r| w.part.place_of(r)).map_or(&w.part.material, |i| w.part.stuff_in(i)))), [one] => one.clone(), _ => say!("Several") };
+            let size = l.row.and_then(|r| w.part.size_no(r)).map_or(Said::default(), |v| Said::name(v.name.clone()));
             let name = l.only.map_or_else(|| Said::name(w.part.name.clone()), |o| { let n = w.body_name(o); let one = if l.count > 1 { app_film::same::one_of_many(n.english()) } else { plain_name(n.english()) }; if n == *one { n } else { Said::name(one.to_string()) } });
             let hand = if l.flip { say!("mirrored") } else { Said::default() };
             Some(Told { of: l.of, row: l.row, only: l.only, flip: l.flip, name: Said::join([name, size, hand], ", "), material: kind, count: l.count, grams: shape.map(|_| own.iter().map(|f| f.grams).sum()).filter(|_| !open), open })
@@ -71,7 +71,7 @@ impl App {
         l.sort_by(|a, b| b.count.cmp(&a.count).then_with(|| a.name.english().to_lowercase().cmp(&b.name.english().to_lowercase())));
         l
     }
-    pub fn show_list(&mut self, on: bool) { self.close_howto(); self.asm_halt(); if let Some(a) = self.asm_mut() { a.list = on; a.joining = None; } self.dirty = true; }
+    pub fn show_list(&mut self, on: bool) { self.close_howto(); self.close_stack(); self.close_trial(); self.asm_halt(); if let Some(a) = self.asm_mut() { a.list = on; a.joining = None; } self.dirty = true; }
     pub fn save_list(&mut self) {
         let text = csv(&self.parts_told());
         let name = ecad_say::plain!("{} parts.csv", crate::files::safe(self.work().map_or(String::new(), |w| w.part.name.clone())));

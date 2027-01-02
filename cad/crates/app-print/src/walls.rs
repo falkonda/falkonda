@@ -1,5 +1,5 @@
 //! Walls: loops that follow the outline, one inside the other, and strands along the middle of places too thin for them.
-use crate::area::{Area, Ring, Pt, U, and, around, back_to, has, offset, open, or, size, sub, total};
+use crate::area::{Area, Ring, Pt, U, and, around, back_to, has, islands, offset, open, or, size, sub, total};
 use crate::fill::{P2, dist, points, slim, thin, tour};
 use crate::motion::along as seconds;
 use crate::near::Near;
@@ -20,6 +20,15 @@ impl Run {
     pub fn end(&self) -> [f32; 2] { if self.closed { self.p[0] } else { self.p[self.p.len() - 1] } }
     /// Drawn the other way round.
     pub fn turned(&self) -> Self { let mut r = self.clone(); r.p.reverse(); r.ws.reverse(); r }
+    /// A ring that begins at its corner nearest to this place.
+    pub fn begun(&self, at: [f32; 2]) -> Self {
+        let far = |p: &[f32; 2]| (p[0] - at[0]).powi(2) + (p[1] - at[1]).powi(2);
+        let k = (0..self.p.len()).min_by(|a, b| far(&self.p[*a]).total_cmp(&far(&self.p[*b]))).unwrap_or(0);
+        let mut r = self.clone();
+        r.p.rotate_left(k);
+        if r.ws.len() == r.p.len() { r.ws.rotate_left(k); }
+        r
+    }
 }
 
 /// A place too thin for two loops, mm.
@@ -30,13 +39,18 @@ pub struct Slender { pub t: f64, pub long: f64, pub at: [f64; 2], /** Nothing ca
 #[derive(Default)]
 pub struct Shell { pub runs: Vec<Arc<Run>>, pub room: Area, pub slender: Vec<Slender> }
 
+/// Between two rows of smoothing, mm.
+pub const IRON: f64 = 0.12;
 /// Makes strands.
 #[derive(Clone, Copy)]
-pub struct Bench<'a> { pub o: &'a Settings, /** The first layer. */ pub first: bool }
+pub struct Bench<'a> { pub o: &'a Settings, /** The first layer. */ pub first: bool, /** How thick it is, mm. */ pub h: f64, /** Where its loops begin. */ pub seam: Start }
+/// Where the loops of a layer begin: as set, or near a place, or anywhere by a number.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Start { Hidden, Back, Near([f64; 2], f64), Any(u32) }
 type Line = Vec<(P2, f64)>;
 
 impl Bench<'_> {
-    pub fn h(&self) -> f64 { self.o.thick(self.first) }
+    pub fn h(&self) -> f64 { self.h }
     /// The width of a strand, and how far apart they lie, in steps of the grid.
     pub fn w(&self) -> f64 { self.o.width * U }
     pub fn gap(&self) -> f64 { pitch(self.o.width, self.h()) * U }
@@ -50,8 +64,10 @@ impl Bench<'_> {
         let v = if bridge { o.speed.bridge } else { o.speed_of(kind, self.first) }.min(o.flow / a);
         Run { time: seconds(&p, closed, v, o.accel_of(kind, self.first), o.corner), kind, p, ws, closed, bridge, w, h, len, vol: len * a, v }
     }
+    /// Goes over a finished top with hardly any plastic: it melts the ridges down.
+    pub fn iron(&self, p: &[P2]) -> Run { let mut r = self.run(Kind::Iron, p, false); (r.w, r.vol) = (IRON, r.len * IRON * self.h * 0.15); r }
     /// A loop, begun where it shows least.
-    pub fn ring(&self, kind: Kind, r: &Ring) -> Run { let mut p = thin(&points(r), true, 60.0); let k = seam(&p); p.rotate_left(k); self.run(kind, &p, true) }
+    pub fn ring(&self, kind: Kind, r: &Ring) -> Run { let mut p = thin(&points(r), true, 60.0); begin(&mut p, self.seam); self.run(kind, &p, true) }
 
     /// Wide places (at least 2 × half) and narrow ones.
     fn split(&self, r: &[Ring], half: f64, least: f64) -> (Area, Area) {
@@ -132,6 +148,12 @@ impl Bench<'_> {
         out
     }
 
+    /// Support in places too narrow for rows: one strand around each, or along its middle. The rim of the area is the middle of a strand.
+    pub fn slats(&self, l: &[Ring]) -> Vec<Run> {
+        islands(l).iter().filter(|i| total(i) > 0.5 * U * U).flat_map(|i| {
+            if offset(i, -0.2 * U, 50.0).is_empty() { self.beads(&offset(i, self.w() / 2.0, 50.0), Kind::Support, 1, &mut vec![]) } else { i.iter().map(|r| self.ring(Kind::Support, r)).collect() }
+        }).collect()
+    }
     /// Lines that follow the outline, one inside the other: for solid places too narrow for rows side by side.
     pub fn rows(&self, l: &[Ring]) -> Vec<Run> {
         let (w, sp, lo) = (self.w(), self.gap(), self.h() * 1.02 * U);
@@ -204,11 +226,29 @@ impl Bench<'_> {
 
 /// How far the line turns at b, above 0 to the left.
 fn bend(a: P2, b: P2, c: P2) -> f64 { let (u, v) = ([b[0] - a[0], b[1] - a[1]], [c[0] - b[0], c[1] - b[1]]); (u[0] * v[1] - u[1] * v[0]).atan2(u[0] * v[0] + u[1] * v[1]) }
-/// Where a loop starts: at a corner if it has one (those that point inwards hide the seam best), else always at the same side.
-fn seam(p: &[P2]) -> usize {
+/// Turns a loop so that it begins where it should. In the middle of a straight side it gets a corner there.
+fn begin(p: &mut Vec<P2>, at: Start) {
     let n = p.len();
+    let side = |i: usize| (p[i], p[(i + 1) % n]);
+    let to = match at {
+        Start::Near(q, r) => (0..n).map(|i| { let (a, b) = side(i); let d = [b[0] - a[0], b[1] - a[1]]; let t = (((q[0] - a[0]) * d[0] + (q[1] - a[1]) * d[1]) / (d[0] * d[0] + d[1] * d[1]).max(1e-9)).clamp(0.0, 1.0); let c = between(a, b, t); (dist(c, q), i, c) }).min_by(|a, b| a.0.total_cmp(&b.0)).filter(|m| m.0 < r).map(|m| (m.1, m.2)),
+        Start::Any(s) => {
+            let all: f64 = (0..n).map(|i| { let (a, b) = side(i); dist(a, b) }).sum();
+            let mut left = all * ((u64::from(s) * 2_654_435_761 % 1000) as f64 / 1000.0);
+            (0..n).find_map(|i| { let (a, b) = side(i); let d = dist(a, b); if left <= d { Some((i, between(a, b, left / d.max(1e-9)))) } else { left -= d; None } })
+        }
+        _ => None,
+    };
+    let k = match to { Some((i, c)) => { let (a, b) = side(i); if dist(a, c) < 500.0 { i } else if dist(b, c) < 500.0 { (i + 1) % n } else { p.insert(i + 1, c); i + 1 } } None => seam(p, at) };
+    p.rotate_left(k);
+}
+/// Where a loop starts: at a corner if it has one (those that point inwards hide the seam best), else always at the same side.
+fn seam(p: &[P2], at: Start) -> usize {
+    let n = p.len();
+    let best = |v: &dyn Fn(usize) -> f64| (0..n).max_by(|a, b| v(*a).total_cmp(&v(*b)).then(b.cmp(a))).unwrap_or(0);
+    if at == Start::Back { return best(&|i| p[i][1] + p[i][0] * 1e-3); }
     let v = |i: usize| { let w = bend(p[(i + n - 1) % n], p[i], p[(i + 1) % n]); (if w < -0.45 { 4e7 } else if w > 0.45 { 2e7 } else { 0.0 }) + p[i][1] + p[i][0] * 0.3 };
-    (0..n).max_by(|a, b| v(*a).total_cmp(&v(*b)).then(b.cmp(a))).unwrap_or(0)
+    best(&v)
 }
 fn between(a: P2, b: P2, f: f64) -> P2 { [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f] }
 fn length(p: &Line) -> f64 { p.windows(2).map(|q| dist(q[0].0, q[1].0)).sum() }
@@ -296,20 +336,20 @@ mod tests {
     fn walls_of_a_block() {
         let o = Settings::default();
         let l = vec![mm(&[(0.0, 0.0), (40.0, 0.0), (40.0, 20.0), (0.0, 20.0)])];
-        let s = Bench { o: &o, first: false }.shell(&l, [0.0, 0.0]);
+        let s = Bench { o: &o, first: false, h: o.thick(false), seam: Start::Hidden }.shell(&l, [0.0, 0.0]);
         assert_eq!(s.runs.iter().map(|r| r.kind).collect::<Vec<_>>(), [Kind::Inner, Kind::Inner, Kind::Outer]);
         // the outer strand touches the face with its side
         assert!((s.runs[2].len - (2.0 * (39.55 + 19.55))).abs() < 1e-3 && s.slender.is_empty());
         let (hit, out) = painted(&l, &s.runs, &s.room, 0.02);
         assert!(hit > 0.995 && out == 0.0, "{hit} {out}");
         // the first layer is drawn in by 0.15 mm
-        let f = Bench { o: &o, first: true }.shell(&l, [0.0, 0.0]);
+        let f = Bench { o: &o, first: true, h: o.thick(true), seam: Start::Hidden }.shell(&l, [0.0, 0.0]);
         assert!((f.runs[2].len - 2.0 * (39.25 + 19.25)).abs() < 1e-3, "{}", f.runs[2].len);
     }
     #[test]
     fn thin_walls_are_filled_and_nothing_sticks_out() {
         let o = Settings::default();
-        let bench = Bench { o: &o, first: false };
+        let bench = Bench { o: &o, first: false, h: o.thick(false), seam: Start::Hidden };
         let mut worst = (1.0f64, 0.0f64);
         for k in 0..24 {
             let t = 0.35 + k as f64 * 0.157;

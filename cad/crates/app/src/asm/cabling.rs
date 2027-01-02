@@ -162,7 +162,7 @@ fn wires(v: &V<'_>, a: &Asm, k: u32) -> El {
         });
         let ends = match (w.from.is_empty(), w.to.is_empty()) { (true, true) => Said::default(), _ => say!("{} to {}", w.from, w.to) };
         let name = if matches!(app.naming.as_ref().map(|n| &n.what), Some(Named::Wire(q, j)) if *q == k && *j == i) { naming(v) } else { line(w.name.clone(), body(), t.ink).grow(1.0) };
-        e = e.kid(row().id(("wire-row", i)).min_h(32.0).gap(8.0).round(R2).hover(t.hover).double(act(move |a| a.rename(Named::Wire(k, i)))).tip(if ends.is_empty() { say!("Double-click gives it a name") } else { ends }, "", "")
+        e = e.kid(row().id(("wire-row", i)).min_h(32.0).gap(8.0).round(R2).hover(t.hover).double(act(move |a| a.rename(Named::Wire(k, i)))).keys().tip(if ends.is_empty() { say!("Double-click gives it a name") } else { ends }, "", "")
             .kid(row().id(("wire", i)).size(20.0, 20.0).round(10.0).fill(dot(looks(&w.color))).rim(1.0, t.line).cursor(Cursor::Hand).click(menu).tip(say!("Colour"), "", &w.color)).kid(name).kid(app.anum(ANum::Cable(k, CNum::Mm2(i as u16)), "panel")).kid(line("mm²", small(), t.ink3))
             .kid(ib_small(t, "close", false, act(move |a| a.cable_edit(k, |c| { c.wires.remove(i); }))).tip(say!("Take it out"), "", "")));
     }

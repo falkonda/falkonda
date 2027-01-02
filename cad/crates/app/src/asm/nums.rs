@@ -14,7 +14,7 @@ use app_ui::geom::rect;
 
 /// Which number of an assembly, by the number of its joint, component or pose.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum ANum { Now(u32, u8), /** Of a joint inside the assembly in a component. */ In(u32, u32, u8), Lo(u32, u8), Hi(u32, u8), Offset(u32), Start(u32), Pitch(u32), /** Of a motion link: teeth or diameters, or its way or ratio. */ LinkA(u32), LinkB(u32), LinkShift(u32), /** Along x, y or z. */ At(u32, u8), Secs(usize), /** Of a pattern: how many, how many rows, how far apart, and over which angle. */ ManyN(u32), ManyM(u32), ManyGap(u32), ManyGap2(u32), ManyAngle(u32), /** One turn of a motor of the board, what brakes it, and where a servo stands at 0. */ RunPer(u16), RunRubs(u16), RunZero(u16), /** Between which places a joint presses something. */ RunFrom(u16), RunTill(u16), /** How well parts grip each other, and how they jump back. */ RunGrip, RunBounce, Cable(u32, CNum) }
+pub enum ANum { /** What is asked of a machine part: which number, and of which line. */ Duty(&'static str, u8), Now(u32, u8), /** Of a joint inside the assembly in a component. */ In(u32, u32, u8), Lo(u32, u8), Hi(u32, u8), Offset(u32), Start(u32), Pitch(u32), /** Of a motion link: teeth or diameters, or its way or ratio. */ LinkA(u32), LinkB(u32), LinkShift(u32), /** Along x, y or z. */ At(u32, u8), Secs(usize), /** Of a pattern: how many, how many rows, how far apart, and over which angle. */ ManyN(u32), ManyM(u32), ManyGap(u32), ManyGap2(u32), ManyAngle(u32), /** One turn of a motor of the board, what brakes it, and where a servo stands at 0. */ RunPer(u16), RunRubs(u16), RunZero(u16), /** Between which places a joint presses something. */ RunFrom(u16), RunTill(u16), /** How well parts grip each other, and how they jump back. */ RunGrip, RunBounce, Cable(u32, CNum) }
 /// Which number of a cable.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum CNum { D, Wall, Bend, Gap, Long, Spare, /** Of a wire, by its place. */ Mm2(u16), /** Where a point is, seen from what it is on. */ X(u32), Y(u32), Z(u32) }
@@ -54,6 +54,7 @@ impl App {
         let val = |j: u32, k: u8| { let j = d.mech.joint(JointId::new(j))?; let (u, name) = *j.kind.values().get(k as usize)?; Some((j.values().get(k as usize)?.clone(), if u == Unit::Degrees { Kind::Angle } else { Kind::Length }, name)) };
         const FAR: f64 = 100_000.0;
         match q {
+            ANum::Duty(k, i) => self.mach_info(k, i),
             ANum::Now(j, k) => { let (v, u, name) = val(j, k)?; one(v.now, u, v.lo.unwrap_or(-FAR), v.hi.unwrap_or(FAR), Said::known(name).large()) }
             ANum::In(c, j, k) => { let (_, q) = self.stands(c, j, k)?; let j = q.mech.joint(JointId::new(j))?; let (v, (u, name)) = (j.values().get(k as usize)?, *j.kind.values().get(k as usize)?); one(v.now, if u == Unit::Degrees { Kind::Angle } else { Kind::Length }, v.lo.unwrap_or(-FAR), v.hi.unwrap_or(FAR), crate::about::up(name)) }
             ANum::Lo(j, k) => { let (v, u, _) = val(j, k)?; one(v.lo?, u, -FAR, v.hi.unwrap_or(FAR), say!("Goes down to")) }
@@ -98,10 +99,12 @@ impl App {
     }
     /// Writes a number. It belongs to the gesture that goes on until `settle`.
     pub fn asm_set(&mut self, q: ANum, v: f64) -> Result<(), Said> {
+        if let ANum::Duty(k, i) = q { return self.mach_set(k, i, v); }
         if let ANum::In(c, j, k) = q { self.dirty = true; return self.stand_in(c, j, k, v); }
         let r = self.asm_change(|d| {
             let why = |e: app_doc::app_joint::Refusal| e.why;
             match q {
+                ANum::Duty(..) => Ok(()),
                 ANum::Now(j, k) => { let id = JointId::new(j).val(k); if d.mech.joint(id.joint).is_some_and(|q| q.values().get(k as usize).is_some_and(|v| v.drive.is_some())) { d.mech.set_drive(id, Some(v)).map_err(why)?; return holds(d); } d.mech.go(id, v).map(|_| ()).map_err(why).map_err(Said::from) }
                 ANum::In(..) => Ok(()),
                 ANum::Lo(j, k) | ANum::Hi(j, k) => {

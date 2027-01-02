@@ -38,7 +38,7 @@ pub fn fields(v: &V<'_>, w: &Work, s: &Step, c: &Case) -> El {
     l = l.kid(row().margin(6.0, 0.0, 0.0, 0.0).kid(btn(t, None, if w.open { say!("Close the lid") } else { say!("Open the lid") }, Look::Plain, act(|a| a.open_lid())).grow(1.0)));
     e = e.kid(l);
 
-    if let Some((set, f)) = &fit { e = e.kid(openings(v, w, s, c, set, f)).maybe(in_lid(v, s, c, set)); }
+    if let Some((set, f)) = &fit { e = e.kid(openings(v, w, s, c, set, f)).maybe(in_lid(v, s, c, set)).kid(air(v, s, c, f)); }
 
     e = e.kid(section(t, false).kid(big(v, say!("Walls"), n("wall"), None)).kid(small_num(v, say!("Corners"), n("corner"))).kid(small_num(v, say!("Floor"), n("floor"))).kid(small_num(v, say!("Lid"), n("lid"))))
         .kid(section(t, false).kid(head(t, say!("Room for the board"))).kid(small_num(v, say!("Around it"), n("gap"))).kid(small_num(v, say!("Below it"), n("below"))).kid(small_num(v, say!("Over the tallest part"), n("above"))));
@@ -137,6 +137,26 @@ fn place_of(v: &V<'_>, s: &Step, c: &Case, (q, f): (&Set, &Fit), p: &Thing) -> O
         let now = along_now(q, f, no).unwrap_or(0.0);
         e.kid(row().margin(6.0, 0.0, 0.0, 0.0).kid(link(t, say!("Move it along the wall"), put(move |c| c.own_mut(no).along = Some(Num::from(now)))).tip(say!("Say how far it is from the left end"), "", say!("Seen from outside. The board then follows"))))
     })
+}
+
+/// Slits in the sides somebody picks, and a place for a fan. Where exactly is found by itself.
+fn air(v: &V<'_>, s: &Step, c: &Case, f: &Fit) -> El {
+    let t = v.t;
+    const SIDES: [(Said, Way); 5] = [(say!("Front"), Way::Front), (say!("Right"), Way::Right), (say!("Back"), Way::Back), (say!("Left"), Way::Left), (say!("Lid"), Way::Up)];
+    let pill = |key: (&'static str, u32), name: Said, on: bool, tip: Said, does: Act| { let q = row().id(key).h(28.0).pad(8.0, 0.0).round(R2).cursor(Cursor::Hand).kid(text(name, size(14.0).weight(500))).click(does).tip(tip, "", ""); if on { q.fill(t.blue_soft).ink(t.blue_ink).ring(1.0, t.blue_line) } else { q.fill(t.field).ink(t.ink2) } };
+    let sides = |key: &'static str, is: &dyn Fn(Way) -> bool, tip: &dyn Fn(bool) -> Said, turn: fn(&mut Case, Way, bool)| SIDES.iter().enumerate().fold(row().wrap().gap(4.0), |l, (i, (name, w))| { let (w, on) = (*w, is(*w)); l.kid(pill((key, i as u32), name.clone(), on, tip(on), put(move |c| turn(c, w, !on)))) });
+    let mut e = section(t, false).kid(head(t, say!("Air"))).kid(label(t, say!("Slits")))
+        .kid(sides("slits", &|w| c.slits.contains(&w), &|on| if on { say!("Close this side again") } else { say!("Cut slits in this side") }, |c, w, on| { c.slits.retain(|l| *l != w); if on { c.slits.push(w); } }));
+    if !f.slits.is_empty() { e = e.kid(para(say!("{n} slit, open {} cm²|{n} slits, open {} cm² together", fmt(f.open_area(None), 1), n = f.slits.len()), small(), t.ink3).margin(4.0, 0.0, 0.0, 0.0)); }
+    e = e.kid(label(t, say!("Opening for a fan"))).kid(sides("fan", &|w| c.fan == Some(w), &|on| if on { say!("No fan") } else { say!("Cut a hole for a fan here, with its four screws") }, |c, w, on| c.fan = on.then_some(w)));
+    if c.fan.is_some() {
+        let now = f.fan.map(|f| f.size);
+        e = e.kid(label(t, say!("Its size, mm"))).kid([25.0, 30.0, 40.0, 50.0, 60.0, 80.0].into_iter().enumerate().fold(row().wrap().gap(5.0), |l, (i, d)| l.kid(pill(("fan size", i as u32), Said::measure(fmt(d, 0)), now == Some(d), Said::default(), put(move |c| c.fan_size = Num::from(d))))))
+            .kid(small_num(v, say!("Another size"), doc(s.id, Key::new("fan"))).margin(4.0, 0.0, 0.0, 0.0));
+    }
+    // whether that is enough is another page
+    if c.fan.is_some() || !c.slits.is_empty() { e = e.kid(row().margin(4.0, 0.0, 0.0, 0.0).kid(link(t, say!("Does it stay cool?"), act(|a| a.case_air())).tip(say!("See the air and how warm the parts get"), "", say!("On the page Strength and heat")))); }
+    e
 }
 
 fn in_lid(v: &V<'_>, s: &Step, c: &Case, q: &Set) -> Option<El> {

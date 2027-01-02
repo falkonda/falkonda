@@ -62,7 +62,10 @@ impl Desk {
     fn instructions(&mut self) -> &mut Self {
         let to = self.app().works.iter().filter(|w| w.asm.is_some()).max_by_key(|w| w.asm.as_ref().map_or(0, |a| a.doc.mech.components().len())).map(|w| w.id);
         self.s.f.app.go(to);
-        self.go("wait 1000; click Assembly instructions; wait 1500");
+        self.go("wait 1000");
+        // in a full bar it stands under More
+        if !self.says("Assembly instructions") { self.go("click More; wait 300"); }
+        self.go("click Assembly instructions; wait 1500");
         self
     }
     /// Where a step stands in the list.

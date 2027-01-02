@@ -3,10 +3,12 @@
 //! works. The measures and the rules come from the approved concept (`concept/js/boardview.js`).
 //!
 //! The case stands on height 0, its middle is the middle of the board. Millimetres.
+mod airs;
 mod check;
 mod diff;
 mod order;
 
+pub use airs::{Blower, FAN, FANS, Slit};
 pub use check::{Check, Fix, Level};
 pub use diff::{Change, Changes, changes, keep_numbers};
 pub use order::{Move, Order, along_now, order};
@@ -35,7 +37,7 @@ const LONG: [f64; 16] = [4.0, 5.0, 6.0, 8.0, 10.0, 12.0, 16.0, 20.0, 25.0, 30.0,
 const BUTTON: f64 = 4.0;
 const DRIVER: f64 = 3.6;
 /// The numbers with the range they may have.
-pub const RANGE: [(&str, f64, f64); 14] = [("gap", 0.2, 20.0), ("wall", 0.4, 10.0), ("floor", 0.4, 10.0), ("lid", 0.6, 10.0), ("below", 0.0, 50.0), ("above", 0.0, 80.0), ("corner", 0.5, 50.0), ("room", 0.0, 5.0), ("post", 3.0, 20.0), ("light", 0.5, 12.0), ("wide", 5.0, 1000.0), ("deep", 5.0, 1000.0), ("high", 3.0, 500.0), ("along", 0.0, 1000.0)];
+pub const RANGE: [(&str, f64, f64); 15] = [("fan", 20.0, 140.0), ("gap", 0.2, 20.0), ("wall", 0.4, 10.0), ("floor", 0.4, 10.0), ("lid", 0.6, 10.0), ("below", 0.0, 50.0), ("above", 0.0, 80.0), ("corner", 0.5, 50.0), ("room", 0.0, 5.0), ("post", 3.0, 20.0), ("light", 0.5, 12.0), ("wide", 5.0, 1000.0), ("deep", 5.0, 1000.0), ("high", 3.0, 500.0), ("along", 0.0, 1000.0)];
 /// A number is out of its range. Each is called as on the card of the case, which may be closed when something does not fit.
 fn outside(k: &str, lo: f64, hi: f64) -> Said {
     let (lo, hi) = (say(lo), say(hi));
@@ -50,6 +52,7 @@ fn outside(k: &str, lo: f64, hi: f64) -> Said {
         "room" => say!("The room around the plugs can be {lo} to {hi} mm"),
         "post" => say!("The posts can be {lo} to {hi} mm"),
         "light" => say!("The holes over the lights can be {lo} to {hi} mm"),
+        "fan" => say!("A fan can be {lo} to {hi} mm"),
         "wide" => say!("The width can be {lo} to {hi} mm"),
         "deep" => say!("The depth can be {lo} to {hi} mm"),
         "high" => say!("The height can be {lo} to {hi} mm"),
@@ -65,7 +68,7 @@ pub(crate) fn say(v: f64) -> String { app_doc::sums::number((v * 100.0).round() 
 
 /// The numbers of a case, worked out.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Set { pub gap: f64, pub wall: f64, pub floor: f64, pub lid: f64, pub below: f64, pub above: f64, pub corner: f64, pub room: f64, pub post: f64, pub light: f64, pub hold: Hold, pub lights: bool, pub pins: bool, pub drive: bool, pub own: Vec<(u32, Way, Option<f64>)>, /** The outside somebody wants: width, depth, height. */ pub size: [Option<f64>; 3], /** Plugs that have to be on another wall, or so far from the left end of theirs. */ pub at: Vec<(u32, Option<Look>, Option<f64>)> }
+pub struct Set { pub gap: f64, pub wall: f64, pub floor: f64, pub lid: f64, pub below: f64, pub above: f64, pub corner: f64, pub room: f64, pub post: f64, pub light: f64, pub hold: Hold, pub lights: bool, pub pins: bool, pub drive: bool, /** Sides with slits for air, and the one with a fan and how large that is. */ pub slits: Vec<Look>, pub fan: Option<(Look, f64)>, pub own: Vec<(u32, Way, Option<f64>)>, /** The outside somebody wants: width, depth, height. */ pub size: [Option<f64>; 3], /** Plugs that have to be on another wall, or so far from the left end of theirs. */ pub at: Vec<(u32, Option<Look>, Option<f64>)> }
 
 /// A number that cannot be used, why, and one that can.
 #[derive(Clone, Debug, PartialEq)]
@@ -81,6 +84,7 @@ impl Set {
         Ok(Set {
             gap: num("gap", 0, &c.gap)?, wall: num("wall", 0, &c.wall)?, floor: num("floor", 0, &c.floor)?, lid: num("lid", 0, &c.lid)?, below: num("below", 0, &c.below)?, above: num("above", 0, &c.above)?,
             corner: num("corner", 0, &c.corner)?, room: num("room", 0, &c.room)?, post: num("post", 0, &c.post)?, light: num("light", 0, &c.light)?, hold: c.hold.clone(), lights: c.lights, pins: c.pins, drive: c.drive,
+            slits: c.slits.clone(), fan: c.fan.map(|l| num("fan", 0, &c.fan_size).map(|d| (l, d))).transpose()?,
             own: c.own.iter().map(|o| Ok((o.no, o.way, o.room.as_ref().map(|r| num("room", o.no, r)).transpose()?))).collect::<Result<_, Wrong>>()?,
             size: [("wide", &c.wide), ("deep", &c.deep), ("high", &c.high)].map(|(k, n)| n.as_ref().map(|n| num(k, 0, n)).transpose()).into_iter().collect::<Result<Vec<_>, Wrong>>()?.try_into().unwrap_or([None; 3]),
             at: c.own.iter().filter(|o| o.wall.is_some() || o.along.is_some()).map(|o| Ok((o.no, o.wall, o.along.as_ref().map(|a| num("along", o.no, a)).transpose()?))).collect::<Result<_, Wrong>>()?,
@@ -161,6 +165,7 @@ pub struct Fit {
     /// Where the holes in the posts end.
     pub low: f64,
     pub posts: Vec<Post>, pub screw: Option<Hold1>, pub wants: Vec<Want>, pub cuts: Vec<Cut>, pub lid: Vec<LidCut>, pub rails: Vec<Flat>, pub pins: Vec<Pin>,
+    pub slits: Vec<Slit>, pub fan: Option<Blower>,
     pub checks: Vec<Check>,
 }
 
@@ -202,12 +207,13 @@ impl Fit {
         let tall = b.things.iter().map(Thing::high).fold(0.0, f64::max);
         let rim = r3((top + RISE).max(top + tall + c.above));
         let out = r3(rim + c.lid);
-        let mut m = Fit { off, gaps, xi, yi, xo, yo, ri, ro, under, top, rim, out, low, posts: vec![], screw: None, wants: vec![], cuts: vec![], lid: vec![], rails: vec![], pins: vec![], checks: vec![] };
+        let mut m = Fit { off, gaps, xi, yi, xo, yo, ri, ro, under, top, rim, out, low, posts: vec![], screw: None, wants: vec![], cuts: vec![], lid: vec![], rails: vec![], pins: vec![], slits: vec![], fan: None, checks: vec![] };
         m.hold(b, c);
         for t in b.things.iter().filter(|t| t.kind != Kind::Part && c.opens(t)) { m.open(t, c); }
         m.keep_clear(b, c);
         m.join(c);
         m.rails(b);
+        m.airs(c);
         m.checks = check::all(b, c, &m);
         m
     }
@@ -415,7 +421,7 @@ pub fn start(board: Board) -> Case {
 pub fn put(c: &mut Case, k: Key, v: f64) {
     let v = app_doc::Num::from(r3(v));
     match k { Key("room", no) if no > 0 => { c.own_mut(no).room = Some(v); return; } Key("along", no) => { c.own_mut(no).along = Some(v); return; } Key("wide", _) => { c.wide = Some(v); return; } Key("deep", _) => { c.deep = Some(v); return; } Key("high", _) => { c.high = Some(v); return; } _ => {} }
-    let n = match k.0 { "gap" => &mut c.gap, "wall" => &mut c.wall, "floor" => &mut c.floor, "lid" => &mut c.lid, "below" => &mut c.below, "above" => &mut c.above, "corner" => &mut c.corner, "room" => &mut c.room, "post" => &mut c.post, "light" => &mut c.light, _ => return };
+    let n = match k.0 { "gap" => &mut c.gap, "wall" => &mut c.wall, "floor" => &mut c.floor, "lid" => &mut c.lid, "below" => &mut c.below, "above" => &mut c.above, "corner" => &mut c.corner, "room" => &mut c.room, "post" => &mut c.post, "light" => &mut c.light, "fan" => &mut c.fan_size, _ => return };
     *n = v;
 }
 

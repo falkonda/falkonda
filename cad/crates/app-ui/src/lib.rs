@@ -1,4 +1,5 @@
 //! The look and the input of a program without a toolkit: elements, layout, text, icons.
+pub mod access;
 pub mod el;
 pub mod font;
 pub mod geom;

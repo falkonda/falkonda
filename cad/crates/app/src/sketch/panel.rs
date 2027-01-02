@@ -372,7 +372,7 @@ pub fn left(v: &mut V<'_>, w: &Work, s: &Session) -> El {
     let (a, t) = (v.a, v.t);
     let id = s.step;
     let again = act(move |a| a.rename(Named::Step(id)));
-    let name = if a.naming.as_ref().is_some_and(|n| n.what == Named::Step(id)) { row().margin(0.0, 0.0, 3.0, -7.0).kid(naming(v)) } else { line(w.part.step(id).map_or(Said::default(), |s| Said::name(s.name.clone())), size(16.0).weight(600), t.ink).id("sk name").double(again.clone()) };
+    let name = if a.naming.as_ref().is_some_and(|n| n.what == Named::Step(id)) { row().margin(0.0, 0.0, 3.0, -7.0).kid(naming(v)) } else { line(w.part.step(id).map_or(Said::default(), |s| Said::name(s.name.clone())), size(16.0).weight(600), t.ink).id("sk name").double(again.clone()).keys() };
     let top = row().min_h(52.0).pads(6.0, 10.0, 6.0, 16.0).gap(8.0).kid(col().grow(1.0).gap(1.0).kid(name).kid(line(a.sketch_host(), small(), t.ink3))).kid(ib(t, "text", false, again).id("sk rename").tip(say!("Rename"), "", ""));
 
     let mut seen: HashMap<Said, u32> = HashMap::new();

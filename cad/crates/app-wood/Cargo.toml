@@ -1,0 +1,15 @@
+# Panels of wood and how they hold together: finds where they meet, works out dowels, screws, fingers, grooves and dovetails, and lays out
+# cabinets, drawers and boxes by the rules of the trade. Knows nothing of the window, the document or the kernel: it takes and gives numbers.
+[package]
+name = "app-wood"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+ecad-say = { workspace = true }
+kern-math.workspace = true

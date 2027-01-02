@@ -31,7 +31,7 @@ pub use words::{Change, Job, Studio, is_word};
 pub const LETTERS: (&[&[u8]], &[&str]) = (&[include_bytes!("../../app/assets/fonts/UbuntuSans.ttf")], &["Ubuntu Sans"]);
 
 /// What came out of a script.
-pub struct Ran { pub report: Report<Body>, pub jobs: Vec<Job>, /** Assemblies to keep, each with its file. */ pub saves: Vec<(String, app_doc::Project)>, /** It asked for distances. */ pub checked: bool }
+pub struct Ran { pub report: Report<Body>, pub jobs: Vec<Job>, /** Assemblies to keep, each with its file. */ pub saves: Vec<(String, app_doc::Project)>, /** Robots for simulators, each with the file it is asked for as. */ pub robots: Vec<(String, app_robot::Form, app_robot::Robot)>, /** It asked for distances. */ pub checked: bool }
 
 /// Runs a script that may use the words for films and joints. The files are not made yet.
 pub fn run(runner: &mut Runner<Occt>, src: &str, opt: &Options) -> Ran { run_beside(runner, src, opt, None) }
@@ -41,7 +41,7 @@ pub fn run_beside(runner: &mut Runner<Occt>, src: &str, opt: &Options, folder: O
     let mut s = Studio::new().beside(folder);
     let mut report = runner.run_in(&mut s, src, opt);
     if report.ok() && s.left() { report.warnings.push(Diag::new(0, "no film shows the last scenes").fix("end with film([...],\"part.mp4\")")); }
-    let (mut jobs, mut saves) = (vec![], vec![]);
+    let (mut jobs, mut saves, mut robots) = (vec![], vec![], vec![]);
     if report.ok() {
         // what the joints say can only be tried on bodies that are there
         for j in &s.jobs { if let Err(e) = j.moves(&report.given) { report.errors.push(Diag::new(0, format!("{}: {e}", j.file))); } }
@@ -58,10 +58,14 @@ pub fn run_beside(runner: &mut Runner<Occt>, src: &str, opt: &Options, folder: O
             Ok(l) => for t in l { report.output.push((0, t.line.into())); for w in t.wrong { report.errors.push(Diag::new(0, w).fix(say!("move its ends, lead it with by=[[x,y,z]], or give the joint min= and max="))); } },
             Err(e) => report.errors.push(Diag::new(0, e)),
         }
-        for q in &s.saves { match save::project(q, &report.given) { Ok(p) => saves.push((q.file.clone(), p)), Err(e) => report.errors.push(Diag::new(0, format!("{}: {e}", q.file))) } }
-        if report.ok() { jobs = s.jobs; } else { saves.clear(); }
+        for q in &s.saves {
+            let mut bad = |e: String| report.errors.push(Diag::new(0, format!("{}: {e}", q.file)));
+            if let Some((form, free)) = q.robot { match save::robot(q, &report.given, free) { Ok(r) => robots.push((q.file.clone(), form, r)), Err(e) => bad(e) } continue; }
+            match save::project(q, &report.given) { Ok(p) => saves.push((q.file.clone(), p)), Err(e) => bad(e) }
+        }
+        if report.ok() { jobs = s.jobs; } else { saves.clear(); robots.clear(); }
     }
-    Ran { report, jobs, saves, checked: !s.checks.is_empty() || !s.joints.cables.is_empty() }
+    Ran { report, jobs, saves, robots, checked: !s.checks.is_empty() || !s.joints.cables.is_empty() }
 }
 
 /// What the joints of a film come to.

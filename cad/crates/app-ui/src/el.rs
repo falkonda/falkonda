@@ -2,6 +2,7 @@
 use crate::font::Type;
 use crate::geom::{Color, Edges, Pt, Rect};
 use crate::scene::{Brush, Inks};
+pub use ecad_access::{Is, Loud, Number};
 use crate::tongue::shown;
 use ecad_say::{Said, Say};
 use std::hash::{Hash, Hasher};
@@ -108,14 +109,26 @@ pub type OnDrag<M> = Rc<dyn Fn(Drag) -> Option<M>>;
 /// Everything the pointer does over a box that wants to know it all, such as the 3D stage.
 #[derive(Clone, Copy, Debug)]
 pub enum Raw { Move(Pt, Mods), Leave, Down(Drag), Drag(Drag), Up(Drag), Wheel(Pt, f32, Mods) }
+pub type OnStep<M> = Rc<dyn Fn(f64) -> Option<M>>;
 pub type OnRaw<M> = Rc<dyn Fn(Raw, Rect) -> Option<M>>;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Tip { /** In English, too, by which tests find it. */ pub english: String, pub title: String, pub key: String, pub text: String }
 
-pub struct On<M> { pub click: Option<M>, pub double: Option<M>, pub menu: Option<M>, pub drag: Option<OnDrag<M>>, pub raw: Option<OnRaw<M>>, pub enter: Option<M>, pub leave: Option<M>, pub tip: Option<Tip>, /** Clicks fall through to what lies behind. */ pub through: bool, pub focus: bool, /** Takes the pointer even without doing anything, so that nothing behind reacts. */ pub solid: bool, /** The menu comes with the press already, not when the button is let go. */ pub at_once: bool }
+/// What an element is for somebody who does not see it. What is missing here is read off the element itself: its words, its hint, what it does.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct About {
+    pub is: Option<Is>, pub name: Option<String>, pub value: String, pub more: String,
+    pub on: Option<bool>, pub open: Option<bool>, pub off: bool, pub wrong: bool, pub loud: Option<Loud>, pub number: Option<Number>,
+    /** Its words are the key of what is around it. */ pub key: bool,
+    /** It is only an ornament, with all that is in it. */ pub mute: bool,
+    /// Which of the areas of the window it lies in, in the order in which the keyboard goes through them. 0 is not said.
+    pub area: u8,
+}
 
-impl<M> Default for On<M> { fn default() -> Self { Self { click: None, double: None, menu: None, drag: None, raw: None, enter: None, leave: None, tip: None, through: false, focus: false, solid: false, at_once: false } } }
+pub struct On<M> { pub click: Option<M>, pub double: Option<M>, pub menu: Option<M>, pub drag: Option<OnDrag<M>>, pub raw: Option<OnRaw<M>>, pub enter: Option<M>, pub leave: Option<M>, pub tip: Option<Tip>, /** Clicks fall through to what lies behind. */ pub through: bool, pub focus: bool, /** Takes the pointer even without doing anything, so that nothing behind reacts. */ pub solid: bool, /** The menu comes with the press already, not when the button is let go. */ pub at_once: bool, /** Only the keyboard goes there, a click leaves it where it was. */ pub keys: bool, /** Something that is slid: the arrows move it by so many steps. */ pub step: Option<OnStep<M>>, pub about: Option<Box<About>> }
+
+impl<M> Default for On<M> { fn default() -> Self { Self { click: None, double: None, menu: None, drag: None, raw: None, enter: None, leave: None, tip: None, through: false, focus: false, solid: false, at_once: false, keys: false, step: None, about: None } } }
 
 pub struct El<M> { pub kind: Kind<M>, pub s: Style, pub kids: Vec<El<M>>, pub key: Option<u64>, pub on: On<M> }
 
@@ -225,12 +238,42 @@ impl<M> El<M> {
     pub fn menu(mut self, m: M) -> Self { self.on.menu = Some(m); self }
     /// A menu that comes while the right button is still down. The menu of a window belongs to the desktop, and it wants that.
     pub fn menu_at_once(mut self, m: M) -> Self { self.on.at_once = true; self.menu(m) }
-    pub fn drag(mut self, f: impl Fn(Drag) -> Option<M> + 'static) -> Self { self.on.drag = Some(Rc::new(f)); self }
+    pub fn drag(mut self, f: impl Fn(Drag) -> Option<M> + 'static) -> Self { self.on.drag = Some(Rc::new(f)); self.on.keys = true; self }
+    /// The keyboard can go there, though a click leaves it where it was.
+    pub fn keys(mut self) -> Self { self.on.keys = true; self }
+    /// What is slid with the mouse goes by steps with the arrows: how many, and down if negative.
+    pub fn steps(mut self, f: impl Fn(f64) -> Option<M> + 'static) -> Self { self.on.step = Some(Rc::new(f)); self.on.keys = true; self }
     pub fn raw(mut self, f: impl Fn(Raw, Rect) -> Option<M> + 'static) -> Self { self.on.raw = Some(Rc::new(f)); self }
     pub fn enter(mut self, m: M) -> Self { self.on.enter = Some(m); self }
     pub fn leave(mut self, m: M) -> Self { self.on.leave = Some(m); self }
     pub fn tip(mut self, title: impl Say, key: impl Into<String>, text: impl Say) -> Self { self.on.tip = Some(Tip { english: title.english().into(), title: shown(&title), key: key.into(), text: shown(&text) }); self }
     pub fn through(mut self) -> Self { self.on.through = true; self }
     pub fn solid(mut self) -> Self { self.on.solid = true; self }
-    pub fn no_focus(mut self) -> Self { self.on.focus = false; self }
+    /// A click leaves the keyboard where it was. What can be pressed is still reached by key.
+    pub fn no_focus(mut self) -> Self { (self.on.focus, self.on.keys) = (false, self.on.click.is_some()); self }
+
+    // for screen readers
+    fn about(mut self, f: impl FnOnce(&mut About)) -> Self { f(self.on.about.get_or_insert_default()); self }
+    pub fn is(self, is: Is) -> Self { self.about(|a| a.is = Some(is)) }
+    /// How it is called where it has no words of its own, or where those say too little.
+    pub fn named(self, name: impl Say) -> Self { let n = shown(&name); self.about(|a| a.name = Some(n)) }
+    /// What it holds at the moment.
+    pub fn holds(self, v: impl Say) -> Self { let v = shown(&v); self.about(|a| a.value = v) }
+    /// What else there is to say about it.
+    pub fn explained(self, v: impl Say) -> Self { let v = shown(&v); self.about(|a| a.more = v) }
+    /// Turned on or off, chosen or not.
+    pub fn state(self, on: bool) -> Self { self.about(|a| a.on = Some(on)) }
+    /// A list hangs from it.
+    pub fn opens(self, open: bool) -> Self { self.about(|a| a.open = Some(open)) }
+    pub fn greyed(self) -> Self { self.about(|a| a.off = true) }
+    pub fn wrong(self, c: bool) -> Self { self.about(|a| a.wrong = c) }
+    /// Is read out when it comes, or when it changes.
+    pub fn loud(self, l: Loud) -> Self { self.about(|a| a.loud = Some(l)) }
+    pub fn number(self, n: Number) -> Self { self.about(|a| a.number = Some(n)) }
+    pub fn key_words(self) -> Self { self.about(|a| a.key = true) }
+    /// A part of the window that F10 goes to.
+    pub fn area(self, nr: u8, name: impl Say) -> Self { let n = shown(&name); self.about(|a| (a.is, a.name, a.area) = (Some(Is::Region), Some(n), nr)) }
+    /// Lies above an area and belongs to it.
+    pub fn in_area(self, nr: u8) -> Self { self.about(|a| a.area = nr) }
+    pub fn mute(self) -> Self { self.about(|a| a.mute = true) }
 }

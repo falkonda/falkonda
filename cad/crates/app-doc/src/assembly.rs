@@ -81,14 +81,24 @@ pub struct Assembly {
     pub sheets: Vec<std::sync::Arc<app_paper::Sheet>>,
     /// What ties it to the circuit board in it.
     pub runs: crate::runs::Runs,
+    /// What simulators of robots want to know of it.
+    pub robot: crate::robot::Robot,
     /// How it goes together, where somebody has changed what the program found.
     pub howto: crate::howto::HowTo,
+    /// Gaps that are watched, and how far sizes may be off.
+    pub stacks: crate::stack::Stacks,
     /// Words that belong to a place of it.
     pub remarks: Vec<crate::remark::Remark>,
     /// Cables, hoses and pipes, by their numbers.
     pub cables: BTreeMap<u32, crate::cables::Cable>,
+    /// What shafts, bearings, bolts and springs have to do here, by a number of its own.
+    pub duties: BTreeMap<u32, crate::machine::Duty>,
+    /// Sets of gears, by their numbers.
+    pub gears: BTreeMap<u32, crate::sets::GearSet>,
     /// What is chosen for its pictures and its film. A body is called by its component and which one of the part it is.
     pub pic: crate::pic::Pic,
+    /// What it has to stand.
+    pub trial: crate::trial::Trial,
     /// Rows, circles and mirrored copies of components.
     pub manys: Vec<crate::many::Many>,
 }
@@ -99,7 +109,7 @@ impl Default for Assembly { fn default() -> Self { Self::new(word!("Assembly")) 
 pub struct Line { pub of: u32, pub row: Option<usize>, pub only: Option<Body>, /** The mirrored one. */ pub flip: bool, pub count: usize }
 
 impl Assembly {
-    pub fn new(name: &str) -> Self { Self { name: name.into(), mech: app_joint::Assembly::new(), comps: BTreeMap::new(), grips: BTreeMap::new(), drives: BTreeMap::new(), poses: vec![], setups: vec![], setup: None, meant: BTreeSet::new(), sheets: vec![], runs: Default::default(), cables: BTreeMap::new(), howto: Default::default(), remarks: vec![], pic: Default::default(), manys: vec![] } }
+    pub fn new(name: &str) -> Self { Self { name: name.into(), mech: app_joint::Assembly::new(), comps: BTreeMap::new(), grips: BTreeMap::new(), drives: BTreeMap::new(), poses: vec![], setups: vec![], setup: None, meant: BTreeSet::new(), sheets: vec![], duties: BTreeMap::new(), runs: Default::default(), robot: Default::default(), cables: BTreeMap::new(), gears: BTreeMap::new(), howto: Default::default(), stacks: Default::default(), remarks: vec![], pic: Default::default(), trial: Default::default(), manys: vec![] } }
 
     pub fn comp(&self, id: CompId) -> Comp { self.comps.get(&id.number()).cloned().unwrap_or_default() }
     pub fn of(&self, id: CompId) -> &Of { self.comps.get(&id.number()).map_or(&Of::Group, |c| &c.of) }
@@ -142,6 +152,7 @@ impl Assembly {
             if old.id != id { self.mech.set_ground(is, old.ground).ok()?; }
             let c = self.comp(old.id);
             self.comps.insert(is.number(), c);
+            if let Some(l) = self.robot.limbs.get(&old.id.number()).cloned() { self.robot.limbs.insert(is.number(), l); }
             new.insert(old.id, is);
         }
         let joints: Vec<app_joint::Joint> = self.mech.joints().iter().filter(|j| new.contains_key(&j.a.on) && new.contains_key(&j.b.on)).cloned().collect();
@@ -152,7 +163,7 @@ impl Assembly {
             let name = self.free_joint(plain_name(&j.name));
             let mut ask = j.kind.between(a, b).name(name).flip(j.flip).offset(j.offset).start(j.start);
             for (k, v) in j.values().iter().enumerate() { ask.values[k] = *v; }
-            if let Ok(n) = self.mech.tie(ask) { if !j.on { self.mech.set_on(n, false).ok(); } if let Some(g) = self.grips.get(&j.id.number()).cloned() { self.grips.insert(n.number(), g); } came.insert(j.id, n); }
+            if let Ok(n) = self.mech.tie(ask) { if !j.on { self.mech.set_on(n, false).ok(); } if let Some(g) = self.grips.get(&j.id.number()).cloned() { self.grips.insert(n.number(), g); } if let Some(m) = self.robot.muscles.get(&j.id.number()).cloned() { self.robot.muscles.insert(n.number(), m); } came.insert(j.id, n); }
         }
         // and so do the gears between them
         let links: Vec<app_joint::Link> = self.mech.links().iter().filter(|l| l.vals().all(|v| came.contains_key(&v.joint))).cloned().collect();
@@ -175,14 +186,21 @@ impl Assembly {
         self.grips.retain(|j, _| mech.joint(JointId::new(*j)).is_some());
         self.drives.retain(|l, _| mech.link_of(LinkId::new(*l)).is_some());
         self.meant.retain(|(a, b)| [a, b].iter().all(|c| mech.component(CompId::new(**c)).is_some()));
+        self.robot.limbs.retain(|c, _| mech.component(CompId::new(*c)).is_some());
+        self.robot.muscles.retain(|j, _| mech.joint(JointId::new(*j)).is_some());
+        self.robot.sweep();
         for p in &mut self.poses { p.at.retain(|(j, k), _| mech.joint(JointId::new(*j)).is_some_and(|j| (*k as usize) < j.values().len())); }
         let here = |a: crate::runs::At| mech.joint(JointId::new(a.0)).is_some_and(|j| (a.1 as usize) < j.values().len());
         self.runs.leads.retain(|l| here(l.joint));
         self.runs.feels.retain(|f| here(f.joint));
         self.runs.loose.retain(|c| mech.component(CompId::new(*c)).is_some());
         self.howto.sweep(|u| mech.component(CompId::new(u.0)).is_some());
+        for d in self.duties.values_mut() { d.on.retain(|c| mech.component(CompId::new(*c)).is_some()); }
+        self.duties.retain(|_, d| !d.on.is_empty());
+        self.stacks.sweep(|c| mech.component(CompId::new(c)).is_some());
         self.remarks.retain(|r| mech.component(CompId::new(r.on)).is_some());
         self.sweep_cables();
+        self.sweep_gears();
     }
 
     /// The numbers of all parts and assemblies in it, straight ones only.

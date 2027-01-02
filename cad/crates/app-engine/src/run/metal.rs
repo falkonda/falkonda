@@ -14,10 +14,10 @@ pub struct Prism { pub frame: Frame, pub shape: Shape, pub lo: f64, pub hi: f64,
 
 /// How a strip of sheet goes on.
 #[derive(Clone, Copy, Debug)]
-enum Go { Line(f64), /** The angle, to the left when above zero, and the radius of the side that is followed. */ Arc(f64, f64) }
+pub(super) enum Go { Line(f64), /** The angle, to the left when above zero, and the radius of the side that is followed. */ Arc(f64, f64) }
 /// A strip seen from the side. `left` says on which side of the way the metal lies. Its numbers: 2 and 3 for the ends, and for the piece `n`
 /// 4n on the way and 4n + 1 on the other side.
-fn ribbon(at: Point2, dir: Vec2, moves: &[(u32, Go)], t: f64, left: bool) -> (Shape, Point2, Vec2) {
+pub(super) fn ribbon(at: Point2, dir: Vec2, moves: &[(u32, Go)], t: f64, left: bool) -> (Shape, Point2, Vec2) {
     let off = |d: Vec2| if left { d.perp() * t } else { -d.perp() * t };
     let turn = |d: Vec2, w: f64| { let (s, c) = w.sin_cos(); Vec2::new(d.x * c - d.y * s, d.x * s + d.y * c) };
     let (mut p, mut d) = (at, dir);
@@ -53,7 +53,7 @@ fn ribbon(at: Point2, dir: Vec2, moves: &[(u32, Go)], t: f64, left: bool) -> (Sh
 }
 fn back(p: &Piece) -> Piece { match *p { Piece::Line { a, b } => Piece::Line { a: b, b: a }, Piece::Arc { a, b, c, r, left, full } => Piece::Arc { a: b, b: a, c, r, left: !left, full }, ref p => p.clone() } }
 /// A closed shape through these places, its sides numbered from 1.
-fn poly(p: &[Point2]) -> Shape {
+pub(super) fn poly(p: &[Point2]) -> Shape {
     let area: f64 = (0..p.len()).map(|i| p[i].cross(p[(i + 1) % p.len()])).sum();
     let p: Vec<Point2> = if area < 0.0 { p.iter().rev().copied().collect() } else { p.to_vec() };
     Shape { outer: (0..p.len()).map(|i| (i as u32 + 1, Piece::Line { a: p[i], b: p[(i + 1) % p.len()] })).collect(), holes: vec![] }
@@ -113,7 +113,7 @@ struct Before {
 }
 
 /// Border lines of a face, seen in a rim: along the edge and out of the sheet.
-struct Border(Vec<Vec<Vec2>>);
+pub(super) struct Border(Vec<Vec<Vec2>>);
 impl Border {
     fn cross(&self, p: f64) -> Vec<f64> {
         let mut v: Vec<f64> = self.0.iter().flat_map(|l| l.windows(2)).filter(|w| (w[0].y > p) != (w[1].y > p)).map(|w| w[0].x + (w[1].x - w[0].x) * (p - w[0].y) / (w[1].y - w[0].y)).collect();
@@ -122,13 +122,13 @@ impl Border {
     }
     /// From where to where there is metal around `s`, so far out.
     fn around(&self, s: f64, p: f64) -> Option<(f64, f64)> { self.cross(p).chunks(2).find(|c| c.len() == 2 && c[0] <= s && s <= c[1]).map(|c| (c[0], c[1])) }
-    fn has(&self, s: f64, p: f64) -> bool { self.around(s, p).is_some() }
+    pub(super) fn has(&self, s: f64, p: f64) -> bool { self.around(s, p).is_some() }
 }
 
 impl Run<'_> {
-    pub(crate) fn rule(&self, id: u32, q: &Rule) -> Do<Metal> {
+    pub(crate) fn rule(&self, id: u32, q: &Rule, body: Name) -> Do<Metal> {
         let t = self.size(id, "t", &q.t, 2.0)?;
-        let m = Metal { t, r: self.bend_radius(id, &q.r, t)?, k: self.num(&q.k)?, relief: q.relief.clone(), slot: match &q.slot { Some(n) => self.size(id, "slot", n, t)?, None => t }, gap: self.num(&q.gap)? };
+        let m = Metal { t, r: self.bend_radius(id, &q.r, t)?, k: self.num(&q.k)?, relief: q.relief.clone(), slot: match &q.slot { Some(n) => self.size(id, "slot", n, t)?, None => t }, gap: self.num(&q.gap)?, chart: Metal::chart_of(self.part, body, t), by: id };
         if !(0.0..=1.0).contains(&m.k) { return Err(Fault::new(say!("The K factor lies between 0 and 1, usually between 0.3 and 0.5")).fix(say!("Use 0.44"), Mend::Set(at(id, "k"), 0.44)).into()); }
         if m.gap < 0.05 { return Err(Fault::new(say!("Two sides need at least 0.05 mm between them, or they become one")).fix(say!("Use 0.5 mm"), Mend::Set(at(id, "gap"), 0.5)).into()); }
         Ok(m)
@@ -139,7 +139,7 @@ impl Run<'_> {
         Ok(r)
     }
 
-    fn prism(&self, f: u32, q: &Prism) -> Do<Made> {
+    pub(super) fn prism(&self, f: u32, q: &Prism) -> Do<Made> {
         let base = q.frame.with_origin(q.frame.origin() + q.frame.z() * q.lo);
         let dir = q.frame.z() * (q.hi - q.lo);
         self.one(q.shape.mix(Mix::new("pull").frame(&base).vec(dir).int(f)).done(), f, |cx| Occt.extrude(cx, &q.shape.profile(base), dir))
@@ -147,7 +147,7 @@ impl Run<'_> {
 
     // ---- the first sheet ----
     pub(super) fn plate(&mut self, s: &Step, q: &Plate) -> Do<()> {
-        let rule = self.rule(s.id, &q.rule)?;
+        let rule = self.rule(s.id, &q.rule, Name { step: s.id, piece: 0 })?;
         let f = self.eng.own(s.id, 0);
         let (frame, shapes, span) = match q.form {
             Form::Rect => (self.frame(&q.on)?, vec![Shape::rect(Point2::new(self.num(&q.x)?, self.num(&q.y)?), self.size(s.id, "w", &q.w, 80.0)?, self.size(s.id, "l", &q.l, 50.0)?, 0.0)], if q.flip { (0.0, -rule.t) } else { (0.0, rule.t) }),
@@ -215,7 +215,7 @@ impl Run<'_> {
 
     // ---- what is there ----
     /// How thick a body is behind a flat face: the nearest face that looks the other way.
-    fn thick(all: &[Lie], f: usize) -> Option<f64> {
+    pub(super) fn thick(all: &[Lie], f: usize) -> Option<f64> {
         let Sits::Plane { o, n } = all[f].sits else { return None };
         all.iter().filter_map(|l| match l.sits { Sits::Plane { o: p, n: k } if n.dot(k) < -1.0 + 1e-9 => Some((o - p).dot(n)), _ => None }).filter(|d| *d > 1e-6).min_by(f64::total_cmp)
     }
@@ -223,9 +223,9 @@ impl Run<'_> {
     pub(crate) fn metal_of(&self, b: usize, seen: Option<f64>) -> Do<Metal> {
         if let Some(m) = self.metals.get(&self.bodies[b].id) { return Ok(m.clone()); }
         let t = seen.or_else(|| Metal::guess(&self.bodies[b].body)).ok_or_else(|| Fault::new(say!("This is not a sheet: it has no two sides that lie close to each other")))?;
-        Ok(Metal { t, r: t, slot: t, ..Metal::default() })
+        Ok(Metal { t, r: t, slot: t, chart: Metal::chart_of(self.part, self.bodies[b].id, t), ..Metal::default() })
     }
-    fn border(&self, b: usize, f: usize, o: Vec3, e: Vec3, u: Vec3) -> Do<Border> {
+    pub(super) fn border(&self, b: usize, f: usize, o: Vec3, e: Vec3, u: Vec3) -> Do<Border> {
         let body = &self.bodies[b].body;
         let info = body.edges()?;
         Ok(Border(body.parts.edges.iter().enumerate().filter(|(i, q)| !info[*i].inner && q.sides.iter().any(|s| s.face == f)).map(|(i, _)| trace(body, i).iter().map(|p| Vec2::new((*p - o).dot(e), (*p - o).dot(u))).collect()).collect()))
@@ -627,7 +627,7 @@ impl Run<'_> {
         let mut u = e0.cross(z);
         if q.flip { u = -u; }
         let e = u.cross(n).normalized().unwrap_or(e0);
-        let ba = th * (r + m.k * t);
+        let ba = m.allowance(th, r);
         let (from, moves) = match &q.jog {
             None => (-0.5 * ba, vec![(1, Go::Arc(th, r))]),
             Some(h) => {

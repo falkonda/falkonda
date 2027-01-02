@@ -43,6 +43,7 @@ pub fn overlay(v: &mut V<'_>, plate: &mut Plate) {
     }
     if q.howto.is_some() { super::howto_view::overlay(v, plate); return; }
     if super::many::overlay(v, plate) { return; }
+    if q.stack.is_some() { super::stack_view::overlay(v, plate); return; }
     if super::cabling::overlay(v, plate) { return; }
     if a.norms_aims() { crate::norms::overlay(v, w, q, plate); return; }
     if a.remarks_on() { crate::remark::overlay(v, w, plate); return; }
@@ -85,17 +86,19 @@ pub fn bars(v: &mut V<'_>) -> Option<El> {
         return Some(bar(row().kid(line(if g.seen { super::running::pace(g) } else { say!("It begins") }, mid(), t.ink)).kid(btn(t, Some(if g.still { "play" } else { "pause" }), if g.still { say!("Go on") } else { say!("Pause") }, Look::Quiet, act(|a| a.run_pause()))).kid(btn(t, Some("halt"), say!("Stop"), Look::Quiet, act(|a| { a.run_stop(); })))));
     }
     if let Some(p) = &q.howto { return super::howto_view::bar(v, p); }
+    if let Some(p) = &q.stack { return super::stack_view::bar_at_foot(t, p); }
     if q.explode {
         let f = q.apart as f32;
         let e = draw(move |b, n| { let (x0, x1, y) = (n.r.x + 8.0, n.r.right() - 8.0, n.r.mid().y); let x = x0 + (x1 - x0) * f; b.fill(rect(x0, y - 1.5, x1 - x0, 3.0), 1.5, t.line); b.fill(rect(x0, y - 1.5, x - x0, 3.0), 1.5, t.blue); b.panel(rect(x - 7.0, y - 7.0, 14.0, 14.0), 7.0, t.field, 1.5, t.blue); })
-            .id("apart").size(220.0, 26.0).cursor(Cursor::Slide).drag(|d: Drag| Some(act(move |a| if d.phase == Phase::Move { let f = f64::from((d.at.x - d.r.x - 8.0) / (d.r.w - 16.0)); a.pull_apart(f); })));
+            .id("apart").size(220.0, 26.0).cursor(Cursor::Slide).drag(|d: Drag| Some(act(move |a| if d.phase == Phase::Move { let f = f64::from((d.at.x - d.r.x - 8.0) / (d.r.w - 16.0)); a.pull_apart(f); }))).steps(|n| Some(act(move |a| { let now = a.asm().map_or(0.0, |q| q.apart); a.pull_apart(now + n * 0.05); }))).named(say!("Pulled apart")).holds(format!("{} %", fmt(f64::from(f) * 100.0, 0)));
         return Some(bar(row().kid(line(say!("Pulled apart"), mid(), t.ink)).kid(e).kid(btn(t, None, say!("Together"), Look::Quiet, act(|a| a.explode())))));
     }
     if let Some(l) = q.joining.as_ref().and_then(|j| j.link) { return Some(row().abs(Some(0.0), None, Some(0.0), Some(16.0)).justify(Put::Center).through().kid(row().h(38.0).pad(14.0, 0.0).round(R3).floats(t).through().kid(line(if l.busy { say!("Looking at their shapes…") } else if l.first.is_some() { say!("Now click the part it drives") } else { say!("Click the gear, pulley, pinion or cam that drives") }, mid(), t.ink)))); }
     if q.joining.is_some() { return Some(row().abs(Some(0.0), None, Some(0.0), Some(16.0)).justify(Put::Center).through().kid(row().h(38.0).pad(14.0, 0.0).round(R3).floats(t).through().kid(line(if q.joining.as_ref().is_some_and(|j| j.first.is_some()) { say!("Now click where it belongs on the other part") } else { say!("Click a hole, a shaft, a face or an edge") }, mid(), t.ink)))); }
     if let Some(w) = q.want { return Some(row().abs(Some(0.0), None, Some(0.0), Some(16.0)).justify(Put::Center).through().kid(row().h(38.0).pad(14.0, 0.0).round(R3).floats(t).through().kid(line(super::many::asked(q, w), mid(), t.ink)))); }
     if a.norms_aims() && a.say.is_none() { return Some(row().abs(Some(0.0), None, Some(0.0), Some(16.0)).justify(Put::Center).through().kid(row().h(38.0).pad(14.0, 0.0).round(R3).floats(t).through().kid(line(say!("Click the hole or the shaft it goes with"), mid(), t.ink)))); }
-    if q.doc.mech.components().is_empty() { return Some(row().cover().justify(Put::Center).align(Put::Center).through().kid(col().align(Put::Center).gap(10.0).through().kid(text(say!("Put parts together here"), size(20.0).weight(600)).ink(t.ink)).kid(text(say!("Insert the first part. It stands on the ground, and all others are joined to it."), body()).ink(t.ink2)).kid(btn(t, Some("insert"), say!("Insert a part"), Look::Main, act(|a| a.insert_menu(To::Key(key("first-insert")), Side::Below))).id("first-insert").margin(6.0, 0.0, 0.0, 0.0)))); }
+    if let Some(e) = super::gearing::drawing(v) { return Some(e); }
+    if q.doc.mech.components().is_empty() && q.mach.page.is_none() { return Some(row().cover().justify(Put::Center).align(Put::Center).through().kid(col().align(Put::Center).gap(10.0).through().kid(text(say!("Put parts together here"), size(20.0).weight(600)).ink(t.ink)).kid(text(say!("Insert the first part. It stands on the ground, and all others are joined to it."), body()).ink(t.ink2)).kid(btn(t, Some("insert"), say!("Insert a part"), Look::Main, act(|a| a.insert_menu(To::Key(key("first-insert")), Side::Below))).id("first-insert").margin(6.0, 0.0, 0.0, 0.0)))); }
     if a.shapes_busy() > 0 && q.missing > 0 { return Some(bar(row().kid(line(say!("Building the parts"), body(), t.ink2)))); }
     None
 }
@@ -105,7 +108,7 @@ struct Item { ic: &'static str, name: Said, key: &'static str, say: Said, on: bo
 /// A new group begins with these.
 const BREAKS: &[&str] = &["Joint", word!("Pattern"), "Simulate", "Play", "Section"];
 /// Where there is little room these step aside first.
-const ASIDE: &[&str] = &["Ground", word!("Notes"), "Start pose", "Stop at contact", "Group", "Picture", "Section", "Play", "Nest", word!("Replace"), "Drawing", word!("Assembly instructions"), "Exploded view", "Parts list", word!("Mirror"), word!("Pattern")];
+const ASIDE: &[&str] = &["Compare", "Ground", word!("Notes"), "Start pose", "Stop at contact", word!("Tolerance stack-up"), "Group", word!("Machine parts"), word!("Assembly instructions"), "Picture", "Section", "Play", "Nest", word!("Replace"), "Drawing", "Exploded view", "Parts list", word!("Mirror"), word!("Pattern"), word!("Motion link"), word!("Cable or pipe"), word!("Gears")];
 type Tool<'a> = &'a dyn Fn(&'static str, Said, bool, Act) -> El;
 pub fn strip(v: &mut V<'_>, mut r: El, tool: Tool<'_>, rule: &dyn Fn() -> El) -> El {
     let a = v.a;
@@ -116,7 +119,9 @@ pub fn strip(v: &mut V<'_>, mut r: El, tool: Tool<'_>, rule: &dyn Fn() -> El) ->
     let mut put = |ic: &'static str, name: Said, key: &'static str, say: Said, on: bool, ok: bool, does: Act| all.push(Item { ic, name, key, say, on, ok, does });
     put("insert", say!("Insert"), "I", say!("A part of this project, a new one, or a file\nAlso known as Component, Place"), false, true, act(|a| a.insert_menu(To::Key(key(("tool", "Insert"))), Side::Below)));
     put("norm", say!("Standard parts"), "", say!("Screws, nuts, bearings and profiles. They find the hole and their size by themselves\nAlso known as Toolbox, Content Center"), a.norms.is_some(), true, act(|a| if !a.close_norms() { a.open_norms(); }));
+    put("gear", say!("Gears"), "", say!("A pair, a planetary set or a worm that holds your torque, with pins, joints and ratio"), a.gears.is_some(), true, act(|a| if !a.close_gears() { a.open_gears(None); }));
     put("fasten", say!("Fasten"), "F", say!("Fills every empty hole with the right screw, and drills where there is none\nAlso known as Insert fastener, Bolted connection, Smart Fasteners"), a.fasten_on(), !q.pieces.is_empty(), act(|a| if !a.close_fasten() { a.open_fasten(); }));
+    put("machine", say!("Machine parts"), "", say!("Shafts, bearings, bolted joints and springs: say what they have to do, and the right one is found, drawn and looked after\nAlso known as Design accelerator, Shaft generator, Bearing calculator, Bolted connection, Spring generator"), q.mach.page.is_some(), true, act(|a| if !a.close_mach() { super::machines_view::menu(a, To::Key(key(("tool", ecad_say::code("Machine parts"))))); }));
     put("joint", say!("Joint"), "J", say!("Holds two parts together and says how they move\nAlso known as Mate, Constraint"), q.joining.as_ref().is_some_and(|j| j.link.is_none()), many, act(|a| a.join_start()));
     put("cable", say!("Cable or pipe"), "C", say!("Runs a cable, a bundle of wires, a hose or a pipe from plug to plug, and finds its way by itself\nAlso known as Routing, Harness, Wire, Tube, Piping"), q.cables.making.is_some(), !q.pieces.is_empty(), act(|a| if a.cable_making() { a.asm_escape(); } else { a.cable_start(app_doc::cables::Sort::Cable); }));
     // only where there are two joints that it can tie
@@ -140,19 +145,27 @@ pub fn strip(v: &mut V<'_>, mut r: El, tool: Tool<'_>, rule: &dyn Fn() -> El) ->
     put("section", say!("Section"), "X", say!("Cut the view open"), a.work().is_some_and(|w| w.cut.open), many || !q.pieces.is_empty(), act(|a| a.start("section")));
     put("explode", say!("Exploded view"), "", say!("Shows how it goes together\nAlso known as Pull apart"), q.explode, many, act(|a| a.explode()));
     put("howto", say!("Assembly instructions"), "", say!("Step by step, with arrows and the tools: on the stage, as PDF, for the browser and as a film. The order is found by itself\nAlso known as Work instructions, Step-by-step, Exploded animation, Instruction manual"), q.howto.is_some(), many, act(|a| if !a.close_howto() { a.open_howto(); }));
+    put("stack", say!("Tolerance stack-up"), "", say!("Does it still fit when every part is a bit off? Click two faces: the sizes in between are found, and how many of 1,000 do not fit\nAlso known as Tolerance analysis, TolAnalyst, Tolerance chain, Worst case, RSS, Monte Carlo"), q.stack.is_some(), !q.pieces.is_empty(), act(|a| if !a.close_stack() { a.open_stack(); }));
     put("list", say!("Parts list"), "", say!("How many of each, with material and mass\nAlso known as Bill of materials, BOM"), q.list, !q.doc.comps.is_empty(), act(|a| { let on = a.asm().is_some_and(|q| q.list); a.show_list(!on); }));
     put("note", say!("Notes"), "", say!("Click a place and write what there is to say about it. Notes show on the page for the browser too\nAlso known as Annotation, Comment, Markup, Callout"), a.remarks_on(), !q.pieces.is_empty(), act(|a| if !a.close_remarks() { a.open_remarks(); }));
     put("drawing", say!("Drawing"), "", say!("On paper, with a parts list and a number at each part\nAlso known as Assembly drawing, blueprint"), false, !q.pieces.is_empty(), act(|a| a.open_paper()));
+    put("differ", say!("Compare"), "", say!("What changed between two versions, or in what somebody sent back: gone in red, new in green\nAlso known as Diff, Revision compare"), false, !q.pieces.is_empty(), act(|a| a.start("differ")));
     put("nest", say!("Nest"), "", say!("Lays all flat parts onto sheets with little waste, for laser, plasma or water\nAlso known as Nesting, Sheet layout, SigmaNEST"), false, !q.pieces.is_empty(), act(|a| a.open_nest()));
     put("image", say!("Picture"), "", say!("A real picture, or a video in which the joints move\nAlso known as Rendering"), false, !q.pieces.is_empty(), act(|a| a.open_picture()));
     // whatever changes something has to wait until it stands still again
     if q.runs() { for i in &mut all { i.ok &= matches!(i.name.english(), "Simulate" | "Section"); } }
     // what does not fit goes into a menu, from the least used on
-    let wide: Vec<f32> = all.iter().map(|i| (v.wide(i.name.clone(), size(13.0)) + 12.0).max(52.0) + 1.0).collect();
+    let wide: Vec<f32> = all.iter().map(|i| (v.wide(i.name.clone(), if i.on { size(13.0).weight(600) } else { size(13.0) }) + 12.0).max(52.0) + 1.0).collect();
     let room = v.a.size.x - crate::app::LEFT - 26.0 - BREAKS.len() as f32 * 13.0;
     let mut need: f32 = wide.iter().sum();
     let mut aside: Vec<usize> = vec![];
-    if need > room { need += 67.0; for n in ASIDE { if need <= room { break; } if let Some(i) = all.iter().position(|i| i.name == *n && !i.on) { need -= wide[i]; aside.push(i); } } }
+    if need > room {
+        need += 67.0;
+        // before there is a first part, what needs one goes first
+        let bare = q.pieces.is_empty();
+        let order = ASIDE.iter().filter(|n| bare && all.iter().any(|i| i.name == **n && !i.ok)).chain(ASIDE);
+        for n in order { if need <= room { break; } if let Some(i) = all.iter().position(|i| i.name == *n && !i.on).filter(|i| !aside.contains(i)) { need -= wide[i]; aside.push(i); } }
+    }
     let mut first = true;
     for (i, q) in all.iter().enumerate() {
         if BREAKS.contains(&q.name.english()) && !first { r = r.kid(rule()); first = true; }
@@ -174,8 +187,10 @@ pub fn hint(a: &App) -> Said {
     let Some(q) = a.asm() else { return Said::default() };
     if q.play.is_some() { return say!("**Esc** stops it"); }
     if let Some(p) = &q.howto { return super::howto_view::hint(p); }
+    if let Some(p) = &q.stack { return super::stack_view::hint(p); }
     if let Some(r) = &q.run { return super::running::hint(r.going.as_ref()); }
     if let Some(s) = super::cabling::hint(q) { return s; }
+    if let Some(s) = super::machines_view::hint(q) { return s; }
     if let Some(l) = q.joining.as_ref().and_then(|j| j.link) { return if l.first.is_none() { say!("**Click** the part that drives, **Esc** to leave") } else { say!("**Click** the part it drives, **Esc** to leave") }; }
     if let Some(j) = &q.joining { return if j.first.is_none() { say!("**Click** a place on one part, **Esc** to leave") } else { say!("**Click** the place on the other part, **Esc** to leave") }; }
     if let Some(w) = q.want { return if matches!(w, super::many::Want::Seed { .. }) { say!("**Click** the part, **Esc** to leave") } else { say!("**Click** an edge, a hole or a face, **Esc** to leave") }; }

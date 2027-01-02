@@ -55,10 +55,13 @@ impl Asm {
         Some(near.unwrap_or(f))
     }
     /// What each component weighs, and how many bodies weigh nothing because nobody said what they are made of.
-    fn weights(&self) -> (Vec<(CompId, Weight)>, usize) {
+    pub fn weights(&self) -> (Vec<(CompId, Weight)>, usize) {
         let mut all: BTreeMap<CompId, Weight> = BTreeMap::new();
         let mut open = 0;
+        // a robot out of a file weighs what the file says
+        for (c, l) in &self.doc.robot.limbs { if let Some(h) = &l.heft { all.insert(CompId::new(*c), Weight { grams: h.grams, middle: Vec3::new(h.middle[0], h.middle[1], h.middle[2]), about: h.about }); } }
         for p in &self.pieces {
+            if self.doc.robot.heft(p.comp.number()).is_some() { continue; }
             let f = p.is();
             if f.grams <= 0.0 { open += usize::from(f.open()); continue; }
             let m = &f.shown.seen.mesh;
@@ -135,6 +138,8 @@ impl App {
     pub fn can_run(&self) -> bool { self.asm().is_some_and(|a| a.doc.mech.joints().iter().any(|j| j.on && j.kind.free() > 0) || a.doc.mech.components().len() > 1 && !a.unheld().is_empty()) }
     pub fn open_run(&mut self) {
         self.close_howto();
+        self.close_stack();
+        self.close_trial();
         if self.asm().is_none() { self.tell(say!("Open an assembly first"), None); return; }
         if !self.can_run() { self.tell(say!("This needs a joint that moves, or a part that is loose"), None); return; }
         self.asm_halt();
@@ -241,6 +246,7 @@ impl App {
         if let Some(why) = g.runner.over() { r.why = Some(why); self.run_stop(); self.dirty = true; return; }
         let Some(f) = g.runner.take() else { return };
         a.doc.mech = f.mech;
+        if !g.still { a.mach.feel(super::machines::Felt { time: f.shot.time, pushes: f.shot.pushes.clone(), at: a.doc.mech.components().iter().map(|c| (c.id, a.doc.mech.world(c.id))).collect() }); }
         g.past.resize(a.doc.runs.leads.len(), vec![]);
         for (p, l) in g.past.iter_mut().zip(&a.doc.runs.leads) { if g.still { break; } p.push(f.shot.seen.motors.iter().find(|m| m.id == l.motor).map_or(0.0, |m| m.speed as f32)); if p.len() > PAST { p.remove(0); } }
         (g.shot, g.pace, g.seen) = (f.shot, f.pace, true);
@@ -487,9 +493,9 @@ fn motor(t: T, a: &Asm, g: &Going, m: &Turns) -> El {
 /// Where a joint stands while it runs.
 pub fn stands(t: T, kind: &joint::Kind, now: f64) -> El { value(t, if kind.values().first().is_some_and(|v| v.0 == Unit::Mm) { say!("{} mm", fmt(now, 1)) } else { say!("{}°", fmt(now, 1)) }) }
 fn slider(t: T, id: String, at: f64) -> El {
-    let f = at.clamp(0.0, 1.0) as f32;
+    let (f, id2) = (at.clamp(0.0, 1.0) as f32, id.clone());
     draw(move |b, w| { let (x0, x1, y) = (w.r.x + 7.0, w.r.right() - 7.0, w.r.mid().y); let x = x0 + (x1 - x0) * f; b.fill(rect(x0, y - 1.5, x1 - x0, 3.0), 1.5, t.line); b.fill(rect(x0, y - 1.5, x - x0, 3.0), 1.5, t.blue); b.panel(rect(x - 6.0, y - 6.0, 12.0, 12.0), 6.0, t.field, 1.5, t.blue); })
-        .id(("run-knob", id.clone())).h(24.0).min_w(110.0).cursor(Cursor::Slide).drag(move |d: Drag| { let id = id.clone(); Some(act(move |a| if d.phase == Phase::Move { a.run_tell(Order::Press(id.clone(), f64::from((d.at.x - d.r.x - 7.0) / (d.r.w - 14.0).max(1.0)).clamp(0.0, 1.0))); })) })
+        .id(("run-knob", id.clone())).h(24.0).min_w(110.0).cursor(Cursor::Slide).drag(move |d: Drag| { let id = id.clone(); Some(act(move |a| if d.phase == Phase::Move { a.run_tell(Order::Press(id.clone(), f64::from((d.at.x - d.r.x - 7.0) / (d.r.w - 14.0).max(1.0)).clamp(0.0, 1.0))); })) }).steps(move |n| { let id = id2.clone(); Some(act(move |a| a.run_tell(Order::Press(id.clone(), (at + n * 0.05).clamp(0.0, 1.0))))) }).named(say!("How far it is pressed")).holds(format!("{} %", fmt(at * 100.0, 0)))
 }
 
 /// While it runs.

@@ -84,6 +84,7 @@ pub fn drive(w: &Work, f: &Face) -> Option<Drive> {
         (Does::Flange(_), Side::Wall(1 | 5)) => own("r", 0.0).or_else(|| own("angle", 0.0)),
         (Does::Flange(_), _) => own("h", 0.0),
         (Does::Hem(_), _) => own("l", 0.0).or_else(|| own("d", 0.0)),
+        (Does::Plastic(q), _) => q.sizes.iter().find(|s| q.keys().0.contains(&s.of.as_str())).and_then(|s| own(app_doc::plastic::key(&s.of), 0.0)),
         (Does::Fold(_), _) => own("jog", 0.0).or_else(|| own("angle", 0.0)),
         (Does::Rib(e), Side::Start(_) | Side::End(_)) if e.grows == Grows::Along => own("t", if e.stands == Stands::Middle { 2.0 } else { 1.0 }),
         (Does::Solid(_), _) => own("d", 2.0),
@@ -100,6 +101,7 @@ pub fn drive(w: &Work, f: &Face) -> Option<Drive> {
         (Does::Case(c), q) => match (f.copy, q) {
             (0, Side::Wall(5..)) => own("corner", 0.0), (0, Side::Wall(_)) => own("wall", 1.0), (0, Side::End(_)) => own("above", 1.0), (0, _) | (1, Side::Start(_)) => own("floor", if f.copy == 1 { 1.0 } else { 0.0 }),
             (1, _) => own("gap", -1.0), (2, Side::End(_)) => own("lid", 1.0),
+            (3_000_000, Side::Wall(_)) => own("fan", -2.0),
             (n, Side::Wall(_)) if (64..1_000_000).contains(&n) => match n % 64 {
                 0 => own("post", 2.0),
                 4 | 5 => { let k = Key("room", if c.own.iter().any(|o| o.no == n / 64 && o.room.is_some()) { n / 64 } else { 0 }); Some(Drive { n: N::Doc(At::Step(f.step, k)), gain: -1.0, say: s.about(k).0 }) }
@@ -150,6 +152,8 @@ pub fn face_name(w: &Work, f: &Face) -> Said {
         (_, Side::End(_)) if cut => say!("Pocket floor"), (_, Side::Wall(_)) if cut && matches!(sits, Sits::Plane { .. }) => say!("Pocket wall"),
         (Does::Flange(_) | Does::Hem(_) | Does::Fold(_), _) if matches!(sits, Sits::Cylinder { .. }) => say!("Bend"), (Does::Flange(_), Side::Wall(3)) => say!("End of the side"),
         (Does::Shell(_), Side::Inside(_)) => say!("Inner wall"), (Does::Split(_), _) => say!("Cut face"),
+        // what was there before a later step took it away
+        _ if found.is_none() => say!("Face of {}", s.name),
         _ => round(hollow),
     }
 }
@@ -159,7 +163,7 @@ fn case_face(c: &Case, copy: u32, q: Side) -> Option<Said> {
     let (no, k) = (copy / 64, copy % 64);
     Some(match (copy, q) {
         (0, Side::Start(_)) => say!("Bottom"), (0, Side::End(_)) => say!("Upper edge"), (0, _) => say!("Outer wall"), (1, Side::Start(_)) => say!("Floor"), (1, _) => say!("Inner wall"),
-        (2, Side::Start(_)) => say!("Inside of the lid"), (2, Side::End(_)) => say!("Top of the lid"), (2, _) => say!("Edge of the lid"), (3, _) => say!("Foot"), (4, _) => say!("Rounded edge"), (1_000_000.., _) => say!("Rail below the lid"),
+        (2, Side::Start(_)) => say!("Inside of the lid"), (2, Side::End(_)) => say!("Top of the lid"), (2, _) => say!("Edge of the lid"), (3, _) => say!("Foot"), (4, _) => say!("Rounded edge"), (app_case::FAN, _) => say!("Opening for a fan"), (3_000_001.., _) => say!("Screw hole of the fan"), (2_000_000.., _) => say!("Slit for air"), (1_000_000.., _) => say!("Rail below the lid"),
         _ => {
             if let Some(p) = c.board.pegs.iter().find(|p| p.no == no) { return Some(match k { 0 => say!("Post under {}", p.id), 2 => say!("Post above {}", p.id), _ => say!("Screw hole {}", p.id) }); }
             let t = c.board.thing(no)?;

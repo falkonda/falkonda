@@ -3,24 +3,32 @@ mod about;
 pub mod app;
 mod asm;
 mod base;
+mod stood;
 mod mesh;
+mod flexing;
 mod nets;
 mod cases;
+mod moulds;
 mod check;
 mod clips;
 mod coils;
+mod company;
 mod curve;
 mod cutting;
 mod desktop;
+mod differ;
 mod dialog;
 mod export;
 mod fasten;
 mod remark;
 mod fault;
+pub mod fingers;
+pub mod fly;
 pub mod files;
 mod find;
 mod foreign;
 mod form;
+mod forming;
 pub mod front;
 mod blank;
 mod frames;
@@ -33,10 +41,12 @@ mod inertia;
 mod joins;
 mod keys;
 mod kit;
+pub mod cloth;
 pub mod make;
 pub mod manual;
 mod measure;
 mod metal;
+mod plastic;
 mod num;
 mod pace;
 mod paper;
@@ -44,9 +54,12 @@ mod picture;
 mod rec;
 mod reel;
 mod bars;
+mod wood;
 mod norms;
+mod robots;
 mod rounds;
 mod stock;
+mod air;
 mod trial;
 mod uses;
 mod plate;
@@ -55,6 +68,8 @@ mod bench;
 mod mill;
 mod nest;
 mod print;
+mod spools;
+mod reach;
 mod script;
 mod send;
 pub mod set;
@@ -66,6 +81,7 @@ mod show_page;
 mod sight;
 mod sleeper; mod smooth;
 mod letter;
+mod lighter;
 #[cfg(target_os = "macos")]
 mod mac;
 mod sketch;
@@ -75,6 +91,7 @@ mod tells;
 pub mod theme;
 mod told;
 mod tools;
+mod sizes;
 mod variants;
 mod view;
 #[cfg(test)]
@@ -110,6 +127,8 @@ mod walk_going;
 #[cfg(test)]
 mod walk_guest;
 #[cfg(test)]
+mod walk_hands;
+#[cfg(test)]
 mod walk_pages;
 #[cfg(test)]
 mod walk_script;
@@ -128,7 +147,11 @@ mod walk_lettering;
 #[cfg(test)]
 mod walk_corners;
 #[cfg(test)]
+mod walk_cloth;
+#[cfg(test)]
 mod walk_make;
+#[cfg(test)]
+mod walk_mould;
 #[cfg(test)]
 mod walk_many;
 #[cfg(test)]
@@ -141,6 +164,8 @@ mod walk_walls;
 mod walk_rounds;
 #[cfg(test)]
 mod walk_faces;
+#[cfg(test)]
+mod walk_flex;
 #[cfg(test)]
 mod walk_nets;
 #[cfg(test)]
@@ -162,7 +187,11 @@ mod walk_uses;
 #[cfg(test)]
 mod walk_wild;
 #[cfg(test)]
+mod walk_reach;
+#[cfg(test)]
 mod walk_heavy;
+#[cfg(test)]
+mod walk_air;
 #[cfg(test)]
 mod walk_large;
 #[cfg(test)]
@@ -180,13 +209,25 @@ mod walk_stock;
 #[cfg(test)]
 mod walk_norms;
 #[cfg(test)]
+mod walk_gears;
+#[cfg(test)]
 mod walk_frames;
+#[cfg(test)]
+mod walk_wood;
 #[cfg(test)]
 mod walk_metal;
 #[cfg(test)]
+mod walk_forming;
+#[cfg(test)]
+mod walk_plastic;
+#[cfg(test)]
 mod walk_fasten;
 #[cfg(test)]
+mod walk_machines;
+#[cfg(test)]
 mod walk_helpers;
+#[cfg(test)]
+mod walk_differ;
 #[cfg(test)]
 mod walk_nest;
 #[cfg(test)]
@@ -196,9 +237,13 @@ mod walk_mill;
 #[cfg(test)]
 mod walk_run;
 #[cfg(test)]
+mod walk_robots;
+#[cfg(test)]
 mod walk_cables;
 #[cfg(test)]
 mod walk_howto;
+#[cfg(test)]
+mod walk_stack;
 mod wear;
 mod window;
 mod within;
@@ -233,8 +278,17 @@ Pictures and videos from a PartScript, without a window (film --help says more):
 A product with a circuit board in it, its program and its motors, without a window (run --help says more):
   cad-app run product.cad press SW1 wait 3
 
+A robot for a simulator (URDF, SDF, MJCF), and back into an assembly (robot --help says more):
+  cad-app robot arm.cad arm.urdf
+
 Assembly instructions, step by step, without a window (howto --help says more):
   cad-app howto product.cad --pdf product.pdf
+Whether an assembly still fits when every part is a bit off, without a window (stack --help says more):
+  cad-app stack product.cad
+
+
+What differs between two versions, and two people's changes put together (--help after each says more):
+  cad-app diff old.cad new.cad        cad-app merge before.cad mine.cad theirs.cad
 
 One file that shows it in any browser, for somebody without this program (page --help says more):
   cad-app page product.cad --html product.html
@@ -244,11 +298,14 @@ Without a window, for checking:
   --shot name.png    one picture of what is open
   --make             whether it can be printed, milled, bent from a sheet and moulded, with the reasons
   --test             whether the part holds and how warm it gets, for the holds, loads and heat saved in the file
+  --lighter new.cad  takes away what carries little until it holds just as much as wanted, tells what it found, saves the lightest
   --print            how long it prints, on which side, what will go wrong; with --printer mk4s --filament petg
   --nest folder      lays all flat parts onto sheets, and writes a DXF for each sheet into the folder
+  --mould folder     makes the halves of a mould, says how they open, and writes each piece as STEP and STL
+  --flatten folder   lays the shape flat as a sewing pattern, says how far it stretches, and writes PDF, DXF and SVG into the folder
   --gcode part.gcode the steps for the printer as a file, or part.3mf as it lies on the plate
-  --cuts             the bars of a frame: how many, how long, at which angles, and how many to buy
-  --cut-list all.csv the same as a table for a spreadsheet
+  --cuts             the bars of a frame and the boards of furniture: how many, how large, with their holes, and what to buy
+  --cut-list all.csv the same as a table for a spreadsheet; all.dxf writes a drawing for each kind of board
   --mill             how it is milled, how long that takes, what will go wrong; with --machine router --stuff alu
                      and --gcode part.nc for the G-code with its setup sheet. Try it with care: no real machine has run it yet
   --size 1600x940    --scale 1.5    --dark    --thrifty (the card that uses less power)    --sample
@@ -265,7 +322,7 @@ pub fn main(me: Who, maker: Option<Box<dyn guest::Maker>>) {
     let Err(e) = run(me, maker, std::env::args().skip(1).collect()) else { return };
     eprintln!("{}", e.english());
     // started from a menu nobody sees that line
-    if std::env::args().nth(1).is_none_or(|a| a != "film" && a != "run" && a != "cable" && a != "howto" && a != "page") && std::env::args().all(|a| a != "--do" && a != "--shot" && a != "--test" && a != "--make" && a != "--print" && a != "--mill" && a != "--cuts" && a != "--cut-list" && a != "--gcode" && a != "--nest") { desktop::message(say!("{} could not go on", who().name), e); }
+    if std::env::args().nth(1).is_none_or(|a| a != "film" && a != "run" && a != "robot" && a != "cable" && a != "sizes" && a != "howto" && a != "page" && a != "stack" && a != "diff" && a != "merge") && std::env::args().all(|a| a != "--do" && a != "--shot" && a != "--test" && a != "--lighter" && a != "--make" && a != "--flatten" && a != "--print" && a != "--mill" && a != "--cuts" && a != "--cut-list" && a != "--gcode" && a != "--nest" && a != "--mould") { desktop::message(say!("{} could not go on", who().name), e); }
     std::process::exit(1);
 }
 /// The same with other words after the command, for a program that says itself what went wrong.
@@ -274,8 +331,13 @@ pub fn run(me: Who, maker: Option<Box<dyn guest::Maker>>, words: Vec<String>) ->
     // an older file may be called just like that
     if words.first().is_some_and(|w| w == "film") && (words.len() > 1 || !std::path::Path::new("film").exists()) { return if app_film::command::command(words.into_iter().skip(1))? { Ok(()) } else { Err(say!("Nothing was made")) }; }
     if words.first().is_some_and(|w| w == "cable") { return Ok(asm::flat::command(&words[1..])?); }
+    if words.first().is_some_and(|w| w == "sizes") && words.len() > 1 { return Ok(sizes::command(&words[1..])?); }
     if words.first().is_some_and(|w| w == "run") && words.len() > 1 { return asm::running::command(&words[1..]); }
+    if words.first().is_some_and(|w| w == "diff") && words.len() > 1 { return Ok(differ::command::diff(&words[1..])?); }
+    if words.first().is_some_and(|w| w == "merge") && words.len() > 1 { return match differ::command::together(&words[1..])? { true => Ok(()), false => std::process::exit(1) }; }
+    if words.first().is_some_and(|w| w == "robot") && words.len() > 1 { return robots::command(&words[1..]); }
     if words.first().is_some_and(|w| w == "howto") && words.len() > 1 { return Ok(asm::howto_out::command(&words[1..])?); }
+    if words.first().is_some_and(|w| w == "stack") && words.len() > 1 { return Ok(asm::stack_out::command(&words[1..])?); }
     if words.first().is_some_and(|w| w == "page") && words.len() > 1 { return Ok(show_page::command(&words[1..])?); }
     // the order of these doesn't matter to whoever types them
     let mut mill = words.iter().any(|w| w == "--mill" || w == "--machine");
@@ -290,7 +352,10 @@ pub fn run(me: Who, maker: Option<Box<dyn guest::Maker>>, words: Vec<String>) ->
             "--shot" => { let s = want()?; script = Some(script.map_or(String::new(), |q| q + ";") + "shot " + &s); }
             "--make" => { script = Some(script.map_or(String::new(), |q| q + ";") + "makes"); }
             "--test" => { script = Some(script.map_or(String::new(), |q| q + ";") + "stands"); }
+            "--lighter" => { let s = want()?; script = Some(script.map_or(String::new(), |q| q + ";") + &format!("save {s}; lighter; save {s}")); } // the new file first: whatever is changed is saved by itself, and the old one has to stay as it is
             "--nest" => { let s = want()?; script = Some(script.map_or(String::new(), |q| q + ";") + "nest " + &s); }
+            "--mould" => { let s = want()?; script = Some(script.map_or(String::new(), |q| q + ";") + "mould " + &s); }
+            "--flatten" => { let s = want()?; script = Some(script.map_or(String::new(), |q| q + ";") + "cloth " + &s); }
             "--print" => { script = Some(script.map_or(String::new(), |q| q + ";") + "print; printed"); }
             "--cuts" => { script = Some(script.map_or(String::new(), |q| q + ";") + "cuts"); }
             "--cut-list" => { let s = want()?; script = Some(script.map_or(String::new(), |q| q + ";") + "cuts " + &s); }

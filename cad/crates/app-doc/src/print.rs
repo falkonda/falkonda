@@ -7,6 +7,37 @@ choice! {
     #[derive(Copy, Eq, Hash, Default)]
     pub enum Inside { #[default] Gyroid = "gyroid", Lines = "lines", Triangles = "triangles" }
 }
+choice! {
+    /// How support is built. The best of the two is found by trying both.
+    #[derive(Copy, Eq, Hash, Default)]
+    pub enum Hold { #[default] Best = "best", Trees = "trees", Pillars = "pillars" }
+}
+choice! {
+    /// Where the loops of the walls begin.
+    #[derive(Copy, Eq, Hash, Default)]
+    pub enum Seam { #[default] Hidden = "hidden", Back = "back", Scattered = "scattered" }
+}
+choice! {
+    /// What is different at one place of the part.
+    #[derive(Copy, Eq, Hash, Default)]
+    pub enum Here { #[default] Fill = "fill", Support = "support", Free = "free", Seam = "seam" }
+}
+record! {
+    /// A ball in the part in which something is printed in another way. mm, and percent.
+    pub struct Spot { pub at: [f64; 3] = [0.0; 3], pub r: f64 = 8.0, pub does: Here = Here::Fill, pub fill: f64 = 60.0 }
+}
+record! {
+    /// Another height of the layers between two heights above the plate, mm.
+    pub struct Band { pub from: f64 = 0.0, pub to: f64 = 5.0, pub layer: f64 = 0.1 }
+}
+record! {
+    /// From this height on with another colour: its name, or `#rrggbb`.
+    pub struct Change { pub at: f64 = 0.0, pub color: String = String::new() }
+}
+record! {
+    /// Another body on the same plate. No colour: as it looks in the part.
+    pub struct Mate { pub body: Body = Body { step: 0, piece: 0 }, pub color: String = String::new() }
+}
 record! {
     pub struct Print {
         /** Empty: the one that was used last. */ pub printer: String = String::new(), pub filament: String = String::new(),
@@ -19,9 +50,17 @@ record! {
         /** Three rows of a matrix that lays the chosen side down. Empty: the best side. */ pub lay: Vec<f64> = vec![],
         /** Degrees around upright. */ pub turn: f64 = 0.0,
         /** Of several bodies the one that is printed. */ pub body: Option<Body> = None,
+        pub hold: Hold = Hold::Best, /** Thin layers where the part leans, thick ones where it is upright. */ pub vary: bool = false, pub bands: Vec<Band> = vec![],
+        pub spots: Vec<Spot> = vec![], pub seam: Seam = Seam::Hidden, /** The hot nozzle smooths the tops. */ pub iron: bool = false,
+        /** Bodies that are printed along, and whether each lies by itself instead of where it is in the part. */ pub mates: Vec<Mate> = vec![], pub apart: bool = false, pub copies: u32 = 1,
+        /** Colours: of the first body, from some heights on, and whether the printer changes the filament by itself. */ pub color: String = String::new(), pub changes: Vec<Change> = vec![], pub swaps: bool = false,
     }
 }
 impl Print {
+    /// Whether it says something that older versions of the program do not know.
+    pub fn newest(&self) -> bool { let d = Self::default(); (self.hold, self.seam, self.vary, self.iron, self.apart, self.copies, self.swaps) != (d.hold, d.seam, d.vary, d.iron, d.apart, d.copies, d.swaps) || !(self.bands.is_empty() && self.spots.is_empty() && self.mates.is_empty() && self.changes.is_empty() && self.color.is_empty()) }
+    /// The settings as at the start. What lies on the plate, and in which colours, stays.
+    pub fn start(&self) -> Self { let q = self.clone(); Self { printer: q.printer, filament: q.filament, lay: q.lay, body: q.body, mates: q.mates, apart: q.apart, copies: q.copies, color: q.color, changes: q.changes, swaps: q.swaps, ..Self::default() } }
     /// The way of turning it that was chosen, if it can be one.
     pub fn laid(&self) -> Option<[f64; 9]> { turn(&self.lay) }
 }

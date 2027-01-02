@@ -17,7 +17,7 @@ impl Look {
 /// Walks the same way in windows of several sizes and names everything that was cut off.
 fn in_every_size(name: &str, walk: impl Fn(&mut Look)) {
     let mut bad = vec![];
-    for s in ["1600x940", "1280x720", "960x600"] { let mut l = Look::new(name, s); walk(&mut l); bad.append(&mut l.bad); }
+    for s in ["1600x940", "1280x720", "960x540"] { let mut l = Look::new(name, s); walk(&mut l); bad.append(&mut l.bad); }
     let mut seen = std::collections::HashSet::new();
     bad.retain(|b| seen.insert(b.clone()));
     assert!(bad.is_empty(), "{} words are cut off:\n{}", bad.len(), bad.join("\n"));
@@ -40,7 +40,7 @@ fn large_letters_fit_the_window() {
     in_every_size("large", |l| {
         l.at("look", "home; key Ctrl ,").at("200 %", "click 200 %");
         let (s, room) = (l.d.app().size, l.d.app().room.max(1.0));
-        assert!(s.x >= 959.9 && s.y >= 599.9, "{}: {} x {}", l.size, s.x, s.y);
+        assert!(s.x >= 959.9 && s.y >= 539.9, "{}: {} x {}", l.size, s.x, s.y);
         let told = l.d.says(&format!("This window has room for {} %. A larger one shows 200 %.", (room * 100.0).floor()));
         assert_eq!(told, room < 1.995, "{}: room for {room}", l.size);
         l.at("mouse", "click Mouse and keys").at("speed", "click Speed").at("back to 100", "click Look; click 100 %");
@@ -138,6 +138,8 @@ fn cards_of_the_tools() {
             l.at(&format!("{} on a face", t.name.english()), "");
             if l.d.app().session().is_some() { l.d.s.f.app.leave_sketch(false); }
             l.at("closed", "key Esc; key Esc; key Esc");
+            // some open an assembly of their own
+            if l.d.app().asm().is_some() { l.at("sample", "sample"); }
         }
     });
 }

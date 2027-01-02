@@ -385,6 +385,50 @@ pub fn bracket() -> Body {
     }
     m.done()
 }
+/// A block 40 deep whose upper right corner is cut off at an angle, with a blind hole of 10, 12 deep, and a pin hole of 5 square to that face.
+pub fn wedge(turn: f64) -> Body { wedge_of(turn, 36.0, 40.0, [(v2(18.0, 20.0), 5.0, 12.0), (v2(8.0, 8.0), 2.5, 6.0)]) }
+/// The same with a slanted face `len` long and `w` wide, and two holes in it: where from its lower corner, radius and depth.
+pub fn wedge_of(turn: f64, len: f64, w: f64, holes: [(Vec2, f64, f64); 2]) -> Body {
+    let mut m = Make::new();
+    let step = m.step;
+    let (c, s) = (turn.cos(), turn.sin());
+    // the slanted face leads from (60, 20) up to the left, as it leans
+    let a = v2(60.0, 20.0);
+    let up = v2(-s, c);
+    let b = a + up * len;
+    let side = [v2(0.0, 0.0), v2(60.0, 0.0), a, b, v2(0.0, b.y)];
+    m.flat(-Vec3::Y, &[side.to_vec()], &|p| v3(p.x, 0.0, p.y));
+    m.flat(Vec3::Y, &[side.to_vec()], &|p| v3(p.x, w, p.y));
+    for i in 0..side.len() {
+        let (p, q) = (side[i], side[(i + 1) % side.len()]);
+        let d = (q - p).normalized().unwrap();
+        let n = v3(d.y, 0.0, -d.x);
+        let l = p.dist(q);
+        let put = |r: Vec2| { let q = p + d * r.x; v3(q.x, r.y, q.y) };
+        let mut loops = vec![vec![v2(0.0, 0.0), v2(l, 0.0), v2(l, w), v2(0.0, w)]];
+        if i == 2 {
+            loops.extend(holes.iter().map(|(c, r, _)| circle(c.x, c.y, *r)[0].points(step)));
+            for (c, r, deep) in holes {
+                let f = m.face(Sits::Cylinder { o: put(c), axis: n, r }, -1.0);
+                let mut ring = circle(c.x, c.y, r)[0].points(step);
+                m.flat(n, std::slice::from_ref(&ring), &|x| put(x) - n * deep);
+                ring.push(ring[0]);
+                m.wall(f, &ring.iter().map(|x| put(*x)).collect::<Vec<_>>(), &ring.iter().map(|x| put(*x) - n * deep).collect::<Vec<_>>());
+            }
+        }
+        m.flat(n, &loops, &put);
+    }
+    m.done()
+}
+/// A round flange of 100, 12 thick, with a bore of 30 and holes of 9 on a circle of 76 at these angles.
+pub fn flange(at: &[f64]) -> Body {
+    let mut digs = vec![hole(0.0, 0.0, 15.0, 12.0)];
+    for (i, a) in at.iter().enumerate() { let p = v2(38.0 * a.to_radians().cos(), 38.0 * a.to_radians().sin()); digs.push(if i % 2 == 0 { hole(p.x, p.y, 4.5, 12.0) } else { seat(p.x, p.y, 4.5, 12.0, 7.5, 5.0) }); }
+    pull(&circle(0.0, 0.0, 50.0), 12.0, &digs, step())
+}
+/// A shaft of 20, 900 long, with a thinner end of 14, 40 long, at both sides.
+pub fn axle() -> Body { axle_of(7.0, 10.0, 40.0, 900.0) }
+pub fn axle_of(r: f64, big: f64, end: f64, long: f64) -> Body { turned(&poly(&[(0.0, 0.0), (r, 0.0), (r, end), (big, end), (big, long - end), (r, long - end), (r, long), (0.0, long)]), step()) }
 /// A hill whose top nobody knows a formula for: only triangles and normals tell its shape.
 pub fn hill(n: usize) -> Body {
     let mut m = Make::new();

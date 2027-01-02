@@ -40,6 +40,14 @@ pub struct Plate { pub room: Rect, pub inks: Vec<Ink>, pub els: Vec<El>, boxes: 
 
 impl Plate {
     pub fn new(room: Rect, taken: &[Rect]) -> Self { Self { room, inks: vec![], els: vec![], boxes: taken.to_vec(), done: HashSet::new() } }
+    /// What the place under the pointer says, in a small dark box beside it that stays in the room.
+    pub fn under_pointer(&mut self, at: Pt, s: Said, t: T) {
+        let (r, wide) = (self.room, s.english().chars().count() as f32 * 9.0 + 16.0);
+        let (x, y) = (at.x - r.x + 16.0, at.y - r.y + 14.0);
+        let (left, right) = if x + wide > r.w { (None, Some(6.0)) } else { (Some(x), None) };
+        let y = if y + 24.0 > r.h { y - 46.0 } else { y };
+        self.els.push(row().abs(left, Some(y), right, None).h(24.0).pad(8.0, 0.0).round(R1).fill(t.main).through().kid(text(s, small().even()).ink(t.main_ink)));
+    }
     pub fn line(&mut self, pts: Vec<Pt>, w: f32, c: Color, dash: bool) { self.inks.push(Ink::Line(Stroke { pts, w, c, dash: dash.then_some([6.0, 4.0]) })); }
     /// The tip of an arrow at `p` that points along `d`.
     pub fn tip(&mut self, p: Pt, d: Pt, c: Color) { let s = d.side() * 1.7; let q = p - d * 9.0; self.inks.push(Ink::Tip(p, q + s, q - s, c)); }
@@ -337,6 +345,7 @@ pub fn of_step(v: &V<'_>, id: u32) -> Vec<Mark> {
                 if let Some(d) = &e.d2 { out.push(Mark::Round { n: num("d2"), c: c + up, z: f.z(), r: val(d) / 2.0, dia: true, turn: 2.2, px: 30.0, cut: false }); }
             }
         },
+        Does::Flex(q) => out.extend(crate::flexing::marks(w, t, id, q, val)),
         Does::Plate(q) if q.form == Form::Rect => if let Some(f) = w.frame(&q.on) {
             let c = f.to_world(Vec3::new(val(&q.x), val(&q.y), 0.0));
             let (x, y) = (f.x() * (val(&q.w) / 2.0), f.y() * (val(&q.l) / 2.0));
@@ -355,12 +364,44 @@ pub fn of_step(v: &V<'_>, id: u32) -> Vec<Mark> {
             }
         },
         Does::Hem(q) => if let Some(p) = own_spot(w, id) { out.push(Mark::Label { p, d: pt(44.0, -40.0), words: vec![Word::Num(num(if q.curl == Curl::Rolled { "d" } else { "l" }))], cut: false }); },
+        Does::Stamp(q) => if let Some((f, all)) = crate::forming::places(&s.does).and_then(|h| w.drilled(&h)) {
+            let i = w.tool.as_ref().filter(|t| t.step == Some(id)).and_then(|t| t.spot).unwrap_or(0).min(all.len().saturating_sub(1));
+            if let Some(p) = all.get(i).copied() {
+                let round = matches!(q.press, app_doc::metal::Press::Dimple | app_doc::metal::Press::Collar);
+                if round { out.push(Mark::Round { n: num("d"), c: p, z: f.z(), r: val(&q.d) / 2.0, dia: true, turn: 4.57, px: 54.0, cut: false }); } else {
+                    let a = val(&q.turn).to_radians();
+                    let (x, y) = (f.x() * a.cos() + f.y() * a.sin(), f.y() * a.cos() - f.x() * a.sin());
+                    let (l, k) = (x * (val(&q.l) / 2.0), y * (val(&q.w) / 2.0));
+                    out.push(Mark::Dim { n: num("l"), a: p - l - k, b: p + l - k, out: -y, px: 26.0, cut: false });
+                    out.push(Mark::Dim { n: num("w"), a: p + l - k, b: p + l + k, out: x, px: 26.0, cut: false });
+                }
+            }
+        },
+        Does::Convert(_) | Does::Morph(_) => if let Some(p) = own_spot(w, id) { out.push(Mark::Label { p, d: pt(44.0, -40.0), words: vec![Word::Num(num("t"))], cut: false }); },
+        Does::Plastic(q) => plastic(w, id, q, &num, &mut out),
         Does::Fold(q) => if let Some(p) = own_spot(w, id) { out.push(Mark::Label { p, d: pt(44.0, -40.0), words: vec![Word::Num(num(if q.jog.is_some() { "jog" } else { "angle" }))], cut: false }); },
         Does::Sweep(e) if e.wire.is_some() => if let Some(p) = own_spot(w, id) { out.push(Mark::Label { p, d: pt(44.0, -40.0), words: vec![Word::Num(num("d"))], cut }); },
         Does::Plane(e) if e.how == app_doc::steps::Lies::Off => if let Some(f) = w.frame(&e.from) { let c = w.plane_middle(&On::Plane(id), &f); let r = w.plane_half() * 0.8; let b = f.to_world(Vec3::new(c.x + r, c.y - r, 0.0)); out.push(Mark::Dim { n: num("d"), a: b, b: b + f.z() * val(&e.d), out: f.x(), px: 22.0, cut: false }); },
         _ => {}
     }
     out
+}
+/// The number that says most, where the thing stands.
+fn plastic(w: &Work, id: u32, q: &app_doc::plastic::Plastic, num: &dyn Fn(&'static str) -> N, out: &mut Vec<Mark>) {
+    use app_doc::plastic::What;
+    let t = w.tool.as_ref().filter(|t| t.step == Some(id));
+    let i = t.and_then(|t| t.spot);
+    let at = if q.what == What::Snap { w.hooks().get(i.unwrap_or(0)).copied().flatten().map(|s| s.0) } else if q.at_spots() { w.place_at(q, i.unwrap_or(0).min(q.spots.len().saturating_sub(1))) } else { None };
+    let Some(p) = at.or_else(|| own_spot(w, id)) else { return };
+    let words = match q.what {
+        What::Boss => vec![Word::Say(Said::name(if q.spots.len() > 1 { format!("{} × {}", q.spots.len(), q.screw) } else { q.screw.clone() }))],
+        What::Snap => vec![Word::Told(num("y"), |v| say!("Hook {}", fmt(v, 2)))],
+        What::Lip | What::Foot if !q.pit => vec![Word::Num(num("h"))],
+        What::Hinge => vec![Word::Num(num("film"))],
+        What::Vent => vec![Word::Num(num("s"))],
+        _ => vec![Word::Num(num("deep"))],
+    };
+    out.push(Mark::Label { p, d: pt(44.0, -44.0), words, cut: matches!(q.what, What::Vent) || q.pit });
 }
 /// Where a size of a step is written that has no place of its own: at the face that was picked, if the step made it.
 fn own_spot(w: &Work, id: u32) -> Option<Vec3> {
@@ -550,7 +591,7 @@ impl Plate {
         let (r, live) = (self.room, held.is_some());
         let (ga, gb) = (g.clone(), g.clone());
         let place = g.place;
-        let e = draw(move |b, n| { let k = if n.hover || live { 1.18 } else { 1.0 }; b.disc(n.r.mid(), 7.5 * k, t.field, 2.5 * k, c); }).id(("grip", place)).size(34.0, 34.0).round(17.0).cursor(if d.x.abs() > d.y.abs() { Cursor::Slide } else { Cursor::SlideUp })
+        let e = draw(move |b, n| { let k = if n.hover || live { 1.18 } else { 1.0 }; b.disc(n.r.mid(), 7.5 * k, t.field, 2.5 * k, c); }).named(a.info(&g.n).map_or(say!("Arrow"), |i| i.name)).id(("grip", place)).size(34.0, 34.0).round(17.0).cursor(if d.x.abs() > d.y.abs() { Cursor::Slide } else { Cursor::SlideUp })
             .drag(move |d| { let g = ga.clone(); Some(act(move |a| a.pull(g.clone(), d))) }).click(act(move |a| { let n = gb.n.clone(); let k = crate::num::place("part", &n); a.type_into(n, k, None); }));
         self.els.push(e.abs(Some(m.x - 17.0 - r.x), Some(m.y - 17.0 - r.y), None, None));
         self.boxes.push(rect(m.x - 15.0, m.y - 15.0, 30.0, 30.0));

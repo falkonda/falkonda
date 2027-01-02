@@ -29,7 +29,7 @@ pub struct Making {
 pub struct Skin { pub corners: Vec<[f64; 3]>, pub faces: Vec<[u32; 3]> }
 /// Two parts that push each other, and how hard, in N.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Press { pub parts: [CompId; 2], pub force: f64 }
+pub struct Press { pub parts: [CompId; 2], pub force: f64, /** What the second one feels: the force, and its turn about the origin in Nmm. */ pub push: Vec3, pub turn: Vec3 }
 /// All that a window or a table shows of a moment.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Shot {
@@ -140,17 +140,17 @@ impl Product {
     pub fn shot(&mut self) -> Shot {
         self.run.show(&mut self.mech);
         let kit = self.run.power.kit();
-        let mut pushes: BTreeMap<[CompId; 2], Vec3> = BTreeMap::new();
+        let mut pushes: BTreeMap<[CompId; 2], (Vec3, Vec3)> = BTreeMap::new();
         for p in self.run.machine().pushes() {
             let (parts, force) = if p.parts[0] <= p.parts[1] { (p.parts, p.force) } else { ([p.parts[1], p.parts[0]], p.force * -1.0) };
-            let all = pushes.entry(parts).or_insert(Vec3::ZERO);
-            *all = *all + force;
+            let all = pushes.entry(parts).or_insert((Vec3::ZERO, Vec3::ZERO));
+            *all = (all.0 + force, all.1 + p.at.cross(force));
         }
         // a servo is known by its pulses, so more may be there than at the start
         if kit != self.kit { self.kit = kit; }
         Shot {
             time: self.run.time(), loads: self.run.loads().to_vec(), seen: self.run.power.seen(), pull: self.run.pulls(), stiff: self.run.machine().stiff(), told: self.told.clone(),
-            pushes: pushes.into_iter().map(|(parts, f)| Press { parts, force: f.norm() }).filter(|p| p.force > 1e-4).collect(),
+            pushes: pushes.into_iter().map(|(parts, (push, turn))| Press { parts, force: push.norm(), push, turn }).filter(|p| p.force > 1e-4).collect(),
             joints: self.mech.joints().iter().flat_map(|j| j.values().iter().enumerate().map(|(k, v)| ((j.id.number(), k as u32), v.now))).collect(),
         }
     }

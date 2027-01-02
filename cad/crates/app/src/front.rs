@@ -39,12 +39,16 @@ pub struct Front {
     drawn: (Size, Option<u32>),
     /// The last frame showed something other than now.
     pub stale: bool,
+    /// What lies on the glass, and what two fingers on a trackpad did last.
+    pub(crate) glass: crate::fingers::Glass, pub(crate) pad: crate::fingers::Pad,
+    /// What the keyboard holds, as a hand holds something with the button down.
+    pub held: Option<u64>,
 }
 
 /// The smallest window in which every page has room, in the size of things at 100 %.
-pub const LEAST: (f64, f64) = (960.0, 600.0);
+pub const LEAST: (f64, f64) = (960.0, 540.0);
 
-fn look(t: T) -> Look { Look { ink: t.ink, new: t.blue, gone: t.orange, focus: t.blue, thumb: t.ink3.fade(0.5) } }
+fn look(t: T) -> Look { Look { ink: t.ink, new: t.blue, gone: t.orange, focus: t.blue, thumb: t.ink3.fade(0.5), chosen: t.blue_soft } }
 
 impl Front {
     pub fn new(set: Settings, homes: Homes, clip: Box<dyn Clipboard>) -> Result<Self, Said> {
@@ -53,7 +57,7 @@ impl Front {
         let mut app = App::new(set, homes);
         app.shade();
         app.sweep();
-        Ok(Self { ui: Ui::new(studio, look(app.t), clip), app, quads: vec![], start: Instant::now(), ahead: 0.0, frozen: None, stall: None, beat: 0.0, drawn: Default::default(), stale: true })
+        Ok(Self { ui: Ui::new(studio, look(app.t), clip), app, quads: vec![], start: Instant::now(), ahead: 0.0, frozen: None, stall: None, beat: 0.0, drawn: Default::default(), stale: true, held: None, glass: Default::default(), pad: Default::default() })
     }
     pub fn now(&self) -> f64 { if let Some(t) = self.frozen { return t; } self.start.elapsed().as_secs_f64() * 1e3 + self.ahead }
 
@@ -71,11 +75,12 @@ impl Front {
     }
 
     // ---- input ----
-    fn run(&mut self, acts: Vec<Act>) { for a in acts { self.app.run(&a); } self.stale |= self.app.dirty || self.app.work().is_some_and(|w| w.moved); }
+    pub(crate) fn run(&mut self, acts: Vec<Act>) { for a in acts { self.app.run(&a); } self.stale |= self.app.dirty || self.app.work().is_some_and(|w| w.moved); }
     pub fn moved(&mut self, p: Pt) { self.app.pointer = p; let v = self.ui.moved(p); self.run(v); self.guest_moved(p); }
     pub fn left(&mut self) { self.guest_left(); let v = self.ui.left(); self.run(v); }
     pub fn down(&mut self, button: u8) {
         // a press ends a film; on the stage it does nothing else
+        self.app.hands = false;
         if self.app.film_off() && self.app.stage().has(self.ui.at) && button == 0 { self.stale = true; return; }
         self.up_to_date();
         if self.guest_down(button) { let v = self.ui.finish(); self.run(v.into_iter().collect()); return; }
@@ -84,16 +89,9 @@ impl Front {
     }
     pub fn release(&mut self, button: u8) { if self.guest_up(button) { return; } let v = self.ui.release(button); self.run(v); }
     pub fn wheel(&mut self, by: f32) { if self.guest_wheel(Input::Wheel(-by as f64 / 100.0)) { return; } let v = self.ui.wheel(by); self.run(v); }
-    /// Two fingers moving apart come nearer to what lies between them, whatever the wheel does.
-    pub fn pinched(&mut self, by: f64) {
-        let was = self.ui.mods;
-        self.ui.mods.ctrl = true;
-        // as the stage reckons a wheel with Ctrl
-        self.wheel((-(1.0 + by.max(-0.9)).ln() / 0.006) as f32);
-        self.ui.mods = was;
-    }
     /// A key as the menus write it, pressed and let go, with nothing else held down.
     pub fn press(&mut self, name: &str) {
+        if self.reach(name) { return; }
         if matches!(name, "F1" | "F2" | "F6") && !self.guest_open() { return self.plain(name); }
         if let Some(n) = name.strip_prefix('F').and_then(|n| n.parse().ok()) { return self.guest(Input::Key(Press::F(n))); }
         let Some((k, m, t)) = crate::shot::key_of(name) else { return };
@@ -103,7 +101,7 @@ impl Front {
         self.mods(was);
     }
     /// Hands can be faster than pictures: a press or a key always meets what the one before it brought about.
-    fn up_to_date(&mut self) { if self.app.dirty { self.view(); } }
+    pub(crate) fn up_to_date(&mut self) { if self.app.dirty { self.view(); } }
     pub fn mods(&mut self, m: Mods) {
         // the page with the keys shows what they do with Shift while it is held
         if m.shift != self.app.mods.shift && matches!(self.app.sheet, Some(crate::app::Sheet::Keys)) { self.app.dirty = true; }
@@ -118,6 +116,7 @@ impl Front {
         if self.guest_key(k.map(Press::Key), text) { return; }
         if self.app.film_off() && k == Some(Key::Escape) { self.stale = true; return; }
         self.up_to_date();
+        if let Some(k) = k && self.stage_key(k) { return; }
         let mut out = vec![];
         let was = self.ui.focused();
         let mut used = false;
@@ -127,7 +126,7 @@ impl Front {
         if was == Some(app_ui::el::key("cmd")) && self.ui.typing() && !(m.shift || m.ctrl || m.alt) && let Some(n) = match k { Some(Key::Up) => Some("Up"), Some(Key::Down) => Some("Down"), Some(Key::Tab) => Some("Tab"), _ => None } && self.app.line_key(n) { self.stale = true; return; }
         if k == Some(Key::Tab) && !(m.shift || m.ctrl || m.alt) && self.app.takes_tab() { let was = self.app.in_field(); let v = self.ui.finish(); self.run(v.into_iter().collect()); self.app.next_field(was); self.stale = true; return; }
         // the arrows walk through an open list
-        if self.app.menu.is_some() && !self.ui.typing() && !(m.ctrl || m.alt) && let Some(back) = match k { Some(Key::Down) => Some(false), Some(Key::Up) => Some(true), _ => None } { let v = self.ui.walk(back); self.run(v); self.stale = true; return; }
+        if (self.app.menu.is_some() || self.app.ring.is_some()) && !self.ui.typing() && !(m.ctrl || m.alt) && let Some(back) = match k { Some(Key::Down) => Some(false), Some(Key::Up) => Some(true), _ => None } { let v = self.ui.walk(back); self.run(v); self.stale = true; return; }
         // with a tool open or something picked, it goes through what can be changed about it
         if k == Some(Key::Tab) && !(m.ctrl || m.alt) && self.on_the_right(m.shift) { return; }
         // from any other open number it goes on to the next one beside it
@@ -135,7 +134,7 @@ impl Front {
         // Enter is the OK of the tool, wherever the keyboard stands on its card. Space presses what has the ring
         if k == Some(Key::Enter) && self.app.tool().is_some() && self.ui.walked() && !self.ui.typing() && self.ui.focused().is_some_and(|f| f != app_ui::el::key("tool back")) && self.app.menu.is_none() && self.app.find.is_none() && self.app.sheet.is_none() { self.plain("Enter"); return; }
         // on a part the Tab key belongs to the panels, as long as nothing is typed or asked
-        if k == Some(Key::Tab) && !self.ui.typing() && (self.ui.mods.ctrl || !self.app.at_home()) && self.app.sheet.is_none() && self.app.menu.is_none() && self.app.find.is_none() { self.plain(if self.ui.mods.ctrl && self.ui.mods.shift { "Ctrl Shift Tab" } else if self.ui.mods.ctrl { "Ctrl Tab" } else if self.ui.mods.shift { "Shift Tab" } else { "Tab" }); return; }
+        if k == Some(Key::Tab) && !self.ui.typing() && (m.ctrl || !self.ui.walked() && !self.app.tab_walks()) && (self.ui.mods.ctrl || !self.app.at_home()) && self.app.sheet.is_none() && self.app.menu.is_none() && self.app.find.is_none() { self.plain(if self.ui.mods.ctrl && self.ui.mods.shift { "Ctrl Shift Tab" } else if self.ui.mods.ctrl { "Ctrl Tab" } else if self.ui.mods.shift { "Shift Tab" } else { "Tab" }); return; }
         // a number that has the keyboard takes a digit at once, and up and down
         if !self.ui.typing() && !m.ctrl && let Some(f) = self.ui.focused() && let Some(n) = self.app.number_at(f) {
             let digit = text.filter(|t| t.len() == 1 && t.chars().all(|c| c.is_ascii_digit() || c == '.' || c == '-'));
@@ -150,6 +149,15 @@ impl Front {
         if k == Some(Key::Escape) && self.ui.pressed() { out.extend(self.ui.stop()); used = true; }
         // words go back one by one while they are typed; an open number has a way of its own
         if !used && m.ctrl && !m.alt && self.app.typing.is_none() && let Some(back) = match k { Some(Key::Char('z' | 'Z')) => Some(!m.shift), Some(Key::Char('y' | 'Y')) => Some(false), _ => None } { used = self.ui.retype(back, &mut out); }
+        // a table from a spreadsheet goes into the table of sizes, also while one of its numbers is open
+        if !used && m.ctrl && !m.alt && !m.shift && self.app.takes_table() {
+            let typing = self.ui.typing();
+            match k {
+                Some(Key::Char('v' | 'V')) => if let Some(t) = self.ui.pasted().filter(|t| !typing || t.contains(['\t', '\n'])) { self.app.paste_sizes(&t); if typing { self.ui.set_focus(None); } (used, self.stale) = (true, true); },
+                Some(Key::Char('c' | 'C')) if !typing => { self.app.copy_table(); (used, self.stale) = (true, true); }
+                _ => {}
+            }
+        }
         if !used && let Some(k) = k { used = self.ui.key(k, &mut out); }
         if !used && let Some(t) = text { used = self.ui.typed(t, &mut out); }
         self.run(out);
@@ -174,7 +182,7 @@ impl Front {
         for e in self.ui.tree.n.iter().filter(|e| e.r.x >= s.right() && e.r.y >= s.y - 1.0 && e.r.bottom() <= s.bottom() + 1.0 && !e.r.meet(e.seen).is_empty()) {
             let n = a.number_at(e.key);
             let types = n.is_some() || matches!(e.kind, app_ui::el::Kind::Field(_));
-            if !types && !e.on.focus { continue; }
+            if !types && !e.on.focus && !e.on.keys { continue; }
             let l = if types { &mut typed } else { &mut pressed };
             if now == Some(e.key) { at = Some((types, l.len())); }
             l.push((e.key, n));
@@ -236,24 +244,28 @@ impl Front {
         }
         let now = self.now();
         self.app.dots = self.ui.scale;
+        self.glass_tick();
         let busy = self.app.tick(now);
+        for k in std::mem::take(&mut self.app.puck.pressed) { self.press(&k); }
         let owed = self.app.rec_tick(self.ui.pressed(), self.ui.scale);
         if self.ui.tick() { self.app.dirty = true; }
         self.tip();
-        if self.app.dirty || self.app.list.misses(self.scrolled(), self.app.size.y) { self.view(); }
+        if self.app.dirty || self.app.list.misses(self.scrolled(), self.app.size.y) || self.rows_missing() { self.view(); }
         self.stale |= owed || busy || self.ui.dirty || self.app.work().is_some_and(|w| w.moved);
         busy
     }
     /// When to look again although nothing happened, in milliseconds since the start.
     pub fn wake(&self) -> Option<f64> {
         let ui = self.ui.wake().map(|t| t.saturating_duration_since(self.start).as_secs_f64() * 1e3 + self.ahead);
-        [ui, self.app.wake()].into_iter().flatten().reduce(f64::min)
+        [ui, self.app.wake(), self.glass_wake()].into_iter().flatten().reduce(f64::min)
     }
     fn tip(&mut self) {
         let now = self.ui.tip();
         if now.as_ref().map(|t| t.1) != self.app.tip.as_ref().map(|t| t.1) { self.app.tip = now; self.app.dirty = true; }
     }
 
+    /// The table of sizes was scrolled to rows that are not made yet.
+    fn rows_missing(&self) -> bool { self.app.work().is_some_and(|w| w.table.open && (self.ui.scrolls.get(&app_ui::el::key("sizes")).copied().unwrap_or(0.0) - w.table.at).abs() > crate::variants::ROW * 4.0) }
     /// How far the list on the left is scrolled.
     fn scrolled(&self) -> f32 { self.ui.scrolls.get(&app_ui::el::key("left")).copied().unwrap_or(0.0) }
     /// Scrolls a long list to a row that is not made yet.
@@ -269,14 +281,19 @@ impl Front {
             self.app.dirty = false;
             self.app.sketch_ready();
             self.app.form_ready();
-            if let Some(w) = self.app.work_mut() { w.bar_ready(); }
+            if let Some(w) = self.app.work_mut() { w.bar_ready(); w.open_up(false); }
             self.app.nets_ready();
-            self.ui.look = look(self.app.t);
+            (self.ui.look, self.ui.calm) = (look(self.app.t), self.app.calm());
             self.ui.lit = self.app.menu.as_ref().map(|m| m.of);
             self.app.nums.borrow_mut().clear();
             if let Some(k) = self.app.reveal && self.app.list.misses(f32::MAX, 0.0) && self.ui.rect(k).is_none() { self.row_in_sight(k); }
             let at = self.scrolled();
             self.app.list.begin(at);
+            if let Some(w) = self.app.work_mut() {
+                let k = app_ui::el::key("sizes");
+                if let Some(i) = w.table.to.take() { let b = self.ui.rect(k).map_or(0.0, |r| r.h).max(crate::variants::ROW); let (top, s) = (i as f32 * crate::variants::ROW, self.ui.scrolls.entry(k).or_default()); *s = s.clamp((top + crate::variants::ROW - b).max(0.0), top); }
+                w.table.at = self.ui.scrolls.get(&k).copied().unwrap_or(0.0);
+            }
             let e = root(&mut V { a: &self.app, t: self.app.t, f: &mut self.ui.studio.fonts });
             let mut acts = self.ui.show(e);
             if let Some(k) = self.app.focus.take() { acts.extend(self.ui.finish()); self.ui.set_focus(Some(k)); }
@@ -284,15 +301,17 @@ impl Front {
             if let Some((k, s)) = self.app.insert.take() { acts.extend(self.ui.insert(k, &s)); }
             if let Some(k) = self.app.reveal.take() { self.ui.reveal(k); }
             if let Some(s) = self.app.clip.take() { self.ui.copy(s); }
+            if std::mem::take(&mut self.app.paste) { match self.ui.pasted() { Some(t) => self.app.paste_sizes(&t), None => self.app.tell(say!("There is nothing to paste. Copy the cells in the spreadsheet first"), None) } }
             self.run(acts);
             if !self.app.dirty { break; }
         }
+        self.back_to_stage();
         self.stale = true;
     }
     /// A file was dropped on the window. A guest in front takes what is not a file of this program.
     pub fn dropped(&mut self, p: PathBuf) {
         self.guest(Input::Over(false));
-        if self.app.guests.here.is_some() && !self.app.own_file(&p) { self.guest(Input::File(p)); } else { self.app.open_path(p); }
+        if self.app.guests.here.is_some() && !self.app.own_file(&p) { self.guest(Input::File(p)); } else if !self.app.differ_drop(&p) { self.app.open_path(p); }
     }
     /// Letters go into something, here or in a guest.
     pub fn typing(&self) -> bool { self.ui.typing() || !self.app.guest_covered() && self.app.guests.here().is_some_and(|s| s.guest.typing()) }

@@ -9,19 +9,19 @@ use app_trial::{Ask, Body, Lack, Round, Trust};
 use kern_math::Vec3;
 use std::sync::Arc;
 
-fn face(step: u32, i: u32, near: P) -> Face { Face { step, side: Side::Tip, copy: i, near } }
+fn face(step: u32, i: u32, near: P) -> Face { Face { step, side: Side::Tip, copy: i, comp: 0, near } }
 fn body(step: u32, s: &Skin, m: &str, rounds: &[(u32, Round)]) -> Body {
     let v: Vec<Vec3> = s.pts.iter().map(|p| Vec3::new(p[0], p[1], p[2])).collect();
     let (mut c, mut tri) = (vec![], vec![]);
     for (t, f) in s.tri.iter().zip(&s.face) { let q = t.map(|i| v[i as usize]); let n = (q[1] - q[0]).cross(q[2] - q[0]).normalized().unwrap_or(Vec3::Z); tri.push([0, 1, 2].map(|k| c.len() as u32 + k)); c.extend(q.map(|p| corner(p, n, *f))); }
     let faces = s.face.iter().max().map_or(0, |f| *f + 1);
     let near = |f: u32| { let t = s.face.iter().position(|g| *g == f).map(|t| s.corners(t)[0]); t.unwrap_or_default() };
-    Body { id: Name { step, piece: 0 }, mesh: Arc::new(Mesh::new(c, tri, faces as usize, vec![])), faces: (0..faces).map(|i| face(step, i, near(i))).collect(), rounds: (0..faces).map(|i| rounds.iter().find(|r| r.0 == i).map(|r| r.1)).collect(), material: material(m) }
+    Body { comp: 0, stock: None, id: Name { step, piece: 0 }, mesh: Arc::new(Mesh::new(c, tri, faces as usize, vec![])), faces: (0..faces).map(|i| face(step, i, near(i))).collect(), rounds: (0..faces).map(|i| rounds.iter().find(|r| r.0 == i).map(|r| r.1)).collect(), material: material(m) }
 }
 fn near(what: &str, ours: f64, known: f64, most: f64) { println!("{what}: {ours:.4}, known {known:.4}, {:+.2} %", (ours / known - 1.0) * 100.0); assert!((ours / known - 1.0).abs() <= most, "{what}: {ours} instead of {known}"); }
 fn hold(b: &Body, i: usize, grip: Grip) -> Hold { Hold { id: 100 + i as u32, faces: vec![b.faces[i]], grip } }
 fn load(b: &Body, i: usize, push: Push, size: f64, way: Way) -> Load { Load { id: 1 + i as u32, faces: vec![b.faces[i]], push, size, way, even: false } }
-fn ask(bodies: Vec<Body>, holds: Vec<Hold>, loads: Vec<Load>) -> Ask { Ask { bodies, trial: Trial { holds, cases: vec![Case { id: 9, loads, ..Case::default() }], ..Trial::default() } } }
+fn ask(bodies: Vec<Body>, holds: Vec<Hold>, loads: Vec<Load>) -> Ask { Ask { bodies, trial: Trial { holds, cases: vec![Case { id: 9, loads, ..Case::default() }], ..Trial::default() }, moves: vec![], boards: vec![] } }
 
 /// A shelf of aluminium in a wall: what everybody can work out by hand.
 #[test]

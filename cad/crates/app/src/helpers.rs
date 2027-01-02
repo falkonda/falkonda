@@ -336,9 +336,17 @@ impl App {
     pub fn hole_places(&mut self, drawn: bool) {
         let Some(w) = self.work() else { return };
         let of = w.dotted().first().copied();
-        if drawn && of.is_none() { self.tell(say!("Draw points or circles first, where the holes should be"), Some((say!("Sketch"), act(|a| { a.leave_tool(false); a.start("sketch"); })))); return; }
-        if !drawn { self.alter_tool(|d| if let Does::Hole(h) = d { (h.of, h.flip) = (0, false); h.dots.clear(); }); if self.tool_step().is_some() { self.set_slot(Slot::Spots); } return; }
+        if drawn && of.is_none() { self.tell(say!("Draw points or circles first, where they should be"), Some((say!("Sketch"), act(|a| { a.leave_tool(false); a.start("sketch"); })))); return; }
+        if !drawn { self.alter_tool(|d| crate::forming::with_places(d, |h| { (h.of, h.flip) = (0, false); h.dots.clear(); })); if self.tool_step().is_some() { self.set_slot(Slot::Spots); } return; }
         let Some(of) = of else { return };
+        if self.tool().is_some_and(|t| t.id == "stamp") {
+            let had = self.tool_step().and_then(|s| if let Does::Stamp(q) = &s.does { Some(q.clone()) } else { None });
+            if had.as_ref().is_some_and(|q| q.of != 0) { return; }
+            let new = had.is_none();
+            let q = app_doc::metal::Stamp { of, dots: vec![], ..had.unwrap_or_else(|| self.last.stamp.clone()) };
+            if new { self.open_step("stamp", Does::Stamp(q), Some(Slot::Drawing)); } else { self.set_does(Does::Stamp(q)); self.set_slot(Slot::Drawing); }
+            return;
+        }
         let h = self.tool_step().and_then(|s| if let Does::Hole(h) = &s.does { Some(h.clone()) } else { None });
         if h.as_ref().is_some_and(|h| h.of != 0) { return; }
         let new = w.hole_from(of, h.clone().unwrap_or_else(|| self.last.hole.clone()));

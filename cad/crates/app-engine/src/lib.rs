@@ -1,8 +1,10 @@
 //! Builds a part: every step on the kernel, in order. What is still right is kept, what does not work says why and
 //! what would help, and the other steps go on without it.
 pub mod bars;
+pub mod boards;
 pub mod cuts;
 pub mod cutout;
+pub mod family;
 pub mod fault;
 mod knows;
 pub mod lettering;
@@ -10,12 +12,15 @@ pub mod letters;
 pub mod points;
 pub mod repeat;
 pub mod metal;
+pub mod press;
 mod place;
 mod run;
+pub use run::flex::Curled;
 pub mod script;
 pub mod shape;
 pub mod sheet;
 pub mod shown;
+pub mod skin;
 pub mod store;
 pub mod thread;
 pub mod ties;
@@ -23,10 +28,12 @@ pub mod twin;
 pub mod words;
 mod vary;
 
+pub use run::plastic::{Good, Say, Worked};
 pub use fault::{Fault, Fix, Mend};
 pub use knows::{Lines, mark};
 pub use place::flat;
 pub use run::Found;
+pub use run::mould::Molded;
 pub use run::project::{Trail, smooth};
 pub use run::bridge::ends;
 pub use run::curve::length;
@@ -139,6 +146,8 @@ pub struct Did {
     /// Where bodies grew or shrank from.
     pub middle: Option<Vec3>,
     pub way: Option<Path>,
+    /// Where the edge of a board stands on the face of another, and what holds them.
+    pub meets: Vec<(Name, Name, Vec3, app_wood::Bind)>,
     /// Where a bridge begins and ends, and which way the curves there would go on.
     pub ends: Vec<(Vec3, Vec3)>,
     /// The curves to choose from where two things meet, as they are seen.
@@ -175,10 +184,14 @@ pub struct Did {
     pub letters: Vec<Stood>,
     /// What sheets were cut and grown by, in this order, each with its body.
     pub prisms: Vec<(Name, run::metal::Prism)>,
+    /// What the sizes of plastic shapes came to, and what there is to say about them.
+    pub worked: Option<Arc<run::plastic::Worked>>,
     /// Where the bars of a frame meet.
     pub corners: Vec<bars::Corner>,
     /// The cage of a soft form, in the space of the part.
     pub forms: Option<Arc<kern_form::Cage>>,
+    /// How bodies were bent, twisted, tapered or stretched.
+    pub curled: Option<Arc<run::flex::Curled>>,
 }
 
 /// A letter on a round face: its shapes are drawn flat in `frame`, and it fills the space `under` them.
@@ -201,15 +214,21 @@ pub struct Built {
     pub tools: BTreeMap<u32, Vec<Tool>>,
     /// The bodies that are bent from sheet, and what holds for them.
     pub metals: BTreeMap<Name, metal::Metal>,
+    /// What is known of each mould, by its step.
+    pub moulds: BTreeMap<u32, Arc<Molded>>,
     /// The bodies that are bars of a frame, and the plates that belong to them.
     pub bars: BTreeMap<Name, Arc<bars::Bar>>,
     pub plates: BTreeMap<Name, run::frame::Plate>,
+    /// The bodies that are boards of wood, and for each step what is bought to hold them together, with the board it goes by: a copy of that needs them again.
+    pub boards: BTreeMap<Name, Arc<app_wood::Board>>,
+    pub fits: BTreeMap<u32, ((u32, u32), Vec<app_wood::Fit>)>,
     pub values: Values,
     pub ms: f64,
 }
 impl Built {
     pub fn step(&self, id: u32) -> Option<&Done> { self.steps.iter().find(|s| s.id == id) }
-    pub fn failed(&self) -> usize { self.steps.iter().filter(|s| matches!(s.is, Is::Fails(_) | Is::Waits(_))).count() }
+    /// Steps that do not work, and those that wait for them. What was left out together with a step that is switched off does not count.
+    pub fn failed(&self) -> usize { self.steps.iter().filter(|s| matches!(s.is, Is::Fails(_) | Is::Waits(_)) && self.left_out(s.id).is_none()).count() }
     pub fn body(&self, id: Name) -> Option<&Solid> { self.bodies.iter().find(|b| b.id == id) }
     /// The flat place that a face of a part beside this one is.
     pub fn frame_beside(&self, f: &Face) -> Option<kern_math::Frame> {
@@ -304,7 +323,7 @@ impl Engine {
 
     /// How many faces each solid of a STEP file has, by its place in the file, if the file was read already.
     pub fn faces_in(&self, step: u32, data: &Arc<String>) -> Option<Vec<usize>> {
-        let got = self.store.kept(run::file_key(self, step, data))?.unwrap_or_else(|_| store::Got { bodies: vec![], remarks: vec![], nos: None });
+        let got = self.store.kept(run::file_key(self, step, data))?.unwrap_or_else(|_| store::Got { bodies: vec![], remarks: vec![], nos: None, off: None });
         let mut out = vec![];
         for (b, n) in got.bodies.iter().zip(got.nos.unwrap_or_default()) { let n = n as usize; if out.len() <= n { out.resize(n + 1, 0); } out[n] = b.parts.faces.len(); }
         Some(out)

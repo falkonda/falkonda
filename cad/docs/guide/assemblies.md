@@ -74,6 +74,8 @@ Press `F`, or click **Fasten** in the bar.
 
 Make a plate thicker or a hole larger, and its screws change with it. Only a size that you chose yourself stays. Under **Checks** you see empty holes, screws that hold in too little thread and screws that are too long. **Fit it** puts that right.
 
+How thick it has to be, and whether it holds: [Shafts, bearings, bolts and springs that hold](machine-parts.md).
+
 ## Screws, bearings and profiles
 
 Click **Standard parts** in the bar, type what you need, such as `M5 x 20`, `6204` or `2020`, and press `Enter`. Then click a hole.
@@ -167,6 +169,8 @@ In [PartScript](videos-from-a-script.md) the word is `cable(...)`.
 Without a window: `falkonda-cad cable product.cad --table wires.csv --flat cables.pdf`. It ends with an error if a cable is too short or caught.
 
 ## Gears, belts, racks and cams
+
+No gears yet? **Gears** in the bar makes a pair, a planetary set or a worm that holds your torque: [Gears that carry their load](gears.md). Those are linked already.
 
 One part drives another. Give both their joints first, so that a wheel turns on its axle and a bar slides on its rail.
 
@@ -265,6 +269,35 @@ Good to know:
 - Cables, hoses and pipes are named in the last step and not drawn.
 - It is a proposal for the order, not a check that a hand or a spanner has room.
 
+## Does it still fit when every part is a bit off?
+
+![The motor has room under the lid, yet 48 of 1,000 get too much](images/stack-up.png)
+
+No part comes out exactly as drawn. **Tolerance stack-up** says what becomes of a gap when they all are a bit off.
+
+1. Click **Tolerance stack-up**, then the two faces the gap is between.
+2. Falkonda finds the sizes in between by itself, and what each of them may be off: what the drawing of the part says first, then the norm of a bought part,
+   then what is usual (ISO 2768). You see the smallest and the largest gap, how 997 of 1,000 come out, and which size matters most.
+3. Say at **Gap from ... to ...** how small and how large it may be. If it does not always fit, **Make it fit** makes the cheapest sizes tighter.
+   If another length would do it for free, the page says so.
+
+- Type another tolerance beside a size: `0.1`, `+0.1 -0.05`, or a fit such as `H7`. Empty it to get the usual one back. It counts for every part like it.
+- **It has to fit for** every single one is the safest and the dearest. Where many are made, a few that do not fit may be cheaper.
+- A pin has play in its hole. Say where it lies if something pushes it to one side.
+- **×** beside two parts that touch: they do not hold each other, look for another way.
+- Where joints turn, as in a crank, it is worked out with them, for the place they stand in now.
+- **Spread** says how sizes lie within their tolerances, **Other sizes** what holds for parts without a drawing.
+- **Save table** writes it for a spreadsheet.
+
+The gaps stay in the file. `cad-app stack product.cad` tells them without a window, and ends with an error if one of them does not fit. The housing of the picture is a script, `docs/examples/housing.kern`.
+
+Good to know:
+
+- Only sizes count. Faces that are not flat, holes that lean, parts that bend, and heat are not in it.
+- The tolerance that you type is kept with the assembly. Write it on the drawing of the part too, or nobody makes it so.
+- A joint between two parts that do not touch is taken as exact, and so are the joints inside an assembly that was put into this one.
+- "Usual" is a guess at how a good workshop works. Ask yours, and measure the first parts.
+
 ## Boards and cases
 
 **Insert**, **A circuit board** puts a KiCad board in with all its parts. If a [case](case.md) made around that board is there too, the board goes to its place in it by itself. When the board changes, the assembly follows.
@@ -297,6 +330,11 @@ While it runs, **Contact forces** says how hard two parts press on each other. P
 Turn **Parts push each other** off if only joints and weight should count.
 
 Without a window: `cad-app run product.cad press SW1 wait 3 --table run.csv --shot end.png`. The table also says where each loose part is.
+
+## Does it hold?
+
+**Strength and heat** at the right asks the whole assembly: whether its parts and screws stand a load, whether the parts slip on each other, and how it
+swings. The screws from **Fasten** are found by themselves. See [Strength and heat](strength-and-heat.md).
 
 ## Colours and surfaces
 

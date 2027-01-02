@@ -61,7 +61,7 @@ fn places(v: &V<'_>) -> El {
     let (a, t) = (v.a, v.t);
     let s = &a.shelf;
     let go = |id: &'static str, ic: &'static str, name: Said, n: usize, on: bool, bin: bool| {
-        let e = row().id(("place", id)).h(34.0).pad(10.0, 0.0).gap(10.0).round(R2).cursor(Cursor::Hand).click(act(move |a| { a.shelf.bin = bin; a.look_at_shelf(); })).kid(icon(ic, 20.0).ink(t.ink2)).kid(line(name, if on { mid() } else { body() }, t.ink).grow(1.0)).maybe((n > 0).then(|| text(n.to_string(), body().even()).ink(t.ink2)));
+        let e = row().id(("place", id)).state(on).h(34.0).pad(10.0, 0.0).gap(10.0).round(R2).cursor(Cursor::Hand).click(act(move |a| { a.shelf.bin = bin; a.look_at_shelf(); })).kid(icon(ic, 20.0).ink(t.ink2)).kid(line(name, if on { mid() } else { body() }, t.ink).grow(1.0)).maybe((n > 0).then(|| text(n.to_string(), body().even()).ink(t.ink2)));
         if on { e.sits(t) } else { e.hover(t.hover).press(t.press) }
     };
     let mut e = col().kid(row().h(40.0).pad(16.0, 0.0).kid(text(say!("Places", as "folders"), size(16.0).weight(600)).ink(t.ink)))

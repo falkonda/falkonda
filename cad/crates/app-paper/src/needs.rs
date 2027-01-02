@@ -30,6 +30,8 @@ pub struct Lack {
     pub on: Vec<Ref>,
     /// A size that would tell it, with the view it belongs in and the words before it. [`Sheet::cure`] adds it.
     pub fix: Option<(ViewId, Measure, String)>,
+    /// What no view looks straight at yet. [`Sheet::cure_all`] adds one that does.
+    pub onto: Option<Ref>,
 }
 
 /// What a view shows of every face: how long the lines are, with hidden ones counting little.
@@ -39,7 +41,8 @@ impl Eye {
     fn new(all: &Solids, s: &Stand) -> Self {
         let mut faces: Vec<Vec<f64>> = all.all.iter().map(|s| vec![0.0; s.faces.len()]).collect();
         for i in &s.flat.lines {
-            let l = i.trace.len() * match i.kind { Kind::Visible => 1.0, Kind::Hidden => 0.15, Kind::Thin => 0.0 };
+            // of one that is cut off only what is left counts
+            let l = (if s.clipped() { s.lay(&i.trace).iter().map(|t| t.len()).sum::<f64>() / s.scale() } else { i.trace.len() }) * match i.kind { Kind::Visible => 1.0, Kind::Hidden => 0.15, Kind::Thin => 0.0 };
             let mut add = |b: u32, f: u32| if let Some(x) = faces.get_mut(b as usize).and_then(|v| v.get_mut(f as usize)) { *x += l; };
             for o in &i.of { match *o { Of::Outline { body, face } | Of::Cut { body, face } => add(body, face), Of::Edge { body, edge } => { let [f, g] = all.all[body as usize].edges[edge as usize].faces; add(body, f); if g != f { add(body, g); } } } }
         }
@@ -108,7 +111,7 @@ impl Sheet {
     pub fn missing_beside(&self, all: &Solids, others: &[&Sheet]) -> Vec<Lack> {
         if self.list > 0 { return vec![]; }
         let stands = self.stands(all);
-        let eyes: Vec<Eye> = stands.iter().filter(|s| s.round.is_none() && s.lay == Lay::Whole).map(|s| Eye::new(all, s)).collect();
+        let eyes: Vec<Eye> = stands.iter().filter(|s| s.round.is_none() && s.lay == Lay::Whole).flat_map(|s| if s.parts.is_empty() { std::slice::from_ref(s) } else { &s.parts[..] }).map(|s| Eye::new(all, s)).collect();
         let marks = vec![vec![]; stands.len()];
         let (ready, _) = self.readies(all, &stands, &marks);
         // sizes along a direction, from one place to another
@@ -139,6 +142,9 @@ impl Sheet {
             self.unseen(all, &stands, others, &mut out);
         }
         if let Some(l) = self.of_blank(all, &stands, &flat) { out.extend(l); }
+        // what is cut off in a view can not be told there
+        let cut: Vec<ViewId> = stands.iter().filter(|s| s.clipped() || !s.parts.is_empty()).map(|s| s.id).collect();
+        if !cut.is_empty() { for l in &mut out { if let Some((v, m, _)) = &mut l.fix && cut.contains(v) && !self.can(all, *v, m) { match stands.iter().find(|s| s.id != *v && s.round.is_none() && self.can(all, s.id, m)) { Some(s) => *v = s.id, None => l.fix = None } } } }
         out
     }
 
@@ -148,6 +154,30 @@ impl Sheet {
         let id = self.measure(view, what);
         if let Some(s) = self.get_mut(id) { s.before = before; }
         Some(id)
+    }
+    /// Adds what is missing, or only the one of these: sizes, and where no view can have them the view too. Gives the last size or view.
+    pub fn cure_all(&mut self, all: &Solids, one: Option<&Lack>) -> Option<Result<SizeId, ViewId>> {
+        let mut last = None;
+        let add = |s: &mut Sheet, l: &Lack| -> Option<ViewId> {
+            let onto = l.onto?;
+            let from: Vec<ViewId> = s.views.iter().filter(|v| matches!(v.what, crate::sheet::What::From(_))).map(|v| v.id).collect();
+            // from where it is seen as a line, so that one view is enough
+            let tries = from.iter().filter_map(|v| { let mut t = s.clone(); let (l, room) = t.straight(all, *v, &onto, true).ok()?; Some(((l.len(), !room), t, *l.last()?)) });
+            let (_, t, v) = tries.min_by_key(|t| t.0)?;
+            *s = t;
+            Some(v)
+        };
+        match one {
+            Some(l) if l.fix.is_some() => last = self.cure(l).map(Ok),
+            Some(l) => { let v = add(self, l)?; last = Some(Err(v)); for l in self.missing(all) { if l.fix.as_ref().is_some_and(|f| f.0 == v) { self.cure(&l); } } }
+            None => for _ in 0..6 {
+                let l = self.missing(all);
+                let mut n = l.iter().filter_map(|l| self.cure(l)).map(|i| last = Some(Ok(i))).count();
+                if let Some(v) = l.iter().find(|l| l.onto.is_some()).and_then(|l| add(self, l)) { last = Some(Err(v)); n += 1; }
+                if n == 0 { break; }
+            }
+        }
+        last
     }
 
     fn of_part(&self, all: &Solids, eyes: &[Eye], spans: &[(Vec3, f64, f64, usize)], listed: &[(usize, usize)], out: &mut Vec<Lack>) {
@@ -163,6 +193,7 @@ impl Sheet {
             along(all, eyes, spans, e, i, even[i], out);
         }
         out.extend(later);
+        on_slants(all, eyes, spans, axes, out);
         self.of_shapes(all, eyes, listed, out);
     }
 
@@ -177,7 +208,7 @@ impl Sheet {
             let face = |w: usize| { let i = f.walls[w].faces[0] as usize; Ref::face(s.id, s.faces[i].id, s.faces[i].mid) };
             let Some(w) = f.shafts.iter().flat_map(|k| k.walls.iter()).find(|w| f.walls[**w].full()) else { continue };
             let (a, b) = (face(*w), face(hole.steps[0].wall));
-            out.push(Lack { name: say!("The place of a hole is missing"), why: say!("It could sit anywhere"), on: vec![b], fix: Some((eye.id, Measure::Distance { a, b, along: eye.way(e).unwrap_or_default() }, String::new())) });
+            out.push(Lack { onto: None, name: say!("The place of a hole is missing"), why: say!("It could sit anywhere"), on: vec![b], fix: Some((eye.id, Measure::Distance { a, b, along: eye.way(e).unwrap_or_default() }, String::new())) });
         }
     }
 
@@ -189,7 +220,7 @@ impl Sheet {
         let face = |w: usize| { let i = f.walls[w].faces[0] as usize; Ref::face(s.id, s.faces[i].id, s.faces[i].mid) };
         let shown = |v: &Eye, w: usize| f.walls[w].faces.iter().map(|i| v.faces[0][*i as usize]).sum::<f64>();
         let best = |w: usize, fits: &dyn Fn(&Eye) -> bool| eyes.iter().filter(|v| fits(v) && shown(v, w) > 0.0).max_by(|a, b| shown(a, w).total_cmp(&shown(b, w)));
-        let mut lack = |name: Said, why: Said, on: Ref, fix: Option<(ViewId, Measure)>| out.push(Lack { name, why, on: vec![on], fix: fix.map(|(v, m)| (v, m, String::new())) });
+        let mut lack = |name: Said, why: Said, on: Ref, fix: Option<(ViewId, Measure)>| out.push(Lack { onto: None, name, why, on: vec![on], fix: fix.map(|(v, m)| (v, m, String::new())) });
 
         // the holes, equal ones together
         let told: Vec<usize> = self.sizes.iter().filter_map(|q| if let Measure::Hole { of } = &q.what { Some((find(of).and_then(|r| hole_of(all, r))?.1, q.all)) } else { None }).flat_map(|(h, many)| (0..f.holes.len()).filter(move |j| *j == h || many && f.alike(h, *j))).collect();
@@ -255,7 +286,7 @@ impl Sheet {
             if !ball && !self.sizes.iter().any(|q| matches!(&q.what, Measure::Distance { a, b, .. } if wall(a) == Some(w) && wall(b) == Some(w))) {
                 let on = Ref { part: crate::refs::Part::Rim, ..face(w) };
                 let v = eyes.iter().find(|v| v.along(k.axis)).map(|v| (v, Along::Across)).or_else(|| eyes.iter().find_map(|v| (0..3).find_map(|i| { let d = [Vec3::X, Vec3::Y, Vec3::Z][i]; (d.dot(k.axis).abs() < 1e-6).then(|| v.way(d)).flatten() }).filter(|_| v.across(k.axis)).map(|w| (v, w))));
-                rings.push(Lack { name: say!("The size of a ring is missing"), why: say!("Nobody can tell how wide it is"), on: vec![on], fix: v.map(|(v, along)| (v.id, Measure::Distance { a: on, b: on, along }, "⌀".into())) });
+                rings.push(Lack { onto: None, name: say!("The size of a ring is missing"), why: say!("Nobody can tell how wide it is"), on: vec![on], fix: v.map(|(v, along)| (v.id, Measure::Distance { a: on, b: on, along }, "⌀".into())) });
             }
             if self.sizes.iter().any(|q| matches!(&q.what, Measure::Diameter { of } | Measure::Radius { of } if wall(of) == Some(w))) || wide.iter().any(|x| (x - r).abs() < SAME) { continue; }
             let v = eyes.iter().find(|v| shown(v, w) > 0.0 && (ball || v.across(k.axis)));
@@ -328,7 +359,7 @@ impl Sheet {
                 round.push(of);
                 let axis = sits.axis().map_or(Vec3::Z, |a| a.1);
                 let v = eyes.iter().find(|v| v.across(axis) && v.way(axis).is_some()).or_else(|| eyes.iter().find(|v| v.along(axis)));
-                out.push(Lack { name: if flat { say!("The diameter of the flat pattern is missing") } else { say!("The diameter is missing") }, why: why(), on: vec![of], fix: v.map(|v| (v.id, Measure::Diameter { of }, String::new())) });
+                out.push(Lack { onto: None, name: if flat { say!("The diameter of the flat pattern is missing") } else { say!("The diameter is missing") }, why: why(), on: vec![of], fix: v.map(|v| (v.id, Measure::Diameter { of }, String::new())) });
                 continue;
             }
             let at = |x: f64| all.all.iter().find_map(|s| s.faces.iter().find(|f| matches!(f.sits, Sits::Plane { n, o } if n.cross(e).norm() < 1e-6 && (o.dot(e) - x).abs() <= tol)).map(|f| Ref::face(s.id, f.id, f.mid)))
@@ -337,11 +368,11 @@ impl Sheet {
                 // or a corner
                 .or_else(|| all.all.iter().find_map(|s| s.edges.iter().find_map(|k| [0.0, 1.0].map(|t| k.space.at(t)).into_iter().find(|p| !k.bounds.is_empty() && (p.dot(e) - x).abs() <= tol).map(|p| Ref::end(s.id, k.id, p)))));
             let (Some(a), Some(z)) = (at(lo), at(hi)) else {
-                out.push(Lack { name: no_length(i, flat), why: say!("Nobody can tell how much room it needs. Take Size and click its two ends."), on: vec![], fix: None });
+                out.push(Lack { onto: None, name: no_length(i, flat), why: say!("Nobody can tell how much room it needs. Take Size and click its two ends."), on: vec![], fix: None });
                 continue;
             };
             let v = eyes.iter().find(|v| v.way(e).is_some());
-            out.push(Lack { name: no_length(i, flat), why: why(), on: vec![a, z], fix: v.map(|v| (v.id, Measure::Distance { a, b: z, along: v.way(e).unwrap_or_default() }, String::new())) });
+            out.push(Lack { onto: None, name: no_length(i, flat), why: why(), on: vec![a, z], fix: v.map(|v| (v.id, Measure::Distance { a, b: z, along: v.way(e).unwrap_or_default() }, String::new())) });
         }
     }
 
@@ -368,12 +399,52 @@ impl Sheet {
         };
         if many {
             let l = lost.iter().map(|r| (r.0 + 1).to_string()).collect::<Vec<_>>().join(", ");
-            out.push(Lack { name: say!("No view shows {} of the parts", lost.len()), why: say!("Their numbers point at nothing: {l}.").then(help, " "), on: vec![], fix: None });
+            out.push(Lack { onto: None, name: say!("No view shows {} of the parts", lost.len()), why: say!("Their numbers point at nothing: {l}.").then(help, " "), on: vec![], fix: None });
             return;
         }
         for (no, part) in lost {
             let name = all.all.iter().find(|s| s.part == part).map(|s| s.name.clone()).unwrap_or_default();
-            out.push(Lack { name: say!("No view shows part {}, {name}", no + 1), why: say!("Its number points at nothing.").then(help.clone(), " "), on: vec![], fix: None });
+            out.push(Lack { onto: None, name: say!("No view shows part {}, {name}", no + 1), why: say!("Its number points at nothing.").then(help.clone(), " "), on: vec![], fix: None });
+        }
+    }
+}
+
+/// Slanted faces something is in that has to be seen straight on, one for each direction.
+pub(crate) fn slanted(s: &Solid, f: &Features, axes: [Vec3; 3]) -> Vec<(Vec3, Ref)> {
+    let tol = 1e-6 * s.bounds.size().norm() + 1e-6;
+    let mut out: Vec<(Vec3, Ref)> = vec![];
+    for (o, n) in f.holes.iter().map(|h| (h.o, h.axis)).chain(f.slots.iter().filter(|t| t.hollow).map(|t| (t.o[0], t.axis))) {
+        if axes.iter().any(|a| a.cross(n).norm() < 1e-6) || out.iter().any(|x| x.0.cross(n).norm() < 1e-6) { continue; }
+        if let Some(k) = s.faces.iter().filter(|k| !k.tris.is_empty() && matches!(k.sits, Sits::Plane { o: p, n: m } if m.dist(n) < 1e-6 && (p - o).dot(n).abs() < tol)).min_by(|a, b| a.mid.dist(o).total_cmp(&b.mid.dist(o))) { out.push((n, Ref::face(s.id, k.id, k.mid))); }
+    }
+    out
+}
+
+/// Holes and slots in slanted faces: where they are in their own face, along the directions no axis of the part runs in.
+fn on_slants(all: &Solids, eyes: &[Eye], spans: &[(Vec3, f64, f64, usize)], axes: [Vec3; 3], out: &mut Vec<Lack>) {
+    let (s, f) = (&all.all[0], all.features(0));
+    let tol = 1e-6 * s.bounds.size().norm() + 1e-6;
+    let wall = |w: usize| { let i = f.walls[w].faces[0] as usize; Ref::face(s.id, s.faces[i].id, s.faces[i].mid) };
+    let mut list: Vec<(Vec3, Vec3, usize, bool)> = f.holes.iter().enumerate().filter(|(h, _)| !f.rings.iter().any(|r| r.holes.contains(h))).map(|(_, h)| (h.o, h.axis, f.core(h).map_or(h.steps[0].wall, |c| c.wall), true)).collect();
+    list.extend(f.slots.iter().filter(|t| t.hollow).flat_map(|t| [0, 1].map(|i| (t.o[i], t.axis, t.walls[i], false))));
+    for (o, n, w, hole) in list {
+        if axes.iter().any(|a| a.cross(n).norm() < 1e-6) || f.turned.is_some_and(|t| t.1.cross(n).norm() < 1e-6) { continue; }
+        // the face it opens in, and the straight edges of that
+        let face = (0..s.faces.len()).filter(|i| matches!(s.faces[*i].sits, Sits::Plane { o: p, n: m } if m.cross(n).norm() < 1e-6 && (p - o).dot(n).abs() < tol)).min_by(|a, b| s.faces[*a].mid.dist(o).total_cmp(&s.faces[*b].mid.dist(o)));
+        let Some(face) = face else { continue };
+        let edges: Vec<(&crate::known::Line, Vec3)> = s.faces[face].edges.iter().map(|e| &s.edges[*e as usize]).filter(|e| matches!(e.curve, Curve::Line)).filter_map(|e| Some((e, (e.space.at(1.0) - e.space.at(0.0)).normalized()?))).collect();
+        let long = |e: &crate::known::Line| e.space.at(0.0).dist(e.space.at(1.0));
+        let first = axes.into_iter().find(|a| a.dot(n).abs() < 1e-6).or_else(|| edges.iter().max_by(|a, b| long(a.0).total_cmp(&long(b.0))).map(|e| e.1));
+        let Some(first) = first else { continue };
+        for u in [first, n.cross(first)] {
+            if axes.iter().any(|a| a.cross(u).norm() < 1e-6) { continue; }
+            let x = o.dot(u);
+            if spans.iter().any(|p| p.0.cross(u).norm() < 1e-6 && { let k = p.0.dot(u).signum(); [p.1, p.2].iter().any(|y| (y * k - x).abs() < tol) }) { continue; }
+            let from = edges.iter().filter(|e| e.1.dot(u).abs() < 1e-6).max_by(|a, b| (long(a.0) - 0.01 * (a.0.mid.dot(u) - x).abs()).total_cmp(&(long(b.0) - 0.01 * (b.0.mid.dot(u) - x).abs())));
+            let Some((e, _)) = from else { continue };
+            let (a, b) = (Ref::edge(s.id, e.id, e.mid), wall(w));
+            let v = eyes.iter().find(|v| v.along(n) && f.walls[w].faces.iter().any(|i| v.faces[0][*i as usize] > 0.0));
+            out.push(Lack { onto: v.is_none().then_some(b), name: if hole { say!("The place of a hole is missing") } else { say!("The place of a slot is missing") }, why: if v.is_some() { say!("It could sit anywhere on its slanted face") } else { say!("No view looks straight at the slanted face it is in. Add an auxiliary view.") }, on: vec![a, b], fix: v.map(|v| (v.id, Measure::Distance { a, b, along: v.way(u).unwrap_or(Along::Straight) }, String::new())) });
         }
     }
 }
@@ -429,12 +500,14 @@ fn along(all: &Solids, eyes: &[Eye], spans: &[(Vec3, f64, f64, usize)], e: Vec3,
         for n in 0..(*times).clamp(1, 200) { let x = (b - a) * n as f64; let (p, q) = (a + x, b + x); if rail.there(p) && rail.there(q) { rail.tie(p, q); } }
     }
 
+    // the box of a part that stands askew is larger than the part
+    let ends = if e.x.abs().max(e.y.abs()).max(e.z.abs()) > 1.0 - 1e-9 { (s.bounds.min_along(e), s.bounds.max_along(e)) } else { s.at.iter().map(|p| p.dot(e)).fold((f64::INFINITY, f64::NEG_INFINITY), |a, x| (a.0.min(x), a.1.max(x))) };
     // what one would tell, the most important first
     let mut wants: Vec<Want> = vec![];
     let want = |a: At, b: At, name: Said, why: Said| Want { a, b, name, why, before: String::new(), times: 1 };
-    let outer = |hi: bool| flat.iter().map(|i| at_face(*i)).filter(|a| plane(a.face).is_some_and(|p| (p.1 > 0.0) == hi) && (a.x - if hi { s.bounds.max_along(e) } else { s.bounds.min_along(e) }).abs() < tol).max_by(|a, b| s.faces[a.face].area.total_cmp(&s.faces[b.face].area));
+    let outer = |hi: bool| flat.iter().map(|i| at_face(*i)).filter(|a| plane(a.face).is_some_and(|p| (p.1 > 0.0) == hi) && (a.x - if hi { ends.1 } else { ends.0 }).abs() < tol).max_by(|a, b| s.faces[a.face].area.total_cmp(&s.faces[b.face].area));
     let (lo, hi) = (outer(false), outer(true));
-    let long = s.bounds.max_along(e) - s.bounds.min_along(e);
+    let long = ends.1 - ends.0;
     if let (Some(a), Some(b)) = (lo, hi) {
         let thin = long < 0.25 * s.bounds.size().norm() && !turned && i == 2;
         wants.push(if thin { want(a, b, say!("Thickness is missing"), say!("The shop does not know which plate to buy")) } else { want(a, b, no_length(if turned { 0 } else { i }, false), say!("Nobody can tell how large a piece to take")) });
@@ -512,7 +585,10 @@ fn along(all: &Solids, eyes: &[Eye], spans: &[(Vec3, f64, f64, usize)], e: Vec3,
         // in the view that shows both best
         let see = |v: &Eye, a: &At| -> f64 { if a.axis.is_some_and(|d| !v.along(d)) { return 0.0; } let twin = |i: usize| a.axis.is_none() && a.what == What::Face && plane(i).is_some_and(|p| (p.0 - a.x).abs() < tol); let l = &v.faces[0]; l.get(a.face).copied().unwrap_or(0.0).max((0..l.len()).filter(|i| twin(*i)).map(|i| 0.5 * l[i]).fold(0.0, f64::max)) };
         let best = eyes.iter().filter_map(|v| v.way(e).map(|k| (v, k, see(v, &w.a).min(see(v, &w.b))))).filter(|x| x.2 > 0.0).max_by(|a, b| a.2.total_cmp(&b.2));
-        out.push(Lack { name: w.name, why: w.why, on: vec![w.a.r, w.b.r], fix: best.map(|(v, along, _)| (v.id, Measure::Distance { a: w.a.r, b: w.b.r, along }, w.before)) });
+        // in a view that leans on the sheet the way off a face is as true, only not level
+        let lean = || [w.a.what, w.b.what].contains(&What::Face).then(|| eyes.iter().filter(|v| v.across(e) && v.way(e).is_none()).map(|v| (v, Along::Straight, see(v, &w.a).min(see(v, &w.b)))).filter(|x| x.2 > 0.0).max_by(|a, b| a.2.total_cmp(&b.2))).flatten();
+        let best = best.or_else(lean);
+        out.push(Lack { onto: None, name: w.name, why: w.why, on: vec![w.a.r, w.b.r], fix: best.map(|(v, along, _)| (v.id, Measure::Distance { a: w.a.r, b: w.b.r, along }, w.before)) });
     }
 }
 

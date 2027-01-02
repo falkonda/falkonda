@@ -87,11 +87,19 @@ After that, take what you need: [several parts that move](../../cad/docs/guide/a
 | Have one part in several sizes | [Numbers and variants](../../cad/docs/guide/numbers-and-variants.md) |
 | Write a part as text | [PartScript](../../cad/docs/guide/partscript.md) |
 | Bend a part from sheet metal | [Sheet metal](../../cad/docs/guide/sheet-metal.md) |
+| Build a cabinet or a box from wood | [Furniture and boxes of wood](../../cad/docs/guide/wood.md) |
+| Sew something from fabric or leather | [Patterns for fabric and leather](../../cad/docs/guide/patterns.md) |
+| Snap or screw two plastic parts together | [Plastic parts that fit together](../../cad/docs/guide/plastic-parts.md) |
+| Cast or mould many of a part | [Make a mould](../../cad/docs/guide/moulds.md) |
 | Weld or screw a frame from tubes and profiles | [Frames and cut lists](../../cad/docs/guide/frames.md) |
 | Cut many flat parts out of sheets | [Cut parts out of sheets](../../cad/docs/guide/cutting-sheets.md) |
 | See if a part can be printed, milled, bent or moulded | [Can it be made?](../../cad/docs/guide/can-it-be-made.md) |
 | Put parts together and move them | [Assemblies](../../cad/docs/guide/assemblies.md) |
+| Turn something with gears | [Gears that carry their load](../../cad/docs/guide/gears.md) |
+| Choose a shaft, a bearing, a bolt or a spring | [Shafts, bearings, bolts and springs that hold](../../cad/docs/guide/machine-parts.md) |
+| Try a robot in a simulator | [Robots for simulators](../../cad/docs/guide/robots.md) |
 | Know if it holds and how hot it gets | [Strength and heat](../../cad/docs/guide/strength-and-heat.md) |
+| Know how air or water flows around it or through it | [Air and water](../../cad/docs/guide/air-and-water.md) |
 | Give it to a workshop | [Workshop drawings](../../cad/docs/guide/drawings.md) |
 | Make pictures and films of it | [Pictures and product videos](../../cad/docs/guide/pictures-and-videos.md) |
 | Show it to somebody who does not have the program | [Show it to somebody](../../cad/docs/guide/showing.md) |
@@ -100,6 +108,7 @@ After that, take what you need: [several parts that move](../../cad/docs/guide/a
 | Mill it from a block | [Milling](../../cad/docs/guide/milling.md) |
 | Open a file from another program, or save one for it | [Files, printing and saving](../../cad/docs/guide/files.md) |
 | Repair a mesh or a scan, make it lighter, cut it | [Meshes](../../cad/docs/guide/meshes.md) |
+| See what has changed between two versions, or join them | [Compare two versions](../../cad/docs/guide/compare.md) |
 
 ## Look up
 
@@ -110,6 +119,8 @@ After that, take what you need: [several parts that move](../../cad/docs/guide/a
 | Use it on a computer without a screen | [The command alone](../../ecad/docs/guide/install.md) |
 | Look up a key | [Keys for parts](../../cad/docs/guide/keys.md), [keys for boards](../../ecad/docs/guide/keys.md) |
 | Change how it looks or steers | [Settings](../../cad/docs/guide/settings.md) |
+| Use a 3D mouse, a trackpad or a touch screen | [3D mouse, trackpad and touch](../../cad/docs/guide/3d-mouse-and-touch.md) |
+| Work with the keyboard alone, or have the screen read aloud | [Without a mouse, and read aloud](../../cad/docs/guide/without-a-mouse.md) |
 | Get out of trouble | [When something goes wrong](../../cad/docs/guide/trouble.md) |
 
 > A clean check is not a tested board, and a part on the screen is not a measured one. Look through every design before you order or

@@ -356,7 +356,9 @@ impl App {
     // ---- making one ----
     pub fn cable_start(&mut self, sort: Sort) {
         self.close_howto();
+        self.close_trial();
         self.asm_halt();
+        self.close_stack();
         let t = self.t;
         let Some(a) = self.asm() else { return };
         if a.pieces.is_empty() { self.tell(say!("A cable begins at a part. Insert one first."), None); return; }

@@ -14,6 +14,8 @@ another key.
 | `Ctrl Z`, `Ctrl Y` | undo, redo |
 | `Del` | delete what is picked |
 | `Tab` | next number, or hide the panels |
+| `F10` | go through the window [without a mouse](without-a-mouse.md) |
+| `Shift F10` | what the right mouse button opens |
 | `Home`, `F6` | see everything |
 | `N` | look at what is picked |
 | `Ctrl N` | new part |

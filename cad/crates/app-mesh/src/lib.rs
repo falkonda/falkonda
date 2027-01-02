@@ -3,6 +3,7 @@
 //! The app only knows solids. So the gaps between the triangles are closed, triangles in one plane become one flat face, and where many of them
 //! stand for a cylinder, a cone, a ball or a round, that is what they become again. All of them together are a solid that can be cut, joined and
 //! measured like any other.
+mod dae;
 mod find;
 mod net;
 mod read;

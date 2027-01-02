@@ -1,0 +1,74 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 1 Jan 2027 10:02:42 +0000
+Subject: [PATCH 47/47] occt-io: a trimmed curve that comes back to its
+ beginning is read whole
+
+A closed free curve that is turned round an axis is written as TRIMMED_CURVE with the same point at both ends, and with two
+parameters. The points were looked up on the curve, both gave the same parameter, and the face was lost. The parameter counts
+now where it lies at its point.
+---
+ crates/occt-io/src/step_read.rs | 34 ++++++++++++++++++---------------
+ 1 file changed, 19 insertions(+), 15 deletions(-)
+
+diff --git a/crates/occt-io/src/step_read.rs b/crates/occt-io/src/step_read.rs
+index 9520044..13ab4bd 100644
+--- a/crates/occt-io/src/step_read.rs
++++ b/crates/occt-io/src/step_read.rs
+@@ -715,6 +715,11 @@ impl<'a> StepContext<'a> {
+             let u1 = self.extract_trim_param(args.get(2), &basis, pscale)?;
+             let u2 = self.extract_trim_param(args.get(3), &basis, pscale)?;
+             let sense = args.get(4).and_then(StepVal::as_bool).unwrap_or(true);
++            // from a place to the same place: all around
++            if u1 == u2 && basis.is_closed() && !basis.is_periodic() {
++                let c = if sense { basis } else { Arc::new(basis.reversed()) };
++                return Ok((c, 1.0));
++            }
+             let tc = TrimmedCurve::new(basis, u1, u2, sense, true)?;
+             return Ok((Arc::new(Curve::Trimmed(tc)), 1.0));
+         }
+@@ -745,27 +750,26 @@ impl<'a> StepContext<'a> {
+         let items = val.and_then(StepVal::as_list).ok_or_else(|| {
+             IoError::ParseError("TRIMMED_CURVE missing trim selection list".into())
+         })?;
+-        // Prefer CARTESIAN_POINT projection if available (immune to LINE vector-magnitude conventions),
+-        // fall back to PARAMETER_VALUE.
+-        let mut param_val: Option<f64> = None;
++        let (mut place, mut param_val): (Option<Pnt>, Option<f64>) = (None, None);
+         for item in items {
+             if let Some(pid) = item.as_ref() {
+-                if let Ok(p) = self.point(pid) {
+-                    if let Ok(u) = project_point_on_curve(&p, basis) {
+-                        return Ok(u);
+-                    }
+-                }
+-            }
+-            if let StepVal::Typed(tn, inner) = item {
+-                if tn == "PARAMETER_VALUE" {
+-                    if let Some(u) = inner.as_real() {
+-                        param_val = Some(u * pscale);
+-                    }
+-                }
++                place = place.or_else(|| self.point(pid).ok());
+             } else if let Some(u) = item.as_real() {
++                // (bare or as PARAMETER_VALUE)
+                 param_val = Some(u * pscale);
+             }
+         }
++        // The point is immune to conventions about the length of a LINE's vector and the unit of angles. But where a curve comes
++        // back to a place, as a closed one does to its beginning, only the parameter tells which of the two is meant.
++        if let Some(p) = place {
++            let here = |u: &f64| basis.d0(*u).is_ok_and(|q| q.distance(&p) <= precision::confusion());
++            if let Some(u) = param_val.filter(here) {
++                return Ok(u);
++            }
++            if let Ok(u) = project_point_on_curve(&p, basis) {
++                return Ok(u);
++            }
++        }
+         param_val.ok_or_else(|| IoError::ParseError("TRIMMED_CURVE could not resolve trim parameter".into()))
+     }
+ 
+-- 
+2.43.0
+

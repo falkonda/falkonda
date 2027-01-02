@@ -70,6 +70,10 @@ impl Work {
     pub fn fit_of(&self, step: u32) -> Option<(Set, Fit)> { let c = self.case_of(step)?; let s = Set::of(c, &self.vals).ok()?; let f = Fit::of(&c.board, &s); Some((s, f)) }
     /// Whether a body lies on the case, so that it is lifted along with the lid.
     fn is_lid(&self, b: app_doc::Body) -> bool { b.piece > 0 && self.case_of(b.step).is_some() }
+    /// How far a body stands from its place while what it belongs to is open: a lid above its case, the pieces of a mould around the part.
+    fn away(&self, b: app_doc::Body, open: f64) -> Option<Vec3> { if self.is_lid(b) { Some(Vec3::new(0.0, 0.0, self.high() * open)) } else { self.mould_moves(b, open) } }
+    /// Whether anything here can be opened.
+    pub fn opens(&self) -> bool { self.shown.iter().any(|s| self.is_lid(s.solid.id)) || self.built.as_ref().is_some_and(|b| !b.moulds.is_empty()) }
     /// How far an open lid stands above its case.
     fn high(&self) -> f64 { let b = self.bounds(); if b.is_empty() { 40.0 } else { (0.35 * b.size().x.max(b.size().y)).max(30.0) } }
 
@@ -85,10 +89,11 @@ impl Work {
     /// The boards that lie in the cases of this part.
     pub fn cased(&self) -> Vec<(Arc<Looks>, Transform)> { self.boards.iter().filter(|s| !s.circuit && self.cases().any(|c| c.0 == s.step)).filter_map(|s| { let f = self.fit_of(s.step)?.1; Some((s.looks.clone(), Transform::translation(Vec3::new(f.off[0], f.off[1], f.top)))) }).collect() }
     pub fn put_boards(&mut self) {
+        // the parts on a board are not bent along with it
+        if self.benched { self.drawn.clear(); return; }
         self.put_circuits();
         if self.asm.is_some() { self.put_cables(); return; }
-        let up = self.high() * f64::from(self.lift);
-        for i in 0..self.shown.len() { if self.is_lid(self.shown[i].solid.id) && let Some(q) = self.scene.items.get_mut(i) { q.place = Transform::translation(Vec3::new(0.0, 0.0, up)); q.ghost |= self.lift > 0.0; } }
+        for i in 0..self.shown.len() { if let Some(to) = self.away(self.shown[i].solid.id, f64::from(self.lift)) && let Some(q) = self.scene.items.get_mut(i) { q.place = Transform::translation(to); q.ghost |= self.lift > 0.0; } }
         if self.pale { return; }
         let mut add = vec![];
         for s in &self.boards {
@@ -113,8 +118,7 @@ impl Work {
         if self.lift == to || self.bed.is_some() { return false; }
         let d = (to - self.lift) * (1.0 - (-ms as f32 / 90.0).exp());
         self.lift = if (to - self.lift).abs() < 0.004 { to } else { self.lift + d };
-        let up = self.high() * f64::from(self.lift);
-        for i in 0..self.shown.len() { if self.is_lid(self.shown[i].solid.id) && let Some(q) = self.scene.items.get_mut(i) { q.place = Transform::translation(Vec3::new(0.0, 0.0, up)); q.ghost = self.lift > 0.0 || self.pale; } }
+        for i in 0..self.shown.len() { if let Some(to) = self.away(self.shown[i].solid.id, f64::from(self.lift)) && let Some(q) = self.scene.items.get_mut(i) { q.place = Transform::translation(to); q.ghost = self.lift > 0.0 || self.pale; } }
         true
     }
     /// Where the open lid reaches, for the view.
@@ -126,7 +130,7 @@ impl Work {
     pub fn sign(&self) -> &'static str { if self.asm.is_some() { "asm" } else if self.part.circuits().next().is_some() { "board" } else { self.part.is_norm().and_then(|n| n.1.family()).map_or("part", crate::norms::sign) } }
     fn circuit_shows(&self, step: u32) -> bool { self.part.circuits().any(|c| c.0 == step) && !self.part.look(app_doc::Body { step, piece: 0 }).hide }
     /// The bodies on the stage: which part and which body of it.
-    fn on_stage(&self) -> Vec<(u32, app_doc::Body)> { match &self.asm { Some(a) => a.pieces.iter().map(|p| (p.which.0, p.is().shown.solid.id)).collect(), None => self.shown.iter().map(|s| (self.id, s.solid.id)).collect() } }
+    fn on_stage(&self) -> Vec<(u32, app_doc::Body)> { if self.benched { return self.bench.iter().zip(&self.shown).map(|(b, s)| (b.of, s.solid.id)).collect(); } match &self.asm { Some(a) => a.pieces.iter().map(|p| (p.which.0, p.is().shown.solid.id)).collect(), None => self.shown.iter().map(|s| (self.id, s.solid.id)).collect() } }
     fn put_circuits(&mut self) {
         self.drawn.clear();
         for (i, (part, b)) in self.on_stage().into_iter().enumerate() {
@@ -145,6 +149,7 @@ impl Work {
     pub fn boards_along(&mut self) { for (i, r) in &self.drawn { let Some((at, is)) = self.scene.items.get(*i).map(|i| (i.place, i.visible)) else { continue }; for q in self.scene.items.get_mut(r.clone()).into_iter().flatten() { (q.place, q.visible) = (at, is); } } }
     /// Colours of picked bodies reach the board that stands for them. A part on it that is meant alone shows as its box.
     pub fn paint_circuits(&mut self) {
+        if self.benched { return; }
         if self.drawn.is_empty() && !self.boards.iter().any(|s| s.circuit) { return; }
         for (i, (part, b)) in self.on_stage().into_iter().enumerate() {
             let Some(q) = self.scene.items.get_mut(i) else { return };

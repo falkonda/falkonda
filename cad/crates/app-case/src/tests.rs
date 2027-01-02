@@ -139,7 +139,7 @@ fn nothing_opens_above_live_parts() {
     // somebody can still ask for it, but never over the screws that are live
     let c = Case { lights: true, drive: true, ..c };
     let m = fit(&c);
-    assert!(say(&m).contains("holes in the lid") && !m.lid.iter().any(|q| matches!(q.over, Over::Driver(_)) && q.no == c.board.things[0].no), "{:?}", m.lid);
+    assert!(say(&m).contains("holes in the case") && !m.lid.iter().any(|q| matches!(q.over, Over::Driver(_)) && q.no == c.board.things[0].no), "{:?}", m.lid);
 }
 
 /// What the case asks of the sample board.
@@ -226,4 +226,37 @@ fn pillars_make_room_for_the_holes_in_the_lid() {
     light(&mut b, 32.0 - 3.8, 23.0);
     let m = fit(&start(b));
     assert!(cuts(&m) && m.posts[2].over.is_some());
+}
+
+#[test]
+fn slits_and_a_fan_stay_clear_of_everything() {
+    let all = [Look::Front, Look::Right, Look::Back, Look::Left, Look::Up];
+    for fan in all.into_iter().map(Some).chain([None]) { for size in [25.0, 40.0, 50.0, 80.0] { for high in [0.0, 30.0, 46.0] {
+        let c = Case { board: board().into(), slits: all.to_vec(), fan, fan_size: size.into(), below: (4.0 + high).into(), ..Case::default() };
+        let m = fit(&c);
+        let what = format!("{fan:?} {size} {high}");
+        assert!(all.iter().all(|l| m.slits.iter().any(|s| s.look == *l)) || fan.is_some(), "{what}: {:?}", m.checks);
+        assert_eq!(m.slits.iter().map(|s| (s.look as u32, s.no)).collect::<std::collections::BTreeSet<_>>().len(), m.slits.len());
+        let mut lid: Vec<Flat> = m.slits.iter().filter(|s| s.look == Look::Up).map(|s| s.at).collect();
+        if let Some(f) = m.fan { let l: Vec<Flat> = std::iter::once(f.hole()).chain(f.screws()).collect(); if f.look == Look::Up { lid.extend(l); } else { for s in m.slits.iter().filter(|s| s.look == f.look) { for q in &l { assert!(apart(&s.at, q) >= 0.8, "{what}"); } } } }
+        else if fan.is_some() { assert!(m.checks.iter().any(|q| q.level == Level::Bad && q.name.starts_with("No room for a fan")), "{what}"); }
+        for (i, a) in lid.iter().enumerate() {
+            for b in lid.iter().skip(i + 1).chain(m.lid.iter().map(|q| &q.at)) { assert!(apart(a, b) >= 0.8, "{what}: {a:?} {b:?}"); }
+            for p in &m.posts { if let Some(r) = p.over { assert!(a.hit(p.x, p.y, r) <= -1.0, "{what}"); } }
+            assert!(a.x0 > -m.xi + 1.4 && a.x1 < m.xi - 1.4 && a.y0 > -m.yi + 1.4 && a.y1 < m.yi - 1.4);
+        }
+        for s in m.slits.iter().filter(|s| s.look != Look::Up) { assert!(s.at.y0 >= 3.0 && s.at.y1 <= m.rail()); for k in m.cuts.iter().filter(|k| k.look == s.look) { assert!(apart(&s.at, &k.big) >= 0.8, "{what}"); } }
+    } } }
+    // a fan in the lid, and one that is too large gets a size that fits
+    let mut c = Case { board: board().into(), fan: Some(Look::Up), fan_size: 120.0.into(), slits: vec![Look::Left], ..Case::default() };
+    let m = fit(&c);
+    assert!(m.fan.is_none());
+    for (k, v) in m.checks.iter().find(|q| q.name.contains("fan")).and_then(|q| q.fix.clone()).unwrap().to { put(&mut c, k, v); }
+    let m = fit(&c);
+    assert!(m.fan.is_some_and(|f| f.size >= 25.0), "{:?}", m.checks);
+}
+/// Between two shapes, measured from the boxes inside of their roundings.
+fn apart(a: &Flat, b: &Flat) -> f64 {
+    let gap = |a0: f64, a1: f64, b0: f64, b1: f64| (b0 - a1).max(a0 - b1).max(0.0);
+    gap(a.x0 + a.r, a.x1 - a.r, b.x0 + b.r, b.x1 - b.r).hypot(gap(a.y0 + a.r, a.y1 - a.r, b.y0 + b.r, b.y1 - b.r)) - a.r - b.r
 }

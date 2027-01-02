@@ -32,7 +32,7 @@ fn four<X>(l: &[X], i: Option<usize>) -> &[X] {
     let from = match i { Some(i) => i / 4 * 4, None => 0 };
     &l[from.min(last)..]
 }
-fn metric(name: &str) -> &'static [Screw] {
+pub fn metric(name: &str) -> &'static [Screw] {
     let i = SCREWS.iter().position(|s| s.name == name).unwrap_or(4);
     let from = match i { 0..3 => 0, 3..7 => 3, 7..11 => 7, _ => SCREWS.len() - 4 };
     &SCREWS[from..from + 4]

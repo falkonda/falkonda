@@ -39,7 +39,9 @@ couple(a:joint,b:joint,ratio:num|str=) +none
 drive(j:joint,to:num|list) +none
 clearance(j:joint,to:num|list=,gap:num=,steps:num=,what:body|list=) +none
 cable(a:body,at:list,b:body,end:list,out:list=,back:list=,by:list=,kind:str=,d:num=,wires:num=,bend:num=,gap:num=,long:num=,wall:num=,what:body|list=,name:str=) +none
+stackup(a:body,at:list,b:body,end:list,min:num=,max:num=,out:num=,name:str=) +none
 assembly(what:body|list,file:str,name:str=) +none
+robot(what:body|list,file:str,name:str=,free:bool=) +none
 film(what:body|list,file:str,style:str=,name:str=,size:str|list=,quality:str=) +none
 picture(what:body|list,file:str,view:str|list=,size:str|list=,quality:str=) +none
 ").into_boxed_str())));
@@ -93,7 +95,7 @@ pub struct Job {
 
 /// An assembly that a script wants kept as a project of the app.
 #[derive(Clone, Debug)]
-pub struct Save { pub file: String, pub name: String, pub bodies: Vec<Given>, /** Body `i` is called step `i + 1` in it. */ pub pic: Pic, pub joints: Joints }
+pub struct Save { pub file: String, pub name: String, pub bodies: Vec<Given>, /** Body `i` is called step `i + 1` in it. */ pub pic: Pic, pub joints: Joints, /** For a simulator, instead of a project: the kind of file, and whether nothing holds it. */ pub robot: Option<(app_robot::Form, bool)> }
 /// What a script has said so far.
 #[derive(Default)]
 pub struct Studio { /** What else a cable has to keep away from. */ pub(crate) beside_cables: Vec<Given>, pic: Pic, /** Whether the script has chosen the light, and the ground. */ lit: [bool; 2], looks: Vec<(Given, Coat)>, labels: Vec<(Given, Label)>, /** Where the pictures of labels lie. */ folder: Option<PathBuf>, scenes: Vec<Shot>, pub(crate) joints: Joints, pub jobs: Vec<Job>, pub saves: Vec<Save>, /** Distances that are wanted, and between which bodies. */ pub checks: Vec<(Check, Vec<Given>)>, /** The words change an open part. */ here: Option<Here>, /** What was wrong with the last word, so that it can be said in every language: the script itself only keeps the English. */ pub wrong: Option<Wrong> }
@@ -407,9 +409,11 @@ impl Studio {
         Ok(())
     }
     /// What a film and a picture have in common.
-    fn job(&mut self, c: &mut Call, end: &str) -> Done<Job> {
+    /// `ends` are the endings its file may have, with `|` between them.
+    fn job(&mut self, c: &mut Call, ends: &str) -> Done<Job> {
         let bodies = what(c)?;
         let file = text(c, "file").unwrap_or_default();
+        let end = ends.split('|').find(|e| file.to_lowercase().ends_with(&format!(".{e}"))).unwrap_or(ends.split('|').next().unwrap_or_default());
         let plain = !file.contains(['/', '\\']) && file.len() > end.len() + 1;
         if !plain || !file.to_lowercase().ends_with(&format!(".{end}")) { return no(format!("\"{file}\" is not a name for this file"), format!("such as \"part.{end}\", without a folder")); }
         if self.jobs.iter().map(|j| &j.file).chain(self.saves.iter().map(|s| &s.file)).any(|f| f.eq_ignore_ascii_case(&file)) { return no(format!("{file} is made twice"), "give each file its own name"); }
@@ -490,9 +494,31 @@ impl Studio {
         self.joints.cables.push(Lay { cable: Cable { name, stops, wires, d, bend, long, gap: gap.unwrap_or(1.0), wall: wall.unwrap_or(1.0), sort, ..Cable::default() }, ends });
         Ok(())
     }
+    /// A gap that is watched: a place on a face of each body, and what may be between them.
+    fn stackup(&mut self, c: &mut Call) -> Done<()> {
+        let one_body = |c: &mut Call, k: &str| { let mut l = vec![]; if let Some(d) = c.take(k) { bodies(d, &mut l); } if l.len() == 1 { Ok(l.remove(0)) } else { no(say!("{k} has to be one body"), c.usage()) } };
+        let ends = [one_body(c, "a")?, one_body(c, "b")?];
+        let there = |c: &mut Call, k: &str| point(c, k)?.ok_or_else(|| (say!("where is {k}?"), say!("{k}=[x,y,z], a place in the middle of a face of its body")));
+        let at = [there(c, "at")?, there(c, "end")?];
+        let mut more = |k: &str, lo: f64, hi: f64| num(c, k).map(|v| within(v, k, lo, hi)).transpose();
+        let (min, max, out) = (more("min", -1e5, 1e5)?, more("max", -1e5, 1e5)?, more("out", 0.0, 999.0)?);
+        if min.zip(max).is_some_and(|(l, h)| l > h) { return no(say!("min= is more than max="), say!("say the smaller one in min=")); }
+        let called = |g: &Given| g.name.clone().unwrap_or_else(|| "Part".into());
+        let name = text(c, "name").filter(|n| !n.trim().is_empty()).unwrap_or_else(|| format!("{} to {}", called(&ends[0]), called(&ends[1])));
+        self.joints.gaps.push(crate::joints::Watch { name, ends, at, min, max, out: out.filter(|o| *o > 0.0) });
+        Ok(())
+    }
     fn assembly(&mut self, c: &mut Call) -> Done<()> {
         let j = self.job(c, "cad")?;
-        self.saves.push(Save { name: text(c, "name").unwrap_or(j.name), file: j.file, bodies: j.bodies, pic: j.pic, joints: j.joints });
+        self.saves.push(Save { name: text(c, "name").unwrap_or(j.name), file: j.file, bodies: j.bodies, pic: j.pic, joints: j.joints, robot: None });
+        Ok(())
+    }
+    fn robot(&mut self, c: &mut Call) -> Done<()> {
+        let free = matches!(c.take("free"), Some(Datum::Bool(true)));
+        let j = self.job(c, "urdf|sdf|xml")?;
+        // the ending says for which simulator
+        let form = match j.file.to_lowercase().rsplit('.').next() { Some("sdf") => app_robot::Form::Sdf, Some("xml") => app_robot::Form::Mjcf, _ => app_robot::Form::Urdf };
+        self.saves.push(Save { name: text(c, "name").unwrap_or(j.name), file: j.file, bodies: j.bodies, pic: j.pic, joints: j.joints, robot: Some((form, free)) });
         Ok(())
     }
 
@@ -616,7 +642,9 @@ impl Studio {
             }
             "clearance" => self.clearance(&mut c)?,
             "cable" => self.cable(&mut c)?,
+            "stackup" => self.stackup(&mut c)?,
             "assembly" => self.assembly(&mut c)?,
+            "robot" => self.robot(&mut c)?,
             "hide" => {
                 let mut l = vec![];
                 for d in std::mem::take(&mut c.rest) { bodies(d, &mut l); }

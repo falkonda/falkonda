@@ -9,11 +9,15 @@ license.workspace = true
 workspace = true
 
 [dependencies]
+app-cog = { path = "../app-cog" }
 app-case = { path = "../app-case" }
+app-mould = { path = "../app-mould" }
 app-doc = { path = "../app-doc" }
+app-flat = { path = "../app-flat" }
 app-mesh = { path = "../app-mesh" }
 app-sketch = { path = "../app-sketch" }
 app-stage = { path = "../app-stage" }
+app-wood = { path = "../app-wood" }
 ecad-say = { workspace = true }
 harfrust = "0.7"
 kern-form.workspace = true

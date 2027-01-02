@@ -170,7 +170,7 @@ fn framed(points: &[Vec3], yaw: f64, pitch: f64, lens: f64, aspect: f64) -> Cam 
     let fov = app_picture::opening(lens);
     let tan = (fov / 2.0).tan();
     let b = kern_math::Aabb3::from_points(points.iter().copied());
-    let mut c = Cam { yaw, pitch, h: 1.0, t: b.center(), fov };
+    let mut c = Cam { yaw, pitch, h: 1.0, t: b.center(), fov, roll: 0.0 };
     if points.is_empty() { return Cam { h: 50.0, ..c }; }
     let e = c.eye(1.0, 1.0, b);
     // how far everything sticks out, with what is nearer looking larger
@@ -186,7 +186,7 @@ fn framed(points: &[Vec3], yaw: f64, pitch: f64, lens: f64, aspect: f64) -> Cam 
     c
 }
 fn spot(c: &Cam, h: f64) -> Spot { let r = |v: f64| (v * 1e4).round() / 1e4; Spot { yaw: r(c.yaw), pitch: r(c.pitch), h: r(h), t: [r(c.t.x), r(c.t.y), r(c.t.z)] } }
-fn cam(s: &Spot, lens: f64) -> Cam { Cam { yaw: s.yaw, pitch: s.pitch, h: s.h.max(0.01), t: vec(s.t), fov: app_picture::opening(lens) } }
+fn cam(s: &Spot, lens: f64) -> Cam { Cam { yaw: s.yaw, pitch: s.pitch, h: s.h.max(0.01), t: vec(s.t), fov: app_picture::opening(lens), roll: 0.0 } }
 fn stand(c: &Cam) -> Stand { let e = c.eye(1.0, 1.0, kern_math::Aabb3::EMPTY); Stand { at: e.at, target: c.t, up: e.y } }
 
 /// Colours multiplied with alpha, as the window wants them.
@@ -222,6 +222,7 @@ impl App {
 
     pub fn open_picture(&mut self) {
         self.close_howto();
+        self.close_stack();
         if self.page().is_some() { return; }
         self.leave_open();
         if self.tool().is_some() { self.leave_tool(true); }
@@ -237,6 +238,7 @@ impl App {
         self.close_print();
         self.close_mill();
         self.close_nest();
+        self.close_differ();
         let t = self.t;
         let Some(w) = self.work_mut() else { return };
         if w.models().iter().all(|m| m.hide) { self.tell(say!("There is nothing solid to take a picture of yet"), None); return; }
@@ -891,7 +893,7 @@ impl App {
         let Some(w) = self.work() else { return };
         if self.saving.is_some() { return; }
         let (title, kind) = if w.part.pic.film > 0 { (say!("Save video"), ("MP4", "mp4")) } else { (say!("Save picture"), ("PNG", "png")) };
-        let name = format!("{}.{}", crate::files::safe(Said::from(&w.part.name)), kind.1);
+        let name = format!("{}.{}", crate::files::safe(Said::from(&w.part.called())), kind.1);
         crate::dialog::save(self, title, Said::from(&name), kind, |a, p| a.pic_write(p));
     }
     pub fn pic_write(&mut self, to: PathBuf) {

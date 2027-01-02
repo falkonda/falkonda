@@ -61,7 +61,7 @@ const fn of(group: Group, care: Care, look: Wear, (id, name, n): Row) -> Materia
 /// Not from a sheet but the usual values: the thinning, and the warmth of prints, wood and carbon. `softens` and `shines` are careful choices
 /// of ours. Metals are in the state that their name says, copper and bronze soft, titanium and 316L annealed.
 #[rustfmt::skip]
-pub const MATERIALS: [Material; 50] = {
+pub const MATERIALS: [Material; 53] = {
     use Group::*;
     const ALU: Wear = coat(Skin::Blasted);
     const STEEL: Wear = coat(Skin::Steel);
@@ -118,6 +118,9 @@ pub const MATERIALS: [Material; 50] = {
     of(Wood, Care::Grain, coat(Skin::Walnut), ("walnut", word!("Walnut"), [0.55, 11.6e3, 0.35, 101.0, 0.15, 5.0, 1.6, 100.0, 0.9])),
     of(Wood, Care::Grain, Wear::Paint([0xd3, 0xb8, 0x8c]), ("plywood", word!("Plywood"), [0.6, 8.5e3, 0.3, 34.0, 0.13, 6.0, 1.4, 80.0, 0.9])),
     of(Wood, N, Wear::Paint([0xa8, 0x86, 0x5f]), ("mdf", word!("MDF"), [0.75, 3.6e3, 0.25, 36.0, 0.13, 10.0, 1.4, 80.0, 0.9])),
+    of(Wood, N, Wear::Paint([0xc9, 0xad, 0x7f]), ("chipboard", word!("Chipboard, P2"), [0.65, 1.6e3, 0.25, 11.0, 0.13, 10.0, 1.7, 80.0, 0.9])),
+    of(Wood, Care::Grain, Wear::Paint([0xd9, 0xb4, 0x8c]), ("beech", word!("Beech"), [0.71, 14.3e3, 0.35, 110.0, 0.17, 5.0, 1.6, 100.0, 0.9])),
+    of(Wood, Care::Grain, Wear::Paint([0xe3, 0xc5, 0x8f]), ("pine", word!("Pine"), [0.55, 10.1e3, 0.35, 83.0, 0.13, 5.0, 1.6, 100.0, 0.9])),
     of(Board, N, Wear::Paint([0x59, 0x9d, 0x84]), ("fr4", word!("Circuit board, FR4"), [1.9, 22e3, 0.17, 300.0, 0.4, 14.0, 1.1, 130.0, 0.9])),
     ]
 };
@@ -129,6 +132,8 @@ pub const UNKNOWN: Material = of(Group::Other, Care::None, coat(Skin::Blasted), 
 const FIRST: [&str; 8] = ["al6061", "al7075", "steel", "inox", "petg", "pa12", "fr4", "electronics"];
 /// Whether it says from where some of its numbers are, which programs before version 40 of the file can't read.
 pub fn lent(id: &str) -> bool { id.starts_with(OWN) && id.split('|').count() > 13 }
+/// Whether it came with version 80 of the file.
+pub fn sawn(id: &str) -> bool { matches!(id, "chipboard" | "beech" | "pine") }
 /// Whether a program from before knows this material.
 pub fn long_known(id: &str) -> bool { id.is_empty() || FIRST.contains(&id) }
 

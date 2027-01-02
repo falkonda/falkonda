@@ -99,6 +99,29 @@ pub fn gather<const N: usize>(l: &Line<N>, q: &[[Four; 3]], out: &mut [Four; 27]
     for c in 0..3 { for b in 0..3 { for i in 0..N { for a in 0..3 { out[c * 9 + b * 3 + a] += v[c][b][i] * l.value[i][a] + s[c][b][i] * l.slope[i][a]; } } } }
 }
 
+/// The field itself at all points.
+#[inline]
+pub fn values<const N: usize>(l: &Line<N>, u: &[Four; 27], out: &mut [Four]) {
+    let zero = Four::default();
+    let mut v = [[[zero; N]; 3]; 3];
+    for c in 0..3 { for b in 0..3 { let w = [u[c * 9 + b * 3], u[c * 9 + b * 3 + 1], u[c * 9 + b * 3 + 2]]; for i in 0..N { v[c][b][i] = w[0] * l.value[i][0] + w[1] * l.value[i][1] + w[2] * l.value[i][2]; } } }
+    let mut vv = [[[zero; N]; N]; 3];
+    for c in 0..3 { for j in 0..N { let a = &l.value[j]; for i in 0..N { vv[c][j][i] = v[c][0][i] * a[0] + v[c][1][i] * a[1] + v[c][2][i] * a[2]; } } }
+    for k in 0..N { let a = &l.value[k]; for j in 0..N { for i in 0..N { out[(k * N + j) * N + i] = vv[0][j][i] * a[0] + vv[1][j][i] * a[1] + vv[2][j][i] * a[2]; } } }
+}
+/// The other way round: what the points give to the nodes.
+#[inline]
+pub fn spread<const N: usize>(l: &Line<N>, q: &[Four]) -> [Four; 27] {
+    let zero = Four::default();
+    let mut vv = [[[zero; N]; N]; 3];
+    for k in 0..N { let a = &l.value[k]; for j in 0..N { for i in 0..N { let p = q[(k * N + j) * N + i]; for c in 0..3 { vv[c][j][i] += p * a[c]; } } } }
+    let mut v = [[[zero; N]; 3]; 3];
+    for c in 0..3 { for j in 0..N { let a = &l.value[j]; for b in 0..3 { for i in 0..N { v[c][b][i] += vv[c][j][i] * a[b]; } } } }
+    let mut out = [zero; 27];
+    for c in 0..3 { for b in 0..3 { for i in 0..N { for a in 0..3 { out[c * 9 + b * 3 + a] += v[c][b][i] * l.value[i][a]; } } } }
+    out
+}
+
 /// Values and slopes of the 27 functions at one place of a cell. A slope is still per cell, not per millimetre.
 pub fn all(x: [f64; 3]) -> ([f64; 27], [[f64; 3]; 27]) {
     let (v, s) = (x.map(quad), x.map(slope));

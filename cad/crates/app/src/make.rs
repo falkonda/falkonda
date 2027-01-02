@@ -190,6 +190,7 @@ impl App {
         self.close_print();
         self.close_mill();
         self.close_nest();
+        self.close_differ();
         self.close_trial();
         self.close_make();
         self.close_norms();
@@ -209,6 +210,8 @@ impl App {
         self.make_tick();
     }
     pub fn close_make(&mut self) {
+        // whoever closes this one wants the part itself
+        self.close_cloth();
         let Some(p) = self.make.take() else { return };
         if let Some(r) = &p.run { r.stop.store(true, Ordering::Relaxed); }
         self.dirty = true;

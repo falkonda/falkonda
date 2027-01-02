@@ -1,0 +1,66 @@
+From fec1560f3683ed396382a89ff713471ed5e7b2f1 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 1 Jan 2027 06:06:24 +0000
+Subject: [PATCH 45/47] occt-io: an edge that runs into the pole of a ball does
+ not turn round it
+
+At a pole every turn round the axis is the same point, so the speed of a foot beside it says nothing. Spans took it over and
+turned up to a thousand million times; whoever measured the face went over every turn. Such a span keeps to its feet, and an edge
+that ends in the pole of a ball or a cone ends where it was heading. Found with public examples of NIST.
+---
+ crates/occt-io/src/step_read.rs | 24 +++++++++++++++++++++---
+ 1 file changed, 21 insertions(+), 3 deletions(-)
+
+diff --git a/crates/occt-io/src/step_read.rs b/crates/occt-io/src/step_read.rs
+index 7359a52..9205f14 100644
+--- a/crates/occt-io/src/step_read.rs
++++ b/crates/occt-io/src/step_read.rs
+@@ -3065,6 +3065,7 @@ fn pcurve_with_speeds(
+     }
+ 
+     let (uf, ul, vf, vl) = surf.bounds();
++    let wide = (ul - uf, vl - vf);
+     // The two inner poles of a span.
+     let inner = |a: Foot, b: Foot| -> (Pnt2d, Pnt2d) {
+         let h = (b.t - a.t) / 3.0;
+@@ -3081,7 +3082,15 @@ fn pcurve_with_speeds(
+                 _ => None,
+             }
+         };
+-        let (s, e) = (speed(a, b).unwrap_or(chord), speed(b, a).unwrap_or(chord));
++        // Beside a side of the surface that is a single point, such as the pole of a sphere, the foot of a curve that runs
++        // into it turns round that point as fast as its last digits say, by thousands of turns in one span. Nothing of it
++        // shows in space, but whoever measures the face goes over every turn. So there the span keeps to its feet; where the
++        // curve really turns so fast it is halved until it does not.
++        let calm = |s: (f64, f64)| {
++            let far = |s: f64, c: f64, all: f64| (s * h).abs() > c.abs() * 3.0 * h + all / 12.0;
++            if far(s.0, chord.0, wide.0) || far(s.1, chord.1, wide.1) { chord } else { s }
++        };
++        let (s, e) = (speed(a, b).map_or(chord, calm), speed(b, a).map_or(chord, calm));
+         (Pnt2d::new(a.uv.x() + h * s.0, a.uv.y() + h * s.1), Pnt2d::new(b.uv.x() - h * e.0, b.uv.y() - h * e.1))
+     };
+     let gap = |a: Foot, b: Foot, p: (Pnt2d, Pnt2d)| -> f64 {
+@@ -3211,9 +3220,18 @@ fn project_same_parameter_pcurve(
+         let uv = exact_foot(surf, uvs[k], &p);
+         let far = |uv: Pnt2d| surf.d0(uv.x(), uv.y()).map_or(f64::INFINITY, |q| q.distance(&p));
+         // Along a side that is a single point every place is the foot. The right one is where the edge was heading.
+-        let (x, y) = ((2.0 * uvs[a].x() - uvs[b].x()).clamp(uf, ul), (2.0 * uvs[a].y() - uvs[b].y()).clamp(vf, vl));
++        let ahead = |a: f64, b: f64, lo: f64, hi: f64, turns: bool| if turns { 2.0 * a - b } else { (2.0 * a - b).clamp(lo, hi) };
++        let (x, y) = (ahead(uvs[a].x(), uvs[b].x(), uf, ul, u_per), ahead(uvs[a].y(), uvs[b].y(), vf, vl, v_per));
+         let fits = far(uv) + precision::confusion();
+-        uvs[k] = [Pnt2d::new(uv.x(), y), Pnt2d::new(x, uv.y())].into_iter().find(|c| is_free(surf) && fits < 1e-3 && far(*c) <= fits).unwrap_or(uv);
++        // (on a ball or a cone, which turn without an end, such a side is known by a place far along it)
++        let point = || u_per && far(Pnt2d::new(uv.x() + 1.0, uv.y())) <= fits;
++        uvs[k] = if is_free(surf) {
++            [Pnt2d::new(uv.x(), y), Pnt2d::new(x, uv.y())].into_iter().find(|c| fits < 1e-3 && far(*c) <= fits).unwrap_or(uv)
++        } else if point() {
++            Pnt2d::new(x, uv.y())
++        } else {
++            uv
++        };
+     }
+ 
+     // No curve on the surface comes nearer to the edge than the surface itself does.
+-- 
+2.43.0
+

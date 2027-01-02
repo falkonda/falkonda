@@ -1,0 +1,19 @@
+# Curved skins laid flat, to be cut out of fabric, leather or veneer: where they are cut open, how much they stretch, seams that fit onto each
+# other, and the files for the cutter and the printer. Knows nothing of the window, the document or the kernel: it takes triangles.
+[package]
+name = "app-flat"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+ecad-say = { workspace = true }
+app-nest = { path = "../app-nest" }
+app-paper = { path = "../app-paper" }
+i_overlay = "9"
+kern-math.workspace = true
+rayon = "1"

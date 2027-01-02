@@ -125,3 +125,21 @@ fn what_does_not_fit_is_said_with_a_way_out() {
     assert!(f.why.contains("0.4 to 10") && f.fixes.len() == 1, "{f:?}");
     let _ = Level::Ok;
 }
+
+/// Volume by hand: what the slits and the fan take away is exactly their area times the wall.
+#[test]
+fn slits_and_a_fan_are_cut_through_and_nothing_else() {
+    let e = Engine::default();
+    let c = Case { above: 30.0.into(), ..start(board()) };
+    let (bare, _) = build(&e, &c);
+    for fan in [Look::Back, Look::Up] {
+        let t = std::time::Instant::now();
+        let (b, m) = build(&e, &Case { slits: [&Look::WALLS[..], &[Look::Up]].concat(), fan: Some(fan), ..c.clone() });
+        println!("{} slits in {:.1} s", m.slits.len(), t.elapsed().as_secs_f64());
+        let f = m.fan.unwrap();
+        let hole = std::f64::consts::PI / 4.0 * (f.hole().w().powi(2) + 4.0 * f.bore * f.bore);
+        let (mut up, mut side) = (100.0 * m.open_area(Some(Look::Up)), 100.0 * Look::WALLS.iter().map(|l| m.open_area(Some(*l))).sum::<f64>());
+        *if fan == Look::Up { &mut up } else { &mut side } += hole;
+        for (i, want) in [(0, side * 2.0), (1, up * 2.0)] { let gone = volume(&bare, i) - volume(&b, i); assert!((gone - want).abs() < 1e-3 * want, "{fan:?} {i}: {gone} instead of {want}"); }
+    }
+}

@@ -67,34 +67,49 @@ const OTHER: &[(Said, &str)] = &[(say!("Workplane, datum plane, offset plane, co
 
 /// The commands that have nothing to do with 3D parts.
 // By their English names.
-const ALWAYS: [&str; 10] = [word!("Record the window"), "Light look", "Dark look", "More contrast", "Less motion", "Settings", "Speed", "Guides", "About", "Open a file"];
+const ALWAYS: [&str; 12] = [word!("Accessibility"), word!("Tab goes through the whole window"), word!("Record the window"), "Light look", "Dark look", "More contrast", "Less motion", "Settings", "Speed", "Guides", "About", "Open a file"];
 type Command = (&'static str, Said, Said, &'static str, fn(&mut App));
 const COMMANDS: &[Command] = &[
     ("sun", say!("Light look"), say!("Colours, light mode, theme"), "", |a| { a.set.shade = crate::set::Shade::Light; a.shade(); a.keep_settings(); }),
     ("moon", say!("Dark look"), say!("Colours, dark mode, night, theme"), "", |a| { a.set.shade = crate::set::Shade::Dark; a.shade(); a.keep_settings(); }),
     ("look", say!("More contrast"), say!("High contrast, darker words, stronger lines, easier to read, accessibility"), "", |a| { a.set.clear = !a.set.clear; a.shade(); a.keep_settings(); }),
     ("pause", say!("Less motion"), say!("Reduce animation, no gliding, accessibility"), "", |a| { a.set.calm = !a.set.calm; a.keep_settings(); let s = if a.calm() { say!("The view jumps from now on") } else { say!("The view glides again") }; a.tell(s, None); }),
+    ("person", say!("Accessibility"), say!("Without a mouse, keyboard only, screen reader, NVDA, JAWS, Narrator, Orca, VoiceOver, blind, low vision, colour blind, larger text, zoom, focus, a11y"), "", |a| a.sheet = Some(Sheet::Settings("access"))),
+    ("person", say!("Tab goes through the whole window"), say!("Keyboard navigation, focus, without a mouse, accessibility"), "", |a| { a.set.walk = !a.set.walk; a.keep_settings(); let s = if a.set.walk { say!("Tab goes through the whole window") } else { say!("Tab hides the panels beside a part") }; a.tell(s, None); }),
     ("settings", say!("Settings"), say!("Options, preferences, size of everything, larger text"), "Ctrl ,", |a| a.sheet = Some(Sheet::Settings("look"))),
     ("cpu", say!("Speed"), say!("Cores, processor, graphics card"), "", |a| a.sheet = Some(Sheet::Settings("speed"))),
     ("mouse", say!("Mouse like another program"), say!("Fusion, SolidWorks, Onshape, Blender, FreeCAD, navigation"), "", |a| a.sheet = Some(Sheet::Settings("mouse"))),
+    ("puck", say!("3D mouse"), say!("SpaceMouse, SpaceNavigator, 3Dconnexion, spacemouse buttons, speed, lean, horizon"), "", |a| a.show_hands()),
+    ("puck", say!("Trackpad and touch screen"), say!("Touchpad, two fingers, pinch, gestures, scroll, turn, direction, touchscreen, tablet"), "", |a| a.show_hands()),
     ("keyboard", say!("Shortcuts"), say!("Keys, hotkeys"), "?", |a| a.open_keys()),
     ("book", say!("Guides"), say!("Help, how to, manual, tutorial, documentation, step by step, learn, beginner"), "F1", |a| a.open_manual()),
     ("info", say!("Report a problem"), say!("Bug, mistake, error, crash, feedback, idea, wish, question, support, contact, tell us, GitHub"), "", |a| a.open_tells(None)),
     ("info", say!("About"), say!("Version, licences, kernel"), "", |a| a.sheet = Some(Sheet::Settings("about"))),
     ("people", say!("Page for the browser"), say!("Share, send, show somebody, customer, viewer, web page, HTML, 3D PDF, eDrawings, view only, without this program, phone, publish"), "", |a| a.export_page()),
     ("export", say!("Export"), say!("STEP, STL, 3MF, 3D print, save as"), "Ctrl E", |a| a.open_export()),
+    ("motor", say!("Robot for a simulator"), say!("URDF, SDF, MJCF, ROS, RViz, Gazebo, MuJoCo, Isaac Sim, Drake, sw2urdf, URDF exporter, Simscape Multibody, robot arm, robot dog, reinforcement learning, inertia, links and joints"), "", |a| a.open_robot()),
     ("drawing", say!("Drawing"), say!("Workshop drawing, technical drawing, blueprint, sheet, draft, 2D, dimensions, sizes, tolerances, GD&T, title block, views, section, projection, print, PDF, DXF"), "", |a| a.open_paper()),
     ("table", say!("Hole table"), say!("Hole chart, table of holes, drill table, coordinates, ordinate, positions of holes, drawing"), "", |a| { a.open_paper(); a.paper_holes(); }),
     ("flat", say!("Flat pattern on the drawing"), say!("Unfold, unroll, develop, flat view, blank, sheet metal, bend lines, laser"), "", |a| { a.open_paper(); a.paper_flat(); }),
     ("table", say!("Bend table"), say!("Bends, bend lines, bend notes, bending angle, press brake, sheet metal, flat pattern, drawing"), "", |a| { a.open_paper(); a.paper_bends(); }),
     ("sheetsize", say!("Template"), say!("Company, logo, title block, own frame, border, sheet format, drawing template, letterhead, custom fields, slddrt, dwt, customer"), "", |a| { a.open_paper(); a.paper_select(Some(crate::paper::On::Template)); }),
+    ("check", say!("Company rules"), say!("Standards, drafting standard, drawing standard, style, company standard, layers, layer names, DXF layers, allowed materials, required fields, check drawing, design checker, compliance, norms"), "", |a| { a.open_paper(); a.paper_select(Some(crate::paper::On::Rules)); }),
+    ("auxview", say!("Auxiliary view"), say!("Straight onto a slanted face, inclined face, view A, true shape, normal view, drawing"), "", |a| { a.open_paper(); a.paper_take(crate::paper::Hand::Straight); }),
+    ("wayview", say!("Aligned section"), say!("Unfolded section, several planes, section along a line, offset section, stepped section, revolved section, bolt circle, drawing"), "", |a| { a.open_paper(); a.paper_take(crate::paper::Hand::Way); }),
+    ("cropview", say!("Crop view"), say!("Partial view, cut off view, trim view, only a piece, drawing"), "", |a| { a.open_paper(); a.paper_take(crate::paper::Hand::Crop); }),
+    ("breakview", say!("Broken view"), say!("Break view, break line, shorten, long part, shaft, interrupted view, foreshortened, drawing"), "", |a| { a.open_paper(); a.paper_shorten(None); }),
     ("ruler", say!("Sizes in inches"), say!("Inch, inches, imperial, metric, millimetres, mm, units, dual dimensions, decimals, precision, decimal places, ASME, ANSI, American, drawing"), "", |a| { a.open_paper(); a.paper_select(None); }),
     ("history", say!("Revision"), say!("List of changes, revision table, revision block, revision triangle, cloud, change note, ECO, ECN, new version of a drawing, index"), "", |a| { a.open_paper(); a.paper_select(Some(crate::paper::On::Change)); }),
     ("printer", say!("3D print"), say!("Slicer, slice, slicing, layers, supports, brim, infill, G-code, additive, FDM, filament, PLA, PETG, Bambu, Prusa, Creality, Klipper"), "", |a| if a.prints().is_none() { a.open_print() }),
     ("mill", say!("Milling"), say!("CAM, CNC, G-code, toolpath, machining, mill, router, manufacture, pocket, contour, facing, drilling, adaptive clearing, feeds and speeds, setup, stock, post processor, Grbl, Mach3, LinuxCNC, Haas, Fanuc, Siemens, Sinumerik, HSM, CAMWorks"), "", |a| if a.mills().is_none() { a.open_mill() }),
-    ("load", say!("Strength"), say!("Simulation, simulate, FEA, FEM, finite elements, stress, stress analysis, strain, load, force, does it hold, will it break, bending, deflection, von Mises, safety factor, test"), "", |a| a.open_trial(Some(app_doc::trial::Asks::Strength))),
+    ("load", say!("Strength"), say!("Simulation, simulate, FEA, FEM, finite elements, stress, stress analysis, strain, load, force, does it hold, will it break, bending, deflection, von Mises, safety factor, test, buckling, contact, bolt preload, tightened screws, press fit, friction, interference fit"), "", |a| a.open_trial(Some(app_doc::trial::Asks::Strength))),
+    ("load", say!("How long it lasts"), say!("Fatigue, durability, cycles, S-N curve, Wöhler, Goodman, endurance, repeated load, lifetime, wear out"), "", |a| a.open_trial(Some(app_doc::trial::Asks::Strength))),
+    ("vibrate", say!("Vibration"), say!("Simulation, natural frequency, own frequency, modal analysis, modes, resonance, eigenfrequency, shaking, rattle, hum, swing, Hz"), "", |a| a.open_trial(Some(app_doc::trial::Asks::Swing))),
+    ("flatten", say!("Sewing pattern"), say!("Pattern, cover, upholstery, seat cover, leather, fabric, textile, veneer, wrap, unroll, unwrap, UV, seam, dart, papercraft"), "", |a| if a.cloths().is_none() { a.open_cloth() }),
+    ("slim", say!("Make it lighter"), say!("Lightweight, lightening, generative design, topology optimization, optimisation, shape optimization, save weight, save material, less mass, weight reduction, holes, pockets, ribs"), "", |a| a.open_lighter()),
     ("make", say!("Can it be made?"), say!("DFM, design for manufacturing, manufacturability, machinable, millable, printable, mouldable, moldable, undercut analysis, wall thickness analysis, draft analysis, minimum radius, producible, factory"), "", |a| if a.makes().is_none() { a.open_make() }),
     ("sun", say!("Heat"), say!("Simulation, thermal, temperature, how hot, warm, cooling, heat sink, thermal analysis"), "", |a| a.open_trial(Some(app_doc::trial::Asks::Heat))),
+    ("wind", say!("Air and water"), say!("Simulation, flow, CFD, fluid, computational fluid dynamics, aerodynamics, wind tunnel, air flow, drag, drag coefficient, pressure loss, fan, ventilation, cooling, enclosure, slits, vents, chip temperature, pipe flow, FlowSimulation, streamlines"), "", |a| a.open_trial(Some(app_doc::trial::Asks::Flow))),
     ("image", say!("Picture"), say!("Render, rendering, photo, realistic, Cycles, studio light, catalogue, product picture, image, film, video, turntable, animation, MP4"), "", |a| a.open_picture()),
     ("image", say!("How to make a picture"), say!("Guide, help, tutorial, manual, rendering, documentation"), "", |a| a.pic_guide(Some(0))),
     ("image", say!("How to make a product video"), say!("Guide, help, tutorial, manual, product film, turntable, animation, MP4, documentation"), "", |a| a.pic_guide(Some(1))),
@@ -107,7 +122,7 @@ const COMMANDS: &[Command] = &[
     ("mic", say!("Voice for a video"), say!("Speak, narration, voiceover, voice-over, microphone, dub, recording, WAV, M4A"), "", |a| a.open_picture()),
     ("image", say!("Moving words in a video"), say!("Title, text, caption, subtitle, lower third, typewriter, animated text"), "", |a| a.open_picture()),
     ("record", say!("Record the window"), say!("Screen recording, screen capture, screencast, record screen, film the screen, tutorial, video of my work"), "", |a| a.rec_open()),
-    ("import", say!("Open a file"), say!("Import, STEP, Fusion 360, F3D, SolidWorks, SLDPRT, FreeCAD, FCStd, IGES, IGS, AutoCAD, DWG, DXF, Rhino, 3DM, Parasolid, X_T, ACIS, SAT, mesh, STL, 3MF, OBJ, PLY, scan, triangles, KiCad board, PCB"), "Ctrl O", |a| a.open_dialog()),
+    ("import", say!("Open a file"), say!("Import, URDF, SDF, MJCF, robot, STEP, Fusion 360, F3D, SolidWorks, SLDPRT, FreeCAD, FCStd, IGES, IGS, AutoCAD, DWG, DXF, Rhino, 3DM, Parasolid, X_T, ACIS, SAT, mesh, STL, 3MF, OBJ, PLY, scan, triangles, KiCad board, PCB"), "Ctrl O", |a| a.open_dialog()),
     ("import", say!("What became of the opened file"), say!("Report, import, Fusion 360, SolidWorks, FreeCAD, IGES, DWG, missing steps"), "", |a| a.show_came()),
     ("plus", say!("New part"), say!("Empty part, new component"), "Ctrl N", |a| a.new_part()),
     ("asm", say!("New assembly"), say!("Put parts together, SolidWorks assembly, joints, mates, components, mechanism, movement"), "", |a| { let with = a.work().filter(|w| w.asm.is_none() && !w.shown.is_empty()).map(|w| w.id); a.new_assembly(with); }),
@@ -130,8 +145,10 @@ const COMMANDS: &[Command] = &[
     ("explode", say!("Pull an assembly apart"), say!("Exploded view, explosion"), "", |a| if a.asm().is_some() { a.explode(); } else { a.tell(say!("Open an assembly first"), None); }),
     ("look", say!("Overlaps in orange"), say!("Interference, clash, collision, overlap, run into each other, interference detection, colour, color, red, highlight, remove colour, turn off, hide"), "", |a| if let Some(on) = a.asm().map(|q| q.check.colours()) { a.colour_clashes(!on); a.tell(if on { say!("Overlaps are not coloured any more") } else { say!("Overlaps are orange") }, None); } else { a.tell(say!("Open an assembly first"), None); }),
     ("howto", say!("Assembly instructions"), say!("Step by step, work instructions, how it goes together, build guide, order of assembly, assembly sequence, IKEA, furniture, manual, exploded animation, animation workspace, Composer, storyboard, technical illustration, PDF, instruction film"), "", |a| a.open_howto()),
+    ("stack", say!("Tolerance stack-up"), say!("Does it still fit, tolerance analysis, tolerance chain, stackup, stack up, worst case, RSS, root sum square, Monte Carlo, TolAnalyst, statistical tolerancing, gap, clearance, play, slack, fits together, parts a bit off, ISO 2768, Cpk, Inventor Tolerance Analysis, CETOL"), "", |a| a.open_stack()),
     ("list", say!("Parts list"), say!("Bill of materials, BOM, how many parts"), "", |a| if a.asm().is_some() { a.show_list(true); } else { a.tell(say!("Open an assembly first"), None); }),
     ("history", say!("Versions"), say!("History, earlier state, backup"), "Ctrl H", |a| a.show_versions()),
+    ("differ", say!("Put two versions together"), say!("Merge, join the work of two people, combine changes, conflict, git merge, take over changes, bring back one change, revert"), "", |a| if a.differs().is_none() { a.open_differ() }),
     ("undo", say!("Undo"), say!("Back, step back"), "Ctrl Z", |a| a.undo()),
     ("redo", say!("Redo"), say!("Forward again"), "Ctrl Y", |a| a.redo()),
     ("fit", say!("Fit to window"), say!("Zoom to fit, zoom all, see everything"), "F6", |a| a.see_all()),
@@ -140,7 +157,8 @@ const COMMANDS: &[Command] = &[
     ("material", say!("Material"), say!("Density, strength, aluminium, steel, plastic, wood, your own"), "A", |a| { a.pick_at(None, false); a.open_stock(vec![]); }),
     ("eyeoff", say!("Switch a step off"), say!("Suppress, unsuppress, switch on"), "", |a| match a.work().and_then(|w| w.step_picked()) { Some(id) => a.switch_step(id), None => a.tell(say!("Pick a step first, then switch it off or on"), None) }),
     ("params", say!("New parameter"), say!("User parameters, change parameters, variables, equations"), "", |a| { a.left = true; a.sized(); a.new_param(None); }),
-    ("table", say!("Table of variants"), say!("Variants, sizes, configurations, design table, family of parts, size table"), "", |a| if a.asm().is_some() { a.setup_add(None); } else { a.show_table(true); }),
+    ("table", say!("Table of variants"), say!("Variants, sizes, configurations, design table, family of parts, size table, suppress in some sizes, Excel, spreadsheet"), "", |a| if a.asm().is_some() { a.setup_add(None); } else { a.show_table(true); }),
+    ("insert", say!("Sizes from a spreadsheet"), say!("Excel, CSV, LibreOffice, Google Sheets, import a table, paste a table, export the table"), "", |a| { a.show_table(true); a.spread_menu(app_ui::el::key("size-sheet")); }),
     ("part", say!("Mass"), say!("Weight, volume, size, centre of mass"), "", |a| { a.right = true; a.sized(); a.pick_at(None, false); }),
     ("steps", say!("Steps"), say!("Timeline, feature tree, history, rollback"), "", |a| { a.left = true; a.script = false; a.sized(); }),
     ("script", say!("Script"), say!("Code, text, program, command line, console, PartScript, macro"), "", |a| a.show_script(true)),
@@ -193,10 +211,12 @@ fn answers(a: &App, raw: &str) -> Vec<Hit> {
     // two tools have the same name in a sketch and in the part: the one that works right here is meant
     let here = a.work().is_some_and(|w| w.sketch.is_some());
     let parts = a.has_parts() || a.here.is_some();
+    let twin = parts && TOOLS.iter().any(|t| score(raw, &t.name) >= 5.0 && a.lacks(t.id).is_none());
     for t in TOOLS.iter().filter(|_| parts).filter(|t| !here || crate::sketch::DRAW.iter().all(|d| d.name != t.name)).filter(|t| a.shaping().is_none() || crate::form::tools::FORM.iter().all(|d| d.name != t.name)) {
         let id = t.id;
         let other = [&t.also].into_iter().chain(OTHER.iter().filter(|o| o.1 == id).map(|o| &o.0)).find(|l| score(raw, l) > 0.0);
-        add(of_tool(raw, t), t.icon, t.name.clone(), match other { Some(l) if score(raw, &t.name) == 0.0 => say!("Known elsewhere as {}", known(raw, l)), _ => match a.lacks(id) { Some(w) => w.sentence().then(t.say.clone(), " "), None => t.say.clone() } }, &t.key(), act(move |a| a.start(id)));
+        // what cannot be used now comes behind a tool that can and is called the same, or Enter would open a dead end
+        add(of_tool(raw, t) * if a.lacks(id).is_some() && twin { 0.4 } else { 1.0 }, t.icon, t.name.clone(), match other { Some(l) if score(raw, &t.name) == 0.0 => say!("Known elsewhere as {}", known(raw, l)), _ => match a.lacks(id) { Some(w) => w.sentence().then(t.say.clone(), " "), None => t.say.clone() } }, &t.key(), act(move |a| a.start(id)));
     }
     for t in crate::sketch::DRAW.iter().filter(|_| parts).filter(|t| here || TOOLS.iter().all(|q| q.name != t.name)) {
         let (n, al) = (score(raw, &t.name), score_of(raw, &t.also));

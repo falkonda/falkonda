@@ -60,10 +60,12 @@ impl App {
         self.sized();
         self.print_write();
     }
+    /// What is on the plate, in words.
+    pub fn print_title(&self) -> String { self.prints().and_then(|p| p.test.as_ref()).map_or_else(|| self.work().map_or("part".into(), |w| w.part.called()), |t| format!("Test {}", t.tower.kind.name().english().to_lowercase())) }
     /// What the text is called in the file.
     fn print_text(&self, d: &Arc<Done>) -> impl FnOnce() -> String + Send + use<> {
-        let (d, p, f, name) = (d.clone(), self.printer(), self.filament(), self.work().map_or(String::new(), |w| w.part.name.clone()));
-        move || app_print::gcode(&d.print, p, f, &name, &format!("{} {}", crate::who().name, crate::who().version))
+        let (d, p, f, name) = (d.clone(), self.printer(), self.filament(), self.print_title());
+        move || app_print::gcode_of(&d.print, p, &vec![f; d.print.inks.len().max(1)], &name, &format!("{} {}", crate::who().name, crate::who().version))
     }
     pub fn print_write(&mut self) {
         let Some(d) = self.prints().and_then(|p| p.done.clone()).filter(|d| !d.print.layers.is_empty()) else { return };
@@ -114,7 +116,7 @@ impl App {
     }
     /// The name of a file with this print.
     pub fn print_name(&self, end: &str) -> String {
-        let s = format!("{} {} {}", self.work().map_or("part", |w| &w.part.name), self.printer().short, self.filament().name);
+        let s = format!("{} {} {}", self.print_title(), self.printer().short, self.filament().name);
         let mut o = String::new();
         for c in s.chars() { if c.is_alphanumeric() { o.extend(c.to_lowercase()); } else if !o.ends_with('-') && !o.is_empty() { o.push('-'); } }
         format!("{}.{end}", o.trim_end_matches('-'))
@@ -134,9 +136,18 @@ impl App {
     /// The bytes of either file.
     pub fn print_bytes(&self, steps: bool) -> Option<impl FnOnce() -> Vec<u8> + Send + use<>> {
         let d = self.prints()?.done.clone()?;
-        let (f, w) = (self.prints()?.form.clone()?, self.work()?);
-        let (text, name, m, color) = (self.print_text(&d), w.part.name.clone(), w.part.material_of(f.key.0).to_string(), w.part.look(f.key.0).rgb());
-        Some(move || if steps { text().into_bytes() } else { crate::export::placed(&name, &m, color, f.shape(), &d.print.place) })
+        let (p, w) = (self.prints()?, self.work()?);
+        let (f, more, rgb) = (p.form.clone()?, p.more.clone(), self.print_spools().rgb);
+        let (text, title) = (self.print_text(&d), self.print_title());
+        let say: Vec<(String, String, Option<[u8; 3]>)> = d.lies.iter().map(|l| {
+            let b = if l.form == 0 { f.bits.get(l.bit) } else { more.get(l.form - 1).and_then(|m| m.bits.get(l.bit)) }.map_or(f.key.0, |b| b.body);
+            let many = rgb.len() > 1;
+            (if p.test.is_some() || d.lies.len() == 1 { title.clone() } else { w.body_name(b).english().to_string() }, w.part.material_of(b).to_string(), if many { rgb.get(l.ink as usize).copied() } else { w.part.look(b).rgb() })
+        }).collect();
+        Some(move || if steps { text().into_bytes() } else {
+            let l: Vec<crate::export::Laid> = d.lies.iter().zip(&say).map(|(l, s)| crate::export::Laid { name: &s.0, material: &s.1, color: s.2, shape: if l.form == 0 { f.bit(l.bit) } else { more[l.form - 1].bit(l.bit) }, place: l.place }).collect();
+            crate::export::placed(&title, &l)
+        })
     }
     pub fn print_save_to(&mut self, p: PathBuf, steps: bool) {
         let p = if p.extension().is_some() { p } else { p.with_extension(if steps { "gcode" } else { "3mf" }) };
@@ -148,7 +159,7 @@ impl App {
     /// Whether this printer takes G-code from a file. Those that do not have a program of their own for it.
     pub fn takes_gcode(&self) -> bool { self.printer().speaks != Speaks::Bambu }
     pub fn print_main(&mut self) { if self.takes_gcode() { self.print_send(); } else { self.print_studio(); } }
-    pub fn print_reset(&mut self) { self.print_put(|p| { let (a, b, l, d) = (std::mem::take(&mut p.printer), std::mem::take(&mut p.filament), std::mem::take(&mut p.lay), p.body); *p = app_doc::print::Print { printer: a, filament: b, lay: l, body: d, ..Default::default() }; }); self.tell(say!("The settings are as at the start"), Some((say!("Undo"), act(|a| a.undo())))); }
+    pub fn print_reset(&mut self) { self.print_put(|p| { let (a, b, l, d) = (p.printer.clone(), p.filament.clone(), p.lay.clone(), p.body); *p = app_doc::print::Print { printer: a, filament: b, lay: l, body: d, ..p.start() }; }); self.tell(say!("The settings are as at the start"), Some((say!("Undo"), act(|a| a.undo())))); }
 }
 
 #[cfg(test)]

@@ -21,6 +21,8 @@ pub fn panel(v: &mut V<'_>, w: &Work, a: &Asm) -> El {
     if let Some(e) = super::cabling::making(v, a) { return e; }
     if a.run.is_some() { return super::running::panel(v, a); }
     if a.howto.is_some() { return super::howto_view::panel(v, a); }
+    if a.mach.page.is_some() && a.mach_told().is_some() { return super::machines_view::panel(v, a); }
+    if a.stack.is_some() { return super::stack_view::panel(v, a); }
     if let Some(s) = &a.swap { return super::swap::panel(v, a, s); }
     if let Some(super::many::Want::Seed { glass }) = a.want { return super::many::asks(v, glass); }
     let (list, foot) = match a.sel[..] {
@@ -51,19 +53,23 @@ fn empty(v: &V<'_>, w: &Work) -> Vec<El> {
         }
         l.push(e);
     }
-    l.push(section(t, l.len() == 1).kid(head(t, if l.len() == 1 { say!("Begin with") } else { say!("Or with something new") })).kid(go(t, "plus", say!("A new part"), say!("You make it here, and it shows here"), "", act(|a| a.insert_new()))).kid(go(t, "norm", say!("A standard part"), say!("Screws, bearings, profiles"), "", act(|a| a.open_norms()))).kid(go(t, "import", say!("A file"), say!("STEP, Fusion 360 or SolidWorks"), "Ctrl O", act(|a| a.open_dialog()))).kid(go(t, "board", say!("A circuit board"), say!("KiCad, with all its parts"), "", act(|a| a.ask_board(|a, p| a.bring_circuit(p))))));
+    l.push(section(t, l.len() == 1).kid(head(t, if l.len() == 1 { say!("Begin with") } else { say!("Or with something new") })).kid(go(t, "plus", say!("A new part"), say!("You make it here, and it shows here"), "", act(|a| a.insert_new()))).kid(go(t, "norm", say!("A standard part"), say!("Screws, bearings, profiles"), "", act(|a| a.open_norms()))).kid(go(t, "gear", say!("Gears"), say!("A pair, a planetary set or a worm for your torque"), "", act(|a| a.open_gears(None))).id("go-gear")).kid(go(t, "import", say!("A file"), say!("STEP, Fusion 360 or SolidWorks"), "Ctrl O", act(|a| a.open_dialog()))).kid(go(t, "board", say!("A circuit board"), say!("KiCad, with all its parts"), "", act(|a| a.ask_board(|a, p| a.bring_circuit(p))))));
     l
 }
 
 fn facts(t: T, a: &Asm, of: Option<CompId>) -> Vec<El> {
     let (vol, g, _) = a.mass(of);
-    if vol <= 0.0 { return vec![]; }
+    if vol <= 0.0 && g <= 0.0 { return vec![]; }
     let s = a.bounds(of).size();
     let mm = |x: f64| fmt(x, if x.abs() < 10.0 { 2 } else { 1 });
     let open = a.open(of);
     let mass = if g <= 0.0 && open > 0 { value(t, say!("needs a material")) } else { value(t, grams(g)) };
     let row = kv(t, if open > 0 && g > 0.0 { say!("Mass so far") } else { say!("Mass") }, mass);
-    vec![if open > 0 { row.tip(say!("Mass"), "", say!("A part without a material does not count. The parts list says which")) } else { row }, kv(t, say!("Size"), value(t, say!("{} × {} × {}", mm(s.x), mm(s.y), mm(s.z))))]
+    let said = of.filter(|c| a.doc.robot.heft(c.number()).is_some());
+    let own = said.map(|c| kv(t, say!("As its file says"), link(t, say!("Weigh it by its material"), act(move |a| { a.asm_edit(|d| { let mut l = d.robot.limb(c.number()); l.heft = None; d.robot.set_limb(c.number(), l); Ok(()) }); }))));
+    let mut l = vec![if open > 0 { row.tip(say!("Mass"), "", say!("A part without a material does not count. The parts list says which")) } else { row }, kv(t, say!("Size"), value(t, say!("{} × {} × {}", mm(s.x), mm(s.y), mm(s.z))))];
+    if let Some(o) = own { l.insert(1, o); }
+    l
 }
 
 fn whole(v: &mut V<'_>, w: &Work, a: &Asm) -> Vec<El> {
@@ -75,10 +81,11 @@ fn whole(v: &mut V<'_>, w: &Work, a: &Asm) -> Vec<El> {
     let mut e = section(t, false).kid(head(t, say!("Go on with")));
     if a.doc.mech.joints().is_empty() && a.doc.mech.components().len() > 1 { e = e.kid(go(t, "joint", say!("Join two parts"), say!("Click a place on one, then a place on the other"), "J", act(|a| a.join_start())).id("go-join")); }
     if v.a.can_link() && a.doc.mech.links().is_empty() { e = e.kid(go(t, "drive", say!("Motion link"), say!("Gears, belts, racks and cams: one part drives another"), "L", act(|a| a.link_start())).id("go-link")); }
-    e = e.kid(go(t, "insert", say!("Insert a part"), say!("Of this project, a new one, or a file"), "I", act(|a| a.insert_menu(To::Key(key("go-insert")), Side::Before))).id("go-insert")).kid(go(t, "norm", say!("Standard parts"), say!("Click a hole, and the right screw is in it"), "", act(|a| a.open_norms())).id("go-norm"));
+    e = e.kid(go(t, "insert", say!("Insert a part"), say!("Of this project, a new one, or a file"), "I", act(|a| a.insert_menu(To::Key(key("go-insert")), Side::Before))).id("go-insert")).kid(go(t, "norm", say!("Standard parts"), say!("Click a hole, and the right screw is in it"), "", act(|a| a.open_norms())).id("go-norm")).kid(go(t, "gear", say!("Gears"), say!("Say torque and ratio, and get a set that turns"), "", act(|a| a.open_gears(None))).id("go-gear"));
     if !a.pieces.is_empty() { e = e.kid(go(t, "fasten", say!("Fasten"), say!("The right screw for every hole, and holes where there are none"), "F", act(|a| a.open_fasten())).id("go-fasten")).kid(super::cabling::offer(t, a)); }
-    if all > 1 { e = e.kid(go(t, "explode", say!("Exploded view"), say!("Shows how it goes together"), "", act(|a| a.explode()))).kid(go(t, "howto", say!("Assembly instructions"), say!("Step by step, as PDF, for the browser or as a film"), "", act(|a| a.open_howto()))).kid(go(t, "list", say!("Parts list"), say!("How many of each, with their mass"), "", act(|a| a.show_list(true)))); }
-    if all > 0 { e = e.kid(go(t, "export", say!("Export it"), say!("Every part in its place"), "Ctrl E", act(|a| a.open_export()))).kid(go(t, "drawing", say!("Drawing"), say!("On paper, with a parts list and a number at each part"), "", act(|a| a.open_paper())).id("go-drawing")).kid(go(t, "nest", say!("Cut from sheets"), say!("All flat parts on few sheets, for laser, plasma or water"), "", act(|a| a.open_nest())).id("go-nest")).kid(go(t, "image", say!("Picture"), say!("A real picture, or a video in which it moves"), "", act(|a| a.open_picture())).id("go-picture")).kid(go(t, "people", say!("Show it to somebody"), say!("One file that opens in any browser, also on a phone"), "", act(|a| a.export_page())).id("go-page")).kid(go(t, "section", say!("Look inside"), say!("Cut the view open, the parts stay whole"), "X", act(|a| a.start("section")))); }
+    if all > 1 { e = e.kid(go(t, "explode", say!("Exploded view"), say!("Shows how it goes together"), "", act(|a| a.explode()))).kid(go(t, "howto", say!("Assembly instructions"), say!("Step by step, as PDF, for the browser or as a film"), "", act(|a| a.open_howto()))).kid(go(t, "stack", say!("Tolerance stack-up"), say!("Does it still fit when every part is a bit off?"), "", act(|a| a.open_stack())).id("go-stack")).kid(go(t, "list", say!("Parts list"), say!("How many of each, with their mass"), "", act(|a| a.show_list(true)))); }
+    if all > 0 { e = e.kid(go(t, "load", say!("Strength and heat"), say!("Do the parts and screws hold? Does it swing?"), "", act(|a| a.open_trial(None))).id("go-trial")).kid(go(t, "export", say!("Export it"), say!("Every part in its place"), "Ctrl E", act(|a| a.open_export()))).when(!a.doc.mech.joints().is_empty(), |e| e.kid(go(t, "motor", say!("Robot for a simulator"), say!("For ROS, Gazebo, MuJoCo or Isaac Sim"), "", act(|a| a.open_robot())).id("go-robot"))).kid(go(t, "drawing", say!("Drawing"), say!("On paper, with a parts list and a number at each part"), "", act(|a| a.open_paper())).id("go-drawing")).kid(go(t, "differ", say!("Compare versions"), say!("What changed, in red and green"), "", act(|a| a.start("differ"))).id("go-differ")).kid(go(t, "nest", say!("Cut from sheets"), say!("All flat parts on few sheets, for laser, plasma or water"), "", act(|a| a.open_nest())).id("go-nest")).kid(go(t, "image", say!("Picture"), say!("A real picture, or a video in which it moves"), "", act(|a| a.open_picture())).id("go-picture")).kid(go(t, "people", say!("Show it to somebody"), say!("One file that opens in any browser, also on a phone"), "", act(|a| a.export_page())).id("go-page")).kid(go(t, "section", say!("Look inside"), say!("Cut the view open, the parts stay whole"), "X", act(|a| a.start("section")))); }
+    e = e.kid(go(t, "machine", say!("Machine parts"), say!("A shaft, a bearing, a bolted joint or a spring that holds: say what it has to do"), "", act(|a| super::machines_view::menu(a, To::Key(key("go-machine"))))).id("go-machine"));
     l.push(e);
     l
 }
@@ -129,6 +136,7 @@ fn checks(v: &V<'_>, a: &Asm) -> El {
     }
     e = crate::fasten::checks(v, a, e);
     e = super::cabling::checks(t, a, e);
+    e = super::machines_view::checks(t, a, e);
     if let Some(s) = &a.check.state {
         if let Some(c) = &s.clash { e = e.kid(check(t, Mood::Bad, c.why.clone(), None)); }
         else if s.free == 0 && a.pieces.len() > 1 { e = e.kid(check(t, Mood::Good, say!("Everything is held"), None)); }
@@ -163,22 +171,27 @@ fn comp(v: &mut V<'_>, a: &Asm, c: CompId) -> (Vec<El>, Option<El>) {
     let sign = match own.of { Of::Group => "group", Of::Part(p) | Of::Assembly(p) => v.a.sign_of(p) };
     let ground = q.ground;
     let mut l = vec![title(t, Some(sign), a.name(c), under)];
+    if let Some(e) = super::gearing::part_of(v, a, c) { l.push(e); }
     let copy = a.doc.copy_of(c).is_some();
     l.extend(super::many::about(t, a, c));
     if norm.is_some() { l.push(section(t, true).kid(btn(t, None, say!("Change size or kind"), Look::Plain, act(move |a| a.norms_edit(c))).margin(0.0, 0.0, 4.0, 0.0))); }
     // the way into the part comes first
     if norm.is_none() && of.is_some() && matches!(own.of, Of::Part(_)) { l.push(section(t, true).kid(btn(t, Some("inplace"), say!("Edit in place"), Look::Main, act(move |a| a.edit_in_place(c))).id("edit-in-place").tip(say!("Edit in place"), "Enter", say!("Change this part here, between the others. It can take their edges and faces\nAlso known as Edit in context, Edit component"))).pads(2.0, 16.0, 12.0, 16.0)); }
+    l.extend(super::machines_view::of_comp(t, a, c, app.thing_of(c)));
     let mut e = section(t, true);
     if !copy { e = e.kid(switch(t, say!("Stands on the ground"), ground, act(move |a| a.fix_comp(c, !ground))).id("ground")); }
     if own.of == Of::Group { let firm = !q.flexible; e = e.kid(switch(t, say!("Moves as one piece"), firm, act(move |a| { a.asm_edit(|d| d.mech.set_flexible(c, firm).map_err(|e| e.why)); }))); }
     if let (Of::Part(_), Some(w), false) = (&own.of, of, copy) && !w.part.variants.is_empty() {
-        let names: Vec<String> = w.part.variants.iter().map(|q| q.name.clone()).collect();
-        let now = own.row.and_then(|r| names.get(r).cloned()).map_or(say!("As the part"), Said::name);
+        let names: Vec<(usize, String)> = w.part.variants.iter().enumerate().map(|(i, q)| (w.part.no_of(i), q.name.clone())).collect();
+        let of = w.id;
+        let now = own.row.and_then(|r| w.part.size_no(r)).map(|q| q.name.clone()).map_or(say!("As the part"), Said::name);
         e = e.kid(row().min_h(36.0).gap(8.0).justify(Put::Between).kid(line(say!("Variant"), body(), t.ink2)).kid(select(t, "row-comp", None, &now, 30.0, move |a, k| {
             let is = a.asm().and_then(|a| a.doc.comp(c).row);
             let set = |r: Option<usize>| act(move |a: &mut App| { a.asm_edit(|d| { if let Some(q) = d.comps.get_mut(&c.number()) { q.row = r; } Ok(()) }); });
             let mut l = vec![entry(None, say!("As the part"), set(None)).on(is.is_none()), divider()];
-            l.extend(names.iter().enumerate().map(|(i, n)| entry(None, n.clone(), set(Some(i))).on(is == Some(i))));
+            l.extend(names.iter().map(|(i, n)| entry(None, n.clone(), set(Some(*i))).on(is == Some(*i))));
+            l.push(divider());
+            l.push(entry(Some("table"), say!("Open the table of sizes"), act(move |a| { a.go(Some(of)); a.show_table(true); })));
             a.open_menu(To::Key(k), Side::BelowEnd, l);
         }).max_w(196.0)));
     }

@@ -66,7 +66,7 @@ pub fn window_buttons(v: &V<'_>) -> El {
 }
 /// Dragging it carries the window, two clicks let it fill the screen.
 pub fn carried(e: El) -> El {
-    e.solid().drag(|d| (d.phase == Phase::Start && d.button == 0).then(|| act(|a| { a.still = true; a.wants.push(Want::Carry); }))).double(act(|a| a.wants.push(Want::Large))).menu_at_once(act(|a| { a.still = true; a.wants.push(Want::Offer); }))
+    e.solid().drag(|d| (d.phase == Phase::Start && d.button == 0).then(|| act(|a| { a.still = true; a.wants.push(Want::Carry); }))).double(act(|a| a.wants.push(Want::Large))).menu_at_once(act(|a| { a.still = true; a.wants.push(Want::Offer); })).no_focus()
 }
 
 /// `slim`: only the one that is on can be closed, so that the others have room for their names.
@@ -98,7 +98,7 @@ fn guest_tab(v: &V<'_>, s: &Seat, slim: bool) -> El {
 }
 
 /// Tools that step aside first when there is little room. They are still in "All tools".
-pub const ASIDE: &[&str] = &["unmesh", "calm", "fewer", "mend", "untrim", "remark", "ruled", "matchedge", "boundary", "trim", "blendsurface", "patch", "extend", "sew", "thicken", "sheet", "endcap", "gusset", "net", "cutlist", "frame", "split", "combine", "loft", "draft", "move", "sweep", "mirror", "make", "section", "shell", "measure", "revolve", "pattern", "chamfer", "thread", "round", "hole", "plate", "nest", "flat", "hem", "fold", "flange", "extrude"];
+pub const ASIDE: &[&str] = &["differ", "livinghinge", "feet", "unmesh", "calm", "fewer", "mend", "untrim", "flatten", "remark", "ruled", "matchedge", "boundary", "trim", "blendsurface", "patch", "extend", "sew", "thicken", "sheet", "edgeband", "joinery", "chest", "cabinet", "vent", "endcap", "gusset", "net", "cutlist", "frame", "split", "combine", "loft", "draft", "flex", "move", "sweep", "mirror", "mould", "make", "boss", "section", "shell", "measure", "revolve", "pattern", "chamfer", "thread", "round", "hole", "plate", "nest", "flat", "stamp", "lip", "snapfit", "hem", "fold", "flange", "extrude"];
 
 pub fn strip(v: &mut V<'_>) -> El {
     let (a, t) = (v.a, v.t);
@@ -114,11 +114,13 @@ pub fn strip(v: &mut V<'_>) -> El {
     if a.page().is_some() { return super::picture::strip(v, r, &tool, &rule); }
     if a.paper().is_some() { return super::paper::strip(v, r, &tool, &rule); }
     if a.test().is_some() { return super::trial::strip(v, r, &tool, &rule); }
+    if a.cloths().is_some() { return super::cloth::strip(v, r, &tool, &rule); }
     if a.makes().is_some() { return super::make::strip(v, r, &tool, &rule); }
     if a.laid().is_some() { return super::metal::strip(v, r, &tool, &rule); }
     if a.prints().is_some() { return super::print::strip(v, r, &tool, &rule); }
     if a.mills().is_some() { return super::mill::strip(v, r, &tool, &rule); }
     if a.nests().is_some() { return super::nest::strip(v, r, &tool, &rule); }
+    if a.differs().is_some() { return super::differ::strip(v, r, &tool, &rule); }
     if w.asm.is_some() { return crate::asm::stage::strip(v, r, &tool, &rule); }
     let open = w.tool.as_ref().map(|t| t.id);
     // what fits, from the most used tool to the least used
@@ -145,7 +147,7 @@ pub fn name_block(v: &V<'_>, w: &Work) -> El {
     let file = row().id("file").h(32.0).shrink(0.0).pad(8.0, 0.0).round(R2).ink(t.ink2).hover(t.hover).hover_ink(t.ink).press(t.press).cursor(Cursor::Hand).click(act(|a| a.file_menu(key("file")))).kid(text(say!("File"), body())).tip(say!("File"), "", say!("New, open, save, export, settings and help"));
     let holds = w.holds();
     // a sketch goes back step by step, but never past the point where it was opened
-    let (back, on) = if w.sketch.is_some() { (a.sketch_can_undo(), a.sketch_can_redo()) } else if w.form.is_some() { (a.form_can_undo(), a.form_can_redo()) } else { (holds || w.past.can_undo(), !holds && w.past.can_redo()) };
+    let (back, on) = if let Some(p) = a.differs() { (p.can_undo(), false) } else if w.sketch.is_some() { (a.sketch_can_undo(), a.sketch_can_redo()) } else if w.form.is_some() { (a.form_can_undo(), a.form_can_redo()) } else { (holds || w.past.can_undo(), !holds && w.past.can_redo()) };
     row().w(LEFT - 16.0).shrink(0.0).gap(2.0).kid(file).kid(row().grow(1.0).shrink(1.0).kid(name))
         .kid(off(ib(t, "undo", false, act(|a| a.undo())), !back).tip(if holds { say!("Leave the tool") } else { say!("Undo") }, "Ctrl Z", "")).kid(off(ib(t, "redo", false, act(|a| a.redo())), !on).tip(say!("Redo"), "Ctrl Y", ""))
 }
@@ -158,7 +160,7 @@ impl App {
         let mut l = vec![entry(Some("part"), say!("New part"), act(|a| a.new_part())).key("Ctrl N"), entry(Some("asm"), say!("New assembly"), act(|a| a.new_assembly(None))),
             entry(Some("import"), if asm { say!("Import as a part") } else { say!("Import into this part") }, act(|a| a.open_dialog())).key("Ctrl O"), divider(),
             entry(Some("folder"), say!("Save as"), act(|a| a.save_as())).key("Ctrl Shift S"), entry(Some("export"), say!("Export"), act(|a| a.open_export())).key("Ctrl E")];
-        l.extend([self.versions_entry(k), divider()]);
+        l.extend([self.versions_entry(k), entry(Some("differ"), say!("Compare versions"), act(|a| a.start("differ"))), divider()]);
         l.push(entry(Some("settings"), say!("Settings"), act(|a| a.sheet = Some(Sheet::Settings("look")))).key("Ctrl ,"));
         l.push(entry(Some("record"), say!("Record the window"), act(App::rec_open)));
         l.push(entry(Some("book"), say!("Guides"), act(|a| a.open_manual())).key("F1"));
@@ -170,12 +172,13 @@ impl App {
     pub fn part_menu(&mut self, k: u64) {
         let Some(w) = self.work() else { return };
         let id = w.id;
-        let mut l = vec![entry(Some("text"), say!("Rename"), act(|a| a.rename(Named::Part))).key("F2"), entry(Some("copy"), say!("Make a copy"), act(|a| a.copy_part())), self.versions_entry(k)];
+        let mut l = vec![entry(Some("text"), say!("Rename"), act(|a| a.rename(Named::Part))).key("F2"), entry(Some("copy"), say!("Make a copy"), act(|a| a.copy_part())), self.versions_entry(k), entry(Some("differ"), say!("Compare versions"), act(|a| a.start("differ")))];
         if self.works.len() > 1 { l.push(divider()); l.push(entry(Some("trash"), if w.asm.is_some() { say!("Delete this assembly") } else { say!("Delete this part") }, act(move |a| a.delete_part(id)))); }
         self.open_menu(To::Key(k), Side::Below, l);
     }
     pub fn versions_menu(&mut self, k: u64) {
-        let l = self.versions().into_iter().take(12).map(|o| { let q = o.clone(); entry(Some("history"), crate::files::ago(o.when), act(move |a| a.open_version(&q))) }).collect();
+        let mut l: Vec<Entry> = self.versions().into_iter().take(12).map(|o| { let q = o.clone(); entry(Some("history"), crate::files::ago(o.when), act(move |a| a.open_version(&q))) }).collect();
+        if self.work().is_some() { l.push(divider()); l.push(entry(Some("differ"), say!("Compare versions"), act(|a| a.open_differ())).hint(say!("What changed since then, in red and green"))); }
         self.open_menu(To::Key(k), Side::Below, l);
     }
 }
@@ -188,7 +191,7 @@ pub fn foot(v: &mut V<'_>) -> El {
     let over = w.hot.as_ref().map(|h| { let n = about::name(w, &h.what); match w.made_by(&h.what).and_then(|id| w.part.step(id)) { Some(s) if !matches!(h.what, Sel::Step(_) | Sel::Shape(..) | Sel::Line(..)) && s.name != n => say!("{n}, from {}", s.name), _ => n } });
     let over = over.or_else(|| crate::sketch::view::hovered(w.sketch.as_ref()?).map(Said::from)).or_else(|| crate::form::view::hovered(w.form.as_ref()?));
     let bad = w.failed();
-    let state = if let Some(o) = over { text(o, small()).ink(t.ink2) }
+    let state = if let Some(o) = over { crate::reach::aloud(a, text(o, small()).ink(t.ink2)) }
         else if bad > 0 && w.have == w.no { row().gap(5.0).kid(icon("warn", 16.0).ink(t.red)).kid(text(if bad == 1 { say!("One step does not fit") } else { say!("{n} step does not fit|{n} steps do not fit", n = bad) }, small()).ink(t.red)).cursor(Cursor::Hand).click(act(|a| a.show_trouble())) }
         else if a.worker.building() && a.clock - w.touched > 250.0 { text(say!("Building"), small()).ink(t.ink3) }
         else if let Some(s) = super::mill::foot(a) { text(s, small().even()).ink(t.ink3) }
@@ -206,18 +209,20 @@ fn hint_line(a: &App, w: &Work) -> Said {
     if a.page().is_some() && a.live.is_none() { return super::picture::hint(a); }
     if a.paper().is_some() && a.live.is_none() { return super::paper::hint(a); }
     if a.test().is_some() && a.live.is_none() && w.tool.is_none() { return super::trial::hint(a); }
+    if a.cloths().is_some() && a.live.is_none() && w.tool.is_none() { return super::cloth::hint(a); }
     if a.makes().is_some() && a.live.is_none() && w.tool.is_none() { return super::make::hint(a); }
     if a.laid().is_some() && a.live.is_none() { return super::metal::hint(a); }
-    if a.cuts.is_some() && a.live.is_none() { return say!("**Click** a line to see where its bars are, **Esc** closes the list"); }
-    if let Some(s) = w.tool.as_ref().filter(|_| a.live.is_none()).and_then(|t| crate::bars::hint(a, t.id)) { return s; }
+    if a.cuts.is_some() && a.live.is_none() { return if a.board_list().rows.is_empty() { say!("**Click** a line to see where its bars are, **Esc** closes the list") } else { say!("**Click** a line to see its holes and where it is, **Esc** closes the list") }; }
+    if let Some(s) = w.tool.as_ref().filter(|_| a.live.is_none()).and_then(|t| crate::bars::hint(a, t.id).or_else(|| crate::wood::hint(t.id))) { return s; }
     if a.prints().is_some() && a.live.is_none() { return super::print::hint(a); }
     if a.mills().is_some() && a.live.is_none() { return super::mill::hint(a); }
     if a.nests().is_some() && a.live.is_none() { return super::nest::hint(a); }
+    if a.differs().is_some() && a.live.is_none() { return super::differ::hint(a); }
     if w.asm.is_some() && w.tool.is_none() && a.live.is_none() { return crate::asm::stage::hint(a); }
     if let Some(l) = &a.live { return if l.moving { say!("**Pull away** for finer steps, **Esc** puts it back") } else { say!("**Up and down** one step, **Shift** ten, **Alt** a tenth") }; }
     if a.held.is_some() { return say!("**Move away** from the line for finer steps, **Esc** puts it back"); }
     if a.remarks_on() { return crate::asm::stage::HINT.into(); }
-    if let Some(t) = &w.tool { return match t.id { "case" => say!("**Point** at a line in the card to see where it is, **click** an opening to give it its own room, **Enter** when done"), "norm" => say!("**Click** a face to put it there, or a hole to put it in, **Alt** for free places, **Enter** when done"), "hole" if t.slot != Some(crate::tools::Slot::Drawing) => say!("**Click** where the hole should be, **drag** one to move it, **Alt** for free places, **Enter** when done"), "measure" => say!("**Point** at one thing, then another"), "section" => say!("**Drag the arrow** to move the cut. You can pick, measure and edit inside it"), "image" if t.slot.is_none() => if t.base.setting { say!("**Click** two points whose distance you know, or **drag** from one to the other, **wheel** to zoom") } else { say!("**Drag** the picture to move it, a corner to change its size, **Enter** when done") }, "extrude" if t.step.is_none() => say!("**Click** a drawn shape, or **press and drag** on a flat face"), "sketch" => say!("**Click** a plane or a flat face, or press **1**, **2**, **3**"), "pattern" if !w.copies().is_empty() => say!("**Click** a dot to change that copy, or a step to repeat it too, **Enter** when done"), _ => say!("{}, **Enter** when done, **Esc** to leave", crate::tools::waits(w, t)) }; }
+    if let Some(t) = &w.tool { return match t.id { "case" => say!("**Point** at a line in the card to see where it is, **click** an opening to give it its own room, **Enter** when done"), "gear" => say!("**Click** a face to put it there, **Enter** when done"), "norm" => say!("**Click** a face to put it there, or a hole to put it in, **Alt** for free places, **Enter** when done"), "stamp" if t.slot != Some(crate::tools::Slot::Drawing) => say!("**Click** the sheet where it should be, **drag** one to move it, **Alt** for free places, **Enter** when done"), "hole" if t.slot != Some(crate::tools::Slot::Drawing) => say!("**Click** where the hole should be, **drag** one to move it, **Alt** for free places, **Enter** when done"), "measure" => say!("**Point** at one thing, then another"), "section" => say!("**Drag the arrow** to move the cut. You can pick, measure and edit inside it"), "image" if t.slot.is_none() => if t.base.setting { say!("**Click** two points whose distance you know, or **drag** from one to the other, **wheel** to zoom") } else { say!("**Drag** the picture to move it, a corner to change its size, **Enter** when done") }, "extrude" if t.step.is_none() => say!("**Click** a drawn shape, or **press and drag** on a flat face"), "sketch" => say!("**Click** a plane or a flat face, or press **1**, **2**, **3**"), "pattern" if !w.copies().is_empty() => say!("**Click** a dot to change that copy, or a step to repeat it too, **Enter** when done"), _ => say!("{}, **Enter** when done, **Esc** to leave", crate::tools::waits(w, t)) }; }
     match w.one().map(|p| &p.what) {
         Some(Sel::Face(_) | Sel::Edge(_)) => if a.big().is_some() { say!("**Drag the arrow** to change it, **Shift + click** to pick more, **right-click** for tools") } else { say!("**Shift + click** to pick more, **right-click** for tools") },
         Some(Sel::Body(_)) => say!("**V** hides it, **F2** renames it"), Some(Sel::Plane(_)) => say!("**Shift S** draws on it, **N** looks at it, **V** hides it"),

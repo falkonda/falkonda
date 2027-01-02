@@ -1,7 +1,7 @@
 //! The controls everything is made of. Sizes and colours as in the concept's `app.css`.
 use crate::app::App;
 use crate::theme::*;
-use app_ui::el::{self, Cursor, Put, col, draw, icon, rich, row, space, span, stack, text};
+use app_ui::el::{self, Cursor, Is, Put, col, draw, icon, rich, row, space, span, stack, text};
 use app_ui::font::Type;
 use app_ui::geom::{Color, pt, rect, rgba};
 use app_ui::scene::Inks;
@@ -52,48 +52,50 @@ pub fn btn(t: T, ic: Option<&'static str>, name: impl Say, look: Look, does: Act
 /// The main one with its key beside the word.
 pub fn btn_key(t: T, name: impl Say, key: &str, does: Act) -> El {
     let e = btn(t, None, name, Look::Main, does);
-    e.kid(text(Name(&crate::keys::shown(key)), size(13.0).weight(500)).ink(t.main_ink.fade(0.62)))
+    e.kid(text(Name(&crate::keys::shown(key)), size(13.0).weight(500)).ink(t.main_ink.fade(0.62)).key_words())
 }
 /// The smaller one, for answers to a problem and for chips.
 pub fn chip(t: T, ic: Option<&'static str>, name: impl Say, does: Act) -> El {
     row().h(28.0).pad(10.0, 0.0).gap(6.0).round(R2).justify(Put::Center).maybe(ic.map(|n| icon(n, 16.0).margin(0.0, 0.0, 0.0, -2.0))).kid(text(name, size(14.0).weight(500)).shrink(1.0)).cursor(Cursor::Hand).click(does).sits(t).hover_ring(1.0, t.line).press(t.hover)
 }
-pub fn off(e: El, c: bool) -> El { if c { let mut e = e.alpha(0.42).cursor(Cursor::Arrow).no_focus(); e.on.click = None; e.on.drag = None; (e.s.hover, e.s.press) = Default::default(); e } else { e } }
+pub fn off(e: El, c: bool) -> El { if c { let mut e = e.alpha(0.42).cursor(Cursor::Arrow).no_focus().greyed(); (e.on.click, e.on.drag, e.on.keys) = (None, None, false); (e.s.hover, e.s.press) = Default::default(); e } else { e } }
 
 pub fn ib(t: T, ic: &'static str, on: bool, does: Act) -> El { ib_of(t, ic, 32.0, 20.0, on, does) }
 pub fn ib_small(t: T, ic: &'static str, on: bool, does: Act) -> El { ib_of(t, ic, 26.0, 17.0, on, does) }
 pub fn ib_of(t: T, ic: &'static str, side: f32, pic: f32, on: bool, does: Act) -> El {
     let e = row().size(side, side).shrink(0.0).justify(Put::Center).round(R2).ink(if on { t.blue_ink } else { t.ink2 }).cursor(Cursor::Hand).click(does).kid(icon(ic, pic));
-    if on { e.fill(t.blue_soft) } else { e.hover(t.hover).hover_ink(t.ink).press(t.press) }
+    if on { e.fill(t.blue_soft).state(true) } else { e.hover(t.hover).hover_ink(t.ink).press(t.press) }
 }
 
 /// One of a few: the choices stand beside each other.
 pub fn seg(t: T, key: &'static str, full: bool, list: Vec<(Option<&'static str>, Said, bool, Act)>) -> El {
-    let e = row().pad(2.0, 2.0).gap(2.0).round(R2).fill(t.well).kids(list.into_iter().enumerate().map(|(i, (ic, name, on, does))| {
-        let b = row().id((key, i)).h(26.0).pad(if full { 6.0 } else { 10.0 }, 0.0).gap(5.0).round(R1).justify(Put::Center).cursor(Cursor::Hand).click(does).maybe(ic.map(|n| icon(n, 18.0))).maybe((!name.is_empty()).then(|| text(&name, if on { bold() } else { body() }).shrink(1.0)));
+    let e = row().is(Is::Group).pad(2.0, 2.0).gap(2.0).round(R2).fill(t.well).kids(list.into_iter().enumerate().map(|(i, (ic, name, on, does))| {
+        let b = row().id((key, i)).is(Is::Choice).state(on).h(26.0).pad(if full { 6.0 } else { 10.0 }, 0.0).gap(5.0).round(R1).justify(Put::Center).cursor(Cursor::Hand).click(does).maybe(ic.map(|n| icon(n, 18.0))).maybe((!name.is_empty()).then(|| text(&name, if on { bold() } else { body() }).shrink(1.0)));
         let b = if full { b.even_whole() } else { b };
         if on { b.sits(t).ink(t.ink) } else { b.ink(t.ink2).hover_ink(t.ink) }
     }));
     if full { e } else { e.own(Put::Center) }
 }
+/// Words for choices that are only signs.
+pub fn signs_named<const N: usize>(names: [Said; N], mut e: El) -> El { e.kids = e.kids.into_iter().zip(names).map(|(k, n)| k.named(n.clone()).tip(n, "", "")).collect(); e }
 /// As wide as there is room, with more of it for longer words.
 pub fn seg_words(t: T, key: &'static str, list: Vec<(Option<&'static str>, Said, bool, Act)>) -> El { let mut e = seg(t, key, false, list).own(Put::Fill); for k in &mut e.kids { k.s.grow = 1.0; k.s.pad = app_ui::geom::Edges::xy(4.0, 0.0); } e }
 
 /// The words and the switch: a click anywhere on the row turns it.
-pub fn switch(t: T, name: impl Say, on: bool, does: Act) -> El { row().min_h(34.0).gap(12.0).justify(Put::Between).cursor(Cursor::Hand).click(does).kid(line(name, body(), t.ink)).kid(knob(t, on)) }
+pub fn switch(t: T, name: impl Say, on: bool, does: Act) -> El { row().is(Is::Switch).state(on).min_h(34.0).gap(12.0).justify(Put::Between).cursor(Cursor::Hand).click(does).kid(line(name, body(), t.ink)).kid(knob(t, on)) }
 /// The picture of a switch, for a row that takes the click itself.
 pub fn knob(t: T, on: bool) -> El {
     draw(move |b, n| {
         let (bg, x) = if on { (t.blue, 16.0) } else { (t.ink3.fade(0.8), 2.0) };
         b.fill(n.r, 10.0, bg);
         b.disc(pt(n.r.x + x + 8.0, n.r.y + 10.0), 8.0, app_ui::geom::rgb(0xffffff), 0.0, Color::NONE);
-    }).size(34.0, 20.0).round(10.0)
+    }).size(34.0, 20.0).round(10.0).state(on)
 }
 
 /// Opens a list to choose from. `sw` is the colour of a material.
 pub fn select(t: T, key: &'static str, sw: Option<Color>, name: impl Say, high: f32, open: impl Fn(&mut App, u64) + 'static) -> El {
     let k = el::key(key);
-    row().id(key).h(high).shrink(1.0).pads(0.0, 6.0, 0.0, 10.0).gap(6.0).round(R2).fill(t.field).ring(0.5, t.line).hover_ring(1.0, t.blue_line).cursor(Cursor::Hand).click(act(move |a| open(a, k)))
+    row().id(key).is(Is::Chooser).opens(false).h(high).shrink(1.0).pads(0.0, 6.0, 0.0, 10.0).gap(6.0).round(R2).fill(t.field).ring(0.5, t.line).hover_ring(1.0, t.blue_line).cursor(Cursor::Hand).click(act(move |a| open(a, k)))
         .maybe(sw.map(|c| row().size(13.0, 13.0).round(6.5).fill(c).rim(1.0, t.edge())))
         .kid(text(name, mid()).grow(1.0)).kid(icon("down", 16.0).ink(t.ink3))
 }
@@ -104,18 +106,18 @@ pub fn kv(t: T, name: impl Say, v: El) -> El { row().min_h(30.0).gap(10.0).wrap(
 pub fn value(t: T, s: impl Say) -> El { text(s, mid()).ink(t.ink) }
 
 pub fn section(t: T, first: bool) -> El { let e = col().pads(if first { 2.0 } else { 4.0 }, 16.0, 14.0, 16.0); if first { e } else { e.line_top(t.line2) } }
-pub fn head(t: T, name: impl Say) -> El { row().min_h(32.0).pads(8.0, 0.0, 4.0, 0.0).kid(line(name, size(14.0).weight(600), t.ink2).grow(1.0)) }
+pub fn head(t: T, name: impl Say) -> El { row().is(Is::Heading).min_h(32.0).pads(8.0, 0.0, 4.0, 0.0).kid(line(name, size(14.0).weight(600), t.ink2).grow(1.0)) }
 pub fn label(t: T, name: impl Say) -> El { text(name, size(14.0)).ink(t.ink2).margin(10.0, 0.0, 5.0, 0.0) }
 /// Sits in every line of the action list: a picture, a word, its key.
 pub fn action(t: T, ic: &'static str, name: impl Say, key: impl Into<String>, does: Act) -> El {
     let k: String = key.into();
     row().min_h(33.0).pad(9.0, 4.0).gap(9.0).round(R2).cursor(Cursor::Hand).click(does).hover(t.hover).press(t.press).kid(icon(ic, 20.0)).kid(text(name, body()).grow(1.0)).maybe((!k.is_empty()).then(|| keys(t, &k)))
 }
-pub fn keys(t: T, k: &str) -> El { text(Name(&crate::keys::shown(k)), size(13.0).weight(500)).ink(t.ink3) }
+pub fn keys(t: T, k: &str) -> El { text(Name(&crate::keys::shown(k)), size(13.0).weight(500)).ink(t.ink3).key_words() }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mood { Plain, Bad, Warn, Good }
-pub fn sign(t: T, m: Mood) -> El { match m { Mood::Plain => icon("info", 18.0).ink(t.ink3), Mood::Bad => icon("stop", 18.0).ink(t.red), Mood::Warn => icon("warn", 18.0).ink(t.amber), Mood::Good => icon("check", 18.0).ink(t.green) } }
+pub fn sign(t: T, m: Mood) -> El { match m { Mood::Plain => icon("info", 18.0).ink(t.ink3), Mood::Bad => icon("stop", 18.0).ink(t.red).named(say!("Mistake")), Mood::Warn => icon("warn", 18.0).ink(t.amber).named(say!("Careful")), Mood::Good => icon("check", 18.0).ink(t.green).named(say!("Good")) } }
 pub fn note(t: T, m: Mood, words: impl Say, more: Vec<El>) -> El {
     let (bg, ink) = match m { Mood::Bad => (t.red_soft, t.ink), Mood::Warn => (t.amber_soft, t.ink), _ => (t.well, t.ink2) };
     row().align(Put::Start).gap(9.0).pad(11.0, 9.0).round(R2).fill(bg).kid(sign(t, m).margin(1.0, 0.0, 0.0, 0.0)).kid(col().grow(1.0).gap(7.0).kid(para(words, size(14.0), ink)).maybe((!more.is_empty()).then(|| row().wrap().gap(5.0).kids(more))))
@@ -129,7 +131,7 @@ pub fn link(t: T, name: impl Say, does: Act) -> El { rich(vec![span(name, mid())
 /// Where a tool wants something picked.
 pub fn pick_field(t: T, key: impl std::hash::Hash, dot: Color, words: impl Say, empty: bool, on: bool, does: Act, clear: Option<Act>) -> El {
     let dot_el = draw(move |b, n| { let m = n.r.mid(); if empty { b.disc(m, 4.5, Color::NONE, 1.5, dot); } else { b.disc(m, 4.5, dot, 0.0, Color::NONE); } }).size(9.0, 9.0);
-    let e = row().id(key).min_h(34.0).pads(4.0, 8.0, 4.0, 10.0).gap(8.0).round(R2).fill(t.field).cursor(Cursor::Hand).click(does).kid(dot_el).kid(para(words, body(), if empty { t.ink3 } else { t.ink }).grow(1.0)).maybe(clear.map(|c| ib_of(t, "close", 24.0, 14.0, false, c)));
+    let e = row().id(key).is(Is::Chooser).state(on).min_h(34.0).pads(4.0, 8.0, 4.0, 10.0).gap(8.0).round(R2).fill(t.field).cursor(Cursor::Hand).click(does).kid(dot_el).kid(para(words, body(), if empty { t.ink3 } else { t.ink }).grow(1.0)).maybe(clear.map(|c| ib_of(t, "close", 24.0, 14.0, false, c).tip(say!("Let go of it"), "", "")));
     if on { e.ring(1.5, dot) } else { e.ring(0.5, t.line).hover_ring(1.0, t.blue_line) }
 }
 
@@ -149,17 +151,17 @@ impl Entry {
 }
 /// A list that floats above everything. A click in it closes it first.
 pub fn menu_list(t: T, list: &[Entry]) -> El {
-    col().pad(5.0, 5.0).min_w(200.0).max_w(360.0).round(R3).floats(t).solid().kids(list.iter().enumerate().map(|(i, e)| {
+    col().is(Is::Menu).pad(5.0, 5.0).min_w(200.0).max_w(360.0).round(R3).floats(t).solid().kids(list.iter().enumerate().map(|(i, e)| {
         if e.line { return row().h(1.0).margin(5.0, 6.0, 5.0, 6.0).fill(t.line2); }
 
         let does = e.does.clone();
-        let r = row().id(("entry", i)).min_h(32.0).pad(9.0, 4.0).gap(9.0).round(R2).cursor(Cursor::Hand).hover(t.hover).press(t.press).click(act(move |a| { a.menu = None; (does.0)(a); }))
+        let r = row().id(("entry", i)).is(Is::Entry).min_h(32.0).pad(9.0, 4.0).gap(9.0).round(R2).cursor(Cursor::Hand).hover(t.hover).press(t.press).click(act(move |a| { a.menu = None; (does.0)(a); }))
             .maybe(e.icon.map(|n| icon(n, 20.0))).maybe(e.swatch.map(|c| row().size(13.0, 13.0).round(6.5).fill(c).rim(1.0, t.edge())))
             .kid(col().grow(1.0).kid(text(&e.name, body())).maybe((!e.hint.is_empty()).then(|| text(&e.hint, small()).ink(t.ink3))))
             .maybe((!e.value.is_empty()).then(|| text(&e.value, small()).ink(t.ink3).shrink(0.0)))
             .maybe((!e.key.is_empty()).then(|| keys(t, &e.key).margin(0.0, 0.0, 0.0, 14.0)))
             .maybe(e.on.map(|on| if on { icon("check", 18.0).ink(t.blue_ink) } else { row().size(18.0, 18.0) }));
-        off(r, e.off)
+        off(match e.on { Some(on) => r.state(on), None => r }, e.off)
     }))
 }
 

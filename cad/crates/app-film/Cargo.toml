@@ -13,8 +13,10 @@ workspace = true
 ecad-say = { workspace = true }
 app-cable = { path = "../app-cable" }
 app-doc = { path = "../app-doc" }
+app-mesh = { path = "../app-mesh" }
 app-gear = { path = "../app-gear" }
 app-picture = { path = "../app-picture" }
+app-robot = { path = "../app-robot" }
 app-stage = { path = "../app-stage" }
 kern-math.workspace = true
 kern-occt.workspace = true

@@ -63,6 +63,12 @@ package. The sample files in `crates/app-exchange/tests/data` come from the same
 `acadrust`, version 0.7.0, is under the Mozilla Public License 2.0. It goes together with the GPL. Whoever gets the program must be able to get
 the source of `acadrust` itself: it is used unchanged, from crates.io. If we ever change it, our changed files have to be public under the same licence.
 
+## Reading 3D mice
+
+`crates/app-puck` began as the crate `anvil-3dmouse` of AnvilCAD by Jay Proctor, under the MIT licence: its text and copyright line are in
+`crates/app-puck/LICENCE-anvil-3dmouse.txt` and go into the package. The recordings in its tests come from `spacemouse` by Johan Nyman
+(MIT) and from a description by lordbagel42; they are not part of the program. Windows and Mac read through `async-hid` (MIT).
+
 ## Packages from crates.io
 
 Those that read films and sounds: `rusty_h264-encoder` and `-decoder` (BSD-2-Clause), `rust_h265` (MIT or Apache-2.0), `rusty_aac` and `rusty_mp3` (Apache-2.0), `cpal` and `pulseaudio` for the sound card. This is the licence of the

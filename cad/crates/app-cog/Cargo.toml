@@ -1,0 +1,13 @@
+[package]
+name = "app-cog"
+description = "Gears from torque, speed, ratio and life: the shape of their teeth, and whether they hold."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+ecad-say = { workspace = true }

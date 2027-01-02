@@ -1,7 +1,7 @@
 //! What a print is told about in words: whether it will come out well, where not, and a way out with a number that works.
 use crate::machines::{Filament, Hurdle, PRINTERS, Printer, hurdle};
 use crate::notes::Note;
-use crate::settings::{Kind, Settings};
+use crate::settings::{Kind, Settings, Swap};
 use crate::notes::spot;
 use crate::sides::{around, laid};
 use crate::skin::{Place, Shape};
@@ -13,11 +13,11 @@ pub enum Grade { Bad, Warn, Good }
 
 /// A way out.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Fix { /** So wide. */ Brim(f64), Support, /** By so many degrees on the plate. */ Turn(f64), /** So wide are the strands. */ Width(f64), Holes, /** Another printer, and how far the part is turned on it. */ Printer(&'static str, f64), /** Instead of the round at the bottom. */ Chamfer }
+pub enum Fix { /** So wide. */ Brim(f64), /** Only so many. */ Copies(u32), Support, /** By so many degrees on the plate. */ Turn(f64), /** So wide are the strands. */ Width(f64), Holes, /** Another printer, and how far the part is turned on it. */ Printer(&'static str, f64), /** Instead of the round at the bottom. */ Chamfer }
 impl Fix {
     pub fn say(&self) -> Said {
         match self {
-            Self::Brim(w) if *w <= 0.0 => say!("Leave the brim off"), Self::Brim(w) => say!("Add a {} mm brim", num(*w, 1)), Self::Support => say!("Turn support on"), Self::Turn(d) => say!("Turn it by {}°", num(*d, 0)), Self::Width(w) => say!("Use strands of {} mm", num(*w, 2)),
+            Self::Brim(w) if *w <= 0.0 => say!("Leave the brim off"), Self::Brim(w) => say!("Add a {} mm brim", num(*w, 1)), Self::Support => say!("Turn support on"), Self::Copies(n) => say!("Print {n}"), Self::Turn(d) => say!("Turn it by {}°", num(*d, 0)), Self::Width(w) => say!("Use strands of {} mm", num(*w, 2)),
             Self::Holes => say!("Correct them"), Self::Printer(id, _) => say!("Use the {}", crate::printer(id).short), Self::Chamfer => say!("Chamfer it instead"),
         }
     }
@@ -70,11 +70,14 @@ pub fn checks(p: &Print, on: &Printer, of: &Filament, also: &Also) -> Vec<Check>
             Note::OverTheEdge => { room = false; add(Bad, say!("It hangs over the edge of the plate"), vec![mid], None); }
             Note::Corner { turn } => { room = false; add(Bad, say!("It lies in the corner where the {} wipes its nozzle", on.short), vec![[on.keep[0] / 2.0, on.keep[1] / 2.0, 0.0]], turn.map(|a| Fix::Turn(f64::from(a))).or(other)); }
             Note::Gaps => add(Warn, say!("The surface has gaps. They were closed with straight lines"), vec![], None),
+            Note::NoTower => add(Warn, say!("No room beside the parts for the tower that cleans the nozzle. The colours will mix a little"), vec![mid], other),
             Note::Tiny => add(Bad, say!("Too small to print: thinner than one strand of {} mm", num(o.width, 2)), vec![mid], None),
             _ => {}
         }
     }
-    let free = (0..2).map(|k| p.lo[k].min(o.plate[k] - p.hi[k])).fold(f64::INFINITY, f64::min);
+    // the brim runs around the supports too
+    let low = || p.layers.iter().take(1).flat_map(|l| &l.steps).filter(|s| s.run.kind == Kind::Support).flat_map(|s| &s.run.p).map(|q| q.map(f64::from));
+    let free = (0..2).map(|k| low().map(|q| q[k].min(o.plate[k] - q[k])).fold(p.lo[k].min(o.plate[k] - p.hi[k]), f64::min)).fold(f64::INFINITY, f64::min);
     if room && free < o.brim { add(Bad, say!("The brim hangs {} mm over the edge of the plate", num(o.brim - free, 1)), vec![[mid[0], p.lo[1], 0.0]], Some(Fix::Brim((free - 0.5).floor().max(0.0)))); }
     else if room { add(Good, say!("Fits the plate, {} mm to the edge", num(free - o.brim, 0)), vec![], None); }
 
@@ -116,6 +119,13 @@ pub fn checks(p: &Print, on: &Printer, of: &Filament, also: &Also) -> Vec<Check>
             add(if lost { Bad } else { Warn }, if lost { say!("A wall is {} mm thick, too thin for a strand", num(t, 2)) } else { say!("A wall is {} mm thick, less than two strands", num(t, 2)) }, vec![at], (w >= 0.32 && w > o.layer * 1.15).then_some(Fix::Width(w)));
         }
         None => add(Good, say!("No wall thinner than two strands"), vec![], None),
+    }
+
+    // changes of filament
+    if p.swaps > 0 {
+        if o.swap == Swap::Own { add(Good, say!("{n} change of filament, {g} to clean the nozzle|{n} changes of filament, {g} to clean the nozzle", n = p.swaps, g = grams(o.grams(p.sum(Kind::Tower).vol))), vec![], None); }
+        else if p.swaps > 4 { add(Warn, say!("{n} change of filament by hand, the printer waits for you every time|{n} changes of filament by hand, the printer waits for you every time", n = p.swaps), vec![], None); }
+        else { add(Good, say!("{n} change of filament by hand, the printer stops and waits for you|{n} changes of filament by hand, the printer stops and waits for you", n = p.swaps), vec![], None); }
     }
 
     // holes

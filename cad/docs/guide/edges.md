@@ -121,4 +121,4 @@ Marks a part of a face so that it can be chosen by itself: to move it with **Off
 A line that ends inside the face goes on straight to the border or to the next line. From a sketch beside the part the lines go **Both ways**, or
 **One way** if only the near side should be divided.
 
-Next: [Repeat, mirror, split and move](copies.md).
+Next: [Repeat, mirror, split, move and bend](copies.md).

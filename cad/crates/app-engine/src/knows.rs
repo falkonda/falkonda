@@ -40,6 +40,8 @@ pub enum Knows {
     Copy { of: Arc<Knows>, back: Transform },
     /// It was made `k` times as large along X, Y and Z, away from `at`.
     Pressed { of: Arc<Knows>, at: Vec3, k: Vec3 },
+    /// It was bent, twisted or tapered. `was` are the faces from before, and `f` the mark that this one had.
+    Flexed { of: Arc<Knows>, went: kern_occt::Went, f: u32, was: Arc<Vec<Lie>> },
 }
 
 /// A piece of the way of a bar: how it stands where that begins, how long it is, and for an arc its middle, its axis and how far it turns.
@@ -118,6 +120,24 @@ fn freed(l: &Lie, at: Vec3, k: Vec3) -> Lie {
     let p = |p: Vec3| at + Vec3::new((p.x - at.x) / k.x, (p.y - at.y) / k.y, (p.z - at.z) / k.z);
     let sits = match l.sits { Sits::Plane { o, n } => Vec3::new(n.x * k.x, n.y * k.y, n.z * k.z).normalized().map_or(Sits::Other, |n| Sits::Plane { o: p(o), n }), _ => Sits::Other };
     Lie { sits, hollow: l.hollow, rim: l.rim.iter().map(|q| p(*q)).collect(), from: l.from.clone() }
+}
+
+/// Where a face was before its body was bent, and what it was: the face from there that all of it lies on.
+fn unbent(l: &Lie, went: &kern_occt::Went, f: u32, was: &[Lie]) -> Lie {
+    let rim: Vec<Vec3> = l.rim.iter().map(|p| went.back(*p)).collect();
+    let off = |s: &Sits| rim.iter().map(|p| match *s {
+        Sits::Plane { o, n } => (*p - o).dot(n).abs(),
+        Sits::Cylinder { o, axis, r } => ((*p - o).cross(axis).norm() - r).abs(),
+        Sits::Cone { tip, axis, half } => { let q = *p - tip; let t = q.dot(axis); (q.cross(axis).norm() * half.cos() - t.abs() * half.sin()).abs() }
+        Sits::Sphere { o, r } => (p.dist(o) - r).abs(),
+        Sits::Torus { o, axis, major, minor } => { let q = *p - o; let t = q.dot(axis); ((q.cross(axis).norm() - major).hypot(t) - minor).abs() }
+        Sits::Other => 1e-5,
+    }).fold(0.0, f64::max);
+    let m = rim.iter().fold(Vec3::ZERO, |s, p| s + *p) / rim.len().max(1) as f64;
+    // what is flat now was so before, and of several that fit it is the nearest
+    let flat = |s: &Sits| matches!(s, Sits::Plane { .. });
+    let best = was.iter().filter(|w| w.from.contains(&f) && off(&w.sits) < 1e-4).min_by(|a, b| (flat(&l.sits) && !flat(&a.sits)).cmp(&(flat(&l.sits) && !flat(&b.sits))).then(middle(a).dist(m).total_cmp(&middle(b).dist(m))));
+    Lie { sits: best.map_or(Sits::Other, |b| b.sits), hollow: l.hollow, rim, from: l.from.clone() }
 }
 
 /// Some place that belongs to a face and moves with it.
@@ -264,6 +284,7 @@ impl Knows {
             Knows::Pieces(all) => Side::Piece(all.nearest(l).unwrap_or(0)),
             Knows::Copy { of, back } => of.side(&moved(l, back)),
             Knows::Pressed { of, at, k } => of.side(&freed(l, *at, *k)),
+            Knows::Flexed { of, went, f, was } => of.side(&unbent(l, went, *f, was)),
         }
     }
 }
@@ -304,7 +325,7 @@ mod tests {
 
     #[test]
     fn marks_stay_the_same_for_ever() {
-        let f = |step, side| Face { step, side, copy: 0, near: [0.0; 3] };
+        let f = |step, side| Face { step, side, copy: 0, comp: 0, near: [0.0; 3] };
         let (a, b) = (f(2, Side::Wall(3)), f(2, Side::End(0)));
         assert_ne!(mark(&[&a, &b]), mark(&[&b, &a]));
         assert_ne!(mark(&[&a]), mark(&[&b]));

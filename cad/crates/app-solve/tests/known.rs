@@ -14,7 +14,7 @@ fn warm(skin: Skin, stuff: Stuff, size: f64, holds: &[Hold], loads: &[Load], kno
     let solids = [Solid { skin, stuff }];
     let cells = [Cells::new(&solids[0].skin, size)];
     let t = std::time::Instant::now();
-    let a = solve(&Task { solids: &solids, cells: &cells, holds, loads, touches: &[] }, known.map(|k| Warm { field: Field::Known(k), calm: 0.0 }), &mut |_| true).unwrap_or_else(|e| panic!("{e:?}"));
+    let a = solve(&Task { solids: &solids, cells: &cells, holds, loads, touches: &[], screws: &[], calm: CALM }, known.map(|k| Warm { field: Field::Known(k), calm: 0.0 }), &mut |_| true).unwrap_or_else(|e| panic!("{e:?}"));
     println!("  {} cells, {} nodes, {} rounds, {:.2} s", cells[0].elems.len(), cells[0].nodes, a.rounds, t.elapsed().as_secs_f64());
     then(&a, &cells[0]);
 }
@@ -142,7 +142,7 @@ fn closer_look() {
     let (holds, loads) = ([slides(&[2, 3, 4])], [Load::Pressure { on: on(&[0]), much: p }]);
     for size in [2.5, 1.25] {
         let cells = [Cells::new(&solids[0].skin, size)];
-        let task = Task { solids: &solids, cells: &cells, holds: &holds, loads: &loads, touches: &[] };
+        let task = Task { solids: &solids, cells: &cells, holds: &holds, loads: &loads, touches: &[], screws: &[], calm: CALM };
         let r = solve(&task, None, &mut |_| true).unwrap();
         let (_, at, _, _, t) = r.hardest(&solids, None, |_, _, t| mises(t)).unwrap();
         println!("  coarse {:.2} at {at:.2?}, known {known:.2}", mises(&t));
@@ -200,7 +200,7 @@ fn nothing_gets_lost() {
 fn loose() {
     let solids = [Solid { skin: made::block([0.0; 3], [10.0; 3]), stuff: STEEL }];
     let cells = [Cells::new(&solids[0].skin, 4.0)];
-    let no = solve(&Task { solids: &solids, cells: &cells, holds: &[slides(&[0]), slides(&[2])], loads: &[], touches: &[] }, None, &mut |_| true);
+    let no = solve(&Task { solids: &solids, cells: &cells, holds: &[slides(&[0]), slides(&[2])], loads: &[], touches: &[], screws: &[], calm: CALM }, None, &mut |_| true);
     let Err(No::Loose { slides, turns, .. }) = no else { panic!() };
     assert!(slides[2].abs() > 0.99 && turns.iter().all(|t| t.abs() < 1e-6), "{slides:?} {turns:?}");
 }
@@ -211,7 +211,7 @@ fn two_materials() {
     let solids = [Solid { skin: made::moved(made::block([0.0; 3], [20.0, 10.0, 10.0]), turned), stuff: stuff(210000.0) }, Solid { skin: made::moved(made::block([20.0, 0.0, 0.0], [50.0, 10.0, 10.0]), turned), stuff: stuff(3000.0) }];
     let cells = [Cells::new(&solids[0].skin, 4.0), Cells::new(&solids[1].skin, 2.7)];
     let x = turned([1.0, 0.0, 0.0]);
-    let a = solve(&Task { solids: &solids, cells: &cells, holds: &[Hold { on: vec![Faces { body: 0, faces: vec![0] }], grip: Grip::All }], loads: &[Load::Push { on: vec![Faces { body: 1, faces: vec![1] }], force: x.map(|v| v * 1000.0) }], touches: &[Touch { a: 0, b: 1, faces: vec![1] }] }, None, &mut |_| true).map_err(|e| format!("{e:?}")).unwrap();
+    let a = solve(&Task { solids: &solids, cells: &cells, holds: &[Hold { on: vec![Faces { body: 0, faces: vec![0] }], grip: Grip::All }], loads: &[Load::Push { on: vec![Faces { body: 1, faces: vec![1] }], force: x.map(|v| v * 1000.0) }], touches: &[Touch::glued(0, 1, vec![1])], screws: &[], calm: CALM }, None, &mut |_| true).map_err(|e| format!("{e:?}")).unwrap();
     println!("  {} rounds", a.rounds);
     let u = a.at(1, turned([50.0, 5.0, 5.0]), x).0;
     see("end", (0..3).map(|c| u[c] * x[c]).sum(), 10.0 * 20.0 / 210000.0 + 10.0 * 30.0 / 3000.0, 0.001);

@@ -65,6 +65,7 @@ pub fn left(v: &mut V<'_>) -> El {
             s.kid(head(t, say!("Plastic"))).kid(select(t, "make-resin", None, Said::known(r.name), 32.0, |a, k| a.resin_menu(k))).kid(label(t, say!("The mould opens along")))
                 .kid(seg_words(t, "make-pull", vec![along(say!("Best"), None), along(Said::same("X"), Some(Vec3::X)), along(Said::same("Y"), Some(Vec3::Y)), along(Said::same("Z"), Some(Vec3::Z))]))
                 .maybe(p.verdict(Way::Mould).filter(|_| pull.is_none()).and_then(|v| v.facts.iter().find(|f| f.0 == "Opens along")).map(|f| little(t, say!("{} needs the fewest moving pieces.", f.1)).margin(6.0, 0.0, 0.0, 0.0)))
+                .kid(btn(t, Some("mould"), say!("Make the mould"), Look::Plain, act(|a| a.mould_it())).id("make mould").margin(12.0, 0.0, 0.0, 0.0))
         }
     };
     if !p.chosen() { s = s.kid(little(t, say!("{} is looked at first because of the material. Pick another way above.", Said::known(now.name()))).margin(12.0, 0.0, 0.0, 0.0)); }
@@ -167,8 +168,7 @@ pub fn over(v: &mut V<'_>, plate: &mut Plate) {
         let side = if w.seen_at(at).x + 260.0 > plate.room.right() - 90.0 { -44.0 } else { 44.0 };
         plate.marks(v, vec![Mark::Label { p: at, d: pt(side, -46.0), words: vec![Word::Say(say)], cut: false }]);
     } else if let (Some(s), Some(at), None) = (&p.read, a.at, a.grab) {
-        let r = plate.room;
-        plate.els.push(row().abs(Some(at.x - r.x + 16.0), Some(at.y - r.y + 14.0), None, None).h(24.0).pad(8.0, 0.0).round(R1).fill(t.main).through().kid(text(s.clone(), small().even()).ink(t.main_ink)));
+        plate.under_pointer(at, s.clone(), t);
     }
 }
 pub fn hint(a: &App) -> Said {

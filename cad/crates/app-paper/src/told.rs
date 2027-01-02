@@ -116,7 +116,37 @@ fn wall_of(all: &Solids, r: Found) -> Option<(usize, usize)> {
     match r { Found::Face(b, f) => of(b, f as u32), Found::Edge(b, e) => all.all[b].edges[e].faces.iter().find_map(|f| of(b, *f)), Found::Point(_) => None }
 }
 
+fn off() -> Said { say!("It is cut off in this view.") }
+fn apart() -> Said { say!("They lie in two planes of the cut, which are turned into one here. Only heights are true across them.") }
+
 impl Stand {
+    /// The part of something straight that is shown. What is cut off has no end one could measure to.
+    fn seen(&self, a: Vec2, b: Vec2) -> Result<(Vec2, Vec2), Said> {
+        // what borders on the face that stands alone ends where that does
+        if let Some(r) = &self.face && let Some(n) = (b - a).normalized().map(|d| d.perp() * (1e-5 * r.on.w().max(r.on.h()))) {
+            let l = [n, -n].into_iter().map(|n| r.clip(&Trace::line(a + n, b + n)).into_iter().map(|t| t.ends().map(|p| p - n)).collect::<Vec<_>>()).find(|l| !l.is_empty());
+            if let Some(l) = l { return Ok((l[0][0], l[l.len() - 1][1])); }
+        }
+        if !self.clipped() { return Ok((a, b)); }
+        if a.dist(b) < 1e-9 { return if self.shows(a) { Ok((a, b)) } else { Err(off()) }; }
+        let mut l = match self.strip { None => vec![Trace::line(a, b)], Some((d, lo, hi)) => crate::unfold::strip(&Trace::line(a, b), d, lo, hi) };
+        if let Some(c) = &self.crop { l = l.iter().flat_map(|t| c.clip(t)).collect(); }
+        let (Some(f), Some(z)) = (l.first(), l.last()) else { return Err(off()) };
+        Ok((f.ends()[0], z.ends()[1]))
+    }
+    /// A circle none of whose arcs is drawn may be pointed at from everywhere, but not where it is cut off.
+    fn full(&self, s: Shape) -> Result<Shape, Said> {
+        if !self.clipped() { return Ok(full(s)); }
+        let mid = |r: &Rim| self.shows(self.fold.back(r.c));
+        match s {
+            Shape::Round(mut l) => { l.retain(|r| !r.arcs.is_empty() || mid(r)); if l.is_empty() { Err(off()) } else { Ok(full(Shape::Round(l))) } }
+            s => Ok(s),
+        }
+    }
+    fn shown(&self, s: Shape) -> Result<Shape, Said> {
+        if !self.clipped() { return Ok(s); }
+        match s { Shape::Spots { mut at, dot } => { at.retain(|p| self.shows(self.fold.back(p.0))); if at.is_empty() { Err(off()) } else { Ok(Shape::Spots { at, dot }) } } s => Ok(s) }
+    }
     fn paper(&self, d: Vec2) -> Vec2 { self.fold.dir(d) }
     fn see(&self, p: Vec3) -> Vec2 { self.fold.on(self.look.at(p)) }
     /// A circle of the view on the paper, with those of its arcs that are drawn.
@@ -143,10 +173,32 @@ impl Sheet {
         let k = self.k();
         let all = all.at(s.lay);
         if s.lay == Lay::Apart && let [a, b] = q.what.refs()[..] && a.body != b.body { return Err(say!("These are two parts that are pulled apart here. Measure them in a view where they are together.")); }
-        let (shape, mut rows, value, tie) = self.told(all, s, marks, q)?;
+        let (shape, mut rows, value, tie) = if s.parts.is_empty() { self.told(all, s, marks, q)? } else { self.told_in(all, s, marks, q)? };
+        let shape = s.shown(shape)?;
         if let Some(c) = &q.changed && self.changes.last().is_some_and(|l| l.letter == *c) && let Some(r) = rows.first_mut() { r.insert(0, Bit::Change(c.clone())); }
         let words = Block::new(&rows, self.letters());
         Ok(Ready { id: q.id, view: q.view, shape, words, under: Block::default(), datum: Block::default(), tie, value, k })
+    }
+
+    /// The same in a section that is unfolded: in the plane that shows all of it.
+    fn told_in(&self, all: &Solids, s: &Stand, marks: &[Mark], q: &Size) -> Result<Told, Said> {
+        let mut why: Option<Said> = None;
+        for p in &s.parts {
+            match self.told(all, p, marks, q).and_then(|t| Ok((p.shown(t.0)?, t.1, t.2, t.3))) { Ok(t) => return Ok(t), Err(e) => if why.as_ref().is_none_or(|w| *w == off()) { why = Some(e); } }
+        }
+        // heights are the same in all planes
+        if let Measure::Distance { a, b, along } = &q.what && let Some((side, ..)) = s.parts.first().and_then(|p| p.strip) {
+            let d = side.perp();
+            let level = |p: &Stand, r: &Ref| -> Option<(End, f64)> { let x = all.spot(&p.look, r).ok()?; if let Spot::Line { a, b } | Spot::Axis { a, b, .. } = x && (b - a).dot(d).abs() > 1e-6 * a.dist(b) { return None; } self.end(p, marks, &x, d, None, None).ok() };
+            let held = |r: &Ref| s.parts.iter().find_map(|p| level(p, r));
+            let fits = match along { Along::Straight => true, Along::Across => d.x.abs() > 1.0 - 1e-9, Along::Up => d.y.abs() > 1.0 - 1e-9 };
+            if let (true, Some((ea, va)), Some((eb, vb))) = (fits, held(a), held(b)) && (vb - va).abs() * s.scale() > 1e-6 {
+                let v = (vb - va).abs();
+                return Ok((straight(s.paper(d), ea, eb), vec![number(q, 1, "", v, "", &self.style_of(q))], v, Tie::Shelf));
+            }
+            if why.as_ref().is_none_or(|w| *w == off()) && [a, b].iter().all(|r| s.parts.iter().any(|p| all.spot(&p.look, r).is_ok())) { why = Some(apart()); }
+        }
+        Err(why.unwrap_or_else(off))
     }
 
     pub(crate) fn told(&self, all: &Solids, s: &Stand, marks: &[Mark], q: &Size) -> Result<Told, Said> {
@@ -161,8 +213,8 @@ impl Sheet {
             Measure::Coordinate { of, zero, along } => {
                 let along = if *along == Along::Straight { Along::Across } else { *along };
                 let d = if along == Along::Up { Vec2::new(0.0, 1.0) } else { Vec2::new(1.0, 0.0) };
-                let (e, x) = self.end(s, marks, &all.spot(l, of)?, d, None, None);
-                let (_, x0) = self.end(s, marks, &all.spot(l, zero)?, d, None, None);
+                let (e, x) = self.end(s, marks, &all.spot(l, of)?, d, None, None)?;
+                let (_, x0) = self.end(s, marks, &all.spot(l, zero)?, d, None, None)?;
                 (Shape::Row { d: s.paper(d), end: e }, vec![number(q, 1, if x < x0 - 1e-9 { "−" } else { "" }, (x - x0).abs(), "")], x - x0, Tie::Shelf)
             }
             Measure::Diameter { of } => {
@@ -177,15 +229,15 @@ impl Sheet {
                         let d = l.at(axis).perp().normalized().unwrap_or(Vec2::new(1.0, 0.0));
                         let spot = all.spot_of(l, f)?;
                         let (p, z) = match spot { Spot::Axis { a, b, .. } => (a, b), _ => { let c = l.at(o); (c, c) } };
-                        let side = |x: f64| self.end(s, marks, &Spot::Line { a: p + d * x, b: z + d * x }, d, None, None).0;
-                        straight(s.paper(d), side(-r), side(r))
+                        let side = |x: f64| self.end(s, marks, &Spot::Line { a: p + d * x, b: z + d * x }, d, None, None).map(|e| e.0);
+                        straight(s.paper(d), side(-r)?, side(r)?)
                     } else { return Err(say!("It is seen at an angle here, so that it has no true size in this view.")) };
-                (full(shape), rows, 2.0 * r, Tie::Shelf)
+                (s.full(shape)?, rows, 2.0 * r, Tie::Shelf)
             }
             Measure::Radius { of } => {
                 let f = find(of)?;
                 let Some((o, axis, r)) = all.round(f) else { return Err(say!("It has no radius of its own.")) };
-                if axis == Vec3::ZERO { return Ok((full(Shape::Round(vec![s.rim(l.at(o), r)])), vec![number(q, 1, "SR", r, "")], r, Tie::Shelf)); }
+                if axis == Vec3::ZERO { return Ok((s.full(Shape::Round(vec![s.rim(l.at(o), r)]))?, vec![number(q, 1, "SR", r, "")], r, Tie::Shelf)); }
                 let twins = if q.all { self.twins(all, f, true) } else { vec![] };
                 let mut rims = vec![];
                 let mut take = |f: Found| if let Some((o, axis, r)) = all.round(f) {
@@ -256,7 +308,7 @@ impl Sheet {
                 } else if across(h.axis) {
                     Shape::Spots { at: order.map(|j| (s.see(f.holes[j].o), s.paper(l.at(h.axis)))).collect(), dot: false }
                 } else { return Err(say!("The hole is seen at an angle here.")) };
-                (full(shape), rows, value, Tie::Shelf)
+                (s.full(shape)?, rows, value, Tie::Shelf)
             }
             Measure::Circle { of } | Measure::Turn { of } => {
                 let ring = hole_of(all, find(of)?).and_then(|(b, h)| all.features(b).rings.iter().find(|r| r.holes.contains(&h)).map(|r| (b, r)));
@@ -268,7 +320,10 @@ impl Sheet {
                 if matches!(q.what, Measure::Circle { .. }) {
                     // between the holes, where the line of the circle is free
                     let n = ring.holes.len() as f64;
-                    let arcs = ring.holes.iter().map(|h| (-turn(*h) + TAU / n * 0.32, TAU / n * 0.36)).collect();
+                    let free = ring.holes.iter().map(|h| (-turn(*h) + TAU / n * 0.32, TAU / n * 0.36));
+                    // and where it is not cut off
+                    let arcs: Vec<(f64, f64)> = if s.clipped() { free.flat_map(|(from, sweep)| s.lay(&Trace::Arc { c, r: ring.r, from: -from - sweep, sweep })).filter_map(|t| if let Trace::Arc { from, sweep, .. } = t { Some(if sweep < 0.0 { (from + sweep, -sweep) } else { (from, sweep) }) } else { None }).collect() } else { free.collect() };
+                    if arcs.is_empty() { return Err(off()); }
                     let rim = Rim { c: s.fold.on(c), r: ring.r * s.scale(), arcs };
                     (Shape::Round(vec![rim]), vec![number(q, 1, "⌀", 2.0 * ring.r, "")], 2.0 * ring.r, Tie::Shelf)
                 } else {
@@ -313,7 +368,7 @@ impl Sheet {
     }
 
     /// One end of a straight size along `d`, on the paper and in the view. `other` is where the other end is.
-    fn end(&self, s: &Stand, marks: &[Mark], spot: &Spot, d: Vec2, other: Option<f64>, rim: Option<f64>) -> (End, f64) {
+    fn end(&self, s: &Stand, marks: &[Mark], spot: &Spot, d: Vec2, other: Option<f64>, rim: Option<f64>) -> Result<(End, f64), Said> {
         let k = self.k();
         let (pts, middle) = match *spot {
             Spot::Point(p) => (vec![p], false),
@@ -325,12 +380,14 @@ impl Sheet {
         let x: Vec<f64> = pts.iter().map(|p| p.dot(d)).collect();
         let pts = if pts.len() == 2 && (x[0] - x[1]).abs() > 1e-6 * (1.0 + x[0].abs()) { let far = |i: usize| other.map_or(x[i], |o| (x[i] - o).abs()); vec![if far(0) <= far(1) { pts[0] } else { pts[1] }] } else { pts };
         let value = pts[0].dot(d);
+        // what is left of it after everything that is cut off
+        let pts = match pts[..] { [a, b] => { let (a, b) = s.seen(a, b)?; vec![a, b] } [a] => vec![s.seen(a, a)?.0], _ => pts };
         let (dp, on): (Vec2, Vec<Vec2>) = (s.paper(d), pts.iter().map(|p| s.fold.on(*p)).collect());
         let n = dp.perp();
         let (lo, hi) = on.iter().map(|p| p.dot(n)).fold((f64::INFINITY, f64::NEG_INFINITY), |a, x| (a.0.min(x), a.1.max(x)));
         let at = on[0].dot(dp);
         let gap = if middle { [(-1.0, lo), (1.0, hi)].map(|(w, y)| { let r = reach(marks, dp * at + n * y, n * w); if r > 0.0 { r + k } else { 2.0 * k } }) } else { [k; 2] };
-        (End { x: at, lo, hi, gap }, value)
+        Ok((End { x: at, lo, hi, gap }, value))
     }
 
     fn distance(&self, all: &Solids, s: &Stand, marks: &[Mark], a: &Ref, b: &Ref, along: Along) -> Result<(Shape, f64), Said> {
@@ -353,7 +410,7 @@ impl Sheet {
         let (xa, xb) = (mid(&sa).dot(d), mid(&sb).dot(d));
         let away = if xb >= xa { 1.0 } else { -1.0 };
         let rim = |r: &Ref, way: f64| (r.part == Part::Rim).then_some(way);
-        let ((ea, va), (eb, vb)) = (self.end(s, marks, &sa, d, Some(xb), rim(a, -away)), self.end(s, marks, &sb, d, Some(xa), rim(b, away)));
+        let ((ea, va), (eb, vb)) = (self.end(s, marks, &sa, d, Some(xb), rim(a, -away))?, self.end(s, marks, &sb, d, Some(xa), rim(b, away))?);
         let v = (vb - va).abs();
         if v * s.scale() < 1e-6 { return Err(say!("Both lie in one line here, so that there is nothing to measure.")); }
         Ok((straight(s.paper(d), ea, eb), v))
@@ -372,7 +429,7 @@ impl Sheet {
             let reach = (h[0].min(h[1]), h[0].max(h[1]));
             return Ok((Shape::Angle { c: s.see(tip), from: d.y.atan2(d.x) - half, sweep: 2.0 * half, reach: [reach; 2] }, 2.0 * half.to_degrees()));
         }
-        let line = |f: Found| match all.spot_of(l, f)? { Spot::Line { a, b } | Spot::Axis { a, b, .. } => Ok((a, b)), _ => Err(say!("An angle needs two straight things.")) };
+        let line = |f: Found| match all.spot_of(l, f)? { Spot::Line { a, b } | Spot::Axis { a, b, .. } => s.seen(a, b), _ => Err(say!("An angle needs two straight things.")) };
         let ((p, q), (u, v)) = (line(a)?, line(b)?);
         let (e, f) = ((q - p).normalized().unwrap_or_default(), (v - u).normalized().unwrap_or_default());
         let k = e.cross(f);

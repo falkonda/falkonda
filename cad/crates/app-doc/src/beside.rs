@@ -100,7 +100,7 @@ mod tests {
     use crate::names::{Edge, Face, Side};
     use crate::steps::{On, Simple, Sketch, Source};
 
-    fn wall(n: u32) -> Face { Face { step: 1, side: Side::Wall(n), copy: 0, near: [n as f64, 0.0, 0.0] } }
+    fn wall(n: u32) -> Face { Face { step: 1, side: Side::Wall(n), copy: 0, comp: 0, near: [n as f64, 0.0, 0.0] } }
     fn cover(of: u32) -> (Part, Beside) {
         let mut b = Beside { of, asm: 3, own: 2, comp: 1, ..Default::default() };
         b.set_at(&Place::shift(1.0, 2.0, 0.1 + 0.2));

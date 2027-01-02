@@ -7,7 +7,7 @@ use crate::kit::*;
 use crate::num::{How, N, param};
 use crate::sight::Goal;
 use crate::theme::*;
-use crate::work::{Sel, Work, swatch_of};
+use crate::work::{Sel, Work, dot_of};
 use app_doc::steps::{Does, Fit, On};
 use app_doc::{At, Step};
 use app_engine::Is;
@@ -29,10 +29,12 @@ pub fn panel(v: &mut V<'_>) -> El {
     if let Some(p) = a.page() { return if p.script { super::script::films(v, w) } else { super::picture::left(v) }; }
     if a.paper().is_some() { return super::paper::left(v); }
     if a.test().is_some() { return super::trial::left(v); }
+    if a.cloths().is_some() { return super::cloth::left(v); }
     if a.makes().is_some() { return super::make::left(v); }
     if a.prints().is_some() { return super::print::left(v); }
     if a.mills().is_some() { return super::mill::left(v); }
     if a.nests().is_some() { return super::nest::left(v); }
+    if a.differs().is_some() { return super::differ::left(v); }
     if let Some(q) = &w.asm { return crate::asm::left::panel(v, q); }
     if a.script { return super::script::panel(v, w); }
     let mut e = col().id("left").scroll().pads(0.0, 0.0, 16.0, 0.0);
@@ -62,7 +64,7 @@ pub fn naming(v: &V<'_>) -> El {
     let t = v.t;
     let Some(n) = &v.a.naming else { return row() };
     field(Field { text: n.first.clone(), hint: Said::default(), ty: body(), color: t.ink, hint_color: t.ink3, mark: t.blue_soft, put: Put::Start, change: Some(Rc::new(|s| act(move |a| { if let Some(n) = &mut a.naming { n.now = s.clone(); } a.still = true; }))), enter: Some(Rc::new(|s| act(move |a| a.named_by_enter(s.clone())))), leave: Some(Rc::new(|s| act(move |a| { let new = a.naming.as_ref().is_some_and(|n| n.what == Named::Project(None)); a.named(!new, Some(s.clone())); }))), cancel: Some(act(|a| a.named(false, None))) })
-        .id("naming").h(26.0).pad(7.0, 0.0).round(R1).fill(t.field).ring(1.5, t.blue).grow(1.0)
+        .id("naming").named(say!("Name")).h(26.0).pad(7.0, 0.0).round(R1).fill(t.field).ring(1.5, t.blue).grow(1.0)
 }
 
 fn steps(v: &mut V<'_>, w: &Work) -> El {
@@ -112,6 +114,7 @@ fn main_numbers(v: &V<'_>, w: &Work, s: &Step, ink: Color) -> Vec<El> {
         }
         Does::Sketch(_) => s.sketch().and_then(|k| about::main_size(w, k)).map(|c| show(N::Doc(At::Step(s.id, app_doc::Key("size", c.number()))), None)).into_iter().collect(),
         Does::Case(_) => w.fit_of(s.id).map(|(_, f)| { let q = f.size(); text(format!("{} × {} × {}", fmt(q[0], 1), fmt(q[1], 1), fmt(q[2], 1)), mid().even()).ink(if ink == v.t.ink { v.t.ink3 } else { ink }) }).into_iter().collect(),
+        Does::Mould(_) => w.mould_of(s.id).map(|m| text(say!("{} piece|{} pieces", 2 + m.slides.len()), mid()).ink(if ink == v.t.ink { v.t.ink3 } else { ink })).into_iter().collect(),
         // a surface mostly lies right on its faces
         Does::Sheet(q) if q.d.0 == "0" => vec![],
         _ => s.main().map(|k| show(N::Doc(At::Step(s.id, k)), None)).into_iter().collect(),
@@ -131,13 +134,14 @@ fn step_row(v: &mut V<'_>, w: &Work, s: &Step, i: usize, on: bool, from: bool, o
     let later = i >= w.part.now || w.tool.as_ref().and_then(|t| t.step).or(w.sketch.as_ref().map(|s| s.step)).or(w.form.as_ref().map(|s| s.step)).or(w.film.as_ref().and_then(|f| f.step())).and_then(|o| w.part.index(o)).is_some_and(|o| i > o);
     let begun = w.unfilled() == Some(id);
     let bad = matches!(is, Some(Is::Fails(_))) && !later && !begun;
+    let gone = w.built.as_ref().and_then(|b| b.left_out(id)).filter(|_| !later && !begun).map(|k| w.part.step(k).map_or("", |s| &s.name));
     let waits = matches!(is, Some(Is::Waits(_))) && !later && !begun;
     let ink = if bad { t.red } else if s.off || waits { t.ink3 } else if on || open { t.blue_ink } else { t.ink };
     let name = if matches!(a.naming.as_ref().map(|n| &n.what), Some(Named::Step(k)) if *k == id) { naming(v) } else { let e = text(s.name.clone(), if on || open || bad { bold() } else { body() }).ink(ink).grow(1.0); if s.off { e.strike() } else { e } };
     let mut e = row().id(("step", id)).min_h(ROW).pads(0.0, 5.0, 0.0, 8.0).gap(7.0).round(R2).cursor(Cursor::Hand)
         .kid(row().size(22.0, 22.0).justify(Put::Center).kid(icon(s.icon(), 19.0).ink(if s.off || waits { t.ink3 } else { t.ink2 }))).kid(name);
     if bad { e = e.kid(icon("stop", 16.0).ink(t.red)); }
-    if waits { e = e.kid(icon("wait", 16.0).ink(t.ink3).tip(match is { Some(Is::Waits(k)) => say!("Waits for {}", w.part.step(*k).map_or(say!("a step that is gone"), |s| Said::name(s.name.clone()))), _ => Said::default() }, "", "")); }
+    if let Some(k) = gone { e = e.kid(icon("eyeoff", 16.0).ink(t.ink3).tip(say!("Left out with {k}"), "", say!("It stands on it, and that is switched off"))); } else if waits { e = e.kid(icon("wait", 16.0).ink(t.ink3).tip(match is { Some(Is::Waits(k)) => say!("Waits for {}", w.part.step(*k).map_or(say!("a step that is gone"), |s| Said::name(s.name.clone()))), _ => Said::default() }, "", "")); }
     if s.off { e = e.kid(icon("eyeoff", 16.0).ink(t.ink3)); }
     if !s.note.is_empty() { e = e.kid(icon("note", 16.0).ink(t.ink3).tip(s.note.clone(), "", "")); }
     e = e.kids(main_numbers(v, w, s, if s.off || waits { t.ink3 } else { t.ink }));
@@ -200,7 +204,7 @@ fn bodies(v: &mut V<'_>, w: &Work) -> El {
         let on = w.sel.iter().any(|p| matches!(p.what, Sel::Body(q) if q == b));
         let lit = on || from.contains(&b);
         let name = if matches!(a.naming.as_ref().map(|n| &n.what), Some(Named::Body(k)) if *k == b) { naming(v) } else { line(w.body_name(b), if lit { bold() } else { body() }, if lit { t.blue_ink } else if l.hide { t.ink3 } else { t.ink }).grow(1.0) };
-        let r = row().id(("body", b)).min_h(ROW).pads(0.0, 5.0, 0.0, 8.0).gap(9.0).round(R2).cursor(Cursor::Hand).kid(row().size(22.0, 22.0).justify(Put::Center).kid(row().size(13.0, 13.0).round(6.5).fill(swatch_of(&w.part, b)).rim(1.0, app_ui::geom::rgba(0, 0, 0, 0.22)))).kid(name)
+        let r = row().id(("body", b)).min_h(ROW).pads(0.0, 5.0, 0.0, 8.0).gap(9.0).round(R2).cursor(Cursor::Hand).kid(row().size(22.0, 22.0).justify(Put::Center).kid(row().size(13.0, 13.0).round(6.5).fill(dot_of(w, b)).rim(1.0, app_ui::geom::rgba(0, 0, 0, 0.22)))).kid(name)
             .kid(ib_small(t, if l.hide { "eyeoff" } else { "eye" }, false, act(move |a| a.show_body(b))).tip(if l.hide { say!("Show") } else { say!("Hide") }, "V", ""))
             .click(act(move |a| { a.pick(Sel::Body(b), false); a.find_on_stage(Goal::Body(b)); })).double(act(move |a| { a.pick(Sel::Body(b), false); a.rename(Named::Body(b)); })).menu(act(move |a| a.body_menu(b)));
         e = e.kid(if on { r.fill(t.blue_soft) } else if lit { r.ring(1.5, t.blue_line).hover(t.hover) } else { r.hover(t.hover) });
@@ -219,7 +223,7 @@ fn params(v: &mut V<'_>, w: &Work) -> El {
         let bad = w.vals.bad.contains_key(&p.id);
         let (n1, n2) = (n.clone(), n.clone());
         let r = row().id(("param", &p.id)).min_h(ROW).pads(0.0, 5.0, 0.0, 8.0).gap(9.0).round(R2).hover(t.hover).kid(name).maybe(bad.then(|| icon("stop", 16.0).ink(t.red).tip(say!("This sum cannot be worked out. It counts as 0 until then."), "", ""))).kid(a.num(N::Doc(at), "param", How::Plain))
-            .double(act(move |a| a.rename(Named::Param(n1.clone())))).menu(act(move |a| a.param_menu(&n2)));
+            .double(act(move |a| a.rename(Named::Param(n1.clone())))).menu(act(move |a| a.param_menu(&n2))).keys();
         e = e.kid(r.tip(if users == 0 { say!("No step uses it yet") } else { say!("Used by {n} step|Used by {n} steps", n = users) }, "", if p.note.is_empty() { String::new() } else { p.note.clone() }));
     }
     e
@@ -294,6 +298,7 @@ impl App {
         l.push(if is_now && i < w.part.steps.len() { entry(Some("history"), say!("Go to the end"), act(|a| a.go_to_step(usize::MAX, true))) } else { entry(Some("history"), say!("Go back to here"), act(move |a| a.go_to_step(i, true))).off(i >= w.part.steps.len()) });
         l.push(divider());
         l.push(entry(Some(if s.off { "eye" } else { "eyeoff" }), if s.off { say!("Switch on") } else { say!("Switch off") }, act(move |a| a.switch_step(id))).key("V"));
+        if !w.part.switched(id) { l.push(entry(Some("table"), say!("Only in some sizes"), act(move |a| a.step_by_row(id))).hint(say!("Variants"))); }
         l.push(entry(Some("trash"), say!("Delete"), act(|a| a.delete_picked())).key("Del"));
         self.open_here(l);
     }

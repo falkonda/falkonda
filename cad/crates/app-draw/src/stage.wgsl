@@ -95,10 +95,10 @@ fn corners_dark(at: vec4f) -> f32 {
   }
   return s / w;
 }
-// calm steel blue, pale, orange, deep red: readable without colour too
+// from deep blue over pale to burnt orange: a fifth of it is told apart by every eye (test in theme.rs)
 fn ramp(v: f32) -> vec3f {
   let t = clamp(v, 0.0, 1.0);
-  let a = vec3f(0.10, 0.20, 0.42); let b = vec3f(0.22, 0.50, 0.72); let c = vec3f(0.86, 0.89, 0.82); let d = vec3f(0.96, 0.62, 0.22); let e = vec3f(0.72, 0.10, 0.10);
+  let a = vec3f(0.05, 0.10, 0.42); let b = vec3f(0.14, 0.42, 0.74); let c = vec3f(0.82, 0.89, 0.86); let d = vec3f(0.97, 0.70, 0.25); let e = vec3f(0.72, 0.26, 0.02);
   if (t < 0.25) { return mix(a, b, t / 0.25); }
   if (t < 0.5) { return mix(b, c, (t - 0.25) / 0.25); }
   if (t < 0.75) { return mix(c, d, (t - 0.5) / 0.25); }

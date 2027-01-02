@@ -54,10 +54,22 @@ pub fn drawing(a: &mut App, then: impl FnOnce(&mut App, PathBuf) + Send + 'stati
     ask(a, Ask { title: say!("Choose a drawing"), name: None, kinds: vec![(say!("Drawings"), ["dxf", "dwg", "svg"].map(String::from).to_vec())], folder: (!folder.is_empty()).then(|| folder.into()) }, then);
 }
 
+/// Asks for the rules of a company.
+pub fn rules(a: &mut App, then: impl FnOnce(&mut App, PathBuf) + Send + 'static) {
+    let folder = a.set.folder.clone();
+    ask(a, Ask { title: say!("Choose the rules of a company"), name: None, kinds: vec![(say!("Rules of a company"), vec!["rules".into()])], folder: (!folder.is_empty()).then(|| folder.into()) }, then);
+}
+
 /// Asks for a picture to draw over.
 pub fn base(a: &mut App, then: impl FnOnce(&mut App, PathBuf) + Send + 'static) {
     let folder = a.set.folder.clone();
     ask(a, Ask { title: say!("Choose a picture"), name: None, kinds: vec![(say!("Pictures"), crate::base::ENDS.map(String::from).to_vec())], folder: (!folder.is_empty()).then(|| folder.into()) }, then);
+}
+
+/// Asks for a bend table.
+pub fn chart(a: &mut App, then: impl FnOnce(&mut App, PathBuf) + Send + 'static) {
+    let folder = a.set.folder.clone();
+    ask(a, Ask { title: say!("Choose a bend table"), name: None, kinds: vec![(say!("Tables"), ["csv", "txt", "tsv"].map(String::from).to_vec())], folder: (!folder.is_empty()).then(|| folder.into()) }, then);
 }
 
 /// Asks for a film or a picture that becomes a scene.
@@ -75,6 +87,12 @@ pub fn voice(a: &mut App, then: impl FnOnce(&mut App, PathBuf) + Send + 'static)
 pub fn logo(a: &mut App, then: impl FnOnce(&mut App, PathBuf) + Send + 'static) {
     let folder = a.set.folder.clone();
     ask(a, Ask { title: say!("Choose the logo"), name: None, kinds: vec![(say!("Pictures and drawings"), crate::base::ENDS.iter().chain(&app_bring::Kind::ENDS).map(|e| e.to_string()).collect())], folder: (!folder.is_empty()).then(|| folder.into()) }, then);
+}
+
+/// Asks for a table of sizes.
+pub fn sizes(a: &mut App, then: impl FnOnce(&mut App, PathBuf) + Send + 'static) {
+    let folder = a.set.folder.clone();
+    ask(a, Ask { title: say!("Choose the table"), name: None, kinds: vec![(say!("Tables"), ["csv", "tsv", "txt"].map(String::from).to_vec())], folder: (!folder.is_empty()).then(|| folder.into()) }, then);
 }
 
 /// Asks for music.
@@ -105,7 +123,13 @@ impl App {
         let s = |l: &[&str]| l.iter().map(|x| (*x).to_string()).collect::<Vec<_>>();
         let folder = self.set.folder.clone();
         let boards = (!self.has_parts()).then(|| vec![(say!("Circuit boards"), guests.clone())]);
-        ask(self, Ask { title: say!("Open"), name: None, kinds: boards.unwrap_or_else(|| vec![(say!("Everything it can open"), [s(&[END, "f3d", "f3z", "sldprt", "sldasm", "fcstd", "igs", "iges", "dwg", "3dm", "x_t", "x_b", "sat", "sab", "step", "stp", "p21", "dxf", "svg", "stl", "3mf", "obj", "ply", "png", "jpg", "jpeg", app_board::END]), guests].concat()), (say!("Projects"), s(&[END])), (say!("Circuit boards of KiCad"), s(&[app_board::END])), (say!("Fusion 360"), s(&["f3d", "f3z"])), (say!("SolidWorks"), s(&["sldprt", "sldasm"])), ("STEP".into(), s(&["step", "stp", "p21"])), (Said::same("FreeCAD"), s(&["fcstd"])), ("IGES".into(), s(&["igs", "iges"])), (Said::same("Rhino, Parasolid, ACIS"), s(&["3dm", "x_t", "x_b", "xmt_txt", "xmt_bin", "sat", "sab"])), (say!("Meshes"), s(&app_mesh::Kind::ENDS)), (say!("Drawings"), s(&["dxf", "dwg", "svg"]))]), folder: (!folder.is_empty()).then(|| folder.into()) }, |a, p| a.open_path(p));
+        ask(self, Ask { title: say!("Open"), name: None, kinds: boards.unwrap_or_else(|| vec![(say!("Everything it can open"), [s(&[END, "f3d", "f3z", "sldprt", "sldasm", "fcstd", "igs", "iges", "dwg", "3dm", "x_t", "x_b", "sat", "sab", "step", "stp", "p21", "dxf", "svg", "stl", "3mf", "obj", "ply", "dae", "urdf", "sdf", "xml", "png", "jpg", "jpeg", app_board::END]), guests].concat()), (say!("Projects"), s(&[END])), (say!("Circuit boards of KiCad"), s(&[app_board::END])), (say!("Fusion 360"), s(&["f3d", "f3z"])), (say!("SolidWorks"), s(&["sldprt", "sldasm"])), (Said::same("STEP"), s(&["step", "stp", "p21"])), (say!("Robots"), s(&crate::robots::ENDS[..5])), (Said::same("FreeCAD"), s(&["fcstd"])), ("IGES".into(), s(&["igs", "iges"])), (Said::same("Rhino, Parasolid, ACIS"), s(&["3dm", "x_t", "x_b", "xmt_txt", "xmt_bin", "sat", "sab"])), (say!("Meshes"), s(&app_mesh::Kind::ENDS)), (say!("Drawings"), s(&["dxf", "dwg", "svg"]))]), folder: (!folder.is_empty()).then(|| folder.into()) }, |a, p| a.open_path(p));
+    }
+    /// Asks for another version of what is open, or for what somebody made of it.
+    pub fn ask_version(&mut self, then: impl FnOnce(&mut App, PathBuf) + Send + 'static) {
+        let s = |l: &[&str]| l.iter().map(|x| (*x).to_string()).collect::<Vec<_>>();
+        let folder = self.file.path.as_ref().and_then(|p| p.parent().map(Path::to_path_buf)).or_else(|| (!self.set.folder.is_empty()).then(|| self.set.folder.clone().into()));
+        ask(self, Ask { title: say!("Compare with"), name: None, kinds: vec![(say!("Parts and assemblies"), s(&[END, "step", "stp", "p21", "f3d", "f3z", "sldprt", "sldasm"])), (say!("Projects"), s(&[END])), ("STEP".into(), s(&["step", "stp", "p21"]))], folder }, then);
     }
     /// Asks for a circuit board and makes a case around it.
     pub fn board_dialog(&mut self) { self.ask_board(|a, p| a.bring_board(p)); }

@@ -24,7 +24,7 @@ const WIND: u32 = 1;
 /// The feature a hexagon has, and those of the pieces after the first.
 const SIX: u32 = 1;
 const JOIN: u32 = 2;
-const MORE: u32 = 3;
+pub(super) const MORE: u32 = 3;
 /// A quarter turn of an arc.
 const QUARTER: f64 = 0.414_213_562_373_095_03;
 /// The bevel of a hexagon leans by 30 degrees.
@@ -148,11 +148,11 @@ pub fn balls(d: f64, w: f64) -> (f64, u32, f64) {
     (ball, (0.6 * PI / (ball / mid).asin()).round().max(5.0) as u32, mid)
 }
 /// How its corners are rounded.
-fn corner(d: f64, w: f64) -> f64 { let x = (w - d) / 2.0; if x < 4.6 { 0.15 } else if x < 9.0 { 0.3 } else if x < 12.0 { 0.6 } else if x < 17.0 { 1.0 } else { 1.1 } }
+pub(super) fn corner(d: f64, w: f64) -> f64 { let x = (w - d) / 2.0; if x < 4.6 { 0.15 } else if x < 9.0 { 0.3 } else if x < 12.0 { 0.6 } else if x < 17.0 { 1.0 } else { 1.1 } }
 
 impl Run<'_> {
     /// Something turned about the axis of `f`, from half of its section.
-    fn turned(&mut self, s: &Step, copy: u32, f: &Frame, row: &Row) -> Do<Made> {
+    pub(super) fn turned(&mut self, s: &Step, copy: u32, f: &Frame, row: &Row) -> Do<Made> {
         let (o, axis) = (f.origin(), f.z());
         // sewn together where a hole is too, so that the same threads can be cut
         let x = axis.any_perp().unwrap_or(f.x());
@@ -163,7 +163,7 @@ impl Run<'_> {
         self.know(n, Knows::Turn { frame: side, lines, caps, o, axis });
         self.one(q.mix(Mix::new("turn").frame(&side).vec(o).vec(axis).num(TAU).int(n)).done(), n, |cx| Occt.revolve(cx, &q.profile(side), o, axis, TAU))
     }
-    fn cut_by(&mut self, s: &Step, body: Made, tool: Made, op: BoolOp) -> Do<Made> {
+    pub(super) fn cut_by(&mut self, s: &Step, body: Made, tool: Made, op: BoolOp) -> Do<Made> {
         let n = self.eng.own(s.id, JOIN);
         self.one(Mix::new(if op == BoolOp::Difference { "less" } else { "both" }).key(body.key).key(tool.key).int(n).done(), n, |cx| {
             let mut l = Occt.boolean(cx, op, &[&body.body], &[&tool.body])?;
@@ -300,6 +300,7 @@ impl Run<'_> {
                     all.push(self.turned(s, MORE, &f, &vec![(1, r + c, b, QUARTER), (2, r, b - c, 0.0), (3, r, c, QUARTER), (4, r + c, 0.0, 0.0), (5, inside, 0.0, 0.0), (6, inside, b, 0.0)])?);
                 }
             }
+            Make::Angular { .. } | Make::Roller { .. } | Make::Taper { .. } | Make::Thrust { .. } => all = self.rolls(s, &f, make, n.rolling().map_or(0.35, |r| r.e))?,
             Make::Linear { d, w, l } => {
                 let (r, o, c) = (d / 2.0, w / 2.0, 0.03 * w);
                 let wall = r + 0.62 * (o - r);

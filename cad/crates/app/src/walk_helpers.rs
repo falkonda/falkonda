@@ -14,7 +14,7 @@ impl Desk {
     fn has_words(&self, words: &str) -> bool { self.s.f.ui.tree.n.iter().any(|e| if let app_ui::el::Kind::Text(q) = &e.kind { q.spans.iter().map(|s| s.text.as_str()).collect::<String>().contains(words) } else { false }) }
     fn wrong(&self) -> Vec<String> { self.app().work().unwrap().built.as_ref().unwrap().steps.iter().filter_map(|s| if let app_engine::Is::Fails(f) = &s.is { Some(f.why.english().to_string()) } else { None }).collect() }
     /// Circles of ⌀4 on the top of the block, in a sketch that is finished.
-    fn dotted(&mut self, l: &[(f64, f64)]) {
+    pub fn dotted(&mut self, l: &[(f64, f64)]) {
         self.go("key Shift S").hit(0.0, 0.0, TOP).go("key C");
         for (i, p) in l.iter().enumerate() { self.click(p.0, p.1); if i == 0 { self.go("type 4; key Enter"); } else { self.go("type 4; key Enter"); } }
         self.go("key Esc; key Esc; key Enter");

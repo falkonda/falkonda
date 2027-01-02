@@ -108,7 +108,7 @@ impl Run<'_> {
             let was = lies[all[0]].from.first().copied().unwrap_or(0);
             let (step, copy) = self.eng.name(was);
             let side = |f: usize| self.knows.get(&was).map_or(app_doc::Side::Piece(0), |k| k.side(&lies[f]));
-            let base = mark(&[&Face { step, side: all.iter().map(|f| side(*f)).min().unwrap_or(app_doc::Side::Piece(0)), copy, near: [0.0; 3] }]);
+            let base = mark(&[&Face { step, side: all.iter().map(|f| side(*f)).min().unwrap_or(app_doc::Side::Piece(0)), copy, comp: 0, near: [0.0; 3] }]);
             // which lines are around it, on which side, and whether it reaches the border the face had
             let mut told: Vec<(bool, Vec<(u32, bool, bool)>, [f64; 3], usize)> = all.iter().map(|&f| {
                 let mut l: Vec<_> = lines.iter().flat_map(|b| b.sides.iter().filter(|x| x.0 == f).map(|x| {

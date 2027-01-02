@@ -61,8 +61,9 @@ fn the_cut_list_and_other_pages_make_room_for_each_other() {
     // a small one in thin tube, as every page works on the whole of it
     d.s.f.app.alter(|p| { for (n, v) in [("width", "120"), ("depth", "100"), ("height", "60")] { p.set_text(&app_doc::At::Param(n.into()), v).unwrap(); } let id = p.steps.iter().find(|s| matches!(s.does, Does::Frame(_))).unwrap().id; if let Does::Frame(f) = &mut p.step_mut(id).unwrap().does { f.size = "20 × 20 × 2".into(); } });
     d.go("key Enter; wait 1000");
-    let pages: [(&str, fn(&mut crate::app::App), fn(&crate::app::App) -> bool); 6] = [
+    let pages: [(&str, fn(&mut crate::app::App), fn(&crate::app::App) -> bool); 7] = [
         ("print", |a| a.open_print(), |a| a.prints().is_some()), ("mill", |a| a.open_mill(), |a| a.mills().is_some()), ("make", |a| a.open_make(), |a| a.makes().is_some()),
+        ("flatten", |a| a.open_cloth(), |a| a.cloths().is_some()),
         ("paper", |a| a.open_paper(), |a| a.paper().is_some()), ("trial", |a| a.open_trial(None), |a| a.test().is_some()),
         ("form", |a| a.new_form(app_doc::steps::On::Top, kern_math::Vec3::ZERO), |a| a.shaping().is_some()),
     ];

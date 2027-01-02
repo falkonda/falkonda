@@ -341,7 +341,7 @@ impl Work {
         let (mx, my) = (if n > 0 { 80f64 } else { 30.0 }.min(w * 0.2), if n > 0 { 62f64 } else { 30.0 }.min(h * 0.2));
         let pad = if n > 0 { 1.34f64 } else { 1.12 }.max((x * w / (w - 2.0 * mx)).max(y * h / (h - 2.0 * my)) / x.max(y).max(1e-12));
         let (yaw, pitch) = from.facing(f.z());
-        Cam { yaw, pitch, fov: app_stage::cam::FLAT, ..from }.fit(near, w, h, [0.0; 4], pad)
+        Cam { yaw, pitch, fov: app_stage::cam::FLAT, roll: 0.0, ..from }.fit(near, w, h, [0.0; 4], pad)
     }
 }
 

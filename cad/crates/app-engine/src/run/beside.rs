@@ -32,7 +32,7 @@ impl Run<'_> {
         let all = match was {
             Some(l) => l,
             None => {
-                let part = q.row.and_then(|r| of.row(r));
+                let part = q.row.and_then(|r| of.row_no(r));
                 let how = Order { cancel: self.how.cancel.clone(), ..Order::default() };
                 let l = Arc::new(Run::new(self.eng, part.as_ref().unwrap_or(&of), &how).all().ok_or(Stop::Cancelled)?.bodies);
                 if let Ok(mut k) = self.eng.besides.lock() && known(&k).is_none() { k.push((Arc::downgrade(&of), q.row, l.clone())); }

@@ -17,6 +17,8 @@ pub fn press(d: &mut Desk, words: &str) {
 
 fn new(d: &mut Desk) { d.go("home; click New project; key Enter"); }
 fn block(d: &mut Desk) { new(d); d.tool("block").go("type 12; key Tab; type 60; key Tab; type 40; key Enter"); }
+/// A hollow box cut in two.
+fn halves(d: &mut Desk) { new(d); d.cut_in_two(); }
 fn rod(d: &mut Desk) { new(d); d.tool("cylinder").go("type 30; key Tab; type 10; key Enter"); }
 /// A box drawn on top of the block, right in the tool.
 fn drawn(d: &mut Desk) {
@@ -71,6 +73,8 @@ fn bosses(d: &mut Desk) { block(d); d.hit(-15.0, 0.0, 12.0).tool("block").go("ty
 /// A bridge between two lines, in the hand or with a wire along all three.
 fn bridged(d: &mut Desk, done: bool) {
     crate::walk_space::two_ends(d);
+    // in a low window the upper end lies behind the tools for the view
+    if d.s.size.h < 600 { d.go("key Home; wait 600; move 450 300; wheel -300; wait 300"); }
     d.tool("bridge");
     for (x, y, z) in [(-20.0, 0.0, 0.0), (0.0, 20.0, 30.0)] { d.hit(x, y, z).go("wait 300"); }
     if done { d.s.f.app.alter_tool(|d| if let Does::Bridge(q) = d { q.whole = true; }); d.go("wait 300; key Enter; wait 300; key W; type 4; wait 300"); }
@@ -178,6 +182,9 @@ fn flower(d: &mut Desk) {
 }
 
 pub const CARDS: &[(&str, Setup)] = &[
+    ("mould 1", |d| { d.put_tub(true); d.tool("mould").go("wait 900"); }),
+    ("mould 2", |d| { d.put_tub(true); d.tool("mould").go("wait 900"); press(d, "Silicone"); d.go("wait 900"); }),
+    ("mould 3", |d| { d.put_tub(false); d.tool("mould").go("wait 900"); press(d, "Printed"); d.go("wait 900"); press(d, "Another number"); press(d, "Make it thicker or thinner"); }),
     ("run 1", |d| { d.bring_barrier(true); d.go("click Simulate; wait 500"); }),
     ("run 2", |d| { d.bring_barrier(true); d.go("click Simulate; wait 500; run 0.3; press SW1; run 0.4"); }),
     ("run 4", |d| { d.bring_swing(); d.s.f.app.asm_edit(|a| { a.runs.loose = a.mech.components()[2..].iter().map(|c| c.id.number()).collect(); Ok(()) }); d.go("click Simulate; wait 300"); }),
@@ -334,6 +341,11 @@ pub const CARDS: &[(&str, Setup)] = &[
     ("split", |d| { block(d); d.tool("split").go("wait 300"); }),
     ("combine", |d| { block(d); d.tool("split").go("key Enter").tool("combine").go("wait 300"); }),
     ("move", |d| { block(d); d.go("key M; wait 300"); }),
+    ("bend body", |d| { block(d); d.tool("flex").go("wait 300"); }),
+    ("bend body 2", |d| { block(d); d.tool("flex").go("click Twist; wait 300"); }),
+    ("bend body 3", |d| { block(d); d.tool("flex").go("click Taper; click One direction; wait 300"); }),
+    ("bend body 4", |d| { block(d); d.tool("flex").go("click Stretch; wait 300"); }),
+    ("bend body 5", |d| { block(d); d.tool("flex").go("type 400; key Enter; wait 300"); }),
     ("move sizes", |d| { bosses(d); d.go("key M; click Each direction; wait 300"); }),
     ("plane", |d| { block(d); d.tool("plane").go("wait 300"); }),
     ("help 1", |d| { dots(d); d.go("key H; click M5"); press(d, "Points of a sketch"); d.hit(22.0, 8.0, 12.0).go("wait 300").hit(20.0, 8.0, 12.0).go("wait 400"); }),
@@ -393,6 +405,12 @@ pub const CARDS: &[(&str, Setup)] = &[
     ("hem 2", |d| { new(d); d.a_sheet().tool("hem").hit(0.0, -30.0, 1.0).go("click Rolled; wait 400"); }),
     ("fold 1", |d| { new(d); d.a_sheet(); d.go("key Shift S").hit(0.0, 0.0, 2.0).go("wait 400; key L").click(20.0, -30.0).click(20.0, 30.0).go("key Esc; key Esc; key Enter; wait 300").tool("fold").go("wait 400"); }),
     ("fold 2", |d| { new(d); d.a_sheet(); d.go("key Shift S").hit(0.0, 0.0, 2.0).go("wait 400; key L").click(20.0, -30.0).click(20.0, 30.0).go("key Esc; key Esc; key Enter; wait 300").tool("fold").go("click Jog; wait 400"); }),
+    ("plastic 1", |d| { halves(d); d.tool("snapfit").go("wait 400"); }),
+    ("plastic 2", |d| { halves(d); d.tool("lip").go("wait 400"); press(d, "More sizes"); }),
+    ("plastic 3", |d| { halves(d); d.tool("boss").hit(0.0, 0.0, 2.0).go("wait 400; click One in each corner; wait 400"); }),
+    ("plastic 4", |d| { halves(d); d.tool("vent").hit(0.0, 0.0, 40.0).go("wait 400"); }),
+    ("plastic 5", |d| { halves(d); d.tool("feet").go("wait 400"); }),
+    ("plastic 6", |d| { new(d); d.a_sheet().tool("livinghinge").hit(0.0, 0.0, 2.0).go("wait 400"); }),
     ("flat 1", |d| { new(d); d.a_tray(); d.s.f.app.open_flat(None); d.go("wait 1800"); }),
     ("flat 2", |d| { new(d); d.a_tray(); d.s.f.app.open_flat(None); d.go("wait 1800; key Down; wait 300"); d.s.f.app.flat_try(); d.go("wait 300"); }),
     ("flat 3", |d| { new(d); d.a_tray(); d.s.f.app.open_flat(None); d.go("wait 1800"); d.s.f.app.flat_slide(0.45); d.go("key Home; wait 900"); }),
@@ -418,6 +436,12 @@ pub const CARDS: &[(&str, Setup)] = &[
     ("place 4", |d| { housing(d); d.cover(); let s = d.app().work().unwrap().part.steps[0].id; d.s.f.app.pick(crate::work::Sel::Step(s), false); d.go("wait 300"); }),
     ("place 5", |d| { housing(d); d.cover(); d.s.f.app.back_to_assembly(); d.s.f.app.dirty = true; d.go("wait 500"); }),
     ("fails 2", |d| { block(d); d.hit(30.0, -20.0, 6.0).go("key F; type 50; key Enter; wait 400"); }),
+    ("paper view 1", |d| { new(d); d.draw_it(crate::walk_paper::SLANTED).go("click View A; wait 300"); }),
+    ("paper view 2", |d| { new(d); d.draw_it(crate::walk_paper::SHAFT).go("click From the left; wait 300"); }),
+    ("paper view 3", |d| { new(d); d.draw_it(crate::walk_paper::DISC).go("click View; wait 300"); }),
+    ("paper view 4", |d| { new(d); d.draw_it(crate::walk_paper::DISC).go("click Section A-A; wait 300"); }),
+    ("paper rules 1", |d| { new(d); d.draw_it(crate::walk_paper::DISC); d.s.f.app.paper_select(Some(crate::paper::On::Rules)); d.go("wait 300"); }),
+    ("paper rules 2", |d| { new(d); d.draw_it(crate::walk_paper::DISC); d.s.f.app.paper_select(Some(crate::paper::On::Rules)); d.s.f.app.rules_begin(); d.go("wait 1000; click A3; wait 1000"); }),
 ];
 
 fn walk(size: &'static str) {
@@ -447,8 +471,36 @@ fn every_card_fits_a_large_window() { walk("1600x940"); }
 #[test]
 fn every_card_fits_a_laptop() { walk("1280x720"); }
 #[test]
-fn every_card_fits_the_smallest_window() { walk("960x600"); }
+fn every_card_fits_the_smallest_window() { walk("960x540"); }
 /// Only for looking: `CARDS=folder SIZE=1600x940 LOOK=dark ONLY=curve`.
 #[test]
 #[ignore]
 fn pictures() { let s = std::env::var("SIZE").unwrap_or("1600x940".into()); walk(Box::leak(s.into_boxed_str())); }
+
+/// Whoever asks for less motion sees no gliding: the view jumps, at most once for each thing that comes in. Only colours still fade, for a
+/// quarter of a second.
+#[test]
+fn nothing_glides_when_it_should_not() {
+    let glides = |calm: bool, l: &[usize]| {
+        let mut d = Desk::new(&format!("calm-{calm}"));
+        d.s.f.app.desktop_asks(crate::desktop::Asks { calm, ..Default::default() });
+        d.go("light; wait 50");
+        let mut bad = vec![];
+        for i in l {
+            let (name, setup) = &CARDS[*i];
+            d.s.beats.clear();
+            let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| setup(&mut d)));
+            d.go("key Home; wait 10");
+            let run = |f: &dyn Fn(&[(Option<app_stage::cam::Cam>, bool)]) -> bool| { let (mut n, mut most) = (0, 0); for w in d.s.beats.windows(2) { n = if f(w) { n + 1 } else { 0 }; most = most.max(n); } most };
+            let (cam, more) = (run(&|w| w[0].0.is_some() && w[1].0.is_some() && w[0].0 != w[1].0), run(&|w| w[0].1 && w[1].1));
+            if cam > 4 || more > 7 { bad.push(format!("{name}: the view moves {cam} times in a row, and {more} times something goes on")); }
+            d.go("key Esc; key Esc; key Esc");
+        }
+        bad
+    };
+    // with motion it does glide, or this test sees nothing
+    assert!(!glides(false, &[0, 1]).is_empty());
+    let l: Vec<usize> = (0..CARDS.len()).collect();
+    let bad = glides(true, &l);
+    assert!(bad.is_empty(), "{} cards move:\n{}", bad.len(), bad.join("\n"));
+}

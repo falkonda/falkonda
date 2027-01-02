@@ -73,7 +73,7 @@ fn main() {
     let start = Instant::now();
     let mut p = Part::new("Upper link");
     for (id, v, note) in [("reach", 150.0, "Shoulder to elbow"), ("thick", 20.0, "Plate thickness"), ("wall", 5.0, "Wall around the pockets")] { p.params.push(Param { id: id.into(), v: v.into(), note: note.into() }); }
-    p.variants = [("Short", 120.0), ("Standard", 150.0), ("Long", 180.0)].map(|(n, r)| Variant { name: n.into(), v: [("reach".to_string(), Num::from(r))].into() }).into();
+    p.variants = [("Short", 120.0), ("Standard", 150.0), ("Long", 180.0)].map(|(n, r)| Variant { name: n.into(), v: [("reach".to_string(), Num::from(r))].into(), ..Variant::default() }).into();
     p.variant = Some(1);
     let eng = Engine::default();
     let build = |p: &Part| -> Built {

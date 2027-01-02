@@ -209,6 +209,8 @@ impl App {
     /// The tools of the bar: what is picked is repeated, or the next click says what.
     pub fn repeat_start(&mut self, glass: bool) {
         self.close_howto();
+        self.close_stack();
+        self.close_trial();
         self.asm_halt();
         let Some(a) = self.asm() else { self.tell(say!("Copies of a whole part belong into an assembly"), Some((say!("New assembly"), act(|a| { let with = a.work().filter(|w| w.asm.is_none() && !w.shown.is_empty()).map(|w| w.id); a.new_assembly(with); })))); return };
         if a.want == Some(Want::Seed { glass }) { self.asm_escape(); return; }

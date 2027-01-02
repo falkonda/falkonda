@@ -207,6 +207,13 @@ impl Sheet {
                     // its name stands at the longest piece of it
                     if let Some((a, b)) = l.iter().rev().max_by(|a, b| a.0.dist(a.1).total_cmp(&b.0.dist(b.1))) { m.entries.push(Entry { view: *view, at: (*a + *b) * 0.5, r: 0.0, name: plain!("Bend {name}") }); }
                 }
+                for (i, q) in all.forms.iter().enumerate() {
+                    let c = q.mid();
+                    let at = s.look.at(Vec3::new(c.x, c.y, 0.0));
+                    let name = format!("{} {}", q.name, all.forms[..i].iter().filter(|p| p.name == q.name).count() + 1);
+                    m.rows.push(vec![name.clone(), format!("X {}  Y {}", sty.len(at.x - o.x), sty.len(at.y - o.y)), if q.up == (s.look.to.z > 0.0) { "Up" } else { "Down" }.into(), String::new(), String::new(), String::new()]);
+                    m.entries.push(Entry { view: *view, at, r: 0.0, name });
+                }
                 m
             }
             Lists::Changes => Made { name: "Changes".into(), head: words(&["Rev.", "Change", "Date", "By"]), right: vec![false; 4], rows: self.changes[self.changes.len().saturating_sub(LATEST)..].iter().map(|c| vec![c.letter.clone(), c.what.clone(), c.date.clone(), c.by.clone()]).collect(), ..Made::default() },
@@ -253,7 +260,7 @@ impl Sheet {
             let inner = self.inner();
             let clear = |r: &Rect| inner.grown(0.01).has(r.min) && inner.grown(0.01).has(r.max) && !taken.iter().any(|k| overlap(k, r) > 0.01) && !views.iter().any(|v| overlap(v, r) > 0.01);
             let shape = Shape::new(&m);
-            let there = t.at.map(|p| (p, t.across.max(1))).filter(|(p, n)| t.held || match arrange { None => true, Some(crate::draw::Arrange::All) => false, Some(crate::draw::Arrange::New) => { let (w, h) = shape.size(*n as usize); clear(&Rect::new(p.x, p.y, w, h)) } });
+            let there = t.at.map(|p| (p, t.across.max(1))).filter(|(p, n)| t.held || match arrange { None => { let (w, h) = shape.size(*n as usize); let r = Rect::new(p.x, p.y, w, h); inner.grown(0.01).has(r.min) && inner.grown(0.01).has(r.max) } Some(crate::draw::Arrange::All) => false, Some(crate::draw::Arrange::New) => { let (w, h) = shape.size(*n as usize); clear(&Rect::new(p.x, p.y, w, h)) } });
             let (at, across) = there.unwrap_or_else(|| {
                 let choices: Vec<u32> = if t.across > 0 && t.at.is_none() { vec![t.across] } else { (1..=8).filter(|n| *n as usize <= m.rows.len()).collect() };
                 let mut best: Option<(f64, Vec2, u32)> = None;
@@ -387,7 +394,7 @@ impl Sheet {
     /// This sheet laid out anew. What somebody wrote stays: the title block, the changes, and which tables there are.
     pub fn anew(&self, all: &Solids, wish: &Wish) -> Sheet {
         let same = self.changed(all).is_empty();
-        let mut n = self.again(all, &Wish { unit: self.unit, template: self.template.clone(), ..wish.clone() });
+        let mut n = self.again(all, &Wish { unit: self.unit, template: self.template.clone(), rules: self.rules.clone(), ..wish.clone() });
         (n.both, n.places) = (self.both, self.places);
         if n.both || n.places.is_some() { n.arrange(all, crate::draw::Arrange::New); }
         (n.title, n.general, n.changes) = (self.title.clone(), self.general, self.changes.clone());

@@ -79,7 +79,7 @@ fn found(find: &str) -> Vec<(Group, Vec<&'static Family>)> {
     // what is called like that stands before what only has to do with it
     let q = asked(find).0.join(" ");
     if !q.is_empty() {
-        let far = |f: &&'static Family| { let n = f.name.to_lowercase(); if n.starts_with(&q) { 0 } else if n.contains(&q) { 1 } else { 2 } };
+        let far = |f: &&'static Family| { let n = f.name.to_lowercase(); if n.starts_with(&q) { 0 } else if n.contains(&q) { 1 } else if f.words.to_lowercase().split_whitespace().chain(f.sizes()).any(|w| w.eq_ignore_ascii_case(&q)) { 2 } else { 3 } };
         for g in &mut l { g.1.sort_by_key(far); }
         l.sort_by_key(|g| far(&g.1[0]));
     }
@@ -109,6 +109,7 @@ impl App {
     pub fn open_norms(&mut self) { self.open_norms_with(None, ""); }
     pub fn open_norms_with(&mut self, f: Option<&'static Family>, find: &str) {
         self.close_howto();
+        self.close_stack();
         (self.menu, self.ring, self.find, self.sheet) = (None, None, None, None);
         self.dirty = true;
         if self.here.is_none() { self.new_part(); }
@@ -120,6 +121,7 @@ impl App {
         self.close_print();
         self.close_mill();
         self.close_nest();
+        self.close_differ();
         self.close_wear();
         self.close_stock();
         self.close_fasten();
@@ -155,7 +157,7 @@ impl App {
         let Some(n) = &self.norms else { return };
         let gone = self.work().is_none_or(|w| w.id != n.work || w.drawing() || w.tool.as_ref().is_some_and(|t| t.id != "norm") || w.asm.as_ref().is_some_and(|a| a.joining.is_some() || a.list || a.play.is_some() || a.explode));
         let lost = n.edit.is_some_and(|c| !self.asm().is_some_and(|a| a.doc.mech.component(c).is_some() && a.sel[..] == [On::Comp(c)]));
-        if gone || lost || self.stock.is_some() || self.wearing.is_some() || self.test().is_some() || self.laid().is_some() || self.prints().is_some() || self.mills().is_some() || self.nests().is_some() || self.page().is_some() || self.paper().is_some() { self.close_norms(); return; }
+        if gone || lost || self.stock.is_some() || self.wearing.is_some() || self.test().is_some() || self.laid().is_some() || self.prints().is_some() || self.mills().is_some() || self.nests().is_some() || self.differs().is_some() || self.page().is_some() || self.paper().is_some() { self.close_norms(); return; }
         if n.late && self.live.as_ref().is_none_or(|l| !l.moving) && self.typing.is_none() { self.norms_late(); }
     }
     /// The sheet waits for a click on the stage.
@@ -527,7 +529,7 @@ pub fn sheet(v: &V<'_>) -> Option<El> {
 /// Its norm and from which to which size there is.
 fn under(f: &Family) -> Said { let s = f.sizes(); let r = match (s.first(), s.last()) { (Some(a), Some(b)) if a != b => if f.is_inch() { let q = |s: &str| s.split('-').next().unwrap_or(s).to_string(); say!("{} to {} in", q(a), q(b)) } else { say!("{a} to {b}") }, _ => Said::default() }; if f.norm.is_empty() { r } else { Said::join([Said::name(f.norm.to_string()), r], ", ") } }
 /// The icon of a family.
-pub fn sign(f: &Family) -> &'static str { match f.id { "b18.3" => "n-b183", "b18.3f" => "n-b183f", "b18.2.2" => "n-b1822", "b18.21.1" => "n-b18211", "iso4762" => "n-iso4762", "iso7380" => "n-iso7380", "iso10642" => "n-iso10642", "iso4017" => "n-iso4017", "iso4026" => "n-iso4026", "din976" => "n-din976", "iso4032" => "n-iso4032", "din985" => "n-din985", "iso4035" => "n-iso4035", "din562" => "n-din562", "insert" => "n-insert", "iso7089" => "n-iso7089", "iso7093" => "n-iso7093", "din471" => "n-din471", "din472" => "n-din472", "iso8734" => "n-iso8734", "din6885" => "n-din6885", "spacer" => "n-spacer", "ball" => "n-ball", "linear" => "n-linear", "slots" => "n-slots", "box" => "n-box", "tube" => "n-tube", "round" => "n-round", "flat" => "n-flat", "angle" => "n-angle", "ipe" => "n-ipe", "hea" => "n-hea", _ => "norm" } }
+pub fn sign(f: &Family) -> &'static str { match f.id { "b18.3" => "n-b183", "b18.3f" => "n-b183f", "b18.2.2" => "n-b1822", "b18.21.1" => "n-b18211", "iso4762" => "n-iso4762", "iso7380" => "n-iso7380", "iso10642" => "n-iso10642", "iso4017" => "n-iso4017", "iso4026" => "n-iso4026", "din976" => "n-din976", "iso4032" => "n-iso4032", "din985" => "n-din985", "iso4035" => "n-iso4035", "din562" => "n-din562", "insert" => "n-insert", "iso7089" => "n-iso7089", "iso7093" => "n-iso7093", "din471" => "n-din471", "din472" => "n-din472", "iso8734" => "n-iso8734", "din6885" => "n-din6885", "spacer" => "n-spacer", "ball" => "n-ball", "angular" => "n-angular", "roller" => "n-roller", "taper" => "n-taper", "thrust" => "n-thrust", "linear" => "n-linear", "slots" => "n-slots", "box" => "n-box", "tube" => "n-tube", "round" => "n-round", "flat" => "n-flat", "angle" => "n-angle", "ipe" => "n-ipe", "hea" => "n-hea", _ => "norm" } }
 
 fn chosen(v: &V<'_>, n: &Norms, f: &'static Family) -> El {
     let (a, t) = (v.a, v.t);

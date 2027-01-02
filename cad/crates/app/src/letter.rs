@@ -39,7 +39,7 @@ mod tests {
     #[test]
     fn every_sign_of_a_number_is_there() {
         let l = super::all();
-        for c in "0123456789.,-−+±×⌀°/()=RMABCxyz".chars() { assert!(l.has(c), "{c}"); }
+        for c in "0123456789.,-−+±×⌀°/()=RMABCxyz²³".chars() { assert!(l.has(c), "{c}"); }
         assert!(super::wide("⌀72") > super::wide("72"));
     }
 }

@@ -14,6 +14,7 @@ workspace = true
 
 [dependencies]
 ecad-keys = { workspace = true }
+ecad-access = { workspace = true }
 ecad-say = { workspace = true }
 fontdb = { version = "0.23", default-features = false, features = ["std", "fs", "memmap", "fontconfig"] }
 harfrust = "0.7"

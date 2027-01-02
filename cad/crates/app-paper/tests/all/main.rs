@@ -8,6 +8,8 @@ mod fits;
 mod flats;
 mod hand;
 mod hard;
+mod leaning;
+mod rules;
 mod inches;
 mod proposals;
 mod rays;

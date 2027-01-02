@@ -36,11 +36,17 @@ To come back to the card, double-click the step **Case** on the left.
 | --- | --- |
 | Thicker walls, rounder corners | **Walls**, **Corners**, **Floor**, **Lid** |
 | More room around the board | **Room for the board** |
+| Slits for air, an opening for a fan | **Air** |
 | A certain size outside | **Give it another size** |
-| Something of your own, such as feet or a logo | click **OK**, then use any [tool](tools.md) on it |
+| Something of your own, such as feet, vents or a logo | click **OK**, then use any [tool](tools.md) on it, also those for [plastic parts](plastic-parts.md) |
 
 If the size you want is too small for the board, Falkonda says how large the board may be. In Falkonda with circuit boards,
 **Change the board** then makes the board fit.
+
+## Does it stay cool?
+
+If something on the board gets warm, ask before you print: [Air and water](air-and-water.md) shows how warm it gets in the closed case, and what
+a fan or slits change. Both stand in the card of the case under **Air**: click the sides where slits go, and the side for a fan. They keep clear of plugs and screws by themselves.
 
 ## The board changes
 

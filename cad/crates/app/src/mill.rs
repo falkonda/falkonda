@@ -167,7 +167,7 @@ impl App {
     }
     fn mill_ask(&self) -> Option<Ask> {
         let f = self.mills()?.form.as_ref()?;
-        Some(Ask { key: f.key, turn: self.mill_turn()?, job: job(self.mill_doc()?, self.machine(), self.mill_stuff()), name: self.work()?.part.name.clone() })
+        Some(Ask { key: f.key, turn: self.mill_turn()?, job: job(self.mill_doc()?, self.machine(), self.mill_stuff()), name: self.work()?.part.called() })
     }
 
     pub fn open_mill(&mut self) {
@@ -189,6 +189,7 @@ impl App {
         self.close_stock();
         self.close_print();
         self.close_nest();
+        self.close_differ();
         self.close_mill();
         let clock = self.clock;
         let Some(w) = self.work_mut() else { return };
@@ -409,7 +410,7 @@ impl App {
     pub fn mill_code_go(&mut self, line: usize) { let Some(t) = self.mills().and_then(|p| p.done.as_ref()?.film.when(p.code.as_ref()?.file, line)) else { return }; self.mill_go(t); }
 
     // ---- files ----
-    pub fn mill_name(&self) -> String { format!("{}.{}", slug(&format!("{} {}", self.work().map_or("part", |w| &w.part.name), self.machine().short)), self.machine().control.end()) }
+    pub fn mill_name(&self) -> String { format!("{}.{}", slug(&format!("{} {}", self.work().map_or("part".into(), |w| w.part.called()), self.machine().short)), self.machine().control.end()) }
     pub fn mill_save(&mut self) {
         if !self.mills().is_some_and(|p| p.exact() && p.done.as_ref().is_some_and(|d| !d.work.files.is_empty())) { self.tell(say!("Wait until it is planned"), None); return; }
         let name = self.mill_name();
@@ -706,7 +707,7 @@ pub fn report(a: &App) -> Result<String, Said> {
     if p.empty { return Err(say!("the part has no solid that could be milled")); }
     let d = p.done.as_ref().filter(|_| p.exact()).ok_or(say!("this part cannot be planned"))?;
     let (pl, m) = (d.plan(), a.machine());
-    let mut s = format!("{}, {}, {}\n", w.part.name, m.name, pl.job.stuff.name);
+    let mut s = format!("{}, {}, {}\n", w.part.called(), m.name, pl.job.stuff.name);
     let size = |i: usize| { let q = &pl.sides[i]; [0, 1, 2].map(|k| fmt(q.hi[k] - q.lo[k], 1)).join(" x ") };
     let _ = writeln!(s, "  {} {} mm, {}, {}", if pl.hold == Hold::Board { "plate" } else { "block" }, size(0), if pl.sides.len() > 1 { "both sides" } else { "one side" }, app_mill::hours(pl.secs()).english());
     for (i, q) in pl.sides.iter().enumerate() { for o in q.ops.iter().filter(|o| o.on) { let _ = writeln!(s, "  side {}: {}, {}, {}", i + 1, o.step.name().english(), o.tool.name().english(), lasts(o.secs).english()); } }

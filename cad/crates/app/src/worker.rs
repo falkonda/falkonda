@@ -163,9 +163,11 @@ fn build(engine: &Engine, job: Job, cancel: Cancel, at: Arc<AtomicU32>, far: Arc
 pub fn whole(engine: &Engine, part: &Part, stop: &Cancel) -> Option<(Built, Vec<Shown>)> {
     let how = Order { cancel: stop.clone(), ..Order::default() };
     let built = engine.build(part, &how)?;
-    let all = shown(engine, &built.bodies, false, &how, &mut HashMap::new(), &mut None)?;
+    let all = looks(engine, &built, stop)?;
     Some((built, all))
 }
+/// What was built, ready to be looked at and measured.
+pub fn looks(engine: &Engine, built: &Built, stop: &Cancel) -> Option<Vec<Shown>> { shown(engine, &built.bodies, false, &Order { cancel: stop.clone(), ..Order::default() }, &mut HashMap::new(), &mut None) }
 
 /// Bodies that were made beside a part, ready to stand anywhere.
 pub fn ready(engine: &Engine, bodies: &[Solid], stop: &Cancel) -> Option<Vec<Shown>> { shown(engine, bodies, false, &Order { cancel: stop.clone(), ..Order::default() }, &mut HashMap::new(), &mut None) }

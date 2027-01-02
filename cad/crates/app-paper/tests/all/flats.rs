@@ -10,7 +10,7 @@ fn angle_of(long: f64, turn: f64) -> Solids {
     let mut flat = pull(&rounded(0.0, 0.0, long, 60.0, 0.0), 2.0, &[hole(50.0, 20.0, 3.0, 2.0)], step());
     flat.id = 900;
     let bends = vec![Crease { at: vec![(v2(28.0, 0.0), v2(28.0, 25.0)), (v2(28.0, 35.0), v2(28.0, 60.0))], up: true, angle: turn, r: 1.5 }, Crease { at: vec![(v2(56.5, 60.0), v2(66.5, 50.0))], up: false, angle: 45.0, r: 1.5 }];
-    Solids::new(&[bent]).with_blank(Blank { body: flat, bends, guess: false })
+    Solids::new(&[bent]).with_blank(Blank { body: flat, bends, forms: vec![], guess: false })
 }
 fn row(l: &[&str]) -> Vec<String> { l.iter().map(|s| s.to_string()).collect() }
 fn bends(p: &Sheet) -> TableId { p.tables.iter().find(|t| matches!(t.what, Lists::Bends { .. })).unwrap().id }
